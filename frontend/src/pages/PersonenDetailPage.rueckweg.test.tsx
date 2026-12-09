@@ -74,6 +74,7 @@ function render(route: string) {
     http.get('/api/incidents/1/animals', () => HttpResponse.json([])),
     http.get('/api/incidents/1/damages', () => HttpResponse.json([])),
     http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
+    http.get('/api/incidents/1/persons/hospitals', () => HttpResponse.json([])),
     http.get('/api/incidents/1/persons/transport-means', () =>
       HttpResponse.json({ im_einsatz: [], bisher: [], stamm: [] }),
     ),

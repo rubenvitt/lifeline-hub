@@ -16668,3 +16668,113 @@ async fn migration_0447_baut_demo_herkunft_mit_katalog_neu() {
         .unwrap();
     assert_eq!(rest, 0, "die Kaskade an demo_import bleibt");
 }
+
+/// LLH-2551: der Neubau von `org_externe_stelle` (Art `krankenhaus`, Fachrichtungen, Ort) behält
+/// Zeilen, ids und Markierung, die Kanäle hängen danach wieder an der Stelle (Kaskade), und Index
+/// und Verteilungs-Trigger stehen wieder.
+#[tokio::test]
+async fn migration_0451_baut_externe_stelle_mit_krankenhaus_neu() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 449).await;
+    sqlx::raw_sql(
+        "INSERT INTO organisation (id, name) VALUES (1, 'Orga'); \
+         INSERT INTO org_externe_stelle (id, org_id, bezeichnung, art, rufnummer, zustaendig) \
+             VALUES (7, 1, 'ILS Nord', 'leitstelle', '112', 1), (8, 1, 'Polizei', 'polizei', NULL, 0); \
+         INSERT INTO org_externe_stelle_kanal (org_id, externe_stelle_id, kanal, adresse) \
+             VALUES (1, 7, 'email', 'lage@ils.example');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let alle = "SELECT id, bezeichnung, art, rufnummer, aktiv, zustaendig FROM org_externe_stelle \
+                ORDER BY id";
+    type Zeile = (i64, String, String, Option<String>, i64, i64);
+    let vorher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+
+    migriere_bis(&pool, 451).await;
+
+    let nachher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+    assert_eq!(nachher, vorher, "jede Stelle übersteht den Neubau");
+    let neu: (Option<String>, Option<String>) =
+        sqlx::query_as("SELECT fachrichtungen, ort FROM org_externe_stelle WHERE id = 7")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(neu, (None, None));
+    let reste: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE name = 'org_externe_stelle_neu'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(reste, 0, "keine Reste der Zwischentabelle");
+    let verstoesse: Vec<(String,)> =
+        sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert!(verstoesse.is_empty(), "{verstoesse:?}");
+    for name in [
+        "idx_org_externe_stelle_zustaendig",
+        "org_externe_stelle_log_i",
+        "org_externe_stelle_log_u",
+        "org_externe_stelle_log_d",
+        "org_externe_stelle_schutz_u",
+        "org_externe_stelle_schutz_d",
+    ] {
+        let da: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name = ? AND tbl_name = 'org_externe_stelle'",
+        )
+        .bind(name)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(da, 1, "{name} fehlt nach dem Neubau");
+    }
+    // Die Markierung bleibt einmalig je Org.
+    assert!(sqlx::query(
+        "INSERT INTO org_externe_stelle (org_id, bezeichnung, art, zustaendig) \
+         VALUES (1, 'ILS Süd', 'leitstelle', 1)"
+    )
+    .execute(&pool)
+    .await
+    .is_err());
+    // Krankenhaus mit Fachrichtungen und Ort; der Log-Trigger meldet es zur Verteilung.
+    sqlx::query(
+        "INSERT INTO org_externe_stelle (id, org_id, bezeichnung, art, fachrichtungen, ort) \
+         VALUES (9, 1, 'Klinikum', 'krankenhaus', '[\"kinder\"]', 'Musterstadt')",
+    )
+    .execute(&pool)
+    .await
+    .expect("der neue CHECK nimmt ein Krankenhaus");
+    let geloggt: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM stammdaten_aenderung \
+         WHERE org_id = 1 AND art = 'externe_stelle' AND schluessel = '9'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(geloggt, 1);
+    for sql in [
+        "INSERT INTO org_externe_stelle (org_id, bezeichnung, art, ort) VALUES (1, 'A', 'behoerde', 'X')",
+        "INSERT INTO org_externe_stelle (org_id, bezeichnung, art, fachrichtungen) \
+         VALUES (1, 'B', 'sonstige', '[\"kinder\"]')",
+        "INSERT INTO org_externe_stelle (org_id, bezeichnung, art, fachrichtungen) \
+         VALUES (1, 'C', 'krankenhaus', 'kinder')",
+        "INSERT INTO org_externe_stelle (org_id, bezeichnung, art) VALUES (1, 'D', 'feuerwehr')",
+    ] {
+        assert!(
+            sqlx::query(sql).execute(&pool).await.is_err(),
+            "der CHECK lehnt ab: {sql}"
+        );
+    }
+    // Die Kanäle hängen wieder an der Stelle: die Kaskade greift.
+    sqlx::query("DELETE FROM org_externe_stelle WHERE id = 7")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let kanaele: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM org_externe_stelle_kanal")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(kanaele, 0, "ON DELETE CASCADE nach dem Neubau");
+}

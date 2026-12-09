@@ -1,6 +1,6 @@
 import { Collapse, Form, Input, type FormInstance } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { ladeBetreuung } from '../api/betreuung';
 import { ApiError } from '../api/client';
@@ -8,8 +8,10 @@ import { useAuthOptional } from '../auth/AuthContext';
 import type { VerbleibEingabe } from '../api/einsatzPerson';
 import { EINSATZNUMMER_MAX } from '../api/eingabegrenzen';
 import { einsatzKeys } from '../api/queryKeys';
-import type { Betreuungsstelle, Person, VerbleibArt } from '../api/types';
+import type { Betreuungsstelle, Fachrichtung, Person, VerbleibArt } from '../api/types';
 import { ErfassungsModal } from '../components/Erfassung';
+import StammdatenFeld from '../components/StammdatenFeld';
+import { useKrankenhausQuelle } from '../stammdaten/vorschlagsquellen';
 import { Select } from '../components/Select';
 import { zielmodulGrund } from '../components/nurAnsicht';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
@@ -41,8 +43,12 @@ const BETREUUNG_MODUL = modulRegistry.find((m) => m.key === 'betreuung');
 
 interface VerbleibErfassungProps {
   einsatzId: number;
-  /** Mit Rettungsmittel-Stand belegt ein eingetroffenes Rettungsmittel vor (LLH-1573, D6). */
-  person: PersonZiel & Partial<Pick<Person, 'aktuelle_verbleib_art' | 'rettungsmittel'>>;
+  /**
+   * Mit Rettungsmittel-Stand belegt ein eingetroffenes Rettungsmittel vor (LLH-1573, D6); mit der
+   * Fachrichtung des Transports stehen die passenden Krankenhäuser oben (LLH-2551).
+   */
+  person: PersonZiel &
+    Partial<Pick<Person, 'aktuelle_verbleib_art' | 'rettungsmittel' | 'transport_fachrichtung'>>;
   /** Nach erfolgreichem POST (Invalidierung der Person); der Dialog schließt danach selbst. */
   onErfasst: () => void;
   /** Ohne Netz vorgemerkt (LLH-1138): kein Serverstand; die Zeile quittiert. */
@@ -71,6 +77,8 @@ export function useVerbleibFelder(
   vorbelegteArt?: VerbleibArt,
   /** „Weitere Angaben“ offen, etwa weil die Einsatznummer der Leitstelle vorbelegt ist (LLH-1573). */
   weitereOffen = false,
+  /** Fachrichtung des Transports der Person: passende Krankenhäuser stehen oben (LLH-2551). */
+  fachrichtung?: Fachrichtung | null,
 ) {
   const art = Form.useWatch('art', form) ?? vorbelegteArt;
   const artVorbelegt = vorbelegteArt != null;
@@ -100,6 +108,14 @@ export function useVerbleibFelder(
   });
   const stellen = betreuungQuery.data?.stellen ?? [];
   const felder = sichtbareVerbleibFelder(art, zugriff === 'frei');
+  // Ziel eines Transports (LLH-2551): Vorschläge aus den Krankenhäusern des Katalogs, Freitext
+  // bleibt; gespeichert wird der Text (Speicherform A). Abgerufen erst mit der Art Transport.
+  const krankenhaeuser = useKrankenhausQuelle(einsatzId, fachrichtung, art === 'transport');
+  // Ohne Krankenhaus im Katalog keine Quelle: dann gibt es keine Liste, und Enter sendet wie bisher.
+  const zielQuellen = useMemo(
+    () => (krankenhaeuser.eintraege.length > 0 ? [krankenhaeuser] : []),
+    [krankenhaeuser],
+  );
   // Die Aufnahme in eine Stelle belegt sie: dort fordert der Server das Schreibrecht in der
   // Betreuung (LLH-2525, `einsatz_person.rs`). Ohne es steht die Wahl gesperrt mit Grund; der
   // Verbleib geht ohne Stelle. Der Einsatz kommt aus dem Cache der Seite; fehlt er, entscheidet
@@ -181,7 +197,11 @@ export function useVerbleibFelder(
         </Feld>
       )}
       <Feld label="Ziel" name="ziel">
-        <Input placeholder={art === 'transport' ? 'z. B. Krankenhaus' : 'Freitext'} />
+        {art === 'transport' ? (
+          <StammdatenFeld nurText placeholder="z. B. Krankenhaus" quellen={zielQuellen} />
+        ) : (
+          <Input placeholder="Freitext" />
+        )}
       </Feld>
       {/* Wer fährt (LLH-1332): Wahl aus „Im Einsatz“ heißt Eigentransport, sonst fremd. */}
       {felder.transportmittel && (
@@ -267,6 +287,7 @@ export default function VerbleibErfassung({
     form,
     startwerte.art,
     startwerte.leitstelle_einsatznummer != null,
+    person.transport_fachrichtung,
   );
   const save = useSavePersonEintrag();
   const mutation = useMutation({

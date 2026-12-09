@@ -181,4 +181,86 @@ describe('ExterneStelleFormModal', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('gibt es schon');
     expect(within(dialog).getByLabelText('Bezeichnung')).toHaveValue('Polizei');
   });
+  describe('Krankenhaus (LLH-2551)', () => {
+    it('Fachrichtungen und Ort nur bei Art Krankenhaus, angelegt mit beiden', async () => {
+      let body: unknown = null;
+      server.use(
+        http.post('/api/external-agencies', async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json({ ...ils, id: 9 });
+        }),
+      );
+      const nutzer = userEvent.setup();
+      renderMitProviders(<Harness />);
+      await nutzer.type(await screen.findByLabelText('Bezeichnung'), 'Klinikum Nord');
+      expect(screen.queryByLabelText('Fachrichtungen')).toBeNull();
+      expect(screen.queryByLabelText('Ort')).toBeNull();
+      await artWaehlen(nutzer, 'Krankenhaus');
+      await nutzer.click(await screen.findByLabelText('Fachrichtungen'));
+      await nutzer.click(await screen.findByTitle('Kinder'));
+      await nutzer.click(await screen.findByTitle('Unfallchirurgie'));
+      await nutzer.keyboard('{Escape}');
+      expect(screen.getByLabelText('Ort')).toHaveAttribute(
+        'maxlength',
+        String(EXTERNE_STELLE_KURZ_MAX),
+      );
+      await nutzer.type(screen.getByLabelText('Ort'), ' Nordstadt ');
+
+      await nutzer.click(screen.getByRole('button', { name: 'Anlegen' }));
+      await waitFor(() =>
+        expect(body).toEqual({
+          bezeichnung: 'Klinikum Nord',
+          art: 'krankenhaus',
+          zustaendig: false,
+          fachrichtungen: ['kinder', 'unfallchirurgie'],
+          ort: 'Nordstadt',
+        }),
+      );
+    });
+
+    const klinikum: ExterneStelle = {
+      id: 7,
+      bezeichnung: 'Klinikum Nord',
+      art: 'krankenhaus',
+      aktiv: true,
+      zustaendig: false,
+      fachrichtungen: ['innere', 'neuro'],
+      ort: 'Nordstadt',
+    };
+
+    it('Bearbeiten: eine andere Folge derselben Fachrichtungen ist keine Änderung', async () => {
+      const bodies: unknown[] = [];
+      server.use(
+        http.patch('/api/external-agencies/7', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(klinikum);
+        }),
+      );
+      const nutzer = userEvent.setup();
+      renderMitProviders(
+        <Harness bestand={{ ...klinikum, fachrichtungen: ['neuro', 'innere'] }} />,
+      );
+      expect(await screen.findByLabelText('Ort')).toHaveValue('Nordstadt');
+      await nutzer.clear(screen.getByLabelText('Ort'));
+      await nutzer.click(screen.getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(bodies).toEqual([{ ort: null }]));
+    });
+
+    it('Artwechsel weg vom Krankenhaus leert Fachrichtungen und Ort', async () => {
+      let body: unknown = null;
+      server.use(
+        http.patch('/api/external-agencies/7', async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json(klinikum);
+        }),
+      );
+      const nutzer = userEvent.setup();
+      renderMitProviders(<Harness bestand={klinikum} />);
+      await screen.findByLabelText('Fachrichtungen');
+      await artWaehlen(nutzer, 'Sonstige');
+      expect(screen.queryByLabelText('Fachrichtungen')).toBeNull();
+      await nutzer.click(screen.getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(body).toEqual({ art: 'sonstige', fachrichtungen: [], ort: null }));
+    });
+  });
 });

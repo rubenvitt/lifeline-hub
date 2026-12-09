@@ -4,7 +4,13 @@ import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { einsatzKeys } from '../api/queryKeys';
-import type { EinsatzFahrzeug, Einheit, ExterneStelle, Fahrzeug } from '../api/types';
+import type {
+  EinsatzFahrzeug,
+  Einheit,
+  ExterneStelle,
+  Fahrzeug,
+  KrankenhausAuswahl,
+} from '../api/types';
 import { AuthProvider } from '../auth/AuthContext';
 import { adminFixture, benutzerFixture, freigabenFixture } from '../test/fixtures';
 import { meHandler, server } from '../test/server';
@@ -13,6 +19,7 @@ import { STAMMDATEN_RECHTE_TEXT } from './rechteText';
 import {
   externeStellenAlsVorschlaege,
   fahrzeugeAlsVorschlaege,
+  krankenhaeuserAlsVorschlaege,
   funkrufnamenAusEinsatz,
   ladeZuletzt,
   merkeZuletzt,
@@ -88,6 +95,42 @@ describe('externeStellenAlsVorschlaege', () => {
         ref: { quelle: 'externeStellen', id: 1 },
       },
     ]);
+  });
+});
+
+describe('krankenhaeuserAlsVorschlaege (LLH-2551)', () => {
+  const KH: KrankenhausAuswahl[] = [
+    { id: 1, name: 'Klinikum Nord', location: 'Nordstadt', specialties: ['innere'] },
+    { id: 2, name: 'Kinderklinik', specialties: ['kinder', 'unfallchirurgie'] },
+    { id: 3, name: 'St. Marien', location: 'Süd', specialties: [] },
+    { id: 4, name: 'Unfallklinik', specialties: ['unfallchirurgie'] },
+  ];
+
+  it('die zur Fachrichtung passenden zuerst, sonst in der Folge des Servers; übernommen wird der Name', () => {
+    const v = krankenhaeuserAlsVorschlaege(KH, 'unfallchirurgie');
+    expect(v.map((x) => x.wert)).toEqual([
+      'Kinderklinik',
+      'Unfallklinik',
+      'Klinikum Nord',
+      'St. Marien',
+    ]);
+    expect(v.map((x) => x.label)).toEqual([
+      'Kinderklinik · Unfallchirurgie',
+      'Unfallklinik · Unfallchirurgie',
+      'Klinikum Nord · Nordstadt',
+      'St. Marien · Süd',
+    ]);
+    expect(v[0].ref).toEqual({ quelle: 'krankenhaeuser', id: 2 });
+  });
+
+  it('ohne Fachrichtung am Transport bleibt die Folge des Servers', () => {
+    expect(krankenhaeuserAlsVorschlaege(KH, null).map((x) => x.wert)).toEqual([
+      'Klinikum Nord',
+      'Kinderklinik',
+      'St. Marien',
+      'Unfallklinik',
+    ]);
+    expect(krankenhaeuserAlsVorschlaege([], 'kinder')).toEqual([]);
   });
 });
 

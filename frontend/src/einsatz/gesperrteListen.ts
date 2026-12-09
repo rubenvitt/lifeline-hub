@@ -31,6 +31,7 @@ export const LISTEN: Readonly<Record<string, { praefixe: readonly string[]; zeit
         EINSATZ_KEYS.personen,
         EINSATZ_KEYS.personenAuswahl,
         EINSATZ_KEYS.personenTransportmittel,
+        EINSATZ_KEYS.personenKrankenhaeuser,
       ],
     },
     unfallhilfsstellen: { praefixe: [EINSATZ_KEYS.uhs] },

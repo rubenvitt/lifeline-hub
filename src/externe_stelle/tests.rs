@@ -1,6 +1,7 @@
 use super::repo::{self, NeueStelle, StellePatch};
-use super::ExterneStelleArt;
+use super::{ExterneStelleArt, Fachrichtungen};
 use crate::error::AppError;
+use crate::person::transport_repo::Fachrichtung;
 use sqlx::SqlitePool;
 
 async fn org(pool: &SqlitePool, name: &str) -> i64 {
@@ -18,6 +19,8 @@ fn stelle(bezeichnung: &str, art: ExterneStelleArt) -> NeueStelle<'_> {
         rufnummer: None,
         funkrufname: None,
         zustaendig: false,
+        fachrichtungen: Default::default(),
+        ort: None,
     }
 }
 
@@ -66,6 +69,7 @@ async fn liste_sortiert_nach_art_dann_zustaendig_dann_name() {
     let z = create_stelle(&pool, o, "ILS Zentral", ExterneStelleArt::Leitstelle).await;
     create_stelle(&pool, o, "DRK", ExterneStelleArt::Hilfsorganisation).await;
     create_stelle(&pool, o, "anderes", ExterneStelleArt::Sonstige).await;
+    create_stelle(&pool, o, "Klinikum", ExterneStelleArt::Krankenhaus).await;
     repo::update(&pool, o, z, zustaendig()).await.unwrap();
 
     let namen: Vec<String> = repo::list(&pool, o, true)
@@ -82,6 +86,7 @@ async fn liste_sortiert_nach_art_dann_zustaendig_dann_name() {
             "Polizei Nord",
             "Ordnungsamt",
             "DRK",
+            "Klinikum",
             "anderes"
         ]
     );
@@ -323,6 +328,238 @@ async fn org_grenze_liste_laden_und_patch() {
     assert_eq!(
         repo::load(&pool, a, id_a).await.unwrap().bezeichnung,
         "Polizei"
+    );
+}
+
+fn krankenhaus<'a>(
+    bezeichnung: &'a str,
+    f: &[Fachrichtung],
+    ort: Option<&'a str>,
+) -> NeueStelle<'a> {
+    NeueStelle {
+        fachrichtungen: Fachrichtungen::geordnet(f.iter().copied()),
+        ort,
+        ..stelle(bezeichnung, ExterneStelleArt::Krankenhaus)
+    }
+}
+
+#[tokio::test]
+async fn krankenhaus_traegt_fachrichtungen_in_fester_folge_und_ort() {
+    let pool = crate::db::test_pool().await;
+    let o = org(&pool, "A").await;
+    let neu = repo::create(
+        &pool,
+        o,
+        krankenhaus(
+            "Klinikum Nord",
+            &[
+                Fachrichtung::Kinder,
+                Fachrichtung::Unfallchirurgie,
+                Fachrichtung::Kinder,
+            ],
+            Some("Musterstadt"),
+        ),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        neu.fachrichtungen.0,
+        [Fachrichtung::Unfallchirurgie, Fachrichtung::Kinder],
+        "entdoppelt, in der Folge des Katalogs"
+    );
+    assert_eq!(neu.ort.as_deref(), Some("Musterstadt"));
+    let roh: Option<String> =
+        sqlx::query_scalar("SELECT fachrichtungen FROM org_externe_stelle WHERE id = ?")
+            .bind(neu.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(roh.as_deref(), Some(r#"["unfallchirurgie","kinder"]"#));
+
+    let geaendert = repo::update(
+        &pool,
+        o,
+        neu.id,
+        StellePatch {
+            fachrichtungen: Some(Fachrichtungen::geordnet([Fachrichtung::Verbrennung])),
+            ort: Some(None),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(geaendert.fachrichtungen.0, [Fachrichtung::Verbrennung]);
+    assert_eq!(geaendert.ort, None);
+
+    let unveraendert = repo::update(
+        &pool,
+        o,
+        neu.id,
+        StellePatch {
+            rufnummer: Some(Some("0800 2")),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(unveraendert.fachrichtungen.0, [Fachrichtung::Verbrennung]);
+
+    let geleert = repo::update(
+        &pool,
+        o,
+        neu.id,
+        StellePatch {
+            fachrichtungen: Some(Fachrichtungen::default()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(geleert.fachrichtungen.0.is_empty());
+    let roh: Option<String> =
+        sqlx::query_scalar("SELECT fachrichtungen FROM org_externe_stelle WHERE id = ?")
+            .bind(neu.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(roh, None, "keine Fachrichtung heißt NULL");
+}
+
+#[tokio::test]
+async fn fachrichtungen_und_ort_gibt_es_nur_beim_krankenhaus() {
+    let pool = crate::db::test_pool().await;
+    let o = org(&pool, "A").await;
+    for daten in [
+        NeueStelle {
+            fachrichtungen: Fachrichtungen::geordnet([Fachrichtung::Innere]),
+            ..stelle("Polizei", ExterneStelleArt::Polizei)
+        },
+        NeueStelle {
+            ort: Some("Musterstadt"),
+            ..stelle("Polizei", ExterneStelleArt::Polizei)
+        },
+    ] {
+        assert!(matches!(
+            repo::create(&pool, o, daten).await,
+            Err(AppError::UnprocessableEntity(_))
+        ));
+    }
+
+    let id = repo::create(
+        &pool,
+        o,
+        krankenhaus("Klinikum", &[Fachrichtung::Innere], Some("Musterstadt")),
+    )
+    .await
+    .unwrap()
+    .id;
+    // Artwechsel, solange Fachrichtungen oder Ort stehen: 422, nichts geändert (am Zustand nach
+    // dem Patch geprüft, wie die Markierung „zuständig“).
+    let nur_art = StellePatch {
+        art: Some(ExterneStelleArt::Sonstige),
+        ..Default::default()
+    };
+    assert!(matches!(
+        repo::update(&pool, o, id, nur_art).await,
+        Err(AppError::UnprocessableEntity(_))
+    ));
+    let halb = StellePatch {
+        art: Some(ExterneStelleArt::Sonstige),
+        fachrichtungen: Some(Fachrichtungen::default()),
+        ..Default::default()
+    };
+    assert!(matches!(
+        repo::update(&pool, o, id, halb).await,
+        Err(AppError::UnprocessableEntity(_))
+    ));
+    let bisher = repo::load(&pool, o, id).await.unwrap();
+    assert_eq!(bisher.art, ExterneStelleArt::Krankenhaus);
+    assert_eq!(bisher.fachrichtungen.0, [Fachrichtung::Innere]);
+
+    let sauber = StellePatch {
+        art: Some(ExterneStelleArt::Sonstige),
+        fachrichtungen: Some(Fachrichtungen::default()),
+        ort: Some(None),
+        ..Default::default()
+    };
+    let neu = repo::update(&pool, o, id, sauber).await.unwrap();
+    assert_eq!(neu.art, ExterneStelleArt::Sonstige);
+    assert!(neu.fachrichtungen.0.is_empty());
+    assert_eq!(neu.ort, None);
+
+    // Das Netz: der CHECK der Tabelle hält auch einen Schreibweg am Repo vorbei auf.
+    assert!(sqlx::query(
+        "INSERT INTO org_externe_stelle (org_id, bezeichnung, art, ort) \
+         VALUES (?, 'Amt', 'behoerde', 'Musterstadt')"
+    )
+    .bind(o)
+    .execute(&pool)
+    .await
+    .is_err());
+}
+
+#[tokio::test]
+async fn krankenhaeuser_liefert_nur_aktive_krankenhaeuser_der_eigenen_org() {
+    let pool = crate::db::test_pool().await;
+    let a = org(&pool, "A").await;
+    let b = org(&pool, "B").await;
+    repo::create(
+        &pool,
+        a,
+        krankenhaus("St. Marien", &[Fachrichtung::Geburtshilfe], None),
+    )
+    .await
+    .unwrap();
+    repo::create(
+        &pool,
+        a,
+        krankenhaus("Klinikum Nord", &[Fachrichtung::Neuro], Some("Nordstadt")),
+    )
+    .await
+    .unwrap();
+    let alt = repo::create(&pool, a, krankenhaus("Altes Spital", &[], None))
+        .await
+        .unwrap()
+        .id;
+    repo::update(
+        &pool,
+        a,
+        alt,
+        StellePatch {
+            aktiv: Some(false),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    create_stelle(&pool, a, "Polizei", ExterneStelleArt::Polizei).await;
+    repo::create(&pool, b, krankenhaus("Fremdes Klinikum", &[], None))
+        .await
+        .unwrap();
+
+    let liste = repo::list_krankenhaeuser(&pool, a).await.unwrap();
+    let namen: Vec<&str> = liste.iter().map(|k| k.name.as_str()).collect();
+    assert_eq!(namen, ["Klinikum Nord", "St. Marien"]);
+    assert_eq!(liste[0].location.as_deref(), Some("Nordstadt"));
+    assert_eq!(liste[0].specialties.0, [Fachrichtung::Neuro]);
+    assert_eq!(liste[1].location, None);
+}
+
+#[test]
+fn fachrichtungen_lesen_unbekanntes_still_weg_und_schreiben_null_fuer_keine() {
+    let gelesen =
+        Fachrichtungen::try_from(Some(r#"["kinder","zahnmedizin","innere"]"#.to_string())).unwrap();
+    assert_eq!(gelesen.0, [Fachrichtung::Kinder, Fachrichtung::Innere]);
+    assert_eq!(
+        Fachrichtungen::try_from(None).unwrap(),
+        Fachrichtungen::default()
+    );
+    assert!(Fachrichtungen::try_from(Some("kein json".to_string())).is_err());
+    assert_eq!(Fachrichtungen::default().als_spalte(), None);
+    assert_eq!(
+        Fachrichtungen::try_from(gelesen.als_spalte()).unwrap(),
+        gelesen,
+        "hin und zurück"
     );
 }
 

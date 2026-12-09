@@ -7,8 +7,11 @@ use crate::app::AppState;
 use crate::auth::session::{AdminUser, StammdatenLeser};
 use crate::error::AppError;
 use crate::externe_stelle::repo::{self, NeueStelle, StellePatch};
-use crate::externe_stelle::{ExterneStelle, ExterneStelleArt, BEZEICHNUNG_MAX, KURZ_MAX};
+use crate::externe_stelle::{
+    ExterneStelle, ExterneStelleArt, Fachrichtungen, BEZEICHNUNG_MAX, FACHRICHTUNGEN_MAX, KURZ_MAX,
+};
 use crate::extract::{JsonBody, PfadParam};
+use crate::person::transport_repo::Fachrichtung;
 use crate::routes::support::{
     deserialize_optional_field, hoechstens, optional_max, parse_enum, pflicht_max, pflicht_max_tri,
     trimme_tri,
@@ -19,6 +22,23 @@ use axum::Json;
 use serde::Deserialize;
 
 const UNGUELTIGE_ART: &str = "Ungültige Art einer externen Stelle";
+const UNGUELTIGE_FACHRICHTUNG: &str = "Ungültige Fachrichtung";
+
+/// Fachrichtungen eines Krankenhauses (LLH-2551): gezählt vor dem Entdoppeln, jeder Wert bekannt
+/// (sonst 400), dann entdoppelt in der Folge des Katalogs. Ob die Art sie zulässt, prüft das Repo
+/// am Zustand nach dem Schreiben (422).
+fn parse_fachrichtungen(roh: &[String]) -> Result<Fachrichtungen, AppError> {
+    if roh.len() > FACHRICHTUNGEN_MAX {
+        return Err(AppError::Validation(format!(
+            "Höchstens {FACHRICHTUNGEN_MAX} Fachrichtungen"
+        )));
+    }
+    let liste = roh
+        .iter()
+        .map(|f| parse_enum(Fachrichtung::parse, f.trim(), UNGUELTIGE_FACHRICHTUNG))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Fachrichtungen::geordnet(liste))
+}
 
 #[derive(Debug, Deserialize)]
 pub struct ListQuery {
@@ -46,6 +66,10 @@ pub struct StelleBody {
     pub funkrufname: Option<String>,
     #[serde(default)]
     pub zustaendig: bool,
+    /// Nur bei Art `krankenhaus` (LLH-2551).
+    #[serde(default)]
+    pub fachrichtungen: Vec<String>,
+    pub ort: Option<String>,
 }
 
 /// POST /api/external-agencies — Admin. Neue Stelle (aktiv).
@@ -58,6 +82,8 @@ pub async fn create(
     let art = parse_enum(ExterneStelleArt::parse, body.art.trim(), UNGUELTIGE_ART)?;
     let rufnummer = optional_max(body.rufnummer, "Rufnummer", KURZ_MAX)?;
     let funkrufname = optional_max(body.funkrufname, "Funkrufname", KURZ_MAX)?;
+    let ort = optional_max(body.ort, "Ort", KURZ_MAX)?;
+    let fachrichtungen = parse_fachrichtungen(&body.fachrichtungen)?;
     let stelle = repo::create(
         &state.pool,
         benutzer.org_id,
@@ -67,14 +93,17 @@ pub async fn create(
             rufnummer: rufnummer.as_deref(),
             funkrufname: funkrufname.as_deref(),
             zustaendig: body.zustaendig,
+            fachrichtungen,
+            ort: ort.as_deref(),
         },
     )
     .await?;
     Ok((StatusCode::CREATED, Json(stelle)))
 }
 
-/// PATCH-Body (Tri-State): absent = unverändert; `null`/`""` bei Rufnummer und Funkrufname =
-/// leeren. Bezeichnung und Art dürfen fehlen, aber nicht leer sein.
+/// PATCH-Body (Tri-State): absent = unverändert; `null`/`""` bei Rufnummer, Funkrufname und Ort =
+/// leeren. Bezeichnung und Art dürfen fehlen, aber nicht leer sein. `fachrichtungen` ersetzt die
+/// Liste als Ganzes, `[]` leert sie.
 #[derive(Debug, Deserialize)]
 pub struct PatchStelle {
     pub bezeichnung: Option<String>,
@@ -85,6 +114,9 @@ pub struct PatchStelle {
     pub funkrufname: Option<Option<String>>,
     pub aktiv: Option<bool>,
     pub zustaendig: Option<bool>,
+    pub fachrichtungen: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub ort: Option<Option<String>>,
 }
 
 /// Prüft ein gesendetes, nicht geleertes Tri-State-Feld gegen seine Grenze.
@@ -100,7 +132,8 @@ fn check_kurz_tri(
 }
 
 /// PATCH /api/external-agencies/{id} — Admin, Teil-Patch. Fremde oder unbekannte id → 404;
-/// unzulässige Markierung „zuständig“ → 422 (design.md D3).
+/// unzulässige Markierung „zuständig“ → 422 (design.md D3); Fachrichtungen oder Ort an einer
+/// Stelle, die danach kein Krankenhaus ist → 422 (LLH-2551).
 pub async fn update(
     State(state): State<AppState>,
     AdminUser(benutzer): AdminUser,
@@ -114,6 +147,12 @@ pub async fn update(
         .transpose()?;
     let rufnummer = check_kurz_tri(body.rufnummer, "Rufnummer")?;
     let funkrufname = check_kurz_tri(body.funkrufname, "Funkrufname")?;
+    let ort = check_kurz_tri(body.ort, "Ort")?;
+    let fachrichtungen = body
+        .fachrichtungen
+        .as_deref()
+        .map(parse_fachrichtungen)
+        .transpose()?;
     let stelle = repo::update(
         &state.pool,
         benutzer.org_id,
@@ -125,6 +164,8 @@ pub async fn update(
             funkrufname: funkrufname.as_ref().map(|v| v.as_deref()),
             aktiv: body.aktiv,
             zustaendig: body.zustaendig,
+            fachrichtungen,
+            ort: ort.as_ref().map(|v| v.as_deref()),
         },
     )
     .await?;

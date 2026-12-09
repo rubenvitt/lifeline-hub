@@ -364,6 +364,19 @@ pub async fn transportmittel(
     ))
 }
 
+/// GET /api/incidents/{id}/persons/hospitals — die aktiven Krankenhäuser aus dem Katalog „Externe
+/// Stellen“ der Einsatz-Organisation als Vorschläge für das Ziel eines Transports (LLH-2551). Am
+/// Modul Personen wie `transportmittel`, damit auch das UHS-Gerät sie liest, das keine Org-Route
+/// erreicht; NICHT auditiert (kein Personenbezug). Gespeichert wird am Verbleib nur der Text.
+pub async fn krankenhaeuser(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Personen>,
+) -> Result<Json<Vec<crate::externe_stelle::KrankenhausAuswahl>>, AppError> {
+    Ok(Json(
+        crate::externe_stelle::repo::list_krankenhaeuser(&state.pool, ctx.einsatz.org_id).await?,
+    ))
+}
+
 /// GET /api/incidents/{id}/persons/whereabouts-details — Angaben des maßgeblichen Verbleibs je
 /// Person für den Einsatzbericht (LLH-1575, design.md D3): Rettungsmittel, „Entlassen an“, „gegen
 /// Rat“, Unterschrift. Am Modul Personen wie die Liste und wie sie NICHT auditiert (sie trägt

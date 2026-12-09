@@ -18,6 +18,7 @@ export const EXTERNE_STELLE_ARTEN: readonly ExterneStelleArt[] = [
   'polizei',
   'behoerde',
   'hilfsorganisation',
+  'krankenhaus',
   'sonstige',
 ];
 
@@ -26,6 +27,7 @@ export const EXTERNE_STELLE_ART_LABEL: Record<ExterneStelleArt, string> = {
   polizei: 'Polizei',
   behoerde: 'Behörde',
   hilfsorganisation: 'Hilfsorganisation',
+  krankenhaus: 'Krankenhaus',
   sonstige: 'Sonstige',
 };
 

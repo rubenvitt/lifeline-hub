@@ -4361,9 +4361,16 @@ export interface components {
             aktiv: boolean;
             art: components["schemas"]["ExterneStelleArt"];
             bezeichnung: string;
+            /**
+             * @description Nur bei Art `krankenhaus` (LLH-2551); Folge von [`Fachrichtung::ALLE`], leer weggelassen
+             *     wie Rufnummer und Funkrufname.
+             */
+            fachrichtungen?: components["schemas"]["Fachrichtung"][] | null;
             funkrufname?: string | null;
             /** Format: int64 */
             id: number;
+            /** @description Nur bei Art `krankenhaus` (LLH-2551): Stadt oder Stadtteil. */
+            ort?: string | null;
             rufnummer?: string | null;
             /**
              * @description Die zuständige Leitstelle der Organisation; höchstens eine, nur aktiv und Art
@@ -4379,7 +4386,7 @@ export interface components {
          *     Die Reihenfolge der Varianten ist die Anzeigereihenfolge der Gruppen.
          * @enum {string}
          */
-        ExterneStelleArt: "leitstelle" | "polizei" | "behoerde" | "hilfsorganisation" | "sonstige";
+        ExterneStelleArt: "leitstelle" | "polizei" | "behoerde" | "hilfsorganisation" | "krankenhaus" | "sonstige";
         /** @description Eine Kanaladresse einer externen Stelle. Wire englisch, Rust-Feld = Wire-Feld. */
         ExterneStelleKanal: {
             address: string;
@@ -6134,6 +6141,18 @@ export interface components {
             /** Format: int64 */
             objekt_id: number;
             objekt_typ: string;
+        };
+        /**
+         * @description Ein Krankenhaus des Katalogs als Vorschlag für das Ziel eines Transports (LLH-2551). Nur
+         *     Bezeichnung, Ort und Fachrichtungen: keine Rufnummer, damit die Liste auch ohne Netz auf dem
+         *     Gerät liegen darf. Neuer Typ, deshalb englische Wire-Felder.
+         */
+        KrankenhausAuswahl: {
+            /** Format: int64 */
+            id: number;
+            location?: string | null;
+            name: string;
+            specialties: components["schemas"]["Fachrichtung"][];
         };
         /** @description Antwort von `POST …/situation/seen`: wie viele dabei gesehen wurden. */
         LageGesehenAnzeige: {

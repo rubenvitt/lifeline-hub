@@ -73,8 +73,8 @@ export const EXTERNE_STELLENARTEN: readonly Exclude<Stellenart, 'funktion'>[] = 
 /**
  * Planart einer Stelle aus dem Katalog „Externe Stellen“ (LLH-1165; Abbildung festgelegt in
  * `openspec/changes/archive/2026-10-11-lfh-1194-externe-stellen-katalog/design.md`, D2). Der Plan
- * kennt keine Polizei und keine Hilfsorganisation: Polizei ist Behörde, Hilfsorganisation sonstige
- * Stelle. Eine Verbindungsperson ist ein Mensch und steht nie im Katalog.
+ * kennt keine Polizei, keine Hilfsorganisation und kein Krankenhaus: Polizei ist Behörde,
+ * Hilfsorganisation und Krankenhaus (LLH-2551) sind sonstige Stellen. Eine Verbindungsperson ist ein Mensch und steht nie im Katalog.
  */
 export const STELLENART_AUS_KATALOG: Record<
   ExterneStelleArt,
@@ -84,6 +84,7 @@ export const STELLENART_AUS_KATALOG: Record<
   polizei: 'behoerde',
   behoerde: 'behoerde',
   hilfsorganisation: 'sonstige',
+  krankenhaus: 'sonstige',
   sonstige: 'sonstige',
 };
 

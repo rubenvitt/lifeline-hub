@@ -15,7 +15,7 @@ import {
   useVorgemerktePersonEintraege,
   type VorgemerkterPersonEintrag,
 } from '../offline/useVorgemerkteSchreibaktionen';
-import type { PersonDetail } from '../api/types';
+import type { Fachrichtung, PersonDetail } from '../api/types';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { vorText } from '../anzeige/dauer';
 import { ErfassungsFormular } from '../components/Erfassung';
@@ -692,6 +692,7 @@ export default function Patientenkopf({
         <VerbleibPaneel
           einsatzId={einsatzId}
           vorbelegung={verbleibAusRettungsmittel(person)}
+          fachrichtung={person.transport_fachrichtung}
           mutation={verbleibMutation}
           onSchliessen={close('verbleib')}
         />
@@ -1054,12 +1055,15 @@ function SichtungPaneel({
 function VerbleibPaneel({
   einsatzId,
   vorbelegung,
+  fachrichtung,
   mutation,
   onSchliessen,
 }: {
   einsatzId: number;
   /** Aus dem eingetroffenen Rettungsmittel (LLH-1573, design.md D6). */
   vorbelegung?: Partial<VerbleibFormWerte>;
+  /** Fachrichtung des Transports: passende Krankenhäuser oben (LLH-2551). */
+  fachrichtung?: Fachrichtung | null;
   mutation: UseMutationResult<unknown, Error, VerbleibEingabe>;
   onSchliessen: () => void;
 }) {
@@ -1069,6 +1073,7 @@ function VerbleibPaneel({
     form,
     vorbelegung?.art,
     vorbelegung?.leitstelle_einsatznummer != null,
+    fachrichtung,
   );
   return (
     <section aria-label="Verbleib erfassen" data-lfh="verbleib-paneel">

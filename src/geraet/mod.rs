@@ -382,6 +382,8 @@ const UHS_TABLET: &[(&str, &str)] = &[
     ("GET", "/api/incidents/{id}/persons/confirmers"),
     // Vorschläge zum Rettungsmittel (LLH-1332): Fahrzeuge im Einsatz ohne Modul Fahrzeuge.
     ("GET", "/api/incidents/{id}/persons/transport-means"),
+    // Vorschläge zum Ziel eines Transports (LLH-2551): Krankenhäuser des Katalogs, ohne Personen.
+    ("GET", "/api/incidents/{id}/persons/hospitals"),
     ("POST", "/api/incidents/{id}/persons/{pid}/triage"),
     ("POST", "/api/incidents/{id}/persons/{pid}/whereabouts"),
     ("POST", "/api/incidents/{id}/persons/{pid}/notes"),
@@ -465,6 +467,8 @@ const UHS_LAPTOP: &[(&str, &str)] = &[
     ("GET", "/api/incidents/{id}/persons/confirmers"),
     // Vorschläge zum Rettungsmittel (LLH-1332): Fahrzeuge im Einsatz ohne Modul Fahrzeuge.
     ("GET", "/api/incidents/{id}/persons/transport-means"),
+    // Vorschläge zum Ziel eines Transports (LLH-2551): Krankenhäuser des Katalogs, ohne Personen.
+    ("GET", "/api/incidents/{id}/persons/hospitals"),
     ("POST", "/api/incidents/{id}/persons/{pid}/triage"),
     ("POST", "/api/incidents/{id}/persons/{pid}/whereabouts"),
     ("POST", "/api/incidents/{id}/persons/{pid}/notes"),
@@ -615,6 +619,8 @@ const BETREUUNGSSTELLE: &[(&str, &str)] = &[
     ("GET", "/api/incidents/{id}/persons/{pid}/state"),
     ("PATCH", "/api/incidents/{id}/persons/{pid}"),
     ("GET", "/api/incidents/{id}/persons/transport-means"),
+    // Vorschläge zum Ziel eines Transports (LLH-2551): Krankenhäuser des Katalogs, ohne Personen.
+    ("GET", "/api/incidents/{id}/persons/hospitals"),
     ("POST", "/api/incidents/{id}/persons/{pid}/whereabouts"),
     ("POST", "/api/incidents/{id}/persons/{pid}/notes"),
     ("GET", "/api/incidents/{id}/reports"),

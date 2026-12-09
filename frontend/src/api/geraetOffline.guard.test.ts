@@ -14,6 +14,8 @@ const ERWARTET: Record<Funktionsansicht, string[]> = {
     'einsatz-uhs-detail',
     'einsatz-personen-bestaetiger',
     'einsatz-personen-transportmittel',
+    // Krankenhäuser als Ziel des Transports (LLH-2551): Bezeichnung, Ort, Fachrichtungen.
+    'einsatz-personen-krankenhaeuser',
     // Reiter „Material“ (LLH-2536): Posten der eigenen UHS, ohne Personenbezug.
     'einsatz-material',
   ],
@@ -24,6 +26,8 @@ const ERWARTET: Record<Funktionsansicht, string[]> = {
     'einsatz-uhs-detail',
     'einsatz-personen-bestaetiger',
     'einsatz-personen-transportmittel',
+    // Krankenhäuser als Ziel des Transports (LLH-2551): Bezeichnung, Ort, Fachrichtungen.
+    'einsatz-personen-krankenhaeuser',
     // Reiter „Material“ (LLH-2536): Posten der eigenen UHS, ohne Personenbezug.
     'einsatz-material',
   ],

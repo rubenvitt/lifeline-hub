@@ -254,6 +254,8 @@ async fn org_grenze_liste_und_patch() {
             rufnummer: None,
             funkrufname: None,
             zustaendig: false,
+            fachrichtungen: Default::default(),
+            ort: None,
         },
     )
     .await
@@ -307,4 +309,150 @@ async fn patch_prueft_eingaben_und_leert_mit_null_oder_leer() {
     assert!(json.get("rufnummer").is_none(), "leer leert: {json}");
     assert!(json.get("funkrufname").is_none(), "null leert: {json}");
     assert_eq!(json["bezeichnung"], "ILS");
+}
+
+/// LLH-2551: ein Krankenhaus trägt Fachrichtungen (dieselben acht wie am Transport) und Ort.
+#[tokio::test]
+async fn krankenhaus_mit_fachrichtungen_und_ort() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (status, json) = create_stelle(
+        &app,
+        &admin,
+        r#"{"bezeichnung":"Klinikum Nord","art":"krankenhaus",
+            "fachrichtungen":["kinder","unfallchirurgie","kinder"],"ort":" Nordstadt "}"#,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{json}");
+    assert_eq!(json["art"], "krankenhaus");
+    assert_eq!(
+        json["fachrichtungen"],
+        serde_json::json!(["unfallchirurgie", "kinder"]),
+        "entdoppelt, in der Folge des Katalogs"
+    );
+    assert_eq!(json["ort"], "Nordstadt");
+    let id = json["id"].as_i64().unwrap();
+
+    let (status, json) = update_stelle(
+        &app,
+        &admin,
+        id,
+        r#"{"fachrichtungen":["psychiatrie"],"ort":null}"#,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["fachrichtungen"], serde_json::json!(["psychiatrie"]));
+    assert!(json.get("ort").is_none(), "null leert: {json}");
+
+    // Eine andere Art trägt eine leere Liste und keinen Ort.
+    let (_, polizei) =
+        create_stelle(&app, &admin, r#"{"bezeichnung":"Polizei","art":"polizei"}"#).await;
+    assert!(
+        polizei.get("fachrichtungen").is_none(),
+        "leer weggelassen: {polizei}"
+    );
+    assert!(polizei.get("ort").is_none());
+}
+
+/// LLH-2551: unbekannte Fachrichtung, zu viele und ein zu langer Ort sind 400 (das Feld für
+/// sich); Fachrichtungen oder Ort an einer anderen Art 422 (der Zusammenhang).
+#[tokio::test]
+async fn krankenhaus_angaben_werden_geprueft() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let neun = serde_json::json!([
+        "unfallchirurgie",
+        "verbrennung",
+        "kinder",
+        "neuro",
+        "innere",
+        "geburtshilfe",
+        "psychiatrie",
+        "sonstige",
+        "kinder"
+    ]);
+    for rumpf in [
+        r#"{"bezeichnung":"K","art":"krankenhaus","fachrichtungen":["zahnmedizin"]}"#.to_string(),
+        format!(r#"{{"bezeichnung":"K","art":"krankenhaus","fachrichtungen":{neun}}}"#),
+        format!(
+            r#"{{"bezeichnung":"K","art":"krankenhaus","ort":"{}"}}"#,
+            "o".repeat(101)
+        ),
+    ] {
+        let (status, json) = create_stelle(&app, &admin, &rumpf).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{rumpf}: {json}");
+    }
+    for rumpf in [
+        r#"{"bezeichnung":"P","art":"polizei","fachrichtungen":["innere"]}"#,
+        r#"{"bezeichnung":"P","art":"polizei","ort":"Nordstadt"}"#,
+    ] {
+        let (status, json) = create_stelle(&app, &admin, rumpf).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{rumpf}: {json}");
+    }
+
+    let (_, json) = create_stelle(
+        &app,
+        &admin,
+        r#"{"bezeichnung":"Klinikum","art":"krankenhaus","fachrichtungen":["innere"]}"#,
+    )
+    .await;
+    let id = json["id"].as_i64().unwrap();
+    let (status, json) = update_stelle(&app, &admin, id, r#"{"fachrichtungen":["x"]}"#).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{json}");
+    let (status, json) = update_stelle(&app, &admin, id, r#"{"art":"behoerde"}"#).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{json}");
+    let (status, json) = update_stelle(
+        &app,
+        &admin,
+        id,
+        r#"{"art":"behoerde","fachrichtungen":[],"ort":null}"#,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["art"], "behoerde");
+}
+
+/// LLH-2551: die Krankenhäuser als Vorschläge für das Ziel eines Transports, einsatzbezogen am
+/// Modul Personen: wer im Einsatz mitarbeitet, liest sie; wer kein Mitglied ist, nicht.
+#[tokio::test]
+async fn krankenhaeuser_am_einsatz_fuer_mitglieder() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let erika_id = benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    // Ottokar hat keine Mitgliedschaft im Einsatz.
+    benutzer_anlegen(&app, &admin, "ottokar", "keine").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    rolle_setzen(&app, &admin, einsatz, erika_id, "mitarbeit").await;
+    let erika = login_cookie(&app, "erika", "erikapw1").await;
+    let otto = login_cookie(&app, "ottokar", "ottokarpw1").await;
+
+    create_stelle(
+        &app,
+        &admin,
+        r#"{"bezeichnung":"St. Marien","art":"krankenhaus","fachrichtungen":["geburtshilfe"]}"#,
+    )
+    .await;
+    create_stelle(
+        &app,
+        &admin,
+        r#"{"bezeichnung":"Klinikum Nord","art":"krankenhaus","ort":"Nordstadt",
+            "fachrichtungen":["unfallchirurgie","neuro"]}"#,
+    )
+    .await;
+    create_stelle(&app, &admin, r#"{"bezeichnung":"Polizei","art":"polizei"}"#).await;
+
+    let pfad = format!("/api/incidents/{einsatz}/persons/hospitals");
+    let (status, json) = anfrage(&app, "GET", &pfad, &erika, None).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(
+        json,
+        serde_json::json!([
+            { "id": json[0]["id"], "name": "Klinikum Nord", "location": "Nordstadt",
+              "specialties": ["unfallchirurgie", "neuro"] },
+            { "id": json[1]["id"], "name": "St. Marien", "specialties": ["geburtshilfe"] },
+        ]),
+        "nur Krankenhäuser, ohne Rufnummer"
+    );
+    let (status, _) = anfrage(&app, "GET", &pfad, &otto, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "kein Mitglied des Einsatzes");
 }

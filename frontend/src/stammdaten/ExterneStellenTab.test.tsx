@@ -199,6 +199,46 @@ describe('ExterneStellenTab', () => {
  * Sortieren im Spaltenkopf (LLH-1096): Art in der Folge des Katalogs, Rufnummer und Funkrufname
  * sortieren; der Stand steht in der Adresse und kommt aus ihr zurück.
  */
+describe('ExterneStellenTab · Krankenhaus (LLH-2551)', () => {
+  it('zeigt die Fachrichtungen als Marken und den Ort, filtert nach Fachrichtung', async () => {
+    const nutzer = userEvent.setup();
+    const liste: ExterneStelle[] = [
+      ...KATALOG,
+      {
+        id: 4,
+        bezeichnung: 'Klinikum Nord',
+        art: 'krankenhaus',
+        aktiv: true,
+        zustaendig: false,
+        fachrichtungen: ['unfallchirurgie', 'kinder'],
+        ort: 'Nordstadt',
+      },
+      {
+        id: 5,
+        bezeichnung: 'St. Marien',
+        art: 'krankenhaus',
+        aktiv: true,
+        zustaendig: false,
+        fachrichtungen: ['geburtshilfe'],
+      },
+    ];
+    const { container } = render(admin, liste);
+    await screen.findByText('Klinikum Nord');
+    const zeile = screen.getByText('Klinikum Nord').closest('tr') as HTMLElement;
+    expect(within(zeile).getByText('Krankenhaus')).toBeInTheDocument();
+    expect(within(zeile).getByText('Unfallchirurgie')).toHaveAttribute('data-marke');
+    expect(within(zeile).getByText('Kinder')).toHaveAttribute('data-marke');
+    expect(within(zeile).getByText('Nordstadt')).toBeInTheDocument();
+
+    const kopf = screen.getByRole('columnheader', { name: /^Fachrichtungen/ });
+    await nutzer.click(kopf.querySelector('.ant-table-filter-trigger') as HTMLElement);
+    const korb = document.querySelector('.ant-table-filter-dropdown') as HTMLElement;
+    await nutzer.click(within(korb).getByText(/^Geburtshilfe/));
+    await nutzer.click(within(korb).getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(bezeichnungen(container)).toEqual(['St. Marien']));
+  });
+});
+
 describe('ExterneStellenTab · Sortieren (LLH-1096)', () => {
   it('Art und Rufnummer sortieren, die Adresse trägt die Sortierung', async () => {
     setzeViewportBreite(1600);

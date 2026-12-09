@@ -394,6 +394,7 @@ use utoipa::OpenApi;
         crate::externe_stelle::ExterneStelle,
         crate::externe_stelle::ExterneStelleArt,
         crate::externe_stelle::ExterneStelleKanal,
+        crate::externe_stelle::KrankenhausAuswahl,
         crate::externe_stelle::KanalArt,
         crate::externe_stelle::KanalMitStelle,
         crate::fahrzeug::EinsatzFahrzeugAnzeige,

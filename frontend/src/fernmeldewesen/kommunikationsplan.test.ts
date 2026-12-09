@@ -640,12 +640,13 @@ function planStelle(id: number, p: Partial<KommunikationsStelle>): Kommunikation
 }
 
 describe('Katalog „Externe Stellen“ im Kommunikationsplan (LLH-1165)', () => {
-  it('bildet Polizei auf Behörde und Hilfsorganisation auf sonstige Stelle ab (LFH-1194 D2)', () => {
+  it('bildet Polizei auf Behörde, Hilfsorganisation und Krankenhaus auf sonstige Stelle ab (LFH-1194 D2, LLH-2551)', () => {
     expect(STELLENART_AUS_KATALOG).toEqual({
       leitstelle: 'leitstelle',
       polizei: 'behoerde',
       behoerde: 'behoerde',
       hilfsorganisation: 'sonstige',
+      krankenhaus: 'sonstige',
       sonstige: 'sonstige',
     });
   });

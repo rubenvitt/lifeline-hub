@@ -41,6 +41,7 @@ beforeEach(async () => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
   server.use(
     http.get('/api/incidents/:einsatzId/uhs', () => HttpResponse.json([])),
+    http.get('/api/incidents/:einsatzId/persons/hospitals', () => HttpResponse.json([])),
     http.get('/api/incidents/:einsatzId/persons/transport-means', () =>
       HttpResponse.json({ im_einsatz: [], bisher: [], stamm: [] }),
     ),

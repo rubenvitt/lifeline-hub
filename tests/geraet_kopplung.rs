@@ -2347,6 +2347,40 @@ async fn tablet_bekommt_rettungsmittel_nur_aus_verbleiben_der_eigenen_uhs() {
     );
 }
 
+/// LLH-2551: Das UHS-Tablet liest die Krankenhäuser des Katalogs als Vorschläge für das Ziel eines
+/// Transports über die einsatzbezogene Route; den Katalog der Organisation selbst erreicht es nicht.
+#[tokio::test]
+async fn tablet_liest_krankenhaeuser_am_einsatz_nicht_den_org_katalog() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (einsatz, _nord, _sued, geraet) = zwei_uhs_mit_tablet(&app, &admin).await;
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        "/api/external-agencies",
+        &admin,
+        Some(
+            &json!({ "bezeichnung": "Klinikum Nord", "art": "krankenhaus",
+                      "fachrichtungen": ["unfallchirurgie"] }),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/persons/hospitals"),
+        &geraet,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v[0]["name"], "Klinikum Nord");
+    assert_eq!(v[0]["specialties"], json!(["unfallchirurgie"]));
+    let (s, _) = anfrage(&app, "GET", "/api/external-agencies", &geraet, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+}
+
 /// LLH-2198/LLH-2247 (M5): Die UHS-Ansicht des Tablets trägt das Modul Personen, also nennt
 /// das UHS-Detail die Person der Belegung (`person_id`); ohne dieses Recht fiele sie weg.
 #[tokio::test]

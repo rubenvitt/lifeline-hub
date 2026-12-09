@@ -319,6 +319,8 @@ async fn fremde_org_sieht_404() {
             rufnummer: None,
             funkrufname: None,
             zustaendig: false,
+            fachrichtungen: Default::default(),
+            ort: None,
         },
     )
     .await
