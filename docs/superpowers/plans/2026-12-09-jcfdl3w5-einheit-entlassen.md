@@ -92,11 +92,13 @@ Rückgängig.
 - Modify: `frontend/src/kraefte/tafel/useTafelUmgliedern.tsx` (⋮ „Entlassen …“ vor „Auflösen …“, gefahr; Rückfrage-Modal mit Vorschau), `umgliedernKern.ts` (`entlassenFolge(v: EinheitEntlassungVorschau): string`), `useUmgliedern.ts` (Quittung für Entlassung: `zeigeEntlassung(eid, name)`; Rückgängig ruft `nimmEinheitEntlassungZurueck`; mit `ausgelassen` bleibt die Zeile ohne Rückgängig mit „wieder im Einsatz, ohne …“), `QuittungsZeile.tsx` (`endgueltig`)
 - Test: `umgliedernKern.test.ts` (`entlassenFolge`), `KraefteuebersichtPage.test.tsx` (Menü → Rückfrage mit Vorschau → `entlasseEinheit` mit expected → Quittung → Rückgängig), `frontend/e2e/kraefte-umgliedern.spec.ts` (Entlassen + Rückgängig gegen den echten Server)
 
-- [ ] Tests zuerst, dann umsetzen; Rückfrage: Laden zeigt Spinner, `gesperrt` sperrt den Knopf mit Grund, 409 zeigt „Zwischenzeitlich geändert“ und lädt die Vorschau neu.
-- [ ] tsc, oxlint, prettier, Vitest der Tafel + Guards, e2e-Spec grün; Commit.
+- [x] Tests zuerst, dann umsetzen; Rückfrage: Laden zeigt Spinner, `gesperrt` sperrt den Knopf mit Grund, 409 zeigt „Zwischenzeitlich geändert“ und lädt die Vorschau neu.
+- [x] tsc, oxlint, prettier, Vitest der Tafel + Guards, e2e-Spec grün; Commit.
 
 ### Task 4: Doku, Bilder, PR
 
-- [ ] `docs/anwender/kapitel/meldebild.md`: Absatz „Einheit entlassen“ (Rückfrage, Rückgängig 10 min, was nicht zurückkommt); `frontend/src/kraefte/AGENTS.md` Satz zu E1.
-- [ ] Bilder (Rückfrage, Quittung) hell/dunkel nach `/mnt/project-files/llh-2541/bilder/`.
-- [ ] Gates, Push, PR gegen alpha, Thread LLH-2542 benachrichtigen.
+- [x] `docs/anwender/kapitel/meldebild.md`: Absatz „Einheit entlassen“ (Rückfrage, Rückgängig 10 min, was nicht zurückkommt); `frontend/src/kraefte/AGENTS.md` Satz zu E1.
+- [x] Bilder (Rückfrage, Quittung) hell/dunkel nach `/mnt/project-files/llh-2541/bilder/`.
+- [x] Gates, Push, PR gegen alpha, Thread LLH-2542 benachrichtigen.
+
+**Stand 09.12.:** Umgesetzt. Abweichungen im Bau: Material auf einem Fahrzeug des Teilbaums geht mit; „Entlassen …“ steht nicht rot (umkehrbar, Menüfarbe-Wächter LLH-1722); Fernmeldeskizze steht bei Betroffenheit in `ausgelassen`; der Arbeitsplatz reicht die Quittung über den Navigationszustand `TafelRueckkehr` an die Tafel.
