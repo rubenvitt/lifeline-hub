@@ -6508,7 +6508,9 @@
           "einheit_vorlage",
           "schichtmodell",
           "planung",
-          "konto"
+          "konto",
+          "qualifikation",
+          "fahrzeug_status"
         ]
       },
       "DemoVorgang": {
@@ -17145,6 +17147,36 @@
             "type": "integer",
             "format": "int64",
             "description": "Ausgegebene Menge des Postens vor und nach dieser Bewegung."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MaterialMovementKind"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recorded_at": {
+            "type": "string"
+          }
+        }
+      },
+      "MaterialMovementEntry": {
+        "type": "object",
+        "description": "Eine Bewegung für „Letzte Buchungen“ (LLH-2536): wann, wie viel und von welchem Konto (am Gerät\ndessen Bezeichnung, sonst der Anzeigename der Person). `recorded_at` im Wire-Format wie\n[`MaterialMovement`].",
+        "required": [
+          "id",
+          "kind",
+          "quantity",
+          "recorded_at",
+          "booked_by"
+        ],
+        "properties": {
+          "booked_by": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
           },
           "kind": {
             "$ref": "#/components/schemas/MaterialMovementKind"

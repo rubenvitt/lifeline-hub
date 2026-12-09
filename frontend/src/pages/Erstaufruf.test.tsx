@@ -13,7 +13,6 @@ import BetreuungsstelleDetailPage from './BetreuungsstelleDetailPage';
 import DokumentePage from './DokumentePage';
 import EinheitAusVorlagePage from './EinheitAusVorlagePage';
 import EinheitDetailPage from './EinheitDetailPage';
-import EinheitenPage from './EinheitenPage';
 import EinsatzabschnittePage from './EinsatzabschnittePage';
 import EinsatzdatenPage from './EinsatzdatenPage';
 import EinsatzEinstellungenPage from './EinsatzEinstellungenPage';
@@ -73,13 +72,6 @@ const FAELLE: {
     pfad: 'dokumente',
     modul: 'dokumente',
     element: <DokumentePage />,
-  },
-  {
-    seite: 'Einheiten',
-    muster: 'einheiten',
-    pfad: 'einheiten',
-    modul: 'einheiten',
-    element: <EinheitenPage />,
   },
   {
     seite: 'Einsatzabschnitte',

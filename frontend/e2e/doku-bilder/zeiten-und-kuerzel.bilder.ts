@@ -5,7 +5,7 @@ import { anmelden, demoEinsatz, expect, fotografiere, test, uhrAnhalten } from '
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep zeiten-und-kuerzel`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
- *   staerke.png  frontend/src/kraefte/Verdichtungszeile.tsx (Form `meta` im Kopf von pages/EinheitenPage.tsx),
+ *   staerke.png  frontend/src/kraefte/Verdichtungszeile.tsx (Form `meta` im Kopf von pages/FahrzeugePage.tsx),
  *                frontend/src/anzeige/staerke.ts
  */
 
@@ -16,7 +16,8 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     await uhrAnhalten(page);
     const demo = await demoEinsatz(page);
-    await page.goto(`/einsaetze/${demo.id}/einheiten`);
+    // Die Seite „Einheiten“ ist seit LLH-2542 die Tafel; die Fahrzeugseite trägt dieselbe Meta.
+    await page.goto(`/einsaetze/${demo.id}/fahrzeuge`);
     // Die Stärke steht seit LLH-1786 als Meta im Seitenkopf; fotografiert wird die Meta-Gruppe.
     const zeile = page.locator('[data-lfh="seitenkopf"] .lfh-seitenkopf__meta');
     await expect(zeile).toContainText('Stärke F/UF/M//Σ');

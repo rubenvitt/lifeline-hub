@@ -24,6 +24,8 @@ import {
  *   grundriss.png   frontend/src/pages/uhs/UhsDetailPage.tsx, frontend/src/pages/uhs/Grundriss.tsx
  *   sichtung.png    frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/geraet/BestaetigtVonFeld.tsx
  *   laptop-uhs.png  frontend/src/geraet/GeraetStellePage.tsx, frontend/src/pages/uhs/UhsKraefte.tsx
+ *   material-entnehmen.png  frontend/src/geraet/material/MaterialZaehlSeite.tsx
+ *   material-status.png     frontend/src/geraet/material/MaterialGeraetStatus.tsx
  */
 
 const KAPITEL = 'geraet-uhs';
@@ -197,7 +199,13 @@ test.describe(KAPITEL, () => {
       KONTEXTE.fuekw,
     );
     try {
-      await expect(nav.getByRole('link')).toHaveText(['Patienten', 'Aufnahme', 'Grundriss', 'UHS']);
+      await expect(nav.getByRole('link')).toHaveText([
+        'Patienten',
+        'Aufnahme',
+        'Grundriss',
+        'Material',
+        'UHS',
+      ]);
       await nav.getByRole('link', { name: 'UHS' }).click();
       await expect(geraet).toHaveURL(/\/stelle$/);
       await geraet.getByRole('tab', { name: 'Kräfte' }).click();
@@ -219,4 +227,98 @@ test.describe(KAPITEL, () => {
       await kontext.close();
     }
   });
+
+  test('Material am Tablet: entnehmen und Gerätestatus', async ({ page, browser }) => {
+    const { kontext, geraet, nav, einsatz, uhs } = await uhsGeraet(
+      page,
+      browser,
+      'uhs-tablet',
+      'Tablet Eingang',
+      KONTEXTE.tablet,
+    );
+    try {
+      const material = await materialDerUhs(page, einsatz, uhs.id);
+      // Eine Buchung der Einsatzleitung vorab: „Letzte Buchungen“ zeigt Person und Gerät.
+      await fuelle(
+        page,
+        'post',
+        `/api/incidents/${einsatz}/material/${material.decken}/movements`,
+        {
+          kind: 'issue',
+          quantity: 6,
+        },
+      );
+
+      await nav.getByRole('link', { name: 'Material' }).click();
+      await geraet.getByRole('button', { name: 'Entnehmen: Rettungsdecke' }).click();
+      const plusEins = geraet.getByRole('button', { name: '+1 Entnehmen' });
+      for (let i = 0; i < 2; i++) await plusEins.click();
+      await geraet.getByRole('button', { name: 'Buchen', exact: true }).click();
+      await expect(geraet.getByText('Tablet Eingang').first()).toBeVisible();
+      for (let i = 0; i < 3; i++) await plusEins.click();
+      await expect(geraet.locator('[data-lfh="sammlung-menge"]')).toHaveText('3');
+      await geraet.mouse.move(0, 0);
+      await fotografiere(geraet.locator('main'), KAPITEL, 'material-entnehmen');
+      await geraet.getByRole('button', { name: 'Buchen', exact: true }).click();
+
+      await nav.getByRole('link', { name: 'Material' }).click();
+      await geraet.getByRole('button', { name: /^Status Absaugpumpe:/ }).click();
+      const status = geraet.getByRole('group', { name: 'Status' });
+      await status.getByRole('button', { name: /defekt/i }).click();
+      await expect(geraet.getByRole('button', { name: 'Rückgängig: Absaugpumpe' })).toBeVisible();
+      await geraet.mouse.move(0, 0);
+      await fotografiere(geraet.locator('main'), KAPITEL, 'material-status');
+    } finally {
+      await kontext.close();
+    }
+  });
 });
+
+/**
+ * Material an der Demo-UHS für die Bilder (die Übungslage hat Material nur an Einheiten): je
+ * Bezeichnung einmal angelegt, eine Wiederholung findet den Posten wieder.
+ */
+async function materialDerUhs(
+  page: Page,
+  einsatz: number,
+  uhsId: number,
+): Promise<{ decken: number }> {
+  const antwort = await page.request.get(`/api/incidents/${einsatz}/material`);
+  expect(antwort.ok(), `Material: ${antwort.status()}`).toBe(true);
+  const vorhanden = (await antwort.json()) as {
+    id: number;
+    bezeichnung: string;
+    uhs_id?: number;
+  }[];
+  const ids: Record<string, number> = {};
+  const posten: { bezeichnung: string; menge?: number; art?: string }[] = [
+    { bezeichnung: 'Rettungsdecke', menge: 50, art: 'verbrauchsgut' },
+    { bezeichnung: 'Kühlkompresse', menge: 20, art: 'verbrauchsgut' },
+    { bezeichnung: 'Verbandpäckchen', menge: 40, art: 'verbrauchsgut' },
+    { bezeichnung: 'Absaugpumpe' },
+    { bezeichnung: 'Beatmungsbeutel' },
+  ];
+  for (const p of posten) {
+    const da = vorhanden.find((m) => m.bezeichnung === p.bezeichnung && m.uhs_id === uhsId);
+    if (da) {
+      ids[p.bezeichnung] = da.id;
+      continue;
+    }
+    const neu = await fuelle<{ id: number }>(page, 'post', `/api/incidents/${einsatz}/material`, {
+      adhoc: { bezeichnung: p.bezeichnung },
+      ...(p.menge ? { menge: p.menge, art: p.art } : {}),
+      uhs_id: uhsId,
+    });
+    ids[p.bezeichnung] = neu.id;
+  }
+  // Verbandpäckchen fast aufgebraucht: die Liste zeigt „knapp“.
+  if (!vorhanden.some((m) => m.bezeichnung === 'Verbandpäckchen' && m.uhs_id === uhsId)) {
+    await fuelle(
+      page,
+      'post',
+      `/api/incidents/${einsatz}/material/${ids['Verbandpäckchen']}/movements`,
+      { kind: 'issue', quantity: 34 },
+    );
+  }
+  return { decken: ids['Rettungsdecke'] };
+}

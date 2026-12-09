@@ -118,8 +118,11 @@ pub async fn importieren_mit_konten_tx(
         ));
     }
 
-    // 2. Den ganzen Katalogbedarf auflösen, bevor geschrieben wird.
-    let kataloge = katalog::aufloesen_tx(conn, org_id, &sz.katalog_bedarf()).await?;
+    // 2. Den ganzen Katalogbedarf auflösen, bevor geschrieben wird. Was die Lage mitbringt
+    //    (LLH-2533, ADR-0174), entsteht erst mit den Stammdaten; hier nur die Prüfung, dass kein
+    //    deaktivierter Eintrag gleichen Namens im Weg steht.
+    let mut kataloge = katalog::aufloesen_tx(conn, org_id, &sz.katalog_bedarf_der_org()).await?;
+    katalog::mitgebrachte_pruefen_tx(conn, org_id, sz).await?;
 
     // 3. Der Einsatz über den Betriebsweg: Einsatznummer, ID-Sperre (D6), Admin als
     //    Einsatzleitung.
@@ -176,6 +179,9 @@ pub async fn importieren_mit_konten_tx(
 
     // 5. Stammdaten (D8).
     let mut stamm = stammdaten_importieren_tx(conn, org_id, import_id, sz).await?;
+    for (eintrag, id) in &stamm.mitgebracht {
+        kataloge.ergaenzen(*eintrag, *id);
+    }
 
     // 5a. Schichtmodell (LLH-1122): hat der Demo-Einsatz bei der Anlage keine Vorgabe der
     //     Organisation bekommen, wird das Szenario-Modell seine Vorgabe (eine Kopie wie bei der
@@ -496,8 +502,8 @@ impl Ablauf<'_> {
 
     /// Verbleib wie `routes/einsatz_person.rs::verbleib` (LLH-1576): dieselben Paarungsregeln
     /// (422 als `Internal`, das Drehbuch wäre falsch), das Ereignis mit der Schrittzeit, der
-    /// Auto-Austritt aus der UHS bei Transport, Entlassung und Notunterkunft und der System-Eintrag
-    /// ohne die Angaben aus LLH-1568. Ein Eigentransport nennt den Funkrufnamen des Fahrzeugs.
+    /// Auto-Austritt aus der UHS bei Transport, Entlassung, Notunterkunft und Verbleib des
+    /// Leichnams (LLH-2375) und der System-Eintrag ohne die Angaben aus LLH-1568. Ein Eigentransport nennt den Funkrufnamen des Fahrzeugs.
     ///
     /// Nachtrag D9: Der Austritt schreibt seine Zeit im Repo mit `datetime('now')`; der Zweig
     /// stellt genau das Austritts-Ereignis dieses Schritts auf die Schrittzeit, sonst läge jeder
@@ -577,7 +583,10 @@ impl Ablauf<'_> {
         // späteren Zugang, die übrigen Bedingungen der Route entfallen.
         if matches!(
             v.art,
-            VerbleibArt::Transport | VerbleibArt::Entlassung | VerbleibArt::Notunterkunft
+            VerbleibArt::Transport
+                | VerbleibArt::Entlassung
+                | VerbleibArt::Notunterkunft
+                | VerbleibArt::Verstorben
         ) {
             let merker: i64 = sqlx::query_scalar(
                 "SELECT COALESCE(MAX(id), 0) FROM person_uhs_belegung WHERE einsatz_id = ?",
@@ -674,6 +683,20 @@ impl Ablauf<'_> {
                     None => None,
                 };
                 let typ_id = self.kataloge.id(Katalogeintrag::Einheitstyp(v.typ))?;
+                // Eigenes Qualifikationssoll (LLH-2533) in der Speicherform der Route.
+                let quali_soll = crate::personal::quali_soll::form(
+                    &v.quali_soll
+                        .iter()
+                        .map(|(label, anzahl)| {
+                            Ok(crate::personal::quali_soll::QualiSollEingabe {
+                                qualifikation_id: self
+                                    .kataloge
+                                    .id(Katalogeintrag::Qualifikation(label))?,
+                                anzahl: *anzahl,
+                            })
+                        })
+                        .collect::<Result<Vec<_>, AppError>>()?,
+                )?;
                 let id = crate::einheit::repo::anlegen_tx(
                     conn,
                     self.einsatz_id,
@@ -686,11 +709,11 @@ impl Ablauf<'_> {
                         soll_fuehrer: None,
                         soll_unterfuehrer: None,
                         soll_mannschaft: None,
-                        quali_soll: None,
+                        quali_soll: quali_soll.as_deref(),
                         bemerkung: None,
                         funkrufname: None,
                         sortier: v.sortier,
-                        tz_fachaufgabe: None,
+                        tz_fachaufgabe: v.tz_fachaufgabe,
                         tz_organisation: None,
                     },
                     self.admin_id,
@@ -1680,6 +1703,7 @@ impl Ablauf<'_> {
             | Vorgang::Schaden(_)
             | Vorgang::SchadenUebergabe { .. }
             | Vorgang::Handstatus { .. }
+            | Vorgang::HandstatusLabel { .. }
             | Vorgang::Schicht { .. }
             | Vorgang::SchichtAbloeser { .. }
             | Vorgang::SchichtVollzug { .. } => {

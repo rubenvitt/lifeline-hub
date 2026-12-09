@@ -46,7 +46,10 @@ import {
   type OfflineSchreibaktion,
 } from './queue';
 import { discardFruehereKopplung, useFruehereKopplungCount } from './fruehereKopplung';
-import NichtGesendetListe, { aktionWortErinnerung } from './NichtGesendetListe';
+import NichtGesendetListe, {
+  aktionWortErinnerung,
+  materialbewegungText,
+} from './NichtGesendetListe';
 import { useOfflineQueueZaehler } from './useOfflineQueueZaehler';
 import { PERSON_EINTRAG_ABGELEHNT } from './personEintrag';
 import { ANLIEGEN_LABEL } from '../infotelefon/labels';
@@ -90,6 +93,10 @@ function aktionsTitel(aktion: OfflineSchreibaktion): string {
       return `Abgelehnte Abmeldung: ${aktion.bezeichnung}`;
     case 'ausgabe':
       return `Abgelehnte Verpflegungsausgabe: ${aktion.bezeichnung}`;
+    case 'materialbewegung':
+      // LLH-2536: Menge und Posten („Nicht gebucht: 3 × Rettungsdecke“); der Grund (mehr als übrig,
+      // nicht mehr an der eigenen Stelle) steht darunter.
+      return `Nicht gebucht: ${materialbewegungText(aktion)}`;
     case 'eintreffen':
       // LLH-1075 Teil III: Kraft und Raum; der Grund (Raum aufgelöst, schon in einem Raum,
       // schon im Einsatz) steht darunter.

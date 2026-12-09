@@ -11,7 +11,7 @@
  */
 import { Button, Dropdown, type MenuProps } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { IconChevronRunter, IconPunkteSenkrecht } from '../icons';
+import { IconChevronRechts, IconChevronRunter, IconHaken, IconPunkteSenkrecht } from '../icons';
 
 /** Ein Eintrag des gebündelten Menüs. */
 export interface MenueEintrag<K extends string = string> {
@@ -29,16 +29,33 @@ export interface MenueEintrag<K extends string = string> {
   icon?: ReactNode;
   /** Gerade nicht möglich, aber sein Fehlen verwirrte (oberster Pegel: „Nach oben"). */
   gesperrt?: true;
+  /**
+   * Untermenü (Abschnitt einer Karte, LLH-2541): der Eintrag selbst ist dann keine Aktion, gewählt
+   * wird ein Eintrag darunter. Eine Ebene; die Gefahr gehört nicht hinein.
+   */
+  unter?: readonly MenueEintrag[];
+  /** Der Wert, der gerade gilt: ein Haken am Ende des Eintrags (im Untermenü der aktuelle). */
+  gewaehlt?: true;
 }
 
 /** Menüeinträge für antd: die Gefahr hinter einem Trenner, sonst in Lieferreihenfolge. */
 export function menueEintraege(eintraege: readonly MenueEintrag[]): MenuProps['items'] {
-  const eintrag = (e: MenueEintrag) => ({
+  const eintrag = (e: MenueEintrag): NonNullable<MenuProps['items']>[number] => ({
     key: e.key,
     label: e.label,
     ...(e.icon != null ? { icon: e.icon } : {}),
     ...(e.gesperrt ? { disabled: true } : {}),
     ...(e.gefahr ? { danger: true } : {}),
+    ...(e.gewaehlt
+      ? {
+          extra: (
+            <span role="img" aria-label="gewählt" style={{ display: 'inline-flex' }}>
+              <IconHaken />
+            </span>
+          ),
+        }
+      : {}),
+    ...(e.unter ? { children: e.unter.map(eintrag) } : {}),
   });
   const neutral = eintraege.filter((e) => !e.gefahr);
   const gefahr = eintraege.filter((e) => e.gefahr);
@@ -68,7 +85,7 @@ export interface MenueAusloeserProps<K extends string = string> {
    * Sichtbares Wort statt ⋮ (etwa „Mehr“ in einer Werkzeugzeile, LLH-2418): ein Knopf mit dem Wort
    * und einem Winkel. `zugaenglicherName` bleibt der vorgelesene Name.
    */
-  label?: string;
+  label?: ReactNode;
   /**
    * Nur ein Winkel statt ⋮, als zweiter Teil eines geteilten Knopfs (Spielarten eines Nebenwegs,
    * LLH-2435): sekundäre Knopfgestalt, damit er sich in `Space.Compact` an den Knopf davor fügt.
@@ -79,6 +96,11 @@ export interface MenueAusloeserProps<K extends string = string> {
    * als gewählt hervor. Ohne ihn ist das Menü eine reine Aktionsliste.
    */
   gewaehlt?: K;
+  /**
+   * Das Wort selbst ist der Auslöser, ohne Rahmen und Winkel, in einer Textzeile (Personennamen
+   * auf der Kräfte-Tafel, LLH-2541). Nur mit `label`.
+   */
+  wort?: true;
 }
 
 export function MenueAusloeser<K extends string = string>({
@@ -91,6 +113,7 @@ export function MenueAusloeser<K extends string = string>({
   label,
   winkel,
   gewaehlt,
+  wort,
 }: MenueAusloeserProps<K>) {
   const [offen, setOffen] = useState(false);
   const isLeer = eintraege.length === 0;
@@ -139,13 +162,37 @@ export function MenueAusloeser<K extends string = string>({
         onOpenChange={setOffen}
         menu={{
           items: menueEintraege(eintraege),
+          // antds Pfeil trägt den Namen „right“ in den Namen des Eintrags („Abschnitt right“).
+          expandIcon: (
+            <span aria-hidden="true" style={{ display: 'inline-flex', marginInlineStart: 'auto' }}>
+              <IconChevronRechts />
+            </span>
+          ),
           ...(gewaehlt != null ? { selectable: true, selectedKeys: [gewaehlt] } : {}),
           // Zuordnung am Menü, nicht je Eintrag: die Einträge bleiben reine Beschreibung.
           onClick: ({ key }) => onWahl(key as K),
         }}
       >
         {/* Kein `size`: die Höhe kommt aus `controlHeight` und zieht mit der Dichtestufe mit. */}
-        {label != null ? (
+        {label != null && wort ? (
+          <Button
+            type="text"
+            disabled={gesperrt}
+            loading={laeuft}
+            aria-label={zugaenglicherName}
+            style={{
+              padding: 0,
+              height: 'auto',
+              font: 'inherit',
+              color: 'inherit',
+              whiteSpace: 'normal',
+              textAlign: 'start',
+              verticalAlign: 'baseline',
+            }}
+          >
+            {label}
+          </Button>
+        ) : label != null ? (
           <Button disabled={gesperrt} loading={laeuft} aria-label={zugaenglicherName}>
             {label}
             <span aria-hidden="true" style={{ display: 'inline-flex' }}>

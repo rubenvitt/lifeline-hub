@@ -144,6 +144,12 @@ wire_enum! {
         /// Übungskonto (LLH-2316, ADR-0164). Im Bericht: `angelegt`, `mitbenutzt` = wieder
         /// genutzt, `entfernt` = deaktiviert; gelöscht wird ein Konto nie.
         Konto => "konto",
+        /// Qualifikation, die die Lage mitbringt, weil der Organisation sie fehlt (LLH-2533,
+        /// ADR-0174), etwa „Rettungshundeführer Fläche“.
+        Qualifikation => "qualifikation",
+        /// Status einer Einheit ohne Fahrzeug, den die Lage mitbringt (LLH-2533, ADR-0174), etwa
+        /// „Suche“. Er steht im Fahrzeugstatus-Katalog, daher der Wire-Wert.
+        Einheitenstatus => "fahrzeug_status",
     }
 }
 

@@ -91,7 +91,6 @@ test(`Erstaufruf mit langsamem Server, ${FUEKW.width}×${FUEKW.height}: CLS < ${
 const WEITERE_MODULE = [
   'einsatzdaten',
   'auftraege',
-  'einheiten',
   'personal',
   'fahrzeuge',
   'lageberichte',

@@ -580,6 +580,18 @@ describe('istPfadGesperrt (LFH-888)', () => {
     expect(istPfadGesperrt('/einsaetze/1/etb', f)).toBe(false);
   });
 
+  it('die Ansicht „Personen“ der Kräfte folgt der Freigabe des Moduls Personal (LLH-2543)', () => {
+    const f = freigabenFixture({ personal: { zugriff: false } });
+    expect(istPfadGesperrt('/einsaetze/1/kraefteuebersicht?ansicht=personen&personal=8', f)).toBe(
+      true,
+    );
+    expect(istPfadGesperrt('/einsaetze/1/personal', f)).toBe(true);
+    // Die Tafel und die Ansicht einer Kraft hängen nicht an der Liste.
+    expect(istPfadGesperrt('/einsaetze/1/kraefteuebersicht', f)).toBe(false);
+    expect(istPfadGesperrt('/einsaetze/1/kraefteuebersicht?ansicht=verlauf', f)).toBe(false);
+    expect(istPfadGesperrt('/einsaetze/1/personal/5', f)).toBe(true);
+  });
+
   it('außerhalb eines Moduls oder bei unbekannten Freigaben nie gesperrt', () => {
     expect(istPfadGesperrt('/admin/stammdaten/personal', freigabenFixture())).toBe(false);
     expect(istPfadGesperrt('/einsaetze/1/personen', undefined)).toBe(false);

@@ -210,6 +210,27 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   Inhalt ab (Nachweis `e2e/geraet-lagemonitor.spec.ts`). Ohne Kartengrafik steht in der Kachel
   „Lagekarte“ nur der Zustand, der Rest des Monitors läuft weiter (LLH-1377, Regel in
   `pages/lagekarte/AGENTS.md`, „Karte ohne Grafik“).
+- **Material im Feld** (LLH-2536, Entwurf LLH-2298 Weg A, `material-feld`): UHS-Tablet und
+  UHS-Laptop buchen Material am eigenen Ort im Reiter „Material“ (`geraet/material/`, Pfade
+  `geraetMaterialPfad`, `geraetMaterialPostenPfad`). Der Server ist die Schranke: Liste,
+  `…/material/{id}/movements` (POST und GET), Status-PATCH und `…/status/undo` stehen in
+  `UHS_TABLET` und `UHS_LAPTOP`; `material::ort::fordere_ort_des_geraets` lässt nur Posten an der
+  eigenen Stelle der Bindungsart zu (anderswo oder ohne Ort 404, auch beim Lesen der Bewegungen).
+  Der PATCH nimmt am Gerät nur `status` und `bemerkung` (sonst 403); Zuordnen, Erfassen,
+  Aufteilen, Menge und Art ändern, Lösen, Stornieren, Entlassen und Nachforderungen bleiben der
+  Führung. Ein Posten am BR ist für ein UHS-Gerät 404 und umgekehrt (`geraet_sieht_ort` je
+  Ortsart). Bedienung: Liste mit zwei Gruppen in fester Folge und EINEM Knopf je Zeile, Zählseite
+  mit der Zählleiste der Verpflegung (`useMaterialSammlung`, Sammelregel 3 s / 15 s, „Buchen“
+  sofort, beim Verlassen und Verbergen vormerken), Gerätestatus als große Flächen mit stehender
+  Quittung für die zehn Minuten der Rücknahme (`stehendeQuittung.ts`, nicht als Toast). Ohne Netz
+  merken Entnehmen und Zurücklegen vor (Aktion `materialbewegung`, `recorded_at`, Ablehnung
+  „Nicht gebucht: 3 × Rettungsdecke“); der Status ist gesperrt („Ohne Verbindung nicht änderbar“),
+  ein später nachgereichter Wechsel überschriebe, was die Führung inzwischen weiß. Die Liste liegt
+  im Stand des Geräts (`GERAET_OFFLINE`, `einsatz-material`), die letzten Bewegungen nicht (sie
+  nennen, wer gebucht hat). „knapp“ ist fest: Rest ≤ 20 % der Menge (`istKnapp`). Den Platz rechts
+  im Kopf (`kopfAktion` an `GeraetMaterialPage` und `MaterialPostenPage`) füllen „Nachschub
+  melden“ und „Ausfall melden“ (LLH-2538). Der Bereich „UHS“ des Laptops zeigt das Material weiter
+  nur lesend; bedient wird im Reiter.
 - **Bereitstellungsraum** (LFH-1042): Startseite ist der eigene Raum, die geteilte
   `BrDetailPage` unter `/geraet/:id/br/:brId` (`GeraetBr` hält die Kennung beim eigenen); ohne
   `br-verwalten` kein Umschalter, kein Auflösen und Stornieren, kein gemerkter Raum. Den Verlauf
@@ -247,8 +268,15 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   Entscheidung 15.10.2026) und bucht „Ausrücken buchen“ als Austritt über `…/belegung`; „Austragen“
   steht an Desktop und Gerät im Aktionsmenü der Zeile. Meldungen an
   die Einsatzleitung baut nur `geraet/GeraetMeldungen.tsx` (UHS-Laptop, Abschnitt, Bereitstellungsraum,
-  Verpflegung, Einheit); das Navigationsziel heißt bei Abschnitt, Einheit, Bereitstellungsraum und
-  Verpflegung „Melden“.
+  Verpflegung, Einheit, UHS-Tablet); das Navigationsziel heißt bei Abschnitt, Einheit, Bereitstellungsraum und
+  Verpflegung „Melden“. **Nachschub und Ausfall** (LLH-2538, Entwurf LLH-2298): UHS-Tablet,
+  UHS-Laptop und Bereitstellungsraum (`nachschub-melden`) melden über die eigene Seite
+  `geraet/material/NachschubMeldenPage.tsx` (`geraetNachschubPfad`, mit `ausfall` für ein Gerät),
+  erreichbar nur über `NachschubMeldenKnopf` und `AusfallMeldenKnopf` am Material. Vorbelegt sind
+  die angekreuzten Posten (vorgeschlagen: `istKnapp` = Rest ≤ 20 % und aufgebraucht), „dringend“,
+  Art „Meldung“; der Inhalt folgt der Auswahl, ein umgeschriebener Wortlaut bleibt
+  (`zieheInhaltNach`). Das UHS-Tablet hat dafür `GET`/`POST …/reports` und das Lese-Modul
+  `meldungen`, aber keinen Bereich „Melden“. Ein Gerät legt nie eine Nachforderung an.
   Neben der Priorität wählt die `Segmentleiste` „Art“ zwischen Meldung und Lagemeldung (LLH-1031):
   Lagemeldung sendet `meldungsart = 'lagemeldung'` auch mit Priorität sofort, Meldung wie bisher
   (`sofortmeldung` bei sofort, sonst `sonstige`); nach dem Senden steht wieder „Meldung“. Der

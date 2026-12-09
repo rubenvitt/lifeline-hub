@@ -85,6 +85,9 @@ Einheiten-Vorlagen, Schichtmodelle und Planungen, was entfernt und was behalten 
   „Rettungsstaffel“, beide mit Demo-Fahrzeugen und Stammbesetzung. Gibt es schon eine aktive Vorlage mit demselben Namen,
   benutzt der Import sie unverändert mit. Ist der Sanitätszug mitbenutzt, steht eine neu
   angelegte Rettungsstaffel ohne Unterstellung.
+- Nur beim Starkregen: die Einheiten-Vorlage „Rettungshundegruppe“ mit den Untereinheiten
+  „RH-Trupp Fläche 1“, „RH-Trupp Fläche 2“ und „RH-Trupp Mantrailing“, alle mit der Fachaufgabe
+  Rettungshunde und Stammbesetzung, jeder Trupp mit dem Qualifikationssoll seiner Sparte.
 - Nur beim Starkregen: das Schichtmodell „12-h-Schicht Hochwasser“ mit Wechsel um 06:00 und
   18:00 und vier Stunden Mindestdauer. Es wird nie die Vorgabe der Organisation, prägt also keinen echten Einsatz; der
   Demo-Einsatz nimmt es als seine Vorgabe für die Ablösung, wenn die Organisation keine eigene
@@ -95,9 +98,14 @@ Einheiten-Vorlagen, Schichtmodelle und Planungen, was entfernt und was behalten 
   Festbeginn, Einlass Bühne, Bühnenprogramm und Feuerwerk. Gibt es schon eine
   Planung mit demselben Namen, die nicht aus dem Import stammt, bleibt sie unverändert und wird
   mitbenutzt.
-- Benutzerkonten nur mit „Übungskonten anlegen“ (unten). Kataloge wie Status, Einheitstypen und
-  Qualifikationen benutzt der Import nur mit; fehlt ein benötigter Eintrag, bricht er mit einer
-  Meldung ab.
+- Nur beim Starkregen: die Qualifikationen „Rettungshundeführer“ und, darauf verkettet,
+  „Rettungshundeführer Fläche“, „… Trümmer“, „… Mantrailing“ und „… Wasser“, dazu die
+  Fahrzeug-Status „Suche“ und „Pause“ ohne Funkmeldestatus. Fehlen sie der Organisation, legt der
+  Import sie mit Demo-Marke an; gibt es sie schon, benutzt er sie unverändert mit. Ist einer davon
+  deaktiviert, bricht der Import mit einer Meldung ab.
+- Benutzerkonten nur mit „Übungskonten anlegen“ (unten). Alle übrigen Kataloge wie Status,
+  Einheitstypen und Qualifikationen benutzt der Import nur mit; fehlt ein benötigter Eintrag,
+  bricht er mit einer Meldung ab.
 
 Der Import läuft ganz oder gar nicht: scheitert ein Schritt, bleibt alles wie vorher.
 
@@ -115,6 +123,11 @@ Der Import läuft ganz oder gar nicht: scheitert ein Schritt, bleibt alles wie v
   Musterstadt übergeben.
 - Der „Erkundungstrupp Mühlbach“ aus zwei Kräften hat kein Fahrzeug; seinen Status setzt die
   Einsatzleitung von Hand.
+- Personensuche: im Abschnitt „Personensuche“ sucht die „Rettungshundegruppe“ einen vermissten
+  Anwohner. „RH-Trupp Fläche 1“ steht seit etwa 25 Minuten auf „Suche“ und hat einen Auftrag mit
+  Ort am Mühlbach, „RH-Trupp Fläche 2“ ist in „Pause“, der Mantrailer meldet das Ende seiner Spur.
+  Die Hunde zählen nicht in die Stärke; die Sparte steht im Namen des Trupps und an der
+  Qualifikation seines Hundeführers.
 - Ablösung: vor etwa einer Stunde hat der Erkundungstrupp den Logistiktrupp abgelöst; zwei
   Schichten laufen, eine wird in etwa anderthalb Stunden fällig und hat schon einen Ablöser, die
   andere erst in einigen Stunden.

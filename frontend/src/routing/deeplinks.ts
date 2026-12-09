@@ -2110,6 +2110,16 @@ export function geraetStellePfad(einsatzId: number): string {
   return `${GERAET_START_PFAD}/${einsatzId}/stelle`;
 }
 
+/** Reiter „Material“ der eigenen Stelle (LLH-2536): die Posten am eigenen Ort. */
+export function geraetMaterialPfad(einsatzId: number): string {
+  return `${GERAET_START_PFAD}/${einsatzId}/material`;
+}
+
+/** Ein Posten im Reiter „Material“ (LLH-2536): Zählseite eines Verbrauchsguts, Status eines Geräts. */
+export function geraetMaterialPostenPfad(einsatzId: number, emId: number): string {
+  return `${geraetMaterialPfad(einsatzId)}/${emId}`;
+}
+
 /** Betroffene der eigenen Betreuungsstelle, Startseite ihres Geräts (LFH-1041). */
 export function geraetBetroffenePfad(einsatzId: number): string {
   return `${GERAET_START_PFAD}/${einsatzId}/betroffene`;
@@ -2167,6 +2177,17 @@ export function geraetMeldungenPfad(einsatzId: number, opts: { inhalt?: string }
 export function parseMeldungInhalt(params: URLSearchParams): string | null {
   const inhalt = params.get('inhalt')?.trim().slice(0, ETB_INHALT_MAX).trim();
   return inhalt ? inhalt : null;
+}
+
+/**
+ * „Nachschub melden“ am Material-Gerät (LLH-2538): UHS-Tablet, UHS-Laptop und Bereitstellungsraum.
+ * Mit `ausfall` die Ausfall-Meldung eines Geräts (Kennung des Postens). Liegt neben den
+ * Postenseiten unter `material/`, damit das Navigationsziel „Material“ aktiv bleibt.
+ */
+export function geraetNachschubPfad(einsatzId: number, opts: { ausfall?: number } = {}): string {
+  return mitQuery(`${GERAET_START_PFAD}/${einsatzId}/material/nachschub`, {
+    ausfall: opts.ausfall,
+  });
 }
 
 /** Verpflegung des Verpflegungsgeräts (LFH-1044), Startseite der Ansicht. */

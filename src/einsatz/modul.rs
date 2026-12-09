@@ -209,6 +209,13 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
         Some("bereitstellungsraeume"),
     ),
     ("/api/incidents/{id}/vehicles", Some("fahrzeuge")),
+    // Einheit und Fahrzeug einer Person in einem Schritt (LLH-2541): eine Umgliederung wie
+    // `…/units/{eid}/personnel/{ep_id}`, also Schreibrecht Einheiten; das Recht Fahrzeuge prüft der
+    // Handler, wenn sich das Fahrzeug ändert.
+    (
+        "/api/incidents/{id}/personnel/{ep_id}/placement",
+        Some("einheiten"),
+    ),
     ("/api/incidents/{id}/personnel", Some("personal")),
     ("/api/incidents/{id}/material", Some("material")),
     ("/api/incidents/{id}/uhs", Some("unfallhilfsstellen")),

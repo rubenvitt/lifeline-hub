@@ -1,9 +1,12 @@
 //! Katalog-Lookup des Demo-Imports (LFH-690).
 //!
-//! **Kataloge werden nie angelegt, nur mitbenutzt:** eine neue Katalogzeile würde per
-//! `NO ACTION` von echten Einsätzen festgehalten und machte das Entfernen unsauber. Jeder
-//! Lookup sieht nur **aktive** Einträge der **eigenen** Organisation; fehlt einer, bricht der
-//! Import mit 422 ab und nennt ihn („Katalogeintrag fehlt: Einheitstyp «Gruppe»“).
+//! **Kataloge werden mitbenutzt.** Jeder Lookup sieht nur **aktive** Einträge der **eigenen**
+//! Organisation; fehlt einer, bricht der Import mit 422 ab und nennt ihn („Katalogeintrag fehlt:
+//! Einheitstyp «Gruppe»“). **Ausnahme** (LLH-2533, ADR-0174): Qualifikationen und
+//! Einheitenstatus, die eine Lage ausdrücklich mitbringt (`Szenario::qualifikationen`,
+//! `Szenario::einheitenstatus`), legt der Import an, wenn sie fehlen, mit Demo-Marke
+//! ([`super::stammdaten::mitgebrachte_anlegen_tx`]); das Entfernen nimmt sie wieder, solange
+//! nichts anderes sie nutzt. Einheitstypen und Personalstatus bringt keine Lage mit.
 //!
 //! Die Prüfungen der Fach-Repos reichen dafür nicht: `personal::repo::setze_qualifikationen`
 //! prüft `aktiv` nicht und verwirft eine fremde ID still, `einheit::typ_repo::ist_in_org` lässt
@@ -103,6 +106,23 @@ pub async fn fahrzeugstatus_fms_tx(
     .ok_or_else(|| fehlt(Katalog::Fahrzeugstatus, &format!("FMS {fms_anker}")))
 }
 
+/// Aktiver Fahrzeugstatus der Org über sein Label (ein Status ohne FMS-Anker, LLH-2533).
+pub async fn fahrzeugstatus_label_tx(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    label: &str,
+) -> Result<i64, AppError> {
+    sqlx::query_scalar(
+        "SELECT id FROM fahrzeug_status WHERE org_id = ? AND aktiv = 1 AND label = ? \
+         ORDER BY sortier, id LIMIT 1",
+    )
+    .bind(org_id)
+    .bind(label)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or_else(|| fehlt(Katalog::Fahrzeugstatus, label))
+}
+
 /// Erster aktiver Fahrzeugstatus der Org in der Kategorie.
 pub async fn fahrzeugstatus_der_kategorie_tx(
     conn: &mut SqliteConnection,
@@ -169,6 +189,9 @@ pub async fn eintrag_tx(
         Katalogeintrag::FahrzeugstatusKategorie(k) => {
             fahrzeugstatus_der_kategorie_tx(conn, org_id, k).await
         }
+        Katalogeintrag::FahrzeugstatusLabel(label) => {
+            fahrzeugstatus_label_tx(conn, org_id, label).await
+        }
         Katalogeintrag::Personalstatus(label) => personalstatus_tx(conn, org_id, label).await,
         Katalogeintrag::PersonalstatusKategorie(k) => {
             personalstatus_der_kategorie_tx(conn, org_id, k).await
@@ -195,10 +218,61 @@ impl KatalogIds {
             })
     }
 
+    /// Nimmt einen Eintrag auf, den die Lage selbst mitgebracht hat (LLH-2533): er war beim
+    /// Auflösen ausgenommen ([`super::szenario::Szenario::katalog_bedarf_der_org`]).
+    pub fn ergaenzen(&mut self, eintrag: Katalogeintrag, id: i64) {
+        if !self.eintraege.iter().any(|(e, _)| *e == eintrag) {
+            self.eintraege.push((eintrag, id));
+        }
+    }
+
     /// Alle aufgelösten Einträge in Bedarfsreihenfolge.
     pub fn eintraege(&self) -> &[(Katalogeintrag, i64)] {
         &self.eintraege
     }
+}
+
+/// Prüft die Einträge, die die Lage mitbringt, bevor geschrieben wird (LLH-2533): ein
+/// **deaktivierter** Eintrag gleichen Namens bricht mit 422 ab. Ihn anzulegen scheiterte am
+/// eindeutigen Namen, ihn wieder zu aktivieren änderte eine Entscheidung der Organisation.
+pub async fn mitgebrachte_pruefen_tx(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    sz: &super::szenario::Szenario,
+) -> Result<(), AppError> {
+    for q in sz.qualifikationen {
+        let deaktiviert: Option<i64> = sqlx::query_scalar(
+            "SELECT 1 FROM qualifikation WHERE org_id = ? AND label = ? AND aktiv = 0",
+        )
+        .bind(org_id)
+        .bind(q.label)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if deaktiviert.is_some() {
+            return Err(deaktiviert_meldung(Katalog::Qualifikation, q.label));
+        }
+    }
+    for st in sz.einheitenstatus {
+        let deaktiviert: Option<i64> = sqlx::query_scalar(
+            "SELECT 1 FROM fahrzeug_status WHERE org_id = ? AND label = ? AND aktiv = 0",
+        )
+        .bind(org_id)
+        .bind(st.label)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if deaktiviert.is_some() {
+            return Err(deaktiviert_meldung(Katalog::Fahrzeugstatus, st.label));
+        }
+    }
+    Ok(())
+}
+
+/// Die 422-Meldung für einen deaktivierten Eintrag, den die Lage mitbringen würde.
+pub fn deaktiviert_meldung(katalog: Katalog, bezeichnung: &str) -> AppError {
+    AppError::UnprocessableEntity(format!(
+        "Katalogeintrag deaktiviert: {} «{bezeichnung}»",
+        katalog.name()
+    ))
 }
 
 /// Löst den ganzen Bedarf in seiner Reihenfolge auf. Der erste fehlende Eintrag bricht mit

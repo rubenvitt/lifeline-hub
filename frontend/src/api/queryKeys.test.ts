@@ -205,7 +205,12 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
   });
 
   it('das UHS-Detail folgt Plätzen und Material, damit der UHS-Laptop nicht veraltet (LFH-892)', () => {
-    expect(EINSATZ_STREAM_EVENTS.material).toEqual(['einsatz-material', 'einsatz-uhs-detail']);
+    // Dazu die letzten Buchungen der Zählseite am UHS-Gerät (LLH-2536).
+    expect(EINSATZ_STREAM_EVENTS.material).toEqual([
+      'einsatz-material',
+      'einsatz-uhs-detail',
+      'einsatz-material-bewegungen',
+    ]);
     expect(NICHT_LIVE_KEYS).not.toContain('einsatz-uhs-detail');
   });
 

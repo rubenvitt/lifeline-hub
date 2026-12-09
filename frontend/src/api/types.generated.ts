@@ -2642,7 +2642,7 @@ export interface components {
          * @description Stammdatenart im Bericht. Wire == `as_str()`.
          * @enum {string}
          */
-        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto";
+        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto" | "qualifikation" | "fahrzeug_status";
         /**
          * @description Vorgang, den ein Bericht beschreibt. Wire == `as_str()`.
          * @enum {string}
@@ -6958,6 +6958,20 @@ export interface components {
              * @description Ausgegebene Menge des Postens vor und nach dieser Bewegung.
              */
             issued_before: number;
+            kind: components["schemas"]["MaterialMovementKind"];
+            /** Format: int64 */
+            quantity: number;
+            recorded_at: string;
+        };
+        /**
+         * @description Eine Bewegung für „Letzte Buchungen“ (LLH-2536): wann, wie viel und von welchem Konto (am Gerät
+         *     dessen Bezeichnung, sonst der Anzeigename der Person). `recorded_at` im Wire-Format wie
+         *     [`MaterialMovement`].
+         */
+        MaterialMovementEntry: {
+            booked_by: string;
+            /** Format: int64 */
+            id: number;
             kind: components["schemas"]["MaterialMovementKind"];
             /** Format: int64 */
             quantity: number;

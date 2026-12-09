@@ -68,7 +68,30 @@ pub async fn zuordnen_personal_tx(
         });
     }
 
-    // Führer-Verweis bereinigen (Person war evtl. anderswo Führer); die Führung endet.
+    let fuehrung_endet = beende_fuehrung_tx(conn, einsatz_id, ep_id, von).await?;
+    sqlx::query("UPDATE einsatz_personal SET einheit_id = ? WHERE id = ? AND einsatz_id = ?")
+        .bind(einheit_id)
+        .bind(ep_id)
+        .bind(einsatz_id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(PersonalZuordnung {
+        name,
+        vorher,
+        fuehrung_endet,
+        is_changed: true,
+    })
+}
+
+/// Führer-Verweis bereinigen, wenn eine Person ihre Einheit wechselt oder verlässt (sie war evtl.
+/// anderswo Führer): jede Einheit, die sie führt, verliert ihn. Mit `von` trägt jede den
+/// Änderungsvermerk am Führer (LLH-1834). Liefert `(id, Name)` nach ID geordnet für den ETB-Text.
+async fn beende_fuehrung_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    ep_id: i64,
+    von: Option<i64>,
+) -> Result<Vec<(i64, String)>, AppError> {
     let mut fuehrung_endet: Vec<(i64, String)> = sqlx::query_as(
         "UPDATE einsatz_einheit SET fuehrer_id = NULL WHERE fuehrer_id = ? AND einsatz_id = ? \
          RETURNING id, name",
@@ -90,20 +113,8 @@ pub async fn zuordnen_personal_tx(
             .await?;
         }
     }
-    sqlx::query("UPDATE einsatz_personal SET einheit_id = ? WHERE id = ? AND einsatz_id = ?")
-        .bind(einheit_id)
-        .bind(ep_id)
-        .bind(einsatz_id)
-        .execute(&mut *conn)
-        .await?;
-    Ok(PersonalZuordnung {
-        name,
-        vorher,
-        fuehrung_endet,
-        is_changed: true,
-    })
+    Ok(fuehrung_endet)
 }
-
 /// Pool-Wrapper (eigene Tx, hält die beiden UPDATEs atomar), ohne Änderungsvermerk.
 pub async fn zuordnen_personal(
     pool: &SqlitePool,
@@ -115,6 +126,201 @@ pub async fn zuordnen_personal(
     let zuordnung = zuordnen_personal_tx(&mut tx, einsatz_id, einheit_id, ep_id, None).await?;
     tx.commit().await?;
     Ok(zuordnung)
+}
+
+/// Wo eine Person steht: Einheit und Fahrzeug (LLH-2541, `PUT …/personnel/{ep_id}/placement`).
+/// `None` = ohne.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Platzierung {
+    pub einheit_id: Option<i64>,
+    pub fahrzeug_id: Option<i64>,
+}
+
+/// Ergebnis von [`platziere_personal_tx`]: der Stand vorher und nachher, die Namen für den
+/// ETB-Text (Snapshot-Name der Person, Einheiten, Funkrufnamen wie in der Fahrzeugliste) und die
+/// Einheiten, deren Führung die Person dabei abgibt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlatzierungErgebnis {
+    pub name: String,
+    pub vorher: Platzierung,
+    pub nachher: Platzierung,
+    /// Name der Ziel-Einheit.
+    pub einheit: Option<String>,
+    /// Name der vorigen Einheit, wenn die Person sie verlässt.
+    pub vorher_einheit: Option<String>,
+    /// Funkrufname des Fahrzeugs, auf dem die Person danach sitzt.
+    pub fahrzeug: Option<String>,
+    /// Funkrufname des Fahrzeugs, das sie verlässt, ohne auf ein neues zu wechseln.
+    pub fahrzeug_verlassen: Option<String>,
+    pub fuehrung_endet: Vec<(i64, String)>,
+}
+
+impl PlatzierungErgebnis {
+    pub fn is_changed(&self) -> bool {
+        self.vorher != self.nachher
+    }
+
+    /// Ändert sich die Besatzung eines Fahrzeugs (Schreibrecht Fahrzeuge, LLH-2541)?
+    pub fn fahrzeug_geaendert(&self) -> bool {
+        self.vorher.fahrzeug_id != self.nachher.fahrzeug_id
+    }
+
+    /// Der eine System-ETB des Schritts ([`super::etb_text_personal_platziert`]).
+    pub fn etb_text(&self) -> String {
+        let fuehrung: Vec<&str> = self
+            .fuehrung_endet
+            .iter()
+            .map(|(_, n)| n.as_str())
+            .collect();
+        // Bleibt die Einheit und steigt die Person nur ab, nennt der Text nur das Fahrzeug.
+        let nur_abgestiegen =
+            self.vorher.einheit_id == self.nachher.einheit_id && self.nachher.fahrzeug_id.is_none();
+        super::etb_text_personal_platziert(
+            &self.name,
+            self.einheit.as_deref().filter(|_| !nur_abgestiegen),
+            self.fahrzeug.as_deref(),
+            self.vorher_einheit.as_deref(),
+            self.fahrzeug_verlassen.as_deref(),
+            &fuehrung,
+        )
+    }
+}
+
+/// Setzt Einheit und Fahrzeug einer Person in einem Schritt, auf offener Connection/Tx (LLH-2541,
+/// Umgliedern auf der Kräfte-Tafel; der Aufrufer schreibt den ETB in derselben Tx).
+///
+/// - `erwartet` ist der Stand beim Öffnen; weicht Einheit oder Fahrzeug ab, `Veraltet` (409),
+///   nichts geschrieben (`src/AGENTS.md`, Statuscode-Konvention).
+/// - Ein Fahrzeug muss der Ziel-Einheit gehören (422 mit Grund), ein Fahrzeug ohne Einheit ist
+///   422; ein beendetes Fahrzeug 409, ein unbekanntes 404.
+/// - Ohne Fahrzeug und mit `fahrzeug_behalten` bleibt die Person auf ihrem bisherigen, wenn es
+///   der Ziel-Einheit gehört, sonst steigt sie ab; ohne `fahrzeug_behalten` steigt sie immer ab.
+///   Ohne Einheit verliert sie auch das Fahrzeug.
+/// - Wechselt die Einheit, endet jede Führung der Person wie bei [`zuordnen_personal_tx`].
+/// - Gleicher Stand schreibt nichts (`is_changed` = false).
+///
+/// `NotFound` für eine unbekannte Person oder Einheit, `Conflict` für eine entlassene oder
+/// stornierte Person und eine aufgelöste Einheit (LLH-1079).
+pub async fn platziere_personal_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    ep_id: i64,
+    ziel: Platzierung,
+    fahrzeug_behalten: bool,
+    erwartet: Option<Platzierung>,
+    von: Option<i64>,
+) -> Result<PlatzierungErgebnis, AppError> {
+    if ziel.einheit_id.is_none() && ziel.fahrzeug_id.is_some() {
+        return Err(AppError::UnprocessableEntity(
+            "Ein Fahrzeug nur zusammen mit seiner Einheit".into(),
+        ));
+    }
+    let zeile: Option<(String, Option<i64>, Option<i64>)> = sqlx::query_as(
+        "SELECT snap_name, einheit_id, fahrzeug_id FROM einsatz_personal \
+         WHERE id = ? AND einsatz_id = ?",
+    )
+    .bind(ep_id)
+    .bind(einsatz_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let (name, einheit_id, fahrzeug_id) = zeile.ok_or(AppError::NotFound)?;
+    crate::personal::disposition_repo::require_nicht_beendet(&mut *conn, einsatz_id, ep_id).await?;
+    let vorher = Platzierung {
+        einheit_id,
+        fahrzeug_id,
+    };
+    if erwartet.is_some_and(|e| e != vorher) {
+        return Err(AppError::Veraltet);
+    }
+
+    let einheit = match ziel.einheit_id {
+        Some(eid) => {
+            super::repo::require_aktiv_tx(conn, einsatz_id, eid).await?;
+            Some(einheit_name_tx(conn, eid).await?)
+        }
+        None => None,
+    };
+    let (fahrzeug_neu, fahrzeug) = match (ziel.einheit_id, ziel.fahrzeug_id) {
+        (Some(eid), Some(ef)) => {
+            let anzeige =
+                crate::fahrzeug::disposition_repo::load_anzeige_tx(conn, einsatz_id, ef, true)
+                    .await?;
+            if anzeige.einheit_id != Some(eid) {
+                return Err(AppError::UnprocessableEntity(format!(
+                    "Das Fahrzeug «{}» gehört nicht zur Einheit «{}»",
+                    anzeige.funkrufname,
+                    einheit.as_deref().unwrap_or_default()
+                )));
+            }
+            crate::fahrzeug::disposition_repo::require_aktiv_tx(conn, einsatz_id, ef).await?;
+            (Some(ef), Some(anzeige.funkrufname))
+        }
+        (Some(_), None) if !fahrzeug_behalten => (None, None),
+        (Some(eid), None) => match vorher.fahrzeug_id {
+            Some(alt) => {
+                let anzeige =
+                    crate::fahrzeug::disposition_repo::load_anzeige_tx(conn, einsatz_id, alt, true)
+                        .await?;
+                if anzeige.einheit_id == Some(eid) {
+                    (Some(alt), Some(anzeige.funkrufname))
+                } else {
+                    (None, None)
+                }
+            }
+            None => (None, None),
+        },
+        (None, _) => (None, None),
+    };
+    let nachher = Platzierung {
+        einheit_id: ziel.einheit_id,
+        fahrzeug_id: fahrzeug_neu,
+    };
+    let mut ergebnis = PlatzierungErgebnis {
+        name,
+        vorher,
+        nachher,
+        einheit,
+        vorher_einheit: None,
+        fahrzeug,
+        fahrzeug_verlassen: None,
+        fuehrung_endet: Vec::new(),
+    };
+    if !ergebnis.is_changed() {
+        return Ok(ergebnis);
+    }
+
+    if vorher.einheit_id != nachher.einheit_id {
+        ergebnis.fuehrung_endet = beende_fuehrung_tx(conn, einsatz_id, ep_id, von).await?;
+        if let Some(alt) = vorher.einheit_id {
+            ergebnis.vorher_einheit = Some(einheit_name_tx(conn, alt).await?);
+        }
+    }
+    if let (Some(alt), None) = (vorher.fahrzeug_id, nachher.fahrzeug_id) {
+        let anzeige =
+            crate::fahrzeug::disposition_repo::load_anzeige_tx(conn, einsatz_id, alt, true).await?;
+        ergebnis.fahrzeug_verlassen = Some(anzeige.funkrufname);
+    }
+    sqlx::query(
+        "UPDATE einsatz_personal SET einheit_id = ?, fahrzeug_id = ? \
+         WHERE id = ? AND einsatz_id = ?",
+    )
+    .bind(nachher.einheit_id)
+    .bind(nachher.fahrzeug_id)
+    .bind(ep_id)
+    .bind(einsatz_id)
+    .execute(&mut *conn)
+    .await?;
+    Ok(ergebnis)
+}
+
+/// Name einer Einheit für den ETB-Text.
+async fn einheit_name_tx(conn: &mut SqliteConnection, eid: i64) -> Result<String, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT name FROM einsatz_einheit WHERE id = ?")
+            .bind(eid)
+            .fetch_one(&mut *conn)
+            .await?,
+    )
 }
 
 /// Gibt eine Personal-Dispozeile aus ihrer Einheit frei (`einheit_id = NULL`), auf offener

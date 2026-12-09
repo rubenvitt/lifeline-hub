@@ -25,7 +25,9 @@ import GeraeteLayout, {
   GeraetEinheitRahmen,
   GeraetEinsatzRahmen,
   GeraetFuehrungRahmen,
+  GeraetMaterialRahmen,
   GeraetMeldungen,
+  GeraetNachschub,
   GeraetVerpflegung,
   GeraetVerpflegungAusgabe,
   GeraetMaterialWeitergeben,
@@ -44,6 +46,9 @@ import GeraetAuftraegePage from './geraet/GeraetAuftraegePage';
 import GeraetMeldenPage from './geraet/GeraetMeldenPage';
 import GeraetStatusPage from './geraet/GeraetStatusPage';
 import GeraetKontaktePage from './geraet/GeraetKontaktePage';
+import GeraetMaterialPage from './geraet/material/GeraetMaterialPage';
+import MaterialPostenPage from './geraet/material/MaterialPostenPage';
+import { NachschubMeldenKnopf } from './geraet/material/NachschubMelden';
 import EinsaetzePage from './pages/EinsaetzePage';
 import BenutzerPage from './pages/BenutzerPage';
 import FahrzeugDetailPage from './stammdaten/FahrzeugDetailPage';
@@ -90,7 +95,7 @@ import FahrzeugePage from './pages/FahrzeugePage';
 import MaterialPage from './pages/MaterialPage';
 import PersonalWeiterleitung from './kraefte/personen/PersonalWeiterleitung';
 import KraefteSeite from './pages/KraefteSeite';
-import EinheitenPage from './pages/EinheitenPage';
+import EinheitenWeiterleitung from './pages/EinheitenWeiterleitung';
 import EinheitDetailPage from './pages/EinheitDetailPage';
 import EinheitAusVorlagePage from './pages/EinheitAusVorlagePage';
 import EinsatzkraftPage from './pages/EinsatzkraftPage';
@@ -209,7 +214,8 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
   verpflegung: <VerpflegungPage />,
   // Die Personalliste ist die Ansicht „Personen“ der Kräfte (LLH-2543); die Adresse leitet dorthin.
   personal: <PersonalWeiterleitung />,
-  einheiten: <EinheitenPage />,
+  // LLH-2542: die Gliederung steht auf der Tafel, „?einheit=“ öffnet den Arbeitsplatz.
+  einheiten: <EinheitenWeiterleitung />,
   einsatzabschnitte: <EinsatzabschnittePage />,
   lagebesprechung: <LagebesprechungPage />,
   // LLH-1180: die Modulroute des Fernmeldewesens zeigt den Funkplan (Reiter Funkplan,
@@ -377,6 +383,8 @@ export const appRouten = createRoutesFromElements(
               {/* Bereitstellungsraum (LFH-1042): der eigene Raum und die Meldungen. */}
               <Route path="br/:brId" element={<GeraetBr />} />
               <Route path="meldungen" element={<GeraetMeldungen />} />
+              {/* Nachschub und Ausfall an die Einsatzleitung (LLH-2538), neben den Postenseiten. */}
+              <Route path="material/nachschub" element={<GeraetNachschub />} />
               {/* Weitergeben an eine Einheit im Raum (LLH-2537), nur am BR-Gerät. */}
               <Route path="material/:emId/weitergeben" element={<GeraetMaterialWeitergeben />} />
               <Route path="verpflegung" element={<GeraetVerpflegung />} />
@@ -392,6 +400,14 @@ export const appRouten = createRoutesFromElements(
                 <Route path="aufnahme" element={<GeraetAufnahme />} />
                 <Route path="uhs/:uhsId" element={<GeraetUhs />} />
                 <Route path="stelle" element={<GeraetStelle />} />
+                {/* Reiter „Material“ (LLH-2536): Liste und je Posten Zählseite oder Status. */}
+                <Route path="material" element={<GeraetMaterialRahmen />}>
+                  <Route
+                    index
+                    element={<GeraetMaterialPage kopfAktion={<NachschubMeldenKnopf />} />}
+                  />
+                  <Route path=":emId" element={<MaterialPostenPage />} />
+                </Route>
               </Route>
               {/* Betreuungsstelle (LFH-1041); jede andere Ansicht landet auf ihrer Startseite. */}
               <Route element={<GeraetBetreuungRahmen />}>

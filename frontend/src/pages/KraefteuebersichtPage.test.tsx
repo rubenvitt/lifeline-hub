@@ -6,7 +6,6 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
-import { offenesMenue, waehleMenueEintrag } from '../test/menue';
 import { mitProzessZone } from '../test/prozessZone';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
 import { setzeViewportBreite } from '../test/viewport';
@@ -15,8 +14,18 @@ import { Routes, Route, useLocation } from 'react-router';
 import { einsatzKeys } from '../api/queryKeys';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { freigabenFixture } from '../test/fixtures';
-import { listeEinheiten, setzeEinheitStatus } from '../api/einheiten';
-import { listeEinsatzPersonal, listEntlassenesPersonal } from '../api/einsatzPersonal';
+import {
+  listAufgeloesteEinheiten,
+  listeEinheiten,
+  loeseEinheitAuf,
+  patcheEinheit,
+  setzeEinheitStatus,
+} from '../api/einheiten';
+import {
+  listeEinsatzPersonal,
+  listEntlassenesPersonal,
+  platzierePerson,
+} from '../api/einsatzPersonal';
 import {
   listeEinsatzFahrzeuge,
   listEntlasseneFahrzeuge,
@@ -57,14 +66,28 @@ import type {
 } from '../api/types';
 import { fahrzeugePfad } from '../routing/deeplinks';
 import { rechteFuer } from '../test/rechte';
+import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 
 dayjs.extend(utc);
 
 vi.mock('../api/einsaetze', () => ({ ladeEinsatz: vi.fn(), ladeModulFreigaben: vi.fn() }));
-vi.mock('../api/einheiten', () => ({ listeEinheiten: vi.fn(), setzeEinheitStatus: vi.fn() }));
+vi.mock('../api/einheiten', () => ({
+  listeEinheiten: vi.fn(),
+  listAufgeloesteEinheiten: vi.fn(),
+  setzeEinheitStatus: vi.fn(),
+  patcheEinheit: vi.fn(() => Promise.resolve({})),
+  loeseEinheitAuf: vi.fn(() => Promise.resolve()),
+}));
+// Der Dialog „Einheit bilden“ hat eigene Tests (`kraefte/EinheitBildenDialog.test.tsx`); hier
+// zählt nur, dass der Kopfknopf ihn öffnet statt wegzuführen (LLH-2542).
+vi.mock('../kraefte/EinheitBildenDialog', () => ({
+  default: ({ offen }: { offen: boolean }) =>
+    offen ? <div role="dialog" aria-label="Einheit bilden" /> : null,
+}));
 vi.mock('../api/einsatzPersonal', () => ({
   listeEinsatzPersonal: vi.fn(),
   listEntlassenesPersonal: vi.fn(),
+  platzierePerson: vi.fn(() => Promise.resolve()),
 }));
 vi.mock('../api/einsatzFahrzeuge', () => ({
   listeEinsatzFahrzeuge: vi.fn(),
@@ -259,6 +282,7 @@ beforeEach(() => {
   vi.mocked(ladeEinsatz).mockResolvedValue(EINSATZ);
   vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
   vi.mocked(listeEinheiten).mockResolvedValue([]);
+  vi.mocked(listAufgeloesteEinheiten).mockResolvedValue([]);
   vi.mocked(listeEinsatzPersonal).mockResolvedValue([]);
   vi.mocked(listEntlassenesPersonal).mockResolvedValue([]);
   vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([]);
@@ -484,7 +508,7 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
     );
   });
 
-  it('„Einheit bilden“ ist die eine Primäraktion und führt auf die Einheiten-Seite', async () => {
+  it('„Einheit bilden“ ist die eine Primäraktion und öffnet den Dialog hier (LLH-2542)', async () => {
     setup();
     const kopf = await waitFor(() => {
       const k = document.querySelector('[data-lfh="seitenkopf-aktionen"]') as HTMLElement;
@@ -496,8 +520,10 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
     expect(knopf).toHaveClass('ant-btn-primary');
     // Kein erklärender Tooltip (LFH-1078); ein `title` nur als Sperrgrund.
     expect(knopf).not.toHaveAttribute('title');
+    navigiere.mockClear();
     fireEvent.click(knopf);
-    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten');
+    expect(await screen.findByRole('dialog', { name: 'Einheit bilden' })).toBeInTheDocument();
+    expect(navigiere).not.toHaveBeenCalled();
   });
 
   it('ohne Schreibrecht kein „Einheit bilden“, kein „Personal disponieren“ und keine Lagebericht-Übernahme', async () => {
@@ -658,14 +684,12 @@ describe('KraefteuebersichtPage — Einheit öffnen per Tastatur (LLH-2249, LLH-
     await waitFor(() => expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten/20'));
   });
 
-  it('eine nicht eingeteilte Person öffnet weiter den Seitenblick „Ohne Einheit“', async () => {
-    const user = userEvent.setup();
+  it('eine nicht eingeteilte Person öffnet „Ohne Einheit“ über „Ansehen“ an ihrem Namen (LLH-2541)', async () => {
     vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
     setup();
     const name = await screen.findByRole('button', { name: /^P1/ });
-    expect(name).toHaveAttribute('data-lfh', 'tafel-person-frei');
-    act(() => name.focus());
-    await user.keyboard('{Enter}');
+    expect(name.closest('[data-lfh="tafel-person-frei"]')).not.toBeNull();
+    await waehleMenueEintrag(name, 'Ansehen');
     await warteAufSeitenblick();
     expect(seitenblickTitel()).toBe('Ohne Einheit');
   });
@@ -1049,6 +1073,30 @@ describe('KraefteuebersichtPage — Lagebericht und Entlassene', () => {
         }),
       ),
     );
+  });
+
+  it('führt aufgelöste Einheiten eingeklappt unter der Tafel, der Name öffnet ihre Ansicht (LLH-2542)', async () => {
+    vi.mocked(listAufgeloesteEinheiten).mockResolvedValue([
+      {
+        ...EINHEIT_E10,
+        id: 99,
+        name: 'Alter Zug',
+        typ_label: 'Zug',
+        aufgeloest_at: '2026-05-26 15:00:00',
+        aufgeloest_von: 1,
+      },
+    ]);
+    setup();
+    const kopf = await screen.findByRole('button', { name: /Aufgelöst \(1\)/ });
+    expect(kopf).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(kopf);
+    const liste = await screen.findByRole('list', { name: 'Aufgelöst' });
+    // Die lesende Ansicht der aufgelösten Einheit (LLH-1266) liegt auf ihrem Arbeitsplatz.
+    expect(within(liste).getByRole('link', { name: 'Alter Zug' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einheiten/99',
+    );
+    expect(within(liste).queryByRole('button')).toBeNull();
   });
 
   it('führt entlassene Fahrzeuge und herausgenommenes Material unter der Liste und im Lagebericht (LLH-1235)', async () => {
@@ -1826,6 +1874,12 @@ describe('KraefteuebersichtPage — Tafel nach Abschnitten (LLH-2540)', () => {
       2,
     );
     expect(screen.queryByText('Daten nicht abrufbar')).toBeNull();
+    // Die Leeraktion öffnet denselben Dialog wie der Kopfknopf (LLH-2542).
+    const [, leeraktion] = screen.getAllByRole('button', { name: 'Einheit bilden' });
+    navigiere.mockClear();
+    fireEvent.click(leeraktion);
+    expect(await screen.findByRole('dialog', { name: 'Einheit bilden' })).toBeInTheDocument();
+    expect(navigiere).not.toHaveBeenCalled();
   });
 
   it('Zugesagtes steht als „Erwartet“ vorn unter „Ohne Abschnitt“ mit „Eintreffen buchen“', async () => {
@@ -1964,5 +2018,149 @@ describe('KraefteuebersichtPage — Fragezeile (LLH-2540)', () => {
     const rm = await frage('Ohne Rückmeldung');
     await waitFor(() => expect(rm).toBeDisabled());
     expect(fragenZahl(rm)).not.toHaveTextContent('0');
+  });
+});
+
+describe('KraefteuebersichtPage — Umgliedern auf der Tafel (LLH-2541)', () => {
+  beforeEach(() => {
+    vi.mocked(platzierePerson).mockClear();
+    vi.mocked(patcheEinheit).mockClear();
+    vi.mocked(loeseEinheitAuf).mockClear();
+  });
+
+  /** Öffnet das Menü am Auslöser und gibt das offene Menü zurück. */
+  async function oeffneMenue(ausloeser: HTMLElement) {
+    await userEvent.click(ausloeser);
+    await warteAufMenueFokus();
+    return offenesMenue();
+  }
+  const quittung = () =>
+    waitFor(() => {
+      const q = document.querySelector<HTMLElement>('[data-lfh="tafel-quittung"]');
+      expect(q, 'keine Quittung').not.toBeNull();
+      return q!;
+    });
+
+  it('der Name ist ein Knopf; sein Menü trägt „In Einheit …“, „Aus Einheit lösen“, „Ansehen“', async () => {
+    mitBaum();
+    setup();
+    const z = await warteAufZeile('eh-20');
+    const name = within(z).getAllByRole('button', { name: 'Meier' })[0];
+    const menue = await oeffneMenue(name);
+    expect(
+      within(menue)
+        .getAllByRole('menuitem')
+        .map((m) => m.textContent),
+    ).toEqual(['In Einheit …', 'Aus Einheit lösen', 'Ansehen']);
+  });
+
+  it('„In Einheit …“ setzt die Person in drei Schritten um und quittiert mit Rückgängig', async () => {
+    mitBaum();
+    setup();
+    const z = await warteAufZeile('eh-20');
+    // 1: Name, 2: „In Einheit …“, 3: Ziel.
+    await waehleMenueEintrag(
+      within(z).getAllByRole('button', { name: 'Meier' })[0],
+      'In Einheit …',
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Meier in Einheit …');
+    await userEvent.click(within(dialog).getByRole('button', { name: '1. Gruppe' }));
+    await waitFor(() =>
+      expect(platzierePerson).toHaveBeenCalledWith(
+        1,
+        2,
+        { unit_id: 21, vehicle_id: null },
+        { unit_id: 20, vehicle_id: 30 },
+      ),
+    );
+    const q = await quittung();
+    expect(q).toHaveTextContent('Meier → 1. Gruppe');
+    // Der Ladekreis bleibt in jsdom in seiner Ausblendung stehen und zählt zum Namen.
+    await waitFor(() =>
+      expect(within(q).getByRole('button', { name: /Rückgängig$/ })).toBeEnabled(),
+    );
+  });
+
+  it('„Aus Einheit lösen“ gibt die Person frei', async () => {
+    mitBaum();
+    setup();
+    const z = await warteAufZeile('eh-21');
+    await waehleMenueEintrag(
+      within(z).getByRole('button', { name: 'Schulz' }),
+      'Aus Einheit lösen',
+    );
+    await waitFor(() =>
+      expect(platzierePerson).toHaveBeenCalledWith(
+        1,
+        3,
+        { unit_id: null, vehicle_id: null },
+        { unit_id: 21, vehicle_id: null },
+      ),
+    );
+    expect(await quittung()).toHaveTextContent('Schulz → Nicht eingeteilt');
+  });
+
+  it('das ⋮ der Karte trägt „Abschnitt“ mit Haken am eigenen und „Ohne Abschnitt“ zuletzt', async () => {
+    mitBaum();
+    setup();
+    const z = await warteAufZeile('eh-20');
+    const menue = await oeffneMenue(
+      within(z).getAllByRole('button', { name: 'Aktionen zu 1. Zug' })[0],
+    );
+    await userEvent.hover(within(menue).getByRole('menuitem', { name: 'Abschnitt' }));
+    const ohne = await screen.findByRole('menuitem', { name: 'Ohne Abschnitt' });
+    const nord = screen.getByRole('menuitem', { name: /Abschnitt Nord/ });
+    const unter = nord.closest('[role="menu"]')!;
+    const eintraege = within(unter as HTMLElement).getAllByRole('menuitem');
+    expect(eintraege[eintraege.length - 1]).toBe(ohne);
+    expect(within(nord).getByRole('img', { name: 'gewählt' })).toBeInTheDocument();
+    expect(within(ohne).queryByRole('img', { name: 'gewählt' })).toBeNull();
+    await userEvent.click(ohne);
+    await waitFor(() =>
+      expect(patcheEinheit).toHaveBeenCalledWith(
+        1,
+        20,
+        { abschnitt_id: null },
+        { abschnitt_id: 10 },
+      ),
+    );
+    expect(await quittung()).toHaveTextContent('1. Zug → Ohne Abschnitt');
+  });
+
+  it('„Auflösen …“ fragt mit der Folge und löst erst auf „Auflösen“ auf', async () => {
+    mitBaum();
+    setup();
+    const z = await warteAufZeile('eh-20');
+    await waehleMenueEintrag(
+      within(z).getAllByRole('button', { name: 'Aktionen zu 1. Zug' })[0],
+      'Auflösen …',
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('1. Zug auflösen?');
+    expect(dialog).toHaveTextContent('1 Untereinheit rückt eine Ebene hoch.');
+    expect(loeseEinheitAuf).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Auflösen' }));
+    await waitFor(() => expect(loeseEinheitAuf).toHaveBeenCalledWith(1, 20));
+  });
+
+  it('ohne Schreibrecht für Einheiten sind die Wege gesperrt, „Ansehen“ bleibt', async () => {
+    mitBaum();
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    } as EinsatzAnzeige);
+    setup();
+    const z = await warteAufZeile('eh-20');
+    const menue = await oeffneMenue(within(z).getAllByRole('button', { name: 'Meier' })[0]);
+    expect(within(menue).getByRole('menuitem', { name: 'In Einheit …' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(menue).getByRole('menuitem', { name: 'Ansehen' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 });

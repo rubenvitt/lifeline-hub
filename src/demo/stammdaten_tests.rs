@@ -86,6 +86,8 @@ fn erwarte_bericht(ergebnis: &StammdatenErgebnis, erwartet: [(i64, i64); 5]) {
         DemoStammdatenArt::Schichtmodell,
         DemoStammdatenArt::Planung,
         DemoStammdatenArt::Konto,
+        DemoStammdatenArt::Qualifikation,
+        DemoStammdatenArt::Einheitenstatus,
     ];
     assert_eq!(
         ergebnis.je_art.iter().map(|z| z.art).collect::<Vec<_>>(),
@@ -93,8 +95,14 @@ fn erwarte_bericht(ergebnis: &StammdatenErgebnis, erwartet: [(i64, i64); 5]) {
         "alle Arten, in Enum-Reihenfolge"
     );
     // Die Planung legt erst der Szenario-Import an, nicht der Stammdaten-Schritt; die
-    // Übungskonten der Import nach dem Einsatz (LLH-2316).
-    let erwartet = erwartet.into_iter().chain([(0, 0), (0, 0)]);
+    // Übungskonten der Import nach dem Einsatz (LLH-2316). Qualifikationen und Einheitenstatus
+    // bringt die Übungslage in einer frischen Org vollständig mit (ADR-0174).
+    let erwartet = erwartet.into_iter().chain([
+        (0, 0),
+        (0, 0),
+        (szenario::STARKREGEN.qualifikationen.len() as i64, 0),
+        (szenario::STARKREGEN.einheitenstatus.len() as i64, 0),
+    ]);
     for (art, (angelegt, mitbenutzt)) in arten.into_iter().zip(erwartet) {
         assert_eq!(
             zeile(ergebnis, art),
@@ -315,7 +323,9 @@ async fn leere_org_legt_alles_an_und_markiert_jede_zeile() {
         + szenario::PERSONAL.len()
         + szenario::MATERIAL.len()
         + szenario::EINHEITEN_VORLAGEN.len()
-        + 1) as i64;
+        + 1
+        + szenario::STARKREGEN.qualifikationen.len()
+        + szenario::STARKREGEN.einheitenstatus.len()) as i64;
     assert_eq!(
         anzahl(
             &pool,
@@ -693,35 +703,56 @@ async fn fremder_oder_geschlossener_kopf_ist_internal_und_schreibt_nichts() {
 // Kataloge
 // ---------------------------------------------------------------------------------------------
 
-/// Kataloge werden nur gelesen, nie angelegt oder geändert.
+/// Vorhandene Katalogzeilen werden nur gelesen, nie geändert. Einheitstypen und
+/// Personalstatus bleiben ganz unberührt; Qualifikationen und Einheitenstatus bekommen nur die
+/// mitgebrachten Zeilen dazu, jede mit der Marke des Imports (ADR-0174).
 #[tokio::test]
 async fn kataloge_bleiben_zeilengleich() {
     let pool = crate::db::test_pool().await;
     let a = aufbau(&pool, 1).await;
+    const OHNE_MARKE: [(&str, &str); 4] = [
+        ("fahrzeug_status", "id NOT IN (SELECT datensatz_id FROM demo_herkunft WHERE tabelle = 'fahrzeug_status' AND import_id = ?)"),
+        ("personal_status", "1 = ?"),
+        ("qualifikation", "id NOT IN (SELECT datensatz_id FROM demo_herkunft WHERE tabelle = 'qualifikation' AND import_id = ?)"),
+        ("einheit_typ", "1 = ?"),
+    ];
     let mut vorher = Vec::new();
-    for t in [
-        "fahrzeug_status",
-        "personal_status",
-        "qualifikation",
-        "einheit_typ",
-    ] {
-        vorher.push(zeilen(&pool, t, "1 = ?", 1).await);
+    for (t, bedingung) in OHNE_MARKE {
+        vorher.push(zeilen(&pool, t, bedingung, a.kopf).await);
     }
 
-    importieren(&pool, a.org, a.kopf)
+    let erg = importieren(&pool, a.org, a.kopf)
         .await
         .expect("importieren");
 
     let mut nachher = Vec::new();
-    for t in [
-        "fahrzeug_status",
-        "personal_status",
-        "qualifikation",
-        "einheit_typ",
-    ] {
-        nachher.push(zeilen(&pool, t, "1 = ?", 1).await);
+    for (t, bedingung) in OHNE_MARKE {
+        nachher.push(zeilen(&pool, t, bedingung, a.kopf).await);
     }
     assert_eq!(nachher, vorher);
+    for (tabelle, art, erwartet) in [
+        (
+            "qualifikation",
+            DemoStammdatenArt::Qualifikation,
+            szenario::STARKREGEN.qualifikationen.len() as i64,
+        ),
+        (
+            "fahrzeug_status",
+            DemoStammdatenArt::Einheitenstatus,
+            szenario::STARKREGEN.einheitenstatus.len() as i64,
+        ),
+    ] {
+        let markiert: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM demo_herkunft WHERE tabelle = ? AND import_id = ?",
+        )
+        .bind(tabelle)
+        .bind(a.kopf)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(markiert, erwartet, "mitgebracht in {tabelle}");
+        assert_eq!(zeile(&erg, art).angelegt, erwartet);
+    }
 }
 
 /// Eine deaktivierte Qualifikation, die das Szenario braucht: 422 mit ihrem Namen, und die
@@ -790,8 +821,12 @@ async fn deaktivierter_einheitstyp_ist_422() {
 
     let mut conn = pool.acquire().await.unwrap();
     let direkt = katalog::einheitstyp_tx(&mut conn, a.org, "Gruppe").await;
-    let gesamt =
-        katalog::aufloesen_tx(&mut conn, a.org, &szenario::STARKREGEN.katalog_bedarf()).await;
+    let gesamt = katalog::aufloesen_tx(
+        &mut conn,
+        a.org,
+        &szenario::STARKREGEN.katalog_bedarf_der_org(),
+    )
+    .await;
     drop(conn);
     for ergebnis in [direkt.map(|_| ()), gesamt.map(|_| ())] {
         match ergebnis {
@@ -891,7 +926,8 @@ async fn frisch_gebootstrappte_org_hat_den_ganzen_katalogbedarf() {
             .await
             .unwrap();
 
-    let bedarf = szenario::STARKREGEN.katalog_bedarf();
+    // Was die Übungslage mitbringt (ADR-0174), muss der Bootstrap nicht haben.
+    let bedarf = szenario::STARKREGEN.katalog_bedarf_der_org();
     let mut conn = pool.acquire().await.unwrap();
     let ids = katalog::aufloesen_tx(&mut conn, org_id, &bedarf)
         .await
@@ -1013,6 +1049,16 @@ async fn rundlauf_angelegtes_verschwindet_mitbenutztes_bleibt() {
             (DemoStammdatenArt::Schichtmodell, 1, 0),
             (DemoStammdatenArt::Planung, 0, 0),
             (DemoStammdatenArt::Konto, 0, 0),
+            (
+                DemoStammdatenArt::Qualifikation,
+                szenario::STARKREGEN.qualifikationen.len() as i64,
+                0
+            ),
+            (
+                DemoStammdatenArt::Einheitenstatus,
+                szenario::STARKREGEN.einheitenstatus.len() as i64,
+                0
+            ),
         ]
     );
     assert_eq!(
@@ -1109,7 +1155,7 @@ async fn demo_vorlage_steht_mit_untereinheit_marke_und_fahrzeugen() {
         .expect("importieren");
 
     let liste = vorlagen(&pool, a.org).await;
-    assert_eq!(liste.len(), 2);
+    assert_eq!(liste.len(), szenario::EINHEITEN_VORLAGEN.len());
     let zug = liste
         .iter()
         .find(|v| v.name == "Sanitätszug Musterstadt")
@@ -1201,7 +1247,7 @@ async fn vorhandene_vorlage_gleichen_namens_wird_mitbenutzt() {
         zeile(&erg, DemoStammdatenArt::EinheitVorlage),
         DemoBerichtZeile {
             art: DemoStammdatenArt::EinheitVorlage,
-            angelegt: 1,
+            angelegt: szenario::EINHEITEN_VORLAGEN.len() as i64 - 1,
             mitbenutzt: 1,
             entfernt: 0,
             behalten: 0,
@@ -1222,7 +1268,7 @@ async fn vorhandene_vorlage_gleichen_namens_wird_mitbenutzt() {
     let bericht = entfernen(&pool, a.org).await;
     assert_eq!(
         entfernt_behalten(&bericht, DemoStammdatenArt::EinheitVorlage),
-        (1, 0)
+        (szenario::EINHEITEN_VORLAGEN.len() as i64 - 1, 0)
     );
     assert_eq!(
         zeilen(&pool, "einheit_vorlage", "id = ?", eigen.id).await,
@@ -1269,8 +1315,8 @@ async fn eigene_untereinheit_haelt_die_demo_vorlage() {
 
     assert_eq!(
         entfernt_behalten(&bericht, DemoStammdatenArt::EinheitVorlage),
-        (1, 1),
-        "die Staffel fällt, der Zug bleibt"
+        (szenario::EINHEITEN_VORLAGEN.len() as i64 - 1, 1),
+        "die Staffel und die Rettungshundegruppe fallen, der Zug bleibt"
     );
     let liste = vorlagen(&pool, a.org).await;
     let zug_nachher = liste.iter().find(|v| v.id == zug).expect("Zug bleibt");
@@ -1337,7 +1383,7 @@ async fn demo_vorlage_unter_eigener_obereinheit_bleibt() {
 
     assert_eq!(
         entfernt_behalten(&bericht, DemoStammdatenArt::EinheitVorlage),
-        (1, 1)
+        (szenario::EINHEITEN_VORLAGEN.len() as i64 - 1, 1)
     );
     let ids: Vec<i64> = vorlagen(&pool, a.org).await.iter().map(|v| v.id).collect();
     assert!(ids.contains(&staffel) && !ids.contains(&zug), "{ids:?}");
