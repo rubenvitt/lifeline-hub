@@ -91,7 +91,7 @@ import FahrzeugePage from './pages/FahrzeugePage';
 import MaterialPage from './pages/MaterialPage';
 import PersonalWeiterleitung from './kraefte/personen/PersonalWeiterleitung';
 import KraefteSeite from './pages/KraefteSeite';
-import EinheitenPage from './pages/EinheitenPage';
+import EinheitenWeiterleitung from './pages/EinheitenWeiterleitung';
 import EinheitDetailPage from './pages/EinheitDetailPage';
 import EinheitAusVorlagePage from './pages/EinheitAusVorlagePage';
 import EinsatzkraftPage from './pages/EinsatzkraftPage';
@@ -210,7 +210,8 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
   verpflegung: <VerpflegungPage />,
   // Die Personalliste ist die Ansicht „Personen“ der Kräfte (LLH-2543); die Adresse leitet dorthin.
   personal: <PersonalWeiterleitung />,
-  einheiten: <EinheitenPage />,
+  // LLH-2542: die Gliederung steht auf der Tafel, „?einheit=“ öffnet den Arbeitsplatz.
+  einheiten: <EinheitenWeiterleitung />,
   einsatzabschnitte: <EinsatzabschnittePage />,
   lagebesprechung: <LagebesprechungPage />,
   // LLH-1180: die Modulroute des Fernmeldewesens zeigt den Funkplan (Reiter Funkplan,

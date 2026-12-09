@@ -1947,29 +1947,18 @@ const BAUM_ZIEL_BREITE = { kompakt: 24, komfortabel: 48, handschuh: 72 } as cons
 
 /** Eine Baumtabelle je Route: Pfad, Name des Bereichs, Mindestzahl der Knöpfe, Einzugsvergleich. */
 const BAUMTABELLEN = [
-  // 1. Zug über der 1. Gruppe; Abschnitt und Fahrzeug stehen in der Gliederung als Spalten.
-  { modul: 'einheiten', bereich: 'Gliederung', knoepfe: 1, vergleich: 'inhalt' },
   // Die Seite „Kräfte“ ist seit LLH-2540 eine Tafel ohne Baumtabelle; ihr Baum steht nur auf Papier.
+  // Die Gliederung der Einheiten ging mit LLH-2542 in der Tafel auf.
   // Abschnitt Nord und 1. Zug.
   { modul: 'fernmeldewesen', bereich: 'Funkplan', knoepfe: 2, vergleich: 'text' },
 ] as const;
 
-test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px in Einheiten und Funkplan', async ({
-  page,
-}) => {
+test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px im Funkplan', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize(FUEKW);
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Gate3 ${Date.now()} Baum`);
-  const { einheit } = await funkplanSaeen(page, einsatzId);
-  // Eine Untereinheit: die Gliederung der Einheiten kennt nur Einheiten als Ebenen.
-  await anlegen(
-    page,
-    einsatzId,
-    'units',
-    { name: '1. Gruppe', ueber_einheit_id: einheit },
-    'Untereinheit',
-  );
+  await funkplanSaeen(page, einsatzId);
 
   const gemessen: string[] = [];
   for (const { modul, bereich, knoepfe, vergleich } of BAUMTABELLEN) {

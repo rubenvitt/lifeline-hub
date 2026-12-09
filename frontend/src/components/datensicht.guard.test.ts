@@ -147,9 +147,6 @@ const NUR_TABELLE: string[] = [
  * Datensicht und filtert die Rohlisten. Die Liste ist dateibezogen.
  */
 const VOLLMENGE_PFLICHT: string[] = [
-  // Die Einheiten-Gliederung (LLH-1029) trägt dieselbe Herleitung: die Elternzeile zeigt die
-  // kumulierte Ist-Stärke über ihre Untereinheiten, die Folge ist die des Kräftebaum-Kerns.
-  '/src/pages/EinheitenPage.tsx',
   // Das Meldeblatt (LLH-2241) trägt den Kräftebaum der Seite „Kräfte“ mit denselben Aggregaten;
   // die Seite selbst zeigt seit LLH-2540 eine Tafel statt einer Liste.
   '/src/kraefte/meldebild/MeldeblattDruck.tsx',
@@ -187,8 +184,6 @@ const KONSUMENTEN = [
   // Die Dokumentenablage: Titel als nativer Download-Anker aus dem Spalten-`render` (kein
   // `titel.ziel`, das wäre eine Client-Navigation).
   '/src/pages/DokumentePage.tsx',
-  // Die Einheiten-Gliederung (LLH-1029): Baum aus dem Kräftebaum-Kern, nur Einheiten.
-  '/src/pages/EinheitenPage.tsx',
   '/src/pages/FahrzeugePage.tsx',
   // Der Funkplan S6 (LFH-548): abgeleiteter Baum Abschnitt → Einheit → Fahrzeug, schreibgeschützt.
   '/src/pages/FunkplanPage.tsx',
@@ -715,15 +710,15 @@ describe('Datensicht-Guard (LFH-330 · B2)', () => {
     expect(KARTEN_EIGENBAU).toHaveLength(0);
     // Kein Kartenmodul mehr (die Befehlsliste steht seit oxgob5gk auf `ListeDetail`, die Bezirke
     // seit LLH-1034 als Tabelle, die Lageberichte seit LLH-1064 auf Paneelen), sechs
-    // Vergleichsflächen; die Einheiten-Gliederung steht seit LLH-1787 am Handy als Karten. Wer
+    // Vergleichsflächen; die Einheiten-Gliederung ist seit LLH-2542 die Tafel der Seite „Kräfte“. Wer
     // einträgt, ohne umzubauen, fällt am Anwesenheits-Gegentest auf; wer umbaut, ohne
     // einzutragen, an der Formprüfung.
     expect(NUR_KARTE).toHaveLength(0);
     expect(NUR_TABELLE).toHaveLength(6);
-    // Zwei PFLICHTEN, dateibezogen: das Meldeblatt der Seite „Kräfte“ und die Einheiten-Gliederung
-    // (beide kumulieren über den Kräftebaum; die Seite selbst zeigt seit LLH-2540 eine Tafel). Ein
-    // weiterer Eintrag braucht dieselbe Herleitung.
-    expect(VOLLMENGE_PFLICHT).toHaveLength(2);
+    // Eine PFLICHT, dateibezogen: das Meldeblatt der Seite „Kräfte“ (es kumuliert über den
+    // Kräftebaum; die Seite selbst zeigt seit LLH-2540 eine Tafel, die Einheiten-Gliederung ging
+    // mit LLH-2542 in ihr auf). Ein weiterer Eintrag braucht dieselbe Herleitung.
+    expect(VOLLMENGE_PFLICHT).toHaveLength(1);
     // Eine SCHULD, auf 0 geschrumpft. Ein Eintrag wäre eine zweite Seite mit demselben Fehler.
     expect(REITERSCHLUESSEL_OFFEN).toHaveLength(0);
   });
