@@ -129,7 +129,7 @@ pub enum VorzustandTabelle {
     Personal,
     Fahrzeug,
     Material,
-    /// Die Wurzel einer ganz entlassenen Einheit (LLH-2541, Migration 0448,
+    /// Die Wurzel einer ganz entlassenen Einheit (LLH-2541, Migration 0449,
     /// `einheit::entlassung`).
     Einheit,
 }

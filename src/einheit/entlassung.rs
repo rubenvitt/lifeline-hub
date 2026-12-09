@@ -117,7 +117,7 @@ pub struct EinheitVorzustand {
 }
 
 /// Vorzustand des Entlassens an der Wurzel-Einheit (`einsatz_einheit.entlassung_vorzustand`,
-/// Migration 0448). Nur der Server schreibt und liest ihn.
+/// Migration 0449). Nur der Server schreibt und liest ihn.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EinheitEntlassungVorzustand {
     pub entlassen_at: String,

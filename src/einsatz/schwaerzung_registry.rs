@@ -1313,7 +1313,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Überschreitung gemeldet ist. Zeitpunkte ohne Personenbezug.
             retain("rueckmeldung_ueberfaellig_eintreffen_at", G_ZEIT),
             retain("dienst_zu_lang_beginn_at", G_ZEIT),
-            // Vorzustand des Entlassens der ganzen Einheit für die Rücknahme (LLH-2541, Mig 0448,
+            // Vorzustand des Entlassens der ganzen Einheit für die Rücknahme (LLH-2541, Mig 0449,
             // JSON): Kennungen, Zeitpunkt, Benutzer-FK; nach der Frist wertlos.
             scrub("entlassung_vorzustand", Strategie::NullSetzen, Z_EINSATZ),
         ],
