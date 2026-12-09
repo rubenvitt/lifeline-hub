@@ -961,9 +961,7 @@ function EinheitAnsicht({
               )}
               <AbloesenKnopf abloesen={abloesen} />
               {rechte.canEditEinheit && (
-                <Button onClick={() => setEntlassenOffen(true)}>
-                  Entlassen
-                </Button>
+                <Button onClick={() => setEntlassenOffen(true)}>Entlassen</Button>
               )}
               {rechte.canEditEinheit && (
                 <Popconfirm
