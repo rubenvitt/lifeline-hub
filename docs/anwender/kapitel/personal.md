@@ -9,7 +9,7 @@ quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/kraefte/per
 
 Das Modul **Personal** führt alle Einsatzkräfte, die im Einsatz disponiert sind: Personen aus dem
 Personalstamm der Organisation und Ad-hoc-Kräfte, die nur in diesem Einsatz vorkommen. Ihre Liste
-ist die Ansicht „Personen“ der Seite „Kräfteübersicht“. Sie ist nach Einheit gruppiert und zeigt
+ist die Ansicht „Personen“ der Seite „Kräfte“; eine eigene Seite hat es nicht. Sie ist nach Einheit gruppiert und zeigt
 je Person Qualifikation, Einsatzfunktion, Fahrzeug, Status und wie lange sie im Einsatz steht.
 Jede Person hat eine eigene Ansicht mit allen Angaben, ihrer Zeitachse und dem Weg aus dem
 Einsatz.
@@ -22,11 +22,11 @@ Führungspersonal.
 
 ### Die Personalliste lesen
 
-1. Unter „Kräfte & Mittel“ „Kräfteübersicht“ öffnen und im Kopf „Personen“ wählen; „Tafel“ und
+1. Unter „Kräfte & Mittel“ „Kräfte“ öffnen und im Kopf „Personen“ wählen; „Tafel“ und
    „Verlauf“ führen zurück. Im Kopf steht neben dem Titel die Stärke mit der Verteilung der
    Fahrzeuge. Ein alter Link oder Lesezeichen auf „Personal“ führt ebenfalls hierher.
 2. Die Liste ist nach Einheit gruppiert. Zuerst steht „nicht eingeteilt“, danach die Einheiten in
-   der Folge des Kräftebaums; eine unterstellte Einheit trägt ihren Pfad, etwa „Zug 1 › Staffel A“.
+   der Folge der Tafel; eine unterstellte Einheit trägt ihren Pfad, etwa „Zug 1 › Staffel A“.
    Unter „Gruppieren“ stattdessen „Abschnitt“ (zuerst „ohne Abschnitt“, dann die Abschnitte in
    ihrer Folge) oder „keine“ wählen. Über der Tabelle steht je Gruppe die Zahl der Personen, etwa
    „1 nicht eingeteilt · 4 Rettungsstaffel“; auf dem Handy trägt jede Gruppe einen Kopf über ihren
@@ -155,11 +155,11 @@ Für Einsatzverwaltung und Führungspersonal:
    „Ruhe …“. Auf die Paneele „Einteilung“, „Person“ und „Zeitachse“ folgt zuletzt „Aus dem
    Einsatz“.
 
-   ![Ansicht von Anna Probe: in der Brotkrume „Personal“, im Kopf die Marke „Demo“, „Sprechfunker“ und „im Einsatz 4 h 47 min“; darunter die Paneele „Einteilung“ (Status, Einsatzfunktion, Einheit, Fahrzeug, Unfallhilfsstelle, Position, Bemerkung), „Person“ mit „aus dem Stamm“ und „Zeitachse“](../bilder/personal/ansicht.png)
+   ![Ansicht von Anna Probe: in der Brotkrume „Personen“, im Kopf die Marke „Demo“, „Sprechfunker“ und „im Einsatz 4 h 47 min“; darunter die Paneele „Einteilung“ (Status, Einsatzfunktion, Einheit, Fahrzeug, Unfallhilfsstelle, Position, Bemerkung), „Person“ mit „aus dem Stamm“ und „Zeitachse“](../bilder/personal/ansicht.png)
 
 3. Unter „Einteilung“ stehen alle Angaben des Einsatzes, dazu die Unfallhilfsstelle; ändern wie in
    der Liste. Führt die Person ihre Einheit, steht neben der Einheit die Marke „Einheitsführer“.
-   „Kräfteübersicht“ und „Einheit“ springen in diese Module.
+   „Kräfte“ und „Einheit“ springen auf die Tafel und in den Arbeitsplatz der Einheit.
 4. Über „Personen“ in der Brotkrume zurück zur Liste; die Zeile der Person ist dort hervorgehoben.
 
 ### Angaben einer Ad-hoc-Person berichtigen
@@ -177,13 +177,13 @@ Verwaltung im Personalstamm („im Stamm ändern“).
 
 1. In der Liste „Einsatzdauer“ lesen, die „Ruhe“ unter „Spalten“ einblenden. „zu lang“ oder „Ruhe
    zu kurz“ neben der Einsatzdauer heißt, dass die Person die Grenzwerte des Schichtplans reißt;
-   die Begründung steht beim Zeigen auf die Zelle (Kapitel [Kräfteübersicht und
+   die Begründung steht beim Zeigen auf die Zelle (Kapitel [Kräfte und
    Kräfte-Zeitachse](meldebild.md)).
 2. Für die Einzelheiten die Ansicht der Person öffnen und zum Paneel „Zeitachse“ gehen.
 
    ![Paneel „Zeitachse“ von Lena Beispiel mit „Ruhe 40 min · gesamt 4 h“, Eintreffen und Entlassung](../bilder/personal/zeitachse-person.png)
 
-3. Fehlt ein Ereignis, mit „Nachtragen“ ergänzen (Kapitel [Kräfteübersicht und
+3. Fehlt ein Ereignis, mit „Nachtragen“ ergänzen (Kapitel [Kräfte und
    Kräfte-Zeitachse](meldebild.md)).
 
 ### Eine Person entlassen oder stornieren
@@ -258,7 +258,7 @@ Einsatztagebuch mit dem Vermerk „berichtigt nach Entlassung“, die Berichtigu
 „(nach Entlassung)“. Eine offene Einsatzperiode entsteht dabei nie: Die App lehnt einen Nachtrag
 ab, der eine Periode beginnen würde, etwa ein Eintreffen nach der Entlassung, und ebenso die
 Streichung der Entlassung, mit der die letzte Periode endet. Eine ganz fehlende Periode trägt
-„Periode nachtragen“ mit Beginn und Entlassung in einem Schritt nach (Kapitel [Kräfteübersicht und
+„Periode nachtragen“ mit Beginn und Entlassung in einem Schritt nach (Kapitel [Kräfte und
 Kräfte-Zeitachse](meldebild.md)). Die Berichtigung einer Zeit lehnt sie ab, wenn danach eine
 Periode offen stünde, etwa eine Entlassung vor dem Eintreffen. Eine Streichung oder Berichtigung an
 ihrer früheren Einheit berührt die Zeitachse der entlassenen Person nicht. Altbestand: Steht eine
@@ -279,7 +279,7 @@ Sprechfunker, Fahrer), dann die Qualifikationen der Organisation. Ein eigener Te
 Zeichen lang sein, eine Bemerkung bis zu 2 000.
 
 Wo eine Person mit nur einer Angabe steht, nennt die App die Einsatzfunktion, ohne sie die
-Qualifikation: in der Kräfteübersicht und ihrer Übernahme in einen Lagebericht, im Block „Entlassen“, in
+Qualifikation: auf der Seite „Kräfte“ und in ihrer Übernahme in einen Lagebericht, im Block „Entlassen“, in
 der Anlage „Personal je Kopf“ des Einsatzberichts, in den Personenauswahlen von Einsatzleitung,
 Schäden und UHS, bei „Bestätigt von“ am UHS-Gerät, unter dem Namen einer auf der
 Lagekarte gewählten Person und im Einsatztagebuch. Die Vorschau in der Sprungpalette und die Leiste
@@ -306,7 +306,7 @@ Einheit löst die bisherige in einem Schritt ab, ohne vorheriges Lösen; ein Fah
 der Seite einer Einheit bietet „Person zuordnen …“ dagegen nur Personen ohne Einheit an; dort wird
 eine Person zuerst aus ihrer bisherigen Einheit gelöst (Kapitel [Einheiten](einheiten.md)). Einheit und Fahrzeug bleiben dabei
 unabhängig: Wechselt eine Person die Einheit, bleibt sie auf ihrem Fahrzeug. Fährt sie auf dem
-Fahrzeug einer anderen Einheit, steht daneben „andere Einheit“; die Kräfteübersicht zeigt sie unter
+Fahrzeug einer anderen Einheit, steht daneben „andere Einheit“; die Seite „Kräfte“ zeigt sie unter
 „Ohne Fahrzeug“ ihrer Einheit mit „fährt auf …“. Mitfahrer sind so sichtbar, aber erlaubt.
 
 Wechselt eine Person die Einheit, nennt das Einsatztagebuch die alte und die neue Einheit, etwa
@@ -335,9 +335,9 @@ Entlassen ist der Normalweg: Die Person verlässt Einheit, Fahrzeug, UHS und Fü
 Führungsfunktion als Mitglied des Einsatzes bleibt (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
 War sie Einheitsführer oder Leiter eines Einsatzabschnitts, ist diese Stelle danach leer. Ihre
 Zeitachse bleibt, mit offener Periode endet sie mit einer „Entlassung“ (Herkunft „aus dem Einsatz
-entlassen“). In Stärke, Kennzahlen der Kräfteübersicht, Lagemonitor und Auswahllisten zählt sie nicht mehr. Im Nachweis
-bleibt sie: im Block „Entlassen“ unter der Personalliste und in der Kräfteübersicht, in der Übernahme der
-Kräfteübersicht in einen Lagebericht, in „insgesamt eingesetzt“ und in der Anlage „Personal je Kopf“ des
+entlassen“). In Stärke, Fragen der Seite „Kräfte“, Lagemonitor und Auswahllisten zählt sie nicht mehr. Im Nachweis
+bleibt sie: im Block „Entlassen“ unter der Personalliste und unter der Tafel, in der Übernahme der
+Kräfte in einen Lagebericht, in „insgesamt eingesetzt“ und in der Anlage „Personal je Kopf“ des
 Einsatzberichts. Erneut disponiert, steht sie wieder in der Liste; ihre Zeitachse läuft weiter,
 ihre Bindungen kommen nicht zurück.
 
@@ -368,7 +368,7 @@ findet die Einschränkung vom letzten Mal, bis zur Abmeldung. Welche Spalten aus
 merkt sich das Gerät.
 
 Ein Sprung auf eine bestimmte Person, etwa aus der Lagekarte, einem Schaden oder der
-Kräfteübersicht, öffnet die Liste ohne die Einschränkung vom letzten Mal, damit die Person sicher
+Tafel, öffnet die Liste ohne die Einschränkung vom letzten Mal, damit die Person sicher
 dasteht; beim nächsten Öffnen über das Modulpanel gilt sie wieder. Verbirgt die Einschränkung der
 gerade offenen Liste das Ziel, steht darüber „‹Name› ist vom Filter verborgen“; „‹Name› zeigen“
 setzt Suche und Filter zurück und führt an die Zeile.

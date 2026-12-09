@@ -389,7 +389,7 @@ Verwaltung nicht.
 - **Kategorie:** Sie entscheidet, ob eine Kraft als verfügbar, gebunden oder nicht verfügbar zählt.
   Der Wechsel eines Fahrzeugs aus gebunden oder nicht verfügbar in verfügbar löst den Hinweis
   „Wieder verfügbar“ aus (Kapitel [Fahrzeuge und FMS](fahrzeuge.md)). Eine Person oder ein
-  Fahrzeug in einem Status „nicht verfügbar“ zählt in der Kräfteübersicht als Ausfall (Kapitel
+  Fahrzeug in einem Status „nicht verfügbar“ zählt auf der Seite „Kräfte“ als Ausfall (Kapitel
   [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 - **FMS-Anker:** die Ziffer, die der Status im FMS-Tableau trägt und als Code zeigt, etwa „S3 ·
   Auf Anfahrt“. Ein Status mit 5 oder 0 ist als Sprechwunsch hervorgehoben, weil jemand antworten

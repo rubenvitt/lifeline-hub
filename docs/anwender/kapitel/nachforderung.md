@@ -490,12 +490,12 @@ Nachforderungen, davon 2 unterwegs“), in den „Offenen Vorgängen“ des
 zurückgezogene zählen nicht. Die Zahlen in den Spaltenköpfen zählen die Karten, die das Board gerade zeigt, also auch
 innerhalb eines Filters „Für Stelle“.
 
-Die [Kräfteübersicht](meldebild.md) zeigt in den Kennzahlen unter „Zulauf“, was zugesagt oder unterwegs ist,
-je Art mit dem erwarteten Eintreffen, und die angeforderten Arten ohne Beitrag zur Zahl. Der Zulauf
-zählt dort nicht in die Stärke. Unter der Liste steht dort der Block „Erwartet“ mit je einer Zeile
-für jede zugesagte oder unterwegs gemeldete Nachforderung; Einheiten und Fahrzeuge zeigen ihn je
-Rufname der Zusage. Von jeder Zeile führt „Eintreffen buchen“ zum Eintreffen, ohne erst das Board
-zu öffnen.
+Die Seite „Kräfte“ (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)) zählt unter der Frage
+„Erwartet“, was zugesagt oder unterwegs ist. Das zählt dort nicht in die Stärke. In der Spalte
+„Ohne Abschnitt“ steht dort „Erwartet“ mit je einer Karte für jede zugesagte oder unterwegs
+gemeldete Nachforderung; der Arbeitsplatz einer Einheit zeigt dieselben Zusagen links unter
+„Erwartet“, die Seite „Fahrzeuge“ je Rufname der Zusage. Von jeder Karte führt „Eintreffen buchen“
+zum Eintreffen, ohne erst das Board zu öffnen.
 
 ### Das Board hält still
 

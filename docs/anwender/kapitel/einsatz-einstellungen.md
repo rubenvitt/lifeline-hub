@@ -18,7 +18,7 @@ und Führungspersonal), der Reiter „Module“ mit „Module ein- und ausblende
 mit „Zugriff verwalten“ (beide mitgeliefert nur bei der Einsatzverwaltung). Der Reiter „Ablösung“
 legt das Schichtmodell fest, nach dem
 die Ablösung des Einsatzes rechnet (Kapitel [Ablösung](abloesung.md)), dazu Höchstdienst und
-Mindestruhe, gegen die Schichtplan, Kräfteübersicht und Personalliste prüfen. Der Reiter „Kennzahlen“
+Mindestruhe, gegen die Schichtplan, Seite „Kräfte“ und Personalliste prüfen. Der Reiter „Kennzahlen“
 wählt, was Platz 3 der Kennzahlen im Lagebild zeigt, und schaltet die Reihe für den
 Sanitätsdienst. Der Reiter „Benachrichtigungen“ legt fest,
 welche Eingänge für welche Funktion still bleiben. Den Reiter „Aufbewahrung“ beschreibt das Kapitel
@@ -268,7 +268,7 @@ die kürzer als die Mindestruhe ist, unterbricht den Dienst nicht. Bei „0 min�
 Ohne eigenen Wert gelten 12 h und 8 h.
 
 Gegen beide Werte prüfen der Befund „zu lange im Dienst“ im Schichtplan und die Wörter „zu lang“
-und „Ruhe zu kurz“ in der Kräfteübersicht und in der Personalliste (Kapitel
+und „Ruhe zu kurz“ auf der Seite „Kräfte“ und in der Personalliste (Kapitel
 [Kräfte und Kräfte-Zeitachse](meldebild.md)). Eine Änderung wirkt dort sofort, auch auf
 anderen Geräten und ohne Neuladen, auch für Personen, die die Ablösung nicht sehen. Die Ansicht
 „Schichtplan“ nennt die Werte über dem Raster; wer sie ändern darf, kommt mit „ändern“ hierher.

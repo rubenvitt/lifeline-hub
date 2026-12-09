@@ -25,11 +25,11 @@ Einsatzverwaltung und Führungspersonal.
 
 1. Unter „Kräfte & Mittel“ „Material“ öffnen.
 2. Die Zeile über der Liste zählt die Posten: „einsatzbereit“, „im Einsatz“ und „Ausfall“.
-   „Kräfteübersicht“ führt in die Kräfteübersicht.
+   „Kräfte“ führt auf die Tafel der Seite „Kräfte“.
 
    ![Materialliste nach Ort gruppiert, im Kopf „Nach Ort“ gewählt; über der Tabelle „1 Sanitätszug Musterstadt · 1 Betreuungsgruppe · 1 UHS Turnhalle Musterstadt · 2 ohne Ort“, die Spende-Decken mit „30 von 50 übrig“ und „Ausgeben“ in der Spalte „Menge“, je Posten das Menü „Weitere Aktionen“](../bilder/material/material.png)
 
-3. Die Liste ist nach Ort gruppiert: erst die Einheiten in der Folge des Kräftebaums, dann
+3. Die Liste ist nach Ort gruppiert: erst die Einheiten in der Folge der Tafel, dann
    Fahrzeuge, Unfallhilfsstellen und Bereitstellungsräume, „ohne Ort“ zuletzt. Über der Tabelle
    steht je Ort die Zahl der Posten, auf schmalen Schirmen über jeder Gruppe. „Nach Status“ im
    Kopf gruppiert nach den Status, „aufgebraucht“ zuletzt; „Nach Ort“ kehrt zurück. Die Wahl
@@ -160,7 +160,7 @@ Für Einsatzverwaltung und Führungspersonal:
 2. In der Spalte „Bemerkung“ „Bemerkung hinzufügen“ wählen und den Text eintragen.
 
 Den Status eines Postens an einer Einheit oder in der Beladung ihrer Fahrzeuge setzt auch der
-Seitenblick der Kräfteübersicht; dort steht am Hinweis „Desinfektion nötig“ der Knopf
+Seitenblick der Seite „Kräfte“; dort steht am Hinweis „Desinfektion nötig“ der Knopf
 „Desinfektion erfassen“ (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 
 ### Angaben eines Ad-hoc-Postens korrigieren
@@ -340,9 +340,9 @@ nie als Nachforderung: Nachfordern bleibt eine Entscheidung der Führung (Kapite
 Die Zeile über der Liste zählt Posten, nicht Mengen, und immer die ganze Liste, auch wenn ein Filter
 gesetzt ist. „Ausfall“ fasst defekt, verbraucht, Desinfektion nötig und aufgebraucht zusammen; ein
 teilweise ausgegebenes Verbrauchsgut zählt nach seinem Status. Nur die Ausfall-Zahl ist
-farbig, und nur, wenn sie über null liegt. In der Kräfteübersicht nennt die Zeile einer Einheit den Ausfall
-ihres Materials nach derselben Regel; Material zählt dort in keine Kennzahl, „Kräfte“ ist die Stärke
-(Personal), „Fahrzeuge“ eine eigene Zahl (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)).
+farbig, und nur, wenn sie über null liegt. Auf der Tafel der Seite „Kräfte“ nennt die Karte einer Einheit den Ausfall
+ihres Materials nach derselben Regel als Hinweis; Material zählt dort nicht in die Stärke, die nur
+das Personal zählt (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 
 ### Mehrere Posten derselben Art
 
@@ -379,9 +379,9 @@ jede Organisation; „verbraucht“ und „Desinfektion nötig“ gibt es nur f�
 ### Aus dem Einsatz nehmen und Stornieren
 
 Aus dem Einsatz nehmen ist der Normalweg: Der Posten verlässt seinen Ort. In
-Auswahllisten, in der Kräfteübersicht und in der UHS zählt er nicht mehr; der Block „Aus dem Einsatz
-genommen“ unter der Liste führt ihn weiter, ebenso die Kräfteübersicht und ihre Übernahme in einen
-Lagebericht. Erneut disponiert, steht er wieder in der Liste, mit
+Auswahllisten, auf der Seite „Kräfte“ und in der UHS zählt er nicht mehr; der Block „Aus dem Einsatz
+genommen“ unter der Liste führt ihn weiter, ebenso derselbe Block unter der Tafel und die Übernahme der
+Kräfte in einen Lagebericht. Erneut disponiert, steht er wieder in der Liste, mit
 derselben Menge und demselben Status, aber ohne Ort. „Material disponieren“
 legt dagegen immer eine neue Zeile an.
 

@@ -842,7 +842,7 @@ Posten“. Ein Befund geht der Lücke vor. Ohne Soll steht „ohne Soll“ oder 
 „zu lange im Dienst“ prüft gegen Höchstdienst und Mindestruhe des Einsatzes, ohne eigenen Wert 12 h
 und 8 h. Welche Werte gelten, steht in den Einstellungen des Einsatzes, Reiter „Ablösung“, unter
 „Dienst und Ruhe“; dort werden sie auch geändert (Kapitel
-[Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)). Mit denselben Werten stuft die Kräfteübersicht die Kräfte ein,
+[Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)). Mit denselben Werten stuft die Seite „Kräfte“ die Kräfte ein,
 die tatsächlich im Einsatz sind („zu lang“, „Ruhe zu kurz“, Kapitel
 [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 
@@ -859,9 +859,9 @@ gezogen; Blöcke entstehen dort über „Block anlegen“.
 Ist die laufende Dienststrecke einer Einheit länger als der Höchstdienst des Einsatzes (ohne
 eigenen Wert 12 h), bekommen alle, die das Modul Ablösung sehen, den Hinweis „Dienst zu lang“ mit
 der Einheit. „Öffnen“ führt zur laufenden Schicht der Einheit oder des Verbands, der sie trägt;
-läuft keine, in den Seitenblick der Einheit in der Kräfteübersicht. Ist die Einheit inzwischen
-aufgelöst, öffnet er sie im Modul Einheiten. Gezählt wird wie bei „zu
-lang“ in der Kräfteübersicht:
+läuft keine, in den Seitenblick der Einheit auf der Seite „Kräfte“. Ist die Einheit inzwischen
+aufgelöst, öffnet er ihre lesende Ansicht (Kapitel [Einheiten](einheiten.md)). Gezählt wird wie bei „zu
+lang“ auf der Seite „Kräfte“:
 Eine Lücke, die kürzer als die Mindestruhe ist, unterbricht die Strecke nicht (Kapitel
 [Kräfte und Kräfte-Zeitachse](meldebild.md)). Je Strecke kommt der Hinweis einmal; erst
 eine neue Strecke nach ausreichender Ruhe meldet wieder. Aufgelöste Einheiten melden nichts.

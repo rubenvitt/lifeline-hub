@@ -108,11 +108,11 @@ Stunden offen sind.
 Eine Kennzahl führt in ihr Modul. Zählt sie etwas, öffnet sie die Gezählten: „Vermisste“ die
 Betroffenen mit dem Status „Vermisst“, „Verbleib offen“ die Betroffenen mit „Nur Lücken zeigen“
 und dem Filter „Verbleib: Offen“, „Schäden offen“ die Schäden in der Sicht „Offen“ und
-„Einheiten verfügbar“ die Kräfteübersicht in der Sicht „Frei“ (Kapitel
+„Einheiten verfügbar“ die Seite „Kräfte“ mit der Frage „Wer ist frei“ (Kapitel
 [Betroffene und Sichtung](betroffene.md), [Schäden](schaeden.md) und
-[Kräfte und Kräfte-Zeitachse](meldebild.md)). Die Sicht
-„Frei“ zeigt auch Einheiten, von denen nur ein eigenes Fahrzeug verfügbar ist; ist die
-Kräfteübersicht für die Person nicht freigegeben, führt „Einheiten verfügbar“ in die Einheiten.
+[Kräfte und Kräfte-Zeitachse](meldebild.md)). Die Frage
+trifft auch Einheiten, von denen nur ein eigenes Fahrzeug verfügbar ist; ist die
+Seite „Kräfte“ für die Person nicht freigegeben, führt „Einheiten verfügbar“ in die Einheiten.
 
 ### Wetter im Seitenkopf
 

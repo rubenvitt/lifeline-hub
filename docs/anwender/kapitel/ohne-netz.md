@@ -146,7 +146,7 @@ dem, was bewusst nicht geht.
 | Einsatzliste, Einsatzkopf, Einstellungen | ja | — | — |
 | Eigene Führungsstelle | ja, ohne Adresse und Verbindungen; diese stehen als „nicht geladen“ | nein | Adresse und Telefon sind personenbezogen |
 | Einsatztagebuch | ja, in den festen Ansichten; Ergebnisse einer Suche (Volltext, Zeitraum, Einheit) nicht | Einträge ja, Anhänge nein | Anhänge brauchen Netz |
-| Kräfteübersicht (Einheiten, Personal, Fahrzeuge, Material, Abschnitte, Fahrzeugstatus) | ja, mit der letzten Rückmeldung je Einheit und Abschnitt | Rückmeldungen ja | — |
+| Seite „Kräfte“ (Einheiten, Personal, Fahrzeuge, Material, Abschnitte, Fahrzeugstatus) | ja, mit der letzten Rückmeldung je Einheit und Abschnitt | Rückmeldungen ja | — |
 | Aufträge und Befehle | ja | nein | — |
 | Betroffene, Unfallhilfsstellen | ja, mit PAT-Nummer; ohne Fachrichtung, Zustand, Notiz, Adresse, Melder und Fundort | Personen erfassen; an einer Person Sichtung, Anlass, Verbleib, Verlaufsnotiz, Transport, Maßnahme, Verletzung | Gesundheitsdaten und Freitexte liegen nicht auf dem Gerät; Personendaten, PAT-Nummer, Kontamination und „Zustand / Verdacht“ ändern braucht Netz, weil eine Änderung einen neueren Stand überschreiben könnte |
 | Betreuung | ja | Belegung, Registrierung, Abmeldung | — |

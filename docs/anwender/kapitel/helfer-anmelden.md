@@ -273,7 +273,7 @@ Für die Einsatzverwaltung und das Führungspersonal:
 5. Meldet ein Helfer erledigt, steht am Empfänger „erledigt“ und darunter seine Rückmeldung. Ist
    kein Empfänger mehr offen, ist der Auftrag erledigt wie nach „Vollzug melden“.
 6. Bleibt die Antwort aus, über Funk nachfassen. Ist die App nicht erreichbar, steht das Telefon
-   des Helfers im Seitenblick der Einheit in der Kräfteübersicht.
+   des Helfers im Seitenblick der Einheit auf der Seite „Kräfte“.
 
 ### Aufträge empfangen, annehmen und erledigt melden
 
@@ -308,7 +308,7 @@ Helfergeräte freischalten, sperren und entfernen und den Org-QR anlegen dürfen
 Einladen, Bestätigen, Ändern und Entfernen darf die Einsatzverwaltung eines laufenden Einsatzes;
 sie schaltet auch „Selbstanmeldung aus der App“. Der Bereich „Helfer“ und das Band mit den
 wartenden Helfern sind nur für sie da; die Liste und das Ereignis „helfer“ gehen nur an die
-Einsatzverwaltung. Das Zeichen „Helfer-App“ und das Telefon im Seitenblick der Kräfteübersicht sieht
+Einsatzverwaltung. Das Zeichen „Helfer-App“ und das Telefon im Seitenblick der Seite „Kräfte“ sieht
 ebenfalls nur sie.
 
 Anmelden geht ohne Ortung: dann für Aufträge und für die Stärke. Orten lässt sich nur, wer „Mich
@@ -339,7 +339,7 @@ geöffneter App lädt sie alle 30 Sekunden neu.
 ### Bestätigung und Kraft
 
 Jede Anmeldung, ob aus der Liste, per Einsatz-QR oder über den Hub, wartet auf die Bestätigung
-der Einsatzverwaltung. Die aufgenommene Kraft steht mit Stärke und Funktion in der Kräfteübersicht,
+der Einsatzverwaltung. Die aufgenommene Kraft steht mit Stärke und Funktion auf der Seite „Kräfte“,
 an der Einheit des Ziels bzw. als Besatzung auf dem Fahrzeug des Ziels und an dessen Einheit; ohne
 Ziel ohne Einheit. Im Einsatztagebuch steht „Helfer „…“ bestätigt von …, als Kraft aufgenommen
 (…)“. Eine zugeordnete Kraft ist nötig, damit „Ich bin raus“ sie entlässt und Aufträge an die
