@@ -31,6 +31,10 @@ export const EINSATZ_KEYS = {
   uhsAnhangZugriffe: 'einsatz-uhs-anhang-zugriffe',
   fahrzeuge: 'einsatz-fahrzeuge',
   material: 'einsatz-material',
+  // Letzte Bewegungen eines Postens (LLH-2536): eigener Prefix neben der Liste, live über
+  // `material`. Er trägt, wer gebucht hat (Name einer Person), und bleibt deshalb von der Platte
+  // eines Geräts fern, auch wenn die Liste dorthin darf.
+  materialBewegungen: 'einsatz-material-bewegungen',
   tiere: 'einsatz-tiere',
   // Tiermarker der Lagekarte (LLH-2492): schlanke Projektion ohne Halter und Freitexte, eigener
   // Prefix neben der Tierliste, live über `tier`.
@@ -295,7 +299,8 @@ export const EINSATZ_STREAM_EVENTS = {
     EINSATZ_KEYS.personenTransportmittel,
   ],
   // Das UHS-Detail trägt das dort verortete Material (LFH-892).
-  material: [EINSATZ_KEYS.material, EINSATZ_KEYS.uhsDetail],
+  // Eine Bewegung schreibt die Liste und die letzten Bewegungen ihres Postens (LLH-2536).
+  material: [EINSATZ_KEYS.material, EINSATZ_KEYS.uhsDetail, EINSATZ_KEYS.materialBewegungen],
   // Ablegen und Entfernen einer Tier-Datei verteilen `tier` (LFH-758).
   // Das Detail ist live (LLH-1832, Storno-Sperre); sein Abruf schreibt kein Protokoll.
   tier: [EINSATZ_KEYS.tiere, EINSATZ_KEYS.tierMarker, EINSATZ_KEYS.tierAnhaenge, EINSATZ_KEYS.tier],
@@ -858,6 +863,9 @@ export const einsatzKeys = {
   /** Aus dem Einsatz genommenes Material (LLH-1079 Teil II): unter dem Präfix der Liste. */
   materialEntlassene: (einsatzId: number) =>
     [EINSATZ_KEYS.material, einsatzId, 'entlassene'] as const,
+  /** Letzte Bewegungen eines Postens (LLH-2536). */
+  materialBewegungen: (einsatzId: number, emId: number) =>
+    [EINSATZ_KEYS.materialBewegungen, einsatzId, emId] as const,
 
   // UHS
   uhs: (einsatzId: number) => [EINSATZ_KEYS.uhs, einsatzId] as const,
@@ -1935,6 +1943,9 @@ const GERAET_UHS = [
   EINSATZ_KEYS.personenBestaetiger,
   // Verbleib-Maske: Vorschläge zum Transportmittel.
   EINSATZ_KEYS.personenTransportmittel,
+  // Reiter „Material“ (LLH-2536): der Server liefert nur die Posten der eigenen UHS, ohne
+  // Personenbezug. Die letzten Bewegungen (Name, wer gebucht hat) bleiben draußen.
+  EINSATZ_KEYS.material,
 ] as const;
 
 export const GERAET_OFFLINE = {

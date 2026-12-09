@@ -95,6 +95,27 @@ export function materialStatusWahl(art: MaterialArt): StatusOption<MaterialStatu
   }));
 }
 
+/** Ab diesem Anteil der Menge oder darunter ist ein Verbrauchsgut „knapp“ (LLH-2298, fest). */
+export const KNAPP_ANTEIL = 0.2;
+
+/** Was von einem Verbrauchsgut noch da ist; ein Gerät hat keinen Rest (0). */
+export function restVon(em: Zeile): number {
+  return em.art === 'verbrauchsgut' ? Math.max(0, em.menge - em.ausgegeben) : 0;
+}
+
+/**
+ * Ein Verbrauchsgut, von dem höchstens {@link KNAPP_ANTEIL} der Menge übrig ist, aber noch etwas
+ * (LLH-2298, Entwurf „knapp“): aufgebraucht ist eine eigene Marke. Ein Gerät ist nie knapp. Ohne
+ * Einstellung und ohne Mindestbestand im Stamm; Liste am Gerät und „Nachschub melden“ lesen hier.
+ */
+export function istKnapp(em: Zeile): boolean {
+  if (em.art !== 'verbrauchsgut' || isAufgebraucht(em)) return false;
+  return restVon(em) <= em.menge * KNAPP_ANTEIL;
+}
+
+/** Marke eines knappen Verbrauchsguts. */
+export const KNAPP = 'knapp';
+
 /** Der Rest eines Verbrauchsguts als Text: „30 von 50 übrig“, auch „50 von 50 übrig“. */
 export function restText(em: Pick<EinsatzMaterial, 'menge' | 'ausgegeben'>): string {
   return `${em.menge - em.ausgegeben} von ${em.menge} übrig`;

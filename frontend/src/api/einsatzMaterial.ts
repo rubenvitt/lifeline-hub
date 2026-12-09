@@ -2,6 +2,7 @@ import type {
   EinsatzMaterial,
   MaterialArt,
   MaterialEntlassungAntwort,
+  MaterialMovementEntry,
   MaterialMovementKind,
   MaterialMovementResult,
   MaterialPatchAntwort,
@@ -9,7 +10,7 @@ import type {
   MaterialStatus,
   MaterialStatusRuecknahmeBeleg,
 } from './types';
-import { apiGet, apiSend } from './client';
+import { apiGet, apiSend, type ApiSendOptionen } from './client';
 import { zuruecknahmeQuery, type ZuruecknahmeFilter } from './einheiten';
 
 export interface MaterialAdhocEingabe {
@@ -154,12 +155,25 @@ export function bucheMaterialBewegung(
   einsatzId: number,
   emId: number,
   bewegung: MaterialBewegungEingabe,
+  optionen?: ApiSendOptionen,
 ): Promise<MaterialMovementResult> {
   return apiSend<MaterialMovementResult>(
     `/api/incidents/${einsatzId}/material/${emId}/movements`,
     'POST',
     bewegung,
+    optionen,
   );
+}
+
+/**
+ * Die letzten Bewegungen eines Postens, neueste zuerst (LLH-2536, „Letzte Buchungen“ der
+ * Zählseite am Gerät): Zeit, Menge und wer gebucht hat. Höchstens 20, der Server schneidet.
+ */
+export function ladeMaterialBewegungen(
+  einsatzId: number,
+  emId: number,
+): Promise<MaterialMovementEntry[]> {
+  return apiGet<MaterialMovementEntry[]>(`/api/incidents/${einsatzId}/material/${emId}/movements`);
 }
 
 /**

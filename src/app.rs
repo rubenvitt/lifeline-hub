@@ -1595,7 +1595,8 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         // LLH-2535: Entnehmen/Zurücklegen als einzelne Bewegung, idempotent über `client_id`.
         .route(
             "/api/incidents/{id}/material/{em_id}/movements",
-            post(routes::einsatz_material::bewegung_buchen),
+            post(routes::einsatz_material::bewegung_buchen)
+                .get(routes::einsatz_material::bewegungen),
         )
         .route(
             "/api/incidents/{id}/persons",

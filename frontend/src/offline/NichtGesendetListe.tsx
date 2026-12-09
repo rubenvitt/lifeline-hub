@@ -24,6 +24,18 @@ export function aktionWortErinnerung(
   return `Erinnerung ${wort}: ${aktion.bezeichnung}`;
 }
 
+/**
+ * Eine Materialbewegung als Text (LLH-2536): „3 × Rettungsdecke“ für eine Entnahme, „3 ×
+ * Rettungsdecke zurückgelegt“ für das Zurücklegen. Mit „×“, weil die Bezeichnung freier Text im
+ * Singular ist und keine Mehrzahl hergibt. Liste und Wiederherstellungsbereich lesen hier.
+ */
+export function materialbewegungText(
+  aktion: Extract<OfflineSchreibaktion, { art: 'materialbewegung' }>,
+): string {
+  const was = `${aktion.daten.quantity} × ${aktion.bezeichnung}`;
+  return aktion.daten.kind === 'return' ? `${was} zurückgelegt` : was;
+}
+
 /** Was eine nicht gesendete Schreibaktion ist, ohne „Abgelehnt“; exhaustiv über die Art. */
 export function aktionWort(aktion: OfflineSchreibaktion): string {
   switch (aktion.art) {
@@ -43,6 +55,8 @@ export function aktionWort(aktion: OfflineSchreibaktion): string {
       return `Verpflegungsausgabe: ${aktion.bezeichnung}`;
     case 'eintreffen':
       return `Eintreffen: ${aktion.name} · ${aktion.bezeichnung}`;
+    case 'materialbewegung':
+      return materialbewegungText(aktion);
     case 'eingaenge_gelesen':
       return 'Eingänge „Alle gelesen“';
     case 'benachrichtigung_quittiert':

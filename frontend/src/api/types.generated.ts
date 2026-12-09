@@ -6950,6 +6950,20 @@ export interface components {
             recorded_at: string;
         };
         /**
+         * @description Eine Bewegung für „Letzte Buchungen“ (LLH-2536): wann, wie viel und von welchem Konto (am Gerät
+         *     dessen Bezeichnung, sonst der Anzeigename der Person). `recorded_at` im Wire-Format wie
+         *     [`MaterialMovement`].
+         */
+        MaterialMovementEntry: {
+            booked_by: string;
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["MaterialMovementKind"];
+            /** Format: int64 */
+            quantity: number;
+            recorded_at: string;
+        };
+        /**
          * @description Art einer Bewegung: `issue` = entnommen (Ausgabe steigt), `return` = zurückgelegt (sinkt).
          * @enum {string}
          */

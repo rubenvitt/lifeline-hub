@@ -25,6 +25,7 @@ import GeraeteLayout, {
   GeraetEinheitRahmen,
   GeraetEinsatzRahmen,
   GeraetFuehrungRahmen,
+  GeraetMaterialRahmen,
   GeraetMeldungen,
   GeraetVerpflegung,
   GeraetVerpflegungAusgabe,
@@ -43,6 +44,8 @@ import GeraetAuftraegePage from './geraet/GeraetAuftraegePage';
 import GeraetMeldenPage from './geraet/GeraetMeldenPage';
 import GeraetStatusPage from './geraet/GeraetStatusPage';
 import GeraetKontaktePage from './geraet/GeraetKontaktePage';
+import GeraetMaterialPage from './geraet/material/GeraetMaterialPage';
+import MaterialPostenPage from './geraet/material/MaterialPostenPage';
 import EinsaetzePage from './pages/EinsaetzePage';
 import BenutzerPage from './pages/BenutzerPage';
 import FahrzeugDetailPage from './stammdaten/FahrzeugDetailPage';
@@ -391,6 +394,11 @@ export const appRouten = createRoutesFromElements(
                 <Route path="aufnahme" element={<GeraetAufnahme />} />
                 <Route path="uhs/:uhsId" element={<GeraetUhs />} />
                 <Route path="stelle" element={<GeraetStelle />} />
+                {/* Reiter „Material“ (LLH-2536): Liste und je Posten Zählseite oder Status. */}
+                <Route path="material" element={<GeraetMaterialRahmen />}>
+                  <Route index element={<GeraetMaterialPage />} />
+                  <Route path=":emId" element={<MaterialPostenPage />} />
+                </Route>
               </Route>
               {/* Betreuungsstelle (LFH-1041); jede andere Ansicht landet auf ihrer Startseite. */}
               <Route element={<GeraetBetreuungRahmen />}>

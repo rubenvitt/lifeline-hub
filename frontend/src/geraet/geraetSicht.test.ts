@@ -44,6 +44,14 @@ describe('geraetDarf', () => {
     });
   });
 
+  describe('material-feld (LLH-2536): die UHS-Geräte buchen Material der eigenen UHS', () => {
+    it.each(ANSICHTEN)('Ansicht %s', (ansicht) => {
+      expect(geraetDarf(geraet(ansicht), 'material-feld')).toBe(
+        ansicht === 'uhs-tablet' || ansicht === 'uhs-laptop',
+      );
+    });
+  });
+
   describe('br-eintreffen (LLH-1075, design.md D14)', () => {
     it.each(ANSICHTEN)('Ansicht %s', (ansicht) => {
       expect(geraetDarf(geraet(ansicht), 'br-eintreffen')).toBe(ansicht === 'bereitstellungsraum');
