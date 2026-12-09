@@ -750,6 +750,37 @@ describe('PersonenDetailPage — Sichten, Verbleib und Notiz im Patientenkopf (L
     expect(within(kopf()).getByRole('textbox', { name: 'Verlaufsnotiz' })).toBeInTheDocument();
   });
 
+  it('zeigt bei Verbleib des Leichnams denselben Hinweis mit „Auf „verstorben“ setzen" (LLH-2375)', async () => {
+    const leichnam = {
+      ...detail,
+      aktuelle_verbleib_art: 'verstorben',
+      aktueller_verbleib: 'verstorben',
+    } as PersonDetail;
+    render(einsatzAktiv, leichnam);
+    expect(
+      await screen.findByRole('button', { name: 'Auf „verstorben“ setzen' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `Verbleib des Leichnams, Status noch „${STATUS_META[leichnam.status].label}“`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('zeigt keinen Hinweis, wenn der Status zum Verbleib des Leichnams passt', async () => {
+    const verstorben = {
+      ...detail,
+      status: 'verstorben',
+      aktuelle_verbleib_art: 'verstorben',
+      aktueller_verbleib: 'verstorben',
+    } as PersonDetail;
+    render(einsatzAktiv, verstorben);
+    await screen.findByRole('heading', { name: /R-001/ });
+    expect(
+      screen.queryByRole('button', { name: 'Auf „verstorben“ setzen' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('zeigt die Chronologie-Zeiten taktisch formatiert (LFH-141), nicht als Rohstring', async () => {
     const mitSichtung = {
       ...detail,

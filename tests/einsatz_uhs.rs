@@ -610,6 +610,66 @@ async fn cross_modul_verbleib_notunterkunft_loest_auto_austritt_aus() {
     assert_eq!(aktuelle_uhs, None, "die Person ist aus der UHS ausgetreten");
 }
 
+/// LLH-2375: Der Verbleib des Leichnams beendet den UHS-Aufenthalt wie ein Transport: Platz in
+/// Aufbereitung, Austritt im ETB, die Person steht in keiner UHS mehr. Der Status bleibt.
+#[tokio::test]
+async fn cross_modul_verbleib_leichnam_loest_auto_austritt_aus() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &cookie).await;
+    let uhs = uhs_anlegen_und_aktivieren(&app, &cookie, einsatz, "BHP 50").await;
+    let platz = platz_anlegen(&app, &cookie, einsatz, uhs, "Bett 3").await;
+    let person = person_anlegen(&app, &cookie, einsatz, "{}").await;
+    let (s, _) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/persons/{person}/status"),
+        &cookie,
+        Some(&json!({"status": "betroffen"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/persons/{person}/uhs-occupancy"),
+        &cookie,
+        Some(&json!({"art": "eintritt", "uhs_id": uhs, "platz_id": platz})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/persons/{person}/whereabouts"),
+        &cookie,
+        Some(&json!({"art": "verstorben"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v:?}");
+    let inhalte = etb_inhalte(&app, &cookie, einsatz).await;
+    assert!(
+        inhalte
+            .iter()
+            .any(|s| s.contains("verlässt BHP 50") && s.contains("Verbleib verstorben")),
+        "Auto-Austritt-ETB mit Verbleib-Anlass erwartet, fand: {inhalte:?}"
+    );
+    let (aktuelle_uhs, status): (Option<i64>, String) =
+        sqlx::query_as("SELECT aktuelle_uhs_id, status FROM einsatz_person WHERE id = ?")
+            .bind(person)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(aktuelle_uhs, None, "die Person ist aus der UHS ausgetreten");
+    assert_eq!(status, "betroffen", "der Verbleib ändert den Status nicht");
+    let verf: String = sqlx::query_scalar("SELECT verfuegbarkeit FROM uhs_platz WHERE id = ?")
+        .bind(platz)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(verf, "aufbereitung", "der Platz geht in Aufbereitung");
+}
+
 #[tokio::test]
 async fn cross_modul_storno_loest_reservierung_auf_auch_ohne_belegung() {
     let (app, pool) = setup_mit_pool().await;
