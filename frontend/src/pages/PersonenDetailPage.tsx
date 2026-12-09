@@ -466,46 +466,50 @@ export default function PersonenDetailPage() {
   const darfZuordnen = darfSchreiben && !p.storniert_at;
 
   /**
-   * Unter dem Patientenkopf: der Hinweis auf eine Sichtung „tot“ ohne passenden Status, der Verlauf
-   * und der Vermisstenabgleich. Sichten, Verbleib und Notiz stehen im Kopf (LLH-1094).
+   * Unter dem Patientenkopf: der Hinweis auf eine Sichtung „tot“ oder einen Verbleib des Leichnams
+   * ohne passenden Status (LLH-2375), der Verlauf und der Vermisstenabgleich. Sichten, Verbleib und
+   * Notiz stehen im Kopf (LLH-1094).
    */
   function verlaufBlock(person: PersonDetail) {
+    const totGrund =
+      person.aktuelle_verbleib_art === 'verstorben'
+        ? 'Verbleib des Leichnams'
+        : person.aktuelle_sichtung === 'tot'
+          ? 'Sichtung „tot“'
+          : null;
     return (
       <Stapel abstand="lg">
-        {darfSchreiben &&
-          !person.storniert_at &&
-          person.aktuelle_sichtung === 'tot' &&
-          person.status !== 'verstorben' && (
-            <Alert
-              type="warning"
-              showIcon
-              title={`Sichtung „tot“, Status noch „${personStatusDarstellung(person.status).label}“`}
-              action={
-                <Button
-                  loading={
-                    statusMutation.isPending &&
-                    statusMutation.variables?.einsatzId === einsatzId &&
-                    statusMutation.variables.personId === person.id &&
-                    statusMutation.variables.status === 'verstorben'
-                  }
-                  disabled={
-                    statusMutation.isPending &&
-                    statusMutation.variables?.einsatzId === einsatzId &&
-                    statusMutation.variables.personId === person.id
-                  }
-                  onClick={() =>
-                    statusMutation.mutate({
-                      einsatzId,
-                      personId: person.id,
-                      status: 'verstorben',
-                    })
-                  }
-                >
-                  Auf „verstorben“ setzen
-                </Button>
-              }
-            />
-          )}
+        {darfSchreiben && !person.storniert_at && totGrund && person.status !== 'verstorben' && (
+          <Alert
+            type="warning"
+            showIcon
+            title={`${totGrund}, Status noch „${personStatusDarstellung(person.status).label}“`}
+            action={
+              <Button
+                loading={
+                  statusMutation.isPending &&
+                  statusMutation.variables?.einsatzId === einsatzId &&
+                  statusMutation.variables.personId === person.id &&
+                  statusMutation.variables.status === 'verstorben'
+                }
+                disabled={
+                  statusMutation.isPending &&
+                  statusMutation.variables?.einsatzId === einsatzId &&
+                  statusMutation.variables.personId === person.id
+                }
+                onClick={() =>
+                  statusMutation.mutate({
+                    einsatzId,
+                    personId: person.id,
+                    status: 'verstorben',
+                  })
+                }
+              >
+                Auf „verstorben“ setzen
+              </Button>
+            }
+          />
+        )}
         <div>
           <Typography.Text
             type="secondary"

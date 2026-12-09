@@ -422,8 +422,8 @@ Status und Sichtung sind zwei getrennte Angaben. Der Status sagt, wo die Person 
 - **verstorben** und **abgemeldet**.
 
 Den Status ändert das Aktionsmenü der Seite mit „Auf „…“ setzen“; „verstorben“ fragt vorher nach.
-Eine Sichtung „tot“ ändert den Status nicht. Die Seite der Person weist dann auf den Widerspruch
-hin und bietet „Auf „verstorben“ setzen“ an. Vermisste und abgemeldete Personen lassen sich nicht
+Eine Sichtung „tot“ und ein „Verbleib des Leichnams“ ändern den Status nicht. Die Seite der Person
+weist dann auf den Widerspruch hin und bietet „Auf „verstorben“ setzen“ an. Vermisste und abgemeldete Personen lassen sich nicht
 sichten.
 
 Den Status „abgemeldet“ setzt nur „Auf „abgemeldet“ setzen“ oder ein bestätigter
@@ -593,14 +593,10 @@ ohne Fahrzeug.
 
 Wer mit „@…“ oder über „Patient aufnehmen“ einer Unfallhilfsstelle zugeordnet wird, steht dort im
 Wartebereich ([Unfallhilfsstellen](unfallhilfsstellen.md)). Ein Verbleib „Transport“,
-„Notunterkunft“ oder „Entlassung vor Ort“ beendet den Aufenthalt in der Unfallhilfsstelle, ebenso
-der Status „verstorben“ oder „abgemeldet“ und das Stornieren. Ein nachgereichter Verbleib, der
-älter ist als die letzte Aufnahme in eine Unfallhilfsstelle oder der letzte Wechsel dort, beendet
-den Aufenthalt nicht.
-
-„Verbleib des Leichnams“ beendet den Aufenthalt ebenfalls nicht und ändert den Status nicht: Die
-Person ist damit abgeschlossen und fehlt in der Liste, belegt in der Unfallhilfsstelle aber weiter
-ihren Platz, bis sie auf „verstorben“ gesetzt oder ausgetragen wird.
+„Notunterkunft“, „Entlassung vor Ort“ oder „Verbleib des Leichnams“ beendet den Aufenthalt in der
+Unfallhilfsstelle, ebenso der Status „verstorben“ oder „abgemeldet“ und das Stornieren. Ein
+nachgereichter Verbleib, der älter ist als die letzte Aufnahme in eine Unfallhilfsstelle oder der
+letzte Wechsel dort, beendet den Aufenthalt nicht. „Verbleib des Leichnams“ ändert den Status nicht.
 
 Eine Person mit Verbleib „Notunterkunft“ in einer Betreuungsstelle zählt dort unter „davon
 namentlich“ ([Betreuung](betreuung.md)). Zur Wahl unter „Bezug hinzufügen“ stehen nur freie
