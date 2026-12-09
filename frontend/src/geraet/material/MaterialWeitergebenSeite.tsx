@@ -16,7 +16,7 @@ import { SeitenLeer } from '../../components/SeitenZustand';
 import { ZeilenFehler } from '../../components/SpeicherHinweis';
 import { Augenbraue, Paneel, monoStil, schriftStil, useRollen } from '../../components/instrument';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offline/verbindung';
-import { GERAET_START_PFAD, parseRouteId } from '../../routing/deeplinks';
+import { geraetBrPfad, parseRouteId } from '../../routing/deeplinks';
 import { zaehltasteStil, zaehltastenAbstand } from '../../verpflegung/zaehltasteStil';
 import { useViewport } from '../../components/useViewport';
 import {
@@ -47,7 +47,8 @@ export default function MaterialWeitergebenSeite() {
   const { konventionen } = useAnzeigeKonventionen();
   const ohneVerbindung = useOhneVerbindung();
   const { istSchmal } = useViewport();
-  const materialPfad = `${GERAET_START_PFAD}/${einsatzId}/material`;
+  // Zurück auf den eigenen Raum (Board: „‹ Raum“), dort steht das Material.
+  const raumPfad = geraetBrPfad(einsatzId, brId ?? 0);
 
   const materialQuery = useQuery({
     queryKey: einsatzKeys.material(einsatzId),
@@ -83,12 +84,12 @@ export default function MaterialWeitergebenSeite() {
           ? qc.invalidateQueries({ queryKey: einsatzKeys.brDetail(einsatzId, brId) })
           : null,
       ]);
-      void navigate(materialPfad);
+      void navigate(raumPfad);
     },
   });
 
   const titel = posten ? `${posten.bezeichnung} weitergeben` : 'Weitergeben';
-  const ortspfad = <ListenRueckweg to={materialPfad}>Material</ListenRueckweg>;
+  const ortspfad = <ListenRueckweg to={raumPfad}>Raum</ListenRueckweg>;
 
   if (materialQuery.isLoading) {
     return (
@@ -257,7 +258,7 @@ export default function MaterialWeitergebenSeite() {
       dataUpdatedAt={materialQuery.dataUpdatedAt}
       fuss={
         <Flex justify="flex-end" gap={abstand}>
-          <Button size="large" onClick={() => void navigate(materialPfad)}>
+          <Button size="large" onClick={() => void navigate(raumPfad)}>
             Abbrechen
           </Button>
           <Button

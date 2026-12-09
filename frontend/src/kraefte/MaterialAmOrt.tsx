@@ -108,6 +108,11 @@ export interface MaterialAmOrtProps {
   /** Die Kopfzahl im Baustein; aus, wenn der Rahmen sie trägt (Meta des Paneels). */
   kopfzahl?: boolean;
   leerText?: string;
+  /**
+   * Eine Handlung je Zeile ohne Schreibrecht, etwa „Weitergeben“ am BR-Gerät (LLH-2537); fehlt
+   * sie oder gibt `null`, bleibt die Zeile ohne Bedienung.
+   */
+  zeilenAktion?: (p: MaterialAmOrtPosten) => ReactNode;
 }
 
 /** Zugänglicher Name des Lösens mit der Bezeichnung: „Trage vom Fahrzeug lösen“. */
@@ -152,6 +157,7 @@ export default function MaterialAmOrt({
   titel,
   kopfzahl = true,
   leerText = 'Kein Material',
+  zeilenAktion,
 }: MaterialAmOrtProps) {
   const qc = useQueryClient();
   const { message } = App.useApp();
@@ -544,6 +550,7 @@ export default function MaterialAmOrt({
                 )}
               </Space>
             )}
+            {!isBedienbar && !isGeloest && zeilenAktion?.(p)}
             {grund && (
               <div style={{ flexBasis: '100%' }}>
                 <ZeilenFehler fehler={grund.fehler} fallback={grund.fallback} />

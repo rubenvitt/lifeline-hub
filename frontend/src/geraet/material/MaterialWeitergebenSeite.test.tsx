@@ -182,7 +182,7 @@ describe('Weitergeben am BR-Tablet (LLH-2537)', () => {
     expect(weiter).toBeEnabled();
     await user.click(weiter);
     await waitFor(() => expect(gesendet).toEqual([{ quantity: 50, einheit_id: 31 }]));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/geraet/7/material'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/geraet/7/br/4'));
   });
 
   it('Schnellwert „alle“ ist der Rest, ±1/±10 bleiben in den Grenzen', async () => {
