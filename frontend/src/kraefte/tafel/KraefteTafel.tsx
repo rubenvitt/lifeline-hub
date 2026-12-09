@@ -1,6 +1,6 @@
 import { Button } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Nachforderung } from '../../api/types';
@@ -30,6 +30,10 @@ import type { Hinweis } from '../meldebild/hinweise';
 import { lagewort } from '../meldebild/lagewort';
 import NichtUebernommenMarke from '../NichtUebernommenMarke';
 import type { FrageTreffer } from './fragen';
+import { TafelZiehen, useZiehbar, useZiel } from './TafelZiehen';
+import type { Platzierung } from './umgliedernKern';
+import type { ZiehDaten, ZielDaten } from './umgliedernKern';
+import type { PersonUmgliedern } from './useTafelUmgliedern';
 import {
   halteTafel,
   kurzname,
@@ -45,8 +49,8 @@ import './tafel.css';
 /**
  * Die Lagetafel der Seite „Kräfte“ (LLH-2540, Entwurf LLH-2294, Bild `a-lagetafel.png`): je
  * Einsatzabschnitt eine Spalte mit einer Karte je Einheit, vorn „Ohne Abschnitt“ mit Einheiten ohne
- * Abschnitt, „Nicht übernommen“, „Nicht eingeteilt“ und „Erwartet“. Zunächst nur lesend: Umgliedern
- * folgt mit LLH-2541.
+ * Abschnitt, „Nicht übernommen“, „Nicht eingeteilt“ und „Erwartet“. Umgliedern (LLH-2541) über das
+ * Menü am Namen und am ⋮ der Karte, mit der Maus auch per Ziehen (`TafelZiehen.tsx`).
  *
  * - **Kein Sprung** (Prüfliste 12): Eine Frage der Fragezeile dämpft, was nicht trifft, und rahmt
  *   die Treffer; nichts verschwindet, keine Karte ändert ihre Höhe.
@@ -76,6 +80,22 @@ export interface TafelKontext {
   onMenue: (key: string, z: RasterZeile) => void;
   /** Öffnet die Einheit; `mittel` hebt dort ein Mittel hervor. */
   onOeffne: (key: string, mittel?: string | null) => void;
+  /** Umgliedern (LLH-2541); ohne fehlen Menü am Namen und Ziehen. */
+  umgliedern?: TafelUmgliedernKontext;
+}
+
+/** Was die Tafel zum Umgliedern braucht (`useTafelUmgliedern`). */
+export interface TafelUmgliedernKontext {
+  personen: PersonUmgliedern;
+  /** Ziehen möglich (Schreibrecht Einheiten). */
+  ziehbar: boolean;
+  /** Fahrzeugzeilen nehmen Personen an (Schreibrecht Fahrzeuge). */
+  fahrzeugZiele: boolean;
+  ziehe: (z: ZiehDaten, ziel: ZielDaten) => void;
+  /** Gespeicherter Platz einer Person (Einheit, Fahrzeug); `undefined` unbekannt. */
+  platzVon: (epId: number) => Platzierung | undefined;
+  /** Eigener Abschnitt einer Einheit, nicht der geerbte. */
+  eigenerAbschnitt: (eid: number) => number | null;
 }
 
 export interface ErwartetKontext {
@@ -99,6 +119,13 @@ interface KraefteTafelProps {
    * Fokus auf der Tafel (`useZuflussSchleuse`, `halten`).
    */
   halten?: boolean;
+  /**
+   * Zählt eigene Umgliederungen (`useUmgliedern`, `version`): die Tafel ordnet danach sofort neu,
+   * statt die eigene Handlung hinter das Sammelbanner zu stellen.
+   */
+  eigeneSchritte?: number;
+  /** Quittung der letzten Umgliederung (`QuittungsZeile`): schwebt unten über der Tafel. */
+  quittung?: ReactNode;
 }
 
 const karteSchluessel = (k: TafelKarteImPlatz) => k.zeile.key;
@@ -123,12 +150,64 @@ function trifftIrgendwo(z: RasterZeile, t: FrageTreffer): boolean {
   return (z.children ?? []).some((k) => trifftIrgendwo(k, t));
 }
 
+/** Zugdaten einer Person; `null`, wo nicht gezogen wird. */
+function personZug(p: RasterZeile, u: TafelUmgliedernKontext | undefined): ZiehDaten | null {
+  if (!u?.ziehbar || p.mittelId == null) return null;
+  const von = u.platzVon(p.mittelId);
+  // Wer auf einem Fahrzeug sitzt, verlässt es mit jedem Zug: ohne Schreibrecht Fahrzeuge kein Zug.
+  if (!von || (von.vehicle_id != null && !u.fahrzeugZiele)) return null;
+  return { art: 'person', epId: p.mittelId, name: p.bezeichnung, von };
+}
+
+/**
+ * Name einer Person: mit Umgliedern ein Menü („In Einheit …“, „Aus Einheit lösen“, „Ansehen“) und
+ * mit der Maus ziehbar, sonst Text.
+ */
+function PersonName({
+  p,
+  karte,
+  ctx,
+  children,
+  voll,
+}: {
+  p: RasterZeile;
+  karte: RasterZeile;
+  ctx: Pick<TafelKontext, 'umgliedern'>;
+  children: ReactNode;
+  /** Ganzer Name (Zeile unter „Nicht eingeteilt“) statt Kurzname. */
+  voll?: boolean;
+}) {
+  const u = ctx.umgliedern;
+  const zug = useZiehbar(personZug(p, u));
+  if (!u) return <>{children}</>;
+  const eintraege = u.personen.person(p, karte);
+  return (
+    <span
+      ref={zug.ref}
+      {...zug.griff}
+      style={{ ...zug.griff.style, opacity: zug.zieht ? 0.4 : undefined }}
+    >
+      <MenueAusloeser
+        eintraege={eintraege}
+        zugaenglicherName={p.bezeichnung}
+        label={voll ? p.bezeichnung : children}
+        wort
+        onWahl={(key) => u.personen.onPerson(key, p, karte)}
+      />
+    </span>
+  );
+}
+
 function Personen({
   personen,
   treffer,
+  karte,
+  ctx,
 }: {
   personen: readonly RasterZeile[];
   treffer: FrageTreffer | null;
+  karte: RasterZeile;
+  ctx: Pick<TafelKontext, 'umgliedern'>;
 }) {
   const { rollen } = useRollen();
   return (
@@ -138,18 +217,20 @@ function Personen({
         return (
           <span key={p.key} data-lfh="tafel-person" data-treffer={trifft || undefined}>
             {i > 0 && ' · '}
-            <span
-              title={p.bezeichnung}
-              style={{
-                fontWeight: p.person?.isFuehrer ? 600 : undefined,
-                color: trifft ? rollen.bedienText : undefined,
-                textDecoration: trifft ? 'underline' : undefined,
-                textDecorationColor: trifft ? rollen.bedien : undefined,
-                textUnderlineOffset: 3,
-              }}
-            >
-              {kurzname(p.bezeichnung)}
-            </span>
+            <PersonName p={p} karte={karte} ctx={ctx}>
+              <span
+                title={p.bezeichnung}
+                style={{
+                  fontWeight: p.person?.isFuehrer ? 600 : undefined,
+                  color: trifft ? rollen.bedienText : undefined,
+                  textDecoration: trifft ? 'underline' : undefined,
+                  textDecorationColor: trifft ? rollen.bedien : undefined,
+                  textUnderlineOffset: 3,
+                }}
+              >
+                {kurzname(p.bezeichnung)}
+              </span>
+            </PersonName>
             {p.person?.isFuehrer && <Klein> EF</Klein>}
             {p.ausfall && <Klein farbe={rollen.alarmText}> ausgefallen</Klein>}
           </span>
@@ -173,18 +254,26 @@ function MittelZeile({
   leer,
   ctx,
   treffer,
+  karte,
+  ziel,
 }: {
   kennung: ReactNode;
   personen: readonly RasterZeile[];
   leer: string;
-  ctx: Pick<TafelKontext, 'personalBekannt'>;
+  ctx: Pick<TafelKontext, 'personalBekannt' | 'umgliedern'>;
   treffer: FrageTreffer | null;
+  karte: RasterZeile;
+  /** Fahrzeugzeile als Ziel einer Person; ohne kein Ziel. */
+  ziel?: { daten: ZielDaten; name: string };
 }) {
   const { token, rollen } = useRollen();
+  const flaeche = useZiel(ziel?.daten ?? null, ziel?.name ?? '');
   return (
     <div
+      ref={flaeche.ref}
       data-lfh="tafel-mittel"
       style={{
+        ...flaeche.stil,
         display: 'grid',
         gridTemplateColumns: '5.5em minmax(0, 1fr)',
         alignItems: 'baseline',
@@ -196,7 +285,7 @@ function MittelZeile({
       {!ctx.personalBekannt ? (
         <Klein>—</Klein>
       ) : personen.length > 0 ? (
-        <Personen personen={personen} treffer={treffer} />
+        <Personen personen={personen} treffer={treffer} karte={karte} ctx={ctx} />
       ) : (
         <Klein>{leer}</Klein>
       )}
@@ -208,10 +297,13 @@ function Mittel({
   zeile: z,
   ctx,
   treffer,
+  karte = z,
 }: {
   zeile: RasterZeile;
-  ctx: Pick<TafelKontext, 'personalBekannt'>;
+  ctx: Pick<TafelKontext, 'personalBekannt' | 'umgliedern'>;
   treffer: FrageTreffer | null;
+  /** Die Karte, zu der die Mittel gehören (Seitenblick „Ansehen“). */
+  karte?: RasterZeile;
 }) {
   const kinder = z.children ?? [];
   const fahrzeuge = kinder.filter((k) => k.art === 'fahrzeug');
@@ -234,6 +326,15 @@ function Mittel({
           leer="keine Besatzung"
           ctx={ctx}
           treffer={treffer}
+          karte={karte}
+          ziel={
+            z.einheitId != null && f.mittelId != null
+              ? {
+                  daten: { art: 'fahrzeug', eid: z.einheitId, efId: f.mittelId },
+                  name: `${z.bezeichnung}, ${funkrufKurz(f.bezeichnung)}`,
+                }
+              : undefined
+          }
         />
       ))}
       {ohneFz.length > 0 && (
@@ -243,6 +344,7 @@ function Mittel({
           leer=""
           ctx={ctx}
           treffer={treffer}
+          karte={karte}
         />
       )}
     </>
@@ -377,6 +479,21 @@ function Karte({
   const l = lagewort(z.einheitStatus);
   const unter = (z.children ?? []).filter((k) => k.art === 'einheit');
   const menue = ctx.menue(z);
+  const u = ctx.umgliedern;
+  const ziel = useZiel(
+    z.einheitId != null ? { art: 'einheit', eid: z.einheitId } : null,
+    z.bezeichnung,
+  );
+  const zug = useZiehbar(
+    u?.ziehbar && z.einheitId != null
+      ? {
+          art: 'karte',
+          eid: z.einheitId,
+          name: z.bezeichnung,
+          von: u.eigenerAbschnitt(z.einheitId),
+        }
+      : null,
+  );
   const schatten = [
     rolle ? `inset 3px 0 0 ${statusFlaeche(rollen, rolle).kante}` : null,
     selbst || istGewaehlt ? `inset 0 0 0 2px ${rollen.bedien}` : null,
@@ -389,6 +506,7 @@ function Karte({
   };
   return (
     <article
+      ref={ziel.ref}
       data-lfh="tafel-karte"
       data-key={z.key}
       data-tiefe={tiefe}
@@ -409,9 +527,22 @@ function Karte({
         cursor: 'pointer',
         minWidth: 0,
         marginInlineStart: tiefe > 0 ? token.marginSM : undefined,
+        opacity: zug.zieht ? 0.4 : undefined,
+        ...ziel.stil,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: token.marginXS, minWidth: 0 }}>
+      <div
+        ref={zug.ref}
+        data-lfh="tafel-karte-kopf"
+        onPointerDown={zug.griff.onPointerDown}
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: token.marginXS,
+          minWidth: 0,
+          ...zug.griff.style,
+        }}
+      >
         {z.einheitId != null && <EinheitZeichen tz={z.tz} groesse={22} />}
         <span style={{ flex: '1 1 auto', minWidth: 0 }}>
           <Button
@@ -506,8 +637,13 @@ function NichtEingeteilt({
   const kinder = z.children ?? [];
   const personen = personenVon(kinder.filter((k) => k.art !== 'fahrzeug'));
   const fahrzeuge = kinder.filter((k) => k.art === 'fahrzeug');
+  const ziel = useZiel({ art: 'frei' }, 'Nicht eingeteilt');
   return (
-    <div data-lfh="tafel-nicht-eingeteilt" style={{ display: 'grid', gap: token.marginXXS }}>
+    <div
+      ref={ziel.ref}
+      data-lfh="tafel-nicht-eingeteilt"
+      style={{ display: 'grid', gap: token.marginXXS, ...ziel.stil }}
+    >
       {fahrzeuge.length > 0 && (
         <div
           style={{
@@ -523,6 +659,37 @@ function NichtEingeteilt({
         personen.map((p) => {
           const trifft =
             treffer != null && p.mittelId != null && treffer.personalIds.has(p.mittelId);
+          const zeilenStil = {
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: token.marginXS,
+            minHeight: token.controlHeight,
+            padding: token.paddingSM,
+            border: `1px solid ${rollen.linie}`,
+            boxShadow: trifft ? `inset 0 0 0 2px ${rollen.bedien}` : undefined,
+            background: trifft ? rollen.bedienFlaeche : rollen.flaeche,
+            color: rollen.text,
+          } as const;
+          if (ctx.umgliedern) {
+            // Der Name trägt das Menü (mit „Ansehen“) und den Zug.
+            return (
+              <div
+                key={p.key}
+                data-lfh="tafel-person-frei"
+                data-treffer={trifft || undefined}
+                data-gedaempft={(treffer != null && !trifft) || undefined}
+                style={zeilenStil}
+              >
+                <span style={{ minWidth: 0 }}>
+                  <PersonName p={p} karte={z} ctx={ctx} voll>
+                    {p.bezeichnung}
+                  </PersonName>
+                </span>
+                {p.zusatz && <Klein>{p.zusatz}</Klein>}
+              </div>
+            );
+          }
           return (
             <button
               type="button"
@@ -679,6 +846,30 @@ function Spaltenkopf({
   );
 }
 
+/** Ein Unterabschnitt in seiner Spalte, eigenes Ziel einer gezogenen Karte. */
+function Gruppe({
+  abschnittId,
+  name,
+  children,
+}: {
+  abschnittId: number;
+  name: string;
+  children: ReactNode;
+}) {
+  const { token } = useRollen();
+  const ziel = useZiel({ art: 'abschnitt', abschnittId }, name);
+  return (
+    <div
+      ref={ziel.ref}
+      data-lfh="tafel-gruppe"
+      data-key={`ab-${abschnittId}`}
+      style={{ display: 'grid', gap: token.marginXS, ...ziel.stil }}
+    >
+      {children}
+    </div>
+  );
+}
+
 function Zwischenkopf({ children }: { children: ReactNode }) {
   const { token } = useRollen();
   return (
@@ -695,17 +886,25 @@ function Spalte({
   children,
   kopf,
   spaltenKey,
+  abschnittId,
+  name,
 }: {
   children: ReactNode;
   kopf: ReactNode;
   spaltenKey: string;
+  /** Ziel einer gezogenen Karte: der Abschnitt der Spalte, `null` für „Ohne Abschnitt“. */
+  abschnittId: number | null;
+  name: string;
 }) {
   const { token, rollen } = useRollen();
+  const ziel = useZiel({ art: 'abschnitt', abschnittId }, name);
   return (
     <section
+      ref={ziel.ref}
       data-lfh="tafel-spalte"
       data-key={spaltenKey}
       style={{
+        ...ziel.stil,
         flex: `1 0 ${SPALTE_MIN}px`,
         minWidth: SPALTE_MIN,
         display: 'flex',
@@ -728,8 +927,11 @@ export default function KraefteTafel({
   treffer,
   gewaehlt,
   halten = false,
+  eigeneSchritte = 0,
+  quittung,
 }: KraefteTafelProps) {
   const { token, rollen } = useRollen();
+  const [ziehtGerade, setZiehtGerade] = useState(false);
   /**
    * Zuflussschleuse (Entwurf LLH-2294, Prüfliste 12): solange Zeiger oder Fokus auf der Tafel sind
    * oder ein Dialog zu einer Karte offen ist, rückt keine Karte von selbst. Änderungen anderer
@@ -746,8 +948,16 @@ export default function KraefteTafel({
     gruppeVon: kartePlatz,
     mitGerippe: false,
     wurzel,
-    halten,
+    halten: halten || ziehtGerade,
   });
+  // Eine eigene Umgliederung steht sofort am neuen Platz, nicht hinter dem Sammelbanner.
+  const { nachBenutzeraktion } = zufluss;
+  const ersterSchritt = useRef(eigeneSchritte);
+  useEffect(() => {
+    if (eigeneSchritte === ersterSchritt.current) return;
+    nachBenutzeraktion();
+  }, [eigeneSchritte, nachBenutzeraktion]);
+  const u = ctx.umgliedern;
   const stand = zufluss.stand;
   const gehalten = useMemo(
     () => (stand.art === 'gefroren' ? halteTafel(frisch, stand.folge, stand.gruppeVon) : null),
@@ -763,118 +973,154 @@ export default function KraefteTafel({
     <Karte key={z.key} zeile={z} ctx={ctx} treffer={treffer} gewaehlt={gewaehlt} />
   );
   return (
-    <div ref={wurzel} {...bereich} style={{ position: 'relative' }}>
-      {banner != null && (
+    <TafelZiehen
+      aktiv={u?.ziehbar ?? false}
+      fahrzeugZiele={u?.fahrzeugZiele ?? false}
+      onZug={(z, ziel) => u?.ziehe(z, ziel)}
+      onLaeuft={setZiehtGerade}
+    >
+      <div ref={wurzel} {...bereich} style={{ position: 'relative' }}>
+        {quittung != null && (
+          <div
+            data-lfh="tafel-quittung-ort"
+            // Schwebt wie die Pille, statt die Tafel nach unten zu schieben (Prüfliste 12).
+            style={{
+              position: 'absolute',
+              insetInline: token.paddingSM,
+              bottom: token.paddingSM,
+              zIndex: 2,
+              display: 'flex',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
+          >
+            <div style={{ pointerEvents: 'auto', boxShadow: token.boxShadowSecondary }}>
+              {quittung}
+            </div>
+          </div>
+        )}
+        {banner != null && (
+          <div
+            data-lfh="tafel-banner-pille"
+            style={{
+              position: 'absolute',
+              insetInline: 0,
+              top: token.paddingXXS,
+              // Über den klebenden Spaltenköpfen (Ebene 1).
+              zIndex: 2,
+              display: 'flex',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
+          >
+            {/* Sammelbanner statt eingeschobener Karten (WCAG 3.2.5). Kein `danger`: Rot bedient nichts. */}
+            <Button
+              type="primary"
+              shape="round"
+              onClick={zufluss.nachBenutzeraktion}
+              style={{ pointerEvents: 'auto', boxShadow: token.boxShadowSecondary }}
+            >
+              {banner}
+            </Button>
+          </div>
+        )}
         <div
-          data-lfh="tafel-banner-pille"
+          data-lfh="kraefte-tafel"
+          role="region"
+          aria-label="Tafel nach Abschnitten"
+          // Rollbar per Tastatur (axe `scrollable-region-focusable`).
+          tabIndex={0}
           style={{
-            position: 'absolute',
-            insetInline: 0,
-            top: token.paddingXXS,
-            // Über den klebenden Spaltenköpfen (Ebene 1).
-            zIndex: 2,
             display: 'flex',
-            justifyContent: 'center',
-            pointerEvents: 'none',
+            alignItems: 'stretch',
+            overflow: 'auto',
+            maxHeight: 'max(480px, calc(100dvh - 240px))',
+            scrollPaddingBlockStart: token.controlHeight + token.paddingXS * 2,
+            border: `1px solid ${rollen.linie}`,
+            background: rollen.grund,
           }}
         >
-          {/* Sammelbanner statt eingeschobener Karten (WCAG 3.2.5). Kein `danger`: Rot bedient nichts. */}
-          <Button
-            type="primary"
-            shape="round"
-            onClick={zufluss.nachBenutzeraktion}
-            style={{ pointerEvents: 'auto', boxShadow: token.boxShadowSecondary }}
-          >
-            {banner}
-          </Button>
+          {ohneBelegt(o, erwartetZeilen.length) && (
+            <Spalte
+              spaltenKey="sp-ohne"
+              abschnittId={null}
+              name={OHNE_ABSCHNITT}
+              kopf={
+                <Spaltenkopf
+                  name={OHNE_ABSCHNITT}
+                  abschnittId={null}
+                  lagezustand={null}
+                  staerke={o.staerke}
+                  ctx={ctx}
+                />
+              }
+            >
+              {o.karten.map(karte)}
+              {o.nichtUebernommen.length > 0 && (
+                <>
+                  <Zwischenkopf>Nicht übernommen · {o.nichtUebernommen.length}</Zwischenkopf>
+                  {o.nichtUebernommen.map(karte)}
+                </>
+              )}
+              {o.nichtEingeteilt && (
+                <>
+                  <Zwischenkopf>Nicht eingeteilt</Zwischenkopf>
+                  <NichtEingeteilt zeile={o.nichtEingeteilt} ctx={ctx} treffer={treffer} />
+                </>
+              )}
+              {erwartetZeilen.length > 0 && (
+                <div
+                  id="kraefte-erwartet"
+                  data-lfh="kraefte-erwartet"
+                  style={{ display: 'contents' }}
+                >
+                  <Zwischenkopf>Erwartet · {erwartetZeilen.length}</Zwischenkopf>
+                  {erwartetZeilen.map((z) => (
+                    <ErwartetKarte
+                      key={z.schluessel}
+                      zeile={z}
+                      einsatzId={ctx.einsatzId}
+                      erwartet={erwartet}
+                      treffer={treffer}
+                    />
+                  ))}
+                </div>
+              )}
+            </Spalte>
+          )}
+          {tafel.spalten.map((s) => (
+            <Spalte
+              key={s.key}
+              spaltenKey={s.key}
+              abschnittId={s.abschnittId}
+              name={s.name}
+              kopf={
+                <Spaltenkopf
+                  name={s.name}
+                  abschnittId={s.abschnittId}
+                  lagezustand={s.lagezustand}
+                  staerke={s.staerke}
+                  ctx={ctx}
+                />
+              }
+            >
+              {s.gruppen.map((g) =>
+                g.tiefe > 0 ? (
+                  <Gruppe key={g.key} abschnittId={g.abschnittId} name={g.name}>
+                    <Zwischenkopf>{g.name}</Zwischenkopf>
+                    {g.karten.map(karte)}
+                  </Gruppe>
+                ) : (
+                  <div key={g.key} data-lfh="tafel-gruppe" style={{ display: 'contents' }}>
+                    {g.karten.map(karte)}
+                  </div>
+                ),
+              )}
+              {s.gruppen.every((g) => g.karten.length === 0) && <Klein>keine Einheit</Klein>}
+            </Spalte>
+          ))}
         </div>
-      )}
-      <div
-        data-lfh="kraefte-tafel"
-        role="region"
-        aria-label="Tafel nach Abschnitten"
-        // Rollbar per Tastatur (axe `scrollable-region-focusable`).
-        tabIndex={0}
-        style={{
-          display: 'flex',
-          alignItems: 'stretch',
-          overflow: 'auto',
-          maxHeight: 'max(480px, calc(100dvh - 240px))',
-          scrollPaddingBlockStart: token.controlHeight + token.paddingXS * 2,
-          border: `1px solid ${rollen.linie}`,
-          background: rollen.grund,
-        }}
-      >
-        {ohneBelegt(o, erwartetZeilen.length) && (
-          <Spalte
-            spaltenKey="sp-ohne"
-            kopf={
-              <Spaltenkopf
-                name={OHNE_ABSCHNITT}
-                abschnittId={null}
-                lagezustand={null}
-                staerke={o.staerke}
-                ctx={ctx}
-              />
-            }
-          >
-            {o.karten.map(karte)}
-            {o.nichtUebernommen.length > 0 && (
-              <>
-                <Zwischenkopf>Nicht übernommen · {o.nichtUebernommen.length}</Zwischenkopf>
-                {o.nichtUebernommen.map(karte)}
-              </>
-            )}
-            {o.nichtEingeteilt && (
-              <>
-                <Zwischenkopf>Nicht eingeteilt</Zwischenkopf>
-                <NichtEingeteilt zeile={o.nichtEingeteilt} ctx={ctx} treffer={treffer} />
-              </>
-            )}
-            {erwartetZeilen.length > 0 && (
-              <div
-                id="kraefte-erwartet"
-                data-lfh="kraefte-erwartet"
-                style={{ display: 'contents' }}
-              >
-                <Zwischenkopf>Erwartet · {erwartetZeilen.length}</Zwischenkopf>
-                {erwartetZeilen.map((z) => (
-                  <ErwartetKarte
-                    key={z.schluessel}
-                    zeile={z}
-                    einsatzId={ctx.einsatzId}
-                    erwartet={erwartet}
-                    treffer={treffer}
-                  />
-                ))}
-              </div>
-            )}
-          </Spalte>
-        )}
-        {tafel.spalten.map((s) => (
-          <Spalte
-            key={s.key}
-            spaltenKey={s.key}
-            kopf={
-              <Spaltenkopf
-                name={s.name}
-                abschnittId={s.abschnittId}
-                lagezustand={s.lagezustand}
-                staerke={s.staerke}
-                ctx={ctx}
-              />
-            }
-          >
-            {s.gruppen.map((g) => (
-              <div key={g.key} data-lfh="tafel-gruppe" style={{ display: 'contents' }}>
-                {g.tiefe > 0 && <Zwischenkopf>{g.name}</Zwischenkopf>}
-                {g.karten.map(karte)}
-              </div>
-            ))}
-            {s.gruppen.every((g) => g.karten.length === 0) && <Klein>keine Einheit</Klein>}
-          </Spalte>
-        ))}
       </div>
-    </div>
+    </TafelZiehen>
   );
 }

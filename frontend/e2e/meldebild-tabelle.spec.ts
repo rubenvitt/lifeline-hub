@@ -39,7 +39,7 @@ const seitenblick = (page: Page) =>
 const ueberlauf = (el: Locator) => el.evaluate((e) => e.scrollWidth - e.clientWidth);
 
 /**
- * NACHWEIS 1 — am Handschirm öffnet eine Person unter „Nicht eingeteilt“ den Seitenblick über die
+ * NACHWEIS 1 — am Handschirm öffnet eine Person unter „Nicht eingeteilt“ über „Ansehen“ den Seitenblick über die
  * ganze Breite und zeigt die Kräfte ohne Einheit; die Seite selbst scrollt nicht quer.
  */
 test('Kräfte bei 390 px: „Nicht eingeteilt“ öffnet den Seitenblick über die ganze Breite', async ({
@@ -62,8 +62,8 @@ test('Kräfte bei 390 px: „Nicht eingeteilt“ öffnet den Seitenblick über d
   );
   expect(rest, `die Seite scrollt waagerecht (${rest}px)`).toBeLessThanOrEqual(SUBPIXEL);
 
-  // `click()` prüft das Trefferziel.
-  await frei.first().click();
+  // Der Name ist ein Menü (LLH-2541); `click()` prüft das Trefferziel.
+  await waehleImMenue(page, frei.first().getByRole('button').first(), 'Ansehen');
   const blick = seitenblick(page);
   await expect(blick).toBeVisible();
   await expect(blick.locator('[data-lfh="seitenblick-mittel"]')).toHaveCount(8);

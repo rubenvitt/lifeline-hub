@@ -2508,15 +2508,19 @@ pub async fn verbleib(
             ctx.benutzer.id,
         )
         .await?;
-        // E‑3: bei transport/entlassung/notunterkunft → UHS-Auto-Austritt (eigene ETB-Spur).
-        // Notunterkunft (LFH-613) verlässt die Unfallhilfsstelle ebenso wie ein Transport. Nur,
+        // E‑3: bei transport/entlassung/notunterkunft/verstorben → UHS-Auto-Austritt (eigene
+        // ETB-Spur). Notunterkunft (LFH-613) und der Verbleib des Leichnams (LLH-2375) verlassen
+        // die Unfallhilfsstelle ebenso wie ein Transport. Nur,
         // wenn dieser Verbleib der aktuelle ist (D6): ein älterer nachgereichter Transport holt
         // die zurückgekehrte Person nicht aus der UHS. Ebenso wenig einer, der älter ist als der
         // jüngste Eintritt oder Wechsel in eine UHS: die Belegung ist dann der jüngere Stand.
         let austritt = if erfasst.gewinnt
             && matches!(
                 art,
-                VerbleibArt::Transport | VerbleibArt::Entlassung | VerbleibArt::Notunterkunft
+                VerbleibArt::Transport
+                    | VerbleibArt::Entlassung
+                    | VerbleibArt::Notunterkunft
+                    | VerbleibArt::Verstorben
             )
             && !crate::uhs::belegung_repo::has_zugang_nach_tx(
                 conn,

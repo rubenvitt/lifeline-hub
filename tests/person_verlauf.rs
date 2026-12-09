@@ -512,6 +512,80 @@ async fn nachgereichter_verbleib_vor_der_wiederaufnahme_tritt_nicht_aus() {
     );
 }
 
+/// LLH-2375: Der Verbleib des Leichnams nimmt die Person aus der UHS wie ein Transport, aber
+/// nicht als nachgereichter Eintrag: weder hinter einem jüngeren Verbleib noch vor der
+/// Wiederaufnahme in die UHS.
+#[tokio::test]
+async fn nachgereichter_verbleib_des_leichnams_tritt_nicht_aus() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+
+    // Hinter einem jüngeren Verbleib: er wird nicht der aktuelle und trägt nicht aus.
+    let (e, _u, p) = person_in_uhs(&app, &pool, &admin).await;
+    let pfad = format!("/api/incidents/{e}/persons/{p}/whereabouts");
+    let (s, _) = post(&app, &admin, &pfad, json!({ "art": "vor_ort" })).await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad,
+        json!({ "art": "verstorben", "zeitpunkt_at": zeit(-600), "client_id": "v-l-1" }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let d = detail(&app, &admin, e, p).await;
+    assert_eq!(d["aktuelle_verbleib_art"], "vor_ort", "{d}");
+    assert!(d["aufenthalt"].is_object(), "bleibt in der UHS: {d}");
+
+    // Vor der Wiederaufnahme: er wird der aktuelle, trägt aber nicht aus.
+    let (e, u, p) = person_in_uhs(&app, &pool, &admin).await;
+    let pfad = format!("/api/incidents/{e}/persons/{p}/whereabouts");
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad,
+        json!({ "art": "transport", "zeitpunkt_at": zeit(-1200) }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = post(
+        &app,
+        &admin,
+        &format!("/api/incidents/{e}/persons/{p}/uhs-occupancy"),
+        json!({ "art": "eintritt", "uhs_id": u }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad,
+        json!({ "art": "verstorben", "zeitpunkt_at": zeit(-600), "client_id": "v-l-2" }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let d = detail(&app, &admin, e, p).await;
+    assert_eq!(d["aktuelle_verbleib_art"], "verstorben", "{d}");
+    assert!(
+        d["aufenthalt"].is_object(),
+        "die wieder aufgenommene Person bleibt in der UHS: {d}"
+    );
+
+    // Gegenprobe: ein jüngerer Verbleib des Leichnams nimmt sie heraus.
+    let (s, v) = post(&app, &admin, &pfad, json!({ "art": "verstorben" })).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let d = detail(&app, &admin, e, p).await;
+    assert!(d["aufenthalt"].is_null(), "{d}");
+    let etb = system_etb(&app, &admin, e).await;
+    assert_eq!(
+        etb.iter()
+            .filter(|z| z["inhalt"].as_str().unwrap().contains("verlässt"))
+            .count(),
+        2,
+        "Transport und der jüngste Verbleib des Leichnams nehmen heraus: {etb:?}"
+    );
+}
+
 #[tokio::test]
 async fn verbleib_replay_ist_idempotent_samt_austritt() {
     let (app, pool, live) = setup_mit_pool_und_live().await;

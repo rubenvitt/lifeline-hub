@@ -502,8 +502,8 @@ impl Ablauf<'_> {
 
     /// Verbleib wie `routes/einsatz_person.rs::verbleib` (LLH-1576): dieselben Paarungsregeln
     /// (422 als `Internal`, das Drehbuch wäre falsch), das Ereignis mit der Schrittzeit, der
-    /// Auto-Austritt aus der UHS bei Transport, Entlassung und Notunterkunft und der System-Eintrag
-    /// ohne die Angaben aus LLH-1568. Ein Eigentransport nennt den Funkrufnamen des Fahrzeugs.
+    /// Auto-Austritt aus der UHS bei Transport, Entlassung, Notunterkunft und Verbleib des
+    /// Leichnams (LLH-2375) und der System-Eintrag ohne die Angaben aus LLH-1568. Ein Eigentransport nennt den Funkrufnamen des Fahrzeugs.
     ///
     /// Nachtrag D9: Der Austritt schreibt seine Zeit im Repo mit `datetime('now')`; der Zweig
     /// stellt genau das Austritts-Ereignis dieses Schritts auf die Schrittzeit, sonst läge jeder
@@ -583,7 +583,10 @@ impl Ablauf<'_> {
         // späteren Zugang, die übrigen Bedingungen der Route entfallen.
         if matches!(
             v.art,
-            VerbleibArt::Transport | VerbleibArt::Entlassung | VerbleibArt::Notunterkunft
+            VerbleibArt::Transport
+                | VerbleibArt::Entlassung
+                | VerbleibArt::Notunterkunft
+                | VerbleibArt::Verstorben
         ) {
             let merker: i64 = sqlx::query_scalar(
                 "SELECT COALESCE(MAX(id), 0) FROM person_uhs_belegung WHERE einsatz_id = ?",
