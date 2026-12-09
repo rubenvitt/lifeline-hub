@@ -1,5 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 import { offeneAuswahl, stehendeAuswahl, waehleStehend } from '../auswahl-kern';
+import { personenMitEinteilung } from '../personen-kern';
 import {
   anmelden,
   apiAlsAdmin,
@@ -133,12 +134,12 @@ test.describe(KAPITEL, () => {
     }
   });
 
-  test('Personal im Einsatz', async ({ page }) => {
+  test('Personen im Einsatz', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/personal`);
-    const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+    const region = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
     await expect(region.getByRole('link', { name: 'Anna Probe' })).toBeVisible();
     // Gruppen erst mit der Einheitenliste, Dauer erst mit den Perioden.
     await expect(region.getByText(/nicht eingeteilt/).first()).toBeVisible();
@@ -151,8 +152,10 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
+    // Die Einheit ist in der Ansicht „Personen“ einblendbar (LLH-2543); hier eingeblendet.
+    await personenMitEinteilung(page);
     await page.goto(`/einsaetze/${demo.id}/personal`);
-    const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+    const region = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
     await region.getByRole('button', { name: `Einheit zu ${OHNE_EINHEIT} eintragen` }).click();
     // Die Bearbeitung schwebt an der Zelle (LLH-1795), im Popover außerhalb der Region.
     await page.getByRole('combobox', { name: `Einheit zu ${OHNE_EINHEIT}` }).click();
@@ -219,7 +222,7 @@ test.describe(KAPITEL, () => {
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/personal`);
     await page
-      .getByRole('region', { name: 'Personal im Einsatz', exact: true })
+      .getByRole('region', { name: 'Personen im Einsatz', exact: true })
       .getByRole('link', { name: 'Anna Probe' })
       .click();
     await expect(page.getByRole('heading', { name: /Anna Probe/, level: 1 })).toBeVisible();

@@ -21,7 +21,9 @@ describe('markerToUrl (LFH-25) — Inspector-Deeplinks je Marker-Typ', () => {
     expect(markerToUrl(m({ typ: 'fahrzeug', id: 4 }), E)).toBe('/einsaetze/7/fahrzeuge?fahrzeug=4');
   });
   it('fuehrung → Personal-Liste mit ?personal= (EinsatzPersonal.id)', () => {
-    expect(markerToUrl(m({ typ: 'fuehrung', id: 8 }), E)).toBe('/einsaetze/7/personal?personal=8');
+    expect(markerToUrl(m({ typ: 'fuehrung', id: 8 }), E)).toBe(
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=8',
+    );
   });
   it('abschnitt → Abschnitte-Liste mit ?abschnitt=', () => {
     expect(markerToUrl(m({ typ: 'abschnitt', id: 2 }), E)).toBe(

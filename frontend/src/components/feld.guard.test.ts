@@ -112,7 +112,10 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
   },
   'kraefte/meldebild/MeldeblattDruck.tsx': { anzahl: 8, grund: 'Spaltenbreiten des Meldeblatts' },
   'pages/MaterialPage.tsx': { anzahl: 6, grund: 'Spaltenbreiten der Materialtabelle' },
-  'pages/PersonalPage.tsx': { anzahl: 10, grund: 'Spaltenbreiten der Personaltabelle' },
+  'kraefte/personen/PersonenAnsicht.tsx': {
+    anzahl: 11,
+    grund: 'Spaltenbreiten der Personentabelle',
+  },
   'pages/TierePage.tsx': { anzahl: 3, grund: 'Spaltenbreiten der Tiertabelle' },
   'pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx': {
     anzahl: 1,

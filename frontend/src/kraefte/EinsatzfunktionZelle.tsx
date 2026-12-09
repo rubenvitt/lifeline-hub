@@ -16,6 +16,12 @@ export interface EinsatzfunktionZelleProps {
   vorschlaege: readonly string[];
   darfSchreiben: boolean;
   /**
+   * Leer und beschreibbar: „—“ mit Stift statt der Aufforderung als Wort (LLH-2543). Für die
+   * Ansicht „Personen“, deren Qualifikation eine eigene Spalte hat (`funktion` bleibt dort leer):
+   * die Aufforderung stünde sonst in jeder Zeile ohne Funktion (LLH-1791).
+   */
+  leerAlsStift?: boolean;
+  /**
    * Übernahme; `null` leert. Lehnt bei Ablehnung ab, dann bleibt die Eingabe offen.
    * `kontext.beimOeffnen` ist die Einsatzfunktion beim Öffnen (`null` = leer), Altwert des
    * Feld-CAS (LLH-1945).
@@ -103,6 +109,7 @@ export default function EinsatzfunktionZelle({
   funktion,
   vorschlaege,
   darfSchreiben,
+  leerAlsStift = false,
   onSpeichern,
 }: EinsatzfunktionZelleProps) {
   const { token } = theme.useToken();
@@ -117,7 +124,7 @@ export default function EinsatzfunktionZelle({
 
   if (!darfSchreiben && !wert.trim()) return qualifikation ?? <>—</>;
 
-  const leerMitQualifikation = !wert.trim() && Boolean(funktion);
+  const leerMitQualifikation = !wert.trim() && (Boolean(funktion) || leerAlsStift);
   // Im Fluss (Karte) ersetzt die offene Eingabe den Auslöser samt Qualifikation; dann steht sie
   // darunter, damit beide sichtbar bleiben (Spec `personal-einsatzangaben`). Schwebend in der
   // Tabelle bleibt der Auslöser stehen.
@@ -149,7 +156,7 @@ export default function EinsatzfunktionZelle({
                     minWidth: 0,
                   }}
                 >
-                  <span style={{ minWidth: 0, overflowWrap: 'break-word' }}>{funktion}</span>
+                  <span style={{ minWidth: 0, overflowWrap: 'break-word' }}>{funktion || '—'}</span>
                   <StiftMitHinweis
                     knopfRef={ref}
                     name={name}

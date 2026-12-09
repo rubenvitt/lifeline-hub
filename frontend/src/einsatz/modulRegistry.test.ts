@@ -8,6 +8,7 @@ import {
   modulRegistry,
   kategorien,
   moduleNachKategorie,
+  navigationsModule,
   istModulGesperrt,
   istModulSichtbar,
   istModulAusblendbar,
@@ -172,6 +173,14 @@ describe('modulRegistry', () => {
     for (const k of kategorien) {
       expect(moduleNachKategorie(k.key).length).toBeGreaterThan(0);
     }
+  });
+
+  it('navigationsModule lässt Personal weg, Freigabe und Rechte behalten es (LLH-2543)', () => {
+    expect(navigationsModule('kraefte').map((m) => m.key)).not.toContain('personal');
+    expect(moduleNachKategorie('kraefte').map((m) => m.key)).toContain('personal');
+    // Ohne Kräfteübersicht führt die Kategorie nicht auf die Weiterleitung, sondern weiter.
+    const ohneKraefte = freigabenFixture({ kraefteuebersicht: { zugriff: false } });
+    expect(erstesFreigegebenesModul('kraefte', ohneKraefte)?.key).toBe('einheiten');
   });
 
   it('moduleNachKategorie filtert nach Kategorie', () => {
@@ -498,6 +507,9 @@ describe('modulZuRoute / modulAusPfad', () => {
     expect(modulAusPfad('/einsaetze/7/personen/12')?.key).toBe('personen');
     // Die Personenansicht (LLH-1060) gatet nach dem Modul Personal.
     expect(modulAusPfad('/einsaetze/7/personal/12')?.key).toBe('personal');
+    // Die Personalliste ist die Ansicht „Personen“ der Kräfte (LLH-2543): die Altadresse gehört
+    // dem Ziel ihrer Weiterleitung, die Ansicht einer Kraft bleibt beim Modul Personal.
+    expect(modulAusPfad('/einsaetze/7/personal')?.key).toBe('kraefteuebersicht');
     // Die Druckansicht eines Auftrags (LLH-1171) erbt Sperre und Sichtbarkeit von Aufträge/Befehle.
     expect(modulAusPfad(auftragDruckPfad(7, 31))?.key).toBe(
       modulAusPfad('/einsaetze/7/auftraege')?.key,

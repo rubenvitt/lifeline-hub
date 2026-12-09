@@ -474,7 +474,7 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
     expect(kopf.getByText('1 Einheit · 1 Fahrzeug')).toBeInTheDocument();
   });
 
-  it('der Umschalter Tafel · Personen · Verlauf steht im Kopf; Personen führt zur Seite Personal', async () => {
+  it('der Umschalter Tafel · Personen · Verlauf steht im Kopf; Personen führt zur Ansicht Personen', async () => {
     setup();
     const ansicht = await screen.findByRole('radiogroup', { name: 'Ansicht' });
     expect(
@@ -483,7 +483,7 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
         .map((r) => r.textContent),
     ).toEqual(['Tafel', 'Personen', 'Verlauf']);
     fireEvent.click(within(ansicht).getByRole('radio', { name: 'Personen' }));
-    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/personal');
+    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/kraefteuebersicht?ansicht=personen');
   });
 
   it('„Einheit bilden“ ist die eine Primäraktion und öffnet den Dialog hier (LLH-2542)', async () => {

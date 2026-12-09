@@ -125,7 +125,7 @@ describe('KraeftebaumZelle', () => {
     zeige('ep-2');
     expect(screen.getByRole('link', { name: 'Person 2' })).toHaveAttribute(
       'href',
-      '/einsaetze/7/personal?personal=2',
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=2',
     );
   });
 
