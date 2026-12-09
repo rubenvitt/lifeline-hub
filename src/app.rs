@@ -1592,6 +1592,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/material/{em_id}/split",
             post(routes::einsatz_material::aufteilen),
         )
+        // LLH-2535: Entnehmen/Zurücklegen als einzelne Bewegung, idempotent über `client_id`.
+        .route(
+            "/api/incidents/{id}/material/{em_id}/movements",
+            post(routes::einsatz_material::bewegung_buchen),
+        )
         .route(
             "/api/incidents/{id}/persons",
             get(routes::einsatz_person::liste),

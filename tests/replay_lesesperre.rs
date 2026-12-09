@@ -1,5 +1,5 @@
 //! LFH-769: Ein `client_id`-Replay der Offline-Queue liefert nichts, was der Einsatz sonst nicht
-//! mehr hergibt. Die sechs idempotenten Melde-Routen unter `EinsatzSchreibfreigabe` prüfen ihren
+//! mehr hergibt. Die idempotenten Melde-Routen unter `EinsatzSchreibfreigabe` prüfen ihren
 //! Replay vor `fordere_aktiv` — bis LFH-769 aber auch vor der Lese-Policy (`darf_lesen`): ein
 //! Mitglied bekam seinen Eintrag an einem vorgemerkten, geschwärzten oder abgelaufenen Einsatz
 //! zurück, obwohl jede Leseroute dort 403 antwortet (Totalsperre, `src/AGENTS.md`,
@@ -273,6 +273,29 @@ async fn faelle_anlegen(app: &axum::Router, cookie: &str, e: i64) -> Vec<Fall> {
                                "client_id":"r-verletzung-neu"})
         .to_string(),
         geheim: "Geheim-Verletzung",
+    });
+
+    // Bewegung eines Verbrauchsguts (LLH-2535): der Replay gibt den Posten heraus.
+    let em = angelegt(
+        app,
+        cookie,
+        &format!("{basis}/material"),
+        r#"{"adhoc":{"bezeichnung":"Geheim-Decke"},"menge":20}"#,
+        "Material",
+    )
+    .await["id"]
+        .as_i64()
+        .unwrap();
+    let url = format!("{basis}/material/{em}/movements");
+    let body = json!({"kind":"issue","quantity":2,"client_id":"r-bewegung"});
+    angelegt(app, cookie, &url, &body.to_string(), "Bewegung").await;
+    faelle.push(Fall {
+        route: "material/bewegungen",
+        url,
+        body: body.to_string(),
+        body_unbekannt: json!({"kind":"issue","quantity":1,"client_id":"r-bewegung-neu"})
+            .to_string(),
+        geheim: "Geheim-Decke",
     });
 
     faelle

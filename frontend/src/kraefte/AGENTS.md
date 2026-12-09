@@ -107,6 +107,17 @@ Prüfwerte. Riegel und Streichen nur über `src/status_ruecknahme.rs` (`pruefe`,
 leert die Spalten (Entlassen, Auflösen, beim Material Menge, Art und Aufteilen). Eine Einheit,
 deren Status inzwischen Fahrzeuge führen, nimmt nur zu „kein Status“ zurück.
 
+**Ausgabe eines Verbrauchsguts als Bewegung** (LLH-2535, Entwurf
+`docs/superpowers/specs/2026-12-08-poya35au-material-im-feld-design.md`): Ausgeben und Zurücknehmen
+buchen eine Menge, nie einen Stand: `POST …/material/{em_id}/movements` mit `kind`
+(`issue`/`return`), `quantity`, `client_id` (`api/einsatzMaterial.ts`, `bucheMaterialBewegung`).
+Der Server rechnet `ausgegeben ± quantity` in der Schreibtransaktion, lehnt mehr als übrig bzw.
+mehr zurück als ausgegeben mit 409 und dem Stand ab und hält jede Bewegung in
+`einsatz_material_bewegung` fest (`src/material/bewegung.rs`); dieselbe `client_id` bucht im
+Einsatz einmal, eine andere Bewegung darunter ist 422. Ein Dialog nimmt eine `client_id` je
+Öffnen. Der absolute Wert `ausgegeben` im PATCH bleibt für ältere Clients; ein neuer Aufrufer
+nimmt die Bewegung.
+
 **Ablösung** (LFH-635, LLH-1122, Spec `kraefte-abloesung`): Der Rhythmus einer Schicht folgt
 der Rangfolge eigener Wert → Vorgabe des Abschnitts → Vorgabe des Einsatzes
 (`rhythmus_quelle` `einheit`/`abschnitt`/`einsatz`). Die Vorgabe des Einsatzes ist eine Kopie
