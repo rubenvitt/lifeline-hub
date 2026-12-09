@@ -423,6 +423,10 @@ export type MaterialMovementResult = S['MaterialMovementResult'];
 export type EinheitStatusAntwort = S['EinheitStatusAntwort'];
 export type EntlassungRuecknahmeAntwort = S['EntlassungRuecknahmeAntwort'];
 export type RuecknahmeAusgelassen = S['RuecknahmeAusgelassen'];
+/** Wer beim Entlassen einer Einheit geht (LLH-2541, E1, `GET …/units/{eid}/stand-down`). */
+export type EinheitEntlassungVorschau = S['EinheitEntlassungVorschau'];
+export type EinheitEntlassungAntwort = S['EinheitEntlassungAntwort'];
+export type EinheitEntlassungRuecknahmeAntwort = S['EinheitEntlassungRuecknahmeAntwort'];
 export type PersonalEntlassungVorzustand = S['PersonalEntlassungVorzustand'];
 export type PersonalEntlassungAntwort = S['PersonalEntlassungAntwort'];
 export type PersonalEntlassungRuecknahmeAntwort = S['PersonalEntlassungRuecknahmeAntwort'];

@@ -838,21 +838,60 @@ pub async fn zuruecknehmen(
     // Live wie beim Entlassen: dieselben Leser, nur für das, was zurückkam. Das Ereignis
     // `personal` frischt das Einsatztagebuch nicht auf, der Eintrag geht eigens hinaus.
     state.live.publiziere(einsatz_id, etb_id);
-    sse_personal(&state, einsatz_id, ep_id);
-    Betroffen {
-        einsatzleiter: ergebnis.einsatzleiter,
-        einheiten: ergebnis.einheiten,
-        abschnitte: ergebnis.abschnitte,
-        uhs: ergebnis.uhs_id,
-        fahrzeug: ergebnis.fahrzeug_id,
-        schaeden: Vec::new(),
-    }
-    .melden(&state, einsatz_id)
-    .await;
+    melde_ruecknahme(&state, einsatz_id, ep_id, &ergebnis).await;
     Ok(Json(PersonalEntlassungRuecknahmeAntwort {
         personal: anzeige,
         ausgelassen: ergebnis.ausgelassen,
     }))
+}
+
+/// Live nach dem Entlassen einer Person auf einem anderen Weg als `entlassen` (Entlassen einer
+/// ganzen Einheit, LLH-2541): dieselben Leser, aus dem Vorzustand, den das Entlassen gemerkt hat.
+pub(crate) async fn melde_entlassen(
+    state: &AppState,
+    einsatz_id: i64,
+    ep_id: i64,
+    vorzustand: &PersonalEntlassungVorzustand,
+) {
+    sse_personal(state, einsatz_id, ep_id);
+    let mut einheiten: Vec<i64> = vorzustand
+        .einheit_id
+        .into_iter()
+        .chain(vorzustand.gefuehrte_einheiten.iter().copied())
+        .collect();
+    einheiten.sort_unstable();
+    einheiten.dedup();
+    Betroffen {
+        einsatzleiter: vorzustand.einsatzleiter_name.is_some(),
+        einheiten,
+        abschnitte: vorzustand.geleitete_abschnitte.clone(),
+        uhs: vorzustand.uhs_id,
+        fahrzeug: vorzustand.fahrzeug_id,
+        schaeden: Vec::new(),
+    }
+    .melden(state, einsatz_id)
+    .await;
+}
+
+/// Live nach der Rücknahme eines Entlassens (`zuruecknehmen`, auch aus der Rücknahme einer ganzen
+/// Einheit, LLH-2541): die Person und was zurückkam.
+pub(crate) async fn melde_ruecknahme(
+    state: &AppState,
+    einsatz_id: i64,
+    ep_id: i64,
+    ergebnis: &crate::personal::ruecknahme::Ruecknahme,
+) {
+    sse_personal(state, einsatz_id, ep_id);
+    Betroffen {
+        einsatzleiter: ergebnis.einsatzleiter,
+        einheiten: ergebnis.einheiten.clone(),
+        abschnitte: ergebnis.abschnitte.clone(),
+        uhs: ergebnis.uhs_id,
+        fahrzeug: ergebnis.fahrzeug_id,
+        schaeden: Vec::new(),
+    }
+    .melden(state, einsatz_id)
+    .await;
 }
 
 /// POST /api/incidents/{id}/personnel/{ep_id}/annul — Fehldisposition stornieren (LLH-1079,

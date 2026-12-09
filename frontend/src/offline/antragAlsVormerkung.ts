@@ -49,7 +49,7 @@ export function antragDatenOhneVerweise(art: string, daten: unknown): Record<str
   return kopie;
 }
 
-/** Ganzzahl aus dem Ziel (`pid`, `sid`, `bid`, `zid`), sonst `-1` (passt zu keiner Zeile). */
+/** Ganzzahl aus dem Ziel (`pid`, `sid`, `bid`, `zid`, `em_id`), sonst `-1` (passt zu keiner Zeile). */
 function zielId(ziel: unknown, name: string): number {
   const wert =
     ziel != null && typeof ziel === 'object' ? (ziel as Record<string, unknown>)[name] : null;
@@ -99,6 +99,14 @@ function aktionAus(a: SpiegelAntragAnzeige): OfflineSchreibaktion | null {
     case 'anruf':
       // LLH-2494: ein Anruf verweist auf keine Zeile.
       return { art: 'anruf', daten };
+    case 'materialbewegung':
+      // LLH-2536: der Posten steht im Pfad, der Körper trägt nur Art und Menge.
+      return {
+        art: 'materialbewegung',
+        material_id: zielId(a.ziel, 'em_id'),
+        bezeichnung: '',
+        daten,
+      };
     default:
       // `etb` hat eine eigene Zeitachse (`etb/etbZeile.ts`), unbekannte Arten bleiben im Band.
       return null;

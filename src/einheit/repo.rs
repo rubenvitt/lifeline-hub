@@ -615,7 +615,7 @@ async fn load_letzte_besetzung_map(
 /// (LLH-1266, design.md D1): je aktive Person mit Führer-Kennzeichen und Sitz, je aktives
 /// Fahrzeug und je aktiver Materialposten mit Menge. Das Kennzeichen
 /// `besetzung_festgehalten` setzt `aufloesen_tx` mit dem Endzustand.
-async fn festhalten_letzte_besetzung_tx(
+pub(crate) async fn festhalten_letzte_besetzung_tx(
     conn: &mut SqliteConnection,
     id: i64,
 ) -> Result<(), AppError> {
@@ -1734,6 +1734,12 @@ pub enum Aufloesung {
     Aufloesen,
     /// Stornieren einer Fehlanlage: nur ohne Spur, echt gelöscht; mit Spur 422.
     Stornieren,
+    /// Teil des Entlassens der ganzen Einheit (LLH-2541, `einheit::entlassung`): wie
+    /// [`Self::Aufloesen`], aber nie gelöscht, damit die Rücknahme sie wieder aufnehmen kann. Die
+    /// letzte Besetzung hält der Aufrufer fest, bevor er die Kräfte entlässt; aufgelöste
+    /// Unter-Einheiten bleiben unter ihr hängen (aktive gibt es dann keine mehr, der Teilbaum geht
+    /// von unten nach oben).
+    Entlassen,
 }
 
 /// Was das Auflösen über die Einheit hinaus berührt hat — für die Live-Ereignisse.
@@ -1798,7 +1804,7 @@ pub async fn aufloesen_tx(
     .await?;
 
     let mut ergebnis = Aufgeloest {
-        geloescht: spur.is_none(),
+        geloescht: spur.is_none() && art != Aufloesung::Entlassen,
         ..Aufgeloest::default()
     };
     // Gekoppelte Handys der Einheit (LLH-1579) enden mit ihr, wie bei einem Widerruf durch die
@@ -1816,6 +1822,7 @@ pub async fn aufloesen_tx(
         let wie = match art {
             Aufloesung::Aufloesen => "aufgelöst",
             Aufloesung::Stornieren => "storniert",
+            Aufloesung::Entlassen => "entlassen",
         };
         for (kopplung_id, anzeigename) in geraete {
             let text =
@@ -1829,8 +1836,9 @@ pub async fn aufloesen_tx(
             });
         }
     }
-    // Vor dem Lösen, nur wenn die Einheit stehen bleibt (LLH-1266, design.md D1).
-    if !ergebnis.geloescht {
+    // Vor dem Lösen, nur wenn die Einheit stehen bleibt (LLH-1266, design.md D1); beim Entlassen
+    // schon vor dem Entlassen der Kräfte (`einheit::entlassung`).
+    if !ergebnis.geloescht && art != Aufloesung::Entlassen {
         festhalten_letzte_besetzung_tx(conn, id).await?;
     }
     for (tabelle, ziel) in [
@@ -1848,11 +1856,13 @@ pub async fn aufloesen_tx(
     }
     ergebnis.kinder = sqlx::query_scalar(
         "UPDATE einsatz_einheit SET ueber_einheit_id = ? \
-         WHERE ueber_einheit_id = ? AND einsatz_id = ? RETURNING id",
+         WHERE ueber_einheit_id = ? AND einsatz_id = ? \
+           AND (? = 0 OR aufgeloest_at IS NULL) RETURNING id",
     )
     .bind(parent)
     .bind(id)
     .bind(einsatz_id)
+    .bind(art == Aufloesung::Entlassen)
     .fetch_all(&mut *conn)
     .await?;
     ergebnis.kinder.sort_unstable();

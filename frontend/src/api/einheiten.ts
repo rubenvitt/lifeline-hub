@@ -2,6 +2,9 @@ import type {
   AusVorlageEingabe,
   AusVorlageErgebnis,
   Einheit,
+  EinheitEntlassungAntwort,
+  EinheitEntlassungRuecknahmeAntwort,
+  EinheitEntlassungVorschau,
   EinheitenAusNachforderungEingabe,
   EinheitStatusAntwort,
   HandStatusRuecknahmeBeleg,
@@ -212,6 +215,59 @@ export function loeseEinheitSprechgruppe(
  */
 export function loeseEinheitAuf(einsatzId: number, eid: number): Promise<void> {
   return apiSend<void>(`/api/incidents/${einsatzId}/units/${eid}`, 'DELETE');
+}
+
+/** Die Mengen der Vorschau; weicht der Stand beim Entlassen ab, antwortet der Server 409. */
+export interface EinheitEntlassungBody {
+  expected?: { personal: number[]; vehicles: number[]; material: number[]; units: number[] };
+}
+
+/** Wer beim Entlassen der Einheit samt Untereinheiten geht und ob ein Recht fehlt (LLH-2541, E1). */
+export function ladeEinheitEntlassung(
+  einsatzId: number,
+  eid: number,
+): Promise<EinheitEntlassungVorschau> {
+  return apiGet<EinheitEntlassungVorschau>(`/api/incidents/${einsatzId}/units/${eid}/stand-down`);
+}
+
+/**
+ * Die Einheit samt Untereinheiten entlassen und auflösen (LLH-2541, E1): jede Kraft wie die
+ * Einzelroute, ein ETB-Eintrag. `erwartet` sind die Mengen der Vorschau (409 bei Abweichung).
+ */
+export function entlasseEinheit(
+  einsatzId: number,
+  eid: number,
+  erwartet?: EinheitEntlassungVorschau,
+): Promise<EinheitEntlassungAntwort> {
+  const body: EinheitEntlassungBody = erwartet
+    ? {
+        expected: {
+          personal: [...erwartet.personal],
+          vehicles: erwartet.fahrzeuge.map((f) => f.id),
+          material: [...erwartet.material],
+          units: erwartet.einheiten.map((e) => e.id),
+        },
+      }
+    : {};
+  return apiSend<EinheitEntlassungAntwort>(
+    `/api/incidents/${einsatzId}/units/${eid}/stand-down`,
+    'POST',
+    body,
+  );
+}
+
+/**
+ * „Rückgängig“ nach dem Entlassen einer Einheit (LLH-2541, E1): nur wer entlassen hat, höchstens
+ * 10 min; was nicht zurückkam, steht in `ausgelassen`.
+ */
+export function nimmEinheitEntlassungZurueck(
+  einsatzId: number,
+  eid: number,
+): Promise<EinheitEntlassungRuecknahmeAntwort> {
+  return apiSend<EinheitEntlassungRuecknahmeAntwort>(
+    `/api/incidents/${einsatzId}/units/${eid}/stand-down/undo`,
+    'POST',
+  );
 }
 
 /**

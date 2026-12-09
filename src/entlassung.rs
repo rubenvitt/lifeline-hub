@@ -129,6 +129,9 @@ pub enum VorzustandTabelle {
     Personal,
     Fahrzeug,
     Material,
+    /// Die Wurzel einer ganz entlassenen Einheit (LLH-2541, Migration 0449,
+    /// `einheit::entlassung`).
+    Einheit,
 }
 
 impl VorzustandTabelle {
@@ -138,6 +141,7 @@ impl VorzustandTabelle {
             Self::Personal => "einsatz_personal",
             Self::Fahrzeug => "einsatz_fahrzeug",
             Self::Material => "einsatz_material",
+            Self::Einheit => "einsatz_einheit",
         }
     }
 }
@@ -173,13 +177,25 @@ pub async fn gemerkter_vorzustand<T: serde::de::DeserializeOwned>(
     einsatz_id: i64,
     id: i64,
 ) -> Result<Option<T>, crate::error::AppError> {
+    let mut conn = pool.acquire().await?;
+    gemerkter_vorzustand_tx(&mut conn, tabelle, einsatz_id, id).await
+}
+
+/// Wie [`gemerkter_vorzustand`], auf der Verbindung des Aufrufers: die Rücknahme einer ganzen
+/// Einheit liest den Vorzustand jeder Kraft in ihrer Transaktion (LLH-2541).
+pub async fn gemerkter_vorzustand_tx<T: serde::de::DeserializeOwned>(
+    conn: &mut sqlx::SqliteConnection,
+    tabelle: VorzustandTabelle,
+    einsatz_id: i64,
+    id: i64,
+) -> Result<Option<T>, crate::error::AppError> {
     let json: Option<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT entlassung_vorzustand FROM {} WHERE id = ? AND einsatz_id = ?",
         tabelle.tabelle()
     )))
     .bind(id)
     .bind(einsatz_id)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *conn)
     .await?;
     Ok(json.flatten().and_then(|j| serde_json::from_str(&j).ok()))
 }
@@ -250,6 +266,11 @@ mod tests {
             "src/bereitstellungsraum/eintreffen.rs",
             1,
             "Mengenprüfung beim Verknüpfen einer am Raum eintreffenden Einheit mit ihrer Nachforderung zählt jede verknüpfte Einheit, auch aufgelöste (sie war da, LLH-1387)",
+        ),
+        (
+            "src/demo/entfernen.rs",
+            1,
+            "Löschsperre einer Demo-Qualifikation: auch das Soll einer aufgelösten Einheit nennt sie noch (LLH-2532)",
         ),
         (
             "src/einheit/aus_nachforderung.rs",

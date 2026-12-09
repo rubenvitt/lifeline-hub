@@ -119,6 +119,23 @@ Fuß der Tafel sagt es vorher. Wer eine Person von einem Fahrzeug nimmt oder auf
 braucht das Schreibrecht für Fahrzeuge; ohne dieses Recht stehen solche Ziele gesperrt mit Grund
 da.
 
+### Eine Einheit entlassen
+
+1. An der Karte „⋮“ › „Entlassen …“ wählen, im Arbeitsplatz der Einheit „Entlassen“.
+2. Die Rückfrage nennt, wer geht, etwa „3 Personen, 19-1 und 2 Materialposten verlassen den
+   Einsatz.“ Untereinheiten gehen mit und werden mit aufgelöst, auch wenn sie in einer anderen
+   Spalte stehen; die Rückfrage nennt sie mit Namen.
+3. „Entlassen“ bestätigen. Alle Kräfte stehen danach unter „Entlassen“, die Einheiten unter
+   „Aufgelöst“.
+4. Am Fuß der Tafel steht etwa „Betreuungsgruppe entlassen“ mit „Rückgängig“. Zehn Minuten
+   lang holt „Rückgängig“ die Einheiten mit ihren Kräften, Fahrzeugen, Material, Führung und
+   Sprechgruppen zurück; das kann nur, wer entlassen hat.
+
+Nicht zurück kommen ein Platz im Bereitstellungsraum, eine laufende Schicht und gekoppelte Geräte;
+die Zeile nennt sie, ebenso Kräfte, die inzwischen anders gebunden sind. Fehlt das Schreibrecht für
+Personal, Fahrzeuge oder Material der Einheit, ist „Entlassen“ gesperrt und die Rückfrage nennt den
+Grund.
+
 ### Erwartete Kräfte sehen und ihr Eintreffen buchen
 
 1. In der Spalte „Ohne Abschnitt“ unter „Erwartet“ lesen, oder die Frage „Erwartet“ wählen. Je

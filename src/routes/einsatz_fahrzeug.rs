@@ -782,34 +782,7 @@ pub async fn entlassen(
     for etb_id in etb_ids {
         state.live.publiziere(einsatz_id, etb_id);
     }
-    sse_fahrzeug(&state, einsatz_id, ef_id);
-    // Die Zuordnung an der Führungsstelle ist gelöscht (LFH-1106): deren Leser hängen am
-    // Ereignis `einsatz`. `fahrzeug` erreicht Einheiten- und Personalleser ohne Fahrzeugrecht
-    // nicht: die Einheit verliert ein Mitglied, die Besatzung ihr Fahrzeug. Das Detail des
-    // Bereitstellungsraums listet seine Fahrzeuge und hängt nur an `bereitstellungsraum`
-    // (LLH-1182).
-    if ergebnis.trug_fuehrungsstelle {
-        crate::routes::einsatz::kopf_geaendert(&state, einsatz_id).await;
-    }
-    // Ebenso der Raum der Einheit, die das Fahrzeug verliert (LLH-1095, D7), je Raum einmal.
-    let einheit_vorher = ergebnis.einheit.as_ref().map(|(id, _)| *id);
-    super::einsatz_bereitstellungsraum::sse_br_fuer(
-        &state,
-        einsatz_id,
-        ergebnis.br_id.as_slice(),
-        einheit_vorher.as_slice(),
-    )
-    .await;
-    if let Some((einheit_id, _)) = ergebnis.einheit {
-        super::einsatz_einheit::sse_einheit(&state, einsatz_id, einheit_id);
-    }
-    for ep_id in ergebnis.besatzung {
-        sse_personal(&state, einsatz_id, ep_id);
-    }
-    // Die Beladung steht jetzt ohne Ort (LLH-1224 D13): Live je Posten.
-    for em_id in ergebnis.material {
-        super::einsatz_material::sse_material(&state, einsatz_id, em_id);
-    }
+    melde_entlassen(&state, einsatz_id, ef_id, &ergebnis).await;
     Ok(Json(EntlassungAntwort {
         fahrzeug: anzeige,
         vorzustand,
@@ -917,30 +890,79 @@ pub async fn zuruecknehmen(
     for etb_id in etb_ids {
         state.live.publiziere(einsatz_id, etb_id);
     }
-    sse_fahrzeug(&state, einsatz_id, ef_id);
+    melde_ruecknahme(&state, einsatz_id, ef_id, &ergebnis).await;
+    Ok(Json(EntlassungRuecknahmeAntwort {
+        fahrzeug: anzeige,
+        ausgelassen: ergebnis.ausgelassen,
+    }))
+}
+
+/// Live nach dem Entlassen eines Fahrzeugs (`entlassen`, auch aus dem Entlassen einer ganzen
+/// Einheit, LLH-2541), ohne die ETB-Einträge.
+pub(super) async fn melde_entlassen(
+    state: &AppState,
+    einsatz_id: i64,
+    ef_id: i64,
+    ergebnis: &disposition_repo::Entlassen,
+) {
+    sse_fahrzeug(state, einsatz_id, ef_id);
+    // Die Zuordnung an der Führungsstelle ist gelöscht (LFH-1106): deren Leser hängen am
+    // Ereignis `einsatz`. `fahrzeug` erreicht Einheiten- und Personalleser ohne Fahrzeugrecht
+    // nicht: die Einheit verliert ein Mitglied, die Besatzung ihr Fahrzeug. Das Detail des
+    // Bereitstellungsraums listet seine Fahrzeuge und hängt nur an `bereitstellungsraum`
+    // (LLH-1182).
+    if ergebnis.trug_fuehrungsstelle {
+        crate::routes::einsatz::kopf_geaendert(state, einsatz_id).await;
+    }
+    // Ebenso der Raum der Einheit, die das Fahrzeug verliert (LLH-1095, D7), je Raum einmal.
+    let einheit_vorher = ergebnis.einheit.as_ref().map(|(id, _)| *id);
+    super::einsatz_bereitstellungsraum::sse_br_fuer(
+        state,
+        einsatz_id,
+        ergebnis.br_id.as_slice(),
+        einheit_vorher.as_slice(),
+    )
+    .await;
+    if let Some(einheit_id) = einheit_vorher {
+        super::einsatz_einheit::sse_einheit(state, einsatz_id, einheit_id);
+    }
+    for ep_id in &ergebnis.besatzung {
+        sse_personal(state, einsatz_id, *ep_id);
+    }
+    // Die Beladung steht jetzt ohne Ort (LLH-1224 D13): Live je Posten.
+    for em_id in &ergebnis.material {
+        super::einsatz_material::sse_material(state, einsatz_id, *em_id);
+    }
+}
+
+/// Live nach der Rücknahme (`zuruecknehmen`, auch aus der Rücknahme einer ganzen Einheit,
+/// LLH-2541), ohne die ETB-Einträge.
+pub(super) async fn melde_ruecknahme(
+    state: &AppState,
+    einsatz_id: i64,
+    ef_id: i64,
+    ergebnis: &disposition_repo::Ruecknahme,
+) {
+    sse_fahrzeug(state, einsatz_id, ef_id);
     if ergebnis.fuehrungsstelle {
-        crate::routes::einsatz::kopf_geaendert(&state, einsatz_id).await;
+        crate::routes::einsatz::kopf_geaendert(state, einsatz_id).await;
     }
     super::einsatz_bereitstellungsraum::sse_br_fuer(
-        &state,
+        state,
         einsatz_id,
         ergebnis.br_id.as_slice(),
         ergebnis.einheit_id.as_slice(),
     )
     .await;
     if let Some(einheit_id) = ergebnis.einheit_id {
-        super::einsatz_einheit::sse_einheit(&state, einsatz_id, einheit_id);
+        super::einsatz_einheit::sse_einheit(state, einsatz_id, einheit_id);
     }
     for ep_id in &ergebnis.besatzung {
-        sse_personal(&state, einsatz_id, *ep_id);
+        sse_personal(state, einsatz_id, *ep_id);
     }
     for em_id in &ergebnis.beladung {
-        super::einsatz_material::sse_material(&state, einsatz_id, *em_id);
+        super::einsatz_material::sse_material(state, einsatz_id, *em_id);
     }
-    Ok(Json(EntlassungRuecknahmeAntwort {
-        fahrzeug: anzeige,
-        ausgelassen: ergebnis.ausgelassen,
-    }))
 }
 
 /// POST /api/incidents/{id}/vehicles/{ef_id}/annul — Fehldisposition stornieren (LLH-1079,

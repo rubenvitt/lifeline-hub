@@ -217,4 +217,61 @@ describe('useUmgliedern (LLH-2541)', () => {
     expect(result.current.quittung?.text).toBe('Betreuungsgruppe → Logistik');
     expect(patches).toEqual([{ abschnitt_id: 11, erwartet: { abschnitt_id: 10 } }]);
   });
+
+  it('Rückgängig nach dem Entlassen einer Einheit ruft die Rücknahme und schließt die Zeile', async () => {
+    let gerufen = 0;
+    server.use(
+      http.post('/api/incidents/1/units/2/stand-down/undo', () => {
+        gerufen += 1;
+        return HttpResponse.json({ ausgelassen: [] });
+      }),
+      http.get('/api/incidents/1/units', () => HttpResponse.json(EINHEITEN)),
+      http.get('/api/incidents/1/personnel', () => HttpResponse.json(personal)),
+    );
+    const { result } = setup();
+    act(() => result.current.zeigeEntlassung(2, 'Betreuungsgruppe'));
+    expect(result.current.quittung).toMatchObject({ text: 'Betreuungsgruppe entlassen' });
+    act(() => result.current.rueckgaengig());
+    await waitFor(() => expect(result.current.quittung).toBeNull());
+    expect(gerufen).toBe(1);
+  });
+
+  it('nennt nach der Rücknahme, was nicht zurückkam, und bietet kein zweites Rückgängig', async () => {
+    server.use(
+      http.post('/api/incidents/1/units/2/stand-down/undo', () =>
+        HttpResponse.json({
+          ausgelassen: [{ bezeichnung: 'Tim Exempel', grund: 'inzwischen neu disponiert' }],
+        }),
+      ),
+      http.get('/api/incidents/1/units', () => HttpResponse.json(EINHEITEN)),
+      http.get('/api/incidents/1/personnel', () => HttpResponse.json(personal)),
+    );
+    const { result } = setup();
+    act(() => result.current.zeigeEntlassung(2, 'Betreuungsgruppe'));
+    act(() => result.current.rueckgaengig());
+    await waitFor(() => expect(result.current.quittung?.laeuft).toBe(false));
+    expect(result.current.quittung).toMatchObject({
+      text: 'Betreuungsgruppe wieder im Einsatz, ohne Tim Exempel (inzwischen neu disponiert)',
+      endgueltig: true,
+      fehler: null,
+    });
+  });
+
+  it('eine abgelehnte Rücknahme steht als Grund in der Zeile', async () => {
+    server.use(
+      http.post('/api/incidents/1/units/2/stand-down/undo', () =>
+        HttpResponse.json({ error: 'Die Frist ist abgelaufen' }, { status: 409 }),
+      ),
+      http.get('/api/incidents/1/units', () => HttpResponse.json(EINHEITEN)),
+      http.get('/api/incidents/1/personnel', () => HttpResponse.json(personal)),
+    );
+    const { result } = setup();
+    act(() => result.current.zeigeEntlassung(2, 'Betreuungsgruppe'));
+    act(() => result.current.rueckgaengig());
+    await waitFor(() => expect(result.current.quittung?.fehler).toBeTruthy());
+    expect(result.current.quittung).toMatchObject({
+      text: 'Betreuungsgruppe entlassen',
+      richtung: 'zurueck',
+    });
+  });
 });

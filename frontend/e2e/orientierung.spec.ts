@@ -32,6 +32,16 @@ function registryModule(): { route: string; label: string }[] {
  */
 const DIREKTEINSTIEG = new Set(['unfallhilfsstellen', 'bereitstellungsraeume']);
 
+/**
+ * Module ohne eigene Seite: ihre Adresse leitet auf die Seite „Kräfte“ (Einheiten LLH-2542,
+ * Personal LLH-2543), das Modul bleibt Schlüssel von Freigabe und Rechten. Tab und h1 nennen
+ * dann das Ziel.
+ */
+const WEITERLEITUNG: Readonly<Record<string, { route: string; label: string }>> = {
+  einheiten: { route: 'kraefteuebersicht', label: 'Kräfte' },
+  personal: { route: 'kraefteuebersicht', label: 'Kräfte' },
+};
+
 async function einsatzAnlegen(page: Page, bezeichnung: string): Promise<string> {
   const antwort = await page.request.post('/api/incidents', { data: { bezeichnung } });
   expect(antwort.ok(), `Einsatz: ${antwort.status()} ${await antwort.text()}`).toBe(true);
@@ -56,10 +66,16 @@ test.describe('Orientierung (LFH-954)', () => {
       if (ersteLadung) await page.goto(pfad);
       else await navigateInApp(page, pfad);
       ersteLadung = false;
-      await expect(page, route).toHaveTitle(`${label} · ${name} · lifeline-hub`);
+      const ziel = WEITERLEITUNG[route];
+      // Erst am Ziel prüfen: vor der Weiterleitung stünde kurz der Name des Moduls im Tab.
+      if (ziel) await expect(page, route).toHaveURL(new RegExp(`/einsaetze/${id}/${ziel.route}`));
+      const erwartet = ziel?.label ?? label;
+      await expect(page, route).toHaveTitle(`${erwartet} · ${name} · lifeline-hub`);
       // Ein Name je Modul: das h1 ist der Menüname (LFH-965, Spec `modul-benennung`).
       if (!DIREKTEINSTIEG.has(route)) {
-        await expect.soft(page.locator('h1').first(), `${route}: h1 = Menüname`).toHaveText(label);
+        await expect
+          .soft(page.locator('h1').first(), `${route}: h1 = Menüname`)
+          .toHaveText(erwartet);
       }
       for (const h1 of await page.locator('h1').allTextContents()) {
         expect.soft(h1, `${route}: h1 ohne Einsatzstatus`).not.toMatch(/Aktiv/);

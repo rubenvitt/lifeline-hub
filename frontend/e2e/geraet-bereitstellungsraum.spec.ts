@@ -61,7 +61,7 @@ test('LFH-1042: BR-Tablet nimmt den Raum in Betrieb, meldet Kräfte an und ab un
     await expect(tablet).toHaveURL(new RegExp(`/geraet/${e}/br/${sportplatz.id}$`));
 
     const nav = tablet.getByRole('navigation', { name: 'Gerätenavigation' });
-    await expect(nav.getByRole('link')).toHaveText(['Raum', 'Melden']);
+    await expect(nav.getByRole('link')).toHaveText(['Raum', 'Material', 'Melden']);
     await expect(tablet.getByRole('heading', { level: 1, name: /BR Sportplatz/ })).toBeVisible();
     await expect(tablet.getByText('BR Schule')).toHaveCount(0);
 
@@ -215,6 +215,83 @@ test('LLH-1252: BR-Tablet zeigt das Material seines Raums nur lesend', async ({
     expect(zugeordnet.ok(), `${zugeordnet.status()} ${await zugeordnet.text()}`).toBeTruthy();
     await expect(sektion.getByText('Stromerzeuger', { exact: true })).toBeVisible();
     await expect(sektion).toContainText('2 Posten');
+  } finally {
+    await kontext.close();
+  }
+});
+
+/**
+ * LLH-2555 (Entwurf LLH-2298, Weg A): das BR-Tablet bucht im Reiter „Material“ wie das UHS-Gerät.
+ * Entnehmen über die Zähltaste ohne Menü, die Führung sieht die Ausgabe; ein Gerät des Raums geht
+ * über eine Statusfläche auf „defekt“ und steht mit „Rückgängig“ da. „Weitergeben“ steht im Kopf
+ * der Zählseite.
+ *
+ * Mutationsprobe: in `src/geraet/mod.rs` die Zeile `POST …/material/{em_id}/movements` aus
+ * `BEREITSTELLUNGSRAUM` streichen → die Buchung kommt mit 403 zurück, der Schritt „ausgegeben 3“
+ * bleibt rot.
+ */
+test('LLH-2555: BR-Tablet entnimmt Material des Raums und meldet den Gerätestatus', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await anmeldenAlsAdmin(page);
+  const e = (
+    await anlegen(page, '/api/incidents', { bezeichnung: `E2E BR Material buchen ${Date.now()}` })
+  ).id;
+  const sportplatz = await anlegen(page, `/api/incidents/${e}/staging-areas`, {
+    bezeichnung: 'BR Sportplatz',
+  });
+  const saecke = await anlegen(page, `/api/incidents/${e}/material`, {
+    adhoc: { bezeichnung: 'Sandsack' },
+    art: 'verbrauchsgut',
+    menge: 200,
+    br_id: sportplatz.id,
+  });
+  await anlegen(page, `/api/incidents/${e}/material`, {
+    adhoc: { bezeichnung: 'Tauchpumpe' },
+    br_id: sportplatz.id,
+  });
+  const kopplung = await anlegen<{ code: { code: string } }>(page, `/api/incidents/${e}/devices`, {
+    ansicht: 'bereitstellungsraum',
+    stelle_id: sportplatz.id,
+    bezeichnung: 'Tablet BR',
+  });
+  const ausgegeben = async () => {
+    const liste = (await (await page.request.get(`/api/incidents/${e}/material`)).json()) as {
+      id: number;
+      ausgegeben: number;
+    }[];
+    return liste.find((m) => m.id === saecke.id)?.ausgegeben ?? -1;
+  };
+
+  const kontext = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  const tablet = await kontext.newPage();
+  try {
+    await tablet.goto(`/koppeln#${kopplung.code.code}`);
+    await tablet.getByRole('button', { name: 'Gerät koppeln' }).click();
+    await expect(tablet).toHaveURL(new RegExp(`/geraet/${e}/br/${sportplatz.id}$`));
+
+    const nav = tablet.getByRole('navigation', { name: 'Gerätenavigation' });
+    await nav.getByRole('link', { name: 'Material' }).click();
+    await expect(tablet).toHaveURL(new RegExp(`/geraet/${e}/material$`));
+    await tablet.getByRole('button', { name: 'Entnehmen: Sandsack' }).click();
+    await expect(tablet.getByRole('heading', { level: 1, name: 'Sandsack' })).toBeVisible();
+    await expect(tablet.getByRole('button', { name: 'Sandsack weitergeben' })).toBeVisible();
+    const plusEins = tablet.getByRole('button', { name: '+1 Entnehmen' });
+    for (let i = 0; i < 3; i++) await plusEins.click();
+    await tablet.getByRole('button', { name: 'Buchen', exact: true }).click();
+    await expect.poll(ausgegeben).toBe(3);
+
+    await nav.getByRole('link', { name: 'Material' }).click();
+    await tablet.getByRole('button', { name: /^Status Tauchpumpe:/ }).click();
+    const status = tablet.getByRole('group', { name: 'Status' });
+    await status.getByRole('button', { name: /defekt/i }).click();
+    await expect(status.getByRole('button', { name: /defekt/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(tablet.getByRole('button', { name: 'Rückgängig: Tauchpumpe' })).toBeVisible();
   } finally {
     await kontext.close();
   }

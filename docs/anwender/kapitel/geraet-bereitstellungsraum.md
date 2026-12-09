@@ -2,7 +2,7 @@
 titel: Bereitstellungsraum am Gerät
 gruppen: [geraete]
 reihenfolge: 740
-quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/geraet/material/MaterialWeitergebenSeite.tsx, src/material/weitergabe.rs, frontend/src/geraet/abrufHinweis.ts, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/kraefte/MaterialAmOrt.tsx, src/routes/einsatz_material.rs, src/geraet/mod.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, frontend/src/pages/bereitstellungsraum/abrufKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/live/LiveStatusBanner.tsx, frontend/src/offline/OfflineRecoveryDrawer.tsx, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
+quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/geraet/material/MaterialWeitergebenSeite.tsx, frontend/src/geraet/material/GeraetMaterialPage.tsx, frontend/src/geraet/material/WeitergebenKnopf.tsx, src/material/weitergabe.rs, frontend/src/geraet/abrufHinweis.ts, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/kraefte/MaterialAmOrt.tsx, src/routes/einsatz_material.rs, src/geraet/mod.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, frontend/src/pages/bereitstellungsraum/abrufKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/live/LiveStatusBanner.tsx, frontend/src/offline/OfflineRecoveryDrawer.tsx, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick
@@ -10,11 +10,11 @@ quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/
 Ein Tablet am **Bereitstellungsraum** führt die Kräfte, die dort bereitstehen: Es bucht
 eintreffende Einheiten und Fahrzeuge ein, auch solche, die im Einsatz noch niemand kennt, zeigt,
 welche Kräfte die Einsatzleitung abgerufen hat, bucht ihr Ausrücken, trägt Kräfte aus, nimmt
-einen geplanten Raum in Betrieb, zeigt das Material des Raums, gibt es an Einheiten im Raum
-weiter und schickt Meldungen an die Einsatzleitung. Es ist an genau einen Bereitstellungsraum gekoppelt (siehe
+einen geplanten Raum in Betrieb, bucht Entnahmen aus dem Material des Raums, gibt Material an
+Einheiten im Raum weiter und schickt Meldungen an die Einsatzleitung. Es ist an genau einen Bereitstellungsraum gekoppelt (siehe
 [Geräte koppeln](geraete-koppeln.md)) und zeigt nur diesen.
 
-Die Navigation unten führt zu „Raum“ und „Melden“. Die Bedienung des Geräts selbst steht in
+Die Navigation unten führt zu „Raum“, „Material“ und „Melden“. Die Bedienung des Geräts selbst steht in
 [Gerät bedienen](geraet-bedienen.md).
 
 ## Abläufe
@@ -131,9 +131,26 @@ Im Zustand „geplant“ nimmt der Raum noch keine Kräfte an: die Knöpfe zum Z
 
 Die Sektion fehlt, wenn das Modul Material im Einsatz nicht freigegeben ist.
 
+### Material entnehmen und zurücklegen
+
+1. Unten „Material“ wählen. Die Liste zeigt das Material des Raums, getrennt nach „Verbrauchsgut“
+   und „Gerät“, je Verbrauchsgut mit Rest („140 von 200“) und Balken; was fast aufgebraucht ist,
+   trägt „knapp“.
+
+   ![Reiter „Material“ am Tablet des Bereitstellungsraums mit Sandsäcken „140 von 200“, Feldbetten und einem defekten Flutlichtstrahler, unten die Navigation „Raum“, „Material“, „Melden“](../bilder/geraet-bereitstellungsraum/material-reiter.png)
+
+2. An der Zeile „Entnehmen“ wählen, je Stück einmal „+1“ tippen und „Buchen“ wählen. Zählen,
+   Zurücklegen und das Buchen von selbst gehen wie am UHS-Gerät (Kapitel
+   [UHS-Tablet und UHS-Laptop](geraet-uhs.md)).
+3. Bei einem Gerät die Statusfläche antippen und den neuen Zustand wählen, etwa „defekt“; danach
+   steht der Wechsel mit „Rückgängig“ da.
+4. Im Kopf der Seite eines Postens stehen „Weitergeben“ (an eine Einheit im Raum) und „Nachschub
+   melden“ bzw. bei einem Gerät „Ausfall melden“.
+
 ### Material an eine Einheit im Raum weitergeben
 
-1. „Raum“ öffnen und unter „Material“ an der Zeile des Postens „Weitergeben“ wählen.
+1. „Raum“ öffnen und unter „Material“ an der Zeile des Postens „Weitergeben“ wählen. Im Reiter
+   „Material“ steht „Weitergeben“ im Kopf der Seite eines Postens.
 2. Unter „Menge“ die Menge setzen: mit „−10“, „−1“, „+1“, „+10“, im Feld oder mit einem der
    Schnellwerte daneben; „alle …“ nimmt alles, was im Raum liegt. Ein Gerät geht als „1 Stück“,
    ohne Mengenwahl.
@@ -144,7 +161,7 @@ Die Sektion fehlt, wenn das Modul Material im Einsatz nicht freigegeben ist.
    ![Seite „Feldbetten weitergeben“ am Tablet mit der Menge 5 und den Schnellwerten bis „alle 15“, unter „An“ die gewählte, eingetroffene Einheit und „Danach“ mit 10 im Raum und 5 bei der Einheit](../bilder/geraet-bereitstellungsraum/material-weitergeben.png)
 
 4. „Weitergeben“ wählen. Die Bestätigung nennt Menge, Posten und Einheit, etwa „5 Feldbetten →
-   …“; danach steht wieder der Raum.
+   …“; danach steht wieder die Seite, von der aus weitergegeben wurde („Raum“ oder „Material“).
 
 ### Meldung an die Einsatzleitung
 
@@ -177,10 +194,11 @@ Nachforderungen selbst stehen am Tablet nicht. Es sieht nur, wer für den eigene
 Nachforderung. „Eintreffen melden“, Ablehnen, Zurückziehen und „Als Einheit übernehmen“ bleiben der
 Einsatzleitung (Kapitel [Nachforderungen](nachforderung.md)).
 
-Das Tablet sieht nur das Material des eigenen Raums. Es gibt es nur an eine Einheit weiter, die
-im Raum steht, auch an eine abgerufene, die noch nicht ausgerückt ist. Zuordnen, Lösen, Erfassen
-und alles andere bleibt der Führungsstelle (Kapitel [Material](material.md)); fehlt am Raum etwas,
-geht das als Meldung an die Einsatzleitung.
+Das Tablet sieht nur das Material des eigenen Raums. Es bucht Entnahmen und Rücklagen, setzt den
+Status eines Geräts und gibt Material nur an eine Einheit weiter, die im Raum steht, auch an eine
+abgerufene, die noch nicht ausgerückt ist. Zuordnen, Lösen, Erfassen und alles andere bleibt der
+Führungsstelle (Kapitel [Material](material.md)); fehlt am Raum etwas, geht das als Meldung an die
+Einsatzleitung.
 
 ### Was Weitergeben schreibt
 
@@ -209,7 +227,8 @@ Meldung an die Einsatzleitung; die Bemerkung steht nicht darin. Einzelheiten ste
 ### Ohne Netz
 
 Eine Buchung ohne Netz zählt mit dem Zeitpunkt der Erfassung und kommt genau einmal an, auch
-wenn die Verbindung mitten im Senden abreißt. „Vorgemerkt“ steht nur auf diesem Tablet; die
+wenn die Verbindung mitten im Senden abreißt. Das gilt auch für Entnehmen und Zurücklegen im
+Reiter „Material“; den Status eines Geräts und das Weitergeben gibt es ohne Verbindung nicht. „Vorgemerkt“ steht nur auf diesem Tablet; die
 Einsatzleitung sieht die Kraft und die Meldung zu einer unangemeldeten Kraft erst nach dem
 Senden.
 

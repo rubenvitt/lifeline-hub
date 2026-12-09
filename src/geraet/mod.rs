@@ -573,8 +573,16 @@ const BEREITSTELLUNGSRAUM: &[(&str, &str)] = &[
     ("GET", "/api/incidents/{id}/reports"),
     ("POST", "/api/incidents/{id}/reports"),
     // Material des eigenen Raums (LLH-1252): der Handler schneidet auf `br_id` = eigener Raum.
-    // Zuordnen, Lösen, Aufteilen ohne Ziel und Erfassen bleiben der Führungsstelle.
+    // Reiter „Material“ (LLH-2555, wie die UHS-Geräte seit LLH-2536): entnehmen und zurücklegen,
+    // Status und Bemerkung setzen und den eigenen Statuswechsel zurücknehmen. Die Handler prüfen
+    // den Ort des Postens (`material::ort::fordere_ort_des_geraets`, fremd 404); der PATCH nimmt
+    // am Gerät nur `status` und `bemerkung` (sonst 403). Zuordnen, Lösen, Aufteilen ohne Ziel und
+    // Erfassen bleiben der Führungsstelle.
     ("GET", "/api/incidents/{id}/material"),
+    ("PATCH", "/api/incidents/{id}/material/{em_id}"),
+    ("POST", "/api/incidents/{id}/material/{em_id}/status/undo"),
+    ("GET", "/api/incidents/{id}/material/{em_id}/movements"),
+    ("POST", "/api/incidents/{id}/material/{em_id}/movements"),
     // Weitergeben an eine Einheit im eigenen Raum (LLH-2537): Quelle fremd 404, Ziel außerhalb
     // des Raums 403 (`routes/einsatz_material.rs::weitergeben`).
     ("POST", "/api/incidents/{id}/material/{em_id}/pass-on"),

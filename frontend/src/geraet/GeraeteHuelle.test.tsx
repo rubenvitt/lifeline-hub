@@ -980,7 +980,7 @@ describe('Bereitstellungsraum — eigener Raum und Melden (LFH-1042)', () => {
     return { belegt, status, brListe, raumAbruf };
   }
 
-  it('Start am BR-Gerät: der eigene Raum, Navigation „Raum“ und „Melden“', async () => {
+  it('Start am BR-Gerät: der eigene Raum, Navigation „Raum“, „Material“ und „Melden“', async () => {
     vi.useRealTimers();
     const { brListe } = brBereit();
     const router = renderApp('/geraet');
@@ -991,7 +991,7 @@ describe('Bereitstellungsraum — eigener Raum und Melden (LFH-1042)', () => {
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Raum', 'Melden']);
+    ).toEqual(['Raum', 'Material', 'Melden']);
     // Kein Umschalter zwischen Räumen, kein Auflösen, keine Brotkrumen in die Stabsoberfläche.
     expect(screen.queryByRole('button', { name: 'Auflösen' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Einsätze' })).toBeNull();

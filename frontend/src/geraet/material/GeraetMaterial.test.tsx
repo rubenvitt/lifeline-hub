@@ -12,6 +12,7 @@ import { benutzerFixture, einsatzFixture } from '../../test/fixtures';
 import { FakeEventSource } from '../../test/eventSource';
 import { rechteFuer } from '../../test/rechte';
 import type {
+  BrDetail,
   EinsatzMaterial,
   GeraetAnzeige,
   MaterialMovementEntry,
@@ -232,12 +233,8 @@ describe('Reiter „Material“ — Liste', () => {
   });
 
   it('andere Ansichten landen auf ihrer Startseite', async () => {
-    bereit(
-      geraet({ ansicht: 'bereitstellungsraum', uhs_id: null, stelle_id: 4, stelle: 'BR Süd' }),
-    );
-    server.use(
-      http.get('/api/incidents/7/staging-areas/4', () => HttpResponse.json({}, { status: 404 })),
-    );
+    bereit(geraet({ ansicht: 'verpflegung', uhs_id: null, stelle_id: null, stelle: null }));
+    server.use(http.get('/api/incidents/7/catering', () => HttpResponse.json([])));
     const router = renderApp('/geraet/7/material');
     await waitFor(() => expect(router.state.location.pathname).not.toBe('/geraet/7/material'));
   });
@@ -354,5 +351,150 @@ describe('Reiter „Material“ — Gerätestatus', () => {
     expect(
       await screen.findByText('Diesen Posten gibt es an dieser Stelle nicht (mehr)'),
     ).toBeVisible();
+  });
+});
+
+describe('Reiter „Material“ am BR-Tablet (LLH-2555)', () => {
+  const brGeraet = geraet({
+    ansicht: 'bereitstellungsraum',
+    uhs_id: null,
+    stelle_id: 4,
+    stelle: 'BR Sportplatz',
+    bezeichnung: 'Tablet Einfahrt',
+  });
+  const raum = {
+    id: 4,
+    einsatz_id: 7,
+    abschnitt_id: null,
+    bezeichnung: 'BR Sportplatz',
+    standort: null,
+    notiz: null,
+    status: 'aktiv',
+    erfasst_at: '2026-10-04 08:00:00',
+    erfasst_von: 1,
+    geaendert_at: '2026-10-04 08:00:00',
+    geaendert_von: 1,
+    storniert_at: null,
+    einheiten: [],
+    fahrzeuge: [],
+    belegung: { einheiten: 0, fahrzeuge: 0 },
+    wartezeit_schwelle_min: 120,
+  } as unknown as BrDetail;
+  const saecke = posten({
+    id: 1,
+    bezeichnung: 'Sandsack',
+    kategorie: 'Hochwasserschutz',
+    menge: 200,
+    ausgegeben: 0,
+    uhs_id: null,
+    br_id: 4,
+  });
+  const tauchpumpe = posten({
+    id: 2,
+    art: 'geraet',
+    menge: 1,
+    ausgegeben: 0,
+    bezeichnung: 'Tauchpumpe',
+    kategorie: 'Pumpen',
+    uhs_id: null,
+    br_id: 4,
+  });
+
+  function brBereit(): Mitschnitt {
+    const m = bereit(brGeraet);
+    server.use(
+      http.get('/api/incidents/7/staging-areas/4', () => HttpResponse.json(raum)),
+      http.get('/api/incidents/7/staging-areas/4/history', () => HttpResponse.json([])),
+      http.get('/api/incidents/7/units', () => HttpResponse.json([])),
+      http.get('/api/incidents/7/vehicles', () => HttpResponse.json([])),
+      http.get('/api/incidents/7/reports', () => HttpResponse.json([])),
+      http.get('/api/incidents/7/material', () => HttpResponse.json([tauchpumpe, saecke])),
+    );
+    return m;
+  }
+
+  it('Navigation „Raum“, „Material“, „Melden“; die Liste zeigt die Posten des Raums', async () => {
+    brBereit();
+    renderApp('/geraet/7/material');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Material' })).toBeVisible();
+    const nav = screen.getByRole('navigation', { name: 'Gerätenavigation' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Raum', 'Material', 'Melden']);
+    expect(await screen.findByRole('button', { name: 'Entnehmen: Sandsack' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Status Tauchpumpe: einsatzbereit' })).toBeVisible();
+    // Ein Knopf je Zeile: „Weitergeben“ steht erst auf der Seite des Postens.
+    expect(screen.queryByRole('button', { name: 'Sandsack weitergeben' })).toBeNull();
+  });
+
+  it('entnimmt am Raum und bietet „Weitergeben“ im Kopf, zurück führt zum Material', async () => {
+    const m = brBereit();
+    const user = userEvent.setup();
+    const router = renderApp('/geraet/7/material');
+    await user.click(await screen.findByRole('button', { name: 'Entnehmen: Sandsack' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sandsack' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '+10' }));
+    await user.click(screen.getByRole('button', { name: 'Buchen' }));
+    await waitFor(() => expect(m.bewegungen).toHaveLength(1));
+    expect(m.bewegungen[0]).toMatchObject({ kind: 'issue', quantity: 10 });
+
+    await user.click(screen.getByRole('button', { name: 'Sandsack weitergeben' }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/geraet/7/material/1/weitergeben'),
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sandsack weitergeben' }),
+    ).toBeVisible();
+    // Der Ortspfad führt zurück zum Reiter, nicht zum Raum.
+    const nav = screen.getByRole('navigation', { name: 'Gerätenavigation' });
+    const ausserhalbDerNavigation = (name: string) =>
+      screen.getAllByRole('link', { name }).filter((l) => !nav.contains(l));
+    expect(ausserhalbDerNavigation('Raum')).toEqual([]);
+    const [ortspfad] = ausserhalbDerNavigation('Material');
+    await user.click(ortspfad);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/geraet/7/material'));
+  });
+
+  it('ohne Netz: Entnehmen am Raum wird vorgemerkt', async () => {
+    const m = brBereit();
+    const user = userEvent.setup();
+    renderApp('/geraet/7/material/1');
+    await screen.findByRole('heading', { level: 1, name: 'Sandsack' });
+    setzeOnline(false);
+    await user.click(screen.getByRole('button', { name: '+5' }));
+    await user.click(screen.getByRole('button', { name: 'Buchen' }));
+    expect(await screen.findByText('Offline vorgemerkt: 5 × Sandsack')).toBeInTheDocument();
+    expect(m.bewegungen).toHaveLength(0);
+    const queue = await schreibaktionenLaden(50);
+    expect(queue).toHaveLength(1);
+    expect(queue[0].aktion).toMatchObject({
+      art: 'materialbewegung',
+      material_id: 1,
+      daten: { kind: 'issue', quantity: 5 },
+    });
+  });
+
+  it('setzt ein Gerät des Raums auf defekt, „Weitergeben“ steht daneben', async () => {
+    const m = brBereit();
+    const user = userEvent.setup();
+    renderApp('/geraet/7/material/2');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tauchpumpe' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tauchpumpe weitergeben' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Ausfall melden' })).toBeVisible();
+    const flaechen = screen.getByRole('group', { name: 'Status' });
+    await user.click(within(flaechen).getByRole('button', { name: 'defekt' }));
+    await waitFor(() => expect(m.patches).toEqual([{ status: 'defekt' }]));
+    const quittung = await screen.findByRole('status');
+    expect(within(quittung).getByText('Tauchpumpe: einsatzbereit → defekt')).toBeVisible();
+  });
+
+  it('am UHS-Tablet gibt es kein „Weitergeben“', async () => {
+    bereit();
+    renderApp('/geraet/7/material/1');
+    await screen.findByRole('heading', { level: 1, name: 'Rettungsdecke' });
+    expect(screen.getByRole('button', { name: 'Nachschub melden' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /weitergeben/ })).toBeNull();
   });
 });

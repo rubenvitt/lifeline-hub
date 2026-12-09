@@ -851,6 +851,9 @@ export const einsatzKeys = {
   /** Aufgelöste Einheiten (LLH-1079); unter `einheiten`, weil das Auflösen `einheit` verteilt. */
   einheitenAufgeloeste: (einsatzId: number) =>
     [EINSATZ_KEYS.einheiten, einsatzId, 'aufgeloeste'] as const,
+  /** Wer beim Entlassen einer Einheit geht (LLH-2541, E1); unter `einheiten`, frischt mit ihnen. */
+  einheitEntlassung: (einsatzId: number, eid: number) =>
+    [EINSATZ_KEYS.einheiten, einsatzId, 'entlassung', eid] as const,
   /** Vorschau einer Einheiten-Vorlage im Einsatz (LLH-1049): Baum und Zustand jeder Kraft. */
   einheitAusVorlage: (einsatzId: number, vorlageId: number) =>
     [EINSATZ_KEYS.einheitAusVorlage, einsatzId, vorlageId] as const,
@@ -1964,8 +1967,15 @@ export const GERAET_OFFLINE = {
   verpflegung: [EINSATZ_KEYS.einsatz, EINSATZ_KEYS.modulFreigaben, EINSATZ_KEYS.verpflegung],
   // Belegung melden: die Stelle nur mit Zahlen. Betroffene und Registrierliste bleiben draußen.
   betreuungsstelle: [EINSATZ_KEYS.einsatz, EINSATZ_KEYS.modulFreigaben, EINSATZ_KEYS.betreuung],
-  // Der eigene Raum: Einheiten und Fahrzeuge nur mit Namen und Funkrufnamen.
-  bereitstellungsraum: [EINSATZ_KEYS.einsatz, EINSATZ_KEYS.modulFreigaben, EINSATZ_KEYS.brDetail],
+  // Der eigene Raum: Einheiten und Fahrzeuge nur mit Namen und Funkrufnamen. Reiter „Material“
+  // (LLH-2555): der Server liefert nur die Posten des eigenen Raums, ohne Personenbezug; die
+  // letzten Bewegungen bleiben draußen wie an der UHS.
+  bereitstellungsraum: [
+    EINSATZ_KEYS.einsatz,
+    EINSATZ_KEYS.modulFreigaben,
+    EINSATZ_KEYS.brDetail,
+    EINSATZ_KEYS.material,
+  ],
   // Nur die Kopplung selbst: Melden geht über die Bindung, die Listen tragen Namen.
   einsatzabschnitt: [EINSATZ_KEYS.einsatz, EINSATZ_KEYS.modulFreigaben],
   einheit: [EINSATZ_KEYS.einsatz, EINSATZ_KEYS.modulFreigaben],
