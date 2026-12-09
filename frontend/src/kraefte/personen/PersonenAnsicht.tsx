@@ -48,6 +48,7 @@ import { SeitenFehler, SeitenStandVeraltet } from '../../components/SeitenZustan
 import EinsatzSeite, { type Nebenweg } from '../../components/EinsatzSeite';
 import Druckkopf from '../../components/druck/Druckkopf';
 import { useDruckNebenwege } from '../../components/druck/useDruckNebenwege';
+import { useDruckModus } from '../../components/druck/useDruckModus';
 import { useAdressWert } from '../../routing/useAdressWert';
 import { gemeinsamerDatenstand } from '../../components/Datenstand';
 import Datensicht, { scrolleZurZeile, spaltenFuer } from '../../components/Datensicht';
@@ -368,6 +369,8 @@ export default function PersonenAnsicht() {
   // Die Ansicht druckt sich selbst (LLH-2543, `druck/AGENTS.md`, „Wortlaut und Platz“): Liste
   // samt Druckkopf, wie sie am Schirm steht.
   const druckWege = useDruckNebenwege();
+  // Im Druck stehen die Zellen als Text, ohne Stift und Auswahl (`useDruckModus`, LFH-71).
+  const druckt = useDruckModus();
 
   if (einsatzQuery.isLoading) {
     return <ModulGerippeSeite modulKey="kraefteuebersicht" />;
@@ -382,6 +385,7 @@ export default function PersonenAnsicht() {
   }
   const einsatz = einsatzQuery.data;
   const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'personal');
+  const zellenBearbeitbar = darfSchreiben && !druckt;
   // Abgeschlossen oder Spiegel: der Grund steht auf der Seite (LLH-1675).
   const nurAnsicht = isEinsatzGesperrt(einsatz);
 
@@ -561,7 +565,7 @@ export default function PersonenAnsicht() {
     {
       title: 'Qualifikation',
       key: 'qualifikation',
-      width: 140,
+      width: 176,
       sortWert: (ep) => ep.funktion,
       suchText: (ep) => ep.funktion,
       filter: qualifikationFilter,
@@ -571,7 +575,7 @@ export default function PersonenAnsicht() {
     {
       title: 'Einsatzfunktion',
       key: 'funktion',
-      width: 150,
+      width: 168,
       sortWert: (ep) => ep.einsatzfunktion,
       suchText: (ep) => ep.einsatzfunktion,
       render: (_, ep) => (
@@ -581,7 +585,7 @@ export default function PersonenAnsicht() {
           funktion={null}
           leerAlsStift
           vorschlaege={vorschlaege}
-          darfSchreiben={darfSchreiben}
+          darfSchreiben={zellenBearbeitbar}
           onSpeichern={(einsatzfunktion, { beimOeffnen }) =>
             schreiben.angabe(
               ep.id,
@@ -611,7 +615,7 @@ export default function PersonenAnsicht() {
                 kennung={ep.name}
                 wert={ep.einheit_id ?? null}
                 optionen={einheitOptionen}
-                darfSchreiben={darfSchreiben}
+                darfSchreiben={zellenBearbeitbar}
                 // Wechselt der Einheitsführer die Einheit, leert der Server die Führung still
                 // (D3): die Marke steht deshalb schon vor dem Wechsel am Wert.
                 marke={
@@ -661,7 +665,7 @@ export default function PersonenAnsicht() {
                 einheitId={ep.einheit_id ?? null}
                 fahrzeuge={fahrzeuge}
                 einheiten={einheiten}
-                darfSchreiben={darfSchreiben}
+                darfSchreiben={zellenBearbeitbar}
                 onSpeichern={schreiben.fahrzeug(ep.id)}
               />
             ),
@@ -678,7 +682,7 @@ export default function PersonenAnsicht() {
         <PositionAngabe
           kennung={ep.name}
           wert={ep.staerke_position ?? null}
-          darfSchreiben={darfSchreiben}
+          darfSchreiben={zellenBearbeitbar}
           onSpeichern={(staerke_position, { beimOeffnen }) =>
             schreiben.angabe(
               ep.id,
@@ -706,7 +710,7 @@ export default function PersonenAnsicht() {
       render: (_, ep) => (
         <StatusWahl
           darstellung={personalStatusDarstellung(ep)}
-          darfSchreiben={darfSchreiben}
+          darfSchreiben={zellenBearbeitbar}
           {...statusBedienungVon(ep)}
         />
       ),
@@ -716,7 +720,7 @@ export default function PersonenAnsicht() {
     {
       title: 'Im Einsatz',
       key: 'einsatzdauer',
-      width: 104,
+      width: 120,
       sortWert: (ep) => (periodenBereit ? dauernJePerson.get(ep.id)?.laufend?.minuten : null),
       render: (_, ep) => {
         const minuten = dauernJePerson.get(ep.id)?.laufend?.minuten;
@@ -756,7 +760,7 @@ export default function PersonenAnsicht() {
         <BemerkungZelle
           wert={ep.bemerkung}
           kennung={ep.name}
-          darfSchreiben={darfSchreiben}
+          darfSchreiben={zellenBearbeitbar}
           max={PERSONAL_BEMERKUNG_MAX}
           // Die Zusage lässt die Zelle bis zur Antwort offen (`BemerkungZelle`, LFH-1077).
           onSpeichern={(val, { beimOeffnen }) => saveBemerkung(ep.id, val, beimOeffnen)}
@@ -868,7 +872,7 @@ export default function PersonenAnsicht() {
                   type="warning"
                   showIcon
                   closable
-                  message={ausgelassenText}
+                  title={ausgelassenText}
                   onClose={() => setAusgelassenText(null)}
                 />
               )}
@@ -898,7 +902,7 @@ export default function PersonenAnsicht() {
             type="info"
             showIcon
             data-lfh="personen-gesperrt"
-            message={modulSperre(['Personal'])}
+            title={modulSperre(['Personal'])}
           />
         ) : (
           <>
@@ -992,7 +996,7 @@ export default function PersonenAnsicht() {
                       art: 'plan',
                       titel: { spalte: 'name', ziel: (ep) => einsatzkraftPfad(einsatzId, ep.id) },
                       status: (ep) => personalStatusDarstellung(ep),
-                      statusBedienung: (ep) => (darfSchreiben ? statusBedienungVon(ep) : null),
+                      statusBedienung: (ep) => (zellenBearbeitbar ? statusBedienungVon(ep) : null),
                       sekundaer: kartenFelder,
                     }}
                   />
