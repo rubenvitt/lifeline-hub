@@ -1,3 +1,18 @@
+## [1.0.0-alpha.225](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.224...v1.0.0-alpha.225) (2026-12-09)
+
+### Kräfte und Mittel
+
+- **Tafel am Tablet:** In den Dichten „Komfortabel“ und „Handschuh“ sowie auf mittelgroßen und größeren Bildschirmen gilt jetzt eine eigene Tablet-Darstellung.
+  - Die Fragezeile zeigt „Wer ist frei“, „Ohne Rückmeldung“ und „Weitere Fragen“. Die übrigen vier Fragen öffnen sich dort als Blase.
+  - Die Tafel rastet spaltenweise ein. Darunter zeigt eine Seitenmarke mit einem Strich je Spalte, wo man sich befindet.
+  - Die Griffe behalten die Höhe der gewählten Dichte. Ziehen gibt es in dieser Darstellung nicht, stattdessen führt ein Menüweg zum Ziel.
+- **Arbeitsplatz am Tablet:** Der Arbeitsplatz zeigt nur noch die Einheit selbst. Gliederung und Personen öffnen sich als Seitenblätter.
+- **Tafel als Raster:** Die Spalten der Tafel sind jetzt so hoch wie ihr Inhalt. Bei langen Spalten bleibt der Spaltenkopf zuverlässig oben stehen und scrollt nicht mehr mit weg.
+
+### Dokumentation
+
+- Die Anleitung zu Tafel und Arbeitsplatz beschreibt jetzt auch die Dichten „Komfortabel“ und „Handschuh“. Passende Abbildungen für die Tablet-Darstellung folgen in einem späteren Release.
+
 ## [1.0.0-alpha.224](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.223...v1.0.0-alpha.224) (2026-12-09)
 
 ### Wichtige Änderungen
