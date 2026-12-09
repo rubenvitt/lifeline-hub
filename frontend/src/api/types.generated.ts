@@ -2642,7 +2642,7 @@ export interface components {
          * @description Stammdatenart im Bericht. Wire == `as_str()`.
          * @enum {string}
          */
-        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto";
+        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto" | "qualifikation" | "fahrzeug_status";
         /**
          * @description Vorgang, den ein Bericht beschreibt. Wire == `as_str()`.
          * @enum {string}

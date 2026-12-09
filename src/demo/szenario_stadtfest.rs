@@ -1016,6 +1016,8 @@ pub const STADTFEST: Szenario = Szenario {
     personal: &PERSONAL,
     material: &MATERIAL,
     einheiten_vorlagen: &[],
+    qualifikationen: &[],
+    einheitenstatus: &[],
     schichtmodell: None,
     planung: Some(&PLANUNG),
     einsatzort: None,

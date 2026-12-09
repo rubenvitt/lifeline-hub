@@ -6508,7 +6508,9 @@
           "einheit_vorlage",
           "schichtmodell",
           "planung",
-          "konto"
+          "konto",
+          "qualifikation",
+          "fahrzeug_status"
         ]
       },
       "DemoVorgang": {

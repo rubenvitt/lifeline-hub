@@ -118,8 +118,11 @@ pub async fn importieren_mit_konten_tx(
         ));
     }
 
-    // 2. Den ganzen Katalogbedarf auflösen, bevor geschrieben wird.
-    let kataloge = katalog::aufloesen_tx(conn, org_id, &sz.katalog_bedarf()).await?;
+    // 2. Den ganzen Katalogbedarf auflösen, bevor geschrieben wird. Was die Lage mitbringt
+    //    (LLH-2533, ADR-0174), entsteht erst mit den Stammdaten; hier nur die Prüfung, dass kein
+    //    deaktivierter Eintrag gleichen Namens im Weg steht.
+    let mut kataloge = katalog::aufloesen_tx(conn, org_id, &sz.katalog_bedarf_der_org()).await?;
+    katalog::mitgebrachte_pruefen_tx(conn, org_id, sz).await?;
 
     // 3. Der Einsatz über den Betriebsweg: Einsatznummer, ID-Sperre (D6), Admin als
     //    Einsatzleitung.
@@ -176,6 +179,9 @@ pub async fn importieren_mit_konten_tx(
 
     // 5. Stammdaten (D8).
     let mut stamm = stammdaten_importieren_tx(conn, org_id, import_id, sz).await?;
+    for (eintrag, id) in &stamm.mitgebracht {
+        kataloge.ergaenzen(*eintrag, *id);
+    }
 
     // 5a. Schichtmodell (LLH-1122): hat der Demo-Einsatz bei der Anlage keine Vorgabe der
     //     Organisation bekommen, wird das Szenario-Modell seine Vorgabe (eine Kopie wie bei der
@@ -674,6 +680,20 @@ impl Ablauf<'_> {
                     None => None,
                 };
                 let typ_id = self.kataloge.id(Katalogeintrag::Einheitstyp(v.typ))?;
+                // Eigenes Qualifikationssoll (LLH-2533) in der Speicherform der Route.
+                let quali_soll = crate::personal::quali_soll::form(
+                    &v.quali_soll
+                        .iter()
+                        .map(|(label, anzahl)| {
+                            Ok(crate::personal::quali_soll::QualiSollEingabe {
+                                qualifikation_id: self
+                                    .kataloge
+                                    .id(Katalogeintrag::Qualifikation(label))?,
+                                anzahl: *anzahl,
+                            })
+                        })
+                        .collect::<Result<Vec<_>, AppError>>()?,
+                )?;
                 let id = crate::einheit::repo::anlegen_tx(
                     conn,
                     self.einsatz_id,
@@ -686,11 +706,11 @@ impl Ablauf<'_> {
                         soll_fuehrer: None,
                         soll_unterfuehrer: None,
                         soll_mannschaft: None,
-                        quali_soll: None,
+                        quali_soll: quali_soll.as_deref(),
                         bemerkung: None,
                         funkrufname: None,
                         sortier: v.sortier,
-                        tz_fachaufgabe: None,
+                        tz_fachaufgabe: v.tz_fachaufgabe,
                         tz_organisation: None,
                     },
                     self.admin_id,
@@ -1680,6 +1700,7 @@ impl Ablauf<'_> {
             | Vorgang::Schaden(_)
             | Vorgang::SchadenUebergabe { .. }
             | Vorgang::Handstatus { .. }
+            | Vorgang::HandstatusLabel { .. }
             | Vorgang::Schicht { .. }
             | Vorgang::SchichtAbloeser { .. }
             | Vorgang::SchichtVollzug { .. } => {
