@@ -1,4 +1,5 @@
 use crate::app::AppState;
+use crate::einheit::mitglied_repo::{self, Platzierung};
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::{
@@ -1018,6 +1019,130 @@ impl Betroffen {
             super::einsatz_schaden::sse_schaden(state, einsatz_id, *schaden_id);
         }
     }
+}
+
+/// Body von `PUT …/personnel/{ep_id}/placement` (LLH-2541). `unit_id` ist Pflicht (`null` = aus
+/// der Einheit lösen, auch vom Fahrzeug); `vehicle_id` fehlt = die Person bleibt auf ihrem
+/// Fahrzeug, wenn es der Ziel-Einheit gehört, sonst steigt sie ab; `null` = ohne Fahrzeug, auch
+/// in derselben Einheit (Rückgängig nach „aufs Fahrzeug“). `expected` ist der
+/// Stand beim Öffnen, mit beiden Feldern; fehlt es, wird ohne Vergleich geschrieben.
+#[derive(Debug, Deserialize)]
+pub struct PlatzierungBody {
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub unit_id: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub vehicle_id: Option<Option<i64>>,
+    #[serde(default)]
+    pub expected: Option<PlatzierungErwartet>,
+}
+
+/// `expected` von [`PlatzierungBody`]: beide Felder Pflicht, `null` = ohne.
+#[derive(Debug, Deserialize)]
+pub struct PlatzierungErwartet {
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub unit_id: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub vehicle_id: Option<Option<i64>>,
+}
+
+impl PlatzierungErwartet {
+    fn platzierung(self) -> Result<Platzierung, AppError> {
+        match (self.unit_id, self.vehicle_id) {
+            (Some(einheit_id), Some(fahrzeug_id)) => Ok(Platzierung {
+                einheit_id,
+                fahrzeug_id,
+            }),
+            _ => Err(AppError::Validation(
+                "expected braucht unit_id und vehicle_id".into(),
+            )),
+        }
+    }
+}
+
+/// PUT /api/incidents/{id}/personnel/{ep_id}/placement — Person in einem Schritt in Einheit und
+/// Fahrzeug setzen (LLH-2541, Umgliedern auf der Kräfte-Tafel; Regeln an
+/// [`mitglied_repo::platziere_personal_tx`]). Eine System-ETB-Zeile je wirksamem Schritt, in
+/// derselben Transaktion; gleicher Stand schreibt und meldet nichts. Ändert sich das Fahrzeug,
+/// schreibt der Weg die Besatzung, die sonst das Modul Fahrzeuge schreibt: dann braucht er auch
+/// dessen Schreibrecht (403, `src/AGENTS.md`, „Querwege prüfen das Zielrecht“). Gemeldet werden
+/// wie bei `personal_zuordnen` die neue, die vorige und jede Einheit, deren Führung endet, die
+/// Person und das alte und neue Fahrzeug.
+pub async fn platzieren(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Einheiten>,
+    PfadParam((_eid, ep_id)): PfadParam<(i64, i64)>,
+    JsonBody(body): JsonBody<PlatzierungBody>,
+) -> Result<StatusCode, AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    let ziel = Platzierung {
+        einheit_id: body
+            .unit_id
+            .ok_or_else(|| AppError::Validation("unit_id fehlt".into()))?,
+        fahrzeug_id: body.vehicle_id.flatten(),
+    };
+    let fahrzeug_behalten = body.vehicle_id.is_none();
+    let erwartet = body
+        .expected
+        .map(PlatzierungErwartet::platzierung)
+        .transpose()?;
+    // Ob sich das Fahrzeug ändert, weiß erst die Transaktion; das Recht steht vorher fest.
+    let darf_fahrzeuge = ctx
+        .darf_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+        .await?;
+    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let (ergebnis, etb_id) = crate::write_retry!(&state.pool, |conn| {
+        let e = mitglied_repo::platziere_personal_tx(
+            conn,
+            einsatz_id,
+            ep_id,
+            ziel,
+            fahrzeug_behalten,
+            erwartet,
+            Some(ctx.benutzer.id),
+        )
+        .await?;
+        if !e.is_changed() {
+            return Ok((e, None));
+        }
+        if e.fahrzeug_geaendert() && !darf_fahrzeuge {
+            // Fehler in der Closure: die Transaktion rollt zurück, nichts bleibt geschrieben.
+            return Err(AppError::ForbiddenMit(
+                "Das Fahrzeug einer Person zu ändern braucht das Schreibrecht Fahrzeuge".into(),
+            ));
+        }
+        let etb_id = crate::etb::system_audit_tx(
+            conn,
+            einsatz_id,
+            ctx.benutzer.id,
+            startwert,
+            &e.etb_text(),
+        )
+        .await?;
+        Ok((e, Some(etb_id)))
+    })?;
+    super::etb_verteilen(&state, einsatz_id, etb_id);
+    if ergebnis.is_changed() {
+        let mut einheiten: Vec<i64> = [ergebnis.vorher.einheit_id, ergebnis.nachher.einheit_id]
+            .into_iter()
+            .flatten()
+            .chain(ergebnis.fuehrung_endet.iter().map(|(id, _)| *id))
+            .collect();
+        einheiten.sort_unstable();
+        einheiten.dedup();
+        for eid in einheiten {
+            super::einsatz_einheit::sse_einheit(&state, einsatz_id, eid);
+        }
+        if ergebnis.fahrzeug_geaendert() {
+            for ef_id in [ergebnis.vorher.fahrzeug_id, ergebnis.nachher.fahrzeug_id]
+                .into_iter()
+                .flatten()
+            {
+                super::einsatz_fahrzeug::sse_fahrzeug(&state, einsatz_id, ef_id);
+            }
+        }
+        sse_personal(&state, einsatz_id, ep_id);
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Debug, Deserialize)]

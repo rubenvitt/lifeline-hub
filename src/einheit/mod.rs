@@ -431,6 +431,37 @@ pub fn etb_text_personal_eingeteilt(
     text
 }
 
+/// System-ETB beim Platzieren einer Person in einem Schritt (LLH-2541, Umgliedern auf der
+/// Kräfte-Tafel): „«Anna» → «Zug 2»“, mit Fahrzeug „«Anna» → «Zug 2» (83-2)“ (Funkrufname wie in
+/// der Fahrzeugliste); verlässt sie dabei ein Fahrzeug ohne neues, „«Anna» → «Zug 2», von 83-1
+/// gelöst“. Ohne Ziel-Einheit „«Anna» aus «Zug 1» gelöst“ bzw. „«Anna» aus «Zug 1» und von 83-1
+/// gelöst“. Jede Einheit, deren Führung dabei endet, steht dahinter wie bei
+/// [`etb_text_personal_eingeteilt`].
+pub fn etb_text_personal_platziert(
+    person: &str,
+    einheit: Option<&str>,
+    fahrzeug: Option<&str>,
+    vorher_einheit: Option<&str>,
+    fahrzeug_verlassen: Option<&str>,
+    fuehrung_endet: &[&str],
+) -> String {
+    let mut text = match (einheit, vorher_einheit, fahrzeug_verlassen) {
+        (Some(e), _, _) => match (fahrzeug, fahrzeug_verlassen) {
+            (Some(f), _) => format!("«{person}» → «{e}» ({f})"),
+            (None, Some(f)) => format!("«{person}» → «{e}», von {f} gelöst"),
+            (None, None) => format!("«{person}» → «{e}»"),
+        },
+        (None, Some(alt), Some(f)) => format!("«{person}» aus «{alt}» und von {f} gelöst"),
+        (None, Some(alt), None) => format!("«{person}» aus «{alt}» gelöst"),
+        (None, None, Some(f)) => format!("«{person}» von {f} gelöst"),
+        (None, None, None) => format!("«{person}» gelöst"),
+    };
+    for f in fuehrung_endet {
+        text.push_str(&format!(", Einheitsführer von «{f}» endet"));
+    }
+    text
+}
+
 /// Der eine System-ETB für mehrere Kräfte, die einer Einheit auf einmal zugeordnet werden
 /// (LLH-1073 D9, Wortlaut nach LLH-1100 D1): „Einheit «X»: 3 Kräfte zugeordnet: A, B, C“, bei
 /// einer Kraft der Einzelwortlaut [`etb_text_personal_zugeordnet`].
@@ -652,6 +683,49 @@ mod etb_text_tests {
         assert_eq!(
             etb_text_personal_eingeteilt("Zug 2", "Anna", Some("Zug 1"), &["Zug 1"]),
             "Person «Anna»: Einheit «Zug 1» → «Zug 2», Einheitsführer von «Zug 1» endet"
+        );
+    }
+
+    #[test]
+    fn personal_platziert_nennt_einheit_fahrzeug_und_endende_fuehrung() {
+        let t = etb_text_personal_platziert;
+        assert_eq!(
+            t("Anna", Some("Zug 2"), None, None, None, &[]),
+            "«Anna» → «Zug 2»"
+        );
+        assert_eq!(
+            t(
+                "Anna",
+                Some("Zug 2"),
+                Some("83-2"),
+                Some("Zug 1"),
+                None,
+                &[]
+            ),
+            "«Anna» → «Zug 2» (83-2)"
+        );
+        assert_eq!(
+            t(
+                "Anna",
+                Some("Zug 2"),
+                None,
+                Some("Zug 1"),
+                Some("83-1"),
+                &["Zug 1"]
+            ),
+            "«Anna» → «Zug 2», von 83-1 gelöst, Einheitsführer von «Zug 1» endet"
+        );
+        assert_eq!(
+            t("Anna", None, None, Some("Zug 1"), None, &[]),
+            "«Anna» aus «Zug 1» gelöst"
+        );
+        assert_eq!(
+            t("Anna", None, None, Some("Zug 1"), Some("83-1"), &[]),
+            "«Anna» aus «Zug 1» und von 83-1 gelöst"
+        );
+        assert_eq!(
+            t("Anna", None, None, None, Some("83-1"), &[]),
+            "«Anna» von 83-1 gelöst"
         );
     }
 

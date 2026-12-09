@@ -1513,6 +1513,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/personnel/{ep_id}/position",
             patch(routes::einsatz_personal::position),
         )
+        // LLH-2541: Einheit und Fahrzeug in einem Schritt (Umgliedern auf der Kräfte-Tafel).
+        .route(
+            "/api/incidents/{id}/personnel/{ep_id}/placement",
+            put(routes::einsatz_personal::platzieren),
+        )
         // Kräfte-Zeitachse (LFH-552) unter dem Personal-Präfix.
         .route(
             "/api/incidents/{id}/personnel/timeline",
