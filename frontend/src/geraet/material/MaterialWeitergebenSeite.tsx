@@ -120,6 +120,9 @@ export default function MaterialWeitergebenSeite() {
     setMenge(neu);
   };
   const zahl = (n: number) => <span style={monoStil('mono')}>{n}</span>;
+  // Gewählter Schnellwert wie die gewählte Einheit: Auswahlfläche, Rand in Bedienblau.
+  const schnell = (an: boolean) =>
+    an ? { ...taste, background: rollen.auswahlFlaeche, borderColor: rollen.bedien } : taste;
 
   const mengenSpalte = (
     <section aria-label="Menge" data-lfh="weitergeben-menge">
@@ -155,7 +158,7 @@ export default function MaterialWeitergebenSeite() {
             {schnellwerte(rest).map((n) => (
               <Button
                 key={n}
-                style={taste}
+                style={schnell(menge === n)}
                 disabled={gesperrt}
                 aria-pressed={menge === n}
                 onClick={() => setMenge(n)}
@@ -164,7 +167,7 @@ export default function MaterialWeitergebenSeite() {
               </Button>
             ))}
             <Button
-              style={taste}
+              style={schnell(menge === rest)}
               disabled={gesperrt}
               aria-pressed={menge === rest}
               onClick={() => setMenge(rest)}
