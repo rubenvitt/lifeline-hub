@@ -1,3 +1,85 @@
+## [1.0.0-alpha.222](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.221...v1.0.0-alpha.222) (2026-12-09)
+
+### Wichtige Änderungen
+
+- **Seite „Personal“ entfällt:** Die Personenliste ist jetzt die Ansicht „Personen“ auf der Seite Kräfte. Der Navigationseintrag „Personal“ ist weg, alte Links führen weiter dorthin. Freigabe und Rechte des Moduls Personal gelten unverändert.
+- **Seite „Einheiten“ entfällt:** Links dorthin führen auf die Kräfte-Tafel. Ein alter Link auf eine einzelne Einheit öffnet deren Arbeitsplatz.
+- **Material entnehmen und zurücklegen wird als einzelne Bewegung gebucht:** Bisher wurde der Gesamtstand überschrieben. Jetzt rechnet der Server mit der gebuchten Menge, sodass sich zwei Arbeitsplätze am selben Posten nicht mehr überschreiben. Mehr zu entnehmen als vorhanden oder mehr zurückzulegen als ausgegeben wird mit Hinweis auf den aktuellen Stand abgelehnt. Eine Buchung wird bei Wiederholung nicht doppelt gezählt.
+- **Neue Datenbankmigrationen:** Material-Bewegungen, PZC-Liste je Organisation und Einsatz, Herkunftsmarken für Demo-Qualifikationen und Einheitenstatus sowie der gemerkte Zustand beim Entlassen einer Einheit. Vor dem Update ist eine Datensicherung ratsam.
+- **PZC-Liste als Organisationseinstellung:** Der Hub verteilt sie mit den übrigen Stammdaten der Organisation. Eine neue Abfrage liefert alle verfügbaren Listen an jede angemeldete Person.
+
+### Kräfte und Mittel
+
+- **Neue Seite „Kräfte“:**
+  - Eine Fragezeile mit sechs Fragen: Wer ist da, Wer ist frei, Ohne Rückmeldung, Ablösung fällig, Ausfall, Erwartet.
+  - Eine Frage hebt die Treffer hervor und dämpft den Rest, ohne dass etwas springt.
+  - Darunter steht die Tafel mit einer Spalte je Einsatzabschnitt.
+  - Neue Einheiten erscheinen über eine Zuflussschleuse mit Sammelbanner.
+- **Ansicht „Personen“:**
+  - Sie zeigt Name, Qualifikation, Einsatzfunktion, Fahrzeug, Status und „Im Einsatz“.
+  - Einheit, Abschnitt, Position, Träger, Ruhe und Bemerkung lassen sich einblenden.
+  - Sie kann nach Einheit oder Abschnitt gruppiert, nach Qualifikation gefiltert und gedruckt werden.
+  - Auf Tablets passen Einheit und Position ins Bild.
+  - Ohne Freigabe Personal steht die Sperre mit Grund da. Das gilt auch für den Sprung vom Führungsmarker der Lagekarte.
+  - Die Fragezeile filtert hier die Liste und bleibt beim Wechsel zwischen Tafel, Personen und Verlauf erhalten.
+- **Arbeitsplatz der Einheit** in drei Spalten:
+  - Links die Gliederung, in der Mitte die Einheit mit den Reitern Besatzung, Angaben, Material und Zeitachse, rechts die Personen mit Suche und Filtern.
+  - Personen lassen sich per Klick oder Ziehen in die Einheit setzen.
+  - Am Fuß stehen Untereinheit bilden, Ablösen, Auflösen und „Zur Tafel“.
+  - Der Name einer Karte auf der Tafel öffnet den Arbeitsplatz, „Ansehen“ öffnet weiter den Seitenblick.
+- **Einheit bilden und Aufgelöst:** „Einheit bilden“ öffnet den Dialog direkt auf der Seite Kräfte. Aufgelöste Einheiten stehen dort in einem eingeklappten Block „Aufgelöst“.
+- **Umgliedern auf der Tafel:**
+  - Per Menü (In Einheit …, Aus Einheit lösen, Abschnitt wechseln, Unterstellen unter …) oder durch Ziehen.
+  - Eine Quittung am Fuß der Tafel nimmt den Schritt innerhalb von 10 Minuten zurück.
+  - Sie weist darauf hin, wenn die Führung einer verlassenen Einheit endet. Diese kommt mit „Rückgängig“ nicht zurück.
+  - Eine Person lässt sich in einem Schritt in Einheit und Fahrzeug setzen, mit einem Eintrag im Einsatztagebuch.
+  - Schritte, die ein Fahrzeug verlassen, sind ohne Schreibrecht Fahrzeuge gesperrt.
+- **Einheit entlassen mit Rückgängig:**
+  - Über das ⋮ der Karte oder den Fuß des Arbeitsplatzes wird die ganze Einheit samt Untereinheiten entlassen. Vorher zeigt eine Vorschau Personal, Fahrzeuge und Material, auch die Beladung der Fahrzeuge.
+  - Fehlt ein Recht, ist die Aktion mit Grund gesperrt. Haben sich die Mengen inzwischen geändert, wird nicht entlassen.
+  - Die Einheiten werden nicht gelöscht, sondern aufgelöst. Im Einsatztagebuch entsteht ein Eintrag.
+  - Die entlassende Person kann das einmal innerhalb von 10 Minuten zurücknehmen. Die Quittung nennt, was nicht zurückkam.
+- **Material im Feld:**
+  - Der neue Reiter „Material“ steht am UHS-Tablet, am UHS-Laptop und am Tablet des Bereitstellungsraums. Dort lässt sich Material entnehmen und zurücklegen, und der Gerätestatus lässt sich setzen und zurücknehmen.
+  - Es funktioniert auch ohne Netz: Buchungen werden vorgemerkt und nach der Rückkehr genau einmal übertragen. Abgelehnte Buchungen stehen verständlich in der Wiederherstellung, etwa „Nicht gebucht: 3 × Rettungsdecke“.
+  - UHS-Geräte sehen und buchen nur Material am eigenen Ort.
+  - Am Bereitstellungsraum lässt sich Material an eine Einheit im selben Raum weitergeben, mit Menge, Schnellwerten, Ziel und „Danach“.
+  - „Nachschub melden“ öffnet eine vorbelegte Meldung an die Einsatzleitung mit den angekreuzten Posten. Vorgeschlagen werden Posten mit höchstens 20 % Rest. Die Priorität ist „dringend“, es entsteht nie eine Nachforderung.
+  - „Ausfall melden“ belegt Gerät und Status vor.
+- **Rettungshunde:** Die Fachaufgabe „Rettungshunde“ ist an Einheit, Einheitenvorlage und im Inspector der Lagekarte wählbar und wird als „Orten, biologisch“ gezeichnet.
+
+### Lagekarte
+
+- Die Fachaufgabe „Rettungshunde“ steht im Inspector zur Auswahl (siehe Kräfte und Mittel).
+
+### Betroffene
+
+- **Kurzeingabe „>verm“:** Mit „>verm“ oder „>vermisst“ wird eine Person mit Status „vermisst“ angelegt, mit demselben Alarm „Vermisstenmeldung“ wie über „Vermisst melden“. Kombinationen mit Sichtung, Anlass, Maßnahme, „>entl“ oder „@UHS“ nennt die Zeile als Problem, ebenso Meldungen ohne jede Angabe zur Person. „Maske“ öffnet mit „>verm“ die Maske „Vermisst melden“.
+- **Vorbelegung bleibt erhalten:** Angaben aus der Kurzeingabe unter „Weitere Angaben“, etwa Name oder Alter, gingen verloren und werden jetzt übernommen.
+- **Vermisstenabgleich:** Er nennt jetzt die Registriernummer der anderen Person statt ihrer internen ID. Die Nummer führt zur anderen Person.
+- **Verbleib „verstorben“:** Er beendet den Aufenthalt in der Unfallhilfsstelle. Der Platz geht auf „in Aufbereitung“, und das Einsatztagebuch nennt den Austritt „durch Verbleib verstorben“. Der Status bleibt unverändert, die Personenseite bietet wie bei Sichtung „tot“ den Hinweis „Auf ‚verstorben‘ setzen“.
+
+### Verwaltung
+
+- **PZC-Liste wählbar:** Die Rückmeldeindikationen des Patientenzuweisungscodes liegen als feste Listen vor: Bayern (gültig ab 06.12.2023) sowie Berlin, Brandenburg, Sachsen und Sachsen-Anhalt (Version 1.1). Gewählt wird je Organisation unter „Anzeige“ und je Einsatz unter „Allgemein“ im neuen Bereich „Patientenanmeldung“. Gilt der Einsatz, dann die Organisation, sonst die Vorgabe „ost-1.1“. Ist die Auswahl leer, nennt der Platzhalter die geltende Liste.
+- **Übungslage „Starkregen“:**
+  - Sie enthält jetzt eine Rettungshundegruppe mit drei Trupps (Fläche 1, Fläche 2, Mantrailing) im neuen Abschnitt „EA 4 Personensuche“, als Vorlage und im Einsatz.
+  - Die Hundeführer tragen die Sparten-Qualifikation, die Einheiten ihr Qualifikationssoll. Ein Trupp steht auf „Suche“, einer auf „Pause“, einer am Einsatzort.
+  - Der Demo-Import legt fehlende Qualifikationen und Einheitenstatus mit Demo-Marke an. „Entfernen“ löscht sie wieder, solange nichts sie nutzt. Gleichnamige aktive Einträge werden mitbenutzt, deaktivierte brechen den Import mit Fehler 422 ab.
+
+### Dokumentation
+
+- Die Anwenderdoku ist erweitert:
+  - Rettungshundeteams führen
+  - Material im Feld (UHS-Geräte, Bereitstellungsraum)
+  - Umgliedern und Entlassen auf der Kräfte-Tafel
+  - Fragezeile in der Ansicht „Personen“
+  - Kurzeingabe „>verm“
+  - Registriernummern im Vermisstenabgleich
+  - Verbleib „verstorben“
+  - PZC-Liste
+- Zu den neuen Abläufen gibt es aktualisierte Bilder.
+
 ## [1.0.0-alpha.221](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.220...v1.0.0-alpha.221) (2026-12-09)
 
 ### Wichtige Änderungen
