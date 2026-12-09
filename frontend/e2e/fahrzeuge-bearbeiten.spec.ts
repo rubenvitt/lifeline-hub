@@ -59,11 +59,11 @@ test('Fahrzeug einer Einheit zuordnen: der Abschnitt folgt, das Meldebild zeigt 
   ).toHaveAccessibleDescription('Staffel A');
   await expect(zeile.getByText('Sanitätsdienst', { exact: true })).toBeVisible();
 
-  // Die Kräfteübersicht zeigt das Fahrzeug bei der Staffel: markiert in der Liste, im Seitenblick
+  // Die Seite Kräfte zeigt das Fahrzeug bei der Staffel: markiert auf der Tafel, im Seitenblick
   // unter ihren Fahrzeugen.
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht?einheit=${staffel}`);
-  const meldebild = page.getByRole('region', { name: 'Kräfteübersicht' });
-  const markiert = meldebild.locator('tr.zeile-hervorgehoben');
+  const meldebild = page.getByRole('region', { name: 'Tafel nach Abschnitten' });
+  const markiert = meldebild.locator('[data-lfh="tafel-karte"][data-gewaehlt]');
   await expect(markiert).toContainText('Staffel A');
   const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
   await expect(

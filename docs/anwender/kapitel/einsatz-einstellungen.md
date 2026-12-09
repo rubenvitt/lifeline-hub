@@ -238,7 +238,7 @@ automatische ETB-Einträge an. Als Einstiegsmodul stehen nur fertige Module zur 
 und die Wartezeit nehmen 1 bis 10080 Minuten (sieben Tage).
 
 Die Rückmeldefrist läuft ab der letzten Rückmeldung einer Einheit, ohne jede Rückmeldung ab ihrem
-Eintreffen (Kapitel [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). Ab der Wartezeit unter
+Eintreffen (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)). Ab der Wartezeit unter
 „Wartet lange im Bereitstellungsraum ab (Minuten)“ steht eine Kraft im Bereitstellungsraum in Gelb
 mit „wartet lange“, ohne Hinweis und ohne Ton (Kapitel
 [Bereitstellungsräume](bereitstellungsraeume.md)).
@@ -267,7 +267,7 @@ Ohne eigenen Wert gelten 12 h und 8 h.
 
 Gegen beide Werte prüfen der Befund „zu lange im Dienst“ im Schichtplan und die Wörter „zu lang“
 und „Ruhe zu kurz“ in der Kräfteübersicht und in der Personalliste (Kapitel
-[Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). Eine Änderung wirkt dort sofort, auch auf
+[Kräfte und Kräfte-Zeitachse](meldebild.md)). Eine Änderung wirkt dort sofort, auch auf
 anderen Geräten und ohne Neuladen, auch für Personen, die die Ablösung nicht sehen. Die Ansicht
 „Schichtplan“ nennt die Werte über dem Raster; wer sie ändern darf, kommt mit „ändern“ hierher.
 Das Einsatztagebuch hält jede Änderung fest, etwa „Schichtplan: höchstens 10 h im Dienst,

@@ -146,13 +146,6 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
       'Ob ein Kennzahlenband einer Seite eingeklappt ist (LLH-1786): Geräte-Einstellung „offen“/„zu“, ohne Personenbezug und ohne Einsatzinhalt.',
   },
   {
-    ort: 'localStorage lfh:kraefte:darstellung',
-    datei: 'pages/KraefteuebersichtPage.tsx',
-    entscheidung: 'bleibt',
-    grund:
-      'Ob die Kräfteübersicht als Liste oder nach Abschnitten steht (LLH-2241): Geräte-Einstellung „liste“/„abschnitte“, ohne Personenbezug und ohne Einsatzinhalt.',
-  },
-  {
     ort: 'localStorage lfh:spalten:<seite>',
     datei: 'components/listenGedaechtnis.ts',
     entscheidung: 'bleibt',

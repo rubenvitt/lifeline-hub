@@ -389,12 +389,15 @@ describe('EinsatzSeite', () => {
       // der Titel weiter mittig in SEINER Zeile, statt mit dem Block nach oben zu rutschen.
       expect((stil as Record<string, unknown>)['--lfh-titelzeile'], stufe).toBe(`${boden}px`);
       expect(stil.alignContent, stufe).toBeUndefined();
+      // Inline überstimmte eine Mindestbreite die 20rem ab `md` (LLH-2540): sie steht nur im CSS.
+      expect(stil.minWidth, stufe).toBeUndefined();
     }
   });
 
   it('hält ab md die Titelzeile auf ihrer Höhe und stapelt die Zeilen oben (Quelltext-Pin)', () => {
     const abMd = seiteCss.slice(seiteCss.lastIndexOf('@media (min-width: 768px)'));
     expect(abMd).toMatch(/\.lfh-seitenkopf__titelblock\s*\{[^}]*align-content:\s*flex-start/);
+    expect(abMd).toMatch(/\.lfh-seitenkopf__titelblock\s*\{[^}]*min-width:\s*min\(100%,\s*20rem\)/);
     expect(abMd).toMatch(
       /\.lfh-seitenkopf__titelblock > h1\s*\{[^}]*min-height:\s*var\(--lfh-titelzeile/,
     );

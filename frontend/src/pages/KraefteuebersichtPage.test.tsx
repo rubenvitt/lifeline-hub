@@ -12,7 +12,6 @@ import { setzeViewportBreite } from '../test/viewport';
 import KraefteuebersichtPage, { meldebildMeta } from './KraefteuebersichtPage';
 import { Routes, Route, useLocation } from 'react-router';
 import { einsatzKeys } from '../api/queryKeys';
-import { HERVORGEHOBEN } from '../components/Datensicht';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { freigabenFixture } from '../test/fixtures';
 import { listeEinheiten, setzeEinheitStatus } from '../api/einheiten';
@@ -336,33 +335,32 @@ async function seitenkopf() {
   );
 }
 
-// ── Hilfen: Liste, Meldeblatt, Seitenblick, Kennzahlen ─────────────────────────
+// ── Hilfen: Tafel, Meldeblatt, Seitenblick, Fragen ─────────────────────────────
 
-/** Die Einheitenliste am Schirm. */
-const liste = () => document.querySelector<HTMLElement>('[data-lfh="kraefte-liste"]');
+/** Die Tafel am Schirm (LLH-2540). */
+const liste = () =>
+  document.querySelector<HTMLElement>('[data-lfh="kraefte-tafel"]:not([aria-busy])');
 /** Das Meldeblatt — der Baum, nur auf Papier sichtbar, aber immer im DOM (D9). */
 const blatt = () => document.querySelector<HTMLElement>('[data-lfh="meldeblatt-druck"]');
 const listenZeile = (schluessel: string) =>
-  liste()?.querySelector<HTMLElement>(`[data-row-key="${schluessel}"]`) ?? null;
-/** Wartet, bis die Liste steht (Tabelle oder Karten). */
-async function warteAufListe(): Promise<HTMLElement> {
-  return waitFor(() => {
-    const l = liste();
-    expect(l, 'Liste fehlt').not.toBeNull();
-    return l!;
-  });
-}
+  liste()?.querySelector<HTMLElement>(`[data-lfh="tafel-karte"][data-key="${schluessel}"]`) ?? null;
 const blattZeile = (schluessel: string) =>
   blatt()?.querySelector<HTMLElement>(`[data-row-key="${schluessel}"]`) ?? null;
 
-/** Wartet, bis die Liste die Zeile trägt, und gibt sie zurück. */
+/** Wartet, bis die Tafel die Karte trägt, und gibt sie zurück. */
 async function warteAufZeile(schluessel: string): Promise<HTMLElement> {
   return waitFor(() => {
     const z = listenZeile(schluessel);
-    expect(z, `Listenzeile ${schluessel} fehlt`).not.toBeNull();
+    expect(z, `Karte ${schluessel} fehlt`).not.toBeNull();
     return z!;
   });
 }
+
+/** Eine Frage der Fragezeile. */
+async function frage(name: RegExp | string): Promise<HTMLElement> {
+  return screen.findByRole('button', { name: typeof name === 'string' ? new RegExp(name) : name });
+}
+const fragenZahl = (f: HTMLElement) => f.querySelector('[data-lfh="frage-zahl"]');
 
 /** Der Seitenblick (Drawer) einer Einheit; antd hängt ihn an `body`. */
 const seitenblick = () => document.querySelector<HTMLElement>('[data-lfh="einheit-seitenblick"]');
@@ -380,49 +378,18 @@ const blickMittel = (schluessel: string) =>
     `[data-lfh="seitenblick-mittel"][data-key="${schluessel}"]`,
   ) ?? null;
 
-/** Öffnet den Seitenblick über einen Klick in die Zeile (der Name ist dafür ein Knopf, LLH-2249). */
+/** Öffnet den Seitenblick über einen Klick in die Karte (der Name ist dafür ein Knopf, LLH-2249). */
 async function oeffneZeile(schluessel: string) {
   const z = await warteAufZeile(schluessel);
-  fireEvent.click(z.querySelector('[data-lfh="einheit-fahrzeuge"], td:last-child')!);
+  fireEvent.click(z.querySelector('[data-lfh="tafel-lage"]')!);
   return warteAufSeitenblick();
 }
-
-/** Eine Kennzahl der Kennzahlenzeile nach ihrem Titel. */
-async function kennzahl(titel: string): Promise<HTMLElement> {
-  return waitFor(() => {
-    const band = document.querySelector<HTMLElement>('[data-lfh="kraefte-kennzahlen"]');
-    expect(band, 'Kennzahlenzeile fehlt').not.toBeNull();
-    const k = within(band!)
-      .queryAllByText(titel)
-      .map((el) => el.closest<HTMLElement>('[data-lfh="kennzahl"]'))
-      .find(Boolean);
-    expect(k, `Kennzahl ${titel} fehlt`).toBeTruthy();
-    return k!;
-  });
-}
-const wert = (k: HTMLElement) => k.querySelector('[data-lfh="kennzahl-wert"]');
-
-/** Die Kennzahl „Zulauf“ — `null`, solange sie fehlt. */
-const zulaufKennzahl = () =>
-  [
-    ...document.querySelectorAll<HTMLElement>(
-      '[data-lfh="kraefte-kennzahlen"] [data-lfh="kennzahl"]',
-    ),
-  ].find((k) => k.textContent?.startsWith('Zulauf')) ?? null;
-
-const werkzeuge = () => document.querySelector<HTMLElement>('[data-lfh="meldebild-werkzeuge"]')!;
 
 /** „In Lagebericht übernehmen“, sobald alle Listen geladen sind (LLH-1462). */
 async function uebernahmeBereit() {
   const btn = await screen.findByRole('button', { name: /In Lagebericht übernehmen/i });
   await waitFor(() => expect(btn).toBeEnabled());
   return btn;
-}
-
-/** Der Abschnitt-Filter in der Werkzeugzeile. */
-async function waehleAbschnitt(name: string) {
-  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Abschnitt filtern' }));
-  fireEvent.click(await screen.findByTitle(name));
 }
 
 /** Der gemeinsame Druckkopf. */
@@ -474,38 +441,45 @@ function mitBaum() {
 }
 
 describe('KraefteuebersichtPage — Seitenkopf', () => {
-  it('trägt den Titel „Kräfteübersicht"; die Zahlen stehen in der Kennzahlenzeile, nicht im Kopf', async () => {
+  it('trägt den Titel „Kräfte“ mit Stärke, Einheiten und Fahrzeugen im Kopf (LLH-2540)', async () => {
     mitEinheit();
     vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
     setup();
-    expect(await screen.findByRole('heading', { name: 'Kräfteübersicht' })).toBeInTheDocument();
-    await waitFor(async () => expect(wert(await kennzahl('Einheiten'))).toHaveTextContent(/^1$/));
-    // Die Kopf-Meta entfällt (D2): die Kennzahlen ersetzen sie.
-    expect((await seitenkopf()).queryByText(/Einheit · Stärke/)).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Kräfte' })).toBeInTheDocument();
+    const kopf = await seitenkopf();
+    await waitFor(() => expect(kopf.getByText('0/0/1//1')).toBeInTheDocument());
+    expect(kopf.getByText('1 Einheit · 1 Fahrzeug')).toBeInTheDocument();
   });
 
-  it('„Einheit" ist die eine Primäraktion und führt auf die Einheiten-Seite', async () => {
+  it('der Umschalter Tafel · Personen · Verlauf steht im Kopf; Personen führt zur Seite Personal', async () => {
+    setup();
+    const ansicht = await screen.findByRole('radiogroup', { name: 'Ansicht' });
+    expect(
+      within(ansicht)
+        .getAllByRole('radio')
+        .map((r) => r.textContent),
+    ).toEqual(['Tafel', 'Personen', 'Verlauf']);
+    fireEvent.click(within(ansicht).getByRole('radio', { name: 'Personen' }));
+    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/personal');
+  });
+
+  it('„Einheit bilden“ ist die eine Primäraktion und führt auf die Einheiten-Seite', async () => {
     setup();
     const kopf = await waitFor(() => {
       const k = document.querySelector('[data-lfh="seitenkopf-aktionen"]') as HTMLElement;
       expect(k).not.toBeNull();
       return k;
     });
-    const knopf = within(kopf).getByRole('button', { name: /Einheit/ });
+    const knopf = within(kopf).getByRole('button', { name: 'Einheit bilden' });
     expect(kopf.querySelectorAll('.ant-btn-primary')).toHaveLength(1);
     expect(knopf).toHaveClass('ant-btn-primary');
     // Kein erklärender Tooltip (LFH-1078); ein `title` nur als Sperrgrund.
     expect(knopf).not.toHaveAttribute('title');
     fireEvent.click(knopf);
     expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten');
-    // Der Abschnitt-Filter steht in der Werkzeugzeile, nicht im Kopf (D1).
-    expect(within(kopf).queryByRole('combobox', { name: 'Abschnitt filtern' })).toBeNull();
-    expect(
-      within(werkzeuge()).getByRole('combobox', { name: 'Abschnitt filtern' }),
-    ).toBeInTheDocument();
   });
 
-  it('ohne Schreibrecht KEIN „Einheit"-Knopf und keine Lagebericht-Übernahme', async () => {
+  it('ohne Schreibrecht kein „Einheit bilden“, kein „Personal disponieren“ und keine Lagebericht-Übernahme', async () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
@@ -515,6 +489,7 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
     await screen.findByRole('button', { name: /Drucken/i });
     expect(screen.queryByRole('button', { name: /^Einheit/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /In Lagebericht übernehmen/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Personal disponieren/i })).toBeNull();
   });
 });
 
@@ -568,143 +543,6 @@ describe('meldebildMeta', () => {
   });
 });
 
-describe('KraefteuebersichtPage — Kennzahlen (LLH-2241 D2)', () => {
-  it('Einheiten, Kräfte und Fahrzeuge mit Zahl und Notiz', async () => {
-    mitEinheit();
-    vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
-    setup();
-    const e = await kennzahl('Einheiten');
-    await waitFor(() => expect(wert(e)).toHaveTextContent(/^1$/));
-    // Der Zug fährt gebunden und hat keinen Auftrag.
-    expect(e).toHaveTextContent('0 frei · 1 ohne Auftrag');
-    const k = await kennzahl('Kräfte');
-    expect(wert(k)).toHaveTextContent(/^1$/);
-    expect(k).toHaveTextContent('0/0/1//1');
-    const f = await kennzahl('Fahrzeuge');
-    expect(wert(f)).toHaveTextContent(/^1$/);
-    expect(f).toHaveTextContent('1 gebunden');
-    expect(f.querySelector('[data-lfh="kennzahl-punkt"]')).toBeNull();
-  });
-
-  it('ein nicht einsatzbereites Fahrzeug trägt den Alarmpunkt und steht in der Notiz', async () => {
-    mitEinheit();
-    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([
-      { ...FAHRZEUG_F1, status_id: 106, status_kategorie: 'nicht_verfuegbar' },
-    ]);
-    setup();
-    const f = await kennzahl('Fahrzeuge');
-    await waitFor(() => expect(f).toHaveTextContent('1 nicht einsatzbereit'));
-    expect(f.querySelector('[data-lfh="kennzahl-punkt"]')).not.toBeNull();
-  });
-
-  describe('Ausweg der Teilzahlen (LLH-2431, „Ein Hinweis trägt seinen Ausweg“)', () => {
-    const ausfall = () =>
-      vi
-        .mocked(listeEinsatzFahrzeuge)
-        .mockResolvedValue([
-          { ...FAHRZEUG_F1, status_id: 106, status_kategorie: 'nicht_verfuegbar' },
-        ]);
-
-    it('„ohne Auftrag“ stellt die Sicht „Ohne Auftrag“', async () => {
-      mitEinheit();
-      setupMitSprung('');
-      const link = await screen.findByRole('link', {
-        name: /1 ohne Auftrag: ohne Auftrag zeigen$/,
-      });
-      expect(link).toHaveAttribute('href', '/einsaetze/1/kraefteuebersicht?sicht=ohne-auftrag');
-      fireEvent.click(link);
-      await waitFor(() =>
-        expect(screen.getByRole('radio', { name: 'Ohne Auftrag' })).toBeChecked(),
-      );
-    });
-
-    it('„nicht einsatzbereit“ führt auf die Fahrzeugliste mit dem Statusfilter', async () => {
-      mitEinheit();
-      ausfall();
-      setupMitSprung('');
-      const link = await screen.findByRole('link', { name: /nicht einsatzbereite zeigen$/ });
-      expect(link).toHaveAttribute(
-        'href',
-        fahrzeugePfad(1, { nur: { status: 'nicht_verfuegbar' } }),
-      );
-    });
-
-    it('unter einem Abschnittsfilter nehmen beide Sprünge ihn mit: dieselbe Menge wie die Zahl', async () => {
-      mitEinheit();
-      ausfall();
-      setupMitSprung(`?filter_abschnitt=${ABSCHNITT_A1.id}`);
-      expect(await screen.findByRole('link', { name: /ohne Auftrag zeigen$/ })).toHaveAttribute(
-        'href',
-        `/einsaetze/1/kraefteuebersicht?filter_abschnitt=${ABSCHNITT_A1.id}&sicht=ohne-auftrag`,
-      );
-      expect(
-        await screen.findByRole('link', { name: /nicht einsatzbereite zeigen$/ }),
-      ).toHaveAttribute(
-        'href',
-        fahrzeugePfad(1, { nur: { status: 'nicht_verfuegbar', abschnitt: 'Abschnitt Nord' } }),
-      );
-    });
-
-    it('der Abschnittsfilter zählt Unterabschnitte mit (LLH-2430), also nennt der Sprung auch sie', async () => {
-      // Die Fahrzeugliste filtert nach dem Namen des wirksamen Abschnitts; nur mit dem Namen des
-      // Oberabschnitts fehlte dort das Fahrzeug, das die Kennzahl hier mitzählt.
-      mitEinheit();
-      ausfall();
-      const unter = {
-        ...ABSCHNITT_A1,
-        id: 77,
-        name: 'UHS Nord',
-        ueber_abschnitt_id: ABSCHNITT_A1.id,
-      };
-      vi.mocked(listeAbschnitte).mockResolvedValue([ABSCHNITT_A1, unter]);
-      vi.mocked(listeEinheiten).mockResolvedValue([
-        {
-          ...EINHEIT_E10,
-          status: STATUS_S4,
-          abschnitt_id: unter.id,
-          abschnitt_name: unter.name,
-          fahrzeug_mitglieder: [{ ef_id: 30, funkrufname: 'FW 1/44-1', fahrzeugtyp: 'HLF 20' }],
-        },
-      ]);
-      setupMitSprung(`?filter_abschnitt=${ABSCHNITT_A1.id}`);
-      expect(
-        await screen.findByRole('link', {
-          name: /1 nicht einsatzbereit: nicht einsatzbereite zeigen$/,
-        }),
-      ).toHaveAttribute(
-        'href',
-        fahrzeugePfad(1, {
-          nur: { status: 'nicht_verfuegbar', abschnitt: ['Abschnitt Nord', 'UHS Nord'] },
-        }),
-      );
-    });
-  });
-
-  it('meldet einen gescheiterten Abruf als „Stand unbekannt", nicht als Null, mit Neuladen', async () => {
-    vi.mocked(listeEinsatzFahrzeuge).mockRejectedValue(new Error('kaputt'));
-    setup();
-    const f = await kennzahl('Fahrzeuge');
-    await waitFor(() => expect(f).toHaveTextContent(/Stand unbekannt/));
-    expect(wert(f)).not.toHaveTextContent(/\b0\b/);
-    expect(
-      within(document.querySelector<HTMLElement>('[data-lfh="kraefte-kennzahlen"]')!).getByRole(
-        'button',
-        { name: 'Erneut abrufen' },
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('folgt Abschnitt und Träger, nicht der Sicht: sie sagen, was es gibt', async () => {
-    mitBaum();
-    setup();
-    const e = await kennzahl('Einheiten');
-    await waitFor(() => expect(wert(e)).toHaveTextContent(/^2$/));
-    fireEvent.click(await screen.findByRole('radio', { name: 'Frei' }));
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Frei' })).toBeChecked());
-    expect(wert(await kennzahl('Einheiten'))).toHaveTextContent(/^2$/);
-  });
-});
-
 /** Eine Nachforderung, wie die Liste sie liefert; nur die Felder, die der Zulauf liest, zählen. */
 function nachforderung(teil: Partial<Nachforderung>): Nachforderung {
   return {
@@ -738,7 +576,7 @@ function nachforderung(teil: Partial<Nachforderung>): Nachforderung {
 describe('KraefteuebersichtPage — ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
   afterEach(() => setzeOnline(true));
 
-  it('Kaltstart ohne Netz: Liste „nicht abrufbar“ und Kennzahlen „Stand unbekannt“, keine Nullen', async () => {
+  it('Kaltstart ohne Netz: Tafel „nicht abrufbar“ und Fragen „Stand unbekannt“, keine Nullen', async () => {
     setzeOnline(false);
     // Einsatz und Freigaben kommen beim Kaltstart aus dem vorgehaltenen Lagebild, die Listen nicht.
     const client = neuerQueryClient();
@@ -750,392 +588,21 @@ describe('KraefteuebersichtPage — ohne Netz nicht geladen ist nicht leer (LLH-
       </Routes>,
       { route: '/einsaetze/1/kraefteuebersicht', client },
     );
-    expect(
-      await within(await warteAufListe()).findByText('Daten nicht abrufbar'),
-    ).toBeInTheDocument();
+    expect((await screen.findAllByText('Daten nicht abrufbar'))[0]).toBeInTheDocument();
     expect(screen.queryByText(/Keine Einheiten und keine Kräfte im Einsatz/)).toBeNull();
-    for (const titel of ['Einheiten', 'Kräfte', 'Fahrzeuge']) {
-      const k = await kennzahl(titel);
-      expect(k).toHaveTextContent(/Stand unbekannt/);
-      expect(wert(k)).not.toHaveTextContent(/\b0\b/);
+    for (const titel of ['Wer ist da', 'Wer ist frei', 'Ausfall']) {
+      const f = await frage(titel);
+      expect(f).toHaveTextContent(/Stand unbekannt/);
+      expect(fragenZahl(f)).not.toHaveTextContent(/\b0\b/);
     }
     expect(listeEinheiten).not.toHaveBeenCalled();
   });
 });
 
-describe('KraefteuebersichtPage — Zulauf aus Nachforderungen (LLH-1384)', () => {
-  /** Eintreffen in 90 Minuten: nicht überfällig, taktisch heute `hhmm`, sonst `ddhhmm` (LLH-1053). */
-  const eintreffen = () => wire(dayjs().add(90, 'minute'));
-
-  it('2× RTW zugesagt mit Eintreffen → „+2“ mit „2 RTW, Eintreffen …“, nicht in der Stärke', async () => {
-    mitEinheit();
-    vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
-    vi.mocked(listeNachforderungen).mockResolvedValue([
-      nachforderung({ eintreffen_erwartet_at: eintreffen() }),
-      nachforderung({ id: 2, art: 'KTW', status: 'eingetroffen', ist_offen: false }),
-    ]);
-    setup();
-    const k = await waitFor(() => {
-      const z = zulaufKennzahl();
-      expect(z).not.toBeNull();
-      return z!;
-    });
-    expect(wert(k)).toHaveTextContent(/^\+2$/);
-    expect(k).toHaveTextContent(/RTW, Eintreffen (\d{2})?\d{4}$/);
-    // Eingetroffenes zählt nicht zum Zulauf.
-    expect(k).not.toHaveTextContent('KTW');
-    // Der Zulauf rollt zum Block „Erwartet“ auf derselben Seite (LLH-2295 D5).
-    expect(k).toHaveAttribute('href', '/einsaetze/1/kraefteuebersicht?erwartet=1');
-    // Die Stärke bleibt die der Kräfte im Einsatz (D3).
-    expect(await kennzahl('Kräfte')).toHaveTextContent('0/0/1//1');
-  });
-
-  it('ohne Freigabe Nachforderungen: kein Abruf, keine Kennzahl (D7)', async () => {
-    mitEinheit();
-    vi.mocked(ladeModulFreigaben).mockResolvedValue(
-      freigabenFixture({ nachforderungen: { zugriff: false } }),
-    );
-    vi.mocked(listeNachforderungen).mockResolvedValue([
-      nachforderung({ eintreffen_erwartet_at: eintreffen() }),
-    ]);
-    setup();
-    await kennzahl('Einheiten');
-    await waitFor(() => expect(ladeModulFreigaben).toHaveBeenCalled());
-    expect(listeNachforderungen).not.toHaveBeenCalled();
-    expect(zulaufKennzahl()).toBeNull();
-  });
-
-  it('bei gesetztem Filter entfällt der Zulauf (D8)', async () => {
-    mitEinheit();
-    vi.mocked(listeNachforderungen).mockResolvedValue([
-      nachforderung({ eintreffen_erwartet_at: eintreffen() }),
-    ]);
-    setup();
-    await waitFor(() => expect(zulaufKennzahl()).not.toBeNull());
-    fireEvent.change(screen.getByPlaceholderText('Suche...'), { target: { value: 'xyz' } });
-    await waitFor(() => expect(zulaufKennzahl()).toBeNull());
-  });
-
-  it('ein gescheiterter Abruf (etwa 403) nimmt nur die Kennzahl, nicht die Zeile', async () => {
-    mitEinheit();
-    vi.mocked(listeNachforderungen).mockRejectedValue(new ApiError(403, 'verboten'));
-    setup();
-    await kennzahl('Einheiten');
-    await waitFor(() => expect(listeNachforderungen).toHaveBeenCalled());
-    expect(zulaufKennzahl()).toBeNull();
-  });
-});
-
-describe('KraefteuebersichtPage — Block „Erwartet“ (LLH-2295)', () => {
-  const block = () => document.querySelector<HTMLElement>('[data-lfh="kraefte-erwartet"]');
-
-  /** Was die Seite zählt und listet, sobald die Zeile der Einheit steht. */
-  async function stand() {
-    await warteAufZeile('eh-20');
-    const texte: Record<string, string> = {};
-    for (const titel of ['Einheiten', 'Kräfte', 'Fahrzeuge']) {
-      texte[titel] = wert(await kennzahl(titel))?.textContent ?? '';
-    }
-    return { texte, liste: liste()!.textContent };
-  }
-
-  it('zeigt Zugesagtes unter der Liste; Kennzahlen und Zeilen bleiben gleich (D1, D7)', async () => {
-    mitEinheit();
-    vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
-    vi.mocked(listeNachforderungen).mockResolvedValue([]);
-    const ohne = setup();
-    const vorher = await stand();
-    expect(block()).toBeNull();
-    ohne.unmount();
-
-    vi.mocked(listeNachforderungen).mockResolvedValue([
-      nachforderung({ zusage_rufnamen: ['83-1', '83-2'], status: 'unterwegs' }),
-    ]);
-    setup();
-    await waitFor(() => expect(block()).not.toBeNull());
-    expect(within(block()!).getByRole('list', { name: 'Erwartet' })).toHaveTextContent('2× RTW');
-    expect(await stand()).toEqual(vorher);
-  });
-
-  it('nur Angefordertes: kein Block, die Kachel führt weiter aufs Board (D5)', async () => {
-    mitEinheit();
-    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({ status: 'angefordert' })]);
-    setup();
-    const k = await waitFor(() => {
-      const z = zulaufKennzahl();
-      expect(z).not.toBeNull();
-      return z!;
-    });
-    expect(k).toHaveAttribute('href', '/einsaetze/1/nachforderungen');
-    expect(block()).toBeNull();
-  });
-
-  it('bei gesetztem Filter entfällt der Block wie der Zulauf', async () => {
-    mitEinheit();
-    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({})]);
-    setup();
-    await waitFor(() => expect(block()).not.toBeNull());
-    fireEvent.change(screen.getByPlaceholderText('Suche...'), { target: { value: 'xyz' } });
-    await waitFor(() => expect(block()).toBeNull());
-  });
-});
-
-describe('KraefteuebersichtPage — Braucht Aufmerksamkeit (LLH-2241 D3)', () => {
-  const paneel = () => document.querySelector<HTMLElement>('[data-lfh="kraefte-aufmerksamkeit"]');
-  const eintraege = () =>
-    [...(paneel()?.querySelectorAll<HTMLElement>('[data-lfh="aufmerksamkeit-eintrag"]') ?? [])].map(
-      (e) => [e.textContent, e.getAttribute('data-ton')],
-    );
-
-  it('nennt je Einheit und Grund einen Eintrag; ein Klick öffnet den Seitenblick am Mittel', async () => {
-    mitEinheit();
-    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([
-      { ...FAHRZEUG_F1, status_id: 106, status_kategorie: 'nicht_verfuegbar' },
-    ]);
-    setup();
-    await waitFor(() =>
-      expect(eintraege()).toEqual([
-        ['1. ZugHLF 20 1/44-1 nicht einsatzbereit', 'alarm'],
-        ['1. ZugKeine Rückmeldung', 'alarm'],
-      ]),
-    );
-    fireEvent.click(paneel()!.querySelector('[data-lfh="aufmerksamkeit-eintrag"]')!);
-    await warteAufSeitenblick();
-    expect(seitenblickTitel()).toBe('1. Zug');
-    await waitFor(() => expect(blickMittel('ef-30')).toHaveClass(HERVORGEHOBEN));
-  });
-
-  it('ohne Grund steht kein Paneel da — kein „alles in Ordnung“', async () => {
-    mitEinheit();
-    vi.mocked(holeRueckmeldungen).mockResolvedValue({
-      ...KEINE_RUECKMELDUNGEN,
-      einheiten: [rueckmeldungVon(20, 30)],
-    });
-    setup();
-    await waitFor(async () =>
-      expect(await kennzahl('Einheiten')).toHaveTextContent(/ohne Auftrag/),
-    );
-    await warteAufZeile('eh-20');
-    expect(paneel()).toBeNull();
-  });
-
-  it('eine überfällige Rückmeldung steht mit Dauer da', async () => {
-    mitEinheit();
-    vi.mocked(holeRueckmeldungen).mockResolvedValue({
-      ...KEINE_RUECKMELDUNGEN,
-      einheiten: [rueckmeldungVon(20, -1)],
-    });
-    setup();
-    await waitFor(() =>
-      expect(eintraege()).toEqual([['1. ZugRückmeldung überfällig, 1 min', 'alarm']]),
-    );
-  });
-
-  it('403 auf Meldungen: kein Rückmeldungseintrag, nirgends „Keine Rückmeldung"', async () => {
-    mitEinheit();
-    vi.mocked(holeRueckmeldungen).mockRejectedValue(new ApiError(403, 'verboten'));
-    setup();
-    await warteAufZeile('eh-20');
-    await waitFor(() => expect(holeRueckmeldungen).toHaveBeenCalled());
-    await waitFor(() =>
-      expect(listenZeile('eh-20')!.querySelector('[data-lfh="einheit-rueckmeldung"]')).toBeNull(),
-    );
-    expect(paneel()).toBeNull();
-    expect(screen.queryByText(/Keine Rückmeldung/)).toBeNull();
-  });
-
-  it('hält die Liste, wartet ein neuer Ausfall im Paneel (LLH-2246)', async () => {
-    mitEinheit();
-    const client = neuerQueryClient();
-    renderMitProviders(
-      <Routes>
-        <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteuebersichtPage />} />
-      </Routes>,
-      { route: '/einsaetze/1/kraefteuebersicht', client },
-    );
-    await waitFor(() => expect(eintraege()).toEqual([['1. ZugKeine Rückmeldung', 'alarm']]));
-    await warteAufZeile('eh-20');
-    const sicht = within(liste()!).getByRole('region');
-    fireEvent.pointerMove(sicht, { pointerType: 'mouse' });
-
-    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([
-      { ...FAHRZEUG_F1, status_id: 106, status_kategorie: 'nicht_verfuegbar' },
-    ]);
-    await act(() => client.invalidateQueries({ queryKey: einsatzKeys.fahrzeuge(1) }));
-    await waitFor(() => expect(paneel()).toHaveTextContent('2 · 1 neu'));
-    expect(eintraege(), 'der Ausfall wartet').toEqual([['1. ZugKeine Rückmeldung', 'alarm']]);
-
-    fireEvent.pointerLeave(sicht, { pointerType: 'mouse' });
-    await waitFor(() =>
-      expect(eintraege()).toEqual([
-        ['1. ZugHLF 20 1/44-1 nicht einsatzbereit', 'alarm'],
-        ['1. ZugKeine Rückmeldung', 'alarm'],
-      ]),
-    );
-    expect(paneel()).not.toHaveTextContent('neu');
-  });
-});
-
-describe('KraefteuebersichtPage — Einheitenliste (LLH-2241 D5)', () => {
-  it('eine Zeile je Einheit, Untereinheiten eingerückt; Mittel sind keine Zeilen', async () => {
-    mitBaum();
-    setup();
-    const zug = await warteAufZeile('eh-20');
-    const gruppe = await warteAufZeile('eh-21');
-    expect(zug.querySelector('[data-lfh="einheit-zelle"]')).toHaveAttribute('data-tiefe', '0');
-    expect(gruppe.querySelector('[data-lfh="einheit-zelle"]')).toHaveAttribute('data-tiefe', '1');
-    // Typ und Abschnitt unter dem Namen.
-    expect(zug).toHaveTextContent('Zug · Abschnitt Nord');
-    expect(listenZeile('ef-30')).toBeNull();
-    expect(listenZeile('ep-2')).toBeNull();
-    // Kein Baum: nichts klappt auf, nichts ist zu.
-    expect(liste()!.querySelector('[aria-expanded]')).toBeNull();
-  });
-
-  it('Lage, Fahrzeuge, Kräfte und Rückmeldung in Worten', async () => {
-    mitEinheit();
-    const z = await (setup(), warteAufZeile('eh-20'));
-    expect(z.querySelector('[data-lfh="lagewort"]')).toHaveTextContent('Am Einsatzort');
-    const chip = z.querySelector('[data-lfh="einheit-fahrzeuge"] [data-lfh="status"]');
-    expect(chip).toHaveTextContent('S4');
-    expect(chip).toHaveAttribute('title', 'FW 1/44-1: Am Einsatzort');
-    expect(z.querySelector('[data-lfh="einheit-kraefte"]')).toHaveTextContent('0');
-    await waitFor(() =>
-      expect(z.querySelector('[data-lfh="einheit-rueckmeldung"]')).toHaveTextContent(
-        'Keine Rückmeldung',
-      ),
-    );
-    // Der erste Hinweis steht unter der Lage, die Zeile trägt die Kante seiner Rolle.
-    expect(z.querySelector('[data-lfh="einheit-hinweis"]')).toHaveTextContent('Keine Rückmeldung');
-    expect(z).toHaveClass('kraefte-kante-alarm');
-  });
-
-  it('zeigt den jüngsten offenen Auftrag der Einheit als Deeplink', async () => {
-    mitEinheit();
-    vi.mocked(listeOffeneAuftraege).mockResolvedValue([AUFTRAG_A3]);
-    setup();
-    const link = await within(await warteAufZeile('eh-20')).findByRole('link', {
-      name: /Deichsicherung/,
-    });
-    expect(link).toHaveTextContent('Nr. 3 Deichsicherung km 3,8 – 4,6');
-    expect(link).toHaveAttribute('href', '/einsaetze/1/auftraege?auftrag=3');
-  });
-
-  it('ein gescheiterter Auftragsabruf nimmt nicht die Liste, die Zelle sagt es', async () => {
-    mitEinheit();
-    vi.mocked(listeOffeneAuftraege).mockRejectedValue(new Error('kaputt'));
-    setup();
-    const z = await warteAufZeile('eh-20');
-    await waitFor(() => expect(z).toHaveTextContent('Aufträge nicht abrufbar'));
-  });
-
-  it('eine Rolle ohne Auftragsrecht (403) sieht die Sperre, nicht die Störung', async () => {
-    mitEinheit();
-    vi.mocked(listeOffeneAuftraege).mockRejectedValue(new ApiError(403, 'verboten'));
-    setup();
-    const z = await warteAufZeile('eh-20');
-    await waitFor(() => expect(z).toHaveTextContent('Modul Aufträge gesperrt'));
-    expect(z).not.toHaveTextContent('Aufträge nicht abrufbar');
-  });
-
-  // ── Rückmeldung (LFH-610) ──
-  const rueck = (schluessel: string) =>
-    listenZeile(schluessel)?.querySelector<HTMLElement>('[data-lfh="einheit-rueckmeldung"]') ??
-    null;
-
-  it('in der Frist: „vor n min“ neutral, keine Kante', async () => {
-    mitEinheit();
-    vi.mocked(holeRueckmeldungen).mockResolvedValue({
-      ...KEINE_RUECKMELDUNGEN,
-      einheiten: [rueckmeldungVon(20, 30)],
-    });
-    setup();
-    await waitFor(() => expect(rueck('eh-20')).toHaveAttribute('data-zustand', 'aktuell'));
-    expect(rueck('eh-20')!.textContent).toMatch(/^vor \d+ min$/);
-    expect(listenZeile('eh-20')).not.toHaveClass('kraefte-kante-alarm');
-  });
-
-  it('überfällig: „überfällig n min“ in alarm, Kante', async () => {
-    mitEinheit();
-    vi.mocked(holeRueckmeldungen).mockResolvedValue({
-      ...KEINE_RUECKMELDUNGEN,
-      einheiten: [rueckmeldungVon(20, -1)],
-    });
-    setup();
-    await waitFor(() => expect(rueck('eh-20')).toHaveAttribute('data-zustand', 'ueberfaellig'));
-    expect(rueck('eh-20')!.textContent).toMatch(/^überfällig \d+ min$/);
-    expect(listenZeile('eh-20')).toHaveClass('kraefte-kante-alarm');
-  });
-
-  it('ein gescheiterter Abruf sagt „nicht abrufbar", nicht „Keine Rückmeldung"', async () => {
-    mitEinheit();
-    vi.mocked(holeRueckmeldungen).mockRejectedValue(new Error('kaputt'));
-    setup();
-    const z = await warteAufZeile('eh-20');
-    await waitFor(() => expect(z).toHaveTextContent('nicht abrufbar'));
-    expect(screen.queryByText(/Keine Rückmeldung/)).toBeNull();
-    expect(z).not.toHaveClass('kraefte-kante-alarm');
-  });
-
-  it('solange die Rückmeldungen laden, steht nirgends „Keine Rückmeldung"', async () => {
-    mitEinheit();
-    vi.mocked(holeRueckmeldungen).mockReturnValue(new Promise(() => {}));
-    setup();
-    const z = await warteAufZeile('eh-20');
-    expect(z.querySelector('[data-lfh="einheit-rueckmeldung"]')).toBeNull();
-    expect(screen.queryByText(/Keine Rückmeldung/)).toBeNull();
-    expect(z).not.toHaveClass('kraefte-kante-alarm');
-  });
-
-  it('„Ohne Einheit" trägt keine Rückmeldung und keine Kante — keine Kraft verschwindet', async () => {
-    vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
-    setup();
-    const z = await warteAufZeile('eh-ohne');
-    await waitFor(() => expect(holeRueckmeldungen).toHaveBeenCalled());
-    expect(z).toHaveTextContent('Ohne Einheit');
-    expect(z.querySelector('[data-lfh="einheit-rueckmeldung"]')).toBeNull();
-    expect(z).not.toHaveClass('kraefte-kante-alarm');
-    // Die Person steht im Seitenblick.
-    await oeffneZeile('eh-ohne');
-    await waitFor(() => expect(blickMittel('ep-1')).not.toBeNull());
-  });
-
-  it('Leerzustand mit Aktion', async () => {
-    setup();
-    expect(
-      await within(await warteAufListe()).findByRole('link', { name: 'Einheit bilden' }),
-    ).toHaveAttribute('href', '/einsaetze/1/einheiten');
-  });
-
-  it('bei 390 px Karten mit „Ansehen“, das den Seitenblick öffnet', async () => {
-    setzeViewportBreite(390);
-    mitEinheit();
-    setup();
-    const ansehen = await within(await warteAufListe()).findByRole('button', {
-      name: '1. Zug ansehen',
-    });
-    fireEvent.click(ansehen);
-    await warteAufSeitenblick();
-    expect(seitenblickTitel()).toBe('1. Zug');
-  });
-
-  it('die Kante liegt als Regel an der ersten Zelle und an der Karte und liest die Rolle', () => {
-    const hier = dirname(fileURLToPath(import.meta.url));
-    const css = readFileSync(join(hier, 'kraefteuebersichtPrint.css'), 'utf-8');
-    const schirm = css.slice(0, css.indexOf('@media print'));
-    expect(schirm).toMatch(
-      /tr\.kraefte-kante-alarm\s*>\s*td:first-child,[^{]*\.kraefte-kante-alarm\s*\{[^}]*box-shadow:\s*inset 3px 0 0 var\(--lfh-alarm\)/,
-    );
-    expect(schirm).toMatch(
-      /tr\.kraefte-kante-achtung\s*>\s*td:first-child,[^{]*\.kraefte-kante-achtung\s*\{[^}]*box-shadow:\s*inset 3px 0 0 var\(--lfh-achtung\)/,
-    );
-  });
-});
-
 /**
- * Tastaturweg zum Seitenblick (LLH-2249): der Zeilenklick der `Datensicht` ist nur Komfort für Maus
- * und Tippen. Das Tastaturziel der Zeile ist der Einheitenname, ein Knopf zum Seitenblick (wie in
- * der Abschnittssicht); nach Einheiten führt „In Einheiten öffnen“ im Seitenblick.
+ * Tastaturweg zum Seitenblick (LLH-2249): der Klick in die Karte ist nur Komfort für Maus und
+ * Tippen. Das Tastaturziel der Karte ist der Einheitenname, ein Knopf zum Seitenblick; nach
+ * Einheiten führt „In Einheiten öffnen“ im Seitenblick.
  */
 describe('KraefteuebersichtPage — Seitenblick per Tastatur (LLH-2249)', () => {
   it('der Einheitenname ist fokussierbar und öffnet mit Enter den Seitenblick', async () => {
@@ -1163,13 +630,12 @@ describe('KraefteuebersichtPage — Seitenblick per Tastatur (LLH-2249)', () => 
     expect(seitenblickTitel()).toBe('1. Zug');
   });
 
-  it('„Ohne Einheit“ hat denselben Weg, obwohl es keine Einheit zum Springen gibt', async () => {
+  it('eine nicht eingeteilte Person hat denselben Weg in „Ohne Einheit“', async () => {
     const user = userEvent.setup();
     vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
     setup();
-    const name = within(await warteAufZeile('eh-ohne')).getByRole('button', {
-      name: 'Ohne Einheit',
-    });
+    const name = await screen.findByRole('button', { name: /^P1/ });
+    expect(name).toHaveAttribute('data-lfh', 'tafel-person-frei');
     act(() => name.focus());
     await user.keyboard('{Enter}');
     await warteAufSeitenblick();
@@ -1190,12 +656,12 @@ describe('KraefteuebersichtPage — Seitenblick per Tastatur (LLH-2249)', () => 
 });
 
 describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
-  it('ein Klick in die Zeile öffnet die Einheit mit Fahrzeugen, Besatzung und Untereinheiten', async () => {
+  it('ein Klick in die Karte öffnet die Einheit mit Fahrzeugen, Besatzung und Untereinheiten', async () => {
     mitBaum();
     setup();
     const sb = await oeffneZeile('eh-20');
     expect(seitenblickTitel()).toBe('1. Zug');
-    expect(listenZeile('eh-20')).toHaveClass(HERVORGEHOBEN);
+    expect(listenZeile('eh-20')).toHaveAttribute('data-gewaehlt', 'true');
     expect(blickMittel('ef-30')).toHaveTextContent('FW 1/44-1');
     expect(blickMittel('ep-2')).toHaveTextContent('Meier');
     // Die Person der Gruppe gehört der Gruppe, nicht dem Zug.
@@ -1203,43 +669,7 @@ describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
     fireEvent.click(within(sb).getByRole('button', { name: '1. Gruppe' }));
     await waitFor(() => expect(seitenblickTitel()).toBe('1. Gruppe'));
     await waitFor(() => expect(blickMittel('ep-3')).toHaveTextContent('Schulz'));
-    expect(listenZeile('eh-21')).toHaveClass(HERVORGEHOBEN);
-  });
-
-  it('die Suche hebt im Seitenblick das getroffene Mittel hervor', async () => {
-    mitBaum();
-    setup();
-    await warteAufZeile('eh-21');
-    fireEvent.change(screen.getByPlaceholderText('Suche...'), { target: { value: 'schulz' } });
-    await within(werkzeuge()).findByText('Suche: „schulz"');
-    await oeffneZeile('eh-21');
-    await waitFor(() => expect(blickMittel('ep-3')).toHaveClass(HERVORGEHOBEN));
-  });
-
-  it('die Suche zeigt nur Einheiten mit Treffer, die Obereinheit als Rahmen (D4)', async () => {
-    mitBaum();
-    setup();
-    await warteAufZeile('eh-21');
-    const suche = screen.getByPlaceholderText('Suche...');
-    fireEvent.change(suche, { target: { value: 'meier' } });
-    await waitFor(() => expect(listenZeile('eh-21')).toBeNull());
-    expect(listenZeile('eh-20')).not.toBeNull();
-    fireEvent.change(suche, { target: { value: 'schulz' } });
-    await warteAufZeile('eh-21');
-    expect(listenZeile('eh-20')).not.toBeNull();
-    // Die getroffene Einheit zeigt ihre ganzen Fahrzeuge, nicht nur den Treffer.
-    expect(listenZeile('eh-20')!.querySelector('[data-lfh="einheit-fahrzeuge"]')).not.toBeNull();
-  });
-
-  it('der Seitenblick zeigt die ganze Einheit, auch wenn die Suche nur einen Teil trifft', async () => {
-    mitBaum();
-    setup();
-    await warteAufZeile('eh-20');
-    fireEvent.change(screen.getByPlaceholderText('Suche...'), { target: { value: 'FW 1/44' } });
-    await within(werkzeuge()).findByText('Suche: „FW 1/44"');
-    await oeffneZeile('eh-20');
-    await waitFor(() => expect(blickMittel('ef-30')).toHaveClass(HERVORGEHOBEN));
-    expect(blickMittel('ep-2')).toHaveTextContent('Meier');
+    expect(listenZeile('eh-21')).toHaveAttribute('data-gewaehlt', 'true');
   });
 
   describe('Handstatus einer Einheit ohne Fahrzeug (LFH-609, LFH-1077)', () => {
@@ -1540,159 +970,7 @@ describe('KraefteuebersichtPage — „Besatzung nicht erfasst“ im Seitenblick
   });
 });
 
-describe('KraefteuebersichtPage — Sichten (LLH-2241 D4)', () => {
-  /** Zug 20 mit Auftrag und Rückmeldung in der Frist; Gruppe 21 ohne beides. */
-  function mitSichten() {
-    mitBaum();
-    vi.mocked(listeOffeneAuftraege).mockResolvedValue([AUFTRAG_A3]);
-    vi.mocked(holeRueckmeldungen).mockResolvedValue({
-      ...KEINE_RUECKMELDUNGEN,
-      einheiten: [rueckmeldungVon(20, 30)],
-    });
-  }
-  const zahl = (name: string) =>
-    screen.getByRole('radio', { name }).querySelector('[data-lfh="segment-zahl"]')?.textContent ??
-    null;
-
-  it('die Segmente zählen im gewählten Ausschnitt', async () => {
-    mitSichten();
-    setup();
-    await waitFor(() => expect(zahl('Aufmerksamkeit')).toBe('1'));
-    expect(zahl('Alle')).toBe('2');
-    expect(zahl('Ohne Auftrag')).toBe('1');
-    expect(screen.getByRole('radio', { name: 'Alle' })).toBeChecked();
-  });
-
-  it('„Aufmerksamkeit“ zeigt die Gruppe, steht in der Adresse und im Druckkopf', async () => {
-    mitSichten();
-    renderMitProviders(
-      <>
-        <Routes>
-          <Route path="/einsaetze/:id/kraefteuebersicht" element={<KraefteuebersichtPage />} />
-        </Routes>
-        <Ort />
-      </>,
-      { route: '/einsaetze/1/kraefteuebersicht' },
-    );
-    await waitFor(() => expect(zahl('Aufmerksamkeit')).toBe('1'));
-    fireEvent.click(screen.getByRole('radio', { name: 'Aufmerksamkeit' }));
-    await waitFor(() =>
-      expect(screen.getByTestId('ort')).toHaveTextContent('?sicht=aufmerksamkeit'),
-    );
-    await warteAufZeile('eh-21');
-    const kopf = document.querySelector<HTMLElement>('[data-lfh="druckkopf"]')!;
-    expect(await within(kopf).findByText('Auswahl')).toBeInTheDocument();
-    expect(within(kopf).getByText('Aufmerksamkeit')).toBeInTheDocument();
-    expect(within(kopf).getByText(/^1 von 2 Einheiten/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
-    await waitFor(() =>
-      expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/kraefteuebersicht$/),
-    );
-  });
-
-  it('ohne Freigabe der Aufträge ist „Ohne Auftrag“ gesperrt und nennt den Grund', async () => {
-    mitBaum();
-    vi.mocked(ladeModulFreigaben).mockResolvedValue(
-      freigabenFixture({ auftraege: { zugriff: false } }),
-    );
-    setup();
-    await warteAufZeile('eh-21');
-    const seg = screen.getByRole('radio', { name: 'Ohne Auftrag' });
-    await waitFor(() => expect(seg).toHaveAttribute('aria-disabled', 'true'));
-    expect(seg).toHaveAccessibleDescription('Aufträge nicht freigegeben');
-    // Ohne lesbare Quelle keine Zahl, keine erfundene 0.
-    expect(zahl('Ohne Auftrag')).toBeNull();
-    expect(await kennzahl('Einheiten')).not.toHaveTextContent('ohne Auftrag');
-  });
-
-  it('ohne lesbare Meldungen ist „Aufmerksamkeit“ gesperrt und nennt den Grund', async () => {
-    mitBaum();
-    vi.mocked(holeRueckmeldungen).mockRejectedValue(new ApiError(403, 'verboten'));
-    setup();
-    await warteAufZeile('eh-21');
-    const seg = screen.getByRole('radio', { name: 'Aufmerksamkeit' });
-    await waitFor(() => expect(seg).toHaveAttribute('aria-disabled', 'true'));
-    expect(seg).toHaveAccessibleDescription('Meldungen nicht freigegeben');
-    expect(zahl('Aufmerksamkeit')).toBeNull();
-  });
-
-  it('„alle n zeigen“ im Paneel stellt die Sicht auf „Aufmerksamkeit“', async () => {
-    const einheiten = Array.from({ length: 7 }, (_, i) => ({
-      ...EINHEIT_E10,
-      id: 100 + i,
-      name: `Trupp ${i + 1}`,
-      sortier: i,
-    }));
-    vi.mocked(listeEinheiten).mockResolvedValue(einheiten);
-    setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'alle 7 zeigen' }));
-    await waitFor(() =>
-      expect(screen.getByRole('radio', { name: 'Aufmerksamkeit' })).toBeChecked(),
-    );
-  });
-});
-
-describe('KraefteuebersichtPage — Sicht nach Abschnitten (LLH-2241 D8)', () => {
-  afterEach(() => localStorage.removeItem('lfh:kraefte:darstellung'));
-  const abschnitte = () => document.querySelector<HTMLElement>('[data-lfh="kraefte-abschnitte"]');
-
-  it('„Abschnitte“ zeigt je Abschnitt ein Paneel mit Karten, die Wahl bleibt am Gerät', async () => {
-    mitBaum();
-    const { unmount } = setup();
-    await warteAufZeile('eh-21');
-    fireEvent.click(screen.getByRole('radio', { name: 'Abschnitte' }));
-    const nord = await screen.findByRole('region', { name: 'Abschnitt Nord' });
-    expect(liste()).toBeNull();
-    expect(abschnitte()).toContainElement(nord);
-    // Die Gruppe erbt den Abschnitt ihres Zugs und steht dort als eigene Karte „unter“ ihm.
-    expect(within(nord).getByText('Gruppe · unter 1. Zug')).toBeInTheDocument();
-    expect(nord).toHaveTextContent(/2 Einheiten · \d+ Kräfte · 1 Fahrzeug/);
-    unmount();
-    setup();
-    expect(await screen.findByRole('region', { name: 'Abschnitt Nord' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Abschnitte' })).toBeChecked();
-  });
-
-  it('Suche und Sicht wirken gleich; ein Klick auf die Karte öffnet den Seitenblick', async () => {
-    mitBaum();
-    localStorage.setItem('lfh:kraefte:darstellung', 'abschnitte');
-    setup();
-    const nord = await screen.findByRole('region', { name: 'Abschnitt Nord' });
-    fireEvent.change(screen.getByPlaceholderText('Suche...'), { target: { value: 'meier' } });
-    await waitFor(() => expect(nord.querySelector('[data-key="eh-21"]')).toBeNull());
-    expect(nord.querySelector('[data-key="eh-20"]')).not.toBeNull();
-    fireEvent.click(within(nord).getByRole('button', { name: EINHEIT_E10.name }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Meier');
-  });
-});
-
-describe('KraefteuebersichtPage — Werkzeugzeile', () => {
-  it('Suche und Abschnitt tragen deutsche zugängliche Namen; ein Träger allein braucht keinen Filter', async () => {
-    mitEinheit();
-    setup();
-    await warteAufZeile('eh-20');
-    const w = within(werkzeuge());
-    expect(
-      w.getByRole('textbox', { name: 'Einheiten und Kräfte durchsuchen' }),
-    ).toBeInTheDocument();
-    expect(w.getByRole('combobox', { name: 'Abschnitt filtern' })).toBeInTheDocument();
-    expect(w.getByRole('radiogroup', { name: 'Einheiten zeigen' })).toBeInTheDocument();
-    expect(w.queryByRole('combobox', { name: 'Nach Trägerorganisation filtern' })).toBeNull();
-  });
-
-  it('mit zwei Trägern steht ihr Filter da', async () => {
-    mitEinheit();
-    vi.mocked(listeEinsatzPersonal).mockResolvedValue([
-      { ...PERSON_P1, traegerorganisation: 'DRK' },
-      { ...PERSON_P1, id: 2, traegerorganisation: 'THW' },
-    ]);
-    setup();
-    await warteAufZeile('eh-20');
-    expect(
-      await within(werkzeuge()).findByRole('combobox', { name: 'Nach Trägerorganisation filtern' }),
-    ).toBeInTheDocument();
-  });
-
+describe('KraefteuebersichtPage — Lagebericht und Entlassene', () => {
   it('übernimmt das Meldebild in EINEM Aufruf mit Startinhalt, ohne nachgeschobenen PATCH', async () => {
     vi.mocked(legeLageberichtAn).mockClear();
     vi.mocked(aktualisiereLagebericht).mockClear();
@@ -1841,9 +1119,7 @@ describe('KraefteuebersichtPage — Druck (LLH-2241 D9)', () => {
     const kopf = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
     fireEvent.click(within(kopf).getByRole('button', { name: /Drucken/i }));
     await waitFor(() => expect(drucke).toHaveBeenCalledTimes(1));
-    expect(within(werkzeuge()).queryByRole('button', { name: /Drucken/i })).toBeNull();
-    expect(werkzeuge()).toHaveClass('kraefte-no-print');
-    expect(liste()).toHaveClass('kraefte-no-print');
+    expect(liste()!.closest('.kraefte-no-print')).not.toBeNull();
   });
 
   it('der Druck neutralisiert Bildlaufcontainer, Sticky-Kopf, fixierte Spalte und Werkzeugzeile', () => {
@@ -1862,12 +1138,12 @@ describe('KraefteuebersichtPage — Druck (LLH-2241 D9)', () => {
     expect(druckblock).toMatch(/overflow:\s*visible\s*!important/);
   });
 
-  it('trägt den gemeinsamen Druckkopf: „Kräfteübersicht", Einsatz, Stand als DTG, Umfang und druckende Person', async () => {
+  it('trägt den gemeinsamen Druckkopf: „Kräfte“, Einsatz, Stand als DTG, Umfang und druckende Person', async () => {
     mitEinheit();
     setup();
     const kopf = await druckkopf();
     expect(within(kopf).getByRole('heading', { level: 1, hidden: true })).toHaveTextContent(
-      'Kräfteübersicht',
+      'Kräfte',
     );
     expect(within(kopf).getByText('Testeinsatz')).toBeInTheDocument();
     const stand = within(kopf).getByText('Stand').nextElementSibling as HTMLElement;
@@ -1875,16 +1151,6 @@ describe('KraefteuebersichtPage — Druck (LLH-2241 D9)', () => {
     expect(within(kopf).getByText('Gedruckt von')).toBeInTheDocument();
     expect(await within(kopf).findByText(/Einheit · Stärke/)).toBeInTheDocument();
     expect(kopf).toHaveClass('druckkopf--nur-druck');
-  });
-
-  it('nennt die Auswahl im Druckkopf, sobald gefiltert wird — und sonst nicht', async () => {
-    mitEinheit();
-    setup();
-    const kopf = await druckkopf();
-    expect(within(kopf).queryByText('Auswahl')).toBeNull();
-    await waehleAbschnitt('Abschnitt Nord');
-    expect(await within(kopf).findByText('Auswahl')).toBeInTheDocument();
-    expect(within(kopf).getByText('Abschnitt: Abschnitt Nord')).toBeInTheDocument();
   });
 
   it('trägt genau eine Druckwurzel, und Druckkopf und Meldeblatt liegen darin (LFH-71)', async () => {
@@ -1900,35 +1166,8 @@ describe('KraefteuebersichtPage — Druck (LLH-2241 D9)', () => {
   });
 });
 
-describe('KraefteuebersichtPage — Filterwahrheit', () => {
-  it('der Druckkopf nennt mit Filter den Ausschnitt und die ungefilterte Stärke als Bezugswert', async () => {
-    mitEinheit();
-    vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]); // 0/0/1//1, ohne Einheit
-    setup();
-    const kopf = await druckkopf();
-    expect(await within(kopf).findByText('1 Einheit · Stärke 0/0/1//1')).toBeInTheDocument();
-    await waehleAbschnitt('Abschnitt Nord');
-    expect(
-      await within(kopf).findByText('1 von 1 Einheit · Stärke 0/0/0//0 von 0/0/1//1'),
-    ).toBeInTheDocument();
-    // Die Kennzahlen folgen dem Abschnitt: P1 steht in keinem.
-    await waitFor(async () => expect(wert(await kennzahl('Kräfte'))).toHaveTextContent(/^0$/));
-  });
-
-  it('zeigt den gesetzten Filter als schließbare Marke, die genau ihn zurücknimmt', async () => {
-    mitEinheit();
-    setup();
-    await warteAufZeile('eh-20');
-    await waehleAbschnitt('Abschnitt Nord');
-    const marke = await within(werkzeuge()).findByText('Abschnitt: Abschnitt Nord');
-    fireEvent.click(marke.closest('[data-lfh="status"], [data-marke]')!.querySelector('button')!);
-    await waitFor(() => expect(screen.queryByText('Abschnitt: Abschnitt Nord')).toBeNull());
-    expect(screen.queryByRole('button', { name: 'Filter zurücksetzen' })).toBeNull();
-  });
-});
-
 describe('KraefteuebersichtPage — Rückmeldung am Hinweis erfassen (LLH-2274)', () => {
-  it('„Keine Rückmeldung“ in der Liste öffnet die vorbelegte Erfassung', async () => {
+  it('„Keine Rückmeldung“ auf der Karte öffnet die vorbelegte Erfassung', async () => {
     mitEinheit();
     setup();
     const z = await warteAufZeile('eh-20');
@@ -1951,7 +1190,7 @@ describe('KraefteuebersichtPage — Rückmeldung am Hinweis erfassen (LLH-2274)'
     expect(await screen.findByRole('dialog', { name: 'Rückmeldung 1. Zug' })).toBeInTheDocument();
   });
 
-  it('abgeschlossen: gesperrt mit Grund, die Liste bleibt Text', async () => {
+  it('abgeschlossen: gesperrt mit Grund, die Karte bleibt Text', async () => {
     mitEinheit();
     vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, status: 'abgeschlossen' });
     setup();
@@ -2153,15 +1392,16 @@ describe('KraefteuebersichtPage — Stand der Übernahme in der Anzeigezone (LFH
  * Grund, Leeraktion entfällt; frei → wie bisher (die Gegenproben stehen oben).
  */
 describe('KraefteuebersichtPage Sprungziele (LFH-888)', () => {
-  it('gesperrte Einheiten: Kopfknopf „Einheit" gesperrt mit Grund, keine Leeraktion', async () => {
+  it('gesperrte Einheiten: Kopfknopf „Einheit bilden“ gesperrt mit Grund, keine Leeraktion', async () => {
     vi.mocked(ladeModulFreigaben).mockResolvedValue(
       freigabenFixture({ einheiten: { zugriff: false } }),
     );
     setup();
-    const knopf = await screen.findByRole('button', { name: /^Einheit$/ });
+    const knopf = await screen.findByRole('button', { name: 'Einheit bilden' });
     await waitFor(() => expect(knopf).toBeDisabled());
     expect(knopf).toHaveAttribute('title', 'Keine Berechtigung');
     expect(screen.queryByRole('link', { name: 'Einheit bilden' })).toBeNull();
+    expect((await screen.findAllByText('Modul Einheiten gesperrt'))[0]).toBeInTheDocument();
     // Ohne Freigabe ist der Bestand unbekannt, kein leerer Einsatz (LLH-1462).
     expect(screen.queryByText(/Keine Einheiten und keine Kräfte im Einsatz/)).toBeNull();
   });
@@ -2178,11 +1418,6 @@ describe('KraefteuebersichtPage Sprungziele (LFH-888)', () => {
       await within(kopf).findByRole('button', { name: /In Lagebericht übernehmen/ }),
     ).toBeInTheDocument();
     expect(within(kopf).getByRole('button', { name: /^Drucken/ })).toBeInTheDocument();
-    const werkzeuge = document.querySelector<HTMLElement>('[data-lfh="meldebild-werkzeuge"]')!;
-    expect(
-      within(werkzeuge).queryByRole('button', { name: /In Lagebericht übernehmen/ }),
-    ).toBeNull();
-    expect(within(werkzeuge).queryByRole('button', { name: /^Drucken/ })).toBeNull();
   });
 
   it('gesperrte Lageberichte: „In Lagebericht übernehmen" gesperrt mit Grund', async () => {
@@ -2197,7 +1432,8 @@ describe('KraefteuebersichtPage Sprungziele (LFH-888)', () => {
     });
     await waitFor(() => expect(knopf).toBeDisabled());
     // Gegenprobe im selben Bild: der Einheiten-Knopf bleibt frei.
-    expect(screen.getByRole('button', { name: /^Einheit$/ })).toBeEnabled();
+    const kopf = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
+    expect(within(kopf).getByRole('button', { name: 'Einheit bilden' })).toBeEnabled();
   });
 });
 
@@ -2221,13 +1457,13 @@ function setupMitSprung(suche: string, client = neuerQueryClient()) {
 }
 
 describe('KraefteuebersichtPage — Sprung auf eine Einheit (LLH-1049)', () => {
-  it('öffnet den Seitenblick der Einheit, markiert die Zeile und räumt den Parameter', async () => {
+  it('öffnet den Seitenblick der Einheit, markiert die Karte und räumt den Parameter', async () => {
     mitBaum();
     setupMitSprung('?einheit=20');
     await warteAufSeitenblick();
     expect(seitenblickTitel()).toBe('1. Zug');
-    await waitFor(() => expect(listenZeile('eh-20')).toHaveClass(HERVORGEHOBEN));
-    expect(listenZeile('eh-21')).not.toHaveClass(HERVORGEHOBEN);
+    await waitFor(() => expect(listenZeile('eh-20')).toHaveAttribute('data-gewaehlt', 'true'));
+    expect(listenZeile('eh-21')).not.toHaveAttribute('data-gewaehlt');
     await waitFor(() =>
       expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/kraefteuebersicht$/),
     );
@@ -2241,15 +1477,6 @@ describe('KraefteuebersichtPage — Sprung auf eine Einheit (LLH-1049)', () => {
     await waitFor(() => expect(blickMittel('ep-3')).toHaveTextContent('Schulz'));
   });
 
-  it('auch eine Einheit, die die Sicht gerade ausblendet', async () => {
-    mitEinheit();
-    vi.mocked(listeOffeneAuftraege).mockResolvedValue([AUFTRAG_A3]);
-    setupMitSprung('?sicht=ohne-auftrag&einheit=20');
-    await warteAufSeitenblick();
-    expect(seitenblickTitel()).toBe('1. Zug');
-    expect(screen.getByRole('radio', { name: 'Ohne Auftrag' })).toBeChecked();
-  });
-
   it('eine unbekannte Einheit öffnet nichts und zeigt den Hinweis', async () => {
     mitBaum();
     setupMitSprung('?einheit=99');
@@ -2258,7 +1485,7 @@ describe('KraefteuebersichtPage — Sprung auf eine Einheit (LLH-1049)', () => {
     );
     await warteAufZeile('eh-21');
     expect(seitenblick()).toBeNull();
-    expect(liste()!.querySelector(`.${HERVORGEHOBEN}`)).toBeNull();
+    expect(liste()!.querySelector('[data-gewaehlt]')).toBeNull();
     // Spec `seiten-zustaende`, „Deeplink auf ein Objekt, das es nicht gibt“ (LLH-1827).
     expect(screen.getByText('Einheit #99 gibt es nicht (mehr)')).toBeInTheDocument();
   });
@@ -2299,23 +1526,22 @@ describe('KraefteuebersichtPage — gesperrte Nachbarmodule (LLH-1462)', () => {
       .mockResolvedValue(freigabenFixture({ [key]: { zugriff: false } }));
   const sperrText = () => document.querySelector('[data-lfh="meldebild-sperre"]');
 
-  it('Personal gesperrt: kein Abruf, die Kennzahl nennt das Modul, die Stärke ist unbekannt', async () => {
+  it('Personal gesperrt: kein Abruf, Stärke und Namen unbekannt, die Fragen zählen Einheiten', async () => {
     mitEinheit();
     sperre('personal');
     vi.mocked(listeEinsatzPersonal).mockClear();
     vi.mocked(listEntlassenesPersonal).mockClear();
     setup();
-    const k = await kennzahl('Kräfte');
-    await waitFor(() => expect(k).toHaveTextContent('Modul Personal gesperrt'));
-    expect(wert(k)).toHaveTextContent('—');
-    // Die Einheiten zählen weiter, nichts heißt „nicht abrufbar“.
-    await waitFor(async () => expect(wert(await kennzahl('Einheiten'))).toHaveTextContent(/^1$/));
+    const z = await warteAufZeile('eh-20');
+    expect(z.querySelector('[data-lfh="tafel-staerke"]')).toHaveTextContent('—');
+    const da = await frage('Wer ist da');
+    await waitFor(() => expect(da).toHaveTextContent('1 Einheit'));
     expect(screen.queryByText(/Stand unbekannt/)).toBeNull();
     expect(await within(await druckkopf()).findByText('1 Einheit · Stärke —')).toBeInTheDocument();
-    expect(listenZeile('eh-20')!.querySelector('[data-lfh="einheit-kraefte"]')).toBeNull();
     expect(sperrText()).toHaveTextContent('Modul Personal gesperrt');
     // Ein Bericht ohne Personal meldete eine falsche Stärke.
     expect(screen.getByRole('button', { name: /In Lagebericht übernehmen/i })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Personal disponieren/i })).toBeNull();
     expect(listeEinsatzPersonal).not.toHaveBeenCalled();
     expect(listEntlassenesPersonal).not.toHaveBeenCalled();
   });
@@ -2325,35 +1551,34 @@ describe('KraefteuebersichtPage — gesperrte Nachbarmodule (LLH-1462)', () => {
     vi.mocked(listeEinsatzPersonal).mockReturnValue(new Promise(() => {}));
     setup();
     const z = await warteAufZeile('eh-20');
-    expect(z.querySelector('[data-lfh="einheit-kraefte"]')).toBeNull();
+    expect(z.querySelector('[data-lfh="tafel-staerke"]')).toHaveTextContent('—');
     expect(z).not.toHaveTextContent('0/0/0//0');
-    const k = await kennzahl('Kräfte');
-    expect(wert(k)).not.toHaveTextContent(/\d/);
+    const kopf = await seitenkopf();
+    expect(kopf.queryByText('0/0/0//0')).toBeNull();
   });
 
-  it('Fahrzeuge gesperrt: kein Abruf, die Kennzahl und die Werkzeugzeile nennen das Modul', async () => {
+  it('Fahrzeuge gesperrt: kein Abruf, die Sperre nennt das Modul, keine Fahrzeugzahl im Kopf', async () => {
     mitEinheit();
     sperre('fahrzeuge');
     vi.mocked(listeEinsatzFahrzeuge).mockClear();
     setup();
-    const f = await kennzahl('Fahrzeuge');
-    await waitFor(() => expect(f).toHaveTextContent('Modul Fahrzeuge gesperrt'));
-    expect(wert(f)).toHaveTextContent('—');
-    await waitFor(async () => expect(wert(await kennzahl('Einheiten'))).toHaveTextContent(/^1$/));
+    await warteAufZeile('eh-20');
+    await waitFor(() => expect(sperrText()).toHaveTextContent('Modul Fahrzeuge gesperrt'));
+    expect((await seitenkopf()).getByText('1 Einheit')).toBeInTheDocument();
     expect(screen.queryByText(/Stand unbekannt/)).toBeNull();
-    expect(sperrText()).toHaveTextContent('Modul Fahrzeuge gesperrt');
     expect(listeEinsatzFahrzeuge).not.toHaveBeenCalled();
   });
 
-  it('Einheiten gesperrt: kein Abruf, die Kennzahl nennt das Modul, keine „0 Einheiten“', async () => {
+  it('Einheiten gesperrt: kein Abruf, Fläche und Fragen nennen das Modul, keine „0 Einheiten“', async () => {
     mitEinheit();
     sperre('einheiten');
     vi.mocked(listeEinheiten).mockClear();
     vi.mocked(listeEinheitenPerioden).mockClear();
     setup();
-    const e = await kennzahl('Einheiten');
-    await waitFor(() => expect(e).toHaveTextContent('Modul Einheiten gesperrt'));
-    expect(wert(e)).toHaveTextContent('—');
+    expect((await screen.findAllByText('Modul Einheiten gesperrt'))[0]).toBeInTheDocument();
+    const da = await frage('Wer ist da');
+    await waitFor(() => expect(da).toHaveTextContent('Einheiten nicht freigegeben'));
+    expect(fragenZahl(da)).toHaveTextContent('—');
     expect(screen.queryByText(/Keine Einheiten und keine Kräfte/)).toBeNull();
     expect(screen.queryByText(/0 Einheiten/)).toBeNull();
     expect(listeEinheiten).not.toHaveBeenCalled();
@@ -2387,21 +1612,16 @@ describe('KraefteuebersichtPage — gesperrte Nachbarmodule (LLH-1462)', () => {
     vi.mocked(ladeModulFreigaben).mockRejectedValue(new ApiError(500, 'kaputt'));
     vi.mocked(listeEinheiten).mockClear();
     setup();
-    const band = await waitFor(() => {
-      const b = document.querySelector<HTMLElement>('[data-lfh="kraefte-kennzahlen"]');
-      expect(b).not.toBeNull();
-      return b!;
-    });
-    const knopf = await within(band).findByRole('button', { name: 'Erneut abrufen' });
+    const knopf = await screen.findByRole('button', { name: 'Erneut abrufen' });
     expect(screen.queryByText(/Keine Einheiten und keine Kräfte/)).toBeNull();
     expect(screen.getByRole('button', { name: /In Lagebericht übernehmen/i })).toBeDisabled();
     expect(listeEinheiten).not.toHaveBeenCalled();
     vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
     fireEvent.click(knopf);
-    await waitFor(async () => expect(wert(await kennzahl('Einheiten'))).toHaveTextContent(/^1$/));
+    await warteAufZeile('eh-20');
   });
 
-  it('Aufträge gesperrt: kein Abruf, die Zeile nennt das Modul sichtbar', async () => {
+  it('Aufträge gesperrt: kein Abruf, die Karte nennt das Modul sichtbar', async () => {
     mitEinheit();
     sperre('auftraege');
     vi.mocked(listeOffeneAuftraege).mockClear();
@@ -2409,160 +1629,6 @@ describe('KraefteuebersichtPage — gesperrte Nachbarmodule (LLH-1462)', () => {
     const z = await warteAufZeile('eh-20');
     await waitFor(() => expect(within(z).getByText('Modul Aufträge gesperrt')).toBeVisible());
     expect(listeOffeneAuftraege).not.toHaveBeenCalled();
-  });
-});
-
-/** LLH-1826: der Filter steht in der Adresse und überlebt Weg und Zurück. */
-describe('KraefteuebersichtPage — Filter in der Adresse (LLH-1826)', () => {
-  function OrtSuche() {
-    return <output data-testid="ort-suche">{useLocation().search}</output>;
-  }
-  function setupMit(route = '/einsaetze/1/kraefteuebersicht') {
-    return renderMitProviders(
-      <Routes>
-        <Route
-          path="/einsaetze/:id/kraefteuebersicht"
-          element={
-            <>
-              <OrtSuche />
-              <KraefteuebersichtPage />
-            </>
-          }
-        />
-      </Routes>,
-      { route },
-    );
-  }
-  const ort = () => screen.getByTestId('ort-suche').textContent;
-
-  it('der gewählte Abschnitt steht in der Adresse', async () => {
-    mitEinheit();
-    setupMit();
-    await waehleAbschnitt('Abschnitt Nord');
-    await waitFor(() => expect(ort()).toBe(`?filter_abschnitt=${ABSCHNITT_A1.id}`));
-  });
-
-  it('eine Adresse mit Abschnitt, Suche und Sicht zeigt den Filter gesetzt', async () => {
-    mitEinheit();
-    setupMit(
-      `/einsaetze/1/kraefteuebersicht?filter_abschnitt=${ABSCHNITT_A1.id}&q=Florian&sicht=frei`,
-    );
-    await waitFor(() => expect(werkzeuge()).not.toBeNull());
-    const w = within(werkzeuge());
-    expect(await w.findByText('Abschnitt: Abschnitt Nord')).toBeInTheDocument();
-    expect(w.getByText('Suche: „Florian"')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Einheiten und Kräfte durchsuchen' })).toHaveValue(
-      'Florian',
-    );
-    expect(screen.getByRole('radio', { name: 'Frei' })).toBeChecked();
-  });
-
-  it('alte Adressen mit ohne_auftrag oder rueckmeldung_fehlt landen in der passenden Sicht', async () => {
-    mitEinheit();
-    setupMit('/einsaetze/1/kraefteuebersicht?rueckmeldung_fehlt=1');
-    await waitFor(() =>
-      expect(screen.getByRole('radio', { name: 'Aufmerksamkeit' })).toBeChecked(),
-    );
-  });
-
-  it('„Filter zurücksetzen“ leert die Adresse', async () => {
-    mitEinheit();
-    setupMit(`/einsaetze/1/kraefteuebersicht?filter_abschnitt=${ABSCHNITT_A1.id}&sicht=frei`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Filter zurücksetzen' }));
-    await waitFor(() => expect(ort()).toBe(''));
-  });
-
-  it('ein Abschnitt, den es im Einsatz nicht gibt, filtert nicht (Entwurf D3)', async () => {
-    mitEinheit();
-    setupMit('/einsaetze/1/kraefteuebersicht?filter_abschnitt=999');
-    await warteAufZeile('eh-20');
-    expect(screen.queryByText(/^Abschnitt:/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Filter zurücksetzen' })).toBeNull();
-  });
-
-  it('ein unbekannter Abschnitt wird verworfen', async () => {
-    mitEinheit();
-    setupMit('/einsaetze/1/kraefteuebersicht?filter_abschnitt=abc');
-    await warteAufZeile('eh-20');
-    expect(screen.queryByText(/^Abschnitt:/)).toBeNull();
-  });
-});
-
-describe('KraefteuebersichtPage — Dienstzeiten in der Sicht „Aufmerksamkeit“ (LLH-2501)', () => {
-  /** Einheit 20 mit frischer Rückmeldung: ohne Dienst-Befund steht sie in keiner Sicht. */
-  function mitEinheitGemeldet() {
-    mitEinheit();
-    vi.mocked(holeRueckmeldungen).mockResolvedValue({
-      ...KEINE_RUECKMELDUNGEN,
-      einheiten: [rueckmeldungVon(20, 30)],
-    });
-  }
-  const seitStunden = (stunden: number, minuten: number) => [
-    {
-      einheit_id: 20,
-      perioden: [
-        {
-          beginn_at: dayjs
-            .utc()
-            .subtract(stunden, 'hour')
-            .subtract(minuten, 'minute')
-            .format('YYYY-MM-DD HH:mm:ss'),
-          anker: 'alarmierung' as const,
-        },
-      ],
-    },
-  ];
-  const zahl = (name: string) =>
-    screen.getByRole('radio', { name }).querySelector('[data-lfh="segment-zahl"]')?.textContent ??
-    null;
-
-  it('eine Einheit, deren einziger Befund „Dienst zu lang“ ist, steht in der Sicht', async () => {
-    mitEinheitGemeldet();
-    vi.mocked(listeEinheitenPerioden).mockResolvedValue(seitStunden(12, 20));
-    setup();
-    await warteAufZeile('eh-20');
-    await waitFor(() => expect(zahl('Aufmerksamkeit')).toBe('1'));
-    fireEvent.click(screen.getByRole('radio', { name: 'Aufmerksamkeit' }));
-    await warteAufZeile('eh-20');
-    const hinweis = await waitFor(() => {
-      const h = document.querySelector('[data-lfh="einheit-hinweis"]');
-      expect(h).not.toBeNull();
-      return h as HTMLElement;
-    });
-    expect(hinweis).toHaveTextContent(/^Dienst zu lang, 12 h 2\d min$/);
-    expect(hinweis).toHaveAttribute('data-ton', 'achtung');
-  });
-
-  it('ohne Befund zählt die Sicht die Einheit nicht', async () => {
-    mitEinheitGemeldet();
-    vi.mocked(listeEinheitenPerioden).mockResolvedValue(seitStunden(1, 0));
-    setup();
-    await warteAufZeile('eh-20');
-    await waitFor(() => expect(zahl('Aufmerksamkeit')).toBe('0'));
-  });
-
-  it('scheitern die Dienstzeiten, ist „Aufmerksamkeit“ gesperrt und nennt den Grund', async () => {
-    mitEinheitGemeldet();
-    vi.mocked(listeEinheitenPerioden).mockRejectedValue(new Error('kaputt'));
-    setup();
-    await warteAufZeile('eh-20');
-    const seg = screen.getByRole('radio', { name: 'Aufmerksamkeit' });
-    await waitFor(() => expect(seg).toHaveAttribute('aria-disabled', 'true'));
-    expect(seg).toHaveAccessibleDescription('Dienstzeiten nicht abrufbar');
-    expect(zahl('Aufmerksamkeit')).toBeNull();
-  });
-
-  it('solange die Grenzwerte laden, blitzt das Segment nicht grau auf', async () => {
-    mitEinheitGemeldet();
-    vi.mocked(ladeZeitachseGrenzwerte).mockReturnValue(new Promise(() => {}));
-    setup();
-    await warteAufZeile('eh-20');
-    await waitFor(() => expect(ladeZeitachseGrenzwerte).toHaveBeenCalled());
-    expect(screen.getByRole('radio', { name: 'Aufmerksamkeit' })).not.toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    expect(zahl('Aufmerksamkeit')).toBeNull();
   });
 });
 
@@ -2611,7 +1677,6 @@ describe('KraefteuebersichtPage — „Ablösung planen“ am Dienst-Hinweis (LL
 
 /** LLH-2297: der Kräfteverlauf als eigene Ansicht der Adresse. */
 describe('KraefteuebersichtPage — Verlauf (LLH-2297)', () => {
-  afterEach(() => localStorage.removeItem('lfh:kraefte:darstellung'));
   function OrtSuche() {
     return <output data-testid="ort-suche">{useLocation().search}</output>;
   }
@@ -2650,7 +1715,7 @@ describe('KraefteuebersichtPage — Verlauf (LLH-2297)', () => {
     );
   }
 
-  it('„Verlauf“ steht in der Adresse, zeigt Stärke und Ereignisse statt Liste und Filter', async () => {
+  it('„Verlauf“ steht in der Adresse, zeigt Stärke und Ereignisse statt Tafel und Fragen', async () => {
     mitPerioden();
     setupMit();
     await warteAufZeile('eh-20');
@@ -2660,7 +1725,7 @@ describe('KraefteuebersichtPage — Verlauf (LLH-2297)', () => {
     );
     await waitFor(() => expect(verlauf()).not.toBeNull());
     expect(liste()).toBeNull();
-    expect(screen.queryByPlaceholderText('Suche...')).toBeNull();
+    expect(document.querySelector('[data-lfh="fragezeile"]')).toBeNull();
     expect(blatt()).toBeNull();
     const v = within(verlauf()!);
     await waitFor(() => expect(v.getByRole('img', { name: /Stärke .*: 3/ })).toBeInTheDocument());
@@ -2674,12 +1739,12 @@ describe('KraefteuebersichtPage — Verlauf (LLH-2297)', () => {
     expect(await warteAufSeitenblick()).toBeInTheDocument();
   });
 
-  it('die Adresse öffnet den Verlauf direkt; „Liste“ nimmt ihn wieder heraus', async () => {
+  it('die Adresse öffnet den Verlauf direkt; „Tafel“ nimmt ihn wieder heraus', async () => {
     mitPerioden();
     setupMit('/einsaetze/1/kraefteuebersicht?ansicht=verlauf');
     await waitFor(() => expect(verlauf()).not.toBeNull());
     expect(screen.getByRole('radio', { name: 'Verlauf' })).toBeChecked();
-    fireEvent.click(screen.getByRole('radio', { name: 'Liste' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Tafel' }));
     await waitFor(() => expect(screen.getByTestId('ort-suche').textContent).toBe(''));
     await warteAufZeile('eh-20');
     expect(verlauf()).toBeNull();
@@ -2698,5 +1763,182 @@ describe('KraefteuebersichtPage — Verlauf (LLH-2297)', () => {
     await waitFor(() =>
       expect(verlauf()!.querySelectorAll('[data-lfh="kraefteverlauf-zeile"]')).toHaveLength(1),
     );
+  });
+});
+
+describe('KraefteuebersichtPage — Tafel nach Abschnitten (LLH-2540)', () => {
+  it('stellt die Einheit in die Spalte ihres Abschnitts; Untereinheiten stehen eingerückt in der Karte', async () => {
+    mitBaum();
+    setup();
+    const z = await warteAufZeile('eh-20');
+    expect(z.closest('[data-lfh="tafel-spalte"]')).toHaveAttribute('data-key', 'sp-10');
+    const unter = await warteAufZeile('eh-21');
+    expect(z.contains(unter)).toBe(true);
+    expect(unter).toHaveAttribute('data-tiefe', '1');
+    // Besatzung als Kurzname mit „EF“ für den Einheitsführer.
+    expect(within(z).getAllByText('Meier')[0]).toBeInTheDocument();
+    expect(z.querySelector('[data-lfh="tafel-mittel"]')).toHaveTextContent(/EF/);
+    // Keine Einheit ohne Abschnitt, nichts Erwartetes: keine Spalte „Ohne Abschnitt“.
+    expect(document.querySelector('[data-lfh="tafel-spalte"][data-key="sp-ohne"]')).toBeNull();
+  });
+
+  it('zeigt den jüngsten offenen Auftrag der Einheit als Deeplink', async () => {
+    mitEinheit();
+    vi.mocked(listeOffeneAuftraege).mockResolvedValue([AUFTRAG_A3]);
+    setup();
+    const z = await warteAufZeile('eh-20');
+    const link = await waitFor(() => {
+      const a = z.querySelector<HTMLAnchorElement>('[data-lfh="tafel-auftrag"] a');
+      expect(a).not.toBeNull();
+      return a!;
+    });
+    expect(link.getAttribute('href')).toMatch(/\/einsaetze\/1\/auftraege\?auftrag=/);
+  });
+
+  it('Leerzustand mit Aktion „Einheit bilden“', async () => {
+    setup();
+    // Einmal am Schirm, einmal im (am Schirm verborgenen) Meldeblatt.
+    expect(await screen.findAllByText('Keine Einheiten und keine Kräfte im Einsatz')).toHaveLength(
+      2,
+    );
+    expect(screen.queryByText('Daten nicht abrufbar')).toBeNull();
+  });
+
+  it('Zugesagtes steht als „Erwartet“ vorn unter „Ohne Abschnitt“ mit „Eintreffen buchen“', async () => {
+    mitEinheit();
+    vi.mocked(listeNachforderungen).mockResolvedValue([
+      nachforderung({
+        id: 7,
+        eintreffen_erwartet_at: dayjs.utc().add(20, 'minute').format('YYYY-MM-DD HH:mm:ss'),
+      }),
+    ]);
+    setup();
+    const erwartet = await waitFor(() => {
+      const e = document.querySelector<HTMLElement>('[data-lfh="tafel-erwartet"]');
+      expect(e).not.toBeNull();
+      return e!;
+    });
+    expect(erwartet.closest('[data-lfh="tafel-spalte"]')).toHaveAttribute('data-key', 'sp-ohne');
+    expect(
+      within(erwartet).getByRole('button', { name: 'Eintreffen buchen: 2× RTW' }),
+    ).toBeEnabled();
+    const f = await frage('Erwartet');
+    await waitFor(() => expect(fragenZahl(f)).toHaveTextContent('+2'));
+  });
+});
+
+describe('KraefteuebersichtPage — Fragezeile (LLH-2540)', () => {
+  function mitFreiUndGebunden() {
+    vi.mocked(listeAbschnitte).mockResolvedValue([ABSCHNITT_A1]);
+    vi.mocked(listeEinheiten).mockResolvedValue([
+      {
+        ...EINHEIT_E10,
+        status: STATUS_S4,
+        fahrzeug_mitglieder: [{ ef_id: 30, funkrufname: 'FW 1/44-1', fahrzeugtyp: 'HLF 20' }],
+      },
+      {
+        ...EINHEIT_E10,
+        id: 22,
+        name: '2. Zug',
+        status: {
+          quelle: 'hand' as const,
+          status: {
+            status_id: 102,
+            label: '2 – Frei auf Wache',
+            kategorie: 'verfuegbar' as const,
+            fms_anker: 2,
+            sortier: 20,
+          },
+          kategorie: 'verfuegbar' as const,
+          seit: '2026-09-21 07:12:00',
+          verteilung: [],
+        },
+      },
+    ]);
+    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([
+      { ...FAHRZEUG_F1, status_id: 104, status_kategorie: 'gebunden' },
+    ]);
+    vi.mocked(listeEinsatzPersonal).mockResolvedValue([
+      { ...PERSON_P1, id: 4, name: 'Frei Person', status_kategorie: 'verfuegbar' },
+    ]);
+  }
+
+  function setupMitOrt(suche = '') {
+    return setupMitSprung(suche);
+  }
+
+  it('zeigt sechs Fragen; „Wer ist frei“ zählt freie Einheiten und nicht eingeteilte Personen', async () => {
+    mitFreiUndGebunden();
+    setup();
+    const gruppe = await screen.findByRole('group', { name: 'Fragen zur Lage der Kräfte' });
+    expect(within(gruppe).getAllByRole('button')).toHaveLength(6);
+    const frei = await frage('Wer ist frei');
+    await waitFor(() => expect(fragenZahl(frei)).toHaveTextContent('2'));
+    expect(frei).toHaveTextContent('1 Einheit · 1 Person');
+  });
+
+  it('„Wer ist frei“ hebt Treffer hervor, dämpft den Rest und blendet nichts aus; ein zweiter Klick hebt auf', async () => {
+    mitFreiUndGebunden();
+    setupMitOrt();
+    await warteAufZeile('eh-22');
+    const vorher = listenZeile('eh-20')!.getBoundingClientRect();
+    const frei = await frage('Wer ist frei');
+    await waitFor(() => expect(frei).toBeEnabled());
+    fireEvent.click(frei);
+    await waitFor(() => expect(frei).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByTestId('ort')).toHaveTextContent('frage=frei');
+    expect(listenZeile('eh-22')).toHaveAttribute('data-treffer', 'true');
+    expect(listenZeile('eh-20')).toHaveAttribute('data-gedaempft', 'true');
+    expect(listenZeile('eh-20')).toBeInTheDocument();
+    expect(document.querySelector('[data-lfh="tafel-person-frei"]')).toHaveAttribute(
+      'data-treffer',
+      'true',
+    );
+    // Kein Sprung (Prüfliste 12): die Karte bleibt, wo sie war.
+    expect(listenZeile('eh-20')!.getBoundingClientRect()).toEqual(vorher);
+    fireEvent.click(frei);
+    await waitFor(() => expect(frei).toHaveAttribute('aria-pressed', 'false'));
+    expect(listenZeile('eh-20')).not.toHaveAttribute('data-gedaempft');
+    expect(screen.getByTestId('ort')).not.toHaveTextContent('frage=');
+  });
+
+  it('alte Adressen mit sicht=aufmerksamkeit wählen die drei Fragen nach Hinweisen', async () => {
+    mitFreiUndGebunden();
+    setupMitOrt('?sicht=aufmerksamkeit');
+    await warteAufZeile('eh-20');
+    for (const name of ['Ohne Rückmeldung', 'Ablösung fällig', 'Ausfall']) {
+      expect(await frage(name)).toHaveAttribute('aria-pressed', 'true');
+    }
+    expect(await frage('Wer ist frei')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('eine Rückmeldung in der Frist steht im Fuß der Karte und zählt nicht unter „Ohne Rückmeldung“', async () => {
+    mitFreiUndGebunden();
+    vi.mocked(holeRueckmeldungen).mockResolvedValue({
+      ...KEINE_RUECKMELDUNGEN,
+      einheiten: [rueckmeldungVon(20, 50)],
+    });
+    setup();
+    const fuss = (await warteAufZeile('eh-20')).querySelector('[data-lfh="tafel-fuss"]')!;
+    await waitFor(() => expect(fuss).toHaveTextContent('vor 10 min'));
+    const rm = await frage('Ohne Rückmeldung');
+    await waitFor(() => expect(fragenZahl(rm)).toHaveTextContent('1'));
+  });
+
+  it('„Ohne Rückmeldung“ zählt Einheiten ohne Rückmeldung in Alarm', async () => {
+    mitFreiUndGebunden();
+    setup();
+    const rm = await frage('Ohne Rückmeldung');
+    await waitFor(() => expect(fragenZahl(rm)).toHaveTextContent('2'));
+    expect(rm).toHaveAttribute('data-ton', 'alarm');
+  });
+
+  it('403 auf Meldungen: „Ohne Rückmeldung“ gesperrt mit Grund, nie 0', async () => {
+    mitFreiUndGebunden();
+    vi.mocked(holeRueckmeldungen).mockRejectedValue(new ApiError(403, 'Keine Berechtigung'));
+    setup();
+    const rm = await frage('Ohne Rückmeldung');
+    await waitFor(() => expect(rm).toBeDisabled());
+    expect(fragenZahl(rm)).not.toHaveTextContent('0');
   });
 });

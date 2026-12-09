@@ -52,8 +52,10 @@ test('Einsatzfunktion setzen: Meldebild nennt sie vor der Qualifikation, das ETB
   await expect(region.getByText('Notfallsanitäterin')).toBeVisible();
 
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-  const bereich = page.getByRole('region', { name: 'Kräfteübersicht' });
-  await expect(bereich.locator(`tr[data-row-key="eh-${einheitId}"]`)).toBeVisible();
+  const bereich = page.getByRole('region', { name: 'Tafel nach Abschnitten' });
+  await expect(
+    bereich.locator(`[data-lfh="tafel-karte"][data-key="eh-${einheitId}"]`),
+  ).toBeVisible();
   // Die Person steht im Seitenblick ihrer Einheit (LLH-2241).
   await oeffneSeitenblick(page, `eh-${einheitId}`);
   const zeile = blickMittel(page, `ep-${epId}`);

@@ -252,7 +252,7 @@ describe('modulRegistry', () => {
     ]);
     const kraefte = moduleNachKategorie('kraefte');
     expect(kraefte[0].key).toBe('kraefteuebersicht');
-    expect(kraefte[0].label).toBe('Kräfteübersicht');
+    expect(kraefte[0].label).toBe('Kräfte');
     // Route bleibt — Deeplinks und gespeicherte Standard-Module tragen weiter.
     expect(kraefte[0].route).toBe('kraefteuebersicht');
     expect(moduleNachKategorie('lage').map((m) => m.key)).not.toContain('kraefteuebersicht');

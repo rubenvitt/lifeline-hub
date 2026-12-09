@@ -110,7 +110,7 @@ Betroffenen mit dem Status „Vermisst“, „Verbleib offen“ die Betroffenen 
 und dem Filter „Verbleib: Offen“, „Schäden offen“ die Schäden in der Sicht „Offen“ und
 „Einheiten verfügbar“ die Kräfteübersicht in der Sicht „Frei“ (Kapitel
 [Betroffene und Sichtung](betroffene.md), [Schäden](schaeden.md) und
-[Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). Die Sicht
+[Kräfte und Kräfte-Zeitachse](meldebild.md)). Die Sicht
 „Frei“ zeigt auch Einheiten, von denen nur ein eigenes Fahrzeug verfügbar ist; ist die
 Kräfteübersicht für die Person nicht freigegeben, führt „Einheiten verfügbar“ in die Einheiten.
 

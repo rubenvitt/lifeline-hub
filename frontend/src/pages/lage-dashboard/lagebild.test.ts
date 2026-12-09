@@ -738,7 +738,7 @@ describe('Kennzahlen führen auf das Gezählte (LLH-2433)', () => {
   it('„Einheiten verfügbar“ öffnet die Kräfteübersicht in der Sicht „Frei“', () => {
     const reihe = kennzahlReihe(['sanitaetsdienst']);
     const frei = zelle('Einheiten verfügbar', { einheiten: [einheit('verfuegbar')] }, reihe);
-    expect(frei.zielPfad).toBe('/einsaetze/1/kraefteuebersicht?sicht=frei');
+    expect(frei.zielPfad).toBe('/einsaetze/1/kraefteuebersicht?frage=frei');
     // Ist keine frei, zeigt die Übersicht alle: eine leere Sicht „Frei“ wäre eine Sackgasse.
     const keine = zelle('Einheiten verfügbar', { einheiten: [einheit('gebunden')] }, reihe);
     expect(keine.zielPfad).toBe('/einsaetze/1/kraefteuebersicht');

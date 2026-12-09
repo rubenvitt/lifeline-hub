@@ -6,7 +6,7 @@ import { seedeVorlage, seedeVorlagenMaterial } from './vorlage-kern';
 /**
  * Einheit aus Vorlage bilden (LLH-1049), der ganze Weg über die Oberfläche: Dialog „Einheit
  * bilden“ mit Vorlage → Seite mit dem Baum der Vorlage → zwei Personen anhaken → bilden → die
- * Kräfteübersicht zeigt den Zug markiert und seinen Seitenblick, von dort die Staffel.
+ * Seite Kräfte zeigt den Zug markiert und seinen Seitenblick, von dort die Staffel.
  *
  * Abweichung von der Aufgabe: das e2e-Backend läuft ohne Demo-Daten, die Vorlage sät
  * `vorlage-kern.ts` nach dem Muster des Demo-„Sanitätszug Musterstadt“.
@@ -50,14 +50,14 @@ test('Einheit aus Vorlage bilden: Dialog → Vorschau → Meldebild (LLH-1049)',
   await expect(main.getByText('1 Zug, 1 Staffel, 3 Fahrzeuge, 2 Kräfte')).toBeVisible();
   await main.getByRole('button', { name: 'Einheit bilden' }).click();
 
-  // Die Kräfteübersicht räumt `?einheit=` nach dem Anwenden und öffnet den Seitenblick des Zugs.
+  // Die Seite Kräfte räumt `?einheit=` nach dem Anwenden und öffnet den Seitenblick des Zugs.
   await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/kraefteuebersicht$`));
-  const liste = page.locator('[data-lfh="kraefte-liste"]');
-  const markiert = liste.locator('tr.zeile-hervorgehoben');
+  const liste = page.locator('[data-lfh="kraefte-tafel"]');
+  const markiert = liste.locator('[data-lfh="tafel-karte"][data-gewaehlt]');
   await expect(markiert).toHaveCount(1);
   await expect(markiert).toContainText(v.zug);
-  // Die Staffel steht als Untereinheit in der Liste.
-  await expect(liste.getByText(v.staffel, { exact: true })).toBeVisible();
+  // Die Staffel steht als Untereinheit auf der Karte des Zugs.
+  await expect(markiert.getByText(v.staffel, { exact: true })).toBeVisible();
 
   const titel = page.locator('.ant-drawer-open .ant-drawer-title');
   const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');

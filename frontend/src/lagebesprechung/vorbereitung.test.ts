@@ -164,7 +164,7 @@ describe('vorbereitungsZeilen (LFH-550)', () => {
       'Betroffene',
       'Betroffene',
       'Betroffene',
-      'Kräfteübersicht',
+      'Kräfte',
       'Gefahren',
       'Aufträge/Befehle',
       'Meldungen',

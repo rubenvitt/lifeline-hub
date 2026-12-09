@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type AstNode, parseSource, staticText, walk } from '../lib/sourceAst';
 import { ZIEL_PARAMETER } from './rollGedaechtnis';
-import { MELDEBILD_PARAMETER } from '../kraefte/useMeldebildFilter';
+import { FRAGE_PARAMETER } from '../kraefte/tafel/useFrageAdresse';
 
 /**
  * Wächter zur Rollposition (LLH-1826, Regel `frontend/AGENTS.md`, „Rollposition beim Zurück“):
@@ -67,7 +67,7 @@ describe('Rollposition: Deeplink-Ziele (LLH-1826)', () => {
   });
 
   it('kein Filter in der Adresse trägt den Namen eines Deeplink-Ziels', () => {
-    const filter = new Set([...sammle((n) => n.startsWith('useAdress')), ...MELDEBILD_PARAMETER]);
+    const filter = new Set([...sammle((n) => n.startsWith('useAdress')), ...FRAGE_PARAMETER]);
     const doppelt = [...filter].filter((f) => (ZIEL_PARAMETER as readonly string[]).includes(f));
     expect(doppelt).toEqual([]);
   });

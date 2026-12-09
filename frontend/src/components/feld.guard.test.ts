@@ -111,7 +111,6 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
     anzahl: 3,
     grund: 'Spaltenbreiten des Kommunikationsplans',
   },
-  'pages/KraefteuebersichtPage.tsx': { anzahl: 4, grund: 'Spaltenbreiten der Einheitenliste' },
   'kraefte/meldebild/MeldeblattDruck.tsx': { anzahl: 8, grund: 'Spaltenbreiten des Meldeblatts' },
   'pages/MaterialPage.tsx': { anzahl: 6, grund: 'Spaltenbreiten der Materialtabelle' },
   'pages/PersonalPage.tsx': { anzahl: 10, grund: 'Spaltenbreiten der Personaltabelle' },

@@ -775,10 +775,10 @@ describe('UeberblickPage', () => {
         '/einsaetze/1/kraefteuebersicht?filter_abschnitt=5&sicht=aufmerksamkeit',
       );
       expect(gruende).toHaveAccessibleName(/^1 Ausfall\s*Rückmeldung überfällig seit 4[78] min$/);
-      expect(gruende).toHaveAccessibleDescription('Betroffene Einheiten in der Kräfteübersicht');
+      expect(gruende).toHaveAccessibleDescription('Betroffene Einheiten auf der Kräfte-Tafel');
       // Der Name des Zeilenlinks nennt die Gründe wie bisher, aber nicht das Ziel des anderen.
       expect(link).toHaveAccessibleName(/Rückmeldung überfällig seit 4[78] min/);
-      expect(link).not.toHaveAccessibleName(/Kräfteübersicht/);
+      expect(link).not.toHaveAccessibleName(/Kräfte-Tafel/);
       expect(
         [...gruende.querySelectorAll('[data-lfh="status"]')].map((s) => s.getAttribute('data-ton')),
       ).toEqual(['alarm', 'alarm']);
