@@ -4612,7 +4612,7 @@ async fn br_geraet_gibt_material_an_eine_einheit_im_raum_weiter() {
         etb.iter().any(|(t, wer)| t
             == "Material «Sandsäcke» aufgeteilt: 200 → 150 + 50, davon 50: \
                 Bereitstellungsraum «BR Sportplatz» → Einheit «Bergungsgruppe 2»"
-            && wer == "Tablet BR"),
+            && wer == "BR Sportplatz · Tablet BR"),
         "{etb:?}"
     );
     assert!(
