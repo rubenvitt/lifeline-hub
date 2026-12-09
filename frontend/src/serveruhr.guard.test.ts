@@ -55,6 +55,11 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
   'pages/lagekarte/zonenBearbeitungKarte.ts': { anzahl: 2, grund: 'Nachklick nach dem Ziehen' },
   'verpflegung/useAusgabeSammlung.ts': { anzahl: 2, grund: 'Tippfolge an der Ausgabe' },
   'verpflegung/AusgabeAnsicht.tsx': { anzahl: 1, grund: 'Ruheleiste bis zum Buchen der Sammlung' },
+  'geraet/material/useMaterialSammlung.ts': { anzahl: 2, grund: 'Tippfolge an der Zählseite' },
+  'geraet/material/MaterialZaehlSeite.tsx': {
+    anzahl: 1,
+    grund: 'Ruheleiste bis zum Buchen der Zählung',
+  },
   'alarm/alarmTon.ts': { anzahl: 3, grund: 'Frist eines vorgemerkten Tons' },
   'alarm/useEingangshinweis.tsx': { anzahl: 2, grund: 'Abstand zwischen zwei Tönen' },
   'entwurf/useEntwurfVerlustschutz.ts': {
