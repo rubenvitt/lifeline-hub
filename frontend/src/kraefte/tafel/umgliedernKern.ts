@@ -59,15 +59,19 @@ export function quittungText(s: Schritt, namen: Namen): string {
   return `${s.name} → ${zielText(s, namen)}`;
 }
 
+/** Wo eine Person steht: „Betreuungsgruppe (19-1)“, „Nicht eingeteilt“. */
+export function platzText(p: Platzierung, namen: Namen): string {
+  if (p.unit_id == null) return 'Nicht eingeteilt';
+  const einheit = namen.einheit(p.unit_id);
+  return p.vehicle_id == null
+    ? einheit
+    : `${einheit} (${funkrufKurz(namen.fahrzeug(p.vehicle_id))})`;
+}
+
 function zielText(s: Schritt, namen: Namen): string {
   switch (s.art) {
-    case 'person': {
-      if (s.nach.unit_id == null) return 'Nicht eingeteilt';
-      const einheit = namen.einheit(s.nach.unit_id);
-      return s.nach.vehicle_id == null
-        ? einheit
-        : `${einheit} (${funkrufKurz(namen.fahrzeug(s.nach.vehicle_id))})`;
-    }
+    case 'person':
+      return platzText(s.nach, namen);
     case 'abschnitt':
       return s.nach == null ? 'Ohne Abschnitt' : namen.abschnitt(s.nach);
     case 'unterstellen':
