@@ -3,6 +3,7 @@ import type { PersonAnlegenEingabe } from '../api/einsatzPerson';
 import { PERSON_NAME_MAX } from '../api/eingabegrenzen';
 import { istZuLang } from '../components/zeichenGrenze';
 import { parseKoordinate } from './koordinate';
+import type { AufnahmeModus } from './AufnahmeFelder';
 
 /**
  * Der Parser der Betroffenen-Schnellerfassungszeile. Rein; `personen/BetroffeneZeile.tsx`
@@ -33,6 +34,11 @@ import { parseKoordinate } from './koordinate';
  *  · Entlassen     `>entl` (auch `>ent`, `>entlassen`): der leichte Fall, versorgt und entlassen
  *                  (LLH-1572, design.md D1/D3): Status `betroffen`, Verbleib „Entlassung“ im selben
  *                  POST. Braucht einen Anlass (`!…`).
+ *  · Vermisst      `>verm` (auch `>vermisst`): als vermisst melden (LLH-2302), Status `vermisst`
+ *                  im selben POST wie die Maske „Vermisst melden“, also mit demselben Alarm. Eine
+ *                  vermisste Person ist nicht angetroffen: Sichtung, Anlass, Maßnahme, Entlassung
+ *                  und Unfallhilfsstelle sind dazu Probleme (der Server lehnte sie mit 422 ab).
+ *                  Wie die Maske braucht die Meldung mindestens eine Angabe zur Person.
  *  · Koordinate    `#` + Breite/Länge (`#52.2691/9.1342`, `#52,2691/9,1342`) — der Fundort,
  *                  im SELBEN POST als `antreff_lat`/`antreff_lon`, gelesen über
  *                  `personen/koordinate.ts`. Ein `#`-Wort wird nie als Namensteil geschluckt.
@@ -43,8 +49,8 @@ import { parseKoordinate } from './koordinate';
  * unerkannter Teil und ein Problem (LLH-1767): früher landete er still im Namen.
  *
  * ── UNERKANNTES SPERRT DAS ABSENDEN ─────────────────────────────────────────────────────
- * Doppelte Angaben, ein unbekannter Anlass, eine unbekannte Maßnahme, `>` ohne `entl`, `>entl`
- * ohne Anlass, ein Alter außerhalb 0–120, ein Name oder Vorname über `PERSON_NAME_MAX`
+ * Doppelte Angaben, ein unbekannter Anlass, eine unbekannte Maßnahme, `>` ohne `entl`/`verm`,
+ * `>entl` ohne Anlass, zu `>verm` eine Angabe einer angetroffenen Person oder gar keine, ein Alter außerhalb 0–120, ein Name oder Vorname über `PERSON_NAME_MAX`
  * (LLH-1329), ein unbrauchbares `#`, ein `@` ohne Bezeichnung und eine nicht eindeutige UHS
  * sowie ein nicht verstandener Wortblock erzeugen je ein PROBLEM, und dann wird nicht gesendet: ein halb
  * verstandener Befehl legte eine Person mit falscher Sichtung oder in der falschen UHS an.
@@ -58,6 +64,7 @@ export type BefehlTeil =
   | { art: 'anlass'; text: string; wert: PersonAnlass }
   | { art: 'massnahme'; text: string; wert: MassnahmeArt }
   | { art: 'entlassen'; text: string }
+  | { art: 'vermisst'; text: string }
   | { art: 'uhs'; text: string; suche: string }
   | { art: 'koordinate'; text: string; lat: number; lon: number }
   | { art: 'unerkannt'; text: string; grund: string };
@@ -199,6 +206,9 @@ export function massnahmeAus(wort: string): MassnahmeArt | null {
 /** Die Kürzel der Entlassung hinter `>` (LLH-1572), das erste zeigt die Hinweiszeile. */
 export const ENTLASSEN_KUERZEL: readonly string[] = ['entl', 'ent', 'entlassen'];
 
+/** Die Kürzel der Vermisstmeldung hinter `>` (LLH-2302), das erste zeigt die Legende. */
+export const VERMISST_KUERZEL: readonly string[] = ['verm', 'vermisst'];
+
 /** Anlass aus einem `!`-Wort (`!intox`, `!Kälte`) — sonst `null`. */
 export function anlassAus(wort: string): PersonAnlass | null {
   const kuerzel = wort.slice(1).toLowerCase().replace(/ä/g, 'ae');
@@ -302,6 +312,10 @@ export function parsePersonBefehl(eingabe: string): PersonBefehl {
   let koordinate: { lat: number; lon: number } | undefined;
   const massnahmen: MassnahmeArt[] = [];
   let entlassen = false;
+  /** Das `>verm`-Wort (LLH-2302), sonst `null`. */
+  let vermisst: string | null = null;
+  /** Wörter, die eine vermisste Person nicht tragen kann, in Eingabereihenfolge. */
+  const nurAngetroffen: string[] = [];
 
   const setzeSichtung = (wert: Sichtungskategorie, text: string) => {
     if (sichtung != null) {
@@ -310,6 +324,7 @@ export function parsePersonBefehl(eingabe: string): PersonBefehl {
       return;
     }
     sichtung = wert;
+    nurAngetroffen.push(text);
     teile.push({ art: 'sichtung', text, wert });
   };
   const setzeAlter = (wert: number, text: string): boolean => {
@@ -356,6 +371,7 @@ export function parsePersonBefehl(eingabe: string): PersonBefehl {
         probleme.push(`Anlass doppelt angegeben („${wort}")`);
       } else {
         anlass = wert;
+        nurAngetroffen.push(wort);
         teile.push({ art: 'anlass', text: wort, wert });
       }
       continue;
@@ -371,13 +387,22 @@ export function parsePersonBefehl(eingabe: string): PersonBefehl {
         probleme.push(`Maßnahme doppelt angegeben („${wort}")`);
       } else {
         massnahmen.push(wert);
+        nurAngetroffen.push(wort);
         teile.push({ art: 'massnahme', text: wort, wert });
       }
       continue;
     }
 
     if (wort.startsWith('>')) {
-      if (!ENTLASSEN_KUERZEL.includes(klein.slice(1))) {
+      if (VERMISST_KUERZEL.includes(klein.slice(1))) {
+        if (vermisst != null) {
+          teile.push({ art: 'unerkannt', text: wort, grund: 'Vermisst doppelt' });
+          probleme.push(`Vermisst doppelt angegeben („${wort}“)`);
+        } else {
+          vermisst = wort;
+          teile.push({ art: 'vermisst', text: wort });
+        }
+      } else if (!ENTLASSEN_KUERZEL.includes(klein.slice(1))) {
         teile.push({ art: 'unerkannt', text: wort, grund: 'Verbleib unbekannt' });
         probleme.push(`Unbekannter Verbleib („${wort}")`);
       } else if (entlassen) {
@@ -385,6 +410,7 @@ export function parsePersonBefehl(eingabe: string): PersonBefehl {
         probleme.push(`Entlassung doppelt angegeben („${wort}")`);
       } else {
         entlassen = true;
+        nurAngetroffen.push(wort);
         teile.push({ art: 'entlassen', text: wort });
       }
       continue;
@@ -405,6 +431,7 @@ export function parsePersonBefehl(eingabe: string): PersonBefehl {
         probleme.push(`Unfallhilfsstelle doppelt angegeben („${text}")`);
       } else {
         uhsSuche = suche;
+        nurAngetroffen.push(text);
         teile.push({ art: 'uhs', text, suche });
       }
       continue;
@@ -490,7 +517,24 @@ export function parsePersonBefehl(eingabe: string): PersonBefehl {
     teile[namensBlock.teilIndex] = { art: 'name', text: namensText, name, vorname };
   }
   // Ohne Anlass zählt der leichte Fall weder im Lagebild noch im Bericht (design.md D3).
-  if (entlassen && anlass == null) probleme.push('Entlassung ohne Anlass („!…“ fehlt)');
+  if (entlassen && anlass == null && vermisst == null) {
+    probleme.push('Entlassung ohne Anlass („!…“ fehlt)');
+  }
+  if (vermisst != null) {
+    // Eine vermisste Person ist nicht angetroffen (LLH-2302): der Server lehnte jede dieser
+    // Angaben mit 422 ab. Genannt wird, was weg muss, nicht still verworfen.
+    for (const text of nurAngetroffen) probleme.push(`„${text}“ geht nicht mit vermisst`);
+    // Wie die Maske (LLH-1765, `hatVermisstAngabe`): mindestens eine Angabe zur Person.
+    if (
+      name == null &&
+      vorname == null &&
+      geschlecht == null &&
+      alter == null &&
+      koordinate == null
+    ) {
+      probleme.push('Vermisstmeldung ohne Angabe zur Person');
+    }
+  }
 
   return {
     teile,
@@ -505,6 +549,8 @@ export function parsePersonBefehl(eingabe: string): PersonBefehl {
       ...(massnahmen.length > 0 ? { massnahmen } : {}),
       // Der leichte Fall legt `betroffen` an, ohne Sichtung (design.md D5).
       ...(entlassen ? { entlassen: true, status: 'betroffen' as const } : {}),
+      // Vermisst (LLH-2302): derselbe Status wie aus der Maske „Vermisst melden“.
+      ...(vermisst != null ? { status: 'vermisst' as const } : {}),
     },
     uhsSuche,
     probleme,
@@ -590,16 +636,28 @@ export interface MaskenVorbelegung {
   punkt?: { lat: number; lon: number };
 }
 
-/** Rein: die erkannten Teile eines Befehls als Vorbelegung der Maske (auch mit Problemen). */
+/**
+ * Welche Maske „Maske“ öffnet (LLH-2302): mit `>verm` „Vermisst melden“, sonst „Betroffene
+ * erfassen“.
+ */
+export function befehlModus(befehl: PersonBefehl): AufnahmeModus {
+  return befehl.eingabe.status === 'vermisst' ? 'vermisst' : 'erfassen';
+}
+
+/**
+ * Rein: die erkannten Teile eines Befehls als Vorbelegung der Maske (auch mit Problemen). Für
+ * „Vermisst melden“ ohne Sichtung und Anlass: die Maske hat dort keine Felder dafür.
+ */
 export function befehlZuVorbelegung(befehl: PersonBefehl): MaskenVorbelegung {
   const e = befehl.eingabe;
+  const vermisst = befehlModus(befehl) === 'vermisst';
   const v: MaskenVorbelegung = {};
   if (e.name) v.name = e.name;
   if (e.vorname) v.vorname = e.vorname;
   if (e.geschlecht) v.geschlecht = e.geschlecht;
   if (e.alter_geschaetzt != null) v.alter_geschaetzt = e.alter_geschaetzt;
-  if (e.sichtung) v.sichtung = e.sichtung;
-  if (e.anlass) v.anlass = e.anlass;
+  if (e.sichtung && !vermisst) v.sichtung = e.sichtung;
+  if (e.anlass && !vermisst) v.anlass = e.anlass;
   if (e.antreff_lat != null && e.antreff_lon != null) {
     v.punkt = { lat: e.antreff_lat, lon: e.antreff_lon };
   }

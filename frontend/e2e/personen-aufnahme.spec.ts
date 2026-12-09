@@ -171,3 +171,31 @@ test('S7: die Erfassungszeile erfasst per Kürzel in Serie, ohne Dialog', async 
   await expect(zuletzt).toHaveText(/R-002 · tot$/);
   await expect(page.locator('tr.ant-table-row')).toHaveCount(2);
 });
+
+test('S7b: „>verm“ in der Erfassungszeile meldet eine Person vermisst (LLH-2302)', async ({
+  page,
+}) => {
+  // Derselbe Anlege-POST wie „Vermisst melden“: Status `vermisst`, die Person steht unter dem
+  // Statusfilter „Vermisst“. Den Alarm belegt das Backend (`melde_vermisst` am POST).
+  await anmelden(page, { startseite: false });
+  const einsatzId = await einsatzPerApi(page, `E2E Zeile vermisst ${Date.now()}`);
+  await page.goto(`/einsaetze/${einsatzId}/personen`);
+
+  const feld = page.getByRole('textbox', { name: 'Kurzeingabe Person' });
+  await feld.fill('Kowalski, Anna w 34 sk3 >verm');
+  const erkannt = page.locator('[data-lfh="erkannt"]');
+  await expect(erkannt).toContainText('→ vermisst');
+  await feld.press('Enter');
+  // Eine Sichtung geht nicht mit vermisst: nichts angelegt, der Text bleibt.
+  await expect(page.getByRole('alert')).toContainText('„sk3“ geht nicht mit vermisst');
+  await expect(feld).toHaveValue('Kowalski, Anna w 34 sk3 >verm');
+
+  await feld.fill('Kowalski, Anna w 34 >verm');
+  await feld.press('Enter');
+  await expect(feld).toHaveValue('');
+  await expect(page.locator('[data-lfh="zuletzt"]')).toHaveText(/R-001 Kowalski, Anna · vermisst$/);
+
+  await page.getByRole('tab', { name: 'Vermisst', exact: true }).click();
+  await expect(page.locator('tr.ant-table-row')).toHaveCount(1);
+  await expect(page.locator('tr.ant-table-row')).toContainText('Kowalski');
+});
