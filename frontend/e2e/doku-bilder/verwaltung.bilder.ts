@@ -25,6 +25,9 @@ test.describe(KAPITEL, () => {
       const json = (await antwort.json()) as Record<string, unknown>;
       await route.fulfill({ response: antwort, json: { ...json, geocoder_url: null } });
     });
+    // Das Formular ist höher als der Fükw-Viewport; sonst läge die feste Speichern-Leiste über
+    // seinem Ende.
+    await page.setViewportSize({ width: 1440, height: 1400 });
     await page.goto('/admin/einstellungen/anzeige');
     const formular = page.locator('form');
     await expect(formular.getByLabel('Geocoder-URL')).toBeVisible();

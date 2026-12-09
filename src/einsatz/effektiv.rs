@@ -43,6 +43,20 @@ pub fn effektive_br_wartezeit_schwelle_min(e: &EinsatzEinstellungen, o: &OrgEins
         .unwrap_or(BR_WARTEZEIT_SCHWELLE_VORGABE_MIN)
 }
 
+/// Effektive PZC-Liste (LLH-2549): Einsatz ?? Org ?? [`crate::person::pzc::VORGABE_KENNUNG`].
+/// Eine gespeicherte Kennung, die das Binary nicht kennt (Prüfer umgangen), fällt auf die Vorgabe
+/// zurück; die API nimmt nur mitgelieferte Kennungen an, und eine Liste wird nie entfernt.
+pub fn effektive_pzc_liste(
+    e: &EinsatzEinstellungen,
+    o: &OrgEinstellungen,
+) -> &'static crate::person::pzc::PzcListe {
+    e.pzc_liste
+        .as_deref()
+        .or(o.pzc_liste.as_deref())
+        .and_then(crate::person::pzc::liste)
+        .unwrap_or_else(crate::person::pzc::vorgabe)
+}
+
 /// Effektive Aufbewahrungsdauer in Tagen: Einsatz ?? Org.
 pub fn effektive_retention_dauer_tage(
     e: &EinsatzEinstellungen,
@@ -139,6 +153,30 @@ mod tests {
         assert_eq!(mit(Some(45), Some(90)), 45);
         assert_eq!(mit(None, Some(90)), 90);
         assert_eq!(mit(None, None), BR_WARTEZEIT_SCHWELLE_VORGABE_MIN);
+    }
+
+    // ── effektive_pzc_liste ─────────────────────────────────────────────────────
+
+    #[test]
+    fn pzc_liste_einsatz_org_vorgabe() {
+        let mit = |e_wert: Option<&str>, o_wert: Option<&str>| {
+            let e = EinsatzEinstellungen {
+                pzc_liste: e_wert.map(str::to_owned),
+                ..e()
+            };
+            let o = OrgEinstellungen {
+                pzc_liste: o_wert.map(str::to_owned),
+                ..o()
+            };
+            effektive_pzc_liste(&e, &o).kennung.as_str()
+        };
+        assert_eq!(mit(Some("by-2023-12"), Some("ost-1.1")), "by-2023-12");
+        assert_eq!(mit(None, Some("by-2023-12")), "by-2023-12");
+        assert_eq!(mit(None, None), crate::person::pzc::VORGABE_KENNUNG);
+        assert_eq!(
+            mit(Some("unbekannt"), None),
+            crate::person::pzc::VORGABE_KENNUNG
+        );
     }
 
     // ── effektive_rueckmeldung_frist_min ───────────────────────────────────────

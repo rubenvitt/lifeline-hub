@@ -39,6 +39,8 @@ Geräts, wie im Benutzermenü (Kapitel [Einsatz auswählen und Oberfläche](eins
 3. Unter „Anzeige-Konventionen“ „Zeitzone“, „Zeitdarstellung“, „Einheiten“ und „Koordinatenformat“
    wählen. „Zeitdarstellung“ ist „Taktisch“ (101430okt26, die Vorgabe) oder „Datum und Uhrzeit“
    (10.10.26 14:30); sie gilt am Bildschirm und im Druck.
+   Unter „Patientenanmeldung“ die „PZC-Liste“ wählen, wenn der Einsatz in einem anderen
+   Leitstellenbereich liegt als die Organisation.
 
    ![Reiter „Allgemein“ mit Einstiegsmodul und Anzeige-Konventionen, alle Felder auf der Vorgabe](../bilder/einsatz-einstellungen/allgemein.png)
 

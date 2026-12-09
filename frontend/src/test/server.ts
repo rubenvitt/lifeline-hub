@@ -3,6 +3,7 @@ import { setupServer } from 'msw/node';
 import type { SitzungsBenutzer } from '../auth/identitaet';
 import { freigabenFixture } from './fixtures';
 import { mitgelieferteRollen } from './rechte';
+import { PZC_LISTEN } from './pzcListen';
 
 /** `/api/auth/me` mit einem angemeldeten Benutzer — für `server.use(...)`. */
 export function meHandler(benutzer: SitzungsBenutzer) {
@@ -110,6 +111,9 @@ export const server = setupServer(
    * echter Serverzustand). Tests der Zähler überschreiben per `server.use()`.
    */
   http.get('/api/incidents/:einsatzId/module-counts', () => HttpResponse.json({})),
+  // PZC-Listen (LLH-2549): Fachdaten aus dem Binary, auf jedem Server da. Die Einstellungsseiten
+  // bieten sie zur Wahl; ein Test mit anderen Listen überschreibt per `server.use`.
+  http.get('/api/pzc-lists', () => HttpResponse.json(PZC_LISTEN)),
   // Herkunft der Stammdaten (LLH-1493): ohne Kopplung keine Quelle, nichts gesperrt. Jeder
   // Stammdaten-Reiter fragt sie ab; ein Test mit Hub-Zeilen überschreibt per `server.use`.
   http.get('/api/instance/master-data/origin', () =>

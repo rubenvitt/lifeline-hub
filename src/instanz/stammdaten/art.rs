@@ -135,6 +135,8 @@ pub const BESCHREIBUNGEN: &[ArtBeschreibung] = &[
             "ortung_im_einsatz",
             "ortung_personen",
             "ortung_bestaetigt_at",
+            // PZC-Liste (LLH-2549): am Spiegel gilt dieselbe Leitstelle wie am Hub.
+            "pzc_liste",
         ],
         verweise: &[],
         quali_soll: None,

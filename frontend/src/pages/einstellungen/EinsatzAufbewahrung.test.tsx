@@ -45,6 +45,7 @@ const VOLL = {
   zeitdarstellung: 'datum_uhrzeit',
   einheiten: 'imperial',
   koordinatenformat: 'mgrs',
+  pzc_liste: 'by-2023-12',
   etb_nummer_praefix: 'EB-',
   etb_nummer_start: 100,
   meldung_nummer_praefix: 'M-',
@@ -138,6 +139,8 @@ describe('EinsatzAufbewahrung', () => {
         zeitdarstellung: 'datum_uhrzeit',
         einheiten: 'imperial',
         koordinatenformat: 'mgrs',
+        // Fehlte die PZC-Liste im Merge, leerte dieses Speichern sie (LLH-2549).
+        pzc_liste: 'by-2023-12',
         etb_nummer_praefix: 'EB-',
         etb_nummer_start: 100,
         meldung_nummer_praefix: 'M-',

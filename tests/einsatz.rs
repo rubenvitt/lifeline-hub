@@ -5,7 +5,7 @@ use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 use crate::common;
-use common::{benutzer_anlegen, login_cookie, setup, setup_mit_pool};
+use common::{anfrage, benutzer_anlegen, login_cookie, setup, setup_mit_pool};
 
 /// Legt als gegebener Cookie-Inhaber einen Einsatz an und liefert (Status, JSON).
 async fn einsatz_anlegen(
@@ -1679,6 +1679,40 @@ async fn einstellungen_put_ungueltige_konventionen_sind_400() {
     // Leere/blanke Zeitzone wird via bereinige zu „unset" (None) → 200, nicht 400.
     let (status, _) = einstellungen_put(&app, &admin, id, json!({ "zeitzone": "   " })).await;
     assert_eq!(status, StatusCode::OK);
+}
+
+/// PZC-Liste am Einsatz (LLH-2549): eigene Kennung, unbekannte 400, die der Organisation steht in
+/// `org_defaults`.
+#[tokio::test]
+async fn einstellungen_pzc_liste_am_einsatz_mit_org_vorgabe() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (_, einsatz) = einsatz_anlegen(&app, &admin, "Lage").await;
+    let id = einsatz["id"].as_i64().unwrap();
+
+    let (status, _) = anfrage(
+        &app,
+        "PUT",
+        "/api/org-settings",
+        &admin,
+        Some(r#"{"pzc_liste":"ost-1.1"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (_, v) = einstellungen_get(&app, &admin, id).await;
+    assert_eq!(v["pzc_liste"], Value::Null, "der Einsatz erbt");
+    assert_eq!(v["org_defaults"]["pzc_liste"], "ost-1.1");
+
+    let (status, v) =
+        einstellungen_put(&app, &admin, id, json!({ "pzc_liste": "by-2023-12" })).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(v["pzc_liste"], "by-2023-12");
+    let (_, v) = einstellungen_get(&app, &admin, id).await;
+    assert_eq!(v["pzc_liste"], "by-2023-12");
+
+    let (status, _) = einstellungen_put(&app, &admin, id, json!({ "pzc_liste": "xy" })).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]

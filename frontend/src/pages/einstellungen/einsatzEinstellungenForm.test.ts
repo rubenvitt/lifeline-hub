@@ -31,6 +31,7 @@ const VOLL = {
   zeitdarstellung: 'datum_uhrzeit',
   einheiten: 'imperial',
   koordinatenformat: 'mgrs',
+  pzc_liste: 'by-2023-12',
   etb_nummer_praefix: 'EB-',
   etb_nummer_start: 100,
   meldung_nummer_praefix: 'M-',
@@ -52,7 +53,7 @@ const VOLL = {
 } as unknown as EinsatzEinstellungen;
 
 describe('zuUpdate', () => {
-  it('mappt alle 20 Felder des Vollersatz-Payloads aus dem geladenen Zustand', () => {
+  it('mappt alle 21 Felder des Vollersatz-Payloads aus dem geladenen Zustand', () => {
     expect(zuUpdate(VOLL)).toEqual({
       standard_modul: 'etb',
       basemap_modus: 'offline',
@@ -62,6 +63,7 @@ describe('zuUpdate', () => {
       zeitdarstellung: 'datum_uhrzeit',
       einheiten: 'imperial',
       koordinatenformat: 'mgrs',
+      pzc_liste: 'by-2023-12',
       etb_nummer_praefix: 'EB-',
       etb_nummer_start: 100,
       meldung_nummer_praefix: 'M-',
@@ -157,7 +159,9 @@ describe('normalisiereAllgemein', () => {
       zeitdarstellung: null,
       einheiten: null,
       koordinatenformat: null,
+      pzc_liste: null,
     });
+    expect(normalisiereAllgemein({ pzc_liste: 'ost-1.1' }).pzc_liste).toBe('ost-1.1');
   });
 });
 
@@ -228,6 +232,7 @@ describe('initial* (Umkehr fuer die Formularvorbelegung)', () => {
       zeitdarstellung: 'datum_uhrzeit',
       einheiten: 'imperial',
       koordinatenformat: 'mgrs',
+      pzc_liste: 'by-2023-12',
     });
     expect(initialAufbewahrung(VOLL)).toEqual({ retention_dauer_tage: 90 });
     expect(initialVerhalten(VOLL)).toEqual({

@@ -141,6 +141,8 @@ pub struct EinsatzEinstellungen {
     pub zeitdarstellung: Option<String>,
     pub einheiten: Option<String>,
     pub koordinatenformat: Option<String>,
+    /// Kennung der PZC-Liste (`person::pzc`); `None` = die der Organisation, sonst die Vorgabe.
+    pub pzc_liste: Option<String>,
     // Verhalten & Automatik (LFH-133); None = projektweiter Default.
     pub etb_nummer_praefix: Option<String>,
     pub etb_nummer_start: Option<i64>,
@@ -174,6 +176,7 @@ impl EinsatzEinstellungen {
             zeitdarstellung: None,
             einheiten: None,
             koordinatenformat: None,
+            pzc_liste: None,
             etb_nummer_praefix: None,
             etb_nummer_start: None,
             meldung_nummer_praefix: None,
@@ -237,6 +240,7 @@ impl EinsatzEinstellungen {
             zeitdarstellung: self.zeitdarstellung.clone(),
             einheiten: self.einheiten.clone(),
             koordinatenformat: self.koordinatenformat.clone(),
+            pzc_liste: self.pzc_liste.clone(),
             etb_nummer_praefix: self.etb_nummer_praefix.clone(),
             etb_nummer_start: self.etb_nummer_start,
             meldung_nummer_praefix: self.meldung_nummer_praefix.clone(),
@@ -274,6 +278,9 @@ pub struct EinstellungenAnzeige {
     pub einheiten: Option<String>,
     #[schema(value_type = Option<Koordinatenformat>)]
     pub koordinatenformat: Option<String>,
+    /// Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die der Organisation, sonst die
+    /// Vorgabe.
+    pub pzc_liste: Option<String>,
     // Verhalten & Automatik (LFH-133).
     pub etb_nummer_praefix: Option<String>,
     pub etb_nummer_start: Option<i64>,
@@ -313,7 +320,7 @@ pub async fn laden_oder_default(
     let row = sqlx::query_as::<_, EinsatzEinstellungen>(
         "SELECT einsatz_id, standard_modul, basemap_modus, karten_zoom_start, \
                 fachebenen_sichtbar, zeitzone, zeitdarstellung, einheiten, koordinatenformat, \
-                etb_nummer_praefix, etb_nummer_start, meldung_nummer_praefix, meldung_nummer_start, \
+                pzc_liste, etb_nummer_praefix, etb_nummer_start, meldung_nummer_praefix, meldung_nummer_start, \
                 auftrag_nummer_praefix, auftrag_nummer_start, meldung_bestaetigung_frist_min, \
                 auftrag_quittierung_frist_min, rueckmeldung_frist_min, br_wartezeit_schwelle_min, auto_etb_eintraege, retention_dauer_tage, \
                 geaendert_at, geaendert_von \
@@ -346,6 +353,7 @@ pub struct EinstellungenDaten<'a> {
     pub zeitdarstellung: Option<&'a str>,
     pub einheiten: Option<&'a str>,
     pub koordinatenformat: Option<&'a str>,
+    pub pzc_liste: Option<&'a str>,
     // Verhalten & Automatik (LFH-133).
     pub etb_nummer_praefix: Option<&'a str>,
     pub etb_nummer_start: Option<i64>,
@@ -372,11 +380,11 @@ pub async fn speichern(
         "INSERT INTO einsatz_einstellungen \
             (einsatz_id, standard_modul, basemap_modus, karten_zoom_start, \
              fachebenen_sichtbar, zeitzone, zeitdarstellung, einheiten, koordinatenformat, \
-             etb_nummer_praefix, etb_nummer_start, meldung_nummer_praefix, meldung_nummer_start, \
+             pzc_liste, etb_nummer_praefix, etb_nummer_start, meldung_nummer_praefix, meldung_nummer_start, \
              auftrag_nummer_praefix, auftrag_nummer_start, meldung_bestaetigung_frist_min, \
              auftrag_quittierung_frist_min, rueckmeldung_frist_min, br_wartezeit_schwelle_min, auto_etb_eintraege, retention_dauer_tage, \
              geaendert_at, geaendert_von) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?) \
          ON CONFLICT(einsatz_id) DO UPDATE SET \
              standard_modul = excluded.standard_modul, \
              basemap_modus = excluded.basemap_modus, \
@@ -386,6 +394,7 @@ pub async fn speichern(
              zeitdarstellung = excluded.zeitdarstellung, \
              einheiten = excluded.einheiten, \
              koordinatenformat = excluded.koordinatenformat, \
+             pzc_liste = excluded.pzc_liste, \
              etb_nummer_praefix = excluded.etb_nummer_praefix, \
              etb_nummer_start = excluded.etb_nummer_start, \
              meldung_nummer_praefix = excluded.meldung_nummer_praefix, \
@@ -410,6 +419,7 @@ pub async fn speichern(
     .bind(daten.zeitdarstellung)
     .bind(daten.einheiten)
     .bind(daten.koordinatenformat)
+    .bind(daten.pzc_liste)
     .bind(daten.etb_nummer_praefix)
     .bind(daten.etb_nummer_start)
     .bind(daten.meldung_nummer_praefix)
@@ -530,6 +540,7 @@ mod tests {
                 zeitdarstellung: Some("taktisch"),
                 einheiten: Some("metrisch"),
                 koordinatenformat: Some("mgrs"),
+                pzc_liste: Some("by-2023-12"),
                 ..Default::default()
             },
         )
@@ -542,6 +553,11 @@ mod tests {
         assert_eq!(gespeichert.zeitdarstellung.as_deref(), Some("taktisch"));
         assert_eq!(gespeichert.einheiten.as_deref(), Some("metrisch"));
         assert_eq!(gespeichert.koordinatenformat.as_deref(), Some("mgrs"));
+        assert_eq!(gespeichert.pzc_liste.as_deref(), Some("by-2023-12"));
+        assert_eq!(
+            gespeichert.anzeige().pzc_liste.as_deref(),
+            Some("by-2023-12")
+        );
         assert!(gespeichert.geaendert_at.is_some());
         assert_eq!(gespeichert.geaendert_von, Some(bid));
 
@@ -569,6 +585,7 @@ mod tests {
         // Upsert überschreibt auch die Anzeige-Konventionen (Vollersatz).
         assert_eq!(zweite.zeitdarstellung, None);
         assert_eq!(zweite.koordinatenformat, None);
+        assert_eq!(zweite.pzc_liste, None);
 
         let anzahl: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM einsatz_einstellungen WHERE einsatz_id = ?")

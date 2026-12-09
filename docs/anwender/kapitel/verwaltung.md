@@ -31,13 +31,16 @@ Nachschlagen.
 2. Unter „Darstellung“ „Zeitzone“, „Zeitdarstellung“, „Einheiten“ und „Koordinatenformat“ wählen.
    „Zeitdarstellung“ ist „Taktisch“ (101430okt26, die Vorgabe) oder „Datum und Uhrzeit“
    (10.10.26 14:30).
-3. Unter „Ort-Vorschau“ bei Bedarf eine eigene „Geocoder-URL“ eintragen. Sie gilt nur für diese
+3. Unter „Patientenanmeldung“ die „PZC-Liste“ der eigenen Leitstelle wählen. Leer gilt die Liste
+   für Berlin, Brandenburg, Sachsen und Sachsen-Anhalt (Version 1.1); ein Einsatz kann eine andere
+   wählen.
+4. Unter „Ort-Vorschau“ bei Bedarf eine eigene „Geocoder-URL“ eintragen. Sie gilt nur für diese
    Installation.
 
    ![Seite „Anzeige-Konventionen“ mit Darstellung und Ort-Vorschau, alle Felder auf der Vorgabe](../bilder/verwaltung/anzeige.png)
 
-4. Unter „Fremdebenen“ bei Bedarf „Fremdebenen dürfen das eigene Netz abrufen“ einschalten.
-5. „Speichern“ wählen. Die App meldet „Einstellungen gespeichert“.
+5. Unter „Fremdebenen“ bei Bedarf „Fremdebenen dürfen das eigene Netz abrufen“ einschalten.
+6. „Speichern“ wählen. Die App meldet „Einstellungen gespeichert“.
 
 ### Nummern, Fristen und automatische ETB-Einträge vorgeben
 
