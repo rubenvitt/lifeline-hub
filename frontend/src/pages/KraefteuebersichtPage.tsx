@@ -20,7 +20,6 @@ import {
   kraefteuebersichtPfad,
   lageberichtDetailPfad,
   nachforderungenPfad,
-  personalPfad,
 } from '../routing/deeplinks';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { useAdressWert } from '../routing/useAdressWert';
@@ -222,8 +221,8 @@ export const SICHT_WORT: Record<MeldebildSicht, string> = {
  * Kräfteverlauf (LLH-2297) als eigene Ansicht der Adresse (`?ansicht=verlauf`), damit er als
  * eigenständiger Baustein mit umziehen kann (LLH-2294).
  */
-type Darstellung = 'liste' | 'abschnitte' | 'personen' | 'verlauf';
-type Einheitendarstellung = Exclude<Darstellung, 'verlauf' | 'personen'>;
+type Darstellung = 'liste' | 'abschnitte' | 'verlauf';
+type Einheitendarstellung = Exclude<Darstellung, 'verlauf'>;
 const DARSTELLUNG_SCHLUESSEL = 'lfh:kraefte:darstellung';
 function gemerkteDarstellung(): Einheitendarstellung {
   return sicherLesen(DARSTELLUNG_SCHLUESSEL) === 'abschnitte' ? 'abschnitte' : 'liste';
@@ -1326,11 +1325,6 @@ export default function KraefteuebersichtPage() {
             beschriftung="Darstellung"
             wert={darstellung}
             onWechsel={(d) => {
-              // Die Personenliste ist eine eigene Ansicht der Seite (LLH-2543, `KraefteSeite`).
-              if (d === 'personen') {
-                void navigate(personalPfad(einsatzId));
-                return;
-              }
               if (d === 'verlauf') {
                 setzeAnsicht('verlauf');
                 return;
@@ -1342,12 +1336,6 @@ export default function KraefteuebersichtPage() {
             optionen={[
               { wert: 'liste', label: 'Liste' },
               { wert: 'abschnitte', label: 'Abschnitte' },
-              {
-                wert: 'personen',
-                label: 'Personen',
-                gesperrt:
-                  frei.personal === false ? (modulSperre(['Personal']) ?? undefined) : undefined,
-              },
               { wert: 'verlauf', label: 'Verlauf' },
             ]}
           />
