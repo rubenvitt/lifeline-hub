@@ -787,8 +787,24 @@ export function istSprungGesperrt(key: string, freigaben?: ModulFreigaben): bool
  * ist nie gesperrt.
  */
 export function istPfadGesperrt(pfad: string, freigaben?: ModulFreigaben): boolean {
-  const modul = modulAusPfad(pfad.split(/[?#]/)[0]);
-  return modul != null && istSprungGesperrt(modul.key, freigaben);
+  const [pfadTeil, suche = ''] = pfad.split('#')[0].split('?');
+  const modul = modulAusPfad(pfadTeil);
+  if (modul == null) return false;
+  if (istSprungGesperrt(modul.key, freigaben)) return true;
+  return istPersonenAnsicht(pfadTeil, suche) && istSprungGesperrt('personal', freigaben);
+}
+
+/**
+ * Führt ein Pfad in die Ansicht „Personen“ der Kräfte (LLH-2543)? Sie zeigt die Daten des Moduls
+ * Personal und steht ohne dessen Freigabe gesperrt; ein Sprung dorthin ist es also auch. Dazu
+ * zählt die alte Liste `personal`, die in die Ansicht weiterleitet.
+ */
+function istPersonenAnsicht(pfadTeil: string, suche: string): boolean {
+  const teile = pfadTeil.split('/').filter(Boolean);
+  if (teile[0] !== 'einsaetze') return false;
+  if (teile[2] === 'personal') return teile[3] == null;
+  // Ein Muster statt URLSearchParams: kein Leser des Parameters, nur ein Vergleich mit dem Ziel.
+  return teile[2] === 'kraefteuebersicht' && /(?:^|&)ansicht=personen(?:&|$)/.test(suche);
 }
 
 /**
