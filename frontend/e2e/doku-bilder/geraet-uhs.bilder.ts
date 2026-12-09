@@ -26,6 +26,9 @@ import {
  *   laptop-uhs.png  frontend/src/geraet/GeraetStellePage.tsx, frontend/src/pages/uhs/UhsKraefte.tsx
  *   material-entnehmen.png  frontend/src/geraet/material/MaterialZaehlSeite.tsx
  *   material-status.png     frontend/src/geraet/material/MaterialGeraetStatus.tsx
+ *   material-nachschub.png  frontend/src/geraet/material/NachschubMeldenPage.tsx,
+ *                           frontend/src/geraet/material/nachschub.ts,
+ *                           frontend/src/geraet/GeraetMeldungen.tsx (Bediendichte „Handschuh“)
  */
 
 const KAPITEL = 'geraet-uhs';
@@ -268,6 +271,36 @@ test.describe(KAPITEL, () => {
       await expect(geraet.getByRole('button', { name: 'Rückgängig: Absaugpumpe' })).toBeVisible();
       await geraet.mouse.move(0, 0);
       await fotografiere(geraet.locator('main'), KAPITEL, 'material-status');
+    } finally {
+      await kontext.close();
+    }
+  });
+
+  test('Nachschub melden am Tablet, mit Handschuh', async ({ page, browser }) => {
+    const { kontext, geraet, nav, einsatz, uhs } = await uhsGeraet(
+      page,
+      browser,
+      'uhs-tablet',
+      'Tablet Eingang',
+      KONTEXTE.tablet,
+    );
+    try {
+      await materialDerUhs(page, einsatz, uhs.id);
+      await geraet.getByRole('button', { name: 'Gerätemenü' }).click();
+      await geraet.getByRole('menuitem', { name: 'Handschuh' }).click();
+      await expect(geraet.getByRole('menu')).toHaveCount(0);
+
+      await nav.getByRole('link', { name: 'Material' }).click();
+      await geraet.getByRole('button', { name: 'Nachschub melden' }).click();
+      await expect(
+        geraet.getByRole('heading', { level: 1, name: 'Nachschub melden' }),
+      ).toBeVisible();
+      const inhalt = geraet.getByLabel('Inhalt');
+      await expect(inhalt).toHaveValue(/Verbandpäckchen: Rest 6 von 40/);
+      await inhalt.focus();
+      await inhalt.blur();
+      await geraet.mouse.move(0, 0);
+      await fotografiere(geraet.locator('main'), KAPITEL, 'material-nachschub');
     } finally {
       await kontext.close();
     }

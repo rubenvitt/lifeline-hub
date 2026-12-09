@@ -819,6 +819,10 @@ pub struct EinstellungenUpdate {
     pub zeitdarstellung: Option<String>,
     pub einheiten: Option<String>,
     pub koordinatenformat: Option<String>,
+    /// Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die der Organisation, sonst die
+    /// Vorgabe. Unbekannt → 400.
+    #[serde(default)]
+    pub pzc_liste: Option<String>,
     // Verhalten & Automatik (LFH-133). Präfixe display-only; Startwerte/Fristen 1-basiert.
     pub etb_nummer_praefix: Option<String>,
     pub etb_nummer_start: Option<i64>,
@@ -938,6 +942,12 @@ pub async fn einstellungen_setzen(
             return Err(AppError::Validation("Ungültiges koordinatenformat".into()));
         }
     }
+    let pzc_liste = bereinige(req.pzc_liste);
+    if let Some(k) = pzc_liste.as_deref() {
+        if !crate::person::pzc::ist_gueltige_pzc_liste(k) {
+            return Err(AppError::Validation("Unbekannte pzc_liste".into()));
+        }
+    }
 
     // Verhalten & Automatik (LFH-133) — Präfixe bereinigen + validieren (400).
     let etb_nummer_praefix = bereinige(req.etb_nummer_praefix);
@@ -1055,6 +1065,7 @@ pub async fn einstellungen_setzen(
             zeitdarstellung: zeitdarstellung.as_deref(),
             einheiten: einheiten.as_deref(),
             koordinatenformat: koordinatenformat.as_deref(),
+            pzc_liste: pzc_liste.as_deref(),
             etb_nummer_praefix: etb_nummer_praefix.as_deref(),
             etb_nummer_start: req.etb_nummer_start,
             meldung_nummer_praefix: meldung_nummer_praefix.as_deref(),

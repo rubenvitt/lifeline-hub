@@ -25,12 +25,14 @@ import { KATEGORIEN } from '../../aufbewahrung/kategorieText';
  * bei Änderung über diese Wege.
  */
 
-/** Anzeige-Sektion: Darstellungs-Defaults + Geocoder. */
+/** Anzeige-Sektion: Darstellungs-Defaults, PZC-Liste, Geocoder. */
 export interface FormWerteAnzeige {
   zeitzone?: string;
   zeitdarstellung?: Zeitdarstellung;
   einheiten?: EinheitenSystem;
   koordinatenformat?: Koordinatenformat;
+  /** Kennung der PZC-Liste (LLH-2549); leer = Vorgabe. */
+  pzc_liste?: string;
   /** Geocoder-URL (LLH-2183): eigener Schreibweg, {@link normalisiereAnzeige} lässt sie weg;
    *  {@link geocoderAusForm} bereitet sie auf. */
   geocoder_url?: string;
@@ -75,6 +77,7 @@ export function zuUpdate(e: OrgEinstellungen): OrgEinstellungenUpdate {
     zeitdarstellung: e.zeitdarstellung ?? null,
     einheiten: e.einheiten ?? null,
     koordinatenformat: e.koordinatenformat ?? null,
+    pzc_liste: e.pzc_liste ?? null,
     retention_dauer_tage: e.retention_dauer_tage ?? null,
     skelett_dauer_tage: e.skelett_dauer_tage ?? null,
     nachbereitung_tage: e.nachbereitung_tage ?? null,
@@ -96,13 +99,14 @@ export function normalisiereAnzeige(
   w: FormWerteAnzeige,
 ): Pick<
   OrgEinstellungenUpdate,
-  'zeitzone' | 'zeitdarstellung' | 'einheiten' | 'koordinatenformat'
+  'zeitzone' | 'zeitdarstellung' | 'einheiten' | 'koordinatenformat' | 'pzc_liste'
 > {
   return {
     zeitzone: w.zeitzone?.trim() || null,
     zeitdarstellung: w.zeitdarstellung ?? null,
     einheiten: w.einheiten ?? null,
     koordinatenformat: w.koordinatenformat ?? null,
+    pzc_liste: w.pzc_liste || null,
   };
 }
 
@@ -175,6 +179,7 @@ export function initialAnzeige(e: OrgEinstellungen): FormWerteAnzeige {
     zeitdarstellung: e.zeitdarstellung ?? undefined,
     einheiten: e.einheiten ?? undefined,
     koordinatenformat: e.koordinatenformat ?? undefined,
+    pzc_liste: e.pzc_liste ?? undefined,
     geocoder_url: e.geocoder_url ?? undefined,
     fremdebenen_lan_erlaubt: e.fremdebenen_lan_erlaubt === true,
   };

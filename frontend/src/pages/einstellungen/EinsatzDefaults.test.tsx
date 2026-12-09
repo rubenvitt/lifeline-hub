@@ -32,6 +32,7 @@ const VOLL = {
   zeitdarstellung: 'datum_uhrzeit',
   einheiten: 'imperial',
   koordinatenformat: 'mgrs',
+  pzc_liste: 'by-2023-12',
   retention_dauer_tage: 90,
   skelett_dauer_tage: null as number | null,
   nachbereitung_tage: 30 as number | null,
@@ -87,6 +88,8 @@ describe('EinsatzDefaults', () => {
         zeitdarstellung: 'datum_uhrzeit',
         einheiten: 'imperial',
         koordinatenformat: 'mgrs',
+        // Fehlte die PZC-Liste im Merge, leerte dieses Speichern sie (LLH-2549).
+        pzc_liste: 'by-2023-12',
         retention_dauer_tage: 90,
         skelett_dauer_tage: null,
         nachbereitung_tage: 30,

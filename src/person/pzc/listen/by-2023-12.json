@@ -1,0 +1,960 @@
+{
+ "kennung": "by-2023-12",
+ "bereich": "Bayern",
+ "titel": "Patientenzuweisungscodes Bayern (auf der Grundlage der bundeseinheitlichen PZC)",
+ "fassung": "gültig ab 06.12.2023",
+ "gueltig_ab": "2023-12-06",
+ "veroeffentlicht_von": "Stadt Nürnberg (ILS/ZRF Nürnberg)",
+ "quelle": "https://www.nuernberg.de/imperia/md/content/verwaltungsbigliothek/kvb/pzcuebersichtmittelfranken.pdf",
+ "hinweise": [
+  "540 Wortlaut über zwei Zeilen zusammengesetzt",
+  "541 fehlt in der Vorlage"
+ ],
+ "codes": [
+  {
+   "nr": "131",
+   "text": "Reanimation laufend / intermittierend",
+   "gruppe": "Reanimation"
+  },
+  {
+   "nr": "132",
+   "text": "Reanimation ROSC",
+   "gruppe": "Reanimation"
+  },
+  {
+   "nr": "133",
+   "text": "Reanimation Trauma laufend/intermittierend",
+   "gruppe": "Reanimation"
+  },
+  {
+   "nr": "134",
+   "text": "Reanimation Hypothermie",
+   "gruppe": "Reanimation"
+  },
+  {
+   "nr": "140",
+   "text": "vvECMO Zuverlegung",
+   "gruppe": "ECMO"
+  },
+  {
+   "nr": "141",
+   "text": "vvECMO Abholung",
+   "gruppe": "ECMO"
+  },
+  {
+   "nr": "142",
+   "text": "vaECMO Zuverlegung",
+   "gruppe": "ECMO"
+  },
+  {
+   "nr": "143",
+   "text": "vaECMO Abholung",
+   "gruppe": "ECMO"
+  },
+  {
+   "nr": "144",
+   "text": "eCPR Zuverlegung",
+   "gruppe": "ECMO"
+  },
+  {
+   "nr": "145",
+   "text": "eCPR Abholung",
+   "gruppe": "ECMO"
+  },
+  {
+   "nr": "211",
+   "text": "Trauma Schockraum A mit SHT",
+   "gruppe": "Verletzungen / Unfälle – mehrfach"
+  },
+  {
+   "nr": "212",
+   "text": "Trauma Schockraum A ohne SHT",
+   "gruppe": "Verletzungen / Unfälle – mehrfach"
+  },
+  {
+   "nr": "213",
+   "text": "Trauma Schockraum B",
+   "gruppe": "Verletzungen / Unfälle – mehrfach"
+  },
+  {
+   "nr": "214",
+   "text": "Mehrfachverletzung sonstige",
+   "gruppe": "Verletzungen / Unfälle – mehrfach"
+  },
+  {
+   "nr": "215",
+   "text": "Mehrfachverletzung mit Augen",
+   "gruppe": "Verletzungen / Unfälle – mehrfach"
+  },
+  {
+   "nr": "219",
+   "text": "oberflächliche Verletzungen (bel. Lokalisation)",
+   "gruppe": "Verletzungen / Unfälle – mehrfach"
+  },
+  {
+   "nr": "221",
+   "text": "SHT offen",
+   "gruppe": "Verletzungen / Unfälle – Gesicht / Kopf"
+  },
+  {
+   "nr": "222",
+   "text": "SHT geschlossen",
+   "gruppe": "Verletzungen / Unfälle – Gesicht / Kopf"
+  },
+  {
+   "nr": "223",
+   "text": "Gesichtsverletzung",
+   "gruppe": "Verletzungen / Unfälle – Gesicht / Kopf"
+  },
+  {
+   "nr": "224",
+   "text": "Kopfverletzung",
+   "gruppe": "Verletzungen / Unfälle – Gesicht / Kopf"
+  },
+  {
+   "nr": "225",
+   "text": "Augenverletzung",
+   "gruppe": "Verletzungen / Unfälle – Gesicht / Kopf"
+  },
+  {
+   "nr": "231",
+   "text": "Thorax penetrierend",
+   "gruppe": "Verletzungen / Unfälle – Thorax"
+  },
+  {
+   "nr": "232",
+   "text": "Thorax geschlossen / stumpf",
+   "gruppe": "Verletzungen / Unfälle – Thorax"
+  },
+  {
+   "nr": "233",
+   "text": "Pneumothorax traumatisch",
+   "gruppe": "Verletzungen / Unfälle – Thorax"
+  },
+  {
+   "nr": "241",
+   "text": "Abdomen penetrierend",
+   "gruppe": "Verletzungen / Unfälle – Abdomen"
+  },
+  {
+   "nr": "242",
+   "text": "Abdomen geschlossen/stumpf",
+   "gruppe": "Verletzungen / Unfälle – Abdomen"
+  },
+  {
+   "nr": "243",
+   "text": "Akutes Abdomen (nicht Trauma)",
+   "gruppe": "Verletzungen / Unfälle – Abdomen"
+  },
+  {
+   "nr": "251",
+   "text": "Verl. der Wirbelsäule mit neurol. Ausfällen",
+   "gruppe": "Verletzungen / Unfälle – Wirbelsäule /spezielle Erkrankung oder Verletzung Wirbelsäule"
+  },
+  {
+   "nr": "252",
+   "text": "Verl. der Wirbelsäule ohne neurol. Ausfälle",
+   "gruppe": "Verletzungen / Unfälle – Wirbelsäule /spezielle Erkrankung oder Verletzung Wirbelsäule"
+  },
+  {
+   "nr": "253",
+   "text": "Rückenschmerzen, akut mit neurolog. Symptomatik",
+   "gruppe": "Verletzungen / Unfälle – Wirbelsäule /spezielle Erkrankung oder Verletzung Wirbelsäule"
+  },
+  {
+   "nr": "254",
+   "text": "Rückenschmerzen nicht traumatisch ohne neurologische Ausfälle",
+   "gruppe": "Verletzungen / Unfälle – Wirbelsäule /spezielle Erkrankung oder Verletzung Wirbelsäule"
+  },
+  {
+   "nr": "255",
+   "text": "Lähmung / Querschnitt akut (nicht Stroke)",
+   "gruppe": "Verletzungen / Unfälle – Wirbelsäule /spezielle Erkrankung oder Verletzung Wirbelsäule"
+  },
+  {
+   "nr": "261",
+   "text": "Becken offen",
+   "gruppe": "Verletzungen / Unfälle – Becken / Urogenital"
+  },
+  {
+   "nr": "262",
+   "text": "Becken geschlossen",
+   "gruppe": "Verletzungen / Unfälle – Becken / Urogenital"
+  },
+  {
+   "nr": "263",
+   "text": "Urogenitaltrauma (isoliert)",
+   "gruppe": "Verletzungen / Unfälle – Becken / Urogenital"
+  },
+  {
+   "nr": "271",
+   "text": "Fraktur Extremitäten offen",
+   "gruppe": "Verletzung / Unfälle – Extremitäten / Prellung / Luxationen"
+  },
+  {
+   "nr": "272",
+   "text": "Fraktur Extremitäten geschlossen",
+   "gruppe": "Verletzung / Unfälle – Extremitäten / Prellung / Luxationen"
+  },
+  {
+   "nr": "273",
+   "text": "Hüft- / Schenkelhalsfraktur",
+   "gruppe": "Verletzung / Unfälle – Extremitäten / Prellung / Luxationen"
+  },
+  {
+   "nr": "274",
+   "text": "Verl. d. Extrem. mit Gefäß-/Nervenverl.",
+   "gruppe": "Verletzung / Unfälle – Extremitäten / Prellung / Luxationen"
+  },
+  {
+   "nr": "275",
+   "text": "Handverletzung",
+   "gruppe": "Verletzung / Unfälle – Hand"
+  },
+  {
+   "nr": "276",
+   "text": "Fingeramputation",
+   "gruppe": "Verletzung / Unfälle – Hand"
+  },
+  {
+   "nr": "277",
+   "text": "Hand- / Extremitäten Amputation",
+   "gruppe": "Verletzung / Unfälle – Hand"
+  },
+  {
+   "nr": "279",
+   "text": "Sonstige Extremitätenverletzung",
+   "gruppe": "Verletzung / Unfälle – Extremitäten / Prellung / Luxationen"
+  },
+  {
+   "nr": "281",
+   "text": "Verbrennung / Verbrühung",
+   "gruppe": "Verletzung / Unfälle – physikalisch / chemisch"
+  },
+  {
+   "nr": "282",
+   "text": "Verätzung",
+   "gruppe": "Verletzung / Unfälle – physikalisch / chemisch"
+  },
+  {
+   "nr": "283",
+   "text": "Hochspannungstrauma (ab 1000 V~)",
+   "gruppe": "Verletzung / Unfälle – physikalisch / chemisch"
+  },
+  {
+   "nr": "284",
+   "text": "Barotrauma/Tauchunfall/Dekompressionskrankheit",
+   "gruppe": "Verletzung / Unfälle – physikalisch / chemisch"
+  },
+  {
+   "nr": "285",
+   "text": "Strahlentrauma",
+   "gruppe": "Verletzung / Unfälle – physikalisch / chemisch"
+  },
+  {
+   "nr": "286",
+   "text": "Hitzeerschöpfung / Hitzschlag",
+   "gruppe": "Verletzung / Unfälle – physikalisch / chemisch"
+  },
+  {
+   "nr": "287",
+   "text": "Unterkühlung / Erfrierung",
+   "gruppe": "Verletzung / Unfälle – physikalisch / chemisch"
+  },
+  {
+   "nr": "288",
+   "text": "(Beinahe-) Ertrinken / Badeunfall",
+   "gruppe": "Verletzung / Unfälle – physikalisch / chemisch"
+  },
+  {
+   "nr": "291",
+   "text": "Aortenaneurysma",
+   "gruppe": "Verletzung / Unfälle – Gefäß"
+  },
+  {
+   "nr": "292",
+   "text": "Extremitätenischaemie (akut)",
+   "gruppe": "Verletzung / Unfälle – Gefäß"
+  },
+  {
+   "nr": "293",
+   "text": "Aorta ascendens Dissektion (bestätigt)",
+   "gruppe": "Verletzung / Unfälle – Gefäß"
+  },
+  {
+   "nr": "294",
+   "text": "Aorta ascendens Dissektion (Verdacht)",
+   "gruppe": "Verletzung / Unfälle – Gefäß"
+  },
+  {
+   "nr": "299",
+   "text": "Gefäßchirurgischer Notfall, sonstiger",
+   "gruppe": "Verletzung / Unfälle – Gefäß"
+  },
+  {
+   "nr": "311",
+   "text": "Atemnot (unklar) / Atembeschwerden / ARI",
+   "gruppe": "Erkrankungen – Atmung / Lunge"
+  },
+  {
+   "nr": "312",
+   "text": "Obstruktion (Asthma / COPD)",
+   "gruppe": "Erkrankungen – Atmung / Lunge"
+  },
+  {
+   "nr": "313",
+   "text": "Hämoptoe / Hämoptysen",
+   "gruppe": "Erkrankungen – Atmung / Lunge"
+  },
+  {
+   "nr": "314",
+   "text": "(Bolus-) Aspiration",
+   "gruppe": "Erkrankungen – Atmung / Lunge"
+  },
+  {
+   "nr": "315",
+   "text": "Bronchitis / Pneumonie",
+   "gruppe": "Erkrankungen – Atmung / Lunge"
+  },
+  {
+   "nr": "316",
+   "text": "Hyperventilation",
+   "gruppe": "Erkrankungen – Atmung / Lunge"
+  },
+  {
+   "nr": "317",
+   "text": "Lungenödem (nicht kardial)",
+   "gruppe": "Erkrankungen – Atmung / Lunge"
+  },
+  {
+   "nr": "318",
+   "text": "Spontanpneumothorax",
+   "gruppe": "Erkrankungen – Atmung / Lunge"
+  },
+  {
+   "nr": "319",
+   "text": "Pneumologischer Notfall, sonstiger",
+   "gruppe": "Erkrankungen – Atmung / Lunge"
+  },
+  {
+   "nr": "321",
+   "text": "Anaphylaxie / Unverträglichkeitsreaktion",
+   "gruppe": "Erkrankungen – Innere (sonstige)"
+  },
+  {
+   "nr": "322",
+   "text": "Synkope / Kollaps",
+   "gruppe": "Erkrankungen – Innere (sonstige)"
+  },
+  {
+   "nr": "323",
+   "text": "Hypotonie",
+   "gruppe": "Erkrankungen – Innere (sonstige)"
+  },
+  {
+   "nr": "324",
+   "text": "Thrombose",
+   "gruppe": "Erkrankungen – Innere (sonstige)"
+  },
+  {
+   "nr": "325",
+   "text": "Unklares Fieber",
+   "gruppe": "Erkrankungen – Innere (sonstige)"
+  },
+  {
+   "nr": "326",
+   "text": "Exsikkose",
+   "gruppe": "Erkrankungen – Innere (sonstige)"
+  },
+  {
+   "nr": "329",
+   "text": "Internistischer Notfall, sonstiger",
+   "gruppe": "Erkrankungen – Innere (sonstige)"
+  },
+  {
+   "nr": "331",
+   "text": "Unklarer Brust- / Thoraxschmerz",
+   "gruppe": "Erkrankungen – Brustschmerz"
+  },
+  {
+   "nr": "332",
+   "text": "STEMI / „OMI“",
+   "gruppe": "Erkrankungen – Brustschmerz"
+  },
+  {
+   "nr": "333",
+   "text": "NSTEMI, instabile AP",
+   "gruppe": "Erkrankungen – Brustschmerz"
+  },
+  {
+   "nr": "341",
+   "text": "Arrhythmie",
+   "gruppe": "Erkrankungen – Herz- / Kreislauf"
+  },
+  {
+   "nr": "342",
+   "text": "Bradykardie",
+   "gruppe": "Erkrankungen – Herz- / Kreislauf"
+  },
+  {
+   "nr": "343",
+   "text": "Tachykardie",
+   "gruppe": "Erkrankungen – Herz- / Kreislauf"
+  },
+  {
+   "nr": "344",
+   "text": "Elektrounfall (bis 1000 V)",
+   "gruppe": "Erkrankungen – Herz- / Kreislauf"
+  },
+  {
+   "nr": "345",
+   "text": "Hypertensiver Notfall / Krise",
+   "gruppe": "Erkrankungen – Herz- / Kreislauf"
+  },
+  {
+   "nr": "346",
+   "text": "Kardiogener Schock",
+   "gruppe": "Erkrankungen – Herz- / Kreislauf"
+  },
+  {
+   "nr": "347",
+   "text": "Herzinsuffizienz",
+   "gruppe": "Erkrankungen – Herz- / Kreislauf"
+  },
+  {
+   "nr": "348",
+   "text": "Lungenembolie",
+   "gruppe": "Erkrankungen – Herz- / Kreislauf"
+  },
+  {
+   "nr": "349",
+   "text": "Kardiologischer Notfall, sonstiger",
+   "gruppe": "Erkrankungen – Herz- / Kreislauf"
+  },
+  {
+   "nr": "351",
+   "text": "Obere GI-Blutung",
+   "gruppe": "Erkrankungen – Abdomen"
+  },
+  {
+   "nr": "352",
+   "text": "Untere GI-Blutung",
+   "gruppe": "Erkrankungen – Abdomen"
+  },
+  {
+   "nr": "353",
+   "text": "Bauchschmerzen",
+   "gruppe": "Erkrankungen – Abdomen"
+  },
+  {
+   "nr": "354",
+   "text": "Gastroenteritis",
+   "gruppe": "Erkrankungen – Abdomen"
+  },
+  {
+   "nr": "359",
+   "text": "Gastroenterologischer Notfall, sonstiger",
+   "gruppe": "Erkrankungen – Abdomen"
+  },
+  {
+   "nr": "360",
+   "text": "Intoxikation Rauchgas / Reizgas (nicht CO)",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "361",
+   "text": "Intoxikation Alkohol",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "362",
+   "text": "Intoxikation Drogen / Rauschgift",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "363",
+   "text": "sonstige Intoxikation",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "364",
+   "text": "Intoxikation Lebensmittel",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "365",
+   "text": "Intoxikation Medikamente",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "366",
+   "text": "Intoxikation Pflanzenschutzmittel",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "367",
+   "text": "Intoxikation tierische Gifte",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "368",
+   "text": "Intoxikation Giftpflanzen",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "369",
+   "text": "Inhalative Intoxikation, sonstige",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "370",
+   "text": "Kohlenmonoxid - Vergiftung",
+   "gruppe": "Erkrankungen - Intoxikationen"
+  },
+  {
+   "nr": "371",
+   "text": "Meningitis / Enzephalitis",
+   "gruppe": "Erkrankungen - spezielle Infektionen"
+  },
+  {
+   "nr": "372",
+   "text": "TBC",
+   "gruppe": "Erkrankungen - spezielle Infektionen"
+  },
+  {
+   "nr": "373",
+   "text": "Sepsis (Infekt. + qSOFA mind. 2)",
+   "gruppe": "Erkrankungen - spezielle Infektionen"
+  },
+  {
+   "nr": "374",
+   "text": "Septischer Schock",
+   "gruppe": "Erkrankungen - spezielle Infektionen"
+  },
+  {
+   "nr": "375",
+   "text": "hochkontagiöse Erkrankung (Sonderiso)",
+   "gruppe": "Erkrankungen - spezielle Infektionen"
+  },
+  {
+   "nr": "376",
+   "text": "Covid-19 – SARS-CoV 2 (bestätigt)",
+   "gruppe": "Erkrankungen - spezielle Infektionen"
+  },
+  {
+   "nr": "377",
+   "text": "Covid-19 – SARS-CoV 2 (nicht bestätigt)",
+   "gruppe": "Erkrankungen - spezielle Infektionen"
+  },
+  {
+   "nr": "378",
+   "text": "SARS-CoV 2 zur Quarantäne – aktuelle Infektionskrankheit zur Quarantäne",
+   "gruppe": "Erkrankungen - spezielle Infektionen"
+  },
+  {
+   "nr": "379",
+   "text": "Infektiologischer Notfall, sonstige",
+   "gruppe": "Erkrankungen - spezielle Infektionen"
+  },
+  {
+   "nr": "391",
+   "text": "Akuter endokrinologischer Notfall",
+   "gruppe": "Erkrankungen – sonstige Erkrankungen"
+  },
+  {
+   "nr": "392",
+   "text": "Hyperglykämie",
+   "gruppe": "Erkrankungen – sonstige Erkrankungen"
+  },
+  {
+   "nr": "393",
+   "text": "Hypoglykämie",
+   "gruppe": "Erkrankungen – sonstige Erkrankungen"
+  },
+  {
+   "nr": "411",
+   "text": "Anhaltender epileptischer Anfall",
+   "gruppe": "Neurologisch"
+  },
+  {
+   "nr": "412",
+   "text": "epileptischer Anfall (stattgehabt)",
+   "gruppe": "Neurologisch"
+  },
+  {
+   "nr": "413",
+   "text": "Kopf- / Gesichtsschmerz (bei SK1 NC!)",
+   "gruppe": "Neurologisch"
+  },
+  {
+   "nr": "414",
+   "text": "Vigilanzminderung / Koma (ohne Trauma)",
+   "gruppe": "Neurologisch"
+  },
+  {
+   "nr": "415",
+   "text": "Schwindel",
+   "gruppe": "Neurologisch"
+  },
+  {
+   "nr": "419",
+   "text": "Neurologischer Notfall, sonstiger",
+   "gruppe": "Neurologisch"
+  },
+  {
+   "nr": "421",
+   "text": "Schlaganfall / Blutung < 24h oder unklar",
+   "gruppe": "Neurologisch"
+  },
+  {
+   "nr": "423",
+   "text": "Schlaganfall / Blutung > 24h",
+   "gruppe": "Neurologisch"
+  },
+  {
+   "nr": "425",
+   "text": "diagnostizierter cerebraler Gefäßverschluss zur Thrombektomie",
+   "gruppe": "Neurologisch"
+  },
+  {
+   "nr": "431",
+   "text": "Suizid, angedroht",
+   "gruppe": "Psychiatrisch"
+  },
+  {
+   "nr": "432",
+   "text": "Einweisung, psychiatrische",
+   "gruppe": "Psychiatrisch"
+  },
+  {
+   "nr": "433",
+   "text": "Einweisung (nach LandesPsychKG)",
+   "gruppe": "Psychiatrisch"
+  },
+  {
+   "nr": "434",
+   "text": "Einweisung (nach LandesPsychKG), mit Fixierung",
+   "gruppe": "Psychiatrisch"
+  },
+  {
+   "nr": "435",
+   "text": "Akute Verwirrtheit / Delir",
+   "gruppe": "Psychiatrisch"
+  },
+  {
+   "nr": "511",
+   "text": "pädiatrisch – Atemnot",
+   "gruppe": "Pädiatrisch"
+  },
+  {
+   "nr": "512",
+   "text": "schwerer Husten (Pseudokrupp)",
+   "gruppe": "Pädiatrisch"
+  },
+  {
+   "nr": "513",
+   "text": "pädiatrisch – Fieberkrampf",
+   "gruppe": "Pädiatrisch"
+  },
+  {
+   "nr": "519",
+   "text": "pädiatrischer Notfall, sonstiger",
+   "gruppe": "Pädiatrisch"
+  },
+  {
+   "nr": "521",
+   "text": "< 16 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – präklinische Geburt"
+  },
+  {
+   "nr": "522",
+   "text": "16+0 SSW bis 21+6 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – präklinische Geburt"
+  },
+  {
+   "nr": "523",
+   "text": "22+0 SSW bis 28+6 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – präklinische Geburt"
+  },
+  {
+   "nr": "524",
+   "text": "29+0 SSW bis 31+6 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – präklinische Geburt"
+  },
+  {
+   "nr": "525",
+   "text": "32+0 SSW bis 35+6 SSW und jede Wachstumsstörung des Feten",
+   "gruppe": "Schwangerschaft / Geburtshilfe – präklinische Geburt"
+  },
+  {
+   "nr": "526",
+   "text": "ab 36+0 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – präklinische Geburt"
+  },
+  {
+   "nr": "527",
+   "text": "ab 36+0 SSW bei Diabetes",
+   "gruppe": "Schwangerschaft / Geburtshilfe – präklinische Geburt"
+  },
+  {
+   "nr": "528",
+   "text": "Drillinge bis 32+6 SSW, alle über 3 Mehrlinge",
+   "gruppe": "Schwangerschaft / Geburtshilfe – präklinische Geburt"
+  },
+  {
+   "nr": "529",
+   "text": "Drillinge ab 33+0 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – präklinische Geburt"
+  },
+  {
+   "nr": "530",
+   "text": "akute fetale Gefährdung, Erstversorgung ggf. in ungeeigneter Klinik",
+   "gruppe": "Schwangerschaft / Geburtshilfe - einsetzende Geburt"
+  },
+  {
+   "nr": "531",
+   "text": "< 16 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe - einsetzende Geburt"
+  },
+  {
+   "nr": "532",
+   "text": "16+0 SSW bis 21+6 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe - einsetzende Geburt"
+  },
+  {
+   "nr": "533",
+   "text": "22+0 SSW bis 28+6 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe - einsetzende Geburt"
+  },
+  {
+   "nr": "534",
+   "text": "29+0 SSW bis 31+6 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe - einsetzende Geburt"
+  },
+  {
+   "nr": "535",
+   "text": "32+0 SSW bis 35+6 SSW und jede Wachstumsstörung des Feten",
+   "gruppe": "Schwangerschaft / Geburtshilfe - einsetzende Geburt"
+  },
+  {
+   "nr": "536",
+   "text": "ab 36+0 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe - einsetzende Geburt"
+  },
+  {
+   "nr": "537",
+   "text": "ab 36+0 SSW bei Diabetes",
+   "gruppe": "Schwangerschaft / Geburtshilfe - einsetzende Geburt"
+  },
+  {
+   "nr": "538",
+   "text": "Drillinge bis 32+6 SSW, alle über 3 Mehrlinge",
+   "gruppe": "Schwangerschaft / Geburtshilfe - einsetzende Geburt"
+  },
+  {
+   "nr": "539",
+   "text": "Drillinge ab 33+0 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe - einsetzende Geburt"
+  },
+  {
+   "nr": "540",
+   "text": "akute fetale Gefährdung, Erstversorgung ggf. in ungeeigneter Klinik",
+   "gruppe": "Schwangerschaft / Geburtshilfe – Notfall in der Schwangerschaft"
+  },
+  {
+   "nr": "542",
+   "text": "16+0 SSW bis 21+6 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – Notfall in der Schwangerschaft"
+  },
+  {
+   "nr": "543",
+   "text": "22+0 SSW bis 28+6 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – Notfall in der Schwangerschaft"
+  },
+  {
+   "nr": "544",
+   "text": "29+0 SSW bis 31+6 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – Notfall in der Schwangerschaft"
+  },
+  {
+   "nr": "545",
+   "text": "32+0 SSW bis 35+6 SSW und jede Wachstumsstörung des Feten",
+   "gruppe": "Schwangerschaft / Geburtshilfe – Notfall in der Schwangerschaft"
+  },
+  {
+   "nr": "546",
+   "text": "ab 36+0 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – Notfall in der Schwangerschaft"
+  },
+  {
+   "nr": "547",
+   "text": "ab 36+0 SSW bei Diabetes",
+   "gruppe": "Schwangerschaft / Geburtshilfe – Notfall in der Schwangerschaft"
+  },
+  {
+   "nr": "548",
+   "text": "Drillinge bis 32+6 SSW, alle über 3 Mehrlinge",
+   "gruppe": "Schwangerschaft / Geburtshilfe – Notfall in der Schwangerschaft"
+  },
+  {
+   "nr": "549",
+   "text": "Drillinge ab 33+0 SSW",
+   "gruppe": "Schwangerschaft / Geburtshilfe – Notfall in der Schwangerschaft"
+  },
+  {
+   "nr": "551",
+   "text": "vaginale Blutung",
+   "gruppe": "Gynäkologisch"
+  },
+  {
+   "nr": "552",
+   "text": "Unterbauchschmerzen",
+   "gruppe": "Gynäkologisch"
+  },
+  {
+   "nr": "553",
+   "text": "Sexualdelikt",
+   "gruppe": "Gynäkologisch"
+  },
+  {
+   "nr": "559",
+   "text": "gynäkologischer Notfall, sonstiger",
+   "gruppe": "Gynäkologisch"
+  },
+  {
+   "nr": "601",
+   "text": "Transport zu definierten Leistungen",
+   "gruppe": "Sonstige Einsätze und Transporte"
+  },
+  {
+   "nr": "602",
+   "text": "Transport zu geplanter Dialyse",
+   "gruppe": "Sonstige Einsätze und Transporte"
+  },
+  {
+   "nr": "603",
+   "text": "Transport zu geplantem Herzkatheter",
+   "gruppe": "Sonstige Einsätze und Transporte"
+  },
+  {
+   "nr": "604",
+   "text": "Transport zu geplantem CT",
+   "gruppe": "Sonstige Einsätze und Transporte"
+  },
+  {
+   "nr": "605",
+   "text": "Transport zu geplantem MRT",
+   "gruppe": "Sonstige Einsätze und Transporte"
+  },
+  {
+   "nr": "701",
+   "text": "Haut- und Geschlechtskrankheiten",
+   "gruppe": "Haut- und Geschlechtserkrankungen"
+  },
+  {
+   "nr": "711",
+   "text": "Nieren- / Harnleiterkolik",
+   "gruppe": "Urologie"
+  },
+  {
+   "nr": "712",
+   "text": "Hodenschmerz",
+   "gruppe": "Urologie"
+  },
+  {
+   "nr": "713",
+   "text": "Harnverhalt (akut)",
+   "gruppe": "Urologie"
+  },
+  {
+   "nr": "714",
+   "text": "Hämaturie",
+   "gruppe": "Urologie"
+  },
+  {
+   "nr": "715",
+   "text": "Katheterwechsel (transurethral)",
+   "gruppe": "Urologie"
+  },
+  {
+   "nr": "716",
+   "text": "Katheterwechsel (suprapubisch)",
+   "gruppe": "Urologie"
+  },
+  {
+   "nr": "717",
+   "text": "Katheterverlust / -verstopfung",
+   "gruppe": "Urologie"
+  },
+  {
+   "nr": "718",
+   "text": "Harnwegsinfekt",
+   "gruppe": "Urologie"
+  },
+  {
+   "nr": "719",
+   "text": "urologischer Notfall, sonstiger",
+   "gruppe": "Urologie"
+  },
+  {
+   "nr": "721",
+   "text": "akute Augenerkrankung",
+   "gruppe": "Augen"
+  },
+  {
+   "nr": "729",
+   "text": "Augennotfall, sonstiger",
+   "gruppe": "Augen"
+  },
+  {
+   "nr": "731",
+   "text": "Nasenbluten (Epistaxis) unstillbar",
+   "gruppe": "Hals-Nasen-Ohren"
+  },
+  {
+   "nr": "732",
+   "text": "(Nach-) Blutung, HNO, akut",
+   "gruppe": "Hals-Nasen-Ohren"
+  },
+  {
+   "nr": "733",
+   "text": "Tracheostoma - Komplikation",
+   "gruppe": "Hals-Nasen-Ohren"
+  },
+  {
+   "nr": "739",
+   "text": "HNO Notfall, sonstiger",
+   "gruppe": "Hals-Nasen-Ohren"
+  },
+  {
+   "nr": "749",
+   "text": "Mund-Kiefer-Gesicht-Notfall, sonstiger",
+   "gruppe": "Mund-Kiefer-Gesicht"
+  },
+  {
+   "nr": "751",
+   "text": "geriatrische Einweisung",
+   "gruppe": "Geriatrie"
+  },
+  {
+   "nr": "779",
+   "text": "sonstige Notfallsituationen",
+   "gruppe": "Notfallsituationen unbestimmt"
+  },
+  {
+   "nr": "801",
+   "text": "Schmerz/Schwellung Bewegungsapparat nicht Trauma",
+   "gruppe": "Allgemeinmedizin"
+  },
+  {
+   "nr": "802",
+   "text": "Schwellung/Abszess",
+   "gruppe": "Allgemeinmedizin"
+  },
+  {
+   "nr": "809",
+   "text": "Allgemeinmedizin, sonstiger Notfall",
+   "gruppe": "Allgemeinmedizin"
+  }
+ ]
+}

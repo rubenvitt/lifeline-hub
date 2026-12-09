@@ -184,6 +184,86 @@ async fn put_als_admin_ungueltig_retention_null_ist_400() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
+/// PZC-Liste (LLH-2549): eine mitgelieferte Kennung wird gespeichert, eine unbekannte ist 400
+/// (unbekannter Wert, `src/AGENTS.md`, Statuscode-Konvention), leer heißt Vorgabe.
+#[tokio::test]
+async fn pzc_liste_wird_gespeichert_und_unbekannte_ist_400() {
+    let app = setup().await;
+    let admin_cookie = login_cookie(&app, "admin", "startpw12").await;
+
+    let (status, body) = put_einstellungen(
+        &app,
+        &admin_cookie,
+        serde_json::json!({"pzc_liste": "by-2023-12"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body={body}");
+    let (_, get_body) = get_einstellungen(&app, Some(&admin_cookie)).await;
+    assert_eq!(get_body["pzc_liste"], "by-2023-12");
+
+    let (status, _) = put_einstellungen(
+        &app,
+        &admin_cookie,
+        serde_json::json!({"pzc_liste": "bund-1.3.11"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (_, get_body) = get_einstellungen(&app, Some(&admin_cookie)).await;
+    assert_eq!(
+        get_body["pzc_liste"], "by-2023-12",
+        "abgelehnt ändert nichts"
+    );
+
+    let (status, _) =
+        put_einstellungen(&app, &admin_cookie, serde_json::json!({"pzc_liste": "  "})).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, get_body) = get_einstellungen(&app, Some(&admin_cookie)).await;
+    assert_eq!(get_body["pzc_liste"], Value::Null, "leer = Vorgabe");
+}
+
+/// GET /api/pzc-lists liest jede angemeldete Person, auch ohne Org-Rolle; ohne Anmeldung 401.
+#[tokio::test]
+async fn pzc_listen_liest_jede_angemeldete_person() {
+    let app = setup().await;
+    let admin_cookie = login_cookie(&app, "admin", "startpw12").await;
+    benutzer_anlegen(&app, &admin_cookie, "helfer", "helferpw12", "keine").await;
+    let cookie = login_cookie(&app, "helfer", "helferpw12").await;
+
+    let (status, body) = anfrage(&app, "GET", "/api/pzc-lists", &cookie, None).await;
+    assert_eq!(status, StatusCode::OK, "body={body}");
+    assert_eq!(body["default_key"], "ost-1.1");
+    let listen = body["lists"].as_array().unwrap();
+    let ost = listen.iter().find(|l| l["key"] == "ost-1.1").unwrap();
+    assert!(listen.iter().any(|l| l["key"] == "by-2023-12"));
+    assert_eq!(
+        ost["region"],
+        "Berlin, Brandenburg, Sachsen, Sachsen-Anhalt"
+    );
+    assert_eq!(ost["valid_from"], "2024-02-01");
+    let codes = ost["codes"].as_array().unwrap();
+    let stemi = codes.iter().find(|c| c["number"] == "332").unwrap();
+    assert_eq!(stemi["urgencies"], serde_json::json!([1]));
+    let reanimation = codes.iter().find(|c| c["number"] == "131").unwrap();
+    assert_eq!(reanimation["group"], "Reanimation");
+    assert!(
+        !reanimation.as_object().unwrap().contains_key("urgencies"),
+        "ohne Einschränkung fehlt das Feld"
+    );
+
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/pzc-lists")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+}
+
 /// GET ohne eingeloggten Benutzer → 401.
 #[tokio::test]
 async fn get_ohne_login_ist_401() {

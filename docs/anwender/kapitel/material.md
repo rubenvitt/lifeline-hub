@@ -2,7 +2,7 @@
 titel: Material
 gruppen: [fuehrung]
 reihenfolge: 240
-quellen: [frontend/src/pages/MaterialPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialOrtAngabe.tsx, frontend/src/kraefte/materialOrtWahl.ts, frontend/src/kraefte/useMaterialOrt.ts, frontend/src/kraefte/MaterialAusgabeModal.tsx, frontend/src/kraefte/MaterialMengeModal.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/MaterialVerdichtung.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, frontend/src/kraefte/MaterialAngabenModal.tsx, frontend/src/kraefte/MaterialAufteilenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ruecknahmeSatz.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/instrument/Segmentleiste.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/MaterialAdhocDialog.tsx, frontend/src/components/StatusWahl.tsx, frontend/src/theme/statusFarben.ts, frontend/src/stammdaten/demoAuswahl.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_material.rs, src/material/mod.rs, src/material/disposition_repo.rs, src/material/bewegung.rs, src/material/ort.rs, src/fahrzeug/disposition_repo.rs, frontend/src/kraefte/materialPosten.ts, frontend/src/stammdaten/MaterialFormModal.tsx, migrations/0019_einsatz_material.sql, migrations/0197_material_modell.sql, migrations/0198_material_nachforderung.sql, migrations/0446_material_bewegung.sql, frontend/src/api/nachforderungen.ts, frontend/src/components/aktionsSpalte.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/kraefte/tafel/Fragezeile.tsx]
+quellen: [frontend/src/pages/MaterialPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialOrtAngabe.tsx, frontend/src/kraefte/materialOrtWahl.ts, frontend/src/kraefte/useMaterialOrt.ts, frontend/src/kraefte/MaterialAusgabeModal.tsx, frontend/src/kraefte/MaterialMengeModal.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/MaterialVerdichtung.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, frontend/src/kraefte/MaterialAngabenModal.tsx, frontend/src/kraefte/MaterialAufteilenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ruecknahmeSatz.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/instrument/Segmentleiste.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/MaterialAdhocDialog.tsx, frontend/src/components/StatusWahl.tsx, frontend/src/theme/statusFarben.ts, frontend/src/stammdaten/demoAuswahl.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_material.rs, src/material/mod.rs, src/material/disposition_repo.rs, src/material/bewegung.rs, src/material/ort.rs, src/fahrzeug/disposition_repo.rs, frontend/src/kraefte/materialPosten.ts, frontend/src/stammdaten/MaterialFormModal.tsx, migrations/0019_einsatz_material.sql, migrations/0197_material_modell.sql, migrations/0198_material_nachforderung.sql, migrations/0446_material_bewegung.sql, frontend/src/api/nachforderungen.ts, frontend/src/components/aktionsSpalte.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/kraefte/tafel/Fragezeile.tsx, src/material/weitergabe.rs, frontend/src/geraet/material/]
 ---
 
 ## Überblick
@@ -290,9 +290,8 @@ Schritt diesem Ort zu. Jeder dieser Wege speichert genauso wie die Liste. An ein
 „Fehlmenge melden“ fehlendes Material als Nachforderung (Kapitel
 [Nachforderungen](nachforderung.md)). Zuordnen, Erfassen, Status, Lösen und Ausgeben verlangen Schreibrecht im Einsatz und die Freigabe des Moduls Material; das
 Recht auf das Modul des Orts, etwa Einheiten, genügt dafür nicht. Einheit und UHS zeigen ihr
-Material auch ohne diese Freigabe, Fahrzeugliste und Bereitstellungsraum nicht. Das Tablet eines
-Bereitstellungsraums zeigt das Material seines Raums nur an (Kapitel [Bereitstellungsraum am
-Gerät](geraet-bereitstellungsraum.md)), ein UHS-Laptop das seiner UHS.
+Material auch ohne diese Freigabe, Fahrzeugliste und Bereitstellungsraum nicht. Was Geräte an
+UHS und Bereitstellungsraum mit dem Material ihres Orts tun, steht unter „Material im Feld“.
 
 Endet ein Ort, bleibt der Posten im Einsatz:
 
@@ -303,6 +302,37 @@ Endet ein Ort, bleibt der Posten im Einsatz:
 - Eine aufgelöste UHS oder ein aufgelöster Bereitstellungsraum nimmt kein Material mehr an;
   Material, das schon dort liegt, bleibt dort und lässt sich lösen. „Material zuordnen …“ und
   „Material erfassen“ sind dort gesperrt, mit dem Grund „UHS aufgelöst“ bzw. „BR aufgelöst“.
+
+### Material im Feld
+
+Gekoppelte Geräte bedienen das Material ihres eigenen Orts, nur dort und nur mit Netz oder
+vorgemerkt:
+
+- **UHS-Tablet und UHS-Laptop** entnehmen ein Verbrauchsgut und legen es zurück, setzen den Status
+  eines Geräts und melden Nachschub oder einen Ausfall (Kapitel [UHS-Tablet und
+  UHS-Laptop](geraet-uhs.md)).
+- **Das Tablet eines Bereitstellungsraums** gibt Material an eine Einheit im Raum weiter (Kapitel
+  [Bereitstellungsraum am Gerät](geraet-bereitstellungsraum.md)).
+
+Zuordnen, Lösen, Erfassen, Aufteilen, Menge und Angaben ändern, aus dem Einsatz nehmen und
+stornieren bleiben der Führungsstelle.
+
+Entnehmen am Gerät ist dasselbe wie „Ausgeben“ in der Liste, Zurücklegen dasselbe wie „Ausgabe
+zurücknehmen“: Gebucht wird die Menge, nicht ein neuer Stand. Was ein Gerät entnimmt, steht sofort
+im Rest der Liste, und eine Ausgabe am Arbeitsplatz zur selben Zeit geht nicht verloren. Ein Gerät
+ohne Netz merkt Entnehmen und Zurücklegen vor und bucht sie später mit ihrer Erfassungszeit; ist
+dann weniger übrig, lehnt die App die Buchung ab, und das Gerät nennt sie. Den Status eines Geräts
+setzt ein UHS-Gerät nur mit Netz; „Rückgängig“ danach nimmt den Wechsel zurück, solange die
+genannte Uhrzeit nicht vorbei ist.
+
+Weitergeben am Bereitstellungsraum ist ein Ortswechsel zu einer Einheit, die im Raum steht: Geht
+die ganze Menge, wechselt der Posten den Ort, sonst wird er aufgeteilt, und der weitergegebene Teil
+steht als eigene Zeile bei der Einheit. Ein Gerät wandert ganz.
+
+An den Geräten trägt ein Verbrauchsgut, von dem höchstens ein Fünftel übrig ist, die Marke
+„knapp“; die Grenze ist fest. Fehlt etwas, meldet das Gerät es als Meldung an die Einsatzleitung,
+nie als Nachforderung: Nachfordern bleibt eine Entscheidung der Führung (Kapitel
+[Nachforderungen](nachforderung.md)).
 
 ### Zählung
 
@@ -379,11 +409,13 @@ Stornieren stehen im Einsatztagebuch, mit alter und neuer Menge bzw. altem und n
 - Ort wechseln, auf jedem Weg und für jede Ortsart: „Material «Wolldecke» (×20): Einheit
   «Staffel A» → UHS «Turnhalle»“, beim ersten Ort „ohne Ort → Einheit «Staffel A»“, beim Lösen
   „… → ohne Ort“.
-- Ausgeben und zurücknehmen: „Material «Wolldecke»: Ausgabe 0 → 20 (Rest 30 von 50)“.
+- Ausgeben und zurücknehmen, auch Entnehmen und Zurücklegen am Gerät: „Material «Wolldecke»:
+  Ausgabe 0 → 20 (Rest 30 von 50)“.
 - Art wechseln: „Material «Wolldecke»: Art Gerät → Verbrauchsgut“.
 - Aufteilen: „Material «Wolldecke» aufgeteilt: 50 → 30 + 20“; geht der abgeteilte Teil an einen
   anderen Ort, steht der Wechsel im selben Eintrag: „…, davon 20: Einheit «Staffel A» → UHS
-  «Turnhalle»“.
+  «Turnhalle»“. Weitergeben am Bereitstellungsraum schreibt denselben Eintrag, bei der ganzen
+  Menge den Ortswechsel.
 - Angaben ändern: ein Eintrag, der jede geänderte Angabe mit altem und neuem Wert nennt.
 - Aus einer Nachforderung übernehmen: der Eintrag des Disponierens mit der Herkunft, etwa
   „Material «Tauchpumpe» (×1) disponiert, Ort Einheit «Rettungsstaffel», aus Nachforderung «3

@@ -142,6 +142,10 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.verpflegungVorlagenListe('alle')).toEqual(['verpflegung-vorlagen', 'alle']);
   });
 
+  it('PZC-Listen (LLH-2549)', () => {
+    expect(globalKeys.pzcListen()).toEqual(['pzc-listen']);
+  });
+
   it('Betrieb: Datenträgerprüfung (LFH-1100)', () => {
     expect(globalKeys.datentraeger()).toEqual(['datentraeger']);
   });
@@ -197,10 +201,10 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.fachebene('copernicus_bilder')).toEqual(['fachebene', 'copernicus_bilder']);
   });
 
-  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 61 Prefixe und keine Dubletten', () => {
+  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 62 Prefixe und keine Dubletten', () => {
     const werte = Object.values(GLOBAL_KEYS);
-    expect(werte).toHaveLength(61);
-    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(61);
+    expect(werte).toHaveLength(62);
+    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(62);
   });
 
   it('kollidiert nicht mit den einsatz-scoped Prefixen', async () => {

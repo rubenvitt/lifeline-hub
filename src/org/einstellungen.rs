@@ -22,6 +22,8 @@ pub struct OrgEinstellungen {
     pub zeitdarstellung: Option<String>,
     pub einheiten: Option<String>,
     pub koordinatenformat: Option<String>,
+    /// Kennung der PZC-Liste (`person::pzc`); `None` = die Vorgabe gilt.
+    pub pzc_liste: Option<String>,
     // Aufbewahrung.
     pub retention_dauer_tage: Option<i64>,
     /// Skelett-Frist in Tagen ab Abschluss (LFH-750); `None` = das Skelett bleibt unbegrenzt.
@@ -193,6 +195,7 @@ impl OrgEinstellungen {
             zeitdarstellung: None,
             einheiten: None,
             koordinatenformat: None,
+            pzc_liste: None,
             retention_dauer_tage: None,
             skelett_dauer_tage: None,
             nachbereitung_tage: None,
@@ -229,6 +232,7 @@ impl OrgEinstellungen {
             zeitdarstellung: self.zeitdarstellung.clone(),
             einheiten: self.einheiten.clone(),
             koordinatenformat: self.koordinatenformat.clone(),
+            pzc_liste: self.pzc_liste.clone(),
             retention_dauer_tage: self.retention_dauer_tage,
             skelett_dauer_tage: self.skelett_dauer_tage,
             nachbereitung_tage: self.nachbereitung_tage,
@@ -260,6 +264,7 @@ impl OrgEinstellungen {
             zeitdarstellung: self.zeitdarstellung.clone(),
             einheiten: self.einheiten.clone(),
             koordinatenformat: self.koordinatenformat.clone(),
+            pzc_liste: self.pzc_liste.clone(),
             retention_dauer_tage: self.retention_dauer_tage,
             etb_nummer_praefix: self.etb_nummer_praefix.clone(),
             meldung_nummer_praefix: self.meldung_nummer_praefix.clone(),
@@ -284,6 +289,8 @@ pub struct OrgEinstellungenAnzeige {
     pub einheiten: Option<String>,
     #[schema(value_type = Option<crate::einsatz::einstellungen::Koordinatenformat>)]
     pub koordinatenformat: Option<String>,
+    /// Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die Vorgabe gilt.
+    pub pzc_liste: Option<String>,
     pub retention_dauer_tage: Option<i64>,
     /// Skelett-Frist in Tagen ab Abschluss (LFH-750); fehlt = das Skelett bleibt unbegrenzt.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -332,6 +339,8 @@ pub struct OrgEinstellungenHinweis {
     pub einheiten: Option<String>,
     #[schema(value_type = Option<crate::einsatz::einstellungen::Koordinatenformat>)]
     pub koordinatenformat: Option<String>,
+    /// Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die Vorgabe gilt.
+    pub pzc_liste: Option<String>,
     pub retention_dauer_tage: Option<i64>,
     pub etb_nummer_praefix: Option<String>,
     pub meldung_nummer_praefix: Option<String>,
@@ -354,6 +363,7 @@ pub struct OrgEinstellungenDaten<'a> {
     pub zeitdarstellung: Option<&'a str>,
     pub einheiten: Option<&'a str>,
     pub koordinatenformat: Option<&'a str>,
+    pub pzc_liste: Option<&'a str>,
     pub retention_dauer_tage: Option<i64>,
     pub skelett_dauer_tage: Option<i64>,
     pub nachbereitung_tage: Option<i64>,
@@ -385,7 +395,7 @@ pub async fn laden_oder_default(
     org_id: i64,
 ) -> Result<OrgEinstellungen, AppError> {
     let row = sqlx::query_as::<_, OrgEinstellungen>(
-        "SELECT org_id, zeitzone, zeitdarstellung, einheiten, koordinatenformat, \
+        "SELECT org_id, zeitzone, zeitdarstellung, einheiten, koordinatenformat, pzc_liste, \
                 retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage, etb_nummer_praefix, \
                 meldung_nummer_praefix, auftrag_nummer_praefix, einsatz_nummer_praefix, meldung_bestaetigung_frist_min, \
                 auftrag_quittierung_frist_min, rueckmeldung_frist_min, br_wartezeit_schwelle_min, auto_etb_eintraege, geocoder_url, \
@@ -453,10 +463,10 @@ pub async fn speichern(
              retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage, etb_nummer_praefix, \
              meldung_nummer_praefix, auftrag_nummer_praefix, einsatz_nummer_praefix, \
              meldung_bestaetigung_frist_min, auftrag_quittierung_frist_min, rueckmeldung_frist_min, \
-             br_wartezeit_schwelle_min, auto_etb_eintraege, ortung_im_einsatz, \
+             br_wartezeit_schwelle_min, auto_etb_eintraege, pzc_liste, ortung_im_einsatz, \
              ortung_personen, ortung_bestaetigt_von, ortung_bestaetigt_at, geaendert_at, \
              geaendert_von) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
                  COALESCE(?, 0), COALESCE(?, 0), \
                  CASE WHEN ? = 1 THEN ? END, CASE WHEN ? = 1 THEN datetime('now') END, \
                  datetime('now'), ?) \
@@ -477,6 +487,7 @@ pub async fn speichern(
              rueckmeldung_frist_min = excluded.rueckmeldung_frist_min, \
              br_wartezeit_schwelle_min = excluded.br_wartezeit_schwelle_min, \
              auto_etb_eintraege = excluded.auto_etb_eintraege, \
+             pzc_liste = excluded.pzc_liste, \
              ortung_im_einsatz = COALESCE(?, ortung_im_einsatz), \
              ortung_personen = COALESCE(?, ortung_personen), \
              ortung_bestaetigt_von = CASE WHEN ? = 1 AND ortung_im_einsatz = 0 THEN ? \
@@ -503,6 +514,7 @@ pub async fn speichern(
     .bind(daten.rueckmeldung_frist_min)
     .bind(daten.br_wartezeit_schwelle_min)
     .bind(daten.auto_etb_eintraege)
+    .bind(daten.pzc_liste)
     // Ortung, erst für die neue Zeile, dann für das Update (SET liest die alten Werte, die
     // Bestätigung greift also nur beim Wechsel von aus auf an).
     .bind(im)
@@ -623,6 +635,7 @@ pub fn is_gueltiger_verteilter_wert(spalte: &str, wert: &serde_json::Value) -> b
         "zeitdarstellung" => text(e::ist_gueltige_zeitdarstellung),
         "einheiten" => text(e::ist_gueltiges_einheiten_system),
         "koordinatenformat" => text(e::ist_gueltiges_koordinatenformat),
+        "pzc_liste" => text(crate::person::pzc::ist_gueltige_pzc_liste),
         "etb_nummer_praefix"
         | "meldung_nummer_praefix"
         | "auftrag_nummer_praefix"
@@ -692,6 +705,7 @@ mod tests {
             "zeitdarstellung" => json!("taktisch"),
             "einheiten" => json!("metrisch"),
             "koordinatenformat" => json!("mgrs"),
+            "pzc_liste" => json!("by-2023-12"),
             "retention_dauer_tage" | "nachbereitung_tage" => json!(30),
             "skelett_dauer_tage" => json!(3650),
             "etb_nummer_praefix"
@@ -754,6 +768,8 @@ mod tests {
             "meldung_bestaetigung_frist_min",
             &json!("30")
         ));
+        assert!(!is_gueltiger_verteilter_wert("pzc_liste", &json!("x-1")));
+        assert!(is_gueltiger_verteilter_wert("pzc_liste", &json!(null)));
         assert!(!is_gueltiger_verteilter_wert(
             "geocoder_url",
             &json!("http://x.example.org")
@@ -787,6 +803,7 @@ mod tests {
         assert_eq!(e.zeitdarstellung, None);
         assert_eq!(e.einheiten, None);
         assert_eq!(e.koordinatenformat, None);
+        assert_eq!(e.pzc_liste, None);
         assert_eq!(e.retention_dauer_tage, None);
         assert_eq!(e.skelett_dauer_tage, None);
         assert_eq!(e.nachbereitung_tage, None);
@@ -820,6 +837,7 @@ mod tests {
                 zeitdarstellung: Some("taktisch"),
                 einheiten: Some("metrisch"),
                 koordinatenformat: Some("mgrs"),
+                pzc_liste: Some("by-2023-12"),
                 retention_dauer_tage: Some(365),
                 skelett_dauer_tage: Some(3650),
                 nachbereitung_tage: Some(30),
@@ -854,6 +872,7 @@ mod tests {
         assert_eq!(g.zeitdarstellung.as_deref(), Some("taktisch"));
         assert_eq!(g.einheiten.as_deref(), Some("metrisch"));
         assert_eq!(g.koordinatenformat.as_deref(), Some("mgrs"));
+        assert_eq!(g.pzc_liste.as_deref(), Some("by-2023-12"));
         assert_eq!(g.retention_dauer_tage, Some(365));
         assert_eq!(g.etb_nummer_praefix.as_deref(), Some("EB-"));
         assert_eq!(g.meldung_nummer_praefix.as_deref(), Some("M-"));
@@ -897,6 +916,7 @@ mod tests {
         .einstellungen;
         assert_eq!(zweite.zeitzone.as_deref(), Some("UTC"));
         assert_eq!(zweite.zeitdarstellung, None);
+        assert_eq!(zweite.pzc_liste, None, "Vollersatz leert die PZC-Liste");
         assert_eq!(zweite.retention_dauer_tage, None);
         assert_eq!(
             zweite.nachbereitung_tage, None,
