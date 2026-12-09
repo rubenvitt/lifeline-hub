@@ -210,7 +210,9 @@ Hund. Es steht als eigener Trupp in der Gliederung, darüber bei Bedarf eine Gru
 4. Im Paneel „Fahrzeuge und Besatzung“ unter „Person zuordnen …“ den Hundeführer wählen, bei
    Bedarf auch einen Helfer.
 5. Im Paneel „Kopfdaten“ unter „Qualifikationssoll“ mit „Qualifikation fordern“ die Sparte
-   fordern, etwa 1 „Rettungshundeführer Fläche“.
+   fordern, etwa 1 „Rettungshundeführer Fläche“. In einer neuen Organisation bringt der Typ „Trupp“
+   die Soll-Stärke 0/0/2//2 mit; sucht der Hundeführer allein, unter „Soll-Stärke (F/UF/M//Σ)“ 0/0/1//1 eintragen, sonst
+   steht der Trupp als „unterbesetzt“ da.
 6. Unter „Status“ festhalten, was der Hund tut, solange der Trupp kein Fahrzeug führt: „Suche“,
    wenn er sucht, „Pause“, wenn er ruht. Neben dem Status steht „seit“ mit der Uhrzeit des
    Wechsels. Fällt der Hund aus, etwa verletzt oder erschöpft, „S6 · Nicht einsatzbereit“ wählen
