@@ -27,7 +27,7 @@ Rückgängig.
   schreibt, etwa widerrufene Geräte, bleiben).
 - Recht: `EinsatzSchreibzugriff<Einheiten>`; dazu Schreibrecht Personal/Fahrzeuge/Material, wenn
   die Einheit solche Kräfte hat (sonst 403 mit Grund).
-- Neue Migration `0448_einheit_entlassung_vorzustand.sql` (Nummer ggf. vom Bot verschoben).
+- Neue Migration `0449_einheit_entlassung_vorzustand.sql` (Nummer ggf. vom Bot verschoben).
 - UI-Texte: keine Bedienerklärung (LFH-1078). Rückfrage: Titel „<Name> entlassen?“, Text
   „3 Personen, 19-1 und 2 Materialposten verlassen den Einsatz.“, Knopf „Entlassen“.
 - Request-DTO-Namen enden auf `…Body` (Guard `apiResponseTypen.guard.test.ts`); neue Pfadwörter
@@ -61,7 +61,7 @@ Rückgängig.
 ### Task 1: Server — Vorschau und Entlassen
 
 **Files:**
-- Create: `migrations/0448_einheit_entlassung_vorzustand.sql` (`ALTER TABLE einsatz_einheit ADD COLUMN entlassung_vorzustand TEXT;`)
+- Create: `migrations/0449_einheit_entlassung_vorzustand.sql` (`ALTER TABLE einsatz_einheit ADD COLUMN entlassung_vorzustand TEXT;`)
 - Create: `src/einheit/entlassung.rs` (Sammeln, Entlassen-Tx, Rücknahme-Tx, Vorzustand-Typ)
 - Modify: `src/einheit/mod.rs` (Modul, ETB-Texte), `src/entlassung.rs` (`VorzustandTabelle::Einheit`, `gemerkter_vorzustand_tx`), `src/einheit/repo.rs` (`Aufloesung::Entlassen`: wie `Aufloesen`, aber nie löschen), `src/routes/einsatz_einheit.rs` (Handler), `src/app.rs`, `src/einsatz/modul.rs` (PFAD_KEY → `einheiten`), `scripts/api-routen-woerter.tsv`, OpenAPI-Registrierung wie die Nachbarn
 - Test: `tests/einheit_entlassen.rs` (+ Eintrag in `tests/buendel_einsatz/main.rs`, wie `einsatz_personal_platzieren`)
