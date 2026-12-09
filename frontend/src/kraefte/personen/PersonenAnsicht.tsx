@@ -525,7 +525,7 @@ export default function PersonenAnsicht() {
 
   /**
    * Spaltenregister der Ansicht „Personen“ (LLH-2543, Entwurf LLH-2294): sichtbar Name |
-   * Qualifikation | Einsatzfunktion | Fahrzeug | Status | Im Einsatz; im Spaltenschalter dazu
+   * Qualifikation | Einsatzfunktion | Fahrzeug | Status | Im Einsatz (ab `xxl`, s. u.); im Spaltenschalter dazu
    * Einheit, Abschnitt, Position, Ruhe, Träger und Bemerkung (`spaltenAusVoreinstellung`). Einheit
    * und Position bleiben in der Zeile änderbar (Entscheidung Ruben 09.12.2026); die Einheit trägt
    * sonst der Gruppenkopf. Durch `spaltenFuer<EinsatzPersonal>()` geführt, nicht annotiert.
@@ -538,8 +538,10 @@ export default function PersonenAnsicht() {
    * ── Gemessen gegen 1180 und 1440 (LFH-975) ──
    *
    * `name` fließt (`mindestBreite`, LFH-523), alle übrigen tragen eine Zahlbreite; so bricht
-   * Langtext um, statt die Tabelle zu verbreitern. Die sichtbaren Spalten passen ohne `abBreite`
-   * in 1180; wer eine Breite ändert, misst neu (`e2e/gate1-ueberlauf.spec.ts`, „Kräfte-Listen“).
+   * Langtext um, statt die Tabelle zu verbreitern. Damit auch mit eingeblendeter Einheit und
+   * Position nichts quer läuft, weichen die Einsatzfunktion unter `xxl` und die Qualifikation unter
+   * `xl` (wie früher Abschnitt und Funktion); der Spaltenschalter holt sie zurück. Wer eine Breite
+   * ändert, misst neu (`e2e/gate1-ueberlauf.spec.ts`, „Kräfte-Listen“).
    */
   const spalten = spaltenFuer<EinsatzPersonal>()([
     {
@@ -566,6 +568,7 @@ export default function PersonenAnsicht() {
       title: 'Qualifikation',
       key: 'qualifikation',
       width: 176,
+      abBreite: 'xl',
       sortWert: (ep) => ep.funktion,
       suchText: (ep) => ep.funktion,
       filter: qualifikationFilter,
@@ -576,6 +579,7 @@ export default function PersonenAnsicht() {
       title: 'Einsatzfunktion',
       key: 'funktion',
       width: 168,
+      abBreite: 'xxl',
       sortWert: (ep) => ep.einsatzfunktion,
       suchText: (ep) => ep.einsatzfunktion,
       render: (_, ep) => (

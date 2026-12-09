@@ -173,7 +173,7 @@ for (const { dichte, soll } of STAFFEL) {
     await modulmenueOeffnen(page, soll, '');
     const panel = page.locator('[data-lfh="modul-panel"]');
     await expect(panel, 'der inline-Rahmen steht bei 1024 px').toHaveCount(1);
-    for (const modul of ['Einheiten', 'Personal', 'Fahrzeuge', 'Material']) {
+    for (const modul of ['Kräfte', 'Einheiten', 'Fahrzeuge', 'Material']) {
       await haeltTreffflaeche(modulZeile(panel, modul), soll, `Modulzeile „${modul}"`);
     }
 
@@ -496,7 +496,7 @@ for (const { dichte, soll } of STAFFEL) {
     await modulmenueOeffnen(page, soll, ' (Beobachter)');
     const panel = page.locator('[data-lfh="modul-panel"]');
     await expect(panel, 'der inline-Rahmen steht bei 1024 px').toHaveCount(1);
-    for (const modul of ['Einheiten', 'Personal', 'Fahrzeuge', 'Material']) {
+    for (const modul of ['Kräfte', 'Einheiten', 'Fahrzeuge', 'Material']) {
       const knopf = modulZeile(panel, modul);
       // Ohne Override ist kein Modul für den Beobachter gesperrt; ein gesperrtes Ziel wäre ein
       // anderer Zweig als der gemessene.

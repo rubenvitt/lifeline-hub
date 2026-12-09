@@ -122,6 +122,9 @@ async function seedeKraft(page: Page, einsatzId: string) {
 }
 
 test('LFH-464: Personal behält md auch im Bereich des neuen ETB-Umbruchs', async ({ page }) => {
+  // Acht volle Seitenaufrufe: unter Volllast (drei Worker) reichte das Vorgabebudget zweimal nicht,
+  // der Abbruch fiel mitten in ein `goto` (LLH-2543).
+  test.setTimeout(60_000);
   await anmelden(page, { startseite: false });
   const einsatzId = await einsatzPerApi(page, `E2E Default-Umbruch ${Date.now()}`);
   await seedeKraft(page, einsatzId);
@@ -413,9 +416,10 @@ test('Spaltenschalter ist mit der Tastatur bedienbar — Eingabetaste schaltet d
   const werkzeuge = page.locator('[data-lfh="datensicht-werkzeuge"]');
   const schalter = werkzeuge.getByRole('button', { name: /^Spalten/ });
   await expect(schalter).toHaveCount(1);
-  // Namentlich: „Einsatzfunktion" ist bei 1366 px sichtbar UND wählbar — beides braucht der
-  // Test. „Träger" ist in der Ansicht „Personen“ vorab ausgeblendet (LLH-2543).
-  const ZIELSPALTE = 'Einsatzfunktion';
+  // Namentlich: „Qualifikation" ist bei 1366 px sichtbar UND wählbar — beides braucht der Test.
+  // „Träger" ist in der Ansicht „Personen“ vorab ausgeblendet, „Einsatzfunktion" weicht unter
+  // `xxl` (LLH-2543).
+  const ZIELSPALTE = 'Qualifikation';
 
   // Der Zähler steht als Text im Namen des Knopfes und zählt Handauswahl und `abBreite`; ohne
   // eigene Wahl steht er nicht da (LLH-1790), dann liest der Test 0.

@@ -1822,9 +1822,13 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
           region.getByRole('button', { name: / entlassen$|^Zeitachse zu / }),
         ).toHaveCount(0);
 
-        // Abschnitt, Träger, Ruhe und Bemerkung sind ausgeblendet (gemerkte Wahl, LLH-2543).
+        // Abschnitt, Träger, Ruhe und Bemerkung sind ausgeblendet (gemerkte Wahl, LLH-2543); dazu
+        // weichen unter `xxl` die Einsatzfunktion und unter `xl` die Qualifikation.
+        const ausgeblendet = breite >= 1200 ? 5 : 6;
         await expect(
-          region.getByRole('button', { name: /^Spalten · 4 ausgeblendet/ }),
+          region.getByRole('button', {
+            name: new RegExp(`^Spalten · ${ausgeblendet} ausgeblendet`),
+          }),
         ).toBeVisible();
         const ueber = await tabellenUeberlauf(region);
         expect(ueber, 'Personaltabelle läuft nicht über').toBeLessThanOrEqual(1);

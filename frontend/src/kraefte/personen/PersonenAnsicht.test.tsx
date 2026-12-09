@@ -254,7 +254,7 @@ describe('PersonenAnsicht', () => {
 
   // LLH-1067: die Einsatzfunktion steht vor der Qualifikation, beide sichtbar in der Zelle.
   it('zeigt Einsatzfunktion und Qualifikation und sucht in beiden', async () => {
-    setzeViewportBreite(1440);
+    setzeViewportBreite(1600);
     render(einsatz(), [
       { ...disponiert[0], einsatzfunktion: 'Sprechfunker' },
       {
@@ -284,7 +284,7 @@ describe('PersonenAnsicht', () => {
   });
 
   it('setzt die Einsatzfunktion inline und schlägt Vorgaben und Qualifikationen vor', async () => {
-    setzeViewportBreite(1440);
+    setzeViewportBreite(1600);
     let patchBody: unknown = 'NICHT_AUFGERUFEN';
     server.use(
       http.patch('/api/incidents/7/personnel/10', async ({ request }) => {
@@ -1033,7 +1033,7 @@ describe('PersonenAnsicht', () => {
      * steht im zugänglichen Namen des Knopfes.
      */
     localStorage.removeItem('lfh:spalten:kraefte-personen');
-    setzeViewportBreite(1440);
+    setzeViewportBreite(1600);
     render(einsatz());
     await screen.findByRole('link', { name: 'Thomas Müller' });
     // Ohne eigene Wahl steht kein Zähler im Namen (LLH-1790); nach einer Wahl zählt er alle
@@ -1046,18 +1046,28 @@ describe('PersonenAnsicht', () => {
     expect(screen.getByRole('button', { name: /Spalten · 5 ausgeblendet/ })).toBeInTheDocument();
   });
 
-  it.each([1024, 1366, 1440])(
-    'bei %i px stehen die Spalten des Bilds ohne Schalter (LLH-2543, vorher LLH-1060 D7)',
-    async (breite) => {
+  it.each([
+    [1024, [], ['Qualifikation', 'Einsatzfunktion']],
+    [1366, ['Qualifikation'], ['Einsatzfunktion']],
+    [1440, ['Qualifikation'], ['Einsatzfunktion']],
+    [1600, ['Qualifikation', 'Einsatzfunktion'], []],
+  ])(
+    'bei %i px stehen die Spalten des Bilds ohne Schalter, was weicht, steht im Schalter (LLH-2543)',
+    async (breite, dazu, weicht) => {
       localStorage.removeItem('lfh:spalten:kraefte-personen');
       setzeViewportBreite(breite);
       render(einsatz());
       await screen.findByRole('link', { name: 'Thomas Müller' });
-      for (const kopf of ['Qualifikation', 'Einsatzfunktion', 'Fahrzeug', 'Status', 'Im Einsatz']) {
+      for (const kopf of [...dazu, 'Fahrzeug', 'Status', 'Im Einsatz']) {
         // Am Anfang: Köpfe mit Filter tragen dahinter den Filterauslöser (LLH-1086).
         expect(
           screen.getByRole('columnheader', { name: new RegExp(`^${kopf}`) }),
         ).toBeInTheDocument();
+      }
+      // Einsatzfunktion und Qualifikation weichen schmaleren Schirmen (Platz für eingeblendete
+      // Einheit und Position, e2e/gate1-ueberlauf.spec.ts).
+      for (const kopf of weicht) {
+        expect(screen.queryByRole('columnheader', { name: new RegExp(`^${kopf}`) })).toBeNull();
       }
     },
   );

@@ -43,8 +43,9 @@ Führungspersonal.
 
 3. Unter „Spalten“ die ausgeblendeten Spalten „Einheit“, „Abschnitt“, „Position“, „Träger“,
    „Ruhe“ und „Bemerkung“ einblenden; Einheit und Position sind dann in der Zeile änderbar wie
-   bisher. Gefiltert wird nur nach Spalten, die in der Liste stehen. Der Abschnitt ist der der
-   Einheit, sonst der ihrer nächsten Über-Einheit mit Abschnitt.
+   bisher. Auf schmaleren Bildschirmen stehen „Einsatzfunktion“ und „Qualifikation“ ebenfalls
+   unter „Spalten“. Gefiltert wird nur nach Spalten, die in der Liste stehen. Der Abschnitt ist
+   der der Einheit, sonst der ihrer nächsten Über-Einheit mit Abschnitt.
 4. „Drucken / als PDF“ unter „Weitere Aktionen zu den Personen“ druckt die Liste, wie sie steht,
    mit Druckkopf (Einsatz, Stand, Umfang).
 5. Ohne Freigabe des Moduls Personal steht statt der Liste „Modul Personal gesperrt“.
@@ -115,12 +116,12 @@ stehen und wandert erst in die neue Gruppe, wenn beide die Liste verlassen haben
 
 Für Einsatzverwaltung und Führungspersonal, wenn eine Person im Einsatz eine Aufgabe übernimmt:
 
-1. In der Spalte „Funktion“ der Person den Stift neben ihrer Qualifikation wählen (ohne
-   Qualifikation „Funktion eintragen“), bei einer schon vergebenen Einsatzfunktion auf ihren
-   Text klicken. Die Eingabe öffnet an der Zelle. In der Ansicht der Person steht die Angabe unter
+1. In der Spalte „Einsatzfunktion“ der Person den Stift wählen, bei einer schon vergebenen
+   Einsatzfunktion auf ihren Text klicken. Die Eingabe öffnet an der Zelle. In der Ansicht der Person steht die Angabe unter
    „Einsatzfunktion“.
 2. Eine Funktion aus den Vorschlägen wählen oder einen eigenen Text eingeben, etwa „Sprechfunker“.
-3. „Speichern“ wählen oder Enter drücken. Die Einsatzfunktion steht über der Qualifikation.
+3. „Speichern“ wählen oder Enter drücken. Die Einsatzfunktion steht in ihrer Spalte, die
+   Qualifikation daneben in der eigenen.
 4. Zum Entfernen das Feld leeren und speichern.
 
 ### Status und Bemerkung ändern
