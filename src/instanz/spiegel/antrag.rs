@@ -97,6 +97,7 @@ pub const ERFASSUNGSZEIT: &[(&str, Option<&str>)] = &[
     ("ausgabe", Some("zeitpunkt_at")),
     ("schaden", Some("zeitpunkt_at")),
     ("anruf", Some("eingang_at")),
+    ("materialbewegung", Some("recorded_at")),
 ];
 
 fn erfassungszeit_feld(art: &str) -> Option<&'static str> {
@@ -295,6 +296,16 @@ pub const BEANTRAGBAR: &[Beantragbar] = &[
         &[],
         "infotelefon_anruf",
         "id",
+    ),
+    // LLH-2536: Entnehmen oder Zurücklegen an einem Posten. Der Führer rechnet die Menge auf
+    // seinen Stand und erkennt die `client_id` wieder (LLH-2535); die Bewegung wird gespiegelt.
+    b(
+        "materialbewegung",
+        "/api/incidents/{id}/material/{em_id}/movements",
+        &[("em_id", "einsatz_material")],
+        &[],
+        "einsatz_material_bewegung",
+        "movement.id",
     ),
 ];
 

@@ -2307,41 +2307,8 @@ test('Erste Zeile (LLH-1358): Personenliste — rückwärts steht kein Ziel unte
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
 });
 
-/**
- * `Datensicht` mit `form="tabelle"` in jeder Breite (Baum). Einziges Ziel der Zeile ist die
- * Kennung in der links fixierten Spalte, die der Browser schon richtig rollt: ein Beleg, kein Fund.
- */
-test('Erste Zeile (LLH-1358): Einheiten — rückwärts steht kein Ziel unter der Kopfzeile', async ({
-  page,
-}) => {
-  test.setTimeout(180_000);
-  await ohneDevtoolsKnopf(page);
-  await anmelden(page);
-  const antwort = await page.request.post('/api/incidents', {
-    data: { bezeichnung: `Erste Zeile Einheiten ${Date.now()}` },
-  });
-  expect(antwort.ok(), await antwort.text()).toBeTruthy();
-  const { id: einsatzId } = (await antwort.json()) as { id: number };
-  const ANZAHL = 14;
-  for (let n = 1; n <= ANZAHL; n += 1) {
-    const einheit = await page.request.post(`/api/incidents/${einsatzId}/units`, {
-      data: { name: `Einheit ${String(n).padStart(2, '0')}` },
-    });
-    expect(einheit.ok(), await einheit.text()).toBeTruthy();
-  }
-  const gemessen: string[] = [];
-  // Unter `md` steht die Gliederung als Karten (LLH-1787): die Tabelle gilt erst ab `md`.
-  for (const flaeche of ERSTE_ZEILE_FLAECHEN.filter((f) => f.width >= 768)) {
-    const lauf = `${flaeche.width}×${flaeche.height}/handschuh`;
-    await page.setViewportSize(flaeche);
-    await ladeInDichte(page, `/einsaetze/${einsatzId}/einheiten`, 'handschuh');
-    const zeilen = page.locator('tr.ant-table-row');
-    await expect(zeilen).toHaveCount(ANZAHL);
-    await zeilen.last().locator('a, button, [tabindex="0"]').last().focus();
-    gemessen.push(await pruefeErsteZeile(page, lauf, ANZAHL * 4));
-  }
-  test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
-});
+// Die Einheiten-Gliederung als Baumtabelle ging mit LLH-2542 in der Tafel der Seite „Kräfte“
+// auf (keine Tabelle mit stehender Kopfzeile mehr); ihr Fall „Erste Zeile“ entfällt mit ihr.
 
 // ── LFH-811: Fokus in jedem Kartenmodus unter `lg` ────────────────────────────────────────────
 //
