@@ -275,6 +275,24 @@ impl Ablauf<'_> {
                 .await?;
                 Ok(())
             }
+            Vorgang::HandstatusLabel { einheit, status } => {
+                // Wie `Handstatus`, der Status über sein Label (LLH-2533).
+                let (einheit_id, _) = frueher(&self.einheiten, "Einheit", einheit)?;
+                let status_id = self
+                    .kataloge
+                    .id(Katalogeintrag::FahrzeugstatusLabel(status))?;
+                crate::einheit::handstatus::setzen_tx(
+                    conn,
+                    self.einsatz_id,
+                    einheit_id,
+                    Some(status_id),
+                    self.admin_id,
+                    self.startwert,
+                    zeit,
+                )
+                .await?;
+                Ok(())
+            }
             Vorgang::Schicht {
                 einheit,
                 rhythmus_min,

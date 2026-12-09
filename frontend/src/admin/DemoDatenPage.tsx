@@ -146,6 +146,8 @@ const ART_LABEL: Record<DemoStammdatenArt, string> = {
   schichtmodell: 'Schichtmodelle',
   planung: 'Planungen',
   konto: 'Übungskonten',
+  qualifikation: 'Qualifikationen',
+  fahrzeug_status: 'Fahrzeug-Status',
 };
 
 const VORGANG_LABEL: Record<DemoVorgang, string> = {

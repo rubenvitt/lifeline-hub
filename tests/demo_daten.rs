@@ -371,17 +371,17 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
 
     // Je Modul die Zahl aus dem Drehbuch.
     for (pfad, n) in [
-        ("/sectors", 4),
-        ("/units", 6),
+        ("/sectors", 5),
+        ("/units", 10),
         ("/vehicles", 8),
-        ("/personnel", 12),
+        ("/personnel", 19),
         ("/persons", 12),
         ("/uhs", 1),
         ("/staging-areas", 1),
         ("/zones", 2),
         ("/hazard-areas", 2),
-        ("/reports", 8),
-        ("/tasks", 5),
+        ("/reports", 10),
+        ("/tasks", 6),
         ("/orders", 1),
         ("/situation-reports", 1),
         // Ohne Parameter nur offene (LFH-940); das Drehbuch zählt alle: 3 aus dem Drehbuch, 9
@@ -428,7 +428,7 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
         );
     }
 
-    // Rückmeldungen: fünf Einheiten, genau eine überfällig (Frist gegen die echte Uhr).
+    // Rückmeldungen: sechs Einheiten, genau eine überfällig (Frist gegen die echte Uhr).
     let (status, rm) = common::anfrage(
         &app,
         "GET",
@@ -439,7 +439,7 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
     .await;
     assert_eq!(status, StatusCode::OK, "{rm}");
     let einheiten = rm["einheiten"].as_array().unwrap();
-    assert_eq!(einheiten.len(), 5, "{rm}");
+    assert_eq!(einheiten.len(), 6, "{rm}");
     let jetzt = jetzt.format("%Y-%m-%d %H:%M:%S").to_string();
     let ueberfaellig = einheiten
         .iter()
@@ -590,7 +590,7 @@ async fn status_vorher_nachher_und_409_paare() {
     );
     assert_eq!(importiert["bericht"]["vorgang"], "importiert");
     let je_art = importiert["bericht"]["je_art"].as_array().unwrap();
-    assert_eq!(je_art.len(), 7, "{importiert}");
+    assert_eq!(je_art.len(), 9, "{importiert}");
     for zeile in je_art {
         // Eine Planung bringt nur die Lage „Stadtfest“ mit, Übungskonten nur das Häkchen.
         let erwartet_leer = zeile["art"] == "planung" || zeile["art"] == "konto";
@@ -1421,6 +1421,18 @@ async fn nachbar_mit_stammdaten(app: &axum::Router, admin: &str) {
         "/api/shift-models".into(),
         r#"{"bezeichnung":"12-h-Schicht Hochwasser","typ":"rhythmus","rhythmus_minuten":720}"#
             .into(),
+    )
+    .await;
+    // ADR-0174: eine Qualifikation und einen Einheitenstatus, die die Übungslage mitbringt,
+    // gibt es schon; der Import benutzt sie mit und lässt sie beim Entfernen stehen.
+    post(
+        "/api/qualifications".into(),
+        r#"{"label":"Rettungshundeführer","sortier":500}"#.into(),
+    )
+    .await;
+    post(
+        "/api/vehicle-statuses".into(),
+        r#"{"label":"Suche","kategorie":"gebunden"}"#.into(),
     )
     .await;
 }
