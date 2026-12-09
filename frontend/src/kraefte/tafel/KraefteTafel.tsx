@@ -1,0 +1,880 @@
+import { Button } from 'antd';
+import type { Dayjs } from 'dayjs';
+import { useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import type { AbrufZustand } from '../../api/abrufZustand';
+import type { Nachforderung } from '../../api/types';
+import { staerkeText } from '../../anzeige/staerke';
+import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
+import { KennungsLink } from '../../components/kennungsLink';
+import { MenueAusloeser, type MenueEintrag } from '../../components/MenueAusloeser';
+import { MODUL_AUFTRAEGE_GESPERRT } from '../../components/nurAnsicht';
+import { Augenbraue, monoStil, schriftStil, Status, useRollen } from '../../components/instrument';
+import { statusFlaeche } from '../../components/instrument/statusFlaeche';
+import { NACHFORDERUNG_STATUS } from '../../kommunikation';
+import {
+  bannerText,
+  useZuflussSchleuse,
+  useZuflussSteuerung,
+} from '../../components/useZuflussSchleuse';
+import { auftraegePfad, einsatzabschnittePfad, nachforderungenPfad } from '../../routing/deeplinks';
+import { abschnittLagezustand } from '../../theme/statusFarben';
+import EinheitZeichen from '../EinheitZeichen';
+import type { ErwarteteZeile } from '../erwartet';
+import type { SprungGesperrt } from '../KraeftebaumZelle';
+import type { RasterZeile, RueckmeldungAnzeige } from '../meldebildRaster';
+import type { AbloesungPlanen } from '../meldebild/abloesungAusweg';
+import { RueckmeldungKurz } from '../meldebild/einheitenSpalten';
+import { funkrufKurz } from '../meldebild/einheitenliste';
+import type { Hinweis } from '../meldebild/hinweise';
+import { lagewort } from '../meldebild/lagewort';
+import NichtUebernommenMarke from '../NichtUebernommenMarke';
+import type { FrageTreffer } from './fragen';
+import {
+  halteTafel,
+  kurzname,
+  OHNE_ABSCHNITT,
+  ohneBelegt,
+  tafelKarten,
+  type Tafel,
+  type TafelKarteImPlatz,
+  type TafelSpalte,
+} from './tafelKern';
+import './tafel.css';
+
+/**
+ * Die Lagetafel der Seite „Kräfte“ (LLH-2540, Entwurf LLH-2294, Bild `a-lagetafel.png`): je
+ * Einsatzabschnitt eine Spalte mit einer Karte je Einheit, vorn „Ohne Abschnitt“ mit Einheiten ohne
+ * Abschnitt, „Nicht übernommen“, „Nicht eingeteilt“ und „Erwartet“. Zunächst nur lesend: Umgliedern
+ * folgt mit LLH-2541.
+ *
+ * - **Kein Sprung** (Prüfliste 12): Eine Frage der Fragezeile dämpft, was nicht trifft, und rahmt
+ *   die Treffer; nichts verschwindet, keine Karte ändert ihre Höhe.
+ * - **Spaltenkopf steht** (Prüfliste 13): Die Tafel rollt in sich, waagerecht wie senkrecht; die
+ *   Köpfe kleben oben in der Tafel, nicht über der Seite. `scroll-padding-top` hält eine
+ *   fokussierte Karte unter dem Kopf frei.
+ * - **Wort vor Farbe** (Prüfliste 6): Jeder Hinweis steht als Wort, die Farbe ist zweiter Kanal
+ *   (Quadrat und Kante), „EF“ als Wort am Namen.
+ */
+
+export interface TafelKontext {
+  einsatzId: number;
+  auftraege: AbrufZustand;
+  rueckmeldung: { zustand: AbrufZustand; jeZeile: ReadonlyMap<string, RueckmeldungAnzeige> };
+  /** Hinweise je Einheitenschlüssel über das ungefilterte Raster. */
+  hinweise: ReadonlyMap<string, readonly Hinweis[]>;
+  jetzt: Dayjs;
+  sprungGesperrt: SprungGesperrt;
+  /** Ohne Freigabe oder Liste des Personals keine Namen und keine Stärke (LLH-1462). */
+  personalBekannt: boolean;
+  /** Ausweg „Rückmeldung erfassen“; ohne Recht oder ohne lesbare Meldungen fehlt er. */
+  onRueckmeldung?: (z: RasterZeile) => void;
+  /** Ausweg „Ablösung planen“ eines Dienst-Hinweises; `null`, wo keiner gilt. */
+  abloesung: (einheitId: number) => AbloesungPlanen | null;
+  /** Einträge des ⋮ einer Karte. */
+  menue: (z: RasterZeile) => readonly MenueEintrag[];
+  onMenue: (key: string, z: RasterZeile) => void;
+  /** Öffnet die Einheit; `mittel` hebt dort ein Mittel hervor. */
+  onOeffne: (key: string, mittel?: string | null) => void;
+}
+
+export interface ErwartetKontext {
+  zustand: AbrufZustand;
+  zeilen: readonly ErwarteteZeile<Nachforderung>[];
+  /** Grund, warum „Eintreffen buchen“ gesperrt ist; `null` mit Recht. */
+  sperre: string | null;
+  onBuchen: (nachforderungId: number) => void;
+}
+
+interface KraefteTafelProps {
+  tafel: Tafel;
+  erwartet: ErwartetKontext;
+  ctx: TafelKontext;
+  /** Treffer der aktiven Fragen; `null` ohne Frage (nichts gedämpft). */
+  treffer: FrageTreffer | null;
+  /** Schlüssel der geöffneten Einheit: ihre Karte ist markiert. */
+  gewaehlt: string | null;
+  /**
+   * Ein Dialog oder Seitenblick zu einer Karte ist offen: die Schleuse hält wie bei Zeiger oder
+   * Fokus auf der Tafel (`useZuflussSchleuse`, `halten`).
+   */
+  halten?: boolean;
+}
+
+const karteSchluessel = (k: TafelKarteImPlatz) => k.zeile.key;
+const kartePlatz = (k: TafelKarteImPlatz) => k.platz;
+
+/** Mindestbreite einer Spalte in px (Entwurf LLH-2294). */
+export const SPALTE_MIN = 280;
+
+function Klein({ children, farbe }: { children: ReactNode; farbe?: string }) {
+  const { rollen } = useRollen();
+  return (
+    <span style={{ ...schriftStil('textKlein'), color: farbe ?? rollen.gedaempft }}>
+      {children}
+    </span>
+  );
+}
+
+/** Ob eine Einheit, eine ihrer Untereinheiten oder eine ihrer Personen trifft. */
+function trifftIrgendwo(z: RasterZeile, t: FrageTreffer): boolean {
+  if (z.einheitId != null && t.einheitIds.has(z.einheitId)) return true;
+  if (z.art === 'person' && z.mittelId != null && t.personalIds.has(z.mittelId)) return true;
+  return (z.children ?? []).some((k) => trifftIrgendwo(k, t));
+}
+
+function Personen({
+  personen,
+  treffer,
+}: {
+  personen: readonly RasterZeile[];
+  treffer: FrageTreffer | null;
+}) {
+  const { rollen } = useRollen();
+  return (
+    <span data-lfh="tafel-besatzung" style={{ minWidth: 0 }}>
+      {personen.map((p, i) => {
+        const trifft = treffer != null && p.mittelId != null && treffer.personalIds.has(p.mittelId);
+        return (
+          <span key={p.key} data-lfh="tafel-person" data-treffer={trifft || undefined}>
+            {i > 0 && ' · '}
+            <span
+              title={p.bezeichnung}
+              style={{
+                fontWeight: p.person?.isFuehrer ? 600 : undefined,
+                color: trifft ? rollen.bedienText : undefined,
+                textDecoration: trifft ? 'underline' : undefined,
+                textDecorationColor: trifft ? rollen.bedien : undefined,
+                textUnderlineOffset: 3,
+              }}
+            >
+              {kurzname(p.bezeichnung)}
+            </span>
+            {p.person?.isFuehrer && <Klein> EF</Klein>}
+            {p.ausfall && <Klein farbe={rollen.alarmText}> ausgefallen</Klein>}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** Personen eines Zweigs, auch unter „Ohne Fahrzeug“. */
+function personenVon(zeilen: readonly RasterZeile[]): RasterZeile[] {
+  return zeilen.flatMap((k) =>
+    k.art === 'person' ? [k] : k.art === 'ohne-fahrzeug' ? personenVon(k.children ?? []) : [],
+  );
+}
+
+/** Eine Mittelzeile: Kennung bzw. „ohne Fz“, Status und Besatzung. */
+function MittelZeile({
+  kennung,
+  personen,
+  leer,
+  ctx,
+  treffer,
+}: {
+  kennung: ReactNode;
+  personen: readonly RasterZeile[];
+  leer: string;
+  ctx: Pick<TafelKontext, 'personalBekannt'>;
+  treffer: FrageTreffer | null;
+}) {
+  const { token, rollen } = useRollen();
+  return (
+    <div
+      data-lfh="tafel-mittel"
+      style={{
+        display: 'grid',
+        gridTemplateColumns: '5.5em minmax(0, 1fr)',
+        alignItems: 'baseline',
+        columnGap: token.marginXS,
+        ...schriftStil('textKlein'),
+      }}
+    >
+      <span style={{ ...monoStil('monoKlein'), color: rollen.text2, minWidth: 0 }}>{kennung}</span>
+      {!ctx.personalBekannt ? (
+        <Klein>—</Klein>
+      ) : personen.length > 0 ? (
+        <Personen personen={personen} treffer={treffer} />
+      ) : (
+        <Klein>{leer}</Klein>
+      )}
+    </div>
+  );
+}
+
+function Mittel({
+  zeile: z,
+  ctx,
+  treffer,
+}: {
+  zeile: RasterZeile;
+  ctx: Pick<TafelKontext, 'personalBekannt'>;
+  treffer: FrageTreffer | null;
+}) {
+  const kinder = z.children ?? [];
+  const fahrzeuge = kinder.filter((k) => k.art === 'fahrzeug');
+  const ohneFz = personenVon(kinder.filter((k) => k.art !== 'fahrzeug' && k.art !== 'einheit'));
+  return (
+    <>
+      {fahrzeuge.map((f) => (
+        <MittelZeile
+          key={f.key}
+          kennung={
+            <Status
+              groesse="klein"
+              ton={f.status?.ton ?? 'neutral'}
+              code={f.status?.code ?? undefined}
+              wort={funkrufKurz(f.bezeichnung)}
+              title={`${f.bezeichnung}: ${f.status?.wort ?? 'ohne Status'}`}
+            />
+          }
+          personen={personenVon(f.children ?? [])}
+          leer="keine Besatzung"
+          ctx={ctx}
+          treffer={treffer}
+        />
+      ))}
+      {ohneFz.length > 0 && (
+        <MittelZeile
+          kennung={fahrzeuge.length > 0 ? 'ohne Fz' : ''}
+          personen={ohneFz}
+          leer=""
+          ctx={ctx}
+          treffer={treffer}
+        />
+      )}
+    </>
+  );
+}
+
+function AuftragText({ zeile: z, ctx }: { zeile: RasterZeile; ctx: TafelKontext }) {
+  const { rollen } = useRollen();
+  if (ctx.auftraege === 'gesperrt') return <Klein>{MODUL_AUFTRAEGE_GESPERRT}</Klein>;
+  if (ctx.auftraege === 'fehler') return <Klein>Aufträge nicht abrufbar</Klein>;
+  if (ctx.auftraege === 'laden') return <Klein>…</Klein>;
+  const a = z.auftrag;
+  if (!a) return <Klein>kein Auftrag</Klein>;
+  const text = [a.nr != null ? `Nr. ${a.nr}` : null, a.text].filter(Boolean).join(' ');
+  return (
+    <span data-lfh="tafel-auftrag" style={{ ...schriftStil('textKlein') }}>
+      <KennungsLink to={auftraegePfad(ctx.einsatzId, { auftrag: a.id })} title={text}>
+        {text}
+      </KennungsLink>
+      {a.ueberfaellig && <span style={{ color: rollen.alarmText }}> · überfällig</span>}
+    </span>
+  );
+}
+
+function Ausweg({
+  hinweis,
+  zeile,
+  ctx,
+}: {
+  hinweis: Hinweis;
+  zeile: RasterZeile;
+  ctx: TafelKontext;
+}) {
+  const knopf = { type: 'link' as const, style: { paddingInline: 0 } };
+  if (hinweis.art === 'rueckmeldung_keine' || hinweis.art === 'rueckmeldung_ueberfaellig') {
+    if (!ctx.onRueckmeldung) return null;
+    const oeffne = ctx.onRueckmeldung;
+    return (
+      <Button {...knopf} data-lfh="tafel-ausweg" onClick={() => oeffne(zeile)}>
+        Rückmeldung erfassen
+      </Button>
+    );
+  }
+  if (hinweis.art === 'dienst_zu_lang' || hinweis.art === 'ruhe_zu_kurz') {
+    const a = zeile.einheitId != null ? ctx.abloesung(zeile.einheitId) : null;
+    if (!a) return null;
+    if ('ziel' in a)
+      return (
+        <KennungsLink to={a.ziel} data-lfh="tafel-ausweg">
+          Ablösung planen
+        </KennungsLink>
+      );
+    if ('gesperrt' in a) return <Klein>Ablösung planen ({a.gesperrt})</Klein>;
+    return <Klein>…</Klein>;
+  }
+  // Ausfall und Material: die Einheit öffnet sich mit dem auslösenden Mittel.
+  return (
+    <Button
+      {...knopf}
+      data-lfh="tafel-ausweg"
+      aria-label={`${hinweis.text}: ${zeile.bezeichnung} ansehen`}
+      onClick={() => ctx.onOeffne(zeile.key, hinweis.mittelKey)}
+    >
+      Ansehen
+    </Button>
+  );
+}
+
+function Hinweise({ zeile, ctx }: { zeile: RasterZeile; ctx: TafelKontext }) {
+  const { token, rollen } = useRollen();
+  const hinweise = ctx.hinweise.get(zeile.key) ?? [];
+  if (hinweise.length === 0) return null;
+  return (
+    <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: token.marginXXS }}>
+      {hinweise.map((h, i) => {
+        const f = statusFlaeche(rollen, h.rolle);
+        return (
+          <li
+            key={`${h.art}-${h.mittelKey ?? i}`}
+            data-lfh="tafel-hinweis"
+            data-ton={h.rolle}
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'baseline',
+              columnGap: token.marginXS,
+              ...schriftStil('textKlein'),
+            }}
+          >
+            <span
+              aria-hidden
+              style={{
+                width: token.marginXS,
+                height: token.marginXS,
+                background: f.kante,
+                flex: '0 0 auto',
+                alignSelf: 'center',
+              }}
+            />
+            <span style={{ color: f.text }}>{h.text}</span>
+            <Ausweg hinweis={h} zeile={zeile} ctx={ctx} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Karte({
+  zeile: z,
+  ctx,
+  treffer,
+  gewaehlt,
+  tiefe = 0,
+}: {
+  zeile: RasterZeile;
+  ctx: TafelKontext;
+  treffer: FrageTreffer | null;
+  gewaehlt: string | null;
+  tiefe?: number;
+}) {
+  const { token, rollen } = useRollen();
+  const hinweise = ctx.hinweise.get(z.key) ?? [];
+  const rolle = hinweise.some((h) => h.rolle === 'alarm')
+    ? 'alarm'
+    : hinweise.length > 0
+      ? 'achtung'
+      : null;
+  const selbst = treffer != null && z.einheitId != null && treffer.einheitIds.has(z.einheitId);
+  const gedaempft = treffer != null && !trifftIrgendwo(z, treffer);
+  const istGewaehlt = gewaehlt === z.key;
+  const l = lagewort(z.einheitStatus);
+  const unter = (z.children ?? []).filter((k) => k.art === 'einheit');
+  const menue = ctx.menue(z);
+  const schatten = [
+    rolle ? `inset 3px 0 0 ${statusFlaeche(rollen, rolle).kante}` : null,
+    selbst || istGewaehlt ? `inset 0 0 0 2px ${rollen.bedien}` : null,
+  ].filter(Boolean);
+  // Eigene Bedienziele der Karte (Links, Knöpfe, Menü) bedienen den Klick allein.
+  const klick = (e: MouseEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest('a, button, [role="menu"]')) return;
+    e.stopPropagation();
+    ctx.onOeffne(z.key);
+  };
+  return (
+    <article
+      data-lfh="tafel-karte"
+      data-key={z.key}
+      data-tiefe={tiefe}
+      data-ton={rolle ?? undefined}
+      data-treffer={selbst || undefined}
+      data-gedaempft={gedaempft || undefined}
+      data-gewaehlt={istGewaehlt || undefined}
+      aria-label={z.bezeichnung}
+      onClick={klick}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: token.marginXS,
+        padding: token.paddingSM,
+        background: istGewaehlt || selbst ? rollen.bedienFlaeche : rollen.flaeche,
+        border: `1px solid ${rollen.linie}`,
+        boxShadow: schatten.length > 0 ? schatten.join(', ') : undefined,
+        cursor: 'pointer',
+        minWidth: 0,
+        marginInlineStart: tiefe > 0 ? token.marginSM : undefined,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: token.marginXS, minWidth: 0 }}>
+        {z.einheitId != null && <EinheitZeichen tz={z.tz} groesse={22} />}
+        <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+          <Button
+            type="link"
+            data-lfh="tafel-karte-name"
+            onClick={(e) => {
+              e.stopPropagation();
+              ctx.onOeffne(z.key);
+            }}
+            style={{
+              padding: 0,
+              height: 'auto',
+              whiteSpace: 'normal',
+              textAlign: 'start',
+              fontWeight: 600,
+              color: rollen.text,
+            }}
+          >
+            {z.bezeichnung}
+          </Button>
+          {z.isNichtUebernommen && <NichtUebernommenMarke />}
+          {z.abgestelltAus && (
+            <span style={{ display: 'block' }}>
+              <Klein>aus {z.abgestelltAus}</Klein>
+            </span>
+          )}
+        </span>
+        <span
+          data-lfh="tafel-staerke"
+          title="Stärke"
+          style={{ ...monoStil('monoKlein', 500), whiteSpace: 'nowrap', paddingBlockStart: 2 }}
+        >
+          {ctx.personalBekannt && z.staerke ? staerkeText(z.staerke) : '—'}
+        </span>
+        {menue.length > 0 && (
+          <MenueAusloeser
+            eintraege={menue}
+            zugaenglicherName={`Aktionen zu ${z.bezeichnung}`}
+            onWahl={(key) => ctx.onMenue(key, z)}
+          />
+        )}
+      </div>
+      <span data-lfh="tafel-lage" style={{ ...schriftStil('textKlein'), color: rollen.text2 }}>
+        <span data-lfh="lagewort">{l.wort}</span>
+        {l.zusatz && `, ${l.zusatz}`}
+        {' · '}
+        <AuftragText zeile={z} ctx={ctx} />
+      </span>
+      <Hinweise zeile={z} ctx={ctx} />
+      <Mittel zeile={z} ctx={ctx} treffer={treffer} />
+      {unter.map((u) => (
+        <Karte
+          key={u.key}
+          zeile={u}
+          ctx={ctx}
+          treffer={treffer}
+          gewaehlt={gewaehlt}
+          tiefe={tiefe + 1}
+        />
+      ))}
+      {tiefe === 0 && (
+        <div
+          data-lfh="tafel-fuss"
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: token.marginXS,
+            paddingBlockStart: token.paddingXXS,
+            borderBlockStart: `1px solid ${rollen.linie}`,
+            ...schriftStil('textKlein'),
+            color: rollen.gedaempft,
+          }}
+        >
+          Rückmeldung
+          <RueckmeldungKurz zeile={z} ctx={ctx} />
+        </div>
+      )}
+    </article>
+  );
+}
+
+function NichtEingeteilt({
+  zeile: z,
+  ctx,
+  treffer,
+}: {
+  zeile: RasterZeile;
+  ctx: TafelKontext;
+  treffer: FrageTreffer | null;
+}) {
+  const { token, rollen } = useRollen();
+  const kinder = z.children ?? [];
+  const personen = personenVon(kinder.filter((k) => k.art !== 'fahrzeug'));
+  const fahrzeuge = kinder.filter((k) => k.art === 'fahrzeug');
+  return (
+    <div data-lfh="tafel-nicht-eingeteilt" style={{ display: 'grid', gap: token.marginXXS }}>
+      {fahrzeuge.length > 0 && (
+        <div
+          style={{
+            padding: token.paddingSM,
+            border: `1px solid ${rollen.linie}`,
+            background: rollen.flaeche,
+          }}
+        >
+          <Mittel zeile={{ ...z, children: fahrzeuge }} ctx={ctx} treffer={treffer} />
+        </div>
+      )}
+      {ctx.personalBekannt &&
+        personen.map((p) => {
+          const trifft =
+            treffer != null && p.mittelId != null && treffer.personalIds.has(p.mittelId);
+          return (
+            <button
+              type="button"
+              key={p.key}
+              data-lfh="tafel-person-frei"
+              data-treffer={trifft || undefined}
+              data-gedaempft={(treffer != null && !trifft) || undefined}
+              onClick={() => ctx.onOeffne(z.key, p.key)}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: token.marginXS,
+                // Eigener Knopf: hält die Dichte-Staffel über `controlHeight` (Gate 3).
+                minHeight: token.controlHeight,
+                padding: token.paddingSM,
+                border: `1px solid ${rollen.linie}`,
+                boxShadow: trifft ? `inset 0 0 0 2px ${rollen.bedien}` : undefined,
+                background: trifft ? rollen.bedienFlaeche : rollen.flaeche,
+                color: rollen.text,
+                font: 'inherit',
+                textAlign: 'start',
+                cursor: 'pointer',
+                borderRadius: 0,
+              }}
+            >
+              <span style={{ minWidth: 0 }}>{p.bezeichnung}</span>
+              {p.zusatz && <Klein>{p.zusatz}</Klein>}
+            </button>
+          );
+        })}
+    </div>
+  );
+}
+
+function ErwartetKarte({
+  zeile,
+  einsatzId,
+  erwartet,
+  treffer,
+}: {
+  zeile: ErwarteteZeile<Nachforderung>;
+  einsatzId: number;
+  erwartet: ErwartetKontext;
+  treffer: FrageTreffer | null;
+}) {
+  const { token, rollen } = useRollen();
+  const n = zeile.nachforderung;
+  const trifft = treffer != null && treffer.nachforderungIds.has(n.id);
+  const status = NACHFORDERUNG_STATUS[zeile.stufe];
+  return (
+    <article
+      data-lfh="tafel-erwartet"
+      data-treffer={trifft || undefined}
+      data-gedaempft={(treffer != null && !trifft) || undefined}
+      style={{
+        display: 'grid',
+        gap: token.marginXXS,
+        padding: token.paddingSM,
+        border: `1px dashed ${rollen.linieStark}`,
+        background: trifft ? rollen.bedienFlaeche : rollen.flaeche,
+        boxShadow: trifft ? `inset 0 0 0 2px ${rollen.bedien}` : undefined,
+      }}
+    >
+      <span style={{ display: 'flex', justifyContent: 'space-between', gap: token.marginXS }}>
+        <Link
+          to={nachforderungenPfad(einsatzId, { nachforderung: n.id })}
+          aria-label={`Nachforderung ${zeile.titel} ansehen`}
+          style={{ fontWeight: 600 }}
+        >
+          {zeile.titel}
+        </Link>
+        {zeile.eintreffen && (
+          <span style={monoStil('monoKlein')}>
+            <ZeitAnzeige wert={zeile.eintreffen} rolle="kurz" />
+          </span>
+        )}
+      </span>
+      <Klein farbe={rollen.text2}>
+        {[status.label, zeile.wer.length > 0 ? zeile.wer.join(', ') : null]
+          .filter(Boolean)
+          .join(' · ')}
+        {zeile.ueberfaellig && <span style={{ color: rollen.achtungText }}> · überfällig</span>}
+      </Klein>
+      <span
+        style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: token.marginXS }}
+      >
+        <Button
+          data-lfh="erwartet-eintreffen"
+          aria-label={`Eintreffen buchen: ${zeile.titel}`}
+          disabled={erwartet.sperre != null}
+          onClick={() => erwartet.onBuchen(n.id)}
+        >
+          Eintreffen buchen
+        </Button>
+        {erwartet.sperre && <Klein>{erwartet.sperre}</Klein>}
+      </span>
+    </article>
+  );
+}
+
+function Spaltenkopf({
+  name,
+  abschnittId,
+  lagezustand,
+  staerke,
+  ctx,
+}: {
+  name: string;
+  abschnittId: number | null;
+  lagezustand: TafelSpalte['lagezustand'];
+  staerke: TafelSpalte['staerke'];
+  ctx: TafelKontext;
+}) {
+  const { token, rollen } = useRollen();
+  const titel =
+    abschnittId != null && !ctx.sprungGesperrt('einsatzabschnitte') ? (
+      <KennungsLink klein to={einsatzabschnittePfad(ctx.einsatzId, { abschnitt: abschnittId })}>
+        {name}
+      </KennungsLink>
+    ) : (
+      name
+    );
+  return (
+    <div
+      data-lfh="tafel-spaltenkopf"
+      // rahmen-oben: frei — klebt im eigenen Scrollbereich der Tafel, nicht im Dokument.
+      style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 1,
+        display: 'flex',
+        alignItems: 'center',
+        gap: token.marginXS,
+        paddingBlock: token.paddingXS,
+        paddingInline: token.paddingSM,
+        background: rollen.flaeche2,
+        borderBlockEnd: `1px solid ${rollen.linie}`,
+        minHeight: token.controlHeight,
+      }}
+    >
+      <Augenbraue als="h3" style={{ margin: 0, flex: '1 1 auto', minWidth: 0 }}>
+        {titel}
+      </Augenbraue>
+      {lagezustand && <Status groesse="klein" darstellung={abschnittLagezustand[lagezustand]} />}
+      <span
+        data-lfh="tafel-spalte-staerke"
+        title="Stärke"
+        style={{ ...monoStil('monoKlein'), color: rollen.text2, whiteSpace: 'nowrap' }}
+      >
+        {ctx.personalBekannt && staerke ? staerkeText(staerke) : '—'}
+      </span>
+    </div>
+  );
+}
+
+function Zwischenkopf({ children }: { children: ReactNode }) {
+  const { token } = useRollen();
+  return (
+    <Augenbraue
+      als="h4"
+      style={{ margin: 0, paddingBlockStart: token.paddingXS, display: 'block' }}
+    >
+      {children}
+    </Augenbraue>
+  );
+}
+
+function Spalte({
+  children,
+  kopf,
+  spaltenKey,
+}: {
+  children: ReactNode;
+  kopf: ReactNode;
+  spaltenKey: string;
+}) {
+  const { token, rollen } = useRollen();
+  return (
+    <section
+      data-lfh="tafel-spalte"
+      data-key={spaltenKey}
+      style={{
+        flex: `1 0 ${SPALTE_MIN}px`,
+        minWidth: SPALTE_MIN,
+        display: 'flex',
+        flexDirection: 'column',
+        borderInlineEnd: `1px solid ${rollen.linie}`,
+      }}
+    >
+      {kopf}
+      <div style={{ display: 'grid', gap: token.marginXS, padding: token.paddingSM }}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export default function KraefteTafel({
+  tafel: frisch,
+  erwartet,
+  ctx,
+  treffer,
+  gewaehlt,
+  halten = false,
+}: KraefteTafelProps) {
+  const { token, rollen } = useRollen();
+  /**
+   * Zuflussschleuse (Entwurf LLH-2294, Prüfliste 12): solange Zeiger oder Fokus auf der Tafel sind
+   * oder ein Dialog zu einer Karte offen ist, rückt keine Karte von selbst. Änderungen anderer
+   * warten hinter dem Sammelbanner, der als Pille über den Spaltenköpfen schwebt und damit selbst
+   * nichts verschiebt.
+   */
+  const wurzel = useRef<HTMLDivElement | null>(null);
+  const zufluss = useZuflussSteuerung<TafelKarteImPlatz>();
+  const frischeKarten = useMemo(() => tafelKarten(frisch), [frisch]);
+  const bereich = useZuflussSchleuse(zufluss, {
+    zeilen: frischeKarten,
+    schluessel: karteSchluessel,
+    aktiv: true,
+    gruppeVon: kartePlatz,
+    mitGerippe: false,
+    wurzel,
+    halten,
+  });
+  const stand = zufluss.stand;
+  const gehalten = useMemo(
+    () => (stand.art === 'gefroren' ? halteTafel(frisch, stand.folge, stand.gruppeVon) : null),
+    [frisch, stand],
+  );
+  const tafel = gehalten?.tafel ?? frisch;
+  const banner = gehalten
+    ? bannerText({ neu: gehalten.neu, umgehaengt: gehalten.umgehaengt, umsortiert: 0 })
+    : null;
+  const erwartetZeilen = erwartet.zustand === 'daten' ? erwartet.zeilen : [];
+  const o = tafel.ohne;
+  const karte = (z: RasterZeile) => (
+    <Karte key={z.key} zeile={z} ctx={ctx} treffer={treffer} gewaehlt={gewaehlt} />
+  );
+  return (
+    <div ref={wurzel} {...bereich} style={{ position: 'relative' }}>
+      {banner != null && (
+        <div
+          data-lfh="tafel-banner-pille"
+          style={{
+            position: 'absolute',
+            insetInline: 0,
+            top: token.paddingXXS,
+            // Über den klebenden Spaltenköpfen (Ebene 1).
+            zIndex: 2,
+            display: 'flex',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          {/* Sammelbanner statt eingeschobener Karten (WCAG 3.2.5). Kein `danger`: Rot bedient nichts. */}
+          <Button
+            type="primary"
+            shape="round"
+            onClick={zufluss.nachBenutzeraktion}
+            style={{ pointerEvents: 'auto', boxShadow: token.boxShadowSecondary }}
+          >
+            {banner}
+          </Button>
+        </div>
+      )}
+      <div
+        data-lfh="kraefte-tafel"
+        role="region"
+        aria-label="Tafel nach Abschnitten"
+        // Rollbar per Tastatur (axe `scrollable-region-focusable`).
+        tabIndex={0}
+        style={{
+          display: 'flex',
+          alignItems: 'stretch',
+          overflow: 'auto',
+          maxHeight: 'max(480px, calc(100dvh - 240px))',
+          scrollPaddingBlockStart: token.controlHeight + token.paddingXS * 2,
+          border: `1px solid ${rollen.linie}`,
+          background: rollen.grund,
+        }}
+      >
+        {ohneBelegt(o, erwartetZeilen.length) && (
+          <Spalte
+            spaltenKey="sp-ohne"
+            kopf={
+              <Spaltenkopf
+                name={OHNE_ABSCHNITT}
+                abschnittId={null}
+                lagezustand={null}
+                staerke={o.staerke}
+                ctx={ctx}
+              />
+            }
+          >
+            {o.karten.map(karte)}
+            {o.nichtUebernommen.length > 0 && (
+              <>
+                <Zwischenkopf>Nicht übernommen · {o.nichtUebernommen.length}</Zwischenkopf>
+                {o.nichtUebernommen.map(karte)}
+              </>
+            )}
+            {o.nichtEingeteilt && (
+              <>
+                <Zwischenkopf>Nicht eingeteilt</Zwischenkopf>
+                <NichtEingeteilt zeile={o.nichtEingeteilt} ctx={ctx} treffer={treffer} />
+              </>
+            )}
+            {erwartetZeilen.length > 0 && (
+              <div
+                id="kraefte-erwartet"
+                data-lfh="kraefte-erwartet"
+                style={{ display: 'contents' }}
+              >
+                <Zwischenkopf>Erwartet · {erwartetZeilen.length}</Zwischenkopf>
+                {erwartetZeilen.map((z) => (
+                  <ErwartetKarte
+                    key={z.schluessel}
+                    zeile={z}
+                    einsatzId={ctx.einsatzId}
+                    erwartet={erwartet}
+                    treffer={treffer}
+                  />
+                ))}
+              </div>
+            )}
+          </Spalte>
+        )}
+        {tafel.spalten.map((s) => (
+          <Spalte
+            key={s.key}
+            spaltenKey={s.key}
+            kopf={
+              <Spaltenkopf
+                name={s.name}
+                abschnittId={s.abschnittId}
+                lagezustand={s.lagezustand}
+                staerke={s.staerke}
+                ctx={ctx}
+              />
+            }
+          >
+            {s.gruppen.map((g) => (
+              <div key={g.key} data-lfh="tafel-gruppe" style={{ display: 'contents' }}>
+                {g.tiefe > 0 && <Zwischenkopf>{g.name}</Zwischenkopf>}
+                {g.karten.map(karte)}
+              </div>
+            ))}
+            {s.gruppen.every((g) => g.karten.length === 0) && <Klein>keine Einheit</Klein>}
+          </Spalte>
+        ))}
+      </div>
+    </div>
+  );
+}

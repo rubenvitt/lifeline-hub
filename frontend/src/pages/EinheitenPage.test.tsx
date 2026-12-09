@@ -315,7 +315,7 @@ describe('EinheitenPage', () => {
       </Routes>,
       { route: '/einsaetze/1/einheiten' },
     );
-    const link = await screen.findByRole('link', { name: 'Kräfteübersicht' });
+    const link = await screen.findByRole('link', { name: 'Kräfte' });
     expect(link).toHaveAttribute('href', '/einsaetze/1/kraefteuebersicht');
   });
 

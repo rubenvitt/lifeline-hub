@@ -1,17 +1,17 @@
 ---
-titel: Kräfteübersicht und Kräfte-Zeitachse
+titel: Kräfte und Kräfte-Zeitachse
 gruppen: [fuehrung]
 reihenfolge: 200
-quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/verlauf/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, src/personal/mod.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/zulauf.ts, frontend/src/kraefte/erwartet.ts, frontend/src/kraefte/ErwartetBlock.tsx, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs, src/benachrichtigung/text.rs]
+quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/tafel/, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/verlauf/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, src/personal/mod.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/zulauf.ts, frontend/src/kraefte/erwartet.ts, frontend/src/kraefte/ErwartetBlock.tsx, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs, src/benachrichtigung/text.rs]
 ---
 
 ## Überblick
 
-Die **Kräfteübersicht** zeigt auf einer Seite, was an Kräften im Einsatz ist: oben die Zahlen,
-darunter, was gerade Aufmerksamkeit braucht, dann jede Einheit in einer Zeile. Was zu einer
-Einheit gehört (Fahrzeuge mit Besatzung, Personal, Material, Untereinheiten), steht in ihrem
-Seitenblick. Sie ist die Seite für den Lagevortrag und für die Frage, wo etwas fehlt. Gedruckt
-zeigt sie den ganzen Kräftebaum.
+Die Seite **Kräfte** zeigt auf einen Blick, was an Kräften im Einsatz ist. Oben stehen die Stärke
+und sechs Fragen der Führung mit ihrer Zahl, darunter die Tafel: je Einsatzabschnitt eine Spalte,
+je Einheit eine Karte mit Lage, Auftrag, Hinweisen, Fahrzeugen und Besatzung. Was zu einer Einheit
+gehört, steht in ihrem Seitenblick. Die Seite dient dem Lagevortrag und der Frage, wo etwas fehlt.
+Gedruckt zeigt sie den ganzen Kräftebaum.
 
 Die **Kräfte-Zeitachse** hält je Einheit und Person fest, wann sie alarmiert wurde, eingetroffen
 ist, abgelöst oder entlassen wurde. Aus ihr rechnet die App Einsatzdauer und Ruhezeit.
@@ -21,113 +21,96 @@ setzen Status, tragen nach und streichen.
 
 ## Abläufe
 
-### Die Kräfteübersicht lesen
+### Die Tafel lesen
 
-1. Unter „Kräfte & Mittel“ die „Kräfteübersicht“ öffnen.
-2. Oben in der Zeile der Kennzahlen lesen:
-   - **Einheiten**: ihre Zahl, darunter etwa „3 frei · 2 ohne Auftrag“. Gibt es Einheiten ohne
-     Auftrag, stellt ein Klick auf die Kennzahl die Liste auf die Sicht „Ohne Auftrag“.
-   - **Kräfte**: die Stärke als Summe, darunter „F/UF/M//Σ“ (Führer/Unterführer/Mannschaft//Summe,
-     Kapitel [Zeiten und Kürzel](zeiten-und-kuerzel.md)).
-   - **Fahrzeuge**: ihre Zahl, darunter etwa „4 gebunden · 2 frei · 1 nicht einsatzbereit“; ein
-     roter Punkt steht daneben, solange ein Fahrzeug nicht einsatzbereit ist. Ein Klick auf die
-     Kennzahl öffnet dann die Fahrzeugliste, eingegrenzt auf den Status „nicht verfügbar“ und auf
-     Abschnitt und Trägerorganisation, wie sie in der Kräfteübersicht gewählt sind.
-   - **Zulauf**: erscheint, solange eine Nachforderung angefordert, zugesagt oder unterwegs ist.
-     Die Zahl nennt, was zugesagt oder unterwegs ist, darunter steht je Art, wann es eintreffen
-     soll, etwa „+2 RTW, Eintreffen 15:30 · 1 NEF angefordert“. Ein Klick darauf rollt zum Block
-     „Erwartet“ unter der Liste; steht nur Angefordertes an, öffnet er die Nachforderungen.
-3. Unter „Braucht Aufmerksamkeit“ lesen, was an welcher Einheit hakt, je betroffenem Mittel ein
-   Eintrag, Einheit für Einheit in der Folge der Liste. Je Einheit stehen zuerst Ausfälle („KTW
-   85-2 nicht einsatzbereit“, „Name ausgefallen“), dann die
-   Rückmeldung („Rückmeldung überfällig, 40 min“, „Keine Rückmeldung“), dann die Dienstzeit in
-   Gelb („Dienst zu lang, 13 h 20 min“, „Ruhe zu kurz, 5 h“, siehe „Einsatzdauer und Ruhezeit“),
-   zuletzt Material („Material: Sanitätsrucksack, Desinfektion nötig“). Ein Klick auf einen Eintrag öffnet den
-   Seitenblick der Einheit und hebt dort das betroffene Mittel hervor. Bei mehr als sechs Einträgen
-   zeigt „alle n zeigen“ die Liste auf „Aufmerksamkeit“ eingegrenzt. Hakt nichts, fehlt das Paneel.
-   Solange der Mauszeiger auf der Einheitenliste steht, behält das Paneel seine Höhe, damit die
-   Liste nicht wegrutscht: ein neuer Eintrag wartet und steht als „1 neu“ neben der Zahl, ein
-   erledigter lässt seine Zeile leer. Sobald der Zeiger die Liste verlässt, steht alles da.
+1. Unter „Kräfte & Mittel“ die Seite „Kräfte“ öffnen.
+2. Im Kopf lesen: die Stärke als „F/UF/M//Σ“ (Führer/Unterführer/Mannschaft//Summe, Kapitel
+   [Zeiten und Kürzel](zeiten-und-kuerzel.md)) und die Zahl der Einheiten und Fahrzeuge, etwa
+   „6 Einheiten · 9 Fahrzeuge“. Daneben wechselt „Tafel · Personen · Verlauf“ die Ansicht.
+3. Darunter stehen die Fragen, je mit Zahl und einem kurzen Zusatz:
+   - **Wer ist da**: Einheiten und Personen im Einsatz.
+   - **Wer ist frei**: Einheiten, die selbst oder mit einem ihrer Fahrzeuge verfügbar sind, und
+     Personen ohne Einheit.
+   - **Ohne Rückmeldung**: Einheiten mit „Keine Rückmeldung“ oder überfälliger Rückmeldung.
+   - **Ablösung fällig**: Einheiten mit „Dienst zu lang“ oder „Ruhe zu kurz“ (siehe
+     „Einsatzdauer und Ruhezeit“).
+   - **Ausfall**: Einheiten mit einem ausgefallenen Fahrzeug, einer ausgefallenen Person oder
+     Material mit Ausfall.
+   - **Erwartet**: was aus Nachforderungen zugesagt oder unterwegs ist, etwa „+2“.
 
-   ![Kräfteübersicht mit Kennzahlen, „Braucht Aufmerksamkeit“, Werkzeugzeile und Einheitenliste: Sanitätszug mit Rettungsstaffel eingerückt darunter, dann Sanitätsgruppe UHS „aus Sanitätszug Musterstadt“](../bilder/meldebild/meldebild.png)
+   Kann die App eine Quelle nicht lesen (keine Freigabe, Laden, Fehler), steht statt der Zahl
+   „—“ mit dem Grund, etwa „Meldungen nicht freigegeben“. Eine unbekannte Zahl ist nie 0.
 
-4. In der Liste je Einheit lesen: „Einheit“ mit Zeichen und Abschnitt, Untereinheiten eingerückt
-   unter ihrer Einheit; „Lage“ in Worten, etwa „Am Einsatzort“, bei verschiedenen Fahrzeugen mit
-   Zusatz wie „1 Fz auf Anfahrt“, darunter der laufende Auftrag; „Fahrzeuge“ mit FMS-Status und
-   Kurzname je Fahrzeug; „Kräfte“ als Stärke; „Rückmeldung“, etwa „vor 12 min“, „überfällig
-   40 min“ oder „Keine Rückmeldung“. Eine Einheit mit Hinweis trägt links einen roten oder gelben
-   Rand. „nicht übernommen“ hinter dem Namen kennzeichnet eine Einheit, die ein
-   Bereitstellungsraum unangemeldet gebucht hat und die noch niemand übernommen oder abgewiesen hat
-   (Kapitel [Einheiten](einheiten.md)). Auf dem Handy steht jede Einheit als Karte mit „Ansehen“.
-5. Zum Eingrenzen in der Werkzeugzeile eine Sicht wählen, jede mit ihrer Zahl:
-   - **Alle**: jede Einheit.
-   - **Aufmerksamkeit**: Einheiten mit mindestens einem Eintrag unter „Braucht Aufmerksamkeit“.
-     Eine Einheit kommt von selbst dazu, sobald ihre Rückmeldefrist verstreicht oder ihr Dienst
-     zu lang wird.
-   - **Ohne Auftrag**: Einheiten, an die kein offener oder laufender Auftrag gerichtet ist.
-   - **Frei**: Einheiten, die selbst oder mit einem ihrer Fahrzeuge verfügbar sind.
+4. In der Tafel steht je Einsatzabschnitt eine Spalte mit Namen, Lagezustand und Stärke, in der
+   Reihenfolge der Abschnitte. Unterabschnitte stehen als Zwischenkopf in der Spalte ihres
+   Abschnitts; ein Abschnitt ohne Einheit zeigt „keine Einheit“. Vorn steht „Ohne Abschnitt“,
+   aber nur, wenn darin etwas steht: Einheiten ohne Abschnitt, „Nicht übernommen“, „Nicht
+   eingeteilt“ (Fahrzeuge, Personal und Material ohne Einheit) und „Erwartet“. Bei vielen
+   Abschnitten rollt die Tafel quer, die Spaltenköpfe bleiben beim Rollen stehen.
 
-   Kann die App die Aufträge gerade nicht lesen (keine Freigabe, Laden, Fehler), ist „Ohne
-   Auftrag“ grau und nennt den Grund; ebenso „Aufmerksamkeit“ ohne lesbare Meldungen, weil dann
-   die Rückmeldungen fehlen, und ohne lesbare Dienstzeiten („Dienstzeiten nicht abrufbar“).
-6. Daneben in „Suche...“ einen Namen eingeben oder unter „Abschnitt“ oder „Trägerorganisation“
-   wählen. Die Suche findet Einheiten und Funkrufnamen, auch Fahrzeuge, Personen und Material;
-   die Liste zeigt nur Einheiten mit Treffer (dazu ihre Obereinheit), und der Seitenblick hebt den
-   Treffer hervor. Jeder gesetzte Filter steht als Marke
-   darunter und lässt sich einzeln entfernen; „Filter zurücksetzen“ hebt alle auf. Abschnitt und
-   Trägerorganisation grenzen auch Kennzahlen und „Braucht Aufmerksamkeit“ ein; Sicht und Suche
-   nur Liste, Lagebericht und Druck. Mit einer Sicht entfällt „Ohne Einheit“.
+   ![Seite „Kräfte“ mit Stärke im Kopf, den sechs Fragen und der Tafel mit je einer Spalte pro Einsatzabschnitt](../bilder/meldebild/meldebild.png)
 
-Die Zeile „Ohne Einheit“ sammelt Fahrzeuge und Personal, die keiner Einheit zugeordnet sind, und
-Material ohne Ort; ein Fahrzeug ohne Einheit bringt seine Beladung mit. Material an einer UHS oder
-in einem Bereitstellungsraum steht nicht in der Kräfteübersicht; es zählt im Modul
-[Material](material.md). Ohne Suche und Filter stehen unter der Liste offen „Erwartet“ (siehe
-„Erwartete Kräfte sehen und ihr Eintreffen buchen“), dann zugeklappt „Entlassen“ mit den
-entlassenen Personen und Fahrzeugen und „Aus dem Einsatz genommen“ mit dem herausgenommenen
-Material, je mit ihrer Zahl.
+5. Je Karte lesen: Zeichen, Name und Stärke; „Lage“ in Worten, etwa „Am Einsatzort“, bei
+   verschiedenen Fahrzeugen mit Zusatz wie „1 Fz auf Anfahrt“, darunter der laufende Auftrag;
+   die Hinweise in Wort und Farbe, je mit ihrem Ausweg, etwa „Keine Rückmeldung“ mit
+   „Rückmeldung erfassen“ oder „Dienst zu lang“ mit „Ablösung planen“; je Fahrzeug Kennung,
+   FMS-Status und Besatzung mit Kurznamen, der Einheitsführer mit „EF“; „ohne Fz“ für Personal
+   ohne Fahrzeug. Im Fuß steht die Rückmeldung, etwa „vor 12 min“, und das Menü „⋮“.
+   Untereinheiten im selben Abschnitt stehen eingerückt in der Karte ihrer Einheit; ist eine in
+   einen anderen Abschnitt abgestellt, steht sie dort als eigene Karte. „nicht übernommen“
+   kennzeichnet eine Einheit, die ein Bereitstellungsraum unangemeldet gebucht hat und die noch
+   niemand übernommen oder abgewiesen hat (Kapitel [Einheiten](einheiten.md)).
+6. Den Namen einer Einheit anklicken, um ihren Seitenblick zu öffnen.
 
-### Die Einheiten nach Abschnitten ansehen
+Material an einer UHS oder in einem Bereitstellungsraum steht nicht auf der Tafel; es zählt im
+Modul [Material](material.md). Unter der Tafel stehen zugeklappt „Entlassen“ mit den entlassenen
+Personen und Fahrzeugen und „Aus dem Einsatz genommen“ mit dem herausgenommenen Material, je mit
+ihrer Zahl.
 
-1. In der Werkzeugzeile vorn „Abschnitte“ statt „Liste“ wählen. Die App merkt sich die Wahl auf
-   diesem Gerät; „Liste“ führt zurück.
-2. Je Einsatzabschnitt steht ein Feld mit seinem Namen, seinem Lagezustand und „n Einheiten · n
-   Kräfte · n Fahrzeuge“, in der Reihenfolge der Abschnitte. Darin steht je Einheit eine Karte mit
-   denselben Angaben wie in der Liste. Eine Untereinheit steht als eigene Karte mit „unter …“ und
-   dem Namen ihrer Obereinheit; ist sie in einen anderen Abschnitt abgestellt, steht sie dort.
-   Einheiten ohne Abschnitt und „Ohne Einheit“ stehen am Ende unter „Ohne Abschnitt“.
+Solange der Mauszeiger auf der Tafel steht oder ein Feld darin den Fokus hat, rückt keine Karte von
+selbst: Neue Einheiten und Wechsel des Abschnitts, die andere eintragen, warten, und über den
+Spaltenköpfen steht etwa „1 neuer Eintrag — anzeigen“. Ein Klick darauf zeigt sie; sobald der
+Zeiger die Tafel verlässt, steht alles da.
 
-   ![Kräfteübersicht nach Abschnitten mit je einem Feld pro Einsatzabschnitt und den Einheiten als Karten](../bilder/meldebild/meldebild-abschnitte.png)
+### Eine Frage stellen
 
-3. Sicht, Suche und Filter wirken wie in der Liste; ein Abschnitt ohne Treffer entfällt dann.
-   Ohne Filter steht ein Abschnitt ohne Einheit mit „keine Einheit“ da.
-4. Eine Karte oder den Namen der Einheit anklicken, um ihren Seitenblick zu öffnen.
+1. Eine Frage anklicken, etwa „Wer ist frei“. Die Frage ist gewählt, die Treffer auf der Tafel
+   behalten ihre Farbe, alle übrigen Karten und Personen stehen gedämpft. Nichts verschwindet und
+   nichts verschiebt sich.
+
+   ![Tafel mit gewählter Frage „Wer ist frei“: freie Einheiten hervorgehoben, die übrigen gedämpft](../bilder/meldebild/meldebild-frage.png)
+
+2. Eine andere Frage anklicken, um zu wechseln, oder dieselbe noch einmal, um die Wahl
+   aufzuheben.
+
+Die gewählte Frage steht in der Adresse der Seite; ein Lesezeichen oder ein Sprung aus einem Eingang,
+etwa „Rückmeldung überfällig“, öffnet die Tafel mit dieser Frage.
 
 ### Erwartete Kräfte sehen und ihr Eintreffen buchen
 
-1. In der Kräfteübersicht unter der Liste den Block „Erwartet“ lesen, oder auf die Kennzahl
-   „Zulauf“ klicken, die dorthin rollt. Je zugesagter oder unterwegs gemeldeter Nachforderung
-   steht eine Zeile: was noch kommt, etwa „2× RTW“, unter „Wer:“ die Rufnamen der Zusage, die
-   noch keine Einheit sind, die Stufe „Zugesagt“ oder „Unterwegs“, „Eintreffen“ mit der
-   erwarteten Zeit, „überfällig“, wenn sie verstrichen ist, und das Ziel, etwa „→ BR Nord“.
+1. In der Spalte „Ohne Abschnitt“ unter „Erwartet“ lesen, oder die Frage „Erwartet“ wählen. Je
+   zugesagter oder unterwegs gemeldeter Nachforderung steht eine Karte: was noch kommt, etwa
+   „2× RTW“, darunter der Status und die Rufnamen der Zusage, die noch keine Einheit sind,
+   „Eintreffen“ mit der erwarteten Zeit, „überfällig“, wenn sie verstrichen ist, und das Ziel,
+   etwa „→ BR Nord“.
    Zuerst steht, was am frühesten eintreffen soll.
 
-   ![Block „Erwartet“ mit der Zeile „1× Betreuungsgruppe“, darunter „Wer: Rotkreuz Kreisverband 2/20-1“, Stufe „Zugesagt“, Eintreffen und dem Knopf „Eintreffen buchen“](../bilder/meldebild/meldebild-erwartet.png)
+   ![Spalte „Ohne Abschnitt“ mit „Erwartet“: Karte „1× Betreuungsgruppe“ mit Status, Rufname der Zusage, Eintreffen und dem Knopf „Eintreffen buchen“](../bilder/meldebild/meldebild-erwartet.png)
 
-2. Den Titel der Zeile anklicken, um die Nachforderung im Modul Nachforderungen zu öffnen.
-3. Sind die Kräfte da, „Eintreffen buchen“ an ihrer Zeile wählen und im Dialog das Eintreffen
-   bestätigen (Kapitel [Nachforderungen](nachforderung.md)). Danach verlässt die Zeile den Block,
-   und die Einheit steht in der Liste.
+2. Den Titel der Karte anklicken, um die Nachforderung im Modul Nachforderungen zu öffnen.
+3. Sind die Kräfte da, „Eintreffen buchen“ an ihrer Karte wählen und im Dialog das Eintreffen
+   bestätigen (Kapitel [Nachforderungen](nachforderung.md)). Danach verlässt die Karte „Erwartet“,
+   und die Einheit steht auf der Tafel.
 
 Dieselben Zeilen stehen unter den Seiten „Einheiten“ und „Fahrzeuge“, dort je Rufname der
 Zusage (Kapitel [Einheiten](einheiten.md) und [Fahrzeuge](fahrzeuge.md)). Ist nichts zugesagt
-oder unterwegs, fehlt der Block.
+oder unterwegs, fehlt „Erwartet“.
 
 ### Den Kräfteverlauf ansehen
 
-1. In der Werkzeugzeile vorn „Verlauf“ wählen. Die Adresse trägt die Wahl (`?ansicht=verlauf`),
-   ein Link führt also direkt hierher; „Liste“ oder „Abschnitte“ führt zurück. Sicht, Suche und
-   Filter stehen im Verlauf nicht: Sie meinen den Stand jetzt, der Verlauf zeigt den ganzen
-   Einsatz.
+1. Im Kopf „Verlauf“ wählen. Die Adresse trägt die Wahl (`?ansicht=verlauf`), ein Link führt
+   also direkt hierher; „Tafel“ führt zurück. Die Fragen stehen im Verlauf nicht: Sie meinen den
+   Stand jetzt, der Verlauf zeigt den ganzen Einsatz.
 2. Oben stehen „Stärke jetzt“ mit „davon vor Ort“, der „Höchststand“ mit Uhrzeit und „Einheiten im
    Einsatz“ mit der Zahl der Einheiten, die bisher im Einsatz waren.
 3. Im Feld „Kräfteverlauf“ zeigt die Linie oben die Stärke vom ersten Beginn bis jetzt, hell
@@ -150,10 +133,10 @@ stehen die Einheiten trotzdem da, die Stärke heißt dann „Personal nicht frei
 
 ### Eine Einheit im Seitenblick ansehen
 
-1. In der Liste die Zeile oder den Namen der Einheit anklicken, auf dem Handy „Ansehen“ auf ihrer
-   Karte; nach Abschnitten ihre Karte. Mit der Tastatur auf den Namen gehen und Enter drücken. Der
-   Seitenblick öffnet sich rechts, auf dem Handy über die ganze Breite. Ein Eintrag unter „Braucht
-   Aufmerksamkeit“ öffnet ihn ebenso.
+1. Auf der Tafel den Namen der Einheit anklicken, oder mit der Tastatur auf den Namen gehen und
+   Enter drücken. Der Seitenblick öffnet sich rechts, auf dem Handy über die ganze Breite. „Ansehen“
+   an einem Hinweis zu Ausfall oder Material öffnet ihn ebenso und hebt das betroffene Mittel
+   hervor.
 2. Oben „Lage“, „Auftrag“, „Kräfte“, „Rückmeldung“ mit Zeit und Meldeweg der letzten und „Im
    Einsatz“ lesen, darunter die „Hinweise“ der Einheit.
 3. Darunter lesen, was zu ihr gehört: „Fahrzeuge“ mit Besatzung („Ist … · Soll …“), den Personen
@@ -171,7 +154,8 @@ stehen die Einheiten trotzdem da, die Stärke heißt dann „Personal nicht frei
 
 Für Einsatzverwaltung, Führungspersonal und Mitarbeit, solange der Einsatz läuft:
 
-1. In der Liste auf „Keine Rückmeldung“ oder „überfällig …“ in der Spalte „Rückmeldung“ klicken.
+1. Auf der Karte am Hinweis „Rückmeldung erfassen“ wählen, oder im Fuß der Karte auf „Keine
+   Rückmeldung“ oder „überfällig …“ klicken.
    Im Seitenblick steht „Rückmeldung erfassen“ am Hinweis der Einheit, ohne Hinweis am Feld
    „Rückmeldung“.
 2. Der Dialog „Rückmeldung Sanitätszug“ ist vorbelegt: die Einheit als Absender mit ihrem
@@ -223,21 +207,20 @@ Für Einsatzverwaltung und Führungspersonal:
    aufgeklappt, und die Auswahl „Kraft zur Besatzung …“ wartet auf die Eingabe (Kapitel
    [Fahrzeuge](fahrzeuge.md)).
 
-### Die Kräfteübersicht in den Lagebericht übernehmen oder drucken
+### Die Kräfte in den Lagebericht übernehmen oder drucken
 
-1. Die Kräfteübersicht wie gewünscht eingrenzen.
-2. Im Kopf der Seite „In Lagebericht übernehmen“ wählen; auf dem Handy und in der Bediendichte
-   „Komfortabel“ oder „Handschuh“ steht der Punkt im Menü „⋮“ (Weitere Aktionen zur
-   Kräfteübersicht). Die App legt aus der Auswahl einen Lagebericht
+1. Im Kopf der Seite „In Lagebericht übernehmen“ wählen; auf dem Handy und in der Bediendichte
+   „Komfortabel“ oder „Handschuh“ steht der Punkt im Menü „⋮“ (Weitere Aktionen zu
+   den Kräften). Die App legt einen Lagebericht
    „Kräfteübersicht“ mit Datum-Zeit-Gruppe an und öffnet ihn. Er ist nach Abschnitten gegliedert,
-   darin wie die Kräfteübersicht: Einheit, Fahrzeuge mit Besatzung und „Beladung“, „Ohne Fahrzeug“,
-   „Material“ mit Posten und Ausfall, Untereinheiten. Ohne Eingrenzung folgen darunter
+   darin wie die Tafel: Einheit, Fahrzeuge mit Besatzung und „Beladung“, „Ohne Fahrzeug“,
+   „Material“ mit Posten und Ausfall, Untereinheiten. Darunter folgen
    „Entlassen“ mit den entlassenen Personen und Fahrzeugen und „Aus dem Einsatz genommen“ mit dem
    herausgenommenen Material, jeder Eintrag mit Datum-Zeit-Gruppe.
-3. Für Papier „Drucken / als PDF“ wählen, an derselben Stelle. Gedruckt wird der ganze Kräftebaum
+2. Für Papier „Drucken / als PDF“ wählen, an derselben Stelle. Gedruckt wird der ganze Kräftebaum
    mit Fahrzeugen, Besatzung, Personal und Material, je Einheit mit Status, Seit, Rückmeldung,
    Auftrag, Stärke, Abschnitt und Einsatzdauer. Der Kopf heißt „Kräfteübersicht“ und nennt Stand,
-   Umfang und die gewählte Auswahl. In der Spalte „Status“ steht bei einer hervorgehobenen Einheit
+   Umfang. In der Spalte „Status“ steht bei einer hervorgehobenen Einheit
    der Grund als rotes Etikett, etwa „1 Ausfall“, „1 Ausfall Material“ oder „keine
    Rückmeldung“
    (Hintergrund, „Ausfall“).
@@ -307,8 +290,8 @@ Für Einsatzverwaltung und Führungspersonal:
 
 Hat eine Einheit Fahrzeuge, folgt ihr Status deren FMS-Status. Stehen die Fahrzeuge verschieden,
 nennt „Lage“ den häufigsten und zählt die übrigen dazu, etwa „Am Einsatzort, 1 Fz auf Anfahrt“.
-Ein nicht einsatzbereites Fahrzeug zählt dort nicht mit; es steht als Ausfall unter „Braucht
-Aufmerksamkeit“. Im Druck steht „gemischt“ mit der Verteilung, etwa „1× S3 · 1× S4“. Nur eine Einheit ohne
+Ein nicht einsatzbereites Fahrzeug zählt dort nicht mit; es steht als Ausfall-Hinweis an
+der Karte. Im Druck steht „gemischt“ mit der Verteilung, etwa „1× S3 · 1× S4“. Nur eine Einheit ohne
 Fahrzeug bekommt einen Status von Hand: Einsatzverwaltung und Führungspersonal wählen ihn im
 Seitenblick unter „Status“ aus dem FMS-Katalog, „kein Status“ entfernt ihn. Den Status eines
 Fahrzeugs setzen sie im Seitenblick an seiner Zeile, in der Fahrzeugliste oder im FMS-Tableau; alle
@@ -333,22 +316,19 @@ aufgebraucht ist, steht als Hinweis bei der Einheit, an der es liegt; ein Ausfal
 bei der Einheit des Fahrzeugs. Der Hinweis verschwindet, sobald der Posten im Seitenblick oder in
 der Materialliste wieder auf „einsatzbereit“ steht; eine eigene Buchung für die Desinfektion gibt
 es nicht, „Desinfektion erfassen“ ist dieser Statuswechsel. Die Gruppen „Material“ und „Beladung“
-zählen nur ihre eigenen Posten. Der
-Filter „Abschnitt“ richtet sich nach dem Abschnitt, in dem eine Einheit steht: ihrem eigenen, sonst
-dem ihrer Einheit. Eine Untereinheit ohne eigenen Abschnitt bleibt so unter ihrer Einheit, eine mit
-anderem Abschnitt erscheint nur bei diesem. Ein gewählter Abschnitt gilt samt seinen
-Unterabschnitten, wie die Zeile des Abschnitts im [Überblick](ueberblick.md) zählt; ein
-Unterabschnitt lässt sich einzeln wählen. Beladung
-zählt beim Abschnitt der Einheit ihres Fahrzeugs; Material an einer UHS oder in einem
-Bereitstellungsraum fällt bei einem gewählten Abschnitt heraus.
+zählen nur ihre eigenen Posten. Die
+Spalte der Tafel richtet sich nach dem Abschnitt, in dem eine Einheit steht: ihrem eigenen, sonst
+dem ihrer Einheit. Eine Untereinheit ohne eigenen Abschnitt bleibt so in der Karte ihrer Einheit,
+eine mit anderem Abschnitt steht in dessen Spalte. Beladung zählt beim Abschnitt der Einheit ihres
+Fahrzeugs.
 
 ### Ausfall
 
 Als Ausfall zählen die Personen und Fahrzeuge einer Einheit, deren Status in der Kategorie „nicht
 verfügbar“ steht; mit dem mitgelieferten Katalog Personen in „Pause“ oder „abgemeldet“ und
 Fahrzeuge in „6 – Nicht einsatzbereit“. Welcher Status welche Kategorie hat, legt die Organisation
-in den Stammdaten fest (Kapitel [Stammdaten](stammdaten.md)). Entlassene zählen nicht. Unter
-„Braucht Aufmerksamkeit“ steht jeder Ausfall einzeln mit seinem Namen. Das rote Etikett „n Ausfall“
+in den Stammdaten fest (Kapitel [Stammdaten](stammdaten.md)). Entlassene zählen nicht. An der Karte
+steht jeder Ausfall einzeln mit seinem Namen als Hinweis, die Frage „Ausfall“ zählt die Einheiten. Das rote Etikett „n Ausfall“
 im Druck und im Überblick zählt sie zusammen; es entfällt, wenn die Einheit selbst auf „nicht
 verfügbar“ steht, denn das nennt schon ihr Status. „n Ausfall Material“ zählt die Materialposten
 (nicht die Mengen) an der Einheit und in der Beladung ihrer Fahrzeuge, die defekt, verbraucht,
@@ -356,26 +336,20 @@ verfügbar“ steht, denn das nennt schon ihr Status. „n Ausfall Material“ z
 
 ### Zulauf aus Nachforderungen
 
-Der Zulauf zählt nicht in die Stärke, die Einheiten oder das Personal: zugesagte Kräfte sind
-angekündigt, nicht da. Angeforderte stehen nur im Text, nicht in der Zahl. Eingetroffene,
-abgelehnte und zurückgezogene Nachforderungen fallen heraus; eingetroffene Kräfte erscheinen in
-der Liste, sobald sie als Einheit übernommen sind (Kapitel [Nachforderungen](nachforderung.md)).
-Ohne Anzahl zählt eine Nachforderung als 1. Ist das erwartete Eintreffen verstrichen, steht
-„überfällig“ dahinter, und die Kennzahl ist hervorgehoben; den Eingang „Nachforderung
-überfällig“ dazu beschreibt das Kapitel [Nachforderungen](nachforderung.md). Bei einem
-gesetzten Filter entfällt der Zulauf, weil er zu keiner Auswahl gehört.
-
-Der Block „Erwartet“ rechnet mit denselben Regeln wie der Zulauf, zeigt aber nur Zugesagtes und
-Unterwegs Gemeldetes, je Nachforderung eine Zeile mit dem, was noch kommt: Die Anzahl abzüglich
-der schon als Einheit übernommenen. Auch er geht in keine Zahl der Seite ein, weder in die
-Stärke noch in Kennzahlen, Sichten oder „Braucht Aufmerksamkeit“, und steht nicht im Druck. Bei
-einem gesetzten Filter entfällt er wie der Zulauf.
+„Erwartet“ zählt nicht in die Stärke, die Einheiten oder das Personal: zugesagte Kräfte sind
+angekündigt, nicht da. Gezählt wird nur Zugesagtes und unterwegs Gemeldetes, je Nachforderung, was
+noch kommt: die Anzahl abzüglich der schon als Einheit übernommenen, ohne Anzahl 1. Eingetroffene,
+abgelehnte und zurückgezogene Nachforderungen fallen heraus; eingetroffene Kräfte erscheinen auf
+der Tafel, sobald sie als Einheit übernommen sind (Kapitel [Nachforderungen](nachforderung.md)).
+Ist das erwartete Eintreffen verstrichen, steht „überfällig“ an der Karte; den Eingang
+„Nachforderung überfällig“ dazu beschreibt das Kapitel [Nachforderungen](nachforderung.md).
+„Erwartet“ steht nicht im Druck.
 
 ### Rückmeldung und Frist
 
 Als Rückmeldung zählt jede Meldung, die an die Einheit gebunden ist, gleich welcher Art. Ist die
-letzte älter als die Frist, steht in der Spalte „Rückmeldung“ in Rot „überfällig“ mit der Zeit seit
-Ablauf der Frist, und die Einheit steht unter „Braucht Aufmerksamkeit“. Hat sich eine Einheit noch
+letzte älter als die Frist, steht im Fuß der Karte in Rot „überfällig“ mit der Zeit seit
+Ablauf der Frist, und die Einheit zählt unter „Ohne Rückmeldung“. Hat sich eine Einheit noch
 nie zurückgemeldet, läuft die Frist ab ihrem Eintreffen im laufenden Einsatzabschnitt der
 Kräfte-Zeitachse: bis zum Ablauf steht „Keine Rückmeldung“, danach „überfällig“ wie nach einer
 Rückmeldung. Ohne Eintreffen, etwa nur alarmiert, bleibt es bei „Keine Rückmeldung“. Die Frist beträgt
@@ -386,7 +360,7 @@ Organisation; sie gilt für jeden Einsatz ohne eigene Frist. Wird die letzte Rü
 Einheit überfällig, bekommen alle, die Meldungen bearbeiten, einmal den Eingang „Rückmeldung
 überfällig“ mit der Einheit; erst eine neue Rückmeldung, die wieder überfällig wird, meldet erneut.
 Der Eingang öffnet den Seitenblick der Einheit, wo „Rückmeldung erfassen“ bereitsteht; ist die
-Kräfteübersicht im Einsatz ausgeblendet oder die Einheit inzwischen aufgelöst, öffnet er die
+Seite „Kräfte“ im Einsatz ausgeblendet oder die Einheit inzwischen aufgelöst, öffnet er die
 Einheit im Modul Einheiten. Ebenso meldet
 sich eine Einheit ohne jede Rückmeldung einmal, sobald die Frist ab ihrem Eintreffen abläuft; ein
 neues Eintreffen, etwa nach Ablösung oder Entlassung, meldet wieder. Aufgelöste Einheiten melden
@@ -454,7 +428,7 @@ wenn danach keine Periode mehr offen ist.
 
 Die Einsatzdauer zählt ab der Alarmierung, fehlt sie, ab dem Eintreffen. „gesamt“ addiert alle
 Einsatzabschnitte der Kraft, „Ruhe“ zählt seit dem Ende des letzten. Ohne Ereignis steht keine Zahl,
-sondern „—“. Die Dauer erscheint im Seitenblick der Kräfteübersicht und im Druck unter
+sondern „—“. Die Dauer erscheint im Seitenblick der Seite „Kräfte“ und im Druck unter
 „Im Einsatz“, bei Einheiten und Personen im
 Paneel „Zeitachse“ ihrer Ansicht und in der Personalliste in den Spalten „Einsatzdauer“ und „Ruhe“
 (diese unter „Spalten“).
@@ -483,37 +457,37 @@ zu kurz: …“ in Gelb (Kapitel [Überblick](ueberblick.md)); aufgelöste Einhe
 laufende Dienststrecke einer Einheit länger als der Höchstdienst, bekommen alle, die das Modul
 Ablösung sehen, einmal je Strecke den Eingang „Dienst zu lang“ mit der Einheit; erst eine neue
 Strecke nach ausreichender Ruhe meldet wieder (Kapitel [Ablösung](abloesung.md)). „Öffnen“ führt
-zur laufenden Schicht; läuft keine, in den Seitenblick der Einheit in dieser Übersicht. „Ruhe zu kurz“
+zur laufenden Schicht; läuft keine, in den Seitenblick der Einheit auf der Seite „Kräfte“. „Ruhe zu kurz“
 bringt keinen Eingang, nur den Eintrag in „Handlungsbedarf“.
 
-In der Kräfteübersicht steht die Einstufung einer Einheit außerdem als gelber Hinweis unter
-„Braucht Aufmerksamkeit“, in der Spalte „Lage“ und im Seitenblick, etwa „Dienst zu lang, 13 h
-20 min“; die Sicht „Aufmerksamkeit“ zeigt genau die Einheiten, die „Handlungsbedarf“ unter „zu lang“
-und „Ruhe zu kurz“ nennt. Wie jeder gelbe Hinweis gibt sie der Zeile links einen gelben Rand;
-Zahlen und Meldeblatt bleiben davon unberührt. Im Seitenblick
+Auf der Tafel steht die Einstufung einer Einheit außerdem als gelber Hinweis an ihrer Karte und
+im Seitenblick, etwa „Dienst zu lang, 13 h 20 min“; die Frage „Ablösung fällig“ hebt genau die
+Einheiten hervor, die „Handlungsbedarf“ unter „zu lang“ und „Ruhe zu kurz“ nennt. Stärke und
+Meldeblatt bleiben davon unberührt. An der Karte und im Seitenblick
 trägt der Hinweis „Ablösung planen“: es führt zur laufenden Schicht der Einheit, auch zu der, die
 eine Untereinheit von ihrer Einheit erbt; läuft keine, zu „Ohne Schicht“ in der Ablösung. Ohne
 Freigabe der Ablösung ist der Knopf gesperrt und nennt den Grund.
 
 ### Rechte
 
-Die Kräfteübersicht zeigt die Daten aus den Modulen Einheiten und Personal, soweit diese freigegeben sind.
-Fehlt die Freigabe für Einheiten, Personal oder Fahrzeuge, steht deren Kennzahl als „—“ mit „Modul
-… gesperrt“ darunter; ohne Personal ist so auch die Stärke unbekannt. Fehlen Personal, Fahrzeuge,
-Material oder Einsatzabschnitte, nennt die Werkzeugzeile sie, etwa „Module Fahrzeuge und Material
-gesperrt“. Ohne Einheiten steht der Grund in der Liste, statt eines leeren Einsatzes. Fehlt eines
-dieser Module, ist „In Lagebericht übernehmen“ gesperrt, weil der Bericht sonst falsche Zahlen
-trüge oder Abschnitte verlöre. Ohne das Modul Aufträge steht statt des Auftrags „Modul Aufträge gesperrt“. Den Zulauf sieht nur, wer auch das Modul
-Nachforderungen lesen darf; sonst fehlt die Kennzahl ganz, ebenso der Block „Erwartet“.
+Die Seite „Kräfte“ zeigt die Daten aus den Modulen Einheiten und Personal, soweit diese freigegeben
+sind. Ohne Personal ist die Stärke unbekannt und steht als „—“, ebenso die Besatzung; Namen stehen
+dann nirgends. Fehlen Personal, Fahrzeuge, Material oder Einsatzabschnitte, nennt die Seite sie,
+etwa „Module Fahrzeuge und Material gesperrt“. Ohne Einheiten steht der Grund auf der Tafel, statt
+eines leeren Einsatzes. Eine Frage, deren Quelle fehlt, nennt den Grund statt einer Zahl. Fehlt
+eines dieser Module, ist „In Lagebericht übernehmen“ gesperrt, weil der Bericht sonst falsche
+Zahlen trüge oder Abschnitte verlöre. Ohne das Modul Aufträge steht statt des Auftrags „Modul
+Aufträge gesperrt“. „Erwartet“ sieht nur, wer auch das Modul Nachforderungen lesen darf.
 „Eintreffen buchen“ ist ohne Schreibrecht im Einsatz gesperrt und nennt den Grund, etwa
-„Einsatz abgeschlossen“. Status setzen, nachtragen, eine Periode
-nachtragen, Zeit berichtigen, streichen und in den Lagebericht übernehmen dürfen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft
-(Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Eine Rückmeldung erfasst auch die Mitarbeit;
-ohne das Modul Meldungen gibt es weder den Hinweis noch „Rückmeldung erfassen“.
+„Einsatz abgeschlossen“. Status setzen, nachtragen, eine Periode nachtragen, Zeit berichtigen,
+streichen und in den Lagebericht übernehmen dürfen Einsatzverwaltung und Führungspersonal, solange
+der Einsatz läuft (Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Eine Rückmeldung erfasst
+auch die Mitarbeit; ohne das Modul Meldungen gibt es weder den Hinweis noch „Rückmeldung
+erfassen“.
 
 ### Ohne Netz
 
-Kräfteübersicht und Zeitachse bleiben mit dem zuletzt geladenen Stand lesbar. Status setzen, Nachtragen,
+Tafel und Zeitachse bleiben mit dem zuletzt geladenen Stand lesbar. Status setzen, Nachtragen,
 Periode nachtragen, Zeit berichtigen und Streichen brauchen das Netz (Kapitel [Ohne Netz](ohne-netz.md)).
 Eine Rückmeldung lässt sich auch ohne Netz erfassen; sie geht raus, sobald das Netz zurück ist, und
 steht bis dahin im Modul Meldungen unter „Nicht gesendet“.

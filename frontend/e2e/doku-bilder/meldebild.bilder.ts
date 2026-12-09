@@ -13,15 +13,15 @@ import {
 } from './kern';
 
 /**
- * Bilder des Kapitels „Kräfteübersicht und Kräfte-Zeitachse“ (`docs/anwender/kapitel/meldebild.md`).
+ * Bilder des Kapitels „Kräfte und Kräfte-Zeitachse“ (`docs/anwender/kapitel/meldebild.md`).
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep meldebild`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   meldebild.png             frontend/src/pages/KraefteuebersichtPage.tsx,
- *                             frontend/src/kraefte/meldebild/ (Kennzahlen, Hinweise, Liste)
- *   meldebild-abschnitte.png  frontend/src/kraefte/meldebild/AbschnittSicht.tsx
- *   meldebild-erwartet.png    frontend/src/kraefte/ErwartetBlock.tsx (zugesagte Betreuungsgruppe
- *                             der Demo-Daten, LLH-2295)
+ *                             frontend/src/kraefte/tafel/ (Fragezeile, Tafel)
+ *   meldebild-frage.png       frontend/src/kraefte/tafel/ (Frage „Wer ist frei“ gewählt)
+ *   meldebild-erwartet.png    frontend/src/kraefte/tafel/KraefteTafel.tsx (zugesagte
+ *                             Betreuungsgruppe der Demo-Daten in „Ohne Abschnitt“, LLH-2295)
  *   kraefteverlauf.png        frontend/src/kraefte/verlauf/Kraefteverlauf.tsx (Diagramm)
  *   meldebild-seitenblick.png frontend/src/kraefte/meldebild/EinheitSeitenblick.tsx,
  *                             frontend/src/kraefte/KraeftebaumZelle.tsx
@@ -107,62 +107,60 @@ test.describe(KAPITEL, () => {
     }
   });
 
-  test('Kräfteübersicht mit Kennzahlen, Hinweisen und Einheitenliste', async ({ page }) => {
+  test('Seite „Kräfte“ mit Fragezeile und Tafel', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
-    const liste = page.locator('[data-lfh="kraefte-liste"]');
-    // Die Staffel steht eingerückt unter dem Zug.
-    await expect(liste.getByText('Rettungsstaffel')).toBeVisible();
-    await expect(page.locator('[data-lfh="kraefte-aufmerksamkeit"]')).toBeVisible();
+    const tafel = page.locator('[data-lfh="kraefte-tafel"]');
+    // Die Staffel steckt in der Karte des Zugs.
+    await expect(tafel.getByText('Rettungsstaffel').first()).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Fragen zur Lage der Kräfte' })).toBeVisible();
     await page.mouse.move(0, 0);
     await fotografiere(page, KAPITEL, 'meldebild');
 
-    // Ein Klick auf die Zeile des Zugs öffnet den Seitenblick mit Fahrzeug und Besatzung.
-    // Die Sanitätsgruppe UHS nennt den Zug als Herkunft; die Zeile des Zugs beginnt mit ihm.
-    await liste
-      .getByRole('row', { name: /^Sanitätszug Musterstadt/ })
-      .locator('[data-lfh="einheit-kraefte"]')
+    // Der Name des Zugs öffnet den Seitenblick mit Fahrzeug und Besatzung.
+    await tafel
+      .locator('[data-lfh="tafel-karte"]', { hasText: 'Sanitätszug Musterstadt' })
+      .first()
+      .locator('[data-lfh="tafel-karte-name"]')
+      .first()
       .click();
     const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
     await expect(blick.locator('[data-lfh="seitenblick-mittel"]').first()).toBeVisible();
     await expect(blick.locator('[data-lfh="im-einsatz"]')).toBeVisible();
     await page.mouse.move(0, 0);
-    // Ausschnitt: der Seitenblick allein, nicht die Liste dahinter.
+    // Ausschnitt: der Seitenblick allein, nicht die Tafel dahinter.
     const fenster = page
       .getByRole('dialog')
       .filter({ has: page.locator('[data-lfh="einheit-seitenblick"]') });
     await fotografiere(fenster, KAPITEL, 'meldebild-seitenblick');
   });
 
-  test('Block „Erwartet“ unter der Liste', async ({ page }) => {
+  test('„Erwartet“ in der Spalte „Ohne Abschnitt“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
-    const block = page.locator('[data-lfh="kraefte-erwartet"]');
-    await expect(block.getByRole('list', { name: 'Erwartet' })).toBeVisible();
-    await expect(block.getByText('1× Betreuungsgruppe')).toBeVisible();
-    await block.scrollIntoViewIfNeeded();
+    const spalte = page.locator('[data-lfh="tafel-spalte"][data-key="sp-ohne"]');
+    await expect(spalte.getByText('1× Betreuungsgruppe')).toBeVisible();
     await page.mouse.move(0, 0);
-    await fotografiere(block, KAPITEL, 'meldebild-erwartet');
+    await fotografiere(spalte, KAPITEL, 'meldebild-erwartet');
   });
 
-  test('Kräfteübersicht nach Abschnitten', async ({ page }) => {
+  test('Frage „Wer ist frei“ hebt die Treffer hervor', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
-    await expect(
-      page.locator('[data-lfh="kraefte-liste"]').getByText('Rettungsstaffel'),
-    ).toBeVisible();
-    await page.getByRole('radio', { name: 'Abschnitte' }).click();
-    const sicht = page.locator('[data-lfh="kraefte-abschnitte"]');
-    await expect(sicht.locator('[data-lfh="abschnitt-karte"]').first()).toBeVisible();
+    const tafel = page.locator('[data-lfh="kraefte-tafel"]');
+    await expect(tafel.getByText('Rettungsstaffel').first()).toBeVisible();
+    const frei = page.locator('[data-lfh="frage"][data-frage="frei"]');
+    await frei.click();
+    await expect(frei).toHaveAttribute('aria-pressed', 'true');
+    await expect(tafel.locator('[data-lfh="tafel-karte"][data-gedaempft]').first()).toBeVisible();
     await page.mouse.move(0, 0);
-    // Ausschnitt: die Abschnittsfelder, ohne Kennzahlen und Werkzeugzeile darüber.
-    await fotografiere(sicht, KAPITEL, 'meldebild-abschnitte');
+    await fotografiere(page, KAPITEL, 'meldebild-frage');
   });
 
   test('Kräfteverlauf', async ({ page }) => {

@@ -19,18 +19,29 @@ export async function anmelden(page: Page, optionen?: { startseite?: boolean }) 
 
 export { einsatzAnlegen } from './einsatz-kern';
 
-/** Der offene Seitenblick der Kräfteübersicht (LLH-2241 D6). */
+/** Der offene Seitenblick der Seite „Kräfte“ (LLH-2241 D6). */
 export function seitenblick(page: Page): Locator {
   return page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
 }
 
+/** Die Karte einer Einheit auf der Kräfte-Tafel (LLH-2540). */
+export function tafelKarte(page: Page, einheitKey: string): Locator {
+  return page.locator(
+    `[data-lfh="kraefte-tafel"] [data-lfh="tafel-karte"][data-key="${einheitKey}"]`,
+  );
+}
+
 /**
- * Öffnet den Seitenblick einer Einheit über ihre Zeile in der Einheitenliste und gibt ihn zurück.
- * Geklickt wird in die Zelle „Kräfte“: Name und Zeichen der Einheit tragen eigene Ziele.
+ * Öffnet den Seitenblick einer Einheit über ihre Karte auf der Tafel und gibt ihn zurück.
+ * Geklickt wird der Name (das Tastaturziel der Karte, LLH-2249). „Ohne Einheit“ öffnet sich über
+ * die erste nicht eingeteilte Person.
  */
 export async function oeffneSeitenblick(page: Page, einheitKey: string): Promise<Locator> {
-  const zeile = page.locator(`[data-lfh="kraefte-liste"] tr[data-row-key="${einheitKey}"]`);
-  await zeile.locator('[data-lfh="einheit-kraefte"]').click();
+  if (einheitKey === 'eh-ohne') {
+    await page.locator('[data-lfh="tafel-person-frei"]').first().click();
+  } else {
+    await tafelKarte(page, einheitKey).locator('[data-lfh="tafel-karte-name"]').first().click();
+  }
   const blick = seitenblick(page);
   await expect(blick).toBeVisible();
   return blick;

@@ -305,7 +305,7 @@ test('LLH-1075: Eintreffen am Tablet, Übernahme durch die Führung', async ({ p
 
   await page.goto(`/einsaetze/${e}/kraefteuebersicht`);
   const zelle = page
-    .locator('[data-lfh="kraefte-liste"] [data-lfh="kraeftebaum-zelle"]')
+    .locator('[data-lfh="kraefte-tafel"] [data-lfh="tafel-karte"]')
     .filter({ hasText: 'Florian Nachbar 3' });
   await expect(zelle.getByText('nicht übernommen')).toBeVisible();
 

@@ -326,7 +326,7 @@ Fahrzeug inzwischen einer Einheit an oder ist es entlassen, entsteht nichts. Der
 
 Die Kräfte-Zeitachse der neuen Einheit bleibt zunächst leer, auch wenn das Fahrzeug schon einen
 Status hat: ein Eintrag entsteht erst beim nächsten Statuswechsel mit Zeitachsen-Marke oder als
-Nachtrag von Hand (Kapitel [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). In der Kräfteübersicht steht die
+Nachtrag von Hand (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)). In der Kräfteübersicht steht die
 Einheit sofort, mit dem Fahrzeug und der Stärke ihrer Besatzung.
 
 ### Personal der Einheit übernehmen
@@ -384,7 +384,7 @@ die Eingabe offen. Der FMS-Status fragt nicht nach.
 Aus dem Status ihrer Fahrzeuge leitet sich der Status der Einheit in der Kräfteübersicht ab. Trägt ein
 Statuswert unter „Fahrzeug-Status“ ein „Zeitachsen-Ereignis“, schreibt der Wechsel auch die
 Kräfte-Zeitachse der Einheit, sofern das Fahrzeug zu einer Einheit gehört (Kapitel
-[Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). Die mitgelieferten Fahrzeug-Status tragen
+[Kräfte und Kräfte-Zeitachse](meldebild.md)). Die mitgelieferten Fahrzeug-Status tragen
 keines, weil Organisationen etwa Status 3 und 4 verschieden nutzen; die Organisation setzt es
 selbst (Kapitel [Stammdaten](stammdaten.md)).
 

@@ -1,96 +1,50 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { beobachteShifts, bericht, ruheShifts, setzeShiftsZurueck } from './cls-kern';
-import { SUBPIXEL, anmelden, einsatzAnlegen, seedKraeftebaum } from './meldebild-kern';
+import { SUBPIXEL, anmelden, einsatzAnlegen, seedKraeftebaum, tafelKarte } from './meldebild-kern';
 
 /**
- * LLH-1479 — der Sammelbanner des Meldebilds hält keine leere Standzeile mehr.
+ * Die Zuflussschleuse der Kräfte-Tafel (LLH-2540, Entwurf LLH-2294, Prüfliste 12; Spec
+ * `datensicht-zufluss`). Solange der Zeiger auf der Tafel steht, rückt keine Karte von selbst:
+ * eine neue Einheit, die ein anderer anlegt, wartet hinter dem Sammelbanner. Der Banner schwebt
+ * als Pille über den Spaltenköpfen und verschiebt selbst nichts (WCAG 3.2.5):
  *
- * Seit LLH-1417 stehen „Spalten“, „Drucken“ und „In Lagebericht übernehmen“ in der Werkzeugzeile
- * der Seite. Die Werkzeugzeile der `Datensicht` trug danach nur noch den Banner und stand fast
- * immer leer da (~40 px Lücke zwischen Seitenzeile und Tabelle). Jetzt steht dort ein klebender
- * Anker ohne Höhe, und der Banner schwebt als Pille über dem Tabellenkopf.
+ *  1. Erscheint der Banner, verschiebt sich nichts: CLS 0, und der Spaltenkopf bleibt, wo er war.
+ *  2. Die Pille liegt über den Köpfen und ist obenauf (der klebende Kopf deckt sie nicht).
+ *  3. Ein Klick gibt frei: die neue Karte steht da, der Banner ist weg.
  *
- *  1. Zwischen Seitenzeile und Tabelle liegt nur noch deren Außenabstand, keine Zeile.
- *  2. Erscheint der Banner, verschiebt sich nichts: CLS 0 und der Tabellenkopf bleibt, wo er war.
- *  3. Die Pille liegt über dem Kopf, bleibt beim Rollen unter dem Rahmen stehen und gibt per
- *     Klick den Zufluss frei.
- *
- * Gehalten wird die Sicht über den Mauszeiger auf der Tabelle (Spec `datensicht-zufluss`); die
- * neue Einheit kommt per API und erreicht die Seite über den Live-Strom.
- *
- * Seit LLH-2241 steht über der Liste „Braucht Aufmerksamkeit“; die neue Einheit ohne Rückmeldung
- * bringt dort einen Eintrag mit. Seit LLH-2246 hält das Paneel mit der Liste: der Eintrag wartet,
- * der Kopf zählt ihn als „1 neu“, und nichts verschiebt sich. Der Klick auf den Banner zeigt ihn
- * mit der neuen Zeile.
+ * Die neue Einheit kommt per API und erreicht die Seite über den Live-Strom.
  */
 
-/** Fükw-Hauptgerät, die engste Breite der Seitenzeile (LLH-1417). */
+/** Fükw-Hauptgerät und Desktop. */
 const BREITEN = [
   { width: 1366, height: 768 },
   { width: 1440, height: 900 },
 ] as const;
 
-/** Kanten in Dokument-Koordinaten, unabhängig von der Scrolllage. */
-async function lage(page: Page) {
-  return page.evaluate(() => {
-    const kante = (sel: string) => {
-      const el = document.querySelector(sel);
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { oben: r.top + window.scrollY, unten: r.bottom + window.scrollY, hoehe: r.height };
-    };
-    return {
-      seitenzeile: kante('[data-lfh="meldebild-werkzeuge"]')!,
-      anker: kante('[data-lfh="datensicht-werkzeuge"]')!,
-      tabelle: kante('section[aria-label="Kräfteübersicht"] .ant-table-wrapper')!,
-      kopf: kante('section[aria-label="Kräfteübersicht"] .ant-table-thead')!,
-      pille: kante('[data-lfh="datensicht-banner-pille"] button'),
-      abstand: parseFloat(
-        getComputedStyle(document.querySelector('[data-lfh="meldebild-werkzeuge"]')!)
-          .marginBlockEnd,
-      ),
-    };
-  });
-}
-
 for (const viewport of BREITEN) {
-  test(`Meldebild ${viewport.width} px: keine leere Bannerzeile, und der Banner verschiebt nichts`, async ({
+  test(`Kräfte-Tafel ${viewport.width} px: neue Einheit wartet hinter dem Banner, nichts verschiebt sich`, async ({
     page,
   }) => {
     await beobachteShifts(page);
     await page.setViewportSize(viewport);
     await anmelden(page);
-    const einsatzId = await einsatzAnlegen(page, `E2E Meldebild Banner ${Date.now()}`);
+    const einsatzId = await einsatzAnlegen(page, `E2E Tafel Banner ${Date.now()}`);
     const b = await seedKraeftebaum(page, einsatzId);
-    // Neu navigieren: der Login leitet im selben Dokument weiter (`cls-kern.ts`). Die neue Einheit
-    // kommt nur über den Live-Strom, und der Server abonniert erst mit der Antwort auf `/live`
-    // (LLH-1317, `e2e/AGENTS.md`): vorher geschrieben, bliebe der Banner aus.
+    // Der Server abonniert erst mit der Antwort auf `/live` (LLH-1317, `e2e/AGENTS.md`): vorher
+    // geschrieben, bliebe der Banner aus.
     const strom = page.waitForResponse(
       (r) => r.url().endsWith(`/api/incidents/${einsatzId}/live`) && r.status() === 200,
     );
     await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
     await strom;
-    const bereich = page.getByRole('region', { name: 'Kräfteübersicht' });
-    await expect(bereich.locator(`tr[data-row-key="eh-${b.zug}"]`)).toBeVisible();
-    // „Keine Rückmeldung“ je Einheit des Baums; die neue Einheit bringt einen weiteren mit.
-    const paneel = page.locator('[data-lfh="kraefte-aufmerksamkeit"]');
-    const eintraege = paneel.locator('[data-lfh="aufmerksamkeit-eintrag"]');
-    await expect(eintraege.first()).toBeVisible();
-    const eintraegeVorher = await eintraege.count();
+    const tafel = page.locator('[data-lfh="kraefte-tafel"]');
+    await expect(tafelKarte(page, `eh-${b.zug}`)).toBeVisible();
+    const kopf = tafel.locator('[data-lfh="tafel-spaltenkopf"]').first();
+    const kopfVorher = (await kopf.boundingBox())!;
 
-    // ── 1. Keine Standzeile: der Anker hat keine Höhe, die Tabelle folgt dem Außenabstand.
-    const vorher = await lage(page);
-    expect(vorher.anker.hoehe, 'der Anker des Banners trägt Höhe').toBeLessThanOrEqual(SUBPIXEL);
-    const luecke = vorher.tabelle.oben - vorher.seitenzeile.unten;
-    expect(
-      luecke,
-      `zwischen Seitenzeile und Tabelle liegen ${luecke}px (Außenabstand ${vorher.abstand}px)`,
-    ).toBeLessThanOrEqual(vorher.abstand + SUBPIXEL);
-
-    // ── 2. Halten, Zufluss auslösen, messen.
-    const kopf = bereich.locator('.ant-table-thead');
-    const kasten = (await bereich.locator('.ant-table-tbody').boundingBox())!;
-    await page.mouse.move(kasten.x + kasten.width / 2, kasten.y + 10);
+    // ── Halten: der Zeiger steht auf der Karte des Zugs.
+    const karte = (await tafelKarte(page, `eh-${b.zug}`).boundingBox())!;
+    await page.mouse.move(karte.x + karte.width / 2, karte.y + 10);
     await ruheShifts(page);
     await setzeShiftsZurueck(page);
 
@@ -102,41 +56,36 @@ for (const viewport of BREITEN) {
 
     const banner = page.getByRole('button', { name: /1 neuer Eintrag/ });
     await expect(banner).toBeVisible();
-    await expect(bereich.locator(`tr[data-row-key="eh-${neu}"]`)).toHaveCount(0);
-    // Das Paneel hält mit (LLH-2246): der Eintrag der neuen Einheit wartet, der Kopf zählt ihn.
-    await expect(paneel).toContainText('1 neu');
-    await expect(eintraege).toHaveCount(eintraegeVorher);
+    await expect(tafelKarte(page, `eh-${neu}`)).toHaveCount(0);
+
+    // ── 1. Nichts verschiebt sich.
     const messung = await ruheShifts(page);
     expect(messung.summe, `der Banner verschiebt Inhalt: ${bericht(messung)}`).toBeLessThanOrEqual(
       0.001,
     );
-    const danach = await lage(page);
-    expect(
-      Math.abs(danach.kopf.oben - vorher.kopf.oben),
-      'der Tabellenkopf rückt',
-    ).toBeLessThanOrEqual(SUBPIXEL);
-
-    // ── 3. Die Pille liegt über dem Kopf, nicht darüber in einer eigenen Zeile.
-    const pille = danach.pille!;
-    expect(pille.oben, 'die Pille steht über der Seitenzeile').toBeGreaterThanOrEqual(
-      danach.seitenzeile.unten - SUBPIXEL,
+    const kopfDanach = (await kopf.boundingBox())!;
+    expect(Math.abs(kopfDanach.y - kopfVorher.y), 'der Spaltenkopf rückt').toBeLessThanOrEqual(
+      SUBPIXEL,
     );
-    expect(pille.oben, 'die Pille beginnt nicht im Kopf').toBeLessThan(danach.kopf.unten);
-    await expect(kopf).toBeVisible();
-    // Oben auf dem Stapel: der stehende Kopf (antd-Ebene 19) deckte sie sonst zu.
+
+    // ── 2. Die Pille liegt über den Köpfen und obenauf.
+    const pille = (await banner.boundingBox())!;
+    expect(pille.y, 'die Pille beginnt über der Tafel').toBeGreaterThanOrEqual(
+      kopfDanach.y - SUBPIXEL,
+    );
+    expect(pille.y, 'die Pille beginnt nicht unter dem Kopf').toBeLessThan(
+      kopfDanach.y + kopfDanach.height,
+    );
     const obenauf = await page.evaluate(() => {
-      const knopf = document.querySelector('[data-lfh="datensicht-banner-pille"] button')!;
+      const knopf = document.querySelector('[data-lfh="tafel-banner-pille"] button')!;
       const r = knopf.getBoundingClientRect();
       return knopf.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
     });
-    expect(obenauf, 'der Tabellenkopf deckt die Pille').toBe(true);
+    expect(obenauf, 'der Spaltenkopf deckt die Pille').toBe(true);
 
-    // Klick gibt frei: die neue Einheit steht da, der Banner ist weg.
+    // ── 3. Klick gibt frei.
     await banner.click();
-    await expect(bereich.locator(`tr[data-row-key="eh-${neu}"]`)).toBeVisible();
+    await expect(tafelKarte(page, `eh-${neu}`)).toBeVisible();
     await expect(banner).toHaveCount(0);
-    // Der Klick zeigt auch das Wartende des Paneels (LLH-2246): eine Benutzeraktion, kein Zufluss.
-    await expect(eintraege).toHaveCount(eintraegeVorher + 1);
-    await expect(paneel).not.toContainText('neu');
   });
 }

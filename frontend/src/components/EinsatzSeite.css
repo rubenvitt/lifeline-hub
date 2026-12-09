@@ -178,9 +178,14 @@
    (`e2e/einsatzauswahl-cls.spec.ts`). Das verhindert jetzt `EinsatzSeite.tsx`: Platzhalter und
    Stand sind verschiedene Knoten. Ein neuer Knoten verschiebt sich nicht, er erscheint. */
 
-/* Unter `md` stehen Ortspfad, Titel und Meta mittig beisammen (wie vor LLH-1786). */
+/* Unter `md` stehen Ortspfad, Titel und Meta mittig beisammen (wie vor LLH-1786). `min-width: 0`
+   lässt den Block unter seine Inhaltsbreite schrumpfen; ab `md` überstimmt die Regel unten das mit
+   ihrer Mindestbreite. Hier und nicht im Stil (`titelblockStil`): inline stand `minWidth: 0` über
+   jeder Klasse, die 20rem galten nie, und auf „Kräfte“ (Segmentleiste und vier Knöpfe) brach der
+   Titel bei 1280 px in „Kräft e“ (LLH-2540). */
 .lfh-seitenkopf__titelblock {
   align-content: center;
+  min-width: 0;
 }
 
 /* Ab `md` gibt der Titelblock nach, nicht die Aktionen (LLH-1786, Change

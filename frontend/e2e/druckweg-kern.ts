@@ -6,7 +6,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * Die Druck-Specs laufen auf A4-Breite (680 px), also meist über das Menü; die Hilfe nimmt beide
  * Wege, damit eine Spec über mehrere Breiten denselben Aufruf nutzt.
  *
- * `weitere` ist der zugängliche Name des Auslösers („Weitere Aktionen zur Kräfteübersicht“), `in` grenzt
+ * `weitere` ist der zugängliche Name des Auslösers („Weitere Aktionen zu den Kräften“), `in` grenzt
  * auf ein Paneel ein (Objektkopf).
  */
 export async function waehleDruckweg(

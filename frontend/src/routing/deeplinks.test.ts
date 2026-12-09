@@ -360,25 +360,25 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
     expect(kraefteuebersichtPfad(E, { erwartet: false })).toBe('/einsaetze/5/kraefteuebersicht');
   });
 
-  it('kraefteuebersichtPfad mit ?sicht= stellt die Sicht (LLH-2241)', () => {
-    expect(kraefteuebersichtPfad(E, { sicht: 'aufmerksamkeit' })).toBe(
+  it('kraefteuebersichtPfad mit ?frage= wählt eine Frage der Fragezeile (LLH-2540)', () => {
+    expect(kraefteuebersichtPfad(E, { frage: 'frei' })).toBe(
+      '/einsaetze/5/kraefteuebersicht?frage=frei',
+    );
+  });
+
+  it('kraefteuebersichtPfad mit hinweise wählt die drei Fragen nach Hinweisen (LLH-2540)', () => {
+    expect(kraefteuebersichtPfad(E, { hinweise: true })).toBe(
       '/einsaetze/5/kraefteuebersicht?sicht=aufmerksamkeit',
     );
-  });
-
-  it('kraefteuebersichtPfad trägt Abschnitt und Träger des Filters mit (LLH-2431)', () => {
-    // Die Kennzahl „n ohne Auftrag“ zählt unter dem gesetzten Filter; ihr Sprung zeigt dieselbe
-    // Menge nur, wenn er ihn mitnimmt.
-    expect(
-      kraefteuebersichtPfad(E, { sicht: 'ohne-auftrag', abschnitt: 3, traeger: 'DRK & Co' }),
-    ).toBe(
-      '/einsaetze/5/kraefteuebersicht?filter_abschnitt=3&sicht=ohne-auftrag&traeger=DRK%20%26%20Co',
+    // Eine einzelne Frage geht vor.
+    expect(kraefteuebersichtPfad(E, { hinweise: true, frage: 'ausfall' })).toBe(
+      '/einsaetze/5/kraefteuebersicht?frage=ausfall',
     );
   });
 
-  it('kraefteuebersichtPfad mit abschnitt grenzt auf den Abschnitt ein (LLH-2430)', () => {
-    // Der Filter heißt in der Adresse `filter_abschnitt` (`useMeldebildFilter`), nicht `abschnitt`.
-    expect(kraefteuebersichtPfad(E, { abschnitt: 7, sicht: 'aufmerksamkeit' })).toBe(
+  it('kraefteuebersichtPfad mit abschnitt rollt zur Spalte des Abschnitts (LLH-2430, LLH-2540)', () => {
+    // In der Adresse `filter_abschnitt`, weil `abschnitt` ein Deeplink-Ziel ist.
+    expect(kraefteuebersichtPfad(E, { abschnitt: 7, hinweise: true })).toBe(
       '/einsaetze/5/kraefteuebersicht?filter_abschnitt=7&sicht=aufmerksamkeit',
     );
     expect(kraefteuebersichtPfad(E, { abschnitt: 7 })).toBe(

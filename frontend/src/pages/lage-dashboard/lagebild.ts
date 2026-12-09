@@ -650,12 +650,12 @@ export function baueLagebild(
       notiz: einheitenNotiz(einheitenFrei.aktiv, r.personen),
       ton: einheitenFrei.aktiv > 0 && einheitenFrei.verfuegbar === 0 ? 'achtung' : 'neutral',
       // Die Einheitenliste kennt keinen Filter; sie bleibt der Ausweichweg der Seite, wenn die
-      // Kräfteübersicht nicht frei ist. Ohne freie Einheit zeigt die Übersicht alle: eine leere
-      // Sicht „Frei“ wäre eine Sackgasse.
+      // Kräfte nicht frei sind. Ohne freie Einheit steht die Tafel ohne Frage: „Wer ist frei“ mit
+      // nichts hervorgehoben wäre eine Sackgasse.
       route: 'einheiten',
       zielPfad: kraefteuebersichtPfad(
         r.einsatz.id,
-        einheitenFrei.verfuegbar > 0 ? { sicht: 'frei' } : {},
+        einheitenFrei.verfuegbar > 0 ? { frage: 'frei' } : {},
       ),
     },
   };

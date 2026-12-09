@@ -344,7 +344,7 @@ export function zielPfad(ziel: AlarmZiel, einsatzId: number | null): string {
     case 'schichtplan':
       return abloesungPfad(einsatzId, { ansicht: 'plan' });
     case 'aufmerksamkeit':
-      return kraefteuebersichtPfad(einsatzId, { sicht: 'aufmerksamkeit' });
+      return kraefteuebersichtPfad(einsatzId, { hinweise: true });
     case 'wetter-pegel':
       return wetterPegelPfad(einsatzId);
     case 'befehle':
