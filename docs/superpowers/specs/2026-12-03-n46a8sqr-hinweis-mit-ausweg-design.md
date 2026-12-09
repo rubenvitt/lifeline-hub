@@ -147,7 +147,7 @@ Ladezustände, Verwaltungsbänder (Datenträger, Storno, Live-Verbindung), Druck
   einem Treffer auf den Datensatz.
 - **F2 (LLH-2429) Alarmzone: Sprungziele je Eingang prüfen.** Jeder Eingang „Öffnen“ landet dort, wo die
   Handlung geschieht (Server `benachrichtigung/text.rs`, `pfad`). Umgesetzt, Tabelle Art → Ziel in
-  `2026-12-04-xjpeoeza-alarmzone-sprungziele-design.md`; Regeln in ADR-0157.
+  `2026-12-04-xjpeoeza-alarmzone-sprungziele-design.md`; Regeln in ADR-0157, ersetzt durch ADR-0175.
 - **F3 (LLH-2430) Überblick, Abschnittskarte:** Gründe („keine Rückm.“, „Ausfall“) führen in die Kräfteübersicht,
   eingegrenzt auf den Abschnitt und die Sicht „Aufmerksamkeit“.
 - **F4 (LLH-2431) Etiketten an Stammdaten** ohne Weg: Abschnitt „ohne Leiter“, Material „Desinfektion
