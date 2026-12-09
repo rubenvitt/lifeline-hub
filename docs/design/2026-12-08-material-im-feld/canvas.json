@@ -1,0 +1,90 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-08T18:40:00Z"
+  },
+  "title": "Material im Feld am Tablet (LLH-2298)",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "UHS-Tablet · Reiter Material · komfortabel"
+    },
+    "Zaehlen.dc.html": {
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "Entnehmen zählen · Handschuh · Nacht"
+    },
+    "ZaehlenTag.dc.html": {
+      "x": 0,
+      "y": 920,
+      "w": 1280,
+      "h": 800,
+      "title": "Entnehmen zählen · Handschuh · Tag"
+    },
+    "Geraet.dc.html": {
+      "x": 1360,
+      "y": 920,
+      "w": 1280,
+      "h": 800,
+      "title": "Gerät: Status setzen · Handschuh"
+    },
+    "OhneNetz.dc.html": {
+      "x": 0,
+      "y": 1840,
+      "w": 1280,
+      "h": 800,
+      "title": "Ohne Netz · Handschuh"
+    },
+    "Weitergeben.dc.html": {
+      "x": 1360,
+      "y": 1840,
+      "w": 1280,
+      "h": 800,
+      "title": "BR-Tablet: an Einheit weitergeben · komfortabel"
+    },
+    "Nachschub.dc.html": {
+      "x": 0,
+      "y": 2760,
+      "w": 1280,
+      "h": 800,
+      "title": "Nachschub melden · komfortabel"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Zaehlen.dc.html",
+    "ZaehlenTag.dc.html",
+    "Geraet.dc.html",
+    "OhneNetz.dc.html",
+    "Weitergeben.dc.html",
+    "Nachschub.dc.html"
+  ],
+  "notes": {
+    "titel": {
+      "x": 0,
+      "y": -300,
+      "text": "Material im Feld: UHS-Tablet und BR-Tablet buchen Verbrauch am eigenen Ort",
+      "kind": "title1",
+      "maxW": 2640
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Lifeline Hub",
+      "namespace": "lifeline-hub",
+      "artifact": "https://claude.ai/artifact/DKJZJmJyX8CkE4dBJAPyF5",
+      "version": null,
+      "copiedAt": "2026-12-08T18:30:39Z"
+    }
+  ]
+}
