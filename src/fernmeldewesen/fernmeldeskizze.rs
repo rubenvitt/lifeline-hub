@@ -1356,7 +1356,10 @@ mod tests {
         for (pfad, quelle) in funde {
             let produktiv = quelle.split("#[cfg(test)]").next().unwrap_or("");
             for (muster, datei, _) in WEICHE_ENDEN {
-                let anzahl = produktiv.matches(muster).count();
+                // Eine Rücknahme (`… = NULL`, LLH-2541) beendet nichts; die Skizze bringt sie
+                // bewusst nicht zurück.
+                let anzahl = produktiv.matches(muster).count()
+                    - produktiv.matches(&format!("{muster} = NULL")).count();
                 let gelistet = usize::from(pfad.ends_with(datei));
                 assert!(
                     anzahl <= gelistet,
