@@ -1950,7 +1950,8 @@ async fn modulfreigaben_des_geraets_folgen_der_ansicht() {
     assert!(!sichtbar.is_empty(), "{v}");
     for m in sichtbar {
         assert!(
-            ["unfallhilfsstellen", "personen"].contains(&m.as_str()),
+            // `meldungen` für „Nachschub melden“ und „Ausfall melden“ (LLH-2538).
+            ["unfallhilfsstellen", "personen", "meldungen"].contains(&m.as_str()),
             "Modul {m} gehört nicht zum Tablet: {v}"
         );
     }
