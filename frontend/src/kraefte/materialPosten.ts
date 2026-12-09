@@ -107,6 +107,11 @@ export function materialStatusWahl(art: MaterialArt): StatusOption<MaterialStatu
   }));
 }
 
+/** Was von einem Verbrauchsgut noch da ist; ein Gerät hat keinen Rest (0). */
+export function restVon(em: Zeile): number {
+  return em.art === 'verbrauchsgut' ? Math.max(0, em.menge - em.ausgegeben) : 0;
+}
+
 /** Der Rest eines Verbrauchsguts als Text: „30 von 50 übrig“, auch „50 von 50 übrig“. */
 export function restText(em: Pick<EinsatzMaterial, 'menge' | 'ausgegeben'>): string {
   return `${em.menge - em.ausgegeben} von ${em.menge} übrig`;

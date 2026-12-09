@@ -44,6 +44,14 @@ describe('geraetDarf', () => {
     });
   });
 
+  describe('material-feld (LLH-2536): die UHS-Geräte buchen Material der eigenen UHS', () => {
+    it.each(ANSICHTEN)('Ansicht %s', (ansicht) => {
+      expect(geraetDarf(geraet(ansicht), 'material-feld')).toBe(
+        ansicht === 'uhs-tablet' || ansicht === 'uhs-laptop',
+      );
+    });
+  });
+
   describe('nachschub-melden (LLH-2538): Material-Geräte melden, sie fordern nicht nach', () => {
     it.each(ANSICHTEN)('Ansicht %s', (ansicht) => {
       expect(geraetDarf(geraet(ansicht), 'nachschub-melden')).toBe(

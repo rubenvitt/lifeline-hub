@@ -6,6 +6,7 @@ import { meldeBelegung } from '../api/betreuung';
 import { meldeStand } from '../api/evakuierung';
 import { ApiError, AusgangUnbekannt, NetzFehler } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
+import { bucheMaterialBewegung } from '../api/einsatzMaterial';
 import { legeSchadenAn } from '../api/einsatzSchaden';
 import { erledigeErinnerung, quittiereErinnerung } from '../api/erinnerungen';
 import { erfasseAnruf } from '../api/infotelefon';
@@ -27,7 +28,13 @@ import {
 import { legeMeldungAn } from '../api/meldungen';
 import { einsatzKeys } from '../api/queryKeys';
 import { quittiert as gedaechtnis } from '../alarm/benachrichtigungGedaechtnis';
-import type { Person, Verpflegung, VerpflegungZeitfenster } from '../api/types';
+import type {
+  EinsatzMaterial,
+  MaterialMovementResult,
+  Person,
+  Verpflegung,
+  VerpflegungZeitfenster,
+} from '../api/types';
 import { erfasseAusgabe } from '../api/verpflegung';
 import { SITZUNG_ABGELAUFEN, sitzungsMeldungZuruecksetzen } from '../auth/sitzungsEvent';
 import { abgleichFuer } from './useOfflineSync';
@@ -68,6 +75,7 @@ vi.mock('../api/betreuung', () => ({ meldeBelegung: vi.fn() }));
 vi.mock('../api/evakuierung', () => ({ meldeStand: vi.fn() }));
 vi.mock('../api/verpflegung', () => ({ erfasseAusgabe: vi.fn() }));
 vi.mock('../api/einsatzBereitstellungsraum', () => ({ bucheEintreffen: vi.fn() }));
+vi.mock('../api/einsatzMaterial', () => ({ bucheMaterialBewegung: vi.fn() }));
 vi.mock('../api/einsatzSchaden', () => ({ legeSchadenAn: vi.fn() }));
 vi.mock('../api/erinnerungen', () => ({
   erledigeErinnerung: vi.fn(),
@@ -507,6 +515,68 @@ describe('Stand- und Belegungsmeldungen in der Offline-Queue (LFH-675)', () => {
     await waitFor(() => expect(meldeStand).toHaveBeenCalled());
     expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({ ausstehend: 1, abgelehnt: 0 });
     unmount();
+  });
+});
+
+describe('Materialbewegungen in der Offline-Queue (LLH-2536)', () => {
+  const bewegung = {
+    art: 'materialbewegung' as const,
+    material_id: 4,
+    bezeichnung: 'Rettungsdecke',
+    daten: {
+      kind: 'issue' as const,
+      quantity: 3,
+      client_id: 'mb-1',
+      recorded_at: '2026-12-09 09:40:00',
+    },
+  };
+  const posten = (ausgegeben: number) =>
+    ({ id: 4, art: 'verbrauchsgut', menge: 50, ausgegeben }) as unknown as EinsatzMaterial;
+
+  it('schreibt den bestätigten Posten vor dem Entfernen in den Cache und invalidiert', async () => {
+    const { client, Wrapper } = wrapperFuer();
+    client.setQueryData<EinsatzMaterial[]>(einsatzKeys.material(7), [posten(12)]);
+    vi.mocked(bucheMaterialBewegung).mockResolvedValue({
+      material: posten(15),
+      movement: {},
+    } as unknown as MaterialMovementResult);
+    await schreibaktionEinreihen(BENUTZER_A, 7, bewegung);
+    const beimEntfernen: (number | undefined)[] = [];
+    const merke = () =>
+      beimEntfernen.push(
+        client.getQueryData<EinsatzMaterial[]>(einsatzKeys.material(7))?.[0]?.ausgegeben,
+      );
+    window.addEventListener(OFFLINE_QUEUE_EVENT, merke);
+    try {
+      renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: Wrapper });
+      await waitFor(async () =>
+        expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({
+          ausstehend: 0,
+          abgelehnt: 0,
+        }),
+      );
+    } finally {
+      window.removeEventListener(OFFLINE_QUEUE_EVENT, merke);
+    }
+    expect(bucheMaterialBewegung).toHaveBeenCalledExactlyOnceWith(7, 4, bewegung.daten, {
+      offlineQueueBenutzerId: BENUTZER_A,
+    });
+    // Dieselbe `client_id` wie beim ersten Versuch: der Server erkennt ein Replay.
+    expect(beimEntfernen[0]).toBe(15);
+    expect(client.getQueryState(einsatzKeys.material(7))?.isInvalidated).toBe(true);
+  });
+
+  it('eine Ablehnung (mehr als übrig) geht in den Wiederherstellungsbereich', async () => {
+    const { Wrapper } = wrapperFuer();
+    vi.mocked(bucheMaterialBewegung).mockRejectedValue(new ApiError(409, 'Nur noch 1 übrig'));
+    await schreibaktionEinreihen(BENUTZER_A, 7, bewegung);
+    renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: Wrapper });
+    await waitFor(async () =>
+      expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({
+        ausstehend: 0,
+        abgelehnt: 1,
+      }),
+    );
   });
 });
 

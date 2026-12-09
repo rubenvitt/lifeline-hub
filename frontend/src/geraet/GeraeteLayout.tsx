@@ -13,6 +13,7 @@ import {
   IconHausHerz,
   IconKachelraster,
   IconKarte,
+  IconKistenstapel,
   IconKlemmbrettListe,
   IconLagerhalle,
   IconOrganigramm,
@@ -40,6 +41,7 @@ import {
   geraetBetroffenePfad,
   geraetBrPfad,
   geraetKartePfad,
+  geraetMaterialPfad,
   geraetMeldenPfad,
   geraetMeldungenPfad,
   geraetMonitorPfad,
@@ -125,6 +127,18 @@ export function GeraetEinsatzRahmen() {
 export function GeraetUhsRahmen() {
   const { geraet } = useAuth();
   if (!geraet || !istUhsAnsicht(geraet.ansicht)) return <GeraetStart />;
+  return <Outlet />;
+}
+
+/**
+ * Reiter „Material“ (LLH-2536): nur die Ansichten, die Material am eigenen Ort buchen
+ * (`material-feld`, UHS-Tablet und UHS-Laptop); jede andere landet auf ihrer Startseite.
+ */
+export function GeraetMaterialRahmen() {
+  const { geraet } = useAuth();
+  if (!geraet || geraet.uhs_id == null || !geraetDarf(geraet, 'material-feld')) {
+    return <GeraetStart />;
+  }
   return <Outlet />;
 }
 
@@ -477,6 +491,12 @@ function GeraeteNavigation({ geraet }: { geraet: GeraetAnzeige }) {
               <NavZiel zu={geraetUhsPfad(eid, uhsId)} Icon={IconKachelraster}>
                 Grundriss
               </NavZiel>
+              {geraetDarf(geraet, 'material-feld') && (
+                // Ohne `end`: Zählseite und Gerätestatus liegen darunter (LLH-2536).
+                <NavZiel zu={geraetMaterialPfad(eid)} Icon={IconKistenstapel}>
+                  Material
+                </NavZiel>
+              )}
               {geraetDarf(geraet, 'uhs-material') && (
                 <NavZiel zu={geraetStellePfad(eid)} Icon={IconHausHerz}>
                   UHS

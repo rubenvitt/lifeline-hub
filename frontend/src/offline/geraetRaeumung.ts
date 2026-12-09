@@ -13,6 +13,7 @@ import { ausgeblendetRaeumen, verlaufInhalt } from '../alarm/benachrichtigungGed
 import { ortCacheRaeumen } from '../anzeige/ortCache';
 import { erfassungsSitzungRaeumen } from '../components/erfassungsSitzung';
 import { listenGedaechtnisRaeumen } from '../components/listenGedaechtnis';
+import { materialQuittungenRaeumen } from '../geraet/material/stehendeQuittung';
 import { verlaufGedaechtnisRaeumen } from '../routing/verlaufGedaechtnis';
 import { rollGedaechtnisRaeumen } from '../routing/rollGedaechtnis';
 import { entwuerfeAufraeumen, entwuerfeRaeumen } from '../etb/entwuerfe/entwurfStore';
@@ -129,6 +130,14 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     schritt: 'verlaufGedaechtnis',
     grund:
       'Vorige Adresse je Verlaufseintrag für den Rückweg im Ortspfad (LLH-1997); die Adressen tragen Filter- und Suchtexte, auch Namen, die nächste Person im Tab braucht sie nicht.',
+  },
+  {
+    ort: 'sessionStorage lfh:material-quittung:<einsatz>:<posten>',
+    datei: 'geraet/material/stehendeQuittung.ts',
+    entscheidung: 'jeder-ausgang',
+    schritt: 'materialQuittung',
+    grund:
+      'Stehende Quittung nach einem Gerätestatus-Wechsel am UHS-Gerät (LLH-2536): Gerätename, Status und Rücknahme-Beleg; die nächste Person im Tab soll den Wechsel nicht zurücknehmen können.',
   },
   {
     ort: 'sessionStorage lfh:rolle',
@@ -378,6 +387,7 @@ const TAB: Record<string, () => unknown> = {
   listenGedaechtnis: listenGedaechtnisRaeumen,
   verlaufGedaechtnis: verlaufGedaechtnisRaeumen,
   rollGedaechtnis: rollGedaechtnisRaeumen,
+  materialQuittung: materialQuittungenRaeumen,
 };
 
 /** Die Namen der Räumschritte, für den Guard (LLH-2012): jeder Ort `jeder-ausgang` nennt genau

@@ -14,6 +14,13 @@ export type GeraetFaehigkeit =
   | 'uhs-verwalten'
   /** Material der UHS lesen. */
   | 'uhs-material'
+  /**
+   * Reiter „Material“ der eigenen Stelle (LLH-2536, Entwurf LLH-2298): Entnehmen, Zurücklegen und
+   * den Status eines Geräts setzen, an Posten der eigenen UHS. UHS-Tablet und UHS-Laptop
+   * (Routenlisten `UHS_TABLET`, `UHS_LAPTOP`: Liste, `movements`, Status-PATCH nur mit `status`
+   * und `bemerkung`, `status/undo`). Zuordnen, Erfassen und Aufteilen bleiben der Führung.
+   */
+  | 'material-feld'
   /** Dateien der UHS. */
   | 'uhs-anhaenge'
   /** Personenstatus und Storno. */
@@ -94,6 +101,7 @@ export function geraetDarf(geraet: GeraetAnzeige | null, faehigkeit: GeraetFaehi
       return geraet.ansicht === 'uhs-laptop';
     case 'person-sichtung':
     case 'person-behandlung':
+    case 'material-feld':
       return geraet.ansicht === 'uhs-tablet' || geraet.ansicht === 'uhs-laptop';
     case 'br-eintreffen':
     case 'br-material':

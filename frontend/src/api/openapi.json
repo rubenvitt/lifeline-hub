@@ -17160,6 +17160,36 @@
           }
         }
       },
+      "MaterialMovementEntry": {
+        "type": "object",
+        "description": "Eine Bewegung für „Letzte Buchungen“ (LLH-2536): wann, wie viel und von welchem Konto (am Gerät\ndessen Bezeichnung, sonst der Anzeigename der Person). `recorded_at` im Wire-Format wie\n[`MaterialMovement`].",
+        "required": [
+          "id",
+          "kind",
+          "quantity",
+          "recorded_at",
+          "booked_by"
+        ],
+        "properties": {
+          "booked_by": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MaterialMovementKind"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recorded_at": {
+            "type": "string"
+          }
+        }
+      },
       "MaterialMovementKind": {
         "type": "string",
         "description": "Art einer Bewegung: `issue` = entnommen (Ausgabe steigt), `return` = zurückgelegt (sinkt).",

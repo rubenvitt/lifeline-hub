@@ -10,6 +10,7 @@ import {
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
 import { ApiError, fehlerText, queueSendOptionen } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
+import { bucheMaterialBewegung } from '../api/einsatzMaterial';
 import { legeSchadenAn } from '../api/einsatzSchaden';
 import { erledigeErinnerung, quittiereErinnerung } from '../api/erinnerungen';
 import { erfasseEtb } from '../api/etb';
@@ -17,7 +18,14 @@ import { erfasseAnruf } from '../api/infotelefon';
 import { legePersonAn } from '../api/einsatzPerson';
 import { legeMeldungAn } from '../api/meldungen';
 import { einsatzKeys } from '../api/queryKeys';
-import type { Meldung, Person, Verpflegung, VerpflegungAusgabeErgebnis } from '../api/types';
+import type {
+  EinsatzMaterial,
+  MaterialMovementResult,
+  Meldung,
+  Person,
+  Verpflegung,
+  VerpflegungAusgabeErgebnis,
+} from '../api/types';
 import { erfasseAusgabe } from '../api/verpflegung';
 import { quittiert } from '../alarm/benachrichtigungGedaechtnis';
 import { meldeSitzungAbgelaufen } from '../auth/sitzungsEvent';
@@ -263,6 +271,32 @@ export function useOfflineSync(benutzerId?: number, instanz?: string): void {
             await qc.invalidateQueries({ queryKey: detail });
             await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
             for (const queryKey of weitere) void qc.invalidateQueries({ queryKey });
+          } else if (aktion.art === 'materialbewegung') {
+            // LLH-2536: dieselbe `client_id` wie beim ersten Versuch; hat der Server die Bewegung
+            // schon (abgerissene Antwort), liefert er sie mit dem Posten, wie er jetzt steht.
+            // Ablehnungen (mehr als übrig 409, Posten nicht mehr an der eigenen Stelle 404,
+            // Rechte 403) gehen unten in den Wiederherstellungsbereich.
+            const einsatzId = element.wert.einsatz_id;
+            const antwort: MaterialMovementResult | AntragAngenommen = await bucheMaterialBewegung(
+              einsatzId,
+              aktion.material_id,
+              aktion.daten,
+              optionen,
+            );
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
+            // Der Posten trägt die Buchung, BEVOR „ausstehend“ an ihm verschwindet (wie die
+            // Ausgabe oben); am Spiegel ist sie nur beantragt.
+            if (!isAntragAngenommen(antwort)) {
+              qc.setQueryData<EinsatzMaterial[]>(einsatzKeys.material(einsatzId), (alt) =>
+                alt?.map((em) => (em.id === antwort.material.id ? antwort.material : em)),
+              );
+            }
+            await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
+            void qc.invalidateQueries({ queryKey: einsatzKeys.material(einsatzId) });
+            void qc.invalidateQueries({
+              queryKey: einsatzKeys.materialBewegungen(einsatzId, aktion.material_id),
+            });
+            void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
           } else if (aktion.art === 'schaden') {
             // LLH-2495: dieselbe `client_id` wie beim ersten Versuch; hat der Server den Schaden
             // schon (abgerissene Antwort, auch nach Einsatzende), liefert er ihn erneut. Eine

@@ -173,7 +173,8 @@ pub async fn detail(
             .map(BelegungAnzeige::ohne_personenbezug)
             .collect();
     }
-    // Das Tablet liest weder Material noch Kräfte (Scope-Matrix); der Laptop die seiner UHS.
+    // Das Tablet liest hier weder Material noch Kräfte (Scope-Matrix); der Laptop die seiner UHS.
+    // Sein Material liest das Tablet über die Materialliste (Reiter „Material“, LLH-2536).
     let ist_tablet = ctx
         .geraet
         .as_ref()

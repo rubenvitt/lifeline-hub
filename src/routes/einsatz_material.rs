@@ -84,11 +84,11 @@ pub async fn liste(
     } else {
         disposition_repo::list(&state.pool, einsatz_id, aktiv).await?
     };
-    // Stellenbindung (LLH-1252): ein Gerät liest nur das Material seines Bereitstellungsraums,
-    // jedes andere Gerät keins (`frontend/src/geraet/AGENTS.md`, „Stellenbindung je Art“).
+    // Stellenbindung (LLH-1252, LLH-2536): ein Gerät liest nur das Material seiner eigenen
+    // Stelle, über deren Art (UHS bzw. Bereitstellungsraum); jedes andere Gerät keins
+    // (`frontend/src/geraet/AGENTS.md`, „Stellenbindung je Art“, „Material im Feld“).
     if let Some(geraet) = ctx.geraet.as_ref() {
-        let sicht = stelle::sicht(Some(geraet), Bindungsart::Bereitstellungsraum);
-        liste.retain(|em| em.br_id.is_some_and(|br| sicht.sieht(br)));
+        liste.retain(|em| ort::geraet_sieht_ort(Some(geraet), em.ort()));
         crate::material::limit_bestandsdoppel_to_rows(&mut liste);
     }
     Ok(Json(liste))
@@ -528,6 +528,21 @@ pub async fn update(
         br_id: body.br_id,
     };
     ort_patch.validate()?;
+    // Ein Gerät (LLH-2536) setzt am Posten seiner Stelle nur Status und Bemerkung; Menge, Ausgabe,
+    // Art, Angaben und Ort bleiben der Führung (Ausgabe geht über `movements`).
+    if ctx.geraet.is_some()
+        && (body.menge.is_some()
+            || body.ausgegeben.is_some()
+            || art.is_some()
+            || bezeichnung.is_some()
+            || kategorie.is_some()
+            || bestandsnummer.is_some()
+            || traeger.is_some()
+            || !ort_patch.is_empty()
+            || nur_wenn_frei)
+    {
+        return Err(AppError::Forbidden);
+    }
     fn tri(w: &Option<Option<String>>) -> Option<Option<&str>> {
         w.as_ref().map(|o| o.as_deref())
     }
@@ -616,6 +631,8 @@ pub async fn update(
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let (vorher, nachher, etb_ids) = crate::write_retry!(&state.pool, |conn| {
         let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
+        // Gerät: nur ein Posten an der eigenen Stelle (fremd 404, LLH-2536).
+        ort::fordere_ort_des_geraets(ctx.geraet.as_ref(), vorher.ort())?;
         if nur_wenn_frei {
             // Rückgängig nach dem Lösen (LLH-1924): nur wenn der Posten nicht inzwischen woanders
             // liegt. Ein Patch ohne Ortsziel prüft nichts.
@@ -711,6 +728,7 @@ pub async fn status_zuruecknehmen(
     let jetzt = crate::zeit::jetzt();
     let (vorher, nachher, etb_id) = crate::write_retry!(&state.pool, |conn| {
         let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
+        ort::fordere_ort_des_geraets(ctx.geraet.as_ref(), vorher.ort())?;
         disposition_repo::status_zuruecknehmen_tx(
             conn,
             einsatz_id,
@@ -836,6 +854,12 @@ pub async fn bewegung_buchen(
                 return Ok((MaterialMovementResult { movement, material }, None));
             }
         }
+        // Gerät: nur ein Posten an der eigenen Stelle (fremd 404, LLH-2536), geprüft in der
+        // Transaktion, weil die Führung ihn inzwischen woandershin gelegt haben kann.
+        ort::fordere_ort_des_geraets(
+            ctx.geraet.as_ref(),
+            ort::load_ort_tx(conn, einsatz_id, em_id).await?,
+        )?;
         let movement = bewegung::buchen_tx(conn, einsatz_id, em_id, eingabe).await?;
         let material = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
         let etb_id = crate::etb::system_audit_tx(
@@ -862,6 +886,25 @@ pub async fn bewegung_buchen(
         }
     }
     Ok((StatusCode::CREATED, Json(ergebnis)))
+}
+
+/// GET /api/incidents/{id}/material/{em_id}/movements — die jüngsten Bewegungen eines Postens
+/// („Letzte Buchungen“ der Zählseite am Gerät, LLH-2536), neueste zuerst. Lesezugriff Material;
+/// ein Gerät nur für einen Posten an seiner Stelle (fremd 404).
+pub async fn bewegungen(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Material>,
+    PfadParam((_eid, em_id)): PfadParam<(i64, i64)>,
+) -> Result<Json<Vec<bewegung::MaterialMovementEntry>>, AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    let ort_des_postens = {
+        let mut conn = state.pool.acquire().await?;
+        ort::load_ort_tx(&mut conn, einsatz_id, em_id).await?
+    };
+    ort::fordere_ort_des_geraets(ctx.geraet.as_ref(), ort_des_postens)?;
+    Ok(Json(
+        bewegung::list_letzte(&state.pool, einsatz_id, em_id).await?,
+    ))
 }
 
 /// Nach einer Änderung an einer Zeile die Leser ihres Orts melden (`material` erreicht sie ohne

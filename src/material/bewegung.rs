@@ -48,6 +48,56 @@ pub struct MaterialMovementResult {
     pub material: EinsatzMaterialAnzeige,
 }
 
+/// Wie viele Bewegungen `GET …/material/{em_id}/movements` höchstens liefert („Letzte Buchungen“
+/// der Zählseite am Gerät, LLH-2536).
+pub const LETZTE_MAX: i64 = 20;
+
+/// Eine Bewegung für „Letzte Buchungen“ (LLH-2536): wann, wie viel und von welchem Konto (am Gerät
+/// dessen Bezeichnung, sonst der Anzeigename der Person). `recorded_at` im Wire-Format wie
+/// [`MaterialMovement`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct MaterialMovementEntry {
+    pub id: i64,
+    pub kind: MaterialMovementKind,
+    pub quantity: i64,
+    pub recorded_at: String,
+    pub booked_by: String,
+}
+
+/// Die jüngsten Bewegungen eines Postens im Einsatz, neueste zuerst (Erfassungszeit, dann
+/// Buchungsfolge), höchstens [`LETZTE_MAX`].
+pub async fn list_letzte(
+    pool: &sqlx::SqlitePool,
+    einsatz_id: i64,
+    em_id: i64,
+) -> Result<Vec<MaterialMovementEntry>, AppError> {
+    let zeilen: Vec<(i64, String, i64, String, String)> = sqlx::query_as(
+        "SELECT b.id, b.art, b.menge, b.erfasst_at, u.anzeigename \
+         FROM einsatz_material_bewegung b JOIN benutzer u ON u.id = b.gebucht_von \
+         WHERE b.einsatz_id = ? AND b.einsatz_material_id = ? \
+         ORDER BY b.erfasst_at DESC, b.id DESC LIMIT ?",
+    )
+    .bind(einsatz_id)
+    .bind(em_id)
+    .bind(LETZTE_MAX)
+    .fetch_all(pool)
+    .await?;
+    zeilen
+        .into_iter()
+        .map(|(id, art, menge, erfasst_at, von)| {
+            let kind = MaterialMovementKind::parse(&art)
+                .ok_or_else(|| AppError::Internal(format!("Unbekannte Bewegung «{art}»")))?;
+            Ok(MaterialMovementEntry {
+                id,
+                kind,
+                quantity: menge,
+                recorded_at: erfasst_at,
+                booked_by: von,
+            })
+        })
+        .collect()
+}
+
 /// Was die Route geprüft übergibt.
 #[derive(Debug, Clone, Copy)]
 pub struct BewegungEingabe<'a> {

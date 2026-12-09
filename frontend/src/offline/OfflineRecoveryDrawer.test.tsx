@@ -297,6 +297,28 @@ describe('OfflineRecoveryDrawer: ETB-Eintrag mit weggeräumten Anhängen (LFH-74
   });
 });
 
+describe('OfflineRecoveryDrawer: abgelehnte Materialbewegung (LLH-2536)', () => {
+  it('nennt Menge und Posten: „Nicht gebucht: 3 × Rettungsdecke“', async () => {
+    await schreibaktionEinreihen(11, 7, {
+      art: 'materialbewegung',
+      material_id: 4,
+      bezeichnung: 'Rettungsdecke',
+      daten: { kind: 'issue', quantity: 3, client_id: 'mb-1', recorded_at: '2026-12-09 09:40:00' },
+    });
+    const [bewegung] = await schreibaktionenLaden(11, 7);
+    await schreibaktionAblehnen(11, bewegung, 'Nur noch 1 übrig');
+
+    render(
+      <App>
+        <OfflineRecoveryDrawer open onClose={vi.fn()} benutzerId={11} />
+      </App>,
+    );
+
+    expect(await screen.findByText('Nicht gebucht: 3 × Rettungsdecke')).toBeInTheDocument();
+    expect(screen.getByText(/Nur noch 1 übrig/)).toBeInTheDocument();
+  });
+});
+
 describe('OfflineRecoveryDrawer: abgelehnte Verpflegungsausgaben (LFH-688)', () => {
   it('benennt das Zeitfenster und zeigt Grund und vollständigen Inhalt', async () => {
     await schreibaktionEinreihen(11, 7, {

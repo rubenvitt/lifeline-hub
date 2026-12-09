@@ -10,6 +10,7 @@
 //! liefert [`ort_text_tx`] mit [`super::etb_text_ort_gewechselt`].
 
 use crate::error::AppError;
+use crate::geraet::{stelle, Bindungsart, GeraetKontext};
 use sqlx::SqliteConnection;
 
 /// Ein Ort eines Postens; die ID ist die Zeile des Ziels im Einsatz.
@@ -53,6 +54,35 @@ impl MaterialOrt {
             None => {}
         }
         s
+    }
+}
+
+/// Ob die Sitzung einen Posten an `ort` sieht (LLH-1252, LLH-2536; Regel
+/// `frontend/src/geraet/AGENTS.md`, „Material im Feld“). Eine Person sieht jeden Posten, es
+/// gelten ihre Rechte. Ein Gerät sieht nur, was an seiner eigenen Stelle liegt, über die
+/// Bindungsart seiner Ansicht: UHS-Geräte die Posten ihrer UHS, das BR-Gerät die seines Raums.
+/// Posten an Einheit, Fahrzeug oder ohne Ort sieht kein Gerät.
+pub fn geraet_sieht_ort(geraet: Option<&GeraetKontext>, ort: Option<MaterialOrt>) -> bool {
+    let Some(g) = geraet else { return true };
+    match ort {
+        Some(MaterialOrt::Uhs(id)) => stelle::sicht(Some(g), Bindungsart::Uhs).sieht(id),
+        Some(MaterialOrt::Bereitstellungsraum(id)) => {
+            stelle::sicht(Some(g), Bindungsart::Bereitstellungsraum).sieht(id)
+        }
+        Some(MaterialOrt::Einheit(_) | MaterialOrt::Fahrzeug(_)) | None => false,
+    }
+}
+
+/// Wie [`geraet_sieht_ort`] als Schranke eines Handlers: ein Posten außerhalb der eigenen Stelle
+/// ist für das Gerät 404, es erfährt nicht, dass es ihn gibt (`geraet::stelle`).
+pub fn fordere_ort_des_geraets(
+    geraet: Option<&GeraetKontext>,
+    ort: Option<MaterialOrt>,
+) -> Result<(), AppError> {
+    if geraet_sieht_ort(geraet, ort) {
+        Ok(())
+    } else {
+        Err(AppError::NotFound)
     }
 }
 

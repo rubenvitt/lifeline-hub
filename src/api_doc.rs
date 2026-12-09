@@ -403,6 +403,7 @@ use utoipa::OpenApi;
         crate::material::MaterialPatchAntwort,
         crate::material::bewegung::MaterialMovement,
         crate::material::bewegung::MaterialMovementKind,
+        crate::material::bewegung::MaterialMovementEntry,
         crate::material::bewegung::MaterialMovementResult,
         crate::einheit::EinheitStatusAntwort,
         crate::fahrzeug::EntlassungVorzustand,

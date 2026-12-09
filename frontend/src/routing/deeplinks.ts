@@ -2098,6 +2098,16 @@ export function geraetStellePfad(einsatzId: number): string {
   return `${GERAET_START_PFAD}/${einsatzId}/stelle`;
 }
 
+/** Reiter „Material“ der eigenen Stelle (LLH-2536): die Posten am eigenen Ort. */
+export function geraetMaterialPfad(einsatzId: number): string {
+  return `${GERAET_START_PFAD}/${einsatzId}/material`;
+}
+
+/** Ein Posten im Reiter „Material“ (LLH-2536): Zählseite eines Verbrauchsguts, Status eines Geräts. */
+export function geraetMaterialPostenPfad(einsatzId: number, emId: number): string {
+  return `${geraetMaterialPfad(einsatzId)}/${emId}`;
+}
+
 /** Betroffene der eigenen Betreuungsstelle, Startseite ihres Geräts (LFH-1041). */
 export function geraetBetroffenePfad(einsatzId: number): string {
   return `${GERAET_START_PFAD}/${einsatzId}/betroffene`;

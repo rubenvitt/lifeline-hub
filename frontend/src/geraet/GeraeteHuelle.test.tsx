@@ -225,7 +225,7 @@ describe('Gerätehülle — Startseite und Navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Patienten', 'Aufnahme', 'Grundriss']);
+    ).toEqual(['Patienten', 'Aufnahme', 'Grundriss', 'Material']);
     expect(screen.queryByRole('button', { name: /Benutzermenü/ })).toBeNull();
   });
 
@@ -671,7 +671,12 @@ describe('Gerätehülle — geteilte Seiten ohne fremde Sprünge', () => {
     // Die Reiterleiste von Material, Bewegungen und Dateien; die Reiter des Grundrisses selbst
     // stehen hier (jsdom misst keine Breite, also die Reiterform).
     expect(screen.queryByRole('tablist', { name: /Material|Bewegungen|Dateien/ })).toBeNull();
-    expect(screen.queryByText('Material')).toBeNull();
+    // „Material“ steht nur als Navigationsziel (LLH-2536), nicht unter dem Grundriss.
+    expect(
+      screen
+        .queryAllByText('Material')
+        .filter((el) => !el.closest('[data-lfh="geraet-navigation"]')),
+    ).toEqual([]);
     expect(screen.getByRole('region', { name: 'Bewegungen' })).toBeVisible();
   });
 });
@@ -759,7 +764,7 @@ describe('UHS-Laptop — Grundriss bearbeiten und Bereich „UHS“', () => {
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Patienten', 'Aufnahme', 'Grundriss', 'UHS']);
+    ).toEqual(['Patienten', 'Aufnahme', 'Grundriss', 'Material', 'UHS']);
     expect(await screen.findByRole('button', { name: 'Plätze bearbeiten' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Auflösen' })).toBeNull();
     // Material und Dateien stehen im Bereich „UHS“, nicht unter dem Grundriss.

@@ -2,18 +2,19 @@
 titel: UHS-Tablet und UHS-Laptop
 gruppen: [geraete]
 reihenfolge: 720
-quellen: [frontend/src/geraet/GeraetPatientenPage.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/pages/uhs/UhsLagezeile.tsx, frontend/src/pages/uhs/dringlichkeit.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/offline/personEintrag.ts, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/geraet/GeraetStellePage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/pages/personen/AufnahmePage.tsx, frontend/src/pages/uhs/UhsDetailPage.tsx, frontend/src/pages/uhs/Grundriss.tsx, frontend/src/pages/uhs/UhsKraefte.tsx, src/geraet/mod.rs, src/geraet/bestaetigung.rs, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/pages/einstellungen/geraeteKern.ts]
+quellen: [frontend/src/geraet/GeraetPatientenPage.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/pages/uhs/UhsLagezeile.tsx, frontend/src/pages/uhs/dringlichkeit.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/offline/personEintrag.ts, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/geraet/GeraetStellePage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/pages/personen/AufnahmePage.tsx, frontend/src/pages/uhs/UhsDetailPage.tsx, frontend/src/pages/uhs/Grundriss.tsx, frontend/src/pages/uhs/UhsKraefte.tsx, src/geraet/mod.rs, src/geraet/bestaetigung.rs, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/pages/einstellungen/geraeteKern.ts, frontend/src/geraet/material/, frontend/src/offline/OfflineRecoveryDrawer.tsx, src/material/ort.rs, src/routes/einsatz_material.rs]
 ---
 
 ## Überblick
 
 Das **UHS-Tablet** begleitet die Arbeit in einer Unfallhilfsstelle: Patienten aufnehmen, sichten,
-auf Plätze legen, Transport, Maßnahmen und Verletzungen erfassen und im Blick behalten. Der **UHS-Laptop** am Tisch der UHS-Leitung kann dasselbe
+auf Plätze legen, Transport, Maßnahmen und Verletzungen erfassen und im Blick behalten, dazu
+Material der UHS entnehmen und den Zustand ihrer Geräte melden. Der **UHS-Laptop** am Tisch der UHS-Leitung kann dasselbe
 und pflegt dazu Plätze, Kräfte und Dateien der UHS und schickt Meldungen an die Einsatzleitung.
 
 Beide sind an genau eine Unfallhilfsstelle gekoppelt (siehe [Geräte koppeln](geraete-koppeln.md))
-und zeigen nur deren Patienten. Die Navigation unten führt zu „Patienten“, „Aufnahme“ und
-„Grundriss“, am Laptop zusätzlich zu „UHS“. Die Bedienung des Geräts selbst steht in
+und zeigen nur deren Patienten und Material. Die Navigation unten führt zu „Patienten“,
+„Aufnahme“, „Grundriss“ und „Material“, am Laptop zusätzlich zu „UHS“. Die Bedienung des Geräts selbst steht in
 [Gerät bedienen](geraet-bedienen.md).
 
 ## Abläufe
@@ -103,6 +104,36 @@ Platzes lässt er sich als frei, defekt, in Aufbereitung oder gesperrt markieren
 Im Handschuh-Betrieb wächst das Körperschema mit, sodass auch Hand, Fuß und Hals groß genug zum
 Antippen sind.
 
+### Material entnehmen und zurücklegen
+
+1. Unten „Material“ wählen. Die Liste zeigt das Material der UHS, getrennt nach „Verbrauchsgut“
+   und „Gerät“. Je Verbrauchsgut stehen der Rest („42 von 50“) und ein Balken; was fast
+   aufgebraucht ist, trägt „knapp“.
+2. An der Zeile „Entnehmen“ wählen. Oben stehen „Bestand“, „Entnommen“ und „Rest danach“, darunter
+   die letzten Buchungen mit dem buchenden Gerät oder der buchenden Person.
+3. Je entnommenem Stück einmal auf die große Taste „+1“ tippen; „+5“, „+10“ und „−1“ ändern in
+   Schritten, „Menge …“ nimmt eine Zahl. Die Sammelzeile zeigt, was gerade gezählt wird.
+4. „Buchen“ bucht sofort. Ohne „Buchen“ bucht das Gerät die Zählung von selbst, sobald drei
+   Sekunden keine Taste mehr gedrückt wurde, spätestens nach 15 Sekunden, und auch beim Verlassen
+   der Seite.
+
+   ![Zählseite einer Rettungsdecke am UHS-Tablet mit Bestand, Entnommen, Rest danach, den letzten Buchungen und der Taste „+1“](../bilder/geraet-uhs/material-entnehmen.png)
+
+5. Zum Zurücklegen oben „Zurücklegen“ wählen und genauso zählen. Ist ein Verbrauchsgut
+   aufgebraucht, heißt der Knopf an der Zeile „Zurücklegen“.
+
+Die Einsatzleitung sieht den neuen Rest sofort in ihrer Materialliste.
+
+### Gerätestatus melden
+
+1. Unten „Material“ wählen und unter „Gerät“ die Statusfläche des Geräts antippen.
+2. Unter „Status“ den neuen Zustand wählen, etwa „defekt“. Der Wechsel gilt sofort.
+3. Danach steht „Absaugpumpe: einsatzbereit → defekt“ mit „Rückgängig“ und der Uhrzeit, bis zu
+   der der Wechsel zurückgenommen werden kann. Unter „Bemerkung“ lässt sich ein Hinweis zum Gerät
+   ergänzen.
+
+   ![Gerätestatus einer Absaugpumpe am UHS-Tablet mit den Statusflächen und der stehenden Zeile „Rückgängig“](../bilder/geraet-uhs/material-status.png)
+
 ### Plätze, Kräfte und Meldungen am Laptop
 
 Für den UHS-Laptop:
@@ -138,6 +169,7 @@ Für den UHS-Laptop:
 | Patientenliste, Aufnahme, Sichtung                        | ja         | ja         |
 | Transport, Maßnahmen, Verletzungen                        | ja         | ja         |
 | Grundriss belegen, Verfügbarkeit setzen                   | ja         | ja         |
+| Material entnehmen, zurücklegen, Gerätestatus melden      | ja         | ja         |
 | Plätze anlegen und ändern                                 | nein       | ja         |
 | Bereich „UHS“: Kräfte, Material lesen, Meldungen, Dateien | nein       | ja         |
 
@@ -177,6 +209,15 @@ und „Versorgt und entlassen“ gehen dann weiter. Das Detail einer Person häl
 einem Neustart ohne Netz steht dort „Person konnte nicht geladen werden“, die Person öffnet erst
 wieder mit Netz. Der Stand gilt höchstens 24 Stunden nach der letzten Verbindung und höchstens bis
 zum Ende der Kopplung (siehe [Arbeiten ohne Netz](ohne-netz.md)).
+
+Entnehmen und Zurücklegen merkt das Gerät ohne Netz ebenfalls vor. Die Zeile zeigt dann etwa
+„−3 ausstehend“, der Kopf der Liste „Offline vorgemerkt · 1 Buchung“; Rest und „knapp“ zeigen
+weiter den Stand der Einsatzleitung. Nach der Rückkehr des Netzes wird jede Buchung genau einmal
+mit ihrer Erfassungszeit gebucht. Lehnt die Einsatzleitung eine ab, etwa weil das Material
+inzwischen woanders steht, erscheint sie in der Wiederherstellung als „Nicht gebucht:
+3 × Rettungsdecke“. Die Materialliste hält das Gerät für die Arbeit ohne Netz vor, die letzten
+Buchungen nicht. Den Gerätestatus und die Bemerkung ändert es nur mit Netz; ohne Netz steht dort
+„Ohne Verbindung nicht änderbar“.
 
 Die vorgemerkten Einträge selbst, auch Notiztexte, liegen bis zum Senden oder Verwerfen auf dem
 Gerät.
