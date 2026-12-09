@@ -48,6 +48,11 @@ setzen Status, tragen nach und streichen.
    eingeteilt“ (Fahrzeuge, Personal und Material ohne Einheit) und „Erwartet“. Bei vielen
    Abschnitten rollt die Tafel quer, die Spaltenköpfe bleiben beim Rollen stehen.
 
+   In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
+   [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)) rastet die Tafel spaltenweise ein,
+   etwa zweieinhalb Spalten stehen im Bild. Darunter steht je Spalte ein Strich; blau sind die
+   Spalten im Bild. Ein Tipp auf einen Strich holt seine Spalte nach links.
+
    ![Seite „Kräfte“ mit Stärke im Kopf, den sechs Fragen und der Tafel mit je einer Spalte pro Einsatzabschnitt](../bilder/meldebild/meldebild.png)
 
 5. Je Karte lesen: Zeichen, Name und Stärke; „Lage“ in Worten, etwa „Am Einsatzort“, bei
@@ -86,6 +91,10 @@ Zeiger die Tafel verlässt, steht alles da.
 2. Eine andere Frage anklicken, um zu wechseln, oder dieselbe noch einmal, um die Wahl
    aufzuheben.
 
+In der Bediendichte „Komfortabel“ oder „Handschuh“ stehen nur „Wer ist frei“ und „Ohne
+Rückmeldung“ als eigene Felder. Das dritte Feld „Weitere Fragen“ nennt die übrigen vier mit ihrer
+Zahl und öffnet sie zur Wahl; eine gewählte steht darin zuerst und unterstrichen.
+
 Die gewählte Frage steht in der Adresse der Seite; ein Lesezeichen oder ein Sprung aus einem Eingang,
 etwa „Rückmeldung überfällig“, öffnet die Tafel mit dieser Frage. Beim Wechsel zu „Personen“ oder „Verlauf“
 bleibt sie gewählt; in der Ansicht „Personen“ filtert sie die Liste, statt hervorzuheben (Kapitel
@@ -105,7 +114,8 @@ bleibt sie gewählt; in der Ansicht „Personen“ filtert sie die Liste, statt 
    wählen; „Keiner Einheit unterstellen“ hebt die Unterstellung auf.
 4. Mit der Maus geht dasselbe per Ziehen: den Namen einer Person auf eine Karte, ein Fahrzeug oder
    „Nicht eingeteilt“ ziehen, den Kopf einer Karte in die Spalte eines Abschnitts. Gültige Ziele
-   sind während des Ziehens gestrichelt umrandet.
+   sind während des Ziehens gestrichelt umrandet. In der Bediendichte „Komfortabel“ oder
+   „Handschuh“ rollt der Finger die Tafel; umgegliedert wird dort über die Schritte 1 bis 3.
 5. Am Fuß der Tafel steht danach, was geschehen ist, etwa „Tim Exempel → Betreuungsgruppe“, mit
    „Rückgängig“. Die Zeile bleibt zehn Minuten stehen; „Rückgängig“ stellt den Stand davor wieder
    her. Hat inzwischen jemand anderes dieselbe Kraft umgesetzt, steht dort „Zwischenzeitlich
