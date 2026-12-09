@@ -1,6 +1,6 @@
 # Umgliedern auf der Kräfte-Tafel (PR 1) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Personen, Karten und Unterstellungen auf der Tafel der Seite „Kräfte“ umgliedern, per Maus-Ziehen und gleichwertig per Menü, mit optimistischer Anzeige, stehender Quittung und Rückgängig; dazu „Auflösen …“ im ⋮. „Entlassen …“ der ganzen Einheit folgt als PR 2 (eigener Plan).
 
@@ -40,11 +40,11 @@
 **Interfaces:**
 - Produces: `PUT /api/incidents/{id}/personnel/{ep_id}/placement`, Body `{ unit_id: number|null, vehicle_id?: number|null, expected?: { unit_id: number|null, vehicle_id: number|null } }`, Antwort 204. SSE wie `personal_zuordnen` (neue, vorige Einheit, endende Führung, Person) plus `sse_fahrzeug` für altes und neues Fahrzeug.
 
-- [ ] **Step 1: Tests schreiben** (Namen als Satz): „platzieren setzt Einheit und Fahrzeug in einem Schritt“ (Person in A auf Fz von A → B + Fz von B: beide Spalten, eine ETB-Zeile); „platzieren ohne Fahrzeug nimmt die Person vom fremden Fahrzeug“; „platzieren ohne Fahrzeug lässt sie auf einem Fahrzeug der Ziel-Einheit“; „platzieren mit veraltetem expected ist 409 veraltet und ändert nichts“; „platzieren auf ein Fahrzeug einer anderen Einheit ist 422“; „platzieren mit unit_id null löst Einheit und Fahrzeug“; „gleicher Stand schreibt keine ETB-Zeile“; „ohne Schreibrecht Fahrzeuge ist ein Fahrzeugwechsel 403, ein reiner Einheitswechsel nicht“; „entlassene Person ist 409“.
-- [ ] **Step 2:** `cargo test --test einsatz_personal_platzieren` → FAIL (404).
-- [ ] **Step 3:** `mitglied_repo::platziere_personal_tx(conn, einsatz_id, ep_id, ziel: Platzierung, erwartet: Option<Platzierung>, von: Option<i64>) -> Result<PlatzierungErgebnis, AppError>` mit `Platzierung { einheit_id: Option<i64>, fahrzeug_id: Option<i64> }`; Führer-Bereinigung und Feldvermerk wie `zuordnen_personal_tx`. Handler mit `EinsatzSchreibzugriff<Einheiten>`, Fahrzeug-Recht im Handler prüfen, `write_retry!`, ETB in derselben Tx.
-- [ ] **Step 4:** Test grün, dazu `cargo test --test aufbewahrung_e2e`, `scripts/check-api-routen.sh`, `scripts/check-fmt.sh`.
-- [ ] **Step 5: Commit** `feat(kraefte): Person in einem Schritt in Einheit und Fahrzeug setzen (LLH-2541)`
+- [x] **Step 1: Tests schreiben** (Namen als Satz): „platzieren setzt Einheit und Fahrzeug in einem Schritt“ (Person in A auf Fz von A → B + Fz von B: beide Spalten, eine ETB-Zeile); „platzieren ohne Fahrzeug nimmt die Person vom fremden Fahrzeug“; „platzieren ohne Fahrzeug lässt sie auf einem Fahrzeug der Ziel-Einheit“; „platzieren mit veraltetem expected ist 409 veraltet und ändert nichts“; „platzieren auf ein Fahrzeug einer anderen Einheit ist 422“; „platzieren mit unit_id null löst Einheit und Fahrzeug“; „gleicher Stand schreibt keine ETB-Zeile“; „ohne Schreibrecht Fahrzeuge ist ein Fahrzeugwechsel 403, ein reiner Einheitswechsel nicht“; „entlassene Person ist 409“.
+- [x] **Step 2:** `cargo test --test einsatz_personal_platzieren` → FAIL (404).
+- [x] **Step 3:** `mitglied_repo::platziere_personal_tx(conn, einsatz_id, ep_id, ziel: Platzierung, erwartet: Option<Platzierung>, von: Option<i64>) -> Result<PlatzierungErgebnis, AppError>` mit `Platzierung { einheit_id: Option<i64>, fahrzeug_id: Option<i64> }`; Führer-Bereinigung und Feldvermerk wie `zuordnen_personal_tx`. Handler mit `EinsatzSchreibzugriff<Einheiten>`, Fahrzeug-Recht im Handler prüfen, `write_retry!`, ETB in derselben Tx.
+- [x] **Step 4:** Test grün, dazu `cargo test --test aufbewahrung_e2e`, `scripts/check-api-routen.sh`, `scripts/check-fmt.sh`.
+- [x] **Step 5: Commit** `feat(kraefte): Person in einem Schritt in Einheit und Fahrzeug setzen (LLH-2541)`
 
 ### Task 2: Client-API und reiner Kern
 
@@ -64,11 +64,11 @@
   - `wendePersonAn(personal: EinsatzPersonal[], s): EinsatzPersonal[]`, `wendeEinheitAn(einheiten: Einheit[], s): Einheit[]` für die optimistische Anzeige.
   - `aufloesenFolge(karte: RasterZeile): string` → „3 Personen und 19-1 werden frei, 1 Untereinheit rückt eine Ebene hoch.“ (Einzahl/Mehrzahl, Fahrzeuge mit Funkrufkurz, Teile ohne Inhalt entfallen).
 
-- [ ] **Step 1:** Tests je Funktion mit den Werten oben, dazu `unterstellZiele` ohne Nachfahren (Zyklus), `istWirksam` false bei gleichem Stand.
-- [ ] **Step 2:** `pnpm exec vitest run src/kraefte/tafel/umgliedernKern.test.ts` → FAIL.
-- [ ] **Step 3:** Implementieren.
-- [ ] **Step 4:** grün.
-- [ ] **Step 5: Commit** `feat(kraefte): Kern fürs Umgliedern auf der Tafel (LLH-2541)`
+- [x] **Step 1:** Tests je Funktion mit den Werten oben, dazu `unterstellZiele` ohne Nachfahren (Zyklus), `istWirksam` false bei gleichem Stand.
+- [x] **Step 2:** `pnpm exec vitest run src/kraefte/tafel/umgliedernKern.test.ts` → FAIL.
+- [x] **Step 3:** Implementieren.
+- [x] **Step 4:** grün.
+- [x] **Step 5: Commit** `feat(kraefte): Kern fürs Umgliedern auf der Tafel (LLH-2541)`
 
 ### Task 3: Hook `useUmgliedern` mit Quittung
 
@@ -79,8 +79,8 @@
 - Consumes: Task 2.
 - Produces: `useUmgliedern(einsatzId): { fuehreAus(s: Schritt): void; quittung: { text: string; fehler: string | null; laeuft: boolean } | null; rueckgaengig(): void; schliesse(): void; laeuft: boolean }`. `<QuittungsZeile quittung onRueckgaengig onSchliessen />` (`data-lfh="tafel-quittung"`).
 
-- [ ] **Step 1:** Tests (msw): optimistischer Cache vor der Antwort; Fehler setzt Cache zurück und zeigt Grund; 409 ruft Konfliktdialog; Quittung „Tim Exempel → Betreuungsgruppe“ nach Erfolg; Rückgängig schickt Gegenschritt mit `expected` = neuer Stand; 409 beim Rückgängig steht als Grund in der Zeile; Quittung verschwindet nach 10 min (Fake-Timer) und beim nächsten Schritt; unwirksamer Schritt sendet nichts.
-- [ ] **Step 2:** FAIL. **Step 3:** Implementieren (Invalidierung von `einsatzKeys.einheiten`, `.personal`, `.fahrzeuge`, `.etb`). **Step 4:** grün. **Step 5: Commit.**
+- [x] **Step 1:** Tests (msw): optimistischer Cache vor der Antwort; Fehler setzt Cache zurück und zeigt Grund; 409 ruft Konfliktdialog; Quittung „Tim Exempel → Betreuungsgruppe“ nach Erfolg; Rückgängig schickt Gegenschritt mit `expected` = neuer Stand; 409 beim Rückgängig steht als Grund in der Zeile; Quittung verschwindet nach 10 min (Fake-Timer) und beim nächsten Schritt; unwirksamer Schritt sendet nichts.
+- [x] **Step 2:** FAIL. **Step 3:** Implementieren (Invalidierung von `einsatzKeys.einheiten`, `.personal`, `.fahrzeuge`, `.etb`). **Step 4:** grün. **Step 5: Commit.**
 
 ### Task 4: Menüwege auf der Tafel
 
@@ -92,8 +92,8 @@
 - Consumes: Task 2/3.
 - Produces: `TafelKontext.umgliedern?: { person: (p: RasterZeile, karte: RasterZeile | null) => readonly MenueEintrag[]; onPerson(key, p, karte) }` und Kartenmenü mit `abschnitt:<id>`/`abschnitt:ohne`, `unterstellen`, `aufloesen`.
 
-- [ ] **Step 1:** Tests: Name auf der Karte ist Knopf, Enter öffnet Menü mit „In Einheit …“, „Aus Einheit lösen“, „Ansehen“; „In Einheit …“ → Dialog → Ziel wählen ruft `fuehreAus` (drei Schritte); ⋮ zeigt „Abschnitt“ mit Untermenü, Haken am aktuellen, „Ohne Abschnitt“ zuletzt; „Auflösen …“ fragt mit Folgesatz und Knopf „Auflösen“; ohne Schreibrecht Einheiten sind die Einträge gesperrt.
-- [ ] **Step 2–4:** FAIL, bauen, grün. **Step 5: Commit.**
+- [x] **Step 1:** Tests: Name auf der Karte ist Knopf, Enter öffnet Menü mit „In Einheit …“, „Aus Einheit lösen“, „Ansehen“; „In Einheit …“ → Dialog → Ziel wählen ruft `fuehreAus` (drei Schritte); ⋮ zeigt „Abschnitt“ mit Untermenü, Haken am aktuellen, „Ohne Abschnitt“ zuletzt; „Auflösen …“ fragt mit Folgesatz und Knopf „Auflösen“; ohne Schreibrecht Einheiten sind die Einträge gesperrt.
+- [x] **Step 2–4:** FAIL, bauen, grün. **Step 5: Commit.**
 
 ### Task 5: Ziehen
 
@@ -104,8 +104,8 @@
 **Interfaces:**
 - Produces: `ZiehDaten = { art: 'person'; epId; von: Platzierung; name } | { art: 'karte'; eid; von: number|null; name }`, `ZielDaten = { art: 'einheit'; eid } | { art: 'fahrzeug'; eid; efId } | { art: 'frei' } | { art: 'abschnitt'; abschnittId: number|null }`, `zugZuSchritt(z, ziel): Schritt | null`.
 
-- [ ] **Step 1:** Tests: `zugZuSchritt` für alle Paare (Person→Karte, →Fahrzeug, →frei; Karte→Spalte; Karte→Karte = null; Person→Spalte = null); Zug hält die Schleuse (`halten`); Fahrzeugziel ohne Recht fehlt.
-- [ ] **Step 2–4.** **Step 5: Commit.**
+- [x] **Step 1:** Tests: `zugZuSchritt` für alle Paare (Person→Karte, →Fahrzeug, →frei; Karte→Spalte; Karte→Karte = null; Person→Spalte = null); Zug hält die Schleuse (`halten`); Fahrzeugziel ohne Recht fehlt.
+- [x] **Step 2–4.** **Step 5: Commit.**
 
 ### Task 6: e2e, Regeln, Bilder
 
@@ -113,7 +113,14 @@
 - Create: `frontend/e2e/kraefte-umgliedern.spec.ts`
 - Modify: `frontend/src/kraefte/AGENTS.md` (Absatz „Umgliedern auf der Tafel“: Route, Gegenschritt, Quittung)
 
-- [ ] **Step 1:** e2e: Person per Menü in andere Einheit → Quittung → Rückgängig → zurück; Karte per Ziehen in andere Spalte; ETB enthält die Zeile.
-- [ ] **Step 2:** `./scripts/check-all.sh --geaendert --ohne-e2e`, e2e-Spec einzeln, alle `*.guard.test.ts`.
-- [ ] **Step 3:** Bilder mit Wegwerf-Spec (Menü, Untermenü Abschnitt, Ziehen, Quittung, Rückfrage Auflösen), hell und dunkel.
-- [ ] **Step 4: Commit**, PR gegen `alpha`.
+- [x] **Step 1:** e2e: Person per Menü in andere Einheit → Quittung → Rückgängig → zurück; Karte per Ziehen in andere Spalte; ETB enthält die Zeile.
+- [x] **Step 2:** `./scripts/check-all.sh --geaendert --ohne-e2e`, e2e-Spec einzeln, alle `*.guard.test.ts`.
+- [x] **Step 3:** Bilder mit Wegwerf-Spec (Menü, Untermenü Abschnitt, Ziehen, Quittung, Rückfrage Auflösen), hell und dunkel.
+- [x] **Step 4: Commit**, PR gegen `alpha`.
+
+Stand 09.12. (Umsetzung): Die ETB-Zeile belegen die Rust-Tests (`tests/einsatz_personal_platzieren.rs`),
+die e2e prüft den Platz über die API. Statt `check-all --geaendert --ohne-e2e` (hängt in der
+Cloud-Sitzung in der Frontend-Suite) liefen `check-all --nur schnell`, `cargo test --test
+buendel_einsatz`, Vitest der berührten Bereiche samt aller Wächter und die e2e der Kräfteseite.
+Abweichung vom Entwurf: `vehicle_id: null` nimmt die Person ausdrücklich vom Fahrzeug, ein fehlendes
+Feld behält das Fahrzeug der Ziel-Einheit (sonst ginge Rückgängig in derselben Einheit ins Leere).
