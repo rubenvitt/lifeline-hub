@@ -35,7 +35,9 @@ import {
  *                 frontend/src/components/Erfassung.tsx
  *   melden.png    frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx
  *   material.png  frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx (Sektion „Material“,
- *                 Gerätezweig), frontend/src/kraefte/MaterialAmOrt.tsx (nur lesen)
+ *                 Gerätezweig mit „Weitergeben“), frontend/src/kraefte/MaterialAmOrt.tsx
+ *   material-weitergeben.png frontend/src/geraet/material/MaterialWeitergebenSeite.tsx,
+ *                 frontend/src/geraet/material/weitergebenKern.ts
  *   material-reiter.png frontend/src/geraet/material/GeraetMaterialPage.tsx (Reiter „Material“,
  *                 LLH-2555), frontend/src/geraet/GeraeteLayout.tsx (Navigation)
  *
@@ -230,6 +232,21 @@ test.describe(KAPITEL, () => {
       await material.scrollIntoViewIfNeeded();
       await geraet.mouse.move(0, 0);
       await fotografiere(material, KAPITEL, 'material');
+
+      // Weitergeben an eine Einheit im Raum (LLH-2537): die Einheiten bucht der erste Test ein.
+      await material.getByRole('button', { name: 'Feldbetten weitergeben' }).click();
+      await expect(
+        geraet.getByRole('heading', { level: 1, name: 'Feldbetten weitergeben' }),
+      ).toBeVisible();
+      await geraet.getByRole('button', { name: '5', exact: true }).click();
+      const ziele = geraet.getByRole('radiogroup', { name: 'Einheit' });
+      await ziele.getByRole('radio').first().click();
+      await expect(geraet.locator('[data-lfh="weitergeben-danach"]')).toContainText('bei ');
+      await geraet.mouse.move(0, 0);
+      await fotografiere(geraet.locator('main'), KAPITEL, 'material-weitergeben');
+      await geraet.getByRole('button', { name: 'Weitergeben', exact: true }).click();
+      await expect(geraet.getByText(/^5 Feldbetten → /)).toBeVisible();
+      await expect(material.getByText('10 von 15 übrig')).toBeVisible();
     } finally {
       await kontext.close();
     }

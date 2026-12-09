@@ -10,8 +10,8 @@ quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/
 Ein Tablet am **Bereitstellungsraum** führt die Kräfte, die dort bereitstehen: Es bucht
 eintreffende Einheiten und Fahrzeuge ein, auch solche, die im Einsatz noch niemand kennt, zeigt,
 welche Kräfte die Einsatzleitung abgerufen hat, bucht ihr Ausrücken, trägt Kräfte aus, nimmt
-einen geplanten Raum in Betrieb, bucht Entnahmen aus dem Material des Raums und schickt Meldungen
-an die Einsatzleitung. Es ist an genau einen Bereitstellungsraum gekoppelt (siehe
+einen geplanten Raum in Betrieb, bucht Entnahmen aus dem Material des Raums, gibt Material an
+Einheiten im Raum weiter und schickt Meldungen an die Einsatzleitung. Es ist an genau einen Bereitstellungsraum gekoppelt (siehe
 [Geräte koppeln](geraete-koppeln.md)) und zeigt nur diesen.
 
 Die Navigation unten führt zu „Raum“, „Material“ und „Melden“. Die Bedienung des Geräts selbst steht in
@@ -123,10 +123,11 @@ Im Zustand „geplant“ nimmt der Raum noch keine Kräfte an: die Knöpfe zum Z
 
 1. „Raum“ öffnen. Unter der Belegung steht „Material“ mit der Zahl der Posten und, falls vorhanden,
    dem Ausfall.
-2. Je Posten stehen Bezeichnung, Menge (etwa „6 von 10 übrig“) und Status. Liegt nichts im Raum,
-   steht dort „Kein Material“; ist das Modul Material gesperrt, „Modul Material gesperrt“.
+2. Je Posten stehen Bezeichnung, Menge (etwa „6 von 10 übrig“), Status und „Weitergeben“. Liegt
+   nichts im Raum, steht dort „Kein Material“; ist das Modul Material gesperrt, „Modul Material
+   gesperrt“.
 
-   ![Sektion „Material 2 Posten · 1 Ausfall“ am Tablet: Feldbetten mit „15 von 20 übrig“ und ein defekter Flutlichtstrahler, ohne Knöpfe zum Ausgeben oder Lösen](../bilder/geraet-bereitstellungsraum/material.png)
+   ![Sektion „Material 2 Posten · 1 Ausfall“ am Tablet: Feldbetten mit „15 von 20 übrig“ und ein defekter Flutlichtstrahler, je mit dem Knopf „Weitergeben“](../bilder/geraet-bereitstellungsraum/material.png)
 
 Die Sektion fehlt, wenn das Modul Material im Einsatz nicht freigegeben ist.
 
@@ -145,6 +146,22 @@ Die Sektion fehlt, wenn das Modul Material im Einsatz nicht freigegeben ist.
    steht der Wechsel mit „Rückgängig“ da.
 4. Im Kopf der Seite eines Postens stehen „Weitergeben“ (an eine Einheit im Raum) und „Nachschub
    melden“ bzw. bei einem Gerät „Ausfall melden“.
+
+### Material an eine Einheit im Raum weitergeben
+
+1. „Raum“ öffnen und unter „Material“ an der Zeile des Postens „Weitergeben“ wählen. Im Reiter
+   „Material“ steht „Weitergeben“ im Kopf der Seite eines Postens.
+2. Unter „Menge“ die Menge setzen: mit „−10“, „−1“, „+1“, „+10“, im Feld oder mit einem der
+   Schnellwerte daneben; „alle …“ nimmt alles, was im Raum liegt. Ein Gerät geht als „1 Stück“,
+   ohne Mengenwahl.
+3. Unter „An“ die Einheit wählen. Angeboten werden die Einheiten im Raum, erst die eingetroffenen,
+   dann die abgerufenen, je mit der Uhrzeit. „Danach“ zeigt, was im Raum bleibt und was bei der
+   Einheit liegt.
+
+   ![Seite „Feldbetten weitergeben“ am Tablet mit der Menge 5 und den Schnellwerten bis „alle 15“, unter „An“ die gewählte, eingetroffene Einheit und „Danach“ mit 10 im Raum und 5 bei der Einheit](../bilder/geraet-bereitstellungsraum/material-weitergeben.png)
+
+4. „Weitergeben“ wählen. Die Bestätigung nennt Menge, Posten und Einheit, etwa „5 Feldbetten →
+   …“; danach steht wieder die Seite, von der aus weitergegeben wurde („Raum“ oder „Material“).
 
 ### Meldung an die Einsatzleitung
 
@@ -178,11 +195,23 @@ Nachforderung. „Eintreffen melden“, Ablehnen, Zurückziehen und „Als Einhe
 Einsatzleitung (Kapitel [Nachforderungen](nachforderung.md)).
 
 Das Tablet sieht nur das Material des eigenen Raums. Es bucht Entnahmen und Rücklagen, setzt den
-Status eines Geräts und gibt Material an eine Einheit weiter, die im Raum steht (auch abgerufen
-und noch nicht ausgerückt): „Weitergeben“ an der Zeile der Raum-Seite oder im Kopf des Postens im
-Reiter „Material“, Menge und Einheit wählen. Ein Gerät wandert nur ganz, ohne Verbindung bleibt „Weitergeben“ gesperrt. Zuordnen,
-Lösen, Erfassen und alles andere bleibt der Führungsstelle (Kapitel [Material](material.md)); fehlt
-am Raum etwas, geht das als Meldung an die Einsatzleitung.
+Status eines Geräts und gibt Material nur an eine Einheit weiter, die im Raum steht, auch an eine
+abgerufene, die noch nicht ausgerückt ist. Zuordnen, Lösen, Erfassen und alles andere bleibt der
+Führungsstelle (Kapitel [Material](material.md)); fehlt am Raum etwas, geht das als Meldung an die
+Einsatzleitung.
+
+### Was Weitergeben schreibt
+
+Geht die ganze Menge, wechselt nur der Ort des Postens vom Raum zur Einheit. Geht ein Teil, wird
+der Posten aufgeteilt: Der Rest bleibt im Raum, der weitergegebene Teil steht als eigene Zeile bei
+der Einheit. Ein Gerät wandert immer ganz. Weitergeben lässt sich nur, was noch nicht ausgegeben
+ist; ist nichts mehr übrig, fehlt der Knopf. Das Einsatztagebuch hält es fest wie jeden Ortswechsel
+oder jedes Aufteilen, etwa „Material «Feldbetten» aufgeteilt: 20 → 15 + 5, davon 5:
+Bereitstellungsraum «…» → Einheit «…»“ (Kapitel [Material](material.md)).
+
+Weitergeben braucht Netz. Ohne Verbindung steht auf der Seite „Ohne Verbindung nicht änderbar“,
+und Menge, Einheit und „Weitergeben“ sind gesperrt. Steht die Einheit inzwischen nicht mehr im
+Raum oder ist weniger übrig, lehnt der Server ab, und der Grund steht auf der Seite.
 
 Abrufen und Verlegen sind Entscheidungen der Einsatzleitung: am Tablet gibt es weder „Abrufen“
 noch „Abruf zurücknehmen“ noch „In anderen BR verlegen …“. Das Tablet zeigt den Abruf und bucht das Ausrücken. Bis dahin zählt die abgerufene
