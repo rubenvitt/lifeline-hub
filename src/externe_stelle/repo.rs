@@ -1,15 +1,16 @@
-use super::{ExterneStelle, ExterneStelleArt};
+use super::{ExterneStelle, ExterneStelleArt, Fachrichtungen, KrankenhausAuswahl};
 use crate::error::AppError;
 use crate::write_retry;
 use sqlx::{SqliteConnection, SqlitePool};
 
-const COLUMNS: &str = "id, bezeichnung, art, rufnummer, funkrufname, aktiv, zustaendig";
+const COLUMNS: &str =
+    "id, bezeichnung, art, rufnummer, funkrufname, aktiv, zustaendig, fachrichtungen, ort";
 
 /// Sortierung nach design.md D2: Gruppen in der Reihenfolge von [`ExterneStelleArt::ALLE`], darin
 /// die zuständige Leitstelle vorn, dann alphabetisch.
 const ORDER_BY: &str = "ORDER BY CASE art \
         WHEN 'leitstelle' THEN 0 WHEN 'polizei' THEN 1 WHEN 'behoerde' THEN 2 \
-        WHEN 'hilfsorganisation' THEN 3 ELSE 4 END, \
+        WHEN 'hilfsorganisation' THEN 3 WHEN 'krankenhaus' THEN 4 ELSE 5 END, \
      zustaendig DESC, bezeichnung COLLATE NOCASE, id";
 
 /// Felder einer neuen Stelle, schon getrimmt und geprüft.
@@ -20,10 +21,13 @@ pub struct NeueStelle<'a> {
     pub rufnummer: Option<&'a str>,
     pub funkrufname: Option<&'a str>,
     pub zustaendig: bool,
+    /// Nur bei Art `krankenhaus`, sonst leer (422).
+    pub fachrichtungen: Fachrichtungen,
+    pub ort: Option<&'a str>,
 }
 
-/// Teil-Patch (Tri-State): äußere `Option` = „im Patch?“; bei `rufnummer`/`funkrufname` setzt
-/// `Some(None)` NULL.
+/// Teil-Patch (Tri-State): äußere `Option` = „im Patch?“; bei `rufnummer`/`funkrufname`/`ort`
+/// setzt `Some(None)` NULL, `fachrichtungen` ersetzt die Liste als Ganzes.
 #[derive(Debug, Default)]
 pub struct StellePatch<'a> {
     pub bezeichnung: Option<&'a str>,
@@ -32,6 +36,8 @@ pub struct StellePatch<'a> {
     pub funkrufname: Option<Option<&'a str>>,
     pub aktiv: Option<bool>,
     pub zustaendig: Option<bool>,
+    pub fachrichtungen: Option<Fachrichtungen>,
+    pub ort: Option<Option<&'a str>>,
 }
 
 fn map_bezeichnung_conflict<T>(e: AppError) -> Result<T, AppError> {
@@ -47,6 +53,20 @@ fn map_bezeichnung_conflict<T>(e: AppError) -> Result<T, AppError> {
 
 const NUR_LEITSTELLE: &str = "Zuständig kann nur eine Stelle der Art Leitstelle sein";
 const NUR_AKTIV: &str = "Zuständig kann nur eine aktive Stelle sein";
+const NUR_KRANKENHAUS: &str = "Fachrichtungen und Ort gibt es nur bei einem Krankenhaus";
+
+/// Fachrichtungen und Ort nur bei Art `krankenhaus` (LLH-2551), geprüft am Zustand nach dem
+/// Schreiben; der CHECK der Tabelle ist das Netz.
+fn check_krankenhaus(
+    art: ExterneStelleArt,
+    fachrichtungen: &Fachrichtungen,
+    ort: Option<&str>,
+) -> Result<(), AppError> {
+    if art != ExterneStelleArt::Krankenhaus && (!fachrichtungen.0.is_empty() || ort.is_some()) {
+        return Err(AppError::UnprocessableEntity(NUR_KRANKENHAUS.into()));
+    }
+    Ok(())
+}
 
 /// Alle Stellen der Organisation, mit `nur_aktive` ohne die inaktiven; sortiert nach D2.
 pub async fn list(
@@ -58,6 +78,23 @@ pub async fn list(
     sqlx::query_as::<_, ExterneStelle>(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM org_externe_stelle WHERE org_id = ? {filter} {ORDER_BY}"
     )))
+    .bind(org_id)
+    .fetch_all(pool)
+    .await
+    .map_err(Into::into)
+}
+
+/// Die aktiven Krankenhäuser der Organisation, nach Bezeichnung (LLH-2551): Vorschläge für das Ziel
+/// eines Transports.
+pub async fn list_krankenhaeuser(
+    pool: &SqlitePool,
+    org_id: i64,
+) -> Result<Vec<KrankenhausAuswahl>, AppError> {
+    sqlx::query_as::<_, KrankenhausAuswahl>(
+        "SELECT id, bezeichnung, ort, fachrichtungen FROM org_externe_stelle \
+         WHERE org_id = ? AND aktiv = 1 AND art = 'krankenhaus' \
+         ORDER BY bezeichnung COLLATE NOCASE, id",
+    )
     .bind(org_id)
     .fetch_all(pool)
     .await
@@ -112,14 +149,16 @@ pub async fn create(
     if daten.zustaendig && daten.art != ExterneStelleArt::Leitstelle {
         return Err(AppError::UnprocessableEntity(NUR_LEITSTELLE.into()));
     }
+    check_krankenhaus(daten.art, &daten.fachrichtungen, daten.ort)?;
+    let fachrichtungen = daten.fachrichtungen.als_spalte();
     let ergebnis = write_retry!(pool, |conn| {
         if daten.zustaendig {
             clear_zustaendig(conn, org_id, None).await?;
         }
         let id: i64 = sqlx::query_scalar(
             "INSERT INTO org_externe_stelle \
-                (org_id, bezeichnung, art, rufnummer, funkrufname, zustaendig) \
-             VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+                (org_id, bezeichnung, art, rufnummer, funkrufname, zustaendig, fachrichtungen, ort) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         )
         .bind(org_id)
         .bind(daten.bezeichnung)
@@ -127,6 +166,8 @@ pub async fn create(
         .bind(daten.rufnummer)
         .bind(daten.funkrufname)
         .bind(daten.zustaendig)
+        .bind(fachrichtungen.as_deref())
+        .bind(daten.ort)
         .fetch_one(&mut *conn)
         .await?;
         load_conn(conn, org_id, id).await
@@ -139,7 +180,8 @@ pub async fn create(
 /// Die Markierung „zuständig“ wird am Zustand NACH dem Patch geprüft (design.md D3): eine
 /// zuständige Stelle muss aktiv und Leitstelle sein, sonst 422. `aktiv: false` nimmt die
 /// Markierung mit; zusammen mit `zustaendig: true` ist es 422. Wird eine Stelle zuständig,
-/// verliert die bisherige die Markierung in derselben Transaktion.
+/// verliert die bisherige die Markierung in derselben Transaktion. Fachrichtungen und Ort gelten
+/// nur, wenn die Stelle nach dem Patch ein Krankenhaus ist, sonst 422 (LLH-2551).
 pub async fn update(
     pool: &SqlitePool,
     org_id: i64,
@@ -157,6 +199,15 @@ pub async fn update(
         if zustaendig && art != ExterneStelleArt::Leitstelle {
             return Err(AppError::UnprocessableEntity(NUR_LEITSTELLE.into()));
         }
+        let fachrichtungen = patch
+            .fachrichtungen
+            .clone()
+            .unwrap_or_else(|| bisher.fachrichtungen.clone());
+        let ort = match patch.ort {
+            Some(neu) => neu.map(str::to_string),
+            None => bisher.ort.clone(),
+        };
+        check_krankenhaus(art, &fachrichtungen, ort.as_deref())?;
         if zustaendig && !bisher.zustaendig {
             clear_zustaendig(conn, org_id, Some(id)).await?;
         }
@@ -170,6 +221,8 @@ pub async fn update(
                 funkrufname = CASE WHEN ?6 IS NULL THEN funkrufname ELSE ?7 END, \
                 aktiv = ?8, \
                 zustaendig = ?9, \
+                fachrichtungen = ?12, \
+                ort = ?13, \
                 aktualisiert_at = datetime('now') \
              WHERE id = ?10 AND org_id = ?11",
         )
@@ -184,6 +237,8 @@ pub async fn update(
         .bind(zustaendig)
         .bind(id)
         .bind(org_id)
+        .bind(fachrichtungen.als_spalte())
+        .bind(ort)
         .execute(&mut *conn)
         .await?;
         load_conn(conn, org_id, id).await

@@ -96,6 +96,7 @@ function render(
     http.get('/api/incidents/1/animals', () => HttpResponse.json([])),
     http.get('/api/incidents/1/damages', () => HttpResponse.json([])),
     http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
+    http.get('/api/incidents/1/persons/hospitals', () => HttpResponse.json([])),
     http.get('/api/incidents/1/persons/transport-means', () =>
       HttpResponse.json({ im_einsatz: [], bisher: [], stamm: [] }),
     ),
@@ -638,7 +639,7 @@ describe('PersonenDetailPage — Sichten, Verbleib und Notiz im Patientenkopf (L
     expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(within(paneel).getByRole('combobox', { name: 'Art' }));
     await userEvent.click(await screen.findByTitle('Transport'));
-    await userEvent.type(within(paneel).getByRole('textbox', { name: 'Ziel' }), 'KH Mitte');
+    await userEvent.type(within(paneel).getByRole('combobox', { name: 'Ziel' }), 'KH Mitte');
     await userEvent.type(
       within(paneel).getByRole('combobox', { name: /Rettungsmittel/ }),
       'RTW 3/83-2',

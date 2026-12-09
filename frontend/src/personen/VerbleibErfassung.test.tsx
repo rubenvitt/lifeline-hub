@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Betreuungsstelle, ModulFreigaben } from '../api/types';
+import type { Betreuungsstelle, Fachrichtung, ModulFreigaben } from '../api/types';
 import { server } from '../test/server';
 import { einsatzKeys } from '../api/queryKeys';
 import { neuerQueryClient, renderMitProviders } from '../test/utils';
@@ -60,6 +60,13 @@ beforeEach(() => {
         stamm: ['KTW 4/85-1'],
       }),
     ),
+    http.get('/api/incidents/1/persons/hospitals', () =>
+      HttpResponse.json([
+        { id: 1, name: 'Klinikum Nord', location: 'Nordstadt', specialties: ['innere'] },
+        { id: 2, name: 'Kinderklinik Süd', specialties: ['kinder', 'unfallchirurgie'] },
+        { id: 3, name: 'St. Marien', specialties: [] },
+      ]),
+    ),
     http.post('/api/incidents/1/persons/2/whereabouts', async ({ request }) => {
       gesendet.push((await request.json()) as Record<string, unknown>);
       return postAntwort();
@@ -67,13 +74,13 @@ beforeEach(() => {
   );
 });
 
-function zeige(client?: ReturnType<typeof neuerQueryClient>) {
+function zeige(client?: ReturnType<typeof neuerQueryClient>, fachrichtung?: Fachrichtung) {
   const onErfasst = vi.fn();
   const onSchliessen = vi.fn();
   const r = renderMitProviders(
     <VerbleibErfassung
       einsatzId={1}
-      person={{ id: 2, registrier_nr: 2 }}
+      person={{ id: 2, registrier_nr: 2, transport_fachrichtung: fachrichtung }}
       onErfasst={onErfasst}
       onSchliessen={onSchliessen}
     />,
@@ -121,6 +128,61 @@ describe('VerbleibErfassung — Hülle und Feldbudget', () => {
     zeige();
     await waehle(user, 'Art', 'Entlassung vor Ort');
     expect(screen.queryByRole('combobox', { name: /Rettungsmittel/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('VerbleibErfassung — Ziel eines Transports (LLH-2551)', () => {
+  const ziel = () => screen.getByRole('combobox', { name: 'Ziel' });
+  /** Nur das Aufklappmenü des Ziels: das der Art bleibt in jsdom im Dokument. */
+  const vorschlaege = () => {
+    const liste = document.getElementById(ziel().getAttribute('aria-controls') ?? '');
+    const menue = liste?.closest('.ant-select-dropdown');
+    return [...(menue?.querySelectorAll('.ant-select-item-option') ?? [])].map(
+      (o) => o.textContent,
+    );
+  };
+
+  it('schlägt die Krankenhäuser vor, die zur Fachrichtung des Transports passenden zuerst', async () => {
+    const user = userEvent.setup();
+    zeige(undefined, 'kinder');
+    await waehle(user, 'Art', 'Transport');
+    await user.click(ziel());
+    await waitFor(() =>
+      expect(vorschlaege()).toEqual([
+        'Kinderklinik Süd · Kinder',
+        'Klinikum Nord · Nordstadt',
+        'St. Marien',
+      ]),
+    );
+  });
+
+  it('übernimmt die Bezeichnung als Text; Freitext bleibt möglich', async () => {
+    const user = userEvent.setup();
+    zeige();
+    await waehle(user, 'Art', 'Transport');
+    await user.type(ziel(), 'Nord');
+    await user.click(await screen.findByText('Klinikum Nord · Nordstadt'));
+    expect(ziel()).toHaveValue('Klinikum Nord');
+    await user.type(screen.getByRole('combobox', { name: /Rettungsmittel/ }), 'RTW 1');
+    await user.click(screen.getByRole('button', { name: 'Erfassen' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).toMatchObject({ art: 'transport', ziel: 'Klinikum Nord' });
+    expect(gesendet[0]).not.toHaveProperty('externe_stelle_id');
+  });
+
+  it('ohne Transport kein Abruf und ein freies Ziel', async () => {
+    let abrufe = 0;
+    server.use(
+      http.get('/api/incidents/1/persons/hospitals', () => {
+        abrufe += 1;
+        return HttpResponse.json([]);
+      }),
+    );
+    const user = userEvent.setup();
+    zeige();
+    await waehle(user, 'Art', 'Entlassung vor Ort');
+    expect(screen.getByLabelText('Ziel')).toHaveAttribute('placeholder', 'Freitext');
+    expect(abrufe).toBe(0);
   });
 });
 

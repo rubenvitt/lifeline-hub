@@ -37,6 +37,9 @@ const ERWARTET_EINSATZ = new Set([
   // Vorschläge zum Rettungsmittel (LLH-1332, design.md D4): Verbleib ohne Netz mit Eigentransport.
   // Funkrufnamen und fremde Rettungsmittel, gebundene Geräte nur aus den eigenen Personen.
   'einsatz-personen-transportmittel',
+  // Krankenhäuser als Ziel des Transports (LLH-2551): Bezeichnung, Ort, Fachrichtungen, keine
+  // Rufnummer.
+  'einsatz-personen-krankenhaeuser',
   'einsatz-uhs',
   'einsatz-zonen',
   'einsatz-freie-zeichen',

@@ -89,6 +89,8 @@ async fn welt() -> Welt {
             rufnummer: None,
             funkrufname: None,
             zustaendig: false,
+            fachrichtungen: Default::default(),
+            ort: None,
         },
     )
     .await

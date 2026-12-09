@@ -10,13 +10,14 @@ import {
   type ExterneStellePatch,
   type NeueExterneStelle,
 } from '../api/externeStellen';
-import type { ExterneStelle, ExterneStelleArt } from '../api/types';
+import type { ExterneStelle, ExterneStelleArt, Fachrichtung } from '../api/types';
 import { globalKeys } from '../api/queryKeys';
 import { leerZuNull } from '../api/patchTriState';
 import { EXTERNE_STELLE_BEZEICHNUNG_MAX, EXTERNE_STELLE_KURZ_MAX } from '../api/eingabegrenzen';
 import { EXTERNE_STELLE_ARTEN, EXTERNE_STELLE_ART_LABEL } from './externeStellenVorschlaege';
 import { pflicht } from '../components/pflichtRegel';
 import ExterneStelleKanaele from './ExterneStelleKanaele';
+import { FACHRICHTUNG_WORT } from '../personen/personMeta';
 
 interface FormWerte {
   bezeichnung: string;
@@ -24,12 +25,26 @@ interface FormWerte {
   zustaendig?: boolean;
   rufnummer?: string;
   funkrufname?: string;
+  /** Nur bei Art Krankenhaus (LLH-2551). */
+  fachrichtungen?: Fachrichtung[];
+  ort?: string;
 }
 
 const ART_OPTIONEN = EXTERNE_STELLE_ARTEN.map((art) => ({
   value: art,
   label: EXTERNE_STELLE_ART_LABEL[art],
 }));
+
+/** Dieselben acht Fachrichtungen wie am Transport, in ihrer Folge (`personMeta.ts`). */
+const FACHRICHTUNG_OPTIONEN = (Object.keys(FACHRICHTUNG_WORT) as Fachrichtung[]).map((f) => ({
+  value: f,
+  label: FACHRICHTUNG_WORT[f],
+}));
+
+/** Gleiche Menge, unabhängig von der Folge: der Server ordnet ohnehin. */
+function gleicheMenge(a: readonly Fachrichtung[], b: readonly Fachrichtung[]): boolean {
+  return a.length === b.length && a.every((f) => b.includes(f));
+}
 
 /**
  * Ein nicht montiertes Feld (Klappteil zu) fehlt in den Werten: `undefined` heißt „nicht
@@ -55,6 +70,12 @@ function geaenderteFelder(bisher: ExterneStelle, neu: NeueExterneStelle): Extern
   if (neu.funkrufname !== undefined && neu.funkrufname !== (bisher.funkrufname ?? null)) {
     patch.funkrufname = neu.funkrufname;
   }
+  const fachrichtungen = neu.fachrichtungen ?? [];
+  if (!gleicheMenge(fachrichtungen, bisher.fachrichtungen ?? [])) {
+    patch.fachrichtungen = fachrichtungen;
+  }
+  const ort = neu.ort ?? null;
+  if (ort !== (bisher.ort ?? null)) patch.ort = ort;
   return patch;
 }
 
@@ -87,6 +108,8 @@ export default function ExterneStelleFormModal({
       zustaendig: stelle.zustaendig,
       rufnummer: stelle.rufnummer ?? undefined,
       funkrufname: stelle.funkrufname ?? undefined,
+      fachrichtungen: stelle.fachrichtungen ?? [],
+      ort: stelle.ort ?? undefined,
     });
   }, [offen, stelle, form]);
 
@@ -95,15 +118,24 @@ export default function ExterneStelleFormModal({
       // Die Checkbox steht nur bei Art Leitstelle; bei jeder anderen Art ist die Stelle nie
       // zuständig, auch wenn sie es vor dem Artwechsel war.
       const zustaendig = werte.art === 'leitstelle' && werte.zustaendig === true;
-      const daten = {
+      // Fachrichtungen und Ort gibt es nur am Krankenhaus (LLH-2551): bei jeder anderen Art leer,
+      // sonst lehnt der Server ab (422); ein Artwechsel räumt sie so mit.
+      const krankenhaus = werte.art === 'krankenhaus';
+      const fachrichtungen = krankenhaus ? (werte.fachrichtungen ?? []) : [];
+      const ort = krankenhaus ? leerZuNull(werte.ort) : null;
+      const daten: NeueExterneStelle = {
         bezeichnung: werte.bezeichnung.trim(),
         art: werte.art,
         zustaendig,
         rufnummer: kurzfeld(werte.rufnummer),
         funkrufname: kurzfeld(werte.funkrufname),
       };
-      if (!stelle) return createExterneStelle(daten);
-      const patch = geaenderteFelder(stelle, daten);
+      if (!stelle) {
+        return createExterneStelle(
+          krankenhaus ? { ...daten, fachrichtungen, ...(ort != null ? { ort } : {}) } : daten,
+        );
+      }
+      const patch = geaenderteFelder(stelle, { ...daten, fachrichtungen, ort });
       // Nichts geändert: keine Anfrage, das Modal schließt wie nach dem Speichern.
       return Object.keys(patch).length > 0
         ? updateExterneStelle(stelle.id, patch)
@@ -147,6 +179,23 @@ export default function ExterneStelleFormModal({
         >
           <Checkbox disabled={zustaendigVomHub}>Zuständige Leitstelle</Checkbox>
         </Feld>
+      )}
+      {/* Krankenhaus (LLH-2551): Vorschlag für das Ziel eines Transports, oben die zur
+         Fachrichtung des Transports passenden. */}
+      {art === 'krankenhaus' && (
+        <>
+          <Feld label="Fachrichtungen" name="fachrichtungen">
+            <Select<Fachrichtung[]>
+              aria-label="Fachrichtungen"
+              mode="multiple"
+              allowClear
+              options={FACHRICHTUNG_OPTIONEN}
+            />
+          </Feld>
+          <Feld label="Ort" name="ort">
+            <Input placeholder="z. B. Musterstadt-Nord" maxLength={EXTERNE_STELLE_KURZ_MAX} />
+          </Feld>
+        </>
       )}
       {/* Feldbudget (LFH-19): Bezeichnung und Art offen (bei Leitstelle dazu die Markierung),
          Rufnummer und Funkrufname zugeklappt. Trägt die Stelle schon eines davon, steht der

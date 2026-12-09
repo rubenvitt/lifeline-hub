@@ -1,6 +1,7 @@
 import { Button, Modal, Space } from 'antd';
 import AdminPage from '../components/AdminPage';
-import { Kennung, Status, Textstufe, monoStil } from '../components/instrument';
+import { Kennung, Stapel, Status, Textstufe, monoStil } from '../components/instrument';
+import { Marke } from '../components/instrument/Marke';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import KatalogTabelle, {
   KENNUNG_SCHMAL_BREITE,
@@ -22,7 +23,8 @@ import {
   fetchExterneStellen,
   useKanaeleSammlung,
 } from '../api/externeStellen';
-import type { ExterneStelle, ExterneStelleArt, KanalArt } from '../api/types';
+import type { ExterneStelle, ExterneStelleArt, Fachrichtung, KanalArt } from '../api/types';
+import { FACHRICHTUNG_WORT } from '../personen/personMeta';
 import { KANAL_REIHENFOLGE, kanalKurz } from '../ausgang/kanalAnzeige';
 import { globalKeys } from '../api/queryKeys';
 import { STAMMDATEN_RECHTE_TEXT } from './rechteText';
@@ -30,8 +32,8 @@ import ExterneStelleFormModal from './ExterneStelleFormModal';
 import { EXTERNE_STELLE_ARTEN, EXTERNE_STELLE_ART_LABEL } from './externeStellenVorschlaege';
 
 /**
- * Katalog „Externe Stellen“ (LFH-1194, design.md D10): Leitstellen, Behörden, Polizei und
- * Hilfsorganisationen der Organisation. Kein Löschen; Deaktivieren lässt sich zurücknehmen.
+ * Katalog „Externe Stellen“ (LFH-1194, design.md D10): Leitstellen, Behörden, Polizei,
+ * Hilfsorganisationen und Krankenhäuser (LLH-2551) der Organisation. Kein Löschen; Deaktivieren lässt sich zurücknehmen.
  * Bauform wie `SprechgruppenTab` (Filterachsen Art und Aktiv, Rückfrage als ein Modal). Eine
  * Stelle vom Hub ist nur lesbar (kjezbk06, design.md D6).
  */
@@ -157,6 +159,37 @@ export default function ExterneStellenTab() {
       sorter: nachZahl((s: ExterneStelle) => EXTERNE_STELLE_ARTEN.indexOf(s.art)),
       render: (art: ExterneStelleArt) => EXTERNE_STELLE_ART_LABEL[art],
     },
+    // Krankenhaus (LLH-2551): Fachrichtungen als Marken, der Ort als Text; bei anderen Arten leer.
+    {
+      title: 'Fachrichtungen',
+      key: 'fachrichtungen',
+      abBreite: 'lg',
+      // Filterwerte fest aus dem Katalog; trifft, wer die Fachrichtung unter seinen hat. Ohne
+      // Sortierung, eine Menge hat keine Folge (wie die Qualifikationen am Personal).
+      filters: (Object.keys(FACHRICHTUNG_WORT) as Fachrichtung[]).map((f) => ({
+        text: FACHRICHTUNG_WORT[f],
+        value: f,
+      })),
+      onFilter: (wert, s) => (s.fachrichtungen ?? []).includes(wert as Fachrichtung),
+      render: (_: unknown, s: ExterneStelle) =>
+        s.fachrichtungen?.length ? (
+          <Stapel richtung="zeile" abstand="xs" umbruch>
+            {s.fachrichtungen.map((f) => (
+              <Marke key={f}>{FACHRICHTUNG_WORT[f]}</Marke>
+            ))}
+          </Stapel>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      title: 'Ort',
+      dataIndex: 'ort',
+      key: 'ort',
+      abBreite: 'lg',
+      sorter: nachText((s: ExterneStelle) => s.ort),
+      render: (o?: string) => o ?? '—',
+    },
     {
       title: 'Rufnummer',
       dataIndex: 'rufnummer',
@@ -278,7 +311,7 @@ export default function ExterneStellenTab() {
           gedaechtnis={gedaechtnis}
           mehrzahl="Stellen"
           locale={{ emptyText: 'Noch keine externen Stellen' }}
-          suche={{ platzhalter: 'Bezeichnung, Rufnummer oder Funkrufname' }}
+          suche={{ platzhalter: 'Bezeichnung, Ort, Rufnummer oder Funkrufname' }}
           spaltenSchalter={{ bezeichnung: 'Externe Stellen' }}
           zeilenMenue={istAdmin ? zeilenMenue : undefined}
         />

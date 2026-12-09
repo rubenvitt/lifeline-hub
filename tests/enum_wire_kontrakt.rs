@@ -365,6 +365,7 @@ fn serde_wire_gleich_as_str() {
         Polizei,
         Behoerde,
         Hilfsorganisation,
+        Krankenhaus,
         Sonstige,
     });
     enum_wire_as_str!(lifeline_hub::ausgang::QuelleArt {

@@ -428,6 +428,47 @@ async fn vorgabe_und_zustaendige_leitstelle_folgen_dem_hub() {
     );
 }
 
+// ── Krankenhaus mit Fachrichtungen und Ort (LLH-2551) ──────────────────────────────────────
+
+#[tokio::test]
+async fn krankenhaus_kommt_mit_fachrichtungen_und_ort_und_leert_sie_mit_dem_hub() {
+    let (hub, elw) = gekoppelt().await;
+    exec(
+        &hub.pool,
+        "INSERT INTO org_externe_stelle (org_id, bezeichnung, art, fachrichtungen, ort) \
+         VALUES (1, 'Klinikum Nord', 'krankenhaus', '[\"unfallchirurgie\",\"kinder\"]', 'Nordstadt')",
+    )
+    .await;
+    melden(&elw).await;
+    let (fachrichtungen, ort): (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT fachrichtungen, ort FROM org_externe_stelle WHERE bezeichnung = 'Klinikum Nord'",
+    )
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        fachrichtungen.as_deref(),
+        Some(r#"["unfallchirurgie","kinder"]"#),
+        "die Liste kommt als Text, nicht als verschachteltes JSON"
+    );
+    assert_eq!(ort.as_deref(), Some("Nordstadt"));
+
+    exec(
+        &hub.pool,
+        "UPDATE org_externe_stelle SET fachrichtungen = NULL, ort = NULL \
+         WHERE bezeichnung = 'Klinikum Nord'",
+    )
+    .await;
+    melden(&elw).await;
+    let (fachrichtungen, ort): (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT fachrichtungen, ort FROM org_externe_stelle WHERE bezeichnung = 'Klinikum Nord'",
+    )
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!((fachrichtungen, ort), (None, None));
+}
+
 // ── Nachgeholte Löschung ────────────────────────────────────────────────────────────────────
 
 #[tokio::test]

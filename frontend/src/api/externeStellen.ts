@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ExterneStelle,
   ExterneStelleArt,
+  Fachrichtung,
   ExterneStelleKanal,
   KanalArt,
   KanalMitStelle,
@@ -16,9 +17,15 @@ export interface NeueExterneStelle {
   rufnummer?: string | null;
   funkrufname?: string | null;
   zustaendig?: boolean;
+  /** Nur bei Art `krankenhaus` (LLH-2551); der Server ordnet und entdoppelt. */
+  fachrichtungen?: Fachrichtung[];
+  ort?: string | null;
 }
 
-/** Teil-Patch: ein fehlendes Feld bleibt, `null` leert Rufnummer und Funkrufname. */
+/**
+ * Teil-Patch: ein fehlendes Feld bleibt, `null` leert Rufnummer, Funkrufname und Ort;
+ * `fachrichtungen` ersetzt die Liste, `[]` leert sie.
+ */
 export interface ExterneStellePatch {
   bezeichnung?: string;
   art?: ExterneStelleArt;
@@ -26,6 +33,8 @@ export interface ExterneStellePatch {
   funkrufname?: string | null;
   aktiv?: boolean;
   zustaendig?: boolean;
+  fachrichtungen?: Fachrichtung[];
+  ort?: string | null;
 }
 
 /**

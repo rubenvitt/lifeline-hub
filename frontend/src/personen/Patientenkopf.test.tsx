@@ -126,6 +126,7 @@ beforeEach(() => {
   server.use(
     // Das Maßnahmen-Paneel liest den Einsatzbeginn (LLH-2423); hier liegt er weit zurück.
     http.get('/api/incidents/1', () => HttpResponse.json(einsatzFixture())),
+    http.get('/api/incidents/1/persons/hospitals', () => HttpResponse.json([])),
     http.get('/api/incidents/1/persons/transport-means', () =>
       HttpResponse.json({ im_einsatz: [], bisher: [], stamm: [] }),
     ),

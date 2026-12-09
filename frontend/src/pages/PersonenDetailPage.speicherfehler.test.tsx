@@ -158,6 +158,7 @@ function render(
     http.get('/api/incidents/1/animals', () => HttpResponse.json([])),
     http.get('/api/incidents/1/damages', () => HttpResponse.json([])),
     http.get('/api/incidents/1/uhs', () => HttpResponse.json(uhsListe)),
+    http.get('/api/incidents/1/persons/hospitals', () => HttpResponse.json([])),
     http.get('/api/incidents/1/persons/transport-means', () =>
       HttpResponse.json({ im_einsatz: [], bisher: [], stamm: [] }),
     ),
@@ -300,7 +301,7 @@ describe('PersonenDetailPage — Verbleib im Patientenkopf (LFH-1077, LLH-1094)'
     const bereich = paneel('Verbleib erfassen');
     await userEvent.click(within(bereich).getByRole('combobox', { name: 'Art' }));
     await userEvent.click(await screen.findByTitle('Transport'));
-    await userEvent.type(within(bereich).getByRole('textbox', { name: 'Ziel' }), 'KH Mitte');
+    await userEvent.type(within(bereich).getByRole('combobox', { name: 'Ziel' }), 'KH Mitte');
     // Ein Transport braucht das Rettungsmittel (LLH-1332, Spec `patienten-uebergabe`).
     await userEvent.type(
       within(bereich).getByRole('combobox', { name: /Rettungsmittel/ }),
@@ -319,7 +320,7 @@ describe('PersonenDetailPage — Verbleib im Patientenkopf (LFH-1077, LLH-1094)'
     const grund = await within(bereich).findByRole('alert');
     expect(grund).toHaveTextContent('Verbleib nicht erfasst');
     expect(grund).toHaveTextContent('Person storniert');
-    expect(within(bereich).getByRole('textbox', { name: 'Ziel' })).toHaveValue('KH Mitte');
+    expect(within(bereich).getByRole('combobox', { name: 'Ziel' })).toHaveValue('KH Mitte');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(kopf()).getByRole('textbox', { name: 'Verlaufsnotiz' })).toBeEnabled();
     expect(

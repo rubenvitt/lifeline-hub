@@ -366,6 +366,7 @@ export type ExterneStelle = S['ExterneStelle'];
 export type ExterneStelleArt = S['ExterneStelleArt'];
 /** Mailadresse (und später weitere Kanäle) einer externen Stelle (LLH-2093). */
 export type ExterneStelleKanal = S['ExterneStelleKanal'];
+export type KrankenhausAuswahl = S['KrankenhausAuswahl'];
 export type KanalArt = S['KanalArt'];
 /** Adresse samt Stelle, für die Auswahl im Senden-Dialog. */
 export type KanalMitStelle = S['KanalMitStelle'];

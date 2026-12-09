@@ -13,18 +13,29 @@
  *   fremde Gegenstelle ist kein eigenes Fahrzeug (D4).
  * - `externeStellen`: Katalog „Externe Stellen“ (LFH-1194), Bezeichnung und Funkrufname; Übernahme
  *   legt eine Stelle der Art „Sonstige“ an.
+ * - `krankenhaeuser`: die Krankenhäuser desselben Katalogs als Ziel eines Transports (LLH-2551),
+ *   einsatzbezogen gelesen; die zur Fachrichtung des Transports passenden zuerst.
  * - `zuletztVerwendet`: am Gerät gemerkte Werte, Gruppe „Zuletzt verwendet“ (`GERAETESPEICHER`).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { EXTERNE_STELLE_BEZEICHNUNG_MAX } from '../api/eingabegrenzen';
 import { ladeModulFreigaben } from '../api/einsaetze';
+import { ladeKrankenhaeuser } from '../api/einsatzPerson';
 import { listeEinheiten } from '../api/einheiten';
 import { listeEinsatzFahrzeuge } from '../api/einsatzFahrzeuge';
 import { createExterneStelle } from '../api/externeStellen';
 import { listeFahrzeuge } from '../api/fahrzeuge';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
-import type { EinsatzFahrzeug, Einheit, ExterneStelle, Fahrzeug } from '../api/types';
+import type {
+  EinsatzFahrzeug,
+  Einheit,
+  ExterneStelle,
+  Fachrichtung,
+  Fahrzeug,
+  KrankenhausAuswahl,
+} from '../api/types';
+import { FACHRICHTUNG_WORT } from '../personen/personMeta';
 import { useAuth } from '../auth/AuthContext';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import type { Vorschlag, Vorschlagsquelle } from '../components/stammdatenFeldKern';
@@ -185,6 +196,50 @@ export function useExterneStellenQuelle({
         : {}),
     }),
     [data, uebernahme, istAdmin, qc],
+  );
+}
+
+/**
+ * Krankenhäuser als Ziel eines Transports (LLH-2551, Entwurf
+ * `docs/superpowers/specs/2026-12-09-ucw3lvpd-pzc-anmeldung-zielkliniken-design.md`, Teil 3): die
+ * zur Fachrichtung des Transports passenden zuerst, dann die übrigen, je in der Folge des Servers
+ * (Bezeichnung). Übernommen wird die Bezeichnung (Speicherform A: am Verbleib nur Text); die Zeile
+ * nennt den Ort und bei einem passenden Haus die Fachrichtung als Wort.
+ */
+export function krankenhaeuserAlsVorschlaege(
+  krankenhaeuser: readonly KrankenhausAuswahl[],
+  fachrichtung: Fachrichtung | null | undefined,
+): Vorschlag[] {
+  const passt = (k: KrankenhausAuswahl) =>
+    fachrichtung != null && k.specialties.includes(fachrichtung);
+  const zeile = (k: KrankenhausAuswahl): Vorschlag => ({
+    label: [k.name, k.location, passt(k) && fachrichtung ? FACHRICHTUNG_WORT[fachrichtung] : null]
+      .filter((t): t is string => !!t)
+      .join(' · '),
+    wert: k.name,
+    ref: { quelle: 'krankenhaeuser', id: k.id },
+  });
+  return [...krankenhaeuser.filter(passt), ...krankenhaeuser.filter((k) => !passt(k))].map(zeile);
+}
+
+/** Die Krankenhäuser des Einsatzes als Quelle; `aktiv` aus: kein Abruf (Art nicht Transport). */
+export function useKrankenhausQuelle(
+  einsatzId: number,
+  fachrichtung: Fachrichtung | null | undefined,
+  aktiv = true,
+): Vorschlagsquelle {
+  const { data } = useQuery({
+    queryKey: einsatzKeys.personenKrankenhaeuser(einsatzId),
+    queryFn: () => ladeKrankenhaeuser(einsatzId),
+    enabled: aktiv,
+  });
+  return useMemo(
+    () => ({
+      id: 'krankenhaeuser',
+      gruppe: 'stammdaten',
+      eintraege: krankenhaeuserAlsVorschlaege(data ?? [], fachrichtung),
+    }),
+    [data, fachrichtung],
   );
 }
 

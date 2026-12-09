@@ -1625,6 +1625,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             get(routes::einsatz_person::transportmittel),
         )
         .route(
+            "/api/incidents/{id}/persons/hospitals",
+            get(routes::einsatz_person::krankenhaeuser),
+        )
+        .route(
             "/api/incidents/{id}/persons/whereabouts-details",
             get(routes::einsatz_person::verbleib_angaben),
         )

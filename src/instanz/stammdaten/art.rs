@@ -536,6 +536,9 @@ pub const BESCHREIBUNGEN: &[ArtBeschreibung] = &[
             "funkrufname",
             "aktiv",
             "zustaendig",
+            // Krankenhaus (LLH-2551); ein älterer Hub liefert sie nicht, dann bleiben sie leer.
+            "fachrichtungen",
+            "ort",
         ],
         verweise: &[],
         quali_soll: None,

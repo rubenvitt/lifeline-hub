@@ -179,6 +179,7 @@ function renderGrundriss(
   server.use(
     http.get('/api/incidents/1/persons', () => HttpResponse.json(personen)),
     // Die gemeinsame Verbleib-Maske (LLH-1332) liest Rettungsmittel und Betreuungsstellen.
+    http.get('/api/incidents/1/persons/hospitals', () => HttpResponse.json([])),
     http.get('/api/incidents/1/persons/transport-means', () =>
       HttpResponse.json({ im_einsatz: [], bisher: [], stamm: [] }),
     ),
@@ -408,7 +409,7 @@ describe('Grundriss – Verbleib / Entlassung erfassen (LFH-17)', () => {
     // Abschluss-Screen: Art ist mit Transport vorbelegt → nur Rettungsmittel + Ziel erfassen.
     await userEvent.type(await screen.findByRole('combobox', { name: /Rettungsmittel/ }), 'RTW');
     // Enter im Ziel muss die native Formularübermittlung auslösen.
-    await userEvent.type(await screen.findByRole('textbox', { name: /Ziel/ }), 'KH Mitte{Enter}');
+    await userEvent.type(await screen.findByRole('combobox', { name: /Ziel/ }), 'KH Mitte{Enter}');
     await waitFor(() => expect(body).not.toBeNull());
     expect(body!.art).toBe('transport');
     expect(body!.status).toBe('abtransportiert');
@@ -482,10 +483,10 @@ describe('Grundriss – Verbleib / Entlassung erfassen (LFH-17)', () => {
       await screen.findByRole('button', { name: 'Verbleib / Entlassung erfassen' }),
     );
     await userEvent.type(await screen.findByRole('combobox', { name: /Rettungsmittel/ }), 'RTW');
-    await userEvent.type(await screen.findByRole('textbox', { name: /Ziel/ }), 'KH Mitte');
+    await userEvent.type(await screen.findByRole('combobox', { name: /Ziel/ }), 'KH Mitte');
     await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
     expect(await screen.findByText('Verbleib abgelehnt')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /Ziel/ })).toHaveValue('KH Mitte');
+    expect(screen.getByRole('combobox', { name: /Ziel/ })).toHaveValue('KH Mitte');
   });
 
   // Zurückgesetzt wird auf jedem Weg hinaus; hier gepinnt ist der Abbrechen-Knopf.
@@ -495,7 +496,7 @@ describe('Grundriss – Verbleib / Entlassung erfassen (LFH-17)', () => {
     renderGrundriss(uhs, [p]);
     const oeffnen = await screen.findByRole('button', { name: 'Verbleib / Entlassung erfassen' });
     await userEvent.click(oeffnen);
-    await userEvent.type(await screen.findByRole('textbox', { name: /Ziel/ }), 'KH Mitte');
+    await userEvent.type(await screen.findByRole('combobox', { name: /Ziel/ }), 'KH Mitte');
     await userEvent.click(await screen.findByRole('combobox', { name: 'Art' }));
     await userEvent.click(await screen.findByText('Entlassung vor Ort'));
 
@@ -504,7 +505,7 @@ describe('Grundriss – Verbleib / Entlassung erfassen (LFH-17)', () => {
     await bestaetigeVerwerfen();
 
     await userEvent.click(oeffnen);
-    expect(await screen.findByRole('textbox', { name: /Ziel/ })).toHaveValue('');
+    expect(await screen.findByRole('combobox', { name: /Ziel/ })).toHaveValue('');
     // antd v6 trägt den gewählten Eintrag als `title` am Select-Inhalt — das Eingabefeld der
     // Combobox ist immer leer.
     const dialog = dialogOhneRueckfrage();
@@ -533,7 +534,7 @@ describe('Grundriss – Verbleib ohne Netz (LLH-1138, design.md D8)', () => {
     setzeOnline(false);
     onTestFinished(() => setzeOnline(true));
     await userEvent.type(await screen.findByRole('combobox', { name: /Rettungsmittel/ }), 'RTW');
-    await userEvent.type(await screen.findByRole('textbox', { name: /Ziel/ }), 'KH Mitte{Enter}');
+    await userEvent.type(await screen.findByRole('combobox', { name: /Ziel/ }), 'KH Mitte{Enter}');
 
     expect(await screen.findByText('Offline vorgemerkt: Verbleib R-007')).toBeInTheDocument();
     // Geschlossen: jsdom beendet antds Ausblendung nicht, der Dialog steht im Ausgang.
@@ -574,7 +575,7 @@ describe('Grundriss – vorgemerkter Verbleib am Ort (LLH-1138, `frontend/src/of
     setzeOnline(false);
     onTestFinished(() => setzeOnline(true));
     await userEvent.type(await screen.findByRole('combobox', { name: /Rettungsmittel/ }), 'RTW');
-    await userEvent.type(await screen.findByRole('textbox', { name: /Ziel/ }), 'KH Mitte{Enter}');
+    await userEvent.type(await screen.findByRole('combobox', { name: /Ziel/ }), 'KH Mitte{Enter}');
     // Nicht nur die flüchtige Meldung: der Platz selbst sagt es, sonst erfasst jemand doppelt.
     expect(await within(karte).findByText('Offline vorgemerkt')).toBeInTheDocument();
   });
@@ -592,7 +593,7 @@ describe('Grundriss – vorgemerkter Verbleib am Ort (LLH-1138, `frontend/src/of
     setzeOnline(false);
     onTestFinished(() => setzeOnline(true));
     await userEvent.type(await screen.findByRole('combobox', { name: /Rettungsmittel/ }), 'RTW');
-    await userEvent.type(await screen.findByRole('textbox', { name: /Ziel/ }), 'KH Mitte{Enter}');
+    await userEvent.type(await screen.findByRole('combobox', { name: /Ziel/ }), 'KH Mitte{Enter}');
     const zeile = screen
       .getAllByTestId('personen-zeile')
       .find((z) => z.textContent?.includes('R-008')) as HTMLElement;
@@ -1424,7 +1425,7 @@ describe('Grundriss – Kartenform in den Berührungsstufen (LFH-359)', () => {
       await screen.findByRole('button', { name: 'Aktionen zu Bett 1' }),
       /Verbleib \/ Entlassung erfassen/,
     );
-    expect(await screen.findByRole('textbox', { name: /Ziel/ })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: /Ziel/ })).toBeInTheDocument();
   });
 
   /**

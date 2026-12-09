@@ -3,6 +3,7 @@ import type {
   Bestaetiger,
   EntlassenAn,
   Fachrichtung,
+  KrankenhausAuswahl,
   GegenRat,
   KoerperRegion,
   Massnahme,
@@ -440,6 +441,14 @@ export function savePersonEinheit(
 /** Vorschläge zum Rettungsmittel der Verbleib-Maske (LLH-1332, Spec `patienten-uebergabe`). */
 export function ladeTransportmittel(einsatzId: number): Promise<TransportmittelAuswahl> {
   return apiGet<TransportmittelAuswahl>(`/api/incidents/${einsatzId}/persons/transport-means`);
+}
+
+/**
+ * Die aktiven Krankenhäuser aus dem Katalog „Externe Stellen“ als Vorschläge für das Ziel eines
+ * Transports (LLH-2551); einsatzbezogen, damit auch das UHS-Gerät sie liest.
+ */
+export function ladeKrankenhaeuser(einsatzId: number): Promise<KrankenhausAuswahl[]> {
+  return apiGet<KrankenhausAuswahl[]>(`/api/incidents/${einsatzId}/persons/hospitals`);
 }
 
 /**

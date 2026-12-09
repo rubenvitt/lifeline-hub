@@ -161,18 +161,21 @@ tragen, etwa „mindestens 1 Notfallsanitäter, 2 Rettungssanitäter“.
 
 ### Externe Stellen pflegen
 
-Externe Stellen sind Leitstellen, Behörden, Polizei und Hilfsorganisationen, mit denen Einsätze
-zu tun haben. Sie erscheinen als Vorschlag bei der meldenden Stelle eines Einsatzes, beim
-Adressaten einer Nachforderung und beim Hinzufügen einer Stelle zum
-[Kommunikationsplan](funkplan.md).
+Externe Stellen sind Leitstellen, Behörden, Polizei, Hilfsorganisationen und Krankenhäuser, mit
+denen Einsätze zu tun haben. Sie erscheinen als Vorschlag bei der meldenden Stelle eines Einsatzes,
+beim Adressaten einer Nachforderung und beim Hinzufügen einer Stelle zum
+[Kommunikationsplan](funkplan.md); Krankenhäuser zusätzlich beim „Ziel“ eines Transports
+([Betroffene](betroffene.md)).
 
 1. Unter „Stammdaten“ „Externe Stellen“ öffnen.
 2. „Externe Stelle anlegen“ wählen.
 3. „Bezeichnung“ eintragen und die „Art“ wählen: Leitstelle, Polizei, Behörde,
-   Hilfsorganisation oder Sonstige.
+   Hilfsorganisation, Krankenhaus oder Sonstige.
 4. Bei der eigenen Leitstelle „Zuständige Leitstelle“ anhaken.
-5. Nach Bedarf „Rufnummer und Funkrufname“ aufklappen und beides eintragen.
-6. „Anlegen“ wählen.
+5. Bei einem Krankenhaus unter „Fachrichtungen“ wählen, was das Haus aufnimmt, und den „Ort“
+   eintragen.
+6. Nach Bedarf „Rufnummer und Funkrufname“ aufklappen und beides eintragen.
+7. „Anlegen“ wählen.
 
 Mailadressen, Faxnummern, Matrix-Räume und Threema-IDs einer bestehenden Stelle (für das Senden
 von Lageberichten, Befehlen und Nachforderungen):
@@ -437,8 +440,10 @@ Sicherheit bleiben pflegbar.
 
 - Eine Stelle lässt sich nicht löschen, nur deaktivieren. Eine deaktivierte Stelle erscheint
   nicht mehr als Vorschlag. Einsätze, die sie als meldende Stelle tragen, behalten den Text.
-- Einsätze, Nachforderungen und der Kommunikationsplan speichern nur den Text der Stelle. Eine
-  spätere Umbenennung im Katalog ändert ältere Einsätze nicht.
+- Einsätze, Nachforderungen, der Kommunikationsplan und das Ziel eines Transports speichern nur
+  den Text der Stelle. Eine spätere Umbenennung im Katalog ändert ältere Einsätze nicht.
+- Fachrichtungen und Ort hat nur ein Krankenhaus; es sind dieselben acht Fachrichtungen wie am
+  Transport. Wechselt ein Krankenhaus die Art, entfallen beide.
 - Je Organisation ist höchstens eine Stelle die „Zuständige Leitstelle“, und nur eine aktive
   Stelle der Art Leitstelle. Wer eine andere Leitstelle als zuständig markiert, nimmt der
   bisherigen die Markierung ab; Deaktivieren nimmt sie ebenfalls. Die zuständige Leitstelle steht

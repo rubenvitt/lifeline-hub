@@ -212,6 +212,8 @@ export const EINSATZ_KEYS = {
   // Vorschläge zum Rettungsmittel der Verbleib-Maske (LLH-1332): eigener Prefix, live über
   // `person` (bisher verwendete) und `fahrzeug` (Fahrzeuge im Einsatz).
   personenTransportmittel: 'einsatz-personen-transportmittel',
+  // Krankenhäuser als Ziel eines Transports (LLH-2551): Org-Katalog, einsatzbezogen gelesen.
+  personenKrankenhaeuser: 'einsatz-personen-krankenhaeuser',
   // Wahl der versorgenden Einheit (LLH-1567): eigener Prefix, live über `einheit`.
   personenEinheiten: 'einsatz-personen-einheiten',
   // Ziel „Zur UHS“ am Einheitengerät (LLH-1580): eigener Prefix, live über `uhs` (das Gerät selbst
@@ -649,6 +651,9 @@ export const EINSATZ_STREAM_ZIELE: Partial<
  *   geöffneten Ansicht, aus demselben Grund wie `uhsAnhangZugriffe`.
  * - `personenBestaetiger` (LFH-1046): das Gerät erhält keine Personal-Ereignisse (Ansicht); die
  *   Auswahl lädt mit dem Dialog neu.
+ * - `personenKrankenhaeuser` (LLH-2551): der Katalog „Externe Stellen“ meldet sich über das
+ *   Org-Ereignis `stammdaten`, das nur globale Keys trifft, und ein Gerät bekommt es nicht; die
+ *   Vorschläge laden mit der Verbleib-Maske neu.
  * - `einsatzberichtDruck`: derselbe Schnappschuss-Grundsatz für den Einsatzbericht (LFH-726): EIN
  *   Stand über alle Quellen; ein Modul-Ereignis darf den geöffneten Bericht nicht still ändern.
  * - `einsatzakteDruck` (LLH-1835): derselbe Schnappschuss-Grundsatz für die Einsatzakte; sie
@@ -713,6 +718,7 @@ export const NICHT_LIVE_KEYS = [
   EINSATZ_KEYS.uhsPlanBild,
   EINSATZ_KEYS.personenListenzugriffe,
   EINSATZ_KEYS.personenBestaetiger,
+  EINSATZ_KEYS.personenKrankenhaeuser,
   EINSATZ_KEYS.nachforderungArten,
   EINSATZ_KEYS.ortungKandidaten,
 ] as const satisfies readonly EinsatzKey[];
@@ -832,6 +838,8 @@ export const einsatzKeys = {
     [EINSATZ_KEYS.personenBestaetiger, einsatzId] as const,
   personenTransportmittel: (einsatzId: number) =>
     [EINSATZ_KEYS.personenTransportmittel, einsatzId] as const,
+  personenKrankenhaeuser: (einsatzId: number) =>
+    [EINSATZ_KEYS.personenKrankenhaeuser, einsatzId] as const,
   personenEinheiten: (einsatzId: number) => [EINSATZ_KEYS.personenEinheiten, einsatzId] as const,
   personenUhs: (einsatzId: number) => [EINSATZ_KEYS.personenUhs, einsatzId] as const,
   personAnhaenge: (einsatzId: number, personId: number) =>
@@ -1789,6 +1797,8 @@ export const LAGEBILD_OFFLINE = {
     EINSATZ_KEYS.personenAuswahl,
     // Vorschläge zum Rettungsmittel (LLH-1332): die Verbleib-Maske merkt ohne Netz vor.
     EINSATZ_KEYS.personenTransportmittel,
+    // Krankenhäuser als Ziel (LLH-2551): Bezeichnung, Ort, Fachrichtungen; ohne Rufnummer.
+    EINSATZ_KEYS.personenKrankenhaeuser,
     EINSATZ_KEYS.uhs,
     // Lagekarte
     EINSATZ_KEYS.zonen,
@@ -1954,8 +1964,10 @@ const GERAET_UHS = [
   EINSATZ_KEYS.uhsDetail,
   // „Bestätigt von“ (LFH-1046): Namen von Einsatzkräften, nicht von Patienten.
   EINSATZ_KEYS.personenBestaetiger,
-  // Verbleib-Maske: Vorschläge zum Transportmittel.
+  // Verbleib-Maske: Vorschläge zum Transportmittel und Krankenhäuser als Ziel (LLH-2551, ohne
+  // Personenbezug und ohne Rufnummer).
   EINSATZ_KEYS.personenTransportmittel,
+  EINSATZ_KEYS.personenKrankenhaeuser,
   // Reiter „Material“ (LLH-2536): der Server liefert nur die Posten der eigenen UHS, ohne
   // Personenbezug. Die letzten Bewegungen (Name, wer gebucht hat) bleiben draußen.
   EINSATZ_KEYS.material,
