@@ -280,3 +280,39 @@ export function aktiveTreffer(
   }
   return { einheitIds, personalIds, nachforderungIds };
 }
+
+/**
+ * Fragen, deren Einheiten in der Ansicht „Personen“ mit ihren Kräften treffen (LLH-2547): wer in
+ * einer freien Einheit steht, ist frei; ohne Rückmeldung und mit fälliger Ablösung ist die ganze
+ * Einheit. Beim Ausfall nur die ausgefallene Person, nicht die Besatzung eines ausgefallenen
+ * Fahrzeugs; „Erwartet“ nennt Nachforderungen, noch keine Personen.
+ */
+const EINHEIT_MIT_KRAEFTEN: ReadonlySet<FrageSchluessel> = new Set([
+  'da',
+  'frei',
+  'rueckmeldung',
+  'abloesung',
+]);
+
+/**
+ * Die Personen, die die aktiven Fragen treffen: ihre `personalIds` und, wo die Frage nach Einheiten
+ * zählt, die Kräfte dieser Einheiten. `null` ohne aktive Frage (nichts gefiltert). Die Ansicht
+ * „Personen“ filtert damit, die Tafel hebt über {@link aktiveTreffer} hervor.
+ */
+export function personenTreffer(
+  werte: Record<FrageSchluessel, FrageWert>,
+  aktiv: ReadonlySet<FrageSchluessel>,
+  personen: readonly PersonQuelle[],
+): ReadonlySet<number> | null {
+  if (aktiv.size === 0) return null;
+  const ids = new Set<number>();
+  for (const f of aktiv) {
+    const w = werte[f];
+    w.personalIds.forEach((id) => ids.add(id));
+    if (!EINHEIT_MIT_KRAEFTEN.has(f)) continue;
+    for (const p of personen) {
+      if (p.einheit_id != null && w.einheitIds.has(p.einheit_id)) ids.add(p.id);
+    }
+  }
+  return ids;
+}

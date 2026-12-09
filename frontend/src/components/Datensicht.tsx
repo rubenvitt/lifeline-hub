@@ -593,6 +593,14 @@ interface DatensichtProps<T extends object, K extends string> {
   gedaechtnis?: ListenGedaechtnis<NoInfer<K>>;
   /** Mehrzahl im Dativ für den `Filterhinweis` („12 von 48 Schäden sichtbar“); Vorgabe „Einträgen“. */
   mehrzahl?: string;
+  /**
+   * Eine Einschränkung, die die SEITE setzt (LLH-2547: die gewählte Frage der Fragezeile in der
+   * Ansicht „Personen“). Sie schneidet wie ein Spaltenfilter, steht mit `merkmal` im
+   * `Filterhinweis`, zählt für den Filter-Leerzustand, und „Filter zurücksetzen“ hebt sie über
+   * `onAufheben` mit auf: eine eingeschränkte Liste sagt immer, warum. Ein neues `merkmal` ordnet
+   * wie eine Benutzeraktion neu. Nur im Klientmodus.
+   */
+  vorfilter?: { merkmal: string; trifft: (zeile: T) => boolean; onAufheben: () => void } | null;
 
   // Spaltensichtbarkeit — Voreinstellung (gesteuert wird sie über `spaltenSchalterAussen`)
   spaltenAusVoreinstellung?: readonly NoInfer<K>[];
@@ -1213,6 +1221,7 @@ export default function Datensicht<T extends object, const K extends string>(
     onGehaltenAenderung,
     gedaechtnis,
     mehrzahl,
+    vorfilter = null,
   } = props;
 
   const { token } = theme.useToken();
@@ -1307,11 +1316,19 @@ export default function Datensicht<T extends object, const K extends string>(
   useEffect(() => {
     onFilterZahl?.(filterZahl);
   }, [filterZahl, onFilterZahl]);
+  const vorfilterAufheben = vorfilter?.onAufheben;
   const filterZuruecksetzen = useCallback(() => {
     setSuchbegriff('');
     setFilterWerte({});
+    vorfilterAufheben?.();
     nachBenutzeraktion();
-  }, [nachBenutzeraktion]);
+  }, [nachBenutzeraktion, vorfilterAufheben]);
+  // Die Seite wechselt ihre Einschränkung auf eine Wahl hin: die Liste ordnet neu, statt den Zuwachs
+  // hinter dem Sammelbanner zu halten.
+  const vorfilterMerkmal = vorfilter?.merkmal ?? null;
+  useEffect(() => {
+    nachBenutzeraktion();
+  }, [vorfilterMerkmal, nachBenutzeraktion]);
   /** Einen Filter einer Spalte setzen; ein leerer fällt aus dem Zustand (und aus der Adresse). */
   const setzeFilter = useCallback(
     (spalte: string, werte: readonly string[]) => {
@@ -1462,12 +1479,18 @@ export default function Datensicht<T extends object, const K extends string>(
   }, [imServermodus, wirksameFilterWerte]);
 
   // ── Die Zeilenmenge ───────────────────────────────────────────────────────────────
+  /** Die Gesamtmenge unter der Einschränkung der Seite (`vorfilter`); ohne sie `daten`. */
+  const vorfilterTrifft = imServermodus ? undefined : vorfilter?.trifft;
+  const vorgefiltert = useMemo(
+    () => (vorfilterTrifft ? daten.filter(vorfilterTrifft) : daten),
+    [daten, vorfilterTrifft],
+  );
   const zeilen = useMemo(
     () =>
       imServermodus
         ? daten
         : effektiveDaten({
-            daten,
+            daten: vorgefiltert,
             spalten,
             sortierung: aktiveSortierung,
             suchbegriff,
@@ -1478,6 +1501,7 @@ export default function Datensicht<T extends object, const K extends string>(
     [
       imServermodus,
       daten,
+      vorgefiltert,
       spalten,
       aktiveSortierung,
       suchbegriff,
@@ -1495,7 +1519,9 @@ export default function Datensicht<T extends object, const K extends string>(
    * Spalte schneidet nichts und erklärt deshalb auch nichts.
    */
   const einschraenkungAktiv =
-    suchbegriff.trim() !== '' || Object.values(wirksameFilterWerte).some((w) => w.length > 0);
+    vorfilterTrifft != null ||
+    suchbegriff.trim() !== '' ||
+    Object.values(wirksameFilterWerte).some((w) => w.length > 0);
   const leerInhalt: ReactNode =
     // Im Servermodus IST `daten` schon die eingeschränkte Menge.
     einschraenkungAktiv && (daten.length > 0 || imServermodus) ? (
@@ -2103,7 +2129,7 @@ export default function Datensicht<T extends object, const K extends string>(
       const { [spalte.key]: _eigen, ...uebrige } = wirksameFilterWerte;
       void _eigen;
       const menge = effektiveDaten({
-        daten,
+        daten: vorgefiltert,
         spalten,
         sortierung: null,
         suchbegriff,
@@ -2119,7 +2145,15 @@ export default function Datensicht<T extends object, const K extends string>(
       ]);
     }
     return JSON.stringify(ergebnis);
-  }, [imServermodus, baum, gezeigteSpalten, wirksameFilterWerte, daten, spalten, suchbegriff]);
+  }, [
+    imServermodus,
+    baum,
+    gezeigteSpalten,
+    wirksameFilterWerte,
+    vorgefiltert,
+    spalten,
+    suchbegriff,
+  ]);
   const filterZaehlung = useMemo(
     () =>
       zaehlStand == null
@@ -3084,7 +3118,10 @@ export default function Datensicht<T extends object, const K extends string>(
           <Filterhinweis
             treffer={imServermodus ? serverseitig?.zahlen?.treffer : zeilen.length}
             gesamt={imServermodus ? serverseitig?.zahlen?.gesamt : daten.length}
-            merkmale={filterMerkmale(suchbegriff, filterListe)}
+            merkmale={[
+              ...(vorfilterTrifft && vorfilter ? [vorfilter.merkmal] : []),
+              ...filterMerkmale(suchbegriff, filterListe),
+            ]}
             onZuruecksetzen={filterZuruecksetzen}
             dinge={mehrzahl}
           />
