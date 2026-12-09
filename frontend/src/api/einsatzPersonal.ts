@@ -178,3 +178,30 @@ export function verortePerson(
     erwartet ? { ...daten, erwartet } : daten,
   );
 }
+
+/**
+ * Platz einer Person im Body von `PUT …/placement`: Einheit und Fahrzeug; `null` = keine Einheit
+ * bzw. kein Fahrzeug.
+ */
+export interface PlatzierungBody {
+  unit_id: number | null;
+  vehicle_id: number | null;
+}
+
+/**
+ * Setzt Einheit und Fahrzeug einer Person in einem Schritt (LLH-2541): eine Transaktion, eine
+ * ETB-Zeile. `erwartet` ist der Stand, von dem aus geändert wird; weicht der Server davon ab,
+ * antwortet er mit 409 `veraltet`. Ein Fahrzeug muss zur Ziel-Einheit gehören.
+ */
+export function platzierePerson(
+  einsatzId: number,
+  epId: number,
+  ziel: PlatzierungBody,
+  erwartet?: PlatzierungBody,
+): Promise<void> {
+  return apiSend<void>(`/api/incidents/${einsatzId}/personnel/${epId}/placement`, 'PUT', {
+    unit_id: ziel.unit_id,
+    vehicle_id: ziel.vehicle_id,
+    ...(erwartet ? { expected: erwartet } : {}),
+  });
+}
