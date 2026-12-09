@@ -143,16 +143,17 @@ test('LFH-1042: BR-Tablet nimmt den Raum in Betrieb, meldet Kräfte an und ab un
 /**
  * LLH-1252 (Entscheidung Ruben 22.10.2026; Specs `funktionsansichten`, „Ansicht
  * Bereitstellungsraum“, und `material-am-ort`, „Material am Ort auf Geräten“): das Tablet zeigt
- * in der Sektion „Material“ die Posten seines Raums mit Menge und Status, nur lesend: ohne
- * Auswahl, Lösen, Ausgeben, Erfassen und Statuswahl. Posten anderer Räume und ohne Ort fehlen,
- * weil der Server die Materialliste für das Gerät zuschneidet.
+ * in der Sektion „Material“ die Posten seines Raums mit Menge und Status, ohne Auswahl, Lösen,
+ * Ausgeben, Erfassen und Statuswahl; einzige Aktion je Zeile ist „Weitergeben“ an eine Einheit im
+ * Raum (LLH-2537). Posten anderer Räume und ohne Ort fehlen, weil der Server die Materialliste für
+ * das Gerät zuschneidet.
  *
  * Mutationsprobe: im Handler `routes/einsatz_material.rs::liste` den Gerätezuschnitt entfernen →
  * die Sektion zeigt weiter nur den eigenen Raum (der Client filtert auf `br_id`), aber
  * `tests/geraet_kopplung.rs` wird rot; `darfSchreiben` am Gerät auf `true` → der Schritt „kein
  * Lösen“ wird rot.
  */
-test('LLH-1252: BR-Tablet zeigt das Material seines Raums nur lesend', async ({
+test('LLH-1252: BR-Tablet zeigt das Material seines Raums, einzige Aktion Weitergeben', async ({
   page,
   browser,
 }) => {
@@ -197,9 +198,11 @@ test('LLH-1252: BR-Tablet zeigt das Material seines Raums nur lesend', async ({
     await expect(sektion).toContainText('10');
     await expect(sektion.getByText('Trage', { exact: true })).toHaveCount(0);
     await expect(sektion.getByText('Stromerzeuger', { exact: true })).toHaveCount(0);
-    // Nur lesen: kein Zuordnen, Lösen, Ausgeben, Erfassen und keine Statuswahl.
+    // Kein Zuordnen, Lösen, Ausgeben, Erfassen und keine Statuswahl; je Zeile nur „Weitergeben“
+    // an eine Einheit im Raum (LLH-2537).
     await expect(sektion.getByRole('combobox')).toHaveCount(0);
-    await expect(sektion.getByRole('button')).toHaveCount(0);
+    await expect(sektion.getByRole('button')).toHaveText(['Weitergeben']);
+    await expect(sektion.getByRole('button', { name: 'Rettungsdecke weitergeben' })).toBeVisible();
 
     // Ordnet die Führung einen Posten zu, steht er live am Tablet.
     const strom = (await (await page.request.get(`/api/incidents/${e}/material`)).json()) as {
