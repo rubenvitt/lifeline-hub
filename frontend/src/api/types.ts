@@ -253,6 +253,8 @@ export interface OrgEinstellungenUpdate {
   zeitdarstellung: Zeitdarstellung | null;
   einheiten: EinheitenSystem | null;
   koordinatenformat: Koordinatenformat | null;
+  /** Kennung der PZC-Liste (`GET /api/pzc-lists`); null = Vorgabe. */
+  pzc_liste: string | null;
   retention_dauer_tage: number | null;
   /** Skelett-Frist in Tagen ab Abschluss (LFH-750); null = das Skelett bleibt unbegrenzt. */
   skelett_dauer_tage: number | null;
@@ -312,6 +314,8 @@ export interface EinstellungenUpdate {
   zeitdarstellung: Zeitdarstellung | null;
   einheiten: EinheitenSystem | null;
   koordinatenformat: Koordinatenformat | null;
+  /** Kennung der PZC-Liste; null = die der Organisation, sonst die Vorgabe. */
+  pzc_liste: string | null;
   // Verhalten & Automatik.
   etb_nummer_praefix: string | null;
   etb_nummer_start: number | null;
@@ -884,6 +888,12 @@ export type InboxStatus = S['InboxStatus'];
 // ============================== LLH-2282 Einsatzrollen ==============================
 export type IncidentRole = S['IncidentRole'];
 export type PermissionCatalog = S['PermissionCatalog'];
+
+// ============================== PZC-Listen ==============================
+/** Die mitgelieferten PZC-Listen samt Vorgabe (`GET /api/pzc-lists`). */
+export type PzcLists = S['PzcLists'];
+export type PzcList = S['PzcList'];
+export type PzcCode = S['PzcCode'];
 export type PermissionGroup = S['PermissionGroup'];
 export type CatalogPermission = S['CatalogPermission'];
 

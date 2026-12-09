@@ -9257,6 +9257,13 @@
             ],
             "format": "int64"
           },
+          "pzc_liste": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die der Organisation, sonst die\nVorgabe."
+          },
           "retention_dauer_tage": {
             "type": [
               "integer",
@@ -18754,6 +18761,13 @@
             "type": "boolean",
             "description": "„Auch Personen orten“; nur an, wenn `ortung_im_einsatz` an ist."
           },
+          "pzc_liste": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die Vorgabe gilt."
+          },
           "retention_dauer_tage": {
             "type": [
               "integer",
@@ -18872,6 +18886,13 @@
           "org_id": {
             "type": "integer",
             "format": "int64"
+          },
+          "pzc_liste": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die Vorgabe gilt."
           },
           "retention_dauer_tage": {
             "type": [
@@ -21704,6 +21725,116 @@
           "name": {
             "type": "string",
             "description": "Name der Instanz, wie sie sich meldet."
+          }
+        }
+      },
+      "PzcCode": {
+        "type": "object",
+        "description": "Eine Rückmeldeindikation.",
+        "required": [
+          "number",
+          "text",
+          "group"
+        ],
+        "properties": {
+          "group": {
+            "type": "string",
+            "description": "Gruppe der Liste („Reanimation“)."
+          },
+          "number": {
+            "type": "string",
+            "description": "Dreistellige Nummer („332“)."
+          },
+          "text": {
+            "type": "string"
+          },
+          "urgencies": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "Erlaubte Dringlichkeiten (1 Notfall, 2 stationär, 3 ambulant); fehlt = alle."
+          }
+        }
+      },
+      "PzcList": {
+        "type": "object",
+        "description": "Eine Fassung einer PZC-Liste.",
+        "required": [
+          "key",
+          "region",
+          "title",
+          "version",
+          "valid_from",
+          "publisher",
+          "source",
+          "notes",
+          "codes"
+        ],
+        "properties": {
+          "codes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PzcCode"
+            }
+          },
+          "key": {
+            "type": "string",
+            "description": "Kennung der Fassung (`by-2023-12`); Wert der Einstellung `pzc_liste`."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Abweichungen von der Vorlage beim Abschreiben."
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string",
+            "description": "Leitstellenbereich („Bayern“)."
+          },
+          "source": {
+            "type": "string",
+            "description": "URL der Quelle."
+          },
+          "title": {
+            "type": "string"
+          },
+          "valid_from": {
+            "type": "string",
+            "description": "Stand als Datum `JJJJ-MM-TT`."
+          },
+          "version": {
+            "type": "string",
+            "description": "Fassung im Wortlaut der Quelle."
+          }
+        }
+      },
+      "PzcLists": {
+        "type": "object",
+        "description": "Antwort von `GET /api/pzc-lists`.",
+        "required": [
+          "default_key",
+          "lists"
+        ],
+        "properties": {
+          "default_key": {
+            "type": "string",
+            "description": "Kennung der Liste, die gilt, solange weder Organisation noch Einsatz eine wählen."
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PzcList"
+            }
           }
         }
       },

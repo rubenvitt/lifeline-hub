@@ -19,13 +19,15 @@ import type {
  * deshalb liegt die Logik an einer prüfbaren Stelle.
  */
 
-/** Sektion „Allgemein": Einstieg + Anzeige-Konventionen (5 Felder). */
+/** Sektion „Allgemein": Einstieg, Anzeige-Konventionen, PZC-Liste (6 Felder). */
 export interface FormWerteAllgemein {
   standard_modul?: string;
   zeitzone?: string;
   zeitdarstellung?: Zeitdarstellung;
   einheiten?: EinheitenSystem;
   koordinatenformat?: Koordinatenformat;
+  /** Kennung der PZC-Liste (LLH-2549); leer = die der Organisation, sonst die Vorgabe. */
+  pzc_liste?: string;
 }
 
 /** Sektion „Verhalten & Automatik": Nummernkreise, Fristen, Auto-ETB (10 Felder). */
@@ -71,6 +73,7 @@ export function zuUpdate(e: EinsatzEinstellungen): EinstellungenUpdate {
     zeitdarstellung: e.zeitdarstellung ?? null,
     einheiten: e.einheiten ?? null,
     koordinatenformat: e.koordinatenformat ?? null,
+    pzc_liste: e.pzc_liste ?? null,
     etb_nummer_praefix: e.etb_nummer_praefix ?? null,
     etb_nummer_start: e.etb_nummer_start ?? null,
     meldung_nummer_praefix: e.meldung_nummer_praefix ?? null,
@@ -91,7 +94,12 @@ export function normalisiereAllgemein(
   w: FormWerteAllgemein,
 ): Pick<
   EinstellungenUpdate,
-  'standard_modul' | 'zeitzone' | 'zeitdarstellung' | 'einheiten' | 'koordinatenformat'
+  | 'standard_modul'
+  | 'zeitzone'
+  | 'zeitdarstellung'
+  | 'einheiten'
+  | 'koordinatenformat'
+  | 'pzc_liste'
 > {
   return {
     standard_modul: w.standard_modul || null,
@@ -99,6 +107,7 @@ export function normalisiereAllgemein(
     zeitdarstellung: w.zeitdarstellung ?? null,
     einheiten: w.einheiten ?? null,
     koordinatenformat: w.koordinatenformat ?? null,
+    pzc_liste: w.pzc_liste || null,
   };
 }
 
@@ -153,6 +162,7 @@ export function initialAllgemein(e: EinsatzEinstellungen): FormWerteAllgemein {
     zeitdarstellung: e.zeitdarstellung ?? undefined,
     einheiten: e.einheiten ?? undefined,
     koordinatenformat: e.koordinatenformat ?? undefined,
+    pzc_liste: e.pzc_liste ?? undefined,
   };
 }
 
