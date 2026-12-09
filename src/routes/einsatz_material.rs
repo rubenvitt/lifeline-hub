@@ -1055,11 +1055,18 @@ pub async fn weitergeben(
             body.einheit_id,
         )
         .await?;
-        let raum = ort::ort_text_tx(conn, einsatz_id, Some(MaterialOrt::Bereitstellungsraum(br_id)))
-            .await?;
-        let einheit =
-            ort::ort_text_tx(conn, einsatz_id, Some(MaterialOrt::Einheit(body.einheit_id)))
-                .await?;
+        let raum = ort::ort_text_tx(
+            conn,
+            einsatz_id,
+            Some(MaterialOrt::Bereitstellungsraum(br_id)),
+        )
+        .await?;
+        let einheit = ort::ort_text_tx(
+            conn,
+            einsatz_id,
+            Some(MaterialOrt::Einheit(body.einheit_id)),
+        )
+        .await?;
         let text = match w.im_raum {
             Some(_) => crate::material::etb_text_aufgeteilt(
                 &w.bei_einheit.bezeichnung,
@@ -1092,7 +1099,11 @@ pub async fn weitergeben(
         einsatz_id,
         MaterialOrt::Bereitstellungsraum(ergebnis.br_id),
     );
-    sse_ort(&state, einsatz_id, MaterialOrt::Einheit(ergebnis.einheit_id));
+    sse_ort(
+        &state,
+        einsatz_id,
+        MaterialOrt::Einheit(ergebnis.einheit_id),
+    );
     zeilen.push(ergebnis.bei_einheit);
     Ok((StatusCode::CREATED, Json(zeilen)))
 }

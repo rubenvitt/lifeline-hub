@@ -42,11 +42,10 @@ export interface WeitergabeZiel {
  */
 export function weitergabeZiele(br: Pick<BrDetail, 'einheiten'>): WeitergabeZiel[] {
   return br.einheiten
-    .map(
-      (e): WeitergabeZiel =>
-        e.abruf
-          ? { id: e.id, name: e.name, zustand: 'abgerufen', seit: e.abruf.seit_at }
-          : { id: e.id, name: e.name, zustand: 'eingetroffen', seit: e.seit_at ?? null },
+    .map((e): WeitergabeZiel =>
+      e.abruf
+        ? { id: e.id, name: e.name, zustand: 'abgerufen', seit: e.abruf.seit_at }
+        : { id: e.id, name: e.name, zustand: 'eingetroffen', seit: e.seit_at ?? null },
     )
     .sort((a, b) => {
       if (a.zustand !== b.zustand) return a.zustand === 'eingetroffen' ? -1 : 1;
