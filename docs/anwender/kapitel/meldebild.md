@@ -9,9 +9,12 @@ quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/taf
 
 Die Seite **Kräfte** zeigt auf einen Blick, was an Kräften im Einsatz ist. Oben stehen die Stärke
 und sechs Fragen der Führung mit ihrer Zahl, darunter die Tafel: je Einsatzabschnitt eine Spalte,
-je Einheit eine Karte mit Lage, Auftrag, Hinweisen, Fahrzeugen und Besatzung. Was zu einer Einheit
-gehört, steht in ihrem Seitenblick. Die Seite dient dem Lagevortrag und der Frage, wo etwas fehlt.
-Gedruckt zeigt sie den ganzen Kräftebaum.
+je Einheit eine Karte mit Lage, Auftrag, Hinweisen, Fahrzeugen und Besatzung. Im Kopf wechselt die
+Seite zwischen den Ansichten „Tafel“, „Personen“ (alle Kräfte als Liste, Kapitel
+[Personal](personal.md)) und „Verlauf“. Ein Klick auf eine Einheit öffnet ihren Arbeitsplatz
+(Kapitel [Einheiten](einheiten.md)); einen kurzen Blick auf sie gibt der Seitenblick am rechten
+Rand. Die Seite dient dem Lagevortrag und der Frage, wo etwas fehlt. Gedruckt zeigt sie die ganze
+Gliederung mit Fahrzeugen, Besatzung und Material.
 
 Die **Kräfte-Zeitachse** hält je Einheit und Person fest, wann sie alarmiert wurde, eingetroffen
 ist, abgelöst oder entlassen wurde. Aus ihr rechnet die App Einsatzdauer und Ruhezeit.
@@ -47,11 +50,6 @@ setzen Status, tragen nach und streichen.
    aber nur, wenn darin etwas steht: Einheiten ohne Abschnitt, „Nicht übernommen“, „Nicht
    eingeteilt“ (Fahrzeuge, Personal und Material ohne Einheit) und „Erwartet“. Bei vielen
    Abschnitten rollt die Tafel quer, die Spaltenköpfe bleiben beim Rollen stehen.
-
-   In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
-   [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)) rastet die Tafel spaltenweise ein,
-   etwa zweieinhalb Spalten stehen im Bild. Darunter steht je Spalte ein Strich; blau sind die
-   Spalten im Bild. Ein Tipp auf einen Strich holt seine Spalte nach links.
 
    ![Seite „Kräfte“ mit Stärke im Kopf, den sechs Fragen und der Tafel mit je einer Spalte pro Einsatzabschnitt](../bilder/meldebild/meldebild.png)
 
@@ -91,14 +89,29 @@ Zeiger die Tafel verlässt, steht alles da.
 2. Eine andere Frage anklicken, um zu wechseln, oder dieselbe noch einmal, um die Wahl
    aufzuheben.
 
-In der Bediendichte „Komfortabel“ oder „Handschuh“ stehen nur „Wer ist frei“ und „Ohne
-Rückmeldung“ als eigene Felder. Das dritte Feld „Weitere Fragen“ nennt die übrigen vier mit ihrer
-Zahl und öffnet sie zur Wahl; eine gewählte steht darin zuerst und unterstrichen.
-
 Die gewählte Frage steht in der Adresse der Seite; ein Lesezeichen oder ein Sprung aus einem Eingang,
 etwa „Rückmeldung überfällig“, öffnet die Tafel mit dieser Frage. Beim Wechsel zu „Personen“ oder „Verlauf“
 bleibt sie gewählt; in der Ansicht „Personen“ filtert sie die Liste, statt hervorzuheben (Kapitel
 [Personal](personal.md)).
+
+### Die Tafel am Tablet bedienen
+
+In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)):
+
+1. Die Tafel mit dem Finger quer rollen. Sie rastet spaltenweise ein, etwa zweieinhalb Spalten
+   stehen im Bild.
+2. Unter der Tafel steht je Spalte ein Strich; blau sind die Spalten im Bild. Ein Tipp auf einen
+   Strich holt seine Spalte nach links.
+
+   ![Tafel in der Bediendichte „Handschuh“: Fragezeile mit „Wer ist frei“, „Ohne Rückmeldung“ und „Weitere Fragen“, darunter die eingerasteten Spalten und unter der Tafel je Spalte ein Strich](../bilder/meldebild/meldebild-tablet.png)
+
+3. In der Fragezeile stehen nur „Wer ist frei“ und „Ohne Rückmeldung“ als eigene Felder. Das
+   dritte Feld „Weitere Fragen“ nennt die übrigen vier mit ihrer Zahl und öffnet sie zur Wahl;
+   eine gewählte steht darin zuerst und unterstrichen.
+4. Umgegliedert wird hier nur über die Menüs: am Namen einer Person „In Einheit …“, an der Karte
+   „⋮“ › „Abschnitt“ oder „Unterstellen unter …“ (siehe „Kräfte auf der Tafel umgliedern“).
+5. „In Lagebericht übernehmen“ und „Drucken / als PDF“ stehen im Menü „⋮“ im Kopf der Seite.
 
 ### Kräfte auf der Tafel umgliedern
 
@@ -169,8 +182,8 @@ oder unterwegs, fehlt „Erwartet“.
 
 ### Die Personen ansehen
 
-1. In der Werkzeugzeile „Personen“ wählen: die Liste aller Kräfte im Einsatz, gruppiert nach
-   Einheit (Kapitel [Personal](personal.md)). Ohne Freigabe des Moduls Personal ist die Wahl
+1. Im Kopf „Personen“ wählen: die Liste aller Kräfte im Einsatz, gruppiert nach Einheit (Kapitel
+   [Personal](personal.md)). „Tafel“ führt zurück. Ohne Freigabe des Moduls Personal ist die Wahl
    gesperrt und nennt den Grund.
 
 ### Den Kräfteverlauf ansehen
@@ -283,9 +296,9 @@ Für Einsatzverwaltung und Führungspersonal:
    „Material“ mit Posten und Ausfall, Untereinheiten. Darunter folgen
    „Entlassen“ mit den entlassenen Personen und Fahrzeugen und „Aus dem Einsatz genommen“ mit dem
    herausgenommenen Material, jeder Eintrag mit Datum-Zeit-Gruppe.
-2. Für Papier „Drucken / als PDF“ wählen, an derselben Stelle. Gedruckt wird der ganze Kräftebaum
+2. Für Papier „Drucken / als PDF“ wählen, an derselben Stelle. Gedruckt wird die ganze Gliederung
    mit Fahrzeugen, Besatzung, Personal und Material, je Einheit mit Status, Seit, Rückmeldung,
-   Auftrag, Stärke, Abschnitt und Einsatzdauer. Der Kopf heißt „Kräfteübersicht“ und nennt Stand,
+   Auftrag, Stärke, Abschnitt und Einsatzdauer. Der Kopf heißt „Kräfte“ und nennt Stand und
    Umfang. In der Spalte „Status“ steht bei einer hervorgehobenen Einheit
    der Grund als rotes Etikett, etwa „1 Ausfall“, „1 Ausfall Material“ oder „keine
    Rückmeldung“

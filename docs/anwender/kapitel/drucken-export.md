@@ -38,7 +38,7 @@ Gedruckt werden können unter anderem:
 - das Blatt einer Person, als Druckansicht ([Betroffene und Sichtung](betroffene.md)),
 - die Anmeldeliste für die Leitstelle, aus der Ansicht „Anmeldung“ der Betroffenen,
 - Einsatzbefehle und Lageberichte,
-- Kräfteübersicht, Funkplan, Kommunikationsplan und das Organigramm der Einsatzabschnitte,
+- die Kräfte, Funkplan, Kommunikationsplan und das Organigramm der Einsatzabschnitte,
 - der Ausschnitt der Lagekarte als Lageplan ([Lagekarte, Zeichnen und Messen](lagekarte.md)),
 - die Bewertung eines Gefahrengebiets mit ihren Erläuterungen ([Gefahren](gefahren.md)),
 - der Einsatzbericht („Einsatzbericht – Druckansicht“ in den Einsatzdaten),
@@ -48,7 +48,7 @@ Gedruckt werden können unter anderem:
 - die Hilfe.
 
 Keinen eigenen Druck haben Einheiten und Fahrzeuge: Sie stehen samt Besatzung im Druck der
-[Kräfteübersicht](meldebild.md). Meldungen stehen im Einsatztagebuch und kommen mit
+Seite „Kräfte“ (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)). Meldungen stehen im Einsatztagebuch und kommen mit
 dessen Druck aufs Papier. Die Liste der Lageberichte druckt sich nicht; jeder Lagebericht druckt
 sich auf seiner eigenen Seite.
 
@@ -122,10 +122,11 @@ Für die Einsatzverwaltung:
 
 1. Den Einsatzbefehl, Lagebericht oder den Plan öffnen.
 2. Im Kopf der Seite „Drucken / als PDF“ wählen; auf schmalen Bildschirmen und in der Bediendichte „Komfortabel“ oder „Handschuh“ steht der Punkt unter „Weitere“.
-   Das gilt auch für Kräfteübersicht, Funkplan, Kommunikationsplan und Organigramm.
+   Das gilt auch für die Seite „Kräfte“, Funkplan, Kommunikationsplan und Organigramm.
 3. Im Druckdialog des Browsers drucken oder als PDF speichern.
 
-Kräfteübersicht, Funkplan und Organigramm klappen zum Drucken alle Zweige auf.
+Die Tafel der Seite „Kräfte“ druckt immer die ganze Gliederung; Funkplan und Organigramm klappen zum
+Drucken alle Zweige auf.
 
 ### Den Lageplan drucken
 

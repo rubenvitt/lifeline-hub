@@ -50,7 +50,7 @@ entlassen dürfen Einsatzverwaltung und Führungspersonal.
    zugesagt oder unterwegs ist und ihre Zusage Rufnamen nennt: je Rufname eine Zeile mit Art,
    Stufe, erwartetem Eintreffen und Ziel, getrennt von den disponierten Fahrzeugen. Ein Klick auf
    den Rufnamen öffnet die Nachforderung; „Eintreffen buchen“ bucht das Eintreffen (Kapitel
-   [Kräfteübersicht](meldebild.md), „Erwartete Kräfte sehen und ihr Eintreffen buchen“). Was dort
+   [Kräfte und Kräfte-Zeitachse](meldebild.md), „Erwartete Kräfte sehen und ihr Eintreffen buchen“). Was dort
    steht, zählt nicht in Liste, Filter oder Stärke.
 
 ### Fahrzeuge aus dem Stamm disponieren
@@ -160,7 +160,7 @@ dieses Recht steht er ohne Rahmen da.
 Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Liste beim Fahrzeug „Details“ aufklappen; bei einem Fahrzeug ohne Besatzung genügt ein
-   Klick auf „Besatzung nicht erfasst“. Aus dem Seitenblick der Kräfteübersicht führt „Besatzung
+   Klick auf „Besatzung nicht erfasst“. Aus dem Seitenblick der Seite „Kräfte“ führt „Besatzung
    erfassen ›“ an dieselbe Stelle.
 2. Unter „Kraft zur Besatzung …“ eine Person wählen. Sie steht sofort in der Besatzung. Gibt es
    die Person im Einsatz noch nicht, ihren Namen tippen und „„‹Name›“ als Person anlegen“ wählen:
@@ -326,7 +326,7 @@ Fahrzeug inzwischen einer Einheit an oder ist es entlassen, entsteht nichts. Der
 
 Die Kräfte-Zeitachse der neuen Einheit bleibt zunächst leer, auch wenn das Fahrzeug schon einen
 Status hat: ein Eintrag entsteht erst beim nächsten Statuswechsel mit Zeitachsen-Marke oder als
-Nachtrag von Hand (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)). In der Kräfteübersicht steht die
+Nachtrag von Hand (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)). Auf der Tafel der Seite „Kräfte“ steht die
 Einheit sofort, mit dem Fahrzeug und der Stärke ihrer Besatzung.
 
 ### Personal der Einheit übernehmen
@@ -340,7 +340,7 @@ Personen zu und gilt ganz oder gar nicht.
 ### Beladung
 
 Die Beladung ist das Material, dessen Ort das Fahrzeug ist (Kapitel [Material](material.md)). Sie
-steht in der Kräfteübersicht unter dem Fahrzeug nach der Besatzung, und ein ausgefallener Posten darin tönt
+steht im Seitenblick der Seite „Kräfte“ unter dem Fahrzeug nach der Besatzung, und ein ausgefallener Posten darin tönt
 die Einheit des Fahrzeugs. Ein Posten von einem anderen Ort wird ohne Rückfrage umgehängt; das
 Einsatztagebuch nennt den alten und den neuen Ort. Ohne Freigabe des Moduls Material steht der
 Block „Beladung“ mit „Modul Material gesperrt“ statt der Posten, und „Material zuordnen …“ und
@@ -381,7 +381,7 @@ die Eingabe offen. Der FMS-Status fragt nicht nach.
 
 ### Status der Einheit und Zeitachse
 
-Aus dem Status ihrer Fahrzeuge leitet sich der Status der Einheit in der Kräfteübersicht ab. Trägt ein
+Aus dem Status ihrer Fahrzeuge leitet sich der Status der Einheit auf der Seite „Kräfte“ ab. Trägt ein
 Statuswert unter „Fahrzeug-Status“ ein „Zeitachsen-Ereignis“, schreibt der Wechsel auch die
 Kräfte-Zeitachse der Einheit, sofern das Fahrzeug zu einer Einheit gehört (Kapitel
 [Kräfte und Kräfte-Zeitachse](meldebild.md)). Die mitgelieferten Fahrzeug-Status tragen
@@ -393,9 +393,9 @@ selbst (Kapitel [Stammdaten](stammdaten.md)).
 Entlassen ist der Normalweg: Das Fahrzeug verlässt seine Einheit, die Führungsstelle und einen
 Bereitstellungsraum; seine Besatzung bleibt als Personal im Einsatz, nur ohne Fahrzeug. Seine
 Beladung bleibt im Einsatz zurück, ohne Ort; das Einsatztagebuch nennt, wie viele Posten. Aufträge
-nennen es weiter als Empfänger. In Stärke, Kennzahlen der Kräfteübersicht, Lagemonitor, Lagekarte und Auswahllisten
-zählt es nicht mehr; der Block „Entlassen“ unter der Liste führt es weiter, ebenso die Kräfteübersicht
-und ihre Übernahme in einen Lagebericht.
+nennen es weiter als Empfänger. In Stärke, Fragen der Seite „Kräfte“, Lagemonitor, Lagekarte und Auswahllisten
+zählt es nicht mehr; der Block „Entlassen“ unter der Liste führt es weiter, ebenso der Block „Entlassen“
+unter der Tafel und die Übernahme der Kräfte in einen Lagebericht.
 
 „Rückgängig“ direkt nach dem Entlassen nimmt es zurück, als wäre nichts geschehen: derselbe Status
 seit derselben Zeit, dieselbe Einheit, Besatzung, Führungsstelle und Beladung, ein Wiedereintritt in

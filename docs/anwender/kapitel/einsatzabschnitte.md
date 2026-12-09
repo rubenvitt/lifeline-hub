@@ -253,7 +253,7 @@ Rufname der eigenen Führungsstelle, sobald sie in den Einsatzdaten erfasst sind
 Einsatzleiter mit „seit“, wie er in „Einsatzdaten“ festgelegt ist (siehe
 [Einsatzdaten und Führungsstelle](einsatzdaten.md)). Ist keiner festgelegt, steht dort „Leitung
 nicht erfasst“; die Rolle Einsatzverwaltung im „Zugriff“ macht niemanden zum Einsatzleiter. An der
-Wurzel steht keine Stärke; die Gesamtstärke zeigt die Kräfteübersicht. Abschnitte und Einheiten
+Wurzel steht keine Stärke; die Gesamtstärke zeigt die Seite „Kräfte“. Abschnitte und Einheiten
 zählen wie in der Gliederung: Eine Untereinheit, die selbst in einem anderen Abschnitt steht, hängt
 dort mit „aus“ und dem Namen ihrer Einheit, und diese zählt sie nicht mehr mit.
 

@@ -595,7 +595,7 @@ Ein Treffer braucht für jedes getippte Wort einen Wortanfang oder, ab drei Zeic
 eines Wortes; „rtw“ findet also Fahrzeuge vom Typ RTW, aber nicht die Lagekarte. Umlaute und ihre
 Umschrift gelten gleich („kraefte“ findet „Kräfte“). Module sind auch unter gängigen Abkürzungen
 und früheren Namen zu finden, etwa „BHP“ für die Unfallhilfsstellen, „Tagebuch“ für das ETB und
-„Meldebild“ für die Kräfteübersicht.
+„Kräfteübersicht“ und „Meldebild“ für die Seite „Kräfte“.
 
 Die Schnellaktionen stehen nach eigener Nutzung geordnet: was eine Person am häufigsten
 ausführt, steht oben, bei Gleichstand gilt die feste Folge (Person, ETB-Eintrag, Meldung,

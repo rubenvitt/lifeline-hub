@@ -13,12 +13,12 @@ Einsatzabschnitt zuordnen. Ihre Ist-Stärke ergibt sich aus dem zugeordneten Per
 Soll-Stärke trägt die Führung ein.
 
 Die Gliederung aller Einheiten steht auf der Tafel der Seite „Kräfte“ (Kapitel
-[Kräfteübersicht](meldebild.md)); dort steht auch „Einheit bilden“, und der Eintrag „Einheiten“
+[Kräfte und Kräfte-Zeitachse](meldebild.md)); dort steht auch „Einheit bilden“, und der Eintrag „Einheiten“
 der Navigation führt dorthin. Jede Einheit hat einen **Arbeitsplatz**: links die Gliederung aller
 Einheiten nach Abschnitten, in der Mitte die Einheit, rechts die Personen des Einsatzes. Die Mitte
 zeigt oben „Abschnitt“, „Unterstellt“, „Stärke Ist / Soll“ und „Dienst“, darunter die Reiter
 „Besatzung“, „Angaben“, „Material“ und „Zeitachse“ und unten „Untereinheit bilden“, „Ablösen“,
-„Auflösen“ und „Zur Tafel“. „Besatzung“ zeigt im Paneel „Fahrzeuge und Besatzung“ je Fahrzeug,
+„Entlassen“, „Auflösen“ und „Zur Tafel“. „Besatzung“ zeigt im Paneel „Fahrzeuge und Besatzung“ je Fahrzeug,
 wer darauf sitzt, und darunter, wer ohne Fahrzeug zur Einheit gehört. „Angaben“ trägt die Paneele
 „Kopfdaten“, „Aufträge“, „Funk“, „Telefon und weitere Verbindungen“ und „Taktisches Zeichen“, für
 die Einsatzverwaltung „Gerät“ mit „Gerät koppeln“ für das Handy der Einheit (siehe [Einheit am
@@ -33,7 +33,7 @@ zuordnen dürfen Einsatzverwaltung und Führungspersonal.
 
 1. Unter „Kräfte & Mittel“ „Kräfte“ öffnen (oder „Einheiten“, das zur selben Tafel führt) und auf
    der Tafel den Namen der Einheit wählen. Der Seitenblick der Einheit öffnet sich über „Ansehen“
-   im Menü „⋮“ ihrer Karte (Kapitel [Kräfteübersicht](meldebild.md)).
+   im Menü „⋮“ ihrer Karte (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 2. Links in der „Gliederung“ stehen alle Einheiten nach Abschnitten, je Abschnitt mit seiner
    Stärke; unterstellte Einheiten stehen eingerückt unter ihrer Über-Einheit, die geöffnete ist
    hervorgehoben. Einen anderen Namen wählen, um zu dessen Arbeitsplatz zu wechseln. Darunter
@@ -50,11 +50,18 @@ zuordnen dürfen Einsatzverwaltung und Führungspersonal.
    „Nicht frei“ mit den Personen anderer Einheiten.
 6. „Zur Tafel“ unten führt zurück auf die Seite „Kräfte“, ebenso „Kräfte“ im Pfad über dem Titel.
 
-In der Bediendichte „Komfortabel“ oder „Handschuh“ steht nur die Einheit im Bild. „Gliederung“
-und „Personen · n frei“ über der Einheit öffnen die beiden Spalten als Blatt von links und von
-rechts. Die Wahl einer Einheit in der Gliederung wechselt zu ihr und schließt das Blatt. Das Blatt
-„Personen“ bleibt nach „→ Einheit“ offen und nennt oben, wer zuletzt zugeordnet wurde, etwa
-„Zugeordnet: Svenja Vorlage → Trupp Logistik“.
+### Den Arbeitsplatz am Tablet bedienen
+
+In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)) steht nur die Einheit im Bild:
+
+1. „Gliederung“ über der Einheit wählen: die Gliederung öffnet sich als Blatt von links. Eine
+   Einheit darin wählen; der Arbeitsplatz wechselt zu ihr, und das Blatt schließt sich.
+2. „Personen · n frei“ über der Einheit wählen: die Personen öffnen sich als Blatt von rechts.
+3. An einer Person „→ ‹Einheit›“ wählen. Das Blatt bleibt offen und nennt oben, wer zuletzt
+   zugeordnet wurde, etwa „Zugeordnet: Svenja Vorlage → Trupp Logistik“.
+
+   ![Arbeitsplatz in der Bediendichte „Handschuh“ mit offenem Blatt „Personen“ rechts, oben „Zugeordnet: … → …“, darunter die freien Personen mit „→ ‹Einheit›“](../bilder/einheiten/arbeitsplatz-tablet.png)
 
 ### Eine Einheit bilden
 
@@ -92,8 +99,8 @@ Für Einsatzverwaltung und Führungspersonal:
    ![Seite „Einheit aus Vorlage bilden“ mit Name und Abschnitt, darunter Sanitätszug und Rettungsstaffel mit ihren Fahrzeugen, der Besatzung und dem Zustand je Zeile](../bilder/einheiten/vorlage-bilden.png)
 
 5. „Einheit bilden“ wählen. Neben dem Knopf steht, was entsteht, etwa „1 Zug, 1 Staffel,
-   3 Fahrzeuge, 2 Kräfte“, mit Material der Vorlage auch „2 Material“. Die App öffnet die Kräfteübersicht mit der neuen Einheit markiert, ihre
-   Untereinheiten und Fahrzeuge aufgeklappt.
+   3 Fahrzeuge, 2 Kräfte“, mit Material der Vorlage auch „2 Material“. Die App öffnet die Seite „Kräfte“ mit dem Seitenblick der neuen
+   Einheit.
 
 ### Angaben einer Einheit ändern
 
@@ -121,8 +128,8 @@ Für Einsatzverwaltung und Führungspersonal:
    alle Zeilen entfernt heißt zurück zum Einheitstyp. Ob es gedeckt ist, zeigt im Reiter
    „Besatzung“ die Zeile „Qualifikation“ mit Ist und Soll; ein ungedecktes Soll trägt „fehlt“.
 6. Hat die Einheit kein Fahrzeug, unter „Status“ den Status wählen; „kein Status“ nimmt ihn
-   zurück. Unten erscheint kurz „Rettungsstaffel: S2 → S3 · Rückgängig“, auch in der
-   Kräfteübersicht. „Rückgängig“ stellt den Status mit seiner alten „seit“-Zeit her, auch nach
+   zurück. Unten erscheint kurz „Rettungsstaffel: S2 → S3 · Rückgängig“, auch auf der Seite
+   „Kräfte“. „Rückgängig“ stellt den Status mit seiner alten „seit“-Zeit her, auch nach
    „kein Status“; es geht nur direkt danach (höchstens zehn Minuten), nur für die Person, die
    gewechselt hat, und nicht mehr, wenn die Einheit inzwischen ein Fahrzeug führt.
 7. Im Paneel „Funk“ ebenso die „Sprechgruppen“ ändern; den Funkrufnamen trägt der Kopf. Jede
@@ -152,7 +159,7 @@ Für Einsatzverwaltung und Führungspersonal:
 
    ![Paneel „Taktisches Zeichen“ mit geöffneter Zeile „Organisation“, gewähltem Eintrag und dem Zeichen daneben](../bilder/einheiten/zeichen.png)
 
-4. „Speichern“ wählen. Das große Zeichen im Kopf, die Kräfteübersicht und die Lagekarte zeigen das
+4. „Speichern“ wählen. Das große Zeichen im Kopf, die Tafel der Seite „Kräfte“ und die Lagekarte zeigen das
    neue Zeichen.
 
 ### Personal und Fahrzeuge zuordnen
@@ -320,7 +327,7 @@ einem Ort: an einer Einheit, auf einem Fahrzeug, an einer UHS oder in einem Bere
 „Material zuordnen …“ bietet Posten ohne Ort und Posten an anderen Orten an; ein Posten von einem
 anderen Ort wird ohne Rückfrage umgehängt, und das Einsatztagebuch nennt den alten und den neuen
 Ort. Material auf einem Fahrzeug der Einheit steht nicht im Paneel „Material“, sondern als
-„Beladung“ am Fahrzeug in der Fahrzeugliste und in der [Kräfteübersicht](meldebild.md).
+„Beladung“ am Fahrzeug in der Fahrzeugliste und auf der Seite „Kräfte“ (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 Die Einheit eines Fahrzeugs lässt sich auch in der Fahrzeugliste wählen; ein Wechsel hängt das
 Fahrzeug dabei aus seiner bisherigen Einheit um. Seine Besatzung aus der bisherigen oder ohne
 Einheit kommt mit, außer dem Einheitsführer der bisherigen Einheit. Ein Fahrzeug ohne Einheit lässt sich dort auch als
@@ -331,7 +338,7 @@ eigene Einheit führen; seine Besatzung ohne Einheit kommt dann mit (Kapitel
 
 Die Ist-Stärke zählt das zugeordnete Personal nach seiner Stärke-Position (Führer, Unterführer,
 Mannschaft), die im Modul Personal gesetzt wird. Eine Person ohne Stärke-Position zählt als
-Mannschaft, hier wie in der Kräfteübersicht, an der UHS und im Einsatzbericht. Einheitsführer ist ein eigenes
+Mannschaft, hier wie auf der Seite „Kräfte“, an der UHS und im Einsatzbericht. Einheitsführer ist ein eigenes
 Merkmal: eine Person mit der Position „Führer“ ist dadurch noch nicht Einheitsführer. Je Einheit
 gibt es einen Einheitsführer, eine Person der Einheit; solange keiner gesetzt ist, steht im Kopf
 „Einheitsführer eintragen“. Die kumulierte Ist-Stärke rechnet alle unterstellten Einheiten mit ein.
@@ -344,7 +351,7 @@ einer Position gleichen eine fehlende nicht aus. Eine erfüllte Stärke trägt k
 ### Gliederung und Tafel
 
 Die Gliederung im Arbeitsplatz zeigt dieselben Einheiten in derselben Ordnung wie die Tafel der
-[Kräfteübersicht](meldebild.md): nach der Reihenfolge der Einsatzabschnitte, darin in der
+Seite „Kräfte“ (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)): nach der Reihenfolge der Einsatzabschnitte, darin in der
 Reihenfolge, in der die Einheiten gebildet wurden; unterstellte Einheiten unter ihrer
 Über-Einheit. Eine unterstellte Einheit ohne eigenen Abschnitt steht im Abschnitt ihrer
 Über-Einheit. Fahrzeuge, Personal und Material einer Einheit stehen auf der Tafel und im
@@ -357,7 +364,7 @@ bestimmte Einheit in ihren Arbeitsplatz.
 
 ### Besatzung und Freigaben
 
-Die Besatzung (wer auf welchem Fahrzeug sitzt) ist dieselbe wie in der [Kräfteübersicht](meldebild.md); sie
+Die Besatzung (wer auf welchem Fahrzeug sitzt) ist dieselbe wie auf der Tafel (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)); sie
 wird auch in den Modulen Personal und Fahrzeuge gesetzt. Das Soll der Besatzung trägt das
 Fahrzeug. Eine Person auf einem Fahrzeug einer anderen Einheit steht in ihrer Einheit unter „Ohne
 Fahrzeug“ mit „fährt auf …“.
@@ -391,8 +398,8 @@ Berechtigung“.
 ### Status und Zeitachse
 
 Der Status einer Einheit folgt ihren Fahrzeugen; ohne Fahrzeug wird er von Hand gesetzt, in der
-Kräfteübersicht oder im Reiter „Angaben“ ihres Arbeitsplatzes. Der Reiter „Zeitachse“ zeigt Einsatzdauer und Ereignisse der Einheit (Kapitel [Kräfteübersicht
-und Kräfte-Zeitachse](meldebild.md)).
+Seitenblick der Seite „Kräfte“ oder im Reiter „Angaben“ ihres Arbeitsplatzes. Der Reiter „Zeitachse“ zeigt Einsatzdauer und Ereignisse der Einheit (Kapitel
+[Kräfte und Kräfte-Zeitachse](meldebild.md)).
 
 Wechselt der Status einer Einheit ohne Fahrzeug von Hand aus gebunden oder nicht verfügbar in
 verfügbar, bekommen Einsatzleitung und S3 den Hinweis „Wieder verfügbar“ mit der Einheit, wie bei
@@ -517,7 +524,7 @@ mit mehr als 20 Einheiten lässt sich nicht bilden.
 
 Ohne Freigabe des Moduls Fahrzeuge, Personal oder Material fehlen dessen Zeilen; über dem Baum
 steht „Fahrzeuge gesperrt“, „Personal gesperrt“ bzw. „Material gesperrt“, und gebildet werden nur
-die Einheiten mit dem, was freigegeben ist. Ohne Freigabe der Kräfteübersicht öffnet die App nach dem Bilden die Seite der neuen
+die Einheiten mit dem, was freigegeben ist. Ohne Freigabe der Seite „Kräfte“ öffnet die App nach dem Bilden den Arbeitsplatz der neuen
 Einheit. Ins Einsatztagebuch schreibt die App einen Eintrag für die ganze Bildung, mit Untereinheiten,
 Fahrzeugen, Kräften, Material und wer woher umgehängt wurde.
 
@@ -541,7 +548,7 @@ Ein Rettungshundeteam ist in der App eine Einheit mit Personal, kein eigener Dat
 Hund. Der Hundeführer ist Personal; seine Qualifikation nennt die Sparte („Rettungshundeführer
 Fläche“, „Rettungshundeführer Trümmer“ …). Die Qualifikationen pflegt die Organisation im
 Personalstamm, die Kette auf „Rettungshundeführer“ unter „Stammdaten“ (Kapitel
-[Stammdaten](stammdaten.md)). In der Kräfteübersicht steht beim Hundeführer diese Qualifikation,
+[Stammdaten](stammdaten.md)). Auf der Seite „Kräfte“ steht beim Hundeführer diese Qualifikation,
 solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
 
 - **Zählen:** Hunde zählen nicht in die Stärke; sie zählt nur das Personal. Wie viele Teams im
@@ -551,7 +558,7 @@ solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
   und Soll, ein ungedecktes Soll mit „fehlt“, ebenso ein Block im Schichtplan, der das
   Qualifikationssoll übernimmt (Kapitel [Ablösung](abloesung.md)).
 - **Zeichen:** Die Fachaufgabe „Rettungshunde“ zeichnet das Zeichen der biologischen Ortung,
-  im Kopf der Einheit, in der Kräfteübersicht und auf der Lagekarte. Die Größe „Trupp“ zeichnet
+  im Kopf der Einheit, auf der Tafel und auf der Lagekarte. Die Größe „Trupp“ zeichnet
   die App nur, wenn der Typ genau „Trupp“ heißt; ein Typ „Rettungshundetrupp“ zeichnete keine
   Größe. Die Sparte steht nicht im Zeichen.
 - **Such- und Ruhephasen:** Die kurzen Suchgänge und Pausen eines Hundes sind keine
@@ -561,8 +568,8 @@ solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
 - **Status:** Ein Trupp ohne Fahrzeug nimmt seinen Status aus dem Katalog „Fahrzeug-Status“.
   „Suche“ und „Pause“ bringt eine neue Organisation dort nicht mit; die Verwaltung legt sie unter
   „Stammdaten“ an (Kapitel [Stammdaten](stammdaten.md)). Mit der Kategorie „gebunden“ zählt das
-  Team währenddessen als gebunden; mit „nicht verfügbar“ zählte jede Pause in der
-  Kräfteübersicht als Ausfall. „S6 · Nicht einsatzbereit“ ist „nicht verfügbar“: der Trupp zählt
+  Team währenddessen als gebunden; mit „nicht verfügbar“ zählte jede Pause auf der
+  Seite „Kräfte“ als Ausfall. „S6 · Nicht einsatzbereit“ ist „nicht verfügbar“: der Trupp zählt
   als Ausfall, und der Wechsel zurück in einen verfügbaren Status meldet „Wieder verfügbar“.
   Jeder Wechsel steht im Einsatztagebuch.
 - **Suchgebiete:** Sektoren und ihre Abdeckung führt die App nicht. Das Gebiet steht im Auftrag

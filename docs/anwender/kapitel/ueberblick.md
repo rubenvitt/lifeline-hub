@@ -42,17 +42,17 @@ sind; erfasst wird in den Modulen selbst.
    „kritisch“), den festen Auftrag, bei Aufträgen an den Abschnitt die Zahl der erledigten, die
    letzte Rückmeldung und die Einheiten nach Status („bereit“, „gebunden“, „nicht verfügbar“ mit
    Zahl und Balken) lesen. Akuter Handlungsbedarf im Abschnitt steht als rotes Etikett direkt neben dem
-   Lagezustand, gezählt wie im Druck der Kräfteübersicht: „Rückmeldung überfällig seit 47 min“
+   Lagezustand, gezählt wie im Druck der Seite „Kräfte“: „Rückmeldung überfällig seit 47 min“
    (bei mehreren Einheiten „3 Einheiten Rückmeldung überfällig, längste seit 47 min“), „keine
    Rückmeldung“, „1 Ausfall“ (Personen und Fahrzeuge in einem Status der Kategorie „nicht verfügbar“, etwa
    „Pause“ oder „6 – Nicht einsatzbereit“) und „1 Ausfall Material“ (defekte, verbrauchte,
    aufgebrauchte oder zu desinfizierende Posten). Die Regel steht im Kapitel
    [Kräfte und Kräfte-Zeitachse](meldebild.md), „Ausfall“. Der Lagezustand bleibt dabei,
    wie die Führung ihn beurteilt hat; ein „planmäßig“ mit rotem Etikett daneben heißt: die Beurteilung ist zu prüfen.
-   Die roten Etiketten einer Zeile wählen: Die Kräfteübersicht öffnet sich mit der Sicht
-   „Aufmerksamkeit“, eingegrenzt auf den Abschnitt samt seinen Unterabschnitten; dort lässt sich
-   an der Einheit die Rückmeldung erfassen oder der Status setzen. Bei „Ohne Abschnitt“ zeigt
-   die Sicht alle Einheiten mit Hinweis. Die Zeile sonst wählen: Der Abschnitt öffnet sich.
+   Die roten Etiketten einer Zeile wählen: Die Tafel der Seite „Kräfte“ öffnet sich mit den Fragen
+   „Ohne Rückmeldung“, „Ablösung fällig“ und „Ausfall“ gewählt und rollt zur Spalte des
+   Abschnitts; dort trägt die Karte der Einheit den Ausweg, etwa „Rückmeldung erfassen“. Bei
+   „Ohne Abschnitt“ wählt sie nur die Fragen. Die Zeile sonst wählen: Der Abschnitt öffnet sich.
 7. Daneben im Paneel „Entscheidungen der letzten Stunde“ „ETB ›“ wählen: Das Einsatztagebuch
    zeigt alle Entscheidungen. Jedes Paneel führt so über den Verweis oben rechts in sein Modul.
 
@@ -100,7 +100,7 @@ Für die Einsatzverwaltung und das Führungspersonal:
   verschwindet ein Eintrag erst, wenn der Grund weg ist. Dieselbe Zeile steht im Lagebild und
   auf dem Lagemonitor. Die Zahlen sind dieselben wie in den Modulen: Sofortmeldungen,
   Bestätigungen, Aufträge, Erinnerungen und Nachforderungen aus deren Zählung, Rückmeldung,
-  Ausfall, „zu lang“ und „Ruhe zu kurz“ wie in der Kräfteübersicht, Vermisste wie bei den
+  Ausfall, „zu lang“ und „Ruhe zu kurz“ wie auf der Seite „Kräfte“, Vermisste wie bei den
   Betroffenen. Überfällig ist auch eine Einheit ohne jede Rückmeldung, sobald die Rückmeldefrist ab
   ihrem Eintreffen abgelaufen ist. Einheiten mit Ausfall, „zu lang“ und „Ruhe zu kurz“ stehen in der
   Reihenfolge der Einheitenliste; „zu lang“ und „Ruhe zu kurz“ nennen keine aufgelöste Einheit und
