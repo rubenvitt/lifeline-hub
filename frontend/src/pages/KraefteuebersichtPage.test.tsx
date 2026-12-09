@@ -499,6 +499,15 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
     expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/kraefteuebersicht?ansicht=personen');
   });
 
+  it('die gewählte Frage geht mit in die Ansicht Personen und filtert dort (LLH-2547)', async () => {
+    setupMitSprung('?frage=frei');
+    const ansicht = await screen.findByRole('radiogroup', { name: 'Ansicht' });
+    fireEvent.click(within(ansicht).getByRole('radio', { name: 'Personen' }));
+    expect(navigiere).toHaveBeenCalledWith(
+      '/einsaetze/1/kraefteuebersicht?ansicht=personen&frage=frei',
+    );
+  });
+
   it('„Einheit bilden“ ist die eine Primäraktion und öffnet den Dialog hier (LLH-2542)', async () => {
     setup();
     const kopf = await waitFor(() => {

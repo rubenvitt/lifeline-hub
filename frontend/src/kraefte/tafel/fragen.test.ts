@@ -5,7 +5,13 @@ import type { ErwarteteZeile } from '../erwartet';
 import type { Hinweis } from '../meldebild/hinweise';
 import { testZeile } from '../meldebild/testZeile';
 import type { RasterZeile, RueckmeldungAnzeige } from '../meldebildRaster';
-import { aktiveTreffer, werteFragen, type FragenEingabe, type PersonQuelle } from './fragen';
+import {
+  aktiveTreffer,
+  personenTreffer,
+  werteFragen,
+  type FragenEingabe,
+  type PersonQuelle,
+} from './fragen';
 
 const status = (kategorie: string) => ({ kategorie }) as unknown as EinheitStatus;
 
@@ -174,5 +180,65 @@ describe('aktiveTreffer', () => {
     const t = aktiveTreffer(w, new Set(['frei', 'abloesung'] as const));
     expect([...(t?.einheitIds ?? [])].sort()).toEqual([1, 2]);
     expect([...(t?.personalIds ?? [])]).toEqual([11]);
+  });
+});
+
+describe('personenTreffer (LLH-2547)', () => {
+  const kraefte: PersonQuelle[] = [
+    ...personal,
+    { id: 20, einheit_id: 2 },
+    { id: 30, einheit_id: 3 },
+    { id: 31, einheit_id: 3 },
+  ];
+
+  it('ist null ohne aktive Frage', () => {
+    expect(personenTreffer(werteFragen(eingabe()), new Set(), kraefte)).toBeNull();
+  });
+
+  it('„Wer ist frei“: freie Einheiten mit ihren Kräften und verfügbare Kräfte ohne Einheit', () => {
+    const w = werteFragen(eingabe({ personal: { zustand: 'daten', liste: kraefte } }));
+    expect([...(personenTreffer(w, new Set(['frei'] as const), kraefte) ?? [])].sort()).toEqual([
+      10, 11,
+    ]);
+  });
+
+  it('nach Einheiten gezählte Fragen treffen alle Kräfte der Einheit', () => {
+    const w = werteFragen(
+      eingabe({
+        rueckmeldung: { zustand: 'daten', jeZeile: new Map([['eh-2', rm('keine')]]) },
+        hinweise: new Map([['eh-3', [hinweis('ruhe_zu_kurz', 'Ruhe zu kurz')]]]),
+      }),
+    );
+    expect([...(personenTreffer(w, new Set(['rueckmeldung'] as const), kraefte) ?? [])]).toEqual([
+      20,
+    ]);
+    expect(
+      [...(personenTreffer(w, new Set(['abloesung'] as const), kraefte) ?? [])].sort(),
+    ).toEqual([30, 31]);
+  });
+
+  it('„Ausfall“ trifft nur die ausgefallene Person, nicht die Besatzung eines Fahrzeugs', () => {
+    const w = werteFragen(
+      eingabe({
+        hinweise: new Map([
+          ['eh-2', [hinweis('ausfall_fahrzeug', 'KTW 85-2 nicht einsatzbereit')]],
+          ['eh-3', [hinweis('ausfall_person', 'Beispiel M. ausgefallen', 'ep-31')]],
+        ]),
+      }),
+    );
+    expect(w.ausfall.einheitIds.size).toBe(2);
+    expect([...(personenTreffer(w, new Set(['ausfall'] as const), kraefte) ?? [])]).toEqual([31]);
+  });
+
+  it('„Erwartet“ nennt Nachforderungen und trifft keine Person', () => {
+    const w = werteFragen(
+      eingabe({ erwartet: { zustand: 'daten', zeilen: [erwartet(4, 2, 'RTW', null)] } }),
+    );
+    expect(personenTreffer(w, new Set(['erwartet'] as const), kraefte)?.size).toBe(0);
+  });
+
+  it('ohne lesbare Quelle trifft die Frage niemanden statt alle', () => {
+    const w = werteFragen(eingabe({ rueckmeldung: { zustand: 'fehler', jeZeile: new Map() } }));
+    expect(personenTreffer(w, new Set(['rueckmeldung'] as const), kraefte)?.size).toBe(0);
   });
 });

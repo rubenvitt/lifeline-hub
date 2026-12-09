@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { useFrageAdresse } from './useFrageAdresse';
+import { frageZiel, useFrageAdresse } from './useFrageAdresse';
 
 function mitAdresse(url: string) {
   return ({ children }: { children: ReactNode }) => (
@@ -10,10 +10,10 @@ function mitAdresse(url: string) {
   );
 }
 
-function lauf(url: string) {
+function lauf(url: string, behalte?: readonly string[]) {
   return renderHook(
     () => {
-      const [aktiv, setze] = useFrageAdresse();
+      const [aktiv, setze] = useFrageAdresse(behalte ? { behalte } : {});
       const ort = useLocation();
       return { aktiv, setze, suche: ort.search };
     },
@@ -43,5 +43,21 @@ describe('useFrageAdresse (LLH-2540)', () => {
     expect(result.current.suche).toBe('?ansicht=verlauf&frage=ausfall');
     act(() => result.current.setze(null));
     expect(result.current.suche).toBe('?ansicht=verlauf');
+  });
+
+  it('behält auf Wunsch einen Parameter, den die Seite selbst nutzt (LLH-2547: Suche der Liste)', () => {
+    const { result } = lauf('/k?ansicht=personen&q=M%C3%BCller&sicht=frei', ['q']);
+    act(() => result.current.setze('rueckmeldung'));
+    expect(result.current.suche).toBe('?ansicht=personen&q=M%C3%BCller&frage=rueckmeldung');
+  });
+});
+
+describe('frageZiel (LLH-2547)', () => {
+  it('gibt eine Frage als frage, alte Sammelsicht als hinweise, sonst nichts weiter', () => {
+    expect(frageZiel(new Set(['frei'] as const))).toEqual({ frage: 'frei' });
+    expect(frageZiel(new Set(['rueckmeldung', 'abloesung', 'ausfall'] as const))).toEqual({
+      hinweise: true,
+    });
+    expect(frageZiel(new Set())).toEqual({});
   });
 });

@@ -304,7 +304,7 @@ export function ueberblickPfad(einsatzId: number): string {
  * `kraefteuebersicht` bleibt, damit bestehende Deeplinks tragen. `einheit` ist ein AUFTRAG
  * (apply-then-clean, LLH-1049): der Seitenblick der Einheit öffnet sich. `frage` ist ZUSTAND der
  * Seite (`useFrageAdresse`): die gewählte Frage der Fragezeile hebt ihre Treffer auf der Tafel
- * hervor. `hinweise` wählt die drei Fragen nach Hinweisen zusammen (Ohne Rückmeldung, Ablösung
+ * hervor (in der Ansicht „Personen“ filtert sie, {@link personalPfad}). `hinweise` wählt die drei Fragen nach Hinweisen zusammen (Ohne Rückmeldung, Ablösung
  * fällig, Ausfall; in der Adresse wie früher `sicht=aufmerksamkeit`). `abschnitt` ist ein AUFTRAG
  * (LLH-2430; in der Adresse `filter_abschnitt`, weil `abschnitt` ein Deeplink-Ziel ist): die Tafel
  * rollt zur Spalte des Abschnitts.
@@ -1111,13 +1111,25 @@ export function parseSchaedenDruckAuswahl(params: URLSearchParams): SchaedenDruc
 /**
  * Personenliste: die Ansicht „Personen“ der Kräfte (LLH-2543, bis dahin die Seite `personal`).
  * `?personal=<id>` ist die ZEILENMARKE (hebt die Zeile hervor, LLH-1060 D2): Lagekarte, Schaden
- * und die Brotkrume der Personenansicht springen hierher. Die Ansicht einer Kraft öffnet
+ * und die Brotkrume der Personenansicht springen hierher. `frage` ist ZUSTAND wie auf der Tafel
+ * (`useFrageAdresse`), filtert hier aber die Liste (LLH-2547). Die Ansicht einer Kraft öffnet
  * {@link einsatzkraftPfad}. Die alte Adresse `personal` leitet hierher (`PersonalWeiterleitung`).
  */
-export function personalPfad(einsatzId: number, opts: { personal?: number } = {}): string {
+export function personalPfad(
+  einsatzId: number,
+  opts: {
+    personal?: number;
+    /** Gewählte Frage der Fragezeile (LLH-2547): filtert die Liste. */
+    frage?: FrageSchluessel;
+    /** Die drei Fragen nach Hinweisen zusammen (`sicht=aufmerksamkeit`). */
+    hinweise?: boolean;
+  } = {},
+): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
     ansicht: 'personen',
     personal: opts.personal,
+    frage: opts.frage,
+    sicht: opts.frage == null && opts.hinweise ? 'aufmerksamkeit' : undefined,
   });
 }
 

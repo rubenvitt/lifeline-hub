@@ -4,7 +4,7 @@ import { BemerkungZelle } from '../../components/BemerkungZelle';
 import { useBemerkungMitAltwert } from '../../components/useBemerkungMitAltwert';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { deeplinkStand, useQueryParamSelektion } from '../../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../../components/DeeplinkHinweis';
 import { ladeEinsatz } from '../../api/einsaetze';
@@ -28,6 +28,10 @@ import { listeEinheiten } from '../../api/einheiten';
 import { listeEinsatzFahrzeuge } from '../../api/einsatzFahrzeuge';
 import { listeAbschnitte } from '../../api/einsatzabschnitte';
 import { einsatzkraftPfad, kraefteuebersichtPfad } from '../../routing/deeplinks';
+import Fragezeile from '../tafel/Fragezeile';
+import { FRAGE_WORT, FRAGEN, personenTreffer, type FrageSchluessel } from '../tafel/fragen';
+import { frageZiel, useFrageAdresse } from '../tafel/useFrageAdresse';
+import { useKraefteLage } from '../tafel/useKraefteLage';
 import Verdichtungszeile from '../Verdichtungszeile';
 import DauerMitEinstufung from '../DauerMitEinstufung';
 import { kraftDauern, stufeEin, type Einstufung, type KraftDauern } from '../zeitachse';
@@ -63,7 +67,12 @@ import {
   useOptimistischesZeilenUpdate,
 } from '../useOptimistischesZeilenUpdate';
 import { usePersonalStatusQuittung } from '../useStatusQuittung';
-import { istKeyFreigegeben, istSprungGesperrt, modulName } from '../../einsatz/modulRegistry';
+import {
+  freigabeVon,
+  istKeyFreigegeben,
+  istSprungGesperrt,
+  modulName,
+} from '../../einsatz/modulRegistry';
 import { useModulFreigabenStand } from '../../einsatz/useSprungSperre';
 import EntlassenBlock from '../EntlassenBlock';
 import EinsatzfunktionZelle from '../EinsatzfunktionZelle';
@@ -98,7 +107,8 @@ type KraefteAnsichtWahl = 'tafel' | 'personen' | 'verlauf';
  * Abschnitt oder gar nicht; Einsatzfunktion, Einheit, Fahrzeug, Position und Status in der Zeile
  * änderbar, der Name führt in die Personenansicht (`EinsatzkraftPage`). Entlassen, Stornieren und
  * die Zeitachse stehen nur dort (D8). Ohne Freigabe des Moduls Personal steht die Ansicht gesperrt
- * mit Grund; das Modul bleibt als Recht und Freigabe der Daten bestehen.
+ * mit Grund; das Modul bleibt als Recht und Freigabe der Daten bestehen. Über der Liste steht die
+ * Fragezeile der Tafel (LLH-2547); eine gewählte Frage filtert die Liste (`vorfilter`).
  */
 type PersonalSpalteKey =
   | 'name'
@@ -252,6 +262,52 @@ export default function PersonenAnsicht() {
   });
   const uhr = useUhr(60_000);
   const { konventionen } = useAnzeigeKonventionen();
+
+  /**
+   * Die Fragezeile der Seite (LLH-2547): dieselben Fragen und Zahlen wie auf der Tafel, aus
+   * demselben Hook und Cache; eine gewählte Frage FILTERT hier die Liste (die Tafel hebt hervor).
+   * `?frage=` bleibt beim Wechsel der Ansicht stehen.
+   */
+  const lage = useKraefteLage(
+    einsatzId,
+    {
+      einheiten: freigabeVon('einheiten', freigaben),
+      personal: freigabeVon('personal', freigaben),
+      fahrzeuge: freigabeVon('fahrzeuge', freigaben),
+      material: freigabeVon('material', freigaben),
+      abschnitte: freigabeVon('einsatzabschnitte', freigaben),
+      auftraege: freigabeVon('auftraege', freigaben),
+      meldungen: freigabeVon('meldungen', freigaben),
+      nachforderungen: freigabeVon('nachforderungen', freigaben),
+    },
+    freigabenGescheitert,
+    uhr,
+    konventionen,
+  );
+  // `q` ist hier die Suche der Liste und bleibt bei einer Wahl stehen.
+  const [aktiveFragen, setzeFrage] = useFrageAdresse({ behalte: ['q'] });
+  /** Eine Frage wählen; die gewählte noch einmal hebt auf (wie auf der Tafel). */
+  const waehleFrage = (f: FrageSchluessel) =>
+    setzeFrage(aktiveFragen.size === 1 && aktiveFragen.has(f) ? null : f);
+  const trefferIds = useMemo(
+    () => personenTreffer(lage.fragen, aktiveFragen, epQuery.data ?? []),
+    [lage.fragen, aktiveFragen, epQuery.data],
+  );
+  /** Solange eine gewählte Frage ihre Quellen lädt, lädt die Liste mit, statt „keine“ zu zeigen. */
+  const frageLaedt = [...aktiveFragen].some((f) => lage.fragen[f].zustand === 'laden');
+  const vorfilter = useMemo(
+    () =>
+      trefferIds
+        ? {
+            merkmal: FRAGEN.filter((f) => aktiveFragen.has(f))
+              .map((f) => FRAGE_WORT[f])
+              .join(' · '),
+            trifft: (ep: EinsatzPersonal) => trefferIds.has(ep.id),
+            onAufheben: () => setzeFrage(null),
+          }
+        : null,
+    [trefferIds, aktiveFragen, setzeFrage],
+  );
 
   // `?personal=<id>` bleibt Zeilenmarke (D2): Lagekarte und Schaden springen hierher, um die Person
   // im Vergleich zu sehen; die Zeile wird hervorgehoben und ins Bild gerollt (best-effort). Steht
@@ -802,7 +858,13 @@ export default function PersonenAnsicht() {
       : []),
     ...(personalFrei ? druckWege : []),
   ];
-  const ladend = epQuery.isLoading || (freigaben === undefined && !freigabenGescheitert);
+  const ladend =
+    epQuery.isLoading || (freigaben === undefined && !freigabenGescheitert) || frageLaedt;
+  const trefferZahl = vorfilter ? eps.filter(vorfilter.trifft).length : null;
+  const umfang =
+    vorfilter && trefferZahl != null
+      ? `${trefferZahl} von ${eps.length} Kräften · ${vorfilter.merkmal}`
+      : `${eps.length} Kräfte`;
 
   return (
     // Druckwurzel (`druck/druck.css`): gedruckt wird die Liste samt Druckkopf, wie sie am Schirm
@@ -844,10 +906,12 @@ export default function PersonenAnsicht() {
               wert="personen"
               onWechsel={(a) => {
                 if (a === 'personen') return;
+                // Die gewählte Frage geht mit (LLH-2547): die Tafel hebt dieselben Treffer hervor.
                 void navigate(
-                  a === 'verlauf'
-                    ? kraefteuebersichtPfad(einsatzId, { ansicht: 'verlauf' })
-                    : kraefteuebersichtPfad(einsatzId),
+                  kraefteuebersichtPfad(einsatzId, {
+                    ...frageZiel(aktiveFragen),
+                    ...(a === 'verlauf' ? { ansicht: 'verlauf' as const } : {}),
+                  }),
                 );
               }}
               optionen={[
@@ -891,7 +955,7 @@ export default function PersonenAnsicht() {
           sichtbarkeit="druck"
           zeilen={[
             { etikett: 'Stand', wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen) },
-            { etikett: 'Umfang', wert: `${eps.length} Kräfte` },
+            { etikett: 'Umfang', wert: umfang },
           ]}
         />
 
@@ -941,6 +1005,9 @@ export default function PersonenAnsicht() {
                 {standVeraltet && (
                   <SeitenStandVeraltet onWiederholen={() => void epQuery.refetch()} />
                 )}
+                <div className="kraefte-no-print" style={{ marginBlockEnd: token.margin }}>
+                  <Fragezeile fragen={lage.fragen} aktiv={aktiveFragen} onWahl={waehleFrage} />
+                </div>
                 <DeeplinkHinweis lage={deeplinkHinweis} sache="Einsatzkraft" />
                 {/* `zufluss` bleibt `sammelbanner`: Einheitswechsel, Status und Position sind
                     Bedienziele der Zeile. Wechselt eine Person unter Fokus oder Zeiger die Einheit,
@@ -956,6 +1023,7 @@ export default function PersonenAnsicht() {
                     leerText="Noch kein Personal disponiert"
                     suche={{ platzhalter: 'Name, Qualifikation, Einheit' }}
                     mehrzahl="Kräften"
+                    vorfilter={vorfilter}
                     gedaechtnis={gedaechtnis}
                     spaltenAusVoreinstellung={[
                       'einheit',
