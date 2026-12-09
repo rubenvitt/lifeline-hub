@@ -2465,6 +2465,12 @@ pub const DREHBUCH: &[Schritt] = &[
         Some("Kirchstraße"),
     ),
     handstatus_label(51, "rh_flaeche2", STATUS_PAUSE),
+    rueckmeldung(
+        50,
+        "RH-Trupp Fläche 2",
+        "rh_flaeche2",
+        "Westufer bis zum Wehr abgesucht, ohne Befund. Hund in Ruhezeit.",
+    ),
     person(
         50,
         "Emil",
@@ -2543,6 +2549,12 @@ pub const DREHBUCH: &[Schritt] = &[
     // Derselbe Zeitpunkt als Termin am Einsatz (LLH-1752): sonst zeigten die Seite
     // Lagebesprechung und ihr Großbild „kein Termin“, während die Erinnerung läuft.
     lagebesprechung_termin(20, -20),
+    rueckmeldung(
+        18,
+        "Rettungshundegruppe",
+        "rh_gruppe",
+        "Fläche 1 sucht am Ostufer, Fläche 2 in Ruhezeit, Mantrailing an der Fußgängerbrücke.",
+    ),
     rueckmeldung(
         15,
         "Sanitätsgruppe UHS",

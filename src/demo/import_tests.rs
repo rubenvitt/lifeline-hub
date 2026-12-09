@@ -1071,7 +1071,7 @@ async fn etb_folgt_dem_drehbuch_mit_system_eintraegen_je_vorgang() {
 
     let ist = etb(&pool, erg.einsatz_id).await;
     let erwartet = erwartete_etb();
-    assert_eq!(ist.len(), 195, "Zahl der ETB-Einträge des Drehbuchs");
+    assert_eq!(ist.len(), 197, "Zahl der ETB-Einträge des Drehbuchs");
     assert_eq!(
         ist.iter()
             .map(|(_, typ, inhalt, zeit, _)| (typ.clone(), inhalt.clone(), zeit.clone()))
@@ -1089,10 +1089,10 @@ async fn etb_folgt_dem_drehbuch_mit_system_eintraegen_je_vorgang() {
     // + Bezirk angeordnet; Meldung 6 Meldungen + 3 Vollzüge + 2 Stand- + 2 Belegungsmeldungen
     // + 3 Nachforderungen + Ablösung vollzogen; Anordnung 5 Aufträge + Befehl; System aus den
     // Vorgängen. Die Personensuche (LLH-2533) bringt je eine Lagemeldung, Entscheidung,
-    // Rückmeldung und einen Auftrag mit.
+    // drei Rückmeldungen und einen Auftrag mit.
     assert_eq!(je_typ("lage"), 9);
     assert_eq!(je_typ("entscheidung"), 7);
-    assert_eq!(je_typ("meldung"), 18);
+    assert_eq!(je_typ("meldung"), 20);
     assert_eq!(je_typ("anordnung"), 7);
     assert_eq!(je_typ("system"), 154);
 
@@ -1507,14 +1507,14 @@ async fn module_nach_dem_drehbuch() {
         ]
     );
 
-    // Meldungen: zehn, davon sechs Rückmeldungen mit Einheit, eine Sofortmeldung bestätigt.
+    // Meldungen: zwölf, davon acht Rückmeldungen mit Einheit, eine Sofortmeldung bestätigt.
     assert_eq!(
         zahl("SELECT COUNT(*) FROM meldung WHERE einsatz_id = ?").await,
-        10
+        12
     );
     assert_eq!(
         zahl("SELECT COUNT(*) FROM meldung WHERE einsatz_id = ? AND einheit_id IS NOT NULL").await,
-        6
+        8
     );
     assert_eq!(
         zahl(
@@ -1535,7 +1535,7 @@ async fn module_nach_dem_drehbuch() {
             .fetch_all(&pool)
             .await
             .unwrap();
-    assert_eq!(meldung_nr, (1..=10).collect::<Vec<i64>>());
+    assert_eq!(meldung_nr, (1..=12).collect::<Vec<i64>>());
     let auftrag_nr: Vec<i64> =
         sqlx::query_scalar("SELECT lfd_nr FROM auftrag WHERE einsatz_id = ? ORDER BY lfd_nr")
             .bind(e)

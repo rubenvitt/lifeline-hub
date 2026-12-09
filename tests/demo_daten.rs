@@ -380,7 +380,7 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
         ("/staging-areas", 1),
         ("/zones", 2),
         ("/hazard-areas", 2),
-        ("/reports", 10),
+        ("/reports", 12),
         ("/tasks", 6),
         ("/orders", 1),
         ("/situation-reports", 1),
@@ -428,7 +428,7 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
         );
     }
 
-    // Rückmeldungen: sechs Einheiten, genau eine überfällig (Frist gegen die echte Uhr).
+    // Rückmeldungen: acht Einheiten, genau eine überfällig (Frist gegen die echte Uhr).
     let (status, rm) = common::anfrage(
         &app,
         "GET",
@@ -439,7 +439,7 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
     .await;
     assert_eq!(status, StatusCode::OK, "{rm}");
     let einheiten = rm["einheiten"].as_array().unwrap();
-    assert_eq!(einheiten.len(), 6, "{rm}");
+    assert_eq!(einheiten.len(), 8, "{rm}");
     let jetzt = jetzt.format("%Y-%m-%d %H:%M:%S").to_string();
     let ueberfaellig = einheiten
         .iter()
