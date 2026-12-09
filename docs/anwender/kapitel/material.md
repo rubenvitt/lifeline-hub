@@ -311,7 +311,8 @@ vorgemerkt:
 - **UHS-Tablet und UHS-Laptop** entnehmen ein Verbrauchsgut und legen es zurück, setzen den Status
   eines Geräts und melden Nachschub oder einen Ausfall (Kapitel [UHS-Tablet und
   UHS-Laptop](geraet-uhs.md)).
-- **Das Tablet eines Bereitstellungsraums** gibt Material an eine Einheit im Raum weiter (Kapitel
+- **Das Tablet eines Bereitstellungsraums** entnimmt und legt zurück wie das UHS-Tablet, setzt den
+  Status eines Geräts und gibt Material an eine Einheit im Raum weiter (Kapitel
   [Bereitstellungsraum am Gerät](geraet-bereitstellungsraum.md)).
 
 Zuordnen, Lösen, Erfassen, Aufteilen, Menge und Angaben ändern, aus dem Einsatz nehmen und
