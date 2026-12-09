@@ -29,7 +29,13 @@ const ERWARTET: Record<Funktionsansicht, string[]> = {
   ],
   verpflegung: ['einsatz', 'einsatz-modul-freigaben', 'einsatz-verpflegung'],
   betreuungsstelle: ['einsatz', 'einsatz-modul-freigaben', 'einsatz-betreuung'],
-  bereitstellungsraum: ['einsatz', 'einsatz-modul-freigaben', 'einsatz-br-detail'],
+  bereitstellungsraum: [
+    'einsatz',
+    'einsatz-modul-freigaben',
+    'einsatz-br-detail',
+    // Reiter „Material“ (LLH-2555): Posten des eigenen Raums, ohne Personenbezug.
+    'einsatz-material',
+  ],
   einsatzabschnitt: ['einsatz', 'einsatz-modul-freigaben'],
   einheit: ['einsatz', 'einsatz-modul-freigaben'],
   // Unbeaufsichtigt, ohne Bildschirmsperre: kein Stand, auch kein Kopf.
@@ -71,6 +77,8 @@ describe('istGeraetOfflineKey', () => {
     expect(istGeraetOfflineKey(br, ['einsatz-br-detail', 5, 3])).toBe(true);
     expect(istGeraetOfflineKey(br, ['einsatz-br-detail', 5, 4])).toBe(false);
     expect(istGeraetOfflineKey(br, ['einsatz-einheiten', 5])).toBe(false);
+    expect(istGeraetOfflineKey(br, ['einsatz-material', 5])).toBe(true);
+    expect(istGeraetOfflineKey(br, ['einsatz-material-bewegungen', 5, 9])).toBe(false);
   });
 
   it('lässt Personendetail, ETB und globale Keys draußen', () => {

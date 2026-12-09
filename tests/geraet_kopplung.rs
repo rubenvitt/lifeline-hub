@@ -4495,7 +4495,8 @@ async fn br_geraet_liest_nur_das_material_des_eigenen_raums() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["material"]["zugriff"], true, "{v}");
 
-    // Nur lesen: kein Schreibweg des Moduls Material steht in der Routenliste.
+    // Zuordnen, Lösen, Aufteilen und Erfassen bleiben der Führung (Buchen am Gerät seit
+    // LLH-2555: `br_geraet_bucht_material_des_eigenen_raums`).
     for (m, pfad, body) in [
         (
             "PATCH",
@@ -4506,11 +4507,6 @@ async fn br_geraet_liest_nur_das_material_des_eigenen_raums() {
             "PATCH",
             format!("{material}/{lichtmast}"),
             Some(json!({"br_id": null})),
-        ),
-        (
-            "PATCH",
-            format!("{material}/{lichtmast}"),
-            Some(json!({"status": "defekt"})),
         ),
         (
             "POST",
@@ -4551,6 +4547,161 @@ async fn br_geraet_liest_nur_das_material_des_eigenen_raums() {
     let (s, v) = anfrage(&app, "GET", &material, &tablet, None).await;
     assert_eq!(s, StatusCode::OK, "UHS-Tablet: {v}");
     assert_eq!(v, json!([]), "kein Material des Raums am UHS-Tablet");
+}
+
+/// LLH-2555 (Entwurf LLH-2298, Weg A): das BR-Gerät bucht am Material des eigenen Raums wie die
+/// UHS-Geräte. Entnehmen und Zurücklegen über `movements` (mit Replay), „Letzte Buchungen“, Status
+/// setzen und zurücknehmen, Bemerkung. Ein Posten in einem anderen Raum, an einer UHS oder ohne Ort
+/// ist 404; Menge, Ausgabe, Art und Angaben ändert das Gerät nicht (403).
+#[tokio::test]
+async fn br_geraet_bucht_material_des_eigenen_raums() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let sportplatz = br_anlegen(&app, &admin, einsatz, "BR Sportplatz", true).await;
+    let schule = br_anlegen(&app, &admin, einsatz, "BR Schule", true).await;
+    let uhs = uhs_anlegen(&app, &admin, einsatz, "UHS 1").await;
+    let (_, geraet) = br_geraet(&app, &admin, einsatz, sportplatz).await;
+    let material = format!("/api/incidents/{einsatz}/material");
+    let posten = |body: Value| {
+        let app = app.clone();
+        let admin = admin.clone();
+        let material = material.clone();
+        async move {
+            let (s, v) = anfrage_json(&app, "POST", &material, &admin, Some(&body)).await;
+            assert_eq!(s, StatusCode::CREATED, "{v}");
+            v["id"].as_i64().unwrap()
+        }
+    };
+    let saecke = posten(json!({
+        "adhoc": {"bezeichnung": "Sandsack"}, "menge": 200, "art": "verbrauchsgut",
+        "br_id": sportplatz
+    }))
+    .await;
+    let pumpe = posten(json!({"adhoc": {"bezeichnung": "Tauchpumpe"}, "br_id": sportplatz})).await;
+    let anderer_raum = posten(json!({
+        "adhoc": {"bezeichnung": "Folie"}, "menge": 20, "art": "verbrauchsgut", "br_id": schule
+    }))
+    .await;
+    let an_uhs = posten(json!({
+        "adhoc": {"bezeichnung": "Rettungsdecke"}, "menge": 20, "art": "verbrauchsgut",
+        "uhs_id": uhs
+    }))
+    .await;
+    let frei = posten(json!({
+        "adhoc": {"bezeichnung": "Absperrband"}, "menge": 10, "art": "verbrauchsgut"
+    }))
+    .await;
+
+    // Entnehmen (mit Replay) und Zurücklegen.
+    let bewegung = |em: i64| format!("{material}/{em}/movements");
+    let entnahme = json!({"kind": "issue", "quantity": 30, "client_id": "br-1"});
+    for _ in 0..2 {
+        let (s, v) = anfrage_json(&app, "POST", &bewegung(saecke), &geraet, Some(&entnahme)).await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+        assert_eq!(v["material"]["ausgegeben"], 30, "Replay bucht einmal: {v}");
+    }
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &bewegung(saecke),
+        &geraet,
+        Some(&json!({"kind": "return", "quantity": 5})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["material"]["ausgegeben"], 25, "{v}");
+    let (s, v) = anfrage(&app, "GET", &bewegung(saecke), &geraet, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v.as_array().unwrap().len(), 2, "{v}");
+    assert_eq!(v[0]["kind"], "return", "{v}");
+
+    // Die Führung sieht die Ausgabe.
+    let (_, v) = anfrage(&app, "GET", &material, &admin, None).await;
+    let zeile = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == saecke)
+        .unwrap()
+        .clone();
+    assert_eq!(zeile["ausgegeben"], 25, "{zeile}");
+
+    // Ein Posten anderswo (anderer Raum, UHS, ohne Ort) ist 404, lesen wie buchen wie Status.
+    for em in [anderer_raum, an_uhs, frei] {
+        let (s, _) = anfrage_json(
+            &app,
+            "POST",
+            &bewegung(em),
+            &geraet,
+            Some(&json!({"kind": "issue", "quantity": 1})),
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "Bewegung an {em}");
+        let (s, _) = anfrage(&app, "GET", &bewegung(em), &geraet, None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "Letzte Buchungen an {em}");
+        let (s, _) = anfrage_json(
+            &app,
+            "PATCH",
+            &format!("{material}/{em}"),
+            &geraet,
+            Some(&json!({"status": "defekt"})),
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "Status an {em}");
+    }
+
+    // Gerät auf defekt setzen und zurücknehmen, Bemerkung setzen.
+    let (s, v) = anfrage_json(
+        &app,
+        "PATCH",
+        &format!("{material}/{pumpe}"),
+        &geraet,
+        Some(&json!({"status": "defekt"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "defekt", "{v}");
+    let beleg = v["status_ruecknahme"].clone();
+    assert!(beleg.is_object(), "Beleg für Rückgängig: {v}");
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("{material}/{pumpe}/status/undo"),
+        &geraet,
+        Some(&beleg),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "einsatzbereit", "{v}");
+    let (s, v) = anfrage_json(
+        &app,
+        "PATCH",
+        &format!("{material}/{pumpe}"),
+        &geraet,
+        Some(&json!({"bemerkung": "Schlauch undicht"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // Was der Führung bleibt: 403.
+    for body in [
+        json!({"menge": 300}),
+        json!({"ausgegeben": 10}),
+        json!({"art": "geraet"}),
+        json!({"bezeichnung": "Sandsack groß"}),
+        json!({"br_id": schule}),
+    ] {
+        let (s, _) = anfrage_json(
+            &app,
+            "PATCH",
+            &format!("{material}/{saecke}"),
+            &geraet,
+            Some(&body),
+        )
+        .await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
+    }
 }
 
 /// LLH-2536 (Entwurf LLH-2298, „Material im Feld“): UHS-Tablet und UHS-Laptop lesen die Posten

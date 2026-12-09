@@ -210,11 +210,13 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   Inhalt ab (Nachweis `e2e/geraet-lagemonitor.spec.ts`). Ohne Kartengrafik steht in der Kachel
   „Lagekarte“ nur der Zustand, der Rest des Monitors läuft weiter (LLH-1377, Regel in
   `pages/lagekarte/AGENTS.md`, „Karte ohne Grafik“).
-- **Material im Feld** (LLH-2536, Entwurf LLH-2298 Weg A, `material-feld`): UHS-Tablet und
-  UHS-Laptop buchen Material am eigenen Ort im Reiter „Material“ (`geraet/material/`, Pfade
-  `geraetMaterialPfad`, `geraetMaterialPostenPfad`). Der Server ist die Schranke: Liste,
-  `…/material/{id}/movements` (POST und GET), Status-PATCH und `…/status/undo` stehen in
-  `UHS_TABLET` und `UHS_LAPTOP`; `material::ort::fordere_ort_des_geraets` lässt nur Posten an der
+- **Material im Feld** (LLH-2536, Entwurf LLH-2298 Weg A, `material-feld`): UHS-Tablet,
+  UHS-Laptop und seit LLH-2555 der Bereitstellungsraum buchen Material am eigenen Ort im Reiter
+  „Material“ (`geraet/material/`, Pfade `geraetMaterialPfad`, `geraetMaterialPostenPfad`; die
+  Route hängt außerhalb von `GeraetUhsRahmen`, `GeraetMaterialRahmen` verlangt eine gebundene
+  Stelle). Der Server ist die Schranke: Liste, `…/material/{id}/movements` (POST und GET),
+  Status-PATCH und `…/status/undo` stehen in `UHS_TABLET`, `UHS_LAPTOP` und
+  `BEREITSTELLUNGSRAUM`; `material::ort::fordere_ort_des_geraets` lässt nur Posten an der
   eigenen Stelle der Bindungsart zu (anderswo oder ohne Ort 404, auch beim Lesen der Bewegungen).
   Der PATCH nimmt am Gerät nur `status` und `bemerkung` (sonst 403); Zuordnen, Erfassen,
   Aufteilen, Menge und Art ändern, Lösen, Stornieren, Entlassen und Nachforderungen bleiben der
@@ -239,14 +241,19 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   ein Wechsel nennt den anderen Raum mit Bezeichnung, dessen Detail und Verlauf bleiben 404.
   Material des eigenen Raums (LLH-1252, `br-material`): `GET …/material` steht in der
   Routenliste, der Handler schneidet für jedes Gerät auf `br_id` = eigener Raum (`stelle::sicht`);
-  die Sektion „Material“ der Raumseite steht ohne Bedienung. **Weitergeben** (LLH-2537, Entwurf
-  LLH-2298, `br-material-weitergeben`) an eine Einheit, die gerade im eigenen Raum steht
+  die Sektion „Material“ der Raumseite steht ohne Bedienung außer „Weitergeben“. Gebucht wird im
+  Reiter „Material“ wie am UHS-Gerät (LLH-2555, „Material im Feld“; Navigation „Raum“, „Material“,
+  „Melden“), ohne Netz vorgemerkt, die Liste im Stand des Geräts (`GERAET_OFFLINE`).
+  **Weitergeben** (LLH-2537, Entwurf LLH-2298, `br-material-weitergeben`) an eine Einheit, die gerade im eigenen Raum steht
   (`einsatz_einheit.aktueller_br_id`, auch abgerufen): eigene Route `POST …/material/{em_id}/pass-on`
   (`material/weitergabe.rs`), fachlich Aufteilen mit Ort = Einheit, die ganze Menge ohne Ausgabe
   wechselt nur den Ort, ein Gerät nur ganz. Quelle außerhalb des eigenen Raums 404, Ziel außerhalb
   403 (für eine Person 422 mit Grund). Seite `geraet/material/MaterialWeitergebenSeite.tsx` unter
   `/geraet/:id/material/:emId/weitergeben`; ohne Verbindung gesperrt, nicht vorgemerkt (ein
-  Ortswechsel von gestern wäre falsch). Zuordnen, Lösen, Aufteilen ohne Ziel und Erfassen bleiben
+  Ortswechsel von gestern wäre falsch). Einstiege: die Materialzeile der Raum-Seite und der Kopf
+  von Zählseite und Gerätestatus im Reiter (`WeitergebenKnopf`, LLH-2555; die Liste des Reiters
+  behält ihren einen Knopf je Zeile). Der Rückweg folgt der Herkunft (Zustand des Verlaufseintrags,
+  `AUS_DEM_REITER`; `VerlaufMerken` hängt nicht in der Gerätehülle): „Raum“ oder „Material“. Zuordnen, Lösen, Aufteilen ohne Ziel und Erfassen bleiben
   der Führungsstelle.
   `br-eintreffen` (LLH-1075, design.md D14, nur Ansicht `bereitstellungsraum`) öffnet
   „Eintreffen buchen“ (`pages/bereitstellungsraum/EintreffenDialog.tsx`, am Gerät vollflächig) und
