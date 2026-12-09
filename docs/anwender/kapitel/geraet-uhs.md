@@ -9,7 +9,7 @@ quellen: [frontend/src/geraet/GeraetPatientenPage.tsx, frontend/src/personen/Lei
 
 Das **UHS-Tablet** begleitet die Arbeit in einer Unfallhilfsstelle: Patienten aufnehmen, sichten,
 auf Plätze legen, Transport, Maßnahmen und Verletzungen erfassen und im Blick behalten, dazu
-Material der UHS entnehmen und den Zustand ihrer Geräte melden. Der **UHS-Laptop** am Tisch der UHS-Leitung kann dasselbe
+Material der UHS entnehmen, den Zustand ihrer Geräte melden und Nachschub anfordern. Der **UHS-Laptop** am Tisch der UHS-Leitung kann dasselbe
 und pflegt dazu Plätze, Kräfte und Dateien der UHS und schickt Meldungen an die Einsatzleitung.
 
 Beide sind an genau eine Unfallhilfsstelle gekoppelt (siehe [Geräte koppeln](geraete-koppeln.md))
@@ -134,6 +134,25 @@ Die Einsatzleitung sieht den neuen Rest sofort in ihrer Materialliste.
 
    ![Gerätestatus einer Absaugpumpe am UHS-Tablet mit den Statusflächen und der stehenden Zeile „Rückgängig“](../bilder/geraet-uhs/material-status.png)
 
+### Nachschub melden
+
+1. Unten „Material“ wählen und oben „Nachschub melden“ wählen; die Zählseite eines Verbrauchsguts
+   bietet denselben Knopf. Unter „Vorgeschlagen“ stehen alle Posten der UHS, die knappen und
+   aufgebrauchten vorn und angekreuzt.
+2. Posten an- oder abwählen. Der „Inhalt“ folgt der Auswahl: „Nachschub UHS …:“ und je Posten eine
+   Zeile wie „– Verbandpäckchen: Rest 6 von 40“ oder „– Kühlkompresse: aufgebraucht (0 von 20)“.
+3. Bei Bedarf den Inhalt ergänzen, „Art“ und „Priorität“ ändern. Vorgegeben sind „Meldung“ und
+   „dringend“.
+
+   ![Seite „Nachschub melden“ am UHS-Tablet in der Bediendichte „Handschuh“: vorgeschlagen und angekreuzt das knappe Verbandpäckchen, im Inhalt „Nachschub UHS Turnhalle Musterstadt:“ mit dem Rest des Verbandpäckchens, daneben die übrigen Posten nicht angekreuzt](../bilder/geraet-uhs/material-nachschub.png)
+
+4. „Erfassen“ wählen. Die Bestätigung lautet „Meldung #… gesendet“, danach steht wieder die Seite,
+   von der aus gemeldet wurde.
+
+Fällt ein Gerät aus, unter „Gerät“ seine Statusfläche antippen und oben „Ausfall melden“ wählen.
+Die Meldung ist dann mit Gerät und Status vorbelegt, etwa „Ausfall UHS …: Absaugpumpe defekt“,
+ohne Auswahl; weiter wie ab Schritt 3.
+
 ### Plätze, Kräfte und Meldungen am Laptop
 
 Für den UHS-Laptop:
@@ -170,12 +189,27 @@ Für den UHS-Laptop:
 | Transport, Maßnahmen, Verletzungen                        | ja         | ja         |
 | Grundriss belegen, Verfügbarkeit setzen                   | ja         | ja         |
 | Material entnehmen, zurücklegen, Gerätestatus melden      | ja         | ja         |
+| Nachschub und Ausfall melden                              | ja         | ja         |
 | Plätze anlegen und ändern                                 | nein       | ja         |
 | Bereich „UHS“: Kräfte, Material lesen, Meldungen, Dateien | nein       | ja         |
 
 Keines der beiden Geräte legt eine UHS an, löst sie auf oder ordnet ganze Einheiten zu; das bleibt
 der Einsatzleitung. Wechsel in andere Module (Lagekarte, Einsatzübersicht) und die Druckansicht
 einer Person gibt es am Gerät nicht.
+
+### Nachschub ist eine Meldung
+
+„Nachschub melden“ und „Ausfall melden“ schicken eine Meldung an die Einsatzleitung, nie eine
+Nachforderung: ob und wo nachgefordert wird, entscheidet die Führung (Kapitel
+[Nachforderungen](nachforderung.md)). Absender ist die UHS mit der Gerätebezeichnung. Das Tablet
+hat keinen eigenen Bereich für Meldungen; es meldet nur über diese beiden Knöpfe. Der Laptop
+meldet zusätzlich unter „UHS“, „Meldungen“.
+
+Vorgeschlagen werden die Verbrauchsgüter, die „knapp“ oder „aufgebraucht“ sind. „knapp“ trägt ein
+Verbrauchsgut, von dem höchstens ein Fünftel übrig ist, etwa 8 von 40; die Grenze ist fest. Ein
+ausgefallenes Gerät steht in der Auswahl, ist aber nicht angekreuzt: dafür gibt es „Ausfall
+melden“. Solange der erzeugte Teil des Inhalts unverändert dasteht, folgt er der Auswahl, und was
+dahinter ergänzt ist, bleibt; wer die erzeugten Zeilen umschreibt, behält seinen Wortlaut.
 
 ### Wer gesichtet hat
 
@@ -190,7 +224,7 @@ entlassen, bevor ein ohne Netz vorgemerkter Eintrag ankommt, gilt die Bestätigu
 
 ### Ohne Netz
 
-Aufnahmen, leichte Fälle und Meldungen merkt das Gerät ohne Netz vor und sendet sie nach (siehe
+Aufnahmen, leichte Fälle und Meldungen, auch „Nachschub melden“ und „Ausfall melden“, merkt das Gerät ohne Netz vor und sendet sie nach (siehe
 [Arbeiten ohne Netz](ohne-netz.md)). Bis dahin trägt eine aufgenommene Person „R-…“ statt ihrer
 Registriernummer.
 
