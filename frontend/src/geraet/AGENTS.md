@@ -268,8 +268,15 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   Entscheidung 15.10.2026) und bucht „Ausrücken buchen“ als Austritt über `…/belegung`; „Austragen“
   steht an Desktop und Gerät im Aktionsmenü der Zeile. Meldungen an
   die Einsatzleitung baut nur `geraet/GeraetMeldungen.tsx` (UHS-Laptop, Abschnitt, Bereitstellungsraum,
-  Verpflegung, Einheit); das Navigationsziel heißt bei Abschnitt, Einheit, Bereitstellungsraum und
-  Verpflegung „Melden“.
+  Verpflegung, Einheit, UHS-Tablet); das Navigationsziel heißt bei Abschnitt, Einheit, Bereitstellungsraum und
+  Verpflegung „Melden“. **Nachschub und Ausfall** (LLH-2538, Entwurf LLH-2298): UHS-Tablet,
+  UHS-Laptop und Bereitstellungsraum (`nachschub-melden`) melden über die eigene Seite
+  `geraet/material/NachschubMeldenPage.tsx` (`geraetNachschubPfad`, mit `ausfall` für ein Gerät),
+  erreichbar nur über `NachschubMeldenKnopf` und `AusfallMeldenKnopf` am Material. Vorbelegt sind
+  die angekreuzten Posten (vorgeschlagen: `istKnapp` = Rest ≤ 20 % und aufgebraucht), „dringend“,
+  Art „Meldung“; der Inhalt folgt der Auswahl, ein umgeschriebener Wortlaut bleibt
+  (`zieheInhaltNach`). Das UHS-Tablet hat dafür `GET`/`POST …/reports` und das Lese-Modul
+  `meldungen`, aber keinen Bereich „Melden“. Ein Gerät legt nie eine Nachforderung an.
   Neben der Priorität wählt die `Segmentleiste` „Art“ zwischen Meldung und Lagemeldung (LLH-1031):
   Lagemeldung sendet `meldungsart = 'lagemeldung'` auch mit Priorität sofort, Meldung wie bisher
   (`sofortmeldung` bei sofort, sonst `sonstige`); nach dem Senden steht wieder „Meldung“. Der

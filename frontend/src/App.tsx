@@ -27,6 +27,7 @@ import GeraeteLayout, {
   GeraetFuehrungRahmen,
   GeraetMaterialRahmen,
   GeraetMeldungen,
+  GeraetNachschub,
   GeraetVerpflegung,
   GeraetVerpflegungAusgabe,
   GeraetMaterialWeitergeben,
@@ -47,6 +48,7 @@ import GeraetStatusPage from './geraet/GeraetStatusPage';
 import GeraetKontaktePage from './geraet/GeraetKontaktePage';
 import GeraetMaterialPage from './geraet/material/GeraetMaterialPage';
 import MaterialPostenPage from './geraet/material/MaterialPostenPage';
+import { NachschubMeldenKnopf } from './geraet/material/NachschubMelden';
 import EinsaetzePage from './pages/EinsaetzePage';
 import BenutzerPage from './pages/BenutzerPage';
 import FahrzeugDetailPage from './stammdaten/FahrzeugDetailPage';
@@ -91,7 +93,8 @@ import EinsatzAnzeige from './pages/einstellungen/EinsatzAnzeige';
 import EinsatzSpeicher from './pages/einstellungen/EinsatzSpeicher';
 import FahrzeugePage from './pages/FahrzeugePage';
 import MaterialPage from './pages/MaterialPage';
-import PersonalPage from './pages/PersonalPage';
+import PersonalWeiterleitung from './kraefte/personen/PersonalWeiterleitung';
+import KraefteSeite from './pages/KraefteSeite';
 import EinheitenPage from './pages/EinheitenPage';
 import EinheitDetailPage from './pages/EinheitDetailPage';
 import EinheitAusVorlagePage from './pages/EinheitAusVorlagePage';
@@ -175,7 +178,6 @@ import { HilfeSeitenleisteProvider } from './hilfe/HilfeSeitenleisteProvider';
 import { RundgangProvider } from './hilfe/rundgang/RundgangProvider';
 
 const LagekartePage = lazy(() => import('./pages/LagekartePage'));
-const KraefteuebersichtPage = lazy(() => import('./pages/KraefteuebersichtPage'));
 // MapLibre gehört nicht ins Bündel der Gerätehülle (wie `LagekartePage`).
 const GeraetAbschnittKarte = lazy(() => import('./geraet/GeraetAbschnittKarte'));
 // Hilfe (LFH-1096): eigener Chunk mit den Kapiteltexten; der Service Worker hält ihn vor.
@@ -210,7 +212,8 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
   fahrzeuge: <FahrzeugePage />,
   material: <MaterialPage />,
   verpflegung: <VerpflegungPage />,
-  personal: <PersonalPage />,
+  // Die Personalliste ist die Ansicht „Personen“ der Kräfte (LLH-2543); die Adresse leitet dorthin.
+  personal: <PersonalWeiterleitung />,
   einheiten: <EinheitenPage />,
   einsatzabschnitte: <EinsatzabschnittePage />,
   lagebesprechung: <LagebesprechungPage />,
@@ -236,11 +239,8 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
       <LagekartePage />
     </Suspense>
   ),
-  kraefteuebersicht: (
-    <Suspense fallback={<ModulGerippeSeite modulKey="kraefteuebersicht" />}>
-      <KraefteuebersichtPage />
-    </Suspense>
-  ),
+  // Tafel (nachgeladen, mit Gerippe) oder Ansicht „Personen“ (LLH-2543): `KraefteSeite` wählt.
+  kraefteuebersicht: <KraefteSeite />,
   gefahrenzonen: <GefahrenPage />,
 };
 
@@ -382,6 +382,8 @@ export const appRouten = createRoutesFromElements(
               {/* Bereitstellungsraum (LFH-1042): der eigene Raum und die Meldungen. */}
               <Route path="br/:brId" element={<GeraetBr />} />
               <Route path="meldungen" element={<GeraetMeldungen />} />
+              {/* Nachschub und Ausfall an die Einsatzleitung (LLH-2538), neben den Postenseiten. */}
+              <Route path="material/nachschub" element={<GeraetNachschub />} />
               {/* Weitergeben an eine Einheit im Raum (LLH-2537), nur am BR-Gerät. */}
               <Route path="material/:emId/weitergeben" element={<GeraetMaterialWeitergeben />} />
               <Route path="verpflegung" element={<GeraetVerpflegung />} />
@@ -399,7 +401,10 @@ export const appRouten = createRoutesFromElements(
                 <Route path="stelle" element={<GeraetStelle />} />
                 {/* Reiter „Material“ (LLH-2536): Liste und je Posten Zählseite oder Status. */}
                 <Route path="material" element={<GeraetMaterialRahmen />}>
-                  <Route index element={<GeraetMaterialPage />} />
+                  <Route
+                    index
+                    element={<GeraetMaterialPage kopfAktion={<NachschubMeldenKnopf />} />}
+                  />
                   <Route path=":emId" element={<MaterialPostenPage />} />
                 </Route>
               </Route>

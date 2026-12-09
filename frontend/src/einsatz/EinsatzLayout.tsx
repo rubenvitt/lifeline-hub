@@ -19,7 +19,7 @@ import {
   istModulGesperrt,
   kategorien,
   modulAusPfad,
-  moduleNachKategorie,
+  navigationsModule,
   modulZielRoute,
   type KategorieKey,
   type ModulEintrag,
@@ -812,7 +812,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
             einsatzId={einsatzId}
             titel={kategorien.find((k) => k.key === offeneKategorie)!.label}
             einsatz={einsatz}
-            module={moduleNachKategorie(offeneKategorie)}
+            module={navigationsModule(offeneKategorie)}
             freigaben={modulFreigaben}
             zaehler={modulZaehler}
             aktiverModulKey={aktuellesModul?.key ?? null}

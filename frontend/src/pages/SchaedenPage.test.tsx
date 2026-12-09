@@ -933,7 +933,10 @@ describe('SchaedenPage', () => {
       basisSchaden({ id: 2, geschaedigt_personal_id: 99, geschaedigt_personal_name: 'Schulz' }),
     ]);
     const link = await screen.findByRole('link', { name: /Schulz/ });
-    expect(link).toHaveAttribute('href', '/einsaetze/1/personal?personal=99');
+    expect(link).toHaveAttribute(
+      'href',
+      '/einsaetze/1/kraefteuebersicht?ansicht=personen&personal=99',
+    );
   });
 
   it('verlinkt eine stornierte Geschädigt-Person NICHT (bleibt grauer Text)', async () => {

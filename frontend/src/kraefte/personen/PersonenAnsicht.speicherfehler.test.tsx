@@ -1,17 +1,17 @@
 import { http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router';
-import { meHandler, server } from '../test/server';
-import { offeneAngabe } from '../test/angabe';
-import { renderMitProviders } from '../test/utils';
-import { setzeViewportBreite } from '../test/viewport';
-import PersonalPage from './PersonalPage';
-import { adminFixture, einsatzFixture } from '../test/fixtures';
-import { waehle } from '../test/auswahlListe';
-import { bestaetigeVerwerfen, findeDialogOhneRueckfrage } from '../test/verwerfen';
-import { warteAufMenueFokus } from '../test/menue';
+import { meHandler, server } from '../../test/server';
+import { offeneAngabe } from '../../test/angabe';
+import { renderMitProviders } from '../../test/utils';
+import { setzeViewportBreite } from '../../test/viewport';
+import PersonenAnsicht from './PersonenAnsicht';
+import { adminFixture, einsatzFixture } from '../../test/fixtures';
+import { waehle } from '../../test/auswahlListe';
+import { bestaetigeVerwerfen, findeDialogOhneRueckfrage } from '../../test/verwerfen';
+import { warteAufMenueFokus } from '../../test/menue';
 
 /**
  * Abgelehnte Speichervorgänge der Personalseite stehen am Ort der Handlung (LFH-1077,
@@ -84,9 +84,9 @@ function render(liste = [ep, zweite]) {
   );
   return renderMitProviders(
     <Routes>
-      <Route path="/einsaetze/:id/personal" element={<PersonalPage />} />
+      <Route path="/einsaetze/:id/kraefteuebersicht" element={<PersonenAnsicht />} />
     </Routes>,
-    { route: '/einsaetze/7/personal' },
+    { route: '/einsaetze/7/kraefteuebersicht?ansicht=personen' },
   );
 }
 
@@ -102,7 +102,18 @@ async function waehleStatus(wurzel: HTMLElement, name: string, label: RegExp) {
   await userEvent.click(within(menue).getByRole('menuitem', { name: label }));
 }
 
-describe('PersonalPage · Speicherfehler am Ort (LFH-1077)', () => {
+// Die Ansicht blendet Einheit, Abschnitt, Position, Ruhe, Träger und Bemerkung vorab aus
+// (LLH-2543). Die Tests der Zeilenbedienung stammen aus der Seite Personal und brauchen deren
+// Spaltenwahl (Träger, Ruhe und Bemerkung aus): eine gemerkte Wahl stellt sie her. Wer die
+// Voreinstellung der Ansicht prüft, räumt den Eintrag.
+beforeEach(() => {
+  localStorage.setItem(
+    'lfh:spalten:kraefte-personen',
+    JSON.stringify({ aus: ['traeger', 'ruhe', 'bemerkung'], an: [] }),
+  );
+});
+
+describe('PersonenAnsicht · Speicherfehler am Ort (LFH-1077)', () => {
   it('Disponieren: der Grund steht im Dialog, das nächste Absenden räumt ihn, Abbrechen und Öffnen zeigen ihn nicht', async () => {
     const zweiterVersuch = tor();
     let versuche = 0;

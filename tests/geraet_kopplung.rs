@@ -1950,8 +1950,9 @@ async fn modulfreigaben_des_geraets_folgen_der_ansicht() {
     assert!(!sichtbar.is_empty(), "{v}");
     for m in sichtbar {
         assert!(
-            // Material seit LLH-2536: der Reiter „Material“ der eigenen UHS.
-            ["unfallhilfsstellen", "personen", "material"].contains(&m.as_str()),
+            // Material seit LLH-2536 (Reiter „Material“ der eigenen UHS), `meldungen` für
+            // „Nachschub melden“ und „Ausfall melden“ (LLH-2538).
+            ["unfallhilfsstellen", "personen", "material", "meldungen"].contains(&m.as_str()),
             "Modul {m} gehört nicht zum Tablet: {v}"
         );
     }
@@ -3021,8 +3022,81 @@ async fn laptop_meldet_und_liest_nur_eigene_meldungen() {
         .collect();
     assert_eq!(inhalte, vec!["Decken knapp"], "nur die eigene Meldung");
 
-    let (s, _) = anfrage(&app, "GET", &meldungen, &tablet, None).await;
-    assert_eq!(s, StatusCode::FORBIDDEN, "Tablet liest keine Meldungen");
+    // Das Tablet liest seit LLH-2538 Meldungen, aber wie jedes Gerät nur die eigenen.
+    let (s, v) = anfrage(&app, "GET", &meldungen, &tablet, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, json!([]), "Tablet sieht die Meldung des Laptops nicht");
+}
+
+/// LLH-2538: das UHS-Tablet meldet Nachschub an die Einsatzleitung (Entwurf LLH-2298, nur über
+/// „Nachschub melden“ und „Ausfall melden“), liest nur die eigenen Meldungen, korrigiert keine und
+/// legt nie eine Nachforderung an.
+#[tokio::test]
+async fn tablet_meldet_nachschub_aber_fordert_nicht_nach() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (einsatz, _nord, _sued, tablet) = zwei_uhs_mit_tablet(&app, &admin).await;
+    let meldungen = format!("/api/incidents/{einsatz}/reports");
+    let meldung = |inhalt: &str| {
+        json!({
+            "absender": "UHS Nord · Tablet 1",
+            "empfaenger": "Einsatzleitung",
+            "meldeweg": "sonstige",
+            "meldungsart": "sonstige",
+            "prioritaet": "dringend",
+            "inhalt": inhalt,
+            "ereigniszeit": "2026-12-09 10:00:00",
+        })
+    };
+
+    let (s, v) = anfrage_json(&app, "POST", &meldungen, &admin, Some(&meldung("Lage"))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &meldungen,
+        &tablet,
+        Some(&meldung(
+            "Nachschub UHS Nord:\n– Kühlkompressen: aufgebraucht (0 von 20)",
+        )),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["prioritaet"], "dringend");
+    let mid = v["id"].as_i64().unwrap();
+
+    let (s, v) = anfrage(&app, "GET", &meldungen, &tablet, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let inhalte: Vec<&str> = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["inhalt"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        inhalte,
+        vec!["Nachschub UHS Nord:\n– Kühlkompressen: aufgebraucht (0 von 20)"],
+        "nur die eigene Meldung"
+    );
+
+    let (s, _) = anfrage_json(
+        &app,
+        "PATCH",
+        &format!("{meldungen}/{mid}"),
+        &tablet,
+        Some(&json!({ "prioritaet": "sofort" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Tablet korrigiert keine Meldung");
+    let (s, _) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/resource-requests"),
+        &tablet,
+        Some(&json!({ "art": "Kühlkompressen", "menge": 20 })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Tablet fordert nicht nach");
 }
 
 /// LLH-1066, D10: ein Gerät korrigiert keine Meldung, auch nicht die eigene; die Route steht in

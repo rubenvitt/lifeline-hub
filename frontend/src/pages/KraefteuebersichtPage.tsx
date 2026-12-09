@@ -1028,7 +1028,13 @@ export default function KraefteuebersichtPage() {
               }}
               optionen={[
                 { wert: 'tafel', label: 'Tafel' },
-                { wert: 'personen', label: 'Personen' },
+                {
+                  wert: 'personen',
+                  label: 'Personen',
+                  // Ohne Freigabe „Personal“ gesperrt, mit Grund (LLH-2543).
+                  gesperrt:
+                    frei.personal === false ? (modulSperre(['Personal']) ?? undefined) : undefined,
+                },
                 { wert: 'verlauf', label: 'Verlauf' },
               ]}
             />

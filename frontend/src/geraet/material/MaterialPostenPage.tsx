@@ -1,5 +1,4 @@
 import { Breadcrumb, Spin } from 'antd';
-import type { ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { angehaltenOhneStand } from '../../api/abrufZustand';
 import { useAuth } from '../../auth/AuthContext';
@@ -9,20 +8,17 @@ import { SeitenFehler, SeitenNichtGefunden } from '../../components/SeitenZustan
 import { geraetMaterialPfad, parseRouteId } from '../../routing/deeplinks';
 import MaterialGeraetStatus from './MaterialGeraetStatus';
 import MaterialZaehlSeite from './MaterialZaehlSeite';
+import { AusfallMeldenKnopf, NachschubMeldenKnopf } from './NachschubMelden';
 import { useMaterialDerStelle } from './useMaterialDerStelle';
-
-interface Props {
-  /** Platz rechts im Kopf für „Nachschub melden“ / „Ausfall melden“ (LLH-2538). */
-  kopfAktion?: ReactNode;
-}
 
 /**
  * Ein Posten im Reiter „Material“ (LLH-2536): ein Verbrauchsgut öffnet die Zählseite, ein Gerät
  * die Statuswahl. Der Posten kommt aus derselben Liste wie der Reiter (`useMaterialDerStelle`):
  * ohne Netz steht er aus dem Stand des Geräts da, und ein Posten, der nicht (mehr) an der eigenen
- * Stelle liegt, ist „nicht gefunden“ mit dem Weg zurück zur Liste.
+ * Stelle liegt, ist „nicht gefunden“ mit dem Weg zurück zur Liste. Im Kopf „Nachschub melden“
+ * bzw. am Gerät „Ausfall melden“ (LLH-2538; die Knöpfe blenden sich ohne Fähigkeit selbst aus).
  */
-export default function MaterialPostenPage({ kopfAktion }: Props) {
+export default function MaterialPostenPage() {
   const { geraet } = useAuth();
   const einsatzId = geraet?.einsatz_id ?? 0;
   const emId = parseRouteId(useParams().emId);
@@ -45,14 +41,14 @@ export default function MaterialPostenPage({ kopfAktion }: Props) {
         key={em.id}
         em={em}
         breadcrumb={ortspfad(em.bezeichnung)}
-        kopfAktion={kopfAktion}
+        kopfAktion={<NachschubMeldenKnopf />}
       />
     ) : (
       <MaterialGeraetStatus
         key={em.id}
         em={em}
         breadcrumb={ortspfad(em.bezeichnung)}
-        kopfAktion={kopfAktion}
+        kopfAktion={<AusfallMeldenKnopf materialId={em.id} />}
       />
     );
   }
