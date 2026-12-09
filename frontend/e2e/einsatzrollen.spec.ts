@@ -59,11 +59,9 @@ test('eine eigene Rolle „S2 Lage“ schreibt nur in der Lagekarte', async ({ p
     'mit „Lagekarte · Schreiben“ steht der Knopf „Zeichenwerkzeuge“',
   ).toBeVisible();
 
-  await page.goto(`/einsaetze/${einsatzId}/einheiten`);
-  const hinweis = page.locator('[data-lfh="rechte-hinweis"]');
-  await expect(hinweis, 'ohne Schreibrecht in Einheiten steht „Nur Ansicht“').toContainText(
-    'Nur Ansicht',
-  );
-  await expect(hinweis).toContainText('ohne Schreibrecht in Einheiten');
+  // „Einheit bilden“ steht seit LLH-2542 im Kopf der Seite „Kräfte“; ohne Schreibrecht in
+  // Einheiten fehlt er, der Umschalter der Ansicht daneben bleibt.
+  await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
+  await expect(page.getByRole('main').getByRole('radio', { name: 'Tafel' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Einheit bilden' })).toHaveCount(0);
 });

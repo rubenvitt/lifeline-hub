@@ -16,29 +16,33 @@ import {
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep einheiten`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
- *   gliederung.png      frontend/src/pages/EinheitenPage.tsx (Tabelle „Gliederung“,
- *                       frontend/src/kraefte/KraeftebaumZelle.tsx, components/Datensicht.tsx)
- *   einheit-bilden.png  frontend/src/pages/EinheitenPage.tsx (Dialog „Einheit bilden“ mit den
- *                       Feldern „Vorlage“ und „Abschnitt“,
- *                       frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx)
+ *   arbeitsplatz.png    frontend/src/pages/EinheitDetailPage.tsx (Arbeitsplatz der Einheit, LLH-2542:
+ *                       frontend/src/kraefte/arbeitsplatz/ArbeitsplatzGliederung.tsx,
+ *                       EinheitFelder.tsx, PersonenPool.tsx, QualiZeile.tsx, arbeitsplatz.css;
+ *                       Reiter „Besatzung“ mit frontend/src/pages/einheit/FahrzeugeBesatzung.tsx)
+ *   einheit-bilden.png  frontend/src/kraefte/EinheitBildenDialog.tsx (Dialog „Einheit bilden“ aus
+ *                       dem Kopf von pages/KraefteuebersichtPage.tsx, mit den Feldern „Vorlage“
+ *                       und „Abschnitt“, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx)
  *   vorlage-bilden.png  frontend/src/pages/EinheitAusVorlagePage.tsx (Seite „Einheit aus Vorlage
  *                       bilden“: Kopf, Baum der Vorlage, Aktion mit Zusammenfassung;
  *                       frontend/src/components/Erfassung.tsx)
- *   kopf.png            frontend/src/pages/einheit/EinheitKopf.tsx (Paneel „Kopfdaten“,
+ *   kopf.png            frontend/src/pages/einheit/EinheitKopf.tsx (Reiter „Angaben“, Paneel „Kopfdaten“,
  *                       frontend/src/kraefte/EinheitZeichen.tsx, components/InlineAngabe.tsx)
- *   zeichen.png         frontend/src/pages/einheit/EinheitZeichenPaneel.tsx (Paneel „Taktisches
+ *   zeichen.png         frontend/src/pages/einheit/EinheitZeichenPaneel.tsx (Reiter „Angaben“, Paneel „Taktisches
  *                       Zeichen“ mit offener Zeile „Organisation“)
  *   besatzung.png       frontend/src/pages/einheit/FahrzeugeBesatzung.tsx (Paneel „Fahrzeuge und
  *                       Besatzung“: Fahrzeugzeilen mit FMS-Status, Besatzung und „Personal der
  *                       Einheit übernehmen“, Personen mit
  *                       Marken und Menü, „Ohne Fahrzeug“; frontend/src/kraefte/KraeftebaumZelle.tsx,
  *                       frontend/src/pages/einheit/ZuordnenAuswahl.tsx)
- *   aufgeloest.png      frontend/src/kraefte/EntlassenBlock.tsx (Block unter der Gliederung)
+ *   aufgeloest.png      frontend/src/kraefte/EntlassenBlock.tsx (Block unter der Tafel der Seite
+ *                       „Kräfte“, pages/KraefteuebersichtPage.tsx)
  *
  * Demo-Lücke (D3): die Demo-Einheiten haben keinen Einheitsführer. Die Spec setzt Anna Probe als
  * Einheitsführerin der Rettungsstaffel. Unterstellung und Besatzung tragen die Demo-Daten
  * (LLH-1230); die Spec gibt die vierte Kraft der Staffel aus dem RTW frei, damit sie unter „Ohne
- * Fahrzeug“ steht (LLH-1036 Teil II). Für den Block „Aufgelöst“ bildet sie eine Einheit, gibt ihr eine
+ * Fahrzeug“ steht (LLH-1036 Teil II), und legt die freie Kraft „Mia Beispiel“ an, damit der
+ * Arbeitsplatz rechts eine Person mit „→ Rettungsstaffel“ zeigt. Für den Block „Aufgelöst“ bildet sie eine Einheit, gibt ihr eine
  * Alarmierung (eine Spur, sonst löschte das Auflösen sie ganz) und löst sie auf (LLH-1079).
  * Die Vorschau zeigt die Demo-Vorlage „Sanitätszug Musterstadt“ gegen den Demo-Einsatz, in dem
  * ihre Kräfte schon den gleichnamigen Einheiten angehören: die Zeilen tragen „in «…»“ und
@@ -95,6 +99,16 @@ test.describe(KAPITEL, () => {
         `/api/incidents/${demo.id}/vehicles/${vierte.fahrzeug_id}/crew/${vierte.id}`,
       );
 
+      // Eine freie Kraft für die Spalte „Personen“ des Arbeitsplatzes („→ Rettungsstaffel“).
+      const alle = (await (
+        await api.get(`/api/incidents/${demo.id}/personnel`)
+      ).json()) as Person[];
+      if (!alle.some((p) => p.name === 'Mia Beispiel')) {
+        await fuelle(api, 'post', `/api/incidents/${demo.id}/personnel`, {
+          adhoc: { name: 'Mia Beispiel' },
+        });
+      }
+
       const alt = await fuelle<Einheit>(api, 'post', `/api/incidents/${demo.id}/units`, {
         name: 'Erkundungstrupp',
       });
@@ -111,23 +125,36 @@ test.describe(KAPITEL, () => {
     }
   });
 
-  test('Gliederung der Einheiten', async ({ page }) => {
+  // Überblick des Moduls: der ganze Arbeitsplatz, drei Spalten am Fükw (ab 1400 px).
+  test('Arbeitsplatz der Einheit', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
+    const rettung = await einheitNamens(page.request, demo.id, 'Rettungsstaffel');
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/einheiten`);
-    const tabelle = page.getByRole('region', { name: 'Gliederung' });
-    await expect(tabelle.getByRole('link', { name: 'Rettungsstaffel' })).toBeVisible();
+    await page.goto(`/einsaetze/${demo.id}/einheiten/${rettung.id}`);
+    const arbeitsplatz = page.locator('[data-lfh="einheit-arbeitsplatz"]');
+    // Datenanker: Gliederung, Besatzung und Personen stehen erst mit ihren Listen.
+    await expect(
+      arbeitsplatz.getByRole('navigation', { name: 'Gliederung' }).getByText('Rettungsstaffel'),
+    ).toBeVisible();
+    await expect(
+      arbeitsplatz
+        .getByRole('region', { name: 'Fahrzeuge und Besatzung' })
+        .getByRole('group', { name: 'Fahrzeug Musterstadt 83-1' }),
+    ).toBeVisible();
+    await expect(
+      arbeitsplatz.getByRole('button', { name: 'Mia Beispiel nach Rettungsstaffel' }),
+    ).toBeVisible();
     await page.mouse.move(0, 0);
-    await fotografiere(tabelle, KAPITEL, 'gliederung');
+    await fotografiere(arbeitsplatz, KAPITEL, 'arbeitsplatz');
   });
 
   test('Dialog „Einheit bilden“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/einheiten`);
-    await page.getByRole('button', { name: 'Einheit bilden' }).first().click();
+    await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
+    await page.getByRole('main').getByRole('button', { name: 'Einheit bilden' }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Einheit bilden' });
     await dialog.getByLabel('Name').fill('2. Zug');
     await waehleIn(dialog.getByRole('combobox', { name: 'Typ' }), 'Zug');
@@ -180,7 +207,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     const rettung = await einheitNamens(page.request, demo.id, 'Rettungsstaffel');
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/einheiten/${rettung.id}`);
+    await page.goto(`/einsaetze/${demo.id}/einheiten/${rettung.id}?reiter=angaben`);
     const paneel = page.getByRole('region', { name: 'Kopfdaten' });
     await expect(
       paneel.getByRole('button', { name: 'Einheitsführer bearbeiten' }),
@@ -196,7 +223,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     const rettung = await einheitNamens(page.request, demo.id, 'Rettungsstaffel');
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/einheiten/${rettung.id}`);
+    await page.goto(`/einsaetze/${demo.id}/einheiten/${rettung.id}?reiter=angaben`);
     const paneel = page.getByRole('region', { name: 'Taktisches Zeichen' });
     await paneel.getByRole('button', { name: /^Organisation (bearbeiten|eintragen)$/ }).click();
     const auswahl = paneel.getByRole('combobox', { name: 'Organisation' });
@@ -210,8 +237,8 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/einheiten`);
-    const block = page.locator('[data-lfh="entlassen-block"]');
+    await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
+    const block = page.locator('[data-lfh="entlassen-block"]').filter({ hasText: 'Aufgelöst' });
     await block.getByText('Aufgelöst (1)').click();
     await expect(
       block.getByRole('list', { name: 'Aufgelöst' }).getByText('Erkundungstrupp'),

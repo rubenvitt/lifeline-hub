@@ -88,7 +88,7 @@ import EinsatzSpeicher from './pages/einstellungen/EinsatzSpeicher';
 import FahrzeugePage from './pages/FahrzeugePage';
 import MaterialPage from './pages/MaterialPage';
 import PersonalPage from './pages/PersonalPage';
-import EinheitenPage from './pages/EinheitenPage';
+import EinheitenWeiterleitung from './pages/EinheitenWeiterleitung';
 import EinheitDetailPage from './pages/EinheitDetailPage';
 import EinheitAusVorlagePage from './pages/EinheitAusVorlagePage';
 import EinsatzkraftPage from './pages/EinsatzkraftPage';
@@ -207,7 +207,8 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
   material: <MaterialPage />,
   verpflegung: <VerpflegungPage />,
   personal: <PersonalPage />,
-  einheiten: <EinheitenPage />,
+  // LLH-2542: die Gliederung steht auf der Tafel, „?einheit=“ öffnet den Arbeitsplatz.
+  einheiten: <EinheitenWeiterleitung />,
   einsatzabschnitte: <EinsatzabschnittePage />,
   lagebesprechung: <LagebesprechungPage />,
   // LLH-1180: die Modulroute des Fernmeldewesens zeigt den Funkplan (Reiter Funkplan,

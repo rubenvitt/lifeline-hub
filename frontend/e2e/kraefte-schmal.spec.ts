@@ -60,8 +60,11 @@ async function seede(
   return ((await antwort.json()) as { id: number }).id;
 }
 
-/** Liefert die ID der Kraft für die Personenansicht. */
-async function seedeAlles(page: Page, einsatzId: string): Promise<number> {
+/** Liefert die IDs der Kraft (Personenansicht) und der Einheit (Arbeitsplatz, LLH-2542). */
+async function seedeAlles(
+  page: Page,
+  einsatzId: string,
+): Promise<{ kraftId: number; einheitId: number }> {
   await seede(
     page,
     einsatzId,
@@ -92,8 +95,8 @@ async function seedeAlles(page: Page, einsatzId: string): Promise<number> {
     { adhoc: { bezeichnung: MATERIAL }, menge: 12 },
     'Material',
   );
-  await seede(page, einsatzId, 'units', { name: '1. Zug' }, 'Einheit');
-  return kraftId;
+  const einheitId = await seede(page, einsatzId, 'units', { name: '1. Zug' }, 'Einheit');
+  return { kraftId, einheitId };
 }
 
 /**
@@ -109,8 +112,10 @@ async function keinQuerlauf(
   vorbedingung?: () => Promise<void>,
 ) {
   await page.goto(pfad);
+  // Nur sichtbare Treffer: bei 390 px blendet die Seite den Brotkrumenpfad aus, der den Namen
+  // der Einheit ebenfalls trägt (Arbeitsplatz der Einheit, LLH-2542).
   await expect(
-    page.getByText(inhaltsWortlaut).first(),
+    page.getByText(inhaltsWortlaut).filter({ visible: true }).first(),
     `${pfad}: der Inhalt muss vor der Messung stehen — sonst misst der Test den Ladezustand`,
   ).toBeVisible();
   // Zwischen Anker und Messung: der Rollenzweig muss stehen (LFH-435), sonst mäße ein
@@ -141,15 +146,20 @@ async function keinQuerlauf(
 async function routenEinsatz(page: Page, name: string) {
   await anmelden(page, { startseite: false });
   const einsatzId = await einsatzPerApi(page, `${name} ${Date.now()}`);
-  const kraftId = await seedeAlles(page, einsatzId);
-  return { einsatzId, kraftId };
+  const ids = await seedeAlles(page, einsatzId);
+  return { einsatzId, ...ids };
 }
 
 /** Die Personenansicht (LLH-1060) braucht die ID der Kraft; der Platzhalter steht für sie. */
 const PERSONENANSICHT = 'personal/:kraftId';
+/** Der Arbeitsplatz der Einheit (LLH-2542) ersetzt die Seite „Einheiten“; er braucht ihre ID. */
+const ARBEITSPLATZ = 'einheiten/:einheitId';
 
-function routenPfad(einsatzId: string, modul: string, kraftId: number) {
-  return `/einsaetze/${einsatzId}/${modul.replace(':kraftId', String(kraftId))}`;
+function routenPfad(einsatzId: string, modul: string, ids: { kraftId: number; einheitId: number }) {
+  const pfad = modul
+    .replace(':kraftId', String(ids.kraftId))
+    .replace(':einheitId', String(ids.einheitId));
+  return `/einsaetze/${einsatzId}/${pfad}`;
 }
 
 /** Je Route ein Wortlaut, der erst MIT den Daten erscheint — siehe `keinQuerlauf`. */
@@ -157,7 +167,7 @@ const ADMIN_ROUTEN = [
   { titel: 'Fahrzeuge', modul: 'fahrzeuge', wortlaut: FUNKRUFNAME },
   { titel: 'Personal', modul: 'personal', wortlaut: KRAFT },
   { titel: 'Material', modul: 'material', wortlaut: MATERIAL },
-  { titel: 'Einheiten', modul: 'einheiten', wortlaut: '1. Zug' },
+  { titel: 'Arbeitsplatz der Einheit', modul: ARBEITSPLATZ, wortlaut: '1. Zug' },
   // Ihr Kopf trägt Funktion, Träger und Einsatzdauer.
   {
     titel: 'Personenansicht',
@@ -168,9 +178,9 @@ const ADMIN_ROUTEN = [
 
 for (const { titel, modul, wortlaut } of ADMIN_ROUTEN) {
   test(`bei 390 px läuft die Kräfte-Route ${titel} nicht waagerecht über`, async ({ page }) => {
-    const { einsatzId, kraftId } = await routenEinsatz(page, `Kraefte schmal ${titel}`);
+    const { einsatzId, ...ids } = await routenEinsatz(page, `Kraefte schmal ${titel}`);
     await page.setViewportSize(HANDSCHIRM);
-    await keinQuerlauf(page, routenPfad(einsatzId, modul, kraftId), wortlaut);
+    await keinQuerlauf(page, routenPfad(einsatzId, modul, ids), wortlaut);
   });
 }
 
@@ -289,13 +299,17 @@ const BEOBACHTER_ROUTEN: {
     },
   },
   {
-    titel: 'Einheiten',
-    modul: 'einheiten',
+    titel: 'Arbeitsplatz der Einheit',
+    modul: ARBEITSPLATZ,
     wortlaut: '1. Zug',
     vorbedingung: async (page) => {
+      // Der Reiterwechsler bleibt ohne Schreibrecht: erst er belegt, dass der Fuß gerendert hat.
       await expect(
-        page.getByRole('main').getByRole('button', { name: 'Einheit bilden', exact: true }),
-        'Vorbedingung: ohne Schreibrecht kein „Einheit bilden"',
+        page.getByRole('main').getByRole('tablist', { name: 'Bereich der Einheit' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('main').getByRole('button', { name: 'Auflösen', exact: true }),
+        'Vorbedingung: ohne Schreibrecht kein „Auflösen“',
       ).toHaveCount(0);
     },
   },
@@ -325,12 +339,10 @@ for (const { titel, modul, wortlaut, vorbedingung } of BEOBACHTER_ROUTEN) {
   test(`bei 390 px läuft die Kräfte-Route ${titel} nicht waagerecht über (Beobachter)`, async ({
     page,
   }) => {
-    const { einsatzId, kraftId } = await routenEinsatz(page, `Kraefte schmal lesend ${titel}`);
+    const { einsatzId, ...ids } = await routenEinsatz(page, `Kraefte schmal lesend ${titel}`);
     await wechsleZuRolle(page, 'beobachter', einsatzId);
     await page.setViewportSize(HANDSCHIRM);
-    await keinQuerlauf(page, routenPfad(einsatzId, modul, kraftId), wortlaut, () =>
-      vorbedingung(page),
-    );
+    await keinQuerlauf(page, routenPfad(einsatzId, modul, ids), wortlaut, () => vorbedingung(page));
   });
 }
 
@@ -492,7 +504,8 @@ test('„Einheit bilden" persistiert erst beim Absenden — und nie als „Neue 
    */
   const einsatzId = await einsatzPerApi(page, `Gliederung ${Date.now()}`);
   await page.setViewportSize(HANDSCHIRM);
-  await page.goto(`/einsaetze/${einsatzId}/einheiten`);
+  // „Einheit bilden“ steht seit LLH-2542 im Kopf der Seite „Kräfte“.
+  await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
 
   // Auf den Seiteninhalt gescopt (die Kopfzeile trägt eigene Knöpfe), `exact` gegen Zusätze.
   const bildenKnopf = page

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { dialogSteht } from './dialog-kern';
+import { zeigeReiter } from './einheit-fixture';
 import { anmeldenAlsAdmin } from './rollen-kern';
 
 /**
@@ -98,7 +99,9 @@ test('Eintreffen melden und als Einheit übernehmen mit Ziel BR Nord (LLH-1383, 
   }
 
   // Über den Sprung ins Detail der Einheit und von dort zurück auf die hervorgehobene Karte.
+  // Die Herkunft steht in den Kopfdaten, im Reiter „Angaben“ des Arbeitsplatzes (LLH-2542).
   await karte.getByRole('link', { name: '83-1' }).click();
+  await zeigeReiter(page, 'Angaben');
   const herkunft = page.getByRole('link', { name: `aus Nachforderung #${nfId}` });
   await expect(herkunft).toBeVisible();
   await herkunft.click();

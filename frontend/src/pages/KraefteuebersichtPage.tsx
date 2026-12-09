@@ -14,7 +14,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   einheitDetailPfad,
-  einheitenPfad,
   fahrzeugePfad,
   lageberichtDetailPfad,
   personalPfad,
@@ -33,7 +32,7 @@ import {
   nurErfassen,
 } from '../einsatz/schreibrecht';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
-import { listeEinheiten, setzeEinheitStatus } from '../api/einheiten';
+import { listAufgeloesteEinheiten, listeEinheiten, setzeEinheitStatus } from '../api/einheiten';
 import { listeEinsatzPersonal, listEntlassenesPersonal } from '../api/einsatzPersonal';
 import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../api/einsatzFahrzeuge';
 import { listEinsatzMaterial, listEntlassenesMaterial } from '../api/einsatzMaterial';
@@ -122,6 +121,7 @@ import { baueTafel, ohneBelegt } from '../kraefte/tafel/tafelKern';
 import KraefteTafel, { type TafelKontext } from '../kraefte/tafel/KraefteTafel';
 import type { MenueEintrag } from '../components/MenueAusloeser';
 import PersonalDisponierenModal from '../kraefte/PersonalDisponierenModal';
+import EinheitBildenDialog from '../kraefte/EinheitBildenDialog';
 
 /**
  * Seite „Kräfte“ (LLH-2540, Entwurf LLH-2294,
@@ -240,6 +240,7 @@ export default function KraefteuebersichtPage() {
   const imVerlauf = ansicht === 'verlauf';
   const [aktiveFragen, setzeFrage] = useFrageAdresse();
   const [disponierenOffen, setDisponierenOffen] = useState(false);
+  const [bildenOffen, setBildenOffen] = useState(false);
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -265,6 +266,12 @@ export default function KraefteuebersichtPage() {
     queryKey: einsatzKeys.fahrzeugeEntlassene(einsatzId),
     queryFn: () => listEntlasseneFahrzeuge(einsatzId),
     enabled: frei.fahrzeuge === true,
+  });
+  // Aufgelöste Einheiten (LLH-1079) stehen seit LLH-2542 hier statt auf der Seite „Einheiten“.
+  const aufgeloesteQuery = useQuery({
+    queryKey: einsatzKeys.einheitenAufgeloeste(einsatzId),
+    queryFn: () => listAufgeloesteEinheiten(einsatzId),
+    enabled: frei.einheiten === true,
   });
   const materialEntlassenQuery = useQuery({
     queryKey: einsatzKeys.materialEntlassene(einsatzId),
@@ -1042,7 +1049,8 @@ export default function KraefteuebersichtPage() {
                 }
                 disabled={einheitenGesperrt}
                 title={einheitenGesperrt ? KEINE_BERECHTIGUNG : undefined}
-                onClick={() => navigate(einheitenPfad(einsatzId))}
+                // Der Dialog fragt hier (LLH-2542); danach öffnet der Arbeitsplatz der neuen Einheit.
+                onClick={() => setBildenOffen(true)}
               >
                 Einheit bilden
               </Button>
@@ -1120,7 +1128,7 @@ export default function KraefteuebersichtPage() {
               <SeitenLeer
                 titel="Keine Einheiten und keine Kräfte im Einsatz"
                 {...(darfEinheiten && !einheitenGesperrt
-                  ? { aktion: { label: 'Einheit bilden', pfad: einheitenPfad(einsatzId) } }
+                  ? { aktion: { label: 'Einheit bilden', onClick: () => setBildenOffen(true) } }
                   : {})}
               />
             ) : (
@@ -1195,6 +1203,19 @@ export default function KraefteuebersichtPage() {
                   beendetAt: ef.beendet_at,
                 })),
               ]}
+            />
+            {/* Die lesende Ansicht der aufgelösten Einheit (LLH-1266) liegt auf ihrem Arbeitsplatz. */}
+            <EntlassenBlock
+              titel="Aufgelöst"
+              endeWort="aufgelöst"
+              aufgeklappt={druckt}
+              eintraege={(aufgeloesteQuery.data ?? []).map((e) => ({
+                id: e.id,
+                name: e.name,
+                zusatz: e.typ_label,
+                beendetAt: e.aufgeloest_at,
+              }))}
+              ziel={(eid) => einheitDetailPfad(einsatzId, eid)}
             />
             <EntlassenBlock
               titel="Aus dem Einsatz genommen"
@@ -1271,6 +1292,14 @@ export default function KraefteuebersichtPage() {
         einsatz={einsatz}
         onSchliessen={() => setDisponierenOffen(false)}
       />
+      {darfEinheiten && !einheitenGesperrt && (
+        <EinheitBildenDialog
+          einsatzId={einsatzId}
+          einsatz={einsatz}
+          offen={bildenOffen}
+          onSchliessen={() => setBildenOffen(false)}
+        />
+      )}
     </div>
   );
 }

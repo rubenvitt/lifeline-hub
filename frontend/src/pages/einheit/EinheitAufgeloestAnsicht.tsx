@@ -20,7 +20,8 @@ import {
 import { KennungsLink } from '../../components/kennungsLink';
 import { funktionText } from '../../kraefte/einsatzfunktionKern';
 import KraftZeitachse from '../../kraefte/KraftZeitachse';
-import { einheitenPfad, einsatzkraftPfad, fahrzeugePfad } from '../../routing/deeplinks';
+import { modulName } from '../../einsatz/modulRegistry';
+import { einsatzkraftPfad, fahrzeugePfad, kraefteuebersichtPfad } from '../../routing/deeplinks';
 import { groupLetzteBesetzung, type EinheitRechte } from './einheitAnsichtKern';
 import { ListenRueckweg } from '../../components/ListenRueckweg';
 
@@ -179,7 +180,13 @@ export default function EinheitAufgeloestAnsicht({
           items={[
             { title: <Link to="/einsaetze">Einsätze</Link> },
             { title: einsatz.bezeichnung },
-            { title: <ListenRueckweg to={einheitenPfad(einsatzId)}>Einheiten</ListenRueckweg> },
+            {
+              title: (
+                <ListenRueckweg to={kraefteuebersichtPfad(einsatzId)}>
+                  {modulName('kraefteuebersicht')}
+                </ListenRueckweg>
+              ),
+            },
             { title: einheit.name },
           ]}
         />
