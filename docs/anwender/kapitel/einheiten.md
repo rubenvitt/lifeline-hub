@@ -50,6 +50,12 @@ zuordnen dürfen Einsatzverwaltung und Führungspersonal.
    „Nicht frei“ mit den Personen anderer Einheiten.
 6. „Zur Tafel“ unten führt zurück auf die Seite „Kräfte“, ebenso „Kräfte“ im Pfad über dem Titel.
 
+In der Bediendichte „Komfortabel“ oder „Handschuh“ steht nur die Einheit im Bild. „Gliederung“
+und „Personen · n frei“ über der Einheit öffnen die beiden Spalten als Blatt von links und von
+rechts. Die Wahl einer Einheit in der Gliederung wechselt zu ihr und schließt das Blatt. Das Blatt
+„Personen“ bleibt nach „→ Einheit“ offen und nennt oben, wer zuletzt zugeordnet wurde, etwa
+„Zugeordnet: Svenja Vorlage → Trupp Logistik“.
+
 ### Eine Einheit bilden
 
 Für Einsatzverwaltung und Führungspersonal:

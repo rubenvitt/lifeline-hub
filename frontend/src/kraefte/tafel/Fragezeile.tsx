@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import { Popover } from 'antd';
+import { useState, type CSSProperties } from 'react';
 import { Augenbraue, schriftStil, useRollen } from '../../components/instrument';
 import { kennzahlenbandStil, zahlFarbe } from '../../components/instrument/Kennzahl';
 import '../../theme/sprache.css';
@@ -13,7 +14,30 @@ import { FRAGE_WORT, FRAGEN, type FrageSchluessel, type FrageWert } from './frag
  * einer Zeile und endet mit „…“, der volle Text steht im `title` und im zugänglichen Namen. Wort
  * vor Farbe (Prüfliste 6): die Zahl trägt den Ton, die Augenbraue sagt, was gezählt wird; Alarm und
  * Achtung haben dazu eine abgestufte Innenkante wie die `Kennzahl` (6 bzw. 3 px).
+ *
+ * Tablet-Form (LLH-2544, Entwurf E2): drei feste Felder, „Wer ist frei“, „Ohne Rückmeldung“ und
+ * „Weitere Fragen“. Das dritte nennt die übrigen vier mit Wort und Zahl und öffnet sie als Felder
+ * in einer Blase; ist eine davon gewählt, rahmt es sich blau und nennt sie vorn. Fest statt nach
+ * Dringlichkeit sortiert, damit kein Feld springt.
  */
+
+/** Felder der Tablet-Form vor „Weitere Fragen“. */
+export const TABLET_FRAGEN: readonly FrageSchluessel[] = ['frei', 'rueckmeldung'];
+
+/** Die übrigen Fragen, gesammelt unter „Weitere Fragen“. */
+export const WEITERE_FRAGEN: readonly FrageSchluessel[] = FRAGEN.filter(
+  (f) => !TABLET_FRAGEN.includes(f),
+);
+
+/** Kurzwort einer Frage in der Sammelzeile „Weitere Fragen“. */
+const KURZWORT: Record<FrageSchluessel, string> = {
+  da: 'Da',
+  frei: 'Frei',
+  rueckmeldung: 'Ohne Rückmeldung',
+  abloesung: 'Ablösung',
+  ausfall: 'Ausfall',
+  erwartet: 'Erwartet',
+};
 
 const KANTE: Record<FrageWert['ton'], number> = { neutral: 0, normal: 0, achtung: 3, alarm: 6 };
 
@@ -21,6 +45,8 @@ interface FragezeileProps {
   fragen: Record<FrageSchluessel, FrageWert>;
   aktiv: ReadonlySet<FrageSchluessel>;
   onWahl: (frage: FrageSchluessel) => void;
+  /** `tablet`: drei Felder, der Rest unter „Weitere Fragen“ (LLH-2544). */
+  form?: 'voll' | 'tablet';
 }
 
 function zahlZeichen(w: FrageWert): string {
@@ -43,100 +69,245 @@ function zusatzText(w: FrageWert): string | null {
   return w.zusatz;
 }
 
-export default function Fragezeile({ fragen, aktiv, onWahl }: FragezeileProps) {
+/** Innenkante und Wahlrahmen eines Feldes. */
+function feldSchatten(
+  rollen: ReturnType<typeof useRollen>['rollen'],
+  kante: number,
+  kantenFarbe: string,
+  gewaehlt: boolean,
+): string | undefined {
+  const schatten = [
+    kante > 0 ? `inset ${kante}px 0 0 0 ${kantenFarbe}` : null,
+    gewaehlt ? `inset 0 0 0 2px ${rollen.bedien}` : null,
+  ].filter(Boolean);
+  return schatten.length > 0 ? schatten.join(', ') : undefined;
+}
+
+function useFeldStil() {
   const { token, rollen } = useRollen();
+  return (gewaehlt: boolean, schatten: string | undefined, bedienbar: boolean): CSSProperties => ({
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: token.marginXXS,
+    minWidth: 0,
+    minHeight: token.controlHeight,
+    paddingBlock: token.paddingSM,
+    paddingInline: token.padding,
+    border: 0,
+    borderRadius: 0,
+    textAlign: 'start',
+    font: 'inherit',
+    color: rollen.text,
+    background: gewaehlt ? rollen.bedienFlaeche : undefined,
+    boxShadow: schatten,
+    cursor: bedienbar ? 'pointer' : 'default',
+  });
+}
+
+function FrageFeld({
+  f,
+  w,
+  gewaehlt,
+  onWahl,
+}: {
+  f: FrageSchluessel;
+  w: FrageWert;
+  gewaehlt: boolean;
+  onWahl: (frage: FrageSchluessel) => void;
+}) {
+  const { token, rollen } = useRollen();
+  const feldStil = useFeldStil();
+  const kante = w.zustand === 'daten' ? KANTE[w.ton] : 0;
+  const kantenFarbe = w.ton === 'alarm' ? rollen.alarm : rollen.achtung;
+  const zusatz = zusatzText(w);
+  return (
+    <button
+      type="button"
+      className="lfh-kennzahl lfh-kennzahl__ziel"
+      data-lfh="frage"
+      data-frage={f}
+      data-zustand={w.zustand}
+      data-ton={w.zustand === 'daten' ? w.ton : undefined}
+      aria-pressed={gewaehlt}
+      aria-busy={w.zustand === 'laden' || undefined}
+      // Gesperrt ohne Grund im Tooltip: der Grund steht sichtbar als Zusatz (M16).
+      disabled={w.zustand !== 'daten'}
+      title={zusatz ?? undefined}
+      onClick={() => onWahl(f)}
+      style={feldStil(
+        gewaehlt,
+        feldSchatten(rollen, kante, kantenFarbe, gewaehlt),
+        w.zustand === 'daten',
+      )}
+    >
+      <Augenbraue>{FRAGE_WORT[f]}</Augenbraue>
+      <span
+        style={{
+          display: 'flex',
+          alignItems: 'baseline',
+          gap: token.marginXS,
+          minWidth: 0,
+        }}
+      >
+        <span
+          data-lfh="frage-zahl"
+          style={{
+            ...schriftStil('datenwertKlein'),
+            color: zahlFarbe(rollen, w.ton, w.zustand === 'daten' ? 'daten' : 'laden'),
+            flex: '0 0 auto',
+          }}
+        >
+          {zahlZeichen(w)}
+        </span>
+        <span
+          data-lfh="frage-zusatz"
+          style={{
+            ...schriftStil('textKlein'),
+            color: rollen.text2,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {zusatz ?? '\u00a0'}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * „Weitere Fragen“ der Tablet-Form: ein Feld mit den übrigen vier als „Wort Zahl“, ein Tipp öffnet
+ * sie als volle Felder in einer Blase. Die Blase bleibt nach einer Wahl offen, damit eine zweite
+ * Frage dazu kommen kann; Escape oder ein Tipp daneben schließt sie.
+ */
+function WeitereFragen({
+  fragen,
+  aktiv,
+  onWahl,
+}: Required<Pick<FragezeileProps, 'fragen' | 'aktiv' | 'onWahl'>>) {
+  const { token, rollen } = useRollen();
+  const feldStil = useFeldStil();
+  const [offen, setOffen] = useState(false);
+  const gewaehlt = WEITERE_FRAGEN.filter((f) => aktiv.has(f));
+  // Gewählte vorn: die Wahl springt erst nach einem eigenen Tipp, nie von selbst.
+  const folge = [...gewaehlt, ...WEITERE_FRAGEN.filter((f) => !aktiv.has(f))];
+  const ton = WEITERE_FRAGEN.map((f) => fragen[f]).some(
+    (w) => w.zustand === 'daten' && w.ton === 'alarm',
+  )
+    ? 'alarm'
+    : WEITERE_FRAGEN.map((f) => fragen[f]).some((w) => w.zustand === 'daten' && w.ton === 'achtung')
+      ? 'achtung'
+      : null;
+  const kante = ton === 'alarm' ? KANTE.alarm : ton === 'achtung' ? KANTE.achtung : 0;
+  const kantenFarbe = ton === 'alarm' ? rollen.alarm : rollen.achtung;
+  const name = folge
+    .map((f) => `${KURZWORT[f]} ${zahlZeichen(fragen[f])}${aktiv.has(f) ? ' (gewählt)' : ''}`)
+    .join(', ');
+  return (
+    <Popover
+      trigger="click"
+      placement="bottomRight"
+      open={offen}
+      onOpenChange={setOffen}
+      arrow={false}
+      content={
+        <div
+          role="group"
+          aria-label="Weitere Fragen"
+          data-lfh="fragen-weitere-blase"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setOffen(false);
+          }}
+          style={{
+            ...kennzahlenbandStil(rollen, 1),
+            width: 'min(320px, 80vw)',
+          }}
+        >
+          {WEITERE_FRAGEN.map((f) => (
+            <FrageFeld key={f} f={f} w={fragen[f]} gewaehlt={aktiv.has(f)} onWahl={onWahl} />
+          ))}
+        </div>
+      }
+    >
+      <button
+        type="button"
+        className="lfh-kennzahl lfh-kennzahl__ziel"
+        data-lfh="frage-weitere"
+        aria-expanded={offen}
+        aria-haspopup="true"
+        aria-label={`Weitere Fragen: ${name}`}
+        data-gewaehlt={gewaehlt.length > 0 || undefined}
+        style={feldStil(
+          gewaehlt.length > 0,
+          feldSchatten(rollen, kante, kantenFarbe, gewaehlt.length > 0),
+          true,
+        )}
+      >
+        <Augenbraue>Weitere Fragen</Augenbraue>
+        <span
+          data-lfh="frage-weitere-zeile"
+          style={{
+            ...schriftStil('text'),
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {folge.map((f, i) => {
+            const w = fragen[f];
+            return (
+              <span key={f} data-frage={f}>
+                {i > 0 && <span style={{ color: rollen.text2 }}> · </span>}
+                <span
+                  style={{
+                    color: zahlFarbe(rollen, w.ton, w.zustand === 'daten' ? 'daten' : 'laden'),
+                    fontWeight: aktiv.has(f) ? 600 : undefined,
+                    textDecorationLine: aktiv.has(f) ? 'underline' : 'none',
+                    textDecorationColor: rollen.bedien,
+                    textUnderlineOffset: 3,
+                  }}
+                >
+                  {KURZWORT[f]} {zahlZeichen(w)}
+                </span>
+              </span>
+            );
+          })}
+        </span>
+        <span
+          style={{ ...schriftStil('textKlein'), color: rollen.text2, marginTop: token.marginXXS }}
+        >
+          {gewaehlt.length > 0 ? `${gewaehlt.length} gewählt` : '\u00a0'}
+        </span>
+      </button>
+    </Popover>
+  );
+}
+
+export default function Fragezeile({ fragen, aktiv, onWahl, form = 'voll' }: FragezeileProps) {
+  const { rollen } = useRollen();
+  const tablet = form === 'tablet';
   return (
     <div
       role="group"
       aria-label="Fragen zur Lage der Kräfte"
       data-lfh="fragezeile"
+      data-form={form}
       data-fugenraster=""
       style={{
         ...kennzahlenbandStil(rollen),
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))',
+        gridTemplateColumns: tablet
+          ? 'repeat(3, minmax(0, 1fr))'
+          : 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))',
       }}
     >
-      {FRAGEN.map((f) => {
-        const w = fragen[f];
-        const gewaehlt = aktiv.has(f);
-        const kante = w.zustand === 'daten' ? KANTE[w.ton] : 0;
-        const kantenFarbe = w.ton === 'alarm' ? rollen.alarm : rollen.achtung;
-        const zusatz = zusatzText(w);
-        const schatten = [
-          kante > 0 ? `inset ${kante}px 0 0 0 ${kantenFarbe}` : null,
-          gewaehlt ? `inset 0 0 0 2px ${rollen.bedien}` : null,
-        ].filter(Boolean);
-        const stil: CSSProperties = {
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'stretch',
-          gap: token.marginXXS,
-          minWidth: 0,
-          minHeight: token.controlHeight,
-          paddingBlock: token.paddingSM,
-          paddingInline: token.padding,
-          border: 0,
-          borderRadius: 0,
-          textAlign: 'start',
-          font: 'inherit',
-          color: rollen.text,
-          background: gewaehlt ? rollen.bedienFlaeche : undefined,
-          boxShadow: schatten.length > 0 ? schatten.join(', ') : undefined,
-          cursor: w.zustand === 'daten' ? 'pointer' : 'default',
-        };
-        return (
-          <button
-            key={f}
-            type="button"
-            className="lfh-kennzahl lfh-kennzahl__ziel"
-            data-lfh="frage"
-            data-frage={f}
-            data-zustand={w.zustand}
-            data-ton={w.zustand === 'daten' ? w.ton : undefined}
-            aria-pressed={gewaehlt}
-            aria-busy={w.zustand === 'laden' || undefined}
-            // Gesperrt ohne Grund im Tooltip: der Grund steht sichtbar als Zusatz (M16).
-            disabled={w.zustand !== 'daten'}
-            title={zusatz ?? undefined}
-            onClick={() => onWahl(f)}
-            style={stil}
-          >
-            <Augenbraue>{FRAGE_WORT[f]}</Augenbraue>
-            <span
-              style={{
-                display: 'flex',
-                alignItems: 'baseline',
-                gap: token.marginXS,
-                minWidth: 0,
-              }}
-            >
-              <span
-                data-lfh="frage-zahl"
-                style={{
-                  ...schriftStil('datenwertKlein'),
-                  color: zahlFarbe(rollen, w.ton, w.zustand === 'daten' ? 'daten' : 'laden'),
-                  flex: '0 0 auto',
-                }}
-              >
-                {zahlZeichen(w)}
-              </span>
-              <span
-                data-lfh="frage-zusatz"
-                style={{
-                  ...schriftStil('textKlein'),
-                  color: rollen.text2,
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {zusatz ?? ' '}
-              </span>
-            </span>
-          </button>
-        );
-      })}
+      {(tablet ? TABLET_FRAGEN : FRAGEN).map((f) => (
+        <FrageFeld key={f} f={f} w={fragen[f]} gewaehlt={aktiv.has(f)} onWahl={onWahl} />
+      ))}
+      {tablet && <WeitereFragen fragen={fragen} aktiv={aktiv} onWahl={onWahl} />}
     </div>
   );
 }

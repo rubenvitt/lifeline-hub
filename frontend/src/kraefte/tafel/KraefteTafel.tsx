@@ -30,6 +30,7 @@ import type { Hinweis } from '../meldebild/hinweise';
 import { lagewort } from '../meldebild/lagewort';
 import NichtUebernommenMarke from '../NichtUebernommenMarke';
 import type { FrageTreffer } from './fragen';
+import Seitenmarke from './Seitenmarke';
 import { TafelZiehen, useZiehbar, useZiel } from './TafelZiehen';
 import type { Platzierung } from './umgliedernKern';
 import type { ZiehDaten, ZielDaten } from './umgliedernKern';
@@ -126,6 +127,11 @@ interface KraefteTafelProps {
   eigeneSchritte?: number;
   /** Quittung der letzten Umgliederung (`QuittungsZeile`): schwebt unten über der Tafel. */
   quittung?: ReactNode;
+  /**
+   * `tablet` (LLH-2544, `useTabletForm`): Spalten rasten ein, Seitenmarke darunter, große Griffe,
+   * kein Ziehen (nur der Menüweg).
+   */
+  form?: 'voll' | 'tablet';
 }
 
 const karteSchluessel = (k: TafelKarteImPlatz) => k.zeile.key;
@@ -133,6 +139,13 @@ const kartePlatz = (k: TafelKarteImPlatz) => k.platz;
 
 /** Mindestbreite einer Spalte in px (Entwurf LLH-2294). */
 export const SPALTE_MIN = 280;
+
+/**
+ * Breite einer Spalte in der Tablet-Form (Entwurf LLH-2544 E3): zweieinhalb Spalten im Bild, die
+ * angeschnittene zeigt, dass es weitergeht; nie schmaler als 320 px, damit Name und Stärke einer
+ * Karte nebeneinander passen.
+ */
+export const SPALTE_TABLET = 'max(320px, calc(100% / 2.5))';
 
 function Klein({ children, farbe }: { children: ReactNode; farbe?: string }) {
   const { rollen } = useRollen();
@@ -555,7 +568,14 @@ function Karte({
             style={{
               padding: 0,
               height: 'auto',
+              // Ohne Grenze wäre der Knopf so breit wie sein Text und liefe unter die Stärke
+              // („Rettungsstaffel0/0/4//4“ bei 1280 px); so bricht der Name um.
+              maxWidth: '100%',
+              justifyContent: 'flex-start',
               whiteSpace: 'normal',
+              // Ein langes Wort in schmaler Unterkarte (Handschuh) trennt, statt überzulaufen.
+              hyphens: 'auto',
+              overflowWrap: 'anywhere',
               textAlign: 'start',
               fontWeight: 600,
               color: rollen.text,
@@ -888,10 +908,12 @@ function Spalte({
   spaltenKey,
   abschnittId,
   name,
+  tablet,
 }: {
   children: ReactNode;
   kopf: ReactNode;
   spaltenKey: string;
+  tablet: boolean;
   /** Ziel einer gezogenen Karte: der Abschnitt der Spalte, `null` für „Ohne Abschnitt“. */
   abschnittId: number | null;
   name: string;
@@ -903,10 +925,12 @@ function Spalte({
       ref={ziel.ref}
       data-lfh="tafel-spalte"
       data-key={spaltenKey}
+      data-name={name}
       style={{
         ...ziel.stil,
-        flex: `1 0 ${SPALTE_MIN}px`,
+        // Die Breite gibt das Raster der Tafel vor (`gridAutoColumns`).
         minWidth: SPALTE_MIN,
+        scrollSnapAlign: tablet ? 'start' : undefined,
         display: 'flex',
         flexDirection: 'column',
         borderInlineEnd: `1px solid ${rollen.linie}`,
@@ -929,7 +953,10 @@ export default function KraefteTafel({
   halten = false,
   eigeneSchritte = 0,
   quittung,
+  form = 'voll',
 }: KraefteTafelProps) {
+  const tablet = form === 'tablet';
+  const flaeche = useRef<HTMLDivElement | null>(null);
   const { token, rollen } = useRollen();
   const [ziehtGerade, setZiehtGerade] = useState(false);
   /**
@@ -974,12 +1001,13 @@ export default function KraefteTafel({
   );
   return (
     <TafelZiehen
-      aktiv={u?.ziehbar ?? false}
+      // Am Tablet rollt der Finger die Tafel; umgegliedert wird nur über die Menüs (E4).
+      aktiv={!tablet && (u?.ziehbar ?? false)}
       fahrzeugZiele={u?.fahrzeugZiele ?? false}
       onZug={(z, ziel) => u?.ziehe(z, ziel)}
       onLaeuft={setZiehtGerade}
     >
-      <div ref={wurzel} {...bereich} style={{ position: 'relative' }}>
+      <div ref={wurzel} {...bereich} data-form={form} style={{ position: 'relative' }}>
         {quittung != null && (
           <div
             data-lfh="tafel-quittung-ort"
@@ -987,7 +1015,8 @@ export default function KraefteTafel({
             style={{
               position: 'absolute',
               insetInline: token.paddingSM,
-              bottom: token.paddingSM,
+              // Am Tablet über der Seitenmarke.
+              bottom: token.paddingSM + (tablet ? token.controlHeight : 0),
               zIndex: 2,
               display: 'flex',
               justifyContent: 'center',
@@ -1025,17 +1054,27 @@ export default function KraefteTafel({
           </div>
         )}
         <div
+          ref={flaeche}
           data-lfh="kraefte-tafel"
           role="region"
           aria-label="Tafel nach Abschnitten"
           // Rollbar per Tastatur (axe `scrollable-region-focusable`).
           tabIndex={0}
           style={{
-            display: 'flex',
+            // Ein Raster statt Flex: die Zeile ist so hoch wie die längste Spalte, und jede Spalte
+            // streckt sich darauf. In Flex wären die Spalten nur so hoch wie die Fläche, und der
+            // klebende Spaltenkopf rollte mit seiner Spalte davon (Prüfliste 13, LLH-2544).
+            display: 'grid',
+            gridAutoFlow: 'column',
+            gridAutoColumns: tablet ? SPALTE_TABLET : `minmax(${SPALTE_MIN}px, 1fr)`,
             alignItems: 'stretch',
             overflow: 'auto',
-            maxHeight: 'max(480px, calc(100dvh - 240px))',
+            // Am Tablet steht die Seitenmarke darunter mit im Fenster.
+            maxHeight: tablet
+              ? `max(360px, calc(100dvh - 240px - ${token.controlHeight}px))`
+              : 'max(480px, calc(100dvh - 240px))',
             scrollPaddingBlockStart: token.controlHeight + token.paddingXS * 2,
+            scrollSnapType: tablet ? 'x mandatory' : undefined,
             border: `1px solid ${rollen.linie}`,
             background: rollen.grund,
           }}
@@ -1043,6 +1082,7 @@ export default function KraefteTafel({
           {ohneBelegt(o, erwartetZeilen.length) && (
             <Spalte
               spaltenKey="sp-ohne"
+              tablet={tablet}
               abschnittId={null}
               name={OHNE_ABSCHNITT}
               kopf={
@@ -1092,6 +1132,7 @@ export default function KraefteTafel({
             <Spalte
               key={s.key}
               spaltenKey={s.key}
+              tablet={tablet}
               abschnittId={s.abschnittId}
               name={s.name}
               kopf={
@@ -1120,6 +1161,15 @@ export default function KraefteTafel({
             </Spalte>
           ))}
         </div>
+        {tablet && (
+          <Seitenmarke
+            tafel={flaeche}
+            schluessel={[
+              ohneBelegt(o, erwartetZeilen.length) ? 'sp-ohne' : '',
+              ...tafel.spalten.map((s) => s.key),
+            ].join('|')}
+          />
+        )}
       </div>
     </TafelZiehen>
   );
