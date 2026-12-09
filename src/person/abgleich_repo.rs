@@ -5,13 +5,19 @@ use serde::Serialize;
 use sqlx::SqlitePool;
 use utoipa::ToSchema;
 
-/// Ein Vermisstenabgleich (1:1 zu `person_abgleich`).
+/// Ein Vermisstenabgleich (1:1 zu `person_abgleich`), dazu die Registriernummern beider
+/// Personen (LLH-2303): die IDs zählen über alle Einsätze und sind nie die Nummer, die die Seite
+/// zeigt.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
 pub struct AbgleichAnzeige {
     pub id: i64,
     pub einsatz_id: i64,
     pub vermisst_person_id: i64,
     pub gefunden_person_id: i64,
+    /// Registriernummer der vermissten Person (`R-042` in der Anzeige), je Einsatz gezählt.
+    pub vermisst_registrier_nr: i64,
+    /// Registriernummer der gefundenen Person, je Einsatz gezählt.
+    pub gefunden_registrier_nr: i64,
     #[sqlx(try_from = "String")]
     pub status: AbgleichStatus,
     pub erstellt_at: String,
@@ -21,8 +27,12 @@ pub struct AbgleichAnzeige {
 }
 
 const SELECT_ABGLEICH: &str = "\
-    SELECT id, einsatz_id, vermisst_person_id, gefunden_person_id, status, \
-           erstellt_at, erstellt_von, entschieden_at, entschieden_von \
+    SELECT id, einsatz_id, vermisst_person_id, gefunden_person_id, \
+           (SELECT p.registrier_nr FROM einsatz_person p \
+             WHERE p.id = person_abgleich.vermisst_person_id) AS vermisst_registrier_nr, \
+           (SELECT p.registrier_nr FROM einsatz_person p \
+             WHERE p.id = person_abgleich.gefunden_person_id) AS gefunden_registrier_nr, \
+           status, erstellt_at, erstellt_von, entschieden_at, entschieden_von \
     FROM person_abgleich";
 
 /// Legt einen Verdachts-Link an (Status `verdacht`). Die fachliche Validierung (Status der
@@ -522,6 +532,44 @@ mod tests {
             "vermisst",
             "verworfen ändert den Status nicht"
         );
+    }
+
+    /// LLH-2303: Der Abgleich nennt die Registriernummern beider Personen, nicht ihre IDs. Die
+    /// IDs zählen über alle Einsätze; hier liegen sie bewusst neben den Nummern.
+    #[tokio::test]
+    async fn abgleich_nennt_registriernummern_nicht_ids() {
+        let pool = test_pool().await;
+        let (b, e, _, _, _) = setup(&pool).await;
+        let person = |nr: i64, status: &'static str| {
+            let pool = pool.clone();
+            async move {
+                sqlx::query_scalar::<_, i64>(
+                    "INSERT INTO einsatz_person (einsatz_id, registrier_nr, status, erfasst_von, geaendert_von) \
+                     VALUES (?, ?, ?, ?, ?) RETURNING id")
+                    .bind(e).bind(nr).bind(status).bind(b).bind(b)
+                    .fetch_one(&pool).await.unwrap()
+            }
+        };
+        let v = person(90, "vermisst").await;
+        let g = person(17, "betroffen").await;
+        assert_ne!(v, 90);
+        assert_ne!(g, 17);
+
+        let a = anlegen_verdacht(&pool, e, v, g, b).await.unwrap();
+        assert_eq!(
+            (a.vermisst_registrier_nr, a.gefunden_registrier_nr),
+            (90, 17)
+        );
+        let liste = liste_je_person(&pool, e, g).await.unwrap();
+        assert_eq!(
+            (
+                liste[0].vermisst_registrier_nr,
+                liste[0].gefunden_registrier_nr
+            ),
+            (90, 17)
+        );
+        let (entschieden, _) = entscheide(&pool, e, a.id, "verworfen", b, 1).await.unwrap();
+        assert_eq!(entschieden.gefunden_registrier_nr, 17);
     }
 
     #[tokio::test]

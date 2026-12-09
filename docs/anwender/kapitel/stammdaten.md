@@ -111,7 +111,11 @@ gleich:
 
 Eine Qualifikation kann eine andere einschließen: Wer Notfallsanitäter ist, zählt auch als
 Rettungssanitäter und als Sanitäter. Die Ketten Notfallsanitäter → Rettungssanitäter → Sanitäter
-und Zugführer → Gruppenführer → Truppführer sind voreingestellt.
+und Zugführer → Gruppenführer → Truppführer sind voreingestellt. Für Rettungshundeführer legt die
+Verwaltung je Sparte eine eigene Qualifikation an, etwa „Rettungshundeführer Fläche“, „Rettungshundeführer
+Trümmer“ und „Rettungshundeführer Mantrailing“, jede mit „Schließt ein“ „Rettungshundeführer“:
+Ein Qualifikationssoll „Rettungshundeführer“ deckt dann jeder Hundeführer, eines je Sparte nur
+der passende (Kapitel [Einheiten](einheiten.md)).
 
 1. Unter „Stammdaten“ „Qualifikationen“ öffnen.
 2. In der Zeile „Bearbeiten“ wählen.

@@ -1427,7 +1427,7 @@ function materialAmOrtFlaechen(
   ];
   return [
     {
-      pfad: `${R}/einheiten/${ids.einheitId}`,
+      pfad: `${R}/einheiten/${ids.einheitId}?reiter=material`,
       anker: knopf('Decken Einheit ausgeben'),
       ziele: ziele('Einheit', /^Trage Einheit aus Einheit lösen$/),
     },

@@ -114,7 +114,12 @@ for (const dichte of DICHTEN) {
     }) => {
       const einsatzId = await einsatzAnlegen(page, `E2E 1036 Name ${dichte} ${Date.now()}`);
       const einheitId = await createEinheit(page, einsatzId, '1. Zug');
-      await ladeInDichte(page, `/einsaetze/${einsatzId}/einheiten/${einheitId}`, dichte);
+      // Kopf, Funk und Zeichen stehen im Reiter „Angaben“ (LLH-2542).
+      await ladeInDichte(
+        page,
+        `/einsaetze/${einsatzId}/einheiten/${einheitId}?reiter=angaben`,
+        dichte,
+      );
       const bodies = recordWrites(page, einsatzId, einheitId);
 
       const kopf = page.getByRole('region', { name: 'Kopfdaten' });
@@ -144,7 +149,11 @@ for (const dichte of DICHTEN) {
     }) => {
       const einsatzId = await einsatzAnlegen(page, `E2E 1036 Zeichen ${dichte} ${Date.now()}`);
       const einheitId = await createEinheit(page, einsatzId, '2. Zug');
-      await ladeInDichte(page, `/einsaetze/${einsatzId}/einheiten/${einheitId}`, dichte);
+      await ladeInDichte(
+        page,
+        `/einsaetze/${einsatzId}/einheiten/${einheitId}?reiter=angaben`,
+        dichte,
+      );
       const bodies = recordWrites(page, einsatzId, einheitId);
 
       const zeichen = page.getByRole('region', { name: 'Taktisches Zeichen' });
@@ -284,17 +293,27 @@ for (const dichte of DICHTEN) {
       await ladeInDichte(page, `/einsaetze/${einsatzId}/einheiten/${einheitId}`, dichte);
 
       const main = page.getByRole('main');
-      // Erst der Inhaltsanker, sonst wäre „fehlt“ auch im Ladezustand wahr.
-      await expect(main.getByRole('region', { name: 'Kopfdaten' })).toContainText('3. Zug');
+      const keineBedienung = async () => {
+        await expect(main.getByRole('button', { name: /^Aktionen zu Person / })).toHaveCount(0);
+        await expect(main.getByRole('combobox', { name: /zuordnen$/ })).toHaveCount(0);
+        await expect(main.getByRole('button', { name: 'Aus Einheit lösen' })).toHaveCount(0);
+        await expect(main.getByRole('button', { name: /^Aktionen zu Fahrzeug / })).toHaveCount(0);
+        await expect(main.getByRole('button', { name: /(bearbeiten|eintragen)$/ })).toHaveCount(0);
+        await expect(main.getByRole('button', { name: /^Status von / })).toHaveCount(0);
+        // Fuß des Arbeitsplatzes (LLH-2542): ohne Schreibrecht weder Auflösen noch Bilden.
+        await expect(main.getByRole('button', { name: 'Auflösen', exact: true })).toHaveCount(0);
+        await expect(main.getByRole('button', { name: 'Untereinheit bilden' })).toHaveCount(0);
+        await expect(main.locator('[data-lfh="person-zuordnen"]')).toHaveCount(0);
+      };
+      // Erst der Inhaltsanker, sonst wäre „fehlt“ auch im Ladezustand wahr. Besatzung ist der
+      // Reiter beim Öffnen (LLH-2542).
       await expect(
         main.getByRole('region', { name: 'Fahrzeuge und Besatzung' }).getByText('Beo Mitglied'),
       ).toBeVisible();
-      await expect(main.getByRole('button', { name: /^Aktionen zu Person / })).toHaveCount(0);
-      await expect(main.getByRole('combobox', { name: /zuordnen$/ })).toHaveCount(0);
-      await expect(main.getByRole('button', { name: 'Aus Einheit lösen' })).toHaveCount(0);
-      await expect(main.getByRole('button', { name: /^Aktionen zu Fahrzeug / })).toHaveCount(0);
-      await expect(main.getByRole('button', { name: /(bearbeiten|eintragen)$/ })).toHaveCount(0);
-      await expect(main.getByRole('button', { name: /^Status von / })).toHaveCount(0);
+      await keineBedienung();
+      await main.getByRole('tab', { name: 'Angaben', exact: true }).click();
+      await expect(main.getByRole('region', { name: 'Kopfdaten' })).toContainText('3. Zug');
+      await keineBedienung();
       await expect(
         main.getByRole('region', { name: 'Einheit auflösen oder stornieren' }),
       ).toHaveCount(0);

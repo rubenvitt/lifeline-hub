@@ -19,7 +19,10 @@ const HANDSCHIRM = { width: 390, height: 844 };
 /** Handschirm-Grenze der Spec, als Literal. */
 const HANDSCHIRM_OBERKANTE = 350;
 
-const ERSTE_ZEILE = '.ant-table-tbody > tr.ant-table-row, [data-lfh="datensicht-karte"]';
+// Die Seite „Kräfte“ zeigt seit LLH-2540 eine Tafel: ihre Datenzeile ist die Karte einer Einheit.
+// Die Tabelle des Meldebilds steht dort nur noch verborgen im DOM, gemessen wird das Sichtbare.
+const ERSTE_ZEILE =
+  '.ant-table-tbody > tr.ant-table-row, [data-lfh="datensicht-karte"], [data-lfh="tafel-karte"]';
 
 const FAHRZEUG = 'Florian Werkzeug 1';
 const KRAFT = 'Werkzeug, Kurt';
@@ -65,11 +68,11 @@ const SEITEN = [
 
 /** Ober- und Unterkante der ersten Datenzeile, nachdem der Anker steht. */
 async function ersteZeile(page: Page, anker: string): Promise<{ y: number; unten: number }> {
-  const zeile = page.locator(ERSTE_ZEILE).filter({ hasText: anker }).first();
+  const zeile = page.locator(ERSTE_ZEILE).filter({ hasText: anker, visible: true }).first();
   await expect(zeile).toBeVisible();
   // Gemessen wird am Anfang der Seite: kein Fokus- oder Ankersprung darf die Zahl schönen.
   expect(await page.evaluate(() => window.scrollY), 'Seite ist gerollt').toBe(0);
-  const kasten = await page.locator(ERSTE_ZEILE).first().boundingBox();
+  const kasten = await page.locator(ERSTE_ZEILE).filter({ visible: true }).first().boundingBox();
   expect(kasten, 'erste Zeile ohne Kasten').not.toBeNull();
   return { y: kasten!.y, unten: kasten!.y + kasten!.height };
 }
