@@ -1,3 +1,27 @@
+## [1.0.0-alpha.224](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.223...v1.0.0-alpha.224) (2026-12-09)
+
+### Wichtige Änderungen
+
+- **Datenbankmigration:** Beim Update wird die Tabelle der externen Stellen neu aufgebaut. Sie enthält jetzt zusätzlich die Felder „Fachrichtungen“ und „Ort“, die nur bei der Art „Krankenhaus“ zulässig sind.
+- **Schnittstelle:** Neue Abfrage der Krankenhäuser eines Einsatzes im Modul Personen. Sie steht auch UHS- und Betreuungsstellen-Geräten zur Verfügung.
+- **Prüfung der Eingaben:** Unbekannte oder zu viele Fachrichtungen sowie ein zu langer Ort werden abgelehnt. Fachrichtungen oder Ort an einer anderen Art als „Krankenhaus“ werden ebenfalls abgelehnt.
+
+### Verwaltung
+
+- Externe Stellen kennen jetzt die Art „Krankenhaus“. Dafür gibt es die Felder „Fachrichtungen“ und „Ort“. Zur Auswahl stehen die acht Fachrichtungen, die auch beim Transport verwendet werden.
+- Die Stammdaten-Seite zeigt Fachrichtungen und Ort als eigene Spalten in der Tabelle.
+- Der Hub verteilt Fachrichtungen und Ort an die angeschlossenen Geräte.
+
+### Betroffene
+
+- Beim Ziel eines Transports werden die aktiven Krankenhäuser der Organisation vorgeschlagen. Krankenhäuser, die zur Fachrichtung des Transports passen, stehen oben.
+- Das Ziel lässt sich weiterhin frei eintippen. Gespeichert wird der angezeigte Text.
+- Die Krankenhausliste steht auch offline zur Verfügung, auf dem Lagebild und auf dem UHS-Gerät.
+
+### Dokumentation
+
+- Die Anwenderdokumentation zu Stammdaten und Betroffenen wurde um die neuen Funktionen ergänzt.
+
 ## [1.0.0-alpha.223](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.222...v1.0.0-alpha.223) (2026-12-09)
 
 ### Wichtige Änderungen
