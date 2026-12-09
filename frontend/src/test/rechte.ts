@@ -8,7 +8,7 @@ import { EINSATZ_RECHTE, ERFASSBARE_MODULE, modulRecht } from '../einsatz/rechte
  * Rolle braucht deshalb die passenden Rechte. Vervollständigt wie vom Server (schreiben bringt
  * erfassen mit); jede mitgelieferte Rolle liest alle Module (LLH-2526).
  */
-const LESEN = MODUL_KEYS.filter(istModulAusblendbar).map((m) => modulRecht(m, 'read'));
+export const LESEN = MODUL_KEYS.filter(istModulAusblendbar).map((m) => modulRecht(m, 'read'));
 const ERFASSEN = ERFASSBARE_MODULE.map((m) => modulRecht(m, 'record'));
 const SCHREIBEN = [
   ...MODUL_KEYS.filter(istModulAusblendbar).map((m) => modulRecht(m, 'write')),

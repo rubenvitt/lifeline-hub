@@ -13,7 +13,7 @@ import { kopfFilterWaehlen, openKopfFilter } from '../test/kopfFilter';
 import { ort, Ortsfuehler } from '../test/ortsfuehler';
 import { setzeViewportBreite } from '../test/viewport';
 import { bestaetigeVerwerfen, dialogOhneRueckfrage } from '../test/verwerfen';
-import { eigeneRolle, mitgelieferteRollen, rechteFuer } from '../test/rechte';
+import { LESEN, eigeneRolle, mitgelieferteRollen, rechteFuer } from '../test/rechte';
 
 // Katalog und Besetzung stehen fest, statt über das Netz zu kommen (LFH-549).
 vi.mock('../fuehrung/useFunktionsVorschlaege', async () => ({
@@ -1224,7 +1224,7 @@ describe('MitgliederAbschnitt · eigene Einsatzrollen (LLH-2282)', () => {
         einsatzId={7}
         darfVerwalten
         darfFuehrungsstelleVerwalten
-        rechtegrenze={['incident:members']}
+        rechtegrenze={[...LESEN, 'incident:members']}
       />,
     );
     const ueber = await screen.findByRole('button', {
@@ -1263,7 +1263,7 @@ describe('MitgliederAbschnitt · eigene Einsatzrollen (LLH-2282)', () => {
           einsatzId={7}
           darfVerwalten
           darfFuehrungsstelleVerwalten
-          rechtegrenze={['incident:members']}
+          rechtegrenze={[...LESEN, 'incident:members']}
         />,
       );
       await userEvent.click(await screen.findByRole('combobox', { name: 'Person zum Aufnehmen' }));
@@ -1388,7 +1388,12 @@ describe('MitgliederAbschnitt · eigene Einsatzrollen (LLH-2282)', () => {
         einsatzId={7}
         darfVerwalten
         darfFuehrungsstelleVerwalten
-        rechtegrenze={['incident:members', 'module:personal:record', 'module:personal:write']}
+        rechtegrenze={[
+          ...LESEN,
+          'incident:members',
+          'module:personal:record',
+          'module:personal:write',
+        ]}
       />,
     );
     await zeile('Eva Einsatz');
