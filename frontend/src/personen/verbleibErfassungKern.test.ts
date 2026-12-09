@@ -6,9 +6,11 @@ import {
   stellenOptionen,
   rettungsmittelOptionen,
   uebergabeBody,
+  verbleibStartwerte,
   verbleibAusRettungsmittel,
   verbleibBody,
   zielNachArtwechsel,
+  zielMitZielklinik,
   zielNachStellenwahl,
 } from './verbleibErfassungKern';
 
@@ -374,5 +376,59 @@ describe('Vorbelegung aus dem Rettungsmittel (LLH-1573, design.md D6)', () => {
       nicht_geladen: ['leitstelle_einsatznummer', 'rufnamen'],
     };
     expect(verbleibAusRettungsmittel({ rettungsmittel: gekuerzt })).toBeUndefined();
+  });
+});
+
+describe('zielMitZielklinik (LLH-2552)', () => {
+  const klinik = 'Klinikum Nord';
+
+  it('Transport mit leerem Ziel übernimmt die Zielklinik', () => {
+    expect(zielMitZielklinik({ art: 'transport', ziel: undefined, zielklinik: klinik })).toBe(
+      klinik,
+    );
+    expect(zielMitZielklinik({ art: 'transport', ziel: '  ', zielklinik: ` ${klinik} ` })).toBe(
+      klinik,
+    );
+  });
+
+  it('ein eigenes Ziel bleibt', () => {
+    expect(zielMitZielklinik({ art: 'transport', ziel: 'Uniklinik', zielklinik: klinik })).toBe(
+      'Uniklinik',
+    );
+  });
+
+  it('weg vom Transport fällt nur die unveränderte Vorbelegung', () => {
+    expect(zielMitZielklinik({ art: 'entlassung', ziel: klinik, zielklinik: klinik })).toBe(
+      undefined,
+    );
+    expect(zielMitZielklinik({ art: 'entlassung', ziel: 'nach Hause', zielklinik: klinik })).toBe(
+      'nach Hause',
+    );
+  });
+
+  it('ohne Zielklinik bleibt das Ziel', () => {
+    expect(zielMitZielklinik({ art: 'transport', ziel: undefined, zielklinik: null })).toBe(
+      undefined,
+    );
+    expect(zielMitZielklinik({ art: 'transport', ziel: 'X', zielklinik: '  ' })).toBe('X');
+  });
+});
+
+describe('verbleibStartwerte (LLH-2552)', () => {
+  it('belegt das Ziel nur bei Transport vor', () => {
+    expect(verbleibStartwerte({ art: 'transport' }, 'Klinikum Nord')).toEqual({
+      art: 'transport',
+      ziel: 'Klinikum Nord',
+    });
+    expect(verbleibStartwerte({ art: 'entlassung' }, 'Klinikum Nord')).toEqual({
+      art: 'entlassung',
+    });
+    expect(verbleibStartwerte(undefined, 'Klinikum Nord')).toEqual({});
+  });
+
+  it('lässt ein vorhandenes Ziel und fehlende Zielklinik unberührt', () => {
+    const vorbelegung = { art: 'transport' as const, ziel: 'Uniklinik' };
+    expect(verbleibStartwerte(vorbelegung, 'Klinikum Nord')).toEqual(vorbelegung);
+    expect(verbleibStartwerte({ art: 'transport' }, null)).toEqual({ art: 'transport' });
   });
 });

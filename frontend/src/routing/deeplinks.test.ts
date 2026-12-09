@@ -5,6 +5,7 @@ import {
   geraetRegistrierlisteDruckPfad,
   personenDruckPfad,
   passListeDruckPfad,
+  anmeldelisteDruckPfad,
   parsePersonenDruckAuswahl,
   tiereDruckPfad,
   parseTiereDruckAuswahl,
@@ -431,6 +432,15 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     });
     expect(parsePersonenSicht(new URLSearchParams('ansicht=karte'))).toEqual({ ansicht: 'karte' });
     expect(parsePersonenSicht(new URLSearchParams(''))).toEqual({});
+  });
+  it('Ansicht „Anmeldung“ und ihr Druck (LLH-2552)', () => {
+    expect(personenPfad(E, { ansicht: 'anmeldung' })).toBe(
+      '/einsaetze/5/personen?ansicht=anmeldung',
+    );
+    expect(parsePersonenSicht(new URLSearchParams('ansicht=anmeldung'))).toEqual({
+      ansicht: 'anmeldung',
+    });
+    expect(anmeldelisteDruckPfad(E)).toBe('/einsaetze/5/personen/anmeldung-druck');
   });
   it('lagekartePfad mit Platzier-Auftrag', () => {
     /*

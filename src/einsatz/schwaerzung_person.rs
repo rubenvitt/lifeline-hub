@@ -157,6 +157,9 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
             // LLH-2550: der PZC des aktuellen Transportstands.
             ("transport_pzc_indikation", Mit),
             ("transport_pzc_dringlichkeit", Mit),
+            // LLH-2552: Marke „aus Sichtung“ und Zielklinik des aktuellen Transportstands.
+            ("transport_pzc_dringlichkeit_aus_sk", Mit),
+            ("transport_zielklinik", Mit),
             ("anlass", Mit),
             // LLH-1612: Gesundheitsangabe der Registrierung.
             ("unvertraeglichkeiten", Mit),
@@ -187,6 +190,7 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
             ("pzc_indikation", Mit),
             ("pzc_dringlichkeit", Mit),
             ("pzc_dringlichkeit_aus_sk", Mit),
+            ("zielklinik", Mit),
             ("bestaetigt_name", Ohne(O_BESTAETIGT)),
         ],
     },
@@ -369,6 +373,7 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
             ("pzc_indikation", Ohne(O_BEHANDELT)),
             ("pzc_dringlichkeit", Ohne(O_BEHANDELT)),
             ("pzc_dringlichkeit_aus_sk", Ohne(O_BEHANDELT)),
+            ("zielklinik", Ohne(O_BEHANDELT)),
         ],
     },
     PersonenBezug {

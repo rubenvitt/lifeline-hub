@@ -675,3 +675,173 @@ async fn pzc_steht_nie_im_etb_oder_live_kanal() {
         }
     }
 }
+
+/// LLH-2552 (Entwurf Teil 4): die Zielklinik ist Teil des vollen Stands. Getrimmt gespeichert,
+/// im Cache der Liste und im Verlauf; ein Stand nur mit Zielklinik ist ein Transport. Ein späterer
+/// Stand ohne Zielklinik nimmt sie zurück, leer oder nur Leerzeichen heißt keine, und erst alle
+/// leeren Felder heben auf.
+#[tokio::test]
+async fn zielklinik_steht_im_stand_im_cache_und_faellt_ohne_angabe() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"zielklinik": "  Klinikum Musterstadt  "}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["zielklinik"], "Klinikum Musterstadt", "getrimmt");
+
+    let (_, liste) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{e}/persons"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(liste[0]["transport_zielklinik"], "Klinikum Musterstadt");
+    assert_eq!(
+        liste[0]["transport_at"], v["zeitpunkt_at"],
+        "ein Stand nur mit Zielklinik hebt nicht auf"
+    );
+    let d = detail(&app, &admin, e, p).await;
+    assert_eq!(d["transporte"][0]["zielklinik"], "Klinikum Musterstadt");
+
+    // Ein voller Stand ohne Zielklinik nimmt sie zurück, der Rest bleibt ein Transport.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "dringlich", "zielklinik": "   "}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert!(
+        v.get("zielklinik").is_none(),
+        "nur Leerzeichen heißt keine: {v}"
+    );
+    let d = detail(&app, &admin, e, p).await;
+    assert!(d.get("transport_zielklinik").is_none(), "{d}");
+    assert_eq!(d["transport_prioritaet"], "dringlich");
+
+    // Mit Zielklinik und dann alles leer, auch die Zielklinik: aufgehoben.
+    let (s, _) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "dringlich", "zielklinik": "Klinikum Musterstadt"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, _) = post(&app, &admin, &pfad(e, p), json!({"zielklinik": ""})).await;
+    assert_eq!(s, StatusCode::CREATED);
+    let d = detail(&app, &admin, e, p).await;
+    for feld in [
+        "transport_zielklinik",
+        "transport_prioritaet",
+        "transport_at",
+    ] {
+        assert!(d.get(feld).is_none(), "{feld} fehlt nach dem Aufheben: {d}");
+    }
+
+    let lang = "K".repeat(201);
+    let (s, v) = post(&app, &admin, &pfad(e, p), json!({ "zielklinik": lang })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+}
+
+/// LLH-2552: der Cache folgt dem jüngsten Stand, auch für Zielklinik und die Marke „aus
+/// Sichtung“; ein nachgereichter älterer Stand mit anderer Zielklinik ändert ihn nicht.
+#[tokio::test]
+async fn zielklinik_und_marke_im_cache_folgen_dem_juengsten_stand() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    angelegt_vor(&pool, p, 30).await;
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "sofort", "pzc_indikation": "421", "pzc_dringlichkeit": 1,
+               "pzc_dringlichkeit_aus_sk": true, "zielklinik": "Klinikum Nord"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let mut alt = json!({"prioritaet": "normal", "zielklinik": "Klinikum Süd"});
+    alt["zeitpunkt_at"] = json!(zeit(-600));
+    alt["client_id"] = json!("off-z1");
+    let (s, v) = post(&app, &admin, &pfad(e, p), alt).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+
+    let (_, liste) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{e}/persons"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(liste[0]["transport_zielklinik"], "Klinikum Nord");
+    assert_eq!(liste[0]["transport_pzc_dringlichkeit_aus_sk"], true);
+    let d = detail(&app, &admin, e, p).await;
+    assert_eq!(d["transporte"].as_array().unwrap().len(), 2);
+    assert_eq!(d["transporte"][1]["zielklinik"], "Klinikum Süd");
+
+    // Ein jüngerer Stand ohne Marke nimmt sie aus dem Cache.
+    let (s, _) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "sofort", "pzc_indikation": "421", "pzc_dringlichkeit": 1,
+               "zielklinik": "Klinikum Nord"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let d = detail(&app, &admin, e, p).await;
+    assert_eq!(d["transport_pzc_dringlichkeit_aus_sk"], false);
+    assert_eq!(d["transport_zielklinik"], "Klinikum Nord");
+}
+
+/// LLH-2552: die Zielklinik ist ein Verbringungsort; weder ETB noch Live-Kanal nennen sie, und
+/// ein reiner Wechsel der Zielklinik schreibt kein ETB.
+#[tokio::test]
+async fn zielklinik_steht_nie_im_etb_oder_live_kanal() {
+    let (app, _pool, live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    let mut rx = live.abonniere(e);
+    let (s, _) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "sofort", "zielklinik": "Klinikum Musterstadt"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let etb = recv_until_tag(&mut rx, "etb", Duration::from_secs(2)).await;
+    let person = recv_until_tag(&mut rx, "person", Duration::from_secs(2)).await;
+    for n in [&etb, &person] {
+        assert!(!n.data.contains("Musterstadt"), "Live-Leak: {}", n.data);
+    }
+    let (s, _) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "sofort", "zielklinik": "Klinikum Nord"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    assert_eq!(
+        transport_etb(&app, &admin, e).await,
+        ["Person R-001: Transportpriorität sofort"]
+    );
+    for i in system_etb_inhalte(&app, &admin, e).await {
+        assert!(!i.contains("Klinikum"), "ETB-Leak: {i}");
+    }
+}

@@ -20200,6 +20200,13 @@
             "format": "int64",
             "minimum": 1
           },
+          "transport_pzc_dringlichkeit_aus_sk": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Die Dringlichkeit ist der Vorschlag aus der Sichtung (LLH-2552, aus dem Verlauf in den Cache\ngeholt): wer einen vollen Stand aus der Liste sendet, trägt die Marke unverändert weiter."
+          },
           "transport_pzc_indikation": {
             "type": [
               "string",
@@ -20212,6 +20219,13 @@
               "string",
               "null"
             ]
+          },
+          "transport_zielklinik": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zielklinik des aktuellen Transportstands (LLH-2552): die Zuweisung der Leitstelle als Text."
           },
           "unvertraeglichkeiten": {
             "type": [
@@ -25433,6 +25447,13 @@
           "zeitpunkt_at": {
             "type": "string",
             "description": "Erfassungszeit; ohne Netz vorgemerkt die Zeit am Gerät, gekappt."
+          },
+          "zielklinik": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zuweisung der Leitstelle (LLH-2552): das Krankenhaus, das den Patienten nimmt, als Text.\nNoch kein Verbleib; der Verbleib „Transport“ übernimmt sie als Ziel. Nie im ETB."
           }
         }
       },

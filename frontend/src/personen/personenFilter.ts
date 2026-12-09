@@ -6,9 +6,10 @@ import { personSichtung } from './personMeta';
  * Filterkette und Sichtzustand der Betroffenen-Seite als reine Funktionen. Zwei Achsen plus
  * ein Schalter:
  *
- *  · `ansicht`    — „Zeilen", „Sichtungsraster" oder „Karte". Das Raster gruppiert ALLE
- *                   Personen nach Sichtung (samt „unverletzt" und „ohne Sichtung"), die Karte
- *                   zeigt die Fundorte.
+ *  · `ansicht`    — „Zeilen", „Sichtungsraster", „Karte" oder „Anmeldung". Das Raster gruppiert
+ *                   ALLE Personen nach Sichtung (samt „unverletzt" und „ohne Sichtung"), die Karte
+ *                   zeigt die Fundorte, die Anmeldung die Patienten mit Transportstand und ohne
+ *                   Verbleib für die Leitstelle (LLH-2552, `anmeldeliste.ts`).
  *  · `filter`     — der Personenstatus, gilt in allen Ansichten.
  *  · `nurLuecken` — Umschalter aus der Seitenleiste „Offene Felder", gilt ebenfalls überall.
  *  · `abgeschlossen` — „Abgeschlossene zeigen“ (LLH-1332, Spec `betroffene-lagedaten`): ohne ihn
@@ -22,7 +23,7 @@ import { personSichtung } from './personMeta';
 /** Statusfilter der Seite. `'alle'` filtert nicht. */
 export type PersonenFilter = 'erfasst' | 'vermisst' | 'betroffen' | 'verstorben' | 'alle';
 
-export type PersonenAnsicht = 'zeilen' | 'raster' | 'karte';
+export type PersonenAnsicht = 'zeilen' | 'raster' | 'karte' | 'anmeldung';
 
 export interface PersonenSicht {
   ansicht: PersonenAnsicht;

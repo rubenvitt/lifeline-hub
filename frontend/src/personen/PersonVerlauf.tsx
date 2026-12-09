@@ -123,6 +123,8 @@ export default function PersonVerlauf({ person }: { person: PersonDetail }) {
               transport_fachrichtung: t.fachrichtung,
             }),
             pzcStandText({ indikation: t.pzc_indikation, dringlichkeit: t.pzc_dringlichkeit }),
+            // Die Zuweisung der Leitstelle (LLH-2552) gehört zum Stand.
+            t.zielklinik ? `Zielklinik ${t.zielklinik}` : null,
           ]
             .filter(Boolean)
             .join(' · ') || 'aufgehoben'}

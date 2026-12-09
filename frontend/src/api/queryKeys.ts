@@ -240,6 +240,8 @@ export const EINSATZ_KEYS = {
   personenDruck: 'einsatz-personen-druck',
   // PASS-Liste (LLH-1198): Schnappschuss wie der Personendruck, eigener Prefix.
   passListeDruck: 'einsatz-pass-liste-druck',
+  // Anmeldeliste (LLH-2552): Schnappschuss wie der Personendruck, eigener Prefix.
+  anmeldelisteDruck: 'einsatz-anmeldeliste-druck',
   tiereDruck: 'einsatz-tiere-druck',
   schaedenDruck: 'einsatz-schaeden-druck',
   // Einsatzbericht: ein Schnappschuss über alle Quellen (LFH-726).
@@ -644,6 +646,7 @@ export const EINSATZ_STREAM_ZIELE: Partial<
  * - `personenDruck`/`tiereDruck`/`schaedenDruck` (LFH-727): dieselbe Begründung wie `etbDruck`
  *   für die Druckansichten der Modul-Listen. Beim Personendruck kommt hinzu: jeder Abruf ist ein
  *   Eintrag im Zugriffsprotokoll, ein Live-Refetch schriebe also Protokollzeilen ohne Handlung.
+ *   Ebenso `passListeDruck` und `anmeldelisteDruck` (LLH-2552).
  * - `uhsAnhangZugriffe` (LFH-758): das Zugriffsprotokoll der UHS-Dateien lädt erst beim
  *   Aufklappen, wie `personAudit`; ein Live-Refetch zeigte Abrufe anderer ohne Handlung der
  *   Einsatzleitung und liefe bei jedem `uhs`-Ereignis mit.
@@ -706,6 +709,7 @@ export const NICHT_LIVE_KEYS = [
   EINSATZ_KEYS.etbDruck,
   EINSATZ_KEYS.personenDruck,
   EINSATZ_KEYS.passListeDruck,
+  EINSATZ_KEYS.anmeldelisteDruck,
   EINSATZ_KEYS.tiereDruck,
   EINSATZ_KEYS.schaedenDruck,
   EINSATZ_KEYS.einsatzberichtDruck,
@@ -964,6 +968,7 @@ export const einsatzKeys = {
   // NICHT_LIVE_KEYS). Der Filter wählt im Client aus der geladenen Menge.
   personenDruck: (einsatzId: number) => [EINSATZ_KEYS.personenDruck, einsatzId] as const,
   passListeDruck: (einsatzId: number) => [EINSATZ_KEYS.passListeDruck, einsatzId] as const,
+  anmeldelisteDruck: (einsatzId: number) => [EINSATZ_KEYS.anmeldelisteDruck, einsatzId] as const,
   tiereDruck: (einsatzId: number) => [EINSATZ_KEYS.tiereDruck, einsatzId] as const,
   schaedenDruck: (einsatzId: number) => [EINSATZ_KEYS.schaedenDruck, einsatzId] as const,
   // Einsatzbericht: alle Quellen der gewählten Blöcke in einem Abruf, nicht live (siehe

@@ -15,6 +15,7 @@ import {
 import {
   lagekartePfad,
   parseUhsAufnahmeAuftrag,
+  anmeldelisteDruckPfad,
   passListeDruckPfad,
   personDetailPfad,
   personenDruckPfad,
@@ -83,6 +84,7 @@ import BetroffeneZeile from '../personen/BetroffeneZeile';
 import BetroffenenSeitenleiste from '../personen/BetroffenenSeitenleiste';
 import Sichtungszeile from '../personen/Sichtungszeile';
 import Sichtungsboard from '../personen/Sichtungsboard';
+import AnmeldeAnsicht from '../personen/AnmeldeAnsicht';
 import ListenzugriffeDrawer from '../personen/ListenzugriffeDrawer';
 import PassListeDialog from '../personen/PassListeDialog';
 import type { ZeilenRueckmeldung } from '../personen/ZeilenSichtung';
@@ -119,8 +121,8 @@ import { aktuelleSpeicherKennung } from '../auth/identitaet';
  * ── Aufbau ──
  *
  * - Seitenkopf: Titel „Betroffene", Mono-Meta „n gesamt", rechts die Ansicht als Segmentleiste
- *   („Zeilen" / „Sichtungsraster" / „Karte"), die eine Maske „Betroffene erfassen" und „Vermisst
- *   melden"; Drucken, CSV und Listenzugriffe als Nebenwege (`weitere`, unter `md` gebündelt). Die Karte
+ *   („Zeilen" / „Sichtungsraster" / „Karte" / „Anmeldung"), die eine Maske „Betroffene
+ *   erfassen" und „Vermisst melden"; Drucken, CSV und Listenzugriffe als Nebenwege (`weitere`, unter `md` gebündelt). Die Karte
  *   (`personen/BetroffeneKarte.tsx`) zeigt die Fundort-Koordinaten und nennt, wie viele ohne
  *   Koordinate fehlen; sie lädt per `React.lazy` erst bei Wahl. Ein UHS-Bezug im Meta fehlt — die
  *   Liste ist einsatzweit.
@@ -181,6 +183,8 @@ const ANSICHT_OPTIONEN = [
   { wert: 'zeilen', label: 'Zeilen' },
   { wert: 'raster', label: 'Sichtungsraster' },
   { wert: 'karte', label: 'Karte' },
+  // Die Patienten für die Leitstelle (LLH-2552), mit eigener Druckansicht „Anmeldeliste“.
+  { wert: 'anmeldung', label: 'Anmeldung' },
 ] as const satisfies readonly { wert: PersonenAnsicht; label: string }[];
 
 /** Eigenes Bündel: MapLibre lädt erst, wenn „Karte" gewählt ist. */
@@ -1097,7 +1101,13 @@ export default function PersonenPage() {
    */
   const sichtungFort = sichtungZeilen
     .gemeldet()
-    .filter((id) => sicht.ansicht === 'karte' || !zeilen.some((p) => p.id === id))
+    .filter(
+      (id) =>
+        // Karte und Anmeldung tragen keine Sichtungszelle (LLH-2552).
+        sicht.ansicht === 'karte' ||
+        sicht.ansicht === 'anmeldung' ||
+        !zeilen.some((p) => p.id === id),
+    )
     .map((id) => {
       const nr = alle.find((p) => p.id === id)?.registrier_nr;
       return {
@@ -1147,10 +1157,14 @@ export default function PersonenPage() {
     ? 'Keine Datensätze mit offenen Feldern in dieser Sicht.'
     : 'Keine Personen in dieser Sicht';
 
-  const druckPfad = personenDruckPfad(einsatzId, {
-    filter: sicht.filter,
-    nurLuecken: sicht.nurLuecken,
-  });
+  // Aus der Anmeldung führt „Drucken“ auf die Anmeldeliste für den Funktisch (LLH-2552).
+  const druckPfad =
+    sicht.ansicht === 'anmeldung'
+      ? anmeldelisteDruckPfad(einsatzId)
+      : personenDruckPfad(einsatzId, {
+          filter: sicht.filter,
+          nurLuecken: sicht.nurLuecken,
+        });
 
   const seitenleiste = (
     <BetroffenenSeitenleiste
@@ -1517,6 +1531,19 @@ export default function PersonenPage() {
                   />
                 )}
               </Suspense>
+            ) : sicht.ansicht === 'anmeldung' ? (
+              /**
+               * Anmeldung (LLH-2552): wer mit Transportstand und ohne Verbleib auf die Leitstelle
+               * wartet, aus derselben Menge wie die Zeilen. Ohne Kurzeingabe: eine neue Person
+               * hat noch keinen Transport und erschiene hier nicht.
+               */
+              <AnmeldeAnsicht
+                einsatzId={einsatzId}
+                personen={zeilen}
+                darfSchreiben={darfSchreiben}
+                ladend={personenQuery.isLoading}
+                onPersonKlick={(p) => navigate(personDetailPfad(einsatzId, p.id))}
+              />
             ) : sicht.ansicht === 'raster' ? (
               /**
                * Sichtungsraster als Board (LLH-1332, Spec `sichtungsboard`): eine Spalte je

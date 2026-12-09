@@ -28,6 +28,8 @@ import {
   stellenOptionen,
   verbleibAusRettungsmittel,
   verbleibBody,
+  verbleibStartwerte,
+  zielMitZielklinik,
   zielNachArtwechsel,
   zielNachStellenwahl,
   type VerbleibFormWerte,
@@ -45,10 +47,19 @@ interface VerbleibErfassungProps {
   einsatzId: number;
   /**
    * Mit Rettungsmittel-Stand belegt ein eingetroffenes Rettungsmittel vor (LLH-1573, D6); mit der
-   * Fachrichtung des Transports stehen die passenden Krankenhäuser oben (LLH-2551).
+   * Fachrichtung des Transports stehen die passenden Krankenhäuser oben (LLH-2551), die Zielklinik
+   * des Transportstands belegt das Ziel eines Transports vor (LLH-2552).
    */
   person: PersonZiel &
-    Partial<Pick<Person, 'aktuelle_verbleib_art' | 'rettungsmittel' | 'transport_fachrichtung'>>;
+    Partial<
+      Pick<
+        Person,
+        | 'aktuelle_verbleib_art'
+        | 'rettungsmittel'
+        | 'transport_fachrichtung'
+        | 'transport_zielklinik'
+      >
+    >;
   /** Nach erfolgreichem POST (Invalidierung der Person); der Dialog schließt danach selbst. */
   onErfasst: () => void;
   /** Ohne Netz vorgemerkt (LLH-1138): kein Serverstand; die Zeile quittiert. */
@@ -79,6 +90,12 @@ export function useVerbleibFelder(
   weitereOffen = false,
   /** Fachrichtung des Transports der Person: passende Krankenhäuser stehen oben (LLH-2551). */
   fachrichtung?: Fachrichtung | null,
+  /**
+   * Zielklinik des Transportstands (LLH-2552): der Wechsel auf die Art Transport belegt ein leeres
+   * Ziel mit ihr vor, der Wechsel weg nimmt die unveränderte Vorbelegung zurück. Die Startwerte
+   * belegt der Aufrufer über `verbleibStartwerte`.
+   */
+  zielklinik?: string | null,
 ) {
   const art = Form.useWatch('art', form) ?? vorbelegteArt;
   const artVorbelegt = vorbelegteArt != null;
@@ -149,15 +166,14 @@ export function useVerbleibFelder(
         <Select
           options={VERBLEIB_ART_OPTIONEN}
           onChange={(neueArt: VerbleibFormWerte['art']) => {
-            const ziel = zielNachArtwechsel({
-              art: neueArt,
-              ziel: form.getFieldValue('ziel'),
-              gewaehlt: gewaehlt.current,
-            });
+            let ziel = form.getFieldValue('ziel') as string | undefined;
             if (neueArt !== 'notunterkunft' && gewaehlt.current) {
+              ziel = zielNachArtwechsel({ art: neueArt, ziel, gewaehlt: gewaehlt.current });
               form.setFieldsValue({ ziel, betreuungsstelle_id: undefined });
               gewaehlt.current = undefined;
             }
+            const mitKlinik = zielMitZielklinik({ art: neueArt, ziel, zielklinik });
+            if (mitKlinik !== ziel) form.setFieldValue('ziel', mitKlinik);
           }}
         />
       </Feld>
@@ -281,13 +297,17 @@ export default function VerbleibErfassung({
   const [form] = Form.useForm<VerbleibFormWerte>();
   // Ein eingetroffenes Rettungsmittel belegt vor (LLH-1573, design.md D6); die Vorbelegung des
   // Aufrufers gewinnt.
-  const startwerte = { ...verbleibAusRettungsmittel(person), ...vorbelegung };
+  const startwerte = verbleibStartwerte(
+    { ...verbleibAusRettungsmittel(person), ...vorbelegung },
+    person.transport_zielklinik,
+  );
   const { elemente, body } = useVerbleibFelder(
     einsatzId,
     form,
     startwerte.art,
     startwerte.leitstelle_einsatznummer != null,
     person.transport_fachrichtung,
+    person.transport_zielklinik,
   );
   const save = useSavePersonEintrag();
   const mutation = useMutation({

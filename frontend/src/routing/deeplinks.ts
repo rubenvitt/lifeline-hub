@@ -479,6 +479,7 @@ const PERSONEN_ANSICHT_ERLAUBT: Record<PersonenAnsicht, true> = {
   zeilen: true,
   raster: true,
   karte: true,
+  anmeldung: true,
 };
 
 /**
@@ -1016,6 +1017,14 @@ export function personenDruckPfad(einsatzId: number, auswahl: PersonenDruckAuswa
 /** Druckansicht der PASS-Liste (LLH-1198): ohne Auswahl, die PASS braucht alle Betroffenen. */
 export function passListeDruckPfad(einsatzId: number): string {
   return `${einsatzModulPfad(einsatzId, 'personen')}/pass-druck`;
+}
+
+/**
+ * Druckansicht der Anmeldeliste (LLH-2552): ohne Auswahl, auf dem Funktisch liegen alle Patienten,
+ * die auf ihre Anmeldung bei der Leitstelle warten.
+ */
+export function anmeldelisteDruckPfad(einsatzId: number): string {
+  return `${einsatzModulPfad(einsatzId, 'personen')}/anmeldung-druck`;
 }
 
 /** Umkehr von {@link personenDruckPfad}. */

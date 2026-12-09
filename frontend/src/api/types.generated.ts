@@ -8272,11 +8272,18 @@ export interface components {
             /** Format: int64 */
             transport_pzc_dringlichkeit?: number | null;
             /**
+             * @description Die Dringlichkeit ist der Vorschlag aus der Sichtung (LLH-2552, aus dem Verlauf in den Cache
+             *     geholt): wer einen vollen Stand aus der Liste sendet, trägt die Marke unverändert weiter.
+             */
+            transport_pzc_dringlichkeit_aus_sk?: boolean | null;
+            /**
              * @description PZC des aktuellen Transportstands (LLH-2550): Rückmeldeindikation, Dringlichkeit (1–3) und
              *     die Liste der Indikation. Diagnosenah: Kategorie Behandlung, nie im ETB oder Live-Kanal.
              */
             transport_pzc_indikation?: string | null;
             transport_pzc_liste?: string | null;
+            /** @description Zielklinik des aktuellen Transportstands (LLH-2552): die Zuweisung der Leitstelle als Text. */
+            transport_zielklinik?: string | null;
             /**
              * @description Unverträglichkeiten, Freitext bis [`PERSON_UNVERTRAEGLICHKEITEN_MAX`]. Gesundheitsangabe:
              *     Kategorie Behandlung, nie im ETB.
@@ -10272,6 +10279,11 @@ export interface components {
             pzc_liste?: string | null;
             /** @description Erfassungszeit; ohne Netz vorgemerkt die Zeit am Gerät, gekappt. */
             zeitpunkt_at: string;
+            /**
+             * @description Zuweisung der Leitstelle (LLH-2552): das Krankenhaus, das den Patienten nimmt, als Text.
+             *     Noch kein Verbleib; der Verbleib „Transport“ übernimmt sie als Ziel. Nie im ETB.
+             */
+            zielklinik?: string | null;
         };
         /**
          * @description Transportart. Statuskategorie (Retain), erscheint aber nie im ETB oder Live-Kanal.

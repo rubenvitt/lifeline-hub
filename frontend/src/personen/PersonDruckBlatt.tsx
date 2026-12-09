@@ -77,10 +77,12 @@ export default function PersonDruckBlatt({
     {
       etikett: 'Transport',
       wert:
-        transport || pzc
+        transport || pzc || p.transport_zielklinik
           ? `${transport ?? '—'}${p.transport_at ? ` · ${zeitpunkt(p.transport_at)}` : ''}`
           : 'kein Transport',
     },
+    // Die Zuweisung der Leitstelle (LLH-2552), nur mit Inhalt.
+    ...(p.transport_zielklinik ? [{ etikett: 'Zielklinik', wert: p.transport_zielklinik }] : []),
     {
       etikett: 'Verbleib',
       wert: verbleib

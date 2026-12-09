@@ -193,6 +193,8 @@ const KONSUMENTEN = [
   // Die Ansicht „Personen“ der Kräfte (LLH-2543, vorher die Seite Personal).
   '/src/kraefte/personen/PersonenAnsicht.tsx',
   '/src/pages/PersonenPage.tsx',
+  // Die Ansicht „Anmeldung“ der Betroffenenliste (LLH-2552): wer auf Transport wartet.
+  '/src/personen/AnmeldeAnsicht.tsx',
   '/src/pages/SchaedenPage.tsx',
   '/src/pages/TierePage.tsx',
   '/src/pages/uhs/BewegungenTab.tsx',

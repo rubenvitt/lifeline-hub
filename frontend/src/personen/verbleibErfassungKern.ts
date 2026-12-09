@@ -134,6 +134,37 @@ export function zielNachArtwechsel(a: {
 }
 
 /**
+ * Ziel mit der Zielklinik des Transportstands (LLH-2552, Zuweisung der Leitstelle): bei der Art
+ * Transport belegt sie ein leeres Ziel vor; wechselt die Art weg vom Transport, wird nur die
+ * UNVERÄNDERTE Vorbelegung geleert, eigener Text bleibt. Nur Vorbelegung: gespeichert wird, was
+ * beim Erfassen im Feld steht.
+ */
+export function zielMitZielklinik(a: {
+  art: VerbleibArt | undefined;
+  ziel: string | undefined;
+  zielklinik: string | null | undefined;
+}): string | undefined {
+  const klinik = a.zielklinik?.trim();
+  if (!klinik) return a.ziel;
+  const leer = !a.ziel || a.ziel.trim() === '';
+  if (a.art === 'transport') return leer ? klinik : a.ziel;
+  return a.ziel === klinik ? undefined : a.ziel;
+}
+
+/**
+ * Startwerte einer Verbleib-Erfassung mit der Zielklinik des Transportstands (LLH-2552): steht die
+ * Art schon auf Transport (Rettungsmittel eingetroffen, Grundriss), belegt sie ein leeres Ziel vor.
+ */
+export function verbleibStartwerte(
+  vorbelegung: Partial<VerbleibFormWerte> | undefined,
+  zielklinik: string | null | undefined,
+): Partial<VerbleibFormWerte> {
+  const werte = { ...vorbelegung };
+  const ziel = zielMitZielklinik({ art: werte.art, ziel: werte.ziel, zielklinik });
+  return ziel === werte.ziel ? werte : { ...werte, ziel };
+}
+
+/**
  * Request-Body. Unsichtbare Felder gehen nicht mit: ein liegengebliebener Stellen-Verweis wäre
  * 422, einer nach verlorenem Betreuungszugriff 403. antd hält ausgeblendete Werte im Speicher
  * (`preserve`), deshalb entscheidet `stelleSichtbar`, nicht das Vorhandensein des Werts.

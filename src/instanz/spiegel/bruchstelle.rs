@@ -776,6 +776,8 @@ const TRANSPORT_FELDER: &[(&str, &str)] = &[
     ("pzc_dringlichkeit", "pzc_dringlichkeit"),
     ("pzc_liste", "pzc_liste"),
     ("pzc_dringlichkeit_aus_sk", "pzc_dringlichkeit_aus_sk"),
+    // Zielklinik (LLH-2552), Text wie das Ziel des Verbleibs.
+    ("zielklinik", "zielklinik"),
     ("zeitpunkt_at", "zeitpunkt_at"),
     ("client_id", "client_id"),
 ];

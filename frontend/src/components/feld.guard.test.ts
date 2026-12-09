@@ -159,6 +159,11 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
     anzahl: 13,
     grund: 'Spaltenbreiten der Betroffenenliste und der nur vorgelesene Spaltenkopf (1 px)',
   },
+  // LLH-2552: neben der Fließspalte Klartext trägt jede Spalte der Anmeldung eine Zahl.
+  'personen/AnmeldeAnsicht.tsx': {
+    anzahl: 5,
+    grund: 'Spaltenbreiten der Anmeldeliste neben ihrer Fließspalte',
+  },
   'personen/BetroffeneZeile.tsx': { anzahl: 1, grund: 'nur vorgelesener Text (1 px)' },
   'personen/BetroffenenSeitenleiste.tsx': {
     anzahl: 1,
