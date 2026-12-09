@@ -80,6 +80,7 @@ import { abloesungZiel, type AbloesungPlanen } from '../kraefte/meldebild/abloes
 import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
 import EintreffenModal from '../nachforderungen/EintreffenModal';
 import Fragezeile from '../kraefte/tafel/Fragezeile';
+import { useTabletForm } from '../kraefte/useTabletForm';
 import { aktiveTreffer, type FrageSchluessel } from '../kraefte/tafel/fragen';
 import { frageZiel, useFrageAdresse } from '../kraefte/tafel/useFrageAdresse';
 import { useKraefteLage } from '../kraefte/tafel/useKraefteLage';
@@ -181,6 +182,7 @@ export default function KraefteuebersichtPage() {
   };
   const navigate = useNavigate();
   const { token } = theme.useToken();
+  const tabletForm = useTabletForm();
   const qc = useQueryClient();
   const { konventionen, konventionenOhneGeraet: gespeichert } = useAnzeigeKonventionen();
   // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
@@ -978,7 +980,12 @@ export default function KraefteuebersichtPage() {
               marginBlock: token.marginLG,
             }}
           >
-            <Fragezeile fragen={fragen} aktiv={aktiveFragen} onWahl={waehleFrage} />
+            <Fragezeile
+              fragen={fragen}
+              aktiv={aktiveFragen}
+              onWahl={waehleFrage}
+              form={tabletForm ? 'tablet' : 'voll'}
+            />
             {mittelGesperrt && (
               <span data-lfh="meldebild-sperre" style={{ color: token.colorTextSecondary }}>
                 {mittelGesperrt}
@@ -1010,6 +1017,7 @@ export default function KraefteuebersichtPage() {
               />
             ) : (
               <KraefteTafel
+                form={tabletForm ? 'tablet' : 'voll'}
                 tafel={tafel}
                 erwartet={{
                   zustand: erwartetZustand,

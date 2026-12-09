@@ -128,7 +128,8 @@ const main = (page: Page) => page.getByRole('main');
 function meldebildZiele(berichtGesperrt: boolean) {
   return (page: Page, rolle: SperrRolle): SperrZiel[] => {
     const ansicht = page.locator('[data-lfh="seitenkopf-aktionen"] [data-lfh="segmentleiste"]');
-    const fragen = page.locator('[data-lfh="fragezeile"] [data-lfh="frage"]');
+    // Fükw sechs Fragen, in 48 / 72 die Tablet-Form mit drei Feldern (LLH-2544): je ein Knopf.
+    const fragen = page.locator('[data-lfh="fragezeile"] > button');
     const ziele: SperrZiel[] = [
       {
         name: 'Ansichts-Segment',
@@ -141,8 +142,8 @@ function meldebildZiele(berichtGesperrt: boolean) {
       {
         name: 'Frage der Fragezeile',
         ziel: fragen,
-        fokus: page.locator('[data-lfh="fragezeile"] [data-lfh="frage"]:not([disabled])'),
-        mindestens: 6,
+        fokus: page.locator('[data-lfh="fragezeile"] > button:not([disabled])'),
+        mindestens: 3,
         fokusMindestens: 1,
       },
     ];
@@ -208,8 +209,9 @@ export const SPERR_SZENARIEN: SperrSzenario[] = [
     seiten: [
       meldebild(
         (page) =>
-          // Die Frage „Wer ist da“ steht auf „—“ und nennt den Grund (LLH-2540).
-          page.locator('[data-lfh="frage"][data-frage="da"]', {
+          // Die Frage „Wer ist frei“ steht auf „—“ und nennt den Grund (LLH-2540); sie steht
+          // auch in der Tablet-Form (LLH-2544) in der Zeile.
+          page.locator('[data-lfh="frage"][data-frage="frei"]', {
             hasText: 'Einheiten nicht freigegeben',
           }),
         true,

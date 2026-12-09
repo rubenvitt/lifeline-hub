@@ -131,3 +131,28 @@
   padding-top: var(--lfh-luft-2);
   border-top: 1px solid var(--lfh-linie);
 }
+
+/* Tablet-Form (LLH-2544, Entwurf E5): nur die Einheit; Gliederung und Personen stehen als
+   Seitenblätter (Drawer links bzw. rechts), geöffnet über die Leiste über der Einheit. In den
+   Blättern füllen die Bereiche die Breite, ohne eigenen Rahmen um den Rahmen. Ziele der Gliederung
+   und der Personen wachsen auf mindestens 48 px (Handschuh: Stufe 72). */
+.arbeitsplatz[data-form='tablet'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'mitte';
+}
+.arbeitsplatz-blaetter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lfh-luft-2);
+}
+[data-lfh='arbeitsplatz-blatt-gliederung'] .arbeitsplatz-eintrag,
+[data-lfh='arbeitsplatz-blatt-personen'] .arbeitsplatz-chip {
+  min-height: max(48px, var(--lfh-zeilenhoehe));
+}
+[data-lfh='arbeitsplatz-blatt-personen'] .arbeitsplatz-chip {
+  min-width: max(48px, var(--lfh-zeilenhoehe));
+}
+[data-lfh='arbeitsplatz-blatt-gliederung'] .arbeitsplatz-spalte,
+[data-lfh='arbeitsplatz-blatt-personen'] .arbeitsplatz-spalte {
+  border: 0;
+}

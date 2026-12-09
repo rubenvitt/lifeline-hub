@@ -95,9 +95,12 @@ const erwartet: ErwartetKontext = {
   onBuchen: () => {},
 };
 
-function zeige(teil: { c?: Partial<TafelKontext>; treffer?: FrageTreffer | null } = {}) {
+function zeige(
+  teil: { c?: Partial<TafelKontext>; treffer?: FrageTreffer | null; form?: 'voll' | 'tablet' } = {},
+) {
   return renderMitProviders(
     <KraefteTafel
+      form={teil.form}
       tafel={tafel}
       erwartet={erwartet}
       ctx={ctx(teil.c)}
@@ -209,5 +212,33 @@ describe('KraefteTafel (LLH-2540)', () => {
     expect(region.style.scrollPaddingBlockStart).not.toBe('');
     const kopf = region.querySelector<HTMLElement>('[data-lfh="tafel-spaltenkopf"]')!;
     expect(kopf.style.position).toBe('sticky');
+  });
+});
+
+describe('KraefteTafel am Tablet (LLH-2544)', () => {
+  it('rastet die Spalten ein und setzt je Spalte einen Strich der Seitenmarke, der zur Spalte rollt', async () => {
+    zeige({ form: 'tablet' });
+    const flaeche = document.querySelector<HTMLElement>('[data-lfh="kraefte-tafel"]')!;
+    expect(flaeche.style.scrollSnapType).toBe('x mandatory');
+    const spalten = [...document.querySelectorAll<HTMLElement>('[data-lfh="tafel-spalte"]')];
+    expect(spalten.every((s) => s.style.scrollSnapAlign === 'start')).toBe(true);
+    const marke = screen.getByRole('navigation', { name: 'Spalten der Tafel' });
+    const striche = within(marke).getAllByRole('button');
+    expect(striche.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Spalte Ohne Abschnitt, 1 von 3',
+      'Spalte Nord, 2 von 3',
+      'Spalte Süd, 3 von 3',
+    ]);
+    const rolle = vi.fn();
+    flaeche.scrollTo = rolle as unknown as typeof flaeche.scrollTo;
+    await userEvent.click(striche[2]);
+    expect(rolle).toHaveBeenCalledWith(expect.objectContaining({ left: expect.any(Number) }));
+  });
+
+  it('zeigt am Fükw keine Seitenmarke und rastet nicht ein', () => {
+    zeige();
+    expect(screen.queryByRole('navigation', { name: 'Spalten der Tafel' })).toBeNull();
+    const flaeche = document.querySelector<HTMLElement>('[data-lfh="kraefte-tafel"]')!;
+    expect(flaeche.style.scrollSnapType).toBe('');
   });
 });

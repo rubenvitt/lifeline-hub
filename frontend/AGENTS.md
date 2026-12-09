@@ -554,6 +554,10 @@ die Karten deckungsgleich (Spec `design-system-artifact`, LLH-1807).
   `docs/superpowers/specs/2026-11-19-col12d3y-hilfe-mit-kontext-design.md`): Nachschlagen neben
   der Arbeit, nur lesen, zwei Reiter als `Segmentleiste rolle="tablist"`, 480 px (unter `lg` und
   bei Berührung volle Breite). Die volle Hilfe bleibt die Route `/hilfe/<kapitel>`.
+- **Dritte Ausnahme: die Seitenblätter des Arbeitsplatzes am Tablet** (`pages/EinheitDetailPage.tsx`,
+  LLH-2544, Freigabe Ruben 09.12.2026): in der Tablet-Form (`kraefte/useTabletForm.ts`) stehen
+  Gliederung (links) und Personen (rechts) als Blätter neben der Einheit, statt als Spalten. Sie
+  ordnen zu oder wechseln die Einheit, legen nichts an; in kompakt sind es wieder Spalten.
 - **Liste + Detailpaneel** (`components/ListeDetail.tsx`, Spec `liste-detail`, Herleitung
   `openspec/changes/archive/2026-10-12-oxgob5gk-auftraege-befehle-angleichen/design.md`): wenn
   Objekte je Stück gelesen und kurz behandelt werden (quittieren, freigeben) und man oft zwischen ihnen wechselt.

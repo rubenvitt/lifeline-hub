@@ -18,3 +18,47 @@
   outline: 2px solid var(--lfh-bedien);
   outline-offset: -2px;
 }
+
+/* Tablet-Form (LLH-2544, Entwurf E4, `useTabletForm`): jedes Ziel der Tafel hat mindestens 48 px
+   Treffläche, in `handschuh` die Stufe 72 (`--lfh-zeilenhoehe`); eine Mittelzeile ist mindestens
+   40 px hoch. Kartenname, Personen-Namen und Auswege setzen ihre Höhe inline auf `auto` und ihr
+   Polster auf 0 (Fükw-Form); hier wachsen sie über `min-height` und ein Polster, das die Namen
+   einer Zeile auseinanderhält. */
+[data-form='tablet'] [data-lfh='tafel-karte-name'],
+[data-form='tablet'] [data-lfh='tafel-person'] .ant-btn,
+[data-form='tablet'] [data-lfh='tafel-person-frei'] .ant-btn,
+[data-form='tablet'] [data-lfh='tafel-ausweg'],
+[data-form='tablet'] [data-lfh='tafel-spaltenkopf'] a {
+  display: inline-flex;
+  align-items: center;
+  min-height: max(48px, var(--lfh-zeilenhoehe));
+}
+[data-form='tablet'] [data-lfh='tafel-person'] .ant-btn {
+  padding-inline: var(--lfh-luft-1) !important;
+}
+[data-form='tablet'] [data-lfh='tafel-mittel'] {
+  min-height: 40px;
+  align-items: center;
+}
+[data-form='tablet'] [data-lfh='tafel-besatzung'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+/* Inline steht der Kopf oben bündig (Fükw); mit 48 px hohem Namen mittig, sonst stünde der Name
+   unter Zeichen und Stärke. */
+[data-form='tablet'] [data-lfh='tafel-karte-kopf'] {
+  align-items: center !important;
+}
+/* Der Strich der Seitenmarke: Zeichen, keine Trefffläche (die ist der Knopf drumherum). */
+.tafel-seitenmarke-strich {
+  display: block;
+  inline-size: 32px;
+  block-size: 4px;
+}
+/* Die Seitenmarke führt weich zur Spalte, außer das System will weniger Bewegung. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-form='tablet'] [data-lfh='kraefte-tafel'] {
+    scroll-behavior: smooth;
+  }
+}

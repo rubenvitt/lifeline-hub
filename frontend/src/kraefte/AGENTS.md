@@ -329,3 +329,16 @@ nicht wieder ein, die Quittung sagt es vorher. Eine ganze Einheit entlassen (E1)
 Arbeitsplatz; ihre Folge kommt aus der Vorschau des Servers (ganzer Teilbaum), nie aus der Karte.
 Die Quittung zeigt `useUmgliedern().zeigeEntlassung`; der Arbeitsplatz reicht sie über den
 Navigationszustand `TafelRueckkehr` an die Tafel weiter.
+
+**Tafel und Arbeitsplatz am Tablet** (LLH-2544, Freigabe Ruben 09.12.2026): Die Tablet-Form
+hängt nur an `kraefte/useTabletForm.ts` (Dichte ≠ kompakt und ab `md`), nie an Breite oder
+Berührung allein; der Fükw in kompakt behält die volle Form. In der Tablet-Form zeigt die
+Fragezeile drei Felder (`TABLET_FRAGEN` + „Weitere Fragen“), die übrigen vier wählt eine Blase,
+und gewählte stehen dort zuerst; jede der sechs Fragen bleibt so in zwei Schritten erreichbar.
+Die Tafel rastet spaltenweise ein (etwa 2,5 Spalten sichtbar, `SPALTE_TABLET`), darunter steht
+die `tafel/Seitenmarke.tsx` mit einem Strich je Spalte; sie klebt nicht, damit sie keine
+fokussierte Karte verdeckt (Prüfliste 13). Ziehen gibt es dort nicht, Griffe sind mindestens
+48 px hoch (Dichtehöhe). Der Arbeitsplatz zeigt nur die Einheit; Gliederung und Personen sind
+Seitenblätter (antd `Drawer`, dritte Ausnahme in `frontend/AGENTS.md`). Das Personenblatt bleibt
+nach „→ Einheit“ offen und quittiert, die Gliederung schließt bei der Wahl einer Einheit.
+Belegt in `e2e/kraefte-tablet.spec.ts` (komfortabel und Handschuh, 1280×800).

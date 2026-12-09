@@ -1,6 +1,6 @@
-import { App, Breadcrumb, Button, Popconfirm, Space } from 'antd';
+import { App, Breadcrumb, Button, Drawer, Popconfirm, Space } from 'antd';
 import EinsatzSeite from '../components/EinsatzSeite';
-import { Paneel, Stapel } from '../components/instrument';
+import { Paneel, Stapel, Textstufe } from '../components/instrument';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useId, useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -112,6 +112,7 @@ import QualiZeile from '../kraefte/arbeitsplatz/QualiZeile';
 import { useArbeitsplatzLage } from '../kraefte/arbeitsplatz/useArbeitsplatzLage';
 import { useArbeitsplatzPersonen } from '../kraefte/arbeitsplatz/useArbeitsplatzPersonen';
 import '../kraefte/arbeitsplatz/arbeitsplatz.css';
+import { useTabletForm } from '../kraefte/useTabletForm';
 import EinheitEntlassen, { type TafelRueckkehr } from '../kraefte/tafel/EinheitEntlassen';
 
 /**
@@ -170,6 +171,9 @@ function einheitAnzeige(
   if ('verbindungen' in patch) return e.verbindungen.map((v) => v.wert).join(', ');
   return undefined;
 }
+
+/** Breite der Seitenblätter des Arbeitsplatzes am Tablet (LLH-2544 E5). */
+const ARBEITSPLATZ_BLATT = 'min(400px, 90vw)';
 
 export default function EinheitDetailPage() {
   const { id, einheitId: einheitIdParam } = useParams();
@@ -672,6 +676,13 @@ function EinheitAnsicht({
 
   // Ablage für eine gezogene Person (Zusatzweg neben „→ <Einheit>“).
   const [ablageZiel, setAblageZiel] = useState(false);
+  /**
+   * Tablet-Form (LLH-2544, Entwurf E5): nur die Einheit, Gliederung und Personen als Seitenblätter.
+   * Das Personenblatt bleibt nach „→ Einheit“ offen und nennt die letzte Zuordnung.
+   */
+  const tabletForm = useTabletForm();
+  const [blatt, setBlatt] = useState<'gliederung' | 'personen' | null>(null);
+  const [zuletzt, setZuletzt] = useState<string | null>(null);
   const zuordnen = personen.zuordnen;
   const ablage = zuordnen
     ? {
@@ -694,6 +705,47 @@ function EinheitAnsicht({
 
   const kraefteGesperrt = sprungGesperrt('kraefteuebersicht');
   const zurTafel = kraefteuebersichtPfad(einsatzId);
+
+  const freiZahl = personen.pool.chips.find((c) => c.filter === 'frei')?.zahl ?? 0;
+  const zuordneMitQuittung = (epId: number) => {
+    if (!zuordnen) return;
+    const name = personen.pool.frei.find((p) => p.id === epId)?.name;
+    zuordnen(epId);
+    if (tabletForm && name) setZuletzt(`${name} → ${aktuell.name}`);
+  };
+  const gliederungBereich = (
+    <div data-bereich="gliederung">
+      <ArbeitsplatzGliederung
+        einsatzId={einsatzId}
+        einheitId={einheitId}
+        gruppen={lage.gliederung}
+        zustand={lage.gliederungZustand}
+        erwartet={lage.erwartet}
+        onBilden={rechte.canEditEinheit ? () => setBilden('neu') : undefined}
+      />
+    </div>
+  );
+  const personenBereich = (
+    <div data-bereich="personen">
+      <PersonenPool
+        pool={personen.pool}
+        zustand={personen.zustand}
+        filter={personen.filter}
+        onFilter={personen.setFilter}
+        suche={personen.suche}
+        onSuche={personen.setSuche}
+        einheitName={aktuell.name}
+        onZuordnen={zuordnen ? (epId) => zuordneMitQuittung(epId) : null}
+        andere={andereEinheiten}
+        onZuordnenAndere={zuordnen}
+        laeuft={personen.laeuft}
+        fehler={personen.fehler}
+        onDisponieren={
+          freigabenDa && rechte.canZuordnenPersonalStamm ? () => setDisponieren(true) : null
+        }
+      />
+    </div>
+  );
 
   return (
     <EinsatzSeite
@@ -745,20 +797,25 @@ function EinheitAnsicht({
         materialQuery.dataUpdatedAt,
       )}
     >
-      <div className="arbeitsplatz" data-lfh="einheit-arbeitsplatz">
-        <div data-bereich="gliederung">
-          <ArbeitsplatzGliederung
-            einsatzId={einsatzId}
-            einheitId={einheitId}
-            gruppen={lage.gliederung}
-            zustand={lage.gliederungZustand}
-            erwartet={lage.erwartet}
-            onBilden={rechte.canEditEinheit ? () => setBilden('neu') : undefined}
-          />
-        </div>
+      <div
+        className="arbeitsplatz"
+        data-lfh="einheit-arbeitsplatz"
+        data-form={tabletForm ? 'tablet' : 'voll'}
+      >
+        {!tabletForm && gliederungBereich}
 
         <div data-bereich="mitte">
           <Stapel abstand="md">
+            {tabletForm && (
+              <div data-lfh="arbeitsplatz-blaetter" className="arbeitsplatz-blaetter">
+                <Button onClick={() => setBlatt('gliederung')} aria-haspopup="dialog">
+                  Gliederung
+                </Button>
+                <Button onClick={() => setBlatt('personen')} aria-haspopup="dialog">
+                  Personen · {freiZahl} frei
+                </Button>
+              </div>
+            )}
             <EinheitFelder
               einheit={aktuell}
               einheiten={einheiten}
@@ -995,26 +1052,49 @@ function EinheitAnsicht({
           </Stapel>
         </div>
 
-        <div data-bereich="personen">
-          <PersonenPool
-            pool={personen.pool}
-            zustand={personen.zustand}
-            filter={personen.filter}
-            onFilter={personen.setFilter}
-            suche={personen.suche}
-            onSuche={personen.setSuche}
-            einheitName={aktuell.name}
-            onZuordnen={zuordnen ? (epId) => zuordnen(epId) : null}
-            andere={andereEinheiten}
-            onZuordnenAndere={zuordnen}
-            laeuft={personen.laeuft}
-            fehler={personen.fehler}
-            onDisponieren={
-              freigabenDa && rechte.canZuordnenPersonalStamm ? () => setDisponieren(true) : null
-            }
-          />
-        </div>
+        {!tabletForm && personenBereich}
       </div>
+
+      {tabletForm && (
+        <>
+          <Drawer
+            open={blatt === 'gliederung'}
+            onClose={() => setBlatt(null)}
+            placement="left"
+            size={ARBEITSPLATZ_BLATT}
+            title="Gliederung"
+          >
+            {/* Ein Tipp auf eine Einheit wechselt sie und schließt das Blatt. */}
+            <div
+              data-lfh="arbeitsplatz-blatt-gliederung"
+              onClick={(e) => {
+                if ((e.target as Element).closest('a')) setBlatt(null);
+              }}
+            >
+              {gliederungBereich}
+            </div>
+          </Drawer>
+          <Drawer
+            open={blatt === 'personen'}
+            onClose={() => {
+              setBlatt(null);
+              setZuletzt(null);
+            }}
+            placement="right"
+            size={ARBEITSPLATZ_BLATT}
+            title={`Personen für ${aktuell.name}`}
+          >
+            <div data-lfh="arbeitsplatz-blatt-personen">
+              <Stapel abstand="sm">
+                <div role="status" data-lfh="arbeitsplatz-zuletzt">
+                  {zuletzt && <Textstufe stufe="textKlein">Zugeordnet: {zuletzt}</Textstufe>}
+                </div>
+                {personenBereich}
+              </Stapel>
+            </div>
+          </Drawer>
+        </>
+      )}
 
       <EinheitBildenDialog
         einsatzId={einsatzId}

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderMitProviders } from '../../test/utils';
@@ -72,5 +72,50 @@ describe('Fragezeile (LLH-2540)', () => {
     expect(rm).toHaveAttribute('data-ton', 'alarm');
     expect(rm.style.boxShadow).toMatch(/6px 0px inset/);
     expect(rm).toHaveAttribute('title', 'E2, 40 min');
+  });
+});
+
+describe('Fragezeile am Tablet (LLH-2544)', () => {
+  const fragen: Record<FrageSchluessel, FrageWert> = {
+    ...FRAGEN,
+    abloesung: w({ zahl: 0, zahlText: '0' }),
+    ausfall: w({ zahl: 2, zahlText: '2', zusatz: 'KTW 85-2 +1', ton: 'alarm' }),
+    erwartet: w({ zahl: 1, zahlText: '+1', zusatz: 'Betreuungsgruppe' }),
+  };
+
+  it('zeigt drei Felder, die übrigen vier mit Wort und Zahl unter „Weitere Fragen“', () => {
+    renderMitProviders(
+      <Fragezeile fragen={fragen} aktiv={new Set()} onWahl={() => {}} form="tablet" />,
+    );
+    const zeile = screen.getByRole('group', { name: 'Fragen zur Lage der Kräfte' });
+    expect(within(zeile).getAllByRole('button')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: /Wer ist frei/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ohne Rückmeldung/ })).toBeInTheDocument();
+    const weitere = screen.getByRole('button', {
+      name: 'Weitere Fragen: Da 14, Ablösung 0, Ausfall 2, Erwartet +1',
+    });
+    // Alarm einer gesammelten Frage: Wort und Kante, nicht nur Farbe.
+    expect(weitere.style.boxShadow).toMatch(/6px 0px inset/);
+    expect(weitere).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('öffnet die vier als Felder, meldet die Wahl und nennt eine gewählte vorn', async () => {
+    const onWahl = vi.fn();
+    const { rerender } = renderMitProviders(
+      <Fragezeile fragen={fragen} aktiv={new Set()} onWahl={onWahl} form="tablet" />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Weitere Fragen/ }));
+    const blase = await screen.findByRole('group', { name: 'Weitere Fragen' });
+    expect(within(blase).getAllByRole('button')).toHaveLength(4);
+    await userEvent.click(within(blase).getByRole('button', { name: /Ausfall/ }));
+    expect(onWahl).toHaveBeenCalledWith('ausfall');
+    rerender(
+      <Fragezeile fragen={fragen} aktiv={new Set(['ausfall'])} onWahl={onWahl} form="tablet" />,
+    );
+    const weitere = screen.getByRole('button', { name: /^Weitere Fragen/ });
+    expect(weitere).toHaveAccessibleName(
+      'Weitere Fragen: Ausfall 2 (gewählt), Da 14, Ablösung 0, Erwartet +1',
+    );
+    expect(weitere).toHaveAttribute('data-gewaehlt', 'true');
   });
 });

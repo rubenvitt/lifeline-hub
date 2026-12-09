@@ -678,8 +678,8 @@ test('Einheit Selbstbeweis: feste Kompaktgröße fällt trotz aktiver Handschuhs
 });
 
 // Arbeitsplatz der Einheit (LLH-2542): was um die Reiter herum steht. Die Gliederung links, die
-// Reiter, die Personen rechts mit Suche, Filter und „→ Einheit“, der Fuß. Bei 1440 px stehen alle
-// drei Spalten nebeneinander.
+// Reiter, die Personen rechts mit Suche, Filter und „→ Einheit“, der Fuß. Bei 1440 px stehen in
+// kompakt alle drei Spalten nebeneinander, in 48 / 72 Gliederung und Personen als Seitenblätter.
 
 test('Arbeitsplatz der Einheit: Gliederung, Reiter, Personen und Fuß halten 30 / 48 / 72 px', async ({
   page,
@@ -693,34 +693,75 @@ test('Arbeitsplatz der Einheit: Gliederung, Reiter, Personen und Fuß halten 30 
     await ladeInDichte(page, pfad, dichte);
     await detailBereit(page);
     const main = page.getByRole('main');
-    const personen = main.getByRole('complementary', { name: 'Personen' });
     const fuss = main.locator('[data-lfh="einheit-fuss"]');
-    const ziele: { name: string; ziel: Locator }[] = [
-      {
-        name: 'Gliederung: Einheit',
-        ziel: main.locator('[data-lfh="gliederung-einheit"]').filter({ hasText: 'Messzug 446' }),
-      },
+    // In 48 / 72 gilt die Tablet-Form (LLH-2544): Gliederung und Personen sind Seitenblätter,
+    // gemessen wird darin; die Leiste, die sie öffnet, hält die Staffel selbst.
+    const tablet = dichte !== 'kompakt';
+    const leiste = main.locator('[data-lfh="arbeitsplatz-blaetter"]');
+    const blatt = (name: string) => page.getByRole('dialog', { name });
+    const gliederung = tablet ? page.locator('[data-lfh="arbeitsplatz-blatt-gliederung"]') : main;
+    const personen = tablet
+      ? page.locator('[data-lfh="arbeitsplatz-blatt-personen"]')
+      : main.getByRole('complementary', { name: 'Personen' });
+    const ziele: { name: string; ziel: Locator; vorher?: () => Promise<void> }[] = [
       ...(['Besatzung', 'Angaben', 'Material', 'Zeitachse'] as const).map((reiter) => ({
         name: `Reiter ${reiter}`,
         ziel: main.getByRole('tab', { name: reiter, exact: true }),
       })),
-      { name: 'Personen suchen', ziel: personen.locator('.ant-input-affix-wrapper') },
+      ...['Untereinheit bilden', 'Ablösen', 'Auflösen', 'Zur Tafel'].map((knopf) => ({
+        name: `Fuß: ${knopf}`,
+        ziel: fuss.getByRole('button', { name: knopf, exact: true }),
+      })),
+      ...(tablet
+        ? [
+            {
+              name: 'Leiste: Gliederung',
+              ziel: leiste.getByRole('button', { name: 'Gliederung' }),
+            },
+            { name: 'Leiste: Personen', ziel: leiste.getByRole('button', { name: /^Personen/ }) },
+          ]
+        : []),
+      {
+        name: 'Gliederung: Einheit',
+        ziel: gliederung
+          .locator('[data-lfh="gliederung-einheit"]')
+          .filter({ hasText: 'Messzug 446' }),
+        vorher: tablet
+          ? async () => {
+              await leiste.getByRole('button', { name: 'Gliederung' }).click();
+              await expect(blatt('Gliederung')).toBeVisible();
+            }
+          : undefined,
+      },
+      {
+        name: 'Personen suchen',
+        ziel: personen.locator('.ant-input-affix-wrapper'),
+        vorher: tablet
+          ? async () => {
+              await page.keyboard.press('Escape');
+              await expect(blatt('Gliederung')).toBeHidden();
+              await leiste.getByRole('button', { name: /^Personen/ }).click();
+              await expect(blatt('Personen für Messzug 446')).toBeVisible();
+            }
+          : undefined,
+      },
       { name: 'Filter Frei', ziel: personen.getByRole('radio', { name: /^Frei/ }) },
       {
         name: '→ Einheit',
         ziel: personen.getByRole('button', { name: `${namen.personal} frei nach Messzug 446` }),
       },
-      ...['Untereinheit bilden', 'Ablösen', 'Auflösen', 'Zur Tafel'].map((knopf) => ({
-        name: `Fuß: ${knopf}`,
-        ziel: fuss.getByRole('button', { name: knopf, exact: true }),
-      })),
     ];
     let minimum = Infinity;
-    for (const { name, ziel } of ziele) {
+    for (const { name, ziel, vorher } of ziele) {
+      await vorher?.();
       const hoehe = await haeltStufe(ziel, soll, `${name} (${dichte})`);
       const breite = (await ziel.boundingBox())!.width;
       expect(breite, `${name} (${dichte}): Breite`).toBeGreaterThanOrEqual(soll - SUBPIXEL);
       minimum = Math.min(minimum, hoehe, breite);
+    }
+    if (tablet) {
+      await page.keyboard.press('Escape');
+      await expect(blatt('Personen für Messzug 446')).toBeHidden();
     }
     messwerte.push(`${dichte}: ${ziele.length} Ziele, kleinste Achse ${minimum.toFixed(2)}px`);
   }
@@ -1205,8 +1246,8 @@ test('Navigations-Drawer auf 390 px: Hamburger, Akkordeon-Kopf, Modulzeilen und 
 // ── Seite „Kräfte“ und Verdichtungszeile ─────────────────────────────────────────────
 //
 // DER UMSCHALTER der Ansicht ist die `Segmentleiste` (LFH-973): jedes Segment ist ein eigenes Ziel
-// und hält die Staffel selbst, die Fuge zwischen den Zellen bleibt 1 px. Die sechs Fragen der
-// Fragezeile (LLH-2540) sind antd-Knöpfe und erben `controlHeight` vom `ConfigProvider`.
+// und hält die Staffel selbst, die Fuge zwischen den Zellen bleibt 1 px. Die Felder der
+// Fragezeile (LLH-2540; in 48 / 72 drei, LLH-2544) halten `controlHeight` als Mindesthöhe.
 
 /** Die Ziele, die jede Rolle auf der Seite „Kräfte“ hat: Ansicht und Fragen. */
 async function kraefteZiele(page: Page, soll: number, dichte: string) {
@@ -1216,9 +1257,12 @@ async function kraefteZiele(page: Page, soll: number, dichte: string) {
   );
   await expect(segmente).toHaveCount(3);
   const segment = await alleHaltenStufe(segmente, soll, `Ansicht-Segment (${dichte})`, 3);
-  const fragen = page.locator('[data-lfh="frage"]');
-  await expect(fragen).toHaveCount(6);
-  const frage = await alleHaltenStufe(fragen, soll, `Frage (${dichte})`, 6);
+  // In 48 / 72 gilt die Tablet-Form (LLH-2544): zwei Fragen und „Weitere Fragen“; kompakt
+  // behält alle sechs.
+  const anzahl = dichte === 'kompakt' ? 6 : 3;
+  const fragen = page.locator('[data-lfh="fragezeile"] > button');
+  await expect(fragen).toHaveCount(anzahl);
+  const frage = await alleHaltenStufe(fragen, soll, `Frage (${dichte})`, anzahl);
   // Die Person unter „Nicht eingeteilt“ öffnet den Seitenblick.
   const person = await haeltStufe(
     page.locator('[data-lfh="tafel-person-frei"]').first(),
