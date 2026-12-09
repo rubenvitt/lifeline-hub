@@ -66,6 +66,11 @@ export const PERSON_AUF_DER_PLATTE = {
   transport_prioritaet: 'behalten',
   transport_art: 'behalten',
   transport_fachrichtung: 'auslassen',
+  // LLH-2550: der PZC ist diagnosenah wie die Fachrichtung (Indikation „STEMI“, Dringlichkeit);
+  // ohne Indikation sagt die Liste nichts.
+  transport_pzc_indikation: 'auslassen',
+  transport_pzc_dringlichkeit: 'auslassen',
+  transport_pzc_liste: 'auslassen',
   transport_at: 'auslassen',
   // LLH-1332: wer fährt, das Fahrzeug und der Versorgungszustand halten „Unterwegs“ und das
   // Ausblenden der Abgeschlossenen auch ohne Netz.

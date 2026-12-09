@@ -19,7 +19,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use serde::Deserialize;
 
-/// Ein voller Stand: jedes Feld einzeln leer, alle drei leer heben den Transport auf.
+/// Ein voller Stand: jedes Feld einzeln leer, alle leer heben den Transport auf.
 #[derive(Debug, Deserialize)]
 pub struct TransportBody {
     #[serde(default)]
@@ -28,6 +28,18 @@ pub struct TransportBody {
     pub art: Option<String>,
     #[serde(default)]
     pub fachrichtung: Option<String>,
+    /// Rückmeldeindikation des PZC (LLH-2550), eine Nummer der Liste `pzc_liste`.
+    #[serde(default)]
+    pub pzc_indikation: Option<String>,
+    /// Behandlungsdringlichkeit des PZC: 1, 2 oder 3.
+    #[serde(default)]
+    pub pzc_dringlichkeit: Option<i64>,
+    /// Kennung der PZC-Liste der Indikation; fehlt = die Liste, die im Einsatz gilt.
+    #[serde(default)]
+    pub pzc_liste: Option<String>,
+    /// Die Dringlichkeit ist der unveränderte Vorschlag aus der Sichtung.
+    #[serde(default)]
+    pub pzc_dringlichkeit_aus_sk: Option<bool>,
     /// Namentliche Bestätigung am Gerät (LFH-1046): Kennung in `einsatz_personal`.
     #[serde(default)]
     pub bestaetigt_personal_id: Option<i64>,
@@ -40,7 +52,8 @@ pub struct TransportBody {
 }
 
 /// ETB-Wortlaut eines Prioritätswechsels (Spec `personen-transport`, „Nur die Priorität steht im
-/// ETB“): pseudonym, nur Registriernummer und Priorität. Art und Fachrichtung kennt er nicht.
+/// ETB“): pseudonym, nur Registriernummer und Priorität. Art, Fachrichtung und PZC (LLH-2550,
+/// diagnosenah) kennt er nicht.
 /// `nachgetragen` trägt bei einem nachgereichten älteren Stand die weiter geltende Priorität
 /// (`Some(None)` = keine), wie die Sichtung („…, nachgetragen, aktuelle Sichtung bleibt …“).
 pub fn etb_text(
@@ -76,7 +89,8 @@ enum Festgelegt {
 /// Schreibberechtigt + aktiv, am UHS-Gerät nur an Personen der eigenen UHS (fremd 404). Ohne Netz
 /// vormerkbar: ein Replay derselben `client_id` kommt vor dem Aktiv-Gate zurück (Muster
 /// `einsatz_person::sichten`). Der Cache folgt der jüngsten Erfassungszeit. Ein ETB-Eintrag
-/// entsteht nur, wenn sich die Priorität gegenüber dem zeitlich vorigen Stand ändert; ein
+/// entsteht nur, wenn sich die Priorität gegenüber dem zeitlich vorigen Stand ändert, nie mit dem
+/// PZC (LLH-2550); ein
 /// nachgereichter älterer Stand schreibt ihn zu seiner Erfassungszeit mit „nachgetragen“ und
 /// behauptet nie den aktuellen Stand.
 pub async fn festlegen(
@@ -114,6 +128,15 @@ pub async fn festlegen(
         body.fachrichtung.as_deref(),
         "Unbekannte Fachrichtung",
     )?;
+    // Ohne Liste im Body gilt die des Einsatzes (LLH-2550); der Client nennt sie, sobald er eine
+    // Indikation sendet, damit ein später übertragener Stand nicht in eine neue Wahl rutscht.
+    let pzc = transport_repo::Pzc::pruefen(
+        body.pzc_indikation.as_deref(),
+        body.pzc_dringlichkeit,
+        body.pzc_liste.as_deref(),
+        body.pzc_dringlichkeit_aus_sk.unwrap_or(false),
+        transport_repo::gueltige_pzc_liste(&state.pool, einsatz_id).await?,
+    )?;
     let person = repo::laden(&state.pool, einsatz_id, person_id).await?;
     let zeitpunkt_at = crate::routes::support::erfassungszeitpunkt(
         body.zeitpunkt_at.as_deref(),
@@ -136,6 +159,7 @@ pub async fn festlegen(
         prioritaet,
         art,
         fachrichtung,
+        pzc,
         zeitpunkt_at: &zeitpunkt_at,
         client_id: client_id.as_deref(),
         bestaetigung: bestaetigung.as_ref(),

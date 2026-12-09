@@ -17,7 +17,8 @@ unverändert.
 und `istLagebildOfflineKey` in `api/queryKeys.ts`. Das sind ETB, Kräfteübersicht, Betroffene,
 Aufträge und Lagekarte samt Rahmendaten (Einsatzkopf, Modulfreigaben `modulFreigaben` — seit
 LFH-669 statt der Overrides —, Einstellungen, Zähler,
-Einsatzliste, Kartenkonfiguration, Organisation, Fahrzeugstatus) und die Präferenzen der Person:
+Einsatzliste, Kartenkonfiguration, Organisation, Fahrzeugstatus, die PZC-Listen seit LLH-2550)
+und die Präferenzen der Person:
 ohne den Standard-Rufnamen hielte die Von/An-Pflicht jede Erfassung nach einem Kaltstart auf
 (LFH-894). Dazu der Verlauf ihrer Benachrichtigungen (LLH-1422; die Detailzeile trägt nur
 Retain-Spalten, keine Freitexte). Seit LLH-2491 (Paket A von LLH-2315) auch Gefahrenmatrix, Pegel,
@@ -60,7 +61,7 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   09.10.2026): `lagebildKuerzen` (`offline/lagebildKuerzung.ts`) kürzt jede Person beim Speichern
   (Live und Vorrat) und vor dem `hydrate` (Bestand von davor) auf die Positivliste
   `PERSON_AUF_DER_PLATTE`. Weg sind Adresse, Melderkontakt, Notiz, Zustand, Fundort samt
-  Koordinate, Fachrichtung und Zeit des Transports, Zeit des Anlasses; Sichtung, Verbleib,
+  Koordinate, Fachrichtung, PZC (LLH-2550) und Zeit des Transports, Zeit des Anlasses; Sichtung, Verbleib,
   UHS/Platz, Kontamination, PAT-Nummer (oben), der Anlass (Katalogwert, LLH-1566) sowie Priorität
   und Art des Transports bleiben. Verletzungen und Maßnahmen stehen
   nur im Detail und kommen nie auf die Platte. Ein neues Feld der Personenantwort bricht

@@ -1253,6 +1253,7 @@ describe('Grundriss – Patient-Detail-Drawer (Klick)', () => {
       transporte: [],
       massnahmen: [],
       verletzungen: [],
+      gueltige_pzc_liste: 'ost-1.1',
       anlaesse: [],
     };
   }
@@ -1405,6 +1406,7 @@ describe('Grundriss – Kartenform in den Berührungsstufen (LFH-359)', () => {
           transporte: [],
           massnahmen: [],
           verletzungen: [],
+          gueltige_pzc_liste: 'ost-1.1',
         }),
       ),
     );
@@ -1583,6 +1585,7 @@ describe('Grundriss – Kartenform in den Berührungsstufen (LFH-359)', () => {
           transporte: [],
           massnahmen: [],
           verletzungen: [],
+          gueltige_pzc_liste: 'ost-1.1',
         }),
       ),
     );

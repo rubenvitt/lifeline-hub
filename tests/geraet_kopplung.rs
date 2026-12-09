@@ -10478,3 +10478,48 @@ async fn geraet_darf_keine_praesenz_melden() {
     assert_eq!(s, StatusCode::FORBIDDEN);
     assert!(live.praesenz_stand(eid).eintraege.is_empty());
 }
+
+/// LLH-2550: das UHS-Tablet liest die PZC-Listen (Paneel „Transport festlegen“) und im Detail die
+/// Liste, die im Einsatz gilt, denn die Einstellungen des Einsatzes liest es nicht. Die Listen
+/// stehen in `ALLE_GERAETE` (gleiche Daten für alle, kein Personenbezug), also liest sie auch ein
+/// Lagemonitor; die Liste des Einsatzes nennt ihm nur das Personendetail, das er nicht liest.
+#[tokio::test]
+async fn tablet_liest_die_pzc_listen_und_die_liste_des_einsatzes() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (einsatz, nord, _sued, geraet) = zwei_uhs_mit_tablet(&app, &admin).await;
+    let (s, v) = anfrage(&app, "GET", "/api/pzc-lists", &geraet, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["default_key"], "ost-1.1");
+    let p = person_in(&app, &admin, einsatz, Some(nord)).await;
+    let (s, d) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/persons/{}", p["id"]),
+        &geraet,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{d}");
+    assert_eq!(d["gueltige_pzc_liste"], "ost-1.1");
+
+    let (_, monitor) = kopplung(
+        &app,
+        &admin,
+        einsatz,
+        json!({"ansicht": "lagemonitor", "bezeichnung": "Monitor"}),
+    )
+    .await;
+    let monitor = koppeln(&app, &monitor, None).await.cookie.unwrap();
+    let (s, _) = anfrage(&app, "GET", "/api/pzc-lists", &monitor, None).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/persons/{}", p["id"]),
+        &monitor,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+}

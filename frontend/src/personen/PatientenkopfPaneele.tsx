@@ -1,7 +1,7 @@
 import { Button, Flex, Form, Popconfirm, Typography } from 'antd';
 import { useQuery, type UseMutationResult } from '@tanstack/react-query';
 import type { Dayjs } from 'dayjs';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ladeEinsatz } from '../api/einsaetze';
 import type { AnlassEingabe, MassnahmeEingabe, TransportEingabe } from '../api/einsatzPerson';
 import { einsatzKeys } from '../api/queryKeys';
@@ -11,6 +11,7 @@ import type {
   MassnahmeArt,
   PersonAnlass,
   PersonDetail,
+  PzcList,
   TransportArt,
   TransportPrioritaet,
 } from '../api/types';
@@ -20,6 +21,8 @@ import { alsBackendZeit } from '../anzeige/zeitEingabe';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { ErfassungsFormular } from '../components/Erfassung';
 import { Feld, Segmentleiste, Stapel, useRollen } from '../components/instrument';
+import { Marke } from '../components/instrument/Marke';
+import Textstufe from '../components/instrument/Textstufe';
 import { Select } from '../components/Select';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import {
@@ -40,6 +43,18 @@ import {
   gueltig,
 } from './personMeta';
 import { uhrzeit } from '../anzeige/zeitDarstellung';
+import {
+  dringlichkeitAusSichtung,
+  erlaubteDringlichkeiten,
+  indikationOptionen,
+  isPzcDringlichkeit,
+  PZC_DRINGLICHKEIT_WORT,
+  PZC_DRINGLICHKEITEN,
+  pzcCode,
+  pzcListenName,
+  type PzcDringlichkeit,
+} from './pzc';
+import { usePzcListen } from './PzcAnzeige';
 import { pflicht } from '../components/pflichtRegel';
 
 /**
@@ -84,8 +99,13 @@ interface TransportWerte {
   prioritaet: MitOhne<TransportPrioritaet>;
   art: MitOhne<TransportArt>;
   fachrichtung?: Fachrichtung | null;
+  pzc_indikation?: string | null;
+  pzc_dringlichkeit: MitOhne<DringlichkeitWert>;
   [BESTAETIGT_FELD]?: number;
 }
+
+/** Die Dringlichkeit als Wert der Segmentleiste: „1“, „2“, „3“. */
+type DringlichkeitWert = `${PzcDringlichkeit}`;
 
 const PRIORITAET_OPTIONEN = [
   ...TRANSPORT_PRIORITAET_REIHE.map((p) => ({ wert: p, label: p })),
@@ -105,15 +125,58 @@ const FACHRICHTUNG_OPTIONEN = (Object.keys(FACHRICHTUNG_WORT) as Fachrichtung[])
   label: FACHRICHTUNG_WORT[f],
 }));
 
-/** Formularwerte → voller Stand (Spec: jedes Feld einzeln leer, alle drei leer heben auf). */
-export function transportEingabe(v: TransportWerte): TransportEingabe {
+/**
+ * Formularwerte → voller Stand (Spec: jedes Feld einzeln leer, alle leer heben auf). Den PZC
+ * (LLH-2550) schickt das Paneel mit seiner Liste, damit ein vorgemerkter Stand nicht in eine
+ * inzwischen andere Wahl der Organisation rutscht; `ausSichtung` heißt, die Dringlichkeit ist der
+ * unveränderte Vorschlag.
+ */
+export function transportEingabe(
+  v: TransportWerte,
+  pzc: { liste?: string | null; ausSichtung?: boolean } = {},
+): TransportEingabe {
   const bestaetigt = v[BESTAETIGT_FELD];
+  const indikation = v.pzc_indikation ?? null;
+  const dringlichkeit =
+    v.pzc_dringlichkeit == null || v.pzc_dringlichkeit === OHNE
+      ? null
+      : (Number(v.pzc_dringlichkeit) as PzcDringlichkeit);
   return {
     prioritaet: v.prioritaet === OHNE ? null : v.prioritaet,
     art: v.art === OHNE ? null : v.art,
     fachrichtung: v.fachrichtung ?? null,
+    // Ohne PZC bleibt der Body, wie er vor LLH-2550 war.
+    ...(indikation != null || dringlichkeit != null
+      ? {
+          pzc_indikation: indikation,
+          pzc_dringlichkeit: dringlichkeit,
+          pzc_liste: indikation != null ? (pzc.liste ?? null) : null,
+          pzc_dringlichkeit_aus_sk: dringlichkeit != null && (pzc.ausSichtung ?? false),
+        }
+      : {}),
     ...(bestaetigt != null ? { bestaetigt_personal_id: bestaetigt } : {}),
   };
+}
+
+/**
+ * Die Vorbelegung der Dringlichkeit (LLH-2550): der gespeicherte Stand, solange ihn jemand selbst
+ * gewählt hat; sonst der Vorschlag der aktuellen Sichtung, wenn der Stand noch keinen PZC trägt
+ * oder die Dringlichkeit selbst schon aus der Sichtung kam (dann folgt sie einer neuen Sichtung).
+ */
+export function dringlichkeitVorbelegung(person: PersonDetail): {
+  wert: PzcDringlichkeit | null;
+  ausSichtung: boolean;
+} {
+  const stand = person.transporte?.[0];
+  const gespeichert = isPzcDringlichkeit(person.transport_pzc_dringlichkeit)
+    ? person.transport_pzc_dringlichkeit
+    : null;
+  const vorschlag = dringlichkeitAusSichtung(person.aktuelle_sichtung);
+  const ausSk = gespeichert != null && stand?.pzc_dringlichkeit_aus_sk === true;
+  if (gespeichert != null && !ausSk) return { wert: gespeichert, ausSichtung: false };
+  const ohnePzc = gespeichert == null && person.transport_pzc_indikation == null;
+  if (vorschlag != null && (ausSk || ohnePzc)) return { wert: vorschlag, ausSichtung: true };
+  return { wert: gespeichert, ausSichtung: ausSk };
 }
 
 /** Transport festlegen: vorbelegt mit dem aktuellen Stand der Person. */
@@ -129,6 +192,32 @@ export function TransportPaneel({
   onSchliessen: () => void;
 }) {
   const [form] = Form.useForm<TransportWerte>();
+  // Die Liste des Stands, sonst die des Einsatzes: so bleibt eine gespeicherte Indikation wählbar,
+  // auch wenn Organisation oder Einsatz inzwischen eine andere Liste gewählt haben.
+  const listenKennung = person.transport_pzc_liste ?? person.gueltige_pzc_liste;
+  const listen = usePzcListen();
+  const liste = listen.data?.lists.find((l) => l.key === listenKennung);
+  const [vorbelegung] = useState(() => dringlichkeitVorbelegung(person));
+  const [ausSichtung, setAusSichtung] = useState(vorbelegung.ausSichtung);
+  const indikation = Form.useWatch('pzc_indikation', form) ?? null;
+  const code = pzcCode(listen.data?.lists, listenKennung, indikation);
+  const erlaubt = useMemo(() => erlaubteDringlichkeiten(code), [code]);
+  const dringlichkeitOptionen = [
+    ...PZC_DRINGLICHKEITEN.map((d) => ({
+      wert: String(d) as DringlichkeitWert,
+      label: `${d} ${PZC_DRINGLICHKEIT_WORT[d]}`,
+      gesperrt: erlaubt.includes(d) ? undefined : `nicht bei ${code?.number ?? ''}`,
+    })),
+    { wert: OHNE, label: 'ohne' },
+  ] as const;
+  // Eine Indikation, die nur eine Dringlichkeit erlaubt (Ost: 332, 421 nur Notfall), setzt sie;
+  // der Vorschlag aus der Sichtung ist das dann nicht mehr.
+  useEffect(() => {
+    const d = form.getFieldValue('pzc_dringlichkeit') as MitOhne<DringlichkeitWert> | undefined;
+    if (d == null || d === OHNE || erlaubt.includes(Number(d) as PzcDringlichkeit)) return;
+    form.setFieldValue('pzc_dringlichkeit', erlaubt.length === 1 ? String(erlaubt[0]) : OHNE);
+    setAusSichtung(false);
+  }, [erlaubt, form]);
   return (
     <section aria-label="Transport festlegen" data-lfh="transport-paneel">
       <ErfassungsFormular<TransportWerte>
@@ -141,8 +230,13 @@ export function TransportPaneel({
           prioritaet: person.transport_prioritaet ?? OHNE,
           art: person.transport_art ?? OHNE,
           fachrichtung: person.transport_fachrichtung ?? undefined,
+          pzc_indikation: person.transport_pzc_indikation ?? undefined,
+          pzc_dringlichkeit:
+            vorbelegung.wert != null ? (String(vorbelegung.wert) as DringlichkeitWert) : OHNE,
         }}
-        onErfassen={(v) => mutation.mutateAsync(transportEingabe(v))}
+        onErfassen={(v) =>
+          mutation.mutateAsync(transportEingabe(v, { liste: listenKennung, ausSichtung }))
+        }
         onFertig={onSchliessen}
         onAbbrechen={onSchliessen}
       >
@@ -158,9 +252,94 @@ export function TransportPaneel({
         <Feld label="Fachrichtung" name="fachrichtung">
           <Select<Fachrichtung> allowClear options={FACHRICHTUNG_OPTIONEN} />
         </Feld>
+        {/* PZC (LLH-2550): Indikation aus der Liste, Dringlichkeit als Segment; das Alter kommt
+            aus der Person. Über der Auswahl klein Bereich und Fassung der Liste. */}
+        <Feld label="Indikation" name="pzc_indikation">
+          <IndikationWahl
+            liste={liste}
+            laedt={listen.isLoading}
+            onChange={(nr) => form.setFieldValue('pzc_indikation', nr)}
+          />
+        </Feld>
+        <Feld label="Dringlichkeit" name="pzc_dringlichkeit">
+          <DringlichkeitWahl
+            optionen={dringlichkeitOptionen}
+            ausSichtung={ausSichtung}
+            onWahl={() => setAusSichtung(false)}
+          />
+        </Feld>
         <BestaetigtVonFeld einsatzId={einsatzId} />
       </ErfassungsFormular>
     </section>
+  );
+}
+
+/** Auswahl der Indikation mit Bereich · Fassung der Liste klein darüber. */
+function IndikationWahl({
+  id,
+  value,
+  onChange,
+  liste,
+  laedt,
+}: {
+  id?: string;
+  value?: string | null;
+  onChange?: (nr: string | null) => void;
+  liste: PzcList | undefined;
+  laedt: boolean;
+}) {
+  return (
+    <Stapel abstand="xxs">
+      {liste && (
+        <Textstufe stufe="meta" ton="gedaempft">
+          <span data-lfh="pzc-liste">{pzcListenName(liste)}</span>
+        </Textstufe>
+      )}
+      <Select<string>
+        id={id}
+        allowClear
+        loading={laedt}
+        placeholder="Nummer oder Klartext"
+        value={value ?? undefined}
+        options={indikationOptionen(liste)}
+        onChange={(nr) => onChange?.(nr ?? null)}
+      />
+    </Stapel>
+  );
+}
+
+/** Die Dringlichkeit als Segment, mit der Marke „aus Sichtung“, solange niemand selbst gewählt hat. */
+function DringlichkeitWahl({
+  id,
+  value,
+  onChange,
+  optionen,
+  ausSichtung,
+  onWahl,
+}: {
+  id?: string;
+  value?: MitOhne<DringlichkeitWert>;
+  onChange?: (wert: MitOhne<DringlichkeitWert>) => void;
+  optionen: readonly { wert: MitOhne<DringlichkeitWert>; label: string; gesperrt?: string }[];
+  ausSichtung: boolean;
+  onWahl: () => void;
+}) {
+  const { token } = useRollen();
+  return (
+    <Flex id={id} wrap align="center" gap={token.marginXS}>
+      <Segmentleiste<MitOhne<DringlichkeitWert>>
+        optionen={optionen}
+        wert={value ?? OHNE}
+        onWechsel={(w) => {
+          onWahl();
+          onChange?.(w);
+        }}
+        beschriftung="Dringlichkeit"
+      />
+      {ausSichtung && value != null && value !== OHNE && (
+        <Marke data-lfh="pzc-aus-sichtung">aus Sichtung</Marke>
+      )}
+    </Flex>
   );
 }
 

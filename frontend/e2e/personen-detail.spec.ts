@@ -396,10 +396,20 @@ test('Transport festlegen, Maßnahme erfassen, Verletzung markieren und aufheben
     .getByRole('radio', { name: 'liegend' })
     .click();
   await waehleIn(transport.getByRole('combobox', { name: 'Fachrichtung' }), 'Unfallchirurgie');
+  // PZC (LLH-2550): die Dringlichkeit steht aus der SK2 vor, die Indikation wählt der Mensch;
+  // ohne Alter bleibt die Mitte des Codes offen.
+  const dringlichkeit = transport.getByRole('radiogroup', { name: 'Dringlichkeit' });
+  await expect(dringlichkeit.getByRole('radio', { name: '2 stationär' })).toBeChecked();
+  await expect(transport.locator('[data-lfh="pzc-aus-sichtung"]')).toBeVisible();
+  await waehleIn(transport.getByRole('combobox', { name: 'Indikation' }), '211 Polytrauma mit SHT');
   await transport.getByRole('button', { name: 'Transport festlegen' }).click();
   await expect(transport).toHaveCount(0);
   await expect(kopf.locator('[data-lfh="transport"]')).toContainText(
     'dringlich · liegend · Unfallchirurgie',
+  );
+  await expect(kopf.locator('[data-lfh="pzc-code"]')).toHaveText('PZC211––2');
+  await expect(kopf.locator('[data-lfh="pzc-klartext"]')).toHaveText(
+    'Polytrauma mit SHT · Alter fehlt · stationär',
   );
 
   // ── Maßnahme erfassen.

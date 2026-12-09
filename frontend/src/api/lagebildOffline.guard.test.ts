@@ -94,6 +94,8 @@ const ERWARTET_GLOBAL = new Set([
   'organisation',
   'fahrzeug-status',
   'benutzer-einstellungen',
+  // PZC-Listen (LLH-2550): Fachdaten ohne Personenbezug; der Transport merkt ohne Netz mit Code vor.
+  'pzc-listen',
 ]);
 
 function geschriebeneKeys(qc: QueryClient): unknown[][] {

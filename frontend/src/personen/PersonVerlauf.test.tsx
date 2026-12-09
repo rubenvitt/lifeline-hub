@@ -39,6 +39,7 @@ const basis = {
   transporte: [],
   massnahmen: [],
   verletzungen: [],
+  gueltige_pzc_liste: 'ost-1.1',
   anlaesse: [],
 } as PersonDetail;
 

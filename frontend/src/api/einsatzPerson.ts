@@ -536,12 +536,20 @@ export function saveAnlass(
   );
 }
 
-/** Ein voller Transportstand (Spec `personen-transport`): jedes Feld einzeln leer, alle drei leer
+/** Ein voller Transportstand (Spec `personen-transport`): jedes Feld einzeln leer, alle leer
  * heben den Transport auf. Am Gerät optional „Bestätigt von“ (LFH-1046). */
 export interface TransportEingabe extends OfflineEintragEingabe {
   prioritaet: TransportPrioritaet | null;
   art: TransportArt | null;
   fachrichtung: Fachrichtung | null;
+  /** PZC (LLH-2550): Rückmeldeindikation aus der Liste `pzc_liste`. */
+  pzc_indikation?: string | null;
+  /** 1 Notfall, 2 stationär, 3 ambulant. */
+  pzc_dringlichkeit?: 1 | 2 | 3 | null;
+  /** Kennung der Liste der Indikation; fehlt = die Liste, die im Einsatz gilt. */
+  pzc_liste?: string | null;
+  /** Die Dringlichkeit ist der unveränderte Vorschlag aus der Sichtung. */
+  pzc_dringlichkeit_aus_sk?: boolean;
   bestaetigt_personal_id?: number | null;
 }
 

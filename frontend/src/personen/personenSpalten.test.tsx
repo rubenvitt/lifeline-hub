@@ -127,6 +127,7 @@ describe('personenSpalten — Registerform (Neuentwurf S7)', () => {
       'fundort',
       'verbleib',
       'transport',
+      'pzc',
       'vermerk',
       'seit',
     ]);

@@ -33,6 +33,7 @@ import {
   transportRang,
 } from './personMeta';
 import PrioritaetMarke from './PrioritaetMarke';
+import { PzcCode, usePersonPzc } from './PzcAnzeige';
 import { kontamination } from '../theme/statusFarben';
 import { GESCHLECHT_KURZ } from './personBefehl';
 import { koordinatenText } from './koordinate';
@@ -192,6 +193,18 @@ function TransportZelle({ p }: { p: Person }) {
       )}
     </span>
   );
+}
+
+/**
+ * Der PZC des aktuellen Transportstands (LLH-2550) in Mono, ohne Kürzel; der Klartext steht im
+ * Titel. Ohne Netz ist die Indikation nicht auf der Platte (diagnosenah), dann „nicht geladen“.
+ */
+function PzcZelle({ p }: { p: Person }) {
+  const { rollen } = useRollen();
+  const pzc = usePersonPzc(p);
+  if (nichtGeladen(p, 'transport_pzc_indikation')) return <NichtGeladenZelle />;
+  if (!pzc) return <span style={{ color: rollen.schwach }}>—</span>;
+  return <PzcCode anzeige={pzc} ohneKuerzel titel={pzc.klartext} />;
 }
 
 /*
@@ -827,6 +840,17 @@ export function personenSpalten(
           .filter(Boolean)
           .join(' ') || null,
       render: (_, p) => <TransportZelle p={p} />,
+    },
+    {
+      // PZC (LLH-2550): in der Vorgabe jedes Reiters aus, über „Spalten“ zuzuschalten.
+      title: 'PZC',
+      key: 'pzc',
+      width: 96,
+      zahl: true,
+      // Nach der Behandlungsdringlichkeit (1 Notfall zuerst), ohne Dringlichkeit hinten.
+      sortWert: (p) => p.transport_pzc_dringlichkeit ?? null,
+      suchText: (p) => p.transport_pzc_indikation ?? null,
+      render: (_, p) => <PzcZelle p={p} />,
     },
     {
       title: 'Vermerk',

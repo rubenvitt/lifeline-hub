@@ -2,7 +2,7 @@
 titel: Betroffene und Sichtung
 gruppen: [alle, fuehrung]
 reihenfolge: 300
-quellen: [frontend/src/anzeige/vorBeginnGrund.ts, frontend/src/personen/usePersonenSicht.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/personen/VerbleibText.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/personen/Personendaten.tsx, frontend/src/components/offeneBearbeitung.tsx, frontend/src/anzeige/kalenderdatum.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/BetroffeneZeile.tsx, frontend/src/personen/personBefehl.ts, frontend/src/personen/BetroffenenSeitenleiste.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/personen/personenFilter.ts, frontend/src/personen/BetroffeneKarte.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/PatKennzeichen.tsx, frontend/src/personen/ohneAngabe.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/PersonVerlauf.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/PersonBezuege.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/personen/uhsAufnahmeKern.ts, frontend/src/personen/useUhsAustragen.ts, frontend/src/personen/VerbleibErfassung.tsx, frontend/src/personen/RettungsmittelFeld.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/personen/Sichtungsboard.tsx, frontend/src/personen/AbgleichVorschlagModal.tsx, frontend/src/personen/personMeta.ts, frontend/src/offline/lagebildKuerzung.ts, src/routes/einsatz_person.rs, src/person/mod.rs, src/person/abgleich_repo.rs, src/person/audit_repo.rs, src/person/sichtung_repo.rs, src/routes/person_transport.rs, src/routes/person_massnahme.rs, src/routes/person_verletzung.rs, frontend/src/personen/AnlassWahl.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/personen/FlaechenWahl.tsx, src/routes/person_anlass.rs, src/person/anlass_repo.rs, frontend/src/personen/VersorgtVon.tsx, frontend/src/anzeige/Ortsfeld.tsx, src/person/repo.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FilterKnopf.tsx, frontend/src/personen/ListenzugriffeDrawer.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/components/EinsatzSeite.tsx, src/benachrichtigung/aufloesung.rs, src/einsatz/schwaerzung_registry.rs, src/betreuung/registrierung.rs, src/helfer/sichtung.rs]
+quellen: [frontend/src/anzeige/vorBeginnGrund.ts, frontend/src/personen/usePersonenSicht.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/personen/VerbleibText.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/personen/Personendaten.tsx, frontend/src/components/offeneBearbeitung.tsx, frontend/src/anzeige/kalenderdatum.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/BetroffeneZeile.tsx, frontend/src/personen/personBefehl.ts, frontend/src/personen/BetroffenenSeitenleiste.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/personen/personenFilter.ts, frontend/src/personen/BetroffeneKarte.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/PatKennzeichen.tsx, frontend/src/personen/ohneAngabe.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/PersonVerlauf.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/PersonBezuege.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/personen/uhsAufnahmeKern.ts, frontend/src/personen/useUhsAustragen.ts, frontend/src/personen/VerbleibErfassung.tsx, frontend/src/personen/RettungsmittelFeld.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/personen/Sichtungsboard.tsx, frontend/src/personen/AbgleichVorschlagModal.tsx, frontend/src/personen/personMeta.ts, frontend/src/offline/lagebildKuerzung.ts, src/routes/einsatz_person.rs, src/person/mod.rs, src/person/abgleich_repo.rs, src/person/audit_repo.rs, src/person/sichtung_repo.rs, src/routes/person_transport.rs, src/person/transport_repo.rs, frontend/src/personen/pzc.ts, frontend/src/personen/PzcAnzeige.tsx, frontend/src/personen/PersonDruckBlatt.tsx, src/routes/person_massnahme.rs, src/routes/person_verletzung.rs, frontend/src/personen/AnlassWahl.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/personen/FlaechenWahl.tsx, src/routes/person_anlass.rs, src/person/anlass_repo.rs, frontend/src/personen/VersorgtVon.tsx, frontend/src/anzeige/Ortsfeld.tsx, src/person/repo.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FilterKnopf.tsx, frontend/src/personen/ListenzugriffeDrawer.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/components/EinsatzSeite.tsx, src/benachrichtigung/aufloesung.rs, src/einsatz/schwaerzung_registry.rs, src/betreuung/registrierung.rs, src/helfer/sichtung.rs]
 ---
 
 ## Überblick
@@ -238,11 +238,19 @@ Wechsel steht im Verlauf.
 2. Unter „Priorität“ „sofort“, „dringlich“ oder „normal“ wählen, unter „Art“ „liegend“,
    „sitzend“ oder „mit Notarzt“, bei Bedarf die „Fachrichtung“, etwa „Unfallchirurgie“. „ohne“
    lässt Priorität oder Art leer.
-3. „Transport festlegen“ im Paneel wählen. Der Kopf zeigt den Stand, etwa „dringlich · liegend ·
-   Unfallchirurgie“, mit der Zeit.
+3. Für den Patientenzuweisungscode (PZC) unter „Indikation“ die Rückmeldeindikation suchen, nach
+   Nummer oder Klartext („332“ oder „STEMI“); über der Auswahl stehen Bereich und Fassung der
+   PZC-Liste. Unter „Dringlichkeit“ „1 Notfall“, „2 stationär“ oder „3 ambulant“ wählen; steht dort
+   „aus Sichtung“, ist der Vorschlag aus der Sichtung gewählt.
+4. „Transport festlegen“ im Paneel wählen. Der Kopf zeigt den Stand, etwa „dringlich · liegend ·
+   Unfallchirurgie“, mit der Zeit, darüber den Code zum Vorlesen, etwa „PZC 332 67 1“ mit
+   „STEMI / „OMI“ · 67 J · Notfall“. Fehlt das Alter, steht dort „Alter fehlt“ und „+ Alter“
+   öffnet das Alter in den Personendaten.
 
-Das Paneel öffnet mit dem bisherigen Stand. Sind Priorität, Art und Fachrichtung alle leer, ist
-der Transport aufgehoben.
+   ![Patientenkopf mit PZC und Transport, darunter das Paneel „Transport festlegen“ mit Priorität, Art, Fachrichtung, Indikation und Dringlichkeit](../bilder/betroffene/transport-pzc.png)
+
+Das Paneel öffnet mit dem bisherigen Stand. Sind Priorität, Art, Fachrichtung, Indikation und
+Dringlichkeit alle leer, ist der Transport aufgehoben.
 
 ### Eine Maßnahme erfassen
 
@@ -325,7 +333,7 @@ Transport mit ihm und der Einsatznummer der Leitstelle vor; gespeichert wird ers
 
 1. Die Person öffnen und im Kopf der Seite „Druckansicht“ wählen; auf schmalen Bildschirmen
    steht der Punkt unter dem Menü im Kopf.
-2. Die Druckansicht zeigt Personendaten, Sichtung, Zustand / Verdacht, Transport, den jüngsten
+2. Die Druckansicht zeigt Personendaten, Sichtung, Zustand / Verdacht, PZC, Transport, den jüngsten
    Verbleib mit seinen Angaben, PAT-Nummer, Kontamination, Maßnahmen und das Körperschema mit der
    nummerierten Liste.
 3. „Drucken / als PDF“ wählen ([Drucken und Export](drucken-export.md)).
@@ -521,6 +529,31 @@ Priorität ([Unfallhilfsstellen](unfallhilfsstellen.md)). Sie steht als Wort ohn
 die einzige Farbe an der Person bleibt die Sichtung. Die Spalte „Transport“ der Liste lässt sich
 nach der Priorität sortieren.
 
+### Patientenzuweisungscode (PZC)
+
+Der PZC besteht aus drei Ziffern Rückmeldeindikation, zwei Ziffern Alter und einer Ziffer
+Behandlungsdringlichkeit. Gespeichert werden Indikation und Dringlichkeit am Transportstand,
+zusammen mit der PZC-Liste, aus der die Indikation stammt; jeder Stand steht im Verlauf. Welche
+Liste gilt, legen Organisation und Einsatz fest ([Einstellungen des
+Einsatzes](einsatz-einstellungen.md)); ein gespeicherter Code behält den Wortlaut seiner Liste. Sieht
+die Liste für eine Indikation nur bestimmte Dringlichkeiten vor (etwa 332 und 421 in der Liste
+Berlin, Brandenburg, Sachsen, Sachsen-Anhalt nur „1 Notfall“), sind die übrigen gesperrt.
+
+Das Alter wird nicht gespeichert, sondern beim Anzeigen aus der Person gerechnet: aus dem
+Geburtsdatum in vollendeten Jahren, sonst aus dem geschätzten Alter; ein Säugling unter einem Jahr
+hat „00“, ab 99 Jahren steht „99“. Wer das Alter in den Personendaten berichtigt, ändert damit den
+Code.
+
+Die Dringlichkeit wird aus der Sichtung vorgeschlagen: SK I „1 Notfall“, SK II „2 stationär“,
+SK III „3 ambulant“; SK IV, tot und unverletzt schlagen nichts vor. Der Vorschlag ist keine
+Gleichsetzung, denn die Behandlungsdringlichkeit ist nicht die Sichtungskategorie; die Marke „aus
+Sichtung“ zeigt ihn, bis jemand selbst wählt.
+
+Indikation und Dringlichkeit sind Angaben zur Behandlung: Sie stehen nie im Einsatztagebuch und
+werden am Ende der Aufbewahrung geschwärzt. Die Spalte „PZC“ der Liste ist in jedem Reiter
+zunächst ausgeblendet und lässt sich über „Spalten“ einschalten; ohne Netz zeigt sie „nicht
+geladen“.
+
 Maßnahmen und Verletzungen werden nur angehängt. Korrigiert wird durch „Aufheben“, genau einmal;
 der Eintrag bleibt im Verlauf mit der Zeit des Aufhebens. Der Kopf zeigt höchstens drei
 Maßnahmen und drei Verletzungen, die jüngsten zuerst und mit Uhrzeit, und nennt den Rest als
@@ -638,8 +671,8 @@ ein Eintrag je Sendung, etwa „Helfer-App (J. Muster): 8 Sichtungen übernommen
 R-017), 2 ergänzt“; kommt eine PAT-Nummer im Einsatz mehrfach vor, nennt er die
 Registriernummern, und die Einsatzleitung ordnet zu
 ([Sichtung mit der Helfer-App](sichtung-helfer-app.md)). Ein nachgereichter älterer Eintrag steht dort zu seiner Erfassungszeit mit
-„nachgetragen“, bei Sichtung und Transportpriorität mit dem Wert, der weiter gilt. Art und
-Fachrichtung des Transports, Anlass, Maßnahmen, Verletzungen, PAT-Nummer und Kontamination stehen
+„nachgetragen“, bei Sichtung und Transportpriorität mit dem Wert, der weiter gilt. Art,
+Fachrichtung und PZC des Transports, Anlass, Maßnahmen, Verletzungen, PAT-Nummer und Kontamination stehen
 nicht im Einsatztagebuch, ebenso wenig die Einsatznummer der Leitstelle, „Entlassen an“ und „Gegen
 Rat“: dort steht nur „entlassen“ oder „abtransportiert“. Auch an einer Nachforderung für eine
 Person steht dort nur „Einsatznummer der Leitstelle nachgetragen“. Die Notiz im Patientenkopf ist nicht

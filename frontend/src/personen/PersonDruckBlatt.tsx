@@ -5,6 +5,7 @@ import { formatKalenderdatum } from '../anzeige/kalenderdatum';
 import { ZeilenListe, type Titel, type Zeile } from '../druck/ZeilenListe';
 import { kontamination as KONTAMINATION, sichtung as SK } from '../theme/statusFarben';
 import Koerperschema from './koerperschema/Koerperschema';
+import { usePersonPzc } from './PzcAnzeige';
 import {
   GESCHLECHT_WORT,
   MASSNAHME_WORT,
@@ -18,7 +19,7 @@ import {
 
 /**
  * Das Blatt einer Person (LLH-1120, Spec `druck-dokumente`, „Druckansicht einer Person“):
- * Personendaten, Lage (Sichtung, Zustand / Verdacht, Transport, Verbleib, PAT-Nummer,
+ * Personendaten, Lage (Sichtung, Zustand / Verdacht, PZC, Transport, Verbleib, PAT-Nummer,
  * Kontamination),
  * Maßnahmen und das Körperschema mit nummerierter Liste. Es zeigt nur, was erfasst ist (kein
  * PAT-Ersatz als Formular, design.md Non-Goals). Schwarz-weiß: die Figur zeichnet ohne Fläche in
@@ -59,6 +60,8 @@ export default function PersonDruckBlatt({
 
   const k = personSichtung(p.aktuelle_sichtung);
   const transport = transportText(p);
+  // Der PZC (LLH-2550) vor der Transportzeile, wie im Patientenkopf.
+  const pzc = usePersonPzc(p);
   // Der jüngste Verbleib (Detail liefert die jüngste Erfassung zuerst), mit den Angaben aus
   // LLH-1568 (Spec `verbleib-angaben`, „Anzeige in Verlauf und Druck“).
   const verbleib = p.verbleib?.[0];
@@ -70,11 +73,13 @@ export default function PersonDruckBlatt({
         : 'ungesichtet',
     },
     { etikett: 'Zustand / Verdacht', wert: p.zustand || '—' },
+    ...(pzc ? [{ etikett: 'PZC', wert: `${pzc.code} · ${pzc.klartext}` }] : []),
     {
       etikett: 'Transport',
-      wert: transport
-        ? `${transport}${p.transport_at ? ` · ${zeitpunkt(p.transport_at)}` : ''}`
-        : 'kein Transport',
+      wert:
+        transport || pzc
+          ? `${transport ?? '—'}${p.transport_at ? ` · ${zeitpunkt(p.transport_at)}` : ''}`
+          : 'kein Transport',
     },
     {
       etikett: 'Verbleib',

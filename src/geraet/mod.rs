@@ -105,6 +105,9 @@ pub const ALLE_GERAETE: &[(&str, &str)] = &[
         "/api/map/proxy/{id}/glyphs/{slot}/{fontstack}/{range}",
     ),
     ("GET", "/api/map/proxy/{id}/asset/{slot}"),
+    // PZC-Listen (LLH-2550): mitgelieferte, für alle gleiche Daten ohne Personenbezug; das Paneel
+    // „Transport festlegen“ und der Code im Patientenkopf der UHS- und Betreuungsansichten.
+    ("GET", "/api/pzc-lists"),
 ];
 
 /// Einsatzrouten, die jede Ansicht liest: Einsatzkopf, Modulfreigaben, Modulzähler und der

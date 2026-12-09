@@ -155,7 +155,8 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
   'personen/personenSpalten.tsx': {
     // LLH-2420 (B3): Verbleib, Fundort und Vermerk mit fester Breite neben der Fließspalte
     // Person, damit die Vorgabe je Reiter am Fükw ohne Querrollen steht (`fliessBreite`).
-    anzahl: 12,
+    // LLH-2550: dazu die Spalte PZC, ein Code fester Länge in Mono.
+    anzahl: 13,
     grund: 'Spaltenbreiten der Betroffenenliste und der nur vorgelesene Spaltenkopf (1 px)',
   },
   'personen/BetroffeneZeile.tsx': { anzahl: 1, grund: 'nur vorgelesener Text (1 px)' },
