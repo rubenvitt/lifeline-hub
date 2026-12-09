@@ -488,7 +488,11 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
         art: PersonenArt::ExterneKraft,
         tabelle: "einsatz_einheit",
         bezug: Bezug::Spalte("fuehrer_id"),
-        spalten: &[("bemerkung", Ohne(O_OBJEKT))],
+        spalten: &[
+            ("bemerkung", Ohne(O_OBJEKT)),
+            // Vorzustand des Entlassens der Einheit (LLH-2541): nur Kennungen und Zeitpunkt.
+            ("entlassung_vorzustand", Ohne(O_OBJEKT)),
+        ],
     },
     // Telefon und weitere Verbindungen (LLH-1134): an Abschnitt und Einheit oft die Nummer der
     // führenden Person. Die der Führungsstelle gehören der Stelle und treffen hier nie
