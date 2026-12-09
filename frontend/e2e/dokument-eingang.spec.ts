@@ -38,7 +38,7 @@ test('Externer schickt per QR-Code ein Foto, die Führung übernimmt es', async 
   expect(antwort.status()).toBe(201);
   const { code } = (await antwort.json()) as { code: string };
   const anzeige = page.getByRole('dialog');
-  await expect(anzeige.getByTitle('QR-Code für Externe')).toBeVisible();
+  await expect(anzeige.locator('[data-lfh="qr-eingang-code"] svg')).toBeVisible();
   await expect(anzeige.getByText('Eingegangen (0)')).toBeVisible();
 
   // Der Externe: eigener Kontext, keine Sitzung.

@@ -338,10 +338,11 @@ mod tests {
     ];
 
     /// Dateien, die Zeiten für einen ETB-Text selbst mit `mit_stellen()` markieren.
-    const MIT_BEILAGE: [&str; 8] = [
+    const MIT_BEILAGE: [&str; 9] = [
         "abloesung/schichtplan/repo.rs",
         "abloesung/schichtplan/vollzug.rs",
         "auftrag/repo.rs",
+        "dokument/eingang/anzeige.rs",
         "einsatz/aufbewahrung_kategorie.rs",
         "einsatz/nachbereitung.rs",
         "einsatz/repo.rs",
