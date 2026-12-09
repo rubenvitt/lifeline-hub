@@ -2,7 +2,7 @@ import { Form, Typography } from 'antd';
 import { Feld } from '../components/instrument';
 import { useState } from 'react';
 import type { EinsatzMaterial } from '../api/types';
-import type { MaterialBewegung } from '../api/einsatzMaterial';
+import type { MaterialBewegungEingabe } from '../api/einsatzMaterial';
 import { neueClientId } from '../offline/clientId';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import { MengenFeld } from '../components/MengenFeld';
@@ -28,7 +28,7 @@ export interface MaterialAusgabeModalProps {
    * bei Ablehnung ab.
    */
   onSpeichern: (
-    bewegung: Required<Pick<MaterialBewegung, 'kind' | 'quantity' | 'client_id'>>,
+    bewegung: Required<Pick<MaterialBewegungEingabe, 'kind' | 'quantity' | 'client_id'>>,
   ) => Promise<unknown>;
   onSchliessen: () => void;
 }
@@ -40,7 +40,7 @@ const WORT: Record<
     feld: string;
     knopf: string;
     vorzeichen: 1 | -1;
-    kind: MaterialBewegung['kind'];
+    kind: MaterialBewegungEingabe['kind'];
   }
 > = {
   ausgeben: {

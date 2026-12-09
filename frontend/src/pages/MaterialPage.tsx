@@ -40,7 +40,7 @@ import {
   setzeMaterialStatus,
   storniereDisposition,
   verknuepfeNachforderung,
-  type MaterialBewegung,
+  type MaterialBewegungEingabe,
   type MaterialOrtPatch,
   type MaterialPatch,
 } from '../api/einsatzMaterial';
@@ -442,7 +442,7 @@ function MaterialInhalt() {
     },
   });
   const ausgabeMutation = useMutation({
-    mutationFn: (v: { emId: number; name: string; bewegung: MaterialBewegung }) =>
+    mutationFn: (v: { emId: number; name: string; bewegung: MaterialBewegungEingabe }) =>
       bucheMaterialBewegung(einsatzId, v.emId, v.bewegung),
     onSuccess: (_, v) => {
       message.success(

@@ -136,7 +136,7 @@ export function updateDisposition(
 }
 
 /** Eine Bewegung eines Verbrauchsguts (LLH-2535): eine Menge, nie ein Stand. */
-export interface MaterialBewegung {
+export interface MaterialBewegungEingabe {
   kind: MaterialMovementKind;
   quantity: number;
   /** Idempotenzschlüssel: dieselbe Bewegung zweimal gesendet bucht einmal. */
@@ -153,7 +153,7 @@ export interface MaterialBewegung {
 export function bucheMaterialBewegung(
   einsatzId: number,
   emId: number,
-  bewegung: MaterialBewegung,
+  bewegung: MaterialBewegungEingabe,
 ): Promise<MaterialMovementResult> {
   return apiSend<MaterialMovementResult>(
     `/api/incidents/${einsatzId}/material/${emId}/movements`,

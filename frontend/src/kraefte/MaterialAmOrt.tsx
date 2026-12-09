@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   bucheMaterialBewegung,
   setzeMaterialStatus,
-  type MaterialBewegung,
+  type MaterialBewegungEingabe,
 } from '../api/einsatzMaterial';
 import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzMaterial, MaterialStatus } from '../api/types';
@@ -286,7 +286,7 @@ export default function MaterialAmOrt({
   const ausgabePosten =
     ausgabeFuer == null ? null : (posten.find((p) => p.id === ausgabeFuer) ?? null);
   const ausgabe = useMutation({
-    mutationFn: (v: { p: MaterialAmOrtPosten; bewegung: MaterialBewegung }) =>
+    mutationFn: (v: { p: MaterialAmOrtPosten; bewegung: MaterialBewegungEingabe }) =>
       bucheMaterialBewegung(einsatzId, v.p.id, v.bewegung),
     onSuccess: (_d, v) => {
       message.success(`${v.p.bezeichnung}: ${v.bewegung.quantity} ausgegeben`);
