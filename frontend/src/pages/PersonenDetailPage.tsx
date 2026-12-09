@@ -72,6 +72,7 @@ import { Status } from '../components/instrument/Status';
 import { Stapel, monoStil } from '../components/instrument';
 import Knopfreihe from '../components/instrument/Knopfreihe';
 import { ListenRueckweg } from '../components/ListenRueckweg';
+import { KennungsLink } from '../components/kennungsLink';
 
 /**
  * Erlaubte Folge-Status (Spiegel von darf_uebergehen im Backend). Ein fehlender oder unbekannter
@@ -121,6 +122,14 @@ type Kopfaktion =
       status: PersonStatus;
       gefahr?: true;
     };
+
+/** Die andere Person eines Vermisstenabgleichs: ihre ID für den Sprung, ihre Registriernummer
+ * für die Anzeige (LLH-2303). */
+function andereSeite(a: PersonDetail['abgleiche'][number], person: Pick<PersonDetail, 'id'>) {
+  return a.vermisst_person_id === person.id
+    ? { id: a.gefunden_person_id, nr: a.gefunden_registrier_nr }
+    : { id: a.vermisst_person_id, nr: a.vermisst_registrier_nr };
+}
 
 export default function PersonenDetailPage() {
   const { token, rollen } = useRollen();
@@ -527,14 +536,11 @@ export default function PersonenDetailPage() {
               {person.abgleiche.map((a) => (
                 <li key={a.id} style={{ padding: `${token.paddingXS}px 0` }}>
                   <Status darstellung={abgleichStatus[a.status]} />
-                  <Typography.Text>
-                    {registrierNummer(
-                      'R',
-                      a.vermisst_person_id === person.id
-                        ? a.gefunden_person_id
-                        : a.vermisst_person_id,
-                    )}
-                  </Typography.Text>
+                  {/* Die andere Person mit ihrer Registriernummer, nie der ID (LLH-2303): die
+                      ID zählt über alle Einsätze. Die Nummer führt zu ihr (LLH-2275). */}
+                  <KennungsLink to={pfade.personDetail(einsatzId, andereSeite(a, person).id)}>
+                    {registrierNummer('R', andereSeite(a, person).nr)}
+                  </KennungsLink>
                   {a.status === 'verdacht' && a.vermisst_person_id === person.id && (
                     /* Inline hinter der Kennung, darum die Hülle; den Abstand zwischen
                        „Bestätigen" und dem roten „Verwerfen" setzt die Knopfreihe. */

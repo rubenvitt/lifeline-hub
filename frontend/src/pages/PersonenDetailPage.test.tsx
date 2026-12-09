@@ -2850,3 +2850,50 @@ describe('PersonenDetailPage — Name im Titel (LLH-1769)', () => {
     expect(pfad).toHaveTextContent('R-001');
   });
 });
+
+/**
+ * LLH-2303: Unter „Vermisstenabgleich“ stand die ID der anderen Person als „R-…“. Die ID zählt über
+ * alle Einsätze und lag auf einer Instanz mit mehreren Einsätzen bei 90, während die Person R-017
+ * war. Hier liegen ID und Registriernummer bewusst auseinander.
+ */
+describe('PersonenDetailPage — Vermisstenabgleich (LLH-2303)', () => {
+  const abgleich = {
+    id: 3,
+    einsatz_id: 1,
+    vermisst_person_id: 10,
+    gefunden_person_id: 90,
+    vermisst_registrier_nr: 1,
+    gefunden_registrier_nr: 17,
+    status: 'verdacht',
+    erstellt_at: '2026-05-27 09:10:00',
+    erstellt_von: 1,
+    entschieden_at: null,
+    entschieden_von: null,
+  } as PersonDetail['abgleiche'][number];
+
+  it('nennt an der vermissten Person die Registriernummer der gefundenen, nicht ihre ID', async () => {
+    render(einsatzAktiv, { ...detail, status: 'vermisst', abgleiche: [abgleich] } as PersonDetail);
+    const link = await screen.findByRole('link', { name: 'R-017' });
+    expect(link).toHaveAttribute('href', '/einsaetze/1/personen/90');
+    expect(screen.queryByText('R-090')).toBeNull();
+  });
+
+  it('nennt an der gefundenen Person die Registriernummer der vermissten', async () => {
+    render(einsatzAktiv, {
+      ...detail,
+      status: 'betroffen',
+      abgleiche: [
+        {
+          ...abgleich,
+          vermisst_person_id: 77,
+          gefunden_person_id: 10,
+          vermisst_registrier_nr: 4,
+          gefunden_registrier_nr: 1,
+        },
+      ],
+    } as PersonDetail);
+    const link = await screen.findByRole('link', { name: 'R-004' });
+    expect(link).toHaveAttribute('href', '/einsaetze/1/personen/77');
+    expect(screen.queryByText('R-077')).toBeNull();
+  });
+});

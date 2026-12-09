@@ -189,7 +189,7 @@ type Sicht = PersonenSicht;
 /** Quittung der Erfassungszeile — aus der Antwort, oder die gesendeten Werte als „vorgemerkt". */
 type ZeilenQuittung =
   | { art: 'gesendet'; person: Person }
-  | { art: 'vorgemerkt'; name: string | null; sichtung?: Sichtungskategorie };
+  | { art: 'vorgemerkt'; name: string | null; sichtung?: Sichtungskategorie; vermisst?: boolean };
 type ErfassungsQuittung = {
   typ: 'success' | 'warning' | 'info';
   text: string;
@@ -205,6 +205,7 @@ function ZuletztText({ q }: { q: ZeilenQuittung }) {
       <>
         Zuletzt: offline vorgemerkt{q.name ? ` · ${q.name}` : ''}
         {q.sichtung ? ` · ${SK_META[q.sichtung].label}` : ''}
+        {q.vermisst ? ' · vermisst' : ''}
       </>
     );
   }
@@ -215,6 +216,8 @@ function ZuletztText({ q }: { q: ZeilenQuittung }) {
       Zuletzt: <ZeitAnzeige wert={p.erfasst_at} rolle="kurz" /> {registrierAnzeige(p.registrier_nr)}
       {nameText(p) ? ` ${nameText(p)}` : ''}
       {sk ? ` · ${SK_META[sk].label}` : ''}
+      {/* Aus `>verm` (LLH-2302): der Status sagt, dass die Zeile keine angetroffene Person ist. */}
+      {p.status === 'vermisst' ? ' · vermisst' : ''}
     </>
   );
 }
@@ -541,6 +544,7 @@ export default function PersonenPage() {
                   vorname: variablen.daten.vorname ?? null,
                 }),
                 sichtung: variablen.daten.sichtung,
+                vermisst: variablen.daten.status === 'vermisst',
               },
             },
           }));
@@ -1247,9 +1251,9 @@ export default function PersonenPage() {
           anlegenMutation.variables?.quelle === 'zeile'
         }
         zuletzt={zuletzt ? <ZuletztText q={zuletzt} /> : undefined}
-        onMaske={(v) => {
+        onMaske={(v, modus) => {
           setVorbelegung(v);
-          setModusFuer(einsatzId, 'erfassen');
+          setModusFuer(einsatzId, modus);
         }}
         onErfassen={(daten) => {
           if (!benutzer) return Promise.reject(new Error('Nicht angemeldet'));

@@ -14,6 +14,7 @@ import {
   fachaufgabeAusFunktion,
   GRUNDZEICHEN_IDS,
   AUSMASS_FARBE,
+  FACHAUFGABE_OPTIONS,
   type TzProps,
 } from './taktischesZeichen';
 import { ohneKommentare } from '../../test/ohneKommentare';
@@ -361,5 +362,27 @@ describe('Render-Integration (Library akzeptiert die Mapper-Props)', () => {
     const katastrophal = render(schadenTz('katastrophal'));
     expect(katastrophal).toContain('<svg');
     expect(katastrophal).not.toBe(render(schadenTz('gering')));
+  });
+});
+
+// Rettungshundeteams (LLH-2300, LLH-2532): Die Fachaufgabe ist an Einheit, Vorlage und im
+// Inspector wählbar und zeichnet den Trupp mit „Orten, biologisch“ (BABZ 4.4.2).
+describe('Fachaufgabe Rettungshunde', () => {
+  it('steht in der Auswahl der Fachaufgabe', () => {
+    expect(FACHAUFGABE_OPTIONS).toContainEqual({ value: 'rettungshunde', label: 'Rettungshunde' });
+  });
+
+  it('Trupp mit Fachaufgabe Rettungshunde zeigt „Orten, biologisch“', () => {
+    const tz = baueTzProps({
+      objekttyp: 'einheit',
+      einheitTypLabel: 'Trupp',
+      fachaufgabe: 'rettungshunde',
+      orgDefault: 'hilfsorganisation',
+    });
+    expect(tz.einheit).toBe('trupp');
+    const z = fachobjektZeichen(tz);
+    expect(z).not.toBeNull();
+    expect(z!.spec).toMatchObject({ capabilities: ['biological-location'] });
+    expect(render(tz)).toContain('<svg');
   });
 });

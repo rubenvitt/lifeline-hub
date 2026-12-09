@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Nachschub melden · komfortabel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"LFH Archivo";src:url("ds/lifeline-hub/fonts/lfh-archivo-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"LFH Archivo";src:url("ds/lifeline-hub/fonts/lfh-archivo-600.woff2") format("woff2");font-weight:600}
+@font-face{font-family:"LFH Mono";src:url("ds/lifeline-hub/fonts/lfh-jetbrains-mono-500.woff2") format("woff2");font-weight:500}
+body{margin:0}
+a{color:#8ec2f0}a:hover{color:#4d94d6}
+.mono{font-family:"LFH Mono",ui-monospace,monospace;font-weight:500;font-variant-numeric:tabular-nums}
+.aug{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#9199a2}
+
+</style>
+</helmet>
+<div style="width:1280px;height:800px;background:#08090b;font-family:'LFH Archivo',system-ui,sans-serif;font-size:15px;color:#e8ebee;display:flex;flex-direction:column;overflow:hidden;position:relative">
+<header style="height:56px;flex-shrink:0;background:#0c0e11;border-bottom:1px solid #22262b;display:flex;align-items:center;color:#e8ebee">
+  <div style="width:72px;height:56px;display:flex;align-items:center;justify-content:center;border-right:1px solid #22262b"><div aria-hidden="true" style="width:14px;height:14px;background:#a8071a"></div></div>
+  <div style="flex:1;display:flex;align-items:baseline;gap:10px;padding:0 20px"><strong style="font-size:15px">Turnhalle Musterstadt</strong><span style="color:#a0a8b1;font-size:15px">Tablet Eingang</span></div>
+  <div style="height:56px;display:flex;align-items:center;padding:0 20px;border-left:1px solid #22262b;gap:10px;font-size:12px;color:#a0a8b1">Kopplung noch 23 h</div>
+  <div style="height:56px;display:flex;align-items:center;padding:0 20px;border-left:1px solid #22262b;gap:10px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#52c41a" stroke-width="2"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/></svg></div>
+  <div style="height:56px;display:flex;align-items:center;padding:0 20px;border-left:1px solid #22262b;gap:10px"><span class="mono" style="font-size:15px">1038</span></div>
+  <div style="height:56px;display:flex;align-items:center;padding:0 20px;border-left:1px solid #22262b;gap:10px"><button type="button" aria-label="Gerätemenü" style="background:none;border:0;color:#e8ebee;width:40px;height:40px;font-size:22px;cursor:pointer">≡</button></div>
+</header><main style="flex:1;min-height:0;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid #22262b;flex-shrink:0">
+  <a href="#" style="height:48px;display:inline-flex;align-items:center;gap:8px;padding:0 16px 0 8px;border:1px solid #6c747d;background:#1f2123;color:#e8ebee;text-decoration:none;font-weight:600"><span aria-hidden="true" style="font-size:20px">‹</span>Material</a>
+  <h1 style="margin:0;font-size:16px;font-weight:600">Nachschub melden</h1>
+  <span style="font-size:12px;color:#9199a2">an die Einsatzleitung</span>
+  <span style="flex:1"></span>
+  
+</div>
+<div style="flex:1;min-height:0;padding:20px 24px;display:flex;gap:32px">
+  <form style="flex:1;max-width:760px;display:flex;flex-direction:column;gap:18px">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <label for="inhalt" style="font-size:13px;color:#9fa7b0">Inhalt</label>
+      <textarea id="inhalt" rows="5" style="font:inherit;font-size:15px;line-height:1.6;padding:12px;background:#151719;color:#e8ebee;border:1px solid #6c747d;resize:none;white-space:pre-line">Nachschub UHS Turnhalle Musterstadt:
+– Verbandpäckchen groß: Rest 7 von 40
+– Kühlkompressen: aufgebraucht (0 von 20)</textarea>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:#9fa7b0">Art</span><div style="display:flex"><button type="button" aria-pressed="true" style="height:48px;padding:0 20px;font:inherit;font-weight:600;cursor:pointer;background:#08172b;color:#e8ebee;border:1px solid #4d94d6">Meldung</button><button type="button" aria-pressed="false" style="height:48px;padding:0 20px;font:inherit;font-weight:600;cursor:pointer;background:#1f2123;color:#e8ebee;border:1px solid #6c747d">Lagemeldung</button></div></div>
+    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:#9fa7b0">Priorität</span><div style="display:flex"><button type="button" aria-pressed="false" style="height:48px;padding:0 20px;font:inherit;font-weight:600;cursor:pointer;background:#1f2123;color:#e8ebee;border:1px solid #6c747d">normal</button><button type="button" aria-pressed="true" style="height:48px;padding:0 20px;font:inherit;font-weight:600;cursor:pointer;background:#08172b;color:#e8ebee;border:1px solid #4d94d6">dringend</button><button type="button" aria-pressed="false" style="height:48px;padding:0 20px;font:inherit;font-weight:600;cursor:pointer;background:#1f2123;color:#e8ebee;border:1px solid #6c747d">sofort</button></div></div>
+    <div style="display:flex;gap:16px;padding-top:8px"><button type="button" style="height:48px;min-width:160px;padding:0 20px;font:inherit;font-size:15px;background:#4d94d6;color:#08090b;border:1px solid #4d94d6;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box;">Erfassen</button><button type="button" style="height:48px;padding:0 20px;font:inherit;font-size:15px;background:transparent;color:#8ec2f0;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box;">Abbrechen</button></div>
+  </form>
+  <aside style="width:340px;display:flex;flex-direction:column;gap:8px">
+    <div class="aug">Vorgeschlagen</div>
+    <label style="display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;background:#151719;border:1px solid #22262b"><input type="checkbox" checked style="width:22px;height:22px;accent-color:#4d94d6">Verbandpäckchen groß <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;background:#1c1705;color:#e8cc3a;border:1px solid #e8cc3a;font-size:12px;white-space:nowrap"><span aria-hidden="true" style="color:#e8cc3a;font-size:10px">◆</span>knapp</span></label>
+    <label style="display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;background:#151719;border:1px solid #22262b"><input type="checkbox" checked style="width:22px;height:22px;accent-color:#4d94d6">Kühlkompressen <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;background:#1c0a0d;color:#ff6b6b;border:1px solid #ff6b6b;font-size:12px;white-space:nowrap"><span aria-hidden="true" style="color:#ff6b6b;font-size:10px">▲</span>aufgebraucht</span></label>
+    <label style="display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;background:#151719;border:1px solid #22262b"><input type="checkbox" style="width:22px;height:22px;accent-color:#4d94d6">Rettungsdecken <span class="mono" style="color:#9fa7b0;font-size:13px">35 / 50</span></label>
+  </aside>
+</div>
+</main>
+<nav aria-label="Ansicht" style="height:64px;flex-shrink:0;display:flex;background:#0c0e11;border-top:1px solid #22262b"><a href="#" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:#a0a8b1;background:#0c0e11;font-size:13px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>Patienten</a><a href="#" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:#a0a8b1;background:#0c0e11;font-size:13px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-3.6 3.1-6.5 7-6.5"/><circle cx="17.5" cy="17.5" r="3.5"/><path d="M17.5 15.5v4M15.5 17.5h4"/></svg>Aufnahme</a><a href="#" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:#a0a8b1;background:#0c0e11;font-size:13px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></svg>Grundriss</a><a href="#" aria-current="page" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:#e8ebee;background:#16191d;box-shadow:inset 0 3px 0 #4d94d6;font-size:13px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M12 12v8"/></svg>Material</a></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
