@@ -152,12 +152,25 @@ fn erwartete_etb() -> Vec<(String, String, String)> {
         .min_by_key(|(_, _, _, sortier)| *sortier)
         .unwrap()
         .0;
+    // Mitgebrachte Qualifikationen (ADR-0174) hängt der Import in ihrer Reihenfolge hinten an,
+    // je 10 hinter der bisher höchsten Sortierung.
     let quali_sortier = |label: &str| {
-        crate::personal::QUALIFIKATION_STARTLISTE
+        let start = crate::personal::QUALIFIKATION_STARTLISTE;
+        start
             .iter()
             .find(|(l, _)| *l == label)
-            .unwrap()
-            .1
+            .map(|(_, sortier)| *sortier)
+            .unwrap_or_else(|| {
+                let hoechste = start.iter().map(|(_, sortier)| *sortier).max().unwrap();
+                let i = szenario::STARKREGEN
+                    .qualifikationen
+                    .iter()
+                    .position(|q| q.label == label)
+                    .unwrap_or_else(|| {
+                        panic!("Qualifikation {label} weder Start noch mitgebracht")
+                    });
+                hoechste + 10 * (i as i64 + 1)
+            })
     };
 
     let personal_name = |schluessel: &str| {
@@ -580,6 +593,18 @@ fn erwartete_etb() -> Vec<(String, String, String)> {
                 );
                 handstatus.insert(einheit, neu);
             }
+            Vorgang::HandstatusLabel { einheit, status } => {
+                let neu = status;
+                eintrag(
+                    "system",
+                    format!(
+                        "Einheit «{}»: Status «{}» → «{neu}»",
+                        einheiten[einheit],
+                        handstatus.get(einheit).copied().unwrap_or("—")
+                    ),
+                );
+                handstatus.insert(einheit, neu);
+            }
             Vorgang::Schicht {
                 einheit,
                 rhythmus_min,
@@ -703,12 +728,14 @@ async fn import_legt_den_uebungseinsatz_samt_kopf_und_bericht_an() {
         zeitpunkt: JETZT.into(),
         je_art: vec![
             zeile(DemoStammdatenArt::Fahrzeug, 8),
-            zeile(DemoStammdatenArt::Personal, 12),
+            zeile(DemoStammdatenArt::Personal, 19),
             zeile(DemoStammdatenArt::Material, 4),
-            zeile(DemoStammdatenArt::EinheitVorlage, 2),
+            zeile(DemoStammdatenArt::EinheitVorlage, 6),
             zeile(DemoStammdatenArt::Schichtmodell, 1),
             zeile(DemoStammdatenArt::Planung, 0),
             zeile(DemoStammdatenArt::Konto, 0),
+            zeile(DemoStammdatenArt::Qualifikation, 5),
+            zeile(DemoStammdatenArt::Einheitenstatus, 2),
         ],
     };
     assert_eq!(erg.bericht, erwartet);
@@ -787,6 +814,7 @@ async fn abschnitte_und_einheiten_nach_dem_drehbuch() {
                 Some(s("EA 1")),
                 Some(s("kritisch"))
             ),
+            (s("EA 4"), s("Personensuche"), None, Some(s("angespannt"))),
         ]
     );
 
@@ -816,6 +844,20 @@ async fn abschnitte_und_einheiten_nach_dem_drehbuch() {
                 s("Sanitätsgruppe UHS"),
                 s("Gruppe"),
                 Some(s("EA 1.1")),
+                o.org
+            ),
+            (
+                s("Rettungshundegruppe"),
+                s("Gruppe"),
+                Some(s("EA 4")),
+                o.org
+            ),
+            (s("RH-Trupp Fläche 1"), s("Trupp"), Some(s("EA 4")), o.org),
+            (s("RH-Trupp Fläche 2"), s("Trupp"), Some(s("EA 4")), o.org),
+            (
+                s("RH-Trupp Mantrailing"),
+                s("Trupp"),
+                Some(s("EA 4")),
                 o.org
             ),
             (
@@ -930,6 +972,9 @@ async fn kraeftebaum_mit_unterstellung_besatzung_und_material() {
         vec![
             (s("Rettungsstaffel"), s("Sanitätszug Musterstadt")),
             (s("Sanitätsgruppe UHS"), s("Sanitätszug Musterstadt")),
+            (s("RH-Trupp Fläche 1"), s("Rettungshundegruppe")),
+            (s("RH-Trupp Fläche 2"), s("Rettungshundegruppe")),
+            (s("RH-Trupp Mantrailing"), s("Rettungshundegruppe")),
         ]
     );
 
@@ -960,10 +1005,22 @@ async fn kraeftebaum_mit_unterstellung_besatzung_und_material() {
         .filter(|(_, f, _, _)| f.is_none())
         .map(|(n, _, _, _)| n.as_str())
         .collect();
-    // Leon und Tim sind der Erkundungstrupp, der ohne Fahrzeug fährt (LLH-2496).
+    // Leon und Tim sind der Erkundungstrupp, der ohne Fahrzeug fährt (LLH-2496); die
+    // Rettungshundegruppe kommt zu Fuß mit ihren Hunden (LLH-2533).
     assert_eq!(
         ohne,
-        vec!["Clara Muster", "Leon Muster", "Tim Exempel"],
+        vec![
+            "Clara Muster",
+            "Leon Muster",
+            "Tim Exempel",
+            "Ida Muster",
+            "Ben Beispiel",
+            "Jana Probe",
+            "Lea Vorlage",
+            "Finn Exempel",
+            "Tom Platzhalter",
+            "Eva Muster"
+        ],
         "„Ohne Fahrzeug“"
     );
     let auf = |funkruf: &str| {
@@ -1014,7 +1071,7 @@ async fn etb_folgt_dem_drehbuch_mit_system_eintraegen_je_vorgang() {
 
     let ist = etb(&pool, erg.einsatz_id).await;
     let erwartet = erwartete_etb();
-    assert_eq!(ist.len(), 167, "Zahl der ETB-Einträge des Drehbuchs");
+    assert_eq!(ist.len(), 197, "Zahl der ETB-Einträge des Drehbuchs");
     assert_eq!(
         ist.iter()
             .map(|(_, typ, inhalt, zeit, _)| (typ.clone(), inhalt.clone(), zeit.clone()))
@@ -1031,12 +1088,13 @@ async fn etb_folgt_dem_drehbuch_mit_system_eintraegen_je_vorgang() {
     // Alle fünf Pflicht-Typen der Spec: Lage 5 + Lagebericht + 2 Lagemeldungen; Entscheidung 5
     // + Bezirk angeordnet; Meldung 6 Meldungen + 3 Vollzüge + 2 Stand- + 2 Belegungsmeldungen
     // + 3 Nachforderungen + Ablösung vollzogen; Anordnung 5 Aufträge + Befehl; System aus den
-    // Vorgängen.
-    assert_eq!(je_typ("lage"), 8);
-    assert_eq!(je_typ("entscheidung"), 6);
-    assert_eq!(je_typ("meldung"), 17);
-    assert_eq!(je_typ("anordnung"), 6);
-    assert_eq!(je_typ("system"), 130);
+    // Vorgängen. Die Personensuche (LLH-2533) bringt je eine Lagemeldung, Entscheidung,
+    // drei Rückmeldungen und einen Auftrag mit.
+    assert_eq!(je_typ("lage"), 9);
+    assert_eq!(je_typ("entscheidung"), 7);
+    assert_eq!(je_typ("meldung"), 20);
+    assert_eq!(je_typ("anordnung"), 7);
+    assert_eq!(je_typ("system"), 154);
 
     // Einzelne Wortlaute als Literal, unabhängig von den Textfunktionen.
     let inhalte: Vec<&str> = ist.iter().map(|e| e.2.as_str()).collect();
@@ -1449,14 +1507,14 @@ async fn module_nach_dem_drehbuch() {
         ]
     );
 
-    // Meldungen: acht, davon fünf Rückmeldungen mit Einheit, eine Sofortmeldung bestätigt.
+    // Meldungen: zwölf, davon acht Rückmeldungen mit Einheit, eine Sofortmeldung bestätigt.
     assert_eq!(
         zahl("SELECT COUNT(*) FROM meldung WHERE einsatz_id = ?").await,
-        8
+        12
     );
     assert_eq!(
         zahl("SELECT COUNT(*) FROM meldung WHERE einsatz_id = ? AND einheit_id IS NOT NULL").await,
-        5
+        8
     );
     assert_eq!(
         zahl(
@@ -1477,19 +1535,19 @@ async fn module_nach_dem_drehbuch() {
             .fetch_all(&pool)
             .await
             .unwrap();
-    assert_eq!(meldung_nr, (1..=8).collect::<Vec<i64>>());
+    assert_eq!(meldung_nr, (1..=12).collect::<Vec<i64>>());
     let auftrag_nr: Vec<i64> =
         sqlx::query_scalar("SELECT lfd_nr FROM auftrag WHERE einsatz_id = ? ORDER BY lfd_nr")
             .bind(e)
             .fetch_all(&pool)
             .await
             .unwrap();
-    assert_eq!(auftrag_nr, (1..=5).collect::<Vec<i64>>());
+    assert_eq!(auftrag_nr, (1..=6).collect::<Vec<i64>>());
 
-    // Aufträge: fünf, drei vollzogen, keiner mit Frist.
+    // Aufträge: sechs, drei vollzogen, keiner mit Frist.
     assert_eq!(
         zahl("SELECT COUNT(*) FROM auftrag WHERE einsatz_id = ?").await,
-        5
+        6
     );
     assert_eq!(
         zahl(
@@ -2277,4 +2335,208 @@ async fn starkregen_ohne_gewaehlte_reihe_und_ohne_schichtplan() {
     .await
     .unwrap();
     assert_eq!((wahl, bloecke), (0, 0));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rettungshundegruppe und mitgebrachte Katalogeinträge (LLH-2533, ADR-0174)
+// ---------------------------------------------------------------------------------------------
+
+/// Die Lage bringt die Sparten der Rettungshundeführer und die Status „Suche“/„Pause“ mit: in
+/// einer Org ohne sie legt der Import sie mit Demo-Marke an, verkettet auf
+/// „Rettungshundeführer“, die Status ohne FMS-Anker.
+#[tokio::test]
+async fn import_bringt_rettungshunde_qualifikationen_und_status_mit() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    let erg = importieren(&pool, &o, jetzt()).await.expect("Import");
+
+    let ketten: Vec<(String, Option<String>, i64)> = sqlx::query_as(
+        "SELECT q.label, z.label, \
+           EXISTS (SELECT 1 FROM demo_herkunft h WHERE h.tabelle = 'qualifikation' \
+                   AND h.datensatz_id = q.id) \
+         FROM qualifikation q LEFT JOIN qualifikation z ON z.id = q.schliesst_ein_id \
+         WHERE q.org_id = ? AND q.label LIKE 'Rettungshundeführer%' ORDER BY q.sortier",
+    )
+    .bind(o.org)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let rh = Some("Rettungshundeführer".to_string());
+    assert_eq!(
+        ketten,
+        vec![
+            ("Rettungshundeführer".into(), None, 1),
+            ("Rettungshundeführer Fläche".into(), rh.clone(), 1),
+            ("Rettungshundeführer Trümmer".into(), rh.clone(), 1),
+            ("Rettungshundeführer Mantrailing".into(), rh.clone(), 1),
+            ("Rettungshundeführer Wasser".into(), rh, 1),
+        ]
+    );
+    let status: Vec<(String, String, Option<i64>)> = sqlx::query_as(
+        "SELECT s.label, s.kategorie, s.fms_anker FROM fahrzeug_status s \
+         JOIN demo_herkunft h ON h.tabelle = 'fahrzeug_status' AND h.datensatz_id = s.id \
+         WHERE s.org_id = ? ORDER BY s.sortier",
+    )
+    .bind(o.org)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        status,
+        vec![
+            ("Suche".into(), "gebunden".into(), None),
+            ("Pause".into(), "nicht_verfuegbar".into(), None),
+        ]
+    );
+    let zeile = |art| *erg.bericht.je_art.iter().find(|z| z.art == art).unwrap();
+    assert_eq!(
+        (
+            zeile(DemoStammdatenArt::Qualifikation).angelegt,
+            zeile(DemoStammdatenArt::Einheitenstatus).angelegt
+        ),
+        (5, 2)
+    );
+}
+
+/// Akzeptanzkriterium LLH-2533: Die Rettungshundegruppe steht mit drei Trupps, je mit Fachaufgabe
+/// „Rettungshunde“ und Sparten-Soll, das ihr Hundeführer deckt; „RH-Trupp Fläche 1“ steht auf
+/// „Suche“ seit T−26, „Fläche 2“ auf „Pause“, Mantrailing auf FMS 4, und Fläche 1 hat einen
+/// Auftrag mit Ort.
+#[tokio::test]
+async fn rettungshundegruppe_mit_suche_pause_und_auftrag() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    let e = importieren(&pool, &o, jetzt())
+        .await
+        .expect("Import")
+        .einsatz_id;
+    let trupps: Vec<(
+        String,
+        Option<String>,
+        String,
+        String,
+        Option<String>,
+        String,
+    )> = sqlx::query_as(
+        "SELECT ee.name, ee.tz_fachaufgabe, \
+               (SELECT group_concat(q.label, '+') FROM json_each(ee.quali_soll) j \
+                JOIN qualifikation q ON q.id = j.value ->> 'q'), \
+               (SELECT group_concat(ql.label, '+') FROM einsatz_personal p \
+                JOIN personal_qualifikation pq ON pq.personal_id = p.personal_id \
+                JOIN qualifikation ql ON ql.id = pq.qualifikation_id \
+                WHERE p.einheit_id = ee.id AND ql.label LIKE 'Rettungshundeführer %'), \
+               s.label, COALESCE(ee.status_seit, '') \
+             FROM einsatz_einheit ee \
+             JOIN einsatz_einheit g ON g.id = ee.ueber_einheit_id \
+             LEFT JOIN fahrzeug_status s ON s.id = ee.status_id \
+             WHERE ee.einsatz_id = ? AND g.name = 'Rettungshundegruppe' ORDER BY ee.sortier",
+    )
+    .bind(e)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let rh = Some("rettungshunde".to_string());
+    assert_eq!(
+        trupps,
+        vec![
+            (
+                "RH-Trupp Fläche 1".into(),
+                rh.clone(),
+                "Rettungshundeführer Fläche".into(),
+                "Rettungshundeführer Fläche".into(),
+                Some("Suche".into()),
+                zeit_vor(26),
+            ),
+            (
+                "RH-Trupp Fläche 2".into(),
+                rh.clone(),
+                "Rettungshundeführer Fläche".into(),
+                "Rettungshundeführer Fläche".into(),
+                Some("Pause".into()),
+                zeit_vor(51),
+            ),
+            (
+                "RH-Trupp Mantrailing".into(),
+                rh,
+                "Rettungshundeführer Mantrailing".into(),
+                "Rettungshundeführer Mantrailing".into(),
+                Some("4 – Am Einsatzort".into()),
+                zeit_vor(69),
+            ),
+        ]
+    );
+    let ort: Option<String> = sqlx::query_scalar(
+        "SELECT a.ort FROM auftrag a JOIN auftrag_empfaenger ae ON ae.auftrag_id = a.id \
+         JOIN einsatz_einheit ee ON ee.id = ae.einheit_id \
+         WHERE a.einsatz_id = ? AND ee.name = 'RH-Trupp Fläche 1'",
+    )
+    .bind(e)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(ort.is_some_and(|o| o.contains("Mühlbach")));
+}
+
+/// ADR-0174: Ein deaktivierter Eintrag gleichen Namens bricht ab, bevor geschrieben wird; er wird
+/// weder wieder aktiviert noch daneben ein zweiter angelegt.
+#[tokio::test]
+async fn deaktivierter_mitgebrachter_eintrag_bricht_mit_422_ab() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    sqlx::query(
+        "INSERT INTO fahrzeug_status (org_id, label, kategorie, aktiv) \
+         VALUES (?, 'Suche', 'gebunden', 0)",
+    )
+    .bind(o.org)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let vorher = bild(&pool).await;
+    erwarte_status(
+        importieren(&pool, &o, jetzt()).await,
+        422,
+        "Katalogeintrag deaktiviert: Fahrzeugstatus «Suche»",
+    );
+    assert_eq!(bild(&pool).await, vorher);
+    assert_eq!(
+        anzahl(
+            &pool,
+            "SELECT COUNT(*) FROM qualifikation WHERE org_id = ? AND label LIKE 'Rettungshund%'",
+            o.org
+        )
+        .await,
+        0
+    );
+}
+
+/// Ein aktiver Eintrag gleichen Namens wird mitbenutzt, ohne Marke und unverändert.
+#[tokio::test]
+async fn vorhandene_qualifikation_wird_mitbenutzt() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    let eigene: i64 = sqlx::query_scalar(
+        "INSERT INTO qualifikation (org_id, label, sortier) \
+         VALUES (?, 'Rettungshundeführer Fläche', 5) RETURNING id",
+    )
+    .bind(o.org)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let erg = importieren(&pool, &o, jetzt()).await.expect("Import");
+    let (einschluss, marke): (Option<i64>, i64) = sqlx::query_as(
+        "SELECT schliesst_ein_id, EXISTS (SELECT 1 FROM demo_herkunft \
+           WHERE tabelle = 'qualifikation' AND datensatz_id = ?1) FROM qualifikation WHERE id = ?1",
+    )
+    .bind(eigene)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((einschluss, marke), (None, 0));
+    let z = *erg
+        .bericht
+        .je_art
+        .iter()
+        .find(|z| z.art == DemoStammdatenArt::Qualifikation)
+        .unwrap();
+    assert_eq!((z.angelegt, z.mitbenutzt), (4, 1));
 }

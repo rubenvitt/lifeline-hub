@@ -10,8 +10,9 @@
 //! - Stammdaten fallen nur mit einer Marke dieses Kopfes und in der eigenen Org. Ob eine Zeile
 //!   noch verwiesen wird, entscheidet die Datenbank: je Zeile ein `SAVEPOINT`, und ein
 //!   Fremdschlüsselfehler (787) heißt „behalten“. Das trägt nur, solange kein Fremdschlüssel auf
-//!   `fahrzeug`/`personal`/`material`/`einheit_vorlage`/`schichtmodell` kaskadiert (außer den
-//!   Kindzeilen einer Vorlage) oder aufgeschoben ist (Guard
+//!   `fahrzeug`/`personal`/`material`/`einheit_vorlage`/`schichtmodell`/`qualifikation`/
+//!   `fahrzeug_status` kaskadiert (außer den Kindzeilen einer Vorlage und der Instanz-Kennung
+//!   einer Qualifikation) oder aufgeschoben ist (Guard
 //!   `kein_fk_kaskadiert_in_stammdaten` in `schema_tests.rs`) und die Verbindung Fremdschlüssel
 //!   sofort prüft ([`crate::db::fk_pruefung_sicherstellen`]).
 //!
@@ -42,9 +43,10 @@ struct Loeschweg {
 /// Reihenfolge: Planungen zuerst (LLH-1585), dann Einheiten-Vorlagen (ihre Kindzeilen
 /// kaskadieren; sonst hielte eine Demo-Vorlage die Demo-Fahrzeuge und -Personen fest, LLH-1042),
 /// dann Personal (samt
-/// Qualifikationen), Fahrzeug, Material. Die Reihenfolge der Berichtszeilen ist davon unabhängig
+/// Qualifikationen), Fahrzeug, Material, Schichtmodell und zuletzt die mitgebrachten
+/// Katalogeinträge (LLH-2533), die die Zeilen davor nutzen. Die Reihenfolge der Berichtszeilen ist davon unabhängig
 /// (s. [`bericht_zeilen`]).
-const LOESCHWEGE: [Loeschweg; 6] = [
+const LOESCHWEGE: [Loeschweg; 8] = [
     // LLH-1585: Planungen zuerst, sie teilen Demo-Personal ein und zeigen auf Demo-Fahrzeuge
     // (ohne ON-DELETE-Aktion). Posten, Blöcke und Helfer kaskadieren mit der Planung.
     Loeschweg {
@@ -108,7 +110,48 @@ const LOESCHWEGE: [Loeschweg; 6] = [
         loeschen: "DELETE FROM schichtmodell WHERE id = ? AND org_id = ?",
         mehrere_runden: false,
     },
+    // LLH-2533 (ADR-0174): mitgebrachte Qualifikationen nach Personal und Vorlagen, die sie
+    // nutzen. Personen halten sie über `personal_qualifikation`, eine andere Qualifikation über
+    // `schliesst_ein_id` (Fremdschlüssel, 787 = behalten). Ein Qualifikationssoll steht als JSON
+    // ohne Fremdschlüssel; deshalb hält jedes Soll, das sie nennt, sie ausdrücklich fest.
+    // Mehrere Runden: die Sparten fallen vor „Rettungshundeführer“, das sie einschließen.
+    Loeschweg {
+        art: DemoStammdatenArt::Qualifikation,
+        behalten_wenn: Some(QUALIFIKATION_IM_SOLL),
+        vorlauf: None,
+        loeschen: "DELETE FROM qualifikation WHERE id = ? AND org_id = ?",
+        mehrere_runden: true,
+    },
+    // LLH-2533 (ADR-0174): mitgebrachte Einheitenstatus. Der Demo-Einsatz ist schon gefallen;
+    // ein echter Einsatz hält den Status über `status_id`/`status_vorher_id` fest.
+    Loeschweg {
+        art: DemoStammdatenArt::Einheitenstatus,
+        behalten_wenn: None,
+        vorlauf: None,
+        loeschen: "DELETE FROM fahrzeug_status WHERE id = ? AND org_id = ?",
+        mehrere_runden: false,
+    },
 ];
+
+/// Liefert eine Zeile, wenn ein Qualifikationssoll die Qualifikation `?1` (der Org `?2`) nennt:
+/// an Einheitstyp, Einheiten-Vorlage, Einheit, UHS, Schichtplan-Block oder Planung. Die
+/// Speicherform ist `[{"q": id, "n": anzahl}]` (`personal::quali_soll`).
+const QUALIFIKATION_IM_SOLL: &str = "\
+    SELECT 1 FROM qualifikation q WHERE q.id = ?1 AND q.org_id = ?2 AND ( \
+       EXISTS (SELECT 1 FROM einheit_typ t, json_each(t.quali_soll) j \
+               WHERE t.quali_soll IS NOT NULL AND j.value ->> 'q' = q.id) \
+    OR EXISTS (SELECT 1 FROM einheit_vorlage t, json_each(t.quali_soll) j \
+               WHERE t.quali_soll IS NOT NULL AND j.value ->> 'q' = q.id) \
+    OR EXISTS (SELECT 1 FROM einsatz_einheit t, json_each(t.quali_soll) j \
+               WHERE t.quali_soll IS NOT NULL AND j.value ->> 'q' = q.id) \
+    OR EXISTS (SELECT 1 FROM uhs t, json_each(t.quali_soll) j \
+               WHERE t.quali_soll IS NOT NULL AND j.value ->> 'q' = q.id) \
+    OR EXISTS (SELECT 1 FROM einsatz_planschicht t, json_each(t.quali_soll) j \
+               WHERE t.quali_soll IS NOT NULL AND j.value ->> 'q' = q.id) \
+    OR EXISTS (SELECT 1 FROM planung_posten t, json_each(t.quali_soll) j \
+               WHERE t.quali_soll IS NOT NULL AND j.value ->> 'q' = q.id) \
+    OR EXISTS (SELECT 1 FROM planung_schicht t, json_each(t.quali_soll) j \
+               WHERE t.quali_soll IS NOT NULL AND j.value ->> 'q' = q.id))";
 
 /// Ausgang des Löschversuchs einer markierten Zeile.
 enum Ausgang {

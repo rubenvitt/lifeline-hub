@@ -1,7 +1,11 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { App, Button, Space, Typography } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { setzeMaterialStatus, updateDisposition } from '../api/einsatzMaterial';
+import {
+  bucheMaterialBewegung,
+  setzeMaterialStatus,
+  type MaterialBewegungEingabe,
+} from '../api/einsatzMaterial';
 import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzMaterial, MaterialStatus } from '../api/types';
 import { FELD_KLASSE, Stapel, monoStil, schriftStil, useRollen } from '../components/instrument';
@@ -104,6 +108,11 @@ export interface MaterialAmOrtProps {
   /** Die Kopfzahl im Baustein; aus, wenn der Rahmen sie trägt (Meta des Paneels). */
   kopfzahl?: boolean;
   leerText?: string;
+  /**
+   * Eine Handlung je Zeile ohne Schreibrecht, etwa „Weitergeben“ am BR-Gerät (LLH-2537); fehlt
+   * sie oder gibt `null`, bleibt die Zeile ohne Bedienung.
+   */
+  zeilenAktion?: (p: MaterialAmOrtPosten) => ReactNode;
 }
 
 /** Zugänglicher Name des Lösens mit der Bezeichnung: „Trage vom Fahrzeug lösen“. */
@@ -148,6 +157,7 @@ export default function MaterialAmOrt({
   titel,
   kopfzahl = true,
   leerText = 'Kein Material',
+  zeilenAktion,
 }: MaterialAmOrtProps) {
   const qc = useQueryClient();
   const { message } = App.useApp();
@@ -277,15 +287,15 @@ export default function MaterialAmOrt({
     onError: (e, v) => zeilen.melde(v.p.id, e, 'Status nicht geändert'),
   });
 
-  // „Ausgeben“ (D5): derselbe Dialog wie die Materialliste, mit dem Stand beim Öffnen.
+  // „Ausgeben“ (D5): derselbe Dialog wie die Materialliste, als Bewegung (LLH-2535).
   const [ausgabeFuer, setAusgabeFuer] = useState<number | null>(null);
   const ausgabePosten =
     ausgabeFuer == null ? null : (posten.find((p) => p.id === ausgabeFuer) ?? null);
   const ausgabe = useMutation({
-    mutationFn: (v: { p: MaterialAmOrtPosten; ausgegeben: number; menge: number }) =>
-      updateDisposition(einsatzId, v.p.id, { ausgegeben: v.ausgegeben }),
+    mutationFn: (v: { p: MaterialAmOrtPosten; bewegung: MaterialBewegungEingabe }) =>
+      bucheMaterialBewegung(einsatzId, v.p.id, v.bewegung),
     onSuccess: (_d, v) => {
-      message.success(`${v.p.bezeichnung}: ${v.menge} ausgegeben`);
+      message.success(`${v.p.bezeichnung}: ${v.bewegung.quantity} ausgegeben`);
       return syncOrt();
     },
   });
@@ -540,6 +550,7 @@ export default function MaterialAmOrt({
                 )}
               </Space>
             )}
+            {!isBedienbar && !isGeloest && zeilenAktion?.(p)}
             {grund && (
               <div style={{ flexBasis: '100%' }}>
                 <ZeilenFehler fehler={grund.fehler} fallback={grund.fallback} />
@@ -616,10 +627,8 @@ export default function MaterialAmOrt({
           modus="ausgeben"
           laeuft={ausgabe.isPending}
           speicherung={ausgabe}
-          onSpeichern={(ausgegeben, menge) =>
-            ausgabePosten
-              ? ausgabe.mutateAsync({ p: ausgabePosten, ausgegeben, menge })
-              : Promise.resolve()
+          onSpeichern={(bewegung) =>
+            ausgabePosten ? ausgabe.mutateAsync({ p: ausgabePosten, bewegung }) : Promise.resolve()
           }
           onSchliessen={() => setAusgabeFuer(null)}
         />

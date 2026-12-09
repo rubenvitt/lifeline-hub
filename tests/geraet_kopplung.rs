@@ -1950,7 +1950,9 @@ async fn modulfreigaben_des_geraets_folgen_der_ansicht() {
     assert!(!sichtbar.is_empty(), "{v}");
     for m in sichtbar {
         assert!(
-            ["unfallhilfsstellen", "personen"].contains(&m.as_str()),
+            // Material seit LLH-2536 (Reiter „Material“ der eigenen UHS), `meldungen` für
+            // „Nachschub melden“ und „Ausfall melden“ (LLH-2538).
+            ["unfallhilfsstellen", "personen", "material", "meldungen"].contains(&m.as_str()),
             "Modul {m} gehört nicht zum Tablet: {v}"
         );
     }
@@ -3020,8 +3022,81 @@ async fn laptop_meldet_und_liest_nur_eigene_meldungen() {
         .collect();
     assert_eq!(inhalte, vec!["Decken knapp"], "nur die eigene Meldung");
 
-    let (s, _) = anfrage(&app, "GET", &meldungen, &tablet, None).await;
-    assert_eq!(s, StatusCode::FORBIDDEN, "Tablet liest keine Meldungen");
+    // Das Tablet liest seit LLH-2538 Meldungen, aber wie jedes Gerät nur die eigenen.
+    let (s, v) = anfrage(&app, "GET", &meldungen, &tablet, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, json!([]), "Tablet sieht die Meldung des Laptops nicht");
+}
+
+/// LLH-2538: das UHS-Tablet meldet Nachschub an die Einsatzleitung (Entwurf LLH-2298, nur über
+/// „Nachschub melden“ und „Ausfall melden“), liest nur die eigenen Meldungen, korrigiert keine und
+/// legt nie eine Nachforderung an.
+#[tokio::test]
+async fn tablet_meldet_nachschub_aber_fordert_nicht_nach() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (einsatz, _nord, _sued, tablet) = zwei_uhs_mit_tablet(&app, &admin).await;
+    let meldungen = format!("/api/incidents/{einsatz}/reports");
+    let meldung = |inhalt: &str| {
+        json!({
+            "absender": "UHS Nord · Tablet 1",
+            "empfaenger": "Einsatzleitung",
+            "meldeweg": "sonstige",
+            "meldungsart": "sonstige",
+            "prioritaet": "dringend",
+            "inhalt": inhalt,
+            "ereigniszeit": "2026-12-09 10:00:00",
+        })
+    };
+
+    let (s, v) = anfrage_json(&app, "POST", &meldungen, &admin, Some(&meldung("Lage"))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &meldungen,
+        &tablet,
+        Some(&meldung(
+            "Nachschub UHS Nord:\n– Kühlkompressen: aufgebraucht (0 von 20)",
+        )),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["prioritaet"], "dringend");
+    let mid = v["id"].as_i64().unwrap();
+
+    let (s, v) = anfrage(&app, "GET", &meldungen, &tablet, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let inhalte: Vec<&str> = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["inhalt"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        inhalte,
+        vec!["Nachschub UHS Nord:\n– Kühlkompressen: aufgebraucht (0 von 20)"],
+        "nur die eigene Meldung"
+    );
+
+    let (s, _) = anfrage_json(
+        &app,
+        "PATCH",
+        &format!("{meldungen}/{mid}"),
+        &tablet,
+        Some(&json!({ "prioritaet": "sofort" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Tablet korrigiert keine Meldung");
+    let (s, _) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/resource-requests"),
+        &tablet,
+        Some(&json!({ "art": "Kühlkompressen", "menge": 20 })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Tablet fordert nicht nach");
 }
 
 /// LLH-1066, D10: ein Gerät korrigiert keine Meldung, auch nicht die eigene; die Route steht in
@@ -4462,7 +4537,8 @@ async fn br_geraet_liest_nur_das_material_des_eigenen_raums() {
     assert_eq!(lm["br_id"], sportplatz, "nicht gelöst: {lm}");
     assert_eq!(lm["status"], "einsatzbereit", "{lm}");
 
-    // Ein anderes Gerät (UHS-Tablet) liest die Materialliste nicht.
+    // Ein UHS-Tablet liest die Materialliste seit LLH-2536, aber nur seine UHS: das Material
+    // des Raums fehlt.
     let uhs = uhs_anlegen(&app, &admin, einsatz, "UHS 1").await;
     let (_, code) = kopplung(
         &app,
@@ -4472,8 +4548,416 @@ async fn br_geraet_liest_nur_das_material_des_eigenen_raums() {
     )
     .await;
     let tablet = koppeln(&app, &code, None).await.cookie.unwrap();
-    let (s, _) = anfrage(&app, "GET", &material, &tablet, None).await;
-    assert_eq!(s, StatusCode::FORBIDDEN, "UHS-Tablet");
+    let (s, v) = anfrage(&app, "GET", &material, &tablet, None).await;
+    assert_eq!(s, StatusCode::OK, "UHS-Tablet: {v}");
+    assert_eq!(v, json!([]), "kein Material des Raums am UHS-Tablet");
+}
+
+/// LLH-2536 (Entwurf LLH-2298, „Material im Feld“): UHS-Tablet und UHS-Laptop lesen die Posten
+/// ihrer UHS, buchen Entnahmen und Rücklagen über `movements` (zwei Geräte addieren sich), lesen
+/// „Letzte Buchungen“, setzen Status und Bemerkung und nehmen den eigenen Statuswechsel zurück.
+/// Ein Posten anderswo ist 404; Menge, Ausgabe, Art, Angaben und Ort ändert kein Gerät (403),
+/// Aufteilen, Herausnehmen und Erfassen fehlen in der Routenliste.
+#[tokio::test]
+async fn uhs_geraete_buchen_material_der_eigenen_uhs() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (einsatz, nord, sued, tablet) = zwei_uhs_mit_tablet(&app, &admin).await;
+    let laptop = laptop(&app, &admin, einsatz, nord).await;
+    let material = format!("/api/incidents/{einsatz}/material");
+    let posten = |body: Value| {
+        let app = app.clone();
+        let admin = admin.clone();
+        let material = material.clone();
+        async move {
+            let (s, v) = anfrage_json(&app, "POST", &material, &admin, Some(&body)).await;
+            assert_eq!(s, StatusCode::CREATED, "{v}");
+            v["id"].as_i64().unwrap()
+        }
+    };
+    let decken = posten(json!({
+        "adhoc": {"bezeichnung": "Rettungsdecke"}, "menge": 50, "art": "verbrauchsgut",
+        "uhs_id": nord
+    }))
+    .await;
+    let pumpe = posten(json!({"adhoc": {"bezeichnung": "Absaugpumpe"}, "uhs_id": nord})).await;
+    let fremd = posten(json!({
+        "adhoc": {"bezeichnung": "Kühlkompresse"}, "menge": 20, "art": "verbrauchsgut",
+        "uhs_id": sued
+    }))
+    .await;
+    let frei = posten(json!({
+        "adhoc": {"bezeichnung": "Verbandpäckchen"}, "menge": 40, "art": "verbrauchsgut"
+    }))
+    .await;
+
+    // Lesen: nur die eigene UHS, Tablet wie Laptop.
+    for geraet in [&tablet, &laptop] {
+        let (s, v) = anfrage(&app, "GET", &material, geraet, None).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+        let mut ids: Vec<i64> = v
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["id"].as_i64().unwrap())
+            .collect();
+        ids.sort_unstable();
+        assert_eq!(ids, vec![decken, pumpe], "nur die eigene UHS: {v}");
+    }
+
+    // Entnehmen: Tablet 3 (mit Replay), Laptop 2; beide addieren sich.
+    let bewegung = |em: i64| format!("{material}/{em}/movements");
+    let entnahme = json!({"kind": "issue", "quantity": 3, "client_id": "tablet-1"});
+    for _ in 0..2 {
+        let (s, v) = anfrage_json(&app, "POST", &bewegung(decken), &tablet, Some(&entnahme)).await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+        assert_eq!(v["material"]["ausgegeben"], 3, "Replay bucht einmal: {v}");
+    }
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &bewegung(decken),
+        &laptop,
+        Some(&json!({"kind": "issue", "quantity": 2})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["material"]["ausgegeben"], 5, "{v}");
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &bewegung(decken),
+        &tablet,
+        Some(&json!({"kind": "return", "quantity": 1})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["material"]["ausgegeben"], 4, "{v}");
+
+    // Die Führung sieht den Rest live in der Materialliste.
+    let (_, v) = anfrage(&app, "GET", &material, &admin, None).await;
+    let zeile = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == decken)
+        .unwrap()
+        .clone();
+    assert_eq!(zeile["ausgegeben"], 4, "{zeile}");
+
+    // Letzte Buchungen: neueste zuerst, mit dem Anzeigenamen des Geräts („Stelle · Gerät“).
+    let (s, v) = anfrage(&app, "GET", &bewegung(decken), &tablet, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let liste = v.as_array().unwrap();
+    assert_eq!(liste.len(), 3, "{v}");
+    assert_eq!(liste[0]["kind"], "return", "{v}");
+    assert_eq!(liste[0]["booked_by"], "UHS Nord · Tablet 1", "{v}");
+    assert_eq!(liste[1]["booked_by"], "UHS Nord · Laptop 1", "{v}");
+
+    // Ein Posten anderswo (andere UHS, ohne Ort) ist 404, lesen wie buchen.
+    for em in [fremd, frei] {
+        let (s, _) = anfrage_json(
+            &app,
+            "POST",
+            &bewegung(em),
+            &tablet,
+            Some(&json!({"kind": "issue", "quantity": 1})),
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "Bewegung an {em}");
+        let (s, _) = anfrage(&app, "GET", &bewegung(em), &tablet, None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "Letzte Buchungen an {em}");
+        let (s, _) = anfrage_json(
+            &app,
+            "PATCH",
+            &format!("{material}/{em}"),
+            &tablet,
+            Some(&json!({"status": "defekt"})),
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "Status an {em}");
+    }
+
+    // Status am Gerät setzen und zurücknehmen.
+    let (s, v) = anfrage_json(
+        &app,
+        "PATCH",
+        &format!("{material}/{pumpe}"),
+        &tablet,
+        Some(&json!({"status": "defekt"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "defekt", "{v}");
+    let beleg = v["status_ruecknahme"].clone();
+    assert!(beleg.is_object(), "Beleg für Rückgängig: {v}");
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("{material}/{pumpe}/status/undo"),
+        &tablet,
+        Some(&beleg),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "einsatzbereit", "{v}");
+    let (s, v) = anfrage_json(
+        &app,
+        "PATCH",
+        &format!("{material}/{pumpe}"),
+        &laptop,
+        Some(&json!({"bemerkung": "Akku schwach"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // Was der Führung bleibt: 403.
+    for body in [
+        json!({"menge": 2}),
+        json!({"ausgegeben": 10}),
+        json!({"art": "geraet"}),
+        json!({"bezeichnung": "Rettungsdecke groß"}),
+        json!({"uhs_id": sued}),
+        json!({"uhs_id": null}),
+    ] {
+        let (s, _) = anfrage_json(
+            &app,
+            "PATCH",
+            &format!("{material}/{decken}"),
+            &tablet,
+            Some(&body),
+        )
+        .await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
+    }
+    for (m, pfad, body) in [
+        (
+            "POST",
+            format!("{material}/{decken}/split"),
+            Some(json!({"menge": 1})),
+        ),
+        ("POST", format!("{material}/{decken}/stand-down"), None),
+        (
+            "POST",
+            material.clone(),
+            Some(json!({"adhoc": {"bezeichnung": "Trage"}, "uhs_id": nord})),
+        ),
+    ] {
+        for geraet in [&tablet, &laptop] {
+            let (s, _) = anfrage_json(&app, m, &pfad, geraet, body.as_ref()).await;
+            assert_eq!(s, StatusCode::FORBIDDEN, "{m} {pfad}");
+        }
+    }
+}
+
+/// LLH-2537 (Entwurf LLH-2298, „Weitergeben am BR“): das BR-Gerät gibt Material des eigenen Raums
+/// an eine Einheit im Raum weiter. 50 von 200 Sandsäcken teilen den Posten (die Führung sieht
+/// beide Zeilen, das ETB den Wechsel), die ganze Menge wechselt nur den Ort. Eine Einheit
+/// außerhalb des Raums ist kein Ziel (403), ein Posten außerhalb des Raums nicht vorhanden (404).
+#[tokio::test]
+async fn br_geraet_gibt_material_an_eine_einheit_im_raum_weiter() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let sportplatz = br_anlegen(&app, &admin, einsatz, "BR Sportplatz", true).await;
+    let schule = br_anlegen(&app, &admin, einsatz, "BR Schule", true).await;
+    let (_, geraet) = br_geraet(&app, &admin, einsatz, sportplatz).await;
+    let material = format!("/api/incidents/{einsatz}/material");
+    let posten = |body: Value| {
+        let app = app.clone();
+        let admin = admin.clone();
+        let material = material.clone();
+        async move {
+            let (s, v) = anfrage_json(&app, "POST", &material, &admin, Some(&body)).await;
+            assert_eq!(s, StatusCode::CREATED, "{v}");
+            v["id"].as_i64().unwrap()
+        }
+    };
+    let sandsaecke = posten(json!({
+        "adhoc": {"bezeichnung": "Sandsäcke"}, "menge": 200, "br_id": sportplatz
+    }))
+    .await;
+    let lichtmast = posten(json!({
+        "adhoc": {"bezeichnung": "Lichtmast"}, "art": "geraet", "br_id": sportplatz
+    }))
+    .await;
+    let fremd = posten(json!({
+        "adhoc": {"bezeichnung": "Planen"}, "menge": 20, "br_id": schule
+    }))
+    .await;
+    let bergung = einheit_bilden(&app, &admin, einsatz, "Bergungsgruppe 2").await;
+    let draussen = einheit_bilden(&app, &admin, einsatz, "LF Nord").await;
+    let nebenan = einheit_bilden(&app, &admin, einsatz, "RTW 1").await;
+    let (s, v) = belegen(&app, &geraet, einsatz, sportplatz, bergung, "eintritt").await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = belegen(&app, &admin, einsatz, schule, nebenan, "eintritt").await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let weiter = |em: i64| format!("{material}/{em}/pass-on");
+
+    // Ziel außerhalb des Raums: ohne Raum und im anderen Raum 403, nichts geschrieben.
+    for einheit in [draussen, nebenan] {
+        let (s, v) = anfrage_json(
+            &app,
+            "POST",
+            &weiter(sandsaecke),
+            &geraet,
+            Some(&json!({"quantity": 50, "einheit_id": einheit})),
+        )
+        .await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "Einheit {einheit}: {v}");
+    }
+    // Quelle außerhalb des eigenen Raums: 404, auch mit einer Einheit dort.
+    let (s, _) = anfrage_json(
+        &app,
+        "POST",
+        &weiter(fremd),
+        &geraet,
+        Some(&json!({"quantity": 5, "einheit_id": nebenan})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "fremder Raum");
+    // Mehr als der Rest: 409.
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &weiter(sandsaecke),
+        &geraet,
+        Some(&json!({"quantity": 201, "einheit_id": bergung})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"], "Nur noch 200 von 200 übrig", "{v}");
+
+    // 50 von 200 in einem Schritt: zwei Zeilen, 150 im Raum, 50 bei der Einheit.
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &weiter(sandsaecke),
+        &geraet,
+        Some(&json!({"quantity": 50, "einheit_id": bergung})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v[0]["id"], sandsaecke, "{v}");
+    assert_eq!(v[0]["menge"], 150, "{v}");
+    assert_eq!(v[0]["br_id"], sportplatz, "{v}");
+    assert_eq!(v[1]["menge"], 50, "{v}");
+    assert_eq!(v[1]["einheit_id"], bergung, "{v}");
+    assert!(v[1]["br_id"].is_null(), "{v}");
+
+    // Das Gerät sieht danach nur noch den Teil im Raum; die Führung beide Zeilen.
+    let (_, v) = anfrage(&app, "GET", &material, &geraet, None).await;
+    let sand: Vec<&Value> = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["bezeichnung"] == "Sandsäcke")
+        .collect();
+    assert_eq!(sand.len(), 1, "{v}");
+    assert_eq!(sand[0]["menge"], 150);
+    let (_, v) = anfrage(&app, "GET", &material, &admin, None).await;
+    let mut sand: Vec<(i64, Value)> = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["bezeichnung"] == "Sandsäcke")
+        .map(|m| (m["menge"].as_i64().unwrap(), m["einheit_id"].clone()))
+        .collect();
+    sand.sort_by_key(|(menge, _)| *menge);
+    assert_eq!(sand, vec![(50, json!(bergung)), (150, Value::Null)]);
+
+    // Das Gerät (ganz): der Lichtmast wechselt nur den Ort, keine zweite Zeile.
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &weiter(lichtmast),
+        &geraet,
+        Some(&json!({"quantity": 1, "einheit_id": bergung})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v.as_array().unwrap().len(), 1, "{v}");
+    assert_eq!(v[0]["id"], lichtmast, "{v}");
+    assert_eq!(v[0]["einheit_id"], bergung, "{v}");
+
+    // ETB: der Wechsel mit Raum und Einheit, Erfasser ist das Gerät.
+    let etb = system_etb(&app, &admin, einsatz).await;
+    assert!(
+        etb.iter().any(|(t, wer)| t
+            == "Material «Sandsäcke» aufgeteilt: 200 → 150 + 50, davon 50: \
+                Bereitstellungsraum «BR Sportplatz» → Einheit «Bergungsgruppe 2»"
+            && wer == "BR Sportplatz · Tablet BR"),
+        "{etb:?}"
+    );
+    assert!(
+        etb.iter().any(|(t, _)| t
+            == "Material «Lichtmast» (×1): Bereitstellungsraum «BR Sportplatz» → \
+                Einheit «Bergungsgruppe 2»"),
+        "{etb:?}"
+    );
+}
+
+/// LLH-2537: eine Person gibt ebenfalls nur an eine Einheit im Raum des Postens weiter; eine
+/// andere Einheit ist dort kein Gerätefall, sondern 422 mit Grund.
+#[tokio::test]
+async fn weitergeben_einer_person_prueft_den_raum_mit_grund() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let sportplatz = br_anlegen(&app, &admin, einsatz, "BR Sportplatz", true).await;
+    let material = format!("/api/incidents/{einsatz}/material");
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &material,
+        &admin,
+        Some(&json!({"adhoc": {"bezeichnung": "Decken"}, "menge": 10, "br_id": sportplatz})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let decken = v["id"].as_i64().unwrap();
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &material,
+        &admin,
+        Some(&json!({"adhoc": {"bezeichnung": "Funkgerät"}, "menge": 1})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let ohne_ort = v["id"].as_i64().unwrap();
+    let draussen = einheit_bilden(&app, &admin, einsatz, "LF Nord").await;
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("{material}/{decken}/pass-on"),
+        &admin,
+        Some(&json!({"quantity": 3, "einheit_id": draussen})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(
+        v["error"], "Die Einheit steht nicht in diesem Bereitstellungsraum",
+        "{v}"
+    );
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("{material}/{ohne_ort}/pass-on"),
+        &admin,
+        Some(&json!({"quantity": 1, "einheit_id": draussen})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let (s, _) = anfrage_json(
+        &app,
+        "POST",
+        &format!("{material}/{decken}/pass-on"),
+        &admin,
+        Some(&json!({"quantity": 0, "einheit_id": draussen})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
 }
 
 /// LLH-1383 design.md D11: eine Nachforderung mit Ziel = eigener Raum bleibt der Führung. Das

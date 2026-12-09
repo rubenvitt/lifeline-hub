@@ -99,6 +99,14 @@ describe('NichtGesendetListe (LLH-1758)', () => {
     expect(
       aktionWort({ art: 'ausgabe', zeitfenster_id: 1, bezeichnung: 'Mittag', daten: {} as never }),
     ).toBe('Verpflegungsausgabe: Mittag');
+    const bewegung = (kind: 'issue' | 'return') => ({
+      art: 'materialbewegung' as const,
+      material_id: 4,
+      bezeichnung: 'Rettungsdecke',
+      daten: { kind, quantity: 3 },
+    });
+    expect(aktionWort(bewegung('issue'))).toBe('3 × Rettungsdecke');
+    expect(aktionWort(bewegung('return'))).toBe('3 × Rettungsdecke zurückgelegt');
     expect(aktionWort({ art: 'eingaenge_gelesen', daten: { bis_id: 3 } })).toBe(
       'Eingänge „Alle gelesen“',
     );

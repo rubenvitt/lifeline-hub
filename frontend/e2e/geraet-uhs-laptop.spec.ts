@@ -49,7 +49,13 @@ test('LFH-1025: Laptop bearbeitet den Grundriss, liest Material und meldet an di
     await expect(laptop).toHaveURL(new RegExp(`/geraet/${e}/patienten$`));
 
     const nav = laptop.getByRole('navigation', { name: 'Gerätenavigation' });
-    await expect(nav.getByRole('link')).toHaveText(['Patienten', 'Aufnahme', 'Grundriss', 'UHS']);
+    await expect(nav.getByRole('link')).toHaveText([
+      'Patienten',
+      'Aufnahme',
+      'Grundriss',
+      'Material',
+      'UHS',
+    ]);
 
     // Grundriss: Plätze bearbeiten ja, Status der UHS nein.
     await nav.getByRole('link', { name: 'Grundriss' }).click();

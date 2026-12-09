@@ -8,6 +8,7 @@ import {
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
 import { ApiError, queueSendOptionen } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
+import { bucheMaterialBewegung, type MaterialBewegungEingabe } from '../api/einsatzMaterial';
 import { legeSchadenAn, type SchadenEingabe } from '../api/einsatzSchaden';
 import { erledigeErinnerung, quittiereErinnerung } from '../api/erinnerungen';
 import { erfasseAnruf, type AnrufEingabe } from '../api/infotelefon';
@@ -24,6 +25,7 @@ import type {
   EintreffenErgebnis,
   Haushalt,
   InfotelefonAnruf,
+  MaterialMovementResult,
   Meldung,
   NeueMeldung,
   Person,
@@ -142,8 +144,9 @@ interface SchreibZiel {
 }
 
 /** Feld, in dem eine Route ihre Erfassungszeit annimmt: `zeitpunkt_at`, beim Anruf am
- *  Informationstelefon `eingang_at` (LLH-2494). */
-type ZeitFeld = 'zeitpunkt_at' | 'eingang_at';
+ *  Informationstelefon `eingang_at` (LLH-2494), bei einer Materialbewegung `recorded_at`
+ *  (LLH-2535). */
+type ZeitFeld = 'zeitpunkt_at' | 'eingang_at' | 'recorded_at';
 
 /**
  * Setzt die `client_id` einmal und nimmt den Erfassungszeitpunkt nach der Serveruhr (LFH-705);
@@ -425,6 +428,64 @@ export function merkeVerpflegungsausgabeVor(
   return vormerkbar(benutzerId, einsatzId, eingabe, ausgabeAktion(zeitfenster)).vormerkenMitZeit(
     'offline',
   );
+}
+
+/** Queue-Aktion einer Materialbewegung; die Bezeichnung des Postens steht nur in der Anzeige. */
+function materialbewegungAktion(posten: SchreibZiel) {
+  return (daten: MaterialBewegungEingabe): Parameters<typeof schreibaktionEinreihen>[2] => ({
+    art: 'materialbewegung',
+    material_id: posten.id,
+    bezeichnung: posten.bezeichnung,
+    daten,
+  });
+}
+
+/**
+ * Entnehmen oder Zurücklegen an einem Posten senden oder mit Erfassungszeit vormerken (LLH-2536).
+ * Der Server rechnet die Menge auf den Stand beim Eintreffen und erkennt die `client_id` wieder
+ * (LLH-2535): ein Replay nach abgerissener Antwort bucht nicht doppelt. Mehr als übrig bzw. mehr
+ * zurück als ausgegeben ist 409 und geht beim Flush in den Wiederherstellungsbereich.
+ */
+export function erfasseMaterialbewegungOfflineFaehig(
+  benutzerId: number,
+  einsatzId: number,
+  posten: SchreibZiel,
+  eingabe: MaterialBewegungEingabe,
+): Promise<OfflineSchreibErgebnis<MaterialMovementResult>> {
+  return mitErfassungszeitOfflineFaehig(
+    benutzerId,
+    einsatzId,
+    eingabe,
+    (daten) =>
+      bucheMaterialBewegung(
+        einsatzId,
+        posten.id,
+        daten,
+        queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+      ),
+    materialbewegungAktion(posten),
+    'recorded_at',
+  );
+}
+
+/**
+ * Materialbewegung OHNE Sendeversuch vormerken (LLH-2536), wie {@link merkeVerpflegungsausgabeVor}:
+ * eine Zählung, deren Abschluss keinen Ort mehr für Erfolg oder Ablehnung hat (Verlassen der
+ * Zählseite, verborgene Seite). Die Warteschlange sendet, sobald Netz da ist.
+ */
+export function merkeMaterialbewegungVor(
+  benutzerId: number,
+  einsatzId: number,
+  posten: SchreibZiel,
+  eingabe: MaterialBewegungEingabe,
+): Promise<{ zustand: 'vorgemerkt'; client_id: string }> {
+  return vormerkbar(
+    benutzerId,
+    einsatzId,
+    eingabe,
+    materialbewegungAktion(posten),
+    'recorded_at',
+  ).vormerkenMitZeit('offline');
 }
 
 /**

@@ -750,6 +750,37 @@ describe('PersonenDetailPage — Sichten, Verbleib und Notiz im Patientenkopf (L
     expect(within(kopf()).getByRole('textbox', { name: 'Verlaufsnotiz' })).toBeInTheDocument();
   });
 
+  it('zeigt bei Verbleib des Leichnams denselben Hinweis mit „Auf „verstorben“ setzen" (LLH-2375)', async () => {
+    const leichnam = {
+      ...detail,
+      aktuelle_verbleib_art: 'verstorben',
+      aktueller_verbleib: 'verstorben',
+    } as PersonDetail;
+    render(einsatzAktiv, leichnam);
+    expect(
+      await screen.findByRole('button', { name: 'Auf „verstorben“ setzen' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `Verbleib des Leichnams, Status noch „${STATUS_META[leichnam.status].label}“`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('zeigt keinen Hinweis, wenn der Status zum Verbleib des Leichnams passt', async () => {
+    const verstorben = {
+      ...detail,
+      status: 'verstorben',
+      aktuelle_verbleib_art: 'verstorben',
+      aktueller_verbleib: 'verstorben',
+    } as PersonDetail;
+    render(einsatzAktiv, verstorben);
+    await screen.findByRole('heading', { name: /R-001/ });
+    expect(
+      screen.queryByRole('button', { name: 'Auf „verstorben“ setzen' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('zeigt die Chronologie-Zeiten taktisch formatiert (LFH-141), nicht als Rohstring', async () => {
     const mitSichtung = {
       ...detail,
@@ -2848,5 +2879,52 @@ describe('PersonenDetailPage — Name im Titel (LLH-1769)', () => {
     const pfad = document.querySelector('.ant-breadcrumb');
     expect(pfad).not.toHaveTextContent('Mustermann');
     expect(pfad).toHaveTextContent('R-001');
+  });
+});
+
+/**
+ * LLH-2303: Unter „Vermisstenabgleich“ stand die ID der anderen Person als „R-…“. Die ID zählt über
+ * alle Einsätze und lag auf einer Instanz mit mehreren Einsätzen bei 90, während die Person R-017
+ * war. Hier liegen ID und Registriernummer bewusst auseinander.
+ */
+describe('PersonenDetailPage — Vermisstenabgleich (LLH-2303)', () => {
+  const abgleich = {
+    id: 3,
+    einsatz_id: 1,
+    vermisst_person_id: 10,
+    gefunden_person_id: 90,
+    vermisst_registrier_nr: 1,
+    gefunden_registrier_nr: 17,
+    status: 'verdacht',
+    erstellt_at: '2026-05-27 09:10:00',
+    erstellt_von: 1,
+    entschieden_at: null,
+    entschieden_von: null,
+  } as PersonDetail['abgleiche'][number];
+
+  it('nennt an der vermissten Person die Registriernummer der gefundenen, nicht ihre ID', async () => {
+    render(einsatzAktiv, { ...detail, status: 'vermisst', abgleiche: [abgleich] } as PersonDetail);
+    const link = await screen.findByRole('link', { name: 'R-017' });
+    expect(link).toHaveAttribute('href', '/einsaetze/1/personen/90');
+    expect(screen.queryByText('R-090')).toBeNull();
+  });
+
+  it('nennt an der gefundenen Person die Registriernummer der vermissten', async () => {
+    render(einsatzAktiv, {
+      ...detail,
+      status: 'betroffen',
+      abgleiche: [
+        {
+          ...abgleich,
+          vermisst_person_id: 77,
+          gefunden_person_id: 10,
+          vermisst_registrier_nr: 4,
+          gefunden_registrier_nr: 1,
+        },
+      ],
+    } as PersonDetail);
+    const link = await screen.findByRole('link', { name: 'R-004' });
+    expect(link).toHaveAttribute('href', '/einsaetze/1/personen/77');
+    expect(screen.queryByText('R-077')).toBeNull();
   });
 });

@@ -19,16 +19,24 @@ import {
 test('eine eigene Rolle „S2 Lage“ schreibt nur in der Lagekarte', async ({ page }) => {
   test.setTimeout(90_000);
   // Die Datenbank lebt über den ganzen Lauf: der Name trägt eine Kennung des Laufs.
-  const rolle = `S2 Lage ${Date.now()}`;
+  const kennung = Date.now();
+  const rolle = `S2 Lage ${kennung}`;
+  // Auch die Person trägt die Kennung: eine Wiederholung legt sie neu an, und zwei gleich
+  // benannte Personen in der Auswahl ließen den Klick mehrdeutig werden.
+  const name = `Sina Zwei ${kennung}`;
   await anmeldenAlsAdmin(page, { startseite: false });
   const einsatzId = await einsatzPerApi(page, `E2E Einsatzrollen ${Date.now()}`);
-  const person = await benutzerAnlegen(page, 'beobachter', 'Sina Zwei');
+  const person = await benutzerAnlegen(page, 'beobachter', name);
 
   // ── Rolle anlegen ──────────────────────────────────────────────────────────────
   await page.goto('/admin/stammdaten/einsatzrollen');
   await page.getByRole('button', { name: 'Neue Rolle' }).click();
   await page.getByRole('textbox', { name: /Name/ }).fill(rolle);
-  await page.getByRole('checkbox', { name: 'Lagekarte · Schreiben' }).check();
+  // Die Matrix liest die Menge über `Form.useWatch`, das nach dem Klick in einer Mikroaufgabe
+  // meldet: `check()` prüft den Zustand sofort und scheitert unter Last. Klicken, dann warten.
+  const schreiben = page.getByRole('checkbox', { name: 'Lagekarte · Schreiben' });
+  await schreiben.click();
+  await expect(schreiben).toBeChecked();
   await expect(page.getByText('Darf: schreibt in 1 Modul')).toBeVisible();
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('button', { name: rolle, exact: true })).toBeVisible();
@@ -36,11 +44,11 @@ test('eine eigene Rolle „S2 Lage“ schreibt nur in der Lagekarte', async ({ p
   // ── Rolle zuweisen ─────────────────────────────────────────────────────────────
   await page.goto(`/einsaetze/${einsatzId}/einstellungen/zugriff`);
   const zugriff = page.getByRole('region', { name: 'Zugriff' });
-  await waehleIn(zugriff.getByRole('combobox', { name: 'Person zum Aufnehmen' }), 'Sina Zwei');
+  await waehleIn(zugriff.getByRole('combobox', { name: 'Person zum Aufnehmen' }), name);
   await waehleIn(zugriff.getByRole('combobox', { name: 'Rolle im Einsatz' }), rolle);
   await zugriff.getByRole('button', { name: 'Hinzufügen' }).click();
   // Geschlossen steht der Name der eigenen Rolle, nicht ihre Grundstufe.
-  await zeigtWahl(zugriff.getByRole('combobox', { name: 'Rolle von Sina Zwei' }), rolle);
+  await zeigtWahl(zugriff.getByRole('combobox', { name: `Rolle von ${name}` }), rolle);
   await benachrichtigungenQuittieren(person);
 
   // ── Wirkung bei der Person ─────────────────────────────────────────────────────
@@ -51,11 +59,9 @@ test('eine eigene Rolle „S2 Lage“ schreibt nur in der Lagekarte', async ({ p
     'mit „Lagekarte · Schreiben“ steht der Knopf „Zeichenwerkzeuge“',
   ).toBeVisible();
 
-  await page.goto(`/einsaetze/${einsatzId}/einheiten`);
-  const hinweis = page.locator('[data-lfh="rechte-hinweis"]');
-  await expect(hinweis, 'ohne Schreibrecht in Einheiten steht „Nur Ansicht“').toContainText(
-    'Nur Ansicht',
-  );
-  await expect(hinweis).toContainText('ohne Schreibrecht in Einheiten');
+  // „Einheit bilden“ steht seit LLH-2542 im Kopf der Seite „Kräfte“; ohne Schreibrecht in
+  // Einheiten fehlt er, der Umschalter der Ansicht daneben bleibt.
+  await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
+  await expect(page.getByRole('main').getByRole('radio', { name: 'Tafel' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Einheit bilden' })).toHaveCount(0);
 });

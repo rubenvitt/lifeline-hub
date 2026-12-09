@@ -329,7 +329,7 @@ export default function EinsatzkraftPage() {
   const nichtGefunden = (
     <SeitenNichtGefunden
       titel="Nicht (mehr) im Einsatz"
-      rueckweg={{ label: 'Zur Personalliste', pfad: personalPfad(einsatzId) }}
+      rueckweg={{ label: 'Zu den Personen', pfad: personalPfad(einsatzId) }}
     />
   );
   if (!idGueltig) return nichtGefunden;
@@ -533,8 +533,9 @@ export default function EinsatzkraftPage() {
             { title: einsatz.bezeichnung },
             {
               title: (
+                // Die Liste ist die Ansicht „Personen“ der Kräfte (LLH-2543).
                 <ListenRueckweg to={personalPfad(einsatzId, { personal: ep.id })}>
-                  {modulName('personal')}
+                  Personen
                 </ListenRueckweg>
               ),
             },

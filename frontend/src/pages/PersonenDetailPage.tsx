@@ -72,6 +72,7 @@ import { Status } from '../components/instrument/Status';
 import { Stapel, monoStil } from '../components/instrument';
 import Knopfreihe from '../components/instrument/Knopfreihe';
 import { ListenRueckweg } from '../components/ListenRueckweg';
+import { KennungsLink } from '../components/kennungsLink';
 
 /**
  * Erlaubte Folge-Status (Spiegel von darf_uebergehen im Backend). Ein fehlender oder unbekannter
@@ -121,6 +122,14 @@ type Kopfaktion =
       status: PersonStatus;
       gefahr?: true;
     };
+
+/** Die andere Person eines Vermisstenabgleichs: ihre ID für den Sprung, ihre Registriernummer
+ * für die Anzeige (LLH-2303). */
+function andereSeite(a: PersonDetail['abgleiche'][number], person: Pick<PersonDetail, 'id'>) {
+  return a.vermisst_person_id === person.id
+    ? { id: a.gefunden_person_id, nr: a.gefunden_registrier_nr }
+    : { id: a.vermisst_person_id, nr: a.vermisst_registrier_nr };
+}
 
 export default function PersonenDetailPage() {
   const { token, rollen } = useRollen();
@@ -466,46 +475,50 @@ export default function PersonenDetailPage() {
   const darfZuordnen = darfSchreiben && !p.storniert_at;
 
   /**
-   * Unter dem Patientenkopf: der Hinweis auf eine Sichtung „tot“ ohne passenden Status, der Verlauf
-   * und der Vermisstenabgleich. Sichten, Verbleib und Notiz stehen im Kopf (LLH-1094).
+   * Unter dem Patientenkopf: der Hinweis auf eine Sichtung „tot“ oder einen Verbleib des Leichnams
+   * ohne passenden Status (LLH-2375), der Verlauf und der Vermisstenabgleich. Sichten, Verbleib und
+   * Notiz stehen im Kopf (LLH-1094).
    */
   function verlaufBlock(person: PersonDetail) {
+    const totGrund =
+      person.aktuelle_verbleib_art === 'verstorben'
+        ? 'Verbleib des Leichnams'
+        : person.aktuelle_sichtung === 'tot'
+          ? 'Sichtung „tot“'
+          : null;
     return (
       <Stapel abstand="lg">
-        {darfSchreiben &&
-          !person.storniert_at &&
-          person.aktuelle_sichtung === 'tot' &&
-          person.status !== 'verstorben' && (
-            <Alert
-              type="warning"
-              showIcon
-              title={`Sichtung „tot“, Status noch „${personStatusDarstellung(person.status).label}“`}
-              action={
-                <Button
-                  loading={
-                    statusMutation.isPending &&
-                    statusMutation.variables?.einsatzId === einsatzId &&
-                    statusMutation.variables.personId === person.id &&
-                    statusMutation.variables.status === 'verstorben'
-                  }
-                  disabled={
-                    statusMutation.isPending &&
-                    statusMutation.variables?.einsatzId === einsatzId &&
-                    statusMutation.variables.personId === person.id
-                  }
-                  onClick={() =>
-                    statusMutation.mutate({
-                      einsatzId,
-                      personId: person.id,
-                      status: 'verstorben',
-                    })
-                  }
-                >
-                  Auf „verstorben“ setzen
-                </Button>
-              }
-            />
-          )}
+        {darfSchreiben && !person.storniert_at && totGrund && person.status !== 'verstorben' && (
+          <Alert
+            type="warning"
+            showIcon
+            title={`${totGrund}, Status noch „${personStatusDarstellung(person.status).label}“`}
+            action={
+              <Button
+                loading={
+                  statusMutation.isPending &&
+                  statusMutation.variables?.einsatzId === einsatzId &&
+                  statusMutation.variables.personId === person.id &&
+                  statusMutation.variables.status === 'verstorben'
+                }
+                disabled={
+                  statusMutation.isPending &&
+                  statusMutation.variables?.einsatzId === einsatzId &&
+                  statusMutation.variables.personId === person.id
+                }
+                onClick={() =>
+                  statusMutation.mutate({
+                    einsatzId,
+                    personId: person.id,
+                    status: 'verstorben',
+                  })
+                }
+              >
+                Auf „verstorben“ setzen
+              </Button>
+            }
+          />
+        )}
         <div>
           <Typography.Text
             type="secondary"
@@ -527,14 +540,11 @@ export default function PersonenDetailPage() {
               {person.abgleiche.map((a) => (
                 <li key={a.id} style={{ padding: `${token.paddingXS}px 0` }}>
                   <Status darstellung={abgleichStatus[a.status]} />
-                  <Typography.Text>
-                    {registrierNummer(
-                      'R',
-                      a.vermisst_person_id === person.id
-                        ? a.gefunden_person_id
-                        : a.vermisst_person_id,
-                    )}
-                  </Typography.Text>
+                  {/* Die andere Person mit ihrer Registriernummer, nie der ID (LLH-2303): die
+                      ID zählt über alle Einsätze. Die Nummer führt zu ihr (LLH-2275). */}
+                  <KennungsLink to={pfade.personDetail(einsatzId, andereSeite(a, person).id)}>
+                    {registrierNummer('R', andereSeite(a, person).nr)}
+                  </KennungsLink>
                   {a.status === 'verdacht' && a.vermisst_person_id === person.id && (
                     /* Inline hinter der Kennung, darum die Hülle; den Abstand zwischen
                        „Bestätigen" und dem roten „Verwerfen" setzt die Knopfreihe. */

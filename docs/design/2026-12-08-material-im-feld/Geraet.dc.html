@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Gerät: Status setzen · Handschuh</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"LFH Archivo";src:url("ds/lifeline-hub/fonts/lfh-archivo-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"LFH Archivo";src:url("ds/lifeline-hub/fonts/lfh-archivo-600.woff2") format("woff2");font-weight:600}
+@font-face{font-family:"LFH Mono";src:url("ds/lifeline-hub/fonts/lfh-jetbrains-mono-500.woff2") format("woff2");font-weight:500}
+body{margin:0}
+a{color:#8ec2f0}a:hover{color:#4d94d6}
+.mono{font-family:"LFH Mono",ui-monospace,monospace;font-weight:500;font-variant-numeric:tabular-nums}
+.aug{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#9199a2}
+
+</style>
+</helmet>
+<div style="width:1280px;height:800px;background:#08090b;font-family:'LFH Archivo',system-ui,sans-serif;font-size:15px;color:#e8ebee;display:flex;flex-direction:column;overflow:hidden;position:relative">
+<header style="height:72px;flex-shrink:0;background:#0c0e11;border-bottom:1px solid #22262b;display:flex;align-items:center;color:#e8ebee">
+  <div style="width:88px;height:72px;display:flex;align-items:center;justify-content:center;border-right:1px solid #22262b"><div aria-hidden="true" style="width:14px;height:14px;background:#a8071a"></div></div>
+  <div style="flex:1;display:flex;align-items:baseline;gap:10px;padding:0 20px"><strong style="font-size:15px">Turnhalle Musterstadt</strong><span style="color:#a0a8b1;font-size:15px">Tablet Eingang</span></div>
+  <div style="height:72px;display:flex;align-items:center;padding:0 20px;border-left:1px solid #22262b;gap:10px;font-size:12px;color:#a0a8b1">Kopplung noch 23 h</div>
+  <div style="height:72px;display:flex;align-items:center;padding:0 20px;border-left:1px solid #22262b;gap:10px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#52c41a" stroke-width="2"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/></svg></div>
+  <div style="height:72px;display:flex;align-items:center;padding:0 20px;border-left:1px solid #22262b;gap:10px"><span class="mono" style="font-size:15px">1036</span></div>
+  <div style="height:72px;display:flex;align-items:center;padding:0 20px;border-left:1px solid #22262b;gap:10px"><button type="button" aria-label="Gerätemenü" style="background:none;border:0;color:#e8ebee;width:56px;height:56px;font-size:22px;cursor:pointer">≡</button></div>
+</header><main style="flex:1;min-height:0;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid #22262b;flex-shrink:0">
+  <a href="#" style="height:72px;display:inline-flex;align-items:center;gap:8px;padding:0 16px 0 8px;border:1px solid #6c747d;background:#1f2123;color:#e8ebee;text-decoration:none;font-weight:600"><span aria-hidden="true" style="font-size:20px">‹</span>Material</a>
+  <h1 style="margin:0;font-size:20px;font-weight:600">Absaugpumpe</h1>
+  <span style="font-size:12px;color:#9199a2">Gerät · Absaugung · Inv. 0417</span>
+  <span style="flex:1"></span>
+  <button type="button" style="height:72px;padding:0 20px;font:inherit;font-size:15px;background:#1f2123;color:#e8ebee;border:1px solid #6c747d;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box;">Ausfall melden</button>
+</div>
+<div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:20px;padding:20px 24px">
+  <div class="aug">Status</div>
+  <div role="group" aria-label="Status" style="display:flex;gap:16px"><button type="button" aria-pressed="false" style="flex:1;height:112px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#151719;color:#e8ebee;border:1px solid #6c747d"><span aria-hidden="true" style="color:#52c41a;font-size:20px">●</span>einsatzbereit</button><button type="button" aria-pressed="false" style="flex:1;height:112px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#151719;color:#e8ebee;border:1px solid #6c747d"><span aria-hidden="true" style="color:#4d94d6;font-size:20px">●</span>im Einsatz</button><button type="button" aria-pressed="true" style="flex:1;height:112px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#1c0a0d;color:#e8ebee;border:3px solid #ff6b6b"><span aria-hidden="true" style="color:#ff6b6b;font-size:20px">▲</span>defekt</button><button type="button" aria-pressed="false" style="flex:1;height:112px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#151719;color:#e8ebee;border:1px solid #6c747d"><span aria-hidden="true" style="color:#ff6b6b;font-size:20px">▲</span>verbraucht</button><button type="button" aria-pressed="false" style="flex:1;height:112px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#151719;color:#e8ebee;border:1px solid #6c747d"><span aria-hidden="true" style="color:#e8cc3a;font-size:20px">◆</span>Desinfektion nötig</button></div>
+  <div style="display:flex;align-items:center;gap:16px">
+    <button type="button" style="height:72px;padding:0 20px;font:inherit;font-size:15px;background:#1f2123;color:#e8ebee;border:1px solid #6c747d;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box;">Bemerkung hinzufügen</button>
+  </div>
+  <span style="flex:1"></span>
+  <div role="status" style="display:flex;align-items:center;gap:20px;padding:0 0 0 20px;background:#1f2123;border:1px solid #2e343a">
+    <span style="flex:1">Absaugpumpe: einsatzbereit → defekt</span>
+    <span class="mono" style="color:#9fa7b0;font-size:13px">1036</span>
+    <button type="button" style="height:72px;min-width:180px;padding:0 20px;font:inherit;font-size:15px;background:transparent;color:#8ec2f0;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box;">Rückgängig</button>
+  </div>
+</div>
+</main>
+<nav aria-label="Ansicht" style="height:88px;flex-shrink:0;display:flex;background:#0c0e11;border-top:1px solid #22262b"><a href="#" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:#a0a8b1;background:#0c0e11;font-size:13px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>Patienten</a><a href="#" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:#a0a8b1;background:#0c0e11;font-size:13px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-3.6 3.1-6.5 7-6.5"/><circle cx="17.5" cy="17.5" r="3.5"/><path d="M17.5 15.5v4M15.5 17.5h4"/></svg>Aufnahme</a><a href="#" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:#a0a8b1;background:#0c0e11;font-size:13px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></svg>Grundriss</a><a href="#" aria-current="page" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:#e8ebee;background:#16191d;box-shadow:inset 0 3px 0 #4d94d6;font-size:13px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M12 12v8"/></svg>Material</a></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

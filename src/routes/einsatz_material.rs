@@ -1,13 +1,14 @@
 use super::einsatz_uhs::sse_uhs;
 use crate::app::AppState;
 use crate::einsatz::einstellungen::etb_startwert;
-use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
+use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibfreigabe, EinsatzSchreibzugriff};
 use crate::einsatz::modul::{Material, Nachforderungen};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
 use crate::geraet::{stelle, Bindungsart};
 use crate::live::LiveEvent;
+use crate::material::bewegung::{self, MaterialMovementKind, MaterialMovementResult};
 use crate::material::disposition_repo::{self, AdhocDaten, MaterialPatch};
 use crate::material::ort::{self, MaterialOrt, OrtPatch};
 use crate::material::{
@@ -19,7 +20,7 @@ use crate::routes::support::{
     deserialize_optional_field, optional_max, optional_max_tri, parse_flag, pflicht_max, trimme_tri,
 };
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use serde::Deserialize;
 
@@ -83,11 +84,11 @@ pub async fn liste(
     } else {
         disposition_repo::list(&state.pool, einsatz_id, aktiv).await?
     };
-    // Stellenbindung (LLH-1252): ein Gerät liest nur das Material seines Bereitstellungsraums,
-    // jedes andere Gerät keins (`frontend/src/geraet/AGENTS.md`, „Stellenbindung je Art“).
+    // Stellenbindung (LLH-1252, LLH-2536): ein Gerät liest nur das Material seiner eigenen
+    // Stelle, über deren Art (UHS bzw. Bereitstellungsraum); jedes andere Gerät keins
+    // (`frontend/src/geraet/AGENTS.md`, „Stellenbindung je Art“, „Material im Feld“).
     if let Some(geraet) = ctx.geraet.as_ref() {
-        let sicht = stelle::sicht(Some(geraet), Bindungsart::Bereitstellungsraum);
-        liste.retain(|em| em.br_id.is_some_and(|br| sicht.sieht(br)));
+        liste.retain(|em| ort::geraet_sieht_ort(Some(geraet), em.ort()));
         crate::material::limit_bestandsdoppel_to_rows(&mut liste);
     }
     Ok(Json(liste))
@@ -527,6 +528,21 @@ pub async fn update(
         br_id: body.br_id,
     };
     ort_patch.validate()?;
+    // Ein Gerät (LLH-2536) setzt am Posten seiner Stelle nur Status und Bemerkung; Menge, Ausgabe,
+    // Art, Angaben und Ort bleiben der Führung (Ausgabe geht über `movements`).
+    if ctx.geraet.is_some()
+        && (body.menge.is_some()
+            || body.ausgegeben.is_some()
+            || art.is_some()
+            || bezeichnung.is_some()
+            || kategorie.is_some()
+            || bestandsnummer.is_some()
+            || traeger.is_some()
+            || !ort_patch.is_empty()
+            || nur_wenn_frei)
+    {
+        return Err(AppError::Forbidden);
+    }
     fn tri(w: &Option<Option<String>>) -> Option<Option<&str>> {
         w.as_ref().map(|o| o.as_deref())
     }
@@ -615,6 +631,8 @@ pub async fn update(
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let (vorher, nachher, etb_ids) = crate::write_retry!(&state.pool, |conn| {
         let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
+        // Gerät: nur ein Posten an der eigenen Stelle (fremd 404, LLH-2536).
+        ort::fordere_ort_des_geraets(ctx.geraet.as_ref(), vorher.ort())?;
         if nur_wenn_frei {
             // Rückgängig nach dem Lösen (LLH-1924): nur wenn der Posten nicht inzwischen woanders
             // liegt. Ein Patch ohne Ortsziel prüft nichts.
@@ -710,6 +728,7 @@ pub async fn status_zuruecknehmen(
     let jetzt = crate::zeit::jetzt();
     let (vorher, nachher, etb_id) = crate::write_retry!(&state.pool, |conn| {
         let vorher = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
+        ort::fordere_ort_des_geraets(ctx.geraet.as_ref(), vorher.ort())?;
         disposition_repo::status_zuruecknehmen_tx(
             conn,
             einsatz_id,
@@ -738,6 +757,154 @@ pub async fn status_zuruecknehmen(
     sse_material(&state, einsatz_id, em_id);
     notify_orte(&state, einsatz_id, &vorher, &nachher);
     Ok(Json(nachher))
+}
+
+/// Body von `POST …/material/{em_id}/movements` (LLH-2535): eine Menge, nie ein Stand.
+#[derive(Debug, Deserialize)]
+pub struct MaterialMovementBody {
+    /// `issue` (entnehmen) oder `return` (zurücklegen); unbekannt → 400.
+    pub kind: String,
+    /// Wie viel, ab 1.
+    pub quantity: i64,
+    /// Idempotenzschlüssel der Offline-Queue: leer = fehlend, über 64 Zeichen = 400.
+    #[serde(default)]
+    pub client_id: Option<String>,
+    /// Zeit am Gerät; fehlt = jetzt, Zukunft über der Toleranz = 400, sonst an jetzt gekappt.
+    #[serde(default)]
+    pub recorded_at: Option<String>,
+}
+
+/// POST /api/incidents/{id}/material/{em_id}/movements — Entnehmen oder Zurücklegen eines
+/// Verbrauchsguts (LLH-2535, Entwurf `docs/superpowers/specs/2026-12-08-poya35au-material-im-
+/// feld-design.md`). Der Server rechnet `ausgegeben ± quantity` in EINER Transaktion: zwei Plätze
+/// am selben Posten addieren sich, keiner überschreibt den anderen. Ein ETB-Eintrag wie beim
+/// PATCH („Ausgabe 12 → 15 (Rest 35 von 50)“), Erfasser ist das Konto (am Gerät das Gerät).
+///
+/// Idempotent über `client_id` wie die Verpflegungsausgabe (LFH-688): Gates im Extractor,
+/// Queue-Besitzer, Felder (400), Replay-Lookup, ERST DANN `fordere_aktiv`. Ein Replay derselben
+/// Bewegung antwortet 201 mit dem Posten, wie er jetzt steht, und publiziert nichts; eine andere
+/// Bewegung unter derselben `client_id` ist 422. Danach 404 (Posten fremd), 409 (beendet, mehr als
+/// übrig, mehr zurück als ausgegeben), 422 (Gerät).
+pub async fn bewegung_buchen(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibfreigabe<Material>,
+    headers: HeaderMap,
+    PfadParam((_eid, em_id)): PfadParam<(i64, i64)>,
+    JsonBody(body): JsonBody<MaterialMovementBody>,
+) -> Result<(StatusCode, Json<MaterialMovementResult>), AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    let kind = MaterialMovementKind::parse(body.kind.trim()).ok_or_else(|| {
+        AppError::Validation("Unbekannte Bewegung (erlaubt: issue, return)".into())
+    })?;
+    if body.quantity < 1 {
+        return Err(AppError::Validation("Menge muss mindestens 1 sein".into()));
+    }
+    let client_id = body
+        .client_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
+    if client_id
+        .as_ref()
+        .is_some_and(|cid| cid.len() > bewegung::CLIENT_ID_MAX)
+    {
+        return Err(AppError::Validation(format!(
+            "client_id zu lang (max. {} Zeichen)",
+            bewegung::CLIENT_ID_MAX
+        )));
+    }
+    let aktiv = ctx.einsatz.ist_aktiv();
+    if let Some(cid) = client_id.as_deref() {
+        if let Some(gespeichert) = bewegung::load_by_client_id(&state.pool, einsatz_id, cid).await?
+        {
+            let movement = bewegung::check_replay(gespeichert, em_id, kind, body.quantity)?;
+            let material =
+                disposition_repo::load_anzeige(&state.pool, einsatz_id, em_id, aktiv).await?;
+            return Ok((
+                StatusCode::CREATED,
+                Json(MaterialMovementResult { movement, material }),
+            ));
+        }
+    }
+    ctx.fordere_aktiv()?;
+    // Uhrentoleranz einer Offline-Erfassung nach dem Replay (wie `routes/verpflegung.rs`): eine
+    // schon gebuchte Bewegung käme sonst beim erneuten Senden mit 400 zurück.
+    let erfasst_at =
+        crate::routes::support::meldezeitpunkt(body.recorded_at.as_deref(), chrono::Utc::now())?;
+    let eingabe = bewegung::BewegungEingabe {
+        kind,
+        menge: body.quantity,
+        erfasst_at: &erfasst_at,
+        client_id: client_id.as_deref(),
+        gebucht_von: ctx.benutzer.id,
+    };
+    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let (ergebnis, etb_id) = crate::write_retry!(&state.pool, |conn| {
+        // Replay zuerst auch in der Transaktion: zwischen Vorab-Lookup und BEGIN IMMEDIATE kann
+        // dieselbe Bewegung ein zweites Mal ankommen (Queue und Hand gleichzeitig).
+        if let Some(cid) = eingabe.client_id {
+            if let Some(gespeichert) =
+                bewegung::load_by_client_id(&mut *conn, einsatz_id, cid).await?
+            {
+                let movement = bewegung::check_replay(gespeichert, em_id, kind, eingabe.menge)?;
+                let material =
+                    disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
+                return Ok((MaterialMovementResult { movement, material }, None));
+            }
+        }
+        // Gerät: nur ein Posten an der eigenen Stelle (fremd 404, LLH-2536), geprüft in der
+        // Transaktion, weil die Führung ihn inzwischen woandershin gelegt haben kann.
+        ort::fordere_ort_des_geraets(
+            ctx.geraet.as_ref(),
+            ort::load_ort_tx(conn, einsatz_id, em_id).await?,
+        )?;
+        let movement = bewegung::buchen_tx(conn, einsatz_id, em_id, eingabe).await?;
+        let material = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
+        let etb_id = crate::etb::system_audit_tx(
+            conn,
+            einsatz_id,
+            ctx.benutzer.id,
+            startwert,
+            &crate::material::etb_text_ausgabe(
+                &material.bezeichnung,
+                movement.issued_before,
+                movement.issued_after,
+                material.menge,
+            ),
+        )
+        .await?;
+        Ok((MaterialMovementResult { movement, material }, Some(etb_id)))
+    })?;
+    if let Some(etb_id) = etb_id {
+        super::etb_verteilen(&state, einsatz_id, [etb_id]);
+        sse_material(&state, einsatz_id, em_id);
+        // Der Ort bleibt; seine Leser zeigen Ausgabe und Rest (LLH-1182).
+        if let Some(o) = ergebnis.material.ort() {
+            sse_ort(&state, einsatz_id, o);
+        }
+    }
+    Ok((StatusCode::CREATED, Json(ergebnis)))
+}
+
+/// GET /api/incidents/{id}/material/{em_id}/movements — die jüngsten Bewegungen eines Postens
+/// („Letzte Buchungen“ der Zählseite am Gerät, LLH-2536), neueste zuerst. Lesezugriff Material;
+/// ein Gerät nur für einen Posten an seiner Stelle (fremd 404).
+pub async fn bewegungen(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Material>,
+    PfadParam((_eid, em_id)): PfadParam<(i64, i64)>,
+) -> Result<Json<Vec<bewegung::MaterialMovementEntry>>, AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    let ort_des_postens = {
+        let mut conn = state.pool.acquire().await?;
+        ort::load_ort_tx(&mut conn, einsatz_id, em_id).await?
+    };
+    ort::fordere_ort_des_geraets(ctx.geraet.as_ref(), ort_des_postens)?;
+    Ok(Json(
+        bewegung::list_letzte(&state.pool, einsatz_id, em_id).await?,
+    ))
 }
 
 /// Nach einer Änderung an einer Zeile die Leser ihres Orts melden (`material` erreicht sie ohne
@@ -871,6 +1038,117 @@ pub async fn aufteilen(
         sse_ort(&state, einsatz_id, ziel);
     }
     Ok((StatusCode::CREATED, Json(vec![ausgang, neu])))
+}
+
+/// Body von `POST …/material/{em_id}/pass-on` (LLH-2537).
+#[derive(Debug, Deserialize)]
+pub struct MaterialHandoverBody {
+    /// Wie viel, ab 1; höchstens der Rest.
+    pub quantity: i64,
+    /// Die Einheit, die das Material bekommt; sie steht im Raum des Postens.
+    pub einheit_id: i64,
+}
+
+/// POST /api/incidents/{id}/material/{em_id}/pass-on — Material aus einem Bereitstellungsraum an
+/// eine Einheit im selben Raum weitergeben (LLH-2537, Entwurf LLH-2298 „Weitergeben am BR“).
+/// Fachlich Aufteilen mit Ort = Einheit; die ganze Menge wechselt nur den Ort. Ein ETB-Eintrag wie
+/// beim Aufteilen bzw. beim Ortswechsel, Erfasser ist das Konto (am Gerät das Gerät).
+///
+/// Reihenfolge: 400 (`quantity` < 1) → in der Transaktion 404 (Posten fremd; am Gerät auch ein
+/// Posten außerhalb des eigenen Raums) → 422 (Posten an keinem Raum) → 404/409 (Einheit fremd,
+/// aufgelöst) → 403 am Gerät bzw. 422 für eine Person (Einheit nicht im Raum) → 409 (beendet, mehr
+/// als der Rest) → 422 (Gerät nicht ganz). Liefert 201 mit den geänderten Zeilen: `[im Raum, bei
+/// der Einheit]`, bei der ganzen Menge nur `[bei der Einheit]`.
+pub async fn weitergeben(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Material>,
+    PfadParam((_eid, em_id)): PfadParam<(i64, i64)>,
+    JsonBody(body): JsonBody<MaterialHandoverBody>,
+) -> Result<(StatusCode, Json<Vec<EinsatzMaterialAnzeige>>), AppError> {
+    use crate::material::weitergabe;
+    let einsatz_id = ctx.einsatz.id;
+    if body.quantity < 1 {
+        return Err(AppError::Validation("Menge muss mindestens 1 sein".into()));
+    }
+    let geraet = ctx.geraet.as_ref();
+    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let (ergebnis, etb_id) = crate::write_retry!(&state.pool, |conn| {
+        // Quelle: am Gerät nur der eigene Raum, ein fremder Posten ist nicht vorhanden (404).
+        let br_id = match weitergabe::raum_des_postens_tx(conn, einsatz_id, em_id).await {
+            Err(AppError::UnprocessableEntity(_)) if geraet.is_some() => {
+                return Err(AppError::NotFound)
+            }
+            r => r?,
+        };
+        stelle::fordere_stelle(geraet, Bindungsart::Bereitstellungsraum, br_id)?;
+        // Ziel: eine Einheit im selben Raum; sonst Buchung in eine fremde Stelle (403) am Gerät.
+        if !weitergabe::einheit_im_raum_tx(conn, einsatz_id, body.einheit_id, br_id).await? {
+            return Err(if geraet.is_some() {
+                AppError::Forbidden
+            } else {
+                AppError::UnprocessableEntity(weitergabe::NICHT_IM_RAUM.into())
+            });
+        }
+        let w = weitergabe::weitergeben_tx(
+            conn,
+            einsatz_id,
+            em_id,
+            body.quantity,
+            br_id,
+            body.einheit_id,
+        )
+        .await?;
+        let raum = ort::ort_text_tx(
+            conn,
+            einsatz_id,
+            Some(MaterialOrt::Bereitstellungsraum(br_id)),
+        )
+        .await?;
+        let einheit = ort::ort_text_tx(
+            conn,
+            einsatz_id,
+            Some(MaterialOrt::Einheit(body.einheit_id)),
+        )
+        .await?;
+        let text = match w.im_raum {
+            Some(_) => crate::material::etb_text_aufgeteilt(
+                &w.bei_einheit.bezeichnung,
+                w.menge_vorher,
+                body.quantity,
+                Some((&raum, &einheit)),
+            ),
+            None => crate::material::etb_text_ort_gewechselt(
+                &w.bei_einheit.bezeichnung,
+                w.menge_vorher,
+                &raum,
+                &einheit,
+            ),
+        };
+        let etb_id =
+            crate::etb::system_audit_tx(conn, einsatz_id, ctx.benutzer.id, startwert, &text)
+                .await?;
+        Ok((w, etb_id))
+    })?;
+    super::etb_verteilen(&state, einsatz_id, [etb_id]);
+    let mut zeilen = Vec::with_capacity(2);
+    if let Some(im_raum) = ergebnis.im_raum {
+        sse_material(&state, einsatz_id, im_raum.id);
+        notify_nachforderung(&state, &im_raum);
+        zeilen.push(im_raum);
+    }
+    sse_material(&state, einsatz_id, ergebnis.bei_einheit.id);
+    sse_ort(
+        &state,
+        einsatz_id,
+        MaterialOrt::Bereitstellungsraum(ergebnis.br_id),
+    );
+    sse_ort(
+        &state,
+        einsatz_id,
+        MaterialOrt::Einheit(ergebnis.einheit_id),
+    );
+    zeilen.push(ergebnis.bei_einheit);
+    Ok((StatusCode::CREATED, Json(zeilen)))
 }
 
 #[derive(Debug, Deserialize)]

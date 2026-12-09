@@ -4,6 +4,7 @@ import type { AnrufEingabe } from '../api/infotelefon';
 import { neueClientId } from './clientId';
 import type { PersonAnlegenEingabe } from '../api/einsatzPerson';
 import type { SchadenEingabe } from '../api/einsatzSchaden';
+import type { MaterialBewegungEingabe } from '../api/einsatzMaterial';
 import type { PersonEintragAktion } from './personEintrag';
 import type {
   AbmeldungEingabe,
@@ -63,6 +64,14 @@ export type OfflineSchreibaktion =
       erinnerung_id: number;
       bezeichnung: string;
       daten: { ziel: 'erledigt' | 'quittiert'; zeitpunkt_at: string };
+    }
+  /** Entnehmen oder Zurücklegen an einem Posten (LLH-2536) mit `client_id` und `recorded_at`;
+   *  `bezeichnung` des Postens steht nur in der Anzeige der Queue („Nicht gebucht: 3 Decken“). */
+  | {
+      art: 'materialbewegung';
+      material_id: number;
+      bezeichnung: string;
+      daten: MaterialBewegungEingabe;
     }
   /** Ein Anruf am Informationstelefon (LLH-2494): Name und Rückrufnummer der Bürger liegen bis
    *  zum Senden hier, wie die Personendaten bei `person`; abgelehnt höchstens 30 Tage. */

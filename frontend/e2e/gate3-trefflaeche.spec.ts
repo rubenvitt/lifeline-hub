@@ -10,6 +10,8 @@ import {
   zeilenAusloeser,
   zuordnungsKarte,
   zuordnungsZiele,
+  reiterWechsler,
+  type EinheitReiter,
 } from './einheit-fixture';
 import { SPERR_SZENARIEN, seedKraefteGesperrt, sperrzweigSteht } from './kraefte-sperre-fixture';
 import { baumLage, pruefeHaengendenEinzug } from './baum-einzug-kern';
@@ -514,23 +516,30 @@ test('Einheit: Zeilenauslöser und Zuordnungszeilen halten 30 / 48 / 72 px und d
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, pfad, dichte);
     await detailBereit(page);
+    // Je Reiter gemessen (LLH-2542): nur der gezeigte Reiter hat Flächen.
+    const zeige = reiterWechsler(page, 'Angaben');
     const main = page.getByRole('main');
-    const ziele = kopfFelder(page).map(({ name, huelle }) => ({ name, ziel: huelle }));
+    const ziele: { name: string; ziel: Locator; reiter: EinheitReiter }[] = kopfFelder(page).map(
+      ({ name, huelle }) => ({ name, ziel: huelle, reiter: 'Angaben' as const }),
+    );
     const zuordnung = zuordnungsZiele(page, namen);
-    // Nachbarn auf einer Zeile: FMS-Wahl, „Personal der Einheit übernehmen“ und rotes „Aus
-    // Einheit lösen“, die beiden Auswahlfelder.
-    const aktionsreihen: Locator[][] = [...zuordnung.reihen];
     let kleinsteZeile = Infinity;
     let kleinsterAbstand = Infinity;
-    for (const { name, zeile } of zuordnung.zeilen) {
+    for (const { name, zeile, reiter } of zuordnung.zeilen) {
+      await zeige(reiter);
       // Die Zeile trägt minHeight; die Schaltflächen darin sind eigene Bedienziele.
       kleinsteZeile = Math.min(kleinsteZeile, await haeltStufe(zeile, soll, `${name} (${dichte})`));
     }
-    for (const { name, ziel } of zuordnung.ziele) ziele.push({ name, ziel });
+    for (const { name, ziel, reiter } of zuordnung.ziele) ziele.push({ name, ziel, reiter });
     // Gesperrt (die Kraft sitzt schon) hält er dieselbe Stufe (LLH-1267).
-    ziele.push({ name: 'Personal der Einheit übernehmen', ziel: zuordnung.uebernehmen });
+    ziele.push({
+      name: 'Personal der Einheit übernehmen',
+      ziel: zuordnung.uebernehmen,
+      reiter: 'Besatzung',
+    });
     if (dichte !== 'kompakt') {
-      for (const { name, aktion, auswahl } of zuordnung.stapel) {
+      for (const { name, aktion, auswahl, reiter } of zuordnung.stapel) {
+        await zeige(reiter);
         // Abstand ab letzter wirklicher Trefffläche, nicht ab der gepolsterten Zeilenhülle.
         const knopf = (await aktion.boundingBox())!;
         const feld = (await auswahl.boundingBox())!;
@@ -548,6 +557,7 @@ test('Einheit: Zeilenauslöser und Zuordnungszeilen halten 30 / 48 / 72 px und d
           name: knopf,
           exact: true,
         }),
+        reiter: 'Angaben',
       });
     }
     // 12 Angaben (LLH-1134: „Telefon und weitere Verbindungen“ statt Kommunikationsmittel und
@@ -561,7 +571,10 @@ test('Einheit: Zeilenauslöser und Zuordnungszeilen halten 30 / 48 / 72 px und d
       expect(breite, `${name} (${dichte}): Breite`).toBeGreaterThanOrEqual(soll - SUBPIXEL);
       minimum = Math.min(minimum, hoehe, breite);
     };
-    for (const { name, ziel } of ziele) await miss(name, ziel);
+    for (const { name, ziel, reiter } of ziele) {
+      await zeige(reiter);
+      await miss(name, ziel);
+    }
     const checkReihen = async (reihen: Locator[][], stufe: string) => {
       for (const [links, rechts] of reihen) {
         const a = (await links.boundingBox())!;
@@ -573,7 +586,14 @@ test('Einheit: Zeilenauslöser und Zuordnungszeilen halten 30 / 48 / 72 px und d
           .toBeGreaterThanOrEqual((stufe === 'handschuh' ? 16 : 8) - SUBPIXEL);
       }
     };
+    // Nachbarn auf einer Zeile: FMS-Wahl, „Personal der Einheit übernehmen“ und das ⋮, die beiden
+    // Auswahlfelder, alle im Reiter Besatzung.
+    if (dichte !== 'kompakt') {
+      await zeige('Besatzung');
+      await checkReihen(zuordnung.reihen, dichte);
+    }
 
+    await zeige('Angaben');
     // Geöffnete Zeilen: die drei Zahlenfelder der Soll-Stärke, Sprechgruppen samt Schnellerfassung.
     await zeilenAusloeser(page, 'Soll-Stärke').click();
     const staerke = ['Führer', 'Unterführer', 'Mannschaft'].map((name) =>
@@ -582,8 +602,15 @@ test('Einheit: Zeilenauslöser und Zuordnungszeilen halten 30 / 48 / 72 px und d
         .filter({ has: page.getByRole('spinbutton', { name, exact: true }) }),
     );
     for (const [i, feld] of staerke.entries()) await miss(`Soll-Stärke Feld ${i + 1}`, feld);
-    aktionsreihen.push([staerke[0], staerke[1]], [staerke[1], staerke[2]]);
-    if (dichte !== 'kompakt') await checkReihen(aktionsreihen.splice(0), dichte);
+    if (dichte !== 'kompakt') {
+      await checkReihen(
+        [
+          [staerke[0], staerke[1]],
+          [staerke[1], staerke[2]],
+        ],
+        dichte,
+      );
+    }
     await main.getByRole('button', { name: 'Bearbeitung von Soll-Stärke abbrechen' }).click();
 
     await zeilenAusloeser(page, 'Sprechgruppen').click();
@@ -650,6 +677,56 @@ test('Einheit Selbstbeweis: feste Kompaktgröße fällt trotz aktiver Handschuhs
   await haeltStufe(name, 72, 'Handschuhauslöser nach Wiederherstellung');
 });
 
+// Arbeitsplatz der Einheit (LLH-2542): was um die Reiter herum steht. Die Gliederung links, die
+// Reiter, die Personen rechts mit Suche, Filter und „→ Einheit“, der Fuß. Bei 1440 px stehen alle
+// drei Spalten nebeneinander.
+
+test('Arbeitsplatz der Einheit: Gliederung, Reiter, Personen und Fuß halten 30 / 48 / 72 px', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await anmelden(page, { startseite: false });
+  const { pfad, namen } = await einheitMitZuordnungen(page);
+  const messwerte: string[] = [];
+  for (const { dichte, soll } of STAFFEL) {
+    await ladeInDichte(page, pfad, dichte);
+    await detailBereit(page);
+    const main = page.getByRole('main');
+    const personen = main.getByRole('complementary', { name: 'Personen' });
+    const fuss = main.locator('[data-lfh="einheit-fuss"]');
+    const ziele: { name: string; ziel: Locator }[] = [
+      {
+        name: 'Gliederung: Einheit',
+        ziel: main.locator('[data-lfh="gliederung-einheit"]').filter({ hasText: 'Messzug 446' }),
+      },
+      ...(['Besatzung', 'Angaben', 'Material', 'Zeitachse'] as const).map((reiter) => ({
+        name: `Reiter ${reiter}`,
+        ziel: main.getByRole('tab', { name: reiter, exact: true }),
+      })),
+      { name: 'Personen suchen', ziel: personen.locator('.ant-input-affix-wrapper') },
+      { name: 'Filter Frei', ziel: personen.getByRole('radio', { name: /^Frei/ }) },
+      {
+        name: '→ Einheit',
+        ziel: personen.getByRole('button', { name: `${namen.personal} frei nach Messzug 446` }),
+      },
+      ...['Untereinheit bilden', 'Ablösen', 'Auflösen', 'Zur Tafel'].map((knopf) => ({
+        name: `Fuß: ${knopf}`,
+        ziel: fuss.getByRole('button', { name: knopf, exact: true }),
+      })),
+    ];
+    let minimum = Infinity;
+    for (const { name, ziel } of ziele) {
+      const hoehe = await haeltStufe(ziel, soll, `${name} (${dichte})`);
+      const breite = (await ziel.boundingBox())!.width;
+      expect(breite, `${name} (${dichte}): Breite`).toBeGreaterThanOrEqual(soll - SUBPIXEL);
+      minimum = Math.min(minimum, hoehe, breite);
+    }
+    messwerte.push(`${dichte}: ${ziele.length} Ziele, kleinste Achse ${minimum.toFixed(2)}px`);
+  }
+  test.info().annotations.push({ type: 'messwert', description: messwerte.join(' | ') });
+});
+
 // Modulsperre per Override als eigene Achse (`e2e/AGENTS.md`, LFH-820; LLH-1270): ohne Freigabe
 // Personal fehlt die Besatzung, Fahrzeug und Person stehen flach, darüber „Ohne Besatzung · Modul
 // Personal gesperrt“ (LLH-1036 D5). Der Admin ist nie gesperrt und sieht diesen Zweig nie; er sät,
@@ -670,9 +747,13 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
         await ladeInDichte(page, pfad, dichte);
         await checkGesperrtReady(page, rolle);
         const gesperrt = zuordnungTargetsGesperrt(page, namen, rolle);
-        const ziele: { name: string; ziel: Locator }[] = [];
+        // Je Reiter gemessen (LLH-2542); checkGesperrtReady endet auf „Angaben“.
+        const zeige = reiterWechsler(page, 'Angaben');
+        const ziele: { name: string; ziel: Locator; reiter: EinheitReiter }[] = [];
         if (rolle === 'fuehrungspersonal') {
-          for (const { name, huelle } of kopfFelder(page)) ziele.push({ name, ziel: huelle });
+          for (const { name, huelle } of kopfFelder(page)) {
+            ziele.push({ name, ziel: huelle, reiter: 'Angaben' });
+          }
           for (const knopf of ['Einheit auflösen', 'Einheit stornieren']) {
             ziele.push({
               name: knopf,
@@ -680,17 +761,19 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
                 name: knopf,
                 exact: true,
               }),
+              reiter: 'Angaben',
             });
           }
         }
-        for (const { name, ziel } of gesperrt.ziele) ziele.push({ name, ziel });
+        for (const { name, ziel, reiter } of gesperrt.ziele) ziele.push({ name, ziel, reiter });
         // Beobachter: nur der Funkrufname. Führungspersonal: 12 Angaben, „Einheit auflösen“,
         // „Einheit stornieren“ (LLH-1881) und sieben Zuordnungsziele (Material: „Ausgeben“ und ⋮,
         // LLH-1924); „Person zuordnen …“ zählt als gesperrtes Ziel extra.
         expect(ziele).toHaveLength(rolle === 'beobachter' ? 1 : 21);
 
         let kleinsteZeile = Infinity;
-        for (const { name, zeile } of gesperrt.zeilen) {
+        for (const { name, zeile, reiter } of gesperrt.zeilen) {
+          await zeige(reiter);
           kleinsteZeile = Math.min(
             kleinsteZeile,
             await haeltStufe(zeile, soll, `${name} (${dichte})`),
@@ -698,14 +781,16 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
         }
         je.set(`${dichte} Zeile`, kleinsteZeile);
         let minimum = Infinity;
-        for (const { name, ziel } of ziele) {
+        for (const { name, ziel, reiter } of ziele) {
+          await zeige(reiter);
           const hoehe = await haeltStufe(ziel, soll, `${name} (${dichte})`);
           const breite = (await ziel.boundingBox())!.width;
           expect(breite, `${name} (${dichte}): Breite`).toBeGreaterThanOrEqual(soll - SUBPIXEL);
           minimum = Math.min(minimum, hoehe, breite);
           if (name === 'Funkrufname (Link)') je.set(`${dichte} Funkrufname`, hoehe);
         }
-        for (const { name, ziel, feld } of gesperrt.gesperrt) {
+        for (const { name, ziel, feld, reiter } of gesperrt.gesperrt) {
+          await zeige(reiter);
           // Gesperrt statt versteckt: ein gesperrtes Ziel ist ein sichtbares Ziel.
           await expect(feld, `Vorbedingung: ${name}`).toBeDisabled();
           minimum = Math.min(minimum, await haeltStufe(ziel, soll, `${name} (${dichte})`));
@@ -714,6 +799,7 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
         let kleinsterAbstand = Infinity;
         if (dichte !== 'kompakt') {
           const boden = dichte === 'handschuh' ? 16 : 8;
+          await zeige('Besatzung');
           for (const [links, rechts] of gesperrt.reihen) {
             const a = (await links.boundingBox())!;
             const b = (await rechts.boundingBox())!;
@@ -723,7 +809,8 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
               .soft(abstand, `Aktionsabstand ${dichte}: ${links} → ${rechts}`)
               .toBeGreaterThanOrEqual(boden - SUBPIXEL);
           }
-          for (const { name, aktion, auswahl } of gesperrt.stapel) {
+          for (const { name, aktion, auswahl, reiter } of gesperrt.stapel) {
+            await zeige(reiter);
             const knopf = (await aktion.boundingBox())!;
             const feld = (await auswahl.boundingBox())!;
             const abstand = feld.y - (knopf.y + knopf.height);
@@ -1860,29 +1947,18 @@ const BAUM_ZIEL_BREITE = { kompakt: 24, komfortabel: 48, handschuh: 72 } as cons
 
 /** Eine Baumtabelle je Route: Pfad, Name des Bereichs, Mindestzahl der Knöpfe, Einzugsvergleich. */
 const BAUMTABELLEN = [
-  // 1. Zug über der 1. Gruppe; Abschnitt und Fahrzeug stehen in der Gliederung als Spalten.
-  { modul: 'einheiten', bereich: 'Gliederung', knoepfe: 1, vergleich: 'inhalt' },
   // Die Seite „Kräfte“ ist seit LLH-2540 eine Tafel ohne Baumtabelle; ihr Baum steht nur auf Papier.
+  // Die Gliederung der Einheiten ging mit LLH-2542 in der Tafel auf.
   // Abschnitt Nord und 1. Zug.
   { modul: 'fernmeldewesen', bereich: 'Funkplan', knoepfe: 2, vergleich: 'text' },
 ] as const;
 
-test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px in Einheiten und Funkplan', async ({
-  page,
-}) => {
+test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px im Funkplan', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize(FUEKW);
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Gate3 ${Date.now()} Baum`);
-  const { einheit } = await funkplanSaeen(page, einsatzId);
-  // Eine Untereinheit: die Gliederung der Einheiten kennt nur Einheiten als Ebenen.
-  await anlegen(
-    page,
-    einsatzId,
-    'units',
-    { name: '1. Gruppe', ueber_einheit_id: einheit },
-    'Untereinheit',
-  );
+  await funkplanSaeen(page, einsatzId);
 
   const gemessen: string[] = [];
   for (const { modul, bereich, knoepfe, vergleich } of BAUMTABELLEN) {
@@ -5838,7 +5914,8 @@ async function measurePersonalKopf(page: Page, dichte: keyof typeof ZIELABSTAND,
   await expect(main.getByText('Messkraft Kopf B', { exact: true })).toBeVisible();
   const kopf = main.locator('.ant-table-thead').first();
   const sortierbar = kopf.locator('th.ant-table-column-has-sorters');
-  // Name, Funktion, Position, Status, Einsatzdauer stehen am Fükw ohne Spaltenschalter.
+  // Name, Qualifikation, Einsatzfunktion, Fahrzeug, Status, Im Einsatz stehen am Fükw ohne
+  // Spaltenschalter (LLH-2543).
   const anzahl = await mindestensKnoten(sortierbar, 4, `sortierbare Spaltenköpfe (${dichte})`);
 
   const { ziele, luecken } = await kopfZielLuecken(kopf);
@@ -5877,15 +5954,21 @@ test('Personal (LLH-1273): Kopfaktionen halten den Zielabstand, sortierbare Spal
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, `/einsaetze/${einsatzId}/personal`, dichte);
     const disponieren = main.getByRole('button', { name: 'Personal disponieren', exact: true });
-    const adhoc = main.getByRole('button', { name: 'Ad-hoc-Person', exact: true });
+    // In der Ansicht „Personen“ ist „Ad-hoc-Person“ ein Nebenweg (LLH-2543): ab Stufe 48 steht er
+    // hinter „Weitere“, dann ist dessen Auslöser das Nachbarziel.
+    const nachbar =
+      dichte === 'kompakt'
+        ? main.getByRole('button', { name: 'Ad-hoc-Person', exact: true })
+        : main.getByRole('button', { name: 'Weitere Aktionen zu den Personen' });
+    const nachbarName = dichte === 'kompakt' ? 'Ad-hoc-Person' : 'Weitere';
     await haeltStufe(disponieren, soll, `Personal disponieren (${dichte})`);
-    await haeltStufe(adhoc, soll, `Ad-hoc-Person (${dichte})`);
+    await haeltStufe(nachbar, soll, `${nachbarName} (${dichte})`);
     const a = (await disponieren.boundingBox())!;
-    const b = (await adhoc.boundingBox())!;
+    const b = (await nachbar.boundingBox())!;
     const abstand = Math.max(b.x - a.x - a.width, b.y - a.y - a.height);
     const sollAbstand = ZIELABSTAND[dichte];
     if (sollAbstand != null) {
-      expect(abstand, `Personal disponieren → Ad-hoc-Person (${dichte})`).toBeGreaterThanOrEqual(
+      expect(abstand, `Personal disponieren → ${nachbarName} (${dichte})`).toBeGreaterThanOrEqual(
         sollAbstand - SUBPIXEL,
       );
     }
@@ -5906,6 +5989,14 @@ test('Personal (LLH-1273): ein Tipp in die Polsterung sortiert nicht, auch nicht
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Gate3 ${Date.now()} Personal Polster`);
   await seedPersonal(page, einsatzId);
+  // Alle Spalten eingeblendet: die Ansicht „Personen“ (LLH-2543) blendet vorab aus und lässt
+  // Qualifikation und Einsatzfunktion am schmalen Schirm weichen, dann liefe nichts über.
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'lfh:spalten:kraefte-personen',
+      JSON.stringify({ aus: [], an: ['qualifikation', 'funktion'] }),
+    ),
+  );
   await ladeInDichte(page, `/einsaetze/${einsatzId}/personal`, 'handschuh');
   const main = page.getByRole('main');
   await expect(main.getByText('Messkraft Kopf B', { exact: true })).toBeVisible();

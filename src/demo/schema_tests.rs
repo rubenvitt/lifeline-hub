@@ -75,22 +75,26 @@ struct StammdatenFk {
 }
 
 /// Stammdatentabellen, die eine Demo-Marke tragen können (`demo::DemoStammdatenArt`).
-const MARKIERBAR: [&str; 5] = [
+const MARKIERBAR: [&str; 7] = [
     "fahrzeug",
     "personal",
     "material",
     "einheit_vorlage",
     "schichtmodell",
+    "qualifikation",
+    "fahrzeug_status",
 ];
 
 /// Begründete Kaskaden auf eine markierbare Tabelle, `(tabelle, spalte, ziel)`: die Kindzeilen
 /// einer Einheiten-Vorlage (LLH-1042, Spec `demo-daten`, „Demo-Vorlagen vor den Fahrzeugen
 /// entfernen“) gehören ihr allein und fallen mit ihr. Jeder andere Verweis auf eine Vorlage, auch
-/// der der Untereinheit, hält fest.
-const ERLAUBTE_KASKADEN: [(&str, &str, &str); 3] = [
+/// der der Untereinheit, hält fest. Die Kennung einer Qualifikation über Instanzen
+/// (`stammdaten_kennung`, LLH-1493) gehört ihr ebenso allein (LLH-2533).
+const ERLAUBTE_KASKADEN: [(&str, &str, &str); 4] = [
     ("einheit_vorlage_fahrzeug", "vorlage_id", "einheit_vorlage"),
     ("einheit_vorlage_personal", "vorlage_id", "einheit_vorlage"),
     ("einheit_vorlage_material", "vorlage_id", "einheit_vorlage"),
+    ("stammdaten_kennung", "qualifikation_id", "qualifikation"),
 ];
 
 /// Alle Fremdschlüssel aller Tabellen, die auf eine markierbare Stammdatentabelle zeigen.
@@ -101,7 +105,7 @@ async fn eingehende_stammdaten_fks(pool: &SqlitePool) -> Vec<StammdatenFk> {
          FROM sqlite_master m, pragma_foreign_key_list(m.name) f \
          WHERE m.type = 'table' \
            AND lower(f.\"table\") IN ('fahrzeug', 'personal', 'material', 'einheit_vorlage', \
-                                      'schichtmodell') \
+                                      'schichtmodell', 'qualifikation', 'fahrzeug_status') \
          ORDER BY ziel, m.name, f.\"from\"",
     )
     .fetch_all(pool)

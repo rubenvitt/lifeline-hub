@@ -25,7 +25,7 @@
  *     direkte Import.
  *   • Ein mehrzeiliges Template-Literal mit Kommentarzeichen darin (siehe {@link stringEnde}).
  *   • Eine FUNKTION, die eine `StatusDarstellung` baut (`MaterialPage`, `FahrzeugePage`,
- *     `PersonalPage`): das ist die DB-Achse `status_farbe`, die `statusFarben.ts` ausdrücklich
+ *     `PersonenAnsicht`): das ist die DB-Achse `status_farbe`, die `statusFarben.ts` ausdrücklich
  *     außerhalb des Vertrags führt.
  *   • Jede Indirektion über eine Bindung (`const AKTIV = 'aktiv'`, `const f = rollenFarbe(…)`):
  *     der Scanner sieht Zeichen, keine Auswertung.

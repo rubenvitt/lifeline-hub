@@ -415,6 +415,10 @@ export type MaterialStatusRuecknahmeBeleg = S['MaterialStatusRuecknahmeBeleg'];
 export type PersonalPatchAntwort = S['PersonalPatchAntwort'];
 /** Antwort des PATCH eines Postens: der Posten, dazu der Beleg bei einem echten Statuswechsel. */
 export type MaterialPatchAntwort = S['MaterialPatchAntwort'];
+export type MaterialMovement = S['MaterialMovement'];
+export type MaterialMovementEntry = S['MaterialMovementEntry'];
+export type MaterialMovementKind = S['MaterialMovementKind'];
+export type MaterialMovementResult = S['MaterialMovementResult'];
 /** Antwort des Handstatus-PUT: die Einheit, dazu der Beleg bei einem echten Wechsel. */
 export type EinheitStatusAntwort = S['EinheitStatusAntwort'];
 export type EntlassungRuecknahmeAntwort = S['EntlassungRuecknahmeAntwort'];

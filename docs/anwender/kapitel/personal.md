@@ -2,16 +2,17 @@
 titel: Personal
 gruppen: [fuehrung]
 reihenfolge: 220
-quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/pages/PersonalPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/EinsatzkraftPage.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabe.tsx, frontend/src/kraefte/PositionAngabe.tsx, frontend/src/kraefte/einteilungKern.ts, frontend/src/kraefte/useEinteilungSchreiben.ts, frontend/src/kraefte/EinsatzfunktionZelle.tsx, frontend/src/kraefte/einsatzfunktionKern.ts, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/kraefte/PersonalDisponierenModal.tsx, frontend/src/kraefte/SammelGruende.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/AdhocPersonModal.tsx, frontend/src/kraefte/statusAchse.ts, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_personal.rs, src/routes/zeitachse.rs, src/routes/einsatz_einheit.rs, src/personal/repo.rs, src/personal/disposition_repo.rs, src/personal/ruecknahme.rs, frontend/src/kraefte/ruecknahmeSatz.ts, src/kraefte_disposition.rs, src/entlassung.rs, src/auth/bootstrap.rs, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/BemerkungZelle.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs]
+quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/kraefte/personen/PersonenAnsicht.tsx, frontend/src/kraefte/tafel/Fragezeile.tsx, frontend/src/kraefte/tafel/fragen.ts, frontend/src/kraefte/tafel/useFrageAdresse.ts, frontend/src/kraefte/personen/personenGruppen.ts, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/EinsatzkraftPage.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabe.tsx, frontend/src/kraefte/PositionAngabe.tsx, frontend/src/kraefte/einteilungKern.ts, frontend/src/kraefte/useEinteilungSchreiben.ts, frontend/src/kraefte/EinsatzfunktionZelle.tsx, frontend/src/kraefte/einsatzfunktionKern.ts, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/kraefte/PersonalDisponierenModal.tsx, frontend/src/kraefte/SammelGruende.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/AdhocPersonModal.tsx, frontend/src/kraefte/statusAchse.ts, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_personal.rs, src/routes/zeitachse.rs, src/routes/einsatz_einheit.rs, src/personal/repo.rs, src/personal/disposition_repo.rs, src/personal/ruecknahme.rs, frontend/src/kraefte/ruecknahmeSatz.ts, src/kraefte_disposition.rs, src/entlassung.rs, src/auth/bootstrap.rs, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/BemerkungZelle.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs]
 ---
 
 ## Überblick
 
 Das Modul **Personal** führt alle Einsatzkräfte, die im Einsatz disponiert sind: Personen aus dem
-Personalstamm der Organisation und Ad-hoc-Kräfte, die nur in diesem Einsatz vorkommen. Die Liste
-ist nach Einheit gruppiert und zeigt je Person Einsatzfunktion und Qualifikation, Einheit,
-Fahrzeug, Stärke-Position, Status und Einsatzdauer. Jede Person hat eine eigene Ansicht mit allen
-Angaben, ihrer Zeitachse und dem Weg aus dem Einsatz.
+Personalstamm der Organisation und Ad-hoc-Kräfte, die nur in diesem Einsatz vorkommen. Ihre Liste
+ist die Ansicht „Personen“ der Seite „Kräfteübersicht“. Sie ist nach Einheit gruppiert und zeigt
+je Person Qualifikation, Einsatzfunktion, Fahrzeug, Status und wie lange sie im Einsatz steht.
+Jede Person hat eine eigene Ansicht mit allen Angaben, ihrer Zeitachse und dem Weg aus dem
+Einsatz.
 
 Die Führung liest hier, wer wo eingeteilt ist, wer verfügbar oder gebunden ist und wer wie lange
 im Einsatz steht. Disponieren, einteilen, Status setzen und entlassen dürfen Einsatzverwaltung und
@@ -21,26 +22,42 @@ Führungspersonal.
 
 ### Die Personalliste lesen
 
-1. Unter „Kräfte & Mittel“ „Personal“ öffnen. Im Kopf der Seite steht neben dem Titel die Stärke
-   mit der Verteilung der Fahrzeuge, daneben der Sprung in die „Kräfteübersicht“.
+1. Unter „Kräfte & Mittel“ „Kräfteübersicht“ öffnen und im Kopf „Personen“ wählen; „Tafel“ und
+   „Verlauf“ führen zurück. Im Kopf steht neben dem Titel die Stärke mit der Verteilung der
+   Fahrzeuge. Ein alter Link oder Lesezeichen auf „Personal“ führt ebenfalls hierher.
 2. Die Liste ist nach Einheit gruppiert. Zuerst steht „nicht eingeteilt“, danach die Einheiten in
    der Folge des Kräftebaums; eine unterstellte Einheit trägt ihren Pfad, etwa „Zug 1 › Staffel A“.
-   Über der Tabelle steht je Gruppe die Zahl der Personen, etwa „1 nicht eingeteilt · 4
-   Rettungsstaffel“; auf dem Handy trägt jede Gruppe einen Kopf über ihren Karten. In „Name,
-   Funktion“ suchen, oder im Kopf der Spalten „Position“, „Status“, „Träger“ und „Abschnitt“
-   filtern: das Trichterzeichen öffnet die Werte zum Ankreuzen, „OK“ übernimmt sie. Ein Klick auf
-   einen Spaltenkopf sortiert innerhalb der Einheiten nach dieser Spalte, ein zweiter kehrt die
-   Folge um. Ist die Liste eingeschränkt, steht darüber „Gefiltert“ mit der Zahl der Treffer und je
-   Wert ein Knopf, etwa „Position: Mannschaft“, der genau diesen Filter entfernt; „Filter
-   zurücksetzen“ leert Suche und Filter. Auf dem Handy stehen Filter und „Sortieren“ als
-   Auswahlfelder über der Liste; „Ad-hoc-Person“ steht dort im Menü „Weitere Aktionen zum
-   Personal“.
+   Unter „Gruppieren“ stattdessen „Abschnitt“ (zuerst „ohne Abschnitt“, dann die Abschnitte in
+   ihrer Folge) oder „keine“ wählen. Über der Tabelle steht je Gruppe die Zahl der Personen, etwa
+   „1 nicht eingeteilt · 4 Rettungsstaffel“; auf dem Handy trägt jede Gruppe einen Kopf über ihren
+   Karten. In „Name, Qualifikation, Einheit“ suchen, oder im Kopf der Spalten „Qualifikation“,
+   „Status“, „Position“, „Träger“ und „Abschnitt“ filtern: das Trichterzeichen öffnet die Werte
+   zum Ankreuzen, „OK“ übernimmt sie. Ein Klick auf einen Spaltenkopf sortiert innerhalb der
+   Gruppen nach dieser Spalte, ein zweiter kehrt die Folge um. Ist die Liste eingeschränkt, steht
+   darüber „Gefiltert“ mit der Zahl der Treffer und je Wert ein Knopf, etwa „Position:
+   Mannschaft“, der genau diesen Filter entfernt; „Filter zurücksetzen“ leert Suche und Filter.
+   Auf dem Handy stehen Filter und „Sortieren“ als Auswahlfelder über der Liste; „Ad-hoc-Person“
+   steht dort im Menü „Weitere Aktionen zu den Personen“.
 
    ![Personalliste mit der Gruppenzeile „1 nicht eingeteilt · 2 Sanitätszug Musterstadt · 4 Sanitätszug Musterstadt › Rettungsstaffel …“; je Person Name, Funktion, Einheit, Fahrzeug, Position als Kürzel, Status und Einsatzdauer, zuerst die nicht eingeteilte Ad-hoc-Kraft Tim Neu](../bilder/personal/personal.png)
 
-3. Unter „Spalten“ die ausgeblendeten Spalten „Träger“, „Ruhe“ und „Bemerkung“ einblenden; unter
-   1600 px Fensterbreite auch „Abschnitt“. Gefiltert wird nur nach Spalten, die in der Liste
-   stehen. Der Abschnitt ist der der Einheit, sonst der ihrer nächsten Über-Einheit mit Abschnitt.
+3. Über der Liste stehen dieselben sechs Fragen wie auf der Tafel, je mit Zahl, etwa „Wer ist
+   frei“ oder „Ohne Rückmeldung“ (Kapitel [Kräfte](meldebild.md)). Eine Frage anklicken: die Liste
+   zeigt nur noch die Personen, die sie trifft, und darüber steht „Gefiltert“ mit der Zahl und der
+   Frage. Fragen nach Einheiten („Wer ist frei“, „Ohne Rückmeldung“, „Ablösung fällig“) treffen
+   alle Personen dieser Einheiten, „Wer ist frei“ dazu die einsatzbereiten Personen ohne Einheit;
+   „Ausfall“ trifft nur ausgefallene Personen, „Erwartet“ niemanden, weil die erwarteten Kräfte
+   noch nicht disponiert sind. Dieselbe Frage noch einmal oder „Filter zurücksetzen“ hebt die Wahl
+   auf. Die Frage steht in der Adresse und bleibt beim Wechsel zu „Tafel“ oder „Verlauf“ gewählt.
+4. Unter „Spalten“ die ausgeblendeten Spalten „Einheit“, „Abschnitt“, „Position“, „Träger“,
+   „Ruhe“ und „Bemerkung“ einblenden; Einheit und Position sind dann in der Zeile änderbar wie
+   bisher. Auf schmaleren Bildschirmen stehen „Einsatzfunktion“ und „Qualifikation“ ebenfalls
+   unter „Spalten“. Gefiltert wird nur nach Spalten, die in der Liste stehen. Der Abschnitt ist
+   der der Einheit, sonst der ihrer nächsten Über-Einheit mit Abschnitt.
+5. „Drucken / als PDF“ unter „Weitere Aktionen zu den Personen“ druckt die Liste, wie sie steht,
+   mit Druckkopf (Einsatz, Stand, Umfang); bei gewählter Frage nennt der Umfang sie, etwa „2 von
+   12 Kräften · Wer ist frei“.
+6. Ohne Freigabe des Moduls Personal steht statt der Liste „Modul Personal gesperrt“.
 
 ### Personal aus dem Stamm disponieren
 
@@ -108,12 +125,12 @@ stehen und wandert erst in die neue Gruppe, wenn beide die Liste verlassen haben
 
 Für Einsatzverwaltung und Führungspersonal, wenn eine Person im Einsatz eine Aufgabe übernimmt:
 
-1. In der Spalte „Funktion“ der Person den Stift neben ihrer Qualifikation wählen (ohne
-   Qualifikation „Funktion eintragen“), bei einer schon vergebenen Einsatzfunktion auf ihren
-   Text klicken. Die Eingabe öffnet an der Zelle. In der Ansicht der Person steht die Angabe unter
+1. In der Spalte „Einsatzfunktion“ der Person den Stift wählen, bei einer schon vergebenen
+   Einsatzfunktion auf ihren Text klicken. Die Eingabe öffnet an der Zelle. In der Ansicht der Person steht die Angabe unter
    „Einsatzfunktion“.
 2. Eine Funktion aus den Vorschlägen wählen oder einen eigenen Text eingeben, etwa „Sprechfunker“.
-3. „Speichern“ wählen oder Enter drücken. Die Einsatzfunktion steht über der Qualifikation.
+3. „Speichern“ wählen oder Enter drücken. Die Einsatzfunktion steht in ihrer Spalte, die
+   Qualifikation daneben in der eigenen.
 4. Zum Entfernen das Feld leeren und speichern.
 
 ### Status und Bemerkung ändern
@@ -143,7 +160,7 @@ Für Einsatzverwaltung und Führungspersonal:
 3. Unter „Einteilung“ stehen alle Angaben des Einsatzes, dazu die Unfallhilfsstelle; ändern wie in
    der Liste. Führt die Person ihre Einheit, steht neben der Einheit die Marke „Einheitsführer“.
    „Kräfteübersicht“ und „Einheit“ springen in diese Module.
-4. Über „Personal“ in der Brotkrume zurück zur Liste; die Zeile der Person ist dort hervorgehoben.
+4. Über „Personen“ in der Brotkrume zurück zur Liste; die Zeile der Person ist dort hervorgehoben.
 
 ### Angaben einer Ad-hoc-Person berichtigen
 

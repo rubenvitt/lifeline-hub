@@ -197,9 +197,11 @@ test('LLH-1252: BR-Tablet zeigt das Material seines Raums nur lesend', async ({
     await expect(sektion).toContainText('10');
     await expect(sektion.getByText('Trage', { exact: true })).toHaveCount(0);
     await expect(sektion.getByText('Stromerzeuger', { exact: true })).toHaveCount(0);
-    // Nur lesen: kein Zuordnen, Lösen, Ausgeben, Erfassen und keine Statuswahl.
+    // Kein Zuordnen, Lösen, Ausgeben, Erfassen und keine Statuswahl; die eine Handlung je Zeile
+    // ist „Weitergeben“ an eine Einheit im Raum (LLH-2537).
     await expect(sektion.getByRole('combobox')).toHaveCount(0);
-    await expect(sektion.getByRole('button')).toHaveCount(0);
+    await expect(sektion.getByRole('button')).toHaveCount(1);
+    await expect(sektion.getByRole('button', { name: 'Rettungsdecke weitergeben' })).toBeVisible();
 
     // Ordnet die Führung einen Posten zu, steht er live am Tablet.
     const strom = (await (await page.request.get(`/api/incidents/${e}/material`)).json()) as {
@@ -309,10 +311,6 @@ test('LLH-1075: Eintreffen am Tablet, Übernahme durch die Führung', async ({ p
     .filter({ hasText: 'Florian Nachbar 3' });
   await expect(zelle.getByText('nicht übernommen')).toBeVisible();
 
-  await page.goto(`/einsaetze/${e}/einheiten`);
-  const zeile = page.getByRole('row').filter({ hasText: 'Florian Nachbar 3' });
-  await expect(zeile.getByText('nicht übernommen')).toBeVisible();
-
   await page.goto(`/einsaetze/${e}/einheiten/${neu!.id}`);
   const paneel = page.getByRole('region', { name: 'Übernahme' });
   await paneel.getByRole('button', { name: 'Übernehmen' }).click();
@@ -323,10 +321,12 @@ test('LLH-1075: Eintreffen am Tablet, Übernahme durch die Führung', async ({ p
   await expect(paneel).toHaveCount(0);
   await expect(page.getByText('nicht übernommen')).toHaveCount(0);
 
-  await page.goto(`/einsaetze/${e}/einheiten`);
-  await expect(page.getByRole('row').filter({ hasText: 'Florian Nachbar 3' })).toContainText(
-    'EA Nord',
-  );
+  // Die Gliederung ist seit LLH-2542 die Tafel: die Karte steht jetzt unter „EA Nord“.
+  await page.goto(`/einsaetze/${e}/kraefteuebersicht`);
+  const nord = page.locator('[data-lfh="tafel-spalte"]').filter({ hasText: 'EA Nord' });
+  await expect(
+    nord.locator('[data-lfh="tafel-karte"]').filter({ hasText: 'Florian Nachbar 3' }),
+  ).toBeVisible();
   await expect(page.getByText('nicht übernommen')).toHaveCount(0);
 });
 

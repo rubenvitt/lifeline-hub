@@ -134,7 +134,8 @@ Tablet-Breite. Am Handy und in den Dichten „Komfortabel“ und „Handschuh“
    die Person steht gleich in der Liste. Enter auf dem leeren Feld sagt „Noch nichts
    eingegeben“. Escape leert das Feld, ohne zu speichern.
 4. Wird es mehr als eine Zeile, öffnet „Maske“ neben „Erfassen“ die Maske „Betroffene erfassen“
-   mit dem, was schon erkannt ist (Name, Geschlecht, Alter, Sichtung, Anlass, Koordinate).
+   mit dem, was schon erkannt ist (Name, Geschlecht, Alter, Sichtung, Anlass, Koordinate), mit
+   „>verm“ die Maske „Vermisst melden“.
 
 Die Kürzel stehen, solange das leere Feld den Fokus hat, als Tafel unter der Zeile: „Nachname, Vorname“; „m“, „w“ oder „d“ mit dem Alter (geschätzt als „~50“
 oder „ca 50“); die Sichtung als Farbe „rot“, „gelb“, „grün“, „blau“ (SK I bis SK IV) oder als
@@ -149,6 +150,15 @@ Für einen leichten Fall kommen Maßnahmen mit „+“ dazu, etwa „+kuehl“, 
 (Betreuung / Gespräch), „+waerme“ oder „+o2“, und „>entl“ für „versorgt und entlassen“. So legt
 „!hitze +kuehl >entl“ die Person wie der Dialog „Versorgt und entlassen“ an. Zu „>entl“ gehört ein
 Anlass.
+
+„>verm“ (auch „>vermisst“) meldet die Person als vermisst, wie „Vermisst melden“: „Kowalski, Anna
+w 34 >verm“ legt sie mit dem Status „vermisst“ an, mit demselben Alarm „Vermisstenmeldung“. Dazu
+passen Name, Geschlecht, Alter und „#Breite/Länge“ für den letzten bekannten Ort. Eine Sichtung,
+ein Anlass, Maßnahmen, „>entl“ und „@“ gehören zu einer angetroffenen Person; mit „>verm“ nennt
+die Zeile sie unter „Nicht erfasst: …“ („„sk3“ geht nicht mit vermisst“) und legt nichts an.
+„>verm“ allein reicht nicht: Wie in der Maske braucht die Meldung mindestens eine Angabe zur
+Person. „vermisst seit“ gilt ab der Meldung, „Melder / Kontakt“ steht danach in den
+Personendaten. Mit „>verm“ öffnet „Maske“ die Maske „Vermisst melden“.
 
 ### In der Liste nachsichten und Lücken schließen
 
@@ -382,7 +392,8 @@ Breite und Länge wie „52.2691/9.1342“ eingeben (ein Komma als Dezimalzeiche
 
 1. „Vermisst melden“ wählen. Oben stehen „Name“, „Vorname“, „Geschlecht“ und „Fundort“, unter
    „Weitere Angaben“ das geschätzte Alter, „vermisst seit“ und „Melder / Kontakt“; ohne Angabe
-   gilt „vermisst seit“ ab der Meldung.
+   gilt „vermisst seit“ ab der Meldung. Schneller geht es mit der Kurzeingabe und „>verm“, etwa
+   „Kowalski, Anna w 34 >verm“ (siehe „Eine Person mit der Kurzeingabe erfassen“).
 2. „Erfassen“ wählen. Die Person steht mit dem Status „vermisst“ in der Liste. Eine Meldung ganz
    ohne Angabe zur Person wird nicht angelegt: der Dialog nennt am Namen „Mindestens eine Angabe
    zur vermissten Person“.
@@ -390,7 +401,8 @@ Breite und Länge wie „52.2691/9.1342“ eingeben (ein Komma als Dezimalzeiche
    wählen und in der Spalte „Abgleich vorschlagen“ die gefundene Person wählen.
 4. Wer das Recht „Personendaten-Protokolle und Exporte“ hat (mitgeliefert: die Einsatzverwaltung),
    öffnet die vermisste Person und entscheidet unter „Vermisstenabgleich“ mit „Bestätigen“ oder
-   „Verwerfen“.
+   „Verwerfen“. Dort steht die Registriernummer der gefundenen Person; ein Tipp darauf öffnet sie.
+   Bei der gefundenen Person steht umgekehrt die Nummer der vermissten.
 
 Nach dem Bestätigen steht die Vermisstmeldung auf dem Status „abgemeldet“, und das
 Einsatztagebuch vermerkt „Vermisstmeldung R-… aufgeklärt — identisch mit R-…“.
@@ -412,6 +424,18 @@ Mit dem Recht „Personendaten-Protokolle und Exporte“ (mitgeliefert: die Eins
 
 ## Hintergrund
 
+### Registriernummer
+
+Die Registriernummer zählt je Einsatz ab R-001, in der Reihenfolge der Erfassung, gleich auf
+welchem Weg die Person hinzukommt: Maske, Kurzeingabe, „Vermisst melden“, Registrierung in einer
+Betreuungsstelle oder Helfer-App. Eine stornierte Person behält ihre Nummer, sie wird nicht neu
+vergeben; darum kann die Liste Lücken zeigen. Quittung, Liste, die Seite der Person, der
+Vermisstenabgleich, das Einsatztagebuch und die Alarme nennen dieselbe Nummer.
+
+Die PAT-Nummer ist die Nummer der Patientenanhängetasche und kommt von außen. Die Zahl in der
+Adresse einer Person (`…/personen/…`) ist eine interne Kennung, die über alle Einsätze zählt, und
+keine Registriernummer. Tiere (T-…) und Schäden (S-…) zählen je Einsatz für sich.
+
 ### Status und Sichtung
 
 Status und Sichtung sind zwei getrennte Angaben. Der Status sagt, wo die Person im Einsatz steht:
@@ -422,8 +446,8 @@ Status und Sichtung sind zwei getrennte Angaben. Der Status sagt, wo die Person 
 - **verstorben** und **abgemeldet**.
 
 Den Status ändert das Aktionsmenü der Seite mit „Auf „…“ setzen“; „verstorben“ fragt vorher nach.
-Eine Sichtung „tot“ ändert den Status nicht. Die Seite der Person weist dann auf den Widerspruch
-hin und bietet „Auf „verstorben“ setzen“ an. Vermisste und abgemeldete Personen lassen sich nicht
+Eine Sichtung „tot“ und ein „Verbleib des Leichnams“ ändern den Status nicht. Die Seite der Person
+weist dann auf den Widerspruch hin und bietet „Auf „verstorben“ setzen“ an. Vermisste und abgemeldete Personen lassen sich nicht
 sichten.
 
 Den Status „abgemeldet“ setzt nur „Auf „abgemeldet“ setzen“ oder ein bestätigter
@@ -593,14 +617,10 @@ ohne Fahrzeug.
 
 Wer mit „@…“ oder über „Patient aufnehmen“ einer Unfallhilfsstelle zugeordnet wird, steht dort im
 Wartebereich ([Unfallhilfsstellen](unfallhilfsstellen.md)). Ein Verbleib „Transport“,
-„Notunterkunft“ oder „Entlassung vor Ort“ beendet den Aufenthalt in der Unfallhilfsstelle, ebenso
-der Status „verstorben“ oder „abgemeldet“ und das Stornieren. Ein nachgereichter Verbleib, der
-älter ist als die letzte Aufnahme in eine Unfallhilfsstelle oder der letzte Wechsel dort, beendet
-den Aufenthalt nicht.
-
-„Verbleib des Leichnams“ beendet den Aufenthalt ebenfalls nicht und ändert den Status nicht: Die
-Person ist damit abgeschlossen und fehlt in der Liste, belegt in der Unfallhilfsstelle aber weiter
-ihren Platz, bis sie auf „verstorben“ gesetzt oder ausgetragen wird.
+„Notunterkunft“, „Entlassung vor Ort“ oder „Verbleib des Leichnams“ beendet den Aufenthalt in der
+Unfallhilfsstelle, ebenso der Status „verstorben“ oder „abgemeldet“ und das Stornieren. Ein
+nachgereichter Verbleib, der älter ist als die letzte Aufnahme in eine Unfallhilfsstelle oder der
+letzte Wechsel dort, beendet den Aufenthalt nicht. „Verbleib des Leichnams“ ändert den Status nicht.
 
 Eine Person mit Verbleib „Notunterkunft“ in einer Betreuungsstelle zählt dort unter „davon
 namentlich“ ([Betreuung](betreuung.md)). Zur Wahl unter „Bezug hinzufügen“ stehen nur freie

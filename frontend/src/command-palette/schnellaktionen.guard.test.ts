@@ -147,6 +147,8 @@ const SEITE_MODUL: ReadonlyMap<string, string> = new Map([
   ['kommunikationsplan', 'fernmeldewesen'],
   // Unterseite einer Betreuungsstelle; liest seit LLH-1826 ihre Ansicht aus `?ansicht=`.
   ['unterkunftplanen', 'betreuung'],
+  // Weiche der Kräfteübersicht (LLH-2543): liest `?ansicht=` für Tafel oder Personen.
+  ['kraefteseite', 'kraefteuebersicht'],
 ]);
 
 /**

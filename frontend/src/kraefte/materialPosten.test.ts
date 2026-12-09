@@ -4,6 +4,8 @@ import { materialStatus } from '../theme/statusFarben';
 import {
   hoechsteTeilmenge,
   isAufgebraucht,
+  istKnapp,
+  restVon,
   materialDarstellung,
   materialStatusOptionen,
   mengeText,
@@ -45,6 +47,28 @@ describe('isAufgebraucht (LLH-1224 D4)', () => {
     expect(isAufgebraucht(geraet)).toBe(false);
     // Auch nicht, wenn die Zeile widersprüchlich wäre: die Art entscheidet.
     expect(isAufgebraucht({ art: 'geraet', menge: 1, ausgegeben: 1 })).toBe(false);
+  });
+});
+
+describe('istKnapp und restVon (LLH-2298, „knapp“)', () => {
+  it('ist knapp ab 20 % Rest und darunter, aber nicht aufgebraucht', () => {
+    expect(istKnapp(decke(39))).toBe(false); // 11 von 50
+    expect(istKnapp(decke(40))).toBe(true); // 10 von 50 = 20 %
+    expect(istKnapp(decke(49))).toBe(true);
+    expect(istKnapp(decke(50))).toBe(false); // aufgebraucht
+    expect(istKnapp(decke(0, 3))).toBe(false); // 3 von 3
+    expect(istKnapp(decke(3, 4))).toBe(false); // 1 von 4 = 25 %
+    expect(istKnapp(decke(4, 5))).toBe(true); // 1 von 5 = 20 %
+  });
+
+  it('ein Gerät ist nie knapp und hat keinen Rest', () => {
+    expect(istKnapp(geraet)).toBe(false);
+    expect(restVon(geraet)).toBe(0);
+  });
+
+  it('rechnet den Rest nie unter null', () => {
+    expect(restVon(decke(12))).toBe(38);
+    expect(restVon(decke(60))).toBe(0);
   });
 });
 

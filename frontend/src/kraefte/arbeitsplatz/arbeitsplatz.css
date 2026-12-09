@@ -1,0 +1,133 @@
+/* Arbeitsplatz der Einheit (LLH-2542, Entwurf LLH-2294 „B Arbeitsplatz“).
+
+   Drei Spalten ab 1400 px: Gliederung | Einheit | Personen. Darunter zwei (Gliederung links, Einheit
+   und Personen untereinander), unter 992 px eine: zuerst die Einheit, dann die Personen, zuletzt
+   die Gliederung. Die Spalten richten sich oben aus und wachsen mit ihrem Inhalt; die Seite rollt
+   als Ganzes (Tablet, Fükw: ein Bildlauf, nicht drei). Farben nur aus den Rollen. */
+.arbeitsplatz {
+  display: grid;
+  gap: var(--lfh-luft-3);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'mitte'
+    'personen'
+    'gliederung';
+  align-items: start;
+}
+.arbeitsplatz > [data-bereich='gliederung'] {
+  grid-area: gliederung;
+}
+.arbeitsplatz > [data-bereich='mitte'] {
+  grid-area: mitte;
+  min-width: 0;
+}
+.arbeitsplatz > [data-bereich='personen'] {
+  grid-area: personen;
+}
+@media (min-width: 992px) {
+  .arbeitsplatz {
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-areas:
+      'gliederung mitte'
+      'gliederung personen';
+  }
+}
+@media (min-width: 1400px) {
+  .arbeitsplatz {
+    grid-template-columns: 260px minmax(0, 1fr) 300px;
+    grid-template-areas: 'gliederung mitte personen';
+  }
+}
+
+.arbeitsplatz-spalte {
+  border: 1px solid var(--lfh-linie);
+  background: var(--lfh-flaeche);
+  min-width: 0;
+}
+.arbeitsplatz-spaltenkopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lfh-luft-2);
+  min-height: 40px;
+  padding: var(--lfh-luft-1) var(--lfh-luft-2);
+  border-bottom: 1px solid var(--lfh-linie);
+}
+.arbeitsplatz-gruppenkopf {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--lfh-luft-2);
+  padding: var(--lfh-luft-2) var(--lfh-luft-2) var(--lfh-luft-1);
+  border-top: 1px solid var(--lfh-linie);
+  background: var(--lfh-flaeche-2);
+}
+[data-lfh='gliederung-gruppe']:first-of-type .arbeitsplatz-gruppenkopf {
+  border-top: 0;
+}
+
+/* Eine Einheit der Gliederung: ganze Zeile ist der Link, Zielhöhe wie eine Tabellenzeile; sie
+   wächst mit der Dichtestufe (48 / 72 px). */
+.arbeitsplatz-eintrag {
+  display: flex;
+  align-items: center;
+  gap: var(--lfh-luft-2);
+  min-height: max(36px, var(--lfh-zeilenhoehe));
+  padding-block: var(--lfh-luft-1);
+  padding-inline-end: var(--lfh-luft-2);
+  text-decoration: none;
+}
+.arbeitsplatz-eintrag:hover {
+  background: var(--lfh-flaeche-2);
+}
+.arbeitsplatz-eintrag:focus-visible,
+.arbeitsplatz-chip:focus-visible,
+[data-lfh='personen-frei']:focus-visible {
+  outline: 2px solid var(--lfh-bedien);
+  outline-offset: -2px;
+}
+.arbeitsplatz-erwartet {
+  border-top: 1px solid var(--lfh-linie);
+  padding: var(--lfh-luft-2);
+  display: grid;
+  gap: var(--lfh-luft-1);
+}
+
+.arbeitsplatz-chip {
+  min-height: max(32px, var(--lfh-zeilenhoehe));
+  min-width: max(32px, var(--lfh-zeilenhoehe));
+  padding: 0 var(--lfh-luft-2);
+  cursor: pointer;
+  font: inherit;
+}
+@media (pointer: coarse) {
+  .arbeitsplatz-chip,
+  .arbeitsplatz-eintrag {
+    min-height: max(44px, var(--lfh-zeilenhoehe));
+  }
+  .arbeitsplatz-chip {
+    min-width: max(44px, var(--lfh-zeilenhoehe));
+  }
+}
+.arbeitsplatz-personzeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--lfh-luft-2);
+  padding: var(--lfh-luft-1) var(--lfh-luft-2);
+  border-top: 1px solid var(--lfh-linie);
+}
+
+/* Ablage für eine gezogene Person: nur während des Ziehens sichtbar umrandet. */
+[data-lfh='besatzung-ablage'][data-ziel='ja'] {
+  outline: 2px dashed var(--lfh-bedien);
+  outline-offset: 2px;
+}
+
+/* Knopfzeile unter den Reitern. */
+.arbeitsplatz-fuss {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lfh-luft-2);
+  padding-top: var(--lfh-luft-2);
+  border-top: 1px solid var(--lfh-linie);
+}

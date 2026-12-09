@@ -119,8 +119,8 @@ function nachforderungImPanel(page: Page) {
 
 /** Eine Seite der Kategorie Kräfte & Mittel: dort steht das Modul im Panel. */
 async function kraefteOeffnen(page: Page, einsatzId: string) {
-  await page.goto(`/einsaetze/${einsatzId}/einheiten`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Einheiten' })).toBeVisible();
+  await page.goto(`/einsaetze/${einsatzId}/fahrzeuge`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Fahrzeuge' })).toBeVisible();
 }
 
 /** Org-Vorgabe nur im Browser; liefert die PUT-Bodies der Verwaltung zur Prüfung. */

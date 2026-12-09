@@ -2,12 +2,15 @@ import type {
   EinsatzMaterial,
   MaterialArt,
   MaterialEntlassungAntwort,
+  MaterialMovementEntry,
+  MaterialMovementKind,
+  MaterialMovementResult,
   MaterialPatchAntwort,
   MaterialRuecknahmeAntwort,
   MaterialStatus,
   MaterialStatusRuecknahmeBeleg,
 } from './types';
-import { apiGet, apiSend } from './client';
+import { apiGet, apiSend, type ApiSendOptionen } from './client';
 import { zuruecknahmeQuery, type ZuruecknahmeFilter } from './einheiten';
 
 export interface MaterialAdhocEingabe {
@@ -88,6 +91,7 @@ export function disponiereAdhoc(
  * vier Ad-hoc-Angaben nimmt der Server nur an einem Ad-hoc-Posten an (sonst 422 „im Stamm
  * pflegen“); `bezeichnung` ist Pflicht und nie `null`. `ausgegeben` ist der neue Gesamtwert der
  * Ausgabe eines Verbrauchsguts; die Regeln der Ergebniszeile prüft der Server (422 mit Grund).
+ * Ausgeben und Zurücknehmen gehen über {@link bucheMaterialBewegung} (LLH-2535), nicht hierüber.
  */
 export interface MaterialPatch extends MaterialOrtPatch {
   menge?: number;
@@ -130,6 +134,46 @@ export function updateDisposition(
     'PATCH',
     optionen?.erwartet ? { ...felder, erwartet: optionen.erwartet } : felder,
   );
+}
+
+/** Eine Bewegung eines Verbrauchsguts (LLH-2535): eine Menge, nie ein Stand. */
+export interface MaterialBewegungEingabe {
+  kind: MaterialMovementKind;
+  quantity: number;
+  /** Idempotenzschlüssel: dieselbe Bewegung zweimal gesendet bucht einmal. */
+  client_id?: string;
+  /** Zeit am Gerät (Serveruhr); fehlt = jetzt. */
+  recorded_at?: string;
+}
+
+/**
+ * Entnehmen oder Zurücklegen (LLH-2535): der Server rechnet `ausgegeben ± quantity` in einer
+ * Transaktion, zwei Plätze am selben Posten addieren sich. Mehr als übrig bzw. mehr zurück als
+ * ausgegeben ist 409 mit dem, was der Stand noch zulässt.
+ */
+export function bucheMaterialBewegung(
+  einsatzId: number,
+  emId: number,
+  bewegung: MaterialBewegungEingabe,
+  optionen?: ApiSendOptionen,
+): Promise<MaterialMovementResult> {
+  return apiSend<MaterialMovementResult>(
+    `/api/incidents/${einsatzId}/material/${emId}/movements`,
+    'POST',
+    bewegung,
+    optionen,
+  );
+}
+
+/**
+ * Die letzten Bewegungen eines Postens, neueste zuerst (LLH-2536, „Letzte Buchungen“ der
+ * Zählseite am Gerät): Zeit, Menge und wer gebucht hat. Höchstens 20, der Server schneidet.
+ */
+export function ladeMaterialBewegungen(
+  einsatzId: number,
+  emId: number,
+): Promise<MaterialMovementEntry[]> {
+  return apiGet<MaterialMovementEntry[]>(`/api/incidents/${einsatzId}/material/${emId}/movements`);
 }
 
 /**
@@ -178,6 +222,25 @@ export function teileAuf(
     `/api/incidents/${einsatzId}/material/${emId}/split`,
     'POST',
     { menge, ...ort },
+  );
+}
+
+/**
+ * Material aus einem Bereitstellungsraum an eine Einheit im selben Raum weitergeben (LLH-2537):
+ * fachlich Aufteilen mit Ort = Einheit, die ganze Menge wechselt nur den Ort. Antwort sind die
+ * geänderten Zeilen: `[im Raum, bei der Einheit]`, bei der ganzen Menge nur `[bei der Einheit]`.
+ * Eine Einheit außerhalb des Raums lehnt der Server ab (am Gerät 403, sonst 422).
+ */
+export function gibMaterialWeiter(
+  einsatzId: number,
+  emId: number,
+  menge: number,
+  einheitId: number,
+): Promise<EinsatzMaterial[]> {
+  return apiSend<EinsatzMaterial[]>(
+    `/api/incidents/${einsatzId}/material/${emId}/pass-on`,
+    'POST',
+    { quantity: menge, einheit_id: einheitId },
   );
 }
 

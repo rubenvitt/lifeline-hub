@@ -14,6 +14,8 @@ const ERWARTET: Record<Funktionsansicht, string[]> = {
     'einsatz-uhs-detail',
     'einsatz-personen-bestaetiger',
     'einsatz-personen-transportmittel',
+    // Reiter „Material“ (LLH-2536): Posten der eigenen UHS, ohne Personenbezug.
+    'einsatz-material',
   ],
   'uhs-laptop': [
     'einsatz',
@@ -22,6 +24,8 @@ const ERWARTET: Record<Funktionsansicht, string[]> = {
     'einsatz-uhs-detail',
     'einsatz-personen-bestaetiger',
     'einsatz-personen-transportmittel',
+    // Reiter „Material“ (LLH-2536): Posten der eigenen UHS, ohne Personenbezug.
+    'einsatz-material',
   ],
   verpflegung: ['einsatz', 'einsatz-modul-freigaben', 'einsatz-verpflegung'],
   betreuungsstelle: ['einsatz', 'einsatz-modul-freigaben', 'einsatz-betreuung'],
@@ -73,6 +77,12 @@ describe('istGeraetOfflineKey', () => {
     expect(istGeraetOfflineKey(uhs, ['einsatz-person', 5, 9])).toBe(false);
     expect(istGeraetOfflineKey(uhs, ['etb', 5])).toBe(false);
     expect(istGeraetOfflineKey(uhs, ['einsaetze'])).toBe(false);
+  });
+
+  it('nimmt am UHS-Gerät die Materialliste, nicht die letzten Bewegungen (LLH-2536)', () => {
+    expect(istGeraetOfflineKey(uhs, ['einsatz-material', 5])).toBe(true);
+    // Wer gebucht hat, ist ein Name: bleibt von der Platte.
+    expect(istGeraetOfflineKey(uhs, ['einsatz-material-bewegungen', 5, 9])).toBe(false);
   });
 
   it('hält beim Abschnitt nur Einsatz und Freigaben', () => {

@@ -3,10 +3,12 @@ import {
   SUBPIXEL,
   anmelden,
   einsatzAnlegen,
+  kartenMenue,
   seedeKraefte,
   seedKraeftebaum,
   tafelKarte,
 } from './meldebild-kern';
+import { waehleImMenue } from './menue-kern';
 import { wechsleZuRolle } from './rollen-kern';
 
 /**
@@ -37,7 +39,7 @@ const seitenblick = (page: Page) =>
 const ueberlauf = (el: Locator) => el.evaluate((e) => e.scrollWidth - e.clientWidth);
 
 /**
- * NACHWEIS 1 — am Handschirm öffnet eine Person unter „Nicht eingeteilt“ den Seitenblick über die
+ * NACHWEIS 1 — am Handschirm öffnet eine Person unter „Nicht eingeteilt“ über „Ansehen“ den Seitenblick über die
  * ganze Breite und zeigt die Kräfte ohne Einheit; die Seite selbst scrollt nicht quer.
  */
 test('Kräfte bei 390 px: „Nicht eingeteilt“ öffnet den Seitenblick über die ganze Breite', async ({
@@ -60,8 +62,8 @@ test('Kräfte bei 390 px: „Nicht eingeteilt“ öffnet den Seitenblick über d
   );
   expect(rest, `die Seite scrollt waagerecht (${rest}px)`).toBeLessThanOrEqual(SUBPIXEL);
 
-  // `click()` prüft das Trefferziel.
-  await frei.first().click();
+  // Der Name ist ein Menü (LLH-2541); `click()` prüft das Trefferziel.
+  await waehleImMenue(page, frei.first().getByRole('button').first(), 'Ansehen');
   const blick = seitenblick(page);
   await expect(blick).toBeVisible();
   await expect(blick.locator('[data-lfh="seitenblick-mittel"]')).toHaveCount(8);
@@ -209,7 +211,8 @@ test('Tafel und Seitenblick: Zug → Gruppe, Fahrzeug mit Besatzung, 1366 und 14
     const rest = await ueberlauf(zug);
     expect(rest, `${breite}px: die Karte läuft über (${rest}px)`).toBeLessThanOrEqual(SUBPIXEL);
 
-    await zug.locator('[data-lfh="tafel-karte-name"]').first().click();
+    // Der Name öffnet den Arbeitsplatz (LLH-2542); der Seitenblick steht im ⋮ unter „Ansehen“.
+    await waehleImMenue(page, kartenMenue(zug), 'Ansehen');
     const blick = seitenblick(page);
     await expect(blick).toBeVisible();
     await expect(zug).toHaveAttribute('data-gewaehlt', 'true');

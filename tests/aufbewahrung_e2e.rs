@@ -173,6 +173,13 @@ const AUSNAHMEN_SYSTEM_ETB: &[Ausnahme] = &[
         begruendung: "Name und Funktion ad-hoc externer Kräfte beim erneuten Disponieren (LLH-1079)",
     },
     Ausnahme {
+        datei: "src/routes/einsatz_personal.rs",
+        funktion: "platzieren",
+        spalte: "einsatz_personal.snap_name",
+        gruppe: Gruppe::Einsatzkraft,
+        begruendung: "in Einheit und Fahrzeug platzierte ad-hoc externe Kraft (LLH-2541)",
+    },
+    Ausnahme {
         datei: "src/routes/einsatz_einheit.rs",
         funktion: "update",
         spalte: "einsatz_personal.snap_name",

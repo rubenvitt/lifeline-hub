@@ -1,0 +1,11 @@
+/* Druck der Ansicht „Personen“ (LLH-2543). Ausblenden des App-Rahmens, Papierfarben und die
+   Tabellenmechanik stehen in `druck/druck.css`; `.personen-print-root` trägt dafür
+   `data-lfh="druckwurzel"`. Hier nur die Eigenheiten der Ansicht. */
+@media print {
+  /* Der Seitenkopf ist Bedienung (Titel, Meta, Ansichtswahl). Titel und Umfang stehen auf dem
+     Blatt im Druckkopf; ohne diese Regel stünden sie doppelt. Wie `kraefteuebersichtPrint.css`. */
+  .personen-print-root [data-lfh='seitenkopf'],
+  .personen-print-root .kraefte-no-print {
+    display: none !important;
+  }
+}

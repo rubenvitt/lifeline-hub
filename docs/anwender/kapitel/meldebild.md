@@ -60,12 +60,15 @@ setzen Status, tragen nach und streichen.
    einen anderen Abschnitt abgestellt, steht sie dort als eigene Karte. „nicht übernommen“
    kennzeichnet eine Einheit, die ein Bereitstellungsraum unangemeldet gebucht hat und die noch
    niemand übernommen oder abgewiesen hat (Kapitel [Einheiten](einheiten.md)).
-6. Den Namen einer Einheit anklicken, um ihren Seitenblick zu öffnen.
+6. Den Namen einer Einheit anklicken, um ihren Arbeitsplatz zu öffnen (Kapitel
+   [Einheiten](einheiten.md)); „Ansehen“ im Menü „⋮“ öffnet ihren Seitenblick.
+7. „Einheit bilden“ oben im Kopf öffnet den Dialog „Einheit bilden“ (Kapitel
+   [Einheiten](einheiten.md)); danach öffnet der Arbeitsplatz der neuen Einheit.
 
 Material an einer UHS oder in einem Bereitstellungsraum steht nicht auf der Tafel; es zählt im
 Modul [Material](material.md). Unter der Tafel stehen zugeklappt „Entlassen“ mit den entlassenen
-Personen und Fahrzeugen und „Aus dem Einsatz genommen“ mit dem herausgenommenen Material, je mit
-ihrer Zahl.
+Personen und Fahrzeugen, „Aufgelöst“ mit den aufgelösten Einheiten (der Name öffnet ihre lesende
+Ansicht) und „Aus dem Einsatz genommen“ mit dem herausgenommenen Material, je mit ihrer Zahl.
 
 Solange der Mauszeiger auf der Tafel steht oder ein Feld darin den Fokus hat, rückt keine Karte von
 selbst: Neue Einheiten und Wechsel des Abschnitts, die andere eintragen, warten, und über den
@@ -84,7 +87,37 @@ Zeiger die Tafel verlässt, steht alles da.
    aufzuheben.
 
 Die gewählte Frage steht in der Adresse der Seite; ein Lesezeichen oder ein Sprung aus einem Eingang,
-etwa „Rückmeldung überfällig“, öffnet die Tafel mit dieser Frage.
+etwa „Rückmeldung überfällig“, öffnet die Tafel mit dieser Frage. Beim Wechsel zu „Personen“ oder „Verlauf“
+bleibt sie gewählt; in der Ansicht „Personen“ filtert sie die Liste, statt hervorzuheben (Kapitel
+[Personal](personal.md)).
+
+### Kräfte auf der Tafel umgliedern
+
+1. Eine Person in eine andere Einheit setzen: ihren Namen auf der Karte anklicken (oder mit der
+   Tastatur darauf gehen und Enter drücken), „In Einheit …“ wählen und das Ziel anklicken: eine
+   Einheit oder eines ihrer Fahrzeuge. Die Liste ist nach Abschnitten gegliedert, „Suchen“ grenzt
+   sie ein. „Aus Einheit lösen“ stellt die Person unter „Nicht eingeteilt“, „Ansehen“ öffnet den
+   Seitenblick ihrer Karte.
+2. Einer Einheit einen Abschnitt geben: an ihrer Karte „⋮“ › „Abschnitt“ und den Abschnitt wählen;
+   der jetzige trägt einen Haken, „Ohne Abschnitt“ steht zuletzt. Die Karte wandert in die Spalte
+   des Abschnitts.
+3. Eine Einheit einer anderen unterstellen: „⋮“ › „Unterstellen unter …“ und die Obereinheit
+   wählen; „Keiner Einheit unterstellen“ hebt die Unterstellung auf.
+4. Mit der Maus geht dasselbe per Ziehen: den Namen einer Person auf eine Karte, ein Fahrzeug oder
+   „Nicht eingeteilt“ ziehen, den Kopf einer Karte in die Spalte eines Abschnitts. Gültige Ziele
+   sind während des Ziehens gestrichelt umrandet.
+5. Am Fuß der Tafel steht danach, was geschehen ist, etwa „Tim Exempel → Betreuungsgruppe“, mit
+   „Rückgängig“. Die Zeile bleibt zehn Minuten stehen; „Rückgängig“ stellt den Stand davor wieder
+   her. Hat inzwischen jemand anderes dieselbe Kraft umgesetzt, steht dort „Zwischenzeitlich
+   geändert“ und nichts wird überschrieben.
+6. „⋮“ › „Auflösen …“ fragt vorher, was frei wird: Personen und Fahrzeuge der Einheit stehen danach
+   ohne Einheit, Untereinheiten rücken eine Ebene hoch.
+
+Jeder Schritt steht als eine Zeile im Einsatztagebuch. Verlässt eine Person die Einheit, die sie
+führt, endet ihre Führung; „Rückgängig“ setzt sie nicht wieder als Einheitsführer ein, die Zeile am
+Fuß der Tafel sagt es vorher. Wer eine Person von einem Fahrzeug nimmt oder auf eines setzt,
+braucht das Schreibrecht für Fahrzeuge; ohne dieses Recht stehen solche Ziele gesperrt mit Grund
+da.
 
 ### Erwartete Kräfte sehen und ihr Eintreffen buchen
 
@@ -102,9 +135,16 @@ etwa „Rückmeldung überfällig“, öffnet die Tafel mit dieser Frage.
    bestätigen (Kapitel [Nachforderungen](nachforderung.md)). Danach verlässt die Karte „Erwartet“,
    und die Einheit steht auf der Tafel.
 
-Dieselben Zeilen stehen unter den Seiten „Einheiten“ und „Fahrzeuge“, dort je Rufname der
-Zusage (Kapitel [Einheiten](einheiten.md) und [Fahrzeuge](fahrzeuge.md)). Ist nichts zugesagt
+Dieselben Zusagen stehen im Arbeitsplatz einer Einheit links unter „Erwartet“ und unter der Seite
+„Fahrzeuge“, dort je Rufname der Zusage (Kapitel [Einheiten](einheiten.md) und
+[Fahrzeuge](fahrzeuge.md)). Ist nichts zugesagt
 oder unterwegs, fehlt „Erwartet“.
+
+### Die Personen ansehen
+
+1. In der Werkzeugzeile „Personen“ wählen: die Liste aller Kräfte im Einsatz, gruppiert nach
+   Einheit (Kapitel [Personal](personal.md)). Ohne Freigabe des Moduls Personal ist die Wahl
+   gesperrt und nennt den Grund.
 
 ### Den Kräfteverlauf ansehen
 
@@ -133,10 +173,9 @@ stehen die Einheiten trotzdem da, die Stärke heißt dann „Personal nicht frei
 
 ### Eine Einheit im Seitenblick ansehen
 
-1. Auf der Tafel den Namen der Einheit anklicken, oder mit der Tastatur auf den Namen gehen und
-   Enter drücken. Der Seitenblick öffnet sich rechts, auf dem Handy über die ganze Breite. „Ansehen“
-   an einem Hinweis zu Ausfall oder Material öffnet ihn ebenso und hebt das betroffene Mittel
-   hervor.
+1. Auf der Tafel im Menü „⋮“ der Karte „Ansehen“ wählen. Der Seitenblick öffnet sich rechts, auf
+   dem Handy über die ganze Breite. „Ansehen“ an einem Hinweis zu Ausfall oder Material öffnet ihn
+   ebenso und hebt das betroffene Mittel hervor.
 2. Oben „Lage“, „Auftrag“, „Kräfte“, „Rückmeldung“ mit Zeit und Meldeweg der letzten und „Im
    Einsatz“ lesen, darunter die „Hinweise“ der Einheit.
 3. Darunter lesen, was zu ihr gehört: „Fahrzeuge“ mit Besatzung („Ist … · Soll …“), den Personen
@@ -148,7 +187,7 @@ stehen die Einheiten trotzdem da, die Stärke heißt dann „Personal nicht frei
 
 4. Auf eine Untereinheit klicken, um zu ihrem Seitenblick zu wechseln; auf den Funkrufnamen eines
    Fahrzeugs oder den Namen einer Person, um ihn hervorgehoben in seiner Liste zu öffnen; auf „In
-   Einheiten öffnen“, um die Einheit in ihrem Modul zu öffnen.
+   Einheiten öffnen“, um den Arbeitsplatz der Einheit zu öffnen.
 
 ### Die Rückmeldung einer Einheit erfassen
 
@@ -229,8 +268,8 @@ Für Einsatzverwaltung und Führungspersonal:
 
 ### Die Zeitachse einer Kraft ansehen
 
-1. Unter „Einheiten“ eine Einheit öffnen und zum Paneel „Zeitachse“ gehen. Für eine Person unter
-   „Personal“ ihren Namen wählen; ihre Ansicht trägt dasselbe Paneel.
+1. Den Arbeitsplatz einer Einheit öffnen und den Reiter „Zeitachse“ wählen. Für eine Person in der
+   Ansicht „Personen“ ihren Namen wählen; ihre Ansicht trägt dasselbe Paneel.
 2. Die Dauerzeile lesen, etwa „Im Einsatz 4 h 47 min · seit Alarmierung 07:24 · gesamt 4 h 47 min“. Nach
    einer Entlassung oder Ablösung steht dort die Ruhezeit.
 
@@ -361,7 +400,7 @@ Einheit überfällig, bekommen alle, die Meldungen bearbeiten, einmal den Eingan
 überfällig“ mit der Einheit; erst eine neue Rückmeldung, die wieder überfällig wird, meldet erneut.
 Der Eingang öffnet den Seitenblick der Einheit, wo „Rückmeldung erfassen“ bereitsteht; ist die
 Seite „Kräfte“ im Einsatz ausgeblendet oder die Einheit inzwischen aufgelöst, öffnet er die
-Einheit im Modul Einheiten. Ebenso meldet
+Einheit in ihrem Arbeitsplatz. Ebenso meldet
 sich eine Einheit ohne jede Rückmeldung einmal, sobald die Frist ab ihrem Eintreffen abläuft; ein
 neues Eintreffen, etwa nach Ablösung oder Entlassung, meldet wieder. Aufgelöste Einheiten melden
 nichts.
@@ -430,10 +469,10 @@ Die Einsatzdauer zählt ab der Alarmierung, fehlt sie, ab dem Eintreffen. „ges
 Einsatzabschnitte der Kraft, „Ruhe“ zählt seit dem Ende des letzten. Ohne Ereignis steht keine Zahl,
 sondern „—“. Die Dauer erscheint im Seitenblick der Seite „Kräfte“ und im Druck unter
 „Im Einsatz“, bei Einheiten und Personen im
-Paneel „Zeitachse“ ihrer Ansicht und in der Personalliste in den Spalten „Einsatzdauer“ und „Ruhe“
+Paneel „Zeitachse“ ihrer Ansicht und in der Ansicht „Personen“ in den Spalten „Im Einsatz“ und „Ruhe“
 (diese unter „Spalten“).
 
-Unter „Im Einsatz“ und in der Personalliste unter „Einsatzdauer“ steht neben der Zahl
+Unter „Im Einsatz“, auch in der Ansicht „Personen“, steht neben der Zahl
 ein Wort, wenn eine Kraft die Grenzwerte des Schichtplans reißt (Kapitel [Ablösung](abloesung.md)):
 Höchstdienst und Mindestruhe des Einsatzes, ohne eigenen Wert 12 h und 8 h. Der Plan prüft mit
 denselben Werten. Einsatzverwaltung und Führungspersonal legen sie in den Einstellungen des Einsatzes

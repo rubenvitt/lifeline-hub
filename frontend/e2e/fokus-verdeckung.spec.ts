@@ -11,6 +11,8 @@ import {
   zeilenAusloeser,
   zuordnungsKarte,
   zuordnungsZiele,
+  zeigeReiter,
+  type EinheitReiter,
 } from './einheit-fixture';
 import { pruefeFokusVerdeckung, type Verdeckungsbefund } from './fokus-kern';
 import { SPERR_SZENARIEN, seedKraefteGesperrt, sperrzweigSteht } from './kraefte-sperre-fixture';
@@ -754,9 +756,14 @@ async function einheitFokusBereit(page: Page, dichte: string) {
   await page.goto(pfad);
   await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
   await detailBereit(page);
-  const ziele = kopfFelder(page).map(({ name, fokus }) => ({ name, fokus }));
+  // Je Reiter (LLH-2542): nur der gezeigte Reiter hat Tabulatorstopps.
+  const gruppen = new Map<EinheitReiter, { name: string; fokus: Locator }[]>([
+    ['Angaben', kopfFelder(page).map(({ name, fokus }) => ({ name, fokus }))],
+    ['Besatzung', []],
+    ['Material', []],
+  ]);
   for (const knopf of ['Einheit auflösen', 'Einheit stornieren']) {
-    ziele.push({
+    gruppen.get('Angaben')!.push({
       name: knopf,
       fokus: zuordnungsKarte(page, 'Einheit auflösen oder stornieren').getByRole('button', {
         name: knopf,
@@ -764,12 +771,37 @@ async function einheitFokusBereit(page: Page, dichte: string) {
       }),
     });
   }
-  for (const { name, fokus } of zuordnungsZiele(page, namen).ziele) ziele.push({ name, fokus });
-  for (const { name, fokus } of ziele) {
-    await expect(fokus, name).toHaveCount(1);
-    await fokus.evaluate((el, kennung) => el.setAttribute('data-e2e-fokus', kennung), name);
+  for (const { name, fokus, reiter } of zuordnungsZiele(page, namen).ziele) {
+    gruppen.get(reiter)!.push({ name, fokus });
   }
-  return { ziele: ziele.map(({ name }) => name) };
+  await markiereJeReiter(page, gruppen);
+  return {
+    gruppen: [...gruppen].map(([reiter, ziele]) => ({
+      reiter,
+      ziele: ziele.map(({ name }) => name),
+    })),
+    ziele: gruppen.get('Angaben')!.map(({ name }) => name),
+  };
+}
+
+/** Markiert die Ziele je Reiter, solange er gezeigt ist; endet auf „Angaben“. */
+async function markiereJeReiter(
+  page: Page,
+  gruppen: Map<EinheitReiter, { name: string; fokus: Locator }[]>,
+) {
+  for (const [reiter, ziele] of gruppen) {
+    await zeigeReiter(page, reiter);
+    for (const { name, fokus } of ziele) {
+      await expect(fokus, name).toHaveCount(1);
+      await fokus.evaluate((el, kennung) => el.setAttribute('data-e2e-fokus', kennung), name);
+    }
+  }
+  await zeigeReiter(page, 'Angaben');
+}
+
+/** Startpunkt des Umlaufs: der Brotkrumen „Kräfte“ (LLH-2542, vorher „Einheiten“). */
+function brotkrumenKraefte(page: Page): Locator {
+  return page.getByRole('main').getByRole('link', { name: 'Kräfte', exact: true });
 }
 
 /**
@@ -809,31 +841,40 @@ for (const viewport of [
       // Person bei 390 px an den unteren Rand, unter den Knopf der Devtools, den es nur im
       // DEV-Build gibt.
       await ohneDevtoolsKnopf(page);
-      const { ziele } = await einheitFokusBereit(page, dichte);
+      const { gruppen } = await einheitFokusBereit(page, dichte);
       // Keine Speicherleiste mehr, die während der Eingabe im Bild klebt (LLH-1036).
       await expect(
         page.getByRole('main').getByRole('button', { name: 'Speichern', exact: true }),
       ).toHaveCount(0);
-      const stopps = await stoppsEinUmlauf(page);
-      await page.getByRole('main').getByRole('link', { name: 'Einheiten', exact: true }).focus();
-      const befund = await pruefeFokusVerdeckung(page, stopps, 'Tab', {
-        region: 'nav[aria-label="Kategorien"]',
-      });
-      expect(
-        befund.besuchteZiele.sort(),
-        'Jeder Zeilenauslöser und jede Zuordnungsaktion muss per Tab besucht werden',
-      ).toEqual(ziele.sort());
-      // Ab `lg` steht die Rail im Rahmen; der Umlauf muss sie erreicht haben (LLH-1241).
-      if (viewport.width >= 992) {
-        expect(befund.stoppsInRegion, 'der Lauf erreicht die Rail').toBeGreaterThan(0);
+      const messwerte: string[] = [];
+      // Ein Umlauf je Reiter (LLH-2542).
+      for (const { reiter, ziele } of gruppen) {
+        await zeigeReiter(page, reiter);
+        const stopps = await stoppsEinUmlauf(page);
+        await brotkrumenKraefte(page).focus();
+        const befund = await pruefeFokusVerdeckung(page, stopps, 'Tab', {
+          region: 'nav[aria-label="Kategorien"]',
+        });
+        expect(
+          befund.besuchteZiele.sort(),
+          `${reiter}: jeder Zeilenauslöser und jede Zuordnungsaktion muss per Tab besucht werden`,
+        ).toEqual([...ziele].sort());
+        // Ab `lg` steht die Rail im Rahmen; der Umlauf muss sie erreicht haben (LLH-1241).
+        if (viewport.width >= 992) {
+          expect(befund.stoppsInRegion, 'der Lauf erreicht die Rail').toBeGreaterThan(0);
+        }
+        // Unter `md` rollt der Rahmen mit (LFH-952): ohne den Devtools-Knopf klebt dort nichts,
+        // die Prüfung läuft gegen keinen Verdecker. Ab `md` klebt der Kopf, und er muss gezählt
+        // sein.
+        if (viewport.width >= 768) expect(befund.fixierteKandidaten).toBeGreaterThan(0);
+        expect(befund.verdeckt, befund.verdeckt.join('\n')).toEqual([]);
+        messwerte.push(
+          `${reiter}: ${befund.besuchteZiele.length} Routenziele, ${befund.stoppsGesamt} Stopps, davon ${befund.stoppsInRegion} in der Rail, ${befund.verdeckt.length} Verdeckungen`,
+        );
       }
-      // Unter `md` rollt der Rahmen mit (LFH-952): ohne den Devtools-Knopf klebt dort nichts, die
-      // Prüfung läuft gegen keinen Verdecker. Ab `md` klebt der Kopf, und er muss gezählt sein.
-      if (viewport.width >= 768) expect(befund.fixierteKandidaten).toBeGreaterThan(0);
-      expect(befund.verdeckt, befund.verdeckt.join('\n')).toEqual([]);
       test.info().annotations.push({
         type: 'messwert',
-        description: `${viewport.width}px ${dichte}: ${befund.besuchteZiele.length} verschiedene Routenziele, ${befund.stoppsGesamt} Stopps, davon ${befund.stoppsInRegion} in der Rail, ${befund.verdeckt.length} Verdeckungen`,
+        description: `${viewport.width}px ${dichte}: ${messwerte.join(' | ')}`,
       });
     });
   }
@@ -867,45 +908,53 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
         await page.goto(pfad);
         await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
         await checkGesperrtReady(page, rolle);
-        const ziele: { name: string; fokus: Locator }[] =
-          rolle === 'fuehrungspersonal'
-            ? [
-                ...kopfFelder(page).map(({ name, fokus }) => ({ name, fokus })),
-                ...['Einheit auflösen', 'Einheit stornieren'].map((knopf) => ({
-                  name: knopf,
-                  fokus: zuordnungsKarte(page, 'Einheit auflösen oder stornieren').getByRole(
-                    'button',
-                    { name: knopf, exact: true },
-                  ),
-                })),
-              ]
-            : [];
-        for (const { name, fokus } of zuordnungTargetsGesperrt(page, namen, rolle).ziele) {
-          ziele.push({ name, fokus });
+        const gruppen = new Map<EinheitReiter, { name: string; fokus: Locator }[]>([
+          [
+            'Angaben',
+            rolle === 'fuehrungspersonal'
+              ? [
+                  ...kopfFelder(page).map(({ name, fokus }) => ({ name, fokus })),
+                  ...['Einheit auflösen', 'Einheit stornieren'].map((knopf) => ({
+                    name: knopf,
+                    fokus: zuordnungsKarte(page, 'Einheit auflösen oder stornieren').getByRole(
+                      'button',
+                      { name: knopf, exact: true },
+                    ),
+                  })),
+                ]
+              : [],
+          ],
+          ['Besatzung', []],
+          ['Material', []],
+        ]);
+        for (const { name, fokus, reiter } of zuordnungTargetsGesperrt(page, namen, rolle).ziele) {
+          gruppen.get(reiter)!.push({ name, fokus });
         }
         // Material: „Ausgeben“ und ⋮ statt „Lösen“ (LLH-1924), daher 21.
-        expect(ziele).toHaveLength(rolle === 'beobachter' ? 1 : 21);
-        for (const { name, fokus } of ziele) {
-          await expect(fokus, name).toHaveCount(1);
-          await fokus.evaluate((el, kennung) => el.setAttribute('data-e2e-fokus', kennung), name);
+        expect([...gruppen.values()].flat()).toHaveLength(rolle === 'beobachter' ? 1 : 21);
+        await markiereJeReiter(page, gruppen);
+        const teile: string[] = [];
+        for (const [reiter, ziele] of gruppen) {
+          await zeigeReiter(page, reiter);
+          const stopps = await stoppsEinUmlauf(page);
+          await brotkrumenKraefte(page).focus();
+          const befund = await pruefeFokusVerdeckung(page, stopps, 'Tab', {
+            region: 'nav[aria-label="Kategorien"]',
+          });
+          expect(
+            befund.besuchteZiele.sort(),
+            `${dichte} ${reiter}: jedes verbleibende Ziel muss per Tab besucht werden`,
+          ).toEqual(ziele.map(({ name }) => name).sort());
+          if (viewport.width >= 992) {
+            expect(befund.stoppsInRegion, 'der Lauf erreicht die Rail').toBeGreaterThan(0);
+            expect(befund.fixierteKandidaten).toBeGreaterThan(0);
+          }
+          expect(befund.verdeckt, befund.verdeckt.join('\n')).toEqual([]);
+          teile.push(
+            `${reiter} ${befund.besuchteZiele.length} Routenziele, ${befund.stoppsGesamt} Stopps, ${befund.verdeckt.length} Verdeckungen`,
+          );
         }
-        const stopps = await stoppsEinUmlauf(page);
-        await page.getByRole('main').getByRole('link', { name: 'Einheiten', exact: true }).focus();
-        const befund = await pruefeFokusVerdeckung(page, stopps, 'Tab', {
-          region: 'nav[aria-label="Kategorien"]',
-        });
-        expect(
-          befund.besuchteZiele.sort(),
-          `${dichte}: jedes verbleibende Ziel muss per Tab besucht werden`,
-        ).toEqual(ziele.map(({ name }) => name).sort());
-        if (viewport.width >= 992) {
-          expect(befund.stoppsInRegion, 'der Lauf erreicht die Rail').toBeGreaterThan(0);
-          expect(befund.fixierteKandidaten).toBeGreaterThan(0);
-        }
-        expect(befund.verdeckt, befund.verdeckt.join('\n')).toEqual([]);
-        messwerte.push(
-          `${dichte}: ${befund.besuchteZiele.length} Routenziele, ${befund.stoppsGesamt} Stopps, ${befund.verdeckt.length} Verdeckungen`,
-        );
+        messwerte.push(`${dichte}: ${teile.join(', ')}`);
       }
       test.info().annotations.push({
         type: 'messwert',
@@ -1033,7 +1082,7 @@ for (const { dichte, boden, abstand } of [
       breite.inhalt,
       `Kein horizontaler Überlauf bei geöffneter Schnellerfassung ${dichte}`,
     ).toBeLessThanOrEqual(breite.viewport);
-    await page.getByRole('main').getByRole('link', { name: 'Einheiten', exact: true }).focus();
+    await brotkrumenKraefte(page).focus();
     const befund = await pruefeFokusVerdeckung(page, 60);
     expect(befund.besuchteZiele.sort()).toEqual(
       [

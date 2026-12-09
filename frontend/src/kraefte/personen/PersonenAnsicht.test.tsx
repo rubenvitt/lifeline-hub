@@ -1,21 +1,21 @@
 import { http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import type { ReactNode } from 'react';
-import { meHandler, server } from '../test/server';
-import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
+import { meHandler, server } from '../../test/server';
+import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../../test/utils';
 import type { QueryClient } from '@tanstack/react-query';
-import { setzeViewportBreite } from '../test/viewport';
-import { einsatzKeys } from '../api/queryKeys';
-import PersonalPage from './PersonalPage';
-import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
-import type { EinsatzAnzeige } from '../api/types';
-import { adminFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
-import { oeffne, optionenVon, waehle } from '../test/auswahlListe';
-import { kopfFilterWaehlen } from '../test/kopfFilter';
-import { rechteFuer } from '../test/rechte';
+import { setzeViewportBreite } from '../../test/viewport';
+import { einsatzKeys } from '../../api/queryKeys';
+import PersonenAnsicht from './PersonenAnsicht';
+import { listenGedaechtnisBinden } from '../../components/listenGedaechtnis';
+import type { EinsatzAnzeige } from '../../api/types';
+import { adminFixture, einsatzFixture, freigabenFixture } from '../../test/fixtures';
+import { oeffne, optionenVon, waehle } from '../../test/auswahlListe';
+import { kopfFilterWaehlen } from '../../test/kopfFilter';
+import { rechteFuer } from '../../test/rechte';
 
 const admin = adminFixture();
 
@@ -75,7 +75,7 @@ function render(
   personalDaten: unknown[] = disponiert,
   entlasseneDaten: unknown[] = [],
   einheitenDaten: unknown[] = einheiten,
-  route = '/einsaetze/7/personal',
+  route = '/einsaetze/7/kraefteuebersicht?ansicht=personen',
   client?: QueryClient,
   daneben?: ReactNode,
 ) {
@@ -105,7 +105,7 @@ function render(
     <>
       <Ortsfuehler />
       <Routes>
-        <Route path="/einsaetze/:id/personal" element={<PersonalPage />} />
+        <Route path="/einsaetze/:id/kraefteuebersicht" element={<PersonenAnsicht />} />
       </Routes>
       {daneben}
     </>,
@@ -154,7 +154,18 @@ async function gruppiert(container: HTMLElement) {
   });
 }
 
-describe('PersonalPage', () => {
+// Die Ansicht blendet Einheit, Abschnitt, Position, Ruhe, Träger und Bemerkung vorab aus
+// (LLH-2543). Die Tests der Zeilenbedienung stammen aus der Seite Personal und brauchen deren
+// Spaltenwahl (Träger, Ruhe und Bemerkung aus): eine gemerkte Wahl stellt sie her. Wer die
+// Voreinstellung der Ansicht prüft, räumt den Eintrag.
+beforeEach(() => {
+  localStorage.setItem(
+    'lfh:spalten:kraefte-personen',
+    JSON.stringify({ aus: ['traeger', 'ruhe', 'bemerkung'], an: [] }),
+  );
+});
+
+describe('PersonenAnsicht', () => {
   it('bedient Status und Einteilung über benannte Auslöser, kein Auswahlfeld ruht in der Zeile', async () => {
     /**
      * Einheit, Fahrzeug und Position sind Inline-Angaben (LLH-1060 D4): erst der Auslöser öffnet
@@ -219,7 +230,7 @@ describe('PersonalPage', () => {
     await within(kopf).findByRole('button', { name: 'Personal disponieren' });
     expect(within(kopf).queryByRole('button', { name: 'Ad-hoc-Person' })).toBeNull();
     await userEvent.click(
-      within(kopf).getByRole('button', { name: 'Weitere Aktionen zum Personal' }),
+      within(kopf).getByRole('button', { name: 'Weitere Aktionen zu den Personen' }),
     );
     expect(await screen.findByRole('menuitem', { name: 'Ad-hoc-Person' })).toBeInTheDocument();
   });
@@ -243,7 +254,7 @@ describe('PersonalPage', () => {
 
   // LLH-1067: die Einsatzfunktion steht vor der Qualifikation, beide sichtbar in der Zelle.
   it('zeigt Einsatzfunktion und Qualifikation und sucht in beiden', async () => {
-    setzeViewportBreite(1440);
+    setzeViewportBreite(1600);
     render(einsatz(), [
       { ...disponiert[0], einsatzfunktion: 'Sprechfunker' },
       {
@@ -263,7 +274,7 @@ describe('PersonalPage', () => {
     expect(screen.getByText('Sanitäter, Gruppenführer')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Funktion zu Anna Berg eintragen' })).toBeVisible();
 
-    const suche = screen.getByRole('searchbox', { name: 'Suche in Personal im Einsatz' });
+    const suche = screen.getByRole('searchbox', { name: 'Suche in Personen im Einsatz' });
     fireEvent.change(suche, { target: { value: 'sprechfunk' } });
     await waitFor(() => expect(screen.queryByText('Anna Berg')).toBeNull());
     expect(screen.getByText('Thomas Müller')).toBeInTheDocument();
@@ -273,7 +284,7 @@ describe('PersonalPage', () => {
   });
 
   it('setzt die Einsatzfunktion inline und schlägt Vorgaben und Qualifikationen vor', async () => {
-    setzeViewportBreite(1440);
+    setzeViewportBreite(1600);
     let patchBody: unknown = 'NICHT_AUFGERUFEN';
     server.use(
       http.patch('/api/incidents/7/personnel/10', async ({ request }) => {
@@ -404,9 +415,9 @@ describe('PersonalPage', () => {
     );
     const { container } = renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/personal" element={<PersonalPage />} />
+        <Route path="/einsaetze/:id/kraefteuebersicht" element={<PersonenAnsicht />} />
       </Routes>,
-      { route: '/einsaetze/7/personal?personal=10' },
+      { route: '/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=10' },
     );
     await screen.findByText('Thomas Müller');
     await waitFor(() =>
@@ -427,9 +438,9 @@ describe('PersonalPage', () => {
     );
     const { container } = renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/personal" element={<PersonalPage />} />
+        <Route path="/einsaetze/:id/kraefteuebersicht" element={<PersonenAnsicht />} />
       </Routes>,
-      { route: '/einsaetze/7/personal?personal=99999' },
+      { route: '/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=99999' },
     );
     expect(await screen.findByText('Einsatzkraft #99999 gibt es nicht (mehr)')).toBeInTheDocument();
     expect(container.querySelector('.zeile-hervorgehoben')).toBeNull();
@@ -447,7 +458,7 @@ describe('PersonalPage', () => {
       disponiert,
       [],
       einheiten,
-      '/einsaetze/7/personal?personal=10',
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=10',
       client,
     );
     await screen.findByText('Thomas Müller');
@@ -466,9 +477,17 @@ describe('PersonalPage', () => {
       name: 'Erika Entlassen',
       beendet_at: '2026-05-26 12:00:00',
     };
-    render(einsatz(), disponiert, [entlassen], einheiten, '/einsaetze/7/personal?personal=11');
+    render(
+      einsatz(),
+      disponiert,
+      [entlassen],
+      einheiten,
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=11',
+    );
     expect(await screen.findByText('Entlassen (1)')).toBeInTheDocument();
-    await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/personal'));
+    await waitFor(() =>
+      expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen'),
+    );
     expect(screen.queryByText(/gibt es nicht \(mehr\)/)).toBeNull();
   });
 
@@ -476,19 +495,21 @@ describe('PersonalPage', () => {
   it('ein Sprung von außen gewinnt gegen den gemerkten Filter, der Filter bleibt gemerkt (LLH-2502)', async () => {
     // Gebunden wie nach dem Anmelden: ein Stand ohne Besitzer ginge bei der Bindung (LLH-1428).
     listenGedaechtnisBinden(admin.id);
-    sessionStorage.setItem('lfh:liste:personal:7', 'f.status=verfuegbar');
+    sessionStorage.setItem('lfh:liste:kraefte-personen:7', 'f.status=verfuegbar');
     const { container } = render(
       einsatz(),
       disponiert,
       [],
       einheiten,
-      '/einsaetze/7/personal?personal=10',
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=10',
     );
     await waitFor(() =>
       expect(container.querySelector('[data-row-key="10"]')).toHaveClass('zeile-hervorgehoben'),
     );
-    await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/personal'));
-    expect(sessionStorage.getItem('lfh:liste:personal:7')).toBe('f.status=verfuegbar');
+    await waitFor(() =>
+      expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen'),
+    );
+    expect(sessionStorage.getItem('lfh:liste:kraefte-personen:7')).toBe('f.status=verfuegbar');
   });
 
   it('verbirgt der Filter der offenen Liste die Kraft, nennt ein Hinweis sie und setzt den Filter zurück (LLH-2502)', async () => {
@@ -497,9 +518,9 @@ describe('PersonalPage', () => {
       disponiert,
       [],
       einheiten,
-      '/einsaetze/7/personal?f.status=verfuegbar',
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&f.status=verfuegbar',
       undefined,
-      <Link to="/einsaetze/7/personal?personal=10">Sprung</Link>,
+      <Link to="/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=10">Sprung</Link>,
     );
     await screen.findByText(/Filter zurücksetzen/);
     expect(container.querySelector('[data-row-key="10"]')).toBeNull();
@@ -514,7 +535,13 @@ describe('PersonalPage', () => {
   });
 
   it('?personal=<id> bei gescheiterter Liste der Entlassenen bleibt still statt eines Hinweises', async () => {
-    render(einsatz(), disponiert, [], einheiten, '/einsaetze/7/personal?personal=11');
+    render(
+      einsatz(),
+      disponiert,
+      [],
+      einheiten,
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=11',
+    );
     server.use(
       http.get('/api/incidents/7/personnel', ({ request }) =>
         new URL(request.url).searchParams.has('entlassene')
@@ -523,7 +550,9 @@ describe('PersonalPage', () => {
       ),
     );
     await screen.findByText('Thomas Müller');
-    await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/personal'));
+    await waitFor(() =>
+      expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen'),
+    );
     expect(screen.queryByText(/gibt es nicht \(mehr\)/)).toBeNull();
   });
 
@@ -558,9 +587,9 @@ describe('PersonalPage', () => {
       );
       const { container } = renderMitProviders(
         <Routes>
-          <Route path="/einsaetze/:id/personal" element={<PersonalPage />} />
+          <Route path="/einsaetze/:id/kraefteuebersicht" element={<PersonenAnsicht />} />
         </Routes>,
-        { route: '/einsaetze/7/personal?personal=10' },
+        { route: '/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=10' },
       );
       await screen.findByText('Thomas Müller');
       expect(
@@ -626,7 +655,8 @@ describe('PersonalPage', () => {
     expect(kopf).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('Anna Alt')).toBeNull();
     // Die aktive Liste zählt nur ihre eigene Kraft.
-    expect(screen.getByText('1 Kräfte')).toBeInTheDocument();
+    const kopfzeile = document.querySelector<HTMLElement>('[data-lfh="seitenkopf"]')!;
+    expect(within(kopfzeile).getByText('1 Kräfte')).toBeInTheDocument();
     await userEvent.click(kopf);
     // Der Name führt in die Ansicht der entlassenen Person (D8): dort steht ihr Nachweis.
     expect(await screen.findByRole('link', { name: 'Anna Alt' })).toHaveAttribute(
@@ -996,44 +1026,48 @@ describe('PersonalPage', () => {
     expect(within(zeile).queryByRole('alert')).toBeNull();
   });
 
-  it('der Spaltenschalter meldet Träger, Ruhe, Bemerkung und (unter xxl) Abschnitt als ausgeblendet, als TEXT', async () => {
+  it('der Spaltenschalter meldet die vorab ausgeblendeten Spalten als TEXT (LLH-2543)', async () => {
     /**
      * Kein Zähl-Abzeichen: ein antd-`Badge` mit `count` und ohne `color` rendert auf
      * `token.colorError` — Rot für einen Spaltenzähler bricht „Rot bedient nichts". Der Zähler
      * steht im zugänglichen Namen des Knopfes.
      */
-    setzeViewportBreite(1440);
+    localStorage.removeItem('lfh:spalten:kraefte-personen');
+    setzeViewportBreite(1600);
     render(einsatz());
-    await bereit();
-    // Abschnitt weicht unter `xxl` wie auf der Fahrzeugseite (LLH-1096). Ohne eigene Wahl steht
-    // kein Zähler im Namen (LLH-1790); nach einer Wahl zählt er alle verborgenen Spalten.
+    await screen.findByRole('link', { name: 'Thomas Müller' });
+    // Ohne eigene Wahl steht kein Zähler im Namen (LLH-1790); nach einer Wahl zählt er alle
+    // verborgenen Spalten.
     expect(screen.getByRole('button', { name: /^Spalten —/ })).toBeInTheDocument();
-    for (const kopf of ['Träger', 'Ruhe', 'Bemerkung', 'Abschnitt']) {
+    for (const kopf of ['Einheit', 'Abschnitt', 'Position', 'Träger', 'Ruhe', 'Bemerkung']) {
       expect(screen.queryByRole('columnheader', { name: kopf })).toBeNull();
     }
     await blendeEin('Ruhe');
-    expect(screen.getByRole('button', { name: /Spalten · 3 ausgeblendet/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Spalten · 5 ausgeblendet/ })).toBeInTheDocument();
   });
 
   it.each([
-    // Je ein Platz mehr seit der Abschnitt-Spalte ab `xxl` (LLH-1096).
-    [1024, 5],
-    [1366, 4],
-    [1440, 4],
+    [1024, [], ['Qualifikation', 'Einsatzfunktion']],
+    [1366, ['Qualifikation'], ['Einsatzfunktion']],
+    [1440, ['Qualifikation'], ['Einsatzfunktion']],
+    [1600, ['Qualifikation', 'Einsatzfunktion'], []],
   ])(
-    'bei %i px stehen Einheit, Fahrzeug und Position ohne Schalter im Bild (%i ausgeblendet, LLH-1060 D7)',
-    async (breite, anzahl) => {
+    'bei %i px stehen die Spalten des Bilds ohne Schalter, was weicht, steht im Schalter (LLH-2543)',
+    async (breite, dazu, weicht) => {
+      localStorage.removeItem('lfh:spalten:kraefte-personen');
       setzeViewportBreite(breite);
       render(einsatz());
-      await bereit();
-      // Ohne eigene Wahl kein Zähler im Namen (LLH-1790); verborgen sind trotzdem `anzahl`.
-      expect(screen.getByRole('button', { name: /^Spalten —/ })).toBeInTheDocument();
-      void anzahl;
-      for (const kopf of ['Einheit', 'Fahrzeug', 'Position', 'Status', 'Einsatzdauer']) {
-        // Am Anfang: der Kopf „Status“ trägt dahinter den Filterauslöser (LLH-1086).
+      await screen.findByRole('link', { name: 'Thomas Müller' });
+      for (const kopf of [...dazu, 'Fahrzeug', 'Status', 'Im Einsatz']) {
+        // Am Anfang: Köpfe mit Filter tragen dahinter den Filterauslöser (LLH-1086).
         expect(
           screen.getByRole('columnheader', { name: new RegExp(`^${kopf}`) }),
         ).toBeInTheDocument();
+      }
+      // Einsatzfunktion und Qualifikation weichen schmaleren Schirmen (Platz für eingeblendete
+      // Einheit und Position, e2e/gate1-ueberlauf.spec.ts).
+      for (const kopf of weicht) {
+        expect(screen.queryByRole('columnheader', { name: new RegExp(`^${kopf}`) })).toBeNull();
       }
     },
   );
@@ -1093,7 +1127,7 @@ describe('PersonalPage', () => {
     expect(vorher).toEqual(['12', '10']);
 
     act(() => screen.getByRole('button', { name: 'Einheit zu Zora Zebra eintragen' }).focus());
-    const sicht = screen.getByRole('region', { name: 'Personal im Einsatz' });
+    const sicht = screen.getByRole('region', { name: 'Personen im Einsatz' });
     expect(sicht.contains(document.activeElement)).toBe(true);
 
     act(() => {
@@ -1186,7 +1220,7 @@ function zelleNachKopf(container: HTMLElement, zeile: HTMLElement, kopf: string)
  * Je Zusicherung „X nicht im DOM" steht die Partnerzusicherung „X ist im DOM" mit gleichem Literal;
  * je Fall scheitert genau eine Query, damit „Erneut abrufen" eindeutig bleibt.
  */
-describe('PersonalPage · Datenzustände', () => {
+describe('PersonenAnsicht · Datenzustände', () => {
   const gruenerBoden = () => [
     meHandler(admin),
     http.get('/api/incidents/7', () => HttpResponse.json(einsatz())),
@@ -1206,9 +1240,9 @@ describe('PersonalPage · Datenzustände', () => {
     server.use(...abweichungen, ...gruenerBoden());
     return renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/personal" element={<PersonalPage />} />
+        <Route path="/einsaetze/:id/kraefteuebersicht" element={<PersonenAnsicht />} />
       </Routes>,
-      { route: '/einsaetze/7/personal' },
+      { route: '/einsaetze/7/kraefteuebersicht?ansicht=personen' },
     );
   }
 
@@ -1300,9 +1334,9 @@ describe('PersonalPage · Datenzustände', () => {
       client.setQueryData(einsatzKeys.modulFreigaben(7), freigabenFixture());
       renderMitProviders(
         <Routes>
-          <Route path="/einsaetze/:id/personal" element={<PersonalPage />} />
+          <Route path="/einsaetze/:id/kraefteuebersicht" element={<PersonenAnsicht />} />
         </Routes>,
-        { route: '/einsaetze/7/personal', client },
+        { route: '/einsaetze/7/kraefteuebersicht?ansicht=personen', client },
       );
       expect(
         await screen.findByText('Disponiertes Personal konnte nicht geladen werden'),
@@ -1317,7 +1351,7 @@ describe('PersonalPage · Datenzustände', () => {
  * aufgenommen — der Fall für den Serienmodus. Geprüft wird, was an dieser Maske verdrahtet ist:
  * Fokus, Enter, Serie, Wertübernahme. Die Hülle prüft `components/Erfassung.test.tsx`.
  */
-describe('PersonalPage — Ad-hoc-Schnellerfassung', () => {
+describe('PersonenAnsicht — Ad-hoc-Schnellerfassung', () => {
   /**
    * Immer im Dialog greifen: die Tabelle dahinter trägt eine sortierbare Spalte „Name" mit
    * `aria-label`, ein `getByLabelText('Name')` auf `screen` fände zwei Knoten.
@@ -1447,7 +1481,7 @@ async function oeffnePersonalAuswahl() {
   await userEvent.click(within(dialog).getByRole('combobox', { name: 'Personen' }));
 }
 
-describe('PersonalPage — Kräfte-Zeitachse (LFH-552)', () => {
+describe('PersonenAnsicht — Kräfte-Zeitachse (LFH-552)', () => {
   const zelleDerSpalte = (titel: string) => {
     const kopf = [...document.querySelectorAll('th')].map((t) => t.textContent);
     const i = kopf.indexOf(titel);
@@ -1466,9 +1500,9 @@ describe('PersonalPage — Kräfte-Zeitachse (LFH-552)', () => {
     render(einsatz());
     await screen.findByText('Thomas Müller');
     await zeigeRuhe();
-    await waitFor(() => expect(zelleDerSpalte('Einsatzdauer')).toHaveTextContent('—'));
+    await waitFor(() => expect(zelleDerSpalte('Im Einsatz')).toHaveTextContent('—'));
     expect(zelleDerSpalte('Ruhe')).toHaveTextContent('—');
-    expect(zelleDerSpalte('Einsatzdauer').textContent).not.toMatch(/\d/);
+    expect(zelleDerSpalte('Im Einsatz').textContent).not.toMatch(/\d/);
   });
 
   it('laufende Periode: Einsatzdauer steht, Ruhe fehlt', async () => {
@@ -1487,12 +1521,10 @@ describe('PersonalPage — Kräfte-Zeitachse (LFH-552)', () => {
     render(einsatz());
     await screen.findByText('Thomas Müller');
     await zeigeRuhe();
-    await waitFor(() => expect(zelleDerSpalte('Einsatzdauer')).toHaveTextContent('2 h 05 min'));
+    await waitFor(() => expect(zelleDerSpalte('Im Einsatz')).toHaveTextContent('2 h 05 min'));
     expect(zelleDerSpalte('Ruhe')).toHaveTextContent('—');
     // Unter den Grenzwerten keine Einstufung (LLH-730).
-    expect(
-      zelleDerSpalte('Einsatzdauer').querySelector('[data-lfh="dauer-einstufung"]'),
-    ).toBeNull();
+    expect(zelleDerSpalte('Im Einsatz').querySelector('[data-lfh="dauer-einstufung"]')).toBeNull();
   });
 
   // Spec `kraefte-zeitachse`, „Einstufung gegen die Grenzwerte des Einsatzes“ (LLH-730).
@@ -1521,10 +1553,8 @@ describe('PersonalPage — Kräfte-Zeitachse (LFH-552)', () => {
     render(einsatz());
     await screen.findByText('Thomas Müller');
     await zeigeRuhe();
-    await waitFor(() =>
-      expect(zelleDerSpalte('Einsatzdauer')).toHaveTextContent('1 h Ruhe zu kurz'),
-    );
-    expect(zelleDerSpalte('Einsatzdauer').querySelector('[title]')?.getAttribute('title')).toMatch(
+    await waitFor(() => expect(zelleDerSpalte('Im Einsatz')).toHaveTextContent('1 h Ruhe zu kurz'));
+    expect(zelleDerSpalte('Im Einsatz').querySelector('[title]')?.getAttribute('title')).toMatch(
       /^Ruhe davor 2 h, Mindestruhe 8 h · Im Dienst seit /,
     );
     // „Ruhe“ bleibt neutral: ohne Wort.
@@ -1550,7 +1580,7 @@ describe('PersonalPage — Kräfte-Zeitachse (LFH-552)', () => {
     await screen.findByText('Thomas Müller');
     await zeigeRuhe();
     await waitFor(() => expect(zelleDerSpalte('Ruhe')).toHaveTextContent('1 h'));
-    expect(zelleDerSpalte('Einsatzdauer')).toHaveTextContent('—');
+    expect(zelleDerSpalte('Im Einsatz')).toHaveTextContent('—');
     expect(document.querySelector('[data-lfh="dauer-einstufung"]')).toBeNull();
   });
 });
@@ -1560,7 +1590,7 @@ describe('PersonalPage — Kräfte-Zeitachse (LFH-552)', () => {
  * der Gruppe „Demo-Daten“ hinter allen echten Personen; disponiertes Demo-Personal trägt die
  * Marke „Demo“ in der Tabelle.
  */
-describe('PersonalPage · Demo-Marke', () => {
+describe('PersonenAnsicht · Demo-Marke', () => {
   const stamm = (id: number, name: string, personalnummer: string, ist_demo: boolean) => ({
     id,
     benutzer_id: null,
@@ -1594,9 +1624,9 @@ describe('PersonalPage · Demo-Marke', () => {
     );
     return renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/personal" element={<PersonalPage />} />
+        <Route path="/einsaetze/:id/kraefteuebersicht" element={<PersonenAnsicht />} />
       </Routes>,
-      { route: '/einsaetze/7/personal' },
+      { route: '/einsaetze/7/kraefteuebersicht?ansicht=personen' },
     );
   }
 
@@ -1646,7 +1676,7 @@ describe('PersonalPage · Demo-Marke', () => {
 });
 
 /** LFH-983: Der Kopf öffnet nur; disponiert wird im Dialog mit Absende-Knopf im Formular. */
-describe('PersonalPage · Disponieren im Dialog (LFH-983)', () => {
+describe('PersonenAnsicht · Disponieren im Dialog (LFH-983)', () => {
   it('der Kopf trägt Knöpfe, kein Auswahlfeld; der Dialog sendet erst über den Knopf', async () => {
     const { container } = render(einsatz());
     await screen.findByText('Thomas Müller');
@@ -1656,7 +1686,8 @@ describe('PersonalPage · Disponieren im Dialog (LFH-983)', () => {
       within(kopf)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Personal disponieren', 'Ad-hoc-Person']);
+      // Der Druck der Liste (LLH-2543) mit dem Pfeil seiner Abwandlungen.
+    ).toEqual(['Personal disponieren', 'Ad-hoc-Person', 'Drucken / als PDF', '']);
 
     await userEvent.click(within(kopf).getByRole('button', { name: 'Personal disponieren' }));
     const dialog = await screen.findByRole('dialog');
@@ -1673,7 +1704,7 @@ describe('PersonalPage · Disponieren im Dialog (LFH-983)', () => {
  * Abschnitt, Träger und Position filtern, jede vergleichbare Spalte sortiert, der Stand steht in der
  * Adresse.
  */
-describe('PersonalPage · Sortieren und Filtern (LLH-1096)', () => {
+describe('PersonenAnsicht · Sortieren und Filtern (LLH-1096)', () => {
   const einheitenMitAbschnitt = [
     { ...einheiten[0], abschnitt_id: 20, abschnitt_name: 'EA Süd' },
     { ...einheiten[0], id: 4, name: 'Staffel', abschnitt_id: 10, abschnitt_name: 'EA Nord' },
@@ -1700,12 +1731,20 @@ describe('PersonalPage · Sortieren und Filtern (LLH-1096)', () => {
 
     await kopfFilterWaehlen('Abschnitt', ['EA Nord (1)']);
     await waitFor(() => expect(folge()).toEqual(['11']));
-    await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/personal?f.abschnitt=EA%2520Nord'));
+    await waitFor(() =>
+      expect(ort.aktuell).toBe(
+        '/einsaetze/7/kraefteuebersicht?ansicht=personen&f.abschnitt=EA%2520Nord',
+      ),
+    );
 
     await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
     await waitFor(() => expect(folge()).toHaveLength(2));
     await userEvent.click(sortTarget(screen.getByRole('columnheader', { name: /^Position/ })));
-    await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/personal?sort=position%3Aauf'));
+    await waitFor(() =>
+      expect(ort.aktuell).toBe(
+        '/einsaetze/7/kraefteuebersicht?ansicht=personen&sort=position%3Aauf',
+      ),
+    );
   });
 
   it('eine Adresse mit Filter zeigt dieselbe Liste', async () => {
@@ -1715,12 +1754,203 @@ describe('PersonalPage · Sortieren und Filtern (LLH-1096)', () => {
       [disponiert[0], zweite],
       [],
       einheitenMitAbschnitt,
-      '/einsaetze/7/personal?f.position=mannschaft',
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&f.position=mannschaft',
     );
     await screen.findByText('Anna Berg');
     expect(screen.queryByText('Thomas Müller')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Filter Position: Mannschaft entfernen' }),
     ).toBeInTheDocument();
+  });
+});
+
+/**
+ * Die Ansicht „Personen“ der Kräfte (LLH-2543, Entwurf LLH-2294): Spalten wie im Bild, Gruppieren
+ * nach Einheit · Abschnitt · keine in der Adresse, die Ansichtswahl führt zur Tafel, ohne Freigabe
+ * Personal steht die Sperre mit Grund.
+ */
+describe('PersonenAnsicht · Ansicht der Kräfte (LLH-2543)', () => {
+  const einheitenMitAbschnitt = [
+    { ...einheiten[0], abschnitt_id: 20, abschnitt_name: 'EA Süd' },
+    { ...einheiten[0], id: 4, name: 'Staffel', abschnitt_id: 10, abschnitt_name: 'EA Nord' },
+  ];
+  const zweite = {
+    ...disponiert[0],
+    id: 11,
+    personal_id: 6,
+    name: 'Anna Berg',
+    funktion: 'Notfallsanitäter',
+    staerke_position: 'mannschaft',
+    einheit_id: 4,
+    fahrzeug_id: null,
+  };
+
+  it('zeigt vorab Name, Qualifikation, Einsatzfunktion, Fahrzeug, Status und Im Einsatz', async () => {
+    localStorage.removeItem('lfh:spalten:kraefte-personen');
+    setzeViewportBreite(1600);
+    render(einsatz());
+    await screen.findByRole('link', { name: 'Thomas Müller' });
+    const koepfe = [...document.querySelectorAll('thead th')]
+      .map((t) => t.getAttribute('aria-label') ?? t.textContent?.trim())
+      .filter(Boolean);
+    for (const kopf of ['Name', 'Qualifikation', 'Einsatzfunktion', 'Fahrzeug', 'Status']) {
+      expect(koepfe).toContain(kopf);
+    }
+    expect(koepfe.some((k) => k?.startsWith('Im Einsatz'))).toBe(true);
+    // Einheit und Position sind einblendbar, nicht weg: die Gruppen tragen die Einheit.
+    for (const kopf of ['Einheit', 'Position', 'Abschnitt', 'Träger', 'Ruhe', 'Bemerkung']) {
+      expect(koepfe).not.toContain(kopf);
+    }
+    expect(screen.getByRole('button', { name: /^Spalten —/ })).toBeInTheDocument();
+  });
+
+  it('gruppiert nach Abschnitt und schreibt die Wahl in die Adresse', async () => {
+    setzeViewportBreite(1600);
+    const { container } = render(einsatz(), [disponiert[0], zweite], [], einheitenMitAbschnitt);
+    await bereit('Anna Berg');
+    await gruppiert(container);
+    await waehle('Gruppieren', 'Abschnitt');
+    await waitFor(() => expect(ort.aktuell).toContain('gruppe=abschnitt'));
+    const streifen = await waitFor(() => {
+      const s = container.querySelector<HTMLElement>('[data-lfh="datensicht-gruppenzaehler"]');
+      expect(s).toHaveTextContent('EA Nord');
+      return s!;
+    });
+    expect(streifen).toHaveTextContent('EA Süd');
+    expect(streifen).not.toHaveTextContent('Zugtrupp');
+  });
+
+  it('„keine“ zeigt die Liste ohne Gruppen', async () => {
+    const { container } = render(
+      einsatz(),
+      [disponiert[0], zweite],
+      [],
+      einheitenMitAbschnitt,
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&gruppe=keine',
+    );
+    await bereit('Anna Berg');
+    expect(container.querySelector('[data-lfh="datensicht-gruppenzaehler"]')).toBeNull();
+  });
+
+  it('die Ansichtswahl führt zur Tafel und zum Verlauf', async () => {
+    render(einsatz());
+    await bereit();
+    const wahl = screen.getByRole('radiogroup', { name: 'Ansicht' });
+    expect(within(wahl).getByRole('radio', { name: 'Personen' })).toBeChecked();
+    await userEvent.click(within(wahl).getByRole('radio', { name: 'Verlauf' }));
+    await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=verlauf'));
+  });
+
+  it('ohne Freigabe Personal steht die Sperre mit Grund, die Liste wird nicht abgefragt', async () => {
+    let abgefragt = false;
+    const merke = ({ request }: { request: Request }) => {
+      if (new URL(request.url).pathname === '/api/incidents/7/personnel') abgefragt = true;
+    };
+    server.events.on('request:start', merke);
+    server.use(
+      http.get('/api/incidents/7/module-access', () =>
+        HttpResponse.json(freigabenFixture({ personal: { zugriff: false } })),
+      ),
+    );
+    render(einsatz());
+    expect(await screen.findByText('Modul Personal gesperrt')).toBeInTheDocument();
+    server.events.removeListener('request:start', merke);
+    expect(screen.getByRole('radiogroup', { name: 'Ansicht' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Personal disponieren' })).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(abgefragt).toBe(false);
+  });
+});
+
+describe('PersonenAnsicht — Fragezeile (LLH-2547)', () => {
+  /** Ohne Einheit und einsatzbereit: frei. Thomas Müller steht gebunden in der Einheit. */
+  const ohneEinheit = {
+    ...disponiert[0],
+    id: 11,
+    personal_id: 6,
+    name: 'Erika Muster',
+    einheit_id: null,
+    fahrzeug_id: null,
+    status_id: 3,
+    status_label: 'einsatzbereit',
+    status_kategorie: 'verfuegbar',
+  };
+  const zeilen = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')].map((z) =>
+      z.getAttribute('data-row-key'),
+    );
+  const frei = () => screen.getByRole('button', { name: /Wer ist frei/ });
+
+  it('steht über der Liste mit denselben Fragen wie die Tafel', async () => {
+    render(einsatz(), [disponiert[0], ohneEinheit]);
+    await bereit();
+    const zeile = screen.getByRole('group', { name: 'Fragen zur Lage der Kräfte' });
+    expect(
+      within(zeile)
+        .getAllByRole('button')
+        .map((k) => k.getAttribute('data-frage')),
+    ).toEqual(['da', 'frei', 'rueckmeldung', 'abloesung', 'ausfall', 'erwartet']);
+  });
+
+  it('eine gewählte Frage filtert die Liste, steht in der Adresse und im Filterhinweis', async () => {
+    const { container } = render(einsatz(), [disponiert[0], ohneEinheit]);
+    await bereit();
+    await waitFor(() => expect(frei()).toBeEnabled());
+    await userEvent.click(frei());
+    await waitFor(() => expect(zeilen(container)).toEqual(['11']));
+    expect(frei()).toHaveAttribute('aria-pressed', 'true');
+    expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen&frage=frei');
+    const band = container.querySelector('[data-lfh="filterhinweis"]');
+    expect(band).toHaveTextContent('1 von 2 Kräften');
+    expect(band).toHaveTextContent('Wer ist frei');
+    // Dieselbe Frage noch einmal hebt auf.
+    await userEvent.click(frei());
+    await waitFor(() => expect(zeilen(container).sort()).toEqual(['10', '11']));
+    expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen');
+  });
+
+  it('?frage= filtert schon beim Aufbau; „Filter zurücksetzen“ räumt die Frage', async () => {
+    const { container } = render(
+      einsatz(),
+      [disponiert[0], ohneEinheit],
+      [],
+      einheiten,
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&frage=frei',
+    );
+    await waitFor(() => expect(zeilen(container)).toEqual(['11']));
+    const band = container.querySelector('[data-lfh="filterhinweis"]') as HTMLElement;
+    await userEvent.click(within(band).getByRole('button', { name: 'Filter zurücksetzen' }));
+    await waitFor(() => expect(zeilen(container).sort()).toEqual(['10', '11']));
+    expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen');
+  });
+
+  it('die Frage bleibt beim Wechsel zur Tafel und zum Verlauf stehen', async () => {
+    render(
+      einsatz(),
+      [disponiert[0], ohneEinheit],
+      [],
+      einheiten,
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&frage=frei',
+    );
+    await screen.findByText('Erika Muster');
+    const wahl = screen.getByRole('radiogroup', { name: 'Ansicht' });
+    await userEvent.click(within(wahl).getByRole('radio', { name: 'Tafel' }));
+    await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?frage=frei'));
+  });
+
+  it('Verlauf behält die Frage ebenfalls', async () => {
+    render(
+      einsatz(),
+      [disponiert[0], ohneEinheit],
+      [],
+      einheiten,
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&frage=frei',
+    );
+    await screen.findByText('Erika Muster');
+    const wahl = screen.getByRole('radiogroup', { name: 'Ansicht' });
+    await userEvent.click(within(wahl).getByRole('radio', { name: 'Verlauf' }));
+    await waitFor(() =>
+      expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=verlauf&frage=frei'),
+    );
   });
 });

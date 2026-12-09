@@ -356,6 +356,7 @@ fn serde_wire_gleich_as_str() {
         Verbraucht,
         DesinfektionNoetig,
     });
+    enum_wire_as_str!(lifeline_hub::material::bewegung::MaterialMovementKind { Issue, Return });
 
     // katalog
     enum_wire_as_str!(lifeline_hub::katalog::Betriebsart { Tmo, Dmo });
@@ -1803,6 +1804,8 @@ fn demo_bericht_enums_wire() {
         Schichtmodell => "schichtmodell",
         Planung => "planung",
         Konto => "konto",
+        Qualifikation => "qualifikation",
+        Einheitenstatus => "fahrzeug_status",
     });
     // LLH-1576: Die Lage steht im Pfad und als `szenario` am Import-Kopf (CHECK in 0290).
     enum_wire!(lifeline_hub::demo::DemoLage {

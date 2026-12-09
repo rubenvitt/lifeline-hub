@@ -13,7 +13,6 @@ import BetreuungsstelleDetailPage from './BetreuungsstelleDetailPage';
 import DokumentePage from './DokumentePage';
 import EinheitAusVorlagePage from './EinheitAusVorlagePage';
 import EinheitDetailPage from './EinheitDetailPage';
-import EinheitenPage from './EinheitenPage';
 import EinsatzabschnittePage from './EinsatzabschnittePage';
 import EinsatzdatenPage from './EinsatzdatenPage';
 import EinsatzEinstellungenPage from './EinsatzEinstellungenPage';
@@ -28,7 +27,7 @@ import LageberichtePage from './LageberichtePage';
 import LagebesprechungPage from './LagebesprechungPage';
 import LagekartePage from './LagekartePage';
 import MaterialPage from './MaterialPage';
-import PersonalPage from './PersonalPage';
+import PersonenAnsicht from '../kraefte/personen/PersonenAnsicht';
 import SchaedenPage from './SchaedenPage';
 import TierePage from './TierePage';
 import UnfallhilfsstellenPage from './UnfallhilfsstellenPage';
@@ -73,13 +72,6 @@ const FAELLE: {
     pfad: 'dokumente',
     modul: 'dokumente',
     element: <DokumentePage />,
-  },
-  {
-    seite: 'Einheiten',
-    muster: 'einheiten',
-    pfad: 'einheiten',
-    modul: 'einheiten',
-    element: <EinheitenPage />,
   },
   {
     seite: 'Einsatzabschnitte',
@@ -159,11 +151,12 @@ const FAELLE: {
     element: <MaterialPage />,
   },
   {
-    seite: 'Personal',
-    muster: 'personal',
-    pfad: 'personal',
-    modul: 'personal',
-    element: <PersonalPage />,
+    // Die Personalliste ist die Ansicht „Personen“ der Kräfte (LLH-2543).
+    seite: 'Kräfte · Personen',
+    muster: 'kraefteuebersicht',
+    pfad: 'kraefteuebersicht?ansicht=personen',
+    modul: 'kraefteuebersicht',
+    element: <PersonenAnsicht />,
   },
   {
     seite: 'Schäden',

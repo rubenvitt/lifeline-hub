@@ -30,7 +30,11 @@ export interface components {
             id: number;
             stichwort?: string | null;
         };
-        /** @description Ein Vermisstenabgleich (1:1 zu `person_abgleich`). */
+        /**
+         * @description Ein Vermisstenabgleich (1:1 zu `person_abgleich`), dazu die Registriernummern beider
+         *     Personen (LLH-2303): die IDs zählen über alle Einsätze und sind nie die Nummer, die die Seite
+         *     zeigt.
+         */
         AbgleichAnzeige: {
             /** Format: int64 */
             einsatz_id: number;
@@ -42,11 +46,21 @@ export interface components {
             erstellt_von: number;
             /** Format: int64 */
             gefunden_person_id: number;
+            /**
+             * Format: int64
+             * @description Registriernummer der gefundenen Person, je Einsatz gezählt.
+             */
+            gefunden_registrier_nr: number;
             /** Format: int64 */
             id: number;
             status: components["schemas"]["AbgleichStatus"];
             /** Format: int64 */
             vermisst_person_id: number;
+            /**
+             * Format: int64
+             * @description Registriernummer der vermissten Person (`R-042` in der Anzeige), je Einsatz gezählt.
+             */
+            vermisst_registrier_nr: number;
         };
         /**
          * @description Abgleich-Status (Schema-Anker für die OpenAPI-Union, LFH-120). Wire == `status`.
@@ -2628,7 +2642,7 @@ export interface components {
          * @description Stammdatenart im Bericht. Wire == `as_str()`.
          * @enum {string}
          */
-        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto";
+        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto" | "qualifikation" | "fahrzeug_status";
         /**
          * @description Vorgang, den ein Bericht beschreibt. Wire == `as_str()`.
          * @enum {string}
@@ -6932,6 +6946,54 @@ export interface components {
             entlassen_at: string;
             /** Format: int64 */
             uhs_id?: number | null;
+        };
+        /**
+         * @description Eine gebuchte Bewegung. Zeiten im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC): `recorded_at` ist
+         *     die Zeit am Gerät (nach der Serveruhr gekappt), `booked_at` die Buchung beim Server.
+         */
+        MaterialMovement: {
+            booked_at: string;
+            client_id?: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            issued_after: number;
+            /**
+             * Format: int64
+             * @description Ausgegebene Menge des Postens vor und nach dieser Bewegung.
+             */
+            issued_before: number;
+            kind: components["schemas"]["MaterialMovementKind"];
+            /** Format: int64 */
+            quantity: number;
+            recorded_at: string;
+        };
+        /**
+         * @description Eine Bewegung für „Letzte Buchungen“ (LLH-2536): wann, wie viel und von welchem Konto (am Gerät
+         *     dessen Bezeichnung, sonst der Anzeigename der Person). `recorded_at` im Wire-Format wie
+         *     [`MaterialMovement`].
+         */
+        MaterialMovementEntry: {
+            booked_by: string;
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["MaterialMovementKind"];
+            /** Format: int64 */
+            quantity: number;
+            recorded_at: string;
+        };
+        /**
+         * @description Art einer Bewegung: `issue` = entnommen (Ausgabe steigt), `return` = zurückgelegt (sinkt).
+         * @enum {string}
+         */
+        MaterialMovementKind: "issue" | "return";
+        /**
+         * @description Antwort von `POST …/material/{em_id}/movements`: die Bewegung und der Posten danach (bei einem
+         *     Replay der Posten, wie er jetzt steht).
+         */
+        MaterialMovementResult: {
+            material: components["schemas"]["EinsatzMaterialAnzeige"];
+            movement: components["schemas"]["MaterialMovement"];
         };
         /**
          * @description Antwort des PATCH einer Materialzeile: die Zeile wie bisher, dazu der Beleg für „Rückgängig“,

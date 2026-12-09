@@ -20,6 +20,8 @@ const lies = (relativ: string) => readFileSync(join(src, relativ), 'utf-8');
 const APP_LAYOUT = 'components/AppLayout.tsx';
 const EINSATZ_LAYOUT = 'einsatz/EinsatzLayout.tsx';
 const APP = 'App.tsx';
+/** Weiche der Kräfteübersicht (LLH-2543): trägt die Ladefläche der Tafel. */
+const KRAEFTE_SEITE = 'pages/KraefteSeite.tsx';
 const INDEX_CSS = 'index.css';
 
 /** Zählt Vorkommen, Kommentare ausdrücklich eingeschlossen: ein Erklärtext in einer GEPRÜFTEN
@@ -41,11 +43,12 @@ describe('Seitenrinne — die Verdrahtung (LFH-329 · B1)', () => {
     }
   });
 
-  it('die zwei Ladeflächen in App.tsx sind die Gerippe-Seite, ohne eigene Polsterung', () => {
+  it('die zwei Ladeflächen (App.tsx, KraefteSeite) sind die Gerippe-Seite, ohne eigene Polsterung', () => {
     // Früher eigene Flächen mit der Rinne als Polsterung (als hartes Maß addierten sie auf dem
     // Handschirm den vollen Fükw-Rand obendrauf). Seit LLH-1838 steht dort `ModulGerippeSeite`,
     // die wie jede Seite im Content-Rahmen steht; eine eigene Polsterung verdoppelte die Rinne.
-    const app = lies(APP);
+    // Die Ladefläche der Tafel steht seit LLH-2543 in der Weiche `KraefteSeite`.
+    const app = lies(APP) + lies(KRAEFTE_SEITE);
     expect(treffer(app, /padding: 'var\(--lfh-seiten-polsterung\)'/g)).toBe(0);
     expect(
       treffer(app, /fallback=\{<ModulGerippeSeite modulKey="(lagekarte|kraefteuebersicht)" \/>\}/g),

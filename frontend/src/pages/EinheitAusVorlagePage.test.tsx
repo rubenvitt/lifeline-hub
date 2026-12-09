@@ -463,7 +463,7 @@ describe('EinheitAusVorlagePage · Baum', () => {
     expect(screen.getByRole('button', { name: 'Einheit bilden' })).toBeDisabled();
   });
 
-  it('eine unbekannte Vorlage (404): „gibt es nicht (mehr)“ mit Rückweg zur Gliederung', async () => {
+  it('eine unbekannte Vorlage (404): „gibt es nicht (mehr)“ mit Rückweg zur Tafel', async () => {
     zeige(
       http.get('/api/incidents/1/units/from-template/5', () =>
         HttpResponse.json(NICHT_GEFUNDEN_BODY, { status: 404 }),
@@ -471,17 +471,17 @@ describe('EinheitAusVorlagePage · Baum', () => {
     );
     await erwarteNichtGefunden({
       titel: 'Diese Vorlage gibt es nicht (mehr)',
-      knopf: 'Zur Gliederung',
+      knopf: 'Zur Tafel',
     });
-    await userEvent.click(screen.getByRole('button', { name: 'Zur Gliederung' }));
-    expect(await screen.findByTestId('ort')).toHaveTextContent('/einsaetze/1/einheiten');
+    await userEvent.click(screen.getByRole('button', { name: 'Zur Tafel' }));
+    expect(await screen.findByTestId('ort')).toHaveTextContent('/einsaetze/1/kraefteuebersicht');
   });
 
   it('eine ungültige Kennung in der Adresse zeigt dasselbe Muster', async () => {
     zeigeAn('/einsaetze/1/einheiten/aus-vorlage/fuenf');
     await erwarteNichtGefunden({
       titel: 'Diese Vorlage gibt es nicht (mehr)',
-      knopf: 'Zur Gliederung',
+      knopf: 'Zur Tafel',
     });
   });
 
@@ -573,11 +573,11 @@ describe('EinheitAusVorlagePage · Absenden', () => {
     await warteAufBaum();
     await userEvent.click(screen.getByRole('button', { name: 'Einheit bilden' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeDisabled());
-    await userEvent.click(screen.getByRole('link', { name: 'Einheiten' }));
-    expect(await screen.findByTestId('ort')).toHaveTextContent('/einsaetze/1/einheiten');
+    await userEvent.click(screen.getByRole('link', { name: 'Kräfte' }));
+    expect(await screen.findByTestId('ort')).toHaveTextContent('/einsaetze/1/kraefteuebersicht');
     freigeben();
     expect(await screen.findByText('Einheit gebildet')).toBeInTheDocument();
-    expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/einheiten$/);
+    expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/kraefteuebersicht$/);
   });
 
   it('eine Ablehnung steht an der Zeile, ohne Toast; die Vorschau wird abgeglichen (D14)', async () => {
@@ -681,7 +681,7 @@ describe('EinheitAusVorlagePage · Absenden', () => {
     freigeben();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-    expect(await screen.findByTestId('ort')).toHaveTextContent('/einsaetze/1/einheiten');
+    expect(await screen.findByTestId('ort')).toHaveTextContent('/einsaetze/1/kraefteuebersicht');
   });
 
   it('über dem Deckel bleibt „Einheit bilden“ gesperrt und nennt den Grund (D7)', async () => {

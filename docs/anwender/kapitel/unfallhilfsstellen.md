@@ -213,11 +213,9 @@ Aufbereitung“. Die Verfügbarkeit eines Platzes lässt sich im Platzmenü auch
 („als frei markieren“, „als defekt markieren“, „als in Aufbereitung markieren“, „als gesperrt
 markieren“).
 
-Ein Verbleib „Transport“, „Notunterkunft“ oder „Entlassung vor Ort“ beendet den Aufenthalt in der
-Stelle, ebenso der Status „verstorben“ oder „abgemeldet“ einer Person und ihr Stornieren, auch
-wenn das im Modul „Betroffene“ geschieht. „Verbleib des Leichnams“ beendet ihn nicht: Die Person
-fehlt dann in der Liste der Betroffenen, belegt hier aber weiter ihren Platz, bis sie auf
-„verstorben“ gesetzt oder ausgetragen wird.
+Ein Verbleib „Transport“, „Notunterkunft“, „Entlassung vor Ort“ oder „Verbleib des Leichnams“
+beendet den Aufenthalt in der Stelle, ebenso der Status „verstorben“ oder „abgemeldet“ einer Person
+und ihr Stornieren, auch wenn das im Modul „Betroffene“ geschieht.
 
 ### Reihenfolge nach Dringlichkeit
 

@@ -1857,7 +1857,7 @@ describe('BrDetailPage — Material am Ort (LLH-1225 D13)', () => {
     expect(abrufe).toEqual([]);
   });
 
-  it('am BR-Gerät: die Posten des eigenen Raums nur lesend (LLH-1252)', async () => {
+  it('am BR-Gerät: die Posten des eigenen Raums, einzige Handlung „Weitergeben“ (LLH-1252, LLH-2537)', async () => {
     server.use(http.get('/api/auth/me', () => HttpResponse.json(GERAET_BR_ME)));
     const { abrufe } = seite(brDetail());
     expect(
@@ -1867,9 +1867,14 @@ describe('BrDetailPage — Material am Ort (LLH-1225 D13)', () => {
     expect(zeile('Lichtmast')).toHaveTextContent('defekt');
     expect(within(sektion()).queryByText('Trage')).toBeNull();
     expect(within(sektion()).queryByText('Stromerzeuger')).toBeNull();
-    // Nur lesen (Entscheidung 22.10.2026): kein Zuordnen, Lösen, Erfassen und keine Statuswahl.
+    // Kein Zuordnen, Lösen, Erfassen und keine Statuswahl (Entscheidung 22.10.2026); je Zeile
+    // nur „Weitergeben“ an eine Einheit im Raum (LLH-2537).
     expect(within(sektion()).queryByRole('combobox')).toBeNull();
-    expect(within(sektion()).queryByRole('button')).toBeNull();
+    expect(
+      within(sektion())
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Lichtmast weitergeben']);
     expect(abrufe).toContain('material');
   });
 

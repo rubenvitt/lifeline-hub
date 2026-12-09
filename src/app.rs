@@ -1513,6 +1513,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/personnel/{ep_id}/position",
             patch(routes::einsatz_personal::position),
         )
+        // LLH-2541: Einheit und Fahrzeug in einem Schritt (Umgliedern auf der Kräfte-Tafel).
+        .route(
+            "/api/incidents/{id}/personnel/{ep_id}/placement",
+            put(routes::einsatz_personal::platzieren),
+        )
         // Kräfte-Zeitachse (LFH-552) unter dem Personal-Präfix.
         .route(
             "/api/incidents/{id}/personnel/timeline",
@@ -1591,6 +1596,17 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/incidents/{id}/material/{em_id}/split",
             post(routes::einsatz_material::aufteilen),
+        )
+        // LLH-2535: Entnehmen/Zurücklegen als einzelne Bewegung, idempotent über `client_id`.
+        .route(
+            "/api/incidents/{id}/material/{em_id}/movements",
+            post(routes::einsatz_material::bewegung_buchen)
+                .get(routes::einsatz_material::bewegungen),
+        )
+        // LLH-2537: aus einem Bereitstellungsraum an eine Einheit im Raum weitergeben.
+        .route(
+            "/api/incidents/{id}/material/{em_id}/pass-on",
+            post(routes::einsatz_material::weitergeben),
         )
         .route(
             "/api/incidents/{id}/persons",

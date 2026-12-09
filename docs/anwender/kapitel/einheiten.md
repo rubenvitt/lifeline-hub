@@ -2,7 +2,7 @@
 titel: Einheiten
 gruppen: [fuehrung]
 reihenfolge: 210
-quellen: [frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenPage.tsx, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/einheitenGliederung.ts, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, src/einheit/mod.rs, src/einheit/repo.rs, src/einheit/mitglied_repo.rs, src/einheit/aus_vorlage.rs, src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx]
+quellen: [frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenWeiterleitung.tsx, frontend/src/kraefte/EinheitBildenDialog.tsx, frontend/src/kraefte/arbeitsplatz/, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, src/einheit/mod.rs, src/einheit/repo.rs, src/einheit/mitglied_repo.rs, src/einheit/aus_vorlage.rs, src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/kraefte/fmsTableauKern.ts, src/einheit/handstatus.rs, src/fahrzeug/mod.rs]
 ---
 
 ## Überblick
@@ -12,44 +12,50 @@ eine Staffel oder einen Trupp. Einheiten lassen sich einander unterstellen und e
 Einsatzabschnitt zuordnen. Ihre Ist-Stärke ergibt sich aus dem zugeordneten Personal, die
 Soll-Stärke trägt die Führung ein.
 
-Das Modul zeigt die Gliederung aller Einheiten; jede Einheit hat eine eigene Seite mit den
-Paneelen „Fahrzeuge und Besatzung“, „Kopfdaten“, „Zeitachse“, „Material“, „Funk“, „Telefon und
-weitere Verbindungen“ und „Taktisches Zeichen“, oben eine Leiste mit Sprüngen zu diesen Paneelen
-(„Funk“ führt zu Funk und Telefon); für die Einsatzverwaltung „Gerät“ mit „Gerät koppeln“ für
-das Handy der Einheit (siehe [Einheit am Gerät](geraet-einheit.md)), zuletzt „Einheit auflösen oder stornieren“. „Fahrzeuge und Besatzung“
-zeigt je Fahrzeug, wer darauf sitzt, und darunter, wer ohne Fahrzeug zur Einheit gehört. Jede
-Angabe wird an ihrem Wert geändert. Eine stehende Einheit wie ein Sanitätszug lässt sich in einem Zug aus ihrer
+Die Gliederung aller Einheiten steht auf der Tafel der Seite „Kräfte“ (Kapitel
+[Kräfteübersicht](meldebild.md)); dort steht auch „Einheit bilden“, und der Eintrag „Einheiten“
+der Navigation führt dorthin. Jede Einheit hat einen **Arbeitsplatz**: links die Gliederung aller
+Einheiten nach Abschnitten, in der Mitte die Einheit, rechts die Personen des Einsatzes. Die Mitte
+zeigt oben „Abschnitt“, „Unterstellt“, „Stärke Ist / Soll“ und „Dienst“, darunter die Reiter
+„Besatzung“, „Angaben“, „Material“ und „Zeitachse“ und unten „Untereinheit bilden“, „Ablösen“,
+„Auflösen“ und „Zur Tafel“. „Besatzung“ zeigt im Paneel „Fahrzeuge und Besatzung“ je Fahrzeug,
+wer darauf sitzt, und darunter, wer ohne Fahrzeug zur Einheit gehört. „Angaben“ trägt die Paneele
+„Kopfdaten“, „Aufträge“, „Funk“, „Telefon und weitere Verbindungen“ und „Taktisches Zeichen“, für
+die Einsatzverwaltung „Gerät“ mit „Gerät koppeln“ für das Handy der Einheit (siehe [Einheit am
+Gerät](geraet-einheit.md)), zuletzt „Einheit auflösen oder stornieren“. Jede Angabe wird an ihrem
+Wert geändert. Eine stehende Einheit wie ein Sanitätszug lässt sich in einem Zug aus ihrer
 Einheiten-Vorlage bilden, samt Untereinheiten, Fahrzeugen und Besatzung. Bilden, ändern und
 zuordnen dürfen Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
 
-### Die Gliederung lesen
+### Den Arbeitsplatz einer Einheit öffnen
 
-1. Unter „Kräfte & Mittel“ „Einheiten“ öffnen. Im Kopf der Seite steht neben dem Titel die Stärke
-   aller Einheiten mit der Verteilung der Fahrzeuge und dem Sprung in die „Kräfteübersicht“.
-2. In der Tabelle „Gliederung“ je Einheit „Einheitsführer“, „Ist“, „Soll“, „Abschnitt“ und
-   „Fahrzeuge“ lesen. Unterstellte Einheiten stehen eingerückt unter ihrer Über-Einheit; das Plus-
-   bzw. Minuszeichen vor einer Einheit klappt ihre Untereinheiten auf und zu. Am Handy steht
-   jede Einheit als Karte mit Name, „Ist“, „Soll“ und „Einheitsführer“; die Untereinheiten stehen
-   eingerückt darunter, „… Untereinträge verbergen“ klappt sie zu.
+1. Unter „Kräfte & Mittel“ „Kräfte“ öffnen (oder „Einheiten“, das zur selben Tafel führt) und auf
+   der Tafel den Namen der Einheit wählen. Der Seitenblick der Einheit öffnet sich über „Ansehen“
+   im Menü „⋮“ ihrer Karte (Kapitel [Kräfteübersicht](meldebild.md)).
+2. Links in der „Gliederung“ stehen alle Einheiten nach Abschnitten, je Abschnitt mit seiner
+   Stärke; unterstellte Einheiten stehen eingerückt unter ihrer Über-Einheit, die geöffnete ist
+   hervorgehoben. Einen anderen Namen wählen, um zu dessen Arbeitsplatz zu wechseln. Darunter
+   steht „Erwartet“ mit den zugesagten Kräften und ihrem erwarteten Eintreffen.
+3. In der Mitte oben „Abschnitt“, „Unterstellt“, „Stärke Ist / Soll“ und „Dienst“ lesen; den
+   Abschnitt und die Über-Einheit wählt ein Menü am Wert.
+4. Über die Reiter „Besatzung“, „Angaben“, „Material“ und „Zeitachse“ den Bereich wechseln. Die
+   Adresse merkt sich den Reiter; „Besatzung“ ist die Vorgabe.
 
-   ![Tabelle „Gliederung“ mit dem Sanitätszug, der eingerückten Rettungsstaffel samt Einheitsführerin und weiteren Einheiten, je mit Ist- und Soll-Stärke, Abschnitt und Fahrzeugen](../bilder/einheiten/gliederung.png)
+   ![Arbeitsplatz der Rettungsstaffel: links die Gliederung nach Abschnitten, in der Mitte Abschnitt, Unterstellung, Stärke und Dienst über dem Reiter „Besatzung“ mit den Fahrzeugen, rechts die Personen mit Suche, Filtern und freien Kräften, unten „Untereinheit bilden“, „Ablösen“, „Auflösen“ und „Zur Tafel“](../bilder/einheiten/arbeitsplatz.png)
 
-3. Den Namen einer Einheit wählen, um ihre Seite zu öffnen.
-4. Unter der Gliederung steht der Block „Erwartet“, solange eine Nachforderung zugesagt oder
-   unterwegs ist und ihre Zusage Rufnamen nennt: je Rufname, der noch keine Einheit ist, eine
-   Zeile mit Art, Stufe, erwartetem Eintreffen und Ziel. Ein Klick auf den Rufnamen öffnet die
-   Nachforderung; „Eintreffen buchen“ bucht das Eintreffen (Kapitel
-   [Kräfteübersicht](meldebild.md), „Erwartete Kräfte sehen und ihr Eintreffen buchen“). Zusagen
-   ohne Rufnamen stehen nur in der Kräfteübersicht, weil vor dem Eintreffen offen ist, ob
-   Kräfte oder Material kommen.
+5. Rechts unter „Personen“ suchen („Name, Qualifikation“) und filtern: „Frei“, „Alle“, die
+   häufigsten Qualifikationen und „Pause“, je mit ihrer Zahl. Unter den freien Personen steht
+   „Nicht frei“ mit den Personen anderer Einheiten.
+6. „Zur Tafel“ unten führt zurück auf die Seite „Kräfte“, ebenso „Kräfte“ im Pfad über dem Titel.
 
 ### Eine Einheit bilden
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. In „Einheiten“ „Einheit bilden“ wählen.
+1. Auf der Seite „Kräfte“ oben „Einheit bilden“ wählen; im Arbeitsplatz einer Einheit leistet
+   „Einheit“ über der Gliederung dasselbe.
 2. Die „Vorlage“ leer lassen, einen „Name“ eingeben und bei Bedarf einen „Typ“ und einen
    „Abschnitt“ wählen. Das Feld „Vorlage“ steht nur, wenn die Organisation aktive
    Einheiten-Vorlagen hat. Fehlt der Abschnitt, seinen Namen tippen und „„…“ als Abschnitt
@@ -57,13 +63,16 @@ Für Einsatzverwaltung und Führungspersonal:
 
    ![Dialog „Einheit bilden“ mit leerem Feld „Vorlage“, Name „2. Zug“, Typ „Zug“ und Abschnitt „Sanitätsdienst“](../bilder/einheiten/einheit-bilden.png)
 
-3. „Bilden“ wählen. Die App öffnet die Seite der neuen Einheit.
+3. „Bilden“ wählen. Die App öffnet den Arbeitsplatz der neuen Einheit.
+
+Eine Untereinheit bildet „Untereinheit bilden“ unten im Arbeitsplatz der Über-Einheit: derselbe
+Dialog ohne „Vorlage“, mit dem Abschnitt der Über-Einheit vorbelegt.
 
 ### Eine Einheit aus einer Vorlage bilden
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. In „Einheiten“ „Einheit bilden“ wählen.
+1. Auf der Seite „Kräfte“ „Einheit bilden“ wählen.
 2. Unter „Vorlage“ die Vorlage wählen, bei Bedarf einen „Abschnitt“, und „Weiter“ wählen.
    Untereinheiten einer Vorlage stehen mit ihrem Pfad, etwa „Sanitätszug Musterstadt ›
    Rettungsstaffel“.
@@ -84,7 +93,7 @@ Für Einsatzverwaltung und Führungspersonal:
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Die Einheit öffnen.
+1. Den Arbeitsplatz der Einheit öffnen und den Reiter „Angaben“ wählen.
 2. Im Paneel „Kopfdaten“ den Wert der Angabe wählen, etwa „Name“. Eine leere Angabe steht als
    Aufforderung da, etwa „Funkrufname eintragen“.
 
@@ -103,7 +112,8 @@ Für Einsatzverwaltung und Führungspersonal:
    daneben „unterbesetzt“ oder „Soll erfüllt“.
 5. Unter „Qualifikationssoll“ mit „Qualifikation fordern“ festlegen, welche Qualifikationen die
    Einheit mindestens braucht. Ohne eigenes gilt das des Einheitstyps und trägt „(Vorgabe)“;
-   alle Zeilen entfernt heißt zurück zum Einheitstyp.
+   alle Zeilen entfernt heißt zurück zum Einheitstyp. Ob es gedeckt ist, zeigt im Reiter
+   „Besatzung“ die Zeile „Qualifikation“ mit Ist und Soll; ein ungedecktes Soll trägt „fehlt“.
 6. Hat die Einheit kein Fahrzeug, unter „Status“ den Status wählen; „kein Status“ nimmt ihn
    zurück. Unten erscheint kurz „Rettungsstaffel: S2 → S3 · Rückgängig“, auch in der
    Kräfteübersicht. „Rückgängig“ stellt den Status mit seiner alten „seit“-Zeit her, auch nach
@@ -129,7 +139,7 @@ nicht. Ohne Freigabe des Moduls Nachforderungen steht sie ohne Sprung.
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Die Einheit öffnen.
+1. Den Arbeitsplatz der Einheit öffnen und den Reiter „Angaben“ wählen.
 2. Im Paneel „Taktisches Zeichen“ „Fachaufgabe eintragen“ oder „Organisation eintragen“ wählen
    (bei gesetztem Wert den Wert).
 3. Einen Eintrag wählen. Das kleine Zeichen neben der Auswahl zeigt das Zeichen mit der Wahl.
@@ -143,8 +153,11 @@ Für Einsatzverwaltung und Führungspersonal:
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Die Einheit öffnen.
-2. Im Paneel „Fahrzeuge und Besatzung“ unter „Fahrzeug zuordnen …“ ein Fahrzeug wählen. Unter
+1. Den Arbeitsplatz der Einheit öffnen. Eine freie Person rechts unter „Personen“ kommt mit
+   „→ ‹Einheit›“ an ihrer Zeile in die Einheit, ohne dass die Seite wechselt; „Andere Einheit“
+   daneben ordnet sie einer anderen Einheit zu. Ziehen auf die Besatzung geht ebenso.
+   „Disponieren“ über der Liste holt Kräfte aus dem Stamm in den Einsatz.
+2. Im Reiter „Besatzung“, Paneel „Fahrzeuge und Besatzung“, unter „Fahrzeug zuordnen …“ ein Fahrzeug wählen. Unter
    „Im Einsatz frei“ stehen Fahrzeuge im Einsatz ohne Einheit, unter „Aus dem Stamm“ Fahrzeuge
    der Organisation, die noch nicht im Einsatz sind; Demo-Fahrzeuge stehen zuletzt unter
    „Demo-Daten“. Ein Stamm-Fahrzeug wird mit der Wahl in den Einsatz geholt. Zu speichern ist
@@ -182,7 +195,7 @@ Für Einsatzverwaltung und Führungspersonal:
 
 Für Einsatzverwaltung und Führungspersonal, wenn das Modul Material freigegeben ist:
 
-1. Die Einheit öffnen. Das Paneel „Material“ zeigt jeden Posten mit Menge und Status; die
+1. Den Arbeitsplatz der Einheit öffnen und den Reiter „Material“ wählen. Das Paneel „Material“ zeigt jeden Posten mit Menge und Status; die
    Kopfzeile zählt die Posten und, falls vorhanden, den Ausfall.
 2. Unter „Material zuordnen …“ einen Posten wählen: unter „Ohne Ort“ die freien Posten, unter „An
    anderem Ort“ Posten, die schon an einem anderen Ort liegen, mit diesem Ort im Eintrag. Die Wahl
@@ -196,27 +209,51 @@ Für Einsatzverwaltung und Führungspersonal, wenn das Modul Material freigegebe
    bleibt als „Gelöst“ an ihrer Stelle, bis Zeiger und Fokus den Bereich verlassen haben, damit kein
    anderer Knopf unter den Finger rückt. „Rückgängig“ in der Zeile oder im Hinweis oben holt den Posten zurück.
 
+### Ein Rettungshundeteam führen
+
+Für Einsatzverwaltung und Führungspersonal. Ein Rettungshundeteam ist ein Hundeführer mit seinem
+Hund. Es steht als eigener Trupp in der Gliederung, darüber bei Bedarf eine Gruppe oder Staffel.
+
+1. Auf der Seite „Kräfte“ „Einheit bilden“ wählen, als „Name“ die Sparte mit einer Nummer eintragen, etwa
+   „RH-Trupp Fläche 1“, als „Typ“ „Trupp“ wählen und „Bilden“ wählen.
+2. Im Arbeitsplatz unter „Unterstellt“ bei Bedarf die Rettungshundegruppe oder -staffel wählen.
+3. Im Reiter „Angaben“, Paneel „Taktisches Zeichen“, „Fachaufgabe eintragen“ wählen, „Rettungshunde“ wählen und
+   „Speichern“ wählen.
+4. Rechts unter „Personen“ den Hundeführer mit „→ ‹Trupp›“ in den Trupp holen, bei Bedarf auch
+   einen Helfer.
+5. Im Reiter „Angaben“, Paneel „Kopfdaten“, unter „Qualifikationssoll“ mit „Qualifikation fordern“ die Sparte
+   fordern, etwa 1 „Rettungshundeführer Fläche“. In einer neuen Organisation bringt der Typ „Trupp“
+   die Soll-Stärke 0/0/2//2 mit; sucht der Hundeführer allein, unter „Soll-Stärke (F/UF/M//Σ)“ 0/0/1//1 eintragen, sonst
+   steht der Trupp als „unterbesetzt“ da.
+6. Unter „Status“ festhalten, was der Hund tut, solange der Trupp kein Fahrzeug führt: „Suche“,
+   wenn er sucht, „Pause“, wenn er ruht. Neben dem Status steht „seit“ mit der Uhrzeit des
+   Wechsels. Fällt der Hund aus, etwa verletzt oder erschöpft, „S6 · Nicht einsatzbereit“ wählen
+   und unter „Bemerkung“ den Grund eintragen.
+7. Das Suchgebiet als Auftrag an den Trupp geben: Empfänger ist der Trupp, das Gebiet steht unter
+   „Ziel / Ort“ (Kapitel [Aufträge und Befehle](auftraege-befehle.md)).
+
 ### Eine Einheit auflösen
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Die Einheit öffnen.
-2. Im letzten Paneel „Einheit auflösen oder stornieren“ „Einheit auflösen“ wählen.
+1. Den Arbeitsplatz der Einheit öffnen.
+2. Unten „Auflösen“ wählen (oder im Reiter „Angaben“, Paneel „Einheit auflösen oder stornieren“,
+   „Einheit auflösen“).
 3. Die Rückfrage „Einheit auflösen?“ mit „Einheit auflösen“ bestätigen. Die Mitglieder werden frei,
    unterstellte Einheiten rücken eine Ebene hoch, und gekoppelte Geräte der Einheit enden.
-4. Auf der Seite „Einheiten“ steht die aufgelöste Einheit unter der Gliederung im Block
-   „Aufgelöst“ mit dem Zeitpunkt.
+4. Auf der Seite „Kräfte“ steht die aufgelöste Einheit unter der Tafel im Block „Aufgelöst“ mit
+   dem Zeitpunkt.
 
-   ![Aufgeklappter Block „Aufgelöst (1)“ unter der Gliederung mit einer Einheit und dem Zeitpunkt der Auflösung](../bilder/einheiten/aufgeloest.png)
+   ![Aufgeklappter Block „Aufgelöst (1)“ unter der Tafel mit einer Einheit und dem Zeitpunkt der Auflösung](../bilder/einheiten/aufgeloest.png)
 
 ### Eine versehentlich angelegte Einheit stornieren
 
 Für Einsatzverwaltung und Führungspersonal, solange die Einheit noch keine Spur im Einsatz hat:
 
-1. Die Einheit öffnen.
+1. Den Arbeitsplatz der Einheit öffnen und den Reiter „Angaben“ wählen.
 2. Im letzten Paneel „Einheit auflösen oder stornieren“ „Einheit stornieren“ wählen.
 3. Die Rückfrage „Einheit stornieren?“ mit „Einheit stornieren“ bestätigen. Die Einheit ist
-   gelöscht, sie steht weder in der Gliederung noch im Block „Aufgelöst“. Unterstellte Einheiten
+   gelöscht, sie steht weder auf der Tafel noch im Block „Aufgelöst“. Unterstellte Einheiten
    rücken eine Ebene hoch, und gekoppelte Geräte der Einheit enden. Das Einsatztagebuch vermerkt
    „Einheit «…» storniert (Fehlanlage)“; der Eintrag vom Bilden bleibt stehen.
 4. Hat die Einheit schon eine Spur, etwa Mitglieder, eine Zeitachse, einen Auftrag oder eine
@@ -229,8 +266,8 @@ Für Einsatzverwaltung und Führungspersonal, solange die Einheit noch keine Spu
 
 Für alle, die das Modul Einheiten sehen:
 
-1. Auf der Seite „Einheiten“ den Block „Aufgelöst“ unter der Gliederung aufklappen und den Namen
-   der Einheit wählen. Im Einsatztagebuch führt der Eintrag „Einheit «…» aufgelöst“ mit dem
+1. Auf der Seite „Kräfte“ den Block „Aufgelöst“ unter der Tafel aufklappen und den Namen der
+   Einheit wählen. Im Einsatztagebuch führt der Eintrag „Einheit «…» aufgelöst“ mit dem
    Verweis „Einheit «Name»“ ebenfalls dorthin.
 2. Die Seite zeigt im Kopf „aufgelöst“ mit dem Zeitpunkt, darunter die Kopfdaten, im Paneel
    „Letzte Besatzung“ die Fahrzeuge mit den Personen, die darauf saßen, und wer ohne Fahrzeug dazu
@@ -245,14 +282,14 @@ Für Einsatzverwaltung und Führungspersonal. Bucht ein Bereitstellungsraum eine
 noch nicht kannte, entsteht eine Einheit mit „nicht übernommen“ (Kapitel
 [Bereitstellungsräume](bereitstellungsraeume.md)). Die Meldung dazu steht unter „Meldungen“.
 
-1. Die Einheit öffnen: in der Gliederung oder in der Kräfteübersicht. Oben, vor „Fahrzeuge und
-   Besatzung“, steht das Paneel „Übernahme“ mit „eingetroffen …“.
+1. Den Arbeitsplatz der Einheit öffnen, etwa von ihrer Karte auf der Tafel. Über den Reitern
+   steht das Paneel „Übernahme“ mit „eingetroffen …“.
 2. „Übernehmen“ wählen, bei Bedarf „Abschnitt“ und „Über-Einheit“ wählen und mit „Übernehmen“
    bestätigen. Die Bestätigung lautet „… übernommen“; „nicht übernommen“ und das Paneel
    verschwinden, die Einheit bleibt im Raum.
 3. Gehört die Kraft nicht in den Einsatz, stattdessen „Abweisen“ wählen und die Rückfrage „Einheit
    abweisen?“ mit „Abweisen“ bestätigen. Die Einheit verlässt den Raum und wird aufgelöst, ihre
-   Fahrzeuge werden entlassen; die App kehrt zur Gliederung zurück.
+   Fahrzeuge werden entlassen; die App kehrt zur Tafel zurück.
 
 Dieselben Knöpfe stehen auch an der Meldung „… unangemeldet im BR … eingetroffen“ (Kapitel
 [Meldungen](meldungen.md)).
@@ -293,21 +330,24 @@ Merkmal: eine Person mit der Position „Führer“ ist dadurch noch nicht Einhe
 gibt es einen Einheitsführer, eine Person der Einheit; solange keiner gesetzt ist, steht im Kopf
 „Einheitsführer eintragen“. Die kumulierte Ist-Stärke rechnet alle unterstellten Einheiten mit ein.
 
-In der Gliederung steht unter „Ist“ die kumulierte Ist-Stärke: ein Zug zählt seine Gruppen mit,
-jede Gruppe zeigt ihre eigene. Fehlt in einer Position (Führer, Unterführer oder Mannschaft) jemand
+Auf der Tafel und unter „Stärke Ist / Soll“ steht die kumulierte Ist-Stärke: ein Zug zählt seine
+Gruppen mit, jede Gruppe zeigt ihre eigene. Fehlt in einer Position (Führer, Unterführer oder Mannschaft) jemand
 gegenüber dem Soll, steht darunter „unterbesetzt“, als Hinweis, nicht als Warnung; mehr Kräfte in
 einer Position gleichen eine fehlende nicht aus. Eine erfüllte Stärke trägt kein Zeichen.
 
-### Gliederung und Kräfteübersicht
+### Gliederung und Tafel
 
-Die Gliederung zeigt dieselben Einheiten in derselben Ordnung wie die
-[Kräfteübersicht](meldebild.md): nach der Reihenfolge der Einsatzabschnitte, darin in der Reihenfolge, in
-der die Einheiten gebildet wurden; unterstellte Einheiten unter ihrer Über-Einheit. Eine
-unterstellte Einheit ohne eigenen Abschnitt zeigt den Abschnitt ihrer Über-Einheit. Fahrzeuge,
-Personal und Material einer Einheit stehen in der Kräfteübersicht und auf der Seite der Einheit, nicht in der
-Gliederung. Die Gesamtstärke aller Kräfte steht über der Tabelle, zusammen mit dem Weg in die
-Kräfteübersicht. Was unter „Erwartet“ steht, zählt weder in die Stärke noch in die Gliederung:
-es ist zugesagt, nicht da.
+Die Gliederung im Arbeitsplatz zeigt dieselben Einheiten in derselben Ordnung wie die Tafel der
+[Kräfteübersicht](meldebild.md): nach der Reihenfolge der Einsatzabschnitte, darin in der
+Reihenfolge, in der die Einheiten gebildet wurden; unterstellte Einheiten unter ihrer
+Über-Einheit. Eine unterstellte Einheit ohne eigenen Abschnitt steht im Abschnitt ihrer
+Über-Einheit. Fahrzeuge, Personal und Material einer Einheit stehen auf der Tafel und im
+Arbeitsplatz der Einheit, nicht in der Gliederung. Was unter „Erwartet“ steht, zählt weder in die
+Stärke noch in die Gliederung: es ist zugesagt, nicht da.
+
+Eine eigene Seite „Einheiten“ mit einer Tabelle gibt es nicht mehr: der Eintrag „Einheiten“ der
+Navigation, alte Lesezeichen und Verweise auf die Seite führen zur Tafel, ein Verweis auf eine
+bestimmte Einheit in ihren Arbeitsplatz.
 
 ### Besatzung und Freigaben
 
@@ -335,7 +375,7 @@ oder, ist die Zeile weg, über dem Paneel.
 
 ### Aufträge an die Einheit
 
-Die Seite einer Einheit zeigt nach den Kopfdaten unter „Aufträge“ die offenen Aufträge an diese
+Der Reiter „Angaben“ des Arbeitsplatzes zeigt nach den Kopfdaten unter „Aufträge“ die offenen Aufträge an diese
 Einheit, überfällige zuerst. Die Kennung führt in den Auftrag, „Alle Aufträge dieser Einheit ›“ in
 die Liste der Einzelaufträge mit der Einheit als Empfängerfilter (Kapitel
 [Aufträge und Befehle](auftraege-befehle.md)). Gezählt werden Aufträge, die direkt an die Einheit
@@ -345,7 +385,7 @@ Berechtigung“.
 ### Status und Zeitachse
 
 Der Status einer Einheit folgt ihren Fahrzeugen; ohne Fahrzeug wird er von Hand gesetzt, in der
-Kräfteübersicht oder auf der Seite der Einheit. Das Paneel „Zeitachse“ zeigt Einsatzdauer und Ereignisse der Einheit (Kapitel [Kräfteübersicht
+Kräfteübersicht oder im Reiter „Angaben“ ihres Arbeitsplatzes. Der Reiter „Zeitachse“ zeigt Einsatzdauer und Ereignisse der Einheit (Kapitel [Kräfteübersicht
 und Kräfte-Zeitachse](meldebild.md)).
 
 Wechselt der Status einer Einheit ohne Fahrzeug von Hand aus gebunden oder nicht verfügbar in
@@ -376,7 +416,7 @@ Hat ein anderer Arbeitsplatz eine Angabe der Kopfdaten gerade offen, steht an St
 
 ### Unangemeldete Einheiten
 
-„nicht übernommen“ steht an der Einheit in der Gliederung, in der Kräfteübersicht, im Kopf ihrer Seite und
+„nicht übernommen“ steht an der Einheit auf der Tafel, in den Kopfdaten ihres Arbeitsplatzes und
 in der Belegung des Bereitstellungsraums, bis sie übernommen oder abgewiesen ist. Bis dahin lässt
 sich die Einheit wie jede andere bearbeiten. Übernehmen bestätigt die Meldung des Eintreffens und
 schreibt einen Eintrag ins Einsatztagebuch, mit Abschnitt und Über-Einheit, falls gewählt. Abweisen ist endgültig: wie beim Auflösen bleibt die Einheit mit Zeitachse
@@ -393,7 +433,7 @@ Organisation: …“).
 
 ### Auflösen
 
-Eine aufgelöste Einheit verschwindet aus Gliederung, Stärke, Kräfteübersicht, Lagemonitor, Karte und
+Eine aufgelöste Einheit verschwindet aus Gliederung, Stärke, Tafel, Lagemonitor, Karte und
 Auswahllisten. Ihre Mitglieder bleiben im Einsatz, nur ohne Einheit; eine laufende Ablösung endet,
 ein Bereitstellungsraum trägt ihren Austritt ein, ein gekoppeltes Handy der Einheit endet wie bei
 einem Widerruf. Mit Zeitachse und Einsatztagebuch bleibt sie im
@@ -489,17 +529,51 @@ steht: der Verweis entfällt, eine bei der Übernahme angelegte Einheit verläss
 aufgelöst, eine verknüpfte bleibt. Danach lässt sich die Rücknahme wieder wählen (Kapitel
 [Nachforderungen](nachforderung.md)).
 
+### Rettungshundeteams
+
+Ein Rettungshundeteam ist in der App eine Einheit mit Personal, kein eigener Datensatz für den
+Hund. Der Hundeführer ist Personal; seine Qualifikation nennt die Sparte („Rettungshundeführer
+Fläche“, „Rettungshundeführer Trümmer“ …). Die Qualifikationen pflegt die Organisation im
+Personalstamm, die Kette auf „Rettungshundeführer“ unter „Stammdaten“ (Kapitel
+[Stammdaten](stammdaten.md)). In der Kräfteübersicht steht beim Hundeführer diese Qualifikation,
+solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
+
+- **Zählen:** Hunde zählen nicht in die Stärke; sie zählt nur das Personal. Wie viele Teams im
+  Einsatz sind, zeigt die Zahl der Trupps mit der Fachaufgabe „Rettungshunde“ in der Gliederung,
+  ihre Sparte steht im Namen. Das Qualifikationssoll des Trupps nennt die geforderte Sparte; ob
+  sie gedeckt ist, zeigt im Arbeitsplatz unter der Besatzung die Zeile „Qualifikation“ mit Ist
+  und Soll, ein ungedecktes Soll mit „fehlt“, ebenso ein Block im Schichtplan, der das
+  Qualifikationssoll übernimmt (Kapitel [Ablösung](abloesung.md)).
+- **Zeichen:** Die Fachaufgabe „Rettungshunde“ zeichnet das Zeichen der biologischen Ortung,
+  im Kopf der Einheit, in der Kräfteübersicht und auf der Lagekarte. Die Größe „Trupp“ zeichnet
+  die App nur, wenn der Typ genau „Trupp“ heißt; ein Typ „Rettungshundetrupp“ zeichnete keine
+  Größe. Die Sparte steht nicht im Zeichen.
+- **Such- und Ruhephasen:** Die kurzen Suchgänge und Pausen eines Hundes sind keine
+  Einsatzperioden der Kräfte-Zeitachse; die Zeitachse gilt für Hundeführer und Hund gemeinsam.
+  Sie stehen als Status des Trupps mit „seit“ da. Eine Grenze für die Suchzeit eines Hundes kennt
+  die App nicht; über die Pausen entscheiden der Hundeführer und seine Führung.
+- **Status:** Ein Trupp ohne Fahrzeug nimmt seinen Status aus dem Katalog „Fahrzeug-Status“.
+  „Suche“ und „Pause“ bringt eine neue Organisation dort nicht mit; die Verwaltung legt sie unter
+  „Stammdaten“ an (Kapitel [Stammdaten](stammdaten.md)). Mit der Kategorie „gebunden“ zählt das
+  Team währenddessen als gebunden; mit „nicht verfügbar“ zählte jede Pause in der
+  Kräfteübersicht als Ausfall. „S6 · Nicht einsatzbereit“ ist „nicht verfügbar“: der Trupp zählt
+  als Ausfall, und der Wechsel zurück in einen verfügbaren Status meldet „Wieder verfügbar“.
+  Jeder Wechsel steht im Einsatztagebuch.
+- **Suchgebiete:** Sektoren und ihre Abdeckung führt die App nicht. Das Gebiet steht im Auftrag
+  an den Trupp; eine freie Skizze auf der [Lagekarte](lagekarte.md) kann es zeigen.
+
 ### Rechte und ohne Netz
 
 Lesen darf, wer das Modul Einheiten sieht. Bilden, ändern, zuordnen, auflösen und stornieren dürfen
 Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft (Kapitel [Rechte im
 Einsatz](rechte-im-einsatz.md)); das gilt auch für Übernehmen. Abweisen verlangt zusätzlich das
 Recht auf Fahrzeuge, weil es die Fahrzeuge entlässt. An der Meldung führt ohne Recht auf Einheiten
-nur ein Verweis zur Einheit. Ohne dieses Recht zeigt die Seite einer Einheit nur die Werte,
-leere als „—“, ohne Statuswahl, ohne Menü an den Personen, ohne Auswahlfelder, ohne Lösen und
-ohne das Paneel „Einheit auflösen oder stornieren“. Material zuordnen, lösen und ausgeben verlangt nicht das Recht
+nur ein Verweis zur Einheit. Ohne dieses Recht zeigt der Arbeitsplatz einer Einheit nur die
+Werte, leere als „—“, ohne Statuswahl, ohne Menü an den Personen, ohne Auswahlfelder, ohne Lösen,
+ohne „→ ‹Einheit›“ an den Personen, ohne „Untereinheit bilden“ und „Auflösen“ und ohne das Paneel
+„Einheit auflösen oder stornieren“; auf der Seite „Kräfte“ fehlt „Einheit bilden“. Material zuordnen, lösen und ausgeben verlangt nicht das Recht
 auf Einheiten, sondern Schreibrecht im Einsatz und die Freigabe des Moduls Material: der Ort gehört
 zum Material (Kapitel [Material](material.md)). Eine aufgelöste Einheit nimmt kein Material mehr
 an; „Material zuordnen …“ steht dort gesperrt mit „Einheit aufgelöst“, Lösen bleibt. Ohne Netz
-bleiben Gliederung und Einheiten mit dem zuletzt geladenen Stand lesbar; ändern lässt sich nichts,
+bleiben Tafel und Arbeitsplätze mit dem zuletzt geladenen Stand lesbar; ändern lässt sich nichts,
 und eine Vorlage lässt sich weder ansehen noch bilden (Kapitel [Ohne Netz](ohne-netz.md)).

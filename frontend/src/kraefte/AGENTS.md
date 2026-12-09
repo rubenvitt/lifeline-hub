@@ -107,6 +107,17 @@ Prüfwerte. Riegel und Streichen nur über `src/status_ruecknahme.rs` (`pruefe`,
 leert die Spalten (Entlassen, Auflösen, beim Material Menge, Art und Aufteilen). Eine Einheit,
 deren Status inzwischen Fahrzeuge führen, nimmt nur zu „kein Status“ zurück.
 
+**Ausgabe eines Verbrauchsguts als Bewegung** (LLH-2535, Entwurf
+`docs/superpowers/specs/2026-12-08-poya35au-material-im-feld-design.md`): Ausgeben und Zurücknehmen
+buchen eine Menge, nie einen Stand: `POST …/material/{em_id}/movements` mit `kind`
+(`issue`/`return`), `quantity`, `client_id` (`api/einsatzMaterial.ts`, `bucheMaterialBewegung`).
+Der Server rechnet `ausgegeben ± quantity` in der Schreibtransaktion, lehnt mehr als übrig bzw.
+mehr zurück als ausgegeben mit 409 und dem Stand ab und hält jede Bewegung in
+`einsatz_material_bewegung` fest (`src/material/bewegung.rs`); dieselbe `client_id` bucht im
+Einsatz einmal, eine andere Bewegung darunter ist 422. Ein Dialog nimmt eine `client_id` je
+Öffnen. Der absolute Wert `ausgegeben` im PATCH bleibt für ältere Clients; ein neuer Aufrufer
+nimmt die Bewegung.
+
 **Ablösung** (LFH-635, LLH-1122, Spec `kraefte-abloesung`): Der Rhythmus einer Schicht folgt
 der Rangfolge eigener Wert → Vorgabe des Abschnitts → Vorgabe des Einsatzes
 (`rhythmus_quelle` `einheit`/`abschnitt`/`einsatz`). Die Vorgabe des Einsatzes ist eine Kopie
@@ -293,3 +304,23 @@ Paket und zeigt die Vorschau über dieselbe `ImportVorschauAnsicht`
 (`abloesung/schichtplan/ImportVorschauAnsicht.tsx`). Eine dritte Quelle bringt ebenfalls nur ihr
 Paket und keinen eigenen Abgleich oder eine eigene Vorschau mit. Der ETB-Eintrag nennt die Quelle
 über `anlass` von `write_tx`.
+
+**Umgliedern auf der Tafel** (LLH-2541, Entwurf
+`docs/superpowers/specs/2026-12-09-jcfdl3w5-kraefte-umgliedern-design.md`): Jeder Weg geht ohne
+Ziehen in höchstens drei Schritten: Name → „In Einheit …“ → Ziel, ⋮ → „Abschnitt“ → Abschnitt,
+⋮ → „Unterstellen unter …“ → Einheit. Ziehen (`tafel/TafelZiehen.tsx`, nur Maus,
+`ZugPointerSensor`) ist eine Abkürzung derselben Schritte und baut keinen eigenen. Was ein Zug,
+eine Wahl oder Rückgängig bewirkt, rechnet nur `tafel/umgliedernKern.ts` (`Schritt`,
+`zugZuSchritt`, `gegenschritt`, `quittungText`); gesendet wird nur über `tafel/useUmgliedern.ts`.
+Eine Person wechselt Einheit und Fahrzeug in einem Schritt über
+`PUT /api/incidents/{id}/personnel/{ep}/placement` (Feld-CAS über `expected`, 409 `veraltet`),
+nie in zwei Aufrufen. Abschnitt und Obereinheit gehen über `PATCH` der Einheit mit `expected`.
+Rückgängig ist der Gegenschritt mit `expected` = Stand nach dem Schritt; ein 409 fragt nicht,
+sondern sagt „Zwischenzeitlich geändert“. Die Quittung steht 10 Minuten (`QUITTUNG_MS`) schwebend
+am Fuß der Tafel und verschiebt keine Karte (Prüfliste 12). Nach einem eigenen Schritt nimmt die
+Tafel die neue Ordnung über `zufluss.nachBenutzeraktion()` an; während eines Zugs oder eines
+offenen Dialogs hält die Schleuse. Ohne Schreibrecht für Einheiten stehen die Einträge gesperrt
+da, ohne Schreibrecht für Fahrzeuge sind Fahrzeuge kein Ziel, nennen aber ihren Grund; sitzt die
+Person auf einem Fahrzeug, gilt das für jedes Ziel (`fahrzeugSperre`), auch fürs Ziehen. Verlässt
+eine Person die Einheit, die sie führt, endet die Führung wie beim Zuordnen; Rückgängig setzt sie
+nicht wieder ein, die Quittung sagt es vorher.
