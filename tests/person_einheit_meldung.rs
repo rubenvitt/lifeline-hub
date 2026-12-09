@@ -576,26 +576,21 @@ async fn geraet_verknuepft_nur_eigene_meldungen() {
     assert_eq!(s, StatusCode::CREATED, "{v}");
 }
 
-/// Das UHS-Tablet liest keine Meldungen: auch eine ihm zugeschriebene verknüpft es nicht (422).
+/// Das UHS-Tablet meldet seit LLH-2538 Nachschub und Ausfall und liest die eigenen Meldungen; es
+/// verknüpft wie der Laptop nur an diese, eine fremde antwortet wie eine unbekannte (422).
 #[tokio::test]
-async fn tablet_ohne_meldungen_verknuepft_keine() {
-    let (app, pool) = setup_mit_pool().await;
+async fn tablet_verknuepft_nur_eigene_meldungen() {
+    let app = setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let e = einsatz_anlegen(&app, &admin).await;
     let tablet = uhs_geraet(&app, &admin, e, "uhs-tablet").await;
-    let (s, ich) = anfrage(&app, "GET", "/api/auth/me", &tablet, None).await;
-    assert_eq!(s, StatusCode::OK, "{ich}");
-    let m = meldung_anlegen(&app, &admin, e, json!({})).await;
-    // Über die API erfasst das Tablet keine Meldung; die Zuschreibung von Hand prüft, dass nicht
-    // erst die Eigentümerprüfung greift.
-    sqlx::query("UPDATE meldung SET erfasst_von_id = ? WHERE id = ?")
-        .bind(ich["id"].as_i64().unwrap())
-        .bind(m["id"].as_i64().unwrap())
-        .execute(&pool)
-        .await
-        .unwrap();
-    let (s, v) = person_post(&app, &tablet, e, json!({ "meldung_id": m["id"] })).await;
+    let fremd = meldung_anlegen(&app, &admin, e, json!({})).await;
+    let eigen = meldung_anlegen(&app, &tablet, e, json!({})).await;
+
+    let (s, v) = person_post(&app, &tablet, e, json!({ "meldung_id": fremd["id"] })).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let (s, v) = person_post(&app, &tablet, e, json!({ "meldung_id": eigen["id"] })).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
     let (s, v) = person_post(&app, &tablet, e, json!({})).await;
     assert_eq!(
         s,

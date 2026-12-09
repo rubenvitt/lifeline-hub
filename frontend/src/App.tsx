@@ -26,6 +26,7 @@ import GeraeteLayout, {
   GeraetEinsatzRahmen,
   GeraetFuehrungRahmen,
   GeraetMeldungen,
+  GeraetNachschub,
   GeraetVerpflegung,
   GeraetVerpflegungAusgabe,
   GeraetMaterialWeitergeben,
@@ -377,6 +378,8 @@ export const appRouten = createRoutesFromElements(
               {/* Bereitstellungsraum (LFH-1042): der eigene Raum und die Meldungen. */}
               <Route path="br/:brId" element={<GeraetBr />} />
               <Route path="meldungen" element={<GeraetMeldungen />} />
+              {/* Nachschub und Ausfall an die Einsatzleitung (LLH-2538), neben den Postenseiten. */}
+              <Route path="material/nachschub" element={<GeraetNachschub />} />
               {/* Weitergeben an eine Einheit im Raum (LLH-2537), nur am BR-Gerät. */}
               <Route path="material/:emId/weitergeben" element={<GeraetMaterialWeitergeben />} />
               <Route path="verpflegung" element={<GeraetVerpflegung />} />

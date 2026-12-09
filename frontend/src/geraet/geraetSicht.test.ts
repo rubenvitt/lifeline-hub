@@ -44,6 +44,14 @@ describe('geraetDarf', () => {
     });
   });
 
+  describe('nachschub-melden (LLH-2538): Material-Geräte melden, sie fordern nicht nach', () => {
+    it.each(ANSICHTEN)('Ansicht %s', (ansicht) => {
+      expect(geraetDarf(geraet(ansicht), 'nachschub-melden')).toBe(
+        ansicht === 'uhs-tablet' || ansicht === 'uhs-laptop' || ansicht === 'bereitstellungsraum',
+      );
+    });
+  });
+
   describe('br-eintreffen (LLH-1075, design.md D14)', () => {
     it.each(ANSICHTEN)('Ansicht %s', (ansicht) => {
       expect(geraetDarf(geraet(ansicht), 'br-eintreffen')).toBe(ansicht === 'bereitstellungsraum');

@@ -60,6 +60,7 @@ import UhsDetailPage from '../pages/uhs/UhsDetailPage';
 import VerpflegungPage from '../pages/VerpflegungPage';
 import AusgabeAnsicht from '../verpflegung/AusgabeAnsicht';
 import GeraetMeldungenPage from './GeraetMeldungenPage';
+import NachschubMeldenPage from './material/NachschubMeldenPage';
 import GeraetStellePage from './GeraetStellePage';
 import LagemonitorPage from './LagemonitorPage';
 import { useKeepBestaetigerLoaded } from './BestaetigtVonFeld';
@@ -225,6 +226,16 @@ export function GeraetMeldungen() {
     return <GeraetStart />;
   }
   return <GeraetMeldungenPage />;
+}
+
+/**
+ * „Nachschub melden“ und „Ausfall melden“ (LLH-2538) nur an den Material-Geräten (UHS-Tablet,
+ * UHS-Laptop, Bereitstellungsraum); jede andere Ansicht landet auf ihrer Startseite.
+ */
+export function GeraetNachschub() {
+  const { geraet } = useAuth();
+  if (!geraet || !geraetDarf(geraet, 'nachschub-melden')) return <GeraetStart />;
+  return <NachschubMeldenPage />;
 }
 
 /** Die Zeitfenster der Verpflegungsansicht (LFH-1044), einsatzweit ohne Stelle. */

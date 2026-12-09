@@ -1,4 +1,5 @@
 import { Alert, App, Form, Input, Spin } from 'antd';
+import type { FormInstance } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { ETB_INHALT_MAX } from '../api/eingabegrenzen';
@@ -32,7 +33,8 @@ const ARTEN: readonly { wert: GeraetArt; label: string }[] = [
   { wert: 'lagemeldung', label: 'Lagemeldung' },
 ];
 
-interface MeldungWerte {
+/** Werte des Meldungsformulars; eine Seite mit eigener Vorbelegung hält die Instanz selbst. */
+export interface GeraetMeldungWerte {
   inhalt: string;
   art: GeraetArt;
   prioritaet: MeldungPrioritaet;
@@ -40,7 +42,7 @@ interface MeldungWerte {
   standort?: Eigenposition | null;
 }
 
-const MELDUNG_START: MeldungWerte = {
+const MELDUNG_START: GeraetMeldungWerte = {
   inhalt: '',
   art: 'meldung',
   prioritaet: 'normal',
@@ -99,6 +101,11 @@ function PrioritaetFeld({
  * `vorbelegung` füllt den Inhalt (etwa die Fehlmenge aus der Verpflegung, LFH-1044) — bewusst
  * per `setFieldsValue` statt `initialValues`: die Hülle setzt nach dem Senden darauf zurück, die
  * Meldung stünde sonst sofort wieder da (Muster `NachforderungFormular`).
+ *
+ * „Nachschub melden“ und „Ausfall melden“ (LLH-2538) nehmen das Formular als eigene Seite: sie
+ * halten die Instanz (`form`, der Inhalt folgt der Auswahl der Posten), belegen die Priorität vor
+ * (`prioritaet`), zeigen die eigenen Meldungen nicht (`ohneListe`) und verlassen die Seite nach
+ * dem Senden oder Abbrechen (`onFertig`, `onAbbrechen`).
  */
 export default function GeraetMeldungen({
   einsatzId,
@@ -106,6 +113,11 @@ export default function GeraetMeldungen({
   schreibgeschuetzt,
   vorbelegung,
   standort = false,
+  form: formVonAussen,
+  prioritaet = 'normal',
+  ohneListe = false,
+  onFertig,
+  onAbbrechen,
 }: {
   einsatzId: number;
   /** Absender als Freitext, z. B. „UHS Nord · Laptop 1“. */
@@ -115,11 +127,22 @@ export default function GeraetMeldungen({
   vorbelegung?: string | null;
   /** „Mein Standort“ anbieten (Einheitengerät). */
   standort?: boolean;
+  /** Formularinstanz der Seite, wenn sie den Inhalt selbst nachzieht. */
+  form?: FormInstance<GeraetMeldungWerte>;
+  /** Vorbelegte Priorität; nach dem Senden steht sie wieder da. */
+  prioritaet?: MeldungPrioritaet;
+  /** Ohne die Liste „Eigene Meldungen“ (eigene Seite für einen Anlass). */
+  ohneListe?: boolean;
+  /** Nach dem Senden (auch vorgemerkt); ohne Angabe bleibt das Formular leer stehen. */
+  onFertig?: () => void;
+  /** Bietet „Abbrechen“ an. */
+  onAbbrechen?: () => void;
 }) {
   const { benutzer } = useAuth();
   const qc = useQueryClient();
   const { message } = App.useApp();
-  const [form] = Form.useForm<MeldungWerte>();
+  const [eigeneForm] = Form.useForm<GeraetMeldungWerte>();
+  const form = formVonAussen ?? eigeneForm;
 
   // Erst mit eingehängtem Formular: ohne Schreibrecht (oder solange es unbekannt ist) fehlt es.
   useEffect(() => {
@@ -130,6 +153,7 @@ export default function GeraetMeldungen({
   const meldungenQuery = useQuery({
     queryKey: einsatzKeys.meldungen(einsatzId),
     queryFn: () => listeMeldungen(einsatzId),
+    enabled: !ohneListe,
   });
 
   const senden = useMutation({
@@ -157,7 +181,7 @@ export default function GeraetMeldungen({
     },
   });
 
-  const absenden = (w: MeldungWerte) =>
+  const absenden = (w: GeraetMeldungWerte) =>
     senden.mutateAsync({
       absender,
       empfaenger: 'Einsatzleitung',
@@ -182,12 +206,13 @@ export default function GeraetMeldungen({
     <Stapel abstand="md">
       {!schreibgeschuetzt && (
         <Paneel titel="Meldung an die Einsatzleitung" koerperPolster>
-          <ErfassungsFormular<MeldungWerte>
+          <ErfassungsFormular<GeraetMeldungWerte>
             form={form}
-            initialValues={MELDUNG_START}
+            initialValues={{ ...MELDUNG_START, prioritaet }}
             onErfassen={absenden}
             // Inline: nach dem Senden bleibt das Formular stehen, leer, für die nächste Meldung.
-            onFertig={() => {}}
+            onFertig={onFertig ?? (() => {})}
+            onAbbrechen={onAbbrechen}
             // Nur in der Gerätehülle: „Meldung senden“ klebt über der Navigation (LLH-1760); den
             // Grund des Paneels liest der Fuß selbst.
             fussKlebt="seite"
@@ -197,43 +222,45 @@ export default function GeraetMeldungen({
             speicherFehlerTitel="Meldung nicht gesendet"
             speicherFehlerFallback="Senden fehlgeschlagen"
           >
-            <Feld<MeldungWerte>
+            <Feld<GeraetMeldungWerte>
               name="inhalt"
               label="Inhalt"
               rules={[pflicht('Inhalt', { whitespace: true })]}
             >
               <Input.TextArea autoSize={{ minRows: 3, maxRows: 8 }} maxLength={ETB_INHALT_MAX} />
             </Feld>
-            <Feld<MeldungWerte> name="art" label="Art">
+            <Feld<GeraetMeldungWerte> name="art" label="Art">
               <ArtFeld />
             </Feld>
-            <Feld<MeldungWerte> name="prioritaet" label="Priorität">
+            <Feld<GeraetMeldungWerte> name="prioritaet" label="Priorität">
               <PrioritaetFeld />
             </Feld>
             {standort && (
-              <Feld<MeldungWerte> name="standort" label="Standort">
+              <Feld<GeraetMeldungWerte> name="standort" label="Standort">
                 <StandortFeld />
               </Feld>
             )}
           </ErfassungsFormular>
         </Paneel>
       )}
-      <Paneel titel="Eigene Meldungen" koerperPolster>
-        {/* Ohne Netz angehalten ist die Liste nicht geladen, nicht leer (LLH-2376). */}
-        {meldungenQuery.isError || angehaltenOhneStand(meldungenQuery) ? (
-          <Alert type="error" showIcon title="Meldungen konnten nicht geladen werden" />
-        ) : meldungenQuery.isLoading ? (
-          <Spin />
-        ) : meldungen.length === 0 ? (
-          <span>Noch keine Meldungen von dieser Stelle</span>
-        ) : (
-          <Stapel abstand="xs">
-            {meldungen.map((m) => (
-              <MeldungKarte key={m.id} meldung={m} einsatzId={einsatzId} />
-            ))}
-          </Stapel>
-        )}
-      </Paneel>
+      {!ohneListe && (
+        <Paneel titel="Eigene Meldungen" koerperPolster>
+          {/* Ohne Netz angehalten ist die Liste nicht geladen, nicht leer (LLH-2376). */}
+          {meldungenQuery.isError || angehaltenOhneStand(meldungenQuery) ? (
+            <Alert type="error" showIcon title="Meldungen konnten nicht geladen werden" />
+          ) : meldungenQuery.isLoading ? (
+            <Spin />
+          ) : meldungen.length === 0 ? (
+            <span>Noch keine Meldungen von dieser Stelle</span>
+          ) : (
+            <Stapel abstand="xs">
+              {meldungen.map((m) => (
+                <MeldungKarte key={m.id} meldung={m} einsatzId={einsatzId} />
+              ))}
+            </Stapel>
+          )}
+        </Paneel>
+      )}
     </Stapel>
   );
 }
