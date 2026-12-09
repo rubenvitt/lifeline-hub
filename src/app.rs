@@ -3203,6 +3203,17 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/units/{eid}/annul",
             post(routes::einsatz_einheit::stornieren),
         )
+        // LLH-2541 (Wahl E1): die ganze Einheit samt Untereinheiten entlassen, mit Vorschau und
+        // Rückgängig.
+        .route(
+            "/api/incidents/{id}/units/{eid}/stand-down",
+            get(routes::einsatz_einheit::entlassen_vorschau)
+                .post(routes::einsatz_einheit::entlassen),
+        )
+        .route(
+            "/api/incidents/{id}/units/{eid}/stand-down/undo",
+            post(routes::einsatz_einheit::entlassung_zuruecknehmen),
+        )
         // LLH-1388: Fehlübernahme aus einer Nachforderung stornieren.
         .route(
             "/api/incidents/{id}/units/{eid}/annul-takeover",

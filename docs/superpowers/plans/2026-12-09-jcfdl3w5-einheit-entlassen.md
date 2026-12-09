@@ -71,9 +71,9 @@ Rückgängig.
 - `POST /api/incidents/{id}/units/{eid}/stand-down` Body `EinheitEntlassungBody { expected: Option<EinheitEntlassungErwartet { personal: Vec<i64>, vehicles: Vec<i64>, material: Vec<i64>, units: Vec<i64> }> }` → 200 `EinheitEntlassungAntwort { ruecknahme_bis: String }`; abweichende Mengen (sortiert verglichen) → 409 `veraltet`.
 - Vorzustand (JSON an der Wurzel-Einheit): `entlassen_at`, `entlassen_von`, je Einheit `{id, ueber_einheit_id, sprechgruppen: Vec<i64>}`, Kennungen personal/fahrzeuge/material, Flags `br`, `schicht`, `geraete` für `ausgelassen`.
 
-- [ ] Tests zuerst: Vorschau zählt Teilbaum; Entlassen setzt alle Kräfte auf entlassen (je mit gemerktem Vorzustand), alle Einheiten aufgelöst (nicht gelöscht), genau ein neuer ETB-Eintrag „Einheit «X» entlassen: 3 Personen, 19-1, 2 Materialposten.“ (Untereinheiten: „, mit «Trupp 2»“), verknüpft mit der Einheit; 409 bei abweichendem `expected`; 403 ohne Fahrzeugrecht bei Einheit mit Fahrzeug; leere Einheit wird weich aufgelöst.
-- [ ] Umsetzen: Reihenfolge Personal → Material → Fahrzeuge → Einheiten von unten nach oben (`aufloesen_tx(.., Aufloesung::Entlassen)`); je Kraft dieselben `_tx`-Funktionen und `merke_vorzustand_tx` wie die Einzelrouten, ohne deren ETB; Live nach dem Commit wie die Einzelrouten (Einheit, Kinder, Personal, Fahrzeug, Material, BR, Ablösung, Geräte).
-- [ ] `cargo test --test buendel_einsatz einheit_entlassen` grün, Commit.
+- [x] Tests zuerst: Vorschau zählt Teilbaum; Entlassen setzt alle Kräfte auf entlassen (je mit gemerktem Vorzustand), alle Einheiten aufgelöst (nicht gelöscht), genau ein neuer ETB-Eintrag „Einheit «X» entlassen: 3 Personen, 19-1, 2 Materialposten.“ (Untereinheiten: „, mit «Trupp 2»“), verknüpft mit der Einheit; 409 bei abweichendem `expected`; 403 ohne Fahrzeugrecht bei Einheit mit Fahrzeug; leere Einheit wird weich aufgelöst.
+- [x] Umsetzen: Reihenfolge Personal → Material → Fahrzeuge → Einheiten von unten nach oben (`aufloesen_tx(.., Aufloesung::Entlassen)`); je Kraft dieselben `_tx`-Funktionen und `merke_vorzustand_tx` wie die Einzelrouten, ohne deren ETB; Live nach dem Commit wie die Einzelrouten (Einheit, Kinder, Personal, Fahrzeug, Material, BR, Ablösung, Geräte).
+- [x] `cargo test --test buendel_einsatz einheit_entlassen` grün, Commit.
 
 ### Task 2: Server — Rücknahme
 
@@ -81,9 +81,9 @@ Rückgängig.
 
 **Interfaces (Produces):** `POST /api/incidents/{id}/units/{eid}/stand-down/undo` (kein Body) → 200 `EinheitEntlassungRuecknahmeAntwort { ausgelassen: Vec<RuecknahmeAusgelassen> }`.
 
-- [ ] Tests zuerst: Rücknahme stellt Einheiten (aktiv, Über-Einheit, Sprechgruppen), Personen (Einheit, Fahrzeug, Führung), Fahrzeuge und Material her; ein ETB „Entlassung der Einheit «X» zurückgenommen[, ohne …].“; andere Person → 409; nach Frist → 409; zweite Rücknahme → 409; eine inzwischen neu disponierte Person steht in `ausgelassen`, der Rest kommt zurück; BR/Schicht/Gerät stehen in `ausgelassen`, wenn betroffen.
-- [ ] Umsetzen: Riegel (gemerkter Vorzustand, Person, Frist), Einheiten oben nach unten reaktivieren (`aufgeloest_at/aufgeloest_von = NULL`, `besetzung_festgehalten = 0`, Über-Einheit, Sprechgruppen, Entlassung der Zeitachse streichen mit `GRUND_RUECKNAHME`), dann Fahrzeuge → Material → Personal je über die Rücknahme der Einzelroute in einem Savepoint; ein Fehler der Kraft (409/422/403) wird Rollback des Savepoints und `ausgelassen`. Vorzustand leeren.
-- [ ] Tests grün, Commit.
+- [x] Tests zuerst: Rücknahme stellt Einheiten (aktiv, Über-Einheit, Sprechgruppen), Personen (Einheit, Fahrzeug, Führung), Fahrzeuge und Material her; ein ETB „Entlassung der Einheit «X» zurückgenommen[, ohne …].“; andere Person → 409; nach Frist → 409; zweite Rücknahme → 409; eine inzwischen neu disponierte Person steht in `ausgelassen`, der Rest kommt zurück; BR/Schicht/Gerät stehen in `ausgelassen`, wenn betroffen.
+- [x] Umsetzen: Riegel (gemerkter Vorzustand, Person, Frist), Einheiten oben nach unten reaktivieren (`aufgeloest_at/aufgeloest_von = NULL`, `besetzung_festgehalten = 0`, Über-Einheit, Sprechgruppen, Entlassung der Zeitachse streichen mit `GRUND_RUECKNAHME`), dann Fahrzeuge → Material → Personal je über die Rücknahme der Einzelroute in einem Savepoint; ein Fehler der Kraft (409/422/403) wird Rollback des Savepoints und `ausgelassen`. Vorzustand leeren.
+- [x] Tests grün, Commit.
 
 ### Task 3: Client — API und Tafel
 

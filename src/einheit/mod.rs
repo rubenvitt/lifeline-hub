@@ -25,6 +25,7 @@ pub(crate) use unangemeldet_sql;
 
 pub mod aus_nachforderung;
 pub mod aus_vorlage;
+pub mod entlassung;
 pub mod handstatus;
 pub mod mitglied_repo;
 pub mod repo;
@@ -481,6 +482,61 @@ pub fn etb_text_aufgeloest(name: &str) -> String {
     format!("Einheit «{}» aufgelöst", name)
 }
 
+/// Aufzählung mit „und“ vor dem letzten Glied: „A“, „A und B“, „A, B und C“.
+fn aufzaehlung(teile: &[String]) -> String {
+    match teile {
+        [] => String::new(),
+        [eins] => eins.clone(),
+        [vorne @ .., letztes] => format!("{} und {letztes}", vorne.join(", ")),
+    }
+}
+
+/// Der eine System-ETB beim Entlassen einer ganzen Einheit (LLH-2541, Wahl E1): „Einheit
+/// «Betreuungsgruppe» entlassen: 3 Personen, 19-1, 2 Materialposten, mit «Trupp 2».“ Personen und
+/// Material als Zahl (Namen stehen in den Kräften, nicht im Wortlaut), Fahrzeuge mit Funkrufnamen,
+/// die Untereinheiten mit Namen. Leere Teile entfallen; ohne jede Kraft „Einheit «X» entlassen.“
+pub fn etb_text_entlassen(
+    name: &str,
+    personen: usize,
+    fahrzeuge: &[String],
+    materialposten: usize,
+    untereinheiten: &[String],
+) -> String {
+    let mut kraefte = Vec::new();
+    match personen {
+        0 => {}
+        1 => kraefte.push("1 Person".to_string()),
+        n => kraefte.push(format!("{n} Personen")),
+    }
+    kraefte.extend(fahrzeuge.iter().cloned());
+    match materialposten {
+        0 => {}
+        n => kraefte.push(format!("{n} Materialposten")),
+    }
+    let mut text = format!("Einheit «{name}» entlassen");
+    if !kraefte.is_empty() {
+        text.push_str(&format!(": {}", kraefte.join(", ")));
+    }
+    if !untereinheiten.is_empty() {
+        let namen: Vec<String> = untereinheiten.iter().map(|u| format!("«{u}»")).collect();
+        text.push_str(&format!(", mit {}", aufzaehlung(&namen)));
+    }
+    text.push('.');
+    text
+}
+
+/// System-ETB der Rücknahme des Entlassens einer ganzen Einheit (LLH-2541): „Entlassung der
+/// Einheit «X» zurückgenommen.“, mit Auslassungen „…, ohne Bert (inzwischen wieder im Einsatz).“
+pub fn etb_text_entlassung_zurueckgenommen(
+    name: &str,
+    ausgelassen: &[crate::entlassung::RuecknahmeAusgelassen],
+) -> String {
+    format!(
+        "Entlassung der Einheit «{name}» zurückgenommen{}.",
+        crate::entlassung::ohne_text(ausgelassen)
+    )
+}
+
 /// System-ETB beim Stornieren einer fehlerhaft angelegten Einheit (LLH-1079, design.md D3).
 pub fn etb_text_storniert(name: &str) -> String {
     format!("Einheit «{}» storniert (Fehlanlage)", name)
@@ -622,6 +678,53 @@ pub fn etb_text_abgewiesen(
 #[cfg(test)]
 mod etb_text_tests {
     use super::*;
+
+    #[test]
+    fn entlassen_zaehlt_kraefte_und_nennt_untereinheiten() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            etb_text_entlassen("Betreuungsgruppe", 3, &s(&["19-1"]), 2, &[]),
+            "Einheit «Betreuungsgruppe» entlassen: 3 Personen, 19-1, 2 Materialposten."
+        );
+        assert_eq!(
+            etb_text_entlassen("Betreuungsgruppe", 3, &s(&["19-1"]), 2, &s(&["Trupp 2"])),
+            "Einheit «Betreuungsgruppe» entlassen: 3 Personen, 19-1, 2 Materialposten, \
+             mit «Trupp 2»."
+        );
+        assert_eq!(
+            etb_text_entlassen("Zug", 1, &s(&["19-1", "19-2"]), 1, &s(&["A", "B", "C"])),
+            "Einheit «Zug» entlassen: 1 Person, 19-1, 19-2, 1 Materialposten, \
+             mit «A», «B» und «C»."
+        );
+        assert_eq!(
+            etb_text_entlassen("Leer", 0, &[], 0, &[]),
+            "Einheit «Leer» entlassen."
+        );
+        assert_eq!(
+            etb_text_entlassen("Leer", 0, &[], 0, &s(&["Trupp"])),
+            "Einheit «Leer» entlassen, mit «Trupp»."
+        );
+    }
+
+    #[test]
+    fn entlassung_zurueckgenommen_nennt_auslassungen() {
+        use crate::entlassung::RuecknahmeAusgelassen;
+        assert_eq!(
+            etb_text_entlassung_zurueckgenommen("Zug", &[]),
+            "Entlassung der Einheit «Zug» zurückgenommen."
+        );
+        assert_eq!(
+            etb_text_entlassung_zurueckgenommen(
+                "Zug",
+                &[
+                    RuecknahmeAusgelassen::new("Bert", "inzwischen wieder im Einsatz"),
+                    RuecknahmeAusgelassen::new("Bereitstellungsraum", "bleibt verlassen"),
+                ]
+            ),
+            "Entlassung der Einheit «Zug» zurückgenommen, ohne Bert (inzwischen wieder im \
+             Einsatz), Bereitstellungsraum (bleibt verlassen)."
+        );
+    }
 
     #[test]
     fn uebernommen_und_abgewiesen() {
