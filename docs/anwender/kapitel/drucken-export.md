@@ -36,6 +36,7 @@ Gedruckt werden können unter anderem:
 - einzelne Aufträge, als Druckansicht,
 - der Schichtplan als Aushang je Posten oder Schichtzettel je Person ([Ablösung](abloesung.md)),
 - das Blatt einer Person, als Druckansicht ([Betroffene und Sichtung](betroffene.md)),
+- die Anmeldeliste für die Leitstelle, aus der Ansicht „Anmeldung“ der Betroffenen,
 - Einsatzbefehle und Lageberichte,
 - Kräfteübersicht, Funkplan, Kommunikationsplan und das Organigramm der Einsatzabschnitte,
 - der Ausschnitt der Lagekarte als Lageplan ([Lagekarte, Zeichnen und Messen](lagekarte.md)),

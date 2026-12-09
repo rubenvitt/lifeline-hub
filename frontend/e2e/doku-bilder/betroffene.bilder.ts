@@ -19,10 +19,13 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *                    frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/koerperschema/KoerperFigur.tsx
  *   transport-pzc.png frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx,
  *                    frontend/src/personen/PzcAnzeige.tsx, frontend/src/personen/pzc.ts
+ *   anmeldung.png    frontend/src/personen/AnmeldeAnsicht.tsx, frontend/src/personen/anmeldeliste.ts,
+ *                    frontend/src/pages/PersonenPage.tsx
  *
  * Daten: die Betroffenen des Demo-Einsatzes reichen; nur für den vollen PAT-Kern füllt die Spec
  * eine eigene Person (Transport, PAT-Nummer, Kontamination, Maßnahmen, Verletzungen) über die API,
- * für den PZC eine weitere mit Geburtsdatum, Sichtung SK I und Transport mit Code.
+ * für den PZC eine weitere mit Geburtsdatum, Sichtung SK I und Transport mit Code, für die
+ * Anmeldung drei mit Transport (eine mit Zielklinik, eine ohne Dringlichkeit) und ein Krankenhaus.
  */
 
 const KAPITEL = 'betroffene';
@@ -122,7 +125,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     const basis = `/api/incidents/${demo.id}/persons`;
     const person = await fuelle<{ id: number }>(page, 'post', basis, {
-      name: 'Brandt',
+      name: 'Quandt',
       vorname: 'Jonas',
       geschlecht: 'maennlich',
       alter_geschaetzt: 52,
@@ -201,5 +204,82 @@ test.describe(KAPITEL, () => {
     await expect(paneel.locator('[data-lfh="pzc-aus-sichtung"]')).toBeVisible();
     await page.mouse.move(0, 0);
     await fotografiere(kopf, KAPITEL, 'transport-pzc');
+  });
+
+  test('Ansicht „Anmeldung“ mit Patienten für die Leitstelle', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    const stellen = (await (await page.request.get('/api/external-agencies')).json()) as {
+      bezeichnung: string;
+    }[];
+    if (!stellen.some((s) => s.bezeichnung === 'Unfallklinik Süd')) {
+      await fuelle(page, 'post', '/api/external-agencies', {
+        bezeichnung: 'Unfallklinik Süd',
+        art: 'krankenhaus',
+        fachrichtungen: ['unfallchirurgie', 'verbrennung'],
+        ort: 'Südstadt',
+      });
+    }
+    const basis = `/api/incidents/${demo.id}/persons`;
+    const vorhanden = (await (await page.request.get(basis)).json()) as { name: string | null }[];
+    const patienten = [
+      {
+        person: {
+          name: 'Lorenz',
+          vorname: 'Erika',
+          geschlecht: 'weiblich',
+          geburtsdatum: '1956-11-03',
+          sichtung: 'sk1',
+        },
+        transport: {
+          prioritaet: 'sofort',
+          art: 'liegend',
+          fachrichtung: 'neuro',
+          pzc_indikation: '421',
+          pzc_dringlichkeit: 1,
+          pzc_dringlichkeit_aus_sk: true,
+        },
+      },
+      {
+        person: {
+          name: 'Seidel',
+          vorname: 'Jonas',
+          geschlecht: 'maennlich',
+          geburtsdatum: '1988-07-02',
+          sichtung: 'sk2',
+        },
+        transport: {
+          prioritaet: 'dringlich',
+          art: 'liegend',
+          fachrichtung: 'unfallchirurgie',
+          pzc_indikation: '271',
+          pzc_dringlichkeit: 2,
+          zielklinik: 'Unfallklinik Süd',
+        },
+      },
+      {
+        person: {
+          name: 'Yilmaz',
+          vorname: 'Ela',
+          geschlecht: 'weiblich',
+          geburtsdatum: '2019-05-20',
+          sichtung: 'sk3',
+        },
+        transport: { prioritaet: 'normal', art: 'sitzend', pzc_indikation: '311' },
+      },
+    ];
+    for (const { person, transport } of patienten) {
+      if (vorhanden.some((p) => p.name === person.name)) continue;
+      const neu = await fuelle<{ id: number }>(page, 'post', basis, person);
+      await fuelle(page, 'post', `${basis}/${neu.id}/transport`, transport);
+    }
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/personen?ansicht=anmeldung`);
+    const liste = page.getByRole('region', { name: 'Anmeldung' });
+    await expect(liste.locator('[data-lfh="anmeldung-zielklinik"]')).toContainText(
+      'Unfallklinik Süd',
+    );
+    await page.mouse.move(0, 0);
+    await fotografiere(liste, KAPITEL, 'anmeldung');
   });
 });

@@ -440,8 +440,8 @@ Sicherheit bleiben pflegbar.
 
 - Eine Stelle lässt sich nicht löschen, nur deaktivieren. Eine deaktivierte Stelle erscheint
   nicht mehr als Vorschlag. Einsätze, die sie als meldende Stelle tragen, behalten den Text.
-- Einsätze, Nachforderungen, der Kommunikationsplan und das Ziel eines Transports speichern nur
-  den Text der Stelle. Eine spätere Umbenennung im Katalog ändert ältere Einsätze nicht.
+- Einsätze, Nachforderungen, der Kommunikationsplan, das Ziel eines Transports und die
+  Zielklinik der [Anmeldung bei der Leitstelle](betroffene.md) speichern nur den Text der Stelle. Eine spätere Umbenennung im Katalog ändert ältere Einsätze nicht.
 - Fachrichtungen und Ort hat nur ein Krankenhaus; es sind dieselben acht Fachrichtungen wie am
   Transport. Wechselt ein Krankenhaus die Art, entfallen beide.
 - Je Organisation ist höchstens eine Stelle die „Zuständige Leitstelle“, und nur eine aktive

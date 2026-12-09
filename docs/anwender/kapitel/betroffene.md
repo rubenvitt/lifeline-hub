@@ -2,7 +2,7 @@
 titel: Betroffene und Sichtung
 gruppen: [alle, fuehrung]
 reihenfolge: 300
-quellen: [frontend/src/anzeige/vorBeginnGrund.ts, frontend/src/personen/usePersonenSicht.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/personen/VerbleibText.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/personen/Personendaten.tsx, frontend/src/components/offeneBearbeitung.tsx, frontend/src/anzeige/kalenderdatum.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/BetroffeneZeile.tsx, frontend/src/personen/personBefehl.ts, frontend/src/personen/BetroffenenSeitenleiste.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/personen/personenFilter.ts, frontend/src/personen/BetroffeneKarte.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/PatKennzeichen.tsx, frontend/src/personen/ohneAngabe.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/PersonVerlauf.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/PersonBezuege.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/personen/uhsAufnahmeKern.ts, frontend/src/personen/useUhsAustragen.ts, frontend/src/personen/VerbleibErfassung.tsx, frontend/src/personen/RettungsmittelFeld.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/personen/Sichtungsboard.tsx, frontend/src/personen/AbgleichVorschlagModal.tsx, frontend/src/personen/personMeta.ts, frontend/src/offline/lagebildKuerzung.ts, src/routes/einsatz_person.rs, src/person/mod.rs, src/person/abgleich_repo.rs, src/person/audit_repo.rs, src/person/sichtung_repo.rs, src/routes/person_transport.rs, src/person/transport_repo.rs, frontend/src/personen/pzc.ts, frontend/src/personen/PzcAnzeige.tsx, frontend/src/personen/PersonDruckBlatt.tsx, src/routes/person_massnahme.rs, src/routes/person_verletzung.rs, frontend/src/personen/AnlassWahl.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/personen/FlaechenWahl.tsx, src/routes/person_anlass.rs, src/person/anlass_repo.rs, frontend/src/personen/VersorgtVon.tsx, frontend/src/anzeige/Ortsfeld.tsx, src/person/repo.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FilterKnopf.tsx, frontend/src/personen/ListenzugriffeDrawer.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/components/EinsatzSeite.tsx, src/benachrichtigung/aufloesung.rs, src/einsatz/schwaerzung_registry.rs, src/betreuung/registrierung.rs, src/helfer/sichtung.rs, frontend/src/stammdaten/vorschlagsquellen.ts, src/externe_stelle/repo.rs]
+quellen: [frontend/src/anzeige/vorBeginnGrund.ts, frontend/src/personen/usePersonenSicht.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/personen/VerbleibText.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/personen/Personendaten.tsx, frontend/src/components/offeneBearbeitung.tsx, frontend/src/anzeige/kalenderdatum.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/BetroffeneZeile.tsx, frontend/src/personen/personBefehl.ts, frontend/src/personen/BetroffenenSeitenleiste.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/personen/personenFilter.ts, frontend/src/personen/BetroffeneKarte.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/PatKennzeichen.tsx, frontend/src/personen/ohneAngabe.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/PersonVerlauf.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/PersonBezuege.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/personen/uhsAufnahmeKern.ts, frontend/src/personen/useUhsAustragen.ts, frontend/src/personen/VerbleibErfassung.tsx, frontend/src/personen/RettungsmittelFeld.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/personen/Sichtungsboard.tsx, frontend/src/personen/AbgleichVorschlagModal.tsx, frontend/src/personen/personMeta.ts, frontend/src/offline/lagebildKuerzung.ts, src/routes/einsatz_person.rs, src/person/mod.rs, src/person/abgleich_repo.rs, src/person/audit_repo.rs, src/person/sichtung_repo.rs, src/routes/person_transport.rs, src/person/transport_repo.rs, frontend/src/personen/pzc.ts, frontend/src/personen/PzcAnzeige.tsx, frontend/src/personen/PersonDruckBlatt.tsx, src/routes/person_massnahme.rs, src/routes/person_verletzung.rs, frontend/src/personen/AnlassWahl.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/personen/FlaechenWahl.tsx, src/routes/person_anlass.rs, src/person/anlass_repo.rs, frontend/src/personen/VersorgtVon.tsx, frontend/src/anzeige/Ortsfeld.tsx, src/person/repo.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FilterKnopf.tsx, frontend/src/personen/ListenzugriffeDrawer.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/components/EinsatzSeite.tsx, src/benachrichtigung/aufloesung.rs, src/einsatz/schwaerzung_registry.rs, src/betreuung/registrierung.rs, src/helfer/sichtung.rs, frontend/src/stammdaten/vorschlagsquellen.ts, src/externe_stelle/repo.rs, frontend/src/personen/AnmeldeAnsicht.tsx, frontend/src/personen/anmeldeliste.ts, frontend/src/pages/AnmeldelisteDruckPage.tsx, frontend/src/personen/verbleibErfassungKern.ts]
 ---
 
 ## Überblick
@@ -39,8 +39,8 @@ Sichtungsraster und „Vermisste“ in die Liste der Vermissten.
    Person eine versorgende Einheit hat, zählt „Versorgt von“ die Patienten je Einheit, etwa
    „Streife 2 · Bühne 3“.
 3. Mit „Nur Lücken zeigen“ bleiben nur die Personen mit offenen Feldern in der Liste.
-4. Über die Leiste oben wechselt die Ansicht zwischen „Zeilen“, „Sichtungsraster“ und „Karte“
-   (Fundorte mit Koordinate).
+4. Über die Leiste oben wechselt die Ansicht zwischen „Zeilen“, „Sichtungsraster“, „Karte“
+   (Fundorte mit Koordinate) und „Anmeldung“ (Patienten, die auf den Transport warten).
 5. Der Statusfilter („Alle“, „Erfasst“, „Vermisst“, „Betroffen“, „Verstorben“, je mit der Zahl
    der Personen) und die Suche nach R-Nr., PAT-Nr., Name oder Fundort engen die Liste ein; in den
    Zeilen stehen beide mit „Spalten“ in einer Zeile über der Tabelle. „Spalten“ blendet weitere
@@ -194,7 +194,8 @@ Lücke gerade geschlossen wurde, bleibt mit dem neuen Wert stehen, bis die Ansic
    wählen: „Transport“, „Notunterkunft“, „Entlassung vor Ort“, „verbleibt vor Ort“ oder
    „Verbleib des Leichnams“. Dazu das „Ziel“: beim Transport schlägt es die Krankenhäuser aus den
    [Stammdaten](stammdaten.md) vor, die zur Fachrichtung des Transports passenden zuerst; ein
-   eigener Text geht ebenso. Beim Transport außerdem das „Rettungsmittel“: ein
+   eigener Text geht ebenso. Hat die Leitstelle schon eine Zielklinik genannt, steht sie beim
+   Transport bereits im „Ziel“. Beim Transport außerdem das „Rettungsmittel“: ein
    Fahrzeug unter „Im Einsatz“ wählen, wenn ein Fahrzeug des Einsatzes fährt (die Marke am Feld
    zeigt „Eigentransport“), sonst das fremde Rettungsmittel eintippen oder unter „Bisher
    verwendet“ bzw. „Fahrzeugstamm“ wählen (Marke „fremdes Rettungsmittel“). Bei „Entlassung vor
@@ -251,8 +252,29 @@ Wechsel steht im Verlauf.
 
    ![Patientenkopf mit PZC und Transport, darunter das Paneel „Transport festlegen“ mit Priorität, Art, Fachrichtung, Indikation und Dringlichkeit](../bilder/betroffene/transport-pzc.png)
 
-Das Paneel öffnet mit dem bisherigen Stand. Sind Priorität, Art, Fachrichtung, Indikation und
-Dringlichkeit alle leer, ist der Transport aufgehoben.
+Das Paneel öffnet mit dem bisherigen Stand; eine eingetragene Zielklinik bleibt dabei stehen. Sind
+Priorität, Art, Fachrichtung, Indikation, Dringlichkeit und Zielklinik alle leer, ist der Transport
+aufgehoben.
+
+### Patienten bei der Leitstelle anmelden
+
+1. In „Betroffene“ oben die Ansicht „Anmeldung“ wählen. Die Liste zeigt jeden Patienten mit
+   Transport, der noch keinen Verbleib hat, in der Reihenfolge zum Vorlesen: „Nr.“, „PZC“,
+   „Klartext“, „Geschl.“, „Rettungsmittel“ und „Zielklinik“. Fehlt ein Teil des Codes, steht er
+   als Strich, und der Klartext nennt die Lücke, etwa „Dringlichkeit fehlt“.
+
+   ![Ansicht „Anmeldung“ mit drei Patienten, ihrem PZC, Klartext, Geschlecht, Rettungsmittel und Zielklinik](../bilder/betroffene/anmeldung.png)
+
+2. Die Zeilen der Leitstelle von oben nach unten durchgeben.
+3. Nennt die Leitstelle das Krankenhaus, in der Zeile „Ziel eintragen“ wählen, unter
+   „Zielklinik“ ein Krankenhaus aus den Vorschlägen wählen oder den Namen eintippen und
+   „Eintragen“ wählen. Die Zeile zeigt danach die Zielklinik und „Ziel ändern“.
+4. Für den Funktisch im Menü ⋮ „Druckansicht“ wählen: Sie druckt die „Anmeldeliste“ mit Einsatz,
+   Stand und PZC-Liste im Kopf.
+
+Erfasst jemand später den Verbleib „Transport“, ist die Zielklinik dort als „Ziel“ vorbelegt; mit
+dem Verbleib verschwindet die Zeile aus der Anmeldung. Ein leeres Feld unter „Ziel ändern“ nimmt
+die Zielklinik wieder heraus.
 
 ### Eine Maßnahme erfassen
 
@@ -523,7 +545,7 @@ Körperregion, Art und Schwere einer Verletzung, die als Werte aus festen Listen
 fehlt er. Eine
 vermisste Person hat keinen Anlass. Verbleib, Liste und Sichtung bleiben vom Anlass unberührt.
 
-### Transport, Maßnahmen und Verletzungen
+### Transport
 
 Das „Ziel“ eines Transports bleibt Text: gewählt wird die Bezeichnung des Krankenhauses, eine
 spätere Umbenennung oder Deaktivierung im Katalog ändert einen erfassten Verbleib nicht. Die
@@ -559,6 +581,22 @@ Indikation und Dringlichkeit sind Angaben zur Behandlung: Sie stehen nie im Eins
 werden am Ende der Aufbewahrung geschwärzt. Die Spalte „PZC“ der Liste ist in jedem Reiter
 zunächst ausgeblendet und lässt sich über „Spalten“ einschalten; ohne Netz zeigt sie „nicht
 geladen“.
+
+### Anmeldung bei der Leitstelle
+
+Die Ansicht „Anmeldung“ ordnet nach der Dringlichkeit des PZC („1 Notfall“ zuerst, ohne
+Dringlichkeit zuletzt), dann nach der Priorität des Transports und dann nach der ältesten
+Sichtung; sie gilt für dieselbe Auswahl wie die übrigen Ansichten (Statusfilter, „Nur Lücken
+zeigen“, „Abgeschlossene zeigen“). Ein eigenes Feld „angemeldet“ gibt es nicht: Eine Zeile mit
+Zielklinik ist angemeldet.
+
+Die Zielklinik ist eine Zuweisung, noch kein Verbleib. Sie gehört zum Transportstand, steht mit
+ihm im Verlauf und nie im Einsatztagebuch. Die Einsatznummer der Leitstelle steht beim
+angeforderten Rettungsmittel und erscheint in der Spalte „Rettungsmittel“. Die Druckansicht
+„Anmeldeliste“ zeigt alle wartenden Patienten ohne die Filter der Seite und steht im
+Zugriffsprotokoll als „Liste gedruckt“.
+
+### Maßnahmen und Verletzungen
 
 Maßnahmen und Verletzungen werden nur angehängt. Korrigiert wird durch „Aufheben“, genau einmal;
 der Eintrag bleibt im Verlauf mit der Zeit des Aufhebens. Der Kopf zeigt höchstens drei
@@ -710,7 +748,7 @@ darf nur, wer das Recht „Personendaten-Protokolle und Exporte“ hat. Wer nich
 sieht über der Liste „Nur Ansicht“ mit dem Grund („ohne Schreibrecht in Betroffene“ bzw. „Einsatz
 abgeschlossen“); Sichtungswahl,
 „Verbleib erfassen“ und das Menü der Zeilen fehlen dann, ebenso „Anlass festlegen“, „Transport
-festlegen“, „Maßnahme erfassen“, „Verletzung markieren“ und das Eintragen von PAT-Nummer und
+festlegen“, „Ziel eintragen“, „Maßnahme erfassen“, „Verletzung markieren“ und das Eintragen von PAT-Nummer und
 Kontamination; die Angaben stehen lesend da, leere Personendaten als Satz „Ohne Angabe: …“. Am Gerät (UHS,
 Betreuungsstelle) lassen sich die Personendaten ebenso schreiben; die versorgende Einheit steht
 dort nur lesend, und die Maske fragt sie nicht ab. Am UHS-Gerät lässt sich aus der
@@ -723,7 +761,7 @@ Personen lassen sich ohne Netz erfassen, über die Maske, die Kurzeingabe, „Ve
 entlassen“ und die Aufnahme; bis
 zur Verbindung tragen sie „R-…“ statt der Nummer. An einer schon geöffneten Person lassen sich
 Sichtung, Anlass, Verbleib, Notiz, Transport, Maßnahme und Verletzung vormerken, aus der Liste Sichtung
-und Verbleib; am Ort
+und Verbleib, in der Anmeldung die Zielklinik; am Ort
 steht dann „Offline vorgemerkt“, und der Eintrag geht mit seiner Erfassungszeit hinaus, sobald
 Netz da ist. Aufheben, PAT-Nummer, Kontamination, „Zustand / Verdacht“ (im Kopf und in der Liste)
 und die Personendaten brauchen Netz und stehen bis dahin mit Grund gesperrt („Ohne Verbindung
@@ -731,9 +769,10 @@ nicht änderbar“), die versorgende Einheit ebenso („ohne Netz nicht änderba
 Zustand bleibt im Feld stehen und lässt sich mit Netz speichern.
 
 Lesbar bleiben in der Liste Sichtung, Verbleib, Unfallhilfsstelle, Kontamination, PAT-Nummer
-sowie Priorität und Art des Transports; auch nach einem Neustart ohne Netz findet die Suche eine
+sowie Priorität, Art und Zielklinik des Transports; auch nach einem Neustart ohne Netz findet die Suche eine
 Person über die PAT-Nummer. Adresse, Melder, Notiz, Zustand und Fundort liegen nicht auf dem Gerät
-und erscheinen als „nicht geladen“; die Fachrichtung liegt ebenfalls nicht dort. Mehr in [Arbeiten ohne Netz](ohne-netz.md).
+und erscheinen als „nicht geladen“; die Fachrichtung liegt ebenfalls nicht dort. Weil auch der PZC nicht auf dem Gerät liegt, fehlt
+„Ziel eintragen“ nach einem Neustart ohne Netz. Mehr in [Arbeiten ohne Netz](ohne-netz.md).
 
 ## Grundlagen und Quellen
 
