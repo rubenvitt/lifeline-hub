@@ -1121,6 +1121,43 @@ describe('EinheitDetailPage · Auflösen (D12)', () => {
   });
 });
 
+describe('EinheitDetailPage · Entlassen (LLH-2541, E1)', () => {
+  it('fragt mit der Folge des Servers, entlässt mit ihren Mengen und führt zurück zur Tafel', async () => {
+    let body: unknown = null;
+    zeige(
+      http.get('/api/incidents/1/units/10/stand-down', () =>
+        HttpResponse.json({
+          einheiten: [{ id: 10, name: '1. Zug' }],
+          personal: [5],
+          fahrzeuge: [{ id: 7, funkrufname: 'FW 1/44-1' }],
+          material: [],
+        }),
+      ),
+      http.post('/api/incidents/1/units/10/stand-down', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ruecknahme_bis: '2026-12-09 10:10:00' });
+      }),
+    );
+    await screen.findByRole('heading', { name: '1. Zug', level: 1 });
+    const fuss = document.querySelector<HTMLElement>('[data-lfh="einheit-fuss"]')!;
+    await userEvent.click(within(fuss).getByRole('button', { name: 'Entlassen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('1. Zug entlassen?');
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent('1 Person und 1/44-1 verlassen den Einsatz.'),
+    );
+    const knopf = within(dialog).getByRole('button', { name: 'Entlassen' });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() =>
+      expect(body).toEqual({
+        expected: { personal: [5], vehicles: [7], material: [], units: [10] },
+      }),
+    );
+    expect(await screen.findByText('Tafel')).toBeInTheDocument();
+  });
+});
+
 /** Stornieren einer Fehlanlage (LLH-1881): derselbe Ort und Rückweg wie das Auflösen. */
 describe('EinheitDetailPage · Stornieren (LLH-1881)', () => {
   async function storniere() {

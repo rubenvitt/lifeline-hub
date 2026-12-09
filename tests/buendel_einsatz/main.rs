@@ -26,6 +26,8 @@ mod datentraeger;
 mod demo_daten;
 #[path = "../einheit_aus_vorlage.rs"]
 mod einheit_aus_vorlage;
+#[path = "../einheit_entlassen.rs"]
+mod einheit_entlassen;
 #[path = "../einheit_konflikt.rs"]
 mod einheit_konflikt;
 #[path = "../einheit_typ.rs"]

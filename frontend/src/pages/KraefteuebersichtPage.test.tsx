@@ -17,7 +17,10 @@ import { freigabenFixture } from '../test/fixtures';
 import {
   listAufgeloesteEinheiten,
   listeEinheiten,
+  entlasseEinheit,
+  ladeEinheitEntlassung,
   loeseEinheitAuf,
+  nimmEinheitEntlassungZurueck,
   patcheEinheit,
   setzeEinheitStatus,
 } from '../api/einheiten';
@@ -77,6 +80,9 @@ vi.mock('../api/einheiten', () => ({
   setzeEinheitStatus: vi.fn(),
   patcheEinheit: vi.fn(() => Promise.resolve({})),
   loeseEinheitAuf: vi.fn(() => Promise.resolve()),
+  ladeEinheitEntlassung: vi.fn(),
+  entlasseEinheit: vi.fn(() => Promise.resolve({ ruecknahme_bis: '2026-12-09 10:10:00' })),
+  nimmEinheitEntlassungZurueck: vi.fn(() => Promise.resolve({ ausgelassen: [] })),
 }));
 // Der Dialog „Einheit bilden“ hat eigene Tests (`kraefte/EinheitBildenDialog.test.tsx`); hier
 // zählt nur, dass der Kopfknopf ihn öffnet statt wegzuführen (LLH-2542).
@@ -2142,6 +2148,66 @@ describe('KraefteuebersichtPage — Umgliedern auf der Tafel (LLH-2541)', () => 
     expect(loeseEinheitAuf).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Auflösen' }));
     await waitFor(() => expect(loeseEinheitAuf).toHaveBeenCalledWith(1, 20));
+  });
+
+  it('„Entlassen …“ fragt mit der Folge des Servers, entlässt mit ihren Mengen und nimmt zurück', async () => {
+    const vorschau = {
+      einheiten: [
+        { id: 20, name: '1. Zug' },
+        { id: 21, name: '1. Gruppe' },
+      ],
+      personal: [2, 3],
+      fahrzeuge: [{ id: 30, funkrufname: 'Musterstadt 19-1' }],
+      material: [],
+      gesperrt: null,
+    };
+    vi.mocked(ladeEinheitEntlassung).mockResolvedValue(vorschau);
+    vi.mocked(entlasseEinheit).mockClear();
+    vi.mocked(nimmEinheitEntlassungZurueck).mockClear();
+    mitBaum();
+    setup();
+    const z = await warteAufZeile('eh-20');
+    await waehleMenueEintrag(
+      within(z).getAllByRole('button', { name: 'Aktionen zu 1. Zug' })[0],
+      'Entlassen …',
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('1. Zug entlassen?');
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent(
+        '2 Personen und 19-1 verlassen den Einsatz. «1. Gruppe» wird mit aufgelöst.',
+      ),
+    );
+    expect(entlasseEinheit).not.toHaveBeenCalled();
+    const knopf = within(dialog).getByRole('button', { name: 'Entlassen' });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(entlasseEinheit).toHaveBeenCalledWith(1, 20, vorschau));
+    const q = await quittung();
+    expect(q).toHaveTextContent('1. Zug entlassen');
+    const zurueck = within(q).getByRole('button', { name: /Rückgängig$/ });
+    await userEvent.click(zurueck);
+    await waitFor(() => expect(nimmEinheitEntlassungZurueck).toHaveBeenCalledWith(1, 20));
+  });
+
+  it('„Entlassen …“ sperrt den Knopf, wenn ein Recht fehlt, und nennt den Grund', async () => {
+    vi.mocked(ladeEinheitEntlassung).mockResolvedValue({
+      einheiten: [{ id: 20, name: '1. Zug' }],
+      personal: [],
+      fahrzeuge: [{ id: 30, funkrufname: 'Musterstadt 19-1' }],
+      material: [],
+      gesperrt: 'Für Fahrzeuge fehlt das Schreibrecht',
+    });
+    mitBaum();
+    setup();
+    const z = await warteAufZeile('eh-20');
+    await waehleMenueEintrag(
+      within(z).getAllByRole('button', { name: 'Aktionen zu 1. Zug' })[0],
+      'Entlassen …',
+    );
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog).toHaveTextContent('Für Fahrzeuge fehlt das Schreibrecht'));
+    expect(within(dialog).getByRole('button', { name: 'Entlassen' })).toBeDisabled();
   });
 
   it('ohne Schreibrecht für Einheiten sind die Wege gesperrt, „Ansehen“ bleibt', async () => {

@@ -4,6 +4,7 @@ import { testZeile } from '../meldebild/testZeile';
 import type { RasterZeile } from '../meldebildRaster';
 import {
   aufloesenFolge,
+  entlassenFolge,
   gegenschritt,
   istWirksam,
   namenAus,
@@ -316,5 +317,64 @@ describe('zugZuSchritt', () => {
     expect(zugZuSchritt(tim, { art: 'abschnitt', abschnittId: 11 })).toBeNull();
     expect(zugZuSchritt(tim, { art: 'einheit', eid: 3 })).toBeNull();
     expect(zugZuSchritt(tim, { art: 'fahrzeug', eid: 3, efId: 21 })).toBeNull();
+  });
+});
+
+describe('entlassenFolge', () => {
+  const umfang = (o: Partial<Parameters<typeof entlassenFolge>[0]> = {}) => ({
+    einheiten: [{ id: 2, name: 'Betreuungsgruppe' }],
+    personal: [],
+    fahrzeuge: [],
+    material: [],
+    ...o,
+  });
+
+  it('nennt Personen, Fahrzeuge im Funkrufkurz und Material', () => {
+    expect(
+      entlassenFolge(
+        umfang({
+          personal: [1, 2, 3],
+          fahrzeuge: [{ id: 20, funkrufname: 'Musterstadt 19-1' }],
+          material: [7, 8],
+        }),
+      ),
+    ).toBe('3 Personen, 19-1 und 2 Materialposten verlassen den Einsatz.');
+  });
+
+  it('spricht Einzahl bei einem einzelnen Teil', () => {
+    expect(entlassenFolge(umfang({ personal: [1] }))).toBe('1 Person verlässt den Einsatz.');
+    expect(
+      entlassenFolge(umfang({ fahrzeuge: [{ id: 20, funkrufname: 'Musterstadt 19-1' }] })),
+    ).toBe('19-1 verlässt den Einsatz.');
+    expect(entlassenFolge(umfang({ material: [7, 8] }))).toBe(
+      '2 Materialposten verlassen den Einsatz.',
+    );
+  });
+
+  it('nennt Untereinheiten, die mit aufgelöst werden, und die leere Einheit', () => {
+    expect(
+      entlassenFolge(
+        umfang({
+          einheiten: [
+            { id: 2, name: 'Betreuungsgruppe' },
+            { id: 4, name: 'Trupp 2' },
+          ],
+          personal: [1, 2],
+        }),
+      ),
+    ).toBe('2 Personen verlassen den Einsatz. «Trupp 2» wird mit aufgelöst.');
+    expect(entlassenFolge(umfang())).toBe('Die Einheit ist leer.');
+    expect(
+      entlassenFolge(
+        umfang({
+          einheiten: [1, 2, 3, 4, 5].map((id) => ({ id, name: `E${id}` })),
+        }),
+      ),
+    ).toBe('Die Einheit ist leer. 4 Untereinheiten werden mit aufgelöst.');
+  });
+
+  it('fasst viele Fahrzeuge zusammen', () => {
+    const fahrzeuge = [1, 2, 3, 4].map((id) => ({ id, funkrufname: `Musterstadt 19-${id}` }));
+    expect(entlassenFolge(umfang({ fahrzeuge }))).toBe('4 Fahrzeuge verlassen den Einsatz.');
   });
 });

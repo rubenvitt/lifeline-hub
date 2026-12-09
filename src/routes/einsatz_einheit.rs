@@ -5,13 +5,14 @@ use crate::app::AppState;
 use crate::benachrichtigung::{BenachrichtigungBezugTyp, Bezug};
 use crate::einheit::repo::{self as einheit_repo, EinheitDaten, EinheitPatch};
 use crate::einheit::{
-    aus_nachforderung, aus_vorlage, mitglied_repo, EinheitAnzeige, EinheitStatusAntwort,
-    BEMERKUNG_MAX, FUNKRUFNAME_MAX,
+    aus_nachforderung, aus_vorlage, entlassung, mitglied_repo, EinheitAnzeige,
+    EinheitStatusAntwort, BEMERKUNG_MAX, FUNKRUFNAME_MAX,
 };
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::{
-    Bereitstellungsraeume, Einheiten, Fahrzeuge, Material, Nachforderungen, Personal,
+    Bereitstellungsraeume, Einheiten, Einsatzabschnitte, Fahrzeuge, Material, Nachforderungen,
+    Personal, Unfallhilfsstellen,
 };
 use crate::einsatz::verbindungen::{self, VerbindungBody};
 use crate::error::AppError;
@@ -1315,7 +1316,10 @@ async fn end_einheit(
         let ergebnis =
             einheit_repo::aufloesen_tx(conn, einsatz_id, eid, ctx.benutzer.id, &jetzt, art).await?;
         let text = match art {
-            einheit_repo::Aufloesung::Aufloesen => crate::einheit::etb_text_aufgeloest(&name),
+            // Das Entlassen der ganzen Einheit hat einen eigenen Weg und Text (`entlassen`).
+            einheit_repo::Aufloesung::Aufloesen | einheit_repo::Aufloesung::Entlassen => {
+                crate::einheit::etb_text_aufgeloest(&name)
+            }
             einheit_repo::Aufloesung::Stornieren => crate::einheit::etb_text_storniert(&name),
         };
         let etb_id =
@@ -1380,6 +1384,174 @@ async fn notify_aufgeloest(
         &ergebnis.abloesung_wirkung.anlaesse,
     )
     .await;
+}
+
+/// Die Schreibrechte, die das Entlassen einer ganzen Einheit je Art ihrer Kräfte braucht
+/// (LLH-2541; `src/AGENTS.md`, „Querwege prüfen das Zielrecht“).
+async fn entlassung_rechte(
+    state: &AppState,
+    ctx: &crate::einsatz::kontext::EinsatzKontext,
+) -> Result<entlassung::EntlassungRechte, AppError> {
+    Ok(entlassung::EntlassungRechte {
+        einheiten: ctx
+            .darf_zielmodul_schreiben::<Einheiten>(&state.pool)
+            .await?,
+        personal: ctx
+            .darf_zielmodul_schreiben::<Personal>(&state.pool)
+            .await?,
+        fahrzeuge: ctx
+            .darf_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+            .await?,
+        material: ctx
+            .darf_zielmodul_schreiben::<Material>(&state.pool)
+            .await?,
+    })
+}
+
+/// GET /api/incidents/{id}/units/{eid}/stand-down — wer mit dem Entlassen der Einheit geht
+/// (LLH-2541, Wahl E1): die Einheit samt Untereinheiten, ihre Personen, Fahrzeuge und
+/// Materialposten. Fehlt ein Schreibrecht, steht der Grund in `gesperrt` statt eines 403;
+/// aufgelöst → 409.
+pub async fn entlassen_vorschau(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Einheiten>,
+    PfadParam((_eid, eid)): PfadParam<(i64, i64)>,
+) -> Result<Json<entlassung::EinheitEntlassungVorschau>, AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    let umfang = {
+        let mut conn = state.pool.acquire().await?;
+        entlassung::lade_umfang_tx(&mut conn, einsatz_id, eid).await?
+    };
+    let rechte = entlassung_rechte(&state, &ctx).await?;
+    Ok(Json(umfang.vorschau(entlassung::gesperrt(&umfang, rechte))))
+}
+
+/// POST /api/incidents/{id}/units/{eid}/stand-down — die Einheit samt Untereinheiten in einem
+/// Schritt aus dem Einsatz entlassen (LLH-2541, Wahl E1; Ablauf an
+/// [`entlassung::entlassen_tx`]): jede Kraft wie über ihre Einzelroute, dann jede Einheit weich
+/// aufgelöst, ein ETB-Eintrag. Body optional; `expected` (Kennungen der Vorschau) weicht ab →
+/// 409 `veraltet`. Fehlt das Schreibrecht für eine vorhandene Art Kraft → 403 mit Grund;
+/// aufgelöst → 409. Rückgängig bis `ruecknahme_bis` über `…/stand-down/undo`.
+pub async fn entlassen(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Einheiten>,
+    PfadParam((_eid, eid)): PfadParam<(i64, i64)>,
+    body: Option<JsonBody<entlassung::EinheitEntlassungBody>>,
+) -> Result<Json<entlassung::EinheitEntlassungAntwort>, AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    let erwartet = body
+        .and_then(|JsonBody(b)| b.expected)
+        .map(entlassung::EinheitEntlassungErwartet::normalisiert)
+        .transpose()?;
+    let rechte = entlassung_rechte(&state, &ctx).await?;
+    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let jetzt = crate::zeit::jetzt();
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
+        entlassung::entlassen_tx(
+            conn,
+            einsatz_id,
+            eid,
+            ctx.benutzer.id,
+            &jetzt,
+            startwert,
+            erwartet.as_ref(),
+            rechte,
+        )
+        .await
+    })?;
+    super::etb_verteilen(&state, einsatz_id, ergebnis.etb_ids.iter().copied());
+    for (ep_id, vorzustand) in &ergebnis.personal {
+        super::einsatz_personal::melde_entlassen(&state, einsatz_id, *ep_id, vorzustand).await;
+    }
+    for (em_id, e) in &ergebnis.material {
+        sse_material(&state, einsatz_id, *em_id);
+        if let Some(o) = e.ort {
+            super::einsatz_material::sse_ort(&state, einsatz_id, o);
+        }
+    }
+    for (ef_id, e) in &ergebnis.fahrzeuge {
+        super::einsatz_fahrzeug::melde_entlassen(&state, einsatz_id, *ef_id, e).await;
+    }
+    for (id, a) in &ergebnis.aufgeloest {
+        notify_aufgeloest(&state, einsatz_id, *id, a).await;
+    }
+    let ruecknahme_bis =
+        crate::zeit::plus_minuten(&jetzt, crate::entlassung::RUECKNAHME_FRIST_MINUTEN)
+            .ok_or_else(|| AppError::Internal("Rücknahmefrist nicht berechenbar".into()))?;
+    Ok(Json(entlassung::EinheitEntlassungAntwort {
+        ruecknahme_bis,
+    }))
+}
+
+/// POST /api/incidents/{id}/units/{eid}/stand-down/undo — „Rückgängig“ nach dem Entlassen der
+/// ganzen Einheit (LLH-2541, Ablauf an [`entlassung::zuruecknehmen_tx`]). Kein Body: den
+/// Vorzustand hält die Einheit. Nur die entlassende Person, höchstens
+/// [`crate::entlassung::RUECKNAHME_FRIST_MINUTEN`] danach, nur einmal; sonst 409. Was inzwischen
+/// anders gebunden ist oder wofür das Modulrecht fehlt, bleibt aus und steht in `ausgelassen`.
+/// Ein ETB-Eintrag, Live-Meldungen wie bei den Rücknahmen der Einzelrouten.
+pub async fn entlassung_zuruecknehmen(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Einheiten>,
+    PfadParam((_eid, eid)): PfadParam<(i64, i64)>,
+) -> Result<Json<entlassung::EinheitEntlassungRuecknahmeAntwort>, AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    let rechte = entlassung::RuecknahmeRechte {
+        personal: ctx
+            .darf_zielmodul_schreiben::<Personal>(&state.pool)
+            .await?,
+        fahrzeuge: ctx
+            .darf_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+            .await?,
+        material: ctx
+            .darf_zielmodul_schreiben::<Material>(&state.pool)
+            .await?,
+        bereitstellungsraeume: ctx
+            .darf_zielmodul_schreiben::<Bereitstellungsraeume>(&state.pool)
+            .await?,
+        unfallhilfsstellen: ctx
+            .darf_zielmodul_schreiben::<Unfallhilfsstellen>(&state.pool)
+            .await?,
+        einsatzabschnitte: ctx
+            .darf_zielmodul_schreiben::<Einsatzabschnitte>(&state.pool)
+            .await?,
+        // Wie das Gate der Führungsstelle (`EinsatzVerwaltungszugriff`), wie bei der Person.
+        einsatzdaten: ctx
+            .fordere_recht_oder_admin(crate::einsatz::recht::EinsatzRecht::Edit)
+            .is_ok(),
+    };
+    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let jetzt = crate::zeit::jetzt();
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
+        entlassung::zuruecknehmen_tx(
+            conn,
+            einsatz_id,
+            eid,
+            ctx.benutzer.id,
+            &jetzt,
+            startwert,
+            rechte,
+        )
+        .await
+    })?;
+    super::etb_verteilen(&state, einsatz_id, ergebnis.etb_ids.iter().copied());
+    for id in &ergebnis.einheiten {
+        sse_einheit(&state, einsatz_id, *id);
+    }
+    for (ef_id, r) in &ergebnis.fahrzeuge {
+        super::einsatz_fahrzeug::melde_ruecknahme(&state, einsatz_id, *ef_id, r).await;
+    }
+    for (em_id, r) in &ergebnis.material {
+        sse_material(&state, einsatz_id, *em_id);
+        if let Some(o) = r.ort {
+            super::einsatz_material::sse_ort(&state, einsatz_id, o);
+        }
+    }
+    for (ep_id, r) in &ergebnis.personal {
+        super::einsatz_personal::melde_ruecknahme(&state, einsatz_id, *ep_id, r).await;
+    }
+    Ok(Json(entlassung::EinheitEntlassungRuecknahmeAntwort {
+        ausgelassen: ergebnis.ausgelassen,
+    }))
 }
 
 /// Abfrage des Rückgängig nach „Aus Einheit lösen“ (LLH-1722, Spec `einheit-ansicht`):

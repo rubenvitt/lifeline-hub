@@ -180,6 +180,13 @@ const AUSNAHMEN_SYSTEM_ETB: &[Ausnahme] = &[
         begruendung: "in Einheit und Fahrzeug platzierte ad-hoc externe Kraft (LLH-2541)",
     },
     Ausnahme {
+        datei: "src/einheit/entlassung.rs",
+        funktion: "zuruecknehmen_tx",
+        spalte: "einsatz_personal.snap_name",
+        gruppe: Gruppe::Einsatzkraft,
+        begruendung: "ad-hoc externe Kraft, die die Rücknahme der Entlassung einer ganzen Einheit auslässt (LLH-2541)",
+    },
+    Ausnahme {
         datei: "src/routes/einsatz_einheit.rs",
         funktion: "update",
         spalte: "einsatz_personal.snap_name",

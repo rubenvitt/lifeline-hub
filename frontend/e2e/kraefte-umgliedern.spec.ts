@@ -122,3 +122,36 @@ test('Ziehen: Karte in einen Abschnitt, Person auf eine andere Karte', async ({ 
   ).toBeVisible();
   await expect(quittung(page)).toContainText(`${PERSON} → 1. Zug Nordwest`);
 });
+
+test('Entlassen: die Einheit geht mit ihren Kräften, Rückgängig holt beide zurück', async ({
+  page,
+}) => {
+  await anmelden(page, { startseite: false });
+  const s = await seede(page);
+  await zeigeTafel(page, s.einsatz);
+  const trupp = tafelKarte(page, `eh-${s.trupp}`);
+
+  await trupp.getByRole('button', { name: 'Aktionen zu Trupp Logistik' }).first().click();
+  await page.getByRole('menuitem', { name: 'Entlassen …' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trupp Logistik entlassen?' });
+  await expect(dialog).toContainText('1 Person verlässt den Einsatz.');
+  await dialog.getByRole('button', { name: 'Entlassen', exact: true }).click();
+
+  await expect(quittung(page)).toContainText('Trupp Logistik entlassen');
+  await expect(tafelKarte(page, `eh-${s.trupp}`)).toHaveCount(0);
+  const aktiv = await page.request.get(`/api/incidents/${s.einsatz}/personnel`);
+  expect(((await aktiv.json()) as { id: number }[]).some((p) => p.id === s.person)).toBe(false);
+
+  await quittung(page).getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(quittung(page)).toHaveCount(0);
+  await expect(
+    tafelKarte(page, `eh-${s.trupp}`).getByRole('button', { name: PERSON, exact: true }),
+  ).toBeVisible();
+
+  // Der Server hat Einheit und Person wirklich zurück, mit dem alten Platz.
+  const liste = await page.request.get(`/api/incidents/${s.einsatz}/personnel`);
+  const p = ((await liste.json()) as { id: number; einheit_id: number | null }[]).find(
+    (x) => x.id === s.person,
+  );
+  expect(p?.einheit_id).toBe(s.trupp);
+});

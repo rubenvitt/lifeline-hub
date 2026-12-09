@@ -851,6 +851,9 @@ export const einsatzKeys = {
   /** Aufgelöste Einheiten (LLH-1079); unter `einheiten`, weil das Auflösen `einheit` verteilt. */
   einheitenAufgeloeste: (einsatzId: number) =>
     [EINSATZ_KEYS.einheiten, einsatzId, 'aufgeloeste'] as const,
+  /** Wer beim Entlassen einer Einheit geht (LLH-2541, E1); unter `einheiten`, frischt mit ihnen. */
+  einheitEntlassung: (einsatzId: number, eid: number) =>
+    [EINSATZ_KEYS.einheiten, einsatzId, 'entlassung', eid] as const,
   /** Vorschau einer Einheiten-Vorlage im Einsatz (LLH-1049): Baum und Zustand jeder Kraft. */
   einheitAusVorlage: (einsatzId: number, vorlageId: number) =>
     [EINSATZ_KEYS.einheitAusVorlage, einsatzId, vorlageId] as const,

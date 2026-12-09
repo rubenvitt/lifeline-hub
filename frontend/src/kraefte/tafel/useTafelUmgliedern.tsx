@@ -21,6 +21,7 @@ import {
   type ZiehDaten,
   type ZielDaten,
 } from './umgliedernKern';
+import EinheitEntlassen from './EinheitEntlassen';
 import { useUmgliedern, type UmgliedernApi } from './useUmgliedern';
 import ZielWahl, { type ZielFrage } from './ZielWahl';
 
@@ -46,7 +47,10 @@ export interface TafelUmgliedernEingabe {
 }
 
 export interface TafelUmgliedern {
-  /** Einträge fürs ⋮ einer Karte: Abschnitt ▸, Unterstellen unter …, Auflösen … (Gefahr). */
+  /**
+   * Einträge fürs ⋮ einer Karte: Abschnitt ▸, Unterstellen unter …, Entlassen … und Auflösen …
+   * (Gefahr).
+   */
   kartenEintraege: (z: RasterZeile) => readonly MenueEintrag[];
   /** Bedient einen Eintrag aus {@link kartenEintraege}; `false` für fremde Schlüssel. */
   onKarte: (key: string, z: RasterZeile) => boolean;
@@ -81,6 +85,7 @@ export function useTafelUmgliedern(e: TafelUmgliedernEingabe): TafelUmgliedern {
   const api = useUmgliedern(einsatzId, namen);
   const [frage, setFrage] = useState<ZielFrage | null>(null);
   const [aufloesenFuer, setAufloesenFuer] = useState<RasterZeile | null>(null);
+  const [entlassenFuer, setEntlassenFuer] = useState<{ id: number; name: string } | null>(null);
   const darf = einheitenGrund == null;
 
   const einheitVon = useCallback(
@@ -130,6 +135,7 @@ export function useTafelUmgliedern(e: TafelUmgliedernEingabe): TafelUmgliedern {
             ]
           : []),
         { key: 'unterstellen', label: 'Unterstellen unter …', ...gesperrt },
+        { key: 'entlassen', label: 'Entlassen …', ...gesperrt },
         { key: 'aufloesen', label: 'Auflösen …', gefahr: true as const, ...gesperrt },
       ];
     },
@@ -193,6 +199,10 @@ export function useTafelUmgliedern(e: TafelUmgliedernEingabe): TafelUmgliedern {
               nach: k === 'keine' ? null : Number(k),
             }),
         });
+        return true;
+      }
+      if (key === 'entlassen') {
+        setEntlassenFuer({ id: x.id, name: x.name });
         return true;
       }
       if (key === 'aufloesen') {
@@ -307,6 +317,15 @@ export function useTafelUmgliedern(e: TafelUmgliedernEingabe): TafelUmgliedern {
   const dialoge = (
     <>
       <ZielWahl frage={frage} onSchliessen={() => setFrage(null)} />
+      <EinheitEntlassen
+        einsatzId={einsatzId}
+        einheit={entlassenFuer}
+        onSchliessen={() => setEntlassenFuer(null)}
+        onEntlassen={(eid, name) => {
+          setEntlassenFuer(null);
+          api.zeigeEntlassung(eid, name);
+        }}
+      />
       {/* Die Rückfrage vor dem Unumkehrbaren steht als `<Modal>`, nicht im Menü (LFH-683). */}
       <Modal
         open={aufloesenFuer !== null}
@@ -353,7 +372,7 @@ export function useTafelUmgliedern(e: TafelUmgliedernEingabe): TafelUmgliedern {
     fahrzeugZiele: darf && fahrzeugGrund == null,
     ziehe,
     api,
-    offen: frage !== null || aufloesenFuer !== null,
+    offen: frage !== null || aufloesenFuer !== null || entlassenFuer !== null,
     dialoge,
   };
 }

@@ -323,4 +323,9 @@ offenen Dialogs hält die Schleuse. Ohne Schreibrecht für Einheiten stehen die 
 da, ohne Schreibrecht für Fahrzeuge sind Fahrzeuge kein Ziel, nennen aber ihren Grund; sitzt die
 Person auf einem Fahrzeug, gilt das für jedes Ziel (`fahrzeugSperre`), auch fürs Ziehen. Verlässt
 eine Person die Einheit, die sie führt, endet die Führung wie beim Zuordnen; Rückgängig setzt sie
-nicht wieder ein, die Quittung sagt es vorher.
+nicht wieder ein, die Quittung sagt es vorher. Eine ganze Einheit entlassen (E1) geht nur über
+`api/einheiten.ts` (`ladeEinheitEntlassung` → `entlasseEinheit` mit der Vorschau als `expected` →
+`nimmEinheitEntlassungZurueck`), die Rückfrage ist `tafel/EinheitEntlassen.tsx` auf Tafel und
+Arbeitsplatz; ihre Folge kommt aus der Vorschau des Servers (ganzer Teilbaum), nie aus der Karte.
+Die Quittung zeigt `useUmgliedern().zeigeEntlassung`; der Arbeitsplatz reicht sie über den
+Navigationszustand `TafelRueckkehr` an die Tafel weiter.
