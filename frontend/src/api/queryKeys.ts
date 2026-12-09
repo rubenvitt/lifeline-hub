@@ -1329,6 +1329,8 @@ export const GLOBAL_KEYS = {
   // Katalog „Schichtmodelle“ (LLH-1122). Nicht im Lagebild: der Einsatz trägt seine Kopie
   // (`einsatz-abloesungen`), und gewählt wird ein Modell nur mit Netz.
   schichtmodelle: 'schichtmodelle',
+  // PZC-Listen (LLH-2549): Fachdaten aus dem Binary, für alle Organisationen gleich.
+  pzcListen: 'pzc-listen',
 
   // Instanz / Betrieb — NICHT mandantenbezogen
   adminKarte: 'admin-karte',
@@ -1476,6 +1478,7 @@ export const globalKeys = {
   einsatzrollenKatalog: () => [GLOBAL_KEYS.einsatzrollen, 'katalog'] as const,
   unterkunftRichtwerte: () => [GLOBAL_KEYS.unterkunftRichtwerte] as const,
   schichtmodelle: () => [GLOBAL_KEYS.schichtmodelle] as const,
+  pzcListen: () => [GLOBAL_KEYS.pzcListen] as const,
 
   // Dienstfilter-Listen: barer Prefix (= Invalidierung beider Fächer) + adressiertes Fach
   personal: () => [GLOBAL_KEYS.personal] as const,
@@ -1676,6 +1679,8 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  *   Änderung an der Planung darf Aushang und Zettel vor dem Druck nicht still ändern.
  * - `mitgliedAuswahlAnlage` (LLH-1820): Personenauswahl im Anlegedialog, geladen beim Aufklappen;
  *   wer inzwischen nicht mehr aufnehmbar ist, lehnt der Server beim Anlegen mit Namen ab.
+ * - `pzcListen` (LLH-2549): Fachdaten im Binary; sie ändern sich nur mit einer neuen Version des
+ *   Servers, nie im Betrieb.
  */
 export const NICHT_LIVE_GLOBAL_KEYS = [
   // Seite `/eingang` (LLH-2292): Externe ohne Sitzung, kein Org-Stream.
@@ -1711,6 +1716,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
   GLOBAL_KEYS.orgOrtVorschau,
   GLOBAL_KEYS.planungDruck,
   GLOBAL_KEYS.mitgliedAuswahlAnlage,
+  GLOBAL_KEYS.pzcListen,
 ] as const satisfies readonly GlobalKey[];
 
 /**

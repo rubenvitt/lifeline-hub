@@ -13,6 +13,7 @@ const VOLL = {
   zeitdarstellung: 'datum_uhrzeit',
   einheiten: 'imperial',
   koordinatenformat: 'mgrs',
+  pzc_liste: 'by-2023-12',
   retention_dauer_tage: 90,
   skelett_dauer_tage: 3650,
   nachbereitung_tage: 30,
@@ -31,12 +32,14 @@ const VOLL = {
 } as unknown as OrgEinstellungen;
 
 describe('zuUpdate', () => {
-  it('mappt alle 16 Felder aus dem geladenen Zustand (auto_etb 0 → false)', () => {
+  it('mappt alle 17 Felder aus dem geladenen Zustand (auto_etb 0 → false)', () => {
     expect(zuUpdate(VOLL)).toEqual({
       zeitzone: 'Europe/Berlin',
       zeitdarstellung: 'datum_uhrzeit',
       einheiten: 'imperial',
       koordinatenformat: 'mgrs',
+      // Fehlte es hier, leerte jedes Speichern der Einsatz-Vorgaben die PZC-Liste (LLH-2549).
+      pzc_liste: 'by-2023-12',
       retention_dauer_tage: 90,
       // Fehlte es hier, leerte jedes Speichern einer anderen Sektion die Skelett-Frist (LFH-750).
       skelett_dauer_tage: 3650,
@@ -86,7 +89,11 @@ describe('normalisiereAnzeige', () => {
       zeitdarstellung: null,
       einheiten: null,
       koordinatenformat: null,
+      pzc_liste: null,
     });
+    expect(
+      normalisiereAnzeige({ pzc_liste: 'ost-1.1', fremdebenen_lan_erlaubt: false }).pzc_liste,
+    ).toBe('ost-1.1');
   });
 });
 

@@ -87,7 +87,9 @@ Zeiger die Tafel verlässt, steht alles da.
    aufzuheben.
 
 Die gewählte Frage steht in der Adresse der Seite; ein Lesezeichen oder ein Sprung aus einem Eingang,
-etwa „Rückmeldung überfällig“, öffnet die Tafel mit dieser Frage.
+etwa „Rückmeldung überfällig“, öffnet die Tafel mit dieser Frage. Beim Wechsel zu „Personen“ oder „Verlauf“
+bleibt sie gewählt; in der Ansicht „Personen“ filtert sie die Liste, statt hervorzuheben (Kapitel
+[Personal](personal.md)).
 
 ### Kräfte auf der Tafel umgliedern
 

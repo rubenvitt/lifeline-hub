@@ -3764,6 +3764,11 @@ export interface components {
             /** Format: int64 */
             meldung_nummer_start?: number | null;
             /**
+             * @description Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die der Organisation, sonst die
+             *     Vorgabe.
+             */
+            pzc_liste?: string | null;
+            /**
              * Format: int64
              * @description Aufbewahrungs-Dauer-Politik in Tagen (LFH-135); `None` = keine Auto-Frist.
              */
@@ -7802,6 +7807,8 @@ export interface components {
             ortung_im_einsatz: boolean;
             /** @description „Auch Personen orten“; nur an, wenn `ortung_im_einsatz` an ist. */
             ortung_personen: boolean;
+            /** @description Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die Vorgabe gilt. */
+            pzc_liste?: string | null;
             /** Format: int64 */
             retention_dauer_tage?: number | null;
             /**
@@ -7840,6 +7847,8 @@ export interface components {
             meldung_nummer_praefix?: string | null;
             /** Format: int64 */
             org_id: number;
+            /** @description Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die Vorgabe gilt. */
+            pzc_liste?: string | null;
             /** Format: int64 */
             retention_dauer_tage?: number | null;
             /**
@@ -8926,6 +8935,40 @@ export interface components {
             adresse: string;
             /** @description Name der Instanz, wie sie sich meldet. */
             name: string;
+        };
+        /** @description Eine Rückmeldeindikation. */
+        PzcCode: {
+            /** @description Gruppe der Liste („Reanimation“). */
+            group: string;
+            /** @description Dreistellige Nummer („332“). */
+            number: string;
+            text: string;
+            /** @description Erlaubte Dringlichkeiten (1 Notfall, 2 stationär, 3 ambulant); fehlt = alle. */
+            urgencies?: number[] | null;
+        };
+        /** @description Eine Fassung einer PZC-Liste. */
+        PzcList: {
+            codes: components["schemas"]["PzcCode"][];
+            /** @description Kennung der Fassung (`by-2023-12`); Wert der Einstellung `pzc_liste`. */
+            key: string;
+            /** @description Abweichungen von der Vorlage beim Abschreiben. */
+            notes: string[];
+            publisher: string;
+            /** @description Leitstellenbereich („Bayern“). */
+            region: string;
+            /** @description URL der Quelle. */
+            source: string;
+            title: string;
+            /** @description Stand als Datum `JJJJ-MM-TT`. */
+            valid_from: string;
+            /** @description Fassung im Wortlaut der Quelle. */
+            version: string;
+        };
+        /** @description Antwort von `GET /api/pzc-lists`. */
+        PzcLists: {
+            /** @description Kennung der Liste, die gilt, solange weder Organisation noch Einsatz eine wählen. */
+            default_key: string;
+            lists: components["schemas"]["PzcList"][];
         };
         QualiEntscheidung: {
             /** @description Der Text der Qualifikation, wie die Vorschau ihn zeigt (`qualifikationen[].text`). */

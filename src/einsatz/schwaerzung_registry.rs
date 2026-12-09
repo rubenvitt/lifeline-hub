@@ -2252,6 +2252,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("zeitdarstellung", G_KONFIG),
             retain("einheiten", G_KONFIG),
             retain("koordinatenformat", G_KONFIG),
+            retain("pzc_liste", G_KONFIG),
             retain("etb_nummer_praefix", G_KONFIG),
             retain("etb_nummer_start", G_KONFIG),
             retain("meldung_nummer_praefix", G_KONFIG),

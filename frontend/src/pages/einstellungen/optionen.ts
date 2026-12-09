@@ -2,6 +2,8 @@ import type {
   BenoetigteRolle,
   EinheitenSystem,
   Koordinatenformat,
+  PzcList,
+  PzcLists,
   Zeitdarstellung,
 } from '../../api/types';
 import { rollenOptionen } from '../../einsatz/rollenOption';
@@ -72,3 +74,15 @@ export const KOORDINATEN_OPTIONEN: { value: Koordinatenformat; label: string }[]
   { value: 'mgrs', label: 'MGRS' },
   { value: 'gk', label: 'Gauß-Krüger' },
 ];
+
+/** Auswahl „PZC-Liste“ (LLH-2549): Bereich und Fassung der mitgelieferten Listen. */
+export function pzcListenOptionen(
+  listen: PzcList[] | undefined,
+): { value: string; label: string }[] {
+  return (listen ?? []).map((l) => ({ value: l.key, label: `${l.region} · ${l.version}` }));
+}
+
+/** Name der Vorgabe-Liste im Platzhalter eines leeren Felds „PZC-Liste“. */
+export function pzcVorgabeName(daten: PzcLists | undefined): string {
+  return pzcListenOptionen(daten?.lists).find((o) => o.value === daten?.default_key)?.label ?? '';
+}

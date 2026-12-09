@@ -104,6 +104,7 @@ pub mod personal_status;
 pub mod planung;
 pub mod praesenz;
 pub mod programmpunkt;
+pub mod pzc;
 pub mod qualifikation;
 pub mod schaden_anhang;
 pub mod schichtmodell;

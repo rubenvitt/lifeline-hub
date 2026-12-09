@@ -2,7 +2,7 @@
 titel: Personal
 gruppen: [fuehrung]
 reihenfolge: 220
-quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/kraefte/personen/PersonenAnsicht.tsx, frontend/src/kraefte/personen/personenGruppen.ts, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/EinsatzkraftPage.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabe.tsx, frontend/src/kraefte/PositionAngabe.tsx, frontend/src/kraefte/einteilungKern.ts, frontend/src/kraefte/useEinteilungSchreiben.ts, frontend/src/kraefte/EinsatzfunktionZelle.tsx, frontend/src/kraefte/einsatzfunktionKern.ts, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/kraefte/PersonalDisponierenModal.tsx, frontend/src/kraefte/SammelGruende.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/AdhocPersonModal.tsx, frontend/src/kraefte/statusAchse.ts, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_personal.rs, src/routes/zeitachse.rs, src/routes/einsatz_einheit.rs, src/personal/repo.rs, src/personal/disposition_repo.rs, src/personal/ruecknahme.rs, frontend/src/kraefte/ruecknahmeSatz.ts, src/kraefte_disposition.rs, src/entlassung.rs, src/auth/bootstrap.rs, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/BemerkungZelle.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs]
+quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/kraefte/personen/PersonenAnsicht.tsx, frontend/src/kraefte/tafel/Fragezeile.tsx, frontend/src/kraefte/tafel/fragen.ts, frontend/src/kraefte/tafel/useFrageAdresse.ts, frontend/src/kraefte/personen/personenGruppen.ts, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/EinsatzkraftPage.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabe.tsx, frontend/src/kraefte/PositionAngabe.tsx, frontend/src/kraefte/einteilungKern.ts, frontend/src/kraefte/useEinteilungSchreiben.ts, frontend/src/kraefte/EinsatzfunktionZelle.tsx, frontend/src/kraefte/einsatzfunktionKern.ts, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/kraefte/PersonalDisponierenModal.tsx, frontend/src/kraefte/SammelGruende.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/AdhocPersonModal.tsx, frontend/src/kraefte/statusAchse.ts, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_personal.rs, src/routes/zeitachse.rs, src/routes/einsatz_einheit.rs, src/personal/repo.rs, src/personal/disposition_repo.rs, src/personal/ruecknahme.rs, frontend/src/kraefte/ruecknahmeSatz.ts, src/kraefte_disposition.rs, src/entlassung.rs, src/auth/bootstrap.rs, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/BemerkungZelle.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs]
 ---
 
 ## Überblick
@@ -41,14 +41,23 @@ Führungspersonal.
 
    ![Personalliste mit der Gruppenzeile „1 nicht eingeteilt · 2 Sanitätszug Musterstadt · 4 Sanitätszug Musterstadt › Rettungsstaffel …“; je Person Name, Funktion, Einheit, Fahrzeug, Position als Kürzel, Status und Einsatzdauer, zuerst die nicht eingeteilte Ad-hoc-Kraft Tim Neu](../bilder/personal/personal.png)
 
-3. Unter „Spalten“ die ausgeblendeten Spalten „Einheit“, „Abschnitt“, „Position“, „Träger“,
+3. Über der Liste stehen dieselben sechs Fragen wie auf der Tafel, je mit Zahl, etwa „Wer ist
+   frei“ oder „Ohne Rückmeldung“ (Kapitel [Kräfte](meldebild.md)). Eine Frage anklicken: die Liste
+   zeigt nur noch die Personen, die sie trifft, und darüber steht „Gefiltert“ mit der Zahl und der
+   Frage. Fragen nach Einheiten („Wer ist frei“, „Ohne Rückmeldung“, „Ablösung fällig“) treffen
+   alle Personen dieser Einheiten, „Wer ist frei“ dazu die einsatzbereiten Personen ohne Einheit;
+   „Ausfall“ trifft nur ausgefallene Personen, „Erwartet“ niemanden, weil die erwarteten Kräfte
+   noch nicht disponiert sind. Dieselbe Frage noch einmal oder „Filter zurücksetzen“ hebt die Wahl
+   auf. Die Frage steht in der Adresse und bleibt beim Wechsel zu „Tafel“ oder „Verlauf“ gewählt.
+4. Unter „Spalten“ die ausgeblendeten Spalten „Einheit“, „Abschnitt“, „Position“, „Träger“,
    „Ruhe“ und „Bemerkung“ einblenden; Einheit und Position sind dann in der Zeile änderbar wie
    bisher. Auf schmaleren Bildschirmen stehen „Einsatzfunktion“ und „Qualifikation“ ebenfalls
    unter „Spalten“. Gefiltert wird nur nach Spalten, die in der Liste stehen. Der Abschnitt ist
    der der Einheit, sonst der ihrer nächsten Über-Einheit mit Abschnitt.
-4. „Drucken / als PDF“ unter „Weitere Aktionen zu den Personen“ druckt die Liste, wie sie steht,
-   mit Druckkopf (Einsatz, Stand, Umfang).
-5. Ohne Freigabe des Moduls Personal steht statt der Liste „Modul Personal gesperrt“.
+5. „Drucken / als PDF“ unter „Weitere Aktionen zu den Personen“ druckt die Liste, wie sie steht,
+   mit Druckkopf (Einsatz, Stand, Umfang); bei gewählter Frage nennt der Umfang sie, etwa „2 von
+   12 Kräften · Wer ist frei“.
+6. Ohne Freigabe des Moduls Personal steht statt der Liste „Modul Personal gesperrt“.
 
 ### Personal aus dem Stamm disponieren
 

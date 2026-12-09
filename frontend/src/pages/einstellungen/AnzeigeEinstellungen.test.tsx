@@ -25,6 +25,7 @@ import {
 } from '../../api/orgEinstellungen';
 import { server } from '../../test/server';
 import { herkunftHandler } from '../../test/stammdatenHerkunft';
+import { optionenVon, oeffne, waehle } from '../../test/auswahlListe';
 import { adminFixture, authWertFixture, benutzerFixture } from '../../test/fixtures';
 
 const VOLL = {
@@ -33,6 +34,7 @@ const VOLL = {
   zeitdarstellung: 'datum_uhrzeit',
   einheiten: 'imperial',
   koordinatenformat: 'mgrs',
+  pzc_liste: null,
   retention_dauer_tage: 90,
   skelett_dauer_tage: 3650,
   nachbereitung_tage: 30,
@@ -96,6 +98,7 @@ describe('AnzeigeEinstellungen', () => {
         zeitdarstellung: 'datum_uhrzeit',
         einheiten: 'imperial',
         koordinatenformat: 'mgrs',
+        pzc_liste: null,
         // Einsatz-Default-Spalten NICHT genullt (aus geladenen Daten gemerged):
         retention_dauer_tage: 90,
         // LFH-750: ein Anzeige-Save darf die Skelett-Frist weder nullen noch verkürzen.
@@ -257,6 +260,42 @@ describe('AnzeigeEinstellungen', () => {
         }),
       ),
     );
+  });
+
+  it('bietet die PZC-Listen mit Bereich und Fassung an und speichert die gewählte (LLH-2549)', async () => {
+    renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
+
+    // Leer gilt die Vorgabe-Liste; der Platzhalter nennt sie.
+    expect(
+      await screen.findByText(
+        'Berlin, Brandenburg, Sachsen, Sachsen-Anhalt · Version 1.1 (11.11.2022), gültig ab 01.02.2024 (Vorgabe)',
+      ),
+    ).toBeInTheDocument();
+    await oeffne('PZC-Liste');
+    expect(optionenVon('PZC-Liste')).toEqual([
+      'Bayern · gültig ab 06.12.2023',
+      'Berlin, Brandenburg, Sachsen, Sachsen-Anhalt · Version 1.1 (11.11.2022), gültig ab 01.02.2024',
+    ]);
+    await waehle('PZC-Liste', 'Bayern · gültig ab 06.12.2023');
+    fireEvent.click(await knopf());
+
+    await waitFor(() =>
+      expect(speichereOrgEinstellungen).toHaveBeenCalledWith(
+        expect.objectContaining({ pzc_liste: 'by-2023-12', koordinatenformat: 'mgrs' }),
+      ),
+    );
+  });
+
+  it('zeigt eine gespeicherte PZC-Liste und sperrt sie unter Hub-Einstellungen (LLH-2549)', async () => {
+    vi.mocked(ladeOrgEinstellungen).mockResolvedValue({
+      ...VOLL,
+      pzc_liste: 'by-2023-12',
+    } as never);
+    server.use(herkunftHandler({ org_einstellungen: [''] }));
+    renderMitProviders(<AnzeigeEinstellungen />, { datenRouter: true });
+
+    expect(await screen.findByTitle('Bayern · gültig ab 06.12.2023')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'PZC-Liste' })).toBeDisabled());
   });
 
   it('nennt leere Felder „Vorgabe“ und die Gerätezeit als Wert der leeren Zeitzone (LFH-944)', async () => {

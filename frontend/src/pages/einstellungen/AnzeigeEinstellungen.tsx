@@ -12,9 +12,12 @@ import AdminPage from '../../components/AdminPage';
 import { SeitenHinweise } from '../../components/SpeicherHinweis';
 import { useAuth } from '../../auth/AuthContext';
 import { globalKeys } from '../../api/queryKeys';
+import { loadPzcListen } from '../../api/pzcListen';
 import {
   EINHEITEN_OPTIONEN,
   KOORDINATEN_OPTIONEN,
+  pzcListenOptionen,
+  pzcVorgabeName,
   ZEITDARSTELLUNG_OPTIONEN,
   ZEITDARSTELLUNG_VORGABE,
   ZEITZONEN_OPTIONEN,
@@ -80,6 +83,14 @@ export default function AnzeigeEinstellungen() {
     queryFn: ladeOrgEinstellungen,
   });
 
+  // PZC-Listen (LLH-2549): Fachdaten aus dem Binary; ohne sie bleibt die Auswahl leer, die Seite
+  // lädt trotzdem.
+  const pzcQuery = useQuery({
+    queryKey: globalKeys.pzcListen(),
+    queryFn: loadPzcListen,
+    staleTime: Infinity,
+  });
+
   const speichernMutation = useMutation({
     // Erst die übrigen Einstellungen, dann die lokalen Werte. Fehlt ein Teil (Hub-Einstellungen,
     // Wert unverändert), fällt sein Aufruf weg; danach wird ohnehin neu geladen.
@@ -109,6 +120,8 @@ export default function AnzeigeEinstellungen() {
   }
 
   const einstellungen = einstellungenQuery.data;
+  const pzcOptionen = pzcListenOptionen(pzcQuery.data?.lists);
+  const pzcVorgabe = pzcVorgabeName(pzcQuery.data);
 
   function speichern(werte: FormWerteAnzeige) {
     const fassung = schutz.fassung();
@@ -200,6 +213,17 @@ export default function AnzeigeEinstellungen() {
                 disabled={!darf}
                 placeholder={mitVorgabe('WGS84 dezimal')}
                 options={KOORDINATEN_OPTIONEN}
+              />
+            </Feld>
+          </Formularpaneel>
+          <Formularpaneel titel="Patientenanmeldung">
+            <Feld label="PZC-Liste" name="pzc_liste">
+              <Select
+                allowClear
+                disabled={!darf}
+                loading={pzcQuery.isLoading}
+                placeholder={pzcVorgabe ? mitVorgabe(pzcVorgabe) : undefined}
+                options={pzcOptionen}
               />
             </Feld>
           </Formularpaneel>

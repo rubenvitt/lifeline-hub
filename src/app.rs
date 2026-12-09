@@ -2812,6 +2812,8 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/command-roles",
             get(routes::fuehrungsfunktion::katalog),
         )
+        // PZC-Listen (LLH-2549): öffentliche Fachdaten aus dem Binary, jede angemeldete Person.
+        .route("/api/pzc-lists", get(routes::pzc::list))
         .route(
             "/api/org-command-roles/{funktion}",
             put(routes::fuehrungsfunktion::setzen),

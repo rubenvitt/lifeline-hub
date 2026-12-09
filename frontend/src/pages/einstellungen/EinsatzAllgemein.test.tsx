@@ -39,6 +39,7 @@ const BASIS = {
   zeitdarstellung: null,
   einheiten: null,
   koordinatenformat: null,
+  pzc_liste: null,
   etb_nummer_praefix: null,
   etb_nummer_start: null,
   meldung_nummer_praefix: null,
@@ -238,6 +239,47 @@ describe('EinsatzAllgemein', () => {
     expect(screen.getByText('Metrisch (Vorgabe)')).toBeInTheDocument();
     expect(screen.getByText('WGS84 dezimal (Vorgabe)')).toBeInTheDocument();
     expect(screen.queryByText(/Vorgabe der Organisation:/)).not.toBeInTheDocument();
+  });
+
+  it('wählt die PZC-Liste des Einsatzes; leer gilt die der Organisation (LLH-2549)', async () => {
+    vi.mocked(ladeEinstellungen).mockResolvedValue({
+      ...BASIS,
+      org_defaults: { org_id: 1, pzc_liste: 'ost-1.1' },
+    } as never);
+    rendern();
+
+    const ost =
+      'Berlin, Brandenburg, Sachsen, Sachsen-Anhalt · Version 1.1 (11.11.2022), gültig ab 01.02.2024';
+    expect(await screen.findByText(`Vorgabe der Organisation: ${ost}`)).toBeInTheDocument();
+    expect(screen.getByText(`${ost} (Vorgabe)`)).toBeInTheDocument();
+
+    await waehle('PZC-Liste', 'Bayern · gültig ab 06.12.2023');
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(speichereEinstellungen).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ pzc_liste: 'by-2023-12', koordinatenformat: null }),
+      ),
+    );
+  });
+
+  it('nennt ohne Org-Wahl die Vorgabe-Liste und schickt leer null (LLH-2549)', async () => {
+    vi.mocked(ladeEinstellungen).mockResolvedValue({ ...BASIS, pzc_liste: null } as never);
+    rendern();
+
+    expect(
+      await screen.findByText(
+        'Berlin, Brandenburg, Sachsen, Sachsen-Anhalt · Version 1.1 (11.11.2022), gültig ab 01.02.2024 (Vorgabe)',
+      ),
+    ).toBeInTheDocument();
+    await aendereEinstiegsmodul();
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(speichereEinstellungen).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ pzc_liste: null }),
+      ),
+    );
   });
 
   it('haelt den Speichern-Knopf IM Formular (Erfassungs-Norm B4/LFH-332)', async () => {

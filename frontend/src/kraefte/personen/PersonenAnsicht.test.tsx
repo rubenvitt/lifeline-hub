@@ -1861,3 +1861,96 @@ describe('PersonenAnsicht · Ansicht der Kräfte (LLH-2543)', () => {
     expect(abgefragt).toBe(false);
   });
 });
+
+describe('PersonenAnsicht — Fragezeile (LLH-2547)', () => {
+  /** Ohne Einheit und einsatzbereit: frei. Thomas Müller steht gebunden in der Einheit. */
+  const ohneEinheit = {
+    ...disponiert[0],
+    id: 11,
+    personal_id: 6,
+    name: 'Erika Muster',
+    einheit_id: null,
+    fahrzeug_id: null,
+    status_id: 3,
+    status_label: 'einsatzbereit',
+    status_kategorie: 'verfuegbar',
+  };
+  const zeilen = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')].map((z) =>
+      z.getAttribute('data-row-key'),
+    );
+  const frei = () => screen.getByRole('button', { name: /Wer ist frei/ });
+
+  it('steht über der Liste mit denselben Fragen wie die Tafel', async () => {
+    render(einsatz(), [disponiert[0], ohneEinheit]);
+    await bereit();
+    const zeile = screen.getByRole('group', { name: 'Fragen zur Lage der Kräfte' });
+    expect(
+      within(zeile)
+        .getAllByRole('button')
+        .map((k) => k.getAttribute('data-frage')),
+    ).toEqual(['da', 'frei', 'rueckmeldung', 'abloesung', 'ausfall', 'erwartet']);
+  });
+
+  it('eine gewählte Frage filtert die Liste, steht in der Adresse und im Filterhinweis', async () => {
+    const { container } = render(einsatz(), [disponiert[0], ohneEinheit]);
+    await bereit();
+    await waitFor(() => expect(frei()).toBeEnabled());
+    await userEvent.click(frei());
+    await waitFor(() => expect(zeilen(container)).toEqual(['11']));
+    expect(frei()).toHaveAttribute('aria-pressed', 'true');
+    expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen&frage=frei');
+    const band = container.querySelector('[data-lfh="filterhinweis"]');
+    expect(band).toHaveTextContent('1 von 2 Kräften');
+    expect(band).toHaveTextContent('Wer ist frei');
+    // Dieselbe Frage noch einmal hebt auf.
+    await userEvent.click(frei());
+    await waitFor(() => expect(zeilen(container).sort()).toEqual(['10', '11']));
+    expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen');
+  });
+
+  it('?frage= filtert schon beim Aufbau; „Filter zurücksetzen“ räumt die Frage', async () => {
+    const { container } = render(
+      einsatz(),
+      [disponiert[0], ohneEinheit],
+      [],
+      einheiten,
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&frage=frei',
+    );
+    await waitFor(() => expect(zeilen(container)).toEqual(['11']));
+    const band = container.querySelector('[data-lfh="filterhinweis"]') as HTMLElement;
+    await userEvent.click(within(band).getByRole('button', { name: 'Filter zurücksetzen' }));
+    await waitFor(() => expect(zeilen(container).sort()).toEqual(['10', '11']));
+    expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=personen');
+  });
+
+  it('die Frage bleibt beim Wechsel zur Tafel und zum Verlauf stehen', async () => {
+    render(
+      einsatz(),
+      [disponiert[0], ohneEinheit],
+      [],
+      einheiten,
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&frage=frei',
+    );
+    await screen.findByText('Erika Muster');
+    const wahl = screen.getByRole('radiogroup', { name: 'Ansicht' });
+    await userEvent.click(within(wahl).getByRole('radio', { name: 'Tafel' }));
+    await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?frage=frei'));
+  });
+
+  it('Verlauf behält die Frage ebenfalls', async () => {
+    render(
+      einsatz(),
+      [disponiert[0], ohneEinheit],
+      [],
+      einheiten,
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&frage=frei',
+    );
+    await screen.findByText('Erika Muster');
+    const wahl = screen.getByRole('radiogroup', { name: 'Ansicht' });
+    await userEvent.click(within(wahl).getByRole('radio', { name: 'Verlauf' }));
+    await waitFor(() =>
+      expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=verlauf&frage=frei'),
+    );
+  });
+});
