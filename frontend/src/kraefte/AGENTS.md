@@ -320,4 +320,7 @@ sondern sagt „Zwischenzeitlich geändert“. Die Quittung steht 10 Minuten (`Q
 am Fuß der Tafel und verschiebt keine Karte (Prüfliste 12). Nach einem eigenen Schritt nimmt die
 Tafel die neue Ordnung über `zufluss.nachBenutzeraktion()` an; während eines Zugs oder eines
 offenen Dialogs hält die Schleuse. Ohne Schreibrecht für Einheiten stehen die Einträge gesperrt
-da, ohne Schreibrecht für Fahrzeuge sind Fahrzeuge kein Ziel, nennen aber ihren Grund.
+da, ohne Schreibrecht für Fahrzeuge sind Fahrzeuge kein Ziel, nennen aber ihren Grund; sitzt die
+Person auf einem Fahrzeug, gilt das für jedes Ziel (`fahrzeugSperre`), auch fürs Ziehen. Verlässt
+eine Person die Einheit, die sie führt, endet die Führung wie beim Zuordnen; Rückgängig setzt sie
+nicht wieder ein, die Quittung sagt es vorher.

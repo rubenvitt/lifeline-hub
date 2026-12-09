@@ -29,20 +29,24 @@ export interface Namen {
   /** Der Funkrufname, wie er am Fahrzeug steht. */
   fahrzeug(id: number): string;
   abschnitt(id: number): string;
+  /** Wer die Einheit führt (`fuehrer_id`); `null` ohne Führung. */
+  fuehrer(id: number): number | null;
 }
 
 export function namenAus(
-  einheiten: readonly Pick<Einheit, 'id' | 'name'>[],
+  einheiten: readonly (Pick<Einheit, 'id' | 'name'> & Partial<Pick<Einheit, 'fuehrer_id'>>)[],
   fahrzeuge: readonly Pick<EinsatzFahrzeug, 'id' | 'funkrufname'>[],
   abschnitte: readonly Pick<Einsatzabschnitt, 'id' | 'name'>[],
 ): Namen {
   const e = new Map(einheiten.map((x) => [x.id, x.name]));
+  const fu = new Map(einheiten.map((x) => [x.id, x.fuehrer_id ?? null]));
   const f = new Map(fahrzeuge.map((x) => [x.id, x.funkrufname]));
   const a = new Map(abschnitte.map((x) => [x.id, x.name]));
   return {
     einheit: (id) => e.get(id) ?? `Einheit ${id}`,
     fahrzeug: (id) => f.get(id) ?? `Fahrzeug ${id}`,
     abschnitt: (id) => a.get(id) ?? `Abschnitt ${id}`,
+    fuehrer: (id) => fu.get(id) ?? null,
   };
 }
 
@@ -59,7 +63,18 @@ export function istWirksam(s: Schritt): boolean {
 
 /** „Tim Exempel → Betreuungsgruppe (19-1)“, „Betreuungsgruppe → Ohne Abschnitt“ … */
 export function quittungText(s: Schritt, namen: Namen): string {
-  return `${s.name} → ${zielText(s, namen)}`;
+  return `${s.name} → ${zielText(s, namen)}${fuehrungEndet(s, namen)}`;
+}
+
+/**
+ * Verlässt eine Person die Einheit, die sie führt, endet die Führung (Server, wie beim Zuordnen).
+ * Rückgängig setzt sie nicht wieder ein; die Quittung sagt es deshalb vorher.
+ */
+function fuehrungEndet(s: Schritt, namen: Namen): string {
+  if (s.art !== 'person' || s.von.unit_id == null || s.von.unit_id === s.nach.unit_id) return '';
+  return namen.fuehrer(s.von.unit_id) === s.epId
+    ? ` · Führung von ${namen.einheit(s.von.unit_id)} endet`
+    : '';
 }
 
 /** Wo eine Person steht: „Betreuungsgruppe (19-1)“, „Nicht eingeteilt“. */
@@ -103,9 +118,20 @@ export interface ZielGruppe {
 }
 
 /**
+ * Warum ein Schritt ohne Fahrzeug im Ziel gesperrt ist: Sitzt die Person auf einem Fahrzeug, nimmt
+ * jeder solche Schritt sie davon herunter, und das braucht das Schreibrecht Fahrzeuge (der Server
+ * antwortet sonst 403). `null` = frei.
+ */
+export function fahrzeugSperre(aktuell: Platzierung, fahrzeugGrund: string | null): string | null {
+  return aktuell.vehicle_id != null ? fahrzeugGrund : null;
+}
+
+/**
  * Ziele für eine Person in der Baumfolge der Kräfte (`buildEinheitOptions`, eine Baumlogik),
  * nach Abschnitt gruppiert: je aktive Einheit „ohne Fahrzeug“ und ihre aktiven Fahrzeuge. Der
- * eigene Platz fehlt. Ohne Schreibrecht Fahrzeuge stehen die Fahrzeuge gesperrt mit `fahrzeugGrund` da.
+ * eigene Platz fehlt. Ohne Schreibrecht Fahrzeuge stehen die Fahrzeuge gesperrt mit `fahrzeugGrund` da;
+ * sitzt die Person auf einem Fahrzeug, auch jedes andere Ziel, denn jedes nähme sie davon herunter
+ * ({@link fahrzeugSperre}).
  */
 export function personZiele(
   einheiten: readonly Einheit[],
@@ -129,7 +155,7 @@ export function personZiele(
         einheit: o.name,
         fahrzeug: null,
         tiefe: o.tiefe,
-        gesperrt: null,
+        gesperrt: fahrzeugSperre(aktuell, fahrzeugGrund),
       },
     ];
     for (const f of fahrzeugeJe.get(o.id) ?? []) {

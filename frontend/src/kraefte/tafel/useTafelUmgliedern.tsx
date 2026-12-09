@@ -12,6 +12,7 @@ import { abschnittRang } from '../kraeftebaumKern';
 import type { RasterZeile } from '../meldebildRaster';
 import {
   aufloesenFolge,
+  fahrzeugSperre,
   namenAus,
   personZiele,
   unterstellZiele,
@@ -208,10 +209,15 @@ export function useTafelUmgliedern(e: TafelUmgliedernEingabe): TafelUmgliedern {
       person: (p) => {
         const ep = personVon(p);
         const gesperrt = darf ? {} : { gesperrt: true as const };
+        // Vom Fahrzeug herunter braucht das Schreibrecht Fahrzeuge.
+        const vomFahrzeug =
+          ep && fahrzeugSperre({ unit_id: null, vehicle_id: ep.fahrzeug_id ?? null }, fahrzeugGrund)
+            ? { gesperrt: true as const }
+            : gesperrt;
         return [
           { key: 'einheit', label: 'In Einheit …', ...gesperrt },
           ...(ep?.einheit_id != null
-            ? [{ key: 'loesen', label: 'Aus Einheit lösen', ...gesperrt }]
+            ? [{ key: 'loesen', label: 'Aus Einheit lösen', ...vomFahrzeug }]
             : []),
           { key: 'ansehen', label: 'Ansehen' },
         ];

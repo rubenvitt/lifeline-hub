@@ -7,6 +7,7 @@ import {
   gegenschritt,
   istWirksam,
   namenAus,
+  fahrzeugSperre,
   personZiele,
   quittungText,
   unterstellZiele,
@@ -76,6 +77,21 @@ describe('quittungText (LLH-2541)', () => {
     );
     expect(quittungText(person([2, 20], [null, null]), namen)).toBe(
       'Tim Exempel → Nicht eingeteilt',
+    );
+  });
+
+  it('sagt, wenn die Führung der verlassenen Einheit endet (Rückgängig setzt sie nicht wieder ein)', () => {
+    const mitFuehrung = namenAus(
+      einheiten.map((e) => (e.id === 2 ? { ...e, fuehrer_id: 7 } : e)),
+      fahrzeuge,
+      abschnitte,
+    );
+    expect(quittungText(person([2, 20], [3, null]), mitFuehrung)).toBe(
+      'Tim Exempel → Logistik · Führung von Betreuungsgruppe endet',
+    );
+    // Wechsel nur des Fahrzeugs in derselben Einheit: die Führung bleibt.
+    expect(quittungText(person([2, 20], [2, null]), mitFuehrung)).toBe(
+      'Tim Exempel → Betreuungsgruppe',
     );
   });
 
@@ -153,6 +169,22 @@ describe('personZiele', () => {
       [3, 21, 'ohne Schreibrecht in Fahrzeuge'],
       [3, 22, 'ohne Schreibrecht in Fahrzeuge'],
     ]);
+  });
+  it('sitzt die Person auf einem Fahrzeug, sperrt fehlendes Fahrzeugrecht jedes Ziel', () => {
+    const g = 'ohne Schreibrecht in Fahrzeuge';
+    const gruppen = personZiele(
+      einheiten,
+      fahrzeuge,
+      abschnitte,
+      { unit_id: 2, vehicle_id: 20 },
+      g,
+    );
+    const gesperrt = gruppen.flatMap((x) => x.ziele.map((z) => z.gesperrt));
+    expect(gesperrt.length).toBeGreaterThan(0);
+    expect(gesperrt.every((x) => x === g)).toBe(true);
+    expect(fahrzeugSperre({ unit_id: 2, vehicle_id: 20 }, g)).toBe(g);
+    expect(fahrzeugSperre({ unit_id: 2, vehicle_id: null }, g)).toBeNull();
+    expect(fahrzeugSperre({ unit_id: 2, vehicle_id: 20 }, null)).toBeNull();
   });
 });
 

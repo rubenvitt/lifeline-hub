@@ -154,7 +154,9 @@ function trifftIrgendwo(z: RasterZeile, t: FrageTreffer): boolean {
 function personZug(p: RasterZeile, u: TafelUmgliedernKontext | undefined): ZiehDaten | null {
   if (!u?.ziehbar || p.mittelId == null) return null;
   const von = u.platzVon(p.mittelId);
-  return von ? { art: 'person', epId: p.mittelId, name: p.bezeichnung, von } : null;
+  // Wer auf einem Fahrzeug sitzt, verlässt es mit jedem Zug: ohne Schreibrecht Fahrzeuge kein Zug.
+  if (!von || (von.vehicle_id != null && !u.fahrzeugZiele)) return null;
+  return { art: 'person', epId: p.mittelId, name: p.bezeichnung, von };
 }
 
 /**
