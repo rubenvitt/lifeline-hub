@@ -5,7 +5,10 @@ import {
   ANLASS_KUERZEL,
   MASSNAHME_KUERZEL,
   SICHTUNG_BUCHSTABEN,
+  VERMISST_KUERZEL,
   anlassAus,
+  befehlModus,
+  befehlZuVorbelegung,
   massnahmeAus,
   loeseBefehl,
   loeseUhsAuf,
@@ -572,6 +575,88 @@ describe('Unerkannte Wörter (LLH-1767)', () => {
     expect(loeseBefehl(parsePersonBefehl('Mann rot verwirrt'), [])).toEqual({
       ok: false,
       probleme: ['„verwirrt" nicht verstanden'],
+    });
+  });
+});
+
+describe('Vermisst melden über die Kurzeingabe (LLH-2302)', () => {
+  it('legt mit „>verm“ eine vermisste Person an, Status wie aus der Maske', () => {
+    const b = parsePersonBefehl('Kowalski, Anna w 34 >verm');
+    expect(b.probleme).toEqual([]);
+    expect(b.eingabe).toEqual({
+      name: 'Kowalski',
+      vorname: 'Anna',
+      geschlecht: 'weiblich',
+      alter_geschaetzt: 34,
+      status: 'vermisst',
+    });
+    expect(b.teile.map((t) => t.art)).toEqual(['name', 'geschlecht', 'vermisst']);
+    expect(befehlModus(b)).toBe('vermisst');
+  });
+
+  it('kennt jedes Kürzel, auch groß; ohne Kürzel bleibt es eine gewöhnliche Anlage', () => {
+    for (const k of VERMISST_KUERZEL) {
+      expect(parsePersonBefehl(`Bauer >${k.toUpperCase()}`).eingabe.status).toBe('vermisst');
+    }
+    const ohne = parsePersonBefehl('Bauer w 34');
+    expect(ohne.eingabe.status).toBeUndefined();
+    expect(befehlModus(ohne)).toBe('erfassen');
+    // Das bloße Wort ist kein Kürzel: es bleibt Teil des Namens.
+    expect(parsePersonBefehl('Vermisst').eingabe).toEqual({ name: 'Vermisst' });
+  });
+
+  it('nimmt die Koordinate als letzten bekannten Ort mit', () => {
+    const b = parsePersonBefehl('Meier >verm #52.2691/9.1342');
+    expect(b.probleme).toEqual([]);
+    expect(b.eingabe).toEqual({
+      name: 'Meier',
+      antreff_lat: 52.2691,
+      antreff_lon: 9.1342,
+      status: 'vermisst',
+    });
+  });
+
+  it('nennt jede Angabe einer angetroffenen Person als Problem, statt zu senden', () => {
+    const b = parsePersonBefehl('Meier sk3 !verl +kuehl >entl @Turnhalle >verm');
+    expect(b.probleme).toEqual([
+      '„sk3“ geht nicht mit vermisst',
+      '„!verl“ geht nicht mit vermisst',
+      '„+kuehl“ geht nicht mit vermisst',
+      '„>entl“ geht nicht mit vermisst',
+      '„@Turnhalle“ geht nicht mit vermisst',
+    ]);
+    expect(loeseBefehl(b, []).ok).toBe(false);
+  });
+
+  it('verlangt wie die Maske mindestens eine Angabe zur Person', () => {
+    expect(parsePersonBefehl('>verm').probleme).toEqual(['Vermisstmeldung ohne Angabe zur Person']);
+    expect(parsePersonBefehl('unbekannt >verm').probleme).toEqual([
+      'Vermisstmeldung ohne Angabe zur Person',
+    ]);
+    // Gegenhälfte: jede einzelne Angabe genügt.
+    for (const zeile of ['Bauer >verm', 'm >verm', '~50 >verm', '>verm #52.1/9.2']) {
+      expect(parsePersonBefehl(zeile).probleme).toEqual([]);
+    }
+  });
+
+  it('meldet ein doppeltes „>verm“', () => {
+    const b = parsePersonBefehl('Bauer >verm >vermisst');
+    expect(b.probleme).toEqual(['Vermisst doppelt angegeben („>vermisst“)']);
+  });
+
+  it('belegt „Vermisst melden“ ohne Sichtung und Anlass vor', () => {
+    const b = parsePersonBefehl('Kowalski w 34 sk3 !verl >verm #52.1/9.2');
+    expect(befehlZuVorbelegung(b)).toEqual({
+      name: 'Kowalski',
+      geschlecht: 'weiblich',
+      alter_geschaetzt: 34,
+      punkt: { lat: 52.1, lon: 9.2 },
+    });
+    // Gegenhälfte: ohne „>verm“ gehen Sichtung und Anlass mit.
+    expect(befehlZuVorbelegung(parsePersonBefehl('Kowalski sk3 !verl'))).toEqual({
+      name: 'Kowalski',
+      sichtung: 'sk3',
+      anlass: 'verletzung',
     });
   });
 });
