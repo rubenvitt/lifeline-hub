@@ -2,6 +2,8 @@ import { Form, Typography } from 'antd';
 import { Feld } from '../components/instrument';
 import { useState } from 'react';
 import type { EinsatzMaterial } from '../api/types';
+import type { MaterialBewegung } from '../api/einsatzMaterial';
+import { neueClientId } from '../offline/clientId';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import { MengenFeld } from '../components/MengenFeld';
 import { restText } from './materialPosten';
@@ -22,28 +24,38 @@ export interface MaterialAusgabeModalProps {
   laeuft: boolean;
   speicherung: Speicherung;
   /**
-   * Neuer Gesamtwert der Ausgabe (LLH-1224 D4: absolut) und die eingetragene Menge (für den Toast).
-   * Lehnt bei Ablehnung ab.
+   * Die Bewegung (LLH-2535: eine Menge, nie ein Stand) mit der `client_id` dieses Dialogs. Lehnt
+   * bei Ablehnung ab.
    */
-  onSpeichern: (ausgegeben: number, menge: number) => Promise<unknown>;
+  onSpeichern: (
+    bewegung: Required<Pick<MaterialBewegung, 'kind' | 'quantity' | 'client_id'>>,
+  ) => Promise<unknown>;
   onSchliessen: () => void;
 }
 
 const WORT: Record<
   AusgabeModus,
-  { titel: (b: string) => string; feld: string; knopf: string; vorzeichen: 1 | -1 }
+  {
+    titel: (b: string) => string;
+    feld: string;
+    knopf: string;
+    vorzeichen: 1 | -1;
+    kind: MaterialBewegung['kind'];
+  }
 > = {
   ausgeben: {
     titel: (b) => `${b} ausgeben`,
     feld: 'Menge ausgeben',
     knopf: 'Ausgeben',
     vorzeichen: 1,
+    kind: 'issue',
   },
   zuruecknehmen: {
     titel: (b) => `Ausgabe von ${b} zurücknehmen`,
     feld: 'Menge zurücknehmen',
     knopf: 'Zurücknehmen',
     vorzeichen: -1,
+    kind: 'return',
   },
 };
 
@@ -61,10 +73,11 @@ function isValidMenge(n: number | undefined, hoechste: number): n is number {
  * Erfassungs-Hülle: EIN Mengenfeld (1 bis Rest bzw. 1 bis Ausgabe), darunter der Zustand danach
  * („Danach 20 von 50 übrig“). Man zählt, was rausgeht („20 Decken“), nicht den neuen Stand.
  *
- * Gerechnet und gesendet wird mit dem STAND BEIM ÖFFNEN (`ausgegeben = Stand ± n`, absolut, 1224
- * D4): ändert ein anderer Platz die Ausgabe, während der Dialog offen ist, sieht die Person weiter
- * die Zahlen, auf die sie sich bezieht; das ETB nennt beide Einträge (Risiko im design.md, CAS ist
- * Folgeaufgabe aus 1224). Keine Rückfrage: der Rückweg ist der andere Modus.
+ * Gesendet wird nur die Menge als Bewegung (LLH-2535): der Server rechnet sie auf den Stand, den
+ * er hat, und ein zweiter Platz am selben Posten zählt mit. Grenze und Vorschau folgen dem
+ * aktuellen Posten; ist inzwischen weniger übrig, lehnt der Server mit 409 und dem Rest ab, die
+ * Ablehnung steht im Dialog. Die `client_id` gilt für dieses Öffnen: ein zweiter Klick nach einer
+ * verlorenen Antwort bucht nicht doppelt. Keine Rückfrage: der Rückweg ist der andere Modus.
  */
 export default function MaterialAusgabeModal({
   posten,
@@ -76,14 +89,13 @@ export default function MaterialAusgabeModal({
 }: MaterialAusgabeModalProps) {
   const [form] = Form.useForm<Werte>();
   const n = Form.useWatch('menge', form);
-  // Stand beim Öffnen als abgeleiteter Zustand: gesetzt, wenn ein (anderer) Posten öffnet,
-  // geleert beim Schließen; spätere Stände desselben Postens ändern ihn nicht.
-  const [stand, setStand] = useState<Posten | null>(null);
-  if (posten == null && stand != null) setStand(null);
-  else if (posten != null && stand?.id !== posten.id) setStand(posten);
-  const basis = stand?.id === posten?.id ? stand : posten;
+  // Eine `client_id` je Öffnen als abgeleiteter Zustand: neu, wenn ein (anderer) Posten öffnet.
+  const [schluessel, setSchluessel] = useState<{ id: number; clientId: string } | null>(null);
+  if (posten == null && schluessel != null) setSchluessel(null);
+  else if (posten != null && schluessel?.id !== posten.id)
+    setSchluessel({ id: posten.id, clientId: neueClientId() });
   const wort = WORT[modus];
-  const hoechste = basis ? hoechsteMenge(basis, modus) : 0;
+  const hoechste = posten ? hoechsteMenge(posten, modus) : 0;
   return (
     <ErfassungsModal<Werte>
       offen={posten != null}
@@ -95,8 +107,8 @@ export default function MaterialAusgabeModal({
       speicherFehlerTitel="Nicht gespeichert"
       speicherFehlerFallback="Speichern fehlgeschlagen"
       onErfassen={async (w) => {
-        if (basis && isValidMenge(w.menge, hoechste)) {
-          await onSpeichern(basis.ausgegeben + wort.vorzeichen * w.menge, w.menge);
+        if (posten && schluessel && isValidMenge(w.menge, hoechste)) {
+          await onSpeichern({ kind: wort.kind, quantity: w.menge, client_id: schluessel.clientId });
         }
       }}
       onFertig={onSchliessen}
@@ -116,10 +128,13 @@ export default function MaterialAusgabeModal({
           },
         ]}
         extra={
-          basis && isValidMenge(n, hoechste) ? (
+          posten && isValidMenge(n, hoechste) ? (
             <Typography.Text data-testid="ausgabe-danach">
               Danach{' '}
-              {restText({ menge: basis.menge, ausgegeben: basis.ausgegeben + wort.vorzeichen * n })}
+              {restText({
+                menge: posten.menge,
+                ausgegeben: posten.ausgegeben + wort.vorzeichen * n,
+              })}
             </Typography.Text>
           ) : null
         }

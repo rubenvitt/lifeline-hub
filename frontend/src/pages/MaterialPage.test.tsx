@@ -1597,9 +1597,9 @@ describe('MaterialPage · Materialliste (LLH-1093)', () => {
   it('„Ausgeben“: der Dialog nimmt die Menge, die Zeile zeigt den Rest, der Toast nennt sie (LLH-1225 D5)', async () => {
     const gesendet: unknown[] = [];
     server.use(
-      http.patch('/api/incidents/1/material/10', async ({ request }) => {
+      http.post('/api/incidents/1/material/10/movements', async ({ request }) => {
         gesendet.push(await request.json());
-        return HttpResponse.json({ ...em, ausgegeben: 20 });
+        return HttpResponse.json({ material: { ...em, ausgegeben: 20 } }, { status: 201 });
       }),
     );
     const { container } = render(einsatzAktiv, [em]);
@@ -1614,18 +1614,20 @@ describe('MaterialPage · Materialliste (LLH-1093)', () => {
       http.get('/api/incidents/1/material', () => HttpResponse.json([{ ...em, ausgegeben: 20 }])),
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ausgeben' }));
-    await waitFor(() => expect(gesendet).toEqual([{ ausgegeben: 20 }]));
+    await waitFor(() =>
+      expect(gesendet).toEqual([{ kind: 'issue', quantity: 20, client_id: expect.any(String) }]),
+    );
     expect(await screen.findByText('Wolldecke: 20 ausgegeben')).toBeInTheDocument();
     const zeile = container.querySelector('[data-row-key="10"]') as HTMLElement;
     await waitFor(() => expect(within(zeile).getByText('30 von 50 übrig')).toBeInTheDocument());
   });
 
-  it('„Ausgabe zurücknehmen …“ sendet den Stand minus n', async () => {
+  it('„Ausgabe zurücknehmen …“ bucht eine Rücklage (LLH-2535)', async () => {
     const gesendet: unknown[] = [];
     server.use(
-      http.patch('/api/incidents/1/material/10', async ({ request }) => {
+      http.post('/api/incidents/1/material/10/movements', async ({ request }) => {
         gesendet.push(await request.json());
-        return HttpResponse.json({ ...em, ausgegeben: 15 });
+        return HttpResponse.json({ material: { ...em, ausgegeben: 15 } }, { status: 201 });
       }),
     );
     render(einsatzAktiv, [{ ...em, ausgegeben: 20 }]);
@@ -1637,7 +1639,9 @@ describe('MaterialPage · Materialliste (LLH-1093)', () => {
     await userEvent.type(feld, '5');
     expect(feld).toHaveValue('5');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Zurücknehmen' }));
-    await waitFor(() => expect(gesendet).toEqual([{ ausgegeben: 15 }]));
+    await waitFor(() =>
+      expect(gesendet).toEqual([{ kind: 'return', quantity: 5, client_id: expect.any(String) }]),
+    );
     expect(await screen.findByText('Wolldecke: 5 zurückgenommen')).toBeInTheDocument();
   });
 

@@ -2,6 +2,8 @@ import type {
   EinsatzMaterial,
   MaterialArt,
   MaterialEntlassungAntwort,
+  MaterialMovementKind,
+  MaterialMovementResult,
   MaterialPatchAntwort,
   MaterialRuecknahmeAntwort,
   MaterialStatus,
@@ -88,6 +90,7 @@ export function disponiereAdhoc(
  * vier Ad-hoc-Angaben nimmt der Server nur an einem Ad-hoc-Posten an (sonst 422 „im Stamm
  * pflegen“); `bezeichnung` ist Pflicht und nie `null`. `ausgegeben` ist der neue Gesamtwert der
  * Ausgabe eines Verbrauchsguts; die Regeln der Ergebniszeile prüft der Server (422 mit Grund).
+ * Ausgeben und Zurücknehmen gehen über {@link bucheMaterialBewegung} (LLH-2535), nicht hierüber.
  */
 export interface MaterialPatch extends MaterialOrtPatch {
   menge?: number;
@@ -129,6 +132,33 @@ export function updateDisposition(
     `/api/incidents/${einsatzId}/material/${emId}${zuruecknahmeQuery(optionen)}`,
     'PATCH',
     optionen?.erwartet ? { ...felder, erwartet: optionen.erwartet } : felder,
+  );
+}
+
+/** Eine Bewegung eines Verbrauchsguts (LLH-2535): eine Menge, nie ein Stand. */
+export interface MaterialBewegung {
+  kind: MaterialMovementKind;
+  quantity: number;
+  /** Idempotenzschlüssel: dieselbe Bewegung zweimal gesendet bucht einmal. */
+  client_id?: string;
+  /** Zeit am Gerät (Serveruhr); fehlt = jetzt. */
+  recorded_at?: string;
+}
+
+/**
+ * Entnehmen oder Zurücklegen (LLH-2535): der Server rechnet `ausgegeben ± quantity` in einer
+ * Transaktion, zwei Plätze am selben Posten addieren sich. Mehr als übrig bzw. mehr zurück als
+ * ausgegeben ist 409 mit dem, was der Stand noch zulässt.
+ */
+export function bucheMaterialBewegung(
+  einsatzId: number,
+  emId: number,
+  bewegung: MaterialBewegung,
+): Promise<MaterialMovementResult> {
+  return apiSend<MaterialMovementResult>(
+    `/api/incidents/${einsatzId}/material/${emId}/movements`,
+    'POST',
+    bewegung,
   );
 }
 

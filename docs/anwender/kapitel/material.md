@@ -2,7 +2,7 @@
 titel: Material
 gruppen: [fuehrung]
 reihenfolge: 240
-quellen: [frontend/src/pages/MaterialPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialOrtAngabe.tsx, frontend/src/kraefte/materialOrtWahl.ts, frontend/src/kraefte/useMaterialOrt.ts, frontend/src/kraefte/MaterialAusgabeModal.tsx, frontend/src/kraefte/MaterialMengeModal.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/MaterialVerdichtung.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, frontend/src/kraefte/MaterialAngabenModal.tsx, frontend/src/kraefte/MaterialAufteilenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ruecknahmeSatz.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/instrument/Segmentleiste.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/MaterialAdhocDialog.tsx, frontend/src/components/StatusWahl.tsx, frontend/src/theme/statusFarben.ts, frontend/src/stammdaten/demoAuswahl.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_material.rs, src/material/mod.rs, src/material/disposition_repo.rs, src/material/ort.rs, src/fahrzeug/disposition_repo.rs, frontend/src/kraefte/materialPosten.ts, frontend/src/stammdaten/MaterialFormModal.tsx, migrations/0019_einsatz_material.sql, migrations/0197_material_modell.sql, migrations/0198_material_nachforderung.sql, frontend/src/api/nachforderungen.ts, frontend/src/components/aktionsSpalte.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/kraefte/meldebild/KraefteKennzahlen.tsx]
+quellen: [frontend/src/pages/MaterialPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialOrtAngabe.tsx, frontend/src/kraefte/materialOrtWahl.ts, frontend/src/kraefte/useMaterialOrt.ts, frontend/src/kraefte/MaterialAusgabeModal.tsx, frontend/src/kraefte/MaterialMengeModal.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/MaterialVerdichtung.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, frontend/src/kraefte/MaterialAngabenModal.tsx, frontend/src/kraefte/MaterialAufteilenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ruecknahmeSatz.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/instrument/Segmentleiste.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/MaterialAdhocDialog.tsx, frontend/src/components/StatusWahl.tsx, frontend/src/theme/statusFarben.ts, frontend/src/stammdaten/demoAuswahl.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_material.rs, src/material/mod.rs, src/material/disposition_repo.rs, src/material/bewegung.rs, src/material/ort.rs, src/fahrzeug/disposition_repo.rs, frontend/src/kraefte/materialPosten.ts, frontend/src/stammdaten/MaterialFormModal.tsx, migrations/0019_einsatz_material.sql, migrations/0197_material_modell.sql, migrations/0198_material_nachforderung.sql, migrations/0446_material_bewegung.sql, frontend/src/api/nachforderungen.ts, frontend/src/components/aktionsSpalte.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/kraefte/meldebild/KraefteKennzahlen.tsx]
 ---
 
 ## Überblick
@@ -114,14 +114,18 @@ an Betroffene:
 
 3. „Ausgeben“ wählen. Die Spalte „Menge“ zeigt den Rest, etwa „20 von 50 übrig“.
 
-Gerechnet wird mit dem Stand beim Öffnen des Dialogs. Ist alles ausgegeben, fehlt „Ausgeben“, und
-der Posten heißt „aufgebraucht“. Ein Gerät zeigt in der Spalte „Menge“ nur „1“.
+Gebucht wird die eingetragene Menge, nicht ein neuer Stand: Geben zwei Arbeitsplätze vom selben
+Posten aus, zählen beide Mengen. Ist inzwischen weniger übrig als eingetragen, bucht die App nichts
+und nennt im Dialog den Rest, etwa „Nur noch 3 von 50 übrig“. Wer nach einer Netzstörung noch
+einmal „Ausgeben“ wählt, bucht nicht doppelt. Ist alles ausgegeben, fehlt „Ausgeben“, und der
+Posten heißt „aufgebraucht“. Ein Gerät zeigt in der Spalte „Menge“ nur „1“.
 
 Eine Ausgabe zurücknehmen, etwa bei einer Fehlbuchung oder wenn Decken zurückkommen:
 
 1. In der Zeile des Postens „Weitere Aktionen“ öffnen und „Ausgabe zurücknehmen …“ wählen.
 2. Unter „Menge zurücknehmen“ eintragen, wie viel zurückkommt, von 1 bis zur Ausgabe.
-3. „Zurücknehmen“ wählen.
+3. „Zurücknehmen“ wählen. Wie beim Ausgeben zählt die Menge; ist inzwischen weniger ausgegeben,
+   nennt die App den Stand.
 
 Ist nichts ausgegeben, steht der Eintrag gesperrt als „Ausgabe zurücknehmen · nichts
 ausgegeben“.

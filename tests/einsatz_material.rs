@@ -4366,3 +4366,297 @@ async fn material_etb_eintraege_gehen_live_hinaus() {
     assert_eq!(s, StatusCode::NO_CONTENT, "{json}");
     etb.pruefe(&app, &admin, einsatz, "stornieren").await;
 }
+
+// ---------- Bewegungen (LLH-2535) ----------
+
+async fn bewegung(
+    app: &axum::Router,
+    cookie: &str,
+    einsatz: i64,
+    em: i64,
+    body: &str,
+) -> (StatusCode, Value) {
+    anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/material/{em}/movements"),
+        cookie,
+        Some(body),
+    )
+    .await
+}
+
+/// LLH-2535: Entnehmen rechnet relativ zum Stand beim Server und schreibt den ETB-Eintrag wie der
+/// PATCH; Zurücklegen senkt die Ausgabe.
+#[tokio::test]
+async fn bewegung_rechnet_relativ_und_schreibt_den_rest_ins_etb() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let em = adhoc_disponieren(&app, &admin, einsatz, "Rettungsdecke", 50).await;
+    let (s, _) = material_patch(&app, &admin, einsatz, em, r#"{"ausgegeben":12}"#).await;
+    assert_eq!(s, StatusCode::OK);
+
+    let vorher = system_etb_anzahl(&app, &admin, einsatz).await;
+    let (s, json) = bewegung(
+        &app,
+        &admin,
+        einsatz,
+        em,
+        r#"{"kind":"issue","quantity":3,"client_id":"a-1"}"#,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+    assert_eq!(json["movement"]["kind"], "issue");
+    assert_eq!(json["movement"]["quantity"], 3);
+    assert_eq!(json["movement"]["issued_before"], 12);
+    assert_eq!(json["movement"]["issued_after"], 15);
+    assert_eq!(json["movement"]["client_id"], "a-1");
+    assert_eq!(json["material"]["ausgegeben"], 15);
+    assert_eq!(
+        neue_etb(&app, &admin, einsatz, vorher).await,
+        ["Material «Rettungsdecke»: Ausgabe 12 → 15 (Rest 35 von 50)"]
+    );
+
+    let (s, json) = bewegung(
+        &app,
+        &admin,
+        einsatz,
+        em,
+        r#"{"kind":"return","quantity":5}"#,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+    assert_eq!(json["material"]["ausgegeben"], 10);
+    assert!(json["movement"]["client_id"].is_null());
+    assert_eq!(
+        material_zeile(&app, &admin, einsatz, em).await["ausgegeben"],
+        10
+    );
+}
+
+/// LLH-2535, Akzeptanzkriterium: zwei Plätze, die beide „0 ausgegeben“ gesehen haben, buchen
+/// gleichzeitig; beide Mengen zählen (der absolute PATCH ließ nur die zweite stehen).
+#[tokio::test]
+async fn zwei_gleichzeitige_entnahmen_addieren_sich() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let em = adhoc_disponieren(&app, &admin, einsatz, "Sandsack", 200).await;
+
+    let (a, b) = tokio::join!(
+        bewegung(
+            &app,
+            &admin,
+            einsatz,
+            em,
+            r#"{"kind":"issue","quantity":20,"client_id":"platz-a"}"#
+        ),
+        bewegung(
+            &app,
+            &admin,
+            einsatz,
+            em,
+            r#"{"kind":"issue","quantity":30,"client_id":"platz-b"}"#
+        ),
+    );
+    assert_eq!(a.0, StatusCode::CREATED, "{}", a.1);
+    assert_eq!(b.0, StatusCode::CREATED, "{}", b.1);
+    assert_eq!(
+        material_zeile(&app, &admin, einsatz, em).await["ausgegeben"],
+        50
+    );
+    // Die Bewegungen bilden eine Kette: die zweite beginnt, wo die erste endet.
+    let mut kette = [
+        (
+            a.1["movement"]["issued_before"].as_i64().unwrap(),
+            a.1["movement"]["issued_after"].as_i64().unwrap(),
+        ),
+        (
+            b.1["movement"]["issued_before"].as_i64().unwrap(),
+            b.1["movement"]["issued_after"].as_i64().unwrap(),
+        ),
+    ];
+    kette.sort();
+    assert_eq!(kette[0].0, 0);
+    assert_eq!(kette[0].1, kette[1].0);
+    assert_eq!(kette[1].1, 50);
+}
+
+/// LLH-2535, Akzeptanzkriterium: dieselbe `client_id` bucht nicht doppelt; der Replay antwortet
+/// mit der gespeicherten Bewegung, eine andere Bewegung unter dem Schlüssel ist 422.
+#[tokio::test]
+async fn wiederholte_client_id_bucht_nicht_doppelt() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let em = adhoc_disponieren(&app, &admin, einsatz, "Rettungsdecke", 50).await;
+    let andere = adhoc_disponieren(&app, &admin, einsatz, "Wolldecke", 50).await;
+    let body = r#"{"kind":"issue","quantity":4,"client_id":"queue-7","recorded_at":"2020-01-01 10:00:00"}"#;
+
+    let (s, erste) = bewegung(&app, &admin, einsatz, em, body).await;
+    assert_eq!(s, StatusCode::CREATED, "{erste}");
+    let vorher = system_etb_anzahl(&app, &admin, einsatz).await;
+    let (s, zweite) = bewegung(&app, &admin, einsatz, em, body).await;
+    assert_eq!(s, StatusCode::CREATED, "{zweite}");
+    assert_eq!(zweite["movement"], erste["movement"]);
+    assert_eq!(zweite["material"]["ausgegeben"], 4);
+    assert_eq!(
+        material_zeile(&app, &admin, einsatz, em).await["ausgegeben"],
+        4
+    );
+    assert_eq!(
+        system_etb_anzahl(&app, &admin, einsatz).await,
+        vorher,
+        "kein zweiter Eintrag"
+    );
+    assert_eq!(erste["movement"]["recorded_at"], "2020-01-01 10:00:00");
+
+    for (posten, body) in [
+        (andere, body),
+        (em, r#"{"kind":"issue","quantity":5,"client_id":"queue-7"}"#),
+        (
+            em,
+            r#"{"kind":"return","quantity":4,"client_id":"queue-7"}"#,
+        ),
+    ] {
+        let (s, json) = bewegung(&app, &admin, einsatz, posten, body).await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{body}: {json}");
+        assert!(
+            json["error"].as_str().unwrap().contains("anderen Bewegung"),
+            "{json}"
+        );
+    }
+    assert_eq!(
+        material_zeile(&app, &admin, einsatz, andere).await["ausgegeben"],
+        0
+    );
+}
+
+/// LLH-2535: mehr als übrig bzw. mehr zurück als ausgegeben ist 409 mit dem, was geht; ein Gerät
+/// 422; falsche Felder 400; nichts davon schreibt.
+#[tokio::test]
+async fn bewegung_prueft_bestand_art_und_felder() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let em = adhoc_disponieren(&app, &admin, einsatz, "Rettungsdecke", 10).await;
+    let (s, _) = bewegung(
+        &app,
+        &admin,
+        einsatz,
+        em,
+        r#"{"kind":"issue","quantity":8}"#,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, json) = disponieren_roh(
+        &app,
+        &admin,
+        einsatz,
+        r#"{"adhoc":{"bezeichnung":"Trage"}}"#,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+    let geraet = json["id"].as_i64().unwrap();
+
+    let vorher = system_etb_anzahl(&app, &admin, einsatz).await;
+    let lang = "x".repeat(65);
+    for (posten, body, status, grund) in [
+        (
+            em,
+            r#"{"kind":"issue","quantity":3}"#.to_string(),
+            StatusCode::CONFLICT,
+            "Nur noch 2 von 10 übrig",
+        ),
+        (
+            em,
+            r#"{"kind":"return","quantity":9}"#.to_string(),
+            StatusCode::CONFLICT,
+            "Nur 8 ausgegeben",
+        ),
+        (
+            geraet,
+            r#"{"kind":"issue","quantity":1}"#.to_string(),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "nur für Verbrauchsgut",
+        ),
+        (
+            em,
+            r#"{"kind":"take","quantity":1}"#.to_string(),
+            StatusCode::BAD_REQUEST,
+            "Unbekannte Bewegung",
+        ),
+        (
+            em,
+            r#"{"kind":"issue","quantity":0}"#.to_string(),
+            StatusCode::BAD_REQUEST,
+            "mindestens 1",
+        ),
+        (
+            em,
+            format!(r#"{{"kind":"issue","quantity":1,"client_id":"{lang}"}}"#),
+            StatusCode::BAD_REQUEST,
+            "client_id zu lang",
+        ),
+        (
+            em,
+            r#"{"kind":"issue","quantity":1,"recorded_at":"2999-01-01 00:00:00"}"#.to_string(),
+            StatusCode::BAD_REQUEST,
+            "Zukunft",
+        ),
+        (
+            999_999,
+            r#"{"kind":"issue","quantity":1}"#.to_string(),
+            StatusCode::NOT_FOUND,
+            "",
+        ),
+    ] {
+        let (s, json) = bewegung(&app, &admin, einsatz, posten, &body).await;
+        assert_eq!(s, status, "{body}: {json}");
+        assert!(
+            json["error"].as_str().unwrap_or_default().contains(grund),
+            "{body}: {json}"
+        );
+    }
+    assert_eq!(
+        material_zeile(&app, &admin, einsatz, em).await["ausgegeben"],
+        8
+    );
+    assert_eq!(system_etb_anzahl(&app, &admin, einsatz).await, vorher);
+}
+
+/// LLH-2535: an einem herausgenommenen Posten bucht nichts mehr (409), der Replay einer schon
+/// gebuchten Bewegung kommt trotzdem zurück.
+#[tokio::test]
+async fn bewegung_an_beendetem_posten_ist_409_der_replay_bleibt() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let em = adhoc_disponieren(&app, &admin, einsatz, "Rettungsdecke", 10).await;
+    let body = r#"{"kind":"issue","quantity":2,"client_id":"vor-dem-ende"}"#;
+    let (s, _) = bewegung(&app, &admin, einsatz, em, body).await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, json) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/material/{em}/stand-down"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+
+    let (s, json) = bewegung(
+        &app,
+        &admin,
+        einsatz,
+        em,
+        r#"{"kind":"issue","quantity":1}"#,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{json}");
+    let (s, json) = bewegung(&app, &admin, einsatz, em, body).await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+    assert_eq!(json["movement"]["issued_after"], 2);
+}

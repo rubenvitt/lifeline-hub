@@ -17099,6 +17099,77 @@
           }
         }
       },
+      "MaterialMovement": {
+        "type": "object",
+        "description": "Eine gebuchte Bewegung. Zeiten im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC): `recorded_at` ist\ndie Zeit am Gerät (nach der Serveruhr gekappt), `booked_at` die Buchung beim Server.",
+        "required": [
+          "id",
+          "kind",
+          "quantity",
+          "issued_before",
+          "issued_after",
+          "recorded_at",
+          "booked_at"
+        ],
+        "properties": {
+          "booked_at": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "issued_after": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "issued_before": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ausgegebene Menge des Postens vor und nach dieser Bewegung."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MaterialMovementKind"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recorded_at": {
+            "type": "string"
+          }
+        }
+      },
+      "MaterialMovementKind": {
+        "type": "string",
+        "description": "Art einer Bewegung: `issue` = entnommen (Ausgabe steigt), `return` = zurückgelegt (sinkt).",
+        "enum": [
+          "issue",
+          "return"
+        ]
+      },
+      "MaterialMovementResult": {
+        "type": "object",
+        "description": "Antwort von `POST …/material/{em_id}/movements`: die Bewegung und der Posten danach (bei einem\nReplay der Posten, wie er jetzt steht).",
+        "required": [
+          "movement",
+          "material"
+        ],
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/EinsatzMaterialAnzeige"
+          },
+          "movement": {
+            "$ref": "#/components/schemas/MaterialMovement"
+          }
+        }
+      },
       "MaterialPatchAntwort": {
         "allOf": [
           {
