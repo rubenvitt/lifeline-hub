@@ -544,7 +544,7 @@ const BEREITSTELLUNGSRAUM: &[(&str, &str)] = &[
     ("GET", "/api/incidents/{id}/material"),
     // Weitergeben an eine Einheit im eigenen Raum (LLH-2537): Quelle fremd 404, Ziel außerhalb
     // des Raums 403 (`routes/einsatz_material.rs::weitergeben`).
-    ("POST", "/api/incidents/{id}/material/{em_id}/handover"),
+    ("POST", "/api/incidents/{id}/material/{em_id}/pass-on"),
 ];
 
 /// Zusätzliche Einsatzrouten der Betreuungsstelle (LFH-1041): die eigene Stelle in der

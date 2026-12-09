@@ -224,7 +224,7 @@ export function gibMaterialWeiter(
   einheitId: number,
 ): Promise<EinsatzMaterial[]> {
   return apiSend<EinsatzMaterial[]>(
-    `/api/incidents/${einsatzId}/material/${emId}/handover`,
+    `/api/incidents/${einsatzId}/material/${emId}/pass-on`,
     'POST',
     { quantity: menge, einheit_id: einheitId },
   );

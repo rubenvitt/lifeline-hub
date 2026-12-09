@@ -997,7 +997,7 @@ pub async fn aufteilen(
     Ok((StatusCode::CREATED, Json(vec![ausgang, neu])))
 }
 
-/// Body von `POST …/material/{em_id}/handover` (LLH-2537).
+/// Body von `POST …/material/{em_id}/pass-on` (LLH-2537).
 #[derive(Debug, Deserialize)]
 pub struct MaterialHandoverBody {
     /// Wie viel, ab 1; höchstens der Rest.
@@ -1006,7 +1006,7 @@ pub struct MaterialHandoverBody {
     pub einheit_id: i64,
 }
 
-/// POST /api/incidents/{id}/material/{em_id}/handover — Material aus einem Bereitstellungsraum an
+/// POST /api/incidents/{id}/material/{em_id}/pass-on — Material aus einem Bereitstellungsraum an
 /// eine Einheit im selben Raum weitergeben (LLH-2537, Entwurf LLH-2298 „Weitergeben am BR“).
 /// Fachlich Aufteilen mit Ort = Einheit; die ganze Menge wechselt nur den Ort. Ein ETB-Eintrag wie
 /// beim Aufteilen bzw. beim Ortswechsel, Erfasser ist das Konto (am Gerät das Gerät).

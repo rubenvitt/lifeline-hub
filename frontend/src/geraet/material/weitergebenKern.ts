@@ -3,7 +3,7 @@ import type { BrDetail, EinsatzMaterial } from '../../api/types';
 /**
  * Kern der Seite „Weitergeben“ am BR-Tablet (LLH-2537, Entwurf LLH-2298, Board „BR-Tablet: an
  * Einheit weitergeben“): Rest, Schnellwerte, Vorschau „Danach“ und die Ziele im Raum. Die Schranke
- * steht beim Server (`…/material/{id}/handover`); hier geht es nur darum, nichts anzubieten, was er
+ * steht beim Server (`…/material/{id}/pass-on`); hier geht es nur darum, nichts anzubieten, was er
  * ablehnt.
  */
 

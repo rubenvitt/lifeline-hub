@@ -57,7 +57,7 @@ export type GeraetFaehigkeit =
   | 'br-material'
   /**
    * Material des eigenen Raums an eine Einheit im Raum weitergeben (LLH-2537): eigener Eintrag
-   * `…/material/{em_id}/handover` in der Routenliste, Quelle fremd 404, Ziel außerhalb 403.
+   * `…/material/{em_id}/pass-on` in der Routenliste, Quelle fremd 404, Ziel außerhalb 403.
    */
   | 'br-material-weitergeben'
   /**

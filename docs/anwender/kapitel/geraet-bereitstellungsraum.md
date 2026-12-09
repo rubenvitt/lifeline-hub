@@ -2,7 +2,7 @@
 titel: Bereitstellungsraum am Gerät
 gruppen: [geraete]
 reihenfolge: 740
-quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/geraet/abrufHinweis.ts, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/kraefte/MaterialAmOrt.tsx, src/routes/einsatz_material.rs, src/geraet/mod.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, frontend/src/pages/bereitstellungsraum/abrufKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/live/LiveStatusBanner.tsx, frontend/src/offline/OfflineRecoveryDrawer.tsx, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
+quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/geraet/material/MaterialWeitergebenSeite.tsx, src/material/weitergabe.rs, frontend/src/geraet/abrufHinweis.ts, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/kraefte/MaterialAmOrt.tsx, src/routes/einsatz_material.rs, src/geraet/mod.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, frontend/src/pages/bereitstellungsraum/abrufKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/live/LiveStatusBanner.tsx, frontend/src/offline/OfflineRecoveryDrawer.tsx, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick
@@ -161,9 +161,11 @@ Nachforderungen selbst stehen am Tablet nicht. Es sieht nur, wer für den eigene
 Nachforderung. „Eintreffen melden“, Ablehnen, Zurückziehen und „Als Einheit übernehmen“ bleiben der
 Einsatzleitung (Kapitel [Nachforderungen](nachforderung.md)).
 
-Material zeigt das Tablet nur an, und nur das Material des eigenen Raums. Zuordnen, Lösen,
-Ausgeben, Erfassen und den Status ändern bleibt der Führungsstelle (Kapitel
-[Material](material.md)); fehlt am Raum etwas, geht das als Meldung an die Einsatzleitung.
+Das Tablet sieht nur das Material des eigenen Raums. Es gibt es an eine Einheit weiter, die im
+Raum steht (auch abgerufen und noch nicht ausgerückt): „Weitergeben“ an der Zeile, Menge und
+Einheit wählen. Ein Gerät wandert nur ganz, ohne Verbindung bleibt „Weitergeben“ gesperrt. Zuordnen,
+Lösen, Erfassen und alles andere bleibt der Führungsstelle (Kapitel [Material](material.md)); fehlt
+am Raum etwas, geht das als Meldung an die Einsatzleitung.
 
 Abrufen und Verlegen sind Entscheidungen der Einsatzleitung: am Tablet gibt es weder „Abrufen“
 noch „Abruf zurücknehmen“ noch „In anderen BR verlegen …“. Das Tablet zeigt den Abruf und bucht das Ausrücken. Bis dahin zählt die abgerufene

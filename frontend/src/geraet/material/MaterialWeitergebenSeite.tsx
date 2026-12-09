@@ -31,7 +31,7 @@ import {
  * „Weitergeben“ am BR-Tablet (LLH-2537, Entwurf LLH-2298, Board „BR-Tablet: an Einheit
  * weitergeben“): Menge links (±1/±10, Schnellwerte bis „alle“), Ziel rechts aus den Einheiten im
  * eigenen Raum, darunter „Danach“. Fachlich Aufteilen mit Ort = Einheit, die ganze Menge wechselt
- * nur den Ort (`POST …/material/{id}/handover`, Schranke beim Server). Ohne Verbindung gesperrt,
+ * nur den Ort (`POST …/material/{id}/pass-on`, Schranke beim Server). Ohne Verbindung gesperrt,
  * nicht vorgemerkt: ein Ortswechsel von gestern wäre falsch.
  */
 export default function MaterialWeitergebenSeite() {

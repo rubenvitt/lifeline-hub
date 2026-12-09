@@ -1599,7 +1599,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         )
         // LLH-2537: aus einem Bereitstellungsraum an eine Einheit im Raum weitergeben.
         .route(
-            "/api/incidents/{id}/material/{em_id}/handover",
+            "/api/incidents/{id}/material/{em_id}/pass-on",
             post(routes::einsatz_material::weitergeben),
         )
         .route(

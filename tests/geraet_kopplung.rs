@@ -4518,7 +4518,7 @@ async fn br_geraet_gibt_material_an_eine_einheit_im_raum_weiter() {
     assert_eq!(s, StatusCode::CREATED, "{v}");
     let (s, v) = belegen(&app, &admin, einsatz, schule, nebenan, "eintritt").await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
-    let weiter = |em: i64| format!("{material}/{em}/handover");
+    let weiter = |em: i64| format!("{material}/{em}/pass-on");
 
     // Ziel außerhalb des Raums: ohne Raum und im anderen Raum 403, nichts geschrieben.
     for einheit in [draussen, nebenan] {
@@ -4656,7 +4656,7 @@ async fn weitergeben_einer_person_prueft_den_raum_mit_grund() {
     let (s, v) = anfrage_json(
         &app,
         "POST",
-        &format!("{material}/{decken}/handover"),
+        &format!("{material}/{decken}/pass-on"),
         &admin,
         Some(&json!({"quantity": 3, "einheit_id": draussen})),
     )
@@ -4669,7 +4669,7 @@ async fn weitergeben_einer_person_prueft_den_raum_mit_grund() {
     let (s, v) = anfrage_json(
         &app,
         "POST",
-        &format!("{material}/{ohne_ort}/handover"),
+        &format!("{material}/{ohne_ort}/pass-on"),
         &admin,
         Some(&json!({"quantity": 1, "einheit_id": draussen})),
     )
@@ -4678,7 +4678,7 @@ async fn weitergeben_einer_person_prueft_den_raum_mit_grund() {
     let (s, _) = anfrage_json(
         &app,
         "POST",
-        &format!("{material}/{decken}/handover"),
+        &format!("{material}/{decken}/pass-on"),
         &admin,
         Some(&json!({"quantity": 0, "einheit_id": draussen})),
     )

@@ -21,7 +21,7 @@ import { queueLeerenFuerTests } from '../../offline/queue';
 
 /**
  * „Weitergeben“ am BR-Tablet (LLH-2537): Menge und Einheit im Raum wählen, „Danach“ zeigt beide
- * Seiten, „Weitergeben“ schickt die Menge an `…/handover`. Die Schranke (Raum, Ziel) steht beim
+ * Seiten, „Weitergeben“ schickt die Menge an `…/pass-on`. Die Schranke (Raum, Ziel) steht beim
  * Server (`tests/geraet_kopplung.rs`); hier liefert er die Einheiten des Raums fertig.
  */
 
@@ -110,7 +110,7 @@ function bereit(posten: EinsatzMaterial[] = [em({})]) {
     http.get('/api/incidents/7/units', () => HttpResponse.json([])),
     http.get('/api/incidents/7/vehicles', () => HttpResponse.json([])),
     http.get('/api/incidents/7/reports', () => HttpResponse.json([])),
-    http.post('/api/incidents/7/material/21/handover', async ({ request }) => {
+    http.post('/api/incidents/7/material/21/pass-on', async ({ request }) => {
       gesendet.push(await request.json());
       return HttpResponse.json(
         [em({ menge: 150 }), em({ id: 22, menge: 50, br_id: null, einheit_id: 31 })],
