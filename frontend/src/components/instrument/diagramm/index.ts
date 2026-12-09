@@ -4,6 +4,8 @@
  * seinen Inhalt aus den Formen und Zeichen; die Geometrie rechnet ein Kern, Vitest pinnt sie.
  */
 export { default as Diagramm, ablesungsText, type AblesungInhalt, type Feld } from './Diagramm';
+export { default as Legende, type LegendeProps } from './Legende';
+export { ausgeblendetSatz, istAusblendbar, schalteReihe, sichtbareReihen } from './legendeKern';
 export { Saeulen, Spannenbalken, Verlaufspfad } from './Formen';
 export { default as Wasserfall, type WasserfallProps, type WasserfallZeile } from './Wasserfall';
 export {

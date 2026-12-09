@@ -992,6 +992,37 @@ describe('LageDashboardPage — Kennzahlenband', () => {
       expect(screen.queryByText(/Erika/)).toBeNull();
     });
 
+    it('Verlauf: die Legende blendet Anlässe aus, Aussage und Zählung folgen (LLH-2365)', async () => {
+      const vorhin = new Date(Date.now() - 5 * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+      mockEndpunkte({
+        lagekennzahlen: ['sanitaetsdienst'],
+        personen: [
+          person(null, 'betroffen', { anlass: 'verletzung', erfasst_at: vorhin }),
+          person(null, 'betroffen', { anlass: 'internistisch', erfasst_at: vorhin }),
+        ],
+      });
+      render();
+      await kennzahlGeladen('Kontakte');
+      const verlauf = paneel('Verlauf');
+      const verletzung = within(verlauf).getByRole('button', { name: 'Verletzung' });
+      expect(verletzung).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(verletzung);
+      expect(verletzung).toHaveAttribute('aria-pressed', 'false');
+      expect(
+        within(verlauf).getByRole('img', {
+          name: /: 1 Kontakt, Spitze .*; ausgeblendet: Verletzung$/,
+        }),
+      ).toBeInTheDocument();
+      const voll = [...verlauf.querySelectorAll('[data-lfh="verlauf-saeule"]')].filter(
+        (el) => el.getAttribute('data-gesamt') === '1',
+      );
+      expect(voll).toHaveLength(1);
+      fireEvent.click(verletzung);
+      expect(
+        within(verlauf).getByRole('img', { name: /: 2 Kontakte, Spitze/ }),
+      ).toBeInTheDocument();
+    });
+
     it('Umschalten während der Betrachtung: Banner, und Band und Paneel wechseln gemeinsam', async () => {
       const daten: Daten = { lagekennzahlen: [] };
       mockEndpunkte(daten);

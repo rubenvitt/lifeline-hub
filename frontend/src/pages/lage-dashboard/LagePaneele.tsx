@@ -9,6 +9,7 @@
  * `VerteilungsPaneel`, `StromPaneel`. Hier steht nur, was das Lagebild hineinlegt — Wortlaut,
  * Farben aus dem Vertrag, Fuß und Meta.
  */
+import { useMemo, useState } from 'react';
 import { dauer } from '../../anzeige/dauer';
 import type { EtbEintragAnzeige } from '../../api/types';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
@@ -32,7 +33,7 @@ import {
   sichtung,
   warnstufeBalkenFarbe,
 } from '../../theme/statusFarben';
-import { sichtungsfarben } from '../../theme/tokens';
+import { sichtungsfarben, type AnlassVerlaufTon } from '../../theme/tokens';
 import { WARNSTUFE_RANG, type GefahrenZeile, type SichtungsZeile } from './lageVerdichtung';
 import { warnstufeTon, type Quellzustand } from './lagebild';
 import {
@@ -41,6 +42,7 @@ import {
   VERLAUF_TON_WORT,
   ablesung,
   anlassTon,
+  ohneToene,
   verlaufAussage,
   type Verlauf,
 } from './verlauf';
@@ -48,10 +50,12 @@ import {
   Ablesungsband,
   Diagramm,
   Grundlinie,
+  Legende,
   Saeulen,
   Zeitachse,
   bandAn,
   saeulenGeometrie,
+  schalteReihe,
   wertskala,
 } from '../../components/instrument/diagramm';
 import { bannerText, stromQuelle, stromZeit } from './meldungsstrom';
@@ -389,7 +393,7 @@ const VERLAUF_ERSATZ_BREITE = 360;
  */
 export function VerlaufPaneel({
   zustand,
-  verlauf,
+  verlauf: voll,
   onNeuladen,
   onPersonen,
   onAufnehmen,
@@ -402,6 +406,9 @@ export function VerlaufPaneel({
   onAufnehmen: () => void;
 }) {
   const { token, rollen } = useRollen();
+  // Ausgeblendete Töne (LLH-2365): nur lokal; Skala, Säulen, Ablesung und Aussage rechnen den Rest.
+  const [aus, setAus] = useState<ReadonlySet<AnlassVerlaufTon>>(new Set());
+  const verlauf = useMemo(() => ohneToene(voll, aus), [voll, aus]);
   const skala = wertskala([verlauf.spitze?.gesamt ?? 0], VERLAUF_HOEHE - VERLAUF_KOPF, {
     abNull: true,
     mindestOben: VERLAUF_MIN_SKALA,
@@ -417,7 +424,7 @@ export function VerlaufPaneel({
       { ...skala, y: (v) => skala.y(v) + VERLAUF_KOPF },
     );
   const farbe = (t: (typeof VERLAUF_TOENE)[number]) => anlassVerlaufFarbe(t, token);
-  const leer = zustand === 'daten' && verlauf.imFenster === 0 ? 'leer' : zustand;
+  const leer = zustand === 'daten' && voll.imFenster === 0 ? 'leer' : zustand;
   return (
     <DashboardPaneel
       titel="Verlauf"
@@ -447,7 +454,7 @@ export function VerlaufPaneel({
       <div data-lfh="verlauf" style={{ display: 'grid', gap: token.paddingXS }}>
         <Diagramm
           kennung="verlauf-bild"
-          aussage={verlaufAussage(verlauf)}
+          aussage={verlaufAussage(verlauf, aus)}
           hoehe={VERLAUF_HOEHE + VERLAUF_ACHSE}
           ersatzBreite={VERLAUF_ERSATZ_BREITE}
           anzahl={n}
@@ -524,42 +531,14 @@ export function VerlaufPaneel({
             );
           }}
         </Diagramm>
-        <ul
-          aria-label="Legende"
-          data-lfh="verlauf-legende"
-          style={{
-            listStyle: 'none',
-            margin: 0,
-            padding: 0,
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: `${token.paddingXXS}px ${token.paddingSM}px`,
-          }}
-        >
-          {VERLAUF_TOENE.map((t) => (
-            <li
-              key={t}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: token.marginXS,
-                ...schriftStil('textKlein'),
-                color: rollen.gedaempft,
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 2,
-                  background: anlassVerlaufFarbe(t, token),
-                }}
-              />
-              {VERLAUF_TON_WORT[t]}
-            </li>
-          ))}
-        </ul>
+        <Legende
+          kennung="verlauf-legende"
+          folge={VERLAUF_TOENE}
+          wort={(t) => VERLAUF_TON_WORT[t]}
+          farbe={farbe}
+          aus={aus}
+          onSchalte={(t) => setAus(schalteReihe(VERLAUF_TOENE, aus, t))}
+        />
       </div>
     </DashboardPaneel>
   );
