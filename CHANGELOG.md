@@ -1,3 +1,28 @@
+## [1.0.0-alpha.223](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.222...v1.0.0-alpha.223) (2026-12-09)
+
+### Wichtige Änderungen
+
+- **Datenbankmigration:** Der Transportstand von Betroffenen wird um PZC-Felder erweitert (Rückmeldeindikation, Behandlungsdringlichkeit, zugehörige PZC-Liste, Kennzeichen „Dringlichkeit aus Sichtung übernommen“). Die Migration läuft beim ersten Start automatisch.
+- **Strengere Prüfung durch den Server:** Der Server prüft PZC-Angaben gegen die für den Einsatz gültige PZC-Liste. Unbekannte Listen, Indikationen oder Dringlichkeiten werden abgelehnt. Eine Dringlichkeit, die die Liste für die gewählte Indikation nicht vorsieht, wird ebenfalls abgelehnt. Das betrifft auch Aufrufe über die Schnittstelle.
+
+### Betroffene
+
+- **PZC am Transport festlegen:** Im neuen Paneel „Transport festlegen“ wählen Sie die Rückmeldeindikation und die Behandlungsdringlichkeit.
+  - Die Indikation ist durchsuchbar und gruppiert. Bereich und Fassung der Liste stehen darüber.
+  - Die Dringlichkeit wählen Sie über ein Segment. Sie wird aus der Sichtungskategorie SK I–III vorbelegt und mit „aus Sichtung“ markiert. Dringlichkeiten, die die Liste für die Indikation nicht vorsieht, sind gesperrt.
+- **PZC im Patientenkopf und auf dem Druckblatt:** Der Code steht in Festbreitenschrift mit Klartext daneben. Fehlende Angaben sind sichtbar als Lücken dargestellt. Fehlt das Alter, führt „+ Alter“ direkt in die Personendaten.
+- **Betroffenenliste:** Neue Spalte „PZC“. Sie lässt sich in jedem Reiter ausblenden.
+- **Alter:** Das Alter wird nicht gespeichert, sondern bei der Anzeige aus den Personendaten berechnet.
+
+### Datenschutz
+
+- Rückmeldeindikation und Behandlungsdringlichkeit gehören zur Kategorie „Behandlung“ und werden entsprechend geschwärzt. Sie erscheinen weder im Einsatztagebuch noch im Live-Kanal.
+
+### Betrieb und Installation
+
+- **Offline-Betrieb:** Die PZC-Listen werden lokal gespeichert und stehen auch ohne Internetverbindung zur Verfügung. Die PZC-Angaben zu einzelnen Betroffenen werden nicht auf der Platte gespeichert.
+- **Gekoppelte Geräte:** Die PZC-Listen sind jetzt für alle gekoppelten Geräte verfügbar und müssen nicht mehr je Ansicht geladen werden. Die Listen sind für alle gleich und enthalten keine Personendaten.
+
 ## [1.0.0-alpha.222](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.221...v1.0.0-alpha.222) (2026-12-09)
 
 ### Wichtige Änderungen
