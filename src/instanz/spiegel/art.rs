@@ -65,6 +65,7 @@ pub const GESPIEGELT: &[Gespiegelt] = &[
     g("einsatz_einheit_sprechgruppe", K::Kraefte),
     g("einsatz_fahrzeug", K::Kraefte),
     g("einsatz_material", K::Kraefte),
+    g("einsatz_material_bewegung", K::Kraefte),
     g("einsatz_personal", K::Kraefte),
     g("einsatz_abloesung", K::Kraefte),
     g("einsatz_abloesung_abloeser", K::Kraefte),
