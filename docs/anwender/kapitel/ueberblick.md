@@ -47,7 +47,7 @@ sind; erfasst wird in den Modulen selbst.
    Rückmeldung“, „1 Ausfall“ (Personen und Fahrzeuge in einem Status der Kategorie „nicht verfügbar“, etwa
    „Pause“ oder „6 – Nicht einsatzbereit“) und „1 Ausfall Material“ (defekte, verbrauchte,
    aufgebrauchte oder zu desinfizierende Posten). Die Regel steht im Kapitel
-   [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md), „Ausfall“. Der Lagezustand bleibt dabei,
+   [Kräfte und Kräfte-Zeitachse](meldebild.md), „Ausfall“. Der Lagezustand bleibt dabei,
    wie die Führung ihn beurteilt hat; ein „planmäßig“ mit rotem Etikett daneben heißt: die Beurteilung ist zu prüfen.
    Die roten Etiketten einer Zeile wählen: Die Kräfteübersicht öffnet sich mit der Sicht
    „Aufmerksamkeit“, eingegrenzt auf den Abschnitt samt seinen Unterabschnitten; dort lässt sich

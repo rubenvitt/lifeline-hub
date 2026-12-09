@@ -63,12 +63,11 @@ export function alarmZiel(
     case 'ausfall':
     case 'zu_lang':
     case 'ruhe_zu_kurz': {
-      // Eine Einheit: ihr Seitenblick; mehrere: die Sicht „Aufmerksamkeit“ (LLH-2241).
+      // Eine Einheit: ihr Seitenblick; mehrere: die passende Frage der Kräfte-Tafel (LLH-2540).
       const einheit = einzeln(e.bezug);
-      return kraefteuebersichtPfad(
-        einsatzId,
-        einheit != null ? { einheit } : { sicht: 'aufmerksamkeit' },
-      );
+      const frage =
+        e.art === 'rueckmeldung' ? 'rueckmeldung' : e.art === 'ausfall' ? 'ausfall' : 'abloesung';
+      return kraefteuebersichtPfad(einsatzId, einheit != null ? { einheit } : { frage });
     }
     case 'auftrag':
       return auftraegePfad(einsatzId, { nur: 'ueberfaellig' });

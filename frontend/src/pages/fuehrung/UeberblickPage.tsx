@@ -1162,7 +1162,7 @@ export default function UeberblickPage() {
 const GESPERRT = 'Modul nicht freigegeben.';
 
 /** Wohin die Gründe einer Abschnittszeile führen (LLH-2430), als Beschreibung ihres Links. */
-const GRUND_SPRUNG = 'Betroffene Einheiten in der Kräfteübersicht';
+const GRUND_SPRUNG = 'Betroffene Einheiten auf der Kräfte-Tafel';
 
 /** Abrufzustand → Paneelzustand; `leer` gilt nur im Zustand `daten`. */
 function mitLeer(z: Zustand, leer: boolean): DashboardZustand {
@@ -1193,15 +1193,14 @@ function abschnittGliederung(
   // direkt neben dem Lagezustand. Der gepflegte Zustand bleibt stehen (Beurteilung, LFH-608).
   const gruende = abschnittGruende(zeile, jetzt);
   // Ein Hinweis trägt seinen Ausweg (`frontend/AGENTS.md`, „Rückwege und Fehler“; LLH-2430): die
-  // Gründe führen in die Kräfteübersicht, eingegrenzt auf den Abschnitt (samt Unterabschnitten,
-  // wie hier gezählt) und die Sicht „Aufmerksamkeit“, deren Zeilen die Handlung tragen. „Ohne
-  // Abschnitt“ ist kein Filterwert: dort die Sicht ohne Abschnitt, wie die Alarmzeile bei
-  // mehreren Einheiten (`lage/alarmZiel.ts`).
+  // Gründe führen auf die Kräfte-Tafel, gerollt zur Spalte des Abschnitts, mit den Fragen nach
+  // Hinweisen gewählt (LLH-2540); deren Karten tragen die Handlung. „Ohne Abschnitt“ ist keine
+  // Spalte: dort nur die Fragen, wie die Alarmzeile bei mehreren Einheiten (`lage/alarmZiel.ts`).
   const grundZiel = istSprungGesperrt('kraefteuebersicht', freigaben)
     ? undefined
     : kraefteuebersichtPfad(einsatzId, {
         abschnitt: zeile.abschnittId ?? undefined,
-        sicht: 'aufmerksamkeit',
+        hinweise: true,
       });
   const grundEtiketten = gruende.map((g) => (
     <Status groesse="klein" key={g.art} ton="alarm" wort={grundWort(g)} />

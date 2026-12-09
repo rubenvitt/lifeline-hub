@@ -89,6 +89,8 @@ export const FACHAUFGABE_OPTIONS: { value: FachaufgabeId; label: string }[] = [
   { value: 'fuehrung', label: 'Führung' },
   { value: 'bergung', label: 'Bergung' },
   { value: 'wasserrettung', label: 'Wasserrettung' },
+  // Rettungshundeteams (LLH-2300): Zeichen „Orten, biologisch“ (BABZ 4.4.2).
+  { value: 'rettungshunde', label: 'Rettungshunde' },
 ];
 
 /** Auswahl der Organisation eines taktischen Zeichens (Inspector, Einheiten-Vorlage). */

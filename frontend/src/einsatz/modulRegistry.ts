@@ -301,19 +301,20 @@ export const modulRegistry: ModulEintrag[] = [
     beschreibung: 'Lagepläne, Formulare, Fotos',
     zaehlerQuelle: 'dokumente',
   },
-  // Kräfte & Mittel — die Kräfteübersicht steht vorn als Verdichtung der Kategorie. Bis y3zh5ymv
-  // (D7) hieß sie „Meldebild“, der frühere Name bleibt Synonym. Route und Schlüssel
-  // `kraefteuebersicht` bleiben, damit Deeplinks und gespeicherte Standard-Module nicht brechen.
+  // Kräfte & Mittel — die Seite „Kräfte“ steht vorn als Verdichtung der Kategorie. Bis LLH-2540
+  // hieß sie „Kräfteübersicht“, bis y3zh5ymv (D7) „Meldebild“; beide Namen bleiben Synonyme. Route
+  // und Schlüssel `kraefteuebersicht` bleiben, damit Deeplinks und gespeicherte Standard-Module
+  // nicht brechen.
   {
     key: 'kraefteuebersicht',
     kategorie: 'kraefte',
-    label: 'Kräfteübersicht',
+    label: 'Kräfte',
     icon: IconListeDetails,
     route: 'kraefteuebersicht',
     hilfeKapitel: 'meldebild',
     status: 'fertig',
-    beschreibung: 'Status, Stärke, Gliederung',
-    schlagworte: ['Meldebild', 'Stärke', 'Kräfte'],
+    beschreibung: 'Tafel nach Abschnitten, Stärke, Fragen',
+    schlagworte: ['Kräfteübersicht', 'Meldebild', 'Stärke'],
   },
   {
     key: 'einheiten',

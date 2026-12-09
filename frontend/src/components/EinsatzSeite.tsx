@@ -100,7 +100,8 @@ export function titelblockStil(token: {
     minHeight: zeile,
     columnGap: token.marginXS * 3,
     rowGap: 2,
-    minWidth: 0,
+    // Keine Mindestbreite im Stil: ein Inline-`minWidth` überstimmte die Regel ab `md` in
+    // `EinsatzSeite.css` (20rem), und der Titel brach bei vielen Aktionen Buchstabe für Buchstabe.
     ['--lfh-titelzeile' as string]: `${zeile}px`,
   };
 }

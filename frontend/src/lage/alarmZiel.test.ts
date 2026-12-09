@@ -12,9 +12,9 @@ describe('alarmZiel: Kräfte (LLH-2241)', () => {
     );
   });
 
-  it('mehrere Einheiten: die Sicht „Aufmerksamkeit“', () => {
+  it('mehrere Einheiten: die passende Frage der Kräfte-Tafel (LLH-2540)', () => {
     expect(alarmZiel({ art: 'rueckmeldung', bezug: [7, 8] }, 5, FREI)).toBe(
-      '/einsaetze/5/kraefteuebersicht?sicht=aufmerksamkeit',
+      '/einsaetze/5/kraefteuebersicht?frage=rueckmeldung',
     );
   });
 });
@@ -26,14 +26,14 @@ describe('alarmZiel: jeder Eintrag führt auf seine Betroffenen (LLH-2428)', () 
     bestaetigung: '/einsaetze/5/meldungen?nur=bestaetigung',
     vermisst: '/einsaetze/5/personen?filter=vermisst',
     kritisch: '/einsaetze/5/einsatzabschnitte?nur=kritisch',
-    rueckmeldung: '/einsaetze/5/kraefteuebersicht?sicht=aufmerksamkeit',
-    ausfall: '/einsaetze/5/kraefteuebersicht?sicht=aufmerksamkeit',
+    rueckmeldung: '/einsaetze/5/kraefteuebersicht?frage=rueckmeldung',
+    ausfall: '/einsaetze/5/kraefteuebersicht?frage=ausfall',
     auftrag: '/einsaetze/5/auftraege?nur=ueberfaellig',
     dringend: '/einsaetze/5/meldungen?nur=dringend',
     erinnerung: '/einsaetze/5/erinnerungen?nur=faellig',
     nachforderung: '/einsaetze/5/nachforderungen?nur=ueberfaellig',
-    zu_lang: '/einsaetze/5/kraefteuebersicht?sicht=aufmerksamkeit',
-    ruhe_zu_kurz: '/einsaetze/5/kraefteuebersicht?sicht=aufmerksamkeit',
+    zu_lang: '/einsaetze/5/kraefteuebersicht?frage=abloesung',
+    ruhe_zu_kurz: '/einsaetze/5/kraefteuebersicht?frage=abloesung',
   };
 
   it.each(ALARM_FOLGE)('%s ohne einzelnen Bezug', (art) => {

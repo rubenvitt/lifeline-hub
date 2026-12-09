@@ -121,20 +121,29 @@ export interface SperrSzenario {
 
 const main = (page: Page) => page.getByRole('main');
 
-/** Sichten und Suchfeld der Kräfteübersicht, dazu „In Lagebericht übernehmen“ (schreibend). */
+/**
+ * Ansicht und Fragezeile der Seite Kräfte (LLH-2540), dazu „In Lagebericht übernehmen“
+ * (schreibend). Eine Frage ohne lesbare Quelle steht gesperrt; mindestens „Erwartet“ bleibt.
+ */
 function meldebildZiele(berichtGesperrt: boolean) {
   return (page: Page, rolle: SperrRolle): SperrZiel[] => {
-    const werkzeuge = page.locator('[data-lfh="meldebild-werkzeuge"]');
+    const ansicht = page.locator('[data-lfh="seitenkopf-aktionen"] [data-lfh="segmentleiste"]');
+    const fragen = page.locator('[data-lfh="fragezeile"] [data-lfh="frage"]');
     const ziele: SperrZiel[] = [
       {
-        name: 'Umschalter-Segment',
-        ziel: werkzeuge.locator('[data-lfh="segmentleiste"] button'),
+        name: 'Ansichts-Segment',
+        ziel: ansicht.locator('button'),
+        // Roving Tabindex der Radiogruppe: nur das gewählte Segment ist Tabulatorstopp.
+        fokus: ansicht.locator('button[aria-checked="true"]'),
         mindestens: 3,
+        fokusMindestens: 1,
       },
       {
-        name: 'Suchfeld',
-        ziel: werkzeuge.locator('.ant-input-affix-wrapper'),
-        fokus: werkzeuge.getByPlaceholder('Suche...'),
+        name: 'Frage der Fragezeile',
+        ziel: fragen,
+        fokus: page.locator('[data-lfh="fragezeile"] [data-lfh="frage"]:not([disabled])'),
+        mindestens: 6,
+        fokusMindestens: 1,
       },
     ];
     if (rolle === 'fuehrungspersonal') {
@@ -157,12 +166,12 @@ function meldebildZiele(berichtGesperrt: boolean) {
 function verdichtungsLink(page: Page): SperrZiel {
   const link = page
     .locator('[data-lfh="seitenkopf"] [data-lfh="verdichtung-meta"]')
-    .getByRole('link', { name: 'Kräfteübersicht', exact: true });
-  return { name: 'Verdichtungszeile „Kräfteübersicht“', ziel: link, fokus: link };
+    .getByRole('link', { name: 'Kräfte', exact: true });
+  return { name: 'Verdichtungszeile „Kräfte“', ziel: link, fokus: link };
 }
 
 const meldebild = (grund: (page: Page) => Locator, berichtGesperrt: boolean): SperrSeite => ({
-  name: 'Kräfteübersicht',
+  name: 'Kräfte',
   pfad: (s) => `/einsaetze/${s.einsatzId}/kraefteuebersicht`,
   grund,
   ziele: meldebildZiele(berichtGesperrt),
@@ -199,8 +208,10 @@ export const SPERR_SZENARIEN: SperrSzenario[] = [
     seiten: [
       meldebild(
         (page) =>
-          // Die Kennzahl „Einheiten“ steht auf „—“ und nennt den Grund (LLH-2241 D2).
-          page.locator('[data-lfh="kennzahl-notiz"]', { hasText: 'Modul Einheiten gesperrt' }),
+          // Die Frage „Wer ist da“ steht auf „—“ und nennt den Grund (LLH-2540).
+          page.locator('[data-lfh="frage"][data-frage="da"]', {
+            hasText: 'Einheiten nicht freigegeben',
+          }),
         true,
       ),
       {
@@ -291,10 +302,10 @@ export const SPERR_SZENARIEN: SperrSzenario[] = [
     module: ['auftraege'],
     seiten: [
       meldebild(
-        // Je Einheit unter „Lage“ statt des Auftrags (LLH-2241).
+        // Je Karte in der Lagezeile statt des Auftrags (LLH-2540).
         (page) =>
           page
-            .locator('[data-lfh="kraefte-liste"]')
+            .locator('[data-lfh="kraefte-tafel"]')
             .getByText('Modul Aufträge gesperrt', { exact: true })
             .first(),
         false,

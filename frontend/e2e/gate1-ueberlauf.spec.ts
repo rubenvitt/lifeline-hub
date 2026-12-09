@@ -785,7 +785,7 @@ function gate1RoutenVerwaltung(einsatzId: string): Gate1Route[] {
 }
 
 /**
- * Durchgang „Kräfte und Fernmeldewesen“: Personal, Kräfteübersicht, Lagebesprechung, Funk- und
+ * Durchgang „Kräfte und Fernmeldewesen“: Personal, Kräfte, Lagebesprechung, Funk- und
  * Kommunikationsplan, Fernmeldeskizze.
  */
 function gate1RoutenKraefte(einsatzId: string): Gate1Route[] {
@@ -796,11 +796,11 @@ function gate1RoutenKraefte(einsatzId: string): Gate1Route[] {
     },
     {
       // Datenanker statt Kennzahlenkopf (der steht auch über leerer Tabelle): die
-      // Sammelzeile „Ohne Einheit" gibt es nur, wenn eine Kraft disponiert ist. In der Liste: das
-      // Meldeblatt trägt sie auch, steht aber nur auf Papier (LLH-2241).
+      // „Nicht eingeteilt“ gibt es nur, wenn eine Kraft disponiert ist. Auf der Tafel: das
+      // Meldeblatt trägt sie auch, steht aber nur auf Papier (LLH-2241, LLH-2540).
       pfad: `/einsaetze/${einsatzId}/kraefteuebersicht`,
       anker: (p: Page) =>
-        p.locator('[data-lfh="kraefte-liste"]').getByText('Ohne Einheit', { exact: true }),
+        p.locator('[data-lfh="kraefte-tafel"]').getByText('Nicht eingeteilt', { exact: true }),
     },
     {
       // Lagebesprechung (LLH-1111) mit Termin, Vorbereitung (LFH-550) und Verlauf. Anker ist die

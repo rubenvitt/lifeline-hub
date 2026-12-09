@@ -62,14 +62,14 @@ async function imDruck(page: Page, zeichen: Locator) {
 
 const SEITEN = [
   {
-    name: 'Kräfteübersicht',
+    name: 'Kräfte',
     pfad: (id: string) => `/einsaetze/${id}/kraefteuebersicht`,
     zeichen: (page: Page) =>
-      page.locator('[data-lfh="kraefte-liste"] [data-lfh="einheit-zeichen"] svg'),
-    // Auf Papier steht das Meldeblatt (LLH-2241), am Schirm die Liste.
+      page.locator('[data-lfh="kraefte-tafel"] [data-lfh="einheit-zeichen"] svg'),
+    // Auf Papier steht das Meldeblatt (LLH-2241), am Schirm die Tafel (LLH-2540).
     druck: (page: Page) =>
       page.locator('[data-lfh="meldeblatt-druck"] [data-lfh="einheit-zeichen"] svg'),
-    // Beide Einheiten; der Abschnitt trägt in der Kräfteübersicht kein Zeichen.
+    // Beide Einheiten; der Abschnitt trägt auf der Tafel kein Zeichen.
     anzahl: 2,
   },
   {

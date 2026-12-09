@@ -2,7 +2,7 @@
 titel: Material
 gruppen: [fuehrung]
 reihenfolge: 240
-quellen: [frontend/src/pages/MaterialPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialOrtAngabe.tsx, frontend/src/kraefte/materialOrtWahl.ts, frontend/src/kraefte/useMaterialOrt.ts, frontend/src/kraefte/MaterialAusgabeModal.tsx, frontend/src/kraefte/MaterialMengeModal.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/MaterialVerdichtung.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, frontend/src/kraefte/MaterialAngabenModal.tsx, frontend/src/kraefte/MaterialAufteilenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ruecknahmeSatz.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/instrument/Segmentleiste.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/MaterialAdhocDialog.tsx, frontend/src/components/StatusWahl.tsx, frontend/src/theme/statusFarben.ts, frontend/src/stammdaten/demoAuswahl.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_material.rs, src/material/mod.rs, src/material/disposition_repo.rs, src/material/bewegung.rs, src/material/ort.rs, src/fahrzeug/disposition_repo.rs, frontend/src/kraefte/materialPosten.ts, frontend/src/stammdaten/MaterialFormModal.tsx, migrations/0019_einsatz_material.sql, migrations/0197_material_modell.sql, migrations/0198_material_nachforderung.sql, migrations/0446_material_bewegung.sql, frontend/src/api/nachforderungen.ts, frontend/src/components/aktionsSpalte.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/kraefte/meldebild/KraefteKennzahlen.tsx]
+quellen: [frontend/src/pages/MaterialPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialOrtAngabe.tsx, frontend/src/kraefte/materialOrtWahl.ts, frontend/src/kraefte/useMaterialOrt.ts, frontend/src/kraefte/MaterialAusgabeModal.tsx, frontend/src/kraefte/MaterialMengeModal.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/MaterialVerdichtung.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, frontend/src/kraefte/MaterialAngabenModal.tsx, frontend/src/kraefte/MaterialAufteilenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ruecknahmeSatz.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/instrument/Segmentleiste.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/MaterialAdhocDialog.tsx, frontend/src/components/StatusWahl.tsx, frontend/src/theme/statusFarben.ts, frontend/src/stammdaten/demoAuswahl.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_material.rs, src/material/mod.rs, src/material/disposition_repo.rs, src/material/bewegung.rs, src/material/ort.rs, src/fahrzeug/disposition_repo.rs, frontend/src/kraefte/materialPosten.ts, frontend/src/stammdaten/MaterialFormModal.tsx, migrations/0019_einsatz_material.sql, migrations/0197_material_modell.sql, migrations/0198_material_nachforderung.sql, migrations/0446_material_bewegung.sql, frontend/src/api/nachforderungen.ts, frontend/src/components/aktionsSpalte.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/kraefte/tafel/Fragezeile.tsx]
 ---
 
 ## Überblick
@@ -161,7 +161,7 @@ Für Einsatzverwaltung und Führungspersonal:
 
 Den Status eines Postens an einer Einheit oder in der Beladung ihrer Fahrzeuge setzt auch der
 Seitenblick der Kräfteübersicht; dort steht am Hinweis „Desinfektion nötig“ der Knopf
-„Desinfektion erfassen“ (Kapitel [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)).
+„Desinfektion erfassen“ (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 
 ### Angaben eines Ad-hoc-Postens korrigieren
 
@@ -311,7 +311,7 @@ gesetzt ist. „Ausfall“ fasst defekt, verbraucht, Desinfektion nötig und auf
 teilweise ausgegebenes Verbrauchsgut zählt nach seinem Status. Nur die Ausfall-Zahl ist
 farbig, und nur, wenn sie über null liegt. In der Kräfteübersicht nennt die Zeile einer Einheit den Ausfall
 ihres Materials nach derselben Regel; Material zählt dort in keine Kennzahl, „Kräfte“ ist die Stärke
-(Personal), „Fahrzeuge“ eine eigene Zahl (Kapitel [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)).
+(Personal), „Fahrzeuge“ eine eigene Zahl (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 
 ### Mehrere Posten derselben Art
 

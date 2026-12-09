@@ -162,7 +162,7 @@ describe('App-Routing', () => {
       http.get('/api/incidents/7', () => HttpResponse.json(einsatz)),
     );
     renderApp('/einsaetze/7/kraefteuebersicht');
-    expect(await screen.findByRole('heading', { name: /Kräfteübersicht/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Kräfte', level: 1 })).toBeInTheDocument();
   });
 
   it('leitet ohne Anmeldung zu /login um', async () => {

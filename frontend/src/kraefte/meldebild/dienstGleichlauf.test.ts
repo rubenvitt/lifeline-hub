@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { Einsatzperiode, SchichtplanGrenzwerte } from '../../api/types';
 import { buildDienstQuelle } from '../../lage/alarmZeile';
 import { buildEinstufungen } from '../zeitachse';
-import { sichtTreffer, sichtZahlen } from './einheitenliste';
-import { alleHinweise, type Hinweis } from './hinweise';
+import { werteFragen } from '../tafel/fragen';
+import { hinweiseDerEinheit, type Hinweis } from './hinweise';
 import { testZeile } from './testZeile';
 
 /**
  * Gleichlauf (LLH-2501, ADR-0161): am selben Stand nennt die Alarmzeile unter „zu lang“ und „Ruhe
- * zu kurz“ genau die Einheiten, die die Sicht „Aufmerksamkeit“ zeigt.
+ * zu kurz“ genau die Einheiten, die die Frage „Ablösung fällig“ der Kräfte-Tafel trifft (LLH-2540,
+ * früher die Sicht „Aufmerksamkeit“).
  */
 const VORGABE: SchichtplanGrenzwerte = {
   max_dienst_minuten: 720,
@@ -26,7 +27,7 @@ const zu = (beginn: string, ende: string): Einsatzperiode => ({
 });
 const JETZT = Date.parse('2026-12-06T18:30:00Z');
 
-describe('Alarmzeile und Sicht „Aufmerksamkeit“ laufen gleich (LLH-2501)', () => {
+describe('Alarmzeile und Frage „Ablösung fällig“ laufen gleich (LLH-2501, LLH-2540)', () => {
   it('genau die Einheiten mit „zu lang“ oder „Ruhe zu kurz“, aufgelöste nirgends', () => {
     const einheiten = [
       { id: 1, name: 'Zu lang', sortier: 1 },
@@ -49,14 +50,24 @@ describe('Alarmzeile und Sicht „Aufmerksamkeit“ laufen gleich (LLH-2501)', (
     const raster = [1, 2, 3].map((id) =>
       testZeile({ key: `eh-${id}`, art: 'einheit', einheitId: id, children: [] }),
     );
-    const hinweise = new Map<number, Hinweis[]>();
-    for (const h of alleHinweise(raster, new Map(), einstufungen)) {
-      hinweise.set(h.einheitId, [...(hinweise.get(h.einheitId) ?? []), h]);
+    const hinweise = new Map<string, readonly Hinweis[]>();
+    for (const z of raster) {
+      const h = hinweiseDerEinheit(z, undefined, einstufungen.get(z.einheitId!));
+      if (h.length > 0) hinweise.set(z.key, h);
     }
-    const q = { hinweise, ohneAuftrag: null };
+    const fragen = werteFragen({
+      raster,
+      einheitenZustand: 'daten',
+      personal: { zustand: 'daten', liste: [] },
+      rueckmeldung: { zustand: 'daten', jeZeile: new Map() },
+      hinweise,
+      dienstZustand: 'daten',
+      erwartet: { zustand: 'daten', zeilen: [] },
+      zeit: (utc) => utc,
+    });
 
     expect(alarmIds).toEqual(new Set([1, 2]));
-    expect(sichtTreffer(raster, 'aufmerksamkeit', q)).toEqual(alarmIds);
-    expect(sichtZahlen(raster, q).aufmerksamkeit).toBe(alarmIds.size);
+    expect(new Set(fragen.abloesung.einheitIds)).toEqual(alarmIds);
+    expect(fragen.abloesung.zahl).toBe(alarmIds.size);
   });
 });

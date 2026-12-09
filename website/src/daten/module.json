@@ -36,8 +36,8 @@
     "name": "Kräfte & Mittel",
     "module": [
       {
-        "name": "Kräfteübersicht",
-        "beschreibung": "Status, Stärke, Gliederung"
+        "name": "Kräfte",
+        "beschreibung": "Tafel nach Abschnitten, Stärke, Fragen"
       },
       {
         "name": "Einheiten",

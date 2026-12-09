@@ -7,22 +7,21 @@ import {
   KEINE_BERECHTIGUNG,
   modulName,
 } from '../einsatz/modulRegistry';
-import { Breadcrumb, Button, Input, theme } from 'antd';
-import dayjs from 'dayjs';
+import { Breadcrumb, Button, theme } from 'antd';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
-import { Select } from '../components/Select';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  einheitDetailPfad,
   einheitenPfad,
   fahrzeugePfad,
-  kraefteuebersichtPfad,
   lageberichtDetailPfad,
-  nachforderungenPfad,
+  personalPfad,
 } from '../routing/deeplinks';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { useAdressWert } from '../routing/useAdressWert';
+import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import Kraefteverlauf from '../kraefte/verlauf/Kraefteverlauf';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
@@ -43,17 +42,14 @@ import { listeOffeneAuftraege } from '../api/auftraege';
 import { listeAbloesungen } from '../api/abloesungen';
 import { holeRueckmeldungen } from '../api/meldungen';
 import { listeNachforderungen } from '../api/nachforderungen';
-import { zulaufBand } from '../kraefte/zulauf';
 import { rueckmeldungJeEinheit, seitEintreffenJeEinheit } from '../meldungen/rueckmeldung';
 import {
   abrufZustand,
   angehaltenOhneStand,
   schlechtesterZustand,
   zustandNachFreigabe,
-  type AbrufZustand,
 } from '../api/abrufZustand';
 import { ladeZeitachseGrenzwerte, listeEinheitenPerioden } from '../api/kraefteZeitachse';
-import { useMeldebildFilter } from '../kraefte/useMeldebildFilter';
 import { useEinheitStatusQuittung } from '../kraefte/useStatusQuittung';
 import { useFahrzeugStatusWechsel } from '../kraefte/useFahrzeugStatusWechsel';
 import { useMaterialStatusWechsel } from '../kraefte/useMaterialStatusWechsel';
@@ -69,14 +65,12 @@ import { listeFahrzeugStatus } from '../api/fahrzeugStatus';
 import { staerkeText } from '../anzeige/staerke';
 import {
   baueKraeftebild,
-  filtereKraefte,
   rendereMeldebildMarkdown,
   verdichte,
   type Rohdaten,
 } from '../kraefte/kraeftebild';
 import {
   baueMeldebildRaster,
-  einheitenTreffer,
   einheitZeilen,
   rueckmeldungDerZeile,
   type RasterZeile,
@@ -88,16 +82,13 @@ import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import StatusWahl from '../components/StatusWahl';
 import { kategorieDarstellung } from '../theme/statusFarben';
-import Datensicht, { HERVORGEHOBEN, spaltenFuer } from '../components/Datensicht';
-import { useSpaltenSchalterZustand } from '../components/SpaltenSchalter';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
-import { SeitenFehler } from '../components/SeitenZustand';
+import { SeitenFehler, SeitenLeer, SeitenSkeleton } from '../components/SeitenZustand';
 import EinsatzSeite, { type Nebenweg } from '../components/EinsatzSeite';
 import Druckkopf from '../components/druck/Druckkopf';
 import { useDruckNebenwege } from '../components/druck/useDruckNebenwege';
 import { useDruckModus } from '../components/druck/useDruckModus';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
-import ErwartetBlock from '../kraefte/ErwartetBlock';
 import {
   toEntlassene,
   toEntlasseneFahrzeuge,
@@ -107,21 +98,10 @@ import { gemeinsamerDatenstand } from '../components/Datenstand';
 import { Knopfreihe, Segmentleiste } from '../components/instrument';
 import { PANEEL_FEHLER_TITEL } from '../components/instrument/PaneelZustand';
 import './kraefteuebersichtPrint.css';
-import {
-  MODUL_EINHEITEN_GESPERRT,
-  MODUL_FAHRZEUGE_GESPERRT,
-  MODUL_PERSONAL_GESPERRT,
-  modulSperre,
-} from '../components/nurAnsicht';
+import { MODUL_EINHEITEN_GESPERRT, modulSperre } from '../components/nurAnsicht';
 import { funktionText } from '../kraefte/einsatzfunktionKern';
 import { zeitKurz, zeitpunkt } from '../anzeige/zeitDarstellung';
-import { Marke } from '../components/instrument/Marke';
-import KraefteKennzahlen, { type KennzahlWert } from '../kraefte/meldebild/KraefteKennzahlen';
-import AufmerksamkeitPaneel from '../kraefte/meldebild/AufmerksamkeitPaneel';
-import { abschnittDerEinheit, eigeneAbschnitte } from '../kraefte/kraeftebaumKern';
-import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
-import AbschnittSicht from '../kraefte/meldebild/AbschnittSicht';
-import { abschnittSpalten } from '../kraefte/meldebild/abschnittSpalten';
+import { abschnittDerEinheit } from '../kraefte/kraeftebaumKern';
 import EinheitSeitenblick, {
   type DesinfektionErfassen,
   type RueckmeldungErfassen,
@@ -130,54 +110,34 @@ import RueckmeldungDialog, {
   type RueckmeldungEinheit,
 } from '../kraefte/meldebild/RueckmeldungDialog';
 import MeldeblattDruck, { type StatusKontext } from '../kraefte/meldebild/MeldeblattDruck';
-import {
-  EinheitZelle,
-  FahrzeugChips,
-  KraefteZelle,
-  LageZelle,
-  RueckmeldungKurz,
-  type EinheitenSpaltenKontext,
-} from '../kraefte/meldebild/einheitenSpalten';
-import {
-  gesuchteListenZeilen,
-  SICHTEN,
-  type ListenZeile,
-  sichtTreffer,
-  sichtZahlen,
-  type MeldebildSicht,
-  type SichtQuellen,
-} from '../kraefte/meldebild/einheitenliste';
 import { abloesungZiel, type AbloesungPlanen } from '../kraefte/meldebild/abloesungAusweg';
-import { alleHinweise, hinweiseDerEinheit, type Hinweis } from '../kraefte/meldebild/hinweise';
-import {
-  aktiveFilterChips,
-  LEERER_FILTER,
-  type MeldebildFilter,
-} from '../kraefte/meldebild/filter';
+import { hinweiseDerEinheit, type Hinweis } from '../kraefte/meldebild/hinweise';
 import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
+import { erwarteteNachforderungen } from '../kraefte/erwartet';
+import EintreffenModal from '../nachforderungen/EintreffenModal';
+import Fragezeile from '../kraefte/tafel/Fragezeile';
+import { aktiveTreffer, werteFragen, type FrageSchluessel } from '../kraefte/tafel/fragen';
+import { useFrageAdresse } from '../kraefte/tafel/useFrageAdresse';
+import { baueTafel, ohneBelegt } from '../kraefte/tafel/tafelKern';
+import KraefteTafel, { type TafelKontext } from '../kraefte/tafel/KraefteTafel';
+import type { MenueEintrag } from '../components/MenueAusloeser';
+import PersonalDisponierenModal from '../kraefte/PersonalDisponierenModal';
 
 /**
- * Kräfteübersicht (Meldebild; LLH-2241, Spec
- * `docs/superpowers/specs/2026-11-30-c51heg4u-kraefteuebersicht-verstaendlich-design.md`).
+ * Seite „Kräfte“ (LLH-2540, Entwurf LLH-2294,
+ * `docs/superpowers/specs/2026-12-08-zdjft09h-kraefte-einheiten-personal-design.md`). Route und
+ * Schlüssel `kraefteuebersicht` bleiben, damit Deeplinks und gespeicherte Standardmodule halten.
  *
- * Aufbau (D1): Seitenkopf → Kennzahlen (Einheiten, Kräfte, Fahrzeuge, Zulauf) → „Braucht
- * Aufmerksamkeit“ → Werkzeugzeile (Sicht, Suche, Abschnitt, Träger) → Einheitenliste → Entlassen.
- * Die Einheit ist die Zeile; Fahrzeuge, Personen und Material stehen im Seitenblick.
+ * Aufbau: Kopf (Stärke, Einheiten und Fahrzeuge, Ansicht Tafel · Personen · Verlauf, „Einheit
+ * bilden“, Nebenwege) → Fragezeile (sechs Fragen, eine Wahl hebt Treffer hervor) → Tafel (Spalte je
+ * Einsatzabschnitt, Karte je Einheit) → Entlassen. Ein Klick auf eine Karte öffnet den Seitenblick
+ * der Einheit; ihn ersetzt der Arbeitsplatz (LLH-2542). Die Tafel ist zunächst nur lesend,
+ * Umgliedern folgt mit LLH-2541. Liste, Sichten, Suche und Filter der Kräfteübersicht (LLH-2241)
+ * entfallen: die Tafel zeigt immer alles, die Fragezeile dämpft statt zu filtern.
  *
- * Drei Raster aus denselben Rohlisten:
- * - `rasterVoll` (ungefiltert): Seitenblick und seine Hinweise, Rückmeldung je Einheit. Der
- *   Seitenblick zeigt die ganze Einheit, auch wenn Suche oder Sicht nur einen Teil treffen.
- * - `rasterBasis` (nur Abschnitt und Träger): Kennzahlen, „Braucht Aufmerksamkeit“, die Zahlen
- *   der Sichten und die Hinweise der Liste — sie sagen, was es im gewählten Ausschnitt gibt, nicht
- *   was gerade gezeigt wird.
- * - `raster` (dazu Sicht und Suche): Meldeblatt und Lagebericht. Die Liste nimmt ihre Zeilen aus
- *   `rasterSicht` (ohne Suche) und die Auswahl der Suche aus `raster` (`gesuchteListenZeilen`).
- *
- * Der Druck bleibt das bisherige Meldeblatt (D9, `MeldeblattDruck`), nur auf Papier sichtbar.
+ * Ein Raster aus den ungefilterten Rohlisten trägt Tafel, Seitenblick, Druck und Lagebericht.
+ * Der Druck bleibt das bisherige Meldeblatt (`MeldeblattDruck`), nur auf Papier sichtbar.
  */
-
-/** Gesetzte Filter als Zustand der Adresse; Typ und Marken in `kraefte/meldebild/filter.ts`. */
-export type { MeldebildFilter };
 
 /**
  * Der Umfang für den Druckkopf — Einheitenzahl und Stärke in BOS-Schreibweise (`F/UF/M//Σ`).
@@ -208,30 +168,15 @@ export function meldebildMeta(args: {
   );
 }
 
-/** Wortlaut der Sichten in der Segmentleiste (D4). */
-export const SICHT_WORT: Record<MeldebildSicht, string> = {
-  alle: 'Alle',
-  aufmerksamkeit: 'Aufmerksamkeit',
-  'ohne-auftrag': 'Ohne Auftrag',
-  frei: 'Frei',
-};
-
 /**
- * Darstellung: Liste (D5) oder Spalten je Abschnitt (D8), je Gerät gemerkt; dazu der
- * Kräfteverlauf (LLH-2297) als eigene Ansicht der Adresse (`?ansicht=verlauf`), damit er als
- * eigenständiger Baustein mit umziehen kann (LLH-2294).
+ * Ansicht der Seite in der Adresse (`?ansicht=`): die Tafel steht ohne Parameter. „Personen“ ist
+ * bis zur eigenen Ansicht (LLH-2543) der Weg zur Seite Personal.
  */
-type Darstellung = 'liste' | 'abschnitte' | 'verlauf';
-type Einheitendarstellung = Exclude<Darstellung, 'verlauf'>;
-const DARSTELLUNG_SCHLUESSEL = 'lfh:kraefte:darstellung';
-function gemerkteDarstellung(): Einheitendarstellung {
-  return sicherLesen(DARSTELLUNG_SCHLUESSEL) === 'abschnitte' ? 'abschnitte' : 'liste';
-}
-/** Ansicht der Seite in der Adresse; „einheiten“ steht nicht darin. */
-type KraefteAnsicht = 'einheiten' | 'verlauf';
-const ANSICHT_ERLAUBT: Record<KraefteAnsicht, true> = { einheiten: true, verlauf: true };
+type KraefteAnsicht = 'tafel' | 'verlauf';
+type AnsichtWahl = KraefteAnsicht | 'personen';
+const ANSICHT_ERLAUBT: Record<KraefteAnsicht, true> = { tafel: true, verlauf: true };
 
-/** Hinweise je Einheitenschlüssel über ein Raster; Einheiten ohne Hinweis fehlen. */
+/** Hinweise je Einheitenschlüssel über das Raster; Einheiten ohne Hinweis fehlen. */
 function hinweiseJeEinheit(
   raster: readonly RasterZeile[],
   rueckmeldung: ReadonlyMap<string, RueckmeldungAnzeige>,
@@ -246,77 +191,8 @@ function hinweiseJeEinheit(
   return m;
 }
 
-/** Warum eine Quelle nicht lesbar ist; `null`, solange sie es ist. */
-function schalterGrund(zustand: AbrufZustand, quelle: string): string | null {
-  return zustand === 'daten'
-    ? null
-    : zustand === 'gesperrt'
-      ? `${quelle} nicht freigegeben`
-      : zustand === 'laden'
-        ? `${quelle} laden …`
-        : `${quelle} nicht abrufbar`;
-}
-
-/**
- * Das erste Mittel einer Einheit, dessen Name die Suche trifft — der Seitenblick hebt es hervor
- * (D4). Eigene Mittel vor denen der Untereinheiten, in Baumfolge.
- */
-export function suchTreffer(z: RasterZeile | undefined, suche: string): string | null {
-  const s = suche.trim().toLocaleLowerCase('de');
-  if (!z || !s) return null;
-  const mittel = (zeilen: readonly RasterZeile[]): RasterZeile[] =>
-    zeilen.flatMap((k) => (k.art === 'einheit' ? [] : [k, ...mittel(k.children ?? [])]));
-  return (
-    mittel(z.children ?? []).find(
-      (k) =>
-        (k.art === 'fahrzeug' || k.art === 'person' || k.art === 'material') &&
-        k.bezeichnung.toLocaleLowerCase('de').includes(s),
-    )?.key ?? null
-  );
-}
-
-/**
- * Die fünf Spalten der Einheitenliste (D5): Einheit · Lage · Fahrzeuge · Kräfte · Rückmeldung.
- * Der Einheitenname ist ein Knopf zum Seitenblick (LLH-2249): so hat die Zeile auch per Tastatur
- * ein Ziel, denn der Zeilenklick der `Datensicht` ist nur Komfort für Maus und Tippen.
- * Keine Sortierung, kein Spaltenfilter im Primitiv: gefiltert wird über die Rohlisten
- * (`VOLLMENGE_PFLICHT`). Die Zellen stehen in `kraefte/meldebild/einheitenSpalten.tsx`.
- */
-function einheitenSpalten(ctx: EinheitenSpaltenKontext, oeffne: (key: string) => void) {
-  return spaltenFuer<ListenZeile>()([
-    {
-      title: 'Einheit',
-      key: 'einheit',
-      immerSichtbar: true,
-      mindestBreite: 200,
-      render: (_t, l) => <EinheitZelle zeile={l} ctx={ctx} onOeffne={oeffne} />,
-    },
-    {
-      title: 'Lage',
-      key: 'lage',
-      width: 260,
-      render: (_t, l) => <LageZelle zeile={l.zeile} ctx={ctx} />,
-    },
-    {
-      title: 'Fahrzeuge',
-      key: 'fahrzeuge',
-      width: 230,
-      render: (_t, l) => <FahrzeugChips zeile={l.zeile} />,
-    },
-    {
-      title: 'Kräfte',
-      key: 'kraefte',
-      width: 110,
-      render: (_t, l) => <KraefteZelle zeile={l.zeile} personalBekannt={ctx.personalBekannt} />,
-    },
-    {
-      title: 'Rückmeldung',
-      key: 'rueckmeldung',
-      width: 140,
-      render: (_t, l) => <RueckmeldungKurz zeile={l.zeile} ctx={ctx} />,
-    },
-  ]);
-}
+/** Die Einträge im ⋮ einer Karte. */
+type KartenAktion = 'ansehen' | 'rueckmeldung' | 'einheit';
 
 export default function KraefteuebersichtPage() {
   const { id } = useParams();
@@ -341,6 +217,7 @@ export default function KraefteuebersichtPage() {
     abschnitte: freigabeVon('einsatzabschnitte', freigaben),
     auftraege: freigabeVon('auftraege', freigaben),
     meldungen: freigabeVon('meldungen', freigaben),
+    nachforderungen: freigabeVon('nachforderungen', freigaben),
   };
   const navigate = useNavigate();
   const { token } = theme.useToken();
@@ -351,27 +228,18 @@ export default function KraefteuebersichtPage() {
   const jetzt = useUhr();
   const druckt = useDruckModus();
 
-  // Der Filter ist Zustand der Adresse (LLH-1826): er überlebt Weg und Zurück.
-  const [adressFilter, setFilter] = useMeldebildFilter();
   /** Schlüssel der Einheit im Seitenblick (`eh-<id>` oder „Ohne Einheit“). */
   const [blickKey, setBlickKey] = useState<string | null>(null);
-  /** Hervorgehobenes Mittel im Seitenblick (Suchtreffer oder Hinweis). */
+  /** Hervorgehobenes Mittel im Seitenblick (Hinweis oder freie Person). */
   const [markiert, setMarkiert] = useState<string | null>(null);
-  /** Liste oder Abschnitte (D4, D8), je Gerät gemerkt wie ein `KlappBand`. */
-  const [einheitendarstellung, setEinheitendarstellung] =
-    useState<Einheitendarstellung>(gemerkteDarstellung);
   const [ansicht, setzeAnsicht] = useAdressWert<KraefteAnsicht>(
     'ansicht',
     ANSICHT_ERLAUBT,
-    'einheiten',
+    'tafel',
   );
   const imVerlauf = ansicht === 'verlauf';
-  const darstellung: Darstellung = imVerlauf ? 'verlauf' : einheitendarstellung;
-  /**
-   * Hält die Einheitenliste ihren Zufluss, hält „Braucht Aufmerksamkeit“ darüber seine Höhe mit
-   * (LLH-2246, `frontend/AGENTS.md`, „Zufluss der `Datensicht`“). Die Sicht „Abschnitte“ hält nicht.
-   */
-  const [listeGehalten, setListeGehalten] = useState(false);
+  const [aktiveFragen, setzeFrage] = useFrageAdresse();
+  const [disponierenOffen, setDisponierenOffen] = useState(false);
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -387,7 +255,7 @@ export default function KraefteuebersichtPage() {
     queryFn: () => listeEinsatzPersonal(einsatzId),
     enabled: frei.personal === true,
   });
-  // Nachweis der beendeten Kräfte (LLH-1079, LLH-1235): Blöcke unter der Liste und im Lagebericht.
+  // Nachweis der beendeten Kräfte (LLH-1079, LLH-1235): Blöcke unter der Tafel und im Lagebericht.
   const entlasseneQuery = useQuery({
     queryKey: einsatzKeys.personalEntlassene(einsatzId),
     queryFn: () => listEntlassenesPersonal(einsatzId),
@@ -418,19 +286,6 @@ export default function KraefteuebersichtPage() {
     queryFn: () => listeAbschnitte(einsatzId),
     enabled: frei.abschnitte === true,
   });
-  /**
-   * Ein Abschnitt aus der Adresse, den es im Einsatz nicht (mehr) gibt, filtert nicht (Entwurf
-   * LLH-1826 D3): eine leere Liste versteckte sonst die Lage.
-   */
-  const filter = useMemo<MeldebildFilter>(
-    () =>
-      adressFilter.abschnittId != null &&
-      abschnitteQuery.isSuccess &&
-      !abschnitteQuery.data.some((a) => a.id === adressFilter.abschnittId)
-        ? { ...adressFilter, abschnittId: null }
-        : adressFilter,
-    [adressFilter, abschnitteQuery.isSuccess, abschnitteQuery.data],
-  );
   /** Stärken nur aus einer vorliegenden Personalliste; gesperrt oder noch ohne Daten „—“, nie 0. */
   const personalBekannt = frei.personal !== false && personalQuery.data !== undefined;
   // Zusatzabrufe. Jeder darf scheitern, ohne die Seite zu nehmen.
@@ -461,25 +316,12 @@ export default function KraefteuebersichtPage() {
     queryFn: () => ladeZeitachseGrenzwerte(einsatzId, 'einheiten'),
     enabled: frei.einheiten === true,
   });
-  // Zulauf (LLH-1384): derselbe Cache wie das Board, live über `nachforderung`.
+  // „Erwartet“ (LLH-2295): derselbe Cache wie Board und Block, live über `nachforderung`.
   const nachforderungenQuery = useQuery({
     queryKey: einsatzKeys.nachforderungen(einsatzId),
     queryFn: () => listeNachforderungen(einsatzId, {}),
     enabled: nachforderungenFrei,
   });
-
-  const traeger = useMemo(
-    () =>
-      [
-        ...new Set(
-          [
-            ...(personalQuery.data ?? []).map((x) => x.traegerorganisation),
-            ...(fahrzeugeQuery.data ?? []).map((x) => x.traegerorganisation),
-          ].filter((t): t is string => !!t),
-        ),
-      ].sort(),
-    [personalQuery.data, fahrzeugeQuery.data],
-  );
 
   const auftraegeZustand = zustandNachFreigabe(
     auftraegeQuery,
@@ -491,14 +333,24 @@ export default function KraefteuebersichtPage() {
     frei.meldungen,
     freigabenGescheitert,
   );
-  const auftraegeLesbar = auftraegeZustand === 'daten';
-  // Dienstzeiten der Sicht „Aufmerksamkeit“ (LLH-2501): Perioden und Grenzwerte der Einheiten.
+  const einheitenZustand = zustandNachFreigabe(
+    einheitenQuery,
+    frei.einheiten,
+    freigabenGescheitert,
+  );
+  const personalZustand = zustandNachFreigabe(personalQuery, frei.personal, freigabenGescheitert);
+  // Dienstzeiten (LLH-2501): Perioden und Grenzwerte der Einheiten.
   const dienstZustand = schlechtesterZustand(
     zustandNachFreigabe(periodenQuery, frei.einheiten, freigabenGescheitert),
     zustandNachFreigabe(grenzwerteQuery, frei.einheiten, freigabenGescheitert),
   );
+  const erwartetZustand = zustandNachFreigabe(
+    nachforderungenQuery,
+    frei.nachforderungen,
+    freigabenGescheitert,
+  );
 
-  const rohVoll = useMemo<Rohdaten>(
+  const roh = useMemo<Rohdaten>(
     () => ({
       abschnitte: abschnitteQuery.data ?? [],
       einheiten: einheitenQuery.data ?? [],
@@ -514,30 +366,15 @@ export default function KraefteuebersichtPage() {
       materialQuery.data,
     ],
   );
-  const baue = useMemo(() => {
-    const statusKatalog = statusKatalogQuery.data ?? [];
-    const auftraege = auftraegeQuery.data ?? [];
-    // Ungefiltert: „fährt auf“ nennt auch ein weggefiltertes Fahrzeug, und die Besatzung Ist
-    // zählt alle Kräfte auf dem Fahrzeug (D4).
-    const quelle = {
-      einheiten: rohVoll.einheiten,
-      personal: rohVoll.personal,
-      fahrzeuge: rohVoll.fahrzeuge,
-    };
-    return (roh: Rohdaten) => baueMeldebildRaster({ ...roh, statusKatalog, auftraege, quelle });
-  }, [statusKatalogQuery.data, auftraegeQuery.data, rohVoll]);
-
-  const rasterVoll = useMemo(() => baue(rohVoll), [baue, rohVoll]);
-  const basisRoh = useMemo(
+  const raster = useMemo(
     () =>
-      filtereKraefte(
-        rohVoll,
-        { abschnittId: filter.abschnittId, traeger: filter.traeger, kategorie: null, suche: '' },
-        null,
-      ),
-    [rohVoll, filter.abschnittId, filter.traeger],
+      baueMeldebildRaster({
+        ...roh,
+        statusKatalog: statusKatalogQuery.data ?? [],
+        auftraege: auftraegeQuery.data ?? [],
+      }),
+    [roh, statusKatalogQuery.data, auftraegeQuery.data],
   );
-  const rasterBasis = useMemo(() => baue(basisRoh), [baue, basisRoh]);
 
   const rueckmeldungDaten = rueckmeldungZustand === 'daten' ? rueckmeldungenQuery.data : undefined;
   /**
@@ -550,21 +387,16 @@ export default function KraefteuebersichtPage() {
     if (!rueckmeldungDaten) return m;
     const je = rueckmeldungJeEinheit(rueckmeldungDaten);
     const seit = seitEintreffenJeEinheit(rueckmeldungDaten);
-    for (const z of einheitZeilen(rasterVoll)) {
+    for (const z of einheitZeilen(raster)) {
       const r = rueckmeldungDerZeile(z, je, jetzt, seit);
       if (r) m.set(z.key, r);
     }
     return m;
-  }, [rasterVoll, rueckmeldungDaten, jetzt]);
+  }, [raster, rueckmeldungDaten, jetzt]);
 
   /**
-   * Hinweise je Einheit (D3): über `rasterBasis` für Liste und Sichten (wie das Paneel, also mit
-   * dem Träger-Filter), über das ungefilterte Raster für den Seitenblick, der die ganze Einheit
-   * zeigt.
-   */
-  /**
    * Einstufung je Einheit (LLH-2501): dieselbe Funktion wie die Alarmzeile (`useAlarmZeile`), für
-   * „Im Einsatz“ und die Hinweise; `null`, solange eine Quelle fehlt.
+   * „Im Einsatz“, die Hinweise und „Ablösung fällig“; `null`, solange eine Quelle fehlt.
    */
   const jetztMs = jetzt.valueOf();
   const einstufungen = useMemo(() => {
@@ -576,95 +408,99 @@ export default function KraefteuebersichtPage() {
       : null;
   }, [periodenQuery.data, grenzwerteQuery.data, einheitenQuery.data, jetztMs]);
   const hinweiseJeKey = useMemo(
-    () => hinweiseJeEinheit(rasterBasis, rueckmeldungJeZeile, einstufungen),
-    [rasterBasis, rueckmeldungJeZeile, einstufungen],
+    () => hinweiseJeEinheit(raster, rueckmeldungJeZeile, einstufungen),
+    [raster, rueckmeldungJeZeile, einstufungen],
   );
-  const hinweiseVoll = useMemo(
-    () => hinweiseJeEinheit(rasterVoll, rueckmeldungJeZeile, einstufungen),
-    [rasterVoll, rueckmeldungJeZeile, einstufungen],
-  );
-  const aufmerksamkeit = useMemo(
-    () => alleHinweise(rasterBasis, rueckmeldungJeZeile, einstufungen),
-    [rasterBasis, rueckmeldungJeZeile, einstufungen],
-  );
+
   // Ausweg „Ablösung planen“ der Dienst-Hinweise (LLH-2501): die laufenden Schichten aus demselben
-  // Cache wie Seite Ablösung und Überblick, nur solange der Seitenblick einen solchen Hinweis zeigt.
-  const blickHatDienst = (blickKey ? (hinweiseVoll.get(blickKey) ?? []) : []).some(
-    (h) => h.art === 'dienst_zu_lang' || h.art === 'ruhe_zu_kurz',
+  // Cache wie Seite Ablösung und Überblick, nur solange eine Karte einen solchen Hinweis zeigt.
+  const hatDienst = useMemo(
+    () =>
+      [...hinweiseJeKey.values()].some((hs) =>
+        hs.some((h) => h.art === 'dienst_zu_lang' || h.art === 'ruhe_zu_kurz'),
+      ),
+    [hinweiseJeKey],
   );
   const abloesungFrei = freigabeVon('abloesung', freigaben);
   const abloesungenQuery = useQuery({
     queryKey: einsatzKeys.abloesungListe(einsatzId, 'laufend'),
     queryFn: () => listeAbloesungen(einsatzId, 'laufend'),
-    enabled: abloesungFrei === true && blickHatDienst,
+    enabled: abloesungFrei === true && hatDienst,
   });
   const abloesungZustand = zustandNachFreigabe(
     abloesungenQuery,
     abloesungFrei,
     freigabenGescheitert,
   );
-
-  const ohneAuftrag = useMemo(
-    () =>
-      auftraegeLesbar
-        ? einheitenTreffer({
-            einheiten: rohVoll.einheiten,
-            ohneAuftrag: true,
-            rueckmeldungFehlt: false,
-            auftraege: auftraegeQuery.data ?? [],
-            rueckmeldungen: null,
-            jetzt: dayjs(0),
-          })
-        : null,
-    [auftraegeLesbar, rohVoll.einheiten, auftraegeQuery.data],
-  );
-  // Ohne lesbare Meldungen fehlen Rückmeldungs-Hinweise, ohne lesbare Dienstzeiten die der
-  // Einstufung (LLH-2501): die Sicht „Aufmerksamkeit“ ist dann gesperrt statt unvollständig (D4),
-  // wie „Ohne Auftrag“ ohne Aufträge.
-  const meldungenLesbar = rueckmeldungZustand === 'daten';
-  const aufmerksamkeitLesbar = meldungenLesbar && dienstZustand === 'daten';
-  const sichtQuellen = useMemo<SichtQuellen>(() => {
-    if (!aufmerksamkeitLesbar) return { hinweise: null, ohneAuftrag };
-    const hinweise = new Map<number, readonly Hinweis[]>();
-    for (const [key, h] of hinweiseJeKey) hinweise.set(Number(key.slice(3)), h);
-    return { hinweise, ohneAuftrag };
-  }, [hinweiseJeKey, ohneAuftrag, aufmerksamkeitLesbar]);
-  const zahlen = useMemo(() => sichtZahlen(rasterBasis, sichtQuellen), [rasterBasis, sichtQuellen]);
-  const treffer = useMemo(
-    () => sichtTreffer(rasterBasis, filter.sicht, sichtQuellen),
-    [rasterBasis, filter.sicht, sichtQuellen],
+  const abloesungVon = useCallback(
+    (eid: number): AbloesungPlanen | null => {
+      const dienst = (hinweiseJeKey.get(`eh-${eid}`) ?? []).some(
+        (h) => h.art === 'dienst_zu_lang' || h.art === 'ruhe_zu_kurz',
+      );
+      if (!dienst) return null;
+      if (abloesungZustand === 'gesperrt') return { gesperrt: KEINE_BERECHTIGUNG };
+      if (abloesungZustand === 'fehler') return { gesperrt: 'Ablösungen nicht abrufbar' };
+      if (abloesungZustand === 'laden' || !abloesungenQuery.data) return { wartet: true };
+      return { ziel: abloesungZiel(einsatzId, eid, abloesungenQuery.data) };
+    },
+    [hinweiseJeKey, abloesungZustand, abloesungenQuery.data, einsatzId],
   );
 
-  const gefiltertRoh = useMemo(
-    () => filtereKraefte(rohVoll, filter, treffer),
-    [rohVoll, filter, treffer],
-  );
-  const raster = useMemo(() => baue(gefiltertRoh), [baue, gefiltertRoh]);
-  const sichtRoh = useMemo(
-    () => (filter.suche.trim() ? filtereKraefte(rohVoll, { ...filter, suche: '' }, treffer) : null),
-    [rohVoll, filter, treffer],
-  );
-  const rasterSicht = useMemo(() => (sichtRoh ? baue(sichtRoh) : raster), [baue, sichtRoh, raster]);
-  const liste = useMemo(
-    () => gesuchteListenZeilen(rasterSicht, raster, filter.suche),
-    [rasterSicht, raster, filter.suche],
-  );
-  /** Wirksamer Abschnitt je Einheit (eigener, sonst der der Obereinheit) für die Sicht D8. */
-  const abschnittJeEinheit = useMemo(
-    () => abschnittDerEinheit(rohVoll.einheiten),
-    [rohVoll.einheiten],
-  );
-
-  const nachforderungenDaten =
-    nachforderungenFrei && abrufZustand(nachforderungenQuery) === 'daten'
-      ? nachforderungenQuery.data
-      : undefined;
-  const zulauf = useMemo(
+  const nachforderungenDaten = erwartetZustand === 'daten' ? nachforderungenQuery.data : undefined;
+  const erwartetZeilen = useMemo(
     () =>
       nachforderungenDaten
-        ? zulaufBand(nachforderungenDaten, jetzt.valueOf(), (utc) => zeitKurz(utc, konventionen))
-        : null,
-    [nachforderungenDaten, jetzt, konventionen],
+        ? erwarteteNachforderungen(
+            nachforderungenDaten,
+            frei.einheiten === true ? (einheitenQuery.data ?? null) : null,
+            jetztMs,
+          )
+        : [],
+    [nachforderungenDaten, frei.einheiten, einheitenQuery.data, jetztMs],
+  );
+  const [buchenId, setBuchenId] = useState<number | null>(null);
+
+  const fragen = useMemo(
+    () =>
+      werteFragen({
+        raster,
+        einheitenZustand,
+        personal: { zustand: personalZustand, liste: personalQuery.data ?? [] },
+        rueckmeldung: { zustand: rueckmeldungZustand, jeZeile: rueckmeldungJeZeile },
+        hinweise: hinweiseJeKey,
+        dienstZustand,
+        erwartet: { zustand: erwartetZustand, zeilen: erwartetZeilen },
+        zeit: (utc) => zeitKurz(utc, konventionen),
+      }),
+    [
+      raster,
+      einheitenZustand,
+      personalZustand,
+      personalQuery.data,
+      rueckmeldungZustand,
+      rueckmeldungJeZeile,
+      hinweiseJeKey,
+      dienstZustand,
+      erwartetZustand,
+      erwartetZeilen,
+      konventionen,
+    ],
+  );
+  const treffer = useMemo(() => aktiveTreffer(fragen, aktiveFragen), [fragen, aktiveFragen]);
+  /** Eine Frage wählen; die gewählte noch einmal hebt auf. */
+  const waehleFrage = (f: FrageSchluessel) =>
+    setzeFrage(aktiveFragen.size === 1 && aktiveFragen.has(f) ? null : f);
+
+  /** Wirksamer Abschnitt je Einheit (eigener, sonst der der Obereinheit). */
+  const abschnittJeEinheit = useMemo(() => abschnittDerEinheit(roh.einheiten), [roh.einheiten]);
+  const tafel = useMemo(
+    () =>
+      baueTafel(
+        raster,
+        abschnitteQuery.data ?? [],
+        (eid) => abschnittJeEinheit.get(eid)?.id ?? null,
+      ),
+    [raster, abschnitteQuery.data, abschnittJeEinheit],
   );
 
   /**
@@ -689,18 +525,7 @@ export default function KraefteuebersichtPage() {
     },
   });
 
-  const basisZahl = useMemo(
-    () => verdichte(basisRoh.personal, basisRoh.fahrzeuge, basisRoh.material),
-    [basisRoh],
-  );
-  const v = useMemo(
-    () => verdichte(gefiltertRoh.personal, gefiltertRoh.fahrzeuge, gefiltertRoh.material),
-    [gefiltertRoh],
-  );
-  const gesamt = useMemo(
-    () => verdichte(rohVoll.personal, rohVoll.fahrzeuge, rohVoll.material),
-    [rohVoll],
-  );
+  const gesamt = useMemo(() => verdichte(roh.personal, roh.fahrzeuge, roh.material), [roh]);
 
   const periodenZustand = zustandNachFreigabe(periodenQuery, frei.einheiten, freigabenGescheitert);
   const grenzwerte = grenzwerteQuery.data;
@@ -839,23 +664,15 @@ export default function KraefteuebersichtPage() {
     };
   };
 
-  /** Öffnet den Seitenblick einer Einheit; vor den Spalten, deren Name ihn öffnet (LLH-2249). */
-  const oeffne = useCallback(
-    (key: string, mittel: string | null = null) => {
-      setBlickKey(key);
-      setMarkiert(
-        mittel ??
-          suchTreffer(
-            einheitZeilen(rasterVoll).find((z) => z.key === key),
-            filter.suche,
-          ),
-      );
-    },
-    [rasterVoll, filter.suche],
-  );
+  /** Öffnet den Seitenblick einer Einheit, auf Wunsch mit hervorgehobenem Mittel. */
+  const oeffne = useCallback((key: string, mittel: string | null = null) => {
+    setBlickKey(key);
+    setMarkiert(mittel);
+  }, []);
   // Ein Hinweis trägt seinen Ausweg (LLH-2274): die Rückmeldung der Einheit wird am Hinweis
   // erfasst. Ohne lesbare Meldungen gibt es keinen Hinweis und damit keinen Ausweg.
   const [rueckmeldungFuer, setRueckmeldungFuer] = useState<RueckmeldungEinheit | null>(null);
+  const meldungenLesbar = rueckmeldungZustand === 'daten';
   const darfRueckmeldung = darfErfassungBeantragen(einsatzQuery.data, 'meldungen');
   const onRueckmeldung = useMemo(
     () =>
@@ -871,7 +688,41 @@ export default function KraefteuebersichtPage() {
         : undefined,
     [meldungenLesbar, darfRueckmeldung],
   );
-  const spaltenKontext = useMemo<EinheitenSpaltenKontext>(
+
+  /** Das ⋮ einer Karte: die Wege des Seitenblicks, bis der Arbeitsplatz steht (LLH-2542). */
+  const kartenMenue = useCallback(
+    (z: RasterZeile): readonly MenueEintrag<KartenAktion>[] =>
+      z.einheitId == null
+        ? []
+        : [
+            { key: 'ansehen', label: 'Ansehen' },
+            ...(meldungenLesbar
+              ? [
+                  {
+                    key: 'rueckmeldung' as const,
+                    label: 'Rückmeldung erfassen',
+                    ...(onRueckmeldung ? {} : { gesperrt: true as const }),
+                  },
+                ]
+              : []),
+            {
+              key: 'einheit',
+              label: 'Einheit öffnen',
+              ...(einheitenGesperrt ? { gesperrt: true as const } : {}),
+            },
+          ],
+    [meldungenLesbar, onRueckmeldung, einheitenGesperrt],
+  );
+  const onKartenMenue = useCallback(
+    (key: string, z: RasterZeile) => {
+      if (key === 'ansehen') oeffne(z.key);
+      else if (key === 'rueckmeldung') onRueckmeldung?.(z);
+      else if (key === 'einheit' && z.einheitId != null)
+        navigate(einheitDetailPfad(einsatzId, z.einheitId));
+    },
+    [oeffne, onRueckmeldung, navigate, einsatzId],
+  );
+  const tafelKontext = useMemo<TafelKontext>(
     () => ({
       einsatzId,
       auftraege: auftraegeZustand,
@@ -880,8 +731,11 @@ export default function KraefteuebersichtPage() {
       jetzt,
       sprungGesperrt,
       personalBekannt,
-      abschnittVon: (eid) => abschnittJeEinheit.get(eid)?.id ?? null,
       onRueckmeldung,
+      abloesung: abloesungVon,
+      menue: kartenMenue,
+      onMenue: onKartenMenue,
+      onOeffne: oeffne,
     }),
     [
       einsatzId,
@@ -892,36 +746,16 @@ export default function KraefteuebersichtPage() {
       jetzt,
       sprungGesperrt,
       personalBekannt,
-      abschnittJeEinheit,
       onRueckmeldung,
+      abloesungVon,
+      kartenMenue,
+      onKartenMenue,
+      oeffne,
     ],
   );
-  const spalten = useMemo(() => einheitenSpalten(spaltenKontext, oeffne), [spaltenKontext, oeffne]);
-  // Keine Spaltenwahl (D5): der Zustand steht bei der Seite, die keinen Schalter zeichnet. So
-  // zeichnet auch die Sicht keinen, und ihr Sammelbanner schwebt über dem Kopf statt eine leere
-  // Werkzeugzeile zu halten (LLH-1479).
-  const keineSpaltenwahl = useSpaltenSchalterZustand<(typeof spalten)[number]['key']>();
 
-  // Der Druck klappt nichts mehr auf: das Meldeblatt steht immer ganz im DOM (D9).
+  // Der Druck klappt nichts auf: das Meldeblatt steht immer ganz im DOM (D9).
   const druckNebenwege = useDruckNebenwege({ vorbereiten: async () => true });
-
-  const abschnittName = (aid: number) =>
-    (abschnitteQuery.data ?? []).find((a) => a.id === aid)?.name ?? `Abschnitt ${aid}`;
-  const chips = aktiveFilterChips(filter, abschnittName);
-  /**
-   * Namen des gewählten Abschnitts samt Unterabschnitten, in Listenfolge: der Filter zählt sie
-   * mit (LLH-2430), die Fahrzeugliste filtert nach dem Namen des wirksamen Abschnitts. Der Sprung
-   * „nicht einsatzbereit“ nennt deshalb alle, sonst fehlten dort die Fahrzeuge der Unterabschnitte.
-   */
-  const abschnittNamenImFilter = (() => {
-    if (filter.abschnittId == null) return null;
-    const alle = abschnitteQuery.data ?? [];
-    const teilbaum = eigeneAbschnitte(filter.abschnittId, alle);
-    const namen = alle.filter((a) => teilbaum.has(a.id)).map((a) => abschnittName(a.id));
-    return namen.length > 0 ? namen : [abschnittName(filter.abschnittId)];
-  })();
-  /** Gefiltert ist nur, was wirkt: eine Sicht ohne lesbare Quelle filtert nicht (D4). */
-  const gefiltert = chips.length > 0 || treffer != null;
 
   const uebernehmen = useMutation({
     mutationFn: async () => {
@@ -929,30 +763,22 @@ export default function KraefteuebersichtPage() {
       // Wahl am Gerät, in der Schreibweise des Einsatzes (LLH-2435).
       const stand = zeitpunkt(serverJetzt(), gespeichert);
       const bild = baueKraeftebild(
-        gefiltertRoh.abschnitte,
-        gefiltertRoh.einheiten,
-        gefiltertRoh.personal,
-        gefiltertRoh.fahrzeuge,
-        gefiltertRoh.material,
-        { einheiten: rohVoll.einheiten, personal: rohVoll.personal, fahrzeuge: rohVoll.fahrzeuge },
+        roh.abschnitte,
+        roh.einheiten,
+        roh.personal,
+        roh.fahrzeuge,
+        roh.material,
       );
-      // Gefiltert gilt der Bericht einer Auswahl; die Entlassenen gehören zu keiner mehr.
-      const md = rendereMeldebildMarkdown(
-        bild,
-        stand,
-        gefiltert
-          ? undefined
-          : {
-              personal: entlasseneQuery.data ? toEntlassene(entlasseneQuery.data) : null,
-              fahrzeuge: fahrzeugeEntlasseneQuery.data
-                ? toEntlasseneFahrzeuge(fahrzeugeEntlasseneQuery.data)
-                : null,
-              material: materialEntlassenQuery.data
-                ? toHerausgenommenesMaterial(materialEntlassenQuery.data)
-                : null,
-              dtg: (iso) => zeitpunkt(iso, gespeichert),
-            },
-      );
+      const md = rendereMeldebildMarkdown(bild, stand, {
+        personal: entlasseneQuery.data ? toEntlassene(entlasseneQuery.data) : null,
+        fahrzeuge: fahrzeugeEntlasseneQuery.data
+          ? toEntlasseneFahrzeuge(fahrzeugeEntlasseneQuery.data)
+          : null,
+        material: materialEntlassenQuery.data
+          ? toHerausgenommenesMaterial(materialEntlassenQuery.data)
+          : null,
+        dtg: (iso) => zeitpunkt(iso, gespeichert),
+      });
       // EIN Aufruf mit Startinhalt (LFH-548): der Bericht entsteht mit Text oder gar nicht.
       const lb = await legeLageberichtAn(einsatzId, {
         vorlage: 'freitext',
@@ -970,9 +796,8 @@ export default function KraefteuebersichtPage() {
     setMarkiert(null);
   }, [einsatzId]);
 
-  // Sprung auf eine Einheit (LLH-1049): öffnet ihren Seitenblick, aus dem ungefilterten Raster —
-  // auch wenn die Sicht sie gerade ausblendet. Erst mit frischen Listen, eine gesperrte Liste hält
-  // den Sprung nicht auf (LLH-1462).
+  // Sprung auf eine Einheit (LLH-1049): öffnet ihren Seitenblick. Erst mit frischen Listen, eine
+  // gesperrte Liste hält den Sprung nicht auf (LLH-1462).
   const listenFrisch =
     frei.einheiten === true &&
     einheitenQuery.isSuccess &&
@@ -986,10 +811,32 @@ export default function KraefteuebersichtPage() {
   const deeplinkHinweis = useQueryParamSelektion('einheit', listenFrisch, (eid) => {
     // Gegen das Raster, nicht die Rohliste: eine aufgelöste Einheit steht dort noch, hat aber keine
     // Zeile, und der Sprung ginge still ins Leere statt den Hinweis zu zeigen.
-    if (!einheitZeilen(rasterVoll).some((z) => z.einheitId === eid)) return false;
+    if (!einheitZeilen(raster).some((z) => z.einheitId === eid)) return false;
     setBlickKey(`eh-${eid}`);
     setMarkiert(null);
   });
+
+  // Sprungaufträge in die Tafel, einmal je Verlaufseintrag: `?erwartet=1` (Kachel „Zulauf“ des
+  // Lagebilds, LLH-2295 D5) rollt zu „Erwartet“, `?filter_abschnitt=` (Überblick, LLH-2430) zur
+  // Spalte des Abschnitts.
+  const [searchParams] = useSearchParams();
+  const sprung = useLinkAuftrag();
+  const tafelSteht =
+    !imVerlauf && einheitenQuery.isSuccess && abrufZustand(abschnitteQuery) !== 'laden';
+  useEffect(() => {
+    const erwartet = searchParams.get('erwartet') === '1';
+    const abschnitt = searchParams.get('filter_abschnitt');
+    if (!erwartet && !abschnitt) return;
+    if (sprung.verbraucht() || !tafelSteht) return;
+    const ziel = erwartet
+      ? document.getElementById('kraefte-erwartet')?.firstElementChild
+      : document.querySelector(`[data-lfh="tafel-spalte"][data-key="sp-${abschnitt}"]`);
+    ziel?.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+    sprung.weiter((p) => {
+      p.delete('erwartet');
+      p.delete('filter_abschnitt');
+    });
+  }, [searchParams, sprung, tafelSteht]);
 
   // Erstaufruf: Kopf sofort, damit er beim Eintreffen des Einsatzes nicht nachrutscht (LLH-1830).
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="kraefteuebersicht" />;
@@ -1005,6 +852,8 @@ export default function KraefteuebersichtPage() {
   const darfLagebericht = darfImEinsatzSchreiben(einsatz, 'lageberichte');
   const darfEinheiten = darfImEinsatzSchreiben(einsatz, 'einheiten');
   const darfFahrzeuge = darfImEinsatzSchreiben(einsatz, 'fahrzeuge');
+  const darfPersonal = darfImEinsatzSchreiben(einsatz, 'personal');
+  const darfNachforderungen = darfImEinsatzSchreiben(einsatz, 'nachforderungen');
 
   /** Ältester erfolgreicher Listenabruf — trägt Kopfzeile UND Druckstand. */
   const datenstand = gemeinsamerDatenstand(
@@ -1015,55 +864,10 @@ export default function KraefteuebersichtPage() {
     abschnitteQuery.dataUpdatedAt,
   );
 
-  const listenFehler = freigabenGescheitert;
-  /** Eine Kennzahl aus einer Liste: gesperrt vor Fehler vor Laden, nie 0 (LLH-1462). */
-  const kennzahl = <T,>(
-    modulFrei: boolean | undefined,
-    q: Parameters<typeof angehaltenOhneStand>[0] & { data: unknown; isError: boolean },
-    grund: string,
-    wert: () => T,
-  ): KennzahlWert<T> =>
-    modulFrei === false
-      ? { zustand: 'gesperrt', grund }
-      : // Ohne Netz angehalten lädt nichts: „Stand unbekannt“ statt endlosem Laden (LLH-2376).
-        listenFehler || q.isError || angehaltenOhneStand(q)
-        ? { zustand: 'fehler' }
-        : modulFrei === undefined || q.data === undefined
-          ? { zustand: 'laden' }
-          : { zustand: 'daten', wert: wert() };
-  const einheitenKennzahl = kennzahl(
-    frei.einheiten,
-    einheitenQuery,
-    MODUL_EINHEITEN_GESPERRT,
-    () => ({
-      anzahl: zahlen.alle ?? 0,
-      frei: zahlen.frei,
-      ohneAuftrag: zahlen['ohne-auftrag'],
-    }),
-  );
-  const kraefteKennzahl = kennzahl(
-    frei.personal,
-    personalQuery,
-    MODUL_PERSONAL_GESPERRT,
-    () => basisZahl.staerke,
-  );
-  const fahrzeugKennzahl = kennzahl(
-    frei.fahrzeuge,
-    fahrzeugeQuery,
-    MODUL_FAHRZEUGE_GESPERRT,
-    () => ({
-      anzahl: basisZahl.anzahlFahrzeuge,
-      gebunden: basisZahl.fahrzeugStatus.gebunden,
-      frei: basisZahl.fahrzeugStatus.verfuegbar,
-      ausfall: basisZahl.fahrzeugStatus.nicht_verfuegbar,
-    }),
-  );
-
   /**
-   * Die Nachbarmodule, die der Liste ohne Freigabe fehlen (LLH-1462): ohne die Marke sähen
-   * Zeilen und Stärke vollständig aus.
+   * Die Nachbarmodule, die der Tafel ohne Freigabe fehlen (LLH-1462): ohne die Marke sähen
+   * Karten und Stärke vollständig aus.
    */
-  const sperreId = `meldebild-sperre-${einsatzId}`;
   const mittelGesperrt = modulSperre(
     [
       frei.personal === false ? 'Personal' : null,
@@ -1084,111 +888,97 @@ export default function KraefteuebersichtPage() {
     ] as const
   ).every(([q, f]) => f === true && q.isSuccess);
 
-  /** Umfang für Druckkopf: was das Blatt zeigt, gefiltert mit Bezugswert. */
+  const einheitenUnbekannt = frei.einheiten === false || einheitenQuery.data === undefined;
+  const staerkeGesamt = personalBekannt ? staerkeText(gesamt.staerke) : '—';
+  /** Umfang für den Druckkopf. */
   const meta = meldebildMeta({
-    einheiten: einheitZeilen(raster).filter(
-      (z) => z.einheitId != null && (!treffer || treffer.has(z.einheitId)),
-    ).length,
-    einheitenGesamt: rohVoll.einheiten.length,
-    staerke: personalBekannt ? staerkeText(v.staerke) : '—',
-    staerkeGesamt: personalBekannt ? staerkeText(gesamt.staerke) : '—',
-    einheitenUnbekannt: frei.einheiten === false || einheitenQuery.data === undefined,
-    gefiltert,
+    einheiten: roh.einheiten.length,
+    einheitenGesamt: roh.einheiten.length,
+    staerke: staerkeGesamt,
+    staerkeGesamt,
+    einheitenUnbekannt,
+    gefiltert: false,
   });
+  const einheitenZahl = einheitZeilen(raster).filter((z) => z.einheitId != null).length;
+  const kopfZusatz = [
+    einheitenUnbekannt ? null : `${einheitenZahl} ${einheitenZahl === 1 ? 'Einheit' : 'Einheiten'}`,
+    frei.fahrzeuge === true && fahrzeugeQuery.data
+      ? `${gesamt.anzahlFahrzeuge} ${gesamt.anzahlFahrzeuge === 1 ? 'Fahrzeug' : 'Fahrzeuge'}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  /**
+   * Kein Sprung beim Laden (Prüfliste 12): solange eine Liste der Kopfzeile noch lädt, hält ein
+   * unsichtbarer Platzhalter ihre Breite. Sonst stand die Meta im ersten Bild neben dem Titel und
+   * brach mit den Zahlen darunter (CLS 0,11 in `handschuh` bei 1280 px, `e2e/rahmen-cls-dichte`).
+   */
+  const laedt = (f: boolean | undefined, q: { data: unknown; isError: boolean }) =>
+    f === undefined || (f === true && q.data === undefined && !q.isError);
+  const kopfLaedt =
+    laedt(frei.personal, personalQuery) ||
+    laedt(frei.einheiten, einheitenQuery) ||
+    laedt(frei.fahrzeuge, fahrzeugeQuery);
+  const platzhalter = (text: string) => (
+    <span aria-hidden="true" style={{ visibility: 'hidden' }}>
+      {text}
+    </span>
+  );
 
   const lageberichtSperre = lageberichtGesperrt ? KEINE_BERECHTIGUNG : berichtGesperrt;
   const nebenwege: Nebenweg[] = [
+    ...(darfPersonal && frei.personal === true
+      ? [
+          {
+            key: 'disponieren',
+            label: 'Personal disponieren',
+            onWahl: () => setDisponierenOffen(true),
+          },
+        ]
+      : []),
+    ...druckNebenwege,
     ...(darfLagebericht
       ? [
           {
             key: 'lagebericht',
+            // Solange die Listen laden, bleibt die Beschriftung gleich und der Knopf gesperrt: ein
+            // Zusatz „(Listen laden …)“ machte den Kopf beim Laden breiter, die Aktionen brachen
+            // in eine zweite Zeile und sprangen mit den Daten zurück (CLS 0,14 bei 1280 px,
+            // `e2e/rahmen-cls-dichte.spec.ts`, LLH-2540).
             label:
               lageberichtSperre != null
                 ? `In Lagebericht übernehmen (${lageberichtSperre})`
-                : berichtQuellenDa
-                  ? 'In Lagebericht übernehmen'
-                  : 'In Lagebericht übernehmen (Listen laden …)',
+                : 'In Lagebericht übernehmen',
             laeuft: uebernehmen.isPending,
             ...(lageberichtSperre != null || !berichtQuellenDa ? { gesperrt: true as const } : {}),
             onWahl: () => uebernehmen.mutate(),
           },
         ]
       : []),
-    ...druckNebenwege,
   ];
 
-  const ohneAuftragGrund = schalterGrund(auftraegeZustand, 'Aufträge');
-  // Nicht beim Laden: die Meldungen kommen bei jedem Aufruf kurz nach den Listen, und ein
-  // Segment, das grau aufblitzt, wechselte unter dem Finger sein Bedienziel. Bis dahin hat die
-  // Sicht weder Zahl noch Filter (`sichtQuellen`).
-  const aufmerksamkeitGrund =
-    (rueckmeldungZustand === 'laden' ? null : schalterGrund(rueckmeldungZustand, 'Meldungen')) ??
-    (dienstZustand === 'laden' ? null : schalterGrund(dienstZustand, 'Dienstzeiten'));
-  const sichtOptionen = SICHTEN.map((s) => {
-    const zahl = zahlen[s];
-    return {
-      wert: s,
-      label: SICHT_WORT[s],
-      ...(zahl != null && einheitenKennzahl.zustand === 'daten' ? { zahl } : {}),
-      ...(s === 'ohne-auftrag' && ohneAuftragGrund ? { gesperrt: ohneAuftragGrund } : {}),
-      ...(s === 'aufmerksamkeit' && aufmerksamkeitGrund ? { gesperrt: aufmerksamkeitGrund } : {}),
-    };
-  });
+  const ladend =
+    einheitenQuery.isLoading || (frei.einheiten === undefined && !freigabenGescheitert);
+  const einheitenFehler =
+    freigabenGescheitert || einheitenQuery.isError || angehaltenOhneStand(einheitenQuery);
+  const tafelLeer = tafel.spalten.length === 0 && !ohneBelegt(tafel.ohne, erwartetZeilen.length);
 
   const blickZeile = blickKey
-    ? (einheitZeilen(rasterVoll).find((z) => z.key === blickKey) ?? null)
+    ? (einheitZeilen(raster).find((z) => z.key === blickKey) ?? null)
     : null;
   // Im Seitenblick steht der Ausweg immer: ohne Recht gesperrt mit Kurzgrund (M16).
   const rueckmeldungImBlick: RueckmeldungErfassen | null =
-    !meldungenLesbar || !blickZeile || blickZeile.einheitId == null || !einsatzQuery.data
+    !meldungenLesbar || !blickZeile || blickZeile.einheitId == null
       ? null
       : onRueckmeldung
         ? { onOeffnen: () => onRueckmeldung(blickZeile) }
-        : { gesperrt: einsatzRechteGrund(einsatzQuery.data, 'meldungen', 'record') };
-
+        : { gesperrt: einsatzRechteGrund(einsatz, 'meldungen', 'record') };
   const abloesungImBlick: AbloesungPlanen | null =
-    !blickHatDienst || blickZeile?.einheitId == null
-      ? null
-      : abloesungZustand === 'gesperrt'
-        ? { gesperrt: KEINE_BERECHTIGUNG }
-        : abloesungZustand === 'fehler'
-          ? { gesperrt: 'Ablösungen nicht abrufbar' }
-          : abloesungZustand === 'laden' || !abloesungenQuery.data
-            ? { wartet: true }
-            : { ziel: abloesungZiel(einsatzId, blickZeile.einheitId, abloesungenQuery.data) };
+    blickZeile?.einheitId != null ? abloesungVon(blickZeile.einheitId) : null;
 
-  const leerText =
-    // Ohne Freigabe Einheiten ist der Bestand unbekannt, nicht leer (LLH-1462).
-    frei.einheiten === false ? (
-      <span>{MODUL_EINHEITEN_GESPERRT}</span>
-    ) : // Ohne Netz angehalten ist der Bestand nicht geladen, nicht leer (LLH-2376).
-    freigabenGescheitert || einheitenQuery.isError || angehaltenOhneStand(einheitenQuery) ? (
-      <span>{PANEEL_FEHLER_TITEL}</span>
-    ) : gefiltert ? (
-      <span>Keine Einheit in dieser Auswahl</span>
-    ) : (
-      <span>
-        Keine Einheiten und keine Kräfte im Einsatz
-        {darfEinheiten && !einheitenGesperrt && (
-          <>
-            {' — '}
-            <Link to={einheitenPfad(einsatzId)}>Einheit bilden</Link>
-          </>
-        )}
-      </span>
-    );
-  const ladend =
-    einheitenQuery.isLoading || (frei.einheiten === undefined && !freigabenGescheitert);
-  // Abschnitte (D8): Ladeplatz und Leerzustand trägt weiter die Liste.
-  const nachAbschnitten = darstellung === 'abschnitte' && !ladend && liste.length > 0;
-  const abschnittsSpalten = nachAbschnitten
-    ? abschnittSpalten(
-        liste,
-        abschnitteQuery.data ?? [],
-        (id) => abschnittJeEinheit.get(id)?.id ?? null,
-        !gefiltert,
-      )
-    : [];
+  const buchen =
+    buchenId != null ? (nachforderungenDaten?.find((n) => n.id === buchenId) ?? null) : null;
+  const ansichtWahl: AnsichtWahl = ansicht;
 
   return (
     // `kraefte-print-root` bleibt die äußere Hülle: `kraefteuebersichtPrint.css` hängt daran.
@@ -1204,12 +994,29 @@ export default function KraefteuebersichtPage() {
             ]}
           />
         }
+        meta={kopfLaedt ? platzhalter('0/0/0//00') : <span title="Stärke">{staerkeGesamt}</span>}
+        metaPlatzhalter="0/0/0//0"
+        metaZusatz={
+          kopfLaedt ? platzhalter('00 Einheiten · 00 Fahrzeuge') : kopfZusatz || undefined
+        }
         dataUpdatedAt={datenstand}
-        weitere={{ name: 'Weitere Aktionen zur Kräfteübersicht', eintraege: nebenwege }}
+        weitere={{ name: 'Weitere Aktionen zu den Kräften', eintraege: nebenwege }}
         aktionen={
-          darfEinheiten ? (
-            <Knopfreihe className="kraefte-no-print">
-              {/* Primär: eine Einheit bilden. Die Maske lebt auf der Einheiten-Seite. */}
+          <Knopfreihe className="kraefte-no-print">
+            <Segmentleiste<AnsichtWahl>
+              beschriftung="Ansicht"
+              wert={ansichtWahl}
+              onWechsel={(a) => {
+                if (a === 'personen') navigate(personalPfad(einsatzId));
+                else setzeAnsicht(a);
+              }}
+              optionen={[
+                { wert: 'tafel', label: 'Tafel' },
+                { wert: 'personen', label: 'Personen' },
+                { wert: 'verlauf', label: 'Verlauf' },
+              ]}
+            />
+            {darfEinheiten && (
               <Button
                 type="primary"
                 icon={
@@ -1221,13 +1028,13 @@ export default function KraefteuebersichtPage() {
                 title={einheitenGesperrt ? KEINE_BERECHTIGUNG : undefined}
                 onClick={() => navigate(einheitenPfad(einsatzId))}
               >
-                Einheit
+                Einheit bilden
               </Button>
-            </Knopfreihe>
-          ) : undefined
+            )}
+          </Knopfreihe>
         }
       >
-        {/* ── Druckkopf ── Einsatz, Stand und Auswahl; am Schirm verborgen. */}
+        {/* ── Druckkopf ── Einsatz und Stand; am Schirm verborgen. */}
         <Druckkopf
           dokumentart={modulName('kraefteuebersicht')}
           einsatz={einsatz}
@@ -1238,187 +1045,11 @@ export default function KraefteuebersichtPage() {
               wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen),
             },
             { etikett: 'Umfang', wert: meta },
-            ...(gefiltert && !imVerlauf
-              ? [
-                  {
-                    etikett: 'Auswahl',
-                    wert: [
-                      ...(filter.sicht !== 'alle' && treffer ? [SICHT_WORT[filter.sicht]] : []),
-                      ...chips.map((c) => c.label),
-                    ].join(' · '),
-                  },
-                ]
-              : []),
           ]}
         />
 
-        <div
-          className="kraefte-no-print"
-          hidden={imVerlauf}
-          style={{
-            display: imVerlauf ? 'none' : 'flex',
-            flexDirection: 'column',
-            gap: token.margin,
-            marginBlock: token.marginLG,
-          }}
-        >
-          <KraefteKennzahlen
-            einheiten={einheitenKennzahl}
-            kraefte={kraefteKennzahl}
-            fahrzeuge={fahrzeugKennzahl}
-            // Der Zulauf gehört zu keiner Auswahl (wie die Entlassenen im Lagebericht).
-            zulauf={gefiltert ? null : zulauf}
-            // Mit Zulauf rollt die Kachel zum Block „Erwartet“ (LLH-2295 D5); nur Angefordertes
-            // steht dort nicht, dann bleibt das Board das Ziel.
-            zulaufZiel={
-              zulauf && zulauf.wert > 0
-                ? kraefteuebersichtPfad(einsatzId, { erwartet: true })
-                : nachforderungenPfad(einsatzId)
-            }
-            // Ausweg der Teilzahlen (LLH-2431): beide zählen unter Abschnitt und Träger, also
-            // nimmt der Sprung sie mit; Sicht und Suche grenzen nur die Liste ein und fallen weg.
-            einheitenZiel={kraefteuebersichtPfad(einsatzId, {
-              sicht: 'ohne-auftrag',
-              abschnitt: filter.abschnittId,
-              traeger: filter.traeger,
-            })}
-            fahrzeugeZiel={fahrzeugePfad(einsatzId, {
-              nur: {
-                status: 'nicht_verfuegbar',
-                abschnitt: abschnittNamenImFilter,
-                traeger: filter.traeger,
-              },
-            })}
-            onNeuladen={() => {
-              // Nur freie Listen: `refetch` liefe trotz `enabled: false` in den 403.
-              if (freigabenGescheitert) freigabenWiederholen();
-              if (frei.personal === true) void personalQuery.refetch();
-              if (frei.fahrzeuge === true) void fahrzeugeQuery.refetch();
-              if (frei.einheiten === true) void einheitenQuery.refetch();
-            }}
-          />
-          <AufmerksamkeitPaneel
-            eintraege={aufmerksamkeit}
-            onWahl={(eid, mittel) => oeffne(`eh-${eid}`, mittel)}
-            onAlle={() => setFilter((f) => ({ ...f, sicht: 'aufmerksamkeit' }))}
-            halten={darstellung === 'liste' && listeGehalten}
-          />
-        </div>
-
         <div className="kraefte-no-print">
           <DeeplinkHinweis lage={deeplinkHinweis} sache="Einheit" />
-        </div>
-
-        {/* ── Werkzeugzeile ── Sicht, Suche, Abschnitt, Träger; gesetzte Filter als Marken. */}
-        <div
-          className="kraefte-no-print"
-          data-lfh="meldebild-werkzeuge"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: token.marginSM,
-            marginBlockEnd: token.margin,
-          }}
-        >
-          <Segmentleiste<Darstellung>
-            beschriftung="Darstellung"
-            wert={darstellung}
-            onWechsel={(d) => {
-              if (d === 'verlauf') {
-                setzeAnsicht('verlauf');
-                return;
-              }
-              setzeAnsicht('einheiten');
-              setEinheitendarstellung(d);
-              sicherSchreiben(DARSTELLUNG_SCHLUESSEL, d);
-            }}
-            optionen={[
-              { wert: 'liste', label: 'Liste' },
-              { wert: 'abschnitte', label: 'Abschnitte' },
-              { wert: 'verlauf', label: 'Verlauf' },
-            ]}
-          />
-          {/* Sicht, Suche und Filter meinen den Stand jetzt; im Verlauf wirken sie nicht. */}
-          {!imVerlauf && (
-            <>
-              <Segmentleiste<MeldebildSicht>
-                beschriftung="Einheiten zeigen"
-                wert={filter.sicht}
-                onWechsel={(sicht) => setFilter((f) => ({ ...f, sicht }))}
-                optionen={sichtOptionen}
-              />
-              {/* Ein schlichtes Feld: die Suche wirkt bei jeder Eingabe. */}
-              <div style={{ flex: '1 1 140px', minWidth: 0, maxWidth: 'var(--lfh-feld-mittel)' }}>
-                <Input
-                  placeholder="Suche..."
-                  aria-label="Einheiten und Kräfte durchsuchen"
-                  allowClear
-                  value={filter.suche}
-                  onChange={(e) => setFilter((f) => ({ ...f, suche: e.target.value }))}
-                />
-              </div>
-              {/* Gibt nach, bevor die Zeile umbricht: mit drei Darstellungen und vier Sichten passt
-                  die Zeile am Tablet quer im Handschuh-Betrieb sonst nicht in eine Reihe (LLH-2297). */}
-              <div
-                style={{
-                  display: 'grid',
-                  flex: '1 1 var(--lfh-feld-kurz)',
-                  minWidth: 'var(--lfh-feld-kurz)',
-                  maxWidth: 'var(--lfh-feld-schmal)',
-                }}
-              >
-                <Select
-                  aria-label="Abschnitt filtern"
-                  placeholder="Abschnitt"
-                  allowClear
-                  value={filter.abschnittId ?? undefined}
-                  options={(abschnitteQuery.data ?? []).map((a) => ({
-                    value: a.id,
-                    label: a.name,
-                  }))}
-                  onChange={(wert) => setFilter((f) => ({ ...f, abschnittId: wert ?? null }))}
-                />
-              </div>
-              {traeger.length > 1 && (
-                <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
-                  <Select
-                    placeholder="Trägerorganisation"
-                    aria-label="Nach Trägerorganisation filtern"
-                    allowClear
-                    value={filter.traeger ?? undefined}
-                    options={traeger.map((t) => ({ value: t, label: t }))}
-                    onChange={(wert) => setFilter((f) => ({ ...f, traeger: wert ?? null }))}
-                  />
-                </div>
-              )}
-              {mittelGesperrt && (
-                <span
-                  id={sperreId}
-                  data-lfh="meldebild-sperre"
-                  style={{ color: token.colorTextSecondary }}
-                >
-                  {mittelGesperrt}
-                </span>
-              )}
-              {chips.map((chip) => (
-                <Marke
-                  key={chip.schluessel}
-                  onEntfernen={() =>
-                    setFilter((f) => ({ ...f, [chip.schluessel]: LEERER_FILTER[chip.schluessel] }))
-                  }
-                  entfernenLabel={`Filter ${chip.label} entfernen`}
-                >
-                  {chip.label}
-                </Marke>
-              ))}
-              {gefiltert && (
-                <Button type="link" onClick={() => setFilter(LEERER_FILTER)}>
-                  Filter zurücksetzen
-                </Button>
-              )}
-            </>
-          )}
         </div>
         {uebernehmen.error != null && (
           <div className="kraefte-no-print" style={{ marginBlockEnd: token.margin }}>
@@ -1430,61 +1061,69 @@ export default function KraefteuebersichtPage() {
           </div>
         )}
 
-        {/* Die Einheitenliste (D5): Zeilen nur Einheiten, flach, Untereinheiten eingerückt — kein
-            Baum, denn dort klappte der Zeilenklick auf. Ein Klick auf die Zeile oder ihren
-            Namen öffnet den Seitenblick (der Name ist das Tastaturziel, LLH-2249); „Ansehen“ ist
-            das Ziel der Karte. Kein `suche`, kein Spaltenfilter im
-            Primitiv (`VOLLMENGE_PFLICHT`). */}
         {imVerlauf ? (
           <Kraefteverlauf
             einsatzId={einsatzId}
             abgeschlossenAt={einsatz.abgeschlossen_at}
             onEinheit={(eid) => oeffne(`eh-${eid}`)}
           />
-        ) : nachAbschnitten ? (
-          <div className="kraefte-no-print">
-            <AbschnittSicht
-              spalten={abschnittsSpalten}
-              ctx={spaltenKontext}
-              gewaehlt={blickKey}
-              onOeffne={(key) => oeffne(key)}
-            />
-          </div>
         ) : (
-          <div className="kraefte-no-print" data-lfh="kraefte-liste">
-            <Datensicht
-              bezeichnung={modulName('kraefteuebersicht')}
-              spalten={spalten}
-              daten={liste}
-              zeilenSchluessel="key"
-              ladend={ladend}
-              leerText={leerText}
-              spaltenSchalterAussen={keineSpaltenwahl}
-              onGehaltenAenderung={setListeGehalten}
-              onZeileKlick={(l) => oeffne(l.key)}
-              zeilenKlasse={(l) => {
-                const h = hinweiseJeKey.get(l.key);
-                const kante = h
-                  ? h.some((x) => x.rolle === 'alarm')
-                    ? 'kraefte-kante-alarm'
-                    : 'kraefte-kante-achtung'
-                  : null;
-                return (
-                  [kante, l.key === blickKey ? HERVORGEHOBEN : null].filter(Boolean).join(' ') ||
-                  undefined
-                );
-              }}
-              karte={{
-                art: 'plan',
-                titel: { spalte: 'einheit' },
-                sekundaer: ['lage', 'fahrzeuge', 'rueckmeldung'],
-                aktion: {
-                  etikett: 'Ansehen',
-                  zugaenglicherName: (l) => `${l.zeile.bezeichnung} ansehen`,
-                  onKlick: (l) => oeffne(l.key),
-                },
-              }}
-            />
+          <div
+            className="kraefte-no-print"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: token.margin,
+              marginBlock: token.marginLG,
+            }}
+          >
+            <Fragezeile fragen={fragen} aktiv={aktiveFragen} onWahl={waehleFrage} />
+            {mittelGesperrt && (
+              <span data-lfh="meldebild-sperre" style={{ color: token.colorTextSecondary }}>
+                {mittelGesperrt}
+              </span>
+            )}
+            {frei.einheiten === false ? (
+              <SeitenLeer titel={MODUL_EINHEITEN_GESPERRT} />
+            ) : einheitenFehler ? (
+              <SeitenFehler
+                text={PANEEL_FEHLER_TITEL}
+                onWiederholen={() => {
+                  // Nur freie Listen: `refetch` liefe trotz `enabled: false` in den 403.
+                  if (freigabenGescheitert) freigabenWiederholen();
+                  if (frei.personal === true) void personalQuery.refetch();
+                  if (frei.fahrzeuge === true) void fahrzeugeQuery.refetch();
+                  if (frei.einheiten === true) void einheitenQuery.refetch();
+                }}
+              />
+            ) : ladend ? (
+              <div data-lfh="kraefte-tafel" aria-busy="true">
+                <SeitenSkeleton zeilen={6} />
+              </div>
+            ) : tafelLeer ? (
+              <SeitenLeer
+                titel="Keine Einheiten und keine Kräfte im Einsatz"
+                {...(darfEinheiten && !einheitenGesperrt
+                  ? { aktion: { label: 'Einheit bilden', pfad: einheitenPfad(einsatzId) } }
+                  : {})}
+              />
+            ) : (
+              <KraefteTafel
+                tafel={tafel}
+                erwartet={{
+                  zustand: erwartetZustand,
+                  zeilen: erwartetZeilen,
+                  sperre: darfNachforderungen
+                    ? null
+                    : einsatzRechteGrund(einsatz, 'nachforderungen'),
+                  onBuchen: setBuchenId,
+                }}
+                ctx={tafelKontext}
+                treffer={treffer}
+                gewaehlt={blickKey}
+                halten={blickKey != null || rueckmeldungFuer != null || buchenId != null}
+              />
+            )}
           </div>
         )}
 
@@ -1504,14 +1143,21 @@ export default function KraefteuebersichtPage() {
             sprungGesperrt={sprungGesperrt}
             staerkeBekannt={personalBekannt}
             ladend={ladend}
-            leerText={leerText}
+            // Ohne Freigabe oder Abruf ist der Bestand unbekannt, nie leer (LLH-1462).
+            leerText={
+              <span>
+                {frei.einheiten === false
+                  ? MODUL_EINHEITEN_GESPERRT
+                  : einheitenFehler
+                    ? PANEEL_FEHLER_TITEL
+                    : 'Keine Einheiten und keine Kräfte im Einsatz'}
+              </span>
+            }
           />
         )}
 
-        {!gefiltert && !imVerlauf && (
+        {!imVerlauf && (
           <>
-            {/* Was zugesagt oder unterwegs ist, getrennt von dem, was da ist (LLH-2295 D1). */}
-            <ErwartetBlock einsatzId={einsatzId} lesart="nachforderung" />
             {/* Personen und Fahrzeuge in einem Block wie im Lagebericht (LLH-1235). */}
             <EntlassenBlock
               titel="Entlassen"
@@ -1559,7 +1205,7 @@ export default function KraefteuebersichtPage() {
             : null
         }
         grenzwerte={grenzwerte}
-        hinweise={blickZeile ? (hinweiseVoll.get(blickZeile.key) ?? []) : []}
+        hinweise={blickZeile ? (hinweiseJeKey.get(blickZeile.key) ?? []) : []}
         auftraege={auftraegeZustand}
         personalBekannt={personalBekannt}
         markiert={markiert}
@@ -1569,7 +1215,7 @@ export default function KraefteuebersichtPage() {
         fahrzeugStatus={fahrzeugStatus}
         fahrzeugFehler={fahrzeugFehler.grund}
         sprungGesperrt={sprungGesperrt}
-        abschnittVon={spaltenKontext.abschnittVon}
+        abschnittVon={(eid) => abschnittJeEinheit.get(eid)?.id ?? null}
         helferLesbar={hatRecht(einsatz, 'incident:helpers')}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
         rueckmeldungErfassen={rueckmeldungImBlick}
@@ -1596,6 +1242,17 @@ export default function KraefteuebersichtPage() {
         abschnitte={abschnitteQuery.data ?? []}
         ohneLagemeldungsart={nurErfassen(einsatzQuery.data, 'meldungen')}
         onSchliessen={() => setRueckmeldungFuer(null)}
+      />
+      <EintreffenModal
+        einsatzId={einsatzId}
+        nachforderung={darfNachforderungen ? buchen : null}
+        onSchliessen={() => setBuchenId(null)}
+      />
+      <PersonalDisponierenModal
+        offen={disponierenOffen}
+        einsatzId={einsatzId}
+        einsatz={einsatz}
+        onSchliessen={() => setDisponierenOffen(false)}
       />
     </div>
   );
