@@ -34,6 +34,18 @@ export function isAufgebraucht(em: Zeile): boolean {
 }
 
 /**
+ * Ein Verbrauchsgut mit wenig Rest (Entwurf LLH-2298): Rest ≤ 20 % der Menge, fest, ohne
+ * Einstellung; aufgebraucht ist es dann nicht mehr „knapp“. Ein Gerät ist es nie.
+ */
+export function istKnapp(em: Zeile): boolean {
+  if (em.art !== 'verbrauchsgut' || isAufgebraucht(em) || em.menge <= 0) return false;
+  return (em.menge - em.ausgegeben) * 5 <= em.menge;
+}
+
+/** Darstellung im Text eines knappen Postens. */
+export const KNAPP = 'knapp';
+
+/**
  * Stamm-Geräte mit Bestandsnummer, die schon aktiv im Einsatz stehen (LLH-1256): ein solches Gerät
  * ist ein bestimmtes Stück, der Server lehnt eine zweite aktive Disposition mit 409 ab. Die Auswahl
  * „Material disponieren“ sperrt sie mit {@link STUECK_IM_EINSATZ}. `ems` ist die Liste der aktiven

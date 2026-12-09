@@ -345,6 +345,8 @@ async fn entfernt_demo_einsatz_samt_etb_personen_und_stammdaten() {
             DemoStammdatenArt::Schichtmodell,
             DemoStammdatenArt::Planung,
             DemoStammdatenArt::Konto,
+            DemoStammdatenArt::Qualifikation,
+            DemoStammdatenArt::Einheitenstatus,
         ]
     );
     erwarte_zeile(&bericht, DemoStammdatenArt::Fahrzeug, 1, 0);
@@ -1072,5 +1074,141 @@ async fn anderer_fehler_bricht_den_ganzen_vorgang_ab() {
     assert_eq!(
         zeilen(&pool, "demo_herkunft", "import_id = ?", demo.kopf).await,
         marken_vorher
+    );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mitgebrachte Katalogeinträge (LLH-2533, ADR-0174)
+// ---------------------------------------------------------------------------------------------
+
+/// Starkregen in eine Org mit den Katalogen des Bootstraps importieren; liefert den Admin.
+async fn starkregen_importieren(pool: &SqlitePool, org_id: i64) -> i64 {
+    org_anlegen(pool, org_id).await;
+    super::test_hilfen::kataloge_seeden(pool, org_id).await;
+    let admin = admin_anlegen(pool, org_id).await;
+    let jetzt = chrono::Utc::now().naive_utc();
+    crate::write_retry!(pool, |conn| {
+        super::import::importieren_tx(conn, org_id, admin, DemoLage::Starkregen, jetzt).await
+    })
+    .expect("Import");
+    admin
+}
+
+async fn rh_qualifikationen(pool: &SqlitePool, org_id: i64) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT label FROM qualifikation WHERE org_id = ? AND label LIKE 'Rettungshund%' \
+         ORDER BY label",
+    )
+    .bind(org_id)
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+/// ADR-0174: Was die Lage mitgebracht hat und niemand sonst nutzt, fällt beim Entfernen; die
+/// Startliste der Org bleibt, und keine Marke bleibt stehen.
+#[tokio::test]
+async fn mitgebrachte_katalogeintraege_fallen_beim_entfernen() {
+    let pool = crate::db::test_pool().await;
+    starkregen_importieren(&pool, 1).await;
+    assert_eq!(rh_qualifikationen(&pool, 1).await.len(), 5);
+
+    let bericht = crate::write_retry!(&pool, |conn| {
+        entfernen_tx(conn, 1, DemoLage::Starkregen).await
+    })
+    .expect("entfernen");
+
+    assert!(rh_qualifikationen(&pool, 1).await.is_empty());
+    assert_eq!(
+        anzahl(
+            &pool,
+            "SELECT COUNT(*) FROM fahrzeug_status WHERE org_id = ? AND fms_anker IS NULL",
+            1
+        )
+        .await,
+        0
+    );
+    assert_eq!(
+        anzahl(
+            &pool,
+            "SELECT COUNT(*) FROM qualifikation WHERE org_id = ?",
+            1
+        )
+        .await,
+        crate::personal::QUALIFIKATION_STARTLISTE.len() as i64
+    );
+    erwarte_zeile(&bericht, DemoStammdatenArt::Qualifikation, 5, 0);
+    erwarte_zeile(&bericht, DemoStammdatenArt::Einheitenstatus, 2, 0);
+    assert_eq!(
+        anzahl(&pool, "SELECT COUNT(*) FROM demo_herkunft WHERE 1 = ?", 1).await,
+        0
+    );
+}
+
+/// ADR-0174: Nennt ein Qualifikationssoll außerhalb der Lage eine mitgebrachte Qualifikation
+/// (JSON ohne Fremdschlüssel), bleibt sie; ebenso eine, die eine echte Person trägt, und
+/// „Rettungshundeführer“, das beide einschließen. Die übrigen Sparten fallen.
+#[tokio::test]
+async fn mitgebrachte_qualifikation_bleibt_wenn_ein_soll_sie_nennt() {
+    let pool = crate::db::test_pool().await;
+    starkregen_importieren(&pool, 1).await;
+    let id = |label: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT id FROM qualifikation WHERE org_id = 1 AND label = ?",
+            )
+            .bind(label)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let flaeche = id("Rettungshundeführer Fläche").await;
+    let mantrailing = id("Rettungshundeführer Mantrailing").await;
+    let typ: i64 =
+        sqlx::query_scalar("SELECT id FROM einheit_typ WHERE org_id = 1 AND label = 'Trupp'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    sqlx::query(
+        "INSERT INTO einheit_vorlage (org_id, name, typ_id, quali_soll) VALUES (1, 'Eigene', ?, ?)",
+    )
+    .bind(typ)
+    .bind(format!("[{{\"q\":{flaeche},\"n\":1}}]"))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let person = personal_anlegen(&pool, 1, "ECHT-1").await;
+    sqlx::query("INSERT INTO personal_qualifikation (personal_id, qualifikation_id) VALUES (?, ?)")
+        .bind(person)
+        .bind(mantrailing)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let bericht = crate::write_retry!(&pool, |conn| {
+        entfernen_tx(conn, 1, DemoLage::Starkregen).await
+    })
+    .expect("entfernen");
+
+    assert_eq!(
+        rh_qualifikationen(&pool, 1).await,
+        vec![
+            "Rettungshundeführer",
+            "Rettungshundeführer Fläche",
+            "Rettungshundeführer Mantrailing",
+        ]
+    );
+    erwarte_zeile(&bericht, DemoStammdatenArt::Qualifikation, 2, 3);
+    assert_eq!(
+        anzahl(
+            &pool,
+            "SELECT COUNT(*) FROM demo_herkunft WHERE tabelle = 'qualifikation' AND 1 = ?",
+            1
+        )
+        .await,
+        0,
+        "die Marke fällt auch an einem behaltenen Eintrag"
     );
 }

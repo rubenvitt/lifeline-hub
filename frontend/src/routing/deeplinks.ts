@@ -2157,6 +2157,17 @@ export function parseMeldungInhalt(params: URLSearchParams): string | null {
   return inhalt ? inhalt : null;
 }
 
+/**
+ * „Nachschub melden“ am Material-Gerät (LLH-2538): UHS-Tablet, UHS-Laptop und Bereitstellungsraum.
+ * Mit `ausfall` die Ausfall-Meldung eines Geräts (Kennung des Postens). Liegt neben den
+ * Postenseiten unter `material/`, damit das Navigationsziel „Material“ aktiv bleibt.
+ */
+export function geraetNachschubPfad(einsatzId: number, opts: { ausfall?: number } = {}): string {
+  return mitQuery(`${GERAET_START_PFAD}/${einsatzId}/material/nachschub`, {
+    ausfall: opts.ausfall,
+  });
+}
+
 /** Verpflegung des Verpflegungsgeräts (LFH-1044), Startseite der Ansicht. */
 export function geraetVerpflegungPfad(einsatzId: number): string {
   return `${GERAET_START_PFAD}/${einsatzId}/verpflegung`;

@@ -16601,3 +16601,70 @@ async fn migration_0429_baut_demo_herkunft_mit_konto_neu() {
         .unwrap();
     assert_eq!(rest, 0, "die Kaskade an demo_import bleibt");
 }
+
+/// `demo_herkunft` wird für mitgebrachte Katalogeinträge neu gebaut (LLH-2533, ADR-0174): Zeilen,
+/// Spalten, Schlüssel und die Kaskade an `demo_import` bleiben, nur der CHECK kennt
+/// `qualifikation` und `fahrzeug_status` dazu.
+#[tokio::test]
+async fn migration_0447_baut_demo_herkunft_mit_katalog_neu() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 446).await;
+    sqlx::raw_sql(
+        "INSERT INTO organisation (id, name) VALUES (1, 'Orga'); \
+             INSERT INTO demo_import (id, org_id, einsatz_id, bericht) VALUES (5, 1, 9, '{}'); \
+             INSERT INTO demo_herkunft (import_id, tabelle, datensatz_id) \
+                 VALUES (5, 'fahrzeug', 2), (5, 'konto', 1);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let alle = "SELECT import_id, tabelle, datensatz_id FROM demo_herkunft \
+                    ORDER BY tabelle, datensatz_id";
+    let vorher: Vec<(i64, String, i64)> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+    let schema_vorher = schema_von(&pool, "demo_herkunft").await;
+    let ddl_vorher = ddl_ohne_namen(&pool, "demo_herkunft").await;
+
+    migriere_bis(&pool, 447).await;
+
+    let nachher: Vec<(i64, String, i64)> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+    assert_eq!(nachher, vorher, "jede Marke übersteht den Neubau");
+    assert_eq!(schema_von(&pool, "demo_herkunft").await, schema_vorher);
+    assert_eq!(
+        ddl_ohne_namen(&pool, "demo_herkunft").await.replacen(
+            ", 'qualifikation', 'fahrzeug_status'",
+            "",
+            1
+        ),
+        ddl_vorher,
+        "die DDL unterscheidet sich ausschließlich im tabelle-CHECK"
+    );
+    for tabelle in ["qualifikation", "fahrzeug_status"] {
+        sqlx::query(
+            "INSERT INTO demo_herkunft (import_id, tabelle, datensatz_id) VALUES (5, ?, 7)",
+        )
+        .bind(tabelle)
+        .execute(&pool)
+        .await
+        .unwrap_or_else(|e| panic!("der neue CHECK nimmt {tabelle}: {e}"));
+    }
+    assert!(sqlx::query(
+        "INSERT INTO demo_herkunft (import_id, tabelle, datensatz_id) VALUES (5, 'foo', 1)"
+    )
+    .execute(&pool)
+    .await
+    .is_err());
+    let reste: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'demo_herkunft_neu'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(reste, 0, "keine Reste der Zwischentabelle");
+    sqlx::query("DELETE FROM demo_import WHERE id = 5")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let rest: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM demo_herkunft")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rest, 0, "die Kaskade an demo_import bleibt");
+}

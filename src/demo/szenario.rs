@@ -139,7 +139,7 @@ pub const FAHRZEUGE: [FahrzeugVorlage; 8] = [
     },
 ];
 
-pub const PERSONAL: [PersonalVorlage; 12] = [
+pub const PERSONAL: [PersonalVorlage; 19] = [
     PersonalVorlage {
         schluessel: "zugfuehrer",
         name: "Max Mustermann",
@@ -223,6 +223,57 @@ pub const PERSONAL: [PersonalVorlage; 12] = [
         personalnummer: "DEMO-P-012",
         staerke_position: "mannschaft",
         qualifikationen: &["Sprechfunker"],
+    },
+    // Rettungshundegruppe (LLH-2533, Konzept LLH-2300 A): ein Team ist ein Hundeführer mit der
+    // Qualifikation seiner Sparte; der Hund zählt nicht in die Stärke.
+    PersonalVorlage {
+        schluessel: "rh_gf",
+        name: "Ida Muster",
+        personalnummer: "DEMO-P-013",
+        staerke_position: "unterfuehrer",
+        qualifikationen: &["Gruppenführer", "Rettungshundeführer Fläche"],
+    },
+    PersonalVorlage {
+        schluessel: "rh_hf1",
+        name: "Ben Beispiel",
+        personalnummer: "DEMO-P-014",
+        staerke_position: "mannschaft",
+        qualifikationen: &["Rettungshundeführer Fläche"],
+    },
+    PersonalVorlage {
+        schluessel: "rh_helfer1",
+        name: "Jana Probe",
+        personalnummer: "DEMO-P-015",
+        staerke_position: "mannschaft",
+        qualifikationen: &["Sprechfunker"],
+    },
+    PersonalVorlage {
+        schluessel: "rh_hf2",
+        name: "Lea Vorlage",
+        personalnummer: "DEMO-P-016",
+        staerke_position: "mannschaft",
+        qualifikationen: &["Rettungshundeführer Fläche", "Sanitäter"],
+    },
+    PersonalVorlage {
+        schluessel: "rh_helfer2",
+        name: "Finn Exempel",
+        personalnummer: "DEMO-P-017",
+        staerke_position: "mannschaft",
+        qualifikationen: &["Sprechfunker"],
+    },
+    PersonalVorlage {
+        schluessel: "rh_hf3",
+        name: "Tom Platzhalter",
+        personalnummer: "DEMO-P-018",
+        staerke_position: "mannschaft",
+        qualifikationen: &["Rettungshundeführer Mantrailing"],
+    },
+    PersonalVorlage {
+        schluessel: "rh_helfer3",
+        name: "Eva Muster",
+        personalnummer: "DEMO-P-019",
+        staerke_position: "mannschaft",
+        qualifikationen: &["Sanitäter"],
     },
 ];
 
@@ -320,7 +371,7 @@ pub fn schichtmodell() -> Result<crate::schichtmodell::Werte, AppError> {
 
 /// Der Sanitätszug mit seiner Rettungsstaffel, so wie das Drehbuch sie im Einsatz bildet
 /// (Spec `demo-daten`, „Demo-Vorlage mit Untereinheit“). Eltern stehen vor ihren Kindern.
-pub const EINHEITEN_VORLAGEN: [EinheitVorlageStamm; 2] = [
+pub const EINHEITEN_VORLAGEN: [EinheitVorlageStamm; 6] = [
     EinheitVorlageStamm {
         schluessel: "san_zug",
         name: "Sanitätszug Musterstadt",
@@ -353,7 +404,119 @@ pub const EINHEITEN_VORLAGEN: [EinheitVorlageStamm; 2] = [
         quali_soll: &[("Notfallsanitäter", 1), ("Rettungssanitäter", 2)],
         sortier: 20,
     },
+    // LLH-2533: Rettungshundegruppe mit drei Trupps. Typ „Trupp“ (nicht „Rettungshundetrupp“),
+    // damit das Zeichen die Größe trägt (`groesseAusLabel`); die Sparte steht im Namen.
+    EinheitVorlageStamm {
+        schluessel: "rh_gruppe",
+        name: "Rettungshundegruppe",
+        typ: "Gruppe",
+        ueber: None,
+        tz_fachaufgabe: Some("rettungshunde"),
+        tz_organisation: Some("hilfsorganisation"),
+        fahrzeuge: &[],
+        personal: &[vp("rh_gf", None, Some(StaerkePosition::Unterfuehrer))],
+        quali_soll: &[("Gruppenführer", 1)],
+        sortier: 30,
+    },
+    EinheitVorlageStamm {
+        schluessel: "rh_flaeche1",
+        name: "RH-Trupp Fläche 1",
+        typ: "Trupp",
+        ueber: Some("rh_gruppe"),
+        tz_fachaufgabe: Some("rettungshunde"),
+        tz_organisation: Some("hilfsorganisation"),
+        fahrzeuge: &[],
+        personal: &[vp("rh_hf1", None, None), vp("rh_helfer1", None, None)],
+        quali_soll: &[("Rettungshundeführer Fläche", 1)],
+        sortier: 31,
+    },
+    EinheitVorlageStamm {
+        schluessel: "rh_flaeche2",
+        name: "RH-Trupp Fläche 2",
+        typ: "Trupp",
+        ueber: Some("rh_gruppe"),
+        tz_fachaufgabe: Some("rettungshunde"),
+        tz_organisation: Some("hilfsorganisation"),
+        fahrzeuge: &[],
+        personal: &[vp("rh_hf2", None, None), vp("rh_helfer2", None, None)],
+        quali_soll: &[("Rettungshundeführer Fläche", 1)],
+        sortier: 32,
+    },
+    EinheitVorlageStamm {
+        schluessel: "rh_mantrailing",
+        name: "RH-Trupp Mantrailing",
+        typ: "Trupp",
+        ueber: Some("rh_gruppe"),
+        tz_fachaufgabe: Some("rettungshunde"),
+        tz_organisation: Some("hilfsorganisation"),
+        fahrzeuge: &[],
+        personal: &[vp("rh_hf3", None, None), vp("rh_helfer3", None, None)],
+        quali_soll: &[("Rettungshundeführer Mantrailing", 1)],
+        sortier: 33,
+    },
 ];
+
+/// Qualifikationen, die die Starkregen-Lage mitbringt (LLH-2533, ADR-0174): die Sparten der
+/// Rettungshundeführer, verkettet auf „Rettungshundeführer“. Der Eintrag, den eine Sparte
+/// einschließt, steht vor ihr.
+pub const QUALIFIKATIONEN: [QualifikationVorlage; 5] = [
+    QualifikationVorlage {
+        label: "Rettungshundeführer",
+        schliesst_ein: None,
+    },
+    QualifikationVorlage {
+        label: "Rettungshundeführer Fläche",
+        schliesst_ein: Some("Rettungshundeführer"),
+    },
+    QualifikationVorlage {
+        label: "Rettungshundeführer Trümmer",
+        schliesst_ein: Some("Rettungshundeführer"),
+    },
+    QualifikationVorlage {
+        label: "Rettungshundeführer Mantrailing",
+        schliesst_ein: Some("Rettungshundeführer"),
+    },
+    QualifikationVorlage {
+        label: "Rettungshundeführer Wasser",
+        schliesst_ein: Some("Rettungshundeführer"),
+    },
+];
+
+/// Status ohne FMS-Anker, die die Starkregen-Lage für Einheiten ohne Fahrzeug mitbringt
+/// (LLH-2533, Konzept LLH-2300 Z1): Such- und Ruhephasen eines Rettungshundetrupps, jeweils mit
+/// „seit“. Keine eigene Grenze.
+pub const EINHEITENSTATUS: [EinheitenstatusVorlage; 2] = [
+    EinheitenstatusVorlage {
+        label: STATUS_SUCHE,
+        kategorie: StatusKategorie::Gebunden,
+    },
+    EinheitenstatusVorlage {
+        label: STATUS_PAUSE,
+        kategorie: StatusKategorie::NichtVerfuegbar,
+    },
+];
+
+/// Einheitenstatus „Suche“ (LLH-2533).
+pub const STATUS_SUCHE: &str = "Suche";
+/// Einheitenstatus „Pause“ (LLH-2533).
+pub const STATUS_PAUSE: &str = "Pause";
+
+/// Qualifikation, die eine Lage mitbringt, wenn sie der Organisation fehlt (LLH-2533, ADR-0174).
+/// Kennung ist das Label; `schliesst_ein` ist das Label einer Qualifikation, die die Lage ebenfalls
+/// mitbringt oder die die Organisation hat.
+#[derive(Debug, Clone, Copy)]
+pub struct QualifikationVorlage {
+    pub label: &'static str,
+    pub schliesst_ein: Option<&'static str>,
+}
+
+/// Status einer Einheit ohne Fahrzeug (Fahrzeugstatus-Katalog, ohne FMS-Anker), den eine Lage
+/// mitbringt, wenn er der Organisation fehlt (LLH-2533, ADR-0174). Kennung ist das Label.
+#[derive(Debug, Clone, Copy)]
+pub struct EinheitenstatusVorlage {
+    pub label: &'static str,
+    pub kategorie: StatusKategorie,
+}
 
 /// Ein Katalogeintrag, den das Szenario braucht. Aufgelöst wird er über
 /// [`super::katalog::aufloesen_tx`], nur gegen aktive Einträge der eigenen Organisation.
@@ -367,6 +530,8 @@ pub enum Katalogeintrag {
     FahrzeugstatusFms(i64),
     /// Erster aktiver Fahrzeugstatus der Kategorie.
     FahrzeugstatusKategorie(StatusKategorie),
+    /// Fahrzeugstatus über sein Label: ein Status ohne FMS-Anker, etwa „Suche“ (LLH-2533).
+    FahrzeugstatusLabel(&'static str),
     /// Personalstatus über sein Label.
     Personalstatus(&'static str),
     /// Erster aktiver Personalstatus der Kategorie.
@@ -407,6 +572,11 @@ pub struct Szenario {
     pub personal: &'static [PersonalVorlage],
     pub material: &'static [MaterialVorlage],
     pub einheiten_vorlagen: &'static [EinheitVorlageStamm],
+    /// Qualifikationen, die die Lage mitbringt, falls sie der Organisation fehlen (LLH-2533,
+    /// ADR-0174); leer = keine.
+    pub qualifikationen: &'static [QualifikationVorlage],
+    /// Einheitenstatus ohne FMS-Anker, die die Lage mitbringt (LLH-2533, ADR-0174); leer = keine.
+    pub einheitenstatus: &'static [EinheitenstatusVorlage],
     /// `None`: die Lage bringt kein Schichtmodell mit, und der Demo-Einsatz bekommt keins.
     pub schichtmodell: Option<SchichtmodellVorlage>,
     /// Demo-Planung ohne Einsatz (LLH-1585); `None`: die Lage bringt keine mit.
@@ -441,7 +611,19 @@ impl Szenario {
         let mut bedarf = Vec::new();
         for schritt in self.drehbuch {
             let eintrag = match schritt.vorgang {
-                Vorgang::Einheit(v) => Some(Katalogeintrag::Einheitstyp(v.typ)),
+                Vorgang::Einheit(v) => {
+                    // Das Qualifikationssoll steht vor dem Typ, damit `bedarf` geordnet bleibt.
+                    for (label, _) in v.quali_soll {
+                        let q = Katalogeintrag::Qualifikation(label);
+                        if !bedarf.contains(&q) {
+                            bedarf.push(q);
+                        }
+                    }
+                    Some(Katalogeintrag::Einheitstyp(v.typ))
+                }
+                Vorgang::HandstatusLabel { status, .. } => {
+                    Some(Katalogeintrag::FahrzeugstatusLabel(status))
+                }
                 Vorgang::FahrzeugDisponieren { .. } => Some(
                     Katalogeintrag::FahrzeugstatusKategorie(StatusKategorie::Gebunden),
                 ),
@@ -532,6 +714,29 @@ impl Szenario {
         bedarf
     }
 
+    /// Ob die Lage den Eintrag selbst mitbringt (LLH-2533, ADR-0174): eine ihrer
+    /// [`Szenario::qualifikationen`] oder einer ihrer [`Szenario::einheitenstatus`]. Solche
+    /// Einträge legt der Import an, wenn sie fehlen, statt mit 422 abzubrechen.
+    pub fn bringt_mit(&self, eintrag: Katalogeintrag) -> bool {
+        match eintrag {
+            Katalogeintrag::Qualifikation(label) => {
+                self.qualifikationen.iter().any(|q| q.label == label)
+            }
+            Katalogeintrag::FahrzeugstatusLabel(label) => {
+                self.einheitenstatus.iter().any(|s| s.label == label)
+            }
+            _ => false,
+        }
+    }
+
+    /// Katalogbedarf ohne die Einträge, die die Lage mitbringt: was die Organisation haben muss.
+    pub fn katalog_bedarf_der_org(&self) -> Vec<Katalogeintrag> {
+        self.katalog_bedarf()
+            .into_iter()
+            .filter(|e| !self.bringt_mit(*e))
+            .collect()
+    }
+
     /// Gesamter Katalogbedarf des Szenarios: Stammdaten, dann Einsatz.
     pub fn katalog_bedarf(&self) -> Vec<Katalogeintrag> {
         let mut bedarf = self.katalog_bedarf_stammdaten();
@@ -587,6 +792,10 @@ pub struct EinheitSchritt {
     pub abschnitt: &'static str,
     pub ueber: Option<&'static str>,
     pub sortier: i64,
+    /// Fachaufgabe im taktischen Zeichen (`FACHAUFGABE_OPTIONS`); `None` = keine (LLH-2533).
+    pub tz_fachaufgabe: Option<&'static str>,
+    /// Eigenes Qualifikationssoll als (Label, Anzahl); leer = das des Typs (LLH-2533).
+    pub quali_soll: &'static [(&'static str, i64)],
 }
 
 /// Typ eines fachlichen ETB-Eintrags — nur die Typen, die ein Mensch frei erfasst. Meldung und
@@ -996,6 +1205,12 @@ pub enum Vorgang {
     /// Status von Hand an einer Einheit ohne Fahrzeug (Katalog: FMS-Status der Org). ETB wie die
     /// Route: „Einheit «…»: Status «…» → «…»“.
     Handstatus { einheit: &'static str, fms: i64 },
+    /// Wie [`Vorgang::Handstatus`], der Status über sein Label: ein Status ohne FMS-Anker, den die
+    /// Lage mitbringt, etwa „Suche“ (LLH-2533, Konzept LLH-2300 Z1).
+    HandstatusLabel {
+        einheit: &'static str,
+        status: &'static str,
+    },
     /// Ablösungsschicht beginnen, Beginn = Schrittzeit, mit eigenem Rhythmus: die Fälligkeit
     /// liegt damit fest relativ zum Import (ADR-0164), nicht an den Wechselzeiten.
     Schicht {
@@ -1090,6 +1305,8 @@ pub(super) const fn einheit(
             abschnitt,
             ueber: None,
             sortier,
+            tz_fachaufgabe: None,
+            quali_soll: &[],
         }),
     )
 }
@@ -1114,8 +1331,40 @@ pub(super) const fn untereinheit(
             abschnitt,
             ueber: Some(ueber),
             sortier,
+            tz_fachaufgabe: None,
+            quali_soll: &[],
         }),
     )
+}
+
+/// Rettungshundeeinheit (LLH-2533): Fachaufgabe „Rettungshunde“ und eigenes Qualifikationssoll.
+#[allow(clippy::too_many_arguments)]
+const fn rh_einheit(
+    vor_min: i64,
+    schluessel: &'static str,
+    name: &'static str,
+    typ: &'static str,
+    ueber: Option<&'static str>,
+    sortier: i64,
+    quali_soll: &'static [(&'static str, i64)],
+) -> Schritt {
+    s(
+        vor_min,
+        Vorgang::Einheit(EinheitSchritt {
+            schluessel,
+            name,
+            typ,
+            abschnitt: "ea4",
+            ueber,
+            sortier,
+            tz_fachaufgabe: Some("rettungshunde"),
+            quali_soll,
+        }),
+    )
+}
+
+const fn handstatus_label(vor_min: i64, einheit: &'static str, status: &'static str) -> Schritt {
+    s(vor_min, Vorgang::HandstatusLabel { einheit, status })
 }
 
 pub(super) const fn besatzung(
@@ -1944,6 +2193,82 @@ pub const DREHBUCH: &[Schritt] = &[
         Some(Sichtungskategorie::Sk3),
         None,
     ),
+    // LLH-2533: Vermisstensuche mit der Rettungshundegruppe (Konzept LLH-2300: A, Z1, S1).
+    lagemeldung(
+        138,
+        "Leitstelle Musterstadt",
+        "Angehörige melden einen älteren Anwohner aus dem Mühlbachweg als vermisst, zuletzt \
+         vor zwei Stunden am Ufer des Mühlbachs gesehen.",
+    ),
+    entscheidung(
+        136,
+        "Einsatzabschnitt Personensuche wird gebildet, Rettungshundegruppe über die Leitstelle \
+         alarmiert.",
+    ),
+    abschnitt(
+        135,
+        AbschnittVorlage {
+            schluessel: "ea4",
+            name: "Personensuche",
+            kurzbezeichnung: "EA 4",
+            ueber: None,
+            lagezustand: Some(AbschnittLagezustand::Angespannt),
+            abschnittsauftrag: "Suche nach der vermissten Person entlang des Mühlbachs",
+            sortier: 40,
+            rufname: "Rotkreuz Musterstadt 1/40-1",
+            mobil: None,
+        },
+    ),
+    rh_einheit(
+        130,
+        "rh_gruppe",
+        "Rettungshundegruppe",
+        "Gruppe",
+        None,
+        60,
+        &[("Gruppenführer", 1)],
+    ),
+    rh_einheit(
+        130,
+        "rh_flaeche1",
+        "RH-Trupp Fläche 1",
+        "Trupp",
+        Some("rh_gruppe"),
+        61,
+        &[("Rettungshundeführer Fläche", 1)],
+    ),
+    rh_einheit(
+        130,
+        "rh_flaeche2",
+        "RH-Trupp Fläche 2",
+        "Trupp",
+        Some("rh_gruppe"),
+        62,
+        &[("Rettungshundeführer Fläche", 1)],
+    ),
+    rh_einheit(
+        130,
+        "rh_mantrailing",
+        "RH-Trupp Mantrailing",
+        "Trupp",
+        Some("rh_gruppe"),
+        63,
+        &[("Rettungshundeführer Mantrailing", 1)],
+    ),
+    dispo_personal(128, "rh_gf"),
+    dispo_personal(128, "rh_hf1"),
+    dispo_personal(128, "rh_helfer1"),
+    dispo_personal(128, "rh_hf2"),
+    dispo_personal(128, "rh_helfer2"),
+    dispo_personal(128, "rh_hf3"),
+    dispo_personal(128, "rh_helfer3"),
+    personal_zu(126, "rh_gf", "rh_gruppe"),
+    personal_zu(126, "rh_hf1", "rh_flaeche1"),
+    personal_zu(126, "rh_helfer1", "rh_flaeche1"),
+    personal_zu(126, "rh_hf2", "rh_flaeche2"),
+    personal_zu(126, "rh_helfer2", "rh_flaeche2"),
+    personal_zu(126, "rh_hf3", "rh_mantrailing"),
+    personal_zu(126, "rh_helfer3", "rh_mantrailing"),
     fms(120, "ktw2", 6),
     erledigt(119, "lagebesprechung"),
     entscheidung(
@@ -2013,6 +2338,8 @@ pub const DREHBUCH: &[Schritt] = &[
             status: MaterialStatus::DesinfektionNoetig,
         },
     ),
+    handstatus_label(101, "rh_mantrailing", STATUS_SUCHE),
+    handstatus_label(101, "rh_flaeche2", STATUS_SUCHE),
     rueckmeldung(
         100,
         "Logistiktrupp",
@@ -2084,6 +2411,13 @@ pub const DREHBUCH: &[Schritt] = &[
             erhebung: Erhebung::Gezaehlt,
         },
     ),
+    s(
+        69,
+        Vorgang::Handstatus {
+            einheit: "rh_mantrailing",
+            fms: 4,
+        },
+    ),
     lagemeldung(
         65,
         "Leitstelle Musterstadt",
@@ -2130,6 +2464,13 @@ pub const DREHBUCH: &[Schritt] = &[
          Veränderungen sofort melden.",
         Some("Kirchstraße"),
     ),
+    handstatus_label(51, "rh_flaeche2", STATUS_PAUSE),
+    rueckmeldung(
+        50,
+        "RH-Trupp Fläche 2",
+        "rh_flaeche2",
+        "Westufer bis zum Wehr abgesucht, ohne Befund. Hund in Ruhezeit.",
+    ),
     person(
         50,
         "Emil",
@@ -2156,6 +2497,13 @@ pub const DREHBUCH: &[Schritt] = &[
             belegt: 71,
         },
     ),
+    // Innerhalb der Rückmeldefrist: überfällig ist im Drehbuch nur eine Einheit.
+    rueckmeldung(
+        38,
+        "RH-Trupp Mantrailing",
+        "rh_mantrailing",
+        "Spur vom Wohnhaus bis zum Mühlbachufer verfolgt, sie endet an der Fußgängerbrücke.",
+    ),
     rueckmeldung(
         35,
         "Rettungsstaffel",
@@ -2168,6 +2516,15 @@ pub const DREHBUCH: &[Schritt] = &[
         "Weitere Sanitätsgruppe über die Leitstelle nachgefordert. Die Betreuung richtet \
          zusätzliche Plätze in der Gesamtschule ein.",
     ),
+    auftrag(
+        27,
+        "a_flaeche",
+        "rh_flaeche1",
+        "Flächensuche am Ostufer des Mühlbachs zwischen Fußgängerbrücke und Wehr, Befund sofort \
+         melden.",
+        Some("Mühlbach, Ostufer an der Fußgängerbrücke"),
+    ),
+    handstatus_label(26, "rh_flaeche1", STATUS_SUCHE),
     rueckmeldung(
         25,
         "Betreuungsgruppe",
@@ -2193,6 +2550,12 @@ pub const DREHBUCH: &[Schritt] = &[
     // Lagebesprechung und ihr Großbild „kein Termin“, während die Erinnerung läuft.
     lagebesprechung_termin(20, -20),
     rueckmeldung(
+        18,
+        "Rettungshundegruppe",
+        "rh_gruppe",
+        "Fläche 1 sucht am Ostufer, Fläche 2 in Ruhezeit, Mantrailing an der Fußgängerbrücke.",
+    ),
+    rueckmeldung(
         15,
         "Sanitätsgruppe UHS",
         "uhs",
@@ -2216,6 +2579,8 @@ pub const STARKREGEN: Szenario = Szenario {
     personal: &PERSONAL,
     material: &MATERIAL,
     einheiten_vorlagen: &EINHEITEN_VORLAGEN,
+    qualifikationen: &QUALIFIKATIONEN,
+    einheitenstatus: &EINHEITENSTATUS,
     schichtmodell: Some(SchichtmodellVorlage {
         bezeichnung: SCHICHTMODELL_BEZEICHNUNG,
         werte: schichtmodell,
@@ -2672,6 +3037,13 @@ mod tests {
                     assert!(einheiten.contains(einheit), "{einheit} nicht gebildet");
                     assert!((0..=9).contains(&fms), "FMS {fms}");
                 }
+                Vorgang::HandstatusLabel { einheit, status } => {
+                    assert!(einheiten.contains(einheit), "{einheit} nicht gebildet");
+                    assert!(
+                        STARKREGEN.einheitenstatus.iter().any(|s| s.label == status),
+                        "Status {status} bringt die Lage nicht mit"
+                    );
+                }
                 Vorgang::Schicht { einheit, .. } => {
                     assert!(einheiten.contains(einheit), "{einheit} nicht gebildet");
                     assert!(schichten.insert(einheit), "{einheit}: zweite Schicht");
@@ -2734,8 +3106,14 @@ mod tests {
         }
         assert_eq!(
             ueber,
-            vec![("zug", "rettung"), ("zug", "uhs")],
-            "zwei Untereinheiten unter dem Zug"
+            vec![
+                ("zug", "rettung"),
+                ("zug", "uhs"),
+                ("rh_gruppe", "rh_flaeche1"),
+                ("rh_gruppe", "rh_flaeche2"),
+                ("rh_gruppe", "rh_mantrailing"),
+            ],
+            "zwei Untereinheiten unter dem Zug, drei Trupps unter der Rettungshundegruppe"
         );
         assert!(besatzung.len() >= 2, "Besatzung: {besatzung:?}");
         let ohne_fahrzeug: Vec<_> = einheit_von
@@ -2748,7 +3126,8 @@ mod tests {
     }
 
     /// Der Einsatz-Bedarf folgt dem Drehbuch: jeder Einheitstyp und jeder FMS-Anker, der
-    /// vorkommt, dazu die beiden `gebunden`-Kategorien der Dispositionen.
+    /// vorkommt, dazu die beiden `gebunden`-Kategorien der Dispositionen, die Qualifikationen
+    /// aus dem Soll der Einheiten und die Handstatus nach Namen (ADR-0174).
     #[test]
     fn einsatz_bedarf_folgt_dem_drehbuch() {
         let bedarf = STARKREGEN.katalog_bedarf_einsatz();
@@ -2763,10 +3142,15 @@ mod tests {
             Katalogeintrag::FahrzeugstatusFms(6),
             Katalogeintrag::FahrzeugstatusKategorie(StatusKategorie::Gebunden),
             Katalogeintrag::PersonalstatusKategorie(StatusKategorie::Gebunden),
+            Katalogeintrag::Qualifikation("Gruppenführer"),
+            Katalogeintrag::Qualifikation("Rettungshundeführer Fläche"),
+            Katalogeintrag::Qualifikation("Rettungshundeführer Mantrailing"),
+            Katalogeintrag::FahrzeugstatusLabel(STATUS_SUCHE),
+            Katalogeintrag::FahrzeugstatusLabel(STATUS_PAUSE),
         ] {
             assert!(bedarf.contains(&erwartet), "{erwartet:?} fehlt");
         }
-        assert_eq!(bedarf.len(), 10, "jeder Eintrag einmal: {bedarf:?}");
+        assert_eq!(bedarf.len(), 15, "jeder Eintrag einmal: {bedarf:?}");
     }
 
     /// Fachwerte, die der Handler als 400/422 abwiese, prüft schon der Datentest: gültige

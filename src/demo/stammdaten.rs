@@ -52,6 +52,9 @@ pub struct StammdatenErgebnis {
     /// ID des Schichtmodells aus [`Szenario::schichtmodell`] (LLH-1122); `None`, wenn die Lage
     /// keins mitbringt (Stadtfest, LLH-1576).
     pub schichtmodell: Option<i64>,
+    /// Katalogeinträge, die die Lage mitbringt (LLH-2533, ADR-0174), angelegt oder mitbenutzt:
+    /// der Import nimmt sie in seine Katalog-IDs auf.
+    pub mitgebracht: Vec<(Katalogeintrag, i64)>,
     /// Je Art eine Zeile, in Enum-Reihenfolge (Fahrzeug, Personal, Material, Einheiten-Vorlage,
     /// Schichtmodell).
     /// Gezählt sind
@@ -113,6 +116,10 @@ pub async fn stammdaten_importieren_tx(
             "Demo-Stammdaten: Kopf {import_id} ist kein aktiver Import der Org {org_id}"
         )));
     }
+
+    // Was die Lage mitbringt, zuerst (LLH-2533): Personal und Vorlagen lösen es danach auf wie
+    // jeden anderen Eintrag.
+    let mitgebracht = mitgebrachte_anlegen_tx(conn, org_id, import_id, sz).await?;
 
     // Erst alle Kataloge auflösen, dann schreiben: ein fehlender Eintrag bricht ab, bevor
     // eine Zeile entsteht.
@@ -355,6 +362,7 @@ pub async fn stammdaten_importieren_tx(
         material,
         einheit_vorlagen,
         schichtmodell,
+        mitgebracht: mitgebracht.eintraege,
         je_art: vec![
             zeile(DemoStammdatenArt::Fahrzeug, f_angelegt, f_mitbenutzt),
             zeile(DemoStammdatenArt::Personal, p_angelegt, p_mitbenutzt),
@@ -365,8 +373,133 @@ pub async fn stammdaten_importieren_tx(
             zeile(DemoStammdatenArt::Planung, 0, 0),
             // Die Übungskonten legt der Import nach dem Einsatz an (`demo::uebungskonten`).
             zeile(DemoStammdatenArt::Konto, 0, 0),
+            zeile(
+                DemoStammdatenArt::Qualifikation,
+                mitgebracht.q_angelegt,
+                mitgebracht.q_mitbenutzt,
+            ),
+            zeile(
+                DemoStammdatenArt::Einheitenstatus,
+                mitgebracht.s_angelegt,
+                mitgebracht.s_mitbenutzt,
+            ),
         ],
     })
+}
+
+/// Was [`mitgebrachte_anlegen_tx`] angelegt oder mitbenutzt hat.
+#[derive(Debug, Default)]
+pub struct Mitgebracht {
+    pub eintraege: Vec<(Katalogeintrag, i64)>,
+    pub q_angelegt: i64,
+    pub q_mitbenutzt: i64,
+    pub s_angelegt: i64,
+    pub s_mitbenutzt: i64,
+}
+
+/// Legt die Qualifikationen und Einheitenstatus an, die die Lage mitbringt (LLH-2533, ADR-0174),
+/// und markiert sie mit `import_id`. Ein **aktiver** Eintrag gleichen Namens wird unverändert
+/// mitbenutzt, ohne Marke, auch ohne die Kette der Lage. Einen deaktivierten gleichen Namens hat
+/// `katalog::mitgebrachte_pruefen_tx` vorher mit 422 abgewiesen; trifft das Anlegen trotzdem auf
+/// ihn, endet es als 409 aus dem Fach-Repo.
+///
+/// Angelegt wird über dieselben Wege wie die Verwaltung (`qualifikation_repo::anlegen_tx` prüft
+/// die Kette), ans Ende der Sortierung.
+pub async fn mitgebrachte_anlegen_tx(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    import_id: i64,
+    sz: &Szenario,
+) -> Result<Mitgebracht, AppError> {
+    let mut m = Mitgebracht::default();
+    for q in sz.qualifikationen {
+        let vorhanden: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM qualifikation WHERE org_id = ? AND label = ? AND aktiv = 1 \
+             ORDER BY sortier, id LIMIT 1",
+        )
+        .bind(org_id)
+        .bind(q.label)
+        .fetch_optional(&mut *conn)
+        .await?;
+        let id = match vorhanden {
+            Some(id) => {
+                m.q_mitbenutzt += 1;
+                id
+            }
+            None => {
+                let schliesst_ein = match q.schliesst_ein {
+                    None => None,
+                    Some(label) => Some(
+                        match m
+                            .eintraege
+                            .iter()
+                            .find(|(e, _)| *e == Katalogeintrag::Qualifikation(label))
+                        {
+                            Some((_, id)) => *id,
+                            None => katalog::qualifikation_tx(conn, org_id, label).await?,
+                        },
+                    ),
+                };
+                let sortier: i64 = sqlx::query_scalar(
+                    "SELECT COALESCE(MAX(sortier), 0) + 10 FROM qualifikation WHERE org_id = ?",
+                )
+                .bind(org_id)
+                .fetch_one(&mut *conn)
+                .await?;
+                let id = crate::personal::qualifikation_repo::anlegen_tx(
+                    conn,
+                    org_id,
+                    q.label,
+                    sortier,
+                    schliesst_ein,
+                )
+                .await?
+                .id;
+                markieren(conn, import_id, DemoStammdatenArt::Qualifikation, id).await?;
+                m.q_angelegt += 1;
+                id
+            }
+        };
+        m.eintraege
+            .push((Katalogeintrag::Qualifikation(q.label), id));
+    }
+    for st in sz.einheitenstatus {
+        let vorhanden: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM fahrzeug_status WHERE org_id = ? AND label = ? AND aktiv = 1 \
+             ORDER BY sortier, id LIMIT 1",
+        )
+        .bind(org_id)
+        .bind(st.label)
+        .fetch_optional(&mut *conn)
+        .await?;
+        let id = match vorhanden {
+            Some(id) => {
+                m.s_mitbenutzt += 1;
+                id
+            }
+            None => {
+                // Ohne FMS-Anker: der Status ist nur von Hand setzbar, nie über Funk.
+                let id: i64 = sqlx::query_scalar(
+                    "INSERT INTO fahrzeug_status (org_id, label, kategorie, fms_anker, sortier) \
+                     VALUES (?1, ?2, ?3, NULL, \
+                         (SELECT COALESCE(MAX(sortier), 0) + 10 FROM fahrzeug_status \
+                          WHERE org_id = ?1)) \
+                     RETURNING id",
+                )
+                .bind(org_id)
+                .bind(st.label)
+                .bind(st.kategorie.as_str())
+                .fetch_one(&mut *conn)
+                .await?;
+                markieren(conn, import_id, DemoStammdatenArt::Einheitenstatus, id).await?;
+                m.s_angelegt += 1;
+                id
+            }
+        };
+        m.eintraege
+            .push((Katalogeintrag::FahrzeugstatusLabel(st.label), id));
+    }
+    Ok(m)
 }
 
 /// Ordnet eine neu angelegte Zeile dem Import-Kopf zu. `tabelle` ist der Wire-Wert der Art,

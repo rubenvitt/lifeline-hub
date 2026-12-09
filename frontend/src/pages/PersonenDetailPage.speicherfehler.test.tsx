@@ -797,6 +797,7 @@ describe('PersonenDetailPage — Aufenthalt, Bezüge und Abgleich (LFH-1077)', (
           einsatz_id: 1,
           vermisst_person_id: 10,
           gefunden_person_id: 21,
+          // Die Seite nennt die Registriernummer, nie die ID (LLH-2303).
           vermisst_registrier_nr: 10,
           gefunden_registrier_nr: 21,
           status: 'verdacht',
