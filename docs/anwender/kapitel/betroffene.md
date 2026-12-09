@@ -401,7 +401,8 @@ Breite und Länge wie „52.2691/9.1342“ eingeben (ein Komma als Dezimalzeiche
    wählen und in der Spalte „Abgleich vorschlagen“ die gefundene Person wählen.
 4. Wer das Recht „Personendaten-Protokolle und Exporte“ hat (mitgeliefert: die Einsatzverwaltung),
    öffnet die vermisste Person und entscheidet unter „Vermisstenabgleich“ mit „Bestätigen“ oder
-   „Verwerfen“.
+   „Verwerfen“. Dort steht die Registriernummer der gefundenen Person; ein Tipp darauf öffnet sie.
+   Bei der gefundenen Person steht umgekehrt die Nummer der vermissten.
 
 Nach dem Bestätigen steht die Vermisstmeldung auf dem Status „abgemeldet“, und das
 Einsatztagebuch vermerkt „Vermisstmeldung R-… aufgeklärt — identisch mit R-…“.
@@ -422,6 +423,18 @@ Mit dem Recht „Personendaten-Protokolle und Exporte“ (mitgeliefert: die Eins
    Listenzugriffe aus der Zeit, in der die Person erfasst war.
 
 ## Hintergrund
+
+### Registriernummer
+
+Die Registriernummer zählt je Einsatz ab R-001, in der Reihenfolge der Erfassung, gleich auf
+welchem Weg die Person hinzukommt: Maske, Kurzeingabe, „Vermisst melden“, Registrierung in einer
+Betreuungsstelle oder Helfer-App. Eine stornierte Person behält ihre Nummer, sie wird nicht neu
+vergeben; darum kann die Liste Lücken zeigen. Quittung, Liste, die Seite der Person, der
+Vermisstenabgleich, das Einsatztagebuch und die Alarme nennen dieselbe Nummer.
+
+Die PAT-Nummer ist die Nummer der Patientenanhängetasche und kommt von außen. Die Zahl in der
+Adresse einer Person (`…/personen/…`) ist eine interne Kennung, die über alle Einsätze zählt, und
+keine Registriernummer. Tiere (T-…) und Schäden (S-…) zählen je Einsatz für sich.
 
 ### Status und Sichtung
 
