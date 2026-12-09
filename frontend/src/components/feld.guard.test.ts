@@ -123,7 +123,6 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
   },
   'pages/gefahren/ErlaeuterungsMarke.tsx': { anzahl: 1, grund: 'CSS-Dreieck der Marke (Breite 0)' },
   'pages/gefahren/GefahrenPage.tsx': { anzahl: 1, grund: 'Spalte „Gefahrengebiete“ ab lg' },
-  'pages/lage-dashboard/LagePaneele.tsx': { anzahl: 1, grund: 'Farbfeld der Verlaufslegende' },
   'pages/lagekarte/KartenUeberlagerung.tsx': {
     anzahl: 1,
     grund: 'nur vorgelesener Text (Breite 1)',

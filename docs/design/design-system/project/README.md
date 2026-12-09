@@ -368,6 +368,10 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Farben vom Aufrufer; eine Reihe ohne Legende trägt die Textfarbe, eine offene Spanne ist
   gestrichelt bis jetzt. Keine Bewegung beim Zeichnen (Entscheidung Ruben 02.12.2026); die
   Box druckt nicht. Ein Baustein, den zwei Diagramme brauchen, kommt hierher, nicht in die Seite.
+  Mehrere Reihen bekommen die `Legende` als Schalter (`aria-pressed`): ausgeblendet heißt
+  durchgestrichen und leeres Kästchen, die letzte sichtbare Reihe bleibt an, der Zustand bleibt lokal
+  im Paneel; Skala, Ablesung und Aussage rechnen nur Sichtbares, die Aussage nennt das Ausgeblendete
+  (`legendeKern`, im Lagebild-Verlauf `ohneToene`).
   Wo ein Vorgang hängt (eine Zeile je Vorgang, Spanne je Phase), zeigt `Wasserfall`:
   Phasen aus Zeitstempeln über `phasenNachStand` (`wasserfallKern`), Farben je Phase aus
   `vorgangsPhaseFarbe` (ordinal Blau, kein Rot), „offen“ als Wort ohne Statusfarbe.
