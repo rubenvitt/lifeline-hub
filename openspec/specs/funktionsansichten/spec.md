@@ -67,12 +67,23 @@ Einsatzabschnitt“, „Ansicht Verpflegung“, „Ansicht Einheit“).
 | `personen`: Aufnahme in die eigene UHS, Stammdaten, Sichtung, Verbleib, Notizen, Verletzungen, Maßnahmen, Transport, Auswahl „Bestätigt von“ | S | S | — |
 | `personen`: Export, Druck, Abgleich, Anhänge | — | — | — |
 | `material`: Material der eigenen UHS | — | L | — |
-| `meldungen`: Meldung an die Einsatzleitung anlegen, eigene Meldungen lesen | — | L/S | — |
+| `meldungen`: Meldung an die Einsatzleitung anlegen, eigene Meldungen lesen | L/S¹ | L/S | — |
 | Lagemonitor-Lagebild (verdichtete Zahlen) | — | — | L |
 | `lagekarte`, `gefahrenzonen`, `einsatzabschnitte` ohne personenbezogene Ebenen | — | — | L |
 | alle übrigen Module, Einstellungen, Verwaltung | — | — | — |
 
+¹ Das UHS-Tablet meldet nur über „Nachschub melden“ und „Ausfall melden“ am Material der eigenen
+UHS (LLH-2538), ohne eigenen Bereich „Melden“.
+
 Der Lagemonitor MUST NOT schreiben dürfen, in keinem Modul.
+
+#### Scenario: Nachschub vom Gerät ist eine Meldung, nie eine Nachforderung
+
+- **WHEN** ein UHS-Tablet, ein UHS-Laptop oder ein Bereitstellungsraum-Gerät „Nachschub melden“
+  wählt
+- **THEN** öffnet sich die Meldung an die Einsatzleitung, vorbelegt mit den angekreuzten Posten
+  (vorgeschlagen: alle knappen und aufgebrauchten), Priorität „dringend“ und Art „Meldung“
+- **AND** kein Gerät legt eine Nachforderung an (403)
 
 #### Scenario: Tablet liest das ETB nicht
 

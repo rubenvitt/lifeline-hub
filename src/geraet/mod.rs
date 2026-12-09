@@ -236,7 +236,9 @@ impl Funktionsansicht {
     /// Die Module, deren Live-Ereignisse, Zähler und Freigaben das Gerät erhält.
     pub fn lese_module(self) -> &'static [&'static str] {
         match self {
-            Funktionsansicht::UhsTablet => &["unfallhilfsstellen", "personen"],
+            // LLH-2538: Meldungen nur für „Nachschub melden“ und „Ausfall melden“, ohne eigenen
+            // Bereich „Melden“; gelesen werden wie überall nur die eigenen.
+            Funktionsansicht::UhsTablet => &["unfallhilfsstellen", "personen", "meldungen"],
             Funktionsansicht::UhsLaptop => {
                 &["unfallhilfsstellen", "personen", "material", "meldungen"]
             }
@@ -345,7 +347,9 @@ const HELFER: &[(&str, &str)] = &[
 /// Platzverfügbarkeit, Personen der eigenen UHS mit Aufnahme, Stammdaten, Sichtung, Verbleib und
 /// Notizen sowie Transport, Maßnahmen und Verletzungen (PAT-Kern), dazu die Auswahl „Bestätigt
 /// von“ (LFH-1046). Jeder Handler hier prüft die Stelle über [`stelle`]; Grundriss, Stammdaten der UHS,
-/// Material, Status, Storno, Export, Druck, Abgleich und Anhänge fehlen bewusst.
+/// Material, Status, Storno, Export, Druck, Abgleich und Anhänge fehlen bewusst. Meldungen anlegen
+/// und die eigenen lesen wie der Laptop (LLH-2538), am Tablet nur über „Nachschub melden“ und
+/// „Ausfall melden“.
 const UHS_TABLET: &[(&str, &str)] = &[
     ("GET", "/api/incidents/{id}/uhs"),
     ("GET", "/api/incidents/{id}/uhs/{uid}"),
@@ -389,6 +393,9 @@ const UHS_TABLET: &[(&str, &str)] = &[
         "POST",
         "/api/incidents/{id}/persons/{pid}/injuries/{vid}/void",
     ),
+    // Nachschub und Ausfall an die Einsatzleitung (LLH-2538), nie als Nachforderung.
+    ("GET", "/api/incidents/{id}/reports"),
+    ("POST", "/api/incidents/{id}/reports"),
 ];
 /// Zusätzliche Einsatzrouten des UHS-Laptops: alles des Tablets, dazu Plätze, Stammdaten,
 /// Kräfte und Anhänge der eigenen UHS, Meldungen anlegen und die eigenen lesen. Material liest der Laptop
@@ -899,6 +906,23 @@ mod tests {
             "GET",
             "/api/incidents/{id}/uhs/{uid}/plan/image"
         ));
+    }
+
+    /// LLH-2538: das Tablet meldet Nachschub und Ausfall an die Einsatzleitung, korrigiert keine
+    /// Meldung und legt keine Nachforderung an.
+    #[test]
+    fn tablet_meldet_aber_fordert_nicht_nach() {
+        let t = Funktionsansicht::UhsTablet;
+        assert!(t.lese_module().contains(&"meldungen"));
+        assert!(darf_route(t, "POST", "/api/incidents/{id}/reports"));
+        assert!(darf_route(t, "GET", "/api/incidents/{id}/reports"));
+        for (m, p) in [
+            ("PATCH", "/api/incidents/{id}/reports/{mid}"),
+            ("POST", "/api/incidents/{id}/resource-requests"),
+            ("GET", "/api/incidents/{id}/resource-requests"),
+        ] {
+            assert!(!darf_route(t, m, p), "Tablet darf {m} {p} nicht");
+        }
     }
 
     #[test]

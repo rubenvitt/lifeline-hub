@@ -70,6 +70,12 @@ export type GeraetFaehigkeit =
    *  anlegen, bearbeiten, in Betrieb nehmen, auflösen, stornieren und Zeitfenstern zuordnen
    *  (LLH-1040). Das Gerät liest die Stellen und wählt sie beim Buchen. */
   | 'verpflegung-planen'
+  /**
+   * „Nachschub melden“ und „Ausfall melden“ (LLH-2538): eine Meldung an die Einsatzleitung zum
+   * Material am eigenen Ort, nie eine Nachforderung. UHS-Tablet (Meldungsweg nur über diese
+   * Einstiege), UHS-Laptop und Bereitstellungsraum.
+   */
+  | 'nachschub-melden'
   /** Sprünge in Module außerhalb der Ansicht (Lagekarte, Tiere, Schäden, Einsatzübersicht). */
   | 'fremde-module';
 
@@ -87,6 +93,12 @@ export function geraetDarf(geraet: GeraetAnzeige | null, faehigkeit: GeraetFaehi
     case 'br-eintreffen':
     case 'br-material':
       return geraet.ansicht === 'bereitstellungsraum';
+    case 'nachschub-melden':
+      return (
+        geraet.ansicht === 'uhs-tablet' ||
+        geraet.ansicht === 'uhs-laptop' ||
+        geraet.ansicht === 'bereitstellungsraum'
+      );
     case 'registrierliste-druck':
     case 'haushalt-umbauen':
       return geraet.ansicht === 'betreuungsstelle';
