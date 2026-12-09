@@ -101,6 +101,18 @@ async function waehleLoesen(user: ReturnType<typeof userEvent.setup>, bezeichnun
   await user.click(within(liste).getByRole('menuitem', { name: 'Lösen' }));
 }
 
+/** Mitschnitt der Bewegungen (LLH-2535): „Ausgeben“ bucht eine Menge, keinen Stand. */
+function bewegungMitschnitt(antwort?: () => Response) {
+  const gesendet: { url: string; body: unknown }[] = [];
+  server.use(
+    http.post('/api/incidents/1/material/:emId/movements', async ({ request }) => {
+      gesendet.push({ url: new URL(request.url).pathname, body: await request.json() });
+      return antwort ? antwort() : HttpResponse.json({}, { status: 201 });
+    }),
+  );
+  return gesendet;
+}
+
 function patchMitschnitt(antwort?: () => Response) {
   const gesendet: { url: string; body: unknown }[] = [];
   server.use(
@@ -127,8 +139,8 @@ describe('MaterialAmOrt (LLH-1225 D8)', () => {
     expect(zeile('Trage')).toHaveAttribute('data-row-key', expect.stringMatching(/^material-\d+$/));
   });
 
-  it('„Ausgeben“ nur am Verbrauchsgut mit Rest; der Dialog schickt die neue Ausgabe', async () => {
-    const gesendet = patchMitschnitt();
+  it('„Ausgeben“ nur am Verbrauchsgut mit Rest; der Dialog bucht die Menge als Bewegung', async () => {
+    const gesendet = bewegungMitschnitt();
     zeige();
     expect(within(zeile('Trage')).queryByRole('button', { name: /ausgeben/ })).toBeNull();
     expect(within(zeile('Zeltbahn')).queryByRole('button', { name: /ausgeben/ })).toBeNull();
@@ -143,14 +155,19 @@ describe('MaterialAmOrt (LLH-1225 D8)', () => {
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ausgeben' }));
     await waitFor(() =>
-      expect(gesendet).toEqual([{ url: '/api/incidents/1/material/1', body: { ausgegeben: 25 } }]),
+      expect(gesendet).toEqual([
+        {
+          url: '/api/incidents/1/material/1/movements',
+          body: { kind: 'issue', quantity: 5, client_id: expect.any(String) },
+        },
+      ]),
     );
     expect(await screen.findByText('Wolldecke: 5 ausgegeben')).toBeInTheDocument();
   });
 
   it('lehnt der Server „Ausgeben“ ab, bleibt der Dialog offen und nennt den Grund', async () => {
-    const gesendet = patchMitschnitt(() =>
-      HttpResponse.json({ error: 'Ausgabe übersteigt die Menge' }, { status: 422 }),
+    const gesendet = bewegungMitschnitt(() =>
+      HttpResponse.json({ error: 'Nur noch 3 von 50 übrig' }, { status: 409 }),
     );
     zeige();
     await userEvent.click(
@@ -160,7 +177,7 @@ describe('MaterialAmOrt (LLH-1225 D8)', () => {
     await userEvent.type(within(dialog).getByRole('spinbutton', { name: 'Menge ausgeben' }), '5');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ausgeben' }));
     await waitFor(() => expect(gesendet).toHaveLength(1));
-    expect(await within(dialog).findByText('Ausgabe übersteigt die Menge')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Nur noch 3 von 50 übrig')).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(screen.queryByText('Wolldecke: 5 ausgegeben')).toBeNull();
   });

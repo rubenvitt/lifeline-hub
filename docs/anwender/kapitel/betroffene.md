@@ -134,7 +134,8 @@ Tablet-Breite. Am Handy und in den Dichten „Komfortabel“ und „Handschuh“
    die Person steht gleich in der Liste. Enter auf dem leeren Feld sagt „Noch nichts
    eingegeben“. Escape leert das Feld, ohne zu speichern.
 4. Wird es mehr als eine Zeile, öffnet „Maske“ neben „Erfassen“ die Maske „Betroffene erfassen“
-   mit dem, was schon erkannt ist (Name, Geschlecht, Alter, Sichtung, Anlass, Koordinate).
+   mit dem, was schon erkannt ist (Name, Geschlecht, Alter, Sichtung, Anlass, Koordinate), mit
+   „>verm“ die Maske „Vermisst melden“.
 
 Die Kürzel stehen, solange das leere Feld den Fokus hat, als Tafel unter der Zeile: „Nachname, Vorname“; „m“, „w“ oder „d“ mit dem Alter (geschätzt als „~50“
 oder „ca 50“); die Sichtung als Farbe „rot“, „gelb“, „grün“, „blau“ (SK I bis SK IV) oder als
@@ -149,6 +150,15 @@ Für einen leichten Fall kommen Maßnahmen mit „+“ dazu, etwa „+kuehl“, 
 (Betreuung / Gespräch), „+waerme“ oder „+o2“, und „>entl“ für „versorgt und entlassen“. So legt
 „!hitze +kuehl >entl“ die Person wie der Dialog „Versorgt und entlassen“ an. Zu „>entl“ gehört ein
 Anlass.
+
+„>verm“ (auch „>vermisst“) meldet die Person als vermisst, wie „Vermisst melden“: „Kowalski, Anna
+w 34 >verm“ legt sie mit dem Status „vermisst“ an, mit demselben Alarm „Vermisstenmeldung“. Dazu
+passen Name, Geschlecht, Alter und „#Breite/Länge“ für den letzten bekannten Ort. Eine Sichtung,
+ein Anlass, Maßnahmen, „>entl“ und „@“ gehören zu einer angetroffenen Person; mit „>verm“ nennt
+die Zeile sie unter „Nicht erfasst: …“ („„sk3“ geht nicht mit vermisst“) und legt nichts an.
+„>verm“ allein reicht nicht: Wie in der Maske braucht die Meldung mindestens eine Angabe zur
+Person. „vermisst seit“ gilt ab der Meldung, „Melder / Kontakt“ steht danach in den
+Personendaten. Mit „>verm“ öffnet „Maske“ die Maske „Vermisst melden“.
 
 ### In der Liste nachsichten und Lücken schließen
 
@@ -382,7 +392,8 @@ Breite und Länge wie „52.2691/9.1342“ eingeben (ein Komma als Dezimalzeiche
 
 1. „Vermisst melden“ wählen. Oben stehen „Name“, „Vorname“, „Geschlecht“ und „Fundort“, unter
    „Weitere Angaben“ das geschätzte Alter, „vermisst seit“ und „Melder / Kontakt“; ohne Angabe
-   gilt „vermisst seit“ ab der Meldung.
+   gilt „vermisst seit“ ab der Meldung. Schneller geht es mit der Kurzeingabe und „>verm“, etwa
+   „Kowalski, Anna w 34 >verm“ (siehe „Eine Person mit der Kurzeingabe erfassen“).
 2. „Erfassen“ wählen. Die Person steht mit dem Status „vermisst“ in der Liste. Eine Meldung ganz
    ohne Angabe zur Person wird nicht angelegt: der Dialog nennt am Namen „Mindestens eine Angabe
    zur vermissten Person“.
@@ -390,7 +401,8 @@ Breite und Länge wie „52.2691/9.1342“ eingeben (ein Komma als Dezimalzeiche
    wählen und in der Spalte „Abgleich vorschlagen“ die gefundene Person wählen.
 4. Wer das Recht „Personendaten-Protokolle und Exporte“ hat (mitgeliefert: die Einsatzverwaltung),
    öffnet die vermisste Person und entscheidet unter „Vermisstenabgleich“ mit „Bestätigen“ oder
-   „Verwerfen“.
+   „Verwerfen“. Dort steht die Registriernummer der gefundenen Person; ein Tipp darauf öffnet sie.
+   Bei der gefundenen Person steht umgekehrt die Nummer der vermissten.
 
 Nach dem Bestätigen steht die Vermisstmeldung auf dem Status „abgemeldet“, und das
 Einsatztagebuch vermerkt „Vermisstmeldung R-… aufgeklärt — identisch mit R-…“.
@@ -411,6 +423,18 @@ Mit dem Recht „Personendaten-Protokolle und Exporte“ (mitgeliefert: die Eins
    Listenzugriffe aus der Zeit, in der die Person erfasst war.
 
 ## Hintergrund
+
+### Registriernummer
+
+Die Registriernummer zählt je Einsatz ab R-001, in der Reihenfolge der Erfassung, gleich auf
+welchem Weg die Person hinzukommt: Maske, Kurzeingabe, „Vermisst melden“, Registrierung in einer
+Betreuungsstelle oder Helfer-App. Eine stornierte Person behält ihre Nummer, sie wird nicht neu
+vergeben; darum kann die Liste Lücken zeigen. Quittung, Liste, die Seite der Person, der
+Vermisstenabgleich, das Einsatztagebuch und die Alarme nennen dieselbe Nummer.
+
+Die PAT-Nummer ist die Nummer der Patientenanhängetasche und kommt von außen. Die Zahl in der
+Adresse einer Person (`…/personen/…`) ist eine interne Kennung, die über alle Einsätze zählt, und
+keine Registriernummer. Tiere (T-…) und Schäden (S-…) zählen je Einsatz für sich.
 
 ### Status und Sichtung
 

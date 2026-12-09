@@ -394,11 +394,22 @@ const blickMittel = (schluessel: string) =>
     `[data-lfh="seitenblick-mittel"][data-key="${schluessel}"]`,
   ) ?? null;
 
-/** Öffnet den Seitenblick über einen Klick in die Karte (der Name ist dafür ein Knopf, LLH-2249). */
+/**
+ * Öffnet den Seitenblick einer Einheit über „Ansehen“ im ⋮ der Karte; der Klick in die Karte führt
+ * seit LLH-2542 in den Arbeitsplatz der Einheit. Eine Zeile ohne Einheit („Ohne Einheit“) hat kein
+ * ⋮, dort öffnet weiter der Klick.
+ */
 async function oeffneZeile(schluessel: string) {
   const z = await warteAufZeile(schluessel);
-  fireEvent.click(z.querySelector('[data-lfh="tafel-lage"]')!);
-  return warteAufSeitenblick();
+  const name = z.getAttribute('aria-label');
+  const menue = name ? within(z).queryByRole('button', { name: `Aktionen zu ${name}` }) : null;
+  if (!menue) {
+    fireEvent.click(z.querySelector('[data-lfh="tafel-lage"]')!);
+    return warteAufSeitenblick();
+  }
+  await waehleMenueEintrag(menue, 'Ansehen');
+  const blick = await warteAufSeitenblick();
+  return blick;
 }
 
 /** „In Lagebericht übernehmen“, sobald alle Listen geladen sind (LLH-1462). */
@@ -616,12 +627,12 @@ describe('KraefteuebersichtPage — ohne Netz nicht geladen ist nicht leer (LLH-
 });
 
 /**
- * Tastaturweg zum Seitenblick (LLH-2249): der Klick in die Karte ist nur Komfort für Maus und
- * Tippen. Das Tastaturziel der Karte ist der Einheitenname, ein Knopf zum Seitenblick; nach
- * Einheiten führt „In Einheiten öffnen“ im Seitenblick.
+ * Tastaturweg in den Arbeitsplatz (LLH-2249, seit LLH-2542): der Klick in die Karte ist nur Komfort
+ * für Maus und Tippen. Das Tastaturziel der Karte ist der Einheitenname, ein Knopf in den
+ * Arbeitsplatz der Einheit; der Seitenblick bleibt über „Ansehen“ im ⋮ der Karte.
  */
-describe('KraefteuebersichtPage — Seitenblick per Tastatur (LLH-2249)', () => {
-  it('der Einheitenname ist fokussierbar und öffnet mit Enter den Seitenblick', async () => {
+describe('KraefteuebersichtPage — Einheit öffnen per Tastatur (LLH-2249, LLH-2542)', () => {
+  it('der Einheitenname ist fokussierbar und öffnet mit Enter den Arbeitsplatz', async () => {
     const user = userEvent.setup();
     mitEinheit();
     setup();
@@ -631,8 +642,8 @@ describe('KraefteuebersichtPage — Seitenblick per Tastatur (LLH-2249)', () => 
     act(() => name.focus());
     expect(name).toHaveFocus();
     await user.keyboard('{Enter}');
-    await warteAufSeitenblick();
-    expect(seitenblickTitel()).toBe('1. Zug');
+    await waitFor(() => expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten/20'));
+    expect(seitenblick()).toBeNull();
   });
 
   it('auch mit der Leertaste', async () => {
@@ -642,8 +653,15 @@ describe('KraefteuebersichtPage — Seitenblick per Tastatur (LLH-2249)', () => 
     const name = within(await warteAufZeile('eh-20')).getByRole('button', { name: '1. Zug' });
     act(() => name.focus());
     await user.keyboard(' ');
-    await warteAufSeitenblick();
-    expect(seitenblickTitel()).toBe('1. Zug');
+    await waitFor(() => expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten/20'));
+  });
+
+  it('ein Klick in die Karte öffnet den Arbeitsplatz', async () => {
+    mitEinheit();
+    setup();
+    const z = await warteAufZeile('eh-20');
+    fireEvent.click(z.querySelector('[data-lfh="tafel-lage"]')!);
+    await waitFor(() => expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten/20'));
   });
 
   it('eine nicht eingeteilte Person öffnet „Ohne Einheit“ über „Ansehen“ an ihrem Namen (LLH-2541)', async () => {
@@ -656,11 +674,11 @@ describe('KraefteuebersichtPage — Seitenblick per Tastatur (LLH-2249)', () => 
     expect(seitenblickTitel()).toBe('Ohne Einheit');
   });
 
-  it('der Seitenblick führt nach Einheiten', async () => {
+  it('„Ansehen“ im ⋮ öffnet den Seitenblick, der nach Einheiten führt', async () => {
     mitEinheit();
     setup();
-    fireEvent.click(within(await warteAufZeile('eh-20')).getByRole('button', { name: '1. Zug' }));
-    await warteAufSeitenblick();
+    await oeffneZeile('eh-20');
+    expect(seitenblickTitel()).toBe('1. Zug');
     expect(
       within(document.querySelector<HTMLElement>('.ant-drawer-open')!).getByRole('button', {
         name: 'In Einheiten öffnen',
@@ -670,7 +688,7 @@ describe('KraefteuebersichtPage — Seitenblick per Tastatur (LLH-2249)', () => 
 });
 
 describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
-  it('ein Klick in die Karte öffnet die Einheit mit Fahrzeugen, Besatzung und Untereinheiten', async () => {
+  it('„Ansehen“ öffnet die Einheit mit Fahrzeugen, Besatzung und Untereinheiten', async () => {
     mitBaum();
     setup();
     const sb = await oeffneZeile('eh-20');
@@ -691,9 +709,7 @@ describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
       const sb = await oeffneZeile('eh-20');
       fireEvent.click(await within(sb).findByRole('button', { name: /Fachberater/ }));
       const menue = await waitFor(() => {
-        const m = document.querySelector(
-          '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
-        ) as HTMLElement | null;
+        const m = offenesMenue().querySelector<HTMLElement>('[role="menu"]');
         expect(m).not.toBeNull();
         return m!;
       });
@@ -743,9 +759,7 @@ describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
       });
       fireEvent.click(knopf);
       const menue = await waitFor(() => {
-        const m = document.querySelector(
-          '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
-        ) as HTMLElement | null;
+        const m = offenesMenue().querySelector<HTMLElement>('[role="menu"]');
         expect(m).not.toBeNull();
         return m!;
       });
@@ -846,9 +860,7 @@ describe('KraefteuebersichtPage — Material im Seitenblick (LLH-2431)', () => {
     expect(blickMittel('em-40')).toContainElement(knopf);
     fireEvent.click(knopf);
     const menue = await waitFor(() => {
-      const m = document.querySelector(
-        '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
-      ) as HTMLElement | null;
+      const m = offenesMenue().querySelector<HTMLElement>('[role="menu"]');
       expect(m).not.toBeNull();
       return m!;
     });
@@ -1748,9 +1760,11 @@ describe('KraefteuebersichtPage — Verlauf (LLH-2297)', () => {
       expect.stringMatching(/Eintreffen.*±0 · Stärke 3/),
       expect.stringMatching(/Alarmierung.*\+3 · Stärke 3/),
     ]);
-    // Der Name öffnet den Seitenblick der Einheit.
+    // Der Name öffnet den Arbeitsplatz der Einheit (LLH-2542).
     fireEvent.click(v.getAllByRole('button', { name: EINHEIT_E10.name })[0]);
-    expect(await warteAufSeitenblick()).toBeInTheDocument();
+    await waitFor(() =>
+      expect(navigiere).toHaveBeenCalledWith(`/einsaetze/1/einheiten/${EINHEIT_E10.id}`),
+    );
   });
 
   it('die Adresse öffnet den Verlauf direkt; „Tafel“ nimmt ihn wieder heraus', async () => {

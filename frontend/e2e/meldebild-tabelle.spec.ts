@@ -3,10 +3,12 @@ import {
   SUBPIXEL,
   anmelden,
   einsatzAnlegen,
+  kartenMenue,
   seedeKraefte,
   seedKraeftebaum,
   tafelKarte,
 } from './meldebild-kern';
+import { waehleImMenue } from './menue-kern';
 import { wechsleZuRolle } from './rollen-kern';
 
 /**
@@ -209,7 +211,8 @@ test('Tafel und Seitenblick: Zug → Gruppe, Fahrzeug mit Besatzung, 1366 und 14
     const rest = await ueberlauf(zug);
     expect(rest, `${breite}px: die Karte läuft über (${rest}px)`).toBeLessThanOrEqual(SUBPIXEL);
 
-    await zug.locator('[data-lfh="tafel-karte-name"]').first().click();
+    // Der Name öffnet den Arbeitsplatz (LLH-2542); der Seitenblick steht im ⋮ unter „Ansehen“.
+    await waehleImMenue(page, kartenMenue(zug), 'Ansehen');
     const blick = seitenblick(page);
     await expect(blick).toBeVisible();
     await expect(zug).toHaveAttribute('data-gewaehlt', 'true');

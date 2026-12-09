@@ -3,6 +3,10 @@
 Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` und
 `pages/PersonenDetailPage.tsx`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`.
 
+- **Registriernummer nie aus einer ID** (LLH-2303): `R-…` kommt aus `registrier_nr`, je Einsatz
+  gezählt; die ID zählt über alle Einsätze und fällt in einem frischen Einsatz nicht auf. Braucht
+  eine Seite die Nummer einer anderen Person, liefert der Server sie mit (wie
+  `gefunden_registrier_nr` am Abgleich). Wächter: `anzeige/registrierNummer.guard.test.ts`.
 - **Sichtung geht mit dem Anlegen mit** (`POST …/persons` mit `sichtung`, eine Transaktion,
   unter `war_neu`) — kein nachgeschobener Request (Offline-Idempotenz). Mit `vermisst` 422,
   unbekannte Kategorie 400.
@@ -115,6 +119,11 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   Verbleib und UHS-Ein-/Austritt zur Erfassungszeit und EINEN ETB-Eintrag. Kurzeingabe `+kürzel`
   (`MASSNAHME_KUERZEL`) und `>entl` (`ENTLASSEN_KUERZEL`) in `personBefehl.ts`, Hinweiszeile aus
   derselben Quelle. „Versorgt von“ belegt den Fundort vor und bleibt als Sitzungswert stehen.
+- **Vermisst per Kurzeingabe** (LLH-2302): `>verm` (`VERMISST_KUERZEL` in `personBefehl.ts`) legt
+  mit `status: vermisst` über denselben POST wie „Vermisst melden“ an (Alarm am Server). Sichtung,
+  Anlass, Maßnahme, `>entl` und `@UHS` dazu sind Probleme (sonst 422), ohne jede Angabe zur Person
+  wie in der Maske ebenso. „Maske“ öffnet dann „Vermisst melden“ (`befehlModus`). Eine
+  Vorbelegung unter „Weitere Angaben“ öffnet den Bereich: antd sendet nur eingehängte Felder.
 - **Transport, Maßnahme, Verletzung** (Specs `personen-transport`, `personen-massnahmen`,
   `personen-verletzungen`): Transport ist ein voller Stand (Priorität, Art, Fachrichtung, alles
   leer hebt auf), Maßnahme und Verletzung werden angehängt und genau einmal aufgehoben (zweites

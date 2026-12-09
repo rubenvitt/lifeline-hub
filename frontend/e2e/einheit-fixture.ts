@@ -72,6 +72,33 @@ export async function seedEinheitPersonalGesperrt(page: Page, rolle: SperrRolle)
   return { pfad, namen };
 }
 
+/**
+ * Reiter des Arbeitsplatzes der Einheit (LLH-2542): Besatzung (Vorwahl), Angaben (Kopf, Funk,
+ * Zeichen, Auflösen), Material, Zeitachse. Besuchte Reiter bleiben eingehängt, aber verborgen;
+ * messen und bedienen lässt sich nur der gezeigte.
+ */
+export type EinheitReiter = 'Besatzung' | 'Angaben' | 'Material' | 'Zeitachse';
+
+/** Zeigt `reiter` und wartet, bis er gewählt ist. */
+export async function zeigeReiter(page: Page, reiter: EinheitReiter): Promise<void> {
+  const tab = page
+    .getByRole('main')
+    .getByRole('tablist', { name: 'Bereich der Einheit' })
+    .getByRole('tab', { name: reiter, exact: true });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/** Wechselt nur, wenn ein anderer Reiter gebraucht wird; `start` ist der gerade gezeigte. */
+export function reiterWechsler(page: Page, start: EinheitReiter) {
+  let aktuell = start;
+  return async (reiter: EinheitReiter) => {
+    if (reiter === aktuell) return;
+    await zeigeReiter(page, reiter);
+    aktuell = reiter;
+  };
+}
+
 export function zuordnungsKarte(page: Page, titel: string): Locator {
   return page
     .getByRole('main')
@@ -130,6 +157,8 @@ export function zuordnungsZiele(
   page: Page,
   namen: { personal: string; fahrzeug: string; material: string },
 ) {
+  const B: EinheitReiter = 'Besatzung';
+  const M: EinheitReiter = 'Material';
   const besatzung = zuordnungsKarte(page, 'Fahrzeuge und Besatzung');
   const material = zuordnungsKarte(page, 'Material');
   const fahrzeugZeile = besatzung.getByRole('group', { name: `Fahrzeug ${namen.fahrzeug}` });
@@ -162,20 +191,44 @@ export function zuordnungsZiele(
   return {
     uebernehmen,
     ziele: [
-      { name: 'Person: Aktionen', ziel: personMenue, fokus: personMenue },
-      { name: 'Fahrzeug: Status', ziel: fmsStatus, fokus: fmsStatus },
-      { name: 'Fahrzeug: Aktionen', ziel: fahrzeugMenue, fokus: fahrzeugMenue },
-      { name: 'Person zuordnen', ziel: huelle(personZuordnen), fokus: personZuordnen },
-      { name: 'Fahrzeug zuordnen', ziel: huelle(fahrzeugZuordnen), fokus: fahrzeugZuordnen },
-      { name: 'Material ausgeben', ziel: materialAusgeben, fokus: materialAusgeben },
-      { name: 'Material: Aktionen', ziel: materialMenue, fokus: materialMenue },
-      { name: 'Material zuordnen', ziel: huelle(materialZuordnen), fokus: materialZuordnen },
+      { name: 'Person: Aktionen', ziel: personMenue, fokus: personMenue, reiter: B },
+      { name: 'Fahrzeug: Status', ziel: fmsStatus, fokus: fmsStatus, reiter: B },
+      { name: 'Fahrzeug: Aktionen', ziel: fahrzeugMenue, fokus: fahrzeugMenue, reiter: B },
+      {
+        name: 'Person zuordnen',
+        ziel: huelle(personZuordnen),
+        fokus: personZuordnen,
+        reiter: B,
+      },
+      {
+        name: 'Fahrzeug zuordnen',
+        ziel: huelle(fahrzeugZuordnen),
+        fokus: fahrzeugZuordnen,
+        reiter: B,
+      },
+      { name: 'Material ausgeben', ziel: materialAusgeben, fokus: materialAusgeben, reiter: M },
+      { name: 'Material: Aktionen', ziel: materialMenue, fokus: materialMenue, reiter: M },
+      {
+        name: 'Material zuordnen',
+        ziel: huelle(materialZuordnen),
+        fokus: materialZuordnen,
+        reiter: M,
+      },
     ],
     zeilen: [
-      { name: 'Fahrzeugzeile', zeile: besatzung.locator('[data-lfh="einheit-fahrzeug"]') },
-      { name: 'Personenzeile', zeile: besatzung.locator('[data-lfh="einheit-person"]') },
-      { name: 'Materialzeile', zeile: material.locator('[data-lfh="material-am-ort-zeile"]') },
+      {
+        name: 'Fahrzeugzeile',
+        zeile: besatzung.locator('[data-lfh="einheit-fahrzeug"]'),
+        reiter: B,
+      },
+      { name: 'Personenzeile', zeile: besatzung.locator('[data-lfh="einheit-person"]'), reiter: B },
+      {
+        name: 'Materialzeile',
+        zeile: material.locator('[data-lfh="material-am-ort-zeile"]'),
+        reiter: M,
+      },
     ],
+    /** Alle Nachbarn stehen im Reiter Besatzung. */
     reihen: [
       [fmsStatus, uebernehmen],
       [uebernehmen, fahrzeugMenue],
@@ -188,24 +241,36 @@ export function zuordnungsZiele(
       [fahrzeugMenue, personMenue],
     ],
     stapel: [
-      { name: 'Fahrzeuge und Besatzung', aktion: personMenue, auswahl: huelle(personZuordnen) },
-      { name: 'Material', aktion: materialMenue, auswahl: huelle(materialZuordnen) },
+      {
+        name: 'Fahrzeuge und Besatzung',
+        aktion: personMenue,
+        auswahl: huelle(personZuordnen),
+        reiter: B,
+      },
+      { name: 'Material', aktion: materialMenue, auswahl: huelle(materialZuordnen), reiter: M },
     ],
   };
 }
 
+/**
+ * Datenanker aller drei Reiter mit Bedienzielen, in der Folge Besatzung (Vorwahl) → Material →
+ * Angaben. Danach ist „Angaben“ gezeigt; Besatzung und Material bleiben eingehängt.
+ */
 export async function detailBereit(page: Page) {
   await expect(page.getByRole('heading', { name: 'Messzug 446', exact: true })).toBeVisible();
-  await expect(zeilenAusloeser(page, 'Name')).toHaveAccessibleDescription('Messzug 446');
   // Datenanker: die Besatzung steht erst, wenn Personal- und Fahrzeugliste geladen sind.
+  await zeigeReiter(page, 'Besatzung');
   const besatzung = zuordnungsKarte(page, 'Fahrzeuge und Besatzung');
   await expect(besatzung.getByRole('group', { name: 'Fahrzeug Florian 446' })).toBeVisible();
   await expect(
     besatzung.getByRole('button', { name: 'Aktionen zu Person Messperson 446' }),
   ).toHaveCount(1);
+  await zeigeReiter(page, 'Material');
   await expect(
     zuordnungsKarte(page, 'Material').getByRole('button', { name: 'Aktionen zu Messkiste 446' }),
   ).toHaveCount(1);
+  await zeigeReiter(page, 'Angaben');
+  await expect(zeilenAusloeser(page, 'Name')).toHaveAccessibleDescription('Messzug 446');
 }
 
 /**
@@ -217,12 +282,10 @@ export async function detailBereit(page: Page) {
  */
 export async function checkGesperrtReady(page: Page, rolle: SperrRolle) {
   await expect(page.getByRole('heading', { name: 'Messzug 446', exact: true })).toBeVisible();
+  await zeigeReiter(page, 'Besatzung');
   const besatzung = zuordnungsKarte(page, 'Fahrzeuge und Besatzung');
   await expect(besatzung.locator('[data-lfh="einheit-fahrzeug"]')).toContainText('Florian 446');
   await expect(besatzung.locator('[data-lfh="einheit-person"]')).toContainText('Messperson 446');
-  await expect(
-    zuordnungsKarte(page, 'Material').locator('[data-lfh="material-am-ort-zeile"]'),
-  ).toContainText('Messkiste 446');
 
   await expect(
     besatzung.locator('[data-lfh="rechte-hinweis"]').filter({ hasText: 'Ohne Besatzung' }),
@@ -250,6 +313,16 @@ export async function checkGesperrtReady(page: Page, rolle: SperrRolle) {
       page.getByRole('main').getByRole('button', { name: /aus Einheit lösen$/i }),
       'Vorbedingung: ohne Schreibrecht kein Lösen',
     ).toHaveCount(0);
+  }
+  await zeigeReiter(page, 'Material');
+  await expect(
+    zuordnungsKarte(page, 'Material').locator('[data-lfh="material-am-ort-zeile"]'),
+  ).toContainText('Messkiste 446');
+  await zeigeReiter(page, 'Angaben');
+  if (rolle === 'fuehrungspersonal') {
+    await expect(zeilenAusloeser(page, 'Name')).toHaveAccessibleDescription('Messzug 446');
+  } else {
+    await expect(page.getByRole('region', { name: 'Kopfdaten' })).toContainText('Messzug 446');
     await expect(zeilenAusloeser(page, 'Name'), 'Vorbedingung: keine Zeilenauslöser').toHaveCount(
       0,
     );
@@ -267,16 +340,26 @@ export function zuordnungTargetsGesperrt(
   namen: { personal: string; fahrzeug: string; material: string },
   rolle: SperrRolle,
 ) {
+  const B: EinheitReiter = 'Besatzung';
+  const M: EinheitReiter = 'Material';
   const besatzung = zuordnungsKarte(page, 'Fahrzeuge und Besatzung');
   const material = zuordnungsKarte(page, 'Material');
   const fahrzeugZeile = besatzung.locator('[data-lfh="einheit-fahrzeug"]');
   const funkrufname = fahrzeugZeile.getByRole('link', { name: namen.fahrzeug, exact: true });
   const zeilen = [
-    { name: 'Fahrzeugzeile flach', zeile: fahrzeugZeile },
-    { name: 'Personenzeile flach', zeile: besatzung.locator('[data-lfh="einheit-person"]') },
-    { name: 'Materialzeile', zeile: material.locator('[data-lfh="material-am-ort-zeile"]') },
+    { name: 'Fahrzeugzeile flach', zeile: fahrzeugZeile, reiter: B },
+    {
+      name: 'Personenzeile flach',
+      zeile: besatzung.locator('[data-lfh="einheit-person"]'),
+      reiter: B,
+    },
+    {
+      name: 'Materialzeile',
+      zeile: material.locator('[data-lfh="material-am-ort-zeile"]'),
+      reiter: M,
+    },
   ];
-  const linkZiel = { name: 'Funkrufname (Link)', ziel: funkrufname, fokus: funkrufname };
+  const linkZiel = { name: 'Funkrufname (Link)', ziel: funkrufname, fokus: funkrufname, reiter: B };
   if (rolle === 'beobachter') {
     return { ziele: [linkZiel], gesperrt: [], zeilen, reihen: [], stapel: [] };
   }
@@ -299,17 +382,33 @@ export function zuordnungTargetsGesperrt(
   return {
     ziele: [
       linkZiel,
-      { name: 'Fahrzeug: Aktionen', ziel: fahrzeugMenue, fokus: fahrzeugMenue },
-      { name: 'Person: Aktionen', ziel: personMenue, fokus: personMenue },
-      { name: 'Fahrzeug zuordnen', ziel: huelle(fahrzeugZuordnen), fokus: fahrzeugZuordnen },
-      { name: 'Material ausgeben', ziel: materialAusgeben, fokus: materialAusgeben },
-      { name: 'Material: Aktionen', ziel: materialMenue, fokus: materialMenue },
-      { name: 'Material zuordnen', ziel: huelle(materialZuordnen), fokus: materialZuordnen },
+      { name: 'Fahrzeug: Aktionen', ziel: fahrzeugMenue, fokus: fahrzeugMenue, reiter: B },
+      { name: 'Person: Aktionen', ziel: personMenue, fokus: personMenue, reiter: B },
+      {
+        name: 'Fahrzeug zuordnen',
+        ziel: huelle(fahrzeugZuordnen),
+        fokus: fahrzeugZuordnen,
+        reiter: B,
+      },
+      { name: 'Material ausgeben', ziel: materialAusgeben, fokus: materialAusgeben, reiter: M },
+      { name: 'Material: Aktionen', ziel: materialMenue, fokus: materialMenue, reiter: M },
+      {
+        name: 'Material zuordnen',
+        ziel: huelle(materialZuordnen),
+        fokus: materialZuordnen,
+        reiter: M,
+      },
     ],
     gesperrt: [
-      { name: 'Person zuordnen gesperrt', ziel: huelle(personZuordnen), feld: personZuordnen },
+      {
+        name: 'Person zuordnen gesperrt',
+        ziel: huelle(personZuordnen),
+        feld: personZuordnen,
+        reiter: B,
+      },
     ],
     zeilen,
+    /** Alle Nachbarn stehen im Reiter Besatzung. */
     reihen: [
       // Zeile über Zeile: das ⋮ am Fahrzeug über dem Menü der Person; das gesperrte Feld mit
       // seinem Grund über „Fahrzeug zuordnen …“.
@@ -317,8 +416,13 @@ export function zuordnungTargetsGesperrt(
       [huelle(personZuordnen), huelle(fahrzeugZuordnen)],
     ],
     stapel: [
-      { name: 'Fahrzeuge und Besatzung', aktion: personMenue, auswahl: huelle(personZuordnen) },
-      { name: 'Material', aktion: materialMenue, auswahl: huelle(materialZuordnen) },
+      {
+        name: 'Fahrzeuge und Besatzung',
+        aktion: personMenue,
+        auswahl: huelle(personZuordnen),
+        reiter: B,
+      },
+      { name: 'Material', aktion: materialMenue, auswahl: huelle(materialZuordnen), reiter: M },
     ],
   };
 }

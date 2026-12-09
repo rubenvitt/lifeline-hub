@@ -75,7 +75,8 @@ async function seedeEinheit(page: Page, einsatzId: string): Promise<string> {
   });
   expect(antwort.ok(), `Seeding Einheit: ${antwort.status()} ${await antwort.text()}`).toBeTruthy();
   const { id } = (await antwort.json()) as { id: number };
-  return `/einsaetze/${einsatzId}/einheiten/${id}`;
+  // Auflösen und Stornieren stehen im Reiter „Angaben“ (LLH-2542).
+  return `/einsaetze/${einsatzId}/einheiten/${id}?reiter=angaben`;
 }
 
 /**

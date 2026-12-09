@@ -674,10 +674,26 @@ export default function KraefteuebersichtPage() {
   };
 
   /** Öffnet den Seitenblick einer Einheit, auf Wunsch mit hervorgehobenem Mittel. */
-  const oeffne = useCallback((key: string, mittel: string | null = null) => {
+  const zeigeBlick = useCallback((key: string, mittel: string | null = null) => {
     setBlickKey(key);
     setMarkiert(mittel);
   }, []);
+  /**
+   * Klick auf eine Karte der Tafel (LLH-2542): eine Einheit öffnet ihren Arbeitsplatz. Ein Hinweis
+   * oder eine freie Person (mit Mittel) und eine Karte ohne Einheit öffnen weiter den Seitenblick,
+   * ebenso jede Karte, solange das Modul Einheiten gesperrt ist.
+   */
+  const oeffne = useCallback(
+    (key: string, mittel: string | null = null) => {
+      const eid = mittel == null ? /^eh-(\d+)$/.exec(key)?.[1] : undefined;
+      if (eid != null && !einheitenGesperrt) {
+        void navigate(einheitDetailPfad(einsatzId, Number(eid)));
+        return;
+      }
+      zeigeBlick(key, mittel);
+    },
+    [einheitenGesperrt, navigate, einsatzId, zeigeBlick],
+  );
   // Ein Hinweis trägt seinen Ausweg (LLH-2274): die Rückmeldung der Einheit wird am Hinweis
   // erfasst. Ohne lesbare Meldungen gibt es keinen Hinweis und damit keinen Ausweg.
   const [rueckmeldungFuer, setRueckmeldungFuer] = useState<RueckmeldungEinheit | null>(null);
@@ -721,7 +737,7 @@ export default function KraefteuebersichtPage() {
           : einsatzQuery.data
             ? einsatzRechteGrund(einsatzQuery.data, 'fahrzeuge')
             : '',
-    onAnsehen: oeffne,
+    onAnsehen: zeigeBlick,
   });
   const { kartenEintraege, onKarte: onKarteUmgliedern } = umgliedern;
   const tafelUmgliedern = useMemo<TafelKontext['umgliedern']>(
@@ -784,12 +800,12 @@ export default function KraefteuebersichtPage() {
         onKarteUmgliedern(key, z);
         return;
       }
-      if (key === 'ansehen') oeffne(z.key);
+      if (key === 'ansehen') zeigeBlick(z.key);
       else if (key === 'rueckmeldung') onRueckmeldung?.(z);
       else if (key === 'einheit' && z.einheitId != null)
         navigate(einheitDetailPfad(einsatzId, z.einheitId));
     },
-    [oeffne, onRueckmeldung, navigate, einsatzId, onKarteUmgliedern],
+    [zeigeBlick, onRueckmeldung, navigate, einsatzId, onKarteUmgliedern],
   );
   const tafelKontext = useMemo<TafelKontext>(
     () => ({
@@ -1303,7 +1319,8 @@ export default function KraefteuebersichtPage() {
         sprungGesperrt={sprungGesperrt}
         abschnittVon={(eid) => abschnittJeEinheit.get(eid)?.id ?? null}
         helferLesbar={hatRecht(einsatz, 'incident:helpers')}
-        onEinheit={(eid) => oeffne(`eh-${eid}`)}
+        // Im Seitenblick bleibt der Wechsel zu einer Unter- oder Übereinheit im Seitenblick.
+        onEinheit={(eid) => zeigeBlick(`eh-${eid}`)}
         rueckmeldungErfassen={rueckmeldungImBlick}
         materialStatus={materialStatus}
         materialFehler={materialFehler.grund}
