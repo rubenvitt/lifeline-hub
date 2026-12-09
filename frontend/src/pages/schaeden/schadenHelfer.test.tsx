@@ -20,7 +20,7 @@ describe('geschaedigtAnzeige', () => {
     renderMitProviders(<>{geschaedigtAnzeige(schaden, 5)}</>);
     expect(screen.getByRole('link', { name: /Anna Berg/ })).toHaveAttribute(
       'href',
-      '/einsaetze/5/personal?personal=12',
+      '/einsaetze/5/kraefteuebersicht?ansicht=personen&personal=12',
     );
   });
 });

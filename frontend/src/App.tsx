@@ -88,7 +88,8 @@ import EinsatzAnzeige from './pages/einstellungen/EinsatzAnzeige';
 import EinsatzSpeicher from './pages/einstellungen/EinsatzSpeicher';
 import FahrzeugePage from './pages/FahrzeugePage';
 import MaterialPage from './pages/MaterialPage';
-import PersonalPage from './pages/PersonalPage';
+import PersonalWeiterleitung from './kraefte/personen/PersonalWeiterleitung';
+import KraefteSeite from './pages/KraefteSeite';
 import EinheitenPage from './pages/EinheitenPage';
 import EinheitDetailPage from './pages/EinheitDetailPage';
 import EinheitAusVorlagePage from './pages/EinheitAusVorlagePage';
@@ -172,7 +173,6 @@ import { HilfeSeitenleisteProvider } from './hilfe/HilfeSeitenleisteProvider';
 import { RundgangProvider } from './hilfe/rundgang/RundgangProvider';
 
 const LagekartePage = lazy(() => import('./pages/LagekartePage'));
-const KraefteuebersichtPage = lazy(() => import('./pages/KraefteuebersichtPage'));
 // MapLibre gehört nicht ins Bündel der Gerätehülle (wie `LagekartePage`).
 const GeraetAbschnittKarte = lazy(() => import('./geraet/GeraetAbschnittKarte'));
 // Hilfe (LFH-1096): eigener Chunk mit den Kapiteltexten; der Service Worker hält ihn vor.
@@ -207,7 +207,8 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
   fahrzeuge: <FahrzeugePage />,
   material: <MaterialPage />,
   verpflegung: <VerpflegungPage />,
-  personal: <PersonalPage />,
+  // Die Personalliste ist die Ansicht „Personen“ der Kräfte (LLH-2543); die Adresse leitet dorthin.
+  personal: <PersonalWeiterleitung />,
   einheiten: <EinheitenPage />,
   einsatzabschnitte: <EinsatzabschnittePage />,
   lagebesprechung: <LagebesprechungPage />,
@@ -233,11 +234,8 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
       <LagekartePage />
     </Suspense>
   ),
-  kraefteuebersicht: (
-    <Suspense fallback={<ModulGerippeSeite modulKey="kraefteuebersicht" />}>
-      <KraefteuebersichtPage />
-    </Suspense>
-  ),
+  // Tafel (nachgeladen, mit Gerippe) oder Ansicht „Personen“ (LLH-2543): `KraefteSeite` wählt.
+  kraefteuebersicht: <KraefteSeite />,
   gefahrenzonen: <GefahrenPage />,
 };
 

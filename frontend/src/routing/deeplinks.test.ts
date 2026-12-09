@@ -912,8 +912,11 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('etbPfad mit ?neu=1', () => {
     expect(etbPfad(E, { neu: true })).toBe('/einsaetze/5/etb?neu=1');
   });
-  it('personalPfad mit ?personal=', () => {
-    expect(personalPfad(E, { personal: 12 })).toBe('/einsaetze/5/personal?personal=12');
+  it('personalPfad ist die Ansicht „Personen“ der Kräfte, mit ?personal= (LLH-2543)', () => {
+    expect(personalPfad(E)).toBe('/einsaetze/5/kraefteuebersicht?ansicht=personen');
+    expect(personalPfad(E, { personal: 12 })).toBe(
+      '/einsaetze/5/kraefteuebersicht?ansicht=personen&personal=12',
+    );
   });
   it('einsatzkraftPfad ist die Item-Route der Personenansicht (LLH-1060)', () => {
     expect(einsatzkraftPfad(E, 12)).toBe('/einsaetze/5/personal/12');
