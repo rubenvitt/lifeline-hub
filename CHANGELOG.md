@@ -1,3 +1,26 @@
+## [1.0.0-alpha.228](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.227...v1.0.0-alpha.228) (2026-12-10)
+
+### Führung
+
+- **Neuer Arbeitsmodus für Einsatztagebuch und Lagekarte:** Ein Schalter im Einsatzrahmen blendet alles aus, was beim reinen Arbeiten stört, und gibt mehr Platz für den Inhalt. Ausgeblendet werden Navigationsleiste, Modulpanel, Suche, Hilfe, Benutzermenü, Wortmarke und Ortspfad.
+- **Wichtiges bleibt sichtbar:** Alarmzentrale, Verbindungsstatus, Uhr, Übungskennzeichnung, Alarmzone und die Bänder werden im Arbeitsmodus weiterhin angezeigt.
+- **Einfacher Wechsel:** Mit „Arbeitsmodus verlassen“ als letztem Element der Kopfzeile kehren Sie zur gewohnten Ansicht zurück.
+- **Modus bleibt erhalten:** Der Arbeitsmodus bleibt im Browser-Tab bestehen, auch nach dem Neuladen der Seite. Er gilt nur für den Einsatz, in dem er aktiviert wurde, und nicht für andere Einsätze.
+
+### Einsatztagebuch
+
+- Der Einsatztagebuch-Bereich bietet im Seitenkopf den Knopf „Arbeitsmodus“ (ab großen Bildschirmbreiten, als letzter Knopf der Reihe). Einträge lassen sich so ohne umgebenden Rahmen erfassen.
+
+### Lagekarte
+
+- Die Lagekarte bietet denselben Einstieg über den Knopf „Arbeitsmodus“ in ihrer Knopfreihe. Im Modus entfällt auch hier der Ortspfad.
+
+### Bedienung
+
+- **Sprungpalette:** Lagekarte und Einsatztagebuch erscheinen unter „Ansichten“ jeweils mit einem eigenen Eintrag für den Arbeitsmodus, sofern Sie Leserecht auf das Modul haben. Mit Strg/⌘ + Enter öffnet sich die Ansicht in einem neuen Tab.
+- **Direkter Aufruf per Adresse:** Der Arbeitsmodus lässt sich auch über einen Link starten, zum Beispiel für einen zweiten Bildschirm.
+- **Anwenderhilfe:** Die Kapitel zu Einsatztagebuch und Lagekarte enthalten nun eine Anleitung „Im Arbeitsmodus bearbeiten“.
+
 ## [1.0.0-alpha.227](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.226...v1.0.0-alpha.227) (2026-12-10)
 
 ### Wichtige Änderungen
