@@ -1,3 +1,23 @@
+## [1.0.0-alpha.229](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.228...v1.0.0-alpha.229) (2026-12-10)
+
+### Lagekarte
+
+- Gefahrengebiete zeigen jetzt das taktische Zeichen der führenden Gefahr, also der schwersten im Gebiet. Das Zeichen steht mit dem Hinweis nach DV 102 über dem Gebiet.
+- Die Plakette des Gebiets nennt Name, führende Gefahr, die Anzahl weiterer Gefahren (+n) und die Stufe.
+- Das Zeichen ist reine Anzeige und nicht anklickbar. Es stört also die Bedienung der Karte nicht.
+- Im Nachtmodus wird das Zeichen dunkel dargestellt.
+
+### Gefahrengebiete
+
+- Jedes Gefahrengebiet nennt seine Gefahrentypen. Sie werden aus der vorhandenen Gefahrenmatrix abgeleitet, schwerste zuerst. Bei gleicher Schwere gilt die Reihenfolge des Katalogs.
+- Gebietsliste, Detailansicht und Vorschau zeigen das Zeichen der Gefahr.
+
+### Kommunikation
+
+- Die Versand-Anbindung zeigt das neue Feld „Letzte Übergabe“. Es nennt, wann der Ausgang zuletzt etwas über die Anbindung übergeben hat.
+- Abschlüsse, die an einer Vorprüfung enden, zählen nicht als Übergabe. Das gilt auch dann, wenn früher schon ein Versuch stattgefunden hat. Solche Fälle sind überholte oder gespiegelte Meldungen sowie fehlende oder angehaltene Anbindungen.
+- Dafür speichert die Datenbank künftig den Zeitpunkt des letzten Versuchs im Ausgang.
+
 ## [1.0.0-alpha.228](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.227...v1.0.0-alpha.228) (2026-12-10)
 
 ### Führung
