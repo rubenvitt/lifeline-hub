@@ -689,12 +689,15 @@ export interface components {
         };
         /** @description Ein Empfänger in der Übersicht der Leitung. */
         AlarmEmpfaengerAnzeige: {
-            /** @description Das Gerät ist dem Einsatz nach der Antwort beigetreten. */
-            confirmed_coupling: boolean;
             delivered_at: string | null;
             /** Format: int64 */
             device_id: number;
             handed_over_at: string | null;
+            /**
+             * @description Das Gerät ist dem Einsatz nach der Antwort beigetreten, und die Kopplung läuft noch
+             *     (unbestätigt oder bestätigt); nach „Komme nicht“ endet eine unbestätigte, dann `false`.
+             */
+            joined: boolean;
             /** Format: int64 */
             minutes: number | null;
             /** @description Der Name beim Antrag. */

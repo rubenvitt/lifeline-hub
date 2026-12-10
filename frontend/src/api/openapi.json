@@ -1755,13 +1755,9 @@
           "response",
           "minutes",
           "responded_at",
-          "confirmed_coupling"
+          "joined"
         ],
         "properties": {
-          "confirmed_coupling": {
-            "type": "boolean",
-            "description": "Das Gerät ist dem Einsatz nach der Antwort beigetreten."
-          },
           "delivered_at": {
             "type": [
               "string",
@@ -1777,6 +1773,10 @@
               "string",
               "null"
             ]
+          },
+          "joined": {
+            "type": "boolean",
+            "description": "Das Gerät ist dem Einsatz nach der Antwort beigetreten, und die Kopplung läuft noch\n(unbestätigt oder bestätigt); nach „Komme nicht“ endet eine unbestätigte, dann `false`."
           },
           "minutes": {
             "type": [

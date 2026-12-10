@@ -951,10 +951,14 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
 - **Probealarm (`POST …/me/test-alarm`):** SSE `helfer_alarm` mit `alarm_id` 0, Push mit `art`
   `"probe"`, `e` 0, `t` 0. Alarm 0 gibt es nie; er steht in keiner Tabelle und kommt nie über
   `me/alarms`. Höchstens einer je Minute und Gerät.
+- **Gruppen verwaltet nur ein Admin der eigenen Organisation** (`AdminUser`, `/api/helper-groups`,
+  `PUT /api/helper-devices/{id}/groups`); Gerät und Gruppen prüft die Route gegen dessen Org.
 - **Ein Alarm endet durch die Leitung (Beenden), Einsatzabschluss (`incident_closed`) und
-  Führungswechsel (`lead_changed`)**, die beiden letzten ohne ETB-Eintrag. Jeder Endweg ruft nach
-  dem Commit `alarm::melde_ende`; ein neuer ruft es auch. Eine Sperre beendet keinen Alarm: sie
-  löscht den Push des Geräts und beendet seinen Strom.
+  Führungswechsel (`lead_changed`)**. Beenden und Abschluss schreiben je Alarm den ETB-Eintrag mit
+  den Zählungen der Antworten, der Führungswechsel keinen (er würde zur Bruchstelle). Jeder Endweg
+  ruft nach dem Commit `alarm::melde_ende`; ein neuer ruft es auch. Eine Sperre beendet keinen
+  Alarm: sie löscht den Push des Geräts und beendet seinen Strom. Die Übersicht
+  (`GET …/helper-alarms`) bleibt nach dem Abschluss lesbar; Auslösen und Erreichbarkeit nicht.
 - **Alarmtext, Token und Schlüssel stehen in keinem Log** (Prüfung der ADR). Die Antwort eines
   Geräts liegt an seiner Empfängerzeile (`helfer_alarm_empfaenger`), nirgends sonst.
 

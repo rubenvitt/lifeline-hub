@@ -36,6 +36,7 @@ werden hier nicht wiederholt.
 | 6.8a | Hinweis über den Hub | `src/instanz` (`spiegel`), `src/benachrichtigung` |
 | 6.8b | iOS-Push: anmelden, senden, tippen | `src/ios_push`, `push-relais`, `ios` |
 | 6.8c | Auftrag an die Helfer-App: zustellen und übernehmen | `src/auftrag`, `src/helfer`, `src/ios_push` (`helfer.rs`), `push-relais` |
+| 6.8d | Alarm an Helfergeräte: auslösen, zustellen, antworten | `src/helfer` (`alarm.rs`, `gruppe.rs`), `src/routes/helfer_alarm.rs`, `src/ios_push` (`helfer.rs`), `push-relais` |
 
 „Ohne Netz“ hat zwei Bedeutungen: In 6.4 und 6.5 erreicht das Endgerät den Server nicht. In 6.7
 erreicht der Server das Internet nicht, die Endgeräte erreichen ihn aber.
@@ -1477,12 +1478,13 @@ sequenceDiagram
   (ADR-0003, ADR-0064): nur `helfer_alarm` und `helfer_alarm_ende` für dieses Gerät, kein Ring und
   kein `LiveEvent` der Seiten. Er schreibt `live_verbunden_at` fort (`LIVE_TAKT`, 60 s) und endet,
   wenn das Gerät nicht mehr freigeschaltet ist oder im Rückstand liegt.
-- Erinnerung nach `ERINNERUNG_NACH_S` an Geräte ohne Antwort (`erinnern_alarm`); iOS mit
-  gleicher Kollaps-Kennung. Die Zustellmeldung (`…/delivered`) setzt `zugestellt_at` einmal; sie
-  ist der einzige Netzaufruf des iOS-Mitteilungsdienstes.
-- Ende: Beenden durch die Leitung (ETB-Eintrag mit Zählung), Einsatzabschluss und Führungswechsel
-  (ohne Eintrag); danach meldet `alarm::melde_ende` es auf den Strömen. Eine Sperre löscht den Push
-  und beendet den Strom des Geräts.
+- Erinnerung nach 2 und 5 Minuten (`ERINNERUNG_NACH_S`) an Geräte ohne Antwort
+  (`erinnern_alarm`); iOS mit gleicher Kollaps-Kennung. Die Zustellmeldung (`…/delivered`) setzt
+  `zugestellt_at` einmal; sie ist der einzige Netzaufruf des iOS-Mitteilungsdienstes.
+- Ende: Beenden durch die Leitung und Einsatzabschluss (je Alarm ein ETB-Eintrag mit Zählung),
+  Führungswechsel (ohne Eintrag, er würde zur Bruchstelle); danach meldet `alarm::melde_ende` es
+  auf den Strömen. `GET …/helper-alarms` bleibt nach dem Abschluss lesbar (Lese-Gate plus
+  `incident:helpers`). Eine Sperre löscht den Push und beendet den Strom des Geräts.
 - Probealarm: `POST /api/helper-devices/me/test-alarm` sendet SSE `helfer_alarm` mit `alarm_id` 0
   und Push `art` `"probe"`; nichts wird gespeichert, höchstens einer je Minute und Gerät.
 - Regeln: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Helfer-Alarm“.

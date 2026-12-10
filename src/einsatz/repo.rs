@@ -1084,10 +1084,17 @@ pub async fn abschliessen(
         // Helfer-App: mit dem Einsatz endet jede Helfer-Kopplung (über den Status); die Position
         // der georteten Personen geht nicht ins Archiv (Spec Helfer-App, „Personenposition“).
         crate::helfer::ende::beende_ortung_im_einsatz(&mut tx, einsatz_id).await?;
-        // Helfer-Alarm: offene Alarme enden mit dem Einsatz, ohne ETB-Eintrag.
-        helfer_alarm_ids =
-            crate::helfer::alarm::beende_alle_im_einsatz(&mut tx, einsatz_id, "incident_closed")
-                .await?;
+        // Helfer-Alarm: offene Alarme enden mit dem Einsatz, je Alarm ein ETB-Eintrag mit den
+        // Zählungen der Antworten (Spec Helfer-Alarm, „Ende“).
+        let (ids, etb_ids) = crate::helfer::alarm::beende_alle_im_einsatz(
+            &mut tx,
+            einsatz_id,
+            "incident_closed",
+            Some(von_benutzer_id),
+        )
+        .await?;
+        helfer_alarm_ids = ids;
+        etb_eintrag_ids.extend(etb_ids);
         // Stufe 2 (ADR-0111): nach dem Einsatz geht kein Auftrag mehr an eine Helfer-App.
         sqlx::query(
             "DELETE FROM helfer_push_anmeldung WHERE kopplung_id IN \

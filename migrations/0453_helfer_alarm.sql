@@ -20,7 +20,7 @@ CREATE INDEX idx_helfer_geraet_gruppe_gruppe ON helfer_geraet_gruppe (gruppe_id)
 
 CREATE TABLE helfer_alarm (
     id            INTEGER PRIMARY KEY,
-    einsatz_id    INTEGER NOT NULL REFERENCES einsatz(id),
+    einsatz_id    INTEGER NOT NULL REFERENCES einsatz(id) ON DELETE CASCADE,
     org_id        INTEGER NOT NULL REFERENCES organisation(id),
     text          TEXT,
     ausgeloest_von INTEGER NOT NULL REFERENCES benutzer(id),
@@ -39,6 +39,8 @@ CREATE TABLE helfer_alarm_gruppe (
     PRIMARY KEY (alarm_id, gruppe_id)
 ) STRICT;
 
+CREATE INDEX idx_helfer_alarm_gruppe_gruppe ON helfer_alarm_gruppe (gruppe_id);
+
 CREATE TABLE helfer_alarm_empfaenger (
     alarm_id     INTEGER NOT NULL REFERENCES helfer_alarm(id) ON DELETE CASCADE,
     geraet_id    INTEGER NOT NULL REFERENCES helfer_geraet(id) ON DELETE CASCADE,
@@ -52,6 +54,8 @@ CREATE TABLE helfer_alarm_empfaenger (
     kopplung_id  INTEGER REFERENCES geraet_kopplung(id) ON DELETE SET NULL,
     PRIMARY KEY (alarm_id, geraet_id)
 ) STRICT;
+
+CREATE INDEX idx_helfer_alarm_empfaenger_geraet ON helfer_alarm_empfaenger (geraet_id);
 
 CREATE TABLE helfer_geraet_push (
     geraet_id   INTEGER PRIMARY KEY REFERENCES helfer_geraet(id) ON DELETE CASCADE,

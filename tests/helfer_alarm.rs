@@ -1130,11 +1130,65 @@ async fn einsatz_abschliessen_beendet_offene_alarme() {
     let (s, v) = mit_schluessel(&app, "GET", ALARME, &key, None).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v.as_array().unwrap().len(), 0, "{v}");
-    // Kein ETB-Eintrag des Alarm-Endes: nur ein Mensch schreibt ihn.
+    // Das Ende steht mit den Zählungen der Antworten im ETB (Spec „Ende“).
+    let etb = crate::common::system_etb_inhalte(&app, &admin, einsatz).await;
+    assert!(
+        etb.iter()
+            .any(|t| t.contains("Helfer-Alarm beendet: 0 kommen, 0 kommen nicht, 1 ohne Antwort")),
+        "{etb:?}"
+    );
+    // Die Übersicht bleibt nach dem Abschluss lesbar.
+    let liste = uebersicht(&app, &admin, einsatz).await;
+    assert!(liste[0]["ended_at"].is_string(), "{liste}");
+    assert_eq!(
+        liste[0]["recipients"].as_array().unwrap().len(),
+        1,
+        "{liste}"
+    );
+}
+
+#[tokio::test]
+async fn joined_folgt_der_laufenden_kopplung() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _, alarm, _) = alarm_mit_kopplung(&app, &pool, &admin).await;
+    let einsatz: i64 = sqlx::query_scalar("SELECT einsatz_id FROM helfer_alarm WHERE id = ?")
+        .bind(alarm)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let (s, _) = antworten(&app, &key, alarm, json!({"response": "coming"})).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let liste = uebersicht(&app, &admin, einsatz).await;
+    assert_eq!(liste[0]["recipients"][0]["joined"], true, "{liste}");
+    let (s, _) = antworten(&app, &key, alarm, json!({"response": "not_coming"})).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let liste = uebersicht(&app, &admin, einsatz).await;
+    assert_eq!(liste[0]["recipients"][0]["joined"], false, "{liste}");
+}
+
+#[tokio::test]
+async fn einsatz_mit_alarm_laesst_sich_loeschen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (_, _, einsatz, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    // Wie Skelett-Löschung, Abräumen und Demo-Entfernen: `DELETE FROM einsatz` mit Fremdschlüsseln.
+    let fk: i64 = sqlx::query_scalar("PRAGMA foreign_keys")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(fk, 1);
+    sqlx::query("DELETE FROM einsatz WHERE id = ?")
+        .bind(einsatz)
+        .execute(&pool)
+        .await
+        .unwrap();
     let n: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ? AND inhalt LIKE 'Helfer-Alarm beendet%'",
+        "SELECT (SELECT COUNT(*) FROM helfer_alarm WHERE id = ?1) \
+              + (SELECT COUNT(*) FROM helfer_alarm_empfaenger WHERE alarm_id = ?1) \
+              + (SELECT COUNT(*) FROM helfer_alarm_gruppe WHERE alarm_id = ?1)",
     )
-    .bind(einsatz)
+    .bind(alarm)
     .fetch_one(&pool)
     .await
     .unwrap();

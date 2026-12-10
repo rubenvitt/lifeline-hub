@@ -222,8 +222,9 @@ pub struct AlarmEmpfaengerAnzeige {
     pub minutes: Option<i64>,
     #[schema(required)]
     pub responded_at: Option<String>,
-    /// Das Gerät ist dem Einsatz nach der Antwort beigetreten.
-    pub confirmed_coupling: bool,
+    /// Das Gerät ist dem Einsatz nach der Antwort beigetreten, und die Kopplung läuft noch
+    /// (unbestätigt oder bestätigt); nach „Komme nicht“ endet eine unbestätigte, dann `false`.
+    pub joined: bool,
 }
 
 /// Ein Alarm mit Gruppen und Empfängern.
@@ -274,7 +275,9 @@ pub async fn liste(
             "SELECT e.geraet_id AS device_id, g.name_bei_antrag AS name, e.erreichbar <> 0 AS reachable, \
                     e.uebergeben_at AS handed_over_at, e.zugestellt_at AS delivered_at, \
                     e.gesehen_at AS seen_at, e.antwort AS response, e.minuten AS minutes, \
-                    e.antwort_at AS responded_at, e.kopplung_id IS NOT NULL AS confirmed_coupling \
+                    e.antwort_at AS responded_at, \
+                    EXISTS (SELECT 1 FROM geraet_kopplung k \
+                            WHERE k.id = e.kopplung_id AND k.widerrufen_at IS NULL) AS joined \
              FROM helfer_alarm_empfaenger e JOIN helfer_geraet g ON g.id = e.geraet_id \
              WHERE e.alarm_id = ? ORDER BY g.name_bei_antrag COLLATE NOCASE, e.geraet_id",
         )
@@ -317,6 +320,16 @@ pub async fn beenden_tx(
     let Some(von) = von.filter(|_| n > 0) else {
         return Ok(None);
     };
+    Ok(Some(etb_ende_tx(conn, alarm_id, einsatz_id, von).await?))
+}
+
+/// Der ETB-Eintrag zum Ende eines Alarms mit den Zählungen der Antworten (Spec „Ende“).
+async fn etb_ende_tx(
+    conn: &mut SqliteConnection,
+    alarm_id: i64,
+    einsatz_id: i64,
+    von: i64,
+) -> Result<i64, AppError> {
     let (komme, nicht, offen): (i64, i64, i64) = sqlx::query_as(
         "SELECT COALESCE(SUM(antwort IN ('coming', 'coming_in')), 0), \
                 COALESCE(SUM(antwort = 'not_coming'), 0), COALESCE(SUM(antwort IS NULL), 0) \
@@ -330,19 +343,21 @@ pub async fn beenden_tx(
     let startwert = crate::einsatz::einstellungen::laden_oder_default(&mut *conn, einsatz_id)
         .await?
         .etb_startwert();
-    Ok(Some(
-        crate::etb::system_audit_tx(conn, einsatz_id, von, startwert, &text).await?,
-    ))
+    crate::etb::system_audit_tx(conn, einsatz_id, von, startwert, &text).await
 }
 
-/// Beendet alle offenen Alarme des Einsatzes ohne ETB-Eintrag (Einsatzabschluss, Führungswechsel);
-/// liefert die beendeten Alarme.
+/// Beendet alle offenen Alarme des Einsatzes (Einsatzabschluss, Führungswechsel); liefert die
+/// beendeten Alarme und die Kennungen der ETB-Einträge. Einen Eintrag je Alarm gibt es nur mit
+/// `etb_von` (Einsatzabschluss). Beim Führungswechsel nicht: ein Eintrag nach `bekannt_bis` würde
+/// zur Bruchstelle und ginge beim Neuaufbau des Spiegels verloren (wie die Fahrzeug-Kopplungen in
+/// `instanz::spiegel::fuehrung::werde_spiegel`).
 pub async fn beende_alle_im_einsatz(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     grund: &str,
-) -> Result<Vec<i64>, AppError> {
-    Ok(sqlx::query_scalar(
+    etb_von: Option<i64>,
+) -> Result<(Vec<i64>, Vec<i64>), AppError> {
+    let ids: Vec<i64> = sqlx::query_scalar(
         "UPDATE helfer_alarm SET beendet_at = ?, beendet_grund = ? \
          WHERE einsatz_id = ? AND beendet_at IS NULL RETURNING id",
     )
@@ -350,7 +365,14 @@ pub async fn beende_alle_im_einsatz(
     .bind(grund)
     .bind(einsatz_id)
     .fetch_all(&mut *conn)
-    .await?)
+    .await?;
+    let mut etb_ids = Vec::new();
+    if let Some(von) = etb_von {
+        for &id in &ids {
+            etb_ids.push(etb_ende_tx(conn, id, einsatz_id, von).await?);
+        }
+    }
+    Ok((ids, etb_ids))
 }
 
 /// Vermerkt, dass der Alarm dem Gerät übergeben ist (Relais hat angenommen bzw. Ereignis auf eine

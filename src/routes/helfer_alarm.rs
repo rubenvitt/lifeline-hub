@@ -4,8 +4,8 @@
 //! Weder Alarmtext noch Empfänger stehen in einem Log.
 
 use crate::app::AppState;
-use crate::einsatz::kontext::{EinsatzKontext, EinsatzLeitungszugriff};
-use crate::einsatz::recht::HelferVerwalten;
+use crate::einsatz::kontext::{EinsatzKontext, EinsatzLeitungszugriff, EinsatzLesezugriff};
+use crate::einsatz::recht::{HelferVerwalten, RechtMarker};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PfadParam};
 use crate::helfer::alarm::{self, Erreichbarkeit, HelferAlarmAnzeige};
@@ -64,11 +64,14 @@ pub async fn erreichbarkeit(
     ))
 }
 
-/// GET /api/incidents/{id}/helper-alarms — die Alarme des Einsatzes, der jüngste zuerst.
+/// GET /api/incidents/{id}/helper-alarms — die Alarme des Einsatzes, der jüngste zuerst. Mit dem
+/// Lese-Gate, damit Empfänger und Antworten nach dem Abschluss in der Nachbereitung sichtbar
+/// bleiben; das Recht `incident:helpers` prüft der Rumpf.
 pub async fn liste(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff<HelferVerwalten>,
+    ctx: EinsatzLesezugriff,
 ) -> Result<Json<Vec<HelferAlarmAnzeige>>, AppError> {
+    ctx.fordere_recht(HelferVerwalten::RECHT)?;
     Ok(Json(alarm::liste(&state.pool, ctx.einsatz.id).await?))
 }
 
