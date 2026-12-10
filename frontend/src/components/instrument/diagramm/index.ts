@@ -3,6 +3,16 @@
  * und Ablesung, darüber dünne SVG-Bausteine. Ein Diagramm nimmt `Diagramm` als Rahmen und baut
  * seinen Inhalt aus den Formen und Zeichen; die Geometrie rechnet ein Kern, Vitest pinnt sie.
  */
+export { default as Bilanz, type BilanzProps } from './Bilanz';
+export {
+  bilanzAblesung,
+  bilanzAussage,
+  bilanzFehler,
+  bilanzSaeulen,
+  bilanzWert,
+  type Bilanzschritt,
+  type Bilanzteil,
+} from './bilanzKern';
 export { default as Diagramm, ablesungsText, type AblesungInhalt, type Feld } from './Diagramm';
 export { default as Legende, type LegendeProps } from './Legende';
 export { ausgeblendetSatz, istAusblendbar, schalteReihe, sichtbareReihen } from './legendeKern';
