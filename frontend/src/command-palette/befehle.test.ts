@@ -1227,7 +1227,11 @@ describe('baueBefehle — Einsatzakte (LLH-1835)', () => {
 describe('baueBefehle — Ansichten (LLH-1127)', () => {
   // LLH-1180: die Ansichten des Fernmeldewesens hängen an dessen Freigabe.
   const FERNMELDEWESEN = ['fernmeldeskizze', 'kommunikationsplan'];
-  const ansichten = (k: BefehlKontext) => baueBefehle(k).filter((b) => b.gruppe === 'ansichten');
+  // Ohne die Zeilen des Arbeitsmodus (LLH-2305): sie stehen in derselben Gruppe, sind aber keine Marke.
+  const ansichten = (k: BefehlKontext) =>
+    baueBefehle(k).filter(
+      (b) => b.gruppe === 'ansichten' && !b.id.startsWith('ansicht:arbeitsmodus:'),
+    );
   const suche = (k: BefehlKontext, q: string) =>
     ordneTreffer(filtereBefehle(baueBefehle(k), q), q).map((b) => b.label);
 
@@ -1351,5 +1355,34 @@ describe('baueBefehle — Rundgang (LLH-1990)', () => {
 
   it('ohne Starter kein Befehl', () => {
     expect(baueBefehle(kontext()).some((x) => x.id === 'hilfe:rundgang')).toBe(false);
+  });
+});
+
+describe('baueBefehle — Arbeitsmodus (LLH-2305)', () => {
+  const zeilen = (k: BefehlKontext) =>
+    baueBefehle(k).filter((b) => b.id.startsWith('ansicht:arbeitsmodus:'));
+
+  it('bietet ETB und Lagekarte im Arbeitsmodus in der Gruppe „Ansichten“ an', () => {
+    const k = kontext();
+    const z = zeilen(k);
+    expect(z.map((b) => [b.id, b.label, b.gruppe, b.ziel])).toEqual([
+      ['ansicht:arbeitsmodus:etb', 'ETB im Arbeitsmodus', 'ansichten', '/einsaetze/5/etb?arbeitsmodus=1'],
+      [
+        'ansicht:arbeitsmodus:lagekarte',
+        'Lagekarte im Arbeitsmodus',
+        'ansichten',
+        '/einsaetze/5/lagekarte?arbeitsmodus=1',
+      ],
+    ]);
+    expect(z[0].schlagworte).toEqual(expect.arrayContaining(['zen', 'vollbild']));
+    z[1].ausfuehren();
+    expect(k.navigate).toHaveBeenCalledWith('/einsaetze/5/lagekarte?arbeitsmodus=1');
+  });
+
+  it('fehlt bei gesperrtem Modul und steht auch ohne Schreibrecht', () => {
+    const gesperrt = zeilen(kontext({ freigaben: freigabenFixture({ etb: { zugriff: false } }) }));
+    expect(gesperrt.map((b) => b.id)).toEqual(['ansicht:arbeitsmodus:lagekarte']);
+    const nurLesen = zeilen(kontext({ darfSchreibenIn: () => false }));
+    expect(nurLesen).toHaveLength(2);
   });
 });
