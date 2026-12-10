@@ -1,6 +1,6 @@
 //! Callback des Threema Gateways (LLH-2159, Design-Doc
 //! `docs/superpowers/specs/2026-12-10-mitzg8hv-threema-empfangsbestaetigung-design.md`,
-//! ADR-0176).
+//! ADR-0177).
 //!
 //! `POST /api/integrations/{adapter_id}/threema-callback`, ohne Sitzung: Das Gateway schickt
 //! jede eingehende Nachricht an die URL, die der Betreiber im Adminbereich von Threema

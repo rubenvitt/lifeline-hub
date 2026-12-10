@@ -1059,7 +1059,7 @@ sequenceDiagram
   nicht selbst wiederholt; ein abgebrochener Upload ist vorübergehend.
 
 Bestätigt das Telefon Empfang oder Lesen (LLH-2159,
-[ADR-0176](entscheidungen/ADR-0176-threema-bestaetigungen-kommen-nur-ueber-den-signierten-callback-und-aendern-nur-versaende-an-den-absender.md)),
+[ADR-0177](entscheidungen/ADR-0177-threema-bestaetigungen-kommen-nur-ueber-den-signierten-callback-und-aendern-nur-versaende-an-den-absender.md)),
 schickt das Gateway sie an die Callback-URL, die der Betreiber bei Threema eingetragen hat:
 
 ```mermaid

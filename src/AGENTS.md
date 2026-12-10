@@ -613,7 +613,7 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   seinen ETB-Eintrag erst beim Endstand; eine Mail weiter bei `uebergeben`. Beim Fax ist ein
   Abbruch nach dem Verbindungsaufbau `ungewiss` (kein zweites Fax); 401/403/402 sind Fehler der
   Anbindung, 429/5xx und Verbindungsfehler davor werden wiederholt. **Threema** (LLH-2159,
-  [ADR-0176](../docs/architektur/entscheidungen/ADR-0176-threema-bestaetigungen-kommen-nur-ueber-den-signierten-callback-und-aendern-nur-versaende-an-den-absender.md))
+  [ADR-0177](../docs/architektur/entscheidungen/ADR-0177-threema-bestaetigungen-kommen-nur-ueber-den-signierten-callback-und-aendern-nur-versaende-an-den-absender.md))
   fragt nicht ab: Das Gateway schickt Bestätigungen an
   `POST /api/integrations/{adapter_id}/threema-callback` (`routes::threema_callback`), wenn der
   Betreiber die URL bei Threema eingetragen hat; ohne sie bleibt ein Versand `uebergeben`.
@@ -667,7 +667,7 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   `smtp_status`) trägt beim Fax den HTTP-Status.
 - **Geheimnis nur über `adapter::lauf::zugang_fuer_versand`, und das nur im Lauf;** einzige
   Ausnahme ist der Threema-Callback, der Secret und privaten Schlüssel seiner Anbindung über
-  `adapter::lauf::zugang_fuer_callback` liest (ADR-0176). Das Anlegen
+  `adapter::lauf::zugang_fuer_callback` liest (ADR-0177). Das Anlegen
   prüft die Anbindung mit `adapter::lauf::pruefe_versand_moeglich` (Zeile und Zustand, ohne
   Entschlüsseln; ein unlesbares Geheimnis zeigt sich erst im Lauf). Keine zweite Tabelle für Zustand
   oder Geheimnisse der Anbindung, `ausgang` hält Nachrichten. Der SMTP-Client ist

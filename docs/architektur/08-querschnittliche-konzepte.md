@@ -627,7 +627,7 @@ LLH-2094; Threema-ID, LLH-2096), geht nur über die Tabelle `ausgang` und den La
   Transaktions-ID ist ein Threema-Abbruch nach dem Absenden `ungewiss` wie bei der E-Mail.
   Empfangs- und Lesebestätigungen kommen über einen öffentlichen, per MAC signierten Callback
   je Anbindung (LLH-2159,
-  [ADR-0176](entscheidungen/ADR-0176-threema-bestaetigungen-kommen-nur-ueber-den-signierten-callback-und-aendern-nur-versaende-an-den-absender.md));
+  [ADR-0177](entscheidungen/ADR-0177-threema-bestaetigungen-kommen-nur-ueber-den-signierten-callback-und-aendern-nur-versaende-an-den-absender.md));
   ohne eingetragene URL bleibt ein Threema-Versand `uebergeben`.
 - **Ein Kanal, eine Art:** Fax ist die Adapter-Art `sipgate_fax` mit Token als Geheimnis; das Fax
   ist ein PDF, das nur hier am Server entsteht

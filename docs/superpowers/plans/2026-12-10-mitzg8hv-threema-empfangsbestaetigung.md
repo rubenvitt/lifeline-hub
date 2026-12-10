@@ -60,7 +60,7 @@ wiederholt.
 ### Task 2: Migration, Fortschreiben, Wire `read_at`
 
 **Files:**
-- Create: `migrations/0453_ausgang_gelesen.sql` (nächste freie Nummer, vorher `git fetch origin alpha` + `scripts/check-migrationen.sh`)
+- Create: `migrations/0455_ausgang_gelesen.sql` (nächste freie Nummer, vorher `git fetch origin alpha` + `scripts/check-migrationen.sh`)
 - Modify: `src/ausgang/repo.rs` (ZEILE/Spalten um `gelesen_at`; „Erneut senden“ leert `gelesen_at` neben `zugestellt_at`; neue Funktion), `src/ausgang/mod.rs` (`read_at`), `src/ausgang/zustand.rs` (Kommentar `Zugestellt`: Fax oder Threema per Callback)
 - Generated: `frontend/src/api/types.generated.ts`, `frontend/src/api/openapi.json` (`scripts/check-typ-codegen.sh`)
 
@@ -109,7 +109,7 @@ Migration: `ALTER TABLE ausgang ADD COLUMN gelesen_at TEXT;` und
 ### Task 5: Regeln und Doku
 
 **Files:**
-- Create: `docs/architektur/entscheidungen/ADR-0176-…md` (nächste freie Nummer prüfen, `status: vorgeschlagen`, präzisiert ADR-0112, `herleitung` = Spec)
+- Create: `docs/architektur/entscheidungen/ADR-0177-…md` (nächste freie Nummer prüfen, `status: vorgeschlagen`, präzisiert ADR-0112, `herleitung` = Spec)
 - Modify: `src/AGENTS.md` („Ausgang an Menschen“: Ausnahme Geheimnis für `zugang_fuer_callback`; „Zugestellt erst nach Rückfrage“ um Threema per Callback; Fehlercode-/Status-Hinweis), `docs/architektur/06-laufzeitsicht.md`, `08-querschnittliche-konzepte.md`, `05-bausteinsicht.md` (Route/Modul), `docs/anwender/kapitel/anbindungen.md` (Callback eintragen), `docs/anwender/kapitel/lageberichte.md` (zugestellt/gelesen; ohne Callback bleibt übergeben)
 - Altes Design-Doc LLH-2096 bleibt unverändert (Archiv).
 

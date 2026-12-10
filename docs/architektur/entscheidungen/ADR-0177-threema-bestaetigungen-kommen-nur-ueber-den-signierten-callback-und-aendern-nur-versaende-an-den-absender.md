@@ -1,5 +1,5 @@
 ---
-id: ADR-0176
+id: ADR-0177
 titel: Threema-Bestätigungen kommen nur über den signierten Callback und ändern nur Versände an den Absender
 status: vorgeschlagen
 datum: 2026-12-10
@@ -11,7 +11,7 @@ herleitung:
   - https://zunder.rubeen.dev/#/aufgabe/mitzg8hvdbqneafqkcq96j2e
 ---
 
-# ADR-0176: Threema-Bestätigungen kommen nur über den signierten Callback und ändern nur Versände an den Absender
+# ADR-0177: Threema-Bestätigungen kommen nur über den signierten Callback und ändern nur Versände an den Absender
 
 Präzisiert ADR-0112 für eingehende Nachrichten des Threema Gateways und grenzt ihn von ADR-0096
 ab: Der Callback ist der Rückweg einer Anbindung, die der Hub selbst nutzt, keine Route der

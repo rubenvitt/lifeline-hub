@@ -247,7 +247,7 @@ async fn falsche_mac_ist_401_und_aendert_nichts() {
     assert_eq!(zustand(&w).await.0, "uebergeben");
 }
 
-/// ADR-0176: die MAC vor dem Entschlüsseln. Ein unlesbares `box` mit falscher MAC ist 401; wer
+/// ADR-0177: die MAC vor dem Entschlüsseln. Ein unlesbares `box` mit falscher MAC ist 401; wer
 /// zuerst entschlüsselte, antwortete 400 und verriete, dass er es versucht hat.
 #[tokio::test]
 async fn falsche_mac_wird_vor_dem_entschluesseln_abgewiesen() {
