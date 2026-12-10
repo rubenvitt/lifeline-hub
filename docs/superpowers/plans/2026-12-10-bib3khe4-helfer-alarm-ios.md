@@ -56,11 +56,11 @@
 - `public enum AlarmAnzeige` — je Schlüssel aus `texte` eine Konstante in camelCase (`karteTitel`, `schalter`, … `dienstVerbindet`) und `static let alle: [String: String]` (Schlüssel aus der JSON → Wert) für den Test; `static func kommeIn(minuten: Int) -> String` aus `komme_in_minuten`.
 - `Testzustand`: `alarmierung`, `alarmierungHinweis = "alarmierung-hinweis"`, `alarm`, `alarmBeantwortet = "alarm-beantwortet"`.
 
-- [ ] **Step 1: Tests schreiben** — `HelferAlarmFaelleTests` liest `helfer-alarm.json` über `GemeinsameFaelle.load` und prüft je Abschnitt: `antwort` (Wahl → JSON-Body gleich `erwartet`, `null` → `sendung == nil`), `minuten`, `anmelden`, `antwort_folge`, `join_folge` (Hinweis-Schlüssel über `AlarmAnzeige.alle` auf Text abgebildet), `texte` in beiden Richtungen gleich `AlarmAnzeige.alle`. `TestzustandTests.testDieWerteSindDieDerAndroidApp` um die vier Werte am Ende ergänzen.
-- [ ] **Step 2:** `swift test --package-path ios/HelferKern --filter HelferAlarmFaelleTests` → FAIL (Typen fehlen).
-- [ ] **Step 3:** `Alarme.swift` und die Testzustände umsetzen.
-- [ ] **Step 4:** `swift test --package-path ios/HelferKern` → alles PASS.
-- [ ] **Step 5:** Commit `feat(helfer-ios): Alarme im Kern (LLH-2569)`.
+- [x] **Step 1: Tests schreiben** — `HelferAlarmFaelleTests` liest `helfer-alarm.json` über `GemeinsameFaelle.load` und prüft je Abschnitt: `antwort` (Wahl → JSON-Body gleich `erwartet`, `null` → `sendung == nil`), `minuten`, `anmelden`, `antwort_folge`, `join_folge` (Hinweis-Schlüssel über `AlarmAnzeige.alle` auf Text abgebildet), `texte` in beiden Richtungen gleich `AlarmAnzeige.alle`. `TestzustandTests.testDieWerteSindDieDerAndroidApp` um die vier Werte am Ende ergänzen.
+- [x] **Step 2:** `swift test --package-path ios/HelferKern --filter HelferAlarmFaelleTests` → FAIL (Typen fehlen).
+- [x] **Step 3:** `Alarme.swift` und die Testzustände umsetzen.
+- [x] **Step 4:** `swift test --package-path ios/HelferKern` → alles PASS.
+- [x] **Step 5:** Commit `feat(helfer-ios): Alarme im Kern (LLH-2569)`.
 
 ### Task 2: Kern – Alarm-Nutzlast im Mitteilungsdienst
 
@@ -73,11 +73,11 @@
 - `public enum AlarmNutzlast { static func meldung(klartext: Data) -> AlarmMeldung? }` — `v == 1`, `art` `alarm` (braucht `t`) oder `probe`; Erinnerung `w ≥ 1` setzt `AuftragAnzeige.erinnerung` („Erinnerung · “) davor; Probe nimmt `AlarmAnzeige.probealarmTitel`/`probealarmText`; `thread` = `"alarme-<e>"`.
 - `PagerNutzlast` bleibt für `art: auftrag` unverändert.
 
-- [ ] **Step 1:** Test für jeden Fall in `meldung` (Klartext UTF-8 → `erwartet` bzw. `nil`).
-- [ ] **Step 2:** `swift test --package-path ios/HelferKern --filter HelferAlarmFaelleTests` → FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** Kern-Tests PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Test für jeden Fall in `meldung` (Klartext UTF-8 → `erwartet` bzw. `nil`).
+- [x] **Step 2:** `swift test --package-path ios/HelferKern --filter HelferAlarmFaelleTests` → FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** Kern-Tests PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 3: Geräteschlüssel und Heimat in die geteilte Gruppe
 
@@ -89,11 +89,11 @@
 **Interfaces (Produces):**
 - `enum Geraeteschluessel` mit `struct Eintrag: Codable { server: URL; schluessel: String }`, `static func lesen() -> Eintrag?`, `static func speichern(_:) throws`, `static func loeschen()`, `static func umziehen()` (alten Eintrag ohne Gruppe lesen → in `LifelineSchluesselbundGruppe` anlegen → erst nach Erfolg den alten löschen; nicht lesbar → nichts tun). Schutzklasse `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`.
 
-- [ ] **Step 1:** Tests: speichern/lesen/löschen in der Gruppe; `umziehen` nimmt einen Alt-Eintrag ohne Gruppe mit und löscht ihn danach; zweimal `umziehen` ändert nichts; ohne Alt-Eintrag nichts.
-- [ ] **Step 2:** `scripts/ios/simulator-pruefung.sh` (bzw. `xcodebuild test` für `HelferTests`) → FAIL.
-- [ ] **Step 3:** Umsetzen, `Heimatablage` darauf umstellen (Heimat-Adresse bleibt zusätzlich in `UserDefaults`, wo die App sie heute liest).
-- [ ] **Step 4:** Tests PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Tests: speichern/lesen/löschen in der Gruppe; `umziehen` nimmt einen Alt-Eintrag ohne Gruppe mit und löscht ihn danach; zweimal `umziehen` ändert nichts; ohne Alt-Eintrag nichts.
+- [x] **Step 2:** `scripts/ios/simulator-pruefung.sh` (bzw. `xcodebuild test` für `HelferTests`) → FAIL.
+- [x] **Step 3:** Umsetzen, `Heimatablage` darauf umstellen (Heimat-Adresse bleibt zusätzlich in `UserDefaults`, wo die App sie heute liest).
+- [x] **Step 4:** Tests PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 4: Mitteilungsdienst – Alarm zeigen, Zustellung melden
 

@@ -287,7 +287,10 @@ targets:
           - "Info.plist"
           - "HelferAktivitaet.entitlements"
           - "PrivacyInfo.xcprivacy"
+      # Der Geräteschlüssel nur in App und Mitteilungsdienst (ADR-0176).
       - path: Helfer/Gemeinsam
+        excludes:
+          - "Geraeteschluessel.swift"
       - path: Helfer/Aktivitaet/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
@@ -329,6 +332,8 @@ targets:
           - "PrivacyInfo.xcprivacy"
       - path: Gemeinsam/Entschluesseler.swift
       - path: Gemeinsam/Schluesselbund.swift
+      # Geräteschlüssel und Heimat für die Zustellmeldung eines Alarms (ADR-0176).
+      - path: Helfer/Gemeinsam/Geraeteschluessel.swift
       - path: Helfer/Dienst/PrivacyInfo.xcprivacy
         buildPhase: resources
       # Pagerton (LLH-2157): liegt im App-Bündel, hier zur Sicherheit auch im Bündel des Dienstes.

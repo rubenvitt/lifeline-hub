@@ -184,6 +184,9 @@ final class HelferModell {
             ortung = Ortungsdienst()
             aktivitaet = LiveAktivitaet()
             let heimatablage = Heimatablage.standard
+            // Geräteschlüssel älterer Versionen in die mit dem Mitteilungsdienst geteilte Gruppe
+            // (ADR-0176); vor dem ersten Entsperren nicht lesbar, dann beim nächsten Start.
+            heimatablage.umziehen()
             let profilablage = Profilablage.standard
             try? profilablage?.prepare()
             // Übergang einmal: der zuletzt eingegebene Anzeigename wird Name des Profils.
@@ -1469,7 +1472,8 @@ final class HelferModell {
             anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             freischaltung = .beantragt
             beantragtAm = Beispiel.beantragtAm
-        case .zuhause, .zuhauseLeer, .dabei, .dabeiGeteilt:
+        case .zuhause, .zuhauseLeer, .dabei, .dabeiGeteilt, .alarmierung, .alarmierungHinweis, .alarm,
+            .alarmBeantwortet:
             anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             freischaltung = .freigeschaltet
             katalog = Beispiel.katalog

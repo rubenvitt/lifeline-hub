@@ -425,6 +425,11 @@ final class HelferModellTests: XCTestCase {
             .sichtungVerbunden: .zuhause,
             .sichtungVorgemerkt: .zuhause,
             .sichtungNichtZustellbar: .zuhause,
+            // Alarmierung (LLH-2569): Karte auf Zuhause, Alarmseite darüber.
+            .alarmierung: .zuhause,
+            .alarmierungHinweis: .zuhause,
+            .alarm: .zuhause,
+            .alarmBeantwortet: .zuhause,
         ]
         for zustand in HelferKern.Testzustand.allCases {
             let modell = HelferModell.start(argumente: ["-HelferTestzustand", zustand.rawValue])

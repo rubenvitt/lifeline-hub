@@ -1,11 +1,11 @@
 import Foundation
 import HelferKern
-import Security
 
 /// Die Heimat dieses Geräts (ADR-0153, `ios/Helfer/AGENTS.md`, „Heimat und Profil“): Adresse,
 /// Nutzung, Stand der Freischaltung und Zeitpunkt des Antrags in `UserDefaults` (keine Geheimnisse),
-/// der Geräteschlüssel im Schlüsselbund, lesbar nach dem ersten Entsperren, nur auf diesem Gerät
-/// (nie in `UserDefaults`, nie in der Sicherung, nie im Log). Alles bleibt nach „Ich bin raus“ und
+/// der Geräteschlüssel mit der Adresse im Schlüsselbund (`Geraeteschluessel`, geteilt mit dem
+/// Mitteilungsdienst, ADR-0176), lesbar nach dem ersten Entsperren, nur auf diesem Gerät (nie in
+/// `UserDefaults`, nie in der Sicherung, nie im Log). Alles bleibt nach „Ich bin raus“ und
 /// nach dem Ende einer Kopplung; erst eine neue Heimat ersetzt es. Dazu, nur während der
 /// Ersteinrichtung, ein Org-QR, der auf das Profil wartet.
 struct Heimatablage {
@@ -21,11 +21,16 @@ struct Heimatablage {
     }
 
     let defaults: UserDefaults
-    /// Dienst des Eintrags im Schlüsselbund; Tests nehmen einen eigenen.
-    let dienst: String
+    /// Eintrag im Schlüsselbund; Tests nehmen einen eigenen.
+    let schluesselbund: Geraeteschluessel
 
     static var standard: Heimatablage {
-        Heimatablage(defaults: .standard, dienst: "dev.rubeen.lifeline.helfer.geraet")
+        Heimatablage(defaults: .standard, schluesselbund: .standard)
+    }
+
+    /// Beim Start: den Schlüssel älterer Versionen mit der Heimat in die geteilte Gruppe legen.
+    func umziehen() {
+        schluesselbund.umziehen(heimat: defaults.string(forKey: Schluessel.heimat).flatMap(URL.init(string:)))
     }
 
     private enum Schluessel {
@@ -37,8 +42,6 @@ struct Heimatablage {
         static let antragCode = "antragCode"
     }
 
-    private static let konto = "geraeteschluessel"
-
     func lesen() -> Stand {
         Stand(
             heimat: defaults.string(forKey: Schluessel.heimat).flatMap(URL.init(string:)),
@@ -47,7 +50,7 @@ struct Heimatablage {
             freischaltung: defaults.string(forKey: Schluessel.freischaltung)
                 .flatMap(Freischaltung.init(rawValue:)) ?? .keine,
             beantragtAm: defaults.object(forKey: Schluessel.beantragtAm) as? Date,
-            schluessel: leseSchluessel(),
+            schluessel: schluesselbund.lesen()?.schluessel,
             antrag: leseAntrag())
     }
 
@@ -86,7 +89,9 @@ struct Heimatablage {
         _ heimat: URL, schluessel: String?, freischaltung: Freischaltung, beantragtAm: Date?
     ) {
         loescheSchluessel()
-        if let schluessel { speichereSchluessel(schluessel) }
+        if let schluessel {
+            try? schluesselbund.speichern(.init(server: heimat, schluessel: schluessel))
+        }
         defaults.set(heimat.absoluteString, forKey: Schluessel.heimat)
         speichereFreischaltung(freischaltung)
         if let beantragtAm {
@@ -96,35 +101,7 @@ struct Heimatablage {
         }
     }
 
-    // MARK: Schlüsselbund (wie `Sitzungsablage`)
-
-    private var abfrage: [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: dienst,
-            kSecAttrAccount as String: Self.konto,
-        ]
-    }
-
-    private func leseSchluessel() -> String? {
-        var anfrage = abfrage
-        anfrage[kSecReturnData as String] = true
-        anfrage[kSecMatchLimit as String] = kSecMatchLimitOne
-        var ergebnis: CFTypeRef?
-        guard SecItemCopyMatching(anfrage as CFDictionary, &ergebnis) == errSecSuccess,
-            let daten = ergebnis as? Data
-        else { return nil }
-        return String(data: daten, encoding: .utf8)
-    }
-
-    private func speichereSchluessel(_ schluessel: String) {
-        var eintrag = abfrage
-        eintrag[kSecValueData as String] = Data(schluessel.utf8)
-        eintrag[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(eintrag as CFDictionary, nil)
-    }
-
     func loescheSchluessel() {
-        SecItemDelete(abfrage as CFDictionary)
+        schluesselbund.loeschen()
     }
 }
