@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { stehendeAuswahl } from './auswahl-kern';
 import { anmeldenAlsAdmin } from './rollen-kern';
-import { blickMittel, oeffneSeitenblick } from './meldebild-kern';
+import { arbeitsplatzMittel, oeffneArbeitsplatz } from './meldebild-kern';
 
 /**
  * Einsatzfunktion je Person (LLH-1067, Spec `personal-einsatzangaben`), Durchstich im Browser:
@@ -58,9 +58,9 @@ test('Einsatzfunktion setzen: Meldebild nennt sie vor der Qualifikation, das ETB
   await expect(
     bereich.locator(`[data-lfh="tafel-karte"][data-key="eh-${einheitId}"]`),
   ).toBeVisible();
-  // Die Person steht im Seitenblick ihrer Einheit (LLH-2241).
-  await oeffneSeitenblick(page, `eh-${einheitId}`);
-  const zeile = blickMittel(page, `ep-${epId}`);
+  // Die Person steht im Arbeitsplatz ihrer Einheit (LLH-2559; vorher im Seitenblick).
+  await oeffneArbeitsplatz(page, `eh-${einheitId}`);
+  const zeile = arbeitsplatzMittel(page, `ep-${epId}`);
   await expect(zeile).toContainText(NAME);
   await expect(zeile).toContainText('Sprechfunker');
   await expect(zeile).not.toContainText('Notfallsanitäterin');

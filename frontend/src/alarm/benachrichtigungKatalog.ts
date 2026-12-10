@@ -425,7 +425,7 @@ const BEZUG_ZIEL: Record<BenachrichtigungBezugTyp, AlarmZiel> = {
  *
  * Drei Abweichungen bleiben, weil dem Ereignis die Kennung fehlt: die Empfängerzeile eines
  * Auftrags (Auftrag unbekannt, die Liste), die Chat-Nachricht (Kanal unbekannt, der Chat) und
- * „Dienst zu lang“ (Schicht unbekannt, der Seitenblick der Einheit). Ausgeblendete Module prüft
+ * „Dienst zu lang“ (Schicht unbekannt, der Arbeitsplatz der Einheit). Ausgeblendete Module prüft
  * nur der Server; hier fängt die Modul-Sperre des Rahmens.
  */
 export function ersatzPfad(
@@ -446,13 +446,13 @@ export function ersatzPfad(
   if (e.art === 'fuehrung_angefragt' || e.art === 'fuehrung_ungueltig') {
     return einsatzdatenPfad(einsatz, { paneel: 'fuehrung' });
   }
-  // Ein Hinweis trägt seinen Ausweg (LLH-2274): der Seitenblick erfasst die Rückmeldung und
-  // zeigt die Dienstdauer.
+  // Ein Hinweis trägt seinen Ausweg (LLH-2274): wie der Server-Pfad der Arbeitsplatz der Einheit
+  // (LLH-2559); dort stehen „Rückmeldung erfassen“ und die Dienstdauer.
   if (
     (e.art === 'rueckmeldung_ueberfaellig' || e.art === 'dienst_zu_lang') &&
     e.bezug_typ === 'einheit'
   ) {
-    return kraefteuebersichtPfad(einsatz, { einheit: id });
+    return einheitDetailPfad(einsatz, id);
   }
   switch (e.bezug_typ) {
     case 'meldung':

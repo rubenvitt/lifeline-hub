@@ -8,7 +8,7 @@ import type { RasterZeile, RueckmeldungAnzeige } from '../meldebildRaster';
 
 /**
  * Die letzte Rückmeldung einer Einheit, kurz (früher eine Spalte der Einheitenliste, LLH-2241;
- * heute Fuß der Karte auf der Kräfte-Tafel, LLH-2540, und Zeile im Seitenblick).
+ * heute Fuß der Karte auf der Kräfte-Tafel, LLH-2540, und Feld im Arbeitsplatz der Einheit).
  */
 export interface RueckmeldungKontext {
   rueckmeldung: { zustand: AbrufZustand; jeZeile: ReadonlyMap<string, RueckmeldungAnzeige> };
@@ -59,7 +59,7 @@ export function RueckmeldungKurz({
         data-zustand={r.zustand}
         aria-label={`${text}, Rückmeldung ${z.bezeichnung} erfassen`}
         onClick={(e) => {
-          // Die Karte öffnet sonst den Seitenblick.
+          // Die Karte öffnet sonst den Arbeitsplatz.
           e.stopPropagation();
           oeffne(z);
         }}

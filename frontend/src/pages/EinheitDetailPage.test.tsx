@@ -1922,3 +1922,116 @@ describe('EinheitDetailPage · Feldmarke ?feld= (LLH-2432)', () => {
     await geraeumt();
   });
 });
+
+/**
+ * Was bis LLH-2559 nur der Seitenblick der Seite „Kräfte“ konnte, steht im Arbeitsplatz: Hinweise
+ * mit Ausweg, Rückmeldung als Feld, Handstatus oben, ein markiertes Mittel aus `?mittel=`.
+ */
+describe('EinheitDetailPage · Arbeitsplatz statt Seitenblick (LLH-2559)', () => {
+  const RUECKMELDUNGEN = { frist_min: 60, seit_eintreffen: [], einheiten: [], abschnitte: [] };
+  const RUCKSACK = {
+    id: 40,
+    einsatz_id: 1,
+    einheit_id: 10,
+    fahrzeug_id: null,
+    bezeichnung: 'Sanitätsrucksack',
+    art: 'geraet',
+    menge: 1,
+    ausgegeben: 0,
+    status: 'desinfektion_noetig',
+  };
+  const mitRucksack = () => {
+    const einheit = {
+      ...einheiten[0],
+      material_mitglieder: [
+        { em_id: 40, bezeichnung: 'Sanitätsrucksack', menge: 1, status: 'desinfektion_noetig' },
+      ],
+    };
+    return [
+      http.get('/api/incidents/1/units', () => HttpResponse.json([einheit])),
+      http.get('/api/incidents/1/material', () => HttpResponse.json([RUCKSACK])),
+      http.get('/api/incidents/1/reports/check-ins', () => HttpResponse.json(RUECKMELDUNGEN)),
+    ];
+  };
+  const hinweise = () =>
+    waitFor(() => {
+      const h = document.querySelector<HTMLElement>('[data-lfh="arbeitsplatz-hinweise"]');
+      expect(h, 'Hinweise fehlen').not.toBeNull();
+      return h!;
+    });
+
+  it('der Hinweis trägt „Desinfektion erfassen“: ein Klick setzt den Posten einsatzbereit', async () => {
+    const bodies: unknown[] = [];
+    zeige(
+      ...mitRucksack(),
+      http.patch('/api/incidents/1/material/40', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ ...RUCKSACK, status: 'einsatzbereit' });
+      }),
+    );
+    const h = await hinweise();
+    expect(h).toHaveTextContent('Material: Sanitätsrucksack, Desinfektion nötig');
+    await userEvent.click(
+      within(h).getByRole('button', { name: 'Desinfektion erfassen für Sanitätsrucksack' }),
+    );
+    await waitFor(() => expect(bodies).toEqual([{ status: 'einsatzbereit' }]));
+  });
+
+  it('Beobachter: „Desinfektion erfassen“ gesperrt mit Kurzgrund', async () => {
+    server.use(...mitRucksack(), ...handlers('beobachter'));
+    rendere();
+    const h = await hinweise();
+    expect(
+      within(h).getByRole('button', { name: 'Desinfektion erfassen für Sanitätsrucksack' }),
+    ).toBeDisabled();
+    expect(within(h).getByText('ohne Schreibrecht in Material')).toBeInTheDocument();
+  });
+
+  it('`?mittel=` wählt den Reiter, hebt die Zeile hervor und räumt den Parameter', async () => {
+    server.use(...mitRucksack(), ...handlers());
+    renderMitProviders(
+      <>
+        <Routes>
+          <Route path="/einsaetze/:id/einheiten/:einheitId" element={<EinheitDetailPage />} />
+        </Routes>
+        <OrtAnzeige />
+      </>,
+      { route: '/einsaetze/1/einheiten/10?mittel=em-40' },
+    );
+    const zeile = await waitFor(() => {
+      const z = document.querySelector<HTMLElement>('[data-mittel="em-40"]');
+      expect(z, 'Materialzeile fehlt').not.toBeNull();
+      return z!;
+    });
+    expect(zeile).toHaveClass('zeile-hervorgehoben');
+    await waitFor(() =>
+      expect(screen.getByTestId('ort')).toHaveTextContent(
+        '/einsaetze/1/einheiten/10?reiter=material',
+      ),
+    );
+  });
+
+  it('die Rückmeldung steht als Feld, mit „Rückmeldung erfassen“', async () => {
+    zeige(...mitRucksack());
+    const feld = await waitFor(() => {
+      const f = document.querySelector<HTMLElement>('[data-lfh="einheit-rueckmeldung"]');
+      expect(f).not.toBeNull();
+      return f!;
+    });
+    expect(feld).toHaveTextContent(/Rückmeldung/);
+    await userEvent.click(screen.getByRole('button', { name: 'Rückmeldung erfassen' }));
+    expect(await screen.findByRole('dialog', { name: 'Rückmeldung 1. Zug' })).toBeInTheDocument();
+  });
+
+  it('eine Einheit ohne Fahrzeug trägt den Handstatus oben, ohne Reiterwechsel', async () => {
+    zeige();
+    expect(
+      await screen.findByRole('button', { name: 'Status von 1. Zug ändern' }),
+    ).toBeInTheDocument();
+  });
+});
+
+function OrtAnzeige() {
+  const ort = useLocation();
+  return <div data-testid="ort">{ort.pathname + ort.search}</div>;
+}

@@ -302,7 +302,8 @@ export function ueberblickPfad(einsatzId: number): string {
 /**
  * Seite „Kräfte“ (LLH-2540; früher Kräfteübersicht, davor „Meldebild“). Der Routenschlüssel
  * `kraefteuebersicht` bleibt, damit bestehende Deeplinks tragen. `einheit` ist ein AUFTRAG
- * (apply-then-clean, LLH-1049): der Seitenblick der Einheit öffnet sich. `frage` ist ZUSTAND der
+ * (apply-then-clean, LLH-1049): die Seite leitet in den Arbeitsplatz der Einheit weiter (LLH-2559;
+ * vorher der Seitenblick), der Server-Pfad der Benachrichtigungen nutzt ihn. `frage` ist ZUSTAND der
  * Seite (`useFrageAdresse`): die gewählte Frage der Fragezeile hebt ihre Treffer auf der Tafel
  * hervor (in der Ansicht „Personen“ filtert sie, {@link personalPfad}). `hinweise` wählt die drei Fragen nach Hinweisen zusammen (Ohne Rückmeldung, Ablösung
  * fällig, Ausfall; in der Adresse wie früher `sicht=aufmerksamkeit`). `abschnitt` ist ein AUFTRAG
@@ -1156,17 +1157,19 @@ export function einheitenPfad(einsatzId: number, opts: { einheit?: number } = {}
 }
 
 /**
- * Vollseiten-Detail je Einheit (Kopfdaten plus drei Zuordnungslisten, zu viel für eine
- * Listenhälfte). `einheitenPfad(id, { einheit })` bleibt für Bestands-Deeplinks; die
- * Listenseite leitet sie hierher weiter.
+ * Arbeitsplatz einer Einheit (Vollseite, LLH-2542). `einheitenPfad(id, { einheit })` bleibt für
+ * Bestands-Deeplinks; die Listenseite leitet sie hierher weiter. `mittel` ist ein AUFTRAG
+ * (LLH-2559, `kraefte/arbeitsplatz/mittelMarke.tsx`): der Reiter der Zeile wird gewählt, die Zeile
+ * (`ef-`, `ep-`, `em-<id>`) und ihr Hinweis hervorgehoben.
  */
 export function einheitDetailPfad(
   einsatzId: number,
   einheitId: number,
-  opts: { feld?: EinheitFeld } = {},
+  opts: { feld?: EinheitFeld; mittel?: string } = {},
 ): string {
   return mitQuery(`${einsatzModulPfad(einsatzId, 'einheiten')}/${einheitId}`, {
     feld: opts.feld,
+    mittel: opts.mittel,
   });
 }
 

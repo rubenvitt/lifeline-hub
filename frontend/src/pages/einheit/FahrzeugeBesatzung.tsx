@@ -68,6 +68,12 @@ import {
 } from './einheitAnsichtKern';
 import type { BesatzungErrors } from './useBesatzungErrors';
 import { Status } from '../../components/instrument/Status';
+import { mittelZeile, useMittelMarke } from '../../kraefte/arbeitsplatz/mittelMarke';
+import {
+  HelferTelefon,
+  HelferZeichen,
+  useAktiveHelfer,
+} from '../../kraefte/arbeitsplatz/helferAnzeige';
 
 /**
  * Paneel „Fahrzeuge und Besatzung“ der Einheit-Ansicht (LLH-1036 Teil II, design.md D5, D9, D10,
@@ -129,6 +135,12 @@ interface FahrzeugeBesatzungProps {
   onGehalten?: (fahrzeuge: ReadonlyMap<number, string>) => void;
   /** Die Auswahlfelder „Person zuordnen …“ und „Fahrzeug zuordnen …“ am Ende (D2). */
   children?: ReactNode;
+  /**
+   * Darf die Helfer-Übersicht gelesen werden (`hatRecht(…, 'incident:helpers')`, LLH-2282)? Nur
+   * dann zeigen Personen mit aktivem Helfer das Zeichen „Helfer-App“ und die Telefonnummer
+   * (LLH-2393, seit LLH-2559 hier).
+   */
+  helferLesbar?: boolean;
 }
 
 /** Eine Person, wie das Menü und die Zeile sie brauchen — aus dem Kern oder flach aus dem DTO. */
@@ -185,7 +197,11 @@ export default function FahrzeugeBesatzung({
   errors,
   onGehalten,
   children,
+  helferLesbar = false,
 }: FahrzeugeBesatzungProps) {
+  // Markiertes Mittel (`?mittel=`, LLH-2559) und aktive Helfer der Personen.
+  const markiert = useMittelMarke();
+  const helferJePerson = useAktiveHelfer(einsatzId, helferLesbar);
   const qc = useQueryClient();
   const { message } = App.useApp();
   const { token, rollen } = useRollen();
@@ -470,34 +486,47 @@ export default function FahrzeugeBesatzung({
   };
 
   /** `gedaempft`: unter einer gehaltenen Fahrzeugzeile, ohne Bedienung (LLH-1722). */
-  const renderPersonRow = (p: PersonRow, gedaempft = false) => (
-    <div
-      key={p.epId}
-      data-lfh="einheit-person"
-      style={gedaempft ? { ...rowStyle, color: rollen.gedaempft } : rowStyle}
-      {...(gedaempft ? {} : kontext.ausloeser(p))}
-    >
-      <Stapel als="span" richtung="zeile" abstand="xxs">
-        <PositionsMarken
-          person={{ position: p.position, isFuehrer: p.isFuehrer, faehrtAuf: p.faehrtAuf }}
-        />
-      </Stapel>
-      <span data-lfh="einheit-person-name" style={{ minWidth: 0 }}>
-        {rechte.hasPersonalLink ? (
-          <KennungsLink to={einsatzkraftPfad(einsatzId, p.epId)}>{p.name}</KennungsLink>
-        ) : (
-          p.name
-        )}
-      </span>
-      {secondaryText([p.funktion, p.faehrtAuf ? `fährt auf ${p.faehrtAuf}` : null])}
-      {!gedaempft && (
-        <span style={{ marginInlineStart: 'auto' }}>
-          <ZeilenMenueAusloeser menue={personMenue} zeile={p} />
+  const renderPersonRow = (p: PersonRow, gedaempft = false) => {
+    const helfer = helferJePerson.get(p.epId);
+    return (
+      <div
+        key={p.epId}
+        data-lfh="einheit-person"
+        {...mittelZeile(`ep-${p.epId}`, markiert)}
+        style={gedaempft ? { ...rowStyle, color: rollen.gedaempft } : rowStyle}
+        {...(gedaempft ? {} : kontext.ausloeser(p))}
+      >
+        <Stapel als="span" richtung="zeile" abstand="xxs">
+          <PositionsMarken
+            person={{ position: p.position, isFuehrer: p.isFuehrer, faehrtAuf: p.faehrtAuf }}
+          />
+        </Stapel>
+        <span
+          data-lfh="einheit-person-name"
+          style={{ minWidth: 0, display: 'inline-flex', alignItems: 'center', gap: token.marginXS }}
+        >
+          {rechte.hasPersonalLink ? (
+            <KennungsLink to={einsatzkraftPfad(einsatzId, p.epId)}>{p.name}</KennungsLink>
+          ) : (
+            p.name
+          )}
+          {helfer && <HelferZeichen />}
         </span>
-      )}
-      {!gedaempft && errorRow(personErrors.grund(p.epId))}
-    </div>
-  );
+        {secondaryText([p.funktion, p.faehrtAuf ? `fährt auf ${p.faehrtAuf}` : null])}
+        {helfer && (
+          <span style={{ marginInlineStart: 'auto' }}>
+            <HelferTelefon phone={helfer.phone} />
+          </span>
+        )}
+        {!gedaempft && (
+          <span style={{ marginInlineStart: helfer ? undefined : 'auto' }}>
+            <ZeilenMenueAusloeser menue={personMenue} zeile={p} />
+          </span>
+        )}
+        {!gedaempft && errorRow(personErrors.grund(p.epId))}
+      </div>
+    );
+  };
 
   /** Name eines Fahrzeugs, als Sprung in die Fahrzeugzeile, wenn das Modul offen ist. */
   const renderFunkrufname = (efId: number, name: string) => (
@@ -677,7 +706,11 @@ export default function FahrzeugeBesatzung({
   const renderFahrzeugRow = (eintrag: FahrzeugEintrag, f: FahrzeugImBaum, geloest: boolean) => {
     const ef = f.fahrzeug;
     return (
-      <div data-lfh="einheit-fahrzeug" style={fahrzeugRowStyle(geloest)}>
+      <div
+        data-lfh="einheit-fahrzeug"
+        {...mittelZeile(`ef-${ef.id}`, markiert)}
+        style={fahrzeugRowStyle(geloest)}
+      >
         {renderZeichen(eintrag)}
         {renderFahrzeugName(eintrag, geloest)}
         {secondaryText([ef.fahrzeugtyp])}
@@ -763,6 +796,7 @@ export default function FahrzeugeBesatzung({
             <div
               key={m.ef_id}
               data-lfh="einheit-fahrzeug"
+              {...mittelZeile(`ef-${m.ef_id}`, markiert)}
               data-geloest={isGeloest || undefined}
               style={fahrzeugRowStyle(isGeloest)}
             >

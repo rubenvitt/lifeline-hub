@@ -10,7 +10,7 @@
  * Gerechnet wird nur im Kern (`verlaufKern.ts`). Gezeichnet mit dem Diagramm-Baukasten
  * (ADR-0139): ein Bild mit Aussage, Ablesung je voller Stunde, am Beginn und jetzt. Die Namen im
  * Bild sind `aria-hidden`; wer eine Einheit sucht, findet sie in der Liste darunter, dort öffnet
- * ihr Name den Seitenblick.
+ * ihr Name den Arbeitsplatz der Einheit.
  */
 import { Button } from 'antd';
 import { useMemo } from 'react';
@@ -118,7 +118,7 @@ export interface KraefteverlaufProps {
   einsatzId: number;
   /** Abschluss des Einsatzes (Wirestring); ohne ihn endet der Verlauf jetzt. */
   abgeschlossenAt?: string | null;
-  /** Öffnet die Einheit (Seitenblick); ohne steht der Name als Text. */
+  /** Öffnet den Arbeitsplatz der Einheit; ohne steht der Name als Text. */
   onEinheit?: (einheitId: number) => void;
 }
 

@@ -22,7 +22,10 @@ export interface Hinweis {
   art: HinweisArt;
   rolle: 'alarm' | 'achtung';
   text: string;
-  /** Schlüssel der Mittelzeile, die der Seitenblick hervorhebt; `null` bei Rückmeldung und Dienst. */
+  /**
+   * Schlüssel der Mittelzeile, die der Arbeitsplatz der Einheit hervorhebt (`?mittel=`, LLH-2559);
+   * `null` bei Rückmeldung und Dienst.
+   */
   mittelKey: string | null;
 }
 

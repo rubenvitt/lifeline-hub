@@ -732,7 +732,7 @@ function FahrzeugeInhalt() {
       setzeAnsichtSofort('liste');
       setHighlightId(fid);
       setSprungziel({ schluessel: fid, name: ziel.funkrufname });
-      // Der Auftrag am Ziel (LLH-2431): „Besatzung erfassen“ aus dem Seitenblick der Kräfteübersicht.
+      // Der Auftrag am Ziel (LLH-2431): „Besatzung erfassen“, die Besatzung der Zeile klappt auf.
       if (params.get('besatzung') === '1') setBesatzungAuftrag({ schluessel: fid });
     },
     ['besatzung'],
@@ -761,8 +761,7 @@ function FahrzeugeInhalt() {
     mutationFn: (daten: AdhocEingabe) => disponiereAdhoc(einsatzId, daten),
     onSuccess: invalidate,
   });
-  // Der eine Schreibweg des FMS-Status (LLH-2245), auch für Zifferntasten im Tableau und den
-  // Seitenblick der Kräfteübersicht: Sperre, optimistische Anzeige, Fehler je Zeile, Quittung.
+  // Der eine Schreibweg des FMS-Status (LLH-2245), auch für Zifferntasten im Tableau: Sperre, optimistische Anzeige, Fehler je Zeile, Quittung.
   const statusWechsel = useFahrzeugStatusWechsel(einsatzId, statusQuery.data, zeilen);
   // Der Grund einer Ablehnung kommt aus `saveBemerkung` an die Zeile: ein 409 mit Rückfrage
   // ist keiner (LLH-1945).

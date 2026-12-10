@@ -2,7 +2,7 @@
 titel: Kräfte und Kräfte-Zeitachse
 gruppen: [fuehrung]
 reihenfolge: 200
-quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/tafel/, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/verlauf/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, src/personal/mod.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/zulauf.ts, frontend/src/kraefte/erwartet.ts, frontend/src/kraefte/ErwartetBlock.tsx, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs, src/benachrichtigung/text.rs]
+quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/tafel/, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/arbeitsplatz/, frontend/src/kraefte/verlauf/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, src/personal/mod.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/zulauf.ts, frontend/src/kraefte/erwartet.ts, frontend/src/kraefte/ErwartetBlock.tsx, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs, src/benachrichtigung/text.rs]
 ---
 
 ## Überblick
@@ -12,8 +12,7 @@ und sechs Fragen der Führung mit ihrer Zahl, darunter die Tafel: je Einsatzabsc
 je Einheit eine Karte mit Lage, Auftrag, Hinweisen, Fahrzeugen und Besatzung. Im Kopf wechselt die
 Seite zwischen den Ansichten „Tafel“, „Personen“ (alle Kräfte als Liste, Kapitel
 [Personal](personal.md)) und „Verlauf“. Ein Klick auf eine Einheit öffnet ihren Arbeitsplatz
-(Kapitel [Einheiten](einheiten.md)); einen kurzen Blick auf sie gibt der Seitenblick am rechten
-Rand. Die Seite dient dem Lagevortrag und der Frage, wo etwas fehlt. Gedruckt zeigt sie die ganze
+(Kapitel [Einheiten](einheiten.md)). Die Seite dient dem Lagevortrag und der Frage, wo etwas fehlt. Gedruckt zeigt sie die ganze
 Gliederung mit Fahrzeugen, Besatzung und Material.
 
 Die **Kräfte-Zeitachse** hält je Einheit und Person fest, wann sie alarmiert wurde, eingetroffen
@@ -64,7 +63,8 @@ setzen Status, tragen nach und streichen.
    kennzeichnet eine Einheit, die ein Bereitstellungsraum unangemeldet gebucht hat und die noch
    niemand übernommen oder abgewiesen hat (Kapitel [Einheiten](einheiten.md)).
 6. Den Namen einer Einheit anklicken, um ihren Arbeitsplatz zu öffnen (Kapitel
-   [Einheiten](einheiten.md)); „Ansehen“ im Menü „⋮“ öffnet ihren Seitenblick.
+   [Einheiten](einheiten.md)). Die Karte „Ohne Einheit“ öffnet die Ansicht „Personen“ mit der
+   Frage „Wer ist frei“.
 7. „Einheit bilden“ oben im Kopf öffnet den Dialog „Einheit bilden“ (Kapitel
    [Einheiten](einheiten.md)); danach öffnet der Arbeitsplatz der neuen Einheit.
 
@@ -118,8 +118,8 @@ In der Bediendichte „Komfortabel“ oder „Handschuh“ (Kapitel
 1. Eine Person in eine andere Einheit setzen: ihren Namen auf der Karte anklicken (oder mit der
    Tastatur darauf gehen und Enter drücken), „In Einheit …“ wählen und das Ziel anklicken: eine
    Einheit oder eines ihrer Fahrzeuge. Die Liste ist nach Abschnitten gegliedert, „Suchen“ grenzt
-   sie ein. „Aus Einheit lösen“ stellt die Person unter „Nicht eingeteilt“, „Ansehen“ öffnet den
-   Seitenblick ihrer Karte.
+   sie ein. „Aus Einheit lösen“ stellt die Person unter „Nicht eingeteilt“, „Ansehen“ öffnet ihre
+   Ansicht (Kapitel [Personal](personal.md)).
 2. Einer Einheit einen Abschnitt geben: an ihrer Karte „⋮“ › „Abschnitt“ und den Abschnitt wählen;
    der jetzige trägt einen Haken, „Ohne Abschnitt“ steht zuletzt. Die Karte wandert in die Spalte
    des Abschnitts.
@@ -204,30 +204,33 @@ oder unterwegs, fehlt „Erwartet“.
 
 4. Unter „Ereignisse der Einheiten“ stehen Alarmierung, Eintreffen, Ablösung und Entlassung jeder
    Einheit, das jüngste oben, mit dem Sprung der Stärke („+12“) und der Stärke danach. Den Namen
-   anklicken, um den Seitenblick der Einheit zu öffnen. Drucken druckt in dieser Ansicht den
+   anklicken, um den Arbeitsplatz der Einheit zu öffnen. Drucken druckt in dieser Ansicht den
    Verlauf statt des Meldeblatts.
 
 Die Zahlen kommen aus der Zeitachse der Kräfte (unten „Wie die Zeitachse entsteht“): die Stärke aus
 den Perioden der Personen, die Zeilen aus denen der Einheiten. Ohne Freigabe des Moduls Personal
 stehen die Einheiten trotzdem da, die Stärke heißt dann „Personal nicht freigegeben“.
 
-### Eine Einheit im Seitenblick ansehen
+### Die Hinweise einer Einheit im Arbeitsplatz bearbeiten
 
-1. Auf der Tafel im Menü „⋮“ der Karte „Ansehen“ wählen. Der Seitenblick öffnet sich rechts, auf
-   dem Handy über die ganze Breite. „Ansehen“ an einem Hinweis zu Ausfall oder Material öffnet ihn
-   ebenso und hebt das betroffene Mittel hervor.
-2. Oben „Lage“, „Auftrag“, „Kräfte“, „Rückmeldung“ mit Zeit und Meldeweg der letzten und „Im
-   Einsatz“ lesen, darunter die „Hinweise“ der Einheit.
-3. Darunter lesen, was zu ihr gehört: „Fahrzeuge“ mit Besatzung („Ist … · Soll …“), den Personen
-   darauf und der Beladung; „Ohne Fahrzeug“ mit ihrem Personal, das auf keinem ihrer Fahrzeuge
-   sitzt; „Material“; „Untereinheiten“. Vor jeder Person steht ihre Stärkeposition („F“, „UF“,
-   „M“, ohne Position „–“), vor dem Einheitsführer zusätzlich „EF“.
+1. Auf der Tafel den Namen der Einheit anklicken; ihr Arbeitsplatz öffnet sich (Kapitel
+   [Einheiten](einheiten.md)). „Ansehen“ an einem Hinweis zu Ausfall oder Material auf der Karte
+   öffnet ihn ebenso, im Reiter mit dem betroffenen Fahrzeug, der Person oder dem Posten, und hebt
+   dessen Zeile hervor; für einen Posten auf einem Fahrzeug den Hinweis.
+2. Oben neben „Dienst“ steht „Rückmeldung“ mit Zeit und Meldeweg der letzten, darunter
+   „Hinweise“ mit allem, was an der Einheit fehlt, jeder Hinweis mit seinem Ausweg:
+   „Rückmeldung erfassen“, „Ablösung planen“, „Desinfektion erfassen“ oder „Ansehen“.
+3. „Ansehen“ an einem Hinweis hebt das Fahrzeug, die Person oder den Posten im Arbeitsplatz
+   hervor. Liegt ein Posten auf einem Fahrzeug, öffnet sich die Materialliste mit dem Posten
+   (Kapitel [Material](material.md)).
+4. Steht „Desinfektion nötig“ an einem Posten, „Desinfektion erfassen“ wählen, sobald er
+   desinfiziert ist. Der Posten steht wieder auf „einsatzbereit“, und der Hinweis verschwindet.
+   Unten erscheint kurz die Quittung, etwa „Sanitätsrucksack: Desinfektion nötig → einsatzbereit ·
+   Rückgängig“. Lehnt der Server den Wechsel ab, steht der Grund beim Hinweis.
 
-   ![Seitenblick des Sanitätszugs mit Lage, Auftrag, Kräften, Rückmeldung, Einsatzdauer und seinen Fahrzeugen mit Besatzung](../bilder/meldebild/meldebild-seitenblick.png)
-
-4. Auf eine Untereinheit klicken, um zu ihrem Seitenblick zu wechseln; auf den Funkrufnamen eines
-   Fahrzeugs oder den Namen einer Person, um ihn hervorgehoben in seiner Liste zu öffnen; auf „In
-   Einheiten öffnen“, um den Arbeitsplatz der Einheit zu öffnen.
+Ohne Recht ist „Desinfektion erfassen“ gesperrt und nennt den Grund, etwa „ohne Schreibrecht in
+Material“. Den Status von Fahrzeugen und Material setzt der Arbeitsplatz in seinen Reitern
+„Besatzung“ und „Material“ (Kapitel [Einheiten](einheiten.md)).
 
 ### Die Rückmeldung einer Einheit erfassen
 
@@ -235,7 +238,7 @@ Für Einsatzverwaltung, Führungspersonal und Mitarbeit, solange der Einsatz lä
 
 1. Auf der Karte am Hinweis „Rückmeldung erfassen“ wählen, oder im Fuß der Karte auf „Keine
    Rückmeldung“ oder „überfällig …“ klicken.
-   Im Seitenblick steht „Rückmeldung erfassen“ am Hinweis der Einheit, ohne Hinweis am Feld
+   Im Arbeitsplatz der Einheit steht „Rückmeldung erfassen“ am Hinweis, ohne Hinweis am Feld
    „Rückmeldung“.
 2. Der Dialog „Rückmeldung Sanitätszug“ ist vorbelegt: die Einheit als Absender mit ihrem
    Funkrufnamen, Art „Rückmeldung“, über Funk, Inhalt „Lage unverändert“. Hat sich etwas
@@ -244,47 +247,6 @@ Für Einsatzverwaltung, Führungspersonal und Mitarbeit, solange der Einsatz lä
    der Hinweis verschwindet. Lehnt der Server ab, bleibt der Dialog offen und nennt den Grund.
 
 Ohne Recht ist „Rückmeldung erfassen“ gesperrt und nennt den Grund, etwa „Einsatz abgeschlossen“.
-
-### Den Status eines Fahrzeugs im Seitenblick setzen
-
-Für Einsatzverwaltung und Führungspersonal:
-
-1. Den Seitenblick der Einheit öffnen.
-2. Unter „Fahrzeuge“ auf den Status des Fahrzeugs rechts in seiner Zeile klicken. Das Menü nennt
-   oben den Funkrufnamen.
-3. Den neuen Status wählen, etwa „S4 · Am Einsatzort“. Die Zeile zeigt ihn sofort, „Lage“ der
-   Einheit folgt.
-4. Unten erscheint kurz „85-1: S2 → S4 · Rückgängig“. „Rückgängig“ stellt den Status davor wieder
-   her, wie in der Fahrzeugliste (Kapitel [Fahrzeuge](fahrzeuge.md)). Lehnt der Server den Wechsel
-   ab, springt der Status zurück, und der Grund steht unter dem Fahrzeug.
-
-### Den Status von Material im Seitenblick setzen
-
-Für Einsatzverwaltung und Führungspersonal:
-
-1. Den Seitenblick der Einheit öffnen.
-2. Unter „Material“ oder in der Beladung eines Fahrzeugs auf den Status des Postens rechts in
-   seiner Zeile klicken und den neuen wählen, etwa „defekt“.
-3. Steht bei den „Hinweisen“ der Einheit „Desinfektion nötig“ an einem Posten, „Desinfektion
-   erfassen“ wählen, sobald er desinfiziert ist. Der Posten steht wieder auf „einsatzbereit“,
-   und der Hinweis verschwindet.
-4. Unten erscheint kurz die Quittung, etwa „Sanitätsrucksack: Desinfektion nötig → einsatzbereit ·
-   Rückgängig“. „Rückgängig“ stellt den Status davor wieder her, wie in der Materialliste (Kapitel
-   [Material](material.md)). Lehnt der Server den Wechsel ab, springt der Status zurück, und der
-   Grund steht unter dem Posten, nach „Desinfektion erfassen“ auch beim Hinweis.
-
-Ohne Recht steht der Status als Wort da, und „Desinfektion erfassen“ ist gesperrt und nennt den
-Grund, etwa „Einsatz abgeschlossen“.
-
-### Die Besatzung eines Fahrzeugs aus dem Seitenblick erfassen
-
-Für Einsatzverwaltung und Führungspersonal:
-
-1. Den Seitenblick der Einheit öffnen. Ein Fahrzeug ohne erfasste Besatzung trägt unter seinem
-   Namen „Besatzung erfassen ›“.
-2. „Besatzung erfassen ›“ wählen. Die Fahrzeugliste öffnet sich, beim Fahrzeug ist „Details“
-   aufgeklappt, und die Auswahl „Kraft zur Besatzung …“ wartet auf die Eingabe (Kapitel
-   [Fahrzeuge](fahrzeuge.md)).
 
 ### Die Kräfte in den Lagebericht übernehmen oder drucken
 
@@ -372,9 +334,9 @@ nennt „Lage“ den häufigsten und zählt die übrigen dazu, etwa „Am Einsat
 Ein nicht einsatzbereites Fahrzeug zählt dort nicht mit; es steht als Ausfall-Hinweis an
 der Karte. Im Druck steht „gemischt“ mit der Verteilung, etwa „1× S3 · 1× S4“. Nur eine Einheit ohne
 Fahrzeug bekommt einen Status von Hand: Einsatzverwaltung und Führungspersonal wählen ihn im
-Seitenblick unter „Status“ aus dem FMS-Katalog, „kein Status“ entfernt ihn. Den Status eines
-Fahrzeugs setzen sie im Seitenblick an seiner Zeile, in der Fahrzeugliste oder im FMS-Tableau; alle
-drei gehen denselben Weg. Solange ein Wechsel läuft, nimmt der Seitenblick keinen zweiten an.
+Arbeitsplatz der Einheit oben unter „Status“ aus dem FMS-Katalog, „kein Status“ entfernt ihn. Den
+Status eines Fahrzeugs setzen sie im Arbeitsplatz an seiner Zeile, in der Fahrzeugliste oder im
+FMS-Tableau.
 Jeder Wechsel steht im Einsatztagebuch, und „Seit“ im Druck zeigt, seit wann er gilt.
 
 ### Stärke und Besatzung
@@ -392,8 +354,8 @@ aus Rettungsstaffel“. Das „Soll“ kommt aus dem Fahrzeugstamm (Kapitel [Fah
 Status, Mittelverteilung und Hinweise bleiben bei der eigenen Zeile: ein Ausfall in einer
 Untereinheit steht nur bei ihr. Material, das defekt, verbraucht, „Desinfektion nötig“ oder
 aufgebraucht ist, steht als Hinweis bei der Einheit, an der es liegt; ein Ausfall in der Beladung
-bei der Einheit des Fahrzeugs. Der Hinweis verschwindet, sobald der Posten im Seitenblick oder in
-der Materialliste wieder auf „einsatzbereit“ steht; eine eigene Buchung für die Desinfektion gibt
+bei der Einheit des Fahrzeugs. Der Hinweis verschwindet, sobald der Posten im Arbeitsplatz der Einheit
+oder in der Materialliste wieder auf „einsatzbereit“ steht; eine eigene Buchung für die Desinfektion gibt
 es nicht, „Desinfektion erfassen“ ist dieser Statuswechsel. Die Gruppen „Material“ und „Beladung“
 zählen nur ihre eigenen Posten. Die
 Spalte der Tafel richtet sich nach dem Abschnitt, in dem eine Einheit steht: ihrem eigenen, sonst
@@ -438,9 +400,7 @@ in den Einstellungen des Einsatzes unter „Verhalten & Automatik“, Feld „R�
 Organisation; sie gilt für jeden Einsatz ohne eigene Frist. Wird die letzte Rückmeldung einer
 Einheit überfällig, bekommen alle, die Meldungen bearbeiten, einmal den Eingang „Rückmeldung
 überfällig“ mit der Einheit; erst eine neue Rückmeldung, die wieder überfällig wird, meldet erneut.
-Der Eingang öffnet den Seitenblick der Einheit, wo „Rückmeldung erfassen“ bereitsteht; ist die
-Seite „Kräfte“ im Einsatz ausgeblendet oder die Einheit inzwischen aufgelöst, öffnet er die
-Einheit in ihrem Arbeitsplatz. Ebenso meldet
+Der Eingang öffnet den Arbeitsplatz der Einheit, wo „Rückmeldung erfassen“ bereitsteht. Ebenso meldet
 sich eine Einheit ohne jede Rückmeldung einmal, sobald die Frist ab ihrem Eintreffen abläuft; ein
 neues Eintreffen, etwa nach Ablösung oder Entlassung, meldet wieder. Aufgelöste Einheiten melden
 nichts.
@@ -507,8 +467,8 @@ wenn danach keine Periode mehr offen ist.
 
 Die Einsatzdauer zählt ab der Alarmierung, fehlt sie, ab dem Eintreffen. „gesamt“ addiert alle
 Einsatzabschnitte der Kraft, „Ruhe“ zählt seit dem Ende des letzten. Ohne Ereignis steht keine Zahl,
-sondern „—“. Die Dauer erscheint im Seitenblick der Seite „Kräfte“ und im Druck unter
-„Im Einsatz“, bei Einheiten und Personen im
+sondern „—“. Die Dauer erscheint im Arbeitsplatz einer Einheit unter „Dienst“ und im
+Druck unter „Im Einsatz“, bei Einheiten und Personen im
 Paneel „Zeitachse“ ihrer Ansicht und in der Ansicht „Personen“ in den Spalten „Im Einsatz“ und „Ruhe“
 (diese unter „Spalten“).
 
@@ -536,13 +496,13 @@ zu kurz: …“ in Gelb (Kapitel [Überblick](ueberblick.md)); aufgelöste Einhe
 laufende Dienststrecke einer Einheit länger als der Höchstdienst, bekommen alle, die das Modul
 Ablösung sehen, einmal je Strecke den Eingang „Dienst zu lang“ mit der Einheit; erst eine neue
 Strecke nach ausreichender Ruhe meldet wieder (Kapitel [Ablösung](abloesung.md)). „Öffnen“ führt
-zur laufenden Schicht; läuft keine, in den Seitenblick der Einheit auf der Seite „Kräfte“. „Ruhe zu kurz“
+zur laufenden Schicht; läuft keine, in den Arbeitsplatz der Einheit. „Ruhe zu kurz“
 bringt keinen Eingang, nur den Eintrag in „Handlungsbedarf“.
 
 Auf der Tafel steht die Einstufung einer Einheit außerdem als gelber Hinweis an ihrer Karte und
-im Seitenblick, etwa „Dienst zu lang, 13 h 20 min“; die Frage „Ablösung fällig“ hebt genau die
+in ihrem Arbeitsplatz, etwa „Dienst zu lang, 13 h 20 min“; die Frage „Ablösung fällig“ hebt genau die
 Einheiten hervor, die „Handlungsbedarf“ unter „zu lang“ und „Ruhe zu kurz“ nennt. Stärke und
-Meldeblatt bleiben davon unberührt. An der Karte und im Seitenblick
+Meldeblatt bleiben davon unberührt. An der Karte und im Arbeitsplatz
 trägt der Hinweis „Ablösung planen“: es führt zur laufenden Schicht der Einheit, auch zu der, die
 eine Untereinheit von ihrer Einheit erbt; läuft keine, zu „Ohne Schicht“ in der Ablösung. Ohne
 Freigabe der Ablösung ist der Knopf gesperrt und nennt den Grund.

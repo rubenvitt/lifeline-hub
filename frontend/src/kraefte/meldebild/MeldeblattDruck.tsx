@@ -41,8 +41,8 @@ import { ankerText, type Einstufung, type LaufendeDauer } from '../zeitachse';
 
 /**
  * Das Meldeblatt der Kräfteübersicht (LLH-2241, design.md D9): der bisherige Kräftebaum mit acht
- * Grundspalten, voll aufgeklappt, NUR auf Papier. Am Schirm zeigt die Seite die Einheitenliste
- * mit Seitenblick; der Druck bleibt, wie er war (`e2e/meldebild-druck.spec.ts`,
+ * Grundspalten, voll aufgeklappt, NUR auf Papier. Am Schirm zeigt die Seite die Tafel (LLH-2540);
+ * der Druck bleibt, wie er war (`e2e/meldebild-druck.spec.ts`,
  * `kraefteuebersichtPrint.css`). Er liegt immer im DOM — auch ein Druck ohne `beforeprint`
  * (`page.pdf()`) trägt so den ganzen Baum.
  *

@@ -6,12 +6,14 @@ import { seedeVorlage, seedeVorlagenMaterial } from './vorlage-kern';
 /**
  * Einheit aus Vorlage bilden (LLH-1049), der ganze Weg über die Oberfläche: Dialog „Einheit
  * bilden“ mit Vorlage → Seite mit dem Baum der Vorlage → zwei Personen anhaken → bilden → die
- * Seite Kräfte zeigt den Zug markiert und seinen Seitenblick, von dort die Staffel.
+ * Arbeitsplatz des Zugs öffnet sich (LLH-2559), von dort die Staffel.
  *
  * Abweichung von der Aufgabe: das e2e-Backend läuft ohne Demo-Daten, die Vorlage sät
  * `vorlage-kern.ts` nach dem Muster des Demo-„Sanitätszug Musterstadt“.
  */
-test('Einheit aus Vorlage bilden: Dialog → Vorschau → Meldebild (LLH-1049)', async ({ page }) => {
+test('Einheit aus Vorlage bilden: Dialog → Vorschau → Arbeitsplatz (LLH-1049)', async ({
+  page,
+}) => {
   await anmelden(page, { startseite: false });
   const neu = await page.request.post('/api/incidents', {
     data: { bezeichnung: `E2E Vorlage ${Date.now()}` },
@@ -51,28 +53,25 @@ test('Einheit aus Vorlage bilden: Dialog → Vorschau → Meldebild (LLH-1049)',
   await expect(main.getByText('1 Zug, 1 Staffel, 3 Fahrzeuge, 2 Kräfte')).toBeVisible();
   await main.getByRole('button', { name: 'Einheit bilden' }).click();
 
-  // Die Seite Kräfte räumt `?einheit=` nach dem Anwenden und öffnet den Seitenblick des Zugs.
-  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/kraefteuebersicht$`));
-  const liste = page.locator('[data-lfh="kraefte-tafel"]');
-  const markiert = liste.locator('[data-lfh="tafel-karte"][data-gewaehlt]');
-  await expect(markiert).toHaveCount(1);
-  await expect(markiert).toContainText(v.zug);
-  // Die Staffel steht als Untereinheit auf der Karte des Zugs.
-  await expect(markiert.getByText(v.staffel, { exact: true })).toBeVisible();
-
-  const titel = page.locator('.ant-drawer-open .ant-drawer-title');
-  const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
-  await expect(titel).toContainText(v.zug);
-  await expect(blick.getByText(v.fahrzeuge.elw, { exact: true })).toBeVisible();
-  // Von dort zur Staffel: ihre RTW mit Anna auf RTW 1, Dirk „Ohne Fahrzeug“.
-  await blick.getByRole('button', { name: v.staffel }).click();
-  await expect(titel).toContainText(v.staffel);
+  // Nach dem Bilden der Arbeitsplatz des Zugs (LLH-2559; vorher der Seitenblick der Tafel).
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/einheiten/\\d+$`));
+  await expect(page.getByRole('heading', { name: v.zug, exact: true })).toBeVisible();
+  const platz = page.locator('[data-lfh="einheit-arbeitsplatz"]');
+  await expect(platz.getByRole('group', { name: `Fahrzeug ${v.fahrzeuge.elw}` })).toBeVisible();
+  // Die Staffel ist Untereinheit des Zugs: ihre RTW mit Anna auf RTW 1, Dirk „Ohne Fahrzeug“.
+  await page
+    .getByRole('navigation', { name: 'Gliederung' })
+    .getByText(v.staffel, { exact: true })
+    .first()
+    .click();
+  await expect(page.getByRole('heading', { name: v.staffel, exact: true })).toBeVisible();
   for (const f of [v.fahrzeuge.rtw1, v.fahrzeuge.rtw2]) {
-    await expect(blick.getByText(f, { exact: true })).toBeVisible();
+    await expect(platz.getByRole('group', { name: `Fahrzeug ${f}` })).toBeVisible();
   }
-  await expect(blick.getByText(v.personen.anna, { exact: true })).toBeVisible();
-  const ohneFahrzeug = blick.getByRole('region', { name: 'Ohne Fahrzeug · 1' });
-  await expect(ohneFahrzeug.getByText(v.personen.dirk, { exact: true })).toBeVisible();
+  await expect(platz.getByRole('group', { name: `Fahrzeug ${v.fahrzeuge.rtw1}` })).toContainText(
+    v.personen.anna,
+  );
+  await expect(platz.getByRole('group', { name: 'Ohne Fahrzeug' })).toContainText(v.personen.dirk);
 });
 
 /**
@@ -100,7 +99,7 @@ test('Einheit aus Vorlage bilden: Material am richtigen Ort, ein ETB-Eintrag (LL
   await expect(rucksack).toBeChecked();
   await expect(main.getByText('1 Zug, 1 Staffel, 3 Fahrzeuge, 0 Kräfte, 2 Material')).toBeVisible();
   await main.getByRole('button', { name: 'Einheit bilden' }).click();
-  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/kraefteuebersicht$`));
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/einheiten/\\d+$`));
 
   const einheiten = (await (
     await page.request.get(`/api/incidents/${einsatzId}/units`)

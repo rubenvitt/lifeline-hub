@@ -6,34 +6,34 @@ import { verbindungsVerweis } from '../../components/verbindungen';
 import { IconTelefon } from '../../icons';
 
 /**
- * Helfer-App im Seitenblick der Kräfteübersicht (LLH-2393, Board `Kraefte.dc.html`): eine Person
- * mit aktivem Helfer trägt neben dem Namen das Zeichen „Helfer-App“ und rechts die Telefonnummer
- * als `tel:`-Link, ohne Nummer „kein Telefon“. Die Übersicht kommt vom Leitungs-Endpunkt; wer ihn
- * nicht lesen darf, sieht nichts.
+ * Helfer-App an den Personen im Reiter „Besatzung“ des Arbeitsplatzes (LLH-2393, seit LLH-2559
+ * dort): eine Person mit aktivem Helfer trägt neben dem Namen das Zeichen „Helfer-App“ und rechts
+ * die Telefonnummer als `tel:`-Link, ohne Nummer „kein Telefon“. Die Übersicht kommt vom
+ * Leitungs-Endpunkt; wer ihn nicht lesen darf, sieht nichts.
  */
 
-export interface SeitenblickHelfer {
+export interface AktiverHelfer {
   phone: string | null;
 }
 
 /**
- * Aktive Helfer je `EinsatzPersonal`-Id. Fragt nur, solange `aktiv` (Seitenblick offen und
+ * Aktive Helfer je `EinsatzPersonal`-Id. Fragt nur, solange `aktiv` (Besatzung gezeigt und
  * Einsatzleitung: der Endpunkt gibt anderen 403, und eine 403 auf eine Leseanfrage stößt im Client
  * die Sitzungsprüfung an). Ein Fehler, auch ein 403 bei veralteter Rolle, ergibt „keine Helfer“,
  * ohne Meldung und ohne Wiederholung. Gleicher Schlüssel wie der Bereich „Helfer“
  * (`EinsatzHelfer`) und das Band der Wartenden (`HelferWartenBand`): der Stand wird geteilt.
  */
-export function useSeitenblickHelfer(
+export function useAktiveHelfer(
   einsatzId: number,
   aktiv: boolean,
-): ReadonlyMap<number, SeitenblickHelfer> {
+): ReadonlyMap<number, AktiverHelfer> {
   const { data } = useQuery({
     queryKey: einsatzKeys.helfer(einsatzId),
     queryFn: () => loadHelfer(einsatzId),
     enabled: aktiv,
     retry: false,
   });
-  const karte = new Map<number, SeitenblickHelfer>();
+  const karte = new Map<number, AktiverHelfer>();
   for (const h of data?.helpers ?? []) {
     if (h.state !== 'aktiv' || h.person == null) continue;
     karte.set(h.person.id, { phone: h.phone?.trim() || null });

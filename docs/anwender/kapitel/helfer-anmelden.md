@@ -2,7 +2,7 @@
 titel: Helfer anmelden
 gruppen: [fuehrung, administration, geraete]
 reihenfolge: 765
-quellen: [frontend/src/pages/einstellungen/EinsatzHelfer.tsx, frontend/src/pages/einstellungen/HelferBestaetigenDialog.tsx, frontend/src/pages/einstellungen/helferKern.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/stammdaten/HelferGeraeteTab.tsx, frontend/src/einsatz/HelferWartenBand.tsx, frontend/src/geraet/HelferWeichePage.tsx, frontend/src/geraet/helferBezug.ts, frontend/src/kraefte/meldebild/seitenblickHelfer.tsx, website/src/pages/helfer-app.astro, frontend/src/pages/lagekarte/GeortetListe.tsx, frontend/src/pages/lagekarte/positionsAlter.ts, frontend/src/auftraege/helferZustellung.ts, src/helfer/, src/routes/helfer.rs, src/routes/helfer_geraet.rs, src/ios_push/helfer.rs, src/ortung/, ios/Helfer/, android/helfer/, android/helferkern/, src-tauri/faelle/helfer-einrichtung.json, .github/workflows/ios-helfer.yml, .github/workflows/android-helfer.yml, frontend/src/kraefte/meldebildRaster.ts]
+quellen: [frontend/src/pages/einstellungen/EinsatzHelfer.tsx, frontend/src/pages/einstellungen/HelferBestaetigenDialog.tsx, frontend/src/pages/einstellungen/helferKern.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/stammdaten/HelferGeraeteTab.tsx, frontend/src/einsatz/HelferWartenBand.tsx, frontend/src/geraet/HelferWeichePage.tsx, frontend/src/geraet/helferBezug.ts, frontend/src/kraefte/arbeitsplatz/helferAnzeige.tsx, website/src/pages/helfer-app.astro, frontend/src/pages/lagekarte/GeortetListe.tsx, frontend/src/pages/lagekarte/positionsAlter.ts, frontend/src/auftraege/helferZustellung.ts, src/helfer/, src/routes/helfer.rs, src/routes/helfer_geraet.rs, src/ios_push/helfer.rs, src/ortung/, ios/Helfer/, android/helfer/, android/helferkern/, src-tauri/faelle/helfer-einrichtung.json, .github/workflows/ios-helfer.yml, .github/workflows/android-helfer.yml, frontend/src/kraefte/meldebildRaster.ts]
 ---
 
 ## Überblick
@@ -273,7 +273,7 @@ Für die Einsatzverwaltung und das Führungspersonal:
 5. Meldet ein Helfer erledigt, steht am Empfänger „erledigt“ und darunter seine Rückmeldung. Ist
    kein Empfänger mehr offen, ist der Auftrag erledigt wie nach „Vollzug melden“.
 6. Bleibt die Antwort aus, über Funk nachfassen. Ist die App nicht erreichbar, steht das Telefon
-   des Helfers im Seitenblick der Einheit auf der Seite „Kräfte“.
+   des Helfers im Arbeitsplatz seiner Einheit, Reiter „Besatzung“, an seiner Zeile.
 
 ### Aufträge empfangen, annehmen und erledigt melden
 
@@ -308,7 +308,7 @@ Helfergeräte freischalten, sperren und entfernen und den Org-QR anlegen dürfen
 Einladen, Bestätigen, Ändern und Entfernen darf die Einsatzverwaltung eines laufenden Einsatzes;
 sie schaltet auch „Selbstanmeldung aus der App“. Der Bereich „Helfer“ und das Band mit den
 wartenden Helfern sind nur für sie da; die Liste und das Ereignis „helfer“ gehen nur an die
-Einsatzverwaltung. Das Zeichen „Helfer-App“ und das Telefon im Seitenblick der Seite „Kräfte“ sieht
+Einsatzverwaltung. Das Zeichen „Helfer-App“ und das Telefon im Arbeitsplatz einer Einheit sieht
 ebenfalls nur sie.
 
 Anmelden geht ohne Ortung: dann für Aufträge und für die Stärke. Orten lässt sich nur, wer „Mich
@@ -345,8 +345,8 @@ Ziel ohne Einheit. Im Einsatztagebuch steht „Helfer „…“ bestätigt von �
 (…)“. Eine zugeordnete Kraft ist nötig, damit „Ich bin raus“ sie entlässt und Aufträge an die
 Person die App erreichen. Zuordnen ist nicht Orten: Die Position geht nur an die Person, wenn der
 Helfer „… auch als Person“ gewählt hat und die Organisation „Auch Personen orten“ erlaubt. Eine
-Person des Einsatzes zeigt im Seitenblick der Einheit das Zeichen „Helfer-App“ und das Telefon aus
-dem Profil, solange ihr Helfer angemeldet ist.
+Person des Einsatzes zeigt im Arbeitsplatz ihrer Einheit, Reiter „Besatzung“, das Zeichen
+„Helfer-App“ und das Telefon aus dem Profil, solange ihr Helfer angemeldet ist.
 
 „Ich bin raus“ entlässt die Kraft. Entfernt die Einsatzverwaltung den Helfer, läuft die Anmeldung
 ab oder meldet sich die App still ab (etwa „Abbrechen“ beim Warten), bleibt die Kraft im Einsatz.

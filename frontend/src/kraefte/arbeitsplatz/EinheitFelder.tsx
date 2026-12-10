@@ -10,6 +10,13 @@ import { collectNachfahren } from '../../pages/einheit/einheitAnsichtKern';
 import DauerMitEinstufung from '../DauerMitEinstufung';
 import type { AbloesungPlanen } from '../meldebild/abloesungAusweg';
 import type { Einstufung, LaufendeDauer } from '../zeitachse';
+import type { ReactNode } from 'react';
+import type { AbrufZustand } from '../../api/abrufZustand';
+import { useUhr } from '../../abloesung/useUhr';
+import { MELDEWEG_WORT } from '../../meldungen/rueckmeldung';
+import type { RueckmeldungAnzeige } from '../meldebildRaster';
+import { rueckmeldungText } from '../meldebild/einheitenSpalten';
+import { RueckmeldungKnopf, type RueckmeldungErfassen } from './Ausweg';
 
 /** Wert der Wahl „ohne“ in den Menüs (ein Menüschlüssel ist Text). */
 const OHNE = 'ohne';
@@ -25,11 +32,25 @@ interface EinheitFelderProps {
   grenzwerte: SchichtplanGrenzwerte | undefined;
   /** Ausweg „Ablösung planen“, wenn die Dienstzeit einen Hinweis trägt. */
   abloesung: AbloesungPlanen | null;
+  /**
+   * Feld „Rückmeldung“ (LLH-2559): letzte Rückmeldung mit Zeit und Meldeweg. `erfassen` ist der
+   * Knopf am Feld; steht ein Hinweis zur Rückmeldung, trägt der Hinweis ihn (`imHinweis`). Ohne
+   * Freigabe der Meldungen fehlt das Feld.
+   */
+  rueckmeldung: {
+    zustand: AbrufZustand;
+    anzeige: RueckmeldungAnzeige | null;
+    erfassen: RueckmeldungErfassen | null;
+    imHinweis: boolean;
+  };
+  /** Feld „Status“ einer Einheit ohne Fahrzeug (LLH-2559): der Handstatus; sonst `null`. */
+  status: ReactNode | null;
 }
 
 /**
- * Die vier Felder unter dem Kopf des Arbeitsplatzes (LLH-2542, Entwurf LLH-2294): Abschnitt,
- * Unterstellt, Stärke Ist/Soll, Dienst. Abschnitt und Unterstellt wählt ein Menü am Wert und
+ * Die Felder unter dem Kopf des Arbeitsplatzes (LLH-2542, Entwurf LLH-2294): Abschnitt,
+ * Unterstellt, Stärke Ist/Soll, Dienst; seit LLH-2559 auch Rückmeldung und, ohne Fahrzeug, der
+ * Status (vorher im Seitenblick der Seite „Kräfte“). Abschnitt und Unterstellt wählt ein Menü am Wert und
  * schicken genau ihr Feld über denselben Weg wie die Kopfdaten (Feld-CAS, `onPatch`); die übrigen
  * Angaben bleiben im Reiter „Angaben“.
  */
@@ -42,6 +63,8 @@ export default function EinheitFelder({
   dienst,
   grenzwerte,
   abloesung,
+  rueckmeldung,
+  status,
 }: EinheitFelderProps) {
   const { rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
@@ -123,6 +146,49 @@ export default function EinheitFelder({
           </>
         )}
       </Datenfeld>
+      {rueckmeldung.zustand !== 'gesperrt' && (
+        <Datenfeld label="Rückmeldung">
+          <RueckmeldungFeld {...rueckmeldung} />
+        </Datenfeld>
+      )}
+      {status != null && <Datenfeld label="Status">{status}</Datenfeld>}
     </Datenraster>
+  );
+}
+
+/** Wie die Spalte der Tafel: Laden und Fehler heißen nicht „keine Rückmeldung“. */
+function RueckmeldungFeld({
+  zustand,
+  anzeige,
+  erfassen,
+  imHinweis,
+}: EinheitFelderProps['rueckmeldung']) {
+  const { rollen, token } = useRollen();
+  const { konventionen } = useAnzeigeKonventionen();
+  const jetzt = useUhr();
+  if (zustand === 'laden') return <>…</>;
+  if (zustand === 'fehler') {
+    return <span style={{ color: rollen.gedaempft }}>nicht abrufbar</span>;
+  }
+  const letzte = anzeige?.letzte ?? null;
+  return (
+    <>
+      <span
+        data-lfh="einheit-rueckmeldung"
+        style={{
+          color: anzeige && anzeige.zustand !== 'aktuell' ? rollen.alarmText : undefined,
+        }}
+      >
+        {anzeige ? rueckmeldungText(anzeige, jetzt) : '—'}
+        {letzte &&
+          `, ${zeitKurz(letzte.ereigniszeit, konventionen)} · ${MELDEWEG_WORT[letzte.meldeweg]}`}
+      </span>
+      {/* Einmal je Seite: steht ein Hinweis zur Rückmeldung, trägt er den Knopf. */}
+      {erfassen && !imHinweis && (
+        <div style={{ marginTop: token.marginXXS }}>
+          <RueckmeldungKnopf erfassen={erfassen} />
+        </div>
+      )}
+    </>
   );
 }

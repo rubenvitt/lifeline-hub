@@ -6,9 +6,14 @@ import { ALARM_FOLGE, type AlarmArt } from './alarmZeile';
 const FREI = undefined;
 
 describe('alarmZiel: Kräfte (LLH-2241)', () => {
-  it('eine Einheit: ihr Seitenblick in der Kräfteübersicht', () => {
-    expect(alarmZiel({ art: 'ausfall', bezug: [7] }, 5, FREI)).toBe(
-      '/einsaetze/5/kraefteuebersicht?einheit=7',
+  it('eine Einheit: ihr Arbeitsplatz (LLH-2559)', () => {
+    expect(alarmZiel({ art: 'ausfall', bezug: [7] }, 5, FREI)).toBe('/einsaetze/5/einheiten/7');
+  });
+
+  it('eine Einheit ohne Freigabe der Einheiten: die Frage der Kräfte-Tafel', () => {
+    const freigaben = { einheiten: { zugriff: false } } as unknown as ModulFreigaben;
+    expect(alarmZiel({ art: 'ausfall', bezug: [7] }, 5, freigaben)).toBe(
+      '/einsaetze/5/kraefteuebersicht?frage=ausfall',
     );
   });
 

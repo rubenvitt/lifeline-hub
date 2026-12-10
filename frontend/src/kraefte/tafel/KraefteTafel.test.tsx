@@ -105,7 +105,6 @@ function zeige(
       erwartet={erwartet}
       ctx={ctx(teil.c)}
       treffer={teil.treffer ?? null}
-      gewaehlt={null}
     />,
   );
 }

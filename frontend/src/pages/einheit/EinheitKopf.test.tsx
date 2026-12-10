@@ -8,7 +8,11 @@ import { ApiError } from '../../api/client';
 import { EINHEIT_BEMERKUNG_MAX, EINHEIT_FUNKRUFNAME_MAX } from '../../api/eingabegrenzen';
 import type { Einheit, EinheitTyp, Einsatzabschnitt } from '../../api/types';
 import { waehle } from '../../test/auswahlListe';
-import EinheitKopf, { type EinheitPatchHandler, type HandStatusHandler } from './EinheitKopf';
+import EinheitKopf, {
+  StatusZeile,
+  type EinheitPatchHandler,
+  type HandStatusHandler,
+} from './EinheitKopf';
 
 /**
  * Kopf der Einheit-Ansicht (LLH-1036, design.md D1–D3): jede Angabe an ihrem Wert, eine Zeile
@@ -151,8 +155,15 @@ const offeneOptionen = () =>
   ].map((o) => o.getAttribute('title'));
 
 describe('EinheitKopf · Angaben an der Zeile (D1, D2)', () => {
+  // Ohne Fahrzeug steht „Status“ oben im Arbeitsplatz (LLH-2559), nicht in den Kopfdaten.
   it('die Etiketten stehen in der Folge aus D2', () => {
-    renderKopf();
+    renderKopf(
+      einheit({
+        fahrzeug_mitglieder: [
+          { ef_id: 30, funkrufname: 'FW 1/44-1', fahrzeugtyp: 'HLF 20' },
+        ] as unknown as Einheit['fahrzeug_mitglieder'],
+      }),
+    );
     expect(labelsOf(kopf())).toEqual([
       'Name',
       'Typ',
@@ -534,9 +545,47 @@ describe('EinheitKopf · Lesezeilen (D3)', () => {
     expect(screen.queryByRole('button', { name: 'Status von 1. Zug ändern' })).toBeNull();
   });
 
-  it('ohne Fahrzeug: Handstatus über die Statuswahl, „kein Status“ schickt `null`', async () => {
+  it('ohne Fahrzeug: kein „Status“ in den Kopfdaten, er steht oben im Arbeitsplatz', () => {
+    renderKopf();
+    expect(labelsOf(kopf())).not.toContain('Status');
+    expect(screen.queryByRole('button', { name: 'Status von 1. Zug ändern' })).toBeNull();
+  });
+});
+
+/**
+ * Der Handstatus einer Einheit ohne Fahrzeug (LFH-609, LFH-1077) als `StatusZeile`: seit LLH-2559
+ * ein Feld oben im Arbeitsplatz (`EinheitFelder`, Prop `status`).
+ */
+describe('StatusZeile · Handstatus ohne Fahrzeug', () => {
+  function renderStatus(
+    e: Einheit = einheit(),
+    {
+      canEdit = true,
+      onSetHandStatus = vi.fn<HandStatusHandler>().mockResolvedValue(undefined),
+    }: { canEdit?: boolean; onSetHandStatus?: ReturnType<typeof vi.fn<HandStatusHandler>> } = {},
+  ) {
+    server.use(
+      http.get('/api/vehicle-statuses', () =>
+        HttpResponse.json([
+          {
+            id: 102,
+            label: '2 – Frei auf Wache',
+            kategorie: 'verfuegbar',
+            fms_anker: 2,
+            sortier: 2,
+          },
+        ]),
+      ),
+    );
+    renderMitProviders(
+      <StatusZeile einheit={e} canEdit={canEdit} onSetHandStatus={onSetHandStatus} />,
+    );
+    return { onSetHandStatus };
+  }
+
+  it('Handstatus über die Statuswahl, „kein Status“ schickt `null`', async () => {
     const user = userEvent.setup();
-    const { onSetHandStatus } = renderKopf(
+    const { onSetHandStatus } = renderStatus(
       einheit({
         status: {
           quelle: 'hand',
@@ -559,9 +608,9 @@ describe('EinheitKopf · Lesezeilen (D3)', () => {
     await waitFor(() => expect(onSetHandStatus).toHaveBeenCalledWith(null));
   });
 
-  it('ohne Fahrzeug: ein gewählter Status geht mit seiner ID', async () => {
+  it('ein gewählter Status geht mit seiner ID', async () => {
     const user = userEvent.setup();
-    const { onSetHandStatus } = renderKopf();
+    const { onSetHandStatus } = renderStatus();
     await user.click(screen.getByRole('button', { name: 'Status von 1. Zug ändern' }));
     const eintrag = await screen.findByText(/S2 · Frei auf Wache/);
     await user.click(eintrag);
@@ -573,18 +622,18 @@ describe('EinheitKopf · Lesezeilen (D3)', () => {
     const onSetHandStatus = vi
       .fn<HandStatusHandler>()
       .mockRejectedValue(new ApiError(422, 'Einheit führt inzwischen ein Fahrzeug'));
-    renderKopf(einheit(), { onSetHandStatus });
+    renderStatus(einheit(), { onSetHandStatus });
     await user.click(screen.getByRole('button', { name: 'Status von 1. Zug ändern' }));
     await user.click(await screen.findByText(/S2 · Frei auf Wache/));
-    expect(
-      await within(zeileVon('Status')).findByText('Einheit führt inzwischen ein Fahrzeug'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Einheit führt inzwischen ein Fahrzeug')).toBeInTheDocument();
   });
 
   it('ohne Recht: Status als Wort, keine Statuswahl', () => {
-    renderKopf(einheit(), { canEdit: false });
+    const { container } = renderMitProviders(
+      <StatusZeile einheit={einheit()} canEdit={false} onSetHandStatus={vi.fn()} />,
+    );
     expect(screen.queryByRole('button', { name: 'Status von 1. Zug ändern' })).toBeNull();
-    expect(zeileVon('Status')).toHaveTextContent(/kein Status|ohne Status|—/);
+    expect(container).toHaveTextContent(/kein Status|ohne Status|—/);
   });
 });
 

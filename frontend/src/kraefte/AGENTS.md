@@ -85,7 +85,7 @@ Einheit rechnet nur `buildEinstufungen`; Alarmzeile (`lage/useAlarmZeile.ts`, LL
 Kräfteübersicht lesen beide daraus, damit Zahl und Sicht nicht auseinanderlaufen (LLH-2501,
 ADR-0161). Angezeigt über `DauerMitEinstufung` in der Kräfteübersicht „Im Einsatz“ und Personal
 „Einsatzdauer“, Rolle `achtung` mit Wort, und in der Kräfteübersicht als Hinweis der Einheit
-(`kraefte/meldebild/hinweise.ts`: Sicht „Aufmerksamkeit“, Paneel, Lage-Spalte, Seitenblick) mit
+(`kraefte/meldebild/hinweise.ts`: Sicht „Aufmerksamkeit“, Paneel, Lage-Spalte, Karte der Tafel, Arbeitsplatz der Einheit) mit
 dem Ausweg „Ablösung planen“ zur Schicht der Einheit (`kraefte/meldebild/abloesungAusweg.ts`);
 ohne lesbare Perioden oder Grenzwerte ist die Sicht gesperrt mit Grund. In `toenungsGruende`
 (Ausfallzahl der Alarmzeile, Meldeblatt, Überblick) geht sie nicht ein. „Ruhe“, Einheit-Detail, Personenkopf,

@@ -522,9 +522,13 @@ export default function EinheitKopf({
                 urteil={urteil}
               />
             </Datenfeld>
-            <Datenfeld label="Status">
-              <StatusZeile einheit={e} canEdit={canEdit} onSetHandStatus={onSetHandStatus} />
-            </Datenfeld>
+            {/* Ohne Fahrzeug steht der Status oben in den Feldern des Arbeitsplatzes (LLH-2559,
+                `EinheitFelder`); hier nur der abgeleitete einer Einheit mit Fahrzeugen. */}
+            {e.fahrzeug_mitglieder.length > 0 && (
+              <Datenfeld label="Status">
+                <StatusZeile einheit={e} canEdit={canEdit} onSetHandStatus={onSetHandStatus} />
+              </Datenfeld>
+            )}
             <Datenfeld label="Bemerkung" breit>
               {textRow('Bemerkung', 'bemerkung', EINHEIT_BEMERKUNG_MAX, true)}
               <VermerkZeile vermerk={e.vermerke?.bemerkung} praesenz={praesenz('bemerkung')} />
@@ -575,7 +579,7 @@ function IstAnzeige({
  * Status abgeleitet und nur Anzeige (der Server lehnte das Setzen mit 422 ab). Eine Ablehnung
  * steht an der Zeile.
  */
-function StatusZeile({
+export function StatusZeile({
   einheit: e,
   canEdit,
   onSetHandStatus,
