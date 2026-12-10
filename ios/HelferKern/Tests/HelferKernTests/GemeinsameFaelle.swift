@@ -865,6 +865,31 @@ final class HelferAlarmFaelleTests: XCTestCase {
         XCTAssertNil(Alarme.liste(aus: Data("{}".utf8)))
     }
 
+    func testJederGemeinsameFallVonMeldungGilt() throws {
+        let faelle = try datei().meldung
+        XCTAssertGreaterThanOrEqual(faelle.count, 9)
+        for fall in faelle {
+            let meldung = AlarmNutzlast.meldung(klartext: Data(fall.klartext.utf8))
+            guard let e = fall.erwartet else {
+                XCTAssertNil(meldung, fall.beschreibung)
+                continue
+            }
+            XCTAssertEqual(
+                meldung,
+                AlarmMeldung(
+                    titel: e.titel, text: e.text, thread: e.thread, alarmId: e.alarm_id,
+                    einsatzId: e.einsatz_id, probe: e.probe, zustellmelden: e.zustellmelden),
+                fall.beschreibung)
+        }
+    }
+
+    /// Ein Auftrag bleibt bei `PagerNutzlast`, ein Alarm ist dort keiner.
+    func testAlarmUndAuftragTrennenSich() {
+        let alarm = Data(#"{"v":1,"s":"L","art":"alarm","e":42,"t":3,"titel":"X","text":""}"#.utf8)
+        XCTAssertNil(PagerNutzlast.meldung(aus: alarm))
+        XCTAssertNotNil(AlarmNutzlast.meldung(klartext: alarm))
+    }
+
     func testDerZustellpfadNenntDenAlarm() {
         XCTAssertEqual(Alarme.zustellpfad(alarmId: 3), "api/helper-devices/me/alarms/3/delivered")
     }

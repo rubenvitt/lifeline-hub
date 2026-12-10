@@ -213,3 +213,55 @@ public enum AlarmAnzeige {
         "rueckfall_text": rueckfallText, "dienst_bereit": dienstBereit, "dienst_verbindet": dienstVerbindet,
     ]
 }
+
+/// Was der Mitteilungsdienst zu einem Alarm oder Probealarm anzeigt (Abschnitt `meldung`).
+public struct AlarmMeldung: Equatable, Sendable {
+    public let titel: String
+    public let text: String
+    /// Gruppiert die Alarme eines Einsatzes (`threadIdentifier`).
+    public let thread: String
+    public let alarmId: Int64
+    public let einsatzId: Int64
+    public let probe: Bool
+    /// Ob der Dienst `…/alarms/{id}/delivered` meldet: nur bei einem echten Alarm.
+    public let zustellmelden: Bool
+
+    public init(
+        titel: String, text: String, thread: String, alarmId: Int64, einsatzId: Int64, probe: Bool,
+        zustellmelden: Bool
+    ) {
+        self.titel = titel
+        self.text = text
+        self.thread = thread
+        self.alarmId = alarmId
+        self.einsatzId = einsatzId
+        self.probe = probe
+        self.zustellmelden = zustellmelden
+    }
+}
+
+/// Liest den entschlüsselten Klartext eines Alarm-Push (`art` `alarm` oder `probe`, Version 1);
+/// Umschlag und Entschlüsselung wie beim Auftrag (`PagerNutzlast`). Ein Auftrag, eine unbekannte
+/// `art` oder eine andere Version ergibt `nil`.
+public enum AlarmNutzlast {
+    public static func meldung(klartext: Data) -> AlarmMeldung? {
+        guard let roh = try? JSONDecoder().decode(PagerNutzlast.Roh.self, from: klartext), roh.v == 1
+        else { return nil }
+        switch roh.art {
+        case "probe":
+            let e = roh.e ?? 0
+            return AlarmMeldung(
+                titel: AlarmAnzeige.probealarmTitel, text: AlarmAnzeige.probealarmText,
+                thread: "alarme-\(e)", alarmId: roh.t ?? 0, einsatzId: e, probe: true,
+                zustellmelden: false)
+        case "alarm":
+            guard let e = roh.e, let t = roh.t, let titel = roh.titel else { return nil }
+            let erinnerung = (roh.w ?? 0) >= 1
+            return AlarmMeldung(
+                titel: erinnerung ? AuftragAnzeige.erinnerung + titel : titel, text: roh.text ?? "",
+                thread: "alarme-\(e)", alarmId: t, einsatzId: e, probe: false, zustellmelden: t > 0)
+        default:
+            return nil
+        }
+    }
+}

@@ -42,7 +42,8 @@ public enum PagerNutzlast {
     }
 
     /// Gelesen mit `JSONDecoder` (nicht `JSONSerialization`, das Zahlen 0 und 1 zu `Bool` brückt).
-    private struct Roh: Decodable {
+    /// Auch für Alarme (`AlarmNutzlast`).
+    struct Roh: Decodable {
         let v: Int?
         let s: String?
         let art: String?
