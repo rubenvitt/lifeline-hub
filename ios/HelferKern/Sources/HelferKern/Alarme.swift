@@ -34,6 +34,13 @@ public struct HelferAlarm: Codable, Equatable, Hashable, Sendable, Identifiable 
     public static var decoder: JSONDecoder { HelferAuftrag.decoder }
 
     public var ausgeloest: Date? { Serverzeit.datum(triggeredAt) }
+
+    /// Derselbe Alarm mit der gesendeten Antwort.
+    public func mit(_ sendung: Antwortsendung) -> HelferAlarm {
+        HelferAlarm(
+            id: id, incidentId: incidentId, keyword: keyword, location: location, text: text,
+            triggeredAt: triggeredAt, response: sendung.response, minutes: sendung.minutes)
+    }
 }
 
 /// Wahl auf der Alarmseite.

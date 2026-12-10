@@ -140,11 +140,11 @@
 - `var offeneAlarme: [HelferAlarm]`, `var geoeffneterAlarm: Int64?`, `func ladeAlarme() async` (beim Öffnen, im 30-s-Takt von Zuhause, nach Push), `func antworte(_ wahl: Alarmwahl) async`, `func erneutAnmelden() async`, `var alarmMeldung: String?`.
 - Ablauf: `response` → `Alarme.antwortfolge`; bei `fertig` → `Alarme.anmelden(antwort:kopplung:)`; bei `join` → bestehendes `beitreten` mit `alarmId`, `target: nil`, `track:` = Ortungsrecht schon erteilt (nie fragen); Folge `Alarme.anmeldefolge`. Nur eine Antwort zur Zeit in Flug.
 
-- [ ] **Step 1:** Modelltests: „Komme“ ohne Kopplung → `response` dann `join` mit `alarm_id`; „Komme in 10“ nach „Komme“ mit Kopplung → kein zweites `join`; gekoppelt an anderem Einsatz → kein `join`, Hinweis; `join` 409 `enrollment_closed` → Hinweis, Antwort bleibt; `join` 503 → `erneut_anmelden` möglich; 409 `alarm_ended` → Alarm weg, `alarm_beendet`; Doppeltipp → ein Aufruf; `track` folgt dem Ortungsrecht.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Umsetzen (Seite: Stichwort, Ort, Text, Zeit, drei Knöpfe, „Komme in …“ mit 5/10/15/30, „Deine Antwort“, beendet ohne Knöpfe; Probealarm-Seite ohne Knöpfe).
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Modelltests: „Komme“ ohne Kopplung → `response` dann `join` mit `alarm_id`; „Komme in 10“ nach „Komme“ mit Kopplung → kein zweites `join`; gekoppelt an anderem Einsatz → kein `join`, Hinweis; `join` 409 `enrollment_closed` → Hinweis, Antwort bleibt; `join` 503 → `erneut_anmelden` möglich; 409 `alarm_ended` → Alarm weg, `alarm_beendet`; Doppeltipp → ein Aufruf; `track` folgt dem Ortungsrecht.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Umsetzen (Seite: Stichwort, Ort, Text, Zeit, drei Knöpfe, „Komme in …“ mit 5/10/15/30, „Deine Antwort“, beendet ohne Knöpfe; Probealarm-Seite ohne Knöpfe).
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 7: Bilder, Regeln, Prüfung
 

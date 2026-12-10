@@ -210,4 +210,185 @@ final class HelferAlarmTests: XCTestCase {
             netz.wege, Array(repeating: "POST https://hub.musterstadt.example/api/helper-devices/me/test-alarm", count: 2))
         XCTAssertNil(netz.anfragen[0].httpBody)
     }
+
+    // MARK: Alarme, Antwort und Anmelden
+
+    static let wegAlarme = "GET /api/helper-devices/me/alarms"
+    static let wegJoin42 = "POST /api/helper-devices/me/incidents/42/join"
+
+    static func zustand(einsatz: Int64 = 42, ortung: Bool = false) -> String {
+        #"{"state":"unbestaetigt","reason":null,"incident":{"id":"# + "\(einsatz)"
+            + #","name":"Starkregen"},"target":null,"person":null,"is_tracker":false,"tracking_requested":"#
+            + "\(ortung)" + #","paused":false,"expires_at":"2026-12-10 22:00:00","server_time":"2026-12-10 10:00:00"}"#
+    }
+
+    static let sitzung = ["Set-Cookie": "lifeline_sid=sitzung123; Path=/; HttpOnly; Secure"]
+
+    static func alarm(_ id: Int64 = 3, einsatz: Int64 = 42, response: String? = nil, minutes: Int? = nil) -> String {
+        let antwort = response.map { "\"\($0)\"" } ?? "null"
+        let min = minutes.map(String.init) ?? "null"
+        return #"{"id":"# + "\(id)" + #","incident_id":"# + "\(einsatz)"
+            + #","keyword":"ÜBUNG – Starkregen","location":"Musterstadt, Marktplatz","text":"Sandsäcke füllen","triggered_at":"2026-12-10 10:00:00","response":"#
+            + antwort + #","minutes":"# + min + "}"
+    }
+
+    /// Ein freigeschaltetes Handy mit offenem Alarm 3 (Einsatz 42), die Alarmseite offen.
+    private func mitAlarm(_ alarme: String = "[\(alarm())]") async throws -> HelferModell {
+        let modell = try modell()
+        netz.antworte(Self.wegAlarme, 200, alarme)
+        await modell.ladeAlarme()
+        modell.oeffneAlarm(3)
+        netz.anfragen = []
+        return modell
+    }
+
+    func testDieAlarmeKommenUeberDieHeimatInDenSpeicher() async throws {
+        let modell = try await mitAlarm()
+        XCTAssertEqual(modell.offeneAlarme.map(\.id), [3])
+        XCTAssertEqual(modell.gezeigterAlarm?.keyword, "ÜBUNG – Starkregen")
+        XCTAssertTrue(modell.zeigtAlarmknoepfe)
+        netz.antworte(Self.wegAlarme, 200, "[]")
+        await modell.ladeAlarme()
+        XCTAssertEqual(
+            netz.wege, ["GET https://hub.musterstadt.example/api/helper-devices/me/alarms"])
+        XCTAssertEqual(netz.anfragen[0].value(forHTTPHeaderField: "Authorization"), "Bearer llh_hg_geheim")
+        XCTAssertTrue(modell.offeneAlarme.isEmpty)
+        XCTAssertTrue(modell.alarmBeendet, "der offene Alarm ist weg: beendet")
+        XCTAssertFalse(modell.zeigtAlarmknoepfe)
+        XCTAssertEqual(modell.alarmMeldung, AlarmAnzeige.alarmBeendet)
+    }
+
+    func testKommeOhneKopplungAntwortetUndMeldetMitAlarmAn() async throws {
+        let modell = try await mitAlarm()
+        netz.antworte(Self.wegJoin42, 201, Self.zustand(), kopf: Self.sitzung)
+        await modell.antworte(.komme)
+        XCTAssertEqual(
+            netz.wege,
+            [
+                "POST https://hub.musterstadt.example/api/helper-devices/me/alarms/3/response",
+                "POST https://hub.musterstadt.example/api/helper-devices/me/incidents/42/join",
+            ])
+        XCTAssertEqual(netz.body(0)?["response"] as? String, "coming")
+        XCTAssertNil(netz.body(0)?["minutes"])
+        let join = try XCTUnwrap(netz.body(1))
+        XCTAssertEqual(join["alarm_id"] as? Int, 3)
+        XCTAssertEqual(join["track"] as? Bool, false, "ohne Ortungsrecht keine Ortung, nie fragen")
+        XCTAssertNil(join["target"], "ohne Ziel")
+        XCTAssertEqual((join["profile"] as? [String: Any])?["name"] as? String, Beispiel.profil.name)
+        XCTAssertNil(netz.anfragen[1].value(forHTTPHeaderField: "Cookie"))
+        XCTAssertEqual(modell.phase, .unbestaetigt)
+        XCTAssertEqual(modell.gezeigterAlarm?.response, "coming")
+        XCTAssertEqual(modell.alarmMeldung, AlarmAnzeige.angemeldet)
+        XCTAssertFalse(modell.alarmErneutAnmelden)
+
+        // Wechsel auf „Komme in 10 min“: an diesem Einsatz gekoppelt, kein zweites join.
+        netz.anfragen = []
+        await modell.antworte(.kommeIn(10))
+        XCTAssertEqual(netz.wege, ["POST https://hub.musterstadt.example/api/helper-devices/me/alarms/3/response"])
+        XCTAssertEqual(netz.body(0)?["minutes"] as? Int, 10)
+        XCTAssertEqual(modell.gezeigterAlarm?.minutes, 10)
+    }
+
+    func testMitOrtungsrechtMeldetDasAnmeldenMitOrtungAn() async throws {
+        ortungErlaubt = true
+        let modell = try await mitAlarm()
+        netz.antworte(Self.wegJoin42, 201, Self.zustand(ortung: true), kopf: Self.sitzung)
+        await modell.antworte(.kommeIn(5))
+        XCTAssertEqual(netz.body(1)?["track"] as? Bool, true)
+        XCTAssertTrue(modell.anmeldung.ortungGewuenscht)
+    }
+
+    func testAnEinemAnderenEinsatzGekoppeltNurAntworten() async throws {
+        let modell = try await mitAlarm("[\(Self.alarm()), \(Self.alarm(4, einsatz: 7))]")
+        netz.antworte(Self.wegJoin42, 201, Self.zustand(), kopf: Self.sitzung)
+        await modell.antworte(.komme)
+        XCTAssertEqual(modell.phase, .unbestaetigt)
+        modell.oeffneAlarm(4)
+        netz.anfragen = []
+        await modell.antworte(.komme)
+        XCTAssertEqual(netz.wege, ["POST https://hub.musterstadt.example/api/helper-devices/me/alarms/4/response"])
+        XCTAssertEqual(modell.alarmMeldung, AlarmAnzeige.schonAngemeldet)
+        XCTAssertEqual(modell.phase, .unbestaetigt, "die Anmeldung am anderen Einsatz bleibt")
+    }
+
+    func testKommeNichtMeldetNieAn() async throws {
+        let modell = try await mitAlarm()
+        await modell.antworte(.kommeNicht)
+        XCTAssertEqual(netz.anfragen.count, 1)
+        XCTAssertEqual(netz.body(0)?["response"] as? String, "not_coming")
+        XCTAssertEqual(modell.phase, .zuhause)
+        XCTAssertNil(modell.alarmMeldung)
+        XCTAssertEqual(modell.gezeigterAlarm?.response, "not_coming")
+    }
+
+    func testGeschlosseneSelbstanmeldungLaesstDieAntwortGelten() async throws {
+        let modell = try await mitAlarm()
+        netz.antworte(Self.wegJoin42, 409, #"{"error":"x","reason":"enrollment_closed"}"#)
+        await modell.antworte(.komme)
+        XCTAssertEqual(modell.alarmMeldung, AlarmAnzeige.anmeldungGeschlossen)
+        XCTAssertEqual(modell.gezeigterAlarm?.response, "coming")
+        XCTAssertEqual(modell.phase, .zuhause)
+        XCTAssertFalse(modell.alarmErneutAnmelden)
+    }
+
+    func testGescheitertesAnmeldenLaesstSichWiederholen() async throws {
+        let modell = try await mitAlarm()
+        netz.antworte(Self.wegJoin42, 503)
+        await modell.antworte(.komme)
+        XCTAssertEqual(modell.alarmMeldung, AlarmAnzeige.anmeldenFehlgeschlagen)
+        XCTAssertTrue(modell.alarmErneutAnmelden)
+        XCTAssertEqual(netz.anfragen.count, 2, "keine Wiederholung von selbst")
+        netz.antworte(Self.wegJoin42, 201, Self.zustand(), kopf: Self.sitzung)
+        await modell.erneutAnmelden()
+        XCTAssertEqual(netz.anfragen.count, 3)
+        XCTAssertEqual(netz.body(2)?["alarm_id"] as? Int, 3)
+        XCTAssertEqual(modell.phase, .unbestaetigt)
+        XCTAssertFalse(modell.alarmErneutAnmelden)
+    }
+
+    func testEinBeendeterAlarmNimmtDieKnoepfe() async throws {
+        let modell = try await mitAlarm()
+        netz.antworte("POST /api/helper-devices/me/alarms/3/response", 409, #"{"error":"x","reason":"alarm_ended"}"#)
+        await modell.antworte(.komme)
+        XCTAssertTrue(modell.alarmBeendet)
+        XCTAssertFalse(modell.zeigtAlarmknoepfe)
+        XCTAssertEqual(modell.alarmMeldung, AlarmAnzeige.alarmBeendet)
+        XCTAssertTrue(modell.offeneAlarme.isEmpty)
+        XCTAssertEqual(netz.anfragen.count, 1, "kein join")
+    }
+
+    func testEineGescheiterteAntwortBittetUmEinenNeuenVersuch() async throws {
+        let modell = try await mitAlarm()
+        netz.antworte("POST /api/helper-devices/me/alarms/3/response", 0)
+        await modell.antworte(.komme)
+        XCTAssertEqual(modell.alarmMeldung, AlarmAnzeige.antwortFehler)
+        XCTAssertNil(modell.gezeigterAlarm?.response)
+        XCTAssertTrue(modell.zeigtAlarmknoepfe)
+    }
+
+    func testZweimalSchnellTippenSendetEineAntwort() async throws {
+        let modell = try await mitAlarm()
+        netz.antworte(Self.wegJoin42, 201, Self.zustand(), kopf: Self.sitzung)
+        async let erste: Void = modell.antworte(.komme)
+        async let zweite: Void = modell.antworte(.komme)
+        _ = await (erste, zweite)
+        XCTAssertEqual(netz.wege.filter { $0.hasSuffix("/response") }.count, 1)
+        XCTAssertEqual(netz.wege.filter { $0.hasSuffix("/join") }.count, 1)
+    }
+
+    /// Tippen auf eine Mitteilung: ein Alarm öffnet seine Seite und lädt; der Probealarm (ID 0)
+    /// zeigt nur Titel und Text, ohne Knöpfe und ohne Netz.
+    func testTippenOeffnetDieAlarmseite() async throws {
+        let modell = try modell()
+        modell.meldungAngetippt(alarm: 0)
+        XCTAssertEqual(modell.geoeffneterAlarm, 0)
+        XCTAssertFalse(modell.zeigtAlarmknoepfe)
+        XCTAssertNil(modell.gezeigterAlarm)
+        netz.antworte(Self.wegAlarme, 200, "[\(Self.alarm())]")
+        modell.meldungAngetippt(alarm: 3)
+        XCTAssertEqual(modell.geoeffneterAlarm, 3)
+        await modell.ladeAlarme()
+        XCTAssertEqual(modell.gezeigterAlarm?.id, 3)
+        XCTAssertTrue(modell.zeigtAlarmknoepfe)
+    }
 }

@@ -50,6 +50,15 @@ struct Hauptansicht: View {
                 .navigationDestination(item: $modell.geoeffneterAuftrag) { id in
                     AuftragSeite(modell: modell, auftragId: id)
                 }
+                // Ein Alarm (Mitteilung oder Band auf Zuhause, ADR-0176): über jeder Phase.
+                .fullScreenCover(
+                    isPresented: Binding(
+                        get: { modell.geoeffneterAlarm != nil },
+                        set: { if !$0 { modell.oeffneAlarm(nil) } })
+                ) {
+                    AlarmSeite(modell: modell)
+                        .preferredColorScheme(HelferApp.testAussehen)
+                }
         }
         .tint(Farbe.bedien)
         // Sichtung am Handy (LLH-2445): über jeder Phase, auch vor der Einrichtung (E1).

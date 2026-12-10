@@ -158,6 +158,8 @@ struct Beitreten: Encodable, Sendable {
     let target: ZielEingabe?
     let track: Bool
     let trackPerson: Bool
+    /// Anmelden nach „Komme“ auf einen Alarm (ADR-0176); fehlt sonst.
+    var alarmId: Int64? = nil
 }
 
 /// Body von `PUT /api/devices/me`.

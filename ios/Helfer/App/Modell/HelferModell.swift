@@ -114,6 +114,19 @@ final class HelferModell {
     @ObservationIgnored var netz: Serververbindung.Transport?
     /// Mitteilungsrecht, Token, Push-Schlüssel und Ortungsrecht; Tests setzen Closures ein.
     @ObservationIgnored var system = Alarmsystem()
+    /// Offene Alarme des Geräts (`GET me/alarms`), nur im Speicher.
+    private(set) var offeneAlarme: [HelferAlarm] = []
+    /// Die offene Alarmseite: ID des Alarms, 0 der Probealarm.
+    private(set) var geoeffneterAlarm: Int64?
+    /// Der Alarm der offenen Seite; bleibt stehen, wenn er endet.
+    private(set) var gezeigterAlarm: HelferAlarm?
+    private(set) var alarmBeendet = false
+    private(set) var alarmMeldung: String?
+    /// „Erneut anmelden“ nach einem gescheiterten `join` (keine Wiederholung von selbst).
+    private(set) var alarmErneutAnmelden = false
+    /// Eine Antwort (mit `join`) ist unterwegs; nur eine zur Zeit.
+    private(set) var antwortLaeuft = false
+    @ObservationIgnored private var alarmeLaden = false
     /// Org-QR der Ersteinrichtung, solange das Profil noch fehlt: beantragt wird mit dessen Namen
     /// beim Speichern. Liegt dazu in der `Heimatablage`, damit Zurück oder das Ende des Prozesses ihn
     /// nicht verlieren; nach dem Einlösen gelöscht.
@@ -337,6 +350,7 @@ final class HelferModell {
         zuhauseTakt = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.aktualisiereZuhause()
+                await self?.ladeAlarme()
                 try? await Task.sleep(for: .seconds(30))
             }
         }
@@ -776,6 +790,146 @@ final class HelferModell {
         }
     }
 
+    // MARK: Alarme und Antwort (ADR-0176)
+
+    /// Öffnet die Alarmseite (`nil` schließt sie); 0 ist der Probealarm, nur Titel und Text.
+    func oeffneAlarm(_ id: Int64?) {
+        geoeffneterAlarm = id
+        gezeigterAlarm = id.flatMap { id in offeneAlarme.first { $0.id == id } }
+        alarmBeendet = false
+        alarmMeldung = nil
+        alarmErneutAnmelden = false
+    }
+
+    /// Knöpfe nur bei einem offenen, geladenen Alarm; nie beim Probealarm.
+    var zeigtAlarmknoepfe: Bool { gezeigterAlarm != nil && !alarmBeendet }
+
+    /// Tippen auf eine Alarm-Mitteilung: die Seite öffnen (ohne Kopplung) und die Alarme laden.
+    func meldungAngetippt(alarm id: Int64) {
+        oeffneAlarm(id)
+        if id > 0 { Task { await ladeAlarme() } }
+    }
+
+    /// `GET me/alarms` beim Öffnen, im 30-s-Takt von Zuhause und nach einem Push. Ist der Alarm
+    /// der offenen Seite nicht mehr dabei, ist er beendet.
+    func ladeAlarme() async {
+        guard freischaltung == .freigeschaltet, !alarmeLaden, let verbindung = heimatverbindung() else {
+            return
+        }
+        alarmeLaden = true
+        defer { alarmeLaden = false }
+        let rueckmeldung = await verbindung.alarme()
+        guard verbindung.server == heimat else { return }
+        if rueckmeldung.istErfolg, let liste = Alarme.liste(aus: rueckmeldung.daten) {
+            offeneAlarme = liste
+            guard let id = geoeffneterAlarm, id > 0, !alarmBeendet else { return }
+            if let alarm = liste.first(where: { $0.id == id }) {
+                gezeigterAlarm = alarm
+            } else {
+                alarmEndet(id)
+            }
+        } else if rueckmeldung.status == 401 {
+            setzeFreischaltung(.entzogen)
+        }
+    }
+
+    private func alarmEndet(_ id: Int64) {
+        offeneAlarme.removeAll { $0.id == id }
+        guard geoeffneterAlarm == id else { return }
+        alarmBeendet = true
+        alarmErneutAnmelden = false
+        alarmMeldung = AlarmAnzeige.alarmBeendet
+    }
+
+    /// Kopplung des Geräts im Verhältnis zum Einsatz des Alarms.
+    private func kopplungslage(_ alarm: HelferAlarm) -> Kopplungslage {
+        guard phase.gekoppelt else { return .keine }
+        return verbindung?.server == heimat && zustand?.incident.id == alarm.incidentId
+            ? .dieserEinsatz : .andererEinsatz
+    }
+
+    /// Antwort auf den Alarm der offenen Seite (`POST …/response`), danach, wenn der Kern es sagt,
+    /// gleich anmelden. Eine Antwort zur Zeit.
+    func antworte(_ wahl: Alarmwahl) async {
+        guard !antwortLaeuft, zeigtAlarmknoepfe, let alarm = gezeigterAlarm,
+            let sendung = Alarme.sendung(wahl), let verbindung = heimatverbindung()
+        else { return }
+        antwortLaeuft = true
+        defer { antwortLaeuft = false }
+        alarmMeldung = nil
+        alarmErneutAnmelden = false
+        let rueckmeldung = await verbindung.antworte(alarm: alarm.id, sendung)
+        switch Alarme.antwortfolge(status: rueckmeldung.status, grund: rueckmeldung.grund) {
+        case .fertig:
+            let neu = alarm.mit(sendung)
+            offeneAlarme = offeneAlarme.map { $0.id == neu.id ? neu : $0 }
+            if gezeigterAlarm?.id == neu.id { gezeigterAlarm = neu }
+            let folge = Alarme.anmelden(antwort: sendung.response, kopplung: kopplungslage(alarm))
+            alarmMeldung = folge.hinweis
+            if folge.join { await meldeAmAlarmAn(neu, verbindung) }
+        case .weg, .beendet:
+            alarmEndet(alarm.id)
+        case .entzogen:
+            setzeFreischaltung(.entzogen)
+            alarmMeldung = Anzeige.entzogen
+        case .fehler, .wiederholen:
+            alarmMeldung = AlarmAnzeige.antwortFehler
+        }
+    }
+
+    /// „Erneut anmelden“ nach einem gescheiterten `join`.
+    func erneutAnmelden() async {
+        guard alarmErneutAnmelden, !antwortLaeuft, let alarm = gezeigterAlarm,
+            let antwort = alarm.response, let verbindung = heimatverbindung()
+        else { return }
+        alarmErneutAnmelden = false
+        let folge = Alarme.anmelden(antwort: antwort, kopplung: kopplungslage(alarm))
+        alarmMeldung = folge.hinweis
+        guard folge.join else { return }
+        antwortLaeuft = true
+        defer { antwortLaeuft = false }
+        await meldeAmAlarmAn(alarm, verbindung)
+    }
+
+    /// `join` mit `alarm_id`, ohne Ziel, mit dem Profil vom Handy; Ortung genau dann, wenn das
+    /// Recht schon erteilt ist (nie fragen, „Komme“ bleibt ein Tipp). Danach wie „Ich bin dabei“.
+    private func meldeAmAlarmAn(_ alarm: HelferAlarm, _ verbindung: Serververbindung) async {
+        let offen: Bool
+        switch phase {
+        case .zuhause, .dabei: offen = true
+        default: offen = false
+        }
+        // Mitten in Profil oder Heimat ändern meldet die App nicht an; „Erneut anmelden“ danach.
+        guard offen, nutzung == .eigen, let profil, let heimat else {
+            alarmMeldung = AlarmAnzeige.anmeldenFehlgeschlagen
+            alarmErneutAnmelden = true
+            return
+        }
+        let ortet = system.ortungErlaubt()
+        let rueckmeldung = await verbindung.beitreten(
+            einsatz: alarm.incidentId,
+            Beitreten(
+                profile: Profilsendung(profil), target: nil, track: ortet, trackPerson: false,
+                alarmId: alarm.id))
+        let folge = Alarme.anmeldefolge(status: rueckmeldung.status, grund: rueckmeldung.grund)
+        alarmMeldung = folge.hinweis
+        alarmErneutAnmelden = folge.folge == .wiederholen
+        switch folge.folge {
+        case .angemeldet:
+            guard let cookie = verbindung.cookie, verbindung.server == self.heimat, !phase.gekoppelt else {
+                return
+            }
+            // Das Anmelden per Alarm ist „Ich bin dabei“ an seinem Einsatz (dieselbe Route).
+            if phase == .zuhause { anmeldung.verarbeite(.dabeiGewaehlt(einsatzId: alarm.incidentId)) }
+            await uebernimmKopplung(
+                server: heimat, cookie: cookie, rueckmeldung: rueckmeldung, name: profil.name, ortung: ortet)
+        case .entzogen:
+            setzeFreischaltung(.entzogen)
+        case .geschlossen, .wiederholen, .fehler:
+            break
+        }
+    }
+
     /// „Probealarm an mich“ (`POST me/test-alarm`).
     func probealarm() async {
         guard alarmierungAn, let verbindung = heimatverbindung() else { return }
@@ -1035,7 +1189,7 @@ final class HelferModell {
     private func uebernimmKopplung(
         server: URL, cookie: String, rueckmeldung: Rueckmeldung, name: String, ortung ortet: Bool
     ) async {
-        Sitzungsablage.speichern(.init(server: server, cookie: cookie))
+        if umgebung == .echt { Sitzungsablage.speichern(.init(server: server, cookie: cookie)) }
         verbindung = Serververbindung(server: server, cookie: cookie)
         anmeldename = name
         // Eine neue Kopplung bekommt eine neue Kennung für Push.
@@ -1304,9 +1458,10 @@ final class HelferModell {
         auftraege.first { $0.id == id }
     }
 
-    /// Ein Push bei offener App (`willPresent`): die Liste neu laden.
+    /// Ein Push bei offener App (`willPresent`): Aufträge und Alarme neu laden.
     func pushEmpfangen() {
         Task { await ladeAuftraege() }
+        Task { await ladeAlarme() }
     }
 
     /// Tippen auf eine Mitteilung: den Auftrag öffnen und die Liste neu laden. Beim Kaltstart mit

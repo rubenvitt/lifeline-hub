@@ -50,11 +50,18 @@ final class Meldungsdelegat: NSObject, UNUserNotificationCenterDelegate {
         return [.banner, .list, .sound]
     }
 
-    /// Tippen öffnet den Auftrag; ohne `task_id` (Dienst scheiterte) nur die App.
+    /// Tippen öffnet den Alarm (`alarm_id`, 0 der Probealarm) oder den Auftrag; ohne beides
+    /// (Dienst scheiterte) nur die App.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        if let alarm = (response.notification.request.content.userInfo["alarm_id"] as? NSNumber)?
+            .int64Value
+        {
+            await Meldungsweg.angetippt(alarm: alarm)
+            return
+        }
         let auftrag = (response.notification.request.content.userInfo["task_id"] as? NSNumber)?
             .int64Value
         await Meldungsweg.angetippt(auftrag: auftrag)
@@ -69,9 +76,14 @@ enum Meldungsweg {
     private static var modell: HelferModell?
     private static var wartend: Int64?
     private static var hatWartenden = false
+    private static var wartenderAlarm: Int64?
 
     static func verbinde(_ modell: HelferModell) {
         self.modell = modell
+        if let alarm = wartenderAlarm {
+            wartenderAlarm = nil
+            modell.meldungAngetippt(alarm: alarm)
+        }
         guard hatWartenden else { return }
         hatWartenden = false
         modell.meldungAngetippt(auftrag: wartend)
@@ -85,6 +97,15 @@ enum Meldungsweg {
             return
         }
         modell.meldungAngetippt(auftrag: auftrag)
+    }
+
+    /// Ein Alarm öffnet seine Seite über jeder Phase, auch beim Kaltstart.
+    static func angetippt(alarm: Int64) {
+        guard let modell else {
+            wartenderAlarm = alarm
+            return
+        }
+        modell.meldungAngetippt(alarm: alarm)
     }
 
     static func pushEmpfangen() {
