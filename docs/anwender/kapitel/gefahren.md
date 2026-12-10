@@ -2,7 +2,7 @@
 titel: Gefahren
 gruppen: [fuehrung]
 reihenfolge: 430
-quellen: [frontend/src/pages/gefahren/GefahrenPage.tsx, frontend/src/pages/gefahren/GefahrenMatrix.tsx, frontend/src/pages/gefahren/GefahrenBeurteilung.tsx, frontend/src/pages/gefahren/beurteilung.ts, frontend/src/pages/gefahren/gebietAussage.ts, frontend/src/pages/gefahren/GefahrenZelleDetails.tsx, frontend/src/pages/gefahren/GefahrenErlaeuterungen.tsx, frontend/src/pages/gefahren/erlaeuterungen.ts, frontend/src/pages/gefahren/ErlaeuterungsMarke.tsx, frontend/src/pages/gefahren/GefahrenMatrixAuszug.tsx, frontend/src/pages/gefahren/gefahrenPrint.css, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/pages/gefahren/gefahrenSchema.ts, src/gefahr/mod.rs, src/gefahr/repo.rs, src/routes/gefahr.rs, frontend/src/api/gefahren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/components/useFeldKonflikt.tsx]
+quellen: [frontend/src/pages/gefahren/GefahrenPage.tsx, frontend/src/pages/gefahren/GefahrenMatrix.tsx, frontend/src/pages/gefahren/GefahrenBeurteilung.tsx, frontend/src/pages/gefahren/beurteilung.ts, frontend/src/pages/gefahren/gebietAussage.ts, frontend/src/pages/gefahren/GefahrenZelleDetails.tsx, frontend/src/pages/gefahren/GefahrenErlaeuterungen.tsx, frontend/src/pages/gefahren/erlaeuterungen.ts, frontend/src/pages/gefahren/ErlaeuterungsMarke.tsx, frontend/src/pages/gefahren/GefahrenMatrixAuszug.tsx, frontend/src/pages/gefahren/GefahrengebietVorschau.tsx, frontend/src/zeichen/fachobjektZeichen.ts, frontend/src/pages/gefahren/gefahrenPrint.css, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/pages/gefahren/gefahrenSchema.ts, src/gefahr/mod.rs, src/gefahr/repo.rs, src/routes/gefahr.rs, frontend/src/api/gefahren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/components/useFeldKonflikt.tsx]
 ---
 
 ## Überblick
@@ -113,6 +113,12 @@ selbst entstehen auf der Lagekarte; bewertet und benannt werden sie hier.
   [Lagebild](lagebild.md)). Den Text der Erläuterung zeigen beide nicht.
 - Die höchste Stufe aller Zellen ist die Warnstufe des Gebiets. Sie steht in der Liste, als Text
   an der Fläche auf der Lagekarte und, über alle Gebiete, im Überblick und im Lagebild.
+- Die Gefahr mit der höchsten Stufe ist die führende Gefahr des Gebiets, bei gleicher Stufe die
+  erste in der Folge der Matrix. Ihr taktisches Zeichen nach DV 102 steht in der Gebietsliste vor
+  dem Namen und auf der Lagekarte über der Fläche, ihr Name in der Beschriftung der Fläche. Die
+  Vorschau in der Sprungpalette nennt unter „Gefahren“ alle Gefahren über „keine“ mit Zeichen,
+  die schwerste zuerst. Ohne Gefahr über „keine“ zeigt die Liste kein Zeichen und die Vorschau
+  „—“.
 
 ### Das gedruckte Blatt
 

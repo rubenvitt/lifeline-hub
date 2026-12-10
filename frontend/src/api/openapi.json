@@ -12318,7 +12318,8 @@
           "id",
           "einsatz_id",
           "zonen_ids",
-          "hoechste_warnstufe"
+          "hoechste_warnstufe",
+          "gefahrentypen"
         ],
         "properties": {
           "beurteilt_at": {
@@ -12344,6 +12345,13 @@
           "einsatz_id": {
             "type": "integer",
             "format": "int64"
+          },
+          "gefahrentypen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Gefahrentyp"
+            },
+            "description": "Gefahren mit einer Zelle über `keine`, schwerste zuerst, Gleichstand in der Folge des\nKatalogs (LLH-2306). Die erste ist die führende Gefahr, deren Zeichen die Karte zeigt."
           },
           "hoechste_warnstufe": {
             "$ref": "#/components/schemas/Warnstufe"

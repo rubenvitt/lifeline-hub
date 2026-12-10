@@ -104,6 +104,9 @@ pub struct GefahrengebietAnzeige {
     pub label: Option<String>,
     pub zonen_ids: Vec<i64>,
     pub hoechste_warnstufe: Warnstufe,
+    /// Gefahren mit einer Zelle über `keine`, schwerste zuerst, Gleichstand in der Folge des
+    /// Katalogs (LLH-2306). Die erste ist die führende Gefahr, deren Zeichen die Karte zeigt.
+    pub gefahrentypen: Vec<Gefahrentyp>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub beurteilt_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

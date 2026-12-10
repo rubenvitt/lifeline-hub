@@ -127,7 +127,14 @@ describe('verdichtePersonen', () => {
 });
 
 function gebiet(hoechste_warnstufe: Warnstufe): Gefahrengebiet {
-  return { id: 1, einsatz_id: 1, label: null, zonen_ids: [], hoechste_warnstufe };
+  return {
+    id: 1,
+    einsatz_id: 1,
+    label: null,
+    zonen_ids: [],
+    hoechste_warnstufe,
+    gefahrentypen: [],
+  };
 }
 
 describe('verdichteGefahrengebiete', () => {
@@ -389,6 +396,7 @@ describe('beurteilungHinweis (LLH-1090)', () => {
     label,
     zonen_ids: [],
     hoechste_warnstufe: 'keine',
+    gefahrentypen: [],
     ...(beurteilt ? { beurteilt_at: '2026-10-20 13:15:00', beurteilt_von: 1 } : {}),
   });
 

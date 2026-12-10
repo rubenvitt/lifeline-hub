@@ -5,7 +5,10 @@ import { wendeKartenDatenAn } from './kartenDaten';
 import { sorgeFuerFachebeneLayer, setzeFachebeneDaten } from './fachebenenLayer';
 import type { FachebeneDef } from './fachebenen';
 import type { FeatureCollection } from '../../api/fachebenen';
-import type { Warnstufe, ZoneTyp } from '../../api/types';
+import type { Gefahrentyp, Warnstufe, ZoneTyp } from '../../api/types';
+import type { KartenTheme } from './basemapStil';
+import { markerIconKey } from './markerIcons';
+import { gefahrTz, type TzProps } from './taktischesZeichen';
 import { synchronisiereBildLayer, type BildOverlay } from './bildLayer';
 import { sorgeFuerFremdebeneLayer, type AktiveFremdebene } from './fremdebenenLayer';
 import { deckkraftImFokus, reAnlegenMarker, type MarkerFeatureCollection } from './markerLayer';
@@ -45,6 +48,8 @@ export interface ZoneFeature {
    * Bei anderen Zonen ungesetzt.
    */
   warnstufe?: Warnstufe | 'unbekannt';
+  /** Gefahrenzone mit Gebiet: die führende Gefahr (LLH-2306), ihr Zeichen steht über der Plakette. */
+  gefahr?: Gefahrentyp;
   /** Kreiszone (LLH-1043): Mitte und Radius, die Geometrie ist das Vieleck. */
   kreis?: { mitte: GeoPunkt; radiusM: number };
   /** Zonentyp — Kennung im Flächen-Auswahlmenü, wenn die Zone keine Bezeichnung trägt (LFH-812). */
@@ -87,6 +92,8 @@ export type ZonenFeatureCollection = {
       gestrichelt: boolean;
       textFarbe: string;
       plakette: string;
+      /** Bildschlüssel des Gefahrzeichens (`ez|…`) oder leer (LLH-2306). */
+      zeichen: string;
     };
     geometry: GeoJsonGeometry;
   }>;
@@ -115,7 +122,26 @@ export function baueFlaechenFc(
   };
 }
 
-export function baueZonenFc(zonen: ZoneFeature[] | undefined): ZonenFeatureCollection {
+/**
+ * Zeichenquellen der Gefahrengebiete (LLH-2306) für `baueZeichenRegistry`: dieselbe Form wie ein
+ * Marker, damit Bildschlüssel und Registry aus einer Quelle (`markerIconKey`) kommen.
+ */
+export function zonenZeichenQuellen(
+  zonen: readonly ZoneFeature[] | undefined,
+): Array<{ typ: 'schaden'; tz: TzProps }> {
+  return (zonen ?? []).flatMap((z) =>
+    z.gefahr ? [{ typ: 'schaden' as const, tz: gefahrTz(z.gefahr) }] : [],
+  );
+}
+
+function gefahrZeichenSchluessel(gefahr: Gefahrentyp, kartenTheme: KartenTheme) {
+  return markerIconKey({ typ: 'schaden', tz: gefahrTz(gefahr) }, kartenTheme);
+}
+
+export function baueZonenFc(
+  zonen: ZoneFeature[] | undefined,
+  kartenTheme: KartenTheme = 'light',
+): ZonenFeatureCollection {
   return {
     type: 'FeatureCollection',
     features: (zonen ?? []).map((z) => {
@@ -134,6 +160,7 @@ export function baueZonenFc(zonen: ZoneFeature[] | undefined): ZonenFeatureColle
           gestrichelt: z.gestrichelt ?? false,
           textFarbe: plakette.text,
           plakette: plakettenBildId(plakette),
+          zeichen: z.gefahr ? (gefahrZeichenSchluessel(z.gefahr, kartenTheme) ?? '') : '',
         },
         geometry: z.geometrie,
       };
@@ -233,6 +260,26 @@ export function sorgeFuerZonenLayer(map: MapLibreMap, daten: ZonenFeatureCollect
         'icon-text-fit-padding': [3, 6, 3, 6],
       },
       paint: { 'text-color': ['get', 'textFarbe'] },
+    });
+  }
+  // Zeichen der führenden Gefahr über der Plakette (LLH-2306), am selben Ankerpunkt. Kein
+  // Klickziel: die Fläche bleibt das Ziel (`klickziel.ts`). Das Bild legt `kartenbildResolver` an.
+  if (!map.getLayer('zonen-zeichen')) {
+    map.addLayer({
+      id: 'zonen-zeichen',
+      type: 'symbol',
+      source: 'zonen',
+      filter: ['!=', ['get', 'zeichen'], ''],
+      layout: {
+        'symbol-placement': 'point',
+        'icon-image': ['get', 'zeichen'],
+        'icon-size': 1,
+        'icon-anchor': 'bottom',
+        // Über der Plakette (10 px Schrift + Polster), nicht auf ihr.
+        'icon-offset': [0, -12],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
     });
   }
 }

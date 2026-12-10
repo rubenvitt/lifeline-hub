@@ -197,12 +197,14 @@ pub async fn gebiete_liste(
     .fetch_all(pool)
     .await?;
 
-    let raenge = sqlx::query_as::<_, (i64, i64)>(
-        "SELECT b.gefahrengebiet_id, \
+    // Rang je Gebiet und Gefahrentyp; daraus die höchste Stufe und die Gefahren nach Schwere
+    // (LLH-2306). Nur Ränge über 0: eine Gefahr auf „keine“ ist keine Aussage.
+    let raenge = sqlx::query_as::<_, (i64, String, i64)>(
+        "SELECT b.gefahrengebiet_id, b.gefahrentyp, \
                 MAX(CASE b.warnstufe WHEN 'akut' THEN 4 WHEN 'hoch' THEN 3 \
-                    WHEN 'mittel' THEN 2 WHEN 'niedrig' THEN 1 ELSE 0 END) \
+                    WHEN 'mittel' THEN 2 WHEN 'niedrig' THEN 1 ELSE 0 END) AS rang \
          FROM gefahr_bewertung b JOIN gefahrengebiet g ON g.id = b.gefahrengebiet_id \
-         WHERE g.einsatz_id = ? GROUP BY b.gefahrengebiet_id",
+         WHERE g.einsatz_id = ? GROUP BY b.gefahrengebiet_id, b.gefahrentyp HAVING rang > 0",
     )
     .bind(einsatz_id)
     .fetch_all(pool)
@@ -217,17 +219,27 @@ pub async fn gebiete_liste(
                     .filter(|(gid, _)| *gid == id)
                     .map(|(_, zid)| *zid)
                     .collect();
-                let rang = raenge
+                let mut gefahren: Vec<(i64, Gefahrentyp)> = raenge
                     .iter()
-                    .find(|(gid, _)| *gid == id)
-                    .map(|(_, r)| *r)
-                    .unwrap_or(0);
+                    .filter(|(gid, _, _)| *gid == id)
+                    .filter_map(|(_, typ, r)| Gefahrentyp::parse(typ).map(|t| (*r, t)))
+                    .collect();
+                // Schwerste zuerst, Gleichstand in der Folge des Katalogs (Matrixzeilen).
+                gefahren.sort_by_key(|(r, t)| {
+                    (
+                        std::cmp::Reverse(*r),
+                        Gefahrentyp::ALLE.iter().position(|a| a == t),
+                    )
+                });
+                let rang = gefahren.first().map(|(r, _)| *r).unwrap_or(0);
+                let gefahrentypen = gefahren.into_iter().map(|(_, t)| t).collect();
                 GefahrengebietAnzeige {
                     id,
                     einsatz_id,
                     label,
                     zonen_ids,
                     hoechste_warnstufe: super::warnstufe_von_rang(rang),
+                    gefahrentypen,
                     beurteilt_at,
                     beurteilt_von,
                     beurteilt_von_name,
@@ -507,6 +519,46 @@ mod tests {
             voll[0].hoechste_warnstufe,
             Warnstufe::Akut,
             "Severity-Maximum, nicht lexikalisch"
+        );
+    }
+
+    /// LLH-2306: die Gefahren eines Gebiets nach Schwere, Gleichstand in der Folge des Katalogs;
+    /// eine Gefahr nur auf „keine“ zählt nicht.
+    #[tokio::test]
+    async fn gebiete_liste_nennt_gefahrentypen_nach_schwere() {
+        let pool = crate::db::test_pool().await;
+        let (gid, bid) = setup(&pool).await;
+        let eid: i64 = sqlx::query_scalar("SELECT einsatz_id FROM gefahrengebiet WHERE id = ?")
+            .bind(gid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(gebiete_liste(&pool, eid).await.unwrap()[0]
+            .gefahrentypen
+            .is_empty());
+
+        for (typ, objekt, warn) in [
+            ("brand", "menschen", "mittel"),
+            ("explosion", "sachwerte", "akut"),
+            ("einsturz", "menschen", "mittel"),
+            ("absturz", "menschen", "keine"),
+            ("brand", "tiere", "niedrig"),
+        ] {
+            upsert_bewertung_tx(
+                &mut *pool.acquire().await.unwrap(),
+                gid,
+                daten(typ, objekt, warn, bid),
+            )
+            .await
+            .unwrap();
+        }
+        assert_eq!(
+            gebiete_liste(&pool, eid).await.unwrap()[0].gefahrentypen,
+            vec![
+                Gefahrentyp::Explosion,
+                Gefahrentyp::Einsturz,
+                Gefahrentyp::Brand
+            ]
         );
     }
 

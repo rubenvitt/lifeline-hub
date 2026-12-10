@@ -6,6 +6,7 @@ import {
   groesseAusLabel,
   einsatzortTz,
   schadenTz,
+  gefahrTz,
   uhsTz,
   betreuungsstelleTz,
   grundzeichenAusFahrzeugtyp,
@@ -384,5 +385,17 @@ describe('Fachaufgabe Rettungshunde', () => {
     expect(z).not.toBeNull();
     expect(z!.spec).toMatchObject({ capabilities: ['biological-location'] });
     expect(render(tz)).toContain('<svg');
+  });
+});
+
+describe('gefahrTz (LLH-2306)', () => {
+  it('zeichnet die Gefahr eines Gebiets wie die eines Schadens: Dreieck mit Hinweis nach DV 102', () => {
+    expect(gefahrTz('explosion')).toEqual({ grundzeichen: 'gefahr', gefahrenart: 'explosion' });
+    expect(fachobjektZeichen(gefahrTz('explosion'))?.spec.states).toEqual(['explosion-hazard']);
+  });
+  it('bleibt ohne Hinweis das leere Dreieck, wo DV 102 keinen kennt', () => {
+    const z = fachobjektZeichen(gefahrTz('einsturz'));
+    expect(z?.spec.kind).toBe('hazard');
+    expect(z?.spec.states).toBeUndefined();
   });
 });

@@ -410,3 +410,20 @@ describe('Abschnittsflächen im Fokus (LLH-1057)', () => {
     expect(umriss.paint?.['line-opacity']).toEqual(deckkraftImFokus(1));
   });
 });
+
+describe('baueZonenFc: Zeichen der Gefahr (LLH-2306)', () => {
+  it('trägt das Bild der führenden Gefahr, nachts mit dem dunklen Präfix', () => {
+    const hell = baueZonenFc([{ ...ZONE, gefahr: 'explosion' }]);
+    expect(hell.features[0].properties.zeichen).toMatch(/^ez\|(?!dark\|)/);
+    const dunkel = baueZonenFc([{ ...ZONE, gefahr: 'explosion' }], 'dark');
+    expect(dunkel.features[0].properties.zeichen).toMatch(/^ez\|dark\|/);
+  });
+  it('ohne Gefahr kein Bild', () => {
+    expect(baueZonenFc([ZONE]).features[0].properties.zeichen).toBe('');
+  });
+  it('legt den Zeichen-Layer auf der Zonenquelle an', () => {
+    const { map } = fakeMap(() => true);
+    sorgeFuerZonenLayer(map, baueZonenFc([]));
+    expect(map.getLayer('zonen-zeichen')).toBeTruthy();
+  });
+});

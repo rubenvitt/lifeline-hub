@@ -33,7 +33,7 @@ import { ladeGefahrengebiete } from '../../api/gefahren';
 import { holeRueckmeldungen, listeLageMeldungen } from '../../api/meldungen';
 import { ladeOrganisation } from '../../api/organisation';
 import { ladeLageSnapshot } from '../../api/lageSnapshot';
-import type { Person, Warnstufe } from '../../api/types';
+import type { Gefahrentyp, Person, Warnstufe } from '../../api/types';
 import {
   buildFuehrungsstelleMarker,
   buildMarker,
@@ -526,6 +526,16 @@ export function useLagekarteDaten({
     return m;
   }, [gebieteRoh]);
 
+  // Gefahren je Gebiet, schwerste zuerst (LLH-2306). Ein älterer Lage-Snapshot kennt das Feld nicht:
+  // dann keine Gefahr statt eines Absturzes.
+  const gebietGefahren = useMemo(() => {
+    const m = new Map<number, readonly Gefahrentyp[]>();
+    (gebieteRoh ?? []).forEach((g) =>
+      m.set(g.id, (g.gefahrentypen as Gefahrentyp[] | undefined) ?? []),
+    );
+    return m;
+  }, [gebieteRoh]);
+
   const bezirkNachId = useMemo(() => {
     const m = new Map<number, NonNullable<typeof bezirkeRoh>[number]>();
     (bezirkeRoh ?? []).forEach((b) => m.set(b.id, b));
@@ -547,6 +557,9 @@ export function useLagekarteDaten({
         // Text nicht — „keine" wäre eine Behauptung über fehlende Daten.
         const gebietId = z.typ === 'gefahrengebiet' ? z.gefahrengebiet_id : null;
         const warnstufe = gebietId != null ? gebietWarnstufe.get(gebietId) : undefined;
+        const gefahren = gebietId != null ? gebietGefahren.get(gebietId) : undefined;
+        // Das Zeichen nur mit Nachschlag, wie das Wort in `zonenBeschriftung`.
+        const gefahr = warnstufe != null ? gefahren?.[0] : undefined;
         const stil =
           gebietId != null
             ? gefahrengebietStil(warnstufe ?? 'keine', token)
@@ -560,7 +573,11 @@ export function useLagekarteDaten({
                   ? (bezirkNachId.get(z.evakuierungsbezirk_id) ?? null)
                   : null,
               )
-            : zonenBeschriftung(z.label, gebietId != null ? (warnstufe ?? 'unbekannt') : null);
+            : zonenBeschriftung(
+                z.label,
+                gebietId != null ? (warnstufe ?? 'unbekannt') : null,
+                gefahren,
+              );
         // Kreiszone (LLH-1043): der Radius steht hinter Name und Stufe.
         const kreis = kreisAusZone(z);
         const beschriftung = kreis
@@ -573,6 +590,7 @@ export function useLagekarteDaten({
             label: beschriftung,
             rohLabel: z.label,
             ...(gebietId != null ? { warnstufe: warnstufe ?? 'unbekannt' } : {}),
+            ...(gefahr ? { gefahr } : {}),
             ...(kreis ? { kreis } : {}),
             typ: z.typ,
             stil,
@@ -582,7 +600,7 @@ export function useLagekarteDaten({
           },
         ];
       }),
-    [zonen, zeigeZonen, gebietWarnstufe, bezirkNachId, token, plakette],
+    [zonen, zeigeZonen, gebietWarnstufe, gebietGefahren, bezirkNachId, token, plakette],
   );
 
   // Benannter Quellenkatalog (LFH-331): Query-Zustand → der Name, unter dem eine Einsatzkraft die

@@ -31,6 +31,7 @@ const gebiet: Gefahrengebiet = {
   label: 'Nord',
   zonen_ids: [1],
   hoechste_warnstufe: 'keine',
+  gefahrentypen: [],
 };
 
 const gebietMitWarnstufe: Gefahrengebiet = {
@@ -204,7 +205,14 @@ describe('ZonenInspector — Gefahrengebiet-Gruppe', () => {
     const onAendern = vi.fn<ZonenInspectorProps['onAendern']>();
     const gebiete: Gefahrengebiet[] = [
       gebiet,
-      { id: 20, einsatz_id: 1, label: 'Süd', zonen_ids: [], hoechste_warnstufe: 'keine' },
+      {
+        id: 20,
+        einsatz_id: 1,
+        label: 'Süd',
+        zonen_ids: [],
+        hoechste_warnstufe: 'keine',
+        gefahrentypen: [],
+      },
     ];
     renderInspector({ onAendern, gebiete });
     const select = screen.getAllByLabelText('Gehört zu Gefahrengebiet')[0];
@@ -759,6 +767,8 @@ describe('ZonenInspector — Gefahren und Erläuterungen des Gebiets (LLH-1110)'
     ).toBeInTheDocument();
     expect(within(zeilen[0]).getByText('keine')).toBeInTheDocument();
     expect(within(zeilen[0]).getByText('Hangkante gesichert')).toBeInTheDocument();
+    // LLH-2306: je Zeile das Zeichen der Gefahr, neben dem Wort.
+    for (const z of zeilen) expect(z.querySelector('svg')).not.toBeNull();
     // Kompakt: kein Meldeweg auf der Karte, und unter fünf Zeilen kein Sprung.
     expect(abschnitt).not.toHaveTextContent('Rettungsstaffel');
     expect(within(abschnitt).queryByRole('link', { name: /alle in Gefahren/ })).toBeNull();

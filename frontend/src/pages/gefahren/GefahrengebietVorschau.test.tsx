@@ -72,6 +72,26 @@ describe('GefahrengebietVorschau (LFH-664)', () => {
     expect(await screen.findByText('Keine Gefahr über Stufe „keine“.')).toBeInTheDocument();
   });
 
+  /** LLH-2306: die Gefahren des Gebiets mit Zeichen und Wort, schwerste zuerst. */
+  it('nennt die Gefahren mit Zeichen und Wort', async () => {
+    liefere([gebiet({ gefahrentypen: ['explosion', 'brand'] })]);
+    renderMitProviders(<GefahrengebietVorschau einsatzId={5} id={3} />);
+
+    const feld = await screen.findByTestId('vorschau-gefahren');
+    expect(feld).toHaveTextContent('Explosion');
+    expect(feld).toHaveTextContent('Brand');
+    expect(feld.querySelectorAll('svg')).toHaveLength(2);
+  });
+
+  it('zeigt ohne bewertete Gefahr „—“ statt eines Zeichens', async () => {
+    liefere([gebiet({ gefahrentypen: [] })]);
+    renderMitProviders(<GefahrengebietVorschau einsatzId={5} id={3} />);
+
+    const feld = await screen.findByTestId('vorschau-gefahren');
+    expect(feld).toHaveTextContent('—');
+    expect(feld.querySelector('svg')).toBeNull();
+  });
+
   /** LLH-1090: statt der Zellzählung steht die Beurteilung des Gebiets. */
   it('nennt ein nie bestätigtes Gebiet „unbestätigt“', async () => {
     liefere([gebiet()]);
