@@ -603,6 +603,8 @@ async fn letzte_uebergabe_nimmt_den_juengsten_abgeschlossenen_versuch() {
         letzte(w.org_id, KanalArt::Email).await.unwrap().zustand,
         VersandZustand::Uebergeben
     );
+}
+
 /// Ein Threema-Versand an `ECHOECHO` im Zustand `zustand`, dessen Teil 0 die Nachrichten-ID
 /// `event_id` trägt (LLH-2159).
 async fn threema_versand(w: &Welt, client_id: &str, zustand: &str, event_id: &str) -> String {
