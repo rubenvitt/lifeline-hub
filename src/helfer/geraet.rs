@@ -257,6 +257,8 @@ pub struct HelferGeraetAnzeige {
     /// Letzte Anfrage mit dem Schlüssel (Takt [`ZULETZT_GESEHEN_TAKT_MINUTEN`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_seen_at: Option<String>,
+    /// Gruppen, in denen das Gerät ist (`helfer_geraet_gruppe`), nach Kennung.
+    pub group_ids: Vec<i64>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -269,6 +271,7 @@ struct AnzeigeZeile {
     beantragt_at: String,
     geschaltet_at: Option<String>,
     zuletzt_gesehen_at: Option<String>,
+    gruppen: String,
 }
 
 fn zustand_aus(id: i64, wert: &str) -> Result<GeraetZustand, AppError> {
@@ -280,7 +283,9 @@ fn zustand_aus(id: i64, wert: &str) -> Result<GeraetZustand, AppError> {
 pub async fn liste(pool: &SqlitePool, org_id: i64) -> Result<Vec<HelferGeraetAnzeige>, AppError> {
     let zeilen: Vec<AnzeigeZeile> = sqlx::query_as(
         "SELECT id, name_bei_antrag, geraetename, geteilt <> 0 AS geteilt, zustand, \
-                beantragt_at, geschaltet_at, zuletzt_gesehen_at \
+                beantragt_at, geschaltet_at, zuletzt_gesehen_at, \
+                (SELECT json_group_array(gruppe_id) FROM helfer_geraet_gruppe \
+                 WHERE geraet_id = helfer_geraet.id) AS gruppen \
          FROM helfer_geraet WHERE org_id = ? \
          ORDER BY zustand = 'beantragt' DESC, beantragt_at DESC, id DESC",
     )
@@ -299,6 +304,9 @@ pub async fn liste(pool: &SqlitePool, org_id: i64) -> Result<Vec<HelferGeraetAnz
                 requested_at: z.beantragt_at,
                 switched_at: z.geschaltet_at,
                 last_seen_at: z.zuletzt_gesehen_at,
+                group_ids: serde_json::from_str(&z.gruppen).map_err(|e| {
+                    AppError::Internal(format!("Gruppen von Helfergerät {}: {e}", z.id))
+                })?,
             })
         })
         .collect()

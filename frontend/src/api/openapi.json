@@ -1589,6 +1589,10 @@
           "helfergeraet_gesperrt",
           "helfergeraet_entsperrt",
           "helfergeraet_entfernt",
+          "helfergruppe_angelegt",
+          "helfergruppe_umbenannt",
+          "helfergruppe_geloescht",
+          "helfergeraet_gruppen_gesetzt",
           "einsatzrolle_angelegt",
           "einsatzrolle_geaendert",
           "einsatzrolle_geloescht",
@@ -12393,6 +12397,22 @@
           }
         }
       },
+      "GeraetGruppenBody": {
+        "type": "object",
+        "description": "Body von `PUT /api/helper-devices/{id}/groups`: ersetzt die Gruppen des Geräts.",
+        "required": [
+          "group_ids"
+        ],
+        "properties": {
+          "group_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
       "GeraetZustand": {
         "type": "string",
         "description": "Zustand eines Helfergeräts. Gespeichert deutsch (`helfer_geraet.zustand`, CHECK in\nMigration 0414, [`GeraetZustand::spalte`]), auf dem Draht englisch.",
@@ -12441,6 +12461,31 @@
           "divers",
           "unbekannt"
         ]
+      },
+      "GruppeAngelegt": {
+        "type": "object",
+        "description": "Antwort auf das Anlegen einer Gruppe.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "GruppeBody": {
+        "type": "object",
+        "description": "Body zum Anlegen und Umbenennen einer Gruppe.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "HandStatusRuecknahmeBeleg": {
         "type": "object",
@@ -12707,11 +12752,20 @@
           "device_name",
           "shared",
           "state",
-          "requested_at"
+          "requested_at",
+          "group_ids"
         ],
         "properties": {
           "device_name": {
             "type": "string"
+          },
+          "group_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Gruppen, in denen das Gerät ist (`helfer_geraet_gruppe`), nach Kennung."
           },
           "id": {
             "type": "integer",
@@ -12870,6 +12924,28 @@
           },
           "state": {
             "$ref": "#/components/schemas/GeraetZustand"
+          }
+        }
+      },
+      "HelferGruppe": {
+        "type": "object",
+        "description": "Eine Gruppe mit der Zahl ihrer Geräte.",
+        "required": [
+          "id",
+          "name",
+          "device_count"
+        ],
+        "properties": {
+          "device_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

@@ -630,7 +630,7 @@ export interface components {
          *     [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -5010,6 +5010,10 @@ export interface components {
              */
             uhs_id?: number | null;
         };
+        /** @description Body von `PUT /api/helper-devices/{id}/groups`: ersetzt die Gruppen des Geräts. */
+        GeraetGruppenBody: {
+            group_ids: number[];
+        };
         /**
          * @description Zustand eines Helfergeräts. Gespeichert deutsch (`helfer_geraet.zustand`, CHECK in
          *     Migration 0414, [`GeraetZustand::spalte`]), auf dem Draht englisch.
@@ -5031,6 +5035,15 @@ export interface components {
          * @enum {string}
          */
         Geschlecht: "maennlich" | "weiblich" | "divers" | "unbekannt";
+        /** @description Antwort auf das Anlegen einer Gruppe. */
+        GruppeAngelegt: {
+            /** Format: int64 */
+            id: number;
+        };
+        /** @description Body zum Anlegen und Umbenennen einer Gruppe. */
+        GruppeBody: {
+            name: string;
+        };
         /**
          * @description Beleg eines Statuswechsels aus einem Katalog (Personalstatus, Handstatus der Einheit) für
          *     „Rückgängig“ (LLH-1986). Kommt in der Antwort des Wechsels, wenn der Status sich geändert hat,
@@ -5149,6 +5162,8 @@ export interface components {
         /** @description Ein Helfergerät, wie der Admin es sieht. Der Schlüssel steht nie darin. */
         HelferGeraetAnzeige: {
             device_name: string;
+            /** @description Gruppen, in denen das Gerät ist (`helfer_geraet_gruppe`), nach Kennung. */
+            group_ids: number[];
             /** Format: int64 */
             id: number;
             /** @description Letzte Anfrage mit dem Schlüssel (Takt [`ZULETZT_GESEHEN_TAKT_MINUTEN`]). */
@@ -5225,6 +5240,14 @@ export interface components {
             org_name: string;
             shared: boolean;
             state: components["schemas"]["GeraetZustand"];
+        };
+        /** @description Eine Gruppe mit der Zahl ihrer Geräte. */
+        HelferGruppe: {
+            /** Format: int64 */
+            device_count: number;
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         /** @description Zugeordnete Person (Kraft in `einsatz_personal`); setzt nur die Leitung. */
         HelferPerson: {

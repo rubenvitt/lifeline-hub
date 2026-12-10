@@ -20,6 +20,7 @@ pub mod bestaetigung;
 pub mod einladung;
 pub mod ende;
 pub mod geraet;
+pub mod gruppe;
 pub mod pager;
 pub mod position;
 pub mod push;

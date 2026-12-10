@@ -328,6 +328,19 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 .layer(DefaultBodyLimit::max(HELFER_SICHTUNG_BODY_MAX)),
         )
         .route(
+            "/api/helper-groups",
+            get(routes::helfer_geraet::gruppen_liste).post(routes::helfer_geraet::gruppe_anlegen),
+        )
+        .route(
+            "/api/helper-groups/{id}",
+            patch(routes::helfer_geraet::gruppe_umbenennen)
+                .delete(routes::helfer_geraet::gruppe_loeschen),
+        )
+        .route(
+            "/api/helper-devices/{id}/groups",
+            put(routes::helfer_geraet::geraet_gruppen_setzen),
+        )
+        .route(
             "/api/helper-devices/{id}",
             delete(routes::helfer_geraet::entfernen),
         )
