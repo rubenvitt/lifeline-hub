@@ -1,6 +1,8 @@
 package dev.rubeen.lifeline.helfer
 
 import dev.rubeen.lifeline.helfer.dienste.Ablagestand
+import dev.rubeen.lifeline.helfer.dienste.Alarmstand
+import dev.rubeen.lifeline.helfer.dienste.Alarmziel
 import dev.rubeen.lifeline.helfer.dienste.Dienste
 import dev.rubeen.lifeline.helfer.dienste.Dienstvorgabe
 import dev.rubeen.lifeline.helfer.dienste.Heimat
@@ -13,6 +15,7 @@ import dev.rubeen.lifeline.helferkern.Antwortsendung
 import dev.rubeen.lifeline.helferkern.Beitreten
 import dev.rubeen.lifeline.helferkern.Einloesung
 import dev.rubeen.lifeline.helferkern.Fundort
+import dev.rubeen.lifeline.helferkern.HelferAlarm
 import dev.rubeen.lifeline.helferkern.HelperTask
 import dev.rubeen.lifeline.helferkern.OrgEinladung
 import dev.rubeen.lifeline.helferkern.Profil
@@ -93,7 +96,50 @@ class Probedienste(
 
     override var alarmierung: Boolean = false
 
-    override val isOrtungErlaubt: Boolean = true
+    /** Mitteilungen der Alarme: gezeigt (Alarm und Stufe), Probealarme, entfernt. */
+    inner class Probealarmziel : Alarmziel {
+        val gezeigt = mutableListOf<Pair<Long, Int>>()
+        var proben = 0
+        val entfernt = mutableListOf<Long>()
+
+        override fun zeige(a: HelferAlarm, stufe: Int) {
+            gezeigt += a.id to stufe
+        }
+
+        override fun zeigeProbe() {
+            proben += 1
+        }
+
+        override fun entferne(alarmId: Long) {
+            entfernt += alarmId
+        }
+
+        override fun verbunden(an: Boolean) {
+            Alarmstand.verbunden.value = an
+        }
+
+        override fun entzogen() = Unit
+    }
+
+    override val alarmziel = Probealarmziel()
+
+    /** Wie oft das Modell den Dienst für die Alarmierung anstieß bzw. abschaltete. */
+    var alarmdienstGestartet = 0
+    var alarmdienstGestoppt = 0
+
+    override fun starteAlarmdienst(): Boolean {
+        alarmdienstGestartet += 1
+        return true
+    }
+
+    override fun stoppeAlarmdienst() {
+        alarmdienstGestoppt += 1
+    }
+
+    override var isAkkuOptimiert: Boolean = false
+    override var isVollbildErlaubt: Boolean = true
+
+    override var isOrtungErlaubt: Boolean = true
     override val isMitteilungErlaubt: Boolean = true
 
     override fun starteDienst(vorgabe: Dienstvorgabe): Boolean {

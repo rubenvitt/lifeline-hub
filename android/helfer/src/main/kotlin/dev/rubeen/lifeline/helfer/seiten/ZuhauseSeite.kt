@@ -111,6 +111,7 @@ fun ZuhauseSeite(modell: HelferModell, onScannen: () -> Unit, onBeitreten: () ->
                     )
                     Freischaltung.FREIGESCHALTET -> Unit
                 }
+                OffenerAlarmBand(modell)
                 if (modell.freischaltung == Freischaltung.FREIGESCHALTET) {
                     Einsatzliste(modell)
                 } else {
@@ -122,6 +123,8 @@ fun ZuhauseSeite(modell: HelferModell, onScannen: () -> Unit, onBeitreten: () ->
                         }
                     }
                 }
+                // Alarmierung (ADR-0176): nur am freigeschalteten eigenen Handy mit Profil.
+                if (modell.zeigtAlarmierung) Alarmkarte(modell)
                 // Sichtung am Handy (LLH-2446): Karte mit Zählern oder der Knopf „Patient sichten“.
                 Sichtungskarte(modell.sichtung, onSichten)
                 modell.meldung?.let { Hinweis(it) }

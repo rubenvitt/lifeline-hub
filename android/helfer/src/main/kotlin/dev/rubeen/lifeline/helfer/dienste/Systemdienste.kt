@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import dev.rubeen.lifeline.aktualisierung.Installation
 import dev.rubeen.lifeline.aktualisierung.Updater
 import dev.rubeen.lifeline.aktualisierung.UpdaterTraeger
@@ -98,6 +100,24 @@ interface Dienste {
 
     /** Schalter „Alarmierung empfangen“ (ADR-0176, [Heimatablage.alarmierung]), Vorgabe aus. */
     var alarmierung: Boolean
+
+    /** Mitteilungen der Alarme ([Alarmmitteilungen]); dieselben wie im Dienst. */
+    val alarmziel: Alarmziel
+
+    /** Startet die Alarmierung im Dienst oder lässt ihn Schalter und Heimat neu lesen. */
+    fun starteAlarmdienst(): Boolean
+
+    /** Schalter aus: der Dienst schließt den Gerätestrom (und endet ohne Kopplung). */
+    fun stoppeAlarmdienst()
+
+    /** Ob die Akku-Optimierung die App beenden darf (Hinweis auf der Karte „Alarmierung“). */
+    val isAkkuOptimiert: Boolean
+
+    /** Ob Mitteilungen als Vollbild erscheinen dürfen ([Mitteilungen.isVollbildErlaubt]). */
+    val isVollbildErlaubt: Boolean
+
+    /** Systemeinstellung der Akku-Optimierung (Liste der Apps, kein eigenes Recht nötig). */
+    fun oeffneAkkuEinstellungen() = Unit
 }
 
 /** Die Dienste des Systems; hält nur den Context der Anwendung. */
@@ -173,6 +193,26 @@ class Systemdienste(context: Context) : Dienste {
 
     override val updater: Updater?
         get() = (app as? UpdaterTraeger)?.updater?.takeIf { it.kanal != null }
+
+    override val alarmziel: Alarmziel = Systemalarmziel(app)
+
+    override fun starteAlarmdienst(): Boolean = OrtungsDienst.starteAlarm(app)
+
+    override fun stoppeAlarmdienst() = OrtungsDienst.stoppeAlarm(app)
+
+    override val isAkkuOptimiert: Boolean
+        get() = app.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(app.packageName) == false
+
+    override val isVollbildErlaubt: Boolean
+        get() = Mitteilungen.isVollbildErlaubt(app)
+
+    override fun oeffneAkkuEinstellungen() {
+        try {
+            app.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+            // Ohne diese Systemeinstellung bleibt der Hinweis stehen.
+        }
+    }
 
     override fun oeffneInstallationserlaubnis() {
         try {

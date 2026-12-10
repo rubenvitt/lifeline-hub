@@ -122,11 +122,11 @@
 
 **Interfaces (Produces, im Modell):** `alarmierungAn`, `setzeAlarmierung(an)`, `offeneAlarme`, `geoeffneterAlarm`, `antworte(wahl)`, `erneutAnmelden()`, `probealarm()`, `alarmMeldung`. Ablauf wie iOS: `response` → `Alarme.antwortfolge`; bei `FERTIG` `Alarme.anmelden`; bei `join` `beitreten` mit `alarmId`, `target = null`, `track` = Ortungsrecht schon erteilt (nie fragen); `Alarme.anmeldefolge`; danach `koppeln`. Karte nur bei freigeschaltetem Handy mit Profil; Wechsel auf geteiltes Gerät oder Profil gelöscht → Schalter aus.
 
-- [ ] **Step 1:** Modelltests: „Komme“ ohne Kopplung → `response` + `join` mit `alarm_id`; Wechsel bei Kopplung → kein zweites `join`; anderer Einsatz → nur Antwort, Hinweis; `enrollment_closed` → Hinweis; 503 → `erneut_anmelden`; 409 `alarm_ended` → beendet; Doppeltipp → ein Aufruf; `track` folgt dem Ortungsrecht; geteiltes Gerät → Schalter aus.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Modelltests: „Komme“ ohne Kopplung → `response` + `join` mit `alarm_id`; Wechsel bei Kopplung → kein zweites `join`; anderer Einsatz → nur Antwort, Hinweis; `enrollment_closed` → Hinweis; 503 → `erneut_anmelden`; 409 `alarm_ended` → beendet; Doppeltipp → ein Aufruf; `track` folgt dem Ortungsrecht; geteiltes Gerät → Schalter aus.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 7: Bilder, Regeln, Prüfung
 
