@@ -1,6 +1,6 @@
 # 8. Querschnittliche Konzepte
 
-Stand: 08.12.2026 (Einsatz-Gates prüfen Einzelrechte, eigene Einsatzrollen, LLH-2282; Traces per OpenTelemetry und JSON-Log, LLH-2522; Rechtestufe „Einsatzverwaltung“, LLH-2281; Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
+Stand: 10.12.2026 (Threema-Bestätigungen über den Callback, LLH-2159; Einsatz-Gates prüfen Einzelrechte, eigene Einsatzrollen, LLH-2282; Traces per OpenTelemetry und JSON-Log, LLH-2522; Rechtestufe „Einsatzverwaltung“, LLH-2281; Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
 
 Dieses Kapitel nennt jedes Konzept, das mehrere Bausteine trägt, sagt, wo es im Code sitzt, und
 zeigt auf die Stelle, an der seine Regeln stehen. Es wiederholt diese Regeln nicht: maßgeblich
@@ -625,6 +625,10 @@ LLH-2094; Threema-ID, LLH-2096), geht nur über die Tabelle `ausgang` und den La
   nur im E2E-Modus hinaus; der Hub verschlüsselt selbst und merkt den Schlüssel jeder
   Empfänger-ID beim ersten Versand (`org_threema_schluessel`), ein abweichender bricht ab. Ohne
   Transaktions-ID ist ein Threema-Abbruch nach dem Absenden `ungewiss` wie bei der E-Mail.
+  Empfangs- und Lesebestätigungen kommen über einen öffentlichen, per MAC signierten Callback
+  je Anbindung (LLH-2159,
+  [ADR-0176](entscheidungen/ADR-0176-threema-bestaetigungen-kommen-nur-ueber-den-signierten-callback-und-aendern-nur-versaende-an-den-absender.md));
+  ohne eingetragene URL bleibt ein Threema-Versand `uebergeben`.
 - **Ein Kanal, eine Art:** Fax ist die Adapter-Art `sipgate_fax` mit Token als Geheimnis; das Fax
   ist ein PDF, das nur hier am Server entsteht
   ([ADR-0110](entscheidungen/ADR-0110-ein-pdf-entsteht-am-server-nur-fuer-den-ausgang.md)) und

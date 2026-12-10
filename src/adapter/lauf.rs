@@ -394,6 +394,41 @@ pub async fn zugang_fuer_versand(
     })
 }
 
+/// Org und Zugang der Threema-Anbindung `adapter_id` für den Callback des Gateways (LLH-2159):
+/// die eine Ausnahme von „Geheimnis nur im Lauf“ (`src/AGENTS.md`, „Ausgang an Menschen“).
+/// `None`, wenn es die Anbindung nicht gibt, sie keine Threema-Anbindung ist, an einem Hub hängt
+/// oder Einstellungen bzw. Geheimnisse nicht taugen. Angehalten zählt nicht: Bestätigungen für
+/// schon gesendete Nachrichten kommen trotzdem an. Kein Netz.
+pub async fn zugang_fuer_callback(
+    pool: &SqlitePool,
+    rahmen: &Rahmen,
+    adapter_id: &str,
+) -> Result<Option<(i64, Versandzugang)>, AppError> {
+    let Some(a) = repo::load_by_id(pool, adapter_id).await? else {
+        return Ok(None);
+    };
+    if KanalArt::Threema.adapter_art() != Some(a.art.as_str())
+        || is_org_am_hub(pool, a.org_id).await?
+    {
+        return Ok(None);
+    }
+    let Some(art) = rahmen.arten.find(&a.art).cloned() else {
+        return Ok(None);
+    };
+    Ok(match prepare(pool, rahmen, &*art, &a).await? {
+        Ok(v) => Some((
+            a.org_id,
+            Versandzugang {
+                einstellungen: v.einstellungen,
+                geheimnisse: v.geheimnisse,
+                lan_erlaubt: a.lan_erlaubt,
+                adapter_id: a.id,
+            },
+        )),
+        Err(_) => None,
+    })
+}
+
 /// Ergebnis eines Abrufs ohne Übernahme (Probelauf) oder vor ihr.
 async fn fetch(
     pool: &SqlitePool,

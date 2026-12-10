@@ -10,6 +10,7 @@
 //! Abgeglichen am Quelltext des Pakets `threema-gateway` 0.17 (die Doku-Seite war aus der
 //! Sitzung nicht erreichbar); eine Handprobe mit echter Gateway-ID steht aus.
 
+pub mod callback;
 pub mod krypto;
 
 use std::sync::OnceLock;
@@ -261,7 +262,7 @@ pub async fn upload_blob(
 }
 
 /// Sendet eine verschlüsselte Nachricht an `an` und liefert die Nachrichten-ID.
-/// Empfangsbestätigungen sind abbestellt: der Hub empfängt keine (LLH-2159).
+/// Bestätigungen bestellt sie nicht ab: sie kommen über den Callback (LLH-2159).
 pub async fn send_e2e(
     z: &Ziel,
     zugang: &ThreemaZugang<'_>,
@@ -277,7 +278,6 @@ pub async fn send_e2e(
         ("secret", zugang.secret.expose_secret()),
         ("nonce", nonce.as_str()),
         ("box", box_.as_str()),
-        ("noDeliveryReceipts", "1"),
     ];
     let anfrage = z
         .senden
@@ -292,7 +292,8 @@ pub async fn send_e2e(
         // Angenommen ist sie, aber unter welcher ID, bleibt offen.
         return Err(ThreemaFehler::Ungewiss);
     }
-    Ok(id)
+    // Klein, wie die Zustellbestätigung sie nennt (`callback::parse_bestaetigung`).
+    Ok(id.to_ascii_lowercase())
 }
 
 /// Prüft Zugang und Schlüssel: das Guthaben lesen, dann muss der öffentliche Schlüssel, den
@@ -456,7 +457,7 @@ mod tests {
                 let g = g.clone();
                 async move {
                     *g.lock().unwrap() = Some(f.to_vec());
-                    "0a1b2c3d4e5f6071"
+                    "0A1B2C3D4E5F6071\n"
                 }
             }),
         );
@@ -475,7 +476,8 @@ mod tests {
         assert_eq!(f["secret"], SECRET);
         assert_eq!(f["nonce"], "01".repeat(24));
         assert_eq!(f["box"], "02".repeat(40));
-        assert_eq!(f["noDeliveryReceipts"], "1");
+        // Bestätigungen kommen über den Callback (LLH-2159): nicht abbestellen.
+        assert!(!f.contains_key("noDeliveryReceipts"));
     }
 
     #[tokio::test]

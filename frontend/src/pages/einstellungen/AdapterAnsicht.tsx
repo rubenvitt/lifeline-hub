@@ -4,6 +4,7 @@ import { ZahlFeld } from '../../components/ZahlFeld';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import AdminPage from '../../components/AdminPage';
+import KopierbarerText from '../../components/KopierbarerText';
 import Geheimfeld from '../../components/Geheimfeld';
 import {
   BearbeitbaresPaneel,
@@ -433,6 +434,7 @@ export default function AdapterAnsicht() {
         {adapter.art === THREEMA && (
           <ThreemaGuthaben guthaben={pruefErgebnis?.anzahl ?? adapter.letzte_anzahl} />
         )}
+        {adapter.art === THREEMA && <ThreemaCallback adapterId={adapter.id} />}
         <Paneel
           titel="Zustand"
           fuss={
@@ -767,6 +769,31 @@ function LetzteUebergabe({
         'noch keine'
       )}
     </Datenfeld>
+  );
+}
+
+/**
+ * Die Callback-URL eines Threema-Gateways (LLH-2159): Threema schickt Empfangs- und
+ * Lesebestätigungen nur dorthin. Die Adresse ist die, unter der dieser Hub gerade geöffnet ist;
+ * ob sie von außen erreichbar ist, kann der Hub nicht prüfen.
+ */
+function ThreemaCallback({ adapterId }: { adapterId: string }) {
+  const url = `${window.location.origin}/api/integrations/${adapterId}/threema-callback`;
+  return (
+    <Paneel titel="Callback-URL" koerperPolster>
+      <span data-lfh="adapter-threema-callback">
+        <Stapel abstand="xxs">
+          <KopierbarerText text={url} bezeichnung="Callback-URL">
+            <span style={monoStil('mono')}>{url}</span>
+          </KopierbarerText>
+          <Textstufe stufe="textKlein" ton="gedaempft">
+            Im Adminbereich von Threema bei dieser Gateway-ID als Callback eintragen und eingehende
+            Nachrichten einschalten. Threema erreicht den Hub nur über HTTPS mit einem öffentlichen
+            Zertifikat; ohne das bleiben Versände bei „übergeben“.
+          </Textstufe>
+        </Stapel>
+      </span>
+    </Paneel>
   );
 }
 

@@ -118,6 +118,7 @@ pub mod stammdaten_schnappschuss;
 pub mod stichwort;
 pub mod support;
 pub mod system;
+pub mod threema_callback;
 pub mod tier_anhang;
 pub mod uhs_anhang;
 pub mod uhs_plan;

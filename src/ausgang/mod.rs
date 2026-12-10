@@ -42,9 +42,13 @@ pub struct Versand {
     pub created_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub handed_over_at: Option<String>,
-    /// Wann der Fax-Anbieter die Zustellung bestätigt hat (nur Fax, LLH-2095).
+    /// Wann der Fax-Anbieter (LLH-2095) bzw. das Telefon über den Threema-Callback (LLH-2159)
+    /// die Zustellung bestätigt hat.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delivered_at: Option<String>,
+    /// Wann der Empfänger gelesen hat (nur Threema mit Lesebestätigung, LLH-2159).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub read_at: Option<String>,
     /// Die Mail ging ohne PDF hinaus, weil das PDF zu groß oder nicht erzeugbar war.
     pub without_pdf: bool,
     /// Teilzustellung (Matrix, LLH-2146): der Text ging hinaus, so viele Anlagen nicht; nur bei

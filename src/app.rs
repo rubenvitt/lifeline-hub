@@ -241,6 +241,13 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::client_fehler::melde).layer(DefaultBodyLimit::max(CLIENT_FEHLER_BODY_MAX)),
         )
         .route(
+            // Callback des Threema Gateways (LLH-2159): ohne Sitzung, geglaubt erst nach der MAC.
+            "/api/integrations/{adapter_id}/threema-callback",
+            post(routes::threema_callback::receive).layer(DefaultBodyLimit::max(
+                routes::threema_callback::THREEMA_CALLBACK_BODY_MAX,
+            )),
+        )
+        .route(
             "/api/auth/login",
             post(routes::auth::login).layer(DefaultBodyLimit::max(AUTH_START_BODY_MAX)),
         )

@@ -21,7 +21,7 @@ const ZEILE: &str = "id, org_id, einsatz_id, client_id, quelle_art, quelle_id, k
 const ANZEIGE: &str = "a.id, a.quelle_art, a.quelle_id, a.kanal, a.externe_stelle_id, \
      a.stelle_bezeichnung, a.adresse, a.betreff, a.zustand, a.fehler_art, a.fehler_status, \
      a.versuche, a.erstellt_von_id, b.anzeigename AS erstellt_von_name, a.erstellt_at, \
-     a.uebergeben_at, a.zugestellt_at, a.ohne_pdf, a.anlagen_offen";
+     a.uebergeben_at, a.zugestellt_at, a.gelesen_at, a.ohne_pdf, a.anlagen_offen";
 
 #[derive(sqlx::FromRow)]
 struct AnzeigeZeile {
@@ -43,6 +43,7 @@ struct AnzeigeZeile {
     erstellt_at: String,
     uebergeben_at: Option<String>,
     zugestellt_at: Option<String>,
+    gelesen_at: Option<String>,
     ohne_pdf: bool,
     anlagen_offen: Option<i64>,
 }
@@ -67,6 +68,7 @@ impl From<AnzeigeZeile> for Versand {
             created_at: z.erstellt_at,
             handed_over_at: z.uebergeben_at,
             delivered_at: z.zugestellt_at,
+            read_at: z.gelesen_at,
             without_pdf: z.ohne_pdf,
             attachments_missing: z.anlagen_offen,
         }
@@ -570,6 +572,65 @@ pub async fn save_threema_schluessel_tx(
     .execute(&mut *conn)
     .await?;
     Ok(())
+}
+
+/// Schreibt eine Zustellbestätigung des Threema-Callbacks fort (LLH-2159, Design-Doc
+/// `docs/superpowers/specs/2026-12-10-mitzg8hv-threema-empfangsbestaetigung-design.md`,
+/// Abschnitt 2). Getroffen ist ein Threema-Versand der Org an genau `absender`, von dem ein Teil
+/// eine der Nachrichten-IDs trägt. `uebergeben` wird `zugestellt`; `gelesen` setzt dazu einmal
+/// `gelesen_at`. Andere Zustände bleiben, nichts geht zurück. Liefert die Einsätze der
+/// getroffenen Versände (auch ohne Änderung, für die idempotente Antwort); leer heißt: keine ID
+/// passt.
+pub async fn save_bestaetigung_tx(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    absender: &str,
+    ids: &[String],
+    gelesen: bool,
+    at: DateTime<Utc>,
+) -> Result<Vec<i64>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let platzhalter = vec!["?"; ids.len()].join(", ");
+    let sql = format!(
+        "SELECT DISTINCT a.id, a.einsatz_id FROM ausgang a \
+         JOIN ausgang_teil t ON t.versand_id = a.id \
+         WHERE a.org_id = ? AND a.kanal = 'threema' AND a.adresse = ? \
+           AND lower(t.event_id) IN ({platzhalter})"
+    );
+    let mut q = sqlx::query_as::<_, (String, i64)>(sqlx::AssertSqlSafe(sql))
+        .bind(org_id)
+        .bind(absender);
+    for id in ids {
+        q = q.bind(id.to_ascii_lowercase());
+    }
+    let treffer = q.fetch_all(&mut *conn).await?;
+    let at = zeit(at);
+    for (id, _) in &treffer {
+        sqlx::query(
+            "UPDATE ausgang SET zustand = 'zugestellt', zugestellt_at = ? \
+             WHERE id = ? AND zustand = 'uebergeben'",
+        )
+        .bind(&at)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+        if gelesen {
+            sqlx::query(
+                "UPDATE ausgang SET gelesen_at = ? \
+                 WHERE id = ? AND zustand = 'zugestellt' AND gelesen_at IS NULL",
+            )
+            .bind(&at)
+            .bind(id)
+            .execute(&mut *conn)
+            .await?;
+        }
+    }
+    let mut einsaetze: Vec<i64> = treffer.into_iter().map(|(_, e)| e).collect();
+    einsaetze.sort_unstable();
+    einsaetze.dedup();
+    Ok(einsaetze)
 }
 
 /// Merkt den ETB-Eintrag eines Versands (der letzte gewinnt).

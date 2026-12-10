@@ -603,4 +603,148 @@ async fn letzte_uebergabe_nimmt_den_juengsten_abgeschlossenen_versuch() {
         letzte(w.org_id, KanalArt::Email).await.unwrap().zustand,
         VersandZustand::Uebergeben
     );
+/// Ein Threema-Versand an `ECHOECHO` im Zustand `zustand`, dessen Teil 0 die Nachrichten-ID
+/// `event_id` trägt (LLH-2159).
+async fn threema_versand(w: &Welt, client_id: &str, zustand: &str, event_id: &str) -> String {
+    let v = w.anlegen(client_id).await;
+    sqlx::query(
+        "UPDATE ausgang SET kanal = 'threema', adresse = 'ECHOECHO', zustand = ? WHERE id = ?",
+    )
+    .bind(zustand)
+    .bind(&v.id)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO ausgang_teil (versand_id, teil, event_id, gesendet_at) \
+         VALUES (?, 0, ?, '2026-12-10T10:00:00Z')",
+    )
+    .bind(&v.id)
+    .bind(event_id)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    v.id
+}
+
+async fn bestaetige(
+    w: &Welt,
+    org_id: i64,
+    absender: &str,
+    id: &str,
+    gelesen: bool,
+    at: chrono::DateTime<Utc>,
+) -> Vec<i64> {
+    let mut conn = w.pool.acquire().await.unwrap();
+    repo::save_bestaetigung_tx(&mut conn, org_id, absender, &[id.to_string()], gelesen, at)
+        .await
+        .unwrap()
+}
+
+async fn versand(w: &Welt, id: &str) -> super::Versand {
+    repo::list_fuer_einsatz(&w.pool, w.einsatz_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|v| v.id == id)
+        .unwrap()
+}
+
+const ID: &str = "0a1b2c3d4e5f6071";
+
+#[tokio::test]
+async fn bestaetigung_setzt_uebergeben_auf_zugestellt() {
+    let w = welt().await;
+    let id = threema_versand(&w, "c1", "uebergeben", ID).await;
+    assert_eq!(
+        bestaetige(&w, w.org_id, "ECHOECHO", ID, false, t0()).await,
+        vec![w.einsatz_id]
+    );
+    let v = versand(&w, &id).await;
+    assert_eq!(v.state, VersandZustand::Zugestellt);
+    assert!(v.delivered_at.is_some());
+    assert_eq!(v.read_at, None);
+}
+
+#[tokio::test]
+async fn gelesen_setzt_gelesen_at_und_zugestellt() {
+    let w = welt().await;
+    let id = threema_versand(&w, "c1", "uebergeben", ID).await;
+    bestaetige(&w, w.org_id, "ECHOECHO", ID, true, t0()).await;
+    let v = versand(&w, &id).await;
+    assert_eq!(v.state, VersandZustand::Zugestellt);
+    assert!(v.read_at.is_some());
+}
+
+#[tokio::test]
+async fn empfangen_nach_gelesen_aendert_nichts() {
+    let w = welt().await;
+    let id = threema_versand(&w, "c1", "uebergeben", ID).await;
+    bestaetige(&w, w.org_id, "ECHOECHO", ID, true, t0()).await;
+    let vorher = versand(&w, &id).await;
+    let spaeter = t0() + Duration::minutes(5);
+    assert_eq!(
+        bestaetige(&w, w.org_id, "ECHOECHO", ID, false, spaeter)
+            .await
+            .len(),
+        1
+    );
+    assert_eq!(
+        bestaetige(&w, w.org_id, "ECHOECHO", ID, true, spaeter)
+            .await
+            .len(),
+        1
+    );
+    let nachher = versand(&w, &id).await;
+    assert_eq!(nachher.delivered_at, vorher.delivered_at);
+    assert_eq!(nachher.read_at, vorher.read_at);
+}
+
+#[tokio::test]
+async fn fremder_absender_und_fremde_org_treffen_nichts() {
+    let w = welt().await;
+    let id = threema_versand(&w, "c1", "uebergeben", ID).await;
+    assert!(bestaetige(&w, w.org_id, "ANDERE01", ID, false, t0())
+        .await
+        .is_empty());
+    let andere = zweite_org(&w.pool).await;
+    assert!(bestaetige(&w, andere, "ECHOECHO", ID, false, t0())
+        .await
+        .is_empty());
+    assert!(
+        bestaetige(&w, w.org_id, "ECHOECHO", "ffffffffffffffff", false, t0())
+            .await
+            .is_empty()
+    );
+    assert_eq!(versand(&w, &id).await.state, VersandZustand::Uebergeben);
+}
+
+#[tokio::test]
+async fn wartet_und_fehlgeschlagen_bleiben() {
+    let w = welt().await;
+    let a = threema_versand(&w, "c1", "wartet", ID).await;
+    let b = threema_versand(&w, "c2", "fehlgeschlagen", "1111111111111111").await;
+    assert_eq!(
+        bestaetige(&w, w.org_id, "ECHOECHO", ID, true, t0())
+            .await
+            .len(),
+        1
+    );
+    bestaetige(&w, w.org_id, "ECHOECHO", "1111111111111111", true, t0()).await;
+    for (id, z) in [
+        (a, VersandZustand::Wartet),
+        (b, VersandZustand::Fehlgeschlagen),
+    ] {
+        let v = versand(&w, &id).await;
+        assert_eq!(v.state, z);
+        assert_eq!(v.read_at, None);
+    }
+}
+
+#[tokio::test]
+async fn grossgeschriebene_event_id_wird_gefunden() {
+    let w = welt().await;
+    let id = threema_versand(&w, "c1", "uebergeben", "0A1B2C3D4E5F6071").await;
+    bestaetige(&w, w.org_id, "ECHOECHO", ID, false, t0()).await;
+    assert_eq!(versand(&w, &id).await.state, VersandZustand::Zugestellt);
 }
