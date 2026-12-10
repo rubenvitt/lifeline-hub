@@ -208,10 +208,10 @@ export default function Bilanz<K extends string>({
               key={t.schluessel}
               style={{ display: 'inline-flex', alignItems: 'center', gap: token.marginXXS }}
             >
-              <span
-                aria-hidden="true"
-                style={{ width: 10, height: 10, borderRadius: 2, background: farbe(t.schluessel) }}
-              />
+              {/* SVG statt Hintergrund: die Druckwurzel setzt jeden Grund durchsichtig. */}
+              <svg aria-hidden="true" width={10} height={10} data-lfh="bilanz-marke">
+                <rect width={10} height={10} rx={2} fill={farbe(t.schluessel)} />
+              </svg>
               {t.wort} <span style={monoStil('monoFein')}>{t.wert}</span>
             </span>
           ))}
