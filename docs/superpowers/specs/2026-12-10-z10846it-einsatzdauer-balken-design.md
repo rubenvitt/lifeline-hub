@@ -83,7 +83,7 @@ mehrere Bildschirme lang, und die Frage betrifft die oberen Zeilen.
 - `kraefte/zeitachse.ts`: `dienststrecke()` herausziehen, `stufeEin` darauf.
 - `abloesung/dienstzeitKern.ts` (rein, Vitest): Zeilen aus Perioden, Namen und Grenzwerten
   (Strecke, Einstufung, Rest bzw. Überschreitung), Sortierung, Kürzung, Aussage, Ablesung.
-- `abloesung/Dienstzeitbild.tsx`: Paneel mit Umschalter, darin `Diagramm` mit
+- `abloesung/DienstzeitPaneel.tsx`: Paneel mit Umschalter, darin `Diagramm` mit
   `richtung="senkrecht"`, `zeileAn`, `Ablesungsband`, `Grundlinie`; die senkrechte Grenzlinie
   lokal (der Baukasten hat nur die waagerechte `Bezugslinie`; sie wandert in den Baukasten, sobald
   ein zweites Diagramm sie braucht). Layout der Spalten wie `Wasserfall` (Name | Bild | Dauer).

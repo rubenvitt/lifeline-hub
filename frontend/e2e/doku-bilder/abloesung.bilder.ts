@@ -19,6 +19,8 @@ import {
  *   schichten.png        frontend/src/pages/AbloesungPage.tsx, frontend/src/abloesung/AbloesungKarte.tsx,
  *                        frontend/src/abloesung/abloeserStand.ts (Stand des Ablösers, LLH-1131),
  *                        frontend/src/abloesung/planungWarnung.ts (Warnung an der Karte)
+ *   dienstzeit.png       frontend/src/abloesung/DienstzeitPaneel.tsx, frontend/src/abloesung/dienstzeitKern.ts
+ *                        (Paneel „Dienstzeit“ unter „Laufend“, LLH-2362)
  *   ohne-schicht.png     frontend/src/pages/AbloesungPage.tsx (Ansicht „Ohne Schicht“),
  *                        frontend/src/abloesung/OhneSchichtKarte.tsx, frontend/src/abloesung/ohneSchicht.ts
  *   schicht-beginnen.png frontend/src/abloesung/AbloesungDialoge.tsx (`SchichtBeginnenDialog`)
@@ -179,6 +181,21 @@ test.describe(KAPITEL, () => {
         });
       }
 
+      // Dienstzeit (LLH-2362): eine Einheit über dem Höchstdienst (12 h), eine darunter. Nur
+      // Alarmierungen: ein Eintreffen begänne bei Einheiten ohne Schicht eine.
+      for (const [name, minuten] of [
+        ['Sanitätszug Musterstadt', 13 * 60 + 10],
+        ['Erkundungstrupp Mühlbach', 7 * 60],
+      ] as const) {
+        const id = einheit(name);
+        if (ohneZeitachse(id)) {
+          await fuelle(api, 'post', `${basis}/units/${id}/timeline`, {
+            art: 'alarmierung',
+            zeitpunkt_at: draht(vor(jetzt, minuten)),
+          });
+        }
+      }
+
       const personal = await liste<{ name: string }>(api, `${basis}/personnel`);
       for (const name of ['Lena Brandt', 'Tom Weber']) {
         if (personal.some((p) => p.name === name)) continue;
@@ -219,6 +236,19 @@ test.describe(KAPITEL, () => {
     ).toHaveText(new RegExp(String.raw`^Sanitätsgruppe UHS steht selbst im Einsatz seit ${ZEIT}$`));
     await expect(karte('Erkundungstrupp Mühlbach')).toContainText('Schichtlänge 8 h (eigen)');
     await fotografiere(schichten, KAPITEL, 'schichten');
+  });
+
+  test('Dienstzeit gegen den Höchstdienst', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/abloesung?ansicht=laufend`);
+    const paneel = page.getByRole('region', { name: 'Dienstzeit' });
+    await expect(paneel.locator('[data-lfh="dienstzeit-wort"]').first()).toHaveText('zu lang');
+    await expect(paneel.locator('[data-lfh="dienstzeit-name"]').first()).toHaveText(
+      'Sanitätszug Musterstadt',
+    );
+    await fotografiere(paneel, KAPITEL, 'dienstzeit');
   });
 
   test('Einheiten ohne Schicht', async ({ page }) => {

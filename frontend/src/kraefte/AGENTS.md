@@ -84,7 +84,10 @@ werden die Werte über `…/{einheiten,personal}/zeitachse/grenzwerte` (Key
 Einheit rechnet nur `buildEinstufungen`; Alarmzeile (`lage/useAlarmZeile.ts`, LLH-2277) und
 Kräfteübersicht lesen beide daraus, damit Zahl und Sicht nicht auseinanderlaufen (LLH-2501,
 ADR-0161). Angezeigt über `DauerMitEinstufung` in der Kräfteübersicht „Im Einsatz“ und Personal
-„Einsatzdauer“, Rolle `achtung` mit Wort, und in der Kräfteübersicht als Hinweis der Einheit
+„Einsatzdauer“, Rolle `achtung` mit Wort, im Paneel „Dienstzeit“ der Ablösung (LLH-2362,
+`abloesung/DienstzeitPaneel.tsx`: Balken je Einheit bzw. Person im Dienst gegen den Höchstdienst;
+Länge und Wort nur aus `dienststrecke`, der Streckenrechnung, auf der `stufeEin` steht, damit
+Balken, Grenze und Wort nie auseinanderlaufen), und in der Kräfteübersicht als Hinweis der Einheit
 (`kraefte/meldebild/hinweise.ts`: Sicht „Aufmerksamkeit“, Paneel, Lage-Spalte, Karte der Tafel, Arbeitsplatz der Einheit) mit
 dem Ausweg „Ablösung planen“ zur Schicht der Einheit (`kraefte/meldebild/abloesungAusweg.ts`);
 ohne lesbare Perioden oder Grenzwerte ist die Sicht gesperrt mit Grund. In `toenungsGruende`
