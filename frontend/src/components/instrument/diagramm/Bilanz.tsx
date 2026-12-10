@@ -40,6 +40,8 @@ export interface BilanzProps<K extends string> {
 const KOPF = 18;
 /** Abstand zwischen den Säulen; darin laufen die Verbindungslinien. */
 const LUECKE = 12;
+/** Breiteste Säule (Entwurf: höchstens 56 px); schmaler steht sie mittig in ihrem Feld. */
+const SAEULE_MAX = 56;
 
 export default function Bilanz<K extends string>({
   titel,
@@ -65,6 +67,7 @@ export default function Bilanz<K extends string>({
       { ...skala, y },
       {
         luecke: LUECKE,
+        hoechstBreite: SAEULE_MAX,
         sockel: b.sockel,
       },
     );

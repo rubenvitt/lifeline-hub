@@ -84,6 +84,22 @@ describe('saeulenGeometrie', () => {
     expect(leer.oben).toBe(22);
   });
 
+  it('mit Höchstbreite steht die Säule schmal in der Mitte ihres Felds', () => {
+    const [a, b] = saeulenGeometrie<K>(
+      [
+        { a: 1, b: 0 },
+        { a: 1, b: 0 },
+      ],
+      FOLGE,
+      210,
+      88,
+      wertskala([4], 88, { abNull: true }),
+      { luecke: 10, hoechstBreite: 40 },
+    );
+    // Felder je 100 breit: Säule 40, um 30 eingerückt.
+    expect([a.x, a.breite, b.x, b.breite]).toEqual([30, 40, 140, 40]);
+  });
+
   it('eine leere Säule hat keine Teile und steht auf der Grundlinie', () => {
     const [s] = saeulenGeometrie<K>(
       [{ a: 0, b: 0 }],

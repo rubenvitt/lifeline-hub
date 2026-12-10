@@ -78,11 +78,55 @@ test.describe(KAPITEL, () => {
   test('Paneel „Bilanz“ mit Betroffenen und Kräften', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    await uhrAnhalten(page);
+    const jetzt = await uhrAnhalten(page);
+    const basis = `/api/incidents/${demo.id}`;
+    const liste = async <T>(pfad: string) => (await (await page.request.get(pfad)).json()) as T[];
+    // Abgänge, an denen die Brücke etwas zeigt: Verbleib für fünf Personen in Versorgung.
+    const offen = (
+      await liste<{ id: number; status: string; versorgung: string }>(`${basis}/persons`)
+    ).filter((p) => p.status !== 'vermisst' && p.versorgung === 'offen');
+    const verbleibe = [
+      { art: 'entlassung' },
+      { art: 'entlassung' },
+      { art: 'entlassung' },
+      {
+        art: 'transport',
+        transportmittel: 'RTW',
+        ziel: 'Klinikum Musterstadt',
+        status: 'abtransportiert',
+      },
+      {
+        art: 'transport',
+        transportmittel: 'KTW',
+        ziel: 'Klinikum Musterstadt',
+        status: 'abtransportiert',
+      },
+    ];
+    for (const [i, v] of verbleibe.entries())
+      await fuelle(page, 'post', `${basis}/persons/${offen[i].id}/whereabouts`, v);
+    // Zeitachse an drei Einheiten: zwei vor Ort, eine erst alarmiert (eine Ablösung entsteht nur
+    // aus dem Modul Ablösung).
+    const vor = (min: number) =>
+      new Date(jetzt.getTime() - min * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+    const einheiten = await liste<{ id: number }>(`${basis}/units`);
+    const zeitachse = (eid: number, art: string, min: number) =>
+      fuelle(page, 'post', `${basis}/units/${eid}/timeline`, { art, zeitpunkt_at: vor(min) });
+    await zeitachse(einheiten[0].id, 'alarmierung', 180);
+    await zeitachse(einheiten[0].id, 'eintreffen', 160);
+    await zeitachse(einheiten[1].id, 'alarmierung', 240);
+    await zeitachse(einheiten[1].id, 'eintreffen', 220);
+    await zeitachse(einheiten[2].id, 'alarmierung', 10);
+    // Eine Kraft aus dem Einsatz entlassen.
+    const personal = await liste<{ id: number }>(`${basis}/personnel`);
+    await fuelle(page, 'post', `${basis}/personnel/${personal[personal.length - 1].id}/stand-down`);
+
     await page.goto(`/einsaetze/${demo.id}/lage-dashboard`);
     const bilanz = page.getByRole('region', { name: 'Bilanz' });
-    await expect(bilanz.getByRole('img', { name: /^Betroffene: erfasst/ })).toBeVisible();
-    await expect(bilanz.getByRole('img', { name: /^Kräfte: geführt/ })).toBeVisible();
+    await expect(bilanz.getByRole('img', { name: /entlassen 3, übergeben 2/ })).toBeVisible();
+    await expect(
+      bilanz.getByRole('img', { name: /^Kräfte: geführt \d+, entlassen 1/ }),
+    ).toBeVisible();
+    await expect(bilanz.locator('[data-lfh="bilanz-teile"]').last()).toContainText('abgelöst');
     await fotografiere(bilanz, KAPITEL, 'bilanz');
   });
 

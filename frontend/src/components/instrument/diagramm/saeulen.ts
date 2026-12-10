@@ -47,16 +47,21 @@ export function saeulenGeometrie<K extends string>(
     luecke = 2,
     fuge = 2,
     sockel,
+    hoechstBreite,
   }: {
     luecke?: number;
     fuge?: number;
-    /** Wert, auf dem die Säule je Band steht. */ sockel?: readonly number[];
+    /** Wert, auf dem die Säule je Band steht. */
+    sockel?: readonly number[];
+    /** Breiteste Säule in px; schmaler als ihr Feld steht sie in dessen Mitte. */
+    hoechstBreite?: number;
   } = {},
 ): Saeule<K>[] {
   const n = baender.length;
   const b = n > 0 ? Math.max(0, (breite - luecke * (n - 1)) / n) : 0;
   return baender.map((werte, i) => {
-    const x = i * (b + luecke);
+    const breit = hoechstBreite != null ? Math.min(b, hoechstBreite) : b;
+    const x = i * (b + luecke) + (b - breit) / 2;
     const sichtbar = folge.filter((k) => werte[k] > 0);
     const boden = sockel?.[i] ? skala.y(sockel[i]) : hoehe;
     let unterkante = boden;
@@ -65,8 +70,8 @@ export function saeulenGeometrie<K extends string>(
       const y = unterkante - h;
       unterkante = y - fuge;
       const r = j === sichtbar.length - 1 ? RADIUS : 0;
-      return { schluessel, y, hoehe: h, d: obenRundRechteck(x, y, b, h, r) };
+      return { schluessel, y, hoehe: h, d: obenRundRechteck(x, y, breit, h, r) };
     });
-    return { x, breite: b, oben: teile.length ? teile[teile.length - 1].y : boden, teile };
+    return { x, breite: breit, oben: teile.length ? teile[teile.length - 1].y : boden, teile };
   });
 }
