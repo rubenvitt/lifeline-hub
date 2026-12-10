@@ -859,7 +859,7 @@ gezogen; Blöcke entstehen dort über „Block anlegen“.
 Ist die laufende Dienststrecke einer Einheit länger als der Höchstdienst des Einsatzes (ohne
 eigenen Wert 12 h), bekommen alle, die das Modul Ablösung sehen, den Hinweis „Dienst zu lang“ mit
 der Einheit. „Öffnen“ führt zur laufenden Schicht der Einheit oder des Verbands, der sie trägt;
-läuft keine, in den Seitenblick der Einheit auf der Seite „Kräfte“. Ist die Einheit inzwischen
+läuft keine, in den Arbeitsplatz der Einheit. Ist die Einheit inzwischen
 aufgelöst, öffnet er ihre lesende Ansicht (Kapitel [Einheiten](einheiten.md)). Gezählt wird wie bei „zu
 lang“ auf der Seite „Kräfte“:
 Eine Lücke, die kürzer als die Mindestruhe ist, unterbricht die Strecke nicht (Kapitel

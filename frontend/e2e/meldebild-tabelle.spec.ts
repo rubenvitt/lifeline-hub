@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
   SUBPIXEL,
   anmelden,
+  arbeitsplatzMittel,
   einsatzAnlegen,
-  kartenMenue,
+  oeffneArbeitsplatz,
   seedeKraefte,
   seedKraeftebaum,
   tafelKarte,
@@ -17,7 +18,7 @@ import { wechsleZuRolle } from './rollen-kern';
  *
  * Seit LLH-2540 ist die Seite „Kräfte“ eine Tafel: eine Spalte je Einsatzabschnitt, eine Karte je
  * Einheit, Untereinheiten in der Karte ihrer Einheit, darüber die Fragezeile. Ein Klick auf den
- * Namen öffnet den Seitenblick. Der Kräftebaum bleibt als Meldeblatt nur auf Papier. Spalten,
+ * Namen öffnet den Arbeitsplatz der Einheit (LLH-2542). Der Kräftebaum bleibt als Meldeblatt nur auf Papier. Spalten,
  * Querrollen und „kein Sprung“ der Fragen weist `kraefte-abschnitte.spec.ts` nach.
  *
  * NACHWEIS 2 und 2b (Druckpfad durch den Bildlaufcontainer, Kopf und Körper in EINER Tabelle)
@@ -31,18 +32,14 @@ import { wechsleZuRolle } from './rollen-kern';
 /** Handschirm aus A1, Gate 1. Per `setViewportSize`: ein Device-Descriptor zöge webkit nach. */
 const HANDSCHIRM = { width: 390, height: 844 };
 
-/** Der offene Seitenblick (Drawer). */
-const seitenblick = (page: Page) =>
-  page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
-
 /** Inhalt breiter als die Fläche, in Pixeln. */
 const ueberlauf = (el: Locator) => el.evaluate((e) => e.scrollWidth - e.clientWidth);
 
 /**
- * NACHWEIS 1 — am Handschirm öffnet eine Person unter „Nicht eingeteilt“ über „Ansehen“ den Seitenblick über die
- * ganze Breite und zeigt die Kräfte ohne Einheit; die Seite selbst scrollt nicht quer.
+ * NACHWEIS 1 — am Handschirm stehen die Kräfte ohne Einheit auf der Tafel, die Seite selbst scrollt
+ * nicht quer; „Ansehen“ an einer Person öffnet ihre Ansicht (LLH-2559, vorher der Seitenblick).
  */
-test('Kräfte bei 390 px: „Nicht eingeteilt“ öffnet den Seitenblick über die ganze Breite', async ({
+test('Kräfte bei 390 px: „Nicht eingeteilt“ ohne Querlauf, „Ansehen“ öffnet die Person', async ({
   page,
 }) => {
   await anmelden(page);
@@ -64,15 +61,7 @@ test('Kräfte bei 390 px: „Nicht eingeteilt“ öffnet den Seitenblick über d
 
   // Der Name ist ein Menü (LLH-2541); `click()` prüft das Trefferziel.
   await waehleImMenue(page, frei.first().getByRole('button').first(), 'Ansehen');
-  const blick = seitenblick(page);
-  await expect(blick).toBeVisible();
-  await expect(blick.locator('[data-lfh="seitenblick-mittel"]')).toHaveCount(8);
-  const breite = await page
-    .locator('.ant-drawer-open .ant-drawer-content-wrapper')
-    .evaluate((el) => el.getBoundingClientRect().width);
-  expect(Math.abs(breite - HANDSCHIRM.width), `Seitenblick ${breite}px breit`).toBeLessThanOrEqual(
-    1,
-  );
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/personal/\\d+$`));
 });
 
 /**
@@ -177,12 +166,12 @@ test('Karten: lange Namen ohne Überlauf, Rückmeldung je Rolle und Leserecht', 
 });
 
 /**
- * NACHWEIS 4 — Zug und Gruppe auf der Tafel, der Rest im Seitenblick (LLH-2241 D6, LLH-2540).
+ * NACHWEIS 4 — Zug und Gruppe auf der Tafel, der Rest im Arbeitsplatz (LLH-2540, LLH-2559).
  * Am Fükw-Hauptgerät (1366) und am Desktop (1440): die Gruppe steht eingerückt in der Karte des
- * Zugs, die Karte nennt Fahrzeug und Besatzung; der Name öffnet den Seitenblick mit Fahrzeug und
- * Besatzung („F“), von dort führt die Untereinheit weiter, und ihre Karte ist markiert.
+ * Zugs, die Karte nennt Fahrzeug und Besatzung; der Name öffnet den Arbeitsplatz mit Fahrzeug und
+ * Besatzung, die Kraft der Gruppe steht dort nicht beim Zug.
  */
-test('Tafel und Seitenblick: Zug → Gruppe, Fahrzeug mit Besatzung, 1366 und 1440 px', async ({
+test('Tafel und Arbeitsplatz: Zug → Gruppe, Fahrzeug mit Besatzung, 1366 und 1440 px', async ({
   page,
 }) => {
   await anmelden(page);
@@ -211,25 +200,11 @@ test('Tafel und Seitenblick: Zug → Gruppe, Fahrzeug mit Besatzung, 1366 und 14
     const rest = await ueberlauf(zug);
     expect(rest, `${breite}px: die Karte läuft über (${rest}px)`).toBeLessThanOrEqual(SUBPIXEL);
 
-    // Der Name öffnet den Arbeitsplatz (LLH-2542); der Seitenblick steht im ⋮ unter „Ansehen“.
-    await waehleImMenue(page, kartenMenue(zug), 'Ansehen');
-    const blick = seitenblick(page);
-    await expect(blick).toBeVisible();
-    await expect(zug).toHaveAttribute('data-gewaehlt', 'true');
-    const mittel = (key: string) =>
-      blick.locator(`[data-lfh="seitenblick-mittel"][data-key="${key}"]`);
-    await expect(mittel(`ef-${b.fahrzeug}`)).toBeVisible();
-    await expect(mittel(`ef-${b.fahrzeug}`).locator('[data-lfh="fahrzeug-zeichen"]')).toHaveCount(
-      1,
-    );
-    await expect(mittel(`ep-${b.fuehrer}`)).toBeVisible();
-    await expect(mittel(`ep-${b.fuehrer}`).locator('[data-lfh="kraeftebaum-marke"]')).toHaveText([
-      'F',
-    ]);
-    // Die Kraft der Gruppe gehört der Gruppe: erst über die Untereinheit.
-    await expect(mittel(`ep-${b.helfer}`)).toHaveCount(0);
-    await blick.getByRole('button', { name: '1. Gruppe Musterstadt-Nordwest' }).click();
-    await expect(mittel(`ep-${b.helfer}`)).toBeVisible();
-    await expect(gruppe).toHaveAttribute('data-gewaehlt', 'true');
+    // Der Name öffnet den Arbeitsplatz (LLH-2542; den Seitenblick gibt es seit LLH-2559 nicht mehr).
+    await oeffneArbeitsplatz(page, `eh-${b.zug}`);
+    await expect(arbeitsplatzMittel(page, `ef-${b.fahrzeug}`)).toBeVisible();
+    await expect(arbeitsplatzMittel(page, `ep-${b.fuehrer}`)).toBeVisible();
+    // Die Kraft der Gruppe gehört der Gruppe, nicht dem Zug.
+    await expect(arbeitsplatzMittel(page, `ep-${b.helfer}`)).toHaveCount(0);
   }
 });

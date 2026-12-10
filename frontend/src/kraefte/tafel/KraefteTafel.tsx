@@ -113,10 +113,8 @@ interface KraefteTafelProps {
   ctx: TafelKontext;
   /** Treffer der aktiven Fragen; `null` ohne Frage (nichts gedämpft). */
   treffer: FrageTreffer | null;
-  /** Schlüssel der geöffneten Einheit: ihre Karte ist markiert. */
-  gewaehlt: string | null;
   /**
-   * Ein Dialog oder Seitenblick zu einer Karte ist offen: die Schleuse hält wie bei Zeiger oder
+   * Ein Dialog zu einer Karte ist offen: die Schleuse hält wie bei Zeiger oder
    * Fokus auf der Tafel (`useZuflussSchleuse`, `halten`).
    */
   halten?: boolean;
@@ -315,7 +313,7 @@ function Mittel({
   zeile: RasterZeile;
   ctx: Pick<TafelKontext, 'personalBekannt' | 'umgliedern'>;
   treffer: FrageTreffer | null;
-  /** Die Karte, zu der die Mittel gehören (Seitenblick „Ansehen“). */
+  /** Die Karte, zu der die Mittel gehören. */
   karte?: RasterZeile;
 }) {
   const kinder = z.children ?? [];
@@ -470,13 +468,11 @@ function Karte({
   zeile: z,
   ctx,
   treffer,
-  gewaehlt,
   tiefe = 0,
 }: {
   zeile: RasterZeile;
   ctx: TafelKontext;
   treffer: FrageTreffer | null;
-  gewaehlt: string | null;
   tiefe?: number;
 }) {
   const { token, rollen } = useRollen();
@@ -488,7 +484,6 @@ function Karte({
       : null;
   const selbst = treffer != null && z.einheitId != null && treffer.einheitIds.has(z.einheitId);
   const gedaempft = treffer != null && !trifftIrgendwo(z, treffer);
-  const istGewaehlt = gewaehlt === z.key;
   const l = lagewort(z.einheitStatus);
   const unter = (z.children ?? []).filter((k) => k.art === 'einheit');
   const menue = ctx.menue(z);
@@ -509,7 +504,7 @@ function Karte({
   );
   const schatten = [
     rolle ? `inset 3px 0 0 ${statusFlaeche(rollen, rolle).kante}` : null,
-    selbst || istGewaehlt ? `inset 0 0 0 2px ${rollen.bedien}` : null,
+    selbst ? `inset 0 0 0 2px ${rollen.bedien}` : null,
   ].filter(Boolean);
   // Eigene Bedienziele der Karte (Links, Knöpfe, Menü) bedienen den Klick allein.
   const klick = (e: MouseEvent<HTMLElement>) => {
@@ -526,7 +521,6 @@ function Karte({
       data-ton={rolle ?? undefined}
       data-treffer={selbst || undefined}
       data-gedaempft={gedaempft || undefined}
-      data-gewaehlt={istGewaehlt || undefined}
       aria-label={z.bezeichnung}
       onClick={klick}
       style={{
@@ -534,7 +528,7 @@ function Karte({
         flexDirection: 'column',
         gap: token.marginXS,
         padding: token.paddingSM,
-        background: istGewaehlt || selbst ? rollen.bedienFlaeche : rollen.flaeche,
+        background: selbst ? rollen.bedienFlaeche : rollen.flaeche,
         border: `1px solid ${rollen.linie}`,
         boxShadow: schatten.length > 0 ? schatten.join(', ') : undefined,
         cursor: 'pointer',
@@ -614,14 +608,7 @@ function Karte({
       <Hinweise zeile={z} ctx={ctx} />
       <Mittel zeile={z} ctx={ctx} treffer={treffer} />
       {unter.map((u) => (
-        <Karte
-          key={u.key}
-          zeile={u}
-          ctx={ctx}
-          treffer={treffer}
-          gewaehlt={gewaehlt}
-          tiefe={tiefe + 1}
-        />
+        <Karte key={u.key} zeile={u} ctx={ctx} treffer={treffer} tiefe={tiefe + 1} />
       ))}
       {tiefe === 0 && (
         <div
@@ -949,7 +936,6 @@ export default function KraefteTafel({
   erwartet,
   ctx,
   treffer,
-  gewaehlt,
   halten = false,
   eigeneSchritte = 0,
   quittung,
@@ -996,9 +982,7 @@ export default function KraefteTafel({
     : null;
   const erwartetZeilen = erwartet.zustand === 'daten' ? erwartet.zeilen : [];
   const o = tafel.ohne;
-  const karte = (z: RasterZeile) => (
-    <Karte key={z.key} zeile={z} ctx={ctx} treffer={treffer} gewaehlt={gewaehlt} />
-  );
+  const karte = (z: RasterZeile) => <Karte key={z.key} zeile={z} ctx={ctx} treffer={treffer} />;
   return (
     <TafelZiehen
       // Am Tablet rollt der Finger die Tafel; umgegliedert wird nur über die Menüs (E4).

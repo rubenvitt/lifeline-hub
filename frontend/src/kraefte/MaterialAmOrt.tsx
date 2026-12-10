@@ -48,6 +48,7 @@ import {
 import { materialKopfzahl } from './materialVerdichtungKern';
 import { useMaterialOrt } from './useMaterialOrt';
 import { useMaterialStatusQuittung } from './useStatusQuittung';
+import { mittelZeile, useMittelMarke } from './arbeitsplatz/mittelMarke';
 
 /**
  * Material an EINEM Ort — Einheit, Fahrzeug, UHS oder Bereitstellungsraum — mit EINEM Baustein
@@ -159,6 +160,8 @@ export default function MaterialAmOrt({
   leerText = 'Kein Material',
   zeilenAktion,
 }: MaterialAmOrtProps) {
+  // Markiertes Mittel im Arbeitsplatz der Einheit (`?mittel=`, LLH-2559); sonst nie gesetzt.
+  const markiert = useMittelMarke();
   const qc = useQueryClient();
   const { message } = App.useApp();
   const { token, rollen } = useRollen();
@@ -394,6 +397,7 @@ export default function MaterialAmOrt({
             // gegen die Statuswahl des Fahrzeugs.
             data-row-key={`material-${p.id}`}
             data-lfh="material-am-ort-zeile"
+            {...mittelZeile(`em-${p.id}`, markiert)}
             data-geloest={isGeloest || undefined}
             style={{
               color: isGeloest ? rollen.gedaempft : undefined,

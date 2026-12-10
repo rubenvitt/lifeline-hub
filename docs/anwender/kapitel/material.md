@@ -159,8 +159,8 @@ Für Einsatzverwaltung und Führungspersonal:
    geändert und der Posten nicht aufgeteilt wurde.
 2. In der Spalte „Bemerkung“ „Bemerkung hinzufügen“ wählen und den Text eintragen.
 
-Den Status eines Postens an einer Einheit oder in der Beladung ihrer Fahrzeuge setzt auch der
-Seitenblick der Seite „Kräfte“; dort steht am Hinweis „Desinfektion nötig“ der Knopf
+Den Status eines Postens an einer Einheit setzt auch ihr Arbeitsplatz im Reiter „Material“
+(Kapitel [Einheiten](einheiten.md)); dort steht am Hinweis „Desinfektion nötig“ der Knopf
 „Desinfektion erfassen“ (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 
 ### Angaben eines Ad-hoc-Postens korrigieren

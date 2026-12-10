@@ -26,8 +26,8 @@ export interface FahrzeugStatusBedienung {
 }
 
 /**
- * Der eine Schreibweg für den FMS-Status eines Fahrzeugs (LLH-2245): Fahrzeugliste, FMS-Tableau
- * und Seitenblick der Kräfteübersicht teilen ihn, damit Sperre, Fehler je Zeile und Quittung nicht
+ * Der eine Schreibweg für den FMS-Status eines Fahrzeugs (LLH-2245): Fahrzeugliste und FMS-Tableau
+ * teilen ihn (bis LLH-2559 auch der Seitenblick der Kräfte), damit Sperre, Fehler je Zeile und Quittung nicht
  * auseinanderlaufen. Den ETB-Eintrag schreibt der Server beim PATCH.
  *
  * - **Optimistisch** auf `einsatzKeys.fahrzeuge`: die Zeile trägt den angefragten Status sofort,

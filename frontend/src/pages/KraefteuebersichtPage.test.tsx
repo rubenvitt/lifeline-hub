@@ -22,24 +22,14 @@ import {
   loeseEinheitAuf,
   nimmEinheitEntlassungZurueck,
   patcheEinheit,
-  setzeEinheitStatus,
 } from '../api/einheiten';
 import {
   listeEinsatzPersonal,
   listEntlassenesPersonal,
   platzierePerson,
 } from '../api/einsatzPersonal';
-import {
-  listeEinsatzFahrzeuge,
-  listEntlasseneFahrzeuge,
-  updateDisposition,
-} from '../api/einsatzFahrzeuge';
-import {
-  listEinsatzMaterial,
-  listEntlassenesMaterial,
-  nimmMaterialStatuswechselZurueck,
-  setzeMaterialStatus,
-} from '../api/einsatzMaterial';
+import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../api/einsatzFahrzeuge';
+import { listEinsatzMaterial, listEntlassenesMaterial } from '../api/einsatzMaterial';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeOffeneAuftraege } from '../api/auftraege';
 import { ApiError } from '../api/client';
@@ -50,8 +40,6 @@ import {
   listeEinheitenPerioden,
   listePersonalPerioden,
 } from '../api/kraefteZeitachse';
-import { listeAbloesungen } from '../api/abloesungen';
-import type { Abloesung } from '../api/types';
 import { listeNachforderungen } from '../api/nachforderungen';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -67,7 +55,6 @@ import type {
   Nachforderung,
   Rueckmeldungen,
 } from '../api/types';
-import { fahrzeugePfad } from '../routing/deeplinks';
 import { rechteFuer } from '../test/rechte';
 import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 
@@ -366,7 +353,7 @@ async function seitenkopf() {
   );
 }
 
-// ── Hilfen: Tafel, Meldeblatt, Seitenblick, Fragen ─────────────────────────────
+// ── Hilfen: Tafel, Meldeblatt, Fragen ─────────────────────────────
 
 /** Die Tafel am Schirm (LLH-2540). */
 const liste = () =>
@@ -392,40 +379,6 @@ async function frage(name: RegExp | string): Promise<HTMLElement> {
   return screen.findByRole('button', { name: typeof name === 'string' ? new RegExp(name) : name });
 }
 const fragenZahl = (f: HTMLElement) => f.querySelector('[data-lfh="frage-zahl"]');
-
-/** Der Seitenblick (Drawer) einer Einheit; antd hängt ihn an `body`. */
-const seitenblick = () => document.querySelector<HTMLElement>('[data-lfh="einheit-seitenblick"]');
-async function warteAufSeitenblick(): Promise<HTMLElement> {
-  return waitFor(() => {
-    const s = seitenblick();
-    expect(s, 'Seitenblick nicht offen').not.toBeNull();
-    return s!;
-  });
-}
-const seitenblickTitel = () =>
-  document.querySelector('.ant-drawer-open .ant-drawer-title')?.textContent ?? null;
-const blickMittel = (schluessel: string) =>
-  seitenblick()?.querySelector<HTMLElement>(
-    `[data-lfh="seitenblick-mittel"][data-key="${schluessel}"]`,
-  ) ?? null;
-
-/**
- * Öffnet den Seitenblick einer Einheit über „Ansehen“ im ⋮ der Karte; der Klick in die Karte führt
- * seit LLH-2542 in den Arbeitsplatz der Einheit. Eine Zeile ohne Einheit („Ohne Einheit“) hat kein
- * ⋮, dort öffnet weiter der Klick.
- */
-async function oeffneZeile(schluessel: string) {
-  const z = await warteAufZeile(schluessel);
-  const name = z.getAttribute('aria-label');
-  const menue = name ? within(z).queryByRole('button', { name: `Aktionen zu ${name}` }) : null;
-  if (!menue) {
-    fireEvent.click(z.querySelector('[data-lfh="tafel-lage"]')!);
-    return warteAufSeitenblick();
-  }
-  await waehleMenueEintrag(menue, 'Ansehen');
-  const blick = await warteAufSeitenblick();
-  return blick;
-}
 
 /** „In Lagebericht übernehmen“, sobald alle Listen geladen sind (LLH-1462). */
 async function uebernahmeBereit() {
@@ -655,7 +608,7 @@ describe('KraefteuebersichtPage — ohne Netz nicht geladen ist nicht leer (LLH-
 /**
  * Tastaturweg in den Arbeitsplatz (LLH-2249, seit LLH-2542): der Klick in die Karte ist nur Komfort
  * für Maus und Tippen. Das Tastaturziel der Karte ist der Einheitenname, ein Knopf in den
- * Arbeitsplatz der Einheit; der Seitenblick bleibt über „Ansehen“ im ⋮ der Karte.
+ * Arbeitsplatz der Einheit; einen Seitenblick gibt es seit LLH-2559 nicht mehr.
  */
 describe('KraefteuebersichtPage — Einheit öffnen per Tastatur (LLH-2249, LLH-2542)', () => {
   it('der Einheitenname ist fokussierbar und öffnet mit Enter den Arbeitsplatz', async () => {
@@ -669,7 +622,6 @@ describe('KraefteuebersichtPage — Einheit öffnen per Tastatur (LLH-2249, LLH-
     expect(name).toHaveFocus();
     await user.keyboard('{Enter}');
     await waitFor(() => expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten/20'));
-    expect(seitenblick()).toBeNull();
   });
 
   it('auch mit der Leertaste', async () => {
@@ -690,335 +642,24 @@ describe('KraefteuebersichtPage — Einheit öffnen per Tastatur (LLH-2249, LLH-
     await waitFor(() => expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten/20'));
   });
 
-  it('eine nicht eingeteilte Person öffnet „Ohne Einheit“ über „Ansehen“ an ihrem Namen (LLH-2541)', async () => {
+  it('eine nicht eingeteilte Person öffnet über „Ansehen“ an ihrem Namen ihre Ansicht (LLH-2559)', async () => {
     vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
     setup();
     const name = await screen.findByRole('button', { name: /^P1/ });
     expect(name.closest('[data-lfh="tafel-person-frei"]')).not.toBeNull();
     await waehleMenueEintrag(name, 'Ansehen');
-    await warteAufSeitenblick();
-    expect(seitenblickTitel()).toBe('Ohne Einheit');
+    await waitFor(() => expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/personal/1'));
   });
 
-  it('„Ansehen“ im ⋮ öffnet den Seitenblick, der nach Einheiten führt', async () => {
+  it('das ⋮ der Karte trägt kein „Ansehen“ mehr: die Karte selbst öffnet den Arbeitsplatz', async () => {
     mitEinheit();
     setup();
-    await oeffneZeile('eh-20');
-    expect(seitenblickTitel()).toBe('1. Zug');
-    expect(
-      within(document.querySelector<HTMLElement>('.ant-drawer-open')!).getByRole('button', {
-        name: 'In Einheiten öffnen',
-      }),
-    ).toBeEnabled();
-  });
-});
-
-describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
-  it('„Ansehen“ öffnet die Einheit mit Fahrzeugen, Besatzung und Untereinheiten', async () => {
-    mitBaum();
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    expect(seitenblickTitel()).toBe('1. Zug');
-    expect(listenZeile('eh-20')).toHaveAttribute('data-gewaehlt', 'true');
-    expect(blickMittel('ef-30')).toHaveTextContent('FW 1/44-1');
-    expect(blickMittel('ep-2')).toHaveTextContent('Meier');
-    // Die Person der Gruppe gehört der Gruppe, nicht dem Zug.
-    expect(blickMittel('ep-3')).toBeNull();
-    fireEvent.click(within(sb).getByRole('button', { name: '1. Gruppe' }));
-    await waitFor(() => expect(seitenblickTitel()).toBe('1. Gruppe'));
-    await waitFor(() => expect(blickMittel('ep-3')).toHaveTextContent('Schulz'));
-    expect(listenZeile('eh-21')).toHaveAttribute('data-gewaehlt', 'true');
-  });
-
-  describe('Handstatus einer Einheit ohne Fahrzeug (LFH-609, LFH-1077)', () => {
-    async function waehleS2() {
-      const sb = await oeffneZeile('eh-20');
-      fireEvent.click(await within(sb).findByRole('button', { name: /Fachberater/ }));
-      const menue = await waitFor(() => {
-        const m = offenesMenue().querySelector<HTMLElement>('[role="menu"]');
-        expect(m).not.toBeNull();
-        return m!;
-      });
-      fireEvent.click(within(menue).getByText(/S2 · Frei auf Wache/));
-      return sb;
-    }
-
-    it('mit Schreibrecht steht der Auslöser im Seitenblick und setzt den Status', async () => {
-      vi.mocked(listeEinheiten).mockResolvedValue([{ ...EINHEIT_E10, name: 'Fachberater' }]);
-      vi.mocked(setzeEinheitStatus).mockResolvedValue({ ...EINHEIT_E10 });
-      setup();
-      await waehleS2();
-      await waitFor(() => expect(setzeEinheitStatus).toHaveBeenCalledWith(1, 20, 102));
-    });
-
-    it('mit Fahrzeug führen die Fahrzeuge — kein Auslöser', async () => {
-      mitEinheit();
-      setup();
-      const sb = await oeffneZeile('eh-20');
-      expect(within(sb).queryByRole('button', { name: /1\. Zug/ })).toBeNull();
-    });
-
-    it('ein abgelehnter Handstatus nennt den Grund im Seitenblick, kein Toast', async () => {
-      vi.mocked(listeEinheiten).mockResolvedValue([{ ...EINHEIT_E10, name: 'Fachberater' }]);
-      vi.mocked(setzeEinheitStatus).mockRejectedValue(
-        new ApiError(422, 'Einheit führt inzwischen ein Fahrzeug'),
-      );
-      setup();
-      const sb = await waehleS2();
-      expect(await within(sb).findByText('Einheit führt inzwischen ein Fahrzeug')).toHaveAttribute(
-        'data-fehler',
-      );
-      expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
-    });
-  });
-
-  describe('Fahrzeugstatus im Seitenblick (LLH-2245)', () => {
-    const ausloeser = (sb: HTMLElement) =>
-      within(sb).queryByRole('button', { name: 'Status von FW 1/44-1 ändern' });
-
-    async function waehleS2() {
-      const sb = await oeffneZeile('eh-20');
-      const knopf = await waitFor(() => {
-        const k = ausloeser(sb);
-        expect(k, 'Auslöser an der Fahrzeugzeile fehlt').not.toBeNull();
-        return k!;
-      });
-      fireEvent.click(knopf);
-      const menue = await waitFor(() => {
-        const m = offenesMenue().querySelector<HTMLElement>('[role="menu"]');
-        expect(m).not.toBeNull();
-        return m!;
-      });
-      fireEvent.click(within(menue).getByText(/S2 · Frei auf Wache/));
-      return sb;
-    }
-
-    it('mit Schreibrecht setzt der Auslöser an der Fahrzeugzeile den Status', async () => {
-      mitEinheit();
-      vi.mocked(updateDisposition).mockResolvedValue({
-        ...FAHRZEUG_F1,
-        status_id: 102,
-        status_kategorie: 'verfuegbar',
-      });
-      setup();
-      const sb = await waehleS2();
-      await waitFor(() =>
-        expect(updateDisposition).toHaveBeenCalledWith(1, 30, { status_id: 102 }),
-      );
-      expect(blickMittel('ef-30')).toContainElement(ausloeser(sb));
-    });
-
-    it('ein abgelehnter Wechsel nennt den Grund unter der Fahrzeugzeile, kein Toast', async () => {
-      mitEinheit();
-      vi.mocked(updateDisposition).mockRejectedValue(
-        new ApiError(409, 'Fahrzeug wurde inzwischen entlassen'),
-      );
-      setup();
-      const sb = await waehleS2();
-      const grund = await within(sb).findByText('Fahrzeug wurde inzwischen entlassen');
-      expect(grund).toHaveAttribute('data-fehler');
-      expect(blickMittel('ef-30')?.parentElement).toContainElement(grund);
-      expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
-    });
-
-    it('ohne Schreibrecht steht der Status nur zum Lesen', async () => {
-      mitEinheit();
-      vi.mocked(ladeEinsatz).mockResolvedValue({
-        ...EINSATZ,
-        meine_rolle: 'beobachter',
-        meine_rechte: rechteFuer('beobachter'),
-      } as EinsatzAnzeige);
-      setup();
-      const sb = await oeffneZeile('eh-20');
-      expect(blickMittel('ef-30')).toHaveTextContent('Am Einsatzort');
-      expect(ausloeser(sb)).toBeNull();
-    });
-
-    it('ohne Statuskatalog kein Auslöser', async () => {
-      mitEinheit();
-      vi.mocked(listeFahrzeugStatus).mockRejectedValue(new ApiError(500, 'kaputt'));
-      setup();
-      const sb = await oeffneZeile('eh-20');
-      await waitFor(() => expect(blickMittel('ef-30')).not.toBeNull());
-      expect(ausloeser(sb)).toBeNull();
-    });
-  });
-});
-
-describe('KraefteuebersichtPage — Material im Seitenblick (LLH-2431)', () => {
-  const RUCKSACK = {
-    id: 40,
-    einsatz_id: 1,
-    einheit_id: 20,
-    fahrzeug_id: null,
-    bezeichnung: 'Sanitätsrucksack',
-    art: 'geraet',
-    menge: 1,
-    ausgegeben: 0,
-    status: 'desinfektion_noetig',
-  } as unknown as EinsatzMaterial;
-  const HINWEIS = 'Material: Sanitätsrucksack, Desinfektion nötig';
-  const desinfektion = (sb: HTMLElement) =>
-    within(sb).findByRole('button', { name: 'Desinfektion erfassen für Sanitätsrucksack' });
-
-  beforeEach(() => {
-    mitEinheit();
-    vi.mocked(listEinsatzMaterial).mockResolvedValue([RUCKSACK]);
-    vi.mocked(setzeMaterialStatus).mockReset();
-  });
-
-  it('der Hinweis trägt „Desinfektion erfassen“: ein Klick setzt den Posten einsatzbereit', async () => {
-    vi.mocked(setzeMaterialStatus).mockResolvedValue({ ...RUCKSACK, status: 'einsatzbereit' });
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    expect(await within(sb).findByText(HINWEIS)).toBeInTheDocument();
-    fireEvent.click(await desinfektion(sb));
-    await waitFor(() => expect(setzeMaterialStatus).toHaveBeenCalledWith(1, 40, 'einsatzbereit'));
-  });
-
-  it('der Status der Materialzeile ist ihr Auslöser, wie bei den Fahrzeugen', async () => {
-    vi.mocked(setzeMaterialStatus).mockResolvedValue({ ...RUCKSACK, status: 'defekt' });
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    const knopf = await within(sb).findByRole('button', {
-      name: 'Status von Sanitätsrucksack ändern',
-    });
-    expect(blickMittel('em-40')).toContainElement(knopf);
-    fireEvent.click(knopf);
-    const menue = await waitFor(() => {
-      const m = offenesMenue().querySelector<HTMLElement>('[role="menu"]');
-      expect(m).not.toBeNull();
-      return m!;
-    });
-    fireEvent.click(within(menue).getByText('defekt'));
-    await waitFor(() => expect(setzeMaterialStatus).toHaveBeenCalledWith(1, 40, 'defekt'));
-  });
-
-  // Der Grund steht an beiden Orten des Postens: der Knopf sitzt oben bei den Hinweisen, die
-  // Zeile mit der Statuswahl bei einer langen Einheit außerhalb des Blicks.
-  it('eine Ablehnung nennt den Grund am Hinweis und unter der Materialzeile, kein Toast, und holt den Stand neu', async () => {
-    vi.mocked(setzeMaterialStatus).mockRejectedValue(
-      new ApiError(409, 'Posten wurde inzwischen herausgenommen'),
-    );
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    const knopf = await desinfektion(sb);
-    const abrufeVorher = vi.mocked(listEinsatzMaterial).mock.calls.length;
-    fireEvent.click(knopf);
-    const gruende = await waitFor(() => {
-      const g = within(sb).getAllByText('Posten wurde inzwischen herausgenommen');
-      expect(g).toHaveLength(2);
-      return g;
-    });
-    for (const grund of gruende) expect(grund).toHaveAttribute('data-fehler');
-    const hinweis = within(sb).getByText(HINWEIS).closest('[data-lfh="seitenblick-hinweis"]');
-    expect(hinweis).toContainElement(gruende[0]);
-    expect(blickMittel('em-40')?.parentElement).toContainElement(gruende[1]);
-    expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
-    await waitFor(() =>
-      expect(vi.mocked(listEinsatzMaterial).mock.calls.length).toBeGreaterThan(abrufeVorher),
-    );
-  });
-
-  it('nach dem Erfassen steht die Quittung mit „Rückgängig“ (kraefte/AGENTS.md, Quittung und Rücknahme)', async () => {
-    const beleg = { status: 'einsatzbereit', vorher_status: 'desinfektion_noetig' };
-    vi.mocked(setzeMaterialStatus).mockResolvedValue({
-      ...RUCKSACK,
-      status: 'einsatzbereit',
-      status_ruecknahme: beleg,
-    } as Awaited<ReturnType<typeof setzeMaterialStatus>>);
-    vi.mocked(nimmMaterialStatuswechselZurueck).mockResolvedValue(
-      RUCKSACK as Awaited<ReturnType<typeof nimmMaterialStatuswechselZurueck>>,
-    );
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    fireEvent.click(await desinfektion(sb));
-    expect(
-      await screen.findByText(/Sanitätsrucksack: Desinfektion nötig → einsatzbereit/),
-    ).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
-    await waitFor(() =>
-      expect(nimmMaterialStatuswechselZurueck).toHaveBeenCalledWith(1, 40, beleg),
-    );
-  });
-
-  // Ein zweiter Klick, den der Riegel still verschluckte, sähe aus wie erledigt.
-  it('solange ein Wechsel läuft, ist der Knopf eines zweiten Postens gesperrt', async () => {
-    const DECKE = { ...RUCKSACK, id: 41, bezeichnung: 'Trage' } as EinsatzMaterial;
-    vi.mocked(listEinsatzMaterial).mockResolvedValue([RUCKSACK, DECKE]);
-    let loese: (m: EinsatzMaterial) => void = () => undefined;
-    vi.mocked(setzeMaterialStatus).mockReturnValue(
-      new Promise<EinsatzMaterial>((r) => {
-        loese = r;
-      }) as ReturnType<typeof setzeMaterialStatus>,
-    );
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    const zweiter = await within(sb).findByRole('button', {
-      name: 'Desinfektion erfassen für Trage',
-    });
-    expect(zweiter).toBeEnabled();
-    fireEvent.click(await desinfektion(sb));
-    await waitFor(() => expect(zweiter).toBeDisabled());
-    fireEvent.click(zweiter);
-    expect(setzeMaterialStatus).toHaveBeenCalledTimes(1);
-    loese({ ...RUCKSACK, status: 'einsatzbereit' });
-    await waitFor(() => expect(zweiter).toBeEnabled());
-  });
-
-  it('ohne Schreibrecht: der Knopf steht gesperrt mit Kurzgrund, der Status nur zum Lesen (M16)', async () => {
-    vi.mocked(ladeEinsatz).mockResolvedValue({
-      ...EINSATZ,
-      meine_rolle: 'beobachter',
-      meine_rechte: rechteFuer('beobachter'),
-    } as EinsatzAnzeige);
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    expect(await desinfektion(sb)).toBeDisabled();
-    expect(within(sb).getByText('ohne Schreibrecht in Material')).toBeInTheDocument();
-    expect(blickMittel('em-40')).toHaveTextContent('Desinfektion nötig');
-    expect(within(sb).queryByRole('button', { name: /Status von Sanitätsrucksack/ })).toBeNull();
-  });
-
-  it('ein defekter Posten trägt keinen Knopf „Desinfektion erfassen“, aber die Statuswahl', async () => {
-    vi.mocked(listEinsatzMaterial).mockResolvedValue([
-      { ...RUCKSACK, status: 'defekt' } as EinsatzMaterial,
-    ]);
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    expect(await within(sb).findByText('Material: Sanitätsrucksack, defekt')).toBeInTheDocument();
-    expect(within(sb).queryByRole('button', { name: /Desinfektion erfassen/ })).toBeNull();
-    expect(
-      within(sb).getByRole('button', { name: 'Status von Sanitätsrucksack ändern' }),
-    ).toBeInTheDocument();
-  });
-});
-
-describe('KraefteuebersichtPage — „Besatzung nicht erfasst“ im Seitenblick (LLH-2431)', () => {
-  const link = (sb: HTMLElement) =>
-    within(sb).queryByRole('link', { name: 'Besatzung erfassen für FW 1/44-1' });
-
-  it('führt auf die Fahrzeugliste mit aufgeklappter Besatzung dieses Fahrzeugs', async () => {
-    mitEinheit();
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    await waitFor(() => expect(blickMittel('ef-30')).toHaveTextContent('Besatzung nicht erfasst'));
-    expect(link(sb)).toHaveAttribute('href', fahrzeugePfad(1, { fahrzeug: 30, besatzung: true }));
-  });
-
-  // Ein neutraler Stand an jedem Fahrzeug: ohne Recht kein gesperrter Knopf je Zeile.
-  it('ohne Schreibrecht bleibt es beim Text', async () => {
-    mitEinheit();
-    vi.mocked(ladeEinsatz).mockResolvedValue({
-      ...EINSATZ,
-      meine_rolle: 'beobachter',
-      meine_rechte: rechteFuer('beobachter'),
-    } as EinsatzAnzeige);
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    await waitFor(() => expect(blickMittel('ef-30')).toHaveTextContent('Besatzung nicht erfasst'));
-    expect(link(sb)).toBeNull();
-    expect(within(sb).queryByRole('button', { name: /Besatzung erfassen/ })).toBeNull();
+    const z = await warteAufZeile('eh-20');
+    await userEvent.click(within(z).getByRole('button', { name: 'Aktionen zu 1. Zug' }));
+    const menue = await waitFor(() => offenesMenue());
+    await warteAufMenueFokus();
+    expect(within(menue).getAllByRole('menuitem').length).toBeGreaterThan(0);
+    expect(within(menue).queryByRole('menuitem', { name: 'Ansehen' })).toBeNull();
   });
 });
 
@@ -1253,17 +894,8 @@ describe('KraefteuebersichtPage — Rückmeldung am Hinweis erfassen (LLH-2274)'
     fireEvent.click(knopf);
     const dialog = await screen.findByRole('dialog', { name: 'Rückmeldung 1. Zug' });
     expect(within(dialog).getByLabelText('Inhalt / Wortlaut')).toHaveValue('Lage unverändert');
-    // Der Klick öffnet nur die Erfassung, nicht zugleich den Seitenblick.
-    expect(seitenblick()).toBeNull();
-  });
-
-  it('der Seitenblick trägt den Knopf am Hinweis', async () => {
-    mitEinheit();
-    setup();
-    const blick = await oeffneZeile('eh-20');
-    const hinweise = within(blick).getByRole('region', { name: 'Hinweise' });
-    fireEvent.click(within(hinweise).getByRole('button', { name: 'Rückmeldung erfassen' }));
-    expect(await screen.findByRole('dialog', { name: 'Rückmeldung 1. Zug' })).toBeInTheDocument();
+    // Der Klick öffnet nur die Erfassung, nicht zugleich den Arbeitsplatz.
+    expect(navigiere).not.toHaveBeenCalledWith('/einsaetze/1/einheiten/20');
   });
 
   it('abgeschlossen: gesperrt mit Grund, die Karte bleibt Text', async () => {
@@ -1277,9 +909,6 @@ describe('KraefteuebersichtPage — Rückmeldung am Hinweis erfassen (LLH-2274)'
       ),
     );
     expect(within(z).queryByRole('button', { name: /Rückmeldung 1. Zug erfassen/ })).toBeNull();
-    const blick = await oeffneZeile('eh-20');
-    expect(within(blick).getByRole('button', { name: 'Rückmeldung erfassen' })).toBeDisabled();
-    expect(within(blick).getByText('Einsatz abgeschlossen')).toBeInTheDocument();
   });
 });
 
@@ -1513,7 +1142,7 @@ describe('KraefteuebersichtPage Sprungziele (LFH-888)', () => {
   });
 });
 
-// ── Sprung auf eine Einheit (LLH-1049; seit LLH-2241 öffnet er den Seitenblick) ─────────
+// ── Sprung auf eine Einheit (LLH-1049; seit LLH-2559 in den Arbeitsplatz) ──────────────
 
 function Ort() {
   const ort = useLocation();
@@ -1532,62 +1161,42 @@ function setupMitSprung(suche: string, client = neuerQueryClient()) {
   );
 }
 
-describe('KraefteuebersichtPage — Sprung auf eine Einheit (LLH-1049)', () => {
-  it('öffnet den Seitenblick der Einheit, markiert die Karte und räumt den Parameter', async () => {
+describe('KraefteuebersichtPage — alter Sprung auf eine Einheit (LLH-1049, seit LLH-2559)', () => {
+  it('leitet in den Arbeitsplatz der Einheit weiter, ohne Eintrag im Verlauf', async () => {
     mitBaum();
-    setupMitSprung('?einheit=20');
-    await warteAufSeitenblick();
-    expect(seitenblickTitel()).toBe('1. Zug');
-    await waitFor(() => expect(listenZeile('eh-20')).toHaveAttribute('data-gewaehlt', 'true'));
-    expect(listenZeile('eh-21')).not.toHaveAttribute('data-gewaehlt');
+    setupMitSprung('?einheit=21');
     await waitFor(() =>
-      expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/kraefteuebersicht$/),
+      expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten/21', { replace: true }),
     );
   });
 
-  it('eine Untereinheit öffnet ihren eigenen Seitenblick', async () => {
-    mitBaum();
-    setupMitSprung('?einheit=21');
-    await warteAufSeitenblick();
-    expect(seitenblickTitel()).toBe('1. Gruppe');
-    await waitFor(() => expect(blickMittel('ep-3')).toHaveTextContent('Schulz'));
-  });
-
-  it('eine unbekannte Einheit öffnet nichts und zeigt den Hinweis', async () => {
+  it('auch eine Einheit, die die Tafel nicht kennt: ob es sie gibt, sagt der Arbeitsplatz', async () => {
     mitBaum();
     setupMitSprung('?einheit=99');
+    await waitFor(() =>
+      expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten/99', { replace: true }),
+    );
+  });
+
+  it('eine ungültige Kennung räumt den Parameter, die Tafel bleibt', async () => {
+    mitBaum();
+    setupMitSprung('?einheit=abc');
     await waitFor(() =>
       expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/kraefteuebersicht$/),
     );
     await warteAufZeile('eh-21');
-    expect(seitenblick()).toBeNull();
-    expect(liste()!.querySelector('[data-gewaehlt]')).toBeNull();
-    // Spec `seiten-zustaende`, „Deeplink auf ein Objekt, das es nicht gibt“ (LLH-1827).
-    expect(screen.getByText('Einheit #99 gibt es nicht (mehr)')).toBeInTheDocument();
+    expect(navigiere).not.toHaveBeenCalled();
   });
 
-  it('eine gescheiterte Personalliste hält den Sprung nicht auf', async () => {
-    mitBaum();
-    vi.mocked(listeEinsatzPersonal).mockRejectedValue(new ApiError(403, 'Keine Berechtigung'));
-    setupMitSprung('?einheit=21');
-    await warteAufSeitenblick();
-    expect(seitenblickTitel()).toBe('1. Gruppe');
-  });
-
-  it('wartet auf frische Listen: im alten Cache fehlt die gerade gebildete Einheit', async () => {
-    mitBaum();
-    const client = neuerQueryClient();
-    // Stand vor dem Bilden: nur ein anderer Zug, als veraltet markiert wie nach `onSuccess`.
-    client.setQueryData(einsatzKeys.einheiten(1), [{ ...EINHEIT_E10, id: 40, name: '2. Zug' }]);
-    client.setQueryData(einsatzKeys.personal(1), []);
-    client.setQueryData(einsatzKeys.fahrzeuge(1), []);
-    void client.invalidateQueries({ queryKey: einsatzKeys.einheiten(1) });
-    void client.invalidateQueries({ queryKey: einsatzKeys.personal(1) });
-    void client.invalidateQueries({ queryKey: einsatzKeys.fahrzeuge(1) });
-    setupMitSprung('?einheit=20', client);
-    await warteAufSeitenblick();
-    expect(seitenblickTitel()).toBe('1. Zug');
-    expect(screen.queryByText('Einheit #20 gibt es nicht (mehr)')).toBeNull();
+  it('ohne Freigabe der Einheiten bleibt die Tafel, der Parameter verschwindet', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ einheiten: { zugriff: false } }),
+    );
+    setupMitSprung('?einheit=20');
+    await waitFor(() =>
+      expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/kraefteuebersicht$/),
+    );
+    expect(navigiere).not.toHaveBeenCalled();
   });
 });
 
@@ -1705,49 +1314,6 @@ describe('KraefteuebersichtPage — gesperrte Nachbarmodule (LLH-1462)', () => {
     const z = await warteAufZeile('eh-20');
     await waitFor(() => expect(within(z).getByText('Modul Aufträge gesperrt')).toBeVisible());
     expect(listeOffeneAuftraege).not.toHaveBeenCalled();
-  });
-});
-
-describe('KraefteuebersichtPage — „Ablösung planen“ am Dienst-Hinweis (LLH-2501)', () => {
-  const zuLang = () => [
-    {
-      einheit_id: 20,
-      perioden: [
-        {
-          beginn_at: dayjs.utc().subtract(13, 'hour').format('YYYY-MM-DD HH:mm:ss'),
-          anker: 'alarmierung' as const,
-        },
-      ],
-    },
-  ];
-
-  it('springt auf die laufende Schicht der Einheit', async () => {
-    mitEinheit();
-    vi.mocked(listeEinheitenPerioden).mockResolvedValue(zuLang());
-    vi.mocked(listeAbloesungen).mockResolvedValue([
-      { id: 5, einheit_id: 20, erbende_einheiten: [] } as unknown as Abloesung,
-    ]);
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    const knopf = await within(sb).findByRole('button', { name: 'Ablösung planen' });
-    await waitFor(() => expect(knopf).toBeEnabled());
-    fireEvent.click(knopf);
-    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/abloesung?schicht=5');
-    expect(listeAbloesungen).toHaveBeenCalledWith(1, 'laufend');
-  });
-
-  it('ohne Freigabe der Ablösung gesperrt mit Kurzgrund, ohne Abruf', async () => {
-    mitEinheit();
-    vi.mocked(ladeModulFreigaben).mockResolvedValue(
-      freigabenFixture({ abloesung: { sichtbar: false, zugriff: false } }),
-    );
-    vi.mocked(listeEinheitenPerioden).mockResolvedValue(zuLang());
-    setup();
-    const sb = await oeffneZeile('eh-20');
-    const knopf = await within(sb).findByRole('button', { name: 'Ablösung planen' });
-    expect(knopf).toBeDisabled();
-    expect(within(sb).getByText('Keine Berechtigung')).toBeInTheDocument();
-    expect(listeAbloesungen).not.toHaveBeenCalled();
   });
 });
 

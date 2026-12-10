@@ -42,7 +42,7 @@ export interface TafelUmgliedernEingabe {
   einheitenGrund: string | null;
   /** Warum Fahrzeuge nicht geschrieben werden dürfen; `null` mit Recht. */
   fahrzeugGrund: string | null;
-  /** „Ansehen“ einer Person: Seitenblick der Karte mit hervorgehobener Person. */
+  /** „Ansehen“ einer Person: die Ansicht der Einsatzkraft (LLH-2559). */
   onAnsehen: (karteKey: string, mittelKey: string) => void;
 }
 

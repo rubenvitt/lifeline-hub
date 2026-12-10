@@ -2,10 +2,28 @@ import { App, Breadcrumb, Button, Drawer, Popconfirm, Space } from 'antd';
 import EinsatzSeite from '../components/EinsatzSeite';
 import { Paneel, Stapel, Textstufe } from '../components/instrument';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { useId, useMemo, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ladeEinsatz } from '../api/einsaetze';
-import { darfImEinsatzSchreiben, darfZielmodulSchreiben, hatRecht } from '../einsatz/schreibrecht';
+import {
+  darfErfassungBeantragen,
+  darfImEinsatzSchreiben,
+  darfZielmodulSchreiben,
+  hatRecht,
+  nurErfassen,
+} from '../einsatz/schreibrecht';
+import { einsatzRechteGrund } from '../components/nurAnsicht';
+import { useZeilenFehler } from '../components/useZeilenFehler';
+import { useLinkAuftrag } from '../routing/useLinkAuftrag';
+import { useMaterialStatusWechsel } from '../kraefte/useMaterialStatusWechsel';
+import RueckmeldungDialog from '../kraefte/meldebild/RueckmeldungDialog';
+import EinheitHinweise, { istRueckmeldungHinweis } from '../kraefte/arbeitsplatz/EinheitHinweise';
+import type { DesinfektionErfassen, RueckmeldungErfassen } from '../kraefte/arbeitsplatz/Ausweg';
+import {
+  MittelMarkeAnbieter,
+  parseMittelMarke,
+  reiterDesMittels,
+} from '../kraefte/arbeitsplatz/mittelMarke';
 import {
   useModulFreigaben,
   useModulFreigabenStand,
@@ -37,12 +55,14 @@ import {
 import { ladeOrganisation } from '../api/organisation';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import type { Einheit, EinsatzAnzeige } from '../api/types';
+import type { RasterZeile } from '../kraefte/meldebildRaster';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
 import { GewanderteGruende } from '../components/GewanderteGruende';
 import { ZeilenFehler } from '../components/SpeicherHinweis';
 import {
   einsatzEinstellungenPfad,
   kraefteuebersichtPfad,
+  materialPfad,
   nachforderungenPfad,
   parseEinheitFeld,
   parseRouteId,
@@ -71,7 +91,7 @@ import {
   mitGehaltenenFahrzeugen,
   visibleBesatzungRows,
 } from './einheit/einheitAnsichtKern';
-import EinheitKopf, { type EinheitPatchHandler } from './einheit/EinheitKopf';
+import EinheitKopf, { StatusZeile, type EinheitPatchHandler } from './einheit/EinheitKopf';
 import { useFeldKonflikt } from '../components/useFeldKonflikt';
 import { ausschnitt, ausschnittLeer, ausschnittText, vermerkFuer } from '../components/feldVermerk';
 import {
@@ -674,6 +694,108 @@ function EinheitAnsicht({
       </div>
     ) : null;
 
+  /*
+   * Markiertes Mittel (LLH-2559, `kraefte/arbeitsplatz/mittelMarke.tsx`): „Ansehen“ an einem
+   * Ausfall- oder Material-Hinweis, auf der Tafel (`?mittel=`, ein Auftrag je Verlaufseintrag) wie
+   * hier im Block „Hinweise“. Der Reiter der Zeile wird gewählt, Zeile und Hinweis hervorgehoben.
+   */
+  const [markiert, setMarkiert] = useState<string | null>(null);
+  const eigenesMaterial = useMemo(
+    () => aktuell.material_mitglieder.map((m) => m.em_id),
+    [aktuell.material_mitglieder],
+  );
+  const mittelAuftrag = useLinkAuftrag();
+  useEffect(() => {
+    if (!searchParams.has('mittel') || mittelAuftrag.verbraucht()) return;
+    const mittel = parseMittelMarke(searchParams);
+    const ziel = mittel ? reiterDesMittels(mittel, eigenesMaterial) : null;
+    mittelAuftrag.weiter((naechste) => {
+      naechste.delete('mittel');
+      if (ziel) naechste.set('reiter', ziel);
+    });
+    if (!mittel) return;
+    if (ziel) setEigeneWahl(true);
+    setMarkiert(mittel);
+  }, [searchParams, mittelAuftrag, eigenesMaterial]);
+  useEffect(() => {
+    if (!markiert) return;
+    // Die Zeile steht erst im DOM, wenn der Reiter gezeichnet und seine Listen geladen sind (kalt
+    // aus einem Eingang oder nach Neuladen): kurz nachsehen, bis sie da ist; bleibt sie aus (etwa
+    // Material auf einem Fahrzeug), der Hinweis.
+    let versuche = 0;
+    const t = window.setInterval(() => {
+      versuche += 1;
+      const zeile = document.querySelector(`[data-mittel="${markiert}"]`);
+      const ziel =
+        zeile ??
+        (versuche >= 20 ? document.querySelector(`[data-mittel="hinweis-${markiert}"]`) : null);
+      if (ziel || versuche >= 20) {
+        ziel?.scrollIntoView?.({ block: 'center' });
+        window.clearInterval(t);
+      }
+    }, 150);
+    return () => window.clearInterval(t);
+  }, [markiert, reiter]);
+  const zeigeMittel = (mittel: string) => {
+    const schluessel = parseMittelMarke(new URLSearchParams({ mittel }));
+    if (!schluessel) return;
+    const ziel = reiterDesMittels(schluessel, eigenesMaterial);
+    // Material auf einem Fahrzeug hat hier keine Zeile: dann die Materialliste mit dem Posten.
+    if (ziel == null && freigabeVon('material', freigaben) === true) {
+      void navigate(materialPfad(einsatzId, { material: Number(schluessel.slice(3)) }));
+      return;
+    }
+    if (ziel) {
+      setEigeneWahl(true);
+      setReiterAdresse(ziel);
+    }
+    setMarkiert(schluessel);
+  };
+
+  /*
+   * Hinweise der Einheit mit ihren Auswegen (LLH-2559, vorher im Seitenblick der Seite „Kräfte“):
+   * dieselben wie an der Karte der Tafel. „Rückmeldung erfassen“ steht ohne Recht gesperrt mit
+   * Kurzgrund (M16); ohne lesbare Meldungen gibt es weder Feld noch Knopf.
+   */
+  const hinweise = lage.hinweise.get(`eh-${einheitId}`) ?? [];
+  const [rueckmeldungOffen, setRueckmeldungOffen] = useState(false);
+  const rueckmeldungErfassen: RueckmeldungErfassen | null =
+    lage.rueckmeldungZustand !== 'daten'
+      ? null
+      : darfErfassungBeantragen(einsatz, 'meldungen')
+        ? { onOeffnen: () => setRueckmeldungOffen(true) }
+        : { gesperrt: einsatzRechteGrund(einsatz, 'meldungen', 'record') };
+  // „Desinfektion erfassen“ (LLH-2431): setzt den Posten wieder einsatzbereit, mit Quittung.
+  const darfMaterial = darfImEinsatzSchreiben(einsatz, 'material');
+  const materialFehler = useZeilenFehler<number>();
+  const materialWechsel = useMaterialStatusWechsel(einsatzId, materialFehler);
+  const desinfektionErfassen = (mittelKey: string): DesinfektionErfassen | null => {
+    const em = mittelKey.startsWith('em-')
+      ? materialQuery.data?.find((x) => x.id === Number(mittelKey.slice(3)))
+      : undefined;
+    if (!em || em.status !== 'desinfektion_noetig') return null;
+    if (!darfMaterial) return { gesperrt: einsatzRechteGrund(einsatz, 'material') };
+    const laeuft = materialWechsel.laeuftFuer(em.id);
+    return {
+      onErfassen: () => materialWechsel.setze(em, 'einsatzbereit'),
+      laeuft,
+      wartet: materialWechsel.beschaeftigt && !laeuft,
+      fehler: materialFehler.grund(em.id),
+    };
+  };
+  /** Name des Postens zu einem Hinweis, auch aus der Beladung eines Fahrzeugs. */
+  const postenName = (mittelKey: string): string | null => {
+    const suche = (zeilen: readonly RasterZeile[] | undefined): string | null => {
+      for (const z of zeilen ?? []) {
+        if (z.key === mittelKey) return z.bezeichnung;
+        const tiefer = z.art === 'einheit' ? null : suche(z.children);
+        if (tiefer) return tiefer;
+      }
+      return null;
+    };
+    return suche(lage.zeile(`eh-${einheitId}`)?.children);
+  };
+
   // Ablage für eine gezogene Person (Zusatzweg neben „→ <Einheit>“).
   const [ablageZiel, setAblageZiel] = useState(false);
   /**
@@ -797,263 +919,292 @@ function EinheitAnsicht({
         materialQuery.dataUpdatedAt,
       )}
     >
-      <div
-        className="arbeitsplatz"
-        data-lfh="einheit-arbeitsplatz"
-        data-form={tabletForm ? 'tablet' : 'voll'}
-      >
-        {!tabletForm && gliederungBereich}
+      <MittelMarkeAnbieter value={markiert}>
+        <div
+          className="arbeitsplatz"
+          data-lfh="einheit-arbeitsplatz"
+          data-form={tabletForm ? 'tablet' : 'voll'}
+        >
+          {!tabletForm && gliederungBereich}
 
-        <div data-bereich="mitte">
-          <Stapel abstand="md">
-            {tabletForm && (
-              <div data-lfh="arbeitsplatz-blaetter" className="arbeitsplatz-blaetter">
-                <Button onClick={() => setBlatt('gliederung')} aria-haspopup="dialog">
-                  Gliederung
-                </Button>
-                <Button onClick={() => setBlatt('personen')} aria-haspopup="dialog">
-                  Personen · {freiZahl} frei
-                </Button>
-              </div>
-            )}
-            <EinheitFelder
-              einheit={aktuell}
-              einheiten={einheiten}
-              abschnitte={abschnitteQuery.data}
-              canEdit={rechte.canEditEinheit}
-              onPatch={onPatch}
-              dienst={lage.dienst.get(einheitId) ?? null}
-              grenzwerte={lage.grenzwerte}
-              abloesung={dienstHinweis ? abloesen : null}
-            />
-
-            {/* Offene Übernahme (LLH-1075, D14): über den Reitern, nur mit Recht Einheiten;
-                Abweisen entlässt die Fahrzeuge und braucht deren Freigabe und Schreibrecht
-                (LLH-2525). Ohne Recht bleibt das Kennzeichen in den Angaben. */}
-            {aktuell.nicht_uebernommen_seit != null && rechte.canEditEinheit && (
-              <EinheitUebernahme
-                key={aktuell.id}
-                einsatzId={einsatzId}
+          <div data-bereich="mitte">
+            <Stapel abstand="md">
+              {tabletForm && (
+                <div data-lfh="arbeitsplatz-blaetter" className="arbeitsplatz-blaetter">
+                  <Button onClick={() => setBlatt('gliederung')} aria-haspopup="dialog">
+                    Gliederung
+                  </Button>
+                  <Button onClick={() => setBlatt('personen')} aria-haspopup="dialog">
+                    Personen · {freiZahl} frei
+                  </Button>
+                </div>
+              )}
+              <EinheitFelder
                 einheit={aktuell}
                 einheiten={einheiten}
                 abschnitte={abschnitteQuery.data}
-                canAbweisen={darfZielmodulSchreiben(einsatz, 'fahrzeuge', freigaben)}
-                onAbgewiesen={zurTafelOhneEinheit}
+                canEdit={rechte.canEditEinheit}
+                onPatch={onPatch}
+                dienst={lage.dienst.get(einheitId) ?? null}
+                grenzwerte={lage.grenzwerte}
+                abloesung={dienstHinweis ? abloesen : null}
+                rueckmeldung={{
+                  zustand: lage.rueckmeldungZustand,
+                  anzeige: lage.rueckmeldung.get(`eh-${einheitId}`) ?? null,
+                  erfassen: rueckmeldungErfassen,
+                  imHinweis: hinweise.some(istRueckmeldungHinweis),
+                }}
+                status={
+                  aktuell.fahrzeug_mitglieder.length === 0 ? (
+                    <StatusZeile
+                      einheit={aktuell}
+                      canEdit={rechte.canEditEinheit}
+                      onSetHandStatus={(statusId) => handStatus.mutateAsync(statusId)}
+                    />
+                  ) : null
+                }
               />
-            )}
+              <EinheitHinweise
+                hinweise={hinweise}
+                markiert={markiert}
+                rueckmeldungErfassen={rueckmeldungErfassen}
+                abloesungPlanen={dienstHinweis ? abloesen : null}
+                desinfektionErfassen={desinfektionErfassen}
+                postenName={postenName}
+                onAnsehen={zeigeMittel}
+              />
 
-            <Segmentleiste<Reiter>
-              rolle="tablist"
-              beschriftung="Bereich der Einheit"
-              optionen={REITER_FOLGE.map((r) => ({
-                wert: r,
-                label: REITER_LABEL[r],
-                steuert: reiterId(r),
-              }))}
-              wert={reiter}
-              onWechsel={(r) => {
-                setEigeneWahl(true);
-                setReiterAdresse(r);
-              }}
-            />
-
-            {panel(
-              'besatzung',
-              <div
-                data-lfh="besatzung-ablage"
-                data-ziel={ablageZiel ? 'ja' : undefined}
-                {...ablage}
-              >
-                {/* Jede Handlung hier wirkt mit dem Klick: die Zeile erscheint, wandert oder
-                    verschwindet, das quittiert ohne Satz (LFH-1078). */}
-                <FahrzeugeBesatzung
+              {/* Offene Übernahme (LLH-1075, D14): über den Reitern, nur mit Recht Einheiten;
+                Abweisen entlässt die Fahrzeuge und braucht deren Freigabe und Schreibrecht
+                (LLH-2525). Ohne Recht bleibt das Kennzeichen in den Angaben. */}
+              {aktuell.nicht_uebernommen_seit != null && rechte.canEditEinheit && (
+                <EinheitUebernahme
+                  key={aktuell.id}
                   einsatzId={einsatzId}
-                  einheit={aktuell}
-                  mittel={besatzungMittel}
-                  personal={besatzungPersonal}
-                  rechte={rechte}
-                  listState={besatzungListState}
-                  onReload={() => {
-                    void personalQuery.refetch();
-                    void fahrzeugeQuery.refetch();
-                  }}
-                  onSetFuehrer={setFuehrer}
-                  errors={besatzungErrors}
-                  onGehalten={setGehalteneFahrzeuge}
-                >
-                  {/* Erst mit den Freigaben: die Auswahl fragt den Stamm nur mit Freigabe ab,
-                      und ein Feld, das kurz offen und dann gesperrt stünde, spränge unter dem
-                      Zeiger. */}
-                  {freigabenDa && (
-                    <>
-                      <ZuordnenAuswahl
-                        art="personal"
-                        einsatzId={einsatzId}
-                        einheitId={einheitId}
-                        rechte={rechte}
-                        einsatzList={personalQuery}
-                      />
-                      <ZuordnenAuswahl
-                        art="fahrzeug"
-                        einsatzId={einsatzId}
-                        einheitId={einheitId}
-                        rechte={rechte}
-                        einsatzList={fahrzeugeQuery}
-                      />
-                    </>
-                  )}
-                </FahrzeugeBesatzung>
-                <QualiZeile quali={personen.quali} />
-              </div>,
-            )}
-
-            {panel(
-              'angaben',
-              <Stapel abstand="md">
-                <EinheitKopf
                   einheit={aktuell}
                   einheiten={einheiten}
-                  typen={typenQuery}
-                  abschnitte={abschnitteQuery}
-                  canEdit={rechte.canEditEinheit}
-                  canAnlegenAbschnitt={rechte.canAnlegenAbschnitt}
-                  orgDefault={orgDefault}
-                  onPatch={onPatch}
-                  feldmarke={feldmarke}
-                  onSetHandStatus={(statusId) => handStatus.mutateAsync(statusId)}
-                  nachforderungPfad={
-                    aktuell.nachforderung_id != null &&
-                    istKeyFreigegeben('nachforderungen', freigaben)
-                      ? nachforderungenPfad(einsatzId, { nachforderung: aktuell.nachforderung_id })
-                      : null
-                  }
+                  abschnitte={abschnitteQuery.data}
+                  canAbweisen={darfZielmodulSchreiben(einsatz, 'fahrzeuge', freigaben)}
+                  onAbgewiesen={zurTafelOhneEinheit}
                 />
-                {/* Aufträge an die Einheit (LLH-2411): das andere Ende von „Empfänger“. */}
-                <AuftraegeDesEmpfaengers
-                  einsatzId={einsatzId}
-                  empf={`einheit:${einheitId}`}
-                  name="Einheit"
-                  freigaben={freigaben}
-                />
-                <EinheitFunk
-                  einheit={aktuell}
-                  einsatzId={einsatzId}
-                  canEdit={rechte.canEditEinheit}
-                  onPatch={onPatch}
-                  feldmarke={feldmarke}
-                  onSprechgruppen={(aenderung, onSchritt) =>
-                    sprechgruppen.mutateAsync({ aenderung, onSchritt })
-                  }
-                />
-                <EinheitZeichenPaneel
-                  einheit={aktuell}
-                  canEdit={rechte.canEditEinheit}
-                  orgDefault={orgDefault}
-                  onPatchZeichen={onPatchZeichen}
-                />
-                {/* Bucht der Storno aus einem Raum aus, braucht er dessen Schreibrecht
+              )}
+
+              <Segmentleiste<Reiter>
+                rolle="tablist"
+                beschriftung="Bereich der Einheit"
+                optionen={REITER_FOLGE.map((r) => ({
+                  wert: r,
+                  label: REITER_LABEL[r],
+                  steuert: reiterId(r),
+                }))}
+                wert={reiter}
+                onWechsel={(r) => {
+                  setEigeneWahl(true);
+                  setReiterAdresse(r);
+                }}
+              />
+
+              {panel(
+                'besatzung',
+                <div
+                  data-lfh="besatzung-ablage"
+                  data-ziel={ablageZiel ? 'ja' : undefined}
+                  {...ablage}
+                >
+                  {/* Jede Handlung hier wirkt mit dem Klick: die Zeile erscheint, wandert oder
+                    verschwindet, das quittiert ohne Satz (LFH-1078). */}
+                  <FahrzeugeBesatzung
+                    einsatzId={einsatzId}
+                    einheit={aktuell}
+                    mittel={besatzungMittel}
+                    personal={besatzungPersonal}
+                    rechte={rechte}
+                    listState={besatzungListState}
+                    onReload={() => {
+                      void personalQuery.refetch();
+                      void fahrzeugeQuery.refetch();
+                    }}
+                    onSetFuehrer={setFuehrer}
+                    errors={besatzungErrors}
+                    onGehalten={setGehalteneFahrzeuge}
+                    helferLesbar={hatRecht(einsatz, 'incident:helpers')}
+                  >
+                    {/* Erst mit den Freigaben: die Auswahl fragt den Stamm nur mit Freigabe ab,
+                      und ein Feld, das kurz offen und dann gesperrt stünde, spränge unter dem
+                      Zeiger. */}
+                    {freigabenDa && (
+                      <>
+                        <ZuordnenAuswahl
+                          art="personal"
+                          einsatzId={einsatzId}
+                          einheitId={einheitId}
+                          rechte={rechte}
+                          einsatzList={personalQuery}
+                        />
+                        <ZuordnenAuswahl
+                          art="fahrzeug"
+                          einsatzId={einsatzId}
+                          einheitId={einheitId}
+                          rechte={rechte}
+                          einsatzList={fahrzeugeQuery}
+                        />
+                      </>
+                    )}
+                  </FahrzeugeBesatzung>
+                  <QualiZeile quali={personen.quali} />
+                </div>,
+              )}
+
+              {panel(
+                'angaben',
+                <Stapel abstand="md">
+                  <EinheitKopf
+                    einheit={aktuell}
+                    einheiten={einheiten}
+                    typen={typenQuery}
+                    abschnitte={abschnitteQuery}
+                    canEdit={rechte.canEditEinheit}
+                    canAnlegenAbschnitt={rechte.canAnlegenAbschnitt}
+                    orgDefault={orgDefault}
+                    onPatch={onPatch}
+                    feldmarke={feldmarke}
+                    onSetHandStatus={(statusId) => handStatus.mutateAsync(statusId)}
+                    nachforderungPfad={
+                      aktuell.nachforderung_id != null &&
+                      istKeyFreigegeben('nachforderungen', freigaben)
+                        ? nachforderungenPfad(einsatzId, {
+                            nachforderung: aktuell.nachforderung_id,
+                          })
+                        : null
+                    }
+                  />
+                  {/* Aufträge an die Einheit (LLH-2411): das andere Ende von „Empfänger“. */}
+                  <AuftraegeDesEmpfaengers
+                    einsatzId={einsatzId}
+                    empf={`einheit:${einheitId}`}
+                    name="Einheit"
+                    freigaben={freigaben}
+                  />
+                  <EinheitFunk
+                    einheit={aktuell}
+                    einsatzId={einsatzId}
+                    canEdit={rechte.canEditEinheit}
+                    onPatch={onPatch}
+                    feldmarke={feldmarke}
+                    onSprechgruppen={(aenderung, onSchritt) =>
+                      sprechgruppen.mutateAsync({ aenderung, onSchritt })
+                    }
+                  />
+                  <EinheitZeichenPaneel
+                    einheit={aktuell}
+                    canEdit={rechte.canEditEinheit}
+                    orgDefault={orgDefault}
+                    onPatchZeichen={onPatchZeichen}
+                  />
+                  {/* Bucht der Storno aus einem Raum aus, braucht er dessen Schreibrecht
                     (LLH-2525). */}
-                {rechte.canEditEinheit &&
-                  aktuell.nachforderung_id != null &&
-                  istKeyFreigegeben('nachforderungen', freigaben) &&
-                  (!aktuell.storno_bucht_aus_raum ||
-                    darfZielmodulSchreiben(einsatz, 'bereitstellungsraeume', freigaben)) && (
-                    <EinheitUebernahmeStorno
-                      nachforderungId={aktuell.nachforderung_id}
-                      onStornieren={() => uebernahmeStorno.mutateAsync()}
+                  {rechte.canEditEinheit &&
+                    aktuell.nachforderung_id != null &&
+                    istKeyFreigegeben('nachforderungen', freigaben) &&
+                    (!aktuell.storno_bucht_aus_raum ||
+                      darfZielmodulSchreiben(einsatz, 'bereitstellungsraeume', freigaben)) && (
+                      <EinheitUebernahmeStorno
+                        nachforderungId={aktuell.nachforderung_id}
+                        onStornieren={() => uebernahmeStorno.mutateAsync()}
+                      />
+                    )}
+                  {/* Koppeln nur mit `incident:devices` (`EinsatzLeitungszugriff`), LLH-1579,
+                    LLH-2282. */}
+                  {darfSchreiben && hatRecht(einsatz, 'incident:devices') && (
+                    <Paneel titel="Gerät" koerperPolster>
+                      <Button
+                        onClick={() =>
+                          void navigate(
+                            einsatzEinstellungenPfad(einsatzId, 'geraete', { einheit: einheitId }),
+                          )
+                        }
+                      >
+                        Gerät koppeln
+                      </Button>
+                    </Paneel>
+                  )}
+                  {rechte.canEditEinheit && (
+                    <EinheitAufloesen
+                      onAufloesen={() => aufloesen.mutateAsync()}
+                      onStornieren={() => stornieren.mutateAsync()}
                     />
                   )}
-                {/* Koppeln nur mit `incident:devices` (`EinsatzLeitungszugriff`), LLH-1579,
-                    LLH-2282. */}
-                {darfSchreiben && hatRecht(einsatz, 'incident:devices') && (
-                  <Paneel titel="Gerät" koerperPolster>
-                    <Button
-                      onClick={() =>
-                        void navigate(
-                          einsatzEinstellungenPfad(einsatzId, 'geraete', { einheit: einheitId }),
-                        )
-                      }
-                    >
-                      Gerät koppeln
-                    </Button>
-                  </Paneel>
+                </Stapel>,
+              )}
+
+              {panel(
+                'material',
+                <EinheitMaterial
+                  einsatzId={einsatzId}
+                  einheit={aktuell}
+                  rechte={rechte}
+                  materialList={materialQuery}
+                />,
+              )}
+
+              {panel(
+                'zeitachse',
+                // Kräfte-Zeitachse (LFH-552): Einsatzdauer und Ereignisse der Einheit; ein Nachtrag
+                // gilt per Fan-out auch für ihre Personen.
+                <Paneel titel="Zeitachse" koerperPolster>
+                  <KraftZeitachse
+                    einsatzId={einsatzId}
+                    art="einheit"
+                    id={einheitId}
+                    kennung={aktuell.name}
+                    darfSchreiben={darfSchreiben}
+                  />
+                </Paneel>,
+              )}
+
+              <div className="arbeitsplatz-fuss" data-lfh="einheit-fuss">
+                {rechte.canEditEinheit && (
+                  <Button onClick={() => setBilden('unter')}>Untereinheit bilden</Button>
+                )}
+                <AbloesenKnopf abloesen={abloesen} />
+                {rechte.canEditEinheit && (
+                  <Button onClick={() => setEntlassenOffen(true)}>Entlassen</Button>
                 )}
                 {rechte.canEditEinheit && (
-                  <EinheitAufloesen
-                    onAufloesen={() => aufloesen.mutateAsync()}
-                    onStornieren={() => stornieren.mutateAsync()}
-                  />
+                  <Popconfirm
+                    title="Einheit auflösen?"
+                    description="Mitglieder werden frei, Unter-Einheiten rücken eine Ebene hoch, gekoppelte Geräte enden."
+                    okText="Einheit auflösen"
+                    okButtonProps={{ danger: true }}
+                    onConfirm={() => aufloesenFuss.mutate()}
+                  >
+                    <Button danger loading={aufloesenFuss.isPending}>
+                      Auflösen
+                    </Button>
+                  </Popconfirm>
                 )}
-              </Stapel>,
-            )}
-
-            {panel(
-              'material',
-              <EinheitMaterial
+                {!kraefteGesperrt && (
+                  <Button onClick={() => void navigate(zurTafel)}>Zur Tafel</Button>
+                )}
+              </div>
+              <EinheitEntlassen
                 einsatzId={einsatzId}
-                einheit={aktuell}
-                rechte={rechte}
-                materialList={materialQuery}
-              />,
-            )}
+                einheit={entlassenOffen ? { id: einheitId, name: aktuell.name } : null}
+                onSchliessen={() => setEntlassenOffen(false)}
+                onEntlassen={(eid, name) => {
+                  setEntlassenOffen(false);
+                  zurTafelOhneEinheit({ einheitEntlassen: { eid, name } });
+                }}
+              />
+              {aufloesenFuss.isError && (
+                <ZeilenFehler fehler={aufloesenFuss.error} fallback="Auflösen fehlgeschlagen" />
+              )}
+            </Stapel>
+          </div>
 
-            {panel(
-              'zeitachse',
-              // Kräfte-Zeitachse (LFH-552): Einsatzdauer und Ereignisse der Einheit; ein Nachtrag
-              // gilt per Fan-out auch für ihre Personen.
-              <Paneel titel="Zeitachse" koerperPolster>
-                <KraftZeitachse
-                  einsatzId={einsatzId}
-                  art="einheit"
-                  id={einheitId}
-                  kennung={aktuell.name}
-                  darfSchreiben={darfSchreiben}
-                />
-              </Paneel>,
-            )}
-
-            <div className="arbeitsplatz-fuss" data-lfh="einheit-fuss">
-              {rechte.canEditEinheit && (
-                <Button onClick={() => setBilden('unter')}>Untereinheit bilden</Button>
-              )}
-              <AbloesenKnopf abloesen={abloesen} />
-              {rechte.canEditEinheit && (
-                <Button onClick={() => setEntlassenOffen(true)}>Entlassen</Button>
-              )}
-              {rechte.canEditEinheit && (
-                <Popconfirm
-                  title="Einheit auflösen?"
-                  description="Mitglieder werden frei, Unter-Einheiten rücken eine Ebene hoch, gekoppelte Geräte enden."
-                  okText="Einheit auflösen"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() => aufloesenFuss.mutate()}
-                >
-                  <Button danger loading={aufloesenFuss.isPending}>
-                    Auflösen
-                  </Button>
-                </Popconfirm>
-              )}
-              {!kraefteGesperrt && (
-                <Button onClick={() => void navigate(zurTafel)}>Zur Tafel</Button>
-              )}
-            </div>
-            <EinheitEntlassen
-              einsatzId={einsatzId}
-              einheit={entlassenOffen ? { id: einheitId, name: aktuell.name } : null}
-              onSchliessen={() => setEntlassenOffen(false)}
-              onEntlassen={(eid, name) => {
-                setEntlassenOffen(false);
-                zurTafelOhneEinheit({ einheitEntlassen: { eid, name } });
-              }}
-            />
-            {aufloesenFuss.isError && (
-              <ZeilenFehler fehler={aufloesenFuss.error} fallback="Auflösen fehlgeschlagen" />
-            )}
-          </Stapel>
+          {!tabletForm && personenBereich}
         </div>
-
-        {!tabletForm && personenBereich}
-      </div>
+      </MittelMarkeAnbieter>
 
       {tabletForm && (
         <>
@@ -1106,6 +1257,22 @@ function EinheitAnsicht({
             ? { einheitId, name: aktuell.name, abschnittId: aktuell.abschnitt_id ?? null }
             : null
         }
+      />
+      <RueckmeldungDialog
+        einsatzId={einsatzId}
+        einheit={
+          rueckmeldungOffen
+            ? {
+                einheitId,
+                bezeichnung: aktuell.name,
+                funkrufname: aktuell.funkrufname ?? null,
+              }
+            : null
+        }
+        einheiten={[...einheiten]}
+        abschnitte={abschnitteQuery.data ?? []}
+        ohneLagemeldungsart={nurErfassen(einsatz, 'meldungen')}
+        onSchliessen={() => setRueckmeldungOffen(false)}
       />
       <PersonalDisponierenModal
         offen={disponieren}

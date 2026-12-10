@@ -228,12 +228,8 @@ function EinheitAusVorlage({
         void qc.invalidateQueries({ queryKey: key });
       message.success('Einheit gebildet');
       if (!stehtRef.current) return;
-      // Ins Meldebild mit der neuen Einheit (D12), ohne dessen Freigabe in ihre Ansicht.
-      void navigate(
-        sprungGesperrt('kraefteuebersicht')
-          ? einheitDetailPfad(einsatzId, ergebnis.einheit_id)
-          : kraefteuebersichtPfad(einsatzId, { einheit: ergebnis.einheit_id }),
-      );
+      // In den Arbeitsplatz der neuen Einheit (D12; seit LLH-2559 statt des Seitenblicks).
+      void navigate(einheitDetailPfad(einsatzId, ergebnis.einheit_id));
     },
   });
 

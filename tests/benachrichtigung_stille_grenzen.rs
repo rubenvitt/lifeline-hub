@@ -309,28 +309,28 @@ async fn dienst_zu_lang_einer_untereinheit_springt_zur_schicht_des_verbands() {
     );
 }
 
-/// Ohne laufende Schicht öffnet der Sprung den Seitenblick der Einheit in der Kräfteübersicht.
+/// Ohne laufende Schicht öffnet der Sprung den Arbeitsplatz der Einheit (LLH-2559).
 #[tokio::test]
-async fn dienst_zu_lang_ohne_schicht_oeffnet_den_seitenblick() {
+async fn dienst_zu_lang_ohne_schicht_oeffnet_den_arbeitsplatz() {
     let w = welt().await;
     let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
     assert_eq!(
         dienst_zu_lang_pfad(&w, zug).await,
-        format!("/einsaetze/{}/kraefteuebersicht?einheit={zug}", w.einsatz)
+        format!("/einsaetze/{}/einheiten/{zug}", w.einsatz)
     );
 }
 
-/// Ein Sprung auf eine gesperrte Seite wäre keiner: ist die Ablösung ausgeblendet, bleibt der
-/// Seitenblick.
+/// Ein Sprung auf eine gesperrte Seite wäre keiner: ist die Ablösung ausgeblendet, öffnet der
+/// Arbeitsplatz der Einheit.
 #[tokio::test]
-async fn dienst_zu_lang_bei_ausgeblendeter_abloesung_oeffnet_den_seitenblick() {
+async fn dienst_zu_lang_bei_ausgeblendeter_abloesung_oeffnet_den_arbeitsplatz() {
     let w = welt().await;
     let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
     w.laufende_schicht(zug).await;
     w.modul_ausblenden("abloesung").await;
     assert_eq!(
         dienst_zu_lang_pfad(&w, zug).await,
-        format!("/einsaetze/{}/kraefteuebersicht?einheit={zug}", w.einsatz)
+        format!("/einsaetze/{}/einheiten/{zug}", w.einsatz)
     );
 }
 
@@ -367,7 +367,7 @@ impl Welt {
 }
 
 /// Eine aufgelöste Einheit fehlt in der Kräfteübersicht (LLH-2482): „Dienst zu lang“ springt
-/// dann zur Einheit selbst, die ihr Modul mit Verlauf weiter zeigt, statt in den Seitenblick.
+/// dann zur Einheit selbst, die ihr Modul mit Verlauf weiter zeigt, statt zur Schicht ihres Verbands.
 #[tokio::test]
 async fn dienst_zu_lang_einer_aufgeloesten_einheit_springt_zur_einheit() {
     let w = welt().await;
@@ -402,8 +402,8 @@ async fn dienst_zu_lang_einer_aufgeloesten_untereinheit_springt_zur_einheit() {
     );
 }
 
-/// Dasselbe für „Rückmeldung überfällig“ (LLH-2482): eine inzwischen aufgelöste Einheit öffnet
-/// nicht den Seitenblick, sondern die Einheit.
+/// Dasselbe für „Rückmeldung überfällig“ (LLH-2482): auch eine inzwischen aufgelöste Einheit
+/// öffnet die Einheit (seit LLH-2559 der eine Sprung des Eingangs).
 #[tokio::test]
 async fn rueckmeldung_ueberfaellig_einer_aufgeloesten_einheit_springt_zur_einheit() {
     use lifeline_hub::meldung::rueckmeldung::ueberfaellige_melden;
@@ -416,7 +416,7 @@ async fn rueckmeldung_ueberfaellig_einer_aufgeloesten_einheit_springt_zur_einhei
     );
     assert_eq!(
         w.pfad("rueckmeldung_ueberfaellig").await,
-        format!("/einsaetze/{}/kraefteuebersicht?einheit={zug}", w.einsatz)
+        format!("/einsaetze/{}/einheiten/{zug}", w.einsatz)
     );
     w.aufloesen(zug).await;
     assert_eq!(

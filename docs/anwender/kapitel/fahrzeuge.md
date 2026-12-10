@@ -160,8 +160,8 @@ dieses Recht steht er ohne Rahmen da.
 Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Liste beim Fahrzeug „Details“ aufklappen; bei einem Fahrzeug ohne Besatzung genügt ein
-   Klick auf „Besatzung nicht erfasst“. Aus dem Seitenblick der Seite „Kräfte“ führt „Besatzung
-   erfassen ›“ an dieselbe Stelle.
+   Klick auf „Besatzung nicht erfasst“. Im Arbeitsplatz einer Einheit setzt der Reiter
+   „Besatzung“ Kräfte direkt auf ihre Fahrzeuge (Kapitel [Einheiten](einheiten.md)).
 2. Unter „Kraft zur Besatzung …“ eine Person wählen. Sie steht sofort in der Besatzung. Gibt es
    die Person im Einsatz noch nicht, ihren Namen tippen und „„‹Name›“ als Person anlegen“ wählen:
    Sie wird als Ad-hoc-Kraft disponiert und sitzt danach auf dem Fahrzeug. Der Name einer Person
@@ -340,8 +340,8 @@ Personen zu und gilt ganz oder gar nicht.
 ### Beladung
 
 Die Beladung ist das Material, dessen Ort das Fahrzeug ist (Kapitel [Material](material.md)). Sie
-steht im Seitenblick der Seite „Kräfte“ unter dem Fahrzeug nach der Besatzung, und ein ausgefallener Posten darin tönt
-die Einheit des Fahrzeugs. Ein Posten von einem anderen Ort wird ohne Rückfrage umgehängt; das
+steht im Lagebericht der Seite „Kräfte“ unter dem Fahrzeug nach der Besatzung, und ein
+ausgefallener Posten darin tönt die Einheit des Fahrzeugs. Ein Posten von einem anderen Ort wird ohne Rückfrage umgehängt; das
 Einsatztagebuch nennt den alten und den neuen Ort. Ohne Freigabe des Moduls Material steht der
 Block „Beladung“ mit „Modul Material gesperrt“ statt der Posten, und „Material zuordnen …“ und
 „Material erfassen“ sind gesperrt.
@@ -359,8 +359,8 @@ weitergegebener Link zeigen dieselbe Liste. Wer die Liste später über das Modu
 findet die Einschränkung vom letzten Mal, bis zur Abmeldung. Welche Spalten ausgeblendet sind,
 merkt sich das Gerät.
 
-Ein Sprung auf ein bestimmtes Fahrzeug, etwa „Besatzung erfassen ›“ aus dem Seitenblick, öffnet
-die Liste ohne die Einschränkung vom letzten Mal, damit das Fahrzeug sicher dasteht; beim nächsten
+Ein Sprung auf ein bestimmtes Fahrzeug, etwa über seinen Funkrufnamen an einer anderen Stelle,
+öffnet die Liste ohne die Einschränkung vom letzten Mal, damit das Fahrzeug sicher dasteht; beim nächsten
 Öffnen über das Modulpanel gilt sie wieder. Verbirgt die Einschränkung der gerade offenen Liste das
 Ziel, steht darüber „‹Funkrufname› ist vom Filter verborgen“; „‹Funkrufname› zeigen“ setzt Suche
 und Filter zurück und führt an die Zeile.
