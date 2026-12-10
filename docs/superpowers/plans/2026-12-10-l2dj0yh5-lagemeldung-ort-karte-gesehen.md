@@ -31,7 +31,7 @@
 ### Task 1: Backend — Spalte, drei Schreibwege, Antwort
 
 **Files:**
-- Create: `migrations/0453_meldung_lage_ort.sql` (`ALTER TABLE meldung ADD COLUMN lage_ort TEXT;`)
+- Create: `migrations/0454_meldung_lage_ort.sql` (`ALTER TABLE meldung ADD COLUMN lage_ort TEXT;`)
 - Modify: `src/meldung/mod.rs` (`LAGE_ORT_MAX`, `LageMeldungAnzeige.ort: Option<String>`)
 - Modify: `src/routes/meldung.rs` (`NeueMeldung.lage_ort`, `LagerelevantReq.ort`), `src/meldung/repo.rs` (Insert, `als_lagerelevant`, Lage-Abfrage)
 - Modify: `src/routes/meldung_korrektur.rs` (`MeldungAenderung.lage_ort` tri-state), `src/meldung/korrektur.rs` (`Aenderung.lage_ort`, `Stand.lage_ort`, `Ziel.lage_ort`, ETB-Teile, UPDATE)

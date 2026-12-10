@@ -64,7 +64,7 @@ test.describe(KAPITEL, () => {
     await dialog.getByLabel('Lage-Text').blur();
     await fotografiere(dialog, KAPITEL, 'in-die-lage-uebernehmen');
     // Ablauf weiter: verorten (im Gebiet des Demo-Szenarios) und übernehmen.
-    await dialog.getByPlaceholder('Koordinate eingeben').fill('50.9558, 10.2497');
+    await dialog.getByLabel('Ort (optional)').fill('50.9558, 10.2497');
     await dialog.getByRole('button', { name: 'Übernehmen' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('.ant-message').getByText('In die Lage übernommen')).toBeVisible();

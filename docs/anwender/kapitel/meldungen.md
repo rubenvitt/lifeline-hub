@@ -77,7 +77,7 @@ Für Einsatzverwaltung, Führungspersonal und Mitarbeit. Der Mitarbeit fehlen �
    „Inhalt fehlt · Absender fehlt“.
 
 Eine Meldung der Art „Lagemeldung“ steht ab dem Erfassen in den Lagemeldungen, auch nach außen; bei
-dieser Art steht unter „Weitere Angaben“ zusätzlich „Verortung (optional)“ (Kapitel
+dieser Art steht unter „Weitere Angaben“ zusätzlich „Ort (optional)“ (Kapitel
 [Lagemeldungen](lagemeldungen.md)).
 
 Absender und Empfänger dürfen frei getippt sein, etwa für eine fremde Einheit oder die Polizei vor
@@ -138,8 +138,8 @@ Für Einsatzverwaltung und Führungspersonal:
    ihrem Menü.
 2. Im Dialog „In die Lage übernehmen“ den „Lage-Text“ prüfen; leer bleibt der Wortlaut der
    Meldung.
-3. Bei Bedarf unter „Verortung (optional)“ einen Ort setzen. Ändern lässt er sich danach in den
-   Lagemeldungen (Kapitel [Lagemeldungen](lagemeldungen.md)).
+3. Bei Bedarf unter „Ort (optional)“ eine Adresse oder Koordinate setzen. Ändern lässt er sich
+   danach in den Lagemeldungen (Kapitel [Lagemeldungen](lagemeldungen.md)).
 4. „Übernehmen“ wählen. Die App meldet „In die Lage übernommen“.
 
 Die Meldung trägt danach „In der Lage ✓“ und erscheint in den Lagemeldungen (Kapitel
