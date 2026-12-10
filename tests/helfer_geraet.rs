@@ -1070,14 +1070,19 @@ async fn schalter_selbstanmeldung_schreibt_etb() {
 // ---------- Beitreten („Ich bin dabei“) ----------
 
 /// Antwort auf `POST …/join`: Status, Cookie aus `Set-Cookie` (nur `name=wert`) und Body.
-struct Beitritt {
-    status: StatusCode,
-    cookie: Option<String>,
-    body: Value,
+pub(crate) struct Beitritt {
+    pub(crate) status: StatusCode,
+    pub(crate) cookie: Option<String>,
+    pub(crate) body: Value,
 }
 
 /// `POST /api/helper-devices/me/incidents/{einsatz}/join` mit dem Geräteschlüssel.
-async fn beitreten(app: &axum::Router, key: &str, einsatz: i64, body: Value) -> Beitritt {
+pub(crate) async fn beitreten(
+    app: &axum::Router,
+    key: &str,
+    einsatz: i64,
+    body: Value,
+) -> Beitritt {
     beitreten_mit_cookie(app, key, None, einsatz, body).await
 }
 
@@ -1113,7 +1118,7 @@ async fn beitreten_mit_cookie(
 }
 
 /// Profil wie aus der App: Name, zwei Qualifikationen, Telefon.
-fn profil() -> Value {
+pub(crate) fn profil() -> Value {
     json!({
         "name": "Max M.",
         "qualifications": ["Sanitäter", "Gruppenführer"],

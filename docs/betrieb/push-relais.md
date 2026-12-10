@@ -42,7 +42,7 @@ Release-Builds in der Produktion).
 | `PUSH_RELAIS_APNS_KEY_ID` | leer | Key ID des Schlüssels. **Pflicht**, sonst weist Apple das Anbieter-Token ab. |
 | `PUSH_RELAIS_APNS_TEAM_ID` | leer | Team ID des Entwicklerkontos. **Pflicht.** |
 | `PUSH_RELAIS_BUNDLE_ID` | `dev.rubeen.lifeline.ios` | Bundle-ID der App; geht als `apns-topic` an Apple, wenn eine Nachricht kein `thema` nennt. |
-| `PUSH_RELAIS_WEITERE_BUNDLE_IDS` | ungesetzt | Weitere erlaubte Bundle-IDs als Komma-Liste, z. B. `dev.rubeen.lifeline.helfer` für Aufträge an die Helfer-App (ADR-0111). Eine Nachricht wählt sie mit `thema`; ein anderes Thema weist `senden` mit 422 ab. Derselbe `.p8`-Schlüssel gilt für alle Apps des Teams. **Vor** einem Server mit Helfer-Aufträgen ausrollen: ein älteres Relais sendet sonst mit dem Hauptbundle, und Apple lehnt ab. |
+| `PUSH_RELAIS_WEITERE_BUNDLE_IDS` | ungesetzt | Weitere erlaubte Bundle-IDs als Komma-Liste, z. B. `dev.rubeen.lifeline.helfer` für Aufträge an die Helfer-App (ADR-0176). Eine Nachricht wählt sie mit `thema`; ein anderes Thema weist `senden` mit 422 ab. Derselbe `.p8`-Schlüssel gilt für alle Apps des Teams. **Vor** einem Server mit Helfer-Aufträgen ausrollen: ein älteres Relais sendet sonst mit dem Hauptbundle, und Apple lehnt ab. |
 | `PUSH_RELAIS_LIMIT_MINUTE` | `600` | Nachrichten je Server und Minute; darüber antwortet das Relais mit 429. |
 | `PUSH_RELAIS_LIMIT_MINUTE_GESAMT` | `10000` | Nachrichten je Minute über alle Server zusammen (ADR-0130); darüber 429 mit `Retry-After`. Ein abgewiesener Aufruf zählt weder hier noch beim Server. |
 | `PUSH_RELAIS_REGISTRIERUNGEN_STUNDE` | `10` | Registrierungen (`POST /v1/server`) je IP und Stunde; IPv6 zählt je /56. |

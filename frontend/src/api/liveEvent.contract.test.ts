@@ -27,6 +27,9 @@ const NICHT_REGISTRY = [
   'praesenz',
   // Nur im Strom einer Helfer-Kopplung (Android-Helfer-App, ADR-0111); die Seite sieht es nie.
   'helfer_auftrag',
+  // Nur im Strom eines Helfergeräts (Android-Helfer-App, ADR-0176); die Seite sieht sie nie.
+  'helfer_alarm',
+  'helfer_alarm_ende',
 ] as const;
 
 /** Alle Wire-Event-Namen, die das Frontend kennt: Registry-Keys ∪ {@link NICHT_REGISTRY}. */

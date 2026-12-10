@@ -21,6 +21,7 @@ function geraet(extra: Partial<HelferGeraetAnzeige> & { id: number }): HelferGer
     requested_at: '2026-12-03 11:41:00',
     last_seen_at: null,
     switched_at: null,
+    group_ids: [],
     ...extra,
   };
 }

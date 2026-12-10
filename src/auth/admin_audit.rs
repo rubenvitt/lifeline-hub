@@ -225,6 +225,14 @@ wire_enum! {
         HelfergeraetEntsperrt => "helfergeraet_entsperrt",
         /// Helfergerät entfernt.
         HelfergeraetEntfernt => "helfergeraet_entfernt",
+        /// Helfergruppe angelegt (LLH-2566); Ziel ist die Kennung der Gruppe.
+        HelfergruppeAngelegt => "helfergruppe_angelegt",
+        /// Helfergruppe umbenannt.
+        HelfergruppeUmbenannt => "helfergruppe_umbenannt",
+        /// Helfergruppe gelöscht.
+        HelfergruppeGeloescht => "helfergruppe_geloescht",
+        /// Gruppen eines Helfergeräts gesetzt; Ziel ist das Gerät.
+        HelfergeraetGruppenGesetzt => "helfergeraet_gruppen_gesetzt",
         /// Eigene Einsatzrolle der Org angelegt (LLH-2282, Migration 0439); Ziel ist ihr Name.
         EinsatzrolleAngelegt => "einsatzrolle_angelegt",
         /// Name, Beschreibung oder Rechte einer eigenen Einsatzrolle geändert; Ziel ist der neue

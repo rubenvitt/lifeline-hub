@@ -761,6 +761,10 @@ fn serde_wire_gleich_as_str() {
         HelfergeraetGesperrt,
         HelfergeraetEntsperrt,
         HelfergeraetEntfernt,
+        HelfergruppeAngelegt,
+        HelfergruppeUmbenannt,
+        HelfergruppeGeloescht,
+        HelfergeraetGruppenGesetzt,
         EinsatzrolleAngelegt,
         EinsatzrolleGeaendert,
         EinsatzrolleGeloescht,
@@ -1914,6 +1918,8 @@ fn live_event_wire() {
         Praesenz => "praesenz",
         Helfer => "helfer",
         HelferAuftrag => "helfer_auftrag",
+        HelferAlarm => "helfer_alarm",
+        HelferAlarmEnde => "helfer_alarm_ende",
         Sprechgruppe => "sprechgruppe",
         Lagged => "lagged",
     } in lifeline_hub::live::LiveEvent::ALLE);
@@ -2533,4 +2539,15 @@ fn speicher_ablage_wire() {
         Removed => "removed",
         Unassigned => "unassigned",
     } in lifeline_hub::speicher_belegung::StorageArea::ALLE);
+}
+
+/// Helfer-Alarm (LLH-2566): Antwort eines Geräts; = CHECK von `helfer_alarm_empfaenger.antwort`
+/// (Migration 0453).
+#[test]
+fn helfer_alarm_antwort_wire() {
+    enum_wire!(lifeline_hub::helfer::alarm::AlarmAntwort {
+        Coming => "coming",
+        ComingIn => "coming_in",
+        NotComing => "not_coming",
+    } in lifeline_hub::helfer::alarm::AlarmAntwort::ALLE);
 }

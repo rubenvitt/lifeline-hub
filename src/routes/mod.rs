@@ -63,6 +63,7 @@ pub mod gefahr;
 pub mod geraet;
 pub mod health;
 pub mod helfer;
+pub mod helfer_alarm;
 pub mod helfer_geraet;
 pub mod infotelefon;
 pub mod instanz;

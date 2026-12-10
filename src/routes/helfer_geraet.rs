@@ -26,10 +26,12 @@ use crate::helfer::geraet::{
     self, GeraetZustand, HelferGeraetAnzeige, HelferGeraetEinsatz, HelferGeraetSelbst,
     HelferGeraetZugriff, Schaltung, SelbstanmeldungStand,
 };
+use crate::helfer::gruppe;
 use crate::helfer::sichtung;
 use crate::helfer::vermittlung::{ausgang, hub, MeldungArt};
 use crate::personal::QualifikationRef;
 use crate::routes::helfer::{AlteSitzung, EtbBeimAbmelden, KraftBeimAbmelden};
+use crate::routes::support::pflicht_max;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -505,6 +507,10 @@ pub struct BeitretenBody {
     /// gegen den Org-Schalter 422 `tracking_not_allowed`.
     #[serde(default)]
     pub track_person: bool,
+    /// Alarm, aus dem die Anmeldung kommt; gehört er dem Gerät und ist er offen, merkt sich seine
+    /// Empfängerzeile die neue Kopplung, sonst wird der Verweis ignoriert.
+    #[serde(default)]
+    pub alarm_id: Option<i64>,
 }
 
 /// Warum ein Beitreten in der Transaktion abgewiesen wird.
@@ -632,6 +638,18 @@ pub async fn beitreten(
             ip_text.as_deref(),
         )
         .await?;
+        if let Some(alarm_id) = body.alarm_id {
+            sqlx::query(
+                "UPDATE helfer_alarm_empfaenger SET kopplung_id = ? WHERE alarm_id = ? AND geraet_id = ? \
+                 AND alarm_id IN (SELECT id FROM helfer_alarm WHERE einsatz_id = ? AND beendet_at IS NULL)",
+            )
+            .bind(neu.kopplung_id)
+            .bind(alarm_id)
+            .bind(g.geraet_id)
+            .bind(einsatz_id)
+            .execute(&mut *conn)
+            .await?;
+        }
         if vermittelt_an.is_some() {
             let ziel = match ziel {
                 Some(z) => Some(hub::ziel_verweis(conn, einsatz_id, z).await?),
@@ -676,4 +694,129 @@ pub async fn beitreten(
     let jar = jar.add(crate::routes::auth::geraet_session_cookie(token, secure));
     let zustand: HelferZustand = anmeldung::zustand(&state.pool, neu.kopplung_id).await?;
     Ok((StatusCode::CREATED, jar, Json(zustand)).into_response())
+}
+
+// ---------- Gruppen (LLH-2566) ----------
+
+/// Body zum Anlegen und Umbenennen einer Gruppe.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct GruppeBody {
+    pub name: String,
+}
+
+/// Antwort auf das Anlegen einer Gruppe.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct GruppeAngelegt {
+    pub id: i64,
+}
+
+/// Body von `PUT /api/helper-devices/{id}/groups`: ersetzt die Gruppen des Geräts.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct GeraetGruppenBody {
+    pub group_ids: Vec<i64>,
+}
+
+fn gruppen_ziel(id: i64) -> String {
+    format!("Helfergruppe #{id}")
+}
+
+/// GET /api/helper-groups — die Gruppen der eigenen Organisation mit Gerätezahl.
+pub async fn gruppen_liste(
+    State(state): State<AppState>,
+    admin: AdminUser,
+) -> Result<Json<Vec<gruppe::HelferGruppe>>, AppError> {
+    Ok(Json(gruppe::liste(&state.pool, admin.0.org_id).await?))
+}
+
+/// POST /api/helper-groups — 201 `{id}`; 400 Name leer oder zu lang; 409 Name doppelt.
+pub async fn gruppe_anlegen(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+    JsonBody(body): JsonBody<GruppeBody>,
+) -> Result<(StatusCode, Json<GruppeAngelegt>), AppError> {
+    let name = pflicht_max(&body.name, "Name", gruppe::NAME_MAX)?;
+    let org_id = admin.0.org_id;
+    let id = crate::write_retry!(&state.pool, |conn| {
+        gruppe::anlegen(conn, org_id, &name).await
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::HelfergruppeAngelegt,
+        &gruppen_ziel(id),
+        peer_ip,
+    )
+    .await;
+    Ok((StatusCode::CREATED, Json(GruppeAngelegt { id })))
+}
+
+/// PATCH /api/helper-groups/{id} — umbenennen; 204, 404 fremd, 409 Name doppelt.
+pub async fn gruppe_umbenennen(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+    PfadParam(id): PfadParam<i64>,
+    JsonBody(body): JsonBody<GruppeBody>,
+) -> Result<StatusCode, AppError> {
+    let name = pflicht_max(&body.name, "Name", gruppe::NAME_MAX)?;
+    let org_id = admin.0.org_id;
+    crate::write_retry!(&state.pool, |conn| {
+        gruppe::umbenennen(conn, org_id, id, &name).await
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::HelfergruppeUmbenannt,
+        &gruppen_ziel(id),
+        peer_ip,
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// DELETE /api/helper-groups/{id} — 204; 404 fremd oder unbekannt.
+pub async fn gruppe_loeschen(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+    PfadParam(id): PfadParam<i64>,
+) -> Result<StatusCode, AppError> {
+    let org_id = admin.0.org_id;
+    crate::write_retry!(&state.pool, |conn| {
+        gruppe::loeschen(conn, org_id, id).await
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::HelfergruppeGeloescht,
+        &gruppen_ziel(id),
+        peer_ip,
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// PUT /api/helper-devices/{id}/groups — ersetzt die Gruppen des Geräts; 204; 404 für ein
+/// fremdes Gerät oder eine fremde Gruppe (nichts ändert sich).
+pub async fn geraet_gruppen_setzen(
+    State(state): State<AppState>,
+    PeerIp(peer_ip): PeerIp,
+    admin: AdminUser,
+    PfadParam(id): PfadParam<i64>,
+    JsonBody(body): JsonBody<GeraetGruppenBody>,
+) -> Result<StatusCode, AppError> {
+    let org_id = admin.0.org_id;
+    crate::write_retry!(&state.pool, |conn| {
+        gruppe::set_geraet_gruppen(conn, org_id, id, &body.group_ids).await
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::HelfergeraetGruppenGesetzt,
+        &geraet::spur_ziel(id),
+        peer_ip,
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
 }

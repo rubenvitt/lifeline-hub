@@ -1589,6 +1589,10 @@
           "helfergeraet_gesperrt",
           "helfergeraet_entsperrt",
           "helfergeraet_entfernt",
+          "helfergruppe_angelegt",
+          "helfergruppe_umbenannt",
+          "helfergruppe_geloescht",
+          "helfergeraet_gruppen_gesetzt",
           "einsatzrolle_angelegt",
           "einsatzrolle_geaendert",
           "einsatzrolle_geloescht",
@@ -1701,6 +1705,114 @@
           },
           "zustand": {
             "$ref": "#/components/schemas/BesetzungsZustand"
+          }
+        }
+      },
+      "AlarmAntwort": {
+        "type": "string",
+        "description": "Antwort eines Geräts auf einen Alarm.",
+        "enum": [
+          "coming",
+          "coming_in",
+          "not_coming"
+        ]
+      },
+      "AlarmAusgeloest": {
+        "type": "object",
+        "description": "Antwort auf das Auslösen.",
+        "required": [
+          "id",
+          "devices",
+          "reachable"
+        ],
+        "properties": {
+          "devices": {
+            "type": "integer",
+            "description": "Geräte, an die der Alarm ging.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reachable": {
+            "type": "integer",
+            "description": "Davon erreichbar.",
+            "minimum": 0
+          }
+        }
+      },
+      "AlarmEmpfaengerAnzeige": {
+        "type": "object",
+        "description": "Ein Empfänger in der Übersicht der Leitung.",
+        "required": [
+          "device_id",
+          "name",
+          "reachable",
+          "handed_over_at",
+          "delivered_at",
+          "seen_at",
+          "response",
+          "minutes",
+          "responded_at",
+          "joined"
+        ],
+        "properties": {
+          "delivered_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "handed_over_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "joined": {
+            "type": "boolean",
+            "description": "Das Gerät ist dem Einsatz nach der Antwort beigetreten, und die Kopplung läuft noch\n(unbestätigt oder bestätigt); nach „Komme nicht“ endet eine unbestätigte, dann `false`."
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "description": "Der Name beim Antrag."
+          },
+          "reachable": {
+            "type": "boolean"
+          },
+          "responded_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "response": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AlarmAntwort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seen_at": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -10152,6 +10264,35 @@
           }
         }
       },
+      "Erreichbarkeit": {
+        "type": "object",
+        "description": "Erreichbarkeit einer Gruppe für den nächsten Alarm.",
+        "required": [
+          "group_id",
+          "name",
+          "devices",
+          "reachable"
+        ],
+        "properties": {
+          "devices": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Geräte, die der Alarm träfe."
+          },
+          "group_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reachable": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Davon mit Push-Weg oder frischer Live-Verbindung."
+          }
+        }
+      },
       "ErwarteteKraft": {
         "type": "object",
         "description": "Eine Nachforderung mit Ziel = Raum, deren Kräfte noch erwartet werden.",
@@ -12393,6 +12534,22 @@
           }
         }
       },
+      "GeraetGruppenBody": {
+        "type": "object",
+        "description": "Body von `PUT /api/helper-devices/{id}/groups`: ersetzt die Gruppen des Geräts.",
+        "required": [
+          "group_ids"
+        ],
+        "properties": {
+          "group_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
       "GeraetZustand": {
         "type": "string",
         "description": "Zustand eines Helfergeräts. Gespeichert deutsch (`helfer_geraet.zustand`, CHECK in\nMigration 0414, [`GeraetZustand::spalte`]), auf dem Draht englisch.",
@@ -12441,6 +12598,31 @@
           "divers",
           "unbekannt"
         ]
+      },
+      "GruppeAngelegt": {
+        "type": "object",
+        "description": "Antwort auf das Anlegen einer Gruppe.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "GruppeBody": {
+        "type": "object",
+        "description": "Body zum Anlegen und Umbenennen einer Gruppe.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "HandStatusRuecknahmeBeleg": {
         "type": "object",
@@ -12508,6 +12690,55 @@
             "items": {
               "$ref": "#/components/schemas/RegistriertePerson"
             }
+          }
+        }
+      },
+      "HelferAlarmAnzeige": {
+        "type": "object",
+        "description": "Ein Alarm mit Gruppen und Empfängern.",
+        "required": [
+          "id",
+          "text",
+          "triggered_at",
+          "triggered_by",
+          "ended_at",
+          "groups",
+          "recipients"
+        ],
+        "properties": {
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlarmEmpfaengerAnzeige"
+            }
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "triggered_at": {
+            "type": "string"
+          },
+          "triggered_by": {
+            "type": "string"
           }
         }
       },
@@ -12681,6 +12912,62 @@
           "lead_changed"
         ]
       },
+      "HelferGeraetAlarm": {
+        "type": "object",
+        "description": "Ein offener Alarm für das Gerät, wie `GET /api/helper-devices/me/alarms` ihn liefert.",
+        "required": [
+          "id",
+          "incident_id",
+          "keyword",
+          "triggered_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incident_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "keyword": {
+            "type": "string",
+            "description": "Stichwort des Einsatzes, ohne Stichwort die Bezeichnung."
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "response": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AlarmAntwort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "triggered_at": {
+            "type": "string"
+          }
+        }
+      },
       "HelferGeraetAntrag": {
         "type": "object",
         "description": "Antwort auf den Antrag: der Geräteschlüssel, nur hier und nur einmal.",
@@ -12707,11 +12994,20 @@
           "device_name",
           "shared",
           "state",
-          "requested_at"
+          "requested_at",
+          "group_ids"
         ],
         "properties": {
           "device_name": {
             "type": "string"
+          },
+          "group_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Gruppen, in denen das Gerät ist (`helfer_geraet_gruppe`), nach Kennung."
           },
           "id": {
             "type": "integer",
@@ -12870,6 +13166,28 @@
           },
           "state": {
             "$ref": "#/components/schemas/GeraetZustand"
+          }
+        }
+      },
+      "HelferGruppe": {
+        "type": "object",
+        "description": "Eine Gruppe mit der Zahl ihrer Geräte.",
+        "required": [
+          "id",
+          "name",
+          "device_count"
+        ],
+        "properties": {
+          "device_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -17033,6 +17351,8 @@
           "helfer",
           "sprechgruppe",
           "helfer_auftrag",
+          "helfer_alarm",
+          "helfer_alarm_ende",
           "lagged"
         ]
       },

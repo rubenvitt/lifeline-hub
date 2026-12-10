@@ -185,6 +185,7 @@ async fn scrub_sessions(ziel: &Path) -> Result<(), AppError> {
         "ios_push_anmeldung",
         "ios_push_relais",
         "helfer_push_anmeldung",
+        "helfer_geraet_push",
     ] {
         sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {tabelle}")))
             .execute(&pool)
@@ -520,6 +521,23 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
+        // Helfer-Alarm (0453): die Push-Anmeldung eines Helfergeräts ebenso.
+        let geraet: i64 = sqlx::query_scalar(
+            "INSERT INTO helfer_geraet (org_id, schluessel_hash, name_bei_antrag, geraetename, \
+               geteilt, zustand, beantragt_at) \
+             VALUES (1, 'h', 'A', '', 0, 'freigeschaltet', 'jetzt') RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO helfer_geraet_push (geraet_id, kennung, token, umgebung, schluessel) \
+             VALUES (?, 'k', 'ab', 'sandbox', X'00')",
+        )
+        .bind(geraet)
+        .execute(&pool)
+        .await
+        .unwrap();
 
         let dir = tempfile::tempdir().unwrap();
         let ziel = dir.path().join("backup.sqlite");
@@ -530,6 +548,7 @@ mod tests {
             "ios_push_anmeldung",
             "ios_push_relais",
             "helfer_push_anmeldung",
+            "helfer_geraet_push",
         ] {
             let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                 "SELECT COUNT(*) FROM {tabelle}"
