@@ -681,3 +681,191 @@ final class HelferAuftragFaelleTests: XCTestCase {
         }
     }
 }
+
+/// Alarme an Helfergeräten (ADR-0176, LLH-2569) gegen `src-tauri/faelle/helfer-alarm.json`;
+/// Gegenstück im Android-Kern. `sse` und `erinnerung` nutzt nur Android.
+final class HelferAlarmFaelleTests: XCTestCase {
+    struct Datei: Decodable {
+        let meldung: [MeldungFall]
+        let antwort: [AntwortFall]
+        let minuten: [Int]
+        let anmelden: [AnmeldenFall]
+        let antwort_folge: [FolgeFall]
+        let join_folge: [JoinFall]
+        let texte: [String: String]
+    }
+
+    struct MeldungFall: Decodable {
+        struct Erwartet: Decodable {
+            let titel: String
+            let text: String
+            let thread: String
+            let alarm_id: Int64
+            let einsatz_id: Int64
+            let probe: Bool
+            let zustellmelden: Bool
+        }
+
+        let beschreibung: String
+        let klartext: String
+        let erwartet: Erwartet?
+    }
+
+    struct Sendung: Decodable, Equatable {
+        let response: String
+        let minutes: Int?
+    }
+
+    struct AntwortFall: Decodable {
+        let beschreibung: String
+        let wahl: String
+        let minuten: Int?
+        let erwartet: Sendung?
+    }
+
+    struct AnmeldenFall: Decodable {
+        struct Erwartet: Decodable {
+            let join: Bool
+            let hinweis: String?
+        }
+
+        let beschreibung: String
+        let antwort: String
+        let kopplung: String
+        let erwartet: Erwartet
+    }
+
+    struct FolgeFall: Decodable {
+        let beschreibung: String
+        let status: Int
+        let grund: String?
+        let erwartet: String
+    }
+
+    struct JoinFall: Decodable {
+        struct Erwartet: Decodable {
+            let folge: String
+            let hinweis: String?
+        }
+
+        let beschreibung: String
+        let status: Int
+        let grund: String?
+        let erwartet: Erwartet
+    }
+
+    /// Nur für das Lesen der Alarme (`HelferAlarm`); die Entscheidung „Mitteilung“ trifft unter
+    /// iOS der Server per Push. Mit dem Decoder der App (snake_case).
+    struct Mitteilungen: Decodable {
+        struct Fall: Decodable {
+            let beschreibung: String
+            let alarm: HelferAlarm
+        }
+
+        let mitteilung: [Fall]
+    }
+
+    func datei() throws -> Datei { try GemeinsameFaelle.load("helfer-alarm.json", as: Datei.self) }
+
+    func wahl(_ fall: AntwortFall) -> Alarmwahl? {
+        switch fall.wahl {
+        case "komme": .komme
+        case "komme_nicht": .kommeNicht
+        case "komme_in": fall.minuten.map { .kommeIn($0) }
+        default: nil
+        }
+    }
+
+    func testJederGemeinsameFallVonAntwortGilt() throws {
+        let faelle = try datei().antwort
+        XCTAssertGreaterThanOrEqual(faelle.count, 6)
+        for fall in faelle {
+            let sendung = wahl(fall).flatMap(Alarme.sendung)
+            guard let erwartet = fall.erwartet else {
+                XCTAssertNil(sendung, fall.beschreibung)
+                continue
+            }
+            let s = try XCTUnwrap(sendung, fall.beschreibung)
+            // Der Body, wie er auf die Leitung geht: ohne `minutes`, wo es keine gibt.
+            let body = try JSONEncoder().encode(s)
+            let objekt = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: body) as? [String: Any], fall.beschreibung)
+            XCTAssertEqual(objekt.keys.contains("minutes"), erwartet.minutes != nil, fall.beschreibung)
+            XCTAssertEqual(try JSONDecoder().decode(Sendung.self, from: body), erwartet, fall.beschreibung)
+        }
+    }
+
+    func testDieMinutenSindDieDerFaelle() throws {
+        XCTAssertEqual(Alarme.minuten, try datei().minuten)
+    }
+
+    func testJederGemeinsameFallVonAnmeldenGilt() throws {
+        let faelle = try datei().anmelden
+        XCTAssertGreaterThanOrEqual(faelle.count, 6)
+        for fall in faelle {
+            let kopplung = try XCTUnwrap(Kopplungslage(rawValue: fall.kopplung), fall.beschreibung)
+            let ergebnis = Alarme.anmelden(antwort: fall.antwort, kopplung: kopplung)
+            XCTAssertEqual(ergebnis.join, fall.erwartet.join, fall.beschreibung)
+            XCTAssertEqual(
+                ergebnis.hinweis, fall.erwartet.hinweis.map { AlarmAnzeige.alle[$0] ?? "fehlt: \($0)" },
+                fall.beschreibung)
+        }
+    }
+
+    func testJederGemeinsameFallVonAntwortFolgeGilt() throws {
+        let faelle = try datei().antwort_folge
+        XCTAssertGreaterThanOrEqual(faelle.count, 10)
+        for fall in faelle {
+            XCTAssertEqual(
+                Alarme.antwortfolge(status: fall.status, grund: fall.grund).rawValue, fall.erwartet,
+                fall.beschreibung)
+        }
+    }
+
+    func testJederGemeinsameFallVonJoinFolgeGilt() throws {
+        let faelle = try datei().join_folge
+        XCTAssertGreaterThanOrEqual(faelle.count, 8)
+        for fall in faelle {
+            let ergebnis = Alarme.anmeldefolge(status: fall.status, grund: fall.grund)
+            XCTAssertEqual(ergebnis.folge.rawValue, fall.erwartet.folge, fall.beschreibung)
+            XCTAssertEqual(
+                ergebnis.hinweis, fall.erwartet.hinweis.map { AlarmAnzeige.alle[$0] ?? "fehlt: \($0)" },
+                fall.beschreibung)
+        }
+    }
+
+    /// Jeder Text der Datei steht in `AlarmAnzeige` und umgekehrt, mit demselben Wortlaut.
+    func testDieTexteSindDieDerFaelle() throws {
+        XCTAssertEqual(AlarmAnzeige.alle, try datei().texte)
+        XCTAssertEqual(AlarmAnzeige.kommeIn(minuten: 10), "Komme in 10 min")
+        XCTAssertEqual(AlarmAnzeige.karteTitel, "Alarmierung")
+        XCTAssertEqual(AlarmAnzeige.dienstVerbindet, "Verbindung zur Einrichtung wird aufgebaut")
+    }
+
+    func testDieAlarmeDerFaelleLassenSichLesen() throws {
+        let url = GemeinsameFaelle.wurzel.appendingPathComponent(GemeinsameFaelle.verzeichnis)
+            .appendingPathComponent("helfer-alarm.json")
+        let faelle = try HelferAlarm.decoder.decode(Mitteilungen.self, from: Data(contentsOf: url))
+            .mitteilung
+        XCTAssertFalse(faelle.isEmpty)
+        let erster = try XCTUnwrap(faelle.first).alarm
+        XCTAssertEqual(erster.id, 3)
+        XCTAssertEqual(erster.incidentId, 42)
+        XCTAssertEqual(erster.keyword, "ÜBUNG – Starkregen")
+        XCTAssertEqual(erster.location, "Musterstadt, Marktplatz")
+        XCTAssertEqual(erster.triggeredAt, "2026-12-10 10:00:00")
+        XCTAssertNil(erster.response)
+        // Die Liste von `GET me/alarms` mit dem Decoder der App (snake_case).
+        let liste = Data(
+            #"[{"id":3,"incident_id":42,"keyword":"X","location":null,"text":null,"triggered_at":"2026-12-10 10:00:00","response":"coming_in","minutes":10}]"#
+                .utf8)
+        let alarme = try XCTUnwrap(Alarme.liste(aus: liste))
+        XCTAssertEqual(alarme.first?.response, "coming_in")
+        XCTAssertEqual(alarme.first?.minutes, 10)
+        XCTAssertNil(Alarme.liste(aus: Data("{}".utf8)))
+    }
+
+    func testDerZustellpfadNenntDenAlarm() {
+        XCTAssertEqual(Alarme.zustellpfad(alarmId: 3), "api/helper-devices/me/alarms/3/delivered")
+    }
+}

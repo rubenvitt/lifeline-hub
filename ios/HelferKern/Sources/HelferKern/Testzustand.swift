@@ -58,6 +58,13 @@ public enum Testzustand: String, CaseIterable, Sendable {
     case sichtungVerbunden = "sichtung-verbunden"
     case sichtungVorgemerkt = "sichtung-vorgemerkt"
     case sichtungNichtZustellbar = "sichtung-nicht-zustellbar"
+    // Alarmierung (ADR-0176, LLH-2569; Android dieselben, LLH-2568): Zuhause mit der Karte
+    // „Alarmierung“ an, die Karte mit dem wichtigsten Hinweis (iOS: Critical Alerts fehlen), die
+    // Alarmseite eines offenen Alarms und dieselbe mit der Antwort „Komme in 10 min“.
+    case alarmierung
+    case alarmierungHinweis = "alarmierung-hinweis"
+    case alarm
+    case alarmBeantwortet = "alarm-beantwortet"
 
     public static let argument = "-HelferTestzustand"
 
