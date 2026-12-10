@@ -469,7 +469,7 @@ async fn push_an(
 /// erneut an die Geräte aus `geraet_ids`, die frisch geprüft noch keine Antwort gegeben haben und
 /// freigeschaltet sind, solange der Alarm offen ist. Endet, sobald keines mehr übrig ist. Unter
 /// Android erinnert die App selbst. Fehler loggt es nur.
-async fn erinnern_alarm(
+pub async fn erinnern_alarm(
     pool: SqlitePool,
     live: LiveHub,
     einsatz_id: i64,

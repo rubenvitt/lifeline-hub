@@ -1098,3 +1098,178 @@ async fn probealarm_speichert_nichts_und_ist_gedrosselt() {
     .unwrap();
     assert_eq!(n, 0);
 }
+
+// ---------- Ende mit Einsatz, Führungswechsel und Sperre ----------
+
+async fn beendet_grund(pool: &sqlx::SqlitePool, alarm: i64) -> Option<String> {
+    sqlx::query_scalar("SELECT beendet_grund FROM helfer_alarm WHERE id = ?")
+        .bind(alarm)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn einsatz_abschliessen_beendet_offene_alarme() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _, einsatz, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/close"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        beendet_grund(&pool, alarm).await.as_deref(),
+        Some("incident_closed")
+    );
+    let (s, v) = mit_schluessel(&app, "GET", ALARME, &key, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v.as_array().unwrap().len(), 0, "{v}");
+    // Kein ETB-Eintrag des Alarm-Endes: nur ein Mensch schreibt ihn.
+    let n: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ? AND inhalt LIKE 'Helfer-Alarm beendet%'",
+    )
+    .bind(einsatz)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[tokio::test]
+async fn alarm_ende_wird_auf_der_live_route_gemeldet() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _, einsatz, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    let strom = live_oeffnen(&app, Some(("authorization", format!("Bearer {key}")))).await;
+    assert_eq!(strom.status(), StatusCode::OK);
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/close"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let mut body = strom.into_body();
+    let gelesen = common::sse_lesen_fuer(&mut body, std::time::Duration::from_millis(500)).await;
+    assert!(
+        gelesen.contains(&format!(
+            "event: helfer_alarm_ende\ndata: {{\"alarm_id\":{alarm}}}"
+        )),
+        "{gelesen}"
+    );
+}
+
+#[tokio::test]
+async fn sperren_loescht_push_am_geraet() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id) = geraet_mit_schluessel_in(&app, &pool, &admin, "iPhone", &[]).await;
+    push_anmelden(&app, &key, 1).await;
+    let push = || async {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM helfer_geraet_push WHERE geraet_id = ?")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(push().await, 1);
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/helper-devices/{id}/deactivate"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    assert_eq!(push().await, 0);
+}
+
+/// Der Alarm ist offen, das Gerät hat einen iOS-Push; ein Aufruf von `erinnern_alarm` mit kurzem
+/// Abstand zeigt, ob die frische Prüfung die Erinnerung zulässt.
+async fn erinnerung(
+    pool: &sqlx::SqlitePool,
+    live: &lifeline_hub::live::LiveHub,
+    einsatz: i64,
+    alarm: i64,
+    geraet: i64,
+) {
+    lifeline_hub::helfer::alarm::erinnern_alarm(
+        pool.clone(),
+        live.clone(),
+        einsatz,
+        alarm,
+        vec![geraet],
+        vec![(1, std::time::Duration::from_millis(50))],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn erinnerung_geht_nur_an_offene_unbeantwortete_freigeschaltete() {
+    let (app, pool, live) = common::setup_mit_pool_und_live().await;
+    let mut relais = relais_doppel().await;
+    live.ios_push_einrichten(relais.ios_push(&pool));
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id, einsatz, alarm) = {
+        let g = gruppe(&app, &admin, "Sanität").await;
+        let (key, id) = geraet_mit_schluessel_in(&app, &pool, &admin, "iPhone", &[g]).await;
+        push_anmelden(&app, &key, 1).await;
+        let einsatz = einsatz_mit_kopf(&app, &admin, "Hochwasser").await;
+        let (s, v) = alarmieren(&app, &admin, einsatz, &[g]).await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+        (key, id, einsatz, v["id"].as_i64().unwrap())
+    };
+    relais.naechste().await; // der Alarm selbst
+
+    // Kontrolle: unbeantwortet, offen, freigeschaltet -> Erinnerung mit Stufe.
+    erinnerung(&pool, &live, einsatz, alarm, id).await;
+    let n = relais.naechste().await;
+    let (_, klar) = oeffnen(n["nachrichten"][0]["nutzlast"].as_str().unwrap(), &[1; 32]);
+    assert_eq!(klar["w"], 1, "{klar}");
+
+    // Nach der Antwort keine.
+    let (s, v) = antworten(&app, &key, alarm, json!({"response": "coming"})).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    erinnerung(&pool, &live, einsatz, alarm, id).await;
+    relais.keine().await;
+
+    // Antwort zurück, Gerät gesperrt -> keine.
+    sqlx::query("UPDATE helfer_alarm_empfaenger SET antwort = NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE helfer_geraet SET zustand = 'gesperrt' WHERE id = ?")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    erinnerung(&pool, &live, einsatz, alarm, id).await;
+    relais.keine().await;
+    sqlx::query("UPDATE helfer_geraet SET zustand = 'freigeschaltet' WHERE id = ?")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // Alarm beendet -> keine.
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helper-alarms/{alarm}/end"),
+        &admin,
+        None,
+    )
+    .await;
+    assert!(s.is_success(), "{v}");
+    erinnerung(&pool, &live, einsatz, alarm, id).await;
+    relais.keine().await;
+}

@@ -194,11 +194,16 @@ pub async fn geraet_live(
     alarm::live_melden(&state.pool, g.geraet_id).await?;
     let (pool, geraet_id) = (state.pool.clone(), g.geraet_id);
     let alarme = futures::StreamExt::then(
-        tokio_stream::wrappers::BroadcastStream::new(rx).filter_map(move |n| match n {
-            Ok((ereignis, ids, alarm_id)) if ids.contains(&geraet_id) => Some((ereignis, alarm_id)),
-            // Verpasste Meldungen fallen weg: die App lädt nach jedem Verbinden die offenen Alarme.
-            _ => None,
-        }),
+        // Ein Rückstand (`Lagged`) beendet den Strom: die App verbindet neu und lädt die offenen
+        // Alarme, statt einen verpassten Alarm nie zu sehen.
+        tokio_stream::wrappers::BroadcastStream::new(rx)
+            .take_while(|n| n.is_ok())
+            .filter_map(move |n| match n {
+                Ok((ereignis, ids, alarm_id)) if ids.contains(&geraet_id) => {
+                    Some((ereignis, alarm_id))
+                }
+                _ => None,
+            }),
         move |(ereignis, alarm_id)| {
             let pool = pool.clone();
             async move {

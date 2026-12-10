@@ -264,6 +264,9 @@ async fn werde_spiegel(conn: &mut SqliteConnection, akte: &AkteZeile) -> Result<
     // kein Weg mehr an den Einsatz, und nichts über georteten Personen soll zum neuen Führer
     // gehen (Spec Helfer-App, „Personenposition“).
     crate::helfer::ende::beende_alle_im_einsatz(conn, einsatz_id).await?;
+    // Helfer-Alarm: offene Alarme enden, ihre Antworten bleiben. Hier gibt es keinen `LiveHub`; das
+    // Gerät erfährt es beim nächsten Abruf, denn `me/alarms` liefert nur offene Alarme.
+    crate::helfer::alarm::beende_alle_im_einsatz(conn, einsatz_id, "lead_changed").await?;
     // Ebenso die Helfer-Einladung (LLH-2230): am Spiegel sperrt sie nur `e.spiegel = 0`, und mit
     // der Rückholung der Führung (`werde_fuehrer`) nähme der alte QR sonst wieder Anmeldungen an.
     crate::helfer::einladung::widerrufe_offene(conn, einsatz_id).await?;

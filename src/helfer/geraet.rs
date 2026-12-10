@@ -397,6 +397,13 @@ pub async fn schalten(
     .bind(geraet_id)
     .execute(&mut *conn)
     .await?;
+    // Ein gesperrtes Gerät bekommt keinen Alarm-Push mehr; Entsperren verlangt eine neue Anmeldung.
+    if ziel == Gesperrt {
+        sqlx::query("DELETE FROM helfer_geraet_push WHERE geraet_id = ?")
+            .bind(geraet_id)
+            .execute(&mut *conn)
+            .await?;
+    }
     Ok(true)
 }
 

@@ -7626,3 +7626,54 @@ async fn bestaetigen_der_uebernahme_durch_aeltere_instanz_vermerkt_die_grundstuf
         assert_eq!(bruchstellen, 0, "aelter={aelter}: keine Bruchstelle");
     }
 }
+
+/// Helfer-Alarm: die Abgabe der Führung beendet offene Alarme (`lead_changed`); die Antworten
+/// bleiben stehen.
+#[tokio::test]
+async fn abgabe_beendet_offene_helfer_alarme() {
+    let (hub, elw) = gekoppelt().await;
+    let (e, _) = elw_einsatz(&hub, &elw).await;
+    let geraet: i64 = sqlx::query_scalar(
+        "INSERT INTO helfer_geraet (org_id, schluessel_hash, name_bei_antrag, geraetename, geteilt, \
+         zustand, beantragt_at) VALUES (1, 'h', 'A', 'A', 0, 'freigeschaltet', datetime('now')) \
+         RETURNING id",
+    )
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    let alarm: i64 = sqlx::query_scalar(
+        "INSERT INTO helfer_alarm (einsatz_id, org_id, ausgeloest_von, ausgeloest_at) \
+         VALUES (?, 1, 1, datetime('now')) RETURNING id",
+    )
+    .bind(e)
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO helfer_alarm_empfaenger (alarm_id, geraet_id, erreichbar, antwort) \
+         VALUES (?, ?, 1, 'coming')",
+    )
+    .bind(alarm)
+    .bind(geraet)
+    .execute(&elw.pool)
+    .await
+    .unwrap();
+    abgleichen(&elw).await;
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/hand-over"),
+        json!({"an": hub.kennung}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (grund, antwort): (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT a.beendet_grund, e.antwort FROM helfer_alarm a \
+         JOIN helfer_alarm_empfaenger e ON e.alarm_id = a.id WHERE a.id = ?",
+    )
+    .bind(alarm)
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(grund.as_deref(), Some("lead_changed"));
+    assert_eq!(antwort.as_deref(), Some("coming"));
+}

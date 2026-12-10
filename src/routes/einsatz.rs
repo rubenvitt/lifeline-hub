@@ -378,6 +378,10 @@ pub async fn abschliessen(
     }
     kopf_geaendert(&state, id).await;
     etb_eintraege_melden(&state, id, &ergebnis.etb_eintrag_ids);
+    // Offene Helfer-Alarme sind mit dem Einsatz beendet: die Geräte erfahren es auf der Live-Route.
+    for alarm_id in &ergebnis.helfer_alarm_ids {
+        crate::helfer::alarm::melde_ende(&state.pool, &state.live, *alarm_id).await;
+    }
     // Ohne Dauer an Einsatz und Org bleibt der Einsatz ohne Frist (LLH-2277, Stelle 9): die
     // System-Admins der Org erfahren es, damit niemand ihn still unbegrenzt aufbewahrt.
     if ergebnis.einsatz.retention_bis.is_none() {
