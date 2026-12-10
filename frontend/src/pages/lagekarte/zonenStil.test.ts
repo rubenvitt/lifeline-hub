@@ -121,6 +121,22 @@ describe('zonenBeschriftung', () => {
     expect(zonenBeschriftung('Werk', 'unbekannt')).not.toBe(zonenBeschriftung('Werk', 'keine'));
   });
 
+  // LLH-2306: die führende Gefahr in Worten vor der Stufe, weitere als „+n“.
+  it('nennt die führende Gefahr vor der Stufe, weitere als „+n“', () => {
+    expect(zonenBeschriftung('Halle 3', 'hoch', ['explosion', 'brand', 'einsturz'])).toBe(
+      'Halle 3 · Explosion +2 · hoch',
+    );
+    expect(zonenBeschriftung(null, 'mittel', ['brand'])).toBe('Brand · mittel');
+  });
+
+  it('bleibt ohne bewertete Gefahr und ohne Nachschlag wie bisher', () => {
+    expect(zonenBeschriftung('Halle 3', 'hoch', [])).toBe('Halle 3 · hoch');
+    expect(zonenBeschriftung('Halle 3', 'hoch', undefined)).toBe('Halle 3 · hoch');
+    expect(zonenBeschriftung('Halle 3', 'unbekannt', ['explosion'])).toBe(
+      'Halle 3 · Stufe unbekannt',
+    );
+  });
+
   it('bleibt mit `unbekannt` von allen fünf echten Stufen unterscheidbar', () => {
     const texte = [...ALLE, 'unbekannt' as const].map((s) => zonenBeschriftung('Werk', s));
     expect(new Set(texte).size).toBe(6);

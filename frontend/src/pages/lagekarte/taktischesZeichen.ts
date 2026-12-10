@@ -306,6 +306,14 @@ export function schadenTz(
   return tz;
 }
 
+/**
+ * Gefahr eines Gefahrengebiets (LLH-2306): dasselbe Dreieck „Gefahr“ mit dem Hinweis nach DV 102 wie
+ * am Schaden (`GEFAHRENHINWEIS` in `zeichen/fachobjektZeichen.ts`), ohne Ausmaß und Schadensgrad.
+ */
+export function gefahrTz(gefahrenart: Gefahrentyp): TzProps {
+  return { grundzeichen: 'gefahr', gefahrenart };
+}
+
 // UHS: „stelle" (Kreis) + sanitätsdienstliches Overlay je UhsTyp.
 const UHS_TZ: Record<UhsTyp, TzProps> = {
   behandlungsplatz: { grundzeichen: 'stelle', fachaufgabe: 'aerztliche-versorgung' },

@@ -75,6 +75,7 @@ import { kartenbildResolver } from './kartenbildResolver';
 import {
   baueFlaechenFc,
   baueZonenFc,
+  zonenZeichenQuellen,
   planeReAnlegenNachStyle,
   sorgeFuerAbschnittLayer,
   sorgeFuerZonenLayer,
@@ -609,7 +610,7 @@ const Kartenflaeche = forwardRef<KartenHandle, KartenflaecheProps>(function Kart
   // (LFH-945). Leer bis zum ersten Lauf des Flächen-Effekts.
   const flaechenSchluesselRef = useRef<string | null>(null);
   // Aktuelle Zonendaten; analog flaechenDatenRef für die Re-Anlage nach setStyle.
-  const zonenDatenRef = useRef<ZonenFeatureCollection>(baueZonenFc(zonen));
+  const zonenDatenRef = useRef<ZonenFeatureCollection>(baueZonenFc(zonen, kartenTheme));
   // Aktuelle Fachebenen; nach setStyle re-angelegt.
   const fachebenenRef = useRef<AktiveFachebene[]>(fachebenen ?? []);
   fachebenenRef.current = fachebenen ?? [];
@@ -1363,9 +1364,20 @@ const Kartenflaeche = forwardRef<KartenHandle, KartenflaecheProps>(function Kart
     };
   }, [onFlaecheKlick]);
 
+  // Registry des Bild-Resolvers (Key → Zeichenquelle): Marker und Gefahrzeichen der Zonen (LLH-2306).
+  // `markerIconKey` ist die eine Quelle der Key-Bildung, identisch zu `icon` aus `baueMarkerFc` und
+  // `zeichen` aus `baueZonenFc`. Der Resolver liest lazy, erst beim nächsten Kartenbild nach diesem
+  // Effekt-Durchlauf.
+  useEffect(() => {
+    zeichenRegistryRef.current = baueZeichenRegistry(
+      [...markers, ...zonenZeichenQuellen(zonen)],
+      kartenTheme,
+    );
+  }, [markers, zonen, kartenTheme]);
+
   // Zonendaten in die Source spielen (und für setStyle-Re-Anlage merken).
   useEffect(() => {
-    const fc = baueZonenFc(zonen);
+    const fc = baueZonenFc(zonen, kartenTheme);
     zonenDatenRef.current = fc; // unbedingt: load/styledata/idle-Handler lesen daraus
     const map = mapRef.current;
     if (!map) return;
@@ -1375,7 +1387,7 @@ const Kartenflaeche = forwardRef<KartenHandle, KartenflaecheProps>(function Kart
       const src = map.getSource('zonen') as maplibregl.GeoJSONSource | undefined;
       if (src) src.setData(zonenDatenRef.current as never);
     });
-  }, [zonen]);
+  }, [zonen, kartenTheme]);
 
   // Klick auf eine Zone (Fläche ODER Linie) → Inspector, wenn der Tipp ihr gehört. Ein Hörer über
   // alle drei Ebenen: je Ebene feuerte ein Tipp auf Fläche und Linie zweimal.
@@ -1502,9 +1514,6 @@ const Kartenflaeche = forwardRef<KartenHandle, KartenflaecheProps>(function Kart
     const nurInhalt = nurInhaltGeaendert(markerDatenRef.current, marker);
     markerDatenRef.current = marker;
     einsatzortDatenRef.current = einsatzort;
-    // Registry des Bild-Resolvers (Key → Zeichenquelle). `markerIconKey` ist die eine Quelle der
-    // Key-Bildung, identisch zum icon-Property aus `baueMarkerFc`.
-    zeichenRegistryRef.current = baueZeichenRegistry(markers, kartenTheme);
     // Cluster-Zusammensetzung kann sich geändert haben → DOM-Donuts verwerfen; ein
     // wiederverwendeter `cluster_id` zeigte sonst veraltete Segmente. Der Donut des offenen
     // Spiders entsteht im `render`-Abgleich neu, mit durchlässiger Hülle.

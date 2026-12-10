@@ -1,6 +1,7 @@
 import type { GlobalToken } from 'antd';
 import { raeumungszustand, rollenFarbe, warnstufeKarte } from '../../theme/statusFarben';
-import type { Evakuierungsbezirk, Warnstufe, ZoneTyp } from '../../api/types';
+import type { Evakuierungsbezirk, Gefahrentyp, Warnstufe, ZoneTyp } from '../../api/types';
+import { GEFAHR_LABEL } from '../schaeden/gefahrWorte';
 import { formatRadius } from './geo';
 
 export interface ZoneStil {
@@ -113,11 +114,16 @@ export function gefahrengebietStil(warnstufe: Warnstufe, token: GlobalToken): Zo
 export function zonenBeschriftung(
   label: string | null | undefined,
   warnstufe: Warnstufe | 'unbekannt' | null,
+  gefahren?: readonly Gefahrentyp[],
 ): string {
   const name = label?.trim() ?? '';
   if (warnstufe === null) return name;
-  const stufe = stufenWort(warnstufe);
-  return name ? `${name} · ${stufe}` : stufe;
+  // Die führende Gefahr in Worten vor der Stufe, weitere als „+n“ (LLH-2306). Ohne Nachschlag keine.
+  const [erste, ...weitere] = warnstufe === 'unbekannt' ? [] : (gefahren ?? []);
+  const gefahr = erste
+    ? `${GEFAHR_LABEL[erste]}${weitere.length > 0 ? ` +${weitere.length}` : ''}`
+    : '';
+  return [name, gefahr, stufenWort(warnstufe)].filter(Boolean).join(' · ');
 }
 
 /**
