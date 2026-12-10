@@ -142,6 +142,8 @@ export default function HelferAlarmDialog({ einsatzId, offen, onSchliessen }: Pr
           showCount
           autoSize={{ minRows: 2, maxRows: 5 }}
           onChange={(e) => setText(e.target.value)}
+          // Platz für den Zähler, der sonst über den Knöpfen liegt.
+          style={{ marginBottom: 'var(--lfh-luft-3)' }}
         />
         <SpeicherFehler fehler={ausloesen.error} titel="Nicht alarmiert" />
       </Stapel>

@@ -130,3 +130,14 @@ describe('HelferAlarmPaneel', () => {
     await waitFor(() => expect(aufrufe).toEqual(['alarm {"group_ids":[8],"text":"Halle 2"}']));
   });
 });
+
+describe('HelferAlarmPaneel · Zeile', () => {
+  it('wer antwortete, zeigt keinen Zustellweg; nicht erreichbar heißt nicht „ohne Antwort“', async () => {
+    aufbau();
+    renderMitProviders(<HelferAlarmPaneel einsatzId={1} darf spiegel={false} />);
+    await screen.findByText('Kim');
+    expect(within(zeileVon('Kim')).queryByText('wird gesendet')).toBeNull();
+    expect(within(zeileVon('Jo')).queryByText('ohne Antwort')).toBeNull();
+    expect(within(zeileVon('Sam')).getByText('ohne Antwort')).toBeInTheDocument();
+  });
+});

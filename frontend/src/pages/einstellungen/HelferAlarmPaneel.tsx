@@ -200,14 +200,17 @@ function AlarmBlock({
                     }
                     description={
                       <MetaZeile aria-label="Stand">
-                        <MetaZeile.Teil>{antwortText(r)}</MetaZeile.Teil>
+                        {(r.response || r.reachable) && (
+                          <MetaZeile.Teil>{antwortText(r)}</MetaZeile.Teil>
+                        )}
                         {an && (
                           <MetaZeile.Teil>
                             {'da gegen '}
                             <MetaZeile.Zahl>{zeitKurz(an, konv)}</MetaZeile.Zahl>
                           </MetaZeile.Teil>
                         )}
-                        <MetaZeile.Teil>{zustellText(r)}</MetaZeile.Teil>
+                        {/* Wer antwortete, hat den Alarm; der Zustellweg sagt dann nichts mehr. */}
+                        {!r.response && <MetaZeile.Teil>{zustellText(r)}</MetaZeile.Teil>}
                         {r.joined && r.response !== 'not_coming' && (
                           <MetaZeile.Teil>angemeldet</MetaZeile.Teil>
                         )}
