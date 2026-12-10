@@ -456,6 +456,7 @@ pub async fn heraufstufen(
         einheit_id: None,
         abschnitt_id: None,
         geo: None,
+        lage_ort: None,
     });
 
     let (etb_id, meldung_id) = match repo::heraufstufen_zu_etb(

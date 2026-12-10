@@ -15339,6 +15339,13 @@
             "$ref": "#/components/schemas/Meldungsart",
             "description": "Meldungsart (LLH-1031): `lagemeldung` oder die Art einer übernommenen Meldung."
           },
+          "ort": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ortstext der Verortung (LLH-2307): Adresse oder Freitext aus dem Ortsfeld, neben oder ohne\n`lat`/`lon`. Fehlt ohne Text und in alten Ständen."
+          },
           "prioritaet": {
             "$ref": "#/components/schemas/Prioritaet",
             "description": "Priorität der Meldung, gleicher Name wie an der Meldung."

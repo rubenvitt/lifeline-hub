@@ -32,6 +32,8 @@ pub struct Aenderung {
     pub lage_text: Option<Option<String>>,
     /// Verortung (Breite, Länge); `Some(None)` entfernt sie.
     pub geo: Option<Option<(f64, f64)>>,
+    /// Ortstext der Verortung (LLH-2307), getrimmt; `Some(None)` leert ihn.
+    pub lage_ort: Option<Option<String>>,
 }
 
 /// Ergebnis einer Korrektur: ob sie etwas änderte, und der Systemeintrag im ETB.
@@ -69,6 +71,7 @@ struct Stand {
     lage_text: Option<String>,
     lat: Option<f64>,
     lon: Option<f64>,
+    lage_ort: Option<String>,
     eingang_at: String,
     bestaetigung_pflicht: bool,
     /// Merker „Sofortalarm ausgelöst“ (Migration 0241); s. [`sofortalarm_merker`].
@@ -133,6 +136,7 @@ struct Ziel {
     lagerelevant: bool,
     lage_text: Option<String>,
     geo: Option<(f64, f64)>,
+    lage_ort: Option<String>,
 }
 
 fn ziel(alt: &Stand, a: &Aenderung) -> Result<Ziel, AppError> {
@@ -148,7 +152,7 @@ fn ziel(alt: &Stand, a: &Aenderung) -> Result<Ziel, AppError> {
     } else {
         a.lagerelevant.unwrap_or(alt.lagerelevant)
     };
-    if !lagerelevant && (a.lage_text.is_some() || a.geo.is_some()) {
+    if !lagerelevant && (a.lage_text.is_some() || a.geo.is_some() || a.lage_ort.is_some()) {
         return Err(AppError::UnprocessableEntity(
             "Lage-Text und Verortung hat nur eine Meldung in der Lage".into(),
         ));
@@ -164,6 +168,12 @@ fn ziel(alt: &Stand, a: &Aenderung) -> Result<Ziel, AppError> {
     // der Standort, den ein Einheitengerät beim Erfassen mitschickt (LLH-1579, F9): er gehört der
     // Meldung, bleibt bei jeder Korrektur außerhalb der Lage und verortet sie bei der Übernahme
     // (wie `als_lagerelevant`). Erst wer sie aus der Lage nimmt, nimmt ihn mit.
+    // Der Ortstext folgt der Koordinate (LLH-2307): er geht mit ihr und bleibt mit ihr.
+    let lage_ort = if !lagerelevant && alt.lagerelevant {
+        None
+    } else {
+        a.lage_ort.clone().unwrap_or_else(|| alt.lage_ort.clone())
+    };
     let (lage_text, geo) = if !lagerelevant {
         (None, if alt.lagerelevant { None } else { alt.geo() })
     } else {
@@ -192,6 +202,7 @@ fn ziel(alt: &Stand, a: &Aenderung) -> Result<Ziel, AppError> {
         lagerelevant,
         lage_text,
         geo,
+        lage_ort,
     })
 }
 
@@ -329,11 +340,18 @@ fn etb_teile(alt: &Stand, neu: &Ziel, von_alt: &str, von_neu: &str) -> Vec<Strin
         if neu.lage_text.as_deref().unwrap_or(&alt.inhalt) != text_vorher {
             teile.push("Lage-Text geändert".to_string());
         }
-        let geo_vorher = if alt.lagerelevant { alt.geo() } else { None };
-        match (geo_vorher, neu.geo) {
-            (None, Some(_)) => teile.push("Verortung gesetzt".to_string()),
-            (Some(a), Some(n)) if a != n => teile.push("Verortung geändert".to_string()),
-            (Some(_), None) => teile.push("Verortung entfernt".to_string()),
+        // Ortstext und Koordinate sind eine Verortung (LLH-2307).
+        let vorher = if alt.lagerelevant {
+            (alt.geo(), alt.lage_ort.clone())
+        } else {
+            (None, None)
+        };
+        let nachher = (neu.geo, neu.lage_ort.clone());
+        let leer = |o: &(Option<(f64, f64)>, Option<String>)| o.0.is_none() && o.1.is_none();
+        match (leer(&vorher), leer(&nachher)) {
+            (true, false) => teile.push("Verortung gesetzt".to_string()),
+            (false, true) => teile.push("Verortung entfernt".to_string()),
+            (false, false) if vorher != nachher => teile.push("Verortung geändert".to_string()),
             _ => {}
         }
     }
@@ -410,7 +428,7 @@ pub async fn korrigieren(
             "SELECT lfd_nr, meldungsart, prioritaet, richtung, einheit_id, abschnitt_id, \
                     empfaenger_funktion, \
                     empfaenger, inhalt, lagerelevant = 1 AS lagerelevant, lage_text, lat, lon, \
-                    eingang_at, bestaetigung_pflicht = 1 AS bestaetigung_pflicht, sofortalarm_at \
+                    lage_ort, eingang_at, bestaetigung_pflicht = 1 AS bestaetigung_pflicht, sofortalarm_at \
              FROM meldung WHERE id = ? AND einsatz_id = ?",
         )
         .bind(meldung_id)
@@ -482,7 +500,8 @@ pub async fn korrigieren(
                lage_gesehen_von_id = CASE WHEN ?14 = 1 THEN lage_gesehen_von_id END, \
                sofortalarm_at = ?16, \
                bestaetigung_pflicht = CASE WHEN ?17 IS NULL THEN bestaetigung_pflicht ELSE 1 END, \
-               bestaetigung_frist_at = COALESCE(?17, bestaetigung_frist_at) \
+               bestaetigung_frist_at = COALESCE(?17, bestaetigung_frist_at), \
+               lage_ort = ?18 \
              WHERE id = ?15",
         )
         .bind(neu.meldungsart.as_str())
@@ -502,6 +521,7 @@ pub async fn korrigieren(
         .bind(meldung_id)
         .bind(sofortalarm_merker(&alt, &neu, jetzt))
         .bind(neue_frist.as_deref())
+        .bind(neu.lage_ort.as_deref())
         .execute(&mut *conn)
         .await?;
         // Eigene Anweisung, damit die Platzhalter oben stehen bleiben (LLH-1381).
@@ -551,6 +571,7 @@ mod tests {
             lage_text: None,
             lat: None,
             lon: None,
+            lage_ort: None,
             eingang_at: EINGANG.into(),
             bestaetigung_pflicht: false,
             sofortalarm_at: None,
@@ -657,6 +678,61 @@ mod tests {
         )
         .unwrap();
         assert_eq!((z.lage_text, z.geo), (None, Some((52.0, 9.0))));
+    }
+
+    #[test]
+    fn ortstext_wird_gesetzt_und_als_verortung_vermerkt() {
+        let alt = Stand {
+            lagerelevant: true,
+            ..stand()
+        };
+        let a = Aenderung {
+            lage_ort: Some(Some("Hauptstr. 5".into())),
+            geo: Some(Some((52.0, 9.0))),
+            ..Default::default()
+        };
+        assert_eq!(
+            ziel(&alt, &a).unwrap().lage_ort.as_deref(),
+            Some("Hauptstr. 5")
+        );
+        assert_eq!(teile(&alt, &a), ["Verortung gesetzt"]);
+    }
+
+    #[test]
+    fn nur_der_ortstext_geaendert_heisst_verortung_geaendert() {
+        let alt = Stand {
+            lage_ort: Some("Hauptstr. 5".into()),
+            ..in_der_lage()
+        };
+        let a = Aenderung {
+            lage_ort: Some(Some("Hauptstraße 5".into())),
+            ..Default::default()
+        };
+        assert_eq!(teile(&alt, &a), ["Verortung geändert"]);
+        let z = ziel(&alt, &a).unwrap();
+        assert_eq!(z.geo, Some((52.0, 9.0)), "Koordinate bleibt");
+    }
+
+    #[test]
+    fn aus_der_lage_genommen_leert_den_ortstext() {
+        let alt = Stand {
+            lage_ort: Some("Hauptstr. 5".into()),
+            ..in_der_lage()
+        };
+        let a = Aenderung {
+            lagerelevant: Some(false),
+            ..Default::default()
+        };
+        assert_eq!(ziel(&alt, &a).unwrap().lage_ort, None);
+    }
+
+    #[test]
+    fn ortstext_ausserhalb_der_lage_ist_422() {
+        let a = Aenderung {
+            lage_ort: Some(Some("Hauptstr. 5".into())),
+            ..Default::default()
+        };
+        assert!(ist_422(ziel(&stand(), &a)));
     }
 
     #[test]

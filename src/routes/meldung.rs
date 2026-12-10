@@ -173,6 +173,9 @@ pub struct NeueMeldung {
     /// (sonst 422); andere Arten werden mit Ort in die Lage übernommen (`…/lagerelevant`).
     pub lat: Option<f64>,
     pub lon: Option<f64>,
+    /// Ortstext der Verortung (LLH-2307): Adresse oder Freitext aus dem Ortsfeld, wie `lat`/`lon`
+    /// nur bei Art `lagemeldung`. Leer gilt als fehlend.
+    pub lage_ort: Option<String>,
 }
 
 /// Löst den strukturierten Absender auf (LFH-610). Beide gesetzt ist ein
@@ -315,6 +318,7 @@ pub(crate) struct GepruefteMeldung {
     einheit_id: Option<i64>,
     abschnitt_id: Option<i64>,
     geo: Option<(f64, f64)>,
+    lage_ort: Option<String>,
 }
 
 impl GepruefteMeldung {
@@ -335,6 +339,7 @@ impl GepruefteMeldung {
             einheit_id: self.einheit_id,
             abschnitt_id: self.abschnitt_id,
             geo: self.geo,
+            lage_ort: self.lage_ort.as_deref(),
         }
     }
 }
@@ -406,6 +411,15 @@ pub(crate) async fn pruefe_neue_meldung(
         return Err(AppError::UnprocessableEntity(
             "Verortet wird beim Erfassen nur eine Lagemeldung".into(),
         ));
+    }
+    let lage_ort = trimme(&req.lage_ort);
+    if let Some(o) = lage_ort {
+        hoechstens(o, "Ort", crate::meldung::LAGE_ORT_MAX)?;
+        if meldungsart != ART_LAGEMELDUNG {
+            return Err(AppError::UnprocessableEntity(
+                "Verortet wird beim Erfassen nur eine Lagemeldung".into(),
+            ));
+        }
     }
     // Der Request-Wert hat dieselben Grenzen wie die Default-Fristen der Einstellungen
     // (LFH-1060: ein riesiger Wert ließ die Fristrechnung panicken → 500 statt 400).
@@ -480,6 +494,7 @@ pub(crate) async fn pruefe_neue_meldung(
         einheit_id,
         abschnitt_id,
         geo,
+        lage_ort: lage_ort.map(str::to_owned),
     })
 }
 
@@ -631,6 +646,8 @@ pub struct LagerelevantReq {
     pub text: Option<String>,
     pub lat: Option<f64>,
     pub lon: Option<f64>,
+    /// Ortstext der Verortung (LLH-2307); wie die Koordinate nur, solange keiner besteht.
+    pub ort: Option<String>,
 }
 
 /// POST /api/incidents/{id}/reports/{mid}/situation-relevant — in die Lage übernehmen (LFH-95). Für
@@ -657,6 +674,10 @@ pub async fn lagerelevant(
         (None, None) => None,
         _ => return Err(AppError::Validation("lat und lon nur gemeinsam".into())),
     };
+    let ort = trimme(&req.ort);
+    if let Some(o) = ort {
+        hoechstens(o, "Ort", crate::meldung::LAGE_ORT_MAX)?;
+    }
     let uebergabe = repo::als_lagerelevant(
         &state.pool,
         einsatz_id,
@@ -664,6 +685,7 @@ pub async fn lagerelevant(
         ctx.benutzer.id,
         &text,
         geo,
+        ort,
     )
     .await?;
     let m = repo::laden(&state.pool, meldung_id, &jetzt()).await?;

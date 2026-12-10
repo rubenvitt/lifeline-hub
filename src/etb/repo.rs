@@ -1254,6 +1254,7 @@ mod tests {
             einheit_id: None,
             abschnitt_id: None,
             geo: None,
+            lage_ort: None,
         }
     }
 
@@ -2175,6 +2176,7 @@ mod tests {
                 einheit_id: None,
                 abschnitt_id: None,
                 geo: None,
+                lage_ort: None,
             },
         )
         .await

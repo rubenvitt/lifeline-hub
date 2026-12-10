@@ -1151,6 +1151,7 @@ async fn unangemeldet_tx(
             einheit_id: Some(einheit_id),
             abschnitt_id: None,
             geo: None,
+            lage_ort: None,
         },
     )
     .await?;

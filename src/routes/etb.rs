@@ -256,6 +256,7 @@ pub async fn erfassen(
         einheit_id: None,
         abschnitt_id: None,
         geo: None,
+        lage_ort: None,
     });
 
     let (anzeige, war_neu) = repo::anlegen_idempotent_mit_meldung(

@@ -6229,6 +6229,11 @@ export interface components {
             meldung_status: components["schemas"]["MeldungStatus"];
             /** @description Meldungsart (LLH-1031): `lagemeldung` oder die Art einer übernommenen Meldung. */
             meldungsart: components["schemas"]["Meldungsart"];
+            /**
+             * @description Ortstext der Verortung (LLH-2307): Adresse oder Freitext aus dem Ortsfeld, neben oder ohne
+             *     `lat`/`lon`. Fehlt ohne Text und in alten Ständen.
+             */
+            ort?: string | null;
             /** @description Priorität der Meldung, gleicher Name wie an der Meldung. */
             prioritaet: components["schemas"]["Prioritaet"];
             /** @description Richtung intern/extern (eine Lagemeldung an die übergeordnete Stelle ist `extern`). */
