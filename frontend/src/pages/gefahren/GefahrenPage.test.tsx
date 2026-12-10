@@ -110,6 +110,18 @@ describe('GefahrenPage', () => {
     expect(screen.queryByText('(1)')).not.toBeInTheDocument();
   });
 
+  // LLH-2306: die Zeile zeigt das Zeichen der führenden Gefahr, ohne Gefahr keins.
+  it('zeigt in der Gebietszeile das Zeichen der führenden Gefahr', async () => {
+    const sued = { ...gebiet, id: 8, label: 'Süd', gefahrentypen: [] };
+    server.use(...handlers([{ ...gebiet, gefahrentypen: ['explosion', 'brand'] }, sued]));
+    renderPage();
+    const liste = await screen.findByRole('region', { name: 'Gefahrengebiete' });
+    await within(liste).findByText('Süd');
+    const zeichen = liste.querySelectorAll('[data-lfh="gebiet-gefahrzeichen"]');
+    expect(zeichen).toHaveLength(1);
+    expect(zeichen[0].querySelector('svg')).not.toBeNull();
+  });
+
   it('wählt ein Gefahrengebiet mit Enter über die Auswahlzeile', async () => {
     const sued = {
       id: 8,

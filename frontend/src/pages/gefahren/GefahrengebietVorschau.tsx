@@ -1,7 +1,11 @@
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { theme } from 'antd';
-import type { Gefahrengebiet, Warnstufe } from '../../api/types';
+import type { Gefahrengebiet, Gefahrentyp, Warnstufe } from '../../api/types';
+import EinsatzZeichen from '../../zeichen/EinsatzZeichen';
+import { useZeichenTheme } from '../../zeichen/useZeichenTheme';
+import { gefahrTz } from '../lagekarte/taktischesZeichen';
+import { GEFAHR_LABEL } from '../schaeden/gefahrWorte';
 import { Augenbraue, Datenfeld, Datenraster, Stapel } from '../../components/instrument';
 import { warnstufeKarte } from '../../theme/statusFarben';
 import { datensatzAbfrage } from '../../command-palette/datensatzAbfrage';
@@ -53,12 +57,35 @@ export default function GefahrengebietVorschau({
             </Datenfeld>
             {/* Statt der Zellzählung (LLH-1090): ob jemand die Matrix angesehen hat. */}
             <Datenfeld label="Beurteilung">{beurteilungText(g, zeitpunkt)}</Datenfeld>
+            {/* Die Gefahren mit Zeichen und Wort, schwerste zuerst (LLH-2306). */}
+            <Datenfeld label="Gefahren" breit>
+              <GefahrenMitZeichen gefahren={g.gefahrentypen ?? []} />
+            </Datenfeld>
           </Datenraster>
           {/* Erst mit vorhandenem Gebiet: für ein verschwundenes gäbe es keine Matrix. */}
           <MatrixAuszug einsatzId={einsatzId} gebietId={g.id} />
         </Stapel>
       )}
     </VorschauZustand>
+  );
+}
+
+function GefahrenMitZeichen({ gefahren }: { gefahren: readonly Gefahrentyp[] }) {
+  const zeichenTheme = useZeichenTheme();
+  if (gefahren.length === 0) return <span data-testid="vorschau-gefahren">—</span>;
+  return (
+    <span data-testid="vorschau-gefahren">
+      <Stapel als="span" richtung="zeile" umbruch abstand="sm">
+        {gefahren.map((typ) => (
+          <Stapel key={typ} als="span" richtung="zeile" abstand="xs" ausrichten="mitte">
+            <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+              <EinsatzZeichen tz={gefahrTz(typ)} size={20} theme={zeichenTheme} />
+            </span>
+            <span>{GEFAHR_LABEL[typ]}</span>
+          </Stapel>
+        ))}
+      </Stapel>
+    </span>
   );
 }
 

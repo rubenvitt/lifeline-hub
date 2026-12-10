@@ -43,6 +43,9 @@ import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext
 import './gefahrenPrint.css';
 import { flaeche } from '../../theme/tokens';
 import { Status } from '../../components/instrument/Status';
+import EinsatzZeichen from '../../zeichen/EinsatzZeichen';
+import { useZeichenTheme } from '../../zeichen/useZeichenTheme';
+import { gefahrTz } from '../lagekarte/taktischesZeichen';
 
 /**
  * Trefflächenboden der Gebietszeile. Sie ist ein handgebautes Bedienziel (`ListenEintrag` legt
@@ -77,6 +80,7 @@ export default function GefahrenPage() {
   const qc = useQueryClient();
 
   const { token } = theme.useToken();
+  const zeichenTheme = useZeichenTheme();
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
   const titelId = useId();
   const [searchParams] = useSearchParams();
@@ -323,6 +327,20 @@ export default function GefahrenPage() {
                     antd ein statisches Farbpaar, der Modus erreichte es nicht. */}
                 {/* Stufe und Vorläufigkeit in EINEM Etikett: „hoch · unbestätigt“ (LLH-1745). */}
                 <Status darstellung={gebietEtikett(g)} />
+                {/* Zeichen der führenden Gefahr (LLH-2306); das Wort steht im Zusatz und in der Matrix. */}
+                {g.gefahrentypen?.[0] && (
+                  <span
+                    aria-hidden="true"
+                    data-lfh="gebiet-gefahrzeichen"
+                    style={{ display: 'inline-flex' }}
+                  >
+                    <EinsatzZeichen
+                      tz={gefahrTz(g.gefahrentypen[0])}
+                      size={20}
+                      theme={zeichenTheme}
+                    />
+                  </span>
+                )}
                 <span>{gefahrengebietName(g.label, g.id)}</span>
                 {/* Was im Gebiet los ist (LLH-1102): „3 Gefahren · hoch“; unbestätigt trägt es das
                     Etikett der Stufe (LLH-1745) — hier wählt man, was zu tun ist. Die Zonenzahl steht am Sprung zur

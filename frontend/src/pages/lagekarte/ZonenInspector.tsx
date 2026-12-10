@@ -40,6 +40,9 @@ import GefahrenStufe from '../gefahren/GefahrenStufe';
 import { erlaeuterungEinzeilig, gesetzteGefahren, zellTitel } from '../gefahren/erlaeuterungen';
 import { Status } from '../../components/instrument/Status';
 import { ZahlFeld } from '../../components/ZahlFeld';
+import EinsatzZeichen from '../../zeichen/EinsatzZeichen';
+import { useZeichenTheme } from '../../zeichen/useZeichenTheme';
+import { gefahrTz } from './taktischesZeichen';
 
 /** So viele Gefahren zeigt der Inspector, danach „alle in Gefahren ›“ (LLH-1110). */
 export const GEFAHREN_IM_INSPECTOR = 5;
@@ -65,6 +68,7 @@ function GefahrenImGebiet({
 }) {
   const titelId = useId();
   const gefahren = matrix ? gesetzteGefahren(matrix) : [];
+  const zeichenTheme = useZeichenTheme();
   return (
     <section aria-labelledby={titelId} data-lfh="inspector-gefahren">
       <Stapel abstand="xs">
@@ -85,6 +89,17 @@ function GefahrenImGebiet({
                   <li key={z.id} style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                     <Stapel als="span" richtung="zeile" umbruch abstand="xs" ausrichten="baseline">
                       <GefahrenStufe stufe={z.warnstufe} />
+                      {/* Zeichen der Gefahr (LLH-2306); das Wort steht im Titel daneben. */}
+                      <span
+                        aria-hidden="true"
+                        style={{ display: 'inline-flex', alignSelf: 'center' }}
+                      >
+                        <EinsatzZeichen
+                          tz={gefahrTz(z.gefahrentyp)}
+                          size={20}
+                          theme={zeichenTheme}
+                        />
+                      </span>
                       <span>{zellTitel(z.gefahrentyp, z.schutzobjekt)}</span>
                     </Stapel>
                     {text && (
