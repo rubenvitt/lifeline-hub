@@ -4266,11 +4266,12 @@ test('Betroffene Liste (Beobachter): die Ansichtsleiste folgt der Staffel, Zusta
       ).toHaveCount(0);
     }
 
-    // ── Was bleibt: die drei Segmente der Ansichtsleiste im Kopf (`role="radio"`).
+    // ── Was bleibt: die vier Segmente der Ansichtsleiste im Kopf (`role="radio"`): Zeilen,
+    // Sichtungsraster, Karte und Anmeldung (LLH-2552).
     const leiste = kopfAktionen.locator('[data-lfh="segmentleiste"]');
     const segmente = leiste.locator('button');
-    await expect(segmente).toHaveCount(3);
-    const segment = await alleHaltenStufe(segmente, soll, `Ansichts-Segment (${dichte})`, 3);
+    await expect(segmente).toHaveCount(4);
+    const segment = await alleHaltenStufe(segmente, soll, `Ansichts-Segment (${dichte})`, 4);
     // Zielabstand (LFH-865): die Segmente rücken in ihrer Rasterzelle ein; die Spur hat keine
     // Fuge (LLH-2401), der Abstand kommt allein aus dem Einzug.
     const abstand = await zielabstandImFugenraster(
@@ -4278,7 +4279,7 @@ test('Betroffene Liste (Beobachter): die Ansichtsleiste folgt der Staffel, Zusta
       segmente,
       dichte,
       'Segmenten',
-      3,
+      4,
       SPUR_FUGE,
     );
 
