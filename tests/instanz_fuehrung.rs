@@ -7676,4 +7676,22 @@ async fn abgabe_beendet_offene_helfer_alarme() {
     .unwrap();
     assert_eq!(grund.as_deref(), Some("lead_changed"));
     assert_eq!(antwort.as_deref(), Some("coming"));
+    // Die Antworten bleiben in der Übersicht des bisherigen Führers sichtbar.
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "GET",
+        &format!("/api/incidents/{e}/helper-alarms"),
+        &elw.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v[0]["recipients"][0]["response"], "coming", "{v}");
+    // Das Ende geht an die Geräte: `notify_wechsel` (Hook nach jedem Wechsel) meldet es.
+    let (_, _, live) = common::setup_mit_pool_und_live().await;
+    let mut rx = live.abonniere_helfer_alarm();
+    lifeline_hub::instanz::fuehrung::notify_wechsel(&elw.pool, &live, e).await;
+    let (ereignis, ids, id) = rx.recv().await.unwrap();
+    assert_eq!(ereignis.as_str(), "helfer_alarm_ende");
+    assert_eq!((ids, id), (vec![geraet], alarm));
 }

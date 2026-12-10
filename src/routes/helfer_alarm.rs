@@ -197,7 +197,17 @@ pub async fn geraet_live(
         // Ein Rückstand (`Lagged`) beendet den Strom: die App verbindet neu und lädt die offenen
         // Alarme, statt einen verpassten Alarm nie zu sehen.
         tokio_stream::wrappers::BroadcastStream::new(rx)
-            .take_while(|n| n.is_ok())
+            .take_while(move |n| match n {
+                Err(tokio_stream::wrappers::errors::BroadcastStreamRecvError::Lagged(anzahl)) => {
+                    tracing::debug!(
+                        geraet_id,
+                        anzahl,
+                        "Live-Strom des Helfergeräts im Rückstand, beendet"
+                    );
+                    false
+                }
+                Ok(_) => true,
+            })
             .filter_map(move |n| match n {
                 Ok((ereignis, ids, alarm_id)) if ids.contains(&geraet_id) => {
                     Some((ereignis, alarm_id))
