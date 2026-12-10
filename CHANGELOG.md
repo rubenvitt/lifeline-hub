@@ -1,3 +1,46 @@
+## [1.0.0-alpha.226](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.225...v1.0.0-alpha.226) (2026-12-10)
+
+### Wichtige Änderungen
+
+- **Datenmodell erweitert:** Der Transportstand einer Person trägt jetzt eine Zielklinik. Dafür gibt es eine neue Datenbankmigration. Die Zielklinik gehört zum Personenstamm, erzeugt keinen Eintrag im Einsatztagebuch und wird nicht über den Live-Kanal verteilt.
+- **Seitenblick der Seite „Kräfte“ entfällt:** Alle bisherigen Wege dorthin öffnen jetzt den Arbeitsplatz der Einheit. Alte Links auf die Kräfteübersicht mit Einheitenangabe werden weitergeleitet.
+- **Geänderte Sprungziele:** Die Hinweise „Rückmeldung überfällig“ und „Dienst zu lang“ (ohne laufende Schicht) springen jetzt in den Arbeitsplatz der Einheit.
+
+### Betroffene
+
+- **Neue Ansicht „Anmeldung“:** Sie zeigt alle angetroffenen Personen mit Transportstand und ohne Verbleib. Die Sortierung folgt der PZC-Dringlichkeit, dann der Priorität und der ältesten Sichtung. Das ist die vierte Ansicht neben den bisherigen.
+- **Zielklinik erfassen:** Über „Ziel eintragen“ lässt sich die Zielklinik direkt in der Anmeldung setzen. Ohne Netzverbindung wird die Eingabe vorgemerkt.
+- **Zielklinik überall sichtbar:** Patientenkopf und Verlauf zeigen sie an, und das Paneel „Transport festlegen“ übernimmt sie. Ein Stand, der nur eine Zielklinik enthält, gilt als Transport.
+- **Verbleib „Transport“:** Das Ziel wird mit der Zielklinik vorbelegt. Wechselt man den Verbleib, entfällt die unveränderte Vorbelegung wieder.
+- **Neuer Druck „Anmeldeliste“:** Der Kopf nennt Einsatz, Stand und PZC-Liste, sodass die Liste für die Leitstelle direkt verwendbar ist.
+
+### Kräfte und Mittel
+
+- **Ein einheitlicher Weg zur Einheit:** Name und Karte einer Einheit, „Ansehen“ an Ausfall- und Materialhinweisen, „Rückmeldung überfällig“, „Dienst zu lang“, der Kräfteverlauf und „Einheit aus Vorlage bilden“ führen alle in den Arbeitsplatz der Einheit. Ist ein Mittel angegeben, wählt der Arbeitsplatz den passenden Reiter und hebt die Zeile hervor.
+- **Personen und „Ohne Einheit“:** Personen öffnen ihre eigene Ansicht. „Ohne Einheit“ öffnet die Frage „frei“ der Personalseite.
+- **Mehr Funktionen im Arbeitsplatz:**
+  - Hinweise mit Auswegen, etwa Desinfektion oder Rückmeldung erfassen
+  - ein Feld für die Rückmeldung
+  - der Handstatus einer Einheit ohne Fahrzeug als Feld oben
+  - das Zeichen der Helfer-App
+  - das Telefon im Reiter Besatzung
+
+### Lage und Auswertung
+
+- **Legende im Lagebild-Verlauf schaltbar:** Reihen lassen sich über die Legende aus- und einblenden. Ausgeblendete Reihen erscheinen durchgestrichen mit leerem Kästchen. Die letzte sichtbare Reihe bleibt immer eingeschaltet.
+- **Auswertung folgt der Auswahl:** Skala, Säulen, Spitze, Ablesung und Aussage berücksichtigen nur sichtbare Anlässe. Die Aussage nennt die ausgeblendeten. Die Auswahl gilt nur lokal im jeweiligen Paneel.
+
+### Dokumentation
+
+- Das Kapitel zur Seite „Kräfte“ ist neu geschrieben. Es beschreibt Fragezeile, Tafel, die Ansichten Tafel · Personen · Verlauf, den Arbeitsplatz und das Umgliedern. Neu sind je ein Ablauf für Tafel und Arbeitsplatz am Tablet.
+- Das Kapitel „Betroffene und Sichtung“ beschreibt die Anmeldung bei der Leitstelle, die Zielklinik und die Anmeldeliste. Auch „Stammdaten“ sowie „Drucken und Export“ sind ergänzt.
+- Der Begriff „Kräfteübersicht“ ist in den übrigen Kapiteln durch „Kräfte“ ersetzt, außer im Lagebericht, wo die App das Wort noch zeigt.
+- Mehrere Abbildungen sind neu erstellt, darunter neue Tablet-Bilder. Das Bild des Seitenblicks ist entfernt.
+
+### Betrieb und Installation
+
+- **Sicherheitsupdate:** Eine transitiv über die Passkey-Anmeldung eingebundene Kryptografie-Bibliothek wurde auf eine Version aktualisiert, die eine gemeldete Sicherheitslücke behebt.
+
 ## [1.0.0-alpha.225](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.224...v1.0.0-alpha.225) (2026-12-09)
 
 ### Kräfte und Mittel

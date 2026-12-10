@@ -19,6 +19,7 @@
       "lagebesprechung",
       "ueberblick",
       "dokumente",
+      "dateien-von-externen",
       "drucken-export"
     ],
     "kraefte-1": [
@@ -63,6 +64,7 @@
       "demo-daten",
       "stammdaten",
       "benutzer",
+      "einsatzrollen",
       "karten",
       "verwaltung",
       "einsatz-einstellungen",
@@ -80,7 +82,8 @@
       "geraet-einheit",
       "geraet-verpflegung",
       "lagemonitor",
-      "helfer-anmelden"
+      "helfer-anmelden",
+      "sichtung-helfer-app"
     ],
     "vernetzung": [
       "lagebild-extern",

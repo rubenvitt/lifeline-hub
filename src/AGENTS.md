@@ -1514,7 +1514,7 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   Spalten mit. Eine neue Art braucht Variante, Titel, Migration
   für den CHECK (`check_listen_entsprechen_dem_katalog`) und ihre Stufe in `stufe()`; ein neuer
   Bezug sein Modul (`BenachrichtigungBezugTyp::modul`) und seinen Pfad (`text::pfad`; Regeln zum
-  Sprungziel in ADR-0157, Tabelle Art → Ziel in
+  Sprungziel in ADR-0175, Tabelle Art → Ziel in
   `docs/superpowers/specs/2026-12-04-xjpeoeza-alarmzone-sprungziele-design.md`).
 - **Zustellung nur über `benachrichtigung::zustellen`:** Einsatz-Arten als `benachrichtigung`,
   EINE Nachricht je `melden` mit der Nutzlast je Empfänger (`LiveHub::publiziere_an`): ein Platz

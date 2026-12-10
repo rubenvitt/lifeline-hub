@@ -82,6 +82,26 @@ async function etbDreistellig(page: Page, einsatzId: string) {
   }
 }
 
+/**
+ * Genug Karten auf der Tafel der Seite „Kräfte“, dass sie im niedrigen Fenster sicher rollt
+ * (LLH-2572). Leer endet die Seite knapp an der Kopfhöhe (lokal 142 statt 145 px Rollweg bei
+ * 1366 × 520), und die Vorbedingung in {@link ansEnde} hing an wenigen Pixeln.
+ */
+async function kraefteTafelFuellen(page: Page, einsatzId: string) {
+  const basis = `/api/incidents/${einsatzId}`;
+  const abschnitt = await page.request.post(`${basis}/sectors`, {
+    data: { name: 'Abschnitt Nord' },
+  });
+  expect(abschnitt.ok(), `Abschnitt: ${abschnitt.status()}`).toBe(true);
+  const { id: abschnittId } = (await abschnitt.json()) as { id: number };
+  for (let i = 1; i <= 6; i += 1) {
+    const antwort = await page.request.post(`${basis}/units`, {
+      data: { name: `Gruppe Nord ${i}`, abschnitt_id: abschnittId },
+    });
+    expect(antwort.ok(), `Einheit ${i}: ${antwort.status()}`).toBe(true);
+  }
+}
+
 async function etbGerollt(page: Page, einsatzId: string) {
   await page.goto(`/einsaetze/${einsatzId}/etb`);
   await expect(page.getByText('Rahmenprobe 0:', { exact: false }).first()).toBeVisible();
@@ -401,6 +421,7 @@ test('Modulpanel länger als das Fenster rollt in sich, Kopf und Fuß bleiben (1
   await anmeldenAlsAdmin(page);
   const einsatzId = await einsatzAnlegen(page, `Rahmen Panel niedrig ${Date.now()}`);
   await etbFuellen(page, einsatzId);
+  await kraefteTafelFuellen(page, einsatzId);
   await page.setViewportSize({ width: 1366, height: 520 });
   await etbGerollt(page, einsatzId);
   await expect(page.locator('html')).toHaveAttribute('data-dichte', 'handschuh');

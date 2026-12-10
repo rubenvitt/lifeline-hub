@@ -1,11 +1,15 @@
 ---
 name: einarbeitung-leitfaden
-description: Use to regenerate the owner's onboarding guide (Einarbeitungs-Leitfaden, artifact SG6XSbfSCXammoXhafW5Gh) from the current repo state — mandatory before every beta, otherwise on request after documentation changes. Trigger on „Leitfaden neu erzeugen“, „Einarbeitung aktualisieren“, „Leitfaden auf den neuen Stand bringen“, „vor der Beta den Leitfaden …“, „was hat sich seit dem Leitfaden geändert“ (then only the cheap `--drift` step). Not for changing the guide's content or stage layout by hand.
+description: Use to regenerate the owner's onboarding guide (Einarbeitungs-Leitfaden, artifact 27LkUnfQiaxMK7VwNjEuKC) from the current repo state — mandatory before every beta, otherwise on request after documentation changes. Trigger on „Leitfaden neu erzeugen“, „Einarbeitung aktualisieren“, „Leitfaden auf den neuen Stand bringen“, „vor der Beta den Leitfaden …“, „was hat sich seit dem Leitfaden geändert“ (then only the cheap `--drift` step). Not for changing the guide's content or stage layout by hand.
 ---
 
 # Einarbeitungs-Leitfaden neu erzeugen (LLH-2318)
 
-Der Leitfaden ist eine HTML-Seite am Artefakt https://claude.ai/artifact/SG6XSbfSCXammoXhafW5Gh.
+Der Leitfaden ist eine HTML-Seite am Artefakt https://claude.ai/artifact/27LkUnfQiaxMK7VwNjEuKC
+(Slug `08fbc5bd-d3b2-4d80-9b2a-8cd5a15417b7`, Titel „Lifeline Hub Einarbeitung“). Er liegt im Konto
+dieses Projekts und ist aus Projekt-Threads über den MCP-Server `claude-artifacts` erreichbar.
+Das frühere Artefakt `SG6XSbfSCXammoXhafW5Gh` gehört einem anderen Konto und wird nicht mehr
+gepflegt (LLH-2571, Neuaufbau am 10.12.2026).
 Er führt den Besitzer in Etappen durch die Anwendung (bedienen, verstehen, erklären) und stützt
 sich auf `docs/anwender/`, `docs/architektur/` und `docs/betrieb/`. Den Inhalt liefern 13
 Digests (10 Kapitelbereiche, 3 Architekturteile), die je ein Agent aus der Doku erzeugt.
@@ -53,22 +57,27 @@ git -C <arbeit>/repo checkout -q --detach "$(git rev-parse origin/alpha)"
 
 ### 1. Letzten Stand vom Artefakt holen
 
-1. `Artifact` `action: "list"`, `scope: "files"`, `url` des Artefakts: zeigt die veröffentlichten
-   Pfade (und zählt für Schritt 6 als „gesehen“).
-2. `Artifact` `action: "read"` mit `url` und `paths`: `quelle/stand.json`, `quelle/funde.json`
-   (falls gelistet) und die 13 `quelle/digest/<key>.json`, `out_dir: <arbeit>/vorher`. Der Read ist
-   zugleich Voraussetzung für den späteren Publish auf dieselbe URL.
-3. Arbeitsordner füllen:
+Werkzeuge: MCP-Server `claude-artifacts` (bei Bedarf per `ToolSearch` laden), Slug wie oben.
+
+1. `get_artifact` mit dem Slug: liefert die live `version` (für Schritt 6 als `base_version`).
+   `list_files` zeigt die veröffentlichten Pfade.
+2. `read_file` mit `paths`: `quelle/stand.json`, `quelle/funde.json` (falls gelistet) und die 13
+   `quelle/digest/<key>.json` (höchstens 32 Pfade, 4 MiB je Aufruf). Die Dateien kommen als
+   Ressourcen; nach `<arbeit>/digest/` bzw. `<arbeit>/quelle/` kopieren.
+3. **Sicherung:** Dieselben Dateien liegen nach jedem Lauf auch unter
+   `/mnt/project-files/leitfaden/quelle/` (`stand.json`, `digest/*.json`). Ist das Artefakt nicht
+   erreichbar, von dort lesen; ein Vollauf ist dann nicht nötig:
    ```bash
    mkdir -p <arbeit>/digest <arbeit>/quelle
-   cp <arbeit>/vorher/quelle/digest/*.json <arbeit>/digest/
-   cp <arbeit>/vorher/quelle/stand.json <arbeit>/quelle/
+   cp /mnt/project-files/leitfaden/quelle/digest/*.json <arbeit>/digest/
+   cp /mnt/project-files/leitfaden/quelle/stand.json <arbeit>/quelle/
    ```
    Eine alte `funde.json` nur übernehmen (`<arbeit>/funde.json`), wenn sie gegen den neuen
    Stand nachgeprüft ist; sonst weglassen.
 
-Der erste Lauf mit diesem Skill war der Vollauf vom 01.12.2026 am Stand `1ebd1aca6`; seitdem
-führt das Artefakt `quelle/stand.json`.
+Der erste Lauf mit diesem Skill war der Vollauf vom 01.12.2026 am Stand `1ebd1aca6` (altes
+Artefakt). Der Neuaufbau am 10.12.2026 war ein Vollauf am Stand `a83bc83d` (1.0.0-alpha.225);
+seitdem führen das Artefakt und die Sicherung `quelle/stand.json`.
 
 ### 2. Drift bestimmen (billig, rein lesend)
 
@@ -151,18 +160,22 @@ Schritt 4 wiederholen. Ohne Datei bleibt `doku_funde` leer, und die Seite blende
 ### 6. Veröffentlichen, immer auf dieselbe URL
 
 Fortschritt (Haken) und Notizen liegen in der `db` des Artefakts. Eine neue URL beginnt leer.
-Deshalb `Artifact` publish mit:
+Deshalb `publish_files` (MCP-Server `claude-artifacts`) mit:
 
-- `url`: https://claude.ai/artifact/SG6XSbfSCXammoXhafW5Gh
-- `file_path`: `<arbeit>/seite/index.html`
-- `root`: `<arbeit>/seite`, `files`: Liste aller Dateien relativ dazu
-  (`cd <arbeit>/seite && find daten.json bilder quelle -type f | sort`): `daten.json`,
-  `bilder/*.png`, `quelle/digest/*.json`, `quelle/stand.json`, ggf. `quelle/funde.json`
-- `capabilities` und `icon` **weglassen**: sie bleiben beim Republish erhalten.
-- Bilder, die das Artefakt noch führt (Liste aus Schritt 1), die aber nicht mehr in
-  `seite/bilder/` liegen, mit `null` entfernen; weggelassene Dateien bleiben sonst liegen.
+- `slug`: `08fbc5bd-d3b2-4d80-9b2a-8cd5a15417b7`, `base_version`: Version aus Schritt 1
+- `files`: jede Datei unter `<arbeit>/seite` als `{"as": <Pfad relativ>, "path": <absoluter Pfad>}`
+  (`cd <arbeit>/seite && find . -type f | sort`): `index.html`, `daten.json`, `bilder/*.png`,
+  `quelle/digest/*.json`, `quelle/stand.json`, ggf. `quelle/funde.json`. Der Client nimmt nur
+  Dateien im Arbeitsordner der Sitzung: die Seite vorher dorthin kopieren.
+- `title`, `icon` weglassen: sie bleiben erhalten. Die `db`-Deklaration (nur `admin` liest und
+  schreibt) bleibt ebenfalls; nicht neu deklarieren.
+- Bilder, die das Artefakt noch führt (`list_files`), die aber nicht mehr in `seite/bilder/`
+  liegen, unter `remove` nennen; sonst bleiben sie liegen.
+- Danach `quelle/` nach `/mnt/project-files/leitfaden/quelle/` kopieren (Sicherung, siehe Schritt 1).
 
-Grenzen: ~135 Dateien, ~14 MB, unter den Limits eines Publish.
+Grenzen: ~160 Dateien, ~16 MB, unter den Limits eines `publish_files` (256 Dateien, 64 MiB).
+Ein **neues** Artefakt (nur wenn das alte verloren ist) braucht danach `declare_capabilities` mit
+`{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}`.
 
 ## Haken nach einem neuen Lauf
 

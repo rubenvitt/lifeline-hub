@@ -1,7 +1,8 @@
 ---
 id: ADR-0157
 titel: Das Sprungziel eines Hinweises bildet der Server beim Lesen
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0175
 datum: 2026-12-04
 gilt_fuer:
   - src/benachrichtigung/text.rs

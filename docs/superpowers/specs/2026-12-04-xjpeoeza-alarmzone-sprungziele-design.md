@@ -58,6 +58,8 @@ Stand `alpha` vom 04.12.2026, aus dem Code gelesen. Basis jedes Pfads ist `/eins
 Urteil: **a** Handlung am Ziel sofort da · **b** ein Klick genau an die Stelle · **c** nur ungefähr ·
 **Info** reine Kenntnisnahme · **–** kein Ausweg in der App.
 
+> **Herleitung, Stand 04.12.2026.** Seit LLH-2559 gibt es den Seitenblick der Kräfteübersicht nicht mehr: „Rückmeldung überfällig“ und „Dienst zu lang“ ohne laufende Schicht springen in den Arbeitsplatz der Einheit (`/einheiten/<id>`). Es gilt ADR-0175 (ersetzt ADR-0157).
+
 | Art (Titel)                                                     | Bezug                                      | Pfad heute                                                                         | Urteil                                                                                               | Pfad neu                                                          |
 | --------------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `sofortmeldung`, `sofortmeldung_eskaliert`, `meldung` (Eingang) | `meldung`                                  | `/meldungen?meldung=<id>`                                                          | a: Karte hervorgehoben, „Bestätigen“ an der Karte                                                    | bleibt                                                            |
@@ -127,6 +129,9 @@ die Schicht, die für die Einheit gilt, und springt in dieser Reihenfolge:
    Seitenblick zeigt die Dienstdauer mit „zu lang“ und trägt die Statushandlungen der Einheit; so
    springt auch die Alarmzeile);
 3. sonst `/einheiten/<id>` wie heute.
+
+> Seit LLH-2559 entfällt Stufe 2: ohne Schicht springt der Hinweis in den Arbeitsplatz der Einheit
+> (`/einheiten/<id>`, ADR-0175).
 
 **Welche Schicht gilt** (eigene Festlegung nach dem Gegenlesen): die laufende Schicht der Einheit
 selbst (`einsatz_abloesung`, `status = 'laufend'`, je Einheit höchstens eine,
