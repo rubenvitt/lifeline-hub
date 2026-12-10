@@ -17,6 +17,7 @@ import {
 } from './einheitAnsichtKern';
 import FahrzeugeBesatzung from './FahrzeugeBesatzung';
 import { useBesatzungErrors } from './useBesatzungErrors';
+import { MittelMarkeAnbieter } from '../../kraefte/arbeitsplatz/mittelMarke';
 
 /**
  * Paneel „Fahrzeuge und Besatzung“ (LLH-1036 Teil II, design.md D5, D9, D10): die Rechnung des
@@ -134,6 +135,9 @@ interface Optionen {
   darfSchreiben?: boolean;
   freigaben?: ModulFreigaben;
   listState?: 'daten' | 'laden' | 'fehler';
+  helferLesbar?: boolean;
+  /** Markiertes Mittel des Arbeitsplatzes (`?mittel=`, LLH-2559). */
+  markiert?: string | null;
 }
 
 function zeige({
@@ -143,29 +147,34 @@ function zeige({
   darfSchreiben = true,
   freigaben = freigabenFixture(),
   listState = 'daten',
+  helferLesbar = false,
+  markiert = null,
 }: Optionen = {}) {
   server.use(http.get('/api/vehicle-statuses', () => HttpResponse.json(KATALOG)));
   const rechte = buildEinheitRechte(darfSchreiben, freigaben, einsatzFixture());
   const onSetFuehrer = vi.fn<(epId: number) => Promise<unknown>>().mockResolvedValue(undefined);
   const onReload = vi.fn();
   const r = renderMitProviders(
-    <WithErrors
-      einsatzId={1}
-      einheit={e}
-      // Wie die Seite: ohne Freigabe oder solange eine Liste lädt bzw. fehlt, keine Liste.
-      mittel={buildBesatzungMittel(
-        e,
-        [e, GAST],
-        listState === 'daten' ? personal : undefined,
-        listState === 'daten' ? fahrzeuge : undefined,
-        rechte,
-      )}
-      personal={rechte.hasBesatzung && listState === 'daten' ? personal : undefined}
-      rechte={rechte}
-      listState={listState}
-      onReload={onReload}
-      onSetFuehrer={onSetFuehrer}
-    />,
+    <MittelMarkeAnbieter value={markiert}>
+      <WithErrors
+        einsatzId={1}
+        helferLesbar={helferLesbar}
+        einheit={e}
+        // Wie die Seite: ohne Freigabe oder solange eine Liste lädt bzw. fehlt, keine Liste.
+        mittel={buildBesatzungMittel(
+          e,
+          [e, GAST],
+          listState === 'daten' ? personal : undefined,
+          listState === 'daten' ? fahrzeuge : undefined,
+          rechte,
+        )}
+        personal={rechte.hasBesatzung && listState === 'daten' ? personal : undefined}
+        rechte={rechte}
+        listState={listState}
+        onReload={onReload}
+        onSetFuehrer={onSetFuehrer}
+      />
+    </MittelMarkeAnbieter>,
   );
   return { ...r, onSetFuehrer, onReload };
 }
@@ -945,5 +954,99 @@ describe('FahrzeugeBesatzung · Kontextmenü (LLH-1599)', () => {
   it('ohne Schreibrecht hat die Person keine Aktion, das Browsermenü bleibt', () => {
     zeige({ darfSchreiben: false });
     erwarteBrowsermenue(personZeile('Dora Ohne'));
+  });
+});
+
+describe('FahrzeugeBesatzung – markiertes Mittel (LLH-2559)', () => {
+  it('hebt die Zeile des markierten Fahrzeugs und der markierten Person hervor', async () => {
+    zeige({ markiert: 'ep-2' });
+    await screen.findByText('Bernd Mann');
+    expect(personZeile('Bernd Mann')).toHaveClass('zeile-hervorgehoben');
+    expect(personZeile('Bernd Mann')).toHaveAttribute('data-mittel', 'ep-2');
+    expect(personZeile('Anna Führer')).not.toHaveClass('zeile-hervorgehoben');
+  });
+
+  it('ohne Markierung ist keine Zeile hervorgehoben', async () => {
+    zeige();
+    await screen.findByText('Bernd Mann');
+    expect(document.querySelector('.zeile-hervorgehoben')).toBeNull();
+  });
+});
+
+describe('FahrzeugeBesatzung – Helfer-App (LLH-2393, seit LLH-2559 im Arbeitsplatz)', () => {
+  const helfer = (id: number, personId: number, state: string, phone?: string) => ({
+    id,
+    state,
+    display_name: `Gerät ${id}`,
+    person: { id: personId, name: 'egal' },
+    phone,
+    created_at: '2026-12-03 10:00:00',
+    expires_at: '2026-12-03 20:00:00',
+    is_tracker: false,
+    paused: false,
+    person_requested: false,
+    wants_tracking: false,
+  });
+  const uebersicht = (helpers: unknown[]) => ({
+    enrollment_open: false,
+    helpers,
+    person_tracking_allowed: true,
+  });
+
+  it('aktiver Helfer: Zeichen am Namen, Telefon als tel:-Link, „kein Telefon“ ohne Nummer', async () => {
+    server.use(
+      http.get('/api/incidents/1/helpers', () =>
+        HttpResponse.json(
+          uebersicht([
+            helfer(1, 2, 'aktiv', '0151 000/000-00'),
+            helfer(2, 3, 'aktiv'),
+            helfer(3, 4, 'unbestaetigt', '0151 111 111'),
+          ]),
+        ),
+      ),
+    );
+    zeige({ helferLesbar: true });
+    const link = await screen.findByRole('link', { name: '0151 000/000-00' });
+    expect(link).toHaveAttribute('href', 'tel:015100000000');
+    expect(personZeile('Bernd Mann')).toContainElement(link);
+    expect(
+      within(personZeile('Bernd Mann')).getByRole('img', { name: 'Helfer-App' }),
+    ).toBeInTheDocument();
+    expect(within(personZeile('Clara Unter')).getByText('kein Telefon')).toBeInTheDocument();
+    // ohne Helfer und mit nicht aktivem Helfer: unverändert
+    for (const name of ['Anna Führer', 'Dora Ohne']) {
+      expect(within(personZeile(name)).queryByRole('img', { name: 'Helfer-App' })).toBeNull();
+      expect(within(personZeile(name)).queryByText('kein Telefon')).toBeNull();
+    }
+  });
+
+  it('ohne Leitungsrecht: die Helfer werden gar nicht erst abgefragt', async () => {
+    let abgefragt = false;
+    server.use(
+      http.get('/api/incidents/1/helpers', () => {
+        abgefragt = true;
+        return HttpResponse.json(uebersicht([helfer(1, 2, 'aktiv', '0151 1')]));
+      }),
+    );
+    zeige();
+    await screen.findByText('Bernd Mann');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(abgefragt).toBe(false);
+    expect(screen.queryByRole('img', { name: 'Helfer-App' })).toBeNull();
+  });
+
+  it('403 der Helferabfrage: nichts, keine Meldung', async () => {
+    let abgefragt = false;
+    server.use(
+      http.get('/api/incidents/1/helpers', () => {
+        abgefragt = true;
+        return HttpResponse.json({ error: 'Keine Berechtigung' }, { status: 403 });
+      }),
+    );
+    zeige({ helferLesbar: true });
+    await waitFor(() => expect(abgefragt).toBe(true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('img', { name: 'Helfer-App' })).toBeNull();
+    expect(screen.queryByText(/Berechtigung/)).toBeNull();
   });
 });

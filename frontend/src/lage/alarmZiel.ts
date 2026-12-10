@@ -10,6 +10,7 @@ import type { ModulFreigaben } from '../api/types';
 import { istSprungGesperrt } from '../einsatz/modulRegistry';
 import {
   auftraegePfad,
+  einheitDetailPfad,
   einsatzabschnittePfad,
   erinnerungenPfad,
   kraefteuebersichtPfad,
@@ -63,11 +64,15 @@ export function alarmZiel(
     case 'ausfall':
     case 'zu_lang':
     case 'ruhe_zu_kurz': {
-      // Eine Einheit: ihr Seitenblick; mehrere: die passende Frage der Kräfte-Tafel (LLH-2540).
+      // Eine Einheit: ihr Arbeitsplatz (LLH-2559), dort trägt der Hinweis seinen Ausweg; mehrere
+      // oder ohne Freigabe der Einheiten: die passende Frage der Kräfte-Tafel (LLH-2540).
       const einheit = einzeln(e.bezug);
+      if (einheit != null && !istSprungGesperrt('einheiten', freigaben)) {
+        return einheitDetailPfad(einsatzId, einheit);
+      }
       const frage =
         e.art === 'rueckmeldung' ? 'rueckmeldung' : e.art === 'ausfall' ? 'ausfall' : 'abloesung';
-      return kraefteuebersichtPfad(einsatzId, einheit != null ? { einheit } : { frage });
+      return kraefteuebersichtPfad(einsatzId, { frage });
     }
     case 'auftrag':
       return auftraegePfad(einsatzId, { nur: 'ueberfaellig' });

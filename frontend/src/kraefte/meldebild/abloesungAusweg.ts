@@ -2,7 +2,7 @@ import type { Abloesung } from '../../api/types';
 import { abloesungPfad } from '../../routing/deeplinks';
 
 /**
- * Ausweg der Hinweise „Dienst zu lang“ und „Ruhe zu kurz“ im Seitenblick (LLH-2501,
+ * Ausweg der Hinweise „Dienst zu lang“ und „Ruhe zu kurz“ an Karte und Arbeitsplatz (LLH-2501,
  * `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“): „Ablösung planen“ springt auf die
  * Schicht der Einheit, gesperrt mit Kurzgrund oder kurz wartend, solange die Schichten laden.
  */

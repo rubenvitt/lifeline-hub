@@ -59,15 +59,12 @@ test('Fahrzeug einer Einheit zuordnen: der Abschnitt folgt, das Meldebild zeigt 
   ).toHaveAccessibleDescription('Staffel A');
   await expect(zeile.getByText('Sanitätsdienst', { exact: true })).toBeVisible();
 
-  // Die Seite Kräfte zeigt das Fahrzeug bei der Staffel: markiert auf der Tafel, im Seitenblick
-  // unter ihren Fahrzeugen.
+  // Ein alter Link der Seite Kräfte auf die Staffel führt in ihren Arbeitsplatz (LLH-2559): das
+  // Fahrzeug steht dort unter ihren Fahrzeugen.
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht?einheit=${staffel}`);
-  const meldebild = page.getByRole('region', { name: 'Tafel nach Abschnitten' });
-  const markiert = meldebild.locator('[data-lfh="tafel-karte"][data-gewaehlt]');
-  await expect(markiert).toContainText('Staffel A');
-  const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/einheiten/${staffel}`));
   await expect(
-    blick.getByRole('region', { name: 'Fahrzeuge · 1' }).getByText('83-1', { exact: true }),
+    page.locator('[data-lfh="einheit-arbeitsplatz"]').getByRole('group', { name: 'Fahrzeug 83-1' }),
   ).toBeVisible();
 
   // Umhängen zum Zug: das ETB nennt die vorige Einheit.

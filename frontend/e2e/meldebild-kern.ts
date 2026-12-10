@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { anmeldenPerApi } from './anmelde-kern';
-import { waehleImMenue } from './menue-kern';
 
 /**
  * Hilfen der Meldebild-Specs, geteilt von `meldebild-tabelle.spec.ts` und
@@ -29,11 +28,6 @@ export function kartenMenue(karte: Locator): Locator {
     .getByRole('button', { name: /^Aktionen zu / });
 }
 
-/** Der offene Seitenblick der Seite „Kräfte“ (LLH-2241 D6). */
-export function seitenblick(page: Page): Locator {
-  return page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
-}
-
 /** Die Karte einer Einheit auf der Kräfte-Tafel (LLH-2540). */
 export function tafelKarte(page: Page, einheitKey: string): Locator {
   return page.locator(
@@ -41,26 +35,30 @@ export function tafelKarte(page: Page, einheitKey: string): Locator {
   );
 }
 
-/**
- * Öffnet den Seitenblick einer Einheit über ihre Karte auf der Tafel und gibt ihn zurück.
- * Geklickt wird der Name (das Tastaturziel der Karte, LLH-2249). „Ohne Einheit“ öffnet sich über
- * die erste nicht eingeteilte Person.
- */
-export async function oeffneSeitenblick(page: Page, einheitKey: string): Promise<Locator> {
-  if (einheitKey === 'eh-ohne') {
-    await page.locator('[data-lfh="tafel-person-frei"]').first().click();
-  } else {
-    // Der Name öffnet seit LLH-2542 den Arbeitsplatz; der Seitenblick steht im ⋮ unter „Ansehen“.
-    await waehleImMenue(page, kartenMenue(tafelKarte(page, einheitKey)), 'Ansehen');
-  }
-  const blick = seitenblick(page);
-  await expect(blick).toBeVisible();
-  return blick;
+/** Der Arbeitsplatz einer Einheit (`einheiten/{id}`, LLH-2542). */
+export function arbeitsplatz(page: Page): Locator {
+  return page.locator('[data-lfh="einheit-arbeitsplatz"]');
 }
 
-/** Eine Mittelzeile (Fahrzeug, Person, Material) im offenen Seitenblick. */
-export function blickMittel(page: Page, key: string): Locator {
-  return seitenblick(page).locator(`[data-lfh="seitenblick-mittel"][data-key="${key}"]`);
+/**
+ * Öffnet den Arbeitsplatz einer Einheit über ihre Karte auf der Tafel (seit LLH-2559 der einzige
+ * Weg; den Seitenblick gibt es nicht mehr) und gibt ihn zurück. Geklickt wird der Name, das
+ * Tastaturziel der Karte (LLH-2249).
+ */
+export async function oeffneArbeitsplatz(page: Page, einheitKey: string): Promise<Locator> {
+  const karte = tafelKarte(page, einheitKey).first();
+  const name = (await karte.getAttribute('aria-label')) ?? '';
+  await karte.locator(':scope > div').first().getByRole('button', { name, exact: true }).click();
+  const id = einheitKey.replace(/^eh-/, '');
+  await expect(page).toHaveURL(new RegExp(`/einheiten/${id}(\\?|$)`));
+  const platz = arbeitsplatz(page);
+  await expect(platz).toBeVisible();
+  return platz;
+}
+
+/** Eine Mittelzeile (Fahrzeug, Person, Material) im Arbeitsplatz (`data-mittel`, LLH-2559). */
+export function arbeitsplatzMittel(page: Page, key: string): Locator {
+  return arbeitsplatz(page).locator(`[data-mittel="${key}"]`);
 }
 
 /**

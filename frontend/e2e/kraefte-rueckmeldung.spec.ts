@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { anmelden, einsatzAnlegen, seitenblick, tafelKarte } from './meldebild-kern';
+import { anmelden, einsatzAnlegen, tafelKarte } from './meldebild-kern';
 
 /**
  * Ein Hinweis trägt seinen Ausweg (LLH-2274, `frontend/AGENTS.md`, „Rückwege und Fehler“):
@@ -29,8 +29,8 @@ test('Rückmeldung erfassen löst „Keine Rückmeldung“ auf', async ({ page }
   await dialog.getByRole('button', { name: 'Erfassen' }).click();
   await expect(dialog).toBeHidden();
 
-  // Der Klick öffnet nur die Erfassung, nicht zugleich den Seitenblick.
-  await expect(seitenblick(page)).toHaveCount(0);
+  // Der Klick öffnet nur die Erfassung, nicht zugleich den Arbeitsplatz der Einheit.
+  await expect(page).toHaveURL(/\/kraefteuebersicht$/);
   await expect(karte.locator('[data-lfh="einheit-rueckmeldung"]')).toHaveText('gerade eben');
   await expect(hinweis).toHaveCount(0);
 });

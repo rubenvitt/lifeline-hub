@@ -184,7 +184,7 @@ describe('Katalog der Benachrichtigungsarten', () => {
     expect(
       ersatzPfad({ art: 'meldung', bezug_typ: 'lage_uebernahme', bezug_id: 7, einsatz_id: 4 }),
     ).toBe('/einsaetze/4/lagemeldungen?meldung=7');
-    // Die überfällige Rückmeldung öffnet den Seitenblick der Einheit (LLH-2274), wie der Server.
+    // Die überfällige Rückmeldung öffnet den Arbeitsplatz der Einheit (LLH-2274, LLH-2559), wie der Server.
     expect(
       ersatzPfad({
         art: 'rueckmeldung_ueberfaellig',
@@ -192,7 +192,7 @@ describe('Katalog der Benachrichtigungsarten', () => {
         bezug_id: 3,
         einsatz_id: 7,
       }),
-    ).toBe('/einsaetze/7/kraefteuebersicht?einheit=3');
+    ).toBe('/einsaetze/7/einheiten/3');
     // Ein Auftrag öffnet sich selbst (LLH-2429), Org-Arten der Einsatz.
     expect(
       ersatzPfad({ art: 'auftrag_erteilt', bezug_typ: 'auftrag', bezug_id: 3, einsatz_id: 4 }),
@@ -257,10 +257,10 @@ describe('Katalog der Benachrichtigungsarten', () => {
       }
     });
 
-    it('Dienst zu lang öffnet den Seitenblick: die Schicht kennt nur der Server', () => {
+    it('Dienst zu lang öffnet den Arbeitsplatz: die Schicht kennt nur der Server', () => {
       expect(
         ersatzPfad({ art: 'dienst_zu_lang', bezug_typ: 'einheit', bezug_id: 3, einsatz_id: 4 }),
-      ).toBe('/einsaetze/4/kraefteuebersicht?einheit=3');
+      ).toBe('/einsaetze/4/einheiten/3');
     });
 
     it('Führung übernommen bleibt im Einsatz', () => {

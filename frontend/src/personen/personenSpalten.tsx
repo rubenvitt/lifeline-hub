@@ -525,7 +525,7 @@ function ZustandZelle({ p, bedienung }: { p: Person; bedienung?: PersonenBedienu
   // Der Zustand beschreibt eine ANGETROFFENE Person — einer vermissten wird er nicht angeboten.
   if (!bedienung?.darfSchreiben || !istAngetroffen(p)) {
     return p.zustand ? (
-      // Einzeilig mit Auslassung (LLH-2420, B3); ganz im Titel, im Seitenblick und auf der Seite.
+      // Einzeilig mit Auslassung (LLH-2420, B3); ganz im Titel und auf der Seite.
       <Textstufe stufe="textKlein" ton="text2">
         <span title={p.zustand} style={EINZEILIG_STIL}>
           {p.zustand}
@@ -763,7 +763,7 @@ export function personenSpalten(
       key: 'zustand',
       // Breiter als vorher (LLH-2420, B3): Status, Fundort und Transport stehen nicht mehr in der
       // Vorgabe. Fließspalte bleibt die Person (genau eine je Tabelle, `fliessBreite`); einzeilig
-      // mit Auslassung, ganz in Seitenblick und Titel. Mit Verbleib und Zeit am Fükw (1440 px samt
+      // mit Auslassung, ganz im Titel. Mit Verbleib und Zeit am Fükw (1440 px samt
       // Seitenleiste) ohne Querrollen.
       width: 170,
       // Weder Sortierung noch Filter (LLH-1096): Freitext ist kein Vergleichswert.

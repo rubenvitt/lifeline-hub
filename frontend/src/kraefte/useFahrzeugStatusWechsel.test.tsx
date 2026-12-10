@@ -11,7 +11,7 @@ import { useFahrzeugStatusWechsel } from './useFahrzeugStatusWechsel';
 
 /**
  * Der eine Schreibweg für den FMS-Status eines Fahrzeugs (LLH-2245): Fahrzeugliste, FMS-Tableau
- * und Seitenblick der Kräfteübersicht teilen Sperre, optimistische Anzeige, Rücknahme bei
+ * teilen Sperre, optimistische Anzeige, Rücknahme bei
  * Ablehnung und den Grund an der Zeile.
  */
 

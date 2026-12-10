@@ -6,48 +6,38 @@ import { Breadcrumb, Button, theme } from 'antd';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   einheitDetailPfad,
-  fahrzeugePfad,
+  einsatzkraftPfad,
   lageberichtDetailPfad,
+  parseRouteId,
   personalPfad,
 } from '../routing/deeplinks';
-import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
+import { tafelZiel } from '../kraefte/tafel/tafelZiel';
 import { useAdressWert } from '../routing/useAdressWert';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import Kraefteverlauf from '../kraefte/verlauf/Kraefteverlauf';
-import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { einsatzKeys } from '../api/queryKeys';
 import { ladeEinsatz } from '../api/einsaetze';
 import {
   darfErfassungBeantragen,
   darfImEinsatzSchreiben,
-  hatRecht,
   nurErfassen,
 } from '../einsatz/schreibrecht';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
-import { listAufgeloesteEinheiten, setzeEinheitStatus } from '../api/einheiten';
+import { listAufgeloesteEinheiten } from '../api/einheiten';
 import { listEntlassenesPersonal } from '../api/einsatzPersonal';
 import { listEntlasseneFahrzeuge } from '../api/einsatzFahrzeuge';
 import { listEntlassenesMaterial } from '../api/einsatzMaterial';
 import { listeAbloesungen } from '../api/abloesungen';
 import { abrufZustand, angehaltenOhneStand, zustandNachFreigabe } from '../api/abrufZustand';
-import { useEinheitStatusQuittung } from '../kraefte/useStatusQuittung';
-import { useFahrzeugStatusWechsel } from '../kraefte/useFahrzeugStatusWechsel';
-import { useMaterialStatusWechsel } from '../kraefte/useMaterialStatusWechsel';
-import { materialDarstellung } from '../kraefte/materialPosten';
-import type { MaterialStatus } from '../api/types';
 import { kraftDauern, type Einstufung, type LaufendeDauer } from '../kraefte/zeitachse';
 import { staerkeText } from '../anzeige/staerke';
 import { baueKraeftebild, rendereMeldebildMarkdown, verdichte } from '../kraefte/kraeftebild';
 import { einheitZeilen, type RasterZeile } from '../kraefte/meldebildRaster';
-import { handStatusOptionen, KEIN_HANDSTATUS } from '../kraefte/fmsTableauKern';
 import { legeLageberichtAn } from '../api/lageberichte';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
-import { useZeilenFehler } from '../components/useZeilenFehler';
-import StatusWahl from '../components/StatusWahl';
-import { kategorieDarstellung } from '../theme/statusFarben';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { SeitenFehler, SeitenLeer, SeitenSkeleton } from '../components/SeitenZustand';
 import EinsatzSeite, { type Nebenweg } from '../components/EinsatzSeite';
@@ -68,14 +58,10 @@ import { MODUL_EINHEITEN_GESPERRT, modulSperre } from '../components/nurAnsicht'
 import { funktionText } from '../kraefte/einsatzfunktionKern';
 import { zeitKurz, zeitpunkt } from '../anzeige/zeitDarstellung';
 import { abschnittDerEinheit } from '../kraefte/kraeftebaumKern';
-import EinheitSeitenblick, {
-  type DesinfektionErfassen,
-  type RueckmeldungErfassen,
-} from '../kraefte/meldebild/EinheitSeitenblick';
 import RueckmeldungDialog, {
   type RueckmeldungEinheit,
 } from '../kraefte/meldebild/RueckmeldungDialog';
-import MeldeblattDruck, { type StatusKontext } from '../kraefte/meldebild/MeldeblattDruck';
+import MeldeblattDruck from '../kraefte/meldebild/MeldeblattDruck';
 import { abloesungZiel, type AbloesungPlanen } from '../kraefte/meldebild/abloesungAusweg';
 import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
 import EintreffenModal from '../nachforderungen/EintreffenModal';
@@ -100,12 +86,12 @@ import EinheitBildenDialog from '../kraefte/EinheitBildenDialog';
  *
  * Aufbau: Kopf (Stärke, Einheiten und Fahrzeuge, Ansicht Tafel · Personen · Verlauf, „Einheit
  * bilden“, Nebenwege) → Fragezeile (sechs Fragen, eine Wahl hebt Treffer hervor) → Tafel (Spalte je
- * Einsatzabschnitt, Karte je Einheit) → Entlassen. Ein Klick auf eine Karte öffnet den Seitenblick
- * der Einheit; ihn ersetzt der Arbeitsplatz (LLH-2542). Die Tafel ist zunächst nur lesend,
+ * Einsatzabschnitt, Karte je Einheit) → Entlassen. Ein Klick auf eine Karte öffnet den Arbeitsplatz
+ * der Einheit (LLH-2542; den Seitenblick davor ersetzt er seit LLH-2559). Die Tafel ist zunächst nur lesend,
  * Umgliedern folgt mit LLH-2541. Liste, Sichten, Suche und Filter der Kräfteübersicht (LLH-2241)
  * entfallen: die Tafel zeigt immer alles, die Fragezeile dämpft statt zu filtern.
  *
- * Ein Raster aus den ungefilterten Rohlisten trägt Tafel, Seitenblick, Druck und Lagebericht.
+ * Ein Raster aus den ungefilterten Rohlisten trägt Tafel, Druck und Lagebericht.
  * Der Druck bleibt das bisherige Meldeblatt (`MeldeblattDruck`), nur auf Papier sichtbar.
  */
 
@@ -147,14 +133,10 @@ type AnsichtWahl = KraefteAnsicht | 'personen';
 const ANSICHT_ERLAUBT: Record<KraefteAnsicht, true> = { tafel: true, verlauf: true };
 
 /** Die Einträge im ⋮ einer Karte. */
-type KartenAktion = 'ansehen' | 'rueckmeldung' | 'einheit';
+type KartenAktion = 'rueckmeldung' | 'einheit';
 
 /** Eigene Einträge des ⋮ vor den Umgliederungswegen; deren Schlüssel kommen aus `useTafelUmgliedern`. */
-const KARTEN_AKTIONEN: readonly string[] = [
-  'ansehen',
-  'rueckmeldung',
-  'einheit',
-] satisfies KartenAktion[];
+const KARTEN_AKTIONEN: readonly string[] = ['rueckmeldung', 'einheit'] satisfies KartenAktion[];
 
 export default function KraefteuebersichtPage() {
   const { id } = useParams();
@@ -183,17 +165,12 @@ export default function KraefteuebersichtPage() {
   const navigate = useNavigate();
   const { token } = theme.useToken();
   const tabletForm = useTabletForm();
-  const qc = useQueryClient();
   const { konventionen, konventionenOhneGeraet: gespeichert } = useAnzeigeKonventionen();
   // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
   // „überfällig“ schlagen ohne Live-Ereignis um.
   const jetzt = useUhr();
   const druckt = useDruckModus();
 
-  /** Schlüssel der Einheit im Seitenblick (`eh-<id>` oder „Ohne Einheit“). */
-  const [blickKey, setBlickKey] = useState<string | null>(null);
-  /** Hervorgehobenes Mittel im Seitenblick (Hinweis oder freie Person). */
-  const [markiert, setMarkiert] = useState<string | null>(null);
   const [ansicht, setzeAnsicht] = useAdressWert<KraefteAnsicht>(
     'ansicht',
     ANSICHT_ERLAUBT,
@@ -214,7 +191,6 @@ export default function KraefteuebersichtPage() {
     fahrzeugeQuery,
     materialQuery,
     abschnitteQuery,
-    statusKatalogQuery,
     periodenQuery,
     grenzwerteQuery,
     personalBekannt,
@@ -305,31 +281,10 @@ export default function KraefteuebersichtPage() {
     [raster, abschnitteQuery.data, abschnittJeEinheit],
   );
 
-  /**
-   * Handstatus einer Einheit ohne Fahrzeug, im Seitenblick (D6). Kein optimistisches Update: der
-   * Status ist eine Ableitung des Servers, und die Antwort trägt ihn fertig.
-   */
-  const handFehler = useZeilenFehler<number>();
-  const quittiereHandStatus = useEinheitStatusQuittung(einsatzId, statusKatalogQuery.data);
-  const handStatusMutation = useMutation({
-    mutationFn: (v: { eid: number; statusId: number | null }) =>
-      setzeEinheitStatus(einsatzId, v.eid, v.statusId),
-    onMutate: (v) => handFehler.beginne(v.eid),
-    onSuccess: (antwort) => {
-      quittiereHandStatus(antwort);
-      return qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });
-    },
-    // Auch der Fehlerweg holt den Serverstand: ein 422 heißt meist, dass die Einheit inzwischen
-    // ein Fahrzeug hat.
-    onError: (e, v) => {
-      void qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });
-      handFehler.melde(v.eid, e, 'Status nicht gesetzt');
-    },
-  });
-
   const gesamt = useMemo(() => verdichte(roh.personal, roh.fahrzeuge, roh.material), [roh]);
 
   const periodenZustand = zustandNachFreigabe(periodenQuery, frei.einheiten, freigabenGescheitert);
+  // „Im Einsatz“ je Einheit für den Druck des Meldeblatts.
   const grenzwerte = grenzwerteQuery.data;
   const imEinsatzJeEinheit = useMemo(() => {
     const m = new Map<number, { dauer: LaufendeDauer; einstufung: Einstufung | null }>();
@@ -339,153 +294,38 @@ export default function KraefteuebersichtPage() {
     }
     return m;
   }, [periodenQuery.data, einstufungen, jetztMs]);
-  // Jede Bedienung fragt ihr Modul (LLH-2282): Handstatus die Einheiten, Fahrzeugstatus die
-  // Fahrzeuge, Materialstatus und Desinfektion das Material.
+  // Umgliedern fragt sein Modul (LLH-2282): Einheiten und, als Ziel, Fahrzeuge.
   const darfEinheitenFrueh = darfImEinsatzSchreiben(einsatzQuery.data, 'einheiten');
   const darfFahrzeugeFrueh = darfImEinsatzSchreiben(einsatzQuery.data, 'fahrzeuge');
-  const darfMaterialFrueh = darfImEinsatzSchreiben(einsatzQuery.data, 'material');
-  const statusOptionen = useMemo(
-    () => handStatusOptionen(statusKatalogQuery.data ?? []),
-    [statusKatalogQuery.data],
-  );
-  const handLaeuft = handStatusMutation.isPending;
-  const handEid = handStatusMutation.variables?.eid;
-  const handMutate = handStatusMutation.mutate;
-  const handStatus = useMemo<StatusKontext['handStatus']>(() => {
-    if (!darfEinheitenFrueh) return null;
-    const HandStatusZelle = (z: RasterZeile) => {
-      const s = z.status;
-      const aktuell =
-        z.einheitStatus?.quelle === 'hand' ? (z.einheitStatus.status?.status_id ?? null) : null;
-      return (
-        <StatusWahl<number>
-          darstellung={
-            s && aktuell != null
-              ? {
-                  ...kategorieDarstellung(
-                    z.einheitStatus!.status!.kategorie,
-                    z.einheitStatus!.status!.fms_anker,
-                  ),
-                  label: s.code ? `${s.code} · ${s.wort}` : s.wort,
-                }
-              : null
-          }
-          aktuell={aktuell}
-          farbe={aktuell != null ? z.einheitStatus?.status?.farbe : null}
-          optionen={statusOptionen}
-          kennung={z.bezeichnung}
-          laeuft={handLaeuft && handEid === z.einheitId}
-          gesperrt={handLaeuft}
-          darfSchreiben
-          onWaehlen={(wert) => {
-            if (!handLaeuft && z.einheitId != null)
-              handMutate({ eid: z.einheitId, statusId: wert === KEIN_HANDSTATUS ? null : wert });
-          }}
-        />
-      );
-    };
-    return HandStatusZelle;
-  }, [darfEinheitenFrueh, statusOptionen, handLaeuft, handEid, handMutate]);
-
   /**
-   * FMS-Status eines Fahrzeugs im Seitenblick (LLH-2245): derselbe Schreibweg wie Fahrzeugliste und
-   * FMS-Tableau (Sperre, optimistische Anzeige, Fehler je Zeile, Quittung). Ohne Schreibrecht oder
-   * Katalog bleibt der Status lesend; ohne Freigabe der Fahrzeuge fehlt die Zeile und damit auch
-   * der Auslöser.
+   * Klick auf der Tafel (LLH-2542, LLH-2559): eine Einheit öffnet ihren Arbeitsplatz, mit einem
+   * Mittel (Hinweis „Ansehen“) dort markiert; eine freie Person die Ansicht der Einsatzkraft, die
+   * Karte „Ohne Einheit“ die Ansicht „Personen“. Ist das Ziel gesperrt, öffnet sich nichts
+   * (`kraefte/tafel/tafelZiel.ts`).
    */
-  const fahrzeugFehler = useZeilenFehler<number>();
-  const fahrzeugWechsel = useFahrzeugStatusWechsel(
-    einsatzId,
-    statusKatalogQuery.data,
-    fahrzeugFehler,
+  const sperren = useMemo(
+    () => ({
+      einheiten: einheitenGesperrt,
+      personal: sprungGesperrt('personal'),
+      fahrzeuge: sprungGesperrt('fahrzeuge'),
+      material: sprungGesperrt('material'),
+    }),
+    [einheitenGesperrt, sprungGesperrt],
   );
-  const fahrzeugJeId = useMemo(
-    () => new Map((fahrzeugeQuery.data ?? []).map((ef) => [ef.id, ef])),
-    [fahrzeugeQuery.data],
-  );
-  const fahrzeugStatus =
-    darfFahrzeugeFrueh && (statusKatalogQuery.data?.length ?? 0) > 0
-      ? (z: RasterZeile) => {
-          const ef = z.mittelId != null ? fahrzeugJeId.get(z.mittelId) : undefined;
-          if (!ef) return null;
-          return (
-            <StatusWahl<number>
-              darstellung={fahrzeugWechsel.darstellungVon(ef)}
-              {...fahrzeugWechsel.bedienungVon(ef)}
-              darfSchreiben
-            />
-          );
-        }
-      : null;
-
-  /**
-   * Status eines Materialpostens im Seitenblick (LLH-2431): die Statusanzeige der Zeile ist ihr
-   * Auslöser wie bei den Fahrzeugen. Ohne Schreibrecht bleibt der Status lesend; ohne Freigabe des
-   * Materials fehlen die Zeilen und damit auch der Auslöser.
-   */
-  const materialFehler = useZeilenFehler<number>();
-  const materialWechsel = useMaterialStatusWechsel(einsatzId, materialFehler);
-  const materialJeId = useMemo(
-    () => new Map((materialQuery.data ?? []).map((em) => [em.id, em])),
-    [materialQuery.data],
-  );
-  const materialStatus = darfMaterialFrueh
-    ? (z: RasterZeile) => {
-        const em = z.mittelId != null ? materialJeId.get(z.mittelId) : undefined;
-        if (!em) return null;
-        const bedienung = materialWechsel.bedienungVon(em);
-        return (
-          <StatusWahl<MaterialStatus>
-            darstellung={materialDarstellung({ ...em, status: bedienung.aktuell })}
-            {...bedienung}
-            darfSchreiben
-          />
-        );
-      }
-    : null;
-  /**
-   * Ausweg des Hinweises „Desinfektion nötig“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt
-   * seinen Ausweg“): der Knopf setzt den Posten wieder einsatzbereit, mit Quittung und Rückweg.
-   * Eine eigene Angabe zur Desinfektion (wer, womit) führt die App nicht. Ohne Schreibrecht
-   * gesperrt mit Kurzgrund (M16).
-   */
-  const desinfektionErfassen = (mittelKey: string): DesinfektionErfassen | null => {
-    const em = mittelKey.startsWith('em-') ? materialJeId.get(Number(mittelKey.slice(3))) : null;
-    if (!em || em.status !== 'desinfektion_noetig') return null;
-    if (!darfMaterialFrueh) {
-      return {
-        gesperrt: einsatzQuery.data ? einsatzRechteGrund(einsatzQuery.data, 'material') : '',
-      };
-    }
-    const laeuft = materialWechsel.laeuftFuer(em.id);
-    return {
-      onErfassen: () => materialWechsel.setze(em, 'einsatzbereit'),
-      laeuft,
-      wartet: materialWechsel.beschaeftigt && !laeuft,
-      fehler: materialFehler.grund(em.id),
-    };
-  };
-
-  /** Öffnet den Seitenblick einer Einheit, auf Wunsch mit hervorgehobenem Mittel. */
-  const zeigeBlick = useCallback((key: string, mittel: string | null = null) => {
-    setBlickKey(key);
-    setMarkiert(mittel);
-  }, []);
-  /**
-   * Klick auf eine Karte der Tafel (LLH-2542): eine Einheit öffnet ihren Arbeitsplatz. Ein Hinweis
-   * oder eine freie Person (mit Mittel) und eine Karte ohne Einheit öffnen weiter den Seitenblick,
-   * ebenso jede Karte, solange das Modul Einheiten gesperrt ist.
-   */
   const oeffne = useCallback(
     (key: string, mittel: string | null = null) => {
-      const eid = mittel == null ? /^eh-(\d+)$/.exec(key)?.[1] : undefined;
-      if (eid != null && !einheitenGesperrt) {
-        void navigate(einheitDetailPfad(einsatzId, Number(eid)));
-        return;
-      }
-      zeigeBlick(key, mittel);
+      const ziel = tafelZiel(einsatzId, key, mittel, sperren);
+      if (ziel) void navigate(ziel);
     },
-    [einheitenGesperrt, navigate, einsatzId, zeigeBlick],
+    [einsatzId, sperren, navigate],
+  );
+  /** „Ansehen“ am Namen einer Person: die Ansicht der Einsatzkraft. */
+  const ansehenPerson = useCallback(
+    (_karte: string, mittel: string) => {
+      const ep = /^ep-(\d+)$/.exec(mittel)?.[1];
+      if (ep != null && !sperren.personal) void navigate(einsatzkraftPfad(einsatzId, Number(ep)));
+    },
+    [einsatzId, sperren.personal, navigate],
   );
   // Ein Hinweis trägt seinen Ausweg (LLH-2274): die Rückmeldung der Einheit wird am Hinweis
   // erfasst. Ohne lesbare Meldungen gibt es keinen Hinweis und damit keinen Ausweg.
@@ -530,7 +370,7 @@ export default function KraefteuebersichtPage() {
           : einsatzQuery.data
             ? einsatzRechteGrund(einsatzQuery.data, 'fahrzeuge')
             : '',
-    onAnsehen: zeigeBlick,
+    onAnsehen: ansehenPerson,
   });
   const { kartenEintraege, onKarte: onKarteUmgliedern } = umgliedern;
   // Entlassen im Arbeitsplatz der Einheit (LLH-2541, E1): die Seite kommt mit der Einheit im
@@ -577,13 +417,15 @@ export default function KraefteuebersichtPage() {
     ],
   );
 
-  /** Das ⋮ einer Karte: die Wege des Seitenblicks, bis der Arbeitsplatz steht (LLH-2542). */
+  /**
+   * Das ⋮ einer Karte: Umgliedern, „Rückmeldung erfassen“ und „Einheit öffnen“ (LLH-2542). Ein
+   * eigenes „Ansehen“ gibt es seit LLH-2559 nicht mehr: die Karte öffnet den Arbeitsplatz.
+   */
   const kartenMenue = useCallback(
     (z: RasterZeile): readonly MenueEintrag[] =>
       z.einheitId == null
         ? []
         : [
-            { key: 'ansehen', label: 'Ansehen' },
             ...kartenEintraege(z),
             ...(meldungenLesbar
               ? [
@@ -608,12 +450,11 @@ export default function KraefteuebersichtPage() {
         onKarteUmgliedern(key, z);
         return;
       }
-      if (key === 'ansehen') zeigeBlick(z.key);
-      else if (key === 'rueckmeldung') onRueckmeldung?.(z);
+      if (key === 'rueckmeldung') onRueckmeldung?.(z);
       else if (key === 'einheit' && z.einheitId != null)
         navigate(einheitDetailPfad(einsatzId, z.einheitId));
     },
-    [zeigeBlick, onRueckmeldung, navigate, einsatzId, onKarteUmgliedern],
+    [onRueckmeldung, navigate, einsatzId, onKarteUmgliedern],
   );
   const tafelKontext = useMemo<TafelKontext>(
     () => ({
@@ -685,36 +526,27 @@ export default function KraefteuebersichtPage() {
     onSuccess: (lbId) => navigate(lageberichtDetailPfad(einsatzId, lbId)),
   });
 
-  // Ein Einsatzwechsel schließt den Seitenblick.
+  /*
+   * Alte Links auf eine Einheit (`?einheit=`, LLH-1049) öffneten den Seitenblick; seit LLH-2559
+   * führen sie in den Arbeitsplatz der Einheit. Ob es sie gibt, sagt dort die Seite („gibt es nicht
+   * (mehr)“); ohne Freigabe der Einheiten bleibt die Tafel, und der Auftrag verschwindet.
+   */
+  const [searchParams] = useSearchParams();
+  const einheitAuftrag = useLinkAuftrag();
   useEffect(() => {
-    setBlickKey(null);
-    setMarkiert(null);
-  }, [einsatzId]);
-
-  // Sprung auf eine Einheit (LLH-1049): öffnet ihren Seitenblick. Erst mit frischen Listen, eine
-  // gesperrte Liste hält den Sprung nicht auf (LLH-1462).
-  const listenFrisch =
-    frei.einheiten === true &&
-    einheitenQuery.isSuccess &&
-    !einheitenQuery.isFetching &&
-    (
-      [
-        [personalQuery, frei.personal],
-        [fahrzeugeQuery, frei.fahrzeuge],
-      ] as const
-    ).every(([q, f]) => f === false || (f === true && !q.isPending && !q.isFetching));
-  const deeplinkHinweis = useQueryParamSelektion('einheit', listenFrisch, (eid) => {
-    // Gegen das Raster, nicht die Rohliste: eine aufgelöste Einheit steht dort noch, hat aber keine
-    // Zeile, und der Sprung ginge still ins Leere statt den Hinweis zu zeigen.
-    if (!einheitZeilen(raster).some((z) => z.einheitId === eid)) return false;
-    setBlickKey(`eh-${eid}`);
-    setMarkiert(null);
-  });
+    if (!searchParams.has('einheit') || einheitAuftrag.verbraucht()) return;
+    const eid = parseRouteId(searchParams.get('einheit') ?? undefined);
+    if (eid != null && frei.einheiten === undefined) return;
+    if (eid == null || frei.einheiten === false || einheitenGesperrt) {
+      einheitAuftrag.raeume('einheit');
+      return;
+    }
+    void navigate(einheitDetailPfad(einsatzId, eid), { replace: true });
+  }, [searchParams, einheitAuftrag, frei.einheiten, einheitenGesperrt, navigate, einsatzId]);
 
   // Sprungaufträge in die Tafel, einmal je Verlaufseintrag: `?erwartet=1` (Kachel „Zulauf“ des
   // Lagebilds, LLH-2295 D5) rollt zu „Erwartet“, `?filter_abschnitt=` (Überblick, LLH-2430) zur
   // Spalte des Abschnitts.
-  const [searchParams] = useSearchParams();
   const sprung = useLinkAuftrag();
   const tafelSteht =
     !imVerlauf && einheitenQuery.isSuccess && abrufZustand(abschnitteQuery) !== 'laden';
@@ -746,7 +578,6 @@ export default function KraefteuebersichtPage() {
   const einsatz = einsatzQuery.data;
   const darfLagebericht = darfImEinsatzSchreiben(einsatz, 'lageberichte');
   const darfEinheiten = darfImEinsatzSchreiben(einsatz, 'einheiten');
-  const darfFahrzeuge = darfImEinsatzSchreiben(einsatz, 'fahrzeuge');
   const darfPersonal = darfImEinsatzSchreiben(einsatz, 'personal');
   const darfNachforderungen = darfImEinsatzSchreiben(einsatz, 'nachforderungen');
 
@@ -858,19 +689,6 @@ export default function KraefteuebersichtPage() {
     freigabenGescheitert || einheitenQuery.isError || angehaltenOhneStand(einheitenQuery);
   const tafelLeer = tafel.spalten.length === 0 && !ohneBelegt(tafel.ohne, erwartetZeilen.length);
 
-  const blickZeile = blickKey
-    ? (einheitZeilen(raster).find((z) => z.key === blickKey) ?? null)
-    : null;
-  // Im Seitenblick steht der Ausweg immer: ohne Recht gesperrt mit Kurzgrund (M16).
-  const rueckmeldungImBlick: RueckmeldungErfassen | null =
-    !meldungenLesbar || !blickZeile || blickZeile.einheitId == null
-      ? null
-      : onRueckmeldung
-        ? { onOeffnen: () => onRueckmeldung(blickZeile) }
-        : { gesperrt: einsatzRechteGrund(einsatz, 'meldungen', 'record') };
-  const abloesungImBlick: AbloesungPlanen | null =
-    blickZeile?.einheitId != null ? abloesungVon(blickZeile.einheitId) : null;
-
   const buchen =
     buchenId != null ? (nachforderungenDaten?.find((n) => n.id === buchenId) ?? null) : null;
   const ansichtWahl: AnsichtWahl = ansicht;
@@ -951,9 +769,6 @@ export default function KraefteuebersichtPage() {
           ]}
         />
 
-        <div className="kraefte-no-print">
-          <DeeplinkHinweis lage={deeplinkHinweis} sache="Einheit" />
-        </div>
         {uebernehmen.error != null && (
           <div className="kraefte-no-print" style={{ marginBlockEnd: token.margin }}>
             <SpeicherFehler
@@ -968,7 +783,7 @@ export default function KraefteuebersichtPage() {
           <Kraefteverlauf
             einsatzId={einsatzId}
             abgeschlossenAt={einsatz.abgeschlossen_at}
-            onEinheit={(eid) => oeffne(`eh-${eid}`)}
+            onEinheit={einheitenGesperrt ? undefined : (eid) => oeffne(`eh-${eid}`)}
           />
         ) : (
           <div
@@ -1029,13 +844,7 @@ export default function KraefteuebersichtPage() {
                 }}
                 ctx={tafelKontext}
                 treffer={treffer}
-                gewaehlt={blickKey}
-                halten={
-                  blickKey != null ||
-                  rueckmeldungFuer != null ||
-                  buchenId != null ||
-                  umgliedern.offen
-                }
+                halten={rueckmeldungFuer != null || buchenId != null || umgliedern.offen}
                 eigeneSchritte={umgliedern.api.version}
                 quittung={
                   umgliedern.api.quittung && (
@@ -1132,47 +941,6 @@ export default function KraefteuebersichtPage() {
         )}
       </EinsatzSeite>
 
-      <EinheitSeitenblick
-        einsatzId={einsatzId}
-        zeile={blickZeile}
-        rueckmeldung={blickZeile ? (rueckmeldungJeZeile.get(blickZeile.key) ?? null) : null}
-        imEinsatz={
-          blickZeile?.einheitId != null
-            ? (imEinsatzJeEinheit.get(blickZeile.einheitId) ?? null)
-            : null
-        }
-        grenzwerte={grenzwerte}
-        hinweise={blickZeile ? (hinweiseJeKey.get(blickZeile.key) ?? []) : []}
-        auftraege={auftraegeZustand}
-        personalBekannt={personalBekannt}
-        markiert={markiert}
-        jetzt={jetzt}
-        handStatus={handStatus}
-        handFehler={blickZeile?.einheitId != null ? handFehler.grund(blickZeile.einheitId) : null}
-        fahrzeugStatus={fahrzeugStatus}
-        fahrzeugFehler={fahrzeugFehler.grund}
-        sprungGesperrt={sprungGesperrt}
-        abschnittVon={(eid) => abschnittJeEinheit.get(eid)?.id ?? null}
-        helferLesbar={hatRecht(einsatz, 'incident:helpers')}
-        // Im Seitenblick bleibt der Wechsel zu einer Unter- oder Übereinheit im Seitenblick.
-        onEinheit={(eid) => zeigeBlick(`eh-${eid}`)}
-        rueckmeldungErfassen={rueckmeldungImBlick}
-        materialStatus={materialStatus}
-        materialFehler={materialFehler.grund}
-        desinfektionErfassen={desinfektionErfassen}
-        abloesungPlanen={abloesungImBlick}
-        // „Besatzung nicht erfasst“ führt zur Besatzung in der Fahrzeugliste (LLH-2431); nur wer
-        // dort schreiben darf, bekommt den Sprung.
-        besatzungZiel={(z) =>
-          darfFahrzeuge && z.mittelId != null
-            ? fahrzeugePfad(einsatzId, { fahrzeug: z.mittelId, besatzung: true })
-            : null
-        }
-        onSchliessen={() => {
-          setBlickKey(null);
-          setMarkiert(null);
-        }}
-      />
       <RueckmeldungDialog
         einsatzId={einsatzId}
         einheit={rueckmeldungFuer}

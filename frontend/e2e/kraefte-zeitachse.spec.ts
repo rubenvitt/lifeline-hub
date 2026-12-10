@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waehleIn } from './auswahl-kern';
 import { anmeldenAlsAdmin, benutzerAnlegen, mitgliedEintragen, wechsleZu } from './rollen-kern';
-import { oeffneSeitenblick } from './meldebild-kern';
+import { oeffneArbeitsplatz } from './meldebild-kern';
 
 /**
  * Kräfte-Zeitachse (LFH-552), Durchstich im Browser: ein Nachtrag auf der Einheit-Detailseite
@@ -63,11 +63,9 @@ test('Nachtrag an der Einheit wird zur Einsatzdauer im Meldebild — Schreib- un
   // ── Lesezweig: Beobachter sieht die Dauer und den gesperrten Nachtrag ──
   await wechsleZu(page, leser);
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-  // „Im Einsatz“ steht im Seitenblick der Einheit (LLH-2241).
-  const blick = await oeffneSeitenblick(page, `eh-${einheitId}`);
-  const zelle = blick.locator('[data-lfh="im-einsatz"]');
-  await expect(zelle).toHaveText(/^\d+ min, seit Eintreffen/);
-  await expect(zelle).toHaveAttribute('title', /^seit Eintreffen /);
+  // Die Dauer steht im Feld „Dienst“ des Arbeitsplatzes (LLH-2542; vorher im Seitenblick).
+  const platz = await oeffneArbeitsplatz(page, `eh-${einheitId}`);
+  await expect(platz.locator('[data-lfh="einheit-dienst"]')).toHaveText(/^\d+ min/);
 
   await page.goto(`/einsaetze/${einsatzId}/einheiten/${einheitId}?reiter=zeitachse`);
   const lesePaneel = zeitachsePaneel(page);

@@ -81,12 +81,12 @@ test('Fahrzeug als eigene Einheit führen: die Besatzung kommt mit, das Meldebil
   );
   expect(einheit, 'die gebildete Einheit steht in der Liste').toBeDefined();
 
+  // Ein alter Link der Seite Kräfte führt in den Arbeitsplatz der Einheit (LLH-2559).
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht?einheit=${einheit!.id}`);
-  const meldebild = page.getByRole('region', { name: 'Tafel nach Abschnitten' });
-  const markiert = meldebild.locator('[data-lfh="tafel-karte"][data-gewaehlt]');
-  await expect(markiert).toContainText(funkrufname);
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/einheiten/${einheit!.id}`));
+  await expect(page.getByRole('heading', { name: funkrufname, exact: true })).toBeVisible();
   // Die Besatzung zählt in der Stärke der Einheit: ein Unterführer, eine Mannschaft.
-  await expect(markiert).toContainText('0/1/1//2');
+  await expect(page.locator('[data-lfh="einheit-arbeitsplatz"]')).toContainText('0/1/1//2');
 
   await page.goto(etbMitSystem(einsatzId));
   await systemBuendelAufklappen(page);

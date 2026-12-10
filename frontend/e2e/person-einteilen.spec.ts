@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { anmeldenAlsAdmin } from './rollen-kern';
 import { waehleStehend } from './auswahl-kern';
-import { oeffneSeitenblick } from './meldebild-kern';
+import { arbeitsplatzMittel, oeffneArbeitsplatz } from './meldebild-kern';
 import { personenMitEinteilung } from './personen-kern';
 
 /**
@@ -111,14 +111,14 @@ test('Einheit und Fahrzeug in der Zeile setzen, Ansicht, Fahrzeugseite und Melde
   await fzZeile.getByRole('button', { name: /^Details zu / }).click();
   await expect(fahrzeuge.getByText(NAME)).toBeVisible();
 
-  // ── Die Seite Kräfte zeigt die Person beim Fahrzeug, im Seitenblick der Einheit ──
+  // ── Von der Seite Kräfte in den Arbeitsplatz der Einheit: die Person beim Fahrzeug ──
   await page.goto(`/einsaetze/${s.einsatzId}/kraefteuebersicht`);
-  const blick = await oeffneSeitenblick(page, `eh-${s.einheitId}`);
-  const blickFahrzeuge = blick.getByRole('region', { name: /^Fahrzeuge · / });
-  await expect(blickFahrzeuge.locator(`[data-key="ef-${s.fahrzeugId}"]`)).toBeVisible();
-  const person = blickFahrzeuge.locator(`[data-key="ep-${s.epId}"]`);
-  await expect(person).toBeVisible();
+  const platz = await oeffneArbeitsplatz(page, `eh-${s.einheitId}`);
+  const fahrzeug = arbeitsplatzMittel(page, `ef-${s.fahrzeugId}`);
+  await expect(fahrzeug).toBeVisible();
+  const person = arbeitsplatzMittel(page, `ep-${s.epId}`);
   await expect(person).toContainText(NAME);
   // Die Person sitzt auf dem Fahrzeug, nicht unter „Ohne Fahrzeug“.
-  await expect(blick.getByRole('region', { name: /^Ohne Fahrzeug/ })).toHaveCount(0);
+  await expect(platz.getByRole('group', { name: /^Fahrzeug / })).toContainText(NAME);
+  await expect(platz.getByRole('group', { name: 'Ohne Fahrzeug' })).toHaveCount(0);
 });

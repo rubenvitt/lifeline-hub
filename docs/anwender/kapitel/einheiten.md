@@ -32,14 +32,17 @@ zuordnen dürfen Einsatzverwaltung und Führungspersonal.
 ### Den Arbeitsplatz einer Einheit öffnen
 
 1. Unter „Kräfte & Mittel“ „Kräfte“ öffnen (oder „Einheiten“, das zur selben Tafel führt) und auf
-   der Tafel den Namen der Einheit wählen. Der Seitenblick der Einheit öffnet sich über „Ansehen“
-   im Menü „⋮“ ihrer Karte (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)).
+   der Tafel den Namen der Einheit wählen (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 2. Links in der „Gliederung“ stehen alle Einheiten nach Abschnitten, je Abschnitt mit seiner
    Stärke; unterstellte Einheiten stehen eingerückt unter ihrer Über-Einheit, die geöffnete ist
    hervorgehoben. Einen anderen Namen wählen, um zu dessen Arbeitsplatz zu wechseln. Darunter
    steht „Erwartet“ mit den zugesagten Kräften und ihrem erwarteten Eintreffen.
-3. In der Mitte oben „Abschnitt“, „Unterstellt“, „Stärke Ist / Soll“ und „Dienst“ lesen; den
-   Abschnitt und die Über-Einheit wählt ein Menü am Wert.
+3. In der Mitte oben „Abschnitt“, „Unterstellt“, „Stärke Ist / Soll“, „Dienst“ und
+   „Rückmeldung“ lesen, bei einer Einheit ohne Fahrzeug auch „Status“; den Abschnitt und die
+   Über-Einheit wählt ein Menü am Wert. Darunter stehen die „Hinweise“ der Einheit, jeder mit
+   seinem Ausweg (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)). Am Namen einer Person im
+   Reiter „Besatzung“ zeigt das Zeichen „Helfer-App“ einen angemeldeten Helfer, rechts sein
+   Telefon (Kapitel [Helfer anmelden](helfer-anmelden.md)).
 4. Über die Reiter „Besatzung“, „Angaben“, „Material“ und „Zeitachse“ den Bereich wechseln. Die
    Adresse merkt sich den Reiter; „Besatzung“ ist die Vorgabe.
 
@@ -99,7 +102,7 @@ Für Einsatzverwaltung und Führungspersonal:
    ![Seite „Einheit aus Vorlage bilden“ mit Name und Abschnitt, darunter Sanitätszug und Rettungsstaffel mit ihren Fahrzeugen, der Besatzung und dem Zustand je Zeile](../bilder/einheiten/vorlage-bilden.png)
 
 5. „Einheit bilden“ wählen. Neben dem Knopf steht, was entsteht, etwa „1 Zug, 1 Staffel,
-   3 Fahrzeuge, 2 Kräfte“, mit Material der Vorlage auch „2 Material“. Die App öffnet die Seite „Kräfte“ mit dem Seitenblick der neuen
+   3 Fahrzeuge, 2 Kräfte“, mit Material der Vorlage auch „2 Material“. Die App öffnet den Arbeitsplatz der neuen
    Einheit.
 
 ### Angaben einer Einheit ändern
@@ -127,8 +130,8 @@ Für Einsatzverwaltung und Führungspersonal:
    Einheit mindestens braucht. Ohne eigenes gilt das des Einheitstyps und trägt „(Vorgabe)“;
    alle Zeilen entfernt heißt zurück zum Einheitstyp. Ob es gedeckt ist, zeigt im Reiter
    „Besatzung“ die Zeile „Qualifikation“ mit Ist und Soll; ein ungedecktes Soll trägt „fehlt“.
-6. Hat die Einheit kein Fahrzeug, unter „Status“ den Status wählen; „kein Status“ nimmt ihn
-   zurück. Unten erscheint kurz „Rettungsstaffel: S2 → S3 · Rückgängig“, auch auf der Seite
+6. Hat die Einheit kein Fahrzeug, steht „Status“ oben bei den Feldern des Arbeitsplatzes, in
+   jedem Reiter: dort den Status wählen; „kein Status“ nimmt ihn zurück. Unten erscheint kurz „Rettungsstaffel: S2 → S3 · Rückgängig“, auch auf der Seite
    „Kräfte“. „Rückgängig“ stellt den Status mit seiner alten „seit“-Zeit her, auch nach
    „kein Status“; es geht nur direkt danach (höchstens zehn Minuten), nur für die Person, die
    gewechselt hat, und nicht mehr, wenn die Einheit inzwischen ein Fahrzeug führt.
@@ -397,8 +400,8 @@ Berechtigung“.
 
 ### Status und Zeitachse
 
-Der Status einer Einheit folgt ihren Fahrzeugen; ohne Fahrzeug wird er von Hand gesetzt, in der
-Seitenblick der Seite „Kräfte“ oder im Reiter „Angaben“ ihres Arbeitsplatzes. Der Reiter „Zeitachse“ zeigt Einsatzdauer und Ereignisse der Einheit (Kapitel
+Der Status einer Einheit folgt ihren Fahrzeugen; ohne Fahrzeug wird er von Hand gesetzt, oben
+im Arbeitsplatz der Einheit unter „Status“. Der Reiter „Zeitachse“ zeigt Einsatzdauer und Ereignisse der Einheit (Kapitel
 [Kräfte und Kräfte-Zeitachse](meldebild.md)).
 
 Wechselt der Status einer Einheit ohne Fahrzeug von Hand aus gebunden oder nicht verfügbar in

@@ -501,7 +501,7 @@ describe('EinheitAusVorlagePage · Baum', () => {
 });
 
 describe('EinheitAusVorlagePage · Absenden', () => {
-  it('sendet Name, Abschnitt und die Wahl und springt ins Meldebild mit der Einheit', async () => {
+  it('sendet Name, Abschnitt und die Wahl und springt in den Arbeitsplatz der Einheit', async () => {
     let body: AusVorlageEingabe | null = null;
     zeige(
       http.post('/api/incidents/1/units/from-template', async ({ request }) => {
@@ -520,9 +520,7 @@ describe('EinheitAusVorlagePage · Absenden', () => {
     await userEvent.click(kaestchen('personal-203'));
     await userEvent.click(screen.getByRole('button', { name: 'Einheit bilden' }));
 
-    expect(await screen.findByTestId('ort')).toHaveTextContent(
-      '/einsaetze/1/kraefteuebersicht?einheit=50',
-    );
+    expect(await screen.findByTestId('ort')).toHaveTextContent('/einsaetze/1/einheiten/50');
     expect(body).toEqual({
       vorlage_id: 5,
       name: '3. Zug',

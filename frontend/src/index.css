@@ -35,9 +35,12 @@ html {
    in der Spezifität (0,3,2) der früheren Lückentönung (bis LLH-2420): sie liegt über antds
    Sortierspalte (`.ant-table-wrapper td.ant-table-column-sort`, (0,2,1); `:where(.css-…)` zählt
    null). Die alte Form `.zeile-hervorgehoben > td` (0,1,1) verlor dort, die fixierte Kennung
-   blieb am Tag ohne Hervorhebung (gemessen, LFH-698). */
+   blieb am Tag ohne Hervorhebung (gemessen, LFH-698). Dritter Selektor: die Zeile eines Mittels
+   und ihr Hinweis im Arbeitsplatz der Einheit (`?mittel=`, LLH-2559,
+   `kraefte/arbeitsplatz/mittelMarke.tsx`). */
 .ant-table-wrapper .ant-table-tbody > tr.zeile-hervorgehoben > td,
-[data-lfh='datensicht-karte'].zeile-hervorgehoben {
+[data-lfh='datensicht-karte'].zeile-hervorgehoben,
+[data-mittel].zeile-hervorgehoben {
   background-color: var(--lfh-bedien-flaeche);
   box-shadow:
     inset 0 2px 0 var(--lfh-bedien),

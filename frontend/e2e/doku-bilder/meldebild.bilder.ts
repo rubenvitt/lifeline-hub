@@ -1,7 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { waehleIn } from '../auswahl-kern';
-import { kartenMenue } from '../meldebild-kern';
-import { waehleImMenue } from '../menue-kern';
 import {
   anmelden,
   apiAlsAdmin,
@@ -29,15 +27,13 @@ import { KONTEXTE } from './kontexte';
  *   meldebild-erwartet.png    frontend/src/kraefte/tafel/KraefteTafel.tsx (zugesagte
  *                             Betreuungsgruppe der Demo-Daten in „Ohne Abschnitt“, LLH-2295)
  *   kraefteverlauf.png        frontend/src/kraefte/verlauf/Kraefteverlauf.tsx (Diagramm)
- *   meldebild-seitenblick.png frontend/src/kraefte/meldebild/EinheitSeitenblick.tsx,
- *                             frontend/src/kraefte/KraeftebaumZelle.tsx
  *   zeitachse.png             frontend/src/kraefte/KraftZeitachse.tsx (Reiter „Zeitachse“ in EinheitDetailPage.tsx)
  *   zeitachse-nachtragen.png  frontend/src/kraefte/KraftZeitachse.tsx (Dialog „Nachtragen“)
  *   zeitachse-berichtigen.png frontend/src/kraefte/KraftZeitachse.tsx (Dialog „Zeit berichtigen“)
  *
  * Demo-Lücke (D3): die Demo-Daten tragen keine Ereignisse der Kräfte-Zeitachse. Die Spec trägt
  * für zwei Einheiten Alarmierung und Eintreffen nach und berichtigt ein falsches Eintreffen, damit
- * „Im Einsatz“ im Seitenblick, die Zeitachse und der Kräfteverlauf etwas zeigen.
+ * die Dienstdauer im Arbeitsplatz, die Zeitachse und der Kräfteverlauf etwas zeigen.
  *
  * Untereinheiten unter dem Sanitätszug, Besatzung, „Ohne Fahrzeug“ und Material mit Ausfall tragen
  * die Demo-Daten selbst (LLH-1230).
@@ -133,24 +129,6 @@ test.describe(KAPITEL, () => {
     await expect(page.getByRole('group', { name: 'Fragen zur Lage der Kräfte' })).toBeVisible();
     await page.mouse.move(0, 0);
     await fotografiere(page, KAPITEL, 'meldebild');
-
-    // „Ansehen“ im ⋮ des Zugs öffnet den Seitenblick mit Fahrzeug und Besatzung (LLH-2542).
-    await waehleImMenue(
-      page,
-      kartenMenue(
-        tafel.locator('[data-lfh="tafel-karte"]', { hasText: 'Sanitätszug Musterstadt' }),
-      ),
-      'Ansehen',
-    );
-    const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
-    await expect(blick.locator('[data-lfh="seitenblick-mittel"]').first()).toBeVisible();
-    await expect(blick.locator('[data-lfh="im-einsatz"]')).toBeVisible();
-    await page.mouse.move(0, 0);
-    // Ausschnitt: der Seitenblick allein, nicht die Tafel dahinter.
-    const fenster = page
-      .getByRole('dialog')
-      .filter({ has: page.locator('[data-lfh="einheit-seitenblick"]') });
-    await fotografiere(fenster, KAPITEL, 'meldebild-seitenblick');
   });
 
   test('Tafel am Tablet in der Bediendichte „Handschuh“', async ({ page }) => {

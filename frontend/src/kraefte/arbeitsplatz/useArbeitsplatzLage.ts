@@ -23,6 +23,7 @@ import {
   baueMeldebildRaster,
   einheitZeilen,
   rueckmeldungDerZeile,
+  type RasterZeile,
   type RueckmeldungAnzeige,
 } from '../meldebildRaster';
 import { baueTafel } from '../tafel/tafelKern';
@@ -35,6 +36,12 @@ export interface ArbeitsplatzLage {
   gliederungZustand: AbrufZustand;
   /** Hinweise je Einheitenschlüssel (`eh-<id>`), dieselben wie an der Karte der Tafel. */
   hinweise: ReadonlyMap<string, readonly Hinweis[]>;
+  /** Rückmeldung je Einheitenschlüssel (LLH-2559, Feld „Rückmeldung“ des Arbeitsplatzes). */
+  rueckmeldung: ReadonlyMap<string, RueckmeldungAnzeige>;
+  /** Gesperrt, Fehler und Laden heißen nicht „keine Rückmeldung“. */
+  rueckmeldungZustand: AbrufZustand;
+  /** Die Einheitenzeile des Rasters (Mittel mit Namen), etwa für den Namen eines Postens. */
+  zeile: (key: string) => RasterZeile | undefined;
   erwartet: { zustand: AbrufZustand; zeilen: readonly ErwarteteZeile[] };
   /** Laufende Dauer und Einstufung je Einheit („Dienst“). */
   dienst: ReadonlyMap<number, { dauer: LaufendeDauer; einstufung: Einstufung | null }>;
@@ -215,6 +222,9 @@ export function useArbeitsplatzLage(einsatzId: number): ArbeitsplatzLage {
     gliederung,
     gliederungZustand: zustandNachFreigabe(einheitenQuery, frei.einheiten, gescheitert),
     hinweise,
+    rueckmeldung: rueckmeldungJeZeile,
+    rueckmeldungZustand,
+    zeile: (key) => einheitZeilen(raster).find((z) => z.key === key),
     erwartet: { zustand: erwartetZustand, zeilen: erwartetZeilen },
     dienst,
     dienstZustand: zustandNachFreigabe(periodenQuery, frei.einheiten, gescheitert),

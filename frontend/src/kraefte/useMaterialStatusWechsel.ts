@@ -20,9 +20,9 @@ export interface MaterialStatusBedienung {
 }
 
 /**
- * Status eines Materialpostens aus einer Lesefläche der Kräfte setzen (LLH-2431, Seitenblick der
- * Kräfteübersicht): die Statuswahl an der Zeile und der Knopf „Desinfektion erfassen“ am Hinweis
- * teilen diesen Weg. Schreibweg, Einträge und Quittung sind die der Materialliste und von
+ * Status eines Materialpostens aus einer Lesefläche der Kräfte setzen (LLH-2431; seit LLH-2559
+ * der Hinweis im Arbeitsplatz der Einheit): der Knopf „Desinfektion erfassen“ am Hinweis nimmt
+ * diesen Weg. Schreibweg, Einträge und Quittung sind die der Materialliste und von
  * „Material am Ort“ (`setzeMaterialStatus`, `materialStatusWahl`, `useMaterialStatusQuittung`); den
  * ETB-Eintrag schreibt der Server beim PATCH.
  *

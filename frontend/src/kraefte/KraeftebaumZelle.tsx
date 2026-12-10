@@ -34,10 +34,9 @@ import type { PersonAnzeige, RasterZeile } from './meldebildRaster';
  * Ein Sprung ist keine Handlung (LFH-616); der Anker bedient den Klick allein (Riegel der
  * `Datensicht`). Abnehmer neben dem Meldebild: die Einheiten-Gliederung (LLH-1029).
  *
- * Mit `onName` ist der Name stattdessen ein Knopf in Link-Optik (LLH-2249): die Einheitenliste der
- * Kräfteübersicht öffnet damit den Seitenblick, wie ihr Zeilenklick. Ohne ihn hätte die Zeile per
- * Tastatur kein Ziel auf der Seite; nach Einheiten führt dort „In Einheiten öffnen“ im Seitenblick.
- * Der Knopf steht auch ohne Recht auf das Zielmodul und bei „Ohne Einheit“.
+ * Mit `onName` ist der Name stattdessen ein Knopf in Link-Optik (LLH-2249): eine Liste öffnet damit
+ * ihre eigene Fläche zur Zeile, wie ihr Zeilenklick. Der Knopf steht auch ohne Recht auf das
+ * Zielmodul und bei „Ohne Einheit“.
  */
 
 /** Ein umrandetes Kurzwort (Positionsmarke, „EF“): Zeichen der Personenzeile, nie nur Farbe. */

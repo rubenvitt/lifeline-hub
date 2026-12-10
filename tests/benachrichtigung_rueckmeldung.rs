@@ -150,19 +150,16 @@ async fn ueberfaellige_rueckmeldung_meldet_einen_eingang() {
     assert_eq!(eintrag["titel"], "Rückmeldung überfällig");
     assert_eq!(eintrag["stufe"], "hinweis");
     assert_eq!(eintrag["detail"], "1. Zug");
-    // Ein Hinweis trägt seinen Ausweg (LLH-2274): der Sprung öffnet den Seitenblick der Einheit
-    // in der Kräfteübersicht, wo die Rückmeldung erfasst wird.
+    // Ein Hinweis trägt seinen Ausweg (LLH-2274): der Sprung öffnet den Arbeitsplatz der Einheit
+    // (LLH-2559), wo die Rückmeldung erfasst wird.
     assert_eq!(
         eintrag["pfad"],
-        format!(
-            "/einsaetze/{}/kraefteuebersicht?einheit={}",
-            w.einsatz, w.zug1
-        )
+        format!("/einsaetze/{}/einheiten/{}", w.einsatz, w.zug1)
     );
 }
 
-/// Ist die Kräfteübersicht im Einsatz ausgeblendet, springt der Eingang wie bisher zur Einheit
-/// (LLH-2274): ein Sprung auf eine gesperrte Seite wäre keiner.
+/// Auch bei ausgeblendeter Kräfteübersicht springt der Eingang zur Einheit (LLH-2274): seit
+/// LLH-2559 führt er ohnehin in ihren Arbeitsplatz, nie über die Seite „Kräfte“.
 #[tokio::test]
 async fn ist_die_kraefteuebersicht_ausgeblendet_springt_der_eingang_zur_einheit() {
     let w = welt().await;

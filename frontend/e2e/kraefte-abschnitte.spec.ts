@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { einsatzPerApi } from './einsatz-kern';
 import { pruefeFokusVerdeckung } from './fokus-kern';
-import { anmelden, oeffneSeitenblick, seitenblick, tafelKarte } from './meldebild-kern';
+import { anmelden, oeffneArbeitsplatz, tafelKarte } from './meldebild-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
 /**
  * Die Tafel der Seite Kräfte (LLH-2540, Entwurf LLH-2294): je Einsatzabschnitt eine Spalte mit
  * einer Karte je Einheit, die Untereinheit eingerückt in ihrer Obereinheit, Einheiten ohne
- * Abschnitt vorn unter „Ohne Abschnitt“. Eine Karte öffnet den Seitenblick. Am Handy rollt die
+ * Abschnitt vorn unter „Ohne Abschnitt“. Eine Karte öffnet den Arbeitsplatz. Am Handy rollt die
  * Tafel in sich quer, die Seite nicht; der Spaltenkopf bleibt beim Rollen stehen.
  */
 
@@ -34,7 +34,7 @@ async function zeigeTafel(page: Page, einsatz: string) {
   return tafel;
 }
 
-test('Tafel: Spalte je Abschnitt, „Ohne Abschnitt“ vorn, Untereinheit in der Obereinheit, Karte öffnet den Seitenblick', async ({
+test('Tafel: Spalte je Abschnitt, „Ohne Abschnitt“ vorn, Untereinheit in der Obereinheit, Karte öffnet den Arbeitsplatz', async ({
   page,
 }) => {
   await anmelden(page, { startseite: false });
@@ -56,10 +56,11 @@ test('Tafel: Spalte je Abschnitt, „Ohne Abschnitt“ vorn, Untereinheit in der
   await expect(gruppe).toHaveAttribute('data-tiefe', '1');
   await expect(zug.locator(`[data-key="eh-${s.gruppe}"]`)).toHaveCount(1);
 
-  // Der Name öffnet den Arbeitsplatz (LLH-2542); der Seitenblick steht im ⋮ unter „Ansehen“.
-  await oeffneSeitenblick(page, `eh-${s.gruppe}`);
-  await expect(seitenblick(page)).toBeVisible();
-  await expect(page.locator('.ant-drawer-open .ant-drawer-title')).toHaveText('1. Gruppe Nordwest');
+  // Der Name öffnet den Arbeitsplatz der Untereinheit (LLH-2542, LLH-2559).
+  await oeffneArbeitsplatz(page, `eh-${s.gruppe}`);
+  await expect(
+    page.getByRole('heading', { name: '1. Gruppe Nordwest', exact: true }),
+  ).toBeVisible();
 });
 
 test('„Wer ist frei“ hebt hervor und dämpft, ohne dass eine Karte springt; ein zweiter Klick hebt auf', async ({

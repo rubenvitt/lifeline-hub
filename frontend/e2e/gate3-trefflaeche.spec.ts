@@ -1263,7 +1263,7 @@ async function kraefteZiele(page: Page, soll: number, dichte: string) {
   const fragen = page.locator('[data-lfh="fragezeile"] > button');
   await expect(fragen).toHaveCount(anzahl);
   const frage = await alleHaltenStufe(fragen, soll, `Frage (${dichte})`, anzahl);
-  // Die Person unter „Nicht eingeteilt“ öffnet den Seitenblick.
+  // Die Person unter „Nicht eingeteilt“ öffnet über „Ansehen“ ihre Ansicht (LLH-2559).
   const person = await haeltStufe(
     page.locator('[data-lfh="tafel-person-frei"]').first(),
     soll,
