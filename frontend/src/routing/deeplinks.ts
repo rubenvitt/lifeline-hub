@@ -100,6 +100,14 @@ export function einsatzModulPfad(einsatzId: number, modulRoute: string): string 
   return `/einsaetze/${einsatzId}/${modulRoute}`;
 }
 
+/**
+ * Einstieg in den Arbeitsmodus (LLH-2305): hängt `arbeitsmodus=1` an einen Modulpfad. Der Rahmen
+ * liest ihn, merkt den Modus im Tab und räumt den Parameter weg (`einsatz/arbeitsmodus.ts`).
+ */
+export function mitArbeitsmodus(pfad: string): string {
+  return `${pfad}${pfad.includes('?') ? '&' : '?'}arbeitsmodus=1`;
+}
+
 function mitQuery(pfad: string, params: Record<string, string | number | undefined>): string {
   const qs = Object.entries(params)
     // Leere Strings fallen heraus: `?q=` wäre ein gesetzter Filter auf nichts.

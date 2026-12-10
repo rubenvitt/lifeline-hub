@@ -72,10 +72,13 @@ der Weg in andere Module nicht verloren geht.
 
 ## Verhalten
 
-1. **Zustand in der Adresse:** Suchparameter `arbeitsmodus` (Vorschlag `?arbeitsmodus=1`) auf
-   Lagekarten- und ETB-Pfad, Builder in `routing/deeplinks.ts`. Anders als Ansichtsfilter räumt
-   die Seite ihn **nicht** aus der Adresse (kein apply-then-clean), sonst ginge der Modus beim
-   Neuladen und im neuen Tab verloren.
+1. **Einstieg über die Adresse, Zustand im Tab** (Nachtrag 10.12.2026, Rückfrage in Zunder
+   beantwortet): `?arbeitsmodus=1` auf Lagekarten- und ETB-Pfad (Builder `mitArbeitsmodus` in
+   `routing/deeplinks.ts`) schaltet ein. Der Rahmen merkt sich Einsatz und Modul im
+   `sessionStorage` des Tabs und räumt den Parameter weg (apply-then-clean wie jeder Auftrag).
+   Dauerhaft in der Adresse ging nicht: das ETB baut sie beim Filtern neu, die Lagekarte räumt
+   ihre Aufträge. Neuladen und „im neuen Tab öffnen“ behalten den Modus; wer die Adresse mitten im
+   Modus kopiert, bekommt ihn nicht mit.
 2. **Gilt nur für freigeschaltete Module:** Merkmal an `ModulEintrag` (Vorschlag
    `arbeitsmodus: true`) für `lagekarte` und `etb`. Auf anderen Modulen ignoriert der Rahmen den
    Parameter.
