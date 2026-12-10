@@ -784,7 +784,7 @@ class OrtungsDienst : Service() {
         private const val BENACHRICHTIGUNG = 1
         private const val AKTION_START = "dev.rubeen.lifeline.helfer.ORTUNG_STARTEN"
         private const val AKTION_PAUSIEREN = "dev.rubeen.lifeline.helfer.ORTUNG_PAUSIEREN"
-        private const val AKTION_ALARM = "dev.rubeen.lifeline.helfer.ALARMIERUNG"
+        internal const val AKTION_ALARM = "dev.rubeen.lifeline.helfer.ALARMIERUNG"
         private const val AKTION_KOPPLUNG_ENDE = "dev.rubeen.lifeline.helfer.KOPPLUNG_ENDE"
         private const val EXTRA_EINSATZ = "einsatz"
         private const val EXTRA_EINSATZ_ID = "einsatz_id"

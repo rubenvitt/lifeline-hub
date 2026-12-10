@@ -29,6 +29,11 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Ab Android 16 zeigt das System die Benachrichtigung des Dienstes als Live-Update. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!--
+      Alarmierung (ADR-0176): nach einem Neustart startet der Dienst von selbst wieder, nur mit
+      Schalter an und freigeschaltetem Gerät, nur als Empfang (`remoteMessaging`).
+    -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Ohne Kamera bleibt „Code eingeben“; Standort braucht die App für ihre Aufgabe. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -106,6 +111,15 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Selbststart der Alarmierung nach einem Neustart des Geräts (ADR-0176). -->
+        <receiver
+            android:name=".dienste.SelbststartEmpfaenger"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
     </application>

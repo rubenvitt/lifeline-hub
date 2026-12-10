@@ -107,11 +107,11 @@
 - Modify: `…/dienste/PaketErsetzt.kt` (zusätzlich Dienst starten), `android/helfer/src/main/AndroidManifest.xml` (`RECEIVE_BOOT_COMPLETED`, Empfänger, Kommentare zu ADR-0176), `OrtungsDienst.companion starte` (Start aus Empfänger erlaubt, nur Typ `REMOTE_MESSAGING`)
 - Test: Kern-Test für `Selbststart.soll`; Robolectric-Test des Empfängers
 
-- [ ] **Step 1:** Tests: Boot mit Schalter aus → kein Start; nicht freigeschaltet → kein Start; an + freigeschaltet → Start mit nur `REMOTE_MESSAGING`; `MY_PACKAGE_REPLACED` gleich.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS, und die ADR-Prüfblöcke grün (`./scripts/check-all.sh --nur adr` bzw. der ADR-Schritt).
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Tests: Boot mit Schalter aus → kein Start; nicht freigeschaltet → kein Start; an + freigeschaltet → Start mit nur `REMOTE_MESSAGING`; `MY_PACKAGE_REPLACED` gleich.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS, und die ADR-Prüfblöcke grün (`./scripts/check-all.sh --nur adr` bzw. der ADR-Schritt).
+- [x] **Step 5:** Commit.
 
 ### Task 6: Karte „Alarmierung“, Alarmseite, Antwort und Anmelden
 

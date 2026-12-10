@@ -17,12 +17,14 @@ import dev.rubeen.lifeline.helfer.R
  * Lifeline-App: Android beendet die App beim Update und lässt sie sich nicht selbst öffnen. Mit
  * Kopplung waren damit Ortung und Empfang beendet; „Lifeline Helfer aktualisiert – zum Öffnen
  * tippen“ führt zurück. Ohne Mitteilungsrecht keine Meldung. Der Updater räumt beim Bau das
- * installierte Update weg.
+ * installierte Update weg. Die Alarmierung startet von selbst wieder ([SelbststartEmpfaenger],
+ * ADR-0176).
  */
 class PaketErsetzt : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         (context.applicationContext as? UpdaterTraeger)?.updater
+        SelbststartEmpfaenger.starteAlarm(context)
         if (!Mitteilungen.isErlaubt(context)) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(NotificationChannel(KANAL, KANALNAME, NotificationManager.IMPORTANCE_LOW))
