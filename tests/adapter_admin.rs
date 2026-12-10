@@ -62,6 +62,8 @@ async fn anlegen_zeigt_den_adapter_mit_vorschlag_und_ohne_gesetztes_geheimnis() 
     assert_eq!(a["intervall_s"], 60);
     assert_eq!(a["zustand"], "wartet");
     assert_eq!(a["lan_erlaubt"], false);
+    // Eine Abruf-Anbindung kennt keine Übergabe (LLH-2160).
+    assert!(a.get("letzte_uebergabe").is_none(), "{a}");
     assert_eq!(
         a["einstellungen"],
         json!({ "adresse": "https://api.example.org/alarme" })

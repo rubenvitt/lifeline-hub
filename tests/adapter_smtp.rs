@@ -221,3 +221,78 @@ async fn aendern_ohne_intervall_laesst_altwert_stehen() {
     assert_eq!(b["name"], "Mail");
     assert_eq!(b["intervall_s"], 900);
 }
+
+/// Ein abgeschlossener Versand im Ausgang, wie der Lauf ihn hinterlässt (LLH-2160).
+async fn versand(pool: &sqlx::SqlitePool, org_id: i64, zustand: &str, fehler: Option<&str>, at: &str) {
+    let benutzer: i64 = sqlx::query_scalar("SELECT id FROM benutzer WHERE org_id = ? LIMIT 1")
+        .bind(org_id)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    let einsatz: i64 = sqlx::query_scalar(
+        "INSERT INTO einsatz (org_id, bezeichnung) VALUES (?, 'Hochwasser') RETURNING id",
+    )
+    .bind(org_id)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO ausgang (id, org_id, einsatz_id, client_id, quelle_art, quelle_id, kanal, \
+             stelle_bezeichnung, adresse, betreff, inhalt, zustand, versuche, fehler_art, \
+             erstellt_von_id, erstellt_at, letzter_versuch_at) \
+         VALUES (?, ?, ?, ?, 'lagebericht', 1, 'email', 'ILS Nord', 'lage@ils.example', \
+             'Lagebericht Nr. 1', 'Text', ?, 1, ?, ?, ?, ?)",
+    )
+    .bind(uuid::Uuid::new_v4().to_string())
+    .bind(org_id)
+    .bind(einsatz)
+    .bind(uuid::Uuid::new_v4().to_string())
+    .bind(zustand)
+    .bind(fehler)
+    .bind(benutzer)
+    .bind(at)
+    .bind(at)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn zeigt_die_letzte_uebergabe_ohne_empfaenger_und_inhalt() {
+    let (rahmen, _) = adapter_testart::rahmen_smtp();
+    let (app, pool) = setup_mit_state(|s| s.adapter = rahmen).await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (_, a) = anlegen(&app, &admin, einstellungen()).await;
+    let pfad = format!("{LISTE}/{}", a["id"].as_str().unwrap());
+    // Ohne Versand fehlt das Feld; die Ansicht schreibt „noch keine“.
+    assert!(a.get("letzte_uebergabe").is_none(), "{a}");
+
+    let org_id: i64 = sqlx::query_scalar("SELECT org_id FROM benutzer WHERE benutzername = 'admin'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    versand(&pool, org_id, "uebergeben", None, "2026-12-10 09:00:00").await;
+    versand(&pool, org_id, "fehlgeschlagen", Some("abgelehnt"), "2026-12-10 10:00:00").await;
+    // Ein jüngerer Versand einer anderen Org zählt nicht.
+    let (fremd, _) =
+        common::fremde_org_anlegen(&pool, "Fremde Orga", "fremd", "fremdpw123", "keine").await;
+    versand(&pool, fremd, "uebergeben", None, "2026-12-10 11:00:00").await;
+
+    let (s, b) = anfrage_json(&app, "GET", &pfad, &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{b}");
+    assert_eq!(
+        b["letzte_uebergabe"],
+        json!({
+            "at": "2026-12-10 10:00:00",
+            "channel": "email",
+            "state": "fehlgeschlagen",
+            "error": "abgelehnt"
+        })
+    );
+    let text = b.to_string();
+    for geheim in ["lage@ils.example", "Lagebericht Nr. 1", "ILS Nord"] {
+        assert!(!text.contains(geheim), "{geheim} in {text}");
+    }
+    let (_, liste) = anfrage_json(&app, "GET", LISTE, &admin, None).await;
+    assert_eq!(liste["adapter"][0]["letzte_uebergabe"]["state"], "fehlgeschlagen");
+}

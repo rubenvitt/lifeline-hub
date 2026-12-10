@@ -29,6 +29,8 @@ use crate::app::AppState;
 use crate::auth::admin_audit::{self, AdminAktion, AdminEintrag, Ziel, ZugangsAngaben};
 use crate::auth::session::{AdminUser, CurrentUser};
 use crate::auth::Benutzer;
+use crate::ausgang::{AusgangFehler, VersandZustand};
+use crate::externe_stelle::KanalArt;
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::public_api::webhook::ziel::host_von;
@@ -82,6 +84,18 @@ pub struct AdapterLetzterFehler {
     pub art: AdapterFehler,
 }
 
+/// Der letzte Zustellversuch aus dem Ausgang über eine Versand-Anbindung (LLH-2160). Wire englisch,
+/// Rust-Feld = Wire-Feld; nie Empfänger, Stelle, Betreff oder Inhalt.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct AdapterUebergabe {
+    /// Wann der Versuch begann.
+    pub at: String,
+    pub channel: KanalArt,
+    pub state: VersandZustand,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<AusgangFehler>,
+}
+
 /// Ein Adapter, wie die Verwaltung ihn zeigt.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct AdapterAnzeige {
@@ -117,6 +131,9 @@ pub struct AdapterAnzeige {
     /// Einträge des letzten erfolgreichen Abrufs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub letzte_anzahl: Option<i64>,
+    /// Nur bei einer Versand-Anbindung, die schon etwas zugestellt hat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub letzte_uebergabe: Option<AdapterUebergabe>,
     pub geheimnisse: Vec<AdapterGeheimnisAnzeige>,
     pub angelegt_at: String,
     /// Optimistisches Lock für Änderungen (`basis_geaendert_at`).
@@ -308,6 +325,17 @@ async fn anzeige(
         }),
         _ => None,
     };
+    let letzte_uebergabe = match art.and_then(|art| kanal_fuer_versand(&**art)) {
+        Some(kanal) => crate::ausgang::repo::load_letzte_uebergabe(conn, a.org_id, kanal)
+            .await?
+            .map(|u| AdapterUebergabe {
+                at: u.at,
+                channel: kanal,
+                state: u.zustand,
+                error: u.fehler,
+            }),
+        None => None,
+    };
     Ok(AdapterAnzeige {
         id: a.id.clone(),
         art: a.art.clone(),
@@ -325,10 +353,22 @@ async fn anzeige(
         letzter_fehler,
         letzter_erfolg_at: a.letzter_erfolg_at.clone(),
         letzte_anzahl: a.letzte_anzahl,
+        letzte_uebergabe,
         geheimnisse,
         angelegt_at: a.angelegt_at.clone(),
         geaendert_at: a.geaendert_at.clone(),
     })
+}
+
+/// Der Kanal des Ausgangs, den eine Versand-Art bedient (Umkehrung von [`KanalArt::adapter_art`]);
+/// `None` bei einer Abruf-Art, auch wenn der Ausgang ihren Kanal kennt (Threema).
+fn kanal_fuer_versand(art: &dyn AdapterArt) -> Option<KanalArt> {
+    if art.zweck() != AdapterZweck::Versand {
+        return None;
+    }
+    KanalArt::ALLE
+        .into_iter()
+        .find(|k| k.adapter_art() == Some(art.code()))
 }
 
 /// Host der ersten URL oder des ersten Host-Felds in den Einstellungen, für die Admin-Spur.

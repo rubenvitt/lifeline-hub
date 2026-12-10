@@ -279,6 +279,7 @@ use utoipa::OpenApi;
         crate::routes::adapter::AdapterAnzeige,
         crate::routes::adapter::AdapterGeheimnisAnzeige,
         crate::routes::adapter::AdapterLetzterFehler,
+        crate::routes::adapter::AdapterUebergabe,
         crate::routes::adapter::AdapterListe,
         crate::routes::stammdaten_schnappschuss::SchnappschussListe,
         crate::stammdaten_eingang::schnappschuss::SchnappschussInfo,

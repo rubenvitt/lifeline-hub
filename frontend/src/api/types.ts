@@ -77,6 +77,7 @@ export type AdapterFeldTyp = S['FeldTyp'];
 export type AdapterPlatz = S['Platz'];
 export type AdapterGeheimnisAnzeige = S['AdapterGeheimnisAnzeige'];
 export type AdapterLetzterFehler = S['AdapterLetzterFehler'];
+export type AdapterUebergabe = S['AdapterUebergabe'];
 export type AdapterVersuchAnzeige = S['AdapterVersuchAnzeige'];
 // Abgerufene Veranstaltungen eines Adapters (LLH-2335)
 export type VeranstaltungAnzeige = S['VeranstaltungAnzeige'];
