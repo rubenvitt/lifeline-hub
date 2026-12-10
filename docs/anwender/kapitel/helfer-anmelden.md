@@ -475,7 +475,7 @@ App“, nie dauerhaft im Hintergrund ohne diese Anzeige.
 ## Grundlagen und Quellen
 
 - Architekturentscheidung zur Ortung der Helfer-App: ADR-0101 (`docs/architektur/entscheidungen/`).
-- Architekturentscheidung zu Aufträgen an die Helfer-App: ADR-0111.
+- Architekturentscheidung zu Aufträgen an die Helfer-App: ADR-0176.
 - Architekturentscheidung zum freigeschalteten Helfergerät und zur Vermittlung über den Hub:
   ADR-0153.
 - Datenschutz: `docs/datenschutz/dsfa-vorlage-ortung.md`.

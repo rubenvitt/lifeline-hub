@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 08.12.2026 (Dokumenten-Eingang in `src/dokument/eingang`, LLH-2292; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 10.12.2026 (Helfer-Alarm an Gruppen freigeschalteter Geräte, LLH-2566, ADR-0176; Dokumenten-Eingang in `src/dokument/eingang`, LLH-2292; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt Abläufe über mehrere Bausteine; die Übersicht nennt jeden Abschnitt. Die
 Bausteine heißen wie in der [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den
@@ -1391,7 +1391,7 @@ sequenceDiagram
 ### 6.8c Auftrag an die Helfer-App: zustellen und übernehmen
 
 Ein Auftrag an Einheit, Fahrzeug oder zugeordnete Person erreicht die bestätigten Helfer-Apps
-(LLH-2111, [ADR-0111](entscheidungen/ADR-0111-die-helfer-app-empfaengt-auftraege-nur-fuer-eine-bestaetigte-kopplung.md)).
+(LLH-2111, [ADR-0176](entscheidungen/ADR-0176-die-helfer-app-empfaengt-auftraege-fuer-eine-kopplung-und-alarme-fuer-ein-freigeschaltetes-geraet.md)).
 
 ```mermaid
 sequenceDiagram
@@ -1439,3 +1439,50 @@ sequenceDiagram
   mit der Relais-Stufe `kritisch` (`interruption-level: critical`, kritischer Ton), sonst mit
   `alarm`. Ein Relais ohne diese Stufe lehnt den ganzen Aufruf ab: das Relais vor dem Server
   aktualisieren. `true` meldet die App erst, wenn Apple das Entitlement freigegeben hat.
+
+### 6.8d Alarm an Helfergeräte: auslösen, zustellen, antworten
+
+Die Leitung ruft freigeschaltete Helfergeräte ganzer Gruppen in einen Einsatz (LLH-2566,
+[ADR-0176](entscheidungen/ADR-0176-die-helfer-app-empfaengt-auftraege-fuer-eine-kopplung-und-alarme-fuer-ein-freigeschaltetes-geraet.md)).
+
+```mermaid
+sequenceDiagram
+  participant FE as frontend (Leitung)
+  participant BE as lifeline-hub (src/routes/helfer_alarm.rs)
+  participant AL as src/helfer/alarm.rs
+  participant IP as src/ios_push/helfer.rs
+  participant R as push-relais
+  participant HA as Helfer-App (Android, Dienst)
+  participant HI as Helfer-App (iOS, HelferDienst)
+  FE->>BE: POST /api/incidents/{id}/helper-alarms {group_ids, text}
+  BE->>AL: ausloesen_tx: Empfänger, Zeilen, ETB-Eintrag
+  AL-->>HA: LiveHub::melde_helfer_alarm → SSE helfer_alarm {alarm_id} (me/live)
+  AL->>IP: versenden_helfer_alarm
+  IP->>R: POST /v1/senden, thema = dev.rubeen.lifeline.helfer
+  R-->>HI: APNs, Umschlag l
+  HI->>BE: POST /api/helper-devices/me/alarms/{id}/delivered
+  HA->>BE: GET /api/helper-devices/me/alarms
+  HA->>BE: POST /api/helper-devices/me/alarms/{id}/response
+  BE-->>FE: Live etb, Antwort je Gerät in GET …/helper-alarms
+  FE->>BE: POST /api/incidents/{id}/helper-alarms/{alarm_id}/end
+  BE-->>HA: SSE helfer_alarm_ende {alarm_id}
+```
+
+- Empfänger sind freigeschaltete Geräte der gewählten Gruppen der Organisation ohne nicht beendete
+  Kopplung am Einsatz und ohne offenen Alarm dieses Einsatzes (`EMPFAENGER_SQL` in
+  `src/helfer/alarm.rs`); die Route verlangt `incident:helpers` und die führende Instanz.
+  `GET …/helper-alarms/reachability` zählt vorher je Gruppe, wer erreichbar ist: ein Gerät mit
+  Push-Anmeldung (`helfer_geraet_push`) oder einer Live-Verbindung der letzten 180 s.
+- Der Gerätestrom `GET /api/helper-devices/me/live` ist ein dritter SSE-Strom neben Einsatz und Org
+  (ADR-0003, ADR-0064): nur `helfer_alarm` und `helfer_alarm_ende` für dieses Gerät, kein Ring und
+  kein `LiveEvent` der Seiten. Er schreibt `live_verbunden_at` fort (`LIVE_TAKT`, 60 s) und endet,
+  wenn das Gerät nicht mehr freigeschaltet ist oder im Rückstand liegt.
+- Erinnerung nach `ERINNERUNG_NACH_S` an Geräte ohne Antwort (`erinnern_alarm`); iOS mit
+  gleicher Kollaps-Kennung. Die Zustellmeldung (`…/delivered`) setzt `zugestellt_at` einmal; sie
+  ist der einzige Netzaufruf des iOS-Mitteilungsdienstes.
+- Ende: Beenden durch die Leitung (ETB-Eintrag mit Zählung), Einsatzabschluss und Führungswechsel
+  (ohne Eintrag); danach meldet `alarm::melde_ende` es auf den Strömen. Eine Sperre löscht den Push
+  und beendet den Strom des Geräts.
+- Probealarm: `POST /api/helper-devices/me/test-alarm` sendet SSE `helfer_alarm` mit `alarm_id` 0
+  und Push `art` `"probe"`; nichts wird gespeichert, höchstens einer je Minute und Gerät.
+- Regeln: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Helfer-Alarm“.

@@ -1,7 +1,7 @@
 ---
 id: ADR-0176
 titel: Die Helfer-App empfängt Aufträge für eine bestätigte Kopplung und Alarme für ein freigeschaltetes Gerät, nur von einem Menschen ausgelöst
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-12-10
 ersetzt: ADR-0111
 gilt_fuer:
@@ -47,14 +47,15 @@ herleitung:
 - MUST NOT: Alarmtext, Token oder Schlüssel in ein Log schreiben.
 - Ergänzt ADR-0101: „sendet nur an den Server ihrer Kopplung“ gilt weiter für alles, was die App
   sendet, mit der Heimat für Alarme; APNs ist unter iOS der einzige zusätzliche Weg, nur hinein.
+- Ergänzt ADR-0003 und ADR-0064 (zwei Ströme: Einsatz und Org): `GET /api/helper-devices/me/live`
+  ist ein dritter Strom je Gerät, nur mit `helfer_alarm` und `helfer_alarm_ende`, kein `LiveEvent`.
 
 ## Prüfung
 
 ```sh
 # Kein Google-Push in der Android-Helfer-App.
 verbiete 'firebase' 'android/helfer/**/*.kts' 'android/helfer/**/*.kt' 'android/helfer/**/*.xml'
-# iOS empfängt über APNs (nur das Ziel der Helfer-App), Android über einen Dienst vom Typ
-# remoteMessaging neben location.
+# iOS empfängt über APNs, Android über einen Dienst vom Typ remoteMessaging neben location.
 verlange 'aps-environment' 'ios/Helfer/App/LifelineHelfer.entitlements'
 verlange 'foregroundServiceType="location[|]remoteMessaging"' 'android/helfer/src/main/AndroidManifest.xml'
 # Alarm: eigener Weg im Helfer-Modul, kein Kanal des Ausgangskorbs, nie geloggt.
@@ -73,5 +74,6 @@ Push-Anmeldung, Android-Verbindung, Selbststart des Dienstes und den Netzweg des
 
 Geräte werden über Gruppen alarmiert, ohne Profildaten am Hub; die Leitung sieht Zustellung und
 Antwort je Gerät. Unter Android hängt der Empfang an einem dauerhaften Dienst, der sich von selbst
-erneuert, solange die helfende Person ihn eingeschaltet hat. Unter iOS braucht der Mitteilungsdienst
-den Geräteschlüssel in einer geteilten Keychain-Gruppe.
+erneuert, solange die helfende Person ihn eingeschaltet hat. Unter iOS braucht der
+Mitteilungsdienst den Geräteschlüssel in einer geteilten Keychain-Gruppe. Der Gerätestrom ist ein
+dritter SSE-Strom neben Einsatz und Org.

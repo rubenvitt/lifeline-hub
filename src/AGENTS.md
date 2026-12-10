@@ -933,6 +933,31 @@ Betrieb: `docs/betrieb/helfer-app.md`, „Review-Zugang einrichten“.
 - **Der Code steht in keinem Log und keiner Fehlermeldung**; der Schalter trägt nur seinen Hash
   (`Schalter`, `Debug` nennt nur an oder aus).
 
+## Backend — Helfer-Alarm (LLH-2566, ADR-0176)
+
+Die Leitung ruft freigeschaltete Helfergeräte ganzer Gruppen in einen Einsatz. Entscheidung:
+[ADR-0176](../docs/architektur/entscheidungen/ADR-0176-die-helfer-app-empfaengt-auftraege-fuer-eine-kopplung-und-alarme-fuer-ein-freigeschaltetes-geraet.md);
+Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
+
+- **Alarmieren steht nur in `src/helfer/alarm.rs`, Routen in `src/routes/helfer_alarm.rs`, Gruppen
+  in `src/helfer/gruppe.rs`.** Ausgelöst nur von einem Menschen mit `incident:helpers`
+  (`HelferVerwalten`) auf der führenden Instanz (`incident_not_led_here`), nie von Einwurf, Webhook
+  oder Lauf. Die Empfänger kommen allein aus `EMPFAENGER_SQL`; wer sie anders bestimmt, verliert
+  die Ausschlüsse (Org, `freigeschaltet`, Kopplung am Einsatz, offener Alarm).
+- **Der Gerätestrom `GET /api/helper-devices/me/live` ist kein `LiveEvent`-Strom.** Er trägt nur
+  `helfer_alarm` und `helfer_alarm_ende` (`{"alarm_id": n}`, `LiveHub::melde_helfer_alarm`), schreibt
+  `live_verbunden_at` fort und endet mit der Freischaltung. Ein Rückstand beendet ihn; die App
+  lädt dann über `GET …/me/alarms` neu.
+- **Probealarm (`POST …/me/test-alarm`):** SSE `helfer_alarm` mit `alarm_id` 0, Push mit `art`
+  `"probe"`, `e` 0, `t` 0. Alarm 0 gibt es nie; er steht in keiner Tabelle und kommt nie über
+  `me/alarms`. Höchstens einer je Minute und Gerät.
+- **Ein Alarm endet durch die Leitung (Beenden), Einsatzabschluss (`incident_closed`) und
+  Führungswechsel (`lead_changed`)**, die beiden letzten ohne ETB-Eintrag. Jeder Endweg ruft nach
+  dem Commit `alarm::melde_ende`; ein neuer ruft es auch. Eine Sperre beendet keinen Alarm: sie
+  löscht den Push des Geräts und beendet seinen Strom.
+- **Alarmtext, Token und Schlüssel stehen in keinem Log** (Prüfung der ADR). Die Antwort eines
+  Geräts liegt an seiner Empfängerzeile (`helfer_alarm_empfaenger`), nirgends sonst.
+
 ## Backend — Instanzkopplung (LLH-1490)
 
 Zwei Instanzen (ELW und Hub) sprechen nur signiert miteinander; Regeln des Verfahrens in
