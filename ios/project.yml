@@ -372,6 +372,8 @@ targets:
     deploymentTarget: "17.4"
     sources:
       - path: HelferTests
+      # Gehört zum Mitteilungsdienst; hier mitkompiliert, damit die Tests sie sehen.
+      - path: Helfer/Dienst/Zustellmeldung.swift
     dependencies:
       - target: LifelineHelfer
     settings:

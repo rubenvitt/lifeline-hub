@@ -106,11 +106,11 @@
 - Consumes: `AlarmNutzlast.meldung`, `Alarme.zustellpfad`, `Geraeteschluessel.lesen`.
 - Produces: `enum Zustellmeldung { static func anfrage(heimat: URL, schluessel: String, alarmId: Int64) -> URLRequest; static func senden(_:) }` — POST, `Authorization: Bearer`, Timeout 10 s, eigene ephemere `URLSession` mit Delegate ohne Weiterleitung. `userInfo` der Alarm-Mitteilung: `alarm_id`, `incident_id`.
 
-- [ ] **Step 1:** Tests: Entschlüsseln der drei Alarm-Vektoren liefert die `meldung`-Erwartung; `Zustellmeldung.anfrage` hat Methode POST, Pfad aus dem Kern, Bearer, keinen Body; Probe (`zustellmelden == false`) erzeugt keine Anfrage.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** In `Dienst.swift`: `art` alarm/probe → `AlarmNutzlast`; Inhalt setzen (Pagerton/kritisch wie beim Auftrag), bei `zustellmelden` `Zustellmeldung.senden` starten, dann sofort `contentHandler`. Ohne Geräteschlüssel: Mitteilung trotzdem, ohne Meldung. Kopfkommentar „einziger Netzaufruf“.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Tests: Entschlüsseln der drei Alarm-Vektoren liefert die `meldung`-Erwartung; `Zustellmeldung.anfrage` hat Methode POST, Pfad aus dem Kern, Bearer, keinen Body; Probe (`zustellmelden == false`) erzeugt keine Anfrage.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** In `Dienst.swift`: `art` alarm/probe → `AlarmNutzlast`; Inhalt setzen (Pagerton/kritisch wie beim Auftrag), bei `zustellmelden` `Zustellmeldung.senden` starten, dann sofort `contentHandler`. Ohne Geräteschlüssel: Mitteilung trotzdem, ohne Meldung. Kopfkommentar „einziger Netzaufruf“.
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 5: Schalter, Push am Gerät, Probealarm (Modell und Serververbindung)
 
