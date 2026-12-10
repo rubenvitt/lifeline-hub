@@ -2650,6 +2650,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Lage-Angaben (LLH-1031, vorher Tabelle `lage_meldung`): der eigene Lage-Text ist
             // Freitext wie der Wortlaut und geht; Verortung, Zeiten und Benutzer bleiben Skelett.
             scrub("lage_text", Strategie::NullSetzen, Z_EINSATZ),
+            // Ortstext der Verortung (LLH-2307): eine Adresse ist Freitext und geht wie der Lage-Text.
+            scrub("lage_ort", Strategie::NullSetzen, Z_EINSATZ),
             retain("lat", G_GEO),
             retain("lon", G_GEO),
             retain("lage_uebergeben_at", G_ZEIT),

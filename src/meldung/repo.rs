@@ -1073,9 +1073,12 @@ pub async fn als_lagerelevant(
                                            AND COALESCE(lage_text, inhalt) = ?1 \
                                           THEN lage_gesehen_von_id END, \
                lage_text = NULLIF(?1, inhalt), \
-               lat = CASE WHEN lat IS NULL AND lon IS NULL THEN ?2 ELSE lat END, \
-               lon = CASE WHEN lat IS NULL AND lon IS NULL THEN ?3 ELSE lon END, \
-               lage_ort = COALESCE(lage_ort, ?6), \
+               lat = CASE WHEN lat IS NULL AND lon IS NULL AND lage_ort IS NULL \
+                          THEN ?2 ELSE lat END, \
+               lon = CASE WHEN lat IS NULL AND lon IS NULL AND lage_ort IS NULL \
+                          THEN ?3 ELSE lon END, \
+               lage_ort = CASE WHEN lat IS NULL AND lon IS NULL AND lage_ort IS NULL \
+                               THEN ?6 ELSE lage_ort END, \
                lage_uebergeben_at = COALESCE(lage_uebergeben_at, datetime('now')), \
                lage_uebergeben_von_id = COALESCE(lage_uebergeben_von_id, ?4), \
                lagerelevant = 1 \
@@ -2427,6 +2430,71 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(ergebnis.etb_id, None);
+    }
+
+    /// LLH-2307: Ortstext und Koordinate kommen bei der Übernahme nur zusammen und nur, solange
+    /// die Meldung keinen Ort hat. Der Standort eines Einheitengeräts bekommt keinen fremden Text.
+    #[tokio::test]
+    async fn uebernahme_setzt_ortstext_nur_ohne_vorhandenen_ort() {
+        let pool = crate::db::test_pool().await;
+        let (b, e) = setup(&pool).await;
+        let mit_standort = anlegen(
+            &pool,
+            e,
+            b,
+            MeldungDaten {
+                meldungsart: crate::meldung::ART_RUECKMELDUNG,
+                geo: Some((51.4, 10.4)),
+                ..daten("Vor Ort", "2026-06-12 09:00:00", "2026-06-12 09:00:00")
+            },
+        )
+        .await
+        .unwrap();
+        als_lagerelevant(
+            &pool,
+            e,
+            mit_standort.id,
+            b,
+            "Vor Ort",
+            Some((52.0, 11.0)),
+            Some("Hauptstr. 5"),
+        )
+        .await
+        .unwrap();
+        let nur_text = anlegen(
+            &pool,
+            e,
+            b,
+            MeldungDaten {
+                lage_ort: Some("Brücke Nord"),
+                ..lagemeldung("Brücke", "2026-06-12 09:01:00", "2026-06-12 09:01:00")
+            },
+        )
+        .await
+        .unwrap();
+        als_lagerelevant(
+            &pool,
+            e,
+            nur_text.id,
+            b,
+            "Brücke",
+            Some((52.0, 11.0)),
+            Some("Bahnhof"),
+        )
+        .await
+        .unwrap();
+        let liste = liste_lage_meldungen(&pool, e).await.unwrap();
+        let von = |id| liste.iter().find(|l| l.id == id).unwrap();
+        let s = von(mit_standort.id);
+        assert_eq!(
+            (s.lat, s.lon, s.ort.as_deref()),
+            (Some(51.4), Some(10.4), None)
+        );
+        let t = von(nur_text.id);
+        assert_eq!(
+            (t.lat, t.lon, t.ort.as_deref()),
+            (None, None, Some("Brücke Nord"))
+        );
     }
 
     /// Spec `meldungseingang`, „Rückmeldung mit Lageinhalt“: eigener Lage-Text und Ort, der

@@ -1642,7 +1642,7 @@ Begriffe, Datenfluss, Migrations-SQL und Folgestellen:
 `docs/design/2026-10-21-meldungsmodell/README.md`. Spec `meldungseingang`.
 - **Eine Quelle `meldung` (LLH-1031, Migration 0233):** „Lagemeldung“ ist eine Meldungsart,
   „lagerelevant“ ein Merkmal. Die Lage-Angaben sind Spalten der Meldung (`lage_text` NULL =
-  Wortlaut gilt, `lat`/`lon`, `lage_uebergeben_*`, `lage_gesehen_*`); eine Tabelle
+  Wortlaut gilt, `lat`/`lon` mit Ortstext `lage_ort` (LLH-2307), `lage_uebergeben_*`, `lage_gesehen_*`); eine Tabelle
   `lage_meldung` oder eine zweite Kennung gibt es nicht. Liste, Modulzähler, Marker
   (`geocoding/marker.rs`) und Kenntnisnahme lesen `meldung WHERE lagerelevant = 1` über die
   Fragmente `lage_sicht_sql!`/`is_neu_sql!` in `meldung/repo.rs`. Die Drahtform von
@@ -1679,7 +1679,7 @@ Begriffe, Datenfluss, Migrations-SQL und Folgestellen:
 - **Kenntnisnahme über die Meldung:** `POST …/meldungen/{mid}/lage-gesehen` und
   `POST …/situation/seen` mit `meldung_ids` (höchstens `LAGE_GESEHEN_MAX`); beide stehen in
   `PFAD_KEY` auf `lagemeldungen`, nicht auf `meldungen`.
-- **Schwärzung:** die Lage-Spalten sind Teil der Regel `meldung` (`lage_text` NullSetzen,
+- **Schwärzung:** die Lage-Spalten sind Teil der Regel `meldung` (`lage_text` und `lage_ort` NullSetzen,
   `lat`/`lon` behalten, Zeiten und Benutzer-FKs behalten).
 - **Korrektur (LLH-1066):** `PATCH …/reports/{mid}` (`routes/meldung_korrektur.rs`, Schreiben
   in `meldung/korrektur.rs`, eine Transaktion) ändert Art, Priorität, Richtung, Von-Bezug (als

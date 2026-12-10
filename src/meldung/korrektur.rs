@@ -168,7 +168,8 @@ fn ziel(alt: &Stand, a: &Aenderung) -> Result<Ziel, AppError> {
     // der Standort, den ein Einheitengerät beim Erfassen mitschickt (LLH-1579, F9): er gehört der
     // Meldung, bleibt bei jeder Korrektur außerhalb der Lage und verortet sie bei der Übernahme
     // (wie `als_lagerelevant`). Erst wer sie aus der Lage nimmt, nimmt ihn mit.
-    // Der Ortstext folgt der Koordinate (LLH-2307): er geht mit ihr und bleibt mit ihr.
+    // Der Ortstext gehört zu den Lage-Angaben (LLH-2307): er geht, wenn die Meldung die Lage
+    // verlässt; sonst ändert ihn nur ein ausdrücklich gesendeter `lage_ort`.
     let lage_ort = if !lagerelevant && alt.lagerelevant {
         None
     } else {
