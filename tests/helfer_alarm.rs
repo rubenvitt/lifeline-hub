@@ -82,7 +82,7 @@ async fn gruppe_einer_fremden_org_ist_404() {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let (_key, geraet) = freigeschaltet(&app, &pool, &admin).await;
-    let (_org, b) =
+    let (org, b) =
         fremde_org_anlegen(&pool, "Fremde Org", "fremdadmin", "fremdpw123", "keine").await;
     sqlx::query("UPDATE benutzer SET system_rolle = 'admin' WHERE id = ?")
         .bind(b)
@@ -103,16 +103,74 @@ async fn gruppe_einer_fremden_org_ist_404() {
 
     let (s, v) = anfrage_json(
         &app,
-        "PUT",
-        &format!("/api/helper-devices/{geraet}/groups"),
+        "POST",
+        "/api/helper-groups",
         &admin,
-        Some(&json!({"group_ids": [fremde_id]})),
+        Some(&json!({"name": "Eigene"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let eigene_id = v["id"].as_i64().unwrap();
+    let url = format!("/api/helper-devices/{geraet}/groups");
+    let (s, v) = anfrage_json(
+        &app,
+        "PUT",
+        &url,
+        &admin,
+        Some(&json!({"group_ids": [eigene_id]})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+
+    let (s, v) = anfrage_json(
+        &app,
+        "PUT",
+        &url,
+        &admin,
+        Some(&json!({"group_ids": [eigene_id, fremde_id]})),
     )
     .await;
     assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM helfer_geraet_gruppe")
-        .fetch_one(&pool)
+    let ids: Vec<i64> = sqlx::query_scalar("SELECT gruppe_id FROM helfer_geraet_gruppe")
+        .fetch_all(&pool)
         .await
         .unwrap();
-    assert_eq!(n, 0, "Menge unverändert");
+    assert_eq!(ids, vec![eigene_id], "Menge unverändert");
+
+    // Ein Gerät einer anderen Organisation ist 404.
+    let fremdes: i64 = sqlx::query_scalar(
+        "INSERT INTO helfer_geraet (org_id, schluessel_hash, name_bei_antrag, geraetename, \
+             geteilt, zustand, beantragt_at) \
+         VALUES (?, 'h', 'F', 'G', 0, 'freigeschaltet', datetime('now')) RETURNING id",
+    )
+    .bind(org)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let (s, v) = anfrage_json(
+        &app,
+        "PUT",
+        &format!("/api/helper-devices/{fremdes}/groups"),
+        &admin,
+        Some(&json!({"group_ids": [eigene_id]})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+}
+
+#[tokio::test]
+async fn gruppenname_leer_oder_zu_lang_ist_400() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    for name in ["  ".to_string(), "x".repeat(101)] {
+        let (s, v) = anfrage_json(
+            &app,
+            "POST",
+            "/api/helper-groups",
+            &admin,
+            Some(&json!({ "name": name })),
+        )
+        .await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    }
 }
