@@ -44,6 +44,7 @@
         "auftraege-befehle",
         "lagebesprechung",
         "dokumente",
+        "dateien-von-externen",
         "drucken-export"
       ],
       "ablaeufe": [
@@ -61,8 +62,8 @@
       "nr": 3,
       "kurz": "Kräfte und Mittel I",
       "titel": "Kräfte und Mittel I",
-      "untertitel": "Kräfteübersicht, Einheiten, Personal, Fahrzeuge, Material",
-      "lernziel": "Du liest die Kräfteübersicht mit Stärke und Status, legst Einheiten an und weißt, wie Personal, Fahrzeuge und Material daran hängen.",
+      "untertitel": "Seite „Kräfte“, Einheiten, Personal, Fahrzeuge, Material",
+      "lernziel": "Du liest die Tafel der Seite „Kräfte“ mit Stärke und Status, legst Einheiten an, arbeitest in ihrem Arbeitsplatz und weißt, wie Personal, Fahrzeuge und Material daran hängen.",
       "digest": "kraefte-1",
       "slugs": [
         "meldebild",
@@ -179,6 +180,7 @@
         "geraet-einheit",
         "geraet-verpflegung",
         "helfer-anmelden",
+        "sichtung-helfer-app",
         "lagemonitor",
         "geraet-verloren"
       ],
@@ -209,6 +211,7 @@
         "zugangsprotokoll",
         "verwaltung",
         "benutzer",
+        "einsatzrollen",
         "stammdaten",
         "karten"
       ],
