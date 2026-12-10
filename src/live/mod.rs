@@ -79,8 +79,10 @@ wire_enum! {
         Praesenz => "praesenz",
         /// Helfer-Kopplungen eines Einsatzes (Helfer-App, Spec 2026-11-24-vakwvkpg): Einlösen,
         /// Bestätigen, Ablehnen, Abmelden, Verlängern, Pause und neue Positionen (gedrosselt,
-        /// [`LiveHub::publiziere_helfer_position`]). Nur an die Einsatzleitung
-        /// ([`LiveEvent::nur_leitung`]); Nutzlast nur Kennungen.
+        /// [`LiveHub::publiziere_helfer_position`]), dazu der Stand eines Helfer-Alarms
+        /// ([`LiveHub::publiziere_helfer_alarm`], LLH-2567). Nur an die Einsatzleitung
+        /// ([`LiveEvent::nur_leitung`]): wer `incident:helpers` hat, darf auch die Alarmübersicht
+        /// lesen. Nutzlast nur Kennungen.
         Helfer => "helfer",
         /// Eine einsatzlokale Sprechgruppe wurde angelegt, geändert oder entfernt (LLH-2413): nur bei
         /// Wirkung, nicht beim idempotenten Treffer und nicht bei abgelehntem Schreiben. Nutzlast
@@ -1018,6 +1020,13 @@ impl LiveHub {
     /// Helfer-Ereignis der Leitung (Helfer-App): Nutzlast `{"einsatz_id": …, "helfer_id": …}`.
     pub fn publiziere_helfer(&self, einsatz_id: i64, kopplung_id: i64) {
         self.publiziere_objekt(einsatz_id, LiveEvent::Helfer, "helfer_id", kopplung_id);
+    }
+
+    /// Der Stand eines Helfer-Alarms hat sich geändert (Auslösen, übergeben, gesehen, zugestellt,
+    /// Antwort, Ende; LLH-2567): `helfer` mit `{"einsatz_id": …, "helfer_alarm_id": …}`, damit
+    /// die Leitung ihre Alarmübersicht neu lädt.
+    pub fn publiziere_helfer_alarm(&self, einsatz_id: i64, alarm_id: i64) {
+        self.publiziere_objekt(einsatz_id, LiveEvent::Helfer, "helfer_alarm_id", alarm_id);
     }
 
     /// Wie [`Self::publiziere_helfer`] nach einer gespeicherten Position, höchstens einmal je

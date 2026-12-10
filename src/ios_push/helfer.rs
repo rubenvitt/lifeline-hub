@@ -55,21 +55,27 @@ impl IosPush {
     }
 
     /// Schickt den Alarm an die Anmeldungen der Geräte, im Hintergrund; setzt `uebergeben_at`
-    /// je Gerät, dessen Push das Relais angenommen hat.
+    /// je Gerät, dessen Push das Relais angenommen hat, und meldet das der Leitung über `live`.
     pub fn versenden_helfer_alarm(
         &self,
         alarm_id: i64,
+        live: crate::live::LiveHub,
         sendungen: Vec<(HelferGeraetPush, PagerKlartext)>,
     ) -> tokio::task::JoinHandle<()> {
         let ios = self.clone();
         tokio::spawn(async move {
             let angenommen = ios.an_helfer(kollaps_alarm, alarm_id, sendungen).await;
             for geraet_id in angenommen {
-                if let Err(e) =
-                    crate::helfer::alarm::markiere_uebergeben(&ios.inner.pool, alarm_id, geraet_id)
-                        .await
+                match crate::helfer::alarm::markiere_uebergeben(
+                    &ios.inner.pool,
+                    alarm_id,
+                    geraet_id,
+                )
+                .await
                 {
-                    fehler_melden("Übergabe des Alarms nicht vermerkt", &e);
+                    Ok(Some(einsatz_id)) => live.publiziere_helfer_alarm(einsatz_id, alarm_id),
+                    Ok(None) => {}
+                    Err(e) => fehler_melden("Übergabe des Alarms nicht vermerkt", &e),
                 }
             }
         })

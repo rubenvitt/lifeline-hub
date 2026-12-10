@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Modal } from 'antd';
+import { Alert, Button, Checkbox, Modal } from 'antd';
 import { QRCodeSVG } from 'qrcode.react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AdminPage from '../components/AdminPage';
@@ -37,6 +37,7 @@ import {
   rejectHelferGeraet,
   revokeOrgQr,
 } from '../api/helferGeraete';
+import { setHelferGeraetGruppen } from '../api/helferAlarm';
 import { globalKeys } from '../api/queryKeys';
 import type { HelferGeraetAnzeige, HelferGeraetEinladung } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
@@ -44,7 +45,9 @@ import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { codeGruppiert } from '../pages/einstellungen/geraeteKern';
 import '../pages/einstellungen/helferEinladungPrint.css';
 import { STAMMDATEN_RECHTE_TEXT } from './rechteText';
-import { useHelferGeraete } from './useHelferGeraete';
+import { useHelferGeraete, useHelferGruppen } from './useHelferGeraete';
+import HelferGruppenPaneel from './HelferGruppenPaneel';
+import { SpeicherFehler } from '../components/SpeicherHinweis';
 
 /** Eine Handlung an einem Gerät; `id` ist die Kennung des Geräts. */
 type GeraeteAktion = 'confirm' | 'reject' | 'deactivate' | 'reactivate' | 'delete';
@@ -115,6 +118,14 @@ export default function HelferGeraeteTab() {
   // Der Code des Org-QR gelangt nur über die Antwort auf das Anlegen hierher.
   const [neuerQr, setNeuerQr] = useState<HelferGeraetEinladung | null>(null);
   const [druckOffen, setDruckOffen] = useState(false);
+  // Gruppen eines Geräts wählen (LLH-2567); beim Freischalten schaltet derselbe Dialog frei.
+  const [gruppenFuer, setGruppenFuer] = useState<{
+    geraet: HelferGeraetAnzeige;
+    freischalten: boolean;
+    ids: number[];
+  } | null>(null);
+  const gruppenQ = useHelferGruppen();
+  const gruppenName = new Map((gruppenQ.data ?? []).map((x) => [x.id, x.name]));
 
   const neuLaden = () => {
     void qc.invalidateQueries({ queryKey: globalKeys.helferGeraete() });
@@ -123,6 +134,22 @@ export default function HelferGeraeteTab() {
     mutationFn: (v: { art: GeraeteAktion; id: number }) => AKTIONEN[v.art](v.id),
     onSuccess: neuLaden,
     onSettled: () => setFrage(null),
+  });
+  const gruppenSpeichern = useMutation({
+    mutationFn: async (v: {
+      geraet: HelferGeraetAnzeige;
+      freischalten: boolean;
+      ids: number[];
+    }) => {
+      if (v.freischalten) await confirmHelferGeraet(v.geraet.id);
+      if (!v.freischalten || v.ids.length > 0) await setHelferGeraetGruppen(v.geraet.id, v.ids);
+    },
+    onSuccess: () => setGruppenFuer(null),
+    // Auch nach einem Fehler: das Freischalten kann schon gegolten haben.
+    onSettled: () => {
+      neuLaden();
+      void qc.invalidateQueries({ queryKey: globalKeys.helferGruppen() });
+    },
   });
   const qrErstellen = useMutation({
     mutationFn: createOrgQr,
@@ -165,11 +192,15 @@ export default function HelferGeraeteTab() {
 
   const zeilenMenue: WeitereAktionen<HelferGeraetAnzeige> = {
     eintraege: () => [
+      { key: 'gruppen', label: 'Gruppen …' },
       { key: 'sperren', label: 'Sperren …' },
       { key: 'entfernen', label: 'Entfernen …', gefahr: true },
     ],
     zugaenglicherName: (g) => `Aktionen zu ${g.name}`,
-    onWahl: (key, g) => setFrage({ art: key === 'sperren' ? 'sperren' : 'entfernen', geraet: g }),
+    onWahl: (key, g) =>
+      key === 'gruppen'
+        ? setGruppenFuer({ geraet: g, freischalten: false, ids: g.group_ids })
+        : setFrage({ art: key === 'sperren' ? 'sperren' : 'entfernen', geraet: g }),
     laeuft: (g) => laeuft && aktion.variables?.id === g.id,
   };
 
@@ -182,6 +213,22 @@ export default function HelferGeraeteTab() {
       render: (_, g) => name(g),
     },
     { title: 'Gerät', dataIndex: 'device_name', key: 'geraet', abBreite: 'md' },
+    {
+      title: 'Gruppen',
+      key: 'gruppen',
+      render: (_, g) =>
+        g.group_ids.length > 0 ? (
+          <Stapel richtung="zeile" abstand="xs" umbruch>
+            {g.group_ids.map((id) => (
+              <Marke key={id}>{gruppenName.get(id) ?? `#${id}`}</Marke>
+            ))}
+          </Stapel>
+        ) : (
+          <Textstufe stufe="textKlein" ton="schwach">
+            keine, wird nie alarmiert
+          </Textstufe>
+        ),
+    },
     {
       title: 'Zuletzt gesehen',
       key: 'zuletzt',
@@ -213,8 +260,13 @@ export default function HelferGeraeteTab() {
       actions={
         ton === 'beantragt'
           ? [
-              <Button key="ja" type="primary" disabled={laeuft} onClick={() => tue('confirm', g)}>
-                Freischalten
+              <Button
+                key="ja"
+                type="primary"
+                disabled={laeuft}
+                onClick={() => setGruppenFuer({ geraet: g, freischalten: true, ids: [] })}
+              >
+                Freischalten …
               </Button>,
               <Button key="nein" danger disabled={laeuft} onClick={() => tue('reject', g)}>
                 Ablehnen
@@ -411,7 +463,10 @@ export default function HelferGeraeteTab() {
             alignItems: 'start',
           }}
         >
-          {qrFeld}
+          <Stapel abstand="md">
+            {qrFeld}
+            <HelferGruppenPaneel abfrage={gruppenQ} />
+          </Stapel>
           {listen}
         </div>
       )}
@@ -428,6 +483,54 @@ export default function HelferGeraeteTab() {
         destroyOnHidden
       >
         {frage && <Textstufe als="p">{FRAGE_TEXT[frage.art].folge}</Textstufe>}
+      </Modal>
+
+      <Modal
+        open={gruppenFuer != null}
+        title={
+          gruppenFuer
+            ? gruppenFuer.freischalten
+              ? `${gruppenFuer.geraet.name} freischalten`
+              : `Gruppen von ${gruppenFuer.geraet.name}`
+            : ''
+        }
+        okText={gruppenFuer?.freischalten ? 'Freischalten' : 'Speichern'}
+        cancelText="Abbrechen"
+        okButtonProps={{ loading: gruppenSpeichern.isPending }}
+        onOk={() => gruppenFuer && gruppenSpeichern.mutate(gruppenFuer)}
+        onCancel={() => {
+          setGruppenFuer(null);
+          gruppenSpeichern.reset();
+        }}
+        destroyOnHidden
+      >
+        {gruppenFuer && (
+          <Stapel abstand="md">
+            {(gruppenQ.data ?? []).length === 0 ? (
+              <Textstufe als="p" ton="schwach">
+                Noch keine Gruppen. Gruppen legst du im Paneel „Gruppen“ an.
+              </Textstufe>
+            ) : (
+              <Checkbox.Group
+                aria-label="Gruppen"
+                value={gruppenFuer.ids}
+                onChange={(ids) => setGruppenFuer({ ...gruppenFuer, ids: ids as number[] })}
+              >
+                <Stapel abstand="xs">
+                  {(gruppenQ.data ?? []).map((x) => (
+                    <Checkbox key={x.id} value={x.id}>
+                      {x.name}
+                    </Checkbox>
+                  ))}
+                </Stapel>
+              </Checkbox.Group>
+            )}
+            {gruppenFuer.ids.length === 0 && (
+              <Alert type="info" showIcon title="Ohne Gruppe wird das Gerät nie alarmiert." />
+            )}
+            <SpeicherFehler fehler={gruppenSpeichern.error} />
+          </Stapel>
+        )}
       </Modal>
 
       <Modal

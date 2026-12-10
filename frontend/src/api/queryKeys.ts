@@ -173,6 +173,10 @@ export const EINSATZ_KEYS = {
   // Helfer-Übersicht der Einsatzleitung (Helfer-App): Einladung und Helfer-Kopplungen, live über
   // `helfer` (nur an die Einsatzleitung).
   helfer: 'einsatz-helfer',
+  // Helfer-Alarme des Einsatzes (LLH-2567): live über `helfer` mit `helfer_alarm_id`.
+  helferAlarme: 'einsatz-helfer-alarme',
+  // Erreichbare Geräte je Gruppe vor dem Auslösen (LLH-2567): gelesen beim Öffnen des Dialogs.
+  helferAlarmErreichbarkeit: 'einsatz-helfer-alarm-erreichbarkeit',
   // Freigaben für Anbindungen (Maschinenzugänge) an diesem Einsatz (LLH-1638), Seite der Geräte.
   anbindungen: 'einsatz-anbindungen',
   // Links auf das Lagebild für Externe (LLH-1496), Seite der Geräte.
@@ -436,7 +440,9 @@ export const EINSATZ_STREAM_EVENTS = {
   // sich die Zahl hier nicht ändert. Den Kopf (`meine_*`) frischt das zugleich verteilte `einsatz`.
   // Helfer-App: Einlösen, Bestätigen, Ablehnen, Abmelden, Verlängern, Pause und (höchstens alle
   // 30 s) eine neue Position eines Helfers. Der Server schickt es nur an die Einsatzleitung.
-  helfer: [EINSATZ_KEYS.helfer],
+  // Dazu der Stand eines Helfer-Alarms (LLH-2567): Auslösen, übergeben, gesehen, zugestellt,
+  // Antwort, Ende.
+  helfer: [EINSATZ_KEYS.helfer, EINSATZ_KEYS.helferAlarme],
   mitglieder: [
     EINSATZ_KEYS.mitglieder,
     EINSATZ_KEYS.auftraege,
@@ -692,6 +698,9 @@ export const NICHT_LIVE_KEYS = [
   EINSATZ_KEYS.modulVorgaben,
   EINSATZ_KEYS.abschlussPruefung,
   EINSATZ_KEYS.geraete,
+  // Erreichbarkeit vor dem Helfer-Alarm (LLH-2567): ein Abruf je Öffnen des Dialogs; die Live-
+  // Verbindung eines Geräts meldet kein Ereignis.
+  EINSATZ_KEYS.helferAlarmErreichbarkeit,
   EINSATZ_KEYS.anbindungen,
   EINSATZ_KEYS.lagebildFreigaben,
   EINSATZ_KEYS.modulFreigaben,
@@ -805,6 +814,11 @@ export const einsatzKeys = {
   geraete: (einsatzId: number) => [EINSATZ_KEYS.geraete, einsatzId] as const,
   /** Helfer-Übersicht (Einladung und Helfer), live über `helfer`. */
   helfer: (einsatzId: number) => [EINSATZ_KEYS.helfer, einsatzId] as const,
+  /** Helfer-Alarme des Einsatzes (LLH-2567), live über `helfer`. */
+  helferAlarme: (einsatzId: number) => [EINSATZ_KEYS.helferAlarme, einsatzId] as const,
+  /** Erreichbare Geräte je Gruppe (LLH-2567), nicht live. */
+  helferAlarmErreichbarkeit: (einsatzId: number) =>
+    [EINSATZ_KEYS.helferAlarmErreichbarkeit, einsatzId] as const,
   /** Anbindungen der Org aus Sicht dieses Einsatzes (LLH-1638), nicht live. */
   anbindungen: (einsatzId: number) => [EINSATZ_KEYS.anbindungen, einsatzId] as const,
   /** Links auf das Lagebild für Externe an diesem Einsatz (LLH-1496), nicht live. */
@@ -1245,6 +1259,8 @@ export const GLOBAL_KEYS = {
   // Helfergeräte der Org (Helfer-App): Liste samt Menüzahl und Stand des Org-QR, Verwaltung.
   helferGeraete: 'helfer-geraete',
   helferGeraeteOrgQr: 'helfer-geraete-org-qr',
+  // Gruppen der Helfergeräte (LLH-2567), Verwaltung auf der Seite „Helfergeräte“.
+  helferGruppen: 'helfer-gruppen',
   // Adapter (LLH-2018): Anbindungen, die der Hub selbst abruft, Verwaltung auf derselben Seite.
   adapter: 'adapter',
   // Verlauf der Abrufversuche eines Adapters (LLH-2018).
@@ -1403,6 +1419,7 @@ export const globalKeys = {
   einwurfZugaenge: () => [GLOBAL_KEYS.einwurfZugaenge] as const,
   helferGeraete: () => [GLOBAL_KEYS.helferGeraete] as const,
   helferGeraeteOrgQr: () => [GLOBAL_KEYS.helferGeraeteOrgQr] as const,
+  helferGruppen: () => [GLOBAL_KEYS.helferGruppen] as const,
   /** Adapter der Org samt Arten und Zustand des Geheimnisspeichers (LLH-2018). */
   adapter: () => [GLOBAL_KEYS.adapter] as const,
   adapterVersuche: (adapterId: string) => [GLOBAL_KEYS.adapterVersuche, adapterId] as const,
@@ -1657,6 +1674,8 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  * - `helferGeraete`, `helferGeraeteOrgQr` (LLH-2393): Verwaltung der Helfergeräte und Stand des
  *   Org-QR; die eigene Änderung setzt die Antwort, ein neuer Antrag zeigt der nächste Abruf
  *   (Menüzahl und Seite teilen den Key), kein Ereignis je Antrag.
+ * - `helferGruppen` (LLH-2567): Gruppen der Helfergeräte; die eigene Änderung setzt die Antwort,
+ *   nur die Leitung der Organisation schreibt sie.
  * - `adapter`, `adapterVersuche` (LLH-2018): Verwaltung der Adapter und Verlauf ihrer Abrufe; die
  *   eigene Änderung setzt die Antwort, den Zustand aus dem Lauf im Hintergrund zeigt der nächste
  *   Abruf (30 s), kein Ereignis je Abruf. Geheimnisse stehen in keinem der beiden.
@@ -1705,6 +1724,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
   GLOBAL_KEYS.einwurfZugaenge,
   GLOBAL_KEYS.helferGeraete,
   GLOBAL_KEYS.helferGeraeteOrgQr,
+  GLOBAL_KEYS.helferGruppen,
   GLOBAL_KEYS.adapter,
   GLOBAL_KEYS.adapterVersuche,
   GLOBAL_KEYS.adapterVeranstaltungen,

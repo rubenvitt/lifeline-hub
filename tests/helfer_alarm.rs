@@ -1327,3 +1327,71 @@ async fn erinnerung_geht_nur_an_offene_unbeantwortete_freigeschaltete() {
     erinnerung(&pool, &live, einsatz, alarm, id).await;
     relais.keine().await;
 }
+
+// ---------- Live an die Leitung (LLH-2567) ----------
+
+/// Wartet auf das nächste `helfer`-Ereignis mit `helfer_alarm_id` und liefert seine Daten.
+async fn naechstes_alarm_ereignis(
+    rx: &mut tokio::sync::broadcast::Receiver<lifeline_hub::live::LiveNachricht>,
+) -> serde_json::Value {
+    loop {
+        let n = tokio::time::timeout(std::time::Duration::from_secs(2), rx.recv())
+            .await
+            .expect("helfer-Ereignis kommt")
+            .unwrap();
+        if n.event == lifeline_hub::live::LiveEvent::Helfer {
+            let v: serde_json::Value = serde_json::from_str(&n.data).unwrap();
+            if v.get("helfer_alarm_id").is_some() {
+                return v;
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn zustand_eines_empfaengers_meldet_die_leitung_live() {
+    let (app, pool, live) = common::setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let g = gruppe(&app, &admin, "Sanität").await;
+    let (key, _) = geraet_mit_schluessel_in(&app, &pool, &admin, "A", &[g]).await;
+    let einsatz = einsatz_mit_kopf(&app, &admin, "Hochwasser").await;
+    let mut rx = live.abonniere(einsatz);
+
+    let (s, v) = alarmieren(&app, &admin, einsatz, &[g]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let alarm = v["id"].as_i64().unwrap();
+    let erwartet = json!({ "einsatz_id": einsatz, "helfer_alarm_id": alarm });
+    assert_eq!(
+        naechstes_alarm_ereignis(&mut rx).await,
+        erwartet,
+        "Auslösen"
+    );
+
+    let (s, _) = mit_schluessel(&app, "GET", ALARME, &key, None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(naechstes_alarm_ereignis(&mut rx).await, erwartet, "gesehen");
+
+    let uri = format!("{ALARME}/{alarm}/delivered");
+    let (s, _) = mit_schluessel(&app, "POST", &uri, &key, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(
+        naechstes_alarm_ereignis(&mut rx).await,
+        erwartet,
+        "zugestellt"
+    );
+
+    let (s, _) = antworten(&app, &key, alarm, json!({ "response": "coming" })).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(naechstes_alarm_ereignis(&mut rx).await, erwartet, "Antwort");
+
+    let (s, _) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helper-alarms/{alarm}/end"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(naechstes_alarm_ereignis(&mut rx).await, erwartet, "Ende");
+}
