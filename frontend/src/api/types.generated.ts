@@ -4931,6 +4931,11 @@ export interface components {
             beurteilt_von_name?: string | null;
             /** Format: int64 */
             einsatz_id: number;
+            /**
+             * @description Gefahren mit einer Zelle über `keine`, schwerste zuerst, Gleichstand in der Folge des
+             *     Katalogs (LLH-2306). Die erste ist die führende Gefahr, deren Zeichen die Karte zeigt.
+             */
+            gefahrentypen: components["schemas"]["Gefahrentyp"][];
             hoechste_warnstufe: components["schemas"]["Warnstufe"];
             /** Format: int64 */
             id: number;
