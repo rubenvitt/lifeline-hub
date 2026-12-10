@@ -1,7 +1,8 @@
 ---
 id: ADR-0111
 titel: Die Helfer-App empfängt Aufträge nur für eine bestätigte Kopplung, iOS über das Relais ohne Inhalt, Android über die eigene Verbindung zum Server
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0176
 datum: 2026-11-25
 gilt_fuer:
   - ios/Helfer/**
