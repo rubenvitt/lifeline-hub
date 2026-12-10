@@ -510,9 +510,11 @@ async fn letzte_uebergabe_nimmt_den_juengsten_abgeschlossenen_versuch() {
             assert!(repo::mark_begonnen(&pool, &id, at).await.unwrap());
             let mut conn = pool.acquire().await.unwrap();
             let marke = crate::zeit::formatiere_utc(at);
-            assert!(repo::save_ergebnis_tx(&mut conn, &id, Some(&marke), ergebnis)
-                .await
-                .unwrap());
+            assert!(
+                repo::save_ergebnis_tx(&mut conn, &id, Some(&marke), ergebnis)
+                    .await
+                    .unwrap()
+            );
         }
     };
     abschliessen(
@@ -539,9 +541,11 @@ async fn letzte_uebergabe_nimmt_den_juengsten_abgeschlossenen_versuch() {
     .await;
     // Ein Versuch, der gerade läuft, hat noch kein Ergebnis.
     let c = w.anlegen("c").await;
-    assert!(repo::mark_begonnen(&w.pool, &c.id, t0() + Duration::minutes(2))
-        .await
-        .unwrap());
+    assert!(
+        repo::mark_begonnen(&w.pool, &c.id, t0() + Duration::minutes(2))
+            .await
+            .unwrap()
+    );
 
     let u = letzte(w.org_id, KanalArt::Email).await.unwrap();
     assert_eq!(u.at, crate::zeit::formatiere_utc(t1));
@@ -573,9 +577,11 @@ async fn letzte_uebergabe_nimmt_den_juengsten_abgeschlossenen_versuch() {
         fehler: AusgangFehler::Voruebergehend,
         status: None,
     };
-    assert!(repo::save_ergebnis_tx(&mut conn, &d.id, Some(&marke), wiederholen)
-        .await
-        .unwrap());
+    assert!(
+        repo::save_ergebnis_tx(&mut conn, &d.id, Some(&marke), wiederholen)
+            .await
+            .unwrap()
+    );
     assert_eq!(
         repo::load_letzte_uebergabe(&mut conn, w.org_id, KanalArt::Email)
             .await

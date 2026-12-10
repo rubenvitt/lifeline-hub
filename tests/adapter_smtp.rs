@@ -223,7 +223,13 @@ async fn aendern_ohne_intervall_laesst_altwert_stehen() {
 }
 
 /// Ein abgeschlossener Versand im Ausgang, wie der Lauf ihn hinterlässt (LLH-2160).
-async fn versand(pool: &sqlx::SqlitePool, org_id: i64, zustand: &str, fehler: Option<&str>, at: &str) {
+async fn versand(
+    pool: &sqlx::SqlitePool,
+    org_id: i64,
+    zustand: &str,
+    fehler: Option<&str>,
+    at: &str,
+) {
     let benutzer: i64 = sqlx::query_scalar("SELECT id FROM benutzer WHERE org_id = ? LIMIT 1")
         .bind(org_id)
         .fetch_one(pool)
@@ -267,12 +273,20 @@ async fn zeigt_die_letzte_uebergabe_ohne_empfaenger_und_inhalt() {
     // Ohne Versand fehlt das Feld; die Ansicht schreibt „noch keine“.
     assert!(a.get("letzte_uebergabe").is_none(), "{a}");
 
-    let org_id: i64 = sqlx::query_scalar("SELECT org_id FROM benutzer WHERE benutzername = 'admin'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let org_id: i64 =
+        sqlx::query_scalar("SELECT org_id FROM benutzer WHERE benutzername = 'admin'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     versand(&pool, org_id, "uebergeben", None, "2026-12-10 09:00:00").await;
-    versand(&pool, org_id, "fehlgeschlagen", Some("abgelehnt"), "2026-12-10 10:00:00").await;
+    versand(
+        &pool,
+        org_id,
+        "fehlgeschlagen",
+        Some("abgelehnt"),
+        "2026-12-10 10:00:00",
+    )
+    .await;
     // Ein jüngerer Versand einer anderen Org zählt nicht.
     let (fremd, _) =
         common::fremde_org_anlegen(&pool, "Fremde Orga", "fremd", "fremdpw123", "keine").await;
@@ -294,5 +308,8 @@ async fn zeigt_die_letzte_uebergabe_ohne_empfaenger_und_inhalt() {
         assert!(!text.contains(geheim), "{geheim} in {text}");
     }
     let (_, liste) = anfrage_json(&app, "GET", LISTE, &admin, None).await;
-    assert_eq!(liste["adapter"][0]["letzte_uebergabe"]["state"], "fehlgeschlagen");
+    assert_eq!(
+        liste["adapter"][0]["letzte_uebergabe"]["state"],
+        "fehlgeschlagen"
+    );
 }
