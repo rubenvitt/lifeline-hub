@@ -440,6 +440,7 @@ use utoipa::OpenApi;
         crate::helfer::alarm::AlarmAntwort,
         crate::helfer::alarm::Erreichbarkeit,
         crate::helfer::alarm::HelferAlarmAnzeige,
+        crate::helfer::alarm::HelferGeraetAlarm,
         crate::helfer::alarm::AlarmEmpfaengerAnzeige,
         crate::routes::helfer_alarm::AlarmAusgeloest,
         crate::routes::helfer_geraet::GruppeBody,

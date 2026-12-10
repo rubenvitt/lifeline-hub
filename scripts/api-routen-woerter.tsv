@@ -14,6 +14,7 @@ admin	-
 administration	Verwaltung
 agenda-items	Programmpunkte
 alarm	Alarmmeldung
+alarms	-
 also-local	auch lokal
 animals	Tiere
 annul	stornieren
@@ -94,6 +95,7 @@ deactivate	deaktivieren
 decision	Entscheidung
 decline	ablehnen
 defaults	Vorgaben
+delivered	zugestellt
 deliveries	Versände
 demo-data	Demo-Daten
 departures	Abmeldungen
@@ -304,6 +306,7 @@ requests	Anträge
 reset	-
 resource-request	Nachforderung
 resource-requests	Nachforderungen
+response	Antwort
 restore	wiederherstellen
 resubmit	erneut vorlegen
 resume	fortsetzen
@@ -361,6 +364,7 @@ task	Auftrag
 tasks	Aufträge
 template	Vorlage
 test	-
+test-alarm	Probealarm
 thumb	Vorschaubild
 tile	-
 tilejson	-

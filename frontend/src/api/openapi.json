@@ -12912,6 +12912,62 @@
           "lead_changed"
         ]
       },
+      "HelferGeraetAlarm": {
+        "type": "object",
+        "description": "Ein offener Alarm für das Gerät, wie `GET /api/helper-devices/me/alarms` ihn liefert.",
+        "required": [
+          "id",
+          "incident_id",
+          "keyword",
+          "triggered_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incident_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "keyword": {
+            "type": "string",
+            "description": "Stichwort des Einsatzes, ohne Stichwort die Bezeichnung."
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "response": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AlarmAntwort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "triggered_at": {
+            "type": "string"
+          }
+        }
+      },
       "HelferGeraetAntrag": {
         "type": "object",
         "description": "Antwort auf den Antrag: der Geräteschlüssel, nur hier und nur einmal.",

@@ -5208,6 +5208,21 @@ export interface components {
          * @enum {string}
          */
         HelferEndeGrund: "incident_closed" | "revoked" | "expired" | "rejected" | "signed_out" | "lead_changed";
+        /** @description Ein offener Alarm für das Gerät, wie `GET /api/helper-devices/me/alarms` ihn liefert. */
+        HelferGeraetAlarm: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            incident_id: number;
+            /** @description Stichwort des Einsatzes, ohne Stichwort die Bezeichnung. */
+            keyword: string;
+            location?: string | null;
+            /** Format: int64 */
+            minutes?: number | null;
+            response?: components["schemas"]["AlarmAntwort"] | null;
+            text?: string | null;
+            triggered_at: string;
+        };
         /** @description Antwort auf den Antrag: der Geräteschlüssel, nur hier und nur einmal. */
         HelferGeraetAntrag: {
             /**

@@ -507,6 +507,10 @@ pub struct BeitretenBody {
     /// gegen den Org-Schalter 422 `tracking_not_allowed`.
     #[serde(default)]
     pub track_person: bool,
+    /// Alarm, aus dem die Anmeldung kommt; gehört er dem Gerät und ist er offen, merkt sich seine
+    /// Empfängerzeile die neue Kopplung, sonst wird der Verweis ignoriert.
+    #[serde(default)]
+    pub alarm_id: Option<i64>,
 }
 
 /// Warum ein Beitreten in der Transaktion abgewiesen wird.
@@ -634,6 +638,18 @@ pub async fn beitreten(
             ip_text.as_deref(),
         )
         .await?;
+        if let Some(alarm_id) = body.alarm_id {
+            sqlx::query(
+                "UPDATE helfer_alarm_empfaenger SET kopplung_id = ? WHERE alarm_id = ? AND geraet_id = ? \
+                 AND alarm_id IN (SELECT id FROM helfer_alarm WHERE einsatz_id = ? AND beendet_at IS NULL)",
+            )
+            .bind(neu.kopplung_id)
+            .bind(alarm_id)
+            .bind(g.geraet_id)
+            .bind(einsatz_id)
+            .execute(&mut *conn)
+            .await?;
+        }
         if vermittelt_an.is_some() {
             let ziel = match ziel {
                 Some(z) => Some(hub::ziel_verweis(conn, einsatz_id, z).await?),

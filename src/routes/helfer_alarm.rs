@@ -247,3 +247,76 @@ pub async fn geraet_live(
     .keep_alive(KeepAlive::default())
     .into_response())
 }
+
+/// Body von `POST /api/helper-devices/me/alarms/{id}/response`.
+#[derive(Debug, Deserialize)]
+pub struct AntwortBody {
+    /// `coming`, `coming_in` oder `not_coming`.
+    pub response: String,
+    /// 5, 10, 15 oder 30; Pflicht genau bei `coming_in`.
+    #[serde(default)]
+    pub minutes: Option<i64>,
+}
+
+/// GET /api/helper-devices/me/alarms — die offenen Alarme des Geräts; vermerkt, dass es sie sah.
+pub async fn geraet_alarme(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+) -> Result<Json<Vec<alarm::HelferGeraetAlarm>>, AppError> {
+    Ok(Json(alarm::abrufen(&state.pool, g.geraet_id).await?))
+}
+
+/// POST /api/helper-devices/me/alarms/{id}/response — 204. 400 unbekannte Antwort; 404 fremder
+/// oder unbekannter Alarm; 409 `alarm_ended`; 422 Minuten fehlen, fehlen nicht erlaubt oder
+/// nicht 5, 10, 15, 30. Die Antwort legt keine Kopplung an; `not_coming` beendet eine noch
+/// unbestätigte.
+pub async fn geraet_antwort(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+    PfadParam(alarm_id): PfadParam<i64>,
+    JsonBody(body): JsonBody<AntwortBody>,
+) -> Result<StatusCode, AppError> {
+    let antwort = alarm::AlarmAntwort::parse(&body.response)
+        .ok_or_else(|| AppError::Validation("Unbekannte Antwort".into()))?;
+    let minuten = match (antwort, body.minutes) {
+        (alarm::AlarmAntwort::ComingIn, Some(m)) if alarm::MINUTEN.contains(&m) => Some(m),
+        (alarm::AlarmAntwort::ComingIn, _) => {
+            return Err(AppError::UnprocessableEntity(
+                "Minuten: 5, 10, 15 oder 30".into(),
+            ))
+        }
+        (_, None) => None,
+        (_, Some(_)) => {
+            return Err(AppError::UnprocessableEntity(
+                "Minuten nur bei coming_in".into(),
+            ))
+        }
+    };
+    let abgemeldet = crate::write_retry!(&state.pool, |conn| {
+        alarm::antworten_tx(conn, alarm_id, g.geraet_id, antwort, minuten).await
+    })?;
+    if let Some(a) = &abgemeldet {
+        crate::routes::helfer::melde_abgemeldet(&state, a);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// POST /api/helper-devices/me/alarms/{id}/delivered — 204; setzt `zugestellt_at` einmal.
+pub async fn geraet_zugestellt(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+    PfadParam(alarm_id): PfadParam<i64>,
+) -> Result<StatusCode, AppError> {
+    alarm::zugestellt(&state.pool, alarm_id, g.geraet_id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// POST /api/helper-devices/me/test-alarm — 202; Probealarm an dieses Gerät, nichts gespeichert;
+/// 429 bei mehr als einem je Minute.
+pub async fn geraet_probe(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+) -> Result<StatusCode, AppError> {
+    alarm::probe_senden(&state, g.geraet_id).await?;
+    Ok(StatusCode::ACCEPTED)
+}

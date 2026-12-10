@@ -63,6 +63,11 @@ pub const HELFERGERAET_ROUTEN: &[(&str, &str)] = &[
     ("PUT", "/api/helper-devices/me/push"),
     ("DELETE", "/api/helper-devices/me/push"),
     ("GET", "/api/helper-devices/me/live"),
+    // Antworten, Zustellnachweis und Probealarm am Gerät.
+    ("GET", "/api/helper-devices/me/alarms"),
+    ("POST", "/api/helper-devices/me/alarms/{id}/response"),
+    ("POST", "/api/helper-devices/me/alarms/{id}/delivered"),
+    ("POST", "/api/helper-devices/me/test-alarm"),
 ];
 
 /// Wert von `reason` im 409, wenn die Selbstanmeldung am Einsatz aus ist.

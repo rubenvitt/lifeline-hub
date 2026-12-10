@@ -523,3 +523,193 @@ pub async fn melde_ende(pool: &SqlitePool, live: &LiveHub, alarm_id: i64) {
         Err(e) => tracing::warn!(alarm_id, fehler = %e, "Ende des Alarms nicht gemeldet"),
     }
 }
+
+// ---------- Am Gerät: abrufen, antworten, Zustellnachweis, Probealarm ----------
+
+/// Ein offener Alarm für das Gerät, wie `GET /api/helper-devices/me/alarms` ihn liefert.
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct HelferGeraetAlarm {
+    pub id: i64,
+    pub incident_id: i64,
+    /// Stichwort des Einsatzes, ohne Stichwort die Bezeichnung.
+    pub keyword: String,
+    pub location: Option<String>,
+    pub text: Option<String>,
+    pub triggered_at: String,
+    pub response: Option<AlarmAntwort>,
+    pub minutes: Option<i64>,
+}
+
+/// Erlaubte Minuten bei `coming_in`.
+pub const MINUTEN: [i64; 4] = [5, 10, 15, 30];
+
+/// Die offenen Alarme des Geräts, der jüngste zuerst; setzt `gesehen_at`, wo es fehlt.
+pub async fn abrufen(
+    pool: &SqlitePool,
+    geraet_id: i64,
+) -> Result<Vec<HelferGeraetAlarm>, AppError> {
+    let mut tx = pool.begin().await?;
+    let alarme = sqlx::query_as(
+        "SELECT a.id, a.einsatz_id AS incident_id, \
+                COALESCE(NULLIF(TRIM(e.stichwort), ''), e.bezeichnung) AS keyword, \
+                NULLIF(TRIM(e.einsatzort), '') AS location, a.text, \
+                a.ausgeloest_at AS triggered_at, r.antwort AS response, r.minuten AS minutes \
+         FROM helfer_alarm_empfaenger r JOIN helfer_alarm a ON a.id = r.alarm_id \
+         JOIN einsatz e ON e.id = a.einsatz_id \
+         WHERE r.geraet_id = ? AND a.beendet_at IS NULL ORDER BY a.id DESC",
+    )
+    .bind(geraet_id)
+    .fetch_all(&mut *tx)
+    .await?;
+    sqlx::query(
+        "UPDATE helfer_alarm_empfaenger SET gesehen_at = ? WHERE geraet_id = ? \
+         AND gesehen_at IS NULL AND alarm_id IN (SELECT id FROM helfer_alarm WHERE beendet_at IS NULL)",
+    )
+    .bind(crate::zeit::jetzt())
+    .bind(geraet_id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(alarme)
+}
+
+/// Der Alarm eines Geräts: `(Einsatz, beendet)`; 404, wenn das Gerät kein Empfänger ist.
+async fn eigener_alarm(
+    conn: &mut SqliteConnection,
+    alarm_id: i64,
+    geraet_id: i64,
+) -> Result<(i64, bool), AppError> {
+    sqlx::query_as(
+        "SELECT a.einsatz_id, a.beendet_at IS NOT NULL FROM helfer_alarm_empfaenger r \
+         JOIN helfer_alarm a ON a.id = r.alarm_id WHERE r.alarm_id = ? AND r.geraet_id = ?",
+    )
+    .bind(alarm_id)
+    .bind(geraet_id)
+    .fetch_optional(conn)
+    .await?
+    .ok_or(AppError::NotFound)
+}
+
+/// Speichert die Antwort des Geräts (die letzte gilt). Bei `not_coming` endet eine noch
+/// unbestätigte Kopplung aus diesem Alarm wie die Abmeldung in der App; liefert sie zur Meldung
+/// nach dem Commit. 404 fremd; 409 `alarm_ended`.
+pub(crate) async fn antworten_tx(
+    conn: &mut SqliteConnection,
+    alarm_id: i64,
+    geraet_id: i64,
+    antwort: AlarmAntwort,
+    minuten: Option<i64>,
+) -> Result<Option<crate::routes::helfer::Abgemeldet>, AppError> {
+    let (einsatz_id, beendet) = eigener_alarm(conn, alarm_id, geraet_id).await?;
+    if beendet {
+        return Err(AppError::ConflictGrund {
+            meldung: "Der Alarm ist beendet.".into(),
+            grund: "alarm_ended",
+        });
+    }
+    let kopplung_id: Option<i64> = sqlx::query_scalar(
+        "UPDATE helfer_alarm_empfaenger SET antwort = ?, minuten = ?, antwort_at = ? \
+         WHERE alarm_id = ? AND geraet_id = ? RETURNING kopplung_id",
+    )
+    .bind(antwort.as_str())
+    .bind(minuten)
+    .bind(crate::zeit::jetzt())
+    .bind(alarm_id)
+    .bind(geraet_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    let (AlarmAntwort::NotComing, Some(kopplung_id)) = (antwort, kopplung_id) else {
+        return Ok(None);
+    };
+    let Ok(stand) = crate::helfer::bestaetigung::stand(conn, einsatz_id, kopplung_id).await else {
+        return Ok(None);
+    };
+    if !stand.has_unbestaetigt_zustand() {
+        return Ok(None);
+    }
+    use crate::routes::helfer::{abmelden_kopplung_tx, EtbBeimAbmelden, KraftBeimAbmelden};
+    let konto: i64 = sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")
+        .bind(kopplung_id)
+        .fetch_one(&mut *conn)
+        .await?;
+    abmelden_kopplung_tx(
+        conn,
+        einsatz_id,
+        kopplung_id,
+        konto,
+        EtbBeimAbmelden::AusserUnbestaetigt,
+        KraftBeimAbmelden::Bleibt,
+    )
+    .await
+}
+
+/// Vermerkt die Zustellung (Notification Service Extension) einmal; ein zweiter Aufruf ändert
+/// nichts. 404 fremd.
+pub async fn zugestellt(pool: &SqlitePool, alarm_id: i64, geraet_id: i64) -> Result<(), AppError> {
+    let mut conn = pool.acquire().await?;
+    eigener_alarm(&mut conn, alarm_id, geraet_id).await?;
+    sqlx::query(
+        "UPDATE helfer_alarm_empfaenger SET zugestellt_at = ? \
+         WHERE alarm_id = ? AND geraet_id = ? AND zugestellt_at IS NULL",
+    )
+    .bind(crate::zeit::jetzt())
+    .bind(alarm_id)
+    .bind(geraet_id)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Mindestabstand zwischen zwei Probealarmen eines Geräts.
+const PROBE_ABSTAND: std::time::Duration = std::time::Duration::from_secs(60);
+
+// shortcut: Drossel nur im Speicher und je Prozess (Geräte-IDs zählen über alle Datenbanken);
+// ein Neustart setzt sie zurück. Eigene Tabelle, wenn Probealarme mehr als ein Komfort werden.
+static LETZTE_PROBE: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<i64, std::time::Instant>>,
+> = std::sync::LazyLock::new(Default::default);
+
+/// Schickt dem Gerät einen Probealarm (`art = "probe"`, `t = 0`) über Live-Strom und Relais;
+/// nichts wird gespeichert. 429, wenn der letzte weniger als [`PROBE_ABSTAND`] zurückliegt.
+pub async fn probe_senden(state: &AppState, geraet_id: i64) -> Result<(), AppError> {
+    {
+        let mut letzte = LETZTE_PROBE.lock().unwrap_or_else(|e| e.into_inner());
+        let jetzt = std::time::Instant::now();
+        if letzte
+            .get(&geraet_id)
+            .is_some_and(|t| jetzt.duration_since(*t) < PROBE_ABSTAND)
+        {
+            return Err(AppError::TooManyRequests(
+                "Der Probealarm ist gerade erst gesendet worden.".into(),
+            ));
+        }
+        letzte.retain(|_, t| jetzt.duration_since(*t) < PROBE_ABSTAND);
+        letzte.insert(geraet_id, jetzt);
+    }
+    // Alarm 0 gibt es nie: Live-Ereignis `helfer_alarm` mit `alarm_id` 0 und Kollaps-Kennung
+    // des Alarms 0 sind die Probe.
+    state.live.melde_helfer_alarm(vec![geraet_id], 0);
+    let Some(ios) = state.live.ios_push() else {
+        return Ok(());
+    };
+    let anmeldungen =
+        crate::helfer::push::load_device_registrations(&state.pool, &[geraet_id]).await?;
+    let klartext = PagerKlartext {
+        v: 1,
+        s: crate::instanz::name().to_owned(),
+        art: "probe",
+        e: 0,
+        t: 0,
+        titel: "Probealarm".into(),
+        text: String::new(),
+        w: None,
+    };
+    ios.versenden_helfer_alarm(
+        0,
+        anmeldungen
+            .into_iter()
+            .map(|a| (a, klartext.clone()))
+            .collect(),
+    );
+    Ok(())
+}

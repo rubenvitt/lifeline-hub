@@ -336,6 +336,22 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             get(routes::helfer_alarm::geraet_live),
         )
         .route(
+            "/api/helper-devices/me/alarms",
+            get(routes::helfer_alarm::geraet_alarme),
+        )
+        .route(
+            "/api/helper-devices/me/alarms/{id}/response",
+            post(routes::helfer_alarm::geraet_antwort),
+        )
+        .route(
+            "/api/helper-devices/me/alarms/{id}/delivered",
+            post(routes::helfer_alarm::geraet_zugestellt),
+        )
+        .route(
+            "/api/helper-devices/me/test-alarm",
+            post(routes::helfer_alarm::geraet_probe),
+        )
+        .route(
             "/api/incidents/{id}/helper-alarms/reachability",
             get(routes::helfer_alarm::erreichbarkeit),
         )

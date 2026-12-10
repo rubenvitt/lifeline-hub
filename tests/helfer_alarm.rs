@@ -745,3 +745,346 @@ async fn live_route_ohne_geraeteschluessel_ist_401() {
         StatusCode::UNAUTHORIZED
     );
 }
+
+// ---------- Abrufen, Antworten, Zustellnachweis, Probealarm (Geräteseite) ----------
+
+use crate::helfer_geraet::{beitreten, profil};
+
+const ALARME: &str = "/api/helper-devices/me/alarms";
+
+/// Ein Gerät in einer Gruppe und ein Einsatz, alarmiert; liefert `(schlüssel, gerät, einsatz, alarm)`.
+async fn alarmiertes_geraet(
+    app: &axum::Router,
+    pool: &sqlx::SqlitePool,
+    admin: &str,
+) -> (String, i64, i64, i64) {
+    let g = gruppe(app, admin, "Sanität").await;
+    let (key, id) = geraet_mit_schluessel_in(app, pool, admin, "A", &[g]).await;
+    let einsatz = einsatz_mit_kopf(app, admin, "Hochwasser").await;
+    let (s, v) = alarmieren(app, admin, einsatz, &[g]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    (key, id, einsatz, v["id"].as_i64().unwrap())
+}
+
+async fn antworten(
+    app: &axum::Router,
+    key: &str,
+    alarm: i64,
+    body: serde_json::Value,
+) -> (StatusCode, serde_json::Value) {
+    mit_schluessel(
+        app,
+        "POST",
+        &format!("{ALARME}/{alarm}/response"),
+        key,
+        Some(body),
+    )
+    .await
+}
+
+async fn zeile(
+    pool: &sqlx::SqlitePool,
+    alarm: i64,
+    geraet: i64,
+) -> (Option<String>, Option<i64>, Option<i64>) {
+    sqlx::query_as(
+        "SELECT antwort, minuten, kopplung_id FROM helfer_alarm_empfaenger \
+         WHERE alarm_id = ? AND geraet_id = ?",
+    )
+    .bind(alarm)
+    .bind(geraet)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn abruf_nennt_offene_alarme_und_setzt_gesehen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id, einsatz, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    let (s, v) = mit_schluessel(&app, "GET", ALARME, &key, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v[0]["id"], alarm, "{v}");
+    assert_eq!(v[0]["incident_id"], einsatz, "{v}");
+    assert_eq!(v[0]["keyword"], "ÜBUNG – Starkregen", "{v}");
+    assert_eq!(v[0]["location"], "Musterstadt, Marktplatz", "{v}");
+    assert_eq!(v[0]["text"], "Sandsäcke füllen", "{v}");
+    assert!(v[0]["response"].is_null(), "{v}");
+    let gesehen: Option<String> = sqlx::query_scalar(
+        "SELECT gesehen_at FROM helfer_alarm_empfaenger WHERE alarm_id = ? AND geraet_id = ?",
+    )
+    .bind(alarm)
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(gesehen.is_some());
+    // Ein beendeter Alarm fehlt.
+    let (s, _) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helper-alarms/{alarm}/end"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, v) = mit_schluessel(&app, "GET", ALARME, &key, None).await;
+    assert_eq!(v, json!([]));
+}
+
+#[tokio::test]
+async fn antwort_coming_in_speichert_minuten() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id, _, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    let (s, v) = antworten(
+        &app,
+        &key,
+        alarm,
+        json!({"response": "coming_in", "minutes": 15}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    assert_eq!(
+        zeile(&pool, alarm, id).await.0.as_deref(),
+        Some("coming_in")
+    );
+    assert_eq!(zeile(&pool, alarm, id).await.1, Some(15));
+    // Die letzte Antwort gilt; Minuten entfallen.
+    let (s, v) = antworten(&app, &key, alarm, json!({"response": "coming"})).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    assert_eq!(zeile(&pool, alarm, id).await.0.as_deref(), Some("coming"));
+    assert_eq!(zeile(&pool, alarm, id).await.1, None);
+    let (_, v) = mit_schluessel(&app, "GET", ALARME, &key, None).await;
+    assert_eq!(v[0]["response"], "coming", "{v}");
+}
+
+#[tokio::test]
+async fn coming_in_ohne_minuten_ist_422() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id, _, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    for body in [
+        json!({"response": "coming_in"}),
+        json!({"response": "coming", "minutes": 5}),
+    ] {
+        let (s, v) = antworten(&app, &key, alarm, body).await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    }
+    assert_eq!(zeile(&pool, alarm, id).await.0, None);
+}
+
+#[tokio::test]
+async fn minuten_7_ist_422() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _, _, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    let (s, v) = antworten(
+        &app,
+        &key,
+        alarm,
+        json!({"response": "coming_in", "minutes": 7}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let (s, v) = antworten(&app, &key, alarm, json!({"response": "vielleicht"})).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+}
+
+#[tokio::test]
+async fn antwort_auf_beendeten_alarm_ist_409_und_aendert_nichts() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id, einsatz, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helper-alarms/{alarm}/end"),
+        &admin,
+        None,
+    )
+    .await;
+    let (s, v) = antworten(&app, &key, alarm, json!({"response": "coming"})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["grund"], "alarm_ended", "{v}");
+    assert_eq!(zeile(&pool, alarm, id).await.0, None);
+}
+
+#[tokio::test]
+async fn antwort_auf_fremden_alarm_ist_404() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (_, _, _, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    let (fremd, _) = freigeschaltet(&app, &pool, &admin).await;
+    let (s, v) = antworten(&app, &fremd, alarm, json!({"response": "coming"})).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    let (s, _) = antworten(&app, &fremd, 99999, json!({"response": "coming"})).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn join_mit_alarm_id_verknuepft_kopplung() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id, einsatz, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    let a = beitreten(
+        &app,
+        &key,
+        einsatz,
+        json!({"profile": profil(), "alarm_id": alarm}),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let kopplung: i64 =
+        sqlx::query_scalar("SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(zeile(&pool, alarm, id).await.2, Some(kopplung));
+    // „Ich komme“ legt keine zweite Kopplung an.
+    let (s, _) = antworten(&app, &key, alarm, json!({"response": "coming"})).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let n: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM geraet_kopplung WHERE ansicht = 'helfer'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[tokio::test]
+async fn join_mit_fremder_alarm_id_verknuepft_nichts() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (_, id, _, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    let (fremd, _) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz2 = einsatz_mit_kopf(&app, &admin, "Zweiter").await;
+    let a = beitreten(
+        &app,
+        &fremd,
+        einsatz2,
+        json!({"profile": profil(), "alarm_id": alarm}),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    assert_eq!(zeile(&pool, alarm, id).await.2, None);
+}
+
+async fn alarm_mit_kopplung(
+    app: &axum::Router,
+    pool: &sqlx::SqlitePool,
+    admin: &str,
+) -> (String, i64, i64, i64) {
+    let (key, id, einsatz, alarm) = alarmiertes_geraet(app, pool, admin).await;
+    let a = beitreten(
+        app,
+        &key,
+        einsatz,
+        json!({"profile": profil(), "alarm_id": alarm}),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    (key, id, alarm, zeile(pool, alarm, id).await.2.unwrap())
+}
+
+async fn kopplung_offen(pool: &sqlx::SqlitePool, kopplung: i64) -> bool {
+    sqlx::query_scalar("SELECT widerrufen_at IS NULL FROM geraet_kopplung WHERE id = ?")
+        .bind(kopplung)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn wechsel_auf_not_coming_beendet_unbestaetigte_kopplung() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _, alarm, kopplung) = alarm_mit_kopplung(&app, &pool, &admin).await;
+    let (s, v) = antworten(&app, &key, alarm, json!({"response": "not_coming"})).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    assert!(!kopplung_offen(&pool, kopplung).await);
+}
+
+#[tokio::test]
+async fn wechsel_auf_not_coming_laesst_bestaetigte_stehen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id, alarm, kopplung) = alarm_mit_kopplung(&app, &pool, &admin).await;
+    sqlx::query("UPDATE geraet_kopplung SET helfer_zustand = 'aktiv' WHERE id = ?")
+        .bind(kopplung)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (s, v) = antworten(&app, &key, alarm, json!({"response": "not_coming"})).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    assert!(kopplung_offen(&pool, kopplung).await);
+    assert_eq!(
+        zeile(&pool, alarm, id).await.0.as_deref(),
+        Some("not_coming")
+    );
+}
+
+#[tokio::test]
+async fn delivered_setzt_zugestellt_einmal() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id, _, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    let lesen = || async {
+        sqlx::query_scalar::<_, Option<String>>(
+            "SELECT zugestellt_at FROM helfer_alarm_empfaenger WHERE alarm_id = ? AND geraet_id = ?",
+        )
+        .bind(alarm)
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    };
+    assert!(lesen().await.is_none());
+    let uri = format!("{ALARME}/{alarm}/delivered");
+    let (s, v) = mit_schluessel(&app, "POST", &uri, &key, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let erste = lesen().await.expect("gesetzt");
+    sqlx::query("UPDATE helfer_alarm_empfaenger SET zugestellt_at = '2000-01-01 00:00:00'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (s, _) = mit_schluessel(&app, "POST", &uri, &key, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(
+        lesen().await.unwrap(),
+        "2000-01-01 00:00:00",
+        "bleibt; erste {erste}"
+    );
+    let (fremd, _) = freigeschaltet(&app, &pool, &admin).await;
+    let (s, _) = mit_schluessel(&app, "POST", &uri, &fremd, None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn probealarm_speichert_nichts_und_ist_gedrosselt() {
+    let (app, pool, live) = common::setup_mit_pool_und_live().await;
+    let mut relais = relais_doppel().await;
+    live.ios_push_einrichten(relais.ios_push(&pool));
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, _) = geraet_mit_schluessel_in(&app, &pool, &admin, "iPhone", &[]).await;
+    push_anmelden(&app, &key, 1).await;
+    let uri = "/api/helper-devices/me/test-alarm";
+    let (s, v) = mit_schluessel(&app, "POST", uri, &key, None).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    let n = relais.naechste().await;
+    let (_, klar) = oeffnen(n["nachrichten"][0]["nutzlast"].as_str().unwrap(), &[1; 32]);
+    assert_eq!(klar["art"], "probe", "{klar}");
+    assert_eq!(klar["t"], 0, "{klar}");
+    let (s, v) = mit_schluessel(&app, "POST", uri, &key, None).await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{v}");
+    relais.keine().await;
+    let n: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM helfer_alarm) + (SELECT COUNT(*) FROM helfer_alarm_empfaenger)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(n, 0);
+}
