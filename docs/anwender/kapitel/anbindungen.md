@@ -731,6 +731,11 @@ ohne Anzahl der Einträge, „Nächste Prüfung“ statt „Nächster Versuch“
 Prüfungen“, und eine gelungene Prüfung steht dort als „erreichbar“. Das Intervall ist fest und
 lässt sich nicht ändern.
 
+Im Paneel „Zustand“ steht dazu „Letzte Übergabe“: wann zuletzt ein Versand aus dem Ausgang über
+die Anbindung ging und wie er ausging („übergeben“, „zugestellt“, „wird wiederholt“ oder
+„fehlgeschlagen“ mit dem Grund aus der Versandliste). Empfänger und Inhalt stehen dort nicht.
+Ging noch nichts hinaus, steht „noch keine“.
+
 ### Benachrichtigung bei einer Störung
 
 Damit eine ausgefallene Quelle nicht erst im Einsatz auffällt, benachrichtigt der Server die

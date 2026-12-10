@@ -560,4 +560,41 @@ async fn letzte_uebergabe_nimmt_den_juengsten_abgeschlossenen_versuch() {
     let u = letzte(w.org_id, KanalArt::Email).await.unwrap();
     assert_eq!(u.zustand, VersandZustand::Uebergeben);
     assert_eq!(u.at, crate::zeit::formatiere_utc(t0()));
+
+    // Ein Versand, der nach einem Versuch an einer Vorprüfung endet (hier: überholt), ging
+    // zuletzt nicht über die Anbindung und verdrängt die Übergabe nicht.
+    let d = w.anlegen("d").await;
+    let t4 = t0() + Duration::minutes(4);
+    assert!(repo::mark_begonnen(&w.pool, &d.id, t4).await.unwrap());
+    let mut conn = w.pool.acquire().await.unwrap();
+    let marke = crate::zeit::formatiere_utc(t4);
+    let wiederholen = Ergebnis::Wiederholen {
+        naechster: t4 + Duration::seconds(30),
+        fehler: AusgangFehler::Voruebergehend,
+        status: None,
+    };
+    assert!(repo::save_ergebnis_tx(&mut conn, &d.id, Some(&marke), wiederholen)
+        .await
+        .unwrap());
+    assert_eq!(
+        repo::load_letzte_uebergabe(&mut conn, w.org_id, KanalArt::Email)
+            .await
+            .unwrap()
+            .unwrap()
+            .zustand,
+        VersandZustand::Wartet
+    );
+    let ueberholt = Ergebnis::Fehlgeschlagen {
+        fehler: AusgangFehler::Ueberholt,
+        status: None,
+        anlagen_offen: None,
+    };
+    assert!(repo::save_ergebnis_tx(&mut conn, &d.id, None, ueberholt)
+        .await
+        .unwrap());
+    drop(conn);
+    assert_eq!(
+        letzte(w.org_id, KanalArt::Email).await.unwrap().zustand,
+        VersandZustand::Uebergeben
+    );
 }

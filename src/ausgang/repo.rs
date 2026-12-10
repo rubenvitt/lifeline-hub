@@ -396,7 +396,9 @@ pub struct LetzteUebergabe {
 
 /// Lädt [`LetzteUebergabe`]: die Zeile mit dem jüngsten `letzter_versuch_at`, die einen Versuch
 /// hatte (`versuche > 0`, nach „Erneut senden“ erst wieder nach dem nächsten) und gerade nicht
-/// zugestellt wird. `None`, wenn noch nichts über den Kanal ging.
+/// zugestellt wird. Ein Abschluss an einer Vorprüfung (Spiegel, überholte Fassung, Anbindung fehlt
+/// oder angehalten) ging nicht über die Anbindung und zählt nicht, auch nach einem früheren
+/// Versuch. `None`, wenn noch nichts über den Kanal ging.
 pub async fn load_letzte_uebergabe(
     conn: &mut SqliteConnection,
     org_id: i64,
@@ -406,6 +408,8 @@ pub async fn load_letzte_uebergabe(
         "SELECT letzter_versuch_at, zustand, fehler_art FROM ausgang \
          WHERE org_id = ? AND kanal = ? AND letzter_versuch_at IS NOT NULL AND versuche > 0 \
            AND versuch_begonnen_at IS NULL \
+           AND (fehler_art IS NULL OR fehler_art NOT IN \
+                ('spiegel', 'ueberholt', 'anbindung_fehlt', 'anbindung_angehalten')) \
          ORDER BY letzter_versuch_at DESC LIMIT 1",
     )
     .bind(org_id)
