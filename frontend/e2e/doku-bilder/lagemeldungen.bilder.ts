@@ -12,7 +12,7 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   lagemeldung-erfassen.png     frontend/src/pages/LagemeldungenPage.tsx (Dialog „Lagemeldung
  *                                erfassen“, frontend/src/meldungen/MeldungFormular.tsx)
  *
- * Die Demo enthält zwei Meldungen der Art Lagemeldung; sie stehen ab der Anlage in der Lage. Der
+ * Die Demo enthält drei Meldungen der Art Lagemeldung; sie stehen ab der Anlage in der Lage. Der
  * Dialog-Test übernimmt eine weitere, verortete über die Oberfläche, der Zeitleisten-Test drei
  * weitere über `POST …/reports/{mid}/situation-relevant`, eine davon verortet. Die verortete zeigt
  * keinen Ortsnamen, nur die Peilung: der Geocoder zeigt im Bildlauf auf Loopback (LLH-2063).
@@ -103,11 +103,11 @@ test.describe(KAPITEL, () => {
     await uhrAnhalten(page);
     const ortVorschau = page.waitForResponse((r) => r.url().includes('/place-preview'));
     await page.goto(`/einsaetze/${demo.id}/lagemeldungen`);
-    // Dazu kommen die Übergabe aus dem Dialog-Test davor (dieselbe Datenbank) und die beiden
-    // Lagemeldungen der Demo.
+    // Dazu kommen die Übergabe aus dem Dialog-Test davor (dieselbe Datenbank) und die
+    // drei Lagemeldungen der Demo (seit der Rettungshundegruppe, 5727890fb).
     const eintraege = page.getByRole('region', { name: 'Lagemeldungen' }).getByRole('listitem');
-    await expect(eintraege).toHaveCount(6);
-    await expect(page.getByText('6 Lagemeldungen')).toBeVisible();
+    await expect(eintraege).toHaveCount(7);
+    await expect(page.getByText('7 Lagemeldungen')).toBeVisible();
     await ortVorschau;
     await expect(page.getByText('Ort wird ermittelt …')).toHaveCount(0);
     await fotografiere(page, KAPITEL, 'lagemeldungen');
@@ -118,7 +118,7 @@ test.describe(KAPITEL, () => {
     await suche.fill('');
     await waehleIn(page.getByRole('combobox', { name: 'Ort' }), 'Mit Koordinaten');
     await expect(eintraege).toHaveCount(2);
-    await expect(page.getByText('2 von 6 Lagemeldungen')).toBeVisible();
+    await expect(page.getByText('2 von 7 Lagemeldungen')).toBeVisible();
     await waehleIn(page.getByRole('combobox', { name: 'Ort' }), 'Alle Orte');
     await waehleIn(page.getByRole('combobox', { name: 'Herkunft' }), 'Übernommen');
     await expect(eintraege).toHaveCount(4);
