@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilanz-Wasserfall</title>
+<meta name="claude:search" content="UI-Entwurf einer Bilanz als Wasserfall (Brückendiagramm) für eine Führungssoftware: Betroffene von erfasst über Abgänge bis in Versorgung, Kräfte von geführt über entlassen bis im Einsatz, Endsäule gestapelt. Gezeigt im Lagebild in Nacht- und Tagmodus, als Handy-Ansicht und im gedruckten Einsatzbericht.">
+
+<style>
+@font-face{font-family:'LFH Archivo';src:url('fonts/lfh-archivo-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'LFH Archivo';src:url('fonts/lfh-archivo-500.woff2') format('woff2');font-weight:500}
+@font-face{font-family:'LFH Archivo';src:url('fonts/lfh-archivo-600.woff2') format('woff2');font-weight:600}
+@font-face{font-family:'LFH JetBrains Mono';src:url('fonts/lfh-jetbrains-mono-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'LFH JetBrains Mono';src:url('fonts/lfh-jetbrains-mono-500.woff2') format('woff2');font-weight:500}
+
+/* Rollen 1:1 aus frontend/src/theme/rollen.css, Stufen --p1…--p4 = vorgangsPhaseFarben (tokens.ts).
+   Neu nur die Bilanz-Töne: --start (Zugang), --ab/--abKante (Abgang, gedämpft, kein Rot). */
+.tag{--grund:#e6e7e9;--flaeche:#fff;--flaeche2:#f2f3f5;--flaeche3:#dbdcde;--linie:#d4d8dd;--linieStark:#b9bfc6;--text:#111418;--text2:#272d34;--gedaempft:#323941;--schwach:#3d454e;--bedien:#154e84;--bedienText:#114577;--auswahl:#dbe7f5;--steuerRahmen:#747c85;
+  --p1:#84b9f3;--p2:#338ced;--p3:#1b64be;--p4:#0e3d7e;--start:#5d6670;--ab:#e6e8eb;--abKante:#747c85}
+.nacht{--grund:#08090b;--flaeche:#151719;--flaeche2:#1f2123;--flaeche3:#27292b;--linie:#22262b;--linieStark:#2e343a;--text:#e8ebee;--text2:#c6ccd2;--gedaempft:#9fa7b0;--schwach:#9199a2;--bedien:#4d94d6;--bedienText:#8ec2f0;--auswahl:#08172b;--steuerRahmen:#6c747d;
+  --p1:#1757ac;--p2:#257de0;--p3:#6aabf1;--p4:#b6d5f8;--start:#8a939c;--ab:#24282c;--abKante:#6c747d}
+
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font-family:'LFH Archivo',sans-serif;background:#2a2d31;color:#e8ebee;-webkit-font-smoothing:antialiased}
+.mono{font-family:'LFH JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+header.doc{padding:32px 32px 8px;max-width:1200px}
+header.doc h1{font:600 22px/1.25 'LFH Archivo';margin:0 0 6px}
+header.doc p{font:400 14px/1.5 'LFH Archivo';color:#c6ccd2;margin:0 0 6px;max-width:960px}
+section.stelle{padding:28px max(16px,2vw);border-top:1px solid #3a3f45}
+section.stelle > h2{font:600 17px/1.3 'LFH Archivo';margin:0 0 4px}
+section.stelle > p{font:400 13px/1.5 'LFH Archivo';color:#c6ccd2;margin:0 0 16px;max-width:980px}
+figure{margin:0 0 24px}
+figcaption{font:600 11px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:#a0a8b1;margin:0 0 8px}
+.rollen{overflow-x:auto;max-width:100%}
+.nebeneinander{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap}
+.notiz{font:400 12px/1.5 'LFH Archivo';color:#c6ccd2;max-width:980px}
+.notiz ul{margin:6px 0 0;padding-left:18px}
+.notiz li{margin:0 0 4px}
+
+/* ── Inhaltsfläche der App ── */
+.inhalt{background:var(--grund);color:var(--text);padding:14px 24px 18px;display:grid;gap:12px;border:1px solid #3a3f45;font:400 14px/1.35 'LFH Archivo';width:1150px}
+.inhalt.handy{width:390px;padding:12px}
+.skopf{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.skopf .krume{font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.skopf h1{font:600 19px 'LFH Archivo';margin:0}
+.skopf .meta{font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.kacheln{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kachel{background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie);padding:10px 12px;display:grid;gap:2px}
+.kachel small{font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.kachel b{font:500 24px 'LFH JetBrains Mono';font-variant-numeric:tabular-nums}
+.kachel.stumm{opacity:.45}
+.drei{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.drei .pan{opacity:.45}
+.drei .stub{height:64px;margin:12px;background:repeating-linear-gradient(135deg,var(--flaeche2) 0 6px,transparent 6px 12px)}
+.pan{background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie);position:relative}
+.pk{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--linie);background:var(--flaeche2)}
+.pk b{font:600 12px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase}
+.pk span{font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.bruecken{display:grid;gap:40px;padding:12px 12px 14px;align-items:start}
+.inhalt.handy .bruecken{gap:22px}
+.bk{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}
+.bk b{font:600 13px 'LFH Archivo';color:var(--text)}
+.bk span{font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.br{position:relative}
+.br svg{display:block;overflow:visible}
+.br svg .zahl{font:500 12px 'LFH JetBrains Mono';fill:var(--text)}
+.br svg .wort{font:400 12px 'LFH Archivo';fill:var(--text2)}
+.br svg .wort.ende{font-weight:600;fill:var(--text)}
+.br svg .zeichen{fill:var(--gedaempft)}
+.br svg .wort.eng{font-size:11px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font:400 12px 'LFH Archivo';color:var(--text2)}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg .w{font:500 12px 'LFH JetBrains Mono';color:var(--text)}
+.leg svg{display:block}
+.leg .kopf{color:var(--gedaempft)}
+.satz{margin:6px 0 0;font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.ablesung{position:absolute;background:var(--flaeche2);box-shadow:0 0 0 1px var(--linie),0 6px 16px rgba(0,0,0,.25);padding:6px 10px;display:grid;gap:3px;font:400 12px 'LFH Archivo';color:var(--text2);width:200px;z-index:2}
+.ablesung div{display:flex;justify-content:space-between;gap:16px;align-items:center}
+.ablesung div:first-child{color:var(--text);font-weight:600}
+.ablesung .w{font:400 12px 'LFH JetBrains Mono';color:var(--text)}
+.ablesung i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+
+/* ── Einsatzbericht (Druck, weißes Papier) ── */
+.papier{background:#fff;color:#111418;width:760px;padding:40px 56px 48px;font:400 14px/1.45 'LFH Archivo';box-shadow:0 2px 14px rgba(0,0,0,.4)}
+.papier .kopfzeile{display:flex;justify-content:space-between;font:400 11px 'LFH Archivo';color:#3d454e;border-bottom:1px solid #d4d8dd;padding:0 0 6px;margin:0 0 8px}
+.papier h3{font:600 16px/1.3 'LFH Archivo';margin:22px 0 8px;padding:0 0 3px;border-bottom:1px solid #b9bfc6}
+.papier h4{font:600 14px/1.3 'LFH Archivo';margin:14px 0 6px}
+.papier table{border-collapse:collapse;width:100%;margin:6px 0 8px;font-size:14px}
+.papier td{padding:2px 8px;border-bottom:1px solid #e6e7e9}
+.papier td:last-child{text-align:right;font-family:'LFH JetBrains Mono';font-variant-numeric:tabular-nums}
+.papier .vermerk{font-style:italic;margin:4px 0 8px;color:#272d34}
+.papier .ausgelassen{color:#747c85;font-size:12px;margin:4px 0}
+.papier .br{margin:4px 0 4px}
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>LLH-2361 · Bilanz-Wasserfall: wie aus allen Erfassten der heutige Bestand wird</h1>
+  <p>Zwei Brücken über den ganzen Einsatz: <b>Betroffene</b> (erfasst − Abgänge = in Versorgung, endet auf der Kachel „In Versorgung“) und <b>Kräfte</b> (geführt − entlassen = im Einsatz, endet auf der Kachel „Kräfte“). Erfundene Zahlen der Übungslage „Starkregen Musterstadt“, Stand 1320.</p>
+  <p>Jede Säule trägt die Zahl darüber und das Wort darunter, beides im Bild (druckt mit). Zugang und Bestand stehen auf der Grundlinie, Abgänge schweben vom vorigen Stand nach unten, in einem gedämpften Grau mit Kante, nicht in Rot: ein Abgang ist kein Fehler. Die Endsäule ist gestuft nach der Reihe Blau der Vorgangsphasen (dunkel unten = fester Bestand), Wort und Zahl der Teile stehen in der Zeile darunter.</p>
+</header>
+
+<section class="stelle">
+  <h2>Lagebild · Paneel „Bilanz“</h2>
+  <p>Eigene Reihe unter den drei Paneelen, volle Breite. Beide Brücken nebeneinander mit gleicher Säulenbreite; die Betroffenen-Brücke ist dadurch breiter (sechs gegen drei Säulen). Jede Brücke hat ihre eigene Skala, beide dieselbe Bildhöhe. Ablesung per Zeiger oder Tastatur (ein Tab-Stopp je Brücke, Pfeil links/rechts): Wort und Zahl, an der Endsäule die Teile. Ohne Freigabe des Moduls Personal nur die Betroffenen-Brücke.</p>
+  <figure><figcaption>Fükw · Nacht · Zeiger auf „in Versorgung“</figcaption><div class="rollen"><div id="lb-nacht"></div></div></figure>
+  <figure><figcaption>Fükw · Tag</figcaption><div class="rollen"><div id="lb-tag"></div></div></figure>
+</section>
+
+<section class="stelle">
+  <h2>Lagebild · schmal (Handy)</h2>
+  <p>Unter <span class="mono">md</span> stehen die Brücken untereinander, jede über die volle Breite. Bei schmalen Säulen rückt das Zeichen (− bzw. =) in eine eigene Zeile über dem Wort, lange Wörter werden getrennt; alle Wörter bleiben auf gemeinsamen Zeilen unter der Grundlinie.</p>
+  <div class="nebeneinander">
+    <figure><figcaption>Handy · Nacht</figcaption><div id="hd-nacht"></div></figure>
+    <figure><figcaption>Handy · Tag</figcaption><div id="hd-tag"></div></figure>
+  </div>
+</section>
+
+<section class="stelle">
+  <h2>Einsatzbericht · Druck</h2>
+  <p>Weißes Papier, feste Breite, keine Ablesung. Block „Bilanz“, Abschnitt „Personen“: die Betroffenen-Brücke über den Zahlen, darunter der Satz „Nicht in der Bilanz“. Block „Kräfte“: die Kräfte-Brücke mit Stand, Endwort „Personen im Einsatz“, damit sie nicht mit der Einheiten-Stärke (1/7/37//45) verwechselt wird. Die Teile der Endsäule stehen mit Wort und Zahl unter dem Bild; auf einem Schwarzweißdrucker tragen sie allein die Aussage.</p>
+  <figure><figcaption>A4 · Ausschnitt</figcaption><div id="druck"></div></figure>
+  <div class="notiz"><b>Nicht im Entwurf:</b> der Schritt „− sonst abgeschlossen“ (erscheint nur, wenn &gt; 0) und die ungeteilte Kräfte-Endsäule ohne Freigabe der Zeitachse.</div>
+</section>
+
+<script>
+const BETROFFENE = {
+  titel: 'Betroffene', unter: 'angetroffene Personen',
+  schritte: [
+    { wort: 'erfasst', wert: 48, art: 'start' },
+    { wort: 'entlassen', wert: 21, art: 'ab' },
+    { wort: 'übergeben', wert: 9, art: 'ab' },
+    { wort: 'Notunterkunft', eng: ['Notunter-', 'kunft'], wert: 4, art: 'ab' },
+    { wort: 'verstorben', wert: 0, art: 'ab' },
+    { wort: 'in Versorgung', eng: ['in Ver-', 'sorgung'], art: 'ende', teile: [['in UHS', 9], ['unterwegs', 2], ['übrige', 3]] },
+  ],
+  satz: 'Nicht in der Bilanz: 2 vermisst, 1 abgemeldet.',
+};
+const KRAEFTE = (endwort) => ({
+  titel: 'Kräfte', unter: 'Disposition · Teile nach Zeitachse',
+  schritte: [
+    { wort: 'geführt', wert: 86, art: 'start' },
+    { wort: 'entlassen', wert: 24, art: 'ab' },
+    { wort: endwort, art: 'ende', teile: [['vor Ort', 41], ['alarmiert', 6], ['abgelöst', 12], ['ohne Zeitachse', 3]] },
+  ],
+});
+
+const ZEICHEN = { start: '', ab: '−', ende: '=' };
+// Endsäule von unten: dunkelste Stufe zuerst (fester Bestand), im Nachtbetrieb kehrt die Reihe um.
+const ton = (j) => `var(--p${4 - j})`;
+const obenRund = (x, y, b, h, r) => `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + b - r}Q${x + b},${y} ${x + b},${y + r}V${y + h}Z`;
+
+function bruecke(d, { slot, aktiv }) {
+  const S = d.schritte, n = S.length, ende = S[n - 1];
+  ende.wert = ende.teile.reduce((s, t) => s + t[1], 0);
+  const rest = S.reduce((s, x) => x.art === 'start' ? x.wert : x.art === 'ab' ? s - x.wert : s, 0);
+  console.assert(rest === ende.wert, `${d.titel}: Start − Abgänge (${rest}) ≠ Ende (${ende.wert})`);
+
+  const H = 140, KOPF = 20, ZH = 14, eng = slot < 80;
+  const W = slot * n, bw = Math.min(56, Math.round(slot * 0.56));
+  const y = (v) => KOPF + H - (v / S[0].wert) * H;
+  const zeilen = eng ? 3 : 1, hoehe = KOPF + H + 6 + zeilen * ZH;
+
+  let stand = 0;
+  const pos = S.map((x, i) => {
+    const x0 = i * slot + (slot - bw) / 2;
+    if (x.art === 'start') { stand = x.wert; return { x0, oben: x.wert, unten: 0, nach: stand }; }
+    if (x.art === 'ab') { const oben = stand; stand -= x.wert; return { x0, oben, unten: stand, nach: stand }; }
+    return { x0, oben: x.wert, unten: 0, nach: x.wert };
+  });
+
+  const aussage = `${d.titel}: ` + S.map((x) => `${x.wert} ${x.wort}`).join(', ')
+    + ` (${ende.teile.map(([w, v]) => `${v} ${w}`).join(', ')}).`;
+  let s = `<svg width="${W}" height="${hoehe}" viewBox="0 0 ${W} ${hoehe}" role="img" aria-label="${aussage}">`;
+  if (aktiv != null) s += `<rect x="${aktiv * slot + 6}" y="0" width="${slot - 12}" height="${KOPF + H}" fill="var(--flaeche3)" rx="2"/>`;
+  // Verbindung: vom Stand nach Schritt i zur nächsten Säule.
+  for (let i = 0; i < n - 1; i++) {
+    const yy = Math.round(y(pos[i].nach)) + 0.5;
+    s += `<line x1="${pos[i].x0 + bw}" x2="${pos[i + 1].x0}" y1="${yy}" y2="${yy}" stroke="var(--abKante)" stroke-width="1"/>`;
+  }
+  S.forEach((x, i) => {
+    const p = pos[i], mitte = p.x0 + bw / 2;
+    if (x.art === 'start') {
+      s += `<path d="${obenRund(p.x0, y(p.oben), bw, y(0) - y(p.oben), 3)}" fill="var(--start)"/>`;
+    } else if (x.art === 'ab' && x.wert === 0) {
+      s += `<line x1="${p.x0}" x2="${p.x0 + bw}" y1="${Math.round(y(p.oben)) + 0.5}" y2="${Math.round(y(p.oben)) + 0.5}" stroke="var(--abKante)" stroke-width="2"/>`;
+    } else if (x.art === 'ab') {
+      s += `<rect x="${p.x0 + 0.5}" y="${y(p.oben) + 0.5}" width="${bw - 1}" height="${Math.max(1, y(p.unten) - y(p.oben) - 1)}" rx="2" fill="var(--ab)" stroke="var(--abKante)"/>`;
+    } else {
+      // Teile mit 2 px Fuge, aus der Höhe des Teils geschnitten, damit die Spitze auf dem Stand bleibt.
+      let summe = 0;
+      x.teile.forEach(([, v], j) => {
+        const unten = y(summe); summe += v; const oben = y(summe);
+        const letzter = j === x.teile.length - 1;
+        const h = Math.max(2, unten - oben - (j > 0 ? 2 : 0));
+        s += `<path d="${obenRund(p.x0, unten - (j > 0 ? 2 : 0) - h, bw, h, letzter ? 3 : 0)}" fill="${ton(j)}"/>`;
+      });
+    }
+    s += `<text class="zahl" x="${mitte}" y="${y(p.oben) - 6}" text-anchor="middle">${x.wert}</text>`;
+    const z = ZEICHEN[x.art], kl = `wort${x.art === 'ende' ? ' ende' : ''}${eng ? ' eng' : ''}`, yw = KOPF + H + 17;
+    if (!eng) {
+      s += `<text class="${kl}" x="${mitte}" y="${yw}" text-anchor="middle">${z ? `<tspan class="zeichen">${z} </tspan>` : ''}${x.wort}</text>`;
+    } else {
+      // Schmal: Zeichen in eigener Zeile, Wort darunter (lange Wörter getrennt), gemeinsame Zeilen.
+      if (z) s += `<text class="${kl} zeichen" x="${mitte}" y="${yw}" text-anchor="middle">${z}</text>`;
+      (x.eng ?? [x.wort]).forEach((t, k) => {
+        s += `<text class="${kl}" x="${mitte}" y="${yw + (k + 1) * ZH}" text-anchor="middle">${t}</text>`;
+      });
+    }
+  });
+  s += `<line x1="0" x2="${W}" y1="${KOPF + H + 0.5}" y2="${KOPF + H + 0.5}" stroke="var(--linieStark)"/></svg>`;
+
+  const legende = `<div class="leg"><span class="kopf">${ende.wort}:</span>` + ende.teile.map(([w, v], j) =>
+    `<span><svg width="10" height="10"><rect width="10" height="10" rx="2" fill="${ton(j)}"/></svg>${w} <span class="w">${v}</span></span>`).join('') + `</div>`;
+
+  let ablesung = '';
+  if (aktiv != null) {
+    const x = S[aktiv], p = pos[aktiv];
+    const zeilen = (x.teile ?? []).map(([w, v], j) =>
+      `<div><span><i style="background:${ton(j)}"></i>${w}</span><span class="w">${v}</span></div>`).join('');
+    // Über der Säule, rechtsbündig mit ihr: deckt nur leere Fläche, nicht Zahlen und Wörter.
+    ablesung = `<div class="ablesung" style="left:${p.x0 + bw - 200}px;top:${y(p.oben) - 22}px;transform:translateY(-100%)"><div><span>${ZEICHEN[x.art]} ${x.wort}</span><span class="w">${x.wert}</span></div>${zeilen}</div>`;
+  }
+  return `<div class="br">${s}${ablesung}</div>${legende}${d.satz ? `<p class="satz">${d.satz}</p>` : ''}`;
+}
+
+const kopfBruecke = (d) => `<div class="bk"><b>${d.titel}</b><span>${d.unter}</span></div>`;
+
+function lagebild(ziel, modus, { handy = false, aktiv } = {}) {
+  const b = BETROFFENE, k = KRAEFTE('im Einsatz');
+  let bruecken;
+  if (handy) {
+    const innen = 390 - 24 - 24;
+    bruecken = `<div class="bruecken">
+      <div>${kopfBruecke(b)}${bruecke(b, { slot: innen / 6 })}</div>
+      <div>${kopfBruecke(k)}${bruecke(k, { slot: innen / 3 })}</div></div>`;
+  } else {
+    const innen = 1150 - 48 - 24 - 40, slot = Math.floor(innen / 9);
+    bruecken = `<div class="bruecken" style="grid-template-columns:${slot * 6}px ${slot * 3}px">
+      <div>${kopfBruecke(b)}${bruecke(b, { slot, aktiv })}</div>
+      <div>${kopfBruecke(k)}${bruecke(k, { slot })}</div></div>`;
+  }
+  const paneel = `<div class="pan"><div class="pk"><b>Bilanz</b><span>ganzer Einsatz · Stand 1320</span></div>${bruecken}</div>`;
+  const kopf = `<div class="skopf"><span class="krume">Einsätze › ÜBUNG – Starkregen Musterstadt ›</span><h1>Lagebild</h1><span class="meta">Stand 1320</span></div>`;
+  const umfeld = handy ? '' : `
+    <div class="kacheln"><div class="kachel"><small>In Versorgung</small><b>14</b></div><div class="kachel"><small>Kräfte</small><b>62</b></div><div class="kachel stumm"><small>…</small><b>&nbsp;</b></div><div class="kachel stumm"><small>…</small><b>&nbsp;</b></div></div>
+    <div class="drei">${['Gefahrenmatrix', 'Sichtung', 'Jüngste ETB-Einträge'].map((t) => `<div class="pan"><div class="pk"><b>${t}</b></div><div class="stub"></div></div>`).join('')}</div>`;
+  document.getElementById(ziel).innerHTML = `<div class="inhalt ${modus}${handy ? ' handy' : ''}">${kopf}${umfeld}${paneel}</div>`;
+}
+
+function druck(ziel) {
+  const slot = Math.floor(648 / 6);
+  const tab = (zeilen) => `<table>${zeilen.map(([e, w]) => `<tr><td>${e}</td><td>${w}</td></tr>`).join('')}</table>`;
+  document.getElementById(ziel).innerHTML = `<div class="papier tag">
+    <div class="kopfzeile"><span>Einsatzbericht · ÜBUNG – Starkregen Musterstadt</span><span>Seite 3</span></div>
+    <h3>Bilanz</h3>
+    <h4>Personen</h4>
+    ${bruecke(BETROFFENE, { slot })}
+    ${tab([['Personen gesamt', '51'], ['Transportiert', '9']])}
+    <p class="ausgelassen">… Nach Sichtung · Nach Personenstatus · Nach Verbleib (unverändert)</p>
+    <h3>Kräfte</h3>
+    <p class="vermerk" style="font-style:normal;margin:0 0 4px">Personen der Disposition, Stand 10.12.2026 1320</p>
+    ${bruecke(KRAEFTE('Personen im Einsatz'), { slot })}
+    <h4>Stärke zum Druckzeitpunkt</h4>
+    ${tab([['Stärke', '1/7/37//45'], ['Einheiten', '8'], ['Fahrzeuge', '11']])}
+    <p class="ausgelassen">… Insgesamt eingesetzt (unverändert)</p>
+  </div>`;
+}
+
+lagebild('lb-nacht', 'nacht', { aktiv: 5 });
+lagebild('lb-tag', 'tag');
+lagebild('hd-nacht', 'nacht', { handy: true });
+lagebild('hd-tag', 'tag', { handy: true });
+druck('druck');
+</script>
+</body>
+</html>

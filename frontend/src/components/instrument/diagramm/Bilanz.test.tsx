@@ -50,6 +50,13 @@ describe('<Bilanz>', () => {
     expect(document.querySelectorAll('[data-lfh="bilanz-null"]')).toHaveLength(1);
   });
 
+  it('nennt die Teile der Endsäule mit Wort und Zahl auch ohne Ablesung (Druck)', () => {
+    zeige();
+    expect(document.querySelector('[data-lfh="bilanz-teile"]')).toHaveTextContent(
+      'in Versorgung:in UHS 2unterwegs 1',
+    );
+  });
+
   it('Verbindungslinien zwischen den Stufen', () => {
     zeige();
     expect(document.querySelectorAll('[data-lfh="bilanz-verbinder"]')).toHaveLength(3);

@@ -50,6 +50,7 @@ export default function Bilanz<K extends string>({
   kennung = 'bilanz',
 }: BilanzProps<K>) {
   const { token, rollen } = useRollen();
+  const ende = schritte[schritte.length - 1];
   const n = schritte.length;
   const b = bilanzSaeulen(schritte);
   const skala = wertskala([b.hoechster], hoehe - KOPF, { abNull: true, mindestOben: 1 });
@@ -185,6 +186,34 @@ export default function Bilanz<K extends string>({
           </li>
         ))}
       </ul>
+      {/* Die Teile der Endsäule mit Wort und Zahl: die Ablesung druckt nicht. */}
+      {ende?.teile?.length ? (
+        <p
+          data-lfh="bilanz-teile"
+          style={{
+            ...schriftStil('meta'),
+            color: rollen.text2,
+            margin: 0,
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: `0 ${token.paddingXS}px`,
+          }}
+        >
+          <span>{ende.wort}:</span>
+          {ende.teile.map((t) => (
+            <span
+              key={t.schluessel}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: token.marginXXS }}
+            >
+              <span
+                aria-hidden="true"
+                style={{ width: 10, height: 10, borderRadius: 2, background: farbe(t.schluessel) }}
+              />
+              {t.wort} <span style={monoStil('monoFein')}>{t.wert}</span>
+            </span>
+          ))}
+        </p>
+      ) : null}
     </div>
   );
 }

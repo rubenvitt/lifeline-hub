@@ -1,4 +1,5 @@
 import type { GlobalToken } from 'antd';
+import type { BilanzTon } from '../components/instrument/diagramm/bilanzKern';
 import {
   etbTypFarbenDunkel,
   etbTypFarbenHell,
@@ -1099,4 +1100,23 @@ export function vorgangsPhaseFarbe(
  */
 export function anlassVerlaufFarbe(ton: AnlassVerlaufTon, token: GlobalToken): string {
   return (istDunklerModus(token) ? anlassVerlaufFarbenDunkel : anlassVerlaufFarbenHell)[ton];
+}
+
+/**
+ * Säulenfarbe eines Bilanz-Tons (LLH-2361, Entwurf `docs/design/2026-12-10-bilanz-wasserfall/`):
+ * Zugang im Grau „übrige“, Abgänge gedämpft in der Rahmenfarbe (kein Rot: ein Abgang ist kein
+ * Fehler), der Bestand und seine Teile in der geprüften Blau-Reihe der Vorgangsphasen, der erste
+ * Teil am kräftigsten. Nur Farbe; Wort und Zahl stehen an jeder Säule.
+ */
+export function bilanzFarbe(ton: BilanzTon, token: GlobalToken): string {
+  if (ton === 'zugang') return anlassVerlaufFarbe('uebrige', token);
+  if (ton === 'abgang') return token.colorBorder;
+  const stufe: Record<Exclude<BilanzTon, 'zugang' | 'abgang'>, VorgangsPhaseStufe> = {
+    bestand: 4,
+    teil0: 4,
+    teil1: 3,
+    teil2: 2,
+    teil3: 1,
+  };
+  return vorgangsPhaseFarbe(stufe[ton], token).fuellung;
 }

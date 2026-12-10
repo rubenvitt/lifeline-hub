@@ -2,6 +2,8 @@ import { theme, type GlobalToken } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import Markdown from '../../components/Markdown';
 import { monoStil } from '../../components/instrument';
+import { Bilanz } from '../../components/instrument/diagramm';
+import { bilanzFarbe } from '../../theme/statusFarben';
 import type { Abschnitt, Einsatzbericht, Inhalt } from './verdichtung';
 import { BEGINNT_MIT_ZIFFER, Titelfolge, ZeilenListe, type Titel } from '../ZeilenListe';
 import '../druckansichtSchmal.css';
@@ -243,6 +245,22 @@ function InhaltAnzeige({ inhalt, titel }: { inhalt: Inhalt; titel: readonly Tite
       return (
         <Titelblock titel={titel}>
           <p style={{ margin: `0 0 ${token.marginXS}px`, fontStyle: 'italic' }}>{inhalt.text}</p>
+        </Titelblock>
+      );
+    case 'bilanz':
+      return (
+        <Titelblock titel={titel}>
+          <div data-lfh="bericht-bilanz" style={{ marginBottom: token.marginXS }}>
+            <Bilanz
+              titel={inhalt.titel}
+              schritte={inhalt.schritte}
+              farbe={(t) => bilanzFarbe(t, token)}
+              hoehe={96}
+              ersatzBreite={640}
+              kennung="bericht-bilanz-bild"
+            />
+            {inhalt.satz && <p style={{ margin: `${token.marginXXS}px 0 0` }}>{inhalt.satz}</p>}
+          </div>
         </Titelblock>
       );
     case 'markdown':

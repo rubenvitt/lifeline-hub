@@ -32,12 +32,16 @@ import { EINSATZART_LABELS } from '../../einsatz/einsatzart';
 import { typBilanz } from '../../etb/zeitachseModell';
 import { fuehrungsfunktionZeilen } from '../../fuehrung/besetzungAusMitgliedern';
 import { kraftDauern } from '../../kraefte/zeitachse';
+import { kraefteBilanz } from '../../kraefte/kraefteBilanz';
+import type { BilanzTon, Bilanzschritt } from '../../components/instrument/diagramm/bilanzKern';
 import { funktionText } from '../../kraefte/einsatzfunktionKern';
 import { kettenKoepfe } from '../../lageberichte/ketten';
 import { vorlage } from '../../lageberichte/vorlagen';
 import {
   SICHTUNGSBILD_REIHE,
   anlassbild,
+  ausserhalbSatz,
+  betroffenenBilanz,
   istAngetroffen,
   istTransportiert,
   kontakteJeEinheit,
@@ -99,7 +103,9 @@ export type Inhalt =
   | { art: 'zeilen'; titel?: string; zeilen: Zeile[] }
   | { art: 'tabelle'; kopf: string[]; zeilen: string[][] }
   | { art: 'vermerk'; text: string }
-  | { art: 'markdown'; abschnitte: { titel: string; text: string }[] };
+  | { art: 'markdown'; abschnitte: { titel: string; text: string }[] }
+  /** Bilanz-Wasserfall (LLH-2361): Schritte mit Wort und Zahl, `satz` darunter. */
+  | { art: 'bilanz'; titel: string; schritte: Bilanzschritt<BilanzTon>[]; satz?: string | null };
 
 export interface Abschnitt {
   /** Fehlt bei Blöcken mit genau einem Abschnitt (Stammdaten, Zeiten). */
@@ -275,8 +281,8 @@ function helferMinuten(personalPerioden: readonly PersonPerioden[], bisMs: numbe
 function kraefte(
   einheiten: Einheit[] | null,
   einheitenPerioden: EinheitPerioden[] | null,
-  personal: unknown[] | null,
-  entlassen: unknown[] | null,
+  personal: EinsatzPersonal[] | null,
+  entlassen: EinsatzPersonal[] | null,
   personalPerioden: PersonPerioden[] | null,
   fahrzeuge: unknown[] | null,
   bisMs: number,
@@ -332,10 +338,21 @@ function kraefte(
       vermerk(`Zeitachse für ${personenMit.length} von ${gefuehrt} Personen erfasst`),
     );
   }
-  return [
+  const abschnitte: Abschnitt[] = [
     { titel: 'Stärke zum Druckzeitpunkt', inhalt: [zeilen(jetzt)] },
     { titel: 'Insgesamt eingesetzt', inhalt: insgesamtInhalt },
   ];
+  if (personal != null && entlassen != null) {
+    // „Stärke“ oben ist die der Einheiten; die Bilanz zählt Personen und sagt es (LLH-2361).
+    const schritte = kraefteBilanz(personal, entlassen, personalPerioden, bisMs).map((s) =>
+      s.art === 'ende' ? { ...s, wort: 'Personen im Einsatz' } : s,
+    );
+    abschnitte.push({
+      titel: 'Bilanz der Personen',
+      inhalt: [{ art: 'bilanz', titel: 'Kräfte', schritte }],
+    });
+  }
+  return abschnitte;
 }
 
 /** Abschnitte eines Lageberichts in der Reihenfolge seiner Vorlage, leere ausgelassen. */
@@ -435,7 +452,14 @@ function personenBilanz(personen: Person[]): Inhalt[] {
   const status = { erfasst: 0, vermisst: 0, betroffen: 0, verstorben: 0, abgemeldet: 0 };
   for (const p of personen) status[p.status] += 1;
   const patienten = bild.je.sk1 + bild.je.sk2 + bild.je.sk3 + bild.je.sk4;
+  const bilanz = betroffenenBilanz(personen);
   return [
+    {
+      art: 'bilanz',
+      titel: 'Betroffene',
+      schritte: bilanz.schritte,
+      satz: ausserhalbSatz(bilanz.ausserhalb),
+    },
     zeilen([
       { etikett: 'Personen gesamt', wert: zahl(personen.length) },
       { etikett: 'Transportiert', wert: zahl(transport.transportiert) },

@@ -208,7 +208,13 @@ function mockEndpunkte(d: Daten) {
     }),
     http.get('/api/incidents/1/situation-reports', () => json(d.lageberichte, 'lageberichte')),
     http.get('/api/incidents/1/units', () => json(d.einheiten, 'einheiten')),
-    http.get('/api/incidents/1/personnel', () => json(d.personal, 'personal')),
+    // Die Bilanz holt die Entlassenen (`?entlassene=1`) und die Zeitachse eigens (LLH-2361).
+    http.get('/api/incidents/1/personnel', ({ request }) =>
+      new URL(request.url).searchParams.has('entlassene')
+        ? json([], 'personalEntlassene')
+        : json(d.personal, 'personal'),
+    ),
+    http.get('/api/incidents/1/personnel/timeline', () => json([], 'personalPerioden')),
     http.get('/api/incidents/1/vehicles', () => json(d.fahrzeuge, 'fahrzeuge')),
     http.get('/api/incidents/1/material', () => json(d.material, 'material')),
     http.get('/api/incidents/1/sectors', () => json(d.abschnitte, 'abschnitte')),
@@ -2110,6 +2116,12 @@ describe('LageDashboardPage — Modulgrenze des Lagebilds (LFH-669)', () => {
     expect(wert(kraefte)).toBe('2');
     expect(kraefte).toHaveTextContent('1/0/1//2');
     expect(kraefte).not.toHaveTextContent('nicht freigegeben');
+    // Die Bilanz der Kräfte endet auf der Zahl der Kachel (LLH-2361).
+    expect(
+      await screen.findByRole('img', {
+        name: 'Kräfte: geführt 2, entlassen 0, ergibt im Einsatz 2.',
+      }),
+    ).toBeInTheDocument();
     expect(abrufe.fahrzeuge).toBeUndefined();
     expect(abrufe.material).toBeUndefined();
   });

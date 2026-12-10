@@ -29,6 +29,7 @@ import {
 import type { LiveVerbindungsStatus } from '../../live/liveVerbindung';
 import {
   anlassVerlaufFarbe,
+  bilanzFarbe,
   etbTyp,
   sichtung,
   warnstufeBalkenFarbe,
@@ -48,6 +49,7 @@ import {
 } from './verlauf';
 import {
   Ablesungsband,
+  Bilanz,
   Diagramm,
   Grundlinie,
   Legende,
@@ -57,7 +59,10 @@ import {
   saeulenGeometrie,
   schalteReihe,
   wertskala,
+  type BilanzTon,
+  type Bilanzschritt,
 } from '../../components/instrument/diagramm';
+import { useViewport } from '../../components/useViewport';
 import { bannerText, stromQuelle, stromZeit } from './meldungsstrom';
 import BerichtigtMarke from '../../etb/BerichtigtMarke';
 import { modulName } from '../../einsatz/modulRegistry';
@@ -539,6 +544,100 @@ export function VerlaufPaneel({
           aus={aus}
           onSchalte={(t) => setAus(schalteReihe(VERLAUF_TOENE, aus, t))}
         />
+      </div>
+    </DashboardPaneel>
+  );
+}
+
+/** Grund statt einer Brücke, wenn ihre Quelle keine Daten hat. */
+function bilanzGrund(zustand: Quellzustand, modul: string, leer: string): string {
+  if (zustand === 'gesperrt') return gesperrtText(modul);
+  if (zustand === 'laden') return 'lädt …';
+  if (zustand === 'leer') return leer;
+  return 'nicht geladen.';
+}
+
+/**
+ * Paneel „Bilanz“ im Lagebild (LLH-2361, Entwurf `docs/design/2026-12-10-bilanz-wasserfall/`):
+ * woraus die Bestände der Kacheln „In Versorgung“ und „Kräfte“ entstehen, über den ganzen Einsatz.
+ * Eigene Reihe über die volle Breite, die zwei Brücken nebeneinander, am Handy untereinander. Jede
+ * Brücke hängt an ihrer Quelle und nennt sonst den Grund; das Paneel zeigt Daten, sobald eine da
+ * ist.
+ */
+export function BilanzPaneel({
+  betroffene,
+  kraefte,
+  onNeuladen,
+  onPersonen,
+}: {
+  betroffene: { zustand: Quellzustand; schritte: Bilanzschritt<BilanzTon>[]; satz: string | null };
+  kraefte: { zustand: Quellzustand; schritte: Bilanzschritt<BilanzTon>[] | null };
+  onNeuladen: () => void;
+  onPersonen: () => void;
+}) {
+  const { token, rollen } = useRollen();
+  const { abBreite } = useViewport();
+  const farbe = (t: BilanzTon) => bilanzFarbe(t, token);
+  const zustand: Quellzustand =
+    betroffene.zustand === 'daten' || kraefte.schritte
+      ? 'daten'
+      : betroffene.zustand === 'leer' && kraefte.zustand !== 'laden'
+        ? 'leer'
+        : betroffene.zustand;
+  const grund = (text: string) => (
+    <span style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>{text}</span>
+  );
+  return (
+    <DashboardPaneel
+      titel="Bilanz"
+      zustand={zustand}
+      meta={zustand === 'daten' ? 'ganzer Einsatz' : undefined}
+      sprung={{ label: modulName('personen'), onKlick: onPersonen }}
+      leerText="Noch keine Personen und keine Kräfte erfasst."
+      gesperrtText={gesperrtText('personen')}
+      onNeuladen={onNeuladen}
+    >
+      <div
+        data-lfh="lagebild-bilanz"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: abBreite('md') ? '2fr 1fr' : '1fr',
+          gap: token.paddingLG,
+        }}
+      >
+        <div style={{ display: 'grid', gap: token.paddingXXS, alignContent: 'start' }}>
+          <Textstufe stufe="textKlein" ton="schwach">
+            Betroffene
+          </Textstufe>
+          {betroffene.zustand === 'daten' ? (
+            <>
+              <Bilanz
+                titel="Betroffene"
+                schritte={betroffene.schritte}
+                farbe={farbe}
+                kennung="bilanz-betroffene"
+              />
+              {betroffene.satz && grund(betroffene.satz)}
+            </>
+          ) : (
+            grund(bilanzGrund(betroffene.zustand, 'personen', 'Noch keine Personen erfasst.'))
+          )}
+        </div>
+        <div style={{ display: 'grid', gap: token.paddingXXS, alignContent: 'start' }}>
+          <Textstufe stufe="textKlein" ton="schwach">
+            Kräfte (Personen)
+          </Textstufe>
+          {kraefte.schritte ? (
+            <Bilanz
+              titel="Kräfte"
+              schritte={kraefte.schritte}
+              farbe={farbe}
+              kennung="bilanz-kraefte"
+            />
+          ) : (
+            grund(bilanzGrund(kraefte.zustand, 'personal', 'Noch keine Kräfte disponiert.'))
+          )}
+        </div>
       </div>
     </DashboardPaneel>
   );
