@@ -19,7 +19,7 @@ Jede Aufgabe per TDD (erst der rote Test, dann der Code), Vitest mit `TZ=Europe/
 - [x] 5. **Kräfte** (`kraefte/kraefteBilanz.ts`): `kraefteBilanz(aktiv, entlassen, perioden, bisMs)`;
       Test pinnt Ende = `baueKraeftebild().staerke.gesamt`, Teile vor Ort, alarmiert, abgelöst,
       ohne Zeitachse; ohne Perioden ungeteilt.
-- [ ] 6. **Entwurf im Design System**: `docs/design/2026-12-10-bilanz-wasserfall/` (Paneel im
+- [x] 6. **Entwurf im Design System**: `docs/design/2026-12-10-bilanz-wasserfall/` (Paneel im
       Lagebild und Druck, Nacht und Tag), veröffentlicht.
 - [x] 7. **Lagebild**: Quellen „entlassenes Personal“ und „Personal-Perioden“ (Keys wie der
       Kräfteverlauf, Modul Personal), `BilanzPaneel` in eigener Reihe unter den Paneelen; ohne
@@ -27,6 +27,6 @@ Jede Aufgabe per TDD (erst der rote Test, dann der Code), Vitest mit `TZ=Europe/
 - [x] 8. **Einsatzbericht**: Inhaltsart `bilanz` in `verdichtung.ts`, Zeichnung in `Bloecke.tsx`
       (alle Verzweigungen über `Inhalt.art`), Betroffene im Block „Bilanz“, Kräfte im Block
       „Kräfte“ mit Stand `bisMs`. Tests in `verdichtung.test.ts` und am Block.
-- [ ] 9. **Design System**: Karte `Bilanz` in `PREVIEWS`, `pnpm design-system`.
+- [x] 9. **Design System**: Karte `Bilanz` in `PREVIEWS`, `pnpm design-system`.
 - [ ] 10. **Doku**: Kapitel Lagebild und Einsatzbericht, Bilder per Bildlauf.
 - [ ] 11. **Gates** (`check-all.sh --geaendert --ohne-e2e`), Bilder der Änderung, PR gegen `alpha`.

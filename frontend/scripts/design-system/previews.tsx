@@ -142,6 +142,7 @@ import {
   Ablesungsband,
   Ablesungslinie,
   Bezugslinie,
+  Bilanz,
   Diagramm,
   Grundlinie,
   JetztLinie,
@@ -159,8 +160,12 @@ import {
   wertskala,
   zeileAn,
 } from '../../src/components/instrument/diagramm';
-import type { WasserfallZeile } from '../../src/components/instrument/diagramm';
-import { anlassVerlaufFarbe, vorgangsPhaseFarbe } from '../../src/theme/statusFarben';
+import type {
+  BilanzTon,
+  Bilanzschritt,
+  WasserfallZeile,
+} from '../../src/components/instrument/diagramm';
+import { anlassVerlaufFarbe, bilanzFarbe, vorgangsPhaseFarbe } from '../../src/theme/statusFarben';
 import type { AdapterGeheimnisAnzeige } from '../../src/api/types';
 
 /** Die Vorschauen zeigen die Stufe des Fükw, des primären Kontexts. */
@@ -865,6 +870,38 @@ function WasserfallBeispiel() {
         aussage="Verlauf: 4 Nachforderungen, davon 2 offen"
       />
     </MemoryRouter>
+  );
+}
+
+/** Bilanz-Wasserfall (LLH-2361): Betroffene der Übungslage, Endsäule nach Verbleib geteilt. */
+const DS_BILANZ: Bilanzschritt<BilanzTon>[] = [
+  { art: 'start', schluessel: 'zugang', wort: 'erfasst', wert: 48 },
+  { art: 'ab', schluessel: 'abgang', wort: 'entlassen', wert: 21 },
+  { art: 'ab', schluessel: 'abgang', wort: 'übergeben', wert: 9 },
+  { art: 'ab', schluessel: 'abgang', wort: 'Notunterkunft', wert: 4 },
+  { art: 'ab', schluessel: 'abgang', wort: 'verstorben', wert: 0 },
+  {
+    art: 'ende',
+    schluessel: 'bestand',
+    wort: 'in Versorgung',
+    wert: 14,
+    teile: [
+      { schluessel: 'teil0', wort: 'in UHS', wert: 9 },
+      { schluessel: 'teil1', wort: 'unterwegs', wert: 2 },
+      { schluessel: 'teil2', wort: 'übrige', wert: 3 },
+    ],
+  },
+];
+
+function BilanzBeispiel() {
+  const { token } = useRollen();
+  return (
+    <Bilanz
+      kennung="ds-bilanz"
+      titel="Betroffene"
+      schritte={DS_BILANZ}
+      farbe={(t) => bilanzFarbe(t, token)}
+    />
   );
 }
 
@@ -2684,6 +2721,15 @@ export const PREVIEWS: readonly PreviewSpec[] = [
         });
       }
     },
+  },
+  {
+    name: 'Bilanz',
+    title: 'Bilanz-Wasserfall (woraus ein Bestand entsteht)',
+    group: 'Daten',
+    height: 240,
+    source: 'components/instrument/diagramm/Bilanz.tsx',
+    ruleHead: 'Diagramm-Baukasten',
+    content: () => <BilanzBeispiel />,
   },
   {
     name: 'Wasserfall',

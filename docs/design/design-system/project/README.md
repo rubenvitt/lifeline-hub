@@ -127,6 +127,7 @@ die Karten deckungsgleich.
 - **Dashboard-Baukasten (Abschnitte, Gliederung, Strom)** (`components/DashboardListen/`, Gruppe Flächen)
 - **Tabelle: KatalogTabelle mit Suche, Spalten, Filtern und Zeilenmenü** (`components/Tabelle/`, Gruppe Daten)
 - **Diagramm-Baukasten (Säulen, Stufe, Spannenbalken, Ablesung)** (`components/Diagramm/`, Gruppe Daten)
+- **Bilanz-Wasserfall (woraus ein Bestand entsteht)** (`components/Bilanz/`, Gruppe Daten)
 - **Vorgangs-Wasserfall (wo ein Vorgang hängt)** (`components/Wasserfall/`, Gruppe Daten)
 - **Zeitdarstellung (taktisch und Datum mit Uhrzeit)** (`components/Zeitdarstellung/`, Gruppe Daten)
 - **Zeiteingabe (Wert mit Schnellwahl, leer, unlesbar)** (`components/Zeiteingabe/`, Gruppe Formular)
