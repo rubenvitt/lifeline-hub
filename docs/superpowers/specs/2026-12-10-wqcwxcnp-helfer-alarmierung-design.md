@@ -120,7 +120,7 @@ aus LLH-1636 („Alarmierung in den Einsatz nur Divera/aPager“) nicht mehr.
   Alarm.
 - **Zustellstand je Empfänger:** `uebergeben_at` (Relais hat angenommen bzw. Ereignis auf offene
   Verbindung geschrieben), `gesehen_at` (App hat den Alarm geöffnet oder abgerufen), Antwort.
-  Echte Zustellung auf dem iPhone ohne Öffnen siehe offene Punkte.
+  Dazu `zugestellt_at` aus dem Gerät selbst (siehe Zustellnachweis).
 - **Abruf:** `GET /api/helper-devices/me/alarms` liefert offene Alarme des Geräts. Die App ruft
   das beim Öffnen und nach einem Push ab, so wie Aufträge heute.
 
@@ -200,16 +200,18 @@ Sitzung ausgelöst, nie durch einen Einwurf, einen Webhook oder einen Lauf.
 - Namen von Tabellen, Typen und Routen im Rahmen von `AGENTS.md` (Wire englisch, ADR-0097).
 - Genaue Gestalt der Rückmeldeübersicht im Einsatz, nach `frontend/AGENTS.md`.
 
-## Offene Punkte (für Ruben)
+## Zustellnachweis auf dem iPhone (Ruben, 10.12.2026: ja)
 
-1. **Zustellnachweis auf dem iPhone.** Ohne Öffnen der App weiß der Server nur, dass Apple den
-   Push angenommen hat. Ein echter Nachweis braucht einen Rückruf aus dem Mitteilungsdienst
-   der Helfer-App an die Heimat. Dafür muss der Geräteschlüssel in einer gemeinsamen Keychain
-   liegen, und die Extension geht ins Netz. Vorschlag: **ja**, nur dieser eine Aufruf
-   (`…/me/alarms/{id}/delivered`). Sonst zeigt der Hub unter iOS bis zum Öffnen nur
-   „an Apple übergeben“. Heute liegen Sitzung und Schlüssel mit `…ThisDeviceOnly` ohne geteilte
-   Zugriffsgruppe, und der Mitteilungsdienst geht nicht ins Netz (`ios/Helfer/AGENTS.md`).
-   Mit „ja“ kommen ein eigenes iOS-Arbeitspaket und eine vierte Änderung in der ADR dazu.
+Ohne Öffnen der App wüsste der Server nur, dass Apple den Push angenommen hat. Deshalb meldet der
+Mitteilungsdienst der Helfer-App nach dem Entschlüsseln eines Alarms einmal
+`POST /api/helper-devices/me/alarms/{id}/delivered` an die Heimat und setzt damit `zugestellt_at`.
+Das ist sein einziger Netzaufruf. Er geht nur an die Heimat, nur für Alarme und nicht für
+Aufträge, und blockiert die Mitteilung nicht (ein Fehlschlag zeigt den Alarm trotzdem). Der
+Geräteschlüssel kommt dafür in eine Keychain-Zugriffsgruppe, die App und Mitteilungsdienst
+teilen, weiter `…ThisDeviceOnly`. Unter Android setzt der Dienst `zugestellt_at` über denselben
+Aufruf, sobald er das Ereignis erhalten hat. Das ist die vierte Änderung in der ADR:
+
+4. Der Mitteilungsdienst der iOS-Helfer-App darf genau diesen einen Aufruf an die Heimat machen.
 
 Noch zu prüfen beim Bauen: ob Android 15 den Start eines `remoteMessaging`-Dienstes nach
 `BOOT_COMPLETED` erlaubt. Falls nicht, startet der Dienst erst beim nächsten Öffnen, und die App
