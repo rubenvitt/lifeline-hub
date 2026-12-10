@@ -430,6 +430,7 @@ final class HelferModellTests: XCTestCase {
             .alarmierungHinweis: .zuhause,
             .alarm: .zuhause,
             .alarmBeantwortet: .zuhause,
+            .alarmUeberBlatt: .dabei(einsatzId: 1),
         ]
         for zustand in HelferKern.Testzustand.allCases {
             let modell = HelferModell.start(argumente: ["-HelferTestzustand", zustand.rawValue])

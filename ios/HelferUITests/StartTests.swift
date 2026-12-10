@@ -126,6 +126,16 @@ final class StartTests: XCTestCase {
         XCTAssertTrue(app.buttons["Komme in 30 min"].exists)
     }
 
+    /// Ein Alarm kommt, während „Ich bin dabei“ offen ist: die Seite liegt über dem Blatt.
+    @MainActor
+    func testAlarmUeberEinemBlatt() {
+        let app = launch("alarm-ueber-blatt")
+        XCTAssertTrue(app.buttons["komme"].waitForExistence(timeout: 15))
+        bild("helfer-alarm-ueber-blatt")
+        app.buttons["alarm-schliessen"].tap()
+        XCTAssertFalse(app.buttons["komme"].waitForExistence(timeout: 2))
+    }
+
     /// Beantwortet („Komme in 10 min“) und angemeldet.
     @MainActor
     func testAlarmBeantwortet() {

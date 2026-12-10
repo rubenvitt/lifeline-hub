@@ -65,6 +65,9 @@ public enum Testzustand: String, CaseIterable, Sendable {
     case alarmierungHinweis = "alarmierung-hinweis"
     case alarm
     case alarmBeantwortet = "alarm-beantwortet"
+    /// Nur iOS: ein Alarm kommt, während das Blatt „Ich bin dabei“ offen ist (die Seite liegt
+    /// darüber).
+    case alarmUeberBlatt = "alarm-ueber-blatt"
 
     public static let argument = "-HelferTestzustand"
 

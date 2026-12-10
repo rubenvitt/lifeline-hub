@@ -208,3 +208,45 @@ struct OffenerAlarmBand: View {
         .accessibilityIdentifier("offener-alarm")
     }
 }
+
+extension View {
+    /// Die Alarmseite in einem eigenen Fenster: ein `fullScreenCover` erschiene nicht, solange
+    /// ein Blatt offen ist („Ich bin dabei“, Scanner, Sichtung), und ein Alarm soll darüber liegen.
+    func alarmfenster(_ modell: HelferModell) -> some View {
+        onChange(of: modell.geoeffneterAlarm != nil, initial: true) { _, offen in
+            Alarmfenster.shared.setze(offen: offen, modell: modell)
+        }
+    }
+}
+
+/// Fenster der Alarmseite über den Fenstern der App, unter dem Umschalter-Schutz (`.alert + 1`).
+/// Es wird Key-Fenster, solange es offen ist (Knöpfe, „Komme in …“).
+@MainActor
+private final class Alarmfenster {
+    static let shared = Alarmfenster()
+    private var fenster: UIWindow?
+
+    func setze(offen: Bool, modell: HelferModell) {
+        guard offen else {
+            fenster?.isHidden = true
+            fenster = nil
+            szene?.windows.first { $0.windowLevel == .normal }?.makeKey()
+            return
+        }
+        guard fenster == nil, let szene else { return }
+        let fenster = UIWindow(windowScene: szene)
+        fenster.windowLevel = .alert
+        fenster.rootViewController = UIHostingController(
+            rootView: AlarmSeite(modell: modell)
+                .tint(Farbe.bedien)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                .preferredColorScheme(HelferApp.testAussehen))
+        fenster.makeKeyAndVisible()
+        self.fenster = fenster
+    }
+
+    /// Die Helfer-App hat genau eine Szene (`UIApplicationSupportsMultipleScenes: false`).
+    private var szene: UIWindowScene? {
+        UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first
+    }
+}

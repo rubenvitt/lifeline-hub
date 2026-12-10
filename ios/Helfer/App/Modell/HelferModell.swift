@@ -1820,7 +1820,7 @@ final class HelferModell {
             freischaltung = .beantragt
             beantragtAm = Beispiel.beantragtAm
         case .zuhause, .zuhauseLeer, .dabei, .dabeiGeteilt, .alarmierung, .alarmierungHinweis, .alarm,
-            .alarmBeantwortet:
+            .alarmBeantwortet, .alarmUeberBlatt:
             anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             freischaltung = .freigeschaltet
             katalog = Beispiel.katalog
@@ -1830,7 +1830,7 @@ final class HelferModell {
                 nutzung = .geteilt
                 profil = nil
             }
-            if testzustand == .dabei || testzustand == .dabeiGeteilt,
+            if testzustand == .dabei || testzustand == .dabeiGeteilt || testzustand == .alarmUeberBlatt,
                 let erster = einsaetze.first
             {
                 anmeldung.verarbeite(.dabeiGewaehlt(einsatzId: erster.id))
@@ -1843,6 +1843,13 @@ final class HelferModell {
             case .alarmierungHinweis:
                 alarmierungAn = true
                 alarmKritischFehlt = true
+            case .alarmUeberBlatt:
+                // Die Mitteilung kommt, wenn das Blatt schon steht.
+                offeneAlarme = [Beispiel.alarm]
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    self.oeffneAlarm(Beispiel.alarm.id)
+                }
             case .alarm, .alarmBeantwortet:
                 alarmierungAn = true
                 let alarm = testzustand == .alarm ? Beispiel.alarm : Beispiel.alarm.mit(Alarme.sendung(.kommeIn(10))!)
