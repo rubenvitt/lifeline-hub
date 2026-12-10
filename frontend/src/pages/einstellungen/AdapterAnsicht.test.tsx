@@ -550,6 +550,29 @@ describe('AdapterAnsicht', () => {
       expect(ergebnis).not.toHaveTextContent('Einträge');
     });
 
+    it('zeigt die letzte Übergabe aus dem Ausgang (LLH-2160)', async () => {
+      bereit({
+        letzte_uebergabe: {
+          at: '2026-12-10 10:00:00',
+          channel: 'email',
+          state: 'fehlgeschlagen',
+          error: 'abgelehnt',
+        },
+      });
+      rendere();
+      const zustand = await waitFor(() => paneel('Zustand'));
+      expect(zustand).toHaveTextContent('Letzte Übergabe');
+      expect(zustand).toHaveTextContent('fehlgeschlagen: Vom Mailserver abgelehnt');
+    });
+
+    it('nennt eine Anbindung ohne Versand „noch keine“', async () => {
+      bereit();
+      rendere();
+      const zustand = await waitFor(() => paneel('Zustand'));
+      expect(zustand).toHaveTextContent('Letzte Übergabe');
+      expect(zustand).toHaveTextContent('noch keine');
+    });
+
     it('lässt das Intervall aus dem Patch einer Versand-Art', () => {
       const vorher = { name: 'Ausgang', intervall_s: 3600 };
       const nachher = { name: 'Mail' } as unknown as typeof vorher;
@@ -563,6 +586,7 @@ describe('AdapterAnsicht', () => {
     const zustand = await waitFor(() => paneel('Zustand'));
     expect(zustand).toHaveTextContent('Zuletzt erfolgreich');
     expect(paneel('Letzte Versuche')).toBeInTheDocument();
+    expect(zustand).not.toHaveTextContent('Letzte Übergabe');
   });
 });
 

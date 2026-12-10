@@ -59,6 +59,7 @@ import {
   entferneAdapter,
   hostWechsel,
   isVersandArt,
+  letzteUebergabeAnzeige,
   speicherHinweisText,
   uebernimmAdapter,
   type HostWechsel,
@@ -483,6 +484,7 @@ export default function AdapterAnsicht() {
                 'noch nie'
               )}
             </Datenfeld>
+            {versand && <LetzteUebergabe adapter={adapter} zeit={zeit} />}
             <Datenfeld label="Letzter Fehler">
               {adapter.letzter_fehler ? (
                 <Stapel abstand="xxs">
@@ -740,6 +742,31 @@ function Verlauf({
         ))
       )}
     </Paneel>
+  );
+}
+
+/** Der letzte Zustellversuch aus dem Ausgang, nur an einer Versand-Anbindung (LLH-2160). */
+function LetzteUebergabe({
+  adapter,
+  zeit,
+}: {
+  adapter: AdapterAnzeige;
+  zeit: (w: string) => string;
+}) {
+  const { rollen } = useRollen();
+  const u = adapter.letzte_uebergabe;
+  const anzeige = letzteUebergabeAnzeige(u);
+  return (
+    <Datenfeld label="Letzte Übergabe">
+      {u && anzeige ? (
+        <Stapel abstand="xxs" ausrichten="start">
+          <Status groesse="klein" ton={anzeige.ton} wort={anzeige.wort} />
+          <span style={{ ...monoStil('monoKlein'), color: rollen.gedaempft }}>{zeit(u.at)}</span>
+        </Stapel>
+      ) : (
+        'noch keine'
+      )}
+    </Datenfeld>
   );
 }
 

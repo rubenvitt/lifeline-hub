@@ -9,6 +9,7 @@ import {
   hostWechsel,
   isVersandArt,
   isZustandSichtbar,
+  letzteUebergabeAnzeige,
 } from './adapterAnzeige';
 
 /** Anzeige-Hilfen der Adapter (LLH-2018). */
@@ -185,5 +186,34 @@ describe('Versand-Art', () => {
     expect(
       adapterVersuchText({ erfolg: false, fehler_art: 'zeitueberschreitung', probe: false }, true),
     ).toBe('Keine Antwort in 20 s');
+  });
+});
+
+/** LLH-2160: letzte Übergabe aus dem Ausgang an einer Versand-Anbindung. */
+describe('letzteUebergabeAnzeige', () => {
+  const at = '2026-12-10 10:00:00';
+  it('nennt Übergabe und Zustellung normal', () => {
+    expect(letzteUebergabeAnzeige({ at, channel: 'email', state: 'uebergeben' })).toEqual({
+      wort: 'übergeben',
+      ton: 'normal',
+    });
+    expect(letzteUebergabeAnzeige({ at, channel: 'fax', state: 'zugestellt' })).toEqual({
+      wort: 'zugestellt',
+      ton: 'normal',
+    });
+  });
+  it('nennt Wiederholung und Fehlschlag mit dem Wortlaut der Versandliste', () => {
+    expect(
+      letzteUebergabeAnzeige({ at, channel: 'email', state: 'wartet', error: 'voruebergehend' }),
+    ).toEqual({
+      wort: 'wird wiederholt: Mailserver vorübergehend nicht erreichbar',
+      ton: 'achtung',
+    });
+    expect(
+      letzteUebergabeAnzeige({ at, channel: 'email', state: 'fehlgeschlagen', error: 'abgelehnt' }),
+    ).toEqual({ wort: 'fehlgeschlagen: Vom Mailserver abgelehnt', ton: 'achtung' });
+  });
+  it('ohne Übergabe nichts', () => {
+    expect(letzteUebergabeAnzeige(undefined)).toBeNull();
   });
 });

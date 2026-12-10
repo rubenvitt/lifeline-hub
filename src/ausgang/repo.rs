@@ -367,10 +367,11 @@ pub async fn mark_begonnen(
     let t = zeit(jetzt);
     write_retry!(pool, |conn| {
         let n = sqlx::query(
-            "UPDATE ausgang SET versuch_begonnen_at = ?, versuche = versuche + 1, \
-                 erster_versuch_at = COALESCE(erster_versuch_at, ?) \
+            "UPDATE ausgang SET versuch_begonnen_at = ?, letzter_versuch_at = ?, \
+                 versuche = versuche + 1, erster_versuch_at = COALESCE(erster_versuch_at, ?) \
              WHERE id = ? AND zustand = 'wartet' AND versuch_begonnen_at IS NULL",
         )
+        .bind(&t)
         .bind(&t)
         .bind(&t)
         .bind(id)
@@ -379,6 +380,42 @@ pub async fn mark_begonnen(
         .rows_affected();
         Ok(n == 1)
     })
+}
+
+/// Der jüngste abgeschlossene Zustellversuch eines Kanals in einer Org (LLH-2160), für die
+/// Ansicht der Versand-Anbindung. Nur Zeit, Zustand und Fehlercode: nie Adresse, Stelle,
+/// Betreff oder Inhalt.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct LetzteUebergabe {
+    #[sqlx(rename = "letzter_versuch_at")]
+    pub at: String,
+    pub zustand: super::VersandZustand,
+    #[sqlx(rename = "fehler_art")]
+    pub fehler: Option<AusgangFehler>,
+}
+
+/// Lädt [`LetzteUebergabe`]: die Zeile mit dem jüngsten `letzter_versuch_at`, die einen Versuch
+/// hatte (`versuche > 0`, nach „Erneut senden“ erst wieder nach dem nächsten) und gerade nicht
+/// zugestellt wird. Ein Abschluss an einer Vorprüfung (Spiegel, überholte Fassung, Anbindung fehlt
+/// oder angehalten) ging nicht über die Anbindung und zählt nicht, auch nach einem früheren
+/// Versuch. `None`, wenn noch nichts über den Kanal ging.
+pub async fn load_letzte_uebergabe(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    kanal: KanalArt,
+) -> Result<Option<LetzteUebergabe>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT letzter_versuch_at, zustand, fehler_art FROM ausgang \
+         WHERE org_id = ? AND kanal = ? AND letzter_versuch_at IS NOT NULL AND versuche > 0 \
+           AND versuch_begonnen_at IS NULL \
+           AND (fehler_art IS NULL OR fehler_art NOT IN \
+                ('spiegel', 'ueberholt', 'anbindung_fehlt', 'anbindung_angehalten')) \
+         ORDER BY letzter_versuch_at DESC LIMIT 1",
+    )
+    .bind(org_id)
+    .bind(kanal.as_str())
+    .fetch_optional(&mut *conn)
+    .await?)
 }
 
 /// Schreibt das Ergebnis eines Versuchs und leert den Merker `versuch_begonnen_at`, aber nur an

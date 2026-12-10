@@ -4153,6 +4153,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("naechster_versuch_at", G_ZEIT),
             retain("erster_versuch_at", G_ZEIT),
             retain("versuch_begonnen_at", G_ZEIT),
+            retain("letzter_versuch_at", G_ZEIT),
             retain("fehler_art", G_ENUM),
             retain("fehler_status", G_ZAEHLER),
             retain("erstellt_von_id", G_FK),

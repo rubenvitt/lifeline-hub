@@ -8,9 +8,11 @@ import type {
   AdapterArtAnzeige,
   AdapterFeld,
   AdapterListe,
+  AdapterUebergabe,
   AdapterZustand,
   GeheimnisspeicherZustand,
 } from '../../api/types';
+import { ausgangFehlerText } from '../../api/ausgang';
 import { anbindungenPath } from './anbindungAnzeige';
 
 // Gemeinsames der Adapter-Seiten (LLH-2018): Paneel „Adapter“ auf den Anbindungen und Ansicht.
@@ -198,4 +200,26 @@ export function einstellungsRegeln(feld: AdapterFeld, httpImLan = false): FormRu
     ...(feld.max > 0 ? [{ max: feld.max, message: `Höchstens ${feld.max} Zeichen` }] : []),
     ...(feld.typ === 'url' ? [url] : []),
   ];
+}
+
+/**
+ * Wort und Ton der letzten Übergabe einer Versand-Anbindung (LLH-2160); der Fehler im Wortlaut
+ * der Versandliste. `null` ohne Übergabe: die Ansicht schreibt „noch keine“.
+ */
+export function letzteUebergabeAnzeige(
+  u: AdapterUebergabe | null | undefined,
+): { wort: string; ton: Ton } | null {
+  if (!u) return null;
+  const fehler = ausgangFehlerText(u.error, u.channel);
+  const mitFehler = (wort: string) => (fehler ? `${wort}: ${fehler}` : wort);
+  switch (u.state) {
+    case 'uebergeben':
+      return { wort: 'übergeben', ton: 'normal' };
+    case 'zugestellt':
+      return { wort: 'zugestellt', ton: 'normal' };
+    case 'wartet':
+      return { wort: mitFehler('wird wiederholt'), ton: 'achtung' };
+    case 'fehlgeschlagen':
+      return { wort: mitFehler('fehlgeschlagen'), ton: 'achtung' };
+  }
 }

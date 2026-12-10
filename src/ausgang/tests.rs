@@ -487,3 +487,120 @@ async fn threema_schluessel_sind_je_org_getrennt() {
         None
     );
 }
+
+#[tokio::test]
+async fn letzte_uebergabe_nimmt_den_juengsten_abgeschlossenen_versuch() {
+    let w = welt().await;
+    let letzte = |org_id, kanal| {
+        let pool = w.pool.clone();
+        async move {
+            let mut conn = pool.acquire().await.unwrap();
+            repo::load_letzte_uebergabe(&mut conn, org_id, kanal)
+                .await
+                .unwrap()
+        }
+    };
+    // Ein Versand ohne Versuch zählt nicht.
+    let a = w.anlegen("a").await;
+    assert!(letzte(w.org_id, KanalArt::Email).await.is_none());
+
+    let abschliessen = |id: String, at: chrono::DateTime<Utc>, ergebnis: Ergebnis| {
+        let pool = w.pool.clone();
+        async move {
+            assert!(repo::mark_begonnen(&pool, &id, at).await.unwrap());
+            let mut conn = pool.acquire().await.unwrap();
+            let marke = crate::zeit::formatiere_utc(at);
+            assert!(
+                repo::save_ergebnis_tx(&mut conn, &id, Some(&marke), ergebnis)
+                    .await
+                    .unwrap()
+            );
+        }
+    };
+    abschliessen(
+        a.id.clone(),
+        t0(),
+        Ergebnis::Uebergeben {
+            at: t0(),
+            anbieter_ref: None,
+            ohne_pdf: false,
+        },
+    )
+    .await;
+    let b = w.anlegen("b").await;
+    let t1 = t0() + Duration::minutes(1);
+    abschliessen(
+        b.id.clone(),
+        t1,
+        Ergebnis::Fehlgeschlagen {
+            fehler: AusgangFehler::Abgelehnt,
+            status: Some(550),
+            anlagen_offen: None,
+        },
+    )
+    .await;
+    // Ein Versuch, der gerade läuft, hat noch kein Ergebnis.
+    let c = w.anlegen("c").await;
+    assert!(
+        repo::mark_begonnen(&w.pool, &c.id, t0() + Duration::minutes(2))
+            .await
+            .unwrap()
+    );
+
+    let u = letzte(w.org_id, KanalArt::Email).await.unwrap();
+    assert_eq!(u.at, crate::zeit::formatiere_utc(t1));
+    assert_eq!(u.zustand, VersandZustand::Fehlgeschlagen);
+    assert_eq!(u.fehler, Some(AusgangFehler::Abgelehnt));
+    assert!(letzte(w.org_id, KanalArt::Fax).await.is_none());
+    let andere = zweite_org(&w.pool).await;
+    assert!(letzte(andere, KanalArt::Email).await.is_none());
+
+    // „Erneut senden“ setzt die Versuche zurück: B zählt erst nach dem nächsten Versuch wieder.
+    let mut conn = w.pool.acquire().await.unwrap();
+    repo::retry_tx(&mut conn, w.einsatz_id, &b.id, t0() + Duration::minutes(3))
+        .await
+        .unwrap();
+    drop(conn);
+    let u = letzte(w.org_id, KanalArt::Email).await.unwrap();
+    assert_eq!(u.zustand, VersandZustand::Uebergeben);
+    assert_eq!(u.at, crate::zeit::formatiere_utc(t0()));
+
+    // Ein Versand, der nach einem Versuch an einer Vorprüfung endet (hier: überholt), ging
+    // zuletzt nicht über die Anbindung und verdrängt die Übergabe nicht.
+    let d = w.anlegen("d").await;
+    let t4 = t0() + Duration::minutes(4);
+    assert!(repo::mark_begonnen(&w.pool, &d.id, t4).await.unwrap());
+    let mut conn = w.pool.acquire().await.unwrap();
+    let marke = crate::zeit::formatiere_utc(t4);
+    let wiederholen = Ergebnis::Wiederholen {
+        naechster: t4 + Duration::seconds(30),
+        fehler: AusgangFehler::Voruebergehend,
+        status: None,
+    };
+    assert!(
+        repo::save_ergebnis_tx(&mut conn, &d.id, Some(&marke), wiederholen)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        repo::load_letzte_uebergabe(&mut conn, w.org_id, KanalArt::Email)
+            .await
+            .unwrap()
+            .unwrap()
+            .zustand,
+        VersandZustand::Wartet
+    );
+    let ueberholt = Ergebnis::Fehlgeschlagen {
+        fehler: AusgangFehler::Ueberholt,
+        status: None,
+        anlagen_offen: None,
+    };
+    assert!(repo::save_ergebnis_tx(&mut conn, &d.id, None, ueberholt)
+        .await
+        .unwrap());
+    drop(conn);
+    assert_eq!(
+        letzte(w.org_id, KanalArt::Email).await.unwrap().zustand,
+        VersandZustand::Uebergeben
+    );
+}

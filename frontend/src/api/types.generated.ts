@@ -526,6 +526,7 @@ export interface components {
              * @description Einträge des letzten erfolgreichen Abrufs.
              */
             letzte_anzahl?: number | null;
+            letzte_uebergabe?: components["schemas"]["AdapterUebergabe"] | null;
             letzter_erfolg_at?: string | null;
             letzter_fehler?: components["schemas"]["AdapterLetzterFehler"] | null;
             naechster_abruf_at?: string | null;
@@ -593,6 +594,17 @@ export interface components {
             fehler_art?: components["schemas"]["AdapterFehler"] | null;
             /** Format: int64 */
             status?: number | null;
+        };
+        /**
+         * @description Der letzte Zustellversuch aus dem Ausgang über eine Versand-Anbindung (LLH-2160). Wire englisch,
+         *     Rust-Feld = Wire-Feld; nie Empfänger, Stelle, Betreff oder Inhalt.
+         */
+        AdapterUebergabe: {
+            /** @description Wann der Versuch begann. */
+            at: string;
+            channel: components["schemas"]["KanalArt"];
+            error?: components["schemas"]["AusgangFehler"] | null;
+            state: components["schemas"]["VersandZustand"];
         };
         /** @description Ein Versuch im Verlauf. Kein Rumpf der Antwort. */
         AdapterVersuchAnzeige: {
