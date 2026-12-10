@@ -121,3 +121,26 @@ describe('empfaengerSortiert', () => {
     expect(liste.map((r) => r.name)).toEqual(['sofort', 'in5', 'in30', 'offen', 'stumm', 'nein']);
   });
 });
+
+describe('erreicht (LLH-2567, Review)', () => {
+  it('ein beim Auslösen nicht erreichbares Gerät, das den Alarm später sah, zählt als ohne Antwort', () => {
+    const r = {
+      device_id: 1,
+      name: 'A',
+      reachable: false,
+      handed_over_at: null,
+      delivered_at: null,
+      seen_at: '2026-12-10 10:05:00',
+      response: null,
+      minutes: null,
+      responded_at: null,
+      joined: false,
+    };
+    expect(alarmZaehlung([r])).toEqual({
+      kommen: 0,
+      kommenNicht: 0,
+      ohneAntwort: 1,
+      nichtErreichbar: 0,
+    });
+  });
+});

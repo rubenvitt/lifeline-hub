@@ -51,10 +51,15 @@ export interface AlarmZaehlung {
   nichtErreichbar: number;
 }
 
+/** Hat das Gerät den Alarm (oder hätte es ihn bekommen können)? Sonst „nicht erreichbar“. */
+export function erreicht(r: AlarmEmpfaengerAnzeige): boolean {
+  return r.reachable || !!(r.handed_over_at || r.delivered_at || r.seen_at);
+}
+
 function gruppe(r: AlarmEmpfaengerAnzeige): keyof AlarmZaehlung {
   if (r.response === 'coming' || r.response === 'coming_in') return 'kommen';
   if (r.response === 'not_coming') return 'kommenNicht';
-  return r.reachable ? 'ohneAntwort' : 'nichtErreichbar';
+  return erreicht(r) ? 'ohneAntwort' : 'nichtErreichbar';
 }
 
 export function alarmZaehlung(liste: readonly AlarmEmpfaengerAnzeige[]): AlarmZaehlung {

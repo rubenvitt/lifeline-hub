@@ -23,6 +23,7 @@ import {
   alarmZaehlung,
   ankunft,
   antwortText,
+  erreicht,
   empfaengerSortiert,
   hatWiderspruch,
   zustellText,
@@ -200,7 +201,7 @@ function AlarmBlock({
                     }
                     description={
                       <MetaZeile aria-label="Stand">
-                        {(r.response || r.reachable) && (
+                        {(r.response || erreicht(r)) && (
                           <MetaZeile.Teil>{antwortText(r)}</MetaZeile.Teil>
                         )}
                         {an && (
