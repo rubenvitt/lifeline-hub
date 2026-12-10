@@ -80,11 +80,11 @@
 - Modify: `android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Serververbindung.kt` (`geraeteLive()`, `alarme()`, `antworten()`, `zugestellt()`, `probealarm()`; Bearer nur mit Präfix `GERAET_PFAD`), `…/dienste/Heimatablage.kt` (Schalter `alarmierung` als Boolean, unverschlüsselt, Vorgabe false), `…/dienste/Systemdienste.kt` (Schnittstelle erweitern)
 - Test: `android/helfer/src/test/kotlin/dev/rubeen/lifeline/helfer/` (Probedienste, `HelferModellTest`)
 
-- [ ] **Step 1:** Tests: Anfragen haben Methode/Pfad/Bearer; `zugestellt(0)` wird nie gesendet; Schalter liest/schreibt und überlebt einen neuen `Heimatablage`-Leser.
-- [ ] **Step 2:** FAIL (SDK vorher mit `scripts/android/sdk-installieren.sh` einrichten; `android/gradlew -p android :helfer:testDebugUnitTest`).
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Tests: Anfragen haben Methode/Pfad/Bearer; `zugestellt(0)` wird nie gesendet; Schalter liest/schreibt und überlebt einen neuen `Heimatablage`-Leser.
+- [x] **Step 2:** FAIL (SDK vorher mit `scripts/android/sdk-installieren.sh` einrichten; `android/gradlew -p android :helfer:testDebugUnitTest`).
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 4: Dienst hält den Gerätestrom, Alarm-Mitteilung, Erinnerung
 

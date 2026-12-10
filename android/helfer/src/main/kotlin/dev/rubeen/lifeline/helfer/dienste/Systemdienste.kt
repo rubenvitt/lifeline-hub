@@ -95,6 +95,9 @@ interface Dienste {
     /** Ablage, Fundort und PDF der Sichtung am Handy (LLH-2446); `null` im Test. */
     val sichtung: Sichtungsdienste?
         get() = null
+
+    /** Schalter „Alarmierung empfangen“ (ADR-0176, [Heimatablage.alarmierung]), Vorgabe aus. */
+    var alarmierung: Boolean
 }
 
 /** Die Dienste des Systems; hält nur den Context der Anwendung. */
@@ -128,6 +131,12 @@ class Systemdienste(context: Context) : Dienste {
         }
 
     override fun leseHeimat(): Heimat? = heimatablage.lesen()
+
+    override var alarmierung: Boolean
+        get() = heimatablage.alarmierung
+        set(an) {
+            heimatablage.alarmierung = an
+        }
 
     override fun speichereHeimat(heimat: Heimat) = heimatablage.speichern(heimat)
 

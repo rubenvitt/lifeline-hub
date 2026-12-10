@@ -9,6 +9,7 @@ import dev.rubeen.lifeline.helfer.dienste.Sichtungsdienste
 import dev.rubeen.lifeline.helfer.dienste.Sitzung
 import dev.rubeen.lifeline.helfer.dienste.Verbindung
 import dev.rubeen.lifeline.helferkern.Antrag
+import dev.rubeen.lifeline.helferkern.Antwortsendung
 import dev.rubeen.lifeline.helferkern.Beitreten
 import dev.rubeen.lifeline.helferkern.Einloesung
 import dev.rubeen.lifeline.helferkern.Fundort
@@ -90,6 +91,8 @@ class Probedienste(
         return true
     }
 
+    override var alarmierung: Boolean = false
+
     override val isOrtungErlaubt: Boolean = true
     override val isMitteilungErlaubt: Boolean = true
 
@@ -163,6 +166,15 @@ class Probedienste(
         override fun sichtungSenden(einsatzId: Long, body: String) = antwort("sichtungSenden", einsatzId to body)
 
         override fun sichtungSendenKopplung(body: String) = antwort("sichtungSendenKopplung", body)
+
+        override fun alarme() = antwort("alarme")
+
+        /** Im [protokoll] als Paar aus Alarm und Body. */
+        override fun antworten(alarmId: Long, sendung: Antwortsendung) = antwort("antworten", alarmId to sendung)
+
+        override fun zugestellt(alarmId: Long) = antwort("zugestellt", alarmId)
+
+        override fun probealarm() = antwort("probealarm")
     }
 }
 
