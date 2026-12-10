@@ -18,6 +18,8 @@ struct Heimatablage {
         var schluessel: String?
         /// Org-QR der Ersteinrichtung, der auf das Profil wartet; `nil` ohne.
         var antrag: OrgEinladung?
+        /// Schalter „Alarmierung empfangen“ (ADR-0176, Vorgabe aus); kein Geheimnis.
+        var alarmierung = false
     }
 
     let defaults: UserDefaults
@@ -40,6 +42,7 @@ struct Heimatablage {
         static let beantragtAm = "beantragtAm"
         static let antragServer = "antragServer"
         static let antragCode = "antragCode"
+        static let alarmierung = "alarmierung"
     }
 
     func lesen() -> Stand {
@@ -51,7 +54,8 @@ struct Heimatablage {
                 .flatMap(Freischaltung.init(rawValue:)) ?? .keine,
             beantragtAm: defaults.object(forKey: Schluessel.beantragtAm) as? Date,
             schluessel: schluesselbund.lesen()?.schluessel,
-            antrag: leseAntrag())
+            antrag: leseAntrag(),
+            alarmierung: defaults.bool(forKey: Schluessel.alarmierung))
     }
 
     private func leseAntrag() -> OrgEinladung? {
@@ -72,6 +76,10 @@ struct Heimatablage {
             defaults.removeObject(forKey: Schluessel.antragServer)
             defaults.removeObject(forKey: Schluessel.antragCode)
         }
+    }
+
+    func speichereAlarmierung(_ an: Bool) {
+        defaults.set(an, forKey: Schluessel.alarmierung)
     }
 
     func speichereNutzung(_ nutzung: Nutzung) {

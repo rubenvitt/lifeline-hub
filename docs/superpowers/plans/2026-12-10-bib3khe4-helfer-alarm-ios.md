@@ -123,11 +123,11 @@
 - Serververbindung: `meldeGeraetPushAn(_ body: Pushanmeldung)`, `meldeGeraetPushAb()`, `alarme() -> [HelferAlarm]`, `antworte(alarm: Int64, _ s: Antwortsendung) -> Int` (Status), `probealarm() -> Int`; `Beitreten` bekommt `alarmId: Int64?`.
 - Regeln: an → Mitteilungsrecht mit `.criticalAlert`, dann `PUT me/push`; neu bei neuem Token und geänderter Critical-Einstellung; aus, Heimatwechsel (an die alte Heimat, vor dem Speichern der neuen), 401, Wechsel auf geteiltes Gerät oder Profil gelöscht → `DELETE me/push`, Kennung/Schlüssel weg, Schalter aus. Karte nur bei freigeschaltetem Handy mit Profil.
 
-- [ ] **Step 1:** Modelltests mit Probe-Serververbindung: Schalter an → `PUT` mit `critical_alerts`; aus → `DELETE`; Heimatwechsel → `DELETE` an alte Heimat zuerst; 401 → Schalter aus; geteiltes Gerät → aus; Probealarm 202/429 → Text.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Modelltests mit Probe-Serververbindung: Schalter an → `PUT` mit `critical_alerts`; aus → `DELETE`; Heimatwechsel → `DELETE` an alte Heimat zuerst; 401 → Schalter aus; geteiltes Gerät → aus; Probealarm 202/429 → Text.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 6: Alarme laden, Alarmseite, Antwort und Anmelden
 

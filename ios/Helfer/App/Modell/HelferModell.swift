@@ -96,6 +96,24 @@ final class HelferModell {
 
     /// Geräteschlüssel der Heimat; nie loggen, nie anzeigen.
     @ObservationIgnored private var geraeteschluessel: String?
+
+    // Alarmierung (ADR-0176, LLH-2569).
+    /// Schalter „Alarmierung empfangen“ (Vorgabe aus).
+    private(set) var alarmierungAn = false
+    private(set) var alarmMitteilungenAus = false
+    private(set) var alarmPushFehlt = false
+    private(set) var alarmKritischFehlt = false
+    private(set) var probealarmMeldung: String?
+    /// Ob die Push-Anmeldung des Geräts in diesem Lauf schon am Server ist, und mit welcher
+    /// Critical-Einstellung.
+    @ObservationIgnored private var geraetePushGemeldet = false
+    @ObservationIgnored private var geraeteKritischGemeldet = false
+    /// Das Abmelden nach dem Ausschalten (für die Tests).
+    @ObservationIgnored private(set) var alarmAbmeldung: Task<Void, Never>?
+    /// Nur in Tests: Netz der Heimat-Verbindung der Alarmierung (`Umgebung.test` hat sonst keins).
+    @ObservationIgnored var netz: Serververbindung.Transport?
+    /// Mitteilungsrecht, Token, Push-Schlüssel und Ortungsrecht; Tests setzen Closures ein.
+    @ObservationIgnored var system = Alarmsystem()
     /// Org-QR der Ersteinrichtung, solange das Profil noch fehlt: beantragt wird mit dessen Namen
     /// beim Speichern. Liegt dazu in der `Heimatablage`, damit Zurück oder das Ende des Prozesses ihn
     /// nicht verlieren; nach dem Einlösen gelöscht.
@@ -210,6 +228,8 @@ final class HelferModell {
             return profil?.name
         }
         sichtung.zugang = { [weak self] in self?.hubzugang ?? .init() }
+        let ortung = self.ortung
+        system.ortungErlaubt = { ortung?.isErlaubt ?? false }
     }
 
     /// Wohin die Sichtung senden kann (LLH-2447): die Heimat nur mit Freischaltung, die Kopplung
@@ -244,6 +264,7 @@ final class HelferModell {
         freischaltung = mitSchluessel ? stand.freischaltung : .keine
         beantragtAm = mitSchluessel ? stand.beantragtAm : nil
         geraeteschluessel = stand.schluessel
+        alarmierungAn = stand.alarmierung && mitSchluessel
         ausstehenderAntrag = stand.heimat == nil ? nil : stand.antrag
         anmeldung = .start(
             eingerichtet: stand.heimat != nil, gekoppelt: gekoppelt,
@@ -275,7 +296,11 @@ final class HelferModell {
         // iOS hat das Token gewechselt: neu anmelden.
         Geraetetoken.beiNeuemToken = { [weak self] _ in
             self?.pushGemeldet = false
-            Task { await self?.meldePushAn() }
+            self?.geraetePushGemeldet = false
+            Task {
+                await self?.meldePushAn()
+                await self?.meldeGeraetPushAn()
+            }
         }
         Meldungsweg.verbinde(self)
         let aktivitaet = aktivitaet
@@ -322,6 +347,9 @@ final class HelferModell {
         // die Kraft sich orten lassen will.
         if let ortung { ortungVerweigert = phase.gekoppelt && anmeldung.ortungGewuenscht && ortung.isVerweigert }
         Task { await pruefeMitteilungen() }
+        // Alarmierung: einmal je Lauf anmelden, neu bei geänderter Critical-Einstellung; die
+        // Hinweise folgen den Einstellungen.
+        Task { await meldeGeraetPushAn() }
         if startNachRuhe {
             startNachRuhe = false
             starteOrtung()
@@ -373,6 +401,8 @@ final class HelferModell {
         nutzung = neu
         heimatablage?.speichereNutzung(neu)
         if neu == .geteilt {
+            // Geteilte Geräte bekommen keine Alarme.
+            schalteAlarmierungAus(abmelden: true)
             profil = nil
             profilablage?.loeschen()
         }
@@ -492,6 +522,8 @@ final class HelferModell {
     private func setzeHeimat(
         _ server: URL, schluessel: String?, freischaltung neu: Freischaltung, beantragtAm datum: Date?
     ) {
+        // Abmelden noch bei der alten Heimat, mit dem alten Schlüssel.
+        if server != heimat || schluessel != geraeteschluessel { schalteAlarmierungAus(abmelden: true) }
         heimat = server
         geraeteschluessel = schluessel
         freischaltung = neu
@@ -509,6 +541,8 @@ final class HelferModell {
         if neu != .freigeschaltet {
             einsaetze = []
             einsaetzeStand = nil
+            // Mit der Freischaltung endet die Push-Anmeldung am Server; der Schlüssel gilt nicht mehr.
+            schalteAlarmierungAus(abmelden: false)
         }
         guard neu != freischaltung else { return }
         freischaltung = neu
@@ -656,6 +690,102 @@ final class HelferModell {
                 ? nil
                 : Anzeige.meldungHeimat(liste, fehlertext: rueckmeldung.fehlertext)
                     ?? Self.text(fuer: rueckmeldung)
+        }
+    }
+
+    // MARK: Alarmierung (ADR-0176)
+
+    /// Karte „Alarmierung“: nur auf dem eigenen, freigeschalteten Handy mit Profil.
+    var zeigtAlarmierung: Bool {
+        nutzung == .eigen && profil != nil && freischaltung == .freigeschaltet && heimat != nil
+    }
+
+    /// Der wichtigste Hinweis der Karte bei eingeschaltetem Schalter (Kern).
+    var alarmierungHinweis: String? {
+        guard alarmierungAn else { return nil }
+        return Alarme.hinweis(
+            mitteilungenAus: alarmMitteilungenAus, pushFehlt: alarmPushFehlt,
+            kritischFehlt: alarmKritischFehlt)
+    }
+
+    /// Verbindung zur Heimat mit dem Geräteschlüssel; im Test nur mit `netz`.
+    private func heimatverbindung() -> Serververbindung? {
+        guard let heimat, let schluessel = geraeteschluessel, umgebung == .echt || netz != nil else {
+            return nil
+        }
+        return Serververbindung(server: heimat, cookie: nil, schluessel: schluessel, senden: netz)
+    }
+
+    /// Schalter „Alarmierung empfangen“: an fragt nach Mitteilungen (mit Critical Alerts) und
+    /// meldet das Gerät an (`PUT me/push`), aus meldet ab.
+    func setzeAlarmierung(_ an: Bool) async {
+        if an {
+            guard zeigtAlarmierung, !alarmierungAn else { return }
+            alarmierungAn = true
+            heimatablage?.speichereAlarmierung(true)
+            geraetePushGemeldet = false
+            await meldeGeraetPushAn()
+        } else {
+            schalteAlarmierungAus(abmelden: true)
+            await alarmAbmeldung?.value
+        }
+    }
+
+    /// Push-Anmeldung des Geräts: einmal je Lauf, neu nach neuem Token und bei geänderter
+    /// Critical-Einstellung; setzt dabei die Hinweise. 401 entzieht die Freischaltung.
+    func meldeGeraetPushAn() async {
+        guard alarmierungAn, let verbindung = heimatverbindung() else { return }
+        let erlaubt = await system.mitteilungenErlaubt()
+        let kritisch = await system.kritisch()
+        alarmMitteilungenAus = !erlaubt
+        alarmKritischFehlt = !kritisch
+        guard erlaubt, !geraetePushGemeldet || kritisch != geraeteKritischGemeldet else { return }
+        guard let token = try? await system.token(), let anmeldung = system.anmeldung(token, kritisch)
+        else {
+            alarmPushFehlt = true
+            return
+        }
+        let rueckmeldung = await verbindung.meldeGeraetPushAn(anmeldung)
+        guard alarmierungAn, verbindung.server == heimat else { return }
+        if rueckmeldung.istErfolg {
+            geraetePushGemeldet = true
+            geraeteKritischGemeldet = kritisch
+            alarmPushFehlt = false
+        } else if rueckmeldung.status == 401 {
+            setzeFreischaltung(.entzogen)
+        } else {
+            alarmPushFehlt = true
+        }
+    }
+
+    /// Schalter aus: Kennung und Schlüssel des Gerätepush fallen; mit `abmelden` geht
+    /// `DELETE me/push` an die Heimat, wie sie gerade ist (vor einem Heimatwechsel die alte).
+    private func schalteAlarmierungAus(abmelden: Bool) {
+        guard alarmierungAn else { return }
+        let verbindung = abmelden ? heimatverbindung() : nil
+        alarmierungAn = false
+        heimatablage?.speichereAlarmierung(false)
+        geraetePushGemeldet = false
+        alarmMitteilungenAus = false
+        alarmPushFehlt = false
+        alarmKritischFehlt = false
+        probealarmMeldung = nil
+        system.vergessen()
+        if let verbindung {
+            alarmAbmeldung = Task { _ = await verbindung.meldeGeraetPushAb() }
+        }
+    }
+
+    /// „Probealarm an mich“ (`POST me/test-alarm`).
+    func probealarm() async {
+        guard alarmierungAn, let verbindung = heimatverbindung() else { return }
+        probealarmMeldung = nil
+        let rueckmeldung = await verbindung.probealarm()
+        switch rueckmeldung.status {
+        case 202: probealarmMeldung = AlarmAnzeige.probealarmUnterwegs
+        case 429: probealarmMeldung = AlarmAnzeige.probealarmWarten
+        case 401: setzeFreischaltung(.entzogen)
+        default: probealarmMeldung = Self.text(fuer: rueckmeldung)
         }
     }
 

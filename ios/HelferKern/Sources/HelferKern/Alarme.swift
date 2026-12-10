@@ -131,6 +131,15 @@ public enum Alarme {
         }
     }
 
+    /// Hinweis der Karte „Alarmierung“ unter iOS bei eingeschaltetem Schalter, der wichtigste
+    /// zuerst: Mitteilungen aus, Push-Anmeldung gescheitert, Critical Alerts nicht erlaubt.
+    public static func hinweis(mitteilungenAus: Bool, pushFehlt: Bool, kritischFehlt: Bool) -> String? {
+        if mitteilungenAus { return AlarmAnzeige.hinweisMitteilungenAus }
+        if pushFehlt { return AlarmAnzeige.hinweisPushFehlt }
+        if kritischFehlt { return AlarmAnzeige.hinweisKritischFehlt }
+        return nil
+    }
+
     /// Pfad der Zustellmeldung relativ zur Heimat.
     public static func zustellpfad(alarmId: Int64) -> String {
         "api/helper-devices/me/alarms/\(alarmId)/delivered"
