@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Einheit, EinsatzPersonal } from '../api/types';
-import type { PersonPerioden } from '../api/kraefteZeitachse';
+import type { PersonPerioden } from '../api/types';
 import { bilanzFehler } from '../components/instrument/diagramm/bilanzKern';
 import { baueKraeftebild } from './kraeftebild';
 import { kraefteBilanz } from './kraefteBilanz';
@@ -86,7 +86,8 @@ describe('kraefteBilanz', () => {
   });
 
   it('teilt die Endsäule nach der letzten Periode zum Stand', () => {
-    const ende = kraefteBilanz(aktiv, entlassen, perioden, BIS).at(-1)!;
+    const s = kraefteBilanz(aktiv, entlassen, perioden, BIS);
+    const ende = s[s.length - 1];
     expect(ende.teile?.map((t) => [t.wort, t.wert])).toEqual([
       ['vor Ort', 2],
       ['alarmiert', 1],
@@ -96,7 +97,8 @@ describe('kraefteBilanz', () => {
   });
 
   it('ohne Perioden (Zeitachse nicht frei) bleibt die Endsäule ungeteilt', () => {
-    expect(kraefteBilanz(aktiv, entlassen, null, BIS).at(-1)!.teile).toBeUndefined();
+    const s = kraefteBilanz(aktiv, entlassen, null, BIS);
+    expect(s[s.length - 1].teile).toBeUndefined();
   });
 
   it('entlassene Einträge in der aktiven Liste zählen nicht doppelt', () => {

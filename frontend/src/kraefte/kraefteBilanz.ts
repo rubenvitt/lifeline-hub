@@ -7,7 +7,7 @@
  * als Abgang taugte sie nicht (eine abgelöste Person bleibt disponiert). Rein.
  */
 import type { EinsatzPersonal } from '../api/types';
-import type { PersonPerioden } from '../api/kraefteZeitachse';
+import type { PersonPerioden } from '../api/types';
 import type { BilanzTon, Bilanzschritt } from '../components/instrument/diagramm/bilanzKern';
 import { filterAktive } from './kraeftebaumKern';
 import { wireMs } from './verlauf/verlaufKern';
