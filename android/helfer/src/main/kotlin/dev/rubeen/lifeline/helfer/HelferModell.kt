@@ -1858,6 +1858,23 @@ class HelferModell(
                 sichtung.zeige(testzustand)
                 return
             }
+            // Alarmierung (ADR-0176): Karte mit Schalter an, mit Hinweis; Alarmseite offen und beantwortet.
+            Testzustand.ALARMIERUNG, Testzustand.ALARMIERUNG_HINWEIS -> {
+                einsaetze = Beispiel.einsaetze.take(1)
+                alarmierungAn = true
+                alarmVerbunden = true
+                akkuOptimiert = testzustand == Testzustand.ALARMIERUNG_HINWEIS
+                return
+            }
+            Testzustand.ALARM, Testzustand.ALARM_BEANTWORTET -> {
+                val a = if (testzustand == Testzustand.ALARM) Beispiel.alarm else Beispiel.alarm.copy(response = Alarme.COMING_IN, minutes = 10)
+                alarmierungAn = true
+                alarmVerbunden = true
+                offeneAlarme = listOf(a)
+                geoeffneteAlarmId = a.id
+                geoeffneterAlarm = a
+                return
+            }
             Testzustand.DABEI, Testzustand.DABEI_GETEILT -> {
                 if (testzustand == Testzustand.DABEI_GETEILT) {
                     nutzung = Nutzung.GETEILT
@@ -2024,6 +2041,17 @@ object Beispiel {
     const val AUFGEHOBEN = 9L
 
     /** Jetzt in der Form des Servers (UTC, `yyyy-MM-dd HH:mm:ss`). */
+    /** Ein offener Alarm (ADR-0176) vor vier Minuten. */
+    val alarm: HelferAlarm
+        get() = HelferAlarm(
+            id = 3,
+            incidentId = 7,
+            keyword = "ÜBUNG – Starkregen Musterstadt",
+            location = "Musterstadt, Bauhof Am Markt 4",
+            text = "Sandsäcke füllen, Treffpunkt Tor 2",
+            triggeredAt = jetzt(4),
+        )
+
     fun jetzt(minus: Long = 0): String =
         java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .format(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(minus))

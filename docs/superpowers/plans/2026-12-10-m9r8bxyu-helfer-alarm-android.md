@@ -133,8 +133,8 @@
 **Files:**
 - Modify: `HelferModell` (`when (testzustand)` für die vier Werte), Vollbild-Bild nach `PagerBilderTest`, `android/helfer/AGENTS.md` (Stellen, die ADR-0176 widersprechen: Selbstneustart, Dienst nur mit Kopplung; neuer Abschnitt „Alarme (ADR-0176)“), KDoc von `OrtungsDienst` und Manifest-Kommentare
 
-- [ ] **Step 1:** Testzustände mit Beispieldaten; `BilderTest` erzeugt die Bilder.
-- [ ] **Step 2:** `LC_ALL=C.UTF-8 android/gradlew -p android/helferkern test` und `android/gradlew -p android :helfer:testDebugUnitTest :helfer:assembleDebug` → grün.
-- [ ] **Step 3:** ADR-Prüfblöcke grün.
-- [ ] **Step 4:** Commit `docs(helfer-android): Regeln und Bilder der Alarmierung (LLH-2568)`.
-- [ ] **Step 5:** Bilderpfade und Ergebnis der Läufe im Abschlussbericht nennen.
+- [x] **Step 1:** Testzustände mit Beispieldaten; `BilderTest` erzeugt die Bilder.
+- [x] **Step 2:** `LC_ALL=C.UTF-8 android/gradlew -p android/helferkern test` und `android/gradlew -p android :helfer:testDebugUnitTest :helfer:assembleDebug` → grün.
+- [x] **Step 3:** ADR-Prüfblöcke grün.
+- [x] **Step 4:** Commit `docs(helfer-android): Regeln und Bilder der Alarmierung (LLH-2568)`.
+- [x] **Step 5:** Bilderpfade und Ergebnis der Läufe im Abschlussbericht nennen.
