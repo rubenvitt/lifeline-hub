@@ -91,6 +91,13 @@ wire_enum! {
         /// ([`LiveHub::melde_helfer_auftrag`], `routes::live`); Nutzlast nur `task_id`. Die Seite
         /// im Browser empfängt es nie, nur die Android-Helfer-App.
         HelferAuftrag => "helfer_auftrag",
+        /// Ein Alarm an das eigene Helfergerät (ADR-0176): nur im Strom des Geräts
+        /// (`GET /api/helper-devices/me/live`), am Ring vorbei über einen eigenen Broadcast
+        /// ([`LiveHub::melde_helfer_alarm`]); Nutzlast nur `alarm_id`. Die Seite empfängt es nie.
+        HelferAlarm => "helfer_alarm",
+        /// Ein Alarm an das eigene Helfergerät ist beendet ([`LiveHub::melde_helfer_alarm_ende`]),
+        /// sonst wie `helfer_alarm`.
+        HelferAlarmEnde => "helfer_alarm_ende",
         Lagged => "lagged",
     }
 }
@@ -271,6 +278,8 @@ impl LiveEvent {
             LiveEvent::Sprechgruppe => &[],
             // Helfer-Auftrag (ADR-0111): Gate ist die Kopplung selbst; läuft nie durch den Ring.
             LiveEvent::HelferAuftrag => &[],
+            // Helfer-Alarm (ADR-0176): Gate ist das Gerät selbst; läuft nie durch den Ring.
+            LiveEvent::HelferAlarm | LiveEvent::HelferAlarmEnde => &[],
             // Kontroll-Event ohne Fachbezug: muss JEDEN Abonnenten erreichen, sonst
             // hängt der Resync nach Ring-Overflow/Neustart.
             LiveEvent::Lagged => &[],
@@ -287,8 +296,15 @@ impl LiveEvent {
     /// Ob dieses Event nur an benannte Empfänger gehen darf (LLH-1207). Ohne Empfängerliste
     /// erreicht es dann niemanden: fail-closed, damit ein Emitter ohne Liste nicht an jeden geht.
     pub const fn braucht_empfaenger(self) -> bool {
-        // `HelferAuftrag` läuft nie durch den Ring; käme es doch hinein, erreichte es niemanden.
-        matches!(self, LiveEvent::Benachrichtigung | LiveEvent::HelferAuftrag)
+        // `HelferAuftrag` und die Helfer-Alarme laufen nie durch den Ring; käme eines doch hinein,
+        // erreichte es niemanden.
+        matches!(
+            self,
+            LiveEvent::Benachrichtigung
+                | LiveEvent::HelferAuftrag
+                | LiveEvent::HelferAlarm
+                | LiveEvent::HelferAlarmEnde
+        )
     }
 
     /// Ob dieses Event nur an Verbindungen der Einsatzleitung gehen darf (Helfer-App). Ohne das
@@ -537,6 +553,9 @@ pub struct LiveHub {
     /// Aufträge an Helfer-Apps (ADR-0111): `(Kopplungen, Auftrag)`. Nur der Live-Strom einer
     /// genannten Helfer-Kopplung reicht es weiter (SSE `helfer_auftrag`); kein [`LiveEvent`].
     helfer_auftrag: broadcast::Sender<(Vec<i64>, i64)>,
+    /// Alarme an Helfergeräte (ADR-0176): `(Ereignis, Geräte, Alarm)`, Ereignis `HelferAlarm` oder
+    /// `HelferAlarmEnde`. Nur der Live-Strom eines genannten Geräts reicht es weiter.
+    helfer_alarm: broadcast::Sender<(LiveEvent, Vec<i64>, i64)>,
     /// Beendete Sitzungen, als öffentliche Kennung (LFH-1092, design.md D6): Beenden über die
     /// Sitzungsliste, Logout, Passwortwechsel, Deaktivieren, Zweitfaktor-Reset. Ein Live-Strom
     /// endet, sobald seine Sitzung hier erscheint.
@@ -643,6 +662,7 @@ impl LiveHub {
             epoch,
             kopplung_ende: broadcast::channel(256).0,
             helfer_auftrag: broadcast::channel(256).0,
+            helfer_alarm: broadcast::channel(256).0,
             sitzung_ende: broadcast::channel(256).0,
             rechte_geaendert: broadcast::channel(256).0,
             stroeme: strom::StromZulassung::neu(grenzen),
@@ -740,6 +760,29 @@ impl LiveHub {
     /// Abonniert die Aufträge an Helfer-Apps.
     pub fn abonniere_helfer_auftrag(&self) -> broadcast::Receiver<(Vec<i64>, i64)> {
         self.helfer_auftrag.subscribe()
+    }
+
+    /// Meldet den Helfergeräten `geraet_ids` einen neuen Alarm (ADR-0176).
+    pub fn melde_helfer_alarm(&self, geraet_ids: Vec<i64>, alarm_id: i64) {
+        self.melde_an_helfergeraete(LiveEvent::HelferAlarm, geraet_ids, alarm_id);
+    }
+
+    /// Meldet den Helfergeräten `geraet_ids` das Ende eines Alarms.
+    pub fn melde_helfer_alarm_ende(&self, geraet_ids: Vec<i64>, alarm_id: i64) {
+        self.melde_an_helfergeraete(LiveEvent::HelferAlarmEnde, geraet_ids, alarm_id);
+    }
+
+    fn melde_an_helfergeraete(&self, ereignis: LiveEvent, geraet_ids: Vec<i64>, alarm_id: i64) {
+        if geraet_ids.is_empty() {
+            return;
+        }
+        // Ohne Abonnenten ist `send` ein Fehler ohne Folgen: dann ist kein Strom offen.
+        let _ = self.helfer_alarm.send((ereignis, geraet_ids, alarm_id));
+    }
+
+    /// Abonniert die Alarme an Helfergeräte.
+    pub fn abonniere_helfer_alarm(&self) -> broadcast::Receiver<(LiveEvent, Vec<i64>, i64)> {
+        self.helfer_alarm.subscribe()
     }
 
     /// Abonniert die beendeten Gerätekopplungen.
@@ -1549,6 +1592,8 @@ mod tests {
                 "benachrichtigung",
                 "einsatz",
                 "helfer",
+                "helfer_alarm",
+                "helfer_alarm_ende",
                 "helfer_auftrag",
                 "lagged",
                 "mitglieder",
@@ -1575,7 +1620,12 @@ mod tests {
         // fail-closed.
         assert_eq!(
             mit_empfaengern,
-            vec!["benachrichtigung", "helfer_auftrag"],
+            vec![
+                "benachrichtigung",
+                "helfer_auftrag",
+                "helfer_alarm",
+                "helfer_alarm_ende"
+            ],
             "ein ungegatetes Fach-Event braucht eine Empfängerliste"
         );
     }
@@ -1726,6 +1776,9 @@ mod tests {
             (LiveEvent::Helfer, &[]),
             // Nur im Strom der eigenen Helfer-Kopplung (ADR-0111, Begründung an der Variante).
             (LiveEvent::HelferAuftrag, &[]),
+            // Nur im Strom des eigenen Helfergeräts (ADR-0176, Begründung an der Variante).
+            (LiveEvent::HelferAlarm, &[]),
+            (LiveEvent::HelferAlarmEnde, &[]),
             // Liste der Sprechgruppen gehört keinem Modul (LLH-2413, Begründung an der Variante).
             (LiveEvent::Sprechgruppe, &[]),
             (LiveEvent::Lagged, &[]),

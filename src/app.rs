@@ -328,6 +328,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 .layer(DefaultBodyLimit::max(HELFER_SICHTUNG_BODY_MAX)),
         )
         .route(
+            "/api/helper-devices/me/push",
+            put(routes::helfer_alarm::push_anmelden).delete(routes::helfer_alarm::push_abmelden),
+        )
+        .route(
+            "/api/helper-devices/me/live",
+            get(routes::helfer_alarm::geraet_live),
+        )
+        .route(
             "/api/incidents/{id}/helper-alarms/reachability",
             get(routes::helfer_alarm::erreichbarkeit),
         )

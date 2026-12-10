@@ -4,7 +4,10 @@
 //! die keine nicht beendete Kopplung am Einsatz und keinen offenen Alarm dieses Einsatzes haben.
 //! Der Alarmtext steht in keinem Log.
 
+use crate::app::AppState;
 use crate::error::AppError;
+use crate::helfer::pager::{kuerzen, PagerKlartext, TEXT_MAX_ZEICHEN};
+use crate::live::LiveHub;
 use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use sqlx::{SqliteConnection, SqlitePool};
@@ -12,6 +15,15 @@ use utoipa::ToSchema;
 
 /// So jung muss die Live-Verbindung eines Geräts sein, damit es als erreichbar gilt.
 const LIVE_FRIST_SEKUNDEN: i64 = 180;
+
+/// Takt, in dem die Live-Route eines Geräts `live_verbunden_at` fortschreibt und prüft, ob das
+/// Gerät noch freigeschaltet ist; deutlich unter [`LIVE_FRIST_SEKUNDEN`].
+pub const LIVE_TAKT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// [`LIVE_FRIST_SEKUNDEN`] als Modifikator für SQLite `datetime('now', …)`.
+fn live_frist() -> String {
+    format!("-{LIVE_FRIST_SEKUNDEN} seconds")
+}
 
 wire_enum! {
     /// Antwort eines Geräts auf einen Alarm.
@@ -28,11 +40,11 @@ wire_enum! {
 }
 
 /// Geräte der Organisation in den Gruppen aus dem JSON-Array `?1`, die ein Alarm an `?3` erreichen
-/// darf; `?2` ist die Org. Spalten: `id`, `erreichbar`.
+/// darf; `?2` ist die Org, `?4` die Frist [`live_frist`]. Spalten: `id`, `erreichbar`.
 const EMPFAENGER_SQL: &str = "\
     SELECT DISTINCT g.id AS id, \
            (EXISTS (SELECT 1 FROM helfer_geraet_push p WHERE p.geraet_id = g.id) \
-            OR g.live_verbunden_at > datetime('now', '-180 seconds')) AS erreichbar \
+            OR g.live_verbunden_at > datetime('now', ?4)) AS erreichbar \
     FROM helfer_geraet g \
     JOIN helfer_geraet_gruppe gg ON gg.geraet_id = g.id \
     WHERE gg.gruppe_id IN (SELECT value FROM json_each(?1)) \
@@ -79,6 +91,7 @@ pub async fn erreichbarkeit(
         .bind(serde_json::to_string(&alle).unwrap_or_default())
         .bind(org_id)
         .bind(einsatz_id)
+        .bind(live_frist())
         .fetch_all(pool)
         .await?)
 }
@@ -112,6 +125,7 @@ pub async fn empfaenger(
             .bind(json)
             .bind(org_id)
             .bind(einsatz_id)
+            .bind(live_frist())
             .fetch_all(&mut *conn)
             .await?;
     Ok(zeilen)
@@ -337,4 +351,175 @@ pub async fn beende_alle_im_einsatz(
     .bind(einsatz_id)
     .fetch_all(&mut *conn)
     .await?)
+}
+
+/// Vermerkt, dass der Alarm dem Gerät übergeben ist (Relais hat angenommen bzw. Ereignis auf eine
+/// offene Live-Verbindung geschrieben); der erste Zeitpunkt bleibt.
+pub async fn markiere_uebergeben(
+    pool: &SqlitePool,
+    alarm_id: i64,
+    geraet_id: i64,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE helfer_alarm_empfaenger SET uebergeben_at = ? \
+         WHERE alarm_id = ? AND geraet_id = ? AND uebergeben_at IS NULL",
+    )
+    .bind(crate::zeit::jetzt())
+    .bind(alarm_id)
+    .bind(geraet_id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Schreibt `live_verbunden_at` des Geräts fort, solange es freigeschaltet ist; `false`, wenn es
+/// gesperrt oder entfernt ist (die Live-Route endet dann).
+pub async fn live_melden(pool: &SqlitePool, geraet_id: i64) -> Result<bool, AppError> {
+    let n = sqlx::query(
+        "UPDATE helfer_geraet SET live_verbunden_at = ? \
+         WHERE id = ? AND zustand = 'freigeschaltet'",
+    )
+    .bind(crate::zeit::jetzt())
+    .bind(geraet_id)
+    .execute(pool)
+    .await?
+    .rows_affected();
+    Ok(n > 0)
+}
+
+/// Stellt einen eben ausgelösten Alarm zu (ADR-0176): live an alle `empfaenger` (Android), per
+/// iOS-Push an die mit Push-Anmeldung, und erinnert nach
+/// [`ERINNERUNG_NACH_S`](crate::helfer::pager::ERINNERUNG_NACH_S) die ohne Antwort. Fehler loggt
+/// es nur; die Anfrage scheitert daran nie.
+pub async fn zustellen(
+    state: &AppState,
+    einsatz_id: i64,
+    alarm_id: i64,
+    empfaenger: &[(i64, bool)],
+) {
+    let ids: Vec<i64> = empfaenger.iter().map(|(id, _)| *id).collect();
+    state.live.melde_helfer_alarm(ids.clone(), alarm_id);
+    if state.live.ios_push().is_none() || ids.is_empty() {
+        return;
+    }
+    if let Err(e) = push_an(&state.pool, &state.live, einsatz_id, alarm_id, &ids, None).await {
+        tracing::warn!(einsatz_id, alarm_id, fehler = %e, "Alarm an Helfergeräte nicht gesendet");
+    }
+    tokio::spawn(erinnern_alarm(
+        state.pool.clone(),
+        state.live.clone(),
+        einsatz_id,
+        alarm_id,
+        ids,
+        crate::helfer::pager::erinnerung_abstaende(&crate::helfer::pager::ERINNERUNG_NACH_S),
+    ));
+}
+
+/// Schickt den iOS-Push des Alarms an die Anmeldungen der Geräte `geraet_ids` (`w`: Stufe einer
+/// Erinnerung). Titel ist das Stichwort, Text Ort und Alarmtext.
+async fn push_an(
+    pool: &SqlitePool,
+    live: &LiveHub,
+    einsatz_id: i64,
+    alarm_id: i64,
+    geraet_ids: &[i64],
+    w: Option<u8>,
+) -> Result<(), AppError> {
+    let Some(ios) = live.ios_push() else {
+        return Ok(());
+    };
+    let anmeldungen = crate::helfer::push::load_device_registrations(pool, geraet_ids).await?;
+    if anmeldungen.is_empty() {
+        return Ok(());
+    }
+    let (titel, ort, zusatz): (String, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT COALESCE(NULLIF(TRIM(e.stichwort), ''), e.bezeichnung), \
+                NULLIF(TRIM(e.einsatzort), ''), a.text \
+         FROM helfer_alarm a JOIN einsatz e ON e.id = a.einsatz_id WHERE a.id = ?",
+    )
+    .bind(alarm_id)
+    .fetch_one(pool)
+    .await?;
+    let inhalt = [ort, zusatz]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("\n");
+    let klartext = PagerKlartext {
+        v: 1,
+        s: crate::instanz::name().to_owned(),
+        art: "alarm",
+        e: einsatz_id,
+        t: alarm_id,
+        titel,
+        text: kuerzen(&inhalt, TEXT_MAX_ZEICHEN),
+        w,
+    };
+    ios.versenden_helfer_alarm(
+        alarm_id,
+        anmeldungen
+            .into_iter()
+            .map(|a| (a, klartext.clone()))
+            .collect(),
+    );
+    Ok(())
+}
+
+/// Erinnert an einen offenen Alarm: wartet je Stufe und schickt den iOS-Push mit `w` = Stufe
+/// erneut an die Geräte aus `geraet_ids`, die frisch geprüft noch keine Antwort gegeben haben und
+/// freigeschaltet sind, solange der Alarm offen ist. Endet, sobald keines mehr übrig ist. Unter
+/// Android erinnert die App selbst. Fehler loggt es nur.
+async fn erinnern_alarm(
+    pool: SqlitePool,
+    live: LiveHub,
+    einsatz_id: i64,
+    alarm_id: i64,
+    geraet_ids: Vec<i64>,
+    abstaende: Vec<(u8, std::time::Duration)>,
+) {
+    for (stufe, warte) in abstaende {
+        tokio::time::sleep(warte).await;
+        let ergebnis = async {
+            let offen: Vec<i64> = sqlx::query_scalar(
+                "SELECT e.geraet_id FROM helfer_alarm_empfaenger e \
+                 JOIN helfer_alarm a ON a.id = e.alarm_id \
+                 JOIN helfer_geraet g ON g.id = e.geraet_id \
+                 WHERE e.alarm_id = ?1 AND a.beendet_at IS NULL AND e.antwort IS NULL \
+                   AND g.zustand = 'freigeschaltet' \
+                   AND e.geraet_id IN (SELECT value FROM json_each(?2))",
+            )
+            .bind(alarm_id)
+            .bind(serde_json::to_string(&geraet_ids).unwrap_or_default())
+            .fetch_all(&pool)
+            .await?;
+            if offen.is_empty() {
+                return Ok::<bool, AppError>(false);
+            }
+            push_an(&pool, &live, einsatz_id, alarm_id, &offen, Some(stufe)).await?;
+            Ok(true)
+        }
+        .await;
+        match ergebnis {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(e) => {
+                tracing::warn!(einsatz_id, alarm_id, stufe, fehler = %e, "Erinnerung an Helfergeräte fehlgeschlagen");
+                return;
+            }
+        }
+    }
+}
+
+/// Meldet den Empfängern eines beendeten Alarms das Ende über ihre Live-Route. Fehler loggt es
+/// nur: das Gerät erfährt es dann beim nächsten Abruf.
+pub async fn melde_ende(pool: &SqlitePool, live: &LiveHub, alarm_id: i64) {
+    let ids =
+        sqlx::query_scalar("SELECT geraet_id FROM helfer_alarm_empfaenger WHERE alarm_id = ?")
+            .bind(alarm_id)
+            .fetch_all(pool)
+            .await;
+    match ids {
+        Ok(ids) => live.melde_helfer_alarm_ende(ids, alarm_id),
+        Err(e) => tracing::warn!(alarm_id, fehler = %e, "Ende des Alarms nicht gemeldet"),
+    }
 }

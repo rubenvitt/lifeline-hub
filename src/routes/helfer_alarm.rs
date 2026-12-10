@@ -9,12 +9,20 @@ use crate::einsatz::recht::HelferVerwalten;
 use crate::error::AppError;
 use crate::extract::{JsonBody, PfadParam};
 use crate::helfer::alarm::{self, Erreichbarkeit, HelferAlarmAnzeige};
+use crate::helfer::geraet::HelferGeraetZugriff;
 use crate::helfer::pager::TEXT_MAX_ZEICHEN;
+use crate::helfer::push;
+use crate::live::{strom, LiveEvent};
+use crate::routes::helfer::HelperPushBody;
 use crate::routes::support::optional_max;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::{Deserialize, Serialize};
+use std::convert::Infallible;
+use tokio_stream::StreamExt;
 use utoipa::ToSchema;
 
 /// Body von `POST /api/incidents/{id}/helper-alarms`.
@@ -72,7 +80,6 @@ pub async fn ausloesen(
     JsonBody(body): JsonBody<AlarmBody>,
 ) -> Result<(StatusCode, Json<AlarmAusgeloest>), AppError> {
     nur_fuehrende_instanz(&ctx)?;
-    ctx.fordere_aktiv()?;
     let text = optional_max(body.text, "Text", TEXT_MAX_ZEICHEN)?;
     if body.group_ids.is_empty() {
         return Err(AppError::UnprocessableEntity(
@@ -92,7 +99,7 @@ pub async fn ausloesen(
         .await
     })?;
     state.live.publiziere(einsatz_id, a.etb_id);
-    // Die Zustellung (`alarm::zustellen`) hängt Task 4 hier an.
+    alarm::zustellen(&state, einsatz_id, a.alarm_id, &a.empfaenger).await;
     Ok((
         StatusCode::CREATED,
         Json(AlarmAusgeloest {
@@ -126,6 +133,117 @@ pub async fn beenden(
     })?;
     if let Some(etb_id) = etb_id {
         state.live.publiziere(einsatz_id, etb_id);
+        alarm::melde_ende(&state.pool, &state.live, alarm_id).await;
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+// ---------- Am Helfergerät (Geräteschlüssel, ADR-0176) ----------
+
+/// PUT /api/helper-devices/me/push — Push-Anmeldung des Geräts für Alarme (ersetzt eine vorige);
+/// 204, 400 bei falschem Feld. Body wie `PUT /api/devices/me/push`.
+pub async fn push_anmelden(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+    JsonBody(body): JsonBody<HelperPushBody>,
+) -> Result<StatusCode, AppError> {
+    let (kennung, token, umgebung, schluessel) = body.pruefen()?;
+    push::save_device_registration(
+        &state.pool,
+        &push::HelferGeraetPush {
+            geraet_id: g.geraet_id,
+            kennung,
+            token,
+            umgebung,
+            schluessel,
+            kritisch: body.critical_alerts,
+        },
+    )
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// DELETE /api/helper-devices/me/push — meldet die Push-Anmeldung des Geräts ab; 204, auch ohne.
+pub async fn push_abmelden(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+) -> Result<StatusCode, AppError> {
+    let mut conn = state.pool.acquire().await?;
+    push::delete_device_registration(&mut conn, g.geraet_id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// GET /api/helper-devices/me/live — Live-Strom des Geräts (SSE, Android-Helfer-App): nur
+/// `helfer_alarm` und `helfer_alarm_ende` mit `{"alarm_id": n}` für dieses Gerät, dazu das
+/// Lebenszeichen. Schreibt `live_verbunden_at` beim Verbinden und im [`alarm::LIVE_TAKT`] fort und
+/// endet, sobald das Gerät nicht mehr freigeschaltet ist. Grenze und Lebensdauer wie die übrigen
+/// Ströme (`live::strom`), höchstens [`strom::STROEME_JE_HELFER`] je Gerät.
+pub async fn geraet_live(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+) -> Result<Response, AppError> {
+    // shortcut: die Zulassung zählt je Benutzer; ein Gerät hat keinen und zählt unter seiner
+    // negierten ID (Benutzer-IDs sind positiv). Eigener Schlüsselraum, wenn die Zulassung je Art
+    // zählen soll.
+    let platz = state
+        .live
+        .stroeme
+        .belegen_bis(-g.geraet_id, strom::STROEME_JE_HELFER)?;
+    // Vor dem ersten `await` abonniert: kein Alarm zwischen Verbinden und Abo geht verloren.
+    let rx = state.live.abonniere_helfer_alarm();
+    alarm::live_melden(&state.pool, g.geraet_id).await?;
+    let (pool, geraet_id) = (state.pool.clone(), g.geraet_id);
+    let alarme = futures::StreamExt::then(
+        tokio_stream::wrappers::BroadcastStream::new(rx).filter_map(move |n| match n {
+            Ok((ereignis, ids, alarm_id)) if ids.contains(&geraet_id) => Some((ereignis, alarm_id)),
+            // Verpasste Meldungen fallen weg: die App lädt nach jedem Verbinden die offenen Alarme.
+            _ => None,
+        }),
+        move |(ereignis, alarm_id)| {
+            let pool = pool.clone();
+            async move {
+                if ereignis == LiveEvent::HelferAlarm {
+                    if let Err(e) = alarm::markiere_uebergeben(&pool, alarm_id, geraet_id).await {
+                        tracing::warn!(alarm_id, fehler = %e, "Übergabe des Alarms nicht vermerkt");
+                    }
+                }
+                Ok::<_, Infallible>(
+                    Event::default()
+                        .event(ereignis.as_str())
+                        .data(serde_json::json!({ "alarm_id": alarm_id }).to_string()),
+                )
+            }
+        },
+    );
+    let pool = state.pool.clone();
+    let freigeschaltet = async move {
+        let mut takt = tokio::time::interval_at(
+            tokio::time::Instant::now() + alarm::LIVE_TAKT,
+            alarm::LIVE_TAKT,
+        );
+        loop {
+            takt.tick().await;
+            match alarm::live_melden(&pool, geraet_id).await {
+                Ok(true) => {}
+                Ok(false) => return,
+                // Ein Lesefehler beendet den Strom nicht; der nächste Takt prüft erneut.
+                Err(e) => {
+                    tracing::warn!(fehler = %e, "Live-Verbindung des Helfergeräts nicht fortgeschrieben")
+                }
+            }
+        }
+    };
+    let verbunden = tokio_stream::once(Ok(Event::default().comment("verbunden")))
+        .chain(tokio_stream::once(strom::retry_ereignis()));
+    let feed = futures::StreamExt::take_until(
+        verbunden.chain(strom::mit_heartbeat(alarme, state.live.stroeme.heartbeat())),
+        freigeschaltet,
+    );
+    Ok(Sse::new(strom::begrenzt(
+        feed,
+        platz,
+        state.live.stroeme.lebensdauer(),
+    ))
+    .keep_alive(KeepAlive::default())
+    .into_response())
 }

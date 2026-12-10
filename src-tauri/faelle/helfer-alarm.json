@@ -1,0 +1,23 @@
+{
+  "zweck": "Gemeinsame Fälle der Alarme an Helfergeräte (ADR-0176) für Server (Rust), HelferKern (Swift) und helferkern (Kotlin). nutzlast: Testvektor wie helfer-auftrag.json (AES-256-GCM, AAD = kennung als UTF-8, chiffrat = Chiffrat + 16-Byte-Tag, umschlag = base64url des kompakten JSON {c,k,n}; alle Binärwerte base64url ohne Auffüllung). Klartext: art alarm, e = Einsatz, t = Alarm, titel = Einsatzstichwort (ohne Stichwort die Bezeichnung), text = Einsatzort und Alarmtext, je vorhanden, durch einen Zeilenumbruch getrennt; w = Stufe einer Erinnerung (Server per iOS-Push nach 120 und 300 s ohne Antwort), fehlt beim ersten Push. Kollaps-Kennung bei APNs: erste 32 Hex-Zeichen von sha256(server_id + \":alarm:\" + alarm_id).",
+  "nutzlast": [
+    {
+      "beschreibung": "Alarm mit Ort und Text",
+      "kennung": "0b7e4e0a-3c1d-4f2a-9a55-1d2f6a7c8e90",
+      "schluessel": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "nonce": "AgICAgICAgICAgIC",
+      "klartext": "{\"v\":1,\"s\":\"Lifeline\",\"art\":\"alarm\",\"e\":42,\"t\":3,\"titel\":\"ÜBUNG – Starkregen\",\"text\":\"Musterstadt, Marktplatz\\nSandsäcke füllen\"}",
+      "chiffrat": "fPS_a3Bm7d-g7obqEM6k187cv4rJna8Qr_PCwVqaGB4FEjwbTwqB1XMcfsvrBWZIhleqvtM_sQTxYXAuIWEDzVQGEXGGmWkJAzw93Yd5BgMnVS9EM9wWv6QwYbgoJaNnKCQoMBR2OvmSDj0PYLm2ty5y2XBn3p0k5jrrwQGqqF0OD2BQ_bYDBaNl3nuvxbr58c6qIyQ7",
+      "umschlag": "eyJjIjoiZlBTX2EzQm03ZC1nN29icUVNNmsxODdjdjRySm5hOFFyX1BDd1ZxYUdCNEZFandiVHdxQjFYTWNmc3ZyQldaSWhsZXF2dE1fc1FUeFlYQXVJV0VEelZRR0VYR0dtV2tKQXp3OTNZZDVCZ01uVlM5RU05d1d2NlF3WWJnb0phTm5LQ1FvTUJSMk92bVNEajBQWUxtMnR5NXkyWEJuM3AwazVqcnJ3UUdxcUYwT0QyQlFfYllEQmFObDNudXZ4YnI1OGM2cUl5UTciLCJrIjoiMGI3ZTRlMGEtM2MxZC00ZjJhLTlhNTUtMWQyZjZhN2M4ZTkwIiwibiI6IkFnSUNBZ0lDQWdJQ0FnSUMifQ"
+    },
+    {
+      "beschreibung": "Erste Erinnerung",
+      "kennung": "7c9d1a52-8e44-4b0f-b3a6-5e2d9c4f1a07",
+      "schluessel": "EBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBA",
+      "nonce": "AwMDAwMDAwMDAwMD",
+      "klartext": "{\"v\":1,\"s\":\"Lifeline\",\"art\":\"alarm\",\"e\":42,\"t\":3,\"titel\":\"ÜBUNG – Starkregen\",\"text\":\"Musterstadt, Marktplatz\\nSandsäcke füllen\",\"w\":1}",
+      "chiffrat": "hb-EOXjowvysX3Bxm9P36UZllk7Cx1KnppQcO5oRbe2mCtYZuG7AVKAe9bDzgckmIRrtVVXruOOZPHGVvw-MZS7W2VdLouu-xLWWCx8Trk_eu6tIBAO0ABBcZciAWjpdwyDzd1n0h0LlKCuojpPQMS416bzpbksLPXnlovNrZRuIUt_x2oc4S8s66zpLPyZl8bniDpf3iSlvbvrk",
+      "umschlag": "eyJjIjoiaGItRU9Yam93dnlzWDNCeG05UDM2VVpsbGs3Q3gxS25wcFFjTzVvUmJlMm1DdFladUc3QVZLQWU5YkR6Z2NrbUlScnRWVlhydU9PWlBIR1Z2dy1NWlM3VzJWZExvdXUteExXV0N4OFRya19ldTZ0SUJBTzBBQkJjWmNpQVdqcGR3eUR6ZDFuMGgwTGxLQ3VvanBQUU1TNDE2YnpwYmtzTFBYbmxvdk5yWlJ1SVV0X3gyb2M0UzhzNjZ6cExQeVpsOGJuaURwZjNpU2x2YnZyayIsImsiOiI3YzlkMWE1Mi04ZTQ0LTRiMGYtYjNhNi01ZTJkOWM0ZjFhMDciLCJuIjoiQXdNREF3TURBd01EQXdNRCJ9"
+    }
+  ]
+}

@@ -17295,6 +17295,8 @@
           "helfer",
           "sprechgruppe",
           "helfer_auftrag",
+          "helfer_alarm",
+          "helfer_alarm_ende",
           "lagged"
         ]
       },

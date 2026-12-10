@@ -90,6 +90,8 @@ pub const OHNE_ZULASSUNGSGRENZE: &[(&str, &str)] = &[
     // Org-Strom (LFH-734), dieselbe SSE-Dauerverbindung außerhalb eines Einsatzes, mit derselben
     // Grenze.
     ("GET", "/api/live"),
+    // Live-Strom eines Helfergeräts (ADR-0176), dieselbe SSE-Dauerverbindung mit derselben Grenze.
+    ("GET", "/api/helper-devices/me/live"),
     // Admin-Download der gesamten DB: VACUUM INTO + 64-KiB-Chunk-Stream. Dauer skaliert mit
     // DB-Größe und Leitung des Clients. Eigene Sperre für einen Lauf und Leerlauf-Frist je Chunk
     // in `routes::backup` (LFH-926).

@@ -212,7 +212,20 @@ async fn geraet_in(
     name: &str,
     gruppen: &[i64],
 ) -> i64 {
-    let (_key, id) = freigeschaltet(app, pool, admin).await;
+    geraet_mit_schluessel_in(app, pool, admin, name, gruppen)
+        .await
+        .1
+}
+
+/// Wie [`geraet_in`], liefert `(schlüssel, geraet_id)`.
+async fn geraet_mit_schluessel_in(
+    app: &axum::Router,
+    pool: &sqlx::SqlitePool,
+    admin: &str,
+    name: &str,
+    gruppen: &[i64],
+) -> (String, i64) {
+    let (key, id) = freigeschaltet(app, pool, admin).await;
     sqlx::query("UPDATE helfer_geraet SET name_bei_antrag = ? WHERE id = ?")
         .bind(name)
         .bind(id)
@@ -220,7 +233,7 @@ async fn geraet_in(
         .await
         .unwrap();
     gruppen_setzen(app, admin, id, gruppen).await;
-    id
+    (key, id)
 }
 
 async fn alarmieren(
@@ -511,4 +524,224 @@ async fn ohne_gruppe_ist_422() {
     let einsatz = einsatz_mit_kopf(&app, &admin, "E").await;
     let (s, v) = alarmieren(&app, &admin, einsatz, &[]).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+}
+
+// ---------- Zustellung (Task 4) ----------
+
+use crate::common::relais::{oeffnen, relais_doppel};
+use crate::helfer_geraet::mit_schluessel;
+use tower::ServiceExt;
+
+const PUSH: &str = "/api/helper-devices/me/push";
+const LIVE: &str = "/api/helper-devices/me/live";
+
+/// Body der Push-Anmeldung am Gerät mit Token und Schlüssel aus `n`.
+fn push_body(n: u8) -> serde_json::Value {
+    json!({
+        "registration_id": "0b7e4e0a-3c1d-4f2a-9a55-1d2f6a7c8e90",
+        "token": format!("{n:02x}").repeat(32),
+        "environment": "sandbox",
+        "key": lifeline_hub::web_push::krypto::b64(&[n; 32]),
+    })
+}
+
+async fn push_anmelden(app: &axum::Router, key: &str, n: u8) {
+    let (s, v) = mit_schluessel(app, "PUT", PUSH, key, Some(push_body(n))).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+}
+
+/// Öffnet die Live-Route des Geräts; liefert die Antwort.
+async fn live_oeffnen(
+    app: &axum::Router,
+    auth: Option<(&str, String)>,
+) -> axum::response::Response {
+    let mut req = axum::http::Request::builder().uri(LIVE);
+    if let Some((name, wert)) = auth {
+        req = req.header(name, wert);
+    }
+    app.clone()
+        .oneshot(req.body(axum::body::Body::empty()).unwrap())
+        .await
+        .unwrap()
+}
+
+async fn uebergeben_at(pool: &sqlx::SqlitePool, alarm: i64, geraet: i64) -> Option<String> {
+    sqlx::query_scalar(
+        "SELECT uebergeben_at FROM helfer_alarm_empfaenger WHERE alarm_id = ? AND geraet_id = ?",
+    )
+    .bind(alarm)
+    .bind(geraet)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// Wartet bis zu 5 s, bis `uebergeben_at` gesetzt ist.
+async fn warte_uebergeben(pool: &sqlx::SqlitePool, alarm: i64, geraet: i64) -> Option<String> {
+    for _ in 0..50 {
+        if let Some(t) = uebergeben_at(pool, alarm, geraet).await {
+            return Some(t);
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    None
+}
+
+#[tokio::test]
+async fn push_am_geraet_anmelden_und_abmelden() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id) = freigeschaltet(&app, &pool, &admin).await;
+    push_anmelden(&app, &key, 1).await;
+    let token: Option<String> =
+        sqlx::query_scalar("SELECT token FROM helfer_geraet_push WHERE geraet_id = ?")
+            .bind(id)
+            .fetch_optional(&pool)
+            .await
+            .unwrap();
+    assert_eq!(token, Some("01".repeat(32)));
+    // Ein falsches Feld ist 400.
+    let mut kaputt = push_body(2);
+    kaputt["environment"] = json!("irgendwo");
+    let (s, _) = mit_schluessel(&app, "PUT", PUSH, &key, Some(kaputt)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    let (s, _) = mit_schluessel(&app, "DELETE", PUSH, &key, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM helfer_geraet_push")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[tokio::test]
+async fn erreichbar_zaehlt_push_und_frische_live_verbindung() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let g1 = gruppe(&app, &admin, "Sanität").await;
+    let (key, _) = geraet_mit_schluessel_in(&app, &pool, &admin, "Push", &[g1]).await;
+    push_anmelden(&app, &key, 1).await;
+    let alt = geraet_in(&app, &pool, &admin, "Alt", &[g1]).await;
+    sqlx::query(
+        "UPDATE helfer_geraet SET live_verbunden_at = datetime('now', '-200 seconds') WHERE id = ?",
+    )
+    .bind(alt)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let einsatz = einsatz_mit_kopf(&app, &admin, "E").await;
+    let (s, v) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/helper-alarms/reachability"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v[0]["devices"], 2, "{v}");
+    assert_eq!(v[0]["reachable"], 1, "nur das Gerät mit Push: {v}");
+}
+
+#[tokio::test]
+async fn alarm_geht_ueber_das_relais_mit_kollaps_alarm() {
+    let (app, pool, live) = common::setup_mit_pool_und_live().await;
+    let mut relais = relais_doppel().await;
+    live.ios_push_einrichten(relais.ios_push(&pool));
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let g1 = gruppe(&app, &admin, "Sanität").await;
+    let (key, ios) = geraet_mit_schluessel_in(&app, &pool, &admin, "iPhone", &[g1]).await;
+    push_anmelden(&app, &key, 1).await;
+    // Ein Gerät ohne Push (Android) geht nicht an das Relais.
+    geraet_in(&app, &pool, &admin, "Android", &[g1]).await;
+    let einsatz = einsatz_mit_kopf(&app, &admin, "Hochwasser").await;
+
+    let (s, v) = alarmieren(&app, &admin, einsatz, &[g1]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let alarm = v["id"].as_i64().unwrap();
+    let n = relais.naechste().await;
+    let nachrichten = n["nachrichten"].as_array().unwrap();
+    assert_eq!(nachrichten.len(), 1, "{n}");
+    let m = &nachrichten[0];
+    assert_eq!(m["token"], "01".repeat(32));
+    assert_eq!(m["stufe"], "alarm", "{m}");
+    assert_eq!(m["thema"], "dev.rubeen.lifeline.helfer", "{m}");
+    assert_eq!(
+        m["kollaps"],
+        lifeline_hub::ios_push::helfer::kollaps_alarm("s1", alarm),
+        "{m}"
+    );
+    let (_, klar) = oeffnen(m["nutzlast"].as_str().unwrap(), &[1; 32]);
+    assert_eq!(klar["art"], "alarm", "{klar}");
+    assert_eq!(klar["e"], einsatz, "{klar}");
+    assert_eq!(klar["t"], alarm, "{klar}");
+    assert_eq!(klar["titel"], "ÜBUNG – Starkregen", "{klar}");
+    assert_eq!(
+        klar["text"], "Musterstadt, Marktplatz\nSandsäcke füllen",
+        "{klar}"
+    );
+    assert!(klar.get("w").is_none(), "{klar}");
+    relais.keine().await;
+    assert!(warte_uebergeben(&pool, alarm, ios).await.is_some());
+}
+
+#[tokio::test]
+async fn live_route_liefert_helfer_alarm_nur_dem_eigenen_geraet() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let g1 = gruppe(&app, &admin, "Sanität").await;
+    let g2 = gruppe(&app, &admin, "Technik").await;
+    let (key_a, a) = geraet_mit_schluessel_in(&app, &pool, &admin, "A", &[g1]).await;
+    let (key_b, b) = geraet_mit_schluessel_in(&app, &pool, &admin, "B", &[g2]).await;
+    let auth = |k: &str| Some(("authorization", format!("Bearer {k}")));
+    let strom_a = live_oeffnen(&app, auth(&key_a)).await;
+    let strom_b = live_oeffnen(&app, auth(&key_b)).await;
+    assert_eq!(strom_a.status(), StatusCode::OK);
+    assert_eq!(strom_b.status(), StatusCode::OK);
+    // Das Verbinden macht beide erreichbar.
+    let frisch: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM helfer_geraet WHERE id IN (?, ?) \
+         AND live_verbunden_at > datetime('now', '-10 seconds')",
+    )
+    .bind(a)
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(frisch, 2);
+
+    let einsatz = einsatz_mit_kopf(&app, &admin, "E").await;
+    let (s, v) = alarmieren(&app, &admin, einsatz, &[g1]).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["reachable"], 1, "{v}");
+    let alarm = v["id"].as_i64().unwrap();
+    let mut body_a = strom_a.into_body();
+    let mut body_b = strom_b.into_body();
+    let gelesen_a =
+        common::sse_lesen_fuer(&mut body_a, std::time::Duration::from_millis(500)).await;
+    let gelesen_b =
+        common::sse_lesen_fuer(&mut body_b, std::time::Duration::from_millis(500)).await;
+    assert!(
+        gelesen_a.contains(&format!(
+            "event: helfer_alarm\ndata: {{\"alarm_id\":{alarm}}}"
+        )),
+        "{gelesen_a}"
+    );
+    assert!(!gelesen_b.contains("helfer_alarm"), "{gelesen_b}");
+    assert!(warte_uebergeben(&pool, alarm, a).await.is_some());
+}
+
+#[tokio::test]
+async fn live_route_ohne_geraeteschluessel_ist_401() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    assert_eq!(
+        live_oeffnen(&app, None).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        live_oeffnen(&app, Some(("cookie", admin))).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
 }

@@ -1,30 +1,40 @@
-//! iOS-Push an die Helfer-App (Stufe 2, ADR-0111): je Anmeldung einer Helfer-Kopplung eine
-//! verschlüsselte Nutzlast wie bei der Lifeline-App (ADR-0090), mit `thema` = Helfer-Bundle an das
-//! Relais. Ein vom Relais als ungültig gemeldetes Token löscht die Anmeldung. Kein Wiederholen.
+//! iOS-Push an die Helfer-App (Stufe 2, ADR-0111; Alarme ADR-0176): je Anmeldung einer
+//! Helfer-Kopplung (Auftrag) oder eines Helfergeräts (Alarm) eine verschlüsselte Nutzlast wie bei
+//! der Lifeline-App (ADR-0090), mit `thema` = Helfer-Bundle an das Relais. Ein vom Relais als
+//! ungültig gemeldetes Token löscht die Anmeldung. Kein Wiederholen.
 
 use super::relais::{RelaisErgebnis, RelaisNachricht, Stufe};
 use super::{fehler_melden, krypto, IosPush, UMSCHLAG_MAX};
 use crate::helfer::pager::{PagerKlartext, HELFER_BUNDLE_ID};
-use crate::helfer::push::HelferPushAnmeldung;
+use crate::helfer::push::{HelferGeraetPush, HelferPush, HelferPushAnmeldung};
 use sha2::{Digest, Sha256};
 
 /// Kollaps-Kennung eines Auftrags bei APNs: erste 32 Hex-Zeichen von
 /// `sha256(server_id + ":auftrag:" + auftrag_id)`.
 pub fn kollaps_auftrag(server_id: &str, auftrag_id: i64) -> String {
-    let hash = Sha256::digest(format!("{server_id}:auftrag:{auftrag_id}").as_bytes());
+    kollaps_von(server_id, "auftrag", auftrag_id)
+}
+
+/// Kollaps-Kennung eines Alarms (ADR-0176), wie [`kollaps_auftrag`] mit `":alarm:"`.
+pub fn kollaps_alarm(server_id: &str, alarm_id: i64) -> String {
+    kollaps_von(server_id, "alarm", alarm_id)
+}
+
+fn kollaps_von(server_id: &str, art: &str, id: i64) -> String {
+    let hash = Sha256::digest(format!("{server_id}:{art}:{id}").as_bytes());
     hash.iter().take(16).map(|b| format!("{b:02x}")).collect()
 }
 
 /// Verschlüsselt `k` mit dem Schlüssel der Anmeldung (frische Nonce) zum Umschlag.
 pub fn umschlag_bauen(
-    a: &HelferPushAnmeldung,
+    a: &impl HelferPush,
     k: &PagerKlartext,
 ) -> Result<String, krypto::KryptoFehler> {
     let klartext = serde_json::to_vec(k).map_err(|e| krypto::KryptoFehler(e.to_string()))?;
     let mut nonce = [0u8; 12];
     openssl::rand::rand_bytes(&mut nonce)?;
-    let chiffrat = krypto::verschluesseln(&a.schluessel, &a.kennung, &klartext, nonce)?;
-    let umschlag = krypto::umschlag(&a.kennung, &nonce, &chiffrat);
+    let chiffrat = krypto::verschluesseln(a.schluessel(), a.kennung(), &klartext, nonce)?;
+    let umschlag = krypto::umschlag(a.kennung(), &nonce, &chiffrat);
     if umschlag.len() > UMSCHLAG_MAX {
         return Err(krypto::KryptoFehler("Nutzlast zu groß".into()));
     }
@@ -39,23 +49,53 @@ impl IosPush {
         sendungen: Vec<(HelferPushAnmeldung, PagerKlartext)>,
     ) -> tokio::task::JoinHandle<()> {
         let ios = self.clone();
-        tokio::spawn(async move { ios.versenden_helfer_jetzt(auftrag_id, sendungen).await })
+        tokio::spawn(async move {
+            ios.an_helfer(kollaps_auftrag, auftrag_id, sendungen).await;
+        })
     }
 
-    async fn versenden_helfer_jetzt(
+    /// Schickt den Alarm an die Anmeldungen der Geräte, im Hintergrund; setzt `uebergeben_at`
+    /// je Gerät, dessen Push das Relais angenommen hat.
+    pub fn versenden_helfer_alarm(
         &self,
-        auftrag_id: i64,
-        sendungen: Vec<(HelferPushAnmeldung, PagerKlartext)>,
-    ) {
+        alarm_id: i64,
+        sendungen: Vec<(HelferGeraetPush, PagerKlartext)>,
+    ) -> tokio::task::JoinHandle<()> {
+        let ios = self.clone();
+        tokio::spawn(async move {
+            let angenommen = ios.an_helfer(kollaps_alarm, alarm_id, sendungen).await;
+            for geraet_id in angenommen {
+                if let Err(e) =
+                    crate::helfer::alarm::markiere_uebergeben(&ios.inner.pool, alarm_id, geraet_id)
+                        .await
+                {
+                    fehler_melden("Übergabe des Alarms nicht vermerkt", &e);
+                }
+            }
+        })
+    }
+
+    /// Schickt die Sendungen mit der Kollaps-Kennung `kollaps(server_id, id)`; ein ungültiges
+    /// Token löscht die Anmeldung. Liefert die Halter, deren Push das Relais angenommen hat.
+    async fn an_helfer<A: HelferPush>(
+        &self,
+        kollaps: fn(&str, i64) -> String,
+        id: i64,
+        sendungen: Vec<(A, PagerKlartext)>,
+    ) -> Vec<i64> {
+        let mut angenommen = Vec::new();
         if sendungen.is_empty() {
-            return;
+            return angenommen;
         }
         let zugang = match self.zugang().await {
             Ok(Some(z)) => z,
-            Ok(None) => return,
-            Err(e) => return fehler_melden("Relais nicht erreichbar", &e),
+            Ok(None) => return angenommen,
+            Err(e) => {
+                fehler_melden("Relais nicht erreichbar", &e);
+                return angenommen;
+            }
         };
-        let kollaps = kollaps_auftrag(&zugang.server_id, auftrag_id);
+        let kollaps = kollaps(&zugang.server_id, id);
         let mut ziele: Vec<(i64, String)> = Vec::new();
         let mut nachrichten: Vec<RelaisNachricht> = Vec::new();
         for (a, k) in &sendungen {
@@ -66,11 +106,11 @@ impl IosPush {
                     continue;
                 }
             };
-            ziele.push((a.kopplung_id, a.token.clone()));
+            ziele.push((a.halter(), a.token().to_string()));
             nachrichten.push(RelaisNachricht {
-                token: a.token.clone(),
-                umgebung: a.umgebung,
-                stufe: if a.kritisch {
+                token: a.token().to_string(),
+                umgebung: a.umgebung(),
+                stufe: if a.kritisch() {
                     Stufe::Kritisch
                 } else {
                     Stufe::Alarm
@@ -86,26 +126,29 @@ impl IosPush {
         {
             match self.senden(teil).await {
                 Ok(ergebnisse) => {
-                    for ((kopplung_id, token), e) in teil_ziele.iter().zip(ergebnisse) {
-                        if e == RelaisErgebnis::TokenUngueltig {
-                            let geloescht = async {
-                                let mut conn = self.inner.pool.acquire().await?;
-                                crate::helfer::push::delete_registration_with_token(
-                                    &mut conn,
-                                    *kopplung_id,
-                                    token,
-                                )
-                                .await
-                            };
-                            if let Err(e) = geloescht.await {
-                                fehler_melden("Erloschene Helfer-Anmeldung nicht gelöscht", &e);
+                    for ((halter, token), e) in teil_ziele.iter().zip(ergebnisse) {
+                        match e {
+                            RelaisErgebnis::Zugestellt => angenommen.push(*halter),
+                            RelaisErgebnis::TokenUngueltig => {
+                                let geloescht = async {
+                                    let mut conn = self.inner.pool.acquire().await?;
+                                    crate::helfer::push::delete_with_token::<A>(
+                                        &mut conn, *halter, token,
+                                    )
+                                    .await
+                                };
+                                if let Err(e) = geloescht.await {
+                                    fehler_melden("Erloschene Helfer-Anmeldung nicht gelöscht", &e);
+                                }
                             }
+                            _ => {}
                         }
                     }
                 }
                 Err(e) => fehler_melden("Versand an Helfer-Apps fehlgeschlagen", &e),
             }
         }
+        angenommen
     }
 }
 
@@ -114,12 +157,13 @@ mod tests {
     use super::*;
     use serde_json::Value;
 
-    fn faelle() -> Value {
-        let pfad = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/src-tauri/faelle/helfer-auftrag.json"
-        );
+    fn faelle_aus(datei: &str) -> Value {
+        let pfad = format!("{}/src-tauri/faelle/{datei}", env!("CARGO_MANIFEST_DIR"));
         serde_json::from_str(&std::fs::read_to_string(pfad).unwrap()).unwrap()
+    }
+
+    fn faelle() -> Value {
+        faelle_aus("helfer-auftrag.json")
     }
 
     fn bytes(v: &Value) -> Vec<u8> {
@@ -128,7 +172,10 @@ mod tests {
 
     #[test]
     fn pager_nutzlast_passt_zum_testvektor() {
-        for f in faelle()["nutzlast"].as_array().unwrap() {
+        let auftrag = faelle();
+        let alarm = faelle_aus("helfer-alarm.json");
+        let alle = auftrag["nutzlast"].as_array().unwrap().iter();
+        for f in alle.chain(alarm["nutzlast"].as_array().unwrap()) {
             let schluessel: [u8; 32] = bytes(&f["schluessel"]).try_into().unwrap();
             let nonce: [u8; 12] = bytes(&f["nonce"]).try_into().unwrap();
             let kennung = f["kennung"].as_str().unwrap();
@@ -164,6 +211,29 @@ mod tests {
             w: None,
         };
         assert_eq!(serde_json::to_string(&k).unwrap(), f["klartext"]);
+    }
+
+    #[test]
+    fn alarm_klartext_hat_die_form_des_testvektors() {
+        let faelle = faelle_aus("helfer-alarm.json");
+        for (f, w) in faelle["nutzlast"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip([None, Some(1)])
+        {
+            let k = PagerKlartext {
+                v: 1,
+                s: "Lifeline".into(),
+                art: "alarm",
+                e: 42,
+                t: 3,
+                titel: "ÜBUNG – Starkregen".into(),
+                text: "Musterstadt, Marktplatz\nSandsäcke füllen".into(),
+                w,
+            };
+            assert_eq!(serde_json::to_string(&k).unwrap(), f["klartext"]);
+        }
     }
 
     #[test]

@@ -59,6 +59,10 @@ pub const HELFERGERAET_ROUTEN: &[(&str, &str)] = &[
     // Sichtungen der Helfer-App: Einsätze zum Senden und Senden (LLH-2444, ADR-0156).
     ("GET", "/api/helper-devices/me/triage/incidents"),
     ("POST", "/api/helper-devices/me/incidents/{id}/triage"),
+    // Alarmierung (ADR-0176): Push-Anmeldung des Geräts und Live-Strom.
+    ("PUT", "/api/helper-devices/me/push"),
+    ("DELETE", "/api/helper-devices/me/push"),
+    ("GET", "/api/helper-devices/me/live"),
 ];
 
 /// Wert von `reason` im 409, wenn die Selbstanmeldung am Einsatz aus ist.
