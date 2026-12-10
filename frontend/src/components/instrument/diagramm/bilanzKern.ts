@@ -11,6 +11,12 @@
  *    was die Fachregel liefert, ohne stille Korrektur.
  */
 
+/**
+ * Töne der Fachbilanzen (Betroffene, Kräfte): Zugang, Abgang, Bestand ohne Teile und bis zu vier
+ * Teile der Endsäule in ihrer Folge. Farben: `bilanzFarbe` in `theme/statusFarben.ts`.
+ */
+export type BilanzTon = 'zugang' | 'abgang' | 'bestand' | 'teil0' | 'teil1' | 'teil2' | 'teil3';
+
 export interface Bilanzteil<K extends string> {
   schluessel: K;
   wort: string;

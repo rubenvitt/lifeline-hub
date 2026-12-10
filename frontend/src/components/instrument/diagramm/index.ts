@@ -11,6 +11,7 @@ export {
   bilanzSaeulen,
   bilanzWert,
   type Bilanzschritt,
+  type BilanzTon,
   type Bilanzteil,
 } from './bilanzKern';
 export { default as Diagramm, ablesungsText, type AblesungInhalt, type Feld } from './Diagramm';

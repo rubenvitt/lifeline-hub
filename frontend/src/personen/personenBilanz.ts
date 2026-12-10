@@ -6,6 +6,7 @@ import { inZone } from '../anzeige/zeitDarstellung';
 import { ANLASS_REIHE, personSichtung } from './personMeta';
 import { hatKoordinate } from './koordinate';
 import { nichtGeladen } from '../offline/lagebildKuerzung';
+import type { BilanzTon, Bilanzschritt } from '../components/instrument/diagramm/bilanzKern';
 
 dayjs.extend(utc);
 
@@ -406,4 +407,84 @@ export function kontakteJeStunde(
   const reihe: StundenPosten[] = [];
   for (let ms = von; ms <= bis; ms += STUNDE_MS) reihe.push(je.get(ms) ?? leer(ms));
   return reihe;
+}
+
+// ── Bilanz-Wasserfall (LLH-2361) ───────────────────────────────────────────────────────
+
+/**
+ * Woraus der Bestand „In Versorgung“ entsteht (LLH-2361, Design
+ * `2026-12-10-uvwmvx6o-bilanz-wasserfall-design.md`), über den ganzen Einsatz und die
+ * angetroffenen Personen: erfasst − entlassen − übergeben − Notunterkunft − verstorben
+ * (− sonst abgeschlossen, nur wenn es vorkommt) = in Versorgung. Das Ende ist per Bauart
+ * `inVersorgung().gesamt` (Lagebild), geteilt in UHS, unterwegs und übrige. Vermisste und
+ * Abgemeldete sind nicht angetroffen und stehen in `ausserhalb`.
+ */
+export function betroffenenBilanz(
+  alle: readonly Pick<
+    Person,
+    'status' | 'versorgung' | 'aktuelle_verbleib_art' | 'aktuelle_uhs_id'
+  >[],
+): {
+  schritte: Bilanzschritt<BilanzTon>[];
+  ausserhalb: { vermisst: number; abgemeldet: number };
+} {
+  const ab = { entlassung: 0, transport: 0, notunterkunft: 0, verstorben: 0, sonst: 0 };
+  let erfasst = 0;
+  let inUhs = 0;
+  let unterwegs = 0;
+  let bestand = 0;
+  const ausserhalb = { vermisst: 0, abgemeldet: 0 };
+  for (const p of alle) {
+    if (p.status === 'vermisst' || p.status === 'abgemeldet') ausserhalb[p.status]++;
+    if (!istAngetroffen(p)) continue;
+    erfasst++;
+    if (istAbgeschlossen(p)) {
+      const art = p.aktuelle_verbleib_art;
+      if (
+        art === 'entlassung' ||
+        art === 'transport' ||
+        art === 'notunterkunft' ||
+        art === 'verstorben'
+      )
+        ab[art]++;
+      else ab.sonst++;
+      continue;
+    }
+    bestand++;
+    const k = verbleibKlasse(p);
+    if (k === 'uhs') inUhs++;
+    else if (k === 'unterwegs') unterwegs++;
+  }
+  const abgang = (wort: string, wert: number): Bilanzschritt<BilanzTon> => ({
+    art: 'ab',
+    schluessel: 'abgang',
+    wort,
+    wert,
+  });
+  const teile = [
+    { schluessel: 'teil0' as const, wort: 'in UHS', wert: inUhs },
+    { schluessel: 'teil1' as const, wort: 'unterwegs', wert: unterwegs },
+    { schluessel: 'teil2' as const, wort: 'übrige', wert: bestand - inUhs - unterwegs },
+  ];
+  return {
+    schritte: [
+      { art: 'start', schluessel: 'zugang', wort: 'erfasst', wert: erfasst },
+      abgang('entlassen', ab.entlassung),
+      abgang('übergeben', ab.transport),
+      abgang('Notunterkunft', ab.notunterkunft),
+      abgang('verstorben', ab.verstorben),
+      ...(ab.sonst > 0 ? [abgang('sonst abgeschlossen', ab.sonst)] : []),
+      { art: 'ende', schluessel: 'bestand', wort: 'in Versorgung', wert: bestand, teile },
+    ],
+    ausserhalb,
+  };
+}
+
+/** Satz unter der Brücke: wer nicht in ihr steht; `null`, wenn niemand. */
+export function ausserhalbSatz(a: { vermisst: number; abgemeldet: number }): string | null {
+  const teile = [
+    a.vermisst > 0 && `${a.vermisst} vermisst`,
+    a.abgemeldet > 0 && `${a.abgemeldet} abgemeldet`,
+  ].filter(Boolean);
+  return teile.length ? `Nicht in der Bilanz: ${teile.join(', ')}.` : null;
 }

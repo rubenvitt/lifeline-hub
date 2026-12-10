@@ -14,9 +14,9 @@ Jede Aufgabe per TDD (erst der rote Test, dann der Code), Vitest mit `TZ=Europe/
 - [x] 3. **Baustein `diagramm/Bilanz.tsx`**: Diagramm mit Säulen, Verbindungslinien, Zahl über
       und Wort unter jeder Säule (im SVG), Ablesung je Säule, Farben vom Aufrufer; Export in
       `index.ts`. Test `Bilanz.test.tsx` (Aussage, Wort und Zahl je Schritt, Tastatur-Ablesung).
-- [ ] 4. **Betroffene** (`personen/personenBilanz.ts`): `betroffenenBilanz(personen)`; Test pinnt
+- [x] 4. **Betroffene** (`personen/personenBilanz.ts`): `betroffenenBilanz(personen)`; Test pinnt
       Ende = `inVersorgung().gesamt` an `lage/verdichtungFixture` und die Regeln je Verbleib.
-- [ ] 5. **Kräfte** (`kraefte/kraefteBilanz.ts`): `kraefteBilanz(aktiv, entlassen, perioden, bisMs)`;
+- [x] 5. **Kräfte** (`kraefte/kraefteBilanz.ts`): `kraefteBilanz(aktiv, entlassen, perioden, bisMs)`;
       Test pinnt Ende = `baueKraeftebild().staerke.gesamt`, Teile vor Ort, alarmiert, abgelöst,
       ohne Zeitachse; ohne Perioden ungeteilt.
 - [ ] 6. **Entwurf im Design System**: `docs/design/2026-12-10-bilanz-wasserfall/` (Paneel im
