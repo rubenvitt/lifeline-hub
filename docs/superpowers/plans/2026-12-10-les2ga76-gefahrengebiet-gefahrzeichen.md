@@ -1,6 +1,6 @@
 # Gefahrzeichen am Gefahrengebiet — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Ein Gefahrengebiet zeigt auf Karte, Gebietsliste, Inspector und Vorschau, welche Gefahr dort
 herrscht — als taktisches Zeichen und als Wort.
@@ -47,17 +47,17 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/les2ga76bff2j8khdunvzw3c
 - Produces: `GefahrengebietAnzeige.gefahrentypen: Vec<Gefahrentyp>` (Wire `gefahrentypen`, immer da);
   TS `Gefahrengebiet['gefahrentypen']: Gefahrentyp[]`.
 
-- [ ] **Step 1: Test** `gebiete_liste_nennt_gefahrentypen_nach_schwere` in `src/gefahr/repo.rs`:
+- [x] **Step 1: Test** `gebiete_liste_nennt_gefahrentypen_nach_schwere` in `src/gefahr/repo.rs`:
   leeres Gebiet → `[]`; Zellen `brand/menschen/mittel`, `explosion/sachwerte/akut`,
   `einsturz/menschen/mittel`, `absturz/menschen/keine` → `[Explosion, Einsturz, Brand]`
   (Gleichstand `mittel` nach `Gefahrentyp::ALLE`: `Einsturz` vor `Brand`); `Absturz` (nur
   `keine`) fehlt.
-- [ ] **Step 2:** `cargo test -p lifeline-hub gefahr::repo` → FAIL (Feld fehlt).
-- [ ] **Step 3:** Dritte Abfrage `SELECT b.gefahrengebiet_id, b.gefahrentyp, MAX(rang)… GROUP BY 1,2`
+- [x] **Step 2:** `cargo test -p lifeline-hub gefahr::repo` → FAIL (Feld fehlt).
+- [x] **Step 3:** Dritte Abfrage `SELECT b.gefahrengebiet_id, b.gefahrentyp, MAX(rang)… GROUP BY 1,2`
   (gleicher `CASE` wie `raenge`), im Map je Gebiet: Rang > 0 filtern, sortieren nach
   `(Rang absteigend, Index in Gefahrentyp::ALLE)`, `Gefahrentyp::parse` (Unbekanntes fällt weg).
-- [ ] **Step 4:** Test grün; `scripts/check-typ-codegen.sh`; Fixtures nachziehen bis `tsc` grün.
-- [ ] **Step 5:** Commit `feat(gefahren): Gefahrengebiet nennt seine Gefahrentypen (LLH-2306)`.
+- [x] **Step 4:** Test grün; `scripts/check-typ-codegen.sh`; Fixtures nachziehen bis `tsc` grün.
+- [x] **Step 5:** Commit `feat(gefahren): Gefahrengebiet nennt seine Gefahrentypen (LLH-2306)`.
 
 ### Task 2: Lagekarte — Wort und Zeichen
 
@@ -72,16 +72,16 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/les2ga76bff2j8khdunvzw3c
 - Consumes: `Gefahrengebiet.gefahrentypen` (Task 1); bei `undefined` (alter Snapshot) wie `[]`.
 - Produces: `gefahrTz(typ)`, `ZoneFeature.gefahr`.
 
-- [ ] **Step 1: Tests**
+- [x] **Step 1: Tests**
   - `zonenBeschriftung('Halle 3', 'hoch', ['explosion','brand','einsturz'])` → `'Halle 3 · Explosion +2 · Warnstufe: hoch'` (Stufenwort wie heute aus `warnstufeKarte`).
   - `zonenBeschriftung('Halle 3', 'hoch', [])` und ohne drittes Argument → wie heute.
   - `zonenBeschriftung('Halle 3', 'unbekannt', ['explosion'])` → wie heute (keine Gefahr).
   - `baueZonenFc` mit `gefahr: 'explosion'` → `properties.zeichen` beginnt mit `ez|`; mit `kartenTheme: 'dark'` mit `ez|dark|`; ohne `gefahr` → `''`.
   - `gefahrTz` + `fachobjektZeichen`: `explosion` trägt `explosion-hazard` in der Spec, `einsturz` hat keinen `states`-Eintrag.
-- [ ] **Step 2:** `mise exec -- pnpm vitest run src/pages/lagekarte/zonenStil.test.ts src/pages/lagekarte/kartenLayer.test.ts src/zeichen` → FAIL.
-- [ ] **Step 3:** Umsetzen wie oben.
-- [ ] **Step 4:** Tests grün; `useLagekarteDaten.test.tsx`, `LagekartePage.test.tsx` grün.
-- [ ] **Step 5:** Commit `feat(lagekarte): Gefahrengebiet zeigt Zeichen und Wort der führenden Gefahr (LLH-2306)`.
+- [x] **Step 2:** `mise exec -- pnpm vitest run src/pages/lagekarte/zonenStil.test.ts src/pages/lagekarte/kartenLayer.test.ts src/zeichen` → FAIL.
+- [x] **Step 3:** Umsetzen wie oben.
+- [x] **Step 4:** Tests grün; `useLagekarteDaten.test.tsx`, `LagekartePage.test.tsx` grün.
+- [x] **Step 5:** Commit `feat(lagekarte): Gefahrengebiet zeigt Zeichen und Wort der führenden Gefahr (LLH-2306)`.
 
 ### Task 3: Gebietsliste, Inspector, Vorschau
 
@@ -93,16 +93,16 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/les2ga76bff2j8khdunvzw3c
 **Interfaces:**
 - Consumes: `gefahrTz` (Task 2), `Gefahrengebiet.gefahrentypen` (Task 1), `useZeichenTheme`.
 
-- [ ] **Step 1: Tests:** Vorschau mit `gefahrentypen: ['explosion','brand']` zeigt „Explosion“, „Brand“ und zwei `svg`; mit `[]` „—“. Gebietszeile mit Typ trägt ein `svg`, ohne keins. Inspector-Zeile trägt ein `svg`.
-- [ ] **Step 2:** vitest der drei Dateien → FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** Tests grün.
-- [ ] **Step 5:** Commit `feat(gefahren): Zeichen der Gefahr in Liste, Inspector und Vorschau (LLH-2306)`.
+- [x] **Step 1: Tests:** Vorschau mit `gefahrentypen: ['explosion','brand']` zeigt „Explosion“, „Brand“ und zwei `svg`; mit `[]` „—“. Gebietszeile mit Typ trägt ein `svg`, ohne keins. Inspector-Zeile trägt ein `svg`.
+- [x] **Step 2:** vitest der drei Dateien → FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** Tests grün.
+- [x] **Step 5:** Commit `feat(gefahren): Zeichen der Gefahr in Liste, Inspector und Vorschau (LLH-2306)`.
 
 ### Task 4: Doku, Bilder, ESZ
 
-- [ ] Kapitel `docs/anwender/kapitel/gefahren.md` und `lagekarte.md` nachziehen (Regeln in `docs/anwender/AGENTS.md`, Wächter laufen lassen).
-- [ ] ESZ-Aufgabe (Zunder, Projekt ESZ) für die 8 Typen ohne Hinweis.
-- [ ] `/verify` für Lagekarte und Gefahrenseite, Bilder der Änderung.
-- [ ] `./scripts/check-all.sh --geaendert --ohne-e2e` grün.
-- [ ] Commit `docs(anwender): Gefahrzeichen am Gefahrengebiet (LLH-2306)`.
+- [x] Kapitel `docs/anwender/kapitel/gefahren.md` und `lagekarte.md` nachziehen (Regeln in `docs/anwender/AGENTS.md`, Wächter laufen lassen).
+- [x] ESZ-Aufgabe (Zunder, Projekt ESZ) für die 8 Typen ohne Hinweis.
+- [x] `/verify` für Lagekarte und Gefahrenseite, Bilder der Änderung.
+- [x] `./scripts/check-all.sh --geaendert --ohne-e2e` grün.
+- [x] Commit `docs(anwender): Gefahrzeichen am Gefahrengebiet (LLH-2306)`.
