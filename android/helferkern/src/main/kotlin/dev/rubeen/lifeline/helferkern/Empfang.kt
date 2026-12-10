@@ -68,6 +68,20 @@ class Wiederverbindung {
     }
 }
 
+/**
+ * Wann der Helfer-Dienst den Gerätestrom zur Heimat neu verbindet (ADR-0176): Backoff wie
+ * [Empfang]; nur 401 (Freischaltung entzogen) beendet ihn, alles andere wartet.
+ */
+object Geraetestrom {
+    enum class Folge { VERBINDEN, WARTEN, ENTZOGEN }
+
+    fun nachAntwort(status: Int): Folge = when (status) {
+        in 200..299 -> Folge.VERBINDEN
+        401 -> Folge.ENTZOGEN
+        else -> Folge.WARTEN
+    }
+}
+
 /** Wie die Ortung im Helfer-Dienst gerade steht (Zeile der Benachrichtigung). */
 enum class Ortungslage(val text: String) {
     AN("Ortung an"),
@@ -133,4 +147,7 @@ object Dienstanzeige {
         }
         return "${ortung.text} · $empfang"
     }
+
+    /** Zeile ohne Kopplung, nur Alarmierung (ADR-0176): empfangsbereit oder verbindet. */
+    fun zeileAlarm(verbunden: Boolean): String = if (verbunden) AlarmAnzeige.DIENST_BEREIT else AlarmAnzeige.DIENST_VERBINDET
 }

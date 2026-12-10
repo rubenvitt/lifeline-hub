@@ -50,11 +50,11 @@
 - `object AlarmAnzeige` — je Schlüssel aus `texte` eine Konstante in UPPER_SNAKE (`KARTE_TITEL`, … `DIENST_VERBINDET`), `val ALLE: Map<String, String>`, `fun kommeIn(minuten: Int): String`.
 - `Testzustand`: `ALARMIERUNG("alarmierung")`, `ALARMIERUNG_HINWEIS("alarmierung-hinweis")`, `ALARM("alarm")`, `ALARM_BEANTWORTET("alarm-beantwortet")`.
 
-- [ ] **Step 1:** `AlarmeFaelleTest` über `GemeinsameFaelle` je Abschnitt: `antwort`, `minuten`, `anmelden`, `antwort_folge`, `join_folge`, `mitteilung`, `erinnerung` (Stufe und `praefix`), `texte` in beiden Richtungen gleich `AlarmAnzeige.ALLE`. `TestzustandTest` um die vier Werte ergänzen.
-- [ ] **Step 2:** `LC_ALL=C.UTF-8 android/gradlew -p android/helferkern test` → FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit `feat(helfer-android): Alarme im Kern (LLH-2568)`.
+- [x] **Step 1:** `AlarmeFaelleTest` über `GemeinsameFaelle` je Abschnitt: `antwort`, `minuten`, `anmelden`, `antwort_folge`, `join_folge`, `mitteilung`, `erinnerung` (Stufe und `praefix`), `texte` in beiden Richtungen gleich `AlarmAnzeige.ALLE`. `TestzustandTest` um die vier Werte ergänzen.
+- [x] **Step 2:** `LC_ALL=C.UTF-8 android/gradlew -p android/helferkern test` → FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit `feat(helfer-android): Alarme im Kern (LLH-2568)`.
 
 ### Task 2: Kern – Gerätestrom lesen und entscheiden
 
@@ -68,11 +68,11 @@
 - `object Geraetestrom { fun nachAntwort(status: Int): Folge }` mit `enum class Folge { VERBINDEN, WARTEN, ENTZOGEN }` (200 → VERBINDEN, 401 → ENTZOGEN, sonst WARTEN mit dem vorhandenen Backoff).
 - `Dienstanzeige.zeile` kennt den Stand ohne Kopplung (`AlarmAnzeige.DIENST_BEREIT` / `DIENST_VERBINDET`).
 
-- [ ] **Step 1:** Tests: `sse`-Fälle mit `Strom.GERAET`; Auftragsfälle (`helfer-auftrag.json` `sse`) mit `Strom.KOPPLUNG` unverändert; `Geraetestrom.nachAntwort`.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** Kern-Tests PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Tests: `sse`-Fälle mit `Strom.GERAET`; Auftragsfälle (`helfer-auftrag.json` `sse`) mit `Strom.KOPPLUNG` unverändert; `Geraetestrom.nachAntwort`.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** Kern-Tests PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 3: Serververbindung und Schalter
 
