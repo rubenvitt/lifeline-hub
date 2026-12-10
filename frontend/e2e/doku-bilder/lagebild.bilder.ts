@@ -11,6 +11,8 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *                         frontend/src/wetter/WetterKopfMarke.tsx (Wettermarke im Kopf, LLH-1117)
  *   etb-eintraege-neu.png frontend/src/pages/lage-dashboard/LagePaneele.tsx (MeldungsstromPaneel,
  *                         Paneel „Jüngste ETB-Einträge“)
+ *   bilanz.png            frontend/src/pages/lage-dashboard/LagePaneele.tsx (BilanzPaneel),
+ *                         frontend/src/components/instrument/diagramm/Bilanz.tsx (LLH-2361)
  */
 
 const KAPITEL = 'lagebild';
@@ -71,6 +73,17 @@ test.describe(KAPITEL, () => {
       .getByRole('button', { name: 'Gefahren' })
       .click();
     await expect(page).toHaveURL(new RegExp(`/einsaetze/${demo.id}/gefahren`));
+  });
+
+  test('Paneel „Bilanz“ mit Betroffenen und Kräften', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/lage-dashboard`);
+    const bilanz = page.getByRole('region', { name: 'Bilanz' });
+    await expect(bilanz.getByRole('img', { name: /^Betroffene: erfasst/ })).toBeVisible();
+    await expect(bilanz.getByRole('img', { name: /^Kräfte: geführt/ })).toBeVisible();
+    await fotografiere(bilanz, KAPITEL, 'bilanz');
   });
 
   test('Jüngste ETB-Einträge mit Sammelbanner für neue Einträge', async ({ page }) => {

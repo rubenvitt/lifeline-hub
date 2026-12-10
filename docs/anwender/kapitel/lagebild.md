@@ -2,7 +2,7 @@
 titel: Lagebild
 gruppen: [alle, fuehrung]
 reihenfolge: 400
-quellen: [frontend/src/pages/lage-dashboard/LageDashboardPage.tsx, frontend/src/lage/alarmZeile.ts, frontend/src/lage/useAlarmZeile.ts, frontend/src/lage/alarmZiel.ts, frontend/src/pages/lage-dashboard/LagePaneele.tsx, frontend/src/pages/lage-dashboard/lagebild.ts, frontend/src/pages/lage-dashboard/verlauf.ts, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/pages/gefahren/erlaeuterungen.ts, frontend/src/pages/gefahren/ErlaeuterungsMarke.tsx, frontend/src/pages/lage-dashboard/meldungsstrom.ts, frontend/src/pages/lage-dashboard/useLagebild.ts, frontend/src/pages/lage-dashboard/fuehrungsZahlen.ts, src/einsatz/lagekennzahl.rs, frontend/src/wetter/kopfWarnung.ts, frontend/src/wetter/WetterKopfMarke.tsx, frontend/src/api/queryKeys.ts, frontend/src/pages/lage-dashboard/LagebildGrossbild.tsx, frontend/src/pages/lage-dashboard/kennzahlAnzeige.ts, frontend/src/components/grossbild/, frontend/src/pages/einstellungen/EinsatzKennzahlen.tsx]
+quellen: [frontend/src/pages/lage-dashboard/LageDashboardPage.tsx, frontend/src/lage/alarmZeile.ts, frontend/src/lage/useAlarmZeile.ts, frontend/src/lage/alarmZiel.ts, frontend/src/pages/lage-dashboard/LagePaneele.tsx, frontend/src/pages/lage-dashboard/lagebild.ts, frontend/src/pages/lage-dashboard/verlauf.ts, frontend/src/components/instrument/diagramm/Bilanz.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/kraefte/kraefteBilanz.ts, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/pages/gefahren/erlaeuterungen.ts, frontend/src/pages/gefahren/ErlaeuterungsMarke.tsx, frontend/src/pages/lage-dashboard/meldungsstrom.ts, frontend/src/pages/lage-dashboard/useLagebild.ts, frontend/src/pages/lage-dashboard/fuehrungsZahlen.ts, src/einsatz/lagekennzahl.rs, frontend/src/wetter/kopfWarnung.ts, frontend/src/wetter/WetterKopfMarke.tsx, frontend/src/api/queryKeys.ts, frontend/src/pages/lage-dashboard/LagebildGrossbild.tsx, frontend/src/pages/lage-dashboard/kennzahlAnzeige.ts, frontend/src/components/grossbild/, frontend/src/pages/einstellungen/EinsatzKennzahlen.tsx]
 ---
 
 ## Überblick
@@ -147,6 +147,19 @@ Kennzahlenband: dessen Plätze folgen nur Festlegungen am Einsatz, nie einem Mes
   Sichtungskategorie; die Kennzahl „Betroffene“ nennt sie hinter den Patienten („3 Patienten · 2
   abgeschlossen“), „Verbleib offen“ zählt die Angetroffenen, bei denen noch nicht erfasst ist, wohin sie gegangen
   sind („wohin nicht erfasst“), und nennt, wie viele unterwegs sind.
+- **Bilanz** (eigene Reihe unter den Paneelen): woraus die Zahlen der Kennzahlen „In Versorgung“
+  und „Kräfte“ entstehen, über den ganzen Einsatz. Links die Betroffenen: „erfasst“ (alle
+  angetroffenen Personen), davon ab „entlassen“, „übergeben“ (Transport mit Übergabe),
+  „Notunterkunft“ und „verstorben“, ergibt „in Versorgung“. Die letzte Säule ist geteilt in „in
+  UHS“, „unterwegs“ und „übrige“; Vermisste und Abgemeldete stehen in keiner Säule, sondern im Satz
+  darunter („Nicht in der Bilanz: 2 vermisst“). Rechts die Kräfte als Personen: „geführt“ (aktiv
+  und entlassen), davon ab „entlassen“, ergibt „im Einsatz“, geteilt nach der Kräfte-Zeitachse in
+  „vor Ort“, „alarmiert“, „abgelöst“ (Schicht beendet, noch disponiert) und „ohne Zeitachse“. Jede
+  Säule trägt ihre Zahl und ihr Wort; ein Abgang ohne Person steht als „0“ da. Wer auf eine Säule
+  zeigt oder sie mit der Tastatur ansteuert, liest sie einzeln. Ohne Recht am Modul Personal steht
+  statt der Kräfte der Grund.
+
+  ![Paneel „Bilanz“ mit der Brücke der Betroffenen von „erfasst“ bis „in Versorgung“ und der Brücke der Kräfte von „geführt“ bis „im Einsatz“](../bilder/lagebild/bilanz.png)
 - **Jüngste ETB-Einträge:** die jüngsten Einträge des Einsatztagebuchs aller Typen, nicht nur
   Meldungen. Rechts im Kopf steht der Zustand der Leitung: „live“, „Verbindung wird aufgebaut“
   oder „Verbindung unterbrochen“, ohne Netz oder Server „offline“. Ein berichtigter Eintrag trägt wie im Einsatztagebuch die Marke

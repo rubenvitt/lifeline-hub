@@ -27,8 +27,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/uvwmvx6offsp02xm9jvywoy2 · Grundlag
 
 ## Die zwei Brücken
 
-Jede Säule trägt über sich die Zahl und unter sich das Wort, im SVG gezeichnet (nicht nur in der
-Ablesung, die nicht druckt). Zugänge und Bestand stehen auf der Grundlinie, Abgänge schweben vom
+Jede Säule trägt über sich die Zahl (im SVG) und unter sich das Wort (Text im Raster der Säulen,
+damit lange Worte am Handy umbrechen), dazu eine Zeile mit den Teilen der Endsäule; alles druckt,
+anders als die Ablesung. Zugänge und Bestand stehen auf der Grundlinie, Abgänge schweben vom
 vorigen Stand nach unten. Eine Abgangssäule mit 0 bleibt stehen (Wort und „0“), damit „keiner
 entlassen“ nicht wie „nicht erhoben“ aussieht.
 
@@ -87,15 +88,18 @@ Periode). Ohne Freigabe der Zeitachse bleibt die Endsäule ungeteilt.
 - **Fachregeln:** `personen/personenBilanz.ts` → `betroffenenBilanz(personen)`;
   `kraefte/kraefteBilanz.ts` → `kraefteBilanz(aktiv, entlassen, perioden | null, bisMs)`. Tests
   pinnen die Gleichheit mit `inVersorgung` bzw. `baueKraeftebild` an `lage/verdichtungFixture`.
-- **Lagebild:** Paneel „Bilanz“ neben „Verlauf“ (`LagePaneele.tsx`), beide Brücken
-  untereinander. Neue Quellen in `LAGEBILD_QUELLEN`: entlassenes Personal und Personal-Perioden,
-  mit den Keys, die der Kräfteverlauf schon nutzt (geteilter Cache), gebunden an das Modul
-  „personal“. Ohne Freigabe nur die Betroffenen-Brücke.
+- **Lagebild:** Paneel „Bilanz“ in eigener Reihe unter den Paneelen (`LagePaneele.tsx`), nach dem
+  Entwurf die Brücken nebeneinander (2 : 1), am Handy untereinander. Die Seite lädt entlassenes
+  Personal und Personal-Perioden selbst, mit den Keys des Kräfteverlaufs (geteilter Cache),
+  gebunden an das Modul „personal“; nicht in `LAGEBILD_QUELLEN`, weil der Lagevortrag sie nicht
+  braucht. Jede Brücke hängt an ihrer Quelle und nennt sonst den Grund.
 - **Einsatzbericht:** neue Inhaltsart `{ art: 'bilanz', … }` in `verdichtung.ts`, gezeichnet in
   `Bloecke.tsx` mit fester Breite. Block „Bilanz“, Abschnitt „Personen“: Betroffenen-Brücke über
   den Zahlen; Block „Kräfte“: Kräfte-Brücke mit Stand `bisMs`, Wort „Personen im Einsatz“, damit
   sie nicht mit der Einheiten-„Stärke“ verwechselt wird. Alle Stellen, die über `Inhalt.art`
   verzweigen, ziehen mit.
-- **Design System:** nach der Freigabe Entwurf des Paneels im Design System „Lifeline Hub“
-  (`docs/design/2026-12-10-bilanz-wasserfall/`), Karte für `Bilanz` in `PREVIEWS`, neu erzeugen.
+- **Design System:** Entwurf `docs/design/2026-12-10-bilanz-wasserfall/`
+  (https://claude.ai/artifact/MUy3WsVM78pPxRwhPEt736), Karte für `Bilanz` in `PREVIEWS`, neu
+  erzeugt. Farben (`bilanzFarbe`): Zugang grau („übrige“), Abgänge in der Rahmenfarbe, Bestand und
+  Teile in der Blau-Reihe der Vorgangsphasen, ohne neue Theme-Werte.
 - **Doku:** Kapitel Lagebild und Einsatzbericht je ein Absatz, Bilder per Bildlauf.
