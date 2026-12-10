@@ -23,12 +23,23 @@ final class HelferAlarmTests: XCTestCase {
 
         var anfragen: [URLRequest] = []
         var antworten: [String: [Antwort]] = [:]
+        /// Anfragen dieser Wege warten, bis `gibFrei` sie loslässt (Reihenfolge im Netz).
+        var gesperrt: Set<String> = []
+        private var wartende: [CheckedContinuation<Void, Never>] = []
+
+        func gibFrei(_ weg: String) {
+            gesperrt.remove(weg)
+            let alle = wartende
+            wartende = []
+            alle.forEach { $0.resume() }
+        }
 
         func senden(_ anfrage: URLRequest) async throws -> (Data, URLResponse) {
             anfragen.append(anfrage)
             // Eine echte Anfrage gibt den Hauptakteur frei; so trifft ein zweiter Tipp auf die erste.
             await Task.yield()
             let weg = "\(anfrage.httpMethod ?? "") \(anfrage.url?.path ?? "")"
+            while gesperrt.contains(weg) { await withCheckedContinuation { wartende.append($0) } }
             var antwort = Antwort(status: 204, json: "")
             if var liste = antworten[weg], !liste.isEmpty {
                 antwort = liste.removeFirst()
@@ -63,7 +74,6 @@ final class HelferAlarmTests: XCTestCase {
     private func system() -> Alarmsystem {
         var system = Alarmsystem()
         system.mitteilungenErlaubt = { self.mitteilungenErlaubt }
-        system.mitteilungenVerweigert = { !self.mitteilungenErlaubt }
         system.kritisch = { self.kritisch }
         system.token = {
             guard self.tokenDa else { throw Pushfehler() }
@@ -390,5 +400,143 @@ final class HelferAlarmTests: XCTestCase {
         await modell.ladeAlarme()
         XCTAssertEqual(modell.gezeigterAlarm?.id, 3)
         XCTAssertTrue(modell.zeigtAlarmknoepfe)
+    }
+
+    // MARK: Reihenfolge im Netz (Review)
+
+    static let wegPush = "PUT /api/helper-devices/me/push"
+    static let wegPushAb = "DELETE /api/helper-devices/me/push"
+
+    /// Lässt andere Aufgaben am Hauptakteur laufen, bis `bedingung` gilt (höchstens 200 Runden).
+    private func warte(bis bedingung: () -> Bool = { false }) async {
+        for _ in 0..<200 where !bedingung() { await Task.yield() }
+    }
+
+    private var methoden: [String] { netz.anfragen.map { $0.httpMethod ?? "" } }
+
+    /// Schnell aus und wieder an: das neue PUT wartet auf das DELETE; sonst löschte ein spätes
+    /// DELETE die neue Anmeldung, und die App hielte sich für angemeldet.
+    func testSchnellAusUndAnWartetAufDieAbmeldung() async throws {
+        let modell = try modell(alarmierung: true)
+        await modell.meldeGeraetPushAn()
+        netz.anfragen = []
+        netz.gesperrt = [Self.wegPushAb]
+        let aus = Task { await modell.setzeAlarmierung(false) }
+        await warte { self.netz.anfragen.count == 1 }
+        let an = Task { await modell.setzeAlarmierung(true) }
+        await warte()
+        XCTAssertEqual(methoden, ["DELETE"], "kein PUT, solange das DELETE läuft")
+        netz.gibFrei(Self.wegPushAb)
+        await aus.value
+        await an.value
+        XCTAssertEqual(methoden, ["DELETE", "PUT"])
+        XCTAssertTrue(modell.alarmierungAn)
+    }
+
+    /// Ausgeschaltet, während das PUT läuft: danach noch einmal abmelden.
+    func testAusschaltenWaehrendDerAnmeldungMeldetDanachAb() async throws {
+        let modell = try modell()
+        netz.gesperrt = [Self.wegPush]
+        let an = Task { await modell.setzeAlarmierung(true) }
+        await warte { self.netz.anfragen.count == 1 }
+        await modell.setzeAlarmierung(false)
+        netz.gibFrei(Self.wegPush)
+        await an.value
+        XCTAssertEqual(methoden, ["PUT", "DELETE", "DELETE"])
+        XCTAssertFalse(modell.alarmierungAn)
+    }
+
+    /// Ein Laden aus dem Takt, das vor dem Tippen begann, kennt den neuen Alarm nicht: es beendet
+    /// ihn nicht, und das verworfene Laden kommt danach.
+    func testEinVeraltetesLadenBeendetKeinenNeuenAlarm() async throws {
+        let modell = try modell()
+        netz.antworte(Self.wegAlarme, 200, "[]")
+        netz.antworte(Self.wegAlarme, 200, "[\(Self.alarm())]")
+        netz.gesperrt = [Self.wegAlarme]
+        let takt = Task { await modell.ladeAlarme() }
+        await warte { self.netz.anfragen.count == 1 }
+        modell.meldungAngetippt(alarm: 3)
+        await warte()
+        netz.gibFrei(Self.wegAlarme)
+        await takt.value
+        await warte { modell.gezeigterAlarm != nil }
+        XCTAssertFalse(modell.alarmBeendet)
+        XCTAssertEqual(modell.gezeigterAlarm?.id, 3)
+        XCTAssertTrue(modell.zeigtAlarmknoepfe)
+        XCTAssertEqual(netz.anfragen.count, 2)
+    }
+
+    /// Ohne Netz beim Öffnen: ein Hinweis statt eines Ladekreises ohne Ende.
+    func testOhneNetzZeigtDieSeiteEinenHinweis() async throws {
+        let modell = try modell()
+        netz.antworte(Self.wegAlarme, 0)
+        modell.oeffneAlarm(3)
+        await modell.ladeAlarme()
+        XCTAssertEqual(modell.alarmMeldung, AlarmAnzeige.hinweisNichtVerbunden)
+        XCTAssertFalse(modell.zeigtAlarmknoepfe)
+    }
+
+    /// Organisation ohne Ortung (422 `tracking_not_allowed`): einmal ohne Ortung anmelden, wie
+    /// Android.
+    func testOhneOrtungImEinsatzMeldetEinmalOhneOrtungAn() async throws {
+        ortungErlaubt = true
+        let modell = try await mitAlarm()
+        netz.antworte(Self.wegJoin42, 422, #"{"error":"x","reason":"tracking_not_allowed"}"#)
+        netz.antworte(Self.wegJoin42, 201, Self.zustand(), kopf: Self.sitzung)
+        await modell.antworte(.komme)
+        XCTAssertEqual(netz.anfragen.count, 3)
+        XCTAssertEqual(netz.body(1)?["track"] as? Bool, true)
+        XCTAssertEqual(netz.body(2)?["track"] as? Bool, false)
+        XCTAssertEqual(netz.body(2)?["alarm_id"] as? Int, 3)
+        XCTAssertEqual(modell.phase, .unbestaetigt)
+        XCTAssertFalse(modell.anmeldung.ortungGewuenscht)
+        XCTAssertEqual(modell.alarmMeldung, AlarmAnzeige.angemeldet)
+    }
+
+    func testOhneOrtungImEinsatzWiederholtNurEinmal() async throws {
+        ortungErlaubt = true
+        let modell = try await mitAlarm()
+        netz.antworte(Self.wegJoin42, 422, #"{"error":"x","reason":"tracking_not_allowed"}"#)
+        netz.antworte(Self.wegJoin42, 422, #"{"error":"x","reason":"tracking_not_allowed"}"#)
+        await modell.antworte(.komme)
+        XCTAssertEqual(netz.anfragen.count, 3)
+        XCTAssertEqual(modell.phase, .zuhause)
+    }
+
+    /// Entzug während der Antwort: der Alarm ist für dieses Handy vorbei, keine Knöpfe mehr.
+    func testEntzugBeendetDenAlarmAufDemHandy() async throws {
+        let modell = try await mitAlarm()
+        netz.antworte("POST /api/helper-devices/me/alarms/3/response", 401)
+        await modell.antworte(.komme)
+        XCTAssertEqual(modell.freischaltung, .entzogen)
+        XCTAssertTrue(modell.alarmBeendet)
+        XCTAssertFalse(modell.zeigtAlarmknoepfe)
+        XCTAssertTrue(modell.offeneAlarme.isEmpty)
+        XCTAssertEqual(modell.alarmMeldung, Anzeige.entzogen)
+    }
+
+    /// Ein geteiltes Gerät vergisst offene Alarme.
+    func testDerWechselAufGeteiltVergisstDieAlarme() async throws {
+        let modell = try await mitAlarm()
+        modell.aendereNutzung(.geteilt)
+        XCTAssertTrue(modell.offeneAlarme.isEmpty)
+        XCTAssertFalse(modell.zeigtAlarmknoepfe)
+    }
+
+    /// Die Seite ist zu, bevor die Antwort ankommt: die Antwort gilt (mit Anmelden), aber keine
+    /// Meldung auf einer anderen Seite.
+    func testEineSpaeteAntwortSchreibtNichtInEineAndereSeite() async throws {
+        let modell = try await mitAlarm()
+        let weg = "POST /api/helper-devices/me/alarms/3/response"
+        netz.antworte(Self.wegJoin42, 201, Self.zustand(), kopf: Self.sitzung)
+        netz.gesperrt = [weg]
+        let antwort = Task { await modell.antworte(.komme) }
+        await warte { self.netz.anfragen.count == 1 }
+        modell.oeffneAlarm(nil)
+        netz.gibFrei(weg)
+        await antwort.value
+        XCTAssertNil(modell.alarmMeldung)
+        XCTAssertEqual(modell.offeneAlarme.first?.response, "coming")
+        XCTAssertEqual(netz.anfragen.count, 2, "das Anmelden gilt trotzdem")
     }
 }

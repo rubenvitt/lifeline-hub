@@ -311,7 +311,6 @@ enum Geraetepush {
 @MainActor
 struct Alarmsystem {
     var mitteilungenErlaubt: @MainActor () async -> Bool = { await Mitteilungen.erlaubtOderFragen() }
-    var mitteilungenVerweigert: @MainActor () async -> Bool = { await Mitteilungen.freigabe() == .verweigert }
     var kritisch: @MainActor () async -> Bool = { await Mitteilungen.kritisch() }
     var token: @MainActor () async throws -> Data = { try await Geraetetoken.anfordern() }
     var anmeldung: @MainActor (Data, Bool) -> Pushanmeldung? = { Geraetepush.anmeldung(token: $0, kritisch: $1) }

@@ -43,7 +43,7 @@ struct AlarmSeite: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("deine-antwort")
                 }
-            } else if !modell.alarmBeendet {
+            } else if !modell.alarmBeendet, modell.alarmMeldung == nil {
                 ProgressView().frame(maxWidth: .infinity)
             }
             if let meldung = modell.alarmMeldung {

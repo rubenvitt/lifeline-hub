@@ -114,7 +114,8 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   (`alarm_id` 0) meldet nichts. **Antwort und Anmelden:** Alarmseite über jeder Phase (Mitteilung
   oder Band „Offener Alarm“); Antwort, Folge und Hinweise entscheidet der Kern (`Alarme`,
   `AlarmAnzeige`, Fälle `src-tauri/faelle/helfer-alarm.json`); nach „Komme“ meldet die App mit
-  `alarm_id` ohne Ziel an, Ortung nur mit schon erteiltem Recht, nie fragen; eine Antwort zur Zeit,
+  `alarm_id` ohne Ziel an, Ortung nur mit schon erteiltem Recht, nie fragen (422
+  `tracking_not_allowed`: einmal ohne Ortung, wie Android); eine Antwort zur Zeit,
   keine Wiederholung von selbst („Erneut anmelden“). Alarme nur im Speicher, kein Log von Text,
   Token oder Schlüssel. **Testzustände:** `alarmierung`, `alarmierung-hinweis`, `alarm`,
   `alarm-beantwortet`; Modelltests über die Naht `HelferModell.netz`
