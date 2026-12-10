@@ -1774,6 +1774,22 @@ final class HelferModell {
                 anmeldung.verarbeite(.dabeiGewaehlt(einsatzId: erster.id))
                 dabeiZiele = Beispiel.dabeiZiele
             }
+            // Alarmierung (ADR-0176): Karte an, mit Hinweis, und die Alarmseite offen und beantwortet.
+            switch testzustand {
+            case .alarmierung:
+                alarmierungAn = true
+            case .alarmierungHinweis:
+                alarmierungAn = true
+                alarmKritischFehlt = true
+            case .alarm, .alarmBeantwortet:
+                alarmierungAn = true
+                let alarm = testzustand == .alarm ? Beispiel.alarm : Beispiel.alarm.mit(Alarme.sendung(.kommeIn(10))!)
+                offeneAlarme = [alarm]
+                oeffneAlarm(alarm.id)
+                if testzustand == .alarmBeantwortet { alarmMeldung = AlarmAnzeige.angemeldet }
+            default:
+                break
+            }
         case .anmelden:
             anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             anmeldung.verarbeite(.gescannt(einladung))
@@ -1941,6 +1957,19 @@ enum Beispiel {
             person: state == "aktiv" ? .init(id: 5, name: "Max Mustermann") : nil,
             isTracker: true, trackingRequested: true, paused: false,
             expiresAt: "2026-11-25 22:00:00", serverTime: "2026-11-25 14:00:00")
+    }
+
+    /// Alarm „ÜBUNG“ an Einsatz 42, eben ausgelöst (Zeit in UTC wie vom Server).
+    static var alarm: HelferAlarm {
+        let jetzt = Date().addingTimeInterval(-120)
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = TimeZone(identifier: "UTC")
+        format.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return HelferAlarm(
+            id: 3, incidentId: 42, keyword: "ÜBUNG – Starkregen, Keller unter Wasser",
+            location: "Musterstadt, Marktplatz 1", text: "Sandsäcke füllen am Bauhof, Treffpunkt Tor 2",
+            triggeredAt: format.string(from: jetzt), response: nil, minutes: nil)
     }
 
     static let offenerAuftrag: Int64 = 7
