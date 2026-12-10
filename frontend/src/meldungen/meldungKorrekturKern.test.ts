@@ -71,19 +71,38 @@ describe('meldungKorrekturKern', () => {
 
   it('Lage-Angaben: nur Geändertes, leerer Text und entfernter Ort', () => {
     const vorher = { text: 'Brücke gesperrt', lat: 52, lon: 9 };
-    expect(lageAenderung(vorher, { text: 'Brücke gesperrt ', ort: { lat: 52, lon: 9 } })).toEqual(
-      {},
-    );
-    expect(lageAenderung(vorher, { text: '', ort: { lat: 52, lon: 9 } })).toEqual({
+    const bei = (lat: number, lon: number, text: string | null = null) => ({ text, lat, lon });
+    const ohne = { text: null, lat: null, lon: null };
+    expect(lageAenderung(vorher, { text: 'Brücke gesperrt ', ort: bei(52, 9) })).toEqual({});
+    expect(lageAenderung(vorher, { text: '', ort: bei(52, 9) })).toEqual({
       lage_text: '',
     });
-    expect(lageAenderung(vorher, { text: 'Brücke gesperrt', ort: null })).toEqual({
+    expect(lageAenderung(vorher, { text: 'Brücke gesperrt', ort: ohne })).toEqual({
       lat: null,
       lon: null,
     });
     expect(
-      lageAenderung({ text: 'x', lat: null, lon: null }, { text: 'x', ort: { lat: 1, lon: 2 } }),
+      lageAenderung({ text: 'x', lat: null, lon: null }, { text: 'x', ort: bei(1, 2) }),
     ).toEqual({ lat: 1, lon: 2 });
+  });
+
+  it('Lage-Angaben: der Ortstext geht für sich (LLH-2307)', () => {
+    const vorher = { text: 'x', lat: 52, lon: 9, ort: 'Hauptstr. 5' };
+    expect(
+      lageAenderung(vorher, { text: 'x', ort: { text: 'Hauptstr. 5', lat: 52, lon: 9 } }),
+    ).toEqual({});
+    expect(
+      lageAenderung(vorher, { text: 'x', ort: { text: 'Hauptstraße 5', lat: 52, lon: 9 } }),
+    ).toEqual({ lage_ort: 'Hauptstraße 5' });
+    expect(lageAenderung(vorher, { text: 'x', ort: { text: null, lat: null, lon: null } })).toEqual(
+      { lage_ort: null, lat: null, lon: null },
+    );
+    expect(
+      lageAenderung(
+        { text: 'x' },
+        { text: 'x', ort: { text: 'Brücke Nord', lat: null, lon: null } },
+      ),
+    ).toEqual({ lage_ort: 'Brücke Nord' });
   });
 });
 

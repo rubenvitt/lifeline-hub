@@ -709,24 +709,22 @@ describe('MeldungenPage', () => {
     expect(screen.queryByText(/übergeben/)).toBeNull();
   });
 
-  it('übernimmt eine Meldung in die Lage MIT Verortung (lat/lon im Request)', async () => {
+  it('übernimmt eine Meldung in die Lage MIT Verortung (Ort und lat/lon im Request)', async () => {
     markiereLagerelevant.mockResolvedValue(meldung({ lagerelevant: true }));
     renderPage();
     await screen.findByText('Florian Nord 1');
     await userEvent.click(
       within(await oeffneAktionsmenue()).getByRole('menuitem', { name: /In die Lage übernehmen/ }),
     );
-    // Die formatbewusste Eingabe (KoordinatenEingabe) ist ein Feld: im WGS84-Default wird "lat,
-    // lon" getippt.
-    const koordinate = await screen.findByPlaceholderText('Koordinate eingeben');
-    await userEvent.type(koordinate, '50.1, 8.6');
-    expect(koordinate).toHaveValue('50.1, 8.6');
+    // Das Ortsfeld (LLH-2307) erkennt eine getippte Koordinate ohne Server.
+    const ort = await screen.findByLabelText('Ort (optional)');
+    await userEvent.type(ort, '51.16040, 10.45140');
     await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
     await waitFor(() => expect(markiereLagerelevant).toHaveBeenCalledTimes(1));
     const [eid, mid, daten] = markiereLagerelevant.mock.calls[0];
     expect(eid).toBe(1);
     expect(mid).toBe(1);
-    expect(daten).toMatchObject({ lat: 50.1, lon: 8.6 });
+    expect(daten).toMatchObject({ lat: 51.1604, lon: 10.4514, ort: '51.16040, 10.45140' });
   });
 
   it('zeigt lagerelevante Meldung als markiert, ohne erneute Übergabe-Aktion', async () => {

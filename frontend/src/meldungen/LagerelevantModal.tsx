@@ -1,14 +1,19 @@
 import { Form, Input } from 'antd';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import type { Meldung } from '../api/types';
-import KoordinatenFeld from '../anzeige/KoordinatenFeld';
-import { alsLatLon, type KoordinatenWert } from '../anzeige/koordinatenWert';
+import { EinsatzOrtsfeld } from '../anzeige/EinsatzOrtsfeld';
+import type { OrtsfeldWert } from '../anzeige/Ortsfeld';
+import { ortEingabe, ortRegeln } from '../anzeige/ortsfeldFormular';
+import { MELDUNG_LAGE_ORT_MAX } from '../api/eingabegrenzen';
+import { zeichenGrenze } from '../components/zeichenGrenze';
 import { Feld } from '../components/instrument';
 
 export interface LagerelevantDaten {
   text?: string;
   lat?: number;
   lon?: number;
+  /** Ortstext der Verortung (LLH-2307). */
+  ort?: string;
 }
 
 interface Props {
@@ -32,7 +37,7 @@ interface Props {
 
 interface FormWerte {
   text?: string;
-  koord?: KoordinatenWert;
+  ort?: OrtsfeldWert;
 }
 
 /**
@@ -67,15 +72,15 @@ function LagerelevantDialog({
       titel="In die Lage übernehmen"
       form={form}
       breite={460}
-      initialValues={{ text: meldung?.inhalt ?? '', koord: null }}
+      initialValues={{ text: meldung?.inhalt ?? '' }}
       erfassenText="Übernehmen"
       laeuft={senden}
       speicherung={speicherung}
       speicherFehlerTitel="Nicht übernommen"
       onErfassen={(w) => {
         const text = w.text?.trim() ? w.text.trim() : undefined;
-        const koord = alsLatLon(w.koord);
-        return onUebergeben({ text, lat: koord?.lat, lon: koord?.lon });
+        const { text: ort, lat, lon } = ortEingabe(w.ort);
+        return onUebergeben({ text, lat, lon, ort });
       }}
       // Geschlossen hat der Aufrufer schon in seinem `onSuccess`.
       onFertig={() => {}}
@@ -84,7 +89,13 @@ function LagerelevantDialog({
       <Feld name="text" label="Lage-Text">
         <Input.TextArea rows={3} placeholder="Kurzbeschreibung für die Lage" />
       </Feld>
-      <KoordinatenFeld name="koord" label="Verortung (optional)" einsatzId={einsatzId} />
+      <Feld name="ort" label="Ort (optional)" rules={ortRegeln(MELDUNG_LAGE_ORT_MAX, 'Ort')}>
+        <EinsatzOrtsfeld
+          einsatzId={einsatzId}
+          etikett="Ort der Lagemeldung"
+          count={zeichenGrenze(MELDUNG_LAGE_ORT_MAX)}
+        />
+      </Feld>
     </ErfassungsModal>
   );
 }
