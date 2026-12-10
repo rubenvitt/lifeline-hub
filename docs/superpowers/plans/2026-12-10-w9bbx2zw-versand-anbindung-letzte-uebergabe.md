@@ -35,7 +35,7 @@ Datenfeld in `AdapterAnsicht.tsx`.
 ### Task 1: Spalte und Abfrage im Ausgang
 
 **Files:**
-- Create: `migrations/0453_ausgang_letzter_versuch.sql` (Nummer nach `check-migrationen.sh`)
+- Create: `migrations/0454_ausgang_letzter_versuch.sql` (Nummer nach `check-migrationen.sh`)
 - Modify: `src/ausgang/repo.rs` (`mark_begonnen`, neue Funktion)
 - Test: `src/ausgang/tests.rs`
 
