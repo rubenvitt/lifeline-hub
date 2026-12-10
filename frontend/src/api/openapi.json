@@ -1184,6 +1184,17 @@
             "format": "int64",
             "description": "Einträge des letzten erfolgreichen Abrufs."
           },
+          "letzte_uebergabe": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdapterUebergabe",
+                "description": "Nur bei einer Versand-Anbindung, die schon etwas zugestellt hat."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "letzter_erfolg_at": {
             "type": [
               "string",
@@ -1432,6 +1443,37 @@
               "null"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "AdapterUebergabe": {
+        "type": "object",
+        "description": "Der letzte Zustellversuch aus dem Ausgang über eine Versand-Anbindung (LLH-2160). Wire englisch,\nRust-Feld = Wire-Feld; nie Empfänger, Stelle, Betreff oder Inhalt.",
+        "required": [
+          "at",
+          "channel",
+          "state"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "Wann der Versuch begann."
+          },
+          "channel": {
+            "$ref": "#/components/schemas/KanalArt"
+          },
+          "error": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AusgangFehler"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/VersandZustand"
           }
         }
       },
