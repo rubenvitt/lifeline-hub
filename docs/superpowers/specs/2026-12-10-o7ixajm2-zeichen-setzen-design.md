@@ -64,7 +64,7 @@ sich in der Tür.
 Tastatur, B ist am Tablet der kürzeste Weg und ersetzt den heutigen „Hier Zeichen setzen“-Dialog;
 beide sind eine Komponente. C bringt am Tablet einen Griff weniger, kostet aber dauerhaft Fläche
 und passt nicht aufs Handy; C bleibt Rückfallweg, wenn die Prüfung an der Übungslage zeigt, dass
-der Kartenknopf zu weit weg ist. Die Wahl trifft Ruben an den Bildern (Zunder-Freigabe).
+der Kartenknopf zu weit weg ist. **Entschieden (Ruben, 10.12.2026): A + B.** C ist verworfen; der Entwurf C1 bleibt als Beleg.
 
 ## Entwurf
 
@@ -148,6 +148,14 @@ wie „Zuletzt“). Alles davon geht ohne Bibliotheksänderung.
 - Endgültiger Katalogumfang und Kürzel (mit Ruben an der Übungslage).
 - Prüfung an der Übungslage Starkregen mit Ruben (Ticket): A gegen C am Tablet.
 - Anwenderkapitel `lagekarte` und Bilder `taktisches-zeichen` ziehen mit (Mitänderungsregel).
-- Schnitt der Umsetzung (Vorschlag): 1 Wortkatalog + Schnellwahl (Tür A) + Stempel, 2 Tür B und
+- Schnitt der Umsetzung (freigegeben 10.12.2026, Aufgaben unten): 1 Wortkatalog + Schnellwahl (Tür A) + Stempel, 2 Tür B und
   Ersatz von `ZeichenHierDialog`, 3 Auswahl „danach beschreiben“ und Anheften, 4 Baukasten,
   5 Org-Ergänzung in Stammdaten.
+
+## Aufgaben (angelegt 10.12.2026)
+
+- Lifeline Hub: LLH-2575 Wortkatalog, Schnellwahl (Tür A) und Stempel · LLH-2576 Tür B, Ersatz
+  von `ZeichenHierDialog` · LLH-2577 Auswahl danach und Anheften · LLH-2578 Baukasten · LLH-2579
+  Org-Begriffe in den Stammdaten. 2–5 warten auf 1.
+- Einsatzzeichen: ESZ-156 Alltagsnamen und Suchwörter · ESZ-157 „Brand“ freistehend · ESZ-158
+  benannte Kompositionen prüfen.
