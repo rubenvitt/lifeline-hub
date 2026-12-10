@@ -40,6 +40,11 @@ const OHNE_EIGENE_GRENZE: &[(&str, &str, &str)] = &[
     ),
     (
         "GET",
+        "/api/helper-devices/me/live",
+        "SSE-Dauerverbindung eines Helfergeräts, Grenze je Gerät und insgesamt mit Lebensdauer in `live::strom` (ADR-0176)",
+    ),
+    (
+        "GET",
         "/api/backup",
         "eigene Sperre für einen Lauf und Leerlauf-Frist (LFH-926)",
     ),

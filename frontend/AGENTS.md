@@ -269,6 +269,19 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     an Form und Wort (schraffiertes Band, gefüllter Chip, immer „ÜBUNG“), nicht am Farbton: violett
     sind auch die ETB-Entscheidung, die Abschnittsflächen und das Führungscluster der Lagekarte. Das Band steht direkt unter dem Kopf und klebt in jeder Breite unter den übrigen
     Quellen der Kopfhöhe, über einem klebenden Seitenkopf (`useRahmenObenStapel`). In einer Hülle fester Höhe (Gerät) klebt es nicht.
+  - **Arbeitsmodus** (LLH-2305, Entwurf
+    `docs/superpowers/specs/2026-12-10-sbovli29-arbeitsmodus-ohne-rahmen-design.md`): Ein Modul mit
+    Registry-Merkmal `arbeitsmodus` (heute ETB und Lagekarte) lässt sich ohne Rail, Modulpanel,
+    Suchfeld, Hilfe, Benutzermenü, Wortmarke und Ortspfad bearbeiten. **Nie** ausgeblendet wird,
+    was einen Zustand oder Handlungsbedarf zeigt: Betriebszeile, Statuspunkt, Einsatznummer,
+    Führung, Übungsmarke und -band, Einsatzname, Eingänge, Alarmzentrale, Verbindung,
+    „Anmeldung endet“, Uhr, Alarmzone und alle Bänder; unter `lg` bleibt der Menüknopf. Einstieg
+    ist `?arbeitsmodus=1` (`mitArbeitsmodus`, Knopf „Arbeitsmodus“ im Seitenkopf ab `lg`,
+    Sprungpalette „… im Arbeitsmodus“); der Rahmen merkt Einsatz und Modul im Tab
+    (`einsatz/arbeitsmodus.ts`, `sessionStorage`) und räumt den Parameter, denn die Seiten bauen
+    ihre Adresse neu. Ein Modulwechsel und „Arbeitsmodus verlassen“ beenden ihn. Kein
+    Tastenkürzel, Esc gehört Zeichnen und Erfassung. Wächter: `EinsatzLayout.test.tsx`,
+    „Arbeitsmodus“.
   - **Sprunglink zum Inhalt** (nufmon70, Spec `einsatztauglichkeit-layout`, „Ein Sprunglink führt
     zum Inhalt“, WCAG 2.4.1): einmal in `BetriebsLayout` (`App.tsx`), vor der Betriebszeile
     (`components/SprungZumInhalt.tsx`); die Hilfe liegt außerhalb und bindet ihn selbst ein. Jeder

@@ -1,0 +1,106 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-10T14:00:00Z"
+  },
+  "title": "Taktische Zeichen setzen (LLH-2304)",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "A1-Schnellwahl.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "A · Suchen und stempeln: Schnellwahl, Wort „rtw“ · Fükw · Nacht"
+    },
+    "A2-Stempel.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "A · Stempel aktiv: zwei RTW gesetzt, der dritte folgt dem Zeiger · Fükw · Nacht"
+    },
+    "A3-Eigenschaften.dc.html": {
+      "x": 0,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "title": "A · Danach: Eigenschaften des gesetzten RTW in „Auswahl“ · Fükw · Nacht"
+    },
+    "A4-SchnellwahlTag.dc.html": {
+      "x": 1520,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "title": "A · Schnellwahl ohne Begriff: „Zuletzt“ und „Angeheftet“ · Fükw · Tag"
+    },
+    "B1-OrtZuerst.dc.html": {
+      "x": 0,
+      "y": 2040,
+      "w": 1280,
+      "h": 800,
+      "title": "B · Ort zuerst: langer Druck, Schnellwahl am Punkt · Tablet · Handschuh"
+    },
+    "B2-Handy.dc.html": {
+      "x": 1360,
+      "y": 2040,
+      "w": 390,
+      "h": 844,
+      "title": "B · Handy 390 × 844: Schnellwahl als Blatt von unten · komfortabel · Nacht"
+    },
+    "C1-Stempelleiste.dc.html": {
+      "x": 0,
+      "y": 3004,
+      "w": 1280,
+      "h": 800,
+      "title": "C · Stempelleiste am Kartenrand, RTW gewählt · Tablet · Handschuh"
+    },
+    "K1-Baukasten.dc.html": {
+      "x": 1360,
+      "y": 3004,
+      "w": 1440,
+      "h": 900,
+      "title": "Allen gemeinsam · „Eigenes Zeichen zusammensetzen …“: Baukasten in Fachsprache · Fükw · Nacht"
+    },
+    "V-Griffe.dc.html": {
+      "x": 0,
+      "y": 4024,
+      "w": 1440,
+      "h": 900,
+      "title": "Vergleich: Griffe bis zum gesetzten Zeichen"
+    }
+  },
+  "order": [
+    "A1-Schnellwahl.dc.html",
+    "A2-Stempel.dc.html",
+    "A3-Eigenschaften.dc.html",
+    "A4-SchnellwahlTag.dc.html",
+    "B1-OrtZuerst.dc.html",
+    "B2-Handy.dc.html",
+    "C1-Stempelleiste.dc.html",
+    "K1-Baukasten.dc.html",
+    "V-Griffe.dc.html"
+  ],
+  "notes": {
+    "titel": {
+      "x": 0,
+      "y": -300,
+      "text": "Taktische Zeichen setzen: drei Abläufe, ein Wortkatalog, Stempel bis „Fertig“",
+      "kind": "title1",
+      "maxW": 2960
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Lifeline Hub",
+      "namespace": "lifeline-hub",
+      "artifact": "https://claude.ai/artifact/DKJZJmJyX8CkE4dBJAPyF5",
+      "version": null,
+      "copiedAt": "2026-12-10T14:00:00Z"
+    }
+  ]
+}

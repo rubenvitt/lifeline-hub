@@ -1,8 +1,10 @@
 //! Push-Anmeldung der iOS-Helfer-App (Spec
-//! `docs/superpowers/specs/2026-11-25-c19brpvf-helfer-pager-design.md`, ADR-0111): je Helfer-Kopplung
-//! höchstens eine, mit der Kopplung gelöscht (`ON DELETE CASCADE`) und von jedem Endweg geräumt
-//! ([`delete_registration`], [`delete_ended`]). Kein Verweis auf Benutzer oder Sitzung: die Anmeldung
-//! gehört der Kopplung.
+//! `docs/superpowers/specs/2026-11-25-c19brpvf-helfer-pager-design.md`, ADR-0111, ADR-0176). Zwei
+//! Halter, je höchstens eine Anmeldung: eine Helfer-Kopplung (Aufträge, `helfer_push_anmeldung`),
+//! mit der Kopplung gelöscht (`ON DELETE CASCADE`) und von jedem Endweg geräumt
+//! ([`delete_registration`], [`delete_ended`]), und ein freigeschaltetes Helfergerät (Alarme,
+//! `helfer_geraet_push`), das sie bis zu Sperre oder Entfernen behält. Kein Verweis auf Benutzer
+//! oder Sitzung.
 
 use crate::error::AppError;
 use crate::ios_push::relais::Umgebung;
@@ -22,6 +24,97 @@ pub struct HelferPushAnmeldung {
     pub kritisch: bool,
 }
 
+/// Die Push-Anmeldung eines Helfergeräts für Alarme (`PUT /api/helper-devices/me/push`,
+/// ADR-0176); Felder wie [`HelferPushAnmeldung`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelferGeraetPush {
+    pub geraet_id: i64,
+    pub kennung: String,
+    pub token: String,
+    pub umgebung: Umgebung,
+    pub schluessel: [u8; 32],
+    pub kritisch: bool,
+}
+
+/// Was Speicher und Versand (`ios_push::helfer`) von einer Anmeldung brauchen, gleich wem sie
+/// gehört.
+pub trait HelferPush: Clone + Send + 'static {
+    /// Tabelle und Spalte des Halters.
+    const ORT: (&'static str, &'static str);
+    /// Kopplung bzw. Gerät.
+    fn halter(&self) -> i64;
+    fn kennung(&self) -> &str;
+    fn token(&self) -> &str;
+    fn umgebung(&self) -> Umgebung;
+    fn schluessel(&self) -> &[u8; 32];
+    fn kritisch(&self) -> bool;
+    fn aus_zeile(z: Zeile, schluessel: [u8; 32]) -> Self;
+}
+
+impl HelferPush for HelferPushAnmeldung {
+    const ORT: (&'static str, &'static str) = ("helfer_push_anmeldung", "kopplung_id");
+    fn halter(&self) -> i64 {
+        self.kopplung_id
+    }
+    fn kennung(&self) -> &str {
+        &self.kennung
+    }
+    fn token(&self) -> &str {
+        &self.token
+    }
+    fn umgebung(&self) -> Umgebung {
+        self.umgebung
+    }
+    fn schluessel(&self) -> &[u8; 32] {
+        &self.schluessel
+    }
+    fn kritisch(&self) -> bool {
+        self.kritisch
+    }
+    fn aus_zeile(z: Zeile, schluessel: [u8; 32]) -> Self {
+        Self {
+            kopplung_id: z.halter,
+            umgebung: z.umgebung(),
+            kennung: z.kennung,
+            token: z.token,
+            schluessel,
+            kritisch: z.kritisch,
+        }
+    }
+}
+
+impl HelferPush for HelferGeraetPush {
+    const ORT: (&'static str, &'static str) = ("helfer_geraet_push", "geraet_id");
+    fn halter(&self) -> i64 {
+        self.geraet_id
+    }
+    fn kennung(&self) -> &str {
+        &self.kennung
+    }
+    fn token(&self) -> &str {
+        &self.token
+    }
+    fn umgebung(&self) -> Umgebung {
+        self.umgebung
+    }
+    fn schluessel(&self) -> &[u8; 32] {
+        &self.schluessel
+    }
+    fn kritisch(&self) -> bool {
+        self.kritisch
+    }
+    fn aus_zeile(z: Zeile, schluessel: [u8; 32]) -> Self {
+        Self {
+            geraet_id: z.halter,
+            umgebung: z.umgebung(),
+            kennung: z.kennung,
+            token: z.token,
+            schluessel,
+            kritisch: z.kritisch,
+        }
+    }
+}
+
 fn umgebung_text(u: Umgebung) -> &'static str {
     match u {
         Umgebung::Sandbox => "sandbox",
@@ -29,44 +122,51 @@ fn umgebung_text(u: Umgebung) -> &'static str {
     }
 }
 
-/// Legt die Anmeldung der Kopplung an oder ersetzt sie.
-pub async fn save_registration(pool: &SqlitePool, a: &HelferPushAnmeldung) -> Result<(), AppError> {
-    sqlx::query(
-        "INSERT INTO helfer_push_anmeldung \
-           (kopplung_id, kennung, token, umgebung, schluessel, kritisch, angelegt_at) \
+/// Legt die Anmeldung des Halters an oder ersetzt sie.
+async fn speichern<A: HelferPush>(pool: &SqlitePool, a: &A) -> Result<(), AppError> {
+    let (tabelle, spalte) = A::ORT;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO {tabelle} \
+           ({spalte}, kennung, token, umgebung, schluessel, kritisch, angelegt_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?) \
-         ON CONFLICT (kopplung_id) DO UPDATE SET kennung = excluded.kennung, \
+         ON CONFLICT ({spalte}) DO UPDATE SET kennung = excluded.kennung, \
            token = excluded.token, umgebung = excluded.umgebung, \
            schluessel = excluded.schluessel, kritisch = excluded.kritisch, \
-           angelegt_at = excluded.angelegt_at",
-    )
-    .bind(a.kopplung_id)
-    .bind(&a.kennung)
-    .bind(&a.token)
-    .bind(umgebung_text(a.umgebung))
-    .bind(a.schluessel.as_slice())
-    .bind(a.kritisch)
+           angelegt_at = excluded.angelegt_at"
+    )))
+    .bind(a.halter())
+    .bind(a.kennung())
+    .bind(a.token())
+    .bind(umgebung_text(a.umgebung()))
+    .bind(a.schluessel().as_slice())
+    .bind(a.kritisch())
     .bind(crate::zeit::jetzt())
     .execute(pool)
     .await?;
     Ok(())
 }
 
-/// Löscht die Anmeldung der Kopplung (Abmelden, Token ungültig, Ende der Kopplung).
-pub async fn delete_registration(
+/// Löscht die Anmeldung des Halters; mit `token` nur, wenn sie noch dieses Token trägt.
+async fn loeschen<A: HelferPush>(
     conn: &mut SqliteConnection,
-    kopplung_id: i64,
+    halter: i64,
+    token: Option<&str>,
 ) -> Result<(), AppError> {
-    sqlx::query("DELETE FROM helfer_push_anmeldung WHERE kopplung_id = ?")
-        .bind(kopplung_id)
-        .execute(&mut *conn)
-        .await?;
+    let (tabelle, spalte) = A::ORT;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DELETE FROM {tabelle} WHERE {spalte} = ?1 AND (?2 IS NULL OR token = ?2)"
+    )))
+    .bind(halter)
+    .bind(token)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
+/// Eine gespeicherte Anmeldung, der Halter als `halter`.
 #[derive(sqlx::FromRow)]
-struct Zeile {
-    kopplung_id: i64,
+pub struct Zeile {
+    halter: i64,
     kennung: String,
     token: String,
     umgebung: String,
@@ -74,54 +174,91 @@ struct Zeile {
     kritisch: bool,
 }
 
-/// Die Anmeldungen der Kopplungen `kopplung_ids`; eine Zeile mit kaputtem Schlüssel fällt weg.
-pub async fn load_registrations(
-    pool: &SqlitePool,
-    kopplung_ids: &[i64],
-) -> Result<Vec<HelferPushAnmeldung>, AppError> {
-    if kopplung_ids.is_empty() {
+impl Zeile {
+    fn umgebung(&self) -> Umgebung {
+        match self.umgebung.as_str() {
+            "production" => Umgebung::Production,
+            _ => Umgebung::Sandbox,
+        }
+    }
+}
+
+/// Die Anmeldungen der Halter `ids`; eine Zeile mit kaputtem Schlüssel fällt weg.
+async fn laden<A: HelferPush>(pool: &SqlitePool, ids: &[i64]) -> Result<Vec<A>, AppError> {
+    if ids.is_empty() {
         return Ok(Vec::new());
     }
-    let ids = serde_json::to_string(kopplung_ids).map_err(|e| AppError::Internal(e.to_string()))?;
-    let zeilen: Vec<Zeile> = sqlx::query_as(
-        "SELECT kopplung_id, kennung, token, umgebung, schluessel, kritisch \
-         FROM helfer_push_anmeldung \
-         WHERE kopplung_id IN (SELECT value FROM json_each(?)) ORDER BY kopplung_id",
-    )
+    let (tabelle, spalte) = A::ORT;
+    let ids = serde_json::to_string(ids).map_err(|e| AppError::Internal(e.to_string()))?;
+    let zeilen: Vec<Zeile> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {spalte} AS halter, kennung, token, umgebung, schluessel, kritisch \
+         FROM {tabelle} WHERE {spalte} IN (SELECT value FROM json_each(?)) ORDER BY {spalte}"
+    )))
     .bind(ids)
     .fetch_all(pool)
     .await?;
     Ok(zeilen
         .into_iter()
-        .filter_map(|z| {
-            Some(HelferPushAnmeldung {
-                kopplung_id: z.kopplung_id,
-                kennung: z.kennung,
-                token: z.token,
-                umgebung: match z.umgebung.as_str() {
-                    "production" => Umgebung::Production,
-                    _ => Umgebung::Sandbox,
-                },
-                schluessel: z.schluessel.try_into().ok()?,
-                kritisch: z.kritisch,
-            })
+        .filter_map(|mut z| {
+            let schluessel = std::mem::take(&mut z.schluessel).try_into().ok()?;
+            Some(A::aus_zeile(z, schluessel))
         })
         .collect())
 }
 
-/// Löscht die Anmeldung nur, wenn sie noch dieses Token trägt: das Relais meldete es ungültig, die
-/// App kann inzwischen ein neues angemeldet haben.
-pub async fn delete_registration_with_token(
+/// Legt die Anmeldung der Kopplung an oder ersetzt sie.
+pub async fn save_registration(pool: &SqlitePool, a: &HelferPushAnmeldung) -> Result<(), AppError> {
+    speichern(pool, a).await
+}
+
+/// Löscht die Anmeldung der Kopplung (Abmelden, Token ungültig, Ende der Kopplung).
+pub async fn delete_registration(
     conn: &mut SqliteConnection,
     kopplung_id: i64,
+) -> Result<(), AppError> {
+    loeschen::<HelferPushAnmeldung>(conn, kopplung_id, None).await
+}
+
+/// Die Anmeldungen der Kopplungen `kopplung_ids`; eine Zeile mit kaputtem Schlüssel fällt weg.
+pub async fn load_registrations(
+    pool: &SqlitePool,
+    kopplung_ids: &[i64],
+) -> Result<Vec<HelferPushAnmeldung>, AppError> {
+    laden(pool, kopplung_ids).await
+}
+
+/// Löscht die Anmeldung nur, wenn sie noch dieses Token trägt: das Relais meldete es ungültig, die
+/// App kann inzwischen ein neues angemeldet haben. Für beide Halter.
+pub async fn delete_with_token<A: HelferPush>(
+    conn: &mut SqliteConnection,
+    halter: i64,
     token: &str,
 ) -> Result<(), AppError> {
-    sqlx::query("DELETE FROM helfer_push_anmeldung WHERE kopplung_id = ? AND token = ?")
-        .bind(kopplung_id)
-        .bind(token)
-        .execute(&mut *conn)
-        .await?;
-    Ok(())
+    loeschen::<A>(conn, halter, Some(token)).await
+}
+
+/// Legt die Anmeldung des Geräts an oder ersetzt sie (ADR-0176).
+pub async fn save_device_registration(
+    pool: &SqlitePool,
+    a: &HelferGeraetPush,
+) -> Result<(), AppError> {
+    speichern(pool, a).await
+}
+
+/// Löscht die Anmeldung des Geräts (Abmelden, Sperre).
+pub async fn delete_device_registration(
+    conn: &mut SqliteConnection,
+    geraet_id: i64,
+) -> Result<(), AppError> {
+    loeschen::<HelferGeraetPush>(conn, geraet_id, None).await
+}
+
+/// Die Anmeldungen der Geräte `geraet_ids`; eine Zeile mit kaputtem Schlüssel fällt weg.
+pub async fn load_device_registrations(
+    pool: &SqlitePool,
+    geraet_ids: &[i64],
+) -> Result<Vec<HelferGeraetPush>, AppError> {
+    laden(pool, geraet_ids).await
 }
 
 /// Räumt Anmeldungen beendeter Kopplungen: widerrufen, abgelaufen, abgelehnt, oder ihr Einsatz ist

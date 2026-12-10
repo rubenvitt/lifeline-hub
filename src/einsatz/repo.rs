@@ -987,6 +987,8 @@ pub struct Abgeschlossen {
     /// Einsatzfahrzeuge, deren Kopplung oder Einwurf-Position der Abschluss entfernt hat
     /// (LLH-2091); die Route meldet sie nach dem Commit als `fahrzeug`.
     pub ortung_ef_ids: Vec<i64>,
+    /// Helfer-Alarme, die der Abschluss beendet hat; die Route meldet das Ende nach dem Commit.
+    pub helfer_alarm_ids: Vec<i64>,
 }
 
 /// Wortlaut des System-Eintrags, den der Abschluss schreibt (LLH-1814, Spec `einsatz-abschluss`,
@@ -1024,6 +1026,7 @@ pub async fn abschliessen(
 
     let mut etb_eintrag_ids = Vec::new();
     let mut ortung_ef_ids: Vec<i64> = Vec::new();
+    let mut helfer_alarm_ids: Vec<i64> = Vec::new();
     let mut drohnen_abgeschaltet = Vec::new();
     let mut tx = pool.begin().await?;
     let ergebnis = sqlx::query(
@@ -1081,6 +1084,17 @@ pub async fn abschliessen(
         // Helfer-App: mit dem Einsatz endet jede Helfer-Kopplung (über den Status); die Position
         // der georteten Personen geht nicht ins Archiv (Spec Helfer-App, „Personenposition“).
         crate::helfer::ende::beende_ortung_im_einsatz(&mut tx, einsatz_id).await?;
+        // Helfer-Alarm: offene Alarme enden mit dem Einsatz, je Alarm ein ETB-Eintrag mit den
+        // Zählungen der Antworten (Spec Helfer-Alarm, „Ende“).
+        let (ids, etb_ids) = crate::helfer::alarm::beende_alle_im_einsatz(
+            &mut tx,
+            einsatz_id,
+            "incident_closed",
+            Some(von_benutzer_id),
+        )
+        .await?;
+        helfer_alarm_ids = ids;
+        etb_eintrag_ids.extend(etb_ids);
         // Stufe 2 (ADR-0111): nach dem Einsatz geht kein Auftrag mehr an eine Helfer-App.
         sqlx::query(
             "DELETE FROM helfer_push_anmeldung WHERE kopplung_id IN \
@@ -1220,6 +1234,7 @@ pub async fn abschliessen(
         etb_eintrag_ids,
         ortung_ef_ids,
         drohnen_abgeschaltet,
+        helfer_alarm_ids,
     })
 }
 

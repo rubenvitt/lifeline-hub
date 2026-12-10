@@ -180,6 +180,24 @@ pub async fn notify_wechsel(pool: &SqlitePool, live: &crate::live::LiveHub, eins
         Ok(None) => {}
         Err(e) => tracing::warn!(einsatz_id, error = %e, "Umnummerierungs-Eintrag nicht lesbar"),
     }
+    // Helfer-Alarm: die beim Wechsel beendeten Alarme (`werde_spiegel` hat keinen `LiveHub`) melden
+    // ihr Ende jetzt den Geräten; nur die jüngst beendeten, damit alte nicht ewig neu gemeldet
+    // werden.
+    let beendet: Result<Vec<i64>, sqlx::Error> = sqlx::query_scalar(
+        "SELECT id FROM helfer_alarm WHERE einsatz_id = ? AND beendet_grund = 'lead_changed' \
+         AND beendet_at >= datetime('now', '-5 minutes')",
+    )
+    .bind(einsatz_id)
+    .fetch_all(pool)
+    .await;
+    match beendet {
+        Ok(ids) => {
+            for alarm_id in ids {
+                crate::helfer::alarm::melde_ende(pool, live, alarm_id).await;
+            }
+        }
+        Err(e) => tracing::warn!(einsatz_id, error = %e, "Ende der Helfer-Alarme nicht gelesen"),
+    }
 }
 
 /// Schreibt beim Start den Schalter. An: die Akten entscheiden, Spiegel folgen ihnen. Aus: es

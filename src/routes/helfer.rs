@@ -942,36 +942,13 @@ pub async fn push_anmelden(
     HelferSitzung(g): HelferSitzung,
     JsonBody(body): JsonBody<HelperPushBody>,
 ) -> Result<StatusCode, AppError> {
-    let kennung = body.registration_id.trim();
-    uuid::Uuid::parse_str(kennung)
-        .map_err(|_| AppError::Validation("registration_id ist keine UUID".into()))?;
-    let token = body.token.trim();
-    if token.is_empty()
-        || token.len() > PUSH_TOKEN_MAX
-        || !token.chars().all(|c| c.is_ascii_hexdigit())
-    {
-        return Err(AppError::Validation(format!(
-            "token muss 1 bis {PUSH_TOKEN_MAX} Hex-Zeichen lang sein"
-        )));
-    }
-    let umgebung = match body.environment.as_str() {
-        "sandbox" => crate::ios_push::relais::Umgebung::Sandbox,
-        "production" => crate::ios_push::relais::Umgebung::Production,
-        _ => {
-            return Err(AppError::Validation(
-                "environment muss sandbox oder production sein".into(),
-            ))
-        }
-    };
-    let schluessel: [u8; 32] = crate::web_push::krypto::b64_lesen(body.key.trim())
-        .and_then(|b| b.try_into().ok())
-        .ok_or_else(|| AppError::Validation("key muss 32 Byte als Base64url sein".into()))?;
+    let (kennung, token, umgebung, schluessel) = body.pruefen()?;
     helfer::push::save_registration(
         &state.pool,
         &helfer::push::HelferPushAnmeldung {
             kopplung_id: g.kopplung_id,
-            kennung: kennung.to_string(),
-            token: token.to_string(),
+            kennung,
+            token,
             umgebung,
             schluessel,
             kritisch: body.critical_alerts,
@@ -979,6 +956,40 @@ pub async fn push_anmelden(
     )
     .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+impl HelperPushBody {
+    /// Prüft die Felder: `(kennung, token, umgebung, schluessel)`, 400 bei falschem Feld. Auch für
+    /// `PUT /api/helper-devices/me/push` (ADR-0176).
+    pub fn pruefen(
+        &self,
+    ) -> Result<(String, String, crate::ios_push::relais::Umgebung, [u8; 32]), AppError> {
+        let kennung = self.registration_id.trim();
+        uuid::Uuid::parse_str(kennung)
+            .map_err(|_| AppError::Validation("registration_id ist keine UUID".into()))?;
+        let token = self.token.trim();
+        if token.is_empty()
+            || token.len() > PUSH_TOKEN_MAX
+            || !token.chars().all(|c| c.is_ascii_hexdigit())
+        {
+            return Err(AppError::Validation(format!(
+                "token muss 1 bis {PUSH_TOKEN_MAX} Hex-Zeichen lang sein"
+            )));
+        }
+        let umgebung = match self.environment.as_str() {
+            "sandbox" => crate::ios_push::relais::Umgebung::Sandbox,
+            "production" => crate::ios_push::relais::Umgebung::Production,
+            _ => {
+                return Err(AppError::Validation(
+                    "environment muss sandbox oder production sein".into(),
+                ))
+            }
+        };
+        let schluessel: [u8; 32] = crate::web_push::krypto::b64_lesen(self.key.trim())
+            .and_then(|b| b.try_into().ok())
+            .ok_or_else(|| AppError::Validation("key muss 32 Byte als Base64url sein".into()))?;
+        Ok((kennung.to_string(), token.to_string(), umgebung, schluessel))
+    }
 }
 
 /// DELETE /api/devices/me/push — meldet die Push-Anmeldung ab; 204, auch ohne Anmeldung.

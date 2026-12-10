@@ -59,6 +59,15 @@ pub const HELFERGERAET_ROUTEN: &[(&str, &str)] = &[
     // Sichtungen der Helfer-App: Einsätze zum Senden und Senden (LLH-2444, ADR-0156).
     ("GET", "/api/helper-devices/me/triage/incidents"),
     ("POST", "/api/helper-devices/me/incidents/{id}/triage"),
+    // Alarmierung (ADR-0176): Push-Anmeldung des Geräts und Live-Strom.
+    ("PUT", "/api/helper-devices/me/push"),
+    ("DELETE", "/api/helper-devices/me/push"),
+    ("GET", "/api/helper-devices/me/live"),
+    // Antworten, Zustellnachweis und Probealarm am Gerät.
+    ("GET", "/api/helper-devices/me/alarms"),
+    ("POST", "/api/helper-devices/me/alarms/{id}/response"),
+    ("POST", "/api/helper-devices/me/alarms/{id}/delivered"),
+    ("POST", "/api/helper-devices/me/test-alarm"),
 ];
 
 /// Wert von `reason` im 409, wenn die Selbstanmeldung am Einsatz aus ist.
@@ -257,6 +266,8 @@ pub struct HelferGeraetAnzeige {
     /// Letzte Anfrage mit dem Schlüssel (Takt [`ZULETZT_GESEHEN_TAKT_MINUTEN`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_seen_at: Option<String>,
+    /// Gruppen, in denen das Gerät ist (`helfer_geraet_gruppe`), nach Kennung.
+    pub group_ids: Vec<i64>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -269,6 +280,7 @@ struct AnzeigeZeile {
     beantragt_at: String,
     geschaltet_at: Option<String>,
     zuletzt_gesehen_at: Option<String>,
+    gruppen: String,
 }
 
 fn zustand_aus(id: i64, wert: &str) -> Result<GeraetZustand, AppError> {
@@ -280,7 +292,9 @@ fn zustand_aus(id: i64, wert: &str) -> Result<GeraetZustand, AppError> {
 pub async fn liste(pool: &SqlitePool, org_id: i64) -> Result<Vec<HelferGeraetAnzeige>, AppError> {
     let zeilen: Vec<AnzeigeZeile> = sqlx::query_as(
         "SELECT id, name_bei_antrag, geraetename, geteilt <> 0 AS geteilt, zustand, \
-                beantragt_at, geschaltet_at, zuletzt_gesehen_at \
+                beantragt_at, geschaltet_at, zuletzt_gesehen_at, \
+                (SELECT json_group_array(gruppe_id) FROM helfer_geraet_gruppe \
+                 WHERE geraet_id = helfer_geraet.id) AS gruppen \
          FROM helfer_geraet WHERE org_id = ? \
          ORDER BY zustand = 'beantragt' DESC, beantragt_at DESC, id DESC",
     )
@@ -299,6 +313,9 @@ pub async fn liste(pool: &SqlitePool, org_id: i64) -> Result<Vec<HelferGeraetAnz
                 requested_at: z.beantragt_at,
                 switched_at: z.geschaltet_at,
                 last_seen_at: z.zuletzt_gesehen_at,
+                group_ids: serde_json::from_str(&z.gruppen).map_err(|e| {
+                    AppError::Internal(format!("Gruppen von Helfergerät {}: {e}", z.id))
+                })?,
             })
         })
         .collect()
@@ -380,6 +397,13 @@ pub async fn schalten(
     .bind(geraet_id)
     .execute(&mut *conn)
     .await?;
+    // Ein gesperrtes Gerät bekommt keinen Alarm-Push mehr; Entsperren verlangt eine neue Anmeldung.
+    if ziel == Gesperrt {
+        sqlx::query("DELETE FROM helfer_geraet_push WHERE geraet_id = ?")
+            .bind(geraet_id)
+            .execute(&mut *conn)
+            .await?;
+    }
     Ok(true)
 }
 

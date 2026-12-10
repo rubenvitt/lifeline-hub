@@ -129,6 +129,11 @@ export interface ModulEintrag {
    * `hilfe/kontextKapitel.guard.test.ts` prüft, dass es das Kapitel gibt.
    */
   hilfeKapitel: string;
+  /**
+   * Das Modul lässt sich im Arbeitsmodus bearbeiten: ohne Rail, Modulpanel, Suche, Hilfe,
+   * Benutzermenü und Ortspfad (LLH-2305, `frontend/AGENTS.md`, Rahmen, „Arbeitsmodus“).
+   */
+  arbeitsmodus?: true;
 }
 
 /**
@@ -252,6 +257,7 @@ export const modulRegistry: ModulEintrag[] = [
     beschreibung: 'Einsatztagebuch',
     zaehlerQuelle: 'etb',
     schlagworte: ['Tagebuch', 'Einsatztagebuch'],
+    arbeitsmodus: true,
   },
   {
     key: 'einsatzdaten',
@@ -508,6 +514,7 @@ export const modulRegistry: ModulEintrag[] = [
     hilfeKapitel: 'lagekarte',
     status: 'fertig',
     beschreibung: 'Einsatzort, Objekte, Gefahrengebiete',
+    arbeitsmodus: true,
   },
   {
     key: 'lageberichte',

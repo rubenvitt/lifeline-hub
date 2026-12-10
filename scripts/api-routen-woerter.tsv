@@ -14,6 +14,7 @@ admin	-
 administration	Verwaltung
 agenda-items	Programmpunkte
 alarm	Alarmmeldung
+alarms	-
 also-local	auch lokal
 animals	Tiere
 annul	stornieren
@@ -94,6 +95,7 @@ deactivate	deaktivieren
 decision	Entscheidung
 decline	ablehnen
 defaults	Vorgaben
+delivered	zugestellt
 deliveries	Versände
 demo-data	Demo-Daten
 departures	Abmeldungen
@@ -145,11 +147,14 @@ generate	erzeugen
 geocoder	-
 glyphs	-
 grant	Freigabe
+groups	Gruppen
 hand-over	übergeben
 handovers	Wechsel
 hazard-areas	Gefahrengebiete
 health	-
+helper-alarms	Helferalarme
 helper-devices	Helfergeräte
+helper-groups	Helfergruppen
 helpers	Helfer
 history	Verlauf
 hls	-
@@ -272,6 +277,7 @@ pzc-lists	PZC-Listen
 qualifications	Qualifikationen
 raster	-
 rating	Bewertung
+reachability	Erreichbarkeit
 reactivate	reaktivieren
 read	gelesen
 read-marker	Lesemarke
@@ -300,6 +306,7 @@ requests	Anträge
 reset	-
 resource-request	Nachforderung
 resource-requests	Nachforderungen
+response	Antwort
 restore	wiederherstellen
 resubmit	erneut vorlegen
 resume	fortsetzen
@@ -357,6 +364,7 @@ task	Auftrag
 tasks	Aufträge
 template	Vorlage
 test	-
+test-alarm	Probealarm
 thumb	Vorschaubild
 tile	-
 tilejson	-

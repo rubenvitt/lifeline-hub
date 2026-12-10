@@ -328,6 +328,55 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 .layer(DefaultBodyLimit::max(HELFER_SICHTUNG_BODY_MAX)),
         )
         .route(
+            "/api/helper-devices/me/push",
+            put(routes::helfer_alarm::push_anmelden).delete(routes::helfer_alarm::push_abmelden),
+        )
+        .route(
+            "/api/helper-devices/me/live",
+            get(routes::helfer_alarm::geraet_live),
+        )
+        .route(
+            "/api/helper-devices/me/alarms",
+            get(routes::helfer_alarm::geraet_alarme),
+        )
+        .route(
+            "/api/helper-devices/me/alarms/{id}/response",
+            post(routes::helfer_alarm::geraet_antwort),
+        )
+        .route(
+            "/api/helper-devices/me/alarms/{id}/delivered",
+            post(routes::helfer_alarm::geraet_zugestellt),
+        )
+        .route(
+            "/api/helper-devices/me/test-alarm",
+            post(routes::helfer_alarm::geraet_probe),
+        )
+        .route(
+            "/api/incidents/{id}/helper-alarms/reachability",
+            get(routes::helfer_alarm::erreichbarkeit),
+        )
+        .route(
+            "/api/incidents/{id}/helper-alarms",
+            get(routes::helfer_alarm::liste).post(routes::helfer_alarm::ausloesen),
+        )
+        .route(
+            "/api/incidents/{id}/helper-alarms/{alarm_id}/end",
+            post(routes::helfer_alarm::beenden),
+        )
+        .route(
+            "/api/helper-groups",
+            get(routes::helfer_geraet::gruppen_liste).post(routes::helfer_geraet::gruppe_anlegen),
+        )
+        .route(
+            "/api/helper-groups/{id}",
+            patch(routes::helfer_geraet::gruppe_umbenennen)
+                .delete(routes::helfer_geraet::gruppe_loeschen),
+        )
+        .route(
+            "/api/helper-devices/{id}/groups",
+            put(routes::helfer_geraet::geraet_gruppen_setzen),
+        )
+        .route(
             "/api/helper-devices/{id}",
             delete(routes::helfer_geraet::entfernen),
         )

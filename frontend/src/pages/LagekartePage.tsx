@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Alert, App, Breadcrumb, Button, Typography } from 'antd';
 import FensterRahmen from '../components/FensterRahmen';
 import {
+  ArbeitsmodusEinstieg,
   EinsatzstatusMarke,
   NebenwegeImKopf,
   Ortspfad,
@@ -12,7 +13,7 @@ import {
   seitenMetaStil,
   seitentitelStil,
 } from '../components/EinsatzSeite';
-import { useEinsatzRahmen } from '../einsatz/EinsatzRahmenKontext';
+import { useArbeitsmodus, useEinsatzRahmen } from '../einsatz/EinsatzRahmenKontext';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { useModulFreigabe, type ModulFreigabe } from '../einsatz/useModulFreigabe';
 import { useDruckNebenwege } from '../components/druck/useDruckNebenwege';
@@ -204,6 +205,8 @@ export default function LagekartePage() {
   // Der Einsatz des Rahmens für Ortspfad und Einsatzstatus (LFH-954): die Karte baut ihren Kopf
   // selbst, ohne `EinsatzSeite`.
   const rahmenEinsatz = useEinsatzRahmen();
+  // Arbeitsmodus (LLH-2305): im Modus ohne Ortspfad, wie in `EinsatzSeite`.
+  const arbeitsmodus = useArbeitsmodus();
   const { abBreite, istSchmal, istBeruehrung } = useViewport();
   const breit = abBreite('lg');
   /** Scharfe Griffsorte beim Bild-Einpassen. Vorgabe: Größe. */
@@ -1683,7 +1686,7 @@ export default function LagekartePage() {
         {/* Der Pfad erst ab `md` (Spec `seiten-orientierung`, Ortspfad): bei 390 px kostete seine
             Zeile die Karte so viel Höhe, dass die Zeichentafel aus dem Fuß über den Kopf ragte
             und „Leiste einblenden“ verdeckte (`e2e/fokus-verdeckung.spec.ts`, LFH-811). */}
-        {rahmenEinsatz && (
+        {rahmenEinsatz && !arbeitsmodus.aktiv && (
           <Ortspfad farben={farben} className="lfh-ortspfad--ab-md">
             <Breadcrumb
               items={[
@@ -1734,6 +1737,7 @@ export default function LagekartePage() {
           </Button>
         )}
         {!istSchmal && nebenwegeImKopf}
+        <ArbeitsmodusEinstieg />
       </Knopfreihe>
     </div>
   );

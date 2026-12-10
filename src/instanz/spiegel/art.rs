@@ -243,6 +243,18 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
         "helfer_einladung",
         "Helfer koppeln sich an der Instanz, die einlädt",
     ),
+    (
+        "helfer_alarm",
+        "Alarme hängen an den Helfergeräten dieser Instanz (LLH-2566)",
+    ),
+    (
+        "helfer_alarm_gruppe",
+        "Alarme hängen an den Helfergeräten dieser Instanz (LLH-2566)",
+    ),
+    (
+        "helfer_alarm_empfaenger",
+        "Alarme hängen an den Helfergeräten dieser Instanz (LLH-2566)",
+    ),
     ("session", "Sitzungen hängen an einer Instanz"),
     (
         "web_push_abo",

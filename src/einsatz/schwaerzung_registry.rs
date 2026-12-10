@@ -3586,6 +3586,55 @@ pub const TABELLEN: &[TabellenRegel] = &[
             ),
         ],
     },
+    // Helfer-Alarm (LLH-2566, 0453): der Freitext kann Personen nennen und geht mit dem
+    // Einsatz; Empfänger, Antworten und Zeitpunkte sind Struktur der Alarmierung.
+    TabellenRegel {
+        tabelle: "helfer_alarm",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("einsatz_id", G_SCOPE),
+            retain("org_id", G_FK),
+            scrub("text", Strategie::NullSetzen, Z_EINSATZ),
+            retain("ausgeloest_von", G_FK),
+            retain("ausgeloest_at", G_ZEIT),
+            retain("beendet_at", G_ZEIT),
+            retain("beendet_grund", G_ENUM),
+        ],
+    },
+    TabellenRegel {
+        tabelle: "helfer_alarm_gruppe",
+        scoping: Scoping::UeberParent {
+            fk: "alarm_id",
+            parent: "helfer_alarm",
+        },
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[retain("alarm_id", G_FK), retain("gruppe_id", G_FK)],
+    },
+    TabellenRegel {
+        tabelle: "helfer_alarm_empfaenger",
+        scoping: Scoping::UeberParent {
+            fk: "alarm_id",
+            parent: "helfer_alarm",
+        },
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("alarm_id", G_FK),
+            retain("geraet_id", G_FK),
+            retain("erreichbar", G_ENUM),
+            retain("uebergeben_at", G_ZEIT),
+            retain("zugestellt_at", G_ZEIT),
+            retain("gesehen_at", G_ZEIT),
+            retain("antwort", G_ENUM),
+            retain("minuten", G_ZAEHLER),
+            retain("antwort_at", G_ZEIT),
+            retain("kopplung_id", G_FK),
+        ],
+    },
     TabellenRegel {
         // Kein einsatz_id — scoped über den CASCADE-Parent geraet_kopplung.
         tabelle: "geraet_kopplungscode",
