@@ -35,7 +35,7 @@ object Mitteilungen {
     private const val KANAL_ALT = "auftraege"
 
     /** Langes Vibrieren wie ein Pager: dreimal kurz, Pause, wiederholt im Muster des Kanals. */
-    private val VIBRATION = longArrayOf(0, 400, 150, 400, 150, 400, 600, 400, 150, 400, 150, 400)
+    internal val VIBRATION = longArrayOf(0, 400, 150, 400, 150, 400, 600, 400, 150, 400, 150, 400)
 
     /** Intent-Extra mit der Kennung des Auftrags, den die App im Detail öffnet. */
     const val EXTRA_AUFTRAG = "lifeline.helfer.auftrag"
@@ -65,7 +65,7 @@ object Mitteilungen {
     }
 
     /** `res/raw/pagerton.wav` (`scripts/helfer/pagerton.sh`). */
-    private fun pagerton(context: Context): Uri =
+    internal fun pagerton(context: Context): Uri =
         Uri.parse("android.resource://${context.packageName}/${R.raw.pagerton}")
 
     /**

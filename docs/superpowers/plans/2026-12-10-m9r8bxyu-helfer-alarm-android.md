@@ -94,11 +94,11 @@
 
 **Interfaces:** Ereignis `Alarm(n)` → `alarme()` → je `Alarme.sollMitteilen` Mitteilung + `zugestellt(n)`; `Probe` → Mitteilung mit `probealarm_titel`/`probealarm_text`, kein `zugestellt`; `AlarmEnde(n)` → Mitteilung weg, Erinnerung aus; nach jedem Verbinden `alarme()`; Erinnerung alle 15 s über `Alarme.erinnerungsstufe`; 401 → Schalter aus, Strom zu.
 
-- [ ] **Step 1:** Tests der Review-Focus-Punkte 1–3 und: Alarm → genau eine Mitteilung und ein `zugestellt`; Neuverbinden mit bekanntem Alarm → keine zweite Mitteilung; Ende → Mitteilung weg; Erinnerung Stufe 1 und 2 je einmal.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Tests der Review-Focus-Punkte 1–3 und: Alarm → genau eine Mitteilung und ein `zugestellt`; Neuverbinden mit bekanntem Alarm → keine zweite Mitteilung; Ende → Mitteilung weg; Erinnerung Stufe 1 und 2 je einmal.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 5: Selbststart nach Boot und Update
 
