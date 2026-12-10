@@ -1,3 +1,4 @@
+import { Button } from 'antd';
 /**
  * Die drei Paneele des Lage-Dashboards: Gefahrenmatrix · Sichtung · Jüngste ETB-Einträge (im Code
  * „Meldungsstrom“); in der Reihe „Sanitätsdienst“ (LLH-1574) steht „Verlauf“ statt der
@@ -553,8 +554,7 @@ export function VerlaufPaneel({
 function bilanzGrund(zustand: Quellzustand, modul: string, leer: string): string {
   if (zustand === 'gesperrt') return gesperrtText(modul);
   if (zustand === 'laden') return 'lädt …';
-  if (zustand === 'leer') return leer;
-  return 'nicht geladen.';
+  return leer;
 }
 
 /**
@@ -578,21 +578,34 @@ export function BilanzPaneel({
   const { token, rollen } = useRollen();
   const { abBreite } = useViewport();
   const farbe = (t: BilanzTon) => bilanzFarbe(t, token);
+  // Jede Hälfte nennt ihren eigenen Grund (gesperrt, leer, Fehler mit „Erneut laden“); das Paneel
+  // lädt nur, solange beide laden.
   const zustand: Quellzustand =
-    betroffene.zustand === 'daten' || kraefte.schritte
-      ? 'daten'
-      : betroffene.zustand === 'leer' && kraefte.zustand !== 'laden'
-        ? 'leer'
-        : betroffene.zustand;
+    betroffene.zustand === 'laden' && kraefte.zustand === 'laden' ? 'laden' : 'daten';
   const grund = (text: string) => (
     <span style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>{text}</span>
   );
+  const ohneBruecke = (z: Quellzustand, modul: string, leer: string, name: string) =>
+    z === 'fehler' ? (
+      <span>
+        {grund(`${name} nicht geladen.`)}{' '}
+        <Button type="link" size="small" onClick={onNeuladen} aria-label={`${name} erneut laden`}>
+          Erneut laden
+        </Button>
+      </span>
+    ) : (
+      grund(bilanzGrund(z, modul, leer))
+    );
   return (
     <DashboardPaneel
       titel="Bilanz"
       zustand={zustand}
       meta={zustand === 'daten' ? 'ganzer Einsatz' : undefined}
-      sprung={{ label: modulName('personen'), onKlick: onPersonen }}
+      sprung={
+        betroffene.zustand === 'gesperrt'
+          ? undefined
+          : { label: modulName('personen'), onKlick: onPersonen }
+      }
       leerText="Noch keine Personen und keine Kräfte erfasst."
       gesperrtText={gesperrtText('personen')}
       onNeuladen={onNeuladen}
@@ -620,7 +633,12 @@ export function BilanzPaneel({
               {betroffene.satz && grund(betroffene.satz)}
             </>
           ) : (
-            grund(bilanzGrund(betroffene.zustand, 'personen', 'Noch keine Personen erfasst.'))
+            ohneBruecke(
+              betroffene.zustand,
+              'personen',
+              'Noch keine Personen erfasst.',
+              'Betroffene',
+            )
           )}
         </div>
         <div style={{ display: 'grid', gap: token.paddingXXS, alignContent: 'start' }}>
@@ -635,7 +653,7 @@ export function BilanzPaneel({
               kennung="bilanz-kraefte"
             />
           ) : (
-            grund(bilanzGrund(kraefte.zustand, 'personal', 'Noch keine Kräfte disponiert.'))
+            ohneBruecke(kraefte.zustand, 'personal', 'Noch keine Kräfte disponiert.', 'Kräfte')
           )}
         </div>
       </div>

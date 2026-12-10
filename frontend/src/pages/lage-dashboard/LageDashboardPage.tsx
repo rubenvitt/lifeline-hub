@@ -362,10 +362,12 @@ export default function LageDashboardPage() {
   };
   // Ohne Freigabe Personal steht der Grund statt der Brücke; ohne Perioden bleibt sie ungeteilt.
   const zEntlassene: Quellzustand = !personalFrei ? 'gesperrt' : zustandVon(entlasseneQuery);
+  // Nur Personal: die Brücke braucht die Einheiten nicht (anders als die Kachel, `zKraefte`).
+  const zPersonal: Quellzustand = quellZustand.personal;
   const kraefteBilanzStand = {
-    zustand: zKraefte === 'daten' ? zEntlassene : zKraefte,
+    zustand: zPersonal === 'daten' ? zEntlassene : zPersonal,
     schritte:
-      zKraefte === 'daten' && zEntlassene === 'daten' && daten.personal && entlasseneQuery.data
+      zPersonal === 'daten' && zEntlassene === 'daten' && daten.personal && entlasseneQuery.data
         ? kraefteBilanz(
             daten.personal,
             entlasseneQuery.data,

@@ -156,8 +156,9 @@ Kennzahlenband: dessen Plätze folgen nur Festlegungen am Einsatz, nie einem Mes
   und entlassen), davon ab „entlassen“, ergibt „im Einsatz“, geteilt nach der Kräfte-Zeitachse in
   „vor Ort“, „alarmiert“, „abgelöst“ (Schicht beendet, noch disponiert) und „ohne Zeitachse“. Jede
   Säule trägt ihre Zahl und ihr Wort; ein Abgang ohne Person steht als „0“ da. Wer auf eine Säule
-  zeigt oder sie mit der Tastatur ansteuert, liest sie einzeln. Ohne Recht am Modul Personal steht
-  statt der Kräfte der Grund.
+  zeigt oder sie mit der Tastatur ansteuert, liest sie einzeln. Jede Brücke steht für sich: ohne
+  Recht am Modul steht statt ihrer der Grund, schlägt ihr Abruf fehl, „Erneut laden“. Hat eine
+  Person einen anderen Abschluss als die genannten, steht „sonst abgeschlossen“ davor.
 
   ![Paneel „Bilanz“ mit der Brücke der Betroffenen von „erfasst“ bis „in Versorgung“ und der Brücke der Kräfte von „geführt“ bis „im Einsatz“](../bilder/lagebild/bilanz.png)
 - **Jüngste ETB-Einträge:** die jüngsten Einträge des Einsatztagebuchs aller Typen, nicht nur
