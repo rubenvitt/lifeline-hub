@@ -47,6 +47,9 @@ pub struct MeldungAenderung {
     pub lat: Option<Option<f64>>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub lon: Option<Option<f64>>,
+    /// Ortstext der Verortung (LLH-2307); `null` oder leer leert ihn.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub lage_ort: Option<Option<String>>,
     // Der Eingang bleibt, wie die Meldung einging (D2): jeder Wert, auch `null`, ist 422.
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub inhalt: Option<Option<serde_json::Value>>,
@@ -82,6 +85,7 @@ impl MeldungAenderung {
         // Empfänger landet wie beim Erfassen im ETB-Eintrag der Meldung: dessen Grenze.
         let empfaenger = optional_max_tri(self.empfaenger, "Empfänger", crate::etb::PARTEI_MAX)?;
         let lage_text = optional_max_tri(self.lage_text, "Lage-Text", crate::etb::INHALT_MAX)?;
+        let lage_ort = optional_max_tri(self.lage_ort, "Ort", crate::meldung::LAGE_ORT_MAX)?;
 
         let eingang = [
             (self.inhalt.is_some(), "Der Wortlaut"),
@@ -117,6 +121,7 @@ impl MeldungAenderung {
             lagerelevant: self.lagerelevant,
             lage_text,
             geo,
+            lage_ort,
         })
     }
 }
@@ -268,5 +273,16 @@ mod tests {
         let a = body(serde_json::json!({ "empfaenger": "  ", "lage_text": null })).unwrap();
         assert_eq!(a.empfaenger, Some(None));
         assert_eq!(a.lage_text, Some(None));
+        let a = body(serde_json::json!({ "lage_ort": null })).unwrap();
+        assert_eq!(a.lage_ort, Some(None));
+    }
+
+    #[test]
+    fn zu_langer_ortstext_ist_400() {
+        let lang = "x".repeat(crate::meldung::LAGE_ORT_MAX + 1);
+        assert!(matches!(
+            body(serde_json::json!({ "lage_ort": lang })),
+            Err(AppError::Validation(_))
+        ));
     }
 }

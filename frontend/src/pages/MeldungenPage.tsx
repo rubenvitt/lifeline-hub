@@ -1184,6 +1184,7 @@ export default function MeldungenPage() {
           }
         >
           <MeldungFormular
+            einsatzId={einsatzId}
             card={false}
             senden={anlegenSpeicherung.isPending}
             // mutateAsync, nicht mutate: die Erfassungshülle darf die Felder nur leeren, wenn der

@@ -233,6 +233,25 @@ describe('LagemeldungenPage', () => {
     );
   });
 
+  it('zeigt den Ort und springt mit Koordinate auf die Lagekarte (LLH-2307)', async () => {
+    listeLageMeldungen.mockResolvedValue([
+      lage({ id: 1, text: 'Nur Text', ort: 'Brücke Nord' }),
+      lage({ id: 2, text: 'Mit Punkt', ort: 'Hauptstraße 5', lat: 50.1, lon: 8.6 }),
+    ]);
+    renderPage();
+    await screen.findByText('Mit Punkt');
+    const zeileMit = (text: string) =>
+      screen.getByText(text).closest('li[data-lfh-eintrag="zeitachse"]') as HTMLElement;
+    expect(within(zeileMit('Nur Text')).getByText('Brücke Nord')).toBeInTheDocument();
+    expect(within(zeileMit('Nur Text')).queryByRole('link', { name: 'Auf Karte' })).toBeNull();
+    const zeile = zeileMit('Mit Punkt');
+    expect(within(zeile).getByText('Hauptstraße 5')).toBeInTheDocument();
+    expect(within(zeile).getByRole('link', { name: 'Auf Karte' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/lagekarte?zentrum=50.1%2C8.6',
+    );
+  });
+
   it('sucht über Text und Absender und bietet bei leerem Treffer das Zurücksetzen an', async () => {
     listeLageMeldungen.mockResolvedValue([
       lage({ id: 1, text: 'Brücke gesperrt' }),

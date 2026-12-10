@@ -1,7 +1,7 @@
 import { IconBlitz, IconPapierflieger } from '../icons';
 import { Button, Col, Collapse, Form, Input, Row, Space, Switch, theme } from 'antd';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
-import { ETB_INHALT_MAX, ETB_PARTEI_MAX } from '../api/eingabegrenzen';
+import { ETB_INHALT_MAX, ETB_PARTEI_MAX, MELDUNG_LAGE_ORT_MAX } from '../api/eingabegrenzen';
 import { zeichenGrenze, zeichenRegel } from '../components/zeichenGrenze';
 import { ZeitpunktEingabe } from '../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit } from '../anzeige/zeitEingabe';
@@ -10,8 +10,9 @@ import { Feld, FELD_KLASSE, Paneel, Stapel } from '../components/instrument';
 import StammdatenFeld, { type Vorschlagsquelle } from '../components/StammdatenFeld';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../stammdaten/zuletztVerwendet';
 import { Select } from '../components/Select';
-import KoordinatenFeld from '../anzeige/KoordinatenFeld';
-import { alsLatLon, type KoordinatenWert } from '../anzeige/koordinatenWert';
+import { EinsatzOrtsfeld } from '../anzeige/EinsatzOrtsfeld';
+import type { OrtsfeldWert } from '../anzeige/Ortsfeld';
+import { ortEingabe, ortRegeln } from '../anzeige/ortsfeldFormular';
 import { ErfassungsFormular, ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type dayjs from 'dayjs';
@@ -56,7 +57,7 @@ export interface MeldungFormWerte {
   bestaetigung_pflicht: boolean;
   frist_min?: number | null;
   /** Verortung, nur bei der Art Lagemeldung gezeigt und gesendet (LLH-1031). */
-  koord?: KoordinatenWert;
+  ort?: OrtsfeldWert;
 }
 
 const DEFAULTS: MeldungFormWerte = {
@@ -72,7 +73,7 @@ const DEFAULTS: MeldungFormWerte = {
   inhalt: '',
   bestaetigung_pflicht: false,
   frist_min: null,
-  koord: null,
+  ort: undefined,
 };
 
 /**
@@ -134,7 +135,7 @@ const EINGEKLAPPT = new Set<string>([
   'ereigniszeit',
   'bestaetigung_pflicht',
   'frist_min',
-  'koord',
+  'ort',
 ]);
 
 /** `einheit:<id>` / `abschnitt:<id>` → Bezugsfelder der Meldung. Unbekanntes → kein Bezug. */
@@ -251,7 +252,7 @@ export default function MeldungFormular({
   const richtung = Form.useWatch('richtung', form);
   const ereigniszeit = Form.useWatch('ereigniszeit', form);
   const fristMin = Form.useWatch('frist_min', form);
-  const koord = Form.useWatch('koord', form);
+  const ort = Form.useWatch('ort', form);
   const absenderWert = Form.useWatch('absender', form);
   const empfaengerWert = Form.useWatch('empfaenger', form);
   const istLagemeldung = meldungsart === 'lagemeldung';
@@ -311,7 +312,7 @@ export default function MeldungFormular({
   const absenden = (w: MeldungFormWerte) => {
     // Verortet wird beim Erfassen nur eine Lagemeldung (Server 422 sonst); ein Ort aus einer
     // vorher gewählten Art Lagemeldung geht nicht mit.
-    const ort = w.meldungsart === 'lagemeldung' ? alsLatLon(w.koord) : null;
+    const { text: lage_ort, ...geo } = w.meldungsart === 'lagemeldung' ? ortEingabe(w.ort) : {};
     const absender = w.absender.trim();
     const empfaenger = w.empfaenger?.trim() || undefined;
     const anlegen = onAnlegen({
@@ -330,7 +331,8 @@ export default function MeldungFormular({
       bestaetigung_pflicht: w.bestaetigung_pflicht,
       bestaetigung_frist_min:
         w.bestaetigung_pflicht && w.frist_min != null ? w.frist_min : undefined,
-      ...(ort ? { lat: ort.lat, lon: ort.lon } : {}),
+      ...geo,
+      ...(lage_ort ? { lage_ort } : {}),
     });
     // Erst die angekommene Meldung füllt „Zuletzt verwendet“ (design.md D5).
     return anlegen.then((ergebnis) => {
@@ -394,7 +396,7 @@ export default function MeldungFormular({
       ? `Priorität ${etikett(PRIORITAET_OPTIONEN, prioritaet) ?? ''}`
       : undefined,
     richtung !== vorgaben.richtung ? etikett(RICHTUNG_OPTIONEN, richtung) : undefined,
-    istLagemeldung && koord ? 'verortet' : undefined,
+    istLagemeldung && (ort?.text.trim() || ort?.koordinate) ? 'verortet' : undefined,
     ereigniszeit ? `Ereignis ${zeitKurz(alsBackendZeit(ereigniszeit))}` : undefined,
     bestaetigungPflicht
       ? fristMin != null
@@ -570,12 +572,18 @@ export default function MeldungFormular({
                 </Row>
                 {/* Eine Lagemeldung steht mit Ort auf der Lagekarte (LLH-1031); versetzen lässt sie
                     sich danach in der Lage (LLH-1066). */}
-                {istLagemeldung && (
-                  <KoordinatenFeld
-                    name="koord"
-                    label="Verortung (optional)"
-                    einsatzId={einsatzId}
-                  />
+                {istLagemeldung && einsatzId != null && (
+                  <Feld
+                    name="ort"
+                    label="Ort (optional)"
+                    rules={ortRegeln(MELDUNG_LAGE_ORT_MAX, 'Ort')}
+                  >
+                    <EinsatzOrtsfeld
+                      einsatzId={einsatzId}
+                      etikett="Ort der Lagemeldung"
+                      count={zeichenGrenze(MELDUNG_LAGE_ORT_MAX)}
+                    />
+                  </Feld>
                 )}
                 <Feld label="Bestätigung erforderlich (Sofortmeldung)">
                   {/* Stapel statt `Space`: nur so trägt die Grundbreite des Fristfelds. */}

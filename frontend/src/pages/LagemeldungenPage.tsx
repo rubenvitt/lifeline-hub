@@ -52,7 +52,7 @@ import LageAngabenBearbeiten from '../meldungen/LageAngabenBearbeiten';
 import { MELDUNGSART_LABEL } from '../meldungen/meldungKennzahlen';
 import { erfasseMeldungOfflineFaehig } from '../offline/schreiben';
 import { useOhneVerbindung } from '../offline/verbindung';
-import { meldungenPfad, parseLageZeitraum } from '../routing/deeplinks';
+import { lagekartePfad, meldungenPfad, parseLageZeitraum } from '../routing/deeplinks';
 import { useAdressSuche, useAdressWert } from '../routing/useAdressWert';
 import { useAdressAenderung } from '../routing/useLinkAuftrag';
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
@@ -405,14 +405,30 @@ export default function LagemeldungenPage() {
         />
       );
     }
+    // Der Ortstext steht vor der Koordinate (LLH-2307); mit Koordinate springt „Auf Karte“ an die
+    // Stelle, mit Suchnadel wie im Meldungseingang.
+    const punkt = l.lat != null && l.lon != null ? { lat: l.lat, lon: l.lon } : null;
     const ort =
-      l.lat != null && l.lon != null ? (
-        <KoordinatenAnzeige
-          lat={l.lat}
-          lon={l.lon}
-          einsatzId={l.einsatz_id}
-          exclude={`lagemeldung:${l.id}`}
-        />
+      punkt || l.ort ? (
+        <Stapel richtung="zeile" umbruch ausrichten="mitte" abstand="sm">
+          {l.ort ? (
+            <span>{l.ort}</span>
+          ) : (
+            punkt && (
+              <KoordinatenAnzeige
+                lat={punkt.lat}
+                lon={punkt.lon}
+                einsatzId={l.einsatz_id}
+                exclude={`lagemeldung:${l.id}`}
+              />
+            )
+          )}
+          {punkt && (
+            <KennungsLink to={lagekartePfad(l.einsatz_id, { zentrum: punkt })}>
+              Auf Karte
+            </KennungsLink>
+          )}
+        </Stapel>
       ) : null;
     const grund = zeilenFehler.grund(l.id);
     if (!grund) return ort ?? undefined;

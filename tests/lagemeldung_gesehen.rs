@@ -235,6 +235,9 @@ async fn verortung_beim_erfassen_nur_fuer_lagemeldung() {
                 "ereigniszeit": "2026-06-12 09:00:00", "lat": 51.4, "lon": 10.4 }),
         json!({ "absender": "A", "meldeweg": "funk", "inhalt": "X", "meldungsart": "lagemeldung",
                 "ereigniszeit": "2026-06-12 09:00:00", "lat": 51.4 }),
+        // Der Ortstext (LLH-2307) folgt derselben Regel wie die Koordinate.
+        json!({ "absender": "A", "meldeweg": "funk", "inhalt": "X", "meldungsart": "anfrage",
+                "ereigniszeit": "2026-06-12 09:00:00", "lage_ort": "Hauptstr. 5" }),
     ] {
         let (status, v) = anfrage(
             &app,

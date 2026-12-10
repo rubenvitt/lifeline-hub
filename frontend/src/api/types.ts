@@ -1948,6 +1948,8 @@ export interface NeueMeldung {
    *  (LLH-1579); lat und lon nur gemeinsam. */
   lat?: number;
   lon?: number;
+  /** Ortstext der Verortung (LLH-2307), wie lat/lon nur bei der Art Lagemeldung. */
+  lage_ort?: string;
 }
 
 export type LageMeldung = S['LageMeldungAnzeige'];
@@ -1979,6 +1981,8 @@ export interface MeldungKorrekturPatch {
   lagerelevant?: boolean;
   /** Leer oder `null`: der Wortlaut gilt. */
   lage_text?: string | null;
+  /** Ortstext der Verortung (LLH-2307); `null` oder leer leert ihn. */
+  lage_ort?: string | null;
   /** Nur gemeinsam; beide `null` entfernt die Verortung. */
   lat?: number | null;
   lon?: number | null;
