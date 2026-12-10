@@ -1,3 +1,40 @@
+## [1.0.0-alpha.227](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.226...v1.0.0-alpha.227) (2026-12-10)
+
+### Wichtige Änderungen
+
+- **Neue Datenbankmigration:** Dieses Release legt Tabellen für Helfergruppen, Helfer-Alarme, Empfänger und Push-Anmeldungen an. Die Migration läuft beim Start automatisch, danach ist ein Zurückgehen auf eine ältere Version nicht ohne Weiteres möglich. Vor dem Update sollte eine Sicherung erstellt werden.
+- **Neues Recht für Helfer-Alarme:** Alarme auslösen, beenden und einsehen setzt das Einsatzrecht für Helfer voraus. Bestehende Rollen sollten daraufhin geprüft werden.
+- **Neue Schnittstellen:** Helfergruppen, Helfer-Alarme sowie Push-Anmeldung und Live-Verbindung der Helfergeräte sind neu hinzugekommen.
+
+### Kommunikation: Alarmierung über die Helfer-App
+
+- **Helfergruppen:** Die Leitung legt Gruppen für Helfergeräte an und ordnet Geräte zu. Die Geräteliste zeigt die Gruppenzugehörigkeit.
+- **Alarm auslösen:** Die Leitung alarmiert gewählte Gruppen. Vorab zeigt die Anwendung die Erreichbarkeit. Empfänger sind nur freigeschaltete Geräte der Organisation ohne laufende Kopplung und ohne offenen Alarm an diesem Einsatz.
+- **Rückmeldung der Helfer:** Helfer antworten in der App mit „Komme“, „Komme in … Minuten“ oder „Komme nicht“. „Komme nicht“ beendet eine noch unbestätigte Kopplung. Beim Beitreten lässt sich ein Alarm verknüpfen.
+- **Zustellung auf iOS und Android:**
+  - iOS-Geräte erhalten den Alarm per Push. Die Stufe „kritisch“ wird nur mit Freigabe verwendet.
+  - Android-Geräte halten eine Live-Verbindung zum Server und erhalten Alarm und Alarmende darüber. Bricht die Verbindung ab, verbindet sich die App neu.
+- **Erinnerung:** iOS-Geräte ohne Antwort werden nach 2 und nach 5 Minuten erinnert, sofern der Alarm noch offen und das Gerät freigeschaltet ist.
+- **Zustellnachweis und Probealarm:** Die Zustellung wird nachgewiesen. Ein gedrosselter Probealarm prüft die Erreichbarkeit eines Geräts.
+- **Alarmende:** Die Leitung kann einen Alarm beenden. Er endet auch automatisch bei Einsatzabschluss, bei Führungswechsel und wenn ein Gerät gesperrt wird. Gesperrte Geräte verlieren zugleich ihre Push-Anmeldung. Die Geräte werden über das Ende informiert.
+- **Übersicht:** Sie zeigt je Helfer, ob er dem Einsatz beigetreten ist („joined“). Das gilt nur, solange die Kopplung läuft. Sie bleibt auch an einem abgeschlossenen Einsatz einsehbar.
+- **Gespiegelte Einsätze:** Alarme lassen sich nur dort auslösen, wo der Einsatz geführt wird. Auf einem Spiegel wird die Anfrage abgelehnt.
+
+### Einsatztagebuch
+
+- Das Auslösen und Beenden eines Helfer-Alarms wird automatisch im Einsatztagebuch vermerkt.
+- Schließt die Leitung den Einsatz mit noch offenen Alarmen ab, trägt die Anwendung für jeden einen Eintrag mit den Zählungen der Rückmeldungen ein. Bei einem Führungswechsel entsteht kein solcher Eintrag.
+
+### Verwaltung und Datenschutz
+
+- Änderungen an Helfergruppen erscheinen im Verwaltungsprotokoll.
+- Bei der Schwärzung eines Einsatzes wird der Alarmtext entfernt. Gruppen- und Empfängerdaten der Alarme sind in die Schwärzung einbezogen.
+- Einsätze mit Helfer-Alarmen lassen sich vollständig löschen, auch beim Abräumen und beim Entfernen von Demo-Daten.
+
+### Betrieb und Installation
+
+- **Sicherheits-Update:** Die E-Mail-Komponente wurde auf eine Version aktualisiert, die bekannte Schwachstellen behebt. Dazu zählen Header- und SMTP-Injektion, ein möglicher Pfadausbruch beim Schreiben von Mails in Dateien und eine ineffiziente Zeilenende-Umwandlung. Betreiber mit E-Mail-Versand sollten dieses Update einspielen.
+
 ## [1.0.0-alpha.226](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.225...v1.0.0-alpha.226) (2026-12-10)
 
 ### Wichtige Änderungen
