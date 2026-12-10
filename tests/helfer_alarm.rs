@@ -1012,11 +1012,21 @@ async fn wechsel_auf_not_coming_laesst_bestaetigte_stehen() {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let (key, id, alarm, kopplung) = alarm_mit_kopplung(&app, &pool, &admin).await;
-    sqlx::query("UPDATE geraet_kopplung SET helfer_zustand = 'aktiv' WHERE id = ?")
-        .bind(kopplung)
-        .execute(&pool)
+    let einsatz: i64 = sqlx::query_scalar("SELECT einsatz_id FROM helfer_alarm WHERE id = ?")
+        .bind(alarm)
+        .fetch_one(&pool)
         .await
         .unwrap();
+    let einheit = common::einheit_bilden(&app, &admin, einsatz, "San-Trupp 2").await;
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helpers/{kopplung}/confirm"),
+        &admin,
+        Some(&json!({"target": {"kind": "unit", "id": einheit}, "is_tracker": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
     let (s, v) = antworten(&app, &key, alarm, json!({"response": "not_coming"})).await;
     assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
     assert!(kopplung_offen(&pool, kopplung).await);

@@ -220,6 +220,7 @@ mod tests {
             .as_array()
             .unwrap()
             .iter()
+            .take(2)
             .zip([None, Some(1)])
         {
             let k = PagerKlartext {
@@ -234,6 +235,28 @@ mod tests {
             };
             assert_eq!(serde_json::to_string(&k).unwrap(), f["klartext"]);
         }
+    }
+
+    #[test]
+    fn probe_klartext_hat_die_form_des_testvektors() {
+        let faelle = faelle_aus("helfer-alarm.json");
+        let f = faelle["nutzlast"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["beschreibung"] == "Probealarm")
+            .expect("Probe-Vektor");
+        let k = PagerKlartext {
+            v: 1,
+            s: "Lifeline".into(),
+            art: "probe",
+            e: 0,
+            t: 0,
+            titel: "Probealarm".into(),
+            text: String::new(),
+            w: None,
+        };
+        assert_eq!(serde_json::to_string(&k).unwrap(), f["klartext"]);
     }
 
     #[test]

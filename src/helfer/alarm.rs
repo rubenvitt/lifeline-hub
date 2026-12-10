@@ -548,29 +548,28 @@ pub async fn abrufen(
     pool: &SqlitePool,
     geraet_id: i64,
 ) -> Result<Vec<HelferGeraetAlarm>, AppError> {
-    let mut tx = pool.begin().await?;
-    let alarme = sqlx::query_as(
-        "SELECT a.id, a.einsatz_id AS incident_id, \
+    crate::write_retry!(pool, |conn| {
+        sqlx::query(
+        "UPDATE helfer_alarm_empfaenger SET gesehen_at = ? WHERE geraet_id = ? \
+         AND gesehen_at IS NULL AND alarm_id IN (SELECT id FROM helfer_alarm WHERE beendet_at IS NULL)",
+    )
+    .bind(crate::zeit::jetzt())
+    .bind(geraet_id)
+        .execute(&mut *conn)
+        .await?;
+        Ok(sqlx::query_as(
+            "SELECT a.id, a.einsatz_id AS incident_id, \
                 COALESCE(NULLIF(TRIM(e.stichwort), ''), e.bezeichnung) AS keyword, \
                 NULLIF(TRIM(e.einsatzort), '') AS location, a.text, \
                 a.ausgeloest_at AS triggered_at, r.antwort AS response, r.minuten AS minutes \
          FROM helfer_alarm_empfaenger r JOIN helfer_alarm a ON a.id = r.alarm_id \
          JOIN einsatz e ON e.id = a.einsatz_id \
          WHERE r.geraet_id = ? AND a.beendet_at IS NULL ORDER BY a.id DESC",
-    )
-    .bind(geraet_id)
-    .fetch_all(&mut *tx)
-    .await?;
-    sqlx::query(
-        "UPDATE helfer_alarm_empfaenger SET gesehen_at = ? WHERE geraet_id = ? \
-         AND gesehen_at IS NULL AND alarm_id IN (SELECT id FROM helfer_alarm WHERE beendet_at IS NULL)",
-    )
-    .bind(crate::zeit::jetzt())
-    .bind(geraet_id)
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
-    Ok(alarme)
+        )
+        .bind(geraet_id)
+        .fetch_all(&mut *conn)
+        .await?)
+    })
 }
 
 /// Der Alarm eines Geräts: `(Einsatz, beendet)`; 404, wenn das Gerät kein Empfänger ist.
@@ -621,8 +620,11 @@ pub(crate) async fn antworten_tx(
     let (AlarmAntwort::NotComing, Some(kopplung_id)) = (antwort, kopplung_id) else {
         return Ok(None);
     };
-    let Ok(stand) = crate::helfer::bestaetigung::stand(conn, einsatz_id, kopplung_id).await else {
-        return Ok(None);
+    let stand = match crate::helfer::bestaetigung::stand(conn, einsatz_id, kopplung_id).await {
+        Ok(s) => s,
+        // Die Kopplung gibt es nicht mehr (anderer Einsatz, gelöscht): nichts zu beenden.
+        Err(AppError::NotFound) => return Ok(None),
+        Err(e) => return Err(e),
     };
     if !stand.has_unbestaetigt_zustand() {
         return Ok(None);
@@ -664,6 +666,8 @@ pub async fn zugestellt(pool: &SqlitePool, alarm_id: i64, geraet_id: i64) -> Res
 const PROBE_ABSTAND: std::time::Duration = std::time::Duration::from_secs(60);
 
 // shortcut: Drossel nur im Speicher und je Prozess (Geräte-IDs zählen über alle Datenbanken);
+// Testfalle: Tests im selben Binary teilen die IDs verschiedener Datenbanken; nur ein Test darf
+// ein Gerät proben, sonst 429 durch einen fremden Test.
 // ein Neustart setzt sie zurück. Eigene Tabelle, wenn Probealarme mehr als ein Komfort werden.
 static LETZTE_PROBE: std::sync::LazyLock<
     std::sync::Mutex<std::collections::HashMap<i64, std::time::Instant>>,
