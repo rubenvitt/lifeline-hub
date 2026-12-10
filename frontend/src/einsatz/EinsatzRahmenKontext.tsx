@@ -26,3 +26,29 @@ export const ImEinsatzRahmenProvider = ImEinsatzRahmenKontext.Provider;
 export function useImEinsatzRahmen(): boolean {
   return useContext(ImEinsatzRahmenKontext);
 }
+
+/**
+ * Arbeitsmodus des Rahmens (LLH-2305, `frontend/AGENTS.md`, Rahmen, „Arbeitsmodus“): `verfuegbar`,
+ * wenn das aktuelle Modul das Registry-Merkmal `arbeitsmodus` trägt; `aktiv`, solange der Rahmen
+ * ohne Rail, Modulpanel, Suche, Hilfe und Benutzermenü steht. `EinsatzSeite` lässt dann den
+ * Ortspfad weg und bietet sonst ab `lg` den Einstieg an. Außerhalb des Rahmens: aus.
+ */
+export interface Arbeitsmodus {
+  aktiv: boolean;
+  verfuegbar: boolean;
+  einschalten: () => void;
+  verlassen: () => void;
+}
+
+const ArbeitsmodusKontext = createContext<Arbeitsmodus>({
+  aktiv: false,
+  verfuegbar: false,
+  einschalten: () => {},
+  verlassen: () => {},
+});
+
+export const ArbeitsmodusProvider = ArbeitsmodusKontext.Provider;
+
+export function useArbeitsmodus(): Arbeitsmodus {
+  return useContext(ArbeitsmodusKontext);
+}

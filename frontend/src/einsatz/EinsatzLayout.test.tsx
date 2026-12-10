@@ -3,7 +3,7 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Route, Routes, useLocation } from 'react-router';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { renderMitProviders, setzeOnline } from '../test/utils';
 import { sendeBreitenAenderung, setzeViewportBreite } from '../test/viewport';
@@ -22,6 +22,7 @@ import type { BenutzerAnzeige, ModulFreigaben } from '../api/types';
 import { einsatzKeys } from '../api/queryKeys';
 import { queryNavEintrag } from './navEintragTest';
 import { rechteFuer } from '../test/rechte';
+import { zoneSetzen } from '../alarm/alarmZoneSpeicher';
 
 vi.mock('./useModulZaehler', () => ({
   useModulZaehler: () => ({}),
@@ -1728,5 +1729,121 @@ describe('EinsatzLayout · Rundgang (LLH-1990)', () => {
     await screen.findByText('ETB-Inhalt');
     await new Promise((r) => setTimeout(r, 50));
     expect(rundgang.ort).not.toHaveBeenCalledWith('einsatz', true);
+  });
+});
+
+/**
+ * Arbeitsmodus (LLH-2305, `frontend/AGENTS.md`, Rahmen, „Arbeitsmodus“). Wächter: was einen Zustand
+ * oder Handlungsbedarf zeigt, bleibt im Modus; weg sind nur Rail, Modulpanel, Suche, Hilfe,
+ * Benutzermenü und Wortmarke.
+ */
+describe('EinsatzLayout · Arbeitsmodus (LLH-2305)', () => {
+  function NavKnopf({ nach }: { nach: string }) {
+    const navigate = useNavigate();
+    return <button onClick={() => navigate(nach)}>{`gehe ${nach}`}</button>;
+  }
+
+  function setupModus(route: string, einsatzart?: string) {
+    server.use(
+      meHandler(admin),
+      http.get('/api/incidents', () => HttpResponse.json([einsatz])),
+      http.get('/api/incidents/7', () => HttpResponse.json({ ...einsatz, einsatzart })),
+      http.get('/api/incidents/7/module-access', () => HttpResponse.json(freigabenFixture())),
+      http.get('/api/incidents/7/settings', () => HttpResponse.json({})),
+    );
+    return renderMitProviders(
+      <CommandPaletteProvider>
+        <Routes>
+          <Route path="/einsaetze/:id" element={<EinsatzLayout />}>
+            <Route path="etb" element={<div>ETB-Inhalt</div>} />
+            <Route path="lagekarte" element={<div>Lagekarte-Inhalt</div>} />
+            <Route path="einsatzdaten" element={<div>Einsatzdaten-Inhalt</div>} />
+          </Route>
+        </Routes>
+        <PfadAnzeige />
+        <NavKnopf nach="/einsaetze/7/etb?typ=lage" />
+        <NavKnopf nach="/einsaetze/7/lagekarte" />
+        <NavKnopf nach="/einsaetze/7/etb" />
+      </CommandPaletteProvider>,
+      { route },
+    );
+  }
+
+  const imModus = () => screen.queryByRole('button', { name: 'Arbeitsmodus verlassen' }) !== null;
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    setzeViewportBreite(XL);
+  });
+
+  it('?arbeitsmodus=1 blendet Rail, Panel, Suche, Hilfe und Benutzermenü aus, der Rest bleibt', async () => {
+    setupModus('/einsaetze/7/etb?arbeitsmodus=1');
+    expect(await screen.findByRole('button', { name: 'Arbeitsmodus verlassen' })).toBeVisible();
+    await waitFor(() => expect(screen.getByTestId('pfad').dataset.suche).toBe(''));
+    expect(screen.queryByRole('navigation', { name: 'Kategorien' })).toBeNull();
+    expect(document.querySelector('[data-lfh="modul-panel"]')).toBeNull();
+    expect(document.querySelector('[data-lfh="kopf-suche"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Benutzermenü' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hilfe zu dieser Seite' })).toBeNull();
+    for (const zelle of ['kopf-alarm', 'kopf-sync', 'kopf-uhr', 'kopf-einsatzname']) {
+      expect(document.querySelector(`[data-lfh="${zelle}"]`), zelle).not.toBeNull();
+    }
+    expect(screen.getByText('ETB-Inhalt')).toBeInTheDocument();
+    expect(sessionStorage.getItem('lfh:arbeitsmodus')).toBe('7:etb');
+  });
+
+  it('Übungsband und Alarmzone bleiben im Modus', async () => {
+    setupModus('/einsaetze/7/etb?arbeitsmodus=1', 'uebung');
+    await screen.findByRole('button', { name: 'Arbeitsmodus verlassen' });
+    await waitFor(() =>
+      expect(document.querySelector('[data-lfh="uebung-band"]')).not.toBeNull(),
+    );
+    act(() =>
+      zoneSetzen(Symbol('test'), [
+        { schluessel: 'b-1', stufe: 'alarm', titel: 'Sofortmeldung', name: 'Sofortmeldung', oeffnen: () => {} },
+      ]),
+    );
+    expect(document.querySelector('[data-lfh="alarmzone"]')).toHaveTextContent('Sofortmeldung');
+  });
+
+  it('„Arbeitsmodus verlassen“ holt den Rahmen zurück und leert den Speicher', async () => {
+    setupModus('/einsaetze/7/etb?arbeitsmodus=1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Arbeitsmodus verlassen' }));
+    expect(await screen.findByRole('navigation', { name: 'Kategorien' })).toBeInTheDocument();
+    expect(sessionStorage.getItem('lfh:arbeitsmodus')).toBeNull();
+  });
+
+  it('eine Navigation im selben Modul (ETB-Filter) behält den Modus', async () => {
+    setupModus('/einsaetze/7/etb?arbeitsmodus=1');
+    await screen.findByRole('button', { name: 'Arbeitsmodus verlassen' });
+    await userEvent.click(screen.getByRole('button', { name: 'gehe /einsaetze/7/etb?typ=lage' }));
+    await waitFor(() => expect(screen.getByTestId('pfad').dataset.suche).toBe('?typ=lage'));
+    expect(imModus()).toBe(true);
+  });
+
+  it('ein Modulwechsel beendet den Modus, auch für die Rückkehr', async () => {
+    setupModus('/einsaetze/7/etb?arbeitsmodus=1');
+    await screen.findByRole('button', { name: 'Arbeitsmodus verlassen' });
+    await userEvent.click(screen.getByRole('button', { name: 'gehe /einsaetze/7/lagekarte' }));
+    expect(await screen.findByText('Lagekarte-Inhalt')).toBeInTheDocument();
+    expect(imModus()).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'gehe /einsaetze/7/etb' }));
+    expect(await screen.findByText('ETB-Inhalt')).toBeInTheDocument();
+    expect(imModus()).toBe(false);
+  });
+
+  it('ein Modul ohne Merkmal ignoriert den Einstieg und räumt den Parameter', async () => {
+    setupModus('/einsaetze/7/einsatzdaten?arbeitsmodus=1');
+    expect(await screen.findByText('Einsatzdaten-Inhalt')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('pfad').dataset.suche).toBe(''));
+    expect(imModus()).toBe(false);
+    expect(screen.getByRole('navigation', { name: 'Kategorien' })).toBeInTheDocument();
+  });
+
+  it('nach dem Neuladen gilt der gemerkte Modus des Tabs', async () => {
+    sessionStorage.setItem('lfh:arbeitsmodus', '7:etb');
+    setupModus('/einsaetze/7/etb');
+    expect(await screen.findByRole('button', { name: 'Arbeitsmodus verlassen' })).toBeVisible();
   });
 });
