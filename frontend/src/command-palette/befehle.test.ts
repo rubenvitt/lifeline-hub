@@ -1366,7 +1366,12 @@ describe('baueBefehle — Arbeitsmodus (LLH-2305)', () => {
     const k = kontext();
     const z = zeilen(k);
     expect(z.map((b) => [b.id, b.label, b.gruppe, b.ziel])).toEqual([
-      ['ansicht:arbeitsmodus:etb', 'ETB im Arbeitsmodus', 'ansichten', '/einsaetze/5/etb?arbeitsmodus=1'],
+      [
+        'ansicht:arbeitsmodus:etb',
+        'ETB im Arbeitsmodus',
+        'ansichten',
+        '/einsaetze/5/etb?arbeitsmodus=1',
+      ],
       [
         'ansicht:arbeitsmodus:lagekarte',
         'Lagekarte im Arbeitsmodus',

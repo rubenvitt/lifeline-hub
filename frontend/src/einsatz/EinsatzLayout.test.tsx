@@ -1796,12 +1796,17 @@ describe('EinsatzLayout · Arbeitsmodus (LLH-2305)', () => {
   it('Übungsband und Alarmzone bleiben im Modus', async () => {
     setupModus('/einsaetze/7/etb?arbeitsmodus=1', 'uebung');
     await screen.findByRole('button', { name: 'Arbeitsmodus verlassen' });
-    await waitFor(() =>
-      expect(document.querySelector('[data-lfh="uebung-band"]')).not.toBeNull(),
-    );
+    await waitFor(() => expect(document.querySelector('[data-lfh="uebung-band"]')).not.toBeNull());
     act(() =>
       zoneSetzen(Symbol('test'), [
-        { schluessel: 'b-1', stufe: 'alarm', titel: 'Sofortmeldung', name: 'Sofortmeldung', oeffnen: () => {} },
+        {
+          schluessel: 'b-1',
+          stufe: 'alarm',
+          titel: 'Sofortmeldung',
+          name: 'Sofortmeldung',
+          oeffnen: () => {},
+          ausblenden: () => {},
+        },
       ]),
     );
     expect(document.querySelector('[data-lfh="alarmzone"]')).toHaveTextContent('Sofortmeldung');

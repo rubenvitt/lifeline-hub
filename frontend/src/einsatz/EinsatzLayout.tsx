@@ -872,16 +872,16 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
               {/* Auch während des Ladens: die Seite zeigt unter `md` nur den Rückweg (LLH-1728, D6). */}
               <ImEinsatzRahmenProvider value>
                 <ArbeitsmodusProvider value={arbeitsmodus}>
-                <NichtGefundenProvider value={nichtGefundenMarke}>
-                  {/* Neue Unwetterwarnung am Einsatzort → ein Hinweis in der AlarmZentrale (LFH-663).
+                  <NichtGefundenProvider value={nichtGefundenMarke}>
+                    {/* Neue Unwetterwarnung am Einsatzort → ein Hinweis in der AlarmZentrale (LFH-663).
                Im Rahmen, weil nur er für den ganzen Einsatz steht; im Provider, weil der Text
                Zeitzone und Zeitformat des Einsatzes trägt. */}
-                  <UnwetterHinweis
-                    einsatzId={einsatzId}
-                    benutzer={benutzer}
-                    freigaben={modulFreigaben}
-                  />
-                  {/* Modulwächter (LFH-888, Spec `modul-freigabe`, D1 in
+                    <UnwetterHinweis
+                      einsatzId={einsatzId}
+                      benutzer={benutzer}
+                      freigaben={modulFreigaben}
+                    />
+                    {/* Modulwächter (LFH-888, Spec `modul-freigabe`, D1 in
                `openspec/changes/archive/2026-10-04-lfh-888-modulwaechter-gesperrte-sprungziele/design.md`):
                meldet der Server für das Modul der Route `zugriff: false`, steht der Hinweis an der
                Stelle der Seite — auch für Unterrouten (`modulAusPfad`). Solange die Freigaben laden, wartet der
@@ -889,28 +889,28 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
                raus); Einsatzdaten und Einstellungen sind nie gesperrt und warten nicht. Ein
                gescheiterter oder pausierter Abruf (offline) sperrt nicht, dann bleibt der
                403-Zustand der Seite das Netz. */}
-                  {aktuellesModul &&
-                  istModulAusblendbar(aktuellesModul.key) &&
-                  modulFreigabenQuery.isLoading ? (
-                    <div data-testid="modulwaechter-laedt">
-                      <SeitenSkeleton />
-                    </div>
-                  ) : aktuellesModul && istModulGesperrt(aktuellesModul, modulFreigaben) ? (
-                    <GesperrtesModul
-                      einsatzId={einsatzId}
-                      modul={aktuellesModul}
-                      freigaben={modulFreigaben!}
-                      darfFreigabenVerwalten={darfModuleVerwalten(einsatz, benutzer)}
-                      liestNicht={!liestModul(einsatz, benutzer, aktuellesModul.key)}
-                    />
-                  ) : (
-                    // Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec
-                    // `seiten-zustaende`): nach Wächter und Sperre, damit beide Vorrang behalten.
-                    <ModulWechselGerippe modul={aktuellesModul}>
-                      <Outlet />
-                    </ModulWechselGerippe>
-                  )}
-                </NichtGefundenProvider>
+                    {aktuellesModul &&
+                    istModulAusblendbar(aktuellesModul.key) &&
+                    modulFreigabenQuery.isLoading ? (
+                      <div data-testid="modulwaechter-laedt">
+                        <SeitenSkeleton />
+                      </div>
+                    ) : aktuellesModul && istModulGesperrt(aktuellesModul, modulFreigaben) ? (
+                      <GesperrtesModul
+                        einsatzId={einsatzId}
+                        modul={aktuellesModul}
+                        freigaben={modulFreigaben!}
+                        darfFreigabenVerwalten={darfModuleVerwalten(einsatz, benutzer)}
+                        liestNicht={!liestModul(einsatz, benutzer, aktuellesModul.key)}
+                      />
+                    ) : (
+                      // Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec
+                      // `seiten-zustaende`): nach Wächter und Sperre, damit beide Vorrang behalten.
+                      <ModulWechselGerippe modul={aktuellesModul}>
+                        <Outlet />
+                      </ModulWechselGerippe>
+                    )}
+                  </NichtGefundenProvider>
                 </ArbeitsmodusProvider>
               </ImEinsatzRahmenProvider>
             </EinsatzRahmenProvider>
