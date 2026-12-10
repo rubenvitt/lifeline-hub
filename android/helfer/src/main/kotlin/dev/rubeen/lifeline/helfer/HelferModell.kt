@@ -417,7 +417,7 @@ class HelferModell(
             }
         }
         viewModelScope.launch { Ortungsstand.antworten.collect { verarbeite(it) } }
-        alarmierungAn = dienste.alarmierung && zeigtAlarmierung
+        uebernimmAlarmierung(dienste)
         viewModelScope.launch {
             Alarmstand.liste.collect {
                 offeneAlarme = it
@@ -494,7 +494,7 @@ class HelferModell(
         akkuOptimiert = dienste.isAkkuOptimiert
         vollbildVerboten = !dienste.isVollbildErlaubt
         // Der Dienst kann den Schalter im Hintergrund abgeschaltet haben (401).
-        alarmierungAn = dienste.alarmierung && zeigtAlarmierung
+        uebernimmAlarmierung(dienste)
         if (alarmierungAn) dienste.starteAlarmdienst()
         // Zurück aus den Einstellungen mit erteiltem Standortrecht: die Ortung startet jetzt.
         if (ortungVerweigert && dienste.isOrtungErlaubt) starteOrtung()
@@ -528,6 +528,7 @@ class HelferModell(
         if (nutzung == Nutzung.GETEILT) {
             profil = null
             dienste?.speichereProfil(null)
+            schalteAlarmierungAus()
         }
         ereignis(Ereignis.Eingerichtet(nutzung))
     }
@@ -858,6 +859,14 @@ class HelferModell(
     /** „Einstellungen öffnen“ am Hinweis zur Akku-Optimierung. */
     fun oeffneAkkuEinstellungen() {
         dienste?.oeffneAkkuEinstellungen()
+    }
+
+    /**
+     * Schalter aus der Ablage. Fehlt der Karte die Grundlage (Profil gelöscht, nicht mehr
+     * freigeschaltet), geht er aus, statt nur unsichtbar weiterzulaufen.
+     */
+    private fun uebernimmAlarmierung(dienste: Dienste) {
+        if (dienste.alarmierung && !zeigtAlarmierung) schalteAlarmierungAus() else alarmierungAn = dienste.alarmierung
     }
 
     private fun schalteAlarmierungAus() {

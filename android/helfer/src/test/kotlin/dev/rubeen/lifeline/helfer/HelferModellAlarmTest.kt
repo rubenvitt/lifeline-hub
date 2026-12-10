@@ -301,6 +301,15 @@ class HelferModellAlarmTest {
     }
 
     @Test
+    fun `ohne Profil geht ein gespeicherter Schalter aus, statt unsichtbar weiterzulaufen`() {
+        val d = Probedienste(heimat = heimat).apply { alarmierung = true }
+        val m = HelferModell(d, io = Dispatchers.Unconfined)
+        assertFalse(m.alarmierungAn)
+        assertFalse(d.alarmierung)
+        assertEquals(1, d.alarmdienstGestoppt)
+    }
+
+    @Test
     fun `Probealarm unterwegs oder einmal je Minute`() {
         val d = dienste()
         val m = HelferModell(d, io = Dispatchers.Unconfined)
