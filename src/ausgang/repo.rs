@@ -252,7 +252,7 @@ pub async fn retry_tx(
         "UPDATE ausgang SET zustand = 'wartet', versuche = 0, erster_versuch_at = ?, \
              naechster_versuch_at = ?, versuch_begonnen_at = NULL, fehler_art = NULL, \
              fehler_status = NULL, uebergeben_at = NULL, anbieter_ref = NULL, \
-             zugestellt_at = NULL, naechste_abfrage_at = NULL, ohne_pdf = 0, \
+             zugestellt_at = NULL, gelesen_at = NULL, naechste_abfrage_at = NULL, ohne_pdf = 0, \
              anlagen_offen = NULL \
          WHERE id = ? AND einsatz_id = ? AND zustand = 'fehlgeschlagen'",
     )

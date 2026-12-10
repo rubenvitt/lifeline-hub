@@ -33,17 +33,18 @@ use crate::ausgang::repo;
 use crate::error::AppError;
 use crate::extract::PfadParam;
 use crate::live::LiveEvent;
-use crate::log_drossel::Sammelzeile;
+use crate::log_drossel::SammelzeileJe;
 use crate::write_retry;
 
 /// Höchstgröße des Formulars (`box` hat höchstens 15 624 Hex-Zeichen).
 pub const THREEMA_CALLBACK_BODY_MAX: usize = 32 * 1024;
 
-/// Abgelehnte Callbacks, gedrosselt und ohne Wert aus der Anfrage.
-static ABGELEHNT: Sammelzeile = Sammelzeile::neu();
+/// Abgelehnte Callbacks, gedrosselt je Status und ohne Wert aus der Anfrage: Eine falsche MAC
+/// (401) geht so nicht unter den erwarteten 404 einer zu früh gekommenen Bestätigung unter.
+static ABGELEHNT: SammelzeileJe = SammelzeileJe::neu();
 
 fn abgelehnt(status: StatusCode) -> StatusCode {
-    if let Some(f) = ABGELEHNT.zaehlen() {
+    if let Some(f) = ABGELEHNT.zaehlen(status.as_str()) {
         tracing::info!(
             anzahl = f.anzahl,
             seit_s = f.seit_s,

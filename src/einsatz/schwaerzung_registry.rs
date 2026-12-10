@@ -4166,6 +4166,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Anbieters ohne Inhalt; Zeiten und Merker sind Skelett.
             retain("anbieter_ref", G_ANBIETER),
             retain("zugestellt_at", G_ZEIT),
+            // Lesebestätigung über den Threema-Callback (LLH-2159): eine Zeit, kein Inhalt.
+            retain("gelesen_at", G_ZEIT),
             retain("naechste_abfrage_at", G_ZEIT),
             retain("ohne_pdf", G_ENUM),
             retain("anlagen_offen", G_ZAEHLER),

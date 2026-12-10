@@ -247,6 +247,29 @@ async fn falsche_mac_ist_401_und_aendert_nichts() {
     assert_eq!(zustand(&w).await.0, "uebergeben");
 }
 
+/// ADR-0176: die MAC vor dem Entschlüsseln. Ein unlesbares `box` mit falscher MAC ist 401; wer
+/// zuerst entschlüsselte, antwortete 400 und verriete, dass er es versucht hat.
+#[tokio::test]
+async fn falsche_mac_wird_vor_dem_entschluesseln_abgewiesen() {
+    let w = welt().await;
+    let body = formular(&bestaetigung(1, &[NACHRICHT]), EMPFAENGER, "anders");
+    let kaputt: String = body
+        .split('&')
+        .map(|p| {
+            if p.starts_with("box=") {
+                format!("box={}", "00".repeat(40))
+            } else {
+                p.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("&");
+    assert_eq!(
+        senden(&w, &w.adapter_id, kaputt).await,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
 #[tokio::test]
 async fn fremde_gateway_id_in_to_ist_401() {
     let w = welt().await;
