@@ -1,9 +1,24 @@
-import { IconLupe, IconMenue } from '../icons';
+import { IconLupe, IconMenue, IconPfeileEinwaerts } from '../icons';
 import { useCommandPalette } from '../command-palette/CommandPaletteProvider';
 import AnmeldungEndetHinweis from '../auth/AnmeldungEndetHinweis';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { Alert, Button, Drawer, Layout, Spin, theme } from 'antd';
-import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import {
+  Navigate,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   ladeEinsatz,
@@ -53,7 +68,18 @@ import {
   type LetzterOrtSnapshot,
 } from './letzterOrt';
 import { loadKategorieModul, rueckkehrModul, saveKategorieModul } from './kategorieModul';
-import { EinsatzRahmenProvider, ImEinsatzRahmenProvider } from './EinsatzRahmenKontext';
+import {
+  ArbeitsmodusProvider,
+  EinsatzRahmenProvider,
+  ImEinsatzRahmenProvider,
+  type Arbeitsmodus,
+} from './EinsatzRahmenKontext';
+import {
+  ARBEITSMODUS_PARAMETER,
+  arbeitsmodusKennung,
+  arbeitsmodusLesen,
+  arbeitsmodusSchreiben,
+} from './arbeitsmodus';
 import { isUebung } from './einsatzart';
 import { NichtGefundenProvider, type NichtGefundenMarke } from './nichtGefundenContext';
 import AlarmZentrale from './AlarmZentrale';
@@ -111,7 +137,8 @@ import UnwetterHinweis from '../wetter/UnwetterHinweis';
 import SpiegelBand from './spiegel/SpiegelBand';
 import { useAktiveWarnung } from './useAktiveWarnung';
 import { useWarnsperre } from '../theme/ThemeModeProvider';
-import { sprungzielInhalt } from '../components/SprungZumInhalt';
+import { SPRUNGZIEL_INHALT, sprungzielInhalt } from '../components/SprungZumInhalt';
+import { useAdressAenderung } from '../routing/useLinkAuftrag';
 
 const { Header, Content } = Layout;
 
@@ -309,6 +336,8 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
   // Rahmen); seine gemessene Höhe zählt zu `--lfh-rahmen-oben`, unter der alles hängt, was selbst
   // oben klebt. Unter `md` hängt er sich unter die gestörte Betriebszeile (Rang, design.md D2).
   const { ref: kopfRef, oben: kopfOben } = useRahmenObenStapel<HTMLElement>(true, RAHMEN_RANG.kopf);
+  const arbeitsmodus = useArbeitsmodusZustand(einsatzId, aktuellesModul);
+  const ohneRahmen = arbeitsmodus.aktiv;
 
   const [offeneKategorie, setOffeneKategorie] = useState<KategorieKey | null>(aktiveKategorie);
   /**
@@ -565,7 +594,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
            sie mit der Suche in einem Raster, das dem Namen Vorrang gibt (LLH-1726). Bei Platzmangel
            bricht die rechte Gruppe um. */}
         <NameUndSuche
-          breit={breit}
+          breit={breit && !ohneRahmen}
           flex={kopfNameSucheFlex(token)}
           spalten={kopfRasterSpalten(suchTrefflaeche(token))}
         >
@@ -609,7 +638,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
             <div style={{ ...kopfZelleStil(zellToken), ...REST_STIL }}>
               {/* Die Wortmarke erst ab `xxl` (LLH-1726, Spec `app-marke`): darunter gehört ihr Platz
                 dem Namen, zur Einsatzliste führt „Alle Einsätze …“ im Wechsler. */}
-              {abBreite('xxl') && (
+              {abBreite('xxl') && !ohneRahmen && (
                 <>
                   <Wortmarke />
                   <span
@@ -678,7 +707,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
            Unsichtbar, solange der Einsatz lädt, höchstens eine Sekunde (LLH-1726, `useSucheWartet`): mit dem Namen nimmt die Namensspalte ihre
            Eigenbreite, und die Suche rückte sonst nach rechts (CLS 0,0103 an der Umbruchkante). So
            erscheint sie gleich an ihrem Platz; ein Element, das erst sichtbar wird, verschiebt nichts. */}
-          {breit && (
+          {breit && !ohneRahmen && (
             <div
               data-lfh="kopf-suche"
               style={{
@@ -721,7 +750,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
           <EinsatzAnzeigeProvider einsatzId={einsatzId}>
             <Uhr zelle={zellToken} trenner={mittel ? 'ende' : 'keiner'} />
           </EinsatzAnzeigeProvider>
-          {mittel && !breit && (
+          {mittel && !breit && !ohneRahmen && (
             <div style={kopfZelleStil(zellToken)}>
               <CommandPaletteTrigger />
             </div>
@@ -730,12 +759,12 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
               längsten Störungswörtern um (820 px Finger, 1024 px Maus; `alarmton-freischalten`).
               Von `md` bis `xl` steht „Hilfe zu dieser Seite“ im Benutzermenü, am Handy im Fuß der
               Navigation. */}
-          {weit && (
+          {weit && !ohneRahmen && (
             <div style={kopfZelleStil(zellToken)}>
               <HilfeKnopf />
             </div>
           )}
-          {mittel && (
+          {mittel && !ohneRahmen && (
             <div
               style={{ ...kopfZelleStil(zellToken, 'keiner'), paddingInlineStart: token.paddingXS }}
             >
@@ -746,6 +775,22 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
                 hilfeDaneben
                 hilfeZurSeite={!weit}
               />
+            </div>
+          )}
+          {/* Arbeitsmodus (LLH-2305): der Rückweg als letzte Zelle; unter `md` nur das Symbol,
+              sonst bräche der einzeilige Handykopf. */}
+          {ohneRahmen && (
+            <div style={kopfZelleStil(zellToken, 'keiner')}>
+              <Button
+                type="text"
+                data-lfh="arbeitsmodus-verlassen"
+                aria-label="Arbeitsmodus verlassen"
+                icon={<IconPfeileEinwaerts size={20} />}
+                onClick={arbeitsmodus.verlassen}
+                style={{ color: rahmenFarben.text, minHeight: suchTrefflaeche(token) }}
+              >
+                {mittel ? 'Arbeitsmodus verlassen' : null}
+              </Button>
             </div>
           )}
         </KopfRechts>
@@ -794,7 +839,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
       {/* `hasSider` ist tragend: weder Rail noch Panel ist eine antd-Seitenspalte, ohne das Attribut
          stapelten die Spalten untereinander. */}
       <Layout hasSider>
-        {breit && (
+        {breit && !ohneRahmen && (
           <IconRail
             kategorien={kategorien}
             aktiveKategorie={offeneKategorie ?? aktiveKategorie}
@@ -807,7 +852,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
             }
           />
         )}
-        {breit && offeneKategorie && !panelEingeklappt && (
+        {breit && !ohneRahmen && offeneKategorie && !panelEingeklappt && (
           <ModulPanel
             einsatzId={einsatzId}
             titel={kategorien.find((k) => k.key === offeneKategorie)!.label}
@@ -827,16 +872,17 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
             <EinsatzRahmenProvider value={einsatz}>
               {/* Auch während des Ladens: die Seite zeigt unter `md` nur den Rückweg (LLH-1728, D6). */}
               <ImEinsatzRahmenProvider value>
-                <NichtGefundenProvider value={nichtGefundenMarke}>
-                  {/* Neue Unwetterwarnung am Einsatzort → ein Hinweis in der AlarmZentrale (LFH-663).
+                <ArbeitsmodusProvider value={arbeitsmodus}>
+                  <NichtGefundenProvider value={nichtGefundenMarke}>
+                    {/* Neue Unwetterwarnung am Einsatzort → ein Hinweis in der AlarmZentrale (LFH-663).
                Im Rahmen, weil nur er für den ganzen Einsatz steht; im Provider, weil der Text
                Zeitzone und Zeitformat des Einsatzes trägt. */}
-                  <UnwetterHinweis
-                    einsatzId={einsatzId}
-                    benutzer={benutzer}
-                    freigaben={modulFreigaben}
-                  />
-                  {/* Modulwächter (LFH-888, Spec `modul-freigabe`, D1 in
+                    <UnwetterHinweis
+                      einsatzId={einsatzId}
+                      benutzer={benutzer}
+                      freigaben={modulFreigaben}
+                    />
+                    {/* Modulwächter (LFH-888, Spec `modul-freigabe`, D1 in
                `openspec/changes/archive/2026-10-04-lfh-888-modulwaechter-gesperrte-sprungziele/design.md`):
                meldet der Server für das Modul der Route `zugriff: false`, steht der Hinweis an der
                Stelle der Seite — auch für Unterrouten (`modulAusPfad`). Solange die Freigaben laden, wartet der
@@ -844,28 +890,29 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
                raus); Einsatzdaten und Einstellungen sind nie gesperrt und warten nicht. Ein
                gescheiterter oder pausierter Abruf (offline) sperrt nicht, dann bleibt der
                403-Zustand der Seite das Netz. */}
-                  {aktuellesModul &&
-                  istModulAusblendbar(aktuellesModul.key) &&
-                  modulFreigabenQuery.isLoading ? (
-                    <div data-testid="modulwaechter-laedt">
-                      <SeitenSkeleton />
-                    </div>
-                  ) : aktuellesModul && istModulGesperrt(aktuellesModul, modulFreigaben) ? (
-                    <GesperrtesModul
-                      einsatzId={einsatzId}
-                      modul={aktuellesModul}
-                      freigaben={modulFreigaben!}
-                      darfFreigabenVerwalten={darfModuleVerwalten(einsatz, benutzer)}
-                      liestNicht={!liestModul(einsatz, benutzer, aktuellesModul.key)}
-                    />
-                  ) : (
-                    // Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec
-                    // `seiten-zustaende`): nach Wächter und Sperre, damit beide Vorrang behalten.
-                    <ModulWechselGerippe modul={aktuellesModul}>
-                      <Outlet />
-                    </ModulWechselGerippe>
-                  )}
-                </NichtGefundenProvider>
+                    {aktuellesModul &&
+                    istModulAusblendbar(aktuellesModul.key) &&
+                    modulFreigabenQuery.isLoading ? (
+                      <div data-testid="modulwaechter-laedt">
+                        <SeitenSkeleton />
+                      </div>
+                    ) : aktuellesModul && istModulGesperrt(aktuellesModul, modulFreigaben) ? (
+                      <GesperrtesModul
+                        einsatzId={einsatzId}
+                        modul={aktuellesModul}
+                        freigaben={modulFreigaben!}
+                        darfFreigabenVerwalten={darfModuleVerwalten(einsatz, benutzer)}
+                        liestNicht={!liestModul(einsatz, benutzer, aktuellesModul.key)}
+                      />
+                    ) : (
+                      // Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec
+                      // `seiten-zustaende`): nach Wächter und Sperre, damit beide Vorrang behalten.
+                      <ModulWechselGerippe modul={aktuellesModul}>
+                        <Outlet />
+                      </ModulWechselGerippe>
+                    )}
+                  </NichtGefundenProvider>
+                </ArbeitsmodusProvider>
               </ImEinsatzRahmenProvider>
             </EinsatzRahmenProvider>
           </EinsatzAnzeigeProvider>
@@ -928,6 +975,70 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
         </Drawer>
       )}
     </Layout>
+  );
+}
+
+/**
+ * Zustand des Arbeitsmodus (LLH-2305, `einsatz/arbeitsmodus.ts`): `?arbeitsmodus=1` schaltet auf
+ * einem Modul mit Registry-Merkmal ein, der Tab merkt Einsatz und Modul, der Parameter wird
+ * geräumt (apply-then-clean). Ein Wechsel in ein anderes Modul oder einen anderen Einsatz beendet
+ * den Modus. Den Fokus holt beim Ein- und Ausschalten der jeweils neue Knopf, wenn er sonst im
+ * entfernten Teil verloren wäre.
+ */
+function useArbeitsmodusZustand(
+  einsatzId: number,
+  modul: ModulEintrag | null | undefined,
+): Arbeitsmodus {
+  const [searchParams] = useSearchParams();
+  // Nicht `setSearchParams` vom Stand des Renders: ein Link-Auftrag der Seite im selben Zug
+  // käme sonst zurück (`frontend/AGENTS.md`, Deeplinks, LLH-1530).
+  const aendereAdresse = useAdressAenderung();
+  const [kennung, setKennung] = useState<string | null>(arbeitsmodusLesen);
+  const modulKennung = modul?.arbeitsmodus ? arbeitsmodusKennung(einsatzId, modul.key) : null;
+  const einstieg = searchParams.has(ARBEITSMODUS_PARAMETER);
+
+  const merke = useCallback((wert: string | null) => {
+    setKennung(wert);
+    arbeitsmodusSchreiben(wert);
+  }, []);
+
+  useEffect(() => {
+    if (!einstieg) return;
+    if (modulKennung) merke(modulKennung);
+    aendereAdresse((naechste) => naechste.delete(ARBEITSMODUS_PARAMETER));
+  }, [einstieg, modulKennung, merke, aendereAdresse]);
+
+  useEffect(() => {
+    if (!einstieg && kennung !== null && kennung !== modulKennung) merke(null);
+  }, [einstieg, kennung, modulKennung, merke]);
+
+  // Im ersten Bild mit Einstieg schon aktiv: sonst blitzte der volle Rahmen auf.
+  const aktiv = modulKennung !== null && (kennung === modulKennung || einstieg);
+
+  const warAktiv = useRef(aktiv);
+  useEffect(() => {
+    if (warAktiv.current === aktiv) return;
+    warAktiv.current = aktiv;
+    const fokus = document.activeElement;
+    if (fokus && fokus !== document.body && fokus.isConnected) return;
+    const ziel = aktiv ? 'arbeitsmodus-verlassen' : 'arbeitsmodus-einstieg';
+    // Ohne Gegenknopf (unter `lg`) das Inhaltsziel, sonst stünde der Fokus auf `body`.
+    (
+      document.querySelector<HTMLElement>(`[data-lfh="${ziel}"]`) ??
+      document.querySelector<HTMLElement>(`[data-lfh="${SPRUNGZIEL_INHALT}"]`)
+    )?.focus();
+  }, [aktiv]);
+
+  return useMemo(
+    () => ({
+      aktiv,
+      verfuegbar: modulKennung !== null,
+      einschalten: () => {
+        if (modulKennung) merke(modulKennung);
+      },
+      verlassen: () => merke(null),
+    }),
+    [aktiv, modulKennung, merke],
   );
 }
 

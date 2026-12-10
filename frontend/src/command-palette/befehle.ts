@@ -44,6 +44,7 @@ import {
   infotelefonPfad,
   lagekartePfad,
   lagemeldungenPfad,
+  mitArbeitsmodus,
   meldungenPfad,
   nachforderungenPfad,
   personenPfad,
@@ -561,6 +562,21 @@ export function baueBefehle(k: BefehlKontext): Befehl[] {
         icon: ziel.icon,
         schlagworte: [...marke.schlagworte, marke.hinweis],
         ...sprungZu(marke.pfad(k.einsatzId), k.navigate),
+      });
+    }
+
+    // 3c. Arbeitsmodus (LLH-2305): je Modul mit Registry-Merkmal eine Zeile, angeboten bei
+    //     Leserecht (eine Ansicht, kein Schreibweg); Strg/⌘+↵ legt sie in einen neuen Tab.
+    for (const modul of modulRegistry) {
+      if (!modul.arbeitsmodus || !istModulFreigegeben(modul, k.freigaben)) continue;
+      befehle.push({
+        id: `ansicht:arbeitsmodus:${modul.key}`,
+        gruppe: 'ansichten',
+        label: `${modul.label} im Arbeitsmodus`,
+        kontext: modul.label,
+        icon: IconPfeileAuswaerts,
+        schlagworte: ['arbeitsmodus', 'zen', 'vollbild', 'konzentriert', 'ohne rahmen'],
+        ...sprungZu(mitArbeitsmodus(einsatzModulPfad(k.einsatzId, modul.route)), k.navigate),
       });
     }
 

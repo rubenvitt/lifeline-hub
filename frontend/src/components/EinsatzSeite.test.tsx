@@ -7,7 +7,13 @@ import { screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Breadcrumb, Button, Form, Input, theme } from 'antd';
 import type { EinsatzAnzeige } from '../api/types';
-import { EinsatzRahmenProvider, ImEinsatzRahmenProvider } from '../einsatz/EinsatzRahmenKontext';
+import {
+  ArbeitsmodusProvider,
+  EinsatzRahmenProvider,
+  ImEinsatzRahmenProvider,
+  type Arbeitsmodus,
+} from '../einsatz/EinsatzRahmenKontext';
+import { setzeViewportBreite, VIEWPORT_STANDARD } from '../test/viewport';
 import {
   CommandPaletteProvider,
   useTastaturEbene,
@@ -821,5 +827,54 @@ describe('EinsatzSeite — Arbeitsfläche bis zum Fensterende', () => {
     const kopf = container.querySelector<HTMLElement>('[data-lfh="seitenkopf"]')!;
     expect(kopf.style.position).toBe('');
     expect(readRahmenOben()).toBe(0);
+  });
+});
+
+/** Arbeitsmodus (LLH-2305): Einstieg ab `lg` im Seitenkopf, im Modus ohne Ortspfad. */
+describe('EinsatzSeite · Arbeitsmodus (LLH-2305)', () => {
+  function seite(modus: Partial<Arbeitsmodus>) {
+    const voll: Arbeitsmodus = {
+      aktiv: false,
+      verfuegbar: false,
+      einschalten: vi.fn(),
+      verlassen: vi.fn(),
+      ...modus,
+    };
+    renderMitProviders(
+      <ArbeitsmodusProvider value={voll}>
+        <EinsatzSeite breadcrumb={<nav>Einsätze / ETB</nav>} titel="ETB">
+          <div>Inhalt</div>
+        </EinsatzSeite>
+      </ArbeitsmodusProvider>,
+    );
+    return voll;
+  }
+
+  afterEach(() => setzeViewportBreite(VIEWPORT_STANDARD));
+
+  it('bietet ab lg „Arbeitsmodus“ im Seitenkopf an und schaltet damit ein', async () => {
+    const modus = seite({ verfuegbar: true });
+    const knopf = screen.getByRole('button', { name: 'Arbeitsmodus' });
+    expect(document.querySelector('[data-lfh="seitenkopf-aktionen"]')).toContainElement(knopf);
+    await userEvent.click(knopf);
+    expect(modus.einschalten).toHaveBeenCalledOnce();
+  });
+
+  it('unter lg und ohne Merkmal gibt es keinen Einstieg', () => {
+    setzeViewportBreite(800);
+    seite({ verfuegbar: true });
+    expect(screen.queryByRole('button', { name: 'Arbeitsmodus' })).toBeNull();
+  });
+
+  it('ohne Merkmal gibt es keinen Einstieg', () => {
+    seite({ verfuegbar: false });
+    expect(screen.queryByRole('button', { name: 'Arbeitsmodus' })).toBeNull();
+  });
+
+  it('im Modus fehlen Ortspfad und Einstieg, der Titel bleibt', () => {
+    seite({ verfuegbar: true, aktiv: true });
+    expect(screen.queryByText('Einsätze / ETB')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Arbeitsmodus' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'ETB' })).toBeInTheDocument();
   });
 });

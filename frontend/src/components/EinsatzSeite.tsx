@@ -1,4 +1,4 @@
-import { IconChevronRechts } from '../icons';
+import { IconChevronRechts, IconPfeileAuswaerts } from '../icons';
 import { Button, ConfigProvider, Space, Typography, theme } from 'antd';
 import {
   useCallback,
@@ -20,7 +20,11 @@ import { MenueAusloeser } from './MenueAusloeser';
 import { useViewport } from './useViewport';
 import { SEITENKOPF_KLEBT, useSeitenkopfKleben } from './seitenkopfKleben';
 import { useRollen } from './instrument/rollenwerte';
-import { useEinsatzRahmen, useImEinsatzRahmen } from '../einsatz/EinsatzRahmenKontext';
+import {
+  useArbeitsmodus,
+  useEinsatzRahmen,
+  useImEinsatzRahmen,
+} from '../einsatz/EinsatzRahmenKontext';
 import { einsatzStatus } from '../theme/statusFarben';
 import type { EinsatzAnzeige } from '../api/types';
 import { Status } from './instrument/Status';
@@ -551,6 +555,21 @@ function primaeraktionen(wurzel: HTMLElement): number {
 }
 
 /**
+ * Einstieg in den Arbeitsmodus (LLH-2305) als letztes Kind der Knopfreihe; auch im eigenen Kopf
+ * der Lagekarte. Nur ab `lg` und wenn das Modul das Merkmal trägt.
+ */
+export function ArbeitsmodusEinstieg() {
+  const { abBreite } = useViewport();
+  const { aktiv, verfuegbar, einschalten } = useArbeitsmodus();
+  if (!verfuegbar || aktiv || !abBreite('lg')) return null;
+  return (
+    <Button data-lfh="arbeitsmodus-einstieg" icon={<IconPfeileAuswaerts />} onClick={einschalten}>
+      Arbeitsmodus
+    </Button>
+  );
+}
+
+/**
  * Geteilter Seiten-Rahmen + Kopf für die Einsatz-Modulseiten (LFH-328/A2), nach dem Muster von
  * `AdminPage`. Abstände und Farben kommen aus `theme.useToken()` bzw. `theme/tokens.ts`.
  *
@@ -598,8 +617,12 @@ export default function EinsatzSeite({
     },
     [klebeRef, kopfRef],
   );
-  const { istSchmal } = useViewport();
+  const { istSchmal, abBreite } = useViewport();
   const seitenWurzel = useRef<HTMLDivElement>(null);
+  // Arbeitsmodus (LLH-2305): im Modus ohne Ortspfad; der Einstieg erst ab `lg`, darunter stehen
+  // Rail und Panel ohnehin im Drawer.
+  const arbeitsmodus = useArbeitsmodus();
+  const einstieg = arbeitsmodus.verfuegbar && !arbeitsmodus.aktiv && abBreite('lg');
   const rahmenEinsatz = useEinsatzRahmen();
   // Im Einsatzrahmen unter `md` nur der Rückweg (LLH-1728, D6); `ortspfadAbMd` geht vor.
   const imEinsatzRahmen = useImEinsatzRahmen();
@@ -670,7 +693,7 @@ export default function EinsatzSeite({
         }
       >
         <div className="lfh-seitenkopf__titelblock" style={titelblockStil(token)}>
-          {breadcrumb && (
+          {breadcrumb && !arbeitsmodus.aktiv && (
             <Ortspfad farben={farben} className={ortspfadKlasse}>
               {breadcrumb}
             </Ortspfad>
@@ -738,7 +761,7 @@ export default function EinsatzSeite({
         {/* Die Marke macht „genau eine Primäraktion IM KOPF" von außen prüfbar (LFH-340 · C5);
             global gezählt fiele eine Seite mit Formular im Inhalt zu Unrecht durch. Die
             Dev-Warnung oben zählt denselben Teilbaum. */}
-        {(aktionen || (weitere && weitere.eintraege.length > 0)) && (
+        {(aktionen || (weitere && weitere.eintraege.length > 0) || einstieg) && (
           // Eine Knopfreihe (LLH-1973): Abstand `md` je Dichte; ab `md` stehen Nebenwege hier als
           // Geschwister der Aktionen. Ein `<Space>` in `aktionen` wäre ein zweiter Abstand, die
           // Seiten reichen ihre Knöpfe deshalb als Fragment.
@@ -751,6 +774,7 @@ export default function EinsatzSeite({
             {weitere && istSchmal && <NebenwegeImKopf {...weitere} />}
             {aktionen}
             {weitere && !istSchmal && <NebenwegeImKopf {...weitere} />}
+            {einstieg && <ArbeitsmodusEinstieg />}
           </Knopfreihe>
         )}
       </div>
