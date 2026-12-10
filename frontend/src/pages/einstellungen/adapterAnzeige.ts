@@ -207,7 +207,7 @@ export function einstellungsRegeln(feld: AdapterFeld, httpImLan = false): FormRu
  * der Versandliste. `null` ohne Übergabe: die Ansicht schreibt „noch keine“.
  */
 export function letzteUebergabeAnzeige(
-  u: AdapterUebergabe | undefined,
+  u: AdapterUebergabe | null | undefined,
 ): { wort: string; ton: Ton } | null {
   if (!u) return null;
   const fehler = ausgangFehlerText(u.error, u.channel);
