@@ -589,7 +589,7 @@ export function BilanzPaneel({
     z === 'fehler' ? (
       <span>
         {grund(`${name} nicht geladen.`)}{' '}
-        <Button type="link" size="small" onClick={onNeuladen} aria-label={`${name} erneut laden`}>
+        <Button type="link" onClick={onNeuladen} aria-label={`${name} erneut laden`}>
           Erneut laden
         </Button>
       </span>

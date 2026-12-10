@@ -38,6 +38,17 @@ Modul, in dem sie erfasst wird.
 6. Um ins Modul zu wechseln, den Verweis eines Paneels wählen, etwa „Gefahren ›“ in der
    Gefahrenmatrix.
 
+### Die Bilanz lesen
+
+1. Im Lagebild unter den drei Paneelen das Paneel „Bilanz“ suchen.
+2. Links die Betroffenen von „erfasst“ bis „in Versorgung“ lesen, rechts die Kräfte von „geführt“
+   bis „im Einsatz“. Die letzte Säule endet auf der Zahl der Kennzahl darüber; die Zeile darunter
+   teilt sie auf.
+
+   ![Paneel „Bilanz“ mit der Brücke der Betroffenen von „erfasst“ bis „in Versorgung“ und der Brücke der Kräfte von „geführt“ bis „im Einsatz“](../bilder/lagebild/bilanz.png)
+
+3. Für einen einzelnen Schritt auf die Säule zeigen oder sie mit der Tastatur ansteuern.
+
 ### Neue ETB-Einträge im Lagebild anzeigen
 
 1. Im Lagebild bleiben, während neue Einträge eingehen. Das Paneel „Jüngste ETB-Einträge“ schiebt
@@ -159,8 +170,6 @@ Kennzahlenband: dessen Plätze folgen nur Festlegungen am Einsatz, nie einem Mes
   zeigt oder sie mit der Tastatur ansteuert, liest sie einzeln. Jede Brücke steht für sich: ohne
   Recht am Modul steht statt ihrer der Grund, schlägt ihr Abruf fehl, „Erneut laden“. Hat eine
   Person einen anderen Abschluss als die genannten, steht „sonst abgeschlossen“ davor.
-
-  ![Paneel „Bilanz“ mit der Brücke der Betroffenen von „erfasst“ bis „in Versorgung“ und der Brücke der Kräfte von „geführt“ bis „im Einsatz“](../bilder/lagebild/bilanz.png)
 - **Jüngste ETB-Einträge:** die jüngsten Einträge des Einsatztagebuchs aller Typen, nicht nur
   Meldungen. Rechts im Kopf steht der Zustand der Leitung: „live“, „Verbindung wird aufgebaut“
   oder „Verbindung unterbrochen“, ohne Netz oder Server „offline“. Ein berichtigter Eintrag trägt wie im Einsatztagebuch die Marke
