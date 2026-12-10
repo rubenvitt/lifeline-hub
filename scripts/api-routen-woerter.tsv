@@ -150,6 +150,7 @@ hand-over	übergeben
 handovers	Wechsel
 hazard-areas	Gefahrengebiete
 health	-
+helper-alarms	Helferalarme
 helper-devices	Helfergeräte
 helper-groups	Helfergruppen
 helpers	Helfer
@@ -274,6 +275,7 @@ pzc-lists	PZC-Listen
 qualifications	Qualifikationen
 raster	-
 rating	Bewertung
+reachability	Erreichbarkeit
 reactivate	reaktivieren
 read	gelesen
 read-marker	Lesemarke

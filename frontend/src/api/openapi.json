@@ -1708,6 +1708,114 @@
           }
         }
       },
+      "AlarmAntwort": {
+        "type": "string",
+        "description": "Antwort eines Geräts auf einen Alarm.",
+        "enum": [
+          "coming",
+          "coming_in",
+          "not_coming"
+        ]
+      },
+      "AlarmAusgeloest": {
+        "type": "object",
+        "description": "Antwort auf das Auslösen.",
+        "required": [
+          "id",
+          "devices",
+          "reachable"
+        ],
+        "properties": {
+          "devices": {
+            "type": "integer",
+            "description": "Geräte, an die der Alarm ging.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reachable": {
+            "type": "integer",
+            "description": "Davon erreichbar.",
+            "minimum": 0
+          }
+        }
+      },
+      "AlarmEmpfaengerAnzeige": {
+        "type": "object",
+        "description": "Ein Empfänger in der Übersicht der Leitung.",
+        "required": [
+          "device_id",
+          "name",
+          "reachable",
+          "handed_over_at",
+          "delivered_at",
+          "seen_at",
+          "response",
+          "minutes",
+          "responded_at",
+          "confirmed_coupling"
+        ],
+        "properties": {
+          "confirmed_coupling": {
+            "type": "boolean",
+            "description": "Das Gerät ist dem Einsatz nach der Antwort beigetreten."
+          },
+          "delivered_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "handed_over_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "description": "Der Name beim Antrag."
+          },
+          "reachable": {
+            "type": "boolean"
+          },
+          "responded_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "response": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AlarmAntwort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seen_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "AlarmQuelle": {
         "type": "string",
         "description": "Eine Quelle der Alarmzeile, benannt wie in `AlarmQuellen` (`lage/alarmZeile.ts`). Für\n[`LagemonitorAlarm::ausgeblendet`] (LLH-1964).",
@@ -10156,6 +10264,35 @@
           }
         }
       },
+      "Erreichbarkeit": {
+        "type": "object",
+        "description": "Erreichbarkeit einer Gruppe für den nächsten Alarm.",
+        "required": [
+          "group_id",
+          "name",
+          "devices",
+          "reachable"
+        ],
+        "properties": {
+          "devices": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Geräte, die der Alarm träfe."
+          },
+          "group_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reachable": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Davon mit Push-Weg oder frischer Live-Verbindung."
+          }
+        }
+      },
       "ErwarteteKraft": {
         "type": "object",
         "description": "Eine Nachforderung mit Ziel = Raum, deren Kräfte noch erwartet werden.",
@@ -12553,6 +12690,55 @@
             "items": {
               "$ref": "#/components/schemas/RegistriertePerson"
             }
+          }
+        }
+      },
+      "HelferAlarmAnzeige": {
+        "type": "object",
+        "description": "Ein Alarm mit Gruppen und Empfängern.",
+        "required": [
+          "id",
+          "text",
+          "triggered_at",
+          "triggered_by",
+          "ended_at",
+          "groups",
+          "recipients"
+        ],
+        "properties": {
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlarmEmpfaengerAnzeige"
+            }
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "triggered_at": {
+            "type": "string"
+          },
+          "triggered_by": {
+            "type": "string"
           }
         }
       },

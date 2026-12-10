@@ -674,6 +674,37 @@ export interface components {
             zustand: components["schemas"]["BesetzungsZustand"];
         };
         /**
+         * @description Antwort eines Geräts auf einen Alarm.
+         * @enum {string}
+         */
+        AlarmAntwort: "coming" | "coming_in" | "not_coming";
+        /** @description Antwort auf das Auslösen. */
+        AlarmAusgeloest: {
+            /** @description Geräte, an die der Alarm ging. */
+            devices: number;
+            /** Format: int64 */
+            id: number;
+            /** @description Davon erreichbar. */
+            reachable: number;
+        };
+        /** @description Ein Empfänger in der Übersicht der Leitung. */
+        AlarmEmpfaengerAnzeige: {
+            /** @description Das Gerät ist dem Einsatz nach der Antwort beigetreten. */
+            confirmed_coupling: boolean;
+            delivered_at: string | null;
+            /** Format: int64 */
+            device_id: number;
+            handed_over_at: string | null;
+            /** Format: int64 */
+            minutes: number | null;
+            /** @description Der Name beim Antrag. */
+            name: string;
+            reachable: boolean;
+            responded_at: string | null;
+            response: components["schemas"]["AlarmAntwort"] | null;
+            seen_at: string | null;
+        };
+        /**
          * @description Eine Quelle der Alarmzeile, benannt wie in `AlarmQuellen` (`lage/alarmZeile.ts`). Für
          *     [`LagemonitorAlarm::ausgeblendet`] (LLH-1964).
          * @enum {string}
@@ -4080,6 +4111,22 @@ export interface components {
             /** Format: int64 */
             faellig: number;
         };
+        /** @description Erreichbarkeit einer Gruppe für den nächsten Alarm. */
+        Erreichbarkeit: {
+            /**
+             * Format: int64
+             * @description Geräte, die der Alarm träfe.
+             */
+            devices: number;
+            /** Format: int64 */
+            group_id: number;
+            name: string;
+            /**
+             * Format: int64
+             * @description Davon mit Push-Weg oder frischer Live-Verbindung.
+             */
+            reachable: number;
+        };
         /** @description Eine Nachforderung mit Ziel = Raum, deren Kräfte noch erwartet werden. */
         ErwarteteKraft: {
             /** Format: int64 */
@@ -5078,6 +5125,17 @@ export interface components {
              */
             nummer: number;
             personen: components["schemas"]["RegistriertePerson"][];
+        };
+        /** @description Ein Alarm mit Gruppen und Empfängern. */
+        HelferAlarmAnzeige: {
+            ended_at: string | null;
+            groups: string[];
+            /** Format: int64 */
+            id: number;
+            recipients: components["schemas"]["AlarmEmpfaengerAnzeige"][];
+            text: string | null;
+            triggered_at: string;
+            triggered_by: string;
         };
         /** @description Eine Helfer-Kopplung, wie die Leitung sie sieht. */
         HelferAnzeige: {

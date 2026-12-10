@@ -2538,3 +2538,14 @@ fn speicher_ablage_wire() {
         Unassigned => "unassigned",
     } in lifeline_hub::speicher_belegung::StorageArea::ALLE);
 }
+
+/// Helfer-Alarm (LLH-2566): Antwort eines Geräts; = CHECK von `helfer_alarm_empfaenger.antwort`
+/// (Migration 0453).
+#[test]
+fn helfer_alarm_antwort_wire() {
+    enum_wire!(lifeline_hub::helfer::alarm::AlarmAntwort {
+        Coming => "coming",
+        ComingIn => "coming_in",
+        NotComing => "not_coming",
+    } in lifeline_hub::helfer::alarm::AlarmAntwort::ALLE);
+}

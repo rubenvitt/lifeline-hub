@@ -328,6 +328,18 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 .layer(DefaultBodyLimit::max(HELFER_SICHTUNG_BODY_MAX)),
         )
         .route(
+            "/api/incidents/{id}/helper-alarms/reachability",
+            get(routes::helfer_alarm::erreichbarkeit),
+        )
+        .route(
+            "/api/incidents/{id}/helper-alarms",
+            get(routes::helfer_alarm::liste).post(routes::helfer_alarm::ausloesen),
+        )
+        .route(
+            "/api/incidents/{id}/helper-alarms/{alarm_id}/end",
+            post(routes::helfer_alarm::beenden),
+        )
+        .route(
             "/api/helper-groups",
             get(routes::helfer_geraet::gruppen_liste).post(routes::helfer_geraet::gruppe_anlegen),
         )
