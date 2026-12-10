@@ -36,9 +36,6 @@ use crate::live::LiveEvent;
 use crate::log_drossel::SammelzeileJe;
 use crate::write_retry;
 
-/// Höchstgröße des Formulars (`box` hat höchstens 15 624 Hex-Zeichen).
-pub const THREEMA_CALLBACK_BODY_MAX: usize = 32 * 1024;
-
 /// Abgelehnte Callbacks, gedrosselt je Status und ohne Wert aus der Anfrage: Eine falsche MAC
 /// (401) geht so nicht unter den erwarteten 404 einer zu früh gekommenen Bestätigung unter.
 static ABGELEHNT: SammelzeileJe = SammelzeileJe::neu();
