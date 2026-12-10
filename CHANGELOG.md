@@ -1,3 +1,21 @@
+## [1.0.0-alpha.230](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.229...v1.0.0-alpha.230) (2026-12-10)
+
+### Wichtige Änderungen
+
+- **Datenmodell erweitert:** Meldungen speichern jetzt zusätzlich einen Ortstext neben der Koordinate. Dafür gehört zu diesem Release eine neue Datenbankmigration, die beim Update berücksichtigt werden muss.
+
+### Meldungen und Lagemeldungen
+
+- **Ortsfeld statt reinem Koordinatenfeld:** Beim Erfassen einer Lagemeldung, beim Übernehmen in die Lage und beim Bearbeiten der Lage-Angaben gibt es ein gemeinsames Ortsfeld. Es bietet Adresssuche, Koordinate und Platzieren einer Nadel auf der Karte.
+- **Ortstext wird gespeichert:** Der Ort einer Lagemeldung bleibt als Text erhalten und wird in der Lage-Sicht angezeigt. Wird die Meldung aus der Lage genommen, wird der Ortstext wieder geleert. Eine Ortsänderung lässt die Lagemeldung als „gesehen“ bestehen.
+- **Sprung „Auf Karte“:** Lagemeldungen zeigen in der Zeile ihren Ort und bieten einen direkten Sprung zur Karte.
+- **Übernahme in die Lage:** Ortstext und Koordinate werden nur gemeinsam und nur dann gesetzt, wenn die Meldung noch keinen Ort hat. So erhält z. B. der Standort eines Einheitengeräts keinen fremden Ortstext.
+- **Schwärzung:** Wird eine Meldung geschwärzt, wird auch ihr Ortstext entfernt, wie bereits der Lagetext.
+
+### Dokumentation
+
+- Das Kapitel zu Lagemeldungen beschreibt Ortsfeld, Sprung zur Karte und „gesehen“. Die Kapitelbilder zeigen die neuen Bedienelemente.
+
 ## [1.0.0-alpha.229](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.228...v1.0.0-alpha.229) (2026-12-10)
 
 ### Lagekarte
