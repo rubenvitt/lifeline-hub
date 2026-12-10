@@ -3,7 +3,9 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Route, Routes, useLocation, useNavigate } from 'react-router';
+import { useEffect } from 'react';
+import { Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useAdressAenderung } from '../routing/useLinkAuftrag';
 import { meHandler, server } from '../test/server';
 import { renderMitProviders, setzeOnline } from '../test/utils';
 import { sendeBreitenAenderung, setzeViewportBreite } from '../test/viewport';
@@ -1743,6 +1745,17 @@ describe('EinsatzLayout · Arbeitsmodus (LLH-2305)', () => {
     return <button onClick={() => navigate(nach)}>{`gehe ${nach}`}</button>;
   }
 
+  /** Eine Seite mit Link-Auftrag (`?eintrag=`), der sich im selben Zug selbst räumt. */
+  function EtbMitAuftrag() {
+    const aendere = useAdressAenderung();
+    const [params] = useSearchParams();
+    const auftrag = params.has('eintrag');
+    useEffect(() => {
+      if (auftrag) aendere((naechste) => naechste.delete('eintrag'));
+    }, [auftrag, aendere]);
+    return <div>ETB-Inhalt</div>;
+  }
+
   function setupModus(route: string, einsatzart?: string) {
     server.use(
       meHandler(admin),
@@ -1755,7 +1768,7 @@ describe('EinsatzLayout · Arbeitsmodus (LLH-2305)', () => {
       <CommandPaletteProvider>
         <Routes>
           <Route path="/einsaetze/:id" element={<EinsatzLayout />}>
-            <Route path="etb" element={<div>ETB-Inhalt</div>} />
+            <Route path="etb" element={<EtbMitAuftrag />} />
             <Route path="lagekarte" element={<div>Lagekarte-Inhalt</div>} />
             <Route path="einsatzdaten" element={<div>Einsatzdaten-Inhalt</div>} />
           </Route>
@@ -1817,6 +1830,27 @@ describe('EinsatzLayout · Arbeitsmodus (LLH-2305)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Arbeitsmodus verlassen' }));
     expect(await screen.findByRole('navigation', { name: 'Kategorien' })).toBeInTheDocument();
     expect(sessionStorage.getItem('lfh:arbeitsmodus')).toBeNull();
+  });
+
+  it('ohne Gegenknopf geht der Fokus nach dem Verlassen auf das Inhaltsziel, nicht auf body', async () => {
+    setupModus('/einsaetze/7/etb?arbeitsmodus=1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Arbeitsmodus verlassen' }));
+    await screen.findByRole('navigation', { name: 'Kategorien' });
+    expect(document.activeElement?.getAttribute('data-lfh')).toBe('sprungziel-inhalt');
+  });
+
+  it('der Einstieg räumt seinen Parameter, ohne den geräumten Auftrag der Seite zurückzuholen', async () => {
+    setupModus('/einsaetze/7/etb?eintrag=5&arbeitsmodus=1');
+    await screen.findByRole('button', { name: 'Arbeitsmodus verlassen' });
+    await waitFor(() => expect(screen.getByTestId('pfad')).toHaveAttribute('data-suche', ''));
+    expect(imModus()).toBe(true);
+  });
+
+  it('der Modus von Einsatz 7 gilt nicht in Einsatz 8', async () => {
+    sessionStorage.setItem('lfh:arbeitsmodus', '8:etb');
+    setupModus('/einsaetze/7/etb');
+    await screen.findByRole('navigation', { name: 'Kategorien' });
+    expect(imModus()).toBe(false);
   });
 
   it('eine Navigation im selben Modul (ETB-Filter) behält den Modus', async () => {

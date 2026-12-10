@@ -17,6 +17,11 @@ import { OBJEKT_GRUPPEN } from './lagekarte/objektsuche';
 import LagekartePage, { kopfMeta, quellenMeldung } from './LagekartePage';
 import { einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { rechteFuer } from '../test/rechte';
+import {
+  ArbeitsmodusProvider,
+  EinsatzRahmenProvider,
+  type Arbeitsmodus,
+} from '../einsatz/EinsatzRahmenKontext';
 
 // URL.createObjectURL / revokeObjectURL fehlen in jsdom → Stubs direkt auf URL setzen (spyOn geht
 // nicht, die Methoden existieren nicht).
@@ -5235,5 +5240,48 @@ describe('LagekartePage · Pegel festlegen folgt dem Recht in Wetter & Pegel (LL
     expect(
       await screen.findByRole('button', { name: 'Als maßgeblichen Pegel festlegen' }),
     ).toBeInTheDocument();
+  });
+});
+
+/** Arbeitsmodus (LLH-2305): die Karte baut ihren Kopf selbst, deshalb hier eigens geprüft. */
+describe('LagekartePage · Arbeitsmodus (LLH-2305)', () => {
+  function mitModus(modus: Partial<Arbeitsmodus>) {
+    const voll: Arbeitsmodus = {
+      aktiv: false,
+      verfuegbar: true,
+      einschalten: vi.fn(),
+      verlassen: vi.fn(),
+      ...modus,
+    };
+    basisHandler();
+    renderMitProviders(
+      <EinsatzRahmenProvider value={einsatzFixture({ id: 1, bezeichnung: 'Hochwasser' })}>
+        <ArbeitsmodusProvider value={voll}>
+          <Routes>
+            <Route path="/einsaetze/:id/lagekarte" element={<LagekartePage />} />
+          </Routes>
+        </ArbeitsmodusProvider>
+      </EinsatzRahmenProvider>,
+      { route: '/einsaetze/1/lagekarte' },
+    );
+    return voll;
+  }
+
+  it('bietet „Arbeitsmodus“ im eigenen Seitenkopf an', async () => {
+    const modus = mitModus({});
+    // Erst die geladene Karte: das Gerippe davor ist eine `EinsatzSeite` mit eigenem Knopf.
+    await screen.findByTestId('kartenflaeche-stub');
+    const knopf = screen.getByRole('button', { name: 'Arbeitsmodus' });
+    expect(document.querySelector('[data-lfh="seitenkopf-aktionen"]')).toContainElement(knopf);
+    await userEvent.click(knopf);
+    expect(modus.einschalten).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: 'Einsätze' })).toBeInTheDocument();
+  });
+
+  it('im Modus ohne Ortspfad und ohne Einstieg', async () => {
+    mitModus({ aktiv: true });
+    await screen.findByTestId('kartenflaeche-stub');
+    expect(screen.queryByRole('link', { name: 'Einsätze' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Arbeitsmodus' })).toBeNull();
   });
 });

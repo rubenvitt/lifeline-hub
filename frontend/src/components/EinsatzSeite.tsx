@@ -555,6 +555,21 @@ function primaeraktionen(wurzel: HTMLElement): number {
 }
 
 /**
+ * Einstieg in den Arbeitsmodus (LLH-2305) als letztes Kind der Knopfreihe; auch im eigenen Kopf
+ * der Lagekarte. Nur ab `lg` und wenn das Modul das Merkmal trägt.
+ */
+export function ArbeitsmodusEinstieg() {
+  const { abBreite } = useViewport();
+  const { aktiv, verfuegbar, einschalten } = useArbeitsmodus();
+  if (!verfuegbar || aktiv || !abBreite('lg')) return null;
+  return (
+    <Button data-lfh="arbeitsmodus-einstieg" icon={<IconPfeileAuswaerts />} onClick={einschalten}>
+      Arbeitsmodus
+    </Button>
+  );
+}
+
+/**
  * Geteilter Seiten-Rahmen + Kopf für die Einsatz-Modulseiten (LFH-328/A2), nach dem Muster von
  * `AdminPage`. Abstände und Farben kommen aus `theme.useToken()` bzw. `theme/tokens.ts`.
  *
@@ -759,15 +774,7 @@ export default function EinsatzSeite({
             {weitere && istSchmal && <NebenwegeImKopf {...weitere} />}
             {aktionen}
             {weitere && !istSchmal && <NebenwegeImKopf {...weitere} />}
-            {einstieg && (
-              <Button
-                data-lfh="arbeitsmodus-einstieg"
-                icon={<IconPfeileAuswaerts />}
-                onClick={arbeitsmodus.einschalten}
-              >
-                Arbeitsmodus
-              </Button>
-            )}
+            {einstieg && <ArbeitsmodusEinstieg />}
           </Knopfreihe>
         )}
       </div>

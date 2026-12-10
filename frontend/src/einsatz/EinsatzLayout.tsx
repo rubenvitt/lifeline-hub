@@ -137,7 +137,8 @@ import UnwetterHinweis from '../wetter/UnwetterHinweis';
 import SpiegelBand from './spiegel/SpiegelBand';
 import { useAktiveWarnung } from './useAktiveWarnung';
 import { useWarnsperre } from '../theme/ThemeModeProvider';
-import { sprungzielInhalt } from '../components/SprungZumInhalt';
+import { SPRUNGZIEL_INHALT, sprungzielInhalt } from '../components/SprungZumInhalt';
+import { useAdressAenderung } from '../routing/useLinkAuftrag';
 
 const { Header, Content } = Layout;
 
@@ -988,7 +989,10 @@ function useArbeitsmodusZustand(
   einsatzId: number,
   modul: ModulEintrag | null | undefined,
 ): Arbeitsmodus {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  // Nicht `setSearchParams` vom Stand des Renders: ein Link-Auftrag der Seite im selben Zug
+  // käme sonst zurück (`frontend/AGENTS.md`, Deeplinks, LLH-1530).
+  const aendereAdresse = useAdressAenderung();
   const [kennung, setKennung] = useState<string | null>(arbeitsmodusLesen);
   const modulKennung = modul?.arbeitsmodus ? arbeitsmodusKennung(einsatzId, modul.key) : null;
   const einstieg = searchParams.has(ARBEITSMODUS_PARAMETER);
@@ -1001,15 +1005,8 @@ function useArbeitsmodusZustand(
   useEffect(() => {
     if (!einstieg) return;
     if (modulKennung) merke(modulKennung);
-    setSearchParams(
-      (vorher) => {
-        const naechste = new URLSearchParams(vorher);
-        naechste.delete(ARBEITSMODUS_PARAMETER);
-        return naechste;
-      },
-      { replace: true },
-    );
-  }, [einstieg, modulKennung, merke, setSearchParams]);
+    aendereAdresse((naechste) => naechste.delete(ARBEITSMODUS_PARAMETER));
+  }, [einstieg, modulKennung, merke, aendereAdresse]);
 
   useEffect(() => {
     if (!einstieg && kennung !== null && kennung !== modulKennung) merke(null);
@@ -1025,7 +1022,11 @@ function useArbeitsmodusZustand(
     const fokus = document.activeElement;
     if (fokus && fokus !== document.body && fokus.isConnected) return;
     const ziel = aktiv ? 'arbeitsmodus-verlassen' : 'arbeitsmodus-einstieg';
-    document.querySelector<HTMLElement>(`[data-lfh="${ziel}"]`)?.focus();
+    // Ohne Gegenknopf (unter `lg`) das Inhaltsziel, sonst stünde der Fokus auf `body`.
+    (
+      document.querySelector<HTMLElement>(`[data-lfh="${ziel}"]`) ??
+      document.querySelector<HTMLElement>(`[data-lfh="${SPRUNGZIEL_INHALT}"]`)
+    )?.focus();
   }, [aktiv]);
 
   return useMemo(

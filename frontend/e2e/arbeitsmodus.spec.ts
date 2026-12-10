@@ -53,9 +53,12 @@ test('Lagekarte: Einstieg im Seitenkopf, Neuladen hält den Modus', async ({ pag
   await anmeldenAlsAdmin(page);
   const id = await einsatzAnlegen(page);
   await page.goto(`/einsaetze/${id}/lagekarte`);
+  // Erst die geladene Karte: das Gerippe davor trägt einen eigenen Knopf (`EinsatzSeite`).
+  await expect(page.getByRole('button', { name: 'Zeichenwerkzeuge' })).toBeVisible();
   await page.getByRole('button', { name: 'Arbeitsmodus', exact: true }).click();
   await expect(verlassen(page)).toBeVisible();
   await expect(page.locator('[data-lfh="modul-panel"]')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Einsätze' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Zeichenwerkzeuge' })).toBeVisible();
   await page.reload();
   await expect(verlassen(page)).toBeVisible();
