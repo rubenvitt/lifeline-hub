@@ -2,6 +2,7 @@ package dev.rubeen.lifeline.helfer.dienste
 
 import android.util.Log
 import dev.rubeen.lifeline.helferkern.Antrag
+import dev.rubeen.lifeline.helferkern.Antwortsendung
 import dev.rubeen.lifeline.helferkern.Antwort
 import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.Beitreten
@@ -111,6 +112,20 @@ interface Verbindung {
 
     /** Sichtung über die Kopplung (Sitzung); 403 `not_confirmed` vor der Bestätigung beendet sie nicht. */
     fun sichtungSendenKopplung(body: String): Rueckmeldung
+
+    // Alarme (ADR-0176, src/routes/helfer_alarm.rs): Geräteschlüssel an der Heimat.
+
+    /** Offene Alarme des Geräts (`GET …/me/alarms`); der Gerätestrom wiederholt nichts. */
+    fun alarme(): Rueckmeldung
+
+    /** Antwort auf einen Alarm (`POST …/alarms/{id}/response`), 204. */
+    fun antworten(alarmId: Long, sendung: Antwortsendung): Rueckmeldung
+
+    /** Zustellung eines Alarms (`POST …/alarms/{id}/delivered`); nie für den Probealarm (ID 0). */
+    fun zugestellt(alarmId: Long): Rueckmeldung
+
+    /** „Probealarm an mich“ (`POST …/me/test-alarm`): 202, 429 höchstens einmal je Minute. */
+    fun probealarm(): Rueckmeldung
 }
 
 /**
@@ -125,6 +140,8 @@ class Serververbindung(
     cookie: String?,
     private val kennung: String,
     private val schluessel: String? = null,
+    /** Öffnet eine Verbindung zu einer Adresse; Tests setzen eine ohne Netz ein. */
+    private val oeffnen: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) : Verbindung {
     @Volatile
     override var cookie: String? = cookie
@@ -174,6 +191,19 @@ class Serververbindung(
 
     override fun sichtungSendenKopplung(body: String): Rueckmeldung = anfrage("POST", "api/devices/me/triage", body)
 
+    // Alarme (ADR-0176): nur mit Geräteschlüssel an der Heimat.
+
+    override fun alarme(): Rueckmeldung = anfrage("GET", "api/helper-devices/me/alarms")
+
+    override fun antworten(alarmId: Long, sendung: Antwortsendung): Rueckmeldung =
+        anfrage("POST", "api/helper-devices/me/alarms/$alarmId/response", Wire.antwortsendung(sendung))
+
+    // Der Probealarm ist nicht gespeichert: nichts zu melden, keine Anfrage.
+    override fun zugestellt(alarmId: Long): Rueckmeldung =
+        if (alarmId <= 0) Rueckmeldung.NETZFEHLER else anfrage("POST", "api/helper-devices/me/alarms/$alarmId/delivered")
+
+    override fun probealarm(): Rueckmeldung = anfrage("POST", "api/helper-devices/me/test-alarm")
+
     // Aufträge (ADR-0111, src/routes/helfer.rs).
 
     override fun auftraege(): Rueckmeldung = anfrage("GET", "api/devices/me/tasks")
@@ -203,9 +233,18 @@ class Serververbindung(
      * Netzfehler oder [trenneLive]. Liefert den Status des Aufbaus (`0` ohne Antwort); wie die
      * anderen Anfragen ohne Weiterleitung und nur mit dem Cookie dieser Kopplung.
      */
-    fun live(einsatzId: Long, offen: () -> Unit, zeile: (String) -> Unit): Int {
+    fun live(einsatzId: Long, offen: () -> Unit, zeile: (String) -> Unit): Int =
+        strom("api/incidents/$einsatzId/live", offen, zeile)
+
+    /**
+     * Hält den Gerätestrom `GET /api/helper-devices/me/live` (ADR-0176) zur Heimat offen, wie
+     * [live], nur mit dem Geräteschlüssel als Bearer statt eines Cookies.
+     */
+    fun geraeteLive(offen: () -> Unit, zeile: (String) -> Unit): Int = strom("api/helper-devices/me/live", offen, zeile)
+
+    private fun strom(pfad: String, offen: () -> Unit, zeile: (String) -> Unit): Int {
         val verbindung = try {
-            URL(server.text.trimEnd('/') + "/api/incidents/$einsatzId/live").openConnection() as HttpURLConnection
+            oeffnen(URL(server.text.trimEnd('/') + "/" + pfad))
         } catch (_: IOException) {
             return 0
         }
@@ -220,6 +259,7 @@ class Serververbindung(
             verbindung.setRequestProperty("Accept", "text/event-stream")
             verbindung.setRequestProperty("User-Agent", kennung)
             cookie?.let { verbindung.setRequestProperty("Cookie", "$COOKIE_NAME=$it") }
+            schluesselFuer(pfad)?.let { verbindung.setRequestProperty("Authorization", "Bearer $it") }
             val status = verbindung.responseCode
             uebernimmCookie(verbindung.headerFields)
             if (status !in 200..299) return status
@@ -252,7 +292,7 @@ class Serververbindung(
 
     private fun anfrage(methode: String, pfad: String, body: String? = null): Rueckmeldung {
         val verbindung = try {
-            URL(server.text.trimEnd('/') + "/" + pfad).openConnection() as HttpURLConnection
+            oeffnen(URL(server.text.trimEnd('/') + "/" + pfad))
         } catch (_: IOException) {
             return Rueckmeldung.NETZFEHLER
         }
@@ -266,10 +306,7 @@ class Serververbindung(
             verbindung.setRequestProperty("Accept", "application/json")
             verbindung.setRequestProperty("User-Agent", kennung)
             cookie?.let { verbindung.setRequestProperty("Cookie", "$COOKIE_NAME=$it") }
-            // Der Geräteschlüssel geht nur an die Routen des Geräts, nie an eine andere (ADR-0153).
-            if (schluessel != null && pfad.startsWith(GERAET_PFAD)) {
-                verbindung.setRequestProperty("Authorization", "Bearer $schluessel")
-            }
+            schluesselFuer(pfad)?.let { verbindung.setRequestProperty("Authorization", "Bearer $it") }
             if (body != null) {
                 val daten = body.toByteArray(Charsets.UTF_8)
                 verbindung.doOutput = true
@@ -293,6 +330,9 @@ class Serververbindung(
             verbindung.disconnect()
         }
     }
+
+    /** Der Geräteschlüssel geht nur an die Routen des Geräts, nie an eine andere (ADR-0153). */
+    private fun schluesselFuer(pfad: String): String? = schluessel?.takeIf { pfad.startsWith(GERAET_PFAD) }
 
     /** Nimmt ein neues `lifeline_sid` aus `Set-Cookie` an; ein leeres oder abgelaufenes löscht es. */
     private fun uebernimmCookie(koepfe: Map<String?, List<String>>) {

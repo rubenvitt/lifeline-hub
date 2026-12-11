@@ -8,7 +8,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import dev.rubeen.lifeline.helfer.dienste.Alarmstand
 import dev.rubeen.lifeline.helfer.dienste.Auftragsstand
+import dev.rubeen.lifeline.helfer.dienste.Geraeteempfang
 import dev.rubeen.lifeline.helfer.dienste.Dienste
 import dev.rubeen.lifeline.helfer.dienste.Dienstvorgabe
 import dev.rubeen.lifeline.helfer.dienste.Entscheidung
@@ -18,6 +20,11 @@ import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
 import dev.rubeen.lifeline.helfer.dienste.Sitzung
 import dev.rubeen.lifeline.helfer.dienste.Verbindung
 import dev.rubeen.lifeline.helferkern.Aktualisierung
+import dev.rubeen.lifeline.helferkern.AlarmAnzeige
+import dev.rubeen.lifeline.helferkern.Alarme
+import dev.rubeen.lifeline.helferkern.Alarmwahl
+import dev.rubeen.lifeline.helferkern.Anmeldefolge
+import dev.rubeen.lifeline.helferkern.Antwortfolge
 import dev.rubeen.lifeline.helferkern.Anmeldung
 import dev.rubeen.lifeline.helferkern.Antrag
 import dev.rubeen.lifeline.helferkern.Antwort
@@ -30,9 +37,11 @@ import dev.rubeen.lifeline.helferkern.Freischaltung
 import dev.rubeen.lifeline.helferkern.Grund
 import dev.rubeen.lifeline.helferkern.HeimatAntwort
 import dev.rubeen.lifeline.helferkern.HeimatEinsatz
+import dev.rubeen.lifeline.helferkern.HelferAlarm
 import dev.rubeen.lifeline.helferkern.HelferZiel
 import dev.rubeen.lifeline.helferkern.HelperTask
 import dev.rubeen.lifeline.helferkern.HelperTaskRecipient
+import dev.rubeen.lifeline.helferkern.Kopplungslage
 import dev.rubeen.lifeline.helferkern.Kopplungsziel
 import dev.rubeen.lifeline.helferkern.Nutzung
 import dev.rubeen.lifeline.helferkern.OrgEinladung
@@ -264,6 +273,59 @@ class HelferModell(
     var updatestand: Updatestand by mutableStateOf(Updatestand.KEINS)
         internal set
 
+    // Alarmierung (ADR-0176)
+
+    /** Schalter „Alarmierung empfangen“ ([Dienste.alarmierung]). */
+    var alarmierungAn by mutableStateOf(false)
+        private set
+
+    /** Offene Alarme des Geräts ([Alarmstand], nur im Speicher). */
+    var offeneAlarme: List<HelferAlarm> by mutableStateOf(emptyList())
+        private set
+
+    /** Der Alarm der Alarmseite; `null` ohne Seite oder bis er geladen ist. */
+    var geoeffneterAlarm: HelferAlarm? by mutableStateOf(null)
+        private set
+
+    /** Kennung des geöffneten Alarms (die Seite steht, bevor die Liste geladen ist). */
+    private var geoeffneteAlarmId: Long? by mutableStateOf(null)
+
+    /** Ob die Alarmseite steht (auch bevor die Liste den Alarm geladen hat). */
+    val alarmGeoeffnet: Boolean get() = geoeffneteAlarmId != null || probeGeoeffnet
+
+    /** Die Seite des Probealarms (nur Titel und Text). */
+    var probeGeoeffnet by mutableStateOf(false)
+        private set
+
+    /** Der geöffnete Alarm ist beendet: „Der Alarm ist beendet.“, keine Knöpfe. */
+    var alarmBeendet by mutableStateOf(false)
+        private set
+
+    /** Satz unter der Antwort (Folge von Antwort und Anmelden, Wortlaut aus [AlarmAnzeige]). */
+    var alarmMeldung: String? by mutableStateOf(null)
+        private set
+
+    /** „Erneut anmelden“ nach einem vorübergehenden Fehler beim Anmelden. */
+    var kannErneutAnmelden by mutableStateOf(false)
+        private set
+
+    /** Eine Antwort oder Anmeldung ist unterwegs (ein Doppeltipp sendet nichts zweimal). */
+    var alarmSendet by mutableStateOf(false)
+        private set
+
+    /** Ob der Gerätestrom des Dienstes steht. */
+    var alarmVerbunden by mutableStateOf(false)
+        private set
+
+    /** Ergebnis von „Probealarm an mich“. */
+    var probeMeldung: String? by mutableStateOf(null)
+        private set
+
+    private var probeSendet = false
+    private var neustartHinweis by mutableStateOf(false)
+    private var akkuOptimiert by mutableStateOf(false)
+    private var vollbildVerboten by mutableStateOf(false)
+
     private var verbindung: Verbindung? = null
     private var abfrage: Job? = null
     private var uhr: Job? = null
@@ -355,6 +417,16 @@ class HelferModell(
             }
         }
         viewModelScope.launch { Ortungsstand.antworten.collect { verarbeite(it) } }
+        uebernimmAlarmierung(dienste)
+        viewModelScope.launch {
+            Alarmstand.liste.collect {
+                offeneAlarme = it
+                gleicheAlarmAb()
+            }
+        }
+        viewModelScope.launch { Alarmstand.verbunden.collect { alarmVerbunden = it } }
+        // 401 am Gerätestrom: der Dienst hat den Schalter schon aus.
+        viewModelScope.launch { Alarmstand.entzogen.collect { alarmEntzogen() } }
         // Pausiert in der Benachrichtigung: der Dienst hat es dem Server schon gemeldet.
         viewModelScope.launch { Ortungsstand.pausiert.collect { if (phase == Phase.Aktiv) ereignis(Ereignis.Pausiert) } }
         if (sitzung == null) return
@@ -419,6 +491,11 @@ class HelferModell(
             }
         }
         mitteilungenAus = !dienste.isMitteilungErlaubt
+        akkuOptimiert = dienste.isAkkuOptimiert
+        vollbildVerboten = !dienste.isVollbildErlaubt
+        // Der Dienst kann den Schalter im Hintergrund abgeschaltet haben (401).
+        uebernimmAlarmierung(dienste)
+        if (alarmierungAn) dienste.starteAlarmdienst()
         // Zurück aus den Einstellungen mit erteiltem Standortrecht: die Ortung startet jetzt.
         if (ortungVerweigert && dienste.isOrtungErlaubt) starteOrtung()
         if (startNachRuhe) {
@@ -451,6 +528,7 @@ class HelferModell(
         if (nutzung == Nutzung.GETEILT) {
             profil = null
             dienste?.speichereProfil(null)
+            schalteAlarmierungAus()
         }
         ereignis(Ereignis.Eingerichtet(nutzung))
     }
@@ -586,6 +664,12 @@ class HelferModell(
         }
         heimat = neu
         dienste?.speichereHeimat(neu)
+        // Ohne Freischaltung keine Alarmierung; eine andere Heimat verbindet den Strom neu.
+        if (alarmierungAn && !zeigtAlarmierung) {
+            schalteAlarmierungAus()
+        } else if (alarmierungAn && (alt?.server != neu.server || alt.schluessel != neu.schluessel)) {
+            dienste?.starteAlarmdienst()
+        }
     }
 
     private fun setzeFreischaltung(f: Freischaltung) {
@@ -659,6 +743,8 @@ class HelferModell(
         if (neu == Nutzung.GETEILT) {
             profil = null
             dienste?.speichereProfil(null)
+            // Geteilte Geräte bekommen keine Alarmierung (Spec „Nur eigene Handys“).
+            schalteAlarmierungAus()
         }
         heimat?.let { setzeHeimat(it.copy(nutzung = neu)) }
         ereignis(Ereignis.Eingerichtet(neu))
@@ -728,6 +814,273 @@ class HelferModell(
             }
             // Netz- oder Serverfehler: die letzte Liste bleibt mit ihrem Stand.
             else -> Unit
+        }
+        ladeAlarme(dienste, v)
+    }
+
+    // Alarmierung (ADR-0176): Karte, Alarmseite, Antwort und Anmelden aus dem Alarm
+
+    /** Die Karte „Alarmierung“: nur am freigeschalteten eigenen Handy mit Profil. */
+    val zeigtAlarmierung: Boolean
+        get() = zeigtProfil && freischaltung == Freischaltung.FREIGESCHALTET && heimat?.schluessel != null
+
+    /** Hinweise der Karte, der wichtigste zuerst; nur bei Schalter an. */
+    val alarmhinweise: List<String>
+        get() = if (!alarmierungAn) {
+            emptyList()
+        } else {
+            listOfNotNull(
+                AlarmAnzeige.HINWEIS_MITTEILUNGEN_AUS.takeIf { mitteilungenAus },
+                AlarmAnzeige.HINWEIS_AKKU.takeIf { akkuOptimiert },
+                AlarmAnzeige.HINWEIS_VOLLBILD.takeIf { vollbildVerboten },
+                AlarmAnzeige.HINWEIS_NEUSTART.takeIf { neustartHinweis },
+                AlarmAnzeige.HINWEIS_NICHT_VERBUNDEN.takeIf { !alarmVerbunden },
+            )
+        }
+
+    /** „Probealarm an mich“ nur bei Schalter an und stehendem Gerätestrom. */
+    val kannProbealarm: Boolean get() = alarmierungAn && alarmVerbunden
+
+    /** Schalter „Alarmierung empfangen“: speichern, dann den Dienst anstoßen. */
+    fun setzeAlarmierung(an: Boolean) {
+        val dienste = dienste ?: run {
+            alarmierungAn = an
+            return
+        }
+        if (!an) return schalteAlarmierungAus()
+        if (!zeigtAlarmierung) return
+        dienste.alarmierung = true
+        alarmierungAn = true
+        neustartHinweis = true
+        probeMeldung = null
+        dienste.starteAlarmdienst()
+    }
+
+    /** „Einstellungen öffnen“ am Hinweis zur Akku-Optimierung. */
+    fun oeffneAkkuEinstellungen() {
+        dienste?.oeffneAkkuEinstellungen()
+    }
+
+    /**
+     * Schalter aus der Ablage. Fehlt der Karte die Grundlage (Profil gelöscht, nicht mehr
+     * freigeschaltet), geht er aus, statt nur unsichtbar weiterzulaufen.
+     */
+    private fun uebernimmAlarmierung(dienste: Dienste) {
+        if (dienste.alarmierung && !zeigtAlarmierung) schalteAlarmierungAus() else alarmierungAn = dienste.alarmierung
+    }
+
+    private fun schalteAlarmierungAus() {
+        val dienste = dienste ?: return
+        val warAn = alarmierungAn || dienste.alarmierung
+        dienste.alarmierung = false
+        alarmierungAn = false
+        neustartHinweis = false
+        probeMeldung = null
+        if (!warAn) return
+        Alarmstand.liste.value.forEach { dienste.alarmziel.entferne(it.id) }
+        Alarmstand.vergessen()
+        dienste.stoppeAlarmdienst()
+    }
+
+    /** 401 an einer Route der Alarme: Freischaltung entzogen, Alarmierung aus. */
+    private fun alarmEntzogen() {
+        schalteAlarmierungAus()
+        alarmierungAn = false
+        setzeFreischaltung(Freischaltung.ENTZOGEN)
+    }
+
+    /**
+     * `GET me/alarms` (beim Öffnen, im Takt von Zuhause, beim Ziehen): über denselben Schritt wie
+     * der Dienst ([Geraeteempfang.uebernimm]), damit ein Alarm genau einmal klingelt.
+     */
+    private suspend fun ladeAlarme(dienste: Dienste, v: Verbindung) {
+        if (!alarmierungAn) return
+        val rueckmeldung = io { v.alarme() }
+        if (rueckmeldung.status == 401) return alarmEntzogen()
+        val liste = (if (rueckmeldung.isErfolg) Wire.alarme(rueckmeldung.text) else null) ?: return
+        if (!alarmierungAn) return
+        io { Geraeteempfang.uebernimm(v, liste, dienste.alarmziel, System.currentTimeMillis()) }
+    }
+
+    /** Tippen auf Mitteilung, Vollbild oder Band: öffnet die Alarmseite; 0 ist der Probealarm. */
+    fun oeffneAlarm(id: Long) {
+        alarmMeldung = null
+        kannErneutAnmelden = false
+        alarmBeendet = false
+        if (id == 0L) {
+            probeGeoeffnet = true
+            return
+        }
+        geoeffneteAlarmId = id
+        geoeffneterAlarm = null
+        gleicheAlarmAb()
+    }
+
+    fun schliesseAlarm() {
+        probeGeoeffnet = false
+        geoeffneteAlarmId = null
+        geoeffneterAlarm = null
+        alarmBeendet = false
+        alarmMeldung = null
+        kannErneutAnmelden = false
+    }
+
+    /** Der geöffnete Alarm folgt der Liste; verschwindet er, ist er beendet. */
+    private fun gleicheAlarmAb() {
+        val id = geoeffneteAlarmId ?: return
+        val aktuell = offeneAlarme.firstOrNull { it.id == id }
+        when {
+            aktuell != null -> geoeffneterAlarm = aktuell
+            geoeffneterAlarm != null -> alarmBeendet = true
+        }
+    }
+
+    /** Wie das Gerät gerade gekoppelt ist, für [Alarme.anmelden]. */
+    private fun kopplungslage(a: HelferAlarm): Kopplungslage = when {
+        !phase.gekoppelt -> Kopplungslage.KEINE
+        verbindung?.server == heimat?.server && zustand?.incident?.id == a.incidentId -> Kopplungslage.DIESER_EINSATZ
+        else -> Kopplungslage.ANDERER_EINSATZ
+    }
+
+    /**
+     * „Komme“, „Komme in …“, „Komme nicht“: `POST …/response`, Folge nach [Alarme.antwortfolge];
+     * sagt [Alarme.anmelden] ja, gleich das Anmelden am Einsatz des Alarms.
+     */
+    fun antworte(wahl: Alarmwahl) {
+        val a = geoeffneterAlarm ?: return
+        if (alarmSendet || alarmBeendet) return
+        val sendung = Alarme.sendung(wahl) ?: return
+        val dienste = dienste ?: run {
+            geoeffneterAlarm = a.copy(response = sendung.response, minutes = sendung.minutes)
+            return
+        }
+        val h = heimat ?: return
+        val schluessel = h.schluessel ?: return
+        alarmSendet = true
+        alarmMeldung = null
+        kannErneutAnmelden = false
+        viewModelScope.launch {
+            try {
+                val v = dienste.verbindung(h.server, null, schluessel)
+                val rueckmeldung = io { v.antworten(a.id, sendung) }
+                when (Alarme.antwortfolge(rueckmeldung.status, rueckmeldung.grund)) {
+                    Antwortfolge.FERTIG -> {
+                        val beantwortet = a.copy(response = sendung.response, minutes = sendung.minutes)
+                        Alarmstand.ersetze(beantwortet)
+                        geoeffneterAlarm = beantwortet
+                        dienste.alarmziel.entferne(a.id)
+                        val (anmelden, hinweis) = Alarme.anmelden(sendung.response, kopplungslage(a))
+                        alarmMeldung = hinweis?.let(AlarmAnzeige.ALLE::get)
+                        if (anmelden) melde(dienste, h, schluessel, beantwortet)
+                    }
+                    Antwortfolge.WEG, Antwortfolge.BEENDET -> {
+                        alarmBeendet = true
+                        Alarmstand.beende(a.id)
+                        dienste.alarmziel.entferne(a.id)
+                    }
+                    Antwortfolge.ENTZOGEN -> alarmEntzogen()
+                    Antwortfolge.FEHLER, Antwortfolge.WIEDERHOLEN -> alarmMeldung = AlarmAnzeige.ANTWORT_FEHLER
+                }
+            } finally {
+                alarmSendet = false
+            }
+        }
+    }
+
+    /** „Erneut anmelden“: nur das Anmelden, die Antwort steht schon. */
+    fun erneutAnmelden() {
+        val a = geoeffneterAlarm ?: return
+        val dienste = dienste ?: return
+        val h = heimat ?: return
+        val schluessel = h.schluessel ?: return
+        if (alarmSendet || !kannErneutAnmelden) return
+        alarmSendet = true
+        kannErneutAnmelden = false
+        alarmMeldung = null
+        viewModelScope.launch {
+            try {
+                melde(dienste, h, schluessel, a)
+            } finally {
+                alarmSendet = false
+            }
+        }
+    }
+
+    /**
+     * Anmelden aus dem Alarm: `join` mit `alarm_id`, ohne Ziel, mit dem Profil des Handys;
+     * `track` nur mit schon erteiltem Ortungsrecht (die Seite fragt nie). Verbietet die Organisation
+     * Ortung, einmal ohne. Danach wie „Ich bin dabei“: Zuhause → Dabei → Kopplung.
+     */
+    private suspend fun melde(dienste: Dienste, h: Heimat, schluessel: String, a: HelferAlarm) {
+        val gesendet = (profil?.pruefe() as? Profilpruefung.Gueltig)?.profil
+        if (gesendet == null) {
+            alarmMeldung = AlarmAnzeige.ANMELDEN_FEHLGESCHLAGEN
+            return
+        }
+        val v = dienste.verbindung(h.server, null, schluessel)
+        var body = Beitreten(Profilsendung.from(gesendet), null, dienste.isOrtungErlaubt, false, alarmId = a.id)
+        var rueckmeldung = io { v.beitreten(a.incidentId, body) }
+        if (body.track && rueckmeldung.status == 422 && rueckmeldung.grund == ORTUNG_NICHT_ERLAUBT) {
+            body = body.copy(track = false)
+            rueckmeldung = io { v.beitreten(a.incidentId, body) }
+        }
+        val (folge, text) = Alarme.anmeldefolge(rueckmeldung.status, rueckmeldung.grund)
+        alarmMeldung = text?.let(AlarmAnzeige.ALLE::get)
+        kannErneutAnmelden = folge == Anmeldefolge.WIEDERHOLEN
+        when (folge) {
+            Anmeldefolge.ANGEMELDET -> {
+                val cookie = v.cookie
+                // Inzwischen anders gekoppelt oder mitten in einer Anmeldung: nicht übernehmen.
+                if (cookie == null || !nachZuhause()) {
+                    if (cookie != null) verwirf(v)
+                    alarmMeldung = AlarmAnzeige.ANMELDEN_FEHLGESCHLAGEN
+                    return
+                }
+                ereignis(Ereignis.DabeiGewaehlt(a.incidentId))
+                koppeln(dienste, h.server, cookie, rueckmeldung.text, body.track, gesendet.name)
+            }
+            Anmeldefolge.ENTZOGEN -> alarmEntzogen()
+            else -> Unit
+        }
+    }
+
+    /**
+     * Führt ohne Kopplung zurück nach Zuhause (Ende, Profil oder Heimat aus dem Menü, Blatt);
+     * `false`, wenn das nicht geht (gekoppelt, Einsatz-QR, Ersteinrichtung, ein Beitritt läuft).
+     */
+    private fun nachZuhause(): Boolean {
+        if (beschaeftigt || phase.gekoppelt) return false
+        if (phase is Phase.Beendet) ereignis(Ereignis.Weiter)
+        val p = phase
+        val menue = p is Phase.Dabei ||
+            (p is Phase.ProfilBearbeiten && !p.ersteinrichtung) ||
+            (p is Phase.HeimatWaehlen && !p.ersteinrichtung)
+        if (menue) ereignis(Ereignis.Zurueck)
+        return phase == Phase.Zuhause
+    }
+
+    /** „Probealarm an mich“: 202 unterwegs, 429 einmal je Minute. */
+    fun probealarm() {
+        val dienste = dienste ?: return
+        val h = heimat ?: return
+        val schluessel = h.schluessel ?: return
+        if (!kannProbealarm || probeSendet) return
+        probeSendet = true
+        viewModelScope.launch {
+            try {
+                val rueckmeldung = io { dienste.verbindung(h.server, null, schluessel).probealarm() }
+                probeMeldung = when {
+                    rueckmeldung.isErfolg -> AlarmAnzeige.PROBEALARM_UNTERWEGS
+                    rueckmeldung.status == 429 -> AlarmAnzeige.PROBEALARM_WARTEN
+                    rueckmeldung.status == 401 -> {
+                        alarmEntzogen()
+                        null
+                    }
+                    else -> rueckmeldung.meldungHeimat
+                }
+            } finally {
+                probeSendet = false
+            }
         }
     }
 
@@ -1514,6 +1867,23 @@ class HelferModell(
                 sichtung.zeige(testzustand)
                 return
             }
+            // Alarmierung (ADR-0176): Karte mit Schalter an, mit Hinweis; Alarmseite offen und beantwortet.
+            Testzustand.ALARMIERUNG, Testzustand.ALARMIERUNG_HINWEIS -> {
+                einsaetze = Beispiel.einsaetze.take(1)
+                alarmierungAn = true
+                alarmVerbunden = true
+                akkuOptimiert = testzustand == Testzustand.ALARMIERUNG_HINWEIS
+                return
+            }
+            Testzustand.ALARM, Testzustand.ALARM_BEANTWORTET -> {
+                val a = if (testzustand == Testzustand.ALARM) Beispiel.alarm else Beispiel.alarm.copy(response = Alarme.COMING_IN, minutes = 10)
+                alarmierungAn = true
+                alarmVerbunden = true
+                offeneAlarme = listOf(a)
+                geoeffneteAlarmId = a.id
+                geoeffneterAlarm = a
+                return
+            }
             Testzustand.DABEI, Testzustand.DABEI_GETEILT -> {
                 if (testzustand == Testzustand.DABEI_GETEILT) {
                     nutzung = Nutzung.GETEILT
@@ -1601,6 +1971,9 @@ class HelferModell(
         /** Takt der Liste „Laufende Einsätze“ im Vordergrund (Plan LLH-2394, Global Constraints). */
         const val LISTE_MS = 30_000L
 
+        /** `reason` der Heimat, wenn die Organisation keine Ortung erlaubt. */
+        private const val ORTUNG_NICHT_ERLAUBT = "tracking_not_allowed"
+
         /** Platzhalter-Code, mit dem „Adresse eingeben“ die Adresse wie einen Einsatz-QR prüft. */
         private const val ADRESSE_PRUEFCODE = "X"
 
@@ -1677,6 +2050,17 @@ object Beispiel {
     const val AUFGEHOBEN = 9L
 
     /** Jetzt in der Form des Servers (UTC, `yyyy-MM-dd HH:mm:ss`). */
+    /** Ein offener Alarm (ADR-0176) vor vier Minuten. */
+    val alarm: HelferAlarm
+        get() = HelferAlarm(
+            id = 3,
+            incidentId = 7,
+            keyword = "ÜBUNG – Starkregen Musterstadt",
+            location = "Musterstadt, Bauhof Am Markt 4",
+            text = "Sandsäcke füllen, Treffpunkt Tor 2",
+            triggeredAt = jetzt(4),
+        )
+
     fun jetzt(minus: Long = 0): String =
         java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .format(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(minus))

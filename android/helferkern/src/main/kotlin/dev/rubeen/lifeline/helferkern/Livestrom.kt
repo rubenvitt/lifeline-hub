@@ -13,6 +13,15 @@ sealed interface LiveEreignis {
     /** `event: helfer_auftrag` mit `data: {"task_id": n}`: neuer, geänderter oder quittierter Auftrag. */
     data class Auftrag(val taskId: Long) : LiveEreignis
 
+    /** `event: helfer_alarm` mit `data: {"alarm_id": n}` im Gerätestrom (ADR-0176), n > 0. */
+    data class Alarm(val alarmId: Long) : LiveEreignis
+
+    /** `event: helfer_alarm` mit `alarm_id` 0: Probealarm, nicht gespeichert. */
+    data object Probe : LiveEreignis
+
+    /** `event: helfer_alarm_ende`: der Alarm ist beendet. */
+    data class AlarmEnde(val alarmId: Long) : LiveEreignis
+
     /** `event: heartbeat`: die Verbindung lebt. */
     data object Lebenszeichen : LiveEreignis
 
@@ -25,8 +34,12 @@ sealed interface LiveEreignis {
  * `data`-Zeilen eines Rahmens werden mit Zeilenumbruch verbunden, ein `\r` am Zeilenende fällt weg
  * (CRLF). Kommentare (`:` am Anfang) und Rahmen ohne `event` und ohne `data` (etwa nur `retry`)
  * ergeben nichts. Ein Leser gehört zu einer Verbindung; nach einem Abbruch [zuruecksetzen].
+ * Der [strom] bestimmt, was gilt: im Kopplungsstrom nur Aufträge, im Gerätestrom
+ * (`GET /api/helper-devices/me/live`, Fälle `helfer-alarm.json`, Abschnitt `sse`) nur Alarme.
  */
-class SseLeser {
+class SseLeser(private val strom: Strom = Strom.KOPPLUNG) {
+    enum class Strom { KOPPLUNG, GERAET }
+
     private var event: String? = null
     private val daten = StringBuilder()
     private var hatDaten = false
@@ -71,18 +84,22 @@ class SseLeser {
         val mitDaten = hatDaten
         zuruecksetzen()
         if (name == null && !mitDaten) return null
-        return when (name) {
-            EREIGNIS_AUFTRAG -> auftrag(inhalt) ?: LiveEreignis.Unbekannt
-            EREIGNIS_LEBENSZEICHEN -> LiveEreignis.Lebenszeichen
-            else -> LiveEreignis.Unbekannt
-        }
+        val kopplung = strom == Strom.KOPPLUNG
+        return when {
+            name == EREIGNIS_LEBENSZEICHEN -> LiveEreignis.Lebenszeichen
+            kopplung && name == EREIGNIS_AUFTRAG -> zahl(inhalt, "task_id")?.let { LiveEreignis.Auftrag(it) }
+            !kopplung && name == EREIGNIS_ALARM ->
+                zahl(inhalt, "alarm_id")?.let { if (it == 0L) LiveEreignis.Probe else LiveEreignis.Alarm(it) }
+            !kopplung && name == EREIGNIS_ALARM_ENDE -> zahl(inhalt, "alarm_id")?.let { LiveEreignis.AlarmEnde(it) }
+            else -> null
+        } ?: LiveEreignis.Unbekannt
     }
 
-    private fun auftrag(inhalt: String): LiveEreignis.Auftrag? = try {
+    private fun zahl(inhalt: String, feld: String): Long? = try {
         val objekt = json.parseToJsonElement(inhalt) as? JsonObject
-        objekt?.get("task_id")?.jsonPrimitive?.longOrNull?.let { LiveEreignis.Auftrag(it) }
+        objekt?.get(feld)?.jsonPrimitive?.longOrNull
     } catch (_: IllegalArgumentException) {
-        // Auch `SerializationException` (kaputtes JSON) und ein `task_id`, das kein Wert ist.
+        // Auch `SerializationException` (kaputtes JSON) und ein Feld, das kein Wert ist.
         null
     }
 
@@ -90,6 +107,10 @@ class SseLeser {
         /** Wire-Namen des Servers (src/routes/live.rs, `helfer_auftraege`; `strom::mit_heartbeat`). */
         const val EREIGNIS_AUFTRAG = "helfer_auftrag"
         const val EREIGNIS_LEBENSZEICHEN = "heartbeat"
+
+        /** Gerätestrom (src/routes/helfer_alarm.rs, `geraet_live`). */
+        const val EREIGNIS_ALARM = "helfer_alarm"
+        const val EREIGNIS_ALARM_ENDE = "helfer_alarm_ende"
 
         private val json = Json
     }

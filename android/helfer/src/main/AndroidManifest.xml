@@ -19,16 +19,21 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!--
       Der Helfer-Dienst läuft als Vordergrund-Dienst mit Benachrichtigung: `location` zum Orten,
-      `remoteMessaging` für die eigene Verbindung zum Server, über die Aufträge kommen.
+      `remoteMessaging` für die eigenen Verbindungen zum Server, über die Aufträge und Alarme kommen.
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Pager (LLH-2157): Vollbild über dem Sperrbildschirm für neue Aufträge (PagerActivity). -->
+    <!-- Pager (LLH-2157): Vollbild über dem Sperrbildschirm für neue Aufträge und Alarme (PagerActivity). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Ab Android 16 zeigt das System die Benachrichtigung des Dienstes als Live-Update. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!--
+      Alarmierung (ADR-0176): nach einem Neustart startet der Dienst von selbst wieder, nur mit
+      Schalter an und freigeschaltetem Gerät, nur als Empfang (`remoteMessaging`).
+    -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Ohne Kamera bleibt „Code eingeben“; Standort braucht die App für ihre Aufgabe. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -75,8 +80,9 @@
             android:turnScreenOn="true" />
 
         <!--
-          Die einzige Stelle, die im Hintergrund sendet und empfängt; nur aus der App gestartet
-          (ADR-0101, ADR-0111). Ohne Ortung läuft er allein mit `remoteMessaging`.
+          Die einzige Stelle, die im Hintergrund sendet und empfängt; für eine Kopplung nur aus der
+          App gestartet (ADR-0101, ADR-0111). Ohne Ortung läuft er allein mit `remoteMessaging`,
+          ebenso für die Alarmierung, die ihn auch nach Neustart und Update startet (ADR-0176).
         -->
         <service
             android:name=".dienste.OrtungsDienst"
@@ -106,6 +112,15 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Selbststart der Alarmierung nach einem Neustart des Geräts (ADR-0176). -->
+        <receiver
+            android:name=".dienste.SelbststartEmpfaenger"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
     </application>

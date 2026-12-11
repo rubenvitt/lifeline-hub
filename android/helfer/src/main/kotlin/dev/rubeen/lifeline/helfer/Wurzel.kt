@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import dev.rubeen.lifeline.helfer.seiten.AlarmSeite
 import dev.rubeen.lifeline.helfer.seiten.AngemeldetSeite
 import dev.rubeen.lifeline.helfer.seiten.rememberBildwahl
 import dev.rubeen.lifeline.helfer.seiten.AnmeldenSeite
@@ -201,6 +202,9 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
         onSichten = sichten,
         seiteDarunter = listOf(modell.phase, modell.offenerAuftrag, scannt),
     )
+
+    // Alarmseite (ADR-0176): Ebene über jeder Phase, aus Mitteilung, Vollbild oder Band.
+    if (modell.alarmGeoeffnet) AlarmSeite(modell)
 
     // Ein neuer Scan während einer Anmeldung: erst fragen, ob die alte enden soll.
     if (modell.ausstehenderScan != null) {

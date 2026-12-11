@@ -29,9 +29,11 @@ import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.Dienstanzeige
 import dev.rubeen.lifeline.helferkern.Dienstumfang
 import dev.rubeen.lifeline.helferkern.Empfang
+import dev.rubeen.lifeline.helferkern.Freischaltung
 import dev.rubeen.lifeline.helferkern.LiveEreignis
 import dev.rubeen.lifeline.helferkern.Ortungslage
 import dev.rubeen.lifeline.helferkern.Position
+import dev.rubeen.lifeline.helferkern.Selbststart
 import dev.rubeen.lifeline.helferkern.Sendeplan
 import dev.rubeen.lifeline.helferkern.SseLeser
 import dev.rubeen.lifeline.helferkern.Wiederverbindung
@@ -67,11 +69,16 @@ data class Dienstvorgabe(
  * Der Helfer-Dienst (ADR-0101, ADR-0111): ortet und empfängt Aufträge, mit **einer**
  * Benachrichtigung; die einzige Stelle, die im Hintergrund sendet und empfängt.
  *
- * - Ein Vordergrund-Dienst vom Typ `location|remoteMessaging`, gestartet nur aus der geöffneten App
- *   ([starte]), beim Einlösen immer: ohne Ortung (Recht fehlt, Pause, Ruhe, keine Rolle) allein mit
- *   `remoteMessaging`. `location` nimmt er nur auf, wo Android es zulässt; sonst sagt die
- *   Benachrichtigung „Ortung wartet — App öffnen“. `START_NOT_STICKY`, nach dem Ende des Prozesses
- *   startet er nicht von selbst wieder; kein FCM.
+ * - Ein Vordergrund-Dienst vom Typ `location|remoteMessaging`, für die Kopplung gestartet nur aus
+ *   der geöffneten App ([starte]), beim Einlösen immer: ohne Ortung (Recht fehlt, Pause, Ruhe, keine
+ *   Rolle) allein mit `remoteMessaging`. `location` nimmt er nur auf, wo Android es zulässt; sonst
+ *   sagt die Benachrichtigung „Ortung wartet — App öffnen“. Kein Pushdienst von Google.
+ * - Alarmierung (ADR-0176): bei eingeschaltetem Schalter und freigeschaltetem Gerät hält er dazu
+ *   den Gerätestrom zur Heimat ([Geraeteempfang]), auch ohne Kopplung, allein mit
+ *   `remoteMessaging` ([starteAlarm], auch aus dem Empfänger nach Neustart und Update). Das Ende
+ *   der Kopplung beendet dann nur Ortung und Auftragsempfang; der Dienst endet erst, wenn weder
+ *   Kopplung noch Alarmierung ihn braucht. `START_STICKY` nur bei eingeschalteter Alarmierung,
+ *   sonst `START_NOT_STICKY`.
  * - Empfang ab `aktiv`: hält `GET /api/incidents/{id}/live` auf IO offen; Zeilen liest der
  *   [SseLeser], wann neu verbunden wird, entscheidet [Empfang]. Auf `helfer_auftrag` und nach jedem
  *   Verbinden lädt er die Liste; Mitteilungen nach `Auftraege.sollMitteilen` ([Auftragsstand]).
@@ -116,6 +123,22 @@ class OrtungsDienst : Service() {
 
     /** Prüft alle [ERINNERUNG_PRUEFUNG_MS], ob der Pager an einen offenen Auftrag erinnert (LLH-2157). */
     private var erinnerung: Job? = null
+
+    // Alarmierung (ADR-0176): unabhängig von der Kopplung.
+
+    /** Ob die Alarmierung gerade läuft (Schalter an, freigeschaltet); vom Hauptfaden gesetzt. */
+    @Volatile
+    private var alarmAn = false
+
+    /** Die Heimat, zu der der Gerätestrom gerade steht; eine andere verbindet neu. */
+    private var alarmHeimat: Heimat? = null
+    private var alarmVerbindung: Serververbindung? = null
+    private var geraetestrom: Job? = null
+    private var alarmErinnerung: Job? = null
+    private var alarmStand: Job? = null
+
+    /** Ob eine Kopplung besteht (Sitzung gelesen); ohne sie läuft der Dienst nur für die Alarmierung. */
+    private val gekoppelt: Boolean get() = aktiveSitzung != null
 
     /**
      * Ein Zuhörer je Anbieter: das System ersetzt die Anmeldung eines Zuhörers, der schon für einen
@@ -162,15 +185,18 @@ class OrtungsDienst : Service() {
         when {
             aktion == AKTION_PAUSIEREN -> pausieren()
             intent != null && aktion == AKTION_START -> starte(intent)
-            // Ohne Auftrag (etwa ein Neustart durch das System) läuft der Dienst nicht.
-            else -> beenden()
+            aktion == AKTION_KOPPLUNG_ENDE -> beendeKopplung()
+            // Alarmierung an oder aus, auch der Neustart durch das System (`START_STICKY`, ohne
+            // Intent): ohne Schalter und ohne Kopplung endet der Dienst.
+            else -> pruefeAlarm()
         }
-        return Service.START_NOT_STICKY
+        return if (alarmAn) Service.START_STICKY else Service.START_NOT_STICKY
     }
 
     override fun onDestroy() {
         stoppeOrtung()
         stoppeEmpfang()
+        stoppeAlarm()
         Ortungsstand.dienstLaeuft.value = false
         scope.cancel()
         super.onDestroy()
@@ -192,7 +218,7 @@ class OrtungsDienst : Service() {
         if (!inDenVordergrund(umfang)) {
             if (umfang == Dienstumfang.NUR_EMPFANG || !inDenVordergrund(Dienstumfang.NUR_EMPFANG)) {
                 // Das System lässt den Dienst gar nicht zu (etwa aus dem Hintergrund).
-                beenden()
+                beendeKopplung()
                 return
             }
             // `location` nicht erlaubt (aus dem Hintergrund): weiter empfangen, Ortung wartet auf die App.
@@ -203,7 +229,7 @@ class OrtungsDienst : Service() {
         Ortungsstand.dienstLaeuft.value = true
         val sitzung = Sitzungsablage(this).lesen()
         if (sitzung == null) {
-            beenden()
+            beendeKopplung()
             return
         }
         if (sitzung != aktiveSitzung) {
@@ -371,13 +397,118 @@ class OrtungsDienst : Service() {
         if (!inDenVordergrund(Dienstumfang.NUR_EMPFANG)) aktualisiereBenachrichtigung()
     }
 
-    /** Ortung und Empfang aus, Benachrichtigung weg, Dienst zu (Ende der Kopplung, Abmelden). */
-    private fun beenden() {
+    /**
+     * Ende der Kopplung (Abmelden, 401/403/404, beendet): Ortung und Auftragsempfang aus. Läuft die
+     * Alarmierung, bleibt der Dienst mit `remoteMessaging` und dem Gerätestrom; sonst endet er.
+     */
+    private fun beendeKopplung() {
         stoppeOrtung()
         stoppeEmpfang()
+        aktiveSitzung = null
+        verbindung = null
+        einsatz = ""
+        ziel = ""
+        einsatzId = 0L
+        bestaetigt = false
+        lage = Ortungslage.AUS
+        if (!alarmAn) {
+            beendeDienst()
+            return
+        }
+        // Nur noch Alarmierung: ohne `location`. Lehnt das System ab, bleibt der bisherige Typ.
+        inDenVordergrund(Dienstumfang.NUR_EMPFANG)
+        // Das Modell setzt beim Abräumen `dienstLaeuft` zurück; der Dienst läuft aber weiter.
+        Ortungsstand.dienstLaeuft.value = true
+        aktualisiereBenachrichtigung()
+    }
+
+    /** Alles aus, Benachrichtigung weg, Dienst zu. */
+    private fun beendeDienst() {
+        stoppeOrtung()
+        stoppeEmpfang()
+        stoppeAlarm()
         Ortungsstand.dienstLaeuft.value = false
         stopForeground(Service.STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /**
+     * Alarmierung nach Schalter und Heimat ([Selbststart.soll]): an, dann Gerätestrom zur Heimat
+     * (neu, wenn Heimat oder Schlüssel wechselten); aus, dann Strom zu und ohne Kopplung Dienst zu.
+     * Ohne Kopplung erst in den Vordergrund (das System verlangt es nach `startForegroundService`),
+     * nur mit `remoteMessaging`: `location` darf aus einem Empfänger nicht starten.
+     */
+    private fun pruefeAlarm() {
+        legeKanalAn()
+        if (!gekoppelt && !inDenVordergrund(Dienstumfang.NUR_EMPFANG)) {
+            stoppeAlarm()
+            beendeDienst()
+            return
+        }
+        val ablage = Heimatablage(this)
+        val heimat = ablage.lesen()
+        val freigeschaltet = heimat?.schluessel != null && heimat.freischaltung == Freischaltung.FREIGESCHALTET
+        if (heimat == null || !Selbststart.soll(ablage.alarmierung, freigeschaltet)) {
+            stoppeAlarm()
+            Alarmstand.vergessen()
+            if (gekoppelt) aktualisiereBenachrichtigung() else beendeDienst()
+            return
+        }
+        Ortungsstand.dienstLaeuft.value = true
+        starteGeraetestrom(heimat)
+        aktualisiereBenachrichtigung()
+    }
+
+    private fun starteGeraetestrom(heimat: Heimat) {
+        val gleich = alarmHeimat?.let { it.server == heimat.server && it.schluessel == heimat.schluessel } == true
+        if (alarmAn && gleich && geraetestrom?.isActive == true) return
+        if (!gleich) {
+            stoppeAlarm()
+            Alarmstand.vergessen()
+        }
+        alarmAn = true
+        alarmHeimat = heimat
+        val v = Serververbindung(heimat.server, null, kennung(this), heimat.schluessel)
+        alarmVerbindung = v
+        val ziel = Systemalarmziel(this)
+        geraetestrom = scope.launch(Dispatchers.IO) {
+            Geraeteempfang(v, v::geraeteLive, ziel).laufe()
+            // Nur 401 beendet die Schleife: Freischaltung entzogen.
+            withContext(Dispatchers.Main) { alarmEntzogen() }
+        }
+        alarmErinnerung = scope.launch {
+            while (isActive) {
+                delay(ERINNERUNG_PRUEFUNG_MS)
+                Geraeteempfang.erinnere(ziel, System.currentTimeMillis())
+            }
+        }
+        alarmStand = scope.launch {
+            Alarmstand.verbunden.collect { if (Ortungsstand.dienstLaeuft.value) aktualisiereBenachrichtigung() }
+        }
+    }
+
+    private fun stoppeAlarm() {
+        alarmAn = false
+        alarmHeimat = null
+        geraetestrom?.cancel()
+        geraetestrom = null
+        alarmErinnerung?.cancel()
+        alarmErinnerung = null
+        alarmStand?.cancel()
+        alarmStand = null
+        alarmVerbindung?.trenneLive()
+        alarmVerbindung = null
+        Alarmstand.verbunden.value = false
+    }
+
+    /** 401 am Gerätestrom: Schalter aus, Strom zu; ohne Kopplung endet der Dienst. Das Modell erfährt es. */
+    private fun alarmEntzogen() {
+        Heimatablage(this).alarmierung = false
+        stoppeAlarm()
+        Alarmstand.liste.value.forEach { Alarmmitteilungen.entferne(this, it.id) }
+        Alarmstand.vergessen()
+        Alarmstand.entzogen.tryEmit(Unit)
+        if (gekoppelt) aktualisiereBenachrichtigung() else beendeDienst()
     }
 
     /**
@@ -390,7 +521,7 @@ class OrtungsDienst : Service() {
         nurEmpfangen(Ortungslage.PAUSIERT)
         Ortungsstand.pausiert.tryEmit(Unit)
         if (v == null) {
-            beenden()
+            beendeKopplung()
             return
         }
         scope.launch { withContext(Dispatchers.IO) { v.pausiere(true) } }
@@ -442,7 +573,7 @@ class OrtungsDienst : Service() {
         Ortungsstand.antworten.tryEmit(Entscheidung(antwort, grund))
         when (antwort) {
             Antwort.STOPPEN -> {
-                beenden()
+                beendeKopplung()
                 return
             }
             // Ruhen: die Ortung ruht, die Kopplung besteht, der Empfang läuft weiter.
@@ -512,7 +643,7 @@ class OrtungsDienst : Service() {
                 if (Empfang.nachAntwort(status) == Empfang.Entscheidung.ENDEN) {
                     withContext(Dispatchers.Main) {
                         Ortungsstand.antworten.tryEmit(Entscheidung(Antwort.STOPPEN, null))
-                        beenden()
+                        beendeKopplung()
                     }
                     break
                 }
@@ -541,13 +672,13 @@ class OrtungsDienst : Service() {
             if (rueckmeldung.antwort == Antwort.STOPPEN) {
                 withContext(Dispatchers.Main) {
                     Ortungsstand.antworten.tryEmit(Entscheidung(Antwort.STOPPEN, rueckmeldung.grund))
-                    beenden()
+                    beendeKopplung()
                 }
             }
             return false
         }
         if (zustand.state == "beendet" || zustand.state == "abgelehnt") {
-            withContext(Dispatchers.Main) { beenden() }
+            withContext(Dispatchers.Main) { beendeKopplung() }
             return false
         }
         if (zustand.state != "aktiv") return false
@@ -603,7 +734,7 @@ class OrtungsDienst : Service() {
             einsatz.isNotEmpty() -> "Lifeline Helfer für Einsatz $einsatz"
             else -> "Lifeline Helfer"
         }
-        val zeile = buildList {
+        val zeile = if (!gekoppelt) Dienstanzeige.zeileAlarm(Alarmstand.verbunden.value) else buildList {
             add(Dienstanzeige.zeile(lage, Auftragsstand.verbunden.value, bestaetigt))
             if (ziel.isNotEmpty()) add("Ziel: $ziel")
             if (ortet) {
@@ -653,6 +784,8 @@ class OrtungsDienst : Service() {
         private const val BENACHRICHTIGUNG = 1
         private const val AKTION_START = "dev.rubeen.lifeline.helfer.ORTUNG_STARTEN"
         private const val AKTION_PAUSIEREN = "dev.rubeen.lifeline.helfer.ORTUNG_PAUSIEREN"
+        internal const val AKTION_ALARM = "dev.rubeen.lifeline.helfer.ALARMIERUNG"
+        private const val AKTION_KOPPLUNG_ENDE = "dev.rubeen.lifeline.helfer.KOPPLUNG_ENDE"
         private const val EXTRA_EINSATZ = "einsatz"
         private const val EXTRA_EINSATZ_ID = "einsatz_id"
         private const val EXTRA_ZIEL = "ziel"
@@ -696,10 +829,46 @@ class OrtungsDienst : Service() {
             }
         }
 
-        /** Beendet Ortung und Empfang (Abmelden, Ende der Kopplung). */
+        /**
+         * Startet die Alarmierung oder prüft sie neu (Schalter, Heimat), nur mit `remoteMessaging`:
+         * aus der App und aus den Empfängern nach Neustart und Update (ADR-0176). Der Dienst liest
+         * Schalter und Heimat selbst; aus heißt Strom zu. `false`, wenn das System ihn nicht zulässt.
+         */
+        fun starteAlarm(context: Context): Boolean {
+            val intent = Intent(context, OrtungsDienst::class.java).setAction(AKTION_ALARM)
+            return try {
+                context.startForegroundService(intent)
+                true
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Alarmierung nicht gestartet", e)
+                false
+            }
+        }
+
+        /** Schalter aus: nur ein laufender Dienst erfährt es (Strom zu, ohne Kopplung Dienst zu). */
+        fun stoppeAlarm(context: Context) {
+            if (!Ortungsstand.dienstLaeuft.value) return
+            try {
+                context.startService(Intent(context, OrtungsDienst::class.java).setAction(AKTION_ALARM))
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Alarmierung nicht beendet", e)
+                context.stopService(Intent(context, OrtungsDienst::class.java))
+            }
+        }
+
+        /**
+         * Beendet Ortung und Auftragsempfang (Abmelden, Ende der Kopplung). Läuft die Alarmierung,
+         * bleibt der Dienst dafür; das entscheidet er selbst.
+         */
         fun stoppe(context: Context) {
-            context.stopService(Intent(context, OrtungsDienst::class.java))
-            Ortungsstand.dienstLaeuft.value = false
+            val laeuft = Ortungsstand.dienstLaeuft.value
+            try {
+                if (laeuft) context.startService(Intent(context, OrtungsDienst::class.java).setAction(AKTION_KOPPLUNG_ENDE))
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Ende der Kopplung nicht gemeldet", e)
+                context.stopService(Intent(context, OrtungsDienst::class.java))
+                Ortungsstand.dienstLaeuft.value = false
+            }
             Ortungsstand.laeuft.value = false
             Ortungsstand.naechsterVersuch.value = null
             Auftragsstand.verbunden.value = false

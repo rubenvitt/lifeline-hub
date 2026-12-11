@@ -31,6 +31,7 @@ class TestzustandTest {
                 "sichtung-zuhause", "sichten-nummer", "sichten-kategorie", "sichten-gespeichert",
                 "sichtung-uebersicht", "sichtung-patient", "sichtung-beenden", "sichtung-senden",
                 "sichtung-verbunden", "sichtung-vorgemerkt", "sichtung-nicht-zustellbar",
+                "alarmierung", "alarmierung-hinweis", "alarm", "alarm-beantwortet",
             ),
             Testzustand.entries.map { it.wert },
         )

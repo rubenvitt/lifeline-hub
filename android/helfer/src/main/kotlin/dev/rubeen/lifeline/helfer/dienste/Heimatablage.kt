@@ -78,6 +78,14 @@ class Heimatablage(context: Context) {
     }
 
     /**
+     * Schalter „Alarmierung empfangen“ (ADR-0176), Vorgabe aus; kein Geheimnis, im Klartext neben
+     * der Heimat. Liest auch der Empfänger nach Neustart und Update (`Selbststart`).
+     */
+    var alarmierung: Boolean
+        get() = einstellungen.getBoolean(ALARMIERUNG, false)
+        set(an) = einstellungen.edit().putBoolean(ALARMIERUNG, an).apply()
+
+    /**
      * Der Org-QR der Ersteinrichtung, solange er auf das Profil wartet (Server und Code im Klartext
      * neben der Heimat, keine Sicherung); `null` ohne.
      */
@@ -112,5 +120,6 @@ class Heimatablage(context: Context) {
         const val BEANTRAGT_AM = "beantragt_am"
         const val IV = "iv"
         const val SCHLUESSEL = "schluessel"
+        const val ALARMIERUNG = "alarmierung"
     }
 }

@@ -110,7 +110,21 @@ enum class Testzustand(val wert: String) {
     SICHTUNG_VORGEMERKT("sichtung-vorgemerkt"),
 
     /** Übersicht nicht zustellbar: der Einsatz ist beendet. */
-    SICHTUNG_NICHT_ZUSTELLBAR("sichtung-nicht-zustellbar");
+    SICHTUNG_NICHT_ZUSTELLBAR("sichtung-nicht-zustellbar"),
+
+    // Alarme (ADR-0176, wie iOS aus LLH-2569).
+
+    /** Zuhause mit der Karte „Alarmierung“, Schalter an, ohne Hinweis. */
+    ALARMIERUNG("alarmierung"),
+
+    /** Karte „Alarmierung“ mit Schalter an und dem Hinweis zur Akku-Optimierung. */
+    ALARMIERUNG_HINWEIS("alarmierung-hinweis"),
+
+    /** Alarmseite eines offenen Alarms ohne Antwort. */
+    ALARM("alarm"),
+
+    /** Alarmseite mit der Antwort „Komme in 10 min“. */
+    ALARM_BEANTWORTET("alarm-beantwortet");
 
     companion object {
         const val EXTRA = "lifeline.helfer.testzustand"

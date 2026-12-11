@@ -143,6 +143,8 @@ data class Beitreten(
     val target: ZielEingabe? = null,
     val track: Boolean,
     @SerialName("track_person") val trackPerson: Boolean,
+    /** Anmeldung aus einem Alarm (ADR-0176); ohne fehlt das Feld. */
+    @SerialName("alarm_id") val alarmId: Long? = null,
 )
 
 /**
@@ -351,6 +353,12 @@ object Wire {
     fun antrag(a: Antrag): String = json.encodeToString(a)
 
     fun beitreten(b: Beitreten): String = json.encodeToString(b)
+
+    /** Offene Alarme aus `GET /api/helper-devices/me/alarms` (ADR-0176). */
+    fun alarme(text: String): List<HelferAlarm>? = lies { json.decodeFromString<List<HelferAlarm>>(text) }
+
+    /** Body von `POST …/alarms/{id}/response`; `minutes` fehlt ohne Wert. */
+    fun antwortsendung(s: Antwortsendung): String = json.encodeToString(s)
 
     fun zielaenderung(ziel: ZielEingabe): String = json.encodeToString(Zielaenderung(ziel))
 

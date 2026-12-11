@@ -50,11 +50,11 @@
 - `object AlarmAnzeige` — je Schlüssel aus `texte` eine Konstante in UPPER_SNAKE (`KARTE_TITEL`, … `DIENST_VERBINDET`), `val ALLE: Map<String, String>`, `fun kommeIn(minuten: Int): String`.
 - `Testzustand`: `ALARMIERUNG("alarmierung")`, `ALARMIERUNG_HINWEIS("alarmierung-hinweis")`, `ALARM("alarm")`, `ALARM_BEANTWORTET("alarm-beantwortet")`.
 
-- [ ] **Step 1:** `AlarmeFaelleTest` über `GemeinsameFaelle` je Abschnitt: `antwort`, `minuten`, `anmelden`, `antwort_folge`, `join_folge`, `mitteilung`, `erinnerung` (Stufe und `praefix`), `texte` in beiden Richtungen gleich `AlarmAnzeige.ALLE`. `TestzustandTest` um die vier Werte ergänzen.
-- [ ] **Step 2:** `LC_ALL=C.UTF-8 android/gradlew -p android/helferkern test` → FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit `feat(helfer-android): Alarme im Kern (LLH-2568)`.
+- [x] **Step 1:** `AlarmeFaelleTest` über `GemeinsameFaelle` je Abschnitt: `antwort`, `minuten`, `anmelden`, `antwort_folge`, `join_folge`, `mitteilung`, `erinnerung` (Stufe und `praefix`), `texte` in beiden Richtungen gleich `AlarmAnzeige.ALLE`. `TestzustandTest` um die vier Werte ergänzen.
+- [x] **Step 2:** `LC_ALL=C.UTF-8 android/gradlew -p android/helferkern test` → FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit `feat(helfer-android): Alarme im Kern (LLH-2568)`.
 
 ### Task 2: Kern – Gerätestrom lesen und entscheiden
 
@@ -68,11 +68,11 @@
 - `object Geraetestrom { fun nachAntwort(status: Int): Folge }` mit `enum class Folge { VERBINDEN, WARTEN, ENTZOGEN }` (200 → VERBINDEN, 401 → ENTZOGEN, sonst WARTEN mit dem vorhandenen Backoff).
 - `Dienstanzeige.zeile` kennt den Stand ohne Kopplung (`AlarmAnzeige.DIENST_BEREIT` / `DIENST_VERBINDET`).
 
-- [ ] **Step 1:** Tests: `sse`-Fälle mit `Strom.GERAET`; Auftragsfälle (`helfer-auftrag.json` `sse`) mit `Strom.KOPPLUNG` unverändert; `Geraetestrom.nachAntwort`.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** Kern-Tests PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Tests: `sse`-Fälle mit `Strom.GERAET`; Auftragsfälle (`helfer-auftrag.json` `sse`) mit `Strom.KOPPLUNG` unverändert; `Geraetestrom.nachAntwort`.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** Kern-Tests PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 3: Serververbindung und Schalter
 
@@ -80,11 +80,11 @@
 - Modify: `android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Serververbindung.kt` (`geraeteLive()`, `alarme()`, `antworten()`, `zugestellt()`, `probealarm()`; Bearer nur mit Präfix `GERAET_PFAD`), `…/dienste/Heimatablage.kt` (Schalter `alarmierung` als Boolean, unverschlüsselt, Vorgabe false), `…/dienste/Systemdienste.kt` (Schnittstelle erweitern)
 - Test: `android/helfer/src/test/kotlin/dev/rubeen/lifeline/helfer/` (Probedienste, `HelferModellTest`)
 
-- [ ] **Step 1:** Tests: Anfragen haben Methode/Pfad/Bearer; `zugestellt(0)` wird nie gesendet; Schalter liest/schreibt und überlebt einen neuen `Heimatablage`-Leser.
-- [ ] **Step 2:** FAIL (SDK vorher mit `scripts/android/sdk-installieren.sh` einrichten; `android/gradlew -p android :helfer:testDebugUnitTest`).
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Tests: Anfragen haben Methode/Pfad/Bearer; `zugestellt(0)` wird nie gesendet; Schalter liest/schreibt und überlebt einen neuen `Heimatablage`-Leser.
+- [x] **Step 2:** FAIL (SDK vorher mit `scripts/android/sdk-installieren.sh` einrichten; `android/gradlew -p android :helfer:testDebugUnitTest`).
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 4: Dienst hält den Gerätestrom, Alarm-Mitteilung, Erinnerung
 
@@ -94,11 +94,11 @@
 
 **Interfaces:** Ereignis `Alarm(n)` → `alarme()` → je `Alarme.sollMitteilen` Mitteilung + `zugestellt(n)`; `Probe` → Mitteilung mit `probealarm_titel`/`probealarm_text`, kein `zugestellt`; `AlarmEnde(n)` → Mitteilung weg, Erinnerung aus; nach jedem Verbinden `alarme()`; Erinnerung alle 15 s über `Alarme.erinnerungsstufe`; 401 → Schalter aus, Strom zu.
 
-- [ ] **Step 1:** Tests der Review-Focus-Punkte 1–3 und: Alarm → genau eine Mitteilung und ein `zugestellt`; Neuverbinden mit bekanntem Alarm → keine zweite Mitteilung; Ende → Mitteilung weg; Erinnerung Stufe 1 und 2 je einmal.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Tests der Review-Focus-Punkte 1–3 und: Alarm → genau eine Mitteilung und ein `zugestellt`; Neuverbinden mit bekanntem Alarm → keine zweite Mitteilung; Ende → Mitteilung weg; Erinnerung Stufe 1 und 2 je einmal.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 5: Selbststart nach Boot und Update
 
@@ -107,11 +107,11 @@
 - Modify: `…/dienste/PaketErsetzt.kt` (zusätzlich Dienst starten), `android/helfer/src/main/AndroidManifest.xml` (`RECEIVE_BOOT_COMPLETED`, Empfänger, Kommentare zu ADR-0176), `OrtungsDienst.companion starte` (Start aus Empfänger erlaubt, nur Typ `REMOTE_MESSAGING`)
 - Test: Kern-Test für `Selbststart.soll`; Robolectric-Test des Empfängers
 
-- [ ] **Step 1:** Tests: Boot mit Schalter aus → kein Start; nicht freigeschaltet → kein Start; an + freigeschaltet → Start mit nur `REMOTE_MESSAGING`; `MY_PACKAGE_REPLACED` gleich.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS, und die ADR-Prüfblöcke grün (`./scripts/check-all.sh --nur adr` bzw. der ADR-Schritt).
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Tests: Boot mit Schalter aus → kein Start; nicht freigeschaltet → kein Start; an + freigeschaltet → Start mit nur `REMOTE_MESSAGING`; `MY_PACKAGE_REPLACED` gleich.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS, und die ADR-Prüfblöcke grün (`./scripts/check-all.sh --nur adr` bzw. der ADR-Schritt).
+- [x] **Step 5:** Commit.
 
 ### Task 6: Karte „Alarmierung“, Alarmseite, Antwort und Anmelden
 
@@ -122,19 +122,19 @@
 
 **Interfaces (Produces, im Modell):** `alarmierungAn`, `setzeAlarmierung(an)`, `offeneAlarme`, `geoeffneterAlarm`, `antworte(wahl)`, `erneutAnmelden()`, `probealarm()`, `alarmMeldung`. Ablauf wie iOS: `response` → `Alarme.antwortfolge`; bei `FERTIG` `Alarme.anmelden`; bei `join` `beitreten` mit `alarmId`, `target = null`, `track` = Ortungsrecht schon erteilt (nie fragen); `Alarme.anmeldefolge`; danach `koppeln`. Karte nur bei freigeschaltetem Handy mit Profil; Wechsel auf geteiltes Gerät oder Profil gelöscht → Schalter aus.
 
-- [ ] **Step 1:** Modelltests: „Komme“ ohne Kopplung → `response` + `join` mit `alarm_id`; Wechsel bei Kopplung → kein zweites `join`; anderer Einsatz → nur Antwort, Hinweis; `enrollment_closed` → Hinweis; 503 → `erneut_anmelden`; 409 `alarm_ended` → beendet; Doppeltipp → ein Aufruf; `track` folgt dem Ortungsrecht; geteiltes Gerät → Schalter aus.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** Commit.
+- [x] **Step 1:** Modelltests: „Komme“ ohne Kopplung → `response` + `join` mit `alarm_id`; Wechsel bei Kopplung → kein zweites `join`; anderer Einsatz → nur Antwort, Hinweis; `enrollment_closed` → Hinweis; 503 → `erneut_anmelden`; 409 `alarm_ended` → beendet; Doppeltipp → ein Aufruf; `track` folgt dem Ortungsrecht; geteiltes Gerät → Schalter aus.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** Commit.
 
 ### Task 7: Bilder, Regeln, Prüfung
 
 **Files:**
 - Modify: `HelferModell` (`when (testzustand)` für die vier Werte), Vollbild-Bild nach `PagerBilderTest`, `android/helfer/AGENTS.md` (Stellen, die ADR-0176 widersprechen: Selbstneustart, Dienst nur mit Kopplung; neuer Abschnitt „Alarme (ADR-0176)“), KDoc von `OrtungsDienst` und Manifest-Kommentare
 
-- [ ] **Step 1:** Testzustände mit Beispieldaten; `BilderTest` erzeugt die Bilder.
-- [ ] **Step 2:** `LC_ALL=C.UTF-8 android/gradlew -p android/helferkern test` und `android/gradlew -p android :helfer:testDebugUnitTest :helfer:assembleDebug` → grün.
-- [ ] **Step 3:** ADR-Prüfblöcke grün.
-- [ ] **Step 4:** Commit `docs(helfer-android): Regeln und Bilder der Alarmierung (LLH-2568)`.
-- [ ] **Step 5:** Bilderpfade und Ergebnis der Läufe im Abschlussbericht nennen.
+- [x] **Step 1:** Testzustände mit Beispieldaten; `BilderTest` erzeugt die Bilder.
+- [x] **Step 2:** `LC_ALL=C.UTF-8 android/gradlew -p android/helferkern test` und `android/gradlew -p android :helfer:testDebugUnitTest :helfer:assembleDebug` → grün.
+- [x] **Step 3:** ADR-Prüfblöcke grün.
+- [x] **Step 4:** Commit `docs(helfer-android): Regeln und Bilder der Alarmierung (LLH-2568)`.
+- [x] **Step 5:** Bilderpfade und Ergebnis der Läufe im Abschlussbericht nennen.
