@@ -198,6 +198,7 @@ class OrtungsDienst : Service() {
         stoppeEmpfang()
         stoppeAlarm()
         Ortungsstand.dienstLaeuft.value = false
+        Ortungsstand.kopplungImDienst.value = false
         scope.cancel()
         super.onDestroy()
     }
@@ -232,6 +233,7 @@ class OrtungsDienst : Service() {
             beendeKopplung()
             return
         }
+        Ortungsstand.kopplungImDienst.value = true
         if (sitzung != aktiveSitzung) {
             // Inzwischen neu eingelöst: nie mit dem alten Cookie weiter senden oder empfangen.
             stoppeOrtung()
@@ -411,6 +413,7 @@ class OrtungsDienst : Service() {
         einsatzId = 0L
         bestaetigt = false
         lage = Ortungslage.AUS
+        Ortungsstand.kopplungImDienst.value = false
         if (!alarmAn) {
             beendeDienst()
             return
@@ -428,6 +431,7 @@ class OrtungsDienst : Service() {
         stoppeEmpfang()
         stoppeAlarm()
         Ortungsstand.dienstLaeuft.value = false
+        Ortungsstand.kopplungImDienst.value = false
         stopForeground(Service.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -450,7 +454,7 @@ class OrtungsDienst : Service() {
         val freigeschaltet = heimat?.schluessel != null && heimat.freischaltung == Freischaltung.FREIGESCHALTET
         if (heimat == null || !Selbststart.soll(ablage.alarmierung, freigeschaltet)) {
             stoppeAlarm()
-            Alarmstand.vergessen()
+            vergissAlarme()
             if (gekoppelt) aktualisiereBenachrichtigung() else beendeDienst()
             return
         }
@@ -464,7 +468,8 @@ class OrtungsDienst : Service() {
         if (alarmAn && gleich && geraetestrom?.isActive == true) return
         if (!gleich) {
             stoppeAlarm()
-            Alarmstand.vergessen()
+            // Die Alarme der alten Heimat klingeln sonst mit Dauerton weiter.
+            vergissAlarme()
         }
         alarmAn = true
         alarmHeimat = heimat
@@ -501,12 +506,17 @@ class OrtungsDienst : Service() {
         Alarmstand.verbunden.value = false
     }
 
+    /** Offene Alarme gelten nicht mehr: ihre Mitteilungen weg, der Stand leer. */
+    private fun vergissAlarme() {
+        Alarmstand.liste.value.forEach { Alarmmitteilungen.entferne(this, it.id) }
+        Alarmstand.vergessen()
+    }
+
     /** 401 am Gerätestrom: Schalter aus, Strom zu; ohne Kopplung endet der Dienst. Das Modell erfährt es. */
     private fun alarmEntzogen() {
         Heimatablage(this).alarmierung = false
         stoppeAlarm()
-        Alarmstand.liste.value.forEach { Alarmmitteilungen.entferne(this, it.id) }
-        Alarmstand.vergessen()
+        vergissAlarme()
         Alarmstand.entzogen.tryEmit(Unit)
         if (gekoppelt) aktualisiereBenachrichtigung() else beendeDienst()
     }
@@ -807,10 +817,11 @@ class OrtungsDienst : Service() {
         /**
          * Startet den Dienst oder gibt dem laufenden eine neue [vorgabe]. Gestartet wird er nur aus
          * der geöffneten App (ADR-0101, ADR-0111); aus dem Hintergrund erreicht die Vorgabe nur einen
-         * Dienst, der schon läuft. `false`, wenn das System den Dienst nicht zulässt.
+         * Dienst, der schon eine Kopplung führt (ein Dienst nur für die Alarmierung zählt nicht).
+         * `false`, wenn das System den Dienst nicht zulässt.
          */
         fun starte(context: Context, vorgabe: Dienstvorgabe): Boolean {
-            if (!vorgabe.imVordergrund && !Ortungsstand.dienstLaeuft.value) return false
+            if (!vorgabe.imVordergrund && !Ortungsstand.kopplungImDienst.value) return false
             val intent = Intent(context, OrtungsDienst::class.java)
                 .setAction(AKTION_START)
                 .putExtra(EXTRA_EINSATZ, vorgabe.einsatz)
@@ -822,6 +833,7 @@ class OrtungsDienst : Service() {
             return try {
                 if (vorgabe.imVordergrund) context.startForegroundService(intent) else context.startService(intent)
                 Ortungsstand.dienstLaeuft.value = true
+                Ortungsstand.kopplungImDienst.value = true
                 true
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Helfer-Dienst nicht gestartet", e)
@@ -845,9 +857,11 @@ class OrtungsDienst : Service() {
             }
         }
 
-        /** Schalter aus: nur ein laufender Dienst erfährt es (Strom zu, ohne Kopplung Dienst zu). */
+        /**
+         * Schalter aus: Strom zu, ohne Kopplung Dienst zu. Immer gesendet: `dienstLaeuft` kann nach
+         * dem Ende einer Kopplung kurz falsch sein; ein Dienst, der nicht lief, endet gleich wieder.
+         */
         fun stoppeAlarm(context: Context) {
-            if (!Ortungsstand.dienstLaeuft.value) return
             try {
                 context.startService(Intent(context, OrtungsDienst::class.java).setAction(AKTION_ALARM))
             } catch (e: RuntimeException) {
@@ -868,6 +882,7 @@ class OrtungsDienst : Service() {
                 Log.w(TAG, "Ende der Kopplung nicht gemeldet", e)
                 context.stopService(Intent(context, OrtungsDienst::class.java))
                 Ortungsstand.dienstLaeuft.value = false
+                Ortungsstand.kopplungImDienst.value = false
             }
             Ortungsstand.laeuft.value = false
             Ortungsstand.naechsterVersuch.value = null

@@ -203,7 +203,7 @@ class HelferModell(
     var ortungLaeuft by mutableStateOf(false)
         private set
 
-    /** Ob der Helfer-Dienst läuft (ortend oder nur empfangend). */
+    /** Ob der Helfer-Dienst die Kopplung führt (ortend oder nur empfangend; nicht: nur für Alarme). */
     var dienstLaeuft by mutableStateOf(false)
         private set
 
@@ -405,7 +405,7 @@ class HelferModell(
         angemeldetAls = profil?.name
         dienste.updater?.let { updater -> viewModelScope.launch { updater.stand.collect { updatestand = it } } }
         viewModelScope.launch { Ortungsstand.laeuft.collect { ortungLaeuft = it } }
-        viewModelScope.launch { Ortungsstand.dienstLaeuft.collect { dienstLaeuft = it } }
+        viewModelScope.launch { Ortungsstand.kopplungImDienst.collect { dienstLaeuft = it } }
         viewModelScope.launch { Auftragsstand.liste.collect { auftraege = it } }
         viewModelScope.launch { Auftragsstand.verbunden.collect { empfangVerbunden = it } }
         viewModelScope.launch { Ortungsstand.letzteSendung.collect { if (it != null) letzteSendung = it } }

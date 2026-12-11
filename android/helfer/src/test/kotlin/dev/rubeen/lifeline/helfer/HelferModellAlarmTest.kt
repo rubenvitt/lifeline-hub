@@ -3,6 +3,7 @@ package dev.rubeen.lifeline.helfer
 import android.os.Looper
 import dev.rubeen.lifeline.helfer.dienste.Alarmstand
 import dev.rubeen.lifeline.helfer.dienste.Heimat
+import dev.rubeen.lifeline.helfer.dienste.Ortungsstand
 import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
 import dev.rubeen.lifeline.helfer.dienste.Sitzung
 import dev.rubeen.lifeline.helferkern.AlarmAnzeige
@@ -403,6 +404,19 @@ class HelferModellAlarmTest {
         Alarmstand.uebernimm(listOf(alarm), 0, Alarmstand.beginneLauf())
         warte()
         assertFalse(m.alarmBeendet)
+    }
+
+    @Test
+    fun `laeuft der Dienst nur fuer Alarme, gilt er fuer die Kopplung nicht als laufend`() {
+        Ortungsstand.vergessen()
+        val m = HelferModell(dienste(), io = Dispatchers.Unconfined)
+        Ortungsstand.dienstLaeuft.value = true
+        warte()
+        assertFalse("sonst fehlt „Empfang starten“", m.dienstLaeuft)
+        Ortungsstand.kopplungImDienst.value = true
+        warte()
+        assertTrue(m.dienstLaeuft)
+        Ortungsstand.vergessen()
     }
 
     @Test
