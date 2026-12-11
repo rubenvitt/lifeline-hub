@@ -376,13 +376,14 @@ pub async fn beende_alle_im_einsatz(
 }
 
 /// Vermerkt, dass der Alarm dem Gerät übergeben ist (Relais hat angenommen bzw. Ereignis auf eine
-/// offene Live-Verbindung geschrieben); der erste Zeitpunkt bleibt.
+/// offene Live-Verbindung geschrieben); der erste Zeitpunkt bleibt. Liefert den Einsatz, wenn sich
+/// etwas geändert hat (Live an die Leitung, LLH-2567).
 pub async fn markiere_uebergeben(
     pool: &SqlitePool,
     alarm_id: i64,
     geraet_id: i64,
-) -> Result<(), AppError> {
-    sqlx::query(
+) -> Result<Option<i64>, AppError> {
+    let n = sqlx::query(
         "UPDATE helfer_alarm_empfaenger SET uebergeben_at = ? \
          WHERE alarm_id = ? AND geraet_id = ? AND uebergeben_at IS NULL",
     )
@@ -390,8 +391,17 @@ pub async fn markiere_uebergeben(
     .bind(alarm_id)
     .bind(geraet_id)
     .execute(pool)
-    .await?;
-    Ok(())
+    .await?
+    .rows_affected();
+    if n == 0 {
+        return Ok(None);
+    }
+    Ok(
+        sqlx::query_scalar("SELECT einsatz_id FROM helfer_alarm WHERE id = ?")
+            .bind(alarm_id)
+            .fetch_optional(pool)
+            .await?,
+    )
 }
 
 /// Schreibt `live_verbunden_at` des Geräts fort, solange es freigeschaltet ist; `false`, wenn es
@@ -479,6 +489,7 @@ async fn push_an(
     };
     ios.versenden_helfer_alarm(
         alarm_id,
+        live.clone(),
         anmeldungen
             .into_iter()
             .map(|a| (a, klartext.clone()))
@@ -565,21 +576,24 @@ pub struct HelferGeraetAlarm {
 /// Erlaubte Minuten bei `coming_in`.
 pub const MINUTEN: [i64; 4] = [5, 10, 15, 30];
 
-/// Die offenen Alarme des Geräts, der jüngste zuerst; setzt `gesehen_at`, wo es fehlt.
+/// Die offenen Alarme des Geräts, der jüngste zuerst; setzt `gesehen_at`, wo es fehlt. Dazu die
+/// Alarme, die das Gerät damit zum ersten Mal sah (Live an die Leitung, LLH-2567).
 pub async fn abrufen(
     pool: &SqlitePool,
     geraet_id: i64,
-) -> Result<Vec<HelferGeraetAlarm>, AppError> {
+) -> Result<(Vec<HelferGeraetAlarm>, Vec<i64>), AppError> {
     crate::write_retry!(pool, |conn| {
-        sqlx::query(
-        "UPDATE helfer_alarm_empfaenger SET gesehen_at = ? WHERE geraet_id = ? \
-         AND gesehen_at IS NULL AND alarm_id IN (SELECT id FROM helfer_alarm WHERE beendet_at IS NULL)",
-    )
-    .bind(crate::zeit::jetzt())
-    .bind(geraet_id)
-        .execute(&mut *conn)
+        let neu: Vec<i64> = sqlx::query_scalar(
+            "UPDATE helfer_alarm_empfaenger SET gesehen_at = ? WHERE geraet_id = ? \
+             AND gesehen_at IS NULL \
+             AND alarm_id IN (SELECT id FROM helfer_alarm WHERE beendet_at IS NULL) \
+             RETURNING alarm_id",
+        )
+        .bind(crate::zeit::jetzt())
+        .bind(geraet_id)
+        .fetch_all(&mut *conn)
         .await?;
-        Ok(sqlx::query_as(
+        let liste = sqlx::query_as(
             "SELECT a.id, a.einsatz_id AS incident_id, \
                 COALESCE(NULLIF(TRIM(e.stichwort), ''), e.bezeichnung) AS keyword, \
                 NULLIF(TRIM(e.einsatzort), '') AS location, a.text, \
@@ -590,7 +604,8 @@ pub async fn abrufen(
         )
         .bind(geraet_id)
         .fetch_all(&mut *conn)
-        .await?)
+        .await?;
+        Ok((liste, neu))
     })
 }
 
@@ -613,14 +628,14 @@ async fn eigener_alarm(
 
 /// Speichert die Antwort des Geräts (die letzte gilt). Bei `not_coming` endet eine noch
 /// unbestätigte Kopplung aus diesem Alarm wie die Abmeldung in der App; liefert sie zur Meldung
-/// nach dem Commit. 404 fremd; 409 `alarm_ended`.
+/// nach dem Commit, mit dem Einsatz des Alarms. 404 fremd; 409 `alarm_ended`.
 pub(crate) async fn antworten_tx(
     conn: &mut SqliteConnection,
     alarm_id: i64,
     geraet_id: i64,
     antwort: AlarmAntwort,
     minuten: Option<i64>,
-) -> Result<Option<crate::routes::helfer::Abgemeldet>, AppError> {
+) -> Result<(i64, Option<crate::routes::helfer::Abgemeldet>), AppError> {
     let (einsatz_id, beendet) = eigener_alarm(conn, alarm_id, geraet_id).await?;
     if beendet {
         return Err(AppError::ConflictGrund {
@@ -640,16 +655,16 @@ pub(crate) async fn antworten_tx(
     .fetch_one(&mut *conn)
     .await?;
     let (AlarmAntwort::NotComing, Some(kopplung_id)) = (antwort, kopplung_id) else {
-        return Ok(None);
+        return Ok((einsatz_id, None));
     };
     let stand = match crate::helfer::bestaetigung::stand(conn, einsatz_id, kopplung_id).await {
         Ok(s) => s,
         // Die Kopplung gibt es nicht mehr (anderer Einsatz, gelöscht): nichts zu beenden.
-        Err(AppError::NotFound) => return Ok(None),
+        Err(AppError::NotFound) => return Ok((einsatz_id, None)),
         Err(e) => return Err(e),
     };
     if !stand.has_unbestaetigt_zustand() {
-        return Ok(None);
+        return Ok((einsatz_id, None));
     }
     use crate::routes::helfer::{abmelden_kopplung_tx, EtbBeimAbmelden, KraftBeimAbmelden};
     let konto: i64 = sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")
@@ -665,14 +680,19 @@ pub(crate) async fn antworten_tx(
         KraftBeimAbmelden::Bleibt,
     )
     .await
+    .map(|a| (einsatz_id, a))
 }
 
 /// Vermerkt die Zustellung (Notification Service Extension) einmal; ein zweiter Aufruf ändert
-/// nichts. 404 fremd.
-pub async fn zugestellt(pool: &SqlitePool, alarm_id: i64, geraet_id: i64) -> Result<(), AppError> {
+/// nichts. Liefert den Einsatz, wenn sich etwas geändert hat (Live an die Leitung). 404 fremd.
+pub async fn zugestellt(
+    pool: &SqlitePool,
+    alarm_id: i64,
+    geraet_id: i64,
+) -> Result<Option<i64>, AppError> {
     let mut conn = pool.acquire().await?;
-    eigener_alarm(&mut conn, alarm_id, geraet_id).await?;
-    sqlx::query(
+    let (einsatz_id, _) = eigener_alarm(&mut conn, alarm_id, geraet_id).await?;
+    let n = sqlx::query(
         "UPDATE helfer_alarm_empfaenger SET zugestellt_at = ? \
          WHERE alarm_id = ? AND geraet_id = ? AND zugestellt_at IS NULL",
     )
@@ -680,8 +700,9 @@ pub async fn zugestellt(pool: &SqlitePool, alarm_id: i64, geraet_id: i64) -> Res
     .bind(alarm_id)
     .bind(geraet_id)
     .execute(&mut *conn)
-    .await?;
-    Ok(())
+    .await?
+    .rows_affected();
+    Ok((n > 0).then_some(einsatz_id))
 }
 
 /// Mindestabstand zwischen zwei Probealarmen eines Geräts.
@@ -732,6 +753,7 @@ pub async fn probe_senden(state: &AppState, geraet_id: i64) -> Result<(), AppErr
     };
     ios.versenden_helfer_alarm(
         0,
+        state.live.clone(),
         anmeldungen
             .into_iter()
             .map(|a| (a, klartext.clone()))

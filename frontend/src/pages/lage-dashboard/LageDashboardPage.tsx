@@ -121,13 +121,21 @@ import {
 import { beurteilungHinweis, sichtungsZeilen, verdichteGefahrenmatrix } from './lageVerdichtung';
 import { STROM_ABRUF, stromAuswahl, wassermarkeNachziehen } from './meldungsstrom';
 import {
+  BilanzPaneel,
   GefahrenmatrixPaneel,
   MeldungsstromPaneel,
   SichtungsPaneel,
   VerlaufPaneel,
 } from './LagePaneele';
 import { kontakteJeStunde } from './verlauf';
-import { versorgungsBilanz } from '../../personen/personenBilanz';
+import {
+  ausserhalbSatz,
+  betroffenenBilanz,
+  versorgungsBilanz,
+} from '../../personen/personenBilanz';
+import { kraefteBilanz } from '../../kraefte/kraefteBilanz';
+import { listEntlassenesPersonal } from '../../api/einsatzPersonal';
+import { listePersonalPerioden } from '../../api/kraefteZeitachse';
 import { useEvakuierungKennzahl } from '../../betreuung/useEvakuierungKennzahl';
 import { darfZaehlerZeigen } from '../../einsatz/useModulZaehler';
 import { nachforderungsStand } from './fuehrungsZahlen';
@@ -204,6 +212,18 @@ export default function LageDashboardPage() {
   // Eigener Filter-Key (`{ limit }`), getrennt vom Endlos-Abruf der ETB-Seite; beide hängen am
   // Prefix `etb`, das Live-Event trifft also auch diesen. Nur bei Freigabe des ETB (LFH-669).
   const etbFrei = istKeyFreigegeben('etb', freigabenQuery.data);
+  // Bilanz der Kräfte (LLH-2361): Entlassene und Perioden mit den Keys des Kräfteverlaufs.
+  const personalFrei = istKeyFreigegeben('personal', freigabenQuery.data);
+  const entlasseneQuery = useQuery({
+    queryKey: einsatzKeys.personalEntlassene(einsatzId),
+    queryFn: () => listEntlassenesPersonal(einsatzId),
+    enabled: personalFrei,
+  });
+  const personalPeriodenQuery = useQuery({
+    queryKey: einsatzKeys.kraefteZeitachsePersonal(einsatzId),
+    queryFn: () => listePersonalPerioden(einsatzId),
+    enabled: personalFrei,
+  });
   const etbQuery = useQuery({
     queryKey: einsatzKeys.etbListe(einsatzId, { limit: STROM_ABRUF }),
     queryFn: () => listeEtb(einsatzId, { limit: STROM_ABRUF }),
@@ -334,6 +354,28 @@ export default function LageDashboardPage() {
   const zKraefte: Quellzustand = kraefteZustand(quellZustand);
   const zSichtung: Quellzustand =
     zBetroffene === 'daten' && (daten.personen ?? []).length === 0 ? 'leer' : zBetroffene;
+  const betroffeneRoh = betroffenenBilanz(daten.personen ?? []);
+  const betroffene = {
+    zustand: zSichtung,
+    schritte: betroffeneRoh.schritte,
+    satz: ausserhalbSatz(betroffeneRoh.ausserhalb),
+  };
+  // Ohne Freigabe Personal steht der Grund statt der Brücke; ohne Perioden bleibt sie ungeteilt.
+  const zEntlassene: Quellzustand = !personalFrei ? 'gesperrt' : zustandVon(entlasseneQuery);
+  // Nur Personal: die Brücke braucht die Einheiten nicht (anders als die Kachel, `zKraefte`).
+  const zPersonal: Quellzustand = quellZustand.personal;
+  const kraefteBilanzStand = {
+    zustand: zPersonal === 'daten' ? zEntlassene : zPersonal,
+    schritte:
+      zPersonal === 'daten' && zEntlassene === 'daten' && daten.personal && entlasseneQuery.data
+        ? kraefteBilanz(
+            daten.personal,
+            entlasseneQuery.data,
+            personalPeriodenQuery.data ?? null,
+            jetzt,
+          )
+        : null,
+  };
   const zGefahren: Quellzustand = quellZustand.gefahren;
   const zMatrixRoh: Quellzustand = zGefahren === 'daten' ? zustandVon(...matrixQueries) : zGefahren;
   const matrix = verdichteGefahrenmatrix(matrixQueries.flatMap((q) => q.data ?? []));
@@ -600,6 +642,22 @@ export default function LageDashboardPage() {
                 }
                 onEtb={() => waehle(etbPfad(einsatzId))}
                 onErfassen={() => waehle(etbPfad(einsatzId, { neu: true }))}
+              />
+            </KachelGrenze>
+          </PaneelReihe>
+
+          <PaneelReihe kennung="lagebild-bilanz-reihe">
+            <KachelGrenze titel="Bilanz">
+              <BilanzPaneel
+                betroffene={betroffene}
+                kraefte={kraefteBilanzStand}
+                onNeuladen={() => {
+                  nachladen('personen');
+                  nachladen('personal');
+                  void entlasseneQuery.refetch();
+                  void personalPeriodenQuery.refetch();
+                }}
+                onPersonen={() => waehle(personenPfad(einsatzId))}
               />
             </KachelGrenze>
           </PaneelReihe>

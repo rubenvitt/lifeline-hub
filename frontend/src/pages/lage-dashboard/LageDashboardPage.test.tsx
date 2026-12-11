@@ -171,6 +171,8 @@ interface Daten {
    * `matrix`) — „nichts angezeigt" allein belegte nicht, dass nichts angefragt wurde (LFH-669).
    */
   abrufe?: Record<string, number>;
+  /** Erzwungener Fehlerstatus des Abrufs der entlassenen Kräfte (Bilanz, LLH-2361). */
+  entlasseneStatus?: number;
 }
 
 function mockEndpunkte(d: Daten) {
@@ -208,7 +210,15 @@ function mockEndpunkte(d: Daten) {
     }),
     http.get('/api/incidents/1/situation-reports', () => json(d.lageberichte, 'lageberichte')),
     http.get('/api/incidents/1/units', () => json(d.einheiten, 'einheiten')),
-    http.get('/api/incidents/1/personnel', () => json(d.personal, 'personal')),
+    // Die Bilanz holt die Entlassenen (`?entlassene=1`) und die Zeitachse eigens (LLH-2361).
+    http.get('/api/incidents/1/personnel', ({ request }) =>
+      new URL(request.url).searchParams.has('entlassene')
+        ? d.entlasseneStatus
+          ? new HttpResponse(null, { status: d.entlasseneStatus })
+          : json([], 'personalEntlassene')
+        : json(d.personal, 'personal'),
+    ),
+    http.get('/api/incidents/1/personnel/timeline', () => json([], 'personalPerioden')),
     http.get('/api/incidents/1/vehicles', () => json(d.fahrzeuge, 'fahrzeuge')),
     http.get('/api/incidents/1/material', () => json(d.material, 'material')),
     http.get('/api/incidents/1/sectors', () => json(d.abschnitte, 'abschnitte')),
@@ -2110,8 +2120,56 @@ describe('LageDashboardPage — Modulgrenze des Lagebilds (LFH-669)', () => {
     expect(wert(kraefte)).toBe('2');
     expect(kraefte).toHaveTextContent('1/0/1//2');
     expect(kraefte).not.toHaveTextContent('nicht freigegeben');
+    // Die Bilanz der Kräfte endet auf der Zahl der Kachel (LLH-2361).
+    expect(
+      await screen.findByRole('img', {
+        name: 'Kräfte: geführt 2, entlassen 0, ergibt im Einsatz 2.',
+      }),
+    ).toBeInTheDocument();
     expect(abrufe.fahrzeuge).toBeUndefined();
     expect(abrufe.material).toBeUndefined();
+  });
+});
+
+describe('Paneel „Bilanz“ (LLH-2361)', () => {
+  const kurzWarten = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+  const zwei = [
+    { id: 1, name: 'A', staerke_position: 'fuehrer', status_kategorie: 'verfuegbar' },
+    { id: 2, name: 'B', staerke_position: 'mannschaft', status_kategorie: 'verfuegbar' },
+  ];
+
+  it('ohne Freigabe Personal: kein Abruf der Kräfte-Quellen, der Grund statt der Brücke', async () => {
+    const abrufe: Record<string, number> = {};
+    mockEndpunkte({ abrufe, personal: zwei, freigaben: { personal: { zugriff: false } } });
+    render();
+    const box = await screen.findByRole('region', { name: 'Bilanz' });
+    expect(await within(box).findByText('Modul Personal nicht freigegeben.')).toBeInTheDocument();
+    expect(await within(box).findByText('Noch keine Personen erfasst.')).toBeInTheDocument();
+    await kurzWarten();
+    expect(abrufe.personalEntlassene).toBeUndefined();
+    expect(abrufe.personalPerioden).toBeUndefined();
+  });
+
+  it('Betroffene gesperrt: Kräfte-Brücke steht, kein Sprung ins gesperrte Modul', async () => {
+    mockEndpunkte({ personal: zwei, freigaben: { personen: { zugriff: false } } });
+    render();
+    const box = await screen.findByRole('region', { name: 'Bilanz' });
+    expect(await within(box).findByRole('img', { name: /^Kräfte: geführt 2/ })).toBeInTheDocument();
+    expect(within(box).getByText('Modul Betroffene nicht freigegeben.')).toBeInTheDocument();
+    expect(within(box).queryByRole('button', { name: /Betroffene/ })).toBeNull();
+  });
+
+  it('Entlassene nicht geladen: die Kräfte-Hälfte nennt es und lädt neu', async () => {
+    mockEndpunkte({ personal: zwei, entlasseneStatus: 500 });
+    render();
+    const box = await screen.findByRole('region', { name: 'Bilanz' });
+    expect(
+      await within(box).findByRole('button', { name: 'Kräfte erneut laden' }),
+    ).toBeInTheDocument();
+    expect(within(box).getByText('Kräfte nicht geladen.')).toBeInTheDocument();
   });
 });
 

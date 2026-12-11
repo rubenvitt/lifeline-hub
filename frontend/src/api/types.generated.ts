@@ -6345,6 +6345,11 @@ export interface components {
             meldung_status: components["schemas"]["MeldungStatus"];
             /** @description Meldungsart (LLH-1031): `lagemeldung` oder die Art einer übernommenen Meldung. */
             meldungsart: components["schemas"]["Meldungsart"];
+            /**
+             * @description Ortstext der Verortung (LLH-2307): Adresse oder Freitext aus dem Ortsfeld, neben oder ohne
+             *     `lat`/`lon`. Fehlt ohne Text und in alten Ständen.
+             */
+            ort?: string | null;
             /** @description Priorität der Meldung, gleicher Name wie an der Meldung. */
             prioritaet: components["schemas"]["Prioritaet"];
             /** @description Richtung intern/extern (eine Lagemeldung an die übergeordnete Stelle ist `extern`). */
@@ -11007,11 +11012,16 @@ export interface components {
             /** Format: int64 */
             created_by_id: number;
             created_by_name?: string | null;
-            /** @description Wann der Fax-Anbieter die Zustellung bestätigt hat (nur Fax, LLH-2095). */
+            /**
+             * @description Wann der Fax-Anbieter (LLH-2095) bzw. das Telefon über den Threema-Callback (LLH-2159)
+             *     die Zustellung bestätigt hat.
+             */
             delivered_at?: string | null;
             error?: components["schemas"]["AusgangFehler"] | null;
             handed_over_at?: string | null;
             id: string;
+            /** @description Wann der Empfänger gelesen hat (nur Threema mit Lesebestätigung, LLH-2159). */
+            read_at?: string | null;
             /** Format: int32 */
             smtp_status?: number | null;
             /** Format: int64 */
@@ -11024,8 +11034,9 @@ export interface components {
         };
         /**
          * @description Zustand eines Versands: `wartet` (auch zwischen zwei Versuchen), `uebergeben` an den
-         *     Mailserver bzw. Fax-Anbieter, `zugestellt` (nur Fax: der Anbieter hat die Zustellung
-         *     bestätigt, LLH-2095) oder `fehlgeschlagen`.
+         *     Mailserver bzw. Fax-Anbieter, `zugestellt` (Fax: der Anbieter hat die Zustellung
+         *     bestätigt, LLH-2095; Threema: das Telefon hat über den Callback bestätigt, LLH-2159) oder
+         *     `fehlgeschlagen`.
          * @enum {string}
          */
         VersandZustand: "wartet" | "uebergeben" | "zugestellt" | "fehlgeschlagen";

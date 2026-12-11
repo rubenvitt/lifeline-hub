@@ -182,6 +182,31 @@ fn verschluesseln_mit(
     Ok(Verschluesselt { nonce, box_ })
 }
 
+/// Öffnet eine eingehende Nachricht (LLH-2159): `von` ist der öffentliche Schlüssel des
+/// Absenders, `an` der private der Anbindung. Liefert Typbyte und Nutzlast ohne Padding (das
+/// letzte Byte nennt seine Länge, wie beim Senden). Jedes Scheitern ist
+/// [`KryptoFehler::Verschluesseln`], ohne zu sagen, woran.
+pub fn entschluesseln(
+    nonce: &[u8; 24],
+    box_: &[u8],
+    von: &[u8; 32],
+    an: &PrivaterSchluessel,
+) -> Result<(u8, Vec<u8>), KryptoFehler> {
+    let kiste = SalsaBox::new(&PublicKey::from(*von), &SecretKey::from(an.0));
+    let mut klar = kiste
+        .decrypt(GenericArray::from_slice(nonce), box_)
+        .map_err(|_| KryptoFehler::Verschluesseln)?;
+    let pad = klar.last().copied().unwrap_or(0) as usize;
+    // Typbyte plus Padding müssen hineinpassen.
+    let ergebnis = if pad == 0 || pad + 1 > klar.len() {
+        Err(KryptoFehler::Verschluesseln)
+    } else {
+        Ok((klar[0], klar[1..klar.len() - pad].to_vec()))
+    };
+    klar.zeroize();
+    ergebnis
+}
+
 /// Verschlüsselt den Inhalt einer Datei für `upload_blob`: liefert den zufälligen Blob-Schlüssel
 /// und das Chiffrat (feste Nonce `0x00…01`).
 pub fn verschluessele_blob(bytes: &[u8]) -> Result<([u8; 32], Vec<u8>), KryptoFehler> {
@@ -342,6 +367,38 @@ mod tests {
     fn debug_zeigt_keinen_schluessel() {
         let p = PrivaterSchluessel::from_bytes([0xab; 32]);
         assert!(!format!("{p:?}").contains("ab"));
+    }
+
+    #[test]
+    fn rundreise_entschluesselt_was_verschluesseln_erzeugt() {
+        let (a, a_pub) = paar(1);
+        let (b, b_pub) = paar(2);
+        let v = verschluesseln(&Inhalt::Text("Hallo"), &a, &b_pub).unwrap();
+        let (typ, nutzlast) = entschluesseln(&v.nonce, &v.box_, &a_pub, &b).unwrap();
+        assert_eq!(typ, 0x01);
+        assert_eq!(nutzlast, b"Hallo");
+    }
+
+    #[test]
+    fn kaputtes_padding_ist_fehler() {
+        let (a, a_pub) = paar(1);
+        let (b, b_pub) = paar(2);
+        let kiste = SalsaBox::new(&PublicKey::from(b_pub), &SecretKey::from(a.0));
+        for klar in [vec![0x80u8, 0x01, 0x00], vec![0x80, 0x05], vec![]] {
+            let box_ = kiste
+                .encrypt(GenericArray::from_slice(&[4; 24]), klar.as_slice())
+                .unwrap();
+            assert_eq!(
+                entschluesseln(&[4; 24], &box_, &a_pub, &b),
+                Err(KryptoFehler::Verschluesseln),
+                "{klar:?}"
+            );
+        }
+        assert_eq!(
+            entschluesseln(&[4; 24], &[0; 40], &a_pub, &b),
+            Err(KryptoFehler::Verschluesseln),
+            "fremdes Chiffrat"
+        );
     }
 
     #[test]

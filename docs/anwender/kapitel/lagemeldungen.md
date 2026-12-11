@@ -2,7 +2,7 @@
 titel: Lagemeldungen
 gruppen: [fuehrung]
 reihenfolge: 450
-quellen: [frontend/src/pages/LagemeldungenPage.tsx, src/geocoding/marker.rs, frontend/src/einsatz/useModulZaehler.ts, src/einsatz/zaehler.rs, frontend/src/lagemeldungen/zeitachse.ts, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/anzeige/zeitfenster.ts, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/MeldungFormular.tsx, src/routes/meldung.rs, src/meldung/repo.rs, frontend/src/api/queryKeys.ts, frontend/src/meldungen/LageAngabenBearbeiten.tsx, frontend/src/pages/lagekarte/Inspector.tsx, src/routes/meldung_korrektur.rs, src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, src/benachrichtigung/text.rs]
+quellen: [frontend/src/pages/LagemeldungenPage.tsx, src/geocoding/marker.rs, frontend/src/einsatz/useModulZaehler.ts, src/einsatz/zaehler.rs, frontend/src/lagemeldungen/zeitachse.ts, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/anzeige/zeitfenster.ts, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/MeldungFormular.tsx, src/routes/meldung.rs, src/meldung/repo.rs, frontend/src/api/queryKeys.ts, frontend/src/meldungen/LageAngabenBearbeiten.tsx, frontend/src/pages/lagekarte/Inspector.tsx, src/routes/meldung_korrektur.rs, src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, src/benachrichtigung/text.rs, frontend/src/anzeige/EinsatzOrtsfeld.tsx, frontend/src/pages/lagekarte/marker.ts]
 ---
 
 ## Überblick
@@ -30,8 +30,9 @@ Für Einsatzverwaltung und Führungspersonal:
 
    ![Dialog „Lagemeldung erfassen“ mit Wortlaut und Absender](../bilder/lagemeldungen/lagemeldung-erfassen.png)
 
-3. Ist der Ort bekannt, unter „Weitere Angaben“ bei „Verortung (optional)“ die Koordinate
-   eingeben. Dort stehen auch Richtung, Priorität und Ereigniszeit.
+3. Ist der Ort bekannt, unter „Weitere Angaben“ bei „Ort (optional)“ eine Adresse suchen, eine
+   Koordinate eingeben oder den Punkt auf der Karte wählen. Dort stehen auch Richtung, Priorität
+   und Ereigniszeit.
 4. „Erfassen“ wählen. Der Dialog schließt, die neue Lagemeldung steht mit der Marke
    „Neu“ oben in der Zeitachse.
 
@@ -45,9 +46,10 @@ Dieselbe Lagemeldung lässt sich auch im Modul „Meldungen“ erfassen, mit der
 2. An der Meldung „In die Lage übernehmen“ wählen. Hat die Meldung mehrere Aktionen, liegt es im
    Menü „Aktionen zu Meldung …“.
 3. Den vorbelegten „Lage-Text“ prüfen und bei Bedarf kürzen oder umformulieren.
-4. Ist der Ort bekannt, unter „Verortung (optional)“ die Koordinate eingeben.
+4. Ist der Ort bekannt, unter „Ort (optional)“ eine Adresse suchen, eine Koordinate eingeben oder
+   den Punkt auf der Karte wählen.
 
-   ![Dialog „In die Lage übernehmen“ mit vorbelegtem Lage-Text und leerer Verortung](../bilder/lagemeldungen/in-die-lage-uebernehmen.png)
+   ![Dialog „In die Lage übernehmen“ mit vorbelegtem Lage-Text und leerem Ort](../bilder/lagemeldungen/in-die-lage-uebernehmen.png)
 
 5. „Übernehmen“ wählen. Die App meldet „In die Lage übernommen“; die Meldung trägt danach
    „In der Lage ✓“.
@@ -55,7 +57,8 @@ Dieselbe Lagemeldung lässt sich auch im Modul „Meldungen“ erfassen, mit der
 ### Lagemeldungen lesen und filtern
 
 1. Im Bereich „Lage“ „Lagemeldungen“ öffnen. Je Tag, der jüngste zuerst, stehen die
-   Lagemeldungen mit ihrer Ereigniszeit, Lage-Text und, falls verortet, der Koordinate. Die Zeile
+   Lagemeldungen mit ihrer Ereigniszeit, Lage-Text und, falls verortet, dem Ort (Adresse oder
+   Koordinate). Die Zeile
    nennt vorn „Lage“, bei einer übernommenen Meldung anderer Art deren Art (etwa „Rückmeldung“),
    dazu „Sofort“ oder „Dringend“, „Extern“, die Meldung („Meldung #…“, ab „Gesichtet“ mit ihrem
    Stand), „übernommen …“ und den Absender; kam sie von einem gekoppelten Gerät, steht „· Gerät“
@@ -75,7 +78,8 @@ Dieselbe Lagemeldung lässt sich auch im Modul „Meldungen“ erfassen, mit der
 3. Im Feld „Ort“ nach „Mit Koordinaten“ oder „Ohne Koordinaten“ filtern, im Feld „Herkunft“
    nach „Gerät“ (von einem gekoppelten Gerät erfasst) oder „Übernommen“ (Meldungen anderer Art,
    die in die Lage übernommen wurden). Der Kopf nennt dann „… von … Lagemeldungen“.
-4. Um zur Meldung zu springen, „Meldung #…“ in der Zeile wählen.
+4. Um zur Meldung zu springen, „Meldung #…“ in der Zeile wählen. Um die Stelle auf der Lagekarte
+   zu sehen, „Auf Karte“ neben dem Ort wählen; die Karte zeigt sie mit einer Nadel.
 
 ### Lagemeldungen als gesehen markieren
 
@@ -95,7 +99,7 @@ Für Einsatzverwaltung und Führungspersonal, wenn das Modul Meldungen im Einsat
 1. In der Zeile der Lagemeldung „Bearbeiten“ wählen. Auf der Lagekarte heißt der Knopf in der
    Ansicht „Auswahl“ „Lage-Angaben bearbeiten“.
 2. Den „Lage-Text“ ändern. Leer gilt wieder der Wortlaut der Meldung.
-3. Unter „Verortung“ die Koordinate setzen, ändern oder leeren.
+3. Unter „Ort“ eine Adresse oder Koordinate setzen, ändern oder leeren.
 4. „Speichern“ wählen. Die App meldet „Lage-Angaben zu Meldung #… gespeichert“.
 
 Mit Koordinate steht die Lagemeldung danach auf der Lagekarte, ohne nicht mehr.
@@ -124,7 +128,11 @@ Mit Koordinate steht die Lagemeldung danach auf der Lagekarte, ohne nicht mehr.
   angepasst (Ablauf „Lage-Text und Ort einer Lagemeldung ändern“).
 - Ohne Koordinate steht die Lagemeldung nur in der Zeitachse, mit Koordinate auch auf der
   Lagekarte in der Ebene „Lagemeldungen“ (Kapitel [Lagekarte, Zeichnen und Messen](lagekarte.md)).
-  Lage-Text und Ort lassen sich danach ändern (Ablauf oben).
+  Lage-Text und Ort lassen sich danach ändern (Ablauf oben). Ein Ort ohne Koordinate, etwa eine
+  Adresse ohne Treffer, steht nur in der Zeitachse.
+- Auf der Karte steht eine Lagemeldung als farbiger Kreis, nicht als taktisches Zeichen: DV 102
+  kennt kein Zeichen für eine Meldung. Ergibt sich aus ihr ein Schaden oder eine Gefahr, bekommt
+  dieser sein eigenes Zeichen.
 - Eine übernommene Meldung anderer Art lässt sich an ihrer Karte wieder „Aus der Lage nehmen“
   (Kapitel [Meldungen](meldungen.md)); Lage-Text und Ort gehen dabei verloren. Eine Lagemeldung
   bleibt in der Lage, auch wenn ihre Art geändert wird.
@@ -141,11 +149,14 @@ Mit Koordinate steht die Lagemeldung danach auf der Lagekarte, ohne nicht mehr.
   Meldung steht unter 13:14, unterhalb einer um 14:41 eingegangenen.
 - Wann die Meldung übernommen wurde, steht in der Zeile als „übernommen …“; an einem anderen Tag als
   die Ereigniszeit mit Datum.
-- Liegt eine verortete Lagemeldung in der Nähe, nennt der Ortsbezug unter der Koordinate sie mit
+- Steht an einer Lagemeldung nur die Koordinate und liegt eine verortete Lagemeldung in der Nähe,
+  nennt der Ortsbezug unter der Koordinate sie mit
   der Nummer ihrer Meldung, etwa „496 m NO von Lagemeldung #3“.
 
 ### Neu und gesehen
 
+- „Gesehen“ heißt: Wer die Lage führt, hat die Meldung zur Kenntnis genommen und in die Lage
+  eingearbeitet; es ist keine Lesebestätigung je Person.
 - „Neu“ gilt für alle gleich: Sobald eine Person eine Lagemeldung als gesehen markiert, ist sie
   für alle gesehen. Es zählt die erste Markierung; eine zweite ändert Zeit und Namen nicht.
 - Die Zahl der neuen Lagemeldungen steht im Modulmenü am Modul „Lagemeldungen“ („2 neue
@@ -165,6 +176,9 @@ Passt nichts zum Filter, steht „Keine Lagemeldung passt zum Filter“ mit „F
 
 ### Rechte und ohne Netz
 
+Die Rechte folgen zwei Aufgaben: Erfassen, Übernehmen und Bearbeiten schreiben eine Meldung und
+gehören zum Modul „Meldungen“; „Als gesehen markieren“ gehört zur Lage und damit zum Modul
+„Lagemeldungen“.
 Erfassen und übernehmen dürfen alle, die im Modul „Meldungen“ schreiben dürfen:
 Einsatzverwaltung und Führungspersonal eines laufenden Einsatzes (Kapitel
 [Rechte im Einsatz](rechte-im-einsatz.md)). Fehlt das Recht, steht im Seitenkopf „Nur Ansicht“

@@ -2650,6 +2650,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Lage-Angaben (LLH-1031, vorher Tabelle `lage_meldung`): der eigene Lage-Text ist
             // Freitext wie der Wortlaut und geht; Verortung, Zeiten und Benutzer bleiben Skelett.
             scrub("lage_text", Strategie::NullSetzen, Z_EINSATZ),
+            // Ortstext der Verortung (LLH-2307): eine Adresse ist Freitext und geht wie der Lage-Text.
+            scrub("lage_ort", Strategie::NullSetzen, Z_EINSATZ),
             retain("lat", G_GEO),
             retain("lon", G_GEO),
             retain("lage_uebergeben_at", G_ZEIT),
@@ -4164,6 +4166,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Anbieters ohne Inhalt; Zeiten und Merker sind Skelett.
             retain("anbieter_ref", G_ANBIETER),
             retain("zugestellt_at", G_ZEIT),
+            // Lesebestätigung über den Threema-Callback (LLH-2159): eine Zeit, kein Inhalt.
+            retain("gelesen_at", G_ZEIT),
             retain("naechste_abfrage_at", G_ZEIT),
             retain("ohne_pdf", G_ENUM),
             retain("anlagen_offen", G_ZAEHLER),

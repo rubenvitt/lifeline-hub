@@ -1194,6 +1194,7 @@ pub async fn anlegen(
                     einheit_id: body.versorgende_einheit_id,
                     abschnitt_id: None,
                     geo: body.antreff_lat.zip(body.antreff_lon),
+                    lage_ort: None,
                 },
             )
             .await?;

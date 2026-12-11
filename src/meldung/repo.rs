@@ -28,6 +28,8 @@ pub struct MeldungDaten<'a> {
     /// Verortung (Breite, Länge), vom Handler geprüft; nur eine Lagemeldung trägt sie beim Anlegen
     /// (LLH-1031), andere Arten bekommen sie mit der Übernahme in die Lage.
     pub geo: Option<(f64, f64)>,
+    /// Ortstext der Verortung (LLH-2307), getrimmt; wie `geo` nur bei einer Lagemeldung.
+    pub lage_ort: Option<&'a str>,
 }
 
 /// Offen: Status ungleich „erledigt" (Posteingang = offene Meldungen). Liste und Modulzähler
@@ -537,8 +539,9 @@ async fn einfuegen_tx(
         "INSERT INTO meldung \
            (einsatz_id, lfd_nr, absender, empfaenger, empfaenger_funktion, meldeweg, inhalt, \
             meldungsart, prioritaet, richtung, ereigniszeit, eingang_at, bestaetigung_pflicht, \
-            bestaetigung_frist_at, erfasst_von_id, client_id, einheit_id, abschnitt_id, lat, lon) \
-         SELECT ?, COALESCE(MAX(lfd_nr) + 1, ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? \
+            bestaetigung_frist_at, erfasst_von_id, client_id, einheit_id, abschnitt_id, lat, lon, \
+            lage_ort) \
+         SELECT ?, COALESCE(MAX(lfd_nr) + 1, ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? \
          FROM meldung WHERE einsatz_id = ? \
          RETURNING id",
     )
@@ -562,6 +565,7 @@ async fn einfuegen_tx(
     .bind(daten.abschnitt_id)
     .bind(daten.geo.map(|(lat, _)| lat))
     .bind(daten.geo.map(|(_, lon)| lon))
+    .bind(daten.lage_ort)
     .bind(einsatz_id)
     .fetch_one(&mut *conn)
     .await?;
@@ -1049,6 +1053,7 @@ pub async fn als_lagerelevant(
     von_id: i64,
     text: &str,
     geo: Option<(f64, f64)>,
+    ort: Option<&str>,
 ) -> Result<LageUebergabe, AppError> {
     crate::write_retry!(pool, |conn| {
         let (lfd_nr, meldungsart, schon_in_der_lage): (i64, String, bool) = sqlx::query_as(
@@ -1068,8 +1073,12 @@ pub async fn als_lagerelevant(
                                            AND COALESCE(lage_text, inhalt) = ?1 \
                                           THEN lage_gesehen_von_id END, \
                lage_text = NULLIF(?1, inhalt), \
-               lat = CASE WHEN lat IS NULL AND lon IS NULL THEN ?2 ELSE lat END, \
-               lon = CASE WHEN lat IS NULL AND lon IS NULL THEN ?3 ELSE lon END, \
+               lat = CASE WHEN lat IS NULL AND lon IS NULL AND lage_ort IS NULL \
+                          THEN ?2 ELSE lat END, \
+               lon = CASE WHEN lat IS NULL AND lon IS NULL AND lage_ort IS NULL \
+                          THEN ?3 ELSE lon END, \
+               lage_ort = CASE WHEN lat IS NULL AND lon IS NULL AND lage_ort IS NULL \
+                               THEN ?6 ELSE lage_ort END, \
                lage_uebergeben_at = COALESCE(lage_uebergeben_at, datetime('now')), \
                lage_uebergeben_von_id = COALESCE(lage_uebergeben_von_id, ?4), \
                lagerelevant = 1 \
@@ -1080,6 +1089,7 @@ pub async fn als_lagerelevant(
         .bind(geo.map(|(_, lon)| lon))
         .bind(von_id)
         .bind(meldung_id)
+        .bind(ort)
         .execute(&mut *conn)
         .await?;
         if schon_in_der_lage || meldungsart == super::ART_LAGEMELDUNG {
@@ -1283,7 +1293,7 @@ macro_rules! lage_anzeige_select {
     () => {
         concat!(
             "SELECT m.id, m.einsatz_id, m.id AS meldung_id, \
-                    COALESCE(m.lage_text, m.inhalt) AS text, m.lat, m.lon, \
+                    COALESCE(m.lage_text, m.inhalt) AS text, m.lat, m.lon, m.lage_ort AS ort, \
                     COALESCE(m.lage_uebergeben_von_id, m.erfasst_von_id) AS erstellt_von_id, \
                     COALESCE(m.lage_uebergeben_at, m.eingang_at) AS erstellt_at, m.ereigniszeit, \
                     m.lfd_nr AS meldung_lfd_nr, m.absender AS meldung_absender, ",
@@ -1510,6 +1520,7 @@ mod tests {
             einheit_id: None,
             abschnitt_id: None,
             geo: None,
+            lage_ort: None,
         }
     }
 
@@ -2208,6 +2219,7 @@ mod tests {
             b,
             MeldungDaten {
                 geo: Some((51.4, 10.4)),
+                lage_ort: Some("Hauptstraße 5"),
                 ..lagemeldung("Lage ruhig", "2026-06-12 09:00:00", "2026-06-12 09:02:00")
             },
         )
@@ -2220,6 +2232,7 @@ mod tests {
         assert_eq!((l.id, l.meldung_id), (m.id, m.id));
         assert_eq!(l.text, "Lage ruhig");
         assert_eq!((l.lat, l.lon), (Some(51.4), Some(10.4)));
+        assert_eq!(l.ort.as_deref(), Some("Hauptstraße 5"));
         assert_eq!(l.erstellt_at, "2026-06-12 09:02:00", "Übernahme = Eingang");
         assert_eq!(l.erstellt_von_id, b);
         assert_eq!(l.ereigniszeit, "2026-06-12 09:00:00");
@@ -2333,7 +2346,7 @@ mod tests {
         )
         .await
         .unwrap();
-        let uebergabe = als_lagerelevant(&pool, e, m.id, b, "Brücke gesperrt", None)
+        let uebergabe = als_lagerelevant(&pool, e, m.id, b, "Brücke gesperrt", None, None)
             .await
             .unwrap();
         assert_eq!(uebergabe.lage_id, m.id);
@@ -2365,7 +2378,7 @@ mod tests {
         )
         .await
         .unwrap();
-        let erste = als_lagerelevant(&pool, e, m.id, b, "Brücke gesperrt", None)
+        let erste = als_lagerelevant(&pool, e, m.id, b, "Brücke gesperrt", None, None)
             .await
             .unwrap();
         let etb_id = erste.etb_id.expect("Systemeintrag der Übergabe");
@@ -2382,7 +2395,7 @@ mod tests {
         );
         assert_eq!(verweis, Some(m.id));
 
-        let zweite = als_lagerelevant(&pool, e, m.id, b, "Brücke wieder frei", None)
+        let zweite = als_lagerelevant(&pool, e, m.id, b, "Brücke wieder frei", None, None)
             .await
             .unwrap();
         assert_eq!(zweite.etb_id, None, "erneute Übergabe schreibt nicht");
@@ -2413,10 +2426,75 @@ mod tests {
         )
         .await
         .unwrap();
-        let ergebnis = als_lagerelevant(&pool, e, m.id, b, "Lage ruhig", None)
+        let ergebnis = als_lagerelevant(&pool, e, m.id, b, "Lage ruhig", None, None)
             .await
             .unwrap();
         assert_eq!(ergebnis.etb_id, None);
+    }
+
+    /// LLH-2307: Ortstext und Koordinate kommen bei der Übernahme nur zusammen und nur, solange
+    /// die Meldung keinen Ort hat. Der Standort eines Einheitengeräts bekommt keinen fremden Text.
+    #[tokio::test]
+    async fn uebernahme_setzt_ortstext_nur_ohne_vorhandenen_ort() {
+        let pool = crate::db::test_pool().await;
+        let (b, e) = setup(&pool).await;
+        let mit_standort = anlegen(
+            &pool,
+            e,
+            b,
+            MeldungDaten {
+                meldungsart: crate::meldung::ART_RUECKMELDUNG,
+                geo: Some((51.4, 10.4)),
+                ..daten("Vor Ort", "2026-06-12 09:00:00", "2026-06-12 09:00:00")
+            },
+        )
+        .await
+        .unwrap();
+        als_lagerelevant(
+            &pool,
+            e,
+            mit_standort.id,
+            b,
+            "Vor Ort",
+            Some((52.0, 11.0)),
+            Some("Hauptstr. 5"),
+        )
+        .await
+        .unwrap();
+        let nur_text = anlegen(
+            &pool,
+            e,
+            b,
+            MeldungDaten {
+                lage_ort: Some("Brücke Nord"),
+                ..lagemeldung("Brücke", "2026-06-12 09:01:00", "2026-06-12 09:01:00")
+            },
+        )
+        .await
+        .unwrap();
+        als_lagerelevant(
+            &pool,
+            e,
+            nur_text.id,
+            b,
+            "Brücke",
+            Some((52.0, 11.0)),
+            Some("Bahnhof"),
+        )
+        .await
+        .unwrap();
+        let liste = liste_lage_meldungen(&pool, e).await.unwrap();
+        let von = |id| liste.iter().find(|l| l.id == id).unwrap();
+        let s = von(mit_standort.id);
+        assert_eq!(
+            (s.lat, s.lon, s.ort.as_deref()),
+            (Some(51.4), Some(10.4), None)
+        );
+        let t = von(nur_text.id);
+        assert_eq!(
+            (t.lat, t.lon, t.ort.as_deref()),
+            (None, None, Some("Brücke Nord"))
+        );
     }
 
     /// Spec `meldungseingang`, „Rückmeldung mit Lageinhalt“: eigener Lage-Text und Ort, der
@@ -2447,6 +2525,7 @@ mod tests {
             b,
             "Brand unter Kontrolle",
             Some((51.4, 10.4)),
+            Some("Marktplatz 1"),
         )
         .await
         .unwrap();
@@ -2457,12 +2536,14 @@ mod tests {
             b,
             "Brand unter Kontrolle",
             Some((52.0, 11.0)),
+            Some("Bahnhof"),
         )
         .await
         .unwrap();
         let l = &liste_lage_meldungen(&pool, e).await.unwrap()[0];
         assert_eq!(l.text, "Brand unter Kontrolle");
         assert_eq!((l.lat, l.lon), (Some(51.4), Some(10.4)), "Verortung bleibt");
+        assert_eq!(l.ort.as_deref(), Some("Marktplatz 1"), "Ortstext bleibt");
         assert_eq!(l.meldungsart, crate::meldung::Meldungsart::Rueckmeldung);
         let nach = laden(&pool, m.id, "2026-06-12 10:00:00").await.unwrap();
         assert_eq!(nach.inhalt, "Wir sind vor Ort", "Wortlaut unverändert");
@@ -2480,11 +2561,11 @@ mod tests {
         )
         .await
         .unwrap();
-        als_lagerelevant(&pool, e, m.id, b, "erste", None)
+        als_lagerelevant(&pool, e, m.id, b, "erste", None, None)
             .await
             .unwrap();
         let erst = liste_lage_meldungen(&pool, e).await.unwrap();
-        let zweite = als_lagerelevant(&pool, e, m.id, b, "zweite", None)
+        let zweite = als_lagerelevant(&pool, e, m.id, b, "zweite", None, None)
             .await
             .unwrap();
         assert_eq!(zweite.lage_id, m.id, "Kennung ist die Meldung");
@@ -2510,7 +2591,7 @@ mod tests {
         .await
         .unwrap();
         assert!(matches!(
-            als_lagerelevant(&pool, e + 99, m.id, b, "X", None).await,
+            als_lagerelevant(&pool, e + 99, m.id, b, "X", None, None).await,
             Err(AppError::NotFound)
         ));
         assert!(liste_lage_meldungen(&pool, e).await.unwrap().is_empty());
@@ -2545,7 +2626,7 @@ mod tests {
             (spaet.id, "Pegel steigt", "2026-06-12 14:50:00"),
             (frueh.id, "Brücke gesperrt", "2026-06-12 15:05:00"),
         ] {
-            als_lagerelevant(&pool, e, mid, b, text, None)
+            als_lagerelevant(&pool, e, mid, b, text, None, None)
                 .await
                 .unwrap();
             sqlx::query("UPDATE meldung SET lage_uebergeben_at = ? WHERE id = ?")
@@ -2622,7 +2703,7 @@ mod tests {
         )
         .await
         .unwrap();
-        als_lagerelevant(pool, e, m.id, b, text, None)
+        als_lagerelevant(pool, e, m.id, b, text, None, None)
             .await
             .unwrap();
         m.id
@@ -2744,7 +2825,7 @@ mod tests {
             .await
             .unwrap();
         // Während des Klicks übernommen: kleinere Kennung, aber nicht angezeigt.
-        als_lagerelevant(&pool, e, alt.id, b, "alt", None)
+        als_lagerelevant(&pool, e, alt.id, b, "alt", None, None)
             .await
             .unwrap();
 
@@ -2781,21 +2862,21 @@ mod tests {
         )
         .await
         .unwrap();
-        als_lagerelevant(&pool, e, m.id, b, "erste", None)
+        als_lagerelevant(&pool, e, m.id, b, "erste", None, None)
             .await
             .unwrap();
         mark_lage_gesehen(&pool, e, m.id, b, "2026-06-12 10:00:00")
             .await
             .unwrap();
 
-        als_lagerelevant(&pool, e, m.id, b, "erste", None)
+        als_lagerelevant(&pool, e, m.id, b, "erste", None, None)
             .await
             .unwrap();
         let gleich = &liste_lage_meldungen(&pool, e).await.unwrap()[0];
         assert!(!gleich.is_neu, "gleicher Text ändert den Stand nicht");
         assert_eq!(gleich.gesehen_at.as_deref(), Some("2026-06-12 10:00:00"));
 
-        als_lagerelevant(&pool, e, m.id, b, "zweite", None)
+        als_lagerelevant(&pool, e, m.id, b, "zweite", None, None)
             .await
             .unwrap();
         let neu = &liste_lage_meldungen(&pool, e).await.unwrap()[0];
@@ -2821,7 +2902,7 @@ mod tests {
         mark_lage_gesehen(&pool, e, m.id, b, "2026-06-12 10:00:00")
             .await
             .unwrap();
-        als_lagerelevant(&pool, e, m.id, b, "Lage ruhig", Some((51.4, 10.4)))
+        als_lagerelevant(&pool, e, m.id, b, "Lage ruhig", Some((51.4, 10.4)), None)
             .await
             .unwrap();
         let l = &liste_lage_meldungen(&pool, e).await.unwrap()[0];

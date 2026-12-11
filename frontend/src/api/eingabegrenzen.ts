@@ -100,6 +100,8 @@ export const INFOTELEFON_NOTIZ_MAX = 2_000;
 export const INFOTELEFON_KURZ_MAX = 200;
 /** Ort und Kontakt des Geschädigten eines Schadens. */
 export const SCHADEN_ORT_MAX = 500;
+/** Ortstext der Verortung einer Lagemeldung (LLH-2307). */
+export const MELDUNG_LAGE_ORT_MAX = 500;
 /** Einsatzort als Text (Adresse oder Freitext, LFH-1175). */
 export const EINSATZORT_MAX = 500;
 /** Beschreibung eines Schadens. */

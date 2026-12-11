@@ -68,6 +68,14 @@ vi.mock('../api/einsatzBereitstellungsraum', () => ({
 const listeEinheitenPerioden = vi.fn();
 vi.mock('../api/kraefteZeitachse', () => ({
   listeEinheitenPerioden: (...a: unknown[]) => listeEinheitenPerioden(...a),
+  listePersonalPerioden: () => Promise.resolve([]),
+  ladeZeitachseGrenzwerte: () =>
+    Promise.resolve({
+      max_dienst_minuten: 720,
+      min_ruhe_minuten: 480,
+      max_dienst_eigen: false,
+      min_ruhe_eigen: false,
+    }),
 }));
 
 const listeAbloesungen = vi.fn();
@@ -1539,18 +1547,30 @@ describe('AbloesungPage — Ohne Schicht und beendet (LLH-1128)', () => {
     expect(document.querySelector('.ant-spin')).toBeNull();
   });
 
+  it('„Dienstzeit“ steht unter der Liste der laufenden Schichten, nicht unter „Vergangen“ (LLH-2362)', async () => {
+    renderPage();
+    const liste = await screen.findByRole('region', { name: 'Laufende Schichten' });
+    const paneel = await screen.findByRole('region', { name: 'Dienstzeit' });
+    expect(liste.compareDocumentPosition(paneel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(segment(/^Vergangen/));
+    expect(screen.queryByRole('region', { name: 'Dienstzeit' })).toBeNull();
+  });
+
   it('auf dem Handschirm stehen die Zahlen im Kopf, nicht in den Segmenten', async () => {
     setzeViewportBreite(390);
     renderPage();
     await screen.findByText('1 laufend · 0 fällig · 1 ohne Schicht');
     // Schichten und Plan in einer eigenen Leiste darüber (LLH-1554), die Werkzeugzeile mit dem
-    // Banner trägt weiter drei Segmente.
+    // Banner trägt weiter drei Segmente; „Einheiten | Personen“ gehört zum Paneel „Dienstzeit“
+    // unter der Liste (LLH-2362).
     expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual([
       'Schichten',
       'Plan',
       'Laufend',
       'Ohne Schicht',
       'Vergangen',
+      'Einheiten',
+      'Personen',
     ]);
   });
 

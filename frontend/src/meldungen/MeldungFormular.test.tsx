@@ -10,6 +10,7 @@ import MeldungFormular, { vonZuBezug } from './MeldungFormular';
 import type { Einheit, Einsatzabschnitt } from '../api/types';
 import { TEST_VORSCHLAEGE } from '../test/fuehrungsfunktionen';
 import { tippeZeit, zeitFeld } from '../test/zeitEingabe';
+import { renderMitProviders } from '../test/utils';
 import type { Vorschlagsquelle } from '../components/StammdatenFeld';
 
 /** `onAnlegen` gibt eine Zusage zurück, auf die die Erfassungshülle wartet — wie `mutateAsync`. */
@@ -267,16 +268,16 @@ describe('MeldungFormular', () => {
 /** LLH-1214 (design.md D8): Empfängerfunktion aus dem Katalog, füllt den freien Empfänger vor. */
 describe('MeldungFormular — Art vorgegeben (LLH-1031)', () => {
   function renderLage(onAnlegen = anlegenMock(), onFertig = vi.fn()) {
-    render(
-      <AntApp>
-        <MeldungFormular
-          senden={false}
-          onAnlegen={onAnlegen}
-          artVorgabe="lagemeldung"
-          serie={false}
-          onFertig={onFertig}
-        />
-      </AntApp>,
+    // Mit Einsatz: das Ortsfeld sucht im Einsatz und liest den Einsatzort (Query-Client).
+    renderMitProviders(
+      <MeldungFormular
+        einsatzId={1}
+        senden={false}
+        onAnlegen={onAnlegen}
+        artVorgabe="lagemeldung"
+        serie={false}
+        onFertig={onFertig}
+      />,
     );
     return { onAnlegen, onFertig };
   }
@@ -298,25 +299,40 @@ describe('MeldungFormular — Art vorgegeben (LLH-1031)', () => {
     await waitFor(() => expect(onFertig).toHaveBeenCalledTimes(1));
   });
 
-  it('verortet eine Lagemeldung beim Erfassen', async () => {
+  it('verortet eine Lagemeldung beim Erfassen über das Ortsfeld (LLH-2307)', async () => {
     const { onAnlegen } = renderLage();
     await userEvent.click(screen.getByRole('button', { name: /Weitere Angaben/ }));
-    await userEvent.type(screen.getByPlaceholderText('Koordinate eingeben'), '50.1, 8.6');
+    // Eine getippte Koordinate erkennt das Ortsfeld ohne Server; Text und Punkt gehen mit.
+    await userEvent.type(screen.getByLabelText('Ort (optional)'), '51.16040, 10.45140');
     await fuellePflichtfelder('Pegel Süd', 'Pegel steigt');
     await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
     await waitFor(() =>
-      expect(onAnlegen).toHaveBeenCalledWith(expect.objectContaining({ lat: 50.1, lon: 8.6 })),
+      expect(onAnlegen).toHaveBeenCalledWith(
+        expect.objectContaining({ lat: 51.1604, lon: 10.4514, lage_ort: '51.16040, 10.45140' }),
+      ),
     );
   });
 
-  it('eine andere Art zeigt keine Verortung', async () => {
-    renderFormular();
+  it('schickt einen Ort ohne Treffer als Text, ohne Koordinate', async () => {
+    const { onAnlegen } = renderLage();
     await userEvent.click(screen.getByRole('button', { name: /Weitere Angaben/ }));
-    expect(screen.queryByPlaceholderText('Koordinate eingeben')).toBeNull();
+    await userEvent.type(screen.getByLabelText('Ort (optional)'), 'Brücke Nord');
+    await fuellePflichtfelder('Pegel Süd', 'Pegel steigt');
+    await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
+    await waitFor(() =>
+      expect(onAnlegen).toHaveBeenCalledWith(expect.objectContaining({ lage_ort: 'Brücke Nord' })),
+    );
+    expect(onAnlegen.mock.calls[0][0]).not.toHaveProperty('lat');
+  });
+
+  it('eine andere Art zeigt kein Ortsfeld', async () => {
+    renderMitProviders(<MeldungFormular einsatzId={1} senden={false} onAnlegen={anlegenMock()} />);
+    await userEvent.click(screen.getByRole('button', { name: /Weitere Angaben/ }));
+    expect(screen.queryByLabelText('Ort (optional)')).toBeNull();
     await userEvent.click(
       screen.getByRole('button', { name: /Lagemeldung an übergeordnete Stelle/ }),
     );
-    expect(screen.getByPlaceholderText('Koordinate eingeben')).toBeInTheDocument();
+    expect(screen.getByLabelText('Ort (optional)')).toBeInTheDocument();
   });
 });
 

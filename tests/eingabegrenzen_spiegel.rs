@@ -9,9 +9,9 @@ use lifeline_hub::einsatz::fuehrungsstelle;
 use lifeline_hub::{
     abloesung, auftrag, auth, bereitstellungsraum, betreuung, chat, einheit, einheit_vorlage,
     einsatz, einsatz_vorlage, etb, externe_stelle, fahrzeug, fuehrung, gefahr, infotelefon,
-    kraefte_disposition, lage_zone, lagebesprechung, lagebild_extern, material, nachforderung,
-    person, personal, planung, programmpunkt, schaden, schichtmodell, sprechgruppe, verpflegung,
-    vorlagendokument, zeitachse,
+    kraefte_disposition, lage_zone, lagebesprechung, lagebild_extern, material, meldung,
+    nachforderung, person, personal, planung, programmpunkt, schaden, schichtmodell, sprechgruppe,
+    verpflegung, vorlagendokument, zeitachse,
 };
 
 fn backend() -> BTreeMap<&'static str, usize> {
@@ -133,6 +133,7 @@ fn backend() -> BTreeMap<&'static str, usize> {
         ("INFOTELEFON_NOTIZ_MAX", infotelefon::NOTIZ_MAX),
         ("INFOTELEFON_KURZ_MAX", infotelefon::KURZ_MAX),
         ("SCHADEN_ORT_MAX", schaden::ORT_MAX),
+        ("MELDUNG_LAGE_ORT_MAX", meldung::LAGE_ORT_MAX),
         ("EINSATZORT_MAX", einsatz::EINSATZORT_MAX),
         ("SCHADEN_BESCHREIBUNG_MAX", schaden::BESCHREIBUNG_MAX),
         ("GEFAHR_BESCHREIBUNG_MAX", gefahr::BESCHREIBUNG_MAX),

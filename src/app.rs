@@ -170,6 +170,9 @@ const GEOMETRIE_BODY_MAX: usize = 256 * 1024 + 64 * 1024;
 /// `JSON_BODY_MAX`, weil jede Sitzung den Bericht je Anfrage schicken kann.
 pub const CLIENT_FEHLER_BODY_MAX: usize = 8 * 1024;
 
+/// Höchstgröße des Threema-Callbacks (LLH-2159): `box` hat höchstens 15 624 Hex-Zeichen.
+pub const THREEMA_CALLBACK_BODY_MAX: usize = 32 * 1024;
+
 /// Verstoßberichte der App-CSP (LLH-2234, `routes::csp_reports`): ein Bericht ist selten über
 /// 2 KiB, eine `reports+json`-Liste bündelt wenige. Eng, weil die Route ohne Anmeldung offen ist.
 pub const CSP_REPORTS_BODY_MAX: usize = 16 * 1024;
@@ -239,6 +242,12 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/client-errors",
             post(routes::client_fehler::melde).layer(DefaultBodyLimit::max(CLIENT_FEHLER_BODY_MAX)),
+        )
+        .route(
+            // Callback des Threema Gateways (LLH-2159): ohne Sitzung, geglaubt erst nach der MAC.
+            "/api/integrations/{adapter_id}/threema-callback",
+            post(routes::threema_callback::receive)
+                .layer(DefaultBodyLimit::max(THREEMA_CALLBACK_BODY_MAX)),
         )
         .route(
             "/api/auth/login",

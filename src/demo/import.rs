@@ -1461,6 +1461,7 @@ impl Ablauf<'_> {
                         einheit_id,
                         abschnitt_id: None,
                         geo: None,
+                        lage_ort: None,
                     },
                 )
                 .await?;

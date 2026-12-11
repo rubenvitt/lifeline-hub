@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 10.12.2026 (Helfer-Alarm an Gruppen freigeschalteter Geräte, LLH-2566, ADR-0176; Dokumenten-Eingang in `src/dokument/eingang`, LLH-2292; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 10.12.2026 (Threema-Bestätigungen über den Callback, LLH-2159; Helfer-Alarm an Gruppen freigeschalteter Geräte, LLH-2566, ADR-0176; Dokumenten-Eingang in `src/dokument/eingang`, LLH-2292; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt Abläufe über mehrere Bausteine; die Übersicht nennt jeden Abschnitt. Die
 Bausteine heißen wie in der [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den
@@ -1057,6 +1057,31 @@ sequenceDiagram
 
 - Bricht die Verbindung nach dem Absenden von `send_e2e` ab, ist der Versand `ungewiss` und wird
   nicht selbst wiederholt; ein abgebrochener Upload ist vorübergehend.
+
+Bestätigt das Telefon Empfang oder Lesen (LLH-2159,
+[ADR-0177](entscheidungen/ADR-0177-threema-bestaetigungen-kommen-nur-ueber-den-signierten-callback-und-aendern-nur-versaende-an-den-absender.md)),
+schickt das Gateway sie an die Callback-URL, die der Betreiber bei Threema eingetragen hat:
+
+```mermaid
+sequenceDiagram
+  participant GW as Threema Gateway
+  participant Hub as lifeline-hub (routes::threema_callback)
+  participant DB as SQLite (adapter, org_threema_schluessel, ausgang, ausgang_teil)
+  GW->>Hub: POST /api/integrations/{adapter_id}/threema-callback (from, to, messageId, date, nonce, box, mac)
+  Hub->>DB: Anbindung, Secret und privaten Schlüssel lesen
+  alt MAC oder to falsch
+    Hub-->>GW: 401
+  else Schlüssel des Absenders nicht gemerkt
+    Hub-->>GW: 404 (Gateway wiederholt nach 5 min)
+  else
+    Hub->>Hub: entschlüsseln, Typ 0x80 lesen (empfangen, gelesen)
+    Hub->>DB: BEGIN, Versände an den Absender mit der Nachrichten-ID: zugestellt bzw. gelesen_at, COMMIT
+    Hub-->>GW: 200 (keine ID passt: 404, Gateway wiederholt)
+  end
+```
+
+- Andere Nachrichten (Antworten, Daumen) werden mit 200 angenommen und verworfen. Kein Netz,
+  kein ETB-Eintrag; nach dem Commit `LiveEvent::Ausgang`.
 
 - Gemerkte Teile gehen nicht noch einmal hinaus; dieselbe Transaktions-ID deckt die Lücke
   zwischen Senden und Merken. Darum ist ein Abbruch vorübergehend und wird im Fenster wiederholt,

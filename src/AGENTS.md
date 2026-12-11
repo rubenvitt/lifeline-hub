@@ -606,13 +606,21 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   gilt nur für Fax und wird **beim Anlegen** geprüft (der ganze Antrag 422 `zu_gross`). Eine Mail
   trägt dasselbe PDF als ersten Anhang; ist es zu groß oder nicht erzeugbar, geht sie ohne PDF
   und trägt `ohne_pdf`.
-- **Zugestellt erst nach Rückfrage (nur Fax):** sipgate bestätigt beim Absenden nur die Annahme.
+- **Zugestellt erst nach Rückfrage (Fax) bzw. Bestätigung (Threema):** sipgate bestätigt beim Absenden nur die Annahme.
   `uebergeben` trägt die Session (`anbieter_ref`); derselbe Lauf fragt nach 30 s, dann jede
   Minute (`repo::load_abzufragende`, `lauf::abfragen_one`): `SENT` → `zugestellt`, `FAILED` →
   `fehlgeschlagen` mit `nicht_zugestellt`, ohne Endstand nach 2 h `ungewiss`. Ein Fax bekommt
   seinen ETB-Eintrag erst beim Endstand; eine Mail weiter bei `uebergeben`. Beim Fax ist ein
   Abbruch nach dem Verbindungsaufbau `ungewiss` (kein zweites Fax); 401/403/402 sind Fehler der
-  Anbindung, 429/5xx und Verbindungsfehler davor werden wiederholt.
+  Anbindung, 429/5xx und Verbindungsfehler davor werden wiederholt. **Threema** (LLH-2159,
+  [ADR-0177](../docs/architektur/entscheidungen/ADR-0177-threema-bestaetigungen-kommen-nur-ueber-den-signierten-callback-und-aendern-nur-versaende-an-den-absender.md))
+  fragt nicht ab: Das Gateway schickt Bestätigungen an
+  `POST /api/integrations/{adapter_id}/threema-callback` (`routes::threema_callback`), wenn der
+  Betreiber die URL bei Threema eingetragen hat; ohne sie bleibt ein Versand `uebergeben`.
+  „Empfangen“ setzt `zugestellt`, „gelesen“ dazu `gelesen_at` (Wire `read_at`), nur an Versänden
+  an genau den Absender (`repo::save_bestaetigung_tx`); kein ETB-Eintrag. Keine passende
+  Nachrichten-ID oder kein gemerkter Schlüssel des Absenders ist 404, damit das Gateway nach 5 min
+  wiederholt (der Lauf schreibt `ausgang_teil` erst nach dem letzten Teil).
 - **Nur ein Mensch löst aus:** Absenden am freigegebenen Dokument (`POST …/deliveries`) oder
   „Erneut senden“. Kein Ereignis, Webhook oder Adapterlauf legt einen Versand an; Webhooks
   (ADR-0038/ADR-0046) tragen keine Nachrichten an Menschen.
@@ -657,7 +665,9 @@ Design-Docs `docs/superpowers/specs/2026-11-24-w1ymakq6-ausgang-email-design.md`
   `AppError::UnprocessableGrund` (`{error, grund}`). Kein Text des Mailservers oder von sipgate
   und kein Geheimnis in Spalte, ETB, Log, Antwort oder Fehlertext; `fehler_status` (Wire
   `smtp_status`) trägt beim Fax den HTTP-Status.
-- **Geheimnis nur über `adapter::lauf::zugang_fuer_versand`, und das nur im Lauf;** das Anlegen
+- **Geheimnis nur über `adapter::lauf::zugang_fuer_versand`, und das nur im Lauf;** einzige
+  Ausnahme ist der Threema-Callback, der Secret und privaten Schlüssel seiner Anbindung über
+  `adapter::lauf::zugang_fuer_callback` liest (ADR-0177). Das Anlegen
   prüft die Anbindung mit `adapter::lauf::pruefe_versand_moeglich` (Zeile und Zustand, ohne
   Entschlüsseln; ein unlesbares Geheimnis zeigt sich erst im Lauf). Keine zweite Tabelle für Zustand
   oder Geheimnisse der Anbindung, `ausgang` hält Nachrichten. Der SMTP-Client ist
@@ -948,6 +958,11 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
   `helfer_alarm` und `helfer_alarm_ende` (`{"alarm_id": n}`, `LiveHub::melde_helfer_alarm`), schreibt
   `live_verbunden_at` fort und endet mit der Freischaltung. Ein Rückstand beendet ihn; die App
   lädt dann über `GET …/me/alarms` neu.
+- **Die Leitung erfährt jeden Wechsel eines Alarms live** (LLH-2567): `LiveHub::publiziere_helfer_alarm`
+  schickt `helfer` mit `helfer_alarm_id` (nur an `incident:helpers`, wie die Übersicht) nach
+  Auslösen, Übergabe (Relais oder Gerätestrom), gesehen, zugestellt, Antwort und Ende. Ein neuer
+  Schreibweg an `helfer_alarm` oder `helfer_alarm_empfaenger` ruft es nach dem Commit auch, und nur
+  bei Wirkung (Rückgabe der Funktion in `alarm.rs`).
 - **Probealarm (`POST …/me/test-alarm`):** SSE `helfer_alarm` mit `alarm_id` 0, Push mit `art`
   `"probe"`, `e` 0, `t` 0. Alarm 0 gibt es nie; er steht in keiner Tabelle und kommt nie über
   `me/alarms`. Höchstens einer je Minute und Gerät.
@@ -1671,7 +1686,7 @@ Begriffe, Datenfluss, Migrations-SQL und Folgestellen:
 `docs/design/2026-10-21-meldungsmodell/README.md`. Spec `meldungseingang`.
 - **Eine Quelle `meldung` (LLH-1031, Migration 0233):** „Lagemeldung“ ist eine Meldungsart,
   „lagerelevant“ ein Merkmal. Die Lage-Angaben sind Spalten der Meldung (`lage_text` NULL =
-  Wortlaut gilt, `lat`/`lon`, `lage_uebergeben_*`, `lage_gesehen_*`); eine Tabelle
+  Wortlaut gilt, `lat`/`lon` mit Ortstext `lage_ort` (LLH-2307), `lage_uebergeben_*`, `lage_gesehen_*`); eine Tabelle
   `lage_meldung` oder eine zweite Kennung gibt es nicht. Liste, Modulzähler, Marker
   (`geocoding/marker.rs`) und Kenntnisnahme lesen `meldung WHERE lagerelevant = 1` über die
   Fragmente `lage_sicht_sql!`/`is_neu_sql!` in `meldung/repo.rs`. Die Drahtform von
@@ -1708,7 +1723,7 @@ Begriffe, Datenfluss, Migrations-SQL und Folgestellen:
 - **Kenntnisnahme über die Meldung:** `POST …/meldungen/{mid}/lage-gesehen` und
   `POST …/situation/seen` mit `meldung_ids` (höchstens `LAGE_GESEHEN_MAX`); beide stehen in
   `PFAD_KEY` auf `lagemeldungen`, nicht auf `meldungen`.
-- **Schwärzung:** die Lage-Spalten sind Teil der Regel `meldung` (`lage_text` NullSetzen,
+- **Schwärzung:** die Lage-Spalten sind Teil der Regel `meldung` (`lage_text` und `lage_ort` NullSetzen,
   `lat`/`lon` behalten, Zeiten und Benutzer-FKs behalten).
 - **Korrektur (LLH-1066):** `PATCH …/reports/{mid}` (`routes/meldung_korrektur.rs`, Schreiben
   in `meldung/korrektur.rs`, eine Transaktion) ändert Art, Priorität, Richtung, Von-Bezug (als

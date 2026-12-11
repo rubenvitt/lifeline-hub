@@ -5,6 +5,7 @@ import {
   abschliessendeEntlassungId,
   ankerText,
   buildEinstufungen,
+  dienststrecke,
   einstufungText,
   EINSTUFUNG_WORT,
   HERKUNFT_WORT,
@@ -253,6 +254,48 @@ describe('stufeEin (Spec „Einstufung gegen die Grenzwerte des Einsatzes", LLH-
     expect(stufeEin([offen('16:00'), zu('08:00', '14:00')], VORGABE, um('17:00'))?.wort).toBe(
       'ruhe_zu_kurz',
     );
+  });
+});
+
+describe('dienststrecke (LLH-2362): die Strecke, die stufeEin gegen den Höchstdienst misst', () => {
+  const VORGABE: SchichtplanGrenzwerte = {
+    max_dienst_minuten: 720,
+    min_ruhe_minuten: 480,
+    max_dienst_eigen: false,
+    min_ruhe_eigen: false,
+  };
+  const offen = (beginn: string): Einsatzperiode => ({
+    beginn_at: w(beginn),
+    anker: 'alarmierung',
+  });
+  const zu = (beginn: string, ende: string): Einsatzperiode => ({
+    beginn_at: w(beginn),
+    anker: 'alarmierung',
+    ende_at: w(ende),
+    ende_art: 'entlassung',
+  });
+
+  it('auch unter der Grenze: Strecke ohne Wort', () => {
+    expect(dienststrecke([offen('06:10')], VORGABE, um('09:10'))).toEqual({
+      wort: null,
+      streckeBeginnAt: w('06:10'),
+      streckeMinuten: 180,
+      ruheMinuten: null,
+    });
+  });
+
+  it('laufende Periode unter, Strecke über der Grenze: Strecke zählt, „zu lang“ wie stufeEin', () => {
+    const perioden = [zu('06:00', '14:00'), offen('15:00')];
+    const jetzt = um('19:30');
+    expect(kraftDauern(perioden, jetzt).laufend?.minuten).toBe(270);
+    const s = dienststrecke(perioden, VORGABE, jetzt);
+    expect(s).toMatchObject({ wort: 'zu_lang', streckeMinuten: 810 });
+    expect(stufeEin(perioden, VORGABE, jetzt)).toEqual({ ...s, wort: 'zu_lang' });
+  });
+
+  it('ohne offene Periode oder ohne Grenzwerte null', () => {
+    expect(dienststrecke([zu('06:00', '14:00')], VORGABE, um('15:00'))).toBeNull();
+    expect(dienststrecke([offen('06:00')], undefined, um('15:00'))).toBeNull();
   });
 });
 

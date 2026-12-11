@@ -1,11 +1,12 @@
 import { App, Button, Form, Input, Space, theme } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ETB_INHALT_MAX } from '../api/eingabegrenzen';
+import { ETB_INHALT_MAX, MELDUNG_LAGE_ORT_MAX } from '../api/eingabegrenzen';
 import { korrigiereMeldung } from '../api/meldungen';
 import { einsatzKeys } from '../api/queryKeys';
 import type { LageMeldung, MeldungKorrekturPatch } from '../api/types';
-import KoordinatenFeld from '../anzeige/KoordinatenFeld';
-import { alsLatLon, type KoordinatenWert } from '../anzeige/koordinatenWert';
+import { EinsatzOrtsfeld } from '../anzeige/EinsatzOrtsfeld';
+import type { OrtsfeldWert } from '../anzeige/Ortsfeld';
+import { ortFelder, ortRegeln, ortsfeldAusGespeichert } from '../anzeige/ortsfeldFormular';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { zeichenGrenze, zeichenRegel } from '../components/zeichenGrenze';
 import { istLeer, lageAenderung } from './meldungKorrekturKern';
@@ -14,14 +15,14 @@ import { Feld } from '../components/instrument';
 interface Props {
   einsatzId: number;
   /** Die Lagemeldung, wie die Lage sie zeigt: `text` ist der eigene Lage-Text oder der Wortlaut. */
-  lage: Pick<LageMeldung, 'meldung_id' | 'meldung_lfd_nr' | 'text' | 'lat' | 'lon'>;
+  lage: Pick<LageMeldung, 'meldung_id' | 'meldung_lfd_nr' | 'text' | 'lat' | 'lon' | 'ort'>;
   /** Gespeichert, ohne Änderung bestätigt oder abgebrochen. */
   onFertig: () => void;
 }
 
 interface FormWerte {
   text: string;
-  koord?: KoordinatenWert;
+  ort?: OrtsfeldWert;
 }
 
 /**
@@ -52,7 +53,7 @@ export default function LageAngabenBearbeiten({ einsatzId, lage, onFertig }: Pro
   });
 
   const absenden = (w: FormWerte) => {
-    const aenderung = lageAenderung(lage, { text: w.text ?? '', ort: alsLatLon(w.koord) });
+    const aenderung = lageAenderung(lage, { text: w.text ?? '', ort: ortFelder(w.ort) });
     if (istLeer(aenderung)) {
       onFertig();
       return;
@@ -69,7 +70,7 @@ export default function LageAngabenBearbeiten({ einsatzId, lage, onFertig }: Pro
       layout="vertical"
       initialValues={{
         text: lage.text,
-        koord: lage.lat != null && lage.lon != null ? { lat: lage.lat, lon: lage.lon } : null,
+        ort: ortsfeldAusGespeichert(lage.ort, lage.lat, lage.lon),
       }}
       onFinish={absenden}
       onKeyDown={(e) => {
@@ -90,12 +91,14 @@ export default function LageAngabenBearbeiten({ einsatzId, lage, onFertig }: Pro
           count={zeichenGrenze(ETB_INHALT_MAX)}
         />
       </Feld>
-      <KoordinatenFeld
-        name="koord"
-        label="Verortung"
-        einsatzId={einsatzId}
-        exclude={`lagemeldung:${lage.meldung_id}`}
-      />
+      <Feld name="ort" label="Ort" rules={ortRegeln(MELDUNG_LAGE_ORT_MAX, 'Ort')}>
+        <EinsatzOrtsfeld
+          einsatzId={einsatzId}
+          etikett="Ort der Lagemeldung"
+          exclude={`lagemeldung:${lage.meldung_id}`}
+          count={zeichenGrenze(MELDUNG_LAGE_ORT_MAX)}
+        />
+      </Feld>
       {speichern.error != null && (
         <div style={{ marginBottom: token.margin }}>
           <SpeicherFehler fehler={speichern.error} />

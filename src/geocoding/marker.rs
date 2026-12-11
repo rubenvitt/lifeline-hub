@@ -166,7 +166,7 @@ mod tests {
             .fetch_one(&pool)
             .await
             .unwrap();
-            crate::meldung::repo::als_lagerelevant(&pool, eid, mid, bid, "X", geo)
+            crate::meldung::repo::als_lagerelevant(&pool, eid, mid, bid, "X", geo, None)
                 .await
                 .unwrap();
             mids.push(mid);

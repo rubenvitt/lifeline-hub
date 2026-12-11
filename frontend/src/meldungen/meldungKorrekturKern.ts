@@ -6,6 +6,7 @@ import type {
   Meldungsart,
   Richtung,
 } from '../api/types';
+import type { OrtFelder } from '../anzeige/ortsfeldFormular';
 
 /**
  * Kern der Korrektur einer Meldung (LLH-1066): Startwerte, die gesendete Änderung und die
@@ -96,25 +97,27 @@ export function wirdHeraufgestuft(
 /** Werte der Lage-Angaben einer Meldung in der Lage (Lage-Text, Verortung). */
 export interface LageWerte {
   text: string;
-  ort: { lat: number; lon: number } | null;
+  /** Wert des Ortsfelds, wie er hinausgeht (`ortFelder`, LLH-2307). */
+  ort: OrtFelder;
 }
 
 /**
  * Nur die geänderten Lage-Angaben. Ein leerer Text lässt den Wortlaut gelten (`''` am Server);
- * ein entfernter Ort geht als `null`-Paar.
+ * ein entfernter Ort geht als `null`-Paar, ein geleerter Ortstext als `null`.
  */
 export function lageAenderung(
-  vorher: { text: string; lat?: number | null; lon?: number | null },
+  vorher: { text: string; lat?: number | null; lon?: number | null; ort?: string | null },
   w: LageWerte,
 ): MeldungKorrekturPatch {
   const a: MeldungKorrekturPatch = {};
   const text = w.text.trim();
   if (text !== vorher.text) a.lage_text = text;
+  if (w.ort.text !== (vorher.ort ?? null)) a.lage_ort = w.ort.text;
   const alt =
     vorher.lat != null && vorher.lon != null ? { lat: vorher.lat, lon: vorher.lon } : null;
-  if (w.ort?.lat !== alt?.lat || w.ort?.lon !== alt?.lon) {
-    a.lat = w.ort?.lat ?? null;
-    a.lon = w.ort?.lon ?? null;
+  if (w.ort.lat !== (alt?.lat ?? null) || w.ort.lon !== (alt?.lon ?? null)) {
+    a.lat = w.ort.lat;
+    a.lon = w.ort.lon;
   }
   return a;
 }

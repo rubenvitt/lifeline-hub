@@ -15,14 +15,19 @@ import { adresseAnzeige, kanalKurz } from './kanalAnzeige';
 
 /**
  * Zustandstext eines Versands (Spec 7): „wartet“, „übergeben 14:32“, beim Fax „übergeben 14:32,
- * Zustellung wird geprüft“ und „zugestellt 14:34“ (LLH-2095), „fehlgeschlagen: …“. Eine Mail
+ * Zustellung wird geprüft“ und „zugestellt 14:34“ (LLH-2095; Threema dazu „· gelesen 14:36“,
+ * LLH-2159), „fehlgeschlagen: …“. Eine Mail
  * ohne PDF sagt es dazu; eine Teilzustellung (LLH-2146) „teilweise zugestellt (Text ja, n Anlagen nein): …“.
  */
 export function versandZustandText(v: Versand, uhrzeit: (utc?: string | null) => string): string {
   const fax = v.channel === 'fax';
   const ohnePdf = v.without_pdf ? ' · ohne PDF' : '';
   if (v.state === 'wartet') return 'wartet';
-  if (v.state === 'zugestellt') return `zugestellt ${uhrzeit(v.delivered_at)}`.trim();
+  if (v.state === 'zugestellt') {
+    const zugestellt = `zugestellt ${uhrzeit(v.delivered_at)}`.trim();
+    // Lesebestätigung über den Threema-Callback (LLH-2159).
+    return v.read_at ? `${zugestellt} · gelesen ${uhrzeit(v.read_at)}`.trim() : zugestellt;
+  }
   if (v.state === 'uebergeben') {
     const zeit = `übergeben ${uhrzeit(v.handed_over_at)}`.trim();
     return fax ? `${zeit}, Zustellung wird geprüft` : `${zeit}${ohnePdf}`;

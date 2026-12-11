@@ -382,7 +382,14 @@ pub struct LageMeldungAnzeige {
     /// Abgeleitet: laufende Nummer dieser Berichtigung im ETB.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub etb_berichtigung_lfd_nr: Option<i64>,
+    /// Ortstext der Verortung (LLH-2307): Adresse oder Freitext aus dem Ortsfeld, neben oder ohne
+    /// `lat`/`lon`. Fehlt ohne Text und in alten Ständen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ort: Option<String>,
 }
+
+/// Höchstlänge des Ortstexts einer Lagemeldung (LLH-2307), wie der Ort eines Schadens.
+pub const LAGE_ORT_MAX: usize = 500;
 
 // ── Nach dem Commit: Live-Bündel, Benachrichtigung, Auto-Frist (aus `routes/meldung.rs`
 // gehoben, LLH-1075 design.md D12) ─────────────────────────────────────────────────────

@@ -192,7 +192,7 @@ export function bestaetigeMeldung(einsatzId: number, meldungId: number): Promise
 export function markiereLagerelevant(
   einsatzId: number,
   meldungId: number,
-  daten: { text?: string; lat?: number; lon?: number } = {},
+  daten: { text?: string; lat?: number; lon?: number; ort?: string } = {},
 ): Promise<Meldung> {
   return apiSend<Meldung>(
     `/api/incidents/${einsatzId}/reports/${meldungId}/situation-relevant`,

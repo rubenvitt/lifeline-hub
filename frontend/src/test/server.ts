@@ -236,6 +236,8 @@ export const server = setupServer(
    * und Einsatzkopf (Hinweis auf wartende Helfer) fragen sie für die Einsatzleitung beim Mount ab.
    */
   http.get('/api/incidents/:einsatzId/helpers', () => HttpResponse.json({ helpers: [] })),
+  // Helfer-Alarm (LLH-2567): ohne Alarm.
+  http.get('/api/incidents/:einsatzId/helper-alarms', () => HttpResponse.json([])),
   /**
    * Org-Einstellungen: 403 als Default — der echte Zustand für Rollen ohne Leserecht. Der
    * `OrgAnzeigeProvider` (LFH-692) fragt sie außerhalb eines Einsatzes ab („Einsatz anlegen“,

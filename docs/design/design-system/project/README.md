@@ -46,6 +46,7 @@ die Karten deckungsgleich.
 | Zeitpunkt oder Dauer                                                                            | `anzeige/zeitDarstellung.ts`, Dauer `anzeige/dauer.ts` („Zeitdarstellung“, „Uhr, Dauer und Datenstand“)                                          | `Zeitdarstellung`                  |
 | Verlauf über die Zeit, Aufkommen je Stunde, Spannen bis jetzt                                   | Diagramm-Baukasten (`instrument/diagramm/`, „Diagramm-Baukasten“)                                                                                | `Diagramm`                         |
 | Wo ein Vorgang hängt (Phasen je Vorgang bis jetzt)                                              | `Wasserfall` aus dem Diagramm-Baukasten („Diagramm-Baukasten“)                                                                                   | `Wasserfall`                       |
+| Woraus ein Bestand entsteht (Zugang, Abgänge, Bestand)                                         | `Bilanz` aus dem Diagramm-Baukasten („Diagramm-Baukasten“)                                                                                       | `Bilanz`                           |
 | Funk- und Telefonverbindungen                                                                   | `VerbindungenAngabe`, `FunkUndTelefon`                                                                                                           | `Verbindungen`                     |
 | Taktisches Zeichen                                                                              | `EinsatzZeichen`                                                                                                                                 | `TaktischeZeichen`                 |
 | Verletzungen am Körper                                                                          | `Koerperschema`                                                                                                                                  | `Koerperschema`                    |
@@ -127,6 +128,7 @@ die Karten deckungsgleich.
 - **Dashboard-Baukasten (Abschnitte, Gliederung, Strom)** (`components/DashboardListen/`, Gruppe Flächen)
 - **Tabelle: KatalogTabelle mit Suche, Spalten, Filtern und Zeilenmenü** (`components/Tabelle/`, Gruppe Daten)
 - **Diagramm-Baukasten (Säulen, Stufe, Spannenbalken, Ablesung)** (`components/Diagramm/`, Gruppe Daten)
+- **Bilanz-Wasserfall (woraus ein Bestand entsteht)** (`components/Bilanz/`, Gruppe Daten)
 - **Vorgangs-Wasserfall (wo ein Vorgang hängt)** (`components/Wasserfall/`, Gruppe Daten)
 - **Zeitdarstellung (taktisch und Datum mit Uhrzeit)** (`components/Zeitdarstellung/`, Gruppe Daten)
 - **Zeiteingabe (Wert mit Schnellwahl, leer, unlesbar)** (`components/Zeiteingabe/`, Gruppe Formular)
@@ -388,6 +390,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Wo ein Vorgang hängt (eine Zeile je Vorgang, Spanne je Phase), zeigt `Wasserfall`:
   Phasen aus Zeitstempeln über `phasenNachStand` (`wasserfallKern`), Farben je Phase aus
   `vorgangsPhaseFarbe` (ordinal Blau, kein Rot), „offen“ als Wort ohne Statusfarbe.
+  Woraus ein Bestand entsteht (Start − Abgänge = Ende), zeigt `Bilanz`: Brücke aus
+  Säulen mit Sockel (`bilanzKern`), Wort und Zahl je Säule, Teile der Endsäule als Zeile darunter,
+  Farben aus `bilanzFarbe`; `bilanzFehler` prüft, dass die Schritte aufgehen.
 - **Rollen der Übersichten**: der Überblick sagt, was zu tun ist (Startliste eines neuen Einsatzes, nächste
   Marken, offene Vorgänge samt Aufträgen und Meldungen, Abschnitte, Entscheidungen; ohne
   Kennzahlenband), das Lagebild, was los ist (Betroffene, Kräfte, Vermisste, Gefahren,

@@ -2,7 +2,7 @@
 titel: Anbindungen
 gruppen: [administration]
 reihenfolge: 795
-quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs]
+quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/routes/threema_callback.rs, src/adapter/threema/callback.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs]
 ---
 
 ## Überblick
@@ -278,6 +278,11 @@ Werkzeug von Threema ein Schlüsselpaar erzeugen; Threema nennt danach das API-S
 4. „Verbindung prüfen“ wählen. Es wird nichts gesendet. Das Paneel „Guthaben“ zeigt die
    verbleibenden Credits; bei 0 steht dort „Kein Guthaben: jeder Versand scheitert, bis Credits
    nachgekauft sind.“
+5. Für Empfangs- und Lesebestätigungen die Adresse aus dem Paneel „Callback-URL“ kopieren und im
+   Adminbereich von Threema bei der Gateway-ID als Callback eintragen, dort auch eingehende
+   Nachrichten einschalten. Die Adresse ist die, unter der Lifeline Hub gerade geöffnet ist;
+   Threema erreicht sie nur über HTTPS mit einem öffentlichen Zertifikat. Ohne diesen Schritt
+   bleiben Versände bei „übergeben“.
 
 Passt der private Schlüssel nicht zur Gateway-ID, meldet die Prüfung „Schlüssel passen nicht zum
 Zugang. Bei Matrix ein neues Access-Token anlegen, bei Threema den privaten Schlüssel der Gateway-ID
@@ -817,9 +822,16 @@ Guthaben. Gesprochen wird nur mit `msgapi.threema.ch`, ohne Weiterleitung.
   Zweifel bei der Stelle nachfragen und eine neue ID eintragen.
 - **Kosten.** Jede Nachricht kostet Credits. Ein langer Lagebericht wird in mehrere Nachrichten
   geteilt („(1/2)“, „(2/2)“), jede Anlage ist eine weitere.
-- **Kein „zugestellt“.** Threema bestätigt nur die Annahme; der Versand steht danach auf
-  „übergeben“. Bricht die Verbindung mitten im Senden ab, steht er auf „Zustellung unklar“ und
-  wird nicht von selbst wiederholt.
+- **„Zugestellt“ nur mit Callback.** Beim Senden bestätigt Threema nur die Annahme; der Versand
+  steht danach auf „übergeben“. Empfangs- und Lesebestätigungen der Telefone schickt Threema nur
+  an die Callback-URL aus dem Paneel „Callback-URL“. Ist sie bei Threema eingetragen und der Hub
+  über HTTPS mit einem öffentlichen Zertifikat erreichbar, wechselt der Versand auf „zugestellt“
+  und, wenn der Empfänger Lesebestätigungen eingeschaltet hat, auf „zugestellt · gelesen“ mit
+  Uhrzeit. Sonst bleibt er bei „übergeben“. Der Callback ist mit dem API-Secret signiert;
+  Lifeline Hub prüft die Signatur und nimmt nur Bestätigungen für Nachrichten an, die er selbst
+  an genau diese Threema-ID geschickt hat. Antworten der Empfänger werden angenommen und
+  verworfen, nirgends gespeichert. Bricht die Verbindung mitten im Senden ab, steht der Versand
+  auf „Zustellung unklar“ und wird nicht von selbst wiederholt.
 - **Fehler.** Ein abgelehntes Secret oder fehlendes Guthaben lässt die Anbindung sich gleich neu
   prüfen; die Versandliste nennt nur feste Gründe, nie einen Text von Threema.
 

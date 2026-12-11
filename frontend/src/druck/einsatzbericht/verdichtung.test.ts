@@ -36,6 +36,8 @@ import {
 import type { BlockSchluessel } from './quellen';
 import { STANDARDUMFANG } from './auswahl';
 
+import { bilanzFehler } from '../../components/instrument/diagramm/bilanzKern';
+
 const konv: AnzeigeKonventionen = { zeitzone: 'Europe/Berlin' };
 
 function block(b: Einsatzbericht, s: BlockSchluessel) {
@@ -175,6 +177,23 @@ describe('3.1 Stammdaten, Zeiten, Führung', () => {
 });
 
 describe('3.2 Kräfte', () => {
+  it('Bilanz der Personen endet auf den aktiven Personen, Wort „Personen im Einsatz“ (LLH-2361)', () => {
+    const b = verdichteEinsatzbericht(
+      rohBericht({
+        personalEntlassen: daten([{ id: 14 }, { id: 15 }] as EinsatzPersonal[]),
+      }),
+      konv,
+    );
+    const [i] = abschnitt(b, 'kraefte', 'Bilanz der Personen').inhalt;
+    if (i.art !== 'bilanz') throw new Error('keine Bilanz');
+    expect(i.schritte.map((s) => [s.wort, s.wert])).toEqual([
+      ['geführt', 5],
+      ['entlassen', 2],
+      ['Personen im Einsatz', 3],
+    ]);
+    expect(bilanzFehler(i.schritte)).toBeNull();
+  });
+
   it('Stärke zum Druckzeitpunkt über die Wurzeln, Einheiten und Fahrzeuge', () => {
     const b = verdichteEinsatzbericht(rohBericht(), konv);
     const a = abschnitt(b, 'kraefte', 'Stärke zum Druckzeitpunkt');
@@ -375,6 +394,12 @@ describe('3.4 Bilanz', () => {
       konv,
     );
     const a = abschnitt(b, 'bilanz', 'Personen');
+    // Zuerst der Bilanz-Wasserfall (LLH-2361), Vermisste außerhalb im Satz.
+    const [bilanz] = a.inhalt;
+    if (bilanz.art !== 'bilanz') throw new Error('keine Bilanz');
+    expect(bilanz.titel).toBe('Betroffene');
+    expect(bilanz.schritte[0]).toMatchObject({ wort: 'erfasst', wert: 2 });
+    expect(bilanz.satz).toBe('Nicht in der Bilanz: 1 vermisst.');
     expect(wert(a, 'Personen gesamt')).toBe('3');
     expect(wert(a, 'Patienten (SK I–IV)')).toBe('2');
     expect(wert(a, 'SK I')).toBe('1');

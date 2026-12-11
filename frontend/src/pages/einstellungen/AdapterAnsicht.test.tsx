@@ -172,6 +172,16 @@ describe('AdapterAnsicht', () => {
     expect(screen.queryByText(/Kein Guthaben/)).toBeNull();
   });
 
+  it('threema_zeigt_die_callback_url_mit_der_adapter_id', async () => {
+    stelleBereit(adapterFixture('a1', { art: 'threema', letzte_anzahl: 5 }));
+    rendere();
+    const url = `${window.location.origin}/api/integrations/a1/threema-callback`;
+    expect(await screen.findByText(url)).toBeInTheDocument();
+    expect(document.querySelector('[data-lfh="adapter-threema-callback"]')).toHaveTextContent(
+      /Adminbereich von Threema/,
+    );
+  });
+
   it('threema_guthaben_null_zeigt_hinweis', async () => {
     stelleBereit(adapterFixture('a1', { art: 'threema', letzte_anzahl: 0 }));
     rendere();
