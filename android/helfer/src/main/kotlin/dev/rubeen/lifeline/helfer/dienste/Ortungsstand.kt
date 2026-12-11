@@ -17,8 +17,15 @@ object Ortungsstand {
     /** Ob der Dienst gerade ortet. */
     val laeuft = MutableStateFlow(false)
 
-    /** Ob der Helfer-Dienst läuft (ortend oder nur empfangend, ADR-0111). */
+    /** Ob der Helfer-Dienst läuft (für die Kopplung oder nur für die Alarmierung, ADR-0176). */
     val dienstLaeuft = MutableStateFlow(false)
+
+    /**
+     * Ob der Dienst eine Kopplung führt (ortend oder nur empfangend, ADR-0111). Läuft er nur für die
+     * Alarmierung, ist das `false`: „Empfang starten“ bleibt dann nötig, und eine Vorgabe aus dem
+     * Hintergrund startet keine Kopplung.
+     */
+    val kopplungImDienst = MutableStateFlow(false)
 
     /** Uhrzeit des Geräts, zu der die letzte Sendung angenommen wurde. */
     val letzteSendung = MutableStateFlow<Instant?>(null)
@@ -36,6 +43,7 @@ object Ortungsstand {
     fun vergessen() {
         laeuft.value = false
         dienstLaeuft.value = false
+        kopplungImDienst.value = false
         letzteSendung.value = null
         naechsterVersuch.value = null
     }

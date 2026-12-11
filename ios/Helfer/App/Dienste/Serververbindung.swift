@@ -80,11 +80,16 @@ final class Serververbindung {
     private(set) var cookie: String?
     /// Geräteschlüssel der Heimat (`llh_hg_…`); nie loggen.
     private let schluessel: String?
+    /// Nur in Tests: ersetzt `session.data(for:)`.
+    private let senden: Transport?
 
-    init(server: URL, cookie: String?, schluessel: String? = nil) {
+    typealias Transport = @MainActor (URLRequest) async throws -> (Data, URLResponse)
+
+    init(server: URL, cookie: String?, schluessel: String? = nil, senden: Transport? = nil) {
         self.server = server
         self.cookie = cookie
         self.schluessel = schluessel
+        self.senden = senden
     }
 
     /// Eigene Kennung und Version, damit der Server die Helfer-App erkennt.
@@ -192,6 +197,33 @@ final class Serververbindung {
         await anfrage("POST", "api/helper-devices/me/incidents/\(einsatz)/join", body: beitreten)
     }
 
+    // MARK: Alarme (ADR-0176; src/routes/helfer_alarm.rs)
+
+    /// Push-Anmeldung des Geräts für Alarme (ersetzt eine vorige); 204. Body wie die der Kopplung.
+    func meldeGeraetPushAn(_ anmeldung: Pushanmeldung) async -> Rueckmeldung {
+        await anfrage("PUT", "api/helper-devices/me/push", body: anmeldung)
+    }
+
+    /// Meldet die Push-Anmeldung des Geräts ab; 204, auch ohne.
+    func meldeGeraetPushAb() async -> Rueckmeldung {
+        await anfrage("DELETE", "api/helper-devices/me/push")
+    }
+
+    /// Offene Alarme des Geräts (`[HelferAlarm]`, `Alarme.liste`).
+    func alarme() async -> Rueckmeldung {
+        await anfrage("GET", "api/helper-devices/me/alarms")
+    }
+
+    /// Antwort auf einen Alarm; 204, 404 fremd, 409 `alarm_ended`, 422 Minuten.
+    func antworte(alarm: Int64, _ sendung: Antwortsendung) async -> Rueckmeldung {
+        await anfrage("POST", "api/helper-devices/me/alarms/\(alarm)/response", body: sendung)
+    }
+
+    /// Probealarm an dieses Gerät; 202, 429 mehr als einer je Minute.
+    func probealarm() async -> Rueckmeldung {
+        await anfrage("POST", "api/helper-devices/me/test-alarm")
+    }
+
     // MARK: Sichtung an den Hub (LLH-2447, ADR-0156)
 
     /// Einsätze, an die das Gerät Sichtungen senden kann (`[Heimatsendeziel]`); Geräteschlüssel.
@@ -246,7 +278,8 @@ final class Serververbindung {
             return .netzfehler
         }
         do {
-            let (daten, antwort) = try await Self.session.data(for: request)
+            let (daten, antwort) =
+                if let senden { try await senden(request) } else { try await Self.session.data(for: request) }
             guard let http = antwort as? HTTPURLResponse else { return .netzfehler }
             if (300...399).contains(http.statusCode) {
                 // Nicht gefolgt (`OhneWeiterleitung`); das Ziel steht nicht im Protokoll.

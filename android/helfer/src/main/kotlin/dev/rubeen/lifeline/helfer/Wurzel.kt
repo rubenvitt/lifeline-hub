@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import dev.rubeen.lifeline.helfer.seiten.AlarmSeite
 import dev.rubeen.lifeline.helfer.seiten.AngemeldetSeite
 import dev.rubeen.lifeline.helfer.seiten.rememberBildwahl
 import dev.rubeen.lifeline.helfer.seiten.AnmeldenSeite
@@ -218,6 +219,10 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
             dismissButton = { TextButton(onClick = { modell.bestaetigeNeuenScan(false) }) { Text("Abbrechen") } },
         )
     }
+
+    // Alarmseite (ADR-0176): eigenes Fenster über jeder Phase und jedem Dialog, aus Mitteilung,
+    // Vollbild oder Band; zuletzt, damit sie auch über „Neue Einladung“ liegt.
+    if (modell.alarmGeoeffnet) AlarmSeite(modell)
 }
 
 private val STANDORT = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

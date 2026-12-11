@@ -21,17 +21,17 @@ import dev.rubeen.lifeline.helferkern.Auftraege
  * bzw. die Erinnerung und „Ansehen“, kein Inhalt (wie die öffentliche Fassung der Mitteilung).
  */
 @Composable
-fun PagerSeite(erinnerung: Boolean, onAnsehen: () -> Unit) {
+fun PagerSeite(kopf: String, titel: String, ansehen: String, onAnsehen: () -> Unit) {
     Seite {
         Seitenkopf()
         Spacer(Modifier.height(48.dp))
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.md)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
                 Statuspunkt(farbe.alarm, pulsiert = true, groesse = 20.dp)
-                Augenbraue(Auftraege.KANAL, farbe = farbe.alarmText)
+                Augenbraue(kopf, farbe = farbe.alarmText)
             }
             Text(
-                if (erinnerung) Auftraege.ERINNERUNG_OEFFENTLICH else Auftraege.MITTEILUNG_OEFFENTLICH,
+                titel,
                 modifier = Modifier.testTag("pager-titel"),
                 style = Stil.zustand,
                 color = farbe.text,
@@ -39,7 +39,7 @@ fun PagerSeite(erinnerung: Boolean, onAnsehen: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
         Hauptknopf(
-            Auftraege.ANSEHEN,
+            ansehen,
             onClick = onAnsehen,
             modifier = Modifier.testTag("pager-ansehen"),
             rolle = Knopfrolle.ALARM,

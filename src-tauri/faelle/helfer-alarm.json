@@ -1,5 +1,5 @@
 {
-  "zweck": "Gemeinsame Fälle der Alarme an Helfergeräte (ADR-0176) für Server (Rust), HelferKern (Swift) und helferkern (Kotlin). nutzlast: Testvektor wie helfer-auftrag.json (AES-256-GCM, AAD = kennung als UTF-8, chiffrat = Chiffrat + 16-Byte-Tag, umschlag = base64url des kompakten JSON {c,k,n}; alle Binärwerte base64url ohne Auffüllung). Klartext: art alarm, e = Einsatz, t = Alarm, titel = Einsatzstichwort (ohne Stichwort die Bezeichnung), text = Einsatzort und Alarmtext, je vorhanden, durch einen Zeilenumbruch getrennt; w = Stufe einer Erinnerung (Server per iOS-Push nach 120 und 300 s ohne Antwort), fehlt beim ersten Push. Probealarm (Knopf Probealarm in der App): art probe, e = 0, t = 0, titel Probealarm, text leer, ohne w; Kollaps-Kennung wie ein Alarm mit der ID 0. Über den Live-Strom kommt er als Ereignis helfer_alarm mit alarm_id 0; die App lädt ihn nie über GET me/alarms (er ist nicht gespeichert). Kollaps-Kennung bei APNs: erste 32 Hex-Zeichen von sha256(server_id + \":alarm:\" + alarm_id).",
+  "zweck": "Gemeinsame Fälle der Alarme an Helfergeräte (ADR-0176) für Server (Rust), HelferKern (Swift) und helferkern (Kotlin). nutzlast: Testvektor wie helfer-auftrag.json (AES-256-GCM, AAD = kennung als UTF-8, chiffrat = Chiffrat + 16-Byte-Tag, umschlag = base64url des kompakten JSON {c,k,n}; alle Binärwerte base64url ohne Auffüllung). Klartext: art alarm, e = Einsatz, t = Alarm, titel = Einsatzstichwort (ohne Stichwort die Bezeichnung), text = Einsatzort und Alarmtext, je vorhanden, durch einen Zeilenumbruch getrennt; w = Stufe einer Erinnerung (Server per iOS-Push nach 120 und 300 s ohne Antwort), fehlt beim ersten Push. Probealarm (Knopf Probealarm in der App): art probe, e = 0, t = 0, titel Probealarm, text leer, ohne w; Kollaps-Kennung wie ein Alarm mit der ID 0. Über den Live-Strom kommt er als Ereignis helfer_alarm mit alarm_id 0; die App lädt ihn nie über GET me/alarms (er ist nicht gespeichert). Kollaps-Kennung bei APNs: erste 32 Hex-Zeichen von sha256(server_id + \":alarm:\" + alarm_id). Seit LLH-2568/LLH-2569 (Apps, Entwurf 2026-12-10-wqcwxcnp-helfer-alarm-apps-design.md): meldung: Klartext → Mitteilung (titel mit praefix bei w ≥ 1, Probealarm mit texte.probealarm_titel/probealarm_text, thread alarme-<e>, zustellmelden nur bei art alarm und t > 0); art auftrag, unbekannte art oder v ≠ 1 → null. antwort: Wahl der Alarmseite → Body von POST …/alarms/{id}/response (minutes nur bei coming_in, nur 5/10/15/30) oder null bei ungültiger Wahl. anmelden: ob nach der Antwort join mit alarm_id folgt (nur coming/coming_in ohne Kopplung) und der Hinweis. antwort_folge und join_folge: HTTP-Status (0 = kein Netz) und grund/reason → Folge. sse: Rohtext von GET me/live → Ereignisse (alarm, probe bei alarm_id 0, ende, lebenszeichen, unbekannt). mitteilung: ob ein Alarm aus GET me/alarms eine Mitteilung bekommt (ohne Antwort, noch nicht gemeldet; kein Zeitfenster, er ist offen). erinnerung: Android, Stufe nach_s Sekunden nach triggered_at (UTC) ohne Antwort, jede Stufe einmal; erwartet neue Stufe oder null. texte: feste Texte der Alarmierung beider Apps (AlarmAnzeige), Schlüssel → Wortlaut; %d ist die Minutenzahl.",
   "nutzlast": [
     {
       "beschreibung": "Alarm mit Ort und Text",
@@ -28,5 +28,629 @@
       "chiffrat": "GFMYJ44QXh19XvK0_D7q2bgQHVFZIQ80APuTM8JY-yWBthaQiW3hfzAZIV-uLzGxqdQu2LH7r-yvTjJYBeriRq4TUfTMS9Q85dCt7GqmOuUgD6g4OuHNMg7AV-mNfiU",
       "umschlag": "eyJjIjoiR0ZNWUo0NFFYaDE5WHZLMF9EN3EyYmdRSFZGWklRODBBUHVUTThKWS15V0J0aGFRaVczaGZ6QVpJVi11THpHeHFkUXUyTEg3ci15dlRqSllCZXJpUnE0VFVmVE1TOVE4NWRDdDdHcW1PdVVnRDZnNE91SE5NZzdBVi1tTmZpVSIsImsiOiI1ZDNlOGYyMS02YTkwLTRjN2ItOGUxMi0zYjRhOWQwYzdmNjYiLCJuIjoiQkFRRUJBUUVCQVFFQkFRRSJ9"
     }
-  ]
+  ],
+  "meldung": [
+    {
+      "beschreibung": "Alarm mit Ort und Text",
+      "klartext": "{\"v\":1,\"s\":\"Lifeline\",\"art\":\"alarm\",\"e\":42,\"t\":3,\"titel\":\"ÜBUNG – Starkregen\",\"text\":\"Musterstadt, Marktplatz\\nSandsäcke füllen\"}",
+      "erwartet": {
+        "titel": "ÜBUNG – Starkregen",
+        "text": "Musterstadt, Marktplatz\nSandsäcke füllen",
+        "thread": "alarme-42",
+        "alarm_id": 3,
+        "einsatz_id": 42,
+        "probe": false,
+        "zustellmelden": true
+      }
+    },
+    {
+      "beschreibung": "Erste Erinnerung",
+      "klartext": "{\"v\":1,\"s\":\"Lifeline\",\"art\":\"alarm\",\"e\":42,\"t\":3,\"titel\":\"ÜBUNG – Starkregen\",\"text\":\"Musterstadt, Marktplatz\\nSandsäcke füllen\",\"w\":1}",
+      "erwartet": {
+        "titel": "Erinnerung · ÜBUNG – Starkregen",
+        "text": "Musterstadt, Marktplatz\nSandsäcke füllen",
+        "thread": "alarme-42",
+        "alarm_id": 3,
+        "einsatz_id": 42,
+        "probe": false,
+        "zustellmelden": true
+      }
+    },
+    {
+      "beschreibung": "Zweite Erinnerung",
+      "klartext": "{\"v\":1,\"s\":\"Lifeline\",\"art\":\"alarm\",\"e\":42,\"t\":3,\"titel\":\"ÜBUNG – Starkregen\",\"text\":\"Musterstadt, Marktplatz\\nSandsäcke füllen\",\"w\":2}",
+      "erwartet": {
+        "titel": "Erinnerung · ÜBUNG – Starkregen",
+        "text": "Musterstadt, Marktplatz\nSandsäcke füllen",
+        "thread": "alarme-42",
+        "alarm_id": 3,
+        "einsatz_id": 42,
+        "probe": false,
+        "zustellmelden": true
+      }
+    },
+    {
+      "beschreibung": "Alarm ohne Ort und Text",
+      "klartext": "{\"v\":1,\"s\":\"Lifeline\",\"art\":\"alarm\",\"e\":7,\"t\":11,\"titel\":\"Brand Lagerhalle\",\"text\":\"\"}",
+      "erwartet": {
+        "titel": "Brand Lagerhalle",
+        "text": "",
+        "thread": "alarme-7",
+        "alarm_id": 11,
+        "einsatz_id": 7,
+        "probe": false,
+        "zustellmelden": true
+      }
+    },
+    {
+      "beschreibung": "Probealarm: fester Text, keine Zustellmeldung",
+      "klartext": "{\"v\":1,\"s\":\"Lifeline\",\"art\":\"probe\",\"e\":0,\"t\":0,\"titel\":\"Probealarm\",\"text\":\"\"}",
+      "erwartet": {
+        "titel": "Probealarm",
+        "text": "So klingt ein Alarm. Antworten musst du nicht.",
+        "thread": "alarme-0",
+        "alarm_id": 0,
+        "einsatz_id": 0,
+        "probe": true,
+        "zustellmelden": false
+      }
+    },
+    {
+      "beschreibung": "Auftrag ist kein Alarm",
+      "klartext": "{\"v\":1,\"s\":\"Lifeline\",\"art\":\"auftrag\",\"e\":42,\"t\":7,\"titel\":\"San-Trupp 2\",\"text\":\"Zelt 3\"}",
+      "erwartet": null
+    },
+    {
+      "beschreibung": "Unbekannte art",
+      "klartext": "{\"v\":1,\"s\":\"Lifeline\",\"art\":\"rundruf\",\"e\":42,\"t\":3,\"titel\":\"X\",\"text\":\"\"}",
+      "erwartet": null
+    },
+    {
+      "beschreibung": "Andere Version",
+      "klartext": "{\"v\":2,\"s\":\"Lifeline\",\"art\":\"alarm\",\"e\":42,\"t\":3,\"titel\":\"X\",\"text\":\"\"}",
+      "erwartet": null
+    },
+    {
+      "beschreibung": "Alarm ohne ID",
+      "klartext": "{\"v\":1,\"s\":\"Lifeline\",\"art\":\"alarm\",\"e\":42,\"titel\":\"X\",\"text\":\"\"}",
+      "erwartet": null
+    }
+  ],
+  "antwort": [
+    {
+      "beschreibung": "Komme",
+      "wahl": "komme",
+      "minuten": null,
+      "erwartet": {
+        "response": "coming"
+      }
+    },
+    {
+      "beschreibung": "Komme in 10 min",
+      "wahl": "komme_in",
+      "minuten": 10,
+      "erwartet": {
+        "response": "coming_in",
+        "minutes": 10
+      }
+    },
+    {
+      "beschreibung": "Komme in 30 min",
+      "wahl": "komme_in",
+      "minuten": 30,
+      "erwartet": {
+        "response": "coming_in",
+        "minutes": 30
+      }
+    },
+    {
+      "beschreibung": "Komme nicht",
+      "wahl": "komme_nicht",
+      "minuten": null,
+      "erwartet": {
+        "response": "not_coming"
+      }
+    },
+    {
+      "beschreibung": "Komme in 20 min gibt es nicht",
+      "wahl": "komme_in",
+      "minuten": 20,
+      "erwartet": null
+    },
+    {
+      "beschreibung": "Komme in ohne Minuten gibt es nicht",
+      "wahl": "komme_in",
+      "minuten": null,
+      "erwartet": null
+    }
+  ],
+  "minuten": [
+    5,
+    10,
+    15,
+    30
+  ],
+  "anmelden": [
+    {
+      "beschreibung": "Komme ohne Kopplung meldet an",
+      "antwort": "coming",
+      "kopplung": "keine",
+      "erwartet": {
+        "join": true,
+        "hinweis": null
+      }
+    },
+    {
+      "beschreibung": "Komme in X ohne Kopplung meldet an",
+      "antwort": "coming_in",
+      "kopplung": "keine",
+      "erwartet": {
+        "join": true,
+        "hinweis": null
+      }
+    },
+    {
+      "beschreibung": "Komme nicht meldet nie an",
+      "antwort": "not_coming",
+      "kopplung": "keine",
+      "erwartet": {
+        "join": false,
+        "hinweis": null
+      }
+    },
+    {
+      "beschreibung": "Wechsel bei bestehender Kopplung an diesem Einsatz: kein zweites join",
+      "antwort": "coming_in",
+      "kopplung": "dieser_einsatz",
+      "erwartet": {
+        "join": false,
+        "hinweis": null
+      }
+    },
+    {
+      "beschreibung": "An anderem Einsatz angemeldet: nur antworten",
+      "antwort": "coming",
+      "kopplung": "anderer_einsatz",
+      "erwartet": {
+        "join": false,
+        "hinweis": "schon_angemeldet"
+      }
+    },
+    {
+      "beschreibung": "Komme nicht an anderem Einsatz: kein Hinweis",
+      "antwort": "not_coming",
+      "kopplung": "anderer_einsatz",
+      "erwartet": {
+        "join": false,
+        "hinweis": null
+      }
+    }
+  ],
+  "antwort_folge": [
+    {
+      "beschreibung": "angenommen",
+      "status": 204,
+      "grund": null,
+      "erwartet": "fertig"
+    },
+    {
+      "beschreibung": "fremd oder unbekannt",
+      "status": 404,
+      "grund": null,
+      "erwartet": "weg"
+    },
+    {
+      "beschreibung": "Alarm beendet",
+      "status": 409,
+      "grund": "alarm_ended",
+      "erwartet": "beendet"
+    },
+    {
+      "beschreibung": "anderer Konflikt",
+      "status": 409,
+      "grund": "incident_not_led_here",
+      "erwartet": "beendet"
+    },
+    {
+      "beschreibung": "Freischaltung entzogen",
+      "status": 401,
+      "grund": null,
+      "erwartet": "entzogen"
+    },
+    {
+      "beschreibung": "ungültige Minuten",
+      "status": 422,
+      "grund": null,
+      "erwartet": "fehler"
+    },
+    {
+      "beschreibung": "ungültige Antwort",
+      "status": 400,
+      "grund": null,
+      "erwartet": "fehler"
+    },
+    {
+      "beschreibung": "kein Netz",
+      "status": 0,
+      "grund": null,
+      "erwartet": "wiederholen"
+    },
+    {
+      "beschreibung": "Zeitüberschreitung",
+      "status": 408,
+      "grund": null,
+      "erwartet": "wiederholen"
+    },
+    {
+      "beschreibung": "gedrosselt",
+      "status": 429,
+      "grund": null,
+      "erwartet": "wiederholen"
+    },
+    {
+      "beschreibung": "Serverfehler",
+      "status": 503,
+      "grund": null,
+      "erwartet": "wiederholen"
+    }
+  ],
+  "join_folge": [
+    {
+      "beschreibung": "angemeldet",
+      "status": 201,
+      "grund": null,
+      "erwartet": {
+        "folge": "angemeldet",
+        "hinweis": "angemeldet"
+      }
+    },
+    {
+      "beschreibung": "Selbstanmeldung geschlossen: Antwort gilt",
+      "status": 409,
+      "grund": "enrollment_closed",
+      "erwartet": {
+        "folge": "geschlossen",
+        "hinweis": "anmeldung_geschlossen"
+      }
+    },
+    {
+      "beschreibung": "Freischaltung entzogen",
+      "status": 401,
+      "grund": null,
+      "erwartet": {
+        "folge": "entzogen",
+        "hinweis": null
+      }
+    },
+    {
+      "beschreibung": "kein Netz",
+      "status": 0,
+      "grund": null,
+      "erwartet": {
+        "folge": "wiederholen",
+        "hinweis": "anmelden_fehlgeschlagen"
+      }
+    },
+    {
+      "beschreibung": "Serverfehler",
+      "status": 500,
+      "grund": null,
+      "erwartet": {
+        "folge": "wiederholen",
+        "hinweis": "anmelden_fehlgeschlagen"
+      }
+    },
+    {
+      "beschreibung": "gedrosselt",
+      "status": 429,
+      "grund": null,
+      "erwartet": {
+        "folge": "wiederholen",
+        "hinweis": "anmelden_fehlgeschlagen"
+      }
+    },
+    {
+      "beschreibung": "anderer Konflikt",
+      "status": 409,
+      "grund": "incident_ended",
+      "erwartet": {
+        "folge": "fehler",
+        "hinweis": "anmelden_fehlgeschlagen"
+      }
+    },
+    {
+      "beschreibung": "ungültiges Profil",
+      "status": 422,
+      "grund": null,
+      "erwartet": {
+        "folge": "fehler",
+        "hinweis": "anmelden_fehlgeschlagen"
+      }
+    }
+  ],
+  "sse": [
+    {
+      "beschreibung": "Alarm, Ende und Lebenszeichen",
+      "eingabe": ": verbunden\n\nretry: 3000\n\nevent: helfer_alarm\ndata: {\"alarm_id\":3}\n\nevent: heartbeat\ndata: {}\n\nevent: helfer_alarm_ende\ndata: {\"alarm_id\":3}\n\n",
+      "ereignisse": [
+        {
+          "art": "alarm",
+          "alarm_id": 3
+        },
+        {
+          "art": "lebenszeichen"
+        },
+        {
+          "art": "ende",
+          "alarm_id": 3
+        }
+      ]
+    },
+    {
+      "beschreibung": "Probealarm hat alarm_id 0",
+      "eingabe": "event: helfer_alarm\ndata: {\"alarm_id\":0}\n\n",
+      "ereignisse": [
+        {
+          "art": "probe"
+        }
+      ]
+    },
+    {
+      "beschreibung": "Auftrag im Gerätestrom ist unbekannt",
+      "eingabe": "event: helfer_auftrag\ndata: {\"task_id\":7}\n\n",
+      "ereignisse": [
+        {
+          "art": "unbekannt"
+        }
+      ]
+    },
+    {
+      "beschreibung": "Mehrzeiliges data und CRLF",
+      "eingabe": "event: helfer_alarm\r\ndata: {\"alarm_id\":\r\ndata: 12}\r\n\r\n",
+      "ereignisse": [
+        {
+          "art": "alarm",
+          "alarm_id": 12
+        }
+      ]
+    },
+    {
+      "beschreibung": "Abgeschnittener Rahmen liefert nichts",
+      "eingabe": "event: helfer_alarm\ndata: {\"alarm_id\":9}\n",
+      "ereignisse": []
+    },
+    {
+      "beschreibung": "Kaputte Daten sind unbekannt",
+      "eingabe": "event: helfer_alarm\ndata: {\"alarm\":9}\n\nevent: helfer_alarm_ende\ndata: kaputt\n\n",
+      "ereignisse": [
+        {
+          "art": "unbekannt"
+        },
+        {
+          "art": "unbekannt"
+        }
+      ]
+    }
+  ],
+  "mitteilung": [
+    {
+      "beschreibung": "neu ohne Antwort",
+      "alarm": {
+        "id": 3,
+        "incident_id": 42,
+        "keyword": "ÜBUNG – Starkregen",
+        "location": "Musterstadt, Marktplatz",
+        "text": "Sandsäcke füllen",
+        "triggered_at": "2026-12-10 10:00:00",
+        "response": null,
+        "minutes": null
+      },
+      "bereits_gemeldet": [],
+      "erwartet": true
+    },
+    {
+      "beschreibung": "schon gemeldet",
+      "alarm": {
+        "id": 3,
+        "incident_id": 42,
+        "keyword": "ÜBUNG – Starkregen",
+        "location": "Musterstadt, Marktplatz",
+        "text": "Sandsäcke füllen",
+        "triggered_at": "2026-12-10 10:00:00",
+        "response": null,
+        "minutes": null
+      },
+      "bereits_gemeldet": [
+        3
+      ],
+      "erwartet": false
+    },
+    {
+      "beschreibung": "schon beantwortet",
+      "alarm": {
+        "id": 3,
+        "incident_id": 42,
+        "keyword": "ÜBUNG – Starkregen",
+        "location": "Musterstadt, Marktplatz",
+        "text": "Sandsäcke füllen",
+        "triggered_at": "2026-12-10 10:00:00",
+        "response": "coming",
+        "minutes": null
+      },
+      "bereits_gemeldet": [],
+      "erwartet": false
+    },
+    {
+      "beschreibung": "alt, aber offen: kein Zeitfenster",
+      "alarm": {
+        "id": 3,
+        "incident_id": 42,
+        "keyword": "ÜBUNG – Starkregen",
+        "location": "Musterstadt, Marktplatz",
+        "text": "Sandsäcke füllen",
+        "triggered_at": "2026-12-09 22:00:00",
+        "response": null,
+        "minutes": null
+      },
+      "bereits_gemeldet": [],
+      "erwartet": true
+    }
+  ],
+  "erinnerung": {
+    "nach_s": [
+      120,
+      300
+    ],
+    "praefix": "Erinnerung · ",
+    "faelle": [
+      {
+        "beschreibung": "vor zwei Minuten keine",
+        "alarm": {
+          "id": 3,
+          "incident_id": 42,
+          "keyword": "ÜBUNG – Starkregen",
+          "location": "Musterstadt, Marktplatz",
+          "text": "Sandsäcke füllen",
+          "triggered_at": "2026-12-10 10:00:00",
+          "response": null,
+          "minutes": null
+        },
+        "gemeldete_stufe": 0,
+        "jetzt": "2026-12-10 10:01:59",
+        "erwartet": null
+      },
+      {
+        "beschreibung": "nach zwei Minuten die erste",
+        "alarm": {
+          "id": 3,
+          "incident_id": 42,
+          "keyword": "ÜBUNG – Starkregen",
+          "location": "Musterstadt, Marktplatz",
+          "text": "Sandsäcke füllen",
+          "triggered_at": "2026-12-10 10:00:00",
+          "response": null,
+          "minutes": null
+        },
+        "gemeldete_stufe": 0,
+        "jetzt": "2026-12-10 10:02:00",
+        "erwartet": 1
+      },
+      {
+        "beschreibung": "die erste nur einmal",
+        "alarm": {
+          "id": 3,
+          "incident_id": 42,
+          "keyword": "ÜBUNG – Starkregen",
+          "location": "Musterstadt, Marktplatz",
+          "text": "Sandsäcke füllen",
+          "triggered_at": "2026-12-10 10:00:00",
+          "response": null,
+          "minutes": null
+        },
+        "gemeldete_stufe": 1,
+        "jetzt": "2026-12-10 10:04:00",
+        "erwartet": null
+      },
+      {
+        "beschreibung": "nach fünf Minuten die zweite",
+        "alarm": {
+          "id": 3,
+          "incident_id": 42,
+          "keyword": "ÜBUNG – Starkregen",
+          "location": "Musterstadt, Marktplatz",
+          "text": "Sandsäcke füllen",
+          "triggered_at": "2026-12-10 10:00:00",
+          "response": null,
+          "minutes": null
+        },
+        "gemeldete_stufe": 1,
+        "jetzt": "2026-12-10 10:05:00",
+        "erwartet": 2
+      },
+      {
+        "beschreibung": "verpasste erste: gleich die zweite",
+        "alarm": {
+          "id": 3,
+          "incident_id": 42,
+          "keyword": "ÜBUNG – Starkregen",
+          "location": "Musterstadt, Marktplatz",
+          "text": "Sandsäcke füllen",
+          "triggered_at": "2026-12-10 10:00:00",
+          "response": null,
+          "minutes": null
+        },
+        "gemeldete_stufe": 0,
+        "jetzt": "2026-12-10 10:06:00",
+        "erwartet": 2
+      },
+      {
+        "beschreibung": "danach nicht mehr",
+        "alarm": {
+          "id": 3,
+          "incident_id": 42,
+          "keyword": "ÜBUNG – Starkregen",
+          "location": "Musterstadt, Marktplatz",
+          "text": "Sandsäcke füllen",
+          "triggered_at": "2026-12-10 10:00:00",
+          "response": null,
+          "minutes": null
+        },
+        "gemeldete_stufe": 2,
+        "jetzt": "2026-12-10 11:00:00",
+        "erwartet": null
+      },
+      {
+        "beschreibung": "mit Antwort keine",
+        "alarm": {
+          "id": 3,
+          "incident_id": 42,
+          "keyword": "ÜBUNG – Starkregen",
+          "location": "Musterstadt, Marktplatz",
+          "text": "Sandsäcke füllen",
+          "triggered_at": "2026-12-10 10:00:00",
+          "response": "not_coming",
+          "minutes": null
+        },
+        "gemeldete_stufe": 0,
+        "jetzt": "2026-12-10 10:03:00",
+        "erwartet": null
+      }
+    ]
+  },
+  "texte": {
+    "karte_titel": "Alarmierung",
+    "schalter": "Alarmierung empfangen",
+    "erklaerung": "Die Einsatzleitung kann dich über dieses Handy in einen Einsatz rufen.",
+    "hinweis_mitteilungen_aus": "Mitteilungen sind aus. So kommt kein Alarm an.",
+    "hinweis_kritisch_fehlt": "Bei Stumm oder Fokus klingelt der Alarm noch nicht. Dafür fehlt eine Freigabe von Apple.",
+    "hinweis_akku": "Die Akku-Optimierung kann den Empfang beenden. Nimm die App davon aus.",
+    "hinweis_vollbild": "Alarme dürfen nicht als Vollbild erscheinen. Du siehst sie nur als Mitteilung.",
+    "hinweis_neustart": "Nach einem Neustart kommt ein Alarm erst an, wenn du das Handy einmal entsperrt hast.",
+    "hinweis_nicht_verbunden": "Gerade keine Verbindung zur Einrichtung. Alarme kommen an, sobald sie wieder steht.",
+    "hinweis_push_fehlt": "Anmeldung für Alarme hat nicht geklappt. Schalte die Alarmierung aus und wieder ein.",
+    "probealarm": "Probealarm an mich",
+    "probealarm_unterwegs": "Probealarm ist unterwegs.",
+    "probealarm_warten": "Ein Probealarm geht nur einmal je Minute.",
+    "probealarm_titel": "Probealarm",
+    "probealarm_text": "So klingt ein Alarm. Antworten musst du nicht.",
+    "offener_alarm": "Offener Alarm",
+    "komme": "Komme",
+    "komme_in": "Komme in …",
+    "komme_in_minuten": "Komme in %d min",
+    "komme_nicht": "Komme nicht",
+    "deine_antwort": "Deine Antwort",
+    "alarm_beendet": "Der Alarm ist beendet.",
+    "antwort_fehler": "Antwort nicht gesendet. Versuch es noch einmal.",
+    "angemeldet": "Antwort gesendet. Du bist am Einsatz angemeldet.",
+    "schon_angemeldet": "Antwort gesendet. Du bist noch an einem anderen Einsatz angemeldet.",
+    "anmeldung_geschlossen": "Antwort gesendet. Anmelden geht an diesem Einsatz gerade nicht.",
+    "anmelden_fehlgeschlagen": "Antwort gesendet. Anmelden hat nicht geklappt.",
+    "erneut_anmelden": "Erneut anmelden",
+    "einstellungen_oeffnen": "Einstellungen öffnen",
+    "sperrbild_titel": "Alarm",
+    "sperrbild_ansehen": "Ansehen",
+    "rueckfall_text": "Öffnen, um den Alarm zu sehen.",
+    "dienst_bereit": "Alarmierung empfangsbereit",
+    "dienst_verbindet": "Verbindung zur Einrichtung wird aufgebaut"
+  }
 }

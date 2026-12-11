@@ -13,6 +13,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import dev.rubeen.lifeline.aktualisierung.UpdatePruefung
+import dev.rubeen.lifeline.helfer.dienste.Alarmmitteilungen
 import dev.rubeen.lifeline.helfer.dienste.Mitteilungen
 import dev.rubeen.lifeline.helfer.dienste.Systemdienste
 import dev.rubeen.lifeline.helfer.ui.HelferThema
@@ -84,7 +85,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Ein Deeplink von außen (`lifeline-helfer://anmelden?server=…#CODE`) oder das Tippen auf die
-     * Mitteilung eines Auftrags (öffnet sein Detail). Der Auftrag gilt einmal: das Extra fällt
+     * Mitteilung eines Auftrags (öffnet sein Detail) oder eines Alarms (Alarmseite). Der Auftrag gilt einmal: das Extra fällt
      * sofort weg, damit ein späterer Neubau mit demselben Intent (Start aus „Zuletzt verwendet“)
      * das Detail nicht wieder öffnet.
      */
@@ -92,6 +93,10 @@ class MainActivity : ComponentActivity() {
         val auftrag = intent?.getLongExtra(Mitteilungen.EXTRA_AUFTRAG, -1L) ?: -1L
         intent?.removeExtra(Mitteilungen.EXTRA_AUFTRAG)
         if (auftrag >= 0) modell.zeigeAuftrag(auftrag)
+        // Alarm (ADR-0176) aus Mitteilung oder Vollbild: die Alarmseite; 0 ist der Probealarm.
+        val alarm = intent?.getLongExtra(Alarmmitteilungen.EXTRA_ALARM, -1L) ?: -1L
+        intent?.removeExtra(Alarmmitteilungen.EXTRA_ALARM)
+        if (alarm >= 0) modell.oeffneAlarm(alarm)
         val link = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
         modell.oeffne(link)
     }

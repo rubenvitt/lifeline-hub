@@ -22,6 +22,9 @@ struct ZuhauseSeite: View {
     var body: some View {
         VolleSeite {
             kopf
+            if let alarm = modell.offeneAlarme.max(by: { $0.triggeredAt < $1.triggeredAt }) {
+                OffenerAlarmBand(alarm: alarm) { modell.meldungAngetippt(alarm: alarm.id) }
+            }
             band
             if modell.freischaltung == .freigeschaltet {
                 liste
@@ -33,6 +36,9 @@ struct ZuhauseSeite: View {
             }
             // Sichtung am Handy (LLH-2445): Karte mit Zählern oder der Knopf „Patient sichten“.
             Sichtungskarte(sichtung: modell.sichtung)
+            if modell.zeigtAlarmierung {
+                Alarmierungskarte(modell: modell)
+            }
             if let meldung = modell.meldung, !codeEingeben {
                 Hinweis(text: meldung)
             }

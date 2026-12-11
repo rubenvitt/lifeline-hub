@@ -63,6 +63,8 @@ struct Hauptansicht: View {
                 .preferredColorScheme(HelferApp.testAussehen)
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        // Ein Alarm (Mitteilung oder Band auf Zuhause, ADR-0176): über jeder Phase und jedem Blatt.
+        .alarmfenster(modell)
         // Haptik bei der Bestätigung durch die Leitung und beim Ende.
         .sensoryFeedback(.success, trigger: modell.bestaetigungen)
         .confirmationDialog(

@@ -86,6 +86,66 @@ final class StartTests: XCTestCase {
         bild("helfer-zuhause-leer")
     }
 
+    // MARK: Alarmierung (ADR-0176)
+
+    /// Karte „Alarmierung“ mit eingeschaltetem Schalter und „Probealarm an mich“.
+    @MainActor
+    func testAlarmierung() {
+        let app = launch("alarmierung")
+        let karte = element(app, "alarmierung-karte")
+        XCTAssertTrue(karte.waitForExistence(timeout: 15))
+        zeige(app.buttons["probealarm"], in: app)
+        XCTAssertTrue(app.buttons["probealarm"].exists)
+        XCTAssertFalse(element(app, "hinweis").exists)
+        bild("helfer-alarmierung")
+    }
+
+    /// Eingeschaltet, aber ohne Critical Alerts: der Hinweis der Karte.
+    @MainActor
+    func testAlarmierungHinweis() {
+        let app = launch("alarmierung-hinweis")
+        XCTAssertTrue(element(app, "alarmierung-karte").waitForExistence(timeout: 15))
+        let hinweis = element(app, "hinweis")
+        zeige(hinweis, in: app)
+        XCTAssertTrue(hinweis.exists)
+        bild("helfer-alarmierung-hinweis")
+    }
+
+    /// Offener Alarm: Stichwort und die drei Knöpfe; „Komme in …“ bietet 5, 10, 15 und 30 min.
+    @MainActor
+    func testAlarm() {
+        let app = launch("alarm")
+        XCTAssertTrue(element(app, "alarm-stichwort").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["komme"].exists)
+        XCTAssertTrue(app.buttons["komme-in"].exists)
+        XCTAssertTrue(app.buttons["komme-nicht"].exists)
+        XCTAssertFalse(element(app, "deine-antwort").exists)
+        bild("helfer-alarm")
+        app.buttons["komme-in"].tap()
+        XCTAssertTrue(app.buttons["Komme in 10 min"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Komme in 30 min"].exists)
+    }
+
+    /// Ein Alarm kommt, während „Ich bin dabei“ offen ist: die Seite liegt über dem Blatt.
+    @MainActor
+    func testAlarmUeberEinemBlatt() {
+        let app = launch("alarm-ueber-blatt")
+        XCTAssertTrue(app.buttons["komme"].waitForExistence(timeout: 15))
+        bild("helfer-alarm-ueber-blatt")
+        app.buttons["alarm-schliessen"].tap()
+        XCTAssertFalse(app.buttons["komme"].waitForExistence(timeout: 2))
+    }
+
+    /// Beantwortet („Komme in 10 min“) und angemeldet.
+    @MainActor
+    func testAlarmBeantwortet() {
+        let app = launch("alarm-beantwortet")
+        XCTAssertTrue(element(app, "deine-antwort").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "deine-antwort").label.contains("10"))
+        XCTAssertTrue(app.buttons["komme"].exists, "die Antwort lässt sich ändern")
+        bild("helfer-alarm-beantwortet")
+    }
+
     /// Menü am Zuhause: „Code eingeben“ öffnet Server und Code.
     @MainActor
     func testCodeEingeben() {

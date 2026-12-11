@@ -98,3 +98,25 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   Freigabe in `LifelineHelfer.entitlements`; ohne Profil dafür scheitert das Signieren. Keine eigene Live-Verbindung: offen lädt die App bei
   Push und beim Öffnen neu. Aufträge nie auf die Platte. Mitteilungen abgelehnt → Hinweis in
   „Angemeldet“.
+- **Alarme (ADR-0176, LLH-2569):** Alarmierung ohne Kopplung, nur auf dem eigenen,
+  freigeschalteten Handy mit Profil (Karte „Alarmierung“ auf Zuhause, Schalter vorgegeben aus,
+  Stand in `Heimatablage`). **Gerätepush:** eigene Kennung und eigener Push-Schlüssel
+  (`Geraetepush`), getrennt von der Kopplung; `PUT/DELETE api/helper-devices/me/push` mit dem
+  Geräteschlüssel. Anmelden beim Einschalten, nach neuem Token und bei geänderter
+  Critical-Einstellung; Abmelden beim Ausschalten, vor einem Heimatwechsel (an die alte Heimat)
+  und auf geteiltem Gerät; Ende der Freischaltung (401) schaltet ohne Abmelden aus.
+  **Geteilter Geräteschlüssel:** `Gemeinsam/Geraeteschluessel.swift`, Dienst
+  `dev.rubeen.lifeline.helfer.heimat` in der Schlüsselbundgruppe (`LifelineSchluesselbundGruppe`),
+  `AfterFirstUnlockThisDeviceOnly`; der alte Eintrag zieht beim Start einmal um. Nur App und
+  Mitteilungsdienst lesen ihn. **Mitteilungsdienst:** unterscheidet nach dem Entschlüsseln Auftrag
+  (`PagerNutzlast`) und Alarm (`AlarmNutzlast`); sein einziger Netzaufruf ist
+  `POST …/alarms/{id}/delivered` (`Dienst/Zustellmeldung.swift`), ohne zu warten; der Probealarm
+  (`alarm_id` 0) meldet nichts. **Antwort und Anmelden:** Alarmseite über jeder Phase (Mitteilung
+  oder Band „Offener Alarm“); Antwort, Folge und Hinweise entscheidet der Kern (`Alarme`,
+  `AlarmAnzeige`, Fälle `src-tauri/faelle/helfer-alarm.json`); nach „Komme“ meldet die App mit
+  `alarm_id` ohne Ziel an, Ortung nur mit schon erteiltem Recht, nie fragen (422
+  `tracking_not_allowed`: einmal ohne Ortung, wie Android); eine Antwort zur Zeit,
+  keine Wiederholung von selbst („Erneut anmelden“). Alarme nur im Speicher, kein Log von Text,
+  Token oder Schlüssel. **Testzustände:** `alarmierung`, `alarmierung-hinweis`, `alarm`,
+  `alarm-beantwortet`, `alarm-ueber-blatt` (Alarmseite im eigenen Fenster über jedem Blatt, wie Android); Modelltests über die Naht `HelferModell.netz`
+  (`Serververbindung.Transport`) und `Alarmsystem`.

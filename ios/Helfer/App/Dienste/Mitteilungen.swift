@@ -50,11 +50,18 @@ final class Meldungsdelegat: NSObject, UNUserNotificationCenterDelegate {
         return [.banner, .list, .sound]
     }
 
-    /// Tippen öffnet den Auftrag; ohne `task_id` (Dienst scheiterte) nur die App.
+    /// Tippen öffnet den Alarm (`alarm_id`, 0 der Probealarm) oder den Auftrag; ohne beides
+    /// (Dienst scheiterte) nur die App.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        if let alarm = (response.notification.request.content.userInfo["alarm_id"] as? NSNumber)?
+            .int64Value
+        {
+            await Meldungsweg.angetippt(alarm: alarm)
+            return
+        }
         let auftrag = (response.notification.request.content.userInfo["task_id"] as? NSNumber)?
             .int64Value
         await Meldungsweg.angetippt(auftrag: auftrag)
@@ -69,9 +76,14 @@ enum Meldungsweg {
     private static var modell: HelferModell?
     private static var wartend: Int64?
     private static var hatWartenden = false
+    private static var wartenderAlarm: Int64?
 
     static func verbinde(_ modell: HelferModell) {
         self.modell = modell
+        if let alarm = wartenderAlarm {
+            wartenderAlarm = nil
+            modell.meldungAngetippt(alarm: alarm)
+        }
         guard hatWartenden else { return }
         hatWartenden = false
         modell.meldungAngetippt(auftrag: wartend)
@@ -85,6 +97,15 @@ enum Meldungsweg {
             return
         }
         modell.meldungAngetippt(auftrag: auftrag)
+    }
+
+    /// Ein Alarm öffnet seine Seite über jeder Phase, auch beim Kaltstart.
+    static func angetippt(alarm: Int64) {
+        guard let modell else {
+            wartenderAlarm = alarm
+            return
+        }
+        modell.meldungAngetippt(alarm: alarm)
     }
 
     static func pushEmpfangen() {
@@ -242,4 +263,58 @@ enum Pushschluessel {
             environment: Mitteilungen.umgebung, key: Base64URL.encode(paar.schluessel),
             criticalAlerts: kritisch)
     }
+}
+
+/// Kennung und Schlüssel der Push-Anmeldung des Geräts für Alarme (ADR-0176): getrennt von der
+/// Kopplung (`Pushschluessel`), weil sie länger lebt (bis Schalter aus, Heimatwechsel oder 401).
+/// Der Schlüssel liegt wie der der Kopplung im Schlüsselbund mit der App Group als Gruppe, damit
+/// der Mitteilungsdienst ihn über die Kennung der Nutzlast findet.
+@MainActor
+enum Geraetepush {
+    private static let kennungSchluessel = "geraetePushKennung"
+
+    static func vorhandenOderNeu() -> (kennung: String, schluessel: Data)? {
+        if let kennung = UserDefaults.standard.string(forKey: kennungSchluessel),
+            let schluessel = Schluesselbund.lesen(kennung: kennung)
+        {
+            return (kennung, schluessel)
+        }
+        loeschen()
+        let kennung = UUID().uuidString.lowercased()
+        let schluessel = Entschluesseler.neuerSchluessel()
+        do {
+            try Schluesselbund.speichern(kennung: kennung, schluessel: schluessel)
+        } catch {
+            return nil
+        }
+        UserDefaults.standard.set(kennung, forKey: kennungSchluessel)
+        return (kennung, schluessel)
+    }
+
+    static func loeschen() {
+        guard let kennung = UserDefaults.standard.string(forKey: kennungSchluessel) else { return }
+        Schluesselbund.loeschen(kennung: kennung)
+        UserDefaults.standard.removeObject(forKey: kennungSchluessel)
+    }
+
+    static func anmeldung(token: Data, kritisch: Bool) -> Pushanmeldung? {
+        guard let paar = vorhandenOderNeu() else { return nil }
+        return Pushanmeldung(
+            registrationId: paar.kennung, token: Geraetetoken.hex(token),
+            environment: Mitteilungen.umgebung, key: Base64URL.encode(paar.schluessel),
+            criticalAlerts: kritisch)
+    }
+}
+
+/// Was die Alarmierung vom System braucht; Tests setzen Closures ein (im Simulator ohne Signatur
+/// gibt es weder Token noch Schlüsselbund).
+@MainActor
+struct Alarmsystem {
+    var mitteilungenErlaubt: @MainActor () async -> Bool = { await Mitteilungen.erlaubtOderFragen() }
+    var kritisch: @MainActor () async -> Bool = { await Mitteilungen.kritisch() }
+    var token: @MainActor () async throws -> Data = { try await Geraetetoken.anfordern() }
+    var anmeldung: @MainActor (Data, Bool) -> Pushanmeldung? = { Geraetepush.anmeldung(token: $0, kritisch: $1) }
+    var vergessen: @MainActor () -> Void = { Geraetepush.loeschen() }
+    /// Ob die App das Ortungsrecht schon hat; die Alarmseite fragt es nie ab.
+    var ortungErlaubt: @MainActor () -> Bool = { false }
 }

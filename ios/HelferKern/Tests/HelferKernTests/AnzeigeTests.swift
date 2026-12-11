@@ -131,3 +131,19 @@ final class AnzeigeTests: XCTestCase {
         XCTAssertTrue(Anzeige.einwilligungOrtung.hasPrefix("Mit „\(Anzeige.michOrten)“"))
     }
 }
+
+/// Hinweis der Karte „Alarmierung“ unter iOS (LLH-2569): der wichtigste zuerst.
+final class AlarmHinweisTests: XCTestCase {
+    func testDerWichtigsteHinweisGilt() {
+        XCTAssertNil(Alarme.hinweis(mitteilungenAus: false, pushFehlt: false, kritischFehlt: false))
+        XCTAssertEqual(
+            Alarme.hinweis(mitteilungenAus: true, pushFehlt: true, kritischFehlt: true),
+            AlarmAnzeige.hinweisMitteilungenAus)
+        XCTAssertEqual(
+            Alarme.hinweis(mitteilungenAus: false, pushFehlt: true, kritischFehlt: true),
+            AlarmAnzeige.hinweisPushFehlt)
+        XCTAssertEqual(
+            Alarme.hinweis(mitteilungenAus: false, pushFehlt: false, kritischFehlt: true),
+            AlarmAnzeige.hinweisKritischFehlt)
+    }
+}

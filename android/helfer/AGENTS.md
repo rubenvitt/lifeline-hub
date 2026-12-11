@@ -76,7 +76,9 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
 - **Seite und Wirkung aus dem Kern:** welche Seite gilt, entscheidet `Anmeldung`, was der
   Ortungsdienst wann sendet `Sendeplan` (Takt, Puffer, Wiederholung), die Wire-Bodies stehen in
   `Wire.kt`, feste Texte in `Anzeige`. `HelferModell.kt` und `dienste/OrtungsDienst.kt` führen nur
-  aus; ein Dienst nach einem Neustart des Prozesses startet nicht von selbst (`START_NOT_STICKY`).
+  aus. Für eine Kopplung startet der Dienst nie von selbst (`START_NOT_STICKY`); nur die
+  eingeschaltete Alarmierung hält ihn mit `START_STICKY` und startet ihn nach Neustart und Update
+  (Abschnitt „Alarme“).
 - **Sitzung verschlüsselt:** das Cookie `lifeline_sid` liegt nur AES/GCM-verschlüsselt mit einem
   Schlüssel aus dem Android Keystore in den privaten Einstellungen (`dienste/Sitzungsablage.kt`),
   keine Sicherung (`allowBackup="false"`), Anfragen nur über `dienste/Serververbindung.kt`, ohne
@@ -120,7 +122,8 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
 
 - **Ein Dienst für Ortung und Empfang** mit einer Benachrichtigung, Typen
   `location|remoteMessaging`. Er startet beim Einlösen immer aus dem Vordergrund, ohne Ortung nur
-  mit `remoteMessaging`; kein FCM, kein Selbstneustart.
+  mit `remoteMessaging`; kein Pushdienst von Google. Die Kopplung startet nie von selbst wieder;
+  den Selbststart gibt es nur für die Alarmierung (Abschnitt „Alarme“).
 - **Empfang** über `GET /api/incidents/{id}/live` (Ereignis `helfer_auftrag`) ab `aktiv`; SSE-Lesen,
   Wiederverbinden, Ordnung, Quittungsstand und „Mitteilung ja/nein“ entscheidet `helferkern`
   (`Livestrom`, `Empfang`, `Auftraege`) mit den Fällen `src-tauri/faelle/helfer-auftrag.json`.
@@ -140,3 +143,50 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   (über dem Sperrbildschirm, ohne Inhalt; sichtbar macht sie die Mitteilung still). Ein Kanal ist
   unveränderlich: ein neuer Ton braucht eine neue Kanal-Kennung, die alte wird gelöscht.
   Erinnerungen entscheidet `Auftraege.erinnerungFaellig` (Fälle `erinnerung`), der Dienst prüft alle 15 s.
+
+## Alarme (ADR-0176, LLH-2568)
+
+- **Nur eigene Handys:** Karte „Alarmierung“ auf Zuhause nur am freigeschalteten Handy mit
+  Profil (`HelferModell.zeigtAlarmierung`). Der Schalter liegt unverschlüsselt in der
+  `Heimatablage` (`alarmierung`, kein Geheimnis). Der Wechsel auf „geteilt“ und ein 401 schalten
+  ihn aus.
+- **Ein Dienst:** `OrtungsDienst` hält bei Schalter an zusätzlich den Gerätestrom
+  `GET /api/helper-devices/me/live` (`dienste/Geraeteempfang.kt`), auch ohne Kopplung, dann nur
+  mit `remoteMessaging`. Das Ende einer Kopplung beendet nur Ortung und Auftragsempfang
+  (`beendeKopplung`); der Dienst endet erst, wenn weder Kopplung noch Schalter ihn braucht.
+  `START_STICKY` nur bei Schalter an. `Ortungsstand.dienstLaeuft` heißt nur „Dienst läuft“;
+  ob er eine Kopplung führt, sagt `Ortungsstand.kopplungImDienst` (Hinweis „Empfang starten“,
+  Vorgaben aus dem Hintergrund).
+- **Selbststart:** `dienste/SelbststartEmpfaenger.kt` (`BOOT_COMPLETED`, Recht
+  `RECEIVE_BOOT_COMPLETED`) und `PaketErsetzt` (`MY_PACKAGE_REPLACED`) starten den Dienst nur mit
+  Schalter an und freigeschaltetem Gerät (`Selbststart.soll` im Kern), nur als
+  `remoteMessaging`: `location` darf Android aus einem Empfänger nicht starten. Das Manifest
+  behält `location|remoteMessaging` (ADR-Prüfungen).
+- **Genau einmal klingeln:** Dienst und Modell laden `GET me/alarms` über
+  `Geraeteempfang.uebernimm`; `Alarmstand` merkt in einem synchronisierten Schritt, was
+  klingelt, und meldet `delivered`, sobald die Mitteilung am Gerät gemeldet hat (nie für den
+  Probealarm, `alarm_id` 0; ohne Netz beim nächsten Laden noch einmal). Jedes GET holt vorher
+  `Alarmstand.beginneLauf()`: ein Lauf, der vor einem schon übernommenen, einer Antwort, einem
+  Ende oder dem Vergessen begann, gilt nicht; eine eigene Antwort fällt nie auf `null` zurück,
+  beendete Alarme bleiben weg. „Fehlt“ heißt auf der Alarmseite nur aus einem Lauf nach dem
+  Öffnen „beendet“. Nach jedem (Neu-)Verbinden lädt der Dienst, denn der Strom wiederholt
+  nichts. Alarme nur im Speicher; das Ende einer Kopplung räumt `Alarmstand` nicht ab. Nach
+  Neustart oder Update ist der Alarmstand leer: offene, unbeantwortete Alarme klingeln erneut
+  (bewusst, lieber doppelt als verpasst).
+- **Alarmseite** in einem eigenen Vollbild-`Dialog`, damit sie über jedem Dialog der Seite
+  darunter liegt; Testzustände `alarm`, `alarm-beantwortet`, `alarm-ueber-blatt` (über „Ich bin
+  raus?“).
+- **Mitteilung** im Kanal „Alarmierung“ (`dienste/Alarmmitteilungen.kt`): Pagerton mit
+  `USAGE_ALARM`, `FLAG_INSISTENT`, Vollbild über `PagerActivity` (nur „Alarm“ und „Ansehen“,
+  Extra `lifeline.helfer.alarm`), `VISIBILITY_PRIVATE` mit öffentlicher Fassung „Alarm“.
+  Erinnerung nach `Alarme.erinnerungsstufe`, Prüfung alle 15 s. Kein Alarmtext und kein
+  Geräteschlüssel ins Log.
+- **Antwort und Anmelden:** Folgen aus dem Kern (`Alarme.antwortfolge`, `anmelden`,
+  `anmeldefolge`, Fälle `src-tauri/faelle/helfer-alarm.json`). Angemeldet wird mit `alarm_id`,
+  ohne Ziel, `track` nur mit schon erteiltem Ortungsrecht (die Alarmseite fragt nie). Antwortet
+  die Organisation mit 422 `tracking_not_allowed`, folgt ein zweiter Versuch ohne Ortung. Die
+  Phase geht dafür wie „Ich bin dabei“ über `DabeiGewaehlt` → `Eingeloest`.
+- **Hinweise der Karte:** Mitteilungen aus, Akku-Optimierung (Sprung in
+  `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`, kein Recht dafür), Vollbild verboten, einmal
+  nach dem Einschalten der Neustart-Satz, Strom nicht verbunden. „Probealarm an mich“ nur bei
+  stehendem Strom.
