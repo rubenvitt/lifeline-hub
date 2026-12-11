@@ -21,6 +21,8 @@ export interface ApiSendOptionen {
   /** Zusätzliche Köpfe; sie gehen den Schreibköpfen vor (die nachgeholte Abmeldung, LLH-1535,
    *  nennt so Benutzer und Sitzung, die sie beenden will, während der Tab niemanden zeigt). */
   koepfe?: Record<string, string>;
+  /** Frist in ms statt 15 s, für einen Aufruf, der länger rechnen darf (Vorformulieren, LLH-2308). */
+  fristMs?: number;
 }
 
 /** Optionen einer Queue-Anfrage: Besitzer und, falls bekannt, die Speicherkennung der Instanz
@@ -741,7 +743,7 @@ export async function apiSend<T>(
       credentials: 'same-origin',
       headers: oderNichts(headers),
       body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(optionen.fristMs ?? 15_000),
     });
     merkeServerzeit(res);
     if (!res.ok) return fehlerWerfen(res, lese403Pruefen(methode, pfad));

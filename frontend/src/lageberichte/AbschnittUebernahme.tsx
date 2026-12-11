@@ -7,7 +7,10 @@ import { ladeModulFreigaben } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
 import { useRollen } from '../components/instrument';
 import type { UebernahmeQuelle, Verfuegbarkeit } from './uebernahmeQuelle';
-import { standFeld, standJetzt } from './standFeld';
+import { standFeld, standJetzt, vorformuliertFeld } from './standFeld';
+import { ApiError, fehlerText } from '../api/client';
+import { ADAPTER_FEHLER_TEXT } from '../api/adapter';
+import type { AdapterFehler } from '../api/types';
 import { zeitpunkt } from '../anzeige/zeitDarstellung';
 
 /**
@@ -26,6 +29,11 @@ import { zeitpunkt } from '../anzeige/zeitDarstellung';
  *   gespeichert wird mit dem nächsten Speichern bzw. Autosave. Mit dem Text setzt sie den Stand
  *   der Übernahme (`lageberichte/standFeld.ts`, LLH-1357).
  *
+ * - **Vorformulieren** (LLH-2308, ADR-0178): nur mit `vorformulieren` (die Org hat ein
+ *   Sprachmodell angebunden). Das Faktenblatt der Quelle geht an das Modell, der Vorschlag nimmt
+ *   denselben Weg wie die Übernahme (Rückfrage, `onGeaendert`) und setzt dazu den Stand der
+ *   Vorformulierung. Scheitert das Modell, bleibt der Text und ein Hinweis nennt den Grund.
+ *
  * Die Seite rendert den Baustein nur im Schreibzweig (Entwurf und Schreibrecht).
  */
 export default function AbschnittUebernahme({
@@ -34,12 +42,15 @@ export default function AbschnittUebernahme({
   form,
   feld,
   onGeaendert,
+  vorformulieren,
 }: {
   quelle: UebernahmeQuelle;
   einsatzId: number;
   form: FormInstance;
   feld: string;
   onGeaendert: () => void;
+  /** Schickt das Faktenblatt an das Sprachmodell der Org; fehlt ohne Anbindung. */
+  vorformulieren?: (facts: string) => Promise<string>;
 }) {
   // Dieselbe Abfrage wie `useModulFreigabe` (gemeinsamer Cache).
   const freigabenQuery = useQuery({
@@ -49,8 +60,10 @@ export default function AbschnittUebernahme({
   const qc = useQueryClient();
   const { konventionen } = useAnzeigeKonventionen();
   const { token } = useRollen();
-  const [laeuft, setLaeuft] = useState(false);
-  const [ersetzen, setErsetzen] = useState<string | null>(null);
+  const [laeuft, setLaeuft] = useState<'uebernahme' | 'modell' | null>(null);
+  // Der Vorschlag wartet auf die Rückfrage samt Art, damit „Ersetzen“ den richtigen Stand setzt.
+  const [ersetzen, setErsetzen] = useState<{ text: string; vorformuliert: boolean } | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
 
   const freigaben = freigabenQuery.data;
   if (freigaben == null && !freigabenQuery.isError) return null;
@@ -71,27 +84,36 @@ export default function AbschnittUebernahme({
     );
   }
 
-  // Mit dem Text der Stand der Übernahme (LLH-1357), auch nach „Ersetzen“.
-  const einsetzen = (text: string) => {
+  // Mit dem Text der Stand der Übernahme (LLH-1357), auch nach „Ersetzen“. Ein vorformulierter
+  // Text trägt dazu den Stand der Vorformulierung; ein übernommener räumt ihn (LLH-2308).
+  const einsetzen = (text: string, vorformuliert: boolean) => {
+    const jetzt = standJetzt();
     form.setFieldValue(feld, text);
-    form.setFieldValue(standFeld(feld), standJetzt());
+    form.setFieldValue(standFeld(feld), jetzt);
+    form.setFieldValue(vorformuliertFeld(feld), vorformuliert ? jetzt : undefined);
     onGeaendert();
   };
 
-  const uebernehmen = async () => {
-    setLaeuft(true);
+  const fuellen = async (art: 'uebernahme' | 'modell') => {
+    setLaeuft(art);
+    setFehler(null);
     try {
-      const text = await quelle.erzeuge({
+      const fakten = await quelle.erzeuge({
         qc,
         einsatzId,
         freigaben,
         dtg: (iso) => zeitpunkt(iso, konventionen),
       });
+      const vorformuliert = art === 'modell' && vorformulieren != null;
+      const text = vorformuliert ? await vorformulieren(fakten) : fakten;
       const bisher = form.getFieldValue(feld);
-      if (typeof bisher === 'string' && bisher.trim() !== '') setErsetzen(text);
-      else einsetzen(text);
+      if (typeof bisher === 'string' && bisher.trim() !== '') setErsetzen({ text, vorformuliert });
+      else einsetzen(text, vorformuliert);
+    } catch (e) {
+      if (art !== 'modell') throw e;
+      setFehler(`Vorformulieren gescheitert: ${modellFehlerText(e)}`);
     } finally {
-      setLaeuft(false);
+      setLaeuft(null);
     }
   };
 
@@ -99,20 +121,35 @@ export default function AbschnittUebernahme({
     <Flex
       className="lagebericht-no-print"
       align="center"
+      wrap
       gap={token.marginXS}
       style={{ marginBottom: token.marginXS }}
     >
-      <Button onClick={() => void uebernehmen()} loading={laeuft}>
+      <Button onClick={() => void fuellen('uebernahme')} loading={laeuft === 'uebernahme'}>
         {quelle.knopf}
       </Button>
+      {vorformulieren && (
+        <Button
+          onClick={() => void fuellen('modell')}
+          loading={laeuft === 'modell'}
+          disabled={laeuft === 'uebernahme'}
+        >
+          Vorformulieren
+        </Button>
+      )}
       {quelle.unterzeile && <Typography.Text type="secondary">{quelle.unterzeile}</Typography.Text>}
+      {fehler && (
+        <Typography.Text type="danger" role="status">
+          {fehler}
+        </Typography.Text>
+      )}
       <Modal
         open={ersetzen != null}
         title={quelle.ersetzenTitel}
         okText="Ersetzen"
         cancelText="Abbrechen"
         onOk={() => {
-          if (ersetzen != null) einsetzen(ersetzen);
+          if (ersetzen != null) einsetzen(ersetzen.text, ersetzen.vorformuliert);
           setErsetzen(null);
         }}
         onCancel={() => setErsetzen(null)}
@@ -121,4 +158,12 @@ export default function AbschnittUebernahme({
       </Modal>
     </Flex>
   );
+}
+
+/** Der Grund eines gescheiterten Modellrufs: ein Code des Rahmens als Text, sonst die Meldung. */
+function modellFehlerText(e: unknown): string {
+  if (e instanceof ApiError && e.status === 502 && e.message in ADAPTER_FEHLER_TEXT) {
+    return ADAPTER_FEHLER_TEXT[e.message as AdapterFehler];
+  }
+  return fehlerText(e, 'unbekannter Fehler');
 }

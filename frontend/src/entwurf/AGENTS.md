@@ -78,6 +78,12 @@ Gilt für `frontend/src/entwurf/`, `frontend/src/lageberichte/`, `pages/BefehlDe
   `lageberichte/startinhalt.ts`, das je Abschnitt `erzeuge` der Quelle ruft (kein zweiter
   Wortlaut); nicht freie Quelle, unbekannte Freigaben oder ein Wurf stehen als „— (Grund)“ im
   Abschnitt, ohne Abruf der gesperrten Quelle.
+- **Vorformulieren** (LLH-2308, ADR-0178): „Vorformulieren“ hängt an `AbschnittUebernahme`
+  (Prop `vorformulieren`, nur wenn `…/situation-reports/language-model` `available` meldet) und
+  schickt nur den Text von `erzeuge` der Quelle; der Vorschlag nimmt den Weg der Übernahme
+  (Rückfrage, `onGeaendert`) und setzt `vorformuliert_at` neben `uebernommen_at`
+  (`lageberichte/standFeld.ts`, Marke `VorformuliertMarke`). Eine Übernahme danach räumt
+  `vorformuliert_at`, Bearbeiten nicht. `LageberichtText` nennt die vorformulierten Abschnitte.
 - **Stand der Übernahme** (LLH-1357, Spec `lagevortrag-uebernahme`): Jeder dieser Füllwege setzt
   mit dem Text `uebernommen_at` am Abschnitt (Wire-Format, nur über
   `lageberichte/standFeld.ts`); er steht im JSON der Abschnitte, keine Spalte, und das

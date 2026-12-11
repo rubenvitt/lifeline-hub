@@ -12,7 +12,9 @@ import {
   aktualisiereLagebericht,
   gibLageberichtFrei,
   ladeLagebericht,
+  ladeSprachmodellVerfuegbar,
   schreibeLageberichtFort,
+  vorformuliereAbschnitt,
 } from '../api/lageberichte';
 import type { LageberichtAbschnitt, LageberichtAnzeige } from '../api/types';
 import { vorlage } from '../lageberichte/vorlagen';
@@ -27,10 +29,13 @@ import LeereAbschnitteFuellen from '../lageberichte/LeereAbschnitteFuellen';
 import UebernahmeStand from '../lageberichte/UebernahmeStand';
 import {
   UEBERNOMMEN_FIELD,
+  VORFORMULIERT_FIELD,
   standFeld,
   verwerfeStandGeleerter,
+  vorformuliertFeld,
   type Staende,
 } from '../lageberichte/standFeld';
+import VorformuliertMarke from '../lageberichte/VorformuliertMarke';
 import { UEBERNAHMEN, uebernahmeFuer } from '../lageberichte/uebernahmen';
 import { einstiegsAbschnitt } from '../entwurf/Einstiegsfokus';
 import FreigabeDialog from '../entwurf/FreigabeDialog';
@@ -79,6 +84,7 @@ type FormWerte = {
   zeitstand?: Dayjs;
   [VERTEILER_FIELD]?: VerteilerFormValues;
   [UEBERNOMMEN_FIELD]?: Staende;
+  [VORFORMULIERT_FIELD]?: Staende;
 } & Record<string, string | Dayjs | VerteilerFormValues | Staende | undefined>;
 
 export default function LageberichtDetailPage() {
@@ -139,6 +145,18 @@ function LageberichtDetail() {
       : false,
   );
   const verteilerSync = useVerteilerSync(verteilerQuellen);
+  // Ob die Org ein Sprachmodell angebunden hat (LLH-2308, ADR-0178): nur im Entwurf eines
+  // Lagevortrags zur Information mit Schreibrecht gefragt; ohne Antwort kein Knopf.
+  const sprachmodell =
+    useQuery({
+      queryKey: einsatzKeys.sprachmodell(einsatzId),
+      queryFn: () => ladeSprachmodellVerfuegbar(einsatzId),
+      enabled:
+        vorlageKey === 'lagebericht' &&
+        berichtQuery.data?.status === 'entwurf' &&
+        einsatzQuery.data != null &&
+        darfImEinsatzSchreiben(einsatzQuery.data, 'lageberichte'),
+    }).data?.available === true;
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: einsatzKeys.lagebericht(einsatzId, berichtId) });
     qc.invalidateQueries({ queryKey: einsatzKeys.lageberichte(einsatzId) });
@@ -149,14 +167,18 @@ function LageberichtDetail() {
   const speichern = (werte: FormWerte) => {
     const v = vorlage(berichtQuery.data!.vorlage)!;
     const staende = werte[UEBERNOMMEN_FIELD];
+    const vorformuliert = werte[VORFORMULIERT_FIELD];
     const abschnitte: LageberichtAbschnitt[] = v.abschnitte.map((a) => {
       const text = werte[a.schluessel];
       const stand = staende?.[a.schluessel];
+      const modell = vorformuliert?.[a.schluessel];
       return {
         schluessel: a.schluessel,
         text: typeof text === 'string' ? text : '',
         // Der Stand der Übernahme reist im Abschnitt (LLH-1357); fehlt er, war es Text von Hand.
         ...(stand ? { uebernommen_at: stand } : {}),
+        // Ebenso der Stand der Vorformulierung (LLH-2308).
+        ...(modell ? { vorformuliert_at: modell } : {}),
       };
     });
     // Der Verteiler nur bei einer Änderung und innerhalb der Grenzen (`useVerteilerSync`, LLH-1172).
@@ -207,11 +229,14 @@ function LageberichtDetail() {
       // Jeder Schlüssel ausdrücklich, auch ohne Stand: `setFieldsValue` mischt verschachtelte
       // Werte, ein fehlender Schlüssel ließe einen alten Stand im Formular stehen.
       const staende: Staende = {};
+      const vorformuliert: Staende = {};
       for (const a of b.abschnitte) {
         werte[a.schluessel] = a.text;
         staende[a.schluessel] = a.uebernommen_at ?? undefined;
+        vorformuliert[a.schluessel] = a.vorformuliert_at ?? undefined;
       }
       werte[UEBERNOMMEN_FIELD] = staende;
+      werte[VORFORMULIERT_FIELD] = vorformuliert;
       return werte;
     },
     speichern,
@@ -241,14 +266,25 @@ function LageberichtDetail() {
             form={form}
             feld={a.schluessel}
             onGeaendert={markiereGeaendert}
+            vorformulieren={
+              sprachmodell
+                ? (facts) =>
+                    vorformuliereAbschnitt(einsatzId, berichtId, a.schluessel, facts).then(
+                      (r) => r.text,
+                    )
+                : undefined
+            }
           />
           <Feld name={standFeld(a.schluessel)} noStyle>
             <UebernahmeStand grenze={standGrenze} />
           </Feld>
+          <Feld name={vorformuliertFeld(a.schluessel)} noStyle>
+            <VorformuliertMarke />
+          </Feld>
         </>
       ) : null;
     },
-    [einsatzId, form, markiereGeaendert, vorlageKey, standGrenze],
+    [einsatzId, berichtId, form, markiereGeaendert, vorlageKey, standGrenze, sprachmodell],
   );
 
   /** Speichern → Freigeben → Dialog, gemeinsam mit dem Zwilling (`entwurf/useDokumentFreigabe.ts`). */

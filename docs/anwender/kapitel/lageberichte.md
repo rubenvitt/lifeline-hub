@@ -2,7 +2,7 @@
 titel: Lageberichte
 gruppen: [fuehrung]
 reihenfolge: 420
-quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/lageberichte/lagevortragAnlegen.ts, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, src/routes/threema_callback.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, src/routes/lagemonitor.rs]
+quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/lageberichte/lagevortragAnlegen.ts, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, src/routes/threema_callback.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, src/routes/lagemonitor.rs, frontend/src/lageberichte/VorformuliertMarke.tsx, frontend/src/lageberichte/LageberichtText.tsx, src/lagebericht/vorformulieren.rs, src/adapter/sprachmodell.rs]
 ---
 
 ## Überblick
@@ -63,6 +63,8 @@ sie.
    Abschnitts ein Knopf, der Inhalte übernimmt, etwa „Aus Kräfteübersicht und Führungsorganisation
    übernehmen“ in „Eigene Lage“. Sind dort Abschnitte leer, füllt „Leere Abschnitte aus dem
    Lagebild füllen“ über der Gliederung alle auf einmal; gefüllte bleiben, wie sie sind.
+   Hat die Organisation ein Sprachmodell angebunden, steht daneben „Vorformulieren“: das
+   Sprachmodell schreibt aus denselben Inhalten einen vortragbaren Absatz in den Abschnitt.
 
    ![Entwurf mit Gliederung links und „Leere Abschnitte aus dem Lagebild füllen“ darüber, Titel, Zeitstand und Verteiler und den offenen Abschnitten, darin „Eigene Lage“ mit übernommener Kräfteübersicht](../bilder/lageberichte/entwurf.png)
 
@@ -179,6 +181,26 @@ Vier ähnliche Wörter, vier verschiedene Dinge:
 - Steht im Abschnitt schon Text, fragt die App vor der Übernahme „… ersetzen?“; „Ersetzen“
   überschreibt ihn. „Leere Abschnitte aus dem Lagebild füllen“ fragt nicht, denn es ersetzt
   nichts: Was beim Eintreffen der Daten schon Text trägt, bleibt.
+
+### Vorformulieren mit Sprachmodell
+
+- „Vorformulieren“ steht nur an den vier Abschnitten mit Übernahme, nur im Entwurf eines
+  Lagevortrags zur Information, nur mit Schreibrecht und nur, wenn die Organisation eine Anbindung
+  „Sprachmodell“ eingerichtet hat und sie nicht angehalten ist (Kapitel
+  [Anbindungen](anbindungen.md)). Ohne diese Anbindung verbindet sich die App mit keinem
+  Sprachmodell.
+- Ans Sprachmodell geht nur, was die Übernahme dieses Abschnitts liefert, und der Name des
+  Abschnitts: Zahlen, Nummern, Arten, Zeiten und die Erläuterungen der Gefahrengebiete, keine
+  Namen und kein Freitext aus Aufträgen, Meldungen, Einsatztagebuch, Betroffenen oder Schäden.
+- Der Vorschlag ist ein Entwurf: Er steht im Textfeld und lässt sich bearbeiten wie jeder Text.
+  Steht schon Text im Abschnitt, fragt die App vorher wie bei der Übernahme.
+- Über dem Text steht dann „Vorformuliert mit Sprachmodell“ mit der Datum-Zeit-Gruppe. Die Marke
+  bleibt nach dem Bearbeiten; erst wer den Abschnitt ganz leert oder neu übernimmt, entfernt sie.
+  Der freigegebene Bericht, sein Druck und sein Eintrag im Einsatztagebuch nennen am Ende
+  „Vorformuliert mit Sprachmodell:“ und die betroffenen Abschnitte.
+- Antwortet das Sprachmodell nicht innerhalb von 20 Sekunden oder mit einem Fehler, bleibt der
+  Abschnitt, wie er war, und neben dem Knopf steht „Vorformulieren gescheitert:“ mit dem Grund.
+  Ohne Netz zum Sprachmodell geht alles andere wie sonst.
 
 ### Speichern
 
