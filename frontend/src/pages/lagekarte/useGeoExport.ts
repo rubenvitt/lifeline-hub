@@ -1,3 +1,4 @@
+import { App } from 'antd';
 import { useMemo, useRef, useState } from 'react';
 import type { Nebenweg } from '../../components/EinsatzSeite';
 import { exportDateiname, speichereDatei } from '../../components/dateiSpeichern';
@@ -16,6 +17,9 @@ export const EXPORT_LAEUFT = 'läuft';
 export const EXPORT_KMZ = 'Exportieren: Google Earth (KMZ)';
 export const EXPORT_GEOJSON = 'Exportieren: GIS (GeoJSON)';
 export const EXPORT_GPX = 'Exportieren: Fireboard (GPX)';
+/** Meldung nach dem Speichern: nennt, was keine Datei enthält (LLH-2331, wie `EXPORT_OHNE`). */
+export const EXPORT_GESPEICHERT =
+  'Lagekarte exportiert · ohne Personen, Tiere, Lagemeldungen, Führungsfunktionen, Fremdebenen und Freitexte';
 
 /**
  * Die Lagekarte als Datei für Google Earth (KMZ), GIS (GeoJSON) und Fireboard (GPX, LLH-2128) —
@@ -33,6 +37,7 @@ export function useGeoExport(
   einsatzId: number,
   beginneExport?: () => (fehler: unknown) => void,
 ): { nebenwege: Nebenweg[] } {
+  const { message } = App.useApp();
   const objekte = useMemo(() => (eingabe ? collectExportObjekte(eingabe) : []), [eingabe]);
   const leer = objekte.length === 0;
   // Die Sperre greift synchron (Ref) und zeigt sich am Eintrag (State).
@@ -70,6 +75,7 @@ export function useGeoExport(
             try {
               const datei = await erzeuge(eingabe.stand ?? serverJetzt().toDate());
               speichereDatei(datei, exportDateiname('lagekarte', einsatzId, endung));
+              message.success(EXPORT_GESPEICHERT);
             } catch (e) {
               meldeFehler?.(e);
             } finally {
@@ -95,7 +101,7 @@ export function useGeoExport(
         (s) => new Blob([writeGpx(objekte, meta(s))], { type: GPX_MEDIENTYP }),
       ),
     ];
-  }, [eingabe, einsatzId, leer, objekte, beginneExport, laufend]);
+  }, [eingabe, einsatzId, leer, objekte, beginneExport, laufend, message]);
 
   return { nebenwege };
 }
