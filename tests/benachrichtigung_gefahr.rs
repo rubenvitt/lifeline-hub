@@ -261,7 +261,11 @@ async fn hochstufen_auf_akut_meldet_gefahr_verschaerft() {
     // Das Gebiet ist schon akut: eine weitere Zelle und dieselbe Zelle erneut melden nichts.
     bewerten("explosion", "sachwerte", "akut").await;
     bewerten("atemgifte", "menschen", "akut").await;
-    assert_eq!(w.zeilen().await.len(), 2, "schon akut, kein zweiter Hinweis");
+    assert_eq!(
+        w.zeilen().await.len(),
+        2,
+        "schon akut, kein zweiter Hinweis"
+    );
 
     // Erst unter „akut“, dann wieder hinauf: ein neuer Übergang meldet erneut.
     bewerten("explosion", "sachwerte", "mittel").await;
