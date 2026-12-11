@@ -5,12 +5,13 @@
  *
  * - KML 2.2: ein `Style` je Zeichenschlüssel (Icon, Beschriftung), ein `Folder` je Art, Geometrie
  *   `clampToGround`. Farben sind `aabbggrr` ({@link kmlFarbe}).
- * - **Keine `description`** (Anti-Ziel Freitext); `ExtendedData` trägt nur `lfh:art` und
+ * - **Keine `description` am Placemark** (Anti-Ziel Freitext); nur das `Document` trägt den festen
+ *   Satz {@link EXPORT_OHNE} (LLH-2331). `ExtendedData` trägt nur `lfh:art` und
  *   `lfh:zeichen`. Alle Texte sind XML-escaped, unzulässige Steuerzeichen entfallen.
  * - Die Icon-Datei benennt `iconPfad` (`iconDateiname` im KMZ); den Inhalt rastert
  *   `zeichenPng.ts`.
  */
-import type { ExportArt, ExportGeometrie, ExportObjekt } from './geoExport';
+import { EXPORT_OHNE, type ExportArt, type ExportGeometrie, type ExportObjekt } from './geoExport';
 import { escapeXml as esc } from './xmlText';
 
 export const KML_MEDIENTYP = 'application/vnd.google-earth.kml+xml';
@@ -160,7 +161,8 @@ export function writeKml(
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>' +
-    `<name>${esc(`${meta.einsatzName} – Stand ${stand} UTC`)}</name>${styles}${folder}` +
+    `<name>${esc(`${meta.einsatzName} – Stand ${stand} UTC`)}</name>` +
+    `<description>${esc(EXPORT_OHNE)}</description>${styles}${folder}` +
     '</Document></kml>\n'
   );
 }

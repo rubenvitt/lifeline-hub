@@ -1,6 +1,6 @@
 import type { Drawing } from '@einsatzzeichen/schema';
 import { describe, expect, it } from 'vitest';
-import type { ExportObjekt } from './geoExport';
+import { EXPORT_OHNE, type ExportObjekt } from './geoExport';
 import { writeGeojson } from './geojsonWriter';
 
 const META = { stand: new Date('2026-11-24T09:05:07Z'), einsatzName: 'Hochwasser Nord' };
@@ -41,6 +41,7 @@ function lies(objekte: ExportObjekt[]) {
     crs?: unknown;
     'lfh:stand': string;
     'lfh:quelle': string;
+    'lfh:hinweis': string;
     features: {
       type: string;
       geometry: { type: string; coordinates: unknown };
@@ -55,6 +56,7 @@ describe('writeGeojson', () => {
     expect(fc.type).toBe('FeatureCollection');
     expect(fc['lfh:stand']).toBe('2026-11-24 09:05:07');
     expect(fc['lfh:quelle']).toBe('Lifeline Hub');
+    expect(fc['lfh:hinweis']).toBe(EXPORT_OHNE);
     expect('crs' in fc).toBe(false);
   });
 

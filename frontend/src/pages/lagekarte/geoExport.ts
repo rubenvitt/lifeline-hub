@@ -100,6 +100,14 @@ export interface ExportEingabe {
   stand: Date | null;
 }
 
+/**
+ * Was keine Exportdatei enthält, als fester Satz in jeder Datei (LLH-2331, Entwurf
+ * `docs/superpowers/specs/2026-12-11-tollk0z5-ausgaben-kennzeichnen-design.md`): wer die Datei
+ * weitergibt, sieht so, dass sie weniger zeigt als die Karte.
+ */
+export const EXPORT_OHNE =
+  'Ohne Personen, Tiere, Lagemeldungen, Führungsfunktionen, Fremdebenen und Freitexte.';
+
 /** Die abschließende Liste der Markertypen im Export (Spec-Tabelle, „Meine Wahl“). */
 export const EXPORT_MARKER_ARTEN: Partial<Record<MarkerTyp, ExportArt>> = {
   freies_zeichen: 'freies_zeichen',
