@@ -118,5 +118,5 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   `tracking_not_allowed`: einmal ohne Ortung, wie Android); eine Antwort zur Zeit,
   keine Wiederholung von selbst („Erneut anmelden“). Alarme nur im Speicher, kein Log von Text,
   Token oder Schlüssel. **Testzustände:** `alarmierung`, `alarmierung-hinweis`, `alarm`,
-  `alarm-beantwortet`, nur iOS `alarm-ueber-blatt` (Alarmseite im eigenen Fenster über jedem Blatt); Modelltests über die Naht `HelferModell.netz`
+  `alarm-beantwortet`, `alarm-ueber-blatt` (Alarmseite im eigenen Fenster über jedem Blatt, wie Android); Modelltests über die Naht `HelferModell.netz`
   (`Serververbindung.Transport`) und `Alarmsystem`.
