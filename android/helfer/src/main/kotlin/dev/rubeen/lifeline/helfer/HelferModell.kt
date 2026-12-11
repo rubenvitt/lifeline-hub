@@ -2095,18 +2095,17 @@ object Beispiel {
     const val ABGELEHNT = 7L
     const val AUFGEHOBEN = 9L
 
-    /** Jetzt in der Form des Servers (UTC, `yyyy-MM-dd HH:mm:ss`). */
-    /** Ein offener Alarm (ADR-0176) vor vier Minuten. */
-    val alarm: HelferAlarm
-        get() = HelferAlarm(
-            id = 3,
-            incidentId = 7,
-            keyword = "ÜBUNG – Starkregen Musterstadt",
-            location = "Musterstadt, Bauhof Am Markt 4",
-            text = "Sandsäcke füllen, Treffpunkt Tor 2",
-            triggeredAt = jetzt(4),
-        )
+    /** Ein offener Alarm (ADR-0176) mit fester Zeit wie in der iOS-App (UTC wie vom Server). */
+    val alarm = HelferAlarm(
+        id = 3,
+        incidentId = 7,
+        keyword = "ÜBUNG – Starkregen Musterstadt",
+        location = "Musterstadt, Bauhof Am Markt 4",
+        text = "Sandsäcke füllen, Treffpunkt Tor 2",
+        triggeredAt = "2026-11-25 13:58:00",
+    )
 
+    /** Jetzt in der Form des Servers (UTC, `yyyy-MM-dd HH:mm:ss`). */
     fun jetzt(minus: Long = 0): String =
         java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .format(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(minus))

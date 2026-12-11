@@ -154,7 +154,9 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   `GET /api/helper-devices/me/live` (`dienste/Geraeteempfang.kt`), auch ohne Kopplung, dann nur
   mit `remoteMessaging`. Das Ende einer Kopplung beendet nur Ortung und Auftragsempfang
   (`beendeKopplung`); der Dienst endet erst, wenn weder Kopplung noch Schalter ihn braucht.
-  `START_STICKY` nur bei Schalter an.
+  `START_STICKY` nur bei Schalter an. `Ortungsstand.dienstLaeuft` heißt nur „Dienst läuft“;
+  ob er eine Kopplung führt, sagt `Ortungsstand.kopplungImDienst` (Hinweis „Empfang starten“,
+  Vorgaben aus dem Hintergrund).
 - **Selbststart:** `dienste/SelbststartEmpfaenger.kt` (`BOOT_COMPLETED`, Recht
   `RECEIVE_BOOT_COMPLETED`) und `PaketErsetzt` (`MY_PACKAGE_REPLACED`) starten den Dienst nur mit
   Schalter an und freigeschaltetem Gerät (`Selbststart.soll` im Kern), nur als
@@ -162,9 +164,18 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   behält `location|remoteMessaging` (ADR-Prüfungen).
 - **Genau einmal klingeln:** Dienst und Modell laden `GET me/alarms` über
   `Geraeteempfang.uebernimm`; `Alarmstand` merkt in einem synchronisierten Schritt, was
-  klingelt, und meldet einmal `delivered` (nie für den Probealarm, `alarm_id` 0). Nach jedem
-  (Neu-)Verbinden lädt der Dienst, denn der Strom wiederholt nichts. Alarme nur im Speicher;
-  das Ende einer Kopplung räumt `Alarmstand` nicht ab.
+  klingelt, und meldet `delivered`, sobald die Mitteilung am Gerät gemeldet hat (nie für den
+  Probealarm, `alarm_id` 0; ohne Netz beim nächsten Laden noch einmal). Jedes GET holt vorher
+  `Alarmstand.beginneLauf()`: ein Lauf, der vor einem schon übernommenen, einer Antwort, einem
+  Ende oder dem Vergessen begann, gilt nicht; eine eigene Antwort fällt nie auf `null` zurück,
+  beendete Alarme bleiben weg. „Fehlt“ heißt auf der Alarmseite nur aus einem Lauf nach dem
+  Öffnen „beendet“. Nach jedem (Neu-)Verbinden lädt der Dienst, denn der Strom wiederholt
+  nichts. Alarme nur im Speicher; das Ende einer Kopplung räumt `Alarmstand` nicht ab. Nach
+  Neustart oder Update ist der Alarmstand leer: offene, unbeantwortete Alarme klingeln erneut
+  (bewusst, lieber doppelt als verpasst).
+- **Alarmseite** in einem eigenen Vollbild-`Dialog`, damit sie über jedem Dialog der Seite
+  darunter liegt; Testzustände `alarm`, `alarm-beantwortet`, `alarm-ueber-blatt` (über „Ich bin
+  raus?“).
 - **Mitteilung** im Kanal „Alarmierung“ (`dienste/Alarmmitteilungen.kt`): Pagerton mit
   `USAGE_ALARM`, `FLAG_INSISTENT`, Vollbild über `PagerActivity` (nur „Alarm“ und „Ansehen“,
   Extra `lifeline.helfer.alarm`), `VISIBILITY_PRIVATE` mit öffentlicher Fassung „Alarm“.
