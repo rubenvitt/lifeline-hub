@@ -1,7 +1,7 @@
 ---
 id: ADR-0178
 titel: Ein Sprachmodell formuliert Lageberichtsabschnitte nur aus dem Faktenblatt und nur als gekennzeichneten Entwurf
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-12-11
 gilt_fuer:
   - src/lagebericht/**
@@ -27,12 +27,21 @@ herleitung:
 - MUST NOT: Faktenblatt oder Antwort des Modells stehen in einem Log oder einer Fehlermeldung.
 - MUST: Die Route schreibt nichts; der Vorschlag ersetzt den Abschnitt erst im Editor, nach
   Rückfrage bei nicht leerem Abschnitt, und setzt `vorformuliert_at` am Abschnitt.
-- MUST: Lesefassung und Druck nennen die Abschnitte mit `vorformuliert_at`.
+- MUST: Die freigegebene Fassung (Lesetext `LageberichtText`, Druck, ETB-Snapshot) nennt die
+  Abschnitte mit `vorformuliert_at`.
 - SHOULD: Ein Fehler des Modells lässt den Abschnitt unverändert und nennt den Grund als Code.
 
 ## Prüfung
 
-manuell: Status vorgeschlagen; die Prüfung entsteht mit der Umsetzung.
+```sh
+verlange 'sprachmodell_art::SprachmodellArt' src/adapter/art.rs
+verlange 'live_kontext\(' src/lagebericht/vorformulieren.rs
+verlange 'fn vorformuliert\(' src/lagebericht/mod.rs
+verlange 'Vorformuliert mit Sprachmodell' src/vorlagendokument/mod.rs
+verlange 'vorformulierteAbschnitte' frontend/src/lageberichte/LageberichtText.tsx
+verbiete 'tracing::[a-z]+!\(.*(facts|text|anfrage)' src/lagebericht/vorformulieren.rs src/adapter/sprachmodell.rs
+verbiete 'reqwest::Client' src/adapter/sprachmodell.rs src/adapter/sprachmodell_art.rs src/lagebericht/vorformulieren.rs
+```
 
 ## Kontext
 
