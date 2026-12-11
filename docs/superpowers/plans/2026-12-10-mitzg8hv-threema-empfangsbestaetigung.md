@@ -60,7 +60,7 @@ wiederholt.
 ### Task 2: Migration, Fortschreiben, Wire `read_at`
 
 **Files:**
-- Create: `migrations/0455_ausgang_gelesen.sql` (nächste freie Nummer, vorher `git fetch origin alpha` + `scripts/check-migrationen.sh`)
+- Create: `migrations/0456_ausgang_gelesen.sql` (nächste freie Nummer, vorher `git fetch origin alpha` + `scripts/check-migrationen.sh`)
 - Modify: `src/ausgang/repo.rs` (ZEILE/Spalten um `gelesen_at`; „Erneut senden“ leert `gelesen_at` neben `zugestellt_at`; neue Funktion), `src/ausgang/mod.rs` (`read_at`), `src/ausgang/zustand.rs` (Kommentar `Zugestellt`: Fax oder Threema per Callback)
 - Generated: `frontend/src/api/types.generated.ts`, `frontend/src/api/openapi.json` (`scripts/check-typ-codegen.sh`)
 
