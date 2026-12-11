@@ -203,9 +203,6 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
         seiteDarunter = listOf(modell.phase, modell.offenerAuftrag, scannt),
     )
 
-    // Alarmseite (ADR-0176): Ebene über jeder Phase, aus Mitteilung, Vollbild oder Band.
-    if (modell.alarmGeoeffnet) AlarmSeite(modell)
-
     // Ein neuer Scan während einer Anmeldung: erst fragen, ob die alte enden soll.
     if (modell.ausstehenderScan != null) {
         BackHandler { modell.bestaetigeNeuenScan(false) }
@@ -222,6 +219,10 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
             dismissButton = { TextButton(onClick = { modell.bestaetigeNeuenScan(false) }) { Text("Abbrechen") } },
         )
     }
+
+    // Alarmseite (ADR-0176): eigenes Fenster über jeder Phase und jedem Dialog, aus Mitteilung,
+    // Vollbild oder Band; zuletzt, damit sie auch über „Neue Einladung“ liegt.
+    if (modell.alarmGeoeffnet) AlarmSeite(modell)
 }
 
 private val STANDORT = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

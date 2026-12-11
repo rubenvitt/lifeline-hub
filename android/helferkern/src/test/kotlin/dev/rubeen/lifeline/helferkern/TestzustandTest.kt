@@ -32,6 +32,7 @@ class TestzustandTest {
                 "sichtung-uebersicht", "sichtung-patient", "sichtung-beenden", "sichtung-senden",
                 "sichtung-verbunden", "sichtung-vorgemerkt", "sichtung-nicht-zustellbar",
                 "alarmierung", "alarmierung-hinweis", "alarm", "alarm-beantwortet",
+                "alarm-ueber-blatt",
             ),
             Testzustand.entries.map { it.wert },
         )

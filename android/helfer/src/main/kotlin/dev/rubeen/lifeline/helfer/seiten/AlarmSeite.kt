@@ -1,6 +1,5 @@
 package dev.rubeen.lifeline.helfer.seiten
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,6 +27,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import dev.rubeen.lifeline.helfer.HelferModell
 import dev.rubeen.lifeline.helfer.R
 import dev.rubeen.lifeline.helfer.ui.Stil
@@ -117,10 +118,21 @@ fun OffenerAlarmBand(modell: HelferModell) {
  * Alarmseite über jeder Phase: Stichwort, Ort, Text, Zeit und „Komme“, „Komme in …“ (5/10/15/30),
  * „Komme nicht“. Eine Antwort steht oben als „Deine Antwort“ und bleibt änderbar, solange der
  * Alarm offen ist; beendet stehen nur der Satz und „Zurück“. Der Probealarm zeigt nur Titel und Text.
+ * In einem eigenen Vollbild-Fenster, damit sie auch über einem offenen Dialog der Seite darunter
+ * liegt (Ziel ändern, „Ich bin raus?“, Menüs); Zurück schließt sie.
  */
 @Composable
 fun AlarmSeite(modell: HelferModell) {
-    BackHandler { modell.schliesseAlarm() }
+    Dialog(
+        onDismissRequest = modell::schliesseAlarm,
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false),
+    ) {
+        AlarmSeiteInhalt(modell)
+    }
+}
+
+@Composable
+private fun AlarmSeiteInhalt(modell: HelferModell) {
     val f = farbe
     Seite(modifier = Modifier.testTag("alarmseite")) {
         Row(verticalAlignment = Alignment.CenterVertically) {

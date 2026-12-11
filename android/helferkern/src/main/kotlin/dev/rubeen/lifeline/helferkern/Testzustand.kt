@@ -124,7 +124,13 @@ enum class Testzustand(val wert: String) {
     ALARM("alarm"),
 
     /** Alarmseite mit der Antwort „Komme in 10 min“. */
-    ALARM_BEANTWORTET("alarm-beantwortet");
+    ALARM_BEANTWORTET("alarm-beantwortet"),
+
+    /**
+     * Ein Alarm kommt, während ein Dialog offen ist (Android: „Ich bin raus?“; iOS: das Blatt
+     * „Ich bin dabei“); die Alarmseite liegt darüber.
+     */
+    ALARM_UEBER_BLATT("alarm-ueber-blatt");
 
     companion object {
         const val EXTRA = "lifeline.helfer.testzustand"

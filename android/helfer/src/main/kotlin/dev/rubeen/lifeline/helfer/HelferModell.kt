@@ -1915,12 +1915,7 @@ class HelferModell(
                 return
             }
             Testzustand.ALARM, Testzustand.ALARM_BEANTWORTET -> {
-                val a = if (testzustand == Testzustand.ALARM) Beispiel.alarm else Beispiel.alarm.copy(response = Alarme.COMING_IN, minutes = 10)
-                alarmierungAn = true
-                alarmVerbunden = true
-                offeneAlarme = listOf(a)
-                geoeffneteAlarmId = a.id
-                geoeffneterAlarm = a
+                zeigeAlarm(if (testzustand == Testzustand.ALARM) Beispiel.alarm else Beispiel.alarm.copy(response = Alarme.COMING_IN, minutes = 10))
                 return
             }
             Testzustand.DABEI, Testzustand.DABEI_GETEILT -> {
@@ -1952,6 +1947,10 @@ class HelferModell(
         empfangVerbunden = true
         when (testzustand) {
             Testzustand.RAUS -> rausFragen = true
+            Testzustand.ALARM_UEBER_BLATT -> {
+                rausFragen = true
+                zeigeAlarm(Beispiel.alarm)
+            }
             Testzustand.PAUSIERT -> {
                 ereignis(Ereignis.Pausiert)
                 ortungLaeuft = false
@@ -1991,6 +1990,14 @@ class HelferModell(
             }
             else -> Unit
         }
+    }
+
+    private fun zeigeAlarm(a: HelferAlarm) {
+        alarmierungAn = true
+        alarmVerbunden = true
+        offeneAlarme = listOf(a)
+        geoeffneteAlarmId = a.id
+        geoeffneterAlarm = a
     }
 
     private fun zeigeBeispiel(id: Long) {
