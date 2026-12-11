@@ -27,8 +27,12 @@ class GeraeteempfangTest {
         val verbunden = mutableListOf<Boolean>()
         var entzogen = 0
 
-        override fun zeige(a: HelferAlarm, stufe: Int) {
-            gezeigt += a.id to stufe
+        /** `false` spielt fehlendes Mitteilungsrecht: nichts gezeigt. */
+        var erlaubt = true
+
+        override fun zeige(a: HelferAlarm, stufe: Int): Boolean {
+            if (erlaubt) gezeigt += a.id to stufe
+            return erlaubt
         }
 
         override fun zeigeProbe() {
@@ -200,5 +204,25 @@ class GeraeteempfangTest {
         assertEquals(2, dienste.anfragen("alarme").size)
         assertEquals(listOf(3L to 0, 4L to 0), ziel.gezeigt)
         assertEquals("coming", Alarmstand.liste.value.first { it.id == 3L }.response)
+    }
+
+    @Test
+    fun `ohne Mitteilung keine Zustellung`() {
+        liste(alarm)
+        ziel.erlaubt = false
+        Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, 0, Alarmstand.beginneLauf())
+        assertTrue(zugestellt().isEmpty())
+    }
+
+    @Test
+    fun `eine gescheiterte Zustellung geht beim naechsten Laden noch einmal`() {
+        liste(alarm)
+        dienste.antworten["zugestellt"] = Rueckmeldung(503, "")
+        Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, 0, Alarmstand.beginneLauf())
+        dienste.antworten["zugestellt"] = Rueckmeldung(204, "")
+        Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, 0, Alarmstand.beginneLauf())
+        Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, 0, Alarmstand.beginneLauf())
+        assertEquals(listOf<Any?>(3L, 3L), zugestellt())
+        assertEquals("geklingelt hat er einmal", listOf(3L to 0), ziel.gezeigt)
     }
 }

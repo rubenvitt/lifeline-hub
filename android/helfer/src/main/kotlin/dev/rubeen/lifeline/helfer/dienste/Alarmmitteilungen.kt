@@ -50,11 +50,16 @@ object Alarmmitteilungen {
         manager.createNotificationChannel(kanal)
     }
 
-    /** Mitteilung zu [a], klingelnd; [stufe] > 0 ist eine Erinnerung. Ohne Recht nichts (die Karte zeigt den Hinweis). */
-    fun zeige(context: Context, a: HelferAlarm, stufe: Int = 0) {
-        if (!Mitteilungen.isErlaubt(context)) return
+    /**
+     * Mitteilung zu [a], klingelnd; [stufe] > 0 ist eine Erinnerung. Ohne Recht nichts (die Karte
+     * zeigt den Hinweis). `true`, wenn sie am Gerät gemeldet hat: nur dann ist der Alarm zugestellt.
+     */
+    fun zeige(context: Context, a: HelferAlarm, stufe: Int = 0): Boolean {
+        if (!Mitteilungen.isErlaubt(context)) return false
         legeKanalAn(context)
-        context.getSystemService(NotificationManager::class.java)?.notify(TAG, kennung(a.id), baue(context, a, stufe))
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+        manager.notify(TAG, kennung(a.id), baue(context, a, stufe))
+        return true
     }
 
     /** Der Probealarm: klingelt wie ein Alarm, mit festem Text, ohne Knöpfe und ohne Zustellung. */

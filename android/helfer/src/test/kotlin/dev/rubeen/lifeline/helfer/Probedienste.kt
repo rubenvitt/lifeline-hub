@@ -102,8 +102,9 @@ class Probedienste(
         var proben = 0
         val entfernt = mutableListOf<Long>()
 
-        override fun zeige(a: HelferAlarm, stufe: Int) {
+        override fun zeige(a: HelferAlarm, stufe: Int): Boolean {
             gezeigt += a.id to stufe
+            return true
         }
 
         override fun zeigeProbe() {

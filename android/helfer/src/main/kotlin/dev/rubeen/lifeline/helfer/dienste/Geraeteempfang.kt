@@ -12,8 +12,8 @@ import kotlinx.coroutines.isActive
 
 /** Was der Empfang der Alarme am System bewirkt (Mitteilungen, Dienstzeile); Tests setzen ein Doppel ein. */
 interface Alarmziel {
-    /** Mitteilung zu [a], klingelnd; [stufe] > 0 ist eine Erinnerung. */
-    fun zeige(a: HelferAlarm, stufe: Int)
+    /** Mitteilung zu [a], klingelnd; [stufe] > 0 ist eine Erinnerung. `true`, wenn sie am Gerät gemeldet hat. */
+    fun zeige(a: HelferAlarm, stufe: Int): Boolean
 
     fun zeigeProbe()
 
@@ -90,9 +90,11 @@ class Geraeteempfang(
         fun uebernimm(v: Verbindung, liste: List<HelferAlarm>, ziel: Alarmziel, jetzt: Long, lauf: Long): Boolean {
             val u = Alarmstand.uebernimm(liste, jetzt, lauf)
             u.weg.forEach(ziel::entferne)
-            for (a in u.neu) {
-                ziel.zeige(a, 0)
-                v.zugestellt(a.id)
+            for (a in u.neu) if (ziel.zeige(a, 0)) Alarmstand.zustellen(a.id)
+            // Zugestellt heißt: es hat am Gerät gemeldet. Ohne Netz oder bei 5xx beim nächsten Laden noch einmal.
+            for (id in Alarmstand.nimmZustellungen()) {
+                val r = v.zugestellt(id)
+                if (r.status == 0 || r.status >= 500) Alarmstand.zustellen(id)
             }
             return u.nachladen
         }

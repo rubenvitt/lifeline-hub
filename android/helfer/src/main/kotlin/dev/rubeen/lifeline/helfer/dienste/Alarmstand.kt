@@ -35,6 +35,9 @@ object Alarmstand {
     /** Beendete Alarme: kommen aus keinem Laden wieder. */
     private val beendet = mutableSetOf<Long>()
 
+    /** Alarme, deren `delivered` der Server noch nicht bekam (nur im Speicher). */
+    private val zustellungen = mutableSetOf<Long>()
+
     /** Eigene Antworten: ein Laden setzt sie nie auf `null` zurück. */
     private val antworten = mutableMapOf<Long, HelferAlarm>()
 
@@ -70,6 +73,8 @@ object Alarmstand {
             .filter { it.id !in beendet }
             .map { a -> antworten[a.id]?.takeIf { a.response == null }?.let { a.copy(response = it.response, minutes = it.minutes) } ?: a }
         liste.value = neu
+        // Wer nicht mehr in der Liste steht, braucht keine Zustellung mehr.
+        zustellungen.retainAll(neu.map { it.id }.toSet())
         val offen = neu.filter { it.response == null }.map { it.id }.toSet()
         val weg = vorher.filter { it.response == null && it.id !in offen && it.id in stufen }.map { it.id }
         val melden = neu.filter { Alarme.sollMitteilen(it, stufen.keys) }
@@ -77,10 +82,21 @@ object Alarmstand {
         Uebernahme(melden, weg)
     }
 
+    /** Merkt eine Zustellung für das nächste [nimmZustellungen]. */
+    fun zustellen(alarmId: Long) = synchronized(this) {
+        if (alarmId !in beendet) zustellungen += alarmId
+    }
+
+    /** Die offenen Zustellungen, nur einmal (Dienst und Modell senden nicht beide). */
+    fun nimmZustellungen(): List<Long> = synchronized(this) {
+        zustellungen.toList().also { zustellungen.clear() }
+    }
+
     /** Ein beendeter Alarm (`helfer_alarm_ende`, 404/409 auf die Antwort): aus der Liste, bleibt gemeldet. */
     fun beende(alarmId: Long) = synchronized(this) {
         sperre = laeufe
         beendet += alarmId
+        zustellungen -= alarmId
         liste.value = liste.value.filter { it.id != alarmId }
     }
 
@@ -108,6 +124,7 @@ object Alarmstand {
         listenLauf = laeufe
         beendet.clear()
         antworten.clear()
+        zustellungen.clear()
         liste.value = emptyList()
         verbunden.value = false
         stufen.clear()
