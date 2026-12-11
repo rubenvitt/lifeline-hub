@@ -151,8 +151,8 @@
 **Files:**
 - Modify: `HelferModell.zeige(_:)` (Beispieldaten für die vier Testzustände), `ios/HelferUITests/StartTests.swift` (je ein `bild(...)`), `ios/Helfer/AGENTS.md` (Abschnitt „Alarme (ADR-0176)“: Gerätepush, geteilter Geräteschlüssel, einziger Netzaufruf des Mitteilungsdienstes, Antwort und Anmelden, Testzustände)
 
-- [ ] **Step 1:** Testzustände zeigen und Bilder aufnehmen.
-- [ ] **Step 2:** `scripts/ios/version.sh && scripts/ios/helfer-version.sh && xcodegen generate --spec ios/project.yml && scripts/ios/simulator-pruefung.sh` → grün (inkl. `HelferUITests`).
-- [ ] **Step 3:** `swift test --package-path ios/HelferKern` → grün.
-- [ ] **Step 4:** Commit `docs(helfer-ios): Regeln und Bilder der Alarmierung (LLH-2569)`.
-- [ ] **Step 5:** Bilderpfade und Ergebnis der Läufe im Abschlussbericht nennen.
+- [x] **Step 1:** Testzustände zeigen und Bilder aufnehmen.
+- [x] **Step 2:** `scripts/ios/version.sh && scripts/ios/helfer-version.sh && xcodegen generate --spec ios/project.yml && scripts/ios/simulator-pruefung.sh` → grün (inkl. `HelferUITests`).
+- [x] **Step 3:** `swift test --package-path ios/HelferKern` → grün.
+- [x] **Step 4:** Commit `docs(helfer-ios): Regeln und Bilder der Alarmierung (LLH-2569)`.
+- [x] **Step 5:** Bilderpfade und Ergebnis der Läufe im Abschlussbericht nennen.
