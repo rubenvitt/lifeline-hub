@@ -13,4 +13,4 @@ von Ruben am 10.12.2026. Umsetzung im Main-Loop (`executing-plans`), jede Aufgab
 - [x] 4. `pages/AbloesungPage.tsx`: Paneel unter „Laufend“, Abrufe mit den Query-Keys der
       Kräfte-Zeitachse, `?dienstzeit=` in der Adresse; Seitentest.
 - [x] 5. Regeln `frontend/src/kraefte/AGENTS.md`, Doku-Kapitel Ablösung.
-- [ ] 6. `./scripts/check-all.sh --geaendert --ohne-e2e` grün, Bilder der Änderung, PR gegen `alpha`.
+- [x] 6. `./scripts/check-all.sh --geaendert --ohne-e2e` grün, Bilder der Änderung, PR gegen `alpha`.
