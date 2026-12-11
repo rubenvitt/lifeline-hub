@@ -43,7 +43,7 @@ import { useGeraetAbmelden } from './useGeraetAbmelden';
 import { schrift } from '../theme/tokens';
 import { GROSS_BEZUG, grossMass } from '../components/grossbild/grossMass';
 import { useBildschirmWach } from '../components/grossbild/useBildschirmWach';
-import LagemonitorKarte from './LagemonitorKarte';
+import LagemonitorKarte, { KarteOhneZeile } from './LagemonitorKarte';
 import LagemonitorLivebild from './LagemonitorLivebild';
 import { AlarmZeile } from '../components/instrument';
 import { alarmAusMonitor } from '../lage/alarmAusMonitor';
@@ -971,6 +971,7 @@ export default function LagemonitorPage() {
                   abschnitte={lage?.abschnitte}
                 />
               </div>
+              <KarteOhneZeile />
             </Kachel>
           </KachelGrenze>
           {drohne ? (

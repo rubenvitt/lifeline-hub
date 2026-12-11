@@ -18,7 +18,7 @@ import {
   LANG_DRUECKEN_MS,
   MENUE_ZU_MS,
 } from './LagemonitorPage';
-import { monitorAusschnitt } from './LagemonitorKarte';
+import { KARTE_OHNE, monitorAusschnitt } from './LagemonitorKarte';
 import { spieleAlarmTon } from '../alarm/alarmTon';
 import { EINSATZKOPF_REFETCH_MS } from '../components/instrument';
 import { GROSS_BEZUG, grossMass } from '../components/grossbild';
@@ -211,6 +211,9 @@ describe('Lagemonitor — Großbild', () => {
     expect(within(betroffene).getByText('vermisst')).toBeInTheDocument();
     const kraefte = screen.getByRole('region', { name: 'Kräfte' });
     expect(within(kraefte).getByText('2/6/30//38')).toBeInTheDocument();
+    // LLH-2331: unter der Karte steht, was sie anders als die Lagekarte nicht zeigt.
+    const karte = screen.getByRole('region', { name: 'Lagekarte' });
+    expect(within(karte).getByText(KARTE_OHNE)).toBeInTheDocument();
     // Kräfte an den UHS nur als Zahl (LFH-1045).
     expect(within(kraefte).getByText('4 an UHS')).toBeInTheDocument();
     const belegung = screen.getByRole('region', { name: 'Belegung der Unfallhilfsstellen' });

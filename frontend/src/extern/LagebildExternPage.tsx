@@ -19,7 +19,7 @@ import {
 } from '../components/instrument';
 import { EINSATZART_LABELS, isUebung } from '../einsatz/einsatzart';
 import { spiegelStand } from '../einsatz/spiegel/spiegelText';
-import LagemonitorKarte from '../geraet/LagemonitorKarte';
+import LagemonitorKarte, { KarteOhneZeile } from '../geraet/LagemonitorKarte';
 import { Bildmarke } from '../marke/Bildmarke';
 import { neueClientId } from '../offline/clientId';
 import { kartenAnfrageMitSchluessel, lagebildKartenDaten } from './lagebildKarte';
@@ -248,25 +248,28 @@ export default function LagebildExternPage() {
       <Zahlen e={e} fehlt={fehlt} />
 
       {daten.karte ? (
-        <div
-          style={{
-            height: 'min(60vh, 520px)',
-            border: `1px solid ${rollen.linie}`,
-            background: rollen.flaeche,
-          }}
-        >
-          <LagemonitorKarte
-            einsatzort={karte.einsatzort}
-            uhs={karte.uhs}
-            zonen={karte.zonen}
-            abschnitte={karte.abschnitte}
-            schrift={14}
-            bedienbar
-            zonenBeschriften={false}
-            anfrage={anfrage}
-            configAbfrage={configAbfrage}
-          />
-        </div>
+        <>
+          <div
+            style={{
+              height: 'min(60vh, 520px)',
+              border: `1px solid ${rollen.linie}`,
+              background: rollen.flaeche,
+            }}
+          >
+            <LagemonitorKarte
+              einsatzort={karte.einsatzort}
+              uhs={karte.uhs}
+              zonen={karte.zonen}
+              abschnitte={karte.abschnitte}
+              schrift={14}
+              bedienbar
+              zonenBeschriften={false}
+              anfrage={anfrage}
+              configAbfrage={configAbfrage}
+            />
+          </div>
+          <KarteOhneZeile />
+        </>
       ) : (
         fehlt.has('karte') && <NichtUebertragen feld="karte" />
       )}
