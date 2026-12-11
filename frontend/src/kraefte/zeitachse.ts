@@ -124,11 +124,21 @@ export interface Einstufung {
   ruheMinuten: number | null;
 }
 
-export function stufeEin(
+/**
+ * Die laufende Dienststrecke, gegen die {@link stufeEin} einstuft (LLH-2362): auch unter der Grenze,
+ * dann mit `wort: null`. Das Balkenbild der Ablösung liest Länge und Wort von hier, damit Balken,
+ * Grenzlinie und Wort nie auseinanderlaufen. `null` wie bei `stufeEin` ohne offene Periode oder
+ * ohne Grenzwerte.
+ */
+export interface Dienststrecke extends Omit<Einstufung, 'wort'> {
+  wort: Einstufung['wort'] | null;
+}
+
+export function dienststrecke(
   perioden: readonly Einsatzperiode[] | undefined,
   grenzwerte: SchichtplanGrenzwerte | undefined,
   jetztMs: number,
-): Einstufung | null {
+): Dienststrecke | null {
   if (!perioden || perioden.length === 0 || !grenzwerte) return null;
   const folge = perioden
     .map((p) => ({ p, von: ms(p.beginn_at), bis: ms(p.ende_at) }))
@@ -155,8 +165,16 @@ export function stufeEin(
   let wort: Einstufung['wort'] | null = null;
   if (streckeMinuten > grenzwerte.max_dienst_minuten) wort = 'zu_lang';
   else if (ruheLueckeMs != null && ruheLueckeMs > 0 && ruheLueckeMs < ruheMs) wort = 'ruhe_zu_kurz';
-  if (!wort) return null;
   return { wort, streckeBeginnAt: beginn.p.beginn_at, streckeMinuten, ruheMinuten };
+}
+
+export function stufeEin(
+  perioden: readonly Einsatzperiode[] | undefined,
+  grenzwerte: SchichtplanGrenzwerte | undefined,
+  jetztMs: number,
+): Einstufung | null {
+  const s = dienststrecke(perioden, grenzwerte, jetztMs);
+  return s?.wort ? { ...s, wort: s.wort } : null;
 }
 
 /**

@@ -36,6 +36,7 @@ import {
 } from '../abloesung/besatzung';
 import { listeEinsatzPersonal } from '../api/einsatzPersonal';
 import OhneSchichtKarte from '../abloesung/OhneSchichtKarte';
+import DienstzeitPaneel from '../abloesung/DienstzeitPaneel';
 import SchichtplanAnsicht from '../abloesung/schichtplan/SchichtplanAnsicht';
 import { useSchichtplanAusgabe } from '../abloesung/schichtplan/ausgabe/useSchichtplanAusgabe';
 import {
@@ -1144,6 +1145,17 @@ export default function AbloesungPage() {
                 />
               ))}
             </section>
+          )}
+          {/* Unter der Liste, damit es keine Karte verschiebt (LLH-2362). */}
+          {wirksam === 'laufend' && (
+            <div style={{ marginTop: token.margin }}>
+              <DienstzeitPaneel
+                einsatzId={einsatzId}
+                einheitenFrei={einheitenFrei}
+                personalFrei={personalFrei}
+                jetzt={jetzt}
+              />
+            </div>
           )}
         </>
       )}
