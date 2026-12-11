@@ -1,6 +1,6 @@
 import type { Drawing } from '@einsatzzeichen/schema';
 import { describe, expect, it } from 'vitest';
-import type { ExportObjekt } from './geoExport';
+import { EXPORT_OHNE, type ExportObjekt } from './geoExport';
 import { PUNKT_ICON, iconDateiname, kmlFarbe, writeKml } from './kmlWriter';
 
 const META = { stand: new Date('2026-11-24T09:05:07Z'), einsatzName: 'Hochwasser Nord' };
@@ -108,10 +108,16 @@ describe('writeKml', () => {
     expect(dom(xml).querySelector('Placemark > name')?.textContent).toBe(roh);
   });
 
-  it('schreibt keine description, aber ExtendedData mit lfh:art und lfh:zeichen', () => {
+  it('nennt im Document, was die Datei nicht enthält (LLH-2331)', () => {
+    const d = dom(writeKml([zone()], META, ICON));
+    expect(d.querySelector('Document > description')?.textContent).toBe(EXPORT_OHNE);
+  });
+
+  it('schreibt keine description am Placemark, aber ExtendedData mit lfh:art und lfh:zeichen', () => {
     const xml = writeKml([zeichenPunkt('ez|a')], META, ICON);
-    expect(xml).not.toContain('description');
     const d = dom(xml);
+    expect(d.querySelectorAll('description')).toHaveLength(1);
+    expect(d.querySelectorAll('Placemark description')).toHaveLength(0);
     const daten = Object.fromEntries(
       [...d.querySelectorAll('ExtendedData Data')].map((e) => [
         e.getAttribute('name'),

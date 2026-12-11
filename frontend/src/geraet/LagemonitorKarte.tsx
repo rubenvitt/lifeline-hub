@@ -39,6 +39,23 @@ const GROSS_TEXT = GROSS_BEZUG.text;
  * Ein Punkt, den die Karte zeigen muss: der Einsatzort, jede verortete UHS und jeder Stützpunkt
  * einer Gefahrenzone oder Abschnittsfläche.
  */
+/**
+ * Was diese Karte anders als die Lagekarte nie zeigt (LLH-2331, Entwurf
+ * `docs/superpowers/specs/2026-12-11-tollk0z5-ausgaben-kennzeichnen-design.md`); steht unter der
+ * Karte im Lagemonitor und im Lagebild für Externe.
+ */
+export const KARTE_OHNE = 'Karte ohne Einheiten, Skizzen, Evakuierungsbezirke und Fremdebenen';
+
+/** Gedämpfte Zeile mit {@link KARTE_OHNE} unter der Karte. */
+export function KarteOhneZeile({ schrift }: { schrift?: number }) {
+  const { rollen } = useRollen();
+  return (
+    <div data-lfh="karte-ohne" style={{ color: rollen.gedaempft, fontSize: schrift }}>
+      {KARTE_OHNE}
+    </div>
+  );
+}
+
 export interface MonitorPunkt {
   lat: number;
   lon: number;

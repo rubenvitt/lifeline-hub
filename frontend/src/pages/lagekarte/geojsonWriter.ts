@@ -9,7 +9,7 @@
  *   (RFC 7946: immer WGS 84).
  * - Medientyp `application/geo+json`, Endung `.geojson`.
  */
-import { schliesseRing, type ExportGeometrie, type ExportObjekt } from './geoExport';
+import { EXPORT_OHNE, schliesseRing, type ExportGeometrie, type ExportObjekt } from './geoExport';
 
 export const GEOJSON_MEDIENTYP = 'application/geo+json';
 export const GEOJSON_ENDUNG = 'geojson';
@@ -54,6 +54,7 @@ export function writeGeojson(
       type: 'FeatureCollection',
       'lfh:stand': utcStand(meta.stand),
       'lfh:quelle': 'Lifeline Hub',
+      'lfh:hinweis': EXPORT_OHNE,
       features: objekte.map((o) => ({
         type: 'Feature',
         geometry: geometrie(o.geometrie),

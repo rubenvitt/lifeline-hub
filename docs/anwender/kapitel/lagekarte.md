@@ -253,6 +253,8 @@ Lesen genügt: jede Person im Einsatz kann exportieren.
 3. Der Browser speichert die Datei, etwa `lagekarte-einsatz-42-2026-11-24-1405.kmz`. Steht am
    Eintrag „(Nichts eingeblendet)“, ist er gesperrt, bis mindestens ein Objekt zu sehen ist;
    „(lädt)“ steht da, solange die Karte ihre Daten lädt, „(läuft)“, solange die Datei entsteht.
+   Danach meldet die App „Lagekarte exportiert · ohne Personen, Tiere, Lagemeldungen,
+   Führungsfunktionen, Fremdebenen und Freitexte“.
 4. Scheitert das Erzeugen, steht über der Karte „Export nicht erstellt“ mit dem Grund.
 
 ### Eine Fremdebene hinzufügen
@@ -667,8 +669,13 @@ Ort, löst keine Frage aus.
 Die Datei enthält nur, was die Karte im Moment zeigt: eingeblendete Ebenen mit Abschnittsflächen,
 Zonen, Gefahrengebieten, Evakuierungsbezirken und den Markern von Einsatzort, Führungsstelle,
 Einheiten, Fahrzeugen, Stellen, Bereitstellungsräumen, Sammelstellen, Schäden und freien Zeichen.
-Personen, Tiere, Lagemeldungen und Führungsfunktionen fehlen, ebenso Notizen und frei
-eingetragene Texte. In der KMZ-Datei ist die Beschriftung die der Karte; Gefahrengebiete tragen
+Personen, Tiere, Lagemeldungen und Führungsfunktionen fehlen, ebenso Fremdebenen, Notizen und
+frei eingetragene Texte. Das ist Absicht: Personen, Tiere und Führungsfunktionen tragen Namen,
+Lagemeldungen und Notizen sind Freitext, der Personen nennen kann, auch wenn die Meldung verortet
+ist; Fremdebenen sind Daten Dritter, deren Weitergabe der Einsatz nicht regeln kann. Jede Datei
+sagt das selbst mit dem Satz „Ohne Personen, Tiere, Lagemeldungen, Führungsfunktionen,
+Fremdebenen und Freitexte.“: in der KMZ-Datei als Beschreibung des Dokuments, in der
+GeoJSON-Datei als Eigenschaft `lfh:hinweis`, in der GPX-Datei als Beschreibung in den Metadaten. In der KMZ-Datei ist die Beschriftung die der Karte; Gefahrengebiete tragen
 dort ihre Warnstufe und bei einem Kreis den Radius. Die GeoJSON-Datei trägt als Namen nur die
 Bezeichnung, die Warnstufe steht als eigene Eigenschaft daneben. Gefahrengebiete haben feste
 Farben nach Stufe, unabhängig vom Hell- oder Dunkelmodus der App. Die KMZ-Datei bringt die
@@ -686,7 +693,9 @@ Eine Fremdebene ist eine Kartenebene aus Daten Dritter. Sie gehört zum Einsatz 
 sichtbar, die ihn sehen; ein- oder ausgeblendet wird je Arbeitsplatz, und das Gerät merkt sich
 die Wahl je Einsatz. Fremde Daten erscheinen auf der Karte, im Lageplan samt Legende
 („Fremde Daten: Name“), bei der Auswahl und in gesicherten Ständen der Lage; in den Export (KMZ,
-GeoJSON, GPX), im Lagemonitor und im Lagebild extern erscheinen sie nicht.
+GeoJSON, GPX), im Lagemonitor und im Lagebild extern erscheinen sie nicht, weil der Einsatz die
+Weitergabe fremder Daten nicht regeln kann. Datei, Lagemonitor und Lagebild extern nennen das
+selbst.
 
 - **Dateien:** GeoJSON, KML und KMZ, jeweils bis 10 MB; ein KMZ darf entpackt höchstens 20 MB
   haben. Eine Ebene trägt höchstens 5000 Objekte und 200000 Stützpunkte, eine einzelne Linie oder

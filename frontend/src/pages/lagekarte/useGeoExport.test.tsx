@@ -7,7 +7,7 @@ import { setzeViewportBreite, setzeViewportZurueck } from '../../test/viewport';
 import EinsatzSeite from '../../components/EinsatzSeite';
 import type { ExportEingabe } from './geoExport';
 import type { KarteMarker } from './marker';
-import { useGeoExport } from './useGeoExport';
+import { EXPORT_GESPEICHERT, useGeoExport } from './useGeoExport';
 
 const speichere = vi.hoisted(() => vi.fn());
 const packe = vi.hoisted(() => vi.fn());
@@ -132,6 +132,8 @@ describe('useGeoExport', () => {
     expect(blob.type).toBe('application/geo+json');
     expect(name).toMatch(/^lagekarte-einsatz-42-\d{4}-\d{2}-\d{2}-\d{4}\.geojson$/);
     expect(JSON.parse(await blob.text()).features).toHaveLength(1);
+    // LLH-2331: nach dem Speichern steht da, was die Datei nicht enthält.
+    expect(await screen.findByText(EXPORT_GESPEICHERT)).toBeInTheDocument();
   });
 
   it('GPX: speichert einen Blob vom Typ gpx+xml mit dem Stand in den Metadaten', async () => {
@@ -166,5 +168,6 @@ describe('useGeoExport', () => {
     const [fehler] = beiFehler.mock.calls[0] as [Error];
     expect(fehler.message).toBe('Schrift fehlt');
     expect(speichere).not.toHaveBeenCalled();
+    expect(screen.queryByText(EXPORT_GESPEICHERT)).not.toBeInTheDocument();
   });
 });

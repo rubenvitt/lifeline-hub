@@ -181,8 +181,11 @@ Kann der Browser des Monitors keine Karte zeichnen (Voraussetzung wie bei der
 [Lagekarte](lagekarte.md)), steht in der Kartenkachel „Karte auf diesem Gerät nicht darstellbar“;
 alle übrigen Kacheln und die Statusleiste laufen weiter.
 
-Auf der Karte fehlen Evakuierungsbezirke und freie Skizzen, außerdem Beschriftung und Notiz der
-Gefahrenzonen sowie Leitung und Bemerkung der Abschnitte: Freitexte können Personen nennen.
+Die Karte zeigt nur Einsatzort, verortete UHS, Gefahrenzonen und die Flächen der Abschnitte.
+Es fehlen Einheiten, Evakuierungsbezirke, freie Skizzen und Fremdebenen; das sagt die Zeile
+„Karte ohne Einheiten, Skizzen, Evakuierungsbezirke und Fremdebenen“ unter der Karte. Außerdem
+fehlen Beschriftung und Notiz der Gefahrenzonen sowie Leitung und Bemerkung der Abschnitte:
+Freitexte können Personen nennen.
 Ein Gefahrengebiet trägt deshalb den Namen seines Gefahrengebiets, nicht die Beschriftung der
 gezeichneten Fläche; wer die Beurteilung bestätigt hat, erfährt der Monitor nicht. Gehören
 mehrere Flächen zu einem Gefahrengebiet, trägt jede die Beschriftung. Gefahrenzonen erscheinen

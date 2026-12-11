@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ExportObjekt } from './geoExport';
+import { EXPORT_OHNE, type ExportObjekt } from './geoExport';
 import { writeGpx } from './gpxWriter';
 
 const META = { stand: new Date('2026-11-24T09:05:07Z'), einsatzName: 'Hochwasser Nord' };
@@ -84,6 +84,8 @@ describe('writeGpx', () => {
     expect(meta.localName).toBe('metadata');
     expect(text(meta, 'name')).toBe('Hochwasser Nord – Stand 2026-11-24 09:05:07 UTC');
     expect(text(meta, 'time')).toBe('2026-11-24T09:05:07Z');
+    expect(kinder(meta)).toEqual(['name', 'desc', 'time']);
+    expect(text(meta, 'desc')).toBe(EXPORT_OHNE);
   });
 
   it('ein Punkt wird wpt mit lat/lon, Beschriftung als Name und Art als type', () => {
@@ -131,7 +133,9 @@ describe('writeGpx', () => {
 
   it('trägt weder Farben, Beschreibung noch Erweiterungen', () => {
     const xml = writeGpx([punkt(), flaeche(), linie()], META);
-    expect(xml).not.toMatch(/<desc>|<cmt>|<extensions>|<sym>|#ff0000|#1677ff/);
+    // Der einzige `desc` ist der feste Hinweis in `metadata` (LLH-2331).
+    const objekte = xml.slice(xml.indexOf('</metadata>'));
+    expect(objekte).not.toMatch(/<desc>|<cmt>|<extensions>|<sym>|#ff0000|#1677ff/);
   });
 
   it('escaped Texte und lässt unzulässige Steuerzeichen weg', () => {

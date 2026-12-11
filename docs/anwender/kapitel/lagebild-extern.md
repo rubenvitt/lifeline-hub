@@ -2,7 +2,7 @@
 titel: Lagebild für Externe
 gruppen: [fuehrung]
 reihenfolge: 790
-quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs]
 ---
 
 ## Überblick
@@ -76,7 +76,9 @@ der Betroffenen und der Einsatzkräfte, die Vermissten, die Einheiten, die Betro
 Sichtung und die Unfallhilfsstellen mit Belegung; ist am Einsatz die Reihe „Sanitätsdienst“
 gewählt, auch „Kontakte“, „In Versorgung“ und „Transporte“. Die Karte zeigt den Einsatzort, die
 Gefahrenzonen, die Flächen der Einsatzabschnitte und die verorteten Unfallhilfsstellen, keine
-taktischen Zeichen. Anders als ein [externer Lagemonitor](externe-lagemonitore.md) erhält das
+taktischen Zeichen. Unter der Karte steht deshalb „Karte ohne Einheiten, Skizzen,
+Evakuierungsbezirke und Fremdebenen“: Einheiten und Skizzen gehören nicht zur Übersicht,
+Fremdebenen sind Daten Dritter mit ungeklärtem Weitergaberecht. Anders als ein [externer Lagemonitor](externe-lagemonitore.md) erhält das
 Lagebild keine Zahl offener Sofortmeldungen. Ist der Einsatz eine Übung,
 steht oben ein violettes Band „ÜBUNG“ und vor der Bezeichnung die Marke „ÜBUNG“, in jeder Stufe. Unter „Lagebericht“ steht die
 „Zusammenfassung“ des zuletzt freigegebenen Lagevortrags zur Information (siehe

@@ -5,6 +5,7 @@ import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
 import type { LagebildExtern } from '../api/types';
 import LagebildExternPage, { linkUngueltig, mitKarte } from './LagebildExternPage';
+import { KARTE_OHNE } from '../geraet/LagemonitorKarte';
 import { ApiError } from '../api/client';
 import { seiteNeuLaden } from './seiteNeuLaden';
 
@@ -141,6 +142,8 @@ describe('LagebildExternPage', () => {
     expect(screen.getByText('Lagebericht')).toBeInTheDocument();
     expect(screen.queryByText(/Lagemeldung/)).toBeNull();
     expect(document.querySelector('[data-lfh="lagemonitor-karte"]')).not.toBeNull();
+    // LLH-2331: unter der Karte steht, was sie anders als die Lagekarte nicht zeigt.
+    expect(screen.getByText(KARTE_OHNE)).toBeInTheDocument();
     // Zonen ohne Beschriftung, wie vor LLH-1746 (design.md D5): die Marken gehören dem Monitor.
     expect(karteProps[karteProps.length - 1]?.zonenBeschriften).toBe(false);
     // Der Schlüssel bleibt in der Adresse: Neuladen und Lesezeichen gehen.

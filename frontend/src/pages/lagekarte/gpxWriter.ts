@@ -9,11 +9,12 @@
  *   keine Polygone; ohne Flächen fehlten Abschnitte, Zonen und Gefahrengebiete.
  * - **`name` = Kartenbeschriftung** (wie KML), weil GPX keine Farben kennt und die Warnstufe deshalb
  *   im Text stehen muss (LFH-357, `pages/lagekarte/AGENTS.md`). `type` = `lfh:art`.
- * - **Keine Farben, keine `desc`/`cmt`, keine Erweiterungen** (Anti-Ziel Freitext).
+ * - **Keine Farben, keine `desc`/`cmt`, keine Erweiterungen** (Anti-Ziel Freitext). Einzige
+ *   Ausnahme: `metadata/desc` trägt den festen Satz {@link EXPORT_OHNE} (LLH-2331).
  * - Das Schema verlangt die Reihenfolge `metadata`, `wpt*`, `rte*`, `trk*`.
  * - Medientyp `application/gpx+xml`, Endung `.gpx`.
  */
-import { schliesseRing, type ExportObjekt } from './geoExport';
+import { EXPORT_OHNE, schliesseRing, type ExportObjekt } from './geoExport';
 import { escapeXml as esc } from './xmlText';
 
 export const GPX_MEDIENTYP = 'application/gpx+xml';
@@ -51,7 +52,7 @@ export function writeGpx(
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
     `<gpx xmlns="${GPX_NS}" version="1.1" creator="Lifeline Hub">` +
-    `<metadata><name>${esc(name)}</name><time>${iso}Z</time></metadata>` +
+    `<metadata><name>${esc(name)}</name><desc>${esc(EXPORT_OHNE)}</desc><time>${iso}Z</time></metadata>` +
     objekte.map(wpt).join('') +
     objekte.map(trk).join('') +
     '</gpx>\n'
