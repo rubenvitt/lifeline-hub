@@ -60,7 +60,7 @@ wire_enum! {
 wire_enum! {
     /// Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
     /// fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0433_benachrichtigung_einsatzleitung_notweg.sql`)
+    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0457_benachrichtigung_gefahr_verschaerft.sql`)
     /// spiegelt `ALLE`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, ToSchema)]
     pub enum BenachrichtigungArt {
@@ -102,6 +102,9 @@ wire_enum! {
         /// Bezug `nachforderung`, an Ersteller und S4.
         NachforderungUeberfaellig => "nachforderung_ueberfaellig",
         Gefahr => "gefahr",
+        /// Die Warnstufe eines Gefahrengebiets (höchste Zelle der Matrix) steigt auf „akut“
+        /// (LLH-2330): an die Leser der Lagekarte, einmal je Übergang von unten.
+        GefahrVerschaerft => "gefahr_verschaerft",
         SichtungEins => "sichtung_eins",
         /// Eine Person ist als vermisst gemeldet oder auf vermisst gesetzt (LLH-1425).
         Vermisstenmeldung => "vermisstenmeldung",
@@ -179,6 +182,7 @@ impl BenachrichtigungArt {
             | BenachrichtigungArt::NachforderungStatus
             | BenachrichtigungArt::NachforderungUeberfaellig
             | BenachrichtigungArt::Gefahr
+            | BenachrichtigungArt::GefahrVerschaerft
             | BenachrichtigungArt::SichtungEins
             | BenachrichtigungArt::WiederVerfuegbar
             | BenachrichtigungArt::ChatErwaehnung

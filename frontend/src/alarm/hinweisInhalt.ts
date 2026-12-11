@@ -27,13 +27,14 @@ import { INHALT_FRIST_MS, ladeMeldungInhalt, wortlautAnfang } from './meldungInh
  * | Erinnerung (`erinnerungInhalt.ts`) | offene Erinnerungen | Titel als Gegenstand |
  * | Auftrag | `GET …/tasks/{id}` | „#12 · Textanfang“; bei Quittung, wer quittiert hat |
  * | Befehl, Lagebericht | Einzelabruf | Dokumenttitel als Gegenstand |
- * | Gefahr | Zonen der Lagekarte | Bezeichnung als Gegenstand |
+ * | Gefahr, Gefahr verschärft | Zonen der Lagekarte | Bezeichnung als Gegenstand |
  * | Nachforderung | Liste der Nachforderungen | Art und Bezeichnung als Gegenstand |
  * | Chat-Erwähnung | Nachrichten des Kanals bis zur Nachricht | Absender, Textanfang |
  *
  * Für Gefahr gibt es keinen Einzelabruf, und `/hazard-areas` verlangt das Modul
  * `gefahrenzonen`, der Empfänger hat sicher nur `lagekarte`. Die Zone trägt beim Anlegen
- * dieselbe Bezeichnung wie ihr Gebiet, und nur das Anlegen meldet. Die Quittung eines Auftrags
+ * dieselbe Bezeichnung wie ihr Gebiet; „Gefahr verschärft“ (LLH-2330) nennt so die Bezeichnung der
+ * Zone, auch wenn das Gebiet seither umbenannt ist. Die Quittung eines Auftrags
  * zeigt auf die Empfängerzeile und eine Erwähnung auf die Nachricht; Auftrag und Kanal stehen nur
  * im Sprungpfad der Benachrichtigung (`pfad`).
  *
@@ -208,6 +209,7 @@ const LADER: Partial<Record<BenachrichtigungArt, Lader>> = {
   befehl,
   lagebericht,
   gefahr,
+  gefahr_verschaerft: gefahr,
   nachforderung_status: nachforderung,
   chat_erwaehnung: chat,
 };

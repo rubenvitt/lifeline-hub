@@ -1991,6 +1991,7 @@ fn benachrichtigung_wire() {
         NachforderungStatus => "nachforderung_status",
         NachforderungUeberfaellig => "nachforderung_ueberfaellig",
         Gefahr => "gefahr",
+        GefahrVerschaerft => "gefahr_verschaerft",
         SichtungEins => "sichtung_eins",
         Vermisstenmeldung => "vermisstenmeldung",
         WiederVerfuegbar => "wieder_verfuegbar",

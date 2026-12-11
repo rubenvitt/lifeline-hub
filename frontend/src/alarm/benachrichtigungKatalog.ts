@@ -149,6 +149,13 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     einstellbar: true,
   },
   gefahr: { name: 'Neue Gefahr', stufe: 'hinweis', org: false, einstellbar: true },
+  // Die Warnstufe eines Gebiets steigt auf „akut“ (LLH-2330).
+  gefahr_verschaerft: {
+    name: 'Gefahr verschärft',
+    stufe: 'hinweis',
+    org: false,
+    einstellbar: true,
+  },
   sichtung_eins: { name: 'Sichtung I', stufe: 'hinweis', org: false, einstellbar: true },
   // Eine Person ist als vermisst erfasst oder auf vermisst gesetzt (LLH-1425).
   vermisstenmeldung: { name: 'Vermisstenmeldung', stufe: 'alarm', org: false, einstellbar: true },

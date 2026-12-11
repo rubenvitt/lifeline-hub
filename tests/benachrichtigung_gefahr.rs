@@ -2,6 +2,9 @@
 //! `benachrichtigungen`, „Neue Gefahr“ und „Eigene Aktionen benachrichtigen den Auslöser nicht“):
 //! ein auf der Lagekarte neu gezeichnetes Gefahrengebiet meldet `gefahr` an die Leser der
 //! Lagekarte; Änderungen an bestehenden Gefahren (Zone, Bezeichnung, Bewertung) bleiben still.
+//!
+//! Ausnahme (LLH-2330): steigt die Warnstufe des Gebiets (höchste Zelle der Matrix) auf „akut“,
+//! meldet die Bewertung `gefahr_verschaerft` an dieselben Leser.
 
 use axum::http::StatusCode;
 use serde_json::{json, Value};
@@ -169,7 +172,7 @@ async fn gefahr_eingetragen_erreicht_die_leser_der_lagekarte() {
 }
 
 /// Änderungen an einer bestehenden Gefahr bleiben still: Zone umbenennen, Gebiet umbenennen,
-/// Matrix bewerten. Auch eine neue Zone, die keine Gefahr ist, meldet nichts.
+/// Matrix unterhalb von „akut“ bewerten. Auch eine neue Zone, die keine Gefahr ist, meldet nichts.
 #[tokio::test]
 async fn aenderung_einer_bestehenden_gefahr_bleibt_still() {
     let w = welt().await;
@@ -204,4 +207,66 @@ async fn aenderung_einer_bestehenden_gefahr_bleibt_still() {
     w.zone(&anna, "absperrbereich", "Absperrung Süd").await;
 
     assert_eq!(w.zeilen().await, vorher, "keine weitere Benachrichtigung");
+}
+
+/// LLH-2330: Steigt die Warnstufe des Gebiets auf „akut“, bekommen die Leser der Lagekarte den
+/// Hinweis „Gefahr verschärft“ mit Sprung zum Gebiet, nicht wer bewertet. Eine weitere Zelle auf
+/// „akut“ meldet nichts; erst wenn das Gebiet unter „akut“ fällt und wieder steigt, erneut.
+#[tokio::test]
+async fn hochstufen_auf_akut_meldet_gefahr_verschaerft() {
+    let w = welt().await;
+    w.lagekarte_nur_fuer_fuehrung().await;
+    let anna = w.cookie("annika").await;
+    let zone = w.zone(&anna, "gefahrengebiet", "Gasaustritt").await;
+    let gebiet = zone["gefahrengebiet_id"].as_i64().unwrap();
+    sqlx::query("DELETE FROM benachrichtigung")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    let pfad = format!("/hazard-areas/{gebiet}/matrix/rating");
+    let bewerten = |typ: &str, objekt: &str, stufe: &str| {
+        let body = json!({ "gefahrentyp": typ, "schutzobjekt": objekt, "warnstufe": stufe });
+        w.schreiben(&anna, "PUT", &pfad, body)
+    };
+
+    bewerten("atemgifte", "menschen", "hoch").await;
+    assert_eq!(w.zeilen().await, vec![], "„hoch“ bleibt still");
+
+    bewerten("atemgifte", "menschen", "akut").await;
+    let verschaerft = |b| {
+        (
+            b,
+            "gefahr_verschaerft".to_string(),
+            "gefahrengebiet".to_string(),
+            gebiet,
+        )
+    };
+    assert_eq!(
+        w.zeilen().await,
+        vec![verschaerft(w.admin_id), verschaerft(w.bert)]
+    );
+
+    let bert = w.cookie("bertram").await;
+    let (s, offen) = anfrage(&w.app, "GET", "/api/notifications?offen=true", &bert, None).await;
+    assert_eq!(s, StatusCode::OK, "{offen}");
+    let liste = offen.as_array().unwrap();
+    assert_eq!(liste.len(), 1, "{offen}");
+    assert_eq!(liste[0]["titel"], "Gefahr verschärft");
+    assert_eq!(liste[0]["stufe"], "hinweis");
+    assert_eq!(
+        liste[0]["pfad"],
+        format!("/einsaetze/{}/lagekarte?gefahrengebiet={gebiet}", w.einsatz)
+    );
+
+    // Das Gebiet ist schon akut: eine weitere Zelle und dieselbe Zelle erneut melden nichts.
+    bewerten("explosion", "sachwerte", "akut").await;
+    bewerten("atemgifte", "menschen", "akut").await;
+    assert_eq!(w.zeilen().await.len(), 2, "schon akut, kein zweiter Hinweis");
+
+    // Erst unter „akut“, dann wieder hinauf: ein neuer Übergang meldet erneut.
+    bewerten("explosion", "sachwerte", "mittel").await;
+    bewerten("atemgifte", "menschen", "hoch").await;
+    assert_eq!(w.zeilen().await.len(), 2);
+    bewerten("explosion", "sachwerte", "akut").await;
+    assert_eq!(w.zeilen().await.len(), 4, "erneuter Übergang auf „akut“");
 }

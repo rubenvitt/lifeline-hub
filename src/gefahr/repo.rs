@@ -94,6 +94,21 @@ pub async fn aktuelle_warnstufe(
     Ok(w)
 }
 
+/// Ob eine Zelle des Gebiets auf „akut“ steht, die Warnstufe des Gebiets also akut ist
+/// (LLH-2330: der Hinweis „Gefahr verschärft“ kommt nur beim Übergang von unten).
+pub async fn gebiet_ist_akut_tx(
+    conn: &mut SqliteConnection,
+    gefahrengebiet_id: i64,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS (SELECT 1 FROM gefahr_bewertung \
+         WHERE gefahrengebiet_id = ? AND warnstufe = 'akut')",
+    )
+    .bind(gefahrengebiet_id)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
 /// UPSERT einer Bewertung INNERHALB einer offenen Transaktion (F06/LFH-244, Tier-A:
 /// atomar mit dem System-ETB-Eintrag). KEIN Delete-Zweig: `warnstufe='keine'` lässt die
 /// Zeile bestehen, `liste()` liefert sie mit. Liefert die frische Anzeige (In-Tx-Reload)

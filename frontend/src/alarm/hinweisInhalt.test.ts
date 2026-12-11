@@ -155,6 +155,10 @@ describe('ladeHinweisInhalt', () => {
     expect((await ladeHinweisInhalt(quelle('gefahr', 'gefahrengebiet', 9)))?.gegenstand).toBe(
       'Gasaustritt Halle 3',
     );
+    // LLH-2330: „Gefahr verschärft“ nennt dasselbe Gebiet.
+    expect(
+      (await ladeHinweisInhalt(quelle('gefahr_verschaerft', 'gefahrengebiet', 9)))?.gegenstand,
+    ).toBe('Gasaustritt Halle 3');
   });
 
   it('Gefahr ohne Bezeichnung: kein Inhalt', async () => {

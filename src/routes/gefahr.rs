@@ -1,4 +1,7 @@
 use crate::app::AppState;
+use crate::benachrichtigung::{
+    self, Adressat, Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, Bezug,
+};
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::Gefahrenzonen;
@@ -106,7 +109,8 @@ pub async fn bewerten(
     // Read-Vergleich gegen `alt` bleibt bewusst VOR der Tx — nur das Schreibpaar ist atomar).
     // SSE erst nach dem Commit (Reinheits-Kontrakt).
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
-    let (z, etb_id) = crate::write_retry!(&state.pool, |conn| {
+    let (z, etb_id, war_akut) = crate::write_retry!(&state.pool, |conn| {
+        let war_akut = gefahr_repo::gebiet_ist_akut_tx(conn, gid).await?;
         let z = gefahr_repo::upsert_bewertung_tx(
             conn,
             gid,
@@ -136,10 +140,26 @@ pub async fn bewerten(
                     .await?,
             );
         }
-        Ok((z, etb_id))
+        Ok((z, etb_id, war_akut))
     })?;
     super::etb_verteilen(&state, einsatz_id, etb_id);
     sse_gefahr(&state, einsatz_id, gid);
+    // LLH-2330: steigt die Warnstufe des Gebiets auf „akut“, melden wie bei einer neuen Gefahr an
+    // die Leser der Lagekarte; jede weitere Bewertung bleibt still.
+    if z.warnstufe == gefahr::Warnstufe::Akut && !war_akut {
+        benachrichtigung::melden(
+            &state.pool,
+            &state.live,
+            Anlass::neu(
+                einsatz_id,
+                BenachrichtigungArt::GefahrVerschaerft,
+                Bezug::neu(BenachrichtigungBezugTyp::Gefahrengebiet, gid),
+            )
+            .von(ctx.benutzer.id)
+            .an(Adressat::ModulLeser("lagekarte")),
+        )
+        .await;
+    }
     Ok(Json(z))
 }
 

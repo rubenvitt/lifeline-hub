@@ -230,7 +230,8 @@ pub async fn anlegen(
     }
     // Spec `benachrichtigungen`, „Neue Gefahr“: ein neu gezeichnetes Gefahrengebiet (die Anlage
     // legt immer eine eigene Gruppe an) meldet an die Leser der Lagekarte. Änderungen an
-    // bestehenden Gefahren (PATCH der Zone, Gebiet umbenennen, Matrix) bleiben still.
+    // bestehenden Gefahren (PATCH der Zone, Gebiet umbenennen, Matrix) bleiben still; nur der
+    // Übergang auf „akut“ meldet sich (LLH-2330, `routes::gefahr::bewerten`).
     if let Some(gid) = z.gefahrengebiet_id {
         benachrichtigung::melden(
             &state.pool,
