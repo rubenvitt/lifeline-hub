@@ -32,9 +32,9 @@
 
 **Produces:** `export const EXPORT_OHNE: string` in `geoExport.ts`.
 
-- [ ] Tests: GeoJSON-Wurzel `lfh:hinweis === EXPORT_OHNE`; KML enthält `<Document><name>…</name><description>${EXPORT_OHNE}</description>` und genau ein `<description>`; GPX-`metadata` enthält `<name>…</name><desc>${EXPORT_OHNE}</desc><time>`. Rot laufen lassen.
-- [ ] Umsetzen, Tests grün (`mise exec -- pnpm -C frontend exec vitest run src/pages/lagekarte`).
-- [ ] Commit.
+- [x] Tests: GeoJSON-Wurzel `lfh:hinweis === EXPORT_OHNE`; KML enthält `<Document><name>…</name><description>${EXPORT_OHNE}</description>` und genau ein `<description>`; GPX-`metadata` enthält `<name>…</name><desc>${EXPORT_OHNE}</desc><time>`. Rot laufen lassen.
+- [x] Umsetzen, Tests grün (`mise exec -- pnpm -C frontend exec vitest run src/pages/lagekarte`).
+- [x] Commit.
 
 ### Task 2: Meldung nach dem Speichern
 
@@ -42,26 +42,26 @@
 
 **Consumes:** `EXPORT_OHNE` nicht direkt; eigener Meldungstext `EXPORT_GESPEICHERT` (exportiert aus `useGeoExport.ts`).
 
-- [ ] Test: nach Wahl von „Exportieren: GIS (GeoJSON)“ erscheint `EXPORT_GESPEICHERT`; bei Fehler im Schreiber nicht. Rot.
-- [ ] `App.useApp().message.success(EXPORT_GESPEICHERT)` nach `speichereDatei`. Grün.
-- [ ] Commit.
+- [x] Test: nach Wahl von „Exportieren: GIS (GeoJSON)“ erscheint `EXPORT_GESPEICHERT`; bei Fehler im Schreiber nicht. Rot.
+- [x] `App.useApp().message.success(EXPORT_GESPEICHERT)` nach `speichereDatei`. Grün.
+- [x] Commit.
 
 ### Task 3: Zeile unter der Karte (Lagemonitor, Lagebild extern)
 
 **Files:** Modify `frontend/src/geraet/LagemonitorKarte.tsx` (Konstante `KARTE_OHNE`), `frontend/src/geraet/LagemonitorPage.tsx`, `frontend/src/extern/LagebildExternPage.tsx`; Tests `LagemonitorPage.test.tsx`, `LagebildExternPage.test.tsx`.
 
-- [ ] Tests: beide Seiten zeigen `KARTE_OHNE`, wenn eine Karte da ist. Rot.
-- [ ] Gedämpfte Zeile (`rollen.gedaempft`, `data-lfh="karte-ohne"`) unter der Karte. Grün.
-- [ ] Commit.
+- [x] Tests: beide Seiten zeigen `KARTE_OHNE`, wenn eine Karte da ist. Rot.
+- [x] Gedämpfte Zeile (`rollen.gedaempft`, `data-lfh="karte-ohne"`) unter der Karte. Grün.
+- [x] Commit.
 
 ### Task 4: Doku
 
 **Files:** `docs/anwender/kapitel/{lagekarte,lagemonitor,lagebild-extern}.md`.
 
-- [ ] Je Kapitel einen Satz: was fehlt, warum, und dass die Ausgabe es selbst nennt (Datei, Meldung, Zeile). Wächter der Anwenderdoku nach `docs/anwender/AGENTS.md` (Quellenliste, Mitänderung).
-- [ ] Commit.
+- [x] Je Kapitel einen Satz: was fehlt, warum, und dass die Ausgabe es selbst nennt (Datei, Meldung, Zeile). Wächter der Anwenderdoku nach `docs/anwender/AGENTS.md` (Quellenliste, Mitänderung).
+- [x] Commit.
 
 ### Task 5: Abschluss
 
-- [ ] `./scripts/check-all.sh --geaendert --ohne-e2e` grün.
-- [ ] Bilder der Änderung (Lagebild extern, Lagemonitor, Meldung), PR gegen `alpha`.
+- [x] `./scripts/check-all.sh --geaendert --ohne-e2e` grün (lokaler Lauf, siehe PR „Geprüft“).
+- [x] Bilder der Änderung (Lagebild extern, Lagemonitor, Meldung), PR gegen `alpha`.
