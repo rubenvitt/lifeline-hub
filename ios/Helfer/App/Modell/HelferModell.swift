@@ -133,6 +133,8 @@ final class HelferModell {
     /// wenn das GET nach dem Öffnen der Seite begann.
     @ObservationIgnored private var alarmeLaeufe = 0
     @ObservationIgnored private var alarmGeoeffnetNachLauf = 0
+    /// Stand des Zählers bei der letzten Antwort; ein GET bis dahin kennt sie vielleicht noch nicht.
+    @ObservationIgnored private var alarmAntwortNachLauf = 0
     /// Jedes Ein- und Ausschalten zählt hoch; ein PUT gilt nur für den Stand, in dem es begann.
     @ObservationIgnored private var alarmierungStand = 0
     /// Org-QR der Ersteinrichtung, solange das Profil noch fehlt: beantragt wird mit dessen Namen
@@ -780,7 +782,10 @@ final class HelferModell {
         guard stand == alarmierungStand, verbindung.server == heimat else {
             // Inzwischen aus- oder umgeschaltet: das DELETE kann vor diesem PUT angekommen sein.
             if rueckmeldung.istErfolg, !alarmierungAn || verbindung.server != heimat {
-                _ = await verbindung.meldeGeraetPushAb()
+                // Als laufende Abmeldung führen: ein erneutes Einschalten wartet auch auf dieses DELETE.
+                let abmeldung = Task { _ = await verbindung.meldeGeraetPushAb() }
+                alarmAbmeldung = abmeldung
+                await abmeldung.value
             }
             return
         }
@@ -852,7 +857,12 @@ final class HelferModell {
             let rueckmeldung = await verbindung.alarme()
             guard verbindung.server == heimat, freischaltung == .freigeschaltet else { return }
             let seite = geoeffneterAlarm.flatMap { $0 > 0 && !alarmBeendet ? $0 : nil }
-            if rueckmeldung.istErfolg, let liste = Alarme.liste(aus: rueckmeldung.daten) {
+            if rueckmeldung.istErfolg, var liste = Alarme.liste(aus: rueckmeldung.daten) {
+                if lauf <= alarmAntwortNachLauf {
+                    // Begann vor einer Antwort: die Antwort hier gilt, der Server kennt sie schon.
+                    let beantwortet = offeneAlarme.filter { $0.response != nil }
+                    liste = liste.map { neu in beantwortet.first { $0.id == neu.id } ?? neu }
+                }
                 offeneAlarme = liste
                 if let id = seite {
                     if let alarm = liste.first(where: { $0.id == id }) {
@@ -918,6 +928,7 @@ final class HelferModell {
         switch Alarme.antwortfolge(status: rueckmeldung.status, grund: rueckmeldung.grund) {
         case .fertig:
             let neu = alarm.mit(sendung)
+            alarmAntwortNachLauf = alarmeLaeufe
             offeneAlarme = offeneAlarme.map { $0.id == neu.id ? neu : $0 }
             if gezeigterAlarm?.id == neu.id { gezeigterAlarm = neu }
             let folge = Alarme.anmelden(antwort: sendung.response, kopplung: kopplungslage(alarm))
@@ -975,12 +986,19 @@ final class HelferModell {
             rueckmeldung = await beitreten(ortung: false)
         }
         let folge = Alarme.anmeldefolge(status: rueckmeldung.status, grund: rueckmeldung.grund)
+        if folge.folge == .angemeldet,
+            verbindung.cookie == nil || verbindung.server != self.heimat || phase.gekoppelt
+        {
+            // Die Lage passt nicht mehr (Heimat gewechselt, inzwischen gekoppelt): die Kopplung am
+            // Server gleich wieder beenden, wie Android.
+            if verbindung.cookie != nil { _ = await verbindung.raus() }
+            melde(AlarmAnzeige.anmeldenFehlgeschlagen, alarm: alarm.id, erneut: !alarmBeendet)
+            return
+        }
         melde(folge.hinweis, alarm: alarm.id, erneut: folge.folge == .wiederholen)
         switch folge.folge {
         case .angemeldet:
-            guard let cookie = verbindung.cookie, verbindung.server == self.heimat, !phase.gekoppelt else {
-                return
-            }
+            guard let cookie = verbindung.cookie else { return }
             // Das Anmelden per Alarm ist „Ich bin dabei“ an seinem Einsatz (dieselbe Route).
             if phase == .zuhause { anmeldung.verarbeite(.dabeiGewaehlt(einsatzId: alarm.incidentId)) }
             await uebernimmKopplung(

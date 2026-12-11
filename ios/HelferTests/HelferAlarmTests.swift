@@ -539,4 +539,61 @@ final class HelferAlarmTests: XCTestCase {
         XCTAssertEqual(modell.offeneAlarme.first?.response, "coming")
         XCTAssertEqual(netz.anfragen.count, 2, "das Anmelden gilt trotzdem")
     }
+
+    /// An, aus, das PUT kommt zurück (DELETE folgt), wieder an: das neue PUT wartet auch auf das
+    /// nachgezogene DELETE.
+    func testWiederAnWartetAufDasNachgezogeneDelete() async throws {
+        let modell = try modell()
+        netz.gesperrt = [Self.wegPush]
+        let an = Task { await modell.setzeAlarmierung(true) }
+        await warte { self.netz.anfragen.count == 1 }
+        await modell.setzeAlarmierung(false)
+        netz.gesperrt = [Self.wegPushAb]
+        netz.gibFrei(Self.wegPush)
+        await warte { self.netz.anfragen.count == 2 }
+        // Das erste DELETE (vom Ausschalten) ist schon gestartet; jetzt läuft das nachgezogene.
+        await warte { self.netz.anfragen.count == 3 }
+        let wieder = Task { await modell.setzeAlarmierung(true) }
+        await warte()
+        XCTAssertEqual(methoden, ["PUT", "DELETE", "DELETE"], "kein PUT, solange ein DELETE läuft")
+        netz.gibFrei(Self.wegPushAb)
+        await an.value
+        await wieder.value
+        XCTAssertEqual(methoden, ["PUT", "DELETE", "DELETE", "PUT"])
+        XCTAssertTrue(modell.alarmierungAn)
+    }
+
+    /// Ein Laden, das vor der Antwort begann, nimmt die Antwort nicht zurück.
+    func testEinVeraltetesLadenNimmtDieAntwortNichtZurueck() async throws {
+        let modell = try await mitAlarm()
+        netz.antworte(Self.wegAlarme, 200, "[\(Self.alarm())]")
+        netz.gesperrt = [Self.wegAlarme]
+        let takt = Task { await modell.ladeAlarme() }
+        await warte { self.netz.anfragen.count == 1 }
+        await modell.antworte(.kommeNicht)
+        XCTAssertEqual(modell.gezeigterAlarm?.response, "not_coming")
+        netz.gibFrei(Self.wegAlarme)
+        await takt.value
+        XCTAssertEqual(modell.gezeigterAlarm?.response, "not_coming")
+        XCTAssertEqual(modell.offeneAlarme.first?.response, "not_coming")
+    }
+
+    /// Während des Anmeldens wechselt die Heimat: die neue Kopplung wird am Server gleich wieder
+    /// beendet, und die Seite meldet nicht „angemeldet“.
+    func testEineAnmeldungDieNichtMehrPasstWirdVerworfen() async throws {
+        let modell = try await mitAlarm()
+        netz.antworte(Self.wegJoin42, 201, Self.zustand(), kopf: Self.sitzung)
+        netz.gesperrt = [Self.wegJoin42]
+        let antwort = Task { await modell.antworte(.komme) }
+        await warte { self.netz.anfragen.count == 2 }
+        modell.heimatAendern()
+        XCTAssertTrue(modell.adresseEingegeben("anderer.example"))
+        netz.gibFrei(Self.wegJoin42)
+        await antwort.value
+        await warte { self.netz.wege.contains { $0.hasSuffix("/api/devices/me/leave") } }
+        let raus = try XCTUnwrap(netz.anfragen.first { $0.url?.path == "/api/devices/me/leave" })
+        XCTAssertEqual(raus.url?.host, "hub.musterstadt.example")
+        XCTAssertNotEqual(modell.alarmMeldung, AlarmAnzeige.angemeldet)
+        XCTAssertFalse(modell.phase.gekoppelt)
+    }
 }
