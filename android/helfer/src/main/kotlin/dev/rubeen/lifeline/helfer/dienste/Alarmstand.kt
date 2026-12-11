@@ -46,7 +46,12 @@ object Alarmstand {
      * ihre Mitteilung. [nachladen]: verworfen, weil inzwischen geantwortet oder beendet wurde; ein
      * neuer Alarm darin ginge sonst verloren.
      */
-    data class Uebernahme(val neu: List<HelferAlarm>, val weg: List<Long>, val nachladen: Boolean = false)
+    data class Uebernahme(
+        val neu: List<HelferAlarm>,
+        val weg: List<Long>,
+        val nachladen: Boolean = false,
+        val verworfen: Boolean = false,
+    )
 
     /** Vor jedem `GET me/alarms`: die Nummer des Laufs für [uebernimm]. */
     fun beginneLauf(): Long = synchronized(this) { ++laeufe }
@@ -66,7 +71,7 @@ object Alarmstand {
      * zählt schon vergangene Stufen der Erinnerung als gemeldet.
      */
     fun uebernimm(geladen: List<HelferAlarm>, jetzt: Long, lauf: Long): Uebernahme = synchronized(this) {
-        if (lauf <= listenLauf || lauf <= sperre) return Uebernahme(emptyList(), emptyList(), nachladen = lauf > listenLauf)
+        if (lauf <= listenLauf || lauf <= sperre) return Uebernahme(emptyList(), emptyList(), nachladen = lauf > listenLauf, verworfen = true)
         listenLauf = lauf
         val vorher = liste.value
         val neu = geladen

@@ -218,7 +218,11 @@ class GeraeteempfangTest {
     fun `eine gescheiterte Zustellung geht beim naechsten Laden noch einmal`() {
         liste(alarm)
         dienste.antworten["zugestellt"] = Rueckmeldung(503, "")
+        val alt = Alarmstand.beginneLauf()
         Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, 0, Alarmstand.beginneLauf())
+        // Ein verworfener Lauf (etwa noch zur alten Heimat) sendet nichts nach.
+        Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, 0, alt)
+        assertEquals(listOf<Any?>(3L), zugestellt())
         dienste.antworten["zugestellt"] = Rueckmeldung(204, "")
         Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, 0, Alarmstand.beginneLauf())
         Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, 0, Alarmstand.beginneLauf())

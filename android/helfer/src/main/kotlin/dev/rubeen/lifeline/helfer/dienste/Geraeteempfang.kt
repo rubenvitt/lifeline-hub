@@ -89,6 +89,8 @@ class Geraeteempfang(
          */
         fun uebernimm(v: Verbindung, liste: List<HelferAlarm>, ziel: Alarmziel, jetzt: Long, lauf: Long): Boolean {
             val u = Alarmstand.uebernimm(liste, jetzt, lauf)
+            // Ein verworfener Lauf (vielleicht noch zur alten Heimat) sendet keine Zustellungen.
+            if (u.verworfen) return u.nachladen
             u.weg.forEach(ziel::entferne)
             for (a in u.neu) if (ziel.zeige(a, 0)) Alarmstand.zustellen(a.id)
             // Zugestellt heißt: es hat am Gerät gemeldet. Ohne Netz oder bei 5xx beim nächsten Laden noch einmal.
