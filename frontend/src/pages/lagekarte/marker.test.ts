@@ -1,3 +1,4 @@
+import { wortkatalog } from '../../zeichen/wortkatalog';
 import { describe, expect, it } from 'vitest';
 import { theme } from 'antd';
 import { serializeAnySpec } from '@einsatzzeichen/core/exact';
@@ -611,6 +612,19 @@ describe('buildFreieZeichenMarker', () => {
     expect(marker[0].label).toBe('(freies Zeichen)');
     // Ohne Füllung die Kartentinte wie ein Fachobjekt-Zeichen (Spec `lagekarte-taktische-zeichen`).
     expect(marker[0].farbe).toBe(FREIES_ZEICHEN_TINTE);
+  });
+
+  it('beschriftet ein Katalogzeichen ohne Bezeichnung mit dem Kürzel (LLH-2575)', () => {
+    const lf = wortkatalog().find((e) => e.id === 'lf')!;
+    const [ohne, mit] = buildFreieZeichenMarker(
+      [
+        freiesZeichen({ id: 3, zeichen_spec: lf.zeichenSpec, label: null }),
+        freiesZeichen({ id: 4, zeichen_spec: lf.zeichenSpec, label: 'LF 20 Nord' }),
+      ],
+      token,
+    );
+    expect(ohne.label).toBe('LF');
+    expect(mit.label).toBe('LF 20 Nord');
   });
 });
 
