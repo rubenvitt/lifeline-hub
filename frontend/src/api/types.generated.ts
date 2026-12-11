@@ -2808,6 +2808,14 @@ export interface components {
          * @enum {string}
          */
         DokumentKategorie: "lagekarte_plan" | "befehl" | "formular" | "foto" | "sonstiges";
+        /** @description Faktenblatt eines Abschnitts (LLH-2308). Wire englisch. */
+        DraftRequest: {
+            facts: string;
+        };
+        /** @description Vorformulierter Text eines Abschnitts (LLH-2308). Wire englisch. */
+        DraftResponse: {
+            text: string;
+        };
         DroneSourceUpdate: {
             lagemonitor: boolean;
         };
@@ -6451,6 +6459,13 @@ export interface components {
              *     `lagebericht.abschnitte`, keine Spalte).
              */
             uebernommen_at?: string | null;
+            /**
+             * @description Stand der Vorformulierung (LLH-2308, ADR-0178): wann ein Sprachmodell den Text des
+             *     Abschnitts vorformuliert hat, UTC ohne Zonenkennung. Setzt der Client; bleibt nach einem
+             *     Bearbeiten stehen (erkennbar, dass der Text vorformuliert *war*), fällt an einem leeren
+             *     Abschnitt weg.
+             */
+            vorformuliert_at?: string | null;
         };
         /** @description Öffentliche Anzeige eines Lageberichts (Abschnitte aus JSON geparst, Namen aufgelöst). */
         LageberichtAnzeige: {
@@ -6939,6 +6954,10 @@ export interface components {
             /** Format: int64 */
             id: number;
             typ: components["schemas"]["LageZoneTyp"];
+        };
+        /** @description Ob die Org eine Anbindung „Sprachmodell“ hat (LLH-2308, ADR-0178). Wire englisch. */
+        LanguageModelAvailability: {
+            available: boolean;
         };
         /**
          * @description Die beim Auflösen festgehaltene Besetzung einer Einheit (LLH-1266, design.md D1/D2). Namen

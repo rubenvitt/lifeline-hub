@@ -7001,6 +7001,31 @@
           "sonstiges"
         ]
       },
+      "DraftRequest": {
+        "type": "object",
+        "description": "Faktenblatt eines Abschnitts (LLH-2308). Wire englisch.",
+        "required": [
+          "facts"
+        ],
+        "properties": {
+          "facts": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DraftResponse": {
+        "type": "object",
+        "description": "Vorformulierter Text eines Abschnitts (LLH-2308). Wire englisch.",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "DroneSourceUpdate": {
         "type": "object",
         "required": [
@@ -15966,6 +15991,13 @@
               "null"
             ],
             "description": "Stand der Übernahme (LLH-1357, Spec `lagevortrag-uebernahme`): wann der Text zuletzt aus\neiner Quelle übernommen wurde, UTC ohne Zonenkennung. Setzt der Client mit der Übernahme;\ndas Fortschreiben trägt ihn mit dem Text in die neue Fassung. Fehlt bei Text von Hand,\nan einem leeren Abschnitt und in Abschnitten von vor LLH-1357 (das Feld steht im JSON von\n`lagebericht.abschnitte`, keine Spalte)."
+          },
+          "vorformuliert_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stand der Vorformulierung (LLH-2308, ADR-0178): wann ein Sprachmodell den Text des\nAbschnitts vorformuliert hat, UTC ohne Zonenkennung. Setzt der Client; bleibt nach einem\nBearbeiten stehen (erkennbar, dass der Text vorformuliert *war*), fällt an einem leeren\nAbschnitt weg."
           }
         }
       },
@@ -17174,6 +17206,18 @@
           },
           "typ": {
             "$ref": "#/components/schemas/LageZoneTyp"
+          }
+        }
+      },
+      "LanguageModelAvailability": {
+        "type": "object",
+        "description": "Ob die Org eine Anbindung „Sprachmodell“ hat (LLH-2308, ADR-0178). Wire englisch.",
+        "required": [
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
           }
         }
       },

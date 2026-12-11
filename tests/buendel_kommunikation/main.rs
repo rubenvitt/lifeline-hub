@@ -74,6 +74,8 @@ mod etb_ordnung;
 mod etb_zaehler;
 #[path = "../lagebericht.rs"]
 mod lagebericht;
+#[path = "../lagebericht_vorformulieren.rs"]
+mod lagebericht_vorformulieren;
 #[path = "../lagebesprechung.rs"]
 mod lagebesprechung;
 #[path = "../lagebesprechung_ics.rs"]
