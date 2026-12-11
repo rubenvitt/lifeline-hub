@@ -2,7 +2,7 @@
 titel: Einsatz abschließen und Einsatzbericht
 gruppen: [fuehrung]
 reihenfolge: 610
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussDialog.tsx, frontend/src/pages/einsatzdaten/EinsatzWiedereroeffnenDialog.tsx, src/einsatz/abschluss.rs, src/einsatz/kontext.rs, frontend/src/pages/EinsatzberichtDruckPage.tsx, frontend/src/druck/einsatzbericht/Auswahlleiste.tsx, frontend/src/druck/einsatzbericht/auswahl.ts, frontend/src/druck/einsatzbericht/quellen.ts, frontend/src/druck/einsatzbericht/verdichtung.ts, frontend/src/pages/EinsatzakteDruckPage.tsx, frontend/src/druck/einsatzakte/quellen.ts, frontend/src/druck/einsatzakte/abruf.ts, src/routes/einsatzakte.rs, src/einsatzakte/mod.rs, frontend/src/personen/personenBilanz.ts, src/person/verbleib_repo.rs, frontend/src/einsatz/einsatzleiter.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz.rs, src/einsatz/repo.rs, src/einsatz/berechtigung.rs, src/einsatz/nachbereitung.rs, src/instanz/spiegel/uebernehmen.rs, src/lagebild_extern/mod.rs, src/helfer/einladung.rs]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussDialog.tsx, frontend/src/pages/einsatzdaten/EinsatzWiedereroeffnenDialog.tsx, src/einsatz/abschluss.rs, src/einsatz/kontext.rs, frontend/src/pages/EinsatzberichtDruckPage.tsx, frontend/src/druck/einsatzbericht/Auswahlleiste.tsx, frontend/src/druck/einsatzbericht/auswahl.ts, frontend/src/druck/einsatzbericht/quellen.ts, frontend/src/druck/einsatzbericht/verdichtung.ts, frontend/src/pages/EinsatzakteDruckPage.tsx, frontend/src/druck/einsatzakte/quellen.ts, frontend/src/druck/einsatzakte/abruf.ts, src/routes/einsatzakte.rs, src/einsatzakte/mod.rs, frontend/src/personen/personenBilanz.ts, frontend/src/kraefte/kraefteBilanz.ts, frontend/src/components/instrument/diagramm/Bilanz.tsx, src/person/verbleib_repo.rs, frontend/src/einsatz/einsatzleiter.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz.rs, src/einsatz/repo.rs, src/einsatz/berechtigung.rs, src/einsatz/nachbereitung.rs, src/instanz/spiegel/uebernehmen.rs, src/lagebild_extern/mod.rs, src/helfer/einladung.rs]
 ---
 
 ## Überblick
@@ -245,6 +245,15 @@ die Kontakte je versorgender Einheit. Es sind nur Zahlen: kein Name, keine Regis
 Fundort. Ein vorangemeldeter Transport zählt noch nicht als Transport. Eine Ablehnung gegen Rat
 bleibt gezählt, wenn der Eigentransport danach übergeben wird. Das Ziel steht nur bei
 Transporten im Bericht. Der Block braucht das Recht am Modul Betroffene, wie die Bilanz.
+
+### Die Bilanzen im Bericht
+
+Zwei Abschnitte zeigen als Bild, woraus ein Bestand entsteht, wie das Paneel „Bilanz“ im
+[Lagebild](lagebild.md): im Block „Bilanz“ unter „Personen“ die Betroffenen von „erfasst“ bis „in
+Versorgung“, im Block „Kräfte“ unter „Bilanz der Personen“ die Kräfte von „geführt“ bis „Personen
+im Einsatz“, mit Stand Druckzeitpunkt, nach dem Abschluss höchstens dem Abschluss. Jede Säule trägt
+Wort und Zahl, die Teile der letzten Säule stehen in einer Zeile darunter. „Personen im Einsatz“
+zählt Personen; die Zeile „Stärke“ darüber ist die Stärke der Einheiten und kann davon abweichen.
 
 ### Stand, Anlagen und Adresse
 

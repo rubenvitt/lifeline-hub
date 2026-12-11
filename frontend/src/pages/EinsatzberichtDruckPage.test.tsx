@@ -161,6 +161,12 @@ describe('EinsatzberichtDruckPage', () => {
     expect(within(kopf).getByRole('heading', { level: 2 })).toHaveTextContent('Einsatzbericht');
     expect(kopf).toHaveTextContent('Vorläufig – Einsatz läuft');
     expect(kopf).toHaveTextContent('Stand');
+    // Bilanz-Wasserfälle (LLH-2361): Betroffene im Block „Bilanz“, Personen im Block „Kräfte“.
+    expect(
+      [...document.querySelectorAll('[data-lfh="bericht-bilanz-bild"] svg[role="img"]')].map(
+        (b) => b.getAttribute('aria-label')?.split(':')[0],
+      ),
+    ).toEqual(['Kräfte', 'Betroffene']);
   });
 
   it('lässt keinen Namen, kein Geburtsdatum und keine Registriernummer Betroffener auf das Blatt', async () => {

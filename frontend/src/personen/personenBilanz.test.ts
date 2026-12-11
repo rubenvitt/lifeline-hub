@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Person } from '../api/types';
+import { bilanzFehler } from '../components/instrument/diagramm/bilanzKern';
+import { inVersorgung } from '../pages/lage-dashboard/lagebild';
 import {
   anlassbild,
+  betroffenenBilanz,
   hatLuecke,
   istAngetroffen,
   kontakteJeEinheit,
@@ -428,5 +431,99 @@ describe('kontakteJeStunde (LLH-1575)', () => {
 
   it('liefert ohne Kontakt eine leere Liste', () => {
     expect(kontakteJeStunde([p({ status: 'vermisst' })], berlin)).toEqual([]);
+  });
+});
+
+// ── Bilanz-Wasserfall (LLH-2361) ───────────────────────────────────────────────────────
+
+describe('betroffenenBilanz', () => {
+  const STATUS = ['erfasst', 'betroffen', 'verstorben', 'vermisst', 'abgemeldet'] as const;
+  const VERSORGUNG = ['offen', 'unterwegs', 'abgeschlossen'] as const;
+  const ARTEN = [
+    null,
+    'transport',
+    'entlassung',
+    'vor_ort',
+    'verstorben',
+    'notunterkunft',
+  ] as const;
+  const UHS = [null, 7] as const;
+  // Jede Kombination, auch solche, die der Server nicht liefert: die Bilanz geht trotzdem auf.
+  const alle: Person[] = STATUS.flatMap((status) =>
+    VERSORGUNG.flatMap((versorgung) =>
+      ARTEN.flatMap((aktuelle_verbleib_art) =>
+        UHS.map((aktuelle_uhs_id) => ({
+          ...basis,
+          status,
+          versorgung,
+          aktuelle_verbleib_art,
+          aktuelle_uhs_id,
+        })),
+      ),
+    ),
+  );
+
+  it('endet genau auf der Kachel „In Versorgung“, mit derselben Aufteilung', () => {
+    const b = betroffenenBilanz(alle);
+    const kachel = inVersorgung(alle);
+    const ende = b.schritte[b.schritte.length - 1];
+    expect(ende).toMatchObject({ art: 'ende', wort: 'in Versorgung', wert: kachel.gesamt });
+    expect(ende.teile).toEqual([
+      { schluessel: 'teil0', wort: 'in UHS', wert: kachel.inUhs },
+      { schluessel: 'teil1', wort: 'unterwegs', wert: kachel.unterwegs },
+      {
+        schluessel: 'teil2',
+        wort: 'übrige',
+        wert: kachel.gesamt - kachel.inUhs - kachel.unterwegs,
+      },
+    ]);
+    expect(bilanzFehler(b.schritte)).toBeNull();
+  });
+
+  it('zählt Abgänge nach Verbleib-Art; Vermisste und Abgemeldete stehen außerhalb', () => {
+    const p = (
+      status: Person['status'],
+      versorgung: Person['versorgung'],
+      art: Person['aktuelle_verbleib_art'],
+    ) =>
+      ({
+        ...basis,
+        status,
+        versorgung,
+        aktuelle_verbleib_art: art,
+        aktuelle_uhs_id: null,
+      }) as Person;
+    const b = betroffenenBilanz([
+      p('betroffen', 'abgeschlossen', 'entlassung'),
+      p('betroffen', 'abgeschlossen', 'entlassung'),
+      p('betroffen', 'abgeschlossen', 'transport'),
+      p('betroffen', 'unterwegs', 'transport'),
+      p('verstorben', 'abgeschlossen', 'verstorben'),
+      p('erfasst', 'offen', null),
+      p('vermisst', 'offen', null),
+      p('abgemeldet', 'abgeschlossen', 'entlassung'),
+    ]);
+    expect(b.schritte.map((s) => [s.wort, s.wert])).toEqual([
+      ['erfasst', 6],
+      ['entlassen', 2],
+      ['übergeben', 1],
+      ['Notunterkunft', 0],
+      ['verstorben', 1],
+      ['in Versorgung', 2],
+    ]);
+    expect(b.ausserhalb).toEqual({ vermisst: 1, abgemeldet: 1 });
+  });
+
+  it('„sonst abgeschlossen“ erscheint nur, wenn es vorkommt', () => {
+    const b = betroffenenBilanz([
+      {
+        ...basis,
+        status: 'betroffen',
+        versorgung: 'abgeschlossen',
+        aktuelle_verbleib_art: 'vor_ort',
+      },
+    ]);
+    expect(b.schritte.map((s) => s.wort)).toContain('sonst abgeschlossen');
+    expect(bilanzFehler(b.schritte)).toBeNull();
   });
 });
