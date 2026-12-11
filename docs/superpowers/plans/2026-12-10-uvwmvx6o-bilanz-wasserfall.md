@@ -28,5 +28,5 @@ Jede Aufgabe per TDD (erst der rote Test, dann der Code), Vitest mit `TZ=Europe/
       (alle Verzweigungen über `Inhalt.art`), Betroffene im Block „Bilanz“, Kräfte im Block
       „Kräfte“ mit Stand `bisMs`. Tests in `verdichtung.test.ts` und am Block.
 - [x] 9. **Design System**: Karte `Bilanz` in `PREVIEWS`, `pnpm design-system`.
-- [ ] 10. **Doku**: Kapitel Lagebild und Einsatzbericht, Bilder per Bildlauf.
-- [ ] 11. **Gates** (`check-all.sh --geaendert --ohne-e2e`), Bilder der Änderung, PR gegen `alpha`.
+- [x] 10. **Doku**: Kapitel Lagebild und Einsatzbericht, Bilder per Bildlauf.
+- [x] 11. **Gates** (`check-all.sh --geaendert --ohne-e2e`), Bilder der Änderung, PR gegen `alpha`.
