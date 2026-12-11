@@ -52,8 +52,8 @@ ADR-0178.
 - Produces: `Abschnitt.vorformuliert_at: Option<String>` (serde default, skip if none);
   `Abschnittsart::vorformuliert(&self) -> bool` (Vorgabe `false`).
 
-- [ ] Test `leerer_abschnitt_traegt_keinen_stand_der_vorformulierung`, `vorformuliert_at_wird_utc_ohne_zone`, `snapshot_nennt_vorformulierte_abschnitte` (enthält `_Vorformuliert mit Sprachmodell: Eigene Lage_`), Abschnitt ohne Feld bleibt JSON wie bisher.
-- [ ] Rot sehen (`cargo test --lib lagebericht`), umsetzen, grün, Typ-Codegen, Commit.
+- [x] Test `leerer_abschnitt_traegt_keinen_stand_der_vorformulierung`, `vorformuliert_at_wird_utc_ohne_zone`, `snapshot_nennt_vorformulierte_abschnitte` (enthält `_Vorformuliert mit Sprachmodell: Eigene Lage_`), Abschnitt ohne Feld bleibt JSON wie bisher.
+- [x] Rot sehen (`cargo test --lib lagebericht`), umsetzen, grün, Typ-Codegen, Commit.
 
 ### Task 2: Adapter-Art `sprachmodell` und Modellruf
 
@@ -72,9 +72,9 @@ ADR-0178.
   `pub fn parse_text(v: &serde_json::Value) -> Result<String, AdapterFehler>`;
   `pub trait Formulierer: Send + Sync { fn formuliere<'a>(&'a self, k: &'a LiveKontext, a: &'a Anfrage<'a>, anweisung: &'a str) -> BoxFuture<'a, Result<String, Fehlschlag>>; }`;
   `pub struct Weg(pub Arc<dyn Formulierer>)` mit `Default` = echt.
-- [ ] Unit-Tests: `body_traegt_modell_anweisung_und_fakten`, `antwort_liefert_ersten_text`,
+- [x] Unit-Tests: `body_traegt_modell_anweisung_und_fakten`, `antwort_liefert_ersten_text`,
   `antwort_ohne_text_ist_ungueltig`, Art im Verzeichnis, `url_basis_ohne_schraegstrich`.
-- [ ] Umsetzen, grün, Commit.
+- [x] Umsetzen, grün, Commit.
 
 ### Task 3: Routen
 
@@ -88,10 +88,10 @@ ADR-0178.
 - `POST /api/incidents/{id}/situation-reports/{lid}/sections/{key}/draft` Body `{ facts }` →
   `{ text }`. Fehler: 404 ohne Anbindung, 409 verweigert, 422 falscher Status/Vorlage/Schlüssel,
   400 zu groß, 502 Modellfehler (Code im Text), 504 Zeit.
-- [ ] Tests mit Doppel-`Formulierer`: ohne Anbindung 404 + `available=false`; mit Anbindung
+- [x] Tests mit Doppel-`Formulierer`: ohne Anbindung 404 + `available=false`; mit Anbindung
   Text zurück und Bericht unverändert; Fakten kommen beim Doppel an; Freigegeben → 422; Schlüssel
   `auftrag` → 422; Beobachter → 403; zu groß → 400; Doppel-Fehler → 502; angehalten → 409.
-- [ ] Umsetzen, grün, `scripts/check-api-routen.sh`, Commit.
+- [x] Umsetzen, grün, `scripts/check-api-routen.sh`, Commit.
 
 ### Task 4: Oberfläche
 
@@ -104,15 +104,15 @@ ADR-0178.
 - Modify: `frontend/src/lageberichte/AbschnittUebernahme.tsx` (Freigabeprüfung wiederverwenden)
 - Modify: `frontend/src/pages/LageberichtDetailPage.tsx` (werteAus/speichern, `aktion`)
 - Modify: `frontend/src/lageberichte/LageberichtText.tsx` (Fußzeile)
-- [ ] Tests: Knopf fehlt ohne Verfügbarkeit; Klick schickt Faktenblatt und setzt Text +
+- [x] Tests: Knopf fehlt ohne Verfügbarkeit; Klick schickt Faktenblatt und setzt Text +
   beide Stände; Rückfrage bei gefülltem Abschnitt; Fehler zeigt Hinweis, Text bleibt;
   Leeren räumt `vorformuliert_at`; Fußzeile nennt Abschnitte.
-- [ ] `pnpm test` der Dateien, Lint, Typecheck, Commit.
+- [x] `pnpm test` der Dateien, Lint, Typecheck, Commit.
 
 ### Task 5: Doku, ADR akzeptiert, Gates, Bilder, PR
 
-- [ ] ADR-0178 `akzeptiert` mit `## Prüfung` (`verlange`/`verbiete`), `src/AGENTS.md` (Adapter: Art
+- [x] ADR-0178 `akzeptiert` mit `## Prüfung` (`verlange`/`verbiete`), `src/AGENTS.md` (Adapter: Art
   `sprachmodell`), `frontend/src/entwurf/AGENTS.md` (Vorformulieren), Anwenderdoku Kapitel
   `lageberichte` + Anbindungen, Architektur Kapitel 5/8.
-- [ ] `./scripts/check-all.sh --geaendert --ohne-e2e` grün.
-- [ ] Bilder (Wegwerf-Spec, Route gemockt), PR gegen `alpha`, Zunder `review`.
+- [x] `./scripts/check-all.sh --geaendert --ohne-e2e` grün.
+- [x] Bilder (Wegwerf-Spec, Route gemockt), PR gegen `alpha`, Zunder `review`.
