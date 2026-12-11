@@ -1,6 +1,7 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AlarmEmpfaengerAnzeige } from '../../api/types';
+import { dauer } from '../../anzeige/dauer';
 
 dayjs.extend(utc);
 
@@ -24,7 +25,7 @@ export function antwortText(r: AlarmEmpfaengerAnzeige): string {
     case 'coming':
       return 'Komme';
     case 'coming_in':
-      return `Komme in ${r.minutes ?? '?'} min`;
+      return r.minutes == null ? 'Komme später' : `Komme in ${dauer(r.minutes)}`;
     case 'not_coming':
       return 'Komme nicht';
     default:

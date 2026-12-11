@@ -78,7 +78,6 @@ export default function HelferGruppenPaneel({
                   actions={[
                     <Button
                       key="umbenennen"
-                      size="small"
                       onClick={() => setUmbenennen({ gruppe: g, name: g.name })}
                     >
                       Umbenennen …
@@ -92,11 +91,7 @@ export default function HelferGruppenPaneel({
                       okButtonProps={{ danger: true }}
                       onConfirm={() => loeschen.mutate(g.id)}
                     >
-                      <Button
-                        size="small"
-                        danger
-                        loading={loeschen.isPending && loeschen.variables === g.id}
-                      >
+                      <Button danger loading={loeschen.isPending && loeschen.variables === g.id}>
                         Löschen …
                       </Button>
                     </Popconfirm>,
@@ -137,6 +132,7 @@ export default function HelferGruppenPaneel({
       <Modal
         open={umbenennen != null}
         title="Gruppe umbenennen"
+        mask={{ closable: false }}
         okText="Umbenennen"
         cancelText="Abbrechen"
         okButtonProps={{

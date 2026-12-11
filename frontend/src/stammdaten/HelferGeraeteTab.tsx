@@ -487,6 +487,7 @@ export default function HelferGeraeteTab() {
 
       <Modal
         open={gruppenFuer != null}
+        mask={{ closable: false }}
         title={
           gruppenFuer
             ? gruppenFuer.freischalten
@@ -508,7 +509,7 @@ export default function HelferGeraeteTab() {
           <Stapel abstand="md">
             {(gruppenQ.data ?? []).length === 0 ? (
               <Textstufe als="p" ton="schwach">
-                Noch keine Gruppen. Gruppen legst du im Paneel „Gruppen“ an.
+                Noch keine Gruppen. Gruppen entstehen im Paneel „Gruppen“.
               </Textstufe>
             ) : (
               <Checkbox.Group

@@ -64,6 +64,7 @@ export default function HelferAlarmDialog({ einsatzId, offen, onSchliessen }: Pr
     <Modal
       open={offen}
       title="Helfer alarmieren"
+      mask={{ closable: false }}
       onCancel={schliessen}
       destroyOnHidden
       footer={
