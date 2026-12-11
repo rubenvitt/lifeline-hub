@@ -43,6 +43,13 @@ export type GeraetZustand = S['GeraetZustand'];
 export type HelferGeraetAnzeige = S['HelferGeraetAnzeige'];
 export type HelferGeraetEinladung = S['HelferGeraetEinladung'];
 export type HelferGeraetEinladungStand = S['HelferGeraetEinladungStand'];
+// Helfer-Alarm (LLH-2566/LLH-2567): Gruppen der Helfergeräte, Alarm in den Einsatz
+export type HelferGruppe = S['HelferGruppe'];
+export type HelferAlarmAnzeige = S['HelferAlarmAnzeige'];
+export type AlarmEmpfaengerAnzeige = S['AlarmEmpfaengerAnzeige'];
+export type AlarmAntwort = S['AlarmAntwort'];
+export type AlarmAusgeloest = S['AlarmAusgeloest'];
+export type HelferGruppeErreichbarkeit = S['Erreichbarkeit'];
 // Anbindungen: Maschinenzugänge für Fremdsysteme (LLH-1652)
 export type AnbindungenListe = S['AnbindungenListe'];
 export type AnbindungAnzeige = S['AnbindungAnzeige'];

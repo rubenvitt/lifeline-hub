@@ -958,6 +958,11 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
   `helfer_alarm` und `helfer_alarm_ende` (`{"alarm_id": n}`, `LiveHub::melde_helfer_alarm`), schreibt
   `live_verbunden_at` fort und endet mit der Freischaltung. Ein Rückstand beendet ihn; die App
   lädt dann über `GET …/me/alarms` neu.
+- **Die Leitung erfährt jeden Wechsel eines Alarms live** (LLH-2567): `LiveHub::publiziere_helfer_alarm`
+  schickt `helfer` mit `helfer_alarm_id` (nur an `incident:helpers`, wie die Übersicht) nach
+  Auslösen, Übergabe (Relais oder Gerätestrom), gesehen, zugestellt, Antwort und Ende. Ein neuer
+  Schreibweg an `helfer_alarm` oder `helfer_alarm_empfaenger` ruft es nach dem Commit auch, und nur
+  bei Wirkung (Rückgabe der Funktion in `alarm.rs`).
 - **Probealarm (`POST …/me/test-alarm`):** SSE `helfer_alarm` mit `alarm_id` 0, Push mit `art`
   `"probe"`, `e` 0, `t` 0. Alarm 0 gibt es nie; er steht in keiner Tabelle und kommt nie über
   `me/alarms`. Höchstens einer je Minute und Gerät.

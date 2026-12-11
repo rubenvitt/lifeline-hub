@@ -78,6 +78,7 @@ import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import EinsatzAnbindungen from './EinsatzAnbindungen';
 import EinsatzLagebildExtern from './EinsatzLagebildExtern';
 import EinsatzHelfer from './EinsatzHelfer';
+import HelferAlarmPaneel from './HelferAlarmPaneel';
 import { pflicht } from '../../components/pflichtRegel';
 
 /**
@@ -482,6 +483,14 @@ export default function EinsatzGeraete() {
       )}
 
       {/* Helfer-App: Einladen und Bestätigen schreiben wie das Koppeln einen ETB-Eintrag. */}
+      {/* Helfer-Alarm (LLH-2567): Alarm in den Einsatz und Rückmeldungen, über der Helferliste. */}
+      {daten.einsatz && helferLesen && (
+        <HelferAlarmPaneel
+          einsatzId={einsatzId}
+          darf={darfHelfer}
+          spiegel={istSpiegel(daten.einsatz)}
+        />
+      )}
       {daten.einsatz && helferLesen && (
         <EinsatzHelfer einsatzId={einsatzId} einsatz={daten.einsatz} darf={darfHelfer} />
       )}

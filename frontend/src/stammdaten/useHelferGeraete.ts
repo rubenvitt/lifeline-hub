@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { loadHelferGeraete } from '../api/helferGeraete';
+import { loadHelferGruppen } from '../api/helferAlarm';
 import { globalKeys } from '../api/queryKeys';
 import { useAuth } from '../auth/AuthContext';
 
@@ -23,4 +24,14 @@ export function useHelferGeraete() {
 export function useBeantragtZahl(): number | undefined {
   const { abfrage } = useHelferGeraete();
   return abfrage.data?.filter((g) => g.state === 'pending').length;
+}
+
+/** Gruppen der Helfergeräte (LLH-2567); wie die Geräte nur für den Org-Admin. */
+export function useHelferGruppen() {
+  const { benutzer } = useAuth();
+  return useQuery({
+    queryKey: globalKeys.helferGruppen(),
+    queryFn: loadHelferGruppen,
+    enabled: benutzer?.system_rolle === 'admin',
+  });
 }

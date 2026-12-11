@@ -35,6 +35,8 @@ function dateien(verzeichnis: string, endung: RegExp): string[] {
     const pfad = join(verzeichnis, e.name);
     if (e.isDirectory()) return dateien(pfad, endung);
     if (!endung.test(e.name) || /\.test\.|\.d\.ts$|\.generated\./.test(e.name)) return [];
+    // Der Barrel über die generierten Schemas nennt Rust-Typnamen als Schlüssel (`S['…']`), keine Oberfläche.
+    if (pfad === join(SRC, 'api', 'types.ts')) return [];
     return [pfad];
   });
 }

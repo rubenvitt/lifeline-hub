@@ -51,6 +51,7 @@ import { Status, UebungsBand, UebungsMarke } from '../components/instrument';
 import FuehrungHinweisband from '../instanz/FuehrungHinweisband';
 import IosPushHubBand from '../instanz/IosPushHubBand';
 import HelferWartenBand from './HelferWartenBand';
+import HelferAlarmKopfKnopf from './HelferAlarmKopfKnopf';
 import { fuehrungBeiKurz } from '../instanz/fuehrungText';
 import { sprungmarkenNachKategorie, type Sprungmarke } from './sprungmarken';
 import EinsatzSwitcher from './EinsatzSwitcher';
@@ -742,6 +743,11 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
               />
             </EinsatzAnzeigeProvider>
           </div>
+          {/* Helfer-Alarm (LLH-2567): nur das Symbol und erst ab `lg`, damit der Kopf eine Zeile bleibt;
+              darunter steht „Helfer alarmieren …“ im Bereich Helfer. */}
+          {breit && einsatz && (
+            <HelferAlarmKopfKnopf einsatz={einsatz} zelle={kopfZelleStil(zellToken)} />
+          )}
           <SyncAnzeige liveErwartet kompakt={!mittel} />
           <AnmeldungEndetHinweis kompakt={!mittel} />
           {/* Am Handy ist die Uhr die letzte Zelle; Suche und Benutzermenü stehen dort in der

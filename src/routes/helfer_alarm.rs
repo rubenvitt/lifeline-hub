@@ -102,6 +102,7 @@ pub async fn ausloesen(
         .await
     })?;
     state.live.publiziere(einsatz_id, a.etb_id);
+    state.live.publiziere_helfer_alarm(einsatz_id, a.alarm_id);
     alarm::zustellen(&state, einsatz_id, a.alarm_id, &a.empfaenger).await;
     Ok((
         StatusCode::CREATED,
@@ -136,6 +137,7 @@ pub async fn beenden(
     })?;
     if let Some(etb_id) = etb_id {
         state.live.publiziere(einsatz_id, etb_id);
+        state.live.publiziere_helfer_alarm(einsatz_id, alarm_id);
         alarm::melde_ende(&state.pool, &state.live, alarm_id).await;
     }
     Ok(StatusCode::NO_CONTENT)
@@ -195,7 +197,7 @@ pub async fn geraet_live(
     // Vor dem ersten `await` abonniert: kein Alarm zwischen Verbinden und Abo geht verloren.
     let rx = state.live.abonniere_helfer_alarm();
     alarm::live_melden(&state.pool, g.geraet_id).await?;
-    let (pool, geraet_id) = (state.pool.clone(), g.geraet_id);
+    let (pool, live, geraet_id) = (state.pool.clone(), state.live.clone(), g.geraet_id);
     let alarme = futures::StreamExt::then(
         // Ein Rückstand (`Lagged`) beendet den Strom: die App verbindet neu und lädt die offenen
         // Alarme, statt einen verpassten Alarm nie zu sehen.
@@ -218,11 +220,15 @@ pub async fn geraet_live(
                 _ => None,
             }),
         move |(ereignis, alarm_id)| {
-            let pool = pool.clone();
+            let (pool, live) = (pool.clone(), live.clone());
             async move {
                 if ereignis == LiveEvent::HelferAlarm {
-                    if let Err(e) = alarm::markiere_uebergeben(&pool, alarm_id, geraet_id).await {
-                        tracing::warn!(alarm_id, fehler = %e, "Übergabe des Alarms nicht vermerkt");
+                    match alarm::markiere_uebergeben(&pool, alarm_id, geraet_id).await {
+                        Ok(Some(einsatz_id)) => live.publiziere_helfer_alarm(einsatz_id, alarm_id),
+                        Ok(None) => {}
+                        Err(e) => {
+                            tracing::warn!(alarm_id, fehler = %e, "Übergabe des Alarms nicht vermerkt")
+                        }
                     }
                 }
                 Ok::<_, Infallible>(
@@ -281,7 +287,11 @@ pub async fn geraet_alarme(
     State(state): State<AppState>,
     g: HelferGeraetZugriff,
 ) -> Result<Json<Vec<alarm::HelferGeraetAlarm>>, AppError> {
-    Ok(Json(alarm::abrufen(&state.pool, g.geraet_id).await?))
+    let (alarme, neu_gesehen) = alarm::abrufen(&state.pool, g.geraet_id).await?;
+    for a in alarme.iter().filter(|a| neu_gesehen.contains(&a.id)) {
+        state.live.publiziere_helfer_alarm(a.incident_id, a.id);
+    }
+    Ok(Json(alarme))
 }
 
 /// POST /api/helper-devices/me/alarms/{id}/response — 204. 400 unbekannte Antwort; 404 fremder
@@ -310,9 +320,10 @@ pub async fn geraet_antwort(
             ))
         }
     };
-    let abgemeldet = crate::write_retry!(&state.pool, |conn| {
+    let (einsatz_id, abgemeldet) = crate::write_retry!(&state.pool, |conn| {
         alarm::antworten_tx(conn, alarm_id, g.geraet_id, antwort, minuten).await
     })?;
+    state.live.publiziere_helfer_alarm(einsatz_id, alarm_id);
     if let Some(a) = &abgemeldet {
         crate::routes::helfer::melde_abgemeldet(&state, a);
     }
@@ -325,7 +336,9 @@ pub async fn geraet_zugestellt(
     g: HelferGeraetZugriff,
     PfadParam(alarm_id): PfadParam<i64>,
 ) -> Result<StatusCode, AppError> {
-    alarm::zugestellt(&state.pool, alarm_id, g.geraet_id).await?;
+    if let Some(einsatz_id) = alarm::zugestellt(&state.pool, alarm_id, g.geraet_id).await? {
+        state.live.publiziere_helfer_alarm(einsatz_id, alarm_id);
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

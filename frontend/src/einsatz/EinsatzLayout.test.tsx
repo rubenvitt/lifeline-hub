@@ -444,16 +444,18 @@ describe('EinsatzLayout', () => {
    */
 
   /**
-   * Die Kopfzeile trägt 6 Knöpfe (seit LLH-1143 mit „Eingänge“). Die Aufschlüsselung steht daneben, weil eine
+   * Die Kopfzeile trägt 6 Knöpfe (seit LLH-1143 mit „Eingänge“), für wer Helfer verwaltet einen
+   * siebten: „Helfer alarmieren“ (LLH-2567, ab `lg`, nur das Symbol). Die Aufschlüsselung steht daneben, weil eine
    * nackte Zahl beim Fehlschlag nicht sagt, welche Sorte Ziel dazukam (`test/kopfzeile.ts`).
    * Die Wortmarke steht im Einsatz erst ab `xxl` (LLH-1726, Spec `app-marke`): darunter gehört ihr
    * Platz dem Einsatznamen, zur Einsatzliste führt „Alle Einsätze …“ im Wechsler.
    */
-  it('AK1 — die Kopfzeile trägt 6 Knöpfe, unter xxl ohne Wortmarke (vorher 11 Ziele)', async () => {
+  it('AK1 — die Kopfzeile trägt 7 Knöpfe, unter xxl ohne Wortmarke (vorher 11 Ziele)', async () => {
     setup();
     await waitFor(() => expect(screen.getByText('ETB-Inhalt')).toBeInTheDocument());
-    expect(bedienzieleNachRolle()).toEqual({ button: 6, radio: 0, link: 0 });
-    expect(zaehleBedienziele()).toBe(6);
+    expect(bedienzieleNachRolle()).toEqual({ button: 7, radio: 0, link: 0 });
+    expect(zaehleBedienziele()).toBe(7);
+    expect(screen.getByRole('button', { name: 'Helfer alarmieren' })).toBeInTheDocument();
   });
 
   it.each([
@@ -1510,6 +1512,13 @@ describe('EinsatzLayout · Modulwächter (LFH-888)', () => {
       await screen.findByRole('heading', { level: 1, name: /Fernmeldewesen/ }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Funkplan-Inhalt')).not.toBeInTheDocument();
+  });
+
+  it('ohne `incident:helpers` fehlt „Helfer alarmieren“ im Kopf (LLH-2567)', async () => {
+    setupWaechter('/einsaetze/7/lagemeldungen', freigabenFixture(), {}, { rolle: 'mitarbeit' });
+    await freigabenAngekommen();
+    expect(screen.getByText('Lagemeldungen-Inhalt')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Helfer alarmieren' })).toBeNull();
   });
 
   it('ausgeblendetes Modul für ein Mitglied heißt „ausgeblendet“', async () => {

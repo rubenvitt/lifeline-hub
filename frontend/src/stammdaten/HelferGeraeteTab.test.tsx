@@ -40,6 +40,11 @@ const LISTE: HelferGeraetAnzeige[] = [
   geraet({ id: 5, name: 'Jo Altgerät', device_name: 'Android', state: 'blocked' }),
 ];
 
+const GRUPPEN = [
+  { id: 7, name: 'Sanität', device_count: 1 },
+  { id: 8, name: 'Technik', device_count: 0 },
+];
+
 interface Stand {
   liste?: HelferGeraetAnzeige[];
   qr?: { created_at: string; redemptions: number } | null;
@@ -67,6 +72,12 @@ function handler({ liste = LISTE, qr = null }: Stand = {}) {
     }),
     http.delete('/api/helper-devices/:id', ({ request }) => {
       merke(request);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.get('/api/helper-groups', () => HttpResponse.json(GRUPPEN)),
+    http.put('/api/helper-devices/:id/groups', async ({ request }) => {
+      const body = (await request.json()) as { group_ids: number[] };
+      aufrufe.push(`PUT ${new URL(request.url).pathname} [${body.group_ids.join(',')}]`);
       return new HttpResponse(null, { status: 204 });
     }),
     http.get('/api/organization', () =>
@@ -129,7 +140,7 @@ describe('HelferGeraeteTab', () => {
 
     const beantragt = bereich('Beantragt');
     expect(within(beantragt).getByText('Alex Muster')).toBeInTheDocument();
-    expect(within(beantragt).getAllByRole('button', { name: 'Freischalten' })).toHaveLength(2);
+    expect(within(beantragt).getAllByRole('button', { name: 'Freischalten …' })).toHaveLength(2);
     expect(within(beantragt).getAllByRole('button', { name: 'Ablehnen' })).toHaveLength(2);
 
     const frei = bereich('Freigeschaltet');
@@ -167,16 +178,65 @@ describe('HelferGeraeteTab', () => {
     expect(screen.getByRole('region', { name: 'Freigeschaltet' })).toBeInTheDocument();
   });
 
-  it('Freischalten ruft confirm, Ablehnen ruft reject', async () => {
+  it('Freischalten … fragt nach Gruppen, ruft confirm und setzt die Gruppen; Ablehnen ruft reject', async () => {
     const aufrufe = handler();
     renderTab();
     await screen.findByText('Alex Muster');
-    const erste = within(bereich('Beantragt')).getAllByRole('button', { name: 'Freischalten' })[0];
+    const erste = within(bereich('Beantragt')).getAllByRole('button', {
+      name: 'Freischalten …',
+    })[0];
     await userEvent.click(erste);
-    await waitFor(() => expect(aufrufe).toContain('POST /api/helper-devices/1/confirm'));
+    const dialog = await screen.findByRole('dialog', { name: 'Alex Muster freischalten' });
+    expect(
+      within(dialog).getByText('Ohne Gruppe wird das Gerät nie alarmiert.'),
+    ).toBeInTheDocument();
+    await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Sanität' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Freischalten' }));
+    await waitFor(() => expect(aufrufe).toContain('PUT /api/helper-devices/1/groups [7]'));
+    expect(aufrufe.indexOf('POST /api/helper-devices/1/confirm')).toBeLessThan(
+      aufrufe.indexOf('PUT /api/helper-devices/1/groups [7]'),
+    );
     const ablehnen = within(bereich('Beantragt')).getAllByRole('button', { name: 'Ablehnen' })[1];
     await userEvent.click(ablehnen);
     await waitFor(() => expect(aufrufe).toContain('POST /api/helper-devices/2/reject'));
+  });
+
+  it('Gruppen: Spalte zeigt die Namen, „Gruppen …“ ersetzt sie, das Paneel legt an (LLH-2567)', async () => {
+    const aufrufe = handler({
+      liste: [geraet({ id: 3, group_ids: [7] }), geraet({ id: 4, name: 'Ohne Gruppe' })],
+    });
+    server.use(
+      http.post('/api/helper-groups', async ({ request }) => {
+        const body = (await request.json()) as { name: string };
+        aufrufe.push(`POST /api/helper-groups ${body.name}`);
+        return HttpResponse.json({ id: 9 }, { status: 201 });
+      }),
+    );
+    renderTab();
+    const frei = await screen.findByRole('region', { name: 'Freigeschaltet' });
+    const kim = (await within(frei).findByText('Kim Beispiel')).closest('tr')!;
+    expect(await within(kim).findByText('Sanität')).toBeInTheDocument();
+    const ohne = within(frei).getByText('Ohne Gruppe').closest('tr')!;
+    expect(within(ohne).getByText('keine, wird nie alarmiert')).toBeInTheDocument();
+
+    await waehleMenueEintrag(
+      screen.getByRole('button', { name: 'Aktionen zu Kim Beispiel' }),
+      'Gruppen …',
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Gruppen von Kim Beispiel' });
+    expect(within(dialog).getByRole('checkbox', { name: 'Sanität' })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Technik' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(aufrufe).toContain('PUT /api/helper-devices/3/groups [7,8]'));
+    expect(aufrufe).not.toContain('POST /api/helper-devices/3/confirm');
+
+    const gruppen = bereich('Gruppen');
+    await userEvent.type(
+      within(gruppen).getByRole('textbox', { name: 'Name der neuen Gruppe' }),
+      'Logistik',
+    );
+    await userEvent.click(within(gruppen).getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(aufrufe).toContain('POST /api/helper-groups Logistik'));
   });
 
   it('Wieder freischalten ruft reactivate', async () => {
