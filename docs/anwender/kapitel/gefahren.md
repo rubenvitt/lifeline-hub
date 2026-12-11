@@ -160,6 +160,15 @@ gesenkte endet mit „… aufgehoben.“ Eine Zelle ohne Bewertung auf „Keine�
 keinen Eintrag. Jedes „Beurteilung bestätigen“ schreibt „Beurteilung der Gefahrenmatrix in
 «Überflutung Unterstadt» bestätigt.“
 
+### Hinweis bei akuter Gefahr
+
+Steigt die Warnstufe eines Gebiets auf „Akut“, weil eine Zelle als erste auf „A · Akut“ gestellt
+wird, bekommen alle im Einsatz, die die Lagekarte lesen, den Hinweis „Gefahr verschärft“ mit
+Sprung zum Gebiet auf der Karte. Wer bewertet, bekommt keinen Hinweis. Weitere Zellen auf „Akut“
+im selben Gebiet melden nichts mehr; erst wenn das Gebiet unter „Akut“ fällt und wieder steigt,
+kommt ein neuer Hinweis. Die übrigen Stufen bleiben still. Der Hinweis lässt sich unter
+„Benachrichtigungen“ abschalten (Kapitel [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)).
+
 ### Ein Gebiet anlegen
 
 Ein Gefahrengebiet entsteht durch Zeichnen auf der Lagekarte, mit „Gefahrengebiet zeichnen“

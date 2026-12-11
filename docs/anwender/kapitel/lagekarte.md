@@ -627,8 +627,10 @@ fehlt der Abschnitt.
 
 Ein neu gezeichnetes Gefahrengebiet meldet die App allen im Einsatz, die die Lagekarte lesen,
 als Hinweis „Neue Gefahr“ mit Sprung zum Gebiet auf der Karte. Wer das Gebiet zeichnet, bekommt
-keinen Hinweis, gekoppelte Geräte ebenso wenig. Ändern, Umbenennen und Bewerten eines bestehenden
-Gebiets bleiben still.
+keinen Hinweis, gekoppelte Geräte ebenso wenig. Steigt die Warnstufe eines bestehenden Gebiets
+auf „Akut“, kommt an dieselben Personen der Hinweis „Gefahr verschärft“, ebenfalls mit Sprung zum
+Gebiet (Kapitel [Gefahren](gefahren.md)). Ändern, Umbenennen und jede andere Bewertung eines
+bestehenden Gebiets bleiben still.
 
 ### Fahrzeuge mit Ortung
 

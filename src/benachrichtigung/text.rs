@@ -49,6 +49,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::NachforderungStatus => "Status einer Nachforderung",
         BenachrichtigungArt::NachforderungUeberfaellig => "Nachforderung überfällig",
         BenachrichtigungArt::Gefahr => "Neue Gefahr",
+        BenachrichtigungArt::GefahrVerschaerft => "Gefahr verschärft",
         BenachrichtigungArt::SichtungEins => "Sichtung I",
         BenachrichtigungArt::Vermisstenmeldung => "Vermisstenmeldung",
         BenachrichtigungArt::WiederVerfuegbar => "Wieder verfügbar",
