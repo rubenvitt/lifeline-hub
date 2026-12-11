@@ -341,6 +341,7 @@ impl Verzeichnis {
             Arc::new(super::sipgate_fax_art::SipgateFaxArt::produktiv()),
             Arc::new(super::threema_art::ThreemaArt::produktiv()),
             Arc::new(super::arten::stammdaten_abruf::StammdatenAbruf),
+            Arc::new(super::sprachmodell_art::SprachmodellArt),
         ])
     }
 

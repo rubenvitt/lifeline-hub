@@ -16,6 +16,18 @@ import { serverJetzt } from '../offline/serveruhr';
  */
 export const UEBERNOMMEN_FIELD = 'uebernommen_at';
 
+/**
+ * Stand der Vorformulierung (LLH-2308, ADR-0178): wann ein Sprachmodell den Abschnitt
+ * vorformuliert hat. Reist wie der Stand der Übernahme als `vorformuliert_at` im Abschnitt, bleibt
+ * nach einem Bearbeiten stehen und fällt mit einem geleerten Abschnitt weg.
+ */
+export const VORFORMULIERT_FIELD = 'vorformuliert_at';
+
+/** Name des Formularfelds für den Stand der Vorformulierung eines Abschnitts. */
+export function vorformuliertFeld(schluessel: string): [typeof VORFORMULIERT_FIELD, string] {
+  return [VORFORMULIERT_FIELD, schluessel];
+}
+
 export type Staende = Record<string, string | undefined>;
 
 /** Name des Formularfelds für den Stand eines Abschnitts. */
@@ -41,7 +53,7 @@ export function isAusVorfassung(stand: string, grenze: string | undefined): bool
 const isLeer = (wert: unknown) => !(typeof wert === 'string' && wert.trim() !== '');
 
 /**
- * Ein ganz geleerter Abschnitt verliert seinen Stand, damit ein danach getippter eigener Text
+ * Ein ganz geleerter Abschnitt verliert seine Stände (Übernahme, Vorformulierung), damit ein danach getippter eigener Text
  * keinen fremden trägt (der Server verwirft ihn an einem leeren Abschnitt ebenso). Für
  * `onValuesChange` der Seite: `geaendert` sind die eben getippten Felder.
  */
@@ -50,9 +62,10 @@ export function verwerfeStandGeleerter(
   geaendert: Record<string, unknown>,
 ): void {
   for (const [schluessel, wert] of Object.entries(geaendert)) {
-    if (schluessel === UEBERNOMMEN_FIELD || !isLeer(wert)) continue;
-    if (form.getFieldValue(standFeld(schluessel)) != null) {
-      form.setFieldValue(standFeld(schluessel), undefined);
+    if (schluessel === UEBERNOMMEN_FIELD || schluessel === VORFORMULIERT_FIELD || !isLeer(wert))
+      continue;
+    for (const feld of [standFeld(schluessel), vorformuliertFeld(schluessel)]) {
+      if (form.getFieldValue(feld) != null) form.setFieldValue(feld, undefined);
     }
   }
 }

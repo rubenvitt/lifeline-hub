@@ -1592,6 +1592,7 @@ impl Ablauf<'_> {
                     schluessel,
                     text,
                     uebernommen_at: None,
+                    vorformuliert_at: None,
                 })
                 .collect();
                 crate::lagebericht::repo::aktualisiere_tx(

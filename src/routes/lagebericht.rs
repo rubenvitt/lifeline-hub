@@ -145,3 +145,65 @@ pub async fn create_deliveries(
     )
     .await
 }
+
+/// Ob die Org eine Anbindung „Sprachmodell“ hat (LLH-2308, ADR-0178). Wire englisch.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub struct LanguageModelAvailability {
+    pub available: bool,
+}
+
+/// GET /api/incidents/{id}/situation-reports/language-model — ob „Vorformulieren“ angeboten wird.
+/// Lesezugriff; verrät nur ja/nein, nichts von der Anbindung.
+pub async fn language_model(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Lageberichte>,
+) -> Result<Json<LanguageModelAvailability>, AppError> {
+    let available =
+        crate::lagebericht::vorformulieren::is_verfuegbar(&state.pool, ctx.einsatz.org_id).await?;
+    Ok(Json(LanguageModelAvailability { available }))
+}
+
+/// Faktenblatt eines Abschnitts (LLH-2308). Wire englisch.
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DraftRequest {
+    pub facts: String,
+}
+
+/// Vorformulierter Text eines Abschnitts (LLH-2308). Wire englisch.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub struct DraftResponse {
+    pub text: String,
+}
+
+/// POST /api/incidents/{id}/situation-reports/{lid}/sections/{key}/draft — lässt das
+/// Sprachmodell der Org den Abschnitt aus dem Faktenblatt vorformulieren (ADR-0178). Schreibt
+/// nichts; nur im Entwurf eines Lagevortrags zur Information und nur an Abschnitten mit Quelle.
+pub async fn draft(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Lageberichte>,
+    PfadParam((_, lid, key)): PfadParam<(i64, i64, String)>,
+    JsonBody(body): JsonBody<DraftRequest>,
+) -> Result<Json<DraftResponse>, AppError> {
+    use crate::lagebericht::vorformulieren as vf;
+    let bericht = kern::detail_geprueft::<Lagebericht>(&state, ctx.einsatz.id, lid).await?;
+    if bericht.status != "entwurf" || bericht.vorlage != vf::VORLAGE {
+        return Err(AppError::UnprocessableEntity(
+            "Vorformulieren geht nur im Entwurf eines Lagevortrags zur Information.".into(),
+        ));
+    }
+    let label = crate::lagebericht::vorlage(vf::VORLAGE)
+        .and_then(|v| v.abschnitte.iter().find(|a| a.schluessel == key))
+        .map(|a| a.label)
+        .ok_or_else(|| AppError::Validation(format!("key: unbekannter Abschnitt „{key}“")))?;
+    let text = vf::formuliere(
+        &state.pool,
+        &state.adapter,
+        ctx.einsatz.org_id,
+        &key,
+        label,
+        &body.facts,
+    )
+    .await?;
+    Ok(Json(DraftResponse { text }))
+}

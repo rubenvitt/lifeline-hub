@@ -19,6 +19,8 @@ pub mod sipgate;
 pub mod sipgate_fax_art;
 pub mod smtp;
 pub mod smtp_art;
+pub mod sprachmodell;
+pub mod sprachmodell_art;
 pub mod threema;
 pub mod threema_art;
 pub mod ziel;
@@ -33,6 +35,8 @@ pub struct Rahmen {
     pub speicher: geheimnis::Geheimnisspeicher,
     pub arten: art::Verzeichnis,
     pub matrix: std::sync::Arc<matrix::Clients>,
+    /// Weg zum Sprachmodell (LLH-2308); in Tests ein Doppel ohne Netz.
+    pub sprachmodell: sprachmodell::Weg,
 }
 
 impl Rahmen {
@@ -42,6 +46,7 @@ impl Rahmen {
             speicher,
             arten,
             matrix: Default::default(),
+            sprachmodell: Default::default(),
         }
     }
 
@@ -55,6 +60,7 @@ impl Rahmen {
             speicher,
             arten,
             matrix,
+            sprachmodell: Default::default(),
         }
     }
 }

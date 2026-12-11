@@ -8,11 +8,13 @@ import { freigabenFixture } from '../test/fixtures';
 import AbschnittUebernahme from './AbschnittUebernahme';
 import type { UebernahmeQuelle } from './uebernahmeQuelle';
 import { EIGENE_LAGE_QUELLE } from './eigeneLageUebernahme';
-import { standFeld } from './standFeld';
+import { standFeld, vorformuliertFeld } from './standFeld';
+import { ApiError } from '../api/client';
 
 vi.mock('../api/einsaetze', () => ({ ladeModulFreigaben: vi.fn() }));
 
 const erzeuge = vi.fn<UebernahmeQuelle['erzeuge']>();
+const vorformulieren = vi.fn<(facts: string) => Promise<string>>();
 const geaendert = vi.fn();
 
 /** Eine Quelle, die am Modul `etb` hängt — der Baustein kennt keine Fachlichkeit. */
@@ -33,10 +35,12 @@ function Probe({
   start = '',
   stand,
   quelle = PROBE_QUELLE,
+  mitModell = false,
 }: {
   start?: string;
   stand?: string;
   quelle?: UebernahmeQuelle;
+  mitModell?: boolean;
 }) {
   const [form] = Form.useForm();
   formular = form;
@@ -48,6 +52,7 @@ function Probe({
         form={form}
         feld="probe"
         onGeaendert={geaendert}
+        vorformulieren={mitModell ? vorformulieren : undefined}
       />
       <Form.Item name="probe" label="Probe">
         <Input.TextArea />
@@ -62,6 +67,8 @@ beforeEach(() => {
   geaendert.mockReset();
   erzeuge.mockReset();
   erzeuge.mockResolvedValue('# Übernommen');
+  vorformulieren.mockReset();
+  vorformulieren.mockResolvedValue('Vorformuliert aus Probe.');
   vi.mocked(ladeModulFreigaben).mockReset();
   vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
 });
@@ -177,5 +184,57 @@ describe('AbschnittUebernahme (LFH-870)', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('Vorformulieren (LLH-2308)', () => {
+  it('ohne Sprachmodell steht kein Knopf', async () => {
+    renderMitProviders(<Probe />);
+    await screen.findByRole('button', { name: 'Aus Probe übernehmen' });
+    expect(screen.queryByRole('button', { name: 'Vorformulieren' })).toBeNull();
+  });
+
+  it('schickt das Faktenblatt der Quelle und setzt Text und beide Stände', async () => {
+    renderMitProviders(<Probe mitModell />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorformulieren' }));
+    await waitFor(() => expect(feld().value).toBe('Vorformuliert aus Probe.'));
+    expect(vorformulieren).toHaveBeenCalledWith('# Übernommen');
+    expect(formular.getFieldValue(standFeld('probe'))).toMatch(/^\d{4}-\d\d-\d\d /);
+    expect(formular.getFieldValue(vorformuliertFeld('probe'))).toMatch(/^\d{4}-\d\d-\d\d /);
+    expect(geaendert).toHaveBeenCalledTimes(1);
+  });
+
+  it('ersetzt einen gefüllten Abschnitt erst nach Rückfrage', async () => {
+    renderMitProviders(<Probe mitModell start="Eigener Text" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorformulieren' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Probe ersetzen?' });
+    expect(feld().value).toBe('Eigener Text');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    expect(feld().value).toBe('Eigener Text');
+    expect(formular.getFieldValue(vorformuliertFeld('probe'))).toBeUndefined();
+  });
+
+  it('ein Fehler des Modells lässt den Text stehen und nennt den Grund', async () => {
+    vorformulieren.mockRejectedValue(
+      new ApiError(502, 'zeitueberschreitung', { vomAnwendungsserver: true }),
+    );
+    renderMitProviders(<Probe mitModell start="Eigener Text" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorformulieren' }));
+    expect(
+      await screen.findByText('Vorformulieren gescheitert: Keine Antwort in 20 s'),
+    ).toBeInTheDocument();
+    expect(feld().value).toBe('Eigener Text');
+    expect(geaendert).not.toHaveBeenCalled();
+  });
+});
+
+describe('Vorformulieren läuft (LLH-2308)', () => {
+  it('sperrt die Übernahme, solange das Modell rechnet', async () => {
+    vorformulieren.mockReturnValue(new Promise(() => {}));
+    renderMitProviders(<Probe mitModell />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorformulieren' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Aus Probe übernehmen' })).toBeDisabled(),
+    );
   });
 });

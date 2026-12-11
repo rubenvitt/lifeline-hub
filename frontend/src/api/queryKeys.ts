@@ -177,6 +177,8 @@ export const EINSATZ_KEYS = {
   helferAlarme: 'einsatz-helfer-alarme',
   // Erreichbare Geräte je Gruppe vor dem Auslösen (LLH-2567): gelesen beim Öffnen des Dialogs.
   helferAlarmErreichbarkeit: 'einsatz-helfer-alarm-erreichbarkeit',
+  // Ob die Org ein Sprachmodell angebunden hat (LLH-2308). Nicht live: ein Abruf je Seite.
+  sprachmodell: 'einsatz-sprachmodell',
   // Freigaben für Anbindungen (Maschinenzugänge) an diesem Einsatz (LLH-1638), Seite der Geräte.
   anbindungen: 'einsatz-anbindungen',
   // Links auf das Lagebild für Externe (LLH-1496), Seite der Geräte.
@@ -701,6 +703,7 @@ export const NICHT_LIVE_KEYS = [
   // Erreichbarkeit vor dem Helfer-Alarm (LLH-2567): ein Abruf je Öffnen des Dialogs; die Live-
   // Verbindung eines Geräts meldet kein Ereignis.
   EINSATZ_KEYS.helferAlarmErreichbarkeit,
+  EINSATZ_KEYS.sprachmodell,
   EINSATZ_KEYS.anbindungen,
   EINSATZ_KEYS.lagebildFreigaben,
   EINSATZ_KEYS.modulFreigaben,
@@ -819,6 +822,7 @@ export const einsatzKeys = {
   /** Erreichbare Geräte je Gruppe (LLH-2567), nicht live. */
   helferAlarmErreichbarkeit: (einsatzId: number) =>
     [EINSATZ_KEYS.helferAlarmErreichbarkeit, einsatzId] as const,
+  sprachmodell: (einsatzId: number) => [EINSATZ_KEYS.sprachmodell, einsatzId] as const,
   /** Anbindungen der Org aus Sicht dieses Einsatzes (LLH-1638), nicht live. */
   anbindungen: (einsatzId: number) => [EINSATZ_KEYS.anbindungen, einsatzId] as const,
   /** Links auf das Lagebild für Externe an diesem Einsatz (LLH-1496), nicht live. */

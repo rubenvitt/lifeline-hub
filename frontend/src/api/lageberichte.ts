@@ -1,9 +1,11 @@
 import { apiGet, apiSend } from './client';
 import type {
+  DraftResponse,
   LageberichtAbschnitt,
   LageberichtAnzeige,
   LageberichtKopf,
   LageberichtVorlageKey,
+  LanguageModelAvailability,
   NeuerEmpfaenger,
 } from './types';
 
@@ -74,5 +76,30 @@ export function schreibeLageberichtFort(
     `/api/incidents/${einsatzId}/situation-reports/${id}/revise`,
     'POST',
     { zeitstand },
+  );
+}
+
+/** Ob die Org eine Anbindung „Sprachmodell“ hat (LLH-2308, ADR-0178). */
+export function ladeSprachmodellVerfuegbar(einsatzId: number): Promise<LanguageModelAvailability> {
+  return apiGet<LanguageModelAvailability>(
+    `/api/incidents/${einsatzId}/situation-reports/language-model`,
+  );
+}
+
+/**
+ * Lässt das Sprachmodell der Org einen Abschnitt aus dem Faktenblatt vorformulieren. Schreibt
+ * nichts. Frist über den 20 s des Modellrufs, damit dessen Zeitüberschreitung als Grund ankommt.
+ */
+export function vorformuliereAbschnitt(
+  einsatzId: number,
+  id: number,
+  schluessel: string,
+  facts: string,
+): Promise<DraftResponse> {
+  return apiSend<DraftResponse>(
+    `/api/incidents/${einsatzId}/situation-reports/${id}/sections/${encodeURIComponent(schluessel)}/draft`,
+    'POST',
+    { facts },
+    { fristMs: 25_000 },
   );
 }

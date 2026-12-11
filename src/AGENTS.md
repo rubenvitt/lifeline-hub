@@ -401,6 +401,12 @@ Design-Doc `docs/superpowers/specs/2026-11-21-r19tuh60-adapter-rahmen-design.md`
   eine Lieferung gilt ganz oder gar nicht (eine ungültige Zeile ist `antwort_ungueltig`). Keine
   Admin-Spur je Zeile: der Lauf ist kein Admin. Kein Name einer liefernden Anwendung im Code
   (Guard `veranstaltung_extern::tests::code_nennt_keine_liefernde_anwendung`).
+- **Sprachmodell** (LLH-2308,
+  [ADR-0178](../docs/architektur/entscheidungen/ADR-0178-ein-sprachmodell-formuliert-lageberichtsabschnitte-nur-aus-dem-faktenblatt-und-nur-als-gekennzeichneten-entwurf.md)):
+  die Art `sprachmodell` (`adapter::sprachmodell_art`, höchstens eine je Org) prüft im Lauf nur
+  `GET …/models`; gerufen wird das Modell nur über `adapter::sprachmodell::Weg` im `Rahmen` mit
+  dem `LiveKontext` (`lagebericht::vorformulieren`). Tests ersetzen `Rahmen::sprachmodell` durch
+  ein Doppel, der Zielschutz bleibt.
 - **Drohnenarten** (LLH-2110): `drohne::ARTEN` (`suchlage`, `hls_adresse`); die Drohnenrouten
   geben `live_kontext` die Art des Adapters aus der Datenbank (`drohne::drohnen_art`), nie eine
   feste. Jede Playlist geht durch `drohne::video::rewrite_playlist` (nur Dateien im selben

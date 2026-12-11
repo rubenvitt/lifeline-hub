@@ -112,6 +112,7 @@ districts	Bezirke
 document-inbox	Dokumenten-Eingang
 documents	Dokumente
 download	-
+draft	vorformulieren
 drone	Drohne
 emergency-takeover	Notübernahme
 enclosures	Anlagen eines Dokuments
@@ -183,6 +184,7 @@ jwks.json	-
 key	Schlüssel
 keyword-suggestions	Stichwortvorschläge
 lan	-
+language-model	Sprachmodell
 last-keys	letzte Schlüssel
 layout	Anordnung
 lead-candidates	Kandidaten für die Einsatzleitung
@@ -321,6 +323,7 @@ row	Zeile
 schedule	Termin
 seats	Plätze
 secrets	Geheimnisse
+sections	Abschnitte
 sectors	Einsatzabschnitte
 seen	gesehen
 selection	Auswahl

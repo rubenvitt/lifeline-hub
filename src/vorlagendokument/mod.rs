@@ -44,6 +44,10 @@ pub trait Abschnittsart:
     fn normalisiere(&mut self) -> Result<(), AppError> {
         Ok(())
     }
+    /// Ob ein Sprachmodell den Text vorformuliert hat (LLH-2308, ADR-0178); Vorgabe: nein.
+    fn vorformuliert(&self) -> bool {
+        false
+    }
 }
 
 /// Was eine Dokumentart vom gemeinsamen Kern unterscheidet.
@@ -144,6 +148,23 @@ pub fn render_snapshot<A: Abschnittsart>(
             out.push_str(text);
             out.push('\n');
         }
+    }
+    // Im freigegebenen Dokument bleibt erkennbar, was vorformuliert war (ADR-0178).
+    let vorformuliert: Vec<&str> = v
+        .abschnitte
+        .iter()
+        .filter(|def| {
+            abschnitte
+                .iter()
+                .any(|a| a.schluessel() == def.schluessel && a.vorformuliert())
+        })
+        .map(|def| def.label)
+        .collect();
+    if !vorformuliert.is_empty() {
+        out.push_str(&format!(
+            "\n_Vorformuliert mit Sprachmodell: {}_\n",
+            vorformuliert.join(", ")
+        ));
     }
     out
 }

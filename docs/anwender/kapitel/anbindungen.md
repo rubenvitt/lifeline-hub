@@ -2,7 +2,7 @@
 titel: Anbindungen
 gruppen: [administration]
 reihenfolge: 795
-quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/routes/threema_callback.rs, src/adapter/threema/callback.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs]
+quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/routes/threema_callback.rs, src/adapter/threema/callback.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs, src/adapter/sprachmodell_art.rs]
 ---
 
 ## Überblick
@@ -241,6 +241,25 @@ Für den System-Admin; jede Organisation hat höchstens eine E-Mail-Anbindung:
 
 Ohne diese Anbindung meldet der Senden-Dialog „Kein Mailserver eingerichtet“; ist sie angehalten,
 „Mailanbindung angehalten“.
+
+### Sprachmodell für Lageberichte einrichten
+
+Für den System-Admin; jede Organisation hat höchstens eine Anbindung „Sprachmodell“. Mit ihr
+bietet der Lagevortrag zur Information „Vorformulieren“ an (Kapitel
+[Lageberichte](lageberichte.md)). Die Inhalte der Übernahme gehen dabei an das Sprachmodell:
+entweder ein Modell im eigenen Netz oder ein Anbieter, mit dem die Organisation einen Vertrag zur
+Auftragsverarbeitung hat.
+
+1. Unter „Einstellungen“ „Anbindungen“ im Paneel „Adapter“ „Adapter anlegen“ wählen und die Art
+   „Sprachmodell“ wählen.
+2. „Adresse (OpenAI-kompatibel, etwa …/v1)“ und „Modell“ ausfüllen. Ein Modell im eigenen Netz
+   braucht dazu „Ziel im lokalen Netz erlauben“; mit `http` nur über seine IP-Adresse.
+3. „Anlegen“ wählen und, wenn der Dienst einen verlangt, in der Ansicht des Adapters den
+   „API-Schlüssel“ als Geheimnis setzen.
+4. „Verbindung prüfen“ wählen. Die Prüfung fragt nur die Liste der Modelle ab; es geht kein
+   Inhalt hinaus.
+
+Ist die Anbindung angehalten oder gelöscht, verschwindet „Vorformulieren“.
 
 ### Matrix-Konto für den Versand einrichten
 

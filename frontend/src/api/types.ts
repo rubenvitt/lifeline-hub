@@ -859,6 +859,8 @@ export type LageberichtVorlageKey = S['LageberichtVorlage'];
 export type LageberichtStatus = S['LageberichtStatus'];
 export type LageberichtAbschnitt = S['LageberichtAbschnitt'];
 export type LageberichtAnzeige = S['LageberichtAnzeige'];
+export type DraftResponse = S['DraftResponse'];
+export type LanguageModelAvailability = S['LanguageModelAvailability'];
 /** LFH-931: Listenzeile ohne Abschnitte; den Text liefert nur das Detail. */
 export type LageberichtKopf = S['LageberichtKopf'];
 

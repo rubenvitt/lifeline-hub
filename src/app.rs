@@ -2253,6 +2253,15 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/situation-reports",
             post(routes::lagebericht::anlegen),
         )
+        // LLH-2308: Vorformulieren mit dem Sprachmodell der Org (ADR-0178).
+        .route(
+            "/api/incidents/{id}/situation-reports/language-model",
+            get(routes::lagebericht::language_model),
+        )
+        .route(
+            "/api/incidents/{id}/situation-reports/{lid}/sections/{key}/draft",
+            post(routes::lagebericht::draft),
+        )
         .route(
             "/api/incidents/{id}/situation-reports/{lid}",
             get(routes::lagebericht::detail),

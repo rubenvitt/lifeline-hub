@@ -1,4 +1,5 @@
 pub mod repo;
+pub mod vorformulieren;
 
 use crate::error::AppError;
 use crate::vorlagendokument::{self as kern, Abschnittsart, Dokumentart};
@@ -169,6 +170,12 @@ pub struct Abschnitt {
     /// `lagebericht.abschnitte`, keine Spalte).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uebernommen_at: Option<String>,
+    /// Stand der Vorformulierung (LLH-2308, ADR-0178): wann ein Sprachmodell den Text des
+    /// Abschnitts vorformuliert hat, UTC ohne Zonenkennung. Setzt der Client; bleibt nach einem
+    /// Bearbeiten stehen (erkennbar, dass der Text vorformuliert *war*), fällt an einem leeren
+    /// Abschnitt weg.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vorformuliert_at: Option<String>,
 }
 
 impl Abschnittsart for Abschnitt {
@@ -177,6 +184,7 @@ impl Abschnittsart for Abschnitt {
             schluessel,
             text,
             uebernommen_at: None,
+            vorformuliert_at: None,
         }
     }
     fn schluessel(&self) -> &str {
@@ -185,14 +193,20 @@ impl Abschnittsart for Abschnitt {
     fn text(&self) -> &str {
         &self.text
     }
-    /// Stand ins Wire-Format (unlesbar → 400); ein leerer Abschnitt trägt keinen.
+    /// Stände ins Wire-Format (unlesbar → 400); ein leerer Abschnitt trägt keinen.
     fn normalisiere(&mut self) -> Result<(), AppError> {
-        self.uebernommen_at = match self.uebernommen_at.take() {
-            Some(_) if self.text.trim().is_empty() => None,
-            Some(z) => Some(crate::etb::normalisiere_zeit(&z)?),
-            None => None,
+        let leer = self.text.trim().is_empty();
+        let stand = |z: Option<String>| match z {
+            Some(_) if leer => Ok(None),
+            Some(z) => crate::etb::normalisiere_zeit(&z).map(Some),
+            None => Ok(None),
         };
+        self.uebernommen_at = stand(self.uebernommen_at.take())?;
+        self.vorformuliert_at = stand(self.vorformuliert_at.take())?;
         Ok(())
+    }
+    fn vorformuliert(&self) -> bool {
+        self.vorformuliert_at.is_some()
     }
 }
 
@@ -294,6 +308,45 @@ mod tests {
     fn unlesbarer_stand_der_uebernahme_ist_ein_validierungsfehler() {
         let mut a = mit_stand("x", "gestern");
         assert!(matches!(a.normalisiere(), Err(AppError::Validation(_))));
+    }
+
+    fn vorformuliert(text: &str, stand: &str) -> Abschnitt {
+        Abschnitt {
+            vorformuliert_at: Some(stand.into()),
+            ..Abschnitt::neu("eigene_lage".into(), text.into())
+        }
+    }
+
+    #[test]
+    fn vorformuliert_at_wird_utc_ohne_zone() {
+        let mut a = vorformuliert("Text", "2026-10-21T12:30:00+02:00");
+        a.normalisiere().unwrap();
+        assert_eq!(a.vorformuliert_at.as_deref(), Some("2026-10-21 10:30:00"));
+        assert!(a.vorformuliert());
+    }
+
+    #[test]
+    fn leerer_abschnitt_traegt_keinen_stand_der_vorformulierung() {
+        let mut a = vorformuliert("  ", "2026-10-21 10:30:00");
+        a.normalisiere().unwrap();
+        assert_eq!(a.vorformuliert_at, None);
+    }
+
+    #[test]
+    fn snapshot_nennt_vorformulierte_abschnitte() {
+        let v = vorlage("lagebericht").unwrap();
+        let abschnitte = vec![
+            vorformuliert("Zwei Einheiten im Einsatz.", "2026-10-21 10:30:00"),
+            Abschnitt::neu("auftrag".into(), "Sichern.".into()),
+        ];
+        let stil = crate::zeitdarstellung::Zeitstil::VORGABE;
+        let text = render_snapshot(&stil, v, "Lage", "2026-06-02 10:00:00", &abschnitte);
+        assert!(
+            text.ends_with("\n_Vorformuliert mit Sprachmodell: Eigene Lage_\n"),
+            "{text}"
+        );
+        let ohne = render_snapshot(&stil, v, "Lage", "2026-06-02 10:00:00", &abschnitte[1..]);
+        assert!(!ohne.contains("Vorformuliert"), "{ohne}");
     }
 
     #[test]

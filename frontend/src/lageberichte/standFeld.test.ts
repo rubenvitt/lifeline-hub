@@ -3,8 +3,10 @@ import type { FormInstance } from 'antd';
 import { VORLAGEN } from './vorlagen';
 import {
   UEBERNOMMEN_FIELD,
+  VORFORMULIERT_FIELD,
   isAusVorfassung,
   standFeld,
+  vorformuliertFeld,
   standJetzt,
   verwerfeStandGeleerter,
 } from './standFeld';
@@ -65,6 +67,36 @@ describe('Stand der Übernahme (LLH-1357)', () => {
   it('ein geleerter Abschnitt ohne Stand bleibt unberührt', () => {
     const { form } = formAus({});
     verwerfeStandGeleerter(form, { auftrag: '', titel: 'x' });
+    expect(form.setFieldValue).not.toHaveBeenCalled();
+  });
+});
+
+describe('Stand der Vorformulierung (LLH-2308)', () => {
+  it('kein Abschnitt einer Vorlage heißt wie das Feld', () => {
+    expect(
+      VORLAGEN.flatMap((v) => v.abschnitte).filter((a) => a.schluessel === VORFORMULIERT_FIELD),
+    ).toEqual([]);
+  });
+
+  it('feldname je Abschnitt', () => {
+    expect(vorformuliertFeld('eigene_lage')).toEqual(['vorformuliert_at', 'eigene_lage']);
+  });
+
+  it('ein geleerter Abschnitt verliert beide Stände, ein bearbeiteter behält sie', () => {
+    const { form, store } = formAus({
+      'uebernommen_at.eigene_lage': '2026-10-21 10:30:00',
+      'vorformuliert_at.eigene_lage': '2026-10-21 10:30:00',
+      'vorformuliert_at.lageentwicklung': '2026-10-21 10:31:00',
+    });
+    verwerfeStandGeleerter(form, { eigene_lage: '', lageentwicklung: 'geändert' });
+    expect(store.get('uebernommen_at.eigene_lage')).toBeUndefined();
+    expect(store.get('vorformuliert_at.eigene_lage')).toBeUndefined();
+    expect(store.get('vorformuliert_at.lageentwicklung')).toBe('2026-10-21 10:31:00');
+  });
+
+  it('das Feld der Stände selbst gilt nicht als geleerter Abschnitt', () => {
+    const { form } = formAus({});
+    verwerfeStandGeleerter(form, { vorformuliert_at: {} });
     expect(form.setFieldValue).not.toHaveBeenCalled();
   });
 });
