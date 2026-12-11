@@ -48,6 +48,7 @@ class HelferModellAlarmTest {
             antworten["katalog"] = Rueckmeldung(200, "[]")
             antworten["alarme"] = Rueckmeldung(200, alarme.joinToString(",", "[", "]") { Json.encodeToString(HelferAlarm.serializer(), it) })
             antworten["antworten"] = Rueckmeldung(204, "")
+            antworten["zugestellt"] = Rueckmeldung(204, "")
             antworten["beitreten"] = Rueckmeldung(201, zustand(42))
         }
 
@@ -334,6 +335,84 @@ class HelferModellAlarmTest {
         assertNull(m.geoeffneterAlarm)
         m.schliesseAlarm()
         assertFalse(m.probeGeoeffnet)
+    }
+
+    // Reihenfolge im Netz (Review LLH-2568)
+
+    @Test
+    fun `vor dem Laden geoeffnet und der Alarm fehlt, ist er beendet statt beim Rueckfalltext`() {
+        val d = dienste(null, *emptyArray<HelferAlarm>())
+        val m = HelferModell(d, io = Dispatchers.Unconfined)
+        m.oeffneAlarm(alarm.id)
+        warte()
+        assertTrue("beim Öffnen geladen", d.anfragen("alarme").isNotEmpty())
+        assertTrue(m.alarmBeendet)
+    }
+
+    @Test
+    fun `ohne Netz beim Oeffnen ein Hinweis, mit dem Alarm verschwindet er`() {
+        val d = dienste()
+        val liste = d.antworten.remove("alarme")!!
+        val m = HelferModell(d, io = Dispatchers.Unconfined)
+        m.oeffneAlarm(alarm.id)
+        warte()
+        assertEquals(AlarmAnzeige.HINWEIS_NICHT_VERBUNDEN, m.alarmMeldung)
+        assertFalse(m.alarmBeendet)
+        d.antworten["alarme"] = liste
+        m.aktualisiereZuhause()
+        warte()
+        assertEquals(alarm, m.geoeffneterAlarm)
+        assertNull(m.alarmMeldung)
+    }
+
+    @Test
+    fun `ein Laden, das vor dem Oeffnen begann, beendet den Alarm nicht`() {
+        val d = dienste()
+        d.antworten.remove("alarme")
+        val m = HelferModell(d, io = Dispatchers.Unconfined)
+        Alarmstand.uebernimm(listOf(alarm), 0, Alarmstand.beginneLauf())
+        val vorher = Alarmstand.beginneLauf()
+        m.oeffneAlarm(alarm.id)
+        warte()
+        assertEquals(alarm, m.geoeffneterAlarm)
+        Alarmstand.uebernimm(emptyList(), 0, vorher)
+        warte()
+        assertFalse(m.alarmBeendet)
+    }
+
+    @Test
+    fun `ein spaetes 401 nach dem Ausschalten entzieht die Freischaltung nicht`() {
+        val d = dienste()
+        d.antworten["alarme"] = Rueckmeldung(401, "")
+        val m = HelferModell(d, io = Dispatchers.Unconfined)
+        d.beiAnfrage = { route -> if (route == "alarme") m.setzeAlarmierung(false) }
+        m.aktualisiereZuhause()
+        warte()
+        assertEquals(1, d.anfragen("alarme").size)
+        assertEquals(Freischaltung.FREIGESCHALTET, m.freischaltung)
+    }
+
+    @Test
+    fun `wieder da nimmt das Ende zurueck`() {
+        val d = dienste()
+        val m = geoeffnet(d)
+        warte()
+        Alarmstand.uebernimm(emptyList(), 0, Alarmstand.beginneLauf())
+        warte()
+        assertTrue(m.alarmBeendet)
+        Alarmstand.uebernimm(listOf(alarm), 0, Alarmstand.beginneLauf())
+        warte()
+        assertFalse(m.alarmBeendet)
+    }
+
+    @Test
+    fun `angemeldet, aber nicht zu uebernehmen, bietet Erneut anmelden`() {
+        val d = dienste().apply { neuesCookie = null }
+        val m = geoeffnet(d)
+        m.antworte(Alarmwahl.Komme)
+        warte()
+        assertEquals(AlarmAnzeige.ANMELDEN_FEHLGESCHLAGEN, m.alarmMeldung)
+        assertTrue(m.kannErneutAnmelden)
     }
 
     private companion object {

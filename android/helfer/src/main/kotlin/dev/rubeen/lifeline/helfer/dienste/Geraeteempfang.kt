@@ -70,24 +70,31 @@ class Geraeteempfang(
         }
     }
 
+    /** Lädt; ein Laden, das eine Antwort oder ein Ende überholt hat, einmal noch. */
     private fun lade() {
-        val r = verbindung.alarme()
-        val liste = (if (r.isErfolg) Wire.alarme(r.text) else null) ?: return
-        uebernimm(verbindung, liste, ziel, uhr())
+        repeat(2) {
+            val lauf = Alarmstand.beginneLauf()
+            val r = verbindung.alarme()
+            val liste = (if (r.isErfolg) Wire.alarme(r.text) else null) ?: return
+            if (!uebernimm(verbindung, liste, ziel, uhr(), lauf)) return
+        }
     }
 
     companion object {
         /**
          * Eine frisch geladene Liste (vom Dienst oder vom Modell): neue Alarme klingeln und melden
-         * die Zustellung, beantwortete und verschwundene verlieren ihre Mitteilung. Blockiert.
+         * die Zustellung, beantwortete und verschwundene verlieren ihre Mitteilung. [lauf] aus
+         * [Alarmstand.beginneLauf] vor dem GET. Blockiert; `true`, wenn die Liste verworfen wurde und
+         * neu zu laden ist.
          */
-        fun uebernimm(v: Verbindung, liste: List<HelferAlarm>, ziel: Alarmziel, jetzt: Long) {
-            val u = Alarmstand.uebernimm(liste, jetzt)
+        fun uebernimm(v: Verbindung, liste: List<HelferAlarm>, ziel: Alarmziel, jetzt: Long, lauf: Long): Boolean {
+            val u = Alarmstand.uebernimm(liste, jetzt, lauf)
             u.weg.forEach(ziel::entferne)
             for (a in u.neu) {
                 ziel.zeige(a, 0)
                 v.zugestellt(a.id)
             }
+            return u.nachladen
         }
 
         /** Fällige Erinnerungen zeigen; der Dienst ruft es alle 15 s. */

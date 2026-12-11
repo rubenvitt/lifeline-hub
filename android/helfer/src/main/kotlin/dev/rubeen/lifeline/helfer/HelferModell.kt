@@ -290,6 +290,9 @@ class HelferModell(
     /** Kennung des geöffneten Alarms (die Seite steht, bevor die Liste geladen ist). */
     private var geoeffneteAlarmId: Long? by mutableStateOf(null)
 
+    /** Läufe von `GET me/alarms` beim Öffnen; „fehlt in der Liste“ heißt nur aus einem späteren „beendet“. */
+    private var geoeffnetNachLauf = 0L
+
     /** Ob die Alarmseite steht (auch bevor die Liste den Alarm geladen hat). */
     val alarmGeoeffnet: Boolean get() = geoeffneteAlarmId != null || probeGeoeffnet
 
@@ -419,10 +422,7 @@ class HelferModell(
         viewModelScope.launch { Ortungsstand.antworten.collect { verarbeite(it) } }
         uebernimmAlarmierung(dienste)
         viewModelScope.launch {
-            Alarmstand.liste.collect {
-                offeneAlarme = it
-                gleicheAlarmAb()
-            }
+            Alarmstand.liste.collect { gleicheAlarmAb() }
         }
         viewModelScope.launch { Alarmstand.verbunden.collect { alarmVerbunden = it } }
         // 401 am Gerätestrom: der Dienst hat den Schalter schon aus.
@@ -815,7 +815,7 @@ class HelferModell(
             // Netz- oder Serverfehler: die letzte Liste bleibt mit ihrem Stand.
             else -> Unit
         }
-        ladeAlarme(dienste, v)
+        ladeAlarme(dienste, h, v)
     }
 
     // Alarmierung (ADR-0176): Karte, Alarmseite, Antwort und Anmelden aus dem Alarm
@@ -879,6 +879,8 @@ class HelferModell(
         if (!warAn) return
         Alarmstand.liste.value.forEach { dienste.alarmziel.entferne(it.id) }
         Alarmstand.vergessen()
+        // Eine offene Seite zeigt keine Knöpfe mehr.
+        if (geoeffneteAlarmId != null) alarmBeendet = true
         dienste.stoppeAlarmdienst()
     }
 
@@ -893,13 +895,37 @@ class HelferModell(
      * `GET me/alarms` (beim Öffnen, im Takt von Zuhause, beim Ziehen): über denselben Schritt wie
      * der Dienst ([Geraeteempfang.uebernimm]), damit ein Alarm genau einmal klingelt.
      */
-    private suspend fun ladeAlarme(dienste: Dienste, v: Verbindung) {
-        if (!alarmierungAn) return
-        val rueckmeldung = io { v.alarme() }
-        if (rueckmeldung.status == 401) return alarmEntzogen()
-        val liste = (if (rueckmeldung.isErfolg) Wire.alarme(rueckmeldung.text) else null) ?: return
-        if (!alarmierungAn) return
-        io { Geraeteempfang.uebernimm(v, liste, dienste.alarmziel, System.currentTimeMillis()) }
+    private suspend fun ladeAlarme(dienste: Dienste, h: Heimat, v: Verbindung) {
+        // Ein Laden, das eine Antwort oder ein Ende überholt hat, einmal noch.
+        repeat(2) {
+            if (!alarmierungAn) return
+            val lauf = Alarmstand.beginneLauf()
+            val rueckmeldung = io { v.alarme() }
+            // Inzwischen aus- oder umgeschaltet: ein spätes 401 der alten Heimat entzöge sonst die neue.
+            if (!alarmierungAn || heimat?.server != h.server || heimat?.schluessel != h.schluessel) return
+            if (rueckmeldung.status == 401) return alarmEntzogen()
+            val liste = if (rueckmeldung.isErfolg) Wire.alarme(rueckmeldung.text) else null
+            if (liste == null) {
+                // Statt des Rückfalltexts ohne Ende; der Takt und das Öffnen laden neu.
+                if (geoeffneteAlarmId != null && geoeffneterAlarm == null && !alarmBeendet) {
+                    alarmMeldung = AlarmAnzeige.HINWEIS_NICHT_VERBUNDEN
+                }
+                return
+            }
+            val nachladen = io { Geraeteempfang.uebernimm(v, liste, dienste.alarmziel, System.currentTimeMillis(), lauf) }
+            // Die gleiche Liste wie vorher meldet der Fluss nicht.
+            gleicheAlarmAb()
+            if (!nachladen) return
+        }
+    }
+
+    /** `GET me/alarms` beim Öffnen der Seite, damit „fehlt“ auch ohne Takt (gekoppelt) „beendet“ heißt. */
+    private fun ladeAlarmeZurSeite() {
+        val dienste = dienste ?: return
+        val h = heimat ?: return
+        val schluessel = h.schluessel ?: return
+        if (h.freischaltung != Freischaltung.FREIGESCHALTET) return
+        viewModelScope.launch { ladeAlarme(dienste, h, dienste.verbindung(h.server, null, schluessel)) }
     }
 
     /** Tippen auf Mitteilung, Vollbild oder Band: öffnet die Alarmseite; 0 ist der Probealarm. */
@@ -913,7 +939,9 @@ class HelferModell(
         }
         geoeffneteAlarmId = id
         geoeffneterAlarm = null
+        geoeffnetNachLauf = Alarmstand.laeufe()
         gleicheAlarmAb()
+        ladeAlarmeZurSeite()
     }
 
     fun schliesseAlarm() {
@@ -925,13 +953,23 @@ class HelferModell(
         kannErneutAnmelden = false
     }
 
-    /** Der geöffnete Alarm folgt der Liste; verschwindet er, ist er beendet. */
+    /**
+     * Die Liste aus [Alarmstand]; der geöffnete Alarm folgt ihr. Fehlt er, ist er beendet, aber nur
+     * mit Ende vom Server oder aus einem Laden, das nach dem Öffnen begann (ein älteres kannte ihn
+     * vielleicht noch nicht).
+     */
     private fun gleicheAlarmAb() {
+        val (lauf, liste) = Alarmstand.stand()
+        offeneAlarme = liste
         val id = geoeffneteAlarmId ?: return
-        val aktuell = offeneAlarme.firstOrNull { it.id == id }
+        val aktuell = liste.firstOrNull { it.id == id }
         when {
-            aktuell != null -> geoeffneterAlarm = aktuell
-            geoeffneterAlarm != null -> alarmBeendet = true
+            aktuell != null -> {
+                geoeffneterAlarm = aktuell
+                alarmBeendet = false
+                if (alarmMeldung == AlarmAnzeige.HINWEIS_NICHT_VERBUNDEN) alarmMeldung = null
+            }
+            Alarmstand.istBeendet(id) || lauf > geoeffnetNachLauf -> alarmBeendet = true
         }
     }
 
@@ -1034,6 +1072,7 @@ class HelferModell(
                 if (cookie == null || !nachZuhause()) {
                     if (cookie != null) verwirf(v)
                     alarmMeldung = AlarmAnzeige.ANMELDEN_FEHLGESCHLAGEN
+                    kannErneutAnmelden = true
                     return
                 }
                 ereignis(Ereignis.DabeiGewaehlt(a.incidentId))

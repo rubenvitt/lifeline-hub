@@ -23,17 +23,52 @@ object Alarmstand {
     /** Alarme, die schon eine Mitteilung bekamen, mit der zuletzt gemeldeten Stufe der Erinnerung. */
     private val stufen = mutableMapOf<Long, Int>()
 
-    /** Was eine frisch geladene Liste bewirkt: [neu] klingeln und melden die Zustellung, [weg] verlieren ihre Mitteilung. */
-    data class Uebernahme(val neu: List<HelferAlarm>, val weg: List<Long>)
+    /** Gestartete `GET me/alarms` (Dienst und Modell zusammen), je [beginneLauf] eins mehr. */
+    private var laeufe = 0L
+
+    /** Lauf, aus dem die jetzige [liste] kam; ein älterer Lauf kommt zu spät. */
+    private var listenLauf = 0L
+
+    /** Läufe bis hierher begannen vor einer Antwort, einem Ende oder dem Vergessen und gelten nicht. */
+    private var sperre = 0L
+
+    /** Beendete Alarme: kommen aus keinem Laden wieder. */
+    private val beendet = mutableSetOf<Long>()
+
+    /** Eigene Antworten: ein Laden setzt sie nie auf `null` zurück. */
+    private val antworten = mutableMapOf<Long, HelferAlarm>()
 
     /**
-     * Übernimmt eine frisch geladene Liste und merkt in einem Schritt, was klingelt
-     * ([Alarme.sollMitteilen]): Dienst und Modell laden gleichzeitig, sonst klingelte derselbe
-     * Alarm zweimal und meldete zweimal die Zustellung. Eine späte erste Mitteilung zählt schon
-     * vergangene Stufen der Erinnerung als gemeldet.
+     * Was eine frisch geladene Liste bewirkt: [neu] klingeln und melden die Zustellung, [weg] verlieren
+     * ihre Mitteilung. [nachladen]: verworfen, weil inzwischen geantwortet oder beendet wurde; ein
+     * neuer Alarm darin ginge sonst verloren.
      */
-    fun uebernimm(neu: List<HelferAlarm>, jetzt: Long): Uebernahme = synchronized(this) {
+    data class Uebernahme(val neu: List<HelferAlarm>, val weg: List<Long>, val nachladen: Boolean = false)
+
+    /** Vor jedem `GET me/alarms`: die Nummer des Laufs für [uebernimm]. */
+    fun beginneLauf(): Long = synchronized(this) { ++laeufe }
+
+    fun laeufe(): Long = synchronized(this) { laeufe }
+
+    /** Die Liste mit dem Lauf, aus dem sie kam, in einem Schritt gelesen. */
+    fun stand(): Pair<Long, List<HelferAlarm>> = synchronized(this) { listenLauf to liste.value }
+
+    fun istBeendet(alarmId: Long): Boolean = synchronized(this) { alarmId in beendet }
+
+    /**
+     * Übernimmt die Liste aus [lauf] und merkt in einem Schritt, was klingelt
+     * ([Alarme.sollMitteilen]): Dienst und Modell laden gleichzeitig, sonst klingelte derselbe
+     * Alarm zweimal und meldete zweimal die Zustellung. Ein Lauf, der vor einem schon übernommenen,
+     * einer Antwort, einem Ende oder dem Vergessen begann, gilt nicht. Eine späte erste Mitteilung
+     * zählt schon vergangene Stufen der Erinnerung als gemeldet.
+     */
+    fun uebernimm(geladen: List<HelferAlarm>, jetzt: Long, lauf: Long): Uebernahme = synchronized(this) {
+        if (lauf <= listenLauf || lauf <= sperre) return Uebernahme(emptyList(), emptyList(), nachladen = lauf > listenLauf)
+        listenLauf = lauf
         val vorher = liste.value
+        val neu = geladen
+            .filter { it.id !in beendet }
+            .map { a -> antworten[a.id]?.takeIf { a.response == null }?.let { a.copy(response = it.response, minutes = it.minutes) } ?: a }
         liste.value = neu
         val offen = neu.filter { it.response == null }.map { it.id }.toSet()
         val weg = vorher.filter { it.response == null && it.id !in offen && it.id in stufen }.map { it.id }
@@ -42,13 +77,17 @@ object Alarmstand {
         Uebernahme(melden, weg)
     }
 
-    /** Ein beendeter Alarm (`helfer_alarm_ende`): aus der Liste, bleibt gemeldet. */
+    /** Ein beendeter Alarm (`helfer_alarm_ende`, 404/409 auf die Antwort): aus der Liste, bleibt gemeldet. */
     fun beende(alarmId: Long) = synchronized(this) {
+        sperre = laeufe
+        beendet += alarmId
         liste.value = liste.value.filter { it.id != alarmId }
     }
 
     /** Ein Alarm nach der eigenen Antwort ersetzt den alten (keine Erinnerung mehr). */
     fun ersetze(a: HelferAlarm) = synchronized(this) {
+        sperre = laeufe
+        antworten[a.id] = a
         liste.value = liste.value.map { if (it.id == a.id) a else it }
     }
 
@@ -64,6 +103,11 @@ object Alarmstand {
 
     /** Schalter aus oder Freischaltung entzogen: nichts bleibt stehen. */
     fun vergessen() = synchronized(this) {
+        // Ein Laden, das noch unterwegs ist, gilt nicht und wird nicht nachgeholt.
+        sperre = laeufe
+        listenLauf = laeufe
+        beendet.clear()
+        antworten.clear()
         liste.value = emptyList()
         verbunden.value = false
         stufen.clear()

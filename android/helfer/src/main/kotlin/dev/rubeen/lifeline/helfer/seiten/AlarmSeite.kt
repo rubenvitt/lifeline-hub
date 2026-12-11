@@ -137,8 +137,11 @@ fun AlarmSeite(modell: HelferModell) {
                 Text(AlarmAnzeige.PROBEALARM_TEXT, style = Stil.text, color = f.text)
             }
             a != null -> Alarminhalt(modell, a)
-            // Aus der Mitteilung geöffnet, bevor die Liste geladen ist.
-            else -> Text(AlarmAnzeige.RUECKFALL_TEXT, style = Stil.text, color = f.text2)
+            // Geöffnet, bevor die Liste geladen war, und der Alarm fehlt darin.
+            modell.alarmBeendet -> AlarmBeendet(modell)
+            // Ohne Netz beim Öffnen der Hinweis, sonst bis zum Laden der Rückfalltext.
+            else -> modell.alarmMeldung?.let { Hinweis(it, modifier = Modifier.testTag("alarm-meldung")) }
+                ?: Text(AlarmAnzeige.RUECKFALL_TEXT, style = Stil.text, color = f.text2)
         }
     }
 }
@@ -153,11 +156,7 @@ private fun Alarminhalt(modell: HelferModell, a: HelferAlarm) {
         a.text?.takeIf { it.isNotBlank() }?.let { Wertzeile("Text", it) }
         zeit?.let { Wertzeile("Alarmiert", "$it Uhr", symbol = R.drawable.symbol_uhr) }
     }
-    if (modell.alarmBeendet) {
-        Text(AlarmAnzeige.ALARM_BEENDET, modifier = Modifier.testTag("alarm-beendet"), style = Stil.kartentitel, color = f.alarmText)
-        Nebenknopf("Zurück", onClick = modell::schliesseAlarm)
-        return
-    }
+    if (modell.alarmBeendet) return AlarmBeendet(modell)
     AlarmAnzeige.antwort(a)?.let { antwort ->
         Column(Modifier.testTag("deine-antwort"), verticalArrangement = Arrangement.spacedBy(Abstand.xs)) {
             Augenbraue(AlarmAnzeige.DEINE_ANTWORT)
@@ -210,6 +209,12 @@ private fun Alarminhalt(modell: HelferModell, a: HelferAlarm) {
         farbe = f.alarmText,
         enabled = !modell.alarmSendet,
     )
+}
+
+@Composable
+private fun AlarmBeendet(modell: HelferModell) {
+    Text(AlarmAnzeige.ALARM_BEENDET, modifier = Modifier.testTag("alarm-beendet"), style = Stil.kartentitel, color = farbe.alarmText)
+    Nebenknopf("Zurück", onClick = modell::schliesseAlarm)
 }
 
 private val UHRZEIT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")

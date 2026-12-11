@@ -76,6 +76,7 @@ class GeraeteempfangTest {
 
     private fun liste(vararg a: HelferAlarm) {
         dienste.antworten["alarme"] = Rueckmeldung(200, "[" + a.joinToString(",") { alarmJson(it) } + "]")
+        dienste.antworten["zugestellt"] = Rueckmeldung(204, "")
     }
 
     private fun alarmJson(a: HelferAlarm) = kotlinx.serialization.json.Json.encodeToString(HelferAlarm.serializer(), a)
@@ -159,10 +160,10 @@ class GeraeteempfangTest {
     @Test
     fun `ein beantworteter oder verschwundener Alarm verliert seine Mitteilung`() {
         val jetzt = Wire.serverzeit("2026-12-10 10:00:10")!!.toEpochMilli()
-        Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, jetzt)
-        Geraeteempfang.uebernimm(heimat, listOf(alarm.copy(response = "coming")), ziel, jetzt)
+        Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, jetzt, Alarmstand.beginneLauf())
+        Geraeteempfang.uebernimm(heimat, listOf(alarm.copy(response = "coming")), ziel, jetzt, Alarmstand.beginneLauf())
         assertEquals(listOf(3L), ziel.entfernt)
-        Geraeteempfang.uebernimm(heimat, emptyList(), ziel, jetzt)
+        Geraeteempfang.uebernimm(heimat, emptyList(), ziel, jetzt, Alarmstand.beginneLauf())
         assertEquals(listOf(3L), ziel.entfernt)
         assertEquals(listOf(3L to 0), ziel.gezeigt)
     }
@@ -170,7 +171,7 @@ class GeraeteempfangTest {
     @Test
     fun `die Erinnerung kommt je Stufe einmal und nie nach der Antwort`() {
         val t0 = Wire.serverzeit("2026-12-10 10:00:10")!!.toEpochMilli()
-        Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, t0)
+        Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, t0, Alarmstand.beginneLauf())
         Geraeteempfang.erinnere(ziel, t0 + 60_000)
         Geraeteempfang.erinnere(ziel, t0 + 115_000)
         Geraeteempfang.erinnere(ziel, t0 + 120_000)
@@ -179,5 +180,25 @@ class GeraeteempfangTest {
         Alarmstand.ersetze(alarm.copy(response = "not_coming"))
         Geraeteempfang.erinnere(ziel, t0 + 3_600_000)
         assertEquals(3, ziel.gezeigt.size)
+    }
+
+    @Test
+    fun `ein Laden, das eine Antwort ueberholt, wird nachgeholt und verliert keinen neuen Alarm`() = runBlocking {
+        val y = alarm.copy(id = 4, keyword = "ÜBUNG – Sturm")
+        liste(alarm)
+        Geraeteempfang.uebernimm(heimat, listOf(alarm), ziel, 0, Alarmstand.beginneLauf())
+        liste(alarm, y)
+        var erstes = true
+        dienste.beiAnfrage = { route ->
+            if (route == "alarme" && erstes) {
+                erstes = false
+                Alarmstand.ersetze(alarm.copy(response = "coming"))
+            }
+        }
+        val (e, _) = empfang(emptyList<String>() to 200)
+        e.laufe()
+        assertEquals(2, dienste.anfragen("alarme").size)
+        assertEquals(listOf(3L to 0, 4L to 0), ziel.gezeigt)
+        assertEquals("coming", Alarmstand.liste.value.first { it.id == 3L }.response)
     }
 }
