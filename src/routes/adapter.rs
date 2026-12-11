@@ -491,7 +491,7 @@ fn check_platz_setzbar(art: &dyn AdapterArt, platz: &str) -> Result<(), AppError
 
 /// Die Meldung, wenn eine Art höchstens einmal je Org angelegt werden darf und es schon eine gibt
 /// (auch eine angehaltene zählt): `smtp` (LLH-2093), `sipgate_fax` (LLH-2095), `matrix`
-/// (LLH-2094), `threema` (LLH-2096). `None` für andere Arten.
+/// (LLH-2094), `threema` (LLH-2096), `sprachmodell` (LLH-2308). `None` für andere Arten.
 fn meldung_schon_vorhanden(code: &str) -> Option<&'static str> {
     match code {
         crate::adapter::smtp_art::CODE => {
@@ -505,6 +505,9 @@ fn meldung_schon_vorhanden(code: &str) -> Option<&'static str> {
         }
         crate::adapter::threema_art::CODE => {
             Some("Es gibt schon eine Threema-Anbindung; ändere oder lösche sie.")
+        }
+        crate::adapter::sprachmodell_art::CODE => {
+            Some("Es gibt schon eine Sprachmodell-Anbindung; ändere oder lösche sie.")
         }
         _ => None,
     }

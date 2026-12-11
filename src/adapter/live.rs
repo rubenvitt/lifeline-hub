@@ -73,6 +73,16 @@ impl LiveKontext {
         &self.adapter_id
     }
 
+    /// Eine Anfrage, nachdem die URL den Zielschutz bestanden hat (POST an ein Sprachmodell,
+    /// LLH-2308).
+    pub fn request(
+        &self,
+        methode: reqwest::Method,
+        url: &str,
+    ) -> Result<reqwest::RequestBuilder, Fehlschlag> {
+        self.kontext().request(methode, url)
+    }
+
     /// Eine GET-Anfrage, nachdem die URL den Zielschutz bestanden hat.
     pub fn get(&self, url: &str) -> Result<reqwest::RequestBuilder, Fehlschlag> {
         self.kontext().get(url)
