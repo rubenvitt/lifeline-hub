@@ -195,7 +195,7 @@ pub async fn draft(
     let label = crate::lagebericht::vorlage(vf::VORLAGE)
         .and_then(|v| v.abschnitte.iter().find(|a| a.schluessel == key))
         .map(|a| a.label)
-        .ok_or_else(|| AppError::UnprocessableEntity("Unbekannter Abschnitt.".into()))?;
+        .ok_or_else(|| AppError::Validation(format!("key: unbekannter Abschnitt „{key}“")))?;
     let text = vf::formuliere(
         &state.pool,
         &state.adapter,

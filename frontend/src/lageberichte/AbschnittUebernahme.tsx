@@ -125,7 +125,11 @@ export default function AbschnittUebernahme({
       gap={token.marginXS}
       style={{ marginBottom: token.marginXS }}
     >
-      <Button onClick={() => void fuellen('uebernahme')} loading={laeuft === 'uebernahme'}>
+      <Button
+        onClick={() => void fuellen('uebernahme')}
+        loading={laeuft === 'uebernahme'}
+        disabled={laeuft === 'modell'}
+      >
         {quelle.knopf}
       </Button>
       {vorformulieren && (

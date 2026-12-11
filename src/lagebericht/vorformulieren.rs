@@ -15,7 +15,7 @@ use crate::adapter::Rahmen;
 use crate::error::AppError;
 
 /// Höchstgröße des Faktenblatts in Bytes; mehr ist 400, vor jedem Netzruf.
-pub const FAKTEN_MAX: usize = 8 * 1024;
+pub const FAKTEN_MAX: usize = 32 * 1024;
 
 /// Vorlage, deren Abschnitte vorformuliert werden dürfen.
 pub const VORLAGE: &str = "lagebericht";
@@ -74,7 +74,8 @@ pub async fn formuliere(
     })?;
     if facts.trim().is_empty() || facts.len() > FAKTEN_MAX {
         return Err(AppError::Validation(format!(
-            "facts: 1 bis {FAKTEN_MAX} Bytes"
+            "Das Faktenblatt ist leer oder größer als {} KiB.",
+            FAKTEN_MAX / 1024
         )));
     }
     let adapter = crate::adapter::repo::load_fuer_org(pool, org_id, CODE)

@@ -227,3 +227,14 @@ describe('Vorformulieren (LLH-2308)', () => {
     expect(geaendert).not.toHaveBeenCalled();
   });
 });
+
+describe('Vorformulieren läuft (LLH-2308)', () => {
+  it('sperrt die Übernahme, solange das Modell rechnet', async () => {
+    vorformulieren.mockReturnValue(new Promise(() => {}));
+    renderMitProviders(<Probe mitModell />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Vorformulieren' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Aus Probe übernehmen' })).toBeDisabled(),
+    );
+  });
+});

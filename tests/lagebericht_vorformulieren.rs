@@ -185,7 +185,7 @@ async fn nur_abschnitte_mit_quelle_und_nur_im_entwurf() {
     );
     assert_eq!(
         u.draft(&u.admin, "gibt_es_nicht", "x").await.0,
-        StatusCode::UNPROCESSABLE_ENTITY
+        StatusCode::BAD_REQUEST
     );
     // Freigeben, dann ist es kein Entwurf mehr.
     let (s, v) = anfrage_json(
@@ -230,7 +230,7 @@ async fn faktenblatt_leer_oder_zu_gross_ist_400_ohne_ruf() {
         u.draft(&u.admin, "eigene_lage", "  ").await.0,
         StatusCode::BAD_REQUEST
     );
-    let gross = "x".repeat(8 * 1024 + 1);
+    let gross = "x".repeat(32 * 1024 + 1);
     assert_eq!(
         u.draft(&u.admin, "eigene_lage", &gross).await.0,
         StatusCode::BAD_REQUEST

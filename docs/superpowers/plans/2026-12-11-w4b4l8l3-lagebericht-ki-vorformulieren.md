@@ -19,9 +19,9 @@ ADR-0178.
 
 ## Global Constraints
 
-- Ins Modell nur: Abschnittsname, Faktenblatt (Body `facts`, ≤ 8192 Bytes, sonst 400), feste
+- Ins Modell nur: Abschnittsname, Faktenblatt (Body `facts`, ≤ 32 KiB nach Review, sonst 400), feste
   Anweisung aus `src/lagebericht/vorformulieren.rs`. Kein Log von `facts` oder Antwort.
-- Zeitdeckel des Modellrufs 30 s, Antwortdeckel 65536 Bytes (JSON), Text ≤ 4096 Zeichen.
+- Zeitdeckel des Modellrufs der des Rahmens (20 s), Antwortdeckel 65536 Bytes (JSON), Text ≤ 4096 Zeichen.
 - Nur Vorlage `lagebericht`, nur Schlüssel `gefahren_schadenlage`, `eigene_lage`,
   `lageentwicklung`, `fuehrungsprobleme`; nur Status `entwurf`; Schreibrecht `Lageberichte`.
 - Route schreibt nichts. Routen englisch (`scripts/api-routen-woerter.tsv`).
