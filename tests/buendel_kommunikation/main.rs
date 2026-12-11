@@ -28,6 +28,8 @@ mod ausgang_lauf;
 mod ausgang_matrix;
 #[path = "../ausgang_routen.rs"]
 mod ausgang_routen;
+#[path = "../ausgang_threema_callback.rs"]
+mod ausgang_threema_callback;
 #[path = "../befehl.rs"]
 mod befehl;
 #[path = "../befehl_quittung.rs"]

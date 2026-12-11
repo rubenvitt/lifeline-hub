@@ -166,6 +166,24 @@ describe('Versandliste (LLH-2093)', () => {
     expect(ausgangFehlerText(null, 'matrix')).toBeNull();
   });
 
+  it('zeigt bei Threema „gelesen“ mit Uhrzeit (LLH-2159)', async () => {
+    liste([
+      versand({
+        id: 't1',
+        channel: 'threema',
+        address: 'ECHOECHO',
+        state: 'zugestellt',
+        handed_over_at: '2026-12-10 10:00:00',
+        delivered_at: '2026-12-10 10:01:00',
+        read_at: '2026-12-10 10:05:00',
+      }),
+    ]);
+    renderMitProviders(<Versandliste einsatzId={1} quelle={quelle} />);
+    expect(
+      await screen.findByText(/^zugestellt \d{2}:?\d{2} · gelesen \d{2}:?\d{2}$/),
+    ).toBeInTheDocument();
+  });
+
   it('zeigt Fax-Zustände: geprüft, zugestellt, nicht zugestellt, ohne PDF (LLH-2095)', async () => {
     liste([
       versand({

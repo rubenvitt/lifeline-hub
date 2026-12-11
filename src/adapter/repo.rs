@@ -145,6 +145,17 @@ pub async fn load_in_org(
     .await
 }
 
+/// Eine Anbindung nur über ihre Kennung, ohne Org (Threema-Callback, LLH-2159: die Kennung im
+/// Pfad bestimmt die Org; geprüft wird danach die MAC mit ihrem Secret).
+pub async fn load_by_id(pool: &SqlitePool, id: &str) -> Result<Option<Adapter>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {SPALTEN} FROM adapter WHERE id = ?"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+}
+
 /// Die Anbindung einer Versand-Art einer Org (`smtp`, LLH-2093; `sipgate_fax`, LLH-2095;
 /// `matrix`, LLH-2094; höchstens eine je Art, auch angehaltene zählen). Bei Altdaten mit
 /// mehreren gilt die zuerst angelegte.

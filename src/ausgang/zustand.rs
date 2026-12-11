@@ -19,8 +19,9 @@ wire_enum! {
 
 wire_enum! {
     /// Zustand eines Versands: `wartet` (auch zwischen zwei Versuchen), `uebergeben` an den
-    /// Mailserver bzw. Fax-Anbieter, `zugestellt` (nur Fax: der Anbieter hat die Zustellung
-    /// bestätigt, LLH-2095) oder `fehlgeschlagen`.
+    /// Mailserver bzw. Fax-Anbieter, `zugestellt` (Fax: der Anbieter hat die Zustellung
+    /// bestätigt, LLH-2095; Threema: das Telefon hat über den Callback bestätigt, LLH-2159) oder
+    /// `fehlgeschlagen`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
     pub enum VersandZustand {
         Wartet => "wartet",
