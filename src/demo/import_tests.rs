@@ -415,6 +415,7 @@ fn erwartete_etb() -> Vec<(String, String, String)> {
                         schluessel,
                         text,
                         uebernommen_at: None,
+                        vorformuliert_at: None,
                     })
                     .collect();
                 eintrag(
