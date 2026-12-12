@@ -3767,6 +3767,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
                  kein Personenbezug)",
             ),
             retain("bestaetigt_at", G_ZEIT),
+            retain("alter_name_bis", G_ZEIT),
         ],
     },
     // ---------- Web Push (LLH-1223, migrations/0203, design.md D3) ----------
