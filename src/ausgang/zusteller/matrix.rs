@@ -374,8 +374,19 @@ fn fehlschlag(fehler: Zustellfehler, grund: &str, teile: Vec<(i64, String)>) -> 
 /// Sekunde vor dem Ende der Sperre.
 fn frei_ab(warte: Duration) -> Option<DateTime<Utc>> {
     let frei = Utc::now().checked_add_signed(chrono::Duration::from_std(warte).ok()?)?;
-    frei.checked_add_signed(chrono::Duration::milliseconds(999))
-        .map(|t| t.trunc_subsecs(0))
+    auf_volle_sekunde(frei)
+}
+
+/// Rundet auf die volle Sekunde auf. Nicht über „+999 ms, dann abschneiden“: die Uhr zählt in
+/// Nanosekunden, ein Bruchteil unter einer Millisekunde fiele damit ab, und der Zeitpunkt läge vor
+/// dem Ende der Sperre (alpha rot 12.12.2026).
+fn auf_volle_sekunde(t: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    let ganz = t.trunc_subsecs(0);
+    if ganz == t {
+        Some(ganz)
+    } else {
+        ganz.checked_add_signed(chrono::Duration::seconds(1))
+    }
 }
 
 /// Ordnet einen Fehler des Homeservers oder des SDK zu (Spec Abschnitt 6, „Fehlerzuordnung
@@ -611,5 +622,21 @@ mod tests {
         }
         let teile = vec![(0, "$text".to_string())];
         assert_eq!(matrix_fehlschlag(M::Netz, teile.clone()).teile, teile);
+    }
+
+    /// Aufrunden auch bei einem Bruchteil unter einer Millisekunde (alpha rot 12.12.2026: der
+    /// Fall oben fiel, wenn `Utc::now()` knapp hinter einer vollen Sekunde lag).
+    #[test]
+    fn frei_ab_rundet_jeden_bruchteil_auf() {
+        let sekunde = DateTime::<Utc>::from_timestamp(1_765_500_000, 0).unwrap();
+        assert_eq!(auf_volle_sekunde(sekunde), Some(sekunde));
+        for nanos in [1, 500_000, 999_999, 1_000_000, 999_999_999] {
+            let t = DateTime::<Utc>::from_timestamp(1_765_500_000, nanos).unwrap();
+            assert_eq!(
+                auf_volle_sekunde(t),
+                Some(sekunde + chrono::Duration::seconds(1)),
+                "{nanos} ns"
+            );
+        }
     }
 }
