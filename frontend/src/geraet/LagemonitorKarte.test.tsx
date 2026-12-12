@@ -4,7 +4,7 @@ import { Component, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
-import LagemonitorKarte from './LagemonitorKarte';
+import LagemonitorKarte, { ausschnittRand } from './LagemonitorKarte';
 
 /**
  * Karte des Lagemonitors (Spec `lagemonitor`) auf einem Gerät ohne Kartengrafik (LLH-1377, wie
@@ -461,5 +461,20 @@ describe('LagemonitorKarte Platzierung der Marken (LLH-1933)', () => {
     expect(ueberlappen(uhs, abschnitt)).toBe(false);
     expect(ueberlappen(uhs, zone)).toBe(false);
     expect(ueberlappen(abschnitt, zone)).toBe(false);
+  });
+});
+
+describe('Rand um den Ausschnitt (alpha rot 12.12.2026)', () => {
+  it('nimmt 120 px, wenn die Karte groß genug ist', () => {
+    expect(ausschnittRand(1073, 480)).toBe(120);
+    expect(ausschnittRand(1073, 258)).toBe(64);
+  });
+
+  it('lässt einer flachen Karte Platz für den Ausschnitt: höchstens ein Viertel der kürzeren Seite', () => {
+    // 228 px hoch: mit 120 px Rand oben und unten bliebe nichts, MapLibre passte nicht ein.
+    const rand = ausschnittRand(1073, 228);
+    expect(rand).toBe(57);
+    expect(228 - 2 * rand).toBeGreaterThan(0);
+    expect(ausschnittRand(0, 0)).toBe(0);
   });
 });
