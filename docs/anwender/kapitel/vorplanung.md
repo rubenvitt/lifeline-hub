@@ -68,7 +68,8 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
 1. Den Reiter „Plan“ öffnen. Je Posten steht eine Zeile, zuletzt die Pause, die Zeit läuft nach
    rechts. Über den Posten steht ihr Abschnitt als Kopfzeile, etwa „Marktplatz“ oder „Festmeile“;
    folgen mehrere Posten desselben Abschnitts aufeinander, steht er einmal. Hat ein Posten keinen
-   Abschnitt, während andere einen haben, steht er unter „Ohne Abschnitt“. Über der Fläche wählt
+   Abschnitt, während andere einen haben, steht er unter „Ohne Abschnitt“. Die Pause gehört zu
+   keinem Abschnitt; ihre Zeile steht wie eine Kopfzeile. Über der Fläche wählt
    man „Ganze Planung“ oder einen Tag; vorgewählt ist der erste Tag. Bei mehr als drei Tagen
    stehen die Tage in einer Auswahl.
 2. Viele Schichten auf einmal: „Schichten erzeugen“, „Posten“, „Beginn“ und „Ende“ wählen. Ohne
@@ -80,7 +81,7 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
 4. Personen einteilen: aus der Leiste „Personen“ einen Namen auf den Block ziehen. Die Leiste
    führt das Stamm-Personal im Dienst unter „Stamm“ und die Helfer der Planung unter „Helfer“.
 
-   ![Reiter „Plan“ mit „Ganze Planung“: je Posten eine Zeile unter ihrem Abschnitt („Marktplatz“, „Festmeile“, „Bühne“, „Ohne Abschnitt“) mit Blöcken, die Zeit, Stand und eingeteilte Personen nennen, zuletzt die Pause; rechts die Leiste „Personen“ mit „Stamm“ und „Helfer“](../bilder/vorplanung/plan.png)
+   ![Reiter „Plan“ mit „Ganze Planung“: je Posten eine Zeile unter ihrem Abschnitt („Marktplatz“, „Festmeile“, „Bühne“, „Ohne Abschnitt“) mit Blöcken, die Zeit, Stand und eingeteilte Personen nennen, zuletzt die Pause als eigene Kopfzeile; rechts die Leiste „Personen“ mit „Stamm“ und „Helfer“](../bilder/vorplanung/plan.png)
 
 5. Einen Block wählen, um im Dialog Posten, Zeit, Personen, Soll, Qualifikationssoll und Notiz zu
    ändern, ihn als nächsten Block zu kopieren oder zu löschen. Schneller geht es über das

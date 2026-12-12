@@ -19,7 +19,8 @@ kurz vor der Fälligkeit noch keine geplant ist. Schichten beginnen, ändern und
 Einsatzverwaltung und Führungspersonal.
 
 Unter „Schichtplan“ plant die Führung im Voraus, wer wann an welchem Posten steht: je Einheit,
-Unfallhilfsstelle und Pause eine Zeile, die Zeit läuft nach rechts. Ein Einsatz der Art
+Unfallhilfsstelle und Pause eine Zeile, die Zeit läuft nach rechts. Die Zeilen stehen unter ihrem
+Abschnitt; die Pause gehört zu keinem und steht zuletzt wie eine Kopfzeile. Ein Einsatz der Art
 Sanitätsdienst oder einer, der schon einen Schichtplan hat, öffnet die Ablösung gleich auf dieser
 Ansicht.
 

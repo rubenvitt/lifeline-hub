@@ -140,9 +140,15 @@ export default function SchichtplanListe({
                 paddingBlock: token.paddingXS,
               }}
             >
+              {/* Die Pause steht im Stil eines Kopfs, nicht unter dem darüber (LLH-2403). */}
               <Typography.Text
                 strong
-                style={{ display: 'block', color: z.entfallen ? rollen.gedaempft : undefined }}
+                type={z.alsKopf ? 'secondary' : undefined}
+                style={{
+                  display: 'block',
+                  color: z.entfallen ? rollen.gedaempft : undefined,
+                  marginTop: z.alsKopf ? token.marginSM : undefined,
+                }}
               >
                 {titelVon(z)}
               </Typography.Text>
