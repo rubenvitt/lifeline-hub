@@ -336,6 +336,7 @@ export default function KartePage() {
             eintraege={[]}
             onMarkerWaehlen={() => {}}
             platzhalter="Ort suchen"
+            nurOrte
             ortssuche={ortssuche}
           />
           {istSchmal && <div style={{ padding: token.padding }}>{grundlageWahl}</div>}

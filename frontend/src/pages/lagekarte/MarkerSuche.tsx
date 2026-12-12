@@ -96,6 +96,8 @@ interface MarkerSucheProps {
   ortssuche?: Ortssuche;
   /** Platzhalter und Name des Suchfelds; `/karte` sucht nur Orte (LLH-2574). */
   platzhalter?: string;
+  /** Nur Orte, keine Objekte (`/karte`): ohne Marke „Nicht verortet“ und ohne Objekt-Leerzustand. */
+  nurOrte?: boolean;
   /** Schlüssel des laufenden Platzierungsziels — seine Zeile bleibt bei jedem Filter stehen. */
   angeheftet?: string | null;
   /**
@@ -139,6 +141,7 @@ export default function MarkerSuche({
   zaehlerUnbekannt,
   ortssuche,
   platzhalter = 'Kartenobjekte suchen',
+  nurOrte = false,
   angeheftet = null,
   zeilenAktion,
 }: MarkerSucheProps) {
@@ -267,28 +270,30 @@ export default function MarkerSuche({
             </span>
           }
         />
-        <div data-lfh="objekte-marke" style={{ marginBlockStart: token.marginXS }}>
-          {allesVerortet ? (
-            <Textstufe ton="gedaempft">Alles verortet</Textstufe>
-          ) : (
-            <>
-              {/* Fester Name, die Zahl als Beschreibung: ein wechselnder Name würde bei jeder
+        {!nurOrte && (
+          <div data-lfh="objekte-marke" style={{ marginBlockStart: token.marginXS }}>
+            {allesVerortet ? (
+              <Textstufe ton="gedaempft">Alles verortet</Textstufe>
+            ) : (
+              <>
+                {/* Fester Name, die Zahl als Beschreibung: ein wechselnder Name würde bei jeder
                   Änderung neu angesagt. */}
-              <SegmentUmschalter
-                an={nurNichtVerortet}
-                onWechsel={setNurNichtVerortet}
-                zugaenglicherName="Nicht verortet"
-                label="Nicht verortet"
-                zahl={zahl(liste.nichtVerortet)}
-                beschreibungId={markeBeschreibungId}
-                style={{ display: 'inline-flex' }}
-              />
-              <span id={markeBeschreibungId} hidden>
-                {zahl(liste.nichtVerortet)}
-              </span>
-            </>
-          )}
-        </div>
+                <SegmentUmschalter
+                  an={nurNichtVerortet}
+                  onWechsel={setNurNichtVerortet}
+                  zugaenglicherName="Nicht verortet"
+                  label="Nicht verortet"
+                  zahl={zahl(liste.nichtVerortet)}
+                  beschreibungId={markeBeschreibungId}
+                  style={{ display: 'inline-flex' }}
+                />
+                <span id={markeBeschreibungId} hidden>
+                  {zahl(liste.nichtVerortet)}
+                </span>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Der Fehler steht über der Liste, nie an ihrer Stelle: die geladenen Zeilen — die
@@ -349,6 +354,7 @@ export default function MarkerSuche({
           ausgefallen, sagt der Fehler oben genug, und „Alles verortet“ wäre eine Lagebeurteilung,
           die niemand geprüft hat. */}
       {leer &&
+        !nurOrte &&
         fehler == null &&
         (ortsGruppen ? (
           // Über den Objekten steht schon ein Ort: nur der knappe Hinweis.

@@ -78,6 +78,12 @@ describe('KartePage — Karte ohne Einsatz (LLH-2574)', () => {
     expect(anfragen.some((u) => new URL(u).pathname === '/api/place-search')).toBe(true);
   });
 
+  it('spricht nicht von Kartenobjekten, die es hier nicht gibt', async () => {
+    renderMitProviders(<KartePage />);
+    await userEvent.type(await screen.findByLabelText('Ort suchen'), 'Rathaus');
+    expect(screen.queryByText(/Kartenobjekt|Alles verortet|Nicht verortet/)).toBeNull();
+  });
+
   it('ruft ohne Einsatz keine Einsatzroute', async () => {
     renderMitProviders(<KartePage />);
     await userEvent.type(await screen.findByLabelText('Ort suchen'), 'Rathaus{Enter}');

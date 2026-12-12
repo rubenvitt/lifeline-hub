@@ -36,7 +36,7 @@ test('Karte ohne Einsatz: über den Kopf erreichbar, misst und findet eine Koord
   await page.keyboard.press('Escape');
   await expect(messen).toHaveAttribute('aria-pressed', 'false');
 
-  await page.getByLabel('Ort suchen').fill('51.0, 10.0');
+  await page.getByLabel('Ort suchen').fill('51.000, 10.000');
   await expect(page.getByRole('heading', { name: 'Koordinate' })).toBeVisible();
 
   expect(einsatzrouten).toEqual([]);
