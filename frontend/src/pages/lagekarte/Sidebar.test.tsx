@@ -41,9 +41,6 @@ const basisProps: SidebarProps = {
   onZeichenPlatzierenAbbrechen: vi.fn(),
   // Serienmodus: der Zähler steht auf 0, der Zustand vor dem ersten Zeichen, in dem Beenden noch
   // „Abbrechen" heißt. Den Gegenzustand baut der eigene Block unten auf.
-  zeichenSerie: true,
-  onZeichenSerieWechsel: vi.fn(),
-  zeichenSerieAnzahl: 0,
   onZeichenPlatzierenFertig: vi.fn(),
   onKoordinateEingeben: vi.fn(),
   onEinsatzortPlatzieren: vi.fn(),

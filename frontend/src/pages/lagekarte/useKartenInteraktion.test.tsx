@@ -665,7 +665,8 @@ describe('useKartenInteraktion — freies Zeichen platzieren (LFH-170)', () => {
     // gelaufen ist.
     await waitFor(() => expect(result.current.zeichenSerieAnzahl).toBe(1));
     expect(result.current.zeichenPlatzieren).toEqual({ zeichen_spec: STELLE, label: 'X' });
-    expect(erfolg).toHaveBeenCalledWith('Taktisches Zeichen angelegt');
+    // Ohne Rückgängig-Quittung meldet `erfolg`, mit dem Namen des Zeichens (LLH-2575).
+    expect(erfolg).toHaveBeenCalledWith(expect.stringMatching(/ gesetzt$/));
   });
 
   // „Zuletzt verwendet" zählt nur, was wirklich angelegt wurde — als Paar, sonst wäre ein Merken
@@ -803,11 +804,6 @@ describe('useKartenInteraktion — Serienmodus freies Zeichen (LFH-332)', () => 
     );
   }
 
-  it('ist Vorgabe AN', () => {
-    const { result } = rendere();
-    expect(result.current.zeichenSerie).toBe(true);
-  });
-
   // Der Modus überlebt den erfolgreichen POST, erst „Fertig" beendet ihn.
   it('nach erfolgreichem Speichern bleibt der Platzier-Modus aktiv — erst „Fertig" beendet ihn', async () => {
     freieZeichenApi.legeFreiesZeichenAn.mockClear();
@@ -828,17 +824,44 @@ describe('useKartenInteraktion — Serienmodus freies Zeichen (LFH-332)', () => 
     expect(result.current.zeichenPlatzieren).toBeNull();
   });
 
-  // Die Gegenprobe belegt, dass onSuccess den aktuellen Schalterwert liest, nicht den bei Anlage
-  // der Mutation.
-  it('mit ausgeschalteter Serie endet der Modus nach dem Speichern wie zuvor', async () => {
+  // Stempel (LLH-2575): jede Quittung nimmt genau ihr Zeichen zurück, im Einsatz des Anlegens.
+  it('„Rückgängig“ der Quittung löscht das gesetzte Zeichen und zählt zurück', async () => {
     freieZeichenApi.legeFreiesZeichenAn.mockClear();
-    const { result } = rendere();
+    freieZeichenApi.loescheFreiesZeichen.mockClear();
+    const rueckgaengig = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useKartenInteraktion({
+          einsatzId: 1,
+          darfSchreiben: true,
+          waehlbarRef: { current: [] },
+          beginneHandlung: () => vi.fn(),
+          verwirfHandlung: vi.fn(),
+          erfolg: vi.fn(),
+          rueckgaengig,
+        }),
+      { wrapper: wrapper() },
+    );
     act(() => result.current.onZeichenPlatzierenStart({ zeichen_spec: STELLE }));
-    act(() => result.current.setZeichenSerie(false));
-
     await platziere(result, 8.6, 50.1, 1);
-    await waitFor(() => expect(result.current.zeichenPlatzieren).toBeNull());
-    expect(result.current.zeichenSerieAnzahl).toBe(0);
+    await waitFor(() => expect(result.current.zeichenSerieAnzahl).toBe(1));
+    expect(rueckgaengig).toHaveBeenCalledWith(
+      expect.stringMatching(/ gesetzt$/),
+      expect.any(Function),
+    );
+    // POST ohne Bezeichnung: die Karte beschriftet mit dem Kürzel.
+    const [, body] = freieZeichenApi.legeFreiesZeichenAn.mock.calls[0] as unknown as [
+      number,
+      object,
+    ];
+    expect(body).not.toHaveProperty('label');
+
+    act(() => rueckgaengig.mock.calls[0][1]());
+    await waitFor(() =>
+      expect(freieZeichenApi.loescheFreiesZeichen).toHaveBeenCalledExactlyOnceWith(1, 42),
+    );
+    await waitFor(() => expect(result.current.zeichenSerieAnzahl).toBe(0));
+    expect(result.current.zeichenPlatzieren).toEqual({ zeichen_spec: STELLE });
   });
 
   it('ein neuer Platzier-Start setzt den Serien-Zähler zurück', async () => {

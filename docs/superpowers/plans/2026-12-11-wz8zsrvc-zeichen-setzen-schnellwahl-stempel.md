@@ -1,6 +1,6 @@
 # Zeichen setzen 1: Wortkatalog, Schnellwahl und Stempel – Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 Zunder: https://zunder.rubeen.dev/#/aufgabe/wz8zsrvcp2idqu33jestgj1a (LLH-2575)
 
@@ -67,21 +67,21 @@ Quittung mit „Rückgängig“, Zeichen halbdurchsichtig als Zeiger. Keine Serv
     Name beginnt > Teilwort in Name/Suchwort/Beschreibung; innerhalb eines Rangs Katalogfolge
   - `katalogEintragZu(zeichenSpec: string | null | undefined): KatalogEintrag | null` (über kanonische Form)
 
-- [ ] **Step 1: Tests** — `jeder Katalogeintrag zeichnet` (Rohliste `KATALOG_ROH` gleich lang wie
+- [x] **Step 1: Tests** — `jeder Katalogeintrag zeichnet` (Rohliste `KATALOG_ROH` gleich lang wie
   `wortkatalog()`, jede `zeichenSpec` geht durch `freiesZeichen({ zeichen_spec })` ohne
   `vereinfacht`); `„rtw“ findet RTW zuerst`; `„el“ nennt EL vor ELW` (Kürzel gleich vor beginnt);
   `„lösch“ und „losch“ finden LF und Löschzug`; `„sanit“ findet über die Beschreibung`;
   `katalogEintragZu` findet RTW aus einer nicht kanonisch geschriebenen Spec. In `marker.test.ts`:
   freies Zeichen ohne Label mit RTW-Spec → `label: 'RTW'`; mit Label → Label; ohne Katalogtreffer →
   `FREIES_ZEICHEN_ERSATZLABEL`.
-- [ ] **Step 2:** Tests laufen rot (`mise exec -- pnpm exec vitest run src/zeichen/wortkatalog.test.ts src/pages/lagekarte/marker.test.ts`).
-- [ ] **Step 3:** Umsetzen. Einträge bauen ihr Zeichen über `fachobjektZeichen(tz)` (Fahrzeuge,
+- [x] **Step 2:** Tests laufen rot (`mise exec -- pnpm exec vitest run src/zeichen/wortkatalog.test.ts src/pages/lagekarte/marker.test.ts`).
+- [x] **Step 3:** Umsetzen. Einträge bauen ihr Zeichen über `fachobjektZeichen(tz)` (Fahrzeuge,
   Formationen, Stelle, Person, Abschnitt, Gefahr), `funktionsZeichen` (EL),
   `bereitstellungsraumZeichen` (BR) und eine freistehende `AnySpec` (Brand = Ereignis mit
   entwickeltem Brand); ein Eintrag, dessen Bau `null` liefert oder wirft, fällt weg.
   `buildFreieZeichenMarker`: `label: z.label ?? katalogEintragZu(z.zeichen_spec)?.kuerzel ?? FREIES_ZEICHEN_ERSATZLABEL`.
-- [ ] **Step 4:** Tests grün.
-- [ ] **Step 5:** Commit `feat(lagekarte): Wortkatalog der taktischen Zeichen (LLH-2575)`.
+- [x] **Step 4:** Tests grün.
+- [x] **Step 5:** Commit `feat(lagekarte): Wortkatalog der taktischen Zeichen (LLH-2575)`.
 
 ### Task 2: Schnellwahl
 
@@ -97,18 +97,18 @@ Quittung mit „Rückgängig“, Zeichen halbdurchsichtig als Zeiger. Keine Serv
   `ZULETZT_KACHELN = 4`. Name eines Stempels: `stempelName(spec: string): { kuerzel: string; name: string }`
   (Katalog, sonst `zeichenName(leseEntwurf(spec))` für beide).
 
-- [ ] **Step 1: Tests** — Kopf „Zeichen setzen“; ohne Begriff „Zuletzt“ mit höchstens 4 Kacheln
+- [x] **Step 1: Tests** — Kopf „Zeichen setzen“; ohne Begriff „Zuletzt“ mit höchstens 4 Kacheln
   (6 im Speicher), keine Gruppe „Angeheftet“; „rtw“ tippen + Enter → `onWahl({ zeichen_spec: <RTW> })`;
   Pfeil runter + Enter nimmt den zweiten Treffer; Taste „2“ ohne Begriff nimmt die zweite Kachel;
   Esc ruft `onSchliessen`; „xyz“ zeigt „Kein Zeichen zu „xyz““ und Enter ruft nichts;
   „Eigenes Zeichen zusammensetzen …“ ruft `onEigenes`; `quelle: 'touch'` fokussiert das Suchfeld nicht.
-- [ ] **Step 2:** rot.
-- [ ] **Step 3:** Umsetzen nach Form und Rahmen von `Werkzeugmenue` (Fläche `role="dialog"`,
+- [x] **Step 2:** rot.
+- [x] **Step 3:** Umsetzen nach Form und Rahmen von `Werkzeugmenue` (Fläche `role="dialog"`,
   `aria-label="Zeichen setzen"`, Esc-Zuhörer mit `preventDefault`, Außendruck schließt, oberstes Kind
   im Fuß). Trefferliste als `role="listbox"` mit `aria-activedescendant` am Suchfeld; Kacheln tragen
   Zeichen und Kürzel, Name als `aria-label`/Tooltip.
-- [ ] **Step 4:** grün.
-- [ ] **Step 5:** Commit `feat(lagekarte): Schnellwahl für taktische Zeichen (LLH-2575)`.
+- [x] **Step 4:** grün.
+- [x] **Step 5:** Commit `feat(lagekarte): Schnellwahl für taktische Zeichen (LLH-2575)`.
 
 ### Task 3: Stempel
 
@@ -125,19 +125,19 @@ Quittung mit „Rückgängig“, Zeichen halbdurchsichtig als Zeiger. Keine Serv
 - Produces: `PlatzierModus` `{ art: 'zeichen'; name: string; anzahl: number; onAbbrechen; onFertig }`;
   `modusTitel` → `Stempel · <Name>`; Hook-Option `rueckgaengig: (text: string, aufRueckgaengig: () => void) => void`.
 
-- [ ] **Step 1: Tests** — Band zeigt „Stempel · Rettungswagen“, „2 gesetzt“ und „Fertig“ (kein
+- [x] **Step 1: Tests** — Band zeigt „Stempel · Rettungswagen“, „2 gesetzt“ und „Fertig“ (kein
   Schalter „Weitere platzieren“ mehr); zwei Karten-Tipps legen zwei Zeichen an und der Modus bleibt;
   POST ohne `label`; Quittung „RTW gesetzt“ mit „Rückgängig“ ruft `DELETE …/free-symbols/<id>` des
   angelegten Zeichens im Einsatz des Anlegens; Esc beendet den Stempel (Seite) und nicht, wenn ein
   Feld den Fokus hat; die Kartenspalte trägt `lfh-karte-stempel` mit `--lfh-stempel-zeiger`.
-- [ ] **Step 2:** rot.
-- [ ] **Step 3:** Umsetzen: `zeichenSerie` entfällt (immer Serie), Quittung über die neue Option
+- [x] **Step 2:** rot.
+- [x] **Step 3:** Umsetzen: `zeichenSerie` entfällt (immer Serie), Quittung über die neue Option
   statt `erfolg`, Esc-Zuhörer der Seite wie beim Messen (einstufig, `escGehoertOverlay`, nicht in
   Feldern). Zeiger: `renderSvg` des Zeichens mit `opacity="0.6"`, 40 px, als
   `url("data:…") 20 20, crosshair` in `--lfh-stempel-zeiger`; CSS
   `.lfh-karte-stempel .maplibregl-canvas { cursor: var(--lfh-stempel-zeiger) !important }`.
-- [ ] **Step 4:** grün.
-- [ ] **Step 5:** Commit `feat(lagekarte): Stempel setzt Zeichen bis „Fertig“ oder Esc (LLH-2575)`.
+- [x] **Step 4:** grün.
+- [x] **Step 5:** Commit `feat(lagekarte): Stempel setzt Zeichen bis „Fertig“ oder Esc (LLH-2575)`.
 
 ### Task 4: Kartenknopf „Zeichen“, Taste Z, Werkzeugmenü ohne Zeichen
 
@@ -149,14 +149,14 @@ Quittung mit „Rückgängig“, Zeichen halbdurchsichtig als Zeiger. Keine Serv
   Schnellwahl und Werkzeugmenü schließen einander, Taste Z, Fuß öffnet `ZeichenWahlDialog`)
 - Test: `KartenUeberlagerung.test.tsx`, `Werkzeugmenue.test.tsx`, `LagekartePage.test.tsx`
 
-- [ ] **Step 1: Tests** — Knopf „Zeichen“ nur mit Schreibrecht; Klick öffnet die Schnellwahl
+- [x] **Step 1: Tests** — Knopf „Zeichen“ nur mit Schreibrecht; Klick öffnet die Schnellwahl
   (`aria-expanded`), zweiter Klick schließt; Z öffnet sie, Z im Eingabefeld nicht, Z mit Strg nicht;
   das Werkzeugmenü hat keine Gruppe „Taktisches Zeichen“; Wahl in der Schnellwahl startet den
   Stempel; „Eigenes Zeichen zusammensetzen …“ öffnet den Dialog „Taktisches Zeichen“.
-- [ ] **Step 2:** rot.
-- [ ] **Step 3:** Umsetzen.
-- [ ] **Step 4:** grün; `mise exec -- pnpm exec tsc -b` sauber.
-- [ ] **Step 5:** Commit `feat(lagekarte): Kartenknopf „Zeichen“ öffnet die Schnellwahl (LLH-2575)`.
+- [x] **Step 2:** rot.
+- [x] **Step 3:** Umsetzen.
+- [x] **Step 4:** grün; `mise exec -- pnpm exec tsc -b` sauber.
+- [x] **Step 5:** Commit `feat(lagekarte): Kartenknopf „Zeichen“ öffnet die Schnellwahl (LLH-2575)`.
 
 ### Task 5: e2e, Bild, Kapitel, Regeln
 

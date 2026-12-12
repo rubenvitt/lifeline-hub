@@ -17,10 +17,8 @@ const platzieren: PlatzierModus = {
 };
 const zeichen = (anzahl: number): PlatzierModus => ({
   art: 'zeichen',
-  serie: true,
-  onSerieWechsel: vi.fn(),
+  name: 'Rettungswagen',
   anzahl,
-  onAbbrechen: vi.fn(),
   onFertig: vi.fn(),
 });
 const bild: PlatzierModus = {
@@ -86,26 +84,20 @@ describe('ModusBand: Platzieren', () => {
   });
 });
 
-describe('ModusBand: Taktisches Zeichen', () => {
-  it('ab lg: Schalter „Weitere platzieren“, vor dem ersten Zeichen „Abbrechen“', () => {
+describe('ModusBand: Stempel', () => {
+  it('ab lg: Stempel mit Name, Zähler und „Fertig“, kein Schalter (LLH-2575)', () => {
     const modus = zeichen(0);
     renderMitProviders(<ModusBand modus={modus} bedienung />);
-    expect(screen.getByText('Taktisches Zeichen')).toBeInTheDocument();
-    const schalter = screen.getByRole('switch', { name: 'Weitere platzieren' });
-    fireEvent.click(schalter);
-    expect(modus.art === 'zeichen' && modus.onSerieWechsel).toHaveBeenCalledWith(
-      false,
-      expect.anything(),
-    );
-    expect(screen.queryByRole('button', { name: 'Fertig' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-    expect(modus.art === 'zeichen' && modus.onAbbrechen).toHaveBeenCalled();
+    expect(screen.getByText('Stempel · Rettungswagen')).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+    expect(modus.art === 'zeichen' && modus.onFertig).toHaveBeenCalled();
   });
 
-  it('ab lg: nach dem ersten Zeichen heißt Beenden „Fertig“ (LFH-332)', () => {
+  it('ab lg: der Zähler nennt die gesetzten Zeichen', () => {
     const modus = zeichen(2);
     renderMitProviders(<ModusBand modus={modus} bedienung />);
-    expect(screen.getByText('2 platziert')).toBeInTheDocument();
+    expect(screen.getByText('2 gesetzt')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Abbrechen' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
     expect(modus.art === 'zeichen' && modus.onFertig).toHaveBeenCalled();

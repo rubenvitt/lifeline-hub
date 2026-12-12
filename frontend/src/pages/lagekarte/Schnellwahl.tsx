@@ -9,11 +9,11 @@ import {
 } from '../../components/instrument';
 import type { FreiesZeichenUpdate } from '../../api/types';
 import { freiesZeichen } from '../../zeichen/freiesZeichen';
-import { katalogEintragZu, sucheZeichen } from '../../zeichen/wortkatalog';
+import { sucheZeichen } from '../../zeichen/wortkatalog';
 import { KACHEL_BILD, ZeichenAufPlatte, kachelFarben, kachelStil } from './FreiesZeichenPicker';
 import { werkzeugEintragStil } from './Werkzeugmenue';
 import { SCHNELLWAHL_KENNUNG } from './werkzeugZeilen';
-import { leseEntwurf, zeichenName } from './zeichenWahl';
+import { stempelName } from './stempelName';
 import { abonniereZuletztVerwendet, leseZuletztVerwendet } from './zuletztVerwendet';
 
 export { SCHNELLWAHL_KENNUNG };
@@ -24,17 +24,6 @@ export const ZULETZT_KACHELN = 4;
 /** Breite wie das Werkzeugmenü; schmaler nimmt sie die ganze Fuß-Breite. */
 const BREITE = 320;
 const TREFFER_BILD = 32;
-
-/**
- * Kürzel und Name eines Zeichens für Kachel, Stempel-Band und Quittung: aus dem Wortkatalog, sonst
- * (ein Zeichen aus dem Baukasten) der Name des Zeichens für beides.
- */
-export function stempelName(zeichenSpec: string): { kuerzel: string; name: string } {
-  const eintrag = katalogEintragZu(zeichenSpec);
-  if (eintrag) return { kuerzel: eintrag.kuerzel, name: eintrag.name };
-  const name = zeichenName(leseEntwurf(zeichenSpec));
-  return { kuerzel: name, name };
-}
 
 export interface SchnellwahlProps {
   /** Kennung der Fläche — der Knopf nennt sie in `aria-controls`. */

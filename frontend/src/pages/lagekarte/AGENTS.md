@@ -114,9 +114,9 @@ diese Zusage.
   Flow-Geschwister mit `bandStil(…)` (`'auto'`, nie `position: 'absolute'`). Der Fuß endet vor der
   Knopfspalte (`fussStil(kartenKnopfBreite)`) und oben an der Karte; kein `overflow` am Rahmen. Das
   Werkzeugmenü ist das oberste Kind (`marginBlockEnd: 'auto'`, rollt in sich) und überdeckt so
-  weder Knopfblock noch Bänder.
+  weder Knopfblock noch Bänder; die Schnellwahl (LLH-2575) steht an derselben Stelle.
 - **Kartenknöpfe tragen ein Wort unter dem Symbol** (LLH-1751, Spec `lagekarte-kartenknoepfe`):
-  „Norden“, „Position“, „Messen“, „Zeichnen“, „Leiste“ über die Prop `wort` an `Kartenknopf`
+  „Norden“, „Position“, „Messen“, „Zeichen“, „Zeichnen“, „Leiste“ über die Prop `wort` an `Kartenknopf`
   (`KartenUeberlagerung.tsx`), in jeder Dichte; Zoom bleibt „+“/„−“ ohne Wort. Der `aria-label`
   bleibt der volle Name, ein `title` entfällt bei Knöpfen mit Wort. Alle Knöpfe des Blocks sind
   `kartenKnopfBreite` breit; Kartenfuß (`fussStil`) und linke Überlagerung (`maxWidth`) enden an
@@ -188,7 +188,7 @@ diese Zusage.
   „Leiste einblenden" im Modus ist `umschalteImModus` (nie gespeichert). Ab `lg` erzwingen die
   Leistenmodi die Leiste wie bisher.
 - **Leistenmodi haben je Breite eine Bedienstelle** (LLH-1028, Spec `lagekarte-kartenleiste`):
-  die Bedienung von Platzieren, Taktischem Zeichen, Bild einpassen und der Rückmeldung
+  die Bedienung von Platzieren, Stempel (taktisches Zeichen), Bild einpassen und der Rückmeldung
   „… verortet“ ist EIN Baustein `ModusBedienung` (`PlatzierSteuerung.tsx`). Unter `lg` steht sie im
   Fuß-Band `PlatzierSteuerung`, ab `lg` im Modus-Band der Leiste (`ModusBand.tsx`, direkt unter der
   Segmentleiste, außerhalb der Ansichten); Prop `modusBedienung: 'fuss' | 'band'`. Unter `lg`
@@ -360,13 +360,25 @@ diese Zusage.
   steht (Zustand in der Seite, Knopf mit `aria-expanded`/`aria-controls`). Kein Popover am Knopf,
   kein `PunktankerMenue`, keine Klickebene, kein `contextmenu`. Einträge nur aus `werkzeugZeilen`
   (`werkzeugZeilen.ts`, rein über `ZONE_TYPEN`: Hauptknopf = Vorgabeform des Links, daneben
-  „Linie“/„Kreis“). Taktisches Zeichen: „Zuletzt verwendet“ startet direkt, „Weitere …“ öffnet
-  `ZeichenWahlDialog` (der Entwurf lebt dort), ein laufendes Zeichen zeigt nur „wird platziert“.
+  „Linie“/„Kreis“). Taktische Zeichen stehen nicht darin (Schnellwahl, nächste Regel).
   Offen nimmt es Esc (eigener Zuhörer mit `preventDefault`; `escGehoertOverlay` kennt
   `[data-lfh="werkzeugmenue"]`), ein Druck außerhalb von Menü und Knopf schließt es, jeder Eintrag
   gibt den Fokus an den Knopf. Messen ist kein Eintrag (eigener Knopf, Formen in
   `MessSteuerung`). Die Leiste trägt keinen Zeichenweg; nur „Fläche zeichnen“ an einem nicht
   verorteten Abschnitt verortet ein Objekt.
+- **Schnellwahl und Stempel** (LLH-2575, Entwurf
+  `docs/superpowers/specs/2026-12-10-o7ixajm2-zeichen-setzen-design.md`): der Kartenknopf
+  „Zeichen“ (nur mit Schreibrecht, `aria-keyshortcuts="Z"`, vor „Zeichnen“) und die Taste Z
+  (ohne Strg/Alt/Meta, nicht in Feldern, nicht bei `escGehoertOverlay`) öffnen `Schnellwahl.tsx`
+  im `KartenFuss`; Werkzeugmenü und Schnellwahl schließen einander. Wörter, Kürzel und Rangfolge
+  der Suche kommen nur aus `zeichen/wortkatalog.ts` (Kürzel vor Name; ein Wächtertest prüft, dass
+  jeder Eintrag zeichnet). Ein Kürzel steht nie allein: Treffer zeigen den Namen daneben, Kacheln
+  tragen ihn als `aria-label` und Tooltip. Per Finger fokussiert die Schnellwahl ihr Suchfeld
+  nicht. Eine Wahl startet den Stempel: Zeiger mit dem Zeichen (`stempelZeiger.ts`), jeder Tipp
+  setzt eines ohne Bezeichnung (die Karte beschriftet mit `kuerzelZu`), jede Quittung trägt
+  „Rückgängig“ für genau dieses Zeichen; das Band zeigt „Stempel · <Name>“, „n gesetzt“ und
+  „Fertig“, Esc (einstufig) beendet ihn. „Eigenes Zeichen zusammensetzen …“ öffnet bis LLH-2578
+  den `ZeichenWahlDialog`.
 - **Esc beim Zeichnen ist zweistufig** (LFH-712, Entscheidung 28.09.2026): erstes Esc verwirft
   die Figur mit Quittung, der Modus bleibt; Esc ohne Figur beendet ihn (Messen: ein Esc). Stufe
   aus `lagekarte/zeichnenEsc.ts`, **ein** `keydown`-Zuhörer der Seite, terra-draw-Modi mit

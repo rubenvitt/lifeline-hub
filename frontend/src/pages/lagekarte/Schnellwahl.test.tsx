@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { serializeAnySpec } from '@einsatzzeichen/core/exact';
 import { renderMitProviders } from '../../test/utils';
 import { wortkatalog } from '../../zeichen/wortkatalog';
-import Schnellwahl, { stempelName, type SchnellwahlProps } from './Schnellwahl';
+import Schnellwahl, { type SchnellwahlProps } from './Schnellwahl';
+import { stempelName } from './stempelName';
 import { merkeZuletztVerwendet } from './zuletztVerwendet';
 import { escGehoertOverlay } from './zeichnenEsc';
 

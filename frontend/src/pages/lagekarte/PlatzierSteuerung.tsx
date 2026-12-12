@@ -1,6 +1,6 @@
-import { Button, Card, Space, Switch, Typography, theme } from 'antd';
+import { Button, Card, Space, Typography, theme } from 'antd';
 import type { ReactNode } from 'react';
-import { monoStil, Segmentleiste, Stapel, Textstufe } from '../../components/instrument';
+import { monoStil, Segmentleiste, Stapel } from '../../components/instrument';
 import type { GriffModus } from './bildGriffe';
 import { bandStil } from './KartenFuss';
 
@@ -53,12 +53,13 @@ export type PlatzierModus =
     }
   | {
       art: 'zeichen';
-      serie: boolean;
-      onSerieWechsel: (an: boolean) => void;
-      /** Bereits gesetzte Zeichen der laufenden Serie; 0 = noch keins. */
+      /** Name des Stempels („Rettungswagen“, LLH-2575). */
+      name: string;
+      /** Bereits gesetzte Zeichen des laufenden Stempels; 0 = noch keins. */
       anzahl: number;
-      onAbbrechen: () => void;
       onFertig: () => void;
+      /** Esc beendet den Stempel: der Knopf nennt die Taste (`aria-keyshortcuts`). */
+      escBeendet?: boolean;
     }
   | {
       art: 'bild';
@@ -73,7 +74,7 @@ export function modusTitel(modus: Exclude<PlatzierModus, { art: 'verortet' }>): 
   return modus.art === 'platzieren'
     ? `Platzieren · ${modus.objekt}`
     : modus.art === 'zeichen'
-      ? 'Taktisches Zeichen'
+      ? `Stempel · ${modus.name}`
       : `Bild einpassen · ${modus.name}`;
 }
 
@@ -108,34 +109,21 @@ export function ModusBedienung({
         </div>
       )}
       {bedienung && modus.art === 'zeichen' && (
-        <>
-          {/* Schalter, Zähler und Beenden teilen eine umbrechende Reihe: jede Zeile mehr hebt
-              den Fuß bei 390 px über die Karte. */}
-          <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="mitte">
-            <Switch
-              checked={modus.serie}
-              onChange={modus.onSerieWechsel}
-              aria-label="Weitere platzieren"
-            />
-            <Textstufe>Weitere platzieren</Textstufe>
-            {modus.anzahl > 0 && (
-              <Typography.Text type="secondary" style={monoStil(token.fontSize)}>
-                {modus.anzahl} platziert
-              </Typography.Text>
-            )}
-          </Stapel>
-          {/* Solange nichts gesetzt ist, verwirft Beenden nur die Absicht („Abbrechen"); danach
-              bleibt das Gesetzte, also „Fertig". */}
-          <div>
-            {modus.anzahl > 0 ? (
-              <Button type="primary" onClick={modus.onFertig}>
-                Fertig
-              </Button>
-            ) : (
-              <Button onClick={modus.onAbbrechen}>Abbrechen</Button>
-            )}
-          </div>
-        </>
+        // Zähler und „Fertig“ teilen eine umbrechende Reihe: jede Zeile mehr hebt den Fuß bei
+        // 390 px über die Karte. Jeder Tipp auf die Karte setzt; „Fertig“ beendet, auch vor dem
+        // ersten Zeichen (dann bleibt nichts zurück).
+        <Stapel richtung="zeile" umbruch abstand="sm" ausrichten="mitte">
+          <Button
+            type={modus.anzahl > 0 ? 'primary' : 'default'}
+            onClick={modus.onFertig}
+            aria-keyshortcuts={modus.escBeendet ? 'Escape' : undefined}
+          >
+            Fertig
+          </Button>
+          <Typography.Text type="secondary" style={monoStil(token.fontSize)}>
+            {modus.anzahl} gesetzt
+          </Typography.Text>
+        </Stapel>
       )}
       {bedienung && modus.art === 'bild' && (
         <Space wrap>
@@ -161,7 +149,7 @@ export function ModusBedienung({
 }
 
 /**
- * Bedienung der Leistenmodi (Platzieren, Taktisches Zeichen, Bild einpassen) im Kartenfuß — nur
+ * Bedienung der Leistenmodi (Platzieren, Stempel, Bild einpassen) im Kartenfuß — nur
  * unter `lg` eingehängt (LFH-765). Dort schließt ein laufender Kartenmodus die Leiste, damit Karte
  * zum Tippen bleibt. Ab `lg` steht dieselbe Bedienung im Modus-Band der Leiste (`ModusBand.tsx`),
  * und das Band zeigt unter `lg` an deren Stelle nur Titel und Zusatzangaben: je Breite genau ein

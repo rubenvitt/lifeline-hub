@@ -1,11 +1,6 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { Button, Tooltip } from 'antd';
-import { Augenbraue, Textstufe, useRollen, zielEinzug } from '../../components/instrument';
-import type { FreiesZeichenUpdate } from '../../api/types';
-import { freiesZeichen } from '../../zeichen/freiesZeichen';
-import { KACHEL_BILD, ZeichenAufPlatte, kachelFarben, kachelStil } from './FreiesZeichenPicker';
-import { abonniereZuletztVerwendet, leseZuletztVerwendet } from './zuletztVerwendet';
-import { leseEntwurf, zeichenName } from './zeichenWahl';
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
+import { Button } from 'antd';
+import { Augenbraue, useRollen, zielEinzug } from '../../components/instrument';
 import {
   WERKZEUGMENUE_KENNUNG,
   werkzeugZeilen,
@@ -37,12 +32,6 @@ export interface WerkzeugmenueProps {
   onSchliessen: () => void;
   /** Zonen-Zeichnen starten — derselbe Weg wie der Link `?zeichnen=`. */
   onZone: (entwurf: WerkzeugEntwurf) => void;
-  /** Taktisches Zeichen platzieren, hier aus „Zuletzt verwendet“. */
-  onZeichen: (spec: FreiesZeichenUpdate) => void;
-  /** „Weitere …“: der Picker als Dialog; `touch` = ohne Fokus ins Suchfeld. */
-  onWeitere: (quelle: 'maus' | 'touch') => void;
-  /** Läuft schon ein Taktisches Zeichen? Dann zeigt die Gruppe nur den Zustand. */
-  zeichenLaeuft: boolean;
   /** Der Knopf „Zeichenwerkzeuge“: Fokus zurück, und ein Druck darauf ist kein Außenklick. */
   knopf: () => HTMLElement | null;
 }
@@ -50,7 +39,8 @@ export interface WerkzeugmenueProps {
 /**
  * Werkzeugmenü an der Karte (LLH-1038, Spec `lagekarte-zeichnen`): steht offen als oberstes
  * Element im Kartenfuß neben der Knopfspalte, also über allen Fuß-Bändern und nie über dem
- * Knopfblock (`fussStil` teilt die Breite, die Bänder stapeln im Fluss). Kein antd-Popover am
+ * Knopfblock (`fussStil` teilt die Breite, die Bänder stapeln im Fluss). Taktische Zeichen setzt
+ * die Schnellwahl am Knopf „Zeichen“ (LLH-2575), nicht dieses Menü. Kein antd-Popover am
  * Knopf: der hinge in der unteren Kartenhälfte über den Bändern (design.md D1). Kein Kontextmenü,
  * keine Klickebene.
  *
@@ -58,25 +48,10 @@ export interface WerkzeugmenueProps {
  * ein Druck außerhalb von Menü und Knopf schließt es. Jeder Eintrag schließt es und gibt den
  * Fokus an den Knopf.
  */
-export default function Werkzeugmenue({
-  id,
-  onSchliessen,
-  onZone,
-  onZeichen,
-  onWeitere,
-  zeichenLaeuft,
-  knopf,
-}: WerkzeugmenueProps) {
+export default function Werkzeugmenue({ id, onSchliessen, onZone, knopf }: WerkzeugmenueProps) {
   const { token, rollen } = useRollen();
   const flaecheId = useId();
-  const zeichenId = useId();
   const menueRef = useRef<HTMLDivElement>(null);
-  const [zuletzt, setZuletzt] = useState(leseZuletztVerwendet);
-  useEffect(() => abonniereZuletztVerwendet(() => setZuletzt(leseZuletztVerwendet())), []);
-  // Woher der Druck auf „Weitere …“ kam: per Finger fokussiert der Picker sein Suchfeld nicht
-  // (die Bildschirmtastatur klappte sonst über das Raster, Muster `ZeichenHierDialog`).
-  const quelleRef = useRef<'maus' | 'touch'>('maus');
-
   // Die Zuhörer hängen am Öffnen, nicht an den Handlern der Seite (die sind je Render neu).
   const schliessenRef = useRef(onSchliessen);
   schliessenRef.current = onSchliessen;
@@ -171,57 +146,6 @@ export default function Werkzeugmenue({
             {z.weitere.map((f) => formKnopf(f, false))}
           </div>
         ))}
-      </div>
-      <div role="group" aria-labelledby={zeichenId} style={{ display: 'grid', gap: abstand }}>
-        <Augenbraue als="div" id={zeichenId}>
-          Taktisches Zeichen
-        </Augenbraue>
-        {zeichenLaeuft ? (
-          // Bedient wird das laufende Zeichen im Modus-Band bzw. im Fuß (LLH-1028).
-          <Textstufe ton="gedaempft">wird platziert</Textstufe>
-        ) : (
-          <>
-            {zuletzt.length > 0 && (
-              <div
-                role="group"
-                aria-label="Zuletzt verwendet"
-                style={{ display: 'flex', flexWrap: 'wrap', gap: abstand }}
-              >
-                {zuletzt.map((z) => {
-                  const name = zeichenName(leseEntwurf(z));
-                  return (
-                    <Tooltip key={z} title={name}>
-                      <button
-                        type="button"
-                        aria-label={name}
-                        onClick={() => waehle(() => onZeichen({ zeichen_spec: z }))}
-                        style={{ ...kachelStil(token), ...kachelFarben(rollen, false) }}
-                      >
-                        <ZeichenAufPlatte
-                          drawing={freiesZeichen({ zeichen_spec: z }).drawing}
-                          size={KACHEL_BILD}
-                        />
-                      </button>
-                    </Tooltip>
-                  );
-                })}
-              </div>
-            )}
-            <Button
-              onPointerDown={(e) => {
-                quelleRef.current = e.pointerType === 'mouse' ? 'maus' : 'touch';
-              }}
-              onClick={() => {
-                const quelle = quelleRef.current;
-                quelleRef.current = 'maus';
-                waehle(() => onWeitere(quelle));
-              }}
-              style={{ ...eintrag, justifyContent: 'flex-start' }}
-            >
-              Weitere …
-            </Button>
-          </>
-        )}
       </div>
     </div>
   );

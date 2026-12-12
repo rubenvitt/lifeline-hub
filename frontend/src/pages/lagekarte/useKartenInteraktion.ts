@@ -64,6 +64,7 @@ import type { ZeichenModus } from './zeichnen';
 import type { MessForm } from './messung';
 import type { PlatzierenPunktTyp } from './Sidebar';
 import { merkeZuletztVerwendet } from './zuletztVerwendet';
+import { stempelName } from './stempelName';
 import type { BeginneKartenHandlung } from './useKartenFehler';
 import type { PlatzierenZielTyp } from '../../routing/deeplinks';
 
@@ -344,6 +345,10 @@ interface KartenInteraktionArgs {
   /** Sichtbare fachliche Quittung nach serverseitig erfolgreicher Aktion. */
   erfolg: (text: string) => void;
   /**
+   * Quittung mit „Rückgängig“ (LLH-2575, Stempel): ohne sie quittiert `erfolg` ohne Rücknahme.
+   */
+  rueckgaengig?: (text: string, aufRueckgaengig: () => void) => void;
+  /**
    * Hinweis, wenn eine fertige Figur nicht gespeichert wird (LFH-937: über der Stützpunkt-Grenze
    * des Servers). Wie der Mindestpunkte-Fall der Seite (`message.warning`).
    */
@@ -363,6 +368,7 @@ export function useKartenInteraktion({
   beginneHandlung,
   verwirfHandlung,
   erfolg,
+  rueckgaengig,
   warnung,
 }: KartenInteraktionArgs) {
   const qc = useQueryClient();
@@ -460,11 +466,9 @@ export function useKartenInteraktion({
   // unbestätigten Entwurf verwirft statt ihn als Orphan liegen zu lassen. Bewusst nicht im Modus:
   // der Zähler muss über Moduswechsel monoton bleiben.
   const [zoneZeichnenNonce, setZoneZeichnenNonce] = useState(0);
-  // Serienmodus: der Platzier-Modus bleibt nach jedem gesetzten Objekt stehen (Vorgabe an, eine
-  // Folge ist der Normalfall) und endet über „Fertig". Die Zähler tragen die Anzeige „n platziert"
-  // und die Beschriftung des Abbruch-Knopfs: ohne gespeichertes Objekt „Abbrechen", danach
-  // „Fertig", denn Gespeichertes lässt sich nicht abbrechen.
-  const [zeichenSerie, setZeichenSerie] = useState(true);
+  // Stempel (LLH-2575): der Zeichen-Modus bleibt nach jedem gesetzten Zeichen stehen und endet über
+  // „Fertig“ oder Esc; der Zähler trägt „n gesetzt“. Zonen haben weiter den Serien-Schalter: dort
+  // zählen die Zähler „n platziert“, und ohne gespeichertes Objekt heißt Beenden „Abbrechen“.
   const [zeichenSerieAnzahl, setZeichenSerieAnzahl] = useState(0);
   const [zoneSerie, setZoneSerie] = useState(true);
   const [zoneSerieAnzahl, setZoneSerieAnzahl] = useState(0);
@@ -692,29 +696,48 @@ export function useKartenInteraktion({
     },
   });
 
+  /** „Rückgängig“ der Stempel-Quittung: löscht genau das gesetzte Zeichen. */
+  function nimmZeichenZurueck(imEinsatz: number, id: number) {
+    const melde = beginneHandlung(
+      'zeichen-rueckgaengig',
+      'Zeichen nicht entfernt',
+      'Rückgängig fehlgeschlagen',
+    );
+    loescheFreiesZeichen(imEinsatz, id)
+      .then(() => {
+        qc.invalidateQueries({ queryKey: einsatzKeys.freieZeichen(imEinsatz) });
+        if (modusRef.current.art === 'zeichen') setZeichenSerieAnzahl((n) => Math.max(0, n - 1));
+      })
+      .catch(melde);
+  }
+
   // Freies Zeichen am Klickpunkt anlegen; die Spec kommt aus dem Platzier-Modus.
   const legeZeichenMutation = useMutation({
     mutationFn: async (p: { lat: number; lon: number }) => {
       if (!zeichenPlatzieren) return null;
-      await legeFreiesZeichenAn(einsatzId, {
+      // Einsatz reist mit: „Rückgängig“ löscht im Einsatz des Anlegens, auch nach einem Wechsel.
+      const imEinsatz = einsatzId;
+      const angelegt = await legeFreiesZeichenAn(imEinsatz, {
         lat: p.lat,
         lon: p.lon,
         ...zeichenPlatzieren,
         ansicht_id: aktiveAnsichtId ?? null,
       });
-      return zeichenPlatzieren;
+      return { gesendet: zeichenPlatzieren, angelegt, imEinsatz };
     },
-    onSuccess: (gesendet) => {
-      erfolg('Taktisches Zeichen angelegt');
+    onSuccess: (ergebnis) => {
+      if (!ergebnis) return;
+      const { gesendet, angelegt, imEinsatz } = ergebnis;
+      const text = `${stempelName(gesendet.zeichen_spec).kuerzel} gesetzt`;
+      if (rueckgaengig) rueckgaengig(text, () => nimmZeichenZurueck(imEinsatz, angelegt.id));
+      else erfolg(text);
       // „Zuletzt verwendet" erst nach dem gespeicherten Zeichen, nicht beim Wählen im Picker, sonst
       // stünden Zwischenstände in der Leiste. Gemerkt wird, was gesendet wurde: wer vor der Antwort
       // „Fertig" drückt, hat den Modus schon geleert.
-      if (gesendet) merkeZuletztVerwendet(gesendet);
-      qc.invalidateQueries({ queryKey: einsatzKeys.freieZeichen(einsatzId) });
-      // Serienmodus: der Platzier-Modus überlebt den POST; beendet wird er über
-      // „Fertig"/„Abbrechen" oder, bei ausgeschalteter Serie, hier.
-      if (zeichenSerie) setZeichenSerieAnzahl((n) => n + 1);
-      else dispatch({ t: 'beenden', arten: ['zeichen'] });
+      merkeZuletztVerwendet(gesendet);
+      qc.invalidateQueries({ queryKey: einsatzKeys.freieZeichen(imEinsatz) });
+      // Stempel: der Modus überlebt den POST; beendet wird er über „Fertig“ oder Esc.
+      setZeichenSerieAnzahl((n) => n + 1);
     },
     onMutate: () => ({
       melde: beginneHandlung('zeichen-setzen', 'Zeichen nicht angelegt', 'Anlegen fehlgeschlagen'),
@@ -1524,9 +1547,7 @@ export function useKartenInteraktion({
       isPending: zeichenAnPunktDiesesEinsatzes && zeichenAnPunktMutation.isPending,
       reset: zeichenAnPunktMutation.reset,
     },
-    // Serienmodus.
-    zeichenSerie,
-    setZeichenSerie,
+    // Serienmodus; der Stempel zählt nur (LLH-2575).
     zeichenSerieAnzahl,
     zoneSerie,
     setZoneSerie,
