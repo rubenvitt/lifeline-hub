@@ -6790,6 +6790,12 @@ export interface components {
             /** @description Zeitpunkt der Berechnung (UTC, SQLite-Format). */
             stand_at: string;
             uhs: components["schemas"]["LagemonitorUhs"][];
+            /**
+             * @description Taktische Zeichen der Lagekarte ohne Beschriftung (LLH-2383): nur [`lagebild`] füllt sie,
+             *     und nur bei sichtbarer Lagekarte. Das Lagebild für Externe und die API v1 tragen sie als
+             *     Features ihrer `karte` ([`load_karten_features`]).
+             */
+            zeichen?: components["schemas"]["LagemonitorZeichen"][] | null;
             /** @description Gefahrenzonen; Evakuierungsbezirke und freie Skizzen fehlen. */
             zonen: components["schemas"]["LagemonitorZone"][];
         };
@@ -6954,6 +6960,22 @@ export interface components {
             plaetze: number;
             status: components["schemas"]["UhsStatus"];
             typ: components["schemas"]["UhsTyp"];
+        };
+        /**
+         * @description Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,
+         *     ohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext
+         *     (`freies_zeichen::pruefung`: kein `designation`, `labels` nur aus der festen Zusatzliste).
+         *     Zeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.
+         */
+        LagemonitorZeichen: {
+            /** Format: int64 */
+            id: number;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
+            /** @description Zeichenbeschreibung, wie `freies_zeichen.zeichen_spec` sie hält (JSON als String). */
+            zeichen_spec: string;
         };
         /**
          * @description Eine Gefahrenzone für die Monitorkarte (Gefahrengebiet, Absperrung, Sperrgebiet), einsatzweit

@@ -23,6 +23,7 @@ import LagemonitorKarte, { KarteOhneZeile } from '../geraet/LagemonitorKarte';
 import { Bildmarke } from '../marke/Bildmarke';
 import { neueClientId } from '../offline/clientId';
 import { kartenAnfrageMitSchluessel, lagebildKartenDaten } from './lagebildKarte';
+import { ZEICHEN_KARTEN_PX } from '../pages/lagekarte/markerIcons';
 import { seiteNeuLaden } from './seiteNeuLaden';
 import { useUhr } from '../abloesung/useUhr';
 
@@ -261,7 +262,9 @@ export default function LagebildExternPage() {
               uhs={karte.uhs}
               zonen={karte.zonen}
               abschnitte={karte.abschnitte}
+              zeichen={karte.zeichen}
               schrift={14}
+              zeichenGroesse={ZEICHEN_KARTEN_PX}
               bedienbar
               zonenBeschriften={false}
               anfrage={anfrage}

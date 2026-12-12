@@ -2,7 +2,7 @@
 titel: Lagebild für Externe
 gruppen: [fuehrung]
 reihenfolge: 790
-quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/monitorZeichen.ts, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs]
 ---
 
 ## Überblick
@@ -69,14 +69,15 @@ kein Konto und sieht nur dieses eine Lagebild; der Link öffnet nichts anderes i
 
 ### Inhalt je Stufe
 
-![Skizze: Tabelle der zwei Stufen. Beide zeigen Bezeichnung, Stichwort, Einsatzart und Beginn, bei einer Übung Band und Marke „ÜBUNG“, die Zahl der Betroffenen und der Einsatzkräfte und den Einsatzort. Nur „Lagebild“ zeigt Vermisste, Einheiten, Betroffene nach Sichtung, Unfallhilfsstellen mit Belegung, Kontakte, In Versorgung und Transporte beim Sanitätsdienst, die Zusammenfassung des zuletzt freigegebenen Lagevortrags, alle Gefahrenzonen, die Flächen der Einsatzabschnitte und die verorteten Unfallhilfsstellen. „Öffentlich“ zeigt von den Gefahrenzonen nur Absperrungen und Sperrgebiete. Taktische Zeichen, Namen der Betroffenen und Kräfte, Meldungstexte, Einsatztagebuch und offene Sofortmeldungen zeigt keine Stufe.](../bilder/lagebild-extern/skizze-stufen.png)
+![Skizze: Tabelle der zwei Stufen. Beide zeigen Bezeichnung, Stichwort, Einsatzart und Beginn, bei einer Übung Band und Marke „ÜBUNG“, die Zahl der Betroffenen und der Einsatzkräfte und den Einsatzort. Nur „Lagebild“ zeigt Vermisste, Einheiten, Betroffene nach Sichtung, Unfallhilfsstellen mit Belegung, Kontakte, In Versorgung und Transporte beim Sanitätsdienst, die Zusammenfassung des zuletzt freigegebenen Lagevortrags, alle Gefahrenzonen, die Flächen der Einsatzabschnitte, die verorteten Unfallhilfsstellen und die taktischen Zeichen ohne Namen. „Öffentlich“ zeigt von den Gefahrenzonen nur Absperrungen und Sperrgebiete. Namen der Betroffenen und Kräfte, Meldungstexte, Einsatztagebuch und offene Sofortmeldungen zeigt keine Stufe.](../bilder/lagebild-extern/skizze-stufen.png)
 
 Die Stufe „Lagebild“ zeigt Bezeichnung, Stichwort, Einsatzart und Beginn des Einsatzes, die Zahl
 der Betroffenen und der Einsatzkräfte, die Vermissten, die Einheiten, die Betroffenen nach
 Sichtung und die Unfallhilfsstellen mit Belegung; ist am Einsatz die Reihe „Sanitätsdienst“
 gewählt, auch „Kontakte“, „In Versorgung“ und „Transporte“. Die Karte zeigt den Einsatzort, die
-Gefahrenzonen, die Flächen der Einsatzabschnitte und die verorteten Unfallhilfsstellen, keine
-taktischen Zeichen. Unter der Karte steht deshalb „Karte ohne Einheiten, Skizzen,
+Gefahrenzonen, die Flächen der Einsatzabschnitte, die verorteten Unfallhilfsstellen und die
+taktischen Zeichen der Lagekarte ohne ihren Namen; Zeichen, die nur in einer eigenen
+Kartenansicht stehen, fehlen. Unter der Karte steht „Karte ohne Einheiten, Skizzen,
 Evakuierungsbezirke und Fremdebenen“: Einheiten und Skizzen gehören nicht zur Übersicht,
 Fremdebenen sind Daten Dritter mit ungeklärtem Weitergaberecht. Anders als ein [externer Lagemonitor](externe-lagemonitore.md) erhält das
 Lagebild keine Zahl offener Sofortmeldungen. Ist der Einsatz eine Übung,

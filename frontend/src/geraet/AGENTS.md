@@ -174,7 +174,11 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   Seine Zahlen kommen nur aus `GET /api/incidents/{id}/situation-monitor` (`src/routes/lagemonitor.rs`,
   nur für diese Ansicht), auch Gefahrenzonen (Typ und Geometrie, bei einem Gefahrengebiet dazu
   `gebiet`: Bezeichnung, höchste Warnstufe und Bestätigung des Gebiets, LLH-1746) und
-  Abschnittsflächen (Bezeichnung und Fläche) für die Karte (LLH-1153) und die offenen
+  Abschnittsflächen (Bezeichnung und Fläche) für die Karte (LLH-1153), die taktischen Zeichen
+  der Lagekarte (LLH-2383, Block `zeichen`: Ort und Zeichenbeschreibung, nie die Beschriftung;
+  ohne Zeichen einer eigenen Kartenansicht; nur bei sichtbarer Lagekarte; gezeichnet über
+  `geraet/monitorZeichen.ts` wie auf der Lagekarte, doppelt so groß, die Marken weichen ihnen
+  aus; das Lagebild für Externe liest sie aus `kind: "zeichen"` seiner `karte`) und die offenen
   Sofortmeldungen nur als Zahl (`sofortmeldungen_offen`, D12 der Change
   `kcjecn9e-benachrichtigungskonzept`); `/zones`, `/sectors` und `/hazard-areas` bleiben ihm
   gesperrt, sie tragen Notizen, Leiternamen und den Namen dessen, der beurteilt hat. Beschriftung

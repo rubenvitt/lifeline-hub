@@ -969,6 +969,7 @@ export default function LagemonitorPage() {
                   uhs={lage?.uhs ?? []}
                   zonen={lage?.zonen}
                   abschnitte={lage?.abschnitte}
+                  zeichen={lage?.zeichen ?? undefined}
                 />
               </div>
               <KarteOhneZeile />

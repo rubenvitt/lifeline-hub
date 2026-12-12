@@ -77,8 +77,8 @@
   <text class="ja" x="476" y="433">ja</text>
   <text class="nein" x="666" y="433">—</text>
   <line class="fuge" x1="0.5" y1="442.5" x2="879.5" y2="442.5"/>
-  <text x="16" y="461">Taktische Zeichen</text>
-  <text class="nein" x="476" y="461">—</text>
+  <text x="16" y="461">Taktische Zeichen, ohne Namen</text>
+  <text class="ja" x="476" y="461">ja</text>
   <text class="nein" x="666" y="461">—</text>
   <line class="fuge" x1="0.5" y1="470.5" x2="879.5" y2="470.5"/>
 

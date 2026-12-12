@@ -16870,6 +16870,16 @@
               "$ref": "#/components/schemas/LagemonitorUhs"
             }
           },
+          "zeichen": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LagemonitorZeichen"
+            },
+            "description": "Taktische Zeichen der Lagekarte ohne Beschriftung (LLH-2383): nur [`lagebild`] füllt sie,\nund nur bei sichtbarer Lagekarte. Das Lagebild für Externe und die API v1 tragen sie als\nFeatures ihrer `karte` ([`load_karten_features`])."
+          },
           "zonen": {
             "type": "array",
             "items": {
@@ -17185,6 +17195,34 @@
           },
           "typ": {
             "$ref": "#/components/schemas/UhsTyp"
+          }
+        }
+      },
+      "LagemonitorZeichen": {
+        "type": "object",
+        "description": "Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,\nohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext\n(`freies_zeichen::pruefung`: kein `designation`, `labels` nur aus der festen Zusatzliste).\nZeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.",
+        "required": [
+          "id",
+          "lat",
+          "lon",
+          "zeichen_spec"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lon": {
+            "type": "number",
+            "format": "double"
+          },
+          "zeichen_spec": {
+            "type": "string",
+            "description": "Zeichenbeschreibung, wie `freies_zeichen.zeichen_spec` sie hält (JSON als String)."
           }
         }
       },

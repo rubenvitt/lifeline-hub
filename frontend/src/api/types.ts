@@ -26,6 +26,7 @@ export type LagemonitorDrohne = S['LagemonitorDrohne'];
 export type LagemonitorUhs = S['LagemonitorUhs'];
 export type LagemonitorZone = S['LagemonitorZone'];
 export type LagemonitorAbschnitt = S['LagemonitorAbschnitt'];
+export type LagemonitorZeichen = S['LagemonitorZeichen'];
 export type LagemonitorSanitaetsdienst = S['LagemonitorSanitaetsdienst'];
 export type KopplungAnzeige = S['KopplungAnzeige'];
 export type KopplungStatus = S['KopplungStatus'];
