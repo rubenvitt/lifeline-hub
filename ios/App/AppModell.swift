@@ -87,6 +87,7 @@ final class AppModell {
             } catch {
                 protokoll.error("App-Daten nicht aus der Sicherung genommen")
             }
+            nimmWebdatenAus()
             do {
                 try Schluesselbund.schutzklasseNachziehen()
             } catch let fehler as Schluesselbund.Fehler {
@@ -282,12 +283,24 @@ final class AppModell {
         }
         guard rueckkehr.melde(gemeldet), testzustand == nil else { return }
         abmeldenAusstehende()
+        nimmWebdatenAus()
         Task {
             let antwortet = (await webView?.isResponsive()) ?? false
             send(
                 .vordergrund(
                     seiteAntwortet: antwortet, adresse: webView?.url,
                     anmeldungLaeuft: anmelder.isLaufend))
+        }
+    }
+
+    /// Die Datenspeicher der Webviews nicht in die Sicherung (LLH-2382, `Webdatenverzeichnis`):
+    /// beim Start und bei jeder Rückkehr in den Vordergrund, dann hat auch ein im Lauf neu
+    /// angelegter Speicher seine Markierung. Scheitert es, versucht es die nächste Gelegenheit.
+    private func nimmWebdatenAus() {
+        do {
+            try Webdatenverzeichnis.prepare()
+        } catch {
+            protokoll.error("Webview-Daten nicht aus der Sicherung genommen")
         }
     }
 
