@@ -693,3 +693,94 @@ async fn fortschreiben_uebernimmt_den_stand_der_vorfassung() {
         .get("uebernommen_at")
         .is_none());
 }
+
+/// LLH-2334: Wohin die Zusammenfassung geht und ob sie Namen aus dem Einsatz nennt.
+#[tokio::test]
+async fn aussen_pruefung_zaehlt_empfaenger_und_findet_namen() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let uri = format!("/api/incidents/{einsatz}/situation-reports/outbound-check");
+
+    // Ohne Empfänger und ohne Text: nur Nullen.
+    let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(r#"{}"#)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, serde_json::json!({"links": 0, "monitors": 0, "names": []}));
+
+    // Links: einer zählt; „öffentlich“, widerrufen und abgelaufen nicht.
+    for (hash, stufe, widerrufen, bis) in [
+        ("h1", "lagebild", false, None),
+        ("h2", "oeffentlich", false, None),
+        ("h3", "lagebild", true, None),
+        ("h4", "lagebild", false, Some("2000-01-01 00:00:00")),
+    ] {
+        sqlx::query(
+            "INSERT INTO lagebild_freigabe (einsatz_id, empfaenger, stufe, schluessel_hash, \
+             gueltig_bis, widerrufen_at) VALUES (?, 'Kreis', ?, ?, ?, \
+             CASE WHEN ? THEN datetime('now') END)",
+        )
+        .bind(einsatz)
+        .bind(stufe)
+        .bind(hash)
+        .bind(bis)
+        .bind(widerrufen)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    // Monitore: aktiver Zugang mit „Lage lesen“ zählt; wartend oder ohne Scope nicht.
+    for (id, scopes, zustand) in [
+        ("z1", r#"["lage:read"]"#, "aktiv"),
+        ("z2", r#"["lage:read"]"#, "wartet"),
+        ("z3", r#"["rechner:use"]"#, "aktiv"),
+    ] {
+        sqlx::query(
+            "INSERT INTO maschinenzugang (id, org_id, name, scopes, zustand) \
+             VALUES (?, (SELECT org_id FROM einsatz WHERE id = ?), ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(einsatz)
+        .bind(id)
+        .bind(scopes)
+        .bind(zustand)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO maschinenzugang_freigabe (zugang_id, einsatz_id) VALUES (?, ?)")
+            .bind(id)
+            .bind(einsatz)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    // Namen: Personen (stornierte nicht) und Personal.
+    for (nr, name, vorname, storniert) in [
+        (1, "Mustermann", "Erika", false),
+        (2, "Storno", "Hans", true),
+    ] {
+        sqlx::query(
+            "INSERT INTO einsatz_person (einsatz_id, registrier_nr, name, vorname, erfasst_von, \
+             geaendert_von, storniert_at) VALUES (?, ?, ?, ?, \
+             (SELECT id FROM benutzer LIMIT 1), (SELECT id FROM benutzer LIMIT 1), \
+             CASE WHEN ? THEN datetime('now') END)",
+        )
+        .bind(einsatz)
+        .bind(nr)
+        .bind(name)
+        .bind(vorname)
+        .bind(storniert)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    common::stammpersonal_disponieren(&app, &admin, einsatz, "Max Beispiel").await;
+
+    let text = r#"{"text":"Frau MUSTERMANN versorgt, Storno und Beispiel vor Ort, Mustermannweg frei."}"#;
+    let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(text)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v,
+        serde_json::json!({"links": 1, "monitors": 1, "names": ["MUSTERMANN", "Beispiel"]})
+    );
+}

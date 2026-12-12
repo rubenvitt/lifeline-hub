@@ -179,6 +179,9 @@ export const EINSATZ_KEYS = {
   helferAlarmErreichbarkeit: 'einsatz-helfer-alarm-erreichbarkeit',
   // Ob die Org ein Sprachmodell angebunden hat (LLH-2308). Nicht live: ein Abruf je Seite.
   sprachmodell: 'einsatz-sprachmodell',
+  // Empfänger der Zusammenfassung und Namen im Text (LLH-2334). Nicht live: Links und Anbindungen
+  // melden kein Ereignis an die Lageberichte; gelesen mit der Seite und beim Öffnen der Rückfrage.
+  lageberichtAussen: 'einsatz-lagebericht-aussen',
   // Freigaben für Anbindungen (Maschinenzugänge) an diesem Einsatz (LLH-1638), Seite der Geräte.
   anbindungen: 'einsatz-anbindungen',
   // Links auf das Lagebild für Externe (LLH-1496), Seite der Geräte.
@@ -704,6 +707,7 @@ export const NICHT_LIVE_KEYS = [
   // Verbindung eines Geräts meldet kein Ereignis.
   EINSATZ_KEYS.helferAlarmErreichbarkeit,
   EINSATZ_KEYS.sprachmodell,
+  EINSATZ_KEYS.lageberichtAussen,
   EINSATZ_KEYS.anbindungen,
   EINSATZ_KEYS.lagebildFreigaben,
   EINSATZ_KEYS.modulFreigaben,
@@ -823,6 +827,9 @@ export const einsatzKeys = {
   helferAlarmErreichbarkeit: (einsatzId: number) =>
     [EINSATZ_KEYS.helferAlarmErreichbarkeit, einsatzId] as const,
   sprachmodell: (einsatzId: number) => [EINSATZ_KEYS.sprachmodell, einsatzId] as const,
+  /** Empfänger der Zusammenfassung; `text` leer: nur die Zahlen (LLH-2334), nicht live. */
+  lageberichtAussen: (einsatzId: number, text: string) =>
+    [EINSATZ_KEYS.lageberichtAussen, einsatzId, text] as const,
   /** Anbindungen der Org aus Sicht dieses Einsatzes (LLH-1638), nicht live. */
   anbindungen: (einsatzId: number) => [EINSATZ_KEYS.anbindungen, einsatzId] as const,
   /** Links auf das Lagebild für Externe an diesem Einsatz (LLH-1496), nicht live. */

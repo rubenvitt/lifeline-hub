@@ -2258,6 +2258,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/situation-reports/language-model",
             get(routes::lagebericht::language_model),
         )
+        // LLH-2334: Empfänger der Zusammenfassung und Namen im Text.
+        .route(
+            "/api/incidents/{id}/situation-reports/outbound-check",
+            post(routes::lagebericht::outbound_check),
+        )
         .route(
             "/api/incidents/{id}/situation-reports/{lid}/sections/{key}/draft",
             post(routes::lagebericht::draft),

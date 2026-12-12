@@ -101,7 +101,7 @@ pub fn hash(schluessel: &str) -> String {
 }
 
 /// Bedingung einer wirksamen Freigabe; erwartet die Aliasse `f` (Freigabe) und `e` (Einsatz).
-const GUELTIG: &str = "f.widerrufen_at IS NULL \
+pub(crate) const GUELTIG: &str = "f.widerrufen_at IS NULL \
      AND (f.gueltig_bis IS NULL OR f.gueltig_bis > datetime('now')) \
      AND e.status = 'aktiv' AND e.geloescht_at IS NULL";
 

@@ -2,7 +2,7 @@
 titel: Lageberichte
 gruppen: [fuehrung]
 reihenfolge: 420
-quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/lageberichte/lagevortragAnlegen.ts, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, src/routes/threema_callback.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, src/routes/lagemonitor.rs, frontend/src/lageberichte/VorformuliertMarke.tsx, frontend/src/lageberichte/LageberichtText.tsx, src/lagebericht/vorformulieren.rs, src/adapter/sprachmodell.rs]
+quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/lageberichte/lagevortragAnlegen.ts, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, src/routes/threema_callback.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, src/routes/lagemonitor.rs, frontend/src/lageberichte/VorformuliertMarke.tsx, frontend/src/lageberichte/LageberichtText.tsx, src/lagebericht/vorformulieren.rs, src/adapter/sprachmodell.rs, src/lagebericht/aussen.rs, frontend/src/lageberichte/aussenText.ts, frontend/src/entwurf/FreigabeDialog.tsx]
 ---
 
 ## Überblick
@@ -82,6 +82,10 @@ sie.
 3. „Freigeben“ wählen. Der Bericht ist nun freigegeben und steht im Einsatztagebuch. Liegt der
    „Zeitstand“ mehr als eine Minute in der Zukunft, nennt die Rückfrage das mit dem Abstand, und
    der Knopf heißt „Trotzdem freigeben“; einen Entwurf zu speichern fragt dagegen nicht nach.
+   Beim Lagevortrag zur Information sagt die Rückfrage außerdem, an wie viele Lagebild-Links und
+   externe Monitore die „Zusammenfassung“ geht. Nennt die Zusammenfassung den Namen einer Person
+   oder einer Einsatzkraft dieses Einsatzes, steht der Name in der Rückfrage, und der Knopf heißt
+   ebenfalls „Trotzdem freigeben“.
 
 ### Einen Lagebericht fortschreiben
 
@@ -231,8 +235,20 @@ Die „Zusammenfassung“ des jüngsten freigegebenen Lagevortrags zur Informati
 nach außen: an jeden Link des [Lagebilds für Externe](lagebild-extern.md) der Stufe „Lagebild“,
 dort unter der Überschrift „Lagemeldung“, und an die
 [externen Lagemonitore](externe-lagemonitore.md). Sie geht so hinaus, wie sie freigegeben ist;
-Namen gehören vor der Freigabe nicht hinein. Die anderen Abschnitte und Vorlagen bleiben im
-System.
+Namen gehören vor der Freigabe nicht hinein. Im Entwurf steht deshalb unter der Überschrift
+„Zusammenfassung“, wohin sie geht, etwa „Geht mit der Freigabe nach außen: an 2 Lagebild-Links
+und 1 externen Monitor. Keine Namen.“ Gezählt werden die gültigen Links der Stufe „Lagebild“ und
+die aktiven Anbindungen mit „Lage lesen“, für die der Einsatz freigegeben ist. Ohne solche
+Empfänger steht dort, dass sie an Lagebild-Links und externe Monitore geht, sobald welche
+ausgegeben sind: ein Link, der nach der Freigabe ausgegeben wird, zeigt die schon freigegebene
+Zusammenfassung.
+
+Vor der Freigabe vergleicht der Server die Wörter der Zusammenfassung mit den Namen der Personen
+(ohne stornierte) und der Einsatzkräfte dieses Einsatzes; Wörter unter drei Buchstaben und Teile
+längerer Wörter zählen nicht, „Müllerstraße“ trifft „Müller“ also nicht. Die Rückfrage nennt nur
+Wörter, die schon in der Zusammenfassung stehen; sie gilt nicht als Zugriff auf eine Person und
+steht nicht im Zugriffsprotokoll. Sie warnt nur: Ein Name, der zugleich ein Ort ist, darf
+hinaus. Die anderen Abschnitte und Vorlagen bleiben im System.
 
 ### Verteiler
 

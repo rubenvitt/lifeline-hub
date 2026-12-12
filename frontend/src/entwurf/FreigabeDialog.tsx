@@ -21,6 +21,8 @@ interface Props {
   titel: string;
   /** Was die Freigabe endgültig macht — ein ganzer Satz. */
   warnung: string;
+  /** Wohin der Text außerdem geht, ein ganzer Satz (Lagebericht: Lagebild-Links, LLH-2334). */
+  hinweis?: string;
   /** Grund eines gescheiterten Speicher-Vorlaufs — `schutz.speicherFehler`. */
   speicherFehler: unknown;
   /** Grund eines gescheiterten `POST …/freigeben` — `freigebenMutation.error`. */
@@ -64,6 +66,7 @@ export default function FreigabeDialog({
   offen,
   titel,
   warnung,
+  hinweis,
   speicherFehler,
   freigabeFehler,
   laeuft,
@@ -97,6 +100,7 @@ export default function FreigabeDialog({
     >
       <Stapel abstand="sm">
         <span>{warnung}</span>
+        {hinweis && <span>{hinweis}</span>}
         <UngewoehnlichHinweis>{ungewoehnlich}</UngewoehnlichHinweis>
         {grund !== null && <SpeicherFehler fehler={grund.fehler} titel={grund.titel} />}
       </Stapel>

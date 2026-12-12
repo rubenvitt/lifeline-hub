@@ -7,6 +7,7 @@ import type {
   LageberichtVorlageKey,
   LanguageModelAvailability,
   NeuerEmpfaenger,
+  OutboundCheck,
 } from './types';
 
 /** Kopfdaten ohne Abschnitte (LFH-931); den Text liefert nur das Detail. */
@@ -101,5 +102,17 @@ export function vorformuliereAbschnitt(
     'POST',
     { facts },
     { fristMs: 25_000 },
+  );
+}
+
+/**
+ * Wohin die Zusammenfassung geht (Links der Stufe „Lagebild“, externe Monitore) und welche Wörter
+ * von `text` Namen aus dem Einsatz sind (LLH-2334). Schreibt nichts.
+ */
+export function pruefeAussen(einsatzId: number, text: string): Promise<OutboundCheck> {
+  return apiSend<OutboundCheck>(
+    `/api/incidents/${einsatzId}/situation-reports/outbound-check`,
+    'POST',
+    { text },
   );
 }

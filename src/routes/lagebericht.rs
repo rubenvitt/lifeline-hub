@@ -163,6 +163,19 @@ pub async fn language_model(
     Ok(Json(LanguageModelAvailability { available }))
 }
 
+/// POST /api/incidents/{id}/situation-reports/outbound-check — wohin die Zusammenfassung geht
+/// und welche Wörter des Texts Namen aus dem Einsatz sind (LLH-2334). Lesezugriff; POST, weil der
+/// Text nicht in die Adresse gehört.
+pub async fn outbound_check(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Lageberichte>,
+    JsonBody(body): JsonBody<crate::lagebericht::aussen::OutboundCheckRequest>,
+) -> Result<Json<crate::lagebericht::aussen::OutboundCheck>, AppError> {
+    Ok(Json(
+        crate::lagebericht::aussen::pruefe(&state.pool, ctx.einsatz.id, &body.text).await?,
+    ))
+}
+
 /// Faktenblatt eines Abschnitts (LLH-2308). Wire englisch.
 #[derive(serde::Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]

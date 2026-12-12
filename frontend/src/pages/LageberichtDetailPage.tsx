@@ -13,9 +13,11 @@ import {
   gibLageberichtFrei,
   ladeLagebericht,
   ladeSprachmodellVerfuegbar,
+  pruefeAussen,
   schreibeLageberichtFort,
   vorformuliereAbschnitt,
 } from '../api/lageberichte';
+import { aussenSatz, namenGrund } from '../lageberichte/aussenText';
 import type { LageberichtAbschnitt, LageberichtAnzeige } from '../api/types';
 import { vorlage } from '../lageberichte/vorlagen';
 import LageberichtText from '../lageberichte/LageberichtText';
@@ -157,6 +159,19 @@ function LageberichtDetail() {
         einsatzQuery.data != null &&
         darfImEinsatzSchreiben(einsatzQuery.data, 'lageberichte'),
     }).data?.available === true;
+  // Die Zusammenfassung eines Lagevortrags zur Information geht mit der Freigabe nach außen
+  // (LLH-2334): Zahl der Empfänger am Abschnitt, gelesen mit der Seite.
+  const zeigtAussen =
+    vorlageKey === 'lagebericht' &&
+    berichtQuery.data?.status === 'entwurf' &&
+    einsatzQuery.data != null &&
+    darfImEinsatzSchreiben(einsatzQuery.data, 'lageberichte');
+  const aussen = useQuery({
+    queryKey: einsatzKeys.lageberichtAussen(einsatzId, ''),
+    queryFn: () => pruefeAussen(einsatzId, ''),
+    enabled: zeigtAussen,
+  }).data;
+  const aussenHinweis = aussen ? aussenSatz(aussen) : undefined;
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: einsatzKeys.lagebericht(einsatzId, berichtId) });
     qc.invalidateQueries({ queryKey: einsatzKeys.lageberichte(einsatzId) });
@@ -258,8 +273,17 @@ function LageberichtDetail() {
   const uebernahme = useCallback<AbschnittAktion>(
     (a) => {
       const quelle = vorlageKey ? uebernahmeFuer(vorlageKey, a.schluessel) : undefined;
-      return quelle ? (
+      // Die Zusammenfassung geht mit der Freigabe nach außen (LLH-2334).
+      const hinweis =
+        a.schluessel === 'zusammenfassung' && aussenHinweis ? (
+          <Typography.Text type="secondary" style={{ display: 'block' }}>
+            {aussenHinweis}
+          </Typography.Text>
+        ) : null;
+      if (!quelle) return hinweis;
+      return (
         <>
+          {hinweis}
           <AbschnittUebernahme
             quelle={quelle}
             einsatzId={einsatzId}
@@ -282,9 +306,9 @@ function LageberichtDetail() {
             <VorformuliertMarke />
           </Feld>
         </>
-      ) : null;
+      );
     },
-    [einsatzId, berichtId, form, markiereGeaendert, vorlageKey, standGrenze, sprachmodell],
+    [einsatzId, berichtId, form, markiereGeaendert, vorlageKey, standGrenze, sprachmodell, aussenHinweis],
   );
 
   /** Speichern → Freigeben → Dialog, gemeinsam mit dem Zwilling (`entwurf/useDokumentFreigabe.ts`). */
@@ -295,6 +319,21 @@ function LageberichtDetail() {
     erfolgText: 'Bericht freigegeben',
     onFreigegeben: invalidate,
   });
+  // Beim Öffnen der Rückfrage: Empfänger frisch und Namen aus dem Einsatz im Text (LLH-2334).
+  const aussenText = String(freigabe.werte?.zusammenfassung ?? '');
+  const aussenPruefung = useQuery({
+    queryKey: einsatzKeys.lageberichtAussen(einsatzId, aussenText),
+    queryFn: () => pruefeAussen(einsatzId, aussenText),
+    enabled: zeigtAussen && freigabe.dialog.offen,
+  });
+  const aussenDialog = aussenPruefung.data ?? aussen;
+  const ungewoehnlich =
+    [
+      zeitstandGrund(freigabe.werte?.zeitstand),
+      aussenPruefung.data && namenGrund(aussenPruefung.data.names),
+    ]
+      .filter(Boolean)
+      .join(' ') || null;
 
   /**
    * Kein `onError`: der Grund steht über dem Inhalt, im Block des Speicherfehlers (LFH-1077,
@@ -391,10 +430,14 @@ function LageberichtDetail() {
       <FreigabeDialog
         titel="Lagebericht freigeben?"
         warnung="Endgültig: geht ins ETB, Korrektur nur per Fortschreibung."
+        hinweis={zeigtAussen && aussenDialog ? aussenSatz(aussenDialog) : undefined}
         {...freigabe.dialog}
+        // Bis die Namensprüfung da ist, geht die Freigabe nicht: sonst fiele die Warnung weg.
+        laeuft={freigabe.dialog.laeuft || aussenPruefung.isFetching}
         // Ein Zeitstand in der Zukunft fragt hier nach, nicht beim Speichern: der Entwurf speichert
-        // beim Verlassen des Felds, endgültig wird er erst mit der Freigabe (LLH-2468).
-        ungewoehnlich={zeitstandGrund(freigabe.werte?.zeitstand)}
+        // beim Verlassen des Felds, endgültig wird er erst mit der Freigabe (LLH-2468). Ebenso
+        // Namen aus dem Einsatz in der Zusammenfassung (LLH-2334).
+        ungewoehnlich={ungewoehnlich}
       />
       {/* Seitenkopf (`EinsatzSeite`) — Zwilling in `BefehlDetailPage`. Die Aktionsleiste bricht
           im Kopf selbst um, „Freigeben" bleibt auf 390 px erreichbar. Im Druck blendet
