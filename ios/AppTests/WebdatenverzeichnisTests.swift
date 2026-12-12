@@ -15,11 +15,11 @@ final class WebdatenverzeichnisTests: XCTestCase {
         aufraeumen = []
     }
 
-    private func wegwerfwurzel() -> URL {
+    private func wegwerfverzeichnis() -> URL {
         let basis = FileManager.default.temporaryDirectory
             .appendingPathComponent("webdatenverzeichnis-\(UUID().uuidString)")
         aufraeumen.append { try? FileManager.default.removeItem(at: basis) }
-        return basis.appendingPathComponent("WebKit").appendingPathComponent("WebsiteDataStore")
+        return basis.appendingPathComponent("WebKit")
     }
 
     private func isAusgenommen(_ url: URL) throws -> Bool {
@@ -29,36 +29,42 @@ final class WebdatenverzeichnisTests: XCTestCase {
             frisch.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup)
     }
 
-    func testEineFehlendeWurzelEntstehtOhneSicherung() throws {
-        let wurzel = wegwerfwurzel()
+    func testEinFehlendesWebkitVerzeichnisEntstehtOhneSicherung() throws {
+        let webkit = wegwerfverzeichnis()
 
-        try Webdatenverzeichnis.prepare(wurzel)
+        try Webdatenverzeichnis.prepare(webkit, bundleID: "dev.test.app")
 
         var istVerzeichnis: ObjCBool = false
-        XCTAssertTrue(FileManager.default.fileExists(atPath: wurzel.path, isDirectory: &istVerzeichnis))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: webkit.path, isDirectory: &istVerzeichnis))
         XCTAssertTrue(istVerzeichnis.boolValue)
-        XCTAssertTrue(try isAusgenommen(wurzel))
+        XCTAssertTrue(try isAusgenommen(webkit))
     }
 
-    func testJederSpeicherDarinBekommtSeineMarkierungDieDateienBleiben() throws {
-        let wurzel = wegwerfwurzel()
-        let erster = wurzel.appendingPathComponent(UUID().uuidString)
-        let cookies = erster.appendingPathComponent("Cookies")
+    func testBeideWurzelnUndJederSpeicherDarinBekommenIhreMarkierungDieDateienBleiben() throws {
+        let webkit = wegwerfverzeichnis()
+        let wurzeln = Webdatenverzeichnis.wurzeln(in: webkit, bundleID: "dev.test.app")
+        XCTAssertEqual(
+            wurzeln.map { $0.path.replacingOccurrences(of: webkit.path, with: "") },
+            ["/WebsiteDataStore", "/dev.test.app/WebsiteDataStore"])
+        let geraet = wurzeln[0].appendingPathComponent(UUID().uuidString)
+        let cookies = geraet.appendingPathComponent("Cookies")
         try FileManager.default.createDirectory(at: cookies, withIntermediateDirectories: true)
         let datei = cookies.appendingPathComponent("Cookies.binarycookies")
         try Data("x".utf8).write(to: datei)
-        let lose = wurzel.appendingPathComponent("lose.datei")
+        let simulator = wurzeln[1].appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: simulator, withIntermediateDirectories: true)
+        let lose = wurzeln[0].appendingPathComponent("lose.datei")
         try Data("y".utf8).write(to: lose)
 
-        try Webdatenverzeichnis.prepare(wurzel)
+        try Webdatenverzeichnis.prepare(webkit, bundleID: "dev.test.app")
         // Ein Speicher, den WebKit erst im Lauf anlegt, bekommt seine bei der nächsten Gelegenheit.
-        let zweiter = wurzel.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: zweiter, withIntermediateDirectories: true)
-        try Webdatenverzeichnis.prepare(wurzel)
+        let spaeter = wurzeln[0].appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: spaeter, withIntermediateDirectories: true)
+        try Webdatenverzeichnis.prepare(webkit, bundleID: "dev.test.app")
 
-        XCTAssertTrue(try isAusgenommen(wurzel))
-        XCTAssertTrue(try isAusgenommen(erster))
-        XCTAssertTrue(try isAusgenommen(zweiter))
+        for verzeichnis in [webkit, wurzeln[0], wurzeln[1], geraet, simulator, spaeter] {
+            XCTAssertTrue(try isAusgenommen(verzeichnis), verzeichnis.path)
+        }
         XCTAssertEqual(try Data(contentsOf: datei), Data("x".utf8))
         XCTAssertEqual(try Data(contentsOf: lose), Data("y".utf8))
     }
@@ -67,11 +73,11 @@ final class WebdatenverzeichnisTests: XCTestCase {
     /// dass die Sicherung still wieder Sitzungs-Cookie und Offline-Daten mitnimmt.
     ///
     /// Eine echte Seite vom Testserver schreibt ein dauerhaftes Cookie, LocalStorage und IndexedDB
-    /// wie die Oberfläche. Ein bloßes `httpCookieStore.setCookie` genügt nicht: danach lag im CI
-    /// nach 30 s noch nichts auf der Platte (Lauf 48952652186), CFNetwork schreibt die
-    /// Cookie-Datei erst später. Belegt wird deshalb der Speicher selbst, die Cookie-Datei nur im
-    /// Protokoll.
-    func testWebkitLegtDenSpeicherUnterDerWurzelAn() async throws {
+    /// wie die Oberfläche. Ein bloßes `httpCookieStore.setCookie` genügt nicht: CFNetwork schreibt
+    /// die Cookie-Datei erst später (Lauf 48952652186). Im Simulator liegt der Speicher unter der
+    /// Wurzel mit Bundle-ID, weil der Prozess dort keinen Sandbox-Container hat (Lauf 48954849626:
+    /// unter `Library/WebKit/WebsiteDataStore/` lag nichts); auf dem Gerät unter der ohne.
+    func testWebkitLegtDenSpeicherUnterEinerDerWurzelnAn() async throws {
         await WebkitVorlauf.sicherstellen()
         let server = Testserver(routen: [
             "/": .init(
@@ -84,7 +90,9 @@ final class WebdatenverzeichnisTests: XCTestCase {
             server.stop()
             try? await WKWebsiteDataStore.remove(forIdentifier: id)
         }
-        let speicherverzeichnis = Webdatenverzeichnis.wurzel.appendingPathComponent(id.uuidString)
+        let kandidaten = Webdatenverzeichnis.wurzeln().map {
+            $0.appendingPathComponent(id.uuidString, isDirectory: true)
+        }
         let konfiguration = WKWebViewConfiguration()
         konfiguration.websiteDataStore = WKWebsiteDataStore(forIdentifier: id)
         var web: WKWebView? = WKWebView(frame: .zero, configuration: konfiguration)
@@ -99,21 +107,24 @@ final class WebdatenverzeichnisTests: XCTestCase {
             if !geschrieben { try await Task.sleep(for: .milliseconds(200)) }
         }
         XCTAssertTrue(geschrieben, "Seite hat nicht geschrieben; \(server.bericht)")
-        while !Self.hatInhalt(speicherverzeichnis), ContinuousClock.now - beginn < .seconds(90) {
+        var speicher = kandidaten.first { Self.hatInhalt($0) }
+        while speicher == nil, ContinuousClock.now - beginn < .seconds(90) {
             try await Task.sleep(for: .milliseconds(200))
+            speicher = kandidaten.first { Self.hatInhalt($0) }
         }
-        let inhalt =
-            (try? FileManager.default.subpathsOfDirectory(atPath: speicherverzeichnis.path)) ?? []
-        print("LLH-2382 Speicher \(id.uuidString): \(inhalt.sorted())")
-        XCTAssertTrue(
-            Self.hatInhalt(speicherverzeichnis),
-            "kein Speicher unter \(speicherverzeichnis.path); unter der Wurzel liegt: "
-                + "\((try? FileManager.default.contentsOfDirectory(atPath: Webdatenverzeichnis.wurzel.path)) ?? [])")
+        // Für die Meldung: wo im Container der App liegt etwas mit dieser UUID?
+        let imContainer = Array(
+            (FileManager.default.subpaths(atPath: URL.homeDirectory.path) ?? [])
+                .filter { $0.contains(id.uuidString) }.prefix(20))
+        print("LLH-2382 Speicher \(id.uuidString) im Container: \(imContainer)")
+        let gefunden = try XCTUnwrap(
+            speicher, "kein Speicher unter \(kandidaten.map(\.path)); im Container: \(imContainer)")
 
         try Webdatenverzeichnis.prepare()
 
-        XCTAssertTrue(try isAusgenommen(Webdatenverzeichnis.wurzel))
-        XCTAssertTrue(try isAusgenommen(speicherverzeichnis))
+        XCTAssertTrue(try isAusgenommen(Webdatenverzeichnis.webkit))
+        XCTAssertTrue(try isAusgenommen(gefunden.deletingLastPathComponent()))
+        XCTAssertTrue(try isAusgenommen(gefunden))
         if let web { Webviewfabrik.close(web) }
         web = nil
     }
