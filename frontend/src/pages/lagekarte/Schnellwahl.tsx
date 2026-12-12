@@ -241,7 +241,12 @@ export default function Schnellwahl({
                     <span>
                       <strong>{t.name}</strong>
                       {t.kuerzel !== t.name && (
-                        <span style={{ ...monoStil(token.fontSizeSM), marginInlineStart: 6 }}>
+                        <span
+                          style={{
+                            ...monoStil(token.fontSizeSM),
+                            marginInlineStart: token.marginXS,
+                          }}
+                        >
                           {t.kuerzel}
                         </span>
                       )}
