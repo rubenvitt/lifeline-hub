@@ -109,6 +109,10 @@ describe('baueBefehle — Navigation/Berechtigung', () => {
     expect(b.some((x) => x.id === 'nav:stammdaten')).toBe(false);
     expect(b.some((x) => x.id === 'nav:planungen')).toBe(false);
   });
+  it('bietet „Karte“ jedem Konto an, auch ohne Rolle und Einsatz (LLH-2574)', () => {
+    const b = baueBefehle(kontext({ einsatzId: null, benutzer: sichter }));
+    expect(b.find((x) => x.id === 'nav:karte')?.label).toBe('Karte');
+  });
   /** Spec `sprungpalette`, „Die Hilfe steht in der Palette“. */
   it('führt „Hilfe“ als ersten Treffer zu „hilfe“, auch ohne Einsatz', () => {
     for (const k of [kontext(), kontext({ einsatzId: null, benutzer: sichter })]) {

@@ -169,6 +169,7 @@ import {
   EXTERN_PFAD,
   EINGANG_PFAD,
   KOPPLUNG_BEENDET_PFAD,
+  kartePfad,
 } from './routing/deeplinks';
 import LiveStatusBanner from './live/LiveStatusBanner';
 import { useOrgLiveStream } from './live/useOrgLiveStream';
@@ -186,6 +187,8 @@ const HilfePage = lazy(() => import('./hilfe/HilfePage'));
 const LagebildExternPage = lazy(() => import('./extern/LagebildExternPage'));
 const DokumentEingangPage = lazy(() => import('./extern/DokumentEingangPage'));
 const NeuigkeitenPage = lazy(() => import('./neuigkeiten/NeuigkeitenPage'));
+// Karte ohne Einsatz (LLH-2574): MapLibre in eigenem Chunk wie `LagekartePage`.
+const KartePage = lazy(() => import('./karte/KartePage'));
 // Vorplanung ohne Einsatz (LLH-1586): eigener Chunk, nur Planer kommen hierher.
 const PlanungenPage = lazy(() => import('./planung/PlanungenPage'));
 const PlanungPage = lazy(() => import('./planung/PlanungPage'));
@@ -464,6 +467,7 @@ export const appRouten = createRoutesFromElements(
           <Route errorElement={<Fehlergrenze rahmen="ebene1" />}>
             <Route path="/einsaetze" element={<EinsaetzePage />} />
             <Route path="/neuigkeiten" element={<NeuigkeitenPage />} />
+            <Route path={kartePfad()} element={<KartePage />} />
             <Route
               path="/planungen"
               element={
