@@ -1,5 +1,6 @@
 import type { AppCode, AuthProvider, BenutzerAnzeige, MeAntwort } from './types';
 import { ERWARTETER_BENUTZER_HEADER, apiGet, apiSend } from './client';
+import { setzeUebergangsKennung } from '../auth/identitaet';
 
 /** Schmale Antwort auf `POST /api/auth/login`, wenn TOTP als zweiter Faktor aktiv ist: KEIN
  *  Benutzer, KEINE Session; der Server setzt ein HttpOnly `mfa_pending`-Cookie, weiter geht es
@@ -54,8 +55,12 @@ export function logout(erwartet?: Pick<MeAntwort, 'id' | 'sitzung'>): Promise<vo
 }
 
 /** Der angemeldete Benutzer; eine Gerätesitzung (LFH-892) trägt zusätzlich `geraet`. */
-export function me(): Promise<MeAntwort> {
-  return apiGet<MeAntwort>('/api/auth/me');
+export async function me(): Promise<MeAntwort> {
+  const antwort = await apiGet<MeAntwort>('/api/auth/me');
+  // Vor jedem Vergleich mit dem Tab bekannt (LLH-2378, ADR-0179): Sätze unter der instanzweiten
+  // Kennung von vor dem Update zählen wie Altbestand, nicht als fremdes Konto.
+  setzeUebergangsKennung(antwort.speicher_kennung_instanz);
+  return antwort;
 }
 
 /** Lädt die aktiven Auth-Provider für die Login-UI (serverseitig auf `aktiviert==true`

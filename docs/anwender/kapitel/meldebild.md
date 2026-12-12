@@ -366,9 +366,11 @@ Fahrzeugs.
 ### Ausfall
 
 Als Ausfall zählen die Personen und Fahrzeuge einer Einheit, deren Status in der Kategorie „nicht
-verfügbar“ steht; mit dem mitgelieferten Katalog Personen in „Pause“ oder „abgemeldet“ und
-Fahrzeuge in „6 – Nicht einsatzbereit“. Welcher Status welche Kategorie hat, legt die Organisation
-in den Stammdaten fest (Kapitel [Stammdaten](stammdaten.md)). Entlassene zählen nicht. An der Karte
+verfügbar“ steht; mit dem mitgelieferten Katalog Personen in „abgemeldet“ und Fahrzeuge in
+„6 – Nicht einsatzbereit“. Welcher Status welche Kategorie hat, legt die Organisation in den
+Stammdaten fest (Kapitel [Stammdaten](stammdaten.md)). Entlassene zählen nicht. Eine Pause ist kein
+Ausfall: Wer im Status mit dem Schalter „Pause im Schichtplan“ steht (mitgeliefert „Pause“), ist
+nicht verfügbar, zählt aber nicht als Ausfall; an der Karte steht neben dem Namen „Pause“. An der Karte
 steht jeder Ausfall einzeln mit seinem Namen als Hinweis, die Frage „Ausfall“ zählt die Einheiten. Das rote Etikett „n Ausfall“
 im Druck und im Überblick zählt sie zusammen; es entfällt, wenn die Einheit selbst auf „nicht
 verfügbar“ steht, denn das nennt schon ihr Status. „n Ausfall Material“ zählt die Materialposten

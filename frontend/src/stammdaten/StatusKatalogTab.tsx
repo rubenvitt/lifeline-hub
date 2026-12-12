@@ -99,12 +99,16 @@ const vorbelegung = (s: FahrzeugStatus): FormWerte => ({
 });
 
 /**
- * Schnellerfassung: Pflicht ist allein das Label. `kategorie: 'gebunden'`, `sortier: 0`
- * und die leeren Farbe/FMS-Anker sind byte-genau die Vorbelegung des früheren
- * Anlege-Dialogs.
+ * Schnellerfassung: Pflicht ist allein das Label, Kategorie „gebunden“, Farbe und FMS-Anker
+ * leer. Die Sortierung liegt 10 hinter dem Bestand: der erste „gebunden“ nach Sortierung ist
+ * der Anfangsstatus neuer Dispositionen, ein neuer Status darf ihn nicht unbemerkt ablösen
+ * (LLH-2370). Der Bestand kommt frisch vom Server, nicht aus dem Zwischenspeicher.
  */
-const legeAn = (label: string) =>
-  legeStatusAn({ label, kategorie: 'gebunden', farbe: null, fms_anker: null, sortier: 0 });
+const legeAn = async (label: string) => {
+  const bestand = await listeFahrzeugStatus();
+  const sortier = Math.max(0, ...bestand.map((s) => s.sortier)) + 10;
+  return legeStatusAn({ label, kategorie: 'gebunden', farbe: null, fms_anker: null, sortier });
+};
 
 // Die Werte kommen aus dem ganzen Formularspeicher (`KatalogVerwaltung`): die drei Felder
 // hinter dem Collapse sind ohne Aufklappen nie montiert und fehlten sonst im Vollersatz.

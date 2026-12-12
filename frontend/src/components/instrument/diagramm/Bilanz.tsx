@@ -73,7 +73,12 @@ export default function Bilanz<K extends string>({
     );
 
   return (
-    <div data-lfh={kennung} style={{ display: 'grid', gap: token.paddingXXS }}>
+    // Eine Spalte `minmax(0, 1fr)`: eine `auto`-Spalte nähme die Breite des Bildes an, das Bild
+    // misst seine Breite an ihr, und am Handy bliebe die Ersatzbreite stehen (alpha rot 12.12.2026).
+    <div
+      data-lfh={kennung}
+      style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: token.paddingXXS }}
+    >
       <Diagramm
         kennung={`${kennung}-bild`}
         aussage={bilanzAussage(titel, schritte)}

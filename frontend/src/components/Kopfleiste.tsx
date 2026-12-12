@@ -128,10 +128,13 @@ export function kopfNameSucheFlex(token: { controlHeight: number }): string {
 
 /**
  * Spalten des Rasters aus Namensgruppe und Suche. Die Suche hält mindestens die Trefffläche der
- * Lupe plus die Kopf-Polsterung beidseits (`--lfh-kopf-polsterung` an der Suchzelle).
+ * Lupe plus die Kopf-Polsterung beidseits (`--lfh-kopf-polsterung` an der Suchzelle). Die dritte
+ * Spalte (`auto`) trägt Werkzeuge, die erst mit dem Einsatz kommen (Helfer-Alarm, LLH-2567); leer
+ * ist sie 0 px breit. In der rechten Gruppe verschöbe so ein Knopf die Umbruchkante und ließe den
+ * Kopf beim Laden springen; hier nimmt er der Suche Platz (alpha rot 12.12.2026).
  */
 export function kopfRasterSpalten(suchTrefflaeche: number): string {
-  return `minmax(min-content, max-content) minmax(calc(${suchTrefflaeche}px + 2 * var(--lfh-kopf-polsterung)), 1fr)`;
+  return `minmax(min-content, max-content) minmax(calc(${suchTrefflaeche}px + 2 * var(--lfh-kopf-polsterung)), 1fr) auto`;
 }
 
 /**

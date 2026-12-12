@@ -104,6 +104,11 @@ pub struct Benutzer {
     pub org_rolle: OrgRolle,
     pub aktiv: bool,
     pub erstellt_at: String,
+    /// Feste Kennung des Kontos (LLH-2378, ADR-0179), aus ihr und der Instanzkennung entsteht die
+    /// Speicherkennung je Konto. Nur die Anmeldung (`session::sitzung_aus_token`) liest sie mit;
+    /// andere Abfragen lassen die Spalte weg und bekommen `None`.
+    #[sqlx(default)]
+    pub konto_kennung: Option<String>,
 }
 
 /// Ohne Mitgliedschaft lesbare Einsätze eines Benutzers ([`Benutzer::fremdeinsatz_lesezugriff`]).
@@ -276,6 +281,7 @@ mod tests {
             org_rolle: OrgRolle::parse(org_rolle).unwrap(),
             aktiv: true,
             erstellt_at: "2026-05-23".into(),
+            konto_kennung: None,
         }
     }
 

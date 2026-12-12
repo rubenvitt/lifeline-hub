@@ -558,6 +558,7 @@ pub async fn gesperrt_fuer_geraet(
         org_rolle: crate::auth::OrgRolle::Keine,
         aktiv: true,
         erstellt_at: String::new(),
+        konto_kennung: None,
     };
     Ok(module
         .iter()
@@ -717,6 +718,7 @@ mod tests {
             org_rolle: OrgRolle::parse(org_rolle).unwrap(),
             aktiv: true,
             erstellt_at: "2026-05-23".into(),
+            konto_kennung: None,
         }
     }
 

@@ -10,7 +10,12 @@
  */
 import { useEffect, useState } from 'react';
 import type { GeraetAnzeige } from '../api/types';
-import { aktuelleSpeicherKennung, gleicheIdentitaet } from '../auth/identitaet';
+import {
+  aktuelleSpeicherKennung,
+  aktuelleUebergangsKennung,
+  gleicheIdentitaet,
+  wirksameKennung,
+} from '../auth/identitaet';
 import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 import {
   beobachteQueueAenderungen,
@@ -28,6 +33,10 @@ export interface GeraetKonto {
   /** Speicherkennung der Instanz des Kontos (LLH-2205, ADR-0128). Fehlt bei Einträgen von vor
    *  LLH-2205; sie gelten als Altbestand und geben beim Übernehmen nur Zeilen ohne Kennung ab. */
   instanz?: string;
+  /** Instanzweite Kennung (`/me` → `speicher_kennung_instanz`, LLH-2378): Seit die
+   *  Speicherkennung je Konto gilt, erkennt erst sie Gerätekonten derselben Instanz. Fehlt bei
+   *  Einträgen von davor. */
+  instanz_weit?: string;
   einsatz_id: number;
   ansicht: string;
   stelle_id: number | null;
@@ -39,6 +48,7 @@ function isKonto(wert: unknown): wert is GeraetKonto {
   return (
     typeof k.benutzer_id === 'number' &&
     (k.instanz === undefined || typeof k.instanz === 'string') &&
+    (k.instanz_weit === undefined || typeof k.instanz_weit === 'string') &&
     typeof k.einsatz_id === 'number' &&
     typeof k.ansicht === 'string' &&
     (k.stelle_id === null || typeof k.stelle_id === 'number')
@@ -67,10 +77,16 @@ function matches(a: GeraetKonto, b: GeraetKonto): boolean {
   return a.einsatz_id === b.einsatz_id && a.ansicht === b.ansicht && a.stelle_id === b.stelle_id;
 }
 
-function toKonto(benutzerId: number, geraet: GeraetAnzeige, instanz?: string): GeraetKonto {
+function toKonto(
+  benutzerId: number,
+  geraet: GeraetAnzeige,
+  instanz?: string,
+  instanzWeit?: string,
+): GeraetKonto {
   return {
     benutzer_id: benutzerId,
     ...(instanz ? { instanz } : {}),
+    ...(instanzWeit ? { instanz_weit: instanzWeit } : {}),
     einsatz_id: geraet.einsatz_id,
     ansicht: geraet.ansicht,
     stelle_id: geraet.stelle_id ?? null,
@@ -99,21 +115,32 @@ function istKonto(k: GeraetKonto, id: number, instanz: string | undefined): bool
 export async function adoptFruehereKopplung(
   aktuell: number,
   instanz: string | undefined = aktuelleSpeicherKennung(),
+  instanzWeit: string | undefined = aktuelleUebergangsKennung(),
 ): Promise<number> {
-  const passende = passendeKonten(aktuell, instanz);
-  return passende.length > 0 ? rebindQueueKonten(passende, aktuell, instanz) : 0;
+  const passende = passendeKonten(aktuell, instanz, instanzWeit);
+  return passende.length > 0 ? rebindQueueKonten(passende, aktuell, instanz, instanzWeit) : 0;
 }
 
 /** Frühere Konten mit gleichem Einsatz, gleicher Ansicht und gleicher Stelle wie das aktuelle,
  *  an derselben Instanz oder ohne Kennung (Altbestand, LLH-2205). Kennt der Tab die Kennung nicht,
  *  nur Konten ohne Kennung. Welche ihrer Zeilen übergehen, entscheidet `rebindQueueKonten`. */
-function passendeKonten(aktuell: number, instanz: string | undefined): GeraetKonto[] {
+function passendeKonten(
+  aktuell: number,
+  instanz: string | undefined,
+  instanzWeit: string | undefined,
+): GeraetKonto[] {
   const konten = loadGeraetKonten();
   const eigenes = konten.find((k) => istKonto(k, aktuell, instanz));
   if (!eigenes) return [];
   return konten.filter(
     (k) =>
-      k.benutzer_id !== aktuell && matches(k, eigenes) && (!k.instanz || k.instanz === instanz),
+      k.benutzer_id !== aktuell &&
+      matches(k, eigenes) &&
+      // Die instanzweite Kennung von vor LLH-2378 zählt wie keine (ADR-0179); seither trägt jedes
+      // Gerätekonto seine eigene Kennung, dieselbe Instanz zeigt `instanz_weit`.
+      (!wirksameKennung(k.instanz) ||
+        k.instanz === instanz ||
+        (!!instanzWeit && k.instanz_weit === instanzWeit)),
   );
 }
 
@@ -127,11 +154,12 @@ export async function confirmGeraetKonto(
   benutzerId: number,
   geraet: GeraetAnzeige,
   instanz?: string,
+  instanzWeit: string | undefined = aktuelleUebergangsKennung(),
 ): Promise<void> {
   try {
     const bisher = loadGeraetKonten().filter((k) => !istKonto(k, benutzerId, instanz));
-    save([toKonto(benutzerId, geraet, instanz), ...bisher]);
-    await adoptFruehereKopplung(benutzerId, instanz);
+    save([toKonto(benutzerId, geraet, instanz, instanzWeit), ...bisher]);
+    await adoptFruehereKopplung(benutzerId, instanz, instanzWeit);
   } catch (e) {
     console.error('Frühere Kopplung: Übernahme fehlgeschlagen', e);
   }
@@ -150,8 +178,9 @@ export function countFruehereKopplung(aktuell: number | null): Promise<number> {
  *  {@link confirmGeraetKonto}. */
 export async function discardFruehereKopplung(aktuell: number): Promise<number> {
   const instanz = aktuelleSpeicherKennung();
-  await adoptFruehereKopplung(aktuell, instanz);
-  const passende = passendeKonten(aktuell, instanz);
+  const instanzWeit = aktuelleUebergangsKennung();
+  await adoptFruehereKopplung(aktuell, instanz, instanzWeit);
+  const passende = passendeKonten(aktuell, instanz, instanzWeit);
   const passt = (k: GeraetKonto) =>
     passende.some((p) => p.benutzer_id === k.benutzer_id && p.instanz === k.instanz);
   return deleteQueueKonten(fruehereKonten(aktuell).filter((k) => !passt(k)));

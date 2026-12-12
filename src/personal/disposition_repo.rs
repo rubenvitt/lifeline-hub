@@ -29,6 +29,7 @@ const SELECT_AUFGELOEST: &str = "\
                 ORDER BY q.sortier, q.id \
            )) AS live_funktion, \
            s.label AS status_label, s.kategorie AS status_kategorie, s.farbe AS status_farbe, \
+           COALESCE(s.pause, 0) AS status_pause, \
            EXISTS(SELECT 1 FROM demo_herkunft dh \
                   WHERE dh.tabelle = 'personal' AND dh.datensatz_id = ep.personal_id) AS ist_demo \
     FROM einsatz_personal ep \
@@ -64,6 +65,7 @@ struct Row {
     status_label: Option<String>,
     status_kategorie: Option<StatusKategorie>,
     status_farbe: Option<String>,
+    status_pause: bool,
     /// LFH-733: Demo-Marke des Stamm-Datensatzes (D2), bei Ad-hoc ohne Treffer und damit `false`.
     ist_demo: bool,
 }
@@ -108,6 +110,7 @@ fn zu_anzeige(row: Row, einsatz_aktiv: bool) -> EinsatzPersonalAnzeige {
         status_label: row.status_label,
         status_kategorie: row.status_kategorie,
         status_farbe: row.status_farbe,
+        status_pause: row.status_pause,
         bemerkung: row.bemerkung,
         einsatzfunktion: row.einsatzfunktion,
         disponiert_at: row.disponiert_at,

@@ -31,7 +31,13 @@ import {
 import { sitzungEntsperren, sitzungSperren } from './sitzungsSperre';
 import { seiteNeuLaden } from './seiteNeuLaden';
 import { erneuernSchliessen, leseErneuernOffen } from './anmeldungEndet';
-import { gleicheIdentitaet, setzeSpeicherKennung, type SitzungsBenutzer } from './identitaet';
+import {
+  gleicheIdentitaet,
+  setzeSpeicherKennung,
+  setzeUebergangsKennung,
+  wirksameKennung,
+  type SitzungsBenutzer,
+} from './identitaet';
 import { erfassungsSitzungBinden } from '../components/erfassungsSitzung';
 import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
 import {
@@ -188,12 +194,15 @@ function altbestandUebernehmen(b: SitzungsBenutzer, routine = false): void {
   if (!b.speicher_kennung) return;
   void queueAltbestandUebernehmen(b.id, b.speicher_kennung, {
     melden: routine ? 'bei_aenderung' : 'immer',
+    kontoErstelltAt: b.erstellt_at,
   }).catch((e: unknown) => {
     console.error('Übernahme der Warteschlange fehlgeschlagen', e);
   });
-  void entwuerfeAltbestandUebernehmen(b.id, b.speicher_kennung).catch((e: unknown) => {
-    console.error('Übernahme der ETB-Entwürfe fehlgeschlagen', e);
-  });
+  void entwuerfeAltbestandUebernehmen(b.id, b.speicher_kennung, b.erstellt_at).catch(
+    (e: unknown) => {
+      console.error('Übernahme der ETB-Entwürfe fehlgeschlagen', e);
+    },
+  );
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -243,12 +252,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // `offline/fruehereKopplung.ts`). Nicht abgewartet, wirft nie. Nur serverbestätigt: ein
     // Gerät, das ohne Netz aus seinem Stand startet (LLH-2493, ADR-0165), weiß nicht, ob seine
     // Kopplung noch gilt.
-    if (b?.geraet && bestaetigt) void confirmGeraetKonto(b.id, b.geraet, b.speicher_kennung);
+    if (b?.geraet && bestaetigt)
+      void confirmGeraetKonto(b.id, b.geraet, b.speicher_kennung, b.speicher_kennung_instanz);
     benutzerRef.current = b;
     setzeErwartetenBenutzer(b?.id ?? null);
     // Speicherkennung der Instanz (LLH-2205): Vormerken bindet jede Zeile daran, und die
     // behaltenen Werte gehören dem Benutzer DIESER Instanz.
-    setzeSpeicherKennung(b?.speicher_kennung);
+    setzeSpeicherKennung(b?.speicher_kennung, b?.erstellt_at);
+    // Die instanzweite Kennung von vor LLH-2378 zählt im Übergang wie keine (ADR-0179); ein
+    // Abmelden lässt sie stehen, sie gilt für jedes Konto dieser Instanz.
+    if (b?.speicher_kennung_instanz) setzeUebergangsKennung(b.speicher_kennung_instanz);
     erfassungsSitzungBinden(b?.id ?? null, b?.speicher_kennung);
     listenGedaechtnisBinden(b?.id ?? null, b?.speicher_kennung);
     if (b) setSitzungBeendet(false);
@@ -326,7 +339,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const vorhaltungAnmelden = useCallback(
     async (b: SitzungsBenutzer) => {
       await lagebildAnmelden(queryClient, b);
-      void geraetFuerBenutzerRaeumen(b.id, b.speicher_kennung);
+      void geraetFuerBenutzerRaeumen(b.id, b.speicher_kennung, undefined, b.erstellt_at);
     },
     [queryClient],
   );
@@ -472,7 +485,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Kannte der Tab die Speicherkennung noch nicht (Anmeldung, deren Nachfrage scheiterte;
         // Start ohne Netz aus einem Altkopf), lernt er sie jetzt — und mit ihm die
         // Lagebild-Vorhaltung, deren Kopf sonst ohne Kennung bliebe.
-        if (!lokal.speicher_kennung && aufServer.speicher_kennung) {
+        // Ebenso, wenn der Tab noch die instanzweite Kennung von vor LLH-2378 hält (ADR-0179).
+        if (
+          !wirksameKennung(lokal.speicher_kennung) &&
+          aufServer.speicher_kennung &&
+          lokal.speicher_kennung !== aufServer.speicher_kennung
+        ) {
           uebernimm(aufServer);
           lagebildKennungNachtragen(queryClient, aufServer).catch((e: unknown) =>
             console.error('Lagebild: Speicherkennung ließ sich nicht nachtragen', e),
@@ -587,7 +605,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // (s. `abmeldenLokal`).
         void (async () => {
           if (me.art === 'abgelehnt') await geraetRaeumen('sitzungsende');
-          await geraetFuerBenutzerRaeumen(b?.id ?? null, b?.speicher_kennung);
+          await geraetFuerBenutzerRaeumen(
+            b?.id ?? null,
+            b?.speicher_kennung,
+            undefined,
+            b?.erstellt_at,
+          );
         })();
       })
       .catch((e: unknown) => {

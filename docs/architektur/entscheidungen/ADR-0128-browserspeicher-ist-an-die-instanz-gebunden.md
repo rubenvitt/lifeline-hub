@@ -1,7 +1,8 @@
 ---
 id: ADR-0128
 titel: Browserspeicher ist an die Instanz gebunden, nicht nur an die Benutzer-ID
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0179
 datum: 2026-12-02
 gilt_fuer:
   - src/instanz/identitaet.rs

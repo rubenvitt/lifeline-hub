@@ -446,15 +446,17 @@ export function geraetTabRaeumen(): void {
  * Nach Start und Anmeldung (LFH-767, design.md D4/D5): Mit bestätigter Person gehen fremde
  * Entwürfe und Quittungen; ohne Person nur, was länger als 24 h liegt. `instanz` ist die
  * Speicherkennung der Person (LLH-2205), soweit bekannt: Entwürfe einer anderen Instanz sind
- * fremd. Wirft nie.
+ * fremd. `kontoErstelltAt` hält Altbestand eines gelöschten Kontos gleicher ID fern (LLH-2378).
+ * Wirft nie.
  */
 export async function geraetFuerBenutzerRaeumen(
   benutzerId: number | null,
   instanz?: string,
   jetzt: number = Date.now(),
+  kontoErstelltAt?: string | null,
 ): Promise<void> {
   await einzeln({
-    etbEntwuerfe: () => entwuerfeAufraeumen(benutzerId, jetzt, instanz),
+    etbEntwuerfe: () => entwuerfeAufraeumen(benutzerId, jetzt, instanz, kontoErstelltAt),
     personErfassungsQuittungen: () => personErfassungsQuittungenAufraeumen(benutzerId, jetzt),
   });
 }

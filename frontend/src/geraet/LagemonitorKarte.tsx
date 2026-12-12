@@ -35,6 +35,19 @@ import { placeMarken, type Box, type MarkenEingabe } from './lagemonitorMarken';
  */
 const GROSS_TEXT = GROSS_BEZUG.text;
 
+/** Rand um den Ausschnitt in px, solange die Karte groß genug ist. */
+const AUSSCHNITT_RAND = 120;
+
+/**
+ * Rand für `fitBounds`, höchstens ein Viertel der kürzeren Kartenseite. Mit festen 120 px passt
+ * eine flache Karte (unter 240 px, etwa mit Livebild-Zeile und der Zeile „Karte ohne …“ darunter)
+ * keinen Ausschnitt ein: MapLibre lässt die Karte dann auf der Startansicht stehen, und Zonen und
+ * Flächen fehlen im Bild (alpha rot 12.12.2026).
+ */
+export function ausschnittRand(breite: number, hoehe: number): number {
+  return Math.max(0, Math.min(AUSSCHNITT_RAND, Math.floor(Math.min(breite, hoehe) / 4)));
+}
+
 /**
  * Ein Punkt, den die Karte zeigen muss: der Einsatzort, jede verortete UHS und jeder Stützpunkt
  * einer Gefahrenzone oder Abschnittsfläche.
@@ -268,7 +281,11 @@ export default function LagemonitorKarte({
           [ausschnitt.west, ausschnitt.sued],
           [ausschnitt.ost, ausschnitt.nord],
         ],
-        { padding: 120, maxZoom: PUNKT_ZOOM, animate: false },
+        {
+          padding: ausschnittRand(map.getContainer().clientWidth, map.getContainer().clientHeight),
+          maxZoom: PUNKT_ZOOM,
+          animate: false,
+        },
       );
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- Schlüssel statt Objektidentität

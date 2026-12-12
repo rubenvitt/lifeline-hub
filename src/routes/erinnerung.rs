@@ -270,7 +270,7 @@ async fn abschliessen(
     let einsatz_id = ctx.einsatz.id;
     let org_id = ctx.einsatz.org_id;
     let von_id = ctx.benutzer.id;
-    support::fordere_offline_queue_benutzer(headers, von_id)?;
+    support::fordere_offline_queue_benutzer(headers, &ctx.benutzer)?;
     fordere_bearbeitbar(&state, einsatz_id, erinnerung_id).await?;
     let now = jetzt();
     let erfasst_at = match body.and_then(|JsonBody(b)| b.zeitpunkt_at) {

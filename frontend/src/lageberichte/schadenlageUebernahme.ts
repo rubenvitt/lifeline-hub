@@ -68,7 +68,11 @@ function aufzaehlung(namen: string[]): string {
     : `${namen.slice(0, -1).join(', ')} und ${namen[namen.length - 1]}`;
 }
 
-/** „- Titel: Wert (Notiz)“ — dieselben Werte wie die Zeilen der Vorbereitung. */
+/**
+ * „- Titel: Wert (Notiz)“ — dieselben Werte wie die Zeilen der Vorbereitung. Jede Notiz hier ist
+ * aus Zählungen erzeugt (`baueLagebild`, `warnstufeAngabe`), nie Freitext; das Faktenblatt geht so
+ * auch ans Sprachmodell (LLH-2581, ADR-0178). Eine neue Zeile mit Freitext-Notiz bricht das.
+ */
 function zeile(titel: string, a: { wert: string; notiz: string | null }): string {
   return `- ${titel}: ${md(a.wert)}${a.notiz ? ` (${md(a.notiz)})` : ''}`;
 }

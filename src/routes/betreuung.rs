@@ -523,7 +523,7 @@ pub async fn belegung_melden(
 ) -> Result<(StatusCode, Json<StelleMeldungAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
     stelle::fordere_stelle(ctx.geraet.as_ref(), Bindungsart::Betreuungsstelle, sid)?;
-    support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let client_id = support::parse_client_id(req.client_id.as_deref())?;
     if let Some(cid) = client_id.as_deref() {
         if let Some(replay) = repo::belegung_nach_client_id(&state.pool, einsatz_id, cid).await? {

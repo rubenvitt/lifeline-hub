@@ -724,6 +724,15 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
               <CommandPaletteTrigger />
             </div>
           )}
+          {/* Helfer-Alarm (LLH-2567) ab `lg` in der dritten Spalte des Rasters, rechts der Suche, nicht
+              in der rechten Gruppe: deren Breite setzt die Umbruchkante, und der Knopf kommt erst mit
+              dem Einsatz. Dort brach er den Kopf bei 1024 und 1280 px in zwei Zeilen und sprang an der
+              Kante beim Laden (alpha rot 12.12.2026). Hier nimmt er zuerst der Suche Platz, dem Namen
+              erst, wenn sie auf der Lupe steht; die Basis des Rasters hängt nicht an ihm. Darunter steht „Helfer alarmieren …“ im
+              Bereich Helfer. */}
+          {breit && !ohneRahmen && einsatz && (
+            <HelferAlarmKopfKnopf einsatz={einsatz} zelle={kopfZelleStil(zellToken, 'anfang')} />
+          )}
         </NameUndSuche>
         {/* RECHTE GRUPPE: Zellen mit Haarlinien. Die Alarmzentrale steht in EIGENER Zelle — sie ZEIGT
            einen Zustand — auf JEDER Breite und nennt ihn im Text: „blockiert" oder „stumm" darf im
@@ -743,9 +752,8 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
               />
             </EinsatzAnzeigeProvider>
           </div>
-          {/* Helfer-Alarm (LLH-2567): nur das Symbol und erst ab `lg`, damit der Kopf eine Zeile bleibt;
-              darunter steht „Helfer alarmieren …“ im Bereich Helfer. */}
-          {breit && einsatz && (
+          {/* Im Arbeitsmodus gibt es kein Raster mit Suche; dort steht der Helfer-Alarm hier. */}
+          {breit && ohneRahmen && einsatz && (
             <HelferAlarmKopfKnopf einsatz={einsatz} zelle={kopfZelleStil(zellToken)} />
           )}
           <SyncAnzeige liveErwartet kompakt={!mittel} />
