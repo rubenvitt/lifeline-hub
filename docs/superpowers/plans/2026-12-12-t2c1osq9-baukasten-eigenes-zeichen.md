@@ -1,0 +1,29 @@
+# Plan: Baukasten „Eigenes Zeichen“ (LLH-2578)
+
+Entwurf: `docs/superpowers/specs/2026-12-12-t2c1osq9-baukasten-eigenes-zeichen-design.md`
+(freigegeben 12.12.2026). Ausführung: `executing-plans` im Main-Loop (eine Oberfläche, Aufgaben
+bauen aufeinander auf). Jede Aufgabe per TDD.
+
+- [ ] **1 Abbildung** `pages/lagekarte/baukasten.ts` + `baukasten.test.ts`: Arten (Schritt 1,
+  Fahrzeugreihe, Rücklesen), Aufgabe (häufige, Suche, randbündig vor Box, Logistik als Fußband),
+  Funktion bei Führung, Organisation, Stärke, Mehr (Zustand, Farbe, freies Symbol, Grundform),
+  Symbol bei „nur Symbol“. Wächter: jede Art × jeder angebotene Wert zeichnet; jede
+  Katalogvorlage × jeder angebotene Wert zeichnet; Wasserrettungstrupp; RTW zurückgelesen.
+- [ ] **2 Kachel-Bausteine** `zeichenKachel.tsx` (`ZeichenAufPlatte`, `kachelStil`,
+  `kachelFarben`, `KACHEL_BILD`) aus `FreiesZeichenPicker.tsx` herauslösen; Schnellwahl und
+  Inspector importieren von dort.
+- [ ] **3 Dialog** `EigenesZeichenDialog.tsx` + Test: Vorschau, Schritte als `Segmentleiste`
+  (zweiter Tipp hebt auf), Suche der Aufgabe, „Mehr“, Fuß mit „anheften“, Hauptknopf je Zweck,
+  Enter, gesperrt ohne Zeichen. Akzeptanztest Wasserrettungstrupp.
+- [ ] **4 Anbindung Tür A**: Schnellwahl reicht den hervorgehobenen Treffer als Vorlage durch;
+  `LagekartePage` öffnet den Dialog mit `zweck: 'setzen'`, „Stempeln“ startet den Stempel,
+  Anheften über `angeheftet.ts` (LLH-2577; liegt es noch nicht auf alpha, entfällt das Häkchen bis
+  dahin).
+- [ ] **5 Inspector**: Picker raus, Bezeichnung als Feld, „Zeichen tauschen …“ öffnet den Dialog
+  mit `zweck: 'tauschen'`.
+- [ ] **6 Entfernen**: `FreiesZeichenPicker`, `ZeichenWahlDialog` samt Tests; e2e und Bildlauf
+  nachziehen; Verweise greppen.
+- [ ] **7 Regeln und Doku**: `pages/lagekarte/AGENTS.md` (Schnellwahl-Regel), Kapitel
+  `lagekarte` (Abschnitt eigenes Zeichen), Bild.
+- [ ] **8 Prüfen**: `./scripts/check-all.sh --geaendert --ohne-e2e`, betroffene e2e einzeln,
+  Bilder per Wegwerf-Spec.
