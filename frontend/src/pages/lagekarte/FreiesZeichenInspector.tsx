@@ -31,6 +31,7 @@ import {
 import { zeichenTeile, detailOptionen, leseEntwurf, mitDetail, detailVon } from './zeichenWahl';
 import { stempelName } from './stempelName';
 import Schnellwahl from './Schnellwahl';
+import { ZeilenFehler } from '../../components/SpeicherHinweis';
 import ZeichenWahlDialog from './ZeichenWahlDialog';
 import {
   heftAn,
@@ -219,6 +220,7 @@ export default function FreiesZeichenInspector({
     });
   };
 
+  const [anheftFehler, setAnheftFehler] = useState(false);
   const umschaltenAnheften = () => {
     const { kuerzel } = benennung;
     if (angeheftet) {
@@ -228,11 +230,11 @@ export default function FreiesZeichenInspector({
     }
     const vorher = loadAngeheftet();
     const raus = heftAn(entwurf.zeichen_spec);
-    if (!isAngeheftet(entwurf.zeichen_spec)) {
-      // Browserspeicher gesperrt oder voll: nichts gespeichert, also auch nichts quittieren.
-      message.error({ key: ANHEFTEN_QUITTUNG, content: `${kuerzel} nicht angeheftet` });
-      return;
-    }
+    // Browserspeicher gesperrt oder voll: nichts gespeichert, also keine Quittung; der Grund steht
+    // am Knopf (kein Fehler-Toast, `frontend/AGENTS.md`, „Rückwege und Fehler“).
+    const gespeichert = isAngeheftet(entwurf.zeichen_spec);
+    setAnheftFehler(!gespeichert);
+    if (!gespeichert) return;
     if (raus) {
       zeigeRueckgaengig(
         message,
@@ -339,6 +341,10 @@ export default function FreiesZeichenInspector({
               {/* Ohne `aria-pressed`: der Name wechselt mit dem Zustand („Lösen“ hieße gedrückt). */}
               <Button onClick={umschaltenAnheften}>{angeheftet ? 'Lösen' : 'Anheften'}</Button>
             </div>
+            <ZeilenFehler
+              fehler={anheftFehler && !angeheftet ? true : null}
+              fallback="Nicht angeheftet · Gerätespeicher nicht beschreibbar"
+            />
             {tauschen && (
               <Schnellwahl
                 id={`zeichen-${zeichen.id}-tauschen`}

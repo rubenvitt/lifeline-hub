@@ -347,14 +347,15 @@ describe('FreiesZeichenInspector — Anheften', () => {
     expect(screen.getByRole('button', { name: 'Anheften' })).toBeInTheDocument();
   });
 
-  it('quittiert nichts als angeheftet, wenn der Browserspeicher nicht schreibt', async () => {
+  it('nennt am Knopf, wenn der Browserspeicher nicht schreibt, statt zu quittieren', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('voll', 'QuotaExceededError');
     });
     try {
       renderInspector({ zeichen: specZeile(katalog('rtw')) });
       fireEvent.click(screen.getByRole('button', { name: 'Anheften' }));
-      expect(await screen.findByText(/RTW.* nicht angeheftet/)).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('Nicht angeheftet');
+      expect(document.querySelector('.ant-message-notice')).toBeNull();
       expect(screen.getByRole('button', { name: 'Anheften' })).toBeInTheDocument();
     } finally {
       setItem.mockRestore();
