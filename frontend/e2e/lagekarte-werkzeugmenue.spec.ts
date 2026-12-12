@@ -74,6 +74,15 @@ for (const viewport of [
       test.setTimeout(180_000);
       const fehler: Error[] = [];
       page.on('pageerror', (f) => fehler.push(f));
+      // Mit dem Knopf „Zeichen“ reicht der Knopfblock in „handschuh“ bis unten rechts, wo nur im
+      // DEV-Build der Knopf der TanStack-Devtools liegt (wie `fokus-verdeckung.spec.ts`).
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          const stil = document.createElement('style');
+          stil.textContent = '[class*="tsqd-open-btn"] { display: none !important; }';
+          document.head.append(stil);
+        });
+      });
       await anmelden(page);
       const einsatzId = await einsatzAnlegen(page, `E2E Werkzeugmenü ${Date.now()}`);
       // Ein gesicherter Stand: ohne ihn steht statt der Zeitachse nur ein Knopf (LLH-1936).
