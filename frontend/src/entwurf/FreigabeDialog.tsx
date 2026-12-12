@@ -21,6 +21,8 @@ interface Props {
   titel: string;
   /** Was die Freigabe endgültig macht — ein ganzer Satz. */
   warnung: string;
+  /** Wohin der Text außerdem geht, ein ganzer Satz (Lagebericht: Lagebild-Links, LLH-2334). */
+  hinweis?: string;
   /** Grund eines gescheiterten Speicher-Vorlaufs — `schutz.speicherFehler`. */
   speicherFehler: unknown;
   /** Grund eines gescheiterten `POST …/freigeben` — `freigebenMutation.error`. */
@@ -30,6 +32,9 @@ interface Props {
    * Escape sind gesperrt (LLH-1885, `frontend/AGENTS.md`, LFH-1077).
    */
   laeuft: boolean;
+  /** Eine Prüfung vor der Freigabe läuft noch (Namen in der Zusammenfassung, LLH-2334): bis sie da
+   * ist, ist nur „Freigeben“ gesperrt, Abbrechen geht. */
+  prueftNoch?: boolean;
   /**
    * Ungewöhnlich, aber erlaubt (LLH-2468, `components/ungewoehnlich.tsx`): der Grund mit dem Wert,
    * etwa „Zeitstand liegt 25 min in der Zukunft“. Er steht in Achtung unter der Warnung, und der
@@ -64,9 +69,11 @@ export default function FreigabeDialog({
   offen,
   titel,
   warnung,
+  hinweis,
   speicherFehler,
   freigabeFehler,
   laeuft,
+  prueftNoch,
   ungewoehnlich,
   onAbbrechen,
   onFreigeben,
@@ -89,7 +96,7 @@ export default function FreigabeDialog({
           <Button disabled={laeuft} onClick={onAbbrechen}>
             Abbrechen
           </Button>
-          <Button type="primary" loading={laeuft} onClick={onFreigeben}>
+          <Button type="primary" loading={laeuft} disabled={prueftNoch} onClick={onFreigeben}>
             {ungewoehnlich ? 'Trotzdem freigeben' : 'Freigeben'}
           </Button>
         </Flex>
@@ -97,6 +104,7 @@ export default function FreigabeDialog({
     >
       <Stapel abstand="sm">
         <span>{warnung}</span>
+        {hinweis && <span>{hinweis}</span>}
         <UngewoehnlichHinweis>{ungewoehnlich}</UngewoehnlichHinweis>
         {grund !== null && <SpeicherFehler fehler={grund.fehler} titel={grund.titel} />}
       </Stapel>
