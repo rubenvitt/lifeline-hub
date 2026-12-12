@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { offeneRueckfrage } from '../../test/rueckfrage';
 import { renderMitProviders } from '../../test/utils';
@@ -233,12 +233,16 @@ describe('FreiesZeichenInspector — Bezeichnung', () => {
     expect(onAendern).toHaveBeenCalledWith({ label: 'RTW 83-1' });
   });
 
-  it('Enter übernimmt den Wortlaut', () => {
+  it('Enter übernimmt den Wortlaut; das Verlassen danach schreibt nicht noch einmal', async () => {
     const { onAendern } = renderInspector();
     const feld = screen.getByLabelText('Bezeichnung');
-    fireEvent.change(feld, { target: { value: 'Zug 3' } });
-    fireEvent.keyDown(feld, { key: 'Enter' });
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'Zug 3');
+    await userEvent.keyboard('{Enter}');
+    expect(onAendern).toHaveBeenCalledTimes(1);
     expect(onAendern).toHaveBeenCalledWith(expect.objectContaining({ label: 'Zug 3' }));
+    fireEvent.blur(feld);
+    expect(onAendern).toHaveBeenCalledTimes(1);
     expect(feld).toHaveValue('Zug 3');
   });
 
@@ -337,14 +341,24 @@ describe('FreiesZeichenInspector — Anheften', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Anheften' }));
     expect(isAngeheftet(katalogSpec('rtw'))).toBe(true);
     const loesen = screen.getByRole('button', { name: 'Lösen' });
-    expect(loesen).toHaveAttribute('aria-pressed', 'true');
     expect(await screen.findByText(/RTW.* angeheftet/)).toBeInTheDocument();
     fireEvent.click(loesen);
     expect(isAngeheftet(katalogSpec('rtw'))).toBe(false);
-    expect(screen.getByRole('button', { name: 'Anheften' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    expect(screen.getByRole('button', { name: 'Anheften' })).toBeInTheDocument();
+  });
+
+  it('quittiert nichts als angeheftet, wenn der Browserspeicher nicht schreibt', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('voll', 'QuotaExceededError');
+    });
+    try {
+      renderInspector({ zeichen: specZeile(katalog('rtw')) });
+      fireEvent.click(screen.getByRole('button', { name: 'Anheften' }));
+      expect(await screen.findByText(/RTW.* nicht angeheftet/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Anheften' })).toBeInTheDocument();
+    } finally {
+      setItem.mockRestore();
+    }
   });
 
   it('bei voller Reihe fällt das älteste heraus; „Rückgängig“ stellt sie wieder her', async () => {
@@ -414,8 +428,6 @@ describe('FreiesZeichenInspector — Symbolkachel (LFH-797)', () => {
 });
 
 describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
-  afterEach(() => vi.useRealTimers());
-
   it('speichert ein Altzeichen beim Ändern als Zeichenbeschreibung', () => {
     const { onAendern } = renderInspector();
     fireEvent.click(screen.getByRole('radio', { name: 'THW' }));
@@ -429,18 +441,15 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
   // Review LFH-836: Eine Umbenennung ist keine Änderung am Zeichen. Schickte sie die wirksame
   // Spec mit, verlöre eine Altzeile ihre Alt-Kennung und Alt-Farbe (design.md D6).
   it('eine reine Umbenennung eines Altzeichens sendet nur die Bezeichnung', () => {
-    vi.useFakeTimers();
     const { onAendern } = renderInspector();
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: 'Zug 2' } });
     fireEvent.blur(feld);
-    act(() => vi.advanceTimersByTime(700));
     expect(onAendern).toHaveBeenCalledTimes(1);
     expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 2' });
   });
 
   it('eine Umbenennung lässt auch eine unlesbare Spec aus einer neueren Bibliothek stehen', () => {
-    vi.useFakeTimers();
     const zeichen: FreiesZeichen = {
       ...basis,
       ...OHNE_ALTFELDER,
@@ -450,7 +459,6 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: 'Neu' } });
     fireEvent.blur(feld);
-    act(() => vi.advanceTimersByTime(700));
     expect(onAendern).toHaveBeenCalledWith({ label: 'Neu' });
   });
 
@@ -512,7 +520,6 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
   });
 
   it('eine Umbenennung lässt die Hülle einer Altzeile stehen', () => {
-    vi.useFakeTimers();
     const zeichen: FreiesZeichen = {
       ...basis,
       ...OHNE_ALTFELDER,
@@ -522,7 +529,6 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: 'Neu' } });
     fireEvent.blur(feld);
-    act(() => vi.advanceTimersByTime(700));
     expect(onAendern).toHaveBeenCalledWith({ label: 'Neu' });
   });
 

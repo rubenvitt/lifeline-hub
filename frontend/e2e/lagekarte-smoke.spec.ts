@@ -949,10 +949,7 @@ test('Lagekarte: gesetztes Zeichen in der Auswahl beschreiben und anheften', asy
   await expect(auswahl.getByRole('heading', { name: 'NEF 1' })).toBeVisible();
 
   await auswahl.getByRole('button', { name: 'Anheften' }).click();
-  await expect(auswahl.getByRole('button', { name: 'Lösen' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(auswahl.getByRole('button', { name: 'Lösen' })).toBeVisible();
 
   await page.reload();
   await expect(canvas).toHaveCount(1);

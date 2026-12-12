@@ -98,10 +98,21 @@ export function restoreAngeheftet(liste: readonly string[]): void {
  */
 const hoerer = new Set<() => void>();
 
+/** Ein anderes Fenster desselben Geräts hat angeheftet oder gelöst. */
+function ausAnderemFenster(e: StorageEvent): void {
+  if (e.key === SPEICHER_SCHLUESSEL || e.key === null) benachrichtige();
+}
+
 export function subscribeAngeheftet(fn: () => void): () => void {
+  if (hoerer.size === 0 && typeof window !== 'undefined') {
+    window.addEventListener('storage', ausAnderemFenster);
+  }
   hoerer.add(fn);
   return () => {
     hoerer.delete(fn);
+    if (hoerer.size === 0 && typeof window !== 'undefined') {
+      window.removeEventListener('storage', ausAnderemFenster);
+    }
   };
 }
 

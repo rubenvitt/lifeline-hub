@@ -82,8 +82,21 @@ describe('angeheftet — Speicher', () => {
 
   it('vergleicht kanonisch', () => {
     heftAn(PERSON);
-    expect(isAngeheftet(` ${PERSON}`.trim())).toBe(true);
+    // Dieselbe Beschreibung, anders geschrieben (Einrückung): gilt als dasselbe Zeichen.
+    const andersGeschrieben = JSON.stringify(JSON.parse(PERSON), null, 2);
+    expect(andersGeschrieben).not.toBe(PERSON);
+    expect(isAngeheftet(andersGeschrieben)).toBe(true);
     expect(isAngeheftet('kein zeichen')).toBe(false);
+  });
+
+  it('benachrichtigt Abonnenten, wenn ein anderes Fenster ändert', () => {
+    const fn = vi.fn();
+    const ab = subscribeAngeheftet(fn);
+    window.dispatchEvent(new StorageEvent('storage', { key: SCHLUESSEL }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'etwas-anderes' }));
+    ab();
+    window.dispatchEvent(new StorageEvent('storage', { key: SCHLUESSEL }));
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 
   it('benachrichtigt Abonnenten bei jeder Änderung', () => {

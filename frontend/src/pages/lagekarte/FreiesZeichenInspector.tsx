@@ -182,7 +182,8 @@ export default function FreiesZeichenInspector({
   // ohne Blur. Der Ref trägt die Absicht in den Abbau-Effekt; „Löschen“ leert ihn.
   const nachholen = useRef<(() => void) | null>(null);
   useEffect(() => {
-    nachholen.current = getippt ? uebernimmBezeichnung : null;
+    // Ohne Schreibrecht (inzwischen entzogen) nichts nachholen: der Server lehnte ab.
+    nachholen.current = getippt && darfSchreiben ? uebernimmBezeichnung : null;
   });
   useEffect(() => () => nachholen.current?.(), []);
 
@@ -227,6 +228,11 @@ export default function FreiesZeichenInspector({
     }
     const vorher = loadAngeheftet();
     const raus = heftAn(entwurf.zeichen_spec);
+    if (!isAngeheftet(entwurf.zeichen_spec)) {
+      // Browserspeicher gesperrt oder voll: nichts gespeichert, also auch nichts quittieren.
+      message.error({ key: ANHEFTEN_QUITTUNG, content: `${kuerzel} nicht angeheftet` });
+      return;
+    }
     if (raus) {
       zeigeRueckgaengig(
         message,
@@ -318,6 +324,7 @@ export default function FreiesZeichenInspector({
               <Button
                 ref={tauschKnopf}
                 aria-expanded={tauschen != null}
+                aria-controls={tauschen ? `zeichen-${zeichen.id}-tauschen` : undefined}
                 onPointerDown={(e) => {
                   tauschQuelle.current = e.pointerType === 'mouse' ? 'maus' : 'touch';
                 }}
@@ -329,9 +336,8 @@ export default function FreiesZeichenInspector({
               >
                 Zeichen tauschen …
               </Button>
-              <Button aria-pressed={angeheftet} onClick={umschaltenAnheften}>
-                {angeheftet ? 'Lösen' : 'Anheften'}
-              </Button>
+              {/* Ohne `aria-pressed`: der Name wechselt mit dem Zustand („Lösen“ hieße gedrückt). */}
+              <Button onClick={umschaltenAnheften}>{angeheftet ? 'Lösen' : 'Anheften'}</Button>
             </div>
             {tauschen && (
               <Schnellwahl
