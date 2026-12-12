@@ -299,3 +299,31 @@ describe('Gerätekonten an die Instanz gebunden (LLH-2205)', () => {
     expect(await schreibaktionenLaden(8, 7, EIGEN)).toHaveLength(1);
   });
 });
+
+describe('Gerätekonten mit Speicherkennung je Konto (LLH-2378)', () => {
+  const K_ALT = 'b'.repeat(32);
+  const K_NEU = 'c'.repeat(32);
+  const INSTANZ = 'instanzweit-eigen';
+  const ANDERE = 'instanzweit-fremd';
+
+  it('ein neues Gerätekonto derselben Instanz übernimmt Vorgemerktes trotz anderer Kennung', async () => {
+    await confirmGeraetKonto(ALT, geraet(), K_ALT, INSTANZ);
+    await schreibaktionEinreihen(ALT, 7, sichtung('sk2'), K_ALT);
+
+    await confirmGeraetKonto(NEU, geraet({ kopplung_id: 4 }), K_NEU, INSTANZ);
+
+    const offen = await schreibaktionenLaden(NEU, 7, K_NEU);
+    expect(offen.map((z) => z.aktion)).toEqual([sichtung('sk2')]);
+    expect(await schreibaktionenLaden(ALT, 7, K_ALT)).toEqual([]);
+  });
+
+  it('ein Gerätekonto einer anderen Instanz gibt nichts ab', async () => {
+    await confirmGeraetKonto(ALT, geraet(), K_ALT, ANDERE);
+    await schreibaktionEinreihen(ALT, 7, sichtung('fremd'), K_ALT);
+
+    await confirmGeraetKonto(NEU, geraet({ kopplung_id: 4 }), K_NEU, INSTANZ);
+
+    expect(await schreibaktionenLaden(NEU, 7, K_NEU)).toEqual([]);
+    expect(await schreibaktionenLaden(ALT, 7, K_ALT)).toHaveLength(1);
+  });
+});
