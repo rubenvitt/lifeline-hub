@@ -92,11 +92,16 @@ const vorbelegung = (s: PersonalStatus): FormWerte => ({
 });
 
 /**
- * Schnellerfassung: Pflicht ist allein das Label. `kategorie: 'gebunden'`, `farbe: null`
- * und `sortier: 0` sind byte-genau die Vorbelegung des früheren Anlege-Dialogs.
+ * Schnellerfassung: Pflicht ist allein das Label, Kategorie „gebunden“, Farbe leer. Die
+ * Sortierung liegt 10 hinter dem Bestand: der erste „gebunden“ nach Sortierung ist der
+ * Anfangsstatus neuer Dispositionen, ein neuer Status darf ihn nicht unbemerkt ablösen
+ * (LLH-2370). Der Bestand kommt frisch vom Server, nicht aus dem Zwischenspeicher.
  */
-const legeAn = (label: string) =>
-  legeStatusAn({ label, kategorie: 'gebunden', farbe: null, sortier: 0 });
+const legeAn = async (label: string) => {
+  const bestand = await listePersonalStatus();
+  const sortier = Math.max(0, ...bestand.map((s) => s.sortier)) + 10;
+  return legeStatusAn({ label, kategorie: 'gebunden', farbe: null, sortier });
+};
 
 const aktualisiere = (id: number, werte: FormWerte) =>
   aktualisiereStatus(id, {

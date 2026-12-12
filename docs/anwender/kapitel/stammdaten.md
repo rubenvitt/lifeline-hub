@@ -401,7 +401,9 @@ Verwaltung nicht.
 - **Farbe:** nur ein Punkt neben dem Status, nie die Fläche.
 - **Sortierung:** die Reihenfolge in jeder Statusauswahl. Der erste Status der Kategorie
   „gebunden“ nach Sortierung ist der Anfangsstatus einer neuen Disposition. Ein Status aus
-  „Anlegen“ bekommt „gebunden“ und Sortierung 0, steht also vorn.
+  „Anlegen“ bekommt „gebunden“ und eine Sortierung hinter allen bestehenden Status (die
+  höchste plus 10), steht also hinten und ändert den Anfangsstatus nicht. Wer ihm von Hand
+  eine kleinere Sortierung gibt als dem bisherigen Anfangsstatus, macht ihn zum neuen.
 
 ### Außer Dienst und deaktiviert
 

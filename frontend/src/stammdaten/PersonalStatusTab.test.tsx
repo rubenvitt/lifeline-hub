@@ -147,10 +147,13 @@ describe('PersonalStatusTab', () => {
    * Geprüft wird der RUMPF, nicht bloß, dass gesendet wurde: eine falsche `kategorie` färbte
    * jede Kräfteübersicht falsch ein, und ein Test, der nur zählt, bliebe grün.
    *
+   * `sortier: 30` (höchste Sortierung 20 + 10): der neue Status steht hinten und wird nicht
+   * Anfangsstatus neuer Dispositionen, das ist der erste „gebunden“ nach Sortierung (LLH-2370).
+   *
    * Der Knopf trägt den Namen des früheren Dialog-Knopfes, deshalb gelten die Rechte-Prüfungen
    * oben unverändert.
    */
-  it('die Schnellerfassung legt mit Label und den Vorgaben des alten Dialogs an', async () => {
+  it('die Schnellerfassung legt mit Label hinter dem Bestand an (LLH-2370)', async () => {
     const ruempfe: unknown[] = [];
     server.use(
       http.post('/api/personnel-statuses', async ({ request }) => {
@@ -171,7 +174,7 @@ describe('PersonalStatusTab', () => {
 
     await waitFor(() =>
       expect(ruempfe).toEqual([
-        { label: 'im Anmarsch', kategorie: 'gebunden', farbe: null, sortier: 0 },
+        { label: 'im Anmarsch', kategorie: 'gebunden', farbe: null, sortier: 30 },
       ]),
     );
   });
