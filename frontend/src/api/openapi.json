@@ -8941,6 +8941,10 @@
               "null"
             ]
           },
+          "status_pause": {
+            "type": "boolean",
+            "description": "Trägt der Status das Kennzeichen „Pause im Schichtplan“ (`personal_status.pause`,\nLLH-1555)? Eine Kraft in Pause ist nicht verfügbar, aber kein Ausfall (LLH-2372). Fehlt,\nwenn nicht."
+          },
           "traegerorganisation": {
             "type": [
               "string",

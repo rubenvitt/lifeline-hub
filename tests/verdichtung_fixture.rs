@@ -338,6 +338,8 @@ fn ausfall_fall(a: &Value) {
             .map(|p| MittelMerkmale {
                 einheit_id: id(p, "einheit_id"),
                 status_kategorie: kategorie(p),
+                // Optional: nur die Fälle zur Pause (LLH-2372) nennen es.
+                pause: p["status_pause"].as_bool().unwrap_or(false),
                 beendet: flag(p, "beendet"),
             })
             .collect(),
@@ -348,6 +350,7 @@ fn ausfall_fall(a: &Value) {
                 mittel: MittelMerkmale {
                     einheit_id: id(f, "einheit_id"),
                     status_kategorie: kategorie(f),
+                    pause: false,
                     beendet: flag(f, "beendet"),
                 },
             })

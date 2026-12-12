@@ -28,6 +28,7 @@ export function testZeile(
     isNichtUebernommen: false,
     kategorie: null,
     ausfall: false,
+    pause: false,
     ...teil,
   };
 }

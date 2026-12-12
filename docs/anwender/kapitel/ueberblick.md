@@ -45,8 +45,8 @@ sind; erfasst wird in den Modulen selbst.
    Lagezustand, gezählt wie im Druck der Seite „Kräfte“: „Rückmeldung überfällig seit 47 min“
    (bei mehreren Einheiten „3 Einheiten Rückmeldung überfällig, längste seit 47 min“), „keine
    Rückmeldung“, „1 Ausfall“ (Personen und Fahrzeuge in einem Status der Kategorie „nicht verfügbar“, etwa
-   „Pause“ oder „6 – Nicht einsatzbereit“) und „1 Ausfall Material“ (defekte, verbrauchte,
-   aufgebrauchte oder zu desinfizierende Posten). Die Regel steht im Kapitel
+   „abgemeldet“ oder „6 – Nicht einsatzbereit“; eine Pause zählt nicht) und „1 Ausfall Material“
+   (defekte, verbrauchte, aufgebrauchte oder zu desinfizierende Posten). Die Regel steht im Kapitel
    [Kräfte und Kräfte-Zeitachse](meldebild.md), „Ausfall“. Der Lagezustand bleibt dabei,
    wie die Führung ihn beurteilt hat; ein „planmäßig“ mit rotem Etikett daneben heißt: die Beurteilung ist zu prüfen.
    Die roten Etiketten einer Zeile wählen: Die Tafel der Seite „Kräfte“ öffnet sich mit den Fragen
