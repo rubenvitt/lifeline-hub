@@ -111,6 +111,11 @@ test.describe('Handy', () => {
  * Prüfliste 13 (WCAG 2.4.11): der Spaltenkopf klebt im eigenen Bildlauf der Tafel. Rückwärts
  * getabbt rollt die Tafel jede Karte unter den Kopf (`scroll-padding`), keine verschwindet
  * dahinter. Eine Spalte mit zwölf Einheiten macht die Tafel senkrecht rollbar.
+ *
+ * Ob der Lauf am Kopf war, zeigt die Tafel selbst: die letzte Karte rollt sie ans Ende, rückwärts
+ * muss sie wieder ganz oben stehen. Das Berühren des Kopfes taugt dafür nicht: `scroll-padding`
+ * lässt mit Absicht `2 × paddingXS` Luft unter dem Spaltenkopf, berührt wird dann nur der
+ * Seitenkopf, wenn das Fenster mitrollt, und das hing an der Startlage (alpha rot 12.12.2026).
  */
 test('Tafel: kein Fokusziel verschwindet beim Tabben hinter dem klebenden Spaltenkopf', async ({
   page,
@@ -140,6 +145,20 @@ test('Tafel: kein Fokusziel verschwindet beim Tabben hinter dem klebenden Spalte
     await page.setViewportSize(flaeche);
     for (const dichte of ['kompakt', 'handschuh']) {
       const lauf = `${flaeche.width}×${flaeche.height}/${dichte}`;
+      // Dieselbe Adresse neu geladen stellt die Rollposition des vorigen Durchgangs wieder her
+      // (`RollWiederherstellung`, LLH-1826), unter Last erst nach dem Fokus. Jeder Durchgang
+      // beginnt deshalb oben: das Fenster vor dem Verlassen nach oben, gemerkt wird dann 0.
+      await page.evaluate(
+        () =>
+          new Promise<void>((fertig) => {
+            if (window.scrollY === 0) {
+              fertig();
+              return;
+            }
+            window.addEventListener('scroll', () => fertig(), { once: true });
+            window.scrollTo(0, 0);
+          }),
+      );
       await ladeInDichte(page, `/einsaetze/${einsatz}/kraefteuebersicht`, dichte);
       const tafel = page.getByRole('region', { name: 'Tafel nach Abschnitten' });
       await expect(tafel.getByText(`Trupp ${ANZAHL}`, { exact: true })).toBeVisible();
@@ -149,7 +168,12 @@ test('Tafel: kein Fokusziel verschwindet beim Tabben hinter dem klebenden Spalte
       await expect(kopf).toHaveCSS('position', 'sticky');
 
       const karten = tafel.locator('[data-lfh="tafel-karte"]');
+      const tafelRolle = () => tafel.evaluate((el) => el.scrollTop);
       await karten.last().getByRole('button').last().focus();
+      expect(
+        await tafelRolle(),
+        `${lauf}: Vorbedingung — die letzte Karte rollt die Tafel ans Ende`,
+      ).toBeGreaterThan(0);
       const rueck = await pruefeFokusVerdeckung(page, ANZAHL * 4, 'Shift+Tab', {
         region: '[data-lfh="kraefte-tafel"]',
         beschnitt: true,
@@ -158,9 +182,9 @@ test('Tafel: kein Fokusziel verschwindet beim Tabben hinter dem klebenden Spalte
         ANZAHL,
       );
       expect(
-        rueck.stoppsBeruehrt,
-        `${lauf}: Vorbedingung — rückwärts muss der Lauf den Spaltenkopf erreichen`,
-      ).toBeGreaterThan(0);
+        await tafelRolle(),
+        `${lauf}: Vorbedingung — rückwärts rollt der Lauf jede Karte unter den Spaltenkopf, bis die Tafel oben steht`,
+      ).toBe(0);
       expect(rueck.verdeckt, `${lauf} rückwärts:\n${rueck.verdeckt.join('\n')}`).toEqual([]);
 
       await karten.first().getByRole('button').first().focus();
@@ -170,7 +194,7 @@ test('Tafel: kein Fokusziel verschwindet beim Tabben hinter dem klebenden Spalte
       });
       expect(vor.verdeckt, `${lauf} vorwärts:\n${vor.verdeckt.join('\n')}`).toEqual([]);
       gemessen.push(
-        `${lauf}: ${rueck.stoppsInRegion} Stopps rückwärts, ${rueck.stoppsBeruehrt} am Kopf`,
+        `${lauf}: ${rueck.stoppsInRegion} Stopps rückwärts, ${rueck.stoppsBeruehrt} an Klebendem`,
       );
     }
   }
