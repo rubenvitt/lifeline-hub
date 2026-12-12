@@ -8104,6 +8104,28 @@ export interface components {
             /** @description Name des Fern-Zugangs für das ETB. */
             zugang_name?: string | null;
         };
+        /** @description Empfänger der Zusammenfassung und Namen aus dem Einsatz im Text. Wire englisch. */
+        OutboundCheck: {
+            /**
+             * Format: int64
+             * @description Gültige Links des Lagebilds für Externe der Stufe „Lagebild“.
+             */
+            links: number;
+            /**
+             * Format: int64
+             * @description Aktive Anbindungen mit „Lage lesen“, für die der Einsatz freigegeben ist.
+             */
+            monitors: number;
+            /**
+             * @description Wörter des Texts, die ein Name einer Person oder des Personals im Einsatz sind, in der
+             *     Schreibweise des Texts. Nur was schon im Text steht: kein Zugriff aufs Personenregister.
+             */
+            names: string[];
+        };
+        /** @description Der Text der Zusammenfassung, wie er im Formular steht. Wire englisch. */
+        OutboundCheckRequest: {
+            text?: string;
+        };
         /**
          * @description Art eines Postens im Paket. `fahrzeug` sucht wie `einheit` eine Einheit, auch über ihren
          *     Funkrufnamen. Wire == `as_str()`.

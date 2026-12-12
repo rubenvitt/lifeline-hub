@@ -19836,6 +19836,44 @@
           }
         }
       },
+      "OutboundCheck": {
+        "type": "object",
+        "description": "Empfänger der Zusammenfassung und Namen aus dem Einsatz im Text. Wire englisch.",
+        "required": [
+          "links",
+          "monitors",
+          "names"
+        ],
+        "properties": {
+          "links": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Gültige Links des Lagebilds für Externe der Stufe „Lagebild“."
+          },
+          "monitors": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Aktive Anbindungen mit „Lage lesen“, für die der Einsatz freigegeben ist."
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Wörter des Texts, die ein Name einer Person oder des Personals im Einsatz sind, in der\nSchreibweise des Texts. Nur was schon im Text steht: kein Zugriff aufs Personenregister."
+          }
+        }
+      },
+      "OutboundCheckRequest": {
+        "type": "object",
+        "description": "Der Text der Zusammenfassung, wie er im Formular steht. Wire englisch.",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PaketPostenArt": {
         "type": "string",
         "description": "Art eines Postens im Paket. `fahrzeug` sucht wie `einheit` eine Einheit, auch über ihren\nFunkrufnamen. Wire == `as_str()`.",
