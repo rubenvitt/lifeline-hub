@@ -29,9 +29,13 @@ hat eigene Regeln in `ios/Helfer/AGENTS.md`.
   in der Helfer-App). Das Verzeichnis `Lifeline/` in Application Support (Serverliste,
   `push.json`, `Oberflaechen/`) nimmt `Datenverzeichnis.prepare` bei jedem Start aus der
   Gerätesicherung (`isExcludedFromBackup` am Verzeichnis, nicht je Datei: die Ablagen schreiben
-  atomar). Neue Ablagen der App kommen in dieses Verzeichnis. Offen: ob die
-  `WKWebsiteDataStore` je Server in einer Sicherung liegen (ihr Ort ist nicht öffentlich; Prüfung
-  auf einem Gerät).
+  atomar). Neue Ablagen der App kommen in dieses Verzeichnis. Die `WKWebsiteDataStore` je Server
+  liegen unter `Library/WebKit/WebsiteDataStore/<UUID>/` (LLH-2382, laut WebKit-Quelltext; Cookie-
+  Datei `Cookies/Cookies.binarycookies`, Origin-Daten unter `Storage/`, die WebKit nach 24 h selbst
+  wieder in die Sicherung nimmt). `Webdatenverzeichnis.prepare` nimmt die Wurzel und jeden Speicher
+  darin bei jedem Start und jeder Rückkehr in den Vordergrund aus der Sicherung; die
+  Unterverzeichnisse fasst die App nicht an. Den Ort prüft `WebdatenverzeichnisTests` gegen echtes
+  WebKit: wird der Test rot, ist der Ort gewandert.
 - **Standort** (LLH-2071, ADR-0093): `huelle.js` ersetzt `navigator.geolocation` durch die
   Brücke (`location_current`, `location_watch`, `location_clear`, Rückkanal
   `__LIFELINE_LOCATION__`). Ob gefragt wird und was geht, entscheidet `Brueckenausfuehrung`, an wen

@@ -297,9 +297,14 @@ die Rückfragen je Server kommen wieder, und Push wird je Server unter „Benach
 eingeschaltet; die App legt dann neue Kennung und neuen Schlüssel an. Mit der Sicherung kommen
 nur die Einstellungen der App (etwa „Haptik“) und die der App Group; deren Zahl der Server und
 Namen schreibt der erste Start neu. Sicherungen aus Versionen davor enthalten Verzeichnis und Schlüssel
-noch. Offen: ob die Datenspeicher der Webviews je Server (`WKWebsiteDataStore`: Cookies,
-IndexedDB, Cache) in einer Sicherung liegen; ihr Ort ist nicht öffentlich, geprüft wird auf einem
-Gerät.
+noch. Ebenso aus der Sicherung genommen sind die Datenspeicher der Webviews je Server
+(`Library/WebKit/WebsiteDataStore/`, `ios/App/Webdatenverzeichnis.swift`, LLH-2382) mit dem
+Sitzungs-Cookie und den Offline-Daten; die App markiert sie bei jedem Start und bei jeder Rückkehr
+in den Vordergrund. Ohne diese Markierung landete das Cookie sofort und die Offline-Daten nach
+24 h in jeder Sicherung: die App nutzte sie nach dem Einspielen zwar nicht (neue Einträge bekommen
+neue Speicher), wer die Sicherung hat, könnte das Cookie aber auslesen, solange die Sitzung lebt.
+Sicherungen aus Versionen davor können beides noch enthalten. Apple beschreibt die
+Markierung als Hinweis an das System, nicht als Garantie.
 
 ## Grenzen (offen)
 
