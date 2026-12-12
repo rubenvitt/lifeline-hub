@@ -705,7 +705,10 @@ async fn aussen_pruefung_zaehlt_empfaenger_und_findet_namen() {
     // Ohne Empfänger und ohne Text: nur Nullen.
     let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(r#"{}"#)).await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    assert_eq!(v, serde_json::json!({"links": 0, "monitors": 0, "names": []}));
+    assert_eq!(
+        v,
+        serde_json::json!({"links": 0, "monitors": 0, "names": []})
+    );
 
     // Links: einer zählt; „öffentlich“, widerrufen und abgelaufen nicht.
     for (hash, stufe, widerrufen, bis) in [
@@ -776,7 +779,8 @@ async fn aussen_pruefung_zaehlt_empfaenger_und_findet_namen() {
     }
     common::stammpersonal_disponieren(&app, &admin, einsatz, "Max Beispiel").await;
 
-    let text = r#"{"text":"Frau MUSTERMANN versorgt, Storno und Beispiel vor Ort, Mustermannweg frei."}"#;
+    let text =
+        r#"{"text":"Frau MUSTERMANN versorgt, Storno und Beispiel vor Ort, Mustermannweg frei."}"#;
     let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(text)).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(
@@ -806,7 +810,10 @@ async fn aussen_pruefung_nur_dieser_einsatz_und_nur_mit_schreibrecht() {
     let uri = format!("/api/incidents/{einsatz}/situation-reports/outbound-check");
     let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(r#"{"text":"Beispiel"}"#)).await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    assert_eq!(v, serde_json::json!({"links": 0, "monitors": 0, "names": []}));
+    assert_eq!(
+        v,
+        serde_json::json!({"links": 0, "monitors": 0, "names": []})
+    );
 
     let beo = benutzer_anlegen(&app, &admin, "erika", "keine").await;
     rolle_setzen(&app, &admin, einsatz, beo, "beobachter").await;
