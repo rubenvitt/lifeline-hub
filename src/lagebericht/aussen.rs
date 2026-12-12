@@ -60,11 +60,11 @@ pub async fn pruefe(
     einsatz_id: i64,
     text: &str,
 ) -> Result<OutboundCheck, AppError> {
-    let links: i64 = sqlx::query_scalar(&format!(
+    let links: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM lagebild_freigabe f JOIN einsatz e ON e.id = f.einsatz_id \
          WHERE f.einsatz_id = ? AND f.stufe = 'lagebild' AND {}",
         crate::lagebild_extern::GUELTIG
-    ))
+    )))
     .bind(einsatz_id)
     .fetch_one(pool)
     .await?;
