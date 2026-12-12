@@ -371,7 +371,7 @@ mit „geführt von …“ und dem Namen des ELW. „Ich bin dabei“ meldet am 
 Anmeldung im Abgleich an das ELW weiter. Dort erscheint der Helfer unter „Wartende Helfer“ mit
 „über … (Hub)“, und die Einsatzverwaltung am ELW bestätigt, nimmt auf, ändert und entfernt wie bei
 jedem Helfer. Am Hub steht bei einem Wartenden „wartet am ELW“, im Kopf des Bereichs
-„entscheidet …“. Bestätigung, Aufträge und Position gehen denselben Weg; eine Quittung aus der App
+„entscheidet …“; das Band unter der Kopfleiste erscheint dort nicht. Bestätigung, Aufträge und Position gehen denselben Weg; eine Quittung aus der App
 erreicht das ELW mit dem nächsten Abgleich.
 
 - Hat sich das ELW länger als 3 Minuten nicht gemeldet, steht in der Liste „ELW gerade nicht
