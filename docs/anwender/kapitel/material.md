@@ -242,10 +242,12 @@ Ad-hoc-Posten bekommt die Art aus dem Dialog und wechselt sie über das Zeilenme
 - **Gerät:** steht je Stück im Einsatz, mit Menge 1 und einem der fünf Status. Wer zwei Tragen
   braucht, disponiert sie zweimal. Ein Gerät mit Bestandsnummer ist ein bestimmtes Stück und
   steht höchstens einmal im Einsatz; erst wenn es aus dem Einsatz genommen ist, lässt es sich
-  wieder disponieren. Steht ein solches Stück doch zweimal im Einsatz oder als Verbrauchsgut
-  mit Menge über 1, etwa weil es im Materialstamm erst nach dem Disponieren zum Gerät wurde oder
-  seine Bestandsnummer bekam, tragen seine Zeilen die Marke „doppelt“. Sie verschwindet, sobald
-  eine der Zeilen aus dem Einsatz genommen ist oder der Posten als Gerät geführt wird.
+  wieder disponieren. Der Materialstamm macht ein Material, das in einem laufenden Einsatz
+  zweimal oder mit Menge über 1 steht, nicht nachträglich zum Gerät mit Bestandsnummer (Kapitel
+  [Stammdaten](stammdaten.md)). Steht ein solches Stück aus älterem Bestand doch zweimal im
+  Einsatz oder als Verbrauchsgut mit Menge über 1, tragen seine Zeilen die Marke „doppelt“. Sie
+  verschwindet, sobald eine der Zeilen aus dem Einsatz genommen ist oder der Posten als Gerät
+  geführt wird.
 - **Verbrauchsgut:** steht mit seiner Menge im Einsatz und kennt nur einsatzbereit, im Einsatz und
   defekt. Was davon ausgegeben ist, zeigt die Mengenzelle als Rest, etwa „30 von 50 übrig“;
   ohne Ausgabe steht nur die Menge. Ist

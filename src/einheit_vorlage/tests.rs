@@ -978,6 +978,79 @@ async fn geraet_mit_bestandsnummer_einmal_im_baum() {
     assert!(is_422(&fehler), "{fehler:?}");
 }
 
+/// LLH-2371: der Materialstamm macht kein Material zum Gerät mit Bestandsnummer, das in einem
+/// Baum aktiver Vorlagen zweimal oder mit Menge über 1 steht (409). In getrennten Bäumen und mit
+/// deaktivierter Vorlage bleibt es erlaubt.
+#[tokio::test]
+async fn stamm_macht_kein_doppeltes_stueck_im_baum() {
+    use crate::material::repo::{patche, MaterialPatch};
+    let pool = crate::db::test_pool().await;
+    let o = org(&pool, "A").await;
+    let t = typ(&pool, o, "Zug", None).await;
+    let zug = vorlage(&pool, o, "Zug", t, None).await;
+    let staffel = vorlage(&pool, o, "Staffel", t, Some(zug)).await;
+    let anderer = vorlage(&pool, o, "Anderer", t, None).await;
+    let trage = material(&pool, o, "Trage", MaterialArt::Geraet, None).await;
+    let decke = material(&pool, o, "Decke", MaterialArt::Verbrauchsgut, Some("D-1")).await;
+    let rucksack = material(&pool, o, "Rucksack", MaterialArt::Geraet, None).await;
+    repo::replace_material(
+        &pool,
+        o,
+        zug,
+        &[posten(trage, 1, None), posten(rucksack, 1, None)],
+    )
+    .await
+    .unwrap();
+    repo::replace_material(
+        &pool,
+        o,
+        staffel,
+        &[posten(trage, 1, None), posten(decke, 5, None)],
+    )
+    .await
+    .unwrap();
+    repo::replace_material(&pool, o, anderer, &[posten(rucksack, 1, None)])
+        .await
+        .unwrap();
+
+    let nummer = MaterialPatch {
+        bestandsnummer: Some(Some("T-1")),
+        ..Default::default()
+    };
+    match patche(&pool, o, trage, nummer).await.unwrap_err() {
+        AppError::Conflict(grund) => assert!(grund.contains("«Zug» zweimal"), "{grund}"),
+        anders => panic!("409 erwartet, war {anders:?}"),
+    }
+    let geraet = MaterialPatch {
+        art: Some(MaterialArt::Geraet),
+        ..Default::default()
+    };
+    match patche(&pool, o, decke, geraet).await.unwrap_err() {
+        AppError::Conflict(grund) => assert!(grund.contains("mit Menge 5"), "{grund}"),
+        anders => panic!("409 erwartet, war {anders:?}"),
+    }
+    // Eine deaktivierte Vorlage zählt nicht mit.
+    sqlx::query("UPDATE einheit_vorlage SET aktiv = 0 WHERE id = ?")
+        .bind(staffel)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let nummer = MaterialPatch {
+        bestandsnummer: Some(Some("T-1")),
+        ..Default::default()
+    };
+    patche(&pool, o, trage, nummer)
+        .await
+        .expect("die deaktivierte Staffel zählt nicht");
+    let nummer = MaterialPatch {
+        bestandsnummer: Some(Some("R-1")),
+        ..Default::default()
+    };
+    patche(&pool, o, rucksack, nummer)
+        .await
+        .expect("je Baum einmal ist erlaubt");
+}
+
 #[tokio::test]
 async fn fahrzeug_aus_der_vorlage_legt_sein_material_an_die_einheit() {
     let pool = crate::db::test_pool().await;
