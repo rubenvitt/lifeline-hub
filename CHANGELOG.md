@@ -1,3 +1,58 @@
+## [1.0.0-alpha.231](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.230...v1.0.0-alpha.231) (2026-12-12)
+
+### Wichtige Änderungen
+
+- **Neue Speicherkennung je Konto:** Jedes Konto trägt jetzt eine eigene feste Kennung, die in die Speicherkennung der Offline-Ablage eingeht. Der Hintergrund: Benutzer-IDs können wiedervergeben werden, etwa nach dem Löschen eines Archivkontos oder dem Zurückspielen einer älteren Sicherung. Die Offline-Warteschlange prüft die Kennung des Kontos gegen die der Instanz. Die instanzweite Kennung von vor dem Update gilt im Übergang wie keine Kennung. Das Update bringt zwei Datenbankmigrationen mit.
+- **Neues Betriebskommando für geklonte Instanzen:** Mit `instanz-identitaet-erneuern --server-gestoppt` erhält eine Kopie der Datenbank eine eigene Identität. Dabei entstehen eine neue Kennung und ein neues Schlüsselpaar, alle Sitzungen werden beendet und der Vorgang wird im Zugangsprotokoll vermerkt. Die Betriebsdokumentation zu Sicherung und Wiederherstellung wurde ergänzt.
+- **Threema-Bestätigungen brauchen eine Callback-URL:** Empfangs- und Lesebestätigungen kommen nur an, wenn der Betreiber im Threema-Gateway die Callback-URL des Hubs einträgt. Ohne Eintrag bleibt der Versandstatus wie bisher bei „übergeben“. Dafür gibt es eine weitere Datenbankmigration.
+- **Neue Benachrichtigungsart „Gefahr verschärft“:** Sie bringt eine weitere Datenbankmigration mit.
+- **Sprachmodell-Anbindung (optional):** Für das Vorformulieren von Lageberichten gibt es eine neue Anbindungsart für OpenAI-kompatible Dienste. Die Funktion lässt sich abschalten.
+- **Helfer-App Android:** Die App benötigt zusätzlich die Berechtigung, nach einem Neustart zu starten.
+
+### Lageberichte und Führung
+
+- **Abschnitte vorformulieren:** Im Lagevortrag zur Information lassen sich Abschnitte eines Lageberichts mit einem Sprachmodell vorformulieren. Das Ergebnis wird erst durch ausdrückliche Übernahme gespeichert. Vorformulierte Texte sind markiert und im Tagebuch-Stand des Lageberichts vermerkt. Solange das Modell rechnet, ist die Übernahme gesperrt. Die Funktion ist abschaltbar.
+- **Bilanz im Lagebild und im Einsatzbericht:** Ein neues Paneel „Bilanz“ zeigt als Wasserfall, wie sich der Bestand der Betroffenen und der Kräfte vom Start bis zum aktuellen Stand verändert hat. Berücksichtigt sind Abgänge wie Entlassungen oder Verbleib, dazu gibt es eine Zeitachse. Jede Säule trägt Zahl und Wort, die Säulen sind schmal gehalten. Auch im Einsatzbericht gibt es einen Baustein „Bilanz“. Die Farbmarken erscheinen auch im Druck. Fällt eine der beiden Hälften aus oder ist gesperrt, nennt das Paneel für jede den Grund und bietet „Erneut laden“ an.
+- **Einsatzkopf:** „Helfer alarmieren“ steht ab großer Bildschirmbreite in einer eigenen Spalte neben der Suche. Der Kopf bricht bei 1024 und 1280 px nicht mehr zweizeilig um und springt beim Laden nicht mehr.
+- **Mobile Ansicht:** Der Einsatzbericht läuft am Handy nicht mehr über, weil die Bilanz dort jetzt in einer Spalte steht.
+
+### Lagekarte und Gefahrengebiete
+
+- **„Gefahr verschärft“:** Steigt die Warnstufe eines Gefahrengebiets auf „akut“, erhalten die Leser der Lagekarte einen abschaltbaren Hinweis mit Sprung zum Gebiet. Wer bewertet, erhält ihn nicht. Der Hinweis kommt nur beim Übergang von unten. Weitere akute Zellen melden nichts, erst ein erneuter Anstieg nach einem Absinken löst ihn wieder aus.
+- **Exporte nennen, was fehlt:** KMZ-, GeoJSON- und GPX-Dateien tragen jetzt einen festen Hinweis, was sie nicht enthalten. Die Meldung nach dem Export nennt es ebenfalls. Im Lagemonitor und im externen Lagebild steht unter der Karte eine Zeile „Karte ohne …“.
+- **Lagemonitor:** Der Kartenausschnitt wird jetzt auch in flachen Karten eingepasst. Zuvor blieb die Karte auf der Startansicht, und Zonen und Flächen fehlten.
+
+### Kräfte und Mittel
+
+- **Dienstzeit je Kraft:** In der Ablösung zeigt das Paneel „Dienstzeit“ unter „Laufend“ für jede Einheit oder Person im Dienst einen Balken. Der Höchstdienst ist gestrichelt markiert. Rechts stehen Dauer und Einstufung. Ein Umschalter wechselt zwischen Einheiten und Personen, und die zehn am längsten Eingesetzten stehen oben. Die Wahl steht in der Adresse und lässt sich so weitergeben.
+- **Pause ist kein Ausfall:** Eine Person mit dem Kennzeichen „Pause im Schichtplan“ gilt als nicht verfügbar, wird aber nicht mehr als Ausfall gezählt. Das gilt für Lagemonitor, Meldebild, Verteilung, Überblick und Alarmzeile. Die Tafel zeigt die Person gedämpft mit „Pause“. Maßgeblich ist das Kennzeichen, nicht die Bezeichnung des Status.
+- **Schnellerfassung von Status:** Ein unter Fahrzeug- oder Personal-Status neu angelegter Status steht jetzt hinten in der Reihenfolge. Zuvor übernahm er unbemerkt die Rolle des Anfangsstatus jeder neuen Disposition.
+
+### Kommunikation
+
+- **Threema:** Der Hub nimmt Bestätigungen des Threema-Gateways an. Der Versandstatus wechselt auf „zugestellt“, bei Lesebestätigung steht „zugestellt · gelesen HH:MM“. Die Callback-URL wird im Paneel angezeigt. „Erneut senden“ setzt beide Zeiten zurück.
+
+### Helfer-Alarm
+
+- **Hub:** Helfergeräte lassen sich in Gruppen ordnen. Gruppen können angelegt, umbenannt und gelöscht werden. Beim Freischalten fragt der Hub gleich nach den Gruppen. Im Einsatz gibt es das Paneel „Helfer-Alarm“ und den Dialog „Helfer alarmieren“. Er zeigt je Gruppe „n von m erreichbar“, warnt bei null erreichbaren Geräten und erlaubt einen optionalen Text. Pro Alarm sind die Rückmeldungen zu sehen, nämlich „kommt“ (mit Ankunft), „kommt nicht“, „ohne Antwort“ und „nicht erreichbar“. Ein Widerspruch bei laufender Kopplung wird angezeigt. Alarme lassen sich beenden. Die Übersicht aktualisiert sich live bei jeder Änderung.
+- **Helfer-Apps (iOS und Android):**
+  - Auf dem eigenen, freigeschalteten Gerät lässt sich „Alarmierung empfangen“ einschalten. Die Karte „Alarmierung“ gibt Hinweise und löst einen Probealarm aus. Ein Band „Offener Alarm“ zeigt offene Alarme.
+  - Die Alarmseite erscheint über allen anderen Fenstern und Dialogen. Sie zeigt Stichwort, Ort, Text und Zeit. Geantwortet wird mit „Komme“, „Komme in …“ (5, 10, 15 oder 30 min) oder „Komme nicht“.
+  - Nach der Antwort meldet sich die App am Einsatz an, ohne Ziel. Die Ortung wird nur genutzt, wenn das Recht schon erteilt ist. Verbietet die Organisation die Ortung, folgt ein zweiter Versuch ohne. Bei vorübergehenden Fehlern gibt es „Erneut anmelden“.
+  - Alarme kommen auch bei geschlossener App an, als Mitteilung mit Zustellmeldung, bei iOS mit Critical Alerts. Auf Android gibt es einen eigenen Alarmkanal mit Dauerton, Vollbild und „Alarm“ auf dem Sperrbildschirm. Der Empfang startet nach Neustart und Update wieder. Offene, unbeantwortete Alarme klingeln danach bewusst erneut.
+  - Bei einem Wechsel der Heimat oder auf ein geteiltes Gerät sowie bei Entzug der Freischaltung wird die Alarmierung abgemeldet oder ausgeschaltet. Offene Alarme werden dann vergessen.
+
+### Betrieb und Installation
+
+- **Neukopplung derselben UHS:** Beim Koppeln eines Geräts derselben UHS werden vorgemerkte Einträge wieder übernommen. Der Fehler trat auf, seit jedes Gerätekonto eine eigene Speicherkennung trägt.
+- **Altbestand wird nicht übernommen:** Ein neues Konto mit wiedervergebener ID übernimmt keine Vormerkungen und Entwürfe aus der Zeit vor seiner Anlage mehr.
+- **iOS-App:** Die Webview-Datenspeicher je Server (u. a. Sitzungs-Cookie, Offline-Daten) werden aus iCloud- und Computer-Sicherungen ausgenommen. Das gilt bei jedem Start und bei jeder Rückkehr in den Vordergrund, auch im Simulator.
+
+### Dokumentation
+
+- Das Inhaltsverzeichnis der Doku-Kapitel zeigt „&“ wieder korrekt und nicht als „&amp;“.
+- Kapitel zu Gefahren, Lagekarte, Lagebild, Ablösung, Stammdaten und Kartenausgaben wurden an die Neuerungen angepasst.
+
 ## [1.0.0-alpha.230](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.229...v1.0.0-alpha.230) (2026-12-10)
 
 ### Wichtige Änderungen
