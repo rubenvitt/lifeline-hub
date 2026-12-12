@@ -739,6 +739,8 @@ use utoipa::OpenApi;
         crate::planung::PlanungUebernahme,
         crate::planung::PlanungUebernahmeVorschau,
         crate::planung::PlanungUebernahmeErgebnis,
+        crate::planung::karte::PlanZone,
+        crate::planung::karte::PlanSymbol,
         crate::schichtmodell::EinsatzSchichtmodell,
         crate::schichtmodell::Schichtmodell,
         crate::schichtmodell::SchichtmodellTyp,

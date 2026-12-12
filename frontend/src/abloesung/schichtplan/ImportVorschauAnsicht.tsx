@@ -61,6 +61,10 @@ export function zaehlungMarken(z: SchichtplanImportZaehlung): string[] {
     marken.push(
       `${mehrzahl(z.programmpunkte_vorhanden, 'Programmpunkt', 'Programmpunkte')} vorhanden`,
     );
+  // Nur aus der Vorplanung (LLH-2582): Zeichnungen der Karte der Planung.
+  if (z.zonen_neu > 0) marken.push(`${mehrzahl(z.zonen_neu, 'Zone', 'Zonen')} neu`);
+  if (z.zeichen_neu > 0)
+    marken.push(`${mehrzahl(z.zeichen_neu, 'freies Zeichen', 'freie Zeichen')} neu`);
   return marken;
 }
 

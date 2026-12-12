@@ -929,6 +929,13 @@ pub(crate) fn publish_uebernahme(
     for id in &geschrieben.uhs_ids {
         super::einsatz_uhs::sse_uhs(state, einsatz_id, *id);
     }
+    // Zeichnungen der Vorplanung (LLH-2582) auf der Lagekarte.
+    for id in &geschrieben.zone_ids {
+        super::lage_zone::sse_zone(state, einsatz_id, *id);
+    }
+    for id in &geschrieben.zeichen_ids {
+        super::freies_zeichen::sse_zeichen(state, einsatz_id, *id);
+    }
     super::abloesung::sse(state, einsatz_id);
     // Programmpunkte der Vorplanung (LLH-1583): Einsatzdaten, Überblick und Lagemonitor laden
     // über das Ereignis `einsatz` nach, wie nach jedem Schreibweg der Programmpunkte.

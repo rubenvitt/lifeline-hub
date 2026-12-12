@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { patcheEinsatz, type KopfdatenPatch } from '../../api/einsaetze';
 import { aktualisiereUhs } from '../../api/einsatzUhs';
@@ -12,13 +12,7 @@ import { aktualisiereBr } from '../../api/einsatzBereitstellungsraum';
 import { aktualisiereTier } from '../../api/einsatzTier';
 import { aendereBezirk } from '../../api/evakuierung';
 import { zeichneAbschnitt, type FlaechePatch } from '../../api/einsatzabschnitte';
-import { legeZoneAn, aktualisiereZone, loescheZone, type ZonePatch } from '../../api/lagezonen';
-import {
-  legeFreiesZeichenAn,
-  aktualisiereFreiesZeichen,
-  loescheFreiesZeichen,
-  verschiebeFreiesZeichen,
-} from '../../api/freieZeichen';
+import type { ZonePatch } from '../../api/lagezonen';
 import { einsatzKeys } from '../../api/queryKeys';
 import type {
   BetreuungsstellePatch,
@@ -67,6 +61,7 @@ import { merkeZuletztVerwendet } from './zuletztVerwendet';
 import { stempelName, stempelQuittung, type StempelBenennung } from './stempelName';
 import type { BeginneKartenHandlung } from './useKartenFehler';
 import type { PlatzierenZielTyp } from '../../routing/deeplinks';
+import { einsatzAblage, type ZeichnungsAblage } from './zeichnungsAblage';
 
 /** Zwei Tipps auf dieselbe Stelle binnen dieser Zeit sind ein Doppelklick, kein zweites Zeichen. */
 const DOPPELTIPP_MS = 500;
@@ -326,7 +321,16 @@ function modusReducer(state: KartenModus, a: ModusAktion): KartenModus {
 }
 
 interface KartenInteraktionArgs {
-  einsatzId: number;
+  /**
+   * Der Einsatz der Lagekarte. Ohne ihn (Karte der Planung, LLH-2582) gibt es nur Zeichnen, Messen
+   * und Auswahl: Verorten, Abschnittsflächen und Bilder brauchen einen Einsatz und tun dann nichts.
+   */
+  einsatzId?: number;
+  /**
+   * Wohin gezeichnet wird; ohne Angabe die Lagekarte des Einsatzes (`einsatzAblage`). Ohne Einsatz
+   * Pflicht (Karte der Planung: `planungAblage`).
+   */
+  ablage?: ZeichnungsAblage;
   darfSchreiben: boolean;
   /**
    * Alle anwählbaren Marker: `alleVerortet` plus, bei gezeichneter Ebene, die Betroffenen, die
@@ -365,7 +369,8 @@ interface KartenInteraktionArgs {
  * Zonen-CRUD-Mutationen.
  */
 export function useKartenInteraktion({
-  einsatzId,
+  einsatzId: einsatzIdVorgabe,
+  ablage: ablageVorgabe,
   darfSchreiben,
   waehlbarRef,
   aktiveAnsichtId,
@@ -378,6 +383,18 @@ export function useKartenInteraktion({
   const qc = useQueryClient();
   const konflikt = useFeldKonflikt();
   const { konventionen } = useAnzeigeKonventionen();
+  // Ohne Einsatz (Karte der Planung, LLH-2582) bleiben die Einsatzwege zu: Verorten,
+  // Abschnittsfläche, Bild und Symbol beginnen nicht, also geht die Ersatzkennung 0 nie hinaus
+  // (`pages/lagekarte/AGENTS.md`, „Karte ohne Einsatz“).
+  const mitEinsatz = einsatzIdVorgabe != null;
+  const einsatzId = einsatzIdVorgabe ?? 0;
+  // Stabil je Einsatz: laufende Handlungen erkennen „ihre“ Ablage an der Identität.
+  const ablageWahl = useMemo(
+    () => ablageVorgabe ?? (mitEinsatz ? einsatzAblage(qc, einsatzId) : null),
+    [ablageVorgabe, mitEinsatz, einsatzId, qc],
+  );
+  if (!ablageWahl) throw new Error('useKartenInteraktion braucht einen Einsatz oder eine Ablage');
+  const ablage: ZeichnungsAblage = ablageWahl;
 
   /** Stand des Ziels im Cache, falls es ein Lageweg mit Feld-CAS ist (LLH-1945). */
   const standImCache = useCallback(
@@ -709,15 +726,16 @@ export function useKartenInteraktion({
   }, [darfSchreiben, modus.art]);
 
   /** „Rückgängig“ der Stempel-Quittung: löscht genau das gesetzte Zeichen. */
-  function undoZeichen(imEinsatz: number, id: number) {
+  function undoZeichen(ablageDesAnlegens: ZeichnungsAblage, id: number) {
     const melde = beginneHandlung(
       'zeichen-rueckgaengig',
       'Zeichen nicht entfernt',
       'Rückgängig fehlgeschlagen',
     );
-    loescheFreiesZeichen(imEinsatz, id)
+    ablageDesAnlegens
+      .zeichenLoeschen(id)
       .then(() => {
-        qc.invalidateQueries({ queryKey: einsatzKeys.freieZeichen(imEinsatz) });
+        void ablageDesAnlegens.zeichenFrisch();
         if (modusRef.current.art === 'zeichen') setZeichenSerieAnzahl((n) => Math.max(0, n - 1));
       })
       .catch(melde);
@@ -727,27 +745,27 @@ export function useKartenInteraktion({
   const legeZeichenMutation = useMutation({
     mutationFn: async (p: { lat: number; lon: number }) => {
       if (!zeichenPlatzieren) return null;
-      // Einsatz reist mit: „Rückgängig“ löscht im Einsatz des Anlegens, auch nach einem Wechsel.
-      const imEinsatz = einsatzId;
-      const angelegt = await legeFreiesZeichenAn(imEinsatz, {
+      // Die Ablage reist mit: „Rückgängig“ löscht im Einsatz des Anlegens, auch nach einem Wechsel.
+      const imAblage = ablage;
+      const angelegt = await imAblage.zeichenAnlegen({
         lat: p.lat,
         lon: p.lon,
         ...zeichenPlatzieren,
         ansicht_id: aktiveAnsichtId ?? null,
       });
-      return { gesendet: zeichenPlatzieren, benennung: zeichenBenennung, angelegt, imEinsatz };
+      return { gesendet: zeichenPlatzieren, benennung: zeichenBenennung, angelegt, imAblage };
     },
     onSuccess: (ergebnis) => {
       if (!ergebnis) return;
-      const { gesendet, benennung, angelegt, imEinsatz } = ergebnis;
+      const { gesendet, benennung, angelegt, imAblage } = ergebnis;
       const text = stempelQuittung(benennung ?? stempelName(gesendet.zeichen_spec));
-      if (rueckgaengig) rueckgaengig(text, () => undoZeichen(imEinsatz, angelegt.id));
+      if (rueckgaengig) rueckgaengig(text, () => undoZeichen(imAblage, angelegt.id));
       else erfolg(text);
       // „Zuletzt verwendet" erst nach dem gespeicherten Zeichen, nicht beim Wählen im Picker, sonst
       // stünden Zwischenstände in der Leiste. Gemerkt wird, was gesendet wurde: wer vor der Antwort
       // „Fertig" drückt, hat den Modus schon geleert.
       merkeZuletztVerwendet(gesendet);
-      qc.invalidateQueries({ queryKey: einsatzKeys.freieZeichen(imEinsatz) });
+      void imAblage.zeichenFrisch();
       // Stempel: der Modus überlebt den POST; beendet wird er über „Fertig“ oder Esc.
       setZeichenSerieAnzahl((n) => n + 1);
     },
@@ -763,13 +781,13 @@ export function useKartenInteraktion({
   // Mutation folgen dem jüngsten Render, ein Wechsel vor der Antwort verschöbe sonst beide.
   const zeichenAnPunktMutation = useMutation({
     mutationFn: async (p: {
-      einsatzId: number;
+      ablage: ZeichnungsAblage;
       ansichtId: number | null;
       spec: FreiesZeichenUpdate;
       lat: number;
       lon: number;
     }) => {
-      await legeFreiesZeichenAn(p.einsatzId, {
+      await p.ablage.zeichenAnlegen({
         lat: p.lat,
         lon: p.lon,
         ...p.spec,
@@ -780,13 +798,14 @@ export function useKartenInteraktion({
     onSuccess: (gesendet, p) => {
       erfolg('Taktisches Zeichen angelegt');
       merkeZuletztVerwendet(gesendet);
-      qc.invalidateQueries({ queryKey: einsatzKeys.freieZeichen(p.einsatzId) });
+      void p.ablage.zeichenFrisch();
     },
     onSettled: () => {
       zeichenAnPunktLaeuftRef.current = false;
     },
   });
-  const zeichenAnPunktDiesesEinsatzes = zeichenAnPunktMutation.variables?.einsatzId === einsatzId;
+  const zeichenAnPunktDiesesEinsatzes =
+    zeichenAnPunktMutation.variables?.ablage.schluessel === ablage.schluessel;
   function legeZeichenAnPunkt(
     spec: FreiesZeichenUpdate,
     punkt: { lng: number; lat: number },
@@ -795,13 +814,13 @@ export function useKartenInteraktion({
     if (!darfSchreiben || zeichenAnPunktLaeuftRef.current) return;
     zeichenAnPunktLaeuftRef.current = true;
     zeichenAnPunktMutation.mutate(
-      { einsatzId, ansichtId: aktiveAnsichtId ?? null, spec, lat: punkt.lat, lon: punkt.lng },
+      { ablage, ansichtId: aktiveAnsichtId ?? null, spec, lat: punkt.lat, lon: punkt.lng },
       nachErfolg ? { onSuccess: () => nachErfolg() } : undefined,
     );
   }
 
   function verorten(lat: number, lon: number) {
-    if (!platzierungZiel || verortenLaeuft.current) return;
+    if (!mitEinsatz || !platzierungZiel || verortenLaeuft.current) return;
     verortenLaeuft.current = true;
     verortenMutation.mutate({ lat, lon });
   }
@@ -863,6 +882,7 @@ export function useKartenInteraktion({
    * (Abschnittsfläche) stellt der Inspector.
    */
   function loescheVerortung(marker: KarteMarker) {
+    if (!mitEinsatz) return;
     const vorgang = verortungLoeschenVorgang(marker);
     if (vorgang) {
       const melde = beginneHandlung(
@@ -973,6 +993,7 @@ export function useKartenInteraktion({
     marker: KarteMarker,
     patch: { tz_fachaufgabe?: string | null; tz_organisation?: string | null },
   ) {
+    if (!mitEinsatz) return;
     const typ = marker.typ;
     if (typ !== 'einheit' && typ !== 'fahrzeug' && typ !== 'fuehrung' && typ !== 'abschnitt') {
       return;
@@ -1039,19 +1060,19 @@ export function useKartenInteraktion({
     const bezug = zu.bezirk
       ? { label: zu.bezirk.bezeichnung, evakuierungsbezirk_id: zu.bezirk.id }
       : {};
-    legeZoneAn(
-      einsatzId,
-      kreis
-        ? { typ: zu.typ, kreis, farbe, ansicht_id: aktiveAnsichtId ?? null, ...bezug }
-        : {
-            typ: zu.typ,
-            geometrie_typ: zu.geometrie.type,
-            geometrie: JSON.stringify(zu.geometrie),
-            farbe,
-            ansicht_id: aktiveAnsichtId ?? null,
-            ...bezug,
-          },
-    )
+    ablage
+      .zoneAnlegen(
+        kreis
+          ? { typ: zu.typ, kreis, farbe, ansicht_id: aktiveAnsichtId ?? null, ...bezug }
+          : {
+              typ: zu.typ,
+              geometrie_typ: zu.geometrie.type,
+              geometrie: JSON.stringify(zu.geometrie),
+              farbe,
+              ansicht_id: aktiveAnsichtId ?? null,
+              ...bezug,
+            },
+      )
       .then(() => {
         erfolg('Zone angelegt');
         // Beide Fächer: das Anlegen einer `gefahrengebiet`-Zone legt serverseitig eine neue Gruppe
@@ -1059,13 +1080,7 @@ export function useKartenInteraktion({
         // `gefahrengebiet_id` der frischen Zone nicht, und die Karte beschriftet „Stufe unbekannt",
         // bis ein fremder Refetch kommt (sichtbar nur bei hängendem Live-Strom). Mit Bezirk dazu
         // die Evakuierung: der Bezirk trägt danach eine Fläche mehr.
-        return Promise.all([
-          qc.invalidateQueries({ queryKey: einsatzKeys.zonen(einsatzId) }),
-          qc.invalidateQueries({ queryKey: einsatzKeys.gefahrengebiete(einsatzId) }),
-          ...(zu.bezirk
-            ? [qc.invalidateQueries({ queryKey: einsatzKeys.evakuierung(einsatzId) })]
-            : []),
-        ]).then(() => true);
+        return ablage.zonenFrisch(zu.bezirk != null).then(() => true);
       })
       .catch((e) => {
         melde(e);
@@ -1170,13 +1185,11 @@ export function useKartenInteraktion({
     arten: KartenModus['art'][],
   ) => {
     const melde = beginneHandlung(`zone:${zoneId}`, 'Zone nicht gespeichert');
-    aktualisiereZone(einsatzId, zoneId, patch)
+    ablage
+      .zoneAendern(zoneId, patch)
       .then(() => {
         erfolg('Zone gespeichert');
-        return Promise.all([
-          qc.invalidateQueries({ queryKey: einsatzKeys.zonen(einsatzId) }),
-          qc.invalidateQueries({ queryKey: einsatzKeys.gefahrengebiete(einsatzId) }),
-        ]).then(() => true);
+        return ablage.zonenFrisch().then(() => true);
       })
       .catch((e) => {
         melde(e);
@@ -1225,10 +1238,11 @@ export function useKartenInteraktion({
    */
   const onPlatzierenStart = useCallback(
     (z: { typ: PlatzierenPunktTyp; id: number }) => {
+      if (!mitEinsatz) return;
       dispatch({ t: 'platzieren', ziel: z, beginn: standImCache(z.typ, z.id) });
       setAuswahl(null);
     },
-    [setAuswahl, standImCache],
+    [mitEinsatz, setAuswahl, standImCache],
   );
   /**
    * Verortungsauftrag von außen (`?platzieren=…[&zurueck=1]`, LLH-1125): wie `onPlatzierenStart`,
@@ -1236,6 +1250,7 @@ export function useKartenInteraktion({
    */
   const onVerortungsauftragStart = useCallback(
     (auftrag: { typ: PlatzierenZielTyp; id: number; zurueck: boolean }) => {
+      if (!mitEinsatz) return;
       dispatch({
         t: 'platzieren',
         ziel: { typ: auftrag.typ, id: auftrag.id },
@@ -1245,7 +1260,7 @@ export function useKartenInteraktion({
       setVerortungsTyp(auftrag.typ);
       setAuswahl(null);
     },
-    [setAuswahl, standImCache],
+    [mitEinsatz, setAuswahl, standImCache],
   );
   /** „Auf der Karte bleiben“: schließt nur die Rückmeldung; Auswahl und Ebenen-Vorrang bleiben. */
   const onVerortetSchliessen = useCallback(
@@ -1262,6 +1277,7 @@ export function useKartenInteraktion({
     dispatch({ t: 'beenden', arten: ['platzieren'] });
   };
   const onAbschnittZeichnenStart = (id: number) => {
+    if (!mitEinsatz) return;
     dispatch({ t: 'abschnitt', id, beginn: standImCache('abschnitt', id) });
     setAuswahl(null);
   };
@@ -1355,6 +1371,7 @@ export function useKartenInteraktion({
     if (darfSchreiben) verorten(lat, lon);
   };
   const onEinsatzortPlatzieren = () => {
+    if (!mitEinsatz) return;
     dispatch({
       t: 'platzieren',
       ziel: { typ: 'einsatzort', id: 0 },
@@ -1379,6 +1396,7 @@ export function useKartenInteraktion({
   /** Beendet eine laufende Zeichen-Serie — Vorbild: onBildPlatzierenFertig. */
   const onZeichenPlatzierenFertig = onZeichenPlatzierenAbbrechen;
   const onBildPlatzieren = (id: number) => {
+    if (!mitEinsatz) return;
     dispatch({ t: 'bild', id });
     setAuswahl(null);
   };
@@ -1470,12 +1488,9 @@ export function useKartenInteraktion({
   const zoneAendern = async (zoneId: number, patch: ZonePatch) => {
     const melde = beginneHandlung(`zone:${zoneId}`, 'Zone nicht gespeichert');
     try {
-      await aktualisiereZone(einsatzId, zoneId, patch);
+      await ablage.zoneAendern(zoneId, patch);
       erfolg('Zone gespeichert');
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: einsatzKeys.zonen(einsatzId) }),
-        qc.invalidateQueries({ queryKey: einsatzKeys.gefahrengebiete(einsatzId) }),
-      ]);
+      await ablage.zonenFrisch();
     } catch (e) {
       melde(e);
       // Der Inspector braucht die Ablehnung, damit „speichert …" nicht fälschlich in „gespeichert"
@@ -1489,12 +1504,12 @@ export function useKartenInteraktion({
       'Zone nicht aufgehoben',
       'Löschen fehlgeschlagen',
     );
-    return loescheZone(einsatzId, zoneId)
+    return ablage
+      .zoneLoeschen(zoneId)
       .then(() => {
         erfolg('Zone aufgehoben');
         setZoneAuswahl(null);
-        qc.invalidateQueries({ queryKey: einsatzKeys.zonen(einsatzId) });
-        return qc.invalidateQueries({ queryKey: einsatzKeys.gefahrengebiete(einsatzId) });
+        return ablage.zonenFrisch();
       })
       .catch(melde);
   };
@@ -1503,10 +1518,11 @@ export function useKartenInteraktion({
   // nach erfolgreicher Antwort; die drei teilen den Schlüssel des Zeichens.
   const zeichenAendern = (id: number, spec: FreiesZeichenPatch) => {
     const melde = beginneHandlung(`objekt:freies_zeichen-${id}`, 'Zeichen nicht gespeichert');
-    return aktualisiereFreiesZeichen(einsatzId, id, spec)
+    return ablage
+      .zeichenAendern(id, spec)
       .then(() => {
         erfolg('Taktisches Zeichen gespeichert');
-        return qc.invalidateQueries({ queryKey: einsatzKeys.freieZeichen(einsatzId) });
+        return ablage.zeichenFrisch();
       })
       .catch(melde);
   };
@@ -1517,10 +1533,12 @@ export function useKartenInteraktion({
       'Zeichen nicht verschoben',
       'Verschieben fehlgeschlagen',
     );
-    return verschiebeFreiesZeichen(einsatzId, id, ansichtId)
+    const verschieben = ablage.zeichenVerschieben;
+    if (!verschieben) return Promise.resolve();
+    return verschieben(id, ansichtId)
       .then(() => {
         erfolg('Taktisches Zeichen verschoben');
-        return qc.invalidateQueries({ queryKey: einsatzKeys.freieZeichen(einsatzId) });
+        return ablage.zeichenFrisch();
       })
       .catch(melde);
   };
@@ -1530,11 +1548,12 @@ export function useKartenInteraktion({
       'Zeichen nicht gelöscht',
       'Löschen fehlgeschlagen',
     );
-    return loescheFreiesZeichen(einsatzId, id)
+    return ablage
+      .zeichenLoeschen(id)
       .then(() => {
         erfolg('Taktisches Zeichen gelöscht');
         setAuswahl(null);
-        return qc.invalidateQueries({ queryKey: einsatzKeys.freieZeichen(einsatzId) });
+        return ablage.zeichenFrisch();
       })
       .catch(melde);
   };

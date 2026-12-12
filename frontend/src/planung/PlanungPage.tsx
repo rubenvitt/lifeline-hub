@@ -26,6 +26,7 @@ import {
   einsatzPfad,
   parseRouteId,
   planungDruckPfad,
+  planungKartePfad,
   planungenPfad,
   type PlanungReiter,
 } from '../routing/deeplinks';
@@ -176,6 +177,8 @@ export default function PlanungPage() {
               eintraege={ausgabeWege}
             />
           )}
+          {/* Karte der Planung (LLH-2582): auch nach der Übernahme, dann nur lesend. */}
+          <Button onClick={() => void navigate(planungKartePfad(planung.kopf.id))}>Karte</Button>
           {!readOnly && (
             <Button type="primary" onClick={() => setUebernahmeOpen(true)}>
               In Einsatz übernehmen

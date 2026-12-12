@@ -5637,6 +5637,16 @@ export interface components {
             programmpunkte_vorhanden: number;
             /** Format: int64 */
             uhs_neu: number;
+            /**
+             * Format: int64
+             * @description Freie taktische Zeichen der Vorplanung (LLH-2582); aus einer Datei 0.
+             */
+            zeichen_neu: number;
+            /**
+             * Format: int64
+             * @description Zonen der Vorplanung, die auf die Lagekarte kommen (LLH-2582); aus einer Datei 0.
+             */
+            zonen_neu: number;
         };
         /** @description Ein Code der QR-Anzeige. Er verlässt den Server nur hier. */
         InboxDisplayCode: {
@@ -8770,6 +8780,22 @@ export interface components {
             /** Format: int64 */
             uhs_id?: number | null;
         };
+        /** @description Ein freies taktisches Zeichen der Planung. */
+        PlanSymbol: {
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            label?: string | null;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
+            /** Format: int64 */
+            plan_id: number;
+            /** @description Kanonische Zeichenbeschreibung (`serializeAnySpec`), wie am freien Zeichen des Einsatzes. */
+            symbol_spec: string;
+            updated_at: string;
+        };
         /**
          * @description Wer laut Plan kommt: genau eine der drei Kennungen, so wie der Vollzug sie nimmt
          *     (`personal_id` in `besatzung`, die anderen in `uebernahme`), und die Einheit des Blocks.
@@ -8854,6 +8880,33 @@ export interface components {
             minute: number;
             /** @description Zeitpunkt laut Plan (UTC). */
             zeitpunkt: string;
+        };
+        /** @description Eine Fläche oder Linie der Planung. */
+        PlanZone: {
+            /**
+             * Format: double
+             * @description Kreis um einen Punkt: alle drei gesetzt oder alle leer (wie an der Lagezone).
+             */
+            circle_center_lat?: number | null;
+            /** Format: double */
+            circle_center_lon?: number | null;
+            /** Format: double */
+            circle_radius_m?: number | null;
+            /** @description `#rrggbb`, nur an einer freien Skizze. */
+            color?: string | null;
+            created_at: string;
+            /** @description GeoJSON-Geometrie als Text, wie an der Lagezone. */
+            geometry: string;
+            /** @description `Polygon` oder `LineString`. */
+            geometry_type: string;
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["LageZoneTyp"];
+            label?: string | null;
+            note?: string | null;
+            /** Format: int64 */
+            plan_id: number;
+            updated_at: string;
         };
         /** @description Die ganze Planung mit Befunden und Kennzahlen. */
         PlanungAnzeige: {

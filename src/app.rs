@@ -2995,6 +2995,31 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             patch(routes::planung::update_programmpunkt)
                 .delete(routes::planung::delete_programmpunkt),
         )
+        // LLH-2582: Karte der Planung; die Übernahme bringt Zonen und Zeichen auf die Lagekarte.
+        .route("/api/plans/{id}/zones", get(routes::planung_karte::zonen))
+        .route(
+            "/api/plans/{id}/zones",
+            post(routes::planung_karte::zone_anlegen)
+                .layer(DefaultBodyLimit::max(GEOMETRIE_BODY_MAX)),
+        )
+        .route(
+            "/api/plans/{id}/zones/{zid}",
+            patch(routes::planung_karte::zone_aendern)
+                .layer(DefaultBodyLimit::max(GEOMETRIE_BODY_MAX)),
+        )
+        .route(
+            "/api/plans/{id}/zones/{zid}",
+            delete(routes::planung_karte::zone_loeschen),
+        )
+        .route(
+            "/api/plans/{id}/free-symbols",
+            get(routes::planung_karte::zeichen).post(routes::planung_karte::zeichen_anlegen),
+        )
+        .route(
+            "/api/plans/{id}/free-symbols/{sid}",
+            patch(routes::planung_karte::zeichen_aendern)
+                .delete(routes::planung_karte::zeichen_loeschen),
+        )
         // LLH-2299: Kopie einer Planung, auch einer übernommenen.
         .route("/api/plans/{id}/copy", post(routes::planung::kopieren))
         // LLH-1587: Übernahme in einen neuen Einsatz (LLH-2299); `preview` schreibt nichts.

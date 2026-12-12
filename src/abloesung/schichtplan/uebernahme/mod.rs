@@ -185,6 +185,28 @@ pub struct PaketProgrammpunkt {
     pub zeitpunkt_at: String,
 }
 
+/// Eine Zone der Vorplanung (LLH-2582), schon geprüft: Typ ist reine Zeichnung, Geometrie und
+/// Kreisangaben stammen aus der Tabelle `planung_zone`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaketZone {
+    pub typ: crate::lage_zone::LageZoneTyp,
+    pub geometrie_typ: String,
+    pub geometrie: String,
+    pub label: Option<String>,
+    pub farbe: Option<String>,
+    pub notiz: Option<String>,
+    pub kreis: Option<crate::lage_zone::Kreis>,
+}
+
+/// Ein freies taktisches Zeichen der Vorplanung (LLH-2582).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaketZeichen {
+    pub lat: f64,
+    pub lon: f64,
+    pub zeichen_spec: String,
+    pub label: Option<String>,
+}
+
 /// Ein Plan, noch ohne Bezug zum Einsatz.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PlanPaket {
@@ -195,6 +217,10 @@ pub struct PlanPaket {
     /// Programmpunkte, die der Einsatz bekommt (LLH-1583): ein Punkt mit gleicher Bezeichnung
     /// (ohne Groß und klein) und gleichem Zeitpunkt, den der Einsatz schon hat, bleibt aus.
     pub programmpunkte: Vec<PaketProgrammpunkt>,
+    /// Zonen der Vorplanung (LLH-2582): kommen immer neu auf die Lagekarte, ohne Abgleich.
+    pub zonen: Vec<PaketZone>,
+    /// Freie taktische Zeichen der Vorplanung (LLH-2582), ebenso.
+    pub zeichen: Vec<PaketZeichen>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -473,6 +499,10 @@ pub struct ImportZaehlung {
     pub programmpunkte_vorhanden: i64,
     /// Einsatzabschnitte, die die Vorplanung anlegt (LLH-1609); aus einer Datei 0.
     pub abschnitte_neu: i64,
+    /// Zonen der Vorplanung, die auf die Lagekarte kommen (LLH-2582); aus einer Datei 0.
+    pub zonen_neu: i64,
+    /// Freie taktische Zeichen der Vorplanung (LLH-2582); aus einer Datei 0.
+    pub zeichen_neu: i64,
     /// Summe aller Änderungen; 0 = das Übernehmen schreibt nichts.
     pub aenderungen: i64,
 }
@@ -487,7 +517,9 @@ impl ImportZaehlung {
             + self.einteilungen_neu
             + self.grenzwerte_neu
             + self.programmpunkte_neu
-            + self.abschnitte_neu;
+            + self.abschnitte_neu
+            + self.zonen_neu
+            + self.zeichen_neu;
     }
 }
 

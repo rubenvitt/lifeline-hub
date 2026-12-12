@@ -37,6 +37,12 @@ diese Zusage.
   speichert nichts. Ein Baustein, der eine `einsatzId` verlangt, bekommt sie optional
   (`useFachebenen`) oder eine Funktion statt der ID (`MarkerSuche`, `ortssuche.suche`), nie eine
   Kopie. Die Ortssuche läuft über `GET /api/place-search` (`src/routes/ort_suche.rs`).
+  **Karte einer Planung** (LLH-2582, ADR-0181): `/planungen/{id}/karte` ist dieselbe Seite mit
+  `planung`; nur dort kommen Zonen und freie Zeichen dazu, gespeichert an der Planung
+  (`/api/plans/{id}/zones`, `/free-symbols`). Die Werkzeuge sind die der Lagekarte:
+  `useKartenInteraktion` nimmt statt der `einsatzId` eine `ZeichnungsAblage`
+  (`zeichnungsAblage.ts`), Einsatzwege (Verorten, Abschnitt, Bild, Symbol) bleiben dann zu. Neue
+  Schreibwege des Zeichnens gehen über die Ablage, nie direkt an eine Einsatzroute.
 - **Einsatzbezogene Ebenen laden über die Einsatzroute** (LLH-2106): eine Ebene, die vom Einsatz
   abhängt (Drohnenlage: `/api/incidents/{id}/map/drone`), kommt nie über `/api/map/overlays/{quelle}`;
   dort gibt es keinen Einsatz, keine Rolle und kein Modul-Gate. Antwort ist derselbe
