@@ -51,13 +51,13 @@ zählt die Empfänger und prüft den mitgeschickten Text gegen Namen des Einsatz
 - `OutboundCheck { links: i64, monitors: i64, names: Vec<String> }` (Serialize, ToSchema),
   `OutboundCheckRequest { text: String }` (deny_unknown_fields, `#[serde(default)]` an `text`)
 
-- [ ] Unit-Test `namen_im_text`: „Herr Müller ist versorgt“ + [„Müller“] → [„Müller“];
+- [x] Unit-Test `namen_im_text`: „Herr Müller ist versorgt“ + [„Müller“] → [„Müller“];
   „Müllerstraße gesperrt“ → []; „MÜLLER“ → [„MÜLLER“]; Name „Li“ → []; leerer Text → [].
-- [ ] Integrationstest: Einsatz mit Link `lagebild`, Link `oeffentlich`, widerrufenem Link,
+- [x] Integrationstest: Einsatz mit Link `lagebild`, Link `oeffentlich`, widerrufenem Link,
   aktivem Zugang mit `lage:read` + Freigabe, Zugang `wartet` + Freigabe → `links 1, monitors 1`;
   Person „Erika Mustermann“ + storniert „Hans Storno“; Personal „Max Beispiel“; Text nennt
   Mustermann, Beispiel, Storno → `names ["Mustermann","Beispiel"]`.
-- [ ] Implementieren, Tests grün, Typ-Codegen, Commit.
+- [x] Implementieren, Tests grün, Typ-Codegen, Commit.
 
 ### Task 2: Frontend — Hinweis am Feld und in der Rückfrage
 
@@ -76,13 +76,13 @@ Texte (fest):
 - `namenGrund(["Müller"])` → „Die Zusammenfassung enthält einen Namen aus dem Einsatz: Müller.“;
   mehrere → „… enthält Namen aus dem Einsatz: Müller, Schmidt.“; [] → null
 
-- [ ] Tests für `aussenText` und Seite (Hinweis am Abschnitt, Satz und „Trotzdem freigeben“ in
+- [x] Tests für `aussenText` und Seite (Hinweis am Abschnitt, Satz und „Trotzdem freigeben“ in
   der Rückfrage, Vorlage `lagevortrag_entscheidung` ohne Zeile).
-- [ ] Implementieren, `pnpm test` der Dateien grün, Lint/Prettier, Commit.
+- [x] Implementieren, `pnpm test` der Dateien grün, Lint/Prettier, Commit.
 
 ### Task 3: Doku
 
-- [ ] `docs/anwender/kapitel/lageberichte.md` („Freigabe und Fassungen“) und
+- [x] `docs/anwender/kapitel/lageberichte.md` („Freigabe und Fassungen“) und
   `lagebild-extern.md` (Satz zur Zusammenfassung) nachziehen; Quellen-Listen ergänzen, Bild der
   Rückfrage, wenn das Kapitel ein Bild dafür hat.
-- [ ] `./scripts/check-all.sh --geaendert --ohne-e2e` grün, Commit.
+- [x] `./scripts/check-all.sh --geaendert --ohne-e2e` grün, Commit.
