@@ -10,6 +10,7 @@ import {
 } from './leisten-kern';
 import { wechsleZuRolle } from './rollen-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { drueckeImMenue, menueHatFokus } from './menue-kern';
 
 // Die Lagekarte unter Touch, auf Handschirm (390 px) und Führungs-Tablet (1024 px).
 //
@@ -1647,25 +1648,14 @@ test.describe('Flächen-Auswahlmenü am Führungs-Tablet (LFH-812)', () => {
     // Pfeil und Enter wählen den zweiten Eintrag.
     await tippAuf(west, 'Überschneidung Zone/Abschnitt (Pfeile)');
     await expect(menue).toBeVisible();
-    const zweiter = (await eintraege.allTextContents())[1];
-    // `autoFocus` legt den Fokus ins Menü, sobald es steht; erst dann gehören die Tasten ihm.
-    await expect
-      .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="menu"]'))), {
-        message: 'Fokus liegt im Menü',
-      })
-      .toBe(true);
-    // Beim Öffnen steht der erste Eintrag schon aktiv; ein Pfeil führt zum zweiten.
-    const aktiv = menue.locator('li.ant-dropdown-menu-item-active');
-    await expect(aktiv).toHaveText([(await eintraege.allTextContents())[0]]);
-    await page.keyboard.press('ArrowDown');
-    await expect(aktiv).toHaveText([zweiter]);
-    // Enter klickt das Element mit dem DOM-Fokus; rc-menu zieht ihn der Hervorhebung erst einen
-    // Takt später nach (gemessen: sofortiges Enter traf in 2 von 6 Läufen den ersten Eintrag).
-    await expect
-      .poll(() => page.evaluate(() => document.activeElement?.textContent ?? ''), {
-        message: 'Fokus folgt der Hervorhebung',
-      })
-      .toBe(zweiter);
+    const [erster, zweiter] = await eintraege.allTextContents();
+    // `autoFocus` legt den Fokus ins Menü, sobald es steht; erst dann gehören die Tasten ihm. Beim
+    // Öffnen steht der erste Eintrag schon aktiv; ein Pfeil führt zum zweiten. Enter klickt das
+    // Element mit dem DOM-Fokus, und rc-menu zieht ihn der Hervorhebung erst einen Takt später
+    // nach (gemessen: sofortiges Enter traf in 2 von 6 Läufen den ersten Eintrag). Beides wartet
+    // `menue-kern.ts` ab (LLH-2440).
+    expect(await menueHatFokus(menue)).toBe(erster.trim());
+    expect(await drueckeImMenue(page, menue, 'ArrowDown')).toBe(zweiter.trim());
     await page.keyboard.press('Enter');
     await expect(menue).toHaveCount(0);
     await expect(auswahl).toHaveText([zweiter.replace(/^[^:]+: /, '')]);

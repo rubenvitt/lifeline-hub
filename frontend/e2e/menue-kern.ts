@@ -65,6 +65,68 @@ export async function klickeEintrag(eintrag: Locator): Promise<void> {
   await eintrag.click();
 }
 
+/*
+ * TASTATURWEG IM MENÜ (LLH-2440). rc-menu setzt bei einer Pfeiltaste die Hervorhebung
+ * (`-active`) sofort, den DOM-Fokus aber erst im nächsten Bildtakt (`raf` in
+ * `@rc-component/menu`, `hooks/useAccessibility.js`). Enter wirkt am Element mit dem FOKUS. Wer
+ * nur die Hervorhebung prüft und dann Enter drückt, trifft unter Last den vorigen Eintrag: in
+ * `abschnitte-umhaengen.spec.ts` öffnete so „Auflösen“ statt „Verschieben unter …“ (CI 10.12.2026).
+ * Ebenso kommt der erste Fokus erst drei Bildtakte nach dem Öffnen (`autoFocus` in
+ * `@rc-component/dropdown`); eine Pfeiltaste davor geht an den Auslöser und verpufft.
+ * Deshalb wartet jeder Schritt, bis Fokus und Hervorhebung auf demselben Eintrag stehen.
+ */
+
+/** Der Eintrag, auf dem Fokus UND Hervorhebung stehen; leer, solange sie auseinanderliegen. */
+function gemeinsamerEintrag(menue: Locator): Promise<string> {
+  return menue.evaluate((liste) => {
+    const aktiv = liste.querySelector('[role="menuitem"][class*="-item-active"]');
+    return aktiv !== null && aktiv === document.activeElement
+      ? (aktiv.textContent ?? '').trim()
+      : '';
+  });
+}
+
+/**
+ * Für den Tastaturweg in einem per Tastatur geöffneten Menü (`MenueAusloeser`, `autoFocus`):
+ * wartet, bis der Fokus im Menü angekommen ist, und nennt den Eintrag, auf dem er steht.
+ * `menue` ist die Liste selbst (`[role="menu"]`).
+ */
+export async function menueHatFokus(menue: Locator): Promise<string> {
+  let eintrag = '';
+  await expect
+    .poll(async () => (eintrag = await gemeinsamerEintrag(menue)), {
+      message: 'der Fokus steht im Menü, auf dem hervorgehobenen Eintrag',
+    })
+    .not.toBe('');
+  return eintrag;
+}
+
+/**
+ * Drückt `taste` im Menü und wartet, bis der Fokus der Hervorhebung gefolgt ist; nennt den
+ * Eintrag, auf dem beide dann stehen. Erst danach wirkt ein Enter dort, wo es zu sehen ist.
+ */
+export async function drueckeImMenue(
+  page: Page,
+  menue: Locator,
+  taste: 'ArrowDown' | 'ArrowUp',
+): Promise<string> {
+  const vorher = await menueHatFokus(menue);
+  await page.keyboard.press(taste);
+  let eintrag = '';
+  await expect
+    .poll(
+      async () => {
+        eintrag = await gemeinsamerEintrag(menue);
+        return eintrag !== '' && eintrag !== vorher;
+      },
+      {
+        message: `nach ${taste} stehen Fokus und Hervorhebung zusammen auf einem anderen Eintrag als „${vorher}“`,
+      },
+    )
+    .toBe(true);
+  return eintrag;
+}
+
 /** Die drei Leisten der Gruppe „Anzeige“ im Benutzermenü (LLH-1642, Spec `benutzermenue`). */
 export type AnzeigeLeiste = 'Darstellung' | 'Bediendichte' | 'Helligkeit in %';
 
