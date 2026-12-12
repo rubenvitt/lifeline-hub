@@ -17,6 +17,27 @@ nicht ab und die Anmeldung schlüge fehl.
 Setzt ein Proxy den Kopf nicht, erzwingt `--cookie-secure`
 (`LIFELINE_COOKIE_SECURE=true`) `Secure` für jede Antwort.
 
+## Cookie-Namen unter TLS (LLH-2397, ADR-0180)
+
+Dieselbe Regel entscheidet über den Namen: Unter TLS heißen das Sitzungs-Cookie
+`__Host-lifeline_sid` und das OIDC-Binding `__Host-oidc_state`, ohne TLS weiter
+`lifeline_sid` und `oidc_state`. Ein Cookie mit dem Präfix `__Host-` nimmt der Browser
+nur mit `Secure`, `Path=/` und ohne `Domain` an. Eine andere Seite unter derselben
+Domain (etwa `www.` neben `hub.`) kann es deshalb nicht setzen. Ein `lifeline_sid` ohne
+Präfix nimmt der Server unter TLS nicht an.
+
+- **Beim Update** bleibt jede Sitzung angemeldet, auch gekoppelte Geräte: Eine Sitzung
+  von vor dem Update kommt beim nächsten Aufruf über TLS noch unter dem alten Namen
+  und geht unter dem neuen zurück (`src/auth/cookie_uebergang.rs`, Migration 0460).
+  Danach gilt für sie nur noch der neue Name.
+- **Helfer-Apps** ab LLH-2397 schicken die Sitzung unter beiden Namen. Eine ältere
+  Helfer-App wird an einem aktualisierten Server unter TLS abgemeldet und koppelt erst
+  nach dem App-Update wieder: die Apps vor oder mit dem Server aktualisieren.
+- **Wechsel von HTTP auf TLS** (etwa ein Proxy kommt dazu): Sitzungen, die ohne TLS
+  entstanden sind, gelten danach nicht mehr; alle melden sich einmal neu an.
+- `mfa_pending`, `passwort_wechsel` und `webauthn_*` behalten ihren Namen: Sie liegen
+  auf `/api/auth`, `__Host-` verlangt `Path=/`.
+
 ## Einwurf nur über TLS (LLH-1654, ADR-0023)
 
 Der Schlüssel eines Einwurf-Zugangs steht in der URL (`/api/v1/intake/<schlüssel>/…`,

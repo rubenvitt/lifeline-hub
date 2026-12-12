@@ -9,7 +9,7 @@
 //! Sitzung aus dem Cookie; Gerätesitzungen erreichen die Routen nicht (keine Routenliste, 403).
 
 use crate::app::AppState;
-use crate::auth::session::{hash_token, CurrentUser, SESSION_COOKIE};
+use crate::auth::session::{hash_token, CurrentUser, SitzungsCookie};
 use crate::benachrichtigung::BenachrichtigungArt;
 use crate::error::AppError;
 use crate::extract::JsonBody;
@@ -19,7 +19,6 @@ use crate::web_push::{endpunkt_pruefen, repo, WebPush};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
-use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -93,9 +92,11 @@ fn web_push(state: &AppState) -> Result<&WebPush, AppError> {
 }
 
 /// Der Hash des Sitzungstokens; `CurrentUser` hat das Cookie schon geprüft.
-fn sitzung(jar: &CookieJar) -> Result<String, AppError> {
-    jar.get(SESSION_COOKIE)
-        .map(|c| hash_token(c.value()))
+fn sitzung(cookie: &SitzungsCookie) -> Result<String, AppError> {
+    cookie
+        .0
+        .as_deref()
+        .map(hash_token)
         .ok_or(AppError::Unauthorized)
 }
 
@@ -103,10 +104,10 @@ fn sitzung(jar: &CookieJar) -> Result<String, AppError> {
 pub async fn stand(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
-    jar: CookieJar,
+    cookie: SitzungsCookie,
 ) -> Result<Json<WebPushStand>, AppError> {
     let wp = web_push(&state)?;
-    let abo = repo::abo_wahl(&state.pool, &sitzung(&jar)?).await?;
+    let abo = repo::abo_wahl(&state.pool, &sitzung(&cookie)?).await?;
     let angemeldet = abo.is_some();
     let wahl = abo.unwrap_or_default();
     Ok(Json(WebPushStand {
@@ -124,7 +125,7 @@ pub async fn stand(
 pub async fn anmelden(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
-    jar: CookieJar,
+    cookie: SitzungsCookie,
     JsonBody(req): JsonBody<AboAnmeldung>,
 ) -> Result<StatusCode, AppError> {
     let wp = web_push(&state)?;
@@ -166,7 +167,7 @@ pub async fn anmelden(
     repo::anmelden(
         &state.pool,
         benutzer.id,
-        &sitzung(&jar)?,
+        &sitzung(&cookie)?,
         endpoint,
         &crate::web_push::krypto::b64(&p256dh),
         &crate::web_push::krypto::b64(&auth),
@@ -183,9 +184,9 @@ pub async fn anmelden(
 pub async fn abmelden(
     State(state): State<AppState>,
     CurrentUser(_benutzer): CurrentUser,
-    jar: CookieJar,
+    cookie: SitzungsCookie,
 ) -> Result<StatusCode, AppError> {
     web_push(&state)?;
-    repo::abmelden(&state.pool, &sitzung(&jar)?).await?;
+    repo::abmelden(&state.pool, &sitzung(&cookie)?).await?;
     Ok(StatusCode::NO_CONTENT)
 }

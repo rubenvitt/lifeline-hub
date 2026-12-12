@@ -551,7 +551,7 @@ pub async fn beitreten(
     PfadParam(einsatz_id): PfadParam<i64>,
     JsonBody(body): JsonBody<BeitretenBody>,
 ) -> Result<Response, AppError> {
-    let alt = crate::routes::helfer::alte_sitzung(&state, &jar).await?;
+    let alt = crate::routes::helfer::alte_sitzung(&state, &jar, secure).await?;
     if matches!(alt, AlteSitzung::Person) {
         return Ok(crate::routes::helfer::personensitzung_abgewiesen());
     }
