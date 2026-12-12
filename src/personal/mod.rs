@@ -200,6 +200,12 @@ pub struct EinsatzPersonalAnzeige {
     pub status_label: Option<String>,
     pub status_kategorie: Option<StatusKategorie>,
     pub status_farbe: Option<String>,
+    /// Trägt der Status das Kennzeichen „Pause im Schichtplan“ (`personal_status.pause`,
+    /// LLH-1555)? Eine Kraft in Pause ist nicht verfügbar, aber kein Ausfall (LLH-2372). Fehlt,
+    /// wenn nicht.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[schema(required = false)]
+    pub status_pause: bool,
     pub bemerkung: Option<String>,
     /// Einsatzfunktion (LLH-1067, Spec `personal-einsatzangaben`): was die Kraft im Einsatz gerade
     /// tut, getrennt von `funktion` (Qualifikation). Angezeigt wird sie vor der Qualifikation.

@@ -134,6 +134,28 @@ describe('KraefteTafel (LLH-2540)', () => {
     expect(k.contains(karte('eh-11'))).toBe(true);
   });
 
+  it('nennt eine Person in Pause gedämpft „Pause“, nicht „ausgefallen“ (LLH-2372)', () => {
+    const r = [
+      eh(40, {
+        children: [
+          testZeile({ ...person(41, 'Clara Ruhe'), pause: true }),
+          testZeile({ ...person(42, 'Bert Lang'), ausfall: true }),
+        ],
+      }),
+    ];
+    renderMitProviders(
+      <KraefteTafel
+        tafel={baueTafel(r, ABSCHNITTE, () => 1)}
+        erwartet={erwartet}
+        ctx={ctx()}
+        treffer={null}
+      />,
+    );
+    const k = karte('eh-40');
+    expect(within(k).getAllByText(/ausgefallen/)).toHaveLength(1);
+    expect(within(k).getByText('Pause')).toBeInTheDocument();
+  });
+
   it('zeigt ohne Personal weder Namen noch Stärke', () => {
     zeige({ c: { personalBekannt: false } });
     expect(screen.queryByText('Beispiel L.')).not.toBeInTheDocument();

@@ -280,7 +280,34 @@ describe('baueMeldebildRaster', () => {
         fahrzeuge: [fz(1, 1, 104, 'gebunden'), fz(2, 1, 106, 'nicht_verfuegbar')],
       }),
     );
-    expect(raster[0].verteilung).toEqual({ bereit: 1, gebunden: 1, ausfall: 2, ohne: 1 });
+    expect(raster[0].verteilung).toEqual({ bereit: 1, gebunden: 1, ausfall: 2, pause: 0, ohne: 1 });
+  });
+
+  it('Pause ist nicht verfügbar, aber kein Ausfall (LLH-2372)', () => {
+    const inPause = { ...p(2, 1, 'nicht_verfuegbar'), status_pause: true };
+    const raster = baueMeldebildRaster(
+      eingabe({
+        einheiten: [eh(1, null)],
+        personal: [p(1, 1, 'verfuegbar'), inPause, p(3, 1, 'nicht_verfuegbar')],
+      }),
+    );
+    expect(raster[0].verteilung).toEqual({ bereit: 1, gebunden: 0, ausfall: 1, pause: 1, ohne: 0 });
+    const personen = raster[0].children ?? [];
+    expect(personen.find((z) => z.key === 'ep-2')).toMatchObject({ ausfall: false, pause: true });
+    expect(personen.find((z) => z.key === 'ep-3')).toMatchObject({ ausfall: true, pause: false });
+    expect(toenungsGruende(raster[0], null)).toEqual([{ art: 'ausfall', anzahl: 1 }]);
+  });
+
+  it('nur Pause: die Einheit ist keine Problemzeile (LLH-2372)', () => {
+    const raster = baueMeldebildRaster(
+      eingabe({
+        einheiten: [eh(1, null)],
+        personal: [{ ...p(1, 1, 'nicht_verfuegbar'), status_pause: true }],
+      }),
+    );
+    expect(raster[0].verteilung?.ausfall).toBe(0);
+    expect(istProblemZeile(raster[0])).toBe(false);
+    expect(toenungsGruende(raster[0], null)).toEqual([]);
   });
 
   it('ohne gepflegten Rufnamen: nur bei genau EINEM Fahrzeugmitglied der Einheit', () => {
@@ -434,7 +461,7 @@ describe('Raster als Kräftebaum', () => {
       personal: [p(1, 1, 'verfuegbar'), p(2, 2, 'nicht_verfuegbar')],
     });
     const [zug] = baueMeldebildRaster(e);
-    expect(zug.verteilung).toEqual({ bereit: 1, gebunden: 0, ausfall: 0, ohne: 0 });
+    expect(zug.verteilung).toEqual({ bereit: 1, gebunden: 0, ausfall: 0, pause: 0, ohne: 0 });
     expect(istProblemZeile(zug)).toBe(false);
     const gruppe = zug.children!.find((z) => z.art === 'einheit')!;
     expect(istProblemZeile(gruppe)).toBe(true);

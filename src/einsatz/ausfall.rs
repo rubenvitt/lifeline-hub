@@ -30,11 +30,15 @@ pub struct EinheitMerkmale {
     pub status_kategorie: Option<StatusKategorie>,
 }
 
-/// Personal oder Fahrzeug: Einheit, Statuskategorie und ob die Zeile beendet ist.
+/// Personal oder Fahrzeug: Einheit, Statuskategorie, ob der Status „Pause“ ist und ob die Zeile
+/// beendet ist.
 #[derive(Debug, Clone)]
 pub struct MittelMerkmale {
     pub einheit_id: Option<i64>,
     pub status_kategorie: Option<StatusKategorie>,
+    /// Status mit dem Kennzeichen „Pause im Schichtplan“ (`personal_status.pause`); an
+    /// Fahrzeugen immer `false`. Eine Pause ist nicht verfügbar, aber kein Ausfall (LLH-2372).
+    pub pause: bool,
     pub beendet: bool,
 }
 
@@ -68,7 +72,8 @@ pub struct AusfallEingabe {
 /// [`OHNE_EINHEIT`] zuletzt (Spec `lage-alarmzeile`, „Quellen in der Alarmrolle“).
 ///
 /// - Mittel: aktives Personal und aktive Fahrzeuge der Einheit in der Kategorie
-///   `nicht_verfuegbar`; zählt nicht, wenn die Einheit selbst `nicht_verfuegbar` meldet.
+///   `nicht_verfuegbar`; zählt nicht, wenn die Einheit selbst `nicht_verfuegbar` meldet, und
+///   nicht für Personal, dessen Status das Pause-Kennzeichen trägt (LLH-2372).
 /// - Material: Posten an der Einheit oder als Beladung eines ihrer aktiven Fahrzeuge mit Status
 ///   der Rolle Alarm oder Achtung oder aufgebraucht ([`is_material_ausfall`]).
 /// - Eine unbekannte oder aufgelöste Einheit zählt wie keine: ihre Mittel und Material ohne Ort
@@ -83,7 +88,7 @@ pub fn einheiten_mit_ausfall(e: &AusfallEingabe) -> Vec<String> {
         .collect();
     let schluessel = |einheit_id: Option<i64>| einheit_id.filter(|id| aktiv.contains(id));
     let ist_ausfall = |m: &MittelMerkmale| {
-        !m.beendet && m.status_kategorie == Some(StatusKategorie::NichtVerfuegbar)
+        !m.beendet && !m.pause && m.status_kategorie == Some(StatusKategorie::NichtVerfuegbar)
     };
 
     let mut mittel: HashMap<Option<i64>, u32> = HashMap::new();
@@ -188,9 +193,9 @@ pub async fn load_einheiten_mit_ausfall(
         })
         .collect();
 
-    let personal: Vec<(Option<i64>, Option<StatusKategorie>)> = if listen.personal {
+    let personal: Vec<(Option<i64>, Option<StatusKategorie>, bool)> = if listen.personal {
         sqlx::query_as(
-            "SELECT ep.einheit_id, s.kategorie FROM einsatz_personal ep \
+            "SELECT ep.einheit_id, s.kategorie, COALESCE(s.pause, 0) FROM einsatz_personal ep \
              LEFT JOIN personal_status s ON s.id = ep.status_id \
              WHERE ep.einsatz_id = ? AND ep.beendet_at IS NULL",
         )
@@ -240,9 +245,10 @@ pub async fn load_einheiten_mit_ausfall(
         einheiten,
         personal: personal
             .into_iter()
-            .map(|(einheit_id, status_kategorie)| MittelMerkmale {
+            .map(|(einheit_id, status_kategorie, pause)| MittelMerkmale {
                 einheit_id,
                 status_kategorie,
+                pause,
                 beendet: false,
             })
             .collect(),
@@ -253,6 +259,7 @@ pub async fn load_einheiten_mit_ausfall(
                 mittel: MittelMerkmale {
                     einheit_id,
                     status_kategorie,
+                    pause: false,
                     beendet: false,
                 },
             })
@@ -499,5 +506,53 @@ mod tests {
             }
         );
         assert_eq!(aus(&["einheiten", "etb"]), AusfallListen::ALL);
+    }
+
+    /// LLH-2372: Der Lader liest das Pause-Kennzeichen des Status. Eine Kraft im Status mit
+    /// Kennzeichen ist kein Ausfall, auch wenn er „nicht verfügbar“ ist; ein Status gleichen
+    /// Namens ohne Kennzeichen zählt weiter.
+    #[tokio::test]
+    async fn lader_zaehlt_pause_nicht_als_ausfall() {
+        let pool = crate::db::test_pool().await;
+        sqlx::query("INSERT OR IGNORE INTO organisation (id, name) VALUES (1, 'Orga')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let e = Some(
+            id(
+                &pool,
+                "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'A') RETURNING id",
+                &[],
+            )
+            .await,
+        );
+        // Höchstens ein Pause-Status je Organisation: einen vorhandenen erst ablegen.
+        sqlx::query("UPDATE personal_status SET pause = 0 WHERE org_id = 1")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let pause = Some(id(&pool, "INSERT INTO personal_status (org_id, label, kategorie, pause) VALUES (1, 'Erholung', 'nicht_verfuegbar', 1) RETURNING id", &[]).await);
+        let ohne = Some(id(&pool, "INSERT INTO personal_status (org_id, label, kategorie) VALUES (1, 'Pause ohne Kennzeichen', 'nicht_verfuegbar') RETURNING id", &[]).await);
+        let einheit =
+            "INSERT INTO einsatz_einheit (einsatz_id, name, sortier) VALUES (?, ?, ?) RETURNING id";
+        let mut ids = Vec::new();
+        for (name, sortier) in [("Sanitätszug", 1), ("Betreuungsgruppe", 2)] {
+            ids.push(Some(
+                sqlx::query_scalar::<_, i64>(einheit)
+                    .bind(e)
+                    .bind(name)
+                    .bind(sortier)
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap(),
+            ));
+        }
+        id(&pool, "INSERT INTO einsatz_personal (einsatz_id, snap_name, einheit_id, status_id) VALUES (?, 'A', ?, ?) RETURNING id", &[e, ids[0], pause]).await;
+        id(&pool, "INSERT INTO einsatz_personal (einsatz_id, snap_name, einheit_id, status_id) VALUES (?, 'B', ?, ?) RETURNING id", &[e, ids[1], ohne]).await;
+
+        let namen = load_einheiten_mit_ausfall(&pool, e.unwrap(), AusfallListen::ALL)
+            .await
+            .unwrap();
+        assert_eq!(namen, ["Betreuungsgruppe"]);
     }
 }

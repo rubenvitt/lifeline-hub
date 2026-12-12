@@ -244,6 +244,8 @@ function Personen({
             </PersonName>
             {p.person?.isFuehrer && <Klein> EF</Klein>}
             {p.ausfall && <Klein farbe={rollen.alarmText}> ausgefallen</Klein>}
+            {/* Pause ist kein Ausfall (LLH-2372): gedämpft, ohne Alarmfarbe. */}
+            {p.pause && <Klein> Pause</Klein>}
           </span>
         );
       })}

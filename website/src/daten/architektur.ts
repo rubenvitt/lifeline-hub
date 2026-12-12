@@ -165,7 +165,10 @@ export interface Gliederung {
   unter: { id: string; titel: string }[];
 }
 
-/** `##` mit den `###` darunter, IDs wie der Renderer sie setzt. */
+/**
+ * `##` mit den `###` darunter, IDs wie der Renderer sie setzt; Titel als Klartext (Astro maskiert
+ * selbst). Auch die Doku-Kapitel (`src/pages/doku/[kapitel].astro`) bilden so ihre Gliederung.
+ */
 export function gliederungVon(html: string): Gliederung[] {
   const aus: Gliederung[] = [];
   for (const m of html.matchAll(/<h([23]) id="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g)) {
