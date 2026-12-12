@@ -43,5 +43,7 @@ bauen aufeinander auf). Jede Aufgabe per TDD.
   zuletzt gewählten Symbole.
 - **Organisation bei „Führung“:** Der Schritt fehlt; die Funktion legt „Führung und Leitung“ fest,
   eine andere Organisation machte aus dem Abschnitt eine Einheit (Review).
+- **Funktion „Einheitsführer“:** Das allgemeine Führungszeichen (`leader`) heißt im Baukasten
+  „Einheitsführer“, weil „Führungskraft“ allein der Name einer Rolle ist (Rollen-Wächter LLH-1818).
 - **Tastatur:** Wortknöpfe wählen erst mit Enter oder Leertaste, Pfeile wandern nur; Enter in der
   Aufgabensuche nimmt den ersten Treffer (Review).
