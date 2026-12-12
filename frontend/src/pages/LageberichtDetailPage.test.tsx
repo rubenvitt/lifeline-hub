@@ -486,9 +486,7 @@ describe('LageberichtDetailPage — Zusammenfassung geht nach außen (LLH-2334)'
       ),
     );
     expect(lageberichteApi.pruefeAussen).toHaveBeenCalledWith(1, 'Herr Müller versorgt.');
-    expect(
-      await within(dialog).findByRole('button', { name: 'Trotzdem freigeben' }),
-    ).toBeEnabled();
+    expect(await within(dialog).findByRole('button', { name: 'Trotzdem freigeben' })).toBeEnabled();
   });
 
   it('scheitert die Namensprüfung, steht das als Grund da und der Knopf heißt „Trotzdem freigeben“', async () => {
@@ -504,9 +502,7 @@ describe('LageberichtDetailPage — Zusammenfassung geht nach außen (LLH-2334)'
         'Namen in der Zusammenfassung nicht geprüft: Prüfung fehlgeschlagen.',
       ),
     );
-    expect(
-      await within(dialog).findByRole('button', { name: 'Trotzdem freigeben' }),
-    ).toBeEnabled();
+    expect(await within(dialog).findByRole('button', { name: 'Trotzdem freigeben' })).toBeEnabled();
   });
 
   it('ein Lagevortrag zur Entscheidung geht nicht hinaus: kein Satz', async () => {

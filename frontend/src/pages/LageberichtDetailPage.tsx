@@ -308,7 +308,16 @@ function LageberichtDetail() {
         </>
       );
     },
-    [einsatzId, berichtId, form, markiereGeaendert, vorlageKey, standGrenze, sprachmodell, aussenHinweis],
+    [
+      einsatzId,
+      berichtId,
+      form,
+      markiereGeaendert,
+      vorlageKey,
+      standGrenze,
+      sprachmodell,
+      aussenHinweis,
+    ],
   );
 
   /** Speichern → Freigeben → Dialog, gemeinsam mit dem Zwilling (`entwurf/useDokumentFreigabe.ts`). */
