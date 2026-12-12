@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { join, relative, resolve, sep } from 'node:path';
 
-import { createRunDir } from './run-dir';
+import { createRunDir } from './run-dir.ts';
 
 /**
  * Gemeinsame Teile der beiden Playwright-Konfigurationen: der e2e-Suite
