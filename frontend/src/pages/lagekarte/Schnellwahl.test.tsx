@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { serializeAnySpec } from '@einsatzzeichen/core/exact';
 import { renderMitProviders } from '../../test/utils';
 import { wortkatalog } from '../../zeichen/wortkatalog';
 import Schnellwahl, { type SchnellwahlProps } from './Schnellwahl';
-import { stempelName } from './stempelName';
+import { stempelName, stempelQuittung } from './stempelName';
 import { merkeZuletztVerwendet } from './zuletztVerwendet';
 import { escGehoertOverlay } from './zeichnenEsc';
 
@@ -63,8 +63,33 @@ describe('Schnellwahl (LLH-2575)', () => {
     const user = userEvent.setup();
     const { props } = renderWahl();
     await user.keyboard('rtw{Enter}');
-    expect(props.onWahl).toHaveBeenCalledWith({ zeichen_spec: spec('rtw') });
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('rtw') },
+      { kuerzel: 'RTW', name: 'Rettungswagen' },
+    );
     expect(props.onSchliessen).toHaveBeenCalled();
+  });
+
+  // RTW und KTW tragen dasselbe Zeichen: die Wahl nennt den gewählten Eintrag, nicht den ersten.
+  it('„ktw“ + Enter nennt den KTW, obwohl er wie der RTW zeichnet', async () => {
+    const user = userEvent.setup();
+    const { props } = renderWahl();
+    await user.keyboard('ktw{Enter}');
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('ktw') },
+      { kuerzel: 'KTW', name: 'Krankentransportwagen' },
+    );
+  });
+
+  it('ohne Treffer zeigt das Suchfeld keine Liste an', async () => {
+    const user = userEvent.setup();
+    renderWahl();
+    const feld = screen.getByRole('combobox', { name: 'Zeichen suchen' });
+    await user.keyboard('rtw');
+    expect(feld).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('xyz');
+    expect(feld).toHaveAttribute('aria-expanded', 'false');
+    expect(feld).not.toHaveAttribute('aria-controls');
   });
 
   it('Pfeil runter + Enter nimmt den zweiten Treffer', async () => {
@@ -74,7 +99,10 @@ describe('Schnellwahl (LLH-2575)', () => {
     const treffer = screen.getAllByRole('option');
     expect(treffer[0]).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowDown}{Enter}');
-    expect(props.onWahl).toHaveBeenCalledWith({ zeichen_spec: spec('elw') });
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('elw') },
+      expect.objectContaining({ kuerzel: 'ELW' }),
+    );
   });
 
   it('ein Tipp auf einen Treffer nimmt ihn', async () => {
@@ -82,7 +110,10 @@ describe('Schnellwahl (LLH-2575)', () => {
     const { props } = renderWahl({ quelle: 'touch' });
     await user.type(screen.getByRole('combobox', { name: 'Zeichen suchen' }), 'lösch');
     await user.click(screen.getByRole('option', { name: /Löschzug/ }));
-    expect(props.onWahl).toHaveBeenCalledWith({ zeichen_spec: spec('lz') });
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('lz') },
+      expect.objectContaining({ kuerzel: 'LZ' }),
+    );
   });
 
   it('Ziffer ohne Begriff nimmt die Kachel', async () => {
@@ -91,7 +122,10 @@ describe('Schnellwahl (LLH-2575)', () => {
     const user = userEvent.setup();
     const { props } = renderWahl();
     await user.keyboard('2');
-    expect(props.onWahl).toHaveBeenCalledWith({ zeichen_spec: spec('lf') });
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('lf') },
+      expect.objectContaining({ kuerzel: 'LF' }),
+    );
   });
 
   it('ohne Treffer ein Hinweis, Enter tut nichts', async () => {
@@ -123,14 +157,54 @@ describe('Schnellwahl (LLH-2575)', () => {
     const user = userEvent.setup();
     const { props } = renderWahl();
     await user.click(screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }));
-    expect(props.onEigenes).toHaveBeenCalled();
+    expect(props.onEigenes).toHaveBeenCalledWith('maus');
     expect(props.onSchliessen).toHaveBeenCalled();
+  });
+
+  // Die Quelle ist die des Drucks auf den Fuß, nicht die des Öffnens (Taste Z = Maus).
+  it('„Eigenes Zeichen …“ per Finger: der Baukasten fokussiert sein Suchfeld nicht', () => {
+    const { props } = renderWahl({ quelle: 'maus' });
+    const eigenes = screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' });
+    fireEvent.pointerDown(eigenes, { pointerType: 'touch' });
+    fireEvent.click(eigenes);
+    expect(props.onEigenes).toHaveBeenCalledWith('touch');
+  });
+
+  it('ein Druck auf die Karte schließt nur: der folgende Klick erreicht sie nicht', () => {
+    const { props } = renderWahl();
+    const canvas = document.createElement('canvas');
+    canvas.className = 'maplibregl-canvas';
+    document.body.append(canvas);
+    const klick = vi.fn();
+    canvas.addEventListener('click', klick);
+    fireEvent.pointerDown(canvas);
+    expect(props.onSchliessen).toHaveBeenCalledTimes(1);
+    fireEvent.click(canvas);
+    expect(klick).not.toHaveBeenCalled();
+    // Nur dieser eine Klick: der nächste kommt an.
+    fireEvent.click(canvas);
+    expect(klick).toHaveBeenCalledTimes(1);
+    canvas.remove();
   });
 });
 
 describe('stempelName', () => {
   it('Katalogzeichen: Kürzel und Name aus dem Katalog', () => {
-    expect(stempelName(spec('rtw'))).toEqual({ kuerzel: 'RTW', name: 'Rettungswagen' });
+    expect(stempelName(spec('lf'))).toEqual({ kuerzel: 'LF', name: 'Löschfahrzeug' });
+  });
+
+  it('ein Zeichen mehrerer Einträge nennt alle, statt einen zu raten', () => {
+    expect(stempelName(spec('ktw'))).toEqual({
+      kuerzel: 'RTW/KTW',
+      name: 'Rettungswagen / Krankentransportwagen',
+    });
+  });
+
+  it('die Quittung erklärt das Kürzel daneben', () => {
+    expect(stempelQuittung({ kuerzel: 'RTW', name: 'Rettungswagen' })).toBe(
+      'Rettungswagen (RTW) gesetzt',
+    );
+    expect(stempelQuittung({ kuerzel: 'Brand', name: 'Brand' })).toBe('Brand gesetzt');
   });
 
   it('fremdes Zeichen: der Name des Zeichens für beides', () => {

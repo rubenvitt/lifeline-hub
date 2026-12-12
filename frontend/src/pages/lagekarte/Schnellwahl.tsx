@@ -9,11 +9,11 @@ import {
 } from '../../components/instrument';
 import type { FreiesZeichenUpdate } from '../../api/types';
 import { freiesZeichen } from '../../zeichen/freiesZeichen';
-import { sucheZeichen } from '../../zeichen/wortkatalog';
+import { searchZeichen, type KatalogEintrag } from '../../zeichen/wortkatalog';
 import { KACHEL_BILD, ZeichenAufPlatte, kachelFarben, kachelStil } from './FreiesZeichenPicker';
 import { werkzeugEintragStil } from './Werkzeugmenue';
 import { SCHNELLWAHL_KENNUNG } from './werkzeugZeilen';
-import { stempelName } from './stempelName';
+import { stempelName, type StempelBenennung } from './stempelName';
 import { abonniereZuletztVerwendet, leseZuletztVerwendet } from './zuletztVerwendet';
 
 export { SCHNELLWAHL_KENNUNG };
@@ -30,10 +30,13 @@ export interface SchnellwahlProps {
   id: string;
   /** Woher das Öffnen kam: per Finger kein Fokus ins Suchfeld (die Tastatur klappte über die Karte). */
   quelle: 'maus' | 'touch';
-  /** Ein Zeichen ist gewählt: der Stempel beginnt. */
-  onWahl: (spec: FreiesZeichenUpdate) => void;
-  /** „Eigenes Zeichen zusammensetzen …“ (bis LLH-2578 der Zeichen-Picker als Dialog). */
-  onEigenes: () => void;
+  /** Ein Zeichen ist gewählt: der Stempel beginnt, mit Kürzel und Name des gewählten Eintrags. */
+  onWahl: (spec: FreiesZeichenUpdate, benennung: StempelBenennung) => void;
+  /**
+   * „Eigenes Zeichen zusammensetzen …“ (bis LLH-2578 der Zeichen-Picker als Dialog); `quelle` ist
+   * die dieses Drucks, nicht die des Öffnens.
+   */
+  onEigenes: (quelle: 'maus' | 'touch') => void;
   onSchliessen: () => void;
   /** Der Knopf „Zeichen“: Fokus zurück, und ein Druck darauf ist kein Außenklick. */
   knopf: () => HTMLElement | null;
@@ -66,9 +69,11 @@ export default function Schnellwahl({
   const [zuletzt, setZuletzt] = useState(leseZuletztVerwendet);
   useEffect(() => abonniereZuletztVerwendet(() => setZuletzt(leseZuletztVerwendet())), []);
 
-  const treffer = sucheZeichen(begriff);
+  const treffer = searchZeichen(begriff);
+  const eigenesQuelle = useRef<'maus' | 'touch'>('maus');
   const kacheln = zuletzt.slice(0, ZULETZT_KACHELN);
   const mitBegriff = begriff.trim() !== '';
+  const mitTreffern = mitBegriff && treffer.length > 0;
 
   // Die Zuhörer hängen am Öffnen, nicht an den Handlern der Seite (die sind je Render neu).
   const schliessenRef = useRef(onSchliessen);
@@ -90,6 +95,16 @@ export default function Schnellwahl({
       if (!ziel) return;
       if (flaecheRef.current?.contains(ziel) || knopfRef.current()?.contains(ziel)) return;
       schliessenRef.current();
+      // Ein Tipp auf die Karte schließt nur: der folgende Klick erreichte sonst die Karte und setzte
+      // bei laufendem Stempel ein Zeichen. Andere Ziele (Knöpfe) bekommen ihren Klick.
+      if (ziel instanceof Element && ziel.closest('.maplibregl-canvas')) {
+        const schlucke = (k: MouseEvent) => {
+          k.stopPropagation();
+          k.preventDefault();
+        };
+        window.addEventListener('click', schlucke, { capture: true, once: true });
+        window.setTimeout(() => window.removeEventListener('click', schlucke, true), 600);
+      }
     };
     window.addEventListener('keydown', taste);
     document.addEventListener('pointerdown', druck, true);
@@ -102,14 +117,17 @@ export default function Schnellwahl({
   }, []);
 
   /** Schließen vor dem Start: der Fokus steht am Knopf, wenn der Stempel die Karte übernimmt. */
-  const nimm = (start: () => void) => {
+  const closeThen = (start: () => void) => {
     knopf()?.focus({ preventScroll: true });
     onSchliessen();
     start();
   };
-  const waehle = (zeichenSpec: string) => nimm(() => onWahl({ zeichen_spec: zeichenSpec }));
+  const select = (zeichenSpec: string, benennung: StempelBenennung = stempelName(zeichenSpec)) =>
+    closeThen(() => onWahl({ zeichen_spec: zeichenSpec }, benennung));
+  const selectEintrag = (t: KatalogEintrag) =>
+    select(t.zeichenSpec, { kuerzel: t.kuerzel, name: t.name });
 
-  const tasteImFeld = (e: KeyboardEvent<HTMLInputElement>) => {
+  const handleFeldKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (mitBegriff) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -119,7 +137,7 @@ export default function Schnellwahl({
       } else if (e.key === 'Enter') {
         e.preventDefault();
         const t = treffer[Math.min(aktiv, treffer.length - 1)];
-        if (t) waehle(t.zeichenSpec);
+        if (t) selectEintrag(t);
       }
       return;
     }
@@ -127,7 +145,7 @@ export default function Schnellwahl({
     const nummer = /^[1-8]$/.test(e.key) ? Number(e.key) : null;
     if (nummer != null && kacheln[nummer - 1] && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      waehle(kacheln[nummer - 1]);
+      select(kacheln[nummer - 1]);
     }
   };
 
@@ -168,9 +186,9 @@ export default function Schnellwahl({
         ref={feldRef}
         role="combobox"
         aria-label="Zeichen suchen"
-        aria-expanded={mitBegriff}
-        aria-controls={mitBegriff ? listeId : undefined}
-        aria-activedescendant={mitBegriff && aktivIndex >= 0 ? optionId(aktivIndex) : undefined}
+        aria-expanded={mitTreffern}
+        aria-controls={mitTreffern ? listeId : undefined}
+        aria-activedescendant={mitTreffern ? optionId(aktivIndex) : undefined}
         aria-autocomplete="list"
         placeholder="Wort suchen: Rettungswagen, Brand …"
         value={begriff}
@@ -178,7 +196,7 @@ export default function Schnellwahl({
           setBegriff(e.target.value);
           setAktiv(0);
         }}
-        onKeyDown={tasteImFeld}
+        onKeyDown={handleFeldKey}
         allowClear
       />
       {mitBegriff ? (
@@ -201,7 +219,7 @@ export default function Schnellwahl({
                   aria-selected={gewaehlt}
                   // Ein Druck auf die Zeile nimmt sie; der Fokus bleibt im Suchfeld.
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => waehle(t.zeichenSpec)}
+                  onClick={() => selectEintrag(t)}
                   style={{
                     ...kachelFarben(rollen, gewaehlt),
                     borderStyle: 'solid',
@@ -258,7 +276,7 @@ export default function Schnellwahl({
                       type="button"
                       aria-label={name}
                       aria-keyshortcuts={String(i + 1)}
-                      onClick={() => waehle(z)}
+                      onClick={() => select(z)}
                       style={{ ...kachelStil(token), ...kachelFarben(rollen, false) }}
                     >
                       <ZeichenAufPlatte
@@ -285,7 +303,14 @@ export default function Schnellwahl({
         )
       )}
       <Button
-        onClick={() => nimm(onEigenes)}
+        onPointerDown={(e) => {
+          eigenesQuelle.current = e.pointerType === 'mouse' ? 'maus' : 'touch';
+        }}
+        onClick={() => {
+          const q = eigenesQuelle.current;
+          eigenesQuelle.current = 'maus';
+          closeThen(() => onEigenes(q));
+        }}
         style={{ ...werkzeugEintragStil(token), justifyContent: 'flex-start' }}
       >
         Eigenes Zeichen zusammensetzen …

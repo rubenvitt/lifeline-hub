@@ -737,9 +737,9 @@ describe('useKartenInteraktion — freies Zeichen platzieren (LFH-170)', () => {
     expect(erfolg).toHaveBeenCalledWith('Zone aufgehoben');
   });
 
-  it('Doppelklick legt nur EIN freies Zeichen an (isPending-Guard, kein Duplikat)', async () => {
-    // Mutation pending halten, damit der zweite Klick den Guard trifft. legeFreiesZeichenAn ist
-    // nicht idempotent, ein zweiter Aufruf legte ein Duplikat an.
+  it('Doppelklick (dieselbe Stelle) legt nur EIN freies Zeichen an, kein Duplikat', async () => {
+    // Mutation pending halten: auch dann bleibt der zweite Klick derselben Stelle ohne POST.
+    // legeFreiesZeichenAn ist nicht idempotent, ein zweiter Aufruf legte ein Duplikat an.
     let aufloesen: (v: { id: number }) => void = () => {};
     freieZeichenApi.legeFreiesZeichenAn.mockReset();
     freieZeichenApi.legeFreiesZeichenAn.mockImplementation(
@@ -752,10 +752,13 @@ describe('useKartenInteraktion — freies Zeichen platzieren (LFH-170)', () => {
     act(() => result.current.onZeichenPlatzierenStart({ zeichen_spec: STELLE }));
     act(() => result.current.onKarteKlick({ lng: 8.6, lat: 50.1 }));
     await waitFor(() => expect(freieZeichenApi.legeFreiesZeichenAn).toHaveBeenCalledTimes(1));
-    // zweiter Klick, während die erste Mutation noch pending ist → Guard greift
-    act(() => result.current.onKarteKlick({ lng: 8.7, lat: 50.2 }));
+    act(() => result.current.onKarteKlick({ lng: 8.6, lat: 50.1 }));
     await new Promise((r) => setTimeout(r, 15));
     expect(freieZeichenApi.legeFreiesZeichenAn).toHaveBeenCalledTimes(1);
+    // Ein Tipp an einer anderen Stelle setzt dagegen sofort, auch während der POST läuft
+    // (Stempel, LLH-2575: schnelles Tippen ist der Normalfall, kein Tipp geht still verloren).
+    act(() => result.current.onKarteKlick({ lng: 8.7, lat: 50.2 }));
+    await waitFor(() => expect(freieZeichenApi.legeFreiesZeichenAn).toHaveBeenCalledTimes(2));
     aufloesen({ id: 1 });
     freieZeichenApi.legeFreiesZeichenAn.mockReset();
     freieZeichenApi.legeFreiesZeichenAn.mockImplementation(() => Promise.resolve({ id: 42 }));
@@ -829,10 +832,10 @@ describe('useKartenInteraktion — Serienmodus freies Zeichen (LFH-332)', () => 
     freieZeichenApi.legeFreiesZeichenAn.mockClear();
     freieZeichenApi.loescheFreiesZeichen.mockClear();
     const rueckgaengig = vi.fn();
-    const { result } = renderHook(
-      () =>
+    const { result, rerender } = renderHook(
+      ({ id }: { id: number }) =>
         useKartenInteraktion({
-          einsatzId: 1,
+          einsatzId: id,
           darfSchreiben: true,
           waehlbarRef: { current: [] },
           beginneHandlung: () => vi.fn(),
@@ -840,28 +843,49 @@ describe('useKartenInteraktion — Serienmodus freies Zeichen (LFH-332)', () => 
           erfolg: vi.fn(),
           rueckgaengig,
         }),
-      { wrapper: wrapper() },
+      { wrapper: wrapper(), initialProps: { id: 1 } },
     );
-    act(() => result.current.onZeichenPlatzierenStart({ zeichen_spec: STELLE }));
+    act(() =>
+      result.current.onZeichenPlatzierenStart(
+        { zeichen_spec: STELLE },
+        { kuerzel: 'KTW', name: 'Krankentransportwagen' },
+      ),
+    );
     await platziere(result, 8.6, 50.1, 1);
     await waitFor(() => expect(result.current.zeichenSerieAnzahl).toBe(1));
+    // Die Quittung nennt den gewählten Eintrag, das Kürzel erklärt daneben.
     expect(rueckgaengig).toHaveBeenCalledWith(
-      expect.stringMatching(/ gesetzt$/),
+      'Krankentransportwagen (KTW) gesetzt',
       expect.any(Function),
     );
-    // POST ohne Bezeichnung: die Karte beschriftet mit dem Kürzel.
-    const [, body] = freieZeichenApi.legeFreiesZeichenAn.mock.calls[0] as unknown as [
-      number,
-      object,
-    ];
-    expect(body).not.toHaveProperty('label');
 
+    // Zwischen Setzen und Rücknahme wechselt der Einsatz: gelöscht wird im Einsatz des Anlegens.
+    rerender({ id: 2 });
     act(() => rueckgaengig.mock.calls[0][1]());
     await waitFor(() =>
       expect(freieZeichenApi.loescheFreiesZeichen).toHaveBeenCalledExactlyOnceWith(1, 42),
     );
     await waitFor(() => expect(result.current.zeichenSerieAnzahl).toBe(0));
     expect(result.current.zeichenPlatzieren).toEqual({ zeichen_spec: STELLE });
+  });
+
+  it('fällt das Schreibrecht weg, endet der Stempel', async () => {
+    const { result, rerender } = renderHook(
+      ({ darf }: { darf: boolean }) =>
+        useKartenInteraktion({
+          einsatzId: 1,
+          darfSchreiben: darf,
+          waehlbarRef: { current: [] },
+          beginneHandlung: () => vi.fn(),
+          verwirfHandlung: vi.fn(),
+          erfolg: vi.fn(),
+        }),
+      { wrapper: wrapper(), initialProps: { darf: true } },
+    );
+    act(() => result.current.onZeichenPlatzierenStart({ zeichen_spec: STELLE }));
+    expect(result.current.zeichenPlatzieren).not.toBeNull();
+    rerender({ darf: false });
+    await waitFor(() => expect(result.current.zeichenPlatzieren).toBeNull());
   });
 
   it('ein neuer Platzier-Start setzt den Serien-Zähler zurück', async () => {

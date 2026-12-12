@@ -280,7 +280,7 @@ export function wortkatalog(): readonly KatalogEintrag[] {
 }
 
 /** Klein, Umlaute wie Grundbuchstaben, ohne Trennzeichen am Rand. */
-export function normiere(text: string): string {
+export function normalize(text: string): string {
   return text
     .toLowerCase()
     .replace(/ä/g, 'a')
@@ -292,17 +292,17 @@ export function normiere(text: string): string {
 
 /** Rang eines Eintrags zum Begriff; kleiner ist besser, `null` = kein Treffer. */
 function rang(e: KatalogEintrag, begriff: string): number | null {
-  const kuerzel = normiere(e.kuerzel);
+  const kuerzel = normalize(e.kuerzel);
   if (kuerzel === begriff) return 0;
   if (kuerzel.startsWith(begriff)) return 1;
-  if (normiere(e.name).startsWith(begriff)) return 2;
-  const texte = [e.name, ...e.suchwoerter, e.beschreibung].map(normiere);
+  if (normalize(e.name).startsWith(begriff)) return 2;
+  const texte = [e.name, ...e.suchwoerter, e.beschreibung].map(normalize);
   return texte.some((t) => t.includes(begriff)) ? 3 : null;
 }
 
 /** Treffer zum Begriff, Kürzel vor Name vor Teilwort; leerer Begriff → keine Treffer. */
-export function sucheZeichen(begriff: string): KatalogEintrag[] {
-  const b = normiere(begriff);
+export function searchZeichen(begriff: string): KatalogEintrag[] {
+  const b = normalize(begriff);
   if (!b) return [];
   return wortkatalog()
     .map((e, i) => ({ e, i, r: rang(e, b) }))
@@ -325,15 +325,16 @@ function kanonisch(zeichenSpec: string): string | null {
  * beschriftet damit ein Zeichen ohne Bezeichnung; `null` ohne Treffer.
  */
 export function kuerzelZu(zeichenSpec: string | null | undefined): string | null {
-  if (!zeichenSpec) return null;
-  const k = kanonisch(zeichenSpec);
-  const treffer = k ? wortkatalog().filter((e) => e.zeichenSpec === k) : [];
+  const treffer = katalogEintraegeZu(zeichenSpec);
   return treffer.length > 0 ? treffer.map((e) => e.kuerzel).join('/') : null;
 }
 
-/** Der erste Katalogeintrag mit diesem Zeichen (Name im Stempel-Band); `null` ohne Treffer. */
-export function katalogEintragZu(zeichenSpec: string | null | undefined): KatalogEintrag | null {
-  if (!zeichenSpec) return null;
+/**
+ * Alle Katalogeinträge mit diesem Zeichen, in Katalogfolge (RTW und KTW teilen eines); leer ohne
+ * Treffer. Wer nur das Zeichen kennt, darf daraus keinen einzelnen Namen raten (`stempelName`).
+ */
+export function katalogEintraegeZu(zeichenSpec: string | null | undefined): KatalogEintrag[] {
+  if (!zeichenSpec) return [];
   const k = kanonisch(zeichenSpec);
-  return (k && wortkatalog().find((e) => e.zeichenSpec === k)) || null;
+  return k ? wortkatalog().filter((e) => e.zeichenSpec === k) : [];
 }

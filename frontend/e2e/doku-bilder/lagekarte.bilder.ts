@@ -30,9 +30,9 @@ import { GRUNDKARTE, oeffneKarte } from './lagekarte-kern';
  *                          frontend/src/pages/lagekarte/markerLayer.ts (Raumzeichen, LLH-1107)
  *   objektliste.png        frontend/src/pages/lagekarte/MarkerSuche.tsx (Ansicht „Objekte“),
  *                          frontend/src/pages/lagekarte/objektsuche.ts
- *   taktisches-zeichen.png frontend/src/pages/lagekarte/ZeichenWahlDialog.tsx,
- *                          frontend/src/pages/lagekarte/FreiesZeichenPicker.tsx,
- *                          frontend/src/pages/lagekarte/zeichenWahl.ts
+ *   taktisches-zeichen.png frontend/src/pages/lagekarte/Schnellwahl.tsx,
+ *                          frontend/src/zeichen/wortkatalog.ts,
+ *                          frontend/src/pages/lagekarte/KartenUeberlagerung.tsx (Knopf „Zeichen“)
  *   zone-zeichnen.png      frontend/src/pages/lagekarte/ZeichnenSteuerung.tsx
  *   kreis-zeichnen.png     frontend/src/pages/lagekarte/KreisSteuerung.tsx,
  *                          frontend/src/pages/lagekarte/kreisVorschau.ts (Vorschau, Radius-Griff)
@@ -146,7 +146,9 @@ test.describe(KAPITEL, () => {
     await expect(band.getByText('1 gesetzt')).toBeVisible();
     await tippe(page, canvas, 260, 100);
     await expect(band.getByText('2 gesetzt')).toBeVisible();
-    await expect(page.locator('.ant-message').getByText('RTW gesetzt')).toBeVisible();
+    await expect(
+      page.locator('.ant-message').getByText('Rettungswagen (RTW) gesetzt'),
+    ).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(band).toHaveCount(0);
   });

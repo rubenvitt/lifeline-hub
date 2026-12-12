@@ -110,8 +110,9 @@ frühere Stände wieder.
    ![Schnellwahl mit dem Suchbegriff „rtw“, darunter der Treffer „RTW Rettungswagen“](../bilder/lagekarte/taktisches-zeichen.png)
 
 3. Auf die Stelle der Karte tippen. Das Zeichen hängt dabei halbdurchsichtig am Zeiger. Die App
-   meldet etwa „RTW gesetzt“; „Rückgängig“ daneben nimmt genau dieses Zeichen wieder weg. Die
-   Karte beschriftet das Zeichen mit seinem Kürzel.
+   meldet etwa „Rettungswagen (RTW) gesetzt“; „Rückgängig“ daneben nimmt genau dieses Zeichen
+   wieder weg. Die Karte beschriftet das Zeichen mit seinem Kürzel; die Kürzel stehen im Kapitel
+   [Zeiten und Kürzel](zeiten-und-kuerzel.md).
 4. Jeder weitere Tipp setzt dasselbe Zeichen noch einmal. Oben in der Leiste, am Handy im Band
    unten auf der Karte, steht „Stempel“ mit dem Namen des Zeichens und der Zahl der gesetzten.
    „Fertig“ oder Esc beendet das Setzen.

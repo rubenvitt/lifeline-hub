@@ -95,10 +95,21 @@ etwa „Unterabschnitte“ statt „UA“.
 | Kürzel | Bedeutung |
 | --- | --- |
 | BR | Bereitstellungsraum |
+| B-Gr | Bergungsgruppe des Technischen Hilfswerks |
+| BtS | Betreuungsstelle |
+| EA | Einsatzabschnitt |
 | EL, S1–S7 | Einsatzleiter und die Sachgebiete 1 bis 7 der Führungsstelle |
+| ELW | Einsatzleitwagen |
 | ETB | Einsatztagebuch |
 | F/UF/M//Σ | Führer / Unterführer / Mannschaft // Summe (Stärke) |
 | FMS, S1–S9 | Funkmeldesystem und seine Status 1 bis 9 |
+| KTW | Krankentransportwagen |
+| LF | Löschfahrzeug |
+| LZ | Löschzug |
+| NEF | Notarzteinsatzfahrzeug |
+| RTH | Rettungshubschrauber |
+| RTW | Rettungswagen |
+| SEG | Schnelleinsatzgruppe |
 | SK I–IV | Sichtungskategorie I bis IV |
 | UHS | Unfallhilfsstelle |
 

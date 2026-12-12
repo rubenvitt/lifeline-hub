@@ -369,15 +369,20 @@ diese Zusage.
 - **Schnellwahl und Stempel** (LLH-2575, Entwurf
   `docs/superpowers/specs/2026-12-10-o7ixajm2-zeichen-setzen-design.md`): der Kartenknopf
   „Zeichen“ (nur mit Schreibrecht, `aria-keyshortcuts="Z"`, vor „Zeichnen“) und die Taste Z
-  (ohne Strg/Alt/Meta, nicht in Feldern, nicht bei `escGehoertOverlay`) öffnen `Schnellwahl.tsx`
+  (ohne Strg/Alt/Meta, nicht in Feldern, nicht bei `escGehoertOverlay`, nicht in einem anderen
+  exklusiven Modus als dem Stempel) öffnen `Schnellwahl.tsx`
   im `KartenFuss`; Werkzeugmenü und Schnellwahl schließen einander. Wörter, Kürzel und Rangfolge
   der Suche kommen nur aus `zeichen/wortkatalog.ts` (Kürzel vor Name; ein Wächtertest prüft, dass
-  jeder Eintrag zeichnet). Ein Kürzel steht nie allein: Treffer zeigen den Namen daneben, Kacheln
-  tragen ihn als `aria-label` und Tooltip. Per Finger fokussiert die Schnellwahl ihr Suchfeld
+  jeder Eintrag zeichnet). Jedes Kürzel des Katalogs steht in `EINGEFUEHRTE_KUERZEL` oder ist ein
+  ganzes Wort (Wächter dort); Treffer zeigen den Namen daneben, die Quittung „Name (Kürzel)
+  gesetzt“. Die Wahl reicht den gewählten Eintrag durch (`StempelBenennung`): RTW und KTW teilen
+  ein Zeichen, wer nur das Zeichen kennt, nennt beide (`stempelName`). Per Finger fokussiert die Schnellwahl ihr Suchfeld
   nicht. Eine Wahl startet den Stempel: Zeiger mit dem Zeichen (`stempelZeiger.ts`), jeder Tipp
-  setzt eines ohne Bezeichnung (die Karte beschriftet mit `kuerzelZu`), jede Quittung trägt
+  setzt eines ohne Bezeichnung (die Karte beschriftet mit `kuerzelZu`), auch während ein POST
+  läuft (nur ein zweiter Tipp auf dieselbe Stelle binnen `DOPPELTIPP_MS` gilt als Doppelklick);
+  ein Tipp auf die Karte, der die offene Schnellwahl schließt, setzt nichts; jede Quittung trägt
   „Rückgängig“ für genau dieses Zeichen; das Band zeigt „Stempel · <Name>“, „n gesetzt“ und
-  „Fertig“, Esc (einstufig) beendet ihn. „Eigenes Zeichen zusammensetzen …“ öffnet bis LLH-2578
+  „Fertig“, Esc (einstufig) beendet ihn, ebenso der Wegfall des Schreibrechts. „Eigenes Zeichen zusammensetzen …“ öffnet bis LLH-2578
   den `ZeichenWahlDialog`.
 - **Esc beim Zeichnen ist zweistufig** (LFH-712, Entscheidung 28.09.2026): erstes Esc verwirft
   die Figur mit Quittung, der Modus bleibt; Esc ohne Figur beendet ihn (Messen: ein Esc). Stufe

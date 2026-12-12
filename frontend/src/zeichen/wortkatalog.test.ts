@@ -1,9 +1,16 @@
+import { EINGEFUEHRTE_KUERZEL } from '../anzeige/kuerzel';
 import { describe, expect, it } from 'vitest';
 import { parseAnySpec, serializeAnySpec } from '@einsatzzeichen/core/exact';
 import { freiesZeichen } from './freiesZeichen';
-import { KATALOG_ROH, katalogEintragZu, kuerzelZu, sucheZeichen, wortkatalog } from './wortkatalog';
+import {
+  KATALOG_ROH,
+  katalogEintraegeZu,
+  kuerzelZu,
+  searchZeichen,
+  wortkatalog,
+} from './wortkatalog';
 
-const kuerzel = (begriff: string) => sucheZeichen(begriff).map((e) => e.kuerzel);
+const kuerzel = (begriff: string) => searchZeichen(begriff).map((e) => e.kuerzel);
 
 describe('Wortkatalog (LLH-2575)', () => {
   it('jeder Katalogeintrag zeichnet (Wächter)', () => {
@@ -39,15 +46,15 @@ describe('Wortkatalog (LLH-2575)', () => {
   });
 
   it('leerer Begriff und Unbekanntes liefern nichts', () => {
-    expect(sucheZeichen('  ')).toEqual([]);
-    expect(sucheZeichen('xyz')).toEqual([]);
+    expect(searchZeichen('  ')).toEqual([]);
+    expect(searchZeichen('xyz')).toEqual([]);
   });
 
   it('findet den Eintrag auch aus einer nicht kanonisch geschriebenen Spec', () => {
     const rtw = wortkatalog().find((e) => e.id === 'rtw')!;
     const anders = JSON.stringify(parseAnySpec(rtw.zeichenSpec), null, 2);
     expect(serializeAnySpec(parseAnySpec(anders))).toBe(rtw.zeichenSpec);
-    expect(katalogEintragZu(anders)?.id).toBe('rtw');
+    expect(katalogEintraegeZu(anders).map((e) => e.id)).toEqual(['rtw', 'ktw']);
   });
 
   it('gleiche Zeichen nennen alle Kürzel, fremde keins', () => {
@@ -57,5 +64,15 @@ describe('Wortkatalog (LLH-2575)', () => {
     expect(kuerzelZu(lf.zeichenSpec)).toBe('LF');
     expect(kuerzelZu(serializeAnySpec({ kind: 'trailer' }))).toBeNull();
     expect(kuerzelZu(null)).toBeNull();
+  });
+
+  // Kürzel-Regel (frontend/AGENTS.md, LLH-1750): Kachel und Kartenbeschriftung zeigen das Kürzel
+  // ohne Erklärung daneben. Erlaubt ist es nur als eingeführtes Kürzel oder als ganzes Wort.
+  it('jedes Kürzel ist eingeführt (anzeige/kuerzel.ts) oder ein ganzes Wort', () => {
+    const eingefuehrt = new Set(EINGEFUEHRTE_KUERZEL.flatMap((k) => k.kuerzel.split(', ')));
+    const offen = wortkatalog()
+      .map((e) => e.kuerzel)
+      .filter((k) => !eingefuehrt.has(k) && !/^[A-ZÄÖÜ][a-zäöüß]+$/.test(k));
+    expect(offen).toEqual([]);
   });
 });

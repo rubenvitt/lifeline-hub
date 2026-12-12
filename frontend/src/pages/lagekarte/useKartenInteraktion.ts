@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { patcheEinsatz, type KopfdatenPatch } from '../../api/einsaetze';
 import { aktualisiereUhs } from '../../api/einsatzUhs';
@@ -64,14 +64,18 @@ import type { ZeichenModus } from './zeichnen';
 import type { MessForm } from './messung';
 import type { PlatzierenPunktTyp } from './Sidebar';
 import { merkeZuletztVerwendet } from './zuletztVerwendet';
-import { stempelName } from './stempelName';
+import { stempelName, stempelQuittung, type StempelBenennung } from './stempelName';
 import type { BeginneKartenHandlung } from './useKartenFehler';
 import type { PlatzierenZielTyp } from '../../routing/deeplinks';
+
+/** Zwei Tipps auf dieselbe Stelle binnen dieser Zeit sind ein Doppelklick, kein zweites Zeichen. */
+const DOPPELTIPP_MS = 500;
 
 /**
  * Form des Zonen-Zeichnens: die beiden terra-draw-Modi oder der Kreis um einen Punkt (LLH-1043),
  * der ohne terra-draw auskommt (Band `KreisSteuerung`, Vorschau `kreisVorschau.ts`).
  */
+
 export type ZonenForm = ZeichenModus | 'kreis';
 /** Stand eines Kreises im Entstehen: Mitte und Radius, beide noch offen. */
 export interface KreisEntwurf {
@@ -180,7 +184,7 @@ type KartenModus =
    */
   | { art: 'gebietGezeichnet'; bezirk: ZeichenBezirk }
   | { art: 'bild'; id: number }
-  | { art: 'zeichen'; spec: FreiesZeichenUpdate }
+  | { art: 'zeichen'; spec: FreiesZeichenUpdate; benennung: StempelBenennung }
   /** Punktweise Bearbeitung einer bestehenden Zone (LLH-1344). */
   | ({ art: 'bearbeiten' } & ZonenBearbeitung)
   /**
@@ -204,7 +208,7 @@ type ModusAktion =
   | { t: 'abschnitt'; id: number; beginn: LageWerte | undefined }
   | { t: 'zone'; entwurf: ZoneEntwurf }
   | { t: 'bild'; id: number }
-  | { t: 'zeichen'; spec: FreiesZeichenUpdate }
+  | { t: 'zeichen'; spec: FreiesZeichenUpdate; benennung: StempelBenennung }
   | { t: 'messen'; form: MessForm }
   | { t: 'zoneGezeichnet'; geometrie: GeoJsonGeometry }
   | { t: 'zoneSpeichernStart' }
@@ -260,7 +264,7 @@ function modusReducer(state: KartenModus, a: ModusAktion): KartenModus {
     case 'bild':
       return { art: 'bild', id: a.id };
     case 'zeichen':
-      return { art: 'zeichen', spec: a.spec };
+      return { art: 'zeichen', spec: a.spec, benennung: a.benennung };
     case 'messen':
       return { art: 'messen', form: a.form };
     case 'zone':
@@ -563,6 +567,7 @@ export function useKartenInteraktion({
       : false;
   const bildPlatzierenId = modus.art === 'bild' ? modus.id : null;
   const zeichenPlatzieren = modus.art === 'zeichen' ? modus.spec : null;
+  const zeichenBenennung = modus.art === 'zeichen' ? modus.benennung : null;
   const messForm = modus.art === 'messen' ? modus.form : null;
   const messStart = messForm ? messStartWert : null;
 
@@ -696,8 +701,15 @@ export function useKartenInteraktion({
     },
   });
 
+  const letzterStempelTipp = useRef<{ lat: number; lon: number; zeit: number } | null>(null);
+  // Ohne Schreibrecht (gesicherter Stand, Rolle entzogen) endet der Stempel; sonst stünde das Band
+  // mit „Fertig“ da, und jeder Tipp täte still nichts.
+  useEffect(() => {
+    if (!darfSchreiben && modus.art === 'zeichen') dispatch({ t: 'beenden', arten: ['zeichen'] });
+  }, [darfSchreiben, modus.art]);
+
   /** „Rückgängig“ der Stempel-Quittung: löscht genau das gesetzte Zeichen. */
-  function nimmZeichenZurueck(imEinsatz: number, id: number) {
+  function undoZeichen(imEinsatz: number, id: number) {
     const melde = beginneHandlung(
       'zeichen-rueckgaengig',
       'Zeichen nicht entfernt',
@@ -723,13 +735,13 @@ export function useKartenInteraktion({
         ...zeichenPlatzieren,
         ansicht_id: aktiveAnsichtId ?? null,
       });
-      return { gesendet: zeichenPlatzieren, angelegt, imEinsatz };
+      return { gesendet: zeichenPlatzieren, benennung: zeichenBenennung, angelegt, imEinsatz };
     },
     onSuccess: (ergebnis) => {
       if (!ergebnis) return;
-      const { gesendet, angelegt, imEinsatz } = ergebnis;
-      const text = `${stempelName(gesendet.zeichen_spec).kuerzel} gesetzt`;
-      if (rueckgaengig) rueckgaengig(text, () => nimmZeichenZurueck(imEinsatz, angelegt.id));
+      const { gesendet, benennung, angelegt, imEinsatz } = ergebnis;
+      const text = stempelQuittung(benennung ?? stempelName(gesendet.zeichen_spec));
+      if (rueckgaengig) rueckgaengig(text, () => undoZeichen(imEinsatz, angelegt.id));
       else erfolg(text);
       // „Zuletzt verwendet" erst nach dem gespeicherten Zeichen, nicht beim Wählen im Picker, sonst
       // stünden Zwischenstände in der Leiste. Gemerkt wird, was gesendet wurde: wer vor der Antwort
@@ -808,11 +820,20 @@ export function useKartenInteraktion({
     }
     // Platzieren XOR Verorten — beides sind exklusive Modi, nie gleichzeitig aktiv.
     if (zeichenPlatzieren) {
-      // isPending-Guard: ein Doppelklick während des POST legte ein Duplikat an
-      // (legeFreiesZeichenAn ist nicht idempotent); zeichenPlatzieren wird erst in onSuccess
-      // geleert.
-      if (!legeZeichenMutation.isPending)
-        legeZeichenMutation.mutate({ lat: lngLat.lat, lon: lngLat.lng });
+      // Stempel: schnelle Tipps an verschiedenen Stellen setzen je ein Zeichen, auch während ein
+      // POST läuft. Nur ein Doppelklick (dieselbe Stelle binnen DOPPELTIPP_MS) legte ein Duplikat
+      // an — legeFreiesZeichenAn ist nicht idempotent.
+      const jetzt = Date.now();
+      const letzter = letzterStempelTipp.current;
+      if (
+        letzter &&
+        jetzt - letzter.zeit < DOPPELTIPP_MS &&
+        letzter.lat === lngLat.lat &&
+        letzter.lon === lngLat.lng
+      )
+        return;
+      letzterStempelTipp.current = { lat: lngLat.lat, lon: lngLat.lng, zeit: jetzt };
+      legeZeichenMutation.mutate({ lat: lngLat.lat, lon: lngLat.lng });
       return;
     }
     // Mutation-State erreicht den nächsten Render asynchron. Der Ref schließt auch zwei Klicks im
@@ -1342,8 +1363,12 @@ export function useKartenInteraktion({
     setAuswahl(null);
   };
   // Freies-Zeichen-Platzieren starten/abbrechen.
-  const onZeichenPlatzierenStart = (spec: FreiesZeichenUpdate) => {
-    dispatch({ t: 'zeichen', spec });
+  /**
+   * Startet den Stempel. `benennung` nennt den gewählten Katalogeintrag (die Schnellwahl weiß, ob
+   * RTW oder KTW gemeint war); ohne sie gilt `stempelName` des Zeichens.
+   */
+  const onZeichenPlatzierenStart = (spec: FreiesZeichenUpdate, benennung?: StempelBenennung) => {
+    dispatch({ t: 'zeichen', spec, benennung: benennung ?? stempelName(spec.zeichen_spec) });
     setZeichenSerieAnzahl(0);
     setAuswahl(null);
   };
@@ -1591,6 +1616,7 @@ export function useKartenInteraktion({
     onBildPlatzieren,
     onBildPlatzierenFertig,
     onZeichenPlatzierenStart,
+    zeichenBenennung,
     onZeichenPlatzierenAbbrechen,
     onZeichenPlatzierenFertig,
     onMessenStart,

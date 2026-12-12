@@ -236,7 +236,7 @@ export default function LagekartePage() {
   // Kartenfuß; offen steht höchstens eins von beiden. `quelle` sagt, ob sie das Suchfeld fokussiert.
   const schnellwahlId = useId();
   const [schnellwahl, setSchnellwahl] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
-  const schalteSchnellwahl = useCallback((quelle: 'maus' | 'touch') => {
+  const toggleSchnellwahl = useCallback((quelle: 'maus' | 'touch') => {
     setSchnellwahl((alt) => (alt ? null : { quelle }));
     setWerkzeugmenueOffen(false);
   }, []);
@@ -603,6 +603,7 @@ export default function LagekartePage() {
     onAbschnittZeichnenStart,
     onZoneZeichnenStart,
     onZeichenPlatzierenStart,
+    zeichenBenennung,
     onZeichenPlatzierenAbbrechen,
     onZeichenPlatzierenFertig,
     onZoneZeichnenFertig,
@@ -1030,10 +1031,13 @@ export default function LagekartePage() {
   /**
    * Taste Z öffnet die Schnellwahl (LLH-2575), mit Fokus im Suchfeld. Nicht beim Schreiben, nicht
    * mit Strg/Alt/Meta (Strg+Z ist Rückgängig), nicht bei offenem Overlay (Dialog, Menü,
-   * Werkzeugmenü, Schnellwahl selbst).
+   * Werkzeugmenü, Schnellwahl selbst). Läuft ein anderer exklusiver Modus (Zone, Bearbeiten, Messen,
+   * Platzieren), bleibt Z still: ein Tastendruck verwürfe sonst eine halbe Figur ohne Quittung. Im
+   * Stempel wechselt Z das Zeichen.
    */
+  const zSperre = exklusiverModusAktiv && !zeichenPlatzieren;
   useEffect(() => {
-    if (!darfSchreiben) return;
+    if (!darfSchreiben || zSperre) return;
     const taste = (e: KeyboardEvent) => {
       if (e.key !== 'z' && e.key !== 'Z') return;
       if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1046,7 +1050,7 @@ export default function LagekartePage() {
     };
     window.addEventListener('keydown', taste);
     return () => window.removeEventListener('keydown', taste);
-  }, [darfSchreiben]);
+  }, [darfSchreiben, zSperre]);
 
   // Eigenposition: nur auf dem Gerät, beim ersten Standort einmal anfliegen; danach folgt die Karte
   // nicht, der Ausschnitt bleibt frei verschiebbar. Der Anflug rahmt den Genauigkeitskreis ein und
@@ -1841,7 +1845,7 @@ export default function LagekartePage() {
     : zeichenPlatzieren
       ? {
           art: 'zeichen',
-          name: stempelName(zeichenPlatzieren.zeichen_spec).name,
+          name: (zeichenBenennung ?? stempelName(zeichenPlatzieren.zeichen_spec)).name,
           anzahl: zeichenSerieAnzahl,
           onFertig: onZeichenPlatzierenFertig,
           escBeendet: true,
@@ -1858,7 +1862,8 @@ export default function LagekartePage() {
           ? { art: 'verortet', meldung: verortetMeldung }
           : null;
 
-  // Kein Hook: hier steht die Seite nach der frühen Rückgabe beim Laden. Die Zeichnung ist gecacht.
+  // Kein Hook: hier steht die Seite nach der frühen Rückgabe beim Laden. `stempelZeiger` merkt sich
+  // den Wert je Zeichen und Theme.
   const stempelZeigerWert = zeichenPlatzieren
     ? stempelZeiger(zeichenPlatzieren.zeichen_spec, zeichenTheme)
     : null;
@@ -2010,7 +2015,7 @@ export default function LagekartePage() {
             ? {
                 offen: schnellwahl != null,
                 steuert: schnellwahlId,
-                onUmschalten: schalteSchnellwahl,
+                onUmschalten: toggleSchnellwahl,
               }
             : undefined
         }
@@ -2040,7 +2045,7 @@ export default function LagekartePage() {
             quelle={schnellwahl.quelle}
             onSchliessen={() => setSchnellwahl(null)}
             onWahl={onZeichenPlatzierenStart}
-            onEigenes={() => setZeichenWahl({ offen: true, quelle: schnellwahl.quelle })}
+            onEigenes={(quelle) => setZeichenWahl({ offen: true, quelle })}
             knopf={() => document.querySelector<HTMLElement>(`[data-lfh="${ZEICHEN_KNOPF}"]`)}
           />
         )}
