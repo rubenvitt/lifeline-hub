@@ -190,10 +190,13 @@ describe('StatusKatalogTab', () => {
    * jede Kräfteübersicht falsch ein, und `fms_anker: null` hält den Anker frei, statt eine
    * Ziffer zu erfinden. Ein Test, der nur zählt, bliebe bei beidem grün.
    *
+   * `sortier: 30` (höchste Sortierung 20 + 10): der neue Status steht hinten und wird nicht
+   * Anfangsstatus neuer Dispositionen, das ist der erste „gebunden“ nach Sortierung (LLH-2370).
+   *
    * Der Knopf trägt den Namen des früheren Dialog-Knopfes, deshalb gelten die Rechte-Prüfungen
    * oben unverändert.
    */
-  it('die Schnellerfassung legt mit Label und den Vorgaben des alten Dialogs an', async () => {
+  it('die Schnellerfassung legt mit Label hinter dem Bestand an (LLH-2370)', async () => {
     const ruempfe: unknown[] = [];
     server.use(
       http.post('/api/vehicle-statuses', async ({ request }) => {
@@ -223,7 +226,7 @@ describe('StatusKatalogTab', () => {
           kategorie: 'gebunden',
           farbe: null,
           fms_anker: null,
-          sortier: 0,
+          sortier: 30,
         },
       ]),
     );
