@@ -16,6 +16,8 @@ mod benutzer;
 mod benutzer_einstellungen;
 #[path = "../betreiber.rs"]
 mod betreiber;
+#[path = "../cookie_praefix.rs"]
+mod cookie_praefix;
 #[path = "../einmalpasswort.rs"]
 mod einmalpasswort;
 #[path = "../maschinenzugang.rs"]

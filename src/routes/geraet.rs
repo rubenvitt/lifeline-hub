@@ -5,7 +5,7 @@
 //! (`crate::geraet::darf_route`).
 
 use crate::app::AppState;
-use crate::auth::session::{self, SichererTransport, SESSION_COOKIE};
+use crate::auth::session::{self, SichererTransport};
 use crate::einsatz::berechtigung::gesperrt_fuer_geraet;
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLeitungszugriff, EinsatzLesezugriff};
@@ -548,8 +548,8 @@ pub async fn koppeln(
         state.live.melde_kopplung_ende(ein.kopplung_id);
     }
     // Eine übrig gebliebene Sitzung im Browser (etwa einer Person) stünde sonst verwaist da.
-    if let Some(alt) = jar.get(SESSION_COOKIE) {
-        let beendet = session::loeschen(&state.pool, alt.value()).await?;
+    if let Some(alt) = session::sitzungs_token(&jar, secure) {
+        let beendet = session::loeschen(&state.pool, alt).await?;
         state.live.melde_sitzung_ende(beendet);
     }
     let jar = jar.add(crate::routes::auth::geraet_session_cookie(token, secure));

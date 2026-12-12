@@ -13,7 +13,7 @@
 //! nicht (keine Routenliste, 403).
 
 use crate::app::AppState;
-use crate::auth::session::{hash_token, CurrentUser, SESSION_COOKIE};
+use crate::auth::session::{hash_token, CurrentUser, SitzungsCookie};
 use crate::benachrichtigung::BenachrichtigungArt;
 use crate::error::AppError;
 use crate::extract::JsonBody;
@@ -25,7 +25,6 @@ use crate::web_push::repo::Wahl;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::Json;
-use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -101,9 +100,11 @@ fn ios_push(state: &AppState) -> Result<&IosPush, AppError> {
 }
 
 /// Der Hash des Sitzungstokens; `CurrentUser` hat das Cookie schon geprüft.
-fn sitzung(jar: &CookieJar) -> Result<String, AppError> {
-    jar.get(SESSION_COOKIE)
-        .map(|c| hash_token(c.value()))
+fn sitzung(cookie: &SitzungsCookie) -> Result<String, AppError> {
+    cookie
+        .0
+        .as_deref()
+        .map(hash_token)
         .ok_or(AppError::Unauthorized)
 }
 
@@ -117,14 +118,20 @@ fn kennung_pruefen(kennung: &str) -> Result<(), AppError> {
 pub async fn stand(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
-    jar: CookieJar,
+    cookie: SitzungsCookie,
     Query(abfrage): Query<KennungAbfrage>,
 ) -> Result<Json<IosPushStand>, AppError> {
     ios_push(&state)?;
     kennung_pruefen(&abfrage.kennung)?;
     let anmeldung = repo::anmeldung(&state.pool, benutzer.id, &abfrage.kennung).await?;
     let an_dieser_sitzung = anmeldung.is_some()
-        && repo::an_sitzung(&state.pool, benutzer.id, &abfrage.kennung, &sitzung(&jar)?).await?;
+        && repo::an_sitzung(
+            &state.pool,
+            benutzer.id,
+            &abfrage.kennung,
+            &sitzung(&cookie)?,
+        )
+        .await?;
     let relais_gesperrt = repo::relais_zugang(&state.pool)
         .await?
         .is_some_and(|z| z.gesperrt);
@@ -161,7 +168,7 @@ pub async fn stand(
 pub async fn anmelden(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
-    jar: CookieJar,
+    cookie: SitzungsCookie,
     JsonBody(req): JsonBody<IosPushAnmeldung>,
 ) -> Result<StatusCode, AppError> {
     ios_push(&state)?;
@@ -206,7 +213,7 @@ pub async fn anmelden(
     repo::anmelden(
         &state.pool,
         benutzer.id,
-        &sitzung(&jar)?,
+        &sitzung(&cookie)?,
         &repo::Eingabe {
             kennung: &req.kennung,
             token: &token.to_ascii_lowercase(),

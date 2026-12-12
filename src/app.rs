@@ -3553,6 +3553,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         // auch ohne Sitzung (Anmeldung). Außerhalb von Zulassung und Spiegel-Anträgen, die eine
         // Schreibanfrage sonst schon zählen oder als Antrag verbuchen; innerhalb von `no-store`,
         // Request-ID und Schutzköpfen, damit die 403 sie trägt.
+        // Übergang des Sitzungs-Cookies auf `__Host-` (LLH-2397, ADR-0180): eine Sitzung von vor
+        // dem Update kommt unter TLS einmal noch unter dem alten Namen und geht unter dem neuen
+        // zurück. Außerhalb von Zulassung, Spiegel-Anträgen und Stammdaten-Meldung, die die
+        // Sitzung schon lesen könnten; innerhalb der Herkunftsprüfung.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::auth::cookie_uebergang::cookie_uebergang,
+        ))
         .layer(axum::middleware::from_fn(crate::origin_check::origin_check))
         // `no-store` unter `/api/`, wo die Route keinen Cache-Kopf setzt (LLH-2191,
         // `src/AGENTS.md`, „Schutzköpfe“). Außerhalb der Kompression, sonst bliebe JSON roh

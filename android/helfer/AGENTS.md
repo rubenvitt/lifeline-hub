@@ -79,7 +79,9 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   aus. Für eine Kopplung startet der Dienst nie von selbst (`START_NOT_STICKY`); nur die
   eingeschaltete Alarmierung hält ihn mit `START_STICKY` und startet ihn nach Neustart und Update
   (Abschnitt „Alarme“).
-- **Sitzung verschlüsselt:** das Cookie `lifeline_sid` liegt nur AES/GCM-verschlüsselt mit einem
+- **Sitzung verschlüsselt:** das Cookie `lifeline_sid` (beim Server unter TLS
+  `__Host-lifeline_sid`; die App schickt beide Namen und speichert nur den Wert, ADR-0180) liegt
+  nur AES/GCM-verschlüsselt mit einem
   Schlüssel aus dem Android Keystore in den privaten Einstellungen (`dienste/Sitzungsablage.kt`),
   keine Sicherung (`allowBackup="false"`), Anfragen nur über `dienste/Serververbindung.kt`, ohne
   Weiterleitungen (`instanceFollowRedirects = false` an jeder Anfrage; eine 3xx-Antwort gilt als
