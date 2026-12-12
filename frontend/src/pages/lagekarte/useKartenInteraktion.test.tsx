@@ -665,7 +665,8 @@ describe('useKartenInteraktion — freies Zeichen platzieren (LFH-170)', () => {
     // gelaufen ist.
     await waitFor(() => expect(result.current.zeichenSerieAnzahl).toBe(1));
     expect(result.current.zeichenPlatzieren).toEqual({ zeichen_spec: STELLE, label: 'X' });
-    expect(erfolg).toHaveBeenCalledWith('Taktisches Zeichen angelegt');
+    // Ohne Rückgängig-Quittung meldet `erfolg`, mit dem Namen des Zeichens (LLH-2575).
+    expect(erfolg).toHaveBeenCalledWith(expect.stringMatching(/ gesetzt$/));
   });
 
   // „Zuletzt verwendet" zählt nur, was wirklich angelegt wurde — als Paar, sonst wäre ein Merken
@@ -736,9 +737,9 @@ describe('useKartenInteraktion — freies Zeichen platzieren (LFH-170)', () => {
     expect(erfolg).toHaveBeenCalledWith('Zone aufgehoben');
   });
 
-  it('Doppelklick legt nur EIN freies Zeichen an (isPending-Guard, kein Duplikat)', async () => {
-    // Mutation pending halten, damit der zweite Klick den Guard trifft. legeFreiesZeichenAn ist
-    // nicht idempotent, ein zweiter Aufruf legte ein Duplikat an.
+  it('Doppelklick (dieselbe Stelle) legt nur EIN freies Zeichen an, kein Duplikat', async () => {
+    // Mutation pending halten: auch dann bleibt der zweite Klick derselben Stelle ohne POST.
+    // legeFreiesZeichenAn ist nicht idempotent, ein zweiter Aufruf legte ein Duplikat an.
     let aufloesen: (v: { id: number }) => void = () => {};
     freieZeichenApi.legeFreiesZeichenAn.mockReset();
     freieZeichenApi.legeFreiesZeichenAn.mockImplementation(
@@ -751,10 +752,13 @@ describe('useKartenInteraktion — freies Zeichen platzieren (LFH-170)', () => {
     act(() => result.current.onZeichenPlatzierenStart({ zeichen_spec: STELLE }));
     act(() => result.current.onKarteKlick({ lng: 8.6, lat: 50.1 }));
     await waitFor(() => expect(freieZeichenApi.legeFreiesZeichenAn).toHaveBeenCalledTimes(1));
-    // zweiter Klick, während die erste Mutation noch pending ist → Guard greift
-    act(() => result.current.onKarteKlick({ lng: 8.7, lat: 50.2 }));
+    act(() => result.current.onKarteKlick({ lng: 8.6, lat: 50.1 }));
     await new Promise((r) => setTimeout(r, 15));
     expect(freieZeichenApi.legeFreiesZeichenAn).toHaveBeenCalledTimes(1);
+    // Ein Tipp an einer anderen Stelle setzt dagegen sofort, auch während der POST läuft
+    // (Stempel, LLH-2575: schnelles Tippen ist der Normalfall, kein Tipp geht still verloren).
+    act(() => result.current.onKarteKlick({ lng: 8.7, lat: 50.2 }));
+    await waitFor(() => expect(freieZeichenApi.legeFreiesZeichenAn).toHaveBeenCalledTimes(2));
     aufloesen({ id: 1 });
     freieZeichenApi.legeFreiesZeichenAn.mockReset();
     freieZeichenApi.legeFreiesZeichenAn.mockImplementation(() => Promise.resolve({ id: 42 }));
@@ -803,11 +807,6 @@ describe('useKartenInteraktion — Serienmodus freies Zeichen (LFH-332)', () => 
     );
   }
 
-  it('ist Vorgabe AN', () => {
-    const { result } = rendere();
-    expect(result.current.zeichenSerie).toBe(true);
-  });
-
   // Der Modus überlebt den erfolgreichen POST, erst „Fertig" beendet ihn.
   it('nach erfolgreichem Speichern bleibt der Platzier-Modus aktiv — erst „Fertig" beendet ihn', async () => {
     freieZeichenApi.legeFreiesZeichenAn.mockClear();
@@ -828,17 +827,65 @@ describe('useKartenInteraktion — Serienmodus freies Zeichen (LFH-332)', () => 
     expect(result.current.zeichenPlatzieren).toBeNull();
   });
 
-  // Die Gegenprobe belegt, dass onSuccess den aktuellen Schalterwert liest, nicht den bei Anlage
-  // der Mutation.
-  it('mit ausgeschalteter Serie endet der Modus nach dem Speichern wie zuvor', async () => {
+  // Stempel (LLH-2575): jede Quittung nimmt genau ihr Zeichen zurück, im Einsatz des Anlegens.
+  it('„Rückgängig“ der Quittung löscht das gesetzte Zeichen und zählt zurück', async () => {
     freieZeichenApi.legeFreiesZeichenAn.mockClear();
-    const { result } = rendere();
-    act(() => result.current.onZeichenPlatzierenStart({ zeichen_spec: STELLE }));
-    act(() => result.current.setZeichenSerie(false));
-
+    freieZeichenApi.loescheFreiesZeichen.mockClear();
+    const rueckgaengig = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ id }: { id: number }) =>
+        useKartenInteraktion({
+          einsatzId: id,
+          darfSchreiben: true,
+          waehlbarRef: { current: [] },
+          beginneHandlung: () => vi.fn(),
+          verwirfHandlung: vi.fn(),
+          erfolg: vi.fn(),
+          rueckgaengig,
+        }),
+      { wrapper: wrapper(), initialProps: { id: 1 } },
+    );
+    act(() =>
+      result.current.onZeichenPlatzierenStart(
+        { zeichen_spec: STELLE },
+        { kuerzel: 'KTW', name: 'Krankentransportwagen' },
+      ),
+    );
     await platziere(result, 8.6, 50.1, 1);
+    await waitFor(() => expect(result.current.zeichenSerieAnzahl).toBe(1));
+    // Die Quittung nennt den gewählten Eintrag, das Kürzel erklärt daneben.
+    expect(rueckgaengig).toHaveBeenCalledWith(
+      'Krankentransportwagen (KTW) gesetzt',
+      expect.any(Function),
+    );
+
+    // Zwischen Setzen und Rücknahme wechselt der Einsatz: gelöscht wird im Einsatz des Anlegens.
+    rerender({ id: 2 });
+    act(() => rueckgaengig.mock.calls[0][1]());
+    await waitFor(() =>
+      expect(freieZeichenApi.loescheFreiesZeichen).toHaveBeenCalledExactlyOnceWith(1, 42),
+    );
+    await waitFor(() => expect(result.current.zeichenSerieAnzahl).toBe(0));
+    expect(result.current.zeichenPlatzieren).toEqual({ zeichen_spec: STELLE });
+  });
+
+  it('fällt das Schreibrecht weg, endet der Stempel', async () => {
+    const { result, rerender } = renderHook(
+      ({ darf }: { darf: boolean }) =>
+        useKartenInteraktion({
+          einsatzId: 1,
+          darfSchreiben: darf,
+          waehlbarRef: { current: [] },
+          beginneHandlung: () => vi.fn(),
+          verwirfHandlung: vi.fn(),
+          erfolg: vi.fn(),
+        }),
+      { wrapper: wrapper(), initialProps: { darf: true } },
+    );
+    act(() => result.current.onZeichenPlatzierenStart({ zeichen_spec: STELLE }));
+    expect(result.current.zeichenPlatzieren).not.toBeNull();
+    rerender({ darf: false });
     await waitFor(() => expect(result.current.zeichenPlatzieren).toBeNull());
-    expect(result.current.zeichenSerieAnzahl).toBe(0);
   });
 
   it('ein neuer Platzier-Start setzt den Serien-Zähler zurück', async () => {

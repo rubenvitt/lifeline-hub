@@ -36,6 +36,7 @@ import {
   fuellfarbe,
   type FreiesZeichenEingabe,
 } from '../../zeichen/freiesZeichen';
+import { kuerzelZu } from '../../zeichen/wortkatalog';
 import { serverJetzt } from '../../offline/serveruhr';
 
 export type MarkerTyp =
@@ -474,7 +475,8 @@ export function buildFreieZeichenMarker(
       id: z.id,
       lat: z.lat,
       lon: z.lon,
-      label: z.label ?? FREIES_ZEICHEN_ERSATZLABEL,
+      // Ohne Bezeichnung trägt die Karte das Kürzel aus dem Wortkatalog (LLH-2575).
+      label: z.label ?? kuerzelZu(z.zeichen_spec) ?? FREIES_ZEICHEN_ERSATZLABEL,
       farbe: fuellfarbe(freiesZeichenBild(eingabe).spec) ?? FREIES_ZEICHEN_TINTE,
       freiesZeichen: eingabe,
       trefferDurchmesser: token.controlHeight,

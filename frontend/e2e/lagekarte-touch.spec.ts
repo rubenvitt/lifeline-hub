@@ -4,7 +4,7 @@ import {
   objektListe,
   objektZeile,
   oeffneEbenenGruppe,
-  oeffneZeichenWahl,
+  oeffneSchnellwahl,
   waehleWerkzeug,
   werkzeugmenue,
 } from './leisten-kern';
@@ -1357,16 +1357,22 @@ for (const viewport of [
       );
     });
 
-    test('Taktisches Zeichen: Tipp setzt, „Fertig" im Band beendet', async ({ page }) => {
+    test('Stempel: Schnellwahl per Finger, Tipp setzt, „Fertig" im Band beendet', async ({
+      page,
+    }) => {
       await oeffneKarte(page);
-      // „Weitere …" im Werkzeugmenü öffnet den Zeichen-Picker als Dialog (LLH-1038).
-      const wahl = await oeffneZeichenWahl(page, true);
-      await wahl.getByRole('button', { name: 'Platzieren', exact: true }).tap();
-      await expect(wahl).toBeHidden();
+      // Der Knopf „Zeichen“ öffnet die Schnellwahl (LLH-2575); per Finger ohne Fokus im Suchfeld.
+      const wahl = await oeffneSchnellwahl(page, true);
+      const suche = wahl.getByRole('combobox', { name: 'Zeichen suchen' });
+      await expect(suche).not.toBeFocused();
+      await suche.tap();
+      await suche.fill('rtw');
+      await wahl.getByRole('option', { name: /Rettungswagen/ }).tap();
+      await expect(wahl).toHaveCount(0);
 
       await leisteZu(page);
-      await expect(band(page)).toContainText('Taktisches Zeichen');
-      await tippeFrei(page, 'Taktisches Zeichen');
+      await expect(band(page)).toContainText('Stempel · Rettungswagen');
+      await tippeFrei(page, 'Stempel');
       await expect
         .poll(
           async () =>
@@ -1378,8 +1384,8 @@ for (const viewport of [
           { message: 'Freies Zeichen ist gespeichert' },
         )
         .toBe(1);
-      // Serie ist Vorgabe: der Modus bleibt, bis „Fertig" getippt wird.
-      await expect(band(page)).toContainText('1 platziert');
+      // Der Stempel bleibt, bis „Fertig" getippt wird.
+      await expect(band(page)).toContainText('1 gesetzt');
       await band(page).getByRole('button', { name: 'Fertig' }).tap();
       await expect(band(page)).toHaveCount(0);
       // Zurück im Zustand vor dem Modus: „Zeichenwerkzeuge" ändert die Leiste nicht (LLH-1038).

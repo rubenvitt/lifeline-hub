@@ -78,6 +78,7 @@ import { kontextEintraege, kontextMenueItems, kopiereKoordinate } from './lageka
 import ZeichenHierDialog from './lagekarte/ZeichenHierDialog';
 import ZeichenWahlDialog from './lagekarte/ZeichenWahlDialog';
 import Werkzeugmenue from './lagekarte/Werkzeugmenue';
+import Schnellwahl from './lagekarte/Schnellwahl';
 import type { GriffModus, KantenAus } from './lagekarte/bildGriffe';
 import Sidebar, { platzierObjekt } from './lagekarte/Sidebar';
 import Inspector from './lagekarte/Inspector';
@@ -123,6 +124,7 @@ import KartenUeberlagerung, {
   GrundlageHinweis,
   GrundlageLeiste,
   ZEICHENWERKZEUGE_KNOPF,
+  ZEICHEN_KNOPF,
 } from './lagekarte/KartenUeberlagerung';
 import { erzeugeZeigerQuelle } from './lagekarte/mausPosition';
 import { startAnsicht } from './lagekarte/startAnsicht';
@@ -144,6 +146,9 @@ import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { useSprungSperre } from '../einsatz/useSprungSperre';
 import { modulName } from '../einsatz/modulRegistry';
 import { waermeVokabularAuf } from './lagekarte/zeichenWahl';
+import { stempelName } from './lagekarte/stempelName';
+import { stempelZeiger } from './lagekarte/stempelZeiger';
+import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { WIRD_GEHOLT_WORT, isAnhangWirdGeholt } from '../api/anhangAbruf';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { aufServeruhr } from '../offline/serveruhr';
@@ -227,6 +232,14 @@ export default function LagekartePage() {
   // Dialog; die Quelle sagt, ob er das Suchfeld fokussiert.
   const werkzeugmenueId = useId();
   const [werkzeugmenueOffen, setWerkzeugmenueOffen] = useState(false);
+  // Schnellwahl am Knopf „Zeichen“ (LLH-2575): wie das Werkzeugmenü ein Geschwister des Knopfs im
+  // Kartenfuß; offen steht höchstens eins von beiden. `quelle` sagt, ob sie das Suchfeld fokussiert.
+  const schnellwahlId = useId();
+  const [schnellwahl, setSchnellwahl] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
+  const toggleSchnellwahl = useCallback((quelle: 'maus' | 'touch') => {
+    setSchnellwahl((alt) => (alt ? null : { quelle }));
+    setWerkzeugmenueOffen(false);
+  }, []);
   // Livebild der Drohne (LLH-2107): die Quelle, deren Fenster über der Karte steht.
   const [livebildQuelle, setLivebildQuelle] = useState<string | null>(null);
   const [zeichenWahl, setZeichenWahl] = useState<{ offen: boolean; quelle: 'maus' | 'touch' }>({
@@ -332,6 +345,7 @@ export default function LagekartePage() {
   // Fällt das Schreibrecht weg (eingefrorener Stand, Rolle), ist das Menü zu und bleibt es auch
   // danach — im Render statt per Effekt (React: State bei Prop-Wechsel anpassen).
   if (!darfSchreiben && werkzeugmenueOffen) setWerkzeugmenueOffen(false);
+  if (!darfSchreiben && schnellwahl) setSchnellwahl(null);
 
   // Abschnittsflächen für die Karte mit stabiler Identität: die Karte setzt sie bei neuer Liste
   // per `setData` neu, und die Seite rendert bei jedem Eigenpositions-Fix (LFH-945, D5).
@@ -550,8 +564,6 @@ export default function LagekartePage() {
     zeichenPlatzieren,
     messForm,
     exklusiverModusAktiv,
-    zeichenSerie,
-    setZeichenSerie,
     zeichenSerieAnzahl,
     zoneSerie,
     setZoneSerie,
@@ -591,6 +603,7 @@ export default function LagekartePage() {
     onAbschnittZeichnenStart,
     onZoneZeichnenStart,
     onZeichenPlatzierenStart,
+    zeichenBenennung,
     onZeichenPlatzierenAbbrechen,
     onZeichenPlatzierenFertig,
     onZoneZeichnenFertig,
@@ -624,6 +637,8 @@ export default function LagekartePage() {
     beginneHandlung: kartenFehler.beginne,
     verwirfHandlung: kartenFehler.verwirf,
     erfolg,
+    rueckgaengig: (text, aufRueckgaengig) =>
+      zeigeRueckgaengig(message, text, aufRueckgaengig, 'lagekarte-stempel'),
     warnung: (text) => message.warning(text),
   });
 
@@ -990,6 +1005,52 @@ export default function LagekartePage() {
     window.addEventListener('keydown', taste);
     return () => window.removeEventListener('keydown', taste);
   }, [messForm, onMessenBeenden]);
+
+  /**
+   * Esc beendet den Stempel wie „Fertig“ (LLH-2575), einstufig: es gibt keine Figur zu verwerfen,
+   * das Gesetzte bleibt. Muster wie beim Messen: nicht beim Schreiben, nicht bei offenem Overlay
+   * (Schnellwahl, Werkzeugmenü, Dialog).
+   */
+  const stempelLaeuft = zeichenPlatzieren != null;
+  const stempelBeendenRef = useRef(onZeichenPlatzierenFertig);
+  stempelBeendenRef.current = onZeichenPlatzierenFertig;
+  useEffect(() => {
+    if (!stempelLaeuft) return;
+    const taste = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.repeat) return;
+      const ziel = e.target instanceof Element ? e.target : null;
+      if (ziel?.closest('input, textarea, [contenteditable="true"]')) return;
+      if (escGehoertOverlay(e)) return;
+      e.preventDefault();
+      stempelBeendenRef.current();
+    };
+    window.addEventListener('keydown', taste);
+    return () => window.removeEventListener('keydown', taste);
+  }, [stempelLaeuft]);
+
+  /**
+   * Taste Z öffnet die Schnellwahl (LLH-2575), mit Fokus im Suchfeld. Nicht beim Schreiben, nicht
+   * mit Strg/Alt/Meta (Strg+Z ist Rückgängig), nicht bei offenem Overlay (Dialog, Menü,
+   * Werkzeugmenü, Schnellwahl selbst). Läuft ein anderer exklusiver Modus (Zone, Bearbeiten, Messen,
+   * Platzieren), bleibt Z still: ein Tastendruck verwürfe sonst eine halbe Figur ohne Quittung. Im
+   * Stempel wechselt Z das Zeichen.
+   */
+  const zSperre = exklusiverModusAktiv && !zeichenPlatzieren;
+  useEffect(() => {
+    if (!darfSchreiben || zSperre) return;
+    const taste = (e: KeyboardEvent) => {
+      if (e.key !== 'z' && e.key !== 'Z') return;
+      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const ziel = e.target instanceof Element ? e.target : null;
+      if (ziel?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (escGehoertOverlay(e)) return;
+      e.preventDefault();
+      setWerkzeugmenueOffen(false);
+      setSchnellwahl({ quelle: 'maus' });
+    };
+    window.addEventListener('keydown', taste);
+    return () => window.removeEventListener('keydown', taste);
+  }, [darfSchreiben, zSperre]);
 
   // Eigenposition: nur auf dem Gerät, beim ersten Standort einmal anfliegen; danach folgt die Karte
   // nicht, der Ausschnitt bleibt frei verschiebbar. Der Anflug rahmt den Genauigkeitskreis ein und
@@ -1784,11 +1845,10 @@ export default function LagekartePage() {
     : zeichenPlatzieren
       ? {
           art: 'zeichen',
-          serie: zeichenSerie,
-          onSerieWechsel: setZeichenSerie,
+          name: (zeichenBenennung ?? stempelName(zeichenPlatzieren.zeichen_spec)).name,
           anzahl: zeichenSerieAnzahl,
-          onAbbrechen: onZeichenPlatzierenAbbrechen,
           onFertig: onZeichenPlatzierenFertig,
+          escBeendet: true,
         }
       : bildPlatzierenId != null
         ? {
@@ -1802,15 +1862,32 @@ export default function LagekartePage() {
           ? { art: 'verortet', meldung: verortetMeldung }
           : null;
 
+  // Kein Hook: hier steht die Seite nach der frühen Rückgabe beim Laden. `stempelZeiger` merkt sich
+  // den Wert je Zeichen und Theme.
+  const stempelZeigerWert = zeichenPlatzieren
+    ? stempelZeiger(zeichenPlatzieren.zeichen_spec, zeichenTheme)
+    : null;
+
   const karte = (
     <div
       data-lfh="kartenspalte"
       // Ein Tipp setzt eine Position: das Fadenkreuz zeigt es statt eines Satzes (LFH-1083,
       // `lagekarte.css`). Bild einpassen zieht an Griffen und behält deren Zeiger.
+      // Der Stempel trägt sein Zeichen halbdurchsichtig am Zeiger (LLH-2575).
       className={
-        platzierungZiel != null || zeichenPlatzieren != null ? 'lfh-karte-setzen' : undefined
+        zeichenPlatzieren != null
+          ? 'lfh-karte-setzen lfh-karte-stempel'
+          : platzierungZiel != null
+            ? 'lfh-karte-setzen'
+            : undefined
       }
-      style={{ flex: 1, minWidth: 0, minHeight: 0, position: 'relative' }}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        position: 'relative',
+        ...(stempelZeigerWert ? { ['--lfh-stempel-zeiger' as string]: stempelZeigerWert } : {}),
+      }}
     >
       <Kartenflaeche
         ref={kartenRef}
@@ -1933,12 +2010,24 @@ export default function LagekartePage() {
         }
         // Ohne Schreibrecht (auch im eingefrorenen Stand) kein Knopf; die Leiste bleibt, wie sie
         // ist (Spec `lagekarte-kartenleiste`).
+        zeichen={
+          darfSchreiben
+            ? {
+                offen: schnellwahl != null,
+                steuert: schnellwahlId,
+                onUmschalten: toggleSchnellwahl,
+              }
+            : undefined
+        }
         zeichenwerkzeuge={
           darfSchreiben
             ? {
                 offen: werkzeugmenueOffen,
                 steuert: werkzeugmenueId,
-                onUmschalten: () => setWerkzeugmenueOffen((offen) => !offen),
+                onUmschalten: () => {
+                  setSchnellwahl(null);
+                  setWerkzeugmenueOffen((offen) => !offen);
+                },
               }
             : undefined
         }
@@ -1949,14 +2038,22 @@ export default function LagekartePage() {
       <KartenFuss>
         {/* Das Werkzeugmenü steht oben im Fuß-Rahmen: neben der Knopfspalte, über allen Bändern,
             nie darüber (LLH-1038, design.md D1). */}
+        {/* Die Schnellwahl am Knopf „Zeichen“ steht an derselben Stelle (LLH-2575). */}
+        {darfSchreiben && schnellwahl && (
+          <Schnellwahl
+            id={schnellwahlId}
+            quelle={schnellwahl.quelle}
+            onSchliessen={() => setSchnellwahl(null)}
+            onWahl={onZeichenPlatzierenStart}
+            onEigenes={(quelle) => setZeichenWahl({ offen: true, quelle })}
+            knopf={() => document.querySelector<HTMLElement>(`[data-lfh="${ZEICHEN_KNOPF}"]`)}
+          />
+        )}
         {darfSchreiben && werkzeugmenueOffen && (
           <Werkzeugmenue
             id={werkzeugmenueId}
             onSchliessen={() => setWerkzeugmenueOffen(false)}
             onZone={onZoneZeichnenStart}
-            onZeichen={onZeichenPlatzierenStart}
-            onWeitere={(quelle) => setZeichenWahl({ offen: true, quelle })}
-            zeichenLaeuft={zeichenPlatzieren != null}
             knopf={() =>
               document.querySelector<HTMLElement>(`[data-lfh="${ZEICHENWERKZEUGE_KNOPF}"]`)
             }
@@ -2168,9 +2265,6 @@ export default function LagekartePage() {
         onPlatzierenAbbrechen={onPlatzierenAbbrechen}
         onAbschnittZeichnenStart={onAbschnittZeichnenStart}
         onZeichenPlatzierenAbbrechen={onZeichenPlatzierenAbbrechen}
-        zeichenSerie={zeichenSerie}
-        onZeichenSerieWechsel={setZeichenSerie}
-        zeichenSerieAnzahl={zeichenSerieAnzahl}
         onZeichenPlatzierenFertig={onZeichenPlatzierenFertig}
         modusBedienung={breit ? 'band' : 'fuss'}
         platzierModus={platzierModus}
@@ -2371,7 +2465,8 @@ export default function LagekartePage() {
           {karte}
           {leiste}
         </div>
-        {/* „Weitere …“ im Werkzeugmenü (LLH-1038): der Picker als Dialog, Entwurf bleibt. */}
+        {/* „Eigenes Zeichen zusammensetzen …“ der Schnellwahl (LLH-2575; bis LLH-2578 der Picker als
+            Dialog), Entwurf bleibt. */}
         {darfSchreiben && (
           <ZeichenWahlDialog
             offen={zeichenWahl.offen}
