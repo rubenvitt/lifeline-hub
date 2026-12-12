@@ -341,6 +341,7 @@ describe('LageberichtDetailPage — gescheiterte Freigabe (LFH-535)', () => {
     vi.mocked(lageberichteApi.aktualisiereLagebericht).mockResolvedValue(
       bericht({ status: 'entwurf' }) as never,
     );
+    vi.mocked(lageberichteApi.pruefeAussen).mockResolvedValue({ links: 0, monitors: 0, names: [] });
     // Die Suite fährt ohne `clearMocks`: der Zähler liefe sonst über die Tests der Datei weiter.
     vi.mocked(lageberichteApi.gibLageberichtFrei).mockClear();
   });
@@ -348,7 +349,10 @@ describe('LageberichtDetailPage — gescheiterte Freigabe (LFH-535)', () => {
   async function oeffneFreigabe() {
     renderBei('/einsaetze/1/lageberichte/9');
     await userEvent.click(await screen.findByRole('button', { name: 'Freigeben' }));
-    return screen.findByRole('dialog', { name: 'Lagebericht freigeben?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Lagebericht freigeben?' });
+    // Bis die Namensprüfung zurück ist, lädt der Knopf (LLH-2334).
+    await waitFor(() => expect(dialog.querySelector('.ant-btn-loading')).toBeNull());
+    return dialog;
   }
 
   /** Siehe `BefehlDetailPage.test.tsx` — dort steht die Begründung dieser Abfrage. */
@@ -436,6 +440,63 @@ describe('LageberichtDetailPage — gescheiterte Freigabe (LFH-535)', () => {
 
     await waitFor(() => expect(dialog).not.toHaveClass('ant-zoom-leave'));
     expect(within(dialog).queryByText('Abschnitt „Auftrag" ist leer')).toBeNull();
+  });
+});
+
+describe('LageberichtDetailPage — Zusammenfassung geht nach außen (LLH-2334)', () => {
+  const satz =
+    'Geht mit der Freigabe nach außen: an 2 Lagebild-Links und 1 externen Monitor. Keine Namen.';
+
+  beforeEach(() => {
+    vi.mocked(einsaetzeApi.ladeEinsatz).mockResolvedValue({
+      id: 1,
+      status: 'aktiv',
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+      bezeichnung: 'Übung',
+    } as never);
+    const entwurf = bericht({
+      status: 'entwurf',
+      abschnitte: [{ schluessel: 'zusammenfassung', text: 'Herr Müller versorgt.' }],
+    });
+    vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(entwurf as never);
+    vi.mocked(lageberichteApi.aktualisiereLagebericht).mockResolvedValue(entwurf as never);
+    vi.mocked(lageberichteApi.pruefeAussen).mockImplementation(async (_e, text) => ({
+      links: 2,
+      monitors: 1,
+      names: text.includes('Müller') ? ['Müller'] : [],
+    }));
+  });
+
+  it('nennt die Empfänger am Abschnitt „Zusammenfassung“', async () => {
+    renderBei('/einsaetze/1/lageberichte/9');
+    expect(await screen.findByText(satz)).toBeInTheDocument();
+  });
+
+  it('die Rückfrage nennt die Empfänger und warnt vor Namen aus dem Einsatz', async () => {
+    renderBei('/einsaetze/1/lageberichte/9');
+    await userEvent.click(await screen.findByRole('button', { name: 'Freigeben' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Lagebericht freigeben?' });
+    expect(within(dialog).getByText(satz)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(dialog.querySelector('[data-ungewoehnlich]')).toHaveTextContent(
+        'Die Zusammenfassung enthält einen Namen aus dem Einsatz: Müller.',
+      ),
+    );
+    expect(lageberichteApi.pruefeAussen).toHaveBeenCalledWith(1, 'Herr Müller versorgt.');
+    expect(
+      await within(dialog).findByRole('button', { name: 'Trotzdem freigeben' }),
+    ).toBeEnabled();
+  });
+
+  it('ein Lagevortrag zur Entscheidung geht nicht hinaus: kein Satz', async () => {
+    vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(
+      bericht({ status: 'entwurf', vorlage: 'lagebeurteilung' }) as never,
+    );
+    renderBei('/einsaetze/1/lageberichte/9');
+    await userEvent.click(await screen.findByRole('button', { name: 'Freigeben' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Lagebericht freigeben?' });
+    expect(within(dialog).queryByText(/nach außen/)).toBeNull();
   });
 });
 

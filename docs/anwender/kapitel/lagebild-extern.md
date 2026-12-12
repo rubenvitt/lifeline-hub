@@ -2,7 +2,7 @@
 titel: Lagebild für Externe
 gruppen: [fuehrung]
 reihenfolge: 790
-quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/src/extern/LagebildExternPage.tsx, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/extern/lagebildKarte.ts, src/routes/lagebild_extern.rs, src/lagebild_extern/mod.rs, src/lagebild_extern/drossel.rs, src/routes/lagemonitor.rs, src/einsatz/repo.rs, src/instanz/spiegel/uebernehmen.rs, src/routes/leitung_freigabe.rs, src/lagebericht/aussen.rs]
 ---
 
 ## Überblick
@@ -84,7 +84,9 @@ steht oben ein violettes Band „ÜBUNG“ und vor der Bezeichnung die Marke „
 „Zusammenfassung“ des zuletzt freigegebenen Lagevortrags zur Information (siehe
 [Lageberichte](lageberichte.md)); ein Entwurf, ein Lagevortrag zur Entscheidung und ein freier
 Bericht gehen nicht hinaus, ebenso keine Lagemeldung aus dem Modul Lagemeldungen. Die Zusammenfassung geht so hinaus, wie sie freigegeben ist: Namen
-gehören vor der Freigabe nicht hinein. Die Stufe „Öffentlich“ zeigt nur Bezeichnung, Stichwort,
+gehören vor der Freigabe nicht hinein. Wer den Lagevortrag schreibt, sieht am Abschnitt und in der
+Rückfrage zur Freigabe, an wie viele Links und externe Monitore sie geht, und die Rückfrage
+nennt Namen aus dem Einsatz, die darin stehen. Die Stufe „Öffentlich“ zeigt nur Bezeichnung, Stichwort,
 Einsatzart und Beginn des Einsatzes, die Zahl der Betroffenen und der Einsatzkräfte und auf der
 Karte den Einsatzort, die Absperrungen und die Sperrgebiete.
 Namen der Betroffenen und Kräfte, Meldungstexte und das Einsatztagebuch zeigt keine Stufe.

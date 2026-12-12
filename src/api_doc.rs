@@ -500,6 +500,8 @@ use utoipa::OpenApi;
         crate::lagebericht::Abschnitt,
         crate::lagebericht::LageberichtStatus,
         crate::lagebericht::LageberichtVorlage,
+        crate::lagebericht::aussen::OutboundCheck,
+        crate::lagebericht::aussen::OutboundCheckRequest,
         crate::lagebericht::repo::LageberichtAnzeige,
         crate::lagebericht::repo::LageberichtKopf,
         crate::routes::lagebericht::DraftRequest,

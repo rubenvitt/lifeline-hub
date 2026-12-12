@@ -1,0 +1,133 @@
+//! Wohin die Zusammenfassung eines Lagevortrags zur Information geht und ob sie Namen aus dem
+//! Einsatz nennt (LLH-2334). Die freigegebene Zusammenfassung liest
+//! [`crate::routes::lagemonitor::lagemeldung`] für jeden Link des Lagebilds für Externe der
+//! Stufe „Lagebild“ und jeden externen Lagemonitor.
+
+use std::collections::HashSet;
+
+use sqlx::SqlitePool;
+
+use crate::error::AppError;
+
+/// Empfänger der Zusammenfassung und Namen aus dem Einsatz im Text. Wire englisch.
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct OutboundCheck {
+    /// Gültige Links des Lagebilds für Externe der Stufe „Lagebild“.
+    pub links: i64,
+    /// Aktive Anbindungen mit „Lage lesen“, für die der Einsatz freigegeben ist.
+    pub monitors: i64,
+    /// Wörter des Texts, die ein Name einer Person oder des Personals im Einsatz sind, in der
+    /// Schreibweise des Texts. Nur was schon im Text steht: kein Zugriff aufs Personenregister.
+    pub names: Vec<String>,
+}
+
+/// Der Text der Zusammenfassung, wie er im Formular steht. Wire englisch.
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OutboundCheckRequest {
+    #[serde(default)]
+    pub text: String,
+}
+
+/// Kürzere Wörter („Li“, „Ma“) träfen zu oft Allerweltswörter.
+const MIN_BUCHSTABEN: usize = 3;
+
+fn woerter(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() >= MIN_BUCHSTABEN)
+}
+
+/// Die Wörter von `text`, die als ganzes Wort (Groß/klein egal) in einem der `namen` stehen; in
+/// der Reihenfolge des Texts, jedes einmal.
+pub fn namen_im_text(text: &str, namen: &[String]) -> Vec<String> {
+    let bekannt: HashSet<String> = namen
+        .iter()
+        .flat_map(|n| woerter(n))
+        .map(str::to_lowercase)
+        .collect();
+    let mut gesehen = HashSet::new();
+    woerter(text)
+        .filter(|w| {
+            let klein = w.to_lowercase();
+            bekannt.contains(&klein) && gesehen.insert(klein)
+        })
+        .map(str::to_string)
+        .collect()
+}
+
+pub async fn pruefe(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    text: &str,
+) -> Result<OutboundCheck, AppError> {
+    let links: i64 = sqlx::query_scalar(&format!(
+        "SELECT COUNT(*) FROM lagebild_freigabe f JOIN einsatz e ON e.id = f.einsatz_id \
+         WHERE f.einsatz_id = ? AND f.stufe = 'lagebild' AND {}",
+        crate::lagebild_extern::GUELTIG
+    ))
+    .bind(einsatz_id)
+    .fetch_one(pool)
+    .await?;
+
+    // Ein Spiegel ohne volle Freigabestufe liefert dem Monitor keine Lage (`public_api::lage`).
+    let stufe = crate::routes::lagebild_extern::load_freigabestufe(pool, einsatz_id).await?;
+    let monitors: i64 = if crate::public_api::lage::is_lage_vollstaendig(stufe) {
+        sqlx::query_scalar(
+            "SELECT COUNT(*) FROM maschinenzugang_freigabe mf \
+             JOIN maschinenzugang z ON z.id = mf.zugang_id \
+             WHERE mf.einsatz_id = ? AND z.zustand = 'aktiv' \
+               AND (z.gueltig_bis IS NULL OR z.gueltig_bis > datetime('now')) \
+               AND EXISTS (SELECT 1 FROM json_each(z.scopes) WHERE value = 'lage:read')",
+        )
+        .bind(einsatz_id)
+        .fetch_one(pool)
+        .await?
+    } else {
+        0
+    };
+
+    let names = if text.trim().is_empty() {
+        Vec::new()
+    } else {
+        let namen: Vec<String> = sqlx::query_scalar(
+            "SELECT COALESCE(vorname, '') || ' ' || COALESCE(name, '') FROM einsatz_person \
+             WHERE einsatz_id = ? AND storniert_at IS NULL \
+             UNION ALL SELECT snap_name FROM einsatz_personal WHERE einsatz_id = ?",
+        )
+        .bind(einsatz_id)
+        .bind(einsatz_id)
+        .fetch_all(pool)
+        .await?;
+        namen_im_text(text, &namen)
+    };
+
+    Ok(OutboundCheck {
+        links,
+        monitors,
+        names,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::namen_im_text;
+
+    fn n(namen: &[&str]) -> Vec<String> {
+        namen.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn trifft_ganze_woerter_gross_und_klein_egal() {
+        let namen = n(&["Erika Müller"]);
+        assert_eq!(namen_im_text("Herr Müller ist versorgt", &namen), ["Müller"]);
+        assert_eq!(namen_im_text("MÜLLER und erika", &namen), ["MÜLLER", "erika"]);
+        assert_eq!(namen_im_text("Müller, müller.", &namen), ["Müller"]);
+    }
+
+    #[test]
+    fn kein_treffer_in_laengeren_woertern_kurzen_namen_oder_leerem_text() {
+        assert!(namen_im_text("Müllerstraße gesperrt", &n(&["Müller"])).is_empty());
+        assert!(namen_im_text("Li ist da", &n(&["Li Wang"])).is_empty());
+        assert!(namen_im_text("", &n(&["Müller"])).is_empty());
+    }
+}
