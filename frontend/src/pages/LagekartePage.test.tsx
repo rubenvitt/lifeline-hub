@@ -990,9 +990,9 @@ describe('LagekartePage', () => {
     const user = userEvent.setup();
     renderSeite();
     await user.click(await screen.findByText('marker-freies_zeichen-42'));
-    // FreiesZeichenInspector: Picker mit vorbelegtem Grundzeichen (das Altzeichen „stelle“ über den
-    // Leseadapter als Stelle); KEIN „Im Fach-Modul öffnen".
-    expect(await screen.findByRole('radio', { name: 'Stelle', checked: true })).toBeInTheDocument();
+    // FreiesZeichenInspector: Bezeichnung und „Zeichen tauschen …“ (LLH-2578); KEIN „Im Fach-Modul
+    // öffnen".
+    expect(await screen.findByRole('button', { name: 'Zeichen tauschen …' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Im Fachmodul öffnen/ })).not.toBeInTheDocument();
   });
 
@@ -2723,7 +2723,7 @@ describe('LagekartePage · Neuentwurf S5', () => {
     expect(within(menue).queryByRole('button', { name: 'Weitere …' })).toBeNull();
   });
 
-  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Picker als Dialog', async () => {
+  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Baukasten (LLH-2578)', async () => {
     basisHandler();
     const user = userEvent.setup();
     renderSeite();
@@ -2737,7 +2737,7 @@ describe('LagekartePage · Neuentwurf S5', () => {
     await waitFor(() =>
       expect(
         [...document.querySelectorAll<HTMLElement>('.ant-modal')].some((m) =>
-          m.textContent?.includes('Taktisches Zeichen'),
+          m.textContent?.includes('Eigenes Zeichen'),
         ),
       ).toBe(true),
     );

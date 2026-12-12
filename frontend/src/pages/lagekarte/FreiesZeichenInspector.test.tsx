@@ -1,5 +1,5 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { offeneRueckfrage } from '../../test/rueckfrage';
 import { renderMitProviders } from '../../test/utils';
@@ -49,14 +49,6 @@ const specZeile = (spec: AnySpec, rest: Partial<FreiesZeichen> = {}): FreiesZeic
   ...rest,
 });
 
-/** Der Stand nach dem eigenen PATCH: der Server schreibt die Spec und leert die Altspalten. */
-const nachPatch = (gesendet: FreiesZeichenPatch, geaendert_at: string): FreiesZeichen => ({
-  ...basis,
-  ...OHNE_ALTFELDER,
-  ...gesendet,
-  geaendert_at,
-});
-
 /** Die Zeichenbeschreibung eines gesendeten PATCH. */
 const gesendeteSpec = (aufruf: FreiesZeichenPatch): AnySpec => {
   if (!aufruf.zeichen_spec) throw new Error('PATCH ohne zeichen_spec');
@@ -90,15 +82,23 @@ function renderInspector(
   return { onAendern, onLoeschen, serverstand, unmount: ergebnis.unmount };
 }
 
-describe('FreiesZeichenInspector', () => {
-  it('rendert mit vorbelegtem Picker (Grundzeichen des Records gewählt)', () => {
-    renderInspector();
-    expect(kachel('Taktische Formation')).toHaveAttribute('aria-checked', 'true');
-  });
+/** Öffnet den Baukasten über „Zeichen tauschen …“. */
+const tauschen = () => fireEvent.click(screen.getByRole('button', { name: 'Zeichen tauschen …' }));
+/** Ein Wortknopf des Baukastens über seinen sichtbaren Wortlaut. */
+const wortknopf = (gruppe: string, wortlaut: string) =>
+  within(screen.getByRole('radiogroup', { name: gruppe }))
+    .getByText(wortlaut)
+    .closest<HTMLElement>('[role="radio"]')!;
 
-  it('nimmt dem Kartenklick nicht den Fokus (kein autoFokus im Inspector)', () => {
+describe('FreiesZeichenInspector', () => {
+  it('zeigt Bezeichnung und „Zeichen tauschen …“, ohne der Karte den Fokus zu nehmen', () => {
     renderInspector();
-    expect(screen.getByLabelText('Grundzeichen suchen')).not.toHaveFocus();
+    const feld = screen.getByLabelText('Bezeichnung');
+    expect(feld).toHaveValue('Zug 1');
+    expect(feld).not.toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Zeichen tauschen …' })).toBeInTheDocument();
+    // Kein Picker mehr im Paneel (LLH-2578).
+    expect(screen.queryByRole('radiogroup', { name: 'Grundzeichen' })).toBeNull();
   });
 
   // Das Zeichen wird hart gelöscht — Rückfrage mit rotem OK-Knopf, die das Zeichen beim Namen
@@ -138,23 +138,11 @@ describe('FreiesZeichenInspector', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('meldet onAendern mit Zeichen und Bezeichnung bei einer Edit-Auswahl', async () => {
-    const { onAendern } = renderInspector();
-    const org = screen.getAllByLabelText('Organisation')[0];
-    fireEvent.mouseDown(org.closest('.ant-select')?.querySelector('.ant-select-selector') ?? org);
-    const opt = await screen.findAllByText('Technisches Hilfswerk');
-    await userEvent.click(opt[opt.length - 1]);
-    await waitFor(() => expect(onAendern).toHaveBeenCalled());
-    const gesendet = vi.mocked(onAendern).mock.calls[0][0];
-    expect(gesendet.label).toBe('Zug 1');
-    expect(gesendeteSpec(gesendet)).toMatchObject({ kind: 'formation', organization: 'thw' });
-  });
-
   it('read-only (darfSchreiben=false): keine Edit-Controls, zeigt die Werte', () => {
     renderInspector({ darfSchreiben: false });
-    // Keine interaktiven Selects/Buttons.
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Löschen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zeichen tauschen …' })).not.toBeInTheDocument();
     // Werte als Text, aus der wirksamen Zeichenbeschreibung.
     expect(screen.getByText('Taktische Formation')).toBeInTheDocument();
     expect(screen.getByText('Feuerwehr')).toBeInTheDocument();
@@ -162,200 +150,94 @@ describe('FreiesZeichenInspector', () => {
   });
 });
 
-const kachel = (name: string) =>
-  within(screen.getByRole('radiogroup', { name: 'Grundzeichen' })).getByRole('radio', { name });
-
-/**
- * Entprelltes Schreiben: im Raster meldet jeder Pfeilschritt eine Auswahl, und jedes `onAendern`
- * ist ein PATCH samt Live-Ereignis.
- */
-describe('FreiesZeichenInspector — entprelltes Schreiben (LFH-716)', () => {
-  afterEach(() => vi.useRealTimers());
-
-  it('schreibt beim bloßen Öffnen nichts', () => {
-    vi.useFakeTimers();
-    const { onAendern } = renderInspector();
-    act(() => vi.advanceTimersByTime(2000));
-    expect(onAendern).not.toHaveBeenCalled();
-  });
-
-  it('fasst schnelle Auswahlwechsel zu EINEM Schreibvorgang mit dem letzten Stand zusammen', () => {
-    vi.useFakeTimers();
-    const { onAendern } = renderInspector();
-    for (const name of ['Person', 'Gefahr', 'Gebäude']) {
-      fireEvent.click(kachel(name));
-      act(() => vi.advanceTimersByTime(200));
-    }
-    expect(onAendern).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(700));
+describe('FreiesZeichenInspector — Zeichen tauschen (LLH-2578)', () => {
+  it('öffnet den Baukasten mit dem Zeichen als Vorlage; „Übernehmen“ sendet nur das Zeichen', () => {
+    const { onAendern } = renderInspector({
+      zeichen: specZeile({ kind: 'formation', organization: 'feuerwehr', strength: 'zug' }),
+    });
+    tauschen();
+    expect(wortknopf('Was ist es?', 'Einheit')).toHaveAttribute('aria-checked', 'true');
+    expect(wortknopf('Organisation', 'Feuerwehr')).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(wortknopf('Stärke', 'Gruppe'));
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
     expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(gesendeteSpec(vi.mocked(onAendern).mock.calls[0][0])).toMatchObject({
-      kind: 'building',
+    const gesendet = vi.mocked(onAendern).mock.calls[0][0];
+    // Bezeichnung und Ort bleiben: nur die Zeichenbeschreibung geht raus.
+    expect(Object.keys(gesendet)).toEqual(['zeichen_spec']);
+    expect(gesendeteSpec(gesendet)).toEqual({
+      kind: 'formation',
+      organization: 'feuerwehr',
+      strength: 'gruppe',
     });
   });
 
-  it('holt eine Änderung nach, die beim Schließen noch in der Frist stand', () => {
-    vi.useFakeTimers();
-    const { onAendern, unmount } = renderInspector();
-    fireEvent.click(kachel('Person'));
-    unmount();
-    expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(gesendeteSpec(vi.mocked(onAendern).mock.calls[0][0])).toMatchObject({ kind: 'person' });
-  });
-
-  it('schreibt nach „Kein Grundzeichen“ nichts, bis ein Symbol gewählt ist (LFH-836)', () => {
-    vi.useFakeTimers();
-    const { onAendern, unmount } = renderInspector();
-    fireEvent.click(kachel('Kein Grundzeichen'));
-    act(() => vi.advanceTimersByTime(2000));
-    expect(onAendern).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Symbol suchen'), { target: { value: 'Angeschlagen' } });
-    fireEvent.click(
-      within(screen.getByRole('radiogroup', { name: 'Symbol' })).getByRole('radio', {
-        name: 'Angeschlagen',
-      }),
-    );
-    act(() => vi.advanceTimersByTime(700));
-    expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(gesendeteSpec(vi.mocked(onAendern).mock.calls[0][0])).toEqual({
-      kind: 'state',
-      state: 'damaged',
-    });
-    unmount();
-    expect(onAendern).toHaveBeenCalledTimes(1);
-  });
-
-  it('holt beim Schließen nichts nach, solange kein Zeichen gewählt ist', () => {
-    vi.useFakeTimers();
-    const { onAendern, unmount } = renderInspector();
-    fireEvent.click(kachel('Kein Grundzeichen'));
-    unmount();
+  it('unverändert übernommen oder abgebrochen: nichts senden', () => {
+    const { onAendern } = renderInspector({ zeichen: specZeile({ kind: 'person' }) });
+    tauschen();
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    tauschen();
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     expect(onAendern).not.toHaveBeenCalled();
   });
+});
 
-  it('schreibt beim Schließen ohne Änderung nichts', () => {
-    vi.useFakeTimers();
+describe('FreiesZeichenInspector — Bezeichnung', () => {
+  it('schreibt beim bloßen Öffnen und Schließen nichts', () => {
     const { onAendern, unmount } = renderInspector();
     unmount();
-    expect(onAendern).not.toHaveBeenCalled();
-  });
-
-  // Das Paar zum Riegel gegen den Fremd-Refetch: ohne eigene Änderung folgt der Inspector dem
-  // Server; mit eigener sendet er genau einmal und nicht erneut, wenn der eigene Stand zurückkommt.
-  it('übernimmt eine fremde Änderung, solange nichts Eigenes offen ist, und schreibt nichts', () => {
-    vi.useFakeTimers();
-    const { onAendern, serverstand } = renderInspector();
-    serverstand({ ...basis, grundzeichen: 'person', geaendert_at: 'später' });
-    act(() => vi.advanceTimersByTime(2000));
-    expect(onAendern).not.toHaveBeenCalled();
-    expect(kachel('Person')).toHaveAttribute('aria-checked', 'true');
-  });
-
-  it('sendet eine eigene Änderung genau einmal, auch wenn der eigene Stand zurückkommt', () => {
-    vi.useFakeTimers();
-    const { onAendern, serverstand } = renderInspector();
-    fireEvent.click(kachel('Person'));
-    act(() => vi.advanceTimersByTime(700));
-    expect(onAendern).toHaveBeenCalledTimes(1);
-    const gesendet = vi.mocked(onAendern).mock.calls[0][0];
-    serverstand(nachPatch(gesendet, 'später'));
-    act(() => vi.advanceTimersByTime(2000));
-    expect(onAendern).toHaveBeenCalledTimes(1);
-  });
-
-  it('folgt nach dem eigenen Schreiben wieder fremden Änderungen', () => {
-    vi.useFakeTimers();
-    const { onAendern, serverstand } = renderInspector();
-    fireEvent.click(kachel('Person'));
-    act(() => vi.advanceTimersByTime(700));
-    const gesendet = vi.mocked(onAendern).mock.calls[0][0];
-    serverstand(nachPatch(gesendet, 't1'));
-    serverstand(specZeile({ kind: 'hazard' }, { geaendert_at: 't2' }));
-    act(() => vi.advanceTimersByTime(2000));
-    expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(kachel('Gefahr')).toHaveAttribute('aria-checked', 'true');
-  });
-
-  // Ein Merker, der ohne Sendung stehen bleibt, schaltete die Übernahme fremder Änderungen
-  // dauerhaft ab.
-  it('Klick auf die schon gewählte Kachel, danach eine fremde Änderung: nichts zurückschreiben', () => {
-    vi.useFakeTimers();
-    const { onAendern, serverstand } = renderInspector();
-    fireEvent.click(kachel('Taktische Formation'));
-    act(() => vi.advanceTimersByTime(1000));
-    serverstand({ ...basis, label: 'Fremd', geaendert_at: 'x' });
-    act(() => vi.advanceTimersByTime(1000));
-    expect(onAendern).not.toHaveBeenCalled();
-  });
-
-  it('hin und zurück in der Frist, danach eine fremde Änderung: nichts zurückschreiben', () => {
-    vi.useFakeTimers();
-    const { onAendern, serverstand } = renderInspector();
-    fireEvent.click(kachel('Person'));
-    act(() => vi.advanceTimersByTime(200));
-    fireEvent.click(kachel('Taktische Formation'));
-    act(() => vi.advanceTimersByTime(1000));
-    serverstand({ ...basis, label: 'Fremd', geaendert_at: 'x' });
-    act(() => vi.advanceTimersByTime(1000));
     expect(onAendern).not.toHaveBeenCalled();
   });
 
   // „Bezeichnung" zeigt nach einer fremden Änderung nicht den alten Wortlaut und schreibt ihn beim
   // Verlassen nicht zurück.
-  it('Bezeichnung nach fremder Änderung: zeigt den neuen Wortlaut und schreibt beim Verlassen nichts', () => {
-    vi.useFakeTimers();
+  it('nach fremder Änderung: zeigt den neuen Wortlaut und schreibt beim Verlassen nichts', () => {
     const { onAendern, serverstand } = renderInspector();
     serverstand({ ...basis, label: 'Fremd', geaendert_at: 'x' });
     const feld = screen.getByLabelText('Bezeichnung');
     expect(feld).toHaveValue('Fremd');
     fireEvent.focus(feld);
     fireEvent.blur(feld);
-    act(() => vi.advanceTimersByTime(1000));
     expect(onAendern).not.toHaveBeenCalled();
   });
 
-  it('eine getippte Bezeichnung geht beim Verlassen entprellt raus', () => {
-    vi.useFakeTimers();
-    const { onAendern } = renderInspector();
+  it('eine getippte Bezeichnung geht beim Verlassen raus, genau einmal', () => {
+    const { onAendern, unmount } = renderInspector();
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: 'Zug 2' } });
     fireEvent.blur(feld);
-    act(() => vi.advanceTimersByTime(700));
+    unmount();
     expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(onAendern).toHaveBeenCalledWith(expect.objectContaining({ label: 'Zug 2' }));
+    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 2' });
   });
 
-  it('Enter in der Bezeichnung übernimmt im Inspector den Wortlaut (ohne Platzieren)', () => {
-    vi.useFakeTimers();
+  it('Enter übernimmt den Wortlaut', () => {
     const { onAendern } = renderInspector();
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: 'Zug 3' } });
     fireEvent.keyDown(feld, { key: 'Enter' });
-    act(() => vi.advanceTimersByTime(700));
-    expect(onAendern).toHaveBeenCalledWith(expect.objectContaining({ label: 'Zug 3' }));
+    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 3' });
     expect(feld).toHaveValue('Zug 3');
   });
 
-  // Eine offene eigene Änderung gewinnt gegen einen neuen Serverstand in ihrer Frist.
-  it('eine offene eigene Änderung überlebt einen fremden Serverstand und wird gesendet', () => {
-    vi.useFakeTimers();
-    const { onAendern, serverstand } = renderInspector();
-    fireEvent.click(kachel('Person'));
-    act(() => vi.advanceTimersByTime(200));
-    serverstand({ ...basis, grundzeichen: 'gefahr', geaendert_at: 'x' });
-    expect(kachel('Person')).toHaveAttribute('aria-checked', 'true');
-    act(() => vi.advanceTimersByTime(700));
-    expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(gesendeteSpec(vi.mocked(onAendern).mock.calls[0][0])).toMatchObject({ kind: 'person' });
+  it('leer übernommen entfernt die Bezeichnung', () => {
+    const { onAendern } = renderInspector();
+    const feld = screen.getByLabelText('Bezeichnung');
+    fireEvent.change(feld, { target: { value: '  ' } });
+    fireEvent.blur(feld);
+    expect(onAendern).toHaveBeenCalledWith({ label: null });
   });
 
-  // Nach „Löschen" holt der Abbau keine offene Änderung nach — ein PATCH auf das gelöschte Zeichen
-  // endete in 404.
-  it('„Löschen" verwirft eine offene Änderung, statt sie beim Abbau nachzuholen', () => {
-    vi.useFakeTimers();
+  it('holt Getipptes nach, wenn der Inspector schließt, ohne das Feld zu verlassen', () => {
+    const { onAendern, unmount } = renderInspector();
+    fireEvent.change(screen.getByLabelText('Bezeichnung'), { target: { value: 'Zug 4' } });
+    unmount();
+    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 4' });
+  });
+
+  // Nach „Löschen" holt der Abbau nichts nach — ein PATCH auf das gelöschte Zeichen endete in 404.
+  it('„Löschen" verwirft Getipptes, statt es beim Abbau nachzuholen', () => {
     const { onAendern, onLoeschen, unmount } = renderInspector();
-    fireEvent.click(kachel('Person'));
-    // Verworfen wird erst beim Bestätigen der Rückfrage.
+    fireEvent.change(screen.getByLabelText('Bezeichnung'), { target: { value: 'Zug 5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
     const rueckfrage = document.querySelector<HTMLElement>('.ant-popconfirm');
     expect(rueckfrage).not.toBeNull();
@@ -420,35 +302,30 @@ describe('FreiesZeichenInspector — Symbolkachel (LFH-797)', () => {
 });
 
 describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
-  afterEach(() => vi.useRealTimers());
-
-  it('speichert ein Altzeichen beim Ändern als Zeichenbeschreibung', () => {
-    vi.useFakeTimers();
+  it('speichert ein Altzeichen beim Tauschen als Zeichenbeschreibung', () => {
     const { onAendern } = renderInspector();
-    fireEvent.click(kachel('Person'));
-    act(() => vi.advanceTimersByTime(700));
+    tauschen();
+    fireEvent.click(wortknopf('Was ist es?', 'Person'));
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
     expect(onAendern).toHaveBeenCalledTimes(1);
     const gesendet = vi.mocked(onAendern).mock.calls[0][0];
-    // Nur `zeichen_spec` und Bezeichnung: keine Altfelder mehr im Body.
-    expect(Object.keys(gesendet).sort()).toEqual(['label', 'zeichen_spec']);
+    // Nur `zeichen_spec`: keine Altfelder im Body.
+    expect(Object.keys(gesendet)).toEqual(['zeichen_spec']);
     expect(gesendeteSpec(gesendet)).toMatchObject({ kind: 'person', organization: 'feuerwehr' });
   });
 
   // Review LFH-836: Eine Umbenennung ist keine Änderung am Zeichen. Schickte sie die wirksame
   // Spec mit, verlöre eine Altzeile ihre Alt-Kennung und Alt-Farbe (design.md D6).
   it('eine reine Umbenennung eines Altzeichens sendet nur die Bezeichnung', () => {
-    vi.useFakeTimers();
     const { onAendern } = renderInspector();
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: 'Zug 2' } });
     fireEvent.blur(feld);
-    act(() => vi.advanceTimersByTime(700));
     expect(onAendern).toHaveBeenCalledTimes(1);
     expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 2' });
   });
 
   it('eine Umbenennung lässt auch eine unlesbare Spec aus einer neueren Bibliothek stehen', () => {
-    vi.useFakeTimers();
     const zeichen: FreiesZeichen = {
       ...basis,
       ...OHNE_ALTFELDER,
@@ -458,7 +335,6 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: 'Neu' } });
     fireEvent.blur(feld);
-    act(() => vi.advanceTimersByTime(700));
     expect(onAendern).toHaveBeenCalledWith({ label: 'Neu' });
   });
 
@@ -520,7 +396,6 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
   });
 
   it('eine Umbenennung lässt die Hülle einer Altzeile stehen', () => {
-    vi.useFakeTimers();
     const zeichen: FreiesZeichen = {
       ...basis,
       ...OHNE_ALTFELDER,
@@ -530,7 +405,6 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: 'Neu' } });
     fireEvent.blur(feld);
-    act(() => vi.advanceTimersByTime(700));
     expect(onAendern).toHaveBeenCalledWith({ label: 'Neu' });
   });
 

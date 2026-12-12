@@ -1,18 +1,10 @@
-import { Button, Popconfirm } from 'antd';
+import { Button, Input, Popconfirm } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { parseAnySpec, serializeAnySpec } from '@einsatzzeichen/core/exact';
-import type {
-  FreiesZeichen,
-  FreiesZeichenPatch,
-  FreiesZeichenUpdate,
-  KartenAnsicht,
-} from '../../api/types';
+import type { FreiesZeichen, FreiesZeichenPatch, KartenAnsicht } from '../../api/types';
 import KartenDetailCard from './KartenDetailCard';
-import FreiesZeichenPicker, {
-  hatZeichen,
-  ZeichenAufPlatte,
-  type ZeichenEntwurf,
-} from './FreiesZeichenPicker';
+import EigenesZeichenDialog from './EigenesZeichenDialog';
+import { ZeichenAufPlatte } from './zeichenKachel';
 import AnsichtZuordnung from './AnsichtZuordnung';
 import { Datenfeld, Datenraster, Stapel, useRollen } from '../../components/instrument';
 import {
@@ -36,9 +28,6 @@ export interface FreiesZeichenInspectorProps {
   onVerschieben: (ansichtId: number | null) => void;
 }
 
-/** Ruhefrist, nach der eine Änderung im Inspector geschrieben wird. */
-const SCHREIB_FRIST_MS = 600;
-
 function eingabe(z: FreiesZeichen): FreiesZeichenEingabe {
   return {
     zeichen_spec: z.zeichen_spec,
@@ -53,33 +42,20 @@ function eingabe(z: FreiesZeichen): FreiesZeichenEingabe {
 }
 
 /**
- * Der Entwurf aus dem gespeicherten Zeichen (LFH-836, design.md D5): eine lesbare Spec so, wie sie
- * gespeichert ist (kanonisch), sonst die wirksame Spec des Leseadapters. Eine Altzeile steht damit
- * im Picker als Zeichenbeschreibung und wird beim nächsten Ändern als solche gespeichert.
+ * Das gespeicherte Zeichen als Vorlage des Baukastens (LFH-836, design.md D5): eine lesbare Spec
+ * so, wie sie gespeichert ist (kanonisch), sonst die wirksame Spec des Leseadapters. Eine Altzeile
+ * wird so erst beim Tauschen als Zeichenbeschreibung gespeichert; eine Umbenennung sendet nur die
+ * Bezeichnung und lässt Alt-Kennung, Alt-Farbe und unlesbare Specs stehen (LFH-836 Review).
  */
-function baueWert(z: FreiesZeichen): FreiesZeichenUpdate {
-  let zeichenSpec: string | null = null;
+function vorlageVon(z: FreiesZeichen): string {
   if (z.zeichen_spec) {
     try {
-      zeichenSpec = serializeAnySpec(parseAnySpec(z.zeichen_spec));
+      return serializeAnySpec(parseAnySpec(z.zeichen_spec));
     } catch {
       // Unlesbar: wie eine Altzeile über den Adapter.
     }
   }
-  return {
-    zeichen_spec: zeichenSpec ?? serializeAnySpec(freiesZeichen(eingabe(z)).spec),
-    label: z.label,
-  };
-}
-
-/**
- * Was gesendet wird: Bleibt das Zeichen gleich und ändert sich nur die Bezeichnung, geht nur
- * `label` raus. Sonst würde schon eine Umbenennung eine Altzeile (oder eine unlesbare Spec aus
- * einer neueren Bibliothek) durch ihre wirksame, womöglich vereinfachte Fassung ersetzen und die
- * Alt-Kennung samt Alt-Farbe verlieren (design.md D6, LFH-836 Review).
- */
-function sendung(entwurf: FreiesZeichenUpdate, server: FreiesZeichenUpdate): FreiesZeichenPatch {
-  return entwurf.zeichen_spec === server.zeichen_spec ? { label: entwurf.label } : entwurf;
+  return serializeAnySpec(freiesZeichen(eingabe(z)).spec);
 }
 
 /**
@@ -94,10 +70,11 @@ function altKennung(z: FreiesZeichen): string | null {
 }
 
 /**
- * Detail-Inspector eines freien taktischen Zeichens. Schreibend: der {@link FreiesZeichenPicker},
- * vorbelegt aus dem gespeicherten Zeichen; Änderungen gehen entprellt als `zeichen_spec` samt
- * Bezeichnung an `onAendern`. Read-only: die Werte. Die Symbolkachel zeigt das Zeichen, wie die
- * Bibliothek es zeichnet. Der Parent hält ihn per `key={zeichen.id}` je Record frisch.
+ * Detail-Inspector eines freien taktischen Zeichens. Schreibend: die Bezeichnung als Feld (beim
+ * Verlassen und mit Enter übernommen) und „Zeichen tauschen …“, das den Baukasten „Eigenes Zeichen“
+ * mit dem Zeichen als Vorlage öffnet (LLH-2578); Bezeichnung und Ort bleiben dabei. Read-only: die
+ * Werte. Die Symbolkachel zeigt das Zeichen, wie die Bibliothek es zeichnet. Der Parent hält ihn
+ * per `key={zeichen.id}` je Record frisch.
  */
 export default function FreiesZeichenInspector({
   zeichen,
@@ -109,70 +86,60 @@ export default function FreiesZeichenInspector({
   onVerschieben,
 }: FreiesZeichenInspectorProps) {
   const { rollen } = useRollen();
-  const [entwurf, setEntwurf] = useState<ZeichenEntwurf>(() => baueWert(zeichen));
-  /**
-   * Eigen-Merker: nur eine Änderung im Picker setzt ihn, das Senden löscht ihn. Ohne ihn schriebe
-   * eine per Live-Invalidierung hereinkommende fremde Änderung nach der Frist den alten Entwurf
-   * zurück.
-   */
-  const [eigeneAenderung, setEigeneAenderung] = useState(false);
-  const serverStand = JSON.stringify(baueWert(zeichen));
-  const entwurfText = JSON.stringify(entwurf);
+  const [tauschen, setTauschen] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
+  const tauschQuelle = useRef<'maus' | 'touch'>('maus');
 
-  // Neuer Serverstand: ohne offene eigene Änderung folgt der Entwurf ihm — während des Renderns,
-  // damit kein Bild mit dem alten Entwurf dazwischen steht.
-  const [gesehenerServerStand, setGesehenerServerStand] = useState(serverStand);
-  if (serverStand !== gesehenerServerStand) {
-    setGesehenerServerStand(serverStand);
-    if (!eigeneAenderung) setEntwurf(baueWert(zeichen));
+  /**
+   * Die Bezeichnung ist kontrolliert, mit eigenem Tipp-Merker: das Feld folgt dem Serverstand,
+   * solange nicht getippt wird, und übernommen wird nur Getipptes. Ein `defaultValue` zeigte nach
+   * einer fremden Änderung den alten Namen und schriebe ihn beim Verlassen zurück. Nach dem
+   * Übernehmen bleibt der eigene Wortlaut stehen, bis ein neuer Serverstand kommt — sonst spränge
+   * das Feld bis zum Echo auf den alten Namen zurück.
+   */
+  const serverLabel = zeichen.label ?? '';
+  const [bezeichnung, setBezeichnung] = useState(serverLabel);
+  const [tipp, setTipp] = useState<'ruht' | 'tippt' | 'gesendet'>('ruht');
+  const [gesehenesLabel, setGesehenesLabel] = useState(serverLabel);
+  if (gesehenesLabel !== serverLabel) {
+    setGesehenesLabel(serverLabel);
+    if (tipp === 'gesendet') setTipp('ruht');
   }
-  // Steht der Entwurf wieder auf dem Serverstand (dieselbe Kachel erneut, hin und zurück, Echo der
-  // eigenen Sendung), ist nichts Eigenes offen — sonst bliebe der Merker stehen und die Übernahme
-  // fremder Änderungen dauerhaft aus.
-  if (eigeneAenderung && entwurfText === serverStand) setEigeneAenderung(false);
+  if (tipp === 'ruht' && bezeichnung !== serverLabel) setBezeichnung(serverLabel);
 
   const onAendernRef = useRef(onAendern);
-  const serverRef = useRef<FreiesZeichenUpdate>(JSON.parse(serverStand) as FreiesZeichenUpdate);
+  /** Getipptes, das beim Abbau (Inspector zu, ohne das Feld zu verlassen) noch raus muss. */
+  const offen = useRef<string | null>(null);
+  const serverLabelRef = useRef(serverLabel);
   useEffect(() => {
     onAendernRef.current = onAendern;
-    serverRef.current = JSON.parse(serverStand) as FreiesZeichenUpdate;
+    serverLabelRef.current = serverLabel;
+    offen.current = tipp === 'tippt' ? bezeichnung : null;
   });
-  /**
-   * Wer den Inspector innerhalb der Frist schließt, verlöre seine Änderung (der Cleanup räumt den
-   * Timer ab). Der Ref trägt die Absicht in den Abbau-Effekt.
-   */
-  const offenerStand = useRef<string | null>(null);
-  useEffect(() => {
-    // Ohne Zeichen („Kein Grundzeichen“ vor der Symbolwahl) wird nichts gespeichert.
-    if (!eigeneAenderung || entwurfText === serverStand || !hatZeichen(entwurf)) {
-      offenerStand.current = null;
-      return;
-    }
-    offenerStand.current = entwurfText;
-    const t = setTimeout(() => {
-      offenerStand.current = null;
-      setEigeneAenderung(false);
-      onAendernRef.current(
-        sendung(JSON.parse(entwurfText) as FreiesZeichenUpdate, serverRef.current),
-      );
-    }, SCHREIB_FRIST_MS);
-    return () => clearTimeout(t);
-  }, [eigeneAenderung, entwurf, entwurfText, serverStand]);
-
-  // Beim Abbau nachholen, was die Frist nicht geschafft hat. Leere Deps: läuft einmal beim Abbau
-  // und liest über Refs.
+  /** Sendet die Bezeichnung, wenn sie sich vom Serverstand unterscheidet; meldet, ob gesendet. */
+  const sendeBezeichnung = (roh: string): boolean => {
+    const label = roh.trim() || null;
+    if ((label ?? '') === serverLabelRef.current) return false;
+    onAendernRef.current({ label });
+    return true;
+  };
+  const bezeichnungUebernehmen = () => {
+    if (tipp !== 'tippt') return;
+    offen.current = null;
+    setTipp(sendeBezeichnung(bezeichnung) ? 'gesendet' : 'ruht');
+  };
+  // Beim Abbau nachholen, was getippt, aber nicht übernommen ist. Leere Deps: läuft einmal beim
+  // Abbau und liest über Refs.
   useEffect(
     () => () => {
-      const rest = offenerStand.current;
-      if (rest) {
-        onAendernRef.current(sendung(JSON.parse(rest) as FreiesZeichenUpdate, serverRef.current));
-      }
+      if (offen.current != null) sendeBezeichnung(offen.current);
     },
     [],
   );
+
   const titel = zeichen.label?.trim() ? zeichen.label : 'Taktisches Zeichen';
   const bild = freiesZeichen(eingabe(zeichen));
   const alt = altKennung(zeichen);
+  const vorlage = vorlageVon(zeichen);
 
   return (
     <KartenDetailCard
@@ -194,15 +161,40 @@ export default function FreiesZeichenInspector({
     >
       {darfSchreiben ? (
         <Stapel abstand="xs">
-          {/* Entprellt: im Raster meldet jeder Pfeilschritt eine Auswahl. `autoFokus` aus: der
-              Inspector hängt beim Marker-Klick ein und nähme sonst der Karte die Tastatur. */}
-          <FreiesZeichenPicker
-            wert={entwurf}
-            autoFokus={false}
-            onChange={(spec) => {
-              setEntwurf(spec);
-              setEigeneAenderung(true);
+          <Input
+            aria-label="Bezeichnung"
+            placeholder="Bezeichnung"
+            value={bezeichnung}
+            onChange={(e) => {
+              setBezeichnung(e.target.value);
+              setTipp('tippt');
             }}
+            onBlur={bezeichnungUebernehmen}
+            onPressEnter={bezeichnungUebernehmen}
+          />
+          <Button
+            block
+            onPointerDown={(e) => {
+              tauschQuelle.current = e.pointerType === 'mouse' ? 'maus' : 'touch';
+            }}
+            onClick={() => {
+              setTauschen({ quelle: tauschQuelle.current });
+              tauschQuelle.current = 'maus';
+            }}
+          >
+            Zeichen tauschen …
+          </Button>
+          <EigenesZeichenDialog
+            offen={tauschen != null}
+            vorlage={vorlage}
+            zweck="tauschen"
+            quelle={tauschen?.quelle ?? 'maus'}
+            onFertig={(zeichenSpec) => {
+              setTauschen(null);
+              // Unverändert übernommen: nichts senden, eine Altzeile bleibt, wie sie ist.
+              if (zeichenSpec !== vorlage) onAendern({ zeichen_spec: zeichenSpec });
+            }}
+            onAbbrechen={() => setTauschen(null)}
           />
           <AnsichtZuordnung
             ansichten={ansichten}
@@ -217,10 +209,10 @@ export default function FreiesZeichenInspector({
             okButtonProps={{ danger: true }}
             cancelText="Abbrechen"
             onConfirm={() => {
-              // Eine offene Änderung wird verworfen, nicht beim Abbau nachgeholt (PATCH auf
-              // gelöschtes Zeichen → 404). Erst beim Bestätigen — ein Abbrechen darf sie nicht
-              // verlieren.
-              offenerStand.current = null;
+              // Getipptes wird verworfen, nicht beim Abbau nachgeholt (PATCH auf gelöschtes
+              // Zeichen → 404). Erst beim Bestätigen — ein Abbrechen darf es nicht verlieren.
+              offen.current = null;
+              setTipp('ruht');
               onLoeschen();
             }}
           >
