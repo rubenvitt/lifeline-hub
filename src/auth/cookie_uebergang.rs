@@ -4,7 +4,7 @@
 //! ([`session::session_cookie_name`]). Eine Sitzung von vor dem Update steckt im Browser, in der
 //! Hülle oder auf einem gekoppelten Tablet aber noch unter `lifeline_sid`. Damit sie nicht endet,
 //! nimmt diese Schicht sie unter TLS noch an, solange `session.alter_name_bis` in der Zukunft liegt
-//! (Migration 0460 setzt es für den Bestand, neue Sitzungen haben NULL):
+//! (Migration 0460 setzt es für den Bestand auf 30 Tage nach dem Update, neue Sitzungen haben NULL):
 //!
 //! 1. Sie hängt das Cookie unter dem neuen Namen an die Anfrage an. Jeder Leser dahinter kennt
 //!    unter TLS nur den neuen Namen.

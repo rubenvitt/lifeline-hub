@@ -26,8 +26,8 @@ herleitung:
   Unter TLS gilt ein Cookie ohne Präfix als keins.
 - MUST: Ein `__Host-`-Cookie und sein Löschen tragen `Secure` und `Path=/` und kein `Domain`.
 - MUST: Eine Sitzung von vor Migration 0460 nimmt `auth::cookie_uebergang` unter TLS unter dem
-  alten Namen an, solange `session.alter_name_bis` läuft, und gibt sie als `__Host-` zurück. Beim
-  ersten Mal rückt die Frist auf `FENSTER_SEKUNDEN` heran.
+  alten Namen an, solange `session.alter_name_bis` läuft (höchstens 30 Tage nach dem Update), und
+  gibt sie als `__Host-` zurück. Beim ersten Mal rückt die Frist auf `FENSTER_SEKUNDEN` heran.
 - MUST NOT: Eine neue Sitzung setzt `alter_name_bis`.
 - MUST: Die Helfer-Apps schicken an `https` die Sitzung unter beiden Namen und nehmen aus
   `Set-Cookie` `__Host-lifeline_sid` vor `lifeline_sid` an. Abgelegt wird nur der Wert.
@@ -42,6 +42,7 @@ verlange 'OIDC_STATE_COOKIE_TLS: &str = "__Host-oidc_state";' 'src/routes/auth.r
 verbiete 'jar\.get\(SESSION_COOKIE\)' 'src/routes/**/*.rs'
 verbiete 'Cookie::build\(\(SESSION_COOKIE,' 'src/routes/**/*.rs'
 verlange 'ADD COLUMN alter_name_bis' 'migrations/0460_session_alter_cookie_name.sql'
+verlange "alter_name_bis = datetime\('now', '\+30 days'\)" 'migrations/0460_session_alter_cookie_name.sql'
 verlange 'cookieNameTLS = "__Host-lifeline_sid"' 'ios/Helfer/App/Dienste/Serververbindung.swift'
 verlange 'COOKIE_NAME_TLS = "__Host-lifeline_sid"' 'android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Serververbindung.kt'
 ```
@@ -56,6 +57,7 @@ nur ohne `Domain` an. Es wirkt nur unter TLS; im LAN ohne TLS bleibt der alte Na
 ## Konsequenzen
 
 Gegen Tossing schützt jetzt der Browser, ohne Prüfung am Server. Beim Update wird niemand
-abgemeldet, auch kein gekoppeltes Tablet. Bis zur ersten Benutzung über TLS lässt sich eine
-Bestandssitzung noch zuwerfen. Eine Helfer-App von vor LLH-2397 wird an einem aktualisierten
+abgemeldet, auch kein gekoppeltes Tablet, sofern es in den 30 Tagen danach einmal über TLS
+kommt; sonst meldet es sich neu an bzw. koppelt neu. Bis zur ersten Benutzung über TLS, längstens
+30 Tage, lässt sich eine Bestandssitzung noch zuwerfen. Eine Helfer-App von vor LLH-2397 wird an einem aktualisierten
 TLS-Server abgemeldet und koppelt erst nach dem App-Update neu.
