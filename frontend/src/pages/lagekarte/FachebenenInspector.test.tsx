@@ -1235,6 +1235,21 @@ describe('FachebenenInspector — Pegel festlegen (LFH-606)', () => {
     expect(screen.queryByText(/maßgeblicher Pegel/)).toBeNull();
   });
 
+  it('ohne Einsatz (Karte ohne Einsatz, LLH-2574): keine Pegel-Bindung und keine Einsatzroute', async () => {
+    const anfragen: string[] = [];
+    const merken = ({ request }: { request: Request }) => void anfragen.push(request.url);
+    server.events.on('request:start', merken);
+    try {
+      inspector({ pegelBezug: undefined });
+      await screen.findByText('HANN. MÜNDEN');
+      await new Promise((r) => setTimeout(r, 50));
+      expect(screen.queryByRole('button', { name: /maßgeblichen Pegel/ })).toBeNull();
+      expect(anfragen.filter((u) => u.includes('/api/incidents/'))).toEqual([]);
+    } finally {
+      server.events.removeListener('request:start', merken);
+    }
+  });
+
   it('das Festlegen erneuert den Einsatz — dort steht der Auslöser der Lagekennzahl (LFH-640)', async () => {
     stelleBereit([]);
     const { client } = inspector();

@@ -237,8 +237,9 @@ async fn admin_der_einsatz_org_ja_fremder_admin_nein_abgeschlossen_409() {
     assert!(aufrufe.lock().unwrap().is_empty());
 }
 
+/// LLH-2574: die Karte ohne Einsatz sucht Orte für jedes angemeldete Konto, auch ohne Rolle.
 #[tokio::test]
-async fn org_suche_ohne_anlegerecht_ist_403_ohne_geocoder() {
+async fn org_suche_fuer_jedes_konto_auch_ohne_rolle() {
     let (app, pool) = setup_mit_pool().await;
     let (base, aufrufe) = such_stub(stub_treffer()).await;
     geocoder_setzen(&pool, 1, &base).await;
@@ -246,8 +247,20 @@ async fn org_suche_ohne_anlegerecht_ist_403_ohne_geocoder() {
     benutzer_anlegen(&app, &admin, "helfer", "keine").await;
     let helfer = login_cookie(&app, "helfer", "helferpw1").await;
 
-    let (status, _) = anfrage(&app, "GET", &in_org("Hauptstraße 12"), &helfer, None).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, json) = anfrage(&app, "GET", &in_org("Hauptstraße 12"), &helfer, None).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["zustand"], "ok");
+    assert_eq!(aufrufe.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn org_suche_ohne_sitzung_ist_401_ohne_geocoder() {
+    let (app, pool) = setup_mit_pool().await;
+    let (base, aufrufe) = such_stub(stub_treffer()).await;
+    geocoder_setzen(&pool, 1, &base).await;
+
+    let (status, _) = anfrage(&app, "GET", &in_org("Hauptstraße 12"), "", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert!(aufrufe.lock().unwrap().is_empty());
 }
 

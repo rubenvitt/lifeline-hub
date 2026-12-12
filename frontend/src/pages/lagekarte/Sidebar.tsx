@@ -28,6 +28,8 @@ import type { FremdebenenZeilenProps } from './FremdebenenZeilen';
 import type { UploadFortschritt } from '../../api/client';
 import type { KartenAnsicht } from '../../api/types';
 import type { KartenGrund } from './useKartenFehler';
+import { einsatzKeys } from '../../api/queryKeys';
+import { sucheOrt } from '../../api/karteOrtSuche';
 
 export { ebenenZeileStil, leistenZeileStil, namensteilStil } from './leistenTeile';
 export { loeschDialogBild } from './BildHintergruende';
@@ -442,7 +444,13 @@ function ObjekteAnsicht(props: SidebarProps & { id: string; hidden: boolean }) {
           angeheftet={ziel}
           zeilenAktion={zeilenAktion}
           ortssuche={
-            props.ortssuche ? { einsatzId: props.einsatzId, ...props.ortssuche } : undefined
+            props.ortssuche
+              ? {
+                  queryKey: (begriff: string) => einsatzKeys.ortSuche(props.einsatzId, begriff),
+                  suche: (begriff: string) => sucheOrt(props.einsatzId, begriff),
+                  ...props.ortssuche,
+                }
+              : undefined
           }
         />
       </div>

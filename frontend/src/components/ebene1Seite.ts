@@ -40,6 +40,7 @@ export function ebene1Seite(pathname: string): Ebene1Ort {
   }
   // Neuigkeiten (LLH-1731): wie Profil und Benachrichtigungen aus dem Benutzermenü, mit Rückweg.
   if (teile[0] === 'neuigkeiten') return { titel: ['Neuigkeiten'], ort: ['Neuigkeiten'] };
+  if (teile[0] === 'karte') return { titel: ['Karte'], ort: ['Karte'] };
   // Vorplanung ohne Einsatz (LLH-1586): die Detailseite bringt ihren eigenen Pfad mit Namen.
   if (teile[0] === 'planungen') return { titel: ['Planungen'], ort: ['Planungen'] };
   if (teile[0] === 'admin') {

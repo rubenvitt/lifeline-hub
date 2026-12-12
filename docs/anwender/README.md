@@ -58,6 +58,7 @@ Dieselben Kapitel erscheinen an drei Stellen:
 | Lage | [Gefahren](kapitel/gefahren.md) | Führung |
 | Lage | [Wetter und Pegel](kapitel/wetter-pegel.md) | Führung |
 | Lage | [Lagemeldungen](kapitel/lagemeldungen.md) | Führung |
+| Lage | [Karte ohne Einsatz](kapitel/karte-ohne-einsatz.md) | Alle |
 | Kommunikation | [Chat](kapitel/chat.md) | Alle |
 | Kommunikation | [Erinnerungen](kapitel/erinnerungen.md) | Führung |
 | Kommunikation | [Meldungen](kapitel/meldungen.md) | Alle, Führung |

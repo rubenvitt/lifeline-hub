@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
 import { formatiere } from '../../anzeige/koordinaten';
+import { einsatzKeys } from '../../api/queryKeys';
+import { sucheOrt } from '../../api/karteOrtSuche';
 import MarkerSuche from './MarkerSuche';
 import type { MarkerTyp } from './marker';
 import type { ObjektEintrag } from './objektsuche';
@@ -16,6 +18,12 @@ import type { ObjektEintrag } from './objektsuche';
 
 const PFAD = '/api/incidents/7/map/place-search';
 const BERLIN = { lat: 52.52194, lon: 13.41321 };
+
+/** Die Suchfunktion der Lagekarte: Einsatz 7, Route `…/map/place-search`. */
+const EINSATZ_7 = {
+  queryKey: (begriff: string) => einsatzKeys.ortSuche(7, begriff),
+  suche: (begriff: string) => sucheOrt(7, begriff),
+};
 
 function marker(typ: MarkerTyp, id: number, label: string): ObjektEintrag {
   return { schluessel: `${typ}-${id}`, typ, id, label, verortet: true };
@@ -40,7 +48,7 @@ function zeige(props: Partial<React.ComponentProps<typeof MarkerSuche>> = {}) {
   const alle: React.ComponentProps<typeof MarkerSuche> = {
     eintraege: [marker('uhs', 1, 'BHP Nord')],
     onMarkerWaehlen: vi.fn(),
-    ortssuche: { einsatzId: 7, onOrtWaehlen },
+    ortssuche: { ...EINSATZ_7, onOrtWaehlen },
     ...props,
   };
   const r = renderMitProviders(<MarkerSuche {...alle} />);
@@ -204,7 +212,7 @@ describe('MarkerSuche — Adresse auf Enter (LFH-638)', () => {
       <MarkerSuche
         eintraege={m}
         onMarkerWaehlen={onMarkerWaehlen}
-        ortssuche={{ einsatzId: 7, onOrtWaehlen: neu }}
+        ortssuche={{ ...EINSATZ_7, onOrtWaehlen: neu }}
       />,
     );
     await screen.findByRole('heading', { name: 'Adresse' });
@@ -318,7 +326,7 @@ describe('MarkerSuche — Vorbelegung von außen (`?ort=`, LFH-638)', () => {
     const onVorbelegungVerbraucht = vi.fn();
     zeige({
       ortssuche: {
-        einsatzId: 7,
+        ...EINSATZ_7,
         onOrtWaehlen: vi.fn(),
         vorbelegung: { text: 'Hauptstraße 12', nonce: 3 },
         onVorbelegungVerbraucht,
@@ -338,7 +346,7 @@ describe('MarkerSuche — Vorbelegung von außen (`?ort=`, LFH-638)', () => {
     });
     zeige({
       ortssuche: {
-        einsatzId: 7,
+        ...EINSATZ_7,
         onOrtWaehlen: vi.fn(),
         vorbelegung: { text: 'Hauptstraße 12', nonce: 1 },
       },
@@ -346,5 +354,41 @@ describe('MarkerSuche — Vorbelegung von außen (`?ort=`, LFH-638)', () => {
     expect(suchfeld()).toHaveValue('Hauptstraße 12');
     expect(await screen.findByRole('button', { name: 'Hauptstraße 12, B' })).toBeInTheDocument();
     expect(anfragen).toEqual(['Hauptstraße 12']);
+  });
+});
+
+describe('MarkerSuche — Suchfunktion von außen (LLH-2574)', () => {
+  it('sucht die Adresse über die übergebene Suchfunktion', async () => {
+    const suche = vi.fn().mockResolvedValue({
+      zustand: 'ok',
+      treffer: [{ lat: 51, lon: 10, name: 'Marktplatz 3, Musterstadt' }],
+    });
+    const onOrtWaehlen = vi.fn();
+    renderMitProviders(
+      <MarkerSuche
+        eintraege={[]}
+        onMarkerWaehlen={vi.fn()}
+        platzhalter="Ort suchen"
+        ortssuche={{ queryKey: (b) => ['test-ortsuche', b], suche, onOrtWaehlen }}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText('Ort suchen'), 'Marktplatz 3{Enter}');
+    await waitFor(() => expect(onOrtWaehlen).toHaveBeenCalledTimes(1));
+    expect(suche).toHaveBeenCalledWith('Marktplatz 3');
+    expect(screen.getByPlaceholderText('Ort suchen')).toBeInTheDocument();
+  });
+
+  it('nennt „ausgelastet“ aus der Suchfunktion', async () => {
+    const suche = vi.fn().mockResolvedValue({ zustand: 'ausgelastet', treffer: [] });
+    renderMitProviders(
+      <MarkerSuche
+        eintraege={[]}
+        onMarkerWaehlen={vi.fn()}
+        platzhalter="Ort suchen"
+        ortssuche={{ queryKey: (b) => ['test-ortsuche-2', b], suche, onOrtWaehlen: vi.fn() }}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText('Ort suchen'), 'Rathaus{Enter}');
+    expect(await screen.findByText('Adresssuche ausgelastet')).toBeInTheDocument();
   });
 });

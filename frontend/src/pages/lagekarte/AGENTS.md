@@ -1,6 +1,6 @@
 # Lagekarte — Regeln
 
-Gilt für `frontend/src/pages/lagekarte/` und `pages/LagekartePage.tsx`, ergänzt `frontend/AGENTS.md`.
+Gilt für `frontend/src/pages/lagekarte/`, `pages/LagekartePage.tsx` und `karte/` (LLH-2574), ergänzt `frontend/AGENTS.md`.
 Pfade relativ zu `frontend/src/`.
 
 **Die Lagekarte bedient den Kontext mobil** (LFH-557, Entscheidung 30.09.2026): lesen, verorten,
@@ -29,6 +29,14 @@ diese Zusage.
   (`pages/lagekarte/bildGriffe.ts`) in `max(controlHeight, 44)`, je Modus scharf, Moduswechsel
   wartet auf `dragend`; in „Größe" Ecken immer, eine Kante nur ohne Überlappung mit Ecke oder
   Kante (`scharfeGriffe`, neu bei `move`/`dragend`/`setzeEcken`, nie im Zug; LFH-764).
+- **Karte ohne Einsatz** (LLH-2574, Entwurf
+  `docs/superpowers/specs/2026-12-11-yxe6kpem-karte-ohne-einsatz-design.md`): `karte/KartePage.tsx`
+  (`/karte`, jedes angemeldete Konto) setzt Bausteine der Lagekarte zusammen und ruft nie eine
+  Einsatzroute (`/api/incidents/…`); Nachweis `karte/KartePage.test.tsx`. Sie zeigt nichts, was
+  einen Einsatz braucht (Objekte, Zonen, Zeichnen, Stände, Drohnenlage, Pegel-Bindung), und
+  speichert nichts. Ein Baustein, der eine `einsatzId` verlangt, bekommt sie optional
+  (`useFachebenen`) oder eine Funktion statt der ID (`MarkerSuche`, `ortssuche.suche`), nie eine
+  Kopie. Die Ortssuche läuft über `GET /api/place-search` (`src/routes/ort_suche.rs`).
 - **Einsatzbezogene Ebenen laden über die Einsatzroute** (LLH-2106): eine Ebene, die vom Einsatz
   abhängt (Drohnenlage: `/api/incidents/{id}/map/drone`), kommt nie über `/api/map/overlays/{quelle}`;
   dort gibt es keinen Einsatz, keine Rolle und kein Modul-Gate. Antwort ist derselbe

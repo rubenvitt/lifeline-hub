@@ -38,8 +38,11 @@ const ENERGIE_AKKU_MAX = 2000;
 const leereFc = (): FeatureCollection => ({ type: 'FeatureCollection', features: [] });
 
 interface FachebenenArgs {
-  /** Einsatz der Karte: die Drohnenlage lädt über seine Route (LLH-2106). */
-  einsatzId: number;
+  /**
+   * Einsatz der Karte: die Drohnenlage lädt über seine Route (LLH-2106). Fehlt er (`/karte`,
+   * LLH-2574), gibt es keine Drohnenlage, auch wenn sie als sichtbar gemerkt ist.
+   */
+  einsatzId?: number;
   /** Sichtbarkeit + Setter kommen aus useKartenAnsicht (geteilte Ansicht = Wahrheit). */
   fachebenenSichtbar: FachebenenSichtbar;
   setFachebenenSichtbar: Dispatch<SetStateAction<FachebenenSichtbar>>;
@@ -74,9 +77,17 @@ export const BILDER_DECKKRAFT_VORGABE = 80;
 
 export function useFachebenen({
   einsatzId,
-  fachebenenSichtbar,
+  fachebenenSichtbar: sichtbarGewaehlt,
   setFachebenenSichtbar,
 }: FachebenenArgs) {
+  // Ohne Einsatz ist die Drohnenlage aus, gleich was gewählt ist: sie hängt am Einsatz.
+  const fachebenenSichtbar = useMemo(
+    () =>
+      einsatzId == null && sichtbarGewaehlt.drohne
+        ? { ...sichtbarGewaehlt, drohne: false }
+        : sichtbarGewaehlt,
+    [einsatzId, sichtbarGewaehlt],
+  );
   // Hochwasser, ODL und Luftqualität färben je Punkt nach Stufe und brauchen den aufgelösten
   // Modus-Token; die Kartenstil-Module haben ihn bewusst nicht, also wird er hier in die Features
   // gebacken.
@@ -187,9 +198,10 @@ export function useFachebenen({
   // Einsatz-ID im Key, nicht im positionsweise gelesenen Tupel unten. Ihr Takt ist fest; ein Poll
   // ohne neuen Stand kostet ein 304.
   const drohne = useQuery({
-    queryKey: globalKeys.fachebeneDrohne(einsatzId),
-    queryFn: () => loadDrohneFachebene(einsatzId),
-    enabled: fachebenenSichtbar.drohne,
+    // shortcut: ohne Einsatz Schlüssel 0 bei `enabled: false`; einen Einsatz 0 gibt es nicht.
+    queryKey: globalKeys.fachebeneDrohne(einsatzId ?? 0),
+    queryFn: () => loadDrohneFachebene(einsatzId!),
+    enabled: einsatzId != null && fachebenenSichtbar.drohne,
     refetchInterval: FACHEBENEN.drohne.pollMs,
   });
 
