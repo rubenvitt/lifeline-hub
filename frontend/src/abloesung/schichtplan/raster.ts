@@ -31,6 +31,12 @@ export interface RasterZeile {
   /** Blöcke dieser Zeile dürfen sich überschneiden (die Pause). */
   ueberlappungErlaubt?: boolean;
   /**
+   * Die Zeile gehört zu keiner Gruppe und ist ihr eigener Kopf (die Pause, LLH-2403): ihr Titel
+   * steht in Fläche und Schrift eines Gruppenkopfs, sonst schiene sie unter dem Kopf darüber zu
+   * stehen.
+   */
+  alsKopf?: boolean;
+  /**
    * Der Posten ist entfallen, die Zeilenschleuse hält seine leere Zeile, bis sie öffnet
    * (LLH-1604, `zeilenSchleuse.ts`). In ihr wird nichts angelegt und nichts abgelegt.
    */

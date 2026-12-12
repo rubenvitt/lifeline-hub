@@ -31,6 +31,7 @@ import {
 import {
   OHNE_ABSCHNITT,
   PAUSE,
+  PAUSE_ZEILE,
   personenOptionen,
   postenEingabe,
   postenSchluessel,
@@ -80,7 +81,7 @@ export function planungZeilen(posten: readonly PlanungPosten[]): RasterZeile[] {
     titel: p.bezeichnung,
     gruppe: p.abschnitt ? p.abschnitt : mitAbschnitt ? OHNE_ABSCHNITT : null,
   }));
-  zeilen.push({ schluessel: PAUSE, titel: 'Pause', gruppe: null, ueberlappungErlaubt: true });
+  zeilen.push({ ...PAUSE_ZEILE });
   return zeilen;
 }
 

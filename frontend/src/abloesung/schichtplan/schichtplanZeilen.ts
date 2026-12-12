@@ -26,6 +26,16 @@ import type { Ampel, RasterBlock, RasterZeile } from './raster';
  */
 
 export const PAUSE = 'pause';
+
+/** Die Zeile der Pause, zuletzt im Raster; sie gehört zu keinem Abschnitt (LLH-2403). */
+export const PAUSE_ZEILE: RasterZeile = {
+  schluessel: PAUSE,
+  titel: 'Pause',
+  gruppe: null,
+  ueberlappungErlaubt: true,
+  alsKopf: true,
+};
+
 export const OHNE_ABSCHNITT = 'Ohne Abschnitt';
 
 /** Schlüssel einer Zeile aus dem Posten eines Blocks oder einer Eingabe. */
@@ -128,7 +138,7 @@ export function buildZeilen({ einheiten, uhs, abschnitte, bloecke }: ZeilenQuell
   const zeilen: RasterZeile[] = [];
   for (const a of abschnitte) zeilen.push(...(jeAbschnitt.get(a.abschnitt_id) ?? []));
   zeilen.push(...(jeAbschnitt.get(null) ?? []));
-  zeilen.push({ schluessel: PAUSE, titel: 'Pause', gruppe: null, ueberlappungErlaubt: true });
+  zeilen.push({ ...PAUSE_ZEILE });
   return zeilen;
 }
 

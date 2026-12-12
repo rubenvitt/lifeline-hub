@@ -414,6 +414,13 @@ export default function SchichtplanRaster({
     overflow: 'hidden',
   };
 
+  // Fläche und Schrift eines Gruppenkopfs; auch für eine Zeile, die ihr eigener Kopf ist.
+  const kopfStil: CSSProperties = {
+    color: rollen.gedaempft,
+    fontWeight: 600,
+    background: rollen.flaeche3,
+  };
+
   let letzteGruppe: string | null | undefined;
   return (
     <>
@@ -484,10 +491,8 @@ export default function SchichtplanRaster({
                       width: TITEL_BREITE + zeitBreite,
                       position: 'relative',
                       minHeight: token.controlHeightSM,
-                      color: rollen.gedaempft,
-                      fontWeight: 600,
+                      ...kopfStil,
                       borderBottom: `1px solid ${rollen.linie}`,
-                      background: rollen.flaeche3,
                     }}
                   >
                     <span style={{ position: 'sticky', left: token.paddingSM }}>{z.gruppe}</span>
@@ -504,6 +509,8 @@ export default function SchichtplanRaster({
                       ...titelZelle,
                       minHeight: zeilenHoehe,
                       color: z.entfallen ? rollen.gedaempft : undefined,
+                      // Die Pause steht im Stil eines Kopfs, nicht unter dem darüber (LLH-2403).
+                      ...(z.alsKopf ? kopfStil : {}),
                     }}
                     title={titelVon(z)}
                   >

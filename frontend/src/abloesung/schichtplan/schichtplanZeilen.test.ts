@@ -90,6 +90,15 @@ describe('schichtplanZeilen (LLH-1554)', () => {
       [null, 'Pause'],
     ]);
     expect(zeilen[zeilen.length - 1].ueberlappungErlaubt).toBe(true);
+    // Die Pause gehört zu keinem Abschnitt und ist ihr eigener Kopf (LLH-2403).
+    expect(zeilen.map((z) => z.alsKopf ?? false)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
   });
 
   it('ein aufgelöster Posten steht, solange er Blöcke trägt', () => {
