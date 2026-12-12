@@ -1420,17 +1420,44 @@ for (const viewport of [
       );
       await ruhe(page);
 
+      // Live-Änderung während des Modus (LLH-2399): Die Traube liegt mit Absicht unter der
+      // Bildmitte. Eine neue Markerlage verwirft die Kräfte-Donuts, der nächste `render` hängt sie
+      // HINTER die Griffe in den Kartencontainer. Ohne eigene Stapelung der Griffe läge der Donut
+      // dann über dem Mittelgriff, und der Finger öffnete den Spider statt das Bild zu ziehen.
       const griff = page.locator('[data-lfh="bildgriff-mitte"]');
       await expect(griff).toHaveCount(1);
+      const einheiten = (await (
+        await page.request.get(`/api/incidents/${saat.einsatzId}/units`)
+      ).json()) as { id: number; name: string }[];
+      const sued = einheiten.find((e) => e.name === 'Wache Süd');
+      expect(sued, 'Wache Süd ist angelegt').toBeDefined();
+      const versetzt = await page.request.patch(
+        `/api/incidents/${saat.einsatzId}/units/${sued!.id}/position`,
+        { data: { lat: MITTE[1] + 0.00006, lon: MITTE[0] + 0.0001 } },
+      );
+      expect(versetzt.ok(), `Position Wache Süd: ${await versetzt.text()}`).toBeTruthy();
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() =>
+              [...document.querySelectorAll<HTMLElement>('.maplibregl-marker')]
+                .map((m) => (m.dataset.lfh?.startsWith('bildgriff') ? m.dataset.lfh : 'donut'))
+                .join(','),
+            ),
+          { message: 'Donut hängt nach der Live-Änderung hinter dem Mittelgriff' },
+        )
+        .toBe('bildgriff-mitte,donut');
+      await ruhe(page);
+
       const box = (await griff.boundingBox())!;
       const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      const unterFinger = await page.evaluate(
-        (p) =>
-          (document.elementFromPoint(p.x, p.y) as HTMLElement | null)?.closest<HTMLElement>(
-            '[data-lfh^="bildgriff"]',
-          )?.dataset.lfh ?? 'anderes',
-        start,
-      );
+      const unterFinger = await page.evaluate((p) => {
+        const el = document.elementFromPoint(p.x, p.y) as HTMLElement | null;
+        return (
+          el?.closest<HTMLElement>('[data-lfh^="bildgriff"]')?.dataset.lfh ??
+          `anderes: ${el?.outerHTML.slice(0, 120) ?? 'nichts'}`
+        );
+      }, start);
       expect(unterFinger, 'Griff „Mitte" liegt frei').toBe('bildgriff-mitte');
 
       const vorher = await bildEcken(page, saat);
