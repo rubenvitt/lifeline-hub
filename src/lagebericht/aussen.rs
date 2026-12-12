@@ -115,8 +115,14 @@ mod tests {
     #[test]
     fn trifft_ganze_woerter_gross_und_klein_egal() {
         let namen = n(&["Erika Müller"]);
-        assert_eq!(namen_im_text("Herr Müller ist versorgt", &namen), ["Müller"]);
-        assert_eq!(namen_im_text("MÜLLER und erika", &namen), ["MÜLLER", "erika"]);
+        assert_eq!(
+            namen_im_text("Herr Müller ist versorgt", &namen),
+            ["Müller"]
+        );
+        assert_eq!(
+            namen_im_text("MÜLLER und erika", &namen),
+            ["MÜLLER", "erika"]
+        );
         assert_eq!(namen_im_text("Müller, müller.", &namen), ["Müller"]);
     }
 
