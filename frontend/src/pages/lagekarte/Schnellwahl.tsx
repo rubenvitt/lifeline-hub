@@ -10,7 +10,7 @@ import {
 import type { FreiesZeichenUpdate } from '../../api/types';
 import { freiesZeichen } from '../../zeichen/freiesZeichen';
 import { searchZeichen, type KatalogEintrag } from '../../zeichen/wortkatalog';
-import { KACHEL_BILD, ZeichenAufPlatte, kachelFarben, kachelStil } from './FreiesZeichenPicker';
+import { KACHEL_BILD, ZeichenAufPlatte, kachelFarben, kachelStil } from './zeichenKachel';
 import { werkzeugEintragStil } from './Werkzeugmenue';
 import { SCHNELLWAHL_KENNUNG } from './werkzeugZeilen';
 import { stempelName, type StempelBenennung } from './stempelName';

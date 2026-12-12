@@ -306,8 +306,11 @@ export function funktionVon(spec: AnySpec | null): string | null {
   );
 }
 
-/** Setzt eine Funktion; `null` führt zurück zum Abschnitt. Die übrigen Merkmale fallen weg. */
-export function mitFunktion(spec: AnySpec | null, wert: string | null): AnySpec | null {
+/**
+ * Setzt eine Funktion; `null` führt zurück zum Abschnitt. Die übrigen Merkmale fallen weg: die
+ * Führungszeichen tragen die Organisation „Führung“, an ihr erkennt {@link artVon} den Abschnitt.
+ */
+export function mitFunktion(_spec: AnySpec | null, wert: string | null): AnySpec | null {
   const f = FUNKTIONEN.find((e) => e.wert === wert) ?? ABSCHNITT;
   return { ...f.spec };
 }
