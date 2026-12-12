@@ -39,7 +39,7 @@ startet (eigene Temp-DB, Demo-Daten „Starkregen“, Admin angemeldet), öffnet
 4. **Ansehen**: jedes Bild lesen und gegen die Absicht der Änderung halten. Stimmt etwas nicht,
    beheben und erneut laufen lassen.
 5. **Rot** heißt: Konsolenfehler, unbehandelte Ausnahme, Antwort ab 500 oder fehlender Anker.
-   Die Meldung nennt Pfad und Fehler; der Trace liegt unter `frontend/test-results/`.
+   Die Meldung nennt Pfad und Fehler; der Trace liegt unter `frontend/test-results/doku-…` (Pfad am Anfang des Logs).
 
 Für einen Zustand, den die Demo-Daten nicht tragen (Dialog offen, Daten angelegt), eine
 Wegwerf-Spec `frontend/e2e/doku-bilder/zz-<kurz>.verify.ts` nach dem Muster von

@@ -8,6 +8,8 @@ import {
   backendBinaer,
   fallbackChromiumPath,
   freiePorts,
+  laufAblagen,
+  type LaufAblagen,
   umgebungRaeumen,
   viteServer,
 } from './e2e/lauf-kern';
@@ -26,8 +28,11 @@ import { createRunDir } from './e2e/run-dir';
  * startet hier mit `--demo-daten`, und `e2e/doku-bilder/vorbereitung.ts` spielt den Übungseinsatz
  * ein. Jede e2e-Spec sähe sonst dessen Stammdaten.
  *
- * Parallel tauglich: jeder Lauf reserviert eigene Ports und legt eine eigene Temp-DB an, mehrere
- * Worktrees fotografieren nebeneinander. Die Bilder landen im Checkout, in dem der Lauf startet
+ * Parallel tauglich: jeder Lauf reserviert eigene Ports und legt eine eigene Temp-DB, einen eigenen
+ * Vite-Cache und eine eigene Ablage `test-results/doku-…` an (`laufAblagen` in `e2e/lauf-kern.ts`,
+ * LLH-2387). Mehrere Läufe fotografieren nebeneinander, auch im selben Checkout und neben
+ * `pnpm dev`; dort nur verschiedene Kapitel, sonst schreiben beide dieselben Bilder. Die Bilder
+ * landen im Checkout, in dem der Lauf startet
  * (`e2e/doku-bilder/kern.ts` schreibt relativ zur eigenen Datei). `PW_BINAER` übersteuert das
  * Backend-Binary wie im e2e-Lauf.
  *
@@ -49,25 +54,36 @@ const ENV_SCHLUESSEL = 'LIFELINE_DOKU_LAUF';
 const vorbelegt = process.env[ENV_SCHLUESSEL];
 umgebungRaeumen(ENV_SCHLUESSEL);
 
-const lauf: { backendPort: number; frontendPort: number; datenbank: string } = vorbelegt
-  ? JSON.parse(vorbelegt)
-  : await (async () => {
-      const [backendPort, frontendPort] = await freiePorts(2);
-      const datenbank = join(createRunDir('lifeline-doku-', { deleteOnExit: true }), 'lifeline.db');
-      const neu = { backendPort, frontendPort, datenbank };
-      process.env[ENV_SCHLUESSEL] = JSON.stringify(neu);
-      console.log(`Backend-Binary: ${binaer}`);
-      if (fallbackChromium) console.log(`Chromium (Ersatz, LLH-1439): ${fallbackChromium}`);
-      return neu;
-    })();
+const lauf: { backendPort: number; frontendPort: number; datenbank: string } & LaufAblagen =
+  vorbelegt
+    ? JSON.parse(vorbelegt)
+    : await (async () => {
+        const [backendPort, frontendPort] = await freiePorts(2);
+        const datenbank = join(
+          createRunDir('lifeline-doku-', { deleteOnExit: true }),
+          'lifeline.db',
+        );
+        const neu = {
+          backendPort,
+          frontendPort,
+          datenbank,
+          ...laufAblagen(frontendVerzeichnis, 'doku-'),
+        };
+        process.env[ENV_SCHLUESSEL] = JSON.stringify(neu);
+        console.log(`Backend-Binary: ${binaer}`);
+        console.log(`Ablage des Laufs: ${neu.ausgabe}`);
+        if (fallbackChromium) console.log(`Chromium (Ersatz, LLH-1439): ${fallbackChromium}`);
+        return neu;
+      })();
 
-const { backendPort, frontendPort, datenbank } = lauf;
+const { backendPort, frontendPort, datenbank, viteCache, ausgabe } = lauf;
 const backendUrl = `http://127.0.0.1:${backendPort}`;
 const baseURL = `http://127.0.0.1:${frontendPort}`;
 
 export default defineConfig({
   testDir: './e2e/doku-bilder',
   testMatch: '**/*.bilder.ts',
+  outputDir: ausgabe,
   globalSetup: './e2e/doku-bilder/vorbereitung.ts',
   // Ein Worker: die Bilder teilen sich den Demo-Einsatz, und gleichzeitige Aufnahmen sähen
   // einander (Live-Strom, Zähler).
@@ -120,6 +136,6 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 60_000,
     },
-    viteServer(frontendPort, backendUrl),
+    viteServer(frontendPort, backendUrl, viteCache),
   ],
 });
