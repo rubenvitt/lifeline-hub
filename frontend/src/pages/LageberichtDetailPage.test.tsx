@@ -350,8 +350,10 @@ describe('LageberichtDetailPage — gescheiterte Freigabe (LFH-535)', () => {
     renderBei('/einsaetze/1/lageberichte/9');
     await userEvent.click(await screen.findByRole('button', { name: 'Freigeben' }));
     const dialog = await screen.findByRole('dialog', { name: 'Lagebericht freigeben?' });
-    // Bis die Namensprüfung zurück ist, lädt der Knopf (LLH-2334).
-    await waitFor(() => expect(dialog.querySelector('.ant-btn-loading')).toBeNull());
+    // Bis die Namensprüfung zurück ist, ist der Knopf gesperrt (LLH-2334).
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: /freigeben$/i })).toBeEnabled(),
+    );
     return dialog;
   }
 
