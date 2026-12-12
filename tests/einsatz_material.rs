@@ -3410,6 +3410,59 @@ async fn stamm_geraet_mit_bestandsnummer_nur_einmal_aktiv() {
     }
 }
 
+/// LLH-2371: der Materialstamm macht ein Material, das im laufenden Einsatz zweimal oder mit Menge
+/// über 1 steht, nicht nachträglich zum Gerät mit Bestandsnummer; 409 mit Grund, der Stamm bleibt.
+#[tokio::test]
+async fn stamm_macht_disponiertes_material_nicht_zum_doppelten_stueck() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let pfad = format!("/api/incidents/{einsatz}/material");
+
+    let trage = stamm_anlegen(&app, &admin, "Trage", "geraet").await;
+    let body = format!(r#"{{"material_id":{trage}}}"#);
+    for _ in 0..2 {
+        let (s, json) = anfrage(&app, "POST", &pfad, &admin, Some(&body)).await;
+        assert_eq!(s, StatusCode::CREATED, "{json}");
+    }
+    let stamm = format!("/api/material/{trage}");
+    let (s, json) = anfrage(
+        &app,
+        "PATCH",
+        &stamm,
+        &admin,
+        Some(r#"{"bestandsnummer":"T-1"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{json}");
+    assert_eq!(
+        json["error"],
+        "Das Gerät «Trage» steht im Einsatz «Lage» zweimal; erst eine Zeile aus dem Einsatz nehmen"
+    );
+    let (_, json) = anfrage(&app, "GET", "/api/material", &admin, None).await;
+    let t = json
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == trage)
+        .unwrap();
+    assert_eq!(t["bestandsnummer"], Value::Null, "Stamm unverändert");
+
+    let decke = stamm_anlegen(&app, &admin, "Decke", "verbrauchsgut").await;
+    let body = format!(r#"{{"material_id":{decke},"menge":5}}"#);
+    let (s, json) = anfrage(&app, "POST", &pfad, &admin, Some(&body)).await;
+    assert_eq!(s, StatusCode::CREATED, "{json}");
+    let stamm = format!("/api/material/{decke}");
+    let rumpf = r#"{"art":"geraet","bestandsnummer":"D-1"}"#;
+    let (s, json) = anfrage(&app, "PATCH", &stamm, &admin, Some(rumpf)).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{json}");
+    assert_eq!(
+        json["error"],
+        "Das Gerät «Decke» steht im Einsatz «Lage» mit Menge 5; erst eine Zeile aus dem Einsatz \
+         nehmen oder die Menge auf 1 setzen"
+    );
+}
+
 /// LLH-1398: ein Stamm-Gerät mit Bestandsnummer wird über den Einsatz nicht zum Verbrauchsgut
 /// (422, ohne ETB); so lässt es sich auch nicht aufteilen und steht nie zweimal aktiv im Einsatz.
 #[tokio::test]
