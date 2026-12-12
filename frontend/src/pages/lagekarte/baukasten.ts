@@ -129,7 +129,11 @@ const FUNKTIONEN: readonly (BaukastenOption & { spec: SymbolSpec })[] = [
   {
     wert: 'unterabschnitt',
     label: 'Unterabschnitt',
-    spec: { kind: 'formation', organization: FUEHRUNG, functionRole: 'incident-subsection-command' },
+    spec: {
+      kind: 'formation',
+      organization: FUEHRUNG,
+      functionRole: 'incident-subsection-command',
+    },
   },
   {
     wert: 'einsatzleiter',
@@ -509,7 +513,10 @@ export function mitGrundform(spec: AnySpec | null, kind: string): AnySpec {
 export function baukastenName(spec: AnySpec | null): string {
   if (!spec) return '';
   const k = koerper(spec);
-  if (!k) return zeichenTeile(spec).map((t) => t.name).join(' · ');
+  if (!k)
+    return zeichenTeile(spec)
+      .map((t) => t.name)
+      .join(' · ');
   const art = artVon(k);
   const teile: string[] = [];
   if (art === 'fuehrung') {

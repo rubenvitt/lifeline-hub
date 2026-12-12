@@ -4,15 +4,15 @@ Entwurf: `docs/superpowers/specs/2026-12-12-t2c1osq9-baukasten-eigenes-zeichen-d
 (freigegeben 12.12.2026). Ausführung: `executing-plans` im Main-Loop (eine Oberfläche, Aufgaben
 bauen aufeinander auf). Jede Aufgabe per TDD.
 
-- [ ] **1 Abbildung** `pages/lagekarte/baukasten.ts` + `baukasten.test.ts`: Arten (Schritt 1,
+- [x] **1 Abbildung** `pages/lagekarte/baukasten.ts` + `baukasten.test.ts`: Arten (Schritt 1,
   Fahrzeugreihe, Rücklesen), Aufgabe (häufige, Suche, randbündig vor Box, Logistik als Fußband),
   Funktion bei Führung, Organisation, Stärke, Mehr (Zustand, Farbe, freies Symbol, Grundform),
   Symbol bei „nur Symbol“. Wächter: jede Art × jeder angebotene Wert zeichnet; jede
   Katalogvorlage × jeder angebotene Wert zeichnet; Wasserrettungstrupp; RTW zurückgelesen.
-- [ ] **2 Kachel-Bausteine** `zeichenKachel.tsx` (`ZeichenAufPlatte`, `kachelStil`,
+- [x] **2 Kachel-Bausteine** `zeichenKachel.tsx` (`ZeichenAufPlatte`, `kachelStil`,
   `kachelFarben`, `KACHEL_BILD`) aus `FreiesZeichenPicker.tsx` herauslösen; Schnellwahl und
   Inspector importieren von dort.
-- [ ] **3 Dialog** `EigenesZeichenDialog.tsx` + Test: Vorschau, Schritte als `Segmentleiste`
+- [x] **3 Dialog** `EigenesZeichenDialog.tsx` + Test: Vorschau, Schritte als `Segmentleiste`
   (zweiter Tipp hebt auf), Suche der Aufgabe, „Mehr“, Fuß mit „anheften“, Hauptknopf je Zweck,
   Enter, gesperrt ohne Zeichen. Akzeptanztest Wasserrettungstrupp.
 - [ ] **4 Anbindung Tür A**: Schnellwahl reicht den hervorgehobenen Treffer als Vorlage durch;

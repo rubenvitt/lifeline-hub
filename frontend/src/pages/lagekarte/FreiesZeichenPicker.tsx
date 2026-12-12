@@ -67,7 +67,13 @@ export interface FreiesZeichenPickerProps {
   autoFokus?: boolean;
 }
 
-export { KACHEL_BILD, ZeichenAufPlatte, ganzeReihenHoehe, kachelFarben, kachelStil } from './zeichenKachel';
+export {
+  KACHEL_BILD,
+  ZeichenAufPlatte,
+  ganzeReihenHoehe,
+  kachelFarben,
+  kachelStil,
+} from './zeichenKachel';
 
 /** Kantenlänge der großen Vorschau. */
 const VORSCHAU_BILD = 56;

@@ -47,7 +47,8 @@ function angebote(spec: AnySpec): { schritt: string; wert: string; neu: AnySpec 
   const liste: { schritt: string; wert: string; neu: AnySpec | null }[] = [];
   const art = artVon(spec);
   if (art === 'fahrzeug') {
-    for (const f of FAHRZEUGE) liste.push({ schritt: 'fahrzeug', wert: f.wert, neu: mitFahrzeug(spec, f.wert) });
+    for (const f of FAHRZEUGE)
+      liste.push({ schritt: 'fahrzeug', wert: f.wert, neu: mitFahrzeug(spec, f.wert) });
   }
   if (art === 'fuehrung') {
     for (const o of funktionOptionen(spec)) {
@@ -75,7 +76,9 @@ function angebote(spec: AnySpec): { schritt: string; wert: string; neu: AnySpec 
   return liste;
 }
 
-const START_ARTEN = ARTEN.map((a) => a.wert).filter((a): a is Exclude<Art, 'symbol'> => a !== 'symbol');
+const START_ARTEN = ARTEN.map((a) => a.wert).filter(
+  (a): a is Exclude<Art, 'symbol'> => a !== 'symbol',
+);
 
 describe('Baukasten: Abbildung der Wörter (LLH-2578)', () => {
   it('jede Art aus Schritt 1 außer „nur Symbol“ beginnt mit einem Zeichen, das zeichnet, und liest sich zurück', () => {
@@ -149,7 +152,8 @@ describe('Baukasten: Abbildung der Wörter (LLH-2578)', () => {
   });
 
   it('liest Einsatzleiter und Abschnitt als Führung mit Funktion', () => {
-    const katalog = (id: string) => parseAnySpec(wortkatalog().find((e) => e.id === id)!.zeichenSpec);
+    const katalog = (id: string) =>
+      parseAnySpec(wortkatalog().find((e) => e.id === id)!.zeichenSpec);
     expect(artVon(katalog('abschnitt'))).toBe('fuehrung');
     expect(funktionVon(katalog('abschnitt'))).toBe('abschnitt');
     const el = mitFunktion(mitArt(null, 'fuehrung'), 'einsatzleiter')!;

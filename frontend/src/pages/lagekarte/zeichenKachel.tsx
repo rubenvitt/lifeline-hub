@@ -25,7 +25,6 @@ import { ZeichenBild } from '../../zeichen/EinsatzZeichen';
  *  (Fachaufgabe im Grundzeichen) unterscheidbar. */
 export const KACHEL_BILD = 40;
 
-
 /**
  * Ein Zeichen auf der Zeichenplatte (Rolle `zeichenPlatte`, LFH-836): die Bibliothek zeichnet mit
  * schwarzer Tinte, nachts trüge das dunkle Paneel sie nicht. Die Platte deckt genau die Zeichenfläche
