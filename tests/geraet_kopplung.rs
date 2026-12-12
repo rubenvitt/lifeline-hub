@@ -1934,7 +1934,14 @@ async fn geraet_erreicht_die_ortssuche_ohne_einsatz_nicht() {
     let monitor = lagemonitor(&app, &admin, einsatz).await;
 
     for geraet in [&uhs_tablet, &monitor] {
-        let (s, _) = anfrage(&app, "GET", "/api/place-search?q=Hauptstrasse", geraet, None).await;
+        let (s, _) = anfrage(
+            &app,
+            "GET",
+            "/api/place-search?q=Hauptstrasse",
+            geraet,
+            None,
+        )
+        .await;
         assert!(
             s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND,
             "Gerät darf nicht suchen: {s}"

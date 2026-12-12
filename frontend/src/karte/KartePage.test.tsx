@@ -87,7 +87,10 @@ describe('KartePage — Karte ohne Einsatz (LLH-2574)', () => {
   it('ruft ohne Einsatz keine Einsatzroute', async () => {
     renderMitProviders(<KartePage />);
     await userEvent.type(await screen.findByLabelText('Ort suchen'), 'Rathaus{Enter}');
-    await screen.findByText(/Treffer zu Rathaus/);
+    // Ein Treffer: Direktflug, Name in Liste und Suchnadel-Band — auf die Nadel warten.
+    await waitFor(() =>
+      expect(screen.getByTestId('suchnadel').textContent).toContain('Treffer zu Rathaus'),
+    );
     // Die Gruppen sind per Vorgabe zugeklappt (`useBaumKlapp`).
     await userEvent.click(screen.getByRole('button', { name: /^Fachebenen/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Wasser/ }));
