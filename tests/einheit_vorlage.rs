@@ -359,6 +359,53 @@ async fn zuordnungen_und_zusammenhangsfehler() {
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
+/// LLH-2371: der Materialstamm macht ein Material, das im Vorlagen-Baum zweimal steht, nicht
+/// nachträglich zum Gerät mit Bestandsnummer; 409 mit der obersten Vorlage des Baums.
+#[tokio::test]
+async fn stamm_macht_vorlagen_material_nicht_zum_doppelten_stueck() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let org = org_von(&pool, "admin").await;
+    let staffel = typ_id(&pool, org, "Staffel").await;
+    let (_, json) = create(
+        &app,
+        &admin,
+        &format!(r#"{{"name":"Zug","typ_id":{staffel}}}"#),
+    )
+    .await;
+    let zug = id(&json);
+    let rumpf = format!(r#"{{"name":"Staffel 1","typ_id":{staffel},"ueber_vorlage_id":{zug}}}"#);
+    let (_, json) = create(&app, &admin, &rumpf).await;
+    let unten = id(&json);
+    let trage: i64 = sqlx::query_scalar(
+        "INSERT INTO material (org_id, bezeichnung, art) VALUES (?, 'Trage', 'geraet') RETURNING id",
+    )
+    .bind(org)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let positionen = format!(r#"{{"material":[{{"material_id":{trage},"menge":1}}]}}"#);
+    for v in [zug, unten] {
+        let (status, json) =
+            send(&app, "PUT", &admin, &format!("/{v}/material"), &positionen).await;
+        assert_eq!(status, StatusCode::OK, "{json}");
+    }
+
+    let (status, json) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/material/{trage}"),
+        &admin,
+        Some(r#"{"bestandsnummer":"T-1"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{json}");
+    assert_eq!(
+        json["error"],
+        "Das Gerät «Trage» steht in der Einheiten-Vorlage «Zug» zweimal; erst die Vorlage anpassen"
+    );
+}
+
 /// LLH-1261: Material-Positionen über den PUT, mit 400 vor und 422 in der Prüfung.
 #[tokio::test]
 async fn material_der_vorlage_ueber_put() {

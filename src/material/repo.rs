@@ -1,5 +1,6 @@
 use super::{Material, MaterialArt, DIENSTSTATUS_AUSSER_DIENST, DIENSTSTATUS_IN_DIENST};
 use crate::error::AppError;
+use crate::write_retry;
 use sqlx::{SqliteConnection, SqlitePool};
 
 /// Spaltenliste für `SELECT … FROM material` in der Reihenfolge von `Material` (FromRow).
@@ -143,7 +144,8 @@ pub struct MaterialPatch<'a> {
 }
 
 /// Teil-Patch der editierbaren Felder (org-scoped); `NotFound` bei fremder Org, `Conflict` bei
-/// Bestandsnummer-Dublette.
+/// Bestandsnummer-Dublette oder wenn das Material dadurch ein doppeltes Stück würde
+/// ([`check_wird_kein_doppel`]).
 ///
 /// Flag/Wert-Paare statt COALESCE: so lässt sich eine nullable Spalte wieder auf NULL setzen,
 /// und ein nicht gesendetes Feld bleibt stehen. Nummerierte Parameter, damit eine verschobene
@@ -155,43 +157,120 @@ pub async fn patche(
     id: i64,
     patch: MaterialPatch<'_>,
 ) -> Result<Material, AppError> {
-    let ergebnis = sqlx::query(
-        "UPDATE material SET \
-            bezeichnung = CASE WHEN ?1 IS NULL THEN bezeichnung ELSE ?2 END, \
-            kategorie = CASE WHEN ?3 IS NULL THEN kategorie ELSE ?4 END, \
-            bestandsnummer = CASE WHEN ?5 IS NULL THEN bestandsnummer ELSE ?6 END, \
-            traegerorganisation = CASE WHEN ?7 IS NULL THEN traegerorganisation ELSE ?8 END, \
-            standort = CASE WHEN ?9 IS NULL THEN standort ELSE ?10 END, \
-            bemerkung = CASE WHEN ?11 IS NULL THEN bemerkung ELSE ?12 END, \
-            art = COALESCE(?15, art) \
-         WHERE id = ?13 AND org_id = ?14",
+    write_retry!(pool, |conn| {
+        check_wird_kein_doppel(conn, org_id, id, &patch).await?;
+        let ergebnis = sqlx::query(
+            "UPDATE material SET \
+                bezeichnung = CASE WHEN ?1 IS NULL THEN bezeichnung ELSE ?2 END, \
+                kategorie = CASE WHEN ?3 IS NULL THEN kategorie ELSE ?4 END, \
+                bestandsnummer = CASE WHEN ?5 IS NULL THEN bestandsnummer ELSE ?6 END, \
+                traegerorganisation = CASE WHEN ?7 IS NULL THEN traegerorganisation ELSE ?8 END, \
+                standort = CASE WHEN ?9 IS NULL THEN standort ELSE ?10 END, \
+                bemerkung = CASE WHEN ?11 IS NULL THEN bemerkung ELSE ?12 END, \
+                art = COALESCE(?15, art) \
+             WHERE id = ?13 AND org_id = ?14",
+        )
+        .bind(patch.bezeichnung.map(|_| 1_i64))
+        .bind(patch.bezeichnung)
+        .bind(patch.kategorie.map(|_| 1_i64))
+        .bind(patch.kategorie.and_then(|v| v))
+        .bind(patch.bestandsnummer.map(|_| 1_i64))
+        .bind(patch.bestandsnummer.and_then(|v| v))
+        .bind(patch.traegerorganisation.map(|_| 1_i64))
+        .bind(patch.traegerorganisation.and_then(|v| v))
+        .bind(patch.standort.map(|_| 1_i64))
+        .bind(patch.standort.and_then(|v| v))
+        .bind(patch.bemerkung.map(|_| 1_i64))
+        .bind(patch.bemerkung.and_then(|v| v))
+        .bind(id)
+        .bind(org_id)
+        .bind(patch.art.map(|a| a.as_str()))
+        .execute(&mut *conn)
+        .await;
+
+        let resultat = match ergebnis {
+            Ok(r) => r,
+            Err(e) => return bestandsnummer_conflict(e),
+        };
+        if resultat.rows_affected() == 0 {
+            return Err(AppError::NotFound);
+        }
+        laden(&mut *conn, org_id, id).await
+    })
+}
+
+/// Ein Gerät mit Bestandsnummer ist ein bestimmtes Stück (LLH-1256, LLH-1261). Wird ein Material
+/// erst durch den Patch dazu, darf es in keinem laufenden Einsatz mehrfach oder mit Menge über 1
+/// aktiv stehen und in keinem Baum aktiver Vorlagen zweimal oder mit Menge über 1 (LLH-2371);
+/// sonst 409 mit Grund, wie beim zweiten Disponieren (`check_stueck_frei_tx`). Ist es schon vorher ein Stück, bleibt der Stamm frei editierbar, auch bei
+/// Altbestand mit der Marke „doppelt“. Fremde oder unbekannte id → `NotFound`.
+async fn check_wird_kein_doppel(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: i64,
+    patch: &MaterialPatch<'_>,
+) -> Result<(), AppError> {
+    let (bezeichnung, ist_geraet, hat_nummer): (String, bool, bool) = sqlx::query_as(
+        "SELECT bezeichnung, art = 'geraet', bestandsnummer IS NOT NULL \
+         FROM material WHERE id = ? AND org_id = ?",
     )
-    .bind(patch.bezeichnung.map(|_| 1_i64))
-    .bind(patch.bezeichnung)
-    .bind(patch.kategorie.map(|_| 1_i64))
-    .bind(patch.kategorie.and_then(|v| v))
-    .bind(patch.bestandsnummer.map(|_| 1_i64))
-    .bind(patch.bestandsnummer.and_then(|v| v))
-    .bind(patch.traegerorganisation.map(|_| 1_i64))
-    .bind(patch.traegerorganisation.and_then(|v| v))
-    .bind(patch.standort.map(|_| 1_i64))
-    .bind(patch.standort.and_then(|v| v))
-    .bind(patch.bemerkung.map(|_| 1_i64))
-    .bind(patch.bemerkung.and_then(|v| v))
     .bind(id)
     .bind(org_id)
-    .bind(patch.art.map(|a| a.as_str()))
-    .execute(pool)
-    .await;
-
-    let resultat = match ergebnis {
-        Ok(r) => r,
-        Err(e) => return bestandsnummer_conflict(e),
-    };
-    if resultat.rows_affected() == 0 {
-        return Err(AppError::NotFound);
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    let wird_geraet = patch.art.map_or(ist_geraet, |a| a == MaterialArt::Geraet);
+    let bekommt_nummer = patch.bestandsnummer.map_or(hat_nummer, |n| n.is_some());
+    if (ist_geraet && hat_nummer) || !(wird_geraet && bekommt_nummer) {
+        return Ok(());
     }
-    laden(pool, org_id, id).await
+    let bezeichnung = patch.bezeichnung.unwrap_or(&bezeichnung);
+    let einsatz: Option<(String, i64, i64)> = sqlx::query_as(
+        "SELECT e.bezeichnung, COUNT(*), MAX(em.menge) \
+         FROM einsatz_material em JOIN einsatz e ON e.id = em.einsatz_id \
+         WHERE em.material_id = ? AND em.beendet_at IS NULL AND e.status = 'aktiv' \
+         GROUP BY e.id HAVING COUNT(*) > 1 OR MAX(em.menge) > 1 \
+         ORDER BY e.bezeichnung LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    if let Some((einsatz, zeilen, menge)) = einsatz {
+        return Err(AppError::Conflict(if zeilen > 1 {
+            format!(
+                "Das Gerät «{bezeichnung}» steht im Einsatz «{einsatz}» {}; erst eine Zeile aus \
+                 dem Einsatz nehmen",
+                mal(zeilen)
+            )
+        } else {
+            format!(
+                "Das Gerät «{bezeichnung}» steht im Einsatz «{einsatz}» mit Menge {menge}; erst \
+                 eine Zeile aus dem Einsatz nehmen oder die Menge auf 1 setzen"
+            )
+        }));
+    }
+    if let Some((baum, zeilen, menge)) =
+        crate::einheit_vorlage::repo::first_doppel_baum_tx(conn, org_id, id).await?
+    {
+        let wie = if zeilen > 1 {
+            mal(zeilen)
+        } else {
+            format!("mit Menge {menge}")
+        };
+        return Err(AppError::Conflict(format!(
+            "Das Gerät «{bezeichnung}» steht in der Einheiten-Vorlage «{baum}» {wie}; erst die \
+             Vorlage anpassen"
+        )));
+    }
+    Ok(())
+}
+
+fn mal(n: i64) -> String {
+    match n {
+        2 => "zweimal".into(),
+        3 => "dreimal".into(),
+        n => format!("{n}-mal"),
+    }
 }
 
 /// Vollersatz der editierbaren Felder (org-scoped).
@@ -629,5 +708,136 @@ mod tests {
         }
         assert!(laden(&pool, 1, demo.id).await.unwrap().ist_demo);
         assert!(!laden(&pool, 1, echt.id).await.unwrap().ist_demo);
+    }
+
+    // ── LLH-2371: der Stamm macht kein disponiertes Material zum doppelten Stück ──────────────
+
+    async fn einsatz(pool: &SqlitePool) -> i64 {
+        sqlx::query_scalar(
+            "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'Lage') RETURNING id",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    /// Eine aktive Dispositionszeile mit der Art des Stamms von damals.
+    async fn zeile(
+        pool: &SqlitePool,
+        einsatz_id: i64,
+        material_id: i64,
+        art: MaterialArt,
+        menge: i64,
+    ) -> i64 {
+        sqlx::query_scalar(
+            "INSERT INTO einsatz_material (einsatz_id, material_id, menge, art, snap_bezeichnung) \
+             VALUES (?, ?, ?, ?, 'X') RETURNING id",
+        )
+        .bind(einsatz_id)
+        .bind(material_id)
+        .bind(menge)
+        .bind(art.as_str())
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    fn nummer(n: &str) -> MaterialPatch<'_> {
+        MaterialPatch {
+            bestandsnummer: Some(Some(n)),
+            ..Default::default()
+        }
+    }
+
+    /// Ein zweimal disponiertes Gerät ohne Nummer bekommt keine; der Stamm bleibt, wie er war.
+    #[tokio::test]
+    async fn nummer_an_zweimal_disponiertes_geraet_ist_409() {
+        let pool = crate::db::test_pool().await;
+        org(&pool, 1).await;
+        let m = anlegen(&pool, 1, daten("Trage")).await.unwrap();
+        let e = einsatz(&pool).await;
+        zeile(&pool, e, m.id, MaterialArt::Geraet, 1).await;
+        zeile(&pool, e, m.id, MaterialArt::Geraet, 1).await;
+        match patche(&pool, 1, m.id, nummer("INV-9")).await.unwrap_err() {
+            AppError::Conflict(grund) => {
+                assert!(grund.contains("Trage") && grund.contains("Lage"), "{grund}")
+            }
+            anders => panic!("409 erwartet, war {anders:?}"),
+        }
+        assert_eq!(laden(&pool, 1, m.id).await.unwrap().bestandsnummer, None);
+    }
+
+    /// Ein Verbrauchsgut mit Nummer und Menge 5 im Einsatz wird kein Gerät.
+    #[tokio::test]
+    async fn verbrauchsgut_mit_menge_wird_kein_geraet_mit_nummer() {
+        let pool = crate::db::test_pool().await;
+        org(&pool, 1).await;
+        let mut d = daten("Decke");
+        d.art = MaterialArt::Verbrauchsgut;
+        d.bestandsnummer = Some("INV-5");
+        let m = anlegen(&pool, 1, d).await.unwrap();
+        let e = einsatz(&pool).await;
+        zeile(&pool, e, m.id, MaterialArt::Verbrauchsgut, 5).await;
+        let patch = MaterialPatch {
+            art: Some(MaterialArt::Geraet),
+            ..Default::default()
+        };
+        assert!(matches!(
+            patche(&pool, 1, m.id, patch).await.unwrap_err(),
+            AppError::Conflict(_)
+        ));
+        assert_eq!(
+            laden(&pool, 1, m.id).await.unwrap().art,
+            MaterialArt::Verbrauchsgut
+        );
+    }
+
+    /// Erlaubt bleibt: einmal mit Menge 1, beendete Zeilen, abgeschlossener Einsatz.
+    #[tokio::test]
+    async fn zum_stueck_ohne_doppel_im_laufenden_einsatz_ist_ok() {
+        let pool = crate::db::test_pool().await;
+        org(&pool, 1).await;
+        let m = anlegen(&pool, 1, daten("Trage")).await.unwrap();
+        let laufend = einsatz(&pool).await;
+        zeile(&pool, laufend, m.id, MaterialArt::Geraet, 1).await;
+        let alt = zeile(&pool, laufend, m.id, MaterialArt::Geraet, 1).await;
+        sqlx::query(
+            "UPDATE einsatz_material SET beendet_at = datetime('now'), beendet_als = 'entlassen' \
+             WHERE id = ?",
+        )
+        .bind(alt)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let fertig = einsatz(&pool).await;
+        zeile(&pool, fertig, m.id, MaterialArt::Geraet, 1).await;
+        zeile(&pool, fertig, m.id, MaterialArt::Geraet, 1).await;
+        sqlx::query("UPDATE einsatz SET status = 'abgeschlossen' WHERE id = ?")
+            .bind(fertig)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let g = patche(&pool, 1, m.id, nummer("INV-9")).await.unwrap();
+        assert_eq!(g.bestandsnummer.as_deref(), Some("INV-9"));
+    }
+
+    /// Ist das Material schon ein Stück (Altbestand mit Marke „doppelt“), bleibt der Stamm
+    /// editierbar, auch die Nummer selbst.
+    #[tokio::test]
+    async fn schon_ein_stueck_bleibt_editierbar() {
+        let pool = crate::db::test_pool().await;
+        org(&pool, 1).await;
+        let mut d = daten("Trage");
+        d.bestandsnummer = Some("INV-1");
+        let m = anlegen(&pool, 1, d).await.unwrap();
+        let e = einsatz(&pool).await;
+        zeile(&pool, e, m.id, MaterialArt::Geraet, 1).await;
+        zeile(&pool, e, m.id, MaterialArt::Geraet, 1).await;
+        patche(&pool, 1, m.id, nummer("INV-2")).await.unwrap();
+        let patch = MaterialPatch {
+            bemerkung: Some(Some("geprüft")),
+            ..Default::default()
+        };
+        patche(&pool, 1, m.id, patch).await.unwrap();
     }
 }
