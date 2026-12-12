@@ -559,7 +559,40 @@ final class HelferModellTests: XCTestCase {
         let kopplung = Serververbindung(server: Beispiel.heimat, cookie: "sitzung")
         let zustand = try XCTUnwrap(kopplung.baueAnfrage("GET", "api/helper-devices/me"))
         XCTAssertNil(zustand.value(forHTTPHeaderField: "Authorization"))
-        XCTAssertEqual(zustand.value(forHTTPHeaderField: "Cookie"), "lifeline_sid=sitzung")
+        XCTAssertEqual(
+            zustand.value(forHTTPHeaderField: "Cookie"),
+            "__Host-lifeline_sid=sitzung; lifeline_sid=sitzung")
+    }
+
+    /// LLH-2397: an `https` geht die Sitzung unter beiden Namen (neuer Server liest `__Host-`,
+    /// alter `lifeline_sid`), an `http` nur unter dem alten.
+    func testDieSitzungHeisstNachDerAdresse() throws {
+        let https = try XCTUnwrap(URL(string: "https://hub.musterstadt.example/"))
+        let http = try XCTUnwrap(URL(string: "http://192.168.1.10:8080/"))
+        XCTAssertEqual(
+            Serververbindung.cookieKopf("s", server: https), "__Host-lifeline_sid=s; lifeline_sid=s")
+        XCTAssertEqual(Serververbindung.cookieKopf("s", server: http), "lifeline_sid=s")
+    }
+
+    /// LLH-2397: `__Host-lifeline_sid` gilt vor `lifeline_sid`. Schreibt der Server eine alte
+    /// Sitzung um, löscht er in derselben Antwort das alte Cookie; die Sitzung bleibt.
+    func testSetCookieNimmtDasPraefixVorDemAltenNamen() throws {
+        let url = try XCTUnwrap(URL(string: "https://hub.musterstadt.example/api/devices/me"))
+        func cookies(_ zeilen: String) -> [HTTPCookie] {
+            HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": zeilen], for: url)
+        }
+        let umschreiben = cookies(
+            "__Host-lifeline_sid=neu; HttpOnly; SameSite=Lax; Secure; Path=/; Max-Age=604800, "
+                + "lifeline_sid=; Path=/; Max-Age=0; Expires=Fri, 12 Dec 2025 16:40:28 GMT")
+        XCTAssertEqual(Serververbindung.sitzungAus(umschreiben), .some("neu"))
+        // Ein Server ohne Präfix (LAN, älterer Stand) wie bisher.
+        XCTAssertEqual(
+            Serververbindung.sitzungAus(cookies("lifeline_sid=alt; Path=/; HttpOnly")), .some("alt"))
+        // Abmelden unter TLS räumt das neue Cookie: die Sitzung ist weg.
+        let abmelden = cookies("__Host-lifeline_sid=; Secure; Path=/; Max-Age=0")
+        XCTAssertEqual(Serververbindung.sitzungAus(abmelden), .some(nil))
+        // Fremde Cookies lassen die Sitzung stehen.
+        XCTAssertNil(Serververbindung.sitzungAus(cookies("anderes=1; Path=/")))
     }
 
     func testDerAblaufRechnetMitDerUhrDesServers() throws {

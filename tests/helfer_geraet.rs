@@ -1074,6 +1074,8 @@ pub(crate) struct Beitritt {
     pub(crate) status: StatusCode,
     pub(crate) cookie: Option<String>,
     pub(crate) body: Value,
+    /// Kopf `Retry-After` (Sekunden), wenn die Antwort ihn trägt.
+    pub(crate) retry_after: Option<u64>,
 }
 
 /// `POST /api/helper-devices/me/incidents/{einsatz}/join` mit dem Geräteschlüssel.
@@ -1109,11 +1111,16 @@ async fn beitreten_mit_cookie(
         .headers()
         .get(header::SET_COOKIE)
         .map(|v| v.to_str().unwrap().split(';').next().unwrap().to_string());
+    let retry_after = resp
+        .headers()
+        .get(header::RETRY_AFTER)
+        .map(|v| v.to_str().unwrap().parse().unwrap());
     let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
     Beitritt {
         status,
         cookie,
         body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        retry_after,
     }
 }
 
@@ -2188,7 +2195,12 @@ async fn org_qr_stand_ohne_code_und_nach_anlegen_und_widerruf() {
     );
     assert_eq!(v["redemptions"], 0, "{v}");
     assert!(!v.to_string().contains(&code), "{v}");
-    assert_eq!(v.as_object().unwrap().len(), 2, "{v}");
+    assert_eq!(
+        v["pending_limit"],
+        lifeline_hub::helfer::geraet::ANTRAEGE_OFFEN_MAX,
+        "{v}"
+    );
+    assert_eq!(v.as_object().unwrap().len(), 3, "{v}");
 
     // Ein Antrag zählt als Einlösung.
     let (s, b) = beantragen(&app, &code, "Max").await;
@@ -2274,4 +2286,164 @@ async fn uebersicht_nennt_relay_supported_und_led_by() {
     let v = uebersicht(ohne).await;
     assert_eq!(v["relay_supported"], false, "{v}");
     assert_eq!(v["led_by"], "ELW 1", "{v}");
+}
+
+// ---------- Obergrenze offener Anträge und Beitrittsdrossel (LLH-2398) ----------
+
+/// Legt `n` offene Anträge der Organisation des Org-QR direkt in der Datenbank an.
+async fn offene_antraege_anlegen(pool: &sqlx::SqlitePool, n: i64) {
+    sqlx::query(
+        "WITH RECURSIVE z(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM z WHERE i < ?) \
+         INSERT INTO helfer_geraet \
+             (org_id, schluessel_hash, name_bei_antrag, geraetename, geteilt, zustand, beantragt_at) \
+         SELECT (SELECT org_id FROM helfer_org_einladung WHERE widerrufen_at IS NULL), \
+                'hash-' || i, 'Helfer ' || i, 'Handy', 0, 'beantragt', datetime('now') FROM z",
+    )
+    .bind(n)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// Über der Obergrenze offener Anträge je Org weist der Antrag mit 422 `requests_limit` ab. Die
+/// Transaktion rollt zurück (der Zähler des Org-QR steigt nicht), und die Abweisung zählt weder als
+/// Fehlversuch (Sperre nach zehn) noch als gelungener Antrag (Sperre nach 20) der Adresse: auch der
+/// 21. Versuch derselben Quelle ist 422, nicht 429. Ablehnen eines Antrags gibt sofort Platz frei.
+#[tokio::test]
+async fn antrag_ueber_der_obergrenze_ist_422_und_drosselt_die_adresse_nicht() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let code = org_qr(&app, &admin).await;
+    offene_antraege_anlegen(&pool, lifeline_hub::helfer::geraet::ANTRAEGE_OFFEN_MAX - 1).await;
+    let quelle: std::net::SocketAddr = "198.51.100.243:4000".parse().unwrap();
+    let antrag = || json!({"code": code, "name": "Max", "device_name": "Handy", "shared": false});
+    let (s, v) = roh(
+        &app,
+        "POST",
+        "/api/helper-devices/enroll",
+        None,
+        Some(quelle),
+        Some(antrag()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "der 100. Antrag geht noch: {v}");
+
+    for n in 0..21 {
+        let (s, v) = roh(
+            &app,
+            "POST",
+            "/api/helper-devices/enroll",
+            None,
+            Some(quelle),
+            Some(antrag()),
+        )
+        .await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "Versuch {n}: {v}");
+        assert_eq!(v["reason"], "requests_limit", "{v}");
+        assert!(
+            v["error"].as_str().unwrap().contains("offene Anträge"),
+            "{v}"
+        );
+    }
+    let offen: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM helfer_geraet WHERE zustand = 'beantragt'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(offen, 100);
+    let (s, stand) =
+        anfrage_json(&app, "GET", "/api/helper-devices/invitations", &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{stand}");
+    assert_eq!(
+        stand["redemptions"], 1,
+        "nur der gelungene Antrag zählt: {stand}"
+    );
+    assert_eq!(stand["pending_limit"], 100, "{stand}");
+
+    // Ablehnen gibt Platz frei; dieselbe Quelle ist nicht gesperrt.
+    let id = letztes_geraet(&pool).await;
+    assert_eq!(
+        admin_aktion(&app, &admin, id, "reject").await,
+        StatusCode::NO_CONTENT
+    );
+    let (s, v) = roh(
+        &app,
+        "POST",
+        "/api/helper-devices/enroll",
+        None,
+        Some(quelle),
+        Some(antrag()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+}
+
+/// Freigeschaltete und gesperrte Geräte zählen nicht als offene Anträge.
+#[tokio::test]
+async fn freigeschaltete_geraete_zaehlen_nicht_zur_obergrenze() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let code = org_qr(&app, &admin).await;
+    offene_antraege_anlegen(&pool, lifeline_hub::helfer::geraet::ANTRAEGE_OFFEN_MAX).await;
+    let (s, v) = beantragen(&app, &code, "Max").await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    sqlx::query(
+        "UPDATE helfer_geraet SET zustand = 'freigeschaltet' WHERE id IN \
+                 (SELECT id FROM helfer_geraet ORDER BY id LIMIT 1)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (s, v) = beantragen(&app, &code, "Max").await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+}
+
+/// Höchstens zehn neue Kopplungen je Gerät in 60 min: das elfte Beitreten ist 429 `join_limit`
+/// mit `Retry-After`, legt nichts an und beendet die laufende Kopplung nicht. Ein anderes Gerät
+/// derselben Organisation bleibt frei; ältere Kopplungen außerhalb des Fensters zählen nicht.
+#[tokio::test]
+async fn elftes_beitreten_in_der_stunde_ist_429() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, geraet_id) = freigeschaltet(&app, &pool, &admin).await;
+    let einsatz = common::einsatz_anlegen(&app, &admin).await;
+    for n in 0..lifeline_hub::helfer::geraet::BEITRITTE_MAX {
+        let b = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+        assert_eq!(b.status, StatusCode::CREATED, "Beitritt {n}: {}", b.body);
+    }
+    let vorher = helfer_kopplungen(&pool).await;
+    let b = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(b.status, StatusCode::TOO_MANY_REQUESTS, "{}", b.body);
+    assert_eq!(b.body["reason"], "join_limit", "{}", b.body);
+    assert!(b.cookie.is_none());
+    let warten = b.retry_after.expect("Retry-After");
+    assert!((3500..=3600).contains(&warten), "Retry-After {warten}");
+    assert_eq!(helfer_kopplungen(&pool).await, vorher, "nichts angelegt");
+    let offen: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM geraet_kopplung WHERE helfer_geraet_id = ? AND widerrufen_at IS NULL",
+    )
+    .bind(geraet_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(offen, 1, "die laufende Kopplung bleibt");
+
+    // Ein anderes Gerät derselben Organisation ist frei.
+    let (anderer, _) = freigeschaltet(&app, &pool, &admin).await;
+    let b = beitreten(&app, &anderer, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(b.status, StatusCode::CREATED, "{}", b.body);
+
+    // Die älteste Kopplung fällt aus dem Fenster: wieder Platz für genau eine.
+    sqlx::query(
+        "UPDATE geraet_kopplung SET erstellt_at = datetime('now', '-61 minutes') \
+         WHERE id = (SELECT MIN(id) FROM geraet_kopplung WHERE helfer_geraet_id = ?)",
+    )
+    .bind(geraet_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let b = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(b.status, StatusCode::CREATED, "{}", b.body);
+    let b = beitreten(&app, &key, einsatz, json!({ "profile": profil() })).await;
+    assert_eq!(b.status, StatusCode::TOO_MANY_REQUESTS, "{}", b.body);
 }

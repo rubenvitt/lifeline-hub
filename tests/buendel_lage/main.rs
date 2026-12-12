@@ -44,6 +44,8 @@ mod lage_taktik;
 mod lage_zone;
 #[path = "../lagekennzahl_wahl.rs"]
 mod lagekennzahl_wahl;
+#[path = "../lagemonitor_zeichen.rs"]
+mod lagemonitor_zeichen;
 #[path = "../ort_suche.rs"]
 mod ort_suche;
 #[path = "../ort_suche_offline.rs"]

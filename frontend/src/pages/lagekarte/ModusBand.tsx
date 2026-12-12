@@ -125,7 +125,7 @@ export default function ModusBand({
       </Stapel>
     ) : null;
 
-  // Unter `lg` ohne Zusatz (Taktisches Zeichen, Rückmeldung): alles steht im Fuß.
+  // Unter `lg` ohne Zusatz (Stempel, Rückmeldung): alles steht im Fuß.
   if (!bedienung && zusatz == null) return null;
   return (
     <div

@@ -420,6 +420,14 @@ allen fünf Status, ein Verbrauchsgut mit Menge, Ausgabe und den Status einsatzb
 und defekt (Kapitel [Material](material.md)). Sie geht beim Disponieren auf den Posten über; eine
 spätere Änderung am Stamm gilt nur für neue Dispositionen.
 
+Ein Gerät mit Bestandsnummer ist ein bestimmtes Stück. Wird ein Material erst durch eine Änderung
+am Stamm dazu (Art „Gerät“ oder eine neue Bestandsnummer), lehnt „Speichern“ das ab, solange es in
+einem laufenden Einsatz zweimal oder mit Menge über 1 steht oder im Baum aktiver
+Einheiten-Vorlagen zweimal oder mit Menge über 1. Die Meldung nennt den Einsatz bzw. die oberste
+Vorlage des Baums, etwa „Das Gerät «Trage» steht im Einsatz «Lage» zweimal; erst eine Zeile aus
+dem Einsatz nehmen“. Ist das Material schon vorher ein Gerät mit Bestandsnummer, bleibt jedes
+Feld änderbar.
+
 ### Sprechgruppen im Katalog und im Einsatz
 
 Innerhalb eines Einsatzes gibt es eine Sprechgruppe mit derselben Betriebsart und Bezeichnung nur

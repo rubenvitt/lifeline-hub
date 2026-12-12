@@ -72,7 +72,10 @@ function module(apple: boolean): KuerzelGruppe[] {
     {
       titel: 'Lagekarte',
       modulKey: 'lagekarte',
-      eintraege: [{ tasten: ['Esc'], wirkung: 'Zeichnen, Messen oder Fokus beenden' }],
+      eintraege: [
+        { tasten: ['Z'], wirkung: 'Taktisches Zeichen setzen (Schnellwahl)' },
+        { tasten: ['Esc'], wirkung: 'Zeichnen, Stempel, Messen oder Fokus beenden' },
+      ],
     },
   ];
 }

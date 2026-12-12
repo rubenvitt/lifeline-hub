@@ -1,7 +1,7 @@
 import { IconLupe } from '../../icons';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MutableRefObject, ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
 import { Button, Input, theme } from 'antd';
 import { Liste, ListenEintrag } from '../../components/Liste';
 import { SeitenLeer } from '../../components/SeitenZustand';
@@ -20,8 +20,7 @@ import {
   OFFLINE_KARTE_ZUSATZ,
   type GefundenerOrt,
 } from '../../anzeige/ortssuche';
-import { einsatzKeys } from '../../api/queryKeys';
-import { sucheOrt } from '../../api/karteOrtSuche';
+import type { OrtSucheAntwort } from '../../api/karteOrtSuche';
 /*
  * Wert-Import aus `./Sidebar`, die ihrerseits `MarkerSuche` importiert — ein bewusster Zyklus:
  * `bedienzielStil` ist das repo-weit zitierte Referenzmuster und bleibt an seinem Ort.
@@ -59,8 +58,11 @@ import {
  * und gilt für den gesuchten Begriff — wer weitertippt, sieht sie erst nach dem nächsten Enter
  * wieder. Liefert eine Suche genau einen Treffer, fliegt die Karte ohne Klick hin, einmal je Enter.
  */
-interface Ortssuche {
-  einsatzId: number;
+export interface Ortssuche {
+  /** Schlüssel der Adresssuche je Begriff: im Einsatz `einsatzKeys.ortSuche`, ohne `globalKeys.orgOrtSuche`. */
+  queryKey: (begriff: string) => QueryKey;
+  /** Fragt den Geocoder (LLH-2574): im Einsatz über die Lagekarten-Route, auf `/karte` ohne Einsatz. */
+  suche: (begriff: string) => Promise<OrtSucheAntwort>;
   onOrtWaehlen: (ort: GefundenerOrt) => void;
   /**
    * Vorbelegung von außen (`?ort=`): Text ins Feld, Adresssuche auslösen. Die `nonce` macht
@@ -92,6 +94,10 @@ interface MarkerSucheProps {
   zaehlerUnbekannt?: boolean;
   /** Fehlt sie (kein Einsatz-Kontext), bleibt das Feld reine Objektsuche. */
   ortssuche?: Ortssuche;
+  /** Platzhalter und Name des Suchfelds; `/karte` sucht nur Orte (LLH-2574). */
+  platzhalter?: string;
+  /** Nur Orte, keine Objekte (`/karte`): ohne Marke „Nicht verortet“ und ohne Objekt-Leerzustand. */
+  nurOrte?: boolean;
   /** Schlüssel des laufenden Platzierungsziels — seine Zeile bleibt bei jedem Filter stehen. */
   angeheftet?: string | null;
   /**
@@ -134,6 +140,8 @@ export default function MarkerSuche({
   fehler,
   zaehlerUnbekannt,
   ortssuche,
+  platzhalter = 'Kartenobjekte suchen',
+  nurOrte = false,
   angeheftet = null,
   zeilenAktion,
 }: MarkerSucheProps) {
@@ -249,8 +257,8 @@ export default function MarkerSuche({
         <Input
           // Eigener Name: `allowClear` hängt einen zweiten Knopf in denselben Wrapper, eine Abfrage
           // über den Platzhalter wäre mehrdeutig.
-          aria-label="Kartenobjekte suchen"
-          placeholder="Kartenobjekte suchen"
+          aria-label={platzhalter}
+          placeholder={platzhalter}
           allowClear
           value={suche}
           onChange={(e) => setSuche(e.target.value)}
@@ -262,28 +270,30 @@ export default function MarkerSuche({
             </span>
           }
         />
-        <div data-lfh="objekte-marke" style={{ marginBlockStart: token.marginXS }}>
-          {allesVerortet ? (
-            <Textstufe ton="gedaempft">Alles verortet</Textstufe>
-          ) : (
-            <>
-              {/* Fester Name, die Zahl als Beschreibung: ein wechselnder Name würde bei jeder
+        {!nurOrte && (
+          <div data-lfh="objekte-marke" style={{ marginBlockStart: token.marginXS }}>
+            {allesVerortet ? (
+              <Textstufe ton="gedaempft">Alles verortet</Textstufe>
+            ) : (
+              <>
+                {/* Fester Name, die Zahl als Beschreibung: ein wechselnder Name würde bei jeder
                   Änderung neu angesagt. */}
-              <SegmentUmschalter
-                an={nurNichtVerortet}
-                onWechsel={setNurNichtVerortet}
-                zugaenglicherName="Nicht verortet"
-                label="Nicht verortet"
-                zahl={zahl(liste.nichtVerortet)}
-                beschreibungId={markeBeschreibungId}
-                style={{ display: 'inline-flex' }}
-              />
-              <span id={markeBeschreibungId} hidden>
-                {zahl(liste.nichtVerortet)}
-              </span>
-            </>
-          )}
-        </div>
+                <SegmentUmschalter
+                  an={nurNichtVerortet}
+                  onWechsel={setNurNichtVerortet}
+                  zugaenglicherName="Nicht verortet"
+                  label="Nicht verortet"
+                  zahl={zahl(liste.nichtVerortet)}
+                  beschreibungId={markeBeschreibungId}
+                  style={{ display: 'inline-flex' }}
+                />
+                <span id={markeBeschreibungId} hidden>
+                  {zahl(liste.nichtVerortet)}
+                </span>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Der Fehler steht über der Liste, nie an ihrer Stelle: die geladenen Zeilen — die
@@ -302,7 +312,7 @@ export default function MarkerSuche({
 
       {adresseSichtbar && (
         <AdressGruppe
-          einsatzId={ortssuche.einsatzId}
+          ortssuche={ortssuche}
           anfrage={anfrage}
           onOrtWaehlen={ortssuche.onOrtWaehlen}
           erledigtRef={erledigtRef}
@@ -344,6 +354,7 @@ export default function MarkerSuche({
           ausgefallen, sagt der Fehler oben genug, und „Alles verortet“ wäre eine Lagebeurteilung,
           die niemand geprüft hat. */}
       {leer &&
+        !nurOrte &&
         fehler == null &&
         (ortsGruppen ? (
           // Über den Objekten steht schon ein Ort: nur der knappe Hinweis.
@@ -441,13 +452,13 @@ function ObjektZeile({
  * Ortssuche braucht `MarkerSuche` keinen `QueryClientProvider`.
  */
 function AdressGruppe({
-  einsatzId,
+  ortssuche,
   anfrage,
   onOrtWaehlen,
   erledigtRef,
   eintrag,
 }: {
-  einsatzId: number;
+  ortssuche: Pick<Ortssuche, 'queryKey' | 'suche'>;
   anfrage: AdressAnfrage;
   onOrtWaehlen: (ort: GefundenerOrt) => void;
   /** Nummer der zuletzt erledigten Anfrage (Direktflug höchstens einmal je Enter). */
@@ -456,8 +467,8 @@ function AdressGruppe({
 }) {
   const { token } = theme.useToken();
   const adresse = useQuery({
-    queryKey: einsatzKeys.ortSuche(einsatzId, anfrage.begriff),
-    queryFn: () => sucheOrt(einsatzId, anfrage.begriff),
+    queryKey: ortssuche.queryKey(anfrage.begriff),
+    queryFn: () => ortssuche.suche(anfrage.begriff),
     // Ein Fehlzustand ist sofort veraltet: beim nächsten Einhängen fragt die Gruppe neu.
     staleTime: (q) => (q.state.data?.zustand === 'ok' ? ADRESSE_FRISCH_MS : 0),
     retry: false,

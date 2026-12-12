@@ -10,7 +10,7 @@ export function sucheOrtImEinsatz(einsatzId: number, begriff: string): Promise<O
   );
 }
 
-/** GET /api/place-search — ohne Einsatz, für „Einsatz anlegen“ (wer Einsätze anlegen darf). */
+/** GET /api/place-search — ohne Einsatz, für „Einsatz anlegen“ und `/karte` (jedes angemeldete Konto). */
 export function sucheOrtInOrg(begriff: string): Promise<OrtSucheAntwort> {
   return apiGet<OrtSucheAntwort>(mitParametern('/api/place-search', { q: begriff }));
 }

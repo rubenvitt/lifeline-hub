@@ -248,12 +248,18 @@ function wrapper(controlHeight?: number, client = neuerQueryClient()) {
 
 // Die Sichtbarkeit ist externer State (useKartenAnsicht); im Test hält ihn ein kontrollierter
 // useState, damit onFachebeneToggle den Hook re-rendert.
-function rendere(controlHeight?: number, client?: QueryClient) {
+function rendere(
+  controlHeight?: number,
+  client?: QueryClient,
+  start: FachebenenSichtbar = defaultFachebenenSichtbar(),
+  // `null` heißt ohne Einsatz: ein übergebenes `undefined` nähme den Vorgabewert.
+  einsatzId: number | null = 7,
+) {
   return renderHook(
     () => {
-      const [sichtbar, setSichtbar] = useState<FachebenenSichtbar>(defaultFachebenenSichtbar);
+      const [sichtbar, setSichtbar] = useState<FachebenenSichtbar>(start);
       return useFachebenen({
-        einsatzId: 7,
+        einsatzId: einsatzId ?? undefined,
         fachebenenSichtbar: sichtbar,
         setFachebenenSichtbar: setSichtbar,
       });
@@ -352,6 +358,24 @@ describe('useFachebenen: Drohnenlage (LLH-2106)', () => {
     // Der Schlüssel trägt die Einsatz-ID: ein anderer Einsatz teilt den Stand nicht.
     expect(client.getQueryState(globalKeys.fachebeneDrohne(7))?.status).toBe('success');
     expect(client.getQueryState(globalKeys.fachebeneDrohne(8))).toBeUndefined();
+  });
+
+  it('lädt ohne Einsatz keine Drohnenlage, auch wenn sie sichtbar ist (LLH-2574)', async () => {
+    const lade = vi.mocked(loadDrohneFachebene);
+    lade.mockClear();
+    const { result } = rendere(
+      undefined,
+      neuerQueryClient(),
+      { ...defaultFachebenenSichtbar(), drohne: true },
+      null,
+    );
+    // Eine andere Ebene lädt, damit der Hook sicher einmal abgefragt hat.
+    act(() => result.current.onFachebeneToggle('nina', true));
+    await waitFor(() => expect(result.current.fachebenenStatus.nina).toBe('ok'));
+    // Ein Nachläufer des vorigen Tests darf mit seinem Einsatz rufen; ohne Einsatz ruft niemand.
+    expect(lade.mock.calls.filter(([id]) => id == null)).toEqual([]);
+    expect(result.current.fachebenenStatus.drohne).toBeUndefined();
+    expect(result.current.aktiveFachebenen.map((f) => f.def.key)).not.toContain('drohne');
   });
 });
 

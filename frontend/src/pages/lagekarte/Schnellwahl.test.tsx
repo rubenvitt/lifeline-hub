@@ -1,0 +1,215 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { serializeAnySpec } from '@einsatzzeichen/core/exact';
+import { renderMitProviders } from '../../test/utils';
+import { wortkatalog } from '../../zeichen/wortkatalog';
+import Schnellwahl, { type SchnellwahlProps } from './Schnellwahl';
+import { stempelName, stempelQuittung } from './stempelName';
+import { merkeZuletztVerwendet } from './zuletztVerwendet';
+import { escGehoertOverlay } from './zeichnenEsc';
+
+const spec = (id: string) => wortkatalog().find((e) => e.id === id)!.zeichenSpec;
+
+function renderWahl(props: Partial<SchnellwahlProps> = {}) {
+  const knopf = document.createElement('button');
+  knopf.textContent = 'Zeichen';
+  document.body.appendChild(knopf);
+  const alle: SchnellwahlProps = {
+    id: 'schnellwahl-test',
+    quelle: 'maus',
+    onWahl: vi.fn(),
+    onEigenes: vi.fn(),
+    onSchliessen: vi.fn(),
+    knopf: () => knopf,
+    ...props,
+  };
+  renderMitProviders(<Schnellwahl {...alle} />);
+  return { props: alle, knopf };
+}
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+describe('Schnellwahl (LLH-2575)', () => {
+  it('Kopf „Zeichen setzen“, Fokus im Suchfeld bei Maus', () => {
+    renderWahl();
+    const wahl = screen.getByRole('dialog', { name: 'Zeichen setzen' });
+    expect(within(wahl).getByText('Zeichen setzen')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Zeichen suchen' })).toHaveFocus();
+  });
+
+  it('am Touchschirm bleibt das Suchfeld ohne Fokus', () => {
+    renderWahl({ quelle: 'touch' });
+    expect(screen.getByRole('combobox', { name: 'Zeichen suchen' })).not.toHaveFocus();
+  });
+
+  it('ohne Begriff „Zuletzt“ mit höchstens vier Kacheln, keine Gruppe „Angeheftet“', () => {
+    for (const id of ['rtw', 'lf', 'el', 'brand', 'uhs', 'br']) {
+      merkeZuletztVerwendet({ zeichen_spec: spec(id) });
+    }
+    renderWahl();
+    const zuletzt = screen.getByRole('group', { name: 'Zuletzt' });
+    const kacheln = within(zuletzt).getAllByRole('button');
+    expect(kacheln).toHaveLength(4);
+    // Das Jüngste vorn.
+    expect(kacheln[0]).toHaveAccessibleName(/Bereitstellungsraum/);
+    expect(screen.queryByRole('group', { name: 'Angeheftet' })).toBeNull();
+  });
+
+  it('„rtw“ + Enter nimmt den RTW', async () => {
+    const user = userEvent.setup();
+    const { props } = renderWahl();
+    await user.keyboard('rtw{Enter}');
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('rtw') },
+      { kuerzel: 'RTW', name: 'Rettungswagen' },
+    );
+    expect(props.onSchliessen).toHaveBeenCalled();
+  });
+
+  // RTW und KTW tragen dasselbe Zeichen: die Wahl nennt den gewählten Eintrag, nicht den ersten.
+  it('„ktw“ + Enter nennt den KTW, obwohl er wie der RTW zeichnet', async () => {
+    const user = userEvent.setup();
+    const { props } = renderWahl();
+    await user.keyboard('ktw{Enter}');
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('ktw') },
+      { kuerzel: 'KTW', name: 'Krankentransportwagen' },
+    );
+  });
+
+  it('ohne Treffer zeigt das Suchfeld keine Liste an', async () => {
+    const user = userEvent.setup();
+    renderWahl();
+    const feld = screen.getByRole('combobox', { name: 'Zeichen suchen' });
+    await user.keyboard('rtw');
+    expect(feld).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('xyz');
+    expect(feld).toHaveAttribute('aria-expanded', 'false');
+    expect(feld).not.toHaveAttribute('aria-controls');
+  });
+
+  it('Pfeil runter + Enter nimmt den zweiten Treffer', async () => {
+    const user = userEvent.setup();
+    const { props } = renderWahl();
+    await user.keyboard('el');
+    const treffer = screen.getAllByRole('option');
+    expect(treffer[0]).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('elw') },
+      expect.objectContaining({ kuerzel: 'ELW' }),
+    );
+  });
+
+  it('ein Tipp auf einen Treffer nimmt ihn', async () => {
+    const user = userEvent.setup();
+    const { props } = renderWahl({ quelle: 'touch' });
+    await user.type(screen.getByRole('combobox', { name: 'Zeichen suchen' }), 'lösch');
+    await user.click(screen.getByRole('option', { name: /Löschzug/ }));
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('lz') },
+      expect.objectContaining({ kuerzel: 'LZ' }),
+    );
+  });
+
+  it('Ziffer ohne Begriff nimmt die Kachel', async () => {
+    merkeZuletztVerwendet({ zeichen_spec: spec('lf') });
+    merkeZuletztVerwendet({ zeichen_spec: spec('rtw') });
+    const user = userEvent.setup();
+    const { props } = renderWahl();
+    await user.keyboard('2');
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('lf') },
+      expect.objectContaining({ kuerzel: 'LF' }),
+    );
+  });
+
+  it('ohne Treffer ein Hinweis, Enter tut nichts', async () => {
+    const user = userEvent.setup();
+    const { props } = renderWahl();
+    await user.keyboard('xyz{Enter}');
+    expect(screen.getByText('Kein Zeichen zu „xyz“')).toBeInTheDocument();
+    expect(props.onWahl).not.toHaveBeenCalled();
+  });
+
+  it('Esc schließt, ein Druck außerhalb auch, der Knopf nicht', async () => {
+    const user = userEvent.setup();
+    const { props, knopf } = renderWahl();
+    await user.click(knopf);
+    expect(props.onSchliessen).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(props.onSchliessen).toHaveBeenCalledTimes(1);
+    await user.click(document.body);
+    expect(props.onSchliessen).toHaveBeenCalledTimes(2);
+  });
+
+  it('offen gehört Esc der Schnellwahl (kein Modus-Esc dahinter)', () => {
+    renderWahl();
+    const e = new KeyboardEvent('keydown', { key: 'Escape' });
+    expect(escGehoertOverlay(e)).toBe(true);
+  });
+
+  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Baukasten', async () => {
+    const user = userEvent.setup();
+    const { props } = renderWahl();
+    await user.click(screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }));
+    expect(props.onEigenes).toHaveBeenCalledWith('maus');
+    expect(props.onSchliessen).toHaveBeenCalled();
+  });
+
+  // Die Quelle ist die des Drucks auf den Fuß, nicht die des Öffnens (Taste Z = Maus).
+  it('„Eigenes Zeichen …“ per Finger: der Baukasten fokussiert sein Suchfeld nicht', () => {
+    const { props } = renderWahl({ quelle: 'maus' });
+    const eigenes = screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' });
+    fireEvent.pointerDown(eigenes, { pointerType: 'touch' });
+    fireEvent.click(eigenes);
+    expect(props.onEigenes).toHaveBeenCalledWith('touch');
+  });
+
+  it('ein Druck auf die Karte schließt nur: der folgende Klick erreicht sie nicht', () => {
+    const { props } = renderWahl();
+    const canvas = document.createElement('canvas');
+    canvas.className = 'maplibregl-canvas';
+    document.body.append(canvas);
+    const klick = vi.fn();
+    canvas.addEventListener('click', klick);
+    fireEvent.pointerDown(canvas);
+    expect(props.onSchliessen).toHaveBeenCalledTimes(1);
+    fireEvent.click(canvas);
+    expect(klick).not.toHaveBeenCalled();
+    // Nur dieser eine Klick: der nächste kommt an.
+    fireEvent.click(canvas);
+    expect(klick).toHaveBeenCalledTimes(1);
+    canvas.remove();
+  });
+});
+
+describe('stempelName', () => {
+  it('Katalogzeichen: Kürzel und Name aus dem Katalog', () => {
+    expect(stempelName(spec('lf'))).toEqual({ kuerzel: 'LF', name: 'Löschfahrzeug' });
+  });
+
+  it('ein Zeichen mehrerer Einträge nennt alle, statt einen zu raten', () => {
+    expect(stempelName(spec('ktw'))).toEqual({
+      kuerzel: 'RTW/KTW',
+      name: 'Rettungswagen / Krankentransportwagen',
+    });
+  });
+
+  it('die Quittung erklärt das Kürzel daneben', () => {
+    expect(stempelQuittung({ kuerzel: 'RTW', name: 'Rettungswagen' })).toBe(
+      'Rettungswagen (RTW) gesetzt',
+    );
+    expect(stempelQuittung({ kuerzel: 'Brand', name: 'Brand' })).toBe('Brand gesetzt');
+  });
+
+  it('fremdes Zeichen: der Name des Zeichens für beides', () => {
+    const n = stempelName(serializeAnySpec({ kind: 'trailer' }));
+    expect(n.name).toBeTruthy();
+    expect(n.kuerzel).toBe(n.name);
+  });
+});

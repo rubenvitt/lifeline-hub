@@ -28,6 +28,8 @@ import type { FremdebenenZeilenProps } from './FremdebenenZeilen';
 import type { UploadFortschritt } from '../../api/client';
 import type { KartenAnsicht } from '../../api/types';
 import type { KartenGrund } from './useKartenFehler';
+import { einsatzKeys } from '../../api/queryKeys';
+import { sucheOrt } from '../../api/karteOrtSuche';
 
 export { ebenenZeileStil, leistenZeileStil, namensteilStil } from './leistenTeile';
 export { loeschDialogBild } from './BildHintergruende';
@@ -203,14 +205,6 @@ export interface SidebarProps {
   onPlatzierenAbbrechen: () => void;
   onAbschnittZeichnenStart: (id: number) => void;
   onZeichenPlatzierenAbbrechen: () => void;
-  /**
-   * Serienmodus des Platzierens: an heißt, ein erfolgreicher POST beendet den Platzier-Modus nicht;
-   * beendet wird über „Fertig".
-   */
-  zeichenSerie: boolean;
-  onZeichenSerieWechsel: (an: boolean) => void;
-  /** Bereits gesetzte Zeichen der laufenden Serie; 0 = noch keins (dann heißt Beenden „Abbrechen"). */
-  zeichenSerieAnzahl: number;
   onZeichenPlatzierenFertig: () => void;
   /**
    * Wo die Bedienung der Leistenmodi steht (Abbrechen/Fertig, Serien-Schalter, Griffwahl):
@@ -442,7 +436,13 @@ function ObjekteAnsicht(props: SidebarProps & { id: string; hidden: boolean }) {
           angeheftet={ziel}
           zeilenAktion={zeilenAktion}
           ortssuche={
-            props.ortssuche ? { einsatzId: props.einsatzId, ...props.ortssuche } : undefined
+            props.ortssuche
+              ? {
+                  queryKey: (begriff: string) => einsatzKeys.ortSuche(props.einsatzId, begriff),
+                  suche: (begriff: string) => sucheOrt(props.einsatzId, begriff),
+                  ...props.ortssuche,
+                }
+              : undefined
           }
         />
       </div>

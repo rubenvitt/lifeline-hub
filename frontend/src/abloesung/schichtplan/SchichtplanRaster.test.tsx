@@ -17,7 +17,7 @@ const STUNDE = 3_600_000;
 const ZEILEN: RasterZeile[] = [
   { schluessel: 'einheit:1', titel: 'RTW 1', gruppe: null, entfallen: true },
   { schluessel: 'einheit:2', titel: 'Streife 2', gruppe: null },
-  { schluessel: 'pause', titel: 'Pause', gruppe: null, ueberlappungErlaubt: true },
+  { schluessel: 'pause', titel: 'Pause', gruppe: null, ueberlappungErlaubt: true, alsKopf: true },
 ];
 
 function zeige(props: Partial<SchichtplanRasterProps> = {}) {
@@ -98,6 +98,23 @@ const offenesMenue = () =>
   document.querySelector<HTMLElement>(
     '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"][aria-label^="Aktionen zu"]',
   );
+
+describe('SchichtplanRaster, Pause als eigener Kopf (LLH-2403)', () => {
+  const titelZelle = (schluessel: string) => zeile(schluessel).firstElementChild as HTMLElement;
+
+  it('die Pause steht in Schrift und Fläche eines Gruppenkopfs, ein Posten nicht', () => {
+    zeige({
+      zeilen: [{ schluessel: 'einheit:2', titel: 'Streife 2', gruppe: 'Nord' }, ZEILEN[2]],
+    });
+    const kopf = document.querySelector<HTMLElement>('[data-lfh="schichtplan-gruppe"]')!;
+    expect(kopf).toHaveTextContent('Nord');
+    expect(titelZelle('pause')).toHaveTextContent('Pause');
+    expect(titelZelle('pause').style.fontWeight).toBe(kopf.style.fontWeight);
+    expect(titelZelle('pause').style.background).toBe(kopf.style.background);
+    expect(titelZelle('einheit:2').style.fontWeight).not.toBe(kopf.style.fontWeight);
+    expect(titelZelle('einheit:2').style.background).not.toBe(kopf.style.background);
+  });
+});
 
 describe('SchichtplanRaster, Kontextmenü eines Blocks (LLH-1600)', () => {
   function mitMenue(extra: Partial<SchichtplanRasterProps> = {}) {

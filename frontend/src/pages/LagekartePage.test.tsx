@@ -2670,32 +2670,77 @@ describe('LagekartePage · Neuentwurf S5', () => {
     );
   });
 
-  it('„Weitere …“ öffnet den Picker als Dialog; „Platzieren“ startet das Zeichen', async () => {
+  // LLH-2575: der Knopf „Zeichen“ öffnet die Schnellwahl; „rtw“ + Enter startet den Stempel.
+  it('„Zeichen“ öffnet die Schnellwahl im Kartenfuß; „rtw“ + Enter startet den Stempel', async () => {
     setzeViewportBreite(1440);
     basisHandler();
     const user = userEvent.setup();
     renderSeite();
     await screen.findByText('marker-schaden-9');
-    await waehleWerkzeug(user, 'Weitere …');
-    // Die Seite trägt mehr Overlays als der Einzeltest; antd setzt dabei `aria-hidden` an Hüllen,
-    // deshalb über die Modal-Klasse statt über die Rolle (wie „Zeichen hier setzen“).
-    const dialog = await waitFor(() => {
-      const el = [...document.querySelectorAll<HTMLElement>('.ant-modal')].find((m) =>
-        m.textContent?.includes('Taktisches Zeichen'),
-      );
-      expect(el).toBeDefined();
-      return el!;
-    });
-    expect(screen.queryByRole('dialog', { name: 'Zeichenwerkzeuge' })).toBeNull();
-    await user.click(within(dialog).getByRole('button', { name: 'Platzieren', hidden: true }));
-    await waitFor(() => expect(dialog).toHaveClass('ant-zoom-leave'));
-    // Ab `lg` steht die Bedienung des Zeichens im Modus-Band der Leiste.
-    expect(await screen.findByRole('switch', { name: 'Weitere platzieren' })).toBeInTheDocument();
-    // Das Menü zeigt danach nur den Zustand.
+    const knopf = screen.getByRole('button', { name: 'Zeichen setzen' });
+    expect(knopf).toHaveAttribute('aria-keyshortcuts', 'Z');
+    await user.click(knopf);
+    const wahl = await screen.findByRole('dialog', { name: 'Zeichen setzen' });
+    expect(wahl.closest('[data-lfh="karten-fuss"]')).not.toBeNull();
+    expect(knopf).toHaveAttribute('aria-controls', wahl.id);
+    await user.keyboard('rtw{Enter}');
+    expect(screen.queryByRole('dialog', { name: 'Zeichen setzen' })).toBeNull();
+    // Ab `lg` steht die Bedienung des Stempels im Modus-Band der Leiste.
+    expect(await screen.findByText('Stempel · Rettungswagen')).toBeInTheDocument();
+    expect(document.querySelector('[data-lfh="kartenspalte"]')).toHaveClass('lfh-karte-stempel');
+    // Esc beendet den Stempel.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByText('Stempel · Rettungswagen')).toBeNull());
+  });
+
+  it('Taste Z öffnet die Schnellwahl, nicht beim Schreiben und nicht mit Strg', async () => {
+    basisHandler();
+    const user = userEvent.setup();
+    renderSeite();
+    await screen.findByText('marker-schaden-9');
+    await user.keyboard('{Control>}z{/Control}');
+    expect(screen.queryByRole('dialog', { name: 'Zeichen setzen' })).toBeNull();
+    await user.click(screen.getByRole('textbox', { name: 'Ebene suchen' }));
+    await user.keyboard('z');
+    expect(screen.queryByRole('dialog', { name: 'Zeichen setzen' })).toBeNull();
+    await user.click(document.body);
+    (document.activeElement as HTMLElement | null)?.blur();
+    await user.keyboard('z');
+    expect(await screen.findByRole('dialog', { name: 'Zeichen setzen' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Zeichen suchen' })).toHaveFocus();
+  });
+
+  it('Werkzeugmenü und Schnellwahl schließen einander; das Menü führt kein taktisches Zeichen', async () => {
+    basisHandler();
+    const user = userEvent.setup();
+    renderSeite();
+    await screen.findByText('marker-schaden-9');
+    await user.click(screen.getByRole('button', { name: 'Zeichen setzen' }));
+    expect(await screen.findByRole('dialog', { name: 'Zeichen setzen' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Zeichenwerkzeuge' }));
     const menue = await screen.findByRole('dialog', { name: 'Zeichenwerkzeuge' });
-    expect(within(menue).getByText('wird platziert')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Zeichen setzen' })).toBeNull();
     expect(within(menue).queryByRole('button', { name: 'Weitere …' })).toBeNull();
+  });
+
+  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Picker als Dialog', async () => {
+    basisHandler();
+    const user = userEvent.setup();
+    renderSeite();
+    await screen.findByText('marker-schaden-9');
+    await user.click(screen.getByRole('button', { name: 'Zeichen setzen' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }),
+    );
+    // Die Seite trägt mehr Overlays als der Einzeltest; antd setzt dabei `aria-hidden` an Hüllen,
+    // deshalb über die Modal-Klasse statt über die Rolle (wie „Zeichen hier setzen“).
+    await waitFor(() =>
+      expect(
+        [...document.querySelectorAll<HTMLElement>('.ant-modal')].some((m) =>
+          m.textContent?.includes('Taktisches Zeichen'),
+        ),
+      ).toBe(true),
+    );
   });
 
   it('ohne Schreibrecht: kein Knopf „Zeichenwerkzeuge“, „Messen“ steht da', async () => {
@@ -2712,6 +2757,7 @@ describe('LagekartePage · Neuentwurf S5', () => {
     await screen.findByText('marker-schaden-9');
     expect(screen.getByRole('button', { name: 'Messen' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Zeichenwerkzeuge' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zeichen setzen' })).toBeNull();
   });
 
   it('ein gesicherter Stand schließt das Werkzeugmenü; zurück in Live bleibt es zu', async () => {

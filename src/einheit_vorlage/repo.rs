@@ -771,6 +771,47 @@ async fn other_tree_members(
         .collect())
 }
 
+/// Der erste Baum aktiver Vorlagen, in dem `material_id` zweimal oder mit Menge über 1 steht
+/// (LLH-2371): Name seiner Wurzel, Zahl der Zeilen im Baum und größte Menge. Der Materialstamm
+/// fragt das, bevor er ein Material zum Gerät mit Bestandsnummer macht; die Regel selbst prüft
+/// [`replace_material_tx`] beim Speichern.
+pub async fn first_doppel_baum_tx(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    material_id: i64,
+) -> Result<Option<(String, i64, i64)>, AppError> {
+    let zeilen: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT x.vorlage_id, x.menge FROM einheit_vorlage_material x \
+         JOIN einheit_vorlage v ON v.id = x.vorlage_id \
+         WHERE x.material_id = ? AND v.org_id = ? AND v.aktiv = 1 ORDER BY x.vorlage_id, x.id",
+    )
+    .bind(material_id)
+    .bind(org_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    if zeilen.is_empty() {
+        return Ok(None);
+    }
+    let edges = Edges::load(conn, org_id).await?;
+    let mut je_baum: BTreeMap<i64, (i64, i64)> = BTreeMap::new();
+    for (vorlage, menge) in zeilen {
+        let eintrag = je_baum.entry(edges.wurzel(vorlage)).or_default();
+        eintrag.0 += 1;
+        eintrag.1 = eintrag.1.max(menge);
+    }
+    let Some((wurzel, (anzahl, menge))) = je_baum
+        .into_iter()
+        .find(|&(_, (anzahl, menge))| anzahl > 1 || menge > 1)
+    else {
+        return Ok(None);
+    };
+    let name: String = sqlx::query_scalar("SELECT name FROM einheit_vorlage WHERE id = ?")
+        .bind(wurzel)
+        .fetch_one(&mut *conn)
+        .await?;
+    Ok(Some((name, anzahl, menge)))
+}
+
 /// Bewertet einen Verweis auf eine Stammzeile: fremd oder unbekannt → 422, neu und außer Dienst
 /// → 422. `bekannt` sind die Zeilen `(id, dienststatus, schon_zugeordnet)` der eigenen Org.
 fn check_zuordenbar(

@@ -265,6 +265,7 @@ use utoipa::OpenApi;
         crate::routes::lagemonitor::LagemonitorZone,
         crate::routes::lagemonitor::LagemonitorGefahrengebiet,
         crate::routes::lagemonitor::LagemonitorAbschnitt,
+        crate::routes::lagemonitor::LagemonitorZeichen,
         crate::routes::lagemonitor::LagemonitorSanitaetsdienst,
         crate::routes::lagemonitor::LagemonitorAlarm,
         crate::routes::lagemonitor::LagemonitorRueckmeldung,

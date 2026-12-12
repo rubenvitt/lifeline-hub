@@ -120,6 +120,19 @@ pub struct LagemonitorAbschnitt {
     pub flaeche_geojson: String,
 }
 
+/// Ein einsatzweites freies Zeichen für die Monitorkarte (LLH-2383): Ort und Zeichenbeschreibung,
+/// ohne Beschriftung (Freitext). Die Zeichenbeschreibung trägt selbst keinen Freitext
+/// (`freies_zeichen::pruefung`: kein `designation`, `labels` nur aus der festen Zusatzliste).
+/// Zeichen einer Kartenansicht gehören zu dieser Ansicht und fehlen.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct LagemonitorZeichen {
+    pub id: i64,
+    pub lat: f64,
+    pub lon: f64,
+    /// Zeichenbeschreibung, wie `freies_zeichen.zeichen_spec` sie hält (JSON als String).
+    pub zeichen_spec: String,
+}
+
 /// Hilfeleistungen in Zahlen für die Reihe „Sanitätsdienst“ (LLH-1574, design.md D6): dieselben
 /// Regeln wie die Kennzahlen des Lagebilds (`pages/lage-dashboard/lagebild.ts`). Nur Zahlen.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -334,6 +347,11 @@ pub struct LagemonitorAnzeige {
     /// Lagemonitor“ eingeschaltet hat; nur [`lagebild`] füllt ihn.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drohne: Option<LagemonitorDrohne>,
+    /// Taktische Zeichen der Lagekarte ohne Beschriftung (LLH-2383): nur [`lagebild`] füllt sie,
+    /// und nur bei sichtbarer Lagekarte. Das Lagebild für Externe und die API v1 tragen sie als
+    /// Features ihrer `karte` ([`load_karten_features`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zeichen: Option<Vec<LagemonitorZeichen>>,
 }
 
 /// Was der Lagemonitor vom Livebild der Drohne erfährt (LLH-2109): die eigenen Videokennungen
@@ -378,9 +396,11 @@ pub async fn lagebild(
     // ausgeblendet, stehen beide auf 0, und die Kachel fehlt.
     anzeige.sofortmeldungen_offen = alarm.sofort_offen;
     anzeige.alarm = Some(alarm);
-    // Livebild nur bei eingeschaltetem Schalter und sichtbarer Lagekarte (LLH-2109).
+    // Livebild (LLH-2109) und taktische Zeichen (LLH-2383) nur bei sichtbarer Lagekarte; das
+    // Livebild dazu nur bei eingeschaltetem Schalter.
     if !aus.contains("lagekarte") {
         anzeige.drohne = load_drohne(&state, ctx.einsatz.id).await?;
+        anzeige.zeichen = Some(load_freie_zeichen(&state.pool, ctx.einsatz.id).await?);
     }
     Ok(Json(anzeige))
 }
@@ -720,6 +740,7 @@ pub async fn load_anzeige(
         alarm: None,
         ausgeblendet,
         drohne: None,
+        zeichen: None,
     })
 }
 
@@ -1088,20 +1109,40 @@ pub(crate) async fn load_karten_features(
             });
         }
     }
-    let zeichen: Vec<(i64, f64, f64, String)> = sqlx::query_as(
-        "SELECT id, lat, lon, zeichen_spec FROM freies_zeichen \
-         WHERE einsatz_id = ? AND ansicht_id IS NULL ORDER BY id",
-    )
-    .bind(kopf.id)
-    .fetch_all(pool)
-    .await?;
-    for (id, lat, lon, zeichen_spec) in zeichen {
+    for z in load_freie_zeichen(pool, kopf.id).await? {
         features.push(KartenFeature {
-            geometrie: punkt(lat, lon),
-            art: KartenFeatureArt::Zeichen { id, zeichen_spec },
+            geometrie: punkt(z.lat, z.lon),
+            art: KartenFeatureArt::Zeichen {
+                id: z.id,
+                zeichen_spec: z.zeichen_spec,
+            },
         });
     }
     Ok(features)
+}
+
+/// Die einsatzweiten freien Zeichen (ohne Kartenansicht), ohne Beschriftung: eine Abfrage für die
+/// Karte des Lagebilds ([`load_karten_features`]) und den Block `zeichen` des Lagemonitors.
+pub(crate) async fn load_freie_zeichen(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+) -> Result<Vec<LagemonitorZeichen>, AppError> {
+    let zeilen: Vec<(i64, f64, f64, String)> = sqlx::query_as(
+        "SELECT id, lat, lon, zeichen_spec FROM freies_zeichen \
+         WHERE einsatz_id = ? AND ansicht_id IS NULL ORDER BY id",
+    )
+    .bind(einsatz_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(zeilen
+        .into_iter()
+        .map(|(id, lat, lon, zeichen_spec)| LagemonitorZeichen {
+            id,
+            lat,
+            lon,
+            zeichen_spec,
+        })
+        .collect())
 }
 
 /// Die Karte als GeoJSON-FeatureCollection in der Form des Lagebilds für Externe (D5 von
@@ -1347,6 +1388,7 @@ mod tests {
             alarm: None,
             ausgeblendet: Vec::new(),
             drohne: None,
+            zeichen: None,
         };
         (pool, kopf, verdichtet)
     }

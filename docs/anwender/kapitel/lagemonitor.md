@@ -2,7 +2,7 @@
 titel: Lagemonitor
 gruppen: [geraete]
 reihenfolge: 770
-quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/alarmZeile.ts, src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/GeraeteLayout.tsx, src/routes/lagemonitor.rs, src/einsatz/ausfall.rs, src/meldung/repo.rs, src/geraet/mod.rs, src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts, frontend/src/api/queryKeys.ts, frontend/src/geraet/KopplungBeendetPage.tsx]
+quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/alarmZeile.ts, src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/monitorZeichen.ts, frontend/src/geraet/GeraeteLayout.tsx, src/routes/lagemonitor.rs, src/einsatz/ausfall.rs, src/meldung/repo.rs, src/geraet/mod.rs, src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts, frontend/src/api/queryKeys.ts, frontend/src/geraet/KopplungBeendetPage.tsx]
 ---
 
 ## Überblick
@@ -64,10 +64,11 @@ kann den Bildschirm nicht wach halten: bitte den Bildschirmschoner am Gerät abs
    die Beurteilung bestätigt hat, steht dahinter „unbestätigt“ (Kapitel
    [Gefahren](gefahren.md)). Ist in der Matrix noch keine Gefahr gesetzt, steht dort „keine
    Stufe“, und die Fläche ist vorsichtshalber rot. Ein langer Name bricht in der Beschriftung um.
-   Absperrungen und Sperrgebiete tragen nur ihre Art, etwa „Absperrbereich“. Liegen
-   Beschriftungen eng beieinander, rücken sie auseinander, statt sich zu überdecken: Die
+   Absperrungen und Sperrgebiete tragen nur ihre Art, etwa „Absperrbereich“. Dazu zeigt die
+   Karte die taktischen Zeichen der Lagekarte, doppelt so groß wie dort und ohne ihren Namen.
+   Liegen Beschriftungen eng beieinander, rücken sie auseinander, statt sich zu überdecken: Die
    Beschriftung einer UHS bleibt an ihrem Ort, die der Flächen weicht aus. Der Punkt des
-   Einsatzorts bleibt immer frei.
+   Einsatzorts bleibt immer frei, die taktischen Zeichen bleiben frei, solange Platz ist.
 6. „Meldungen“ unter der Karte zählt die „Sofortmeldungen offen“, die noch niemand bestätigt
    hat.
 7. „Ablauf“ neben „Meldungen“ nennt die nächsten drei Programmpunkte aus den
@@ -175,14 +176,16 @@ ohne das Modul „Betroffene“, „Meldungen“ ohne Meldungen, „Kräfte“ o
 Unfallhilfsstellen. Die übrigen Kacheln nehmen den Platz; „Ablauf“ bleibt. Ein Programmpunkt löst am Monitor keinen Alarm aus und wird nicht
 hervorgehoben. Er schreibt
 nichts: Er ist ein reiner Beobachter des Einsatzes. Hat der Einsatz keinen verorteten Einsatzort,
-keine verortete UHS (ist das Modul Unfallhilfsstellen ausgeblendet, zählen seine UHS nicht) und
-keine Fläche, zeigt die Kartenkachel „Kein Einsatzort verortet“.
+keine verortete UHS (ist das Modul Unfallhilfsstellen ausgeblendet, zählen seine UHS nicht), kein
+taktisches Zeichen und keine Fläche, zeigt die Kartenkachel „Kein Einsatzort verortet“.
 Kann der Browser des Monitors keine Karte zeichnen (Voraussetzung wie bei der
 [Lagekarte](lagekarte.md)), steht in der Kartenkachel „Karte auf diesem Gerät nicht darstellbar“;
 alle übrigen Kacheln und die Statusleiste laufen weiter.
 
-Die Karte zeigt nur Einsatzort, verortete UHS, Gefahrenzonen und die Flächen der Abschnitte.
-Es fehlen Einheiten, Evakuierungsbezirke, freie Skizzen und Fremdebenen; das sagt die Zeile
+Die Karte zeigt nur Einsatzort, verortete UHS, Gefahrenzonen, die Flächen der Abschnitte und die
+taktischen Zeichen der Lagekarte ohne ihren Namen; Zeichen, die nur in einer eigenen
+Kartenansicht stehen, fehlen, und ist die Lagekarte im Einsatz ausgeblendet, zeigt der Monitor
+keine Zeichen. Es fehlen Einheiten, Evakuierungsbezirke, freie Skizzen und Fremdebenen; das sagt die Zeile
 „Karte ohne Einheiten, Skizzen, Evakuierungsbezirke und Fremdebenen“ unter der Karte. Außerdem
 fehlen Beschriftung und Notiz der Gefahrenzonen sowie Leitung und Bemerkung der Abschnitte:
 Freitexte können Personen nennen.

@@ -398,12 +398,35 @@ export default function HelferGeraeteTab() {
         ? 'Org-QR widerrufen?'
         : `${frage.geraet.name} ${frage.art === 'sperren' ? 'sperren' : 'entfernen'}?`;
   const frageLaeuft = laeuft || qrErstellen.isPending || qrWiderrufen.isPending;
+  // Obergrenze offener Anträge der Organisation (LLH-2398): ab ihr weist der Server neue Anträge
+  // ab. Ausweg, wenn die Anträge nicht von der eigenen Mannschaft stammen: den Org-QR ersetzen.
+  // Ohne gültigen Org-QR kommt kein neuer Antrag, dann auch kein Hinweis.
+  const antraegeVoll = stand != null && beantragt.length >= stand.pending_limit;
 
   const listen = (
     <Stapel abstand="md">
       {beantragt.length > 0 && (
         <Paneel titel="Beantragt" meta={paneelZahl(beantragt.length)} koerperPolster>
-          <Liste dataSource={beantragt} renderItem={(g) => antrag(g, 'beantragt')} />
+          <Stapel abstand="md">
+            {antraegeVoll && (
+              <Alert
+                type="warning"
+                showIcon
+                title={
+                  <>
+                    <Zahl>{stand?.pending_limit}</Zahl> offene Anträge: neue Anträge aus der App
+                    werden abgewiesen.
+                  </>
+                }
+                action={
+                  <Button onClick={() => setFrage({ art: 'qr-ersetzen' })}>
+                    Org-QR ersetzen …
+                  </Button>
+                }
+              />
+            )}
+            <Liste dataSource={beantragt} renderItem={(g) => antrag(g, 'beantragt')} />
+          </Stapel>
         </Paneel>
       )}
       {freigeschaltet.length > 0 && (

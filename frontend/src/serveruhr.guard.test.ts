@@ -53,6 +53,7 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
   },
   'einsatz/AlarmZentrale.tsx': { anzahl: 4, grund: 'Geste und Doppelklick' },
   'pages/lagekarte/zonenBearbeitungKarte.ts': { anzahl: 2, grund: 'Nachklick nach dem Ziehen' },
+  'pages/lagekarte/useKartenInteraktion.ts': { anzahl: 1, grund: 'Doppeltipp beim Stempeln' },
   'verpflegung/useAusgabeSammlung.ts': { anzahl: 2, grund: 'Tippfolge an der Ausgabe' },
   'verpflegung/AusgabeAnsicht.tsx': { anzahl: 1, grund: 'Ruheleiste bis zum Buchen der Sammlung' },
   'geraet/material/useMaterialSammlung.ts': { anzahl: 2, grund: 'Tippfolge an der Zählseite' },

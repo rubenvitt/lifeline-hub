@@ -56,12 +56,16 @@ describe('planungZeilen (LLH-1586)', () => {
     expect(zeilen[zeilen.length - 1]).toMatchObject({
       schluessel: PAUSE,
       ueberlappungErlaubt: true,
+      alsKopf: true,
     });
+    // Nur die Pause ist ihr eigener Kopf (LLH-2403).
+    expect(zeilen.filter((z) => z.alsKopf).map((z) => z.schluessel)).toEqual([PAUSE]);
   });
 
-  it('ohne jeden Abschnitt keine Gruppenköpfe', () => {
+  it('ohne jeden Abschnitt keine Gruppenköpfe, die Pause steht trotzdem als Kopf', () => {
     const zeilen = planungZeilen([posten({ id: 1, bezeichnung: 'RTW 1' })]);
     expect(zeilen.map((z) => z.gruppe)).toEqual([null, null]);
+    expect(zeilen.map((z) => z.alsKopf ?? false)).toEqual([false, true]);
   });
 
   it('Zeile und Posten-ID gehen hin und zurück, die Pause ist null', () => {

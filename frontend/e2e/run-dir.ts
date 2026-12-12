@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -16,7 +16,10 @@ import { join } from 'node:path';
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 type RunDirOptions = {
-  /** Wo die Verzeichnisse liegen; Vorgabe das Temp-Verzeichnis des Systems. */
+  /**
+   * Wo die Verzeichnisse liegen; Vorgabe das Temp-Verzeichnis des Systems. Fehlt der Ordner,
+   * wird er angelegt (`test-results/` vor dem ersten Lauf, LLH-2387).
+   */
   baseDir?: string;
   /**
    * Das Verzeichnis beim Ende dieses Prozesses löschen. Nur im Hauptprozess setzen, der es
@@ -45,6 +48,7 @@ export function createRunDir(prefix: string, options: RunDirOptions = {}): strin
   const baseDir = options.baseDir ?? tmpdir();
   const remove = options.remove ?? removeRecursive;
   const cutoff = Date.now() - MAX_AGE_MS;
+  mkdirSync(baseDir, { recursive: true });
   for (const name of readdirSync(baseDir)) {
     if (!name.startsWith(prefix)) continue;
     const path = join(baseDir, name);

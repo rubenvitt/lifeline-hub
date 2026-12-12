@@ -1922,6 +1922,33 @@ async fn geraet_erreicht_den_kachel_proxy() {
     }
 }
 
+/// LLH-2574: die Ortssuche ohne Einsatz gilt für jedes angemeldete Konto, aber nicht für ein
+/// gekoppeltes Gerät: sie steht in keiner Routenliste.
+#[tokio::test]
+async fn geraet_erreicht_die_ortssuche_ohne_einsatz_nicht() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let uhs = uhs_anlegen(&app, &admin, einsatz, "UHS Nord").await;
+    let (_, uhs_tablet) = tablet(&app, &admin, einsatz, uhs).await;
+    let monitor = lagemonitor(&app, &admin, einsatz).await;
+
+    for geraet in [&uhs_tablet, &monitor] {
+        let (s, _) = anfrage(
+            &app,
+            "GET",
+            "/api/place-search?q=Hauptstrasse",
+            geraet,
+            None,
+        )
+        .await;
+        assert!(
+            s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND,
+            "Gerät darf nicht suchen: {s}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn modulfreigaben_des_geraets_folgen_der_ansicht() {
     let (app, _pool, _live) = setup_mit_pool_und_live().await;

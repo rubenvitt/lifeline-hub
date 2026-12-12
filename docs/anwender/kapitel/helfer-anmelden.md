@@ -85,6 +85,12 @@ Für System-Admins:
 „Ersetzen …“ legt einen neuen Org-QR an; gedruckte Blätter des alten gelten dann nicht mehr.
 „Widerrufen …“ nimmt den Org-QR ganz zurück. Freigeschaltete Geräte bleiben in beiden Fällen.
 
+Je Organisation stehen höchstens 100 Anträge unter „Beantragt“. Ist die Grenze erreicht, weist
+Lifeline Hub neue Anträge ab, und über der Liste steht „100 offene Anträge: neue Anträge aus der
+App werden abgewiesen.“ Freischalten oder Ablehnen gibt Platz frei. Stammen die Anträge nicht aus
+der eigenen Organisation, ist der Org-QR in fremde Hände geraten: „Org-QR ersetzen …“ am Hinweis
+legt einen neuen an, danach die fremden Anträge ablehnen.
+
 ### Helfer einladen und Blatt drucken
 
 Für die Einsatzverwaltung, für den Einsatz-QR:
@@ -332,6 +338,10 @@ Anmeldung bleibt, bis sie endet oder die Einsatzverwaltung sie entfernt. Die App
 Gerät ist nicht mehr freigeschaltet.“, und angemeldet wird mit dem Einsatz-QR. Ein entferntes
 Gerät beantragt neu.
 
+Ein Gerät meldet sich höchstens zehnmal in der Stunde neu an. Danach antwortet Lifeline Hub mit
+„Zu viele Anmeldungen von diesem Gerät. Bitte später erneut versuchen.“; eine laufende Anmeldung
+bleibt davon unberührt.
+
 Die Liste zeigt nur laufende Einsätze der eigenen Organisation mit „Selbstanmeldung aus der App“,
 und nur Stichwort, Ort, Beginn und führende Stelle; keine Lage, keine Kräfte, keine Karte. Bei
 geöffneter App lädt sie alle 30 Sekunden neu.
@@ -361,7 +371,7 @@ mit „geführt von …“ und dem Namen des ELW. „Ich bin dabei“ meldet am 
 Anmeldung im Abgleich an das ELW weiter. Dort erscheint der Helfer unter „Wartende Helfer“ mit
 „über … (Hub)“, und die Einsatzverwaltung am ELW bestätigt, nimmt auf, ändert und entfernt wie bei
 jedem Helfer. Am Hub steht bei einem Wartenden „wartet am ELW“, im Kopf des Bereichs
-„entscheidet …“. Bestätigung, Aufträge und Position gehen denselben Weg; eine Quittung aus der App
+„entscheidet …“; das Band unter der Kopfleiste erscheint dort nicht. Bestätigung, Aufträge und Position gehen denselben Weg; eine Quittung aus der App
 erreicht das ELW mit dem nächsten Abgleich.
 
 - Hat sich das ELW länger als 3 Minuten nicht gemeldet, steht in der Liste „ELW gerade nicht

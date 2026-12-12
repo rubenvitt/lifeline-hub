@@ -14,7 +14,7 @@
 //!   (`LiveHub::publiziere_helfer`), nur mit Kennungen.
 
 use crate::app::AppState;
-use crate::auth::session::{self, CurrentUser, SichererTransport, SESSION_COOKIE};
+use crate::auth::session::{self, CurrentUser, SichererTransport};
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::EinsatzLeitungszugriff;
 use crate::einsatz::modul::{Einheiten, Fahrzeuge, Personal};
@@ -265,13 +265,15 @@ pub const GRUND_ORTUNG_NICHT_ERLAUBT: &str = "tracking_not_allowed";
 pub const GRUND_PERSONENORTUNG_OHNE_ORTUNG: &str = "person_tracking_needs_tracking";
 
 /// 422 [`GRUND_PERSONENORTUNG_OHNE_ORTUNG`] für Einlösen und Beitreten
-/// ([`anmeldung::check_ortungshaekchen`]).
-pub(crate) fn personenortung_ohne_ortung() -> Response {
-    abgewiesen(
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "Als Person orten geht nur mit „Mich orten lassen“",
-        GRUND_PERSONENORTUNG_OHNE_ORTUNG,
-    )
+/// ([`anmeldung::check_ortungshaekchen`]); als [`AppError::HelferAbgewiesen`], damit er durch `?`
+/// geht (LLH-2398).
+pub(crate) fn personenortung_ohne_ortung() -> AppError {
+    AppError::HelferAbgewiesen {
+        status: StatusCode::UNPROCESSABLE_ENTITY,
+        meldung: "Als Person orten geht nur mit „Mich orten lassen“".into(),
+        reason: GRUND_PERSONENORTUNG_OHNE_ORTUNG,
+        retry_after_s: None,
+    }
 }
 
 /// 422 [`GRUND_ORTUNG_NICHT_ERLAUBT`] für Einlösen und Beitreten.
@@ -363,11 +365,12 @@ pub(crate) enum AlteSitzung {
 pub(crate) async fn alte_sitzung(
     state: &AppState,
     jar: &CookieJar,
+    secure: bool,
 ) -> Result<AlteSitzung, AppError> {
-    let Some(cookie) = jar.get(SESSION_COOKIE) else {
+    let Some(token) = session::sitzungs_token(jar, secure) else {
         return Ok(AlteSitzung::Keine);
     };
-    match session::sitzung_aus_token(&state.pool, cookie.value()).await {
+    match session::sitzung_aus_token(&state.pool, token).await {
         Ok((benutzer, Some(g), _)) if g.ansicht == Funktionsansicht::Helfer => {
             Ok(AlteSitzung::Helfer(g, benutzer.id))
         }
@@ -447,7 +450,7 @@ pub async fn einloesen(
 ) -> Result<Response, AppError> {
     fordere_nicht_gesperrt(peer_ip)?;
     fordere_einloesung_frei(peer_ip)?;
-    let alt = alte_sitzung(&state, &jar).await?;
+    let alt = alte_sitzung(&state, &jar, secure).await?;
     if matches!(alt, AlteSitzung::Person) {
         return Ok(personensitzung_abgewiesen());
     }
@@ -459,9 +462,7 @@ pub async fn einloesen(
     // einschaltet. Mit `false` bekämen sie `tracking_not_requested`, das sie als „von der
     // Einsatzleitung entfernt“ lesen.
     let track = body.track.unwrap_or(true);
-    if let Err(abgewiesen) = anmeldung::check_ortungshaekchen(track, body.track_person) {
-        return Ok(abgewiesen);
-    }
+    anmeldung::check_ortungshaekchen(track, body.track_person)?;
     let ip_text = peer_ip.map(|ip| ip.to_string());
     // Die Org-Einstellung vor der Schreibtransaktion lesen: sie liegt auf einer eigenen
     // Verbindung des Pools.
@@ -1785,6 +1786,7 @@ pub async fn raus(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
     HelferSitzung(g): HelferSitzung,
+    SichererTransport(secure): SichererTransport,
     jar: CookieJar,
 ) -> Result<(CookieJar, StatusCode), AppError> {
     let (geraetekonto, abgemeldet) = crate::write_retry!(&state.pool, |conn| {
@@ -1823,11 +1825,7 @@ pub async fn raus(
         },
     )
     .await;
-    let jar = jar.remove(
-        axum_extra::extract::cookie::Cookie::build((SESSION_COOKIE, ""))
-            .path("/")
-            .build(),
-    );
+    let jar = session::sitzungs_cookie_raeumen(jar, secure);
     Ok((jar, StatusCode::NO_CONTENT))
 }
 

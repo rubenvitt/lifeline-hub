@@ -372,6 +372,7 @@ flowchart TB
 | `frontend/src/alarm` | Benachrichtigungen, Alarmton, Badge, Desktop-Alarm, Anmeldung für Web Push und iOS-Push (`pushKanal.ts` wählt) | `src/benachrichtigung`, `src/web_push`, `src/ios_push` |
 | `frontend/src/test` | Test-Setup, Attrappen und Hilfen der Vitest-Suite | — |
 | `frontend/src/pages` | Seiten der Module; Unterordner u. a. `lagekarte` ([AGENTS.md](../../frontend/src/pages/lagekarte/AGENTS.md)), `lage-dashboard`, `uhs`, `gefahren`, `einstellungen` | je Modul |
+| `frontend/src/karte` | Karte ohne Einsatz unter `/karte` (LLH-2574): setzt Bausteine der Lagekarte zusammen, ohne Einsatzroute ([AGENTS.md](../../frontend/src/karte/AGENTS.md)) | `/api/map/…`, `/api/place-search` |
 
 ### Einsatz, Lage und Karte
 

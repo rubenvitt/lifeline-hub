@@ -12,7 +12,6 @@ use crate::geraet::repo::{
 };
 use crate::org::einstellungen::OrtungFreigabe;
 use crate::wire_enum::wire_enum;
-use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool};
 use utoipa::ToSchema;
@@ -352,7 +351,7 @@ pub async fn check_ziel_optional(
 /// zueinander: die Person orten setzt die Ortung voraus. `track_person` ohne `track` ist eine
 /// Feld-Kombination, also 422 `{reason: "person_tracking_needs_tracking"}`
 /// ([`GRUND_PERSONENORTUNG_OHNE_ORTUNG`](crate::routes::helfer::GRUND_PERSONENORTUNG_OHNE_ORTUNG)).
-pub fn check_ortungshaekchen(track: bool, track_person: bool) -> Result<(), Response> {
+pub fn check_ortungshaekchen(track: bool, track_person: bool) -> Result<(), AppError> {
     if track_person && !track {
         return Err(crate::routes::helfer::personenortung_ohne_ortung());
     }

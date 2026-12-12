@@ -4,12 +4,13 @@ import {
   objektListe,
   objektZeile,
   oeffneEbenenGruppe,
-  oeffneZeichenWahl,
+  oeffneSchnellwahl,
   waehleWerkzeug,
   werkzeugmenue,
 } from './leisten-kern';
 import { wechsleZuRolle } from './rollen-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { drueckeImMenue, menueHatFokus } from './menue-kern';
 
 // Die Lagekarte unter Touch, auf Handschirm (390 px) und Führungs-Tablet (1024 px).
 //
@@ -1357,16 +1358,22 @@ for (const viewport of [
       );
     });
 
-    test('Taktisches Zeichen: Tipp setzt, „Fertig" im Band beendet', async ({ page }) => {
+    test('Stempel: Schnellwahl per Finger, Tipp setzt, „Fertig" im Band beendet', async ({
+      page,
+    }) => {
       await oeffneKarte(page);
-      // „Weitere …" im Werkzeugmenü öffnet den Zeichen-Picker als Dialog (LLH-1038).
-      const wahl = await oeffneZeichenWahl(page, true);
-      await wahl.getByRole('button', { name: 'Platzieren', exact: true }).tap();
-      await expect(wahl).toBeHidden();
+      // Der Knopf „Zeichen“ öffnet die Schnellwahl (LLH-2575); per Finger ohne Fokus im Suchfeld.
+      const wahl = await oeffneSchnellwahl(page, true);
+      const suche = wahl.getByRole('combobox', { name: 'Zeichen suchen' });
+      await expect(suche).not.toBeFocused();
+      await suche.tap();
+      await suche.fill('rtw');
+      await wahl.getByRole('option', { name: /Rettungswagen/ }).tap();
+      await expect(wahl).toHaveCount(0);
 
       await leisteZu(page);
-      await expect(band(page)).toContainText('Taktisches Zeichen');
-      await tippeFrei(page, 'Taktisches Zeichen');
+      await expect(band(page)).toContainText('Stempel · Rettungswagen');
+      await tippeFrei(page, 'Stempel');
       await expect
         .poll(
           async () =>
@@ -1378,8 +1385,8 @@ for (const viewport of [
           { message: 'Freies Zeichen ist gespeichert' },
         )
         .toBe(1);
-      // Serie ist Vorgabe: der Modus bleibt, bis „Fertig" getippt wird.
-      await expect(band(page)).toContainText('1 platziert');
+      // Der Stempel bleibt, bis „Fertig" getippt wird.
+      await expect(band(page)).toContainText('1 gesetzt');
       await band(page).getByRole('button', { name: 'Fertig' }).tap();
       await expect(band(page)).toHaveCount(0);
       // Zurück im Zustand vor dem Modus: „Zeichenwerkzeuge" ändert die Leiste nicht (LLH-1038).
@@ -1420,17 +1427,44 @@ for (const viewport of [
       );
       await ruhe(page);
 
+      // Live-Änderung während des Modus (LLH-2399): Die Traube liegt mit Absicht unter der
+      // Bildmitte. Eine neue Markerlage verwirft die Kräfte-Donuts, der nächste `render` hängt sie
+      // HINTER die Griffe in den Kartencontainer. Ohne eigene Stapelung der Griffe läge der Donut
+      // dann über dem Mittelgriff, und der Finger öffnete den Spider statt das Bild zu ziehen.
       const griff = page.locator('[data-lfh="bildgriff-mitte"]');
       await expect(griff).toHaveCount(1);
+      const einheiten = (await (
+        await page.request.get(`/api/incidents/${saat.einsatzId}/units`)
+      ).json()) as { id: number; name: string }[];
+      const sued = einheiten.find((e) => e.name === 'Wache Süd');
+      expect(sued, 'Wache Süd ist angelegt').toBeDefined();
+      const versetzt = await page.request.patch(
+        `/api/incidents/${saat.einsatzId}/units/${sued!.id}/position`,
+        { data: { lat: MITTE[1] + 0.00006, lon: MITTE[0] + 0.0001 } },
+      );
+      expect(versetzt.ok(), `Position Wache Süd: ${await versetzt.text()}`).toBeTruthy();
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() =>
+              [...document.querySelectorAll<HTMLElement>('.maplibregl-marker')]
+                .map((m) => (m.dataset.lfh?.startsWith('bildgriff') ? m.dataset.lfh : 'donut'))
+                .join(','),
+            ),
+          { message: 'Donut hängt nach der Live-Änderung hinter dem Mittelgriff' },
+        )
+        .toBe('bildgriff-mitte,donut');
+      await ruhe(page);
+
       const box = (await griff.boundingBox())!;
       const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      const unterFinger = await page.evaluate(
-        (p) =>
-          (document.elementFromPoint(p.x, p.y) as HTMLElement | null)?.closest<HTMLElement>(
-            '[data-lfh^="bildgriff"]',
-          )?.dataset.lfh ?? 'anderes',
-        start,
-      );
+      const unterFinger = await page.evaluate((p) => {
+        const el = document.elementFromPoint(p.x, p.y) as HTMLElement | null;
+        return (
+          el?.closest<HTMLElement>('[data-lfh^="bildgriff"]')?.dataset.lfh ??
+          `anderes: ${el?.outerHTML.slice(0, 120) ?? 'nichts'}`
+        );
+      }, start);
       expect(unterFinger, 'Griff „Mitte" liegt frei').toBe('bildgriff-mitte');
 
       const vorher = await bildEcken(page, saat);
@@ -1647,25 +1681,14 @@ test.describe('Flächen-Auswahlmenü am Führungs-Tablet (LFH-812)', () => {
     // Pfeil und Enter wählen den zweiten Eintrag.
     await tippAuf(west, 'Überschneidung Zone/Abschnitt (Pfeile)');
     await expect(menue).toBeVisible();
-    const zweiter = (await eintraege.allTextContents())[1];
-    // `autoFocus` legt den Fokus ins Menü, sobald es steht; erst dann gehören die Tasten ihm.
-    await expect
-      .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="menu"]'))), {
-        message: 'Fokus liegt im Menü',
-      })
-      .toBe(true);
-    // Beim Öffnen steht der erste Eintrag schon aktiv; ein Pfeil führt zum zweiten.
-    const aktiv = menue.locator('li.ant-dropdown-menu-item-active');
-    await expect(aktiv).toHaveText([(await eintraege.allTextContents())[0]]);
-    await page.keyboard.press('ArrowDown');
-    await expect(aktiv).toHaveText([zweiter]);
-    // Enter klickt das Element mit dem DOM-Fokus; rc-menu zieht ihn der Hervorhebung erst einen
-    // Takt später nach (gemessen: sofortiges Enter traf in 2 von 6 Läufen den ersten Eintrag).
-    await expect
-      .poll(() => page.evaluate(() => document.activeElement?.textContent ?? ''), {
-        message: 'Fokus folgt der Hervorhebung',
-      })
-      .toBe(zweiter);
+    const [erster, zweiter] = await eintraege.allTextContents();
+    // `autoFocus` legt den Fokus ins Menü, sobald es steht; erst dann gehören die Tasten ihm. Beim
+    // Öffnen steht der erste Eintrag schon aktiv; ein Pfeil führt zum zweiten. Enter klickt das
+    // Element mit dem DOM-Fokus, und rc-menu zieht ihn der Hervorhebung erst einen Takt später
+    // nach (gemessen: sofortiges Enter traf in 2 von 6 Läufen den ersten Eintrag). Beides wartet
+    // `menue-kern.ts` ab (LLH-2440).
+    expect(await menueHatFokus(menue)).toBe(erster.trim());
+    expect(await drueckeImMenue(page, menue, 'ArrowDown')).toBe(zweiter.trim());
     await page.keyboard.press('Enter');
     await expect(menue).toHaveCount(0);
     await expect(auswahl).toHaveText([zweiter.replace(/^[^:]+: /, '')]);

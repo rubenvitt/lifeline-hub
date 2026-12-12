@@ -1,9 +1,7 @@
 use crate::app::AppState;
 use crate::auth::geraet_bezeichnung::GeraetAngabe;
 use crate::auth::provider::Anmeldeweg;
-use crate::auth::session::{
-    self, AktuelleSitzung, CurrentUser, SichererTransport, SitzungKennung, SESSION_COOKIE,
-};
+use crate::auth::session::{self, AktuelleSitzung, CurrentUser, SichererTransport, SitzungKennung};
 use crate::auth::Benutzer;
 use crate::error::AppError;
 use crate::extract::PfadParam;
@@ -64,8 +62,8 @@ async fn replace_sitzung_cookie(
     token: String,
     secure: bool,
 ) -> Result<CookieJar, AppError> {
-    if let Some(alt) = jar.get(SESSION_COOKIE) {
-        let beendet = session::loeschen_wenn_von(&state.pool, alt.value(), benutzer_id).await?;
+    if let Some(alt) = session::sitzungs_token(&jar, secure) {
+        let beendet = session::loeschen_wenn_von(&state.pool, alt, benutzer_id).await?;
         state.live.melde_sitzung_ende(beendet);
     }
     Ok(jar.add(session_cookie(token, secure)))
@@ -73,8 +71,15 @@ async fn replace_sitzung_cookie(
 
 /// Wie [`session_cookie`], aber mit der Restlaufzeit bis zur geerbten Höchstdauer (Anmeldung im
 /// Systembrowser, LLH-2176, LLH-2322): das Cookie lebt nie länger als die Sitzung dahinter.
-fn session_cookie_fuer(token: String, secure: bool, max_age: time::Duration) -> Cookie<'static> {
-    Cookie::build((SESSION_COOKIE, token))
+///
+/// Der Name folgt dem Transport ([`session::session_cookie_name`], LLH-2397): unter TLS
+/// `__Host-lifeline_sid`, das `Secure`, `Path=/` und kein `Domain` verlangt, wie hier gesetzt.
+pub(crate) fn session_cookie_fuer(
+    token: String,
+    secure: bool,
+    max_age: time::Duration,
+) -> Cookie<'static> {
+    Cookie::build((session::session_cookie_name(secure), token))
         .http_only(true)
         .same_site(SameSite::Lax)
         .secure(secure)
@@ -514,12 +519,12 @@ async fn passwort_pruefen(
 pub async fn logout(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
+    SichererTransport(secure): SichererTransport,
     headers: HeaderMap,
     jar: CookieJar,
 ) -> Result<(CookieJar, StatusCode), AppError> {
-    if let Some(cookie) = jar.get(SESSION_COOKIE) {
-        if let Ok((inhaber, geraet, kennung)) =
-            session::sitzung_aus_token(&state.pool, cookie.value()).await
+    if let Some(token) = session::sitzungs_token(&jar, secure) {
+        if let Ok((inhaber, geraet, kennung)) = session::sitzung_aus_token(&state.pool, token).await
         {
             session::pruefe_erwarteten_benutzer(&Method::POST, &headers, inhaber.id)?;
             // Nachgeholte Abmeldung (LLH-1535): nur die Sitzung, die der Tab gesehen hat.
@@ -532,11 +537,10 @@ pub async fn logout(
             }
         }
         // Wer sich abmeldet, wird vor dem Löschen bestimmt — danach ist die Zuordnung weg.
-        let (benutzer_id, anmeldeweg) =
-            session::herkunft_zu_token(&state.pool, cookie.value()).await;
+        let (benutzer_id, anmeldeweg) = session::herkunft_zu_token(&state.pool, token).await;
 
         // Die iOS-Anmeldung dieser Sitzung geht mit (LLH-2040), in derselben Transaktion.
-        let beendet = session::abmelden(&state.pool, cookie.value()).await?;
+        let beendet = session::abmelden(&state.pool, token).await?;
         state.live.melde_sitzung_ende(beendet);
 
         tracing::info!(benutzer_id = ?benutzer_id, peer_ip = ?peer_ip, "Abmeldung");
@@ -552,7 +556,7 @@ pub async fn logout(
         )
         .await;
     }
-    let jar = jar.remove(Cookie::build((SESSION_COOKIE, "")).path("/").build());
+    let jar = session::sitzungs_cookie_raeumen(jar, secure);
     Ok((jar, StatusCode::NO_CONTENT))
 }
 
@@ -755,6 +759,7 @@ pub async fn passwort_aendern(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
     PeerIp(peer_ip): PeerIp,
+    SichererTransport(secure): SichererTransport,
     jar: CookieJar,
     JsonBody(req): JsonBody<PasswortWechsel>,
 ) -> Result<StatusCode, AppError> {
@@ -804,9 +809,8 @@ pub async fn passwort_aendern(
     let hash = crate::auth::provider::password::hash_gedrosselt(&req.neues_passwort).await?;
 
     // `CurrentUser` hat die Sitzung eben aufgelöst; das Cookie ist also da.
-    let token = jar
-        .get(SESSION_COOKIE)
-        .map(|c| c.value().to_string())
+    let token = session::sitzungs_token(&jar, secure)
+        .map(str::to_string)
         .ok_or(AppError::Unauthorized)?;
 
     let mut tx = state.pool.begin().await?;
@@ -1120,6 +1124,18 @@ fn start_drosseln(peer_ip: Option<std::net::IpAddr>) -> Result<(), AppError> {
 /// einen selbst erzeugten `state` in den Browser eines Opfers injizieren.
 const OIDC_STATE_COOKIE: &str = "oidc_state";
 
+/// Name des OIDC-Binding-Cookies unter TLS (LLH-2397, ADR-0180), wie beim Sitzungs-Cookie.
+const OIDC_STATE_COOKIE_TLS: &str = "__Host-oidc_state";
+
+/// Name des OIDC-Binding-Cookies nach Transport; gesetzt und gelesen wird nur dieser.
+fn oidc_state_cookie_name(secure: bool) -> &'static str {
+    if secure {
+        OIDC_STATE_COOKIE_TLS
+    } else {
+        OIDC_STATE_COOKIE
+    }
+}
+
 /// Baut das HttpOnly-Binding-Cookie für den OIDC-`state`, pfadweit, weil der Callback unter
 /// einem anderen Pfad liegt als `start`.
 ///
@@ -1129,7 +1145,7 @@ const OIDC_STATE_COOKIE: &str = "oidc_state";
 /// Kein `max_age`: das Cookie wird auf jedem Rückgabepfad von `oidc_callback` geräumt, und die
 /// TTL des State-Stores begrenzt einen offenen Flow ohnehin.
 fn baue_oidc_state_cookie(state: String, secure: bool) -> Cookie<'static> {
-    Cookie::build((OIDC_STATE_COOKIE, state))
+    Cookie::build((oidc_state_cookie_name(secure), state))
         .http_only(true)
         .same_site(SameSite::Lax)
         .secure(secure)
@@ -1139,8 +1155,11 @@ fn baue_oidc_state_cookie(state: String, secure: bool) -> Cookie<'static> {
 
 /// Removal-Cookie für `OIDC_STATE_COOKIE` (gleicher `path`); eigene Funktion, weil
 /// `oidc_callback` es auf jedem Rückgabepfad braucht.
-fn raeume_oidc_state_cookie() -> Cookie<'static> {
-    Cookie::build((OIDC_STATE_COOKIE, "")).path("/").build()
+fn raeume_oidc_state_cookie(secure: bool) -> Cookie<'static> {
+    Cookie::build((oidc_state_cookie_name(secure), ""))
+        .path("/")
+        .secure(secure)
+        .build()
 }
 
 /// True nur, wenn der Binding-Cookie-Wert exakt dem `state`-Query entspricht (LFH-277).
@@ -1353,8 +1372,10 @@ pub async fn oidc_callback(
 
     // Binding-Check (Punkt 3 oben): den Cookie-Wert VOR dem Räumen lesen, sonst schlüge jede
     // Anmeldung fehl. Ab hier trägt jeder Rückgabepfad das geräumte Cookie.
-    let cookie_state = jar.get(OIDC_STATE_COOKIE).map(|c| c.value().to_string());
-    let jar = jar.remove(raeume_oidc_state_cookie());
+    let cookie_state = jar
+        .get(oidc_state_cookie_name(secure))
+        .map(|c| c.value().to_string());
+    let jar = jar.remove(raeume_oidc_state_cookie(secure));
 
     let ausgang = oidc_anmelden(
         &state.pool,
@@ -2826,8 +2847,8 @@ pub async fn app_code_einloesen(
         crate::auth::rate_limit::erfolg(ip, &benutzer.benutzername);
     }
     // Eine übrig gebliebene Sitzung im Webview würde sonst verwaist in der Tabelle stehen.
-    if let Some(alt) = jar.get(SESSION_COOKIE) {
-        let beendet = session::loeschen(&state.pool, alt.value()).await?;
+    if let Some(alt) = session::sitzungs_token(&jar, secure) {
+        let beendet = session::loeschen(&state.pool, alt).await?;
         state.live.melde_sitzung_ende(beendet);
     }
     let token = session::anlegen_bis(
@@ -2872,6 +2893,22 @@ mod tests {
         // Beide Zweige, ohne OnceLock.
         assert_eq!(session_cookie("t".into(), true).secure(), Some(true));
         assert_ne!(session_cookie("t".into(), false).secure(), Some(true));
+    }
+
+    #[test]
+    fn session_cookie_heisst_unter_tls_host() {
+        // LLH-2397: unter TLS `__Host-` mit allem, was das Präfix verlangt; ohne TLS der alte Name.
+        let c = session_cookie("t".into(), true);
+        assert_eq!(c.name(), "__Host-lifeline_sid");
+        assert_eq!(c.secure(), Some(true));
+        assert_eq!(c.path(), Some("/"));
+        assert_eq!(c.domain(), None);
+        assert_eq!(c.http_only(), Some(true));
+        assert_eq!(session_cookie("t".into(), false).name(), "lifeline_sid");
+        assert_eq!(
+            geraet_session_cookie("t".into(), true).name(),
+            "__Host-lifeline_sid"
+        );
     }
 
     #[test]
@@ -2972,7 +3009,8 @@ mod tests {
     #[test]
     fn oidc_state_cookie_ist_httponly_lax_und_pfadweit() {
         let c = baue_oidc_state_cookie("abc123".to_string(), true);
-        assert_eq!(c.name(), OIDC_STATE_COOKIE);
+        assert_eq!(c.name(), OIDC_STATE_COOKIE_TLS);
+        assert_eq!(c.domain(), None);
         assert_eq!(c.value(), "abc123");
         assert_eq!(c.http_only(), Some(true));
         // Lax, nicht Strict: der Cross-Site-Redirect vom IdP muss das Cookie mitschicken.
@@ -2996,10 +3034,23 @@ mod tests {
 
     #[test]
     fn oidc_state_removal_cookie_leert_wert_und_pfad() {
-        let c = raeume_oidc_state_cookie();
+        let c = raeume_oidc_state_cookie(false);
         assert_eq!(c.name(), OIDC_STATE_COOKIE);
         assert_eq!(c.value(), "");
         assert_eq!(c.path(), Some("/"));
+        // Unter TLS räumt es `__Host-oidc_state`; das Löschen trägt selbst `Secure` (LLH-2397).
+        let c = raeume_oidc_state_cookie(true);
+        assert_eq!(c.name(), OIDC_STATE_COOKIE_TLS);
+        assert_eq!(c.secure(), Some(true));
+        assert_eq!(c.path(), Some("/"));
+    }
+
+    #[test]
+    fn oidc_state_cookie_heisst_ohne_tls_wie_bisher() {
+        assert_eq!(
+            baue_oidc_state_cookie("x".into(), false).name(),
+            OIDC_STATE_COOKIE
+        );
     }
 
     #[test]

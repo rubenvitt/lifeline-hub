@@ -1,4 +1,4 @@
-import { WERKZEUGMENUE_KENNUNG } from './werkzeugZeilen';
+import { SCHNELLWAHL_KENNUNG, WERKZEUGMENUE_KENNUNG } from './werkzeugZeilen';
 
 /**
  * Zweistufiges Esc beim Zeichnen (LFH-712): je öfter Esc, desto mehr Richtung view-only. Rein und
@@ -54,6 +54,7 @@ export const QUITTUNG_VERWORFEN = 'Zeichnung verworfen';
  */
 const OFFENE_OVERLAYS = [
   `[data-lfh="${WERKZEUGMENUE_KENNUNG}"]`,
+  `[data-lfh="${SCHNELLWAHL_KENNUNG}"]`,
   '.ant-dropdown:not(.ant-dropdown-hidden)',
   '.ant-select-dropdown:not(.ant-select-dropdown-hidden)',
   '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',

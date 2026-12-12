@@ -66,6 +66,15 @@ test('legt ein neues Verzeichnis mit dem Präfix an', () => {
   rmSync(basis, { recursive: true, force: true });
 });
 
+test('legt einen fehlenden Basisordner an (test-results/ vor dem ersten Lauf, LLH-2387)', () => {
+  const basis = sandbox();
+  const tief = join(basis, 'test-results', 'noch-nicht-da');
+  const pfad = createRunDir('doku-', { baseDir: tief });
+  assert.ok(existsSync(pfad));
+  assert.equal(dirname(pfad), tief);
+  rmSync(basis, { recursive: true, force: true });
+});
+
 test('räumt verwaiste Verzeichnisse desselben Präfixes ab, die älter als 24 h sind', () => {
   const basis = sandbox();
   const alt = altesVerzeichnis(basis, 'lifeline-e2e-alt', 48 * STUNDE);

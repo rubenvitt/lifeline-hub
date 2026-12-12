@@ -8,6 +8,8 @@ import {
   e2eGeheimnisSchluessel,
   fallbackChromiumPath,
   freiePorts,
+  laufAblagen,
+  type LaufAblagen,
   umgebungRaeumen,
   viteServer,
 } from './e2e/lauf-kern';
@@ -32,23 +34,36 @@ const vorbelegt = process.env[ENV_SCHLUESSEL];
 // Env-Hygiene wie im Sammel-Gate (Herleitung in `e2e/lauf-kern.ts`).
 umgebungRaeumen(ENV_SCHLUESSEL);
 
-const lauf: { backendPort: number; frontendPort: number; datenbank: string } = vorbelegt
-  ? JSON.parse(vorbelegt)
-  : await (async () => {
-      const [backendPort, frontendPort] = await freiePorts(2);
-      // Temp-DB je Lauf: nichts im Repo-Baum, die Specs dürfen ihre `Date.now()`-Fixtures
-      // behalten. Der Hauptprozess löscht das Verzeichnis bei seinem Ende, auch wenn Tests rot
-      // sind oder schon der Webserver nicht startet; verwaiste räumt der nächste Lauf (LLH-1666,
-      // `e2e/run-dir.ts`).
-      const datenbank = join(createRunDir('lifeline-e2e-', { deleteOnExit: true }), 'lifeline.db');
-      const neu = { backendPort, frontendPort, datenbank };
-      process.env[ENV_SCHLUESSEL] = JSON.stringify(neu);
-      // Einmal im Hauptprozess, nicht je Worker: welches Backend der Lauf startet, steht damit im
-      // Log. Dieselbe Zeile gibt Schritt 7 des Sammel-Gates aus (LFH-520).
-      console.log(`Backend-Binary: ${binaer}`);
-      if (fallbackChromium) console.log(`Chromium (Ersatz, LLH-1439): ${fallbackChromium}`);
-      return neu;
-    })();
+const lauf: { backendPort: number; frontendPort: number; datenbank: string } & LaufAblagen =
+  vorbelegt
+    ? JSON.parse(vorbelegt)
+    : await (async () => {
+        const [backendPort, frontendPort] = await freiePorts(2);
+        // Temp-DB je Lauf: nichts im Repo-Baum, die Specs dürfen ihre `Date.now()`-Fixtures
+        // behalten. Der Hauptprozess löscht das Verzeichnis bei seinem Ende, auch wenn Tests rot
+        // sind oder schon der Webserver nicht startet; verwaiste räumt der nächste Lauf (LLH-1666,
+        // `e2e/run-dir.ts`).
+        const datenbank = join(
+          createRunDir('lifeline-e2e-', { deleteOnExit: true }),
+          'lifeline.db',
+        );
+        // Eigener Vite-Cache und eigene Ablage `test-results/e2e-…` (LLH-2387, `laufAblagen`):
+        // sonst stieße der Lauf mit einem zweiten im selben Checkout, dem Bildlauf oder `pnpm dev`
+        // zusammen.
+        const neu = {
+          backendPort,
+          frontendPort,
+          datenbank,
+          ...laufAblagen(frontendVerzeichnis, 'e2e-'),
+        };
+        process.env[ENV_SCHLUESSEL] = JSON.stringify(neu);
+        // Einmal im Hauptprozess, nicht je Worker: welches Backend der Lauf startet, steht damit im
+        // Log. Dieselbe Zeile gibt Schritt 7 des Sammel-Gates aus (LFH-520).
+        console.log(`Backend-Binary: ${binaer}`);
+        console.log(`Ablage des Laufs: ${neu.ausgabe}`);
+        if (fallbackChromium) console.log(`Chromium (Ersatz, LLH-1439): ${fallbackChromium}`);
+        return neu;
+      })();
 
 /*
  * Firefox und WebKit fahren NUR die Druck-Specs (LFH-729): der Druck soll in allen drei Browsern
@@ -107,7 +122,7 @@ const projektMuster: Record<string, RegExp | undefined> = {
   webkit: new RegExp(`${DRUCK_SPECS.source}|${KARTEN_DRUCK_SPECS.source}|${CSP_SPECS.source}`),
 };
 
-const { backendPort, frontendPort, datenbank } = lauf;
+const { backendPort, frontendPort, datenbank, viteCache, ausgabe } = lauf;
 const backendUrl = `http://127.0.0.1:${backendPort}`;
 // IPv4 durchgängig: Vite bindet ohne --host nur auf [::1], und Playwrights Health-Check gegen
 // 127.0.0.1 liefe in den Timeout.
@@ -119,6 +134,9 @@ export default defineConfig({
   // LFH-1128): er spielt Demo-Daten ein, die jede Spec hier sähe. Seine Dateien heißen
   // `*.bilder.ts` und träfen das Spec-Muster ohnehin nicht; der Ausschluss hält das fest.
   testIgnore: '**/doku-bilder/**',
+  // Ablage je Lauf (LLH-2387, `laufAblagen` in `e2e/lauf-kern.ts`); in der CI sammelt der
+  // Blob-Bericht die Anhänge ein.
+  outputDir: ausgabe,
   // Standard-Rufname des Admins für die ETB-Erfassung (LFH-894); läuft nach den Webservern.
   globalSetup: './e2e/globale-vorbereitung.ts',
   /**
@@ -217,6 +235,6 @@ export default defineConfig({
       env: { LIFELINE_GEHEIMNIS_SCHLUESSEL: e2eGeheimnisSchluessel() },
     },
     // Vite-Dev-Server samt Node-26-Schutz (Herleitung in `e2e/lauf-kern.ts`, LFH-659).
-    viteServer(frontendPort, backendUrl),
+    viteServer(frontendPort, backendUrl, viteCache),
   ],
 });

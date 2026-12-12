@@ -3,13 +3,16 @@ import { execFileSync } from 'node:child_process';
 import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
+
+import { createRunDir } from './run-dir.ts';
 
 /**
  * Gemeinsame Teile der beiden Playwright-Konfigurationen: der e2e-Suite
  * (`playwright.config.ts`) und des Bildlaufs der Anwenderdoku (`playwright.doku.config.ts`,
- * LFH-1128). Beide starten Backend und Vite selbst, je Lauf mit eigenen Ports und eigener
- * Temp-DB, damit mehrere Läufe (Worktrees, Kapitelpakete) nebeneinander laufen.
+ * LFH-1128). Beide starten Backend und Vite selbst, je Lauf mit eigenen Ports, eigener Temp-DB,
+ * eigenem Vite-Cache und eigener Ablage (`laufAblagen`), damit mehrere Läufe nebeneinander laufen,
+ * auch im selben Checkout (LLH-2387).
  */
 
 /**
@@ -105,6 +108,58 @@ export function umgebungRaeumen(laufSchluessel: string) {
   }
 }
 
+/** Was ein Lauf neben Ports und Temp-DB für sich allein braucht (LLH-2387). */
+export interface LaufAblagen {
+  /** `cacheDir` des Vite-Dev-Servers, absolut. */
+  viteCache: string;
+  /** Pfad der vorgebündelten Pakete, wie der Dev-Server sie ausliefert (`/node_modules/…/deps`). */
+  viteDeps: string;
+  /** `outputDir` des Laufs (Traces, Anhänge), absolut. */
+  ausgabe: string;
+}
+
+/**
+ * Eigener Vite-Cache und eigene Ablage je Lauf (LLH-2387). Nur im Hauptprozess aufrufen; die
+ * Worker erben das Ergebnis über die Lauf-Variable der Config.
+ *
+ * Vite-Cache: Vite 8 legt je Dev-Server eine Sperre unter `<cacheDir>/lock/` an und bricht einen
+ * zweiten mit gleichem Root, gleicher Config und gleichem Modus ab („Found another Vite dev
+ * process … Pass --bypass-lock“), eigene Ports helfen nicht. Zwei Bildläufe, Bildlauf und e2e
+ * oder ein Lauf neben `pnpm dev` stießen so im selben Checkout zusammen. `--bypass-lock` hebt nur
+ * die Sperre auf, nicht den Grund dafür: der Paket-Cache bliebe geteilt, und zwei Server, die
+ * gleichzeitig neu vorbündeln, benennen ihn wechselseitig weg. Ohne das Sperr-Plugin wiche zudem
+ * der Cache-Hash von `pnpm dev` ab (Vite bildet ihn auch aus den Plugin-Namen, siehe
+ * `depsOhneSourcemap` in `vite.config.ts`). Je Lauf ein eigener `cacheDir` trennt beides; die
+ * Sperre bleibt an und gilt je Lauf. Er liegt im Projekt unter `node_modules/.vite-lauf/`, nicht
+ * im Temp-Verzeichnis: so liefert Vite die Pakete weiter unter `/node_modules/…` aus, ohne
+ * `/@fs/`-Pfade und ohne Erweiterung von `server.fs.allow`. Kosten: jeder Lauf bündelt kalt vor,
+ * gemessen ~4 s und ~27 MB. Gelöscht beim Ende des Laufs, Verwaistes räumt der nächste.
+ *
+ * Ablage: Playwright leert `outputDir` beim Start, mit dem gemeinsamen `test-results/` zog ein
+ * später gestarteter Lauf dem laufenden die Trace-Ablage weg (ENOENT beim Schließen des
+ * Kontexts). Je Lauf ein Ordner `test-results/<präfix>XXXXXX`, der nach dem Lauf liegen bleibt,
+ * damit die Traces eines roten Laufs lesbar sind; älter als 24 h räumt der nächste Lauf.
+ */
+export function laufAblagen(frontendVerzeichnis: string, praefix: string): LaufAblagen {
+  const viteCache = createRunDir(praefix, {
+    baseDir: join(frontendVerzeichnis, 'node_modules', '.vite-lauf'),
+    deleteOnExit: true,
+  });
+  const ausgabe = createRunDir(praefix, { baseDir: join(frontendVerzeichnis, 'test-results') });
+  const viteDeps = `/${relative(frontendVerzeichnis, viteCache).split(sep).join('/')}/deps`;
+  return { viteCache, viteDeps, ausgabe };
+}
+
+/**
+ * Pfad der vorgebündelten Pakete des laufenden e2e-Laufs (`LaufAblagen.viteDeps`), für Specs, die
+ * den Dev-Server selbst messen (`dev-server-*.spec.ts`). Wirft außerhalb der Suite.
+ */
+export function viteDeps(): string {
+  const lauf = process.env.LIFELINE_E2E_LAUF;
+  if (!lauf) throw new Error('LIFELINE_E2E_LAUF fehlt — läuft der Test außerhalb der Suite?');
+  return (JSON.parse(lauf) as LaufAblagen).viteDeps;
+}
+
 /**
  * Vite-Dev-Server für einen Lauf. Port als CLI-Argument, nicht über FRONTEND_PORT (steht in der
  * mise-Umgebung auf 5173 und gewönne). Vite direkt, weil `pnpm run dev -- --port X` das `--`
@@ -124,17 +179,19 @@ export function umgebungRaeumen(laufSchluessel: string) {
  * Revalidieren der rund 1.200 Module je Seitenladung brach Chromium unter Last ab und zu den
  * Modulgraphen ab, und die Seite blieb schwarz (gemessen in `e2e/dev-server-cache.spec.ts`).
  */
-export function viteServer(frontendPort: number, backendUrl: string) {
+export function viteServer(frontendPort: number, backendUrl: string, viteCache: string) {
   return {
     name: 'Frontend',
     command: `"${process.execPath}" --no-turbo-fast-api-calls node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${frontendPort} --strictPort`,
     // IPv4 durchgängig: Vite bindet ohne --host nur auf [::1], und Playwrights Health-Check gegen
     // 127.0.0.1 liefe in den Timeout.
     url: `http://127.0.0.1:${frontendPort}`,
-    // Proxy-Ziel auf das Backend des Laufs umbiegen (vite.config.ts liest die Variablen,
-    // process.env hat dort Vorrang vor .env.local).
+    // Proxy-Ziel auf das Backend des Laufs umbiegen und den Vite-Cache des Laufs setzen
+    // (`laufAblagen`; vite.config.ts liest die Variablen, process.env hat dort Vorrang vor
+    // .env.local).
     env: {
       LIFELINE_BACKEND_URL: backendUrl,
+      LIFELINE_VITE_CACHE_DIR: viteCache,
       LIFELINE_DEPS_OHNE_SOURCEMAP: '1',
       LIFELINE_MODULE_OHNE_CACHE: '1',
     },

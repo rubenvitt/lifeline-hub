@@ -121,7 +121,7 @@ export async function oeffneWerkzeugmenue(page: Page, tippen = false): Promise<L
 
 /**
  * Wählt einen Eintrag des Werkzeugmenüs — Name wie im Menü: „Gefahrengebiet“,
- * „Absperrbereich als Kreis“, „Freie Skizze als Linie“, „Weitere …“. Das Menü schließt dabei.
+ * „Absperrbereich als Kreis“, „Freie Skizze als Linie“. Das Menü schließt dabei.
  */
 export async function waehleWerkzeug(page: Page, eintrag: string, tippen = false) {
   const menue = await oeffneWerkzeugmenue(page, tippen);
@@ -130,9 +130,25 @@ export async function waehleWerkzeug(page: Page, eintrag: string, tippen = false
   await expect(menue).toHaveCount(0);
 }
 
-/** „Weitere …“: der Zeichen-Picker als Dialog „Taktisches Zeichen“ (`ZeichenWahlDialog`). */
+/** Die Schnellwahl am Knopf „Zeichen“ (LLH-2575), offen und sichtbar. */
+export async function oeffneSchnellwahl(page: Page, tippen = false): Promise<Locator> {
+  const knopf = page.getByRole('button', { name: 'Zeichen setzen', exact: true });
+  await (tippen ? knopf.tap() : knopf.click());
+  await expect(knopf).toHaveAttribute('aria-expanded', 'true');
+  const wahl = page.locator('[data-lfh="schnellwahl"]');
+  await expect(wahl).toBeVisible();
+  return wahl;
+}
+
+/**
+ * „Eigenes Zeichen zusammensetzen …“ der Schnellwahl: der Zeichen-Picker als Dialog „Taktisches
+ * Zeichen“ (`ZeichenWahlDialog`, bis LLH-2578).
+ */
 export async function oeffneZeichenWahl(page: Page, tippen = false): Promise<Locator> {
-  await waehleWerkzeug(page, 'Weitere …', tippen);
+  const wahl = await oeffneSchnellwahl(page, tippen);
+  const eigenes = wahl.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' });
+  await (tippen ? eigenes.tap() : eigenes.click());
+  await expect(wahl).toHaveCount(0);
   // Erst nach dem Aufzoomen messen: während der Animation skaliert `transform` jeden Kasten.
   return dialogSteht(page, 'Taktisches Zeichen', { exact: true });
 }

@@ -23,55 +23,22 @@ describe('PlatzierSteuerung (LFH-765)', () => {
     expect(onAbbrechen).toHaveBeenCalledTimes(1);
   });
 
-  it('Taktisches Zeichen: vor dem ersten Zeichen „Abbrechen", kein „Fertig", kein Zähler', async () => {
-    const onAbbrechen = vi.fn();
+  it('Stempel: Name im Titel, Zähler und „Fertig“ schon vor dem ersten Zeichen (LLH-2575)', async () => {
     const onFertig = vi.fn();
-    zeige({
-      art: 'zeichen',
-      serie: false,
-      onSerieWechsel: vi.fn(),
-      anzahl: 0,
-      onAbbrechen,
-      onFertig,
-    });
-    expect(screen.getByText('Taktisches Zeichen')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Fertig' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/platziert$/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-    expect(onAbbrechen).toHaveBeenCalledTimes(1);
-    expect(onFertig).not.toHaveBeenCalled();
-  });
-
-  it('Taktisches Zeichen: ab dem ersten Zeichen „Fertig" mit Zähler, kein „Abbrechen"', async () => {
-    const onFertig = vi.fn();
-    zeige({
-      art: 'zeichen',
-      serie: true,
-      onSerieWechsel: vi.fn(),
-      anzahl: 2,
-      onAbbrechen: vi.fn(),
-      onFertig,
-    });
-    expect(screen.getByText('2 platziert')).toBeInTheDocument();
+    zeige({ art: 'zeichen', name: 'Rettungswagen', anzahl: 0, onFertig, escBeendet: true });
+    expect(screen.getByText('Stempel · Rettungswagen')).toBeInTheDocument();
+    expect(screen.getByText('0 gesetzt')).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Abbrechen' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+    const fertig = screen.getByRole('button', { name: 'Fertig' });
+    expect(fertig).toHaveAttribute('aria-keyshortcuts', 'Escape');
+    await userEvent.click(fertig);
     expect(onFertig).toHaveBeenCalledTimes(1);
   });
 
-  it('Taktisches Zeichen: der Schalter „Weitere platzieren" meldet den Wechsel', async () => {
-    const onSerieWechsel = vi.fn();
-    zeige({
-      art: 'zeichen',
-      serie: false,
-      onSerieWechsel,
-      anzahl: 0,
-      onAbbrechen: vi.fn(),
-      onFertig: vi.fn(),
-    });
-    const schalter = screen.getByRole('switch', { name: 'Weitere platzieren' });
-    expect(schalter).not.toBeChecked();
-    await userEvent.click(schalter);
-    expect(onSerieWechsel).toHaveBeenCalledWith(true, expect.anything());
+  it('Stempel: der Zähler wächst mit jedem gesetzten Zeichen', () => {
+    zeige({ art: 'zeichen', name: 'Löschfahrzeug', anzahl: 2, onFertig: vi.fn() });
+    expect(screen.getByText('2 gesetzt')).toBeInTheDocument();
   });
 
   it('Bild: Name im Titel, Griffwahl meldet den Wechsel, „Fertig" beendet', async () => {

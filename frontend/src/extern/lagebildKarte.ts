@@ -8,6 +8,7 @@ import type {
 } from '../api/types';
 
 import type { MonitorPunkt } from '../geraet/LagemonitorKarte';
+import type { MonitorZeichen } from '../geraet/monitorZeichen';
 import { absolutiereProxyAnfrage } from '../pages/lagekarte/basemapStil';
 import { stilUrlAus } from '../pages/lagekarte/onlineStilProtokoll';
 
@@ -17,6 +18,8 @@ export interface LagebildKartenDaten {
   uhs: LagemonitorUhs[];
   zonen: LagemonitorZone[];
   abschnitte: LagemonitorAbschnitt[];
+  /** Taktische Zeichen ohne Beschriftung (LLH-2383); die Stufe „Öffentlich“ bringt keine mit. */
+  zeichen: MonitorZeichen[];
 }
 
 function punktAus(geometry: unknown): MonitorPunkt | null {
@@ -32,13 +35,19 @@ const text = (wert: unknown): string | null => (typeof wert === 'string' ? wert 
 /**
  * Die Karte der Seite `/extern` (LLH-1496) als Eingaben der Monitorkarte
  * (`geraet/LagemonitorKarte.tsx`): Einsatzort, UHS mit Belegung, Gefahrenzonen und
- * Abschnittsflächen. Freie Zeichen zeichnet die Monitorkarte nicht; unbekannte Arten und
- * unlesbare Geometrien fallen still weg.
+ * Abschnittsflächen und die taktischen Zeichen (LLH-2383, ohne Beschriftung). Unbekannte Arten,
+ * unlesbare Geometrien und Zeichen ohne Zeichenbeschreibung fallen still weg.
  */
 export function lagebildKartenDaten(
   karte: GeoJsonFeatureCollection | null | undefined,
 ): LagebildKartenDaten {
-  const daten: LagebildKartenDaten = { einsatzort: null, uhs: [], zonen: [], abschnitte: [] };
+  const daten: LagebildKartenDaten = {
+    einsatzort: null,
+    uhs: [],
+    zonen: [],
+    abschnitte: [],
+    zeichen: [],
+  };
   for (const f of karte?.features ?? []) {
     const p = f.properties ?? {};
     const id = zahl(p.id);
@@ -61,6 +70,12 @@ export function lagebildKartenDaten(
           });
         }
         break;
+      case 'zeichen': {
+        const ort = punktAus(f.geometry);
+        const spec = text(p.zeichen_spec);
+        if (ort && spec) daten.zeichen.push({ id, lat: ort.lat, lon: ort.lon, zeichen_spec: spec });
+        break;
+      }
       case 'uhs': {
         const ort = punktAus(f.geometry);
         if (ort) {

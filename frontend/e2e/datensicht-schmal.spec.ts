@@ -3,6 +3,7 @@ import { wechsleZuRolle } from './rollen-kern';
 import { einsatzAnlegen, einsatzPerApi } from './einsatz-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 import { personenMitEinteilung } from './personen-kern';
+import { drueckeImMenue, menueHatFokus } from './menue-kern';
 
 /** Ansicht „Personen“ der Kräfteübersicht, früher die Seite Personal (LLH-2543). */
 const personenPfad = (einsatzId: string) =>
@@ -432,11 +433,10 @@ test('Spaltenschalter ist mit der Tastatur bedienbar — Eingabetaste schaltet d
   // NUR das offene Menü: antd lässt das Portal nach dem Schließen im Baum stehen, und der
   // zuletzt hervorgehobene Eintrag behält seine `-active`-Klasse.
   const menue = page.locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu');
-  const aktiv = menue.locator('li.ant-dropdown-menu-item-active');
 
   /**
    * Öffnet den Schalter per Tastatur und läuft mit `ArrowDown`, bis {@link ZIELSPALTE}
-   * hervorgehoben ist. Suchschleife statt gezähltem `ArrowDown`: rc-menu merkt sich den
+   * hervorgehoben ist und den Fokus hat. Suchschleife statt gezähltem `ArrowDown`: rc-menu merkt sich den
    * zuletzt aktiven Eintrag, und ob beim ersten Öffnen schon einer aktiv ist, hängt am
    * Zeitpunkt.
    */
@@ -459,18 +459,17 @@ test('Spaltenschalter ist mit der Tastatur bedienbar — Eingabetaste schaltet d
     /*
      * ERST SCHAUEN, DANN DRÜCKEN: beim zweiten Öffnen steht die Hervorhebung schon auf der
      * Zielspalte, ein unbedingtes `ArrowDown` schob daran vorbei — und die Eingabetaste
-     * schaltete dann eine FREMDE Spalte.
+     * schaltete dann eine FREMDE Spalte. Jeder Schritt wartet, bis der Fokus der Hervorhebung
+     * gefolgt ist (`menue-kern.ts`, LLH-2440): die Eingabetaste wirkt am Fokus, und rc-menu zieht
+     * ihn erst einen Bildtakt nach der Hervorhebung nach.
      */
-    if (((await aktiv.textContent().catch(() => null)) ?? '').trim() === ZIELSPALTE) return;
-    for (let i = 0; i < 12; i += 1) {
-      await page.keyboard.press('ArrowDown');
-      // Belegt zugleich, dass der Fokus ins Menü gewandert ist.
-      await expect(aktiv, 'nach ArrowDown muss genau ein Eintrag hervorgehoben sein').toHaveCount(
-        1,
-      );
-      if (((await aktiv.textContent()) ?? '').trim() === ZIELSPALTE) return;
+    let eintrag = await menueHatFokus(menue);
+    for (let i = 0; i < 12 && eintrag !== ZIELSPALTE; i += 1) {
+      eintrag = await drueckeImMenue(page, menue, 'ArrowDown');
     }
-    throw new Error(`Eintrag „${ZIELSPALTE}" war in 12 Schritten nicht erreichbar`);
+    if (eintrag !== ZIELSPALTE) {
+      throw new Error(`Eintrag „${ZIELSPALTE}" war in 12 Schritten nicht erreichbar`);
+    }
   };
 
   const spaltenKoepfe = async () =>

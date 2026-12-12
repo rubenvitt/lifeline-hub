@@ -3,7 +3,7 @@ import { kartenAnfrageMitSchluessel, lagebildKartenDaten } from './lagebildKarte
 
 /** Karte der Seite `/extern` (LLH-1496) als Eingaben der Monitorkarte. */
 describe('lagebildKartenDaten', () => {
-  it('ordnet Einsatzort, Zonen, Abschnitte und UHS zu, Zeichen und Unlesbares fallen weg', () => {
+  it('ordnet Einsatzort, Zonen, Abschnitte, UHS und Zeichen zu, Unlesbares fällt weg', () => {
     const polygon = {
       type: 'Polygon',
       coordinates: [
@@ -47,7 +47,18 @@ describe('lagebildKartenDaten', () => {
         {
           type: 'Feature',
           geometry: { type: 'Point', coordinates: [10.4, 52.8] },
-          properties: { kind: 'zeichen', id: 6, zeichen_spec: '{}' },
+          properties: { kind: 'zeichen', id: 6, zeichen_spec: '{"v":1}' },
+        },
+        // Ohne Zeichenbeschreibung oder ohne Punkt kein Zeichen.
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [10.4, 52.8] },
+          properties: { kind: 'zeichen', id: 8 },
+        },
+        {
+          type: 'Feature',
+          geometry: null,
+          properties: { kind: 'zeichen', id: 9, zeichen_spec: '{}' },
         },
         { type: 'Feature', geometry: null, properties: { kind: 'uhs', id: 7 } },
       ],
@@ -73,6 +84,22 @@ describe('lagebildKartenDaten', () => {
       lat: 52.9,
       lon: 10.5,
     });
+    // LLH-2383: das Zeichen mit Ort und Zeichenbeschreibung, ohne Beschriftung.
+    expect(daten.zeichen).toEqual([{ id: 6, lat: 52.8, lon: 10.4, zeichen_spec: '{"v":1}' }]);
+  });
+
+  it('Stufe „Öffentlich“: die Antwort trägt keine Zeichen, die Karte zeigt keine', () => {
+    const daten = lagebildKartenDaten({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [10.56, 52.96] },
+          properties: { kind: 'einsatzort' },
+        },
+      ],
+    });
+    expect(daten.zeichen).toEqual([]);
   });
 
   it('ohne Karte bleibt alles leer', () => {
@@ -81,6 +108,7 @@ describe('lagebildKartenDaten', () => {
       uhs: [],
       zonen: [],
       abschnitte: [],
+      zeichen: [],
     });
   });
 });

@@ -82,6 +82,12 @@
   cursor: crosshair !important;
 }
 
+/* Stempel (LLH-2575): das gewählte Zeichen halbdurchsichtig am Zeiger, Wert aus `stempelZeiger.ts`
+   (mit Fadenkreuz als Rückfall), gesetzt als Variable an der Kartenspalte. */
+.lfh-karte-stempel .maplibregl-canvas {
+  cursor: var(--lfh-stempel-zeiger, crosshair) !important;
+}
+
 /* Ansichten der Kartenleiste (LLH-1028, LLH-1033): jedes Segment ein festes Drittel. Die Leiste
    belegt so viele Drittel, wie es Segmente gibt; ohne Auswahl bleibt das dritte leer (kein
    gesperrtes Segment), damit kein Segment wandert, wenn „Auswahl“ hinzukommt oder wegfällt. */
