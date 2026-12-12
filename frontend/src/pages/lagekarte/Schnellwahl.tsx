@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button, Input, Tooltip, Typography, type InputRef } from 'antd';
+import { IconKreuz } from '../../icons';
 import {
   Augenbraue,
   Textstufe,
@@ -23,6 +24,21 @@ export const ZULETZT_KACHELN = 4;
 
 /** Breite wie das Werkzeugmenü; schmaler nimmt sie die ganze Fuß-Breite. */
 const BREITE = 320;
+
+/**
+ * Breite der Fläche: wie das Werkzeugmenü, aber nie schmaler als vier Kacheln in der Steuerhöhe der
+ * Stufe (Handschuh: 72er Treffflächen, LLH-2576); sonst liefen die Kacheln über den Rand.
+ */
+export function schnellwahlBreite(token: {
+  controlHeight: number;
+  marginXS: number;
+  paddingSM: number;
+}): number {
+  const abstand = Math.max(token.marginXS, 2 * zielEinzug(token));
+  const kacheln = ZULETZT_KACHELN * token.controlHeight + (ZULETZT_KACHELN - 1) * abstand;
+  // Innenabstand und Rahmen der Fläche.
+  return Math.max(BREITE, kacheln + 2 * token.paddingSM + 2);
+}
 const TREFFER_BILD = 32;
 
 export interface SchnellwahlProps {
@@ -38,8 +54,32 @@ export interface SchnellwahlProps {
    */
   onEigenes: (quelle: 'maus' | 'touch') => void;
   onSchliessen: () => void;
-  /** Der Knopf „Zeichen“: Fokus zurück, und ein Druck darauf ist kein Außenklick. */
-  knopf: () => HTMLElement | null;
+  /** Der Knopf „Zeichen“ (Tür A): Fokus zurück, und ein Druck darauf ist kein Außenklick. */
+  knopf?: () => HTMLElement | null;
+  /** Wohin der Fokus ohne Knopf zurückgeht (Tür B: die Karte). */
+  fokusZiel?: () => HTMLElement | null;
+  /**
+   * Tür B (LLH-2576): die Stelle eines langen Drucks oder Rechtsklicks. Kopf „Hier setzen“ mit der
+   * Koordinate; eine Wahl legt dort an, ohne Stempel, und die Fläche bleibt offen, bis die Seite sie
+   * nach dem Anlegen schließt (eine Ablehnung steht in `fehler`).
+   */
+  ort?: OrtDerWahl;
+  /** Wo die Fläche steht: oben im Kartenfuß (Tür A), unten darin (Handy) oder frei an der Stelle. */
+  lage?: 'fuss-oben' | 'fuss-unten' | 'frei';
+}
+
+/** Die Stelle der Schnellwahl am Punkt (Tür B, LLH-2576). */
+export interface OrtDerWahl {
+  /** Koordinate im aktiven System, wie der Kopf des Kontextmenüs. */
+  koordinate: string;
+  /** Das Anlegen läuft: Kacheln und Treffer nehmen nichts (ein zweites Zeichen entstünde). */
+  laeuft: boolean;
+  /** Ablehnung des Anlegens (LFH-1077), unter der Wahl. */
+  fehler?: ReactNode;
+  /** Die übrigen Handlungen an der Stelle (Koordinate kopieren, Messen ab hier, Kreis hier …). */
+  aktionen: readonly { key: string; label: string }[];
+  /** Eine der `aktionen`: die Fläche ist dann schon zu. */
+  onAktion: (key: string) => void;
 }
 
 /**
@@ -50,6 +90,10 @@ export interface SchnellwahlProps {
  *
  * Ohne Begriff „Zuletzt“ als Kacheln (Ziffern nehmen sie), mit Begriff die Treffer des Wortkatalogs,
  * der erste vorgewählt (Pfeile wählen, Enter nimmt). Esc und ein Druck außerhalb schließen.
+ *
+ * Zweite Tür (LLH-2576, `ort`): langer Druck oder Rechtsklick öffnet sie an der Stelle (ab `md`,
+ * `SchnellwahlAnker`) bzw. im Kartenfuß; Kopf „Hier setzen“ mit Koordinate, die Wahl legt dort an
+ * statt den Stempel zu starten, darunter die übrigen Ortsaktionen des Kontextmenüs.
  */
 export default function Schnellwahl({
   id,
@@ -58,6 +102,9 @@ export default function Schnellwahl({
   onEigenes,
   onSchliessen,
   knopf,
+  fokusZiel,
+  ort,
+  lage = 'fuss-oben',
 }: SchnellwahlProps) {
   const { token, rollen } = useRollen();
   const listeId = useId();
@@ -80,6 +127,11 @@ export default function Schnellwahl({
   schliessenRef.current = onSchliessen;
   const knopfRef = useRef(knopf);
   knopfRef.current = knopf;
+  const fokusZielRef = useRef(fokusZiel);
+  fokusZielRef.current = fokusZiel;
+  // Fokus zurück an den Knopf (Tür A) oder an die Karte (Tür B).
+  const rueckfokus = () =>
+    (knopfRef.current ?? fokusZielRef.current)?.()?.focus({ preventScroll: true });
 
   useEffect(() => {
     if (quelle === 'maus') feldRef.current?.focus({ preventScroll: true });
@@ -87,13 +139,13 @@ export default function Schnellwahl({
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       // Die Taste gehört der Schnellwahl: kein Stempel-, Auswahl- oder Fokus-Esc dahinter.
       e.preventDefault();
-      knopfRef.current()?.focus({ preventScroll: true });
+      rueckfokus();
       schliessenRef.current();
     };
     const druck = (e: PointerEvent) => {
       const ziel = e.target instanceof Node ? e.target : null;
       if (!ziel) return;
-      if (flaecheRef.current?.contains(ziel) || knopfRef.current()?.contains(ziel)) return;
+      if (flaecheRef.current?.contains(ziel) || knopfRef.current?.()?.contains(ziel)) return;
       schliessenRef.current();
       // Ein Tipp auf die Karte schließt nur: der folgende Klick erreichte sonst die Karte und setzte
       // bei laufendem Stempel ein Zeichen. Andere Ziele (Knöpfe) bekommen ihren Klick.
@@ -118,12 +170,17 @@ export default function Schnellwahl({
 
   /** Schließen vor dem Start: der Fokus steht am Knopf, wenn der Stempel die Karte übernimmt. */
   const closeThen = (start: () => void) => {
-    knopf()?.focus({ preventScroll: true });
+    rueckfokus();
     onSchliessen();
     start();
   };
-  const select = (zeichenSpec: string, benennung: StempelBenennung = stempelName(zeichenSpec)) =>
-    closeThen(() => onWahl({ zeichen_spec: zeichenSpec }, benennung));
+  const gesperrt = ort?.laeuft === true;
+  const select = (zeichenSpec: string, benennung: StempelBenennung = stempelName(zeichenSpec)) => {
+    if (gesperrt) return;
+    // Am Ort bleibt die Fläche stehen, bis das Zeichen angelegt ist: eine Ablehnung steht darin.
+    if (ort) onWahl({ zeichen_spec: zeichenSpec }, benennung);
+    else closeThen(() => onWahl({ zeichen_spec: zeichenSpec }, benennung));
+  };
   const selectEintrag = (t: KatalogEintrag) =>
     select(t.zeichenSpec, { kuerzel: t.kuerzel, name: t.name });
 
@@ -150,6 +207,7 @@ export default function Schnellwahl({
   };
 
   const abstand = Math.max(token.marginXS, 2 * zielEinzug(token));
+  const titel = ort ? 'Hier setzen' : 'Zeichen setzen';
   const optionId = (i: number) => `${listeId}-${i}`;
   const aktivIndex = Math.min(aktiv, treffer.length - 1);
 
@@ -158,15 +216,18 @@ export default function Schnellwahl({
       ref={flaecheRef}
       id={id}
       role="dialog"
-      aria-label="Zeichen setzen"
+      aria-label={titel}
       data-lfh={SCHNELLWAHL_KENNUNG}
+      data-lage={lage}
       style={{
         // Wie das Werkzeugmenü: oberstes Element im Fuß-Rahmen, holt die Ereignisse zurück, rollt
-        // in sich, wenn die Karte niedrig ist.
+        // in sich, wenn die Karte niedrig ist. Am Handy steht die Wahl am Ort unten im Fuß, wenn
+        // die Druckstelle oben liegt (sie bleibt zu sehen); frei füllt sie ihre Hülle an der Stelle.
         pointerEvents: 'auto',
-        alignSelf: 'flex-end',
-        marginBlockEnd: 'auto',
-        width: BREITE,
+        ...(lage === 'frei'
+          ? { maxHeight: '100%' }
+          : { alignSelf: 'flex-end', marginBlockEnd: lage === 'fuss-oben' ? 'auto' : undefined }),
+        width: schnellwahlBreite(token),
         maxWidth: '100%',
         flex: '0 1000 auto',
         minHeight: token.controlHeight + 2 * token.paddingSM,
@@ -181,7 +242,42 @@ export default function Schnellwahl({
         border: `1px solid ${rollen.linieStark}`,
       }}
     >
-      <Typography.Text strong>Zeichen setzen</Typography.Text>
+      {ort ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: token.marginXS }}>
+          <Typography.Text strong style={{ flex: 'none' }}>
+            {titel}
+          </Typography.Text>
+          {/* Volle Textfarbe wie im Kontextmenü: die Koordinate wird abgelesen (Funk). */}
+          <span
+            data-lfh="schnellwahl-koordinate"
+            style={{
+              ...monoStil(token.fontSizeSM),
+              flex: 1,
+              minWidth: 0,
+              textAlign: 'end',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {ort.koordinate}
+          </span>
+          {/* Am Touchschirm gibt es kein Esc: der Weg hinaus ohne Tipp auf die Karte. */}
+          <Button
+            type="text"
+            aria-label="Schließen"
+            onClick={() => {
+              rueckfokus();
+              onSchliessen();
+            }}
+            icon={
+              <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                <IconKreuz size={16} />
+              </span>
+            }
+          />
+        </div>
+      ) : (
+        <Typography.Text strong>{titel}</Typography.Text>
+      )}
       <Input
         ref={feldRef}
         role="combobox"
@@ -217,6 +313,7 @@ export default function Schnellwahl({
                   id={optionId(i)}
                   role="option"
                   aria-selected={gewaehlt}
+                  aria-disabled={gesperrt || undefined}
                   // Ein Druck auf die Zeile nimmt sie; der Fokus bleibt im Suchfeld.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => selectEintrag(t)}
@@ -230,7 +327,8 @@ export default function Schnellwahl({
                     display: 'flex',
                     alignItems: 'center',
                     gap: token.marginSM,
-                    cursor: 'pointer',
+                    cursor: gesperrt ? 'not-allowed' : 'pointer',
+                    opacity: gesperrt ? 0.6 : undefined,
                   }}
                 >
                   <ZeichenAufPlatte
@@ -281,6 +379,7 @@ export default function Schnellwahl({
                       type="button"
                       aria-label={name}
                       aria-keyshortcuts={String(i + 1)}
+                      disabled={gesperrt}
                       onClick={() => select(z)}
                       style={{ ...kachelStil(token), ...kachelFarben(rollen, false) }}
                     >
@@ -307,7 +406,9 @@ export default function Schnellwahl({
           </div>
         )
       )}
+      {ort?.fehler}
       <Button
+        disabled={gesperrt}
         onPointerDown={(e) => {
           eigenesQuelle.current = e.pointerType === 'mouse' ? 'maus' : 'touch';
         }}
@@ -320,6 +421,32 @@ export default function Schnellwahl({
       >
         Eigenes Zeichen zusammensetzen …
       </Button>
+      {ort && ort.aktionen.length > 0 && (
+        // Die übrigen Einträge des Kontextmenüs: der lange Druck öffnet mit Schreibrecht diese
+        // Fläche statt des Menüs (LLH-2576), also stehen sie hier.
+        <div
+          role="group"
+          aria-label="An dieser Stelle"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: abstand,
+            borderTop: `1px solid ${rollen.linie}`,
+            paddingTop: abstand,
+          }}
+        >
+          {ort.aktionen.map((a) => (
+            <Button
+              key={a.key}
+              disabled={gesperrt}
+              onClick={() => closeThen(() => ort.onAktion(a.key))}
+              style={{ ...werkzeugEintragStil(token), flex: '1 1 auto' }}
+            >
+              {a.label}
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

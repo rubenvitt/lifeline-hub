@@ -7,7 +7,7 @@
  * Der Entwurf lebt hier, nicht im Picker: der Dialog bleibt eingehängt, der nächste beginnt beim
  * zuletzt platzierten Zeichen (wie früher im Paneel der Leiste). Fokus ins Suchfeld nur, wenn
  * „Weitere …“ nicht per Finger kam — am Touchschirm klappte sonst die Bildschirmtastatur über das
- * Raster (Muster `ZeichenHierDialog`).
+ * Raster.
  */
 import { useState } from 'react';
 import { Button, Modal } from 'antd';

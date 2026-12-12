@@ -211,8 +211,17 @@ export type { ZoneFeature };
 export interface KartenKontextPunkt {
   lng: number;
   lat: number;
-  /** Rechtsklick oder langer Druck — der Dialog „Zeichen hier setzen“ fokussiert nur bei Maus. */
+  /** Rechtsklick oder langer Druck — die Schnellwahl am Punkt fokussiert ihr Suchfeld nur bei Maus. */
   quelle: 'maus' | 'touch';
+}
+
+/** Die Stelle in Pixeln, ab der Ecke der Karte (Bezugsrahmen der Hülle). */
+export interface KartenKontextAnker {
+  x: number;
+  y: number;
+  /** Größe der Karte beim Druck: wohin die Fläche an der Stelle passt. */
+  breite: number;
+  hoehe: number;
 }
 
 /** Kontextmenü an der Kartenstelle (LFH-776, Spec `lagekarte-kontextmenue`). */
@@ -223,6 +232,15 @@ export interface KartenKontextmenue {
     items: PunktankerMenueProps['items'];
   };
   onWaehlen: (key: string, punkt: KartenKontextPunkt) => void;
+  /**
+   * Schnellwahl am Punkt (LLH-2576, Tür B): gesetzt, öffnet der lange Druck oder Rechtsklick statt
+   * des Menüs die Fläche des Aufrufers, die ihre Einträge mitträgt. `schliessen` kommt bei jeder
+   * Kartenbewegung, wie beim Menü: die Fläche steht in Pixeln an der Stelle.
+   */
+  ort?: {
+    oeffnen: (punkt: KartenKontextPunkt, anker: KartenKontextAnker) => void;
+    schliessen: () => void;
+  };
 }
 
 export interface KartenflaecheProps {
@@ -1285,6 +1303,20 @@ const Kartenflaeche = forwardRef<KartenHandle, KartenflaecheProps>(function Kart
       const quelle = riegel.quelleFuerKontextmenue();
       nr += 1;
       setOffeneWahl(null);
+      const ort = kontextmenueRef.current.ort;
+      if (ort) {
+        setOffenesKontextmenue(null);
+        ort.oeffnen(
+          { lng: e.lngLat.lng, lat: e.lngLat.lat, quelle },
+          {
+            x: e.point.x,
+            y: e.point.y,
+            breite: container.clientWidth,
+            hoehe: container.clientHeight,
+          },
+        );
+        return;
+      }
       setOffenesKontextmenue({
         nr,
         x: e.point.x,
@@ -1293,7 +1325,10 @@ const Kartenflaeche = forwardRef<KartenHandle, KartenflaecheProps>(function Kart
       });
     };
     // Der Anker sitzt in Pixeln; bei jeder Kartenbewegung schließt das Menü.
-    const schliesse = () => setOffenesKontextmenue(null);
+    const schliesse = () => {
+      setOffenesKontextmenue(null);
+      kontextmenueRef.current?.ort?.schliessen();
+    };
     map.on('contextmenu', kontext);
     map.on('movestart', schliesse);
     return () => {

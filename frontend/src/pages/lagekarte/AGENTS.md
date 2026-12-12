@@ -55,7 +55,8 @@ diese Zusage.
   `openspec/changes/archive/2026-10-03-lfh-776-lagekarte-kontextmenue/design.md`): Rechtsklick und langer Druck kommen
   als EIN maplibre-Ereignis `contextmenu` (`Kartenflaeche.tsx`); offen nur an einem Ort
   (`istOrtsziel` in `klickziel.ts`: freie Karte, Fläche — nie Punktziel oder Trefferzone), gesperrt
-  über die Prop `kontextmenue` (`null` im exklusiven Modus). Nach dem langen Druck liegt der Finger
+  über die Prop `kontextmenue` (`null` im exklusiven Modus); mit Schreibrecht öffnet statt des
+  Menüs die Schnellwahl am Punkt (Regel „Schnellwahl am Punkt“, LLH-2576). Nach dem langen Druck liegt der Finger
   noch: `components/nachklickRiegel.ts` hängt VOR jedem Dropdown am `window` (Capture) und schluckt die
   Ereignisse des Abhebens. Einträge und Rechte nur aus `kontextEintraege` (`kontextmenue.ts`).
   Punktmenüs der Karte (Flächenwahl, Kontextmenü) teilen die Schale `components/PunktankerMenue.tsx` (mit Skizze und Datensatz-Kontextmenü,
@@ -392,6 +393,18 @@ diese Zusage.
   „Rückgängig“ für genau dieses Zeichen; das Band zeigt „Stempel · <Name>“, „n gesetzt“ und
   „Fertig“, Esc (einstufig) beendet ihn, ebenso der Wegfall des Schreibrechts. „Eigenes Zeichen zusammensetzen …“ öffnet bis LLH-2578
   den `ZeichenWahlDialog`.
+- **Schnellwahl am Punkt** (LLH-2576, Tür B desselben Entwurfs, Freigabe Ruben 12.12.2026): mit
+  Schreibrecht öffnet der lange Druck oder Rechtsklick an einem Ort (`kontextmenue.ort` in
+  `Kartenflaeche.tsx`, gleiche Regeln wie das Kontextmenü: `istOrtsziel`, Nachklick-Riegel, aus im
+  exklusiven Modus) statt des Menüs die `Schnellwahl` mit `ort`: Kopf „Hier setzen“ mit
+  Koordinate, eine Wahl legt sofort an der Stelle an (`legeZeichenAnPunkt`, kein Stempel; Quittung
+  wie beim Stempel mit „Rückgängig“), die Ortsaktionen aus `kontextEintraege` stehen im Fuß
+  („Hier Zeichen setzen“ gibt es nicht mehr; ohne Schreibrecht bleibt das Menü). Ab `md` steht sie
+  neben der Stelle (`SchnellwahlAnker.tsx`, nie über der Knopfspalte), darunter im Kartenfuß, unten,
+  wenn die Stelle oben liegt; kein Drawer (Anlegen). Ein Ring markiert die Stelle; jede
+  Kartenbewegung schließt. Während des Anlegens nimmt sie nichts; eine Ablehnung steht in ihr und
+  hält sie offen (LFH-1077), aus dem Baukasten am Kartenrand (`fehlerAmRand`). Nachweis
+  `e2e/lagekarte-touch.spec.ts` (langer Druck per CDP, 390 px, Rechtsklick am Fükw).
 - **Esc beim Zeichnen ist zweistufig** (LFH-712, Entscheidung 28.09.2026): erstes Esc verwirft
   die Figur mit Quittung, der Modus bleibt; Esc ohne Figur beendet ihn (Messen: ein Esc). Stufe
   aus `lagekarte/zeichnenEsc.ts`, **ein** `keydown`-Zuhörer der Seite, terra-draw-Modi mit

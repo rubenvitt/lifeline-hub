@@ -126,7 +126,7 @@ export const FARB_NAMEN: Record<TechnicalFillToken, string> = {
   hellblau: 'Hellblau',
 };
 
-/** Startentwurf der Leiste und des Dialogs „Zeichen hier setzen“: eine taktische Formation. */
+/** Startentwurf des Zeichen-Pickers: eine taktische Formation. */
 export const START_ZEICHEN_SPEC = serializeAnySpec({ kind: 'formation' });
 
 const TITEL = new Map<string, string>();
