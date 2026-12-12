@@ -925,6 +925,18 @@ test('Lagekarte: gesetztes Zeichen in der Auswahl beschreiben und anheften', asy
     )[0];
 
   // Ein Tipp auf das gesetzte Zeichen öffnet die Auswahl: Bezeichnung und Organisation offen.
+  // Erst klicken, wenn das Zeichen gezeichnet ist; unter Last kommt das Bild nach der Quittung.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const map = (window as unknown as { __lfhKarte?: MapHaken }).__lfhKarte;
+        if (!map?.isStyleLoaded()) return 0;
+        return map
+          .queryRenderedFeatures({ layers: ['marker-symbol'] })
+          .filter((f) => f.properties.typ === 'freies_zeichen').length;
+      }),
+    )
+    .toBe(1);
   await page.mouse.click(punkt.x, punkt.y);
   const auswahl = page.locator('[data-paneel="ausgewaehlt"]');
   const bezeichnung = auswahl.getByLabel('Bezeichnung');
