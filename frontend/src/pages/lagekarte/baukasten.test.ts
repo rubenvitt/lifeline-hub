@@ -212,4 +212,29 @@ describe('Baukasten: Abbildung der Wörter (LLH-2578)', () => {
     expect(zeichnet(wechsellader)).toBe(true);
     expect(artVon(wechsellader)).toBeNull();
   });
+
+  it('ein Verband wandert nicht zu Fahrzeug, Gefahr oder Grundform ohne Stärke (Review)', () => {
+    const verband = mitStaerke(mitArt(null, 'einheit'), 'unitGrouping:verband-i');
+    expect(staerkeVon(verband)).toBe('unitGrouping:verband-i');
+    for (const art of ['fahrzeug', 'gefahr', 'gebaeude'] as Art[]) {
+      expect(staerkeVon(mitArt(verband, art)), art).toBeNull();
+    }
+    expect(staerkeVon(mitGrundform(verband, 'vehicle-land'))).toBeNull();
+    expect(staerkeVon(mitArt(mitArt(verband, 'fahrzeug'), 'einheit'))).toBeNull();
+  });
+
+  it('eine Organisation kippt die Art nicht um (Review)', () => {
+    const wasser = mitAufgabe(mitArt(null, 'einheit'), 'water-rescue');
+    const fuehrungOrg = mitOrganisation(wasser, 'fuehrung-leitung');
+    expect(artVon(fuehrungOrg)).toBe('einheit');
+    expect(aufgabeVon(fuehrungOrg)).toBe('water-rescue');
+    // Führungstrupp bleibt Einheit, auch wenn die Organisation nach der Stärke kommt.
+    const trupp = mitOrganisation(
+      mitStaerke(mitArt(null, 'einheit'), 'strength:trupp'),
+      'fuehrung-leitung',
+    );
+    expect(artVon(trupp)).toBe('einheit');
+    // Bei „Führung“ bietet der Baukasten keine Organisation an.
+    expect(organisationOptionen(mitArt(null, 'fuehrung'))).toEqual([]);
+  });
 });

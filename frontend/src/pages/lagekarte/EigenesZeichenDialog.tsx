@@ -153,7 +153,8 @@ export default function EigenesZeichenDialog({
   const vorlageEintrag = useMemo(() => katalogEintraegeZu(vorlage)[0] ?? null, [vorlage]);
 
   const fertig = () => {
-    if (zeichenSpec) onFertig(zeichenSpec, { anheften: anheftbar && anheften });
+    // Nach dem Schließen (Tastenwiederholung während der Ausblendung) nichts zweimal melden.
+    if (offen && zeichenSpec) onFertig(zeichenSpec, { anheften: anheftbar && anheften });
   };
 
   // --- Schritt 1 -------------------------------------------------------------------------------
@@ -228,14 +229,27 @@ export default function EigenesZeichenDialog({
     (wert: string) =>
       setEntwurf(setze(entwurf, wert === aktuell ? null : wert));
 
-  /** Enter drückt den Hauptknopf: im Suchfeld und auf den Wortknöpfen. Auswahllisten und das
-   *  Symbol-Raster haben ihr eigenes Enter. */
+  /**
+   * Enter drückt den Hauptknopf, solange ein Zeichen steht. Ausnahmen: Wortknöpfe wählen sich selbst
+   * (Pfeile wandern nur, `aktivierung="manuell"`, damit Blättern den Entwurf nicht umbaut), Enter in
+   * der Aufgabensuche nimmt den ersten Treffer, Auswahllisten und Symbol-Raster haben ihr eigenes.
+   */
   const aufTaste = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Enter' || e.defaultPrevented) return;
     const ziel = e.target as HTMLElement;
-    if (ziel.closest('.ant-select, .ant-collapse-header, [data-lfh="baukasten-symbol"]')) return;
+    if (
+      ziel.closest(
+        '.ant-select, .ant-collapse-header, [role="radio"], [data-lfh="baukasten-symbol"]',
+      )
+    )
+      return;
     if (ziel instanceof HTMLInputElement && ziel.type === 'checkbox') return;
     e.preventDefault();
+    if (ziel.closest('[data-lfh="aufgabe-suche"]') && aufgabeSuche.trim()) {
+      const erster = aufgabeKnoepfe.find((o) => o.wert !== aufgabe) ?? aufgabeKnoepfe[0];
+      if (erster && erster.wert !== aufgabe) setEntwurf(mitAufgabe(entwurf, erster.wert));
+      return;
+    }
     fertig();
   };
 
@@ -351,6 +365,7 @@ export default function EigenesZeichenDialog({
             'Was ist es?',
             <Stapel abstand="xs">
               <Segmentleiste
+                aktivierung="manuell"
                 beschriftung="Was ist es?"
                 optionen={segmente(ARTEN)}
                 wert={art ?? OHNE_WAHL}
@@ -358,6 +373,7 @@ export default function EigenesZeichenDialog({
               />
               {art === 'fahrzeug' ? (
                 <Segmentleiste
+                  aktivierung="manuell"
                   beschriftung="Fahrzeug"
                   optionen={segmente(FAHRZEUGE)}
                   wert={fahrzeugVon(entwurf) ?? OHNE_WAHL}
@@ -372,6 +388,7 @@ export default function EigenesZeichenDialog({
                 2,
                 'Funktion',
                 <Segmentleiste
+                  aktivierung="manuell"
                   beschriftung="Funktion"
                   optionen={segmente(funktionen)}
                   wert={funktion ?? OHNE_WAHL}
@@ -409,6 +426,7 @@ export default function EigenesZeichenDialog({
                 'Aufgabe',
                 <Stapel abstand="xs">
                   <Input
+                    data-lfh="aufgabe-suche"
                     aria-label="Aufgabe suchen"
                     placeholder="Aufgabe suchen"
                     allowClear
@@ -418,6 +436,7 @@ export default function EigenesZeichenDialog({
                   />
                   {aufgabeKnoepfe.length > 0 ? (
                     <Segmentleiste
+                      aktivierung="manuell"
                       beschriftung="Aufgabe"
                       optionen={segmente(aufgabeKnoepfe)}
                       wert={aufgabe ?? OHNE_WAHL}
@@ -435,6 +454,7 @@ export default function EigenesZeichenDialog({
                 3,
                 'Organisation',
                 <Segmentleiste
+                  aktivierung="manuell"
                   beschriftung="Organisation"
                   optionen={[...segmente(organisationen), { wert: KEINE, label: 'keine' }]}
                   wert={organisation ?? KEINE}
@@ -452,6 +472,7 @@ export default function EigenesZeichenDialog({
                 4,
                 'Stärke',
                 <Segmentleiste
+                  aktivierung="manuell"
                   beschriftung="Stärke"
                   optionen={segmente(staerken)}
                   wert={staerke ?? OHNE_WAHL}

@@ -86,7 +86,10 @@ export default function FreiesZeichenInspector({
   onVerschieben,
 }: FreiesZeichenInspectorProps) {
   const { rollen } = useRollen();
-  const [tauschen, setTauschen] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
+  // Die Vorlage gilt ab dem Öffnen: ein fremder Serverstand verwürfe sonst still die eigenen Griffe.
+  const [tauschen, setTauschen] = useState<{ quelle: 'maus' | 'touch'; vorlage: string } | null>(
+    null,
+  );
   const tauschQuelle = useRef<'maus' | 'touch'>('maus');
 
   /**
@@ -169,7 +172,13 @@ export default function FreiesZeichenInspector({
               setBezeichnung(e.target.value);
               setTipp('tippt');
             }}
-            onBlur={bezeichnungUebernehmen}
+            onBlur={(e) => {
+              // Der Weg zu „Löschen“ verlässt das Feld: Getipptes wartet auf die Rückfrage, statt
+              // vorher noch gespeichert zu werden (bestätigt → verworfen, abgebrochen → bleibt).
+              if ((e.relatedTarget as HTMLElement | null)?.closest('[data-lfh="zeichen-loeschen"]'))
+                return;
+              bezeichnungUebernehmen();
+            }}
             onPressEnter={bezeichnungUebernehmen}
           />
           <Button
@@ -178,7 +187,7 @@ export default function FreiesZeichenInspector({
               tauschQuelle.current = e.pointerType === 'mouse' ? 'maus' : 'touch';
             }}
             onClick={() => {
-              setTauschen({ quelle: tauschQuelle.current });
+              setTauschen({ quelle: tauschQuelle.current, vorlage });
               tauschQuelle.current = 'maus';
             }}
           >
@@ -186,13 +195,13 @@ export default function FreiesZeichenInspector({
           </Button>
           <EigenesZeichenDialog
             offen={tauschen != null}
-            vorlage={vorlage}
+            vorlage={tauschen?.vorlage ?? vorlage}
             zweck="tauschen"
             quelle={tauschen?.quelle ?? 'maus'}
             onFertig={(zeichenSpec) => {
               setTauschen(null);
               // Unverändert übernommen: nichts senden, eine Altzeile bleibt, wie sie ist.
-              if (zeichenSpec !== vorlage) onAendern({ zeichen_spec: zeichenSpec });
+              if (zeichenSpec !== tauschen?.vorlage) onAendern({ zeichen_spec: zeichenSpec });
             }}
             onAbbrechen={() => setTauschen(null)}
           />
@@ -216,7 +225,7 @@ export default function FreiesZeichenInspector({
               onLoeschen();
             }}
           >
-            <Button danger block>
+            <Button danger block data-lfh="zeichen-loeschen">
               Löschen
             </Button>
           </Popconfirm>

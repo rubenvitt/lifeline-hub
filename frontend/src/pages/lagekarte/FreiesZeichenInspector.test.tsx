@@ -171,6 +171,19 @@ describe('FreiesZeichenInspector — Zeichen tauschen (LLH-2578)', () => {
     });
   });
 
+  it('ein fremder Serverstand während des Tauschens verwirft die eigenen Griffe nicht', () => {
+    const { onAendern, serverstand } = renderInspector({ zeichen: specZeile({ kind: 'person' }) });
+    tauschen();
+    fireEvent.click(wortknopf('Stärke', 'Trupp'));
+    serverstand(specZeile({ kind: 'hazard' }, { geaendert_at: 'fremd' }));
+    expect(wortknopf('Stärke', 'Trupp')).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(gesendeteSpec(vi.mocked(onAendern).mock.calls[0][0])).toEqual({
+      kind: 'person',
+      strength: 'trupp',
+    });
+  });
+
   it('unverändert übernommen oder abgebrochen: nichts senden', () => {
     const { onAendern } = renderInspector({ zeichen: specZeile({ kind: 'person' }) });
     tauschen();
@@ -237,8 +250,13 @@ describe('FreiesZeichenInspector — Bezeichnung', () => {
   // Nach „Löschen" holt der Abbau nichts nach — ein PATCH auf das gelöschte Zeichen endete in 404.
   it('„Löschen" verwirft Getipptes, statt es beim Abbau nachzuholen', () => {
     const { onAendern, onLoeschen, unmount } = renderInspector();
-    fireEvent.change(screen.getByLabelText('Bezeichnung'), { target: { value: 'Zug 5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    const feld = screen.getByLabelText('Bezeichnung');
+    fireEvent.change(feld, { target: { value: 'Zug 5' } });
+    const loeschen = screen.getByRole('button', { name: 'Löschen' });
+    // Im Browser verlässt der Weg zum Knopf erst das Feld.
+    fireEvent.blur(feld, { relatedTarget: loeschen });
+    expect(onAendern).not.toHaveBeenCalled();
+    fireEvent.click(loeschen);
     const rueckfrage = document.querySelector<HTMLElement>('.ant-popconfirm');
     expect(rueckfrage).not.toBeNull();
     fireEvent.click(within(rueckfrage!).getByRole('button', { name: 'Löschen' }));

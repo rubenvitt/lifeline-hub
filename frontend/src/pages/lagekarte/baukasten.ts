@@ -245,11 +245,16 @@ export function artVon(spec: AnySpec | null): Art | null {
   if (!spec) return null;
   if (isFreestandingSpec(spec)) return 'symbol';
   if ((spec.kind === 'formation' || spec.kind === 'person') && spec.functionRole) return 'fuehrung';
+  // Nur die nackte Führungsformation ist der Abschnitt; mit Stärke oder Aufgabe bleibt sie eine
+  // Einheit der Führung (Führungstrupp), sonst kippte eine Organisationswahl die Art um.
   if (
     spec.kind === 'formation' &&
     spec.organization === FUEHRUNG &&
     !spec.strength &&
-    !spec.unitGrouping
+    !spec.unitGrouping &&
+    !spec.bodyMarks?.length &&
+    !spec.capabilities?.length &&
+    !spec.bodyVariant
   ) {
     return 'fuehrung';
   }
@@ -264,6 +269,17 @@ function ohneFuehrung(spec: AnySpec): AnySpec {
 }
 
 /**
+ * Lässt Stärke und Verband weg, wo der Baukasten keine anbietet (Fahrzeug, Gefahr, Gebäude …): die
+ * Bibliothek trüge einen Verband dorthin mit, er bliebe sichtbar, aber ohne Schritt zum Entfernen.
+ */
+function ohneFremdeStaerke(spec: AnySpec): AnySpec {
+  if (isFreestandingSpec(spec)) return spec;
+  const art = artVon(spec);
+  if (art === null || art === 'einheit' || art === 'person') return spec;
+  return spec.strength || spec.unitGrouping ? ohne(spec, 'strength', 'unitGrouping') : spec;
+}
+
+/**
  * Wechselt die Art und übernimmt, was die neue zeichnet (`mitGrundzeichen`). „nur Symbol“ beginnt
  * ohne Zeichen (`null`), bis ein Symbol gewählt ist; „Führung“ beginnt beim Abschnitt.
  */
@@ -272,7 +288,7 @@ export function mitArt(spec: AnySpec | null, art: Art): AnySpec | null {
   if (art === 'fuehrung') return { ...ABSCHNITT.spec };
   const alt = spec ? ohneFuehrung(spec) : null;
   const basis = art === 'fahrzeug' ? FAHRZEUGE[0].spec : ART_BASIS[art];
-  return alt ? mitGrundzeichen(alt, { ...basis }) : { ...basis };
+  return alt ? ohneFremdeStaerke(mitGrundzeichen(alt, { ...basis })) : { ...basis };
 }
 
 export function fahrzeugVon(spec: AnySpec | null): string | null {
@@ -283,7 +299,7 @@ export function fahrzeugVon(spec: AnySpec | null): string | null {
 export function mitFahrzeug(spec: AnySpec | null, wert: string): AnySpec | null {
   const f = FAHRZEUGE.find((e) => e.wert === wert);
   if (!f) return spec;
-  return spec ? mitGrundzeichen(spec, { ...f.spec }) : { ...f.spec };
+  return spec ? ohneFremdeStaerke(mitGrundzeichen(spec, { ...f.spec })) : { ...f.spec };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -381,10 +397,14 @@ export function mitAufgabe(spec: AnySpec | null, wert: string | null): AnySpec |
 // Schritt 3 und 4: Organisation, Stärke
 // ---------------------------------------------------------------------------------------------
 
-/** Die Organisationen des Vokabulars als Kurzwörter, in fester Folge; „keine“ setzt der Dialog. */
+/**
+ * Die Organisationen des Vokabulars als Kurzwörter, in fester Folge; „keine“ setzt der Dialog. Bei
+ * „Führung“ keine: die Funktion legt „Führung und Leitung“ fest, eine andere machte aus dem
+ * Abschnitt eine Einheit.
+ */
 export function organisationOptionen(spec: AnySpec | null): BaukastenOption[] {
   const k = koerper(spec);
-  if (!k) return [];
+  if (!k || artVon(k) === 'fuehrung') return [];
   const erlaubtSet = new Set(detailOptionen(k).organisation.map((o) => o.value));
   return (Object.keys(ORGANISATION_WORT) as OrganizationId[])
     .filter((o) => erlaubtSet.has(o))
@@ -499,7 +519,7 @@ export function grundformVon(spec: AnySpec | null): string | null {
 
 export function mitGrundform(spec: AnySpec | null, kind: string): AnySpec {
   const basis: SymbolSpec = { kind: kind as SymbolKind };
-  return spec ? mitGrundzeichen(ohneFuehrung(spec), basis) : basis;
+  return spec ? ohneFremdeStaerke(mitGrundzeichen(ohneFuehrung(spec), basis)) : basis;
 }
 
 // ---------------------------------------------------------------------------------------------

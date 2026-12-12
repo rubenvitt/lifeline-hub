@@ -39,3 +39,9 @@ bauen aufeinander auf). Jede Aufgabe per TDD.
 - **Aufgabe:** Jede Fachaufgabe zeichnet an jeder Art randbündig (Probe), die Box als Rückfall
   des Entwurfs entfällt; „Stärke“ steht nur bei Einheit und Person, obwohl die Bibliothek einen
   Verband auch an Fahrzeug und Gefahr erlaubt.
+- **„nur Symbol“:** Ohne Suchbegriff steht das ganze Raster (wie bisher im Picker), nicht die
+  zuletzt gewählten Symbole.
+- **Organisation bei „Führung“:** Der Schritt fehlt; die Funktion legt „Führung und Leitung“ fest,
+  eine andere Organisation machte aus dem Abschnitt eine Einheit (Review).
+- **Tastatur:** Wortknöpfe wählen erst mit Enter oder Leertaste, Pfeile wandern nur; Enter in der
+  Aufgabensuche nimmt den ersten Treffer (Review).

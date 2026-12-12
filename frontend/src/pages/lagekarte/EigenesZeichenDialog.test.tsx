@@ -137,6 +137,22 @@ describe('EigenesZeichenDialog (LLH-2578): Baukasten in Wörtern', () => {
     });
   });
 
+  it('Enter in der Aufgabensuche nimmt den ersten Treffer, statt abzuschicken (Review)', () => {
+    const { onFertig } = zeige({ vorlage: '{"v":1,"spec":{"kind":"formation"}}' });
+    const feld = screen.getByRole('textbox', { name: 'Aufgabe suchen' });
+    fireEvent.change(feld, { target: { value: 'Wasserrettung' } });
+    fireEvent.keyDown(feld, { key: 'Enter' });
+    expect(onFertig).not.toHaveBeenCalled();
+    expect(gewaehlt('Aufgabe', 'Wasserrettung')).toBe(true);
+  });
+
+  it('Pfeiltasten wandern durch die Arten, ohne den Entwurf umzubauen (Review)', () => {
+    zeige({ vorlage: '{"v":1,"spec":{"kind":"formation","strength":"trupp"}}' });
+    fireEvent.keyDown(knopf('Was ist es?', 'Einheit'), { key: 'ArrowRight' });
+    expect(gewaehlt('Was ist es?', 'Einheit')).toBe(true);
+    expect(gewaehlt('Stärke', 'Trupp')).toBe(true);
+  });
+
   it.each([
     ['setzen', 'Stempeln', true],
     ['hier', 'Setzen', true],
