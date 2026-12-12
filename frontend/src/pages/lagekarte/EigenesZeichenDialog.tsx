@@ -262,6 +262,7 @@ export default function EigenesZeichenDialog({
         flexDirection: istSchmal ? 'row' : 'column',
         alignItems: istSchmal ? 'center' : 'flex-start',
         gap: token.marginSM,
+        // rahmen-oben: frei — klebt im Scrollbereich des Dialogs, nicht im Dokument.
         ...(istSchmal
           ? {
               position: 'sticky',

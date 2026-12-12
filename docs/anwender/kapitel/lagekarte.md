@@ -118,25 +118,30 @@ frühere Stände wieder. Ohne Einsatz gibt es eine reine Ansichtskarte, die
    unten auf der Karte, steht „Stempel“ mit dem Namen des Zeichens und der Zahl der gesetzten.
    „Fertig“ oder Esc beendet das Setzen.
 
-Ein Zeichen, das die Schnellwahl nicht kennt, entsteht über „Eigenes Zeichen zusammensetzen …“
-am Fuß der Schnellwahl. War ein Wort getippt, beginnt das Zeichen beim hervorgehobenen Treffer,
-sonst leer. Links steht die Vorschau mit dem Namen des Zeichens, rechts die Schritte:
+Ein Zeichen, das die Schnellwahl nicht kennt, setzt der nächste Ablauf zusammen.
 
-1. „Was ist es?“: Einheit, Fahrzeug, Stelle, Person, Führung, Gefahr, Ereignis, Maßnahme, Gebäude
+### Ein eigenes Zeichen zusammensetzen
+
+1. Am Fuß der Schnellwahl „Eigenes Zeichen zusammensetzen …“ wählen. War ein Wort getippt,
+   beginnt das Zeichen beim hervorgehobenen Treffer, sonst leer. Links steht die Vorschau mit dem
+   Namen des Zeichens, rechts die Schritte.
+2. „Was ist es?“: Einheit, Fahrzeug, Stelle, Person, Führung, Gefahr, Ereignis, Maßnahme, Gebäude
    oder „nur Symbol“. Beim Fahrzeug folgt die Art: Kfz, Boot, Hubschrauber, Anhänger oder Krad.
-2. „Aufgabe“: die häufigen als Knöpfe, etwa Sanität, Betreuung oder Wasserrettung; alle übrigen
+3. „Aufgabe“: die häufigen als Knöpfe, etwa Sanität, Betreuung oder Wasserrettung; alle übrigen
    findet das Suchfeld darüber. Bei „Führung“ heißt der Schritt „Funktion“ (etwa Einsatzleitung,
    Abschnitt, Einsatzleiter, LNA), bei „nur Symbol“ „Symbol“ mit Suchfeld und Bildern.
-3. „Organisation“, etwa Feuerwehr, HiOrg oder THW; „keine“ lässt sie weg.
-4. „Stärke“ von Trupp bis Zug und Verband I bis III, nur bei Einheit und Person.
+4. „Organisation“, etwa Feuerwehr, HiOrg oder THW; „keine“ lässt sie weg.
+5. „Stärke“ von Trupp bis Zug und Verband I bis III, nur bei Einheit und Person.
+
+   ![Eigenes Zeichen: links die Vorschau eines Wasserrettungstrupps, rechts die Schritte mit den gewählten Knöpfen](../bilder/lagekarte/eigenes-zeichen.png)
+
+6. „Stempeln“ (oder Enter) startet den Stempel wie beim Setzen aus der Schnellwahl; ohne Wahl
+   bei „Was ist es?“ ist der Knopf gesperrt.
 
 Ein zweiter Tipp auf den gewählten Knopf hebt ihn wieder auf. Ein Wasserrettungstrupp einer
 Hilfsorganisation entsteht so mit Einheit, Wasserrettung, HiOrg und Trupp. Unter „Mehr“ stehen
 Zustand, Farbe, ein freies Symbol im Zeichen und die Grundform für die seltenen Formen wie
-Wechsellader oder Abrollbehälter. „Stempeln“ (oder Enter) startet den Stempel wie oben;
-ohne Wahl bei „Was ist es?“ ist der Knopf gesperrt.
-
-![Eigenes Zeichen: links die Vorschau eines Wasserrettungstrupps, rechts die Schritte mit den gewählten Knöpfen](../bilder/lagekarte/eigenes-zeichen.png)
+Wechsellader oder Abrollbehälter.
 
 Ein gesetztes Zeichen antippen: Im Inspector stehen „Bezeichnung“ und „Zeichen tauschen …“. Die
 Bezeichnung gilt, sobald das Feld verlassen oder Enter gedrückt ist. „Zeichen tauschen …“ öffnet

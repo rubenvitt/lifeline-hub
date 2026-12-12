@@ -163,7 +163,7 @@ const FUNKTIONEN: readonly (BaukastenOption & { spec: SymbolSpec })[] = [
   },
   {
     wert: 'fuehrungskraft',
-    label: 'Führungskraft',
+    label: 'Einheitsführer',
     spec: { kind: 'person', organization: FUEHRUNG, functionRole: 'leader' },
   },
 ];
