@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { FUEKW, anmelden, einsatzAnlegen, post } from './fuehrungsorganisation-kern';
+import { drueckeImMenue, menueHatFokus } from './menue-kern';
 
 /**
  * Umhängen in der Gliederung (LFH-1212): was jsdom nicht belegt. Der Zug läuft mit echter Maus
@@ -160,14 +161,15 @@ test('Gliederung: „Verschieben unter …“ hängt per Tastatur um und gibt de
   const ausloeser = page.getByRole('button', { name: `Weitere Aktionen zu Abschnitt ${OST}` });
   await ausloeser.focus();
   await page.keyboard.press('Enter');
-  // Das Menü nimmt den Fokus selbst (`MenueAusloeser`, `autoFocus`); die Pfeiltasten heben einen
-  // Eintrag hervor, Enter wählt ihn (Muster `etb-chronologie.spec.ts`, LFH-683).
+  // Das Menü nimmt den Fokus selbst (`MenueAusloeser`, `autoFocus`); die Pfeiltasten führen
+  // Hervorhebung und Fokus, Enter wählt den Eintrag mit dem Fokus. Jeder Schritt wartet, bis der
+  // Fokus der Hervorhebung gefolgt ist (`menue-kern.ts`, LLH-2440): sonst traf das Enter unter
+  // Last noch „Auflösen“.
   const menue = page.locator('.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]');
   await expect(menue).toBeVisible();
-  const aktiv = menue.locator('.ant-dropdown-menu-item-active');
-  await page.keyboard.press('ArrowDown');
-  if (!(await aktiv.textContent())?.includes('Verschieben')) await page.keyboard.press('ArrowUp');
-  await expect(aktiv).toHaveText('Verschieben unter …');
+  expect(await menueHatFokus(menue)).toBe('Verschieben unter …');
+  expect(await drueckeImMenue(page, menue, 'ArrowDown')).toBe('Auflösen');
+  expect(await drueckeImMenue(page, menue, 'ArrowUp')).toBe('Verschieben unter …');
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: `„${OST}“ verschieben unter …` });
   await expect(dialog.getByRole('button', { name: `${NORD} (jetziger Ort)` })).toBeDisabled();
