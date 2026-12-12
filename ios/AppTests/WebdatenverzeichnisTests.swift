@@ -65,38 +65,76 @@ final class WebdatenverzeichnisTests: XCTestCase {
 
     /// Wandert der Ort der Datenspeicher in einer künftigen iOS-Version, wird dieser Test rot, statt
     /// dass die Sicherung still wieder Sitzungs-Cookie und Offline-Daten mitnimmt.
-    func testWebkitLegtDenSpeicherUnterDerWurzelAnSamtCookieDatei() async throws {
+    ///
+    /// Eine echte Seite vom Testserver schreibt ein dauerhaftes Cookie, LocalStorage und IndexedDB
+    /// wie die Oberfläche. Ein bloßes `httpCookieStore.setCookie` genügt nicht: danach lag im CI
+    /// nach 30 s noch nichts auf der Platte (Lauf 48952652186), CFNetwork schreibt die
+    /// Cookie-Datei erst später. Belegt wird deshalb der Speicher selbst, die Cookie-Datei nur im
+    /// Protokoll.
+    func testWebkitLegtDenSpeicherUnterDerWurzelAn() async throws {
         await WebkitVorlauf.sicherstellen()
+        let server = Testserver(routen: [
+            "/": .init(
+                status: 200, contentType: "text/html; charset=utf-8", cacheControl: "no-store",
+                koerper: Data(Self.speicherseite.utf8))
+        ])
+        let port = try await server.start()
         let id = UUID()
-        aufraeumen.append { try? await WKWebsiteDataStore.remove(forIdentifier: id) }
+        aufraeumen.append {
+            server.stop()
+            try? await WKWebsiteDataStore.remove(forIdentifier: id)
+        }
         let speicherverzeichnis = Webdatenverzeichnis.wurzel.appendingPathComponent(id.uuidString)
-        let cookieDatei = speicherverzeichnis.appendingPathComponent("Cookies")
-            .appendingPathComponent("Cookies.binarycookies")
-        do {
-            let speicher = WKWebsiteDataStore(forIdentifier: id)
-            // Dauerhaft wie das Sitzungs-Cookie des Servers (`Max-Age`, LLH-2322).
-            let cookie = try XCTUnwrap(
-                HTTPCookie(properties: [
-                    .domain: "elw.local", .path: "/", .name: "sitzung", .value: "1", .secure: "TRUE",
-                    .expires: Date().addingTimeInterval(3600),
-                ]))
-            await speicher.httpCookieStore.setCookie(cookie)
-        }
+        let konfiguration = WKWebViewConfiguration()
+        konfiguration.websiteDataStore = WKWebsiteDataStore(forIdentifier: id)
+        var web: WKWebView? = WKWebView(frame: .zero, configuration: konfiguration)
+        web?.load(URLRequest(url: try XCTUnwrap(URL(string: "https://\(Testserver.host):\(port)/"))))
+
+        var geschrieben = false
         let beginn = ContinuousClock.now
-        while !FileManager.default.fileExists(atPath: cookieDatei.path),
-            ContinuousClock.now - beginn < .seconds(30)
-        {
-            try await Task.sleep(for: .milliseconds(100))
+        while !geschrieben, ContinuousClock.now - beginn < .seconds(60) {
+            let wert = try? await web?.callAsyncJavaScript(
+                "return window.__geschrieben === true", contentWorld: .page)
+            geschrieben = (wert as? Bool) == true
+            if !geschrieben { try await Task.sleep(for: .milliseconds(200)) }
         }
-        let inhalt = (try? FileManager.default.subpathsOfDirectory(atPath: speicherverzeichnis.path))
-            ?? []
+        XCTAssertTrue(geschrieben, "Seite hat nicht geschrieben; \(server.bericht)")
+        while !Self.hatInhalt(speicherverzeichnis), ContinuousClock.now - beginn < .seconds(90) {
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        let inhalt =
+            (try? FileManager.default.subpathsOfDirectory(atPath: speicherverzeichnis.path)) ?? []
+        print("LLH-2382 Speicher \(id.uuidString): \(inhalt.sorted())")
         XCTAssertTrue(
-            FileManager.default.fileExists(atPath: cookieDatei.path),
-            "keine Cookie-Datei unter \(speicherverzeichnis.path), dort liegt: \(inhalt)")
+            Self.hatInhalt(speicherverzeichnis),
+            "kein Speicher unter \(speicherverzeichnis.path); unter der Wurzel liegt: "
+                + "\((try? FileManager.default.contentsOfDirectory(atPath: Webdatenverzeichnis.wurzel.path)) ?? [])")
 
         try Webdatenverzeichnis.prepare()
 
         XCTAssertTrue(try isAusgenommen(Webdatenverzeichnis.wurzel))
         XCTAssertTrue(try isAusgenommen(speicherverzeichnis))
+        if let web { Webviewfabrik.close(web) }
+        web = nil
     }
+
+    private static func hatInhalt(_ verzeichnis: URL) -> Bool {
+        !((try? FileManager.default.subpathsOfDirectory(atPath: verzeichnis.path)) ?? []).isEmpty
+    }
+
+    /// Schreibt wie die Oberfläche: Cookie mit `Max-Age` (wie das Sitzungs-Cookie, LLH-2322),
+    /// LocalStorage und IndexedDB; meldet sich nach dem Abschluss der Transaktion.
+    private static let speicherseite = """
+        <!doctype html><html><body><script>
+        document.cookie = 'sitzung=1; Max-Age=3600; Secure; Path=/';
+        localStorage.setItem('probe', '1');
+        const anfrage = indexedDB.open('probe', 1);
+        anfrage.onupgradeneeded = () => anfrage.result.createObjectStore('ablage');
+        anfrage.onsuccess = () => {
+          const tx = anfrage.result.transaction('ablage', 'readwrite');
+          tx.objectStore('ablage').put('1', 'schluessel');
+          tx.oncomplete = () => { window.__geschrieben = true; };
+        };
+        </script></body></html>
+        """
 }

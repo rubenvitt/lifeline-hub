@@ -12,7 +12,7 @@ import Foundation
 /// LocalStorage, Offline-Daten) nimmt WebKit beim ersten Zugriff nach 24 h selbst wieder hinein
 /// (`NetworkStorageManager::includeOriginInBackupIfNecessary`). Deshalb sitzt die Markierung am
 /// Wurzelverzeichnis und zusätzlich an jedem Speicher darin; die Unterverzeichnisse fasst die App
-/// nicht an. Ob der Ort stimmt, prüft `WebdatenverzeichnisAppTests` gegen echtes WebKit.
+/// nicht an. Ob der Ort stimmt, prüft `WebdatenverzeichnisTests` gegen echtes WebKit.
 enum Webdatenverzeichnis {
     /// `Library/WebKit/WebsiteDataStore/` im Container der App.
     static var wurzel: URL {
