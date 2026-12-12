@@ -491,6 +491,24 @@ describe('LageberichtDetailPage — Zusammenfassung geht nach außen (LLH-2334)'
     ).toBeEnabled();
   });
 
+  it('scheitert die Namensprüfung, steht das als Grund da und der Knopf heißt „Trotzdem freigeben“', async () => {
+    vi.mocked(lageberichteApi.pruefeAussen).mockImplementation(async (_e, text) => {
+      if (text) throw new ApiError(500, 'kaputt');
+      return { links: 2, monitors: 1, names: [] };
+    });
+    renderBei('/einsaetze/1/lageberichte/9');
+    await userEvent.click(await screen.findByRole('button', { name: 'Freigeben' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Lagebericht freigeben?' });
+    await waitFor(() =>
+      expect(dialog.querySelector('[data-ungewoehnlich]')).toHaveTextContent(
+        'Namen in der Zusammenfassung nicht geprüft: Prüfung fehlgeschlagen.',
+      ),
+    );
+    expect(
+      await within(dialog).findByRole('button', { name: 'Trotzdem freigeben' }),
+    ).toBeEnabled();
+  });
+
   it('ein Lagevortrag zur Entscheidung geht nicht hinaus: kein Satz', async () => {
     vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(
       bericht({ status: 'entwurf', vorlage: 'lagebeurteilung' }) as never,

@@ -330,7 +330,7 @@ pub(crate) const QUELLEN: &[&str] = &[
 
 /// Liefert die Stufe alles, woraus die Lage stammt? Eine unbekannte Stufe liefert nichts. v1
 /// kann Pflichtfelder nicht einzeln weglassen: fehlt eine Kategorie, gibt es keine Lage.
-pub(crate) fn is_lage_vollstaendig(stufe: Option<Freigabestufe>) -> bool {
+fn is_lage_vollstaendig(stufe: Option<Freigabestufe>) -> bool {
     let Some(stufe) = stufe else {
         return false;
     };

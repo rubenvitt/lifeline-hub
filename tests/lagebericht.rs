@@ -784,3 +784,33 @@ async fn aussen_pruefung_zaehlt_empfaenger_und_findet_namen() {
         serde_json::json!({"links": 1, "monitors": 1, "names": ["MUSTERMANN", "Beispiel"]})
     );
 }
+
+/// LLH-2334: Links und Namen eines anderen Einsatzes zählen nicht; ein Beobachter darf die Prüfung
+/// nicht rufen (sie ist Teil der Freigabe und verriete ihm sonst Namen).
+#[tokio::test]
+async fn aussen_pruefung_nur_dieser_einsatz_und_nur_mit_schreibrecht() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let anderer = common::einsatz_anlegen_mit(&app, &admin, "Anderer").await;
+    sqlx::query(
+        "INSERT INTO lagebild_freigabe (einsatz_id, empfaenger, stufe, schluessel_hash) \
+         VALUES (?, 'Kreis', 'lagebild', 'h-anderer')",
+    )
+    .bind(anderer)
+    .execute(&pool)
+    .await
+    .unwrap();
+    common::stammpersonal_disponieren(&app, &admin, anderer, "Max Beispiel").await;
+
+    let uri = format!("/api/incidents/{einsatz}/situation-reports/outbound-check");
+    let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(r#"{"text":"Beispiel"}"#)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, serde_json::json!({"links": 0, "monitors": 0, "names": []}));
+
+    let beo = benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    rolle_setzen(&app, &admin, einsatz, beo, "beobachter").await;
+    let erika = login_cookie(&app, "erika", "erikapw1").await;
+    let (s, _) = anfrage(&app, "POST", &uri, &erika, Some(r#"{"text":"Beispiel"}"#)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+}

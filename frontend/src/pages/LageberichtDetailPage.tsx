@@ -331,6 +331,8 @@ function LageberichtDetail() {
     [
       zeitstandGrund(freigabe.werte?.zeitstand),
       aussenPruefung.data && namenGrund(aussenPruefung.data.names),
+      // Ohne Prüfung keine stille Freigabe: der Grund verlangt „Trotzdem freigeben“.
+      zeigtAussen && aussenPruefung.isError && NAMEN_UNGEPRUEFT,
     ]
       .filter(Boolean)
       .join(' ') || null;
@@ -690,3 +692,6 @@ function zeitstandGrund(zeitstand: Dayjs | undefined): string | null {
   const grund = ereignisZukunft(zeitstand);
   return grund && `Zeitstand ${grund}`;
 }
+
+/** Die Namensprüfung vor der Freigabe ist gescheitert (LLH-2334). */
+const NAMEN_UNGEPRUEFT = 'Namen in der Zusammenfassung nicht geprüft: Prüfung fehlgeschlagen.';

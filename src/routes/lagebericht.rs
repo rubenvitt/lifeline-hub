@@ -164,11 +164,12 @@ pub async fn language_model(
 }
 
 /// POST /api/incidents/{id}/situation-reports/outbound-check — wohin die Zusammenfassung geht
-/// und welche Wörter des Texts Namen aus dem Einsatz sind (LLH-2334). Lesezugriff; POST, weil der
-/// Text nicht in die Adresse gehört.
+/// und welche Wörter des Texts Namen aus dem Einsatz sind (LLH-2334). Schreibrecht wie die
+/// Freigabe, für die er prüft: ein Beobachter erfährt keine Namen. POST, weil der Text nicht in
+/// die Adresse gehört; schreibt nichts.
 pub async fn outbound_check(
     State(state): State<AppState>,
-    ctx: EinsatzLesezugriff<Lageberichte>,
+    ctx: EinsatzSchreibzugriff<Lageberichte>,
     JsonBody(body): JsonBody<crate::lagebericht::aussen::OutboundCheckRequest>,
 ) -> Result<Json<crate::lagebericht::aussen::OutboundCheck>, AppError> {
     Ok(Json(

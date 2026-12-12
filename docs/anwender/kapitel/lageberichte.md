@@ -85,7 +85,8 @@ sie.
    Beim Lagevortrag zur Information sagt die Rückfrage außerdem, an wie viele Lagebild-Links und
    externe Monitore die „Zusammenfassung“ geht. Nennt die Zusammenfassung den Namen einer Person
    oder einer Einsatzkraft dieses Einsatzes, steht der Name in der Rückfrage, und der Knopf heißt
-   ebenfalls „Trotzdem freigeben“.
+   ebenfalls „Trotzdem freigeben“. Scheitert diese Prüfung, nennt die Rückfrage das, und der Knopf
+   heißt auch dann „Trotzdem freigeben“.
 
 ### Einen Lagebericht fortschreiben
 
@@ -238,7 +239,8 @@ dort unter der Überschrift „Lagemeldung“, und an die
 Namen gehören vor der Freigabe nicht hinein. Im Entwurf steht deshalb unter der Überschrift
 „Zusammenfassung“, wohin sie geht, etwa „Geht mit der Freigabe nach außen: an 2 Lagebild-Links
 und 1 externen Monitor. Keine Namen.“ Gezählt werden die gültigen Links der Stufe „Lagebild“ und
-die aktiven Anbindungen mit „Lage lesen“, für die der Einsatz freigegeben ist. Ohne solche
+die aktiven Anbindungen mit „Lage lesen“, für die der Einsatz freigegeben ist, beide an dieser
+Instanz; Links, die ein Spiegel am Hub selbst ausgibt, zählen nicht mit. Ohne solche
 Empfänger steht dort, dass sie an Lagebild-Links und externe Monitore geht, sobald welche
 ausgegeben sind: ein Link, der nach der Freigabe ausgegeben wird, zeigt die schon freigegebene
 Zusammenfassung.
