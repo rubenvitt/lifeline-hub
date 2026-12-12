@@ -79,6 +79,10 @@ Vier Abschnitte, genau diese `##`, in dieser Reihenfolge, keine weiteren:
   ohne `--grep`; dann fährt `scripts/doku-bilder.mjs` jedes Kapitel in einem eigenen Lauf mit
   eigener Temp-DB, weil die Bilder-Specs den Demo-Einsatz über die API füllen und sich sonst
   gegenseitig in die Bilder kämen.
+  Mehrere Läufe dürfen gleichzeitig im selben Checkout laufen, auch neben `pnpm dev` oder einem
+  e2e-Lauf (LLH-2387): jeder hat eigene Ports, Temp-DB, Vite-Cache und Ablage
+  `frontend/test-results/doku-…` (Traces eines roten Laufs, Pfad steht am Anfang des Logs).
+  Nur verschiedene Kapitel, sonst schreiben beide dieselben Bilder.
 - **Gleiche Aufnahmen:** eigener Lauf (`playwright.doku.config.ts`, getrennt vom e2e-Lauf), eigene
   Temp-DB und Ports je Lauf, Backend mit `--demo-daten`, Demo-Import vorab
   (`e2e/doku-bilder/vorbereitung.ts`), Chromium, ein Worker, Darstellung „System“ (hell, dann

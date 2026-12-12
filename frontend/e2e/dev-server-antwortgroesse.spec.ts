@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { viteDeps } from './lauf-kern';
+
 /**
  * Keine Antwort des e2e-Dev-Servers wächst über wenige MB (LFH-659).
  *
@@ -28,7 +30,7 @@ test('vorgebündelte Pakete kommen ohne Sourcemap und unter 4 MiB', async ({ pag
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible();
 
-  const metadaten = await request.get('/node_modules/.vite/deps/_metadata.json');
+  const metadaten = await request.get(`${viteDeps()}/_metadata.json`);
   expect(metadaten.status(), 'Liste der vorgebündelten Pakete').toBe(200);
   const { optimized, chunks } = (await metadaten.json()) as DepsMetadaten;
   const dateien = [...Object.values(optimized), ...Object.values(chunks)].map((d) => d.file);
@@ -41,7 +43,7 @@ test('vorgebündelte Pakete kommen ohne Sourcemap und unter 4 MiB', async ({ pag
   for (const datei of dateien) {
     // Ohne `?v=`: Vite vergleicht dann keinen Browser-Hash, ausgeliefert wird dieselbe Antwort
     // wie mit Hash. Optimiert Vite mitten in der Schleife neu, kommt 404 oder 504 statt 200.
-    const antwort = await request.get(`/node_modules/.vite/deps/${datei}`);
+    const antwort = await request.get(`${viteDeps()}/${datei}`);
     expect(antwort.status(), datei).toBe(200);
     const inhalt = await antwort.body();
     if (inhalt.byteLength > GRENZE_BYTES) {

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { viteDeps } from './lauf-kern';
+
 /**
  * Der e2e-Dev-Server liefert eigene Module mit `no-store` aus, nicht mit `no-cache` (LLH-1932).
  *
@@ -29,7 +31,7 @@ test('eigene Module kommen ohne Cache, vorgebündelte Pakete bleiben im Cache', 
 
   // Ohne `?v=` wie in `dev-server-antwortgroesse.spec.ts`: Vite erkennt das Paket am Pfad und
   // vergleicht keinen Browser-Hash, der sich bei einer Neu-Vorbündelung gerade ändern könnte.
-  const paket = await request.get('/node_modules/.vite/deps/antd.js');
+  const paket = await request.get(`${viteDeps()}/antd.js`);
   expect(paket.status(), 'antd.js').toBe(200);
   expect(paket.headers()['cache-control'], 'antd.js: Cache-Control').toBe(
     'max-age=31536000,immutable',
