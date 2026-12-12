@@ -27,6 +27,20 @@ import { rollenFarbe } from '../theme/statusFarben';
 import { GROSS_BEZUG } from '../components/grossbild/grossMass';
 import { baueMonitorFlaechen, belegungText, istUeberbelegt } from './lagemonitorFlaechen';
 import { placeMarken, type Box, type MarkenEingabe } from './lagemonitorMarken';
+import { kartenbildResolver } from '../pages/lagekarte/kartenbildResolver';
+import { kartenPixelRatio } from '../pages/lagekarte/markerIcons';
+import {
+  beobachtePixeldichte,
+  rastereZeichenNeu,
+  zeichneKartenZeichen,
+} from '../pages/lagekarte/zeichenDichte';
+import {
+  GROSS_ZEICHEN_PX,
+  MONITOR_ZEICHEN_QUELLE,
+  monitorZeichenDaten,
+  sorgeFuerZeichenEbene,
+  type MonitorZeichen,
+} from './monitorZeichen';
 
 /**
  * Textgröße der Kartenkachel: Großbild-Regel, jeder Text mindestens 28 px (`geraet/AGENTS.md`),
@@ -49,10 +63,6 @@ export function ausschnittRand(breite: number, hoehe: number): number {
 }
 
 /**
- * Ein Punkt, den die Karte zeigen muss: der Einsatzort, jede verortete UHS und jeder Stützpunkt
- * einer Gefahrenzone oder Abschnittsfläche.
- */
-/**
  * Was diese Karte anders als die Lagekarte nie zeigt (LLH-2331, Entwurf
  * `docs/superpowers/specs/2026-12-11-tollk0z5-ausgaben-kennzeichnen-design.md`); steht unter der
  * Karte im Lagemonitor und im Lagebild für Externe.
@@ -69,6 +79,10 @@ export function KarteOhneZeile({ schrift }: { schrift?: number }) {
   );
 }
 
+/**
+ * Ein Punkt, den die Karte zeigen muss: der Einsatzort, jede verortete UHS, jedes taktische Zeichen
+ * (LLH-2383) und jeder Stützpunkt einer Gefahrenzone oder Abschnittsfläche.
+ */
 export interface MonitorPunkt {
   lat: number;
   lon: number;
@@ -110,7 +124,12 @@ interface KartenMarke {
  * Marker seinen Versatz. `marken` in der Rangfolge UHS, Abschnitte, Zonen. Ohne Fläche (Kachel
  * verborgen) bleibt alles, wie es ist.
  */
-function placeOnMap(map: maplibregl.Map, einsatzort: KartenMarke | null, marken: KartenMarke[]) {
+function placeOnMap(
+  map: maplibregl.Map,
+  einsatzort: KartenMarke | null,
+  marken: KartenMarke[],
+  zeichen: { orte: readonly [number, number][]; kante: number },
+) {
   const kachel = map.getContainer();
   const area = { width: kachel.clientWidth, height: kachel.clientHeight };
   if (area.width === 0 || area.height === 0) return;
@@ -126,6 +145,17 @@ function placeOnMap(map: maplibregl.Map, einsatzort: KartenMarke | null, marken:
       top: p.anchor.y - p.height / 2,
       width: p.width,
       height: p.height,
+    });
+  }
+  // Taktische Zeichen (LLH-2383) bleiben frei wie der Einsatzort: eine Marke deckt kein Zeichen,
+  // solange Platz bleibt.
+  for (const ort of zeichen.orte) {
+    const { x, y } = map.project(ort);
+    obstacles.push({
+      left: x - zeichen.kante / 2,
+      top: y - zeichen.kante / 2,
+      width: zeichen.kante,
+      height: zeichen.kante,
     });
   }
   const versatz = placeMarken({ area, obstacles, marken: marken.map(measure) });
@@ -153,15 +183,21 @@ const CONFIG_MIT_SITZUNG: KarteConfigAbfrage = {
  * steht an Stelle der Karte {@link KarteNichtDarstellbar} in Großbild-Schrift; die übrigen Kacheln
  * des Monitors bleiben.
  *
- * Die Seite des Lagebilds für Externe (LLH-1496) nimmt dieselbe Karte mit kleinerer Schrift,
- * bedienbar und mit eigener `anfrage`, die dem Karten-Proxy den Schlüssel des Links mitgibt.
+ * Die taktischen Zeichen der Lagekarte (LLH-2383, `monitorZeichen.ts`) stehen ohne Beschriftung als
+ * Symbol-Ebene über den Flächen; die Marken weichen ihnen aus.
+ *
+ * Die Seite des Lagebilds für Externe (LLH-1496) nimmt dieselbe Karte mit kleinerer Schrift und
+ * Zeichen in Lagekarten-Größe, bedienbar und mit eigener `anfrage`, die dem Karten-Proxy den
+ * Schlüssel des Links mitgibt.
  */
 export default function LagemonitorKarte({
   einsatzort,
   uhs,
   zonen = [],
   abschnitte = [],
+  zeichen = [],
   schrift = GROSS_TEXT,
+  zeichenGroesse = GROSS_ZEICHEN_PX,
   bedienbar = false,
   zonenBeschriften = true,
   anfrage = absolutiereProxyAnfrage,
@@ -171,8 +207,12 @@ export default function LagemonitorKarte({
   uhs: readonly LagemonitorUhs[];
   zonen?: readonly LagemonitorZone[];
   abschnitte?: readonly LagemonitorAbschnitt[];
+  /** Taktische Zeichen ohne Beschriftung (LLH-2383). */
+  zeichen?: readonly MonitorZeichen[];
   /** Textgröße der Marken und Zustände in px. */
   schrift?: number;
+  /** Kantenlänge der taktischen Zeichen in px. */
+  zeichenGroesse?: number;
   /** Verschieben und Zoomen zulassen. */
   bedienbar?: boolean;
   /**
@@ -210,9 +250,20 @@ export default function LagemonitorKarte({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- Inhalt statt Objektidentität
     [flaechenSchluessel, dunkel],
   );
+  const zeichenSchluessel = JSON.stringify(zeichen);
+  const kartenTheme = dunkel ? 'dark' : 'light';
+  const zeichenDaten = useMemo(
+    () => monitorZeichenDaten(zeichen, kartenTheme),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Inhalt statt Objektidentität
+    [zeichenSchluessel, kartenTheme],
+  );
+  // Der Bild-Resolver liest die Zeichnungen beim Bedarf, über den Bau der Karte hinaus.
+  const zeichenRegistry = useRef(zeichenDaten.registry);
+  zeichenRegistry.current = zeichenDaten.registry;
   const punkte: MonitorPunkt[] = [
     ...(einsatzort ? [einsatzort] : []),
     ...verortet.map((u) => ({ lat: u.lat!, lon: u.lon! })),
+    ...zeichen.map((z) => ({ lat: z.lat, lon: z.lon })),
     ...flaechen.stuetzpunkte,
   ];
   const ausschnitt = monitorAusschnitt(punkte);
@@ -255,17 +306,39 @@ export default function LagemonitorKarte({
       setDarstellbar(false);
       return;
     }
+    // Zeichen als Bilder über denselben Resolver wie auf der Lagekarte (LFH-841, LLH-2383), in
+    // Bildschirmschärfe; wechselt die Pixeldichte, rastern sie neu (LFH-842).
+    map.setMissingStyleImageResolver(
+      kartenbildResolver(map, {
+        zeichen: () => zeichenRegistry.current,
+        zeichneEz: (id, drawing) =>
+          zeichneKartenZeichen(map, id, drawing, {
+            size: zeichenGroesse,
+            pixelRatio: kartenPixelRatio(window.devicePixelRatio),
+          }),
+      }),
+    );
+    let zeichenDichte = kartenPixelRatio(window.devicePixelRatio);
+    const pixeldichteAbmelden = beobachtePixeldichte(window, (dpr) => {
+      const neu = kartenPixelRatio(dpr);
+      if (neu === zeichenDichte) return;
+      zeichenDichte = neu;
+      rastereZeichenNeu(map, zeichenRegistry.current, neu, (k, id, d, o) =>
+        zeichneKartenZeichen(k, id, d, { ...o, size: zeichenGroesse }),
+      );
+    });
     karte.current = map;
     // Testhaken wie auf der Lagekarte (e2e/geraet-lagemonitor.spec.ts liest die gezeichneten
     // Flächen); im Prod-Build ist die Zeile weg.
     if (import.meta.env.DEV) (window as unknown as { __lfhKarte?: unknown }).__lfhKarte = map;
     return () => {
+      pixeldichteAbmelden();
       marker.current = [];
       karte.current = null;
       if (import.meta.env.DEV) delete (window as unknown as { __lfhKarte?: unknown }).__lfhKarte;
       map.remove();
     };
-    // `anfrage` und `bedienbar` gelten ab dem Bau; sie wechseln auf keiner Seite.
+    // `anfrage`, `bedienbar` und `zeichenGroesse` gelten ab dem Bau; sie wechseln auf keiner Seite.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- nur beim Bau gelesen
   }, [config, dunkel, hatAusschnitt]);
 
@@ -306,6 +379,18 @@ export default function LagemonitorKarte({
       );
     });
   }, [flaechen, config, dunkel, hatAusschnitt]);
+
+  // Taktische Zeichen (LLH-2383) über den Flächen: nach ihnen angemeldet, also danach angewandt.
+  useEffect(() => {
+    const map = karte.current;
+    if (!map) return;
+    wendeKartenDatenAn(map, 'monitor-zeichen', () => {
+      sorgeFuerZeichenEbene(map, zeichenDaten.fc);
+      (map.getSource(MONITOR_ZEICHEN_QUELLE) as maplibregl.GeoJSONSource | undefined)?.setData(
+        zeichenDaten.fc as never,
+      );
+    });
+  }, [zeichenDaten, flaechen, config, dunkel, hatAusschnitt]);
 
   // Marker: Einsatzort, je Abschnittsfläche ihre Bezeichnung, je Gefahrenzone Name und Stufe
   // (LLH-1746) und je UHS ein Schild mit Belegten und Plätzen, überbelegt in der Alarmrolle. Danach
@@ -413,7 +498,8 @@ export default function LagemonitorKarte({
     // dürfen wandern, Zonen zuletzt. Nach dem Laden von Kacheln und Schrift (`idle`) und bei
     // geänderter Größe neu, weil sich Pixelorte und Maße dann ändern.
     const rang = [...uhsMarken, ...abschnittMarken, ...zonenMarken];
-    const place = () => placeOnMap(map, ort, rang);
+    const zeichenOrte = zeichen.map((z): [number, number] => [z.lon, z.lat]);
+    const place = () => placeOnMap(map, ort, rang, { orte: zeichenOrte, kante: zeichenGroesse });
     place();
     map.on('idle', place);
     map.on('resize', place);
@@ -425,6 +511,7 @@ export default function LagemonitorKarte({
   }, [
     verortetSchluessel,
     flaechen,
+    zeichenSchluessel,
     einsatzort?.lat,
     einsatzort?.lon,
     config,

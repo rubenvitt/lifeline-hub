@@ -24,6 +24,8 @@ const karte = vi.hoisted(() => ({
   /** Die Elemente der Marken, wie maplibre sie bekäme (LLH-1746). */
   elemente: [] as HTMLElement[],
   optionen: null as null | Record<string, unknown>,
+  /** Die zuletzt gebaute Karte (Spion), für Aufrufe wie `fitBounds` (LLH-2383). */
+  letzte: null as null | Record<PropertyKey, unknown>,
   /** Versatz je Markenelement, wie `setOffset` ihn bekam (LLH-1933). */
   versatz: new Map<HTMLElement, [number, number]>(),
   /** Ort je Markenelement, wie `setLngLat` ihn bekam. */
@@ -45,6 +47,7 @@ vi.mock('maplibre-gl', () => {
       karte.gebaut += 1;
       karte.optionen = optionen;
       const karteSpion = spion();
+      karte.letzte = karteSpion;
       // Bildschirmraum für die Platzierung der Marken (LLH-1933): eine Kachel von 1600 × 1400 px,
       // 100 000 px je Grad um 13,4° O / 52,53° N.
       karteSpion.getContainer = () => ({ clientWidth: 1600, clientHeight: 1400 });
@@ -461,6 +464,84 @@ describe('LagemonitorKarte Platzierung der Marken (LLH-1933)', () => {
     expect(ueberlappen(uhs, abschnitt)).toBe(false);
     expect(ueberlappen(uhs, zone)).toBe(false);
     expect(ueberlappen(abschnitt, zone)).toBe(false);
+  });
+
+  it('eine Marke deckt kein taktisches Zeichen (LLH-2383)', async () => {
+    const SPEC = JSON.stringify({ v: 1, spec: { kind: 'formation' } });
+    renderMitProviders(
+      <LagemonitorKarte
+        einsatzort={{ lat: 52.525, lon: 13.41 }}
+        uhs={[]}
+        abschnitte={[
+          {
+            id: 3,
+            bezeichnung: 'Einsatzabschnitt 1',
+            kurzbezeichnung: 'EA 1',
+            flaeche_geojson: UM_EINSATZORT,
+          },
+        ]}
+        zeichen={[{ id: 9, lat: 52.52, lon: 13.405, zeichen_spec: SPEC }]}
+      />,
+    );
+    await waitFor(() => expect(karte.versatz.size).toBe(1));
+    const [abschnitt] = marke('monitor-abschnitt');
+    // Am Schwerpunkt verankert, genau auf dem Zeichen (13,405° O / 52,52° N) …
+    const r = rahmen(abschnitt);
+    const zeichenX = (13.405 - 13.4) * 100_000;
+    const zeichenY = (52.53 - 52.52) * 100_000;
+    // … und so verschoben, dass ihr Rahmen das Zeichen (68 px Kante) nicht berührt.
+    const halb = 68 / 2;
+    const beruehrt =
+      r.links < zeichenX + halb &&
+      zeichenX - halb < r.rechts &&
+      r.oben < zeichenY + halb &&
+      zeichenY - halb < r.unten;
+    expect(beruehrt).toBe(false);
+  });
+});
+
+describe('LagemonitorKarte taktische Zeichen (LLH-2383)', () => {
+  const SPEC = JSON.stringify({ v: 1, spec: { kind: 'formation' } });
+
+  beforeEach(() => {
+    karte.wurf = null;
+    karte.optionen = null;
+  });
+
+  it('der Ausschnitt nimmt die Zeichen mit', async () => {
+    renderMitProviders(
+      <LagemonitorKarte
+        einsatzort={{ lat: 52.52, lon: 13.405 }}
+        uhs={[]}
+        zeichen={[{ id: 1, lat: 52.6, lon: 13.6, zeichen_spec: SPEC }]}
+      />,
+    );
+    // Mit Zeichen sind es zwei Punkte: ein Rahmen um beide statt des Punkts am Einsatzort.
+    await waitFor(() =>
+      expect(karte.letzte?.fitBounds).toHaveBeenCalledWith(
+        [
+          [13.405, 52.52],
+          [13.6, 52.6],
+        ],
+        expect.anything(),
+      ),
+    );
+    // Die Bilder der Zeichen kommen über den Resolver der Lagekarte.
+    expect(karte.letzte?.setMissingStyleImageResolver).toHaveBeenCalled();
+  });
+
+  it('nur Zeichen, kein Einsatzort: die Karte steht trotzdem', async () => {
+    renderMitProviders(
+      <LagemonitorKarte
+        einsatzort={null}
+        uhs={[]}
+        zeichen={[{ id: 1, lat: 52.6, lon: 13.6, zeichen_spec: SPEC }]}
+      />,
+    );
+    expect(
+      await screen.findByRole('img', { name: 'Lagekarte des Einsatzgebiets' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Kein Einsatzort verortet')).not.toBeInTheDocument();
   });
 });
 
