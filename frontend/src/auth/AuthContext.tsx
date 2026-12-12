@@ -194,12 +194,15 @@ function altbestandUebernehmen(b: SitzungsBenutzer, routine = false): void {
   if (!b.speicher_kennung) return;
   void queueAltbestandUebernehmen(b.id, b.speicher_kennung, {
     melden: routine ? 'bei_aenderung' : 'immer',
+    kontoErstelltAt: b.erstellt_at,
   }).catch((e: unknown) => {
     console.error('Übernahme der Warteschlange fehlgeschlagen', e);
   });
-  void entwuerfeAltbestandUebernehmen(b.id, b.speicher_kennung).catch((e: unknown) => {
-    console.error('Übernahme der ETB-Entwürfe fehlgeschlagen', e);
-  });
+  void entwuerfeAltbestandUebernehmen(b.id, b.speicher_kennung, b.erstellt_at).catch(
+    (e: unknown) => {
+      console.error('Übernahme der ETB-Entwürfe fehlgeschlagen', e);
+    },
+  );
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -254,7 +257,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setzeErwartetenBenutzer(b?.id ?? null);
     // Speicherkennung der Instanz (LLH-2205): Vormerken bindet jede Zeile daran, und die
     // behaltenen Werte gehören dem Benutzer DIESER Instanz.
-    setzeSpeicherKennung(b?.speicher_kennung);
+    setzeSpeicherKennung(b?.speicher_kennung, b?.erstellt_at);
     // Die instanzweite Kennung von vor LLH-2378 zählt im Übergang wie keine (ADR-0179); ein
     // Abmelden lässt sie stehen, sie gilt für jedes Konto dieser Instanz.
     if (b?.speicher_kennung_instanz) setzeUebergangsKennung(b.speicher_kennung_instanz);
@@ -335,7 +338,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const vorhaltungAnmelden = useCallback(
     async (b: SitzungsBenutzer) => {
       await lagebildAnmelden(queryClient, b);
-      void geraetFuerBenutzerRaeumen(b.id, b.speicher_kennung);
+      void geraetFuerBenutzerRaeumen(b.id, b.speicher_kennung, undefined, b.erstellt_at);
     },
     [queryClient],
   );
@@ -601,7 +604,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // (s. `abmeldenLokal`).
         void (async () => {
           if (me.art === 'abgelehnt') await geraetRaeumen('sitzungsende');
-          await geraetFuerBenutzerRaeumen(b?.id ?? null, b?.speicher_kennung);
+          await geraetFuerBenutzerRaeumen(
+            b?.id ?? null,
+            b?.speicher_kennung,
+            undefined,
+            b?.erstellt_at,
+          );
         })();
       })
       .catch((e: unknown) => {

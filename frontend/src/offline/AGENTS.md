@@ -266,7 +266,9 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   über die ID allein.
 - **Übergang (LLH-2378):** Die instanzweite Kennung von vor dem Update (`/me` →
   `speicher_kennung_instanz`, gemerkt über `setzeUebergangsKennung`) zählt wie keine Kennung.
-  Wer eine Kennung als „ohne“ prüft, nimmt `wirksameKennung`, nicht `!instanz`.
+  Wer eine Kennung als „ohne“ prüft, nimmt `wirksameKennung`, nicht `!instanz`. Altbestand, der
+  vor der Anlage des Kontos entstand (`vorDemKonto` mit `erstellt_at` aus `/me`), gehört einem
+  gelöschten Konto gleicher ID: nicht übernehmen, nicht anzeigen.
 - **Jeder neue Speicher mit Benutzerbezug trägt die Kennung** (Feld `instanz`, Merker
   `<id>@<kennung>`), ohne Index und **ohne Versionssprung**; gefiltert wird im Code. Zeilen ohne
   Kennung sind Altbestand von vor LLH-2205.

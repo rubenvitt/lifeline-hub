@@ -479,6 +479,29 @@ describe('Bindung an die Instanz (LLH-2205)', () => {
     }
   });
 
+  it('LLH-2378: ein Entwurf von vor der Anlage des Kontos geht nicht über', async () => {
+    setzeUebergangsKennung('instanzweit-alt');
+    try {
+      // erstellt 10:00 UTC; das Konto gleicher ID entstand erst 10:30 UTC (Spalte des Servers).
+      await entwurfSpeichern(entwurf({ id: 'geloescht', instanz: 'instanzweit-alt' }));
+      await entwurfSpeichern(entwurf({ id: 'ohne' }));
+      const konto = '2026-06-22 10:30:00';
+
+      expect(await entwuerfeLaden(A, 7, EIGEN, konto)).toEqual([]);
+      expect(await entwuerfeAltbestandUebernehmen(A, EIGEN, konto)).toBe(0);
+      await entwuerfeAufraeumen(A, Date.parse('2026-06-22T11:00:00.000Z'), EIGEN, konto);
+
+      const rest = (await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')) as EtbEntwurf[];
+      expect(rest.map((e) => [e.id, e.instanz]).sort()).toEqual([
+        ['geloescht', 'instanzweit-alt'],
+        ['ohne', undefined],
+      ]);
+      expect(await entwuerfeAltbestandUebernehmen(A, EIGEN, '2026-06-22 09:00:00')).toBe(2);
+    } finally {
+      setzeUebergangsKennung(undefined);
+    }
+  });
+
   it('ein Entwurf derselben ID an einer anderen Instanz ist unsichtbar', async () => {
     await entwurfSpeichern(entwurf({ id: 'eigen', instanz: EIGEN }));
     await entwurfSpeichern(entwurf({ id: 'fremd', instanz: FREMD }));

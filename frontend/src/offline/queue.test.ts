@@ -605,6 +605,28 @@ describe('Warteschlange an die Instanz gebunden (LLH-2205)', () => {
       expect(await queueAltbestandUebernehmen(BENUTZER_A, K1)).toBe(0);
     });
 
+    it('übernimmt keine Zeile unter der instanzweiten Kennung, die vor dem Konto entstand', async () => {
+      setzeUebergangsKennung(INSTANZWEIT);
+      // Das gelöschte Konto merkte vor dem Update vor; das neue gleicher ID entstand danach.
+      await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'geloescht' }, INSTANZWEIT);
+      await schreibaktionEinreihen(BENUTZER_A, 7, person('geloescht-p'));
+
+      expect(
+        await queueAltbestandUebernehmen(BENUTZER_A, K2, {
+          kontoErstelltAt: '2999-01-01 00:00:00',
+        }),
+      ).toBe(0);
+      expect(await queueLaden(BENUTZER_A, 7, K2)).toEqual([]);
+      expect(await schreibaktionenLaden(BENUTZER_A, 7, K2)).toEqual([]);
+
+      // Ein Konto, das vor den Zeilen angelegt wurde, übernimmt sie wie bisher.
+      expect(
+        await queueAltbestandUebernehmen(BENUTZER_A, K1, {
+          kontoErstelltAt: '2000-01-01 00:00:00',
+        }),
+      ).toBe(2);
+    });
+
     it('ohne bekannte Übergangskennung bleibt die instanzweite eine fremde Kennung', async () => {
       await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'vor-update' }, INSTANZWEIT);
       expect(await queueAltbestandUebernehmen(BENUTZER_A, K1)).toBe(0);

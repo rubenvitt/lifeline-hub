@@ -40,6 +40,10 @@ nur die Entscheidung:
 - MUST: Die instanzweite Kennung von vor LLH-2378 (`speicher_kennung_instanz` in `/me`) gilt im
   Übergang wie keine Kennung: Der Server nimmt sie im Kopf an, der Browser lässt Sätze unter ihr
   nach jeder online bestätigten Prüfung vom Benutzer gleicher ID übernehmen (`wirksameKennung`).
+- MUST: Was ohne wirksame Kennung vor der Anlage des Kontos (`erstellt_at` aus `/me`) entstand,
+  übernimmt und zeigt das Konto nicht (`vorDemKonto`): Es gehört einem gelöschten Konto gleicher
+  ID. Ohne Kennung auf einer Seite trennt `gleicheIdentitaet` Konten gleicher ID über die
+  Anlagezeit.
 - MUST: Eine Kopie der Datenbank, die als zweite Instanz läuft, bekommt vor dem Start mit
   `lifeline-hub instanz-identitaet-erneuern --server-gestoppt` eine eigene Identität.
 - MUST NOT: Für die Kennung die Version einer IndexedDB erhöhen; das Feld hat keinen Index.
@@ -54,6 +58,7 @@ verlange 'CREATE TRIGGER benutzer_konto_kennung_setzen' 'migrations/0458_benutze
 verlange 'pub speicher_kennung_instanz: String' 'src/routes/auth.rs'
 verlange 'benutzer: &crate::auth::Benutzer' 'src/routes/support.rs'
 verlange 'export function wirksameKennung' 'frontend/src/auth/identitaet.ts'
+verlange 'export function vorDemKonto' 'frontend/src/auth/identitaet.ts'
 verlange "openDB<OfflineDB>\('lifeline-offline', 5" 'frontend/src/offline/queue.ts'
 verlange "openDB<EntwurfDB>\('lifeline-etb-entwuerfe', 2" 'frontend/src/etb/entwuerfe/entwurfStore.ts'
 ```
@@ -69,6 +74,7 @@ einzurechnen lässt jeden Speicher und Vergleich unverändert.
 ## Konsequenzen
 
 Mit dem Update wechselt die Speicherkennung jedes Kontos einmal; der Übergang nimmt die alte als
-Altbestand und trägt damit das bekannte Restrisiko für Sätze von vor dem Update weiter. Neue
+Altbestand; Sätze eines gelöschten Kontos hält die Anlagezeit des neuen fern (Restrisiko: eine
+stark vorgehende Browseruhr datiert einen Satz nach der Anlage). Neue
 Speicher folgen den Regeln aus ADR-0128 unverändert. Das Kommando zum Erneuern lässt Kopplungen zu
 anderen Instanzen stehen; sie müssen neu gekoppelt werden.
