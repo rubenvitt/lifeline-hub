@@ -4754,13 +4754,14 @@ test('Lagekarte (LFH-373): Objektliste, Kartenknöpfe, Werkzeugmenü, Kartengrun
     );
 
     // Werkzeugmenü an der Karte (LLH-1038): jeder Eintrag hält die Stufe, auch wo ein Name
-    // umbricht. Sechs Zonentypen, sechs Zusatzformen (Linie, Kreis) und „Weitere …“.
+    // umbricht. Sechs Zonentypen und sechs Zusatzformen (Linie, Kreis); taktische Zeichen setzt
+    // seit LLH-2575 die Schnellwahl.
     const menue = await oeffneWerkzeugmenue(page);
     const werkzeug = await alleHaltenStufe(
       menue.getByRole('button'),
       soll,
       `Werkzeugmenü (${dichte})`,
-      13,
+      12,
     );
     await page.keyboard.press('Escape');
     await expect(menue).toHaveCount(0);

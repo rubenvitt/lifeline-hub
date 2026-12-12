@@ -1,20 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
-import { oeffneWerkzeugmenue, werkzeugmenue, zeichenwerkzeugeKnopf } from './leisten-kern';
+import {
+  oeffneSchnellwahl,
+  oeffneWerkzeugmenue,
+  werkzeugmenue,
+  zeichenwerkzeugeKnopf,
+} from './leisten-kern';
 import { STAFFEL, SUBPIXEL, anmelden, einsatzAnlegen, stelleDichte } from './trefflaeche-kern';
 
 /**
  * Werkzeugmenü an der Karte (LLH-1038, Spec `lagekarte-zeichnen`, „Das Werkzeugmenü verdeckt
  * keine Bedienung“): bei 390 px und 768 px steht das offene Menü über den Fuß-Bändern und neben
  * dem Knopfblock, nie darauf; passt es nicht, rollt es in sich. Jeder Eintrag hält die Stufe der
- * Dichte, auch eine Kachel „Zuletzt verwendet“.
+ * Dichte. Dasselbe gilt für die Schnellwahl am Knopf „Zeichen“ (LLH-2575), die an derselben
+ * Stelle steht.
  *
  * „Antippbar“ heißt hier: an der Mitte jedes Kartenknopfs und jedes Fuß-Bands liegt kein Teil
  * des Menüs (`elementFromPoint`). Ein Rechteckschnitt allein wäre bei `pointerEvents: none` am
  * Fuß-Rahmen kein Beleg.
  */
-
-/** Eine Kachel „Zuletzt verwendet“: der Startentwurf des Pickers (Formation). */
-const ZULETZT = JSON.stringify([{ spec: '{"v":1,"spec":{"kind":"formation"}}' }]);
 
 interface Rechteck {
   x: number;
@@ -40,7 +43,9 @@ async function bedienteile(page: Page) {
       (el) => ({ name: el.getAttribute('aria-label') ?? el.textContent ?? '?', ...kasten(el) }),
     );
     const baender = Array.from(
-      document.querySelectorAll('[data-lfh="karten-fuss"] > :not([data-lfh="werkzeugmenue"])'),
+      document.querySelectorAll(
+        '[data-lfh="karten-fuss"] > :not([data-lfh="werkzeugmenue"]):not([data-lfh="schnellwahl"])',
+      ),
     )
       .map((el) => ({ name: (el as HTMLElement).dataset.lfh ?? el.tagName, ...kasten(el) }))
       .filter((b) => b.width > 0 && b.height > 0);
@@ -48,11 +53,11 @@ async function bedienteile(page: Page) {
   });
 }
 
-/** Liegt an der Mitte eines Kastens ein Teil des Menüs? */
-async function menueUnterMitte(page: Page, r: Rechteck) {
+/** Liegt an der Mitte eines Kastens ein Teil des Menüs (oder der Schnellwahl)? */
+async function menueUnterMitte(page: Page, r: Rechteck, kennung = 'werkzeugmenue') {
   return page.evaluate(
-    ([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-lfh="werkzeugmenue"]'),
-    [r.x + r.width / 2, r.y + r.height / 2] as const,
+    ([x, y, k]) => !!document.elementFromPoint(x, y)?.closest(`[data-lfh="${k}"]`),
+    [r.x + r.width / 2, r.y + r.height / 2, kennung] as const,
   );
 }
 
@@ -77,13 +82,9 @@ for (const viewport of [
       });
       expect(stand.ok(), await stand.text()).toBeTruthy();
       await page.goto(`/einsaetze/${einsatzId}/lagekarte`);
-      await page.evaluate(
-        ([z]) => {
-          // Zeitachse ausgeklappt: erst dann stehen im Fuß Bänder, die das Menü verdecken könnte.
-          localStorage.setItem('lfh:lagekarte:zeitachse-eingeklappt', '0');
-          localStorage.setItem('lfh:lagekarte:zeichen-zuletzt-v2', z);
-        },
-        [ZULETZT] as const,
+      await page.evaluate(() =>
+        // Zeitachse ausgeklappt: erst dann stehen im Fuß Bänder, die das Menü verdecken könnte.
+        localStorage.setItem('lfh:lagekarte:zeitachse-eingeklappt', '0'),
       );
       const gemessen: string[] = [];
 
@@ -96,11 +97,8 @@ for (const viewport of [
         const leisteVorher = await page.locator('#lagekarte-leiste').isVisible();
 
         const menue = await oeffneWerkzeugmenue(page, true);
-        // Positiver Anker: beide Gruppen und die Kachel stehen, bevor gemessen wird.
+        // Positiver Anker: die Gruppe steht, bevor gemessen wird.
         await expect(menue.getByRole('group', { name: 'Flächen und Linien' })).toBeVisible();
-        await expect(
-          menue.getByRole('group', { name: 'Zuletzt verwendet' }).getByRole('button'),
-        ).toHaveCount(1);
         // „Zeichenwerkzeuge“ ändert die Leiste nicht.
         expect(await page.locator('#lagekarte-leiste').isVisible()).toBe(leisteVorher);
 
@@ -123,10 +121,10 @@ for (const viewport of [
 
         // ── Jeder Eintrag hält die Stufe; was nicht passt, rollt das Menü ──────────────
         const eintraege = menue.getByRole('button');
-        // Sechs Zonentypen, sechs Zusatzformen, eine Kachel und „Weitere …“.
-        await expect(eintraege).toHaveCount(14);
+        // Sechs Zonentypen und sechs Zusatzformen; taktische Zeichen setzt die Schnellwahl.
+        await expect(eintraege).toHaveCount(12);
         let kleinstes = Number.POSITIVE_INFINITY;
-        for (let i = 0; i < 14; i += 1) {
+        for (let i = 0; i < 12; i += 1) {
           const e = eintraege.nth(i);
           await e.scrollIntoViewIfNeeded();
           const k = (await e.boundingBox())!;
@@ -152,6 +150,23 @@ for (const viewport of [
         await expect(werkzeugmenue(page)).toHaveCount(0);
         await expect(zeichenwerkzeugeKnopf(page)).toBeFocused();
         await expect(zeichenwerkzeugeKnopf(page)).toHaveAttribute('aria-expanded', 'false');
+
+        // ── Die Schnellwahl (LLH-2575) verdeckt ebenso nichts ─────────────────────────
+        const wahl = await oeffneSchnellwahl(page, true);
+        await expect(wahl.getByRole('combobox', { name: 'Zeichen suchen' })).toBeVisible();
+        const wahlKasten = (await wahl.boundingBox())!;
+        for (const t of await bedienteile(page)) {
+          expect(schneiden(wahlKasten, t), `${dichte}: Schnellwahl überdeckt ${t.name}`).toBe(
+            false,
+          );
+          expect(
+            await menueUnterMitte(page, t, 'schnellwahl'),
+            `${dichte}: ${t.name} unter der Schnellwahl`,
+          ).toBe(false);
+        }
+        await expect(wahl).toBeInViewport({ ratio: 1 });
+        await page.keyboard.press('Escape');
+        await expect(wahl).toHaveCount(0);
       }
 
       test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });

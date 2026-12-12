@@ -11,7 +11,7 @@ import {
   objektZeile,
   oeffneEbenenGruppe,
   oeffneObjektGruppe,
-  oeffneZeichenWahl,
+  oeffneSchnellwahl,
   waehleWerkzeug,
   zeigeLeistenAnsicht,
 } from '../leisten-kern';
@@ -126,25 +126,28 @@ test.describe(KAPITEL, () => {
     await expect(page.locator('[data-lfh="mess-steuerung"]')).toHaveCount(0);
   });
 
-  test('Taktisches Zeichen wählen', async ({ page }) => {
-    // Der Dialog ist mit offener Zeichenwahl höher als der Fükw; so steht er ganz im Bild.
-    await page.setViewportSize({ width: 1440, height: 1500 });
+  test('Taktisches Zeichen setzen', async ({ page }) => {
     const canvas = await oeffneKarte(page);
-    const zeichnen = await oeffneZeichenWahl(page);
-    const grundzeichen = zeichnen.getByRole('radiogroup', { name: 'Grundzeichen' });
-    await grundzeichen.getByRole('radio', { name: 'Landfahrzeug', exact: true }).click();
-    await expect(zeichnen.getByRole('button', { name: 'Platzieren' })).toBeVisible();
+    // Der Knopf „Zeichen“ öffnet die Schnellwahl (LLH-2575); „rtw“ findet den Rettungswagen.
+    const wahl = await oeffneSchnellwahl(page);
+    await page.keyboard.type('rtw');
+    await expect(wahl.getByRole('option', { name: /Rettungswagen/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await page.mouse.move(0, 0);
-    await fotografiere(page.locator('.ant-modal'), KAPITEL, 'taktisches-zeichen');
-    await zeichnen.getByRole('button', { name: 'Platzieren' }).click();
-    await expect(zeichnen).toBeHidden();
-    await tippe(page, canvas, 220, 40);
-    await expect(page.getByText('Taktisches Zeichen angelegt')).toBeVisible();
-    // „Weitere platzieren“ ist an: der Modus bleibt, bis „Fertig“ ihn beendet.
-    // Die Bedienung des Modus steht im Modus-Band über den Ansichten.
+    await fotografiere(page.locator('[data-lfh="kartenspalte"]'), KAPITEL, 'taktisches-zeichen');
+    await page.keyboard.press('Enter');
+    await expect(wahl).toHaveCount(0);
+    // Der Stempel bleibt: zwei Tipps setzen zwei Rettungswagen, Esc beendet ihn.
     const band = page.locator('[data-modus-band="zeichen"]');
-    await expect(band.getByText('1 platziert')).toBeVisible();
-    await band.getByRole('button', { name: 'Fertig' }).click();
+    await expect(band.getByText('Stempel · Rettungswagen')).toBeVisible();
+    await tippe(page, canvas, 220, 40);
+    await expect(band.getByText('1 gesetzt')).toBeVisible();
+    await tippe(page, canvas, 260, 100);
+    await expect(band.getByText('2 gesetzt')).toBeVisible();
+    await expect(page.locator('.ant-message').getByText('RTW gesetzt')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(band).toHaveCount(0);
   });
 

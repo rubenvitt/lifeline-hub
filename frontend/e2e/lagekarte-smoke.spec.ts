@@ -828,7 +828,8 @@ test.describe('Lagekarte: freie Zeichen', () => {
     // Neben den Einsatzort, damit kein Cluster entsteht (clusterRadius 45 px).
     const box = (await flaeche.locator('canvas.maplibregl-canvas').boundingBox())!;
     await page.mouse.click(box.x + box.width / 2 + 120, box.y + box.height / 2 - 80);
-    await expect(page.getByText('Taktisches Zeichen angelegt')).toBeVisible();
+    // Die Quittung des Stempels nennt das Zeichen, das Band zählt (LLH-2575).
+    await expect(page.locator('.ant-message').getByText(/ gesetzt$/)).toBeVisible();
 
     const spec = '{"v":1,"spec":{"kind":"hazard","technicalFill":"rot"}}';
     const gespeichert = (await (
