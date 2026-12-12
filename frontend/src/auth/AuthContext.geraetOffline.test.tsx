@@ -143,7 +143,8 @@ describe('Gerät startet ohne Netz (LLH-2493)', () => {
     sitzung = 'tablet';
     await starte();
     expect(screen.getByTestId('ansicht')).toHaveTextContent('uhs-tablet');
-    expect(kopplung.bestaetigt).toHaveBeenCalledWith(9, TABLET.geraet, undefined);
+    // Speicherkennung je Konto und instanzweit (LLH-2378); das Tablet hier trägt keine.
+    expect(kopplung.bestaetigt).toHaveBeenCalledWith(9, TABLET.geraet, undefined, undefined);
   });
 
   it('schreibt ein verlängertes Ende der Kopplung in den Kopf (Review LLH-2493)', async () => {
