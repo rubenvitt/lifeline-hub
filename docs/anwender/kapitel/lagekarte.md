@@ -15,7 +15,8 @@ Gezeichnet wird über den Knopf „Zeichnen“ rechts an der Karte. Solange ein 
 gelesen, verortet, gezeichnet und gemessen. Lesen und Messen kann jede Person im Einsatz, Verorten und Zeichnen nur,
 wer im Einsatz schreiben darf. Welche Ebenen an sind und wie die Karte aussieht, legt die
 Kartenansicht für alle fest; „Stand sichern“ hält den Stand der Lage fest, und die Zeitachse zeigt
-frühere Stände wieder.
+frühere Stände wieder. Ohne Einsatz gibt es eine reine Ansichtskarte, die
+[Karte ohne Einsatz](karte-ohne-einsatz.md).
 
 ## Abläufe
 

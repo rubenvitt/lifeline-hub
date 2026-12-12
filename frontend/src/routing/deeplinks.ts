@@ -38,6 +38,11 @@ export function einsaetzePfad(): string {
 /** Reiter einer Planung (LLH-1586): Raster, Posten, Helfer. */
 export type PlanungReiter = 'plan' | 'posten' | 'helfer' | 'ablauf';
 
+/** Karte ohne Einsatz (LLH-2574, Ebene 1): Grundkarte, Ortssuche, Fachebenen, Messen. */
+export function kartePfad(): string {
+  return '/karte';
+}
+
 /** Liste der Planungen ohne Einsatz (LLH-1561, Ebene 1). */
 export function planungenPfad(): string {
   return '/planungen';

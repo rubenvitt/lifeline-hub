@@ -5,6 +5,7 @@ import {
   IconGlobus,
   IconHandStopp,
   IconHilfe,
+  IconKarte,
   IconListe,
   IconMond,
   IconMonitor,
@@ -49,6 +50,7 @@ import {
   nachforderungenPfad,
   personenPfad,
   planungenPfad,
+  kartePfad,
   schaedenPfad,
   lagebesprechungPfad,
   tierePfad,
@@ -766,6 +768,14 @@ export function baueBefehle(k: BefehlKontext): Befehl[] {
       ...sprungZu('/admin', k.navigate),
     });
   }
+  // Karte ohne Einsatz (LLH-2574): wie der Eintrag in der Kopfleiste für jedes Konto.
+  befehle.push({
+    id: 'nav:karte',
+    gruppe: 'navigation',
+    label: 'Karte',
+    icon: IconKarte,
+    ...sprungZu(kartePfad(), k.navigate),
+  });
   // Vorplanung ohne Einsatz (LLH-1586): wie der Eintrag in der Kopfleiste nur für Planer.
   if (darfPlanen(k.benutzer)) {
     befehle.push({

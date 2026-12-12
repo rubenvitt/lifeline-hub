@@ -77,6 +77,8 @@ describe('AppLayout (globale Topbar)', () => {
     setup({ ...admin, system_rolle: 'keiner', org_rolle: 'keine', anzeigename: 'Max' });
     await waitFor(() => expect(screen.getByText('Max')).toBeInTheDocument());
     expect(screen.queryByRole('link', { name: 'Verwaltung' })).not.toBeInTheDocument();
+    // Die Karte ohne Einsatz (LLH-2574) steht jedem Konto offen, auch ohne Rolle.
+    expect(screen.getByRole('link', { name: 'Karte' })).toHaveAttribute('href', '/karte');
     // „Planungen“ fehlt ganz statt gesperrt (Abstimmung LLH-1586, anders als die Verwaltung).
     expect(screen.queryByText('Planungen')).not.toBeInTheDocument();
     // Der Grund steht als sichtbarer Tag-Text (auf dem Führungs-Tablet gibt es kein Hover).
@@ -98,12 +100,12 @@ describe('AppLayout (globale Topbar)', () => {
    * `radio: 0` IST DIE NULLAUSSAGE und die einzige, die rot werden kann: sie schlägt an, sobald
    * IRGENDEIN Segmented oder Radio in die Kopfzeile zurückkehrt, unabhängig von der Beschriftung.
    */
-  it('AK1 — die Kopfzeile trägt nur noch 5 Bedienziele (vorher 10)', async () => {
+  it('AK1 — die Kopfzeile trägt nur noch 6 Bedienziele (vorher 10)', async () => {
     setup(admin);
     await waitFor(() => expect(screen.getByText('Chef')).toBeInTheDocument());
-    // Seit LLH-1586 ein Link mehr: „Planungen“ für wer planen darf.
-    expect(bedienzieleNachRolle()).toEqual({ button: 2, radio: 0, link: 3 });
-    expect(zaehleBedienziele()).toBe(5);
+    // Seit LLH-1586 ein Link mehr: „Planungen“ für wer planen darf; seit LLH-2574 „Karte“.
+    expect(bedienzieleNachRolle()).toEqual({ button: 2, radio: 0, link: 4 });
+    expect(zaehleBedienziele()).toBe(6);
   });
 
   /**

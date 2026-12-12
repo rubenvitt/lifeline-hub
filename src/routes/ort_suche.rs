@@ -6,7 +6,8 @@
 //!   (`routes::karte_ort_suche`);
 //! - `GET /api/incidents/:id/place-search` — Ortsfeld im Einsatz, Recht der Einsatzdaten
 //!   ([`im_einsatz`]);
-//! - `GET /api/place-search` — Ortsfeld ohne Einsatz, wer Einsätze anlegen darf ([`in_org`]).
+//! - `GET /api/place-search` — ohne Einsatz, jedes angemeldete Konto (LLH-2574): Ortsfeld bei
+//!   „Einsatz anlegen“ und `/karte` ([`in_org`]).
 //!
 //! Ein Ausfall oder das erschöpfte Rate-Limit kommen als `zustand` mit 200, nie als Fehlerstatus.
 //! 400 gibt es nur für den Suchtext selbst (`src/AGENTS.md`, Statuscode-Konvention). Takt und
@@ -151,17 +152,15 @@ pub async fn im_einsatz(
     ))
 }
 
-/// GET /api/place-search?q= — Ortsfeld ohne Einsatz, etwa beim Anlegen (LFH-1175). Nur wer Einsätze
-/// anlegen darf; Geocoder der eigenen Organisation, ohne bevorzugte Umgebung (die Organisation
-/// hat keinen Standort). Das Recht wird vor dem Suchtext geprüft: ohne Recht 403, nie 400.
+/// GET /api/place-search?q= — Ortssuche ohne Einsatz: Ortsfeld beim Anlegen (LFH-1175) und Karte
+/// ohne Einsatz (LLH-2574). Jedes angemeldete Konto darf suchen, Takt und Cache teilen sich alle
+/// Einstiege; gekoppelte Geräte erreichen die Route nicht (keine Geräteroute). Geocoder der eigenen
+/// Organisation, ohne bevorzugte Umgebung (die Organisation hat keinen Standort).
 pub async fn in_org(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
     Query(params): Query<OrtSucheParams>,
 ) -> Result<Json<OrtSucheAntwort>, AppError> {
-    if !benutzer.darf_einsatz_anlegen() {
-        return Err(AppError::Forbidden);
-    }
     Ok(Json(
         suchen(
             &state.pool,

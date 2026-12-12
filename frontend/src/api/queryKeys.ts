@@ -1707,8 +1707,8 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  * - `adminKarte`, `karteConfig`, `datentraeger`: instanzweit, nicht mandantenbezogen.
  * - `fachebene`: externe Quellen mit eigener Nachfrage.
  * - `zugangsprotokoll`: geladen beim Öffnen und bei Filterwechsel, nie live (LFH-1097).
- * - `orgOrtSuche`: Adresssuche auf Enter wie `ortSuche` (LFH-1175); nie live, nie offline (der
- *   Suchtext kann eine Personenadresse sein).
+ * - `orgOrtSuche`: Adresssuche auf Enter wie `ortSuche` (LFH-1175, auch `/karte` ohne Einsatz,
+ *   LLH-2574); nie live, nie offline (der Suchtext kann eine Personenadresse sein).
  * - `orgOrtVorschau`: abgeleiteter Geo-Lookup wie `ortVorschau` (LLH-1376); live zu invalidieren
  *   wäre schädlich (Nominatim-ToS).
  * - `planungDruck` (LLH-1593): derselbe Schnappschuss-Grundsatz wie `schichtplanDruck`; eine
