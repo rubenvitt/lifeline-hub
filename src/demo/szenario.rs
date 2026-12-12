@@ -510,6 +510,27 @@ pub struct QualifikationVorlage {
     pub schliesst_ein: Option<&'static str>,
 }
 
+/// Eigener Zeichenbegriff der Organisation, den eine Lage mitbringt, wenn ihr das Kürzel fehlt
+/// (LLH-2579). Kennung ist das Kürzel (ohne Groß/klein, wie der eindeutige Index).
+#[derive(Debug, Clone, Copy)]
+pub struct ZeichenBegriffVorlage {
+    pub kuerzel: &'static str,
+    pub name: &'static str,
+    pub suchwoerter: &'static [&'static str],
+    /// Kanonische Serialisierung des Zeichens (`serializeAnySpec`), wie ein freies Zeichen sie
+    /// speichert.
+    pub zeichen_spec: &'static str,
+}
+
+/// Der Gerätewagen Sanität, den beide Übungslagen als eigenen Begriff mitbringen (LLH-2579): das
+/// Zeichen des Rettungswagens, das Kürzel kennt der feste Katalog nicht.
+pub const ZEICHEN_BEGRIFFE: [ZeichenBegriffVorlage; 1] = [ZeichenBegriffVorlage {
+    kuerzel: "GW-San",
+    name: "Gerätewagen Sanität",
+    suchwoerter: &["Sanitätsdienst", "Gerätewagen"],
+    zeichen_spec: r#"{"v":1,"spec":{"bodyMarks":["medical-service"],"bodyVariant":"plain-wheel-pair","kind":"vehicle-land","organization":"hilfsorganisation"}}"#,
+}];
+
 /// Status einer Einheit ohne Fahrzeug (Fahrzeugstatus-Katalog, ohne FMS-Anker), den eine Lage
 /// mitbringt, wenn er der Organisation fehlt (LLH-2533, ADR-0174). Kennung ist das Label.
 #[derive(Debug, Clone, Copy)]
@@ -577,6 +598,8 @@ pub struct Szenario {
     pub qualifikationen: &'static [QualifikationVorlage],
     /// Einheitenstatus ohne FMS-Anker, die die Lage mitbringt (LLH-2533, ADR-0174); leer = keine.
     pub einheitenstatus: &'static [EinheitenstatusVorlage],
+    /// Eigene Zeichenbegriffe, die die Lage mitbringt (LLH-2579); leer = keine.
+    pub zeichen_begriffe: &'static [ZeichenBegriffVorlage],
     /// `None`: die Lage bringt kein Schichtmodell mit, und der Demo-Einsatz bekommt keins.
     pub schichtmodell: Option<SchichtmodellVorlage>,
     /// Demo-Planung ohne Einsatz (LLH-1585); `None`: die Lage bringt keine mit.
@@ -2581,6 +2604,7 @@ pub const STARKREGEN: Szenario = Szenario {
     einheiten_vorlagen: &EINHEITEN_VORLAGEN,
     qualifikationen: &QUALIFIKATIONEN,
     einheitenstatus: &EINHEITENSTATUS,
+    zeichen_begriffe: &ZEICHEN_BEGRIFFE,
     schichtmodell: Some(SchichtmodellVorlage {
         bezeichnung: SCHICHTMODELL_BEZEICHNUNG,
         werte: schichtmodell,

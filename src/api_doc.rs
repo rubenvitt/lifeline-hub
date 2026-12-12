@@ -393,6 +393,7 @@ use utoipa::OpenApi;
         crate::etb::EtbTyp,
         crate::etb::MeldeWeg,
         crate::etb_baustein::EtbBaustein,
+        crate::zeichen_begriff::ZeichenBegriff,
         crate::externe_stelle::ExterneStelle,
         crate::externe_stelle::ExterneStelleArt,
         crate::externe_stelle::ExterneStelleKanal,

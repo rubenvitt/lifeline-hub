@@ -88,6 +88,7 @@ fn erwarte_bericht(ergebnis: &StammdatenErgebnis, erwartet: [(i64, i64); 5]) {
         DemoStammdatenArt::Konto,
         DemoStammdatenArt::Qualifikation,
         DemoStammdatenArt::Einheitenstatus,
+        DemoStammdatenArt::ZeichenBegriff,
     ];
     assert_eq!(
         ergebnis.je_art.iter().map(|z| z.art).collect::<Vec<_>>(),
@@ -102,6 +103,7 @@ fn erwarte_bericht(ergebnis: &StammdatenErgebnis, erwartet: [(i64, i64); 5]) {
         (0, 0),
         (szenario::STARKREGEN.qualifikationen.len() as i64, 0),
         (szenario::STARKREGEN.einheitenstatus.len() as i64, 0),
+        (szenario::STARKREGEN.zeichen_begriffe.len() as i64, 0),
     ]);
     for (art, (angelegt, mitbenutzt)) in arten.into_iter().zip(erwartet) {
         assert_eq!(
@@ -325,7 +327,8 @@ async fn leere_org_legt_alles_an_und_markiert_jede_zeile() {
         + szenario::EINHEITEN_VORLAGEN.len()
         + 1
         + szenario::STARKREGEN.qualifikationen.len()
-        + szenario::STARKREGEN.einheitenstatus.len()) as i64;
+        + szenario::STARKREGEN.einheitenstatus.len()
+        + szenario::STARKREGEN.zeichen_begriffe.len()) as i64;
     assert_eq!(
         anzahl(
             &pool,
@@ -741,6 +744,11 @@ async fn kataloge_bleiben_zeilengleich() {
             DemoStammdatenArt::Einheitenstatus,
             szenario::STARKREGEN.einheitenstatus.len() as i64,
         ),
+        (
+            "zeichen_begriff",
+            DemoStammdatenArt::ZeichenBegriff,
+            szenario::STARKREGEN.zeichen_begriffe.len() as i64,
+        ),
     ] {
         let markiert: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM demo_herkunft WHERE tabelle = ? AND import_id = ?",
@@ -753,6 +761,43 @@ async fn kataloge_bleiben_zeilengleich() {
         assert_eq!(markiert, erwartet, "mitgebracht in {tabelle}");
         assert_eq!(zeile(&erg, art).angelegt, erwartet);
     }
+}
+
+/// LLH-2579: Ein eigener Begriff gleichen Kürzels (ohne Groß/klein) bleibt unverändert und
+/// unmarkiert; der Import zählt ihn als mitbenutzt.
+#[tokio::test]
+async fn vorhandener_zeichenbegriff_wird_mitbenutzt_unveraendert_und_unmarkiert() {
+    let pool = crate::db::test_pool().await;
+    let a = aufbau(&pool, 1).await;
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO zeichen_begriff (org_id, kuerzel, name, zeichen_spec) \
+         VALUES (?, 'gw-san', 'Eigener GW', '{\"v\":1,\"spec\":{\"kind\":\"vehicle-land\"}}') \
+         RETURNING id",
+    )
+    .bind(a.org)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let vorher = zeilen(&pool, "zeichen_begriff", "org_id = ?", a.org).await;
+
+    let erg = importieren(&pool, a.org, a.kopf)
+        .await
+        .expect("importieren");
+
+    assert_eq!(
+        zeilen(&pool, "zeichen_begriff", "org_id = ?", a.org).await,
+        vorher
+    );
+    let markiert: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM demo_herkunft WHERE tabelle = 'zeichen_begriff' AND datensatz_id = ?",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(markiert, 0);
+    let z = zeile(&erg, DemoStammdatenArt::ZeichenBegriff);
+    assert_eq!((z.angelegt, z.mitbenutzt), (0, 1));
 }
 
 /// Eine deaktivierte Qualifikation, die das Szenario braucht: 422 mit ihrem Namen, und die
@@ -1057,6 +1102,11 @@ async fn rundlauf_angelegtes_verschwindet_mitbenutztes_bleibt() {
             (
                 DemoStammdatenArt::Einheitenstatus,
                 szenario::STARKREGEN.einheitenstatus.len() as i64,
+                0
+            ),
+            (
+                DemoStammdatenArt::ZeichenBegriff,
+                szenario::STARKREGEN.zeichen_begriffe.len() as i64,
                 0
             ),
         ]

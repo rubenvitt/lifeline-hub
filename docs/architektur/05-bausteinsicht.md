@@ -147,6 +147,7 @@ aus `src/live/mod.rs`. `{id}` ist die Einsatz-ID.
 | `src/lage_snapshot` | Unveränderlicher Stand des vollen Lagebilds als JSON-Dokument | `…/{id}/situation-snapshots`; Live `lage_snapshot` |
 | `src/lage_zone` | Freie Gefahren- und Absperrzonen als GeoJSON | `…/{id}/zones`; Live `lage_zone` |
 | `src/freies_zeichen` | Taktische Zeichen ohne Fachobjekt (`zeichen_spec`) | `…/{id}/free-symbols`; Live `freies_zeichen` |
+| `src/zeichen_begriff` | Eigene Begriffe der Organisation für die Schnellwahl (Kürzel, Suchwörter, `zeichen_spec`), Stammdatenart | `/api/symbol-terms` |
 | `src/gefahr` | Gefahrengebiete aus Zonen mit Gefahrenmatrix und Beurteilung | `…/{id}/hazard-areas`; Live `gefahr` |
 | `src/geocoding` | Peilung (offline), Reverse-Geocoding und Ortssuche über einen Nominatim-kompatiblen Dienst mit Cache und Drossel | `/api/place-search`, `/api/place-preview`, `…/{id}/place-search`, `…/{id}/place-preview`, `…/{id}/map/place-search` |
 | `src/schaden` | Schadenregister mit Statusmaschine, Kennzahlen, Export und Anhängen | `…/{id}/damages`; Live `schaden` |

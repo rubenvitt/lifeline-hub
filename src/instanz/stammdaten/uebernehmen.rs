@@ -50,6 +50,7 @@ fn art_name(art: StammdatenArt) -> &'static str {
         StammdatenArt::EtbBaustein => "ETB-Baustein",
         StammdatenArt::ExterneStelle => "Externe Stelle",
         StammdatenArt::UnterkunftRichtwert => "Unterkunft-Richtwert",
+        StammdatenArt::ZeichenBegriff => "Zeichenbegriff",
     }
 }
 

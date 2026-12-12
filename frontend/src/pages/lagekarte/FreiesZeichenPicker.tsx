@@ -69,6 +69,11 @@ export interface FreiesZeichenPickerProps {
    * nächste Tastatureingabe auf der Karte.
    */
   autoFokus?: boolean;
+  /**
+   * Feld „Bezeichnung“ unter „Details“, Vorgabe an. Ohne (Zeichenbegriffe der Stammdaten, LLH-2579)
+   * geht es nur um das Zeichen: Kürzel und Name trägt das Formular drumherum.
+   */
+  mitBezeichnung?: boolean;
 }
 
 /** Die Auswahlen unter „Details“ in ihrer Reihenfolge — vom Träger zum Beiwerk. */
@@ -449,6 +454,7 @@ export default function FreiesZeichenPicker({
   onChange,
   onAbsenden,
   autoFokus = true,
+  mitBezeichnung = true,
 }: FreiesZeichenPickerProps) {
   const { token, rollen } = useRollen();
   const [zuletzt, setZuletzt] = useState(leseZuletztVerwendet);
@@ -704,28 +710,30 @@ export default function FreiesZeichenPicker({
                       />
                     )}
 
-                    <Input
-                      aria-label="Bezeichnung"
-                      placeholder="Bezeichnung"
-                      value={bezeichnung}
-                      onChange={(e) => {
-                        setBezeichnung(e.target.value);
-                        setBezeichnungGetippt(true);
-                      }}
-                      onBlur={() => {
-                        if (!bezeichnungGetippt) return;
-                        const spec = bezeichnungUebernehmen();
-                        if (spec) onChange(spec);
-                      }}
-                      onPressEnter={() => {
-                        const geaendert = bezeichnungUebernehmen();
-                        const stand = geaendert ?? wert;
-                        // Mit `onAbsenden` (Leiste) platziert Enter; ohne (Inspector) oder ohne
-                        // Zeichen übernimmt es nur den getippten Namen.
-                        if (onAbsenden && hatZeichen(stand)) uebernimmUndSende(stand);
-                        else if (geaendert) onChange(geaendert);
-                      }}
-                    />
+                    {mitBezeichnung && (
+                      <Input
+                        aria-label="Bezeichnung"
+                        placeholder="Bezeichnung"
+                        value={bezeichnung}
+                        onChange={(e) => {
+                          setBezeichnung(e.target.value);
+                          setBezeichnungGetippt(true);
+                        }}
+                        onBlur={() => {
+                          if (!bezeichnungGetippt) return;
+                          const spec = bezeichnungUebernehmen();
+                          if (spec) onChange(spec);
+                        }}
+                        onPressEnter={() => {
+                          const geaendert = bezeichnungUebernehmen();
+                          const stand = geaendert ?? wert;
+                          // Mit `onAbsenden` (Leiste) platziert Enter; ohne (Inspector) oder ohne
+                          // Zeichen übernimmt es nur den getippten Namen.
+                          if (onAbsenden && hatZeichen(stand)) uebernimmUndSende(stand);
+                          else if (geaendert) onChange(geaendert);
+                        }}
+                      />
+                    )}
                   </Stapel>
                 </div>
               ),

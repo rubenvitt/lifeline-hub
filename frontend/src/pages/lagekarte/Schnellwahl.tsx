@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Button, Input, Tooltip, Typography, type InputRef } from 'antd';
 import {
   Augenbraue,
+  Marke,
   Textstufe,
   monoStil,
   useRollen,
@@ -10,6 +11,7 @@ import {
 import type { FreiesZeichenUpdate } from '../../api/types';
 import { freiesZeichen } from '../../zeichen/freiesZeichen';
 import { searchZeichen, type KatalogEintrag } from '../../zeichen/wortkatalog';
+import { useOrgWortkatalog } from '../../zeichen/useOrgWortkatalog';
 import { KACHEL_BILD, ZeichenAufPlatte, kachelFarben, kachelStil } from './FreiesZeichenPicker';
 import { werkzeugEintragStil } from './Werkzeugmenue';
 import { SCHNELLWAHL_KENNUNG } from './werkzeugZeilen';
@@ -69,7 +71,9 @@ export default function Schnellwahl({
   const [zuletzt, setZuletzt] = useState(leseZuletztVerwendet);
   useEffect(() => abonniereZuletztVerwendet(() => setZuletzt(leseZuletztVerwendet())), []);
 
-  const treffer = searchZeichen(begriff);
+  // Eigene Begriffe der Organisation (LLH-2579) stehen bei gleichem Rang vor den festen.
+  const org = useOrgWortkatalog();
+  const treffer = searchZeichen(begriff, org);
   const eigenesQuelle = useRef<'maus' | 'touch'>('maus');
   const kacheln = zuletzt.slice(0, ZULETZT_KACHELN);
   const mitBegriff = begriff.trim() !== '';
@@ -122,8 +126,10 @@ export default function Schnellwahl({
     onSchliessen();
     start();
   };
-  const select = (zeichenSpec: string, benennung: StempelBenennung = stempelName(zeichenSpec)) =>
-    closeThen(() => onWahl({ zeichen_spec: zeichenSpec }, benennung));
+  const select = (
+    zeichenSpec: string,
+    benennung: StempelBenennung = stempelName(zeichenSpec, org),
+  ) => closeThen(() => onWahl({ zeichen_spec: zeichenSpec }, benennung));
   const selectEintrag = (t: KatalogEintrag) =>
     select(t.zeichenSpec, { kuerzel: t.kuerzel, name: t.name });
 
@@ -255,6 +261,20 @@ export default function Schnellwahl({
                       {t.beschreibung}
                     </span>
                   </span>
+                  {t.org && (
+                    // Ein eigener Begriff der Organisation (LLH-2579), nicht aus dem festen Katalog.
+                    <Marke
+                      data-lfh="zeichen-org-marke"
+                      title="Eigener Begriff der Organisation"
+                      style={{
+                        ...monoStil(token.fontSizeSM),
+                        marginInlineStart: 'auto',
+                        flex: 'none',
+                      }}
+                    >
+                      ORG
+                    </Marke>
+                  )}
                 </div>
               );
             })}
@@ -274,7 +294,7 @@ export default function Schnellwahl({
               }}
             >
               {kacheln.map((z, i) => {
-                const { kuerzel, name } = stempelName(z);
+                const { kuerzel, name } = stempelName(z, org);
                 return (
                   <Tooltip key={z} title={name}>
                     <button

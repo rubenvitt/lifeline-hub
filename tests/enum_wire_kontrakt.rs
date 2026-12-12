@@ -989,6 +989,7 @@ fn serde_wire_gleich_as_str() {
         EtbBaustein,
         ExterneStelle,
         UnterkunftRichtwert,
+        ZeichenBegriff,
     });
     enum_wire_as_str!(lifeline_hub::instanz::repo::InstanzProtokoll {
         Passt,
@@ -1812,6 +1813,7 @@ fn demo_bericht_enums_wire() {
         Konto => "konto",
         Qualifikation => "qualifikation",
         Einheitenstatus => "fahrzeug_status",
+        ZeichenBegriff => "zeichen_begriff",
     });
     // LLH-1576: Die Lage steht im Pfad und als `szenario` am Import-Kopf (CHECK in 0290).
     enum_wire!(lifeline_hub::demo::DemoLage {

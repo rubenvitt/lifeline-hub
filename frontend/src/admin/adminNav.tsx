@@ -11,6 +11,7 @@ import PersonalStatusTab from '../stammdaten/PersonalStatusTab';
 import EtbBausteineTab from '../stammdaten/EtbBausteineTab';
 import EinheitTypenTab from '../stammdaten/EinheitTypenTab';
 import EinheitVorlagenTab from '../stammdaten/EinheitVorlagenTab';
+import ZeichenBegriffeTab from '../stammdaten/ZeichenBegriffeTab';
 import SchichtmodelleTab from '../stammdaten/SchichtmodelleTab';
 import VerpflegungsplanTab from '../stammdaten/VerpflegungsplanTab';
 import OrganisationTab from '../stammdaten/OrganisationTab';
@@ -83,6 +84,8 @@ export const adminGruppen: AdminGruppe[] = [
       { key: 'etb-bausteine', label: 'ETB-Schnellbausteine', element: <EtbBausteineTab /> },
       { key: 'einheit-typen', label: 'Einheitstypen', element: <EinheitTypenTab /> },
       { key: 'einheiten', label: 'Einheiten-Vorlagen', element: <EinheitVorlagenTab /> },
+      // Eigene Begriffe im Wortkatalog der taktischen Zeichen (LLH-2579).
+      { key: 'zeichenbegriffe', label: 'Zeichenbegriffe', element: <ZeichenBegriffeTab /> },
       // Schichtmodelle der Ablösung (LLH-1122); die Vorgabe der Organisation geht in neue Einsätze.
       { key: 'schichtmodelle', label: 'Schichtmodelle', element: <SchichtmodelleTab /> },
       // LLH-1058: Mahlzeiten, aus denen die Verpflegung eines Einsatzes einen Tag anlegt.

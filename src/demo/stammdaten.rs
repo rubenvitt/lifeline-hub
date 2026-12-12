@@ -383,6 +383,11 @@ pub async fn stammdaten_importieren_tx(
                 mitgebracht.s_angelegt,
                 mitgebracht.s_mitbenutzt,
             ),
+            zeile(
+                DemoStammdatenArt::ZeichenBegriff,
+                mitgebracht.z_angelegt,
+                mitgebracht.z_mitbenutzt,
+            ),
         ],
     })
 }
@@ -395,6 +400,8 @@ pub struct Mitgebracht {
     pub q_mitbenutzt: i64,
     pub s_angelegt: i64,
     pub s_mitbenutzt: i64,
+    pub z_angelegt: i64,
+    pub z_mitbenutzt: i64,
 }
 
 /// Legt die Qualifikationen und Einheitenstatus an, die die Lage mitbringt (LLH-2533, ADR-0174),
@@ -498,6 +505,35 @@ pub async fn mitgebrachte_anlegen_tx(
         };
         m.eintraege
             .push((Katalogeintrag::FahrzeugstatusLabel(st.label), id));
+    }
+    // LLH-2579: eigene Zeichenbegriffe. Ein Begriff gleichen Kürzels (ohne Groß/klein) bleibt,
+    // wie er ist, ohne Marke; das Drehbuch nennt Begriffe nicht, daher kein Katalogeintrag.
+    for b in sz.zeichen_begriffe {
+        let vorhanden: Option<i64> =
+            sqlx::query_scalar("SELECT id FROM zeichen_begriff WHERE org_id = ? AND kuerzel = ?")
+                .bind(org_id)
+                .bind(b.kuerzel)
+                .fetch_optional(&mut *conn)
+                .await?;
+        if vorhanden.is_some() {
+            m.z_mitbenutzt += 1;
+            continue;
+        }
+        let suchwoerter: Vec<String> = b.suchwoerter.iter().map(|w| (*w).to_string()).collect();
+        let id = crate::zeichen_begriff::repo::anlegen_tx(
+            &mut *conn,
+            org_id,
+            &crate::zeichen_begriff::repo::BegriffDaten {
+                kuerzel: b.kuerzel,
+                name: b.name,
+                suchwoerter: &suchwoerter,
+                beschreibung: None,
+                zeichen_spec: b.zeichen_spec,
+            },
+        )
+        .await?;
+        markieren(conn, import_id, DemoStammdatenArt::ZeichenBegriff, id).await?;
+        m.z_angelegt += 1;
     }
     Ok(m)
 }

@@ -147,6 +147,7 @@ import { useSprungSperre } from '../einsatz/useSprungSperre';
 import { modulName } from '../einsatz/modulRegistry';
 import { waermeVokabularAuf } from './lagekarte/zeichenWahl';
 import { stempelName } from './lagekarte/stempelName';
+import { useOrgWortkatalog } from '../zeichen/useOrgWortkatalog';
 import { stempelZeiger } from './lagekarte/stempelZeiger';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { WIRD_GEHOLT_WORT, isAnhangWirdGeholt } from '../api/anhangAbruf';
@@ -198,6 +199,7 @@ export default function LagekartePage() {
   const { message } = App.useApp();
   const { effektiv } = useThemeMode();
   const navigate = useNavigate();
+  const orgWortkatalog = useOrgWortkatalog();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Imperative Karten-API (Upload-Platzierung in Viewport-Mitte, Auf-Bild-Zentrieren,
@@ -1845,7 +1847,8 @@ export default function LagekartePage() {
     : zeichenPlatzieren
       ? {
           art: 'zeichen',
-          name: (zeichenBenennung ?? stempelName(zeichenPlatzieren.zeichen_spec)).name,
+          name: (zeichenBenennung ?? stempelName(zeichenPlatzieren.zeichen_spec, orgWortkatalog))
+            .name,
           anzahl: zeichenSerieAnzahl,
           onFertig: onZeichenPlatzierenFertig,
           escBeendet: true,

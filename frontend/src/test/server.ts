@@ -36,6 +36,11 @@ export const server = setupServer(
    */
   http.get('/api/helper-devices', () => HttpResponse.json([])),
   /**
+   * Eigene Zeichenbegriffe der Org (LLH-2579) — keine als Default. Die Lagekarte und die
+   * Schnellwahl fragen sie beim Mount ab; Tests mit Begriffen überschreiben per `server.use()`.
+   */
+  http.get('/api/symbol-terms', () => HttpResponse.json([])),
+  /**
    * Halter des letzten Unterschriftsschlüssels (LLH-1605) — keiner als Default. Die
    * Benutzerverwaltung fragt sie für ihre Warnung beim Mount ab; Tests mit Halter überschreiben.
    */

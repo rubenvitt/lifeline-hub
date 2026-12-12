@@ -3113,6 +3113,15 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/etb-snippets/{id}/deactivate",
             post(routes::etb_baustein::deaktivieren),
         )
+        // Eigene Begriffe der Org im Wortkatalog der taktischen Zeichen (LLH-2579).
+        .route(
+            "/api/symbol-terms",
+            get(routes::zeichen_begriff::liste).post(routes::zeichen_begriff::anlegen),
+        )
+        .route(
+            "/api/symbol-terms/{id}",
+            put(routes::zeichen_begriff::ersetzen).delete(routes::zeichen_begriff::loeschen),
+        )
         .route("/api/qualifications", get(routes::qualifikation::liste))
         .route("/api/qualifications", post(routes::qualifikation::anlegen))
         .route(

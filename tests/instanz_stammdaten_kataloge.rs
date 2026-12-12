@@ -254,6 +254,103 @@ async fn jede_neue_art_ist_am_elw_nur_lesbar() {
     );
 }
 
+// ── Zeichenbegriffe der Org (LLH-2579) ──────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn zeichenbegriff_folgt_dem_hub_und_ist_am_elw_nur_lesbar() {
+    let (hub, elw) = gekoppelt().await;
+    let spec = r#"{"v":1,"spec":{"kind":"vehicle-land"}}"#;
+    exec(
+        &hub.pool,
+        &format!(
+            "INSERT INTO zeichen_begriff (org_id, kuerzel, name, suchwoerter, zeichen_spec) \
+             VALUES (1, 'GW-San', 'Gerätewagen Sanität', '[\"sanität\"]', '{spec}')"
+        ),
+    )
+    .await;
+    // Ein eigener Begriff am ELW bleibt dort und bleibt änderbar.
+    let (s, eigen) = common::anfrage_json(
+        &elw.app,
+        "POST",
+        "/api/symbol-terms",
+        &elw.admin,
+        Some(&json!({"kuerzel": "ELW-Eigen", "name": "Nur am ELW", "zeichen_spec": spec})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{eigen}");
+    melden(&elw).await;
+
+    let (s, liste) =
+        common::anfrage_json(&elw.app, "GET", "/api/symbol-terms", &elw.admin, None).await;
+    assert_eq!(s, StatusCode::OK);
+    let kuerzel: Vec<&str> = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["kuerzel"].as_str().unwrap())
+        .collect();
+    assert_eq!(kuerzel, ["ELW-Eigen", "GW-San"]);
+    assert_eq!(liste[1]["suchwoerter"], json!(["sanität"]));
+
+    let id = lokale_id(&elw, "zeichen_begriff", "kuerzel", "GW-San").await;
+    assert!(ist_vom_hub(&elw, "zeichen_begriff", &id.to_string()).await);
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        &format!("/api/symbol-terms/{id}"),
+        &elw.admin,
+        Some(&json!({"kuerzel": "GW-San", "name": "Anders", "zeichen_spec": spec})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"], "Wird am Hub gepflegt.");
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "DELETE",
+        &format!("/api/symbol-terms/{id}"),
+        &elw.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    let eigen_id = eigen["id"].as_i64().unwrap();
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        &format!("/api/symbol-terms/{eigen_id}"),
+        &elw.admin,
+        Some(&json!({"kuerzel": "ELW-Eigen", "name": "Geändert", "zeichen_spec": spec})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // Änderung und Löschung am Hub kommen nach.
+    exec(
+        &hub.pool,
+        "UPDATE zeichen_begriff SET name = 'GW Sanitätsdienst' WHERE kuerzel = 'GW-San'",
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            "SELECT name FROM zeichen_begriff WHERE kuerzel = 'GW-San'"
+        )
+        .await,
+        "GW Sanitätsdienst"
+    );
+    exec(
+        &hub.pool,
+        "DELETE FROM zeichen_begriff WHERE kuerzel = 'GW-San'",
+    )
+    .await;
+    melden(&elw).await;
+    assert_eq!(
+        eine::<i64>(&elw.pool, "SELECT COUNT(*) FROM zeichen_begriff").await,
+        1
+    );
+}
+
 // ── Sprechgruppen: nur der Org-Katalog, Abgleich über Betriebsart und Bezeichnung ───────────
 
 #[tokio::test]

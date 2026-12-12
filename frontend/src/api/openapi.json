@@ -6666,7 +6666,8 @@
           "planung",
           "konto",
           "qualifikation",
-          "fahrzeug_status"
+          "fahrzeug_status",
+          "zeichen_begriff"
         ]
       },
       "DemoVorgang": {
@@ -24790,7 +24791,8 @@
           "sprechgruppe",
           "etb_baustein",
           "externe_stelle",
-          "unterkunft_richtwert"
+          "unterkunft_richtwert",
+          "zeichen_begriff"
         ]
       },
       "StammdatenDateiArt": {
@@ -29698,6 +29700,47 @@
           },
           "qualifikationen": {
             "$ref": "#/components/schemas/ArtZaehlung"
+          }
+        }
+      },
+      "ZeichenBegriff": {
+        "type": "object",
+        "description": "Ein eigener Begriff der Organisation.",
+        "required": [
+          "id",
+          "kuerzel",
+          "name",
+          "suchwoerter",
+          "zeichen_spec"
+        ],
+        "properties": {
+          "beschreibung": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kurzbeschreibung in der Trefferliste; fehlt, wenn keine gepflegt ist."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kuerzel": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "suchwoerter": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Weitere Wörter, unter denen die Schnellwahl den Begriff findet."
+          },
+          "zeichen_spec": {
+            "type": "string",
+            "description": "Kanonische Zeichenbeschreibung (`serializeAnySpec`), wie sie ein freies Zeichen speichert."
           }
         }
       },
