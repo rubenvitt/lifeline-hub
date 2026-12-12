@@ -246,7 +246,9 @@ ausgegeben sind: ein Link, der nach der Freigabe ausgegeben wird, zeigt die scho
 Zusammenfassung.
 
 Vor der Freigabe vergleicht der Server die Wörter der Zusammenfassung mit den Namen der Personen
-(ohne stornierte) und der Einsatzkräfte dieses Einsatzes; Wörter unter drei Buchstaben und Teile
+(ohne stornierte) und der Einsatzkräfte dieses Einsatzes, aber nur mit denen, die die
+freigebende Person selbst sehen darf: ohne Recht auf das Modul Personen bleiben die Personen
+außen vor, ohne Recht auf das Personal die Einsatzkräfte. Wörter unter drei Buchstaben und Teile
 längerer Wörter zählen nicht, „Müllerstraße“ trifft „Müller“ also nicht. Die Rückfrage nennt nur
 Wörter, die schon in der Zusammenfassung stehen; sie gilt nicht als Zugriff auf eine Person und
 steht nicht im Zugriffsprotokoll. Sie warnt nur: Ein Name, der zugleich ein Ort ist, darf

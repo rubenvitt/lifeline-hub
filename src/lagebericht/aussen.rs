@@ -29,6 +29,9 @@ pub struct OutboundCheckRequest {
     pub text: String,
 }
 
+/// Längster geprüfter Text in Zeichen; eine Zusammenfassung ist ein Absatz, kein Wörterbuch.
+pub const TEXT_MAX: usize = 10_000;
+
 /// Kürzere Wörter („Li“, „Ma“) träfen zu oft Allerweltswörter.
 const MIN_BUCHSTABEN: usize = 3;
 
@@ -55,11 +58,26 @@ pub fn namen_im_text(text: &str, namen: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// Aus welchen Quellen die Namen kommen dürfen: nur, was der Aufrufer selbst lesen darf, sonst
+/// verriete ein eingetippter Name, ob jemand im Einsatz geführt wird.
+pub struct Namensquellen {
+    /// `einsatz_person` (Modul „personen“: Betroffene, Betreuung).
+    pub personen: bool,
+    /// `einsatz_personal` (Modul „personal“).
+    pub personal: bool,
+}
+
 pub async fn pruefe(
     pool: &SqlitePool,
     einsatz_id: i64,
     text: &str,
+    quellen: Namensquellen,
 ) -> Result<OutboundCheck, AppError> {
+    if text.chars().count() > TEXT_MAX {
+        return Err(AppError::Validation(format!(
+            "text ist zu lang (max. {TEXT_MAX} Zeichen)"
+        )));
+    }
     let links: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM lagebild_freigabe f JOIN einsatz e ON e.id = f.einsatz_id \
          WHERE f.einsatz_id = ? AND f.stufe = 'lagebild' AND {}",
@@ -85,15 +103,28 @@ pub async fn pruefe(
     let names = if text.trim().is_empty() {
         Vec::new()
     } else {
-        let namen: Vec<String> = sqlx::query_scalar(
-            "SELECT COALESCE(vorname, '') || ' ' || COALESCE(name, '') FROM einsatz_person \
-             WHERE einsatz_id = ? AND storniert_at IS NULL \
-             UNION ALL SELECT snap_name FROM einsatz_personal WHERE einsatz_id = ?",
-        )
-        .bind(einsatz_id)
-        .bind(einsatz_id)
-        .fetch_all(pool)
-        .await?;
+        let mut namen: Vec<String> = Vec::new();
+        if quellen.personen {
+            namen.extend(
+                sqlx::query_scalar::<_, String>(
+                    "SELECT COALESCE(vorname, '') || ' ' || COALESCE(name, '') \
+                     FROM einsatz_person WHERE einsatz_id = ? AND storniert_at IS NULL",
+                )
+                .bind(einsatz_id)
+                .fetch_all(pool)
+                .await?,
+            );
+        }
+        if quellen.personal {
+            namen.extend(
+                sqlx::query_scalar::<_, String>(
+                    "SELECT snap_name FROM einsatz_personal WHERE einsatz_id = ?",
+                )
+                .bind(einsatz_id)
+                .fetch_all(pool)
+                .await?,
+            );
+        }
         namen_im_text(text, &namen)
     };
 

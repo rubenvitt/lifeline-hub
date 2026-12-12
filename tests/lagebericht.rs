@@ -821,3 +821,73 @@ async fn aussen_pruefung_nur_dieser_einsatz_und_nur_mit_schreibrecht() {
     let (s, _) = anfrage(&app, "POST", &uri, &erika, Some(r#"{"text":"Beispiel"}"#)).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
 }
+
+/// LLH-2334: Wer Lageberichte schreibt, aber die Personen nicht sehen darf, erfährt über die
+/// Prüfung nicht, ob ein eingetippter Name als Person im Einsatz geführt wird; das Personal, das
+/// er lesen darf, prüft sie weiter.
+#[tokio::test]
+async fn aussen_pruefung_nennt_nur_namen_aus_lesbaren_quellen() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    sqlx::query(
+        "INSERT INTO einsatz_person (einsatz_id, registrier_nr, name, vorname, erfasst_von, \
+         geaendert_von) VALUES (?, 1, 'Mustermann', 'Erika', \
+         (SELECT id FROM benutzer LIMIT 1), (SELECT id FROM benutzer LIMIT 1))",
+    )
+    .bind(einsatz)
+    .execute(&pool)
+    .await
+    .unwrap();
+    common::stammpersonal_disponieren(&app, &admin, einsatz, "Max Beispiel").await;
+    let fid = benutzer_anlegen(&app, &admin, "frieda", "keine").await;
+    rolle_setzen(&app, &admin, einsatz, fid, "fuehrungspersonal").await;
+    let frieda = login_cookie(&app, "frieda", "friedapw1").await;
+    let (s, _) = anfrage(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/module-overrides/personen"),
+        &admin,
+        Some(r#"{"sichtbar":false,"benoetigte_rolle":null}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/persons"),
+        &frieda,
+        None,
+    )
+    .await;
+    assert_eq!(
+        s,
+        StatusCode::FORBIDDEN,
+        "Vorbedingung: Personen nicht lesbar"
+    );
+
+    let uri = format!("/api/incidents/{einsatz}/situation-reports/outbound-check");
+    let text = Some(r#"{"text":"Mustermann und Beispiel vor Ort."}"#);
+    let (s, v) = anfrage(&app, "POST", &uri, &frieda, text).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["names"], serde_json::json!(["Beispiel"]));
+    let (s, v) = anfrage(&app, "POST", &uri, &admin, text).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["names"], serde_json::json!(["Mustermann", "Beispiel"]));
+}
+
+/// LLH-2334: Die Prüfung nimmt höchstens `TEXT_MAX` Zeichen; ein längerer Text ist 400.
+#[tokio::test]
+async fn aussen_pruefung_zu_langer_text_ist_400() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let uri = format!("/api/incidents/{einsatz}/situation-reports/outbound-check");
+    let max = lifeline_hub::lagebericht::aussen::TEXT_MAX;
+    let genau = serde_json::json!({ "text": "ä".repeat(max) }).to_string();
+    let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(&genau)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let zu_lang = serde_json::json!({ "text": "ä".repeat(max + 1) }).to_string();
+    let (s, _) = anfrage(&app, "POST", &uri, &admin, Some(&zu_lang)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
