@@ -20,6 +20,7 @@ import { getCollection } from 'astro:content';
 import Grundriss from '../../layouts/Grundriss.astro';
 import { GRUPPEN } from '../../daten/gruppen';
 import { BEREICHE, bereichVon } from '../../daten/bereiche';
+import { gliederungVon } from '../../daten/architektur';
 import '../../styles/doku.css';
 
 export async function getStaticPaths() {
@@ -76,13 +77,11 @@ const bereiche = BEREICHE.map((name) => ({
 const stelle = kapitel.findIndex((k) => k.id === eintrag.id);
 const zurueck = stelle > 0 ? kapitel[stelle - 1] : undefined;
 const weiter = kapitel[stelle + 1];
-/** Gliederung des Kapitels: `##` mit den `###` darunter, IDs wie der Renderer sie setzt. */
-const gliederung: { id: string; titel: string; unter: { id: string; titel: string }[] }[] = [];
-for (const m of html.matchAll(/<h([23]) id="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g)) {
-  const eintragTitel = m[3].replace(/<[^>]+>/g, '');
-  if (m[1] === '2') gliederung.push({ id: m[2], titel: eintragTitel, unter: [] });
-  else gliederung.at(-1)?.unter.push({ id: m[2], titel: eintragTitel });
-}
+/**
+ * Gliederung des Kapitels wie auf den Architektur-Seiten: Titel als Klartext, denn Astro maskiert
+ * ihn bei der Ausgabe selbst (sonst stünde „&amp;amp;“ im Inhaltsverzeichnis, LLH-2377).
+ */
+const gliederung = gliederungVon(html);
 const ablaeufe = gliederung.find((g) => g.titel === 'Abläufe')?.unter.length ?? 0;
 const woerter = html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
 const minuten = Math.max(1, Math.round(woerter / 180));
