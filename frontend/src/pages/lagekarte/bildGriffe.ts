@@ -46,9 +46,12 @@ export function griffKante(controlHeight: number): number {
 export function griffStil(art: GriffArt, k: GriffKontext): { container: string; kern: string } {
   const kante = griffKante(k.controlHeight);
   const zeiger = art === 'dreh' ? 'grab' : art === 'mitte' ? 'move' : 'pointer';
+  // `z-index: 1`: Griffe liegen über den Daten-Markern im selben Kartencontainer (Kräfte-Donuts),
+  // auch wenn diese nach einer Live-Änderung NACH den Griffen neu eingehängt werden (LLH-2399).
+  // Bänder, Fuß und Knopfblock der Lagekarte liegen auf `zIndex: 5` und bleiben darüber.
   const container =
     `width:${kante}px;height:${kante}px;background:transparent;` +
-    `display:flex;align-items:center;justify-content:center;cursor:${zeiger}`;
+    `display:flex;align-items:center;justify-content:center;cursor:${zeiger};z-index:1`;
 
   if (art === 'dreh') {
     return {
