@@ -3590,6 +3590,12 @@ export interface components {
             status_id?: number | null;
             status_kategorie?: components["schemas"]["StatusKategorie"] | null;
             status_label?: string | null;
+            /**
+             * @description Trägt der Status das Kennzeichen „Pause im Schichtplan“ (`personal_status.pause`,
+             *     LLH-1555)? Eine Kraft in Pause ist nicht verfügbar, aber kein Ausfall (LLH-2372). Fehlt,
+             *     wenn nicht.
+             */
+            status_pause?: boolean;
             traegerorganisation?: string | null;
             /**
              * Format: int64

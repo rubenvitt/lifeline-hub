@@ -27,6 +27,7 @@ import { isAufgebraucht, materialDarstellung, mengeText } from './materialPosten
 import { isMaterialAusfall, materialAusfall } from './materialVerdichtungKern';
 import { verdichte, type StaerkeSumme, type Rohdaten } from './kraeftebild';
 import {
+  filterAktive,
   needsOhneFahrzeugKnoten,
   kraeftebaum,
   accumulateStaerke,
@@ -77,7 +78,13 @@ export type RasterArt =
 export interface MittelVerteilung {
   bereit: number;
   gebunden: number;
+  /** „nicht verfügbar“ ohne die Pause. */
   ausfall: number;
+  /**
+   * Personen im Status mit dem Kennzeichen „Pause im Schichtplan“ (`status_pause`): nicht
+   * verfügbar, aber kein Ausfall (LLH-2372).
+   */
+  pause: number;
   ohne: number;
 }
 
@@ -190,9 +197,12 @@ export interface RasterZeile {
   kategorie: StatusKategorie | null;
   /**
    * Nur Mittelzeilen: das Mittel ist ausgefallen — Fahrzeug oder Person „nicht verfügbar“,
-   * Material im Topf Ausfall (LLH-2241, Hinweise der Einheit).
+   * Material im Topf Ausfall (LLH-2241, Hinweise der Einheit). Eine Person in Pause ist es nicht
+   * (LLH-2372).
    */
   ausfall: boolean;
+  /** Nur Personenzeilen: die Person ist in Pause ({@link istPause}). */
+  pause: boolean;
   children?: RasterZeile[];
 }
 
@@ -412,10 +422,14 @@ function verteilungAus(
   fahrzeuge: readonly EinsatzFahrzeug[],
 ) {
   const v = verdichte([...personal], [...fahrzeuge], []);
+  // Dieselbe Auswahl wie `verdichte` (nur aktives Personal), sonst zöge die Pause ab, was der
+  // Ausfall nie gezählt hat.
+  const pause = filterAktive(personal).filter(istPause).length;
   const verteilung: MittelVerteilung = {
     bereit: v.personalStatus.verfuegbar + v.fahrzeugStatus.verfuegbar,
     gebunden: v.personalStatus.gebunden + v.fahrzeugStatus.gebunden,
-    ausfall: v.personalStatus.nicht_verfuegbar + v.fahrzeugStatus.nicht_verfuegbar,
+    ausfall: v.personalStatus.nicht_verfuegbar - pause + v.fahrzeugStatus.nicht_verfuegbar,
+    pause,
     ohne: v.personalStatus.ohne + v.fahrzeugStatus.ohne,
   };
   return { staerke: v.staerke, verteilung };
@@ -450,7 +464,16 @@ const LEER: Omit<RasterZeile, 'key' | 'art' | 'bezeichnung' | 'zusatz' | 'status
   isNichtUebernommen: false,
   kategorie: null,
   ausfall: false,
+  pause: false,
 };
+
+/**
+ * Eine Person in Pause (LLH-2372): ihr Status trägt das Kennzeichen „Pause im Schichtplan“ und ist
+ * „nicht verfügbar“. Sie ist kein Ausfall; dieselbe Regel zählt der Server (`einsatz::ausfall`).
+ */
+export function istPause(ep: EinsatzPersonal): boolean {
+  return ep.status_pause === true && ep.status_kategorie === 'nicht_verfuegbar';
+}
 
 function personZeile(x: PersonImBaum): RasterZeile {
   const ep = x.person;
@@ -463,7 +486,8 @@ function personZeile(x: PersonImBaum): RasterZeile {
     zusatz: funktionText(ep),
     status: personStatus(ep),
     kategorie: ep.status_kategorie ?? null,
-    ausfall: ep.status_kategorie === 'nicht_verfuegbar',
+    ausfall: ep.status_kategorie === 'nicht_verfuegbar' && !istPause(ep),
+    pause: istPause(ep),
     person: {
       position: ep.staerke_position ?? null,
       isFuehrer: x.isFuehrer,

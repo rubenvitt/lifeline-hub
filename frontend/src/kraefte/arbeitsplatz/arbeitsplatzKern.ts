@@ -1,7 +1,7 @@
 import type { EinsatzPersonal, QualiSollEintrag } from '../../api/types';
 import type { StaerkeSumme } from '../kraeftebild';
 import type { Hinweis, HinweisArt } from '../meldebild/hinweise';
-import { type RasterZeile } from '../meldebildRaster';
+import { istPause, type RasterZeile } from '../meldebildRaster';
 import { offeneAnforderungen, type Einschluesse } from '../qualiDeckung';
 import { OHNE_ABSCHNITT, type Tafel } from '../tafel/tafelKern';
 
@@ -234,7 +234,7 @@ export function bauePersonenPool(e: PoolEingabe): PersonenPool {
     statusLabel: p.status_label ?? null,
     frei: istFreiePerson(p),
     pause: p.status_id != null && e.pauseStatusIds.has(p.status_id),
-    ausgefallen: p.status_kategorie === 'nicht_verfuegbar',
+    ausgefallen: p.status_kategorie === 'nicht_verfuegbar' && !istPause(p),
   }));
 
   const haeufig = new Map<string, number>();

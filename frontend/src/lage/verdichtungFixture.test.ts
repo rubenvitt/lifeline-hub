@@ -163,6 +163,8 @@ interface Fixture {
         name: string;
         einheit_id: number | null;
         status_kategorie: StatusKategorie | null;
+        /** Status mit Pause-Kennzeichen (LLH-2372); fehlt = nein. */
+        status_pause?: boolean;
         beendet: boolean;
       }>;
       fahrzeuge: Array<{
@@ -469,6 +471,7 @@ describe('Fixture: Ausfall je Einheit (LLH-1929)', () => {
           einheit_id: p.einheit_id,
           fahrzeug_id: null,
           status_kategorie: p.status_kategorie,
+          status_pause: p.status_pause,
           beendet_at: p.beendet ? BEENDET : null,
         }) as unknown as EinsatzPersonal,
     ),

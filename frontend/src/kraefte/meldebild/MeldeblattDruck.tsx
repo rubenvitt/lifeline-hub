@@ -373,7 +373,7 @@ function StatusSpalte({
 
 /**
  * Die verdichtete Verteilung der Fahrzeuge und des Personals als drei Statuszellen in fester Folge,
- * auch bei 0 — sonst fluchten zwei Zeilen nicht. Eine 0 bekommt keinen Ton: eine rot getönte Null
+ * auch bei 0 — sonst fluchten zwei Zeilen nicht; dahinter „Pause“, nur wenn jemand in Pause ist. Eine 0 bekommt keinen Ton: eine rot getönte Null
  * meldete das Gegenteil.
  */
 function MittelVerteilungZellen({ zeile: z }: { zeile: RasterZeile }) {
@@ -389,6 +389,9 @@ function MittelVerteilungZellen({ zeile: z }: { zeile: RasterZeile }) {
       ton: tonVonRolle(statusKategorie.gebunden.rolle) ?? 'neutral',
     },
     { wert: v.ausfall, wort: 'Ausfall', ton: 'alarm' as const },
+    // Pause ist nicht verfügbar, aber kein Ausfall (LLH-2372): eigene neutrale Zelle, nur wenn
+    // jemand in Pause ist.
+    ...(v.pause > 0 ? [{ wert: v.pause, wort: 'Pause', ton: 'neutral' as const }] : []),
   ];
   return (
     <div
@@ -398,10 +401,10 @@ function MittelVerteilungZellen({ zeile: z }: { zeile: RasterZeile }) {
       title={v.ohne > 0 ? `zusätzlich ${v.ohne} ohne Status` : undefined}
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(3, minmax(40px, 1fr))',
+        gridTemplateColumns: `repeat(${zellen.length}, minmax(40px, 1fr))`,
         gap: 1,
         background: rollen.linie,
-        maxWidth: 180,
+        maxWidth: zellen.length * 60,
       }}
     >
       {zellen.map((c) => (

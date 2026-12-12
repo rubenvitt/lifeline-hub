@@ -123,7 +123,7 @@
     "erwartet": { "offen": 6, "angefordert": 2, "zugesagt": 1, "unterwegs": 3, "ueberfaellig": 2 }
   },
   "ausfall": {
-    "_regel": "LLH-1929: Ausfall je Einheit wie die Tönung des Meldebilds (toenungsGruende über frontend/src/lage/ausfallJeEinheit.ts; Server: einsatz::ausfall). Jede aktive Einheit zählt nur ihre EIGENEN Mittel: aktives Personal und aktive Fahrzeuge mit ihrer einheit_id in der Statuskategorie nicht_verfuegbar (entfällt, wenn der Status der Einheit selbst nicht_verfuegbar ist), dazu Material mit Ort an der Einheit oder als Beladung eines eigenen aktiven Fahrzeugs im Status defekt, verbraucht oder desinfektion_noetig oder aufgebraucht (Verbrauchsgut, ausgegeben >= menge). Mittel einer unbekannten oder aufgelösten Einheit und Material ohne Ort zählen unter „Ohne Einheit“; Material an UHS oder Bereitstellungsraum, Beladung eines beendeten Fahrzeugs und herausgenommenes Material zählen nicht. Folge: sortier, dann id, „Ohne Einheit“ zuletzt. Jeder Fall steht für sich.",
+    "_regel": "LLH-1929: Ausfall je Einheit wie die Tönung des Meldebilds (toenungsGruende über frontend/src/lage/ausfallJeEinheit.ts; Server: einsatz::ausfall). Jede aktive Einheit zählt nur ihre EIGENEN Mittel: aktives Personal und aktive Fahrzeuge mit ihrer einheit_id in der Statuskategorie nicht_verfuegbar (entfällt, wenn der Status der Einheit selbst nicht_verfuegbar ist); Personal, dessen Status das Pause-Kennzeichen trägt (status_pause, LLH-2372), ist kein Ausfall, dazu Material mit Ort an der Einheit oder als Beladung eines eigenen aktiven Fahrzeugs im Status defekt, verbraucht oder desinfektion_noetig oder aufgebraucht (Verbrauchsgut, ausgegeben >= menge). Mittel einer unbekannten oder aufgelösten Einheit und Material ohne Ort zählen unter „Ohne Einheit“; Material an UHS oder Bereitstellungsraum, Beladung eines beendeten Fahrzeugs und herausgenommenes Material zählen nicht. Folge: sortier, dann id, „Ohne Einheit“ zuletzt. Jeder Fall steht für sich.",
     "faelle": [
       {
         "name": "eigene Mittel, Folge der Einheitenliste",
@@ -204,6 +204,22 @@
           { "name": "im Bereitstellungsraum, defekt", "einheit_id": null, "einsatz_fahrzeug_id": null, "uhs_id": null, "br_id": 1, "status": "defekt", "art": "geraet", "menge": 1, "ausgegeben": 0, "beendet": false }
         ],
         "erwartet": []
+      },
+      {
+        "name": "Pause ist kein Ausfall (LLH-2372)",
+        "einheiten": [
+          { "id": 1, "name": "Sanitätszug", "sortier": 1, "aufgeloest": false, "status_kategorie": null },
+          { "id": 2, "name": "Betreuungsgruppe", "sortier": 2, "aufgeloest": false, "status_kategorie": null }
+        ],
+        "personal": [
+          { "name": "Sanitätszug, in Pause", "einheit_id": 1, "status_kategorie": "nicht_verfuegbar", "status_pause": true, "beendet": false },
+          { "name": "Betreuungsgruppe, in Pause", "einheit_id": 2, "status_kategorie": "nicht_verfuegbar", "status_pause": true, "beendet": false },
+          { "name": "Betreuungsgruppe, abgemeldet", "einheit_id": 2, "status_kategorie": "nicht_verfuegbar", "status_pause": false, "beendet": false },
+          { "name": "ohne Einheit, in Pause", "einheit_id": null, "status_kategorie": "nicht_verfuegbar", "status_pause": true, "beendet": false }
+        ],
+        "fahrzeuge": [],
+        "material": [],
+        "erwartet": ["Betreuungsgruppe"]
       }
     ]
   }
