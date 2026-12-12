@@ -13151,12 +13151,18 @@
         "description": "Stand des gültigen Org-QR (`GET /api/helper-devices/invitations`): wann er erstellt wurde und\nwie oft er eingelöst ist. Den Code trägt nur die Antwort auf das Anlegen.",
         "required": [
           "created_at",
-          "redemptions"
+          "redemptions",
+          "pending_limit"
         ],
         "properties": {
           "created_at": {
             "type": "string",
             "description": "Erstellt, UTC im SQLite-Format."
+          },
+          "pending_limit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Höchstzahl offener Anträge der Organisation ([`ANTRAEGE_OFFEN_MAX`], LLH-2398); ab ihr\nweist der Server neue Anträge mit 422 `requests_limit` ab."
           },
           "redemptions": {
             "type": "integer",

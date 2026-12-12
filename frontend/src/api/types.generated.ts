@@ -5304,6 +5304,12 @@ export interface components {
             created_at: string;
             /**
              * Format: int64
+             * @description Höchstzahl offener Anträge der Organisation ([`ANTRAEGE_OFFEN_MAX`], LLH-2398); ab ihr
+             *     weist der Server neue Anträge mit 422 `requests_limit` ab.
+             */
+            pending_limit: number;
+            /**
+             * Format: int64
              * @description Wie oft ein Antrag den Code eingelöst hat.
              */
             redemptions: number;

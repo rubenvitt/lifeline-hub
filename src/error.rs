@@ -98,6 +98,16 @@ pub enum AppError {
         grund: &'static str,
         retry_after_s: u64,
     },
+    /// Abweisung einer Route der Helfer-App mit maschinenlesbarem Grund (LLH-2398): `{error,
+    /// reason}` wie `routes::helfer::abgewiesen`, weil die Apps `reason` lesen (das Web liest
+    /// `grund`). Mit `retry_after_s` zusätzlich der Kopf `Retry-After` in Sekunden. Anders als die
+    /// fertige `Response` geht sie durch `?` und aus einer Schreibtransaktion heraus.
+    HelferAbgewiesen {
+        status: StatusCode,
+        meldung: String,
+        reason: &'static str,
+        retry_after_s: Option<u64>,
+    },
     /// Die Person steht in keiner Liste dieser Sitzung (404, LLH-1682, Change
     /// `l3vfnpdz-personen-zeilenabgleich` D4): `{error, grund: "nicht_in_liste"}`. Additiv zum
     /// Umschlag wie [`AppError::Zeilen`], damit der Client sie vom 404 einer unbekannten Route
@@ -238,7 +248,8 @@ impl std::fmt::Display for AppError {
             AppError::UnprocessableGrund { meldung, .. }
             | AppError::ConflictGrund { meldung, .. }
             | AppError::TooManyRequestsGrund { meldung, .. }
-            | AppError::ServiceUnavailableGrund { meldung, .. } => write!(f, "{meldung}"),
+            | AppError::ServiceUnavailableGrund { meldung, .. }
+            | AppError::HelferAbgewiesen { meldung, .. } => write!(f, "{meldung}"),
             AppError::Database(e) => write!(f, "Datenbankfehler: {e}"),
             AppError::Internal(m) => write!(f, "{m}"),
             AppError::NotImplemented(m) => write!(f, "{m}"),
@@ -328,6 +339,7 @@ impl AppError {
             AppError::TooManyRequests(_) | AppError::TooManyRequestsGrund { .. } => {
                 StatusCode::TOO_MANY_REQUESTS
             }
+            AppError::HelferAbgewiesen { status, .. } => *status,
             AppError::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
             AppError::UpgradeRequired(_) => StatusCode::UPGRADE_REQUIRED,
             AppError::Zeilen { .. } => StatusCode::UNPROCESSABLE_ENTITY,
@@ -476,6 +488,24 @@ impl IntoResponse for AppError {
         | AppError::ConflictGrund { meldung, grund } = self
         {
             return (status, Json(json!({ "error": meldung, "grund": grund }))).into_response();
+        }
+        if let AppError::HelferAbgewiesen {
+            meldung,
+            reason,
+            retry_after_s,
+            ..
+        } = self
+        {
+            let body = Json(json!({ "error": meldung, "reason": reason }));
+            return match retry_after_s {
+                Some(s) => (
+                    status,
+                    [(axum::http::header::RETRY_AFTER, s.to_string())],
+                    body,
+                )
+                    .into_response(),
+                None => (status, body).into_response(),
+            };
         }
         if let AppError::ServiceUnavailableGrund { meldung, grund } = self {
             return (status, Json(json!({ "error": meldung, "reason": grund }))).into_response();
@@ -656,6 +686,42 @@ mod tests {
         let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
         let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(json["grund"], "sendegrenze");
+    }
+
+    /// LLH-2398: die Abweisung der Helfer-App trägt `reason` (nicht `grund`), ihren Status und
+    /// nur mit `retry_after_s` den Kopf `Retry-After`.
+    #[tokio::test]
+    async fn helfer_abgewiesen_traegt_reason_und_status() {
+        let resp = AppError::HelferAbgewiesen {
+            status: StatusCode::UNPROCESSABLE_ENTITY,
+            meldung: "Zu viele".into(),
+            reason: "requests_limit",
+            retry_after_s: None,
+        }
+        .into_response();
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(resp
+            .headers()
+            .get(axum::http::header::RETRY_AFTER)
+            .is_none());
+        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["error"], "Zu viele");
+        assert_eq!(json["reason"], "requests_limit");
+        assert!(json.get("grund").is_none());
+
+        let resp = AppError::HelferAbgewiesen {
+            status: StatusCode::TOO_MANY_REQUESTS,
+            meldung: "Später".into(),
+            reason: "join_limit",
+            retry_after_s: Some(42),
+        }
+        .into_response();
+        assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            resp.headers().get(axum::http::header::RETRY_AFTER).unwrap(),
+            "42"
+        );
     }
 
     #[tokio::test]

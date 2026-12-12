@@ -47,7 +47,7 @@ const GRUPPEN = [
 
 interface Stand {
   liste?: HelferGeraetAnzeige[];
-  qr?: { created_at: string; redemptions: number } | null;
+  qr?: { created_at: string; redemptions: number; pending_limit: number } | null;
 }
 
 /** Handler der Seite; `aufrufe` sammelt jede Anfrage, die nicht ein Abruf ist. */
@@ -338,7 +338,7 @@ describe('HelferGeraeteTab', () => {
     });
 
     it('mit Stand, aber ohne Code: „gültig seit“ mit Ersetzen … und Widerrufen …', async () => {
-      handler({ qr: { created_at: '2026-12-01 17:04:00', redemptions: 7 } });
+      handler({ qr: { created_at: '2026-12-01 17:04:00', redemptions: 7, pending_limit: 100 } });
       renderTab();
       const feld = await screen.findByRole('region', { name: 'Org-QR' });
       expect(await within(feld).findByText(/gültig seit/)).toBeInTheDocument();
@@ -349,7 +349,9 @@ describe('HelferGeraeteTab', () => {
     });
 
     it('Ersetzen … fragt zurück und legt erst dann einen neuen an', async () => {
-      const aufrufe = handler({ qr: { created_at: '2026-12-01 17:04:00', redemptions: 0 } });
+      const aufrufe = handler({
+        qr: { created_at: '2026-12-01 17:04:00', redemptions: 0, pending_limit: 100 },
+      });
       renderTab();
       const feld = await screen.findByRole('region', { name: 'Org-QR' });
       await userEvent.click(await within(feld).findByRole('button', { name: 'Ersetzen …' }));
@@ -361,7 +363,9 @@ describe('HelferGeraeteTab', () => {
     });
 
     it('Widerrufen … fragt zurück und ruft revoke', async () => {
-      const aufrufe = handler({ qr: { created_at: '2026-12-01 17:04:00', redemptions: 0 } });
+      const aufrufe = handler({
+        qr: { created_at: '2026-12-01 17:04:00', redemptions: 0, pending_limit: 100 },
+      });
       renderTab();
       const feld = await screen.findByRole('region', { name: 'Org-QR' });
       await userEvent.click(await within(feld).findByRole('button', { name: 'Widerrufen …' }));
@@ -369,6 +373,41 @@ describe('HelferGeraeteTab', () => {
       expect(aufrufe).toEqual([]);
       await userEvent.click(within(dialog).getByRole('button', { name: 'Org-QR widerrufen' }));
       await waitFor(() => expect(aufrufe).toEqual(['POST /api/helper-devices/invitations/revoke']));
+    });
+
+    it('ab der Obergrenze offener Anträge: Hinweis im Paneel „Beantragt“ mit „Org-QR ersetzen …“ (LLH-2398)', async () => {
+      const aufrufe = handler({
+        qr: { created_at: '2026-12-01 17:04:00', redemptions: 2, pending_limit: 2 },
+      });
+      renderTab();
+      const beantragt = await screen.findByRole('region', { name: 'Beantragt' });
+      expect(
+        await within(beantragt).findByText(
+          /offene Anträge: neue Anträge aus der App werden abgewiesen/,
+        ),
+      ).toBeInTheDocument();
+      await userEvent.click(within(beantragt).getByRole('button', { name: 'Org-QR ersetzen …' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Org-QR ersetzen?' });
+      expect(aufrufe).toEqual([]);
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Org-QR ersetzen' }));
+      await waitFor(() => expect(aufrufe).toEqual(['POST /api/helper-devices/invitations']));
+    });
+
+    it('unter der Obergrenze und ohne Org-QR kein Hinweis', async () => {
+      handler({ qr: { created_at: '2026-12-01 17:04:00', redemptions: 2, pending_limit: 3 } });
+      const { unmount } = renderTab();
+      const beantragt = await screen.findByRole('region', { name: 'Beantragt' });
+      await within(screen.getByRole('region', { name: 'Org-QR' })).findByText(/gültig seit/);
+      expect(within(beantragt).queryByText(/werden abgewiesen/)).toBeNull();
+      unmount();
+
+      handler({ qr: null });
+      renderTab();
+      const ohneQr = await screen.findByRole('region', { name: 'Beantragt' });
+      await within(screen.getByRole('region', { name: 'Org-QR' })).findByRole('button', {
+        name: 'Org-QR erstellen',
+      });
+      expect(within(ohneQr).queryByText(/werden abgewiesen/)).toBeNull();
     });
 
     it('Drucken … öffnet das Blatt mit Adresse und Org-Code zum Eintippen (LLH-2530)', async () => {

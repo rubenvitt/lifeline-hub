@@ -7,7 +7,8 @@
 //!   Admin-Spur.
 //! - Antrag des Geräts (`POST /api/helper-devices/enroll`): öffentlich, gedrosselt wie das
 //!   Einlösen einer Helfer-Einladung (Fehlversuche über `rate_limit::code::Weg::HelferGeraet`,
-//!   gelungene Anträge über `rate_limit::helfer_einloesung`).
+//!   gelungene Anträge über `rate_limit::helfer_einloesung`); getrennt davon höchstens
+//!   `geraet::ANTRAEGE_OFFEN_MAX` offene Anträge je Organisation (LLH-2398).
 //! - Routen mit dem Geräteschlüssel stehen in `helfer::geraet::HELFERGERAET_ROUTEN`:
 //!   `GET /api/helper-devices/me`, das als einzige jeden Zustand beantwortet
 //!   ([`HelferGeraetSelbst`]); Katalog, Liste der laufenden Einsätze, Zielliste eines Einsatzes und
@@ -297,8 +298,10 @@ async fn fehlversuch(state: &AppState, peer_ip: Option<IpAddr>) {
 /// Freischaltung. 201 `{key, state: "pending"}`.
 ///
 /// 400 Name oder Gerätename leer, zu lang oder mit Steuerzeichen; 401 Code unbekannt oder
-/// widerrufen (zählt als Fehlversuch der Adresse); 429 nach zehn Fehlversuchen oder zu vielen
-/// gelungenen Anträgen bzw. Einlösungen der Adresse.
+/// widerrufen (zählt als Fehlversuch der Adresse); 422 `{reason: "requests_limit"}`, wenn die
+/// Organisation schon [`geraet::ANTRAEGE_OFFEN_MAX`] offene Anträge hat (zählt weder als
+/// Fehlversuch noch als gelungener Antrag der Adresse, LLH-2398); 429 nach zehn Fehlversuchen oder
+/// zu vielen gelungenen Anträgen bzw. Einlösungen der Adresse.
 pub async fn beantragen(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
@@ -541,7 +544,8 @@ enum NichtBeigetreten {
 /// Spiegel, der nicht vermittelbar ist; 503 `{reason: "relay_backlog"}`, wenn der Ausgang des
 /// Einsatzes voll ist; 422 Ziel fremd, `{reason: "person_tracking_needs_tracking"}`
 /// `track_person` ohne `track`, `{reason: "tracking_not_allowed"}` ein Häkchen, das die
-/// Organisation nicht erlaubt.
+/// Organisation nicht erlaubt; 429 `{reason: "join_limit"}` mit `Retry-After`, wenn das Gerät in
+/// der letzten Stunde schon zehn Kopplungen angelegt hat ([`geraet::check_beitritt_frei`]).
 pub async fn beitreten(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
@@ -556,9 +560,7 @@ pub async fn beitreten(
         return Ok(crate::routes::helfer::personensitzung_abgewiesen());
     }
     let profil = anmeldung::check_profil(body.profile)?;
-    if let Err(abgewiesen) = anmeldung::check_ortungshaekchen(body.track, body.track_person) {
-        return Ok(abgewiesen);
-    }
+    anmeldung::check_ortungshaekchen(body.track, body.track_person)?;
     let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, g.org_id).await?;
     if !anmeldung::is_ortungswunsch_erlaubt(ortung, body.track, body.track_person) {
         return Ok(crate::routes::helfer::ortung_nicht_erlaubt());
@@ -587,6 +589,9 @@ pub async fn beitreten(
             ausgang::check_platz(conn, einsatz_id).await?;
         }
         let ziel = anmeldung::check_ziel_optional(conn, einsatz_id, body.target).await?;
+        // Jedes Beitreten legt ein Kopplungskonto an: höchstens `BEITRITTE_MAX` je Gerät und
+        // Fenster (429 `join_limit`, LLH-2398).
+        geraet::check_beitritt_frei(conn, g.geraet_id).await?;
         let mut abgemeldet = Vec::new();
         let mut beendet = Vec::new();
         for offen in geraet::offene_kopplungen(conn, g.geraet_id).await? {
