@@ -69,22 +69,18 @@ pub async fn pruefe(
     .fetch_one(pool)
     .await?;
 
-    // Ein Spiegel ohne volle Freigabestufe liefert dem Monitor keine Lage (`public_api::lage`).
-    let stufe = crate::routes::lagebild_extern::load_freigabestufe(pool, einsatz_id).await?;
-    let monitors: i64 = if crate::public_api::lage::is_lage_vollstaendig(stufe) {
-        sqlx::query_scalar(
-            "SELECT COUNT(*) FROM maschinenzugang_freigabe mf \
-             JOIN maschinenzugang z ON z.id = mf.zugang_id \
-             WHERE mf.einsatz_id = ? AND z.zustand = 'aktiv' \
-               AND (z.gueltig_bis IS NULL OR z.gueltig_bis > datetime('now')) \
-               AND EXISTS (SELECT 1 FROM json_each(z.scopes) WHERE value = 'lage:read')",
-        )
-        .bind(einsatz_id)
-        .fetch_one(pool)
-        .await?
-    } else {
-        0
-    };
+    // Gezählt wird nur an dieser Instanz: Freigeben geht nicht an einem Spiegel, und was ein
+    // Spiegel an seinen eigenen Links zeigt, sieht die führende Stelle nicht.
+    let monitors: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM maschinenzugang_freigabe mf \
+         JOIN maschinenzugang z ON z.id = mf.zugang_id \
+         WHERE mf.einsatz_id = ? AND z.zustand = 'aktiv' \
+           AND (z.gueltig_bis IS NULL OR z.gueltig_bis > datetime('now')) \
+           AND EXISTS (SELECT 1 FROM json_each(z.scopes) WHERE value = 'lage:read')",
+    )
+    .bind(einsatz_id)
+    .fetch_one(pool)
+    .await?;
 
     let names = if text.trim().is_empty() {
         Vec::new()
