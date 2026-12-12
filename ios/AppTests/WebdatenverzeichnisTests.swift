@@ -90,8 +90,12 @@ final class WebdatenverzeichnisTests: XCTestCase {
             server.stop()
             try? await WKWebsiteDataStore.remove(forIdentifier: id)
         }
-        let kandidaten = Webdatenverzeichnis.wurzeln().map {
-            $0.appendingPathComponent(id.uuidString, isDirectory: true)
+        // WebKit benennt das Verzeichnis womöglich klein geschrieben (WTF::UUID); das Dateisystem
+        // des Geräts unterscheidet Groß und Klein.
+        let kandidaten = Webdatenverzeichnis.wurzeln().flatMap { wurzel in
+            [id.uuidString, id.uuidString.lowercased()].map {
+                wurzel.appendingPathComponent($0, isDirectory: true)
+            }
         }
         let konfiguration = WKWebViewConfiguration()
         konfiguration.websiteDataStore = WKWebsiteDataStore(forIdentifier: id)
@@ -112,13 +116,15 @@ final class WebdatenverzeichnisTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(200))
             speicher = kandidaten.first { Self.hatInhalt($0) }
         }
-        // Für die Meldung: wo im Container der App liegt etwas mit dieser UUID?
-        let imContainer = Array(
-            (FileManager.default.subpaths(atPath: URL.homeDirectory.path) ?? [])
-                .filter { $0.contains(id.uuidString) }.prefix(20))
-        print("LLH-2382 Speicher \(id.uuidString) im Container: \(imContainer)")
+        // Für die Meldung: wohin legt WebKit den Speicher laut seiner Konfiguration, und wo liegt
+        // etwas mit dieser UUID? Im Simulator das ganze Gerät, nicht nur der Container der App
+        // (Lauf 48961082905: im Container lag nichts).
+        let konfiguriert = Self.konfigurierteOrte(konfiguration.websiteDataStore)
+        let fundorte = Self.fundorte(von: id.uuidString)
+        print("LLH-2382 Speicher \(id.uuidString): konfiguriert \(konfiguriert); Fundorte \(fundorte)")
         let gefunden = try XCTUnwrap(
-            speicher, "kein Speicher unter \(kandidaten.map(\.path)); im Container: \(imContainer)")
+            speicher,
+            "kein Speicher unter \(kandidaten.map(\.path)); konfiguriert \(konfiguriert); Fundorte \(fundorte)")
 
         try Webdatenverzeichnis.prepare()
 
@@ -127,6 +133,46 @@ final class WebdatenverzeichnisTests: XCTestCase {
         XCTAssertTrue(try isAusgenommen(gefunden))
         if let web { Webviewfabrik.close(web) }
         web = nil
+    }
+
+    /// Nur zur Diagnose: die Pfade aus WebKits Konfiguration des Speichers. Die Schnittstelle ist
+    /// nicht öffentlich; fehlt sie, bleibt die Liste leer.
+    private static func konfigurierteOrte(_ speicher: WKWebsiteDataStore) -> [String: String] {
+        guard speicher.responds(to: NSSelectorFromString("_configuration")),
+            let konfiguration = speicher.value(forKey: "_configuration") as? NSObject
+        else { return [:] }
+        var orte: [String: String] = [:]
+        for schluessel in [
+            "generalStorageDirectory", "_webStorageDirectory", "_indexedDBDatabaseDirectory",
+            "_cookieStorageFile", "networkCacheDirectory",
+        ] where konfiguration.responds(to: NSSelectorFromString(schluessel)) {
+            if let wert = konfiguration.value(forKey: schluessel) { orte[schluessel] = "\(wert)" }
+        }
+        return orte
+    }
+
+    /// Nur zur Diagnose: Pfade mit diesem Namen. Im Simulator ab dem Datenverzeichnis des Geräts
+    /// (`…/data/Containers/Data/Application/<App>` → `…/data`), sonst ab dem Container der App;
+    /// unlesbare Verzeichnisse überspringen statt abzubrechen.
+    private static func fundorte(von name: String) -> [String] {
+        var wurzel = URL.homeDirectory
+        while wurzel.pathComponents.count > 1, wurzel.lastPathComponent != "data" {
+            wurzel.deleteLastPathComponent()
+        }
+        if wurzel.lastPathComponent != "data" { wurzel = URL.homeDirectory }
+        guard
+            let durchlauf = FileManager.default.enumerator(
+                at: wurzel, includingPropertiesForKeys: nil, options: [],
+                errorHandler: { _, _ in true })
+        else { return [] }
+        var funde: [String] = []
+        while let eintrag = durchlauf.nextObject() as? URL {
+            guard eintrag.lastPathComponent.lowercased().contains(name.lowercased()) else { continue }
+            funde.append(eintrag.path)
+            durchlauf.skipDescendants()
+            if funde.count >= 20 { break }
+        }
+        return funde
     }
 
     private static func hatInhalt(_ verzeichnis: URL) -> Bool {
