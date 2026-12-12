@@ -433,7 +433,7 @@ function LageberichtDetail() {
         hinweis={zeigtAussen && aussenDialog ? aussenSatz(aussenDialog) : undefined}
         {...freigabe.dialog}
         // Bis die Namensprüfung da ist, geht die Freigabe nicht: sonst fiele die Warnung weg.
-        laeuft={freigabe.dialog.laeuft || aussenPruefung.isFetching}
+        prueftNoch={aussenPruefung.isFetching}
         // Ein Zeitstand in der Zukunft fragt hier nach, nicht beim Speichern: der Entwurf speichert
         // beim Verlassen des Felds, endgültig wird er erst mit der Freigabe (LLH-2468). Ebenso
         // Namen aus dem Einsatz in der Zusammenfassung (LLH-2334).
