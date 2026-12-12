@@ -862,6 +862,7 @@ export type LageberichtAbschnitt = S['LageberichtAbschnitt'];
 export type LageberichtAnzeige = S['LageberichtAnzeige'];
 export type DraftResponse = S['DraftResponse'];
 export type LanguageModelAvailability = S['LanguageModelAvailability'];
+export type OutboundCheck = S['OutboundCheck'];
 /** LFH-931: Listenzeile ohne Abschnitte; den Text liefert nur das Detail. */
 export type LageberichtKopf = S['LageberichtKopf'];
 

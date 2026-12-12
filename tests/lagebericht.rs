@@ -693,3 +693,201 @@ async fn fortschreiben_uebernimmt_den_stand_der_vorfassung() {
         .get("uebernommen_at")
         .is_none());
 }
+
+/// LLH-2334: Wohin die Zusammenfassung geht und ob sie Namen aus dem Einsatz nennt.
+#[tokio::test]
+async fn aussen_pruefung_zaehlt_empfaenger_und_findet_namen() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let uri = format!("/api/incidents/{einsatz}/situation-reports/outbound-check");
+
+    // Ohne Empfänger und ohne Text: nur Nullen.
+    let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(r#"{}"#)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v,
+        serde_json::json!({"links": 0, "monitors": 0, "names": []})
+    );
+
+    // Links: einer zählt; „öffentlich“, widerrufen und abgelaufen nicht.
+    for (hash, stufe, widerrufen, bis) in [
+        ("h1", "lagebild", false, None),
+        ("h2", "oeffentlich", false, None),
+        ("h3", "lagebild", true, None),
+        ("h4", "lagebild", false, Some("2000-01-01 00:00:00")),
+    ] {
+        sqlx::query(
+            "INSERT INTO lagebild_freigabe (einsatz_id, empfaenger, stufe, schluessel_hash, \
+             gueltig_bis, widerrufen_at) VALUES (?, 'Kreis', ?, ?, ?, \
+             CASE WHEN ? THEN datetime('now') END)",
+        )
+        .bind(einsatz)
+        .bind(stufe)
+        .bind(hash)
+        .bind(bis)
+        .bind(widerrufen)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    // Monitore: aktiver Zugang mit „Lage lesen“ zählt; wartend oder ohne Scope nicht.
+    for (id, scopes, zustand) in [
+        ("z1", r#"["lage:read"]"#, "aktiv"),
+        ("z2", r#"["lage:read"]"#, "wartet"),
+        ("z3", r#"["rechner:use"]"#, "aktiv"),
+    ] {
+        sqlx::query(
+            "INSERT INTO maschinenzugang (id, org_id, name, scopes, zustand) \
+             VALUES (?, (SELECT org_id FROM einsatz WHERE id = ?), ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(einsatz)
+        .bind(id)
+        .bind(scopes)
+        .bind(zustand)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO maschinenzugang_freigabe (zugang_id, einsatz_id) VALUES (?, ?)")
+            .bind(id)
+            .bind(einsatz)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    // Namen: Personen (stornierte nicht) und Personal.
+    for (nr, name, vorname, storniert) in [
+        (1, "Mustermann", "Erika", false),
+        (2, "Storno", "Hans", true),
+    ] {
+        sqlx::query(
+            "INSERT INTO einsatz_person (einsatz_id, registrier_nr, name, vorname, erfasst_von, \
+             geaendert_von, storniert_at) VALUES (?, ?, ?, ?, \
+             (SELECT id FROM benutzer LIMIT 1), (SELECT id FROM benutzer LIMIT 1), \
+             CASE WHEN ? THEN datetime('now') END)",
+        )
+        .bind(einsatz)
+        .bind(nr)
+        .bind(name)
+        .bind(vorname)
+        .bind(storniert)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    common::stammpersonal_disponieren(&app, &admin, einsatz, "Max Beispiel").await;
+
+    let text =
+        r#"{"text":"Frau MUSTERMANN versorgt, Storno und Beispiel vor Ort, Mustermannweg frei."}"#;
+    let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(text)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v,
+        serde_json::json!({"links": 1, "monitors": 1, "names": ["MUSTERMANN", "Beispiel"]})
+    );
+}
+
+/// LLH-2334: Links und Namen eines anderen Einsatzes zählen nicht; ein Beobachter darf die Prüfung
+/// nicht rufen (sie ist Teil der Freigabe und verriete ihm sonst Namen).
+#[tokio::test]
+async fn aussen_pruefung_nur_dieser_einsatz_und_nur_mit_schreibrecht() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let anderer = common::einsatz_anlegen_mit(&app, &admin, "Anderer").await;
+    sqlx::query(
+        "INSERT INTO lagebild_freigabe (einsatz_id, empfaenger, stufe, schluessel_hash) \
+         VALUES (?, 'Kreis', 'lagebild', 'h-anderer')",
+    )
+    .bind(anderer)
+    .execute(&pool)
+    .await
+    .unwrap();
+    common::stammpersonal_disponieren(&app, &admin, anderer, "Max Beispiel").await;
+
+    let uri = format!("/api/incidents/{einsatz}/situation-reports/outbound-check");
+    let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(r#"{"text":"Beispiel"}"#)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v,
+        serde_json::json!({"links": 0, "monitors": 0, "names": []})
+    );
+
+    let beo = benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    rolle_setzen(&app, &admin, einsatz, beo, "beobachter").await;
+    let erika = login_cookie(&app, "erika", "erikapw1").await;
+    let (s, _) = anfrage(&app, "POST", &uri, &erika, Some(r#"{"text":"Beispiel"}"#)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+}
+
+/// LLH-2334: Wer Lageberichte schreibt, aber die Personen nicht sehen darf, erfährt über die
+/// Prüfung nicht, ob ein eingetippter Name als Person im Einsatz geführt wird; das Personal, das
+/// er lesen darf, prüft sie weiter.
+#[tokio::test]
+async fn aussen_pruefung_nennt_nur_namen_aus_lesbaren_quellen() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    sqlx::query(
+        "INSERT INTO einsatz_person (einsatz_id, registrier_nr, name, vorname, erfasst_von, \
+         geaendert_von) VALUES (?, 1, 'Mustermann', 'Erika', \
+         (SELECT id FROM benutzer LIMIT 1), (SELECT id FROM benutzer LIMIT 1))",
+    )
+    .bind(einsatz)
+    .execute(&pool)
+    .await
+    .unwrap();
+    common::stammpersonal_disponieren(&app, &admin, einsatz, "Max Beispiel").await;
+    let fid = benutzer_anlegen(&app, &admin, "frieda", "keine").await;
+    rolle_setzen(&app, &admin, einsatz, fid, "fuehrungspersonal").await;
+    let frieda = login_cookie(&app, "frieda", "friedapw1").await;
+    let (s, _) = anfrage(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/module-overrides/personen"),
+        &admin,
+        Some(r#"{"sichtbar":false,"benoetigte_rolle":null}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/persons"),
+        &frieda,
+        None,
+    )
+    .await;
+    assert_eq!(
+        s,
+        StatusCode::FORBIDDEN,
+        "Vorbedingung: Personen nicht lesbar"
+    );
+
+    let uri = format!("/api/incidents/{einsatz}/situation-reports/outbound-check");
+    let text = Some(r#"{"text":"Mustermann und Beispiel vor Ort."}"#);
+    let (s, v) = anfrage(&app, "POST", &uri, &frieda, text).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["names"], serde_json::json!(["Beispiel"]));
+    let (s, v) = anfrage(&app, "POST", &uri, &admin, text).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["names"], serde_json::json!(["Mustermann", "Beispiel"]));
+}
+
+/// LLH-2334: Die Prüfung nimmt höchstens `TEXT_MAX` Zeichen; ein längerer Text ist 400.
+#[tokio::test]
+async fn aussen_pruefung_zu_langer_text_ist_400() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let uri = format!("/api/incidents/{einsatz}/situation-reports/outbound-check");
+    let max = lifeline_hub::lagebericht::aussen::TEXT_MAX;
+    let genau = serde_json::json!({ "text": "ä".repeat(max) }).to_string();
+    let (s, v) = anfrage(&app, "POST", &uri, &admin, Some(&genau)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let zu_lang = serde_json::json!({ "text": "ä".repeat(max + 1) }).to_string();
+    let (s, _) = anfrage(&app, "POST", &uri, &admin, Some(&zu_lang)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
