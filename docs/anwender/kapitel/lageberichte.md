@@ -229,7 +229,7 @@ der aktuelle Bericht noch nicht fortgeschrieben ist; eine Fortschreibung in Arbe
 
 Die „Zusammenfassung“ des jüngsten freigegebenen Lagevortrags zur Information geht mit der Freigabe
 nach außen: an jeden Link des [Lagebilds für Externe](lagebild-extern.md) der Stufe „Lagebild“,
-dort unter der Überschrift „Lagemeldung“, und an die
+dort unter der Überschrift „Lagebericht“, und an die
 [externen Lagemonitore](externe-lagemonitore.md). Sie geht so hinaus, wie sie freigegeben ist;
 Namen gehören vor der Freigabe nicht hinein. Die anderen Abschnitte und Vorlagen bleiben im
 System.
