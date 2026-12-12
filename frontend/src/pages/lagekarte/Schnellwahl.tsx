@@ -359,7 +359,12 @@ export default function Schnellwahl({
           eigenesQuelle.current = 'maus';
           closeThen(() => onEigenes(q));
         }}
-        style={{ ...werkzeugEintragStil(token), justifyContent: 'flex-start' }}
+        // Bricht in der schmalen Auswahl (zweck „tauschen“) um; ohne Polster stieße der Text an den Rand.
+        style={{
+          ...werkzeugEintragStil(token),
+          justifyContent: 'flex-start',
+          paddingBlock: token.paddingXXS,
+        }}
       >
         Eigenes Zeichen zusammensetzen …
       </Button>
