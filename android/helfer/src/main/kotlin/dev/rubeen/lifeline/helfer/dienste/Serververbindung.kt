@@ -131,8 +131,9 @@ interface Verbindung {
 /**
  * Verbindung zum Server der einen Kopplung (ADR-0101: nur an diesen Server und nur mit der Sitzung
  * dieser Kopplung). `HttpURLConnection` ohne gemeinsamen Cookie-Speicher und ohne Weiterleitungen:
- * das Cookie `lifeline_sid` nimmt die Verbindung aus `Set-Cookie` selbst an und schickt es selbst
- * mit; abgelegt wird es verschlüsselt in der [Sitzungsablage]. Jede Anfrage blockiert; Aufrufer
+ * das Cookie `lifeline_sid` (unter TLS `__Host-lifeline_sid`, LLH-2397) nimmt die Verbindung aus
+ * `Set-Cookie` selbst an und schickt es selbst mit; abgelegt wird nur sein Wert, verschlüsselt in
+ * der [Sitzungsablage]. Jede Anfrage blockiert; Aufrufer
  * rufen sie außerhalb des Hauptfadens.
  */
 class Serververbindung(
@@ -258,7 +259,7 @@ class Serververbindung(
             verbindung.useCaches = false
             verbindung.setRequestProperty("Accept", "text/event-stream")
             verbindung.setRequestProperty("User-Agent", kennung)
-            cookie?.let { verbindung.setRequestProperty("Cookie", "$COOKIE_NAME=$it") }
+            cookie?.let { verbindung.setRequestProperty("Cookie", cookieKopf(it)) }
             schluesselFuer(pfad)?.let { verbindung.setRequestProperty("Authorization", "Bearer $it") }
             val status = verbindung.responseCode
             uebernimmCookie(verbindung.headerFields)
@@ -305,7 +306,7 @@ class Serververbindung(
             verbindung.useCaches = false
             verbindung.setRequestProperty("Accept", "application/json")
             verbindung.setRequestProperty("User-Agent", kennung)
-            cookie?.let { verbindung.setRequestProperty("Cookie", "$COOKIE_NAME=$it") }
+            cookie?.let { verbindung.setRequestProperty("Cookie", cookieKopf(it)) }
             schluesselFuer(pfad)?.let { verbindung.setRequestProperty("Authorization", "Bearer $it") }
             if (body != null) {
                 val daten = body.toByteArray(Charsets.UTF_8)
@@ -334,22 +335,45 @@ class Serververbindung(
     /** Der Geräteschlüssel geht nur an die Routen des Geräts, nie an eine andere (ADR-0153). */
     private fun schluesselFuer(pfad: String): String? = schluessel?.takeIf { pfad.startsWith(GERAET_PFAD) }
 
-    /** Nimmt ein neues `lifeline_sid` aus `Set-Cookie` an; ein leeres oder abgelaufenes löscht es. */
+    /** Nimmt ein neues Sitzungs-Cookie aus `Set-Cookie` an; ein leeres oder abgelaufenes löscht es. */
     private fun uebernimmCookie(koepfe: Map<String?, List<String>>) {
         val zeilen = koepfe.entries.filter { it.key.equals("Set-Cookie", ignoreCase = true) }.flatMap { it.value }
-        for (zeile in zeilen) {
-            val neu = try {
-                HttpCookie.parse(zeile).firstOrNull { it.name == COOKIE_NAME }
-            } catch (_: IllegalArgumentException) {
-                null
-            } ?: continue
-            cookie = if (neu.value.isNullOrEmpty() || neu.hasExpired()) null else neu.value
-        }
+        cookie = sitzungAus(zeilen, cookie)
     }
 
     companion object {
         /** `SESSION_COOKIE` in src/auth/session.rs. */
         const val COOKIE_NAME = "lifeline_sid"
+
+        /** `SESSION_COOKIE_TLS` in src/auth/session.rs: der Name unter TLS (LLH-2397). */
+        const val COOKIE_NAME_TLS = "__Host-lifeline_sid"
+
+        /**
+         * Der `Cookie`-Kopf für die Sitzung. Die App spricht nur https (`ServerAdresse`); sie schickt
+         * die Sitzung unter beiden Namen, damit sie auch mit einem Server spricht, der `__Host-` noch
+         * nicht kennt. Ein neuer Server liest unter TLS nur `__Host-` (LLH-2397, ADR-0180), einer
+         * hinter einem Proxy ohne `X-Forwarded-Proto` nur den alten Namen.
+         */
+        fun cookieKopf(wert: String): String = "$COOKIE_NAME_TLS=$wert; $COOKIE_NAME=$wert"
+
+        /**
+         * Die Sitzung nach den `Set-Cookie`-Zeilen einer Antwort: `__Host-lifeline_sid` gilt vor
+         * `lifeline_sid` (beim Umschreiben löscht der Server das alte in derselben Antwort, LLH-2397),
+         * leer oder abgelaufen heißt abgemeldet, ohne beide bleibt [bisher].
+         */
+        fun sitzungAus(zeilen: List<String>, bisher: String?): String? {
+            val cookies = zeilen.flatMap { zeile ->
+                try {
+                    HttpCookie.parse(zeile)
+                } catch (_: IllegalArgumentException) {
+                    emptyList()
+                }
+            }
+            val neu = cookies.firstOrNull { it.name == COOKIE_NAME_TLS }
+                ?: cookies.firstOrNull { it.name == COOKIE_NAME }
+                ?: return bisher
+            return if (neu.value.isNullOrEmpty() || neu.hasExpired()) null else neu.value
+        }
 
         private const val TAG = "LifelineHelfer"
 

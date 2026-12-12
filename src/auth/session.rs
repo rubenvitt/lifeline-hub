@@ -8,8 +8,67 @@ use axum_extra::extract::cookie::CookieJar;
 use sqlx::SqlitePool;
 use std::sync::OnceLock;
 
-/// Name des Session-Cookies.
+/// Name des Session-Cookies ohne TLS (LAN, Dev). Unter TLS gilt [`SESSION_COOKIE_TLS`].
 pub const SESSION_COOKIE: &str = "lifeline_sid";
+
+/// Name des Session-Cookies unter TLS (LLH-2397, ADR-0180): das Präfix `__Host-` nimmt der
+/// Browser nur mit `Secure`, `Path=/` und ohne `Domain` an. Eine Nachbar-Subdomain kann es also
+/// nicht setzen (Cookie Tossing). Ohne TLS legte der Browser es gar nicht ab.
+pub const SESSION_COOKIE_TLS: &str = "__Host-lifeline_sid";
+
+/// Der Name des Session-Cookies für eine Anfrage, deren Transport [`SichererTransport`] ist
+/// (`secure`): unter TLS [`SESSION_COOKIE_TLS`], sonst [`SESSION_COOKIE`]. Setzen, Lesen und
+/// Räumen gehen alle über diese Wahl; unter TLS gilt ein Cookie ohne Präfix als „kein Cookie“.
+pub fn session_cookie_name(secure: bool) -> &'static str {
+    if secure {
+        SESSION_COOKIE_TLS
+    } else {
+        SESSION_COOKIE
+    }
+}
+
+/// Der Sitzungstoken aus dem Cookie, das zum Transport gehört ([`session_cookie_name`]). Der
+/// Name wird exakt verglichen: ein Cookie, das nur nach dem Kürzen von Leerzeichen so hieße,
+/// verwirft schon `axum_extra` mit dem ganzen Kopf (Nicht-ASCII, `tests/cookie_praefix.rs`).
+pub fn sitzungs_token(jar: &CookieJar, secure: bool) -> Option<&str> {
+    jar.get(session_cookie_name(secure)).map(|c| c.value())
+}
+
+/// Extractor: der Sitzungstoken der Anfrage aus dem Cookie ihres Transports
+/// ([`sitzungs_token`]), ungeprüft. Für Routen, die nach [`CurrentUser`] nur noch den Token
+/// brauchen (Push-Abos hängen an der Sitzung), ohne den Transport selbst zu bestimmen.
+#[derive(Debug, Clone)]
+pub struct SitzungsCookie(pub Option<String>);
+
+impl<S: Send + Sync> FromRequestParts<S> for SitzungsCookie {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let secure = cookie_secure() || weitergeleitet_als_https(&parts.headers);
+        let jar = CookieJar::from_headers(&parts.headers);
+        Ok(SitzungsCookie(
+            sitzungs_token(&jar, secure).map(str::to_string),
+        ))
+    }
+}
+
+/// Räumt das Session-Cookie des Transports. Das Löschen von `__Host-…` trägt selbst `Secure` und
+/// `Path=/`, sonst verwirft der Browser es. Unter TLS geht ein übrig gebliebenes Cookie ohne
+/// Präfix mit (Bestand von vor LLH-2397).
+pub fn sitzungs_cookie_raeumen(jar: CookieJar, secure: bool) -> CookieJar {
+    use axum_extra::extract::cookie::Cookie;
+    let jar = jar.remove(
+        Cookie::build((session_cookie_name(secure), ""))
+            .path("/")
+            .secure(secure)
+            .build(),
+    );
+    if secure {
+        jar.remove(Cookie::build((SESSION_COOKIE, "")).path("/").build())
+    } else {
+        jar
+    }
+}
 
 /// Prozessweit erzwungenes `Secure` (`true` bei eigenem TLS oder `--cookie-secure`,
 /// `Config::cookies_secure`; ungesetzt `false`). Hinter einem TLS-Proxy entscheidet zusätzlich
@@ -748,9 +807,9 @@ impl FromRequestParts<AppState> for CurrentUser {
         let jar = CookieJar::from_request_parts(parts, state)
             .await
             .expect("CookieJar-Extractor ist infallible");
-        let token = jar
-            .get(SESSION_COOKIE)
-            .map(|c| c.value().to_string())
+        let secure = cookie_secure() || weitergeleitet_als_https(&parts.headers);
+        let token = sitzungs_token(&jar, secure)
+            .map(str::to_string)
             .ok_or(AppError::Unauthorized)?;
 
         let (benutzer, geraet, kennung) = sitzung_aus_token(&state.pool, &token).await?;

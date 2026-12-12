@@ -46,13 +46,17 @@ final class OhneWeiterleitung: NSObject, URLSessionTaskDelegate, Sendable {
 /// Geräteschlüssel). Eine eigene `URLSession` ohne gemeinsamen Cookie-Speicher: das Cookie
 /// `lifeline_sid` nimmt die Verbindung aus `Set-Cookie` selbst an und schickt es selbst mit, die
 /// Ablage ist der Schlüsselbund (`Sitzungsablage`). So landet es nie in einer Datei des Systems.
+/// Unter TLS heißt es beim Server `__Host-lifeline_sid` (LLH-2397, ADR-0180); abgelegt wird nur
+/// der Wert, der Name folgt der Adresse (`cookieKopf`).
 /// Den Geräteschlüssel schickt sie nur als `Authorization: Bearer` und nur an
 /// `/api/helper-devices/…` (`geraetePfad`); die Heimat-Verbindung legt das Modell nur für die
 /// Adresse der Heimat an.
 @MainActor
 final class Serververbindung {
     /// `SESSION_COOKIE` in src/auth/session.rs.
-    static let cookieName = "lifeline_sid"
+    nonisolated static let cookieName = "lifeline_sid"
+    /// `SESSION_COOKIE_TLS` in src/auth/session.rs: der Name unter TLS (LLH-2397).
+    nonisolated static let cookieNameTLS = "__Host-lifeline_sid"
     /// Die einzigen Routen, an die der Geräteschlüssel geht (src/app.rs, ADR-0153).
     static let geraetePfad = "api/helper-devices/"
 
@@ -263,7 +267,7 @@ final class Serververbindung {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let cookie {
-            request.setValue("\(Self.cookieName)=\(cookie)", forHTTPHeaderField: "Cookie")
+            request.setValue(Self.cookieKopf(cookie, server: server), forHTTPHeaderField: "Cookie")
         }
         if let schluessel, pfad.hasPrefix(Self.geraetePfad) {
             request.setValue("Bearer \(schluessel)", forHTTPHeaderField: "Authorization")
@@ -294,15 +298,36 @@ final class Serververbindung {
         }
     }
 
-    /// Nimmt ein neues `lifeline_sid` aus `Set-Cookie` an; ein leeres oder abgelaufenes löscht es.
+    /// Der `Cookie`-Kopf für die Sitzung: an `https` unter beiden Namen, damit die App auch mit
+    /// einem Server spricht, der `__Host-` noch nicht kennt (ein neuer liest unter TLS nur ihn);
+    /// sonst nur unter dem alten (LLH-2397).
+    nonisolated static func cookieKopf(_ wert: String, server: URL) -> String {
+        if server.scheme?.lowercased() == "https" {
+            return "\(cookieNameTLS)=\(wert); \(cookieName)=\(wert)"
+        }
+        return "\(cookieName)=\(wert)"
+    }
+
+    /// Was `Set-Cookie` für die Sitzung sagt: `.some(nil)` löscht sie, `.some(wert)` ersetzt sie,
+    /// `nil` lässt sie stehen. `__Host-lifeline_sid` gilt vor `lifeline_sid`: der Server löscht
+    /// beim Umschreiben (LLH-2397) das alte Cookie in derselben Antwort, die das neue setzt.
+    nonisolated static func sitzungAus(_ cookies: [HTTPCookie], jetzt: Date = Date()) -> String?? {
+        guard
+            let neu = cookies.first(where: { $0.name == cookieNameTLS })
+                ?? cookies.first(where: { $0.name == cookieName })
+        else { return nil }
+        if neu.value.isEmpty || (neu.expiresDate.map { $0 <= jetzt } ?? false) {
+            return .some(nil)
+        }
+        return .some(neu.value)
+    }
+
+    /// Nimmt ein neues Sitzungs-Cookie aus `Set-Cookie` an; ein leeres oder abgelaufenes löscht es.
     private func uebernimmCookie(aus antwort: HTTPURLResponse, url: URL) {
         guard let kopf = antwort.value(forHTTPHeaderField: "Set-Cookie") else { return }
         let cookies = HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": kopf], for: url)
-        guard let neu = cookies.first(where: { $0.name == Self.cookieName }) else { return }
-        if neu.value.isEmpty || (neu.expiresDate.map { $0 <= Date() } ?? false) {
-            cookie = nil
-        } else {
-            cookie = neu.value
+        if let neu = Self.sitzungAus(cookies) {
+            cookie = neu
         }
     }
 }
