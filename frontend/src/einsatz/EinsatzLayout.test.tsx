@@ -582,7 +582,10 @@ describe('EinsatzLayout', () => {
     expect(raster.style.gridTemplateColumns).toMatch(
       /^minmax\(min-content, max-content\) minmax\(/,
     );
-    expect(raster.style.gridTemplateColumns).toMatch(/1fr\)$/);
+    expect(raster.style.gridTemplateColumns).toMatch(/1fr\) auto$/);
+    // Die dritte Spalte trägt „Helfer alarmieren“ (LLH-2567), nicht die rechte Gruppe: deren
+    // Breite setzt die Umbruchkante (alpha rot 12.12.2026).
+    expect(within(raster).getByRole('button', { name: 'Helfer alarmieren' })).toBeInTheDocument();
     // Der Behälter nimmt am Umbruch teil wie vorher beide Gruppen: Summe der Basen, Boden
     // `min-content` (fester Teil plus Trefffläche plus Lupe).
     expect(raster.style.minWidth).toBe('min-content');

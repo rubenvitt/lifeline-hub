@@ -148,7 +148,7 @@ describe('Kopfgruppen — der Einsatzname vor dem Suchfeld (LLH-1726)', () => {
     const spalten = kopfRasterSpalten(48);
     expect(spalten).toMatch(/^minmax\(min-content, max-content\) /);
     expect(spalten).toContain('calc(48px + 2 * var(--lfh-kopf-polsterung))');
-    expect(spalten).toMatch(/, 1fr\)$/);
+    expect(spalten).toMatch(/, 1fr\) auto$/);
   });
 
   it('bricht in kompakt nicht früher um als vorher — Basis 476 px, die Summe der alten Basen', () => {
