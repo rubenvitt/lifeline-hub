@@ -203,14 +203,6 @@ export interface SidebarProps {
   onPlatzierenAbbrechen: () => void;
   onAbschnittZeichnenStart: (id: number) => void;
   onZeichenPlatzierenAbbrechen: () => void;
-  /**
-   * Serienmodus des Platzierens: an heißt, ein erfolgreicher POST beendet den Platzier-Modus nicht;
-   * beendet wird über „Fertig".
-   */
-  zeichenSerie: boolean;
-  onZeichenSerieWechsel: (an: boolean) => void;
-  /** Bereits gesetzte Zeichen der laufenden Serie; 0 = noch keins (dann heißt Beenden „Abbrechen"). */
-  zeichenSerieAnzahl: number;
   onZeichenPlatzierenFertig: () => void;
   /**
    * Wo die Bedienung der Leistenmodi steht (Abbrechen/Fertig, Serien-Schalter, Griffwahl):

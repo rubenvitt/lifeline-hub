@@ -72,6 +72,7 @@ const FUNKTIONSQUELLEN: Readonly<Record<string, string>> = {
   '/src/geraet/KoppelnPage.tsx': 'Gerätetext, bleibt nach Entscheidung 3 des Entwurfs',
   '/src/geraet/KopplungBeendetPage.tsx': 'Gerätetext, bleibt nach Entscheidung 3 des Entwurfs',
   '/src/geraet/HelferWeichePage.tsx': 'Helfertext, bleibt nach Entscheidung 3 des Entwurfs',
+  '/src/zeichen/wortkatalog.ts': 'Suchwort zum Zeichen „Einsatzleiter“ (EL)',
 };
 
 function lieseQuellen(verzeichnis: string, praefix = '/src'): Record<string, string> {

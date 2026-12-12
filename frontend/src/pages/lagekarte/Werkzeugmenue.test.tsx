@@ -4,11 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { renderMitProviders } from '../../test/utils';
 import Werkzeugmenue, { werkzeugEintragStil, type WerkzeugmenueProps } from './Werkzeugmenue';
 import { FREIE_SKIZZE_VORGABEFARBE, ZONE_TYPEN } from './zonenStil';
-import { merkeZuletztVerwendet } from './zuletztVerwendet';
-import { START_ZEICHEN_SPEC } from './zeichenWahl';
 import { escGehoertOverlay } from './zeichnenEsc';
-
-const SPEICHER = 'lfh:lagekarte:zeichen-zuletzt-v2';
 
 function renderMenue(props: Partial<WerkzeugmenueProps> = {}) {
   const knopf = document.createElement('button');
@@ -18,9 +14,6 @@ function renderMenue(props: Partial<WerkzeugmenueProps> = {}) {
     id: 'werkzeugmenue-test',
     onSchliessen: vi.fn(),
     onZone: vi.fn(),
-    onZeichen: vi.fn(),
-    onWeitere: vi.fn(),
-    zeichenLaeuft: false,
     knopf: () => knopf,
     ...props,
   };
@@ -34,11 +27,12 @@ afterEach(() => {
 });
 
 describe('Werkzeugmenue (LLH-1038)', () => {
-  it('trägt die Gruppen „Flächen und Linien“ und „Taktisches Zeichen“, kein Messen', () => {
+  it('trägt nur „Flächen und Linien“: kein Messen, kein taktisches Zeichen (LLH-2575)', () => {
     renderMenue();
     const menue = screen.getByRole('dialog', { name: 'Zeichenwerkzeuge' });
     expect(within(menue).getByRole('group', { name: 'Flächen und Linien' })).toBeInTheDocument();
-    expect(within(menue).getByRole('group', { name: 'Taktisches Zeichen' })).toBeInTheDocument();
+    expect(within(menue).queryByRole('group', { name: 'Taktisches Zeichen' })).toBeNull();
+    expect(within(menue).queryByRole('button', { name: 'Weitere …' })).toBeNull();
     expect(within(menue).queryByRole('button', { name: /Mess|Strecke|Radius/ })).toBeNull();
   });
 
@@ -83,54 +77,6 @@ describe('Werkzeugmenue (LLH-1038)', () => {
   it('der Fokus steht beim Öffnen auf dem ersten Eintrag', () => {
     renderMenue();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Gefahrengebiet' }));
-  });
-
-  it('zuletzt verwendete Zeichen platzieren mit einem Tipp, ohne Picker', async () => {
-    merkeZuletztVerwendet({ zeichen_spec: START_ZEICHEN_SPEC });
-    const user = userEvent.setup();
-    const { props } = renderMenue();
-    const gruppe = screen.getByRole('group', { name: 'Zuletzt verwendet' });
-    const kacheln = within(gruppe).getAllByRole('button');
-    expect(kacheln).toHaveLength(1);
-    await user.click(kacheln[0]);
-    expect(props.onZeichen).toHaveBeenCalledWith({ zeichen_spec: expect.any(String) });
-    expect(props.onSchliessen).toHaveBeenCalled();
-  });
-
-  it('ohne zuletzt verwendete Zeichen bleibt „Weitere …“', () => {
-    renderMenue();
-    expect(screen.queryByRole('group', { name: 'Zuletzt verwendet' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Weitere …' })).toBeInTheDocument();
-  });
-
-  it('kaputter Speicher: keine Kacheln, kein Fehler', () => {
-    localStorage.setItem(SPEICHER, '{kaputt');
-    renderMenue();
-    expect(screen.queryByRole('group', { name: 'Zuletzt verwendet' })).toBeNull();
-  });
-
-  it('„Weitere …“ schließt das Menü und öffnet den Picker', async () => {
-    const user = userEvent.setup();
-    const { props } = renderMenue();
-    await user.click(screen.getByRole('button', { name: 'Weitere …' }));
-    expect(props.onSchliessen).toHaveBeenCalled();
-    expect(props.onWeitere).toHaveBeenCalledWith('maus');
-  });
-
-  it('„Weitere …“ per Finger: der Picker fokussiert das Suchfeld nicht', () => {
-    const { props } = renderMenue();
-    const weitere = screen.getByRole('button', { name: 'Weitere …' });
-    fireEvent.pointerDown(weitere, { pointerType: 'touch' });
-    fireEvent.click(weitere);
-    expect(props.onWeitere).toHaveBeenCalledWith('touch');
-  });
-
-  it('ein laufendes Zeichen: die Gruppe zeigt nur den Zustand', () => {
-    merkeZuletztVerwendet({ zeichen_spec: START_ZEICHEN_SPEC });
-    renderMenue({ zeichenLaeuft: true });
-    const gruppe = screen.getByRole('group', { name: 'Taktisches Zeichen' });
-    expect(within(gruppe).getByText('wird platziert')).toBeInTheDocument();
-    expect(within(gruppe).queryAllByRole('button')).toHaveLength(0);
   });
 
   it('Esc schließt das Menü, nimmt die Taste und gibt den Fokus an den Knopf', () => {

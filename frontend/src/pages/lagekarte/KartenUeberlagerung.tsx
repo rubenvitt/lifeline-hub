@@ -3,6 +3,7 @@ import {
   IconKompass,
   IconLineal,
   IconMinus,
+  IconOrtsmarke,
   IconPlus,
   IconSeitenleisteAuf,
   IconSeitenleisteZu,
@@ -15,6 +16,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
 } from 'react';
 import { Popover } from 'antd';
@@ -42,6 +44,9 @@ import './lagekarte.css';
 
 /** `data-lfh` des Knopfs „Zeichenwerkzeuge“ (LLH-1038). */
 export const ZEICHENWERKZEUGE_KNOPF = 'zeichenwerkzeuge-knopf';
+
+/** `data-lfh` des Knopfs „Zeichen“ (LLH-2575): Fokus-Rückgabe und Außenklick der Schnellwahl. */
+export const ZEICHEN_KNOPF = 'zeichen-knopf';
 
 /** Abstand der Überlagerungen zum Kartenrand — derselbe wie der des Kartenfusses. */
 export const UEBERLAGERUNG_RAND = 12;
@@ -356,6 +361,8 @@ function Kartenknopf({
   beschriftung,
   wort,
   onClick,
+  onPointerDown,
+  tastenkuerzel,
   kante,
   breite,
   farbe,
@@ -374,6 +381,10 @@ function Kartenknopf({
    */
   wort?: string;
   onClick: () => void;
+  /** Woher ein Druck kommt (Maus, Finger), bevor `onClick` läuft. */
+  onPointerDown?: (e: PointerEvent<HTMLButtonElement>) => void;
+  /** Tastenkürzel des Knopfs, nur in `aria-keyshortcuts` (`frontend/AGENTS.md`, Tastaturvertrag). */
+  tastenkuerzel?: string;
   kante: number;
   /** Breite des Knopfblocks ({@link kartenKnopfBreite}); alle Knöpfe des Blocks gleich breit. */
   breite: number;
@@ -400,6 +411,8 @@ function Kartenknopf({
       type="button"
       aria-label={beschriftung}
       aria-pressed={gedrueckt}
+      aria-keyshortcuts={tastenkuerzel}
+      onPointerDown={onPointerDown}
       aria-expanded={ausgeklappt}
       aria-controls={steuert}
       data-lfh={kennung}
@@ -482,6 +495,16 @@ interface KartenUeberlagerungProps {
    */
   zeichenwerkzeuge?: { offen: boolean; steuert: string; onUmschalten: () => void };
   /**
+   * Knopf „Zeichen“ (LLH-2575): klappt die Schnellwahl für taktische Zeichen auf und zu
+   * (`Schnellwahl.tsx`), Taste Z. `quelle` sagt, ob der Druck per Maus kam (Fokus ins Suchfeld).
+   * Ohne Schreibrecht nicht gesetzt → kein Knopf.
+   */
+  zeichen?: {
+    offen: boolean;
+    steuert: string;
+    onUmschalten: (quelle: 'maus' | 'touch') => void;
+  };
+  /**
    * Messwerkzeug an/aus. Steht auch ohne Schreibrecht da: gemessen wird nur, gespeichert nichts.
    * Nicht gesetzt (z. B. `personen/BetroffeneKarte.tsx`) → kein Knopf.
    */
@@ -504,6 +527,8 @@ export default function KartenUeberlagerung(props: KartenUeberlagerungProps) {
   const { token, rollen } = useRollen();
   const kante = kartenKnopfKante(token);
   const breite = kartenKnopfBreite(token);
+  // Woher der Druck auf „Zeichen“ kam: per Finger fokussiert die Schnellwahl ihr Suchfeld nicht.
+  const zeichenQuelle = useRef<'maus' | 'touch'>('maus');
   const blockStil: CSSProperties = {
     position: 'absolute',
     top: UEBERLAGERUNG_RAND,
@@ -612,6 +637,29 @@ export default function KartenUeberlagerung(props: KartenUeberlagerungProps) {
             gedrueckt={props.messenAktiv ?? false}
           >
             <IconLineal size={16} />
+          </Kartenknopf>
+        )}
+        {props.zeichen && (
+          <Kartenknopf
+            beschriftung="Zeichen setzen"
+            wort="Zeichen"
+            onClick={() => {
+              const quelle = zeichenQuelle.current;
+              zeichenQuelle.current = 'maus';
+              props.zeichen?.onUmschalten(quelle);
+            }}
+            onPointerDown={(e) => {
+              zeichenQuelle.current = e.pointerType === 'mouse' ? 'maus' : 'touch';
+            }}
+            tastenkuerzel="Z"
+            kante={kante}
+            breite={breite}
+            farbe={rollen.bedien}
+            ausgeklappt={props.zeichen.offen}
+            steuert={props.zeichen.offen ? props.zeichen.steuert : undefined}
+            kennung={ZEICHEN_KNOPF}
+          >
+            <IconOrtsmarke size={16} />
           </Kartenknopf>
         )}
         {props.zeichenwerkzeuge && (

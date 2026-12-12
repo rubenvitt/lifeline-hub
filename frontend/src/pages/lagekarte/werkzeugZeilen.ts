@@ -58,3 +58,6 @@ export function werkzeugZeilen(typen: readonly ZoneTypInfo[]): WerkzeugZeile[] {
     };
   });
 }
+
+/** `data-lfh` der Schnellwahl am Knopf „Zeichen“ (LLH-2575) — wie die des Werkzeugmenüs. */
+export const SCHNELLWAHL_KENNUNG = 'schnellwahl';
