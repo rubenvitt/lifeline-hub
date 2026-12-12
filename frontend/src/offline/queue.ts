@@ -936,6 +936,9 @@ export async function queueAltbestandUebernehmen(
 export interface QueueKonto {
   benutzer_id: number;
   instanz?: string;
+  /** Instanzweite Kennung des Kontos (LLH-2378), wo gemerkt: Gerätekonten derselben Instanz
+   *  tragen seither verschiedene Speicherkennungen. */
+  instanz_weit?: string;
 }
 
 /** Je Benutzer-ID die Kennungen, deren Zeilen zu den Konten gehören (`undefined` = ohne
@@ -985,7 +988,8 @@ export async function countQueueKonten(konten: readonly QueueKonto[]): Promise<n
  *
  * Instanz (LLH-2205): Ein Konto mit Kennung gibt seine Zeilen dieser Kennung und Altbestand ohne
  * Kennung ab (Gerätekonten melden sich nie wieder an, ohne diese Regel blieben Altzeilen beendeter
- * Kopplungen für immer liegen); ein Konto ohne Kennung nur Zeilen ohne Kennung, sonst bekäme das
+ * Kopplungen für immer liegen); seit LLH-2378 gilt ein Konto mit anderer Kennung, aber gleicher
+ * instanzweiter (`instanzWeit`), als dieselbe Instanz. Ein Konto ohne Kennung gibt nur Zeilen ohne Kennung ab, sonst bekäme das
  * Gerät die Zeilen einer Person dieser Instanz mit derselben ID. Ein Konto einer anderen Instanz
  * als `instanz` (oder mit Kennung, solange `instanz` unbekannt ist) gibt nichts ab; seine Zeilen
  * bleiben „nicht zugeordnet“.
@@ -994,10 +998,16 @@ export async function rebindQueueKonten(
   von: readonly QueueKonto[],
   nach: number,
   instanz?: string,
+  instanzWeit?: string,
 ): Promise<number> {
   const quellen = von.filter(
-    // Die instanzweite Kennung von vor LLH-2378 zählt wie keine (ADR-0179).
-    (k) => k.benutzer_id !== nach && (!wirksameKennung(k.instanz) || k.instanz === instanz),
+    // Die instanzweite Kennung von vor LLH-2378 zählt wie keine (ADR-0179). Seither hat jedes
+    // Gerätekonto seine eigene Kennung: dieselbe Instanz erkennt `instanz_weit`.
+    (k) =>
+      k.benutzer_id !== nach &&
+      (!wirksameKennung(k.instanz) ||
+        k.instanz === instanz ||
+        (!!instanzWeit && k.instanz_weit === instanzWeit)),
   );
   if (quellen.length === 0) return 0;
   const je = kennungenJeKonto(quellen, (k) => (k.instanz ? [k.instanz, undefined] : [undefined]));

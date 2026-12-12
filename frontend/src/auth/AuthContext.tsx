@@ -252,7 +252,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // `offline/fruehereKopplung.ts`). Nicht abgewartet, wirft nie. Nur serverbestätigt: ein
     // Gerät, das ohne Netz aus seinem Stand startet (LLH-2493, ADR-0165), weiß nicht, ob seine
     // Kopplung noch gilt.
-    if (b?.geraet && bestaetigt) void confirmGeraetKonto(b.id, b.geraet, b.speicher_kennung);
+    if (b?.geraet && bestaetigt)
+      void confirmGeraetKonto(b.id, b.geraet, b.speicher_kennung, b.speicher_kennung_instanz);
     benutzerRef.current = b;
     setzeErwartetenBenutzer(b?.id ?? null);
     // Speicherkennung der Instanz (LLH-2205): Vormerken bindet jede Zeile daran, und die
