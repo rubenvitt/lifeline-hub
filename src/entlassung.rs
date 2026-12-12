@@ -303,6 +303,11 @@ mod tests {
             "Vorprüfung der Sammel-Disposition (Personal und Fahrzeuge) liest auch beendete Zeilen, um „schon disponiert“ von „entlassen“ zu unterscheiden",
         ),
         (
+            "src/lagebericht/aussen.rs",
+            1,
+            "Namenswarnung vor der Freigabe der Zusammenfassung prüft jede Kraft des Einsatzes, auch entlassene: ihr Name gehört ebenso wenig nach außen (LLH-2334)",
+        ),
+        (
             "src/nachforderung/erwartet.rs",
             1,
             "Offene Menge der am Raum erwarteten Kräfte zieht jede verknüpfte Einheit ab, auch aufgelöste (sie war da, LLH-1387)",
