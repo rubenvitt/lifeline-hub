@@ -126,6 +126,113 @@ pub fn speicher_kennung(kennung: &str) -> String {
         .collect()
 }
 
+/// Speicherkennung eines Kontos (LLH-2378, ADR-0179): wie [`speicher_kennung`], aber mit der
+/// festen Kennung des Kontos (`benutzer.konto_kennung`) dahinter. `benutzer.id` wird
+/// wiedervergeben (gelöschtes Archiv-Platzhalterkonto, ältere Sicherung zurückgespielt); die
+/// Konto-Kennung nicht. So trennt der Browserspeicher, der (Benutzer-ID, Speicherkennung)
+/// vergleicht, auch zwei Konten gleicher ID. Die ersten 32 Hex-Zeichen (klein) von
+/// SHA-256(`"lifeline-speicher\0"` ‖ `instanz` ‖ `"\0"` ‖ `konto`).
+pub fn speicher_kennung_konto(instanz: &str, konto: &str) -> String {
+    use sha2::Digest;
+    let mut h = sha2::Sha256::new();
+    h.update(b"lifeline-speicher\0");
+    h.update(instanz.as_bytes());
+    h.update(b"\0");
+    h.update(konto.as_bytes());
+    h.finalize()
+        .iter()
+        .take(16)
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Ersetzt Kennung und Schlüsselpaar dieser Instanz durch neue (LLH-2378, Kommando
+/// `instanz-identitaet-erneuern`): für eine Kopie der Datenbank, die als zweite Instanz läuft.
+/// Alles andere in `instanz_identitaet` (Archiv-Schlüssel, Schalter) bleibt. Liefert die neue
+/// Identität.
+pub async fn erneuern(conn: &mut sqlx::SqliteConnection) -> anyhow::Result<Identitaet> {
+    let neu = Identitaet::create();
+    let n = sqlx::query(
+        "UPDATE instanz_identitaet SET kennung = ?, privat = ?, oeffentlich = ? WHERE id = 1",
+    )
+    .bind(&neu.kennung)
+    .bind(b64(&neu.schluessel.to_bytes()))
+    .bind(neu.oeffentlich_b64())
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    if n != 1 {
+        anyhow::bail!("diese Datenbank hat noch keine Instanzidentität; der Server legt sie beim ersten Start an");
+    }
+    Ok(neu)
+}
+
+/// Was [`erneuern_fuer_kopie`] getan hat, für die Ausgabe des Kommandos.
+#[derive(Debug)]
+pub struct Erneuert {
+    pub fingerabdruck_vorher: String,
+    pub fingerabdruck: String,
+    /// Beendete Sitzungen (Personen und gekoppelte Geräte).
+    pub sitzungen_beendet: i64,
+    /// Kopplungen zu anderen Instanzen, die stehen bleiben und neu gekoppelt werden müssen.
+    pub kopplungen: i64,
+}
+
+/// Kommando `instanz-identitaet-erneuern` (LLH-2378, ADR-0179): Eine Kopie der Datenbank, die
+/// als zweite Instanz laufen soll, bekommt eine eigene Identität. In einer Transaktion: neue
+/// Kennung und neues Schlüsselpaar ([`erneuern`]), alle Sitzungen beendet (die Kopie trägt sonst
+/// die Sitzungen des Originals), je Organisation ein Eintrag in der Admin-Spur. Kopplungen zu
+/// anderen Instanzen bleiben stehen (an ihnen hängen Spiegel und Führung); die Gegenstellen
+/// kennen nur den alten Schlüssel, also neu koppeln.
+pub async fn erneuern_fuer_kopie(pool: &SqlitePool) -> anyhow::Result<Erneuert> {
+    use crate::auth::admin_audit::{self, AdminAktion, Ziel, ZugangsAngaben};
+    let vorher = load(pool).await?.ok_or_else(|| {
+        anyhow::anyhow!(
+            "diese Datenbank hat noch keine Instanzidentität; der Server legt sie beim ersten Start an"
+        )
+    })?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let neu = erneuern(&mut tx).await?;
+    let sitzungen_beendet = i64::try_from(
+        sqlx::query("DELETE FROM session")
+            .execute(&mut *tx)
+            .await?
+            .rows_affected(),
+    )?;
+    let kopplungen: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM instanz_kopplung")
+        .fetch_one(&mut *tx)
+        .await?;
+    let orgs: Vec<i64> = sqlx::query_scalar("SELECT id FROM organisation ORDER BY id")
+        .fetch_all(&mut *tx)
+        .await?;
+    let angaben = ZugangsAngaben {
+        fingerabdruck: Some(neu.fingerabdruck()),
+        sitzungen_beendet: Some(sitzungen_beendet),
+        ..Default::default()
+    };
+    for org in orgs {
+        admin_audit::schreibe_ohne_akteur_tx_mit_angaben(
+            &mut tx,
+            AdminAktion::InstanzIdentitaetErneuert,
+            org,
+            crate::auth::admin_rolle::AKTEUR,
+            Ziel::Instanz(DIESE_INSTANZ),
+            angaben.clone(),
+        )
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(Erneuert {
+        fingerabdruck_vorher: vorher.fingerabdruck(),
+        fingerabdruck: neu.fingerabdruck(),
+        sitzungen_beendet,
+        kopplungen,
+    })
+}
+
+/// Ziel des Spur-Eintrags von [`erneuern_fuer_kopie`].
+pub const DIESE_INSTANZ: &str = "diese Instanz";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -175,6 +282,55 @@ mod tests {
         assert_eq!(s, speicher_kennung(kennung));
         assert_ne!(s, kennung);
         assert_ne!(s, speicher_kennung("00000000-0000-4000-8000-000000000001"));
+    }
+
+    /// LLH-2378: fester Vektor, einmal mit
+    /// `printf 'lifeline-speicher\0%s\0%s' <instanz> <konto> | sha256sum | cut -c1-32` bestimmt.
+    #[test]
+    fn speicher_kennung_konto_trennt_konten_derselben_instanz() {
+        let instanz = "00000000-0000-4000-8000-000000000000";
+        let konto = "11111111-1111-4111-8111-111111111111";
+        let s = speicher_kennung_konto(instanz, konto);
+        assert_eq!(s, "79ae114fead54fdef9b1507696578121");
+        assert_ne!(s, speicher_kennung(instanz));
+        assert_ne!(
+            s,
+            speicher_kennung_konto(instanz, "22222222-2222-4222-8222-222222222222")
+        );
+        assert_ne!(
+            s,
+            speicher_kennung_konto("00000000-0000-4000-8000-000000000001", konto)
+        );
+    }
+
+    #[tokio::test]
+    async fn erneuern_ersetzt_kennung_und_schluessel_und_behaelt_den_rest() {
+        let pool = crate::db::test_pool().await;
+        let alt = load_or_create(&pool).await.unwrap();
+        sqlx::query("UPDATE instanz_identitaet SET age_privat = 'AGE-SECRET-KEY-1TEST'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+        let neu = erneuern(&mut conn).await.unwrap();
+        drop(conn);
+        assert_ne!(neu.kennung, alt.kennung);
+        assert_ne!(neu.oeffentlich(), alt.oeffentlich());
+        let gelesen = load_or_create(&pool).await.unwrap();
+        assert_eq!(gelesen.kennung, neu.kennung);
+        assert_eq!(gelesen.oeffentlich(), neu.oeffentlich());
+        let age: Option<String> = sqlx::query_scalar("SELECT age_privat FROM instanz_identitaet")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(age.as_deref(), Some("AGE-SECRET-KEY-1TEST"));
+    }
+
+    #[tokio::test]
+    async fn erneuern_ohne_identitaet_scheitert() {
+        let pool = crate::db::test_pool().await;
+        let mut conn = pool.acquire().await.unwrap();
+        assert!(erneuern(&mut conn).await.is_err());
     }
 
     #[test]

@@ -157,7 +157,7 @@ pub async fn anlegen(
     };
     // Felder vor dem Replay und vor dem Zustand des Einsatzes (400/422 vor 409).
     repo::pruefe_eingabe(&eingabe)?;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     // Replay vor dem Aktiv-Gate.
     if let Some(cid) = eingabe.client_id.as_deref() {
         if let Some(anruf) = repo::nach_client_id(&state.pool, einsatz_id, cid).await? {

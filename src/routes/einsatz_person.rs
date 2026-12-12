@@ -618,7 +618,7 @@ pub async fn anlegen(
         ctx.fordere_zielmodul_erfassen::<crate::einsatz::modul::Meldungen>(&state.pool)
             .await?;
     }
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
 
     // Bereits committete Offline-Aktion nach Auth-/Schreib-/Modul-/Lese-Gates (LFH-769), aber
     // vor dem Aktiv-Gate erkennen. Die Einsatz-ID ist Teil des Lookups (kein Cross-Einsatz-Replay).
@@ -1971,7 +1971,7 @@ pub async fn sichten(
 ) -> Result<(StatusCode, Json<SichtungAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
     stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), person_id).await?;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let client_id = crate::routes::support::parse_client_id(body.client_id.as_deref())?;
     if let Some(cid) = client_id.as_deref() {
         if let Some(replay) = sichtung_repo::nach_client_id(&state.pool, einsatz_id, cid).await? {
@@ -2364,7 +2364,7 @@ pub async fn verbleib(
 ) -> Result<(StatusCode, Json<VerbleibAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
     stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), person_id).await?;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let client_id = crate::routes::support::parse_client_id(body.client_id.as_deref())?;
     if let Some(cid) = client_id.as_deref() {
         if let Some(replay) = verbleib_repo::nach_client_id(&state.pool, einsatz_id, cid).await? {
@@ -2770,7 +2770,7 @@ pub async fn notiz(
 ) -> Result<(StatusCode, Json<NotizAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
     stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), person_id).await?;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let client_id = crate::routes::support::parse_client_id(body.client_id.as_deref())?;
     if let Some(cid) = client_id.as_deref() {
         if let Some(replay) =

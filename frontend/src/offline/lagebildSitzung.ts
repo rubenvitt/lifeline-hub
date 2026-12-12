@@ -1,7 +1,7 @@
 import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
 import type { PersistedClient } from '@tanstack/query-persist-client-core';
 import { haeltGeraetStand } from '../api/queryKeys';
-import { gleicheIdentitaet, type SitzungsBenutzer } from '../auth/identitaet';
+import { gleicheIdentitaet, wirksameKennung, type SitzungsBenutzer } from '../auth/identitaet';
 import { warGeraet } from '../geraet/geraetMarke';
 import { fetchErfolgeVerfolgen } from './lagebildBestaetigung';
 import {
@@ -351,7 +351,9 @@ export function lagebildKennungNachtragen(
       !benutzer.speicher_kennung ||
       laufend === undefined ||
       laufend.benutzerId !== benutzer.id ||
-      laufend.instanz !== undefined
+      laufend.instanz === benutzer.speicher_kennung ||
+      // Ohne Kennung oder mit der instanzweiten von vor LLH-2378 (ADR-0179).
+      wirksameKennung(laufend.instanz) !== undefined
     ) {
       return;
     }

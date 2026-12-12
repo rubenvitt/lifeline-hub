@@ -918,7 +918,7 @@ pub async fn eintreffen(
         ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
             .await?;
     }
-    support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     // Replay vor dem Aktiv-Gate und vor jeder Zustandsprüfung (D8).
     if let Some(cid) = client_id.as_deref() {
         if let Some(b) = belegung_repo::mit_client_id(&state.pool, einsatz_id, cid).await? {

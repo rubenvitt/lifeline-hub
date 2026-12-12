@@ -46,7 +46,7 @@ pub async fn erfassen(
 ) -> Result<(StatusCode, Json<MassnahmeAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
     stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), person_id).await?;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let client_id = crate::routes::support::parse_client_id(body.client_id.as_deref())?;
     if let Some(cid) = client_id.as_deref() {
         if let Some(replay) = massnahme_repo::nach_client_id(&state.pool, einsatz_id, cid).await? {

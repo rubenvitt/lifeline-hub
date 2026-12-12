@@ -211,7 +211,7 @@ pub async fn quittieren(
     headers: HeaderMap,
     PfadParam(id): PfadParam<i64>,
 ) -> Result<StatusCode, AppError> {
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &benutzer)?;
     let jetzt_quittiert = repo::quittieren(&state.pool, id, benutzer.id)
         .await?
         .ok_or(AppError::NotFound)?;
@@ -304,7 +304,7 @@ pub async fn gelesen(
     JsonBody(eingabe): JsonBody<GelesenEingabe>,
 ) -> Result<StatusCode, AppError> {
     let ctx = ctx.0;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     crate::benachrichtigung::gelesen_bis(
         &state.pool,
         &state.live,

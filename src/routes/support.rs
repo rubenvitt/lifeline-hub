@@ -62,13 +62,19 @@ pub const OFFLINE_QUEUE_BENUTZER_ID_HEADER: &str = "x-offline-queue-benutzer-id"
 /// gueltigen aktuellen Session ausloest. Der Aufrufer muss diesen Guard vor jedem
 /// Idempotenz-Lookup und vor jedem Write ausfuehren.
 ///
-/// Seit LLH-2205 prüft er zusätzlich den Instanz-Kopf ([`OFFLINE_QUEUE_INSTANZ_HEADER`]) gegen die
-/// Speicherkennung dieser Instanz, damit alle Aufrufer die Prüfung ohne Änderung bekommen.
+/// Seit LLH-2205 prüft er zusätzlich den Instanz-Kopf ([`OFFLINE_QUEUE_INSTANZ_HEADER`]), seit
+/// LLH-2378 gegen die Speicherkennung **des Kontos** (ADR-0179), damit alle Aufrufer die Prüfung
+/// ohne Änderung bekommen. Deshalb nimmt er das Konto, nicht nur seine ID.
 pub fn fordere_offline_queue_benutzer(
     headers: &HeaderMap,
-    aktueller_benutzer_id: i64,
+    benutzer: &crate::auth::Benutzer,
 ) -> Result<(), AppError> {
-    pruefe_offline_queue_instanz(headers, crate::instanz::speicher_kennung_aktuell())?;
+    let aktueller_benutzer_id = benutzer.id;
+    pruefe_offline_queue_instanz(
+        headers,
+        crate::instanz::instanz_kennung_aktuell(),
+        benutzer.konto_kennung.as_deref(),
+    )?;
     let Some(erwartet) = headers.get(OFFLINE_QUEUE_BENUTZER_ID_HEADER) else {
         return Ok(());
     };
@@ -91,13 +97,31 @@ pub const OFFLINE_QUEUE_INSTANZ_HEADER: &str = "x-offline-queue-instanz";
 
 /// Optional, aber strikt: ohne Kopf wie bisher (ältere Clients), ein abweichender Wert ist 412
 /// ([`AppError::OfflineQueueInstanzMismatch`]). Der Client wählt Zeilen fremder Kennung gar nicht
-/// erst aus; die 412 ist der Riegel für ein Rennen (Instanzwechsel während des Sendens). Ohne
-/// bekannte Kennung (`eigen = None`, Tests ohne `main`) bleibt der Kopf ungeprüft.
-fn pruefe_offline_queue_instanz(headers: &HeaderMap, eigen: Option<&str>) -> Result<(), AppError> {
-    let (Some(eigen), Some(erwartet)) = (eigen, headers.get(OFFLINE_QUEUE_INSTANZ_HEADER)) else {
+/// erst aus; die 412 ist der Riegel für ein Rennen (Instanzwechsel während des Sendens) und für
+/// Zeilen eines gelöschten Kontos, dessen ID ein neues Konto bekommen hat (LLH-2378).
+///
+/// Passt die Speicherkennung des Kontos ([`identitaet::speicher_kennung_konto`]) oder, im
+/// Übergang, die instanzweite von vor LLH-2378 ([`identitaet::speicher_kennung`]): Tabs mit
+/// altem Bundle senden sie. Ohne bekannte Instanzkennung (`instanz = None`, Tests ohne `main`)
+/// bleibt der Kopf ungeprüft; ohne Konto-Kennung zählt nur die instanzweite.
+///
+/// [`identitaet::speicher_kennung_konto`]: crate::instanz::identitaet::speicher_kennung_konto
+/// [`identitaet::speicher_kennung`]: crate::instanz::identitaet::speicher_kennung
+fn pruefe_offline_queue_instanz(
+    headers: &HeaderMap,
+    instanz: Option<&str>,
+    konto: Option<&str>,
+) -> Result<(), AppError> {
+    let (Some(instanz), Some(erwartet)) = (instanz, headers.get(OFFLINE_QUEUE_INSTANZ_HEADER))
+    else {
         return Ok(());
     };
-    if erwartet.to_str().is_ok_and(|wert| wert.trim() == eigen) {
+    let Ok(wert) = erwartet.to_str().map(str::trim) else {
+        return Err(AppError::OfflineQueueInstanzMismatch);
+    };
+    let passt_konto = konto
+        .is_some_and(|k| wert == crate::instanz::identitaet::speicher_kennung_konto(instanz, k));
+    if passt_konto || wert == crate::instanz::identitaet::speicher_kennung(instanz) {
         Ok(())
     } else {
         Err(AppError::OfflineQueueInstanzMismatch)
@@ -1072,21 +1096,33 @@ mod tests {
 
     #[test]
     fn offline_queue_benutzer_ist_optional_aber_strikt_gebunden() {
+        let konto = crate::auth::Benutzer {
+            id: 7,
+            org_id: 1,
+            anzeigename: "Test".into(),
+            benutzername: "test".into(),
+            passwort_hash: String::new(),
+            system_rolle: crate::auth::SystemRolle::Keiner,
+            org_rolle: crate::auth::OrgRolle::Keine,
+            aktiv: true,
+            erstellt_at: String::new(),
+            konto_kennung: None,
+        };
         let mut headers = HeaderMap::new();
-        assert!(fordere_offline_queue_benutzer(&headers, 7).is_ok());
+        assert!(fordere_offline_queue_benutzer(&headers, &konto).is_ok());
 
         headers.insert(
             HeaderName::from_static(OFFLINE_QUEUE_BENUTZER_ID_HEADER),
             "7".parse().unwrap(),
         );
-        assert!(fordere_offline_queue_benutzer(&headers, 7).is_ok());
+        assert!(fordere_offline_queue_benutzer(&headers, &konto).is_ok());
 
         headers.insert(
             HeaderName::from_static(OFFLINE_QUEUE_BENUTZER_ID_HEADER),
             "8".parse().unwrap(),
         );
         assert!(matches!(
-            fordere_offline_queue_benutzer(&headers, 7),
+            fordere_offline_queue_benutzer(&headers, &konto),
             Err(AppError::OfflineQueueBenutzerMismatch)
         ));
 
@@ -1095,34 +1131,84 @@ mod tests {
             "keine-id".parse().unwrap(),
         );
         assert!(matches!(
-            fordere_offline_queue_benutzer(&headers, 7),
+            fordere_offline_queue_benutzer(&headers, &konto),
             Err(AppError::OfflineQueueBenutzerMismatch)
         ));
     }
 
-    /// LLH-2205: der Instanz-Kopf ist optional, aber strikt; ohne bekannte Speicherkennung (Tests
+    /// LLH-2205: der Instanz-Kopf ist optional, aber strikt; ohne bekannte Instanzkennung (Tests
     /// ohne `main`) wird er nicht geprüft.
     #[test]
     fn offline_queue_instanz_ist_optional_aber_strikt_gebunden() {
+        use crate::instanz::identitaet::speicher_kennung;
+        let instanz = "00000000-0000-4000-8000-000000000000";
         let mut headers = HeaderMap::new();
-        assert!(pruefe_offline_queue_instanz(&headers, Some("abc")).is_ok());
+        assert!(pruefe_offline_queue_instanz(&headers, Some(instanz), None).is_ok());
 
         headers.insert(
             HeaderName::from_static(OFFLINE_QUEUE_INSTANZ_HEADER),
-            "abc".parse().unwrap(),
+            speicher_kennung(instanz).parse().unwrap(),
         );
-        assert!(pruefe_offline_queue_instanz(&headers, Some("abc")).is_ok());
-        assert!(pruefe_offline_queue_instanz(&headers, None).is_ok());
+        assert!(pruefe_offline_queue_instanz(&headers, Some(instanz), None).is_ok());
+        assert!(pruefe_offline_queue_instanz(&headers, None, None).is_ok());
 
         headers.insert(
             HeaderName::from_static(OFFLINE_QUEUE_INSTANZ_HEADER),
             "fremd".parse().unwrap(),
         );
         assert!(matches!(
-            pruefe_offline_queue_instanz(&headers, Some("abc")),
+            pruefe_offline_queue_instanz(&headers, Some(instanz), Some("konto")),
             Err(AppError::OfflineQueueInstanzMismatch)
         ));
-        assert!(pruefe_offline_queue_instanz(&headers, None).is_ok());
+        assert!(pruefe_offline_queue_instanz(&headers, None, Some("konto")).is_ok());
+    }
+
+    /// LLH-2378: Eine Vormerkung des gelöschten Kontos trägt dessen Speicherkennung. Das neue
+    /// Konto mit derselben ID schreibt sie nicht (412); seine eigene Kennung und, im Übergang,
+    /// die instanzweite von vor LLH-2378 gehen durch.
+    #[test]
+    fn offline_queue_instanz_trennt_konten_gleicher_id() {
+        use crate::instanz::identitaet::{speicher_kennung, speicher_kennung_konto};
+        let instanz = "00000000-0000-4000-8000-000000000000";
+        let geloescht = "11111111-1111-4111-8111-111111111111";
+        let neu = "22222222-2222-4222-8222-222222222222";
+        let mit = |kennung: String| {
+            let mut h = HeaderMap::new();
+            h.insert(
+                HeaderName::from_static(OFFLINE_QUEUE_INSTANZ_HEADER),
+                kennung.parse().unwrap(),
+            );
+            h
+        };
+        assert!(matches!(
+            pruefe_offline_queue_instanz(
+                &mit(speicher_kennung_konto(instanz, geloescht)),
+                Some(instanz),
+                Some(neu)
+            ),
+            Err(AppError::OfflineQueueInstanzMismatch)
+        ));
+        assert!(pruefe_offline_queue_instanz(
+            &mit(speicher_kennung_konto(instanz, neu)),
+            Some(instanz),
+            Some(neu)
+        )
+        .is_ok());
+        assert!(pruefe_offline_queue_instanz(
+            &mit(speicher_kennung(instanz)),
+            Some(instanz),
+            Some(neu)
+        )
+        .is_ok());
+        // Ohne Konto-Kennung (Abfrage ohne die Spalte) zählt nur die instanzweite.
+        assert!(matches!(
+            pruefe_offline_queue_instanz(
+                &mit(speicher_kennung_konto(instanz, neu)),
+                Some(instanz),
+                None
+            ),
+            Err(AppError::OfflineQueueInstanzMismatch)
+        ));
     }
 
     #[derive(Deserialize)]

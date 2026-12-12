@@ -506,7 +506,7 @@ pub async fn anlegen(
     headers: HeaderMap,
     JsonBody(req): JsonBody<NeueMeldung>,
 ) -> Result<(StatusCode, Json<MeldungAnzeige>), AppError> {
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
 
     // Bereits committete Offline-Aktion nach Auth-/Schreib-/Modul-/Lese-Gates (LFH-769), aber
     // vor dem Aktiv-Gate erkennen.

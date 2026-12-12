@@ -276,7 +276,7 @@ pub async fn stand_melden(
     JsonBody(req): JsonBody<StandMelden>,
 ) -> Result<(StatusCode, Json<BezirkMeldungAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
-    support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let client_id = support::parse_client_id(req.client_id.as_deref())?;
     // Vorab-Lookup nach den Gates, vor der Aktiv-Prüfung und der Validierung: der Replay
     // bewertet den Body nicht, maßgeblich ist allein der Schlüssel (Muster `routes/meldung.rs`).

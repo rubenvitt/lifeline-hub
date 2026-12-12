@@ -581,16 +581,32 @@ pub async fn me(
         }
     };
     let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
-    let speicher_kennung = match crate::instanz::speicher_kennung_aktuell() {
+    let instanz_kennung = match crate::instanz::instanz_kennung_aktuell() {
         Some(k) => k.to_string(),
-        // Ohne `main` (Tests): dieselbe Ableitung aus der Kennung in der DB.
-        None => crate::instanz::identitaet::speicher_kennung(
-            &crate::instanz::identitaet::load_or_create(&state.pool)
+        // Ohne `main` (Tests): die Kennung aus der DB.
+        None => {
+            crate::instanz::identitaet::load_or_create(&state.pool)
                 .await
                 .map_err(|e| AppError::Internal(e.to_string()))?
-                .kennung,
-        ),
+                .kennung
+        }
     };
+    // Je Konto (LLH-2378, ADR-0179); die Anmeldung liest die Konto-Kennung mit. Fehlt sie doch,
+    // aus der DB, nie still die instanzweite: die trennt keine Konten gleicher ID.
+    let konto_kennung = match benutzer.konto_kennung.clone() {
+        Some(k) => k,
+        None => {
+            sqlx::query_scalar::<_, String>(
+                "SELECT konto_kennung FROM benutzer WHERE id = ? AND konto_kennung IS NOT NULL",
+            )
+            .bind(benutzer.id)
+            .fetch_one(&state.pool)
+            .await?
+        }
+    };
+    let speicher_kennung =
+        crate::instanz::identitaet::speicher_kennung_konto(&instanz_kennung, &konto_kennung);
+    let speicher_kennung_instanz = crate::instanz::identitaet::speicher_kennung(&instanz_kennung);
     let sitzung = sitzung.map(|SitzungKennung(k)| k);
     // Vor `conn`: zwei gleichzeitig gehaltene Verbindungen erschöpfen einen kleinen Pool (503).
     let sitzung_endet_spaetestens = match &sitzung {
@@ -605,6 +621,7 @@ pub async fn me(
         sitzung,
         sitzung_endet_spaetestens,
         speicher_kennung,
+        speicher_kennung_instanz,
         betreiber,
     }))
 }
@@ -627,10 +644,15 @@ pub struct MeAntwort {
     /// „Erneuern“ an. Fehlt bei einem gekoppelten Gerät und bei Altsitzungen ohne Höchstdauer.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sitzung_endet_spaetestens: Option<String>,
-    /// Speicherkennung dieser Instanz (LLH-2205, ADR-0128): der Client bindet jeden Satz im
-    /// Browserspeicher daran und sendet sie im Kopf `X-Offline-Queue-Instanz`. Abgeleitet aus der
-    /// Instanzidentität, bleibt über Neustarts und eine Wiederherstellung gleich.
+    /// Speicherkennung dieses Kontos an dieser Instanz (LLH-2205, LLH-2378, ADR-0179): der Client
+    /// bindet jeden Satz im Browserspeicher daran und sendet sie im Kopf
+    /// `X-Offline-Queue-Instanz`. Abgeleitet aus Instanzidentität und fester Konto-Kennung, bleibt
+    /// über Neustarts und eine Wiederherstellung gleich und unterscheidet Konten gleicher ID.
     pub speicher_kennung: String,
+    /// Die instanzweite Speicherkennung von vor LLH-2378 (ADR-0128), nur für den Übergang: Sätze,
+    /// die der Browser unter ihr aufhebt, übernimmt das Konto gleicher ID nach einer online
+    /// bestätigten Prüfung und schreibt seine `speicher_kennung` ein.
+    pub speicher_kennung_instanz: String,
     /// Ob das Konto Betreiber ist (LLH-2222, ADR-0135): nur dann zeigt die Verwaltung, was für den
     /// ganzen Server gilt (Datenträger, Anmeldewege schalten, Karten-Registry bearbeiten). Fehlt,
     /// wenn nicht.

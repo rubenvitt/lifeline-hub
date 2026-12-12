@@ -1253,6 +1253,19 @@ pub enum Command {
         /// Benutzername des Kontos.
         benutzername: String,
     },
+    /// Einer Kopie der Datenbank, die als zweite Instanz laufen soll, eine eigene Identität geben
+    /// (LLH-2378, ADR-0179).
+    ///
+    /// Neue Kennung und neues Schlüsselpaar, alle Sitzungen beendet; die Admin-Spur jeder
+    /// Organisation hält es fest. Kopplungen zu anderen Instanzen bleiben stehen und müssen neu
+    /// gekoppelt werden: die Gegenstellen kennen nur den alten Schlüssel. Nie am Original
+    /// ausführen, nur an der Kopie.
+    InstanzIdentitaetErneuern {
+        /// Zusichern, dass kein Server auf dieser Datenbank läuft: er hielte die alte Identität
+        /// bis zum Neustart.
+        #[arg(long)]
+        server_gestoppt: bool,
+    },
     /// Archiv eines Einsatzes (LLH-1494).
     Archiv {
         #[command(subcommand)]

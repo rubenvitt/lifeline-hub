@@ -793,7 +793,7 @@ pub async fn bewegung_buchen(
     JsonBody(body): JsonBody<MaterialMovementBody>,
 ) -> Result<(StatusCode, Json<MaterialMovementResult>), AppError> {
     let einsatz_id = ctx.einsatz.id;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let kind = MaterialMovementKind::parse(body.kind.trim()).ok_or_else(|| {
         AppError::Validation("Unbekannte Bewegung (erlaubt: issue, return)".into())
     })?;

@@ -1,7 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { istLeer, zuWerte, type EtbEntwurf } from './entwurfModell';
 import { neueClientId } from '../../offline/clientId';
-import { aktuelleSpeicherKennung } from '../../auth/identitaet';
+import { aktuelleSpeicherKennung, vorDemKonto, wirksameKennung } from '../../auth/identitaet';
 import {
   sicherEntfernen,
   sicherLesen,
@@ -199,10 +199,17 @@ async function leereAufraeumen(
 }
 
 /** Gehört der Entwurf der Instanz `instanz` (LLH-2205)? Fehlt die Kennung auf einer Seite
- *  (Altbestand, Kennung des Tabs noch unbekannt), zählt allein die Benutzer-ID — wie
- *  `gleicheIdentitaet`. Ein Entwurf mit fremder Kennung gehört einer anderen Person. */
-function derInstanz(e: EtbEntwurf, instanz: string | undefined): boolean {
-  return !e.instanz || !instanz || e.instanz === instanz;
+ *  (Altbestand, Kennung des Tabs noch unbekannt), zählt die Benutzer-ID — wie
+ *  `gleicheIdentitaet` —, nur nicht für Altbestand von vor der Anlage des Kontos (LLH-2378: ein
+ *  gelöschtes Konto gleicher ID). Ein Entwurf mit fremder Kennung gehört einer anderen Person. */
+function derInstanz(
+  e: EtbEntwurf,
+  instanz: string | undefined,
+  kontoErstelltAt: string | undefined,
+): boolean {
+  // Die instanzweite Kennung von vor LLH-2378 zählt wie keine (ADR-0179).
+  if (!wirksameKennung(e.instanz)) return !vorDemKonto(e.erstellt_at, kontoErstelltAt);
+  return !instanz || e.instanz === instanz;
 }
 
 /** Entwürfe einer Person in einem Einsatz, aufsteigend nach erstellt_at (älteste zuerst →
@@ -213,6 +220,7 @@ export async function entwuerfeLaden(
   benutzerId: number,
   einsatzId: number,
   instanz?: string,
+  kontoErstelltAt?: string,
 ): Promise<EtbEntwurf[]> {
   const d = await db();
   try {
@@ -229,7 +237,7 @@ export async function entwuerfeLaden(
   }
   const alle = await d.getAllFromIndex('entwuerfe', 'by-benutzer-einsatz', [benutzerId, einsatzId]);
   return alle
-    .filter((e) => derInstanz(e, instanz))
+    .filter((e) => derInstanz(e, instanz, kontoErstelltAt))
     .sort((a, b) => a.erstellt_at.localeCompare(b.erstellt_at));
 }
 
@@ -272,7 +280,8 @@ export async function entwuerfeRaeumen(): Promise<void> {
  *
  * Instanz (LLH-2205): Mit bekannter Kennung `instanz` ist ein Entwurf mit anderer Kennung fremd,
  * auch bei gleicher Benutzer-ID; eigene Entwürfe ohne Kennung (vor LLH-2205) übernimmt die Person
- * einmalig mit ihrer Kennung.
+ * einmalig mit ihrer Kennung, nur nicht die, die vor `kontoErstelltAt` entstanden (LLH-2378: ein
+ * gelöschtes Konto gleicher ID). Die bleiben unberührt stehen.
  *
  * Der Vorlauf wird vorher nachgetragen, damit auch ein fremder Entwurf dort erfasst wird.
  */
@@ -280,6 +289,7 @@ export async function entwuerfeAufraeumen(
   benutzerId: number | null,
   jetzt: number,
   instanz?: string,
+  kontoErstelltAt?: string | null,
 ): Promise<void> {
   const d = await db();
   try {
@@ -303,9 +313,17 @@ export async function entwuerfeAufraeumen(
       }
     } else if (benutzerId === null) {
       if (abgelaufen) await cursor.delete();
-    } else if (e.benutzer_id !== benutzerId || (instanz && e.instanz && e.instanz !== instanz)) {
+    } else if (
+      e.benutzer_id !== benutzerId ||
+      (instanz && wirksameKennung(e.instanz) && e.instanz !== instanz)
+    ) {
       await cursor.delete();
-    } else if (instanz && !e.instanz) {
+    } else if (
+      instanz &&
+      e.instanz !== instanz &&
+      !wirksameKennung(e.instanz) &&
+      !vorDemKonto(e.erstellt_at, kontoErstelltAt)
+    ) {
       await cursor.update({ ...e, benutzer_id: benutzerId, ...kennung });
     }
     cursor = await cursor.continue();
@@ -323,6 +341,7 @@ export async function entwuerfeAufraeumen(
 export async function entwuerfeAltbestandUebernehmen(
   benutzerId: number,
   instanz: string,
+  kontoErstelltAt?: string | null,
 ): Promise<number> {
   const d = await db();
   const tx = d.transaction('entwuerfe', 'readwrite');
@@ -330,7 +349,14 @@ export async function entwuerfeAltbestandUebernehmen(
   let cursor = await tx.store.openCursor();
   while (cursor) {
     const e = cursor.value;
-    if (e.benutzer_id === benutzerId && !e.instanz) {
+    // Ohne Kennung oder mit der instanzweiten von vor LLH-2378 (ADR-0179); nie, was vor der
+    // Anlage des Kontos entstand (gelöschtes Konto gleicher ID).
+    if (
+      e.benutzer_id === benutzerId &&
+      e.instanz !== instanz &&
+      !wirksameKennung(e.instanz) &&
+      !vorDemKonto(e.erstellt_at, kontoErstelltAt)
+    ) {
       await cursor.update({ ...e, instanz });
       uebernommen += 1;
     }

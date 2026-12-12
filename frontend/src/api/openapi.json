@@ -1635,6 +1635,7 @@
           "helfergruppe_umbenannt",
           "helfergruppe_geloescht",
           "helfergeraet_gruppen_gesetzt",
+          "instanz_identitaet_erneuert",
           "einsatzrolle_angelegt",
           "einsatzrolle_geaendert",
           "einsatzrolle_geloescht",
@@ -17890,7 +17891,8 @@
           {
             "type": "object",
             "required": [
-              "speicher_kennung"
+              "speicher_kennung",
+              "speicher_kennung_instanz"
             ],
             "properties": {
               "betreiber": {
@@ -17923,7 +17925,11 @@
               },
               "speicher_kennung": {
                 "type": "string",
-                "description": "Speicherkennung dieser Instanz (LLH-2205, ADR-0128): der Client bindet jeden Satz im\nBrowserspeicher daran und sendet sie im Kopf `X-Offline-Queue-Instanz`. Abgeleitet aus der\nInstanzidentität, bleibt über Neustarts und eine Wiederherstellung gleich."
+                "description": "Speicherkennung dieses Kontos an dieser Instanz (LLH-2205, LLH-2378, ADR-0179): der Client\nbindet jeden Satz im Browserspeicher daran und sendet sie im Kopf\n`X-Offline-Queue-Instanz`. Abgeleitet aus Instanzidentität und fester Konto-Kennung, bleibt\nüber Neustarts und eine Wiederherstellung gleich und unterscheidet Konten gleicher ID."
+              },
+              "speicher_kennung_instanz": {
+                "type": "string",
+                "description": "Die instanzweite Speicherkennung von vor LLH-2378 (ADR-0128), nur für den Übergang: Sätze,\ndie der Browser unter ihr aufhebt, übernimmt das Konto gleicher ID nach einer online\nbestätigten Prüfung und schreibt seine `speicher_kennung` ein."
               }
             }
           }
@@ -30092,7 +30098,7 @@
       },
       "ZugangsAngaben": {
         "type": "object",
-        "description": "Was eine Zugangsänderung über Aktion und Ziel hinaus festhält (LFH-1152). Liegt als JSON in\n`admin_audit.detail` und geht strukturiert an die Verwaltung, die Rollen und Zeit nach ihren\nKonventionen beschriftet: Server und Frontend führen Rollennamen und Zeitformat so nur einmal.\nFlach statt je Aktion getaggt; welche Felder stehen, ergibt sich aus der Aktion:\n\n- `benutzer_angelegt`: `system_rolle`, `org_rolle`.\n- `rolle_geaendert`: je geänderter Rolle `…_vorher` und die neue.\n- `sitzung_beendet`: `geraet` (falls bekannt) und `angemeldet_at`.\n- `instanz_*`: `instanz_kennung`, `fingerabdruck`, `fremde_org`, bei der meldenden Seite `adresse`;\n  `instanz_elw_verloren` zusätzlich `anzahl` (Konten mit ungültig gemachten Geheimnissen).\n- `archiv_schluessel_*`: `fingerabdruck`; `archiv_heruntergeladen`: `fingerabdruck` (Schlüssel\n  des Blocks, durch Komma getrennt) und `block`.\n- `archiv_eingespielt`: keine; Ziel ist der eingespielte Einsatz.\n- `archiv_person_geschwaerzt`, `archiv_durchsucht`: keine; Ziel ist der archivierte Einsatz.\n- `unterschrift_*`: `fingerabdruck`; `unterschrift_abgelehnt` zusätzlich `grund` und die\n  Gegenstelle.\n- `maschinenzugang_*`: `zugang_id` und `scopes`; `_schluessel_gebunden` zusätzlich\n  `fingerabdruck` und beim Wechsel `fingerabdruck_vorher`; `_geaendert` zusätzlich\n  `scopes_vorher`, falls die Scopes wechselten.\n- `einwurf_zugang_*`: `zugang_id` und `scopes` (genau ein Zweck). Nie der Schlüssel oder\n  sein Hash.\n- `maschinenzugang_webhook_*` (LLH-1656): `zugang_id` und `host` des Ziels, nie der Pfad.\n- `adapter_*` (LLH-2017): `adapter_id`, `adapter_art`, bei `_geheimnis_*` der `platz`, bei\n  einer URL in den Einstellungen ihr `host`. Nie ein Geheimnis, nie ein Pfad.\n- `passkeys_entfernt` (LLH-2174): `passkeys_entfernt` und `sitzungen_beendet`.\n- `*_frist_geaendert` (LLH-2140): `tage_vorher` und `tage`; ein fehlendes Feld heißt\n  „keine Frist“ (vorher keine gesetzt bzw. geleert).\n- `benutzer_deaktiviert` (LLH-2247): `einsaetze`, falls das Konto dabei die letzte aktive\n  Einsatzleitung laufender Einsätze war (bestätigtes Deaktivieren); sonst keine Angaben.\n- `einsatzleitung_bestimmt` (LLH-2283): `grund` und `einsaetze` (genau der Einsatz des\n  Notwegs); Ziel ist das bestimmte Konto.",
+        "description": "Was eine Zugangsänderung über Aktion und Ziel hinaus festhält (LFH-1152). Liegt als JSON in\n`admin_audit.detail` und geht strukturiert an die Verwaltung, die Rollen und Zeit nach ihren\nKonventionen beschriftet: Server und Frontend führen Rollennamen und Zeitformat so nur einmal.\nFlach statt je Aktion getaggt; welche Felder stehen, ergibt sich aus der Aktion:\n\n- `benutzer_angelegt`: `system_rolle`, `org_rolle`.\n- `rolle_geaendert`: je geänderter Rolle `…_vorher` und die neue.\n- `sitzung_beendet`: `geraet` (falls bekannt) und `angemeldet_at`.\n- `instanz_*`: `instanz_kennung`, `fingerabdruck`, `fremde_org`, bei der meldenden Seite `adresse`;\n  `instanz_elw_verloren` zusätzlich `anzahl` (Konten mit ungültig gemachten Geheimnissen).\n- `archiv_schluessel_*`: `fingerabdruck`; `archiv_heruntergeladen`: `fingerabdruck` (Schlüssel\n  des Blocks, durch Komma getrennt) und `block`.\n- `archiv_eingespielt`: keine; Ziel ist der eingespielte Einsatz.\n- `archiv_person_geschwaerzt`, `archiv_durchsucht`: keine; Ziel ist der archivierte Einsatz.\n- `unterschrift_*`: `fingerabdruck`; `unterschrift_abgelehnt` zusätzlich `grund` und die\n  Gegenstelle.\n- `maschinenzugang_*`: `zugang_id` und `scopes`; `_schluessel_gebunden` zusätzlich\n  `fingerabdruck` und beim Wechsel `fingerabdruck_vorher`; `_geaendert` zusätzlich\n  `scopes_vorher`, falls die Scopes wechselten.\n- `einwurf_zugang_*`: `zugang_id` und `scopes` (genau ein Zweck). Nie der Schlüssel oder\n  sein Hash.\n- `maschinenzugang_webhook_*` (LLH-1656): `zugang_id` und `host` des Ziels, nie der Pfad.\n- `adapter_*` (LLH-2017): `adapter_id`, `adapter_art`, bei `_geheimnis_*` der `platz`, bei\n  einer URL in den Einstellungen ihr `host`. Nie ein Geheimnis, nie ein Pfad.\n- `passkeys_entfernt` (LLH-2174): `passkeys_entfernt` und `sitzungen_beendet`.\n- `*_frist_geaendert` (LLH-2140): `tage_vorher` und `tage`; ein fehlendes Feld heißt\n  „keine Frist“ (vorher keine gesetzt bzw. geleert).\n- `benutzer_deaktiviert` (LLH-2247): `einsaetze`, falls das Konto dabei die letzte aktive\n  Einsatzleitung laufender Einsätze war (bestätigtes Deaktivieren); sonst keine Angaben.\n- `einsatzleitung_bestimmt` (LLH-2283): `grund` und `einsaetze` (genau der Einsatz des\n  Notwegs); Ziel ist das bestimmte Konto.\n- `instanz_identitaet_erneuert` (LLH-2378): `fingerabdruck` (der neue) und\n  `sitzungen_beendet`; Ziel ist „diese Instanz“.",
         "properties": {
           "adapter_art": {
             "type": [

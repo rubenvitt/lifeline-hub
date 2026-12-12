@@ -473,7 +473,7 @@ pub async fn anlegen(
         crate::schaden::BESCHREIBUNG_MAX,
     )?;
     pruefe_koordinate(body.lat, body.lon, "lat", "lon")?;
-    support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     // Replay vor dem Aktiv-Gate und vor jeder Zustandsprüfung (Muster Eintreffen, LLH-1075 D8).
     if let Some(cid) = client_id.as_deref() {
         if let Some(schaden) = schaden_repo::mit_client_id(&state.pool, einsatz_id, cid).await? {

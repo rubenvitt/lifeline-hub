@@ -1,7 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from 'idb';
 import type { PersistedClient } from '@tanstack/query-persist-client-core';
 import type { BenutzerAnzeige, GeraetAnzeige } from '../api/types';
-import { gleicheIdentitaet } from '../auth/identitaet';
+import { gleicheIdentitaet, wirksameKennung } from '../auth/identitaet';
 
 /**
  * Geräteseitiger Stand des Lagebilds (LFH-723, design.md D1).
@@ -138,7 +138,9 @@ async function wennEigen(
     const kopf = (await tx.store.get(KOPF)) as LagebildKopf | undefined;
     if (kopf && gleicheIdentitaet(kopf.benutzer, { id: benutzerId, speicher_kennung: instanz })) {
       const eigen =
-        instanz && !kopf.benutzer.speicher_kennung
+        instanz &&
+        kopf.benutzer.speicher_kennung !== instanz &&
+        !wirksameKennung(kopf.benutzer.speicher_kennung)
           ? { ...kopf, benutzer: { ...kopf.benutzer, speicher_kennung: instanz } }
           : kopf;
       if (eigen !== kopf) await tx.store.put(eigen, KOPF);
