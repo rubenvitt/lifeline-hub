@@ -3,7 +3,7 @@ import { stehendeAuswahl, waehleIn } from './auswahl-kern';
 import { einsatzDialogOeffnen, einsatzPerApi } from './einsatz-kern';
 import {
   oeffneEbenenGruppe,
-  oeffneZeichenWahl,
+  oeffneBaukasten,
   waehleWerkzeug,
   zeigeLeistenAnsicht,
 } from './leisten-kern';
@@ -813,16 +813,16 @@ test.describe('Lagekarte: freie Zeichen', () => {
     const flaeche = page.getByTestId('kartenflaeche');
     await expect(flaeche.locator('canvas.maplibregl-canvas')).toHaveCount(1);
 
-    // Über die Oberfläche: Grundzeichen „Gefahr“, Farbe Rot aus der Palette, platzieren.
-    const paneel = await oeffneZeichenWahl(page);
+    // Über die Oberfläche: „Gefahr“, unter „Mehr“ Farbe Rot aus der Palette, stempeln.
+    const paneel = await oeffneBaukasten(page);
     await paneel
-      .getByRole('radiogroup', { name: 'Grundzeichen' })
+      .getByRole('radiogroup', { name: 'Was ist es?' })
       .getByRole('radio', { name: 'Gefahr', exact: true })
       .click();
-    await paneel.getByRole('button', { name: 'Details' }).click();
+    await paneel.getByRole('button', { name: /^Mehr:/ }).click();
     await paneel.getByLabel('Farbe').click();
     await page.locator('.ant-select-dropdown:visible').getByTitle('Rot', { exact: true }).click();
-    await paneel.getByRole('button', { name: 'Platzieren', exact: true }).click();
+    await paneel.getByRole('button', { name: 'Stempeln', exact: true }).click();
     // Der Dialog ist zu, bevor die Karte den Tipp bekommt (sonst träfe er die Maske).
     await expect(paneel).toBeHidden();
     // Neben den Einsatzort, damit kein Cluster entsteht (clusterRadius 45 px).
@@ -859,15 +859,21 @@ test.describe('Lagekarte: freie Zeichen', () => {
   });
 });
 
-// LFH-836: Das Raster des Zeichen-Pickers endet mit einer ganzen Kachelreihe. Die Reihen sind
+// LFH-836: Das Kachel-Raster (seit LLH-2578 „nur Symbol“ im Baukasten) endet mit einer ganzen Reihe. Die Reihen sind
 // verschieden hoch (Namen brechen um); eine feste Höhe schnitt die nächste Reihe mitten im Namen an.
-test('Lagekarte: das Grundzeichen-Raster schneidet keine Kachelreihe an', async ({ page }) => {
+test('Lagekarte: das Symbol-Raster des Baukastens schneidet keine Kachelreihe an', async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   await anmelden(page);
   const eid = await einsatzAnlegenUndOeffnen(page);
   await page.goto(`/einsaetze/${eid}/lagekarte`);
-  const paneel = await oeffneZeichenWahl(page);
-  for (const name of ['Grundzeichen', 'Symbol']) {
+  const paneel = await oeffneBaukasten(page);
+  await paneel
+    .getByRole('radiogroup', { name: 'Was ist es?' })
+    .getByRole('radio', { name: 'nur Symbol', exact: true })
+    .click();
+  for (const name of ['Symbol']) {
     const raster = paneel.getByRole('radiogroup', { name });
     await expect(raster.getByRole('radio').first()).toBeVisible();
     const befund = await raster.evaluate((el) => {

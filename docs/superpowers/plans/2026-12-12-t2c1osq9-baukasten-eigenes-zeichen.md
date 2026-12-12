@@ -15,15 +15,27 @@ bauen aufeinander auf). Jede Aufgabe per TDD.
 - [x] **3 Dialog** `EigenesZeichenDialog.tsx` + Test: Vorschau, Schritte als `Segmentleiste`
   (zweiter Tipp hebt auf), Suche der Aufgabe, „Mehr“, Fuß mit „anheften“, Hauptknopf je Zweck,
   Enter, gesperrt ohne Zeichen. Akzeptanztest Wasserrettungstrupp.
-- [ ] **4 Anbindung Tür A**: Schnellwahl reicht den hervorgehobenen Treffer als Vorlage durch;
+- [x] **4 Anbindung Tür A**: Schnellwahl reicht den hervorgehobenen Treffer als Vorlage durch;
   `LagekartePage` öffnet den Dialog mit `zweck: 'setzen'`, „Stempeln“ startet den Stempel,
   Anheften über `angeheftet.ts` (LLH-2577; liegt es noch nicht auf alpha, entfällt das Häkchen bis
   dahin).
-- [ ] **5 Inspector**: Picker raus, Bezeichnung als Feld, „Zeichen tauschen …“ öffnet den Dialog
+- [x] **5 Inspector**: Picker raus, Bezeichnung als Feld, „Zeichen tauschen …“ öffnet den Dialog
   mit `zweck: 'tauschen'`.
-- [ ] **6 Entfernen**: `FreiesZeichenPicker`, `ZeichenWahlDialog` samt Tests; e2e und Bildlauf
+- [x] **6 Entfernen**: `FreiesZeichenPicker`, `ZeichenWahlDialog` samt Tests; e2e und Bildlauf
   nachziehen; Verweise greppen.
-- [ ] **7 Regeln und Doku**: `pages/lagekarte/AGENTS.md` (Schnellwahl-Regel), Kapitel
+- [x] **7 Regeln und Doku**: `pages/lagekarte/AGENTS.md` (Schnellwahl-Regel), Kapitel
   `lagekarte` (Abschnitt eigenes Zeichen), Bild.
 - [ ] **8 Prüfen**: `./scripts/check-all.sh --geaendert --ohne-e2e`, betroffene e2e einzeln,
   Bilder per Wegwerf-Spec.
+
+## Abweichungen beim Umsetzen
+
+- **Anheften:** `angeheftet.ts` (LLH-2577) liegt noch nicht auf alpha. Der Dialog trägt das
+  Häkchen hinter der Prop `anheftbar`; LLH-2577 schaltet es an der Seite an und ruft `heftAn`.
+- **FreiesZeichenPicker bleibt vorerst:** Einziger Nutzer ist `ZeichenHierDialog` (Tür B,
+  LLH-2576, löscht ihn). Wer von beiden zuletzt merged, löscht den Picker samt Tests.
+- **Fremdebene:** Punkte bekommen ihr Zeichen ebenfalls aus dem Baukasten (`zweck: 'hier'`), weil
+  der `ZeichenWahlDialog` entfällt.
+- **Aufgabe:** Jede Fachaufgabe zeichnet an jeder Art randbündig (Probe), die Box als Rückfall
+  des Entwurfs entfällt; „Stärke“ steht nur bei Einheit und Person, obwohl die Bibliothek einen
+  Verband auch an Fahrzeug und Gefahr erlaubt.

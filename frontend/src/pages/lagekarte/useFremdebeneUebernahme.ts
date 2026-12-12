@@ -16,7 +16,7 @@ export interface UebernahmeAuftrag {
   beschreibung: string | null;
   /** Für Flächen und Linien. */
   zonenTyp?: ZoneTyp;
-  /** Für Punkte: das Zeichen aus dem `ZeichenWahlDialog`. */
+  /** Für Punkte: das Zeichen aus dem Baukasten (`EigenesZeichenDialog`). */
   spec?: FreiesZeichenUpdate;
 }
 

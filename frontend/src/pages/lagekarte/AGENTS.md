@@ -105,9 +105,10 @@ diese Zusage.
   `openspec/changes/archive/2026-09-29-lfh-716-lagekarte-markersuche-zeichenpicker/design.md`): die
   Objektliste (`MarkerSuche`) liest `objektEintraege` über `suchbareMarker`
   (`pages/lagekarte/objektsuche.ts`); beide prüfen die Modulsperre **je Typ**, auch für die nicht
-  verorteten (nicht nur an der Datenquelle). Enter sendet über `onAbsenden`
-  mit Spec; `FreiesZeichenInspector` entprellt (600 ms) mit eigenem Merker, Bezeichnung
-  kontrolliert. Enter-Tests über `userEvent.keyboard`.
+  verorteten (nicht nur an der Datenquelle). `FreiesZeichenInspector` hält die Bezeichnung
+  kontrolliert (übernommen beim Verlassen und mit Enter, beim Abbau nachgeholt) und tauscht das
+  Zeichen über den Baukasten (`zweck: 'tauschen'`, sendet nur `zeichen_spec`). Enter-Tests über
+  `userEvent.keyboard`.
 - **Ortssuche im Objektsuchfeld** (LFH-638, Spec `lagekarte-ortssuche`,
   `openspec/changes/archive/2026-10-01-lfh-638-lagekarte-ort-suche/design.md`): `MarkerSuche` erkennt
   eine Koordinate beim Tippen (`anzeige/koordinatenErkennung.ts`, dieselbe Quelle wie die
@@ -390,8 +391,17 @@ diese Zusage.
   läuft (nur ein zweiter Tipp auf dieselbe Stelle binnen `DOPPELTIPP_MS` gilt als Doppelklick);
   ein Tipp auf die Karte, der die offene Schnellwahl schließt, setzt nichts; jede Quittung trägt
   „Rückgängig“ für genau dieses Zeichen; das Band zeigt „Stempel · <Name>“, „n gesetzt“ und
-  „Fertig“, Esc (einstufig) beendet ihn, ebenso der Wegfall des Schreibrechts. „Eigenes Zeichen zusammensetzen …“ öffnet bis LLH-2578
-  den `ZeichenWahlDialog`.
+  „Fertig“, Esc (einstufig) beendet ihn, ebenso der Wegfall des Schreibrechts. „Eigenes Zeichen zusammensetzen …“ öffnet
+  den Baukasten mit dem hervorgehobenen Treffer als Vorlage (`onEigenes(quelle, vorlage)`).
+- **Baukasten „Eigenes Zeichen“** (LLH-2578, Entwurf
+  `docs/superpowers/specs/2026-12-12-t2c1osq9-baukasten-eigenes-zeichen-design.md`): ein Dialog
+  `EigenesZeichenDialog.tsx`, drei Zwecke (`setzen` → „Stempeln“, `hier` → „Setzen“, `tauschen` →
+  „Übernehmen“). Die Wörter bildet nur `baukasten.ts` auf die `AnySpec` ab; die Schritte lesen
+  ihren Stand aus der Spec, nie aus eigenem Zustand. Angeboten wird nur, was zeichnet: ein neuer
+  Knopf oder eine neue Art braucht einen Eintrag im Wächter `baukasten.test.ts` (jede Art und jede
+  Katalogvorlage × jeder angebotene Wert zeichnet). Ein Schritt ohne Angebot fehlt, es gibt keine
+  gesperrten Knöpfe. Kachel-Bausteine (`ZeichenAufPlatte`, `Raster`, `kachelStil`) liegen in
+  `zeichenKachel.tsx`.
 - **Esc beim Zeichnen ist zweistufig** (LFH-712, Entscheidung 28.09.2026): erstes Esc verwirft
   die Figur mit Quittung, der Modus bleibt; Esc ohne Figur beendet ihn (Messen: ein Esc). Stufe
   aus `lagekarte/zeichnenEsc.ts`, **ein** `keydown`-Zuhörer der Seite, terra-draw-Modi mit
