@@ -77,7 +77,7 @@ pub async fn erfassen(
     JsonBody(req): JsonBody<NeuerEintrag>,
 ) -> Result<(StatusCode, Json<EtbEintragAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
 
     // Replay erst NACH Auth-/Schreib-/Modul-/Lese-Gates, aber VOR dem Aktiv-Gate erkennen:
     // ein bereits committeter Offline-Eintrag bleibt im abgeschlossenen Einsatz abrufbar,

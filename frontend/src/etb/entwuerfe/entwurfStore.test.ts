@@ -11,7 +11,7 @@ import {
   entwurfSpeichern,
 } from './entwurfStore';
 import { rohLesen } from '../../test/rohIdb';
-import { setzeSpeicherKennung } from '../../auth/identitaet';
+import { setzeSpeicherKennung, setzeUebergangsKennung } from '../../auth/identitaet';
 
 const A = 11;
 const B = 22;
@@ -461,6 +461,22 @@ describe('Bindung an die Instanz (LLH-2205)', () => {
       ['anderer', undefined],
       ['fremd', FREMD],
     ]);
+  });
+
+  it('LLH-2378: Entwürfe unter der instanzweiten Kennung von vor dem Update bleiben und gehen über', async () => {
+    setzeUebergangsKennung('instanzweit-alt');
+    try {
+      await entwurfSpeichern(entwurf({ id: 'vor-update', instanz: 'instanzweit-alt' }));
+      await entwurfSpeichern(entwurf({ id: 'geloescht', instanz: FREMD }));
+      expect((await entwuerfeLaden(A, 7, EIGEN)).map((e) => e.id)).toEqual(['vor-update']);
+      await entwuerfeAufraeumen(A, Date.parse('2026-06-22T11:00:00.000Z'), EIGEN);
+
+      const rest = (await rohLesen('lifeline-etb-entwuerfe', 'entwuerfe')) as EtbEntwurf[];
+      // Ein Entwurf eines anderen Kontos gleicher ID (FREMD) geht, der von vor dem Update bleibt.
+      expect(rest.map((e) => [e.id, e.instanz])).toEqual([['vor-update', EIGEN]]);
+    } finally {
+      setzeUebergangsKennung(undefined);
+    }
   });
 
   it('ein Entwurf derselben ID an einer anderen Instanz ist unsichtbar', async () => {

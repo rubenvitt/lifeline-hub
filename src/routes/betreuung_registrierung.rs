@@ -184,7 +184,7 @@ pub async fn registrieren(
     fordere_eigene_stelle(ctx.geraet.as_ref(), sid)?;
     // Legt Personen an oder ändert sie: Schreibrecht im Modul Personen (LLH-2282).
     ctx.fordere_schreibzugriff(&state.pool, "personen").await?;
-    support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let client_id = support::parse_client_id(body.client_id.as_deref())?;
     if let Some(cid) = client_id.as_deref() {
         if let Some((haushalt_id, stelle_id)) =
@@ -339,7 +339,7 @@ pub async fn abmelden(
     fordere_eigene_stelle(ctx.geraet.as_ref(), sid)?;
     // Legt Personen an oder ändert sie: Schreibrecht im Modul Personen (LLH-2282).
     ctx.fordere_schreibzugriff(&state.pool, "personen").await?;
-    support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let client_id = support::parse_client_id(body.client_id.as_deref())?;
     if let Some(cid) = client_id.as_deref() {
         let schon = registrierung::abmeldung_nach_client_id(&state.pool, einsatz_id, cid).await?;

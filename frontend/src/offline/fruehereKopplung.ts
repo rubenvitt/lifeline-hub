@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { GeraetAnzeige } from '../api/types';
-import { aktuelleSpeicherKennung, gleicheIdentitaet } from '../auth/identitaet';
+import { aktuelleSpeicherKennung, gleicheIdentitaet, wirksameKennung } from '../auth/identitaet';
 import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 import {
   beobachteQueueAenderungen,
@@ -113,7 +113,10 @@ function passendeKonten(aktuell: number, instanz: string | undefined): GeraetKon
   if (!eigenes) return [];
   return konten.filter(
     (k) =>
-      k.benutzer_id !== aktuell && matches(k, eigenes) && (!k.instanz || k.instanz === instanz),
+      k.benutzer_id !== aktuell &&
+      matches(k, eigenes) &&
+      // Die instanzweite Kennung von vor LLH-2378 zählt wie keine (ADR-0179).
+      (!wirksameKennung(k.instanz) || k.instanz === instanz),
   );
 }
 

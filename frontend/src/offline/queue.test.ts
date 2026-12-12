@@ -30,6 +30,7 @@ import {
 } from './queue';
 import type { Person } from '../api/types';
 import { rohLesen } from '../test/rohIdb';
+import { setzeUebergangsKennung } from '../auth/identitaet';
 
 const BENUTZER_A = 11;
 const BENUTZER_B = 22;
@@ -568,6 +569,46 @@ describe('Warteschlange an die Instanz gebunden (LLH-2205)', () => {
     expect(await queueLaden(BENUTZER_B, 7)).toHaveLength(1);
     expect(await queueLaden(BENUTZER_A, 7, K2)).toHaveLength(1);
     expect(await queueAltbestandUebernehmen(BENUTZER_A, K1)).toBe(0);
+  });
+
+  describe('Speicherkennung je Konto (LLH-2378)', () => {
+    /** Instanzweite Kennung von vor LLH-2378; K1/K2 stehen hier für Konten-Kennungen. */
+    const INSTANZWEIT = 'instanzweit-alt';
+    afterEach(() => setzeUebergangsKennung(undefined));
+
+    it('ein neues Konto mit wiedervergebener ID übernimmt keine Vormerkung des gelöschten', async () => {
+      setzeUebergangsKennung(INSTANZWEIT);
+      // K1: das gelöschte Konto, K2: das neue mit derselben ID.
+      await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'geloescht' }, K1);
+
+      expect(await queueAltbestandUebernehmen(BENUTZER_A, K2)).toBe(0);
+      expect(await queueLaden(BENUTZER_A, 7, K2)).toEqual([]);
+      expect(await queueNichtZugeordnetZaehlen(K2)).toBe(1);
+      expect((await queueLaden(BENUTZER_A, 7, K1)).map((z) => z.eintrag.client_id)).toEqual([
+        'geloescht',
+      ]);
+    });
+
+    it('übernimmt Zeilen unter der instanzweiten Kennung von vor dem Update', async () => {
+      setzeUebergangsKennung(INSTANZWEIT);
+      await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'vor-update' }, INSTANZWEIT);
+      await queueEinreihen(BENUTZER_B, 7, { ...eintrag, client_id: 'anderer' }, INSTANZWEIT);
+      // Bis zur Übernahme wartet die Zeile, statt als „nicht zugeordnet“ zu zählen.
+      expect(await queueNichtZugeordnetZaehlen(K1)).toBe(0);
+
+      expect(await queueAltbestandUebernehmen(BENUTZER_A, K1)).toBe(1);
+
+      expect((await queueLaden(BENUTZER_A, 7, K1)).map((z) => z.eintrag.client_id)).toEqual([
+        'vor-update',
+      ]);
+      expect(await queueLaden(BENUTZER_B, 7, INSTANZWEIT)).toHaveLength(1);
+      expect(await queueAltbestandUebernehmen(BENUTZER_A, K1)).toBe(0);
+    });
+
+    it('ohne bekannte Übergangskennung bleibt die instanzweite eine fremde Kennung', async () => {
+      await queueEinreihen(BENUTZER_A, 7, { ...eintrag, client_id: 'vor-update' }, INSTANZWEIT);
+      expect(await queueAltbestandUebernehmen(BENUTZER_A, K1)).toBe(0);
+    });
   });
 
   it('Ablehnen und Wiederholen behalten die Kennung', async () => {

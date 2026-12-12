@@ -49,7 +49,7 @@ pub async fn festlegen(
 ) -> Result<(StatusCode, Json<AnlassAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
     stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), person_id).await?;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let client_id = crate::routes::support::parse_client_id(body.client_id.as_deref())?;
     if let Some(cid) = client_id.as_deref() {
         if let Some(replay) = anlass_repo::nach_client_id(&state.pool, einsatz_id, cid).await? {

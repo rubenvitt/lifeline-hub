@@ -10,8 +10,10 @@ import type { MeAntwort } from '../api/types';
 /** Der Benutzer eines Tabs: eine `/me`-Antwort, deren Speicherkennung fehlen kann (Antwort einer
  *  Anmeldung, deren Nachfrage scheiterte; Offline-Identität aus einem Lagebild-Kopf von vor
  *  LLH-2205). */
-export type SitzungsBenutzer = Omit<MeAntwort, 'speicher_kennung'> & {
+export type SitzungsBenutzer = Omit<MeAntwort, 'speicher_kennung' | 'speicher_kennung_instanz'> & {
   speicher_kennung?: string;
+  /** Instanzweite Kennung von vor LLH-2378; fehlt bei Antworten älterer Server und Köpfen. */
+  speicher_kennung_instanz?: string;
 };
 
 export interface SpeicherIdentitaet {
@@ -20,15 +22,41 @@ export interface SpeicherIdentitaet {
   speicher_kennung?: string | null;
 }
 
+/** Die instanzweite Kennung von vor LLH-2378 (`/me` → `speicher_kennung_instanz`). Seither ist
+ *  die Speicherkennung je Konto (ADR-0179); Sätze unter der alten zählen im Übergang wie
+ *  Altbestand ohne Kennung: ihr Benutzer (gleiche ID) übernimmt sie nach einer online
+ *  bestätigten Prüfung. Gesetzt vom `AuthProvider` mit {@link setzeSpeicherKennung}. */
+let uebergangsKennung: string | undefined;
+
+export function setzeUebergangsKennung(kennung: string | null | undefined): void {
+  uebergangsKennung = kennung ?? undefined;
+}
+
+export function aktuelleUebergangsKennung(): string | undefined {
+  return uebergangsKennung;
+}
+
 /**
- * Derselbe Benutzer derselben Instanz? Fehlt die Kennung auf **einer** Seite (Altbestand), zählt
- * allein die ID; sind beide bekannt und verschieden, ist es eine andere Identität, auch bei
- * gleicher ID.
+ * Die Kennung, wie Vergleiche sie sehen: die instanzweite von vor LLH-2378 zählt wie keine
+ * (Altbestand), solange der Tab sie als Übergangskennung kennt.
+ */
+export function wirksameKennung(kennung: string | null | undefined): string | undefined {
+  if (!kennung) return undefined;
+  return kennung === uebergangsKennung ? undefined : kennung;
+}
+
+/**
+ * Derselbe Benutzer derselben Instanz? Fehlt die Kennung auf **einer** Seite (Altbestand, auch
+ * die instanzweite Kennung von vor LLH-2378, {@link wirksameKennung}), zählt allein die ID; sind
+ * beide bekannt und verschieden, ist es eine andere Identität, auch bei gleicher ID: seit
+ * LLH-2378 auch ein anderes Konto, das die ID eines gelöschten bekommen hat.
  */
 export function gleicheIdentitaet(a: SpeicherIdentitaet, b: SpeicherIdentitaet): boolean {
   if (a.id !== b.id) return false;
-  if (!a.speicher_kennung || !b.speicher_kennung) return true;
-  return a.speicher_kennung === b.speicher_kennung;
+  const ka = wirksameKennung(a.speicher_kennung);
+  const kb = wirksameKennung(b.speicher_kennung);
+  if (!ka || !kb) return true;
+  return ka === kb;
 }
 
 /** Besitzermerker im Sitzungsspeicher (`lfh:erfassung:*`, Listenstände): `<id>` oder

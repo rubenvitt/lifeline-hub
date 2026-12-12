@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { NeuerEintrag } from '../api/etb';
 import type { AnrufEingabe } from '../api/infotelefon';
 import { neueClientId } from './clientId';
+import { wirksameKennung } from '../auth/identitaet';
 import type { PersonAnlegenEingabe } from '../api/einsatzPerson';
 import type { SchadenEingabe } from '../api/einsatzSchaden';
 import type { MaterialBewegungEingabe } from '../api/einsatzMaterial';
@@ -832,7 +833,12 @@ function nichtZugeordnet(
   instanz: string | undefined,
 ): boolean {
   if (ohneBenutzerbindung(zeile)) return true;
-  return instanz !== undefined && zeile.instanz !== undefined && zeile.instanz !== instanz;
+  // Die instanzweite Kennung von vor LLH-2378 wartet wie keine auf die Übernahme (ADR-0179).
+  return (
+    instanz !== undefined &&
+    wirksameKennung(zeile.instanz) !== undefined &&
+    zeile.instanz !== instanz
+  );
 }
 
 /** Liefert ausschließlich eine globale Anzahl der Zeilen, die keinem Benutzer dieser Instanz
@@ -902,7 +908,8 @@ export async function queueAltbestandUebernehmen(
   for (const name of stores) {
     let cursor = await tx.objectStore(name).index('by-benutzer').openCursor(benutzerId);
     while (cursor) {
-      if (cursor.value.instanz === undefined) {
+      // Ohne Kennung oder mit der instanzweiten von vor LLH-2378 (ADR-0179).
+      if (cursor.value.instanz !== instanz && wirksameKennung(cursor.value.instanz) === undefined) {
         await cursor.update({ ...cursor.value, instanz });
         uebernommen += 1;
       }
@@ -979,7 +986,8 @@ export async function rebindQueueKonten(
   instanz?: string,
 ): Promise<number> {
   const quellen = von.filter(
-    (k) => k.benutzer_id !== nach && (!k.instanz || k.instanz === instanz),
+    // Die instanzweite Kennung von vor LLH-2378 zählt wie keine (ADR-0179).
+    (k) => k.benutzer_id !== nach && (!wirksameKennung(k.instanz) || k.instanz === instanz),
   );
   if (quellen.length === 0) return 0;
   const je = kennungenJeKonto(quellen, (k) => (k.instanz ? [k.instanz, undefined] : [undefined]));

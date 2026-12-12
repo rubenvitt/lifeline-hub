@@ -485,7 +485,7 @@ pub async fn ausgabe_erfassen(
     JsonBody(req): JsonBody<AusgabeErfassen>,
 ) -> Result<(StatusCode, Json<AusgabeErgebnis>), AppError> {
     let einsatz_id = ctx.einsatz.id;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let eigene = eigene_stelle(ctx.geraet.as_ref())?;
     let client_id = req
         .client_id

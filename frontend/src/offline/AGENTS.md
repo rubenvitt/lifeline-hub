@@ -256,12 +256,17 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   über die Modulfunktionen — ein Index blendet fremde Zeilen nur aus.
 - Herleitung: `openspec/changes/archive/2026-10-02-lfh-767-geraet-raeumung-abmelden/design.md`.
 
-## Instanzbindung (LLH-2205, ADR-0128)
+## Instanzbindung (LLH-2205, LLH-2378, ADR-0179)
 
-- **Identität = (Benutzer-ID, Speicherkennung).** `benutzer.id` ist nur je Datenbank eindeutig;
-  Instanzen unter derselben Origin teilen den Browserspeicher. Die Kennung kommt aus `/me`, der
-  Tab hält sie in `auth/identitaet.ts` (`aktuelleSpeicherKennung`). Vergleiche über
-  `gleicheIdentitaet`, nie über die ID allein.
+- **Identität = (Benutzer-ID, Speicherkennung).** `benutzer.id` ist nur je Datenbank eindeutig
+  und wird dort wiedervergeben (gelöschtes Konto, ältere Sicherung); Instanzen unter derselben
+  Origin teilen den Browserspeicher. Die Speicherkennung ist seit LLH-2378 je Konto (Instanz und
+  feste Konto-Kennung) und trennt auch Konten gleicher ID. Sie kommt aus `/me`, der Tab hält sie
+  in `auth/identitaet.ts` (`aktuelleSpeicherKennung`). Vergleiche über `gleicheIdentitaet`, nie
+  über die ID allein.
+- **Übergang (LLH-2378):** Die instanzweite Kennung von vor dem Update (`/me` →
+  `speicher_kennung_instanz`, gemerkt über `setzeUebergangsKennung`) zählt wie keine Kennung.
+  Wer eine Kennung als „ohne“ prüft, nimmt `wirksameKennung`, nicht `!instanz`.
 - **Jeder neue Speicher mit Benutzerbezug trägt die Kennung** (Feld `instanz`, Merker
   `<id>@<kennung>`), ohne Index und **ohne Versionssprung**; gefiltert wird im Code. Zeilen ohne
   Kennung sind Altbestand von vor LLH-2205.
@@ -283,7 +288,7 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   den fehlenden Kopf absichtlich durch (Abwärtskompatibilität), Restrisiko bis alle Tabs neu
   geladen sind. Kennt ein Tab die Kennung nicht (Start ohne Netz aus einem Altkopf), gelten
   Zeilen und Entwürfe ohne Kennung als eigen; eine fremde Instanz antwortet ohnehin mit 401,
-  weil die Sitzung an die Datenbank gebunden ist. ADR-0128.
+  weil die Sitzung an die Datenbank gebunden ist. ADR-0179 (ersetzt ADR-0128).
 
 ## Schreiben ohne Netz (LFH-705)
 

@@ -1,7 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { istLeer, zuWerte, type EtbEntwurf } from './entwurfModell';
 import { neueClientId } from '../../offline/clientId';
-import { aktuelleSpeicherKennung } from '../../auth/identitaet';
+import { aktuelleSpeicherKennung, wirksameKennung } from '../../auth/identitaet';
 import {
   sicherEntfernen,
   sicherLesen,
@@ -202,7 +202,8 @@ async function leereAufraeumen(
  *  (Altbestand, Kennung des Tabs noch unbekannt), zählt allein die Benutzer-ID — wie
  *  `gleicheIdentitaet`. Ein Entwurf mit fremder Kennung gehört einer anderen Person. */
 function derInstanz(e: EtbEntwurf, instanz: string | undefined): boolean {
-  return !e.instanz || !instanz || e.instanz === instanz;
+  // Die instanzweite Kennung von vor LLH-2378 zählt wie keine (ADR-0179).
+  return !wirksameKennung(e.instanz) || !instanz || e.instanz === instanz;
 }
 
 /** Entwürfe einer Person in einem Einsatz, aufsteigend nach erstellt_at (älteste zuerst →
@@ -303,9 +304,12 @@ export async function entwuerfeAufraeumen(
       }
     } else if (benutzerId === null) {
       if (abgelaufen) await cursor.delete();
-    } else if (e.benutzer_id !== benutzerId || (instanz && e.instanz && e.instanz !== instanz)) {
+    } else if (
+      e.benutzer_id !== benutzerId ||
+      (instanz && wirksameKennung(e.instanz) && e.instanz !== instanz)
+    ) {
       await cursor.delete();
-    } else if (instanz && !e.instanz) {
+    } else if (instanz && e.instanz !== instanz && !wirksameKennung(e.instanz)) {
       await cursor.update({ ...e, benutzer_id: benutzerId, ...kennung });
     }
     cursor = await cursor.continue();
@@ -330,7 +334,8 @@ export async function entwuerfeAltbestandUebernehmen(
   let cursor = await tx.store.openCursor();
   while (cursor) {
     const e = cursor.value;
-    if (e.benutzer_id === benutzerId && !e.instanz) {
+    // Ohne Kennung oder mit der instanzweiten von vor LLH-2378 (ADR-0179).
+    if (e.benutzer_id === benutzerId && e.instanz !== instanz && !wirksameKennung(e.instanz)) {
       await cursor.update({ ...e, instanz });
       uebernommen += 1;
     }

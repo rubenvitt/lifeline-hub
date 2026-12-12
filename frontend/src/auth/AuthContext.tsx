@@ -31,7 +31,13 @@ import {
 import { sitzungEntsperren, sitzungSperren } from './sitzungsSperre';
 import { seiteNeuLaden } from './seiteNeuLaden';
 import { erneuernSchliessen, leseErneuernOffen } from './anmeldungEndet';
-import { gleicheIdentitaet, setzeSpeicherKennung, type SitzungsBenutzer } from './identitaet';
+import {
+  gleicheIdentitaet,
+  setzeSpeicherKennung,
+  setzeUebergangsKennung,
+  wirksameKennung,
+  type SitzungsBenutzer,
+} from './identitaet';
 import { erfassungsSitzungBinden } from '../components/erfassungsSitzung';
 import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
 import {
@@ -249,6 +255,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Speicherkennung der Instanz (LLH-2205): Vormerken bindet jede Zeile daran, und die
     // behaltenen Werte gehören dem Benutzer DIESER Instanz.
     setzeSpeicherKennung(b?.speicher_kennung);
+    // Die instanzweite Kennung von vor LLH-2378 zählt im Übergang wie keine (ADR-0179); ein
+    // Abmelden lässt sie stehen, sie gilt für jedes Konto dieser Instanz.
+    if (b?.speicher_kennung_instanz) setzeUebergangsKennung(b.speicher_kennung_instanz);
     erfassungsSitzungBinden(b?.id ?? null, b?.speicher_kennung);
     listenGedaechtnisBinden(b?.id ?? null, b?.speicher_kennung);
     if (b) setSitzungBeendet(false);
@@ -472,7 +481,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Kannte der Tab die Speicherkennung noch nicht (Anmeldung, deren Nachfrage scheiterte;
         // Start ohne Netz aus einem Altkopf), lernt er sie jetzt — und mit ihm die
         // Lagebild-Vorhaltung, deren Kopf sonst ohne Kennung bliebe.
-        if (!lokal.speicher_kennung && aufServer.speicher_kennung) {
+        // Ebenso, wenn der Tab noch die instanzweite Kennung von vor LLH-2378 hält (ADR-0179).
+        if (
+          !wirksameKennung(lokal.speicher_kennung) &&
+          aufServer.speicher_kennung &&
+          lokal.speicher_kennung !== aufServer.speicher_kennung
+        ) {
           uebernimm(aufServer);
           lagebildKennungNachtragen(queryClient, aufServer).catch((e: unknown) =>
             console.error('Lagebild: Speicherkennung ließ sich nicht nachtragen', e),

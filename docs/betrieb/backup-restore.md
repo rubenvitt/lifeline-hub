@@ -404,6 +404,36 @@ dem Zurückspielen des Hubs ohne Eingriff weiter:
 
 Herleitung: `openspec/changes/archive/2026-11-13-cz5332jn-unterschrift-stammdaten-nach-restore/design.md`.
 
+## Kopie als zweite Instanz betreiben (LLH-2378)
+
+Wer eine Sicherung nicht zurückspielt, sondern daraus eine **zweite** Instanz aufsetzt (etwa einen
+weiteren ELW mit denselben Stammdaten), muss ihr vor dem ersten Start eine eigene Identität geben.
+Sonst trägt die Kopie Kennung und Schlüssel des Originals: Gekoppelte Instanzen hielten sie für das
+Original, und Browser unter derselben Adresse (mehrere ELW unter `elw.local`) könnten Vormerkungen
+der einen an die andere senden (ADR-0179).
+
+```bash
+# Auf dem Rechner der Kopie, Server gestoppt:
+lifeline-hub --db-path /var/lib/lifeline/lifeline.db restore --from /mnt/usb/lifeline-backup.sqlite --force
+lifeline-hub --db-path /var/lib/lifeline/lifeline.db instanz-identitaet-erneuern --server-gestoppt
+# Server starten.
+```
+
+Das Kommando
+
+- erzeugt eine neue Kennung und ein neues Schlüsselpaar; der Schlüssel für verteilte Kontogeheimnisse und
+  die Schalter der Instanz bleiben,
+- beendet alle Sitzungen, auch die gekoppelter Geräte (die Kopie trüge sonst die Anmeldungen des
+  Originals),
+- schreibt je Organisation „Instanzidentität erneuert“ ins Zugangsprotokoll, mit dem neuen
+  Fingerabdruck,
+- lässt Kopplungen zu anderen Instanzen stehen und nennt ihre Zahl. Die Gegenstellen kennen nur den
+  alten Schlüssel: Kopplung auf der Seite „Instanzkopplung“ widerrufen und neu koppeln.
+
+**Nie am Original ausführen.** Gekoppelte Instanzen erkennen das Original danach nicht mehr, und
+alle Anmeldungen sind beendet. Am Original ist nichts zu tun; eine Wiederherstellung derselben
+Instanz (`restore` ohne Kopie) behält ihre Identität absichtlich.
+
 ## Archiv eines Einsatzes einspielen (LLH-1494)
 
 Ein Archivblock aus der Archivakte (`einsatz-…-block-<n>.sqlite.age`, siehe Anwenderdoku

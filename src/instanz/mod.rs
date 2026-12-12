@@ -195,19 +195,27 @@ pub fn name() -> &'static str {
     NAME.get().map(String::as_str).unwrap_or("Lifeline Hub")
 }
 
-static SPEICHER_KENNUNG: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+static INSTANZ_KENNUNG: std::sync::OnceLock<(String, String)> = std::sync::OnceLock::new();
 
-/// Setzt die Speicherkennung dieser Instanz einmal beim Start, direkt nach
-/// `identitaet::load_or_create` (LLH-2205, [`identitaet::speicher_kennung`]).
-pub fn set_speicher_kennung(kennung: String) {
-    let _ = SPEICHER_KENNUNG.set(kennung);
+/// Setzt die Kennung dieser Instanz einmal beim Start, direkt nach `identitaet::load_or_create`
+/// (LLH-2205, LLH-2378): daraus leiten sich die Speicherkennungen ab
+/// ([`identitaet::speicher_kennung`], [`identitaet::speicher_kennung_konto`]).
+pub fn set_instanz_kennung(kennung: String) {
+    let instanzweit = identitaet::speicher_kennung(&kennung);
+    let _ = INSTANZ_KENNUNG.set((kennung, instanzweit));
 }
 
-/// Speicherkennung dieser Instanz; ungesetzt (Tests ohne `main`) `None`. Dann leitet
-/// `GET /api/auth/me` sie aus der DB ab, und der Kopf `X-Offline-Queue-Instanz` wird nicht
-/// geprüft.
+/// Kennung dieser Instanz (`instanz_identitaet.kennung`); ungesetzt (Tests ohne `main`) `None`.
+/// Nur zum Ableiten der Speicherkennung je Konto, nie hinausgeben.
+pub fn instanz_kennung_aktuell() -> Option<&'static str> {
+    INSTANZ_KENNUNG.get().map(|(k, _)| k.as_str())
+}
+
+/// Instanzweite Speicherkennung von vor LLH-2378 (ADR-0128); ungesetzt (Tests ohne `main`)
+/// `None`. Gilt nur noch im Übergang: Tabs mit altem Bundle senden sie, und der Browser hebt
+/// Vormerkungen unter ihr auf, bis das Konto sie mit seiner Kennung übernimmt (ADR-0179).
 pub fn speicher_kennung_aktuell() -> Option<&'static str> {
-    SPEICHER_KENNUNG.get().map(String::as_str)
+    INSTANZ_KENNUNG.get().map(|(_, s)| s.as_str())
 }
 
 /// Softwarestand, den diese Instanz beim Koppeln und Melden nennt.

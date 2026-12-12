@@ -74,6 +74,9 @@ async fn main() -> anyhow::Result<()> {
         Some(Command::AdminRolleEntziehen { benutzername }) => {
             cmd_admin_rolle(&config.db_path, &benutzername, false).await
         }
+        Some(Command::InstanzIdentitaetErneuern { server_gestoppt }) => {
+            cmd_instanz_identitaet_erneuern(&config.db_path, server_gestoppt).await
+        }
         Some(Command::Archiv {
             befehl:
                 ArchivBefehl::Einspielen {
@@ -298,11 +301,9 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         fingerabdruck = %identitaet.fingerabdruck(),
         "Instanzidentität"
     );
-    // Browserspeicher an die Instanz binden (LLH-2205): `/me` liefert die Kennung, der Kopf
-    // `X-Offline-Queue-Instanz` wird gegen sie geprüft.
-    lifeline_hub::instanz::set_speicher_kennung(
-        lifeline_hub::instanz::identitaet::speicher_kennung(&identitaet.kennung),
-    );
+    // Browserspeicher an Instanz und Konto binden (LLH-2205, LLH-2378): `/me` liefert die
+    // Speicherkennung, der Kopf `X-Offline-Queue-Instanz` wird gegen sie geprüft.
+    lifeline_hub::instanz::set_instanz_kennung(identitaet.kennung.clone());
     lifeline_hub::instanz::set_name(config.instanz_anzeigename());
     // Stammdaten-Verteilung (LLH-1493): ob Kontogeheimnisse hierher dürfen, sagt die bestätigte
     // Datenträgerverschlüsselung; der Live-Verteiler meldet übernommene Stammdaten.
@@ -1059,6 +1060,61 @@ async fn cmd_admin_rolle(db_path: &str, benutzername: &str, vergeben: bool) -> a
         println!("Lieferungen vom Hub ändern diese Rolle nicht mehr.");
     } else {
         println!("Über die Rolle entscheidet wieder der Hub, sofern das Konto von dort kommt.");
+    }
+    Ok(())
+}
+
+/// Subkommando `instanz-identitaet-erneuern` (LLH-2378, ADR-0179): eine Kopie der Datenbank
+/// bekommt eine eigene Instanzidentität.
+async fn cmd_instanz_identitaet_erneuern(
+    db_path: &str,
+    server_gestoppt: bool,
+) -> anyhow::Result<()> {
+    if !server_gestoppt {
+        anyhow::bail!(
+            "Gibt der Datenbank {db_path} eine neue Instanzidentität und beendet alle Sitzungen. \
+             Nur an einer Kopie ausführen, nie am Original. Den Server vorher stoppen und mit \
+             --server-gestoppt bestätigen."
+        );
+    }
+    if !Path::new(db_path).exists() {
+        anyhow::bail!("Datenbank nicht gefunden: {db_path} — Server wurde noch nicht gestartet?");
+    }
+    let pool = db::connect(db_path).await?;
+    if let Some(abweichung) = db::stand_abweichung(&pool).await? {
+        pool.close().await;
+        anyhow::bail!(
+            "Die Datenbank passt nicht zu dieser Version ({abweichung}). Erst den Server dieser \
+             Version einmal starten und stoppen, dann erneuern."
+        );
+    }
+    let ergebnis = lifeline_hub::instanz::identitaet::erneuern_fuer_kopie(&pool).await;
+    pool.close().await;
+    let e = ergebnis?;
+    println!(
+        "Neue Instanzidentität: Fingerabdruck {} (vorher {}).",
+        e.fingerabdruck, e.fingerabdruck_vorher
+    );
+    println!(
+        "{} {} beendet; alle melden sich neu an.",
+        e.sitzungen_beendet,
+        if e.sitzungen_beendet == 1 {
+            "Sitzung"
+        } else {
+            "Sitzungen"
+        }
+    );
+    if e.kopplungen > 0 {
+        println!(
+            "{} {} zu anderen Instanzen bleiben stehen, kennen aber nur die alte Identität: \
+             in der Verwaltung widerrufen und neu koppeln.",
+            e.kopplungen,
+            if e.kopplungen == 1 {
+                "Kopplung"
+            } else {
+                "Kopplungen"
+            }
+        );
     }
     Ok(())
 }

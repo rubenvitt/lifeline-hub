@@ -188,7 +188,7 @@ pub async fn accept(
     JsonBody(req): JsonBody<NeueMeldung>,
 ) -> Result<(StatusCode, Json<MeldungAnzeige>), AppError> {
     kein_geraet(&ctx)?;
-    crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    crate::routes::support::fordere_offline_queue_benutzer(&headers, &ctx.benutzer)?;
     let client_id = meldung::client_id_aus(&req)?;
     if let Some(cid) = client_id {
         if let Some(m) = wiederholung(&state, &ctx, cid, vorschlag_id).await? {

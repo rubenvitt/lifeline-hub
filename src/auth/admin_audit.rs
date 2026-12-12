@@ -233,6 +233,10 @@ wire_enum! {
         HelfergruppeGeloescht => "helfergruppe_geloescht",
         /// Gruppen eines Helfergeräts gesetzt; Ziel ist das Gerät.
         HelfergeraetGruppenGesetzt => "helfergeraet_gruppen_gesetzt",
+        /// Die Instanz hat per Befehl eine neue Kennung und ein neues Schlüsselpaar bekommen
+        /// (LLH-2378, `instanz-identitaet-erneuern`, Migration 0459): eine Kopie der Datenbank
+        /// läuft als eigene Instanz. Angaben: neuer Fingerabdruck und beendete Anmeldungen.
+        InstanzIdentitaetErneuert => "instanz_identitaet_erneuert",
         /// Eigene Einsatzrolle der Org angelegt (LLH-2282, Migration 0439); Ziel ist ihr Name.
         EinsatzrolleAngelegt => "einsatzrolle_angelegt",
         /// Name, Beschreibung oder Rechte einer eigenen Einsatzrolle geändert; Ziel ist der neue
@@ -308,6 +312,8 @@ pub enum Ziel<'a> {
 ///   Einsatzleitung laufender Einsätze war (bestätigtes Deaktivieren); sonst keine Angaben.
 /// - `einsatzleitung_bestimmt` (LLH-2283): `grund` und `einsaetze` (genau der Einsatz des
 ///   Notwegs); Ziel ist das bestimmte Konto.
+/// - `instanz_identitaet_erneuert` (LLH-2378): `fingerabdruck` (der neue) und
+///   `sitzungen_beendet`; Ziel ist „diese Instanz“.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ZugangsAngaben {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -517,6 +523,19 @@ pub async fn schreibe_ohne_akteur_tx(
     ziel: Ziel<'_>,
 ) -> Result<(), sqlx::Error> {
     einfuegen_ohne_akteur(conn, aktion, org_id, gegenstelle, ziel, None, None).await
+}
+
+/// Wie [`schreibe_ohne_akteur_tx`], mit Angaben (LLH-2378: Kommando
+/// `instanz-identitaet-erneuern`).
+pub async fn schreibe_ohne_akteur_tx_mit_angaben(
+    conn: &mut sqlx::SqliteConnection,
+    aktion: AdminAktion,
+    org_id: i64,
+    gegenstelle: &str,
+    ziel: Ziel<'_>,
+    angaben: ZugangsAngaben,
+) -> Result<(), sqlx::Error> {
+    einfuegen_ohne_akteur(conn, aktion, org_id, gegenstelle, ziel, Some(angaben), None).await
 }
 
 /// Ein Eintrag mit handelnder Person in der Transaktion `conn` und mit Fehler: für einen

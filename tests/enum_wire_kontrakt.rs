@@ -765,6 +765,7 @@ fn serde_wire_gleich_as_str() {
         HelfergruppeUmbenannt,
         HelfergruppeGeloescht,
         HelfergeraetGruppenGesetzt,
+        InstanzIdentitaetErneuert,
         EinsatzrolleAngelegt,
         EinsatzrolleGeaendert,
         EinsatzrolleGeloescht,
