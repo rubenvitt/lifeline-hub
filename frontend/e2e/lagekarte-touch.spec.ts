@@ -1959,7 +1959,11 @@ for (const { viewport, dichte } of [
       expect(Math.abs(ring.x + ring.width / 2 - frei.x)).toBeLessThan(2);
       expect(Math.abs(ring.y + ring.height / 2 - frei.y)).toBeLessThan(2);
       expect(await deckt(page, frei), 'die Druckstelle bleibt zu sehen').toBe(false);
-      await expect(wahl).toHaveAttribute('data-lage', viewport.width >= 768 ? 'frei' : /^fuss-/);
+      await expect(wahl).toHaveAttribute('data-lage', 'frei');
+      await expect(page.locator('[data-lfh="schnellwahl-anker"]')).toHaveAttribute(
+        'data-art',
+        viewport.width >= 768 ? 'stelle' : 'bahn',
+      );
       const stufe = (await page.locator('html').getAttribute('data-dichte')) ?? 'kompakt';
       await expect
         .poll(
@@ -2162,10 +2166,17 @@ for (const { viewport, dichte } of [
       await expect(page.locator('[data-lfh="platzier-steuerung"]')).toHaveCount(0);
 
       // ── Wieder: langer Druck · Kachel „Zuletzt“ = zwei Griffe ───────────────────────────
-      const zweite = await freierPunktNahe(page, { x: frei.x + 70, y: frei.y }, 'zweite Stelle', {
-        fern: [frei],
-        mindestens: 50,
-      });
+      // Links unterhalb: rechts der ersten Stelle steht die Beschriftung des neuen Zeichens, eine
+      // Klickebene im Canvas, die `freierPunkt` nicht sieht.
+      const zweite = await freierPunktNahe(
+        page,
+        { x: frei.x - 80, y: frei.y + 60 },
+        'zweite Stelle',
+        {
+          fern: [frei],
+          mindestens: 70,
+        },
+      );
       const zweiteLl = await geoAm(page, zweite);
       await langerDruck(page, cdp, zweite);
       await expect(wahl).toBeVisible();

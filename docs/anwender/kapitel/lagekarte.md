@@ -128,11 +128,11 @@ den Stempel wie oben.
 
 Schneller geht es von der Stelle aus. Ein langer Druck auf eine freie Stelle der Karte, am Fükw
 ein Rechtsklick, öffnet die Schnellwahl dort, mit dem Kopf „Hier setzen“ und der Koordinate der
-Stelle; ein Ring markiert die Stelle. Am Handy steht die Schnellwahl unten auf der Karte. Ein Tipp
-auf ein Zeichen unter „Zuletzt“ oder auf einen Treffer setzt es sofort an diese Stelle, ohne
-Stempel, und die App meldet wie oben „… gesetzt“ mit „Rückgängig“. Ein Zeichen über „Eigenes
-Zeichen zusammensetzen …“ kommt nach „Platzieren“ ebenfalls an diese Stelle. Bewegt sich die
-Karte, schließt sich die Schnellwahl.
+Stelle; ein Ring markiert die Stelle. Am Handy steht die Schnellwahl am oberen oder unteren Rand
+der Karte, gegenüber der Stelle. Ein Tipp auf ein Zeichen unter „Zuletzt“ oder auf einen Treffer
+setzt es sofort an diese Stelle, ohne Stempel, und die App meldet wie oben „… gesetzt“ mit
+„Rückgängig“. Ein Zeichen über „Eigenes Zeichen zusammensetzen …“ kommt nach „Platzieren“
+ebenfalls an diese Stelle. Bewegt sich die Karte, schließt sich die Schnellwahl.
 
 ### Eine Zone zeichnen
 

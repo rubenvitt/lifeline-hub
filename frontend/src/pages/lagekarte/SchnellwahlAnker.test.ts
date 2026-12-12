@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flaechenLage, ORTS_RING } from './SchnellwahlAnker';
+import { bahnLage, flaechenLage, ORTS_RING } from './SchnellwahlAnker';
 import { FUSS_ABSTAND } from './KartenFuss';
 import { UEBERLAGERUNG_RAND } from './KartenUeberlagerung';
 
@@ -36,5 +36,32 @@ describe('flaechenLage', () => {
   it('schmale Karte: am linken Rand', () => {
     const lage = flaechenLage({ x: 100, y: 200, breite: 400, hoehe: 700 }, flaeche, knopf);
     expect(lage.left).toBe(FUSS_ABSTAND);
+  });
+});
+
+/** Bahn am Handschirm (LLH-2576): am Rand gegenüber der Stelle, nie über dem Ring. */
+describe('bahnLage', () => {
+  const karte = { breite: 390, hoehe: 650 };
+  const knopf = 72;
+
+  it('Stelle oben: Bahn am unteren Rand, endet vor dem Ring', () => {
+    const lage = bahnLage({ x: 150, y: 200, ...karte }, 320, knopf);
+    expect(lage.bottom).toBe(FUSS_ABSTAND);
+    expect(lage.top).toBeUndefined();
+    expect(karte.hoehe - FUSS_ABSTAND - lage.maxHeight).toBeGreaterThanOrEqual(200 + ORTS_RING / 2);
+  });
+
+  it('Stelle unten: Bahn am oberen Rand, endet vor dem Ring', () => {
+    const lage = bahnLage({ x: 150, y: 500, ...karte }, 320, knopf);
+    expect(lage.top).toBe(FUSS_ABSTAND);
+    expect(lage.bottom).toBeUndefined();
+    expect(FUSS_ABSTAND + lage.maxHeight).toBeLessThanOrEqual(500 - ORTS_RING / 2);
+  });
+
+  it('nie über der Knopfspalte', () => {
+    const lage = bahnLage({ x: 150, y: 200, ...karte }, 320, knopf);
+    expect(lage.left + lage.width).toBeLessThanOrEqual(
+      karte.breite - (UEBERLAGERUNG_RAND + knopf + FUSS_ABSTAND),
+    );
   });
 });

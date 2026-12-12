@@ -1,8 +1,10 @@
 /**
  * Stand der Schnellwahl am Punkt (LLH-2576, Tür B; Entwurf
  * `docs/superpowers/specs/2026-12-10-o7ixajm2-zeichen-setzen-design.md`, Bild B1): ab `md` steht sie
- * neben der Druckstelle in der Karte, nicht im Kartenfuß. Der Ring markiert die Stelle in jeder
- * Breite; am Handschirm steht die Wahl im Fuß (`LagekartePage`).
+ * neben der Druckstelle in der Karte, nicht im Kartenfuß. Darunter ist die Karte zu schmal dafür:
+ * Die Wahl steht als Bahn am unteren Kartenrand, liegt die Stelle unten, am oberen, und reicht nie
+ * bis an den Ring. Sie liegt über dem Kartenfuß, nicht in ihm: Seine Bänder (Einsatzort, Zeitachse)
+ * schöben sie sonst über die Stelle. Der Ring markiert die Stelle in jeder Breite.
  *
  * Bezugsrahmen ist die Kartenspalte (`position: relative`), dieselbe Hülle wie die des Kontextmenüs:
  * `anker` kommt in Pixeln ab der Kartenecke. Keine Klickebene, kein Portal; jede Kartenbewegung
@@ -50,11 +52,43 @@ export function flaechenLage(
   return { left, top, maxHeight };
 }
 
+export interface BahnLage {
+  left: number;
+  width: number;
+  /** Abstand vom oberen Kartenrand; fehlt, wenn die Bahn am unteren Rand steht. */
+  top?: number;
+  /** Abstand vom unteren Kartenrand; fehlt, wenn die Bahn am oberen Rand steht. */
+  bottom?: number;
+  maxHeight: number;
+}
+
+/**
+ * Bahn am Handschirm — rein. Über die ganze Breite vor der Knopfspalte, am Rand gegenüber der
+ * Stelle: Liegt sie in der oberen Hälfte, steht die Bahn unten, sonst oben. Die Höhe endet mit
+ * `SEITENABSTAND` vor der Stelle, der Ring bleibt frei.
+ */
+export function bahnLage(anker: KartenKontextAnker, breite: number, knopfSpalte: number): BahnLage {
+  const left = FUSS_ABSTAND;
+  const width = Math.max(
+    0,
+    Math.min(breite, anker.breite - (UEBERLAGERUNG_RAND + knopfSpalte + FUSS_ABSTAND) - left),
+  );
+  if (anker.y < anker.hoehe / 2) {
+    const maxHeight = Math.max(0, anker.hoehe - FUSS_ABSTAND - (anker.y + SEITENABSTAND));
+    return { left, width, bottom: FUSS_ABSTAND, maxHeight };
+  }
+  const maxHeight = Math.max(0, anker.y - SEITENABSTAND - FUSS_ABSTAND);
+  return { left, width, top: FUSS_ABSTAND, maxHeight };
+}
+
 export default function SchnellwahlAnker({
   anker,
+  art = 'stelle',
   children,
 }: {
   anker: KartenKontextAnker;
+  /** `stelle`: neben der Druckstelle (ab `md`); `bahn`: am oberen oder unteren Kartenrand. */
+  art?: 'stelle' | 'bahn';
   children: ReactNode;
 }) {
   const { token } = useRollen();
@@ -71,20 +105,28 @@ export default function SchnellwahlAnker({
     if (el.firstElementChild) beobachter.observe(el.firstElementChild);
     return () => beobachter.disconnect();
   }, []);
+  const knopfSpalte = kartenKnopfBreite(token);
   const breite = Math.min(schnellwahlBreite(token), anker.breite - 2 * FUSS_ABSTAND);
-  const lage = flaechenLage(anker, { breite, hoehe }, kartenKnopfBreite(token));
+  const lage: BahnLage =
+    art === 'bahn'
+      ? bahnLage(anker, schnellwahlBreite(token), knopfSpalte)
+      : { ...flaechenLage(anker, { breite, hoehe }, knopfSpalte), width: breite };
   return (
     <div
       ref={huelle}
       data-lfh="schnellwahl-anker"
+      data-art={art}
       style={{
         position: 'absolute',
         left: lage.left,
         top: lage.top,
-        width: breite,
+        bottom: lage.bottom,
+        width: lage.width,
         maxHeight: lage.maxHeight,
         display: 'flex',
         flexDirection: 'column',
+        // Am unteren Rand wächst die Bahn nach oben.
+        justifyContent: lage.bottom != null ? 'flex-end' : 'flex-start',
         // Über Kartenfuß und Überlagerung (beide 5), unter Dialogen.
         zIndex: 6,
         pointerEvents: 'none',

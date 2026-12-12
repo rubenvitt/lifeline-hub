@@ -400,8 +400,9 @@ diese Zusage.
   Koordinate, eine Wahl legt sofort an der Stelle an (`legeZeichenAnPunkt`, kein Stempel; Quittung
   wie beim Stempel mit „Rückgängig“), die Ortsaktionen aus `kontextEintraege` stehen im Fuß
   („Hier Zeichen setzen“ gibt es nicht mehr; ohne Schreibrecht bleibt das Menü). Ab `md` steht sie
-  neben der Stelle (`SchnellwahlAnker.tsx`, nie über der Knopfspalte), darunter im Kartenfuß, unten,
-  wenn die Stelle oben liegt; kein Drawer (Anlegen). Ein Ring markiert die Stelle; jede
+  neben der Stelle (`SchnellwahlAnker.tsx`, nie über der Knopfspalte), darunter als Bahn am Kartenrand
+  gegenüber der Stelle, über dem Kartenfuß statt in ihm (seine Bänder schöben sie sonst über die
+  Stelle), endet vor dem Ring und rollt in sich; kein Drawer (Anlegen). Ein Ring markiert die Stelle; jede
   Kartenbewegung schließt. Während des Anlegens nimmt sie nichts; eine Ablehnung steht in ihr und
   hält sie offen (LFH-1077), aus dem Baukasten am Kartenrand (`fehlerAmRand`). Nachweis
   `e2e/lagekarte-touch.spec.ts` (langer Druck per CDP, 390 px, Rechtsklick am Fükw).

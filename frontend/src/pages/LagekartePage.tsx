@@ -2127,16 +2127,6 @@ export default function LagekartePage() {
             knopf={() => document.querySelector<HTMLElement>(`[data-lfh="${ZEICHEN_KNOPF}"]`)}
           />
         )}
-        {/* Die Schnellwahl am Punkt steht am Handschirm im Fuß, unten, wenn die Stelle oben liegt
-            (LLH-2576). */}
-        {darfSchreiben && ortWahl && !ortWahlAnDerStelle && (
-          // Ein neuer Druck ist eine neue Fläche: Begriff, Fokus und Zuhörer beginnen neu.
-          <Schnellwahl
-            key={`ort-${ortWahl.nr}`}
-            {...ortWahlProps(ortWahl)}
-            lage={ortWahl.anker.y < ortWahl.anker.hoehe / 2 ? 'fuss-unten' : 'fuss-oben'}
-          />
-        )}
         {darfSchreiben && werkzeugmenueOffen && (
           <Werkzeugmenue
             id={werkzeugmenueId}
@@ -2311,8 +2301,14 @@ export default function LagekartePage() {
         />
       </KartenFuss>
       {darfSchreiben && ortWahl && <OrtsRing anker={ortWahl.anker} />}
-      {darfSchreiben && ortWahl && ortWahlAnDerStelle && (
-        <SchnellwahlAnker key={`anker-${ortWahl.nr}`} anker={ortWahl.anker}>
+      {darfSchreiben && ortWahl && (
+        // Ein neuer Druck ist eine neue Fläche: Begriff, Fokus und Zuhörer beginnen neu. Ab `md`
+        // neben der Stelle, darunter als Bahn am oberen oder unteren Kartenrand (LLH-2576).
+        <SchnellwahlAnker
+          key={`anker-${ortWahl.nr}`}
+          anker={ortWahl.anker}
+          art={ortWahlAnDerStelle ? 'stelle' : 'bahn'}
+        >
           <Schnellwahl {...ortWahlProps(ortWahl)} lage="frei" />
         </SchnellwahlAnker>
       )}

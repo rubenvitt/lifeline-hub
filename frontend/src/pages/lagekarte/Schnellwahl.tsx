@@ -64,8 +64,8 @@ export interface SchnellwahlProps {
    * nach dem Anlegen schließt (eine Ablehnung steht in `fehler`).
    */
   ort?: OrtDerWahl;
-  /** Wo die Fläche steht: oben im Kartenfuß (Tür A), unten darin (Handy) oder frei an der Stelle. */
-  lage?: 'fuss-oben' | 'fuss-unten' | 'frei';
+  /** Wo die Fläche steht: oben im Kartenfuß (Tür A) oder frei in einer Hülle an der Stelle (Tür B). */
+  lage?: 'fuss' | 'frei';
 }
 
 /** Die Stelle der Schnellwahl am Punkt (Tür B, LLH-2576). */
@@ -104,7 +104,7 @@ export default function Schnellwahl({
   knopf,
   fokusZiel,
   ort,
-  lage = 'fuss-oben',
+  lage = 'fuss',
 }: SchnellwahlProps) {
   const { token, rollen } = useRollen();
   const listeId = useId();
@@ -221,12 +221,12 @@ export default function Schnellwahl({
       data-lage={lage}
       style={{
         // Wie das Werkzeugmenü: oberstes Element im Fuß-Rahmen, holt die Ereignisse zurück, rollt
-        // in sich, wenn die Karte niedrig ist. Am Handy steht die Wahl am Ort unten im Fuß, wenn
-        // die Druckstelle oben liegt (sie bleibt zu sehen); frei füllt sie ihre Hülle an der Stelle.
+        // in sich, wenn die Karte niedrig ist. Frei füllt sie ihre Hülle an der Stelle
+        // (`SchnellwahlAnker`) und rollt darin.
         pointerEvents: 'auto',
         ...(lage === 'frei'
           ? { maxHeight: '100%' }
-          : { alignSelf: 'flex-end', marginBlockEnd: lage === 'fuss-oben' ? 'auto' : undefined }),
+          : { alignSelf: 'flex-end', marginBlockEnd: 'auto' }),
         width: schnellwahlBreite(token),
         maxWidth: '100%',
         flex: '0 1000 auto',
