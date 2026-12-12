@@ -265,13 +265,15 @@ pub const GRUND_ORTUNG_NICHT_ERLAUBT: &str = "tracking_not_allowed";
 pub const GRUND_PERSONENORTUNG_OHNE_ORTUNG: &str = "person_tracking_needs_tracking";
 
 /// 422 [`GRUND_PERSONENORTUNG_OHNE_ORTUNG`] für Einlösen und Beitreten
-/// ([`anmeldung::check_ortungshaekchen`]).
-pub(crate) fn personenortung_ohne_ortung() -> Response {
-    abgewiesen(
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "Als Person orten geht nur mit „Mich orten lassen“",
-        GRUND_PERSONENORTUNG_OHNE_ORTUNG,
-    )
+/// ([`anmeldung::check_ortungshaekchen`]); als [`AppError::HelferAbgewiesen`], damit er durch `?`
+/// geht (LLH-2398).
+pub(crate) fn personenortung_ohne_ortung() -> AppError {
+    AppError::HelferAbgewiesen {
+        status: StatusCode::UNPROCESSABLE_ENTITY,
+        meldung: "Als Person orten geht nur mit „Mich orten lassen“".into(),
+        reason: GRUND_PERSONENORTUNG_OHNE_ORTUNG,
+        retry_after_s: None,
+    }
 }
 
 /// 422 [`GRUND_ORTUNG_NICHT_ERLAUBT`] für Einlösen und Beitreten.
@@ -459,9 +461,7 @@ pub async fn einloesen(
     // einschaltet. Mit `false` bekämen sie `tracking_not_requested`, das sie als „von der
     // Einsatzleitung entfernt“ lesen.
     let track = body.track.unwrap_or(true);
-    if let Err(abgewiesen) = anmeldung::check_ortungshaekchen(track, body.track_person) {
-        return Ok(abgewiesen);
-    }
+    anmeldung::check_ortungshaekchen(track, body.track_person)?;
     let ip_text = peer_ip.map(|ip| ip.to_string());
     // Die Org-Einstellung vor der Schreibtransaktion lesen: sie liegt auf einer eigenen
     // Verbindung des Pools.

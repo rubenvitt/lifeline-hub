@@ -85,6 +85,12 @@ Für System-Admins:
 „Ersetzen …“ legt einen neuen Org-QR an; gedruckte Blätter des alten gelten dann nicht mehr.
 „Widerrufen …“ nimmt den Org-QR ganz zurück. Freigeschaltete Geräte bleiben in beiden Fällen.
 
+Je Organisation stehen höchstens 100 Anträge unter „Beantragt“. Ist die Grenze erreicht, weist
+Lifeline Hub neue Anträge ab, und über der Liste steht „100 offene Anträge: neue Anträge aus der
+App werden abgewiesen.“ Freischalten oder Ablehnen gibt Platz frei. Stammen die Anträge nicht aus
+der eigenen Organisation, ist der Org-QR in fremde Hände geraten: „Org-QR ersetzen …“ am Hinweis
+legt einen neuen an, danach die fremden Anträge ablehnen.
+
 ### Helfer einladen und Blatt drucken
 
 Für die Einsatzverwaltung, für den Einsatz-QR:
@@ -331,6 +337,10 @@ gesperrtes Gerät sieht keine Liste mehr und meldet sich nicht mehr selbst an; e
 Anmeldung bleibt, bis sie endet oder die Einsatzverwaltung sie entfernt. Die App zeigt dann „Dieses
 Gerät ist nicht mehr freigeschaltet.“, und angemeldet wird mit dem Einsatz-QR. Ein entferntes
 Gerät beantragt neu.
+
+Ein Gerät meldet sich höchstens zehnmal in der Stunde neu an. Danach antwortet Lifeline Hub mit
+„Zu viele Anmeldungen von diesem Gerät. Bitte später erneut versuchen.“; eine laufende Anmeldung
+bleibt davon unberührt.
 
 Die Liste zeigt nur laufende Einsätze der eigenen Organisation mit „Selbstanmeldung aus der App“,
 und nur Stichwort, Ort, Beginn und führende Stelle; keine Lage, keine Kräfte, keine Karte. Bei

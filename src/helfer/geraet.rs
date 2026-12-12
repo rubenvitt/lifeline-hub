@@ -77,6 +77,25 @@ pub const GRUND_SELBSTANMELDUNG_GESCHLOSSEN: &str = "enrollment_closed";
 /// (Direktkopplung oder ein ELW ohne die Fähigkeit `helfer_vermittlung`, LLH-2392).
 pub const GRUND_VERMITTLUNG_FEHLT: &str = "relay_unsupported";
 
+/// Höchstens so viele Geräte im Zustand `beantragt` je Organisation (LLH-2398). Wer den Org-QR
+/// kennt, legt sonst mit wechselnden Adressen beliebig viele Anträge an, und echte gehen in der
+/// Liste des Admins unter. Freischalten, Ablehnen und Entfernen geben sofort Platz frei.
+pub const ANTRAEGE_OFFEN_MAX: i64 = 100;
+
+/// Wert von `reason` im 422 des Antrags, wenn die Organisation [`ANTRAEGE_OFFEN_MAX`] offene
+/// Anträge hat.
+pub const GRUND_ANTRAEGE_VOLL: &str = "requests_limit";
+
+/// Höchstens so viele neue Kopplungen je Helfergerät in [`BEITRITTE_FENSTER_MINUTEN`]
+/// (LLH-2398): jedes Beitreten legt ein Kopplungskonto an.
+pub const BEITRITTE_MAX: i64 = 10;
+
+/// Fenster der Beitrittsdrossel in Minuten.
+pub const BEITRITTE_FENSTER_MINUTEN: i64 = 60;
+
+/// Wert von `reason` im 429 des Beitretens über [`BEITRITTE_MAX`].
+pub const GRUND_BEITRITTE_GEDROSSELT: &str = "join_limit";
+
 /// So lange nennt `GET /api/helper-devices/me` den Grund der zuletzt beendeten Kopplung
 /// ([`load_letzter_ende_grund`]).
 pub const LETZTES_ENDE_STUNDEN: i64 = 24;
@@ -159,6 +178,9 @@ pub struct HelferGeraetEinladungStand {
     pub created_at: String,
     /// Wie oft ein Antrag den Code eingelöst hat.
     pub redemptions: i64,
+    /// Höchstzahl offener Anträge der Organisation ([`ANTRAEGE_OFFEN_MAX`], LLH-2398); ab ihr
+    /// weist der Server neue Anträge mit 422 `requests_limit` ab.
+    pub pending_limit: i64,
 }
 
 /// Der gültige (nicht widerrufene) Org-QR der Organisation; `None`, wenn es keinen gibt.
@@ -167,9 +189,10 @@ pub async fn einladung_stand(
     org_id: i64,
 ) -> Result<Option<HelferGeraetEinladungStand>, AppError> {
     Ok(sqlx::query_as(
-        "SELECT erstellt_at AS created_at, einloesungen AS redemptions \
+        "SELECT erstellt_at AS created_at, einloesungen AS redemptions, ? AS pending_limit \
          FROM helfer_org_einladung WHERE org_id = ? AND widerrufen_at IS NULL",
     )
+    .bind(ANTRAEGE_OFFEN_MAX)
     .bind(org_id)
     .fetch_optional(pool)
     .await?)
@@ -231,6 +254,7 @@ pub async fn antrag_anlegen(
     .fetch_optional(&mut *conn)
     .await?
     .ok_or(AppError::Unauthorized)?;
+    check_antraege_frei(conn, org_id).await?;
     let schluessel = neuer_schluessel();
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO helfer_geraet \
@@ -246,6 +270,74 @@ pub async fn antrag_anlegen(
     .fetch_one(&mut *conn)
     .await?;
     Ok((id, schluessel))
+}
+
+/// 422 [`GRUND_ANTRAEGE_VOLL`], wenn die Organisation schon [`ANTRAEGE_OFFEN_MAX`] offene Anträge
+/// hat; ein Schritt der Transaktion des Antrags, die dann zurückrollt (der Zähler des Org-QR
+/// steigt nicht). Kein Fehlversuch der Adresse: das ist kein Rateversuch (LLH-2398).
+async fn check_antraege_frei(conn: &mut SqliteConnection, org_id: i64) -> Result<(), AppError> {
+    let offen: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM helfer_geraet WHERE org_id = ? AND zustand = ?")
+            .bind(org_id)
+            .bind(GeraetZustand::Beantragt.spalte())
+            .fetch_one(&mut *conn)
+            .await?;
+    if offen < ANTRAEGE_OFFEN_MAX {
+        return Ok(());
+    }
+    // Ein Schwall abgewiesener Anträge schreibt eine Zeile je Minute, nicht eine je Anfrage.
+    static VOLL: crate::log_drossel::Sammelzeile = crate::log_drossel::Sammelzeile::neu();
+    if let Some(f) = VOLL.zaehlen() {
+        tracing::warn!(
+            org_id,
+            anzahl = f.anzahl,
+            seit_s = f.seit_s,
+            "Antrag eines Helfergeräts über der Obergrenze offener Anträge abgewiesen, Sammelzeile"
+        );
+    }
+    Err(AppError::HelferAbgewiesen {
+        status: axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+        meldung: "Bei deiner Organisation liegen zu viele offene Anträge. Bitte die Verwaltung, \
+                  sie zu bearbeiten."
+            .into(),
+        reason: GRUND_ANTRAEGE_VOLL,
+        retry_after_s: None,
+    })
+}
+
+/// 429 [`GRUND_BEITRITTE_GEDROSSELT`], wenn das Gerät in den letzten
+/// [`BEITRITTE_FENSTER_MINUTEN`] schon [`BEITRITTE_MAX`] Kopplungen angelegt hat (LLH-2398); ein
+/// Schritt der Schreibtransaktion des Beitretens, die zwei gleichzeitige Beitritte serialisiert.
+/// Gezählt aus `geraet_kopplung`, also auch nach einem Neustart und mit vermittelten Kopplungen.
+/// `Retry-After` nennt die Sekunden, bis die älteste Kopplung im Fenster herausfällt.
+pub async fn check_beitritt_frei(
+    conn: &mut SqliteConnection,
+    geraet_id: i64,
+) -> Result<(), AppError> {
+    let fenster = format!("-{BEITRITTE_FENSTER_MINUTEN} minutes");
+    // Die BEITRITTE_MAX-jüngste Kopplung im Fenster: gibt es sie, ist die Grenze erreicht, und
+    // sobald sie aus dem Fenster fällt, ist wieder Platz.
+    let grenze: Option<i64> = sqlx::query_scalar(
+        "SELECT CAST(strftime('%s', erstellt_at, ?) - strftime('%s', 'now') AS INTEGER) \
+         FROM geraet_kopplung \
+         WHERE helfer_geraet_id = ? AND erstellt_at > datetime('now', ?) \
+         ORDER BY erstellt_at DESC, id DESC LIMIT 1 OFFSET ?",
+    )
+    .bind(format!("+{BEITRITTE_FENSTER_MINUTEN} minutes"))
+    .bind(geraet_id)
+    .bind(&fenster)
+    .bind(BEITRITTE_MAX - 1)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some(sekunden) = grenze else {
+        return Ok(());
+    };
+    Err(AppError::HelferAbgewiesen {
+        status: axum::http::StatusCode::TOO_MANY_REQUESTS,
+        meldung: "Zu viele Anmeldungen von diesem Gerät. Bitte später erneut versuchen.".into(),
+        reason: GRUND_BEITRITTE_GEDROSSELT,
+        retry_after_s: Some(u64::try_from(sekunden).unwrap_or(0).max(1)),
+    })
 }
 
 /// Ein Helfergerät, wie der Admin es sieht. Der Schlüssel steht nie darin.
