@@ -1,4 +1,4 @@
-import { Button, Popconfirm } from 'antd';
+import { App, Button, Input, Popconfirm } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { parseAnySpec, serializeAnySpec } from '@einsatzzeichen/core/exact';
 import type {
@@ -7,14 +7,20 @@ import type {
   FreiesZeichenUpdate,
   KartenAnsicht,
 } from '../../api/types';
+import { Select } from '../../components/Select';
 import KartenDetailCard from './KartenDetailCard';
-import FreiesZeichenPicker, {
-  hatZeichen,
-  ZeichenAufPlatte,
-  type ZeichenEntwurf,
-} from './FreiesZeichenPicker';
+import { ZeichenAufPlatte } from './FreiesZeichenPicker';
 import AnsichtZuordnung from './AnsichtZuordnung';
-import { Datenfeld, Datenraster, Stapel, useRollen } from '../../components/instrument';
+import {
+  Augenbraue,
+  Datenfeld,
+  Datenraster,
+  Segmentleiste,
+  Stapel,
+  useRollen,
+} from '../../components/instrument';
+import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
+import { zeigeRueckgaengig } from '../../kommunikation/rueckgaengig';
 import {
   ALT_FELDER,
   altform,
@@ -22,8 +28,18 @@ import {
   fuellfarbe,
   type FreiesZeichenEingabe,
 } from '../../zeichen/freiesZeichen';
-import { ZEICHEN_KARTEN_PX } from './markerIcons';
-import { zeichenTeile } from './zeichenWahl';
+import { zeichenTeile, detailOptionen, leseEntwurf, mitDetail, detailVon } from './zeichenWahl';
+import { stempelName } from './stempelName';
+import Schnellwahl from './Schnellwahl';
+import ZeichenWahlDialog from './ZeichenWahlDialog';
+import {
+  heftAn,
+  isAngeheftet,
+  loadAngeheftet,
+  loeseAngeheftet,
+  restoreAngeheftet,
+  subscribeAngeheftet,
+} from './angeheftet';
 
 export interface FreiesZeichenInspectorProps {
   zeichen: FreiesZeichen;
@@ -35,9 +51,6 @@ export interface FreiesZeichenInspectorProps {
   ansichten: KartenAnsicht[];
   onVerschieben: (ansichtId: number | null) => void;
 }
-
-/** Ruhefrist, nach der eine Änderung im Inspector geschrieben wird. */
-const SCHREIB_FRIST_MS = 600;
 
 function eingabe(z: FreiesZeichen): FreiesZeichenEingabe {
   return {
@@ -93,11 +106,33 @@ function altKennung(z: FreiesZeichen): string | null {
   return teile.length > 0 ? teile.join(' · ') : null;
 }
 
+/** Das Zeichen groß im Kopf der Auswahl (Bild A3): die Binnenzeichnung bleibt lesbar. */
+const KOPF_BILD = 56;
+
 /**
- * Detail-Inspector eines freien taktischen Zeichens. Schreibend: der {@link FreiesZeichenPicker},
- * vorbelegt aus dem gespeicherten Zeichen; Änderungen gehen entprellt als `zeichen_spec` samt
- * Bezeichnung an `onAendern`. Read-only: die Werte. Die Symbolkachel zeigt das Zeichen, wie die
- * Bibliothek es zeichnet. Der Parent hält ihn per `key={zeichen.id}` je Record frisch.
+ * Die Organisationen, die offen als Segmente stehen (Entscheidung Ruben 12.12.2026): die vier
+ * häufigen, dazu „keine“. Was das Zeichen sonst erlaubt, steht unter „Weitere …“ daneben.
+ */
+const HAEUFIGE_ORGANISATIONEN: readonly { wert: string; label: string }[] = [
+  { wert: 'feuerwehr', label: 'Feuerwehr' },
+  { wert: 'thw', label: 'THW' },
+  { wert: 'polizei', label: 'Polizei' },
+  { wert: 'hilfsorganisation', label: 'Hilfsorganisation' },
+];
+/** Segmentwert für „keine Organisation“ (eine Segmentleiste braucht einen Wert). */
+const KEINE = '';
+/** Kennung für Quittungen des Anheftens: eine neue ersetzt die alte. */
+const ANHEFTEN_QUITTUNG = 'lagekarte-anheften';
+
+/**
+ * „Auswahl“ eines freien taktischen Zeichens: erst setzen, dann beschreiben (LLH-2577, Entwurf
+ * `docs/superpowers/specs/2026-12-12-gvwbm42v-auswahl-anheften-design.md`, Bild A3). Schreibend
+ * stehen Bezeichnung und Organisation offen, darunter „Zeichen tauschen …“ (die Schnellwahl in der
+ * Auswahl aufgeklappt) und „Anheften“; Fachaufgabe, Einheit und Farbe gehen über „Eigenes Zeichen
+ * zusammensetzen …“ mit dem Zeichen als Vorlage. Lesend die Teile des Zeichens.
+ *
+ * Organisation und Tausch schreiben sofort, die Bezeichnung beim Verlassen, mit Enter oder beim
+ * Abbau. Der Parent hält den Inspector per `key={zeichen.id}` je Record frisch.
  */
 export default function FreiesZeichenInspector({
   zeichen,
@@ -108,71 +143,103 @@ export default function FreiesZeichenInspector({
   ansichten,
   onVerschieben,
 }: FreiesZeichenInspectorProps) {
-  const { rollen } = useRollen();
-  const [entwurf, setEntwurf] = useState<ZeichenEntwurf>(() => baueWert(zeichen));
-  /**
-   * Eigen-Merker: nur eine Änderung im Picker setzt ihn, das Senden löscht ihn. Ohne ihn schriebe
-   * eine per Live-Invalidierung hereinkommende fremde Änderung nach der Frist den alten Entwurf
-   * zurück.
-   */
-  const [eigeneAenderung, setEigeneAenderung] = useState(false);
-  const serverStand = JSON.stringify(baueWert(zeichen));
-  const entwurfText = JSON.stringify(entwurf);
+  const { rollen, token } = useRollen();
+  const { message } = App.useApp();
+  const { zeitKurz } = useAnzeigeKonventionen();
 
-  // Neuer Serverstand: ohne offene eigene Änderung folgt der Entwurf ihm — während des Renderns,
-  // damit kein Bild mit dem alten Entwurf dazwischen steht.
+  // Der angezeigte Stand: folgt dem Server, nach einem eigenen Schreiben bis zur Antwort der
+  // gesendete. Im Rendern abgeglichen, damit kein Bild mit dem alten Stand dazwischen steht.
+  const serverStand = JSON.stringify(baueWert(zeichen));
+  const [entwurf, setEntwurf] = useState<FreiesZeichenUpdate>(() => baueWert(zeichen));
   const [gesehenerServerStand, setGesehenerServerStand] = useState(serverStand);
   if (serverStand !== gesehenerServerStand) {
     setGesehenerServerStand(serverStand);
-    if (!eigeneAenderung) setEntwurf(baueWert(zeichen));
+    setEntwurf(baueWert(zeichen));
   }
-  // Steht der Entwurf wieder auf dem Serverstand (dieselbe Kachel erneut, hin und zurück, Echo der
-  // eigenen Sendung), ist nichts Eigenes offen — sonst bliebe der Merker stehen und die Übernahme
-  // fremder Änderungen dauerhaft aus.
-  if (eigeneAenderung && entwurfText === serverStand) setEigeneAenderung(false);
 
-  const onAendernRef = useRef(onAendern);
-  const serverRef = useRef<FreiesZeichenUpdate>(JSON.parse(serverStand) as FreiesZeichenUpdate);
-  useEffect(() => {
-    onAendernRef.current = onAendern;
-    serverRef.current = JSON.parse(serverStand) as FreiesZeichenUpdate;
-  });
   /**
-   * Wer den Inspector innerhalb der Frist schließt, verlöre seine Änderung (der Cleanup räumt den
-   * Timer ab). Der Ref trägt die Absicht in den Abbau-Effekt.
+   * Die Bezeichnung ist kontrolliert, mit eigenem Tipp-Merker: das Feld folgt dem Stand, solange
+   * nicht getippt wird, und übernommen wird nur Getipptes (wie bisher im Picker) — ein
+   * `defaultValue` zeigte nach einer fremden Änderung den alten Namen und schriebe ihn zurück.
    */
-  const offenerStand = useRef<string | null>(null);
-  useEffect(() => {
-    // Ohne Zeichen („Kein Grundzeichen“ vor der Symbolwahl) wird nichts gespeichert.
-    if (!eigeneAenderung || entwurfText === serverStand || !hatZeichen(entwurf)) {
-      offenerStand.current = null;
-      return;
-    }
-    offenerStand.current = entwurfText;
-    const t = setTimeout(() => {
-      offenerStand.current = null;
-      setEigeneAenderung(false);
-      onAendernRef.current(
-        sendung(JSON.parse(entwurfText) as FreiesZeichenUpdate, serverRef.current),
-      );
-    }, SCHREIB_FRIST_MS);
-    return () => clearTimeout(t);
-  }, [eigeneAenderung, entwurf, entwurfText, serverStand]);
+  const [bezeichnung, setBezeichnung] = useState(entwurf.label ?? '');
+  const [getippt, setGetippt] = useState(false);
+  if (!getippt && bezeichnung !== (entwurf.label ?? '')) setBezeichnung(entwurf.label ?? '');
 
-  // Beim Abbau nachholen, was die Frist nicht geschafft hat. Leere Deps: läuft einmal beim Abbau
-  // und liest über Refs.
-  useEffect(
-    () => () => {
-      const rest = offenerStand.current;
-      if (rest) {
-        onAendernRef.current(sendung(JSON.parse(rest) as FreiesZeichenUpdate, serverRef.current));
-      }
-    },
-    [],
-  );
-  const titel = zeichen.label?.trim() ? zeichen.label : 'Taktisches Zeichen';
+  const schreibe = (neu: FreiesZeichenUpdate) => {
+    setEntwurf(neu);
+    onAendern(sendung(neu, JSON.parse(serverStand) as FreiesZeichenUpdate));
+  };
+  /** Die getippte Bezeichnung übernehmen; gesendet wird nur, was sich geändert hat. */
+  const uebernimmBezeichnung = () => {
+    if (!getippt) return;
+    setGetippt(false);
+    const label = bezeichnung.trim() || null;
+    if (label !== (entwurf.label ?? null)) schreibe({ ...entwurf, label });
+  };
+
+  // Wer die Auswahl mit getippter Bezeichnung verlässt (Tipp auf ein anderes Zeichen), verlöre sie
+  // ohne Blur. Der Ref trägt die Absicht in den Abbau-Effekt; „Löschen“ leert ihn.
+  const nachholen = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    nachholen.current = getippt ? uebernimmBezeichnung : null;
+  });
+  useEffect(() => () => nachholen.current?.(), []);
+
+  const [tauschen, setTauschen] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
+  const [eigenes, setEigenes] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
+  const tauschQuelle = useRef<'maus' | 'touch'>('maus');
+  const tauschKnopf = useRef<HTMLButtonElement>(null);
+
+  const [angeheftetStand, setAngeheftetStand] = useState(0);
+  useEffect(() => subscribeAngeheftet(() => setAngeheftetStand((n) => n + 1)), []);
+  // `angeheftetStand` erneuert den Wert nach jeder Änderung der Ablage.
+  const angeheftet = angeheftetStand >= 0 && isAngeheftet(entwurf.zeichen_spec);
+
+  const benennung = stempelName(entwurf.zeichen_spec);
   const bild = freiesZeichen(eingabe(zeichen));
   const alt = altKennung(zeichen);
+  const eigenerName = zeichen.label?.trim();
+  const titel = eigenerName || benennung.name;
+  const gesetzt = zeichen.erstellt_at ? `gesetzt ${zeitKurz(zeichen.erstellt_at)}` : null;
+  const unterzeile = [eigenerName ? benennung.name : null, gesetzt].filter(Boolean).join(' · ');
+
+  const spec = leseEntwurf(entwurf.zeichen_spec);
+  const erlaubt = detailOptionen(spec).organisation;
+  const orgJetzt = detailVon(spec, 'organisation');
+  const offen = HAEUFIGE_ORGANISATIONEN.filter((o) => erlaubt.some((e) => e.value === o.wert));
+  const weitere = erlaubt.filter((e) => !HAEUFIGE_ORGANISATIONEN.some((o) => o.wert === e.value));
+  const mitOrganisation = erlaubt.length > 0;
+  const setzeOrganisation = (wert: string | null) => {
+    if (wert === orgJetzt) return;
+    schreibe({
+      ...entwurf,
+      zeichen_spec: serializeAnySpec(mitDetail(spec, 'organisation', wert)),
+    });
+  };
+
+  const umschaltenAnheften = () => {
+    const { kuerzel } = benennung;
+    if (angeheftet) {
+      loeseAngeheftet(entwurf.zeichen_spec);
+      message.success({ key: ANHEFTEN_QUITTUNG, content: `${kuerzel} gelöst` });
+      return;
+    }
+    const vorher = loadAngeheftet();
+    const raus = heftAn(entwurf.zeichen_spec);
+    if (raus) {
+      zeigeRueckgaengig(
+        message,
+        `${kuerzel} angeheftet · ${stempelName(raus).kuerzel} gelöst`,
+        () => restoreAngeheftet(vorher),
+        ANHEFTEN_QUITTUNG,
+      );
+    } else {
+      message.success({ key: ANHEFTEN_QUITTUNG, content: `${kuerzel} angeheftet` });
+    }
+  };
+
+  const abstand = token.marginXS;
 
   return (
     <KartenDetailCard
@@ -182,28 +249,103 @@ export default function FreiesZeichenInspector({
         // dunklen Paneel (LFH-797, Spec `lagekarte-taktische-zeichen`).
         fuellfarbe(bild.spec) ?? rollen.text2
       }
-      kachel={<ZeichenAufPlatte drawing={bild.drawing} size={ZEICHEN_KARTEN_PX} />}
+      kachel={<ZeichenAufPlatte drawing={bild.drawing} size={KOPF_BILD - 2} />}
+      kachelKante={KOPF_BILD}
       unterzeile={
         bild.vereinfacht ? (
-          <span data-lfh="zeichen-vereinfacht">
-            vereinfacht dargestellt{alt ? ` · ${alt}` : ''}
-          </span>
-        ) : undefined
+          <>
+            {unterzeile && <span>{unterzeile} · </span>}
+            <span data-lfh="zeichen-vereinfacht">
+              vereinfacht dargestellt{alt ? ` · ${alt}` : ''}
+            </span>
+          </>
+        ) : (
+          unterzeile || undefined
+        )
       }
       onSchliessen={onSchliessen}
     >
       {darfSchreiben ? (
-        <Stapel abstand="xs">
-          {/* Entprellt: im Raster meldet jeder Pfeilschritt eine Auswahl. `autoFokus` aus: der
-              Inspector hängt beim Marker-Klick ein und nähme sonst der Karte die Tastatur. */}
-          <FreiesZeichenPicker
-            wert={entwurf}
-            autoFokus={false}
-            onChange={(spec) => {
-              setEntwurf(spec);
-              setEigeneAenderung(true);
-            }}
-          />
+        <Stapel abstand="sm">
+          <Stapel abstand="xs">
+            <Augenbraue als="div" id={`zeichen-${zeichen.id}-bezeichnung`}>
+              Bezeichnung
+            </Augenbraue>
+            <Input
+              aria-labelledby={`zeichen-${zeichen.id}-bezeichnung`}
+              placeholder={benennung.kuerzel}
+              value={bezeichnung}
+              onChange={(e) => {
+                setBezeichnung(e.target.value);
+                setGetippt(true);
+              }}
+              onBlur={uebernimmBezeichnung}
+              onPressEnter={uebernimmBezeichnung}
+            />
+          </Stapel>
+          {mitOrganisation && (
+            <Stapel abstand="xs">
+              <Augenbraue als="div" id={`zeichen-${zeichen.id}-organisation`}>
+                Organisation
+              </Augenbraue>
+              <Segmentleiste<string>
+                beschriftung="Organisation"
+                optionen={[
+                  ...offen.map((o) => ({ wert: o.wert, label: o.label })),
+                  { wert: KEINE, label: 'keine' },
+                ]}
+                // Eine Organisation unter „Weitere …“ wählt kein Segment.
+                wert={orgJetzt ?? KEINE}
+                onWechsel={(w) => setzeOrganisation(w === KEINE ? null : w)}
+              />
+              {weitere.length > 0 && (
+                <Select<string>
+                  aria-label="Weitere Organisationen"
+                  placeholder="Weitere …"
+                  value={
+                    weitere.some((w) => w.value === orgJetzt) ? (orgJetzt ?? undefined) : undefined
+                  }
+                  options={weitere.map((w) => ({ value: w.value, label: w.label }))}
+                  onChange={(w) => setzeOrganisation(w)}
+                  style={{ width: '100%' }}
+                />
+              )}
+            </Stapel>
+          )}
+          <Stapel abstand="xs">
+            <Augenbraue als="div">Zeichen</Augenbraue>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: abstand }}>
+              <Button
+                ref={tauschKnopf}
+                aria-expanded={tauschen != null}
+                onPointerDown={(e) => {
+                  tauschQuelle.current = e.pointerType === 'mouse' ? 'maus' : 'touch';
+                }}
+                onClick={() => {
+                  const q = tauschQuelle.current;
+                  tauschQuelle.current = 'maus';
+                  setTauschen((t) => (t ? null : { quelle: q }));
+                }}
+              >
+                Zeichen tauschen …
+              </Button>
+              <Button aria-pressed={angeheftet} onClick={umschaltenAnheften}>
+                {angeheftet ? 'Lösen' : 'Anheften'}
+              </Button>
+            </div>
+            {tauschen && (
+              <Schnellwahl
+                id={`zeichen-${zeichen.id}-tauschen`}
+                quelle={tauschen.quelle}
+                zweck="tauschen"
+                eingebettet
+                onWahl={(neu) => schreibe({ ...entwurf, zeichen_spec: neu.zeichen_spec })}
+                onEigenes={(quelle) => setEigenes({ quelle })}
+                onSchliessen={() => setTauschen(null)}
+                knopf={() => tauschKnopf.current}
+              />
+            )}
+          </Stapel>
           <AnsichtZuordnung
             ansichten={ansichten}
             wert={zeichen.ansicht_id}
@@ -217,10 +359,11 @@ export default function FreiesZeichenInspector({
             okButtonProps={{ danger: true }}
             cancelText="Abbrechen"
             onConfirm={() => {
-              // Eine offene Änderung wird verworfen, nicht beim Abbau nachgeholt (PATCH auf
+              // Eine getippte Bezeichnung wird verworfen, nicht beim Abbau nachgeholt (PATCH auf
               // gelöschtes Zeichen → 404). Erst beim Bestätigen — ein Abbrechen darf sie nicht
               // verlieren.
-              offenerStand.current = null;
+              nachholen.current = null;
+              setGetippt(false);
               onLoeschen();
             }}
           >
@@ -228,6 +371,21 @@ export default function FreiesZeichenInspector({
               Löschen
             </Button>
           </Popconfirm>
+          {/* „Eigenes Zeichen zusammensetzen …“ beim Tauschen: der Picker mit diesem Zeichen als
+              Vorlage (bis LLH-2578 der Baukasten ihn ersetzt). */}
+          {eigenes && (
+            <ZeichenWahlDialog
+              offen
+              quelle={eigenes.quelle}
+              zweck="tauschen"
+              vorlage={entwurf}
+              onPlatzieren={(neu) => {
+                setEigenes(null);
+                schreibe({ ...entwurf, ...neu });
+              }}
+              onAbbrechen={() => setEigenes(null)}
+            />
+          )}
         </Stapel>
       ) : (
         <Datenraster spalten={1} beschriftung="Zeichen">

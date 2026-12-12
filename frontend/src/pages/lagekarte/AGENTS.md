@@ -392,6 +392,18 @@ diese Zusage.
   „Rückgängig“ für genau dieses Zeichen; das Band zeigt „Stempel · <Name>“, „n gesetzt“ und
   „Fertig“, Esc (einstufig) beendet ihn, ebenso der Wegfall des Schreibrechts. „Eigenes Zeichen zusammensetzen …“ öffnet bis LLH-2578
   den `ZeichenWahlDialog`.
+- **Auswahl eines freien Zeichens und Anheften** (LLH-2577, Entwurf
+  `docs/superpowers/specs/2026-12-12-gvwbm42v-auswahl-anheften-design.md`): `FreiesZeichenInspector`
+  zeigt schreibend Bezeichnung und Organisation offen, ohne Picker. Organisation als
+  `Segmentleiste` der vier häufigen (`HAEUFIGE_ORGANISATIONEN`) plus „keine“, nur Werte aus
+  `detailOptionen` (Vokabular), der Rest unter „Weitere …“; ohne erlaubte Organisation keine Reihe.
+  Organisation und Tausch schreiben sofort, die Bezeichnung beim Verlassen, mit Enter oder beim
+  Abbau (nie nach „Löschen“); eine reine Umbenennung sendet nur `label` (`sendung`). „Zeichen
+  tauschen …“ klappt `Schnellwahl` mit `zweck="tauschen"` und `eingebettet` in der Auswahl auf;
+  „Eigenes Zeichen zusammensetzen …“ darin öffnet `ZeichenWahlDialog` mit `vorlage` (bis LLH-2578).
+  Angeheftet wird nur über `angeheftet.ts` (`localStorage`, je Gerät, höchstens 4, älteste fällt
+  heraus, Quittung mit „Rückgängig“); die Schnellwahl zeigt sie als Reihe „Angeheftet“ (Ziffern
+  5–8) und nicht zusätzlich unter „Zuletzt“.
 - **Esc beim Zeichnen ist zweistufig** (LFH-712, Entscheidung 28.09.2026): erstes Esc verwirft
   die Figur mit Quittung, der Modus bleibt; Esc ohne Figur beendet ihn (Messen: ein Esc). Stufe
   aus `lagekarte/zeichnenEsc.ts`, **ein** `keydown`-Zuhörer der Seite, terra-draw-Modi mit

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { serializeAnySpec } from '@einsatzzeichen/core/exact';
 import { renderMitProviders } from '../../test/utils';
@@ -7,6 +7,7 @@ import { wortkatalog } from '../../zeichen/wortkatalog';
 import Schnellwahl, { type SchnellwahlProps } from './Schnellwahl';
 import { stempelName, stempelQuittung } from './stempelName';
 import { merkeZuletztVerwendet } from './zuletztVerwendet';
+import { heftAn } from './angeheftet';
 import { escGehoertOverlay } from './zeichnenEsc';
 
 const spec = (id: string) => wortkatalog().find((e) => e.id === id)!.zeichenSpec;
@@ -185,6 +186,57 @@ describe('Schnellwahl (LLH-2575)', () => {
     fireEvent.click(canvas);
     expect(klick).toHaveBeenCalledTimes(1);
     canvas.remove();
+  });
+});
+
+describe('Schnellwahl — Angeheftet (LLH-2577)', () => {
+  it('zeigt angeheftete Zeichen unter „Zuletzt“, ohne sie dort zu doppeln', () => {
+    for (const id of ['rtw', 'lf', 'el']) merkeZuletztVerwendet({ zeichen_spec: spec(id) });
+    heftAn(spec('lf'));
+    heftAn(spec('brand'));
+    renderWahl();
+    const zuletzt = within(screen.getByRole('group', { name: 'Zuletzt' })).getAllByRole('button');
+    expect(zuletzt.map((k) => k.getAttribute('aria-label'))).not.toContain(
+      stempelName(spec('lf')).name,
+    );
+    expect(zuletzt).toHaveLength(2);
+    const angeheftet = within(screen.getByRole('group', { name: 'Angeheftet' })).getAllByRole(
+      'button',
+    );
+    expect(angeheftet).toHaveLength(2);
+    expect(angeheftet[0]).toHaveAccessibleName(stempelName(spec('lf')).name);
+    expect(angeheftet[0]).toHaveAttribute('aria-keyshortcuts', '5');
+    expect(angeheftet[1]).toHaveAttribute('aria-keyshortcuts', '6');
+  });
+
+  it('Ziffer 5 nimmt die erste angeheftete Kachel, auch wenn „Zuletzt“ leer ist', async () => {
+    heftAn(spec('brand'));
+    const { props } = renderWahl();
+    expect(screen.queryByRole('group', { name: 'Zuletzt' })).toBeNull();
+    const user = userEvent.setup();
+    await user.keyboard('1');
+    expect(props.onWahl).not.toHaveBeenCalled();
+    // Die „1“ steht jetzt als Begriff im Feld; leeren, dann die 5.
+    await user.clear(screen.getByRole('combobox', { name: 'Zeichen suchen' }));
+    await user.keyboard('5');
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('brand') },
+      stempelName(spec('brand')),
+    );
+  });
+
+  it('nimmt eine neu angeheftete Kachel auf, solange sie offen ist', () => {
+    renderWahl();
+    expect(screen.queryByRole('group', { name: 'Angeheftet' })).toBeNull();
+    act(() => {
+      heftAn(spec('rtw'));
+    });
+    expect(screen.getByRole('group', { name: 'Angeheftet' })).toBeInTheDocument();
+  });
+
+  it('Kopf „Zeichen tauschen“ im Modus tauschen', () => {
+    renderWahl({ zweck: 'tauschen', eingebettet: true });
+    expect(screen.getByRole('dialog', { name: 'Zeichen tauschen' })).toBeInTheDocument();
   });
 });
 

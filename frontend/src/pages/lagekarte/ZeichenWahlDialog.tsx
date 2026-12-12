@@ -21,12 +21,29 @@ interface Props {
   offen: boolean;
   /** Woher „Weitere …“ kam. */
   quelle: 'maus' | 'touch';
+  /**
+   * Startzeichen (LLH-2577, „Zeichen tauschen …“ → „Eigenes Zeichen zusammensetzen …“): der
+   * Entwurf beginnt bei diesem Zeichen statt beim zuletzt platzierten. Wirkt beim Einhängen.
+   */
+  vorlage?: FreiesZeichenUpdate;
+  /** `tauschen`: Titel „Zeichen tauschen“, Knopf „Übernehmen“ statt „Platzieren“. */
+  zweck?: 'setzen' | 'tauschen';
   onPlatzieren: (spec: FreiesZeichenUpdate) => void;
   onAbbrechen: () => void;
 }
 
-export default function ZeichenWahlDialog({ offen, quelle, onPlatzieren, onAbbrechen }: Props) {
-  const [entwurf, setEntwurf] = useState<ZeichenEntwurf>({ zeichen_spec: START_ZEICHEN_SPEC });
+export default function ZeichenWahlDialog({
+  offen,
+  quelle,
+  vorlage,
+  zweck = 'setzen',
+  onPlatzieren,
+  onAbbrechen,
+}: Props) {
+  const [entwurf, setEntwurf] = useState<ZeichenEntwurf>(
+    () => vorlage ?? { zeichen_spec: START_ZEICHEN_SPEC },
+  );
+  const tauschen = zweck === 'tauschen';
   /** Knopf und Enter: der Entwurf übernimmt die Spec, damit der nächste Dialog dort weitermacht. */
   const platziere = (spec: FreiesZeichenUpdate) => {
     setEntwurf(spec);
@@ -36,7 +53,7 @@ export default function ZeichenWahlDialog({ offen, quelle, onPlatzieren, onAbbre
   return (
     <Modal
       open={offen}
-      title="Taktisches Zeichen"
+      title={tauschen ? 'Zeichen tauschen' : 'Taktisches Zeichen'}
       onCancel={onAbbrechen}
       // Ein Tipp neben den Dialog verwirft die Auswahl nicht (LLH-2010, „Erfassungs-Norm“).
       mask={{ closable: false }}
@@ -53,7 +70,7 @@ export default function ZeichenWahlDialog({ offen, quelle, onPlatzieren, onAbbre
               if (hatZeichen(entwurf)) platziere(entwurf);
             }}
           >
-            Platzieren
+            {tauschen ? 'Übernehmen' : 'Platzieren'}
           </Button>
         </Knopfreihe>
       }

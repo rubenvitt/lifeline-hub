@@ -354,6 +354,13 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     grund:
       'Zuletzt gewählte taktische Zeichen (Zeichenbeschreibungen), ohne Einsatzinhalt. Den Altschlüssel übernimmt und löscht das erste Lesen (LFH-836, D10).',
   },
+  {
+    ort: 'localStorage lfh:lagekarte:zeichen-angeheftet-v1',
+    datei: 'pages/lagekarte/angeheftet.ts',
+    entscheidung: 'bleibt',
+    grund:
+      'In der Schnellwahl angeheftete taktische Zeichen (bis vier Zeichenbeschreibungen), ohne Einsatzinhalt, Bezeichnung oder Ort (LLH-2577).',
+  },
 ];
 
 /** Freiwilliges Abmelden oder Sitzungsende (401) — nur das erste kostet die Entwürfe. */

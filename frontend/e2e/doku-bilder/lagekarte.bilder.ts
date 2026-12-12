@@ -33,6 +33,9 @@ import { GRUNDKARTE, oeffneKarte } from './lagekarte-kern';
  *   taktisches-zeichen.png frontend/src/pages/lagekarte/Schnellwahl.tsx,
  *                          frontend/src/zeichen/wortkatalog.ts,
  *                          frontend/src/pages/lagekarte/KartenUeberlagerung.tsx (Knopf „Zeichen“)
+ *   zeichen-auswahl.png    frontend/src/pages/lagekarte/FreiesZeichenInspector.tsx,
+ *                          frontend/src/pages/lagekarte/KartenDetailCard.tsx,
+ *                          frontend/src/pages/lagekarte/angeheftet.ts
  *   zone-zeichnen.png      frontend/src/pages/lagekarte/ZeichnenSteuerung.tsx
  *   kreis-zeichnen.png     frontend/src/pages/lagekarte/KreisSteuerung.tsx,
  *                          frontend/src/pages/lagekarte/kreisVorschau.ts (Vorschau, Radius-Griff)
@@ -151,6 +154,24 @@ test.describe(KAPITEL, () => {
     ).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(band).toHaveCount(0);
+
+    // Danach beschreiben (LLH-2577): Tipp auf das erste Zeichen, Bezeichnung und Organisation offen.
+    await tippe(page, canvas, 220, 40);
+    const auswahl = page.locator('[data-paneel="ausgewaehlt"]');
+    const bezeichnung = auswahl.getByLabel('Bezeichnung');
+    await expect(bezeichnung).toBeVisible();
+    await bezeichnung.fill('RTW 83-1');
+    await bezeichnung.press('Enter');
+    await expect(auswahl.getByRole('heading', { name: 'RTW 83-1' })).toBeVisible();
+    await auswahl.getByRole('radio', { name: 'Hilfsorganisation' }).click();
+    await expect(auswahl.getByRole('radio', { name: 'Hilfsorganisation' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await auswahl.getByRole('button', { name: 'Anheften' }).click();
+    await expect(auswahl.getByRole('button', { name: 'Lösen' })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await fotografiere(auswahl, KAPITEL, 'zeichen-auswahl');
   });
 
   test('Zone zeichnen', async ({ page }) => {

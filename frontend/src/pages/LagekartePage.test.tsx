@@ -990,9 +990,10 @@ describe('LagekartePage', () => {
     const user = userEvent.setup();
     renderSeite();
     await user.click(await screen.findByText('marker-freies_zeichen-42'));
-    // FreiesZeichenInspector: Picker mit vorbelegtem Grundzeichen (das Altzeichen „stelle“ über den
-    // Leseadapter als Stelle); KEIN „Im Fach-Modul öffnen".
-    expect(await screen.findByRole('radio', { name: 'Stelle', checked: true })).toBeInTheDocument();
+    // FreiesZeichenInspector (LLH-2577): Bezeichnung offen, darunter „Zeichen tauschen …“; KEIN
+    // „Im Fach-Modul öffnen".
+    expect(await screen.findByLabelText('Bezeichnung')).toHaveValue('Sammelplatz');
+    expect(screen.getByRole('button', { name: 'Zeichen tauschen …' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Im Fachmodul öffnen/ })).not.toBeInTheDocument();
   });
 

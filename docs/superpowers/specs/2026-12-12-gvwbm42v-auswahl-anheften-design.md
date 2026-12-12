@@ -6,6 +6,9 @@ Abschnitt „Danach beschreiben (A3)“, Bild `docs/design/2026-12-10-zeichen-se
 Parallel: LLH-2576 (Schnellwahl am Punkt) und LLH-2578 (Baukasten) fassen dieselben Dateien an;
 Abgrenzung unten.
 
+**Freigegeben 12.12.2026** (Ruben, Zunder): Frage 1 vier häufige + „Weitere …“, Frage 2 in der
+Auswahl aufgeklappt, Frage 3 ältestes fällt heraus mit „Rückgängig“; alle Entscheidungen bestätigt.
+
 ## Absicht
 
 Der Stempel setzt Zeichen ohne Bezeichnung. Danach beschreibt man sie: ein Tipp auf das Zeichen,
@@ -22,8 +25,10 @@ Von oben nach unten, im Paneel „Auswahl“ der Kartenleiste:
 2. **Bezeichnung:** offenes Textfeld, Platzhalter = Kürzel („RTW“). Geschrieben wird entprellt wie
    heute (600 ms, eigener Merker) und beim Verlassen; Enter verlässt das Feld.
 3. **Organisation:** Segmentreihe, offen, ein Tipp schreibt sofort. Nur Werte, die das Zeichen
-   zeichnet (`vocabulary(…, 'organization')`), dazu „keine“. Freistehende Zeichen (Brand, Gefahr)
-   haben keine Organisation: die Reihe entfällt. Umfang der Reihe: Frage 1.
+   zeichnet (`vocabulary(…, 'organization')`), dazu „keine“. Erlaubt das Zeichen keine
+   Organisation (Bereitstellungsraum, freistehende Symbole), entfällt die Reihe. Nachtrag
+   Umsetzung: Brand und Gefahr tragen laut Bibliothek eine Organisation, die Reihe steht dort
+   also. Umfang: vier häufige offen, Rest unter „Weitere …“ (Frage 1).
 4. **Zeichen:** „Zeichen tauschen …“ und „Anheften“ / „Lösen“ (Umschalter, `aria-pressed`).
 5. **Ansicht:** `AnsichtZuordnung` wie heute.
 6. **Löschen** unten, mit Rückfrage wie heute.
