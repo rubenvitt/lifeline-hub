@@ -4732,6 +4732,9 @@ mod tests {
             // ohne Fremdschlüssel. Ein künftiger Verweis aus dem Einsatz zöge sie sonst mit.
             "einsatzrolle",
             "qualifikation",
+            // Eigene Zeichenbegriffe (LLH-2579): Org-Stammdatum; ein gesetztes Zeichen speichert
+            // sein Zeichen selbst und kennt den Begriff nicht.
+            "zeichen_begriff",
             "karte_registry",
             // Logo der Organisation: hängt an der Org, nicht am Einsatz. Ein späterer FK Richtung
             // Einsatz

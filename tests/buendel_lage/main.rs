@@ -68,3 +68,5 @@ mod upload_grenzen;
 mod verdichtung_fixture;
 #[path = "../wetter.rs"]
 mod wetter;
+#[path = "../zeichen_begriff.rs"]
+mod zeichen_begriff;

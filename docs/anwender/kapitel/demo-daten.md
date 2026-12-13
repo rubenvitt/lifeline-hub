@@ -103,6 +103,9 @@ Einheiten-Vorlagen, Schichtmodelle und Planungen, was entfernt und was behalten 
   Fahrzeug-Status „Suche“ und „Pause“ ohne Funkmeldestatus. Fehlen sie der Organisation, legt der
   Import sie mit Demo-Marke an; gibt es sie schon, benutzt er sie unverändert mit. Ist einer davon
   deaktiviert, bricht der Import mit einer Meldung ab.
+- Bei beiden Lagen: der Zeichenbegriff „GW-San“ (Gerätewagen Sanität) für die Schnellwahl der
+  Lagekarte. Fehlt das Kürzel der Organisation, legt der Import ihn mit Demo-Marke an; gibt es
+  es schon, bleibt der vorhandene Begriff unverändert.
 - Benutzerkonten nur mit „Übungskonten anlegen“ (unten). Alle übrigen Kataloge wie Status,
   Einheitstypen und Qualifikationen benutzt der Import nur mit; fehlt ein benötigter Eintrag,
   bricht er mit einer Meldung ab.

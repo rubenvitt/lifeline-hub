@@ -148,6 +148,7 @@ const ART_LABEL: Record<DemoStammdatenArt, string> = {
   konto: 'Übungskonten',
   qualifikation: 'Qualifikationen',
   fahrzeug_status: 'Fahrzeug-Status',
+  zeichen_begriff: 'Zeichenbegriffe',
 };
 
 const VORGANG_LABEL: Record<DemoVorgang, string> = {

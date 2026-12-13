@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { serializeAnySpec } from '@einsatzzeichen/core/exact';
+import { http, HttpResponse } from 'msw';
+import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
 import { wortkatalog } from '../../zeichen/wortkatalog';
 import Schnellwahl, { type SchnellwahlProps } from './Schnellwahl';
@@ -79,6 +81,42 @@ describe('Schnellwahl (LLH-2575)', () => {
       { zeichen_spec: spec('ktw') },
       { kuerzel: 'KTW', name: 'Krankentransportwagen' },
     );
+  });
+
+  // LLH-2579: eigene Begriffe der Organisation stehen in derselben Liste, mit Marke „ORG“.
+  it('„gw“ findet den eigenen Begriff GW-San mit Marke und nimmt ihn', async () => {
+    server.use(
+      http.get('/api/symbol-terms', () =>
+        HttpResponse.json([
+          {
+            id: 3,
+            kuerzel: 'GW-San',
+            name: 'Gerätewagen Sanität',
+            suchwoerter: ['Sanitätsdienst'],
+            zeichen_spec: spec('rtw'),
+          },
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    const { props } = renderWahl();
+    await user.keyboard('gw');
+    const treffer = await screen.findByRole('option', { name: /GW-San/ });
+    expect(within(treffer).getByText('ORG')).toBeInTheDocument();
+    expect(screen.getAllByRole('option')[0]).toBe(treffer);
+    await user.keyboard('{Enter}');
+    expect(props.onWahl).toHaveBeenCalledWith(
+      { zeichen_spec: spec('rtw') },
+      { kuerzel: 'GW-San', name: 'Gerätewagen Sanität' },
+    );
+  });
+
+  it('feste Treffer tragen keine Marke', async () => {
+    const user = userEvent.setup();
+    renderWahl();
+    await user.keyboard('rtw');
+    const treffer = screen.getAllByRole('option')[0];
+    expect(within(treffer).queryByText('ORG')).toBeNull();
   });
 
   it('ohne Treffer zeigt das Suchfeld keine Liste an', async () => {

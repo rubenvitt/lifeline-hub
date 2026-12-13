@@ -2,7 +2,7 @@
 titel: Stammdaten
 gruppen: [administration]
 reihenfolge: 620
-quellen: [frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/stammdaten/StammdatenVorschauAnsicht.tsx, src/stammdaten_eingang/repo.rs, src/stammdaten_eingang/repo/planen.rs, src/routes/stammdaten_eingang.rs, frontend/src/admin/BereitschaftUebersicht.tsx, frontend/src/admin/bereitschaft.ts, src/routes/verwaltung.rs, frontend/src/stammdaten/PersonalStatusTab.tsx, frontend/src/admin/adminNav.tsx, frontend/src/stammdaten/UnterkunftRichtwerteTab.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/unterkunft/richtwerte_basis.json, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/stammdaten/EinsatzVorlagenTab.tsx, frontend/src/stammdaten/EinsatzVorlageFormModal.tsx, frontend/src/stammdaten/einsatzVorlageModule.ts, frontend/src/stammdaten/StichworteTab.tsx, src/einsatz_vorlage/mod.rs, src/einsatz_vorlage/repo.rs, src/auth/bootstrap.rs, frontend/src/stammdaten/MaterialFormModal.tsx, frontend/src/stammdaten/MaterialTab.tsx, src/material/repo.rs, frontend/src/stammdaten/FahrzeugeTab.tsx, frontend/src/stammdaten/FahrzeugFormModal.tsx, frontend/src/stammdaten/dienststatus.tsx, frontend/src/stammdaten/KatalogVerwaltung.tsx, frontend/src/stammdaten/QualifikationenTab.tsx, frontend/src/kraefte/QualiSollFeld.tsx, src/personal/qualifikation_deckung.rs, frontend/src/stammdaten/OrganisationTab.tsx, frontend/src/stammdaten/FuehrungsfunktionenTab.tsx, frontend/src/stammdaten/ExterneStellenTab.tsx, frontend/src/stammdaten/ExterneStelleFormModal.tsx, frontend/src/stammdaten/EinheitVorlagenTab.tsx, frontend/src/stammdaten/EinheitVorlageFormModal.tsx, frontend/src/stammdaten/EinheitVorlageDetailPage.tsx, frontend/src/stammdaten/EinheitVorlageSections.tsx, frontend/src/stammdaten/VorlagenPaneel.tsx, frontend/src/stammdaten/vorlagenVerweise.ts, frontend/src/stammdaten/FahrzeugDetailPage.tsx, frontend/src/stammdaten/PersonalDetailPage.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/stammdaten/rechteText.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/druck/Druckkopf.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/SchichtmodelleTab.tsx, frontend/src/abloesung/SchichtmodellModal.tsx, frontend/src/api/schichtmodelle.ts, frontend/src/pages/EinsaetzePage.tsx, src/schichtmodell/repo.rs, src/einsatz/repo.rs, src/routes/organisation.rs, src/externe_stelle/repo.rs, src/einheit_vorlage/repo.rs, frontend/src/stammdaten/VerpflegungsplanTab.tsx, frontend/src/stammdaten/MahlzeitDialog.tsx, frontend/src/anzeige/uhrzeit.ts, src/verpflegung/vorlage.rs, frontend/src/stammdaten/SprechgruppenTab.tsx, src/sprechgruppe/repo.rs, frontend/src/stammdaten/ExterneStelleKanaele.tsx, src/externe_stelle/kanal.rs, frontend/src/stammdaten/EtbBausteineTab.tsx, frontend/src/stammdaten/EtbBausteinFormModal.tsx, frontend/src/etb/bausteinEinsetzen.ts, src/routes/etb_baustein.rs, frontend/src/stammdaten/StatusKatalogTab.tsx, frontend/src/stammdaten/zeitachseMarke.tsx, frontend/src/theme/statusFarben.ts, src/katalog.rs, src/fahrzeug/status_repo.rs, src/fahrzeug/mod.rs]
+quellen: [frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/stammdaten/StammdatenVorschauAnsicht.tsx, src/stammdaten_eingang/repo.rs, src/stammdaten_eingang/repo/planen.rs, src/routes/stammdaten_eingang.rs, frontend/src/admin/BereitschaftUebersicht.tsx, frontend/src/admin/bereitschaft.ts, src/routes/verwaltung.rs, frontend/src/stammdaten/PersonalStatusTab.tsx, frontend/src/admin/adminNav.tsx, frontend/src/stammdaten/UnterkunftRichtwerteTab.tsx, frontend/src/betreuung/unterkunft/RichtwerteListe.tsx, src/unterkunft/richtwerte_basis.json, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/stammdaten/EinsatzVorlagenTab.tsx, frontend/src/stammdaten/EinsatzVorlageFormModal.tsx, frontend/src/stammdaten/einsatzVorlageModule.ts, frontend/src/stammdaten/StichworteTab.tsx, src/einsatz_vorlage/mod.rs, src/einsatz_vorlage/repo.rs, src/auth/bootstrap.rs, frontend/src/stammdaten/MaterialFormModal.tsx, frontend/src/stammdaten/MaterialTab.tsx, src/material/repo.rs, frontend/src/stammdaten/FahrzeugeTab.tsx, frontend/src/stammdaten/FahrzeugFormModal.tsx, frontend/src/stammdaten/dienststatus.tsx, frontend/src/stammdaten/KatalogVerwaltung.tsx, frontend/src/stammdaten/QualifikationenTab.tsx, frontend/src/kraefte/QualiSollFeld.tsx, src/personal/qualifikation_deckung.rs, frontend/src/stammdaten/OrganisationTab.tsx, frontend/src/stammdaten/FuehrungsfunktionenTab.tsx, frontend/src/stammdaten/ExterneStellenTab.tsx, frontend/src/stammdaten/ExterneStelleFormModal.tsx, frontend/src/stammdaten/EinheitVorlagenTab.tsx, frontend/src/stammdaten/EinheitVorlageFormModal.tsx, frontend/src/stammdaten/EinheitVorlageDetailPage.tsx, frontend/src/stammdaten/EinheitVorlageSections.tsx, frontend/src/stammdaten/VorlagenPaneel.tsx, frontend/src/stammdaten/vorlagenVerweise.ts, frontend/src/stammdaten/FahrzeugDetailPage.tsx, frontend/src/stammdaten/PersonalDetailPage.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/stammdaten/rechteText.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/druck/Druckkopf.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/SchichtmodelleTab.tsx, frontend/src/abloesung/SchichtmodellModal.tsx, frontend/src/api/schichtmodelle.ts, frontend/src/pages/EinsaetzePage.tsx, src/schichtmodell/repo.rs, src/einsatz/repo.rs, src/routes/organisation.rs, src/externe_stelle/repo.rs, src/einheit_vorlage/repo.rs, frontend/src/stammdaten/VerpflegungsplanTab.tsx, frontend/src/stammdaten/MahlzeitDialog.tsx, frontend/src/anzeige/uhrzeit.ts, src/verpflegung/vorlage.rs, frontend/src/stammdaten/SprechgruppenTab.tsx, src/sprechgruppe/repo.rs, frontend/src/stammdaten/ExterneStelleKanaele.tsx, src/externe_stelle/kanal.rs, frontend/src/stammdaten/EtbBausteineTab.tsx, frontend/src/stammdaten/EtbBausteinFormModal.tsx, frontend/src/etb/bausteinEinsetzen.ts, src/routes/etb_baustein.rs, frontend/src/stammdaten/StatusKatalogTab.tsx, frontend/src/stammdaten/zeitachseMarke.tsx, frontend/src/theme/statusFarben.ts, src/katalog.rs, src/fahrzeug/status_repo.rs, src/fahrzeug/mod.rs, frontend/src/stammdaten/ZeichenBegriffeTab.tsx, frontend/src/stammdaten/ZeichenBegriffFormModal.tsx, src/routes/zeichen_begriff.rs, src/zeichen_begriff/mod.rs]
 ---
 
 ## Überblick
@@ -10,7 +10,7 @@ quellen: [frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/stammdate
 Stammdaten sind das, was eine Organisation über jeden Einsatz hinweg vorhält: Fahrzeuge,
 Material und Personal, dazu die Kataloge, aus denen Einsätze schöpfen (Einsatz-Stichworte,
 externe Stellen, Qualifikationen, Status, ETB-Schnellbausteine, Einheitstypen, Sprechgruppen,
-Führungsfunktionen, Schichtmodelle), sowie Name, Logo und Zeichen der Organisation.
+Führungsfunktionen, Schichtmodelle, Zeichenbegriffe), sowie Name, Logo und Zeichen der Organisation.
 Einsatz-Vorlagen legen fest, welche Module ein neuer Einsatz zeigt. Einheiten-Vorlagen
 beschreiben stehende Einheiten wie einen Sanitätszug mit seinen Untereinheiten, Fahrzeugen und
 seiner Stammbesetzung. Der Verpflegungsplan nennt die Mahlzeiten eines Einsatztags. Im Einsatz
@@ -215,6 +215,27 @@ etwa „Lage unverändert“. In der Erfassung stehen sie hinter dem Schrägstri
 
 Zum Ändern in der Zeile „Bearbeiten“ wählen, zum Entfernen „Deaktivieren“ und die Rückfrage
 „Baustein deaktivieren?“ mit „Baustein deaktivieren“ bestätigen.
+
+### Eigene Zeichenbegriffe pflegen
+
+Zeichenbegriffe sind Wörter der eigenen Organisation für taktische Zeichen, etwa „GW-San“ für den
+Gerätewagen Sanität. Die Schnellwahl der [Lagekarte](lagekarte.md) findet sie neben ihren festen
+Begriffen und markiert sie mit „ORG“.
+
+1. Unter „Stammdaten“ „Zeichenbegriffe“ öffnen und „Begriff anlegen“ wählen.
+2. Unter „Kürzel“ das Kürzel eintragen, unter „Name“ den ausgeschriebenen Namen.
+3. Unter „Zeichen“ eine „Vorlage aus dem Katalog“ wählen, etwa „RTW · Rettungswagen“, oder über
+   „Zeichen wählen …“ im Dialog „Eigenes Zeichen“ zusammensetzen und „Übernehmen“ wählen (wie
+   auf der [Lagekarte](lagekarte.md)). Links steht das Zeichen,
+   wie die Karte es zeigt.
+4. Nach Bedarf „Weitere Angaben“ aufklappen und „Suchwörter (optional)“ und „Beschreibung
+   (optional)“ eintragen. Ein Komma trennt zwei Suchwörter.
+5. „Anlegen“ wählen.
+
+   ![Liste „Zeichenbegriffe“ mit dem Begriff „GW-San“](../bilder/stammdaten/zeichenbegriffe.png)
+
+Zum Ändern in der Zeile „Bearbeiten“ wählen, zum Entfernen „Löschen“ und die Rückfrage „Begriff
+löschen?“ mit „Begriff löschen“ bestätigen.
 
 ### Eine Einsatz-Vorlage anlegen
 
@@ -482,6 +503,24 @@ nicht öffentlich ist.
   sind, bleiben, wie sie sind.
 - Bezieht die Organisation ihre Stammdaten vom Hub, sind dessen Bausteine am ELW nur lesbar
   (siehe [Instanzkopplung](instanzkopplung.md)).
+
+### Zeichenbegriffe
+
+- Ein Kürzel gibt es in der Organisation nur einmal, gleich ob groß oder klein geschrieben. Eine
+  Organisation hat höchstens 200 Begriffe, ein Begriff höchstens zehn Suchwörter.
+- Die Schnellwahl sucht im Kürzel, im Namen, in den Suchwörtern und in der Beschreibung. Ein
+  eigener Begriff steht vor einem festen, der gleich gut passt; ein festes Kürzel verdrängt er
+  nicht.
+- Ein gesetztes Zeichen ohne Bezeichnung beschriftet die Karte mit dem Kürzel. Tragen mehrere
+  Begriffe dasselbe Zeichen, nennt sie alle, die festen zuerst, etwa „RTW/KTW/GW-San“. Das
+  [Lagebild für Externe](lagebild-extern.md) kennt nur die festen Begriffe.
+- Gesetzte Zeichen behalten ihr Zeichen, wenn der Begriff sich ändert oder gelöscht wird; nur die
+  Beschriftung ohne Bezeichnung folgt dem Begriff.
+- Ein Begriff erscheint auf jedem Gerät der Organisation, sobald er angelegt ist. Bezieht die
+  Organisation ihre Stammdaten vom Hub, sind dessen Begriffe am ELW nur lesbar; eigene Begriffe
+  des ELW bleiben änderbar (siehe [Instanzkopplung](instanzkopplung.md)).
+- Ein Begriff, dessen Zeichen nicht mehr zeichnet, trägt in der Liste „zeichnet nicht“ und fehlt
+  in der Schnellwahl.
 
 ### Einsatz-Vorlagen
 

@@ -2688,7 +2688,7 @@ export interface components {
          * @description Stammdatenart im Bericht. Wire == `as_str()`.
          * @enum {string}
          */
-        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto" | "qualifikation" | "fahrzeug_status";
+        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto" | "qualifikation" | "fahrzeug_status" | "zeichen_begriff";
         /**
          * @description Vorgang, den ein Bericht beschreibt. Wire == `as_str()`.
          * @enum {string}
@@ -10064,7 +10064,7 @@ export interface components {
          *     eine ältere Instanz eine neue Art überspringen kann (D2).
          * @enum {string}
          */
-        StammdatenArt: "konto" | "org_einstellungen" | "modul_einstellung" | "fuehrungsfunktion" | "fahrzeug_status" | "personal_status" | "qualifikation" | "einheit_typ" | "fahrzeug" | "material" | "personal" | "einheit_vorlage" | "schichtmodell" | "einsatz_vorlage" | "stichwort_vorschlag" | "verpflegung_vorlage" | "sprechgruppe" | "etb_baustein" | "externe_stelle" | "unterkunft_richtwert";
+        StammdatenArt: "konto" | "org_einstellungen" | "modul_einstellung" | "fuehrungsfunktion" | "fahrzeug_status" | "personal_status" | "qualifikation" | "einheit_typ" | "fahrzeug" | "material" | "personal" | "einheit_vorlage" | "schichtmodell" | "einsatz_vorlage" | "stichwort_vorschlag" | "verpflegung_vorlage" | "sprechgruppe" | "etb_baustein" | "externe_stelle" | "unterkunft_richtwert" | "zeichen_begriff";
         /**
          * @description Art eines Stammdatensatzes. Wire == `as_str()`.
          * @enum {string}
@@ -11968,6 +11968,19 @@ export interface components {
             fahrzeuge: components["schemas"]["ArtZaehlung"];
             personal: components["schemas"]["ArtZaehlung"];
             qualifikationen: components["schemas"]["ArtZaehlung"];
+        };
+        /** @description Ein eigener Begriff der Organisation. */
+        ZeichenBegriff: {
+            /** @description Kurzbeschreibung in der Trefferliste; fehlt, wenn keine gepflegt ist. */
+            beschreibung?: string | null;
+            /** Format: int64 */
+            id: number;
+            kuerzel: string;
+            name: string;
+            /** @description Weitere Wörter, unter denen die Schnellwahl den Begriff findet. */
+            suchwoerter: string[];
+            /** @description Kanonische Zeichenbeschreibung (`serializeAnySpec`), wie sie ein freies Zeichen speichert. */
+            zeichen_spec: string;
         };
         /**
          * @description Wovon die ID einer abgelehnten Zeile spricht: IDs von Personal und Fahrzeugen können
