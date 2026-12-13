@@ -196,6 +196,122 @@ describe('Schnellwahl (LLH-2575)', () => {
   });
 });
 
+describe('Schnellwahl am Punkt (LLH-2576)', () => {
+  function renderAmOrt(
+    ort: Partial<NonNullable<SchnellwahlProps['ort']>> = {},
+    quelle: 'maus' | 'touch' = 'maus',
+  ) {
+    const karte = document.createElement('canvas');
+    karte.tabIndex = -1;
+    document.body.appendChild(karte);
+    const alle: SchnellwahlProps = {
+      id: 'schnellwahl-ort',
+      quelle,
+      onWahl: vi.fn(),
+      onEigenes: vi.fn(),
+      onSchliessen: vi.fn(),
+      fokusZiel: () => karte,
+      lage: 'frei',
+      ort: {
+        koordinate: '52,3741 N · 9,7382 E',
+        laeuft: false,
+        aktionen: [
+          { key: 'kopieren', label: 'Koordinate kopieren' },
+          { key: 'messen', label: 'Messen ab hier' },
+        ],
+        onAktion: vi.fn(),
+        ...ort,
+      },
+    };
+    const ansicht = renderMitProviders(<Schnellwahl {...alle} />);
+    return { props: alle, karte, ansicht };
+  }
+
+  it('Kopf „Hier setzen“ mit Koordinate, Fokus im Suchfeld nur bei Maus', () => {
+    renderAmOrt();
+    const wahl = screen.getByRole('dialog', { name: 'Hier setzen' });
+    expect(within(wahl).getByText('52,3741 N · 9,7382 E')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Zeichen suchen' })).toHaveFocus();
+  });
+
+  it('per langem Druck bleibt das Suchfeld ohne Fokus', () => {
+    renderAmOrt({}, 'touch');
+    expect(screen.getByRole('combobox', { name: 'Zeichen suchen' })).not.toHaveFocus();
+  });
+
+  it('eine Kachel nimmt in einem Griff und lässt die Fläche stehen, bis die Seite schließt', async () => {
+    merkeZuletztVerwendet({ zeichen_spec: spec('rtw') });
+    const user = userEvent.setup();
+    const { props } = renderAmOrt({}, 'touch');
+    await user.click(screen.getByRole('button', { name: /Rettungswagen/ }));
+    expect(props.onWahl).toHaveBeenCalledExactlyOnceWith(
+      { zeichen_spec: spec('rtw') },
+      stempelName(spec('rtw')),
+    );
+    expect(props.onSchliessen).not.toHaveBeenCalled();
+  });
+
+  it('ein Treffer per Enter nennt den gewählten Eintrag', async () => {
+    const user = userEvent.setup();
+    const { props } = renderAmOrt();
+    await user.type(screen.getByRole('combobox', { name: 'Zeichen suchen' }), 'ktw{Enter}');
+    expect(props.onWahl).toHaveBeenCalledExactlyOnceWith(
+      { zeichen_spec: spec('ktw') },
+      { kuerzel: 'KTW', name: expect.stringMatching(/Krankentransportwagen/) },
+    );
+  });
+
+  it('während des Anlegens nehmen Kacheln, Treffer und Ziffern nichts', async () => {
+    merkeZuletztVerwendet({ zeichen_spec: spec('rtw') });
+    const user = userEvent.setup();
+    const { props } = renderAmOrt({ laeuft: true });
+    const kachel = screen.getByRole('button', { name: /Rettungswagen/ });
+    expect(kachel).toBeDisabled();
+    await user.keyboard('1');
+    await user.type(screen.getByRole('combobox', { name: 'Zeichen suchen' }), 'rtw{Enter}');
+    expect(props.onWahl).not.toHaveBeenCalled();
+    expect(screen.getByRole('option', { name: /Rettungswagen/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('eine Ablehnung steht in der Fläche', () => {
+    renderAmOrt({ fehler: <div role="alert">Zeichen nicht angelegt</div> });
+    expect(
+      within(screen.getByRole('dialog', { name: 'Hier setzen' })).getByRole('alert'),
+    ).toHaveTextContent('Zeichen nicht angelegt');
+  });
+
+  it('die Ortsaktionen schließen und melden ihren Schlüssel', async () => {
+    const user = userEvent.setup();
+    const { props } = renderAmOrt();
+    const gruppe = screen.getByRole('group', { name: 'An dieser Stelle' });
+    await user.click(within(gruppe).getByRole('button', { name: 'Messen ab hier' }));
+    expect(props.onSchliessen).toHaveBeenCalledOnce();
+    expect(props.ort!.onAktion).toHaveBeenCalledExactlyOnceWith('messen');
+  });
+
+  it('„Schließen“ und Esc geben den Fokus an die Karte zurück', async () => {
+    const user = userEvent.setup();
+    const { props, karte } = renderAmOrt();
+    await user.click(screen.getByRole('button', { name: 'Schließen' }));
+    expect(props.onSchliessen).toHaveBeenCalledOnce();
+    expect(karte).toHaveFocus();
+    screen.getByRole('combobox', { name: 'Zeichen suchen' }).focus();
+    await user.keyboard('{Escape}');
+    expect(props.onSchliessen).toHaveBeenCalledTimes(2);
+    expect(karte).toHaveFocus();
+  });
+
+  it('ein Druck auf die Karte schließt (die Karte ist kein Knopf)', () => {
+    const { props, karte } = renderAmOrt();
+    karte.className = 'maplibregl-canvas';
+    fireEvent.pointerDown(karte);
+    expect(props.onSchliessen).toHaveBeenCalledOnce();
+  });
+});
+
 describe('stempelName', () => {
   it('Katalogzeichen: Kürzel und Name aus dem Katalog', () => {
     expect(stempelName(spec('lf'))).toEqual({ kuerzel: 'LF', name: 'Löschfahrzeug' });

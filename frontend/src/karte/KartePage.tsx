@@ -321,6 +321,7 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
           zeichen={z?.zeichen}
           zeichenwerkzeuge={z?.zeichenwerkzeuge}
         />
+        {z?.ueberKarte}
         <KartenFuss>
           {z?.fuss}
           <MessSteuerung

@@ -11,7 +11,11 @@ import BearbeitenSteuerung from '../pages/lagekarte/BearbeitenSteuerung';
 import FreiesZeichenInspector from '../pages/lagekarte/FreiesZeichenInspector';
 import { kreisAusZone, parseGeometry, stuetzpunkte } from '../pages/lagekarte/geo';
 import type { KartenHandle, KartenflaecheProps } from '../pages/lagekarte/Kartenflaeche';
-import type { KartenKontextPunkt } from '../pages/lagekarte/Kartenflaeche';
+import type { KartenKontextAnker, KartenKontextPunkt } from '../pages/lagekarte/Kartenflaeche';
+import { SpeicherFehler } from '../components/SpeicherHinweis';
+import { useViewport } from '../components/useViewport';
+import EigenesZeichenDialog from '../pages/lagekarte/EigenesZeichenDialog';
+import SchnellwahlAnker, { OrtsRing } from '../pages/lagekarte/SchnellwahlAnker';
 import {
   zonenPlakette,
   type ZoneFeature,
@@ -33,8 +37,6 @@ import { stempelZeiger } from '../pages/lagekarte/stempelZeiger';
 import { useKartenFehler } from '../pages/lagekarte/useKartenFehler';
 import { useKartenInteraktion } from '../pages/lagekarte/useKartenInteraktion';
 import Werkzeugmenue from '../pages/lagekarte/Werkzeugmenue';
-import ZeichenHierDialog from '../pages/lagekarte/ZeichenHierDialog';
-import EigenesZeichenDialog from '../pages/lagekarte/EigenesZeichenDialog';
 import { LEERER_ZEICHENSTAND, type ZeichenStand } from '../pages/lagekarte/zeichnen';
 import { escGehoertOverlay, escStufe, QUITTUNG_VERWORFEN } from '../pages/lagekarte/zeichnenEsc';
 import ZeichnenSteuerung from '../pages/lagekarte/ZeichnenSteuerung';
@@ -76,6 +78,8 @@ export interface KartenZeichnen {
   inspector: ReactNode | null;
   /** Abgelehnte Handlungen über der Karte. */
   fehler: ReactNode;
+  /** Über der Kartenfläche in der Kartenspalte: die Schnellwahl am Punkt samt Ring (LLH-2576). */
+  ueberKarte: ReactNode;
   dialoge: ReactNode;
   messForm: MessForm | null;
   onMessenStart: (form: MessForm) => void;
@@ -192,12 +196,21 @@ export default function PlanungZeichnen({
   const [werkzeugmenueOffen, setWerkzeugmenueOffen] = useState(false);
   const schnellwahlId = useId();
   const [schnellwahl, setSchnellwahl] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
+  // Baukasten „Eigenes Zeichen“ (LLH-2578); `punkt`: aus der Schnellwahl am Punkt (LLH-2576).
   const [zeichenWahl, setZeichenWahl] = useState<{
     offen: boolean;
     quelle: 'maus' | 'touch';
     vorlage: string | null;
+    punkt?: KartenKontextPunkt;
   }>({ offen: false, quelle: 'maus', vorlage: null });
-  const [zeichenHier, setZeichenHier] = useState<KartenKontextPunkt | null>(null);
+  // Schnellwahl am Punkt (LLH-2576) wie auf der Lagekarte: langer Druck oder Rechtsklick.
+  const { abBreite } = useViewport();
+  const [ortWahl, setOrtWahl] = useState<{
+    nr: number;
+    punkt: KartenKontextPunkt;
+    anker: KartenKontextAnker;
+  } | null>(null);
+  const ortNrRef = useRef(0);
 
   const k = useKartenInteraktion({
     ablage,
@@ -272,6 +285,22 @@ export default function PlanungZeichnen({
     k.setAuswahl(null);
   });
 
+  const ortsAktion = (key: string, p: KartenKontextPunkt) => {
+    if (key === 'kopieren')
+      void kopiereKoordinate(formatKoordinate(p.lat, p.lng), navigator.clipboard, message);
+    else if (key === 'messen') k.onMessenAb(p);
+    else if (key === 'kreis' && darfSchreiben) k.onKreisHier(p);
+  };
+  // Ein offener Fehler gehört zum vorigen Ort: Öffnen und Schließen räumen ihn (LFH-1077).
+  const raeumeOrtFehler = () => {
+    const sp = k.zeichenAnPunktSpeicherung;
+    if (!sp.isPending && sp.error != null) sp.reset();
+  };
+  const schliesseOrtWahl = () => {
+    if (ortWahl) raeumeOrtFehler();
+    setOrtWahl(null);
+  };
+  if ((k.exklusiverModusAktiv || !darfSchreiben) && ortWahl) setOrtWahl(null);
   const kontextmenue: KartenflaecheProps['kontextmenue'] = k.exklusiverModusAktiv
     ? null
     : {
@@ -279,14 +308,65 @@ export default function PlanungZeichnen({
           kopf: formatKoordinate(p.lat, p.lng),
           items: kontextMenueItems(kontextEintraege({ darfSchreiben })),
         }),
-        onWaehlen: (key, p) => {
-          if (key === 'kopieren')
-            void kopiereKoordinate(formatKoordinate(p.lat, p.lng), navigator.clipboard, message);
-          else if (key === 'messen') k.onMessenAb(p);
-          else if (key === 'zeichen' && darfSchreiben) setZeichenHier(p);
-          else if (key === 'kreis' && darfSchreiben) k.onKreisHier(p);
-        },
+        onWaehlen: ortsAktion,
+        ort: darfSchreiben
+          ? {
+              oeffnen: (punkt, anker) => {
+                raeumeOrtFehler();
+                ortNrRef.current += 1;
+                setSchnellwahl(null);
+                setWerkzeugmenueOffen(false);
+                setOrtWahl({ nr: ortNrRef.current, punkt, anker });
+              },
+              schliessen: schliesseOrtWahl,
+            }
+          : undefined,
       };
+  const ueberKarte =
+    darfSchreiben && ortWahl ? (
+      <>
+        <OrtsRing anker={ortWahl.anker} />
+        <SchnellwahlAnker
+          key={`anker-${ortWahl.nr}`}
+          anker={ortWahl.anker}
+          art={abBreite('md') ? 'stelle' : 'bahn'}
+        >
+          <Schnellwahl
+            id={schnellwahlId}
+            quelle={ortWahl.punkt.quelle}
+            lage="frei"
+            onSchliessen={schliesseOrtWahl}
+            fokusZiel={() =>
+              document.querySelector<HTMLElement>('[data-lfh="kartenspalte"] .maplibregl-canvas')
+            }
+            onWahl={(spec, benennung) => {
+              const nr = ortWahl.nr;
+              k.legeZeichenAnPunkt(spec, ortWahl.punkt, {
+                benennung,
+                nachErfolg: () => setOrtWahl((offen) => (offen?.nr === nr ? null : offen)),
+              });
+            }}
+            onEigenes={(quelle, vorlage) =>
+              setZeichenWahl({ offen: true, quelle, vorlage, punkt: ortWahl.punkt })
+            }
+            ort={{
+              koordinate: formatKoordinate(ortWahl.punkt.lat, ortWahl.punkt.lng),
+              laeuft: k.zeichenAnPunktLaeuft,
+              fehler:
+                k.zeichenAnPunktSpeicherung.error != null ? (
+                  <SpeicherFehler
+                    fehler={k.zeichenAnPunktSpeicherung.error}
+                    titel="Zeichen nicht angelegt"
+                    fallback="Anlegen fehlgeschlagen"
+                  />
+                ) : undefined,
+              aktionen: kontextEintraege({ darfSchreiben }),
+              onAktion: (key) => ortsAktion(key, ortWahl.punkt),
+            }}
+          />
+        </SchnellwahlAnker>
+      </>
+    ) : null;
 
   const entwurfTyp = k.zoneBestaetigung?.typ ?? k.zoneEntwurf?.typ;
   const entwurfModus = k.zoneBestaetigung?.modus ?? k.zoneEntwurf?.modus;
@@ -432,29 +512,18 @@ export default function PlanungZeichnen({
         <EigenesZeichenDialog
           offen={zeichenWahl.offen}
           vorlage={zeichenWahl.vorlage}
-          zweck="setzen"
+          zweck={zeichenWahl.punkt ? 'hier' : 'setzen'}
           quelle={zeichenWahl.quelle}
           onFertig={(zeichenSpec) => {
+            const punkt = zeichenWahl.punkt;
             setZeichenWahl((z) => ({ ...z, offen: false }));
-            k.onZeichenPlatzierenStart({ zeichen_spec: zeichenSpec });
+            if (punkt)
+              k.legeZeichenAnPunkt({ zeichen_spec: zeichenSpec }, punkt, { fehlerAmRand: true });
+            else k.onZeichenPlatzierenStart({ zeichen_spec: zeichenSpec });
           }}
           onAbbrechen={() => setZeichenWahl((z) => ({ ...z, offen: false }))}
         />
       )}
-      <ZeichenHierDialog
-        offen={zeichenHier != null}
-        quelle={zeichenHier?.quelle ?? 'maus'}
-        laeuft={k.zeichenAnPunktLaeuft}
-        speicherung={k.zeichenAnPunktSpeicherung}
-        onSetzen={(spec) => {
-          const punkt = zeichenHier;
-          if (punkt)
-            k.legeZeichenAnPunkt(spec, punkt, () =>
-              setZeichenHier((offen) => (offen === punkt ? null : offen)),
-            );
-        }}
-        onAbbrechen={() => setZeichenHier(null)}
-      />
     </>
   );
 
@@ -502,6 +571,7 @@ export default function PlanungZeichnen({
           onUmschalten: (quelle) => {
             setSchnellwahl((alt) => (alt ? null : { quelle }));
             setWerkzeugmenueOffen(false);
+            setOrtWahl(null);
           },
         }
       : undefined,
@@ -511,6 +581,7 @@ export default function PlanungZeichnen({
           steuert: werkzeugmenueId,
           onUmschalten: () => {
             setSchnellwahl(null);
+            setOrtWahl(null);
             setWerkzeugmenueOffen((offen) => !offen);
           },
         }
@@ -521,6 +592,7 @@ export default function PlanungZeichnen({
       <KartenFehlerHinweis gruende={kartenFehler.gruende} onSchliessen={kartenFehler.verwirf} />
     ),
     dialoge,
+    ueberKarte,
     messForm: k.messForm,
     onMessenStart: k.onMessenStart,
     onMessenBeenden: k.onMessenBeenden,
