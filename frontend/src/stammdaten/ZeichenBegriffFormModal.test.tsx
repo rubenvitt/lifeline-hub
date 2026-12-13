@@ -106,4 +106,39 @@ describe('ZeichenBegriffFormModal (LLH-2579)', () => {
       }),
     );
   });
+
+  it('legt mit Vorlage aus einem gesetzten Zeichen an (LLH-2593); Abbrechen fragt nicht nach', async () => {
+    let gesendet: unknown = null;
+    server.use(
+      http.post('/api/symbol-terms', async ({ request }) => {
+        gesendet = await request.json();
+        return HttpResponse.json({ ...begriff, id: 9 }, { status: 201 });
+      }),
+    );
+    const gespeichert: ZeichenBegriff[] = [];
+    const user = userEvent.setup();
+    renderMitProviders(
+      <ZeichenBegriffFormModal
+        offen
+        begriff={null}
+        vorlage={{ zeichen_spec: rtw, kuerzel: 'GW-San', beschreibung: 'Fahrzeug · Sanität' }}
+        onClose={() => {}}
+        onGespeichert={(b) => gespeichert.push(b)}
+      />,
+    );
+    await waitFor(() => expect(screen.getByLabelText('Kürzel')).toHaveValue('GW-San'));
+    expect(document.querySelector('[data-lfh="zeichen-begriff-vorschau"] svg')).not.toBeNull();
+    await user.type(screen.getByLabelText('Name'), 'Gerätewagen Sanität');
+    await user.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() =>
+      expect(gesendet).toEqual({
+        kuerzel: 'GW-San',
+        name: 'Gerätewagen Sanität',
+        suchwoerter: [],
+        beschreibung: 'Fahrzeug · Sanität',
+        zeichen_spec: rtw,
+      }),
+    );
+    await waitFor(() => expect(gespeichert.map((b) => b.id)).toEqual([9]));
+  });
 });

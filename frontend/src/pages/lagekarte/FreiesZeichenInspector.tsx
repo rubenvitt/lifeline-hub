@@ -28,11 +28,25 @@ import {
   fuellfarbe,
   type FreiesZeichenEingabe,
 } from '../../zeichen/freiesZeichen';
-import { zeichenTeile, detailOptionen, leseEntwurf, mitDetail, detailVon } from './zeichenWahl';
+import {
+  zeichenTeile,
+  zeichenName,
+  detailOptionen,
+  leseEntwurf,
+  mitDetail,
+  detailVon,
+} from './zeichenWahl';
 import { stempelName } from './stempelName';
 import Schnellwahl from './Schnellwahl';
 import { ZeilenFehler } from '../../components/SpeicherHinweis';
 import EigenesZeichenDialog from './EigenesZeichenDialog';
+import ZeichenBegriffFormModal, {
+  KUERZEL_MAX,
+  type ZeichenBegriffVorlage,
+} from '../../stammdaten/ZeichenBegriffFormModal';
+import { useAuth } from '../../auth/AuthContext';
+import { useOrgWortkatalog } from '../../zeichen/useOrgWortkatalog';
+import { katalogEintraegeZu } from '../../zeichen/wortkatalog';
 import {
   heftAn,
   isAngeheftet,
@@ -126,10 +140,24 @@ const KEINE = '';
 const ANHEFTEN_QUITTUNG = 'lagekarte-anheften';
 
 /**
+ * Vorbelegung für „Als Begriff speichern …“ (LLH-2593, Entscheidung Ruben 13.12.2026): das
+ * Kürzel aus der Bezeichnung, wenn es hineinpasst; die Beschreibung aus den Teilen des Zeichens.
+ */
+function begriffVorlage(zeichenSpec: string, label: string | null): ZeichenBegriffVorlage {
+  const kuerzel = label?.trim();
+  return {
+    zeichen_spec: zeichenSpec,
+    kuerzel: kuerzel && kuerzel.length <= KUERZEL_MAX ? kuerzel : undefined,
+    beschreibung: zeichenName(leseEntwurf(zeichenSpec)) || undefined,
+  };
+}
+
+/**
  * „Auswahl“ eines freien taktischen Zeichens: erst setzen, dann beschreiben (LLH-2577, Entwurf
  * `docs/superpowers/specs/2026-12-12-gvwbm42v-auswahl-anheften-design.md`, Bild A3). Schreibend
  * stehen Bezeichnung und Organisation offen, darunter „Zeichen tauschen …“ (die Schnellwahl in der
- * Auswahl aufgeklappt) und „Anheften“; Fachaufgabe, Einheit und Farbe gehen über „Eigenes Zeichen
+ * Auswahl aufgeklappt), „Anheften“ und für Admins „Als Begriff speichern …“ (LLH-2593, nur solange
+ * das Zeichen weder im festen noch im eigenen Katalog steht); Fachaufgabe, Einheit und Farbe gehen über „Eigenes Zeichen
  * zusammensetzen …“ (Baukasten, LLH-2578) mit dem Zeichen als Vorlage. Lesend die Teile des Zeichens.
  *
  * Organisation und Tausch schreiben sofort, die Bezeichnung beim Verlassen, mit Enter oder beim
@@ -147,6 +175,8 @@ export default function FreiesZeichenInspector({
   const { rollen, token } = useRollen();
   const { message } = App.useApp();
   const { zeitKurz } = useAnzeigeKonventionen();
+  const { benutzer } = useAuth();
+  const orgKatalog = useOrgWortkatalog();
 
   // Der angezeigte Stand: folgt dem Server, nach einem eigenen Schreiben bis zur Antwort der
   // gesendete. Im Rendern abgeglichen, damit kein Bild mit dem alten Stand dazwischen steht.
@@ -201,7 +231,15 @@ export default function FreiesZeichenInspector({
   // `angeheftetStand` erneuert den Wert nach jeder Änderung der Ablage.
   const angeheftet = angeheftetStand >= 0 && isAngeheftet(entwurf.zeichen_spec);
 
-  const benennung = stempelName(entwurf.zeichen_spec);
+  const benennung = stempelName(entwurf.zeichen_spec, orgKatalog);
+  // Begriffe pflegt nur ein Admin (`POST /api/symbol-terms`, `AdminUser`); ein Zeichen, das schon
+  // ein Begriff ist, nennt Kopf und Unterzeile beim Kürzel, ein Knopf wäre doppelt.
+  const darfAlsBegriff =
+    benutzer?.system_rolle === 'admin' &&
+    katalogEintraegeZu(entwurf.zeichen_spec, orgKatalog).length === 0;
+  const [begriffVorlageOffen, setBegriffVorlageOffen] = useState<ZeichenBegriffVorlage | null>(
+    null,
+  );
   const bild = freiesZeichen(eingabe(zeichen));
   const alt = altKennung(zeichen);
   const eigenerName = zeichen.label?.trim();
@@ -241,7 +279,7 @@ export default function FreiesZeichenInspector({
     if (raus) {
       zeigeRueckgaengig(
         message,
-        `${kuerzel} angeheftet · ${stempelName(raus).kuerzel} gelöst`,
+        `${kuerzel} angeheftet · ${stempelName(raus, orgKatalog).kuerzel} gelöst`,
         () => restoreAngeheftet(vorher),
         ANHEFTEN_QUITTUNG,
       );
@@ -351,6 +389,15 @@ export default function FreiesZeichenInspector({
               </Button>
               {/* Ohne `aria-pressed`: der Name wechselt mit dem Zustand („Lösen“ hieße gedrückt). */}
               <Button onClick={umschaltenAnheften}>{angeheftet ? 'Lösen' : 'Anheften'}</Button>
+              {darfAlsBegriff && (
+                <Button
+                  onClick={() =>
+                    setBegriffVorlageOffen(begriffVorlage(entwurf.zeichen_spec, entwurf.label ?? null))
+                  }
+                >
+                  Als Begriff speichern …
+                </Button>
+              )}
             </div>
             <ZeilenFehler
               fehler={anheftFehler && !angeheftet ? true : null}
@@ -413,6 +460,14 @@ export default function FreiesZeichenInspector({
               if (anheften) heftAn(zeichenSpec);
             }}
             onAbbrechen={() => setEigenes(null)}
+          />
+          {/* Der Dialog der Stammdaten (LLH-2579) mit diesem Zeichen vorbelegt (LLH-2593). */}
+          <ZeichenBegriffFormModal
+            offen={begriffVorlageOffen != null}
+            begriff={null}
+            vorlage={begriffVorlageOffen}
+            onClose={() => setBegriffVorlageOffen(null)}
+            onGespeichert={(b) => message.success(`${b.kuerzel} als Begriff gespeichert`)}
           />
         </Stapel>
       ) : (
