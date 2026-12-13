@@ -90,10 +90,7 @@ pub struct Namensquellen {
 /// Empfänger der freigegebenen Zusammenfassung an dieser Instanz: gültige Links der Stufe
 /// „Lagebild“ und aktive Anbindungen mit „Lage lesen“, für die der Einsatz freigegeben ist. Ein
 /// Spiegel zählt so für den Führer mit ([`crate::instanz::spiegel::paket::EinsatzStand::aussen`]).
-pub async fn zaehle(
-    conn: &mut SqliteConnection,
-    einsatz_id: i64,
-) -> Result<AussenZahl, AppError> {
+pub async fn zaehle(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<AussenZahl, AppError> {
     let links: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM lagebild_freigabe f JOIN einsatz e ON e.id = f.einsatz_id \
          WHERE f.einsatz_id = ? AND f.stufe = 'lagebild' AND {}",
