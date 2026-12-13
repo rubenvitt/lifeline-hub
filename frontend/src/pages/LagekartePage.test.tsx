@@ -15,6 +15,8 @@ import type { KarteServerConfig } from '../api/karte';
 import type { KartenflaecheProps } from './lagekarte/Kartenflaeche';
 import { OBJEKT_GRUPPEN } from './lagekarte/objektsuche';
 import LagekartePage, { kopfMeta, quellenMeldung } from './LagekartePage';
+import { merkeZuletztVerwendet } from './lagekarte/zuletztVerwendet';
+import { wortkatalog } from '../zeichen/wortkatalog';
 import { einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { rechteFuer } from '../test/rechte';
 import {
@@ -44,6 +46,8 @@ const kartenHandle = vi.hoisted(() => ({
 
 const PEGEL_UUID = vi.hoisted(() => '47174d8f-1b8e-4599-8a59-b580dd55bc87');
 const KONTEXT_PUNKT = vi.hoisted(() => ({ lng: 8.6, lat: 50.1, quelle: 'maus' as const }));
+/** Das Zeichen des Rettungswagens aus dem Wortkatalog (Kachel „Zuletzt“, LLH-2576). */
+const RTW_SPEC = wortkatalog().find((e) => e.id === 'rtw')!.zeichenSpec;
 
 /** Jede `flaechen`-Prop, die die Karte bekommt, in Render-Folge (LFH-945: Identität). */
 const flaechenProps = vi.hoisted(() => [] as unknown[]);
@@ -139,11 +143,30 @@ vi.mock('./lagekarte/Kartenflaeche', async () => {
               : 'aus'}
           </div>
           {props.kontextmenue &&
-            ['kopieren', 'messen', 'zeichen', 'kreis'].map((key) => (
+            ['kopieren', 'messen', 'kreis'].map((key) => (
               <button key={key} onClick={() => props.kontextmenue?.onWaehlen(key, KONTEXT_PUNKT)}>
                 kontext-{key}
               </button>
             ))}
+          {/* Langer Druck mit Schreibrecht: Schnellwahl am Punkt statt Menü (LLH-2576). */}
+          <div data-testid="kontext-ort">{props.kontextmenue?.ort ? 'an' : 'aus'}</div>
+          {props.kontextmenue?.ort && (
+            <button
+              onClick={() =>
+                props.kontextmenue?.ort?.oeffnen(KONTEXT_PUNKT, {
+                  x: 200,
+                  y: 150,
+                  breite: 1024,
+                  hoehe: 700,
+                })
+              }
+            >
+              kontext-langer-druck
+            </button>
+          )}
+          {props.kontextmenue?.ort && (
+            <button onClick={() => props.kontextmenue?.ort?.schliessen()}>karte-bewegt</button>
+          )}
           {props.messen && (
             <button
               onClick={() =>
@@ -1233,7 +1256,7 @@ describe('LagekartePage', () => {
     renderSeite();
     await waitFor(() =>
       expect(screen.getByTestId('kontextmenue')).toHaveTextContent(
-        'Koordinate kopieren|Messen ab hier|Hier Zeichen setzen|Kreis hier …',
+        'Koordinate kopieren|Messen ab hier|Kreis hier …',
       ),
     );
 
@@ -1244,24 +1267,61 @@ describe('LagekartePage', () => {
     await user.keyboard('{Escape}');
     expect(screen.getByTestId('kontextmenue')).not.toHaveTextContent('aus');
 
-    // „Hier Zeichen setzen“ öffnet den Dialog; „Setzen“ legt an der Stelle an und schließt ihn.
-    await user.click(screen.getByText('kontext-zeichen'));
-    // Die Seite trägt mehr Overlays als der Einzeltest; antd setzt dabei `aria-hidden` an Hüllen,
-    // deshalb über die Modal-Klasse statt über die Rolle.
-    const dialog = await waitFor(() => {
-      const el = [...document.querySelectorAll<HTMLElement>('.ant-modal')].find((m) =>
-        m.textContent?.includes('Zeichen hier setzen'),
-      );
-      expect(el).toBeDefined();
-      return el!;
-    });
-    await user.click(within(dialog).getByRole('button', { name: 'Setzen', hidden: true }));
+    // Der lange Druck öffnet die Schnellwahl am Punkt; eine Kachel legt dort an und schließt sie.
+    merkeZuletztVerwendet({ zeichen_spec: RTW_SPEC });
+    await user.click(screen.getByText('kontext-langer-druck'));
+    const wahl = await screen.findByRole('dialog', { name: 'Hier setzen' });
+    expect(within(wahl).getByText(/50[,.]1/)).toBeInTheDocument();
+    expect(document.querySelector('[data-lfh="schnellwahl-ort"]')).not.toBeNull();
+    await user.click(within(wahl).getByRole('button', { name: /Rettungswagen/ }));
     await waitFor(() =>
-      expect(angelegt).toMatchObject({ lat: KONTEXT_PUNKT.lat, lon: KONTEXT_PUNKT.lng }),
+      expect(angelegt).toMatchObject({
+        lat: KONTEXT_PUNKT.lat,
+        lon: KONTEXT_PUNKT.lng,
+        zeichen_spec: RTW_SPEC,
+      }),
     );
-    // jsdom feuert kein `transitionend`: beobachtbar ist der Verlassen-Zustand (vgl.
-    // `MaterialPage.test.tsx`).
-    await waitFor(() => expect(dialog).toHaveClass('ant-zoom-leave'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Hier setzen' })).toBeNull());
+    expect(document.querySelector('[data-lfh="schnellwahl-ort"]')).toBeNull();
+  });
+
+  it('LLH-2576: Schnellwahl am Punkt — Ablehnung bleibt darin, Ortsaktionen im Fuß, Kartenbewegung schließt', async () => {
+    let versuche = 0;
+    basisHandler([
+      http.post('/api/incidents/1/free-symbols', () => {
+        versuche += 1;
+        return HttpResponse.json({ error: 'Zeichen abgelehnt' }, { status: 422 });
+      }),
+    ]);
+    const user = userEvent.setup();
+    merkeZuletztVerwendet({ zeichen_spec: RTW_SPEC });
+    renderSeite();
+    await user.click(await screen.findByText('kontext-langer-druck'));
+    let wahl = await screen.findByRole('dialog', { name: 'Hier setzen' });
+    await user.click(within(wahl).getByRole('button', { name: /Rettungswagen/ }));
+    await waitFor(() => expect(versuche).toBe(1));
+    expect(await within(wahl).findByText('Zeichen nicht angelegt')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Hier setzen' })).toBe(wahl);
+
+    // Kartenbewegung schließt; ein neuer Druck beginnt ohne den alten Fehler.
+    await user.click(screen.getByText('karte-bewegt'));
+    expect(screen.queryByRole('dialog', { name: 'Hier setzen' })).toBeNull();
+    await user.click(screen.getByText('kontext-langer-druck'));
+    wahl = await screen.findByRole('dialog', { name: 'Hier setzen' });
+    expect(within(wahl).queryByText('Zeichen nicht angelegt')).toBeNull();
+
+    // „Messen ab hier“ im Fuß: die Wahl schließt, die Messung beginnt an der Stelle.
+    const ortsaktionen = within(wahl).getByRole('group', { name: 'An dieser Stelle' });
+    expect(
+      within(ortsaktionen)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Koordinate kopieren', 'Messen ab hier', 'Kreis hier …']);
+    await user.click(within(ortsaktionen).getByRole('button', { name: 'Messen ab hier' }));
+    expect(screen.queryByRole('dialog', { name: 'Hier setzen' })).toBeNull();
+    expect(screen.getByTestId('messen')).toHaveTextContent('strecke');
+    // Im exklusiven Modus gibt es keine Schnellwahl am Punkt.
+    expect(screen.getByTestId('kontext-ort')).toHaveTextContent('aus');
   });
 
   it('platziert eine Einheit: wählen → Karten-Klick → PATCH /position mit lat/lon', async () => {
@@ -2734,7 +2794,7 @@ describe('LagekartePage · Neuentwurf S5', () => {
       await screen.findByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }),
     );
     // Die Seite trägt mehr Overlays als der Einzeltest; antd setzt dabei `aria-hidden` an Hüllen,
-    // deshalb über die Modal-Klasse statt über die Rolle (wie „Zeichen hier setzen“).
+    // deshalb über die Modal-Klasse statt über die Rolle.
     await waitFor(() =>
       expect(
         [...document.querySelectorAll<HTMLElement>('.ant-modal')].some((m) =>
@@ -2742,6 +2802,40 @@ describe('LagekartePage · Neuentwurf S5', () => {
         ),
       ).toBe(true),
     );
+  });
+
+  it('LLH-2576: „Eigenes Zeichen …“ aus der Schnellwahl am Punkt legt dort an, ohne Stempel', async () => {
+    let angelegt: unknown = null;
+    basisHandler([
+      http.post('/api/incidents/1/free-symbols', async ({ request }) => {
+        angelegt = await request.json();
+        return HttpResponse.json({ id: 9 });
+      }),
+    ]);
+    const user = userEvent.setup();
+    renderSeite();
+    await user.click(await screen.findByText('kontext-langer-druck'));
+    const wahl = await screen.findByRole('dialog', { name: 'Hier setzen' });
+    await user.click(
+      within(wahl).getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }),
+    );
+    // Der Baukasten (LLH-2578) mit Zweck „hier“: Hauptknopf „Setzen“ statt „Stempeln“.
+    const dialog = await waitFor(() => {
+      const el = [...document.querySelectorAll<HTMLElement>('.ant-modal')].find((m) =>
+        m.textContent?.includes('Eigenes Zeichen'),
+      );
+      expect(el).toBeDefined();
+      return el!;
+    });
+    expect(within(dialog).queryByRole('button', { name: 'Stempeln', hidden: true })).toBeNull();
+    const art = within(dialog).getByRole('radiogroup', { name: 'Was ist es?', hidden: true });
+    await user.click(within(art).getByText('Einheit').closest<HTMLElement>('[role="radio"]')!);
+    await user.click(within(dialog).getByRole('button', { name: 'Setzen', hidden: true }));
+    await waitFor(() =>
+      expect(angelegt).toMatchObject({ lat: KONTEXT_PUNKT.lat, lon: KONTEXT_PUNKT.lng }),
+    );
+    // Kein Stempel: kein Band „Stempel · …“, kein exklusiver Modus.
+    expect(screen.getByTestId('kontext-ort')).toHaveTextContent('an');
   });
 
   it('ohne Schreibrecht: kein Knopf „Zeichenwerkzeuge“, „Messen“ steht da', async () => {
@@ -4083,7 +4177,7 @@ describe('LFH-1077: Speicherfehler an der Karte', () => {
     expect(toasts()).toBe(0);
   });
 
-  it('Zeichen hier setzen abgelehnt: Grund im Dialog; erneut räumt; wieder öffnen ohne Grund', async () => {
+  it('Zeichen am Punkt abgelehnt: Grund in der Schnellwahl; erneut räumt; wieder öffnen ohne Grund (LLH-2576)', async () => {
     let versuch = 0;
     let freigeben: () => void = () => {};
     basisHandler([
@@ -4094,39 +4188,31 @@ describe('LFH-1077: Speicherfehler an der Karte', () => {
         return ablehnen('Ansicht gelöscht');
       }),
     ]);
+    merkeZuletztVerwendet({ zeichen_spec: RTW_SPEC });
     const user = userEvent.setup();
     renderSeite();
-    const letzterDialog = async () =>
-      waitFor(() => {
-        const alle = [...document.querySelectorAll<HTMLElement>('.ant-modal')].filter((m) =>
-          m.textContent?.includes('Zeichen hier setzen'),
-        );
-        expect(alle.length).toBeGreaterThan(0);
-        return alle[alle.length - 1];
-      });
-    await user.click(await screen.findByText('kontext-zeichen'));
-    const dialog = await letzterDialog();
-    await user.click(within(dialog).getByRole('button', { name: 'Setzen', hidden: true }));
-    await waitFor(() => expect(dialog).toHaveTextContent('Ansicht gelöscht'));
-    expect(dialog).toHaveTextContent('Zeichen nicht angelegt');
-    expect(dialog).not.toHaveClass('ant-zoom-leave');
+    await user.click(await screen.findByText('kontext-langer-druck'));
+    const wahl = await screen.findByRole('dialog', { name: 'Hier setzen' });
+    await user.click(within(wahl).getByRole('button', { name: /Rettungswagen/ }));
+    await waitFor(() => expect(wahl).toHaveTextContent('Ansicht gelöscht'));
+    expect(wahl).toHaveTextContent('Zeichen nicht angelegt');
+    expect(screen.getByRole('dialog', { name: 'Hier setzen' })).toBe(wahl);
     expect(hinweis()).toBeNull();
     expect(toasts()).toBe(0);
 
-    // Zweiter Versuch mit zurückgehaltener Antwort: der alte Grund ist weg.
-    await user.click(within(dialog).getByRole('button', { name: /Setzen/, hidden: true }));
+    // Zweiter Versuch mit zurückgehaltener Antwort: der alte Grund ist weg, die Kachel gesperrt.
+    await user.click(within(wahl).getByRole('button', { name: /Rettungswagen/ }));
     await waitFor(() => expect(versuch).toBe(2));
-    expect(dialog).not.toHaveTextContent('Ansicht gelöscht');
+    expect(wahl).not.toHaveTextContent('Ansicht gelöscht');
+    expect(within(wahl).getByRole('button', { name: /Rettungswagen/ })).toBeDisabled();
     act(() => freigeben());
-    await waitFor(() => expect(dialog).toHaveTextContent('Ansicht gelöscht'));
+    await waitFor(() => expect(wahl).toHaveTextContent('Ansicht gelöscht'));
 
-    // Abbrechen und wieder öffnen: kein alter Grund.
-    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen', hidden: true }));
-    await waitFor(() => expect(dialog).toHaveClass('ant-zoom-leave'));
-    await user.click(screen.getByText('kontext-zeichen'));
-    // rc-dialog nimmt dasselbe Element wieder auf: offen heißt, nicht mehr im Verlassen-Zustand.
-    await waitFor(() => expect(dialog).not.toHaveClass('ant-zoom-leave'));
-    const neu = await letzterDialog();
+    // Schließen und wieder öffnen: kein alter Grund.
+    await user.click(within(wahl).getByRole('button', { name: 'Schließen' }));
+    expect(screen.queryByRole('dialog', { name: 'Hier setzen' })).toBeNull();
+    await user.click(screen.getByText('kontext-langer-druck'));
+    const neu = await screen.findByRole('dialog', { name: 'Hier setzen' });
     expect(neu).not.toHaveTextContent('Ansicht gelöscht');
   });
 
@@ -5273,11 +5359,9 @@ describe('LagekartePage · Pegel festlegen folgt dem Recht in Wetter & Pegel (LL
 
   it('eigene Rolle „S2 Lage“ (nur Lagekarte schreiben): kein Knopf', async () => {
     await pegelPunktWaehlen(['module:lagekarte:write']);
-    // Die Rechte sind da und die Karte ist beschreibbar (Kontextmenü mit Zeichnen), der
-    // Pegel-Knopf aber nicht.
-    await waitFor(() =>
-      expect(screen.getByTestId('kontextmenue')).toHaveTextContent('Hier Zeichen setzen'),
-    );
+    // Die Rechte sind da und die Karte ist beschreibbar (Schnellwahl am Punkt), der Pegel-Knopf
+    // aber nicht.
+    await waitFor(() => expect(screen.getByTestId('kontext-ort')).toHaveTextContent('an'));
     await screen.findByText('Kein aktueller Messwert');
     expect(screen.queryByRole('button', { name: 'Als maßgeblichen Pegel festlegen' })).toBeNull();
   });

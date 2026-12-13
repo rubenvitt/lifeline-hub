@@ -11,6 +11,7 @@ import type { KarteMarker } from './marker';
 import { useKartenInteraktion } from './useKartenInteraktion';
 import { einsatzKeys } from '../../api/queryKeys';
 import { leseZuletztVerwendet } from './zuletztVerwendet';
+import { stempelName, stempelQuittung } from './stempelName';
 import { useKartenFehler } from './useKartenFehler';
 import { ApiError } from '../../api/client';
 
@@ -1603,7 +1604,7 @@ describe('useKartenInteraktion — Kontextmenü (LFH-776)', () => {
     expect(result.current.messStart).toBeNull();
   });
 
-  it('„Hier Zeichen setzen“ legt an der Stelle an und merkt das Zeichen, ohne Platzier-Modus', async () => {
+  it('Zeichen am Punkt legt an der Stelle an, quittiert und merkt das Zeichen, ohne Platzier-Modus (LLH-2576)', async () => {
     localStorage.clear();
     freieZeichenApi.legeFreiesZeichenAn.mockClear();
     const erfolg = vi.fn();
@@ -1613,7 +1614,7 @@ describe('useKartenInteraktion — Kontextmenü (LFH-776)', () => {
       result.current.legeZeichenAnPunkt(
         { zeichen_spec: STELLE, label: 'Y' },
         { lng: 8.6, lat: 50.1 },
-        nachErfolg,
+        { nachErfolg },
       ),
     );
     await waitFor(() => expect(nachErfolg).toHaveBeenCalledOnce());
@@ -1624,10 +1625,85 @@ describe('useKartenInteraktion — Kontextmenü (LFH-776)', () => {
       label: 'Y',
       ansicht_id: null,
     });
-    expect(erfolg).toHaveBeenCalledWith('Taktisches Zeichen angelegt');
+    // Wie der Stempel: Name des Zeichens statt „Taktisches Zeichen angelegt“.
+    expect(erfolg).toHaveBeenCalledWith(stempelQuittung(stempelName(STELLE)));
     expect(leseZuletztVerwendet()).toEqual([STELLE]);
     expect(result.current.zeichenPlatzieren).toBeNull();
     expect(result.current.exklusiverModusAktiv).toBe(false);
+  });
+
+  it('Zeichen am Punkt: die Quittung nennt den gewählten Eintrag und nimmt genau dieses Zeichen zurück (LLH-2576)', async () => {
+    freieZeichenApi.legeFreiesZeichenAn.mockClear();
+    freieZeichenApi.loescheFreiesZeichen.mockClear();
+    const rueckgaengig = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useKartenInteraktion({
+          einsatzId: 1,
+          darfSchreiben: true,
+          waehlbarRef: { current: [] },
+          beginneHandlung: () => vi.fn(),
+          verwirfHandlung: vi.fn(),
+          erfolg: vi.fn(),
+          rueckgaengig,
+        }),
+      { wrapper: wrapper() },
+    );
+    act(() =>
+      result.current.legeZeichenAnPunkt(
+        { zeichen_spec: STELLE },
+        { lng: 8.6, lat: 50.1 },
+        { benennung: { kuerzel: 'RTW', name: 'Rettungswagen' } },
+      ),
+    );
+    await waitFor(() => expect(rueckgaengig).toHaveBeenCalledOnce());
+    const [text, zurueck] = rueckgaengig.mock.calls[0] as [string, () => void];
+    expect(text).toBe('Rettungswagen (RTW) gesetzt');
+    act(() => zurueck());
+    await waitFor(() =>
+      expect(freieZeichenApi.loescheFreiesZeichen).toHaveBeenCalledExactlyOnceWith(1, 42),
+    );
+  });
+
+  it('eine Ablehnung nach dem Baukasten steht am Kartenrand, aus der Schnellwahl nicht (LLH-2576)', async () => {
+    const melde = vi.fn();
+    const beginneHandlung = vi.fn(() => melde);
+    freieZeichenApi.legeFreiesZeichenAn.mockReset();
+    freieZeichenApi.legeFreiesZeichenAn.mockRejectedValue(new ApiError(422, 'abgelehnt'));
+    const { result } = renderHook(
+      () =>
+        useKartenInteraktion({
+          einsatzId: 1,
+          darfSchreiben: true,
+          waehlbarRef: { current: [] },
+          beginneHandlung,
+          verwirfHandlung: vi.fn(),
+          erfolg: vi.fn(),
+        }),
+      { wrapper: wrapper() },
+    );
+    act(() => result.current.legeZeichenAnPunkt({ zeichen_spec: STELLE }, { lng: 1, lat: 2 }));
+    await waitFor(() => expect(result.current.zeichenAnPunktSpeicherung.error).not.toBeNull());
+    expect(beginneHandlung).not.toHaveBeenCalledWith(
+      'zeichen-setzen',
+      expect.anything(),
+      expect.anything(),
+    );
+    act(() =>
+      result.current.legeZeichenAnPunkt(
+        { zeichen_spec: STELLE },
+        { lng: 1, lat: 2 },
+        { fehlerAmRand: true },
+      ),
+    );
+    await waitFor(() => expect(melde).toHaveBeenCalledOnce());
+    expect(beginneHandlung).toHaveBeenCalledWith(
+      'zeichen-setzen',
+      'Zeichen nicht angelegt',
+      'Anlegen fehlgeschlagen',
+    );
+    freieZeichenApi.legeFreiesZeichenAn.mockReset();
+    freieZeichenApi.legeFreiesZeichenAn.mockImplementation(() => Promise.resolve({ id: 42 }));
   });
 
   it('ein zweites „Setzen“ während des Speicherns legt nichts an', async () => {
@@ -1653,7 +1729,7 @@ describe('useKartenInteraktion — Kontextmenü (LFH-776)', () => {
     freieZeichenApi.legeFreiesZeichenAn.mockImplementation(() => Promise.resolve({ id: 42 }));
   });
 
-  it('ohne Schreibrecht legt „Hier Zeichen setzen“ nichts an', async () => {
+  it('ohne Schreibrecht legt ein Zeichen am Punkt nichts an', async () => {
     freieZeichenApi.legeFreiesZeichenAn.mockClear();
     const { result } = renderHook(
       () =>
@@ -1724,8 +1800,8 @@ describe('useKartenInteraktion · Gründe je Objekt (LFH-1077)', () => {
   });
 });
 
-describe('useKartenInteraktion · „Zeichen hier setzen“ nach Einsatzwechsel (LFH-1077)', () => {
-  it('eine Ablehnung aus dem alten Einsatz erscheint nicht im Dialog des neuen', async () => {
+describe('useKartenInteraktion · Zeichen am Punkt nach Einsatzwechsel (LFH-1077)', () => {
+  it('eine Ablehnung aus dem alten Einsatz erscheint nicht in der Schnellwahl des neuen', async () => {
     let ablehnen: (e: unknown) => void = () => {};
     freieZeichenApi.legeFreiesZeichenAn.mockImplementationOnce(
       () => new Promise<{ id: number }>((_, rej) => (ablehnen = rej)),
@@ -1748,7 +1824,7 @@ describe('useKartenInteraktion · „Zeichen hier setzen“ nach Einsatzwechsel 
     expect(result.current.zeichenAnPunktSpeicherung.isPending).toBe(false);
     await act(async () => ablehnen(new ApiError(422, 'Ansicht gelöscht')));
     expect(result.current.zeichenAnPunktSpeicherung.error).toBeNull();
-    // Im eigenen Einsatz stünde derselbe Fehler im Dialog.
+    // Im eigenen Einsatz stünde derselbe Fehler in der Schnellwahl.
     rerender({ id: 1 });
     expect(result.current.zeichenAnPunktSpeicherung.error).toBeInstanceOf(ApiError);
   });
@@ -1844,10 +1920,10 @@ describe('useKartenInteraktion · Beenden räumt den Grund des Modus (LFH-1077)'
 });
 
 /**
- * „Zeichen hier setzen“ gehört dem Einsatz und der Ansicht, in denen es abgeschickt wurde: ein
+ * Ein Zeichen am Punkt gehört dem Einsatz und der Ansicht, in denen es abgeschickt wurde: ein
  * Wechsel vor der Antwort darf weder Laufanzeige noch Invalidierung noch Ansicht verschieben.
  */
-describe('useKartenInteraktion · „Zeichen hier setzen“ hält Einsatz und Ansicht (LFH-1077)', () => {
+describe('useKartenInteraktion · Zeichen am Punkt hält Einsatz und Ansicht (LFH-1077)', () => {
   function aufbau() {
     const client = neuerQueryClient();
     const invalidiert = vi.spyOn(client, 'invalidateQueries');

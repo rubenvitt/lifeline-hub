@@ -1812,6 +1812,16 @@ const kontextMenue = (page: Page) =>
     '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"][aria-label="Aktionen an dieser Stelle"]',
   );
 const kontextKopf = (page: Page) => page.locator('[data-lfh="kontextmenue-anker-kopf"]');
+/** Schnellwahl am Punkt (LLH-2576): mit Schreibrecht öffnet der lange Druck sie statt des Menüs. */
+const ortWahl = (page: Page) => page.getByRole('dialog', { name: 'Hier setzen' });
+const ortsAktionen = (page: Page) =>
+  ortWahl(page).getByRole('group', { name: 'An dieser Stelle' }).getByRole('button');
+
+/** Deckt die Fläche den Punkt? Die Druckstelle soll zu sehen bleiben. */
+async function deckt(page: Page, p: Punkt): Promise<boolean> {
+  const b = (await ortWahl(page).boundingBox())!;
+  return p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
+}
 
 interface KontextSaat {
   einsatzId: number;
@@ -1898,10 +1908,10 @@ for (const { viewport, dichte } of [
   { viewport: { width: 1024, height: 768 }, dichte: 'handschuh' },
   { viewport: { width: 390, height: 844 }, dichte: null },
 ] as const) {
-  test.describe(`Kontextmenü per langem Druck bei ${viewport.width} px (LFH-776)`, () => {
+  test.describe(`Schnellwahl am Punkt per langem Druck bei ${viewport.width} px (LFH-776, LLH-2576)`, () => {
     test.use({ hasTouch: true, viewport });
 
-    test('langer Druck öffnet das Menü an der Stelle; Messen ab hier misst ab dort', async ({
+    test('langer Druck öffnet die Schnellwahl an der Stelle; Messen ab hier misst ab dort', async ({
       page,
     }) => {
       test.setTimeout(150_000);
@@ -1918,50 +1928,59 @@ for (const { viewport, dichte } of [
       if (dichte) await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
       await ruhe(page);
       const cdp = await page.context().newCDPSession(page);
-      const menue = kontextMenue(page);
-      const eintraege = menue.getByRole('menuitem');
+      const wahl = ortWahl(page);
+      const aktionen = ortsAktionen(page);
 
-      // ── Langer Druck auf freie Karte: Menü offen NACH dem Abheben, Karte steht ─────────
+      // ── Langer Druck auf freie Karte: Schnellwahl offen NACH dem Abheben, Karte steht ──
       const frei = await stelleAufKarte(page, saat.frei, 'freie Stelle');
       const vorher = await stand(page);
       const druckLl = await geoAm(page, frei);
       await langerDruck(page, cdp, frei);
-      await expect(menue).toBeVisible();
-      await page.waitForTimeout(500); // ein Nachklick käme jetzt — das Menü muss stehen bleiben
-      await expect(menue).toBeVisible();
+      await expect(wahl).toBeVisible();
+      await page.waitForTimeout(500); // ein Nachklick käme jetzt — die Wahl muss stehen bleiben
+      await expect(wahl).toBeVisible();
+      await expect(kontextMenue(page)).toHaveCount(0);
       const nachher = await stand(page);
       expect(nachher.zoom).toBeCloseTo(vorher.zoom, 6);
       expect(nachher.lng).toBeCloseTo(vorher.lng, 7);
       expect(nachher.lat).toBeCloseTo(vorher.lat, 7);
       expect(nachher.pitch).toBe(0);
       expect(nachher.bearing).toBe(0);
-      await expect(kontextKopf(page)).toContainText(/\d{3}/);
-      expect(await eintraege.allTextContents()).toEqual([
+      await expect(wahl.locator('[data-lfh="schnellwahl-koordinate"]')).toContainText(/\d{3}/);
+      // Am Touchschirm bleibt die Suche ohne Fokus (keine Bildschirmtastatur über der Karte).
+      await expect(wahl.getByRole('combobox', { name: 'Zeichen suchen' })).not.toBeFocused();
+      expect(await aktionen.allTextContents()).toEqual([
         'Koordinate kopieren',
         'Messen ab hier',
-        'Hier Zeichen setzen',
         'Kreis hier …',
       ]);
-      // Anker an der Druckstelle (Pixel relativ zur Kartenhülle).
-      const anker = await page.locator('[data-lfh="kontextmenue-anker"]').boundingBox();
-      expect(Math.abs(anker!.x - frei.x)).toBeLessThan(2);
-      expect(Math.abs(anker!.y - frei.y)).toBeLessThan(2);
+      // Der Ring sitzt an der Druckstelle, die Wahl deckt sie nicht (am Punkt wie im Fuß).
+      const ring = (await page.locator('[data-lfh="schnellwahl-ort"]').boundingBox())!;
+      expect(Math.abs(ring.x + ring.width / 2 - frei.x)).toBeLessThan(2);
+      expect(Math.abs(ring.y + ring.height / 2 - frei.y)).toBeLessThan(2);
+      expect(await deckt(page, frei), 'die Druckstelle bleibt zu sehen').toBe(false);
+      await expect(wahl).toHaveAttribute('data-lage', 'frei');
+      await expect(page.locator('[data-lfh="schnellwahl-anker"]')).toHaveAttribute(
+        'data-art',
+        viewport.width >= 768 ? 'stelle' : 'bahn',
+      );
       const stufe = (await page.locator('html').getAttribute('data-dichte')) ?? 'kompakt';
       await expect
         .poll(
           async () =>
             Math.min(
-              ...(await Promise.all((await eintraege.all()).map((e) => e.boundingBox()))).map(
+              ...(await Promise.all((await aktionen.all()).map((e) => e.boundingBox()))).map(
                 (b) => b!.height,
               ),
             ),
-          { message: `Einträge halten die Steuerhöhe der Stufe ${stufe}` },
+          { message: `Ortsaktionen halten die Steuerhöhe der Stufe ${stufe}` },
         )
         .toBeGreaterThanOrEqual(STEUERHOEHE[stufe]);
 
       // ── „Messen ab hier“ per Tipp, dann ein zweiter Tipp: die Strecke steht ────────────
-      await eintraege.filter({ hasText: 'Messen ab hier' }).tap();
-      await expect(menue).toHaveCount(0);
+      await aktionen.filter({ hasText: 'Messen ab hier' }).tap();
+      await expect(wahl).toHaveCount(0);
+      await expect(page.locator('[data-lfh="schnellwahl-ort"]')).toHaveCount(0);
       await expect(page.locator('[data-lfh="mess-steuerung"]')).toBeVisible();
       // Die Messsteuerung wächst als Band über die Karte (Handschuh: hoch) — die freie Mitte neu
       // bestimmen, sonst landete der Tipp auf dem Band.
@@ -1997,7 +2016,7 @@ for (const { viewport, dichte } of [
         Number(m[1].replace(/\./g, '').replace(',', '.')) * (m[2] === 'km' ? 1000 : 1);
       expect(gemessen / erwartet).toBeLessThan(1.1);
 
-      // ── Im Messmodus öffnet ein langer Druck kein Menü ────────────────────────────────
+      // ── Im Messmodus öffnet ein langer Druck weder Menü noch Schnellwahl ──────────────
       // Nicht auf einem der beiden Messpunkte: der Druck soll freie Karte treffen.
       const dritter = await freierPunktNahe(
         page,
@@ -2007,7 +2026,8 @@ for (const { viewport, dichte } of [
       );
       await langerDruck(page, cdp, dritter);
       await page.waitForTimeout(300);
-      await expect(menue).toHaveCount(0);
+      await expect(wahl).toHaveCount(0);
+      await expect(kontextMenue(page)).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(page.locator('[data-lfh="mess-steuerung"]')).toHaveCount(0);
 
@@ -2029,12 +2049,12 @@ for (const { viewport, dichte } of [
       await page.goto(`/einsaetze/${saat.einsatzId}/lagekarte`);
       await ruhe(page);
       const cdp = await page.context().newCDPSession(page);
-      const menue = kontextMenue(page);
       const frei = await stelleAufKarte(page, saat.frei, 'freie Stelle (Kreis)');
       const druckLl = await geoAm(page, frei);
       await langerDruck(page, cdp, frei);
-      await expect(menue).toBeVisible();
-      await menue.getByRole('menuitem').filter({ hasText: 'Kreis hier …' }).tap();
+      await expect(ortWahl(page)).toBeVisible();
+      await ortsAktionen(page).filter({ hasText: 'Kreis hier …' }).tap();
+      await expect(ortWahl(page)).toHaveCount(0);
       const band = page.locator('[data-lfh="kreis-steuerung"]');
       await expect(band).toBeVisible();
       const uebernehmen = band.getByRole('button', { name: 'Übernehmen' });
@@ -2093,7 +2113,9 @@ for (const { viewport, dichte } of [
       expect(seitenFehler).toEqual([]);
     });
 
-    test('Zeichen hier setzen; Marker und Zone', async ({ page }) => {
+    test('Zeichen am Punkt: suchen, dann aus „Zuletzt“ in zwei Griffen; Marker und Zone', async ({
+      page,
+    }) => {
       test.setTimeout(150_000);
       if (dichte)
         await page.addInitScript(
@@ -2106,61 +2128,88 @@ for (const { viewport, dichte } of [
       await ruhe(page);
       const cdp = await page.context().newCDPSession(page);
       const menue = kontextMenue(page);
-      const eintraege = menue.getByRole('menuitem');
+      const wahl = ortWahl(page);
       const auswahl = page.locator('[data-lfh="auswahl"] h3');
+      const gespeichert = async () =>
+        (await (
+          await page.request.get(`/api/incidents/${saat.einsatzId}/free-symbols`)
+        ).json()) as {
+          zeichen_spec: string | null;
+          label: string | null;
+          lat: number;
+          lon: number;
+        }[];
 
-      // ── „Hier Zeichen setzen“: Dialog, Kachel per Tipp, „Setzen“ → Zeichen an der Stelle ──
+      // ── Erstes Mal: langer Druck, Suche „rtw“, Treffer → Zeichen an der Stelle ──────────
       const frei = await stelleAufKarte(page, saat.frei, 'freie Stelle (Zeichen)');
-      const druckLl = await page.evaluate(
-        ({ x, y }) => {
-          const k = (window as unknown as { __lfhKarte: MapHaken }).__lfhKarte;
-          const r = k.getCanvas().getBoundingClientRect();
-          return k.unproject([x - r.left, y - r.top]);
-        },
-        { x: frei.x, y: frei.y },
-      );
+      const druckLl = await geoAm(page, frei);
       await langerDruck(page, cdp, frei);
-      await expect(menue).toBeVisible();
-      await eintraege.filter({ hasText: 'Hier Zeichen setzen' }).tap();
-      const dialog = page.getByRole('dialog', { name: 'Zeichen hier setzen' });
-      await expect(dialog).toBeVisible();
-      // Am Touchschirm bleibt die Suche ohne Fokus (keine Bildschirmtastatur über dem Raster).
-      await expect(dialog.getByLabel('Grundzeichen suchen')).not.toBeFocused();
-      await dialog
-        .getByRole('radiogroup', { name: 'Grundzeichen' })
-        .getByRole('radio', { name: 'Person' })
-        .tap();
-      await dialog.getByRole('button', { name: 'Setzen' }).tap();
-      await expect(dialog).toHaveCount(0);
+      await expect(wahl).toBeVisible();
+      const suche = wahl.getByRole('combobox', { name: 'Zeichen suchen' });
+      await expect(suche).not.toBeFocused();
+      await suche.tap();
+      await page.keyboard.type('rtw');
+      await wahl.getByRole('option', { name: /Rettungswagen/ }).tap();
+      await expect(wahl).toHaveCount(0);
       await expect
-        .poll(
-          async () =>
-            (await (
-              await page.request.get(`/api/incidents/${saat.einsatzId}/free-symbols`)
-            ).json()) as { zeichen_spec: string | null; lat: number; lon: number }[],
-          { message: 'Zeichen ist an der Druckstelle gespeichert' },
-        )
+        .poll(gespeichert, { message: 'Zeichen ist an der Druckstelle gespeichert' })
         .toEqual([
-          // Gespeichert als Zeichenbeschreibung (LFH-836), nicht mehr als Grundzeichen-Kennung.
           expect.objectContaining({
-            zeichen_spec: '{"v":1,"spec":{"kind":"person"}}',
+            label: null,
             lat: expect.closeTo(druckLl.lat, 4),
             lon: expect.closeTo(druckLl.lng, 4),
           }),
         ]);
-      // Kein Platzier-Modus blieb stehen.
+      const rtw = (await gespeichert())[0].zeichen_spec;
+      // Quittung wie beim Stempel, und kein Stempel blieb stehen.
+      await expect(page.getByText('Rettungswagen (RTW) gesetzt')).toBeVisible();
       await expect(page.locator('[data-lfh="platzier-steuerung"]')).toHaveCount(0);
 
-      // ── Langer Druck auf einen Marker: kein Menü ─────────────────────────────────────
+      // ── Wieder: langer Druck · Kachel „Zuletzt“ = zwei Griffe ───────────────────────────
+      // Links unterhalb: rechts der ersten Stelle steht die Beschriftung des neuen Zeichens, eine
+      // Klickebene im Canvas, die `freierPunkt` nicht sieht.
+      const zweite = await freierPunktNahe(
+        page,
+        { x: frei.x - 80, y: frei.y + 60 },
+        'zweite Stelle',
+        {
+          fern: [frei],
+          mindestens: 70,
+        },
+      );
+      const zweiteLl = await geoAm(page, zweite);
+      await langerDruck(page, cdp, zweite);
+      await expect(wahl).toBeVisible();
+      const kachel = wahl.getByRole('group', { name: 'Zuletzt' }).getByRole('button').first();
+      await expect(kachel).toHaveAccessibleName(/Rettungswagen/);
+      const stufe = (await page.locator('html').getAttribute('data-dichte')) ?? 'kompakt';
+      expect((await kachel.boundingBox())!.height).toBeGreaterThanOrEqual(STEUERHOEHE[stufe]);
+      await kachel.tap();
+      await expect(wahl).toHaveCount(0);
+      await expect
+        .poll(async () => (await gespeichert()).length, { message: 'zweites Zeichen gespeichert' })
+        .toBe(2);
+      expect(await gespeichert()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            zeichen_spec: rtw,
+            lat: expect.closeTo(zweiteLl.lat, 4),
+            lon: expect.closeTo(zweiteLl.lng, 4),
+          }),
+        ]),
+      );
+
+      // ── Langer Druck auf einen Marker: weder Menü noch Schnellwahl ────────────────────
       const marker = await stelleAufKarte(page, EINZEL, 'Marker');
       await langerDruck(page, cdp, marker);
       await page.waitForTimeout(300);
       await expect(menue).toHaveCount(0);
+      await expect(wahl).toHaveCount(0);
       // Was ein Tipp danach öffnet (Inspector), ist nicht Teil der Aussage: zurück auf null.
       const schliessen = page.getByRole('button', { name: /schließen/i }).first();
       if (await schliessen.isVisible().catch(() => false)) await schliessen.click();
 
-      // ── Langer Druck auf einen Kräfte-Cluster (DOM-Donut, keine Klickebene): kein Menü ──
+      // ── Langer Druck auf einen Kräfte-Cluster (DOM-Donut, keine Klickebene): nichts öffnet ──
       await springe(page, MITTE, ZOOM);
       // Wie im Tipp-Test oben: der Donut ist der DOM-Marker mit der Zahl der Traube.
       const donut = page.locator('.maplibregl-marker').filter({ hasText: '3' });
@@ -2178,20 +2227,21 @@ for (const { viewport, dichte } of [
       await langerDruck(page, cdp, donutMitte);
       await page.waitForTimeout(300);
       await expect(menue).toHaveCount(0);
+      await expect(wahl).toHaveCount(0);
       const zuklappen = page.getByRole('button', { name: /schließen/i }).first();
       if (await zuklappen.isVisible().catch(() => false)) await zuklappen.click();
 
-      // ── Langer Druck in die Zone: Menü, und das Abheben wählt die Zone nicht ─────────
+      // ── Langer Druck in die Zone: Schnellwahl, und das Abheben wählt die Zone nicht ──
       const zone = await stelleAufKarte(page, saat.inZone, 'Zone');
       await langerDruck(page, cdp, zone);
-      await expect(menue).toBeVisible();
+      await expect(wahl).toBeVisible();
       await page.waitForTimeout(500);
-      await expect(menue).toBeVisible();
+      await expect(wahl).toBeVisible();
       await expect(auswahl).toHaveCount(0);
       // Tipp daneben (frei, außerhalb der Zone) schließt ohne Wirkung eines Eintrags.
       const daneben = await freierPunktNahe(page, zone, 'Tipp daneben', { ausserhalb: saat.zone });
       await tippe(page, daneben);
-      await expect(menue).toHaveCount(0);
+      await expect(wahl).toHaveCount(0);
       await expect(auswahl).toHaveCount(0);
       expect(
         (
@@ -2199,37 +2249,96 @@ for (const { viewport, dichte } of [
             await page.request.get(`/api/incidents/${saat.einsatzId}/free-symbols`)
           ).json()) as unknown[]
         ).length,
-      ).toBe(1);
+      ).toBe(2);
     });
   });
 }
 
-// Fükw: Rechtsklick öffnet dasselbe Menü; „Koordinate kopieren“ legt genau den Kopf in die
-// Zwischenablage, Esc schließt und gibt den Fokus an die Karte.
-test.describe('Kontextmenü per Rechtsklick am Fükw (LFH-776)', () => {
+// Fükw: Rechtsklick öffnet mit Schreibrecht die Schnellwahl am Punkt (LLH-2576), Fokus im Suchfeld;
+// „Koordinate kopieren“ legt genau ihren Kopf in die Zwischenablage, Enter nimmt den ersten Treffer
+// und legt an der Stelle an, Esc schließt und gibt den Fokus an die Karte. Ohne Schreibrecht bleibt
+// das Menü (LFH-776).
+test.describe('Rechtsklick am Fükw (LFH-776, LLH-2576)', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test('Rechtsklick, Koordinate kopieren, Esc', async ({ page, context }) => {
+  test('Schnellwahl per Rechtsklick: Koordinate kopieren, Tastatur, Esc', async ({
+    page,
+    context,
+  }) => {
     test.setTimeout(120_000);
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await anmelden(page, { startseite: false });
     const saat = await einsatzFuerKontext(page);
     await page.goto(`/einsaetze/${saat.einsatzId}/lagekarte`);
     await ruhe(page);
-    const menue = kontextMenue(page);
+    const wahl = ortWahl(page);
 
     const frei = await stelleAufKarte(page, saat.frei, 'freie Stelle (Maus)');
     await page.mouse.click(frei.x, frei.y, { button: 'right' });
-    await expect(menue).toBeVisible();
-    const kopf = (await kontextKopf(page).textContent())!.trim();
+    await expect(wahl).toBeVisible();
+    await expect(kontextMenue(page)).toHaveCount(0);
+    await expect(wahl.getByRole('combobox', { name: 'Zeichen suchen' })).toBeFocused();
+    expect(await deckt(page, frei), 'die Druckstelle bleibt zu sehen').toBe(false);
+    const kopf = (await wahl.locator('[data-lfh="schnellwahl-koordinate"]').textContent())!.trim();
     expect(kopf).toMatch(/\d{3}/);
-    await menue.getByRole('menuitem', { name: 'Koordinate kopieren' }).click();
-    await expect(menue).toHaveCount(0);
+    await ortsAktionen(page).filter({ hasText: 'Koordinate kopieren' }).click();
+    await expect(wahl).toHaveCount(0);
     await expect(page.getByText('Koordinate kopiert')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(kopf);
 
+    // Tastatur: Begriff, Enter → Zeichen an der Stelle.
+    const druckLl = await geoAm(page, frei);
+    await page.mouse.click(frei.x, frei.y, { button: 'right' });
+    await expect(wahl).toBeVisible();
+    await page.keyboard.type('brand');
+    await page.keyboard.press('Enter');
+    await expect(wahl).toHaveCount(0);
+    await expect
+      .poll(
+        async () =>
+          (await (
+            await page.request.get(`/api/incidents/${saat.einsatzId}/free-symbols`)
+          ).json()) as { lat: number; lon: number }[],
+        { message: 'Zeichen an der Stelle des Rechtsklicks' },
+      )
+      .toEqual([
+        expect.objectContaining({
+          lat: expect.closeTo(druckLl.lat, 4),
+          lon: expect.closeTo(druckLl.lng, 4),
+        }),
+      ]);
+
+    // Esc schließt und gibt den Fokus an die Karte.
+    const zweite = await freierPunktNahe(page, { x: frei.x + 80, y: frei.y }, 'zweite Stelle', {
+      fern: [frei],
+    });
+    await page.mouse.click(zweite.x, zweite.y, { button: 'right' });
+    await expect(wahl).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(wahl).toHaveCount(0);
+    await expect(page.locator('canvas.maplibregl-canvas')).toBeFocused();
+  });
+
+  test('ohne Schreibrecht: das Menü mit Koordinate kopieren und Messen ab hier', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await anmelden(page, { startseite: false });
+    const saat = await einsatzFuerKontext(page);
+    await wechsleZuRolle(page, 'beobachter', String(saat.einsatzId));
+    await page.goto(`/einsaetze/${saat.einsatzId}/lagekarte`);
+    await ruhe(page);
+    const menue = kontextMenue(page);
+
+    const frei = await stelleAufKarte(page, saat.frei, 'freie Stelle (Beobachter)');
     await page.mouse.click(frei.x, frei.y, { button: 'right' });
     await expect(menue).toBeVisible();
+    await expect(ortWahl(page)).toHaveCount(0);
+    await expect(kontextKopf(page)).toContainText(/\d{3}/);
+    expect(await menue.getByRole('menuitem').allTextContents()).toEqual([
+      'Koordinate kopieren',
+      'Messen ab hier',
+    ]);
     await expect
       .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="menu"]'))), {
         message: 'Fokus liegt im Menü',

@@ -2,20 +2,20 @@ import { describe, expect, it, vi } from 'vitest';
 import { kontextEintraege, kontextMenueItems, kopiereKoordinate } from './kontextmenue';
 
 /**
- * Einträge des Kontextmenüs der Lagekarte (LFH-776, D4): Reihenfolge fest, „Hier Zeichen setzen“
- * nur mit Schreibrecht — fehlt, statt gesperrt zu stehen (Rechte-Riegel an der Ableitung).
+ * Einträge des Kontextmenüs der Lagekarte (LFH-776, D4): Reihenfolge fest, „Kreis hier …“ nur mit
+ * Schreibrecht — fehlt, statt gesperrt zu stehen (Rechte-Riegel an der Ableitung). Mit
+ * Schreibrecht tragen sie die Schnellwahl am Punkt (LLH-2576), die das Zeichen selbst setzt.
  */
 describe('kontextEintraege', () => {
-  it('mit Schreibrecht: kopieren, messen, zeichen, kreis in dieser Reihenfolge', () => {
+  it('mit Schreibrecht: kopieren, messen, kreis in dieser Reihenfolge, kein „Hier Zeichen setzen“', () => {
     expect(kontextEintraege({ darfSchreiben: true }).map((e) => [e.key, e.label])).toEqual([
       ['kopieren', 'Koordinate kopieren'],
       ['messen', 'Messen ab hier'],
-      ['zeichen', 'Hier Zeichen setzen'],
       ['kreis', 'Kreis hier …'],
     ]);
   });
 
-  it('ohne Schreibrecht fehlen „Hier Zeichen setzen“ und „Kreis hier …“, auch nicht gesperrt', () => {
+  it('ohne Schreibrecht fehlt „Kreis hier …“, auch nicht gesperrt', () => {
     const eintraege = kontextEintraege({ darfSchreiben: false });
     expect(eintraege.map((e) => e.key)).toEqual(['kopieren', 'messen']);
     expect(eintraege.some((e) => e.gesperrt)).toBe(false);
@@ -32,7 +32,6 @@ describe('kontextMenueItems', () => {
     expect(items).toEqual([
       { key: 'kopieren', label: 'Koordinate kopieren' },
       { key: 'messen', label: 'Messen ab hier' },
-      { key: 'zeichen', label: 'Hier Zeichen setzen' },
       { key: 'kreis', label: 'Kreis hier …' },
     ]);
   });
