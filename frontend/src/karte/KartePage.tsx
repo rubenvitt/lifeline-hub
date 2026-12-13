@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Breadcrumb, message, Typography } from 'antd';
+import { Breadcrumb, Button, message, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { ladeKarteConfig } from '../api/karte';
 import { sucheOrtInOrg } from '../api/ortSuche';
@@ -273,7 +273,28 @@ export function KartenSeite({
           </Typography.Title>
           {meta != null && <span data-lfh="seitenkopf-meta">{meta}</span>}
         </div>
-        {aktionen && <Knopfreihe data-lfh="seitenkopf-aktionen">{aktionen}</Knopfreihe>}
+        {(aktionen || !breit) && (
+          <Knopfreihe data-lfh="seitenkopf-aktionen">
+            {aktionen}
+            {/* Unter `lg` sitzt der Umschalter im Kopf wie auf der Lagekarte: Ortssuche,
+                Skizzen und Fachebenen liegen in der Leiste. */}
+            {!breit && (
+              <Button
+                aria-expanded={leisteIstSichtbar}
+                aria-controls="karte-leiste"
+                onClick={() =>
+                  modusAktiv
+                    ? leistenWahl.umschalteImModus(!leisteIstSichtbar)
+                    : leistenWahl.merke(!leisteIstSichtbar)
+                }
+                disabled={fachebeneWahl != null}
+                title={fachebeneWahl != null ? 'Auswahl offen' : undefined}
+              >
+                {leisteIstSichtbar ? 'Leiste ausblenden' : 'Leiste einblenden'}
+              </Button>
+            )}
+          </Knopfreihe>
+        )}
       </div>
     );
 

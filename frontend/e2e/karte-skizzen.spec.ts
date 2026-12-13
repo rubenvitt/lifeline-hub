@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { anmeldenPerApi } from './anmelde-kern';
+import { waehleIn } from './auswahl-kern';
 import { dialogSteht } from './dialog-kern';
 import { einsatzPerApi } from './einsatz-kern';
 import { waehleWerkzeug } from './leisten-kern';
@@ -48,6 +49,9 @@ test('Skizze: zeichnen, ablegen, wieder öffnen, teilen und in einen Einsatz üb
   await band.getByRole('button', { name: 'Suchnadel' }).click();
   await band.getByRole('spinbutton', { name: 'Radius in Metern' }).fill('150');
   await band.getByRole('button', { name: 'Übernehmen' }).click();
+  // Serie (Vorgabe an): der Kreis steht im Entwurf, „Fertig“ beendet das Zeichnen.
+  await expect(band).toContainText('1 gespeichert');
+  await band.getByRole('button', { name: 'Fertig' }).click();
   await expect(band).toBeHidden();
 
   // Ablegen mit Namen: die Skizze öffnet sich.
@@ -85,8 +89,7 @@ test('Skizze: zeichnen, ablegen, wieder öffnen, teilen und in einen Einsatz üb
   menue = await oeffneMenue(page, ausloeser);
   await menue.getByRole('menuitem', { name: 'In Einsatz übernehmen' }).click();
   const uebernahme = await dialogSteht(page, `${name} in Einsatz übernehmen`);
-  await uebernahme.getByLabel('Einsatz').click();
-  await page.getByRole('option', { name: einsatzName }).click();
+  await waehleIn(uebernahme.getByRole('combobox', { name: 'Einsatz' }), einsatzName);
   await uebernahme.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/lagekarte`));
   const lage = (await (await page.request.get(`/api/incidents/${einsatzId}/zones`)).json()) as {
@@ -101,6 +104,11 @@ test('Skizze: zeichnen, ablegen, wieder öffnen, teilen und in einen Einsatz üb
   await expect(canvas).toHaveCount(1, { timeout: 60_000 });
   await expect(page.getByRole('button', { name: `Aktionen zu ${name}` })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zeichenwerkzeuge' })).toBeVisible();
+  // Die Liste der Skizzen liegt in der Leiste; unter `lg` blendet sie der Kopf ein.
+  await page.goto('/karte');
+  await expect(canvas).toHaveCount(1, { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Leiste einblenden' }).click();
+  await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
 
   expect(seitenFehler.map((f) => f.message)).toEqual([]);
 });
