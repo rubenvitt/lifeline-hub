@@ -4,6 +4,7 @@ import {
   IconDokumente,
   IconGlocke,
   IconHilfe,
+  IconKarte,
   IconPerson,
   IconPosteingang,
 } from '../icons';
@@ -21,7 +22,7 @@ import type { KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { istUngelesen, useVersionsstand } from '../neuigkeiten/useVersionsstand';
 import { NEUIGKEITEN_PFAD } from '../neuigkeiten/pfad';
-import { BENACHRICHTIGUNGEN_PFAD, HILFE_PFAD, hilfePfad } from '../routing/deeplinks';
+import { BENACHRICHTIGUNGEN_PFAD, HILFE_PFAD, hilfePfad, kartePfad } from '../routing/deeplinks';
 import { useAuth } from '../auth/AuthContext';
 import { useAbmeldenRueckfrage } from '../auth/AbmeldenRueckfrage';
 import { useHilfeSeitenleiste } from '../hilfe/HilfeSeitenleisteProvider';
@@ -309,6 +310,9 @@ export default function BenutzerMenu({
     { type: 'divider' },
     { key: 'anzeige', type: 'group', label: <AnzeigeLeisten /> },
     { type: 'divider' },
+    // Karte ohne Einsatz (LLH-2574) für jedes Konto. Aus der Kopfzeile hierher (Ruben, 13.12.):
+    // dort brach der Eintrag den Kopf am Handy in zwei Zeilen.
+    { key: 'karte', icon: <IconKarte />, label: 'Karte' },
     // Welche Hinweise kommen, stellt jede Person für sich ein (design.md D6).
     { key: 'benachrichtigungen', icon: <IconPosteingang />, label: 'Benachrichtigungen' },
     // Die Neuigkeiten mit einem Punkt, solange die laufende Version noch nicht gelesen ist (Spec
@@ -359,6 +363,7 @@ export default function BenutzerMenu({
 
   const onClick: MenuProps['onClick'] = ({ key }) => {
     if (key === 'profil') navigate('/profil');
+    else if (key === 'karte') navigate(kartePfad());
     else if (key === 'abmelden') abmelden.open();
     else if (key === 'hilfe-seite') oeffneHilfe?.('seite');
     else if (key === 'hilfe' && isHilfeImNeuenTab) {

@@ -26,7 +26,7 @@ import {
 import { useViewport } from './useViewport';
 import { useDokumentTitel } from './useDokumentTitel';
 import { ebene1Seite } from './ebene1Seite';
-import { kartePfad, planungenPfad } from '../routing/deeplinks';
+import { planungenPfad } from '../routing/deeplinks';
 import { Ebene1OrtProvider, type Ebene1OrtWert } from './Ebene1OrtKontext';
 import { sprungzielInhalt } from './SprungZumInhalt';
 import { Marke } from './instrument/Marke';
@@ -219,15 +219,8 @@ export default function AppLayout() {
               linkStil={linkStil}
               aktiv={pathname === '/admin' || pathname.startsWith('/admin/')}
             />
-            {/* Karte ohne Einsatz (LLH-2574): für jedes angemeldete Konto. */}
-            <GlobalLink
-              to={kartePfad()}
-              label="Karte"
-              gesperrt={false}
-              grundSichtbar={breit}
-              linkStil={linkStil}
-              aktiv={pathname === kartePfad()}
-            />
+            {/* Karte ohne Einsatz (LLH-2574) steht im Benutzermenü, nicht im Kopf: ein Eintrag mehr
+                hier brach die Kopfzeile am Handy in zwei Zeilen (alpha-rot, 13.12.). */}
             {/* Vorplanung (LLH-1586): nur für wer planen darf, sonst fehlt der Eintrag ganz
                 (Abstimmung 08.11.2026, anders als die gesperrt stehende Verwaltung). */}
             {darfPlanen(benutzer) && (
