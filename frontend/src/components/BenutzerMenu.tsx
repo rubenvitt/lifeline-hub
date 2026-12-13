@@ -18,7 +18,7 @@ import {
   type DropdownProps,
   type MenuProps,
 } from 'antd';
-import type { KeyboardEvent } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { istUngelesen, useVersionsstand } from '../neuigkeiten/useVersionsstand';
 import { NEUIGKEITEN_PFAD } from '../neuigkeiten/pfad';
@@ -186,6 +186,18 @@ export default function BenutzerMenu({
       ? MENUE_BREITE_HANDSCHUH
       : MENUE_BREITE;
 
+  // Am Handy stehen „Profil“ und „Karte“ nebeneinander, je eine halbe Zeile (alpha-rot 13.12.).
+  const halbeZeile: CSSProperties | undefined = isHandy
+    ? {
+        display: 'inline-flex',
+        // Der Eintrag ist `content-box` mit 20 px Polster je Seite: ohne `border-box` passten zwei
+        // halbe Zeilen nicht nebeneinander.
+        boxSizing: 'border-box',
+        width: '50%',
+        verticalAlign: 'top',
+      }
+    : undefined;
+
   if (!benutzer) return null;
 
   // Rollen aus dem Rollen-Vokabular (LLH-1818); ohne Rolle keine Marke.
@@ -301,7 +313,11 @@ export default function BenutzerMenu({
     // KEIN TRENNER ZWISCHEN KOPF UND PROFIL (LLH-1730, design.md D1): der Trenner vor „Abmelden“
     // kostete am Handy in `komfortabel` die letzten 5 px, „Abmelden“ ragte unter den Rand. Der Kopf
     // ist als Gruppe ohnehin abgesetzt.
-    { key: 'profil', icon: <IconPerson />, label: 'Profil' },
+    { key: 'profil', icon: <IconPerson />, label: 'Profil', style: halbeZeile },
+    // Karte ohne Einsatz (LLH-2574) für jedes Konto. Aus der Kopfzeile hierher (Ruben, 13.12.):
+    // dort brach der Eintrag den Kopf am Handy in zwei Zeilen. Am Handy teilt sie sich die Zeile
+    // mit „Profil“: eine Zeile mehr schob „Abmelden“ in `komfortabel` halb unter den Rand.
+    { key: 'karte', icon: <IconKarte />, label: 'Karte', style: halbeZeile },
     // AUF JEDER BREITE (LFH-392, LLH-1642): die Kopfzeile ist die Aktionsreihe, eine Einstellung
     // gehört dort nicht hinein. Wer das an eine Breite hängt, nimmt allen drei Achsen ihren
     // einzigen sichtbaren Bedienweg mit aktivem Wert — die Palette zeigt keinen
@@ -310,9 +326,6 @@ export default function BenutzerMenu({
     { type: 'divider' },
     { key: 'anzeige', type: 'group', label: <AnzeigeLeisten /> },
     { type: 'divider' },
-    // Karte ohne Einsatz (LLH-2574) für jedes Konto. Aus der Kopfzeile hierher (Ruben, 13.12.):
-    // dort brach der Eintrag den Kopf am Handy in zwei Zeilen.
-    { key: 'karte', icon: <IconKarte />, label: 'Karte' },
     // Welche Hinweise kommen, stellt jede Person für sich ein (design.md D6).
     { key: 'benachrichtigungen', icon: <IconPosteingang />, label: 'Benachrichtigungen' },
     // Die Neuigkeiten mit einem Punkt, solange die laufende Version noch nicht gelesen ist (Spec
