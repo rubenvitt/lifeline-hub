@@ -18,10 +18,11 @@ import { werkzeugEintragStil } from './Werkzeugmenue';
 import { SCHNELLWAHL_KENNUNG } from './werkzeugZeilen';
 import { stempelName, type StempelBenennung } from './stempelName';
 import { abonniereZuletztVerwendet, leseZuletztVerwendet } from './zuletztVerwendet';
+import { ANGEHEFTET_MAX, loadAngeheftet, subscribeAngeheftet } from './angeheftet';
 
 export { SCHNELLWAHL_KENNUNG };
 
-/** Kacheln unter „Zuletzt“; Ziffern 1–4 nehmen sie (5–8 folgen mit „Angeheftet“, LLH-2577). */
+/** Kacheln unter „Zuletzt“; Ziffern 1–4 nehmen sie, 5–8 die Reihe „Angeheftet“ (LLH-2577). */
 export const ZULETZT_KACHELN = 4;
 
 /** Breite wie das Werkzeugmenü; schmaler nimmt sie die ganze Fuß-Breite. */
@@ -48,6 +49,16 @@ export interface SchnellwahlProps {
   id: string;
   /** Woher das Öffnen kam: per Finger kein Fokus ins Suchfeld (die Tastatur klappte über die Karte). */
   quelle: 'maus' | 'touch';
+  /**
+   * `setzen` (Vorgabe): eine Wahl startet den Stempel. `tauschen` (LLH-2577, „Zeichen tauschen …“
+   * in der Auswahl): eine Wahl ersetzt das Zeichen des gewählten Zeichens; nur der Kopf ändert sich.
+   */
+  zweck?: 'setzen' | 'tauschen';
+  /**
+   * In der Auswahl aufgeklappt (LLH-2577) statt im Kartenfuß: ohne die Lage im Fuß-Rahmen, volle
+   * Breite des Paneels. Esc und ein Druck außerhalb schließen wie im Fuß.
+   */
+  eingebettet?: boolean;
   /** Ein Zeichen ist gewählt: der Stempel beginnt, mit Kürzel und Name des gewählten Eintrags. */
   onWahl: (spec: FreiesZeichenUpdate, benennung: StempelBenennung) => void;
   /**
@@ -101,6 +112,8 @@ export interface OrtDerWahl {
 export default function Schnellwahl({
   id,
   quelle,
+  zweck = 'setzen',
+  eingebettet = false,
   onWahl,
   onEigenes,
   onSchliessen,
@@ -112,18 +125,29 @@ export default function Schnellwahl({
   const { token, rollen } = useRollen();
   const listeId = useId();
   const zuletztId = useId();
+  const angeheftetId = useId();
   const flaecheRef = useRef<HTMLDivElement>(null);
   const feldRef = useRef<InputRef>(null);
   const [begriff, setBegriff] = useState('');
   const [aktiv, setAktiv] = useState(0);
   const [zuletzt, setZuletzt] = useState(leseZuletztVerwendet);
   useEffect(() => abonniereZuletztVerwendet(() => setZuletzt(leseZuletztVerwendet())), []);
+  const [angeheftet, setAngeheftet] = useState(loadAngeheftet);
+  useEffect(() => subscribeAngeheftet(() => setAngeheftet(loadAngeheftet())), []);
 
   // Eigene Begriffe der Organisation (LLH-2579) stehen bei gleichem Rang vor den festen.
   const org = useOrgWortkatalog();
   const treffer = searchZeichen(begriff, org);
   const eigenesQuelle = useRef<'maus' | 'touch'>('maus');
-  const kacheln = zuletzt.slice(0, ZULETZT_KACHELN);
+  // Ein angeheftetes Zeichen steht nicht zusätzlich unter „Zuletzt“: die vier Plätze dort bleiben
+  // anderen Zeichen (Entwurf LLH-2577).
+  const kacheln = zuletzt.filter((z) => !angeheftet.includes(z)).slice(0, ZULETZT_KACHELN);
+  const kachelnAngeheftet = angeheftet.slice(0, ANGEHEFTET_MAX);
+  /** Ziffer 1–4 die Kacheln unter „Zuletzt“, 5–8 die angehefteten — auch wenn „Zuletzt“ kürzer ist. */
+  const kachelZuZiffer = (nummer: number): string | undefined =>
+    nummer <= ZULETZT_KACHELN
+      ? kacheln[nummer - 1]
+      : kachelnAngeheftet[nummer - ZULETZT_KACHELN - 1];
   const mitBegriff = begriff.trim() !== '';
   const mitTreffern = mitBegriff && treffer.length > 0;
 
@@ -208,39 +232,99 @@ export default function Schnellwahl({
     }
     // Ohne Begriff nimmt eine Ziffer ihre Kachel; sonst wäre sie der Anfang eines Begriffs.
     const nummer = /^[1-8]$/.test(e.key) ? Number(e.key) : null;
-    if (nummer != null && kacheln[nummer - 1] && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    const kachel = nummer != null ? kachelZuZiffer(nummer) : undefined;
+    if (kachel && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      select(kacheln[nummer - 1]);
+      select(kachel);
     }
   };
 
   const abstand = Math.max(token.marginXS, 2 * zielEinzug(token));
-  const titel = ort ? 'Hier setzen' : 'Zeichen setzen';
+  const kopf = ort ? 'Hier setzen' : zweck === 'tauschen' ? 'Zeichen tauschen' : 'Zeichen setzen';
   const optionId = (i: number) => `${listeId}-${i}`;
   const aktivIndex = Math.min(aktiv, treffer.length - 1);
+
+  /** Eine Kachelreihe („Zuletzt“, „Angeheftet“); ohne Einträge entfällt sie samt Augenbraue. */
+  const kachelGruppe = (
+    gruppenId: string,
+    titel: string,
+    liste: readonly string[],
+    ersteZiffer: number,
+  ) =>
+    liste.length > 0 && (
+      <div role="group" aria-labelledby={gruppenId} style={{ display: 'grid', gap: abstand }}>
+        <Augenbraue als="div" id={gruppenId}>
+          {titel}
+        </Augenbraue>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(${ZULETZT_KACHELN}, minmax(0, 1fr))`,
+            gap: abstand,
+          }}
+        >
+          {liste.map((z, i) => {
+            const { kuerzel, name } = stempelName(z, org);
+            return (
+              <Tooltip key={z} title={name}>
+                <button
+                  type="button"
+                  aria-label={name}
+                  aria-keyshortcuts={String(ersteZiffer + i)}
+                  disabled={gesperrt}
+                  onClick={() => select(z)}
+                  style={{ ...kachelStil(token), ...kachelFarben(rollen, false) }}
+                >
+                  <ZeichenAufPlatte
+                    drawing={freiesZeichen({ zeichen_spec: z }).drawing}
+                    size={KACHEL_BILD}
+                  />
+                  <span
+                    aria-hidden
+                    style={{
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {kuerzel}
+                  </span>
+                </button>
+              </Tooltip>
+            );
+          })}
+        </div>
+      </div>
+    );
 
   return (
     <div
       ref={flaecheRef}
       id={id}
       role="dialog"
-      aria-label={titel}
+      aria-label={kopf}
       data-lfh={SCHNELLWAHL_KENNUNG}
+      data-zweck={zweck}
       data-lage={lage}
       style={{
-        // Wie das Werkzeugmenü: oberstes Element im Fuß-Rahmen, holt die Ereignisse zurück, rollt
-        // in sich, wenn die Karte niedrig ist. Frei füllt sie ihre Hülle an der Stelle
-        // (`SchnellwahlAnker`) und rollt darin.
-        pointerEvents: 'auto',
-        ...(lage === 'frei'
-          ? { maxHeight: '100%' }
-          : { alignSelf: 'flex-end', marginBlockEnd: 'auto' }),
-        width: schnellwahlBreite(token),
-        maxWidth: '100%',
-        flex: '0 1000 auto',
-        minHeight: token.controlHeight + 2 * token.paddingSM,
-        overflowY: 'auto',
-        overscrollBehavior: 'contain',
+        ...(eingebettet
+          ? {}
+          : {
+              // Wie das Werkzeugmenü: oberstes Element im Fuß-Rahmen, holt die Ereignisse zurück,
+              // rollt in sich, wenn die Karte niedrig ist. Frei füllt sie ihre Hülle an der Stelle
+              // (`SchnellwahlAnker`) und rollt darin.
+              pointerEvents: 'auto' as const,
+              ...(lage === 'frei'
+                ? { maxHeight: '100%' }
+                : { alignSelf: 'flex-end' as const, marginBlockEnd: 'auto' }),
+              width: schnellwahlBreite(token),
+              maxWidth: '100%',
+              flex: '0 1000 auto',
+              minHeight: token.controlHeight + 2 * token.paddingSM,
+              overflowY: 'auto' as const,
+              overscrollBehavior: 'contain' as const,
+            }),
         display: 'flex',
         flexDirection: 'column',
         gap: abstand,
@@ -253,7 +337,7 @@ export default function Schnellwahl({
       {ort ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: token.marginXS }}>
           <Typography.Text strong style={{ flex: 'none' }}>
-            {titel}
+            {kopf}
           </Typography.Text>
           {/* Volle Textfarbe wie im Kontextmenü: die Koordinate wird abgelesen (Funk). */}
           <span
@@ -284,7 +368,7 @@ export default function Schnellwahl({
           />
         </div>
       ) : (
-        <Typography.Text strong>{titel}</Typography.Text>
+        <Typography.Text strong>{kopf}</Typography.Text>
       )}
       <Input
         ref={feldRef}
@@ -381,52 +465,10 @@ export default function Schnellwahl({
           </div>
         )
       ) : (
-        kacheln.length > 0 && (
-          <div role="group" aria-labelledby={zuletztId} style={{ display: 'grid', gap: abstand }}>
-            <Augenbraue als="div" id={zuletztId}>
-              Zuletzt
-            </Augenbraue>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: `repeat(${ZULETZT_KACHELN}, minmax(0, 1fr))`,
-                gap: abstand,
-              }}
-            >
-              {kacheln.map((z, i) => {
-                const { kuerzel, name } = stempelName(z, org);
-                return (
-                  <Tooltip key={z} title={name}>
-                    <button
-                      type="button"
-                      aria-label={name}
-                      aria-keyshortcuts={String(i + 1)}
-                      disabled={gesperrt}
-                      onClick={() => select(z)}
-                      style={{ ...kachelStil(token), ...kachelFarben(rollen, false) }}
-                    >
-                      <ZeichenAufPlatte
-                        drawing={freiesZeichen({ zeichen_spec: z }).drawing}
-                        size={KACHEL_BILD}
-                      />
-                      <span
-                        aria-hidden
-                        style={{
-                          maxWidth: '100%',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {kuerzel}
-                      </span>
-                    </button>
-                  </Tooltip>
-                );
-              })}
-            </div>
-          </div>
-        )
+        <>
+          {kachelGruppe(zuletztId, 'Zuletzt', kacheln, 1)}
+          {kachelGruppe(angeheftetId, 'Angeheftet', kachelnAngeheftet, ZULETZT_KACHELN + 1)}
+        </>
       )}
       {ort?.fehler}
       <Button
@@ -442,7 +484,12 @@ export default function Schnellwahl({
             : null;
           closeThen(() => onEigenes(q, vorlage));
         }}
-        style={{ ...werkzeugEintragStil(token), justifyContent: 'flex-start' }}
+        // Bricht in der schmalen Auswahl (zweck „tauschen“) um; ohne Polster stieße der Text an den Rand.
+        style={{
+          ...werkzeugEintragStil(token),
+          justifyContent: 'flex-start',
+          paddingBlock: token.paddingXXS,
+        }}
       >
         Eigenes Zeichen zusammensetzen …
       </Button>

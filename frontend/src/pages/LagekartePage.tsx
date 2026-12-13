@@ -79,6 +79,7 @@ import { kontextEintraege, kontextMenueItems, kopiereKoordinate } from './lageka
 import SchnellwahlAnker, { OrtsRing } from './lagekarte/SchnellwahlAnker';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import EigenesZeichenDialog from './lagekarte/EigenesZeichenDialog';
+import { heftAn } from './lagekarte/angeheftet';
 import Werkzeugmenue from './lagekarte/Werkzeugmenue';
 import Schnellwahl, { type SchnellwahlProps } from './lagekarte/Schnellwahl';
 import type { GriffModus, KantenAus } from './lagekarte/bildGriffe';
@@ -2568,9 +2569,11 @@ export default function LagekartePage() {
             vorlage={zeichenWahl.vorlage}
             zweck={zeichenWahl.punkt ? 'hier' : 'setzen'}
             quelle={zeichenWahl.quelle}
-            onFertig={(zeichenSpec) => {
+            anheftbar
+            onFertig={(zeichenSpec, { anheften }) => {
               const punkt = zeichenWahl.punkt;
               setZeichenWahl((z) => ({ ...z, offen: false }));
+              if (anheften) heftAn(zeichenSpec);
               if (punkt)
                 legeZeichenAnPunkt({ zeichen_spec: zeichenSpec }, punkt, { fehlerAmRand: true });
               else onZeichenPlatzierenStart({ zeichen_spec: zeichenSpec });

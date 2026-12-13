@@ -10,6 +10,7 @@ import { FREMDE_DATEN } from './lageplan';
 import { UEBERNAHME_GRUND_TEXT, zerlege, type UebernahmeTeil } from './fremdebeneUebernahme';
 import FremdebeneUebernehmenDialog from './FremdebeneUebernehmenDialog';
 import EigenesZeichenDialog from './EigenesZeichenDialog';
+import { heftAn } from './angeheftet';
 
 /** Was „Übernehmen“ meldet (LLH-2129); der Aufrufer legt an und liefert, ob es ganz gelang. */
 export interface UebernahmeWahl {
@@ -112,7 +113,11 @@ export default function FremdebeneDetail({
           vorlage={null}
           zweck="hier"
           quelle="maus"
-          onFertig={(zeichenSpec) => void melde({ teile, spec: { zeichen_spec: zeichenSpec } })}
+          anheftbar
+          onFertig={(zeichenSpec, { anheften }) => {
+            if (anheften) heftAn(zeichenSpec);
+            void melde({ teile, spec: { zeichen_spec: zeichenSpec } });
+          }}
           onAbbrechen={() => setDialogOffen(false)}
         />
       )}

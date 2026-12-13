@@ -4,6 +4,7 @@ import { einsatzDialogOeffnen, einsatzPerApi } from './einsatz-kern';
 import {
   oeffneEbenenGruppe,
   oeffneBaukasten,
+  oeffneSchnellwahl,
   waehleWerkzeug,
   zeigeLeistenAnsicht,
 } from './leisten-kern';
@@ -894,4 +895,73 @@ test('Lagekarte: das Symbol-Raster des Baukastens schneidet keine Kachelreihe an
     expect(befund.rollt, `${name}: Raster rollt nicht`).toBe(true);
     expect(befund.angeschnitten, `${name}: angeschnittene Kacheln`).toEqual([]);
   }
+});
+
+// LLH-2577: erst setzen, dann beschreiben. Bezeichnung und Organisation stehen in der Auswahl offen;
+// ein angeheftetes Zeichen steht nach dem Neuladen in der Schnellwahl.
+test('Lagekarte: gesetztes Zeichen in der Auswahl beschreiben und anheften', async ({ page }) => {
+  test.setTimeout(120_000);
+  const fehler: Error[] = [];
+  page.on('pageerror', (f) => fehler.push(f));
+  await anmelden(page);
+  const eid = await einsatzAnlegenUndOeffnen(page);
+  await einsatzortSetzen(page, eid, { lat: 49.3519, lon: 9.1457 });
+  await page.goto(`/einsaetze/${eid}/lagekarte`);
+  const canvas = page.getByTestId('kartenflaeche').locator('canvas.maplibregl-canvas');
+  await expect(canvas).toHaveCount(1);
+
+  const wahl = await oeffneSchnellwahl(page);
+  await page.keyboard.type('nef');
+  await page.keyboard.press('Enter');
+  await expect(wahl).toHaveCount(0);
+  // Neben den Einsatzort, damit kein Cluster entsteht.
+  const box = (await canvas.boundingBox())!;
+  const punkt = { x: box.x + box.width / 2 + 120, y: box.y + box.height / 2 - 80 };
+  await page.mouse.click(punkt.x, punkt.y);
+  await expect(page.locator('.ant-message').getByText(/ gesetzt$/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-modus-band="zeichen"]')).toHaveCount(0);
+
+  const zeichen = async () =>
+    (
+      (await (await page.request.get(`/api/incidents/${eid}/free-symbols`)).json()) as {
+        label?: string | null;
+        zeichen_spec?: string;
+      }[]
+    )[0];
+
+  // Ein Tipp auf das gesetzte Zeichen öffnet die Auswahl: Bezeichnung und Organisation offen.
+  // Erst klicken, wenn das Zeichen gezeichnet ist; unter Last kommt das Bild nach der Quittung.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const map = (window as unknown as { __lfhKarte?: MapHaken }).__lfhKarte;
+        if (!map?.isStyleLoaded()) return 0;
+        return map
+          .queryRenderedFeatures({ layers: ['marker-symbol'] })
+          .filter((f) => f.properties.typ === 'freies_zeichen').length;
+      }),
+    )
+    .toBe(1);
+  await page.mouse.click(punkt.x, punkt.y);
+  const auswahl = page.locator('[data-paneel="ausgewaehlt"]');
+  const bezeichnung = auswahl.getByLabel('Bezeichnung');
+  await expect(bezeichnung).toHaveAttribute('placeholder', 'NEF');
+  await bezeichnung.fill('NEF 1');
+  await bezeichnung.press('Enter');
+  await expect.poll(async () => (await zeichen()).label).toBe('NEF 1');
+  await auswahl.getByRole('radio', { name: 'Feuerwehr' }).click();
+  await expect.poll(async () => (await zeichen()).zeichen_spec).toContain('"feuerwehr"');
+  await expect(auswahl.getByRole('heading', { name: 'NEF 1' })).toBeVisible();
+
+  await auswahl.getByRole('button', { name: 'Anheften' }).click();
+  await expect(auswahl.getByRole('button', { name: 'Lösen' })).toBeVisible();
+
+  await page.reload();
+  await expect(canvas).toHaveCount(1);
+  const nachher = await oeffneSchnellwahl(page);
+  const angeheftet = nachher.getByRole('group', { name: 'Angeheftet' });
+  await expect(angeheftet.getByRole('button')).toHaveCount(1);
+  await expect(angeheftet.getByRole('button')).toHaveAttribute('aria-keyshortcuts', '5');
+  expect(fehler.map((f) => f.message)).toEqual([]);
 });
