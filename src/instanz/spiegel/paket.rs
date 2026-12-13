@@ -256,6 +256,19 @@ pub struct EinsatzStand {
     /// geändert hat (Bruchstelle, LLH-1641 E6): Der Führer sagt, welche er nicht kennt.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bruch: Vec<[String; 2]>,
+    /// Wohin der Spiegel die Zusammenfassung eines Lagevortrags zur Information weitergibt
+    /// (LLH-2586): seine eigenen Links und Monitore für den Einsatz. Nennt nur, wer spiegelt;
+    /// fehlt bei älteren Gegenstellen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aussen: Option<AussenZahl>,
+}
+
+/// Empfänger der Zusammenfassung an einer Instanz (LLH-2586), gezählt wie
+/// [`crate::lagebericht::aussen::zaehle`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AussenZahl {
+    pub links: i64,
+    pub monitors: i64,
 }
 
 /// Antwort des Führers auf eine Bruchstelle (LLH-1641, E6).
@@ -707,6 +720,7 @@ mod tests {
                 kennung: "x".into(),
                 stand: 0,
                 bruch: Vec::new(),
+                aussen: None,
             };
             EINSAETZE_MAX + 1
         ];

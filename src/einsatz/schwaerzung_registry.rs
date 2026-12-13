@@ -4243,6 +4243,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("kopplung_org_id", G_FK),
             retain("einsatz_id", G_SCOPE),
             retain("stand", G_SPIEGEL),
+            // Zahl der Empfänger am Spiegel (LLH-2586), kein Personenbezug.
+            retain("aussen_links", G_SPIEGEL),
+            retain("aussen_monitore", G_SPIEGEL),
         ],
     },
 ];
