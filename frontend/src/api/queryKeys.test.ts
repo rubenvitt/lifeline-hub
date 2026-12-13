@@ -911,7 +911,7 @@ describe('ORG_STREAM_EVENTS (LFH-734)', () => {
         // Verpflegungsplan der Organisation (LLH-1058).
         'verpflegung-vorlagen',
         'etb-bausteine',
-        // Eigene Begriffe im Wortkatalog der Zeichen (LLH-2579).
+        // Eigene Begriffe der Org im Wortkatalog der Zeichen (LLH-2579).
         'zeichen-begriffe',
         'stichwort-vorschlaege',
         // Einsatz-Vorlagen (LLH-1375).

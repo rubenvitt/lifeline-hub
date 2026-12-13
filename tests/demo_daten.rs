@@ -590,6 +590,7 @@ async fn status_vorher_nachher_und_409_paare() {
     );
     assert_eq!(importiert["bericht"]["vorgang"], "importiert");
     let je_art = importiert["bericht"]["je_art"].as_array().unwrap();
+    // Neun Arten plus der Zeichenbegriff (LLH-2579), den die Lage einer frischen Org anlegt.
     assert_eq!(je_art.len(), 10, "{importiert}");
     for zeile in je_art {
         // Eine Planung bringt nur die Lage „Stadtfest“ mit, Übungskonten nur das Häkchen.
@@ -1433,6 +1434,19 @@ async fn nachbar_mit_stammdaten(app: &axum::Router, admin: &str) {
     post(
         "/api/vehicle-statuses".into(),
         r#"{"label":"Suche","kategorie":"gebunden"}"#.into(),
+    )
+    .await;
+    // LLH-2579: den Zeichenbegriff „GW-San“ der Übungslage gibt es schon; der Import benutzt
+    // ihn unverändert mit und lässt ihn beim Entfernen stehen.
+    post(
+        "/api/symbol-terms".into(),
+        serde_json::json!({
+            "kuerzel": "GW-San",
+            "name": "Gerätewagen Sanität",
+            "suchwoerter": [],
+            "zeichen_spec": r#"{"v":1,"spec":{"bodyMarks":["medical-service"],"bodyVariant":"plain-wheel-pair","kind":"vehicle-land","organization":"hilfsorganisation"}}"#,
+        })
+        .to_string(),
     )
     .await;
 }
