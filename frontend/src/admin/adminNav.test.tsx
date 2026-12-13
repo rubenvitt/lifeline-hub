@@ -60,10 +60,10 @@ describe('adminNav — Registry', () => {
    * Führungskraft. Die Zahl 24 ist deshalb eine Aussage. Die Sonder-Einträge sind einzeln
    * gepinnt, samt Eindeutigkeit gegenüber den Gruppen-Keys (gleiche Ebene `/admin/<key>`).
    */
-  it('drei Gruppen mit 28 Sektionen gesamt (Stammdaten 20), dazu vier Sonder-Einträge', () => {
+  it('drei Gruppen mit 29 Sektionen gesamt (Stammdaten 21), dazu vier Sonder-Einträge', () => {
     expect(adminGruppen.map((g) => g.key)).toEqual(['stammdaten', 'einstellungen', 'karten']);
-    expect(adminGruppen.flatMap((g) => g.sektionen).length).toBe(28);
-    expect(adminGruppen.find((g) => g.key === 'stammdaten')!.sektionen.length).toBe(20);
+    expect(adminGruppen.flatMap((g) => g.sektionen).length).toBe(29);
+    expect(adminGruppen.find((g) => g.key === 'stammdaten')!.sektionen.length).toBe(21);
     expect(adminBenutzer.key).toBe('benutzer');
     expect(adminDemoDaten).toEqual({ key: 'demo-daten', label: 'Demo-Daten' });
     // Voreingestellte Werte heißen „Vorgabe“ (LFH-944), auch im Menü.
@@ -107,7 +107,7 @@ describe('adminNav — Registry', () => {
 /**
  * Titel-Drift: der Titel steht als `label` in der Registry (Menü) UND als `titel` in der
  * Sektion (Seitenkopf). Driftet einer, zeigt die Sidebar einen anderen Namen als die Seite.
- * Gescopt auf die zwanzig Stammdaten-Sektionen; alle übrigen zögen die Queries der Karten- und
+ * Gescopt auf die einundzwanzig Stammdaten-Sektionen; alle übrigen zögen die Queries der Karten- und
  * Einstellungssektionen herein und färbten den Test aus Mock-Gründen rot.
  */
 const admin = adminFixture();
@@ -131,6 +131,7 @@ function stammdatenHandler() {
     http.get('/api/qualifications', () => HttpResponse.json([])),
     http.get('/api/vehicle-statuses', () => HttpResponse.json([])),
     http.get('/api/etb-snippets', () => HttpResponse.json([])),
+    http.get('/api/symbol-terms', () => HttpResponse.json([])),
     http.get('/api/unit-types', () => HttpResponse.json([])),
     http.get('/api/unit-templates', () => HttpResponse.json([])),
     http.get('/api/catering-templates', () => HttpResponse.json([])),
@@ -154,9 +155,9 @@ function stammdatenHandler() {
 const STAMMDATEN = adminGruppen.find((g) => g.key === 'stammdaten')!.sektionen;
 
 describe('adminNav — Seitenkopf trägt den Registry-Titel', () => {
-  it('deckt alle zwanzig Stammdaten-Sektionen ab', () => {
+  it('deckt alle einundzwanzig Stammdaten-Sektionen ab', () => {
     // Ohne diese Zahl wäre die Schleife darunter auch bei leerer Menge grün.
-    expect(STAMMDATEN).toHaveLength(20);
+    expect(STAMMDATEN).toHaveLength(21);
   });
 
   it.each(STAMMDATEN.map((s) => [s.label, s.element] as const))(

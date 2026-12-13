@@ -65,6 +65,7 @@ import { useMinutenTakt } from '../../components/useMinutenTakt';
 import { buildTierMarker } from './tierMarker';
 import { buildSammelstelleMarker } from './sammelstelleMarker';
 import { gemeinsamerDatenstand } from '../../components/Datenstand';
+import { useOrgWortkatalog } from '../../zeichen/useOrgWortkatalog';
 
 /**
  * Name der Personen-Quelle im Ausfallhinweis — die Seite filtert sie für Kopfzahl und „Nicht
@@ -728,9 +729,11 @@ export function useLagekarteDaten({
     [lageMeldungenRoh, token],
   );
 
+  // Eigene Begriffe der Organisation beschriften Zeichen ohne Bezeichnung mit (LLH-2579).
+  const orgWortkatalog = useOrgWortkatalog();
   const freieZeichenMarker = useMemo(
-    () => buildFreieZeichenMarker(freieZeichen, token),
-    [freieZeichen, token],
+    () => buildFreieZeichenMarker(freieZeichen, token, orgWortkatalog),
+    [freieZeichen, token, orgWortkatalog],
   );
 
   const alleVerortet = useMemo(

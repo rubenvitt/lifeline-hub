@@ -64,6 +64,7 @@ wire_enum! {
         EtbBaustein => "etb_baustein",
         ExterneStelle => "externe_stelle",
         UnterkunftRichtwert => "unterkunft_richtwert",
+        ZeichenBegriff => "zeichen_begriff",
     }
 }
 

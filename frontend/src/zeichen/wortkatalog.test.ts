@@ -6,6 +6,9 @@ import {
   KATALOG_ROH,
   katalogEintraegeZu,
   kuerzelZu,
+  ORG_BESCHREIBUNG_ERSATZ,
+  orgKatalog,
+  type OrgBegriff,
   searchZeichen,
   wortkatalog,
 } from './wortkatalog';
@@ -74,5 +77,57 @@ describe('Wortkatalog (LLH-2575)', () => {
       .map((e) => e.kuerzel)
       .filter((k) => !eingefuehrt.has(k) && !/^[A-ZÄÖÜ][a-zäöüß]+$/.test(k));
     expect(offen).toEqual([]);
+  });
+});
+
+describe('Eigene Begriffe der Organisation (LLH-2579)', () => {
+  const rtw = () => wortkatalog().find((e) => e.id === 'rtw')!;
+  const gwSan = (zeichen_spec = rtw().zeichenSpec): OrgBegriff => ({
+    id: 7,
+    kuerzel: 'GW-San',
+    name: 'Gerätewagen Sanität',
+    suchwoerter: ['Sanitätsdienst'],
+    zeichen_spec,
+  });
+
+  it('macht aus einem Begriff einen markierten Eintrag mit kanonischer Spec', () => {
+    const anders = JSON.stringify(parseAnySpec(rtw().zeichenSpec), null, 2);
+    const [e] = orgKatalog([gwSan(anders)]);
+    expect(e).toMatchObject({
+      id: 'org-7',
+      kuerzel: 'GW-San',
+      org: true,
+      beschreibung: ORG_BESCHREIBUNG_ERSATZ,
+      zeichenSpec: rtw().zeichenSpec,
+    });
+  });
+
+  it('lässt Begriffe weg, deren Zeichen nicht zeichnet', () => {
+    expect(orgKatalog([gwSan('kein json'), gwSan('{"v":1,"spec":{"kind":"raumschiff"}}')])).toEqual(
+      [],
+    );
+  });
+
+  it('findet eigene Begriffe über Kürzel und Suchwort, bei gleichem Rang vor den festen', () => {
+    const org = orgKatalog([gwSan()]);
+    expect(searchZeichen('gw', org)[0]).toMatchObject({ kuerzel: 'GW-San', org: true });
+    expect(searchZeichen('sanitätsd', org).map((e) => e.kuerzel)).toContain('GW-San');
+    // Gleicher Rang (Kürzelanfang): der eigene vor dem festen.
+    const eigenesRtw = orgKatalog([{ ...gwSan(), kuerzel: 'RTW-2' }]);
+    expect(
+      searchZeichen('rtw', eigenesRtw)
+        .map((e) => e.kuerzel)
+        .slice(0, 2),
+    ).toEqual(['RTW', 'RTW-2']);
+    expect(
+      searchZeichen('rt', eigenesRtw)
+        .map((e) => e.kuerzel)
+        .slice(0, 2),
+    ).toEqual(['RTW-2', 'RTW']);
+    expect(searchZeichen('gw')).not.toContainEqual(expect.objectContaining({ kuerzel: 'GW-San' }));
+  });
+
+  it('nennt eigene Kürzel bei gleichem Zeichen nach den festen', () => {
+    expect(kuerzelZu(rtw().zeichenSpec, orgKatalog([gwSan()]))).toBe('RTW/KTW/GW-San');
   });
 });

@@ -1,4 +1,4 @@
-import { katalogEintraegeZu } from '../../zeichen/wortkatalog';
+import { katalogEintraegeZu, type KatalogEintrag } from '../../zeichen/wortkatalog';
 import { leseEntwurf, zeichenName } from './zeichenWahl';
 
 /** Kürzel und Name eines Zeichens, wie Kachel, Stempel-Band und Quittung sie zeigen. */
@@ -12,9 +12,13 @@ export interface StempelBenennung {
  * Wortkatalog, sonst (ein Zeichen aus dem Baukasten) der Name des Zeichens für beides. Tragen
  * mehrere Einträge dasselbe Zeichen (RTW und KTW), nennt sie alle („RTW/KTW“) statt einen zu raten;
  * wer in der Schnellwahl gewählt hat, gibt den gewählten Eintrag mit (`onZeichenPlatzierenStart`).
+ * `org` sind die eigenen Begriffe der Organisation (`useOrgWortkatalog`, LLH-2579).
  */
-export function stempelName(zeichenSpec: string): StempelBenennung {
-  const eintraege = katalogEintraegeZu(zeichenSpec);
+export function stempelName(
+  zeichenSpec: string,
+  org: readonly KatalogEintrag[] = [],
+): StempelBenennung {
+  const eintraege = katalogEintraegeZu(zeichenSpec, org);
   if (eintraege.length > 0) {
     return {
       kuerzel: eintraege.map((e) => e.kuerzel).join('/'),

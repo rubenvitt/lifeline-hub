@@ -347,6 +347,7 @@ async fn entfernt_demo_einsatz_samt_etb_personen_und_stammdaten() {
             DemoStammdatenArt::Konto,
             DemoStammdatenArt::Qualifikation,
             DemoStammdatenArt::Einheitenstatus,
+            DemoStammdatenArt::ZeichenBegriff,
         ]
     );
     erwarte_zeile(&bericht, DemoStammdatenArt::Fahrzeug, 1, 0);

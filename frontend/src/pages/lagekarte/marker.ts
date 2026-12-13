@@ -36,7 +36,7 @@ import {
   fuellfarbe,
   type FreiesZeichenEingabe,
 } from '../../zeichen/freiesZeichen';
-import { kuerzelZu } from '../../zeichen/wortkatalog';
+import { kuerzelZu, type KatalogEintrag } from '../../zeichen/wortkatalog';
 import { serverJetzt } from '../../offline/serveruhr';
 
 export type MarkerTyp =
@@ -456,6 +456,8 @@ export const FREIES_ZEICHEN_ERSATZLABEL = '(freies Zeichen)';
 export function buildFreieZeichenMarker(
   zeichen: FreiesZeichen[],
   token: Pick<GlobalToken, 'controlHeight'>,
+  /** Eigene Begriffe der Organisation (LLH-2579): ihre Kürzel beschriften mit. */
+  org: readonly KatalogEintrag[] = [],
 ): KarteMarker[] {
   return zeichen.map((z) => {
     // Nur die Felder des Zeichens, gepflückt: der Adapter cacht nach ihnen.
@@ -475,8 +477,9 @@ export function buildFreieZeichenMarker(
       id: z.id,
       lat: z.lat,
       lon: z.lon,
-      // Ohne Bezeichnung trägt die Karte das Kürzel aus dem Wortkatalog (LLH-2575).
-      label: z.label ?? kuerzelZu(z.zeichen_spec) ?? FREIES_ZEICHEN_ERSATZLABEL,
+      // Ohne Bezeichnung trägt die Karte das Kürzel aus dem Wortkatalog (LLH-2575), samt den
+      // eigenen Begriffen der Organisation (LLH-2579).
+      label: z.label ?? kuerzelZu(z.zeichen_spec, org) ?? FREIES_ZEICHEN_ERSATZLABEL,
       farbe: fuellfarbe(freiesZeichenBild(eingabe).spec) ?? FREIES_ZEICHEN_TINTE,
       freiesZeichen: eingabe,
       trefferDurchmesser: token.controlHeight,

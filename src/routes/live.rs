@@ -402,6 +402,7 @@ pub const STAMMDATEN_PFADE: &[&str] = &[
     "/api/shift-models",
     "/api/talk-groups",
     "/api/etb-snippets",
+    "/api/symbol-terms",
     "/api/keyword-suggestions",
     "/api/external-agencies",
     "/api/org-command-roles",

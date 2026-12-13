@@ -59,6 +59,7 @@ import type { MessForm } from './messung';
 import type { PlatzierenPunktTyp } from './Sidebar';
 import { merkeZuletztVerwendet } from './zuletztVerwendet';
 import { stempelName, stempelQuittung, type StempelBenennung } from './stempelName';
+import { useOrgWortkatalog } from '../../zeichen/useOrgWortkatalog';
 import type { BeginneKartenHandlung } from './useKartenFehler';
 import type { PlatzierenZielTyp } from '../../routing/deeplinks';
 import { einsatzAblage, type ZeichnungsAblage } from './zeichnungsAblage';
@@ -381,6 +382,7 @@ export function useKartenInteraktion({
   warnung,
 }: KartenInteraktionArgs) {
   const qc = useQueryClient();
+  const orgWortkatalog = useOrgWortkatalog();
   const konflikt = useFeldKonflikt();
   const { konventionen } = useAnzeigeKonventionen();
   // Ohne Einsatz (Karte der Planung, LLH-2582) bleiben die Einsatzwege zu: Verorten,
@@ -758,7 +760,7 @@ export function useKartenInteraktion({
     onSuccess: (ergebnis) => {
       if (!ergebnis) return;
       const { gesendet, benennung, angelegt, imAblage } = ergebnis;
-      const text = stempelQuittung(benennung ?? stempelName(gesendet.zeichen_spec));
+      const text = stempelQuittung(benennung ?? stempelName(gesendet.zeichen_spec, orgWortkatalog));
       if (rueckgaengig) rueckgaengig(text, () => undoZeichen(imAblage, angelegt.id));
       else erfolg(text);
       // „Zuletzt verwendet" erst nach dem gespeicherten Zeichen, nicht beim Wählen im Picker, sonst
@@ -1417,7 +1419,11 @@ export function useKartenInteraktion({
    * RTW oder KTW gemeint war); ohne sie gilt `stempelName` des Zeichens.
    */
   const onZeichenPlatzierenStart = (spec: FreiesZeichenUpdate, benennung?: StempelBenennung) => {
-    dispatch({ t: 'zeichen', spec, benennung: benennung ?? stempelName(spec.zeichen_spec) });
+    dispatch({
+      t: 'zeichen',
+      spec,
+      benennung: benennung ?? stempelName(spec.zeichen_spec, orgWortkatalog),
+    });
     setZeichenSerieAnzahl(0);
     setAuswahl(null);
   };

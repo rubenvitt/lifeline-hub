@@ -150,6 +150,9 @@ wire_enum! {
         /// Status einer Einheit ohne Fahrzeug, den die Lage mitbringt (LLH-2533, ADR-0174), etwa
         /// „Suche“. Er steht im Fahrzeugstatus-Katalog, daher der Wire-Wert.
         Einheitenstatus => "fahrzeug_status",
+        /// Eigener Zeichenbegriff der Organisation, den die Lage mitbringt (LLH-2579), etwa
+        /// „GW-San“.
+        ZeichenBegriff => "zeichen_begriff",
     }
 }
 

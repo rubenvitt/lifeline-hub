@@ -562,6 +562,27 @@ pub const BESCHREIBUNGEN: &[ArtBeschreibung] = &[
         exklusiv: None,
         unterlisten: &[],
     },
+    // Eigene Begriffe im Wortkatalog der Zeichen (LLH-2579): niemand verweist auf sie, also
+    // gelöscht statt stillgelegt; das Kürzel ist je Org eindeutig (NOCASE) und der Abgleich.
+    ArtBeschreibung {
+        art: StammdatenArt::ZeichenBegriff,
+        tabelle: "zeichen_begriff",
+        schluessel: Schluessel::Id,
+        spalten: &[
+            "kuerzel",
+            "name",
+            "suchwoerter",
+            "beschreibung",
+            "zeichen_spec",
+        ],
+        verweise: &[],
+        quali_soll: None,
+        natuerlich: &["kuerzel"],
+        stilllegen: None,
+        bereich: None,
+        exklusiv: None,
+        unterlisten: &[],
+    },
 ];
 
 /// Die Beschreibung einer Art.

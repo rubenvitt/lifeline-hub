@@ -5,8 +5,9 @@
  * bildet Kürzel, Name und Suchwörter auf eine Zeichenbeschreibung ab; gebaut wird sie über dieselben
  * Bausteine wie die Fachobjekte (`fachobjektZeichen`, `funktionsZeichen`), freistehend als Spec.
  *
- * Fest im Hub; eigene Begriffe je Organisation folgen in LLH-2579. Ein Eintrag, der nicht zeichnet,
- * fällt aus der Liste (Wächter `wortkatalog.test.ts`), damit die Schnellwahl nie einen Punkt anbietet.
+ * Fest im Hub, je Organisation ergänzt um eigene Begriffe aus den Stammdaten (LLH-2579,
+ * `orgKatalog`). Ein Eintrag, der nicht zeichnet, fällt aus der Liste (Wächter
+ * `wortkatalog.test.ts`), damit die Schnellwahl nie einen Punkt anbietet.
  */
 import { parseAnySpec, serializeAnySpec } from '@einsatzzeichen/core/exact';
 import type { AnySpec } from '@einsatzzeichen/schema';
@@ -28,7 +29,22 @@ export interface KatalogEintrag {
   beschreibung: string;
   /** Kanonische Serialisierung (`serializeAnySpec`), wie sie ein freies Zeichen speichert. */
   zeichenSpec: string;
+  /** Ein eigener Begriff der Organisation (LLH-2579); fehlt beim festen Katalog. */
+  org?: true;
 }
+
+/** Ein eigener Begriff der Organisation, wie `GET /api/symbol-terms` ihn liefert. */
+export interface OrgBegriff {
+  id: number;
+  kuerzel: string;
+  name: string;
+  suchwoerter: readonly string[];
+  beschreibung?: string | null;
+  zeichen_spec: string;
+}
+
+/** Beschreibung in der Trefferliste, wenn ein eigener Begriff keine trägt. */
+export const ORG_BESCHREIBUNG_ERSATZ = 'Eigener Begriff';
 
 type Quelle =
   | { tz: TzProps }
@@ -279,6 +295,40 @@ export function wortkatalog(): readonly KatalogEintrag[] {
   return katalog;
 }
 
+/**
+ * Die zeichnenden eigenen Begriffe der Organisation als Katalogeinträge, in der gelieferten Folge.
+ * Die Spec wird kanonisiert, damit ein Begriff und ein gesetztes Zeichen dasselbe Zeichen erkennen;
+ * ein Begriff, der (etwa nach einem Bibliothekswechsel) nicht mehr zeichnet, fällt heraus.
+ */
+export function orgKatalog(begriffe: readonly OrgBegriff[]): KatalogEintrag[] {
+  return begriffe.flatMap((b) => {
+    const zeichenSpec = orgSpec(b.zeichen_spec);
+    if (!zeichenSpec) return [];
+    return [
+      {
+        id: `org-${b.id}`,
+        kuerzel: b.kuerzel,
+        name: b.name,
+        suchwoerter: b.suchwoerter,
+        beschreibung: b.beschreibung?.trim() || ORG_BESCHREIBUNG_ERSATZ,
+        zeichenSpec,
+        org: true as const,
+      },
+    ];
+  });
+}
+
+/** Kanonische Spec eines eigenen Begriffs, wenn sie zeichnet; sonst `null`. Wirft nie. */
+export function orgSpec(zeichenSpec: string): string | null {
+  const k = kanonisch(zeichenSpec);
+  if (!k) return null;
+  try {
+    return freiesZeichen({ zeichen_spec: k }).vereinfacht ? null : k;
+  } catch {
+    return null;
+  }
+}
+
 /** Klein, Umlaute wie Grundbuchstaben, ohne Trennzeichen am Rand. */
 export function normalize(text: string): string {
   return text
@@ -300,11 +350,18 @@ function rang(e: KatalogEintrag, begriff: string): number | null {
   return texte.some((t) => t.includes(begriff)) ? 3 : null;
 }
 
-/** Treffer zum Begriff, Kürzel vor Name vor Teilwort; leerer Begriff → keine Treffer. */
-export function searchZeichen(begriff: string): KatalogEintrag[] {
+/**
+ * Treffer zum Begriff, Kürzel vor Name vor Teilwort; leerer Begriff → keine Treffer. Eigene
+ * Begriffe der Organisation (`org`, aus `orgKatalog`) stehen bei gleichem Rang vor den festen; ein
+ * gleiches Kürzel verdrängt den festen Eintrag nicht.
+ */
+export function searchZeichen(
+  begriff: string,
+  org: readonly KatalogEintrag[] = [],
+): KatalogEintrag[] {
   const b = normalize(begriff);
   if (!b) return [];
-  return wortkatalog()
+  return [...org, ...wortkatalog()]
     .map((e, i) => ({ e, i, r: rang(e, b) }))
     .filter((t): t is { e: KatalogEintrag; i: number; r: number } => t.r !== null)
     .sort((a, b2) => a.r - b2.r || a.i - b2.i)
@@ -324,17 +381,24 @@ function kanonisch(zeichenSpec: string): string | null {
  * dasselbe Zeichen tragen (RTW und KTW zeichnen gleich: „RTW/KTW“ statt eines geratenen). Die Karte
  * beschriftet damit ein Zeichen ohne Bezeichnung; `null` ohne Treffer.
  */
-export function kuerzelZu(zeichenSpec: string | null | undefined): string | null {
-  const treffer = katalogEintraegeZu(zeichenSpec);
+export function kuerzelZu(
+  zeichenSpec: string | null | undefined,
+  org: readonly KatalogEintrag[] = [],
+): string | null {
+  const treffer = katalogEintraegeZu(zeichenSpec, org);
   return treffer.length > 0 ? treffer.map((e) => e.kuerzel).join('/') : null;
 }
 
 /**
  * Alle Katalogeinträge mit diesem Zeichen, in Katalogfolge (RTW und KTW teilen eines); leer ohne
  * Treffer. Wer nur das Zeichen kennt, darf daraus keinen einzelnen Namen raten (`stempelName`).
+ * Die festen Einträge zuerst, dann die eigenen der Organisation (`orgKatalog`).
  */
-export function katalogEintraegeZu(zeichenSpec: string | null | undefined): KatalogEintrag[] {
+export function katalogEintraegeZu(
+  zeichenSpec: string | null | undefined,
+  org: readonly KatalogEintrag[] = [],
+): KatalogEintrag[] {
   if (!zeichenSpec) return [];
   const k = kanonisch(zeichenSpec);
-  return k ? wortkatalog().filter((e) => e.zeichenSpec === k) : [];
+  return k ? [...wortkatalog(), ...org].filter((e) => e.zeichenSpec === k) : [];
 }

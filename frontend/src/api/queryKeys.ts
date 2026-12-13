@@ -1338,6 +1338,9 @@ export const GLOBAL_KEYS = {
   // legt nur an, wer Netz hat; Zeitfenster entstehen ohne Netz nicht.
   verpflegungVorlagen: 'verpflegung-vorlagen',
   etbBausteine: 'etb-bausteine',
+  // Eigene Begriffe der Org im Wortkatalog der Zeichen (LLH-2579). Nicht im Lagebild: ohne Stand
+  // sucht die Schnellwahl im festen Katalog, und die Karte beschriftet mit dessen Kürzeln.
+  zeichenBegriffe: 'zeichen-begriffe',
   stichwortVorschlaege: 'stichwort-vorschlaege',
   // Katalog „Einsatz-Vorlagen“ (LLH-1375). Nicht im Lagebild: gewählt wird eine Vorlage nur beim
   // Anlegen, und das geht nur mit Netz.
@@ -1513,6 +1516,7 @@ export const globalKeys = {
   materialKategorien: () => [GLOBAL_KEYS.materialKategorien] as const,
   einheitTypen: () => [GLOBAL_KEYS.einheitTypen] as const,
   etbBausteine: () => [GLOBAL_KEYS.etbBausteine] as const,
+  zeichenBegriffe: () => [GLOBAL_KEYS.zeichenBegriffe] as const,
   stichwortVorschlaege: () => [GLOBAL_KEYS.stichwortVorschlaege] as const,
   einsatzVorlagen: () => [GLOBAL_KEYS.einsatzVorlagen] as const,
   bereitschaft: () => [GLOBAL_KEYS.bereitschaft] as const,
@@ -1645,6 +1649,7 @@ export const ORG_STREAM_EVENTS = {
     GLOBAL_KEYS.einheitVorlagen,
     GLOBAL_KEYS.verpflegungVorlagen,
     GLOBAL_KEYS.etbBausteine,
+    GLOBAL_KEYS.zeichenBegriffe,
     GLOBAL_KEYS.stichwortVorschlaege,
     GLOBAL_KEYS.einsatzVorlagen,
     GLOBAL_KEYS.bereitschaft,

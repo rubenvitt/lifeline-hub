@@ -23,6 +23,8 @@ import { anmelden, apiAlsAdmin, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   einsatz-vorlage-anlegen.png
  *                         frontend/src/stammdaten/EinsatzVorlageFormModal.tsx,
  *                         frontend/src/einsatz/modulRegistry.ts (Kategorien und Module)
+ *   zeichenbegriffe.png   frontend/src/stammdaten/ZeichenBegriffeTab.tsx (Begriff „GW-San“ aus
+ *                         den Demo-Daten, `src/demo/szenario.rs`, `ZEICHEN_BEGRIFFE`)
  *
  * Gespeichert werden nur der Verpflegungsplan (LLH-1058), den die Demo-Daten nicht mitbringen: vier
  * aktive Mahlzeiten und eine deaktivierte, und das Schichtmodell „Sanitätsdienst“ als Vorgabe der
@@ -55,6 +57,16 @@ test.describe(KAPITEL, () => {
     await dialog.getByLabel('Trägerorganisation').fill('Feuerwehr Musterstadt');
     await dialog.getByLabel('Trägerorganisation').blur();
     await fotografiere(dialog, KAPITEL, 'fahrzeug-anlegen');
+  });
+
+  test('Katalog „Zeichenbegriffe“', async ({ page }) => {
+    await anmelden(page);
+    await uhrAnhalten(page);
+    await page.goto('/admin/stammdaten/zeichenbegriffe');
+    const tabelle = page.locator('.ant-table-wrapper');
+    await expect(tabelle.getByText('GW-San')).toBeVisible();
+    await expect(tabelle.locator('tr.ant-table-row svg').first()).toBeVisible();
+    await fotografiere(tabelle, KAPITEL, 'zeichenbegriffe');
   });
 
   test('Sektion „Organisation“', async ({ page }) => {

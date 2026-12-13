@@ -46,7 +46,7 @@ struct Loeschweg {
 /// Qualifikationen), Fahrzeug, Material, Schichtmodell und zuletzt die mitgebrachten
 /// Katalogeinträge (LLH-2533), die die Zeilen davor nutzen. Die Reihenfolge der Berichtszeilen ist davon unabhängig
 /// (s. [`bericht_zeilen`]).
-const LOESCHWEGE: [Loeschweg; 8] = [
+const LOESCHWEGE: [Loeschweg; 9] = [
     // LLH-1585: Planungen zuerst, sie teilen Demo-Personal ein und zeigen auf Demo-Fahrzeuge
     // (ohne ON-DELETE-Aktion). Posten, Blöcke und Helfer kaskadieren mit der Planung.
     Loeschweg {
@@ -129,6 +129,15 @@ const LOESCHWEGE: [Loeschweg; 8] = [
         behalten_wenn: None,
         vorlauf: None,
         loeschen: "DELETE FROM fahrzeug_status WHERE id = ? AND org_id = ?",
+        mehrere_runden: false,
+    },
+    // LLH-2579: ein mitgebrachter Zeichenbegriff. Gesetzte Zeichen speichern ihr Zeichen selbst,
+    // nichts hält den Begriff fest.
+    Loeschweg {
+        art: DemoStammdatenArt::ZeichenBegriff,
+        behalten_wenn: None,
+        vorlauf: None,
+        loeschen: "DELETE FROM zeichen_begriff WHERE id = ? AND org_id = ?",
         mehrere_runden: false,
     },
 ];

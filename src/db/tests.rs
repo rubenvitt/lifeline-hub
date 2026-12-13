@@ -16913,3 +16913,59 @@ async fn migration_0461_planung_zeichnung() {
     .unwrap();
     assert_eq!(rest, (0, 0), "gehen mit der Planung");
 }
+
+/// LLH-2579: der Neubau von `demo_herkunft` behält jede Marke, die DDL unterscheidet sich nur im
+/// tabelle-CHECK, der jetzt `zeichen_begriff` nimmt.
+#[tokio::test]
+async fn migration_0463_baut_demo_herkunft_mit_zeichen_begriff_neu() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 462).await;
+    sqlx::raw_sql(
+        "INSERT INTO organisation (id, name) VALUES (1, 'Orga'); \
+             INSERT INTO demo_import (id, org_id, einsatz_id, bericht) VALUES (5, 1, 9, '{}'); \
+             INSERT INTO demo_herkunft (import_id, tabelle, datensatz_id) \
+                 VALUES (5, 'fahrzeug', 2), (5, 'qualifikation', 3), (5, 'fahrzeug_status', 4);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let alle = "SELECT import_id, tabelle, datensatz_id FROM demo_herkunft \
+                    ORDER BY tabelle, datensatz_id";
+    let vorher: Vec<(i64, String, i64)> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+    let schema_vorher = schema_von(&pool, "demo_herkunft").await;
+    let ddl_vorher = ddl_ohne_namen(&pool, "demo_herkunft").await;
+
+    migriere_bis(&pool, 463).await;
+
+    let nachher: Vec<(i64, String, i64)> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+    assert_eq!(nachher, vorher, "jede Marke übersteht den Neubau");
+    assert_eq!(schema_von(&pool, "demo_herkunft").await, schema_vorher);
+    assert_eq!(
+        ddl_ohne_namen(&pool, "demo_herkunft")
+            .await
+            .replacen(", 'zeichen_begriff'", "", 1),
+        ddl_vorher,
+        "die DDL unterscheidet sich ausschließlich im tabelle-CHECK"
+    );
+    sqlx::query(
+        "INSERT INTO demo_herkunft (import_id, tabelle, datensatz_id) \
+         VALUES (5, 'zeichen_begriff', 7)",
+    )
+    .execute(&pool)
+    .await
+    .expect("der neue CHECK nimmt zeichen_begriff");
+    let reste: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'demo_herkunft_neu'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(reste, 0, "keine Reste der Zwischentabelle");
+    sqlx::query("DELETE FROM demo_import WHERE id = 5")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let rest: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM demo_herkunft")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rest, 0, "die Kaskade an demo_import bleibt");
+}
