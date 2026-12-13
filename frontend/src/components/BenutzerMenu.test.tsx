@@ -196,7 +196,7 @@ describe('BenutzerMenu — unter lg', () => {
 describe('BenutzerMenu — Aufbau (LLH-1642, LLH-1730)', () => {
   beforeEach(() => setzeViewportBreite(390));
 
-  it('Einträge in Reihenfolge, „Anzeige“ nach Profil, „Karte“ nach „Anzeige“, „Abmelden“ zuletzt', async () => {
+  it('Einträge in Reihenfolge, „Karte“ neben Profil, danach „Anzeige“, „Abmelden“ zuletzt', async () => {
     zeige();
     await oeffne();
     const eintraege = await screen.findAllByRole('menuitem');
@@ -211,8 +211,11 @@ describe('BenutzerMenu — Aufbau (LLH-1642, LLH-1730)', () => {
     const anzeige = screen.getByRole('group', { name: 'Anzeige' });
     const vor = (a: Element, b: Element) =>
       (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    expect(vor(eintraege[0]!, anzeige)).toBe(true);
-    expect(vor(anzeige, eintraege[1]!)).toBe(true);
+    expect(vor(eintraege[1]!, anzeige)).toBe(true);
+    expect(vor(anzeige, eintraege[2]!)).toBe(true);
+    // Am Handy teilen sich „Profil“ und „Karte“ eine Zeile (alpha-rot 13.12.): sonst lag
+    // „Abmelden“ in `komfortabel` halb unter dem Rand (e2e `benutzermenue.spec.ts`).
+    for (const eintrag of eintraege.slice(0, 2)) expect(eintrag.style.display).toBe('inline-flex');
     // Rot steht nur „Abmelden“.
     const rot = eintraege.filter((e) => e.classList.contains('ant-dropdown-menu-item-danger'));
     expect(rot.map((e) => e.textContent)).toEqual(['Abmelden']);
