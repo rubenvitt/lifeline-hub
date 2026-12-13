@@ -1,3 +1,23 @@
+## [1.0.0-alpha.233](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.232...v1.0.0-alpha.233) (2026-12-13)
+
+### Wichtige Änderungen
+
+- **Neue Datenbankmigration:** Dieses Release enthält eine Migration. Die führende Instanz merkt sich künftig die Zahlen, die ein gekoppelter Spiegel für Lagebild-Links und externe Monitore nennt.
+- **Erweiterter Abgleich mit gekoppelten Instanzen:** Ein Spiegel meldet seine Zahlen jetzt zusammen mit dem Stand im Abgleich. Die Angabe ist optional.
+
+### Lagekarte
+
+- **Zeichen als Begriff speichern:** In der Auswahl eines freien Zeichens können Administratoren das Zeichen mit „Als Begriff speichern …“ als Begriff der Organisation übernehmen.
+  - Der Knopf öffnet den Dialog „Begriff anlegen“ in den Stammdaten. Das Zeichen ist bereits eingetragen.
+  - Das Kürzel wird aus der Bezeichnung vorbelegt, sofern diese höchstens 20 Zeichen lang ist. Die Beschreibung wird aus den Teilen des Zeichens gebildet.
+- **Bekannte Zeichen werden benannt:** Steht ein Zeichen schon im festen oder im eigenen Katalog, fehlt der Knopf. Kopfzeile und Unterzeile der Auswahl nennen stattdessen den vorhandenen Begriff.
+
+### Lageberichte
+
+- **Vollständigere Rückfrage beim Freigeben:** Die Rückfrage unter „Zusammenfassung“ nennt jetzt auch die Lagebild-Links und externen Monitore, die eine gekoppelte Instanz als Spiegel des Einsatzes ausgibt.
+  - Hat ein Spiegel noch keine Zahlen genannt, verweist der Satz auf den Spiegel selbst.
+- **Eindeutigerer Hinweis zu Namen:** Die Hilfezeile am Abschnitt „Zusammenfassung“ und die Rückfrage „Lagebericht freigeben?“ lauten jetzt „Namen gehören nicht hinein.“ statt „Keine Namen.“. Neben der Warnung „Die Zusammenfassung enthält einen Namen aus dem Einsatz“ klingt der neue Text nicht mehr wie eine Feststellung, sondern wie eine Anweisung. Das Anwenderhandbuch ist entsprechend angepasst.
+
 ## [1.0.0-alpha.232](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.231...v1.0.0-alpha.232) (2026-12-13)
 
 ### Wichtige Änderungen
