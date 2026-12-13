@@ -34,6 +34,13 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     // Druck einer Planung (LLH-1593) außerhalb von `planungen`: das Ereignis `planung` zieht ihn
     // nicht per Präfix mit.
     expect(globalKeys.planungDruck(7)).toEqual(['planung-druck', 7]);
+    // Skizzen an der Karte ohne Einsatz (LLH-2583): Liste, Skizze und Zeichnungen unter `skizzen`,
+    // der ungespeicherte Entwurf getrennt davon (nie per Präfix mit invalidiert).
+    expect(globalKeys.skizzen()).toEqual(['skizzen']);
+    expect(globalKeys.skizze(7)).toEqual(['skizzen', 7]);
+    expect(globalKeys.skizzeZonen(7)).toEqual(['skizzen', 7, 'zonen']);
+    expect(globalKeys.skizzeZeichen(7)).toEqual(['skizzen', 7, 'zeichen']);
+    expect(globalKeys.skizzeEntwurf()).toEqual(['skizze-entwurf']);
     // Anbindungen für Fremdsysteme (LLH-1652), Verwaltung → Einstellungen.
     expect(globalKeys.anbindungen()).toEqual(['anbindungen']);
     // Verlauf der Zustellversuche eines Webhooks (LLH-1656), je Anbindung.
@@ -203,10 +210,10 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.fachebene('copernicus_bilder')).toEqual(['fachebene', 'copernicus_bilder']);
   });
 
-  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 64 Prefixe und keine Dubletten', () => {
+  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 66 Prefixe und keine Dubletten', () => {
     const werte = Object.values(GLOBAL_KEYS);
-    expect(werte).toHaveLength(64);
-    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(64);
+    expect(werte).toHaveLength(66);
+    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(66);
   });
 
   it('kollidiert nicht mit den einsatz-scoped Prefixen', async () => {
