@@ -24,6 +24,7 @@ import { istUngelesen, useVersionsstand } from '../neuigkeiten/useVersionsstand'
 import { NEUIGKEITEN_PFAD } from '../neuigkeiten/pfad';
 import { BENACHRICHTIGUNGEN_PFAD, HILFE_PFAD, hilfePfad, kartePfad } from '../routing/deeplinks';
 import { useAuth } from '../auth/AuthContext';
+import { RAHMEN_OBEN_VAR } from './rahmenOben';
 import { useAbmeldenRueckfrage } from '../auth/AbmeldenRueckfrage';
 import { useHilfeSeitenleiste } from '../hilfe/HilfeSeitenleisteProvider';
 import { useDichte } from '../theme/ThemeModeProvider';
@@ -185,6 +186,18 @@ export default function BenutzerMenu({
     : isKnapp
       ? MENUE_BREITE_HANDSCHUH
       : MENUE_BREITE;
+  // HÖHE BIS ZUM FENSTERRAND (alpha-rot 13.12.): antd begrenzt senkrechte Dropdown-Menüs auf
+  // `100vh − 2,5 × controlHeightLG` (Rand für einen Auslöser in der Fenstermitte), in `komfortabel`
+  // 150 px. Das Menü hängt aber unter dem Kopf: am Handy schnitt die Grenze „Abmelden“ ab, seit
+  // „Karte“ im Menü steht, obwohl darunter noch Platz war. Darum zählt der Platz unter dem
+  // klebenden Rahmen (`--lfh-rahmen-oben`, gemessen; am Handy der Kopf allein) bis auf einen Rand
+  // von 8 px. Aus der Navigation öffnet es nach oben, dort bleibt die Grenze von antd.
+  const menueStil = inNavigation
+    ? { width: menueBreite }
+    : {
+        width: menueBreite,
+        maxHeight: `calc(100dvh - var(${RAHMEN_OBEN_VAR}, 0px) - ${token.marginXS * 2}px)`,
+      };
 
   // Am Handy stehen „Profil“ und „Karte“ nebeneinander, je eine halbe Zeile (alpha-rot 13.12.).
   const halbeZeile: CSSProperties | undefined = isHandy
@@ -389,7 +402,7 @@ export default function BenutzerMenu({
   return (
     <>
       <Dropdown
-        menu={{ items, onClick, onKeyDown: handleMenuKeyDown, style: { width: menueBreite } }}
+        menu={{ items, onClick, onKeyDown: handleMenuKeyDown, style: menueStil }}
         trigger={['click']}
         placement={inNavigation ? 'topLeft' : 'bottomRight'}
         // Aus der Navigation ist das Menü breiter als der Platz rechts vom Auslöser: es rückt in
