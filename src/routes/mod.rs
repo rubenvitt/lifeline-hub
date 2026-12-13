@@ -132,6 +132,7 @@ pub mod vorlagendokument;
 pub mod web_push;
 pub mod wetter;
 pub mod zeichen_begriff;
+pub mod zeichnung;
 pub mod zeitachse;
 pub mod zugangsprotokoll;
 

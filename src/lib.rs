@@ -111,6 +111,7 @@ pub mod web_push;
 pub mod wetter;
 mod wire_enum;
 pub mod zeichen_begriff;
+pub mod zeichnung;
 pub mod zeit;
 pub mod zeitachse;
 pub mod zeitdarstellung;
