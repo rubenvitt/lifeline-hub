@@ -21,6 +21,14 @@ import {
   updatePlanZone,
 } from '../../api/planungen';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
+import {
+  aendereSkizzeSymbol,
+  aendereSkizzeZone,
+  legeSkizzeSymbolAn,
+  legeSkizzeZoneAn,
+  loescheSkizzeSymbol,
+  loescheSkizzeZone,
+} from '../../api/skizzen';
 import type {
   FreiesZeichen,
   FreiesZeichenPatch,
@@ -31,12 +39,16 @@ import type {
   PlanZone,
   PlanZoneBody,
   PlanZonePatch,
+  SkizzeAblegenBody,
   ZoneTyp,
 } from '../../api/types';
+import { serverJetztMs } from '../../offline/serveruhr';
+import { kreisPolygon } from './geo';
 
 /**
- * Wohin die Karte zeichnet (LLH-2582, ADR-0181): an einen Einsatz (Lagekarte) oder an eine
- * Planung (Karte der Planung). Die Lagekarte und die Karte der Planung teilen Werkzeuge, Modi und
+ * Wohin die Karte zeichnet (LLH-2582, ADR-0181; LLH-2583, ADR-0182): an einen Einsatz
+ * (Lagekarte), an eine Planung (Karte der Planung), an eine Skizze oder in den Entwurf der Karte
+ * ohne Einsatz. Die Lagekarte und die Karte der Planung teilen Werkzeuge, Modi und
  * Quittungen (`useKartenInteraktion`); nur die Schreibwege und die Fächer, die danach frisch sein
  * müssen, stehen hier. Die Formen sind die der Lagekarte (`ZoneNeu`, `ZonePatch`,
  * `NeuesFreiesZeichen`); die Ablage der Planung setzt sie in die englischen Felder ihrer Routen um.
@@ -45,7 +57,10 @@ import type {
  * nach einem Wechsel des Einsatzes.
  */
 export interface ZeichnungsAblage {
-  /** Wohin, als Kennung (`einsatz:1`, `planung:7`): eine laufende Handlung erkennt so „ihre“ Ablage. */
+  /**
+   * Wohin, als Kennung (`einsatz:1`, `planung:7`, `skizze:3`, `entwurf`): eine laufende Handlung
+   * erkennt so „ihre“ Ablage.
+   */
   schluessel: string;
   zoneAnlegen(neu: ZoneNeu): Promise<unknown>;
   zoneAendern(id: number, patch: ZonePatch): Promise<unknown>;
@@ -149,6 +164,14 @@ export function planungAblage(qc: QueryClient, planungId: number): ZeichnungsAbl
   };
 }
 
+/** Zone einer Planung oder Skizze: dieselben Felder, nur die Kennung der Ablage heißt anders. */
+export type ZeichnungsZone = Omit<PlanZone, 'plan_id'> & { plan_id?: number; sketch_id?: number };
+/** Zeichen einer Planung oder Skizze. */
+export type ZeichnungsSymbol = Omit<PlanSymbol, 'plan_id'> & {
+  plan_id?: number;
+  sketch_id?: number;
+};
+
 /** Zonentypen, die eine Planung kennt: reine Zeichnung (Entscheidung Ruben, 12.12.2026). */
 export const PLANUNG_ZONEN_TYPEN: readonly ZoneTyp[] = [
   'absperrbereich',
@@ -161,7 +184,7 @@ export const PLANUNG_ZONEN_TYPEN: readonly ZoneTyp[] = [
  * Eine Zone der Planung in der Form der Lagekarte, damit Ebene, Stil und Inspector sie ohne
  * zweite Fassung zeichnen. `einsatz_id` und `erstellt_von` sind 0: es gibt keinen Einsatz, und den Urheber zeigt die Karte nicht.
  */
-export function planZoneAlsLageZone(z: PlanZone): LageZone {
+export function planZoneAlsLageZone(z: ZeichnungsZone): LageZone {
   return {
     id: z.id,
     einsatz_id: 0,
@@ -184,7 +207,7 @@ export function planZoneAlsLageZone(z: PlanZone): LageZone {
 }
 
 /** Ein Zeichen der Planung in der Form der Lagekarte (Marker, Inspector). */
-export function planSymbolAlsFreiesZeichen(s: PlanSymbol): FreiesZeichen {
+export function planSymbolAlsFreiesZeichen(s: ZeichnungsSymbol): FreiesZeichen {
   return {
     id: s.id,
     einsatz_id: 0,
@@ -196,5 +219,216 @@ export function planSymbolAlsFreiesZeichen(s: PlanSymbol): FreiesZeichen {
     erstellt_at: s.created_at,
     erstellt_von: 0,
     geaendert_at: s.updated_at,
+  };
+}
+
+/** Eine Skizze (LLH-2583, ADR-0182): Routen wie an der Planung, unter `/api/sketches/{id}`. */
+export function skizzeAblage(qc: QueryClient, skizzeId: number): ZeichnungsAblage {
+  return {
+    schluessel: `skizze:${skizzeId}`,
+    zoneAnlegen: (neu) => legeSkizzeZoneAn(skizzeId, planZoneBody(neu)),
+    zoneAendern: (id, patch) => aendereSkizzeZone(skizzeId, id, planZonePatch(patch)),
+    zoneLoeschen: (id) => loescheSkizzeZone(skizzeId, id),
+    // Die Liste zählt Zonen und Zeichen mit: der ganze Präfix der Skizze und die Liste.
+    zonenFrisch: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: globalKeys.skizze(skizzeId) }),
+        qc.invalidateQueries({ queryKey: globalKeys.skizzen(), exact: true }),
+      ]),
+    zeichenAnlegen: (neu) =>
+      legeSkizzeSymbolAn(skizzeId, {
+        lat: neu.lat,
+        lon: neu.lon,
+        symbol_spec: neu.zeichen_spec,
+        label: neu.label ?? null,
+      }),
+    zeichenAendern: (id, patch) => aendereSkizzeSymbol(skizzeId, id, planSymbolPatch(patch)),
+    zeichenLoeschen: (id) => loescheSkizzeSymbol(skizzeId, id),
+    zeichenFrisch: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: globalKeys.skizze(skizzeId) }),
+        qc.invalidateQueries({ queryKey: globalKeys.skizzen(), exact: true }),
+      ]),
+  };
+}
+
+/**
+ * Was an `/karte` gezeichnet ist, bevor es als Skizze abgelegt wird (LLH-2583): nur im Speicher
+ * der Sitzung, in der Form der Lagekarte. Kennungen zählen lokal hoch.
+ */
+export interface SkizzenEntwurf {
+  zonen: LageZone[];
+  zeichen: FreiesZeichen[];
+  naechsteId: number;
+}
+
+export const LEERER_ENTWURF: SkizzenEntwurf = { zonen: [], zeichen: [], naechsteId: 1 };
+
+export function entwurfIstLeer(e: SkizzenEntwurf | undefined): boolean {
+  return !e || (e.zonen.length === 0 && e.zeichen.length === 0);
+}
+
+const leerZuNull = (t: string | null | undefined): string | null => {
+  const s = t?.trim();
+  return s ? s : null;
+};
+
+/** Farbe nur an der freien Skizze, klein geschrieben wie am Server. */
+const farbeFuer = (typ: ZoneTyp, farbe: string | null | undefined): string | null =>
+  typ === 'freie_skizze' && farbe ? farbe.toLowerCase() : null;
+
+const kreisText = (lat: number, lon: number, radiusM: number) =>
+  JSON.stringify(kreisPolygon({ lat, lon }, radiusM));
+
+/** Legt eine Zone im Entwurf an, wie der Server sie anlegen würde (Kreis als Polygon). */
+export function entwurfZone(neu: ZoneNeu, id: number, jetzt: string): LageZone {
+  const kreis = neu.kreis;
+  return {
+    id,
+    einsatz_id: 0,
+    typ: neu.typ,
+    geometrie_typ: kreis ? 'Polygon' : (neu.geometrie_typ ?? 'Polygon'),
+    geometrie: kreis
+      ? kreisText(kreis.mitte_lat, kreis.mitte_lon, kreis.radius_m)
+      : (neu.geometrie ?? ''),
+    label: leerZuNull(neu.label),
+    farbe: farbeFuer(neu.typ, neu.farbe),
+    notiz: leerZuNull(neu.notiz),
+    gefahrengebiet_id: null,
+    ansicht_id: null,
+    evakuierungsbezirk_id: null,
+    kreis_mitte_lat: kreis?.mitte_lat ?? null,
+    kreis_mitte_lon: kreis?.mitte_lon ?? null,
+    kreis_radius_m: kreis?.radius_m ?? null,
+    erstellt_at: jetzt,
+    erstellt_von: 0,
+    geaendert_at: jetzt,
+  };
+}
+
+/** Wendet einen Patch der Lagekarte auf eine Zone des Entwurfs an. */
+export function entwurfZoneAendern(z: LageZone, patch: ZonePatch, jetzt: string): LageZone {
+  const typ = patch.typ ?? z.typ;
+  const aus: LageZone = { ...z, typ, geaendert_at: jetzt };
+  if (patch.label !== undefined) aus.label = leerZuNull(patch.label);
+  if (patch.notiz !== undefined) aus.notiz = leerZuNull(patch.notiz);
+  aus.farbe = farbeFuer(typ, patch.farbe !== undefined ? patch.farbe : z.farbe);
+  if (patch.geometrie !== undefined) {
+    aus.geometrie = patch.geometrie;
+    aus.kreis_mitte_lat = null;
+    aus.kreis_mitte_lon = null;
+    aus.kreis_radius_m = null;
+  } else if (
+    z.kreis_radius_m != null &&
+    (patch.kreis_radius_m !== undefined || patch.kreis_mitte_lat !== undefined)
+  ) {
+    aus.kreis_radius_m = patch.kreis_radius_m ?? z.kreis_radius_m;
+    aus.kreis_mitte_lat = patch.kreis_mitte_lat ?? z.kreis_mitte_lat;
+    aus.kreis_mitte_lon = patch.kreis_mitte_lon ?? z.kreis_mitte_lon;
+    aus.geometrie = kreisText(
+      aus.kreis_mitte_lat as number,
+      aus.kreis_mitte_lon as number,
+      aus.kreis_radius_m,
+    );
+  }
+  return aus;
+}
+
+/** Body für „Ablegen“: ein Kreis geht als Kreis hinaus, der Server rechnet das Polygon. */
+export function entwurfAlsAblage(name: string, e: SkizzenEntwurf): SkizzeAblegenBody {
+  return {
+    name,
+    zones: e.zonen.map((z) => ({
+      kind: z.typ,
+      ...(z.kreis_mitte_lat != null && z.kreis_mitte_lon != null && z.kreis_radius_m != null
+        ? {
+            circle: {
+              center_lat: z.kreis_mitte_lat,
+              center_lon: z.kreis_mitte_lon,
+              radius_m: z.kreis_radius_m,
+            },
+          }
+        : { geometry_type: z.geometrie_typ as 'Polygon' | 'LineString', geometry: z.geometrie }),
+      label: z.label,
+      color: z.farbe,
+      note: z.notiz,
+    })),
+    symbols: e.zeichen.map((s) => ({
+      lat: s.lat,
+      lon: s.lon,
+      symbol_spec: s.zeichen_spec ?? '',
+      label: s.label,
+    })),
+  };
+}
+
+/** Der Entwurf der Karte ohne Einsatz: schreibt in den Speicher statt an den Server. */
+export function entwurfAblage(qc: QueryClient): ZeichnungsAblage {
+  const key = globalKeys.skizzeEntwurf();
+  const aendere = <T>(f: (e: SkizzenEntwurf, jetzt: string) => [SkizzenEntwurf, T]): T => {
+    const alt = qc.getQueryData<SkizzenEntwurf>(key) ?? LEERER_ENTWURF;
+    const [neu, ergebnis] = f(alt, new Date(serverJetztMs()).toISOString());
+    qc.setQueryData(key, neu);
+    return ergebnis;
+  };
+  const fehlt = () => Promise.reject(new Error('Nicht mehr im Entwurf'));
+  return {
+    schluessel: 'entwurf',
+    zoneAnlegen: async (neu) =>
+      aendere((e, jetzt) => {
+        const zone = entwurfZone(neu, e.naechsteId, jetzt);
+        return [{ ...e, zonen: [...e.zonen, zone], naechsteId: e.naechsteId + 1 }, zone];
+      }),
+    zoneAendern: (id, patch) => {
+      const da = qc.getQueryData<SkizzenEntwurf>(key)?.zonen.some((z) => z.id === id);
+      if (!da) return fehlt();
+      return Promise.resolve(
+        aendere((e, jetzt) => {
+          const zonen = e.zonen.map((z) => (z.id === id ? entwurfZoneAendern(z, patch, jetzt) : z));
+          return [{ ...e, zonen }, zonen.find((z) => z.id === id)];
+        }),
+      );
+    },
+    zoneLoeschen: async (id) =>
+      aendere((e) => [{ ...e, zonen: e.zonen.filter((z) => z.id !== id) }, undefined]),
+    zonenFrisch: () => Promise.resolve(),
+    zeichenAnlegen: async (neu) =>
+      aendere((e, jetzt) => {
+        const zeichen: FreiesZeichen = {
+          id: e.naechsteId,
+          einsatz_id: 0,
+          lat: neu.lat,
+          lon: neu.lon,
+          zeichen_spec: neu.zeichen_spec,
+          label: leerZuNull(neu.label),
+          ansicht_id: null,
+          erstellt_at: jetzt,
+          erstellt_von: 0,
+          geaendert_at: jetzt,
+        };
+        return [{ ...e, zeichen: [...e.zeichen, zeichen], naechsteId: e.naechsteId + 1 }, zeichen];
+      }),
+    zeichenAendern: (id, patch) => {
+      const da = qc.getQueryData<SkizzenEntwurf>(key)?.zeichen.some((z) => z.id === id);
+      if (!da) return fehlt();
+      return Promise.resolve(
+        aendere((e, jetzt) => {
+          const zeichen = e.zeichen.map((z) =>
+            z.id === id
+              ? {
+                  ...z,
+                  ...(patch.zeichen_spec !== undefined ? { zeichen_spec: patch.zeichen_spec } : {}),
+                  ...(patch.label !== undefined ? { label: leerZuNull(patch.label) } : {}),
+                  geaendert_at: jetzt,
+                }
+              : z,
+          );
+          return [{ ...e, zeichen }, undefined];
+        }),
+      );
+    },
+    zeichenLoeschen: async (id) =>
+      aendere((e) => [{ ...e, zeichen: e.zeichen.filter((z) => z.id !== id) }, undefined]),
+    zeichenFrisch: () => Promise.resolve(),
   };
 }

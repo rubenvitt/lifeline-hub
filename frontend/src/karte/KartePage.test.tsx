@@ -1,9 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { globalKeys } from '../api/queryKeys';
 import { server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders } from '../test/utils';
+import type { SkizzenEntwurf } from '../pages/lagekarte/zeichnungsAblage';
 import type { KartenflaecheProps } from '../pages/lagekarte/Kartenflaeche';
 import { FACHEBENEN } from '../pages/lagekarte/fachebenen';
 import KartePage from './KartePage';
@@ -57,6 +59,7 @@ beforeEach(() => {
         ],
       }),
     ),
+    http.get('/api/sketches', () => HttpResponse.json([])),
     http.get('/api/map/overlays/:quelle', () =>
       HttpResponse.json({
         status: 'ok',
@@ -103,11 +106,119 @@ describe('KartePage — Karte ohne Einsatz (LLH-2574)', () => {
     expect(anfragen.filter((u) => u.includes('/api/incidents/'))).toEqual([]);
   });
 
-  it('misst, zeichnet aber nicht', async () => {
+  it('misst und zeichnet mit den Zonentypen der reinen Zeichnung', async () => {
     renderMitProviders(<KartePage />);
     await userEvent.click(await screen.findByRole('button', { name: /Messen/ }));
     expect(screen.getByTestId('messen').textContent).toBe('strecke');
-    expect(screen.queryByRole('button', { name: /Zeichnen|Zeichenwerkzeuge/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Messen/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Zeichenwerkzeuge/ }));
+    expect(await screen.findByRole('button', { name: 'Absperrbereich' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gefahrengebiet' })).toBeNull();
+    // Ohne Zeichnung gibt es nichts abzulegen.
+    expect(screen.queryByRole('button', { name: 'Ablegen' })).toBeNull();
+  });
+});
+
+describe('KartePage — Skizzen (LLH-2583)', () => {
+  const ZONE = JSON.stringify({
+    type: 'Polygon',
+    coordinates: [
+      [
+        [9.9, 51.5],
+        [9.91, 51.5],
+        [9.91, 51.51],
+        [9.9, 51.5],
+      ],
+    ],
+  });
+  const entwurf: SkizzenEntwurf = {
+    zonen: [
+      {
+        id: 1,
+        einsatz_id: 0,
+        typ: 'absperrbereich',
+        geometrie_typ: 'Polygon',
+        geometrie: ZONE,
+        label: 'Festmeile',
+        farbe: null,
+        notiz: null,
+        gefahrengebiet_id: null,
+        ansicht_id: null,
+        evakuierungsbezirk_id: null,
+        kreis_mitte_lat: null,
+        kreis_mitte_lon: null,
+        kreis_radius_m: null,
+        erstellt_at: '2026-12-13T08:00:00Z',
+        erstellt_von: 0,
+        geaendert_at: '2026-12-13T08:00:00Z',
+      },
+    ],
+    zeichen: [],
+    naechsteId: 2,
+  };
+  const skizze = (id: number, name: string, eigen = true) => ({
+    id,
+    name,
+    shared: !eigen,
+    is_own: eigen,
+    created_by_name: eigen ? 'Admin' : 'Zugführer',
+    can_delete: eigen,
+    zone_count: 1,
+    symbol_count: 0,
+    created_at: '2026-12-13T08:00:00Z',
+    updated_at: '2026-12-13T08:00:00Z',
+  });
+
+  it('zeigt eigene und geteilte Skizzen in der Leiste', async () => {
+    server.use(
+      http.get('/api/sketches', () =>
+        HttpResponse.json([skizze(3, 'Aufbau'), skizze(4, 'Absperrung Ost', false)]),
+      ),
+    );
+    renderMitProviders(<KartePage />);
+    const aufbau = await screen.findByRole('link', { name: /Aufbau/ });
+    expect(aufbau.getAttribute('href')).toBe('/karte/skizzen/3');
+    expect(screen.getByRole('link', { name: /Absperrung Ost/ }).textContent).toContain(
+      'Geteilt · Zugführer',
+    );
+  });
+
+  it('legt den Entwurf mit Namen ab und leert ihn', async () => {
+    let body: unknown = null;
+    server.use(
+      http.post('/api/sketches', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(skizze(9, 'Stadtfest'), { status: 201 });
+      }),
+    );
+    const client = neuerQueryClient();
+    client.setQueryData(globalKeys.skizzeEntwurf(), entwurf);
+    renderMitProviders(<KartePage />, { client });
+    await waitFor(() =>
+      expect(screen.getByTestId('zonen').textContent).toBe('absperrbereich:Festmeile'),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Ablegen' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Name'), 'Stadtfest');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ablegen' }));
+    await waitFor(() => expect(body).not.toBeNull());
+    expect(body).toEqual({
+      name: 'Stadtfest',
+      zones: [
+        {
+          kind: 'absperrbereich',
+          geometry_type: 'Polygon',
+          geometry: ZONE,
+          label: 'Festmeile',
+          color: null,
+          note: null,
+        },
+      ],
+      symbols: [],
+    });
+    await waitFor(() =>
+      expect(client.getQueryData<SkizzenEntwurf>(globalKeys.skizzeEntwurf())?.zonen).toEqual([]),
+    );
   });
 });
 

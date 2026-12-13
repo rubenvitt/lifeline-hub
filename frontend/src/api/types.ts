@@ -1289,6 +1289,26 @@ export interface PlanSymbolPatch {
   label?: string | null;
 }
 
+/** Skizze an der Karte ohne Einsatz (LLH-2583): eigene oder für die Organisation geteilte. */
+export type Skizze = S['Sketch'];
+/** Fläche oder Linie einer Skizze, Felder wie an der Karte einer Planung. */
+export type SkizzeZone = S['SketchZone'];
+/** Freies taktisches Zeichen einer Skizze. */
+export type SkizzeSymbol = S['SketchSymbol'];
+/** Was eine Übernahme kopiert hat. */
+export type SkizzenUebernahme = S['SketchTransferResult'];
+/** Kein Backend-Schema: `POST /api/sketches`, „Ablegen“ mit allem, was gezeichnet ist. */
+export interface SkizzeAblegenBody {
+  name: string;
+  zones: PlanZoneBody[];
+  symbols: PlanSymbolBody[];
+}
+/** Kein Backend-Schema: `PATCH /api/sketches/{id}`; der Name lässt sich nicht leeren. */
+export interface SkizzePatch {
+  name?: string;
+  shared?: boolean;
+}
+
 /** Kein Backend-Schema: `POST /api/plans`; Einsatzart fehlt = Sanitätsdienst. */
 /** „Als Kopie anlegen“ (LLH-2299): `erster_tag` als `JJJJ-MM-TT`, ohne ihn bleibt der Zeitraum. */
 export interface PlanungKopierenBody {

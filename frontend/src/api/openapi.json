@@ -24420,6 +24420,207 @@
           }
         }
       },
+      "Sketch": {
+        "type": "object",
+        "description": "Eine Skizze, wie die Liste und die Seite sie zeigen.",
+        "required": [
+          "id",
+          "name",
+          "shared",
+          "is_own",
+          "created_by_name",
+          "can_delete",
+          "zone_count",
+          "symbol_count",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "can_delete": {
+            "type": "boolean",
+            "description": "Löschen darf der Ersteller, an einer geteilten Skizze auch der Admin."
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "created_by_name": {
+            "type": "string",
+            "description": "Anzeigename des Erstellers."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_own": {
+            "type": "boolean",
+            "description": "Das angemeldete Konto hat sie angelegt: nur dann ändern, teilen und übernehmen bleibt\nallen, die sie lesen."
+          },
+          "name": {
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Für die ganze Organisation lesbar; sonst sieht sie nur der Ersteller."
+          },
+          "symbol_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "zone_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SketchSymbol": {
+        "type": "object",
+        "description": "Ein freies taktisches Zeichen einer Skizze (Form wie `PlanSymbol`).",
+        "required": [
+          "id",
+          "sketch_id",
+          "lat",
+          "lon",
+          "symbol_spec",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lon": {
+            "type": "number",
+            "format": "double"
+          },
+          "sketch_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "symbol_spec": {
+            "type": "string",
+            "description": "Kanonische Zeichenbeschreibung (`serializeAnySpec`), wie am freien Zeichen des Einsatzes."
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "SketchTransferResult": {
+        "type": "object",
+        "description": "Was eine Übernahme kopiert hat: so viele Zonen und freie Zeichen.",
+        "required": [
+          "zones",
+          "symbols"
+        ],
+        "properties": {
+          "symbols": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "zones": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SketchZone": {
+        "type": "object",
+        "description": "Eine Fläche oder Linie einer Skizze (Form wie `PlanZone`).",
+        "required": [
+          "id",
+          "sketch_id",
+          "kind",
+          "geometry_type",
+          "geometry",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "circle_center_lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Kreis um einen Punkt: alle drei gesetzt oder alle leer (wie an der Lagezone)."
+          },
+          "circle_center_lon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "circle_radius_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`#rrggbb`, nur an einer freien Skizze."
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "geometry": {
+            "type": "string",
+            "description": "GeoJSON-Geometrie als Text, wie an der Lagezone."
+          },
+          "geometry_type": {
+            "type": "string",
+            "description": "`Polygon` oder `LineString`."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LageZoneTyp"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sketch_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
       "SkizzenBereich": {
         "type": "object",
         "required": [

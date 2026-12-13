@@ -259,6 +259,8 @@ export const PLANUNG_ABSCHNITT_MAX = 200;
 export const PLANUNG_ORT_MAX = 500;
 /** Posten je Planung (LLH-1585). */
 export const PLANUNG_POSTEN_MAX = 100;
+/** Name einer Skizze an der Karte ohne Einsatz (LLH-2583). */
+export const SKIZZE_NAME_MAX = 200;
 /**
  * Höchstens so viele Tage zwischen Beginn und Ende einer Planung (LLH-1585; seit LLH-2425 366,
  * über 14 Tagen fragt die Oberfläche einmal nach, `planung/planungRegeln.ts`).

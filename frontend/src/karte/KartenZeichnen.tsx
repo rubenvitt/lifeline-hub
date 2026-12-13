@@ -1,9 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { App } from 'antd';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { listPlanSymbole, listPlanZonen } from '../api/planungen';
-import { globalKeys } from '../api/queryKeys';
-import type { LageZone } from '../api/types';
+import type { FreiesZeichen, LageZone } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { rollenwerte, useRollen } from '../components/instrument';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
@@ -42,12 +39,7 @@ import { LEERER_ZEICHENSTAND, type ZeichenStand } from '../pages/lagekarte/zeich
 import { escGehoertOverlay, escStufe, QUITTUNG_VERWORFEN } from '../pages/lagekarte/zeichnenEsc';
 import ZeichnenSteuerung from '../pages/lagekarte/ZeichnenSteuerung';
 import ZonenInspector from '../pages/lagekarte/ZonenInspector';
-import {
-  PLANUNG_ZONEN_TYPEN,
-  planSymbolAlsFreiesZeichen,
-  planungAblage,
-  planZoneAlsLageZone,
-} from '../pages/lagekarte/zeichnungsAblage';
+import { PLANUNG_ZONEN_TYPEN, type ZeichnungsAblage } from '../pages/lagekarte/zeichnungsAblage';
 import { istGeaendert, kannEntfernen, punktZahl } from '../pages/lagekarte/zonenBearbeitung';
 import {
   kreisBeschriftung,
@@ -58,15 +50,21 @@ import {
 import { KartenFehlerHinweis } from '../pages/lagekarte/KartenFehlerHinweis';
 import type { KartenTheme } from '../pages/lagekarte/basemapStil';
 
-/** Die Planung, an deren Karte gezeichnet wird (LLH-2582). */
-export interface PlanungKarte {
-  id: number;
-  bezeichnung: string;
-  /** Nach der Übernahme in einen Einsatz nur noch lesen (LLH-1587). */
+/**
+ * Wohin die Karte ohne Einsatz zeichnet und was dort schon liegt (LLH-2582, LLH-2583): eine
+ * Planung, eine Skizze oder der Entwurf vor dem „Ablegen“ (`zeichenQuellen.ts`).
+ */
+export interface ZeichenQuelle {
+  ablage: ZeichnungsAblage;
+  /** Kennung der Ablage für die Fehlergründe: ein Wechsel räumt sie. */
+  kennung: number;
+  zonen: LageZone[];
+  freieZeichen: FreiesZeichen[];
+  /** Ohne Schreibrecht (übernommene Planung, fremde Skizze) nur lesen. */
   schreibbar: boolean;
 }
 
-/** Was die Karte der Planung zur Karte ohne Einsatz beiträgt; `KartePage` setzt es ein. */
+/** Was das Zeichnen zur Karte ohne Einsatz beiträgt; `KartePage` setzt es ein. */
 export interface KartenZeichnen {
   /** Props der Kartenfläche: Zonen, Zeichen, Zeichnen, Kreis, Bearbeiten, Messen, Kontextmenü. */
   flaeche: Partial<KartenflaecheProps>;
@@ -93,8 +91,8 @@ export interface KartenZeichnen {
 }
 
 /**
- * Zonen der Planung als Features der Zonenebene: Stil und Beschriftung wie auf der Lagekarte,
- * ohne Gefahrengebiet und Bezirk (beides gibt es an einer Planung nicht).
+ * Zonen der Karte ohne Einsatz als Features der Zonenebene: Stil und Beschriftung wie auf der
+ * Lagekarte, ohne Gefahrengebiet und Bezirk (beides gibt es ohne Einsatz nicht).
  */
 export function planungZonenFeatures(
   zonen: readonly LageZone[],
@@ -140,7 +138,7 @@ function useEscTaste(aktiv: boolean, ausfuehren: () => void) {
 }
 
 interface Props {
-  planung: PlanungKarte;
+  quelle: ZeichenQuelle;
   kartenRef: RefObject<KartenHandle | null>;
   kartenTheme: KartenTheme;
   /** Suchnadel der Ortssuche: eine Mitte für den Kreis auf Knopfdruck. */
@@ -151,14 +149,14 @@ interface Props {
 }
 
 /**
- * Zeichnen an der Karte einer Planung (LLH-2582, ADR-0181): dieselben Werkzeuge, Modi und
- * Quittungen wie die Lagekarte (`useKartenInteraktion`), geschrieben über die Ablage der Planung.
- * Nur die Zonentypen der reinen Zeichnung und freie taktische Zeichen; Einsatzwege (Verorten,
- * Abschnitte, Bilder) gibt es hier nicht. Als Komponente mit Render-Funktion, damit `KartePage`
- * ohne Planung keinen dieser Hooks ruft.
+ * Zeichnen an der Karte ohne Einsatz (LLH-2582, ADR-0181; LLH-2583, ADR-0182): dieselben
+ * Werkzeuge, Modi und Quittungen wie die Lagekarte (`useKartenInteraktion`), geschrieben über die
+ * Ablage der Quelle (Planung, Skizze, Entwurf). Nur die Zonentypen der reinen Zeichnung und freie
+ * taktische Zeichen; Einsatzwege (Verorten, Abschnitte, Bilder) gibt es hier nicht. Als
+ * Komponente mit Render-Funktion: die Seite setzt die Teile in ihr Gerüst.
  */
-export default function PlanungZeichnen({
-  planung,
+export default function KartenZeichnen({
+  quelle,
   kartenRef,
   kartenTheme,
   suchnadel,
@@ -166,26 +164,11 @@ export default function PlanungZeichnen({
   children,
 }: Props) {
   const { message } = App.useApp();
-  const qc = useQueryClient();
   const { token } = useRollen();
   const { formatKoordinate } = useAnzeigeKonventionen();
-  const darfSchreiben = planung.schreibbar;
-  const ablage = useMemo(() => planungAblage(qc, planung.id), [qc, planung.id]);
-  const kartenFehler = useKartenFehler(planung.id);
-
-  const zonenQuery = useQuery({
-    queryKey: globalKeys.planungZonen(planung.id),
-    queryFn: () => listPlanZonen(planung.id),
-  });
-  const zeichenQuery = useQuery({
-    queryKey: globalKeys.planungZeichen(planung.id),
-    queryFn: () => listPlanSymbole(planung.id),
-  });
-  const zonen = useMemo(() => (zonenQuery.data ?? []).map(planZoneAlsLageZone), [zonenQuery.data]);
-  const freieZeichen = useMemo(
-    () => (zeichenQuery.data ?? []).map(planSymbolAlsFreiesZeichen),
-    [zeichenQuery.data],
-  );
+  const { ablage, zonen, freieZeichen } = quelle;
+  const darfSchreiben = quelle.schreibbar;
+  const kartenFehler = useKartenFehler(quelle.kennung);
   const marker = useMemo(() => buildFreieZeichenMarker(freieZeichen, token), [freieZeichen, token]);
   const waehlbarRef = useRef<readonly KarteMarker[]>(marker);
   waehlbarRef.current = marker;
@@ -221,7 +204,7 @@ export default function PlanungZeichnen({
     verwirfHandlung: kartenFehler.verwirf,
     erfolg: (text) => message.success(text),
     rueckgaengig: (text, aufRueckgaengig) =>
-      zeigeRueckgaengig(message, text, aufRueckgaengig, 'planungskarte-stempel'),
+      zeigeRueckgaengig(message, text, aufRueckgaengig, 'karte-stempel'),
     warnung: (text) => message.warning(text),
   });
 

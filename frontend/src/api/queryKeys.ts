@@ -1318,6 +1318,10 @@ export const GLOBAL_KEYS = {
   // Druckansicht einer Planung (LLH-1593): ein Schnappschuss außerhalb von `planungen`, damit das
   // Ereignis `planung` ihn nicht per Präfix auffrischt.
   planungDruck: 'planung-druck',
+  // Skizzen an der Karte ohne Einsatz (LLH-2583): eigene und geteilte, kein Org-Ereignis.
+  skizzen: 'skizzen',
+  // Entwurf der Karte ohne Einsatz vor dem „Ablegen“ (LLH-2583): nur im Speicher der Sitzung.
+  skizzeEntwurf: 'skizze-entwurf',
 
   // Stammdaten-Kataloge
   personal: 'personal',
@@ -1501,6 +1505,13 @@ export const globalKeys = {
   planungZonen: (planungId: number) => [GLOBAL_KEYS.planungen, planungId, 'zonen'] as const,
   planungZeichen: (planungId: number) => [GLOBAL_KEYS.planungen, planungId, 'zeichen'] as const,
   planungDruck: (planungId: number) => [GLOBAL_KEYS.planungDruck, planungId] as const,
+  /** Skizzen (LLH-2583): Liste, eine Skizze und ihre Zeichnungen unter dem Präfix `skizzen`. */
+  skizzen: () => [GLOBAL_KEYS.skizzen] as const,
+  skizze: (skizzeId: number) => [GLOBAL_KEYS.skizzen, skizzeId] as const,
+  skizzeZonen: (skizzeId: number) => [GLOBAL_KEYS.skizzen, skizzeId, 'zonen'] as const,
+  skizzeZeichen: (skizzeId: number) => [GLOBAL_KEYS.skizzen, skizzeId, 'zeichen'] as const,
+  /** Was an `/karte` gezeichnet, aber noch nicht abgelegt ist; nie vom Server. */
+  skizzeEntwurf: () => [GLOBAL_KEYS.skizzeEntwurf] as const,
   /** Seitenkette einer Spur mit ihrem Filter. */
   zugangsprotokollSeiten: (
     spur: ZugangsprotokollSpur,
@@ -1734,6 +1745,10 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  *   Servers, nie im Betrieb.
  */
 export const NICHT_LIVE_GLOBAL_KEYS = [
+  // Skizzen (LLH-2583): eine geteilte Skizze lesen andere beim Öffnen frisch; der Entwurf lebt
+  // nur im Speicher.
+  GLOBAL_KEYS.skizzen,
+  GLOBAL_KEYS.skizzeEntwurf,
   // Seite `/eingang` (LLH-2292): Externe ohne Sitzung, kein Org-Stream.
   GLOBAL_KEYS.dokumentEingangCode,
   GLOBAL_KEYS.benutzer,

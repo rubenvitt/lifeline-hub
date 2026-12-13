@@ -33,8 +33,8 @@ diese Zusage.
   `docs/superpowers/specs/2026-12-11-yxe6kpem-karte-ohne-einsatz-design.md`): `karte/KartePage.tsx`
   (`/karte`, jedes angemeldete Konto) setzt Bausteine der Lagekarte zusammen und ruft nie eine
   Einsatzroute (`/api/incidents/…`); Nachweis `karte/KartePage.test.tsx`. Sie zeigt nichts, was
-  einen Einsatz braucht (Objekte, Zonen, Zeichnen, Stände, Drohnenlage, Pegel-Bindung), und
-  speichert nichts. Ein Baustein, der eine `einsatzId` verlangt, bekommt sie optional
+  einen Einsatz braucht (Objekte, Gefahrengebiete, Bezirke, Stände, Drohnenlage, Pegel-Bindung).
+  Ein Baustein, der eine `einsatzId` verlangt, bekommt sie optional
   (`useFachebenen`) oder eine Funktion statt der ID (`MarkerSuche`, `ortssuche.suche`), nie eine
   Kopie. Die Ortssuche läuft über `GET /api/place-search` (`src/routes/ort_suche.rs`).
   **Karte einer Planung** (LLH-2582, ADR-0181): `/planungen/{id}/karte` ist dieselbe Seite mit
@@ -43,6 +43,11 @@ diese Zusage.
   `useKartenInteraktion` nimmt statt der `einsatzId` eine `ZeichnungsAblage`
   (`zeichnungsAblage.ts`), Einsatzwege (Verorten, Abschnitt, Bild, Symbol) bleiben dann zu. Neue
   Schreibwege des Zeichnens gehen über die Ablage, nie direkt an eine Einsatzroute.
+  **Skizzen** (LLH-2583, ADR-0182): an `/karte` zeichnet die Seite in einen Entwurf im Speicher
+  (`entwurfAblage`, Fach `skizzeEntwurf`, nie persistiert); „Ablegen“ schickt ihn als Skizze
+  (`POST /api/sketches`), danach schreibt `skizzeAblage` sofort. `KartenZeichnen` bekommt eine
+  `ZeichenQuelle` (Ablage, Zonen, Zeichen, Schreibrecht, `karte/zeichenQuellen.ts`), nie selbst
+  eine Planung oder Skizze. Die Übernahme in einen Einsatz ruft `api/skizzen.ts`, nicht die Seite.
 - **Einsatzbezogene Ebenen laden über die Einsatzroute** (LLH-2106): eine Ebene, die vom Einsatz
   abhängt (Drohnenlage: `/api/incidents/{id}/map/drone`), kommt nie über `/api/map/overlays/{quelle}`;
   dort gibt es keinen Einsatz, keine Rolle und kein Modul-Gate. Antwort ist derselbe

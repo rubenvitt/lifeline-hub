@@ -18,7 +18,7 @@ import { anmelden, expect, fotografiere, test, uhrAnhalten } from './kern';
  *                   frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx,
  *                   frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx,
  *                   frontend/src/abloesung/schichtplan/SchichtplanPersonen.tsx
- *   karte.png       frontend/src/karte/KartePage.tsx, frontend/src/karte/PlanungZeichnen.tsx,
+ *   karte.png       frontend/src/karte/KartePage.tsx, frontend/src/karte/KartenZeichnen.tsx,
  *                   frontend/src/pages/lagekarte/Werkzeugmenue.tsx
  *
  * Füllung (D3): die Demo-Planung „Stadtfest Musterstadt“ der Übungslage „Sanitätsdienst

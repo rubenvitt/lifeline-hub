@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Breadcrumb, message, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { ladeKarteConfig } from '../api/karte';
@@ -10,7 +10,7 @@ import FensterRahmen from '../components/FensterRahmen';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { Ortspfad, seitenkopfStil, seitentitelStil } from '../components/EinsatzSeite';
 import { planungenPfad, planungPfad } from '../routing/deeplinks';
-import { useRollen } from '../components/instrument';
+import { Knopfreihe, useRollen } from '../components/instrument';
 import { useModusFarben } from '../components/rahmenStil';
 import { useViewport } from '../components/useViewport';
 import { useThemeMode } from '../theme/ThemeModeProvider';
@@ -41,7 +41,6 @@ import MarkerSuche from '../pages/lagekarte/MarkerSuche';
 import { erzeugeZeigerQuelle } from '../pages/lagekarte/mausPosition';
 import { erzeugeMessQuelle } from '../pages/lagekarte/messQuelle';
 import MessSteuerung from '../pages/lagekarte/MessSteuerung';
-import type { MessForm } from '../pages/lagekarte/messung';
 import SuchnadelBand from '../pages/lagekarte/SuchnadelBand';
 import { useBasemap } from '../pages/lagekarte/useBasemap';
 import {
@@ -51,7 +50,12 @@ import {
 } from '../pages/lagekarte/useEigenposition';
 import { useFachebenen } from '../pages/lagekarte/useFachebenen';
 import { ohneAbgeschaltete } from '../pages/lagekarte/fachebenen';
-import PlanungZeichnen, { type KartenZeichnen, type PlanungKarte } from './PlanungZeichnen';
+import KartenZeichnen, {
+  type KartenZeichnen as KartenZeichnenTeile,
+  type ZeichenQuelle,
+} from './KartenZeichnen';
+import { SkizzenAbschnitt, useEntwurfAblegen } from './Skizzen';
+import { useEntwurfQuelle, usePlanungQuelle, type PlanungKarte } from './zeichenQuellen';
 
 /** Breite der Leiste ab `lg`, wie `LEISTE_BREITE` der Lagekarte (ein Import zöge die ganze Seite ins Bündel). */
 const LEISTE_BREITE = 300;
@@ -67,14 +71,73 @@ interface FachebenenWahl {
  * Karte ohne Einsatz (LLH-2574, `docs/superpowers/specs/2026-12-11-yxe6kpem-karte-ohne-einsatz-design.md`):
  * Grundkarte, Ortssuche, Fachebenen, Messen und Eigenposition für jedes angemeldete Konto. Setzt
  * Bausteine der Lagekarte zusammen und ruft nie eine Einsatzroute (`pages/lagekarte/AGENTS.md`,
- * „Karte ohne Einsatz“). Nichts wird gespeichert: Kartenwahl und Ebenen leben in der Seite.
+ * „Karte ohne Einsatz“). Kartenwahl und Ebenen leben in der Seite.
  *
- * Mit `planung` ist es die Karte dieser Planung (LLH-2582, ADR-0181): dazu kommen Zonen und freie
- * taktische Zeichen der Planung, gezeichnet mit den Werkzeugen der Lagekarte (`PlanungZeichnen`).
- * Die Seite ruft auch dann keine Einsatzroute; die Zeichnungen gehen mit der Übernahme in den
- * Einsatz.
+ * Gezeichnet wird mit den Werkzeugen der Lagekarte (`KartenZeichnen`): an `/karte` in einen
+ * Entwurf, der mit „Ablegen“ zur Skizze wird (LLH-2583, ADR-0182); mit `planung` an die Karte
+ * dieser Planung (LLH-2582, ADR-0181). Die Seite ruft auch dann keine Einsatzroute; Zeichnungen
+ * kommen erst mit einer Übernahme in einen Einsatz.
  */
 export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) {
+  return planung ? <PlanungKarteInhalt planung={planung} /> : <KarteMitEntwurf />;
+}
+
+/** Karte einer Planung: Ortspfad zur Planung, ihr Name neben dem Titel. */
+function PlanungKarteInhalt({ planung }: { planung: PlanungKarte }) {
+  const quelle = usePlanungQuelle(planung);
+  return (
+    <KartenSeite
+      quelle={quelle}
+      pfad={[
+        { title: <ListenRueckweg to={planungenPfad()}>Planungen</ListenRueckweg> },
+        {
+          title: (
+            <ListenRueckweg to={planungPfad(planung.id)}>{planung.bezeichnung}</ListenRueckweg>
+          ),
+        },
+        { title: 'Karte' },
+      ]}
+      meta={planung.bezeichnung}
+    />
+  );
+}
+
+/** `/karte`: gezeichnet wird in den Entwurf; „Ablegen“ macht ihn zur Skizze (LLH-2583). */
+function KarteMitEntwurf() {
+  const quelle = useEntwurfQuelle();
+  const ablegen = useEntwurfAblegen(quelle.entwurf);
+  return (
+    <KartenSeite
+      quelle={quelle}
+      aktionen={ablegen.aktionen}
+      leisteZusatz={<SkizzenAbschnitt />}
+      dialoge={ablegen.dialoge}
+    />
+  );
+}
+
+interface KartenSeiteProps {
+  quelle: ZeichenQuelle;
+  /** Ortspfad über dem Titel (Karte einer Planung oder Skizze). */
+  pfad?: { title: ReactNode }[];
+  /** Neben dem Titel: Name der Planung oder Skizze. */
+  meta?: ReactNode;
+  /** Rechts im Seitenkopf: „Ablegen“, Menü der Skizze. */
+  aktionen?: ReactNode;
+  /** In der Leiste unter der Ortssuche: die Skizzen. */
+  leisteZusatz?: ReactNode;
+  dialoge?: ReactNode;
+}
+
+/** Das Gerüst der Karte ohne Einsatz mit der Zeichenschicht der `quelle`. */
+export function KartenSeite({
+  quelle,
+  pfad,
+  meta,
+  aktionen,
+  leisteZusatz,
+  dialoge,
+}: KartenSeiteProps) {
   const { token } = useRollen();
   const farben = useModusFarben();
   const { effektiv } = useThemeMode();
@@ -114,7 +177,6 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
   const fach = useFachebenen({ fachebenenSichtbar: fachebenenWirksam, setFachebenenSichtbar });
   const [fachebeneWahl, setFachebeneWahl] = useState<FachebenenWahl | null>(null);
 
-  const [messForm, setMessForm] = useState<MessForm | null>(null);
   const [suchnadel, setSuchnadel] = useState<GefundenerOrt | null>(null);
   const [flugZiel, setFlugZiel] = useState<{ lng: number; lat: number } | null>(null);
 
@@ -133,19 +195,10 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
     return teile.length ? teile.join(' · ') : null;
   }, [basisAttribution, fach.fachebenenAttribution]);
 
-  // Esc beendet das Messen wie auf der Lagekarte.
-  useEffect(() => {
-    if (!messForm) return;
-    const taste = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMessForm(null);
-    };
-    window.addEventListener('keydown', taste);
-    return () => window.removeEventListener('keydown', taste);
-  }, [messForm]);
-
-  // Ein Modus der Planungskarte (Zeichnen, Stempel, Messen) zählt wie das Messen hier.
+  // Ein Modus der Zeichenschicht (Zeichnen, Stempel, Messen) blendet die Leiste aus wie auf der
+  // Lagekarte.
   const [zeichenModus, setZeichenModus] = useState(false);
-  const leistenWahl = useLeistenWahl(breit, messForm != null || zeichenModus);
+  const leistenWahl = useLeistenWahl(breit, zeichenModus);
   const klapp = useBaumKlapp();
 
   const ortssuche = useMemo(
@@ -160,18 +213,18 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
     [],
   );
 
-  const seite = (z: KartenZeichnen | null) => {
-    // Messen: mit Planung führt die Zeichenschicht den Modus (ein Modus zur Zeit), sonst die Seite.
-    const messen = z ? z.messForm : messForm;
-    const messenStarten = z ? z.onMessenStart : setMessForm;
-    const messenBeenden = z ? z.onMessenBeenden : () => setMessForm(null);
-    const modusAktiv = z ? z.modusAktiv : messForm != null;
+  const seite = (z: KartenZeichnenTeile) => {
+    // Messen führt die Zeichenschicht (ein Modus zur Zeit).
+    const messen = z.messForm;
+    const messenStarten = z.onMessenStart;
+    const messenBeenden = z.onMessenBeenden;
+    const modusAktiv = z.modusAktiv;
     const leisteIstSichtbar = leisteSichtbar({
       gemerkt: leistenWahl.wahl,
       breit,
       istSchmal,
       istBeruehrung,
-      erzwungen: fachebeneWahl != null || z?.inspector != null,
+      erzwungen: fachebeneWahl != null || z.inspector != null,
       modusAktiv,
       imModus: leistenWahl.imModus,
     });
@@ -207,43 +260,33 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
             columnGap: token.marginXS * 3,
             rowGap: 2,
             minWidth: 0,
+            flex: 1,
           }}
         >
-          {planung && (
+          {pfad && (
             <Ortspfad farben={farben} className="lfh-ortspfad--ab-md">
-              <Breadcrumb
-                items={[
-                  { title: <ListenRueckweg to={planungenPfad()}>Planungen</ListenRueckweg> },
-                  {
-                    title: (
-                      <ListenRueckweg to={planungPfad(planung.id)}>
-                        {planung.bezeichnung}
-                      </ListenRueckweg>
-                    ),
-                  },
-                  { title: 'Karte' },
-                ]}
-              />
+              <Breadcrumb items={pfad} />
             </Ortspfad>
           )}
           <Typography.Title level={1} style={seitentitelStil(farben)}>
             Karte
           </Typography.Title>
-          {planung && <span data-lfh="seitenkopf-meta">{planung.bezeichnung}</span>}
+          {meta != null && <span data-lfh="seitenkopf-meta">{meta}</span>}
         </div>
+        {aktionen && <Knopfreihe data-lfh="seitenkopf-aktionen">{aktionen}</Knopfreihe>}
       </div>
     );
 
     const karte = (
       <div
         data-lfh="kartenspalte"
-        className={z?.kartenKlasse}
+        className={z.kartenKlasse}
         style={{
           flex: 1,
           minWidth: 0,
           minHeight: 0,
           position: 'relative',
-          ...(z?.stempelZeiger ? { ['--lfh-stempel-zeiger' as string]: z.stempelZeiger } : {}),
+          ...(z.stempelZeiger ? { ['--lfh-stempel-zeiger' as string]: z.stempelZeiger } : {}),
         }}
       >
         <Kartenflaeche
@@ -253,7 +296,7 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
           attribution={attribution}
           markers={[]}
           flyToZiel={flugZiel}
-          {...z?.flaeche}
+          {...z.flaeche}
           onStyleFehler={() =>
             setFallback((f) => ((f ?? basemap) === 'online' ? 'offline' : 'blind'))
           }
@@ -318,12 +361,12 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
                 }
               : undefined
           }
-          zeichen={z?.zeichen}
-          zeichenwerkzeuge={z?.zeichenwerkzeuge}
+          zeichen={z.zeichen}
+          zeichenwerkzeuge={z.zeichenwerkzeuge}
         />
-        {z?.ueberKarte}
+        {z.ueberKarte}
         <KartenFuss>
-          {z?.fuss}
+          {z.fuss}
           <MessSteuerung
             form={messen}
             quelle={messQuelle}
@@ -384,7 +427,7 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
                 }
         }
       >
-        {z?.inspector ??
+        {z.inspector ??
           (fachebeneWahl ? (
             <FachebenenInspector
               quelle={fachebeneWahl.quelle}
@@ -402,6 +445,7 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
                 nurOrte
                 ortssuche={ortssuche}
               />
+              {leisteZusatz}
               {istSchmal && <div style={{ padding: token.padding }}>{grundlageWahl}</div>}
               <FachebenenAbschnitt
                 fachebenenSichtbar={fachebenenWirksam}
@@ -429,12 +473,7 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
           display: 'flex',
           flexDirection: breit ? 'row' : 'column',
           minHeight: 0,
-          ...(z
-            ? { flex: 1 }
-            : {
-                height: 'calc(100% + var(--lfh-seiten-polsterung))',
-                marginInline: 'calc(-1 * var(--lfh-seiten-polsterung))',
-              }),
+          flex: 1,
         }}
       >
         {karte}
@@ -444,39 +483,34 @@ export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) 
 
     return (
       <FensterRahmen kopf={kopf} mindestHoehe={360}>
-        {z ? (
-          // Abgelehnte Handlungen stehen im Fluss über der Karte wie auf der Lagekarte (LFH-1077).
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              height: 'calc(100% + var(--lfh-seiten-polsterung))',
-              marginInline: 'calc(-1 * var(--lfh-seiten-polsterung))',
-              minHeight: 0,
-            }}
-          >
-            {z.fehler}
-            {flaeche}
-            {z.dialoge}
-          </div>
-        ) : (
-          flaeche
-        )}
+        {/* Abgelehnte Handlungen stehen im Fluss über der Karte wie auf der Lagekarte (LFH-1077). */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            height: 'calc(100% + var(--lfh-seiten-polsterung))',
+            marginInline: 'calc(-1 * var(--lfh-seiten-polsterung))',
+            minHeight: 0,
+          }}
+        >
+          {z.fehler}
+          {flaeche}
+          {z.dialoge}
+          {dialoge}
+        </div>
       </FensterRahmen>
     );
   };
 
-  return planung ? (
-    <PlanungZeichnen
-      planung={planung}
+  return (
+    <KartenZeichnen
+      quelle={quelle}
       kartenRef={kartenRef}
       kartenTheme={zeichenTheme}
       suchnadel={suchnadel ? { lat: suchnadel.lat, lon: suchnadel.lon } : null}
       onModus={setZeichenModus}
     >
       {seite}
-    </PlanungZeichnen>
-  ) : (
-    seite(null)
+    </KartenZeichnen>
   );
 }
