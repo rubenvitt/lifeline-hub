@@ -183,6 +183,8 @@ export interface ZonenInspectorProps {
   onPunkteBearbeiten?: () => void;
   /** „Mitte verschieben“ (LLH-1344), nur an einer Kreiszone. */
   onMitteVerschieben?: () => void;
+  /** Nur diese Zonentypen zur Wahl (Karte der Planung, LLH-2582); ohne alle passenden. */
+  typen?: readonly ZoneTyp[];
 }
 
 export default function ZonenInspector({
@@ -201,6 +203,7 @@ export default function ZonenInspector({
   matrixGesperrt = false,
   onPunkteBearbeiten,
   onMitteVerschieben,
+  typen,
 }: ZonenInspectorProps) {
   const { token } = theme.useToken();
   const gebietId = useId();
@@ -283,7 +286,9 @@ export default function ZonenInspector({
   // Die Notiz kürzt nie (LLH-1559): über der Grenze bleibt sie stehen und geht nicht hinaus.
   const notizZuLang = istZuLang(entwurf.notiz, ZONE_NOTIZ_MAX);
   const erlaubteTypen = ZONE_TYPEN.filter(
-    (t) => t.geometrie === 'beides' || t.geometrie === zone.geometrie_typ,
+    (t) =>
+      (t.geometrie === 'beides' || t.geometrie === zone.geometrie_typ) &&
+      (!typen || typen.includes(t.typ)),
   );
   const aktuellesGebiet = gebiete.find((g) => g.id === entwurf.gefahrengebiet_id) ?? null;
   const aktuellHatWarnstufen = (aktuellesGebiet?.hoechste_warnstufe ?? 'keine') !== 'keine';

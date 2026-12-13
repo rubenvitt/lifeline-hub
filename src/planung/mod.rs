@@ -28,6 +28,7 @@ use crate::personal::qualifikation_deckung::OffeneAnforderung;
 use crate::uhs::UhsTyp;
 use crate::wire_enum::wire_enum;
 
+pub mod karte;
 pub mod kopie;
 pub mod programm;
 pub mod repo;

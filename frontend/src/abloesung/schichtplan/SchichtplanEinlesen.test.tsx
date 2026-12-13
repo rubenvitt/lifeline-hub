@@ -32,6 +32,8 @@ const NULL: SchichtplanImportZaehlung = {
   programmpunkte_neu: 0,
   programmpunkte_vorhanden: 0,
   abschnitte_neu: 0,
+  zonen_neu: 0,
+  zeichen_neu: 0,
   aenderungen: 0,
 };
 
@@ -264,6 +266,10 @@ describe('SchichtplanEinlesen', () => {
     ).toEqual(['1 Abschnitt neu', '2 Einheiten neu']);
     expect(zaehlungMarken({ ...NULL, abschnitte_neu: 3, aenderungen: 3 })).toEqual([
       '3 Abschnitte neu',
+    ]);
+    expect(zaehlungMarken({ ...NULL, zonen_neu: 2, zeichen_neu: 1, aenderungen: 3 })).toEqual([
+      '2 Zonen neu',
+      '1 freies Zeichen neu',
     ]);
   });
 });

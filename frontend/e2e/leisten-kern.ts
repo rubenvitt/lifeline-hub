@@ -141,14 +141,14 @@ export async function oeffneSchnellwahl(page: Page, tippen = false): Promise<Loc
 }
 
 /**
- * „Eigenes Zeichen zusammensetzen …“ der Schnellwahl: der Zeichen-Picker als Dialog „Taktisches
- * Zeichen“ (`ZeichenWahlDialog`, bis LLH-2578).
+ * „Eigenes Zeichen zusammensetzen …“ der Schnellwahl: der Baukasten „Eigenes Zeichen“
+ * (`EigenesZeichenDialog`, LLH-2578).
  */
-export async function oeffneZeichenWahl(page: Page, tippen = false): Promise<Locator> {
+export async function oeffneBaukasten(page: Page, tippen = false): Promise<Locator> {
   const wahl = await oeffneSchnellwahl(page, tippen);
   const eigenes = wahl.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' });
   await (tippen ? eigenes.tap() : eigenes.click());
   await expect(wahl).toHaveCount(0);
   // Erst nach dem Aufzoomen messen: während der Animation skaliert `transform` jeden Kasten.
-  return dialogSteht(page, 'Taktisches Zeichen', { exact: true });
+  return dialogSteht(page, 'Eigenes Zeichen', { exact: true });
 }

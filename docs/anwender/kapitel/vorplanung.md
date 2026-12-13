@@ -2,7 +2,7 @@
 titel: Vorplanung
 gruppen: [fuehrung, administration]
 reihenfolge: 290
-quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/planung/PlanungenPage.tsx, frontend/src/planung/PlanungAnlegenDialog.tsx, frontend/src/planung/PlanungPage.tsx, frontend/src/planung/PlanungKopf.tsx, frontend/src/planung/PlanungPostenListe.tsx, frontend/src/planung/PlanungPostenDialog.tsx, frontend/src/abloesung/schichtplan/HelferListe.tsx, frontend/src/planung/PlanungSchichtplan.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/planung/planungZeilen.ts, frontend/src/planung/planungRegeln.ts, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockZeit.ts, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, frontend/src/components/AppLayout.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/planungen.ts, src/routes/planung.rs, src/planung/mod.rs, src/planung/repo.rs, src/planung/zugriff.rs, src/abloesung/schichtplan/pruefung.rs, openspec/specs/vorplanung/spec.md, frontend/src/planung/PlanungDruckPage.tsx, frontend/src/planung/ausPlanung.ts, frontend/src/abloesung/schichtplan/ausgabe/, src/abloesung/schichtplan/ausgabe/, frontend/src/planung/PlanungUebernahmeDialog.tsx, frontend/src/planung/PlanungAblauf.tsx, src/planung/programm.rs, frontend/src/abloesung/schichtplan/ImportVorschauAnsicht.tsx, src/planung/uebernahme.rs, src/abloesung/schichtplan/uebernahme/repo.rs, src/demo/entfernen.rs]
+quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/planung/PlanungenPage.tsx, frontend/src/planung/PlanungAnlegenDialog.tsx, frontend/src/planung/PlanungPage.tsx, frontend/src/planung/PlanungKopf.tsx, frontend/src/planung/PlanungPostenListe.tsx, frontend/src/planung/PlanungPostenDialog.tsx, frontend/src/abloesung/schichtplan/HelferListe.tsx, frontend/src/planung/PlanungSchichtplan.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/planung/planungZeilen.ts, frontend/src/planung/planungRegeln.ts, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockZeit.ts, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, frontend/src/components/AppLayout.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/planungen.ts, src/routes/planung.rs, src/planung/mod.rs, src/planung/repo.rs, src/planung/zugriff.rs, src/abloesung/schichtplan/pruefung.rs, openspec/specs/vorplanung/spec.md, frontend/src/planung/PlanungDruckPage.tsx, frontend/src/planung/ausPlanung.ts, frontend/src/abloesung/schichtplan/ausgabe/, src/abloesung/schichtplan/ausgabe/, frontend/src/planung/PlanungUebernahmeDialog.tsx, frontend/src/planung/PlanungAblauf.tsx, src/planung/programm.rs, frontend/src/abloesung/schichtplan/ImportVorschauAnsicht.tsx, src/planung/uebernahme.rs, src/abloesung/schichtplan/uebernahme/repo.rs, src/demo/entfernen.rs, frontend/src/karte/PlanungKartePage.tsx, frontend/src/karte/PlanungZeichnen.tsx, frontend/src/karte/KartePage.tsx, src/routes/planung_karte.rs, src/planung/karte.rs]
 ---
 
 ## Überblick
@@ -103,6 +103,24 @@ Uhrzeit, unter denselben Kopfzeilen der Abschnitte. Ein Eintrag öffnet den Dial
 Ein Punkt darf vor oder nach dem Zeitraum der Planung liegen, etwa der Aufbau am Vortag. Eine
 Planung hat höchstens 50 Programmpunkte.
 
+### Auf der Karte der Planung zeichnen
+
+1. In der Planung oben „Karte“ wählen. Die Karte der Planung öffnet sich mit Grundkarte,
+   Ortssuche, Fachebenen und Messen wie die Karte ohne Einsatz (Kapitel
+   [Karte ohne Einsatz](karte-ohne-einsatz.md)).
+2. Für Flächen und Linien „Zeichenwerkzeuge“ wählen: „Absperrbereich“, „Absperrgrenze“,
+   „Sperrgebiet“ und „Freie Skizze“, je als Fläche, Linie oder Kreis. Gezeichnet wird wie auf der
+   Lagekarte (Kapitel [Lagekarte](lagekarte.md)).
+
+   ![Karte einer Planung mit dem Absperrbereich „Festmeile“, der Absperrgrenze „Zufahrt“ und dem Sperrgebiet „Feuerwerk“ als Kreis; das Menü „Zeichenwerkzeuge“ ist offen mit Absperrbereich, Absperrgrenze, Sperrgebiet und Freie Skizze](../bilder/vorplanung/karte.png)
+
+3. Für taktische Zeichen „Zeichen“ wählen, ein Zeichen aussuchen und auf die Karte setzen.
+4. Eine Zone oder ein Zeichen auf der Karte antippen: rechts lassen sich Name, Art, Farbe und
+   Notiz ändern, Punkte bearbeiten oder die Zeichnung löschen.
+
+Gespeichert wird sofort, an der Planung. Wer die Karte offen hat, sieht Änderungen anderer ohne
+neu zu laden. Eine Planung trägt höchstens 500 Zonen und 500 Zeichen.
+
 ### Eine Planung drucken oder als Excel ausgeben
 
 1. Im Reiter „Plan“ oben im Kopf der Seite „Druckansicht“ wählen. Die Druckansicht der Planung
@@ -155,14 +173,15 @@ Für die nächste Veranstaltung gleicher Art oder nach einer Übernahme in den f
    stehen, behält die Kopie alle Zeiten.
 4. „Anlegen“ wählen. Die Kopie öffnet sich.
 
-Die Kopie bringt alles mit: Kopf mit Grenzwerten, Posten, Blöcke, Helfer mit ihren Einteilungen und
-den Ablauf. Sie ist nie übernommen, also wieder bearbeitbar und übernehmbar. Die Quelle bleibt
+Die Kopie bringt alles mit: Kopf mit Grenzwerten, Posten, Blöcke, Helfer mit ihren Einteilungen,
+den Ablauf und die Zeichnungen der Karte. Sie ist nie übernommen, also wieder bearbeitbar und übernehmbar. Die Quelle bleibt
 unverändert.
 
 ### Eine Planung löschen
 
 1. In der Planung oben rechts das Menü ⋮ öffnen und „Planung löschen“ wählen.
-2. Die Rückfrage mit „Planung löschen“ bestätigen. Posten, Blöcke, Helfer und Ablauf gehen mit.
+2. Die Rückfrage mit „Planung löschen“ bestätigen. Posten, Blöcke, Helfer, Ablauf und Zeichnungen
+   gehen mit.
 
 ## Hintergrund
 
@@ -208,7 +227,9 @@ werden Helfer im Plan des Einsatzes mit der Herkunft „vorplanung“. Jeder Blo
 und Qualifikationssoll aus der Planung mit; ein Block ohne Soll bleibt auch im Einsatz ohne. Die
 Grenzwerte der Planung gelten im Einsatz, solange er keine eigenen
 hat. Die Programmpunkte der Planung kommen in den Ablauf des Einsatzes, auch solche, deren Zeit
-schon vorbei ist. Niemand wird alarmiert oder disponiert, und niemand ist damit schon im Einsatz: wer im Plan
+schon vorbei ist. Zonen und taktische Zeichen der Karte stehen danach auf der Lagekarte des
+Einsatzes, auch wenn die Einsatz-Vorlage die Lagekarte ausblendet; die Vorschau zählt sie
+(„2 Zonen neu“, „1 freies Zeichen neu“). Niemand wird alarmiert oder disponiert, und niemand ist damit schon im Einsatz: wer im Plan
 steht, kommt wie bei jeder Schicht erst mit dem Wechsel in den Einsatz (Kapitel
 [Ablösung](abloesung.md)). Das ETB des Einsatzes vermerkt „Planung „…“ übernommen“ mit der
 Zählung.
@@ -216,7 +237,7 @@ Zählung.
 ### Nach der Übernahme
 
 Eine übernommene Planung ist schreibgeschützt: oben steht, wann und in welchen Einsatz sie ging,
-mit einem Link dorthin. Kopf, Posten, Helfer, Blöcke und Ablauf lassen sich nur noch ansehen, und eine
+mit einem Link dorthin. Kopf, Posten, Helfer, Blöcke, Ablauf und Karte lassen sich nur noch ansehen, und eine
 zweite Übernahme gibt es nicht. Die Demo-Planung „Stadtfest Musterstadt“ setzt „Neu importieren“
 der Lage Stadtfest zurück (Kapitel [Demo-Daten](demo-daten.md)). „Soll“, „Ist“, „Offen“ und „Konflikte“ bleiben auf dem Stand der
 Übernahme, auch in der Liste, die „übernommen in …“ mit der Einsatznummer nennt. Bekommt der

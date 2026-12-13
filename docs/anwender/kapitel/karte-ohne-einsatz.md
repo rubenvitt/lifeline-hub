@@ -10,7 +10,8 @@ quellen: [frontend/src/karte/KartePage.tsx, frontend/src/components/AppLayout.ts
 Die Karte ohne Einsatz zeigt eine Grundkarte mit Ortssuche, [Fachebenen](fachebenen.md),
 Messen und der eigenen Position, ohne dass ein Einsatz offen ist. Sie dient zum Nachschlagen, zur
 Vorplanung und zur Vorbereitung von Übungen. Jedes angemeldete Konto kann sie öffnen. Gezeichnet
-und gespeichert wird hier nichts; das bleibt der [Lagekarte](lagekarte.md) im Einsatz.
+und gespeichert wird hier nichts; das bleibt der [Lagekarte](lagekarte.md) im Einsatz und der
+Karte einer Planung (Kapitel [Vorplanung](vorplanung.md), „Auf der Karte der Planung zeichnen“).
 
 ## Abläufe
 

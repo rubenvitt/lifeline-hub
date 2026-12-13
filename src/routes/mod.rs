@@ -103,6 +103,7 @@ pub mod person_verletzung;
 pub mod personal;
 pub mod personal_status;
 pub mod planung;
+pub mod planung_karte;
 pub mod praesenz;
 pub mod programmpunkt;
 pub mod pzc;

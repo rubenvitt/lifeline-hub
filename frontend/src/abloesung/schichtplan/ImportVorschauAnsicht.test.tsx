@@ -34,6 +34,8 @@ function vorschau(teil: Partial<SchichtplanImportVorschau> = {}): SchichtplanImp
       programmpunkte_neu: 0,
       programmpunkte_vorhanden: 0,
       abschnitte_neu: 0,
+      zonen_neu: 0,
+      zeichen_neu: 0,
       aenderungen: 0,
     },
     abschnitte_neu: [],

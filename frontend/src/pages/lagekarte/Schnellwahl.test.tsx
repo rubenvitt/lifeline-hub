@@ -195,8 +195,16 @@ describe('Schnellwahl (LLH-2575)', () => {
     const user = userEvent.setup();
     const { props } = renderWahl();
     await user.click(screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }));
-    expect(props.onEigenes).toHaveBeenCalledWith('maus');
+    expect(props.onEigenes).toHaveBeenCalledWith('maus', null);
     expect(props.onSchliessen).toHaveBeenCalled();
+  });
+
+  it('„Eigenes Zeichen …“ nach einem Begriff: der hervorgehobene Treffer ist die Vorlage', async () => {
+    const user = userEvent.setup();
+    const { props } = renderWahl();
+    await user.keyboard('rtw');
+    await user.click(screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }));
+    expect(props.onEigenes).toHaveBeenCalledWith('maus', spec('rtw'));
   });
 
   // Die Quelle ist die des Drucks auf den Fuß, nicht die des Öffnens (Taste Z = Maus).
@@ -205,7 +213,7 @@ describe('Schnellwahl (LLH-2575)', () => {
     const eigenes = screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' });
     fireEvent.pointerDown(eigenes, { pointerType: 'touch' });
     fireEvent.click(eigenes);
-    expect(props.onEigenes).toHaveBeenCalledWith('touch');
+    expect(props.onEigenes).toHaveBeenCalledWith('touch', null);
   });
 
   it('ein Druck auf die Karte schließt nur: der folgende Klick erreicht sie nicht', () => {

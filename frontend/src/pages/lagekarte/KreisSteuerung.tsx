@@ -43,6 +43,8 @@ interface KreisSteuerungProps {
    * steht fest, der Kopf nennt den Bezirk wie das Band einer gezeichneten Fläche.
    */
   bezirk?: string;
+  /** Nur diese Zonentypen (Karte der Planung, LLH-2582); ohne alle Flächenarten. */
+  typen?: readonly ZoneTyp[];
 }
 
 /**
@@ -105,7 +107,9 @@ export default function KreisSteuerung(props: KreisSteuerungProps) {
                 aria-label="Art"
                 value={props.typ}
                 disabled={sperre}
-                options={KREIS_TYPEN.map((t) => ({ value: t.typ, label: t.label }))}
+                options={KREIS_TYPEN.filter((t) => !props.typen || props.typen.includes(t.typ)).map(
+                  (t) => ({ value: t.typ, label: t.label }),
+                )}
                 onChange={(typ) =>
                   props.onTyp(typ, typ === 'freie_skizze' ? FREIE_SKIZZE_VORGABEFARBE : undefined)
                 }

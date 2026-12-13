@@ -1245,6 +1245,50 @@ export interface PlanungUebernehmenBody extends PlanungUebernahmeBody {
   stand: number;
 }
 
+/** Fläche oder Linie der Karte einer Planung (LLH-2582); Felder englisch wie die Route. */
+export type PlanZone = S['PlanZone'];
+/** Freies taktisches Zeichen der Karte einer Planung (LLH-2582). */
+export type PlanSymbol = S['PlanSymbol'];
+/** Kein Backend-Schema: Kreis beim Anlegen einer Zone der Planung, das Polygon rechnet der Server. */
+export interface PlanKreisEingabe {
+  center_lat: number;
+  center_lon: number;
+  radius_m: number;
+}
+/** Kein Backend-Schema: `POST /api/plans/{id}/zones`, Geometrie oder Kreis wie an der Lagezone. */
+export interface PlanZoneBody {
+  kind: ZoneTyp;
+  geometry_type?: 'Polygon' | 'LineString';
+  geometry?: string;
+  circle?: PlanKreisEingabe;
+  label?: string | null;
+  color?: string | null;
+  note?: string | null;
+}
+/** Kein Backend-Schema: `PATCH /api/plans/{id}/zones/{zid}`; `null` leert. */
+export interface PlanZonePatch {
+  kind?: ZoneTyp;
+  label?: string | null;
+  color?: string | null;
+  note?: string | null;
+  circle_radius_m?: number;
+  circle_center_lat?: number;
+  circle_center_lon?: number;
+  geometry?: string;
+}
+/** Kein Backend-Schema: `POST /api/plans/{id}/free-symbols`. */
+export interface PlanSymbolBody {
+  lat: number;
+  lon: number;
+  symbol_spec: string;
+  label?: string | null;
+}
+/** Kein Backend-Schema: `PATCH /api/plans/{id}/free-symbols/{sid}`; der Ort bleibt. */
+export interface PlanSymbolPatch {
+  symbol_spec?: string;
+  label?: string | null;
+}
+
 /** Kein Backend-Schema: `POST /api/plans`; Einsatzart fehlt = Sanitätsdienst. */
 /** „Als Kopie anlegen“ (LLH-2299): `erster_tag` als `JJJJ-MM-TT`, ohne ihn bleibt der Zeitraum. */
 export interface PlanungKopierenBody {

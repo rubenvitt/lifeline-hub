@@ -13960,6 +13960,8 @@
           "programmpunkte_neu",
           "programmpunkte_vorhanden",
           "abschnitte_neu",
+          "zonen_neu",
+          "zeichen_neu",
           "aenderungen"
         ],
         "properties": {
@@ -14016,6 +14018,16 @@
           "uhs_neu": {
             "type": "integer",
             "format": "int64"
+          },
+          "zeichen_neu": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Freie taktische Zeichen der Vorplanung (LLH-2582); aus einer Datei 0."
+          },
+          "zonen_neu": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Zonen der Vorplanung, die auf die Lagekarte kommen (LLH-2582); aus einer Datei 0."
           }
         }
       },
@@ -21583,6 +21595,53 @@
           }
         }
       },
+      "PlanSymbol": {
+        "type": "object",
+        "description": "Ein freies taktisches Zeichen der Planung.",
+        "required": [
+          "id",
+          "plan_id",
+          "lat",
+          "lon",
+          "symbol_spec",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lon": {
+            "type": "number",
+            "format": "double"
+          },
+          "plan_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "symbol_spec": {
+            "type": "string",
+            "description": "Kanonische Zeichenbeschreibung (`serializeAnySpec`), wie am freien Zeichen des Einsatzes."
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
       "PlanVorlageKommen": {
         "type": "object",
         "description": "Wer laut Plan kommt: genau eine der drei Kennungen, so wie der Vollzug sie nimmt\n(`personal_id` in `besatzung`, die anderen in `uebernahme`), und die Einheit des Blocks.",
@@ -21780,6 +21839,87 @@
           "zeitpunkt": {
             "type": "string",
             "description": "Zeitpunkt laut Plan (UTC)."
+          }
+        }
+      },
+      "PlanZone": {
+        "type": "object",
+        "description": "Eine Fläche oder Linie der Planung.",
+        "required": [
+          "id",
+          "plan_id",
+          "kind",
+          "geometry_type",
+          "geometry",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "circle_center_lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Kreis um einen Punkt: alle drei gesetzt oder alle leer (wie an der Lagezone)."
+          },
+          "circle_center_lon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "circle_radius_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`#rrggbb`, nur an einer freien Skizze."
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "geometry": {
+            "type": "string",
+            "description": "GeoJSON-Geometrie als Text, wie an der Lagezone."
+          },
+          "geometry_type": {
+            "type": "string",
+            "description": "`Polygon` oder `LineString`."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LageZoneTyp"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string"
           }
         }
       },

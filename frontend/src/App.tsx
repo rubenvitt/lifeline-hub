@@ -193,6 +193,8 @@ const KartePage = lazy(() => import('./karte/KartePage'));
 const PlanungenPage = lazy(() => import('./planung/PlanungenPage'));
 const PlanungPage = lazy(() => import('./planung/PlanungPage'));
 const PlanungDruckPage = lazy(() => import('./planung/PlanungDruckPage'));
+// Karte einer Planung (LLH-2582): eigener Chunk wie `KartePage`.
+const PlanungKartePage = lazy(() => import('./karte/PlanungKartePage'));
 // Archivakte (LFH-23, LLH-1494): eigener Chunk, nur der System-Admin kommt hierher. Der Haupt-Chunk
 // liegt an der Precache-Grenze (`maximumFileSizeToCacheInBytes` in vite.config.ts).
 const ArchivAktePage = lazy(() => import('./aufbewahrung/ArchivAktePage'));
@@ -481,6 +483,14 @@ export const appRouten = createRoutesFromElements(
               element={
                 <NurMitPlanungsrecht>
                   <PlanungPage />
+                </NurMitPlanungsrecht>
+              }
+            />
+            <Route
+              path="/planungen/:planungId/karte"
+              element={
+                <NurMitPlanungsrecht>
+                  <PlanungKartePage />
                 </NurMitPlanungsrecht>
               }
             />
