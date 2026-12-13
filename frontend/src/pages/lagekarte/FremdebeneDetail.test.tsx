@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderMitProviders } from '../../test/utils';
 import type { Fremdebene } from '../../api/fremdebenen';
@@ -71,6 +71,31 @@ describe('Detailkarte eines Fremdebenen-Objekts (LLH-2099)', () => {
     expect(onUebernehmen).toHaveBeenCalledWith({
       teile: [{ art: 'flaeche', geometrie: FLAECHE }],
       zonenTyp: 'gefahrengebiet',
+    });
+  });
+
+  it('ein Punkt bekommt sein Zeichen aus dem Baukasten (LLH-2578)', async () => {
+    const onUebernehmen = vi.fn(() => Promise.resolve(true));
+    const PUNKT = { type: 'Point', coordinates: [9, 50] };
+    renderMitProviders(
+      <FremdebeneDetail
+        ebene={EBENE}
+        properties={{ name: 'H 12' }}
+        geometrie={PUNKT}
+        darfSchreiben
+        onUebernehmen={onUebernehmen}
+        onSchliessen={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Übernehmen …' }));
+    const setzen = screen.getByRole('button', { name: 'Setzen' });
+    expect(setzen).toBeDisabled();
+    const was = screen.getByRole('radiogroup', { name: 'Was ist es?' });
+    await userEvent.click(within(was).getByText('Gefahr').closest('[role="radio"]')!);
+    await userEvent.click(setzen);
+    expect(onUebernehmen).toHaveBeenCalledWith({
+      teile: [expect.objectContaining({ art: 'punkt' })],
+      spec: { zeichen_spec: '{"v":1,"spec":{"kind":"hazard"}}' },
     });
   });
 

@@ -1109,7 +1109,7 @@
     "lagekarte-smoke.spec.ts › Lagekarte: MapLibre startet, Controls leben, terra-draw greift": 18,
     "lagekarte-smoke.spec.ts › Lagekarte: Messwerkzeug misst Strecke und Fläche und schließt mit Escape": 22,
     "lagekarte-smoke.spec.ts › Lagekarte: Objektliste per Tastatur — Enter wählt, Esc führt zurück": 16,
-    "lagekarte-smoke.spec.ts › Lagekarte: das Grundzeichen-Raster schneidet keine Kachelreihe an": 16,
+    "lagekarte-smoke.spec.ts › Lagekarte: das Symbol-Raster des Baukastens schneidet keine Kachelreihe an": 16,
     "lagekarte-smoke.spec.ts › Lagekarte: die Auswahl „Stand“ zeigt die Erfassungszeit unter der Bezeichnung": 19,
     "lagekarte-smoke.spec.ts › Lagekarte: freie Zeichen › ein platziertes freies Zeichen steht sofort als `ez|`-Bild mit 68 px, auch nach einem Stilwechsel": 24,
     "lagekarte-smoke.spec.ts › Lagekarte: startet auf dem Einsatzort; die Zeitachse deckt die Karte nicht zu": 20,
