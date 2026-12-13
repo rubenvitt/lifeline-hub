@@ -18401,6 +18401,35 @@
           }
         }
       },
+      "MirrorRecipients": {
+        "type": "object",
+        "description": "Empfänger an einem Spiegel des Einsatzes, wie er sie beim letzten Abgleich genannt hat\n(LLH-2586). Wire englisch.",
+        "required": [
+          "instance"
+        ],
+        "properties": {
+          "instance": {
+            "type": "string",
+            "description": "Name der gekoppelten Instanz."
+          },
+          "links": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Ihre gültigen Links der Stufe „Lagebild“; fehlt, solange sie keine Zahl genannt hat\n(älterer Stand, vor dem ersten Abgleich)."
+          },
+          "monitors": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Ihre aktiven Anbindungen mit „Lage lesen“; fehlt wie `links`."
+          }
+        }
+      },
       "MitgliedAnzeige": {
         "type": "object",
         "description": "Mitglied eines Einsatzes für API-Antworten (mit Benutzer-Klartext, ohne Hash).",
@@ -19909,6 +19938,7 @@
         "required": [
           "links",
           "monitors",
+          "mirrors",
           "names"
         ],
         "properties": {
@@ -19916,6 +19946,13 @@
             "type": "integer",
             "format": "int64",
             "description": "Gültige Links des Lagebilds für Externe der Stufe „Lagebild“."
+          },
+          "mirrors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MirrorRecipients"
+            },
+            "description": "Gekoppelte Instanzen, die den Einsatz spiegeln, mit ihren eigenen Links und Monitoren\n(LLH-2586); nach Name geordnet."
           },
           "monitors": {
             "type": "integer",

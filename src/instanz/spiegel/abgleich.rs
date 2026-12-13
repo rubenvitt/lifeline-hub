@@ -84,6 +84,15 @@ fn reihum<T>(mut liste: Vec<T>, runde: usize) -> Vec<T> {
     liste
 }
 
+/// Die Empfänger, die ein Spiegel mit seinem Stand nennt, für `spiegel_ziel` (LLH-2586): beide
+/// oder keine, nie negativ.
+fn aussen_spalten(s: &EinsatzStand) -> (Option<i64>, Option<i64>) {
+    match s.aussen {
+        Some(a) => (Some(a.links.max(0)), Some(a.monitors.max(0))),
+        None => (None, None),
+    }
+}
+
 /// Stände der Spiegel dieser Instanz für eine Kopplung; ohne Spiegel, die gerade abgeräumt werden.
 async fn eigene_staende(
     conn: &mut SqliteConnection,
@@ -117,10 +126,12 @@ async fn eigene_staende(
             .collect(),
         naechste_runde(&RUNDE_STAENDE, kopplung_id),
     );
-    // Dazu die offenen Fragen der Bruchstelle (LLH-1641, E6).
+    // Dazu die offenen Fragen der Bruchstelle (LLH-1641, E6) und die eigenen Empfänger der
+    // Zusammenfassung (LLH-2586).
     for s in &mut staende {
         if let Some(&einsatz_id) = einsaetze.get(&s.kennung) {
             s.bruch = super::fuehrung::offene_bruch_fragen(conn, einsatz_id).await?;
+            s.aussen = Some(crate::lagebericht::aussen::zaehle(conn, einsatz_id).await?);
         }
     }
     Ok(staende)
@@ -155,6 +166,7 @@ fn auswahl_staende(zeilen: Vec<(String, i64, bool)>, runde: usize) -> Vec<Einsat
             kennung,
             stand,
             bruch: Vec::new(),
+            aussen: None,
         })
         .collect()
 }
@@ -371,14 +383,18 @@ async fn uebernehme_alle(
                 }
             }
         }
-        let bruch = match erg.einsatz_id {
-            Some(id) => super::fuehrung::offene_bruch_fragen(conn, id).await?,
-            None => Vec::new(),
+        let (bruch, aussen) = match erg.einsatz_id {
+            Some(id) => (
+                super::fuehrung::offene_bruch_fragen(conn, id).await?,
+                Some(crate::lagebericht::aussen::zaehle(conn, id).await?),
+            ),
+            None => (Vec::new(), None),
         };
         staende.push(EinsatzStand {
             kennung: l.kennung.clone(),
             stand: erg.stand,
             bruch,
+            aussen,
         });
     }
     Ok(staende)
@@ -577,13 +593,20 @@ pub async fn handle_abgleich(
         // (wie im Push aus der Antwort). Nur eigene Einsätze der Org der Zuordnung.
         for s in &anfrage.staende {
             for o in &orgs {
+                let (links, monitore) = aussen_spalten(s);
                 sqlx::query(
-                    "INSERT INTO spiegel_ziel (kopplung_org_id, einsatz_id, stand) \
-                     SELECT ?, id, ? FROM einsatz WHERE kennung = ? AND org_id = ? AND spiegel = 0 \
-                     ON CONFLICT (kopplung_org_id, einsatz_id) DO UPDATE SET stand = excluded.stand",
+                    "INSERT INTO spiegel_ziel (kopplung_org_id, einsatz_id, stand, aussen_links, \
+                       aussen_monitore) \
+                     SELECT ?, id, ?, ?, ? FROM einsatz \
+                     WHERE kennung = ? AND org_id = ? AND spiegel = 0 \
+                     ON CONFLICT (kopplung_org_id, einsatz_id) DO UPDATE SET \
+                       stand = excluded.stand, aussen_links = excluded.aussen_links, \
+                       aussen_monitore = excluded.aussen_monitore",
                 )
                 .bind(o.id)
                 .bind(s.stand)
+                .bind(links)
+                .bind(monitore)
                 .bind(&s.kennung)
                 .bind(o.org_id)
                 .execute(&mut *conn)
@@ -1125,13 +1148,19 @@ pub async fn abgleich_einmal(
                 let Some(o) = orgs.iter().find(|o| o.fremde_org_kennung == l.org) else {
                     continue;
                 };
+                let (links, monitore) = aussen_spalten(s);
                 sqlx::query(
-                    "INSERT INTO spiegel_ziel (kopplung_org_id, einsatz_id, stand) \
-                     SELECT ?, id, ? FROM einsatz WHERE kennung = ? \
-                     ON CONFLICT (kopplung_org_id, einsatz_id) DO UPDATE SET stand = excluded.stand",
+                    "INSERT INTO spiegel_ziel (kopplung_org_id, einsatz_id, stand, aussen_links, \
+                       aussen_monitore) \
+                     SELECT ?, id, ?, ?, ? FROM einsatz WHERE kennung = ? \
+                     ON CONFLICT (kopplung_org_id, einsatz_id) DO UPDATE SET \
+                       stand = excluded.stand, aussen_links = excluded.aussen_links, \
+                       aussen_monitore = excluded.aussen_monitore",
                 )
                 .bind(o.id)
                 .bind(s.stand)
+                .bind(links)
+                .bind(monitore)
                 .bind(&s.kennung)
                 .execute(&mut *conn)
                 .await?;
@@ -1156,6 +1185,22 @@ pub async fn abgleich_einmal(
                 .bind(kopplung.id)
                 .execute(&mut *conn)
                 .await?;
+                // Die Empfänger am Spiegel gelten auch ohne Lieferung (LLH-2586).
+                if s.aussen.is_some() {
+                    let (links, monitore) = aussen_spalten(s);
+                    sqlx::query(
+                        "UPDATE spiegel_ziel SET aussen_links = ?, aussen_monitore = ? \
+                         WHERE einsatz_id IN (SELECT id FROM einsatz WHERE kennung = ? AND spiegel = 0) \
+                         AND kopplung_org_id IN \
+                           (SELECT id FROM instanz_kopplung_org WHERE kopplung_id = ?)",
+                    )
+                    .bind(links)
+                    .bind(monitore)
+                    .bind(&s.kennung)
+                    .bind(kopplung.id)
+                    .execute(&mut *conn)
+                    .await?;
+                }
             }
             // Bruchstellen vor den Lieferungen klären (LLH-1641, E6).
             let geklaert = super::fuehrung::uebernimm_bruch_antworten(
