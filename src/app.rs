@@ -165,6 +165,11 @@ const STAMMDATEN_IMPORT_BODY_MAX: usize = 2 * 1024 * 1024 + 512 * 1024;
 /// Feldmeldung) die wirksame Grenze.
 const GEOMETRIE_BODY_MAX: usize = 256 * 1024 + 64 * 1024;
 
+/// „Ablegen“ einer Skizze (LLH-2583): Name und alle Zeichnungen der Karte ohne Einsatz in einem
+/// Body (bis 500 Zonen, je Geometrie bis 256 KiB in der Prüfung). Darüber 413; die Grenzen je
+/// Skizze (400/422) bleiben die wirksame Meldung für übliche Größen.
+const SKIZZE_BODY_MAX: usize = 1024 * 1024;
+
 /// Absturzbericht des Clients (LLH-1822, `routes::client_fehler`): Routenmuster, Version, Meldung
 /// bis 500 und Stack bis 2000 Zeichen passen auch mit Umlauten und Escapes hinein. Enger als
 /// `JSON_BODY_MAX`, weil jede Sitzung den Bericht je Anfrage schicken kann.
@@ -2408,6 +2413,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/free-symbols/{zid}",
             delete(routes::freies_zeichen::aufloesen),
         )
+        // LLH-2583: Skizze der Karte ohne Einsatz auf die Lagekarte übernehmen (ADR-0182).
+        .route(
+            "/api/incidents/{id}/sketches/{sid}/transfer",
+            post(routes::skizze::in_einsatz),
+        )
         .route(
             "/api/incidents/{id}/map/background-images",
             get(routes::karte_hintergrundbild::liste),
@@ -3024,6 +3034,43 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/plans/{id}/free-symbols/{sid}",
             patch(routes::planung_karte::zeichen_aendern)
                 .delete(routes::planung_karte::zeichen_loeschen),
+        )
+        // LLH-2583: Skizzen an der Karte ohne Einsatz (ADR-0182); nur Konten, keine Geräte.
+        .route("/api/sketches", get(routes::skizze::liste))
+        .route(
+            "/api/sketches",
+            post(routes::skizze::anlegen).layer(DefaultBodyLimit::max(SKIZZE_BODY_MAX)),
+        )
+        .route(
+            "/api/sketches/{id}",
+            get(routes::skizze::laden)
+                .patch(routes::skizze::aendern)
+                .delete(routes::skizze::loeschen),
+        )
+        .route("/api/sketches/{id}/zones", get(routes::skizze::zonen))
+        .route(
+            "/api/sketches/{id}/zones",
+            post(routes::skizze::zone_anlegen).layer(DefaultBodyLimit::max(GEOMETRIE_BODY_MAX)),
+        )
+        .route(
+            "/api/sketches/{id}/zones/{zid}",
+            patch(routes::skizze::zone_aendern).layer(DefaultBodyLimit::max(GEOMETRIE_BODY_MAX)),
+        )
+        .route(
+            "/api/sketches/{id}/zones/{zid}",
+            delete(routes::skizze::zone_loeschen),
+        )
+        .route(
+            "/api/sketches/{id}/free-symbols",
+            get(routes::skizze::zeichen).post(routes::skizze::zeichen_anlegen),
+        )
+        .route(
+            "/api/sketches/{id}/free-symbols/{sid}",
+            patch(routes::skizze::zeichen_aendern).delete(routes::skizze::zeichen_loeschen),
+        )
+        .route(
+            "/api/plans/{id}/sketches/{sid}/transfer",
+            post(routes::skizze::in_planung),
         )
         // LLH-2299: Kopie einer Planung, auch einer übernommenen.
         .route("/api/plans/{id}/copy", post(routes::planung::kopieren))

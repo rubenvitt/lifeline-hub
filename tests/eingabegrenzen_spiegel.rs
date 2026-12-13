@@ -304,6 +304,7 @@ fn backend() -> BTreeMap<&'static str, usize> {
         ("PLANUNG_ABSCHNITT_MAX", planung::ABSCHNITT_MAX),
         ("PLANUNG_ORT_MAX", planung::ORT_MAX),
         ("PLANUNG_POSTEN_MAX", planung::POSTEN_MAX as usize),
+        ("SKIZZE_NAME_MAX", lifeline_hub::skizze::NAME_MAX),
         (
             "PLANUNG_ZEITRAUM_MAX_TAGE",
             planung::ZEITRAUM_MAX_TAGE as usize,

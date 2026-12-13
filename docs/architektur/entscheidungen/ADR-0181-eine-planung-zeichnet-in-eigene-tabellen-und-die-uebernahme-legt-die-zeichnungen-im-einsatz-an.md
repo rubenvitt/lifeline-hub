@@ -49,7 +49,7 @@ verlange 'PlanungsZugriff' 'src/routes/planung_karte.rs'
 verlange 'karte::paket_tx' 'src/planung/uebernahme.rs'
 verlange 'karte::kopieren_tx' 'src/planung/kopie.rs'
 verlange 'export function planungAblage' 'frontend/src/pages/lagekarte/zeichnungsAblage.ts'
-verbiete '/api/incidents' 'frontend/src/karte/KartePage.tsx' 'frontend/src/karte/PlanungZeichnen.tsx' 'frontend/src/karte/PlanungKartePage.tsx'
+verbiete '/api/incidents' 'frontend/src/karte/KartePage.tsx' 'frontend/src/karte/KartenZeichnen.tsx' 'frontend/src/karte/PlanungKartePage.tsx'
 ```
 
 ## Kontext

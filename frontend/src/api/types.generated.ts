@@ -9884,6 +9884,79 @@ export interface components {
              */
             beendet: number;
         };
+        /** @description Eine Skizze, wie die Liste und die Seite sie zeigen. */
+        Sketch: {
+            /** @description Löschen darf der Ersteller, an einer geteilten Skizze auch der Admin. */
+            can_delete: boolean;
+            created_at: string;
+            /** @description Anzeigename des Erstellers. */
+            created_by_name: string;
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description Das angemeldete Konto hat sie angelegt: nur dann ändern, teilen und übernehmen bleibt
+             *     allen, die sie lesen.
+             */
+            is_own: boolean;
+            name: string;
+            /** @description Für die ganze Organisation lesbar; sonst sieht sie nur der Ersteller. */
+            shared: boolean;
+            /** Format: int64 */
+            symbol_count: number;
+            updated_at: string;
+            /** Format: int64 */
+            zone_count: number;
+        };
+        /** @description Ein freies taktisches Zeichen einer Skizze (Form wie `PlanSymbol`). */
+        SketchSymbol: {
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            label?: string | null;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
+            /** Format: int64 */
+            sketch_id: number;
+            /** @description Kanonische Zeichenbeschreibung (`serializeAnySpec`), wie am freien Zeichen des Einsatzes. */
+            symbol_spec: string;
+            updated_at: string;
+        };
+        /** @description Was eine Übernahme kopiert hat: so viele Zonen und freie Zeichen. */
+        SketchTransferResult: {
+            /** Format: int64 */
+            symbols: number;
+            /** Format: int64 */
+            zones: number;
+        };
+        /** @description Eine Fläche oder Linie einer Skizze (Form wie `PlanZone`). */
+        SketchZone: {
+            /**
+             * Format: double
+             * @description Kreis um einen Punkt: alle drei gesetzt oder alle leer (wie an der Lagezone).
+             */
+            circle_center_lat?: number | null;
+            /** Format: double */
+            circle_center_lon?: number | null;
+            /** Format: double */
+            circle_radius_m?: number | null;
+            /** @description `#rrggbb`, nur an einer freien Skizze. */
+            color?: string | null;
+            created_at: string;
+            /** @description GeoJSON-Geometrie als Text, wie an der Lagezone. */
+            geometry: string;
+            /** @description `Polygon` oder `LineString`. */
+            geometry_type: string;
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["LageZoneTyp"];
+            label?: string | null;
+            note?: string | null;
+            /** Format: int64 */
+            sketch_id: number;
+            updated_at: string;
+        };
         SkizzenBereich: {
             bezeichnung: string;
             /** Format: double */

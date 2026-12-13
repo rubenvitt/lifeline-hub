@@ -43,6 +43,11 @@ export function kartePfad(): string {
   return '/karte';
 }
 
+/** Eine Skizze an der Karte ohne Einsatz (LLH-2583). */
+export function skizzePfad(skizzeId: number): string {
+  return `/karte/skizzen/${skizzeId}`;
+}
+
 /** Liste der Planungen ohne Einsatz (LLH-1561, Ebene 1). */
 export function planungenPfad(): string {
   return '/planungen';

@@ -246,6 +246,8 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
     ("/api/incidents/{id}/sectors", Some("einsatzabschnitte")),
     ("/api/incidents/{id}/zones", Some("lagekarte")),
     ("/api/incidents/{id}/free-symbols", Some("lagekarte")),
+    // Übernahme einer Skizze der Karte ohne Einsatz (LLH-2583) schreibt auf die Lagekarte.
+    ("/api/incidents/{id}/sketches", Some("lagekarte")),
     // Hintergrundbilder und Führungskräfte-Positionen leben auf der Lagekarte.
     ("/api/incidents/{id}/map", Some("lagekarte")),
     // Wetter & Pegel (LFH-633): nur der Wetter-Endpunkt ist am Modul gegatet. Der

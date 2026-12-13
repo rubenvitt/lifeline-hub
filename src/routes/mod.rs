@@ -112,6 +112,7 @@ pub mod schaden_anhang;
 pub mod schichtmodell;
 pub mod shell;
 pub mod sitzung;
+pub mod skizze;
 pub mod speicher_belegung;
 pub mod sprechgruppe;
 pub mod stammdaten_eingang;
@@ -132,6 +133,7 @@ pub mod vorlagendokument;
 pub mod web_push;
 pub mod wetter;
 pub mod zeichen_begriff;
+pub mod zeichnung;
 pub mod zeitachse;
 pub mod zugangsprotokoll;
 
