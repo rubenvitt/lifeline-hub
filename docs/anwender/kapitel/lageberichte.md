@@ -238,15 +238,16 @@ dort unter der Überschrift „Lagebericht“, und an die
 [externen Lagemonitore](externe-lagemonitore.md). Sie geht so hinaus, wie sie freigegeben ist;
 Namen gehören vor der Freigabe nicht hinein. Im Entwurf steht deshalb unter der Überschrift
 „Zusammenfassung“, wohin sie geht, etwa „Geht mit der Freigabe nach außen: an 2 Lagebild-Links
-und 1 externen Monitor. Keine Namen.“ Gezählt werden die gültigen Links der Stufe „Lagebild“ und
-die aktiven Anbindungen mit „Lage lesen“, für die der Einsatz freigegeben ist. Liegt der Einsatz
-an einer gekoppelten Instanz als Spiegel, zeigen auch deren Links und Monitore die
-Zusammenfassung; der Satz nennt sie getrennt, etwa „Geht mit der Freigabe nach außen: hier an
-1 Lagebild-Link, über „Kreis Musterstadt“ an 2 Lagebild-Links. Keine Namen.“ Ihre Zahlen
-stammen vom letzten Abgleich. Hat der Spiegel noch keine genannt, etwa vor dem ersten Abgleich
-oder mit einem älteren Stand, endet der Satz mit „dazu, was „Kreis Musterstadt“ ausgibt“. Ohne
-Empfänger steht dort, dass sie an Lagebild-Links und externe Monitore geht, sobald welche
-ausgegeben sind: ein Link, der nach der Freigabe ausgegeben wird, zeigt die schon freigegebene
+und 1 externen Monitor. Namen gehören nicht hinein.“ Gezählt werden die gültigen Links der
+Stufe „Lagebild“ und die aktiven Anbindungen mit „Lage lesen“, für die der Einsatz freigegeben
+ist. Liegt der Einsatz an einer gekoppelten Instanz als Spiegel, zeigen auch deren Links und
+Monitore die Zusammenfassung; der Satz nennt sie getrennt, etwa „Geht mit der Freigabe nach
+außen: hier an 1 Lagebild-Link, über „Kreis Musterstadt“ an 2 Lagebild-Links. Namen gehören
+nicht hinein.“ Ihre Zahlen stammen vom letzten Abgleich. Hat der Spiegel noch keine genannt,
+etwa vor dem ersten Abgleich oder mit einem älteren Stand, endet der Satz mit „dazu, was „Kreis
+Musterstadt“ ausgibt“. Ohne Empfänger steht dort, dass sie an Lagebild-Links und externe
+Monitore geht, sobald welche ausgegeben sind: ein Link, der nach der Freigabe ausgegeben wird,
+zeigt die schon freigegebene
 Zusammenfassung.
 
 Vor der Freigabe vergleicht der Server die Wörter der Zusammenfassung mit den Namen der Personen

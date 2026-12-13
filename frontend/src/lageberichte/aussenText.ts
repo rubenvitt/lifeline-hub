@@ -51,10 +51,10 @@ export function aussenSatz({ links, monitors, mirrors = [] }: Empfaenger): strin
       : '';
   if (!hier && ueber.length === 0) {
     // Ein Link kann nach der Freigabe noch ausgegeben werden und zeigt sie dann.
-    return `Geht mit der Freigabe an Lagebild-Links und externe Monitore, sobald welche ausgegeben sind${dazu}. Keine Namen.`;
+    return `Geht mit der Freigabe an Lagebild-Links und externe Monitore, sobald welche ausgegeben sind${dazu}. Namen gehören nicht hinein.`;
   }
   const orte = hier ? [ueber.length > 0 ? `hier an ${hier}` : `an ${hier}`, ...ueber] : ueber;
-  return `Geht mit der Freigabe nach außen: ${orte.join(', ')}${dazu}. Keine Namen.`;
+  return `Geht mit der Freigabe nach außen: ${orte.join(', ')}${dazu}. Namen gehören nicht hinein.`;
 }
 
 /** Grund für „Trotzdem freigeben“, wenn die Zusammenfassung Namen aus dem Einsatz nennt. */

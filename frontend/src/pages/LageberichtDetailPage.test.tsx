@@ -452,7 +452,7 @@ describe('LageberichtDetailPage — gescheiterte Freigabe (LFH-535)', () => {
 
 describe('LageberichtDetailPage — Zusammenfassung geht nach außen (LLH-2334)', () => {
   const satz =
-    'Geht mit der Freigabe nach außen: an 2 Lagebild-Links und 1 externen Monitor. Keine Namen.';
+    'Geht mit der Freigabe nach außen: an 2 Lagebild-Links und 1 externen Monitor. Namen gehören nicht hinein.';
 
   beforeEach(() => {
     vi.mocked(einsaetzeApi.ladeEinsatz).mockResolvedValue({
@@ -491,6 +491,8 @@ describe('LageberichtDetailPage — Zusammenfassung geht nach außen (LLH-2334)'
         'Die Zusammenfassung enthält einen Namen aus dem Einsatz: Müller.',
       ),
     );
+    // Das Gebot liest sich neben der Warnung nicht als Feststellung (LLH-2592).
+    expect(dialog).not.toHaveTextContent('Keine Namen');
     expect(lageberichteApi.pruefeAussen).toHaveBeenCalledWith(1, 'Herr Müller versorgt.');
     expect(await within(dialog).findByRole('button', { name: 'Trotzdem freigeben' })).toBeEnabled();
   });
