@@ -7,6 +7,7 @@ import {
   type WerkzeugEntwurf,
   type WerkzeugForm,
 } from './werkzeugZeilen';
+import type { ZoneTyp } from '../../api/types';
 import { ZONE_TYPEN } from './zonenStil';
 
 /** Breite der Fläche, wo die Karte sie hergibt; schmaler nimmt sie die ganze Fuß-Breite. */
@@ -34,6 +35,8 @@ export interface WerkzeugmenueProps {
   onZone: (entwurf: WerkzeugEntwurf) => void;
   /** Der Knopf „Zeichenwerkzeuge“: Fokus zurück, und ein Druck darauf ist kein Außenklick. */
   knopf: () => HTMLElement | null;
+  /** Nur diese Zonentypen (Karte der Planung, LLH-2582); ohne alle. */
+  typen?: readonly ZoneTyp[];
 }
 
 /**
@@ -48,7 +51,13 @@ export interface WerkzeugmenueProps {
  * ein Druck außerhalb von Menü und Knopf schließt es. Jeder Eintrag schließt es und gibt den
  * Fokus an den Knopf.
  */
-export default function Werkzeugmenue({ id, onSchliessen, onZone, knopf }: WerkzeugmenueProps) {
+export default function Werkzeugmenue({
+  id,
+  onSchliessen,
+  onZone,
+  knopf,
+  typen,
+}: WerkzeugmenueProps) {
   const { token, rollen } = useRollen();
   const flaecheId = useId();
   const menueRef = useRef<HTMLDivElement>(null);
@@ -140,12 +149,14 @@ export default function Werkzeugmenue({ id, onSchliessen, onZone, knopf }: Werkz
         <Augenbraue als="div" id={flaecheId}>
           Flächen und Linien
         </Augenbraue>
-        {werkzeugZeilen(ZONE_TYPEN).map((z) => (
-          <div key={z.typ} style={{ display: 'flex', flexWrap: 'wrap', gap: abstand }}>
-            {formKnopf(z.haupt, true)}
-            {z.weitere.map((f) => formKnopf(f, false))}
-          </div>
-        ))}
+        {werkzeugZeilen(typen ? ZONE_TYPEN.filter((t) => typen.includes(t.typ)) : ZONE_TYPEN).map(
+          (z) => (
+            <div key={z.typ} style={{ display: 'flex', flexWrap: 'wrap', gap: abstand }}>
+              {formKnopf(z.haupt, true)}
+              {z.weitere.map((f) => formKnopf(f, false))}
+            </div>
+          ),
+        )}
       </div>
     </div>
   );

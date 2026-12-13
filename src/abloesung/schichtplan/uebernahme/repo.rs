@@ -21,9 +21,9 @@ use super::abgleich::{
 };
 use super::{
     BlockZustand, Entscheidungen, ImportAuswahl, ImportMeldung, ImportVorschau, ImportZaehlung,
-    MeldungStufe, PaketPerson, PaketPostenArt, PaketProgrammpunkt, PersonAngabe,
-    PersonEntscheidung, PersonZiel, PlanPaket, PostenEntscheidung, PostenZiel, QualiAngabe,
-    Treffer, TrefferGrund, VorschauBlock, VorschauPerson, VorschauPosten, WahlEintrag,
+    MeldungStufe, PaketPerson, PaketPostenArt, PaketProgrammpunkt, PaketZeichen, PaketZone,
+    PersonAngabe, PersonEntscheidung, PersonZiel, PlanPaket, PostenEntscheidung, PostenZiel,
+    QualiAngabe, Treffer, TrefferGrund, VorschauBlock, VorschauPerson, VorschauPosten, WahlEintrag,
 };
 use crate::abloesung::schichtplan::plan_repo;
 use crate::abloesung::schichtplan::repo::{grenzwerte, load_soll_vorgabe_tx, Einsatzplan};
@@ -412,6 +412,9 @@ pub struct Planung {
     grenzwerte: Option<(Option<i64>, Option<i64>)>,
     /// Programmpunkte, die das Übernehmen anlegt (ohne die, die der Einsatz schon hat).
     programmpunkte: Vec<PaketProgrammpunkt>,
+    /// Zeichnungen der Vorplanung (LLH-2582): kommen ohne Abgleich auf die Lagekarte.
+    zonen: Vec<PaketZone>,
+    zeichen: Vec<PaketZeichen>,
     /// Ein neuer Posten verlangt ein Modul, das der Benutzer nicht hat (403 beim Übernehmen).
     pub fehlende_rechte: bool,
 }
@@ -1074,6 +1077,8 @@ pub fn planen(
         programmpunkte_neu: programmpunkte.len() as i64,
         programmpunkte_vorhanden,
         abschnitte_neu: gebraucht_abschnitte.len() as i64,
+        zonen_neu: paket.zonen.len() as i64,
+        zeichen_neu: paket.zeichen.len() as i64,
         aenderungen: 0,
     };
     zaehlung.summe();
@@ -1184,6 +1189,8 @@ pub fn planen(
         bloecke: gruppen,
         grenzwerte,
         programmpunkte,
+        zonen: paket.zonen.clone(),
+        zeichen: paket.zeichen.clone(),
         fehlende_rechte,
     })
 }
@@ -1541,6 +1548,9 @@ pub struct Geschrieben {
     pub einheit_ids: Vec<i64>,
     pub uhs_ids: Vec<i64>,
     pub etb_ids: Vec<i64>,
+    /// Zonen und freie Zeichen, die die Vorplanung auf die Lagekarte bringt (LLH-2582).
+    pub zone_ids: Vec<i64>,
+    pub zeichen_ids: Vec<i64>,
 }
 
 /// Die Fehler einer Planung als 422 mit Zeilen (`art = dateizeile`, `id` = Zeile, 0 ohne).
@@ -1885,6 +1895,45 @@ pub async fn write_tx(
         .await?;
     }
 
+    // Zeichnungen der Vorplanung (LLH-2582): auf allen Ansichten, ohne Bezirk; wer übernimmt,
+    // gilt als Urheber. Die Lagekarte darf dafür auch aus sein (Freigabe Ruben 12.12.2026).
+    for z in &planung.zonen {
+        let id = crate::lage_zone::repo::anlegen_tx(
+            &mut *conn,
+            einsatz_id,
+            crate::lage_zone::repo::ZoneNeu {
+                typ: z.typ.as_str(),
+                geometrie_typ: &z.geometrie_typ,
+                geometrie: &z.geometrie,
+                label: z.label.as_deref(),
+                farbe: z.farbe.as_deref(),
+                notiz: z.notiz.as_deref(),
+                ansicht_id: None,
+                evakuierungsbezirk_id: None,
+                kreis: z.kreis,
+                erstellt_von: benutzer_id,
+            },
+        )
+        .await?;
+        ergebnis.zone_ids.push(id);
+    }
+    for z in &planung.zeichen {
+        let id = crate::freies_zeichen::repo::anlegen_tx(
+            &mut *conn,
+            einsatz_id,
+            crate::freies_zeichen::repo::ZeichenNeu {
+                lat: z.lat,
+                lon: z.lon,
+                zeichen_spec: &z.zeichen_spec,
+                label: z.label.as_deref(),
+                ansicht_id: None,
+                erstellt_von: benutzer_id,
+            },
+        )
+        .await?;
+        ergebnis.zeichen_ids.push(id);
+    }
+
     ergebnis.etb_ids.push(
         crate::etb::system_audit_tx(
             &mut *conn,
@@ -1941,6 +1990,15 @@ pub fn etb_text(anlass: &str, z: &ImportZaehlung) -> String {
         teile.push(format!(
             "{} neu",
             mehrzahl(z.programmpunkte_neu, "Programmpunkt", "Programmpunkte")
+        ));
+    }
+    if z.zonen_neu > 0 {
+        teile.push(format!("{} neu", mehrzahl(z.zonen_neu, "Zone", "Zonen")));
+    }
+    if z.zeichen_neu > 0 {
+        teile.push(format!(
+            "{} neu",
+            mehrzahl(z.zeichen_neu, "freies Zeichen", "freie Zeichen")
         ));
     }
     if teile.is_empty() {

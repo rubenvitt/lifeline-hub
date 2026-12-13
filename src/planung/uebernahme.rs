@@ -321,6 +321,7 @@ async fn build_paket_tx(
         },
     );
     let programmpunkte = super::programm::paket_tx(conn, planung_id).await?;
+    let (zonen, zeichen) = super::karte::paket_tx(conn, planung_id).await?;
     Ok((
         stand,
         quelle,
@@ -330,6 +331,8 @@ async fn build_paket_tx(
             bloecke,
             personen,
             programmpunkte,
+            zonen,
+            zeichen,
         },
     ))
 }

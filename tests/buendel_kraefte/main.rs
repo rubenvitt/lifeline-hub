@@ -54,6 +54,8 @@ mod personal;
 mod personal_status;
 #[path = "../planung.rs"]
 mod planung;
+#[path = "../planung_karte.rs"]
+mod planung_karte;
 #[path = "../planung_programmpunkt.rs"]
 mod planung_programmpunkt;
 #[path = "../planung_uebernahme.rs"]

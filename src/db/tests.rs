@@ -16839,3 +16839,77 @@ async fn migration_0452_holt_die_marke_aus_sichtung_in_den_cache() {
     .unwrap();
     assert_eq!(marken, [(Some(1), None), (None, None)]);
 }
+
+/// LLH-2582: Zeichnungen der Planung gehen mit der Planung; nur die vier reinen Zeichnungstypen.
+#[tokio::test]
+async fn migration_0461_planung_zeichnung() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 461;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (_, b) = bild_grundlage(&pool).await;
+    let planung: i64 = sqlx::query_scalar(
+        "INSERT INTO planung (org_id, bezeichnung, von, bis, angelegt_von) \
+             VALUES (1, 'Stadtfest', '2026-11-14 09:00:00', '2026-11-14 23:00:00', ?) \
+             RETURNING id",
+    )
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let linie = r#"{"type":"LineString","coordinates":[[10.0,51.0],[10.1,51.1]]}"#;
+    sqlx::query(
+        "INSERT INTO planung_zone (planung_id, typ, geometrie_typ, geometrie, erstellt_von) \
+             VALUES (?, 'absperrgrenze', 'LineString', ?, ?)",
+    )
+    .bind(planung)
+    .bind(linie)
+    .bind(b)
+    .execute(&pool)
+    .await
+    .expect("Zone an der Planung");
+    sqlx::query(
+        "INSERT INTO planung_zone (planung_id, typ, geometrie_typ, geometrie) \
+             VALUES (?, 'gefahrengebiet', 'LineString', ?)",
+    )
+    .bind(planung)
+    .bind(linie)
+    .execute(&pool)
+    .await
+    .expect_err("Gefahrengebiet nur im Einsatz");
+    sqlx::query(
+        "INSERT INTO planung_zeichen (planung_id, lat, lon, zeichen_spec, erstellt_von) \
+             VALUES (?, 51.0, 10.0, '{}', ?)",
+    )
+    .bind(planung)
+    .bind(b)
+    .execute(&pool)
+    .await
+    .expect("Zeichen an der Planung");
+    sqlx::query(
+        "INSERT INTO planung_zeichen (planung_id, lat, lon, zeichen_spec) \
+             VALUES (9999, 51.0, 10.0, '{}')",
+    )
+    .execute(&pool)
+    .await
+    .expect_err("nur an einer Planung");
+
+    sqlx::query("DELETE FROM planung WHERE id = ?")
+        .bind(planung)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let rest: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM planung_zone), (SELECT COUNT(*) FROM planung_zeichen)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rest, (0, 0), "gehen mit der Planung");
+}
