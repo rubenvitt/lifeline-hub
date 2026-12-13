@@ -78,7 +78,7 @@ import Kartenflaeche, {
 import { kontextEintraege, kontextMenueItems, kopiereKoordinate } from './lagekarte/kontextmenue';
 import SchnellwahlAnker, { OrtsRing } from './lagekarte/SchnellwahlAnker';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
-import ZeichenWahlDialog from './lagekarte/ZeichenWahlDialog';
+import EigenesZeichenDialog from './lagekarte/EigenesZeichenDialog';
 import Werkzeugmenue from './lagekarte/Werkzeugmenue';
 import Schnellwahl, { type SchnellwahlProps } from './lagekarte/Schnellwahl';
 import type { GriffModus, KantenAus } from './lagekarte/bildGriffe';
@@ -254,15 +254,15 @@ export default function LagekartePage() {
   }, []);
   // Livebild der Drohne (LLH-2107): die Quelle, deren Fenster über der Karte steht.
   const [livebildQuelle, setLivebildQuelle] = useState<string | null>(null);
-  // `punkt`: aus der Schnellwahl am Punkt geöffnet; das Zeichen entsteht dort statt im Stempel.
+  // Baukasten „Eigenes Zeichen“ aus der Schnellwahl (LLH-2578), mit dem hervorgehobenen Treffer.
+  // `punkt`: aus der Schnellwahl am Punkt geöffnet (LLH-2576); das Zeichen entsteht dort statt im
+  // Stempel.
   const [zeichenWahl, setZeichenWahl] = useState<{
     offen: boolean;
     quelle: 'maus' | 'touch';
+    vorlage: string | null;
     punkt?: KartenKontextPunkt;
-  }>({
-    offen: false,
-    quelle: 'maus',
-  });
+  }>({ offen: false, quelle: 'maus', vorlage: null });
   // Laufende Messung: die Karte meldet, nur das Mess-Band rendert mit (`messQuelle.ts`).
   const messQuelle = useMemo(() => erzeugeMessQuelle(), []);
 
@@ -1928,7 +1928,8 @@ export default function LagekartePage() {
         benennung,
         nachErfolg: () => setOrtWahl((offen) => (offen?.nr === o.nr ? null : offen)),
       }),
-    onEigenes: (quelle) => setZeichenWahl({ offen: true, quelle, punkt: o.punkt }),
+    onEigenes: (quelle, vorlage) =>
+      setZeichenWahl({ offen: true, quelle, vorlage, punkt: o.punkt }),
     ort: {
       koordinate: formatKoordinate(o.punkt.lat, o.punkt.lng),
       laeuft: zeichenAnPunktLaeuft,
@@ -2123,7 +2124,7 @@ export default function LagekartePage() {
             quelle={schnellwahl.quelle}
             onSchliessen={() => setSchnellwahl(null)}
             onWahl={onZeichenPlatzierenStart}
-            onEigenes={(quelle) => setZeichenWahl({ offen: true, quelle })}
+            onEigenes={(quelle, vorlage) => setZeichenWahl({ offen: true, quelle, vorlage })}
             knopf={() => document.querySelector<HTMLElement>(`[data-lfh="${ZEICHEN_KNOPF}"]`)}
           />
         )}
@@ -2555,18 +2556,21 @@ export default function LagekartePage() {
           {karte}
           {leiste}
         </div>
-        {/* „Eigenes Zeichen zusammensetzen …“ der Schnellwahl (LLH-2575; bis LLH-2578 der Picker als
-            Dialog), Entwurf bleibt. Aus der Schnellwahl am Punkt entsteht das Zeichen dort
-            (LLH-2576), sonst beginnt der Stempel. */}
+        {/* „Eigenes Zeichen zusammensetzen …“ der Schnellwahl (LLH-2575): der Baukasten (LLH-2578).
+            Aus der Schnellwahl am Punkt entsteht das Zeichen dort („Setzen“, LLH-2576), sonst
+            startet „Stempeln“ den Stempel. */}
         {darfSchreiben && (
-          <ZeichenWahlDialog
+          <EigenesZeichenDialog
             offen={zeichenWahl.offen}
+            vorlage={zeichenWahl.vorlage}
+            zweck={zeichenWahl.punkt ? 'hier' : 'setzen'}
             quelle={zeichenWahl.quelle}
-            onPlatzieren={(spec) => {
+            onFertig={(zeichenSpec) => {
               const punkt = zeichenWahl.punkt;
               setZeichenWahl((z) => ({ ...z, offen: false }));
-              if (punkt) legeZeichenAnPunkt(spec, punkt, { fehlerAmRand: true });
-              else onZeichenPlatzierenStart(spec);
+              if (punkt)
+                legeZeichenAnPunkt({ zeichen_spec: zeichenSpec }, punkt, { fehlerAmRand: true });
+              else onZeichenPlatzierenStart({ zeichen_spec: zeichenSpec });
             }}
             onAbbrechen={() => setZeichenWahl((z) => ({ ...z, offen: false }))}
           />

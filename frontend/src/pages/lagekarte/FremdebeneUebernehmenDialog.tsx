@@ -1,7 +1,7 @@
 /**
  * „Übernehmen als …“ (LLH-2129): wählt die Zonenart, in die eine Fläche oder Linie aus einer
  * Fremdebene übernommen wird. Arten und Vorgabe aus `zonenArtenFuer` (Quelle `ZONE_TYPEN`).
- * Gestalt wie `ZeichenWahlDialog`: kein `<Form>`, ein Tipp neben den Dialog verwirft nichts.
+ * Gestalt wie `EigenesZeichenDialog`: kein `<Form>`, ein Tipp neben den Dialog verwirft nichts.
  */
 import { useState } from 'react';
 import { Button, Modal, Radio, Space, Typography } from 'antd';

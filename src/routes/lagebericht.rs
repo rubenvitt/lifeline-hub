@@ -163,6 +163,29 @@ pub async fn language_model(
     Ok(Json(LanguageModelAvailability { available }))
 }
 
+/// POST /api/incidents/{id}/situation-reports/outbound-check — wohin die Zusammenfassung geht
+/// und welche Wörter des Texts Namen aus dem Einsatz sind (LLH-2334). Schreibrecht wie die
+/// Freigabe, für die er prüft: ein Beobachter erfährt keine Namen. Verglichen wird nur mit Namen,
+/// die der Aufrufer selbst lesen darf (Personen bzw. Personal), sonst wäre die Prüfung ein Orakel,
+/// ob jemand im Einsatz geführt wird. POST, weil der Text nicht in die Adresse gehört; schreibt
+/// nichts.
+pub async fn outbound_check(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Lageberichte>,
+    JsonBody(body): JsonBody<crate::lagebericht::aussen::OutboundCheckRequest>,
+) -> Result<Json<crate::lagebericht::aussen::OutboundCheck>, AppError> {
+    let quellen = crate::lagebericht::aussen::Namensquellen {
+        // Leseweg: Namen der Personen nur zum Abgleich, die Antwort nennt nur Wörter des Texts.
+        personen: ctx.darf_modul(&state.pool, "personen").await?,
+        // Leseweg: Namen des Personals nur zum Abgleich, wie oben.
+        personal: ctx.darf_modul(&state.pool, "personal").await?,
+    };
+    Ok(Json(
+        crate::lagebericht::aussen::pruefe(&state.pool, ctx.einsatz.id, &body.text, quellen)
+            .await?,
+    ))
+}
+
 /// Faktenblatt eines Abschnitts (LLH-2308). Wire englisch.
 #[derive(serde::Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]

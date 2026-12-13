@@ -1013,9 +1013,9 @@ describe('LagekartePage', () => {
     const user = userEvent.setup();
     renderSeite();
     await user.click(await screen.findByText('marker-freies_zeichen-42'));
-    // FreiesZeichenInspector: Picker mit vorbelegtem Grundzeichen (das Altzeichen „stelle“ über den
-    // Leseadapter als Stelle); KEIN „Im Fach-Modul öffnen".
-    expect(await screen.findByRole('radio', { name: 'Stelle', checked: true })).toBeInTheDocument();
+    // FreiesZeichenInspector: Bezeichnung und „Zeichen tauschen …“ (LLH-2578); KEIN „Im Fach-Modul
+    // öffnen".
+    expect(await screen.findByRole('button', { name: 'Zeichen tauschen …' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Im Fachmodul öffnen/ })).not.toBeInTheDocument();
   });
 
@@ -2783,7 +2783,7 @@ describe('LagekartePage · Neuentwurf S5', () => {
     expect(within(menue).queryByRole('button', { name: 'Weitere …' })).toBeNull();
   });
 
-  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Picker als Dialog', async () => {
+  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Baukasten (LLH-2578)', async () => {
     basisHandler();
     const user = userEvent.setup();
     renderSeite();
@@ -2797,7 +2797,7 @@ describe('LagekartePage · Neuentwurf S5', () => {
     await waitFor(() =>
       expect(
         [...document.querySelectorAll<HTMLElement>('.ant-modal')].some((m) =>
-          m.textContent?.includes('Taktisches Zeichen'),
+          m.textContent?.includes('Eigenes Zeichen'),
         ),
       ).toBe(true),
     );
@@ -2818,14 +2818,18 @@ describe('LagekartePage · Neuentwurf S5', () => {
     await user.click(
       within(wahl).getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }),
     );
+    // Der Baukasten (LLH-2578) mit Zweck „hier“: Hauptknopf „Setzen“ statt „Stempeln“.
     const dialog = await waitFor(() => {
       const el = [...document.querySelectorAll<HTMLElement>('.ant-modal')].find((m) =>
-        m.textContent?.includes('Taktisches Zeichen'),
+        m.textContent?.includes('Eigenes Zeichen'),
       );
       expect(el).toBeDefined();
       return el!;
     });
-    await user.click(within(dialog).getByRole('button', { name: 'Platzieren', hidden: true }));
+    expect(within(dialog).queryByRole('button', { name: 'Stempeln', hidden: true })).toBeNull();
+    const art = within(dialog).getByRole('radiogroup', { name: 'Was ist es?', hidden: true });
+    await user.click(within(art).getByText('Einheit').closest<HTMLElement>('[role="radio"]')!);
+    await user.click(within(dialog).getByRole('button', { name: 'Setzen', hidden: true }));
     await waitFor(() =>
       expect(angelegt).toMatchObject({ lat: KONTEXT_PUNKT.lat, lon: KONTEXT_PUNKT.lng }),
     );
