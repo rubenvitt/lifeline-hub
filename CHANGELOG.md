@@ -1,3 +1,77 @@
+## [1.0.0-alpha.232](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.231...v1.0.0-alpha.232) (2026-12-13)
+
+### Wichtige Änderungen
+
+- **Sitzungs- und Anmelde-Cookies unter TLS:** Bei TLS-Betrieb (`--tls`, `--cookie-secure` oder `X-Forwarded-Proto: https`) heißen das Sitzungscookie `__Host-lifeline_sid` und das OIDC-Cookie `__Host-oidc_state`. Ein von einer Nachbar-Subdomain zugeworfenes Cookie mit dem alten Namen zählt dort nicht mehr. Ohne TLS bleiben die alten Namen.
+  - Bestehende Sitzungen werden beim ersten Aufruf über TLS einmal unter dem neuen Namen zurückgegeben. Niemand wird abgemeldet. Die Übergangsfrist für den alten Namen ist auf 30 Tage begrenzt.
+  - Die Helfer-Apps (iOS, Android) senden bei https beide Namen und bevorzugen `__Host-`.
+- **Datenbank:** Das Update ergänzt Tabellen und Spalten für eigene Zeichenbegriffe, Planungszeichnungen und die Cookie-Übergangsfrist.
+- **Helfer-Anmeldung begrenzt:**
+  - Je Organisation sind höchstens 100 offene Geräteanträge möglich. Darüber antwortet der Server mit 422 (`requests_limit`).
+  - Ein Helfergerät darf höchstens 10 neue Kopplungen in 60 Minuten anlegen. Darüber antwortet der Server mit 429 (`join_limit`) und `Retry-After`.
+  - Stammdaten → Helfergeräte zeigt beim Erreichen der Grenze einen Hinweis mit „Org-QR ersetzen …“.
+- **Ortssuche:** Die Ortssuche (`GET /api/place-search`) braucht kein Anlegerecht mehr, jedes angemeldete Konto darf sie nutzen. Ohne Sitzung antwortet sie weiterhin mit 401. Gekoppelte Geräte erreichen sie nicht.
+- **Materialstamm:** Eine Änderung am Materialstamm wird mit 409 abgelehnt, wenn das Material dadurch erst zum Gerät mit Bestandsnummer würde und gleichzeitig doppelt oder mit Menge über 1 disponiert ist. Das gilt für laufende Einsätze und für aktive Einheiten-Vorlagen.
+
+### Lagekarte
+
+- **Schnellwahl für taktische Zeichen:**
+  - Der Knopf „Zeichen“ (oder die Taste Z) öffnet im Kartenfuß eine Suche im Wortkatalog. Dazu gibt es eine „Zuletzt“-Reihe mit Kacheln, die per Ziffer wählbar sind.
+  - Eine Wahl startet den Stempel: Das Zeichen hängt am Zeiger, jeder Tipp setzt eines, jede Quittung bietet „Rückgängig“, Esc beendet.
+  - Kürzel dienen als Kartenbeschriftung.
+  - Der Schalter „Weitere platzieren“ entfällt.
+- **Zeichen direkt an der Stelle setzen:** Rechtsklick oder langer Druck auf eine freie Stelle öffnet mit Schreibrecht die Schnellwahl „Hier setzen“.
+  - Ein Tipp setzt das Zeichen sofort dort.
+  - „Koordinate kopieren“, „Messen ab hier“ und „Kreis hier“ stehen im Fuß der Schnellwahl.
+  - Am Handy erscheint die Wahl als Bahn am Kartenrand, gegenüber der Druckstelle.
+- **Baukasten „Eigenes Zeichen“:** Zeichen werden in Wörtern zusammengesetzt (Was ist es? · Aufgabe/Funktion/Symbol · Organisation · Stärke). Der Hauptknopf richtet sich nach dem Zweck (Stempeln, Setzen, Übernehmen). Der Baukasten ersetzt die bisherigen Zeichen-Dialoge.
+- **Auswahl eines gesetzten Zeichens:**
+  - Das Zeichen wird groß dargestellt.
+  - Bezeichnung und Organisation lassen sich direkt bearbeiten.
+  - „Zeichen tauschen …“ klappt die Schnellwahl auf.
+  - „Anheften“ legt bis zu vier Zeichen je Gerät in die Gruppe „Angeheftet“ (Ziffern 5 bis 8). Ist die Gruppe voll, fällt das älteste heraus, mit „Rückgängig“ in der Quittung.
+  - Meldet der Browserspeicher einen Fehler, steht „Nicht angeheftet“ direkt am Knopf.
+- **Eigene Zeichenbegriffe der Organisation:** Unter Stammdaten → Zeichenbegriffe pflegt jede Organisation eigene Begriffe mit Kürzel, Name, Suchwörtern und Zeichen.
+  - Die Schnellwahl durchsucht festen und eigenen Katalog, eigene Treffer tragen die Marke „ORG“.
+  - Schreiben dürfen Admins, lesen dürfen Stammdatenleser.
+  - Die Begriffe werden an den ELW verteilt und live aktualisiert.
+  - Übungslagen bringen den Begriff „GW-San“ mit. Beim Entfernen der Übungsdaten wird er wieder abgeräumt.
+- **Lagebild für Externe und Lagemonitor:**
+  - Die Stufe „Lagebild“ unter /extern zeichnet freie taktische Zeichen, ohne Namen. Die Stufe „Öffentlich“ zeigt weiterhin keine Zeichen.
+  - Der Lagemonitor zeigt sie bei sichtbarer Lagekarte in doppelter Größe.
+  - Zeichen zählen beim Kartenausschnitt mit, Ortsmarken weichen ihnen aus.
+- **Bearbeitungsgriffe:** Griffe für Bild, Zonen und Kreise liegen jetzt über den Kräfte-Donuts. Ein Live-Update konnte sonst einen Donut über einen Griff schieben, sodass ein Tipp den Donut statt des Griffs traf.
+
+### Karte ohne Einsatz und Vorplanung
+
+- **Neue Karte unter /karte:** Sie steht jedem angemeldeten Konto ohne laufenden Einsatz offen und bietet Grundkarte, Ortssuche, Fachebenen, Messen und Eigenposition. Der Eintrag „Karte“ steht im Benutzermenü und in der Sprungpalette. Eine Drohnenlage gibt es dort nicht. Die Suche spricht dort nicht von „Kartenobjekten“.
+- **Zeichnen an einer Planung:** Jede Planung hat eine eigene Karte (/planungen/{id}/karte, Knopf „Karte“ im Kopf der Planung).
+  - Gezeichnet werden können Absperrbereich, Absperrgrenze, Sperrgebiet, Freie Skizze und freie taktische Zeichen. Schnellwahl und Baukasten stehen wie auf der Lagekarte zur Verfügung.
+  - Die Übernahme in einen neuen Einsatz legt Zonen und Zeichen auf dessen Lagekarte an, auch wenn die Vorlage die Lagekarte ausblendet. Vorschau und Ergebnis zählen sie mit.
+  - „Als Kopie anlegen“ nimmt die Zeichnungen mit.
+  - Nach der Übernahme ist die Karte der Planung nur noch lesbar.
+
+### Lageberichte
+
+- **Empfänger sichtbar:** Der Abschnitt „Zusammenfassung“ des Lagevortrags zeigt, an wie viele Lagebild-Links und externe Monitore sie geht. Die Rückfrage zur Freigabe nennt das ebenfalls.
+- **Namenswarnung vor der Freigabe:** Nennt die Zusammenfassung einen Namen aus dem Einsatz, warnt die Rückfrage, und der Knopf heißt „Trotzdem freigeben“.
+  - Die Prüfung läuft nur mit Schreibrecht.
+  - Verglichen wird nur mit Namen, die der Aufrufer selbst lesen darf: Personen nur mit Freigabe des Moduls „personen“, Personal nur mit „personal“.
+  - Der Text ist auf 10 000 Zeichen begrenzt.
+  - Scheitert die Prüfung, geht die Freigabe nicht still durch, sondern verlangt „Trotzdem freigeben“.
+  - Während die Prüfung läuft, bleibt „Abbrechen“ bedienbar.
+- **Dokumentation:** Das Kapitel Lageberichte nennt die Überschrift im Lagebild für Externe jetzt „Lagebericht“.
+
+### Kräfte und Mittel
+
+- **Schichtplan:** Die Zeile „Pause“ steht in Raster und Handy-Liste, in Einsatz und Vorplanung, als eigene Kopfzeile in der Optik eines Abschnittskopfs. Bisher stand sie optisch unter dem letzten Abschnitt, im Einsatz unter „Ohne Abschnitt“.
+- **Helfer:** Am gespiegelten Einsatz entfällt das Band „Helfer warten“. Dort entscheidet die führende Gegenstelle über wartende Helfer, und der Hub hat keinen Knopf dafür. Der Bereich „Helfer“ zeigt weiterhin „wartet am ELW“.
+
+### Bedienung
+
+- **Benutzermenü:** „Karte“ steht jetzt im Benutzermenü statt als Link in der Kopfzeile. Die Kopfzeile bleibt am Handy einzeilig.
+- **Benutzermenü am Handy:** „Profil“ und „Karte“ stehen nebeneinander in einer Zeile, und das Menü nutzt den Platz bis zum Fensterrand. „Abmelden“ ist nicht mehr abgeschnitten, auch nicht in den Dichten „komfortabel“ und „handschuh“.
+
 ## [1.0.0-alpha.231](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.230...v1.0.0-alpha.231) (2026-12-12)
 
 ### Wichtige Änderungen
