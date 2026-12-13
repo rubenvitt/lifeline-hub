@@ -18,6 +18,10 @@ vi.mock('../pages/lagekarte/Kartenflaeche', async () => {
         <div data-testid="kartenflaeche-stub">
           <div data-testid="suchnadel">{JSON.stringify(props.suchnadel ?? null)}</div>
           <div data-testid="messen">{props.messen ?? 'aus'}</div>
+          <div data-testid="zonen">
+            {(props.zonen ?? []).map((z) => `${z.typ}:${z.label ?? ''}`).join('|')}
+          </div>
+          <div data-testid="marker">{(props.markers ?? []).map((m) => m.label).join('|')}</div>
         </div>
       );
     }),
@@ -104,5 +108,87 @@ describe('KartePage — Karte ohne Einsatz (LLH-2574)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Messen/ }));
     expect(screen.getByTestId('messen').textContent).toBe('strecke');
     expect(screen.queryByRole('button', { name: /Zeichnen|Zeichenwerkzeuge/ })).toBeNull();
+  });
+});
+
+describe('KartePage mit Planung — Karte der Planung (LLH-2582)', () => {
+  const planung = { id: 7, bezeichnung: 'Stadtfest', schreibbar: true };
+  beforeEach(() => {
+    server.use(
+      http.get('/api/plans/7/zones', () =>
+        HttpResponse.json([
+          {
+            id: 1,
+            plan_id: 7,
+            kind: 'absperrbereich',
+            geometry_type: 'Polygon',
+            geometry: JSON.stringify({
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [9.9, 51.5],
+                  [9.91, 51.5],
+                  [9.91, 51.51],
+                  [9.9, 51.5],
+                ],
+              ],
+            }),
+            label: 'Festmeile',
+            color: null,
+            note: null,
+            circle_center_lat: null,
+            circle_center_lon: null,
+            circle_radius_m: null,
+            created_at: '2026-12-12T08:00:00Z',
+            updated_at: '2026-12-12T08:00:00Z',
+          },
+        ]),
+      ),
+      http.get('/api/plans/7/free-symbols', () =>
+        HttpResponse.json([
+          {
+            id: 2,
+            plan_id: 7,
+            lat: 51.5,
+            lon: 9.9,
+            symbol_spec: '{}',
+            label: 'Sanitätsstation',
+            created_at: '2026-12-12T08:00:00Z',
+            updated_at: '2026-12-12T08:00:00Z',
+          },
+        ]),
+      ),
+    );
+  });
+
+  it('zeigt Zonen und Zeichen der Planung, ohne eine Einsatzroute zu rufen', async () => {
+    renderMitProviders(<KartePage planung={planung} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('zonen').textContent).toBe('absperrbereich:Festmeile'),
+    );
+    await waitFor(() => expect(screen.getByTestId('marker').textContent).toBe('Sanitätsstation'));
+    expect(
+      screen.getByText('Stadtfest', { selector: '[data-lfh="seitenkopf-meta"]' }),
+    ).toBeTruthy();
+    expect(anfragen.filter((u) => u.includes('/api/incidents/'))).toEqual([]);
+  });
+
+  it('bietet nur die Zonentypen der reinen Zeichnung an', async () => {
+    renderMitProviders(<KartePage planung={planung} />);
+    await userEvent.click(await screen.findByRole('button', { name: /Zeichenwerkzeuge/ }));
+    expect(await screen.findByRole('button', { name: 'Absperrbereich' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Absperrgrenze' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sperrgebiet' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gefahrengebiet' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Evakuierungsbezirk' })).toBeNull();
+  });
+
+  it('nach der Übernahme nur lesen: keine Zeichenknöpfe', async () => {
+    renderMitProviders(<KartePage planung={{ ...planung, schreibbar: false }} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('zonen').textContent).toBe('absperrbereich:Festmeile'),
+    );
+    expect(screen.queryByRole('button', { name: /Zeichenwerkzeuge/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Messen/ })).toBeTruthy();
   });
 });

@@ -1494,6 +1494,9 @@ export const globalKeys = {
   /** Liste der Planungen; zugleich Prefix jeder einzelnen Planung (LLH-1585). */
   planungen: () => [GLOBAL_KEYS.planungen] as const,
   planung: (planungId: number) => [GLOBAL_KEYS.planungen, planungId] as const,
+  /** Karte der Planung (LLH-2582): unter dem Präfix der Planung, also live mit `planung`. */
+  planungZonen: (planungId: number) => [GLOBAL_KEYS.planungen, planungId, 'zonen'] as const,
+  planungZeichen: (planungId: number) => [GLOBAL_KEYS.planungen, planungId, 'zeichen'] as const,
   planungDruck: (planungId: number) => [GLOBAL_KEYS.planungDruck, planungId] as const,
   /** Seitenkette einer Spur mit ihrem Filter. */
   zugangsprotokollSeiten: (

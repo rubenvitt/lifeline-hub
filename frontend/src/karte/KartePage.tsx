@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { message, Typography } from 'antd';
+import { Breadcrumb, message, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { ladeKarteConfig } from '../api/karte';
 import { sucheOrtInOrg } from '../api/ortSuche';
@@ -7,7 +7,9 @@ import { globalKeys } from '../api/queryKeys';
 import type { FachebeneQuelle } from '../api/fachebenen';
 import type { GefundenerOrt } from '../anzeige/ortssuche';
 import FensterRahmen from '../components/FensterRahmen';
-import { seitenkopfStil, seitentitelStil } from '../components/EinsatzSeite';
+import { ListenRueckweg } from '../components/ListenRueckweg';
+import { Ortspfad, seitenkopfStil, seitentitelStil } from '../components/EinsatzSeite';
+import { planungenPfad, planungPfad } from '../routing/deeplinks';
 import { useRollen } from '../components/instrument';
 import { useModusFarben } from '../components/rahmenStil';
 import { useViewport } from '../components/useViewport';
@@ -49,6 +51,7 @@ import {
 } from '../pages/lagekarte/useEigenposition';
 import { useFachebenen } from '../pages/lagekarte/useFachebenen';
 import { ohneAbgeschaltete } from '../pages/lagekarte/fachebenen';
+import PlanungZeichnen, { type KartenZeichnen, type PlanungKarte } from './PlanungZeichnen';
 
 /** Breite der Leiste ab `lg`, wie `LEISTE_BREITE` der Lagekarte (ein Import zöge die ganze Seite ins Bündel). */
 const LEISTE_BREITE = 300;
@@ -65,8 +68,13 @@ interface FachebenenWahl {
  * Grundkarte, Ortssuche, Fachebenen, Messen und Eigenposition für jedes angemeldete Konto. Setzt
  * Bausteine der Lagekarte zusammen und ruft nie eine Einsatzroute (`pages/lagekarte/AGENTS.md`,
  * „Karte ohne Einsatz“). Nichts wird gespeichert: Kartenwahl und Ebenen leben in der Seite.
+ *
+ * Mit `planung` ist es die Karte dieser Planung (LLH-2582, ADR-0181): dazu kommen Zonen und freie
+ * taktische Zeichen der Planung, gezeichnet mit den Werkzeugen der Lagekarte (`PlanungZeichnen`).
+ * Die Seite ruft auch dann keine Einsatzroute; die Zeichnungen gehen mit der Übernahme in den
+ * Einsatz.
  */
-export default function KartePage() {
+export default function KartePage({ planung }: { planung?: PlanungKarte } = {}) {
   const { token } = useRollen();
   const farben = useModusFarben();
   const { effektiv } = useThemeMode();
@@ -135,35 +143,10 @@ export default function KartePage() {
     return () => window.removeEventListener('keydown', taste);
   }, [messForm]);
 
-  const leistenWahl = useLeistenWahl(breit, messForm != null);
-  const leisteIstSichtbar = leisteSichtbar({
-    gemerkt: leistenWahl.wahl,
-    breit,
-    istSchmal,
-    istBeruehrung,
-    erzwungen: fachebeneWahl != null,
-    modusAktiv: messForm != null,
-    imModus: leistenWahl.imModus,
-  });
+  // Ein Modus der Planungskarte (Zeichnen, Stempel, Messen) zählt wie das Messen hier.
+  const [zeichenModus, setZeichenModus] = useState(false);
+  const leistenWahl = useLeistenWahl(breit, messForm != null || zeichenModus);
   const klapp = useBaumKlapp();
-
-  const onlineStyles = config?.online_styles ?? [];
-  const grundlageWahlen = grundlageOptionen(onlineStyles, !!config?.offline_verfuegbar);
-  const grundlageAktiv = grundlageWert(basemap, onlineStilName, onlineStyles);
-  const grundlageWahl = (
-    <GrundlageLeiste
-      einzeilig={!istSchmal}
-      blindHinweisZeigen={!istSchmal}
-      optionen={grundlageWahlen}
-      wert={grundlageAktiv}
-      onWechsel={(w) => {
-        const { basemap: modus, stilName } = grundlageAufloesen(w);
-        if (stilName) setStilWahl(stilName);
-        setFallback(null);
-        setBasemapWahl(modus);
-      }}
-    />
-  );
 
   const ortssuche = useMemo(
     () => ({
@@ -177,203 +160,323 @@ export default function KartePage() {
     [],
   );
 
-  const kopf = (
-    <div data-lfh="seitenkopf" style={{ ...seitenkopfStil(token, farben, true), marginBottom: 0 }}>
-      <Typography.Title level={1} style={seitentitelStil(farben)}>
-        Karte
-      </Typography.Title>
-    </div>
-  );
+  const seite = (z: KartenZeichnen | null) => {
+    // Messen: mit Planung führt die Zeichenschicht den Modus (ein Modus zur Zeit), sonst die Seite.
+    const messen = z ? z.messForm : messForm;
+    const messenStarten = z ? z.onMessenStart : setMessForm;
+    const messenBeenden = z ? z.onMessenBeenden : () => setMessForm(null);
+    const modusAktiv = z ? z.modusAktiv : messForm != null;
+    const leisteIstSichtbar = leisteSichtbar({
+      gemerkt: leistenWahl.wahl,
+      breit,
+      istSchmal,
+      istBeruehrung,
+      erzwungen: fachebeneWahl != null || z?.inspector != null,
+      modusAktiv,
+      imModus: leistenWahl.imModus,
+    });
 
-  const karte = (
-    <div
-      data-lfh="kartenspalte"
-      style={{ flex: 1, minWidth: 0, minHeight: 0, position: 'relative' }}
-    >
-      <Kartenflaeche
-        ref={kartenRef}
-        style={style}
-        kartenTheme={zeichenTheme}
-        attribution={attribution}
-        markers={[]}
-        flyToZiel={flugZiel}
-        onStyleFehler={() =>
-          setFallback((f) => ((f ?? basemap) === 'online' ? 'offline' : 'blind'))
-        }
-        messen={messForm}
-        onMessung={(geometrie, fertig) => messQuelle.melde({ geometrie, fertig })}
-        fachebenen={fach.aktiveFachebenen}
-        onBboxAenderung={
-          braucheViewportBbox(fachebenenWirksam)
-            ? (b) => fach.setViewportBbox(rasterBbox(b))
-            : undefined
-        }
-        onZoomAenderung={fach.setKartenZoom}
-        onFachebeneKlick={(properties, quelle, geometrie) => {
-          if (messForm == null) setFachebeneWahl({ quelle, properties, geometrie });
+    const onlineStyles = config?.online_styles ?? [];
+    const grundlageWahlen = grundlageOptionen(onlineStyles, !!config?.offline_verfuegbar);
+    const grundlageAktiv = grundlageWert(basemap, onlineStilName, onlineStyles);
+    const grundlageWahl = (
+      <GrundlageLeiste
+        einzeilig={!istSchmal}
+        blindHinweisZeigen={!istSchmal}
+        optionen={grundlageWahlen}
+        wert={grundlageAktiv}
+        onWechsel={(w) => {
+          const { basemap: modus, stilName } = grundlageAufloesen(w);
+          if (stilName) setStilWahl(stilName);
+          setFallback(null);
+          setBasemapWahl(modus);
         }}
-        onZeigerLage={zeigerQuelle.melde}
-        massstabZiel={massstabZiel}
-        eigenposition={eigenposition.position}
-        eigenpositionAnflug={eigenpositionAnflug}
-        onBedienung={() => {
-          bedientRef.current = true;
-        }}
-        suchnadel={suchnadel}
       />
-      <KartenUeberlagerung
-        grundlage={
-          istSchmal ? (
-            <GrundlageHinweis
-              zeilen={grundlageAktiv === 'blind' ? [blindHinweis(grundlageWahlen)] : []}
+    );
+
+    const kopf = (
+      <div
+        data-lfh="seitenkopf"
+        style={{ ...seitenkopfStil(token, farben, true), marginBottom: 0 }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            columnGap: token.marginXS * 3,
+            rowGap: 2,
+            minWidth: 0,
+          }}
+        >
+          {planung && (
+            <Ortspfad farben={farben} className="lfh-ortspfad--ab-md">
+              <Breadcrumb
+                items={[
+                  { title: <ListenRueckweg to={planungenPfad()}>Planungen</ListenRueckweg> },
+                  {
+                    title: (
+                      <ListenRueckweg to={planungPfad(planung.id)}>
+                        {planung.bezeichnung}
+                      </ListenRueckweg>
+                    ),
+                  },
+                  { title: 'Karte' },
+                ]}
+              />
+            </Ortspfad>
+          )}
+          <Typography.Title level={1} style={seitentitelStil(farben)}>
+            Karte
+          </Typography.Title>
+          {planung && <span data-lfh="seitenkopf-meta">{planung.bezeichnung}</span>}
+        </div>
+      </div>
+    );
+
+    const karte = (
+      <div
+        data-lfh="kartenspalte"
+        className={z?.kartenKlasse}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          position: 'relative',
+          ...(z?.stempelZeiger ? { ['--lfh-stempel-zeiger' as string]: z.stempelZeiger } : {}),
+        }}
+      >
+        <Kartenflaeche
+          ref={kartenRef}
+          style={style}
+          kartenTheme={zeichenTheme}
+          attribution={attribution}
+          markers={[]}
+          flyToZiel={flugZiel}
+          {...z?.flaeche}
+          onStyleFehler={() =>
+            setFallback((f) => ((f ?? basemap) === 'online' ? 'offline' : 'blind'))
+          }
+          messen={messen}
+          onMessung={(geometrie, fertig) => messQuelle.melde({ geometrie, fertig })}
+          fachebenen={fach.aktiveFachebenen}
+          onBboxAenderung={
+            braucheViewportBbox(fachebenenWirksam)
+              ? (b) => fach.setViewportBbox(rasterBbox(b))
+              : undefined
+          }
+          onZoomAenderung={fach.setKartenZoom}
+          onFachebeneKlick={(properties, quelle, geometrie) => {
+            if (!modusAktiv) setFachebeneWahl({ quelle, properties, geometrie });
+          }}
+          onZeigerLage={zeigerQuelle.melde}
+          massstabZiel={massstabZiel}
+          eigenposition={eigenposition.position}
+          eigenpositionAnflug={eigenpositionAnflug}
+          onBedienung={() => {
+            bedientRef.current = true;
+          }}
+          suchnadel={suchnadel}
+        />
+        <KartenUeberlagerung
+          grundlage={
+            istSchmal ? (
+              <GrundlageHinweis
+                zeilen={grundlageAktiv === 'blind' ? [blindHinweis(grundlageWahlen)] : []}
+              />
+            ) : (
+              grundlageWahl
+            )
+          }
+          zeigerQuelle={zeigerQuelle}
+          onZoomRein={() => kartenRef.current?.zoomRein()}
+          onZoomRaus={() => kartenRef.current?.zoomRaus()}
+          onNorden={() => kartenRef.current?.nachNorden()}
+          onMessen={() => {
+            setFachebeneWahl(null);
+            if (messen) messenBeenden();
+            else messenStarten('strecke');
+          }}
+          messenAktiv={messen != null}
+          eigenposition={{
+            an: eigenposition.an,
+            sperrGrund:
+              eigenposition.verfuegbarkeit === 'bereit'
+                ? null
+                : EIGENPOSITION_SPERRGRUND[eigenposition.verfuegbarkeit],
+            onUmschalten: () => {
+              if (!eigenposition.an) bedientRef.current = false;
+              eigenposition.umschalten();
+            },
+          }}
+          leiste={
+            breit
+              ? {
+                  sichtbar: leisteIstSichtbar,
+                  sperrGrund: fachebeneWahl != null ? 'Auswahl offen' : null,
+                  onUmschalten: () => leistenWahl.merke(!leisteIstSichtbar),
+                }
+              : undefined
+          }
+          zeichen={z?.zeichen}
+          zeichenwerkzeuge={z?.zeichenwerkzeuge}
+        />
+        {z?.ueberKarte}
+        <KartenFuss>
+          {z?.fuss}
+          <MessSteuerung
+            form={messen}
+            quelle={messQuelle}
+            onForm={messenStarten}
+            onAbschliessen={() => {
+              if (!kartenRef.current?.messungAbschliessen()) {
+                message.warning(
+                  messen === 'flaeche'
+                    ? 'Mindestens 3 verschiedene Punkte für eine Fläche'
+                    : messen === 'radius'
+                      ? 'Mitte und Rand für einen Radius'
+                      : 'Mindestens 2 verschiedene Punkte für eine Strecke',
+                );
+              }
+            }}
+            onNeu={() => kartenRef.current?.neuMessen()}
+            onBeenden={messenBeenden}
+          />
+          <SuchnadelBand ort={suchnadel} onEntfernen={() => setSuchnadel(null)} />
+          <div
+            ref={setMassstabZiel}
+            className="lfh-massstab"
+            data-lfh="massstab"
+            aria-hidden="true"
+            style={{
+              ...bandStil('links'),
+              display: 'flex',
+              padding: `${token.paddingXXS}px ${token.paddingXS}px`,
+              background: farben.kopf,
+              border: `1px solid ${farben.linieStark}`,
+            }}
+          />
+        </KartenFuss>
+      </div>
+    );
+
+    const leiste = (
+      <aside
+        id="karte-leiste"
+        aria-label="Kartenleiste"
+        hidden={!leisteIstSichtbar}
+        style={
+          !leisteIstSichtbar
+            ? { display: 'none' }
+            : breit
+              ? {
+                  width: LEISTE_BREITE,
+                  flex: `0 0 ${LEISTE_BREITE}px`,
+                  minHeight: 0,
+                  overflowY: 'auto',
+                  borderInlineStart: `1px solid ${farben.linie}`,
+                }
+              : {
+                  flex: '0 0 45%',
+                  minHeight: 0,
+                  overflowY: 'auto',
+                  borderBlockStart: `1px solid ${farben.linie}`,
+                }
+        }
+      >
+        {z?.inspector ??
+          (fachebeneWahl ? (
+            <FachebenenInspector
+              quelle={fachebeneWahl.quelle}
+              properties={fachebeneWahl.properties}
+              geometrie={fachebeneWahl.geometrie}
+              onSchliessen={() => setFachebeneWahl(null)}
+              abgerufen={fach.fachebenenAbgerufen[fachebeneWahl.quelle]}
             />
           ) : (
-            grundlageWahl
-          )
-        }
-        zeigerQuelle={zeigerQuelle}
-        onZoomRein={() => kartenRef.current?.zoomRein()}
-        onZoomRaus={() => kartenRef.current?.zoomRaus()}
-        onNorden={() => kartenRef.current?.nachNorden()}
-        onMessen={() => {
-          setFachebeneWahl(null);
-          setMessForm((f) => (f ? null : 'strecke'));
-        }}
-        messenAktiv={messForm != null}
-        eigenposition={{
-          an: eigenposition.an,
-          sperrGrund:
-            eigenposition.verfuegbarkeit === 'bereit'
-              ? null
-              : EIGENPOSITION_SPERRGRUND[eigenposition.verfuegbarkeit],
-          onUmschalten: () => {
-            if (!eigenposition.an) bedientRef.current = false;
-            eigenposition.umschalten();
-          },
-        }}
-        leiste={
-          breit
-            ? {
-                sichtbar: leisteIstSichtbar,
-                sperrGrund: fachebeneWahl != null ? 'Auswahl offen' : null,
-                onUmschalten: () => leistenWahl.merke(!leisteIstSichtbar),
-              }
-            : undefined
-        }
-      />
-      <KartenFuss>
-        <MessSteuerung
-          form={messForm}
-          quelle={messQuelle}
-          onForm={setMessForm}
-          onAbschliessen={() => {
-            if (!kartenRef.current?.messungAbschliessen()) {
-              message.warning(
-                messForm === 'flaeche'
-                  ? 'Mindestens 3 verschiedene Punkte für eine Fläche'
-                  : messForm === 'radius'
-                    ? 'Mitte und Rand für einen Radius'
-                    : 'Mindestens 2 verschiedene Punkte für eine Strecke',
-              );
-            }
-          }}
-          onNeu={() => kartenRef.current?.neuMessen()}
-          onBeenden={() => setMessForm(null)}
-        />
-        <SuchnadelBand ort={suchnadel} onEntfernen={() => setSuchnadel(null)} />
-        <div
-          ref={setMassstabZiel}
-          className="lfh-massstab"
-          data-lfh="massstab"
-          aria-hidden="true"
-          style={{
-            ...bandStil('links'),
-            display: 'flex',
-            padding: `${token.paddingXXS}px ${token.paddingXS}px`,
-            background: farben.kopf,
-            border: `1px solid ${farben.linieStark}`,
-          }}
-        />
-      </KartenFuss>
-    </div>
-  );
+            <>
+              <MarkerSuche
+                eintraege={[]}
+                onMarkerWaehlen={() => {}}
+                platzhalter="Ort suchen"
+                nurOrte
+                ortssuche={ortssuche}
+              />
+              {istSchmal && <div style={{ padding: token.padding }}>{grundlageWahl}</div>}
+              <FachebenenAbschnitt
+                fachebenenSichtbar={fachebenenWirksam}
+                onFachebeneToggle={fach.onFachebeneToggle}
+                fachebenenStatus={fach.fachebenenStatus}
+                fachebenenLaedt={fach.fachebenenLaedt}
+                zoomZuKlein={fach.zoomZuKlein}
+                fachebenenAbgerufen={fach.fachebenenAbgerufen}
+                fachebenenAbgeschaltet={fachebenenAbgeschaltet}
+                copernicus={fach.copernicus}
+                copernicusBilder={fach.copernicusBilder}
+                suche=""
+                istOffen={(k: BaumKnoten) => klapp.offen[k]}
+                umschalten={(k: BaumKnoten) => () => klapp.setze(k, !klapp.offen[k])}
+              />
+            </>
+          ))}
+      </aside>
+    );
 
-  const leiste = (
-    <aside
-      id="karte-leiste"
-      aria-label="Kartenleiste"
-      hidden={!leisteIstSichtbar}
-      style={
-        !leisteIstSichtbar
-          ? { display: 'none' }
-          : breit
-            ? {
-                width: LEISTE_BREITE,
-                flex: `0 0 ${LEISTE_BREITE}px`,
-                minHeight: 0,
-                overflowY: 'auto',
-                borderInlineStart: `1px solid ${farben.linie}`,
-              }
-            : {
-                flex: '0 0 45%',
-                minHeight: 0,
-                overflowY: 'auto',
-                borderBlockStart: `1px solid ${farben.linie}`,
-              }
-      }
-    >
-      {fachebeneWahl ? (
-        <FachebenenInspector
-          quelle={fachebeneWahl.quelle}
-          properties={fachebeneWahl.properties}
-          geometrie={fachebeneWahl.geometrie}
-          onSchliessen={() => setFachebeneWahl(null)}
-          abgerufen={fach.fachebenenAbgerufen[fachebeneWahl.quelle]}
-        />
-      ) : (
-        <>
-          <MarkerSuche
-            eintraege={[]}
-            onMarkerWaehlen={() => {}}
-            platzhalter="Ort suchen"
-            nurOrte
-            ortssuche={ortssuche}
-          />
-          {istSchmal && <div style={{ padding: token.padding }}>{grundlageWahl}</div>}
-          <FachebenenAbschnitt
-            fachebenenSichtbar={fachebenenWirksam}
-            onFachebeneToggle={fach.onFachebeneToggle}
-            fachebenenStatus={fach.fachebenenStatus}
-            fachebenenLaedt={fach.fachebenenLaedt}
-            zoomZuKlein={fach.zoomZuKlein}
-            fachebenenAbgerufen={fach.fachebenenAbgerufen}
-            fachebenenAbgeschaltet={fachebenenAbgeschaltet}
-            copernicus={fach.copernicus}
-            copernicusBilder={fach.copernicusBilder}
-            suche=""
-            istOffen={(k: BaumKnoten) => klapp.offen[k]}
-            umschalten={(k: BaumKnoten) => () => klapp.setze(k, !klapp.offen[k])}
-          />
-        </>
-      )}
-    </aside>
-  );
-
-  return (
-    <FensterRahmen kopf={kopf} mindestHoehe={360}>
+    const flaeche = (
       <div
         data-lfh="karte-flaeche"
         style={{
           display: 'flex',
           flexDirection: breit ? 'row' : 'column',
-          height: 'calc(100% + var(--lfh-seiten-polsterung))',
-          marginInline: 'calc(-1 * var(--lfh-seiten-polsterung))',
           minHeight: 0,
+          ...(z
+            ? { flex: 1 }
+            : {
+                height: 'calc(100% + var(--lfh-seiten-polsterung))',
+                marginInline: 'calc(-1 * var(--lfh-seiten-polsterung))',
+              }),
         }}
       >
         {karte}
         {leiste}
       </div>
-    </FensterRahmen>
+    );
+
+    return (
+      <FensterRahmen kopf={kopf} mindestHoehe={360}>
+        {z ? (
+          // Abgelehnte Handlungen stehen im Fluss über der Karte wie auf der Lagekarte (LFH-1077).
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              height: 'calc(100% + var(--lfh-seiten-polsterung))',
+              marginInline: 'calc(-1 * var(--lfh-seiten-polsterung))',
+              minHeight: 0,
+            }}
+          >
+            {z.fehler}
+            {flaeche}
+            {z.dialoge}
+          </div>
+        ) : (
+          flaeche
+        )}
+      </FensterRahmen>
+    );
+  };
+
+  return planung ? (
+    <PlanungZeichnen
+      planung={planung}
+      kartenRef={kartenRef}
+      kartenTheme={zeichenTheme}
+      suchnadel={suchnadel ? { lat: suchnadel.lat, lon: suchnadel.lon } : null}
+      onModus={setZeichenModus}
+    >
+      {seite}
+    </PlanungZeichnen>
+  ) : (
+    seite(null)
   );
 }
