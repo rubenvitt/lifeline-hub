@@ -18,7 +18,7 @@ use serde::Deserialize;
 
 /// SSE-Notify (Lage-Karte): ein freies Zeichen hat sich geändert. Event-Tag `freies_zeichen`.
 /// Der Wire-Tag ist load-bearing — das Frontend filtert exakt darauf.
-fn sse_zeichen(state: &AppState, einsatz_id: i64, id: i64) {
+pub(crate) fn sse_zeichen(state: &AppState, einsatz_id: i64, id: i64) {
     state
         .live
         .publiziere_objekt(einsatz_id, LiveEvent::FreiesZeichen, "zeichen_id", id);

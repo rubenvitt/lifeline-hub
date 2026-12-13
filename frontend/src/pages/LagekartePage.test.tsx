@@ -2724,7 +2724,7 @@ describe('LagekartePage · Neuentwurf S5', () => {
     expect(within(menue).queryByRole('button', { name: 'Weitere …' })).toBeNull();
   });
 
-  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Picker als Dialog', async () => {
+  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Baukasten (LLH-2578)', async () => {
     basisHandler();
     const user = userEvent.setup();
     renderSeite();
@@ -2738,7 +2738,7 @@ describe('LagekartePage · Neuentwurf S5', () => {
     await waitFor(() =>
       expect(
         [...document.querySelectorAll<HTMLElement>('.ant-modal')].some((m) =>
-          m.textContent?.includes('Taktisches Zeichen'),
+          m.textContent?.includes('Eigenes Zeichen'),
         ),
       ).toBe(true),
     );

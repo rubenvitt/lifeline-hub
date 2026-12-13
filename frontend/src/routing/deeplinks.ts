@@ -54,6 +54,11 @@ export function planungPfad(planungId: number, reiter?: PlanungReiter): string {
   return reiter && reiter !== 'plan' ? `${basis}?reiter=${reiter}` : basis;
 }
 
+/** Karte einer Planung (LLH-2582): Karte ohne Einsatz mit den Zeichnungen der Planung. */
+export function planungKartePfad(planungId: number): string {
+  return `/planungen/${planungId}/karte`;
+}
+
 /**
  * Druckansicht einer Planung (LLH-1593): Aushang je Posten oder Zettel je Person, Auswahl wie
  * beim Schichtplan eines Einsatzes ({@link schichtplanDruckPfad}, gelesen mit

@@ -2,7 +2,7 @@
 titel: Lagekarte, Zeichnen und Messen
 gruppen: [alle, fuehrung]
 reihenfolge: 410
-quellen: [frontend/src/einsatz/arbeitsmodus.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/LagekartePage.tsx, frontend/src/pages/lagekarte/Sidebar.tsx, frontend/src/pages/lagekarte/MarkerSuche.tsx, frontend/src/pages/lagekarte/objektsuche.ts, frontend/src/pages/lagekarte/Ebenenbaum.tsx, frontend/src/pages/lagekarte/ModusBand.tsx, frontend/src/pages/lagekarte/BildHintergruende.tsx, frontend/src/pages/lagekarte/leistenWahl.ts, frontend/src/pages/lagekarte/kamera.ts, frontend/src/pages/lagekarte/KartenUeberlagerung.tsx, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/MessSteuerung.tsx, frontend/src/pages/lagekarte/ZeichnenSteuerung.tsx, frontend/src/pages/lagekarte/zeichnenEsc.ts, frontend/src/pages/lagekarte/FreiesZeichenPicker.tsx, frontend/src/pages/lagekarte/Werkzeugmenue.tsx, frontend/src/pages/lagekarte/Schnellwahl.tsx, frontend/src/zeichen/wortkatalog.ts, frontend/src/pages/lagekarte/stempelZeiger.ts, frontend/src/pages/lagekarte/werkzeugZeilen.ts, frontend/src/pages/lagekarte/ZeichenWahlDialog.tsx, frontend/src/pages/lagekarte/PlatzierSteuerung.tsx, frontend/src/pages/lagekarte/useKartenInteraktion.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/pages/lagekarte/klickziel.ts, frontend/src/pages/lagekarte/kontextmenue.ts, frontend/src/pages/lagekarte/zeichenWahl.ts, frontend/src/pages/lagekarte/FreiesZeichenInspector.tsx, frontend/src/pages/lagekarte/angeheftet.ts, frontend/src/zeichen/freiesZeichen.ts, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/pages/lagekarte/brEbene.ts, frontend/src/pages/lagekarte/tierEbene.ts, frontend/src/pages/lagekarte/tierMarker.ts, frontend/src/pages/lagekarte/sammelstelleMarker.ts, frontend/src/pages/lagekarte/geplantRing.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/pages/lagekarte/basemapStil.ts, frontend/src/pages/lagekarte/useLageplan.ts, frontend/src/pages/lagekarte/kartenGrafik.ts, frontend/src/pages/lagekarte/Kartenflaeche.tsx, frontend/src/pages/lagekarte/lageplan.ts, frontend/src/pages/lagekarte/lageplanBild.ts, frontend/src/pages/lagekarte/LageplanDruck.tsx, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, frontend/src/pages/lagekarte/abschnittFokus.ts, frontend/src/pages/lagekarte/useAbschnittFokus.ts, frontend/src/pages/lagekarte/FokusBand.tsx, frontend/src/pages/lagekarte/EinsatzortBand.tsx, frontend/src/pages/lagekarte/clusterDonut.ts, frontend/src/pages/lagekarte/Inspector.tsx, frontend/src/pages/lagekarte/markerIcons.ts, frontend/src/pages/lagekarte/zonenStil.ts, frontend/src/pages/lagekarte/kartenLayer.ts, frontend/src/zeichen/fachobjektZeichen.ts, frontend/src/zeichen/zeichenTheme.ts, frontend/src/routing/deeplinks.ts, src/routes/karte.rs, src/routes/lage_zone.rs, src/vorlagendokument/anlage.rs, frontend/src/pages/lagekarte/KreisSteuerung.tsx, frontend/src/pages/lagekarte/kreisVorschau.ts, frontend/src/pages/lagekarte/ZonenInspector.tsx, frontend/src/pages/lagekarte/messung.ts, frontend/src/pages/lagekarte/BearbeitenSteuerung.tsx, frontend/src/pages/lagekarte/zonenBearbeitung.ts, frontend/src/pages/lagekarte/zonenBearbeitungKarte.ts, frontend/src/pages/lagekarte/messZeichnung.ts, frontend/src/pages/lagekarte/lageStand.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/pages/lagekarte/CopernicusZusatz.tsx, src/karte/copernicus.rs, frontend/src/pages/lagekarte/CopernicusBilderZusatz.tsx, frontend/src/pages/lagekarte/copernicusBildLayer.ts, src/karte/copernicus_bilder.rs, frontend/src/pages/lagekarte/useGeoExport.ts, frontend/src/pages/lagekarte/geoExport.ts, frontend/src/pages/lagekarte/geojsonWriter.ts, frontend/src/pages/lagekarte/kmlWriter.ts, frontend/src/pages/lagekarte/gpxWriter.ts, frontend/src/pages/lagekarte/kmzPacker.ts, frontend/src/pages/lagekarte/zeichenPng.ts, frontend/src/pages/lagekarte/FremdebeneDialog.tsx, frontend/src/pages/lagekarte/FremdebenenZeilen.tsx, frontend/src/pages/lagekarte/FremdebeneDetail.tsx, frontend/src/pages/lagekarte/FremdebeneUebernehmenDialog.tsx, frontend/src/pages/lagekarte/useFremdebeneUebernahme.ts, frontend/src/pages/lagekarte/fremdebeneUebernahme.ts, src/routes/freies_zeichen.rs, frontend/src/pages/lagekarte/useFremdebenen.ts, frontend/src/pages/lagekarte/fremdebenenLayer.ts, frontend/src/api/fremdebenen.ts, src/routes/karte_fremdebene.rs, src/karte_fremdebene/mod.rs, src/karte_fremdebene/abruf.rs, src/karte_fremdebene/einlesen/, frontend/src/pages/lagekarte/geortet.ts, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, frontend/src/pages/lagekarte/DrohnenVideoFenster.tsx, frontend/src/pages/lagekarte/FachebenenInspector.tsx, frontend/src/pages/lagekarte/fachebenenLayer.ts, frontend/src/pages/lagekarte/fachebenen.ts, frontend/src/api/drohne.ts, src/routes/drohne.rs, src/drohne/, frontend/src/pages/lagekarte/SnapshotLeiste.tsx, frontend/src/pages/lagekarte/HistorienBanner.tsx, frontend/src/pages/lagekarte/useLageSnapshots.ts, src/routes/lage_snapshot.rs, src/lage_snapshot/repo.rs, frontend/src/pages/lagekarte/AnsichtSwitcher.tsx, frontend/src/pages/lagekarte/useKartenAnsicht.ts, frontend/src/pages/lagekarte/AnsichtZuordnung.tsx, src/routes/karten_ansicht.rs, frontend/src/pages/lagekarte/personenEbene.ts]
+quellen: [frontend/src/einsatz/arbeitsmodus.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/LagekartePage.tsx, frontend/src/pages/lagekarte/Sidebar.tsx, frontend/src/pages/lagekarte/MarkerSuche.tsx, frontend/src/pages/lagekarte/objektsuche.ts, frontend/src/pages/lagekarte/Ebenenbaum.tsx, frontend/src/pages/lagekarte/ModusBand.tsx, frontend/src/pages/lagekarte/BildHintergruende.tsx, frontend/src/pages/lagekarte/leistenWahl.ts, frontend/src/pages/lagekarte/kamera.ts, frontend/src/pages/lagekarte/KartenUeberlagerung.tsx, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/MessSteuerung.tsx, frontend/src/pages/lagekarte/ZeichnenSteuerung.tsx, frontend/src/pages/lagekarte/zeichnenEsc.ts, frontend/src/pages/lagekarte/FreiesZeichenPicker.tsx, frontend/src/pages/lagekarte/Werkzeugmenue.tsx, frontend/src/pages/lagekarte/Schnellwahl.tsx, frontend/src/zeichen/wortkatalog.ts, frontend/src/pages/lagekarte/stempelZeiger.ts, frontend/src/pages/lagekarte/werkzeugZeilen.ts, frontend/src/pages/lagekarte/EigenesZeichenDialog.tsx, frontend/src/pages/lagekarte/baukasten.ts, frontend/src/pages/lagekarte/PlatzierSteuerung.tsx, frontend/src/pages/lagekarte/useKartenInteraktion.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/pages/lagekarte/klickziel.ts, frontend/src/pages/lagekarte/kontextmenue.ts, frontend/src/pages/lagekarte/zeichenWahl.ts, frontend/src/pages/lagekarte/FreiesZeichenInspector.tsx, frontend/src/pages/lagekarte/angeheftet.ts, frontend/src/zeichen/freiesZeichen.ts, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/pages/lagekarte/brEbene.ts, frontend/src/pages/lagekarte/tierEbene.ts, frontend/src/pages/lagekarte/tierMarker.ts, frontend/src/pages/lagekarte/sammelstelleMarker.ts, frontend/src/pages/lagekarte/geplantRing.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/pages/lagekarte/basemapStil.ts, frontend/src/pages/lagekarte/useLageplan.ts, frontend/src/pages/lagekarte/kartenGrafik.ts, frontend/src/pages/lagekarte/Kartenflaeche.tsx, frontend/src/pages/lagekarte/lageplan.ts, frontend/src/pages/lagekarte/lageplanBild.ts, frontend/src/pages/lagekarte/LageplanDruck.tsx, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, frontend/src/pages/lagekarte/abschnittFokus.ts, frontend/src/pages/lagekarte/useAbschnittFokus.ts, frontend/src/pages/lagekarte/FokusBand.tsx, frontend/src/pages/lagekarte/EinsatzortBand.tsx, frontend/src/pages/lagekarte/clusterDonut.ts, frontend/src/pages/lagekarte/Inspector.tsx, frontend/src/pages/lagekarte/markerIcons.ts, frontend/src/pages/lagekarte/zonenStil.ts, frontend/src/pages/lagekarte/kartenLayer.ts, frontend/src/zeichen/fachobjektZeichen.ts, frontend/src/zeichen/zeichenTheme.ts, frontend/src/routing/deeplinks.ts, src/routes/karte.rs, src/routes/lage_zone.rs, src/vorlagendokument/anlage.rs, frontend/src/pages/lagekarte/KreisSteuerung.tsx, frontend/src/pages/lagekarte/kreisVorschau.ts, frontend/src/pages/lagekarte/ZonenInspector.tsx, frontend/src/pages/lagekarte/messung.ts, frontend/src/pages/lagekarte/BearbeitenSteuerung.tsx, frontend/src/pages/lagekarte/zonenBearbeitung.ts, frontend/src/pages/lagekarte/zonenBearbeitungKarte.ts, frontend/src/pages/lagekarte/messZeichnung.ts, frontend/src/pages/lagekarte/lageStand.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/pages/lagekarte/CopernicusZusatz.tsx, src/karte/copernicus.rs, frontend/src/pages/lagekarte/CopernicusBilderZusatz.tsx, frontend/src/pages/lagekarte/copernicusBildLayer.ts, src/karte/copernicus_bilder.rs, frontend/src/pages/lagekarte/useGeoExport.ts, frontend/src/pages/lagekarte/geoExport.ts, frontend/src/pages/lagekarte/geojsonWriter.ts, frontend/src/pages/lagekarte/kmlWriter.ts, frontend/src/pages/lagekarte/gpxWriter.ts, frontend/src/pages/lagekarte/kmzPacker.ts, frontend/src/pages/lagekarte/zeichenPng.ts, frontend/src/pages/lagekarte/FremdebeneDialog.tsx, frontend/src/pages/lagekarte/FremdebenenZeilen.tsx, frontend/src/pages/lagekarte/FremdebeneDetail.tsx, frontend/src/pages/lagekarte/FremdebeneUebernehmenDialog.tsx, frontend/src/pages/lagekarte/useFremdebeneUebernahme.ts, frontend/src/pages/lagekarte/fremdebeneUebernahme.ts, src/routes/freies_zeichen.rs, frontend/src/pages/lagekarte/useFremdebenen.ts, frontend/src/pages/lagekarte/fremdebenenLayer.ts, frontend/src/api/fremdebenen.ts, src/routes/karte_fremdebene.rs, src/karte_fremdebene/mod.rs, src/karte_fremdebene/abruf.rs, src/karte_fremdebene/einlesen/, frontend/src/pages/lagekarte/geortet.ts, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, frontend/src/pages/lagekarte/DrohnenVideoFenster.tsx, frontend/src/pages/lagekarte/FachebenenInspector.tsx, frontend/src/pages/lagekarte/fachebenenLayer.ts, frontend/src/pages/lagekarte/fachebenen.ts, frontend/src/api/drohne.ts, src/routes/drohne.rs, src/drohne/, frontend/src/pages/lagekarte/SnapshotLeiste.tsx, frontend/src/pages/lagekarte/HistorienBanner.tsx, frontend/src/pages/lagekarte/useLageSnapshots.ts, src/routes/lage_snapshot.rs, src/lage_snapshot/repo.rs, frontend/src/pages/lagekarte/AnsichtSwitcher.tsx, frontend/src/pages/lagekarte/useKartenAnsicht.ts, frontend/src/pages/lagekarte/AnsichtZuordnung.tsx, src/routes/karten_ansicht.rs, frontend/src/pages/lagekarte/personenEbene.ts]
 ---
 
 ## Überblick
@@ -118,13 +118,35 @@ frühere Stände wieder. Ohne Einsatz gibt es eine reine Ansichtskarte, die
    unten auf der Karte, steht „Stempel“ mit dem Namen des Zeichens und der Zahl der gesetzten.
    „Fertig“ oder Esc beendet das Setzen.
 
-Ein Zeichen, das die Schnellwahl nicht kennt, entsteht über „Eigenes Zeichen zusammensetzen …“
-am Fuß der Schnellwahl. Dort ein Grundzeichen wählen, bei Bedarf ein Symbol; beide Listen lassen
-sich durchsuchen. Ein Symbol ohne Grundzeichen, etwa ein Piktogramm oder einen Zustand, setzt
-„Kein Grundzeichen“ und danach das Symbol. Unter „Details“ stehen Organisation, Fachaufgabe,
-Einheit, Farbe und „Bezeichnung“. Die Fachaufgabe „Dekontaminieren“ gibt es auch „von Personal“
-und „von Gerät“; das Zeichen trägt dann „P“ oder „G“ zwischen den Klammern. „Platzieren“ startet
-den Stempel wie oben.
+Ein Zeichen, das die Schnellwahl nicht kennt, setzt der nächste Ablauf zusammen.
+
+### Ein eigenes Zeichen zusammensetzen
+
+1. Am Fuß der Schnellwahl „Eigenes Zeichen zusammensetzen …“ wählen. War ein Wort getippt,
+   beginnt das Zeichen beim hervorgehobenen Treffer, sonst leer. Links steht die Vorschau mit dem
+   Namen des Zeichens, rechts die Schritte.
+2. „Was ist es?“: Einheit, Fahrzeug, Stelle, Person, Führung, Gefahr, Ereignis, Maßnahme, Gebäude
+   oder „nur Symbol“. Beim Fahrzeug folgt die Art: Kfz, Boot, Hubschrauber, Anhänger oder Krad.
+3. „Aufgabe“: die häufigen als Knöpfe, etwa Sanität, Betreuung oder Wasserrettung; alle übrigen
+   findet das Suchfeld darüber. Bei „Führung“ heißt der Schritt „Funktion“ (etwa Einsatzleitung,
+   Abschnitt, Einsatzleiter, LNA), bei „nur Symbol“ „Symbol“ mit Suchfeld und Bildern.
+4. „Organisation“, etwa Feuerwehr, HiOrg oder THW; „keine“ lässt sie weg.
+5. „Stärke“ von Trupp bis Zug und Verband I bis III, nur bei Einheit und Person.
+
+   ![Eigenes Zeichen: links die Vorschau eines Wasserrettungstrupps, rechts die Schritte mit den gewählten Knöpfen](../bilder/lagekarte/eigenes-zeichen.png)
+
+6. „Stempeln“ (oder Enter) startet den Stempel wie beim Setzen aus der Schnellwahl; ohne Wahl
+   bei „Was ist es?“ ist der Knopf gesperrt.
+
+Ein zweiter Tipp auf den gewählten Knopf hebt ihn wieder auf. Ein Wasserrettungstrupp einer
+Hilfsorganisation entsteht so mit Einheit, Wasserrettung, HiOrg und Trupp. Unter „Mehr“ stehen
+Zustand, Farbe, ein freies Symbol im Zeichen und die Grundform für die seltenen Formen wie
+Wechsellader oder Abrollbehälter.
+
+Ein gesetztes Zeichen antippen: Im Inspector stehen „Bezeichnung“ und „Zeichen tauschen …“. Die
+Bezeichnung gilt, sobald das Feld verlassen oder Enter gedrückt ist. „Zeichen tauschen …“ öffnet
+dieselben Schritte mit dem Zeichen als Anfang; „Übernehmen“ ersetzt das Zeichen, Bezeichnung und
+Ort bleiben.
 
 ### Ein gesetztes Zeichen beschreiben
 
@@ -330,8 +352,8 @@ oder löschen.
 2. „Übernehmen …“ wählen.
 3. Bei einer Fläche die Art wählen: Gefahrengebiet (vorgewählt), Absperrbereich, Sperrgebiet oder
    freie Skizze. Bei einer Linie: Absperrgrenze (vorgewählt) oder freie Skizze. Bei einem Punkt
-   öffnet sich die Zeichenwahl; dort das taktische Zeichen wählen.
-4. „Übernehmen“ bzw. „Platzieren“ wählen. Die App meldet „Objekt übernommen“.
+   öffnet sich „Eigenes Zeichen“; dort das taktische Zeichen zusammensetzen.
+4. „Übernehmen“ bzw. „Setzen“ wählen. Die App meldet „Objekt übernommen“.
 
 Name des Objekts wird die Bezeichnung, bei einer Zone stehen Herkunft und Beschreibung in der
 Notiz. Das ETB vermerkt die Herkunft, etwa „Gefahrengebiet «Brandfläche» eingerichtet
@@ -541,24 +563,22 @@ Schrift darin bleiben, wie sie sind; nur Blau ist etwas heller. Auf heller Karte
 Rand. Der Lageplan zeigt die Karte, wie sie zu sehen ist. Die Symbolkachel im Inspector zeigt das
 Zeichen im dunklen Modus ebenso.
 
-### Was die Zeichenwahl anbietet
+### Was „Eigenes Zeichen“ anbietet
 
-Die Zeichenwahl bietet nur an, was sich mit dem gewählten Zeichen darstellen lässt: Ein
-Landfahrzeug bekommt keine Stärke wie „Zug“, und ein Grundzeichenwechsel verwirft, was das neue
-Grundzeichen nicht trägt. Die Farbe kommt aus einer festen Palette und steht nur bei Zeichen
-zur Wahl, die eine Füllung tragen, etwa bei der Gefahr; eine freie Farbe und eine Angabe
-„Funktion“ gibt es nicht. Führt die DV 102 für ein Symbol zwei Darstellungen, stehen beide als
-eigene Kachel da: bei den Fernmeldezeichen „(Funk)“ für die drahtlose und „(Draht)“ für die
-leitergebundene Form. Sonst trägt die zweite ihren eigenen Namen, etwa „Gefährliche Stoffe
-(Chlor)“, oder, wo die DV 102 keinen führt, „(zweite Darstellung)“.
-
-Nach „Kein Grundzeichen“ ist noch kein Zeichen gewählt: Die Vorschau zeigt „Symbol wählen“, und
-„Platzieren“ bzw. „Übernehmen“ ist gesperrt, bis ein Symbol gewählt ist.
+„Eigenes Zeichen“ bietet nur an, was sich mit dem gewählten Zeichen darstellen lässt; ein Schritt
+ohne Angebot fehlt ganz. Ein Fahrzeug bekommt keine Stärke wie „Zug“, und ein Wechsel bei „Was ist
+es?“ verwirft, was das neue Zeichen nicht trägt. Die Farbe kommt aus einer festen Palette und
+steht nur bei Zeichen zur Wahl, die eine Füllung tragen, etwa bei der Gefahr; eine freie Farbe gibt
+es nicht. Die Aufgabe „Dekontaminieren“ gibt es auch „von Personal“ und „von Gerät“; das Zeichen
+trägt dann „P“ oder „G“. Führt die DV 102 für ein Symbol zwei Darstellungen, stehen bei „nur
+Symbol“ beide als eigenes Bild da: bei den Fernmeldezeichen „(Funk)“ für die drahtlose und
+„(Draht)“ für die leitergebundene Form. Sonst trägt die zweite ihren eigenen Namen, etwa
+„Gefährliche Stoffe (Chlor)“, oder, wo die DV 102 keinen führt, „(zweite Darstellung)“.
 
 Zeichen aus älteren Ständen der App zeigt die Karte so genau, wie es geht. Lässt sich ein
 solches Zeichen nicht mehr ganz darstellen, nennt das gewählte Zeichen „vereinfacht
 dargestellt“ und die alte Angabe; eine gespeicherte freie Farbe erscheint als nächstliegende
-Farbe der Palette. Wer das Zeichen ändert, speichert es neu.
+Farbe der Palette. Wer das Zeichen tauscht, speichert es neu.
 
 ### Verwerfen und Esc beim Zeichnen
 

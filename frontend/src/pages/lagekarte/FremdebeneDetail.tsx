@@ -9,7 +9,8 @@ import KartenDetailCard from './KartenDetailCard';
 import { FREMDE_DATEN } from './lageplan';
 import { UEBERNAHME_GRUND_TEXT, zerlege, type UebernahmeTeil } from './fremdebeneUebernahme';
 import FremdebeneUebernehmenDialog from './FremdebeneUebernehmenDialog';
-import ZeichenWahlDialog from './ZeichenWahlDialog';
+import EigenesZeichenDialog from './EigenesZeichenDialog';
+import { heftAn } from './angeheftet';
 
 /** Was „Übernehmen“ meldet (LLH-2129); der Aufrufer legt an und liefert, ob es ganz gelang. */
 export interface UebernahmeWahl {
@@ -24,7 +25,8 @@ export interface UebernahmeWahl {
  * und sind nicht geprüft. Der Server liefert nur `name` und `description` als Text.
  *
  * Mit Schreibrecht übernimmt „Übernehmen …“ das Objekt als eigene Zeichnung (LLH-2129): Fläche
- * oder Linie über die Artwahl als Zone, Punkte über den Zeichen-Dialog als freies Zeichen.
+ * oder Linie über die Artwahl als Zone, Punkte über den Baukasten „Eigenes Zeichen“ (LLH-2578) als
+ * freies Zeichen.
  */
 export default function FremdebeneDetail({
   ebene,
@@ -106,10 +108,16 @@ export default function FremdebeneDetail({
         />
       )}
       {teile && art === 'punkt' && (
-        <ZeichenWahlDialog
+        <EigenesZeichenDialog
           offen={dialogOffen}
+          vorlage={null}
+          zweck="hier"
           quelle="maus"
-          onPlatzieren={(spec) => void melde({ teile, spec })}
+          anheftbar
+          onFertig={(zeichenSpec, { anheften }) => {
+            if (anheften) heftAn(zeichenSpec);
+            void melde({ teile, spec: { zeichen_spec: zeichenSpec } });
+          }}
           onAbbrechen={() => setDialogOffen(false)}
         />
       )}

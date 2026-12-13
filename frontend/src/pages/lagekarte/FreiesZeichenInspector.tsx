@@ -9,7 +9,7 @@ import type {
 } from '../../api/types';
 import { Select } from '../../components/Select';
 import KartenDetailCard from './KartenDetailCard';
-import { ZeichenAufPlatte } from './FreiesZeichenPicker';
+import { ZeichenAufPlatte } from './zeichenKachel';
 import AnsichtZuordnung from './AnsichtZuordnung';
 import {
   Augenbraue,
@@ -32,7 +32,7 @@ import { zeichenTeile, detailOptionen, leseEntwurf, mitDetail, detailVon } from 
 import { stempelName } from './stempelName';
 import Schnellwahl from './Schnellwahl';
 import { ZeilenFehler } from '../../components/SpeicherHinweis';
-import ZeichenWahlDialog from './ZeichenWahlDialog';
+import EigenesZeichenDialog from './EigenesZeichenDialog';
 import {
   heftAn,
   isAngeheftet,
@@ -130,7 +130,7 @@ const ANHEFTEN_QUITTUNG = 'lagekarte-anheften';
  * `docs/superpowers/specs/2026-12-12-gvwbm42v-auswahl-anheften-design.md`, Bild A3). Schreibend
  * stehen Bezeichnung und Organisation offen, darunter „Zeichen tauschen …“ (die Schnellwahl in der
  * Auswahl aufgeklappt) und „Anheften“; Fachaufgabe, Einheit und Farbe gehen über „Eigenes Zeichen
- * zusammensetzen …“ mit dem Zeichen als Vorlage. Lesend die Teile des Zeichens.
+ * zusammensetzen …“ (Baukasten, LLH-2578) mit dem Zeichen als Vorlage. Lesend die Teile des Zeichens.
  *
  * Organisation und Tausch schreiben sofort, die Bezeichnung beim Verlassen, mit Enter oder beim
  * Abbau. Der Parent hält den Inspector per `key={zeichen.id}` je Record frisch.
@@ -189,7 +189,10 @@ export default function FreiesZeichenInspector({
   useEffect(() => () => nachholen.current?.(), []);
 
   const [tauschen, setTauschen] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
-  const [eigenes, setEigenes] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
+  // Die Vorlage gilt ab dem Öffnen: ein fremder Serverstand verwürfe sonst still die eigenen Griffe.
+  const [eigenes, setEigenes] = useState<{ quelle: 'maus' | 'touch'; vorlage: string } | null>(
+    null,
+  );
   const tauschQuelle = useRef<'maus' | 'touch'>('maus');
   const tauschKnopf = useRef<HTMLButtonElement>(null);
 
@@ -287,7 +290,15 @@ export default function FreiesZeichenInspector({
                 setBezeichnung(e.target.value);
                 setGetippt(true);
               }}
-              onBlur={uebernimmBezeichnung}
+              onBlur={(e) => {
+                // Der Weg zu „Löschen“ verlässt das Feld: Getipptes wartet auf die Rückfrage, statt
+                // vorher noch gespeichert zu werden (bestätigt → verworfen, abgebrochen → bleibt).
+                if (
+                  (e.relatedTarget as HTMLElement | null)?.closest('[data-lfh="zeichen-loeschen"]')
+                )
+                  return;
+                uebernimmBezeichnung();
+              }}
               onPressEnter={uebernimmBezeichnung}
             />
           </Stapel>
@@ -352,7 +363,9 @@ export default function FreiesZeichenInspector({
                 zweck="tauschen"
                 eingebettet
                 onWahl={(neu) => schreibe({ ...entwurf, zeichen_spec: neu.zeichen_spec })}
-                onEigenes={(quelle) => setEigenes({ quelle })}
+                onEigenes={(quelle, treffer) =>
+                  setEigenes({ quelle, vorlage: treffer ?? entwurf.zeichen_spec })
+                }
                 onSchliessen={() => setTauschen(null)}
                 knopf={() => tauschKnopf.current}
               />
@@ -379,25 +392,28 @@ export default function FreiesZeichenInspector({
               onLoeschen();
             }}
           >
-            <Button danger block>
+            <Button danger block data-lfh="zeichen-loeschen">
               Löschen
             </Button>
           </Popconfirm>
-          {/* „Eigenes Zeichen zusammensetzen …“ beim Tauschen: der Picker mit diesem Zeichen als
-              Vorlage (bis LLH-2578 der Baukasten ihn ersetzt). */}
-          {eigenes && (
-            <ZeichenWahlDialog
-              offen
-              quelle={eigenes.quelle}
-              zweck="tauschen"
-              vorlage={entwurf}
-              onPlatzieren={(neu) => {
-                setEigenes(null);
-                schreibe({ ...entwurf, ...neu });
-              }}
-              onAbbrechen={() => setEigenes(null)}
-            />
-          )}
+          {/* „Eigenes Zeichen zusammensetzen …“ beim Tauschen: der Baukasten (LLH-2578) mit diesem
+              Zeichen als Vorlage; Bezeichnung und Ort bleiben. */}
+          <EigenesZeichenDialog
+            offen={eigenes != null}
+            vorlage={eigenes?.vorlage ?? entwurf.zeichen_spec}
+            zweck="tauschen"
+            quelle={eigenes?.quelle ?? 'maus'}
+            anheftbar
+            onFertig={(zeichenSpec, { anheften }) => {
+              setEigenes(null);
+              // Unverändert übernommen: nichts senden, eine Altzeile bleibt, wie sie ist.
+              if (zeichenSpec !== eigenes?.vorlage) {
+                schreibe({ ...entwurf, zeichen_spec: zeichenSpec });
+              }
+              if (anheften) heftAn(zeichenSpec);
+            }}
+            onAbbrechen={() => setEigenes(null)}
+          />
         </Stapel>
       ) : (
         <Datenraster spalten={1} beschriftung="Zeichen">

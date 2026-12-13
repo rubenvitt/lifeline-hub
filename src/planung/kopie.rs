@@ -261,6 +261,8 @@ async fn kopieren_tx(
         .execute(&mut *conn)
         .await?;
     }
+    // Zeichnungen der Karte (LLH-2582): Orte bleiben, nur die Zeit verschiebt die Kopie.
+    super::karte::kopieren_tx(conn, quelle_id, id, benutzer_id).await?;
     Ok(id)
 }
 

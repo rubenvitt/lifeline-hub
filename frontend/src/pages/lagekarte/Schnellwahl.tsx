@@ -10,7 +10,7 @@ import {
 import type { FreiesZeichenUpdate } from '../../api/types';
 import { freiesZeichen } from '../../zeichen/freiesZeichen';
 import { searchZeichen, type KatalogEintrag } from '../../zeichen/wortkatalog';
-import { KACHEL_BILD, ZeichenAufPlatte, kachelFarben, kachelStil } from './FreiesZeichenPicker';
+import { KACHEL_BILD, ZeichenAufPlatte, kachelFarben, kachelStil } from './zeichenKachel';
 import { werkzeugEintragStil } from './Werkzeugmenue';
 import { SCHNELLWAHL_KENNUNG } from './werkzeugZeilen';
 import { stempelName, type StempelBenennung } from './stempelName';
@@ -44,10 +44,11 @@ export interface SchnellwahlProps {
   /** Ein Zeichen ist gewählt: der Stempel beginnt, mit Kürzel und Name des gewählten Eintrags. */
   onWahl: (spec: FreiesZeichenUpdate, benennung: StempelBenennung) => void;
   /**
-   * „Eigenes Zeichen zusammensetzen …“ (bis LLH-2578 der Zeichen-Picker als Dialog); `quelle` ist
-   * die dieses Drucks, nicht die des Öffnens.
+   * „Eigenes Zeichen zusammensetzen …“ öffnet den Baukasten (LLH-2578); `quelle` ist die dieses
+   * Drucks, nicht die des Öffnens. `vorlage` ist der hervorgehobene Treffer, wenn ein Begriff
+   * getippt war, sonst `null`.
    */
-  onEigenes: (quelle: 'maus' | 'touch') => void;
+  onEigenes: (quelle: 'maus' | 'touch', vorlage: string | null) => void;
   onSchliessen: () => void;
   /** Der Knopf „Zeichen“: Fokus zurück, und ein Druck darauf ist kein Außenklick. */
   knopf: () => HTMLElement | null;
@@ -357,7 +358,10 @@ export default function Schnellwahl({
         onClick={() => {
           const q = eigenesQuelle.current;
           eigenesQuelle.current = 'maus';
-          closeThen(() => onEigenes(q));
+          const vorlage = mitTreffern
+            ? treffer[Math.min(aktiv, treffer.length - 1)].zeichenSpec
+            : null;
+          closeThen(() => onEigenes(q, vorlage));
         }}
         // Bricht in der schmalen Auswahl (zweck „tauschen“) um; ohne Polster stieße der Text an den Rand.
         style={{

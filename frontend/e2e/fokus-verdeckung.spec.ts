@@ -19,7 +19,7 @@ import { SPERR_SZENARIEN, seedKraefteGesperrt, sperrzweigSteht } from './kraefte
 import { einsatzAnlegen, einsatzPerApi as einsatzOhneDialog } from './einsatz-kern';
 import { seedeVorlage } from './vorlage-kern';
 import { seedPlanung, waitForPlanung, waitForRaster } from './planung-kern';
-import { oeffneZeichenWahl, waehleWerkzeug } from './leisten-kern';
+import { oeffneBaukasten, waehleWerkzeug } from './leisten-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
@@ -2366,8 +2366,12 @@ const KARTENMODI: Kartenmodus[] = [
   {
     name: 'Taktisches Zeichen',
     betreten: async (page) => {
-      const wahl = await oeffneZeichenWahl(page);
-      await wahl.getByRole('button', { name: 'Platzieren', exact: true }).click();
+      const wahl = await oeffneBaukasten(page);
+      await wahl
+        .getByRole('radiogroup', { name: 'Was ist es?' })
+        .getByRole('radio', { name: 'Einheit', exact: true })
+        .click();
+      await wahl.getByRole('button', { name: 'Stempeln', exact: true }).click();
       await expect(wahl).toBeHidden();
     },
   },

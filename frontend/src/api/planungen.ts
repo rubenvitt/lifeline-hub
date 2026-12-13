@@ -16,6 +16,12 @@ import type {
   PlanungUebernahmeErgebnis,
   PlanungUebernahmeVorschau,
   PlanungUebernehmenBody,
+  PlanSymbol,
+  PlanSymbolBody,
+  PlanSymbolPatch,
+  PlanZone,
+  PlanZoneBody,
+  PlanZonePatch,
   Programmpunkt,
   SchichtplanHelfer,
   SchichtplanHelferAendernBody,
@@ -148,6 +154,51 @@ export function updatePlanungProgrammpunkt(
 
 export function deletePlanungProgrammpunkt(id: number, punktId: number): Promise<void> {
   return apiSend<void>(`${basis(id)}/agenda-items/${punktId}`, 'DELETE');
+}
+
+/**
+ * Karte der Planung (LLH-2582): Flächen, Linien und freie taktische Zeichen. Nur reine Zeichnung
+ * (Gefahrengebiet und Evakuierungsbezirk 422), höchstens 500 je Art; die Übernahme legt sie auf
+ * die Lagekarte des neuen Einsatzes, danach ist jeder Schreibweg 409.
+ */
+export function listPlanZonen(id: number): Promise<PlanZone[]> {
+  return apiGet<PlanZone[]>(`${basis(id)}/zones`);
+}
+
+export function createPlanZone(id: number, daten: PlanZoneBody): Promise<PlanZone> {
+  return apiSend<PlanZone>(`${basis(id)}/zones`, 'POST', daten);
+}
+
+export function updatePlanZone(
+  id: number,
+  zoneId: number,
+  daten: PlanZonePatch,
+): Promise<PlanZone> {
+  return apiSend<PlanZone>(`${basis(id)}/zones/${zoneId}`, 'PATCH', daten);
+}
+
+export function deletePlanZone(id: number, zoneId: number): Promise<void> {
+  return apiSend<void>(`${basis(id)}/zones/${zoneId}`, 'DELETE');
+}
+
+export function listPlanSymbole(id: number): Promise<PlanSymbol[]> {
+  return apiGet<PlanSymbol[]>(`${basis(id)}/free-symbols`);
+}
+
+export function createPlanSymbol(id: number, daten: PlanSymbolBody): Promise<PlanSymbol> {
+  return apiSend<PlanSymbol>(`${basis(id)}/free-symbols`, 'POST', daten);
+}
+
+export function updatePlanSymbol(
+  id: number,
+  symbolId: number,
+  daten: PlanSymbolPatch,
+): Promise<PlanSymbol> {
+  return apiSend<PlanSymbol>(`${basis(id)}/free-symbols/${symbolId}`, 'PATCH', daten);
+}
+
+export function deletePlanSymbol(id: number, symbolId: number): Promise<void> {
+  return apiSend<void>(`${basis(id)}/free-symbols/${symbolId}`, 'DELETE');
 }
 
 /**

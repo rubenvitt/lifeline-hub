@@ -185,8 +185,8 @@ export function darstellungsName(p: Darstellungen, zweite: boolean): string {
 }
 
 const titel = (pictogram: string): string => TITEL.get(pictogram) ?? pictogram;
-const faehigkeitName = (id: string) => titel(`capability.${id}`);
-const zustandName = (id: string) => titel(`state.${id}`);
+export const faehigkeitName = (id: string) => titel(`capability.${id}`);
+export const zustandName = (id: string) => titel(`state.${id}`);
 /** Name eines Piktogramms in der ersten oder zweiten Darstellung ({@link darstellungsName}). */
 const nameDerDarstellung = (pictogram: string, zweite: boolean) =>
   darstellungsName(
@@ -285,8 +285,9 @@ function mitFachaufgabe(spec: SymbolSpec, wert: string): SymbolSpec {
  * Feld, vom Träger zum Beiwerk. Was sie ablehnt, verwirft der Wechsel (Spec
  * `lagekarte-zeichenwahl`). Von einem freistehenden Zeichen geht nichts mit.
  */
-export function mitGrundzeichen(alt: AnySpec, kind: SymbolKind): SymbolSpec {
-  let spec: SymbolSpec = { kind };
+export function mitGrundzeichen(alt: AnySpec, kind: SymbolKind | SymbolSpec): SymbolSpec {
+  // Eine Basis statt der Art bringt Felder mit, die zur Art gehören (Kfz-Kategorie, LLH-2578).
+  let spec: SymbolSpec = typeof kind === 'string' ? { kind } : kind;
   if (isFreestandingSpec(alt)) return spec;
   const versuche = (teil: Partial<SymbolSpec>) => {
     const neu = { ...spec, ...teil } as SymbolSpec;
@@ -296,6 +297,7 @@ export function mitGrundzeichen(alt: AnySpec, kind: SymbolKind): SymbolSpec {
   if (alt.technicalFill) versuche({ technicalFill: alt.technicalFill });
   if (alt.strength) versuche({ strength: alt.strength });
   if (alt.unitGrouping) versuche({ unitGrouping: alt.unitGrouping });
+  if (alt.bodyVariant) versuche({ bodyVariant: alt.bodyVariant });
   for (const m of fachaufgabenVon(alt)) {
     const zusatz = zusatzVon(alt, m);
     versuche(mitFachaufgabe(spec, zusatz ? `${m}:${zusatz}` : m));

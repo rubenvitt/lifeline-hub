@@ -290,8 +290,13 @@ describe('FreiesZeichenInspector — Bezeichnung', () => {
   // Nach „Löschen" holt der Abbau nichts nach — ein PATCH auf das gelöschte Zeichen endete in 404.
   it('„Löschen" verwirft eine getippte Bezeichnung, statt sie beim Abbau nachzuholen', () => {
     const { onAendern, onLoeschen, unmount } = renderInspector();
-    fireEvent.change(screen.getByLabelText('Bezeichnung'), { target: { value: 'Weg' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    const feld = screen.getByLabelText('Bezeichnung');
+    fireEvent.change(feld, { target: { value: 'Weg' } });
+    const loeschen = screen.getByRole('button', { name: 'Löschen' });
+    // Im Browser verlässt der Weg zum Knopf erst das Feld; das speichert noch nicht.
+    fireEvent.blur(feld, { relatedTarget: loeschen });
+    expect(onAendern).not.toHaveBeenCalled();
+    fireEvent.click(loeschen);
     const rueckfrage = document.querySelector<HTMLElement>('.ant-popconfirm');
     expect(rueckfrage).not.toBeNull();
     fireEvent.click(within(rueckfrage!).getByRole('button', { name: 'Löschen' }));
@@ -302,6 +307,8 @@ describe('FreiesZeichenInspector — Bezeichnung', () => {
 });
 
 describe('FreiesZeichenInspector — Zeichen tauschen', () => {
+  beforeEach(() => localStorage.clear());
+
   it('klappt die Schnellwahl in der Auswahl auf; eine Wahl ersetzt nur das Zeichen', async () => {
     const user = userEvent.setup();
     const { onAendern } = renderInspector({
@@ -318,18 +325,42 @@ describe('FreiesZeichenInspector — Zeichen tauschen', () => {
     expect(screen.queryByRole('dialog', { name: 'Zeichen tauschen' })).toBeNull();
   });
 
-  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Picker mit dem Zeichen als Vorlage', async () => {
+  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Baukasten mit dem Zeichen als Vorlage', async () => {
     const user = userEvent.setup();
-    renderInspector({ zeichen: specZeile(katalog('rtw')) });
+    const { onAendern } = renderInspector({
+      zeichen: specZeile({ kind: 'formation', organization: 'feuerwehr', strength: 'zug' }),
+    });
     await user.click(screen.getByRole('button', { name: 'Zeichen tauschen …' }));
     await user.click(screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Zeichen tauschen' });
-    expect(within(dialog).getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
-    expect(
-      within(within(dialog).getByRole('radiogroup', { name: 'Grundzeichen' })).getByRole('radio', {
-        checked: true,
-      }),
-    ).toHaveAccessibleName(/Landfahrzeug/);
+    const dialog = await screen.findByRole('dialog', { name: 'Eigenes Zeichen' });
+    const wort = (gruppe: string, wortlaut: string) =>
+      within(within(dialog).getByRole('radiogroup', { name: gruppe }))
+        .getByText(wortlaut)
+        .closest<HTMLElement>('[role="radio"]')!;
+    expect(wort('Organisation', 'Feuerwehr')).toHaveAttribute('aria-checked', 'true');
+    // Beim Tauschen ist „anheften“ nicht vorgewählt.
+    expect(within(dialog).getByRole('checkbox', { name: /anheften/ })).not.toBeChecked();
+    fireEvent.click(wort('Stärke', 'Gruppe'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+    expect(onAendern).toHaveBeenCalledTimes(1);
+    expect(gesendeteSpec(vi.mocked(onAendern).mock.calls[0][0])).toEqual({
+      kind: 'formation',
+      organization: 'feuerwehr',
+      strength: 'gruppe',
+    });
+    expect(loadAngeheftet()).toEqual([]);
+  });
+
+  it('der Baukasten unverändert übernommen: nichts senden; mit Häkchen angeheftet', async () => {
+    const user = userEvent.setup();
+    const { onAendern } = renderInspector({ zeichen: specZeile({ kind: 'person' }) });
+    await user.click(screen.getByRole('button', { name: 'Zeichen tauschen …' }));
+    await user.click(screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eigenes Zeichen' });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /anheften/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+    expect(onAendern).not.toHaveBeenCalled();
+    expect(isAngeheftet(serializeAnySpec({ kind: 'person' } as AnySpec))).toBe(true);
   });
 });
 

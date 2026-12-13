@@ -11,6 +11,7 @@ import {
   objektZeile,
   oeffneEbenenGruppe,
   oeffneObjektGruppe,
+  oeffneBaukasten,
   oeffneSchnellwahl,
   waehleWerkzeug,
   zeigeLeistenAnsicht,
@@ -36,6 +37,8 @@ import { GRUNDKARTE, oeffneKarte } from './lagekarte-kern';
  *   zeichen-auswahl.png    frontend/src/pages/lagekarte/FreiesZeichenInspector.tsx,
  *                          frontend/src/pages/lagekarte/KartenDetailCard.tsx,
  *                          frontend/src/pages/lagekarte/angeheftet.ts
+ *   eigenes-zeichen.png    frontend/src/pages/lagekarte/EigenesZeichenDialog.tsx,
+ *                          frontend/src/pages/lagekarte/baukasten.ts
  *   zone-zeichnen.png      frontend/src/pages/lagekarte/ZeichnenSteuerung.tsx
  *   kreis-zeichnen.png     frontend/src/pages/lagekarte/KreisSteuerung.tsx,
  *                          frontend/src/pages/lagekarte/kreisVorschau.ts (Vorschau, Radius-Griff)
@@ -172,6 +175,27 @@ test.describe(KAPITEL, () => {
     await expect(auswahl.getByRole('button', { name: 'Lösen' })).toBeVisible();
     await page.mouse.move(0, 0);
     await fotografiere(auswahl, KAPITEL, 'zeichen-auswahl');
+  });
+
+  test('Eigenes Zeichen zusammensetzen', async ({ page }) => {
+    await oeffneKarte(page);
+    // Ein Wasserrettungstrupp der HiOrg in vier Griffen (LLH-2578).
+    const dialog = await oeffneBaukasten(page);
+    const waehle = (gruppe: string, wort: string) =>
+      dialog
+        .getByRole('radiogroup', { name: gruppe })
+        .getByRole('radio')
+        .filter({ hasText: new RegExp(`^${wort}$`) })
+        .click();
+    await waehle('Was ist es?', 'Einheit');
+    await waehle('Aufgabe', 'Wasserrettung');
+    await waehle('Organisation', 'HiOrg');
+    await waehle('Stärke', 'Trupp');
+    await expect(dialog.getByRole('button', { name: 'Stempeln' })).toBeEnabled();
+    await page.mouse.move(0, 0);
+    await fotografiere(dialog, KAPITEL, 'eigenes-zeichen');
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(dialog).toBeHidden();
   });
 
   test('Zone zeichnen', async ({ page }) => {
