@@ -35,6 +35,7 @@ import { useKartenInteraktion } from '../pages/lagekarte/useKartenInteraktion';
 import Werkzeugmenue from '../pages/lagekarte/Werkzeugmenue';
 import ZeichenHierDialog from '../pages/lagekarte/ZeichenHierDialog';
 import EigenesZeichenDialog from '../pages/lagekarte/EigenesZeichenDialog';
+import { heftAn } from '../pages/lagekarte/angeheftet';
 import { LEERER_ZEICHENSTAND, type ZeichenStand } from '../pages/lagekarte/zeichnen';
 import { escGehoertOverlay, escStufe, QUITTUNG_VERWORFEN } from '../pages/lagekarte/zeichnenEsc';
 import ZeichnenSteuerung from '../pages/lagekarte/ZeichnenSteuerung';
@@ -434,8 +435,10 @@ export default function PlanungZeichnen({
           vorlage={zeichenWahl.vorlage}
           zweck="setzen"
           quelle={zeichenWahl.quelle}
-          onFertig={(zeichenSpec) => {
+          anheftbar
+          onFertig={(zeichenSpec, { anheften }) => {
             setZeichenWahl((z) => ({ ...z, offen: false }));
+            if (anheften) heftAn(zeichenSpec);
             k.onZeichenPlatzierenStart({ zeichen_spec: zeichenSpec });
           }}
           onAbbrechen={() => setZeichenWahl((z) => ({ ...z, offen: false }))}
