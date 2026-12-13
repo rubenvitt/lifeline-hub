@@ -392,7 +392,9 @@ export default function FreiesZeichenInspector({
               {darfAlsBegriff && (
                 <Button
                   onClick={() =>
-                    setBegriffVorlageOffen(begriffVorlage(entwurf.zeichen_spec, entwurf.label ?? null))
+                    setBegriffVorlageOffen(
+                      begriffVorlage(entwurf.zeichen_spec, entwurf.label ?? null),
+                    )
                   }
                 >
                   Als Begriff speichern …
