@@ -10,7 +10,7 @@
 -- Typ × Geometrie, Kreis, Stützpunkte, Farbe, Zeichenbeschreibung und die Obergrenzen je Skizze
 -- prüft Rust mit denselben Funktionen wie an der Planung (`zeichnung`).
 --
--- Abgesichert von db::tests::migration_0464_skizze.
+-- Abgesichert von db::tests::migration_0465_skizze.
 CREATE TABLE skizze (
     id              INTEGER PRIMARY KEY,
     org_id          INTEGER NOT NULL REFERENCES organisation(id) ON DELETE CASCADE,

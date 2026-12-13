@@ -16917,9 +16917,9 @@ async fn migration_0461_planung_zeichnung() {
 /// LLH-2583: Skizzen gehen mit ihrem Ersteller, Zeichnungen mit der Skizze; nur die vier reinen
 /// Zeichnungstypen, `geteilt` nur 0 oder 1.
 #[tokio::test]
-async fn migration_0464_skizze() {
+async fn migration_0465_skizze() {
     // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
-    const VERSION: i64 = 464;
+    const VERSION: i64 = 465;
     let pool = pool_bis(
         SqliteConnectOptions::new().filename(":memory:"),
         VERSION - 1,

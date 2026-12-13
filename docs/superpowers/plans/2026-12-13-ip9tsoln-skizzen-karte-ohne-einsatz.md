@@ -6,7 +6,7 @@ Ein Branch, ein PR, je Aufgabe ein Commit. Jede Aufgabe test-first.
 1. **Kern-Schnitt** (`refactor`): `src/zeichnung/` aus `planung::karte` lösen (Ablage
    Planung/Skizze), Body-Prüfung nach `routes/zeichnung.rs`. Nachweis: `tests/planung_karte.rs`
    unverändert grün, Unit-Tests des Kerns.
-2. **Migration und Repo der Skizze:** `migrations/0464_skizze.sql`, `db::tests::migration_0464_skizze`
+2. **Migration und Repo der Skizze:** `migrations/0465_skizze.sql`, `db::tests::migration_0465_skizze`
    (CASCADE, CHECK), `src/skizze/` (Liste, Anlegen mit Inhalt, Ändern, Löschen, Zugriff).
 3. **Routen der Skizze** mit Integrationstests `tests/skizze.rs` (Rechte privat/geteilt/Admin,
    Grenzen, Anlegen mit Inhalt, Zonen/Zeichen CRUD), Glossar `sketches`, OpenAPI, Typ-Codegen,

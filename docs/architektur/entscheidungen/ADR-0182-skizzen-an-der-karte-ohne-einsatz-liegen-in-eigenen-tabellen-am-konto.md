@@ -4,7 +4,7 @@ titel: Skizzen an der Karte ohne Einsatz liegen in eigenen Tabellen am Konto
 status: akzeptiert
 datum: 2026-12-13
 gilt_fuer:
-  - migrations/0464_skizze.sql
+  - migrations/0465_skizze.sql
   - src/zeichnung/**
   - src/skizze/**
   - src/routes/skizze.rs
@@ -47,8 +47,8 @@ Einsatz“; hier nur die Entscheidung:
 ## Prüfung
 
 ```sh
-verlange "CHECK \(typ IN \('absperrbereich','absperrgrenze','sperrgebiet','freie_skizze'\)\)" 'migrations/0464_skizze.sql'
-verlange 'REFERENCES skizze\(id\) ON DELETE CASCADE' 'migrations/0464_skizze.sql'
+verlange "CHECK \(typ IN \('absperrbereich','absperrgrenze','sperrgebiet','freie_skizze'\)\)" 'migrations/0465_skizze.sql'
+verlange 'REFERENCES skizze\(id\) ON DELETE CASCADE' 'migrations/0465_skizze.sql'
 verlange 'pub enum Ablage' 'src/zeichnung/mod.rs'
 verlange 'pub fn typ_ohne_einsatz' 'src/zeichnung/mod.rs'
 verlange 'GeraetKontext' 'src/skizze/zugriff.rs'
