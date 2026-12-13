@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { offeneRueckfrage } from '../../test/rueckfrage';
@@ -11,6 +11,12 @@ import { PALETTE, type AnySpec } from '@einsatzzeichen/schema';
 import { FREIES_ZEICHEN_TINTE } from './marker';
 import { antdToken, farbenDunkel } from '../../theme/tokens';
 import type { FreiesZeichenPatch } from '../../api/types';
+import { wortkatalog } from '../../zeichen/wortkatalog';
+import { heftAn, isAngeheftet, loadAngeheftet } from './angeheftet';
+
+/** Die Zeichenbeschreibung eines Wortkatalog-Eintrags. */
+const katalogSpec = (id: string) => wortkatalog().find((e) => e.id === id)!.zeichenSpec;
+const katalog = (id: string): AnySpec => parseAnySpec(katalogSpec(id));
 
 /** Ein Altzeichen (Altfelder, kein `zeichen_spec`), wie es ein Lage-Snapshot von vor LFH-836 trägt. */
 const basis: FreiesZeichen = {
@@ -49,6 +55,14 @@ const specZeile = (spec: AnySpec, rest: Partial<FreiesZeichen> = {}): FreiesZeic
   ...rest,
 });
 
+/** Der Stand nach dem eigenen PATCH: der Server schreibt die Spec und leert die Altspalten. */
+const nachPatch = (gesendet: FreiesZeichenPatch, geaendert_at: string): FreiesZeichen => ({
+  ...basis,
+  ...OHNE_ALTFELDER,
+  ...gesendet,
+  geaendert_at,
+});
+
 /** Die Zeichenbeschreibung eines gesendeten PATCH. */
 const gesendeteSpec = (aufruf: FreiesZeichenPatch): AnySpec => {
   if (!aufruf.zeichen_spec) throw new Error('PATCH ohne zeichen_spec');
@@ -82,23 +96,77 @@ function renderInspector(
   return { onAendern, onLoeschen, serverstand, unmount: ergebnis.unmount };
 }
 
-/** Öffnet den Baukasten über „Zeichen tauschen …“. */
-const tauschen = () => fireEvent.click(screen.getByRole('button', { name: 'Zeichen tauschen …' }));
-/** Ein Wortknopf des Baukastens über seinen sichtbaren Wortlaut. */
-const wortknopf = (gruppe: string, wortlaut: string) =>
-  within(screen.getByRole('radiogroup', { name: gruppe }))
-    .getByText(wortlaut)
-    .closest<HTMLElement>('[role="radio"]')!;
-
-describe('FreiesZeichenInspector', () => {
-  it('zeigt Bezeichnung und „Zeichen tauschen …“, ohne der Karte den Fokus zu nehmen', () => {
+describe('FreiesZeichenInspector — Auswahl danach (LLH-2577)', () => {
+  it('Bezeichnung und Organisation stehen offen, ohne Aufklappen', () => {
     renderInspector();
-    const feld = screen.getByLabelText('Bezeichnung');
-    expect(feld).toHaveValue('Zug 1');
-    expect(feld).not.toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Zeichen tauschen …' })).toBeInTheDocument();
-    // Kein Picker mehr im Paneel (LLH-2578).
+    expect(screen.getByLabelText('Bezeichnung')).toHaveValue('Zug 1');
+    const org = screen.getByRole('radiogroup', { name: 'Organisation' });
+    const namen = within(org)
+      .getAllByRole('radio')
+      .map((r) => r.textContent);
+    expect(namen).toEqual(['Feuerwehr', 'THW', 'Polizei', 'Hilfsorganisation', 'keine']);
+    expect(within(org).getByRole('radio', { name: 'Feuerwehr' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    // Der Zeichen-Picker (Grundzeichen-Raster, „Details“) steht nicht mehr in der Auswahl.
     expect(screen.queryByRole('radiogroup', { name: 'Grundzeichen' })).toBeNull();
+  });
+
+  it('nimmt dem Kartenklick nicht den Fokus', () => {
+    renderInspector();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('ein Tipp auf eine Organisation schreibt sofort, mit der Bezeichnung', () => {
+    const { onAendern } = renderInspector({ zeichen: specZeile(katalog('rtw')) });
+    fireEvent.click(screen.getByRole('radio', { name: 'Feuerwehr' }));
+    expect(onAendern).toHaveBeenCalledTimes(1);
+    const gesendet = vi.mocked(onAendern).mock.calls[0][0];
+    expect(gesendet.label).toBe('Zug 1');
+    expect(gesendeteSpec(gesendet)).toMatchObject({ organization: 'feuerwehr' });
+    expect(screen.getByRole('radio', { name: 'Feuerwehr' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  it('„keine“ nimmt die Organisation weg', () => {
+    const { onAendern } = renderInspector();
+    fireEvent.click(screen.getByRole('radio', { name: 'keine' }));
+    const gesendet = vi.mocked(onAendern).mock.calls[0][0];
+    expect(gesendeteSpec(gesendet)).not.toHaveProperty('organization');
+  });
+
+  it('die übrigen Organisationen stehen unter „Weitere …“', () => {
+    renderInspector({ zeichen: specZeile({ kind: 'formation', organization: 'bundeswehr' }) });
+    expect(screen.getByRole('combobox', { name: 'Weitere Organisationen' })).toBeInTheDocument();
+    // Eine Organisation von dort wählt kein Segment.
+    for (const r of screen.getAllByRole('radio')) {
+      expect(r).toHaveAttribute('aria-checked', 'false');
+    }
+  });
+
+  it('ein Zeichen ohne Organisation (Bereitstellungsraum) zeigt keine Reihe', () => {
+    renderInspector({ zeichen: specZeile(katalog('br')) });
+    expect(screen.queryByRole('radiogroup', { name: 'Organisation' })).toBeNull();
+  });
+
+  it('ohne Bezeichnung: Titel aus dem Wortkatalog, Kürzel als Platzhalter, Zeitpunkt darunter', async () => {
+    renderInspector({
+      zeichen: specZeile(katalog('nef'), { label: null, erstellt_at: new Date().toISOString() }),
+    });
+    expect(screen.getByRole('heading', { name: 'Notarzteinsatzfahrzeug' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Bezeichnung')).toHaveAttribute('placeholder', 'NEF');
+    expect(screen.getByText(/^gesetzt \d{2}:?\d{2}$/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    expect(await offeneRueckfrage()).toHaveTextContent('„Notarzteinsatzfahrzeug“ löschen?');
+  });
+
+  it('mit Bezeichnung nennt die Unterzeile den Namen des Zeichens', () => {
+    renderInspector({ zeichen: specZeile(katalog('nef'), { label: 'NEF 1' }) });
+    expect(screen.getByRole('heading', { name: 'NEF 1' })).toBeInTheDocument();
+    expect(screen.getByText('Notarzteinsatzfahrzeug')).toBeInTheDocument();
   });
 
   // Das Zeichen wird hart gelöscht — Rückfrage mit rotem OK-Knopf, die das Zeichen beim Namen
@@ -126,12 +194,6 @@ describe('FreiesZeichenInspector', () => {
     expect(onLoeschen).toHaveBeenCalledTimes(1);
   });
 
-  it('ohne Bezeichnung nennt die Rückfrage das Zeichen wie der Kartenkopf', async () => {
-    renderInspector({ zeichen: { ...basis, label: null } });
-    await userEvent.click(screen.getByRole('button', { name: 'Löschen' }));
-    expect(await offeneRueckfrage()).toHaveTextContent('„Taktisches Zeichen“ löschen?');
-  });
-
   it('zeigt KEINEN „Im Fach-Modul öffnen"-Link', () => {
     renderInspector();
     expect(screen.queryByText(/Fach-Modul/i)).not.toBeInTheDocument();
@@ -140,9 +202,10 @@ describe('FreiesZeichenInspector', () => {
 
   it('read-only (darfSchreiben=false): keine Edit-Controls, zeigt die Werte', () => {
     renderInspector({ darfSchreiben: false });
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Löschen' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Zeichen tauschen …' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Anheften' })).not.toBeInTheDocument();
     // Werte als Text, aus der wirksamen Zeichenbeschreibung.
     expect(screen.getByText('Taktische Formation')).toBeInTheDocument();
     expect(screen.getByText('Feuerwehr')).toBeInTheDocument();
@@ -150,55 +213,52 @@ describe('FreiesZeichenInspector', () => {
   });
 });
 
-describe('FreiesZeichenInspector — Zeichen tauschen (LLH-2578)', () => {
-  it('öffnet den Baukasten mit dem Zeichen als Vorlage; „Übernehmen“ sendet nur das Zeichen', () => {
-    const { onAendern } = renderInspector({
-      zeichen: specZeile({ kind: 'formation', organization: 'feuerwehr', strength: 'zug' }),
-    });
-    tauschen();
-    expect(wortknopf('Was ist es?', 'Einheit')).toHaveAttribute('aria-checked', 'true');
-    expect(wortknopf('Organisation', 'Feuerwehr')).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(wortknopf('Stärke', 'Gruppe'));
-    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
-    expect(onAendern).toHaveBeenCalledTimes(1);
-    const gesendet = vi.mocked(onAendern).mock.calls[0][0];
-    // Bezeichnung und Ort bleiben: nur die Zeichenbeschreibung geht raus.
-    expect(Object.keys(gesendet)).toEqual(['zeichen_spec']);
-    expect(gesendeteSpec(gesendet)).toEqual({
-      kind: 'formation',
-      organization: 'feuerwehr',
-      strength: 'gruppe',
-    });
-  });
-
-  it('ein fremder Serverstand während des Tauschens verwirft die eigenen Griffe nicht', () => {
-    const { onAendern, serverstand } = renderInspector({ zeichen: specZeile({ kind: 'person' }) });
-    tauschen();
-    fireEvent.click(wortknopf('Stärke', 'Trupp'));
-    serverstand(specZeile({ kind: 'hazard' }, { geaendert_at: 'fremd' }));
-    expect(wortknopf('Stärke', 'Trupp')).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
-    expect(gesendeteSpec(vi.mocked(onAendern).mock.calls[0][0])).toEqual({
-      kind: 'person',
-      strength: 'trupp',
-    });
-  });
-
-  it('unverändert übernommen oder abgebrochen: nichts senden', () => {
-    const { onAendern } = renderInspector({ zeichen: specZeile({ kind: 'person' }) });
-    tauschen();
-    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
-    tauschen();
-    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-    expect(onAendern).not.toHaveBeenCalled();
-  });
-});
-
 describe('FreiesZeichenInspector — Bezeichnung', () => {
-  it('schreibt beim bloßen Öffnen und Schließen nichts', () => {
+  it('schreibt beim bloßen Öffnen und Verlassen nichts', () => {
     const { onAendern, unmount } = renderInspector();
+    const feld = screen.getByLabelText('Bezeichnung');
+    fireEvent.focus(feld);
+    fireEvent.blur(feld);
     unmount();
     expect(onAendern).not.toHaveBeenCalled();
+  });
+
+  it('eine getippte Bezeichnung geht beim Verlassen raus, getrimmt', () => {
+    const { onAendern } = renderInspector({ zeichen: specZeile(katalog('rtw')) });
+    const feld = screen.getByLabelText('Bezeichnung');
+    fireEvent.change(feld, { target: { value: ' RTW 83-1 ' } });
+    expect(onAendern).not.toHaveBeenCalled();
+    fireEvent.blur(feld);
+    expect(onAendern).toHaveBeenCalledTimes(1);
+    expect(onAendern).toHaveBeenCalledWith({ label: 'RTW 83-1' });
+  });
+
+  it('Enter übernimmt den Wortlaut; das Verlassen danach schreibt nicht noch einmal', async () => {
+    const { onAendern } = renderInspector();
+    const feld = screen.getByLabelText('Bezeichnung');
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'Zug 3');
+    await userEvent.keyboard('{Enter}');
+    expect(onAendern).toHaveBeenCalledTimes(1);
+    expect(onAendern).toHaveBeenCalledWith(expect.objectContaining({ label: 'Zug 3' }));
+    fireEvent.blur(feld);
+    expect(onAendern).toHaveBeenCalledTimes(1);
+    expect(feld).toHaveValue('Zug 3');
+  });
+
+  it('eine leere Bezeichnung entfernt sie', () => {
+    const { onAendern } = renderInspector();
+    const feld = screen.getByLabelText('Bezeichnung');
+    fireEvent.change(feld, { target: { value: '  ' } });
+    fireEvent.blur(feld);
+    expect(onAendern).toHaveBeenCalledWith({ label: null });
+  });
+
+  it('holt eine getippte Bezeichnung beim Abbau nach', () => {
+    const { onAendern, unmount } = renderInspector();
+    fireEvent.change(screen.getByLabelText('Bezeichnung'), { target: { value: 'Zug 4' } });
+    unmount();
+    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 4' });
   });
 
   // „Bezeichnung" zeigt nach einer fremden Änderung nicht den alten Wortlaut und schreibt ihn beim
@@ -213,47 +273,27 @@ describe('FreiesZeichenInspector — Bezeichnung', () => {
     expect(onAendern).not.toHaveBeenCalled();
   });
 
-  it('eine getippte Bezeichnung geht beim Verlassen raus, genau einmal', () => {
-    const { onAendern, unmount } = renderInspector();
-    const feld = screen.getByLabelText('Bezeichnung');
-    fireEvent.change(feld, { target: { value: 'Zug 2' } });
-    fireEvent.blur(feld);
-    unmount();
+  it('sendet eine eigene Änderung genau einmal, auch wenn der eigene Stand zurückkommt', () => {
+    const { onAendern, serverstand } = renderInspector();
+    fireEvent.click(screen.getByRole('radio', { name: 'THW' }));
+    serverstand(nachPatch(vi.mocked(onAendern).mock.calls[0][0], 'y'));
+    expect(screen.getByRole('radio', { name: 'THW' })).toHaveAttribute('aria-checked', 'true');
     expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 2' });
   });
 
-  it('Enter übernimmt den Wortlaut', () => {
-    const { onAendern } = renderInspector();
-    const feld = screen.getByLabelText('Bezeichnung');
-    fireEvent.change(feld, { target: { value: 'Zug 3' } });
-    fireEvent.keyDown(feld, { key: 'Enter' });
-    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 3' });
-    expect(feld).toHaveValue('Zug 3');
-  });
-
-  it('leer übernommen entfernt die Bezeichnung', () => {
-    const { onAendern } = renderInspector();
-    const feld = screen.getByLabelText('Bezeichnung');
-    fireEvent.change(feld, { target: { value: '  ' } });
-    fireEvent.blur(feld);
-    expect(onAendern).toHaveBeenCalledWith({ label: null });
-  });
-
-  it('holt Getipptes nach, wenn der Inspector schließt, ohne das Feld zu verlassen', () => {
-    const { onAendern, unmount } = renderInspector();
-    fireEvent.change(screen.getByLabelText('Bezeichnung'), { target: { value: 'Zug 4' } });
-    unmount();
-    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 4' });
+  it('übernimmt eine fremde Organisation', () => {
+    const { serverstand } = renderInspector({ zeichen: specZeile(katalog('rtw')) });
+    serverstand(specZeile({ ...katalog('rtw'), organization: 'thw' } as AnySpec));
+    expect(screen.getByRole('radio', { name: 'THW' })).toHaveAttribute('aria-checked', 'true');
   });
 
   // Nach „Löschen" holt der Abbau nichts nach — ein PATCH auf das gelöschte Zeichen endete in 404.
-  it('„Löschen" verwirft Getipptes, statt es beim Abbau nachzuholen', () => {
+  it('„Löschen" verwirft eine getippte Bezeichnung, statt sie beim Abbau nachzuholen', () => {
     const { onAendern, onLoeschen, unmount } = renderInspector();
     const feld = screen.getByLabelText('Bezeichnung');
-    fireEvent.change(feld, { target: { value: 'Zug 5' } });
+    fireEvent.change(feld, { target: { value: 'Weg' } });
     const loeschen = screen.getByRole('button', { name: 'Löschen' });
-    // Im Browser verlässt der Weg zum Knopf erst das Feld.
+    // Im Browser verlässt der Weg zum Knopf erst das Feld; das speichert noch nicht.
     fireEvent.blur(feld, { relatedTarget: loeschen });
     expect(onAendern).not.toHaveBeenCalled();
     fireEvent.click(loeschen);
@@ -263,6 +303,106 @@ describe('FreiesZeichenInspector — Bezeichnung', () => {
     expect(onLoeschen).toHaveBeenCalledTimes(1);
     unmount();
     expect(onAendern).not.toHaveBeenCalled();
+  });
+});
+
+describe('FreiesZeichenInspector — Zeichen tauschen', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('klappt die Schnellwahl in der Auswahl auf; eine Wahl ersetzt nur das Zeichen', async () => {
+    const user = userEvent.setup();
+    const { onAendern } = renderInspector({
+      zeichen: specZeile(katalog('rtw'), { label: 'Wagen 1' }),
+    });
+    const knopf = screen.getByRole('button', { name: 'Zeichen tauschen …' });
+    expect(knopf).toHaveAttribute('aria-expanded', 'false');
+    await user.click(knopf);
+    expect(knopf).toHaveAttribute('aria-expanded', 'true');
+    const wahl = screen.getByRole('dialog', { name: 'Zeichen tauschen' });
+    await user.type(within(wahl).getByRole('combobox', { name: 'Zeichen suchen' }), 'lf{Enter}');
+    expect(onAendern).toHaveBeenCalledTimes(1);
+    expect(onAendern).toHaveBeenCalledWith({ zeichen_spec: katalogSpec('lf'), label: 'Wagen 1' });
+    expect(screen.queryByRole('dialog', { name: 'Zeichen tauschen' })).toBeNull();
+  });
+
+  it('„Eigenes Zeichen zusammensetzen …“ öffnet den Baukasten mit dem Zeichen als Vorlage', async () => {
+    const user = userEvent.setup();
+    const { onAendern } = renderInspector({
+      zeichen: specZeile({ kind: 'formation', organization: 'feuerwehr', strength: 'zug' }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Zeichen tauschen …' }));
+    await user.click(screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eigenes Zeichen' });
+    const wort = (gruppe: string, wortlaut: string) =>
+      within(within(dialog).getByRole('radiogroup', { name: gruppe }))
+        .getByText(wortlaut)
+        .closest<HTMLElement>('[role="radio"]')!;
+    expect(wort('Organisation', 'Feuerwehr')).toHaveAttribute('aria-checked', 'true');
+    // Beim Tauschen ist „anheften“ nicht vorgewählt.
+    expect(within(dialog).getByRole('checkbox', { name: /anheften/ })).not.toBeChecked();
+    fireEvent.click(wort('Stärke', 'Gruppe'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+    expect(onAendern).toHaveBeenCalledTimes(1);
+    expect(gesendeteSpec(vi.mocked(onAendern).mock.calls[0][0])).toEqual({
+      kind: 'formation',
+      organization: 'feuerwehr',
+      strength: 'gruppe',
+    });
+    expect(loadAngeheftet()).toEqual([]);
+  });
+
+  it('der Baukasten unverändert übernommen: nichts senden; mit Häkchen angeheftet', async () => {
+    const user = userEvent.setup();
+    const { onAendern } = renderInspector({ zeichen: specZeile({ kind: 'person' }) });
+    await user.click(screen.getByRole('button', { name: 'Zeichen tauschen …' }));
+    await user.click(screen.getByRole('button', { name: 'Eigenes Zeichen zusammensetzen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eigenes Zeichen' });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /anheften/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+    expect(onAendern).not.toHaveBeenCalled();
+    expect(isAngeheftet(serializeAnySpec({ kind: 'person' } as AnySpec))).toBe(true);
+  });
+});
+
+describe('FreiesZeichenInspector — Anheften', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('heftet an und löst wieder, mit Quittung', async () => {
+    renderInspector({ zeichen: specZeile(katalog('rtw')) });
+    fireEvent.click(screen.getByRole('button', { name: 'Anheften' }));
+    expect(isAngeheftet(katalogSpec('rtw'))).toBe(true);
+    const loesen = screen.getByRole('button', { name: 'Lösen' });
+    expect(await screen.findByText(/RTW.* angeheftet/)).toBeInTheDocument();
+    fireEvent.click(loesen);
+    expect(isAngeheftet(katalogSpec('rtw'))).toBe(false);
+    expect(screen.getByRole('button', { name: 'Anheften' })).toBeInTheDocument();
+  });
+
+  it('nennt am Knopf, wenn der Browserspeicher nicht schreibt, statt zu quittieren', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('voll', 'QuotaExceededError');
+    });
+    try {
+      renderInspector({ zeichen: specZeile(katalog('rtw')) });
+      fireEvent.click(screen.getByRole('button', { name: 'Anheften' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Nicht angeheftet');
+      expect(document.querySelector('.ant-message-notice')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Anheften' })).toBeInTheDocument();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it('bei voller Reihe fällt das älteste heraus; „Rückgängig“ stellt sie wieder her', async () => {
+    const vorher = ['lf', 'el', 'brand', 'uhs'].map(katalogSpec);
+    for (const v of vorher) heftAn(v);
+    renderInspector({ zeichen: specZeile(katalog('rtw')) });
+    fireEvent.click(screen.getByRole('button', { name: 'Anheften' }));
+    expect(loadAngeheftet()).not.toContain(katalogSpec('lf'));
+    expect(await screen.findByText(/angeheftet · LF gelöst/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    expect(loadAngeheftet()).toEqual(vorher);
+    expect(screen.getByRole('button', { name: 'Anheften' })).toBeInTheDocument();
   });
 });
 
@@ -320,16 +460,14 @@ describe('FreiesZeichenInspector — Symbolkachel (LFH-797)', () => {
 });
 
 describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
-  it('speichert ein Altzeichen beim Tauschen als Zeichenbeschreibung', () => {
+  it('speichert ein Altzeichen beim Ändern als Zeichenbeschreibung', () => {
     const { onAendern } = renderInspector();
-    tauschen();
-    fireEvent.click(wortknopf('Was ist es?', 'Person'));
-    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'THW' }));
     expect(onAendern).toHaveBeenCalledTimes(1);
     const gesendet = vi.mocked(onAendern).mock.calls[0][0];
-    // Nur `zeichen_spec`: keine Altfelder im Body.
-    expect(Object.keys(gesendet)).toEqual(['zeichen_spec']);
-    expect(gesendeteSpec(gesendet)).toMatchObject({ kind: 'person', organization: 'feuerwehr' });
+    // Nur `zeichen_spec` und Bezeichnung: keine Altfelder mehr im Body.
+    expect(Object.keys(gesendet).sort()).toEqual(['label', 'zeichen_spec']);
+    expect(gesendeteSpec(gesendet)).toMatchObject({ kind: 'formation', organization: 'thw' });
   });
 
   // Review LFH-836: Eine Umbenennung ist keine Änderung am Zeichen. Schickte sie die wirksame

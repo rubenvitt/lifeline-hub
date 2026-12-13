@@ -13,6 +13,8 @@ interface KartenDetailCardProps {
   kachel?: ReactNode;
   /** Unterzeile unter dem Namen (Objektart, Kennung). */
   unterzeile?: ReactNode;
+  /** Kantenlänge der Kachel; Vorgabe 38 px. Das freie Zeichen zeigt sich groß (LLH-2577, 56 px). */
+  kachelKante?: number;
   /** Veraltet: die Breite gibt die Leiste vor; bleibt, damit Aufrufer nicht brechen. */
   width?: number;
   children: ReactNode;
@@ -36,6 +38,7 @@ export default function KartenDetailCard({
   onSchliessen,
   kachel,
   unterzeile,
+  kachelKante = KACHEL_KANTE,
   children,
 }: KartenDetailCardProps) {
   const { token, rollen } = useRollen();
@@ -56,9 +59,9 @@ export default function KartenDetailCard({
           aria-hidden="true"
           data-lfh="auswahl-kachel"
           style={{
-            width: KACHEL_KANTE,
-            height: KACHEL_KANTE,
-            flex: `0 0 ${KACHEL_KANTE}px`,
+            width: kachelKante,
+            height: kachelKante,
+            flex: `0 0 ${kachelKante}px`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

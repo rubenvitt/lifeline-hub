@@ -37,6 +37,7 @@ import { stempelZeiger } from '../pages/lagekarte/stempelZeiger';
 import { useKartenFehler } from '../pages/lagekarte/useKartenFehler';
 import { useKartenInteraktion } from '../pages/lagekarte/useKartenInteraktion';
 import Werkzeugmenue from '../pages/lagekarte/Werkzeugmenue';
+import { heftAn } from '../pages/lagekarte/angeheftet';
 import { LEERER_ZEICHENSTAND, type ZeichenStand } from '../pages/lagekarte/zeichnen';
 import { escGehoertOverlay, escStufe, QUITTUNG_VERWORFEN } from '../pages/lagekarte/zeichnenEsc';
 import ZeichnenSteuerung from '../pages/lagekarte/ZeichnenSteuerung';
@@ -514,9 +515,11 @@ export default function PlanungZeichnen({
           vorlage={zeichenWahl.vorlage}
           zweck={zeichenWahl.punkt ? 'hier' : 'setzen'}
           quelle={zeichenWahl.quelle}
-          onFertig={(zeichenSpec) => {
+          anheftbar
+          onFertig={(zeichenSpec, { anheften }) => {
             const punkt = zeichenWahl.punkt;
             setZeichenWahl((z) => ({ ...z, offen: false }));
+            if (anheften) heftAn(zeichenSpec);
             if (punkt)
               k.legeZeichenAnPunkt({ zeichen_spec: zeichenSpec }, punkt, { fehlerAmRand: true });
             else k.onZeichenPlatzierenStart({ zeichen_spec: zeichenSpec });
