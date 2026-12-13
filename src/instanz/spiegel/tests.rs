@@ -190,6 +190,7 @@ async fn abgleichen_voll(
             kennung: l.kennung.clone(),
             stand: erg.stand,
             bruch: Vec::new(),
+            aussen: None,
         };
     }
     sc.commit().await.unwrap();
@@ -1429,6 +1430,11 @@ fn die_neuen_felder_sind_optional_und_fehlen_leer_auf_der_leitung() {
         serde_json::from_value(serde_json::json!({"art": "konto", "schluessel": "1", "stand": 1}))
             .unwrap();
     assert_eq!(l.ursprung, None);
+    // Empfänger am Spiegel (LLH-2586): fehlen bei älteren Gegenstellen und dann auf der Leitung.
+    let stand: super::paket::EinsatzStand =
+        serde_json::from_value(serde_json::json!({"kennung": "x/1", "stand": 2})).unwrap();
+    assert_eq!(stand.aussen, None);
+    assert!(!serde_json::to_string(&stand).unwrap().contains("aussen"));
 }
 
 #[tokio::test]

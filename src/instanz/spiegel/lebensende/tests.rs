@@ -306,6 +306,7 @@ async fn gemeldet_wird_nur_was_hier_geloescht_ist() {
         kennung: k,
         stand: 1,
         bruch: Vec::new(),
+        aussen: None,
     };
     let staende = vec![
         stand(format!("ich/{weg}")),
@@ -330,6 +331,7 @@ fn stand(kennung: &str) -> EinsatzStand {
         kennung: kennung.into(),
         stand: 1,
         bruch: Vec::new(),
+        aussen: None,
     }
 }
 

@@ -341,7 +341,12 @@ describe('LageberichtDetailPage — gescheiterte Freigabe (LFH-535)', () => {
     vi.mocked(lageberichteApi.aktualisiereLagebericht).mockResolvedValue(
       bericht({ status: 'entwurf' }) as never,
     );
-    vi.mocked(lageberichteApi.pruefeAussen).mockResolvedValue({ links: 0, monitors: 0, names: [] });
+    vi.mocked(lageberichteApi.pruefeAussen).mockResolvedValue({
+      links: 0,
+      monitors: 0,
+      mirrors: [],
+      names: [],
+    });
     // Die Suite fährt ohne `clearMocks`: der Zähler liefe sonst über die Tests der Datei weiter.
     vi.mocked(lageberichteApi.gibLageberichtFrei).mockClear();
   });
@@ -447,7 +452,7 @@ describe('LageberichtDetailPage — gescheiterte Freigabe (LFH-535)', () => {
 
 describe('LageberichtDetailPage — Zusammenfassung geht nach außen (LLH-2334)', () => {
   const satz =
-    'Geht mit der Freigabe nach außen: an 2 Lagebild-Links und 1 externen Monitor. Keine Namen.';
+    'Geht mit der Freigabe nach außen: an 2 Lagebild-Links und 1 externen Monitor. Namen gehören nicht hinein.';
 
   beforeEach(() => {
     vi.mocked(einsaetzeApi.ladeEinsatz).mockResolvedValue({
@@ -466,6 +471,7 @@ describe('LageberichtDetailPage — Zusammenfassung geht nach außen (LLH-2334)'
     vi.mocked(lageberichteApi.pruefeAussen).mockImplementation(async (_e, text) => ({
       links: 2,
       monitors: 1,
+      mirrors: [],
       names: text.includes('Müller') ? ['Müller'] : [],
     }));
   });
@@ -485,6 +491,8 @@ describe('LageberichtDetailPage — Zusammenfassung geht nach außen (LLH-2334)'
         'Die Zusammenfassung enthält einen Namen aus dem Einsatz: Müller.',
       ),
     );
+    // Das Gebot liest sich neben der Warnung nicht als Feststellung (LLH-2592).
+    expect(dialog).not.toHaveTextContent('Keine Namen');
     expect(lageberichteApi.pruefeAussen).toHaveBeenCalledWith(1, 'Herr Müller versorgt.');
     expect(await within(dialog).findByRole('button', { name: 'Trotzdem freigeben' })).toBeEnabled();
   });
@@ -492,7 +500,7 @@ describe('LageberichtDetailPage — Zusammenfassung geht nach außen (LLH-2334)'
   it('scheitert die Namensprüfung, steht das als Grund da und der Knopf heißt „Trotzdem freigeben“', async () => {
     vi.mocked(lageberichteApi.pruefeAussen).mockImplementation(async (_e, text) => {
       if (text) throw new ApiError(500, 'kaputt');
-      return { links: 2, monitors: 1, names: [] };
+      return { links: 2, monitors: 1, mirrors: [], names: [] };
     });
     renderBei('/einsaetze/1/lageberichte/9');
     await userEvent.click(await screen.findByRole('button', { name: 'Freigeben' }));

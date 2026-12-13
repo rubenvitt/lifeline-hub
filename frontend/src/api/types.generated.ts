@@ -7512,6 +7512,25 @@ export interface components {
             /** Format: int64 */
             gesamt: number;
         };
+        /**
+         * @description Empfänger an einem Spiegel des Einsatzes, wie er sie beim letzten Abgleich genannt hat
+         *     (LLH-2586). Wire englisch.
+         */
+        MirrorRecipients: {
+            /** @description Name der gekoppelten Instanz. */
+            instance: string;
+            /**
+             * Format: int64
+             * @description Ihre gültigen Links der Stufe „Lagebild“; fehlt, solange sie keine Zahl genannt hat
+             *     (älterer Stand, vor dem ersten Abgleich).
+             */
+            links?: number | null;
+            /**
+             * Format: int64
+             * @description Ihre aktiven Anbindungen mit „Lage lesen“; fehlt wie `links`.
+             */
+            monitors?: number | null;
+        };
         /** @description Mitglied eines Einsatzes für API-Antworten (mit Benutzer-Klartext, ohne Hash). */
         MitgliedAnzeige: {
             /**
@@ -8162,6 +8181,11 @@ export interface components {
              * @description Gültige Links des Lagebilds für Externe der Stufe „Lagebild“.
              */
             links: number;
+            /**
+             * @description Gekoppelte Instanzen, die den Einsatz spiegeln, mit ihren eigenen Links und Monitoren
+             *     (LLH-2586); nach Name geordnet.
+             */
+            mirrors: components["schemas"]["MirrorRecipients"][];
             /**
              * Format: int64
              * @description Aktive Anbindungen mit „Lage lesen“, für die der Einsatz freigegeben ist.

@@ -707,7 +707,7 @@ async fn aussen_pruefung_zaehlt_empfaenger_und_findet_namen() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(
         v,
-        serde_json::json!({"links": 0, "monitors": 0, "names": []})
+        serde_json::json!({"links": 0, "monitors": 0, "mirrors": [], "names": []})
     );
 
     // Links: einer zählt; „öffentlich“, widerrufen und abgelaufen nicht.
@@ -785,7 +785,7 @@ async fn aussen_pruefung_zaehlt_empfaenger_und_findet_namen() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(
         v,
-        serde_json::json!({"links": 1, "monitors": 1, "names": ["MUSTERMANN", "Beispiel"]})
+        serde_json::json!({"links": 1, "monitors": 1, "mirrors": [], "names": ["MUSTERMANN", "Beispiel"]})
     );
 }
 
@@ -812,7 +812,7 @@ async fn aussen_pruefung_nur_dieser_einsatz_und_nur_mit_schreibrecht() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(
         v,
-        serde_json::json!({"links": 0, "monitors": 0, "names": []})
+        serde_json::json!({"links": 0, "monitors": 0, "mirrors": [], "names": []})
     );
 
     let beo = benutzer_anlegen(&app, &admin, "erika", "keine").await;

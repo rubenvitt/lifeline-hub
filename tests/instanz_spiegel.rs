@@ -234,6 +234,83 @@ async fn hub_fuehrt_und_der_elw_spiegelt() {
     assert_eq!(gemerkt, am_spiegel);
 }
 
+// ── Empfänger der Zusammenfassung am Spiegel (LLH-2586) ──────────────────────────────────────
+
+/// Ein gültiger Link des Lagebilds für Externe der Stufe „Lagebild“, direkt in der DB.
+async fn lagebild_link(i: &Instanz, einsatz: i64, hash: &str) {
+    sqlx::query(
+        "INSERT INTO lagebild_freigabe (einsatz_id, empfaenger, stufe, schluessel_hash) \
+         VALUES (?, 'Kreis', 'lagebild', ?)",
+    )
+    .bind(einsatz)
+    .bind(hash)
+    .execute(&i.pool)
+    .await
+    .unwrap();
+}
+
+async fn aussen_pruefen(i: &Instanz, einsatz: i64) -> serde_json::Value {
+    let (s, v) = common::anfrage_json(
+        &i.app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/situation-reports/outbound-check"),
+        &i.admin,
+        Some(&json!({})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v
+}
+
+#[tokio::test]
+async fn der_hub_als_spiegel_nennt_dem_elw_seine_links() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let e = common::einsatz_anlegen_mit(&elw.app, &elw.admin, "Hochwasser").await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+    let name: String = eine(&elw.pool, "SELECT gegenueber_name FROM instanz_kopplung").await;
+    // Nach dem ersten Abgleich: Spiegel bekannt, noch ohne Empfänger.
+    assert_eq!(
+        aussen_pruefen(&elw, e).await["mirrors"],
+        json!([{ "instance": name, "links": 0, "monitors": 0 }])
+    );
+    // Der Hub gibt einen Link aus; der nächste Abgleich (ohne Lieferung) bringt die Zahl mit.
+    lagebild_link(&hub, s, "h-hub").await;
+    abgleichen(&elw).await;
+    let v = aussen_pruefen(&elw, e).await;
+    assert_eq!(v["links"], 0, "am ELW selbst keiner");
+    assert_eq!(
+        v["mirrors"],
+        json!([{ "instance": name, "links": 1, "monitors": 0 }])
+    );
+    // Ein älterer Hub nennt keine Zahl: dann fehlen beide.
+    sqlx::query("UPDATE spiegel_ziel SET aussen_links = NULL, aussen_monitore = NULL")
+        .execute(&elw.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        aussen_pruefen(&elw, e).await["mirrors"],
+        json!([{ "instance": name }])
+    );
+}
+
+#[tokio::test]
+async fn der_elw_als_spiegel_nennt_dem_hub_seine_links() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let e = common::einsatz_anlegen_mit(&hub.app, &hub.admin, "Alarm Hub").await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&elw).await;
+    lagebild_link(&elw, s, "h-elw-1").await;
+    lagebild_link(&elw, s, "h-elw-2").await;
+    // Pull: der ELW nennt Stand und Empfänger in der Anfrage.
+    abgleichen(&elw).await;
+    let name: String = eine(&hub.pool, "SELECT gegenueber_name FROM instanz_kopplung").await;
+    assert_eq!(
+        aussen_pruefen(&hub, e).await["mirrors"],
+        json!([{ "instance": name, "links": 2, "monitors": 0 }])
+    );
+}
+
 #[tokio::test]
 async fn viele_eintraege_ohne_netz_kommen_vollstaendig_an() {
     let (hub, elw) = gekoppelt_gemeldet().await;

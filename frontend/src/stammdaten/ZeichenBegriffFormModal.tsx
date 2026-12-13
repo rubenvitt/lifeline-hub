@@ -116,15 +116,31 @@ function ZeichenWahl({
   );
 }
 
+/**
+ * Vorbelegung beim Anlegen aus einem gesetzten Zeichen (LLH-2593): das Zeichen, dazu was sich aus
+ * ihm ablesen lässt. Name bleibt leer, den tippt der Mensch.
+ */
+export interface ZeichenBegriffVorlage {
+  zeichen_spec: string;
+  kuerzel?: string;
+  beschreibung?: string;
+}
+
 /** Ein eigener Begriff der Organisation im Wortkatalog der Zeichen (LLH-2579). */
 export default function ZeichenBegriffFormModal({
   offen,
   begriff,
+  vorlage,
   onClose,
+  onGespeichert,
 }: {
   offen: boolean;
   begriff: ZeichenBegriff | null;
+  /** Nur beim Anlegen (`begriff` null): vorbelegte Felder, etwa aus der Auswahl der Lagekarte. */
+  vorlage?: ZeichenBegriffVorlage | null;
   onClose: () => void;
+  /** Der Server hat den Begriff angenommen (Anlegen wie Ersetzen), vor dem Schließen. */
+  onGespeichert?: (begriff: ZeichenBegriff) => void;
 }) {
   const [form] = Form.useForm<FormWerte>();
   const qc = useQueryClient();
@@ -141,6 +157,19 @@ export default function ZeichenBegriffFormModal({
     });
   }, [offen, begriff, form]);
 
+  // Vorbelegung aus einem gesetzten Zeichen (LLH-2593): `setFieldsValue` zählt nicht als Eingabe,
+  // ein Abbrechen fragt also nicht nach.
+  useEffect(() => {
+    if (!offen || begriff || !vorlage) return;
+    form.setFieldsValue({
+      zeichen_spec: vorlage.zeichen_spec,
+      ...(vorlage.kuerzel ? { kuerzel: vorlage.kuerzel.slice(0, KUERZEL_MAX) } : {}),
+      ...(vorlage.beschreibung
+        ? { beschreibung: vorlage.beschreibung.slice(0, BESCHREIBUNG_MAX) }
+        : {}),
+    });
+  }, [offen, begriff, vorlage, form]);
+
   const mutation = useMutation({
     mutationFn: (werte: FormWerte) => {
       const daten: ZeichenBegriffEingabe = {
@@ -152,8 +181,9 @@ export default function ZeichenBegriffFormModal({
       };
       return begriff ? ersetzeZeichenBegriff(begriff.id, daten) : legeZeichenBegriffAn(daten);
     },
-    onSuccess: () => {
+    onSuccess: (gespeichert) => {
       qc.invalidateQueries({ queryKey: globalKeys.zeichenBegriffe() });
+      onGespeichert?.(gespeichert);
     },
   });
 
