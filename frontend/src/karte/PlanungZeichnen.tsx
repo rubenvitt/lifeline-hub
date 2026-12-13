@@ -34,7 +34,7 @@ import { useKartenFehler } from '../pages/lagekarte/useKartenFehler';
 import { useKartenInteraktion } from '../pages/lagekarte/useKartenInteraktion';
 import Werkzeugmenue from '../pages/lagekarte/Werkzeugmenue';
 import ZeichenHierDialog from '../pages/lagekarte/ZeichenHierDialog';
-import ZeichenWahlDialog from '../pages/lagekarte/ZeichenWahlDialog';
+import EigenesZeichenDialog from '../pages/lagekarte/EigenesZeichenDialog';
 import { LEERER_ZEICHENSTAND, type ZeichenStand } from '../pages/lagekarte/zeichnen';
 import { escGehoertOverlay, escStufe, QUITTUNG_VERWORFEN } from '../pages/lagekarte/zeichnenEsc';
 import ZeichnenSteuerung from '../pages/lagekarte/ZeichnenSteuerung';
@@ -192,10 +192,11 @@ export default function PlanungZeichnen({
   const [werkzeugmenueOffen, setWerkzeugmenueOffen] = useState(false);
   const schnellwahlId = useId();
   const [schnellwahl, setSchnellwahl] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
-  const [zeichenWahl, setZeichenWahl] = useState<{ offen: boolean; quelle: 'maus' | 'touch' }>({
-    offen: false,
-    quelle: 'maus',
-  });
+  const [zeichenWahl, setZeichenWahl] = useState<{
+    offen: boolean;
+    quelle: 'maus' | 'touch';
+    vorlage: string | null;
+  }>({ offen: false, quelle: 'maus', vorlage: null });
   const [zeichenHier, setZeichenHier] = useState<KartenKontextPunkt | null>(null);
 
   const k = useKartenInteraktion({
@@ -307,7 +308,7 @@ export default function PlanungZeichnen({
           quelle={schnellwahl.quelle}
           onSchliessen={() => setSchnellwahl(null)}
           onWahl={k.onZeichenPlatzierenStart}
-          onEigenes={(quelle) => setZeichenWahl({ offen: true, quelle })}
+          onEigenes={(quelle, vorlage) => setZeichenWahl({ offen: true, quelle, vorlage })}
           knopf={() => document.querySelector<HTMLElement>(`[data-lfh="${ZEICHEN_KNOPF}"]`)}
         />
       )}
@@ -428,12 +429,14 @@ export default function PlanungZeichnen({
   const dialoge = (
     <>
       {darfSchreiben && (
-        <ZeichenWahlDialog
+        <EigenesZeichenDialog
           offen={zeichenWahl.offen}
+          vorlage={zeichenWahl.vorlage}
+          zweck="setzen"
           quelle={zeichenWahl.quelle}
-          onPlatzieren={(spec) => {
+          onFertig={(zeichenSpec) => {
             setZeichenWahl((z) => ({ ...z, offen: false }));
-            k.onZeichenPlatzierenStart(spec);
+            k.onZeichenPlatzierenStart({ zeichen_spec: zeichenSpec });
           }}
           onAbbrechen={() => setZeichenWahl((z) => ({ ...z, offen: false }))}
         />
