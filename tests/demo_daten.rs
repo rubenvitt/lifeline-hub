@@ -590,7 +590,7 @@ async fn status_vorher_nachher_und_409_paare() {
     );
     assert_eq!(importiert["bericht"]["vorgang"], "importiert");
     let je_art = importiert["bericht"]["je_art"].as_array().unwrap();
-    assert_eq!(je_art.len(), 9, "{importiert}");
+    assert_eq!(je_art.len(), 10, "{importiert}");
     for zeile in je_art {
         // Eine Planung bringt nur die Lage „Stadtfest“ mit, Übungskonten nur das Häkchen.
         let erwartet_leer = zeile["art"] == "planung" || zeile["art"] == "konto";
