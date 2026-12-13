@@ -11,9 +11,9 @@ export function aussenSatz({ links, monitors }: { links: number; monitors: numbe
   ].filter(Boolean);
   if (teile.length === 0) {
     // Ein Link kann nach der Freigabe noch ausgegeben werden und zeigt sie dann.
-    return 'Geht mit der Freigabe an Lagebild-Links und externe Monitore, sobald welche ausgegeben sind. Keine Namen.';
+    return 'Geht mit der Freigabe an Lagebild-Links und externe Monitore, sobald welche ausgegeben sind. Namen gehören nicht hinein.';
   }
-  return `Geht mit der Freigabe nach außen: an ${teile.join(' und ')}. Keine Namen.`;
+  return `Geht mit der Freigabe nach außen: an ${teile.join(' und ')}. Namen gehören nicht hinein.`;
 }
 
 /** Grund für „Trotzdem freigeben“, wenn die Zusammenfassung Namen aus dem Einsatz nennt. */
