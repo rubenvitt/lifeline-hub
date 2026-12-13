@@ -16914,6 +16914,92 @@ async fn migration_0461_planung_zeichnung() {
     assert_eq!(rest, (0, 0), "gehen mit der Planung");
 }
 
+/// LLH-2583: Skizzen gehen mit ihrem Ersteller, Zeichnungen mit der Skizze; nur die vier reinen
+/// Zeichnungstypen, `geteilt` nur 0 oder 1.
+#[tokio::test]
+async fn migration_0464_skizze() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 464;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (_, b) = bild_grundlage(&pool).await;
+
+    migriere_bis(&pool, VERSION).await;
+
+    let skizze: i64 = sqlx::query_scalar(
+        "INSERT INTO skizze (org_id, name, erstellt_von) VALUES (1, 'Stadtfest', ?) RETURNING id",
+    )
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .expect("Skizze eines Kontos");
+    let geteilt: i64 = sqlx::query_scalar("SELECT geteilt FROM skizze WHERE id = ?")
+        .bind(skizze)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(geteilt, 0, "privat, bis jemand teilt");
+    sqlx::query("UPDATE skizze SET geteilt = 2 WHERE id = ?")
+        .bind(skizze)
+        .execute(&pool)
+        .await
+        .expect_err("geteilt ist 0 oder 1");
+
+    let linie = r#"{"type":"LineString","coordinates":[[10.0,51.0],[10.1,51.1]]}"#;
+    sqlx::query(
+        "INSERT INTO skizze_zone (skizze_id, typ, geometrie_typ, geometrie, erstellt_von) \
+             VALUES (?, 'absperrgrenze', 'LineString', ?, ?)",
+    )
+    .bind(skizze)
+    .bind(linie)
+    .bind(b)
+    .execute(&pool)
+    .await
+    .expect("Zone an der Skizze");
+    sqlx::query(
+        "INSERT INTO skizze_zone (skizze_id, typ, geometrie_typ, geometrie) \
+             VALUES (?, 'evakuierungsbezirk', 'Polygon', ?)",
+    )
+    .bind(skizze)
+    .bind(linie)
+    .execute(&pool)
+    .await
+    .expect_err("Bezirk nur im Einsatz");
+    sqlx::query(
+        "INSERT INTO skizze_zeichen (skizze_id, lat, lon, zeichen_spec, erstellt_von) \
+             VALUES (?, 51.0, 10.0, '{}', ?)",
+    )
+    .bind(skizze)
+    .bind(b)
+    .execute(&pool)
+    .await
+    .expect("Zeichen an der Skizze");
+    sqlx::query(
+        "INSERT INTO skizze_zeichen (skizze_id, lat, lon, zeichen_spec) \
+             VALUES (9999, 51.0, 10.0, '{}')",
+    )
+    .execute(&pool)
+    .await
+    .expect_err("nur an einer Skizze");
+
+    sqlx::query("DELETE FROM benutzer WHERE id = ?")
+        .bind(b)
+        .execute(&pool)
+        .await
+        .expect("Konto lässt sich trotz Skizze löschen");
+    let rest: (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM skizze), (SELECT COUNT(*) FROM skizze_zone), \
+             (SELECT COUNT(*) FROM skizze_zeichen)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rest, (0, 0, 0), "gehen mit dem Ersteller");
+}
+
 /// LLH-2579: der Neubau von `demo_herkunft` behält jede Marke, die DDL unterscheidet sich nur im
 /// tabelle-CHECK, der jetzt `zeichen_begriff` nimmt.
 #[tokio::test]

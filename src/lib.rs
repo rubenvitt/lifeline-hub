@@ -84,6 +84,7 @@ pub mod routes;
 pub mod schaden;
 pub mod schichtmodell;
 pub mod schutzkoepfe;
+pub mod skizze;
 pub mod speicher;
 pub mod speicher_belegung;
 pub mod sprechgruppe;
