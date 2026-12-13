@@ -237,6 +237,9 @@ Begriffen und markiert sie mit „ORG“.
 Zum Ändern in der Zeile „Bearbeiten“ wählen, zum Entfernen „Löschen“ und die Rückfrage „Begriff
 löschen?“ mit „Begriff löschen“ bestätigen.
 
+Ein Zeichen, das schon auf der Karte steht, wird in seiner Auswahl mit „Als Begriff speichern …“
+zum Begriff; der Dialog beginnt dann mit diesem Zeichen (siehe [Lagekarte](lagekarte.md)).
+
 ### Eine Einsatz-Vorlage anlegen
 
 Eine Einsatz-Vorlage ist ein Satz sichtbarer Module, etwa für einen MANV oder einen

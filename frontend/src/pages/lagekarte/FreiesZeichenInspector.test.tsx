@@ -1,5 +1,10 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { meHandler, server } from '../../test/server';
+import { adminFixture, benutzerFixture } from '../../test/fixtures';
+import type { ZeichenBegriff } from '../../api/types';
+import { leseEntwurf, mitDetail, zeichenName } from './zeichenWahl';
 import userEvent from '@testing-library/user-event';
 import { offeneRueckfrage } from '../../test/rueckfrage';
 import { renderMitProviders } from '../../test/utils';
@@ -11,7 +16,7 @@ import { PALETTE, type AnySpec } from '@einsatzzeichen/schema';
 import { FREIES_ZEICHEN_TINTE } from './marker';
 import { antdToken, farbenDunkel } from '../../theme/tokens';
 import type { FreiesZeichenPatch } from '../../api/types';
-import { wortkatalog } from '../../zeichen/wortkatalog';
+import { katalogEintraegeZu, wortkatalog } from '../../zeichen/wortkatalog';
 import { heftAn, isAngeheftet, loadAngeheftet } from './angeheftet';
 
 /** Die Zeichenbeschreibung eines Wortkatalog-Eintrags. */
@@ -567,5 +572,90 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
   it('zeigt keinen Hinweis bei einem vollständig dargestellten Zeichen', () => {
     renderInspector({ zeichen: specZeile({ kind: 'person' }), darfSchreiben: false });
     expect(document.querySelector('[data-lfh="zeichen-vereinfacht"]')).toBeNull();
+  });
+});
+
+describe('FreiesZeichenInspector — Als Begriff speichern (LLH-2593)', () => {
+  /** Ein Zeichen aus dem Baukasten, das kein Eintrag des festen Katalogs trägt. */
+  const eigenesZeichen = specZeile(mitDetail(katalog('rtw'), 'organisation', 'feuerwehr'), {
+    label: 'GW-San',
+  });
+  let begriffe: ZeichenBegriff[] = [];
+  let gesendet: unknown = null;
+
+  beforeEach(() => {
+    begriffe = [];
+    gesendet = null;
+    server.use(
+      meHandler(adminFixture()),
+      http.get('/api/symbol-terms', () => HttpResponse.json(begriffe)),
+      http.post('/api/symbol-terms', async ({ request }) => {
+        gesendet = await request.json();
+        const neu: ZeichenBegriff = { id: 7, ...(gesendet as Omit<ZeichenBegriff, 'id'>) };
+        begriffe = [neu];
+        return HttpResponse.json(neu, { status: 201 });
+      }),
+    );
+  });
+
+  it('Vorbedingung: das Zeichen steht in keinem Katalog', () => {
+    expect(katalogEintraegeZu(eigenesZeichen.zeichen_spec)).toEqual([]);
+  });
+
+  it('legt das Zeichen vorbelegt als Begriff an; danach nennt die Auswahl ihn, ohne Knopf', async () => {
+    const user = userEvent.setup();
+    renderInspector({ zeichen: eigenesZeichen });
+    await user.click(await screen.findByRole('button', { name: 'Als Begriff speichern …' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Begriff anlegen')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Kürzel')).toHaveValue('GW-San');
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('');
+    expect(dialog.querySelector('[data-lfh="zeichen-begriff-vorschau"] svg')).not.toBeNull();
+    await user.type(within(dialog).getByLabelText('Name'), 'Gerätewagen Sanität');
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() =>
+      expect(gesendet).toEqual({
+        kuerzel: 'GW-San',
+        name: 'Gerätewagen Sanität',
+        suchwoerter: [],
+        beschreibung: zeichenName(leseEntwurf(eigenesZeichen.zeichen_spec!)),
+        zeichen_spec: eigenesZeichen.zeichen_spec,
+      }),
+    );
+    expect(await screen.findByText('GW-San als Begriff gespeichert')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Als Begriff speichern …' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText(/Gerätewagen Sanität/)).toBeInTheDocument();
+  });
+
+  it('eine lange Bezeichnung passt nicht ins Kürzel: das Kürzel bleibt leer', async () => {
+    const user = userEvent.setup();
+    renderInspector({ zeichen: { ...eigenesZeichen, label: 'Gerätewagen am Haupteingang Nord' } });
+    await user.click(await screen.findByRole('button', { name: 'Als Begriff speichern …' }));
+    expect(within(await screen.findByRole('dialog')).getByLabelText('Kürzel')).toHaveValue('');
+  });
+
+  it('ein Zeichen des festen Katalogs bekommt keinen Knopf', async () => {
+    renderInspector({ zeichen: specZeile(katalog('rtw')) });
+    await screen.findByRole('button', { name: 'Anheften' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('button', { name: 'Als Begriff speichern …' })).toBeNull();
+  });
+
+  it('ohne Admin-Rolle kein Weg', async () => {
+    server.use(meHandler(benutzerFixture()));
+    renderInspector({ zeichen: eigenesZeichen });
+    await screen.findByRole('button', { name: 'Anheften' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('button', { name: 'Als Begriff speichern …' })).toBeNull();
+  });
+
+  it('lesend kein Weg, auch für Admins', async () => {
+    renderInspector({ zeichen: eigenesZeichen, darfSchreiben: false });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('button', { name: 'Als Begriff speichern …' })).toBeNull();
   });
 });

@@ -179,6 +179,11 @@ zusammensetzen …“ darin; der Dialog beginnt beim gewählten Zeichen, „Übe
 Gerät. „Lösen“ nimmt es wieder heraus. Wer ein fünftes anheftet, löst das älteste; „Rückgängig“ in
 der Meldung holt es zurück.
 
+Ein Admin legt ein eigenes Zeichen mit „Als Begriff speichern …“ als
+[Zeichenbegriff](stammdaten.md) der Organisation an. Der Dialog „Begriff anlegen“ trägt das
+Zeichen schon, die Bezeichnung als Kürzel; nach „Anlegen“ findet die Schnellwahl es mit „ORG“. Für
+ein Zeichen, das schon ein Begriff ist, fehlt der Knopf, die Auswahl nennt dann sein Kürzel.
+
 ### Eine Zone zeichnen
 
 1. Rechts an der Karte „Zeichnen“ wählen und unter „Flächen und Linien“ die Art, etwa
