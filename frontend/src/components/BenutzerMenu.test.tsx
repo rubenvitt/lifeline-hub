@@ -196,12 +196,13 @@ describe('BenutzerMenu — unter lg', () => {
 describe('BenutzerMenu — Aufbau (LLH-1642, LLH-1730)', () => {
   beforeEach(() => setzeViewportBreite(390));
 
-  it('Einträge in Reihenfolge, „Anzeige“ nach Profil, „Abmelden“ zuletzt', async () => {
+  it('Einträge in Reihenfolge, „Anzeige“ nach Profil, „Karte“ nach „Anzeige“, „Abmelden“ zuletzt', async () => {
     zeige();
     await oeffne();
     const eintraege = await screen.findAllByRole('menuitem');
     expect(eintraege.map((e) => e.textContent)).toEqual([
       'Profil',
+      'Karte',
       'Benachrichtigungen',
       'Neuigkeiten',
       'Hilfe',
@@ -255,6 +256,7 @@ describe('BenutzerMenu — Aufbau (LLH-1642, LLH-1730)', () => {
       const eintraege = await screen.findAllByRole('menuitem');
       expect(eintraege.map((e) => e.textContent)).toEqual([
         'Profil',
+        'Karte',
         'Benachrichtigungen',
         'Neuigkeiten',
         'Hilfe zu dieser Seite',
@@ -272,6 +274,7 @@ describe('BenutzerMenu — Aufbau (LLH-1642, LLH-1730)', () => {
       const eintraege = await screen.findAllByRole('menuitem');
       expect(eintraege.map((e) => e.textContent)).toEqual([
         'Profil',
+        'Karte',
         'Benachrichtigungen',
         'Neuigkeiten',
         'Hilfe zu dieser Seite',
