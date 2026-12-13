@@ -225,8 +225,9 @@ Begriffen und markiert sie mit „ORG“.
 1. Unter „Stammdaten“ „Zeichenbegriffe“ öffnen und „Begriff anlegen“ wählen.
 2. Unter „Kürzel“ das Kürzel eintragen, unter „Name“ den ausgeschriebenen Namen.
 3. Unter „Zeichen“ eine „Vorlage aus dem Katalog“ wählen, etwa „RTW · Rettungswagen“, oder über
-   „Zeichen wählen …“ ein Zeichen zusammensetzen und „Übernehmen“ wählen. Links steht das
-   Zeichen, wie die Karte es zeigt.
+   „Zeichen wählen …“ im Dialog „Eigenes Zeichen“ zusammensetzen und „Übernehmen“ wählen (wie
+   auf der [Lagekarte](lagekarte.md)). Links steht das Zeichen,
+   wie die Karte es zeigt.
 4. Nach Bedarf „Weitere Angaben“ aufklappen und „Suchwörter (optional)“ und „Beschreibung
    (optional)“ eintragen. Ein Komma trennt zwei Suchwörter.
 5. „Anlegen“ wählen.

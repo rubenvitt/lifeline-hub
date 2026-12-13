@@ -70,15 +70,17 @@ import { zeichenAuftragZuEntwurf } from './lagekarte/zeichenAuftrag';
 import { bezirkAuftragEntschieden, bezirkZeichnenEntwurf } from './lagekarte/bezirkZeichnen';
 import Kartenflaeche, {
   type KartenHandle,
+  type KartenKontextAnker,
   type KartenKontextmenue,
   type KartenKontextPunkt,
   type KartenflaecheProps,
 } from './lagekarte/Kartenflaeche';
 import { kontextEintraege, kontextMenueItems, kopiereKoordinate } from './lagekarte/kontextmenue';
-import ZeichenHierDialog from './lagekarte/ZeichenHierDialog';
+import SchnellwahlAnker, { OrtsRing } from './lagekarte/SchnellwahlAnker';
+import { SpeicherFehler } from '../components/SpeicherHinweis';
 import EigenesZeichenDialog from './lagekarte/EigenesZeichenDialog';
 import Werkzeugmenue from './lagekarte/Werkzeugmenue';
-import Schnellwahl from './lagekarte/Schnellwahl';
+import Schnellwahl, { type SchnellwahlProps } from './lagekarte/Schnellwahl';
 import type { GriffModus, KantenAus } from './lagekarte/bildGriffe';
 import Sidebar, { platzierObjekt } from './lagekarte/Sidebar';
 import Inspector from './lagekarte/Inspector';
@@ -216,6 +218,8 @@ export default function LagekartePage() {
   const arbeitsmodus = useArbeitsmodus();
   const { abBreite, istSchmal, istBeruehrung } = useViewport();
   const breit = abBreite('lg');
+  // Ab `md` steht die Schnellwahl am Punkt an der Stelle, darunter im Kartenfuß (LLH-2576).
+  const ortWahlAnDerStelle = abBreite('md');
   /** Scharfe Griffsorte beim Bild-Einpassen. Vorgabe: Größe. */
   const [griffModus, setGriffModus] = useState<GriffModus>('groesse');
   // Wie viele Kantengriffe die Karte mangels Platz ausblendet (LFH-764) — für den Hinweis der Leiste.
@@ -238,17 +242,28 @@ export default function LagekartePage() {
   // Kartenfuß; offen steht höchstens eins von beiden. `quelle` sagt, ob sie das Suchfeld fokussiert.
   const schnellwahlId = useId();
   const [schnellwahl, setSchnellwahl] = useState<{ quelle: 'maus' | 'touch' } | null>(null);
+  // Schnellwahl am Punkt (LLH-2576, Tür B): langer Druck oder Rechtsklick mit Schreibrecht. Offen
+  // steht höchstens eine der drei Flächen (Werkzeugmenü, Schnellwahl am Knopf, am Punkt).
+  const [ortWahl, setOrtWahl] = useState<{
+    nr: number;
+    punkt: KartenKontextPunkt;
+    anker: KartenKontextAnker;
+  } | null>(null);
   const toggleSchnellwahl = useCallback((quelle: 'maus' | 'touch') => {
     setSchnellwahl((alt) => (alt ? null : { quelle }));
     setWerkzeugmenueOffen(false);
+    setOrtWahl(null);
   }, []);
   // Livebild der Drohne (LLH-2107): die Quelle, deren Fenster über der Karte steht.
   const [livebildQuelle, setLivebildQuelle] = useState<string | null>(null);
   // Baukasten „Eigenes Zeichen“ aus der Schnellwahl (LLH-2578), mit dem hervorgehobenen Treffer.
+  // `punkt`: aus der Schnellwahl am Punkt geöffnet (LLH-2576); das Zeichen entsteht dort statt im
+  // Stempel.
   const [zeichenWahl, setZeichenWahl] = useState<{
     offen: boolean;
     quelle: 'maus' | 'touch';
     vorlage: string | null;
+    punkt?: KartenKontextPunkt;
   }>({ offen: false, quelle: 'maus', vorlage: null });
   // Laufende Messung: die Karte meldet, nur das Mess-Band rendert mit (`messQuelle.ts`).
   const messQuelle = useMemo(() => erzeugeMessQuelle(), []);
@@ -350,6 +365,7 @@ export default function LagekartePage() {
   // danach — im Render statt per Effekt (React: State bei Prop-Wechsel anpassen).
   if (!darfSchreiben && werkzeugmenueOffen) setWerkzeugmenueOffen(false);
   if (!darfSchreiben && schnellwahl) setSchnellwahl(null);
+  if (!darfSchreiben && ortWahl) setOrtWahl(null);
 
   // Abschnittsflächen für die Karte mit stabiler Identität: die Karte setzt sie bei neuer Liste
   // per `setData` neu, und die Seite rendert bei jedem Eigenpositions-Fix (LFH-945, D5).
@@ -738,8 +754,30 @@ export default function LagekartePage() {
 
   // Kontextmenü an der Kartenstelle (LFH-776, Spec `lagekarte-kontextmenue`): Einträge aus der reinen
   // Ableitung (Rechte-Riegel dort), Kopf ist die Koordinate im aktiven System. Gesperrt in jedem
-  // exklusiven Modus — wie das Flächen-Auswahlmenü.
-  const [zeichenHier, setZeichenHier] = useState<KartenKontextPunkt | null>(null);
+  // exklusiven Modus — wie das Flächen-Auswahlmenü. Mit Schreibrecht öffnet der lange Druck statt
+  // des Menüs die Schnellwahl am Punkt (LLH-2576), die dieselben Einträge im Fuß trägt.
+  const ortsAktion = (key: string, p: KartenKontextPunkt) => {
+    if (key === 'kopieren')
+      void kopiereKoordinate(formatKoordinate(p.lat, p.lng), navigator.clipboard, message);
+    else if (key === 'messen') onMessenAb(p);
+    else if (key === 'kreis' && darfSchreiben) onKreisHier(p);
+  };
+  // Ein offener Fehler gehört zum vorigen Ort: Öffnen und Schließen räumen ihn, ein laufendes
+  // Anlegen bleibt unberührt (LFH-1077).
+  const speicherungRef = useRef(zeichenAnPunktSpeicherung);
+  speicherungRef.current = zeichenAnPunktSpeicherung;
+  const raeumeOrtFehler = useCallback(() => {
+    const sp = speicherungRef.current;
+    if (!sp.isPending && sp.error != null) sp.reset();
+  }, []);
+  const ortNrRef = useRef(0);
+  const schliesseOrtWahl = useCallback(() => {
+    setOrtWahl((offen) => {
+      if (offen) raeumeOrtFehler();
+      return null;
+    });
+  }, [raeumeOrtFehler]);
+  if (exklusiverModusAktiv && ortWahl) setOrtWahl(null);
   const kontextmenue: KartenKontextmenue | null = exklusiverModusAktiv
     ? null
     : {
@@ -747,13 +785,19 @@ export default function LagekartePage() {
           kopf: formatKoordinate(p.lat, p.lng),
           items: kontextMenueItems(kontextEintraege({ darfSchreiben: !!darfSchreiben })),
         }),
-        onWaehlen: (key, p) => {
-          if (key === 'kopieren')
-            void kopiereKoordinate(formatKoordinate(p.lat, p.lng), navigator.clipboard, message);
-          else if (key === 'messen') onMessenAb(p);
-          else if (key === 'zeichen' && darfSchreiben) setZeichenHier(p);
-          else if (key === 'kreis' && darfSchreiben) onKreisHier(p);
-        },
+        onWaehlen: ortsAktion,
+        ort: darfSchreiben
+          ? {
+              oeffnen: (punkt, anker) => {
+                raeumeOrtFehler();
+                ortNrRef.current += 1;
+                setSchnellwahl(null);
+                setWerkzeugmenueOffen(false);
+                setOrtWahl({ nr: ortNrRef.current, punkt, anker });
+              },
+              schliessen: schliesseOrtWahl,
+            }
+          : undefined,
       };
   const [suchnadel, setSuchnadel] = useState<GefundenerOrt | null>(null);
   // Mitte des Kreises auf Knopfdruck (LLH-1043): der Einsatzort, auch mit ausgeblendeter Ebene.
@@ -1050,6 +1094,7 @@ export default function LagekartePage() {
       if (escGehoertOverlay(e)) return;
       e.preventDefault();
       setWerkzeugmenueOffen(false);
+      setOrtWahl(null);
       setSchnellwahl({ quelle: 'maus' });
     };
     window.addEventListener('keydown', taste);
@@ -1873,6 +1918,37 @@ export default function LagekartePage() {
     ? stempelZeiger(zeichenPlatzieren.zeichen_spec, zeichenTheme)
     : null;
 
+  // Schnellwahl am Punkt (LLH-2576): eine Wahl legt an der Stelle an; die Fläche bleibt, bis das
+  // Zeichen steht, und geschlossen wird nur die DIESER Stelle, nie eine später geöffnete.
+  const ortWahlProps = (o: NonNullable<typeof ortWahl>): SchnellwahlProps => ({
+    id: schnellwahlId,
+    quelle: o.punkt.quelle,
+    onSchliessen: schliesseOrtWahl,
+    fokusZiel: () =>
+      document.querySelector<HTMLElement>('[data-lfh="kartenspalte"] .maplibregl-canvas'),
+    onWahl: (spec, benennung) =>
+      legeZeichenAnPunkt(spec, o.punkt, {
+        benennung,
+        nachErfolg: () => setOrtWahl((offen) => (offen?.nr === o.nr ? null : offen)),
+      }),
+    onEigenes: (quelle, vorlage) =>
+      setZeichenWahl({ offen: true, quelle, vorlage, punkt: o.punkt }),
+    ort: {
+      koordinate: formatKoordinate(o.punkt.lat, o.punkt.lng),
+      laeuft: zeichenAnPunktLaeuft,
+      fehler:
+        zeichenAnPunktSpeicherung.error != null ? (
+          <SpeicherFehler
+            fehler={zeichenAnPunktSpeicherung.error}
+            titel="Zeichen nicht angelegt"
+            fallback="Anlegen fehlgeschlagen"
+          />
+        ) : undefined,
+      aktionen: kontextEintraege({ darfSchreiben: !!darfSchreiben }),
+      onAktion: (key) => ortsAktion(key, o.punkt),
+    },
+  });
+
   const karte = (
     <div
       data-lfh="kartenspalte"
@@ -2031,6 +2107,7 @@ export default function LagekartePage() {
                 steuert: werkzeugmenueId,
                 onUmschalten: () => {
                   setSchnellwahl(null);
+                  setOrtWahl(null);
                   setWerkzeugmenueOffen((offen) => !offen);
                 },
               }
@@ -2227,6 +2304,18 @@ export default function LagekartePage() {
           onWaehle={waehleSnapshot}
         />
       </KartenFuss>
+      {darfSchreiben && ortWahl && <OrtsRing anker={ortWahl.anker} />}
+      {darfSchreiben && ortWahl && (
+        // Ein neuer Druck ist eine neue Fläche: Begriff, Fokus und Zuhörer beginnen neu. Ab `md`
+        // neben der Stelle, darunter als Bahn am oberen oder unteren Kartenrand (LLH-2576).
+        <SchnellwahlAnker
+          key={`anker-${ortWahl.nr}`}
+          anker={ortWahl.anker}
+          art={ortWahlAnDerStelle ? 'stelle' : 'bahn'}
+        >
+          <Schnellwahl {...ortWahlProps(ortWahl)} lage="frei" />
+        </SchnellwahlAnker>
+      )}
     </div>
   );
 
@@ -2470,37 +2559,25 @@ export default function LagekartePage() {
           {karte}
           {leiste}
         </div>
-        {/* „Eigenes Zeichen zusammensetzen …“ der Schnellwahl (LLH-2575): der Baukasten (LLH-2578),
-            „Stempeln“ startet den Stempel. */}
+        {/* „Eigenes Zeichen zusammensetzen …“ der Schnellwahl (LLH-2575): der Baukasten (LLH-2578).
+            Aus der Schnellwahl am Punkt entsteht das Zeichen dort („Setzen“, LLH-2576), sonst
+            startet „Stempeln“ den Stempel. */}
         {darfSchreiben && (
           <EigenesZeichenDialog
             offen={zeichenWahl.offen}
             vorlage={zeichenWahl.vorlage}
-            zweck="setzen"
+            zweck={zeichenWahl.punkt ? 'hier' : 'setzen'}
             quelle={zeichenWahl.quelle}
             onFertig={(zeichenSpec) => {
+              const punkt = zeichenWahl.punkt;
               setZeichenWahl((z) => ({ ...z, offen: false }));
-              onZeichenPlatzierenStart({ zeichen_spec: zeichenSpec });
+              if (punkt)
+                legeZeichenAnPunkt({ zeichen_spec: zeichenSpec }, punkt, { fehlerAmRand: true });
+              else onZeichenPlatzierenStart({ zeichen_spec: zeichenSpec });
             }}
             onAbbrechen={() => setZeichenWahl((z) => ({ ...z, offen: false }))}
           />
         )}
-        {/* „Hier Zeichen setzen“ aus dem Kontextmenü (LFH-776, D7): öffnet nach dem Menü. */}
-        <ZeichenHierDialog
-          offen={zeichenHier != null}
-          quelle={zeichenHier?.quelle ?? 'maus'}
-          laeuft={zeichenAnPunktLaeuft}
-          speicherung={zeichenAnPunktSpeicherung}
-          onSetzen={(spec) => {
-            // Geschlossen wird nur der Dialog DIESER Stelle, nie ein später geöffneter.
-            const punkt = zeichenHier;
-            if (punkt)
-              legeZeichenAnPunkt(spec, punkt, () =>
-                setZeichenHier((offen) => (offen === punkt ? null : offen)),
-              );
-          }}
-          onAbbrechen={() => setZeichenHier(null)}
-        />
         <LageplanAnlageDialog
           offen={anlageOffen}
           einsatzId={einsatzId}

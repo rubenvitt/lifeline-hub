@@ -13,7 +13,7 @@ import { angehaltenOhneStand } from '../api/abrufZustand';
 import { globalKeys } from '../api/queryKeys';
 import { listeZeichenBegriffe, loescheZeichenBegriff } from '../api/zeichenBegriffe';
 import type { ZeichenBegriff } from '../api/types';
-import { ZeichenAufPlatte } from '../pages/lagekarte/FreiesZeichenPicker';
+import { ZeichenAufPlatte } from '../pages/lagekarte/zeichenKachel';
 import { freiesZeichen } from '../zeichen/freiesZeichen';
 import { orgSpec } from '../zeichen/wortkatalog';
 import ZeichenBegriffFormModal from './ZeichenBegriffFormModal';

@@ -343,7 +343,7 @@ interface KartenInteraktionArgs {
   aktiveAnsichtId?: number;
   /**
    * Beginnt eine Handlung und liefert die Meldung ihrer Ablehnung für den Hinweis über der Karte
-   * (`useKartenFehler`, LFH-1077): kein Toast. Der Dialog „Zeichen hier setzen“ meldet in sich.
+   * (`useKartenFehler`, LFH-1077): kein Toast. Die Schnellwahl am Punkt meldet in sich (LLH-2576).
    */
   beginneHandlung: BeginneKartenHandlung;
   /**
@@ -523,7 +523,7 @@ export function useKartenInteraktion({
     nr: number;
   } | null>(null);
   const messStartNr = useRef(0);
-  // „Hier Zeichen setzen“ (LFH-776, D7): der Ref schließt zwei Aufrufe im selben Renderfenster aus,
+  // Zeichen am Punkt (LLH-2576, vorher LFH-776 D7): der Ref schließt zwei Aufrufe im selben Renderfenster aus,
   // bevor `isPending` den nächsten Render erreicht (`legeFreiesZeichenAn` ist nicht idempotent).
   const zeichenAnPunktLaeuftRef = useRef(false);
 
@@ -777,31 +777,48 @@ export function useKartenInteraktion({
     onError: (e, _v, kontext) => kontext?.melde(e),
   });
 
-  // Freies Zeichen an einer Stelle aus dem Kontextmenü (LFH-776, D7): ohne Platzier-Modus, sonst
-  // wie `legeZeichenMutation` (Ansicht, „zuletzt verwendet“, Invalidierung). Eine Ablehnung steht
-  // im Dialog (`zeichenAnPunktSpeicherung`). Einsatz und Ansicht reisen mit: die Optionen der
-  // Mutation folgen dem jüngsten Render, ein Wechsel vor der Antwort verschöbe sonst beide.
+  // Freies Zeichen an einer Stelle aus der Schnellwahl am Punkt (LLH-2576, Tür B; vorher Dialog
+  // LFH-776 D7): ohne Platzier-Modus, sonst wie `legeZeichenMutation` (Ansicht, „zuletzt
+  // verwendet“, Quittung mit „Rückgängig“, Invalidierung). Eine Ablehnung steht in der Schnellwahl
+  // (`zeichenAnPunktSpeicherung`), nach dem Baukasten am Kartenrand (`fehlerAmRand`). Ablage und
+  // Ansicht reisen mit: die Optionen der Mutation folgen dem jüngsten Render, ein Wechsel vor der
+  // Antwort verschöbe sonst beide.
   const zeichenAnPunktMutation = useMutation({
     mutationFn: async (p: {
       ablage: ZeichnungsAblage;
       ansichtId: number | null;
       spec: FreiesZeichenUpdate;
+      benennung: StempelBenennung;
       lat: number;
       lon: number;
+      fehlerAmRand: boolean;
     }) => {
-      await p.ablage.zeichenAnlegen({
+      const angelegt = await p.ablage.zeichenAnlegen({
         lat: p.lat,
         lon: p.lon,
         ...p.spec,
         ansicht_id: p.ansichtId,
       });
-      return p.spec;
+      return { gesendet: p.spec, angelegt };
     },
-    onSuccess: (gesendet, p) => {
-      erfolg('Taktisches Zeichen angelegt');
+    onSuccess: ({ gesendet, angelegt }, p) => {
+      const text = stempelQuittung(p.benennung);
+      if (rueckgaengig) rueckgaengig(text, () => undoZeichen(p.ablage, angelegt.id));
+      else erfolg(text);
       merkeZuletztVerwendet(gesendet);
       void p.ablage.zeichenFrisch();
     },
+    onMutate: (p) =>
+      p.fehlerAmRand
+        ? {
+            melde: beginneHandlung(
+              'zeichen-setzen',
+              'Zeichen nicht angelegt',
+              'Anlegen fehlgeschlagen',
+            ),
+          }
+        : undefined,
+    onError: (e, _v, kontext) => kontext?.melde(e),
     onSettled: () => {
       zeichenAnPunktLaeuftRef.current = false;
     },
@@ -811,12 +828,27 @@ export function useKartenInteraktion({
   function legeZeichenAnPunkt(
     spec: FreiesZeichenUpdate,
     punkt: { lng: number; lat: number },
-    nachErfolg?: () => void,
+    optionen: {
+      /** Kürzel und Name des gewählten Katalogeintrags (RTW und KTW teilen ein Zeichen). */
+      benennung?: StempelBenennung;
+      nachErfolg?: () => void;
+      /** Keine Schnellwahl zeigt die Ablehnung (Baukasten): sie steht am Kartenrand. */
+      fehlerAmRand?: boolean;
+    } = {},
   ) {
     if (!darfSchreiben || zeichenAnPunktLaeuftRef.current) return;
     zeichenAnPunktLaeuftRef.current = true;
+    const { nachErfolg } = optionen;
     zeichenAnPunktMutation.mutate(
-      { ablage, ansichtId: aktiveAnsichtId ?? null, spec, lat: punkt.lat, lon: punkt.lng },
+      {
+        ablage,
+        ansichtId: aktiveAnsichtId ?? null,
+        spec,
+        benennung: optionen.benennung ?? stempelName(spec.zeichen_spec),
+        lat: punkt.lat,
+        lon: punkt.lng,
+        fehlerAmRand: optionen.fehlerAmRand ?? false,
+      },
       nachErfolg ? { onSuccess: () => nachErfolg() } : undefined,
     );
   }
@@ -1590,7 +1622,7 @@ export function useKartenInteraktion({
     messForm,
     messStart,
     exklusiverModusAktiv,
-    // Für den Dialog „Zeichen hier setzen“: Lauf und Fehler nur des laufenden Einsatzes (LFH-1077).
+    // Für die Schnellwahl am Punkt (LLH-2576): Lauf und Fehler nur des laufenden Einsatzes (LFH-1077).
     zeichenAnPunktLaeuft: zeichenAnPunktDiesesEinsatzes && zeichenAnPunktMutation.isPending,
     zeichenAnPunktSpeicherung: {
       error: zeichenAnPunktDiesesEinsatzes ? zeichenAnPunktMutation.error : null,

@@ -1,10 +1,9 @@
-import { Button, Collapse, Form, Input, Modal } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { Button, Collapse, Form, Input } from 'antd';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ErfassungsModal } from '../components/Erfassung';
-import { Feld, Knopfreihe, Stapel, Textstufe } from '../components/instrument';
+import { Feld, Stapel, Textstufe } from '../components/instrument';
 import { Select } from '../components/Select';
-import { MASKE_HAELT_FOKUS } from '../components/maskeHaeltFokus';
 import { pflicht } from '../components/pflichtRegel';
 import { globalKeys } from '../api/queryKeys';
 import {
@@ -13,11 +12,8 @@ import {
   type ZeichenBegriffEingabe,
 } from '../api/zeichenBegriffe';
 import type { ZeichenBegriff } from '../api/types';
-import FreiesZeichenPicker, {
-  ZeichenAufPlatte,
-  hatZeichen,
-  type ZeichenEntwurf,
-} from '../pages/lagekarte/FreiesZeichenPicker';
+import EigenesZeichenDialog from '../pages/lagekarte/EigenesZeichenDialog';
+import { ZeichenAufPlatte } from '../pages/lagekarte/zeichenKachel';
 import { freiesZeichen } from '../zeichen/freiesZeichen';
 import { orgSpec, wortkatalog } from '../zeichen/wortkatalog';
 
@@ -39,8 +35,8 @@ interface FormWerte {
 }
 
 /**
- * Das Zeichen eines Begriffs: Vorschau, Vorlage aus dem festen Katalog und der Zeichen-Picker im
- * eigenen Dialog (bis LLH-2578 den Baukasten bringt). Gesteuert über `value`/`onChange` am `Feld`.
+ * Das Zeichen eines Begriffs: Vorschau, Vorlage aus dem festen Katalog und der Baukasten „Eigenes
+ * Zeichen“ (LLH-2578) zum Anpassen. Gesteuert über `value`/`onChange` am `Feld`.
  */
 function ZeichenWahl({
   value,
@@ -49,8 +45,8 @@ function ZeichenWahl({
   value?: string | null;
   onChange?: (spec: string | null) => void;
 }) {
-  const [pickerOffen, setPickerOffen] = useState(false);
-  const [entwurf, setEntwurf] = useState<ZeichenEntwurf>({ zeichen_spec: value ?? null });
+  const [baukastenOffen, setBaukastenOffen] = useState(false);
+  const quelle = useRef<'maus' | 'touch'>('maus');
   const vorlagen = useMemo(
     () =>
       wortkatalog().map((e) => ({
@@ -96,49 +92,26 @@ function ZeichenWahl({
           }}
         />
         <Button
-          onClick={() => {
-            setEntwurf({ zeichen_spec: value ?? null });
-            setPickerOffen(true);
+          onPointerDown={(e) => {
+            quelle.current = e.pointerType === 'mouse' ? 'maus' : 'touch';
           }}
+          onClick={() => setBaukastenOffen(true)}
           style={{ alignSelf: 'flex-start' }}
         >
           Zeichen wählen …
         </Button>
       </Stapel>
-      <Modal
-        open={pickerOffen}
-        title="Zeichen wählen"
-        onCancel={() => setPickerOffen(false)}
-        mask={{ closable: false }}
-        wrapProps={MASKE_HAELT_FOKUS}
-        destroyOnHidden
-        footer={
-          <Knopfreihe fuss>
-            <Button onClick={() => setPickerOffen(false)}>Abbrechen</Button>
-            <Button
-              type="primary"
-              disabled={!hatZeichen(entwurf)}
-              onClick={() => {
-                if (!hatZeichen(entwurf)) return;
-                onChange?.(entwurf.zeichen_spec);
-                setPickerOffen(false);
-              }}
-            >
-              Übernehmen
-            </Button>
-          </Knopfreihe>
-        }
-      >
-        <FreiesZeichenPicker
-          wert={entwurf}
-          onChange={setEntwurf}
-          onAbsenden={(spec) => {
-            onChange?.(spec.zeichen_spec);
-            setPickerOffen(false);
-          }}
-          mitBezeichnung={false}
-        />
-      </Modal>
+      <EigenesZeichenDialog
+        offen={baukastenOffen}
+        vorlage={value ?? null}
+        zweck="tauschen"
+        quelle={quelle.current}
+        onFertig={(spec) => {
+          onChange?.(spec);
+          setBaukastenOffen(false);
+        }}
+        onAbbrechen={() => setBaukastenOffen(false)}
+      />
     </Stapel>
   );
 }
