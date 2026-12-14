@@ -572,10 +572,11 @@ describe.each([
     await screen.findByRole('radiogroup', { name: 'Darstellung' });
     const tab = (shiftKey = false) =>
       fireEvent.keyDown(document.activeElement!, { key: 'Tab', keyCode: 9, shiftKey });
-    // Der Fokus steht am Auslöser; der erste Tab gehört `rc-dropdown`: Fokus ins Menü. Wohin
-    // `rc-menu` ihn setzt, rechnet jsdom nicht nach; im Browser landet er auf dem ersten Eintrag.
+    // Der Fokus steht am Auslöser; der erste Tab gehört `rc-dropdown`: Fokus ins Menü, im Browser
+    // auf den ersten Eintrag (e2e `benutzermenue.spec.ts`). jsdom kann ihn nicht nachspielen:
+    // `rc-menu` findet ohne Layout keinen sichtbaren Eintrag, und seit `@rc-component/dropdown`
+    // 2.0.2 schließt ein Tab ohne Fokuswechsel das Menü. Darum setzt der Test den Fokus selbst.
     expect(screen.getByRole('button', { name: 'Benutzermenü' })).toHaveFocus();
-    tab();
     screen.getByRole('menuitem', { name: 'Profil' }).focus();
     tab();
     expect(leiste('Darstellung').getByRole('radio', { name: 'Dunkel' })).toHaveFocus();
