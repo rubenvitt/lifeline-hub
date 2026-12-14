@@ -32,6 +32,7 @@ import dev.rubeen.lifeline.helfer.ui.Stil
 import dev.rubeen.lifeline.helfer.ui.eckig
 import dev.rubeen.lifeline.helfer.ui.farbe
 import dev.rubeen.lifeline.helferkern.Anzeige
+import dev.rubeen.lifeline.helferkern.Auftraege
 import dev.rubeen.lifeline.helferkern.Phase
 import dev.rubeen.lifeline.helferkern.Ruhegrund
 import java.time.Duration
@@ -42,8 +43,9 @@ import java.time.format.DateTimeFormatter
 /**
  * Bildschirm 4 „Angemeldet“ (Spec „Bildschirme“): große Anzeige „Ortung an“ mit Ziel, Alter der
  * letzten Sendung und Verbindungszustand, darunter der Bereich „Aufträge“ (ADR-0111, auch pausiert
- * und in der Ruhe), „Pausieren“/„Fortsetzen“, „Abmelden“. In der Ruhe ([Phase.Ruht]) „Angemeldet –
- * Ortung ruht“ mit dem Grund und nur „Ich bin raus“.
+ * und in der Ruhe), „Frei“ ohne Auftrag (LLH-2156, auch in der Ruhe, nicht solange ein eigener
+ * Auftrag angenommen ist), „Pausieren“/„Fortsetzen“, „Abmelden“. In der Ruhe ([Phase.Ruht])
+ * „Angemeldet – Ortung ruht“ mit dem Grund, „Frei“ und „Ich bin raus“.
  */
 @Composable
 fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStarten: () -> Unit, onEinstellungen: () -> Unit) {
@@ -132,6 +134,24 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
         modell.meldung?.let { Hinweis(it) }
         UpdateHinweis(modell, gekoppelt = true)
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
+            if (Auftraege.freiSichtbar(modell.auftraege)) {
+                Hauptknopf(
+                    Auftraege.FREI,
+                    onClick = { modell.frei() },
+                    modifier = Modifier.testTag("frei"),
+                    rolle = Knopfrolle.NORMAL,
+                    symbol = R.drawable.symbol_haken,
+                    beschaeftigt = modell.freiSendet,
+                )
+                modell.freiStand?.let {
+                    Text(
+                        it,
+                        style = Stil.text,
+                        color = if (it.startsWith(Auftraege.FREI_GEMELDET)) farbe.text2 else farbe.achtungText,
+                        modifier = Modifier.testTag("frei-stand"),
+                    )
+                }
+            }
             // In der Ruhe (die App prüft selbst) und ohne Ortung gibt es nichts zu pausieren.
             val pausierbar = ruhegrund == null && modell.ortungGewuenscht
             if (pausierbar && pausiert) {

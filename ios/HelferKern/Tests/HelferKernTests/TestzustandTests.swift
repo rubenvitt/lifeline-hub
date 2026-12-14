@@ -21,7 +21,7 @@ final class TestzustandTests: XCTestCase {
                 "dabei-geteilt", "anmelden", "wartet", "angemeldet", "raus", "pausiert", "ruht", "beendet",
                 "auftraege", "mitteilungen-aus", "auftrag-offen", "auftrag-angenommen", "auftrag-ablehnen",
                 "auftrag-erledigen", "auftrag-abgelehnt", "auftrag-erledigt", "auftrag-aufgehoben",
-                "schritt-fehler", "sichtung-zuhause", "sichten-nummer", "sichten-kategorie",
+                "schritt-fehler", "frei-gemeldet", "sichtung-zuhause", "sichten-nummer", "sichten-kategorie",
                 "sichten-gespeichert", "sichtung-uebersicht", "sichtung-patient", "sichtung-beenden",
                 "sichtung-senden", "sichtung-verbunden", "sichtung-vorgemerkt", "sichtung-nicht-zustellbar",
                 "alarmierung", "alarmierung-hinweis", "alarm", "alarm-beantwortet",

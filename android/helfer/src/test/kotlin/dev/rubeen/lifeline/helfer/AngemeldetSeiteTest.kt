@@ -3,6 +3,8 @@ package dev.rubeen.lifeline.helfer
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import dev.rubeen.lifeline.helfer.seiten.AngemeldetSeite
 import dev.rubeen.lifeline.helfer.ui.HelferThema
 import dev.rubeen.lifeline.helferkern.Auftraege
@@ -65,5 +67,42 @@ class AngemeldetSeiteTest {
         zeige(Testzustand.ANGEMELDET)
         compose.onNodeWithText("Ortung an", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("pausieren").assertExists()
+    }
+
+    // „Frei“ ohne Auftrag (LLH-2156)
+
+    @Test
+    fun `ohne angenommenen Auftrag steht Frei`() {
+        zeige(Testzustand.ANGEMELDET)
+        compose.onNodeWithTag("frei").assertExists()
+        compose.onNodeWithTag("frei-stand").assertDoesNotExist()
+    }
+
+    @Test
+    fun `in der Ruhe steht Frei`() {
+        zeige(Testzustand.RUHT)
+        compose.onNodeWithTag("frei").assertExists()
+    }
+
+    @Test
+    fun `mit angenommenem Auftrag gibt es kein Frei`() {
+        zeige(Testzustand.AUFTRAEGE)
+        compose.onNodeWithTag("frei").assertDoesNotExist()
+    }
+
+    @Test
+    fun `ein Tipp auf Frei meldet ohne Rueckfrage und zeigt den Stand`() {
+        zeige(Testzustand.ANGEMELDET)
+        compose.onNodeWithTag("frei").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("frei-stand").assertExists()
+        compose.onNodeWithText(Auftraege.FREI_GEMELDET, substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `nach Frei steht der Stand unter dem Knopf`() {
+        zeige(Testzustand.FREI_GEMELDET)
+        compose.onNodeWithTag("frei").assertExists()
+        compose.onNodeWithText(Auftraege.FREI_GEMELDET, substring = true, useUnmergedTree = true).assertExists()
     }
 }

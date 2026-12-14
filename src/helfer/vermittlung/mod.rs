@@ -134,6 +134,8 @@ wire_enum! {
         Fortgesetzt => "fortgesetzt",
         /// Ein Schritt an einem Auftrag (Annehmen, Ablehnen, Erledigt).
         Quittung => "quittung",
+        /// „Frei“ ohne Auftrag (LLH-2156): das ELW meldet Ziel und Person frei.
+        Frei => "frei",
     }
 }
 

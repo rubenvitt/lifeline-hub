@@ -416,6 +416,8 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         )
         // „Ich bin raus“ (LLH-2391): beendet die Kopplung und entlässt die Kraft.
         .route("/api/devices/me/leave", post(routes::helfer::raus))
+        // „Frei“ ohne Auftrag (LLH-2156): Ziel und Person der Kopplung frei melden.
+        .route("/api/devices/me/available", post(routes::helfer::frei))
         // Sichtungen der Helfer-App senden (LLH-2444, ADR-0156).
         .route(
             "/api/devices/me/triage",

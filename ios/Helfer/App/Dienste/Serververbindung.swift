@@ -150,6 +150,13 @@ final class Serververbindung {
             body: schritt.meldung(text))
     }
 
+    /// „Frei“ ohne Auftrag (LLH-2156): meldet Ziel und zugeordnete Person frei; 204, an einer
+    /// vermittelten Kopplung 202. 403 `not_confirmed`, 409 `task_accepted`, solange ein eigener
+    /// Auftrag angenommen und offen ist.
+    func frei() async -> Rueckmeldung {
+        await anfrage("POST", "api/devices/me/available")
+    }
+
     /// Push-Anmeldung der Kopplung (ersetzt eine vorige); 204.
     func meldePushAn(_ anmeldung: Pushanmeldung) async -> Rueckmeldung {
         await anfrage("PUT", "api/devices/me/push", body: anmeldung)

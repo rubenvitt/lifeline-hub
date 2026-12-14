@@ -41,6 +41,8 @@ public enum Testzustand: String, CaseIterable, Sendable {
     case auftragErledigt = "auftrag-erledigt"
     case auftragAufgehoben = "auftrag-aufgehoben"
     case schrittFehler = "schritt-fehler"
+    /// „Angemeldet“ nach „Frei“ ohne Auftrag (LLH-2156): „Frei gemeldet“ unter dem Knopf.
+    case freiGemeldet = "frei-gemeldet"
     // Sichtung am Handy (LLH-2445), mit Beispiel-Sichtungslage: Zuhause mit der Karte „Sichtung“,
     // Sichten (PAT-Nummer, Kategorie, gespeichert), Übersicht, Patient mit Verlauf und die Rückfrage
     // „Sichtung beenden?“. Die Android-App kennt dieselben seit LLH-2446.

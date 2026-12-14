@@ -5,7 +5,8 @@ import SwiftUI
 /// letzten Sendung und Verbindungszustand, „Pausieren“/„Fortsetzen“, „Ich bin raus“. In der Ruhe
 /// (`Phase.ruht`) „Angemeldet – Ortung ruht“ mit dem Grund und nur „Ich bin raus“; ohne „Mich orten
 /// lassen“ nur „Angemeldet“, ohne Ortung und ohne Pausieren. Unter der Anzeige in jeder dieser
-/// Phasen der Bereich „Aufträge“ (ADR-0111).
+/// Phasen der Bereich „Aufträge“ (ADR-0111). Über den Knöpfen „Frei“ ohne Auftrag (LLH-2156), auch
+/// in der Ruhe, nicht solange ein eigener Auftrag angenommen ist.
 struct AngemeldetSeite: View {
     @Bindable var modell: HelferModell
     private var pausiert: Bool { modell.phase == .pausiert }
@@ -73,6 +74,24 @@ struct AngemeldetSeite: View {
                 Hinweis(text: meldung)
             }
             VStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
+                if Auftraege.freiSichtbar(modell.auftraege) {
+                    Button {
+                        Task { await modell.frei() }
+                    } label: {
+                        Label(AuftragAnzeige.frei, systemImage: "checkmark")
+                    }
+                    .buttonStyle(Hauptknopfstil(rolle: .normal))
+                    .disabled(modell.freiSendet)
+                    .accessibilityIdentifier("frei")
+                    if let stand = modell.freiStand {
+                        Text(stand)
+                            .schrift(Stil.text, relativeTo: .body)
+                            .foregroundStyle(
+                                stand.hasPrefix(AuftragAnzeige.freiGemeldet) ? Farbe.gedaempft : Farbe.achtungText)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("frei-stand")
+                    }
+                }
                 if ruhegrund != nil || !modell.anmeldung.ortungGewuenscht {
                     // In der Ruhe oder ohne Ortung gibt es nichts zu pausieren.
                 } else if pausiert {

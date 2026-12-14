@@ -1829,6 +1829,64 @@ pub async fn raus(
     Ok((jar, StatusCode::NO_CONTENT))
 }
 
+/// Wert von `reason` im 409 von „Frei“, solange ein eigener Auftrag angenommen und offen ist.
+pub const GRUND_AUFTRAG_ANGENOMMEN: &str = "task_accepted";
+
+/// POST /api/devices/me/available — „Frei“ ohne Auftrag (LLH-2156): meldet Ziel (Fahrzeug bzw.
+/// Einheit) und zugeordnete Person frei, soweit ihr Status gebunden ist
+/// ([`helfer::status_folgt::frei_melden`]); 204, auch wenn nichts gebunden war. 403
+/// `not_confirmed` vor der Bestätigung, 409 `task_accepted`, solange ein eigener Auftrag
+/// angenommen und offen ist (dann gilt „Erledigt“). An einer vermittelten Kopplung (LLH-2392)
+/// geht die Meldung `frei` an das ELW, das dieselbe Route ausführt: 202, 503 `relay_backlog` bei
+/// vollem Ausgang.
+pub async fn frei(
+    State(state): State<AppState>,
+    HelferSitzung(g): HelferSitzung,
+) -> Result<Response, AppError> {
+    if let Some(abweisung) = fordere_bestaetigt(&state, &g).await? {
+        return Ok(abweisung);
+    }
+    if helfer::auftraege::has_accepted_open(&state.pool, g.kopplung_id).await? {
+        return Ok(abgewiesen(
+            StatusCode::CONFLICT,
+            "Ein angenommener Auftrag ist noch offen",
+            GRUND_AUFTRAG_ANGENOMMEN,
+        ));
+    }
+    let vermittelt = {
+        let mut conn = state.pool.acquire().await?;
+        vermittlung::hub::load_vermittelt_an(&mut conn, g.kopplung_id)
+            .await?
+            .is_some()
+    };
+    if vermittelt {
+        crate::write_retry!(&state.pool, |conn| {
+            vermittlung::ausgang::check_platz(conn, g.einsatz_id).await?;
+            vermittlung::ausgang::einreihen(
+                conn,
+                g.kopplung_id,
+                vermittlung::MeldungArt::Frei,
+                serde_json::json!({}),
+            )
+            .await
+        })?;
+        return Ok(StatusCode::ACCEPTED.into_response());
+    }
+    let benutzer_id: i64 =
+        sqlx::query_scalar("SELECT benutzer_id FROM geraet_kopplung WHERE id = ?")
+            .bind(g.kopplung_id)
+            .fetch_one(&state.pool)
+            .await?;
+    let geaendert =
+        helfer::status_folgt::frei_melden(&state, g.einsatz_id, g.kopplung_id, benutzer_id).await?;
+    tracing::info!(
+        kopplung_id = g.kopplung_id,
+        geaendert,
+        "Helfer: Frei ohne Auftrag"
+    );
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
 /// POST /api/devices/me/triage — gesammelte Sichtungen der Helfer-App an den Einsatz der
 /// Kopplung senden (LLH-2444, ADR-0156, E9/E14). Erst nach der Bestätigung durch die
 /// Einsatzleitung (403 `not_confirmed`); Erfasser ist das Gerätekonto der Kopplung, der Name

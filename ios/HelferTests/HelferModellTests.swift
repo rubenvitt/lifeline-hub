@@ -412,6 +412,7 @@ final class HelferModellTests: XCTestCase {
             .auftragErledigt: .aktiv,
             .auftragAufgehoben: .aktiv,
             .schrittFehler: .aktiv,
+            .freiGemeldet: .aktiv,
             // Sichtung (LLH-2445): Vollbild-Hülle über Zuhause.
             .sichtungZuhause: .zuhause,
             .sichtenNummer: .zuhause,

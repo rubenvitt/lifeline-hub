@@ -6,6 +6,7 @@ import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
 import dev.rubeen.lifeline.helfer.dienste.Sitzung
 import dev.rubeen.lifeline.helfer.dienste.geraetename
 import dev.rubeen.lifeline.helferkern.Antrag
+import dev.rubeen.lifeline.helferkern.Auftraege
 import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.Beitreten
 import dev.rubeen.lifeline.helferkern.Einloesung
@@ -791,5 +792,41 @@ class HelferModellTest {
         val heimat = Heimat(ServerAdresse.parse("https://elw.local:8443"), Nutzung.EIGEN, "llh_hg_geheim")
         assertFalse(heimat.toString().contains("llh_hg_geheim"))
         assertTrue(heimat.toString().contains("schluessel=***"))
+    }
+
+    // „Frei“ ohne Auftrag (LLH-2156)
+
+    @Test
+    fun `Frei meldet ueber die Kopplung, zeigt den Stand und sagt bei Fehler Funk`() {
+        val elw = ServerAdresse.parse("https://elw.local:8443/")
+        val dienste = Probedienste(sitzung = Sitzung(elw, "probe"))
+        dienste.antworten["zustand"] = Rueckmeldung(200, zustand("aktiv"))
+        dienste.antworten["auftraege"] = Rueckmeldung(200, """{"tasks":[]}""")
+        val m = mit(dienste)
+        warte()
+        m.szene(aktiv = true)
+        warte()
+        assertEquals(Phase.Aktiv, m.phase)
+
+        dienste.antworten["frei"] = Rueckmeldung(204, "")
+        m.frei()
+        warte()
+        assertEquals(1, dienste.anfragen("frei").size)
+        assertTrue(checkNotNull(m.freiStand).startsWith(Auftraege.FREI_GEMELDET))
+        assertFalse(m.freiSendet)
+
+        // Ein inzwischen angenommener Auftrag: Meldung des Servers, die Liste lädt neu.
+        val vorher = dienste.anfragen("auftraege").size
+        dienste.antworten["frei"] = Rueckmeldung(409, """{"error":"conflict","reason":"task_accepted"}""")
+        m.frei()
+        warte()
+        assertEquals("Das geht im aktuellen Zustand der Anmeldung nicht.", m.freiStand)
+        assertTrue(dienste.anfragen("auftraege").size > vorher)
+
+        dienste.antworten["frei"] = Rueckmeldung.NETZFEHLER
+        m.frei()
+        warte()
+        assertEquals(Auftraege.FREI_FEHLGESCHLAGEN, m.freiStand)
+        assertNotNull(dienste.sitzung)
     }
 }

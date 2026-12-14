@@ -306,6 +306,20 @@ Für Helfende:
 6. Scheitert ein Schritt, steht „Bitte über Funk bestätigen“ da: dann über Funk melden. Einen
    Fehlgriff korrigiert die Einsatzleitung; in der App gibt es kein „Rückgängig“.
 
+### Frei melden ohne Auftrag
+
+Für Helfende, die einen Einsatz über Funk bekommen haben und danach wieder frei sind:
+
+1. Auf „Angemeldet“ „Frei“ wählen. Ein Tipp genügt, es gibt keine Rückfrage.
+2. Unter dem Knopf steht „Frei gemeldet“ mit Uhrzeit. Das Fahrzeug oder die Einheit, an der die
+   Anmeldung hängt, und die zugeordnete Person stehen in Lifeline Hub wieder auf frei.
+3. Ist ein eigener Auftrag angenommen, steht „Frei“ nicht da: dann den Auftrag mit „Erledigt“
+   abschließen.
+4. Steht „Bitte über Funk melden“ da, hat die Meldung den Server nicht erreicht: dann über Funk
+   melden.
+
+![„Angemeldet“ in der Helfer-App mit „Frei“ und darunter „Frei gemeldet“ mit Uhrzeit](../bilder/helfer-anmelden/frei-gemeldet.png)
+
 ## Hintergrund
 
 ### Wer das darf und was vorher nötig ist
@@ -464,6 +478,11 @@ App“, nie dauerhaft im Hintergrund ohne diese Anzeige.
   Personal-Katalogs). Mit „Erledigt“ geht es zurück auf die FMS-Ziffer 1 („S1 · Frei auf Funk“)
   bzw. den ersten verfügbaren Personalstatus, im mitgelieferten Katalog „verfügbar“. Fehlt der
   passende Eintrag im Statuskatalog der Organisation, bleibt der Status, wie er ist.
+- **„Frei“ ohne Auftrag:** Der Knopf setzt dieselben Status wie „Erledigt“, aber nur dort, wo
+  der Status gerade gebunden ist (etwa „S3 · Auf Anfahrt“ oder „im Einsatz“). Ein Status wie
+  „S6 · Nicht einsatzbereit“ oder ein schon freier Status bleibt stehen. Ein angenommener Auftrag
+  bleibt dabei unberührt; deshalb gibt es „Frei“ nur ohne einen. Am ELW gekoppelt über den Hub
+  geht die Meldung wie Annehmen und Erledigt an den ELW weiter.
 - **Zustellung:** Unter iOS kommt der Auftrag als Mitteilung über den Apple-Dienst, auch bei
   beendeter App; der Inhalt ist verschlüsselt und nur auf dem Gerät lesbar. Unter Android hält die
   App die Verbindung zum Server, solange die Anmeldung gilt; die Benachrichtigung „empfängt

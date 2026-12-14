@@ -345,6 +345,8 @@ const HELFER: &[(&str, &str)] = &[
     ("DELETE", "/api/devices/me/push"),
     // „Ich bin raus“ (LLH-2391): Kopplung beenden und die Kraft entlassen (`routes::helfer::raus`).
     ("POST", "/api/devices/me/leave"),
+    // „Frei“ ohne Auftrag (LLH-2156): nur bestätigt, der Handler prüft (`routes::helfer::frei`).
+    ("POST", "/api/devices/me/available"),
     // Sichtungen der Helfer-App senden (LLH-2444): nur bestätigt, der Handler prüft.
     ("POST", "/api/devices/me/triage"),
 ];
@@ -856,6 +858,7 @@ mod tests {
             ("PUT", "/api/devices/me/push"),
             ("DELETE", "/api/devices/me/push"),
             ("POST", "/api/devices/me/leave"),
+            ("POST", "/api/devices/me/available"),
         ] {
             assert!(darf_route(h, m, p), "Helfer darf {m} {p}");
         }

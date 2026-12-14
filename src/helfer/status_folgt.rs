@@ -9,6 +9,11 @@
 //! sich die Kopplung zurückbauen lässt, ohne die Auftragsschritte anzufassen (Entscheidung Ruben,
 //! 27.11.2026). Ein Fehler hier bricht den Auftragsschritt nicht ab: er ist schon geschrieben, der
 //! Status bleibt dann, wie er war.
+//!
+//! Dazu „Frei“ ohne Auftrag (LLH-2156, Entwurf freigegeben 14.12.2026): [`frei_melden`] geht von
+//! der Helfer-Kopplung statt von einer Empfängerzeile aus und meldet Ziel (Fahrzeug bzw. Einheit
+//! wie oben) und zugeordnete Person frei, aber nur, was gerade gebunden ist: „nicht verfügbar“
+//! (etwa FMS 6) und schon Freies bleiben.
 
 use crate::app::AppState;
 use crate::error::AppError;
@@ -183,4 +188,180 @@ async fn folgen_streng(
         _ => {}
     }
     Ok(())
+}
+
+/// Ob der Status `status_id` im Katalog `katalog` (`fahrzeug_status` oder `personal_status`) zur
+/// Kategorie „gebunden“ gehört; ohne Status nein.
+async fn ist_gebunden(
+    pool: &SqlitePool,
+    katalog: Katalog,
+    status_id: Option<i64>,
+) -> Result<bool, AppError> {
+    let Some(sid) = status_id else {
+        return Ok(false);
+    };
+    let sql = match katalog {
+        Katalog::Fahrzeug => "SELECT kategorie = 'gebunden' FROM fahrzeug_status WHERE id = ?",
+        Katalog::Personal => "SELECT kategorie = 'gebunden' FROM personal_status WHERE id = ?",
+    };
+    Ok(sqlx::query_scalar::<_, bool>(sql)
+        .bind(sid)
+        .fetch_optional(pool)
+        .await?
+        .unwrap_or(false))
+}
+
+#[derive(Clone, Copy)]
+enum Katalog {
+    Fahrzeug,
+    Personal,
+}
+
+/// Ziel und Person einer Helfer-Kopplung mit der Organisation des Einsatzes.
+#[derive(sqlx::FromRow)]
+struct KopplungsKraft {
+    einheit_id: Option<i64>,
+    fahrzeug_id: Option<i64>,
+    person_id: Option<i64>,
+    org_id: i64,
+}
+
+/// „Frei“ ohne Auftrag (LLH-2156): setzt Ziel und zugeordnete Person der Helfer-Kopplung
+/// `kopplung_id` auf frei, soweit ihr Status gerade gebunden ist (FMS 1 bzw. der erste Eintrag
+/// „verfügbar“, wie [`Richtung::Frei`]). Ein Fehler an einer Kraft hält die übrigen nicht auf, er
+/// wird nur geloggt. Liefert, wie viele Kräfte sich geändert haben.
+pub async fn frei_melden(
+    state: &AppState,
+    einsatz_id: i64,
+    kopplung_id: i64,
+    benutzer_id: i64,
+) -> Result<usize, AppError> {
+    let Some(k) = sqlx::query_as::<_, KopplungsKraft>(
+        "SELECT gk.einheit_id, gk.fahrzeug_id, gk.person_id, e.org_id FROM geraet_kopplung gk \
+         JOIN einsatz e ON e.id = gk.einsatz_id WHERE gk.id = ? AND gk.einsatz_id = ?",
+    )
+    .bind(kopplung_id)
+    .bind(einsatz_id)
+    .fetch_optional(&state.pool)
+    .await?
+    else {
+        return Ok(0);
+    };
+    let mut geaendert = 0;
+    let zaehle = |r: Result<bool, AppError>, was: &str| match r {
+        Ok(true) => 1,
+        Ok(false) => 0,
+        Err(e) => {
+            tracing::warn!(einsatz_id, kopplung_id, was, fehler = %e, "Frei ohne Auftrag nicht gesetzt");
+            0
+        }
+    };
+
+    let fahrzeug_frei = fahrzeug_status(&state.pool, k.org_id, Richtung::Frei).await?;
+    // Die Fahrzeuge, die das Ziel meint: das Fahrzeug selbst oder die aktiven der Einheit.
+    let fahrzeuge: Vec<(i64, Option<i64>)> = match (k.einheit_id, k.fahrzeug_id) {
+        (Some(eid), _) => {
+            sqlx::query_as(
+                "SELECT id, status_id FROM einsatz_fahrzeug WHERE einsatz_id = ? \
+                 AND einheit_id = ? AND beendet_at IS NULL ORDER BY id",
+            )
+            .bind(einsatz_id)
+            .bind(eid)
+            .fetch_all(&state.pool)
+            .await?
+        }
+        (None, Some(ef_id)) => {
+            sqlx::query_as(
+                "SELECT id, status_id FROM einsatz_fahrzeug WHERE id = ? AND einsatz_id = ? \
+                 AND beendet_at IS NULL",
+            )
+            .bind(ef_id)
+            .bind(einsatz_id)
+            .fetch_all(&state.pool)
+            .await?
+        }
+        (None, None) => Vec::new(),
+    };
+    if let Some(sid) = fahrzeug_frei {
+        for (ef_id, status) in &fahrzeuge {
+            if ist_gebunden(&state.pool, Katalog::Fahrzeug, *status).await? {
+                geaendert += zaehle(
+                    crate::routes::einsatz_fahrzeug::status_setzen_intern(
+                        state,
+                        einsatz_id,
+                        *ef_id,
+                        sid,
+                        benutzer_id,
+                    )
+                    .await,
+                    "fahrzeug",
+                );
+            }
+        }
+        // Eine Einheit ohne Fahrzeuge führt ihren Handstatus.
+        if let (Some(eid), true) = (k.einheit_id, fahrzeuge.is_empty()) {
+            let hand: Option<(bool, Option<i64>)> = sqlx::query_as(
+                "SELECT aufgeloest_at IS NOT NULL, status_id FROM einsatz_einheit \
+                 WHERE id = ? AND einsatz_id = ?",
+            )
+            .bind(eid)
+            .bind(einsatz_id)
+            .fetch_optional(&state.pool)
+            .await?;
+            let hand_gebunden = match hand {
+                Some((false, status)) => {
+                    ist_gebunden(&state.pool, Katalog::Fahrzeug, status).await?
+                }
+                _ => false,
+            };
+            if hand_gebunden {
+                geaendert += zaehle(
+                    crate::routes::einsatz_einheit::handstatus_setzen(
+                        state,
+                        einsatz_id,
+                        eid,
+                        Some(sid),
+                        benutzer_id,
+                    )
+                    .await
+                    .map(|beleg| beleg.is_some()),
+                    "einheit",
+                );
+            }
+        }
+    }
+
+    if let Some(ep_id) = k.person_id {
+        let status: Option<Option<i64>> = sqlx::query_scalar(
+            "SELECT status_id FROM einsatz_personal WHERE id = ? AND einsatz_id = ? \
+             AND beendet_at IS NULL",
+        )
+        .bind(ep_id)
+        .bind(einsatz_id)
+        .fetch_optional(&state.pool)
+        .await?;
+        let gebunden = match status {
+            Some(status) => ist_gebunden(&state.pool, Katalog::Personal, status).await?,
+            None => false,
+        };
+        let frei = if gebunden {
+            personal_status(&state.pool, k.org_id, Richtung::Frei).await?
+        } else {
+            None
+        };
+        if let Some(sid) = frei {
+            geaendert += zaehle(
+                crate::routes::einsatz_personal::status_setzen_intern(
+                    state,
+                    einsatz_id,
+                    ep_id,
+                    sid,
+                    benutzer_id,
+                )
+                .await,
+                "person",
+            );
+        }
+    }
+    Ok(geaendert)
 }

@@ -5,8 +5,8 @@
 //!   Stellvertreter-Gerätekonto, keine Sitzung, kein Code. Nur an einem Einsatz, der hier geführt
 //!   wird und `aktiv` ist; ist die Selbstanmeldung hier geschlossen, gleich `abgelehnt`.
 //! - `abgemeldet` beendet sie direkt (`abmelden_kopplung_tx`, ohne ETB, solange unbestätigt).
-//! - `ziel_geaendert`, `raus`, `pausiert`, `fortgesetzt` und `quittung` führt das ELW über die
-//!   eigenen Routen der Helfer-App aus (`geraet::HELFER`), mit der Extension
+//! - `ziel_geaendert`, `raus`, `pausiert`, `fortgesetzt`, `quittung` und `frei` (LLH-2156) führt
+//!   das ELW über die eigenen Routen der Helfer-App aus (`geraet::HELFER`), mit der Extension
 //!   [`FerneHelferSitzung`] statt eines Cookies: dieselben Prüfungen, dasselbe ETB, dieselben
 //!   Live-Ereignisse wie bei einer App am ELW.
 //!
@@ -455,6 +455,11 @@ async fn anfrage_fuer(
             )
         }
         MeldungArt::Raus => (Method::POST, "/api/devices/me/leave".to_owned(), json!({})),
+        MeldungArt::Frei => (
+            Method::POST,
+            "/api/devices/me/available".to_owned(),
+            json!({}),
+        ),
         MeldungArt::Pausiert | MeldungArt::Fortgesetzt => (
             Method::PUT,
             "/api/devices/me/position".to_owned(),

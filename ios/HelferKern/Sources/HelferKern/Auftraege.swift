@@ -220,6 +220,15 @@ public enum Auftraege {
     }
 
     /// Zahl der offenen Aufträge (Kopf des Bereichs „Aufträge“).
+    /// Ob „Angemeldet“ den Knopf „Frei“ zeigt (LLH-2156): nicht, solange eine eigene Zeile
+    /// angenommen und offen ist, dann gilt „Erledigt“ (`Schrittstand.angenommen`, wie
+    /// `has_accepted_open` im Server). Sonst immer, auch wenn die Kraft schon frei ist.
+    public static func freiSichtbar(_ auftraege: [HelferAuftrag]) -> Bool {
+        !auftraege.contains { a in
+            a.recipients.contains { Schrittstand.aus(a, empfaenger: $0) == .angenommen }
+        }
+    }
+
     public static func offene(_ auftraege: [HelferAuftrag]) -> Int {
         auftraege.filter(\.isOffen).count
     }
@@ -484,6 +493,11 @@ public enum AuftragAnzeige {
     public static let aufgehoben = "aufgehoben"
     /// Unter den Knöpfen, wenn ein Schritt nicht ankam (kein Netz, Serverfehler).
     public static let schrittFehlgeschlagen = "Bitte über Funk bestätigen"
+    /// Knopf „Frei“ ohne Auftrag (LLH-2156) und sein Stand danach.
+    public static let frei = "Frei"
+    public static let freiGemeldet = "Frei gemeldet"
+    /// „Frei“ kam nicht an (ohne Netz, Serverfehler).
+    public static let freiFehlgeschlagen = "Bitte über Funk melden"
     /// Text der Mitteilung, wenn der Dienst die Nutzlast nicht öffnen kann.
     public static let rueckfall = "Öffnen, um den Auftrag zu sehen"
     /// Vor dem Titel einer Erinnerung (LLH-2157, gemeinsame Fälle `erinnerung.praefix`).
@@ -564,6 +578,11 @@ public enum AuftragAnzeige {
             (.prioritaet, a.prioritaet?.text),
         ]
         return werte.compactMap { art, wert in wert.map { Angabe(art: art, wert: $0) } }
+    }
+
+    /// Stand nach „Frei“: „Frei gemeldet · 14:32“.
+    public static func freiStand(um datum: Date, zeitzone: TimeZone = .current) -> String {
+        "\(freiGemeldet) · \(uhrzeit(datum, zeitzone: zeitzone))"
     }
 
     /// `HH:mm` in der Zeitzone des Geräts.

@@ -150,6 +150,17 @@ object Auftraege {
         else -> emptyList()
     }
 
+    /**
+     * Ob die Seite „Angemeldet“ den Knopf „Frei“ zeigt (LLH-2156): nicht, solange eine eigene Zeile
+     * angenommen und offen ist, dann gilt „Erledigt“ ([Zeilenstand.ANGENOMMEN], wie
+     * `has_accepted_open` im Server). Sonst immer, auch wenn die Kraft schon frei ist.
+     */
+    fun freiSichtbar(l: List<HelperTask>): Boolean =
+        l.none { a -> a.recipients.any { zeilenstand(a, it) == Zeilenstand.ANGENOMMEN } }
+
+    /** Stand nach „Frei“: „Frei gemeldet · 14:32“ mit der Uhrzeit in [zone]. */
+    fun freiGemeldet(um: Instant, zone: ZoneId): String = "$FREI_GEMELDET · ${UHRZEIT.format(um.atZone(zone))}"
+
     /** Die Knöpfe an [zeile] von [a]. */
     fun knoepfe(a: HelperTask, zeile: HelperTaskRecipient?): List<Zeilenschritt> =
         if (zeile == null) emptyList() else knoepfe(zeilenstand(a, zeile))
@@ -329,6 +340,11 @@ object Auftraege {
     /** Ein Schritt kam nicht an (ohne Netz, Serverfehler). */
     const val QUITTUNG_FEHLGESCHLAGEN = "Bitte über Funk bestätigen"
     const val NEU = "Neu"
+    /** Knopf „Frei“ ohne Auftrag (LLH-2156) und sein Stand danach. */
+    const val FREI = "Frei"
+    const val FREI_GEMELDET = "Frei gemeldet"
+    /** „Frei“ kam nicht an (ohne Netz, Serverfehler). */
+    const val FREI_FEHLGESCHLAGEN = "Bitte über Funk melden"
     const val ANGENOMMEN = "Angenommen"
     const val ABGELEHNT = "Abgelehnt"
     const val ERLEDIGT = "Erledigt"

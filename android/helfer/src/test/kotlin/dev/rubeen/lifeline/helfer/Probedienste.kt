@@ -193,6 +193,8 @@ class Probedienste(
 
         override fun erledigt(auftragId: Long, empfaengerId: Long, rueckmeldung: String?) = antwort("erledigt")
 
+        override fun frei() = antwort("frei")
+
         override fun beantragen(antrag: Antrag) = antwort("beantragen", antrag)
 
         override fun selbst() = antwort("selbst")

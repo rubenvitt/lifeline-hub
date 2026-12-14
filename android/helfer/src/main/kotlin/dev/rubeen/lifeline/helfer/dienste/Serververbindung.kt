@@ -82,6 +82,9 @@ interface Verbindung {
 
     fun erledigt(auftragId: Long, empfaengerId: Long, rueckmeldung: String?): Rueckmeldung
 
+    /** „Frei“ ohne Auftrag (LLH-2156, `POST /api/devices/me/available`): 204, vermittelt 202. */
+    fun frei(): Rueckmeldung
+
     // Heimat (ADR-0153, src/routes/helfer_geraet.rs)
 
     /** Org-QR einlösen, Freischaltung beantragen; ohne Schlüssel, die Antwort bringt ihn. */
@@ -223,6 +226,8 @@ class Serververbindung(
 
     override fun erledigt(auftragId: Long, empfaengerId: Long, rueckmeldung: String?): Rueckmeldung =
         anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/complete", Wire.erledigung(rueckmeldung))
+
+    override fun frei(): Rueckmeldung = anfrage("POST", "api/devices/me/available", "{}")
 
     /** Die gerade offene Live-Verbindung; [trenneLive] bricht ein blockiertes Lesen ab. */
     @Volatile
