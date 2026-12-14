@@ -19,7 +19,8 @@ Gerät zeigen, steht in den Kapiteln [Gerät bedienen](geraet-bedienen.md),
 [Bereitstellungsraum](geraet-bereitstellungsraum.md),
 [Einsatzabschnitt](geraet-einsatzabschnitt.md), [Einheit](geraet-einheit.md),
 [Verpflegung](geraet-verpflegung.md) und
-[Lagemonitor](lagemonitor.md).
+[Lagemonitor](lagemonitor.md). Auf derselben Seite stehen die Bereiche für die Helfer-App:
+[Helfer anmelden](helfer-anmelden.md) und [Helfer alarmieren](helfer-alarmieren.md).
 
 ## Abläufe
 

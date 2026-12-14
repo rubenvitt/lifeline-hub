@@ -21,8 +21,8 @@ import java.io.File
 
 /**
  * Bilder der Helfer-App für die Anwenderdoku (LLH-2273, `docs/anwender/AGENTS.md`, „Bilder der
- * Helfer-App“): nur die Seiten, die die Kapitel `helfer-anmelden` und `sichtung-helfer-app`
- * (LLH-2448) zeigen, je in den Ordner ihres Kapitels unter `docs/anwender/bilder/`, im Handy-Format der Doku
+ * Helfer-App“): nur die Seiten, die die Kapitel `helfer-anmelden`, `sichtung-helfer-app`
+ * (LLH-2448) und `helfer-alarmieren` (LLH-2570) zeigen, je in den Ordner ihres Kapitels unter `docs/anwender/bilder/`, im Handy-Format der Doku
  * (390 breit wie das Handy der Web-Bilder, 920 hoch, damit Einwilligung und „Anmelden“ ganz im
  * Bild stehen; Faktor 1), hell als `<name>.png`, dunkel als `<name>.dunkel.png`. Die
  * Android-Ansicht steht im Kapitel für beide Plattformen.
@@ -44,6 +44,9 @@ import java.io.File
  *   sichtung-uebersicht.png Testzustand SICHTUNG_UEBERSICHT
  *   sichtung-senden.png     Testzustand SICHTUNG_SENDEN
  *   sichtung-verbunden.png  Testzustand SICHTUNG_VERBUNDEN
+ * Kapitel `helfer-alarmieren` (LLH-2570):
+ *   alarmierung.png   Testzustand ALARMIERUNG (seiten/ZuhauseSeite.kt, seiten/AlarmSeite.kt Alarmkarte)
+ *   alarm.png         Testzustand ALARM (seiten/AlarmSeite.kt, eigenes Fenster)
  */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -71,6 +74,8 @@ class DokuBilderTest(private val bild: Bild, private val modus: Modus) {
         SICHTUNG_UEBERSICHT(Testzustand.SICHTUNG_UEBERSICHT, "sichtung-uebersicht", SICHTUNG),
         SICHTUNG_SENDEN(Testzustand.SICHTUNG_SENDEN, "sichtung-senden", SICHTUNG),
         SICHTUNG_VERBUNDEN(Testzustand.SICHTUNG_VERBUNDEN, "sichtung-verbunden", SICHTUNG),
+        ALARMIERUNG(Testzustand.ALARMIERUNG, "alarmierung", ALARMIEREN),
+        ALARM(Testzustand.ALARM, "alarm", ALARMIEREN, mitRueckfrage = true),
     }
 
     enum class Modus(val endung: String, val qualifiers: String) {
@@ -109,6 +114,7 @@ class DokuBilderTest(private val bild: Bild, private val modus: Modus) {
     companion object {
         private const val HELFER_ANMELDEN = "helfer-anmelden"
         private const val SICHTUNG = "sichtung-helfer-app"
+        private const val ALARMIEREN = "helfer-alarmieren"
 
         /** Größte erlaubte Bilddatei, wie im Wächter `frontend/src/hilfe/anwenderdoku.guard.test.ts`. */
         private const val BILD_GRENZE = 300L * 1024

@@ -21,7 +21,7 @@ import {
  * (`pnpm doku:bilder e2e/doku-bilder/helfer-anmelden.bilder.ts`, Mitänderungsregel in
  * `docs/anwender/AGENTS.md`):
  *   helfergeraete.png    frontend/src/stammdaten/HelferGeraeteTab.tsx (Org-QR, „Beantragt“,
- *                        „Freigeschaltet“)
+ *                        „Freigeschaltet“), frontend/src/stammdaten/HelferGruppenPaneel.tsx
  *   einladung.png        frontend/src/pages/einstellungen/EinsatzHelfer.tsx (Dialog „Helfer anmelden“)
  *   wartende-helfer.png  frontend/src/pages/einstellungen/EinsatzHelfer.tsx,
  *                        frontend/src/pages/einstellungen/helferKern.ts

@@ -21,7 +21,8 @@ Bestätigen, Aufträge), an das Führungspersonal (Aufträge) und an die Helfend
 Anmelden, „Ich bin raus“). Die Ortung schaltet die Organisation getrennt davon ein (siehe
 Hintergrund). Die Gerätekopplung für Tablets und Monitore ist ein anderer Weg ([Geräte koppeln](geraete-koppeln.md)).
 Patienten sichten geht mit der App auch ohne Einrichtung und ohne Einsatz
-([Sichtung mit der Helfer-App](sichtung-helfer-app.md)).
+([Sichtung mit der Helfer-App](sichtung-helfer-app.md)). Freigeschaltete Handys lassen sich
+gruppenweise in einen Einsatz rufen ([Helfer alarmieren](helfer-alarmieren.md)).
 
 ## Abläufe
 
@@ -75,9 +76,11 @@ Für System-Admins:
 3. Hat jemand den Org-QR gescannt, steht das Gerät unter „Beantragt“, mit dem Namen aus dem
    Profil, dem Gerät und „beantragt …“. Ein geteiltes Gerät trägt „geteilt“.
 
-   ![Seite „Helfergeräte“: links der Org-QR mit „Adresse“ und „Org-Code“, „gültig seit …“, „Drucken …“, „Ersetzen …“ und „Widerrufen …“; rechts „Beantragt“ mit zwei Geräten, je „Freischalten“ und „Ablehnen“, darunter „Freigeschaltet“ mit Name, Gerät und „Zuletzt gesehen“](../bilder/helfer-anmelden/helfergeraete.png)
+   ![Seite „Helfergeräte“: links der Org-QR mit „Adresse“ und „Org-Code“, „gültig seit …“, „Drucken …“, „Ersetzen …“ und „Widerrufen …“; darunter das Paneel „Gruppen“; rechts „Beantragt“ mit zwei Geräten, je „Freischalten …“ und „Ablehnen“, darunter „Freigeschaltet“ mit Name, Gerät, „Gruppen“ und „Zuletzt gesehen“](../bilder/helfer-anmelden/helfergeraete.png)
 
-4. Ein bekanntes Gerät mit „Freischalten“ zulassen, ein fremdes mit „Ablehnen“ verwerfen.
+4. Ein bekanntes Gerät mit „Freischalten …“ zulassen, ein fremdes mit „Ablehnen“ verwerfen. Der
+   Dialog zum Freischalten fragt die Gruppen für den Helfer-Alarm ab
+   ([Helfer alarmieren](helfer-alarmieren.md)).
 5. Unter „Freigeschaltet“ steht jedes Gerät mit „Zuletzt gesehen“. Im Aktionsmenü sperrt
    „Sperren …“ ein Gerät, „Entfernen …“ löscht es. Ein gesperrtes steht unter „Gesperrt“ und lässt
    sich mit „Wieder freischalten“ zurückholen.
@@ -119,7 +122,7 @@ Für Helfende, auf dem freigeschalteten Handy:
 1. Die App öffnen. Unter „Laufende Einsätze“ steht je Einsatz Stichwort, Ort, Beginn („seit …“)
    und „geführt von …“. Herunterziehen lädt die Liste neu.
 
-   ![Startseite der Helfer-App mit „Laufende Einsätze“: drei Einsätze, einer mit „ELW gerade nicht erreichbar“, einer mit „Nur vor Ort per QR“, je mit „Ich bin dabei“, unten „Einsatz-QR scannen“](../bilder/helfer-anmelden/zuhause.png)
+   ![Startseite der Helfer-App mit „Laufende Einsätze“: drei Einsätze, einer mit „ELW gerade nicht erreichbar“, einer mit „Nur vor Ort per QR“, je mit „Ich bin dabei“, darunter die Karte „Alarmierung“ mit „Alarmierung empfangen“](../bilder/helfer-anmelden/zuhause.png)
 
 2. Beim Einsatz „Ich bin dabei“ wählen. Das Blatt „Ich bin dabei“ zeigt das Profil (mit „Ändern“).
 3. Unter „Ziel · freiwillig“ die Einheit oder das Fahrzeug wählen oder „Teilt mir die

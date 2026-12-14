@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Bilder der Helfer-App für die Anwenderdoku (LLH-2273, `docs/anwender/AGENTS.md`, „Bilder der
 # Helfer-App“): fährt `DokuBilderTest` der Android-Helfer-App (Robolectric und Roborazzi, ohne
-# Gerät) und schreibt hell und dunkel nach `docs/anwender/bilder/helfer-anmelden/` und
-# `docs/anwender/bilder/sichtung-helfer-app/` (LLH-2448).
+# Gerät) und schreibt hell und dunkel nach `docs/anwender/bilder/<kapitel>/` der Kapitel
+# helfer-anmelden, sichtung-helfer-app (LLH-2448) und helfer-alarmieren (LLH-2570).
 #
 #   scripts/helfer/doku-bilder.sh
 #
@@ -24,6 +24,7 @@ SEITEN=(
   helfer-anmelden/dabei-geteilt helfer-anmelden/auftrag-offen helfer-anmelden/frei-gemeldet
   sichtung-helfer-app/sichten-kategorie sichtung-helfer-app/sichtung-uebersicht
   sichtung-helfer-app/sichtung-senden sichtung-helfer-app/sichtung-verbunden
+  helfer-alarmieren/alarmierung helfer-alarmieren/alarm
 )
 BILDER=()
 for seite in "${SEITEN[@]}"; do BILDER+=("$seite" "$seite.dunkel"); done
