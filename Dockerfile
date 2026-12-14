@@ -27,7 +27,7 @@ RUN mkdir -p /data
 # cc-debian12 hat nur 2.36. Der Runner steht in artefakte.yml fest auf 24.04, weil ubuntu-latest
 # inzwischen 26.04 ist (glibc 2.43, mehr als die 2.41 von debian13). Wer ihn hebt, prüft hier die
 # glibc mit; der Starttest dort fängt einen Rückfall ab.
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 
 ARG TARGETARCH
 COPY --from=vorbereitung --chown=nonroot:nonroot /data /data
