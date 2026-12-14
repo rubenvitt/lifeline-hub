@@ -17000,6 +17000,114 @@ async fn migration_0465_skizze() {
     assert_eq!(rest, (0, 0, 0), "gehen mit dem Ersteller");
 }
 
+/// LLH-2573: der Neubau von `helfer_alarm_empfaenger` behält jede Zeile samt Antwort und holt den
+/// Namen aus dem Gerät; ein entferntes Gerät lässt seine Zeile mit `geraet_id` NULL stehen.
+#[tokio::test]
+async fn migration_0466_helfer_alarm_empfaenger_bleibt() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 466;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let geraet = |hash: &'static str, name: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO helfer_geraet (org_id, schluessel_hash, name_bei_antrag, geraetename, \
+                   geteilt, zustand, beantragt_at) \
+                 VALUES (1, ?, ?, '', 0, 'freigeschaltet', 'jetzt') RETURNING id",
+            )
+            .bind(hash)
+            .bind(name)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let kim = geraet("k", "Kim").await;
+    let jo = geraet("j", "Jo").await;
+    let alarm: i64 = sqlx::query_scalar(
+        "INSERT INTO helfer_alarm (einsatz_id, org_id, ausgeloest_von, ausgeloest_at) \
+         VALUES (?, 1, ?, 'jetzt') RETURNING id",
+    )
+    .bind(e)
+    .bind(b)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO helfer_alarm_empfaenger (alarm_id, geraet_id, erreichbar, antwort, minuten) \
+         VALUES (?1, ?2, 1, 'coming_in', 10), (?1, ?3, 0, NULL, NULL)",
+    )
+    .bind(alarm)
+    .bind(kim)
+    .bind(jo)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let zeilen: Vec<(Option<i64>, String, i64, Option<String>, Option<i64>)> = sqlx::query_as(
+        "SELECT geraet_id, geraet_name, erreichbar, antwort, minuten \
+         FROM helfer_alarm_empfaenger ORDER BY geraet_name",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        zeilen,
+        vec![
+            (Some(jo), "Jo".into(), 0, None, None),
+            (
+                Some(kim),
+                "Kim".into(),
+                1,
+                Some("coming_in".into()),
+                Some(10)
+            ),
+        ]
+    );
+
+    sqlx::query("DELETE FROM helfer_geraet WHERE id = ?")
+        .bind(kim)
+        .execute(&pool)
+        .await
+        .expect("Gerät lässt sich entfernen");
+    let bleibt: (Option<i64>, String, Option<String>) = sqlx::query_as(
+        "SELECT geraet_id, geraet_name, antwort FROM helfer_alarm_empfaenger \
+         WHERE geraet_name = 'Kim'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("Zeile bleibt");
+    assert_eq!(bleibt, (None, "Kim".into(), Some("coming_in".into())));
+
+    sqlx::query(
+        "INSERT INTO helfer_alarm_empfaenger (alarm_id, geraet_id, geraet_name, erreichbar) \
+         VALUES (?, ?, 'Jo', 1)",
+    )
+    .bind(alarm)
+    .bind(jo)
+    .execute(&pool)
+    .await
+    .expect_err("ein Gerät je Alarm einmal");
+
+    sqlx::query("DELETE FROM helfer_alarm WHERE id = ?")
+        .bind(alarm)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let rest: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM helfer_alarm_empfaenger")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rest, 0, "gehen mit dem Alarm");
+}
+
 /// LLH-2579: der Neubau von `demo_herkunft` behält jede Marke, die DDL unterscheidet sich nur im
 /// tabelle-CHECK, der jetzt `zeichen_begriff` nimmt.
 #[tokio::test]

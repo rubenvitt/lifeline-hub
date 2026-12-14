@@ -350,7 +350,8 @@ Anmeldung öffnet; er ist kein Zugang zu Lifeline Hub. Ein abgelehnter Antrag wi
 gesperrtes Gerät sieht keine Liste mehr und meldet sich nicht mehr selbst an; eine laufende
 Anmeldung bleibt, bis sie endet oder die Einsatzverwaltung sie entfernt. Die App zeigt dann „Dieses
 Gerät ist nicht mehr freigeschaltet.“, und angemeldet wird mit dem Einsatz-QR. Ein entferntes
-Gerät beantragt neu.
+Gerät beantragt neu. In einem Helfer-Alarm, den es schon bekam, bleibt es mit Name und Antwort
+stehen und trägt „entfernt“.
 
 Ein Gerät meldet sich höchstens zehnmal in der Stunde neu an. Danach antwortet Lifeline Hub mit
 „Zu viele Anmeldungen von diesem Gerät. Bitte später erneut versuchen.“; eine laufende Anmeldung

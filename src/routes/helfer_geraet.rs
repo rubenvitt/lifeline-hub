@@ -16,7 +16,7 @@
 //!   Organisation.
 
 use crate::app::AppState;
-use crate::auth::admin_audit::{schreibe, AdminAktion, AdminEintrag, Ziel};
+use crate::auth::admin_audit::{schreibe, AdminAktion, AdminEintrag, Ziel, ZugangsAngaben};
 use crate::auth::rate_limit::code::Weg;
 use crate::auth::session::{AdminUser, SichererTransport};
 use crate::error::AppError;
@@ -99,17 +99,38 @@ async fn spur(
     ziel: &str,
     peer_ip: Option<IpAddr>,
 ) {
+    spur_mit(state, admin, aktion, ziel, None, peer_ip).await;
+}
+
+/// Wie [`spur`], mit Angaben (Namen einer Helfergruppe, LLH-2573).
+async fn spur_mit(
+    state: &AppState,
+    admin: &AdminUser,
+    aktion: AdminAktion,
+    ziel: &str,
+    angaben: Option<ZugangsAngaben>,
+    peer_ip: Option<IpAddr>,
+) {
     schreibe(
         &state.pool,
         AdminEintrag {
             aktion,
             akteur: &admin.0,
             ziel: Ziel::Helfergeraet(ziel),
-            angaben: None,
+            angaben,
             peer_ip,
         },
     )
     .await;
+}
+
+/// Angaben der Admin-Spur zu einer Helfergruppe: ihr Name, beim Umbenennen auch der vorige.
+fn gruppen_angaben(name: &str, name_vorher: Option<String>) -> Option<ZugangsAngaben> {
+    Some(ZugangsAngaben {
+        name: Some(name.to_owned()),
+        name_vorher,
+        ..ZugangsAngaben::default()
+    })
 }
 
 /// GET /api/helper-devices — die Helfergeräte der eigenen Organisation, Anträge zuerst.
@@ -745,11 +766,12 @@ pub async fn gruppe_anlegen(
     let id = crate::write_retry!(&state.pool, |conn| {
         gruppe::anlegen(conn, org_id, &name).await
     })?;
-    spur(
+    spur_mit(
         &state,
         &admin,
         AdminAktion::HelfergruppeAngelegt,
         &gruppen_ziel(id),
+        gruppen_angaben(&name, None),
         peer_ip,
     )
     .await;
@@ -766,14 +788,15 @@ pub async fn gruppe_umbenennen(
 ) -> Result<StatusCode, AppError> {
     let name = pflicht_max(&body.name, "Name", gruppe::NAME_MAX)?;
     let org_id = admin.0.org_id;
-    crate::write_retry!(&state.pool, |conn| {
+    let vorher = crate::write_retry!(&state.pool, |conn| {
         gruppe::umbenennen(conn, org_id, id, &name).await
     })?;
-    spur(
+    spur_mit(
         &state,
         &admin,
         AdminAktion::HelfergruppeUmbenannt,
         &gruppen_ziel(id),
+        gruppen_angaben(&name, Some(vorher)),
         peer_ip,
     )
     .await;
@@ -788,14 +811,15 @@ pub async fn gruppe_loeschen(
     PfadParam(id): PfadParam<i64>,
 ) -> Result<StatusCode, AppError> {
     let org_id = admin.0.org_id;
-    crate::write_retry!(&state.pool, |conn| {
+    let name = crate::write_retry!(&state.pool, |conn| {
         gruppe::loeschen(conn, org_id, id).await
     })?;
-    spur(
+    spur_mit(
         &state,
         &admin,
         AdminAktion::HelfergruppeGeloescht,
         &gruppen_ziel(id),
+        gruppen_angaben(&name, None),
         peer_ip,
     )
     .await;

@@ -11,8 +11,10 @@ import {
 
 function empfaenger(teil: Partial<AlarmEmpfaengerAnzeige>): AlarmEmpfaengerAnzeige {
   return {
+    id: 1,
     device_id: 1,
     name: 'A',
+    removed: false,
     reachable: true,
     handed_over_at: null,
     delivered_at: null,
@@ -125,8 +127,10 @@ describe('empfaengerSortiert', () => {
 describe('erreicht (LLH-2567, Review)', () => {
   it('ein beim Auslösen nicht erreichbares Gerät, das den Alarm später sah, zählt als ohne Antwort', () => {
     const r = {
+      id: 1,
       device_id: 1,
       name: 'A',
+      removed: false,
       reachable: false,
       handed_over_at: null,
       delivered_at: null,

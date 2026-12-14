@@ -128,7 +128,8 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
  * Führung je Einsatz (LLH-1491, die Gegenstelle), Archiv (LLH-1494, Bezeichnung des Schlüssels
  * bzw. Einsatzkennung), Anbindung eines Fremdsystems (LLH-1652, ihr Name), Einwurf-Zugang
  * (LLH-1654, sein Name), Adapter (LLH-2017, sein Name), Sicherung (LLH-2187, Dateiname),
- * Helfergerät (LLH-2391, „Helfergerät #<id>“ bzw. „Org-QR“), Einsatzrolle (LLH-2282, ihr Name).
+ * Helfergerät (LLH-2391, „Helfergerät #<id>“ bzw. „Org-QR“), Helfergruppe (LLH-2573,
+ * „Helfergruppe #<id>“), Einsatzrolle (LLH-2282, ihr Name).
  */
 export function hasNamensziel(aktion: AdminAktion): boolean {
   return (
@@ -143,6 +144,7 @@ export function hasNamensziel(aktion: AdminAktion): boolean {
     aktion.startsWith('adapter_') ||
     aktion === 'sicherung_heruntergeladen' ||
     aktion.startsWith('helfergeraet_') ||
+    aktion.startsWith('helfergruppe_') ||
     aktion.startsWith('einsatzrolle_')
   );
 }
@@ -257,12 +259,21 @@ export function einsatzleitungText(a: ZugangsAngaben, aktion?: string | null): s
 }
 
 /**
- * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Fristwechsel, die Einsätze und die
- * Gegenstelle zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides (LLH-2161), etwa
+ * Name einer Helfergruppe (LLH-2573): „Name: Sanität“, beim Umbenennen „Name: Sanität →
+ * Sanitäter“. `undefined`, wenn die Angaben keinen Namen tragen.
+ */
+export function nameText(a: ZugangsAngaben): string | undefined {
+  if (a.name == null) return undefined;
+  return `Name: ${a.name_vorher == null ? '' : `${a.name_vorher} → `}${a.name}`;
+}
+
+/**
+ * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Name einer Helfergruppe, der
+ * Fristwechsel, die Einsätze und die Gegenstelle zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides (LLH-2161), etwa
  * „3650 → 365 Tage · Org dort: DRK KV“. `undefined`, wenn keins davon steht.
  */
 export function aenderungText(a: ZugangsAngaben, aktion?: string | null): string | undefined {
-  const teile = [fristText(a), einsatzleitungText(a, aktion), instanzText(a)].filter(
+  const teile = [nameText(a), fristText(a), einsatzleitungText(a, aktion), instanzText(a)].filter(
     (t): t is string => t != null,
   );
   return teile.length > 0 ? teile.join(' · ') : undefined;

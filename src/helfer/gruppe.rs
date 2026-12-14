@@ -59,41 +59,46 @@ pub async fn anlegen(
     }
 }
 
-/// Benennt eine Gruppe der Organisation um; 404 fremd oder unbekannt, 409 bei doppeltem Namen.
+/// Benennt eine Gruppe der Organisation um und liefert den Namen davor (Admin-Spur, LLH-2573);
+/// 404 fremd oder unbekannt, 409 bei doppeltem Namen.
 pub async fn umbenennen(
     conn: &mut SqliteConnection,
     org_id: i64,
     id: i64,
     name: &str,
-) -> Result<(), AppError> {
-    let n = match sqlx::query("UPDATE helfer_gruppe SET name = ? WHERE id = ? AND org_id = ?")
+) -> Result<String, AppError> {
+    let vorher: String =
+        sqlx::query_scalar("SELECT name FROM helfer_gruppe WHERE id = ? AND org_id = ?")
+            .bind(id)
+            .bind(org_id)
+            .fetch_optional(&mut *conn)
+            .await?
+            .ok_or(AppError::NotFound)?;
+    if let Err(e) = sqlx::query("UPDATE helfer_gruppe SET name = ? WHERE id = ? AND org_id = ?")
         .bind(name)
         .bind(id)
         .bind(org_id)
         .execute(&mut *conn)
         .await
     {
-        Ok(r) => r.rows_affected(),
-        Err(e) => return name_doppelt(e),
-    };
-    if n == 0 {
-        return Err(AppError::NotFound);
+        return name_doppelt(e);
     }
-    Ok(())
+    Ok(vorher)
 }
 
-/// Löscht eine Gruppe der Organisation samt Zuordnungen; 404 fremd oder unbekannt.
-pub async fn loeschen(conn: &mut SqliteConnection, org_id: i64, id: i64) -> Result<(), AppError> {
-    let n = sqlx::query("DELETE FROM helfer_gruppe WHERE id = ? AND org_id = ?")
+/// Löscht eine Gruppe der Organisation samt Zuordnungen und liefert ihren Namen (Admin-Spur);
+/// 404 fremd oder unbekannt.
+pub async fn loeschen(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: i64,
+) -> Result<String, AppError> {
+    sqlx::query_scalar("DELETE FROM helfer_gruppe WHERE id = ? AND org_id = ? RETURNING name")
         .bind(id)
         .bind(org_id)
-        .execute(&mut *conn)
+        .fetch_optional(&mut *conn)
         .await?
-        .rows_affected();
-    if n == 0 {
-        return Err(AppError::NotFound);
-    }
-    Ok(())
+        .ok_or(AppError::NotFound)
 }
 
 /// Ersetzt die Gruppen eines Geräts. 404 für ein fremdes Gerät oder eine Gruppe, die nicht zur
