@@ -1645,6 +1645,7 @@ async fn keine_tabelle_haelt_einen_positionsverlauf() {
         "freies_zeichen",
         "meldung",
         "planung_zeichen",
+        "skizze_zeichen",
         "uhs",
         "verpflegungsstelle",
     ];
