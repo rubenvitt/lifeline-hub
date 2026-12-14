@@ -62,6 +62,8 @@ export interface ZeichenQuelle {
   freieZeichen: FreiesZeichen[];
   /** Ohne Schreibrecht (übernommene Planung, fremde Skizze) nur lesen. */
   schreibbar: boolean;
+  /** Zonen und Zeichen sind da: erst dann passt sich die Karte einmal auf sie ein (LLH-2594). */
+  geladen: boolean;
 }
 
 /** Was das Zeichnen zur Karte ohne Einsatz beiträgt; `KartePage` setzt es ein. */

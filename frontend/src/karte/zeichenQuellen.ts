@@ -64,9 +64,10 @@ function useQuelle(
     () => (zeichenRoh ?? []).map(planSymbolAlsFreiesZeichen),
     [zeichenRoh],
   );
+  const geladen = zonenRoh !== undefined && zeichenRoh !== undefined;
   return useMemo(
-    () => ({ ablage, kennung, zonen, freieZeichen, schreibbar }),
-    [ablage, kennung, zonen, freieZeichen, schreibbar],
+    () => ({ ablage, kennung, zonen, freieZeichen, schreibbar, geladen }),
+    [ablage, kennung, zonen, freieZeichen, schreibbar, geladen],
   );
 }
 
@@ -92,6 +93,7 @@ export function useEntwurfQuelle(): ZeichenQuelle & { entwurf: SkizzenEntwurf } 
       zonen: data.zonen,
       freieZeichen: data.zeichen,
       schreibbar: true,
+      geladen: true,
       entwurf: data,
     }),
     [ablage, data],

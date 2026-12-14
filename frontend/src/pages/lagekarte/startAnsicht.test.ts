@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PUNKT_ZOOM, startAnsicht } from './startAnsicht';
+import { PUNKT_ZOOM, punkteRahmen, startAnsicht } from './startAnsicht';
 
 const ort = { typ: 'einsatzort' as const, lat: 49.2, lon: 9.1 };
 const uhs = { typ: 'uhs' as const, lat: 49.3, lon: 9.4 };
@@ -66,5 +66,21 @@ describe('startAnsicht', () => {
       zoom: PUNKT_ZOOM,
     });
     expect(startAnsicht([{ typ: 'einsatzort', lat: 120, lon: 9 }])).toBeNull();
+  });
+});
+
+describe('punkteRahmen', () => {
+  it('überspringt ungültige Punkte und rahmt die übrigen', () => {
+    expect(
+      punkteRahmen([
+        { lat: 49.0, lon: 8.9 },
+        { lat: Number.NaN, lon: 9 },
+        { lat: 49.3, lon: 9.4 },
+      ]),
+    ).toEqual({ art: 'rahmen', west: 8.9, sued: 49.0, ost: 9.4, nord: 49.3 });
+  });
+
+  it('keine gültigen Punkte → null', () => {
+    expect(punkteRahmen([{ lat: 100, lon: 0 }])).toBeNull();
   });
 });

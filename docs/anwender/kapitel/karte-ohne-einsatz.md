@@ -2,7 +2,7 @@
 titel: Karte ohne Einsatz
 gruppen: [alle]
 reihenfolge: 490
-quellen: [frontend/src/karte/KartePage.tsx, frontend/src/karte/KartenZeichnen.tsx, frontend/src/karte/Skizzen.tsx, frontend/src/karte/SkizzeKartePage.tsx, frontend/src/pages/lagekarte/zeichnungsAblage.ts, src/routes/skizze.rs, src/skizze/zugriff.rs, src/skizze/repo.rs, frontend/src/components/AppLayout.tsx, frontend/src/command-palette/befehle.ts, frontend/src/pages/lagekarte/MarkerSuche.tsx, frontend/src/pages/lagekarte/FachebenenAbschnitt.tsx, frontend/src/pages/lagekarte/useFachebenen.ts, frontend/src/pages/lagekarte/MessSteuerung.tsx, src/routes/ort_suche.rs]
+quellen: [frontend/src/karte/KartePage.tsx, frontend/src/karte/KartenZeichnen.tsx, frontend/src/karte/Skizzen.tsx, frontend/src/karte/SkizzeKartePage.tsx, frontend/src/karte/zeichnungsStart.ts, frontend/src/pages/lagekarte/zeichnungsAblage.ts, src/routes/skizze.rs, src/skizze/zugriff.rs, src/skizze/repo.rs, frontend/src/components/AppLayout.tsx, frontend/src/command-palette/befehle.ts, frontend/src/pages/lagekarte/MarkerSuche.tsx, frontend/src/pages/lagekarte/FachebenenAbschnitt.tsx, frontend/src/pages/lagekarte/useFachebenen.ts, frontend/src/pages/lagekarte/MessSteuerung.tsx, src/routes/ort_suche.rs]
 ---
 
 ## Überblick
@@ -54,7 +54,8 @@ App behält sie, Neuladen oder Schließen verwirft sie (der Browser fragt vorher
 
 1. Auf der Karte ohne Einsatz in der Leiste „Skizzen“ aufklappen. Dort stehen die eigenen und die
    für die Organisation geteilten Skizzen, zuletzt geänderte zuerst.
-2. Einen Eintrag antippen. Die Skizze öffnet sich; „Karte“ im Ortspfad führt zurück.
+2. Einen Eintrag antippen. Die Skizze öffnet sich mit allen Zeichnungen im Bild; „Karte“ im
+   Ortspfad führt zurück. Wer die Karte schon beim Laden verschiebt, behält seinen Ausschnitt.
 
 ### Eine Skizze teilen, umbenennen oder löschen
 
