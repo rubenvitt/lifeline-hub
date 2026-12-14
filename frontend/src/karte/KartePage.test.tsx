@@ -24,6 +24,9 @@ vi.mock('../pages/lagekarte/Kartenflaeche', async () => {
             {(props.zonen ?? []).map((z) => `${z.typ}:${z.label ?? ''}`).join('|')}
           </div>
           <div data-testid="marker">{(props.markers ?? []).map((m) => m.label).join('|')}</div>
+          <div data-testid="start">
+            {props.startAnsicht === undefined ? 'offen' : JSON.stringify(props.startAnsicht)}
+          </div>
         </div>
       );
     }),
@@ -282,6 +285,19 @@ describe('KartePage mit Planung — Karte der Planung (LLH-2582)', () => {
       screen.getByText('Stadtfest', { selector: '[data-lfh="seitenkopf-meta"]' }),
     ).toBeTruthy();
     expect(anfragen.filter((u) => u.includes('/api/incidents/'))).toEqual([]);
+  });
+
+  it('passt die Karte erst nach Zonen und Zeichen auf beide ein (LLH-2594)', async () => {
+    renderMitProviders(<KartePage planung={planung} />);
+    await waitFor(() =>
+      expect(JSON.parse(screen.getByTestId('start').textContent ?? 'null')).toEqual({
+        art: 'rahmen',
+        west: 9.9,
+        sued: 51.5,
+        ost: 9.91,
+        nord: 51.51,
+      }),
+    );
   });
 
   it('bietet nur die Zonentypen der reinen Zeichnung an', async () => {

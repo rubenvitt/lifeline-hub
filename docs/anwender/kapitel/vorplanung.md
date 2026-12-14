@@ -107,7 +107,8 @@ Planung hat höchstens 50 Programmpunkte.
 
 1. In der Planung oben „Karte“ wählen. Die Karte der Planung öffnet sich mit Grundkarte,
    Ortssuche, Fachebenen und Messen wie die Karte ohne Einsatz (Kapitel
-   [Karte ohne Einsatz](karte-ohne-einsatz.md)).
+   [Karte ohne Einsatz](karte-ohne-einsatz.md)). Liegt schon etwas darauf, zeigt sie alle
+   Zeichnungen im Bild.
 2. Für Flächen und Linien „Zeichenwerkzeuge“ wählen: „Absperrbereich“, „Absperrgrenze“,
    „Sperrgebiet“ und „Freie Skizze“, je als Fläche, Linie oder Kreis. Gezeichnet wird wie auf der
    Lagekarte (Kapitel [Lagekarte](lagekarte.md)).

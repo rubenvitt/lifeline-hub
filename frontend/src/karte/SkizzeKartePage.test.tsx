@@ -14,9 +14,14 @@ vi.mock('../pages/lagekarte/Kartenflaeche', async () => {
   return {
     default: forwardRef(function KartenStub(props: Partial<KartenflaecheProps>) {
       return (
-        <div data-testid="zonen">
-          {(props.zonen ?? []).map((z) => `${z.typ}:${z.label ?? ''}`).join('|')}
-        </div>
+        <>
+          <div data-testid="zonen">
+            {(props.zonen ?? []).map((z) => `${z.typ}:${z.label ?? ''}`).join('|')}
+          </div>
+          <div data-testid="start">
+            {props.startAnsicht === undefined ? 'offen' : JSON.stringify(props.startAnsicht)}
+          </div>
+        </>
       );
     }),
   };
@@ -113,6 +118,29 @@ describe('SkizzeKartePage (LLH-2583)', () => {
     expect(await screen.findByRole('menuitem', { name: 'In Einsatz übernehmen' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Umbenennen' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Skizze löschen' })).toBeNull();
+  });
+
+  it('passt die Karte nach dem Laden auf die Zeichnungen ein (LLH-2594)', async () => {
+    server.use(http.get('/api/sketches/3', () => HttpResponse.json(skizze(true))));
+    zeige();
+    await waitFor(() =>
+      expect(JSON.parse(screen.getByTestId('start').textContent ?? 'null')).toEqual({
+        art: 'rahmen',
+        west: 9.9,
+        sued: 51.5,
+        ost: 9.91,
+        nord: 51.51,
+      }),
+    );
+  });
+
+  it('eine leere Skizze behält die Startansicht (LLH-2594)', async () => {
+    server.use(
+      http.get('/api/sketches/3', () => HttpResponse.json(skizze(true))),
+      http.get('/api/sketches/3/zones', () => HttpResponse.json([])),
+    );
+    zeige();
+    await waitFor(() => expect(screen.getByTestId('start').textContent).toBe('null'));
   });
 
   it('eine unbekannte Skizze', async () => {

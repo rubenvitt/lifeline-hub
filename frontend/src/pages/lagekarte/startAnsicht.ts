@@ -47,20 +47,31 @@ export function startAnsicht(
   const punkte = marker.filter((m) => gueltig(m.lat, m.lon));
   const ort = punkte.find((m) => m.typ === 'einsatzort');
   if (ort) return { art: 'punkt', lng: ort.lon, lat: ort.lat, zoom };
-  if (punkte.length === 0) return null;
-  if (punkte.length === 1) return { art: 'punkt', lng: punkte[0].lon, lat: punkte[0].lat, zoom };
+  return punkteRahmen(punkte, zoom);
+}
 
+/**
+ * Ausschnitt um Punkte: keiner → `null`, alle auf einer Stelle → Punkt mit `zoom`, sonst Rahmen um
+ * alle. Ungültige Koordinaten zählen nicht. Auch für die Karte ohne Einsatz (LLH-2594,
+ * `karte/zeichnungsStart.ts`).
+ */
+export function punkteRahmen(
+  punkte: readonly { lat: number; lon: number }[],
+  zoom: number = PUNKT_ZOOM,
+): StartAnsicht | null {
   let west = Infinity;
   let sued = Infinity;
   let ost = -Infinity;
   let nord = -Infinity;
   for (const m of punkte) {
+    if (!gueltig(m.lat, m.lon)) continue;
     west = Math.min(west, m.lon);
     ost = Math.max(ost, m.lon);
     sued = Math.min(sued, m.lat);
     nord = Math.max(nord, m.lat);
   }
-  // Alle Objekte auf einem Punkt: ein Rahmen ohne Ausdehnung zöge fitBounds auf maxZoom.
+  if (west === Infinity) return null;
+  // Alle Punkte auf einer Stelle: ein Rahmen ohne Ausdehnung zöge fitBounds auf maxZoom.
   if (west === ost && sued === nord) return { art: 'punkt', lng: west, lat: sued, zoom };
   return { art: 'rahmen', west, sued, ost, nord };
 }

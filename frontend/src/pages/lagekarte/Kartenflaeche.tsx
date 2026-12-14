@@ -274,10 +274,12 @@ export interface KartenflaecheProps {
    */
   onBedienung?: () => void;
   /**
-   * Startansicht aus den Einsatzdaten (`startAnsicht.ts`). `undefined` = noch nicht entschieden,
-   * `null` = nichts verortet, Übersicht behalten. Greift genau einmal je Karte: danach gehört der
-   * Ausschnitt der Bedienung. Ein früherer `flyToZiel` (Deeplink) oder Eigenpositions-Anflug
-   * (`eigenpositionAnflug`) verbraucht sie ebenfalls.
+   * Startansicht aus den Einsatzdaten (`startAnsicht.ts`) oder den Zeichnungen der Karte ohne
+   * Einsatz (`karte/zeichnungsStart.ts`). `undefined` = noch nicht entschieden, `null` = nichts
+   * verortet, Übersicht behalten. Greift genau einmal je Karte: danach gehört der Ausschnitt der
+   * Bedienung. Eine frühere Bedienung (Geste, Rad, Tastatur, Bedienweg; LLH-2594), ein früherer
+   * `flyToZiel` (Deeplink) oder Eigenpositions-Anflug (`eigenpositionAnflug`) verbraucht sie
+   * ebenfalls.
    */
   startAnsicht?: StartAnsicht | null;
   /**
@@ -1194,12 +1196,17 @@ const Kartenflaeche = forwardRef<KartenHandle, KartenflaecheProps>(function Kart
   }, [eigenpositionAnflug]);
 
   // Bedienung der Kamera melden (LFH-766, `kamera.ts`). Der Rückruf der Seite ist je Render neu.
+  // Eine Bedienung verbraucht auch die Startansicht (LLH-2594): wer die Karte schon bewegt hat,
+  // bevor die Daten da sind, wird danach nicht weggezogen.
   const onBedienungRef = useRef(onBedienung);
   onBedienungRef.current = onBedienung;
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    return hoereAufBedienung(map, () => onBedienungRef.current?.());
+    return hoereAufBedienung(map, () => {
+      startAufKarteRef.current = map;
+      onBedienungRef.current?.();
+    });
   }, []);
 
   // Abschnittsflächen-Daten in die Source spielen (und für setStyle-Re-Anlage merken). Nur bei

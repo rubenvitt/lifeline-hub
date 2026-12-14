@@ -56,6 +56,7 @@ import KartenZeichnen, {
 } from './KartenZeichnen';
 import { SkizzenAbschnitt, useEntwurfAblegen } from './Skizzen';
 import { useEntwurfQuelle, usePlanungQuelle, type PlanungKarte } from './zeichenQuellen';
+import { zeichnungsStart } from './zeichnungsStart';
 
 /** Breite der Leiste ab `lg`, wie `LEISTE_BREITE` der Lagekarte (ein Import zöge die ganze Seite ins Bündel). */
 const LEISTE_BREITE = 300;
@@ -179,6 +180,15 @@ export function KartenSeite({
 
   const [suchnadel, setSuchnadel] = useState<GefundenerOrt | null>(null);
   const [flugZiel, setFlugZiel] = useState<{ lng: number; lat: number } | null>(null);
+
+  // Startausschnitt aus den Zeichnungen (LLH-2594): ein Rahmen um alle Zonen und Zeichen, sobald
+  // sie geladen sind; nichts gezeichnet → `null`, die Karte bleibt, wo sie startet. Die Karte
+  // wendet ihn genau einmal an; eine Bedienung vorher verbraucht ihn (`Kartenflaeche`).
+  const { geladen, zonen, freieZeichen } = quelle;
+  const start = useMemo(
+    () => (geladen ? zeichnungsStart(zonen, freieZeichen) : undefined),
+    [geladen, zonen, freieZeichen],
+  );
 
   // Der erste Standort fliegt an, solange seit dem Einschalten niemand die Karte bewegt hat
   // (LFH-766, wie auf der Lagekarte).
@@ -317,6 +327,7 @@ export function KartenSeite({
           attribution={attribution}
           markers={[]}
           flyToZiel={flugZiel}
+          startAnsicht={start}
           {...z.flaeche}
           onStyleFehler={() =>
             setFallback((f) => ((f ?? basemap) === 'online' ? 'offline' : 'blind'))

@@ -48,6 +48,10 @@ diese Zusage.
   (`POST /api/sketches`), danach schreibt `skizzeAblage` sofort. `KartenZeichnen` bekommt eine
   `ZeichenQuelle` (Ablage, Zonen, Zeichen, Schreibrecht, `karte/zeichenQuellen.ts`), nie selbst
   eine Planung oder Skizze. Die Übernahme in einen Einsatz ruft `api/skizzen.ts`, nicht die Seite.
+  **Startausschnitt** (LLH-2594): die Seite gibt der Kartenfläche `zeichnungsStart` (Rahmen um alle
+  Zonen und Zeichen der Quelle, `karte/zeichnungsStart.ts`) als `startAnsicht`, erst wenn die
+  Quelle `geladen` meldet. Wie auf der Lagekarte greift sie einmal je Karte; jede Bedienung vorher
+  verbraucht sie (`Kartenflaeche`, Hörer auf `hoereAufBedienung`).
 - **Einsatzbezogene Ebenen laden über die Einsatzroute** (LLH-2106): eine Ebene, die vom Einsatz
   abhängt (Drohnenlage: `/api/incidents/{id}/map/drone`), kommt nie über `/api/map/overlays/{quelle}`;
   dort gibt es keinen Einsatz, keine Rolle und kein Modul-Gate. Antwort ist derselbe
