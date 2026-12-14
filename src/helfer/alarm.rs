@@ -170,8 +170,10 @@ pub async fn ausloesen_tx(
     .execute(&mut *conn)
     .await?;
     for (geraet_id, erreichbar) in &empfaenger {
+        // Der Name bleibt in der Zeile, auch wenn das Gerät später entfernt wird (LLH-2573).
         sqlx::query(
-            "INSERT INTO helfer_alarm_empfaenger (alarm_id, geraet_id, erreichbar) VALUES (?, ?, ?)",
+            "INSERT INTO helfer_alarm_empfaenger (alarm_id, geraet_id, geraet_name, erreichbar) \
+             SELECT ?1, id, name_bei_antrag, ?3 FROM helfer_geraet WHERE id = ?2",
         )
         .bind(alarm_id)
         .bind(geraet_id)
@@ -206,9 +208,15 @@ pub async fn ausloesen_tx(
 /// Ein Empfänger in der Übersicht der Leitung.
 #[derive(Debug, Clone, Serialize, ToSchema, sqlx::FromRow)]
 pub struct AlarmEmpfaengerAnzeige {
-    pub device_id: i64,
-    /// Der Name beim Antrag.
+    /// Kennung der Empfängerzeile.
+    pub id: i64,
+    /// Das Gerät; `null`, seit es entfernt ist (LLH-2573).
+    #[schema(required)]
+    pub device_id: Option<i64>,
+    /// Der Name beim Antrag, beim Auslösen festgehalten.
     pub name: String,
+    /// Das Gerät ist inzwischen entfernt; Zeile und Antwort bleiben im Verlauf.
+    pub removed: bool,
     pub reachable: bool,
     #[schema(required)]
     pub handed_over_at: Option<String>,
@@ -272,14 +280,15 @@ pub async fn liste(
         .fetch_all(pool)
         .await?;
         let recipients = sqlx::query_as(
-            "SELECT e.geraet_id AS device_id, g.name_bei_antrag AS name, e.erreichbar <> 0 AS reachable, \
+            "SELECT e.id, e.geraet_id AS device_id, e.geraet_name AS name, \
+                    e.geraet_id IS NULL AS removed, e.erreichbar <> 0 AS reachable, \
                     e.uebergeben_at AS handed_over_at, e.zugestellt_at AS delivered_at, \
                     e.gesehen_at AS seen_at, e.antwort AS response, e.minuten AS minutes, \
                     e.antwort_at AS responded_at, \
                     EXISTS (SELECT 1 FROM geraet_kopplung k \
                             WHERE k.id = e.kopplung_id AND k.widerrufen_at IS NULL) AS joined \
-             FROM helfer_alarm_empfaenger e JOIN helfer_geraet g ON g.id = e.geraet_id \
-             WHERE e.alarm_id = ? ORDER BY g.name_bei_antrag COLLATE NOCASE, e.geraet_id",
+             FROM helfer_alarm_empfaenger e \
+             WHERE e.alarm_id = ? ORDER BY e.geraet_name COLLATE NOCASE, e.id",
         )
         .bind(a.id)
         .fetch_all(pool)
@@ -546,11 +555,13 @@ pub async fn erinnern_alarm(
 /// Meldet den Empfängern eines beendeten Alarms das Ende über ihre Live-Route. Fehler loggt es
 /// nur: das Gerät erfährt es dann beim nächsten Abruf.
 pub async fn melde_ende(pool: &SqlitePool, live: &LiveHub, alarm_id: i64) {
-    let ids =
-        sqlx::query_scalar("SELECT geraet_id FROM helfer_alarm_empfaenger WHERE alarm_id = ?")
-            .bind(alarm_id)
-            .fetch_all(pool)
-            .await;
+    let ids = sqlx::query_scalar(
+        "SELECT geraet_id FROM helfer_alarm_empfaenger \
+             WHERE alarm_id = ? AND geraet_id IS NOT NULL",
+    )
+    .bind(alarm_id)
+    .fetch_all(pool)
+    .await;
     match ids {
         Ok(ids) => live.melde_helfer_alarm_ende(ids, alarm_id),
         Err(e) => tracing::warn!(alarm_id, fehler = %e, "Ende des Alarms nicht gemeldet"),
@@ -685,24 +696,27 @@ pub(crate) async fn antworten_tx(
 
 /// Vermerkt die Zustellung (Notification Service Extension) einmal; ein zweiter Aufruf ändert
 /// nichts. Liefert den Einsatz, wenn sich etwas geändert hat (Live an die Leitung). 404 fremd.
+/// Schreibt über `write_retry!`: die Extension meldet sich genau dann, wenn auch Antworten und
+/// Abrufe schreiben, und soll unter Schreibkonkurrenz nicht mit 500 scheitern (LLH-2573).
 pub async fn zugestellt(
     pool: &SqlitePool,
     alarm_id: i64,
     geraet_id: i64,
 ) -> Result<Option<i64>, AppError> {
-    let mut conn = pool.acquire().await?;
-    let (einsatz_id, _) = eigener_alarm(&mut conn, alarm_id, geraet_id).await?;
-    let n = sqlx::query(
-        "UPDATE helfer_alarm_empfaenger SET zugestellt_at = ? \
-         WHERE alarm_id = ? AND geraet_id = ? AND zugestellt_at IS NULL",
-    )
-    .bind(crate::zeit::jetzt())
-    .bind(alarm_id)
-    .bind(geraet_id)
-    .execute(&mut *conn)
-    .await?
-    .rows_affected();
-    Ok((n > 0).then_some(einsatz_id))
+    crate::write_retry!(pool, |conn| {
+        let (einsatz_id, _) = eigener_alarm(conn, alarm_id, geraet_id).await?;
+        let n = sqlx::query(
+            "UPDATE helfer_alarm_empfaenger SET zugestellt_at = ? \
+             WHERE alarm_id = ? AND geraet_id = ? AND zugestellt_at IS NULL",
+        )
+        .bind(crate::zeit::jetzt())
+        .bind(alarm_id)
+        .bind(geraet_id)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected();
+        Ok((n > 0).then_some(einsatz_id))
+    })
 }
 
 /// Mindestabstand zwischen zwei Probealarmen eines Geräts.
@@ -715,6 +729,14 @@ const PROBE_ABSTAND: std::time::Duration = std::time::Duration::from_secs(60);
 static LETZTE_PROBE: std::sync::LazyLock<
     std::sync::Mutex<std::collections::HashMap<i64, std::time::Instant>>,
 > = std::sync::LazyLock::new(Default::default);
+
+/// Nimmt den Eintrag der Drossel für das Gerät zurück.
+fn probe_drossel_freigeben(geraet_id: i64) {
+    LETZTE_PROBE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&geraet_id);
+}
 
 /// Schickt dem Gerät einen Probealarm (`art = "probe"`, `t = 0`) über Live-Strom und Relais;
 /// nichts wird gespeichert. 429, wenn der letzte weniger als [`PROBE_ABSTAND`] zurückliegt.
@@ -740,7 +762,15 @@ pub async fn probe_senden(state: &AppState, geraet_id: i64) -> Result<(), AppErr
         return Ok(());
     };
     let anmeldungen =
-        crate::helfer::push::load_device_registrations(&state.pool, &[geraet_id]).await?;
+        match crate::helfer::push::load_device_registrations(&state.pool, &[geraet_id]).await {
+            Ok(a) => a,
+            Err(e) => {
+                // Die Probe ging nicht hinaus: der Eintrag der Drossel fällt, damit ein neuer
+                // Versuch nicht erst nach `PROBE_ABSTAND` geht (LLH-2573).
+                probe_drossel_freigeben(geraet_id);
+                return Err(e);
+            }
+        };
     let klartext = PagerKlartext {
         v: 1,
         s: crate::instanz::name().to_owned(),

@@ -702,9 +702,17 @@ export interface components {
         /** @description Ein Empfänger in der Übersicht der Leitung. */
         AlarmEmpfaengerAnzeige: {
             delivered_at: string | null;
-            /** Format: int64 */
-            device_id: number;
+            /**
+             * Format: int64
+             * @description Das Gerät; `null`, seit es entfernt ist (LLH-2573).
+             */
+            device_id: number | null;
             handed_over_at: string | null;
+            /**
+             * Format: int64
+             * @description Kennung der Empfängerzeile.
+             */
+            id: number;
             /**
              * @description Das Gerät ist dem Einsatz nach der Antwort beigetreten, und die Kopplung läuft noch
              *     (unbestätigt oder bestätigt); nach „Komme nicht“ endet eine unbestätigte, dann `false`.
@@ -712,9 +720,11 @@ export interface components {
             joined: boolean;
             /** Format: int64 */
             minutes: number | null;
-            /** @description Der Name beim Antrag. */
+            /** @description Der Name beim Antrag, beim Auslösen festgehalten. */
             name: string;
             reachable: boolean;
+            /** @description Das Gerät ist inzwischen entfernt; Zeile und Antwort bleiben im Verlauf. */
+            removed: boolean;
             responded_at: string | null;
             response: components["schemas"]["AlarmAntwort"] | null;
             seen_at: string | null;
@@ -12293,6 +12303,8 @@ export interface components {
          *       Notwegs); Ziel ist das bestimmte Konto.
          *     - `instanz_identitaet_erneuert` (LLH-2378): `fingerabdruck` (der neue) und
          *       `sitzungen_beendet`; Ziel ist „diese Instanz“.
+         *     - `helfergruppe_*` (LLH-2573): `name`; `helfergruppe_umbenannt` zusätzlich `name_vorher`.
+         *       Ziel bleibt „Helfergruppe #<id>“. Den Gruppennamen gibt die Verwaltung ein, keine Person.
          */
         ZugangsAngaben: {
             /** @description Adapter: Code seiner Art. */
@@ -12332,6 +12344,10 @@ export interface components {
             host?: string | null;
             /** @description Instanzkopplung (LLH-1490): Kennung der Gegenstelle. */
             instanz_kennung?: string | null;
+            /** @description Helfergruppe (LLH-2573): ihr Name nach der Aktion, beim Löschen der letzte. */
+            name?: string | null;
+            /** @description Helfergruppe: ihr Name vor dem Umbenennen. */
+            name_vorher?: string | null;
             org_rolle?: components["schemas"]["OrgRolle"] | null;
             org_rolle_vorher?: components["schemas"]["OrgRolle"] | null;
             /**

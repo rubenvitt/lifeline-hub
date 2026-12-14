@@ -10,8 +10,10 @@ import HelferAlarmPaneel from './HelferAlarmPaneel';
 /** Paneel „Helfer-Alarm“ (LLH-2567): Rückmeldungen, Beenden, Dialog „Helfer alarmieren“. */
 
 const empfaenger = (teil: Partial<AlarmEmpfaengerAnzeige>): AlarmEmpfaengerAnzeige => ({
+  id: 1,
   device_id: 1,
   name: 'A',
+  removed: false,
   reachable: true,
   handed_over_at: null,
   delivered_at: null,
@@ -31,10 +33,10 @@ const ALARM: HelferAlarmAnzeige = {
   ended_at: null,
   groups: ['Sanität', 'Technik'],
   recipients: [
-    empfaenger({ device_id: 1, name: 'Kim', response: 'coming', joined: true }),
-    empfaenger({ device_id: 2, name: 'Jo', reachable: false }),
-    empfaenger({ device_id: 3, name: 'Alex', response: 'not_coming', joined: true }),
-    empfaenger({ device_id: 4, name: 'Sam', delivered_at: '2026-12-10 10:00:02' }),
+    empfaenger({ id: 1, device_id: 1, name: 'Kim', response: 'coming', joined: true }),
+    empfaenger({ id: 2, device_id: 2, name: 'Jo', reachable: false }),
+    empfaenger({ id: 3, device_id: 3, name: 'Alex', response: 'not_coming', joined: true }),
+    empfaenger({ id: 4, device_id: 4, name: 'Sam', delivered_at: '2026-12-10 10:00:02' }),
   ],
 };
 
@@ -132,6 +134,23 @@ describe('HelferAlarmPaneel', () => {
 });
 
 describe('HelferAlarmPaneel · Zeile', () => {
+  it('ein entferntes Gerät bleibt mit Namen und Antwort, mit Marke „entfernt“ (LLH-2573)', async () => {
+    aufbau([
+      {
+        ...ALARM,
+        recipients: [
+          empfaenger({ id: 5, device_id: null, removed: true, name: 'Kim', response: 'coming' }),
+          empfaenger({ id: 6, device_id: 2, name: 'Jo' }),
+        ],
+      },
+    ]);
+    renderMitProviders(<HelferAlarmPaneel einsatzId={1} darf spiegel={false} />);
+    await screen.findByText('Kim');
+    expect(within(zeileVon('Kim')).getByText('entfernt')).toBeInTheDocument();
+    expect(within(zeileVon('Jo')).queryByText('entfernt')).toBeNull();
+    expect(screen.getByLabelText('Rückmeldungen')).toHaveTextContent('1 kommen');
+  });
+
   it('wer antwortete, zeigt keinen Zustellweg; nicht erreichbar heißt nicht „ohne Antwort“', async () => {
     aufbau();
     renderMitProviders(<HelferAlarmPaneel einsatzId={1} darf spiegel={false} />);

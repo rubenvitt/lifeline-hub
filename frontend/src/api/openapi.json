@@ -1789,8 +1789,10 @@
         "type": "object",
         "description": "Ein Empfänger in der Übersicht der Leitung.",
         "required": [
+          "id",
           "device_id",
           "name",
+          "removed",
           "reachable",
           "handed_over_at",
           "delivered_at",
@@ -1808,14 +1810,23 @@
             ]
           },
           "device_id": {
-            "type": "integer",
-            "format": "int64"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Das Gerät; `null`, seit es entfernt ist (LLH-2573)."
           },
           "handed_over_at": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Kennung der Empfängerzeile."
           },
           "joined": {
             "type": "boolean",
@@ -1830,10 +1841,14 @@
           },
           "name": {
             "type": "string",
-            "description": "Der Name beim Antrag."
+            "description": "Der Name beim Antrag, beim Auslösen festgehalten."
           },
           "reachable": {
             "type": "boolean"
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "Das Gerät ist inzwischen entfernt; Zeile und Antwort bleiben im Verlauf."
           },
           "responded_at": {
             "type": [
@@ -30601,7 +30616,7 @@
       },
       "ZugangsAngaben": {
         "type": "object",
-        "description": "Was eine Zugangsänderung über Aktion und Ziel hinaus festhält (LFH-1152). Liegt als JSON in\n`admin_audit.detail` und geht strukturiert an die Verwaltung, die Rollen und Zeit nach ihren\nKonventionen beschriftet: Server und Frontend führen Rollennamen und Zeitformat so nur einmal.\nFlach statt je Aktion getaggt; welche Felder stehen, ergibt sich aus der Aktion:\n\n- `benutzer_angelegt`: `system_rolle`, `org_rolle`.\n- `rolle_geaendert`: je geänderter Rolle `…_vorher` und die neue.\n- `sitzung_beendet`: `geraet` (falls bekannt) und `angemeldet_at`.\n- `instanz_*`: `instanz_kennung`, `fingerabdruck`, `fremde_org`, bei der meldenden Seite `adresse`;\n  `instanz_elw_verloren` zusätzlich `anzahl` (Konten mit ungültig gemachten Geheimnissen).\n- `archiv_schluessel_*`: `fingerabdruck`; `archiv_heruntergeladen`: `fingerabdruck` (Schlüssel\n  des Blocks, durch Komma getrennt) und `block`.\n- `archiv_eingespielt`: keine; Ziel ist der eingespielte Einsatz.\n- `archiv_person_geschwaerzt`, `archiv_durchsucht`: keine; Ziel ist der archivierte Einsatz.\n- `unterschrift_*`: `fingerabdruck`; `unterschrift_abgelehnt` zusätzlich `grund` und die\n  Gegenstelle.\n- `maschinenzugang_*`: `zugang_id` und `scopes`; `_schluessel_gebunden` zusätzlich\n  `fingerabdruck` und beim Wechsel `fingerabdruck_vorher`; `_geaendert` zusätzlich\n  `scopes_vorher`, falls die Scopes wechselten.\n- `einwurf_zugang_*`: `zugang_id` und `scopes` (genau ein Zweck). Nie der Schlüssel oder\n  sein Hash.\n- `maschinenzugang_webhook_*` (LLH-1656): `zugang_id` und `host` des Ziels, nie der Pfad.\n- `adapter_*` (LLH-2017): `adapter_id`, `adapter_art`, bei `_geheimnis_*` der `platz`, bei\n  einer URL in den Einstellungen ihr `host`. Nie ein Geheimnis, nie ein Pfad.\n- `passkeys_entfernt` (LLH-2174): `passkeys_entfernt` und `sitzungen_beendet`.\n- `*_frist_geaendert` (LLH-2140): `tage_vorher` und `tage`; ein fehlendes Feld heißt\n  „keine Frist“ (vorher keine gesetzt bzw. geleert).\n- `benutzer_deaktiviert` (LLH-2247): `einsaetze`, falls das Konto dabei die letzte aktive\n  Einsatzleitung laufender Einsätze war (bestätigtes Deaktivieren); sonst keine Angaben.\n- `einsatzleitung_bestimmt` (LLH-2283): `grund` und `einsaetze` (genau der Einsatz des\n  Notwegs); Ziel ist das bestimmte Konto.\n- `instanz_identitaet_erneuert` (LLH-2378): `fingerabdruck` (der neue) und\n  `sitzungen_beendet`; Ziel ist „diese Instanz“.",
+        "description": "Was eine Zugangsänderung über Aktion und Ziel hinaus festhält (LFH-1152). Liegt als JSON in\n`admin_audit.detail` und geht strukturiert an die Verwaltung, die Rollen und Zeit nach ihren\nKonventionen beschriftet: Server und Frontend führen Rollennamen und Zeitformat so nur einmal.\nFlach statt je Aktion getaggt; welche Felder stehen, ergibt sich aus der Aktion:\n\n- `benutzer_angelegt`: `system_rolle`, `org_rolle`.\n- `rolle_geaendert`: je geänderter Rolle `…_vorher` und die neue.\n- `sitzung_beendet`: `geraet` (falls bekannt) und `angemeldet_at`.\n- `instanz_*`: `instanz_kennung`, `fingerabdruck`, `fremde_org`, bei der meldenden Seite `adresse`;\n  `instanz_elw_verloren` zusätzlich `anzahl` (Konten mit ungültig gemachten Geheimnissen).\n- `archiv_schluessel_*`: `fingerabdruck`; `archiv_heruntergeladen`: `fingerabdruck` (Schlüssel\n  des Blocks, durch Komma getrennt) und `block`.\n- `archiv_eingespielt`: keine; Ziel ist der eingespielte Einsatz.\n- `archiv_person_geschwaerzt`, `archiv_durchsucht`: keine; Ziel ist der archivierte Einsatz.\n- `unterschrift_*`: `fingerabdruck`; `unterschrift_abgelehnt` zusätzlich `grund` und die\n  Gegenstelle.\n- `maschinenzugang_*`: `zugang_id` und `scopes`; `_schluessel_gebunden` zusätzlich\n  `fingerabdruck` und beim Wechsel `fingerabdruck_vorher`; `_geaendert` zusätzlich\n  `scopes_vorher`, falls die Scopes wechselten.\n- `einwurf_zugang_*`: `zugang_id` und `scopes` (genau ein Zweck). Nie der Schlüssel oder\n  sein Hash.\n- `maschinenzugang_webhook_*` (LLH-1656): `zugang_id` und `host` des Ziels, nie der Pfad.\n- `adapter_*` (LLH-2017): `adapter_id`, `adapter_art`, bei `_geheimnis_*` der `platz`, bei\n  einer URL in den Einstellungen ihr `host`. Nie ein Geheimnis, nie ein Pfad.\n- `passkeys_entfernt` (LLH-2174): `passkeys_entfernt` und `sitzungen_beendet`.\n- `*_frist_geaendert` (LLH-2140): `tage_vorher` und `tage`; ein fehlendes Feld heißt\n  „keine Frist“ (vorher keine gesetzt bzw. geleert).\n- `benutzer_deaktiviert` (LLH-2247): `einsaetze`, falls das Konto dabei die letzte aktive\n  Einsatzleitung laufender Einsätze war (bestätigtes Deaktivieren); sonst keine Angaben.\n- `einsatzleitung_bestimmt` (LLH-2283): `grund` und `einsaetze` (genau der Einsatz des\n  Notwegs); Ziel ist das bestimmte Konto.\n- `instanz_identitaet_erneuert` (LLH-2378): `fingerabdruck` (der neue) und\n  `sitzungen_beendet`; Ziel ist „diese Instanz“.\n- `helfergruppe_*` (LLH-2573): `name`; `helfergruppe_umbenannt` zusätzlich `name_vorher`.\n  Ziel bleibt „Helfergruppe #<id>“. Den Gruppennamen gibt die Verwaltung ein, keine Person.",
         "properties": {
           "adapter_art": {
             "type": [
@@ -30705,6 +30720,20 @@
               "null"
             ],
             "description": "Instanzkopplung (LLH-1490): Kennung der Gegenstelle."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Helfergruppe (LLH-2573): ihr Name nach der Aktion, beim Löschen der letzte."
+          },
+          "name_vorher": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Helfergruppe: ihr Name vor dem Umbenennen."
           },
           "org_rolle": {
             "oneOf": [

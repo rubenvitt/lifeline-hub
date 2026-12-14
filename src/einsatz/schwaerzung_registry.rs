@@ -3589,7 +3589,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
         ],
     },
     // Helfer-Alarm (LLH-2566, 0453): der Freitext kann Personen nennen und geht mit dem
-    // Einsatz; Empfänger, Antworten und Zeitpunkte sind Struktur der Alarmierung.
+    // Einsatz; Empfänger, Antworten und Zeitpunkte sind Struktur der Alarmierung, der festgehaltene
+    // Gerätename (0466) nicht.
     TabellenRegel {
         tabelle: "helfer_alarm",
         scoping: Scoping::EinsatzId,
@@ -3625,8 +3626,12 @@ pub const TABELLEN: &[TabellenRegel] = &[
         zeilenfilter: None,
         person_bezug: None,
         spalten: &[
+            retain("id", G_PK),
             retain("alarm_id", G_FK),
             retain("geraet_id", G_FK),
+            // LLH-2573 (0466): der Name des Geräts beim Antrag bleibt, wenn das Gerät entfernt
+            // wird; er nennt in der Regel die Person.
+            scrub("geraet_name", Strategie::Platzhalter, Z_EINSATZ),
             retain("erreichbar", G_ENUM),
             retain("uebergeben_at", G_ZEIT),
             retain("zugestellt_at", G_ZEIT),
