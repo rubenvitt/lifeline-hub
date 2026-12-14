@@ -321,5 +321,6 @@ describe('Helfergruppe mit Namen (LLH-2573)', () => {
     expect(aenderungText({ name_vorher: 'Sanität', name: 'Sanitäter' })).toBe(
       'Name: Sanität → Sanitäter',
     );
+    expect(hasNamensziel('helfergruppe_umbenannt')).toBe(true);
   });
 });
