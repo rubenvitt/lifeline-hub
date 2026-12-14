@@ -7,6 +7,7 @@ import {
   fristText,
   hasNamensziel,
   instanzText,
+  nameText,
   rollenText,
 } from './zugangsprotokollText';
 
@@ -307,5 +308,18 @@ describe('Notweg zur Einsatzleitung (LLH-2283)', () => {
     expect(
       aenderungText({ einsaetze: [{ id: 12, name: 'Hochwasser' }] }, 'benutzer_deaktiviert'),
     ).toBe('Letzte Person mit „Zugriff verwalten“ in: #12 Hochwasser');
+  });
+});
+
+describe('Helfergruppe mit Namen (LLH-2573)', () => {
+  it('nennt den Namen, beim Umbenennen vorher → nachher', () => {
+    expect(nameText({ name: 'Sanität' })).toBe('Name: Sanität');
+    expect(nameText({ name_vorher: 'Sanität', name: 'Sanitäter' })).toBe(
+      'Name: Sanität → Sanitäter',
+    );
+    expect(nameText({})).toBeUndefined();
+    expect(aenderungText({ name_vorher: 'Sanität', name: 'Sanitäter' })).toBe(
+      'Name: Sanität → Sanitäter',
+    );
   });
 });

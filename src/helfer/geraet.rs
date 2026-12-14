@@ -500,7 +500,8 @@ pub async fn schalten(
 }
 
 /// Entfernt ein Gerät der Organisation in jedem Zustand; der Schlüssel gilt danach nicht mehr.
-/// Eine Helfer-Kopplung, die von ihm kam, bleibt (`geraet_kopplung.helfer_geraet_id` wird NULL).
+/// Eine Helfer-Kopplung, die von ihm kam, bleibt (`geraet_kopplung.helfer_geraet_id` wird NULL),
+/// ebenso seine Zeilen in Helfer-Alarmen mit Name und Antwort (`helfer_alarm_empfaenger`, LLH-2573).
 /// 404 für ein unbekanntes oder fremdes Gerät.
 pub async fn entfernen(
     conn: &mut SqliteConnection,

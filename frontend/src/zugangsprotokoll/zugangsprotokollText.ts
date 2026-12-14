@@ -257,12 +257,21 @@ export function einsatzleitungText(a: ZugangsAngaben, aktion?: string | null): s
 }
 
 /**
- * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Fristwechsel, die Einsätze und die
- * Gegenstelle zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides (LLH-2161), etwa
+ * Name einer Helfergruppe (LLH-2573): „Name: Sanität“, beim Umbenennen „Name: Sanität →
+ * Sanitäter“. `undefined`, wenn die Angaben keinen Namen tragen.
+ */
+export function nameText(a: ZugangsAngaben): string | undefined {
+  if (a.name == null) return undefined;
+  return `Name: ${a.name_vorher == null ? '' : `${a.name_vorher} → `}${a.name}`;
+}
+
+/**
+ * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Name einer Helfergruppe, der
+ * Fristwechsel, die Einsätze und die Gegenstelle zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides (LLH-2161), etwa
  * „3650 → 365 Tage · Org dort: DRK KV“. `undefined`, wenn keins davon steht.
  */
 export function aenderungText(a: ZugangsAngaben, aktion?: string | null): string | undefined {
-  const teile = [fristText(a), einsatzleitungText(a, aktion), instanzText(a)].filter(
+  const teile = [nameText(a), fristText(a), einsatzleitungText(a, aktion), instanzText(a)].filter(
     (t): t is string => t != null,
   );
   return teile.length > 0 ? teile.join(' · ') : undefined;

@@ -314,6 +314,8 @@ pub enum Ziel<'a> {
 ///   Notwegs); Ziel ist das bestimmte Konto.
 /// - `instanz_identitaet_erneuert` (LLH-2378): `fingerabdruck` (der neue) und
 ///   `sitzungen_beendet`; Ziel ist „diese Instanz“.
+/// - `helfergruppe_*` (LLH-2573): `name`; `helfergruppe_umbenannt` zusätzlich `name_vorher`.
+///   Ziel bleibt „Helfergruppe #<id>“. Den Gruppennamen gibt die Verwaltung ein, keine Person.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ZugangsAngaben {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -392,6 +394,12 @@ pub struct ZugangsAngaben {
     /// mit Bezeichnung im Stand dieses Moments.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub einsaetze: Option<Vec<crate::error::BetroffenerEinsatz>>,
+    /// Helfergruppe (LLH-2573): ihr Name nach der Aktion, beim Löschen der letzte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Helfergruppe: ihr Name vor dem Umbenennen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name_vorher: Option<String>,
 }
 
 impl ZugangsAngaben {

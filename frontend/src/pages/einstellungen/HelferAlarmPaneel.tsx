@@ -183,7 +183,7 @@ function AlarmBlock({
             bordered
             size="small"
             dataSource={empfaengerSortiert(alarm.recipients)}
-            rowKey={(r) => r.device_id}
+            rowKey={(r) => r.id}
             renderItem={(r) => {
               const an = ankunft(r);
               return (
@@ -192,6 +192,7 @@ function AlarmBlock({
                     title={
                       <Stapel als="span" richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
                         <span data-lfh="alarm-empfaenger-name">{r.name}</span>
+                        {r.removed && <Marke data-lfh="alarm-empfaenger-entfernt">entfernt</Marke>}
                         {hatWiderspruch(r) && (
                           <WarnstufenHinweis ton="achtung">
                             Widerspruch: noch angemeldet

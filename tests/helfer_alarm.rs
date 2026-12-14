@@ -66,6 +66,72 @@ async fn gruppen_anlegen_und_geraet_zuordnen() {
     assert_eq!(v[0]["group_ids"], json!([]), "{v}");
 }
 
+/// LLH-2573: Die Admin-Spur der Gruppen nennt den Namen, beim Umbenennen auch den vorigen.
+#[tokio::test]
+async fn admin_spur_der_gruppen_nennt_die_namen() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let id = gruppe(&app, &admin, "Sanität").await;
+    let (s, v) = anfrage_json(
+        &app,
+        "PATCH",
+        &format!("/api/helper-groups/{id}"),
+        &admin,
+        Some(&json!({"name": "Sanitäter"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let (s, _) = anfrage_json(
+        &app,
+        "DELETE",
+        &format!("/api/helper-groups/{id}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let spur: Vec<(String, String, Option<String>)> = sqlx::query_as(
+        "SELECT aktion, ziel, detail FROM admin_audit WHERE aktion LIKE 'helfergruppe_%' ORDER BY id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let ziel = format!("Helfergruppe #{id}");
+    let angaben = |d: &Option<String>| -> serde_json::Value {
+        serde_json::from_str(d.as_deref().expect("Angaben")).unwrap()
+    };
+    assert_eq!(spur.len(), 3, "{spur:?}");
+    assert_eq!(
+        (spur[0].0.as_str(), &spur[0].1),
+        ("helfergruppe_angelegt", &ziel)
+    );
+    assert_eq!(angaben(&spur[0].2), json!({"name": "Sanität"}));
+    assert_eq!(spur[1].0, "helfergruppe_umbenannt");
+    assert_eq!(
+        angaben(&spur[1].2),
+        json!({"name": "Sanitäter", "name_vorher": "Sanität"})
+    );
+    assert_eq!(spur[2].0, "helfergruppe_geloescht");
+    assert_eq!(angaben(&spur[2].2), json!({"name": "Sanitäter"}));
+
+    // Eine fremde oder unbekannte Gruppe schreibt nichts.
+    let (s, _) = anfrage_json(
+        &app,
+        "PATCH",
+        &format!("/api/helper-groups/{id}"),
+        &admin,
+        Some(&json!({"name": "X"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let n: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM admin_audit WHERE aktion LIKE 'helfergruppe_%'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(n, 3);
+}
+
 #[tokio::test]
 async fn gruppenname_doppelt_ist_409() {
     let (app, _pool) = setup_mit_pool().await;
@@ -497,6 +563,67 @@ async fn ohne_recht_helfer_verwalten_ist_403() {
         .await
         .unwrap();
     assert_eq!(n, 0);
+}
+
+/// LLH-2573: Die Übersicht hat ein eigenes Lese-Gate (auch nach dem Abschluss); ohne
+/// `incident:helpers` bleibt sie zu (403), und eine fremde Organisation scheitert schon am
+/// Org-Floor (403 `kein_mitglied`).
+#[tokio::test]
+async fn uebersicht_ohne_recht_403_und_fremde_org_ohne_zugriff() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let g1 = gruppe(&app, &admin, "Sanität").await;
+    geraet_in(&app, &pool, &admin, "A", &[g1]).await;
+    let einsatz = einsatz_mit_kopf(&app, &admin, "E").await;
+    assert_eq!(
+        alarmieren(&app, &admin, einsatz, &[g1]).await.0,
+        StatusCode::CREATED
+    );
+    let url = format!("/api/incidents/{einsatz}/helper-alarms");
+
+    let fk_id =
+        crate::common::benutzer_anlegen(&app, &admin, "fuehrungskraft", "fuehrungskraft").await;
+    crate::common::rolle_setzen(&app, &admin, einsatz, fk_id, "fuehrungspersonal").await;
+    let fk = login_cookie(&app, "fuehrungskraft", "fuehrungskraftpw1").await;
+    let (s, v) = anfrage_json(&app, "GET", &url, &fk, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+
+    let (_org, b) =
+        fremde_org_anlegen(&pool, "Fremde Org", "fremdadmin", "fremdpw123", "keine").await;
+    sqlx::query("UPDATE benutzer SET system_rolle = 'admin' WHERE id = ?")
+        .bind(b)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let fremd = login_cookie(&app, "fremdadmin", "fremdpw123").await;
+    // Der Org-Floor weist ab, bevor das Recht zählt; die Antwort trägt keine Empfänger.
+    let (s, v) = anfrage_json(&app, "GET", &url, &fremd, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["grund"], "kein_mitglied", "{v}");
+
+    // Nach dem Abschluss gilt dasselbe.
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/close"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        anfrage_json(&app, "GET", &url, &fk, None).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let (s, v) = anfrage_json(&app, "GET", &url, &fremd, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["grund"], "kein_mitglied", "{v}");
+    let liste = uebersicht(&app, &admin, einsatz).await;
+    assert_eq!(
+        liste[0]["recipients"].as_array().unwrap().len(),
+        1,
+        "{liste}"
+    );
 }
 
 #[tokio::test]
@@ -1072,6 +1199,74 @@ async fn delivered_setzt_zugestellt_einmal() {
     assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
+/// LLH-2573: Der Zustellnachweis kommt, während Antworten und Abrufe schreiben. Eine andere
+/// Verbindung hält die Schreibsperre länger als `busy_timeout` (5 s); ohne `write_retry!` scheiterte
+/// das `UPDATE` dann mit 500, mit der Wiederholung kommt es nach der Freigabe durch.
+#[tokio::test]
+async fn delivered_uebersteht_eine_gehaltene_schreibsperre() {
+    let (_dir, pool) = lifeline_hub::db::test_pool_datei().await;
+    let (app, pool, _live) =
+        common::setup_mit_optionen_auf(pool, lifeline_hub::app::RouterOptionen::default()).await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id, _, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+
+    let mut sperre = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    sqlx::query("UPDATE helfer_alarm SET text = text WHERE id = ?")
+        .bind(alarm)
+        .execute(&mut *sperre)
+        .await
+        .unwrap();
+    let halten = tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(6500)).await;
+        sperre.commit().await.unwrap();
+    });
+    let uri = format!("{ALARME}/{alarm}/delivered");
+    let (s, v) = mit_schluessel(&app, "POST", &uri, &key, None).await;
+    halten.await.unwrap();
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let zugestellt: Option<String> = sqlx::query_scalar(
+        "SELECT zugestellt_at FROM helfer_alarm_empfaenger WHERE alarm_id = ? AND geraet_id = ?",
+    )
+    .bind(alarm)
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(zugestellt.is_some());
+}
+
+/// LLH-2573: Scheitert das Laden der Push-Anmeldungen, sperrt die Drossel den nächsten Versuch
+/// nicht. Das Gerät bekommt eine eigene hohe ID: die Drossel ist prozessweit, und die Tests eines
+/// Binarys teilen sich die IDs verschiedener Datenbanken.
+#[tokio::test]
+async fn probealarm_nach_fehler_sofort_wieder_moeglich() {
+    let (app, pool, live) = common::setup_mit_pool_und_live().await;
+    let relais = relais_doppel().await;
+    live.ios_push_einrichten(relais.ios_push(&pool));
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id) = geraet_mit_schluessel_in(&app, &pool, &admin, "iPhone", &[]).await;
+    sqlx::query("UPDATE helfer_geraet SET id = 72573 WHERE id = ?")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let uri = "/api/helper-devices/me/test-alarm";
+    sqlx::query("ALTER TABLE helfer_geraet_push RENAME TO helfer_geraet_push_weg")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (s, v) = mit_schluessel(&app, "POST", uri, &key, None).await;
+    assert_eq!(s, StatusCode::INTERNAL_SERVER_ERROR, "{v}");
+    sqlx::query("ALTER TABLE helfer_geraet_push_weg RENAME TO helfer_geraet_push")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (s, v) = mit_schluessel(&app, "POST", uri, &key, None).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    let (s, v) = mit_schluessel(&app, "POST", uri, &key, None).await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{v}");
+}
+
 #[tokio::test]
 async fn probealarm_speichert_nichts_und_ist_gedrosselt() {
     let (app, pool, live) = common::setup_mit_pool_und_live().await;
@@ -1145,6 +1340,54 @@ async fn einsatz_abschliessen_beendet_offene_alarme() {
         1,
         "{liste}"
     );
+}
+
+/// LLH-2573: Ein entferntes Gerät nimmt seine Empfängerzeile nicht mit. Name und Antwort bleiben
+/// im Verlauf und in den Zählungen des ETB-Endes; das Gerät ist `null` und als entfernt markiert.
+#[tokio::test]
+async fn entferntes_geraet_bleibt_im_verlauf() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (key, id, einsatz, alarm) = alarmiertes_geraet(&app, &pool, &admin).await;
+    let (s, v) = antworten(&app, &key, alarm, json!({"response": "coming"})).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+
+    let (s, v) = anfrage_json(
+        &app,
+        "DELETE",
+        &format!("/api/helper-devices/{id}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+
+    let liste = uebersicht(&app, &admin, einsatz).await;
+    let r = &liste[0]["recipients"];
+    assert_eq!(r.as_array().unwrap().len(), 1, "{liste}");
+    assert_eq!(r[0]["name"], "A", "{liste}");
+    assert_eq!(r[0]["device_id"], serde_json::Value::Null, "{liste}");
+    assert_eq!(r[0]["removed"], true, "{liste}");
+    assert_eq!(r[0]["response"], "coming", "{liste}");
+
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helper-alarms/{alarm}/end"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let etb = crate::common::system_etb_inhalte(&app, &admin, einsatz).await;
+    assert!(
+        etb.iter()
+            .any(|t| t.contains("Helfer-Alarm beendet: 1 kommen, 0 kommen nicht, 0 ohne Antwort")),
+        "{etb:?}"
+    );
+    // Der Schlüssel des entfernten Geräts gilt nicht mehr.
+    let (s, _) = mit_schluessel(&app, "GET", ALARME, &key, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
