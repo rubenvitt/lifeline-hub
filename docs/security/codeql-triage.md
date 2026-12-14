@@ -38,6 +38,10 @@ Nummern bekamen (Nummern unten ergänzt). Neu sind die Abschnitte zu
 Nachgetragen 07.12.2026 (Wochenlauf, LLH-2348): 12 neue Alerts, keiner ein echter Fund. #84 zu
 `rust/insecure-cookie`, #85–#87 zu `rust/uncontrolled-allocation-size`, neu der Abschnitt zu
 `actions/cache-poisoning/poisonable-step` (#76–#83).
+Nachgetragen 14.12.2026 (Wochenlauf, LLH-2597): 26 neue Alerts, keiner ein echter Fund. #88 und
+#107–#112 zu `rust/insecure-cookie` (Umbau auf `__Host-`-Namen, LLH-2397), #90–#106 zu
+`rust/hard-coded-cryptographic-value` (Threema-Callback, fast alles Tests), #89 und #113 zu
+`rust/unsafe-deserialization`.
 
 ---
 
@@ -86,6 +90,16 @@ Am 07.12.2026 dazu #84 (`src/routes/helfer.rs:1812`): das Removal-Cookie der Sit
 „Ich bin raus“ der Helfer-App (LLH-2313). Leerer Wert, Name und Pfad wie beim Setzen; gesetzt
 wird die Sitzung dort über `routes::auth::session_cookie(token, secure)` mit `SichererTransport`,
 also wie unten beschrieben.
+
+Am 14.12.2026 dazu, alle aus dem Umbau auf den `__Host-`-Namen unter TLS (LLH-2397):
+
+| Alert | Ort | Was da steht |
+|---|---|---|
+| #107 | `src/routes/auth.rs:82` | `session_cookie_fuer` setzt `.secure(secure)`. |
+| #108, #109 | `src/routes/auth.rs:1148`, `:1159` | `baue_oidc_state_cookie` und `raeume_oidc_state_cookie`, beide `.secure(secure)`. |
+| #88 | `src/routes/auth.rs:960` | Removal-Cookie von `PASSWORT_WECHSEL_COOKIE`, leerer Wert. |
+| #111, #112 | `src/auth/session.rs:61`, `:67` | `sitzungs_cookie_raeumen`: Löschen des Namens nach Transport (`.secure(secure)`), unter TLS dazu das alte Cookie ohne Präfix. Removal-Cookies. |
+| #110 | `src/auth/cookie_uebergang.rs:83` | Removal-Cookie des alten Namens beim Übergang; das neue setzt `session_cookie_fuer(token, true, …)`. |
 
 **`Secure` folgt dem Transport, und das ist die Zusicherung, nicht ihr Fehlen.**
 `session_cookie`, `mfa_pending_cookie`, `oidc_state_cookie`, `webauthn_reg_cookie`,
@@ -249,6 +263,15 @@ festen Wert, auch wenn es nur der Puffer ist, den die nächste Zeile füllt.
 **Was diesen Eintrag ungültig machen würde:** ein Puffer, der nicht gefüllt wird, bevor er in
 `encrypt` geht, oder ein fester Datei-Nonce mit einem Schlüssel, der nicht je Blob neu ist.
 
+Am 14.12.2026 dazu:
+
+| Alert | Ort | Was da steht |
+|---|---|---|
+| #90 | `src/ios_push/helfer.rs:34` | Dieselbe Zeile wie #66, verschoben: `[0u8; 12]`, danach `rand_bytes`. Grund **„false positive"**. |
+| #94–#102 | `src/adapter/threema/callback.rs:156–192` | Im `#[cfg(test)]`-Modul (ab Zeile 127): Testformular mit festem Secret und Nonce. Grund **„Used in tests"**. |
+| #104–#106 | `src/adapter/threema/krypto.rs:389–398` | Im `#[cfg(test)]`-Modul (ab Zeile 244): fester Testvektor `[4; 24]`. Grund **„Used in tests"**. |
+| #91–#93, #103 | `tests/ausgang_threema_callback.rs:22`, `:154`, `:243`, `:255` | Integrationstest des Callbacks (ADR-0177), festes Secret und Nonce. Grund **„Used in tests"**. |
+
 ### #58–#64, #67 · `rust/unsafe-deserialization` (8 Alerts)
 
 **serde_json in einen festen Rust-Typ baut keine beliebigen Objekte.** Die Regel zielt auf
@@ -265,6 +288,13 @@ eigenen Spalten), nie als Code.
 | #60, #62, #63, #64 | `vorlagendokument/verteiler.rs:111`, `meldung/mod.rs:254`, `nachforderung/mod.rs:253`, `:267` | eigene JSON-Spalten der Datenbank. |
 
 Die Größe der Request-Bodys begrenzt der Body-Limit-Layer, nicht diese Zeilen.
+
+Am 14.12.2026 dazu:
+
+| Alert | Ort | Woraus gelesen wird |
+|---|---|---|
+| #89 | `src/externe_stelle/mod.rs:142` | eigene Spalte `org_externe_stelle.fachrichtungen` in `Vec<String>`, danach je Wert `Fachrichtung::parse`. |
+| #113 | `src/freies_zeichen/pruefung.rs:84` | Feld `zeichen_spec` des Requests (`routes/freies_zeichen.rs`) in `serde_json::Value`. **Nicht ungeprüft:** vorher höchstens `ZEICHEN_SPEC_MAX` = 4096 Zeichen (`pflicht_max`), danach prüft `pruefe_huelle` die ganze Struktur gegen die Werteliste und weist mit Pfad ab; gespeichert wird der Text erst danach. serde_json bricht ab 128 Ebenen Schachtelung ab, und 1.0.157 (LLH-2514) enthält den Fix gegen den Stapelüberlauf (RUSTSEC-2026-0650). |
 
 **Was diesen Eintrag ungültig machen würde:** ein Format mit Typangabe im Strom (etwa ein
 selbstbeschreibendes Binärformat mit `typetag` o. ä.) oder `serde_json::Value`, das ungeprüft

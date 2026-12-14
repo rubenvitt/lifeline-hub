@@ -11,3 +11,17 @@ allowBuilds:
 # Schritt 6). Nicht senken, um einen roten Lauf grün zu bekommen: der Lauf wird neu gestartet,
 # sobald das Paket alt genug ist.
 minimumReleaseAge: 1440
+
+# Overrides nach der Regel im Kopf von frontend/pnpm-workspace.yaml: GHSA, Kette, warum kein
+# Direktabhängiger heben kann, Bau- oder Laufzeit, beide Grenzen gepflegt.
+overrides:
+  # GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff (moderate, 14.12.2026, Wochenlauf
+  # Sicherheitsmeldungen LLH-2348): css-what < 8.1.0 lässt CSS-Trennzeichen in Selektoren durch
+  # und läuft bei tief geschachtelten Selektoren in einen Stapelüberlauf. Kette:
+  # astro 7.5.1 → svgo 4.1.0 → css-what 7.0.0 (direkt und über css-select 6). Auch die neueste
+  # svgo (4.1.0) verlangt css-what ^7, ein Heben über die Kette gibt es nicht. BEWUSST EIN
+  # MAJOR-SPRUNG: 8 hat dieselbe Schnittstelle (`parse`, `stringify`, `isTraversal`, gleiche
+  # Typen) und ist nur noch ESM; svgo und css-select sind selbst ESM. Reine Bauzeit (SVG-
+  # Optimierung beim Website-Build), nichts davon in der Seite. Entfällt, sobald svgo css-what
+  # >= 8.1 verlangt.
+  'css-what@<8.1.0': ^8.1.0
