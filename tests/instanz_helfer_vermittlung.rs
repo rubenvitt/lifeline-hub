@@ -3386,3 +3386,61 @@ async fn paket_traegt_genau_die_angemeldeten_felder() {
     .unwrap_or_default();
     assert!(!geraet.contains("+49"), "{geraet}");
 }
+
+/// LLH-2156: „Frei“ am Hub geht als Meldung `frei` an das ELW, das Ziel und Person dort frei
+/// meldet; der Hub antwortet 202.
+#[tokio::test]
+async fn frei_am_hub_meldet_am_elw_frei() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let (cookie, gid, _) = bestaetigt(&l).await;
+    let einheit: i64 = sqlx::query_scalar("SELECT einheit_id FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(&l.elw.pool)
+        .await
+        .unwrap();
+    let fms = |anker: i64| {
+        let pool = l.elw.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT id FROM fahrzeug_status WHERE fms_anker = ? ORDER BY id LIMIT 1",
+            )
+            .bind(anker)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    sqlx::query("UPDATE einsatz_einheit SET status_id = ? WHERE id = ?")
+        .bind(fms(3).await)
+        .bind(einheit)
+        .execute(&l.elw.pool)
+        .await
+        .unwrap();
+
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "POST",
+        "/api/devices/me/available",
+        &cookie,
+        Some(&json!({})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    let art: String = sqlx::query_scalar("SELECT art FROM helfer_vermittlung_ausgang")
+        .fetch_one(&l.hub.pool)
+        .await
+        .unwrap();
+    assert_eq!(art, "frei");
+
+    durchlauf(&l.elw).await;
+    let status: Option<i64> =
+        sqlx::query_scalar("SELECT status_id FROM einsatz_einheit WHERE id = ?")
+            .bind(einheit)
+            .fetch_one(&l.elw.pool)
+            .await
+            .unwrap();
+    assert_eq!(status, Some(fms(1).await), "am ELW frei");
+    durchlauf(&l.elw).await;
+    assert_eq!(ausgang(&l.hub).await, 0, "quittiert");
+}

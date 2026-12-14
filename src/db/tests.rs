@@ -17163,3 +17163,87 @@ async fn migration_0463_baut_demo_herkunft_mit_zeichen_begriff_neu() {
         .unwrap();
     assert_eq!(rest, 0, "die Kaskade an demo_import bleibt");
 }
+
+/// LLH-2156: Der Ausgang der Vermittlung kennt die Meldungsart `frei`; der Neubau behält Zeilen,
+/// Sequenz und Indizes, unbekannte Arten bleiben abgewiesen.
+#[tokio::test]
+async fn migration_0467_helfer_vermittlung_frei() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 467;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, _) = bild_grundlage(&pool).await;
+    sqlx::query(
+        "INSERT INTO instanz_kopplung (id, gegenueber_kennung, gegenueber_schluessel, \
+         gegenueber_name, richtung, zustand) VALUES (1, 'gegen', 'x', 'Gegenstelle', \
+         'wird_gemeldet', 'aktiv')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let einfuegen = |art: &'static str| {
+        sqlx::query(
+            "INSERT INTO helfer_vermittlung_ausgang \
+             (instanz_kopplung_id, einsatz_id, kopplung_id, ferne_kennung, art, daten) \
+             VALUES (1, ?, 7, 'k', ?, '{}')",
+        )
+        .bind(e)
+        .bind(art)
+    };
+    einfuegen("quittung").execute(&pool).await.unwrap();
+    einfuegen("raus").execute(&pool).await.unwrap();
+    einfuegen("frei")
+        .execute(&pool)
+        .await
+        .expect_err("vorher unbekannt");
+    // Die höchste Zeile ist gelöscht: die Sequenz darf ihre id nicht erneut vergeben.
+    sqlx::query("DELETE FROM helfer_vermittlung_ausgang WHERE art = 'raus'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    migriere_bis(&pool, VERSION).await;
+
+    let alt: Vec<(i64, String)> =
+        sqlx::query_as("SELECT id, art FROM helfer_vermittlung_ausgang ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(alt, vec![(1, "quittung".to_owned())], "Zeilen bleiben");
+    let neu: i64 = sqlx::query_scalar(
+        "INSERT INTO helfer_vermittlung_ausgang \
+         (instanz_kopplung_id, einsatz_id, kopplung_id, ferne_kennung, art, daten) \
+         VALUES (1, ?, 7, 'k', 'frei', '{}') RETURNING id",
+    )
+    .bind(e)
+    .fetch_one(&pool)
+    .await
+    .expect("frei ist eine Meldungsart");
+    assert_eq!(neu, 3, "die Sequenz zählt weiter");
+    sqlx::query(
+        "INSERT INTO helfer_vermittlung_ausgang \
+         (instanz_kopplung_id, einsatz_id, kopplung_id, ferne_kennung, art, daten) \
+         VALUES (1, ?, 7, 'k', 'erledigt', '{}')",
+    )
+    .bind(e)
+    .execute(&pool)
+    .await
+    .expect_err("unbekannte Arten bleiben abgewiesen");
+    let indizes: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_master WHERE type = 'index' \
+         AND tbl_name = 'helfer_vermittlung_ausgang' AND name LIKE 'idx_%' ORDER BY name",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        indizes,
+        vec![
+            "idx_helfer_vermittlung_ausgang_einsatz".to_owned(),
+            "idx_helfer_vermittlung_ausgang_kopplung".to_owned()
+        ]
+    );
+}

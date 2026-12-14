@@ -75,6 +75,9 @@ enum class Testzustand(val wert: String) {
     /** Detail nach einem gescheiterten Schritt („Bitte über Funk bestätigen“). */
     SCHRITT_FEHLER("schritt-fehler"),
 
+    /** „Angemeldet“ nach „Frei“ ohne Auftrag (LLH-2156): „Frei gemeldet“ unter dem Knopf. */
+    FREI_GEMELDET("frei-gemeldet"),
+
     // Sichtung am Handy (LLH-2446, wie iOS aus LLH-2445), mit Beispiel-Sichtungslage.
 
     /** Zuhause mit der Karte „Sichtung“ (Zähler, Beginn, „nur auf diesem Handy“). */

@@ -353,4 +353,36 @@ final class AuftraegeTests: XCTestCase {
         XCTAssertEqual(k?.auftragId, 0)
         XCTAssertNil(k?.text)
     }
+
+    /// „Frei“ ohne Auftrag (LLH-2156): sichtbar, solange kein eigener Auftrag angenommen ist.
+    func testFreiIstSichtbarSolangeKeinAuftragAngenommenIst() {
+        let angenommen = HelferAuftrag.Empfaenger(
+            id: 101, kind: "unit", label: "San-Trupp 2", acknowledgedAt: "2026-11-25 10:01:00",
+            acknowledgedBy: nil, acceptedAt: "2026-11-25 10:01:00", declinedAt: nil,
+            declineReason: nil, doneAt: nil, report: nil)
+        let erledigt = HelferAuftrag.Empfaenger(
+            id: 101, kind: "unit", label: "San-Trupp 2", acknowledgedAt: "2026-11-25 10:01:00",
+            acknowledgedBy: nil, acceptedAt: "2026-11-25 10:01:00", declinedAt: nil,
+            declineReason: nil, doneAt: "2026-11-25 10:09:00", report: nil)
+        XCTAssertTrue(Auftraege.freiSichtbar([]))
+        XCTAssertTrue(Auftraege.freiSichtbar([auftrag()]))
+        XCTAssertFalse(Auftraege.freiSichtbar([auftrag(), auftrag(id: 2, zeilen: [angenommen])]))
+        XCTAssertTrue(
+            Auftraege.freiSichtbar([
+                auftrag(id: 2, aufgehoben: "2026-11-25 10:05:00", zeilen: [angenommen])
+            ]))
+        XCTAssertTrue(Auftraege.freiSichtbar([auftrag(id: 2, zeilen: [erledigt])]))
+        let abgenommen = HelferAuftrag(
+            id: 3, number: 3, text: "Auftrag 3", issuedAt: "2026-11-25 10:00:00", cancelledAt: nil,
+            execution: Vollzug.abgenommen.rawValue, recipients: [angenommen])
+        XCTAssertTrue(Auftraege.freiSichtbar([abgenommen]))
+    }
+
+    func testFreiStandNenntDieUhrzeit() throws {
+        let berlin = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+        let um = Date(timeIntervalSince1970: 1_797_258_720)  // 2026-12-14 14:32 UTC
+        XCTAssertEqual(AuftragAnzeige.freiStand(um: um, zeitzone: berlin), "Frei gemeldet · 15:32")
+        XCTAssertEqual(AuftragAnzeige.frei, "Frei")
+        XCTAssertEqual(AuftragAnzeige.freiFehlgeschlagen, "Bitte über Funk melden")
+    }
 }

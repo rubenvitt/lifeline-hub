@@ -1580,3 +1580,200 @@ async fn auftrag_zeigt_das_befehlsschema() {
     assert_eq!(t["safety"], "Glas");
     assert_eq!(t["execution"], "open");
 }
+
+// ---------- „Frei“ ohne Auftrag (LLH-2156) ----------
+
+/// „Frei“ aus der App: `POST /api/devices/me/available`.
+async fn frei(l: &Lage, cookie: &str) -> Antwort {
+    geraet(
+        &l.app,
+        "POST",
+        "/api/devices/me/available",
+        Some(cookie),
+        Some(json!({})),
+    )
+    .await
+    .0
+}
+
+/// Der Eintrag des Fahrzeug-Statuskatalogs mit dem FMS-Anker `fms`.
+async fn fms_status(pool: &sqlx::SqlitePool, fms: i64) -> i64 {
+    sqlx::query_scalar("SELECT id FROM fahrzeug_status WHERE fms_anker = ? ORDER BY id LIMIT 1")
+        .bind(fms)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// Setzt den Status von Hand, wie die Leitung über Funk (ohne Auftrag).
+async fn fahrzeug_setzen(pool: &sqlx::SqlitePool, ef: i64, fms: i64) {
+    let sid = fms_status(pool, fms).await;
+    sqlx::query("UPDATE einsatz_fahrzeug SET status_id = ? WHERE id = ?")
+        .bind(sid)
+        .bind(ef)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+async fn hand_setzen(pool: &sqlx::SqlitePool, einheit: i64, fms: i64) {
+    let sid = fms_status(pool, fms).await;
+    sqlx::query("UPDATE einsatz_einheit SET status_id = ? WHERE id = ?")
+        .bind(sid)
+        .bind(einheit)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn frei_ohne_auftrag_macht_das_fahrzeug_frei() {
+    let l = lage().await;
+    let (_, cookie) = helfer(&l, "vehicle", l.fahrzeug, "RTW").await;
+    fahrzeug_setzen(&l.pool, l.fahrzeug, 4).await;
+    let a = frei(&l, &cookie).await;
+    assert_eq!(a.status, StatusCode::NO_CONTENT, "{}", a.body);
+    assert_eq!(fahrzeug_fms(&l.pool, l.fahrzeug).await, Some(1));
+    // Noch einmal: schon frei, nichts ändert sich, weiter 204.
+    let b = frei(&l, &cookie).await;
+    assert_eq!(b.status, StatusCode::NO_CONTENT, "{}", b.body);
+    assert_eq!(fahrzeug_fms(&l.pool, l.fahrzeug).await, Some(1));
+}
+
+#[tokio::test]
+async fn frei_laesst_nicht_einsatzbereit_und_ohne_status_stehen() {
+    let l = lage().await;
+    let (_, rtw) = helfer(&l, "vehicle", l.fahrzeug, "RTW").await;
+    fahrzeug_setzen(&l.pool, l.fahrzeug, 6).await;
+    let a = frei(&l, &rtw).await;
+    assert_eq!(a.status, StatusCode::NO_CONTENT, "{}", a.body);
+    assert_eq!(
+        fahrzeug_fms(&l.pool, l.fahrzeug).await,
+        Some(6),
+        "nicht einsatzbereit bleibt"
+    );
+    let (_, trupp) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    let b = frei(&l, &trupp).await;
+    assert_eq!(b.status, StatusCode::NO_CONTENT, "{}", b.body);
+    assert_eq!(
+        hand_fms(&l.pool, l.einheit).await,
+        None,
+        "ohne Status bleibt ohne"
+    );
+}
+
+#[tokio::test]
+async fn frei_macht_einheit_und_zugeordnete_person_frei() {
+    let l = lage().await;
+    let person = common::stammpersonal_disponieren(&l.app, &l.admin, l.einsatz, "Erika M.").await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Erika").await;
+    bestaetigen(&l, gid, Some(person)).await;
+    hand_setzen(&l.pool, l.einheit, 3).await;
+    let im_einsatz: i64 = sqlx::query_scalar(
+        "SELECT id FROM personal_status WHERE kategorie = 'gebunden' \
+         AND lower(label) = 'im einsatz' LIMIT 1",
+    )
+    .fetch_one(&l.pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE einsatz_personal SET status_id = ? WHERE id = ?")
+        .bind(im_einsatz)
+        .bind(person)
+        .execute(&l.pool)
+        .await
+        .unwrap();
+
+    let a = frei(&l, &cookie).await;
+    assert_eq!(a.status, StatusCode::NO_CONTENT, "{}", a.body);
+    assert_eq!(hand_fms(&l.pool, l.einheit).await, Some(1), "Handstatus");
+    let status: Option<String> = sqlx::query_scalar(
+        "SELECT ps.label FROM einsatz_personal ep LEFT JOIN personal_status ps \
+         ON ps.id = ep.status_id WHERE ep.id = ?",
+    )
+    .bind(person)
+    .fetch_one(&l.pool)
+    .await
+    .unwrap();
+    assert_eq!(status.as_deref(), Some("verfügbar"));
+    assert!(
+        etb_texte(&l.pool, l.einsatz).await.len() >= 2,
+        "Statuswechsel stehen im ETB"
+    );
+}
+
+#[tokio::test]
+async fn frei_mit_einheit_und_fahrzeugen_meldet_die_gebundenen_fahrzeuge() {
+    let l = lage().await;
+    sqlx::query("UPDATE einsatz_fahrzeug SET einheit_id = ? WHERE id = ?")
+        .bind(l.einheit)
+        .bind(l.fahrzeug)
+        .execute(&l.pool)
+        .await
+        .unwrap();
+    fahrzeug_setzen(&l.pool, l.fahrzeug, 3).await;
+    let (_, cookie) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    let a = frei(&l, &cookie).await;
+    assert_eq!(a.status, StatusCode::NO_CONTENT, "{}", a.body);
+    assert_eq!(fahrzeug_fms(&l.pool, l.fahrzeug).await, Some(1));
+    assert_eq!(
+        hand_fms(&l.pool, l.einheit).await,
+        None,
+        "kein Handstatus neben Fahrzeugen"
+    );
+}
+
+#[tokio::test]
+async fn frei_vor_bestaetigung_und_mit_angenommenem_auftrag() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let a = frei(&l, &cookie).await;
+    assert_eq!(a.status, StatusCode::FORBIDDEN, "{}", a.body);
+    assert_eq!(a.body["reason"], "not_confirmed");
+    bestaetigen(&l, gid, None).await;
+
+    let (auftrag, _) = erteilen(&l, "Zelt 3", json!([an_einheit(l.einheit)])).await;
+    let empf = zeile(&l.pool, auftrag).await;
+    // Nur neu: „Frei“ geht.
+    hand_setzen(&l.pool, l.einheit, 3).await;
+    assert_eq!(frei(&l, &cookie).await.status, StatusCode::NO_CONTENT);
+    assert_eq!(hand_fms(&l.pool, l.einheit).await, Some(1));
+
+    schritt(&l, &cookie, auftrag, empf, "accept", None).await;
+    let b = frei(&l, &cookie).await;
+    assert_eq!(b.status, StatusCode::CONFLICT, "{}", b.body);
+    assert_eq!(b.body["reason"], "task_accepted");
+    assert_eq!(
+        hand_fms(&l.pool, l.einheit).await,
+        Some(3),
+        "bleibt gebunden"
+    );
+
+    schritt(&l, &cookie, auftrag, empf, "complete", None).await;
+    assert_eq!(frei(&l, &cookie).await.status, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn frei_nach_aufgehobenem_auftrag_geht() {
+    let l = lage().await;
+    let (_, cookie) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    let (auftrag, _) = erteilen(&l, "Zelt 3", json!([an_einheit(l.einheit)])).await;
+    let empf = zeile(&l.pool, auftrag).await;
+    schritt(&l, &cookie, auftrag, empf, "accept", None).await;
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        &format!("/api/incidents/{}/tasks/{auftrag}/void", l.einsatz),
+        &l.admin,
+        Some(&json!({"grund": "Lage geändert"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let a = frei(&l, &cookie).await;
+    assert_eq!(
+        a.status,
+        StatusCode::NO_CONTENT,
+        "aufgehoben zählt nicht: {}",
+        a.body
+    );
+    assert_eq!(hand_fms(&l.pool, l.einheit).await, Some(1));
+}

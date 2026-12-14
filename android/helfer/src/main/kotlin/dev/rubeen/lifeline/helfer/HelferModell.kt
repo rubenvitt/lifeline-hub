@@ -67,6 +67,7 @@ import dev.rubeen.lifeline.helferkern.qrAusBild
 import dev.rubeen.lifeline.kern.ServerAdresse
 import dev.rubeen.lifeline.kern.Updatestand
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -234,6 +235,17 @@ class HelferModell(
 
     /** Die Empfängerzeile, deren Schritt gerade läuft. */
     var sendetGerade: Long? by mutableStateOf(null)
+        private set
+
+    /**
+     * Stand von „Frei“ ohne Auftrag (LLH-2156) unter dem Knopf: „Frei gemeldet · 14:32“ nach dem
+     * Senden, „Bitte über Funk melden“ ohne Netz, sonst die Meldung des Servers; `null` ohne.
+     */
+    var freiStand: String? by mutableStateOf(null)
+        private set
+
+    /** „Frei“ läuft gerade. */
+    var freiSendet by mutableStateOf(false)
         private set
 
     /** Die offene Rückfrage vor Ablehnen oder Erledigt; `null` ohne. */
@@ -1737,6 +1749,7 @@ class HelferModell(
         auftraege = emptyList()
         offenerAuftrag = null
         schrittFehler = emptyMap()
+        freiStand = null
         rueckfrage = null
         rueckfrageText = ""
         rausFragen = false
@@ -1863,6 +1876,41 @@ class HelferModell(
         }
     }
 
+    /**
+     * „Frei“ ohne Auftrag (LLH-2156, ein Tipp ohne Rückfrage): meldet Ziel und zugeordnete Person
+     * frei. Darunter steht danach „Frei gemeldet“ mit der Uhrzeit; ohne Netz oder bei einem
+     * Serverfehler „Bitte über Funk melden“, vorgemerkt wird nichts (wie bei den Zeilenschritten).
+     * 409 (ein Auftrag ist inzwischen angenommen) lädt die Liste neu, der Knopf verschwindet.
+     */
+    fun frei() {
+        if (freiSendet) return
+        val v = verbindung
+        if (v == null) {
+            // Testzustand: gemeldet, jetzt.
+            if (dienste == null) freiStand = Auftraege.freiGemeldet(Instant.now(), ZoneId.systemDefault())
+            return
+        }
+        freiSendet = true
+        freiStand = null
+        viewModelScope.launch {
+            try {
+                val rueckmeldung = io { v.frei() }
+                when {
+                    rueckmeldung.isErfolg -> freiStand = Auftraege.freiGemeldet(Instant.now(), ZoneId.systemDefault())
+                    rueckmeldung.status == 409 -> {
+                        freiStand = rueckmeldung.meldung
+                        ladeAuftraege()
+                    }
+                    rueckmeldung.status == 403 -> freiStand = rueckmeldung.meldung
+                    rueckmeldung.status == 401 -> reagiere(rueckmeldung)
+                    else -> freiStand = Auftraege.FREI_FEHLGESCHLAGEN
+                }
+            } finally {
+                freiSendet = false
+            }
+        }
+    }
+
     // Anzeige
 
     val einsatzname: String get() = zustand?.incident?.name ?: "Einsatz"
@@ -1984,6 +2032,7 @@ class HelferModell(
             Testzustand.AUFTRAG_ABGELEHNT -> zeigeBeispiel(Beispiel.ABGELEHNT)
             Testzustand.AUFTRAG_ERLEDIGT -> zeigeBeispiel(Beispiel.ERLEDIGT)
             Testzustand.AUFTRAG_AUFGEHOBEN -> zeigeBeispiel(Beispiel.AUFGEHOBEN)
+            Testzustand.FREI_GEMELDET -> freiStand = Auftraege.freiGemeldet(Instant.now(), ZoneId.systemDefault())
             Testzustand.SCHRITT_FEHLER -> {
                 zeigeBeispiel(Beispiel.OFFEN)
                 schrittFehler = mapOf(Beispiel.OFFEN_EINHEIT to Auftraege.QUITTUNG_FEHLGESCHLAGEN)

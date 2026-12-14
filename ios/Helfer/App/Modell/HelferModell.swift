@@ -170,6 +170,11 @@ final class HelferModell {
     private(set) var schrittfehler: [Int64: String] = [:]
     /// Zählt je Empfängerzeile die angekommenen Schritte; nur für die Haptik der Seite.
     private(set) var schrittErfolge: [Int64: Int] = [:]
+    /// Stand von „Frei“ ohne Auftrag (LLH-2156) unter dem Knopf: „Frei gemeldet · 14:32“, „Bitte
+    /// über Funk melden“ ohne Netz, sonst der Text des Servers; `nil` ohne.
+    private(set) var freiStand: String?
+    /// „Frei“ läuft gerade.
+    private(set) var freiSendet = false
     /// Die offene Rückfrage vor Ablehnen oder Erledigt, mit dem Text im Feld.
     var rueckfrage: OffeneRueckfrage?
     var rueckfrageText = ""
@@ -1521,6 +1526,37 @@ final class HelferModell {
         }
     }
 
+    /// „Frei“ ohne Auftrag (LLH-2156, ein Tipp ohne Rückfrage): meldet Ziel und zugeordnete Person
+    /// frei. Danach steht „Frei gemeldet“ mit der Uhrzeit darunter; ohne Netz oder bei einem
+    /// Serverfehler „Bitte über Funk melden“, vorgemerkt wird nichts (wie bei den Zeilenschritten).
+    /// 409 (inzwischen ein Auftrag angenommen) lädt die Liste neu, der Knopf verschwindet.
+    func frei() async {
+        guard !freiSendet else { return }
+        freiStand = nil
+        freiSendet = true
+        defer { freiSendet = false }
+        if umgebung == .test {
+            freiStand = AuftragAnzeige.freiStand(um: Date())
+            return
+        }
+        guard let verbindung else {
+            freiStand = AuftragAnzeige.freiFehlgeschlagen
+            return
+        }
+        let rueckmeldung = await verbindung.frei()
+        if rueckmeldung.istErfolg {
+            freiStand = AuftragAnzeige.freiStand(um: Date())
+        } else if rueckmeldung.status == 409 {
+            freiStand = rueckmeldung.fehlertext ?? AuftragAnzeige.freiFehlgeschlagen
+            await ladeAuftraege()
+        } else if rueckmeldung.status == 403 {
+            freiStand = rueckmeldung.fehlertext ?? AuftragAnzeige.freiFehlgeschlagen
+        } else {
+            freiStand = AuftragAnzeige.freiFehlgeschlagen
+            if rueckmeldung.status == 401 { reagiere(auf: rueckmeldung) }
+        }
+    }
+
     /// Was eine Zeile zeigt: Stand vom Server, Knöpfe, laufender und gescheiterter Schritt.
     func lage(_ auftrag: HelferAuftrag, empfaenger: HelferAuftrag.Empfaenger) -> Zeilenlage {
         Zeilenlage(
@@ -1623,6 +1659,7 @@ final class HelferModell {
         schrittLaeuft = [:]
         schrittfehler = [:]
         schrittErfolge = [:]
+        freiStand = nil
         rueckfrage = nil
         rueckfrageText = ""
         geoeffneterAuftrag = nil
@@ -1896,7 +1933,7 @@ final class HelferModell {
         case .wartet, .angemeldet, .raus, .pausiert, .ruht, .beendet, .auftraege,
             .mitteilungenAus, .auftragOffen, .auftragAngenommen, .auftragAblehnen,
             .auftragErledigen, .auftragAbgelehnt, .auftragErledigt, .auftragAufgehoben,
-            .schrittFehler:
+            .schrittFehler, .freiGemeldet:
             anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             anmeldung.verarbeite(.gescannt(einladung))
             self.einladung = einladung
@@ -1960,6 +1997,8 @@ final class HelferModell {
             oeffne(Beispiel.erledigterAuftrag)
         case .auftragAufgehoben:
             oeffne(Beispiel.aufgehobenerAuftrag)
+        case .freiGemeldet:
+            freiStand = AuftragAnzeige.freiStand(um: Date())
         case .schrittFehler:
             oeffne(Beispiel.offenerAuftrag)
             if let zeile = auftrag(Beispiel.offenerAuftrag)?.recipients.first {

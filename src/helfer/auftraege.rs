@@ -232,6 +232,26 @@ pub async fn load_own(
     )
 }
 
+/// Ob an der Kopplung ein eigener Auftrag angenommen und noch offen ist (LLH-2156): eine eigene
+/// Zeile angenommen, weder erledigt noch abgelehnt, der Auftrag weder aufgehoben noch als Ganzes
+/// erledigt oder abgenommen. Dann gilt „Erledigt“ statt „Frei“; die App rechnet gleich
+/// (`Auftraege.freiSichtbar`).
+pub async fn has_accepted_open(pool: &SqlitePool, kopplung_id: i64) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT EXISTS (SELECT 1 FROM geraet_kopplung gk \
+         JOIN auftrag a ON a.einsatz_id = gk.einsatz_id \
+         JOIN auftrag_empfaenger ae ON ae.auftrag_id = a.id \
+         LEFT JOIN kommunikation_status ks ON ks.objekt_typ = 'auftrag' AND ks.objekt_id = a.id \
+         WHERE gk.id = ? AND {EIGENE_ZEILE} \
+           AND ae.angenommen_at IS NOT NULL AND ae.erledigt_at IS NULL \
+           AND ae.abgelehnt_at IS NULL AND a.aufgehoben_at IS NULL \
+           AND a.abgenommen_at IS NULL AND COALESCE(ks.vollzug_status, '') <> 'vollzogen')"
+    )))
+    .bind(kopplung_id)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// Ob `empfaenger_id` eine eigene Zeile des Auftrags `auftrag_id` ist (auch aufgehoben).
 pub async fn is_own_row(
     pool: &SqlitePool,

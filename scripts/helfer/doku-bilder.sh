@@ -21,7 +21,7 @@ ZIEL="$WURZEL/docs/anwender/bilder"
 # Wie `DokuBilderTest.Bild` (Kapitel/Seite); je Bild hell und dunkel.
 SEITEN=(
   helfer-anmelden/profil helfer-anmelden/zuhause helfer-anmelden/anmelden helfer-anmelden/raus
-  helfer-anmelden/dabei-geteilt helfer-anmelden/auftrag-offen
+  helfer-anmelden/dabei-geteilt helfer-anmelden/auftrag-offen helfer-anmelden/frei-gemeldet
   sichtung-helfer-app/sichten-kategorie sichtung-helfer-app/sichtung-uebersicht
   sichtung-helfer-app/sichtung-senden sichtung-helfer-app/sichtung-verbunden
 )

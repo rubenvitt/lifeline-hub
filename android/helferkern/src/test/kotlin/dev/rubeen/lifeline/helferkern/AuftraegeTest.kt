@@ -1,5 +1,6 @@
 package dev.rubeen.lifeline.helferkern
 
+import java.time.Instant
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -200,5 +201,22 @@ class AuftraegeTest {
     fun `der Kopf der Liste nennt Nummer, Prioritaet und Frist`() {
         assertEquals("Nr. 1", Auftraege.listenkopf(auftrag(1), berlin))
         assertEquals("Nr. 1 · Sofort · Frist 11:30", Auftraege.listenkopf(auftrag(1).copy(priority = "sofort", deadlineAt = "2026-11-25 10:30:00"), berlin))
+    }
+
+    @Test
+    fun `Frei ist sichtbar, solange kein eigener Auftrag angenommen ist (LLH-2156)`() {
+        val angenommen = zeile(1).copy(acknowledgedAt = "2026-11-25 10:01:00", acceptedAt = "2026-11-25 10:01:00")
+        assertTrue(Auftraege.freiSichtbar(emptyList()))
+        assertTrue(Auftraege.freiSichtbar(listOf(auftrag(1))))
+        assertFalse(Auftraege.freiSichtbar(listOf(auftrag(1), auftrag(2, recipients = listOf(angenommen)))))
+        // Aufgehoben, von der Leitung erledigt oder selbst erledigt gibt „Frei“ wieder frei.
+        assertTrue(Auftraege.freiSichtbar(listOf(auftrag(2, cancelledAt = "2026-11-25 10:05:00", recipients = listOf(angenommen)))))
+        assertTrue(Auftraege.freiSichtbar(listOf(auftrag(2, recipients = listOf(angenommen)).copy(execution = "approved"))))
+        assertTrue(Auftraege.freiSichtbar(listOf(auftrag(2, recipients = listOf(angenommen.copy(doneAt = "2026-11-25 10:09:00"))))))
+    }
+
+    @Test
+    fun `der Frei-Stand nennt die Uhrzeit in der Zone des Geraets`() {
+        assertEquals("Frei gemeldet · 15:32", Auftraege.freiGemeldet(Instant.parse("2026-12-14T14:32:00Z"), berlin))
     }
 }

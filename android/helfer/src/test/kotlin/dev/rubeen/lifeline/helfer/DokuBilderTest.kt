@@ -38,6 +38,7 @@ import java.io.File
  *   raus.png          Testzustand RAUS (seiten/AngemeldetSeite.kt, Rückfrage „Ich bin raus?“)
  *   dabei-geteilt.png Testzustand DABEI_GETEILT (seiten/DabeiBlatt.kt, seiten/AnmeldenSeite.kt)
  *   auftrag-offen.png Testzustand AUFTRAG_OFFEN (seiten/AuftragSeite.kt)
+ *   frei-gemeldet.png Testzustand FREI_GEMELDET (seiten/AngemeldetSeite.kt, LLH-2156)
  * Kapitel `sichtung-helfer-app` (alle aus seiten/SichtungSeiten.kt):
  *   sichten-kategorie.png   Testzustand SICHTEN_KATEGORIE
  *   sichtung-uebersicht.png Testzustand SICHTUNG_UEBERSICHT
@@ -65,6 +66,7 @@ class DokuBilderTest(private val bild: Bild, private val modus: Modus) {
         RAUS(Testzustand.RAUS, "raus", mitRueckfrage = true),
         DABEI_GETEILT(Testzustand.DABEI_GETEILT, "dabei-geteilt"),
         AUFTRAG_OFFEN(Testzustand.AUFTRAG_OFFEN, "auftrag-offen"),
+        FREI_GEMELDET(Testzustand.FREI_GEMELDET, "frei-gemeldet"),
         SICHTEN_KATEGORIE(Testzustand.SICHTEN_KATEGORIE, "sichten-kategorie", SICHTUNG),
         SICHTUNG_UEBERSICHT(Testzustand.SICHTUNG_UEBERSICHT, "sichtung-uebersicht", SICHTUNG),
         SICHTUNG_SENDEN(Testzustand.SICHTUNG_SENDEN, "sichtung-senden", SICHTUNG),
