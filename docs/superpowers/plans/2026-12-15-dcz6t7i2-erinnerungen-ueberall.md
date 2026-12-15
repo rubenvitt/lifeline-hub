@@ -55,19 +55,19 @@ Fächer, die Modul und Überblick schon lesen. Kein Server.
   - `function useErinnerungAnlegen(): ((bezug?: ErinnerungBezug) => void) | null` (null ohne Provider oder ohne Recht)
   - `function bezugAusElement(el: Element | null, quelle: BezugQuelle): ErinnerungBezug | null` – liest `[data-meldung-id]`/`[data-auftrag-id]`; die Karten melden ihren Bezug über `useMeldeBezug` an den Provider (Map id → Bezug), damit Nummer und Text da sind.
 
-- [ ] Tests: `erinnerungsTitel` (Kürzung 80, ohne Nummer); Provider ohne Recht → Hook null; Strg+Shift+E öffnet Dialog „Neue Erinnerung“; ⌘⇧E ebenso; Kürzel bei `isComposing` nichts; Fokus in Karte `[data-meldung-id="7"]` → Bezug „› Meldung #3“ steht und Titel vorbelegt; „Bezug entfernen“ nimmt ihn weg, gesendet ohne `bezug_typ`; Anlegen sendet `bezug_typ: 'meldung', bezug_id: 7`; Ereignis `lfh:erinnerung-anlegen` mit fremder `einsatzId` öffnet nichts.
-- [ ] Felder aus `ErinnerungFormular` in `ErinnerungFelder({ einsatzId })` ziehen, `erinnerungAusWerten(w, katalog): NeueErinnerung` exportieren; Modul-Formular unverändert im Verhalten (`ErinnerungFormular.test.tsx` grün).
-- [ ] Dialog über `ErfassungsModal` (Titel „Neue Erinnerung“, `speicherFehlerTitel` „Erinnerung nicht angelegt“), Erfolg: `message.success` mit Link „Anzeigen“ → `erinnerungenPfad(id, { erinnerung })`, `invalidateQueries(einsatzKeys.erinnerungen)`.
-- [ ] Hörer `keydown` am `window`: nur `(ctrlKey||metaKey) && shiftKey && !altKey && key in e/E`, nicht bei offenem Dialog oder `document.querySelector('[data-lfh="sprungpalette"]')`-offener Palette (Zustand aus `useCommandPalette().offen`).
-- [ ] Palette-Bezug: `focusin`-Hörer merkt das letzte Element mit `[data-meldung-id]`/`[data-auftrag-id]` außerhalb `[role="dialog"]`.
-- [ ] Tests grün, Commit.
+- [x] Tests: `erinnerungsTitel` (Kürzung 80, ohne Nummer); Provider ohne Recht → Hook null; Strg+Shift+E öffnet Dialog „Neue Erinnerung“; ⌘⇧E ebenso; Kürzel bei `isComposing` nichts; Fokus in Karte `[data-meldung-id="7"]` → Bezug „› Meldung #3“ steht und Titel vorbelegt; „Bezug entfernen“ nimmt ihn weg, gesendet ohne `bezug_typ`; Anlegen sendet `bezug_typ: 'meldung', bezug_id: 7`; Ereignis `lfh:erinnerung-anlegen` mit fremder `einsatzId` öffnet nichts.
+- [x] Felder aus `ErinnerungFormular` in `ErinnerungFelder({ einsatzId })` ziehen, `erinnerungAusWerten(w, katalog): NeueErinnerung` exportieren; Modul-Formular unverändert im Verhalten (`ErinnerungFormular.test.tsx` grün).
+- [x] Dialog über `ErfassungsModal` (Titel „Neue Erinnerung“, `speicherFehlerTitel` „Erinnerung nicht angelegt“), Erfolg: `message.success` mit Link „Anzeigen“ → `erinnerungenPfad(id, { erinnerung })`, `invalidateQueries(einsatzKeys.erinnerungen)`.
+- [x] Hörer `keydown` am `window`: nur `(ctrlKey||metaKey) && shiftKey && !altKey && key in e/E`, nicht bei offenem Dialog oder `document.querySelector('[data-lfh="sprungpalette"]')`-offener Palette (Zustand aus `useCommandPalette().offen`).
+- [x] Palette-Bezug: `focusin`-Hörer merkt das letzte Element mit `[data-meldung-id]`/`[data-auftrag-id]` außerhalb `[role="dialog"]`.
+- [x] Tests grün, Commit.
 
 ### Task 2: Provider im Einsatzrahmen
 
 **Files:** Modify `frontend/src/einsatz/EinsatzLayout.tsx`; Test `EinsatzLayout.test.tsx` (ein Fall: Kürzel öffnet den Dialog im Rahmen).
 
-- [ ] `<ErinnerungAnlegenProvider einsatzId einsatz freigaben={modulFreigaben}>` um das ganze `<Layout>`; Dialog innen in `EinsatzAnzeigeProvider`.
-- [ ] Test, Commit.
+- [x] `<ErinnerungAnlegenProvider einsatzId einsatz freigaben={modulFreigaben}>` um das ganze `<Layout>`; Dialog innen in `EinsatzAnzeigeProvider`.
+- [x] Test, Commit.
 
 ### Task 3: Palette
 
@@ -75,19 +75,19 @@ Fächer, die Modul und Überblick schon lesen. Kein Server.
 
 **Interfaces:** Consumes `ERINNERUNG_ANLEGEN_EVENT`. `SCHNELLAKTIONEN` wird Union: Sprungzeile (`parameter`, `pfad`) | Dialogzeile (`dialog: 'erinnerung-anlegen'`). `BefehlKontext.oeffneDialog?: (d: 'erinnerung-anlegen') => void`.
 
-- [ ] Tests: Zeile „Erinnerung anlegen“ (Id `aktion:erinnerung-anlegen`, Gruppe `schnellaktionen`, Kontext „Erinnerungen“, Kürzel „Strg+Shift+E“ bzw. „⌘⇧E“) nur mit `darfSchreibenIn('erinnerungen')` und Freigabe; `ausfuehren` ruft `oeffneDialog` und zählt; feste Folge-Pin in `befehle.test.ts` ergänzt (letzte Zeile).
-- [ ] Guard prüft nur Sprungzeilen; neuer Fall: jede Dialogzeile hat einen Hörer (`ERINNERUNG_ANLEGEN_EVENT` wird in `erinnerung/ErinnerungAnlegen.tsx` angemeldet).
-- [ ] `useBefehle`: `oeffneDialog` = `window.dispatchEvent(new CustomEvent(ERINNERUNG_ANLEGEN_EVENT, { detail: { einsatzId } }))`.
-- [ ] AGENTS.md der Palette: Absatz „Dialogzeilen“. Tests, Commit.
+- [x] Tests: Zeile „Erinnerung anlegen“ (Id `aktion:erinnerung-anlegen`, Gruppe `schnellaktionen`, Kontext „Erinnerungen“, Kürzel „Strg+Shift+E“ bzw. „⌘⇧E“) nur mit `darfSchreibenIn('erinnerungen')` und Freigabe; `ausfuehren` ruft `oeffneDialog` und zählt; feste Folge-Pin in `befehle.test.ts` ergänzt (letzte Zeile).
+- [x] Guard prüft nur Sprungzeilen; neuer Fall: jede Dialogzeile hat einen Hörer (`ERINNERUNG_ANLEGEN_EVENT` wird in `erinnerung/ErinnerungAnlegen.tsx` angemeldet).
+- [x] `useBefehle`: `oeffneDialog` = `window.dispatchEvent(new CustomEvent(ERINNERUNG_ANLEGEN_EVENT, { detail: { einsatzId } }))`.
+- [x] AGENTS.md der Palette: Absatz „Dialogzeilen“. Tests, Commit.
 
 ### Task 4: ⋮ an Meldung und Auftrag
 
 **Files:** Modify `meldungen/MeldungKarte.tsx`, `auftraege/AuftragTeile.tsx`, `auftraege/AuftragKarte.tsx`; Tests in `MeldungKarte.test.tsx`, `AuftragKarte.test.tsx`.
 
-- [ ] Tests: mit Provider und Recht steht „Erinnerung anlegen“ in ⋮/Kontextmenü (Meldung auch ohne Schreibrecht in Meldungen; Auftrag auch abgenommen); Wahl öffnet Dialog mit Bezug; ohne Provider kein Eintrag (Bestandstests unverändert).
-- [ ] `MeldungKarte`: Eintrag `{ key: 'erinnerung', label: 'Erinnerung anlegen' }` ans Ende von `weitere`, unabhängig von `darfSchreiben`.
-- [ ] `auftragAktionen({ …, onErinnerung })`: `weitere` bekommt `'erinnerung'` am Ende, auch bei `!darfSchreiben`; `AuftragHandlungen` und `AuftragKarte` holen `onErinnerung` aus dem Hook.
-- [ ] Karten melden ihren Bezug (`useMeldeBezug`) für Kürzel/Palette. Tests, Commit.
+- [x] Tests: mit Provider und Recht steht „Erinnerung anlegen“ in ⋮/Kontextmenü (Meldung auch ohne Schreibrecht in Meldungen; Auftrag auch abgenommen); Wahl öffnet Dialog mit Bezug; ohne Provider kein Eintrag (Bestandstests unverändert).
+- [x] `MeldungKarte`: Eintrag `{ key: 'erinnerung', label: 'Erinnerung anlegen' }` ans Ende von `weitere`, unabhängig von `darfSchreiben`.
+- [x] `auftragAktionen({ …, onErinnerung })`: `weitere` bekommt `'erinnerung'` am Ende, auch bei `!darfSchreiben`; `AuftragHandlungen` und `AuftragKarte` holen `onErinnerung` aus dem Hook.
+- [x] Karten melden ihren Bezug (`useMeldeBezug`) für Kürzel/Palette. Tests, Commit.
 
 ### Task 5: Block „Erinnerungen“ in den Eingängen
 
@@ -95,14 +95,23 @@ Fächer, die Modul und Überblick schon lesen. Kein Server.
 
 **Interfaces:** `function ErinnerungenBlock(p: { einsatzId: number; schliessen: () => void })`; `function blockAuswahl(offen: Erinnerung[], jetzt: number, traegt): { faellig: Erinnerung[]; naechste: Erinnerung[] }`.
 
-- [ ] Tests `blockAuswahl`: getragene Auto-Frist fehlt, fällige alle, nächste höchstens 3 nach `faellig_at`. Komponente: Modul nicht frei → nichts; leer → „Keine offenen Erinnerungen.“; Knöpfe nur an fälligen und nur mit Recht; „Erinnerung anlegen“ schließt Klappfläche und öffnet Dialog.
-- [ ] Abschluss über `saveErinnerungAbschlussOfflineCapable` mit Rückgängig (`zeigeRueckgaengig`) und Vormerk-Hinweis wie `ErinnerungenPage`; Fehler an der Zeile (`ZeilenFehler`).
-- [ ] Im `VerlaufPaneel` zwischen Kopf und Liste; am Handy nach `AlarmAbschnitt`. Tests, Commit.
+- [x] Tests `blockAuswahl`: getragene Auto-Frist fehlt, fällige alle, nächste höchstens 3 nach `faellig_at`. Komponente: Modul nicht frei → nichts; leer → „Keine offenen Erinnerungen.“; Knöpfe nur an fälligen und nur mit Recht; „Erinnerung anlegen“ schließt Klappfläche und öffnet Dialog.
+- [x] Abschluss über `saveErinnerungAbschlussOfflineCapable` mit Rückgängig (`zeigeRueckgaengig`) und Vormerk-Hinweis wie `ErinnerungenPage`; Fehler an der Zeile (`ZeilenFehler`).
+- [x] Im `VerlaufPaneel` zwischen Kopf und Liste; am Handy nach `AlarmAbschnitt`. Tests, Commit.
 
 ### Task 6: Doku, e2e, Bilder
 
 **Files:** `docs/anwender/kapitel/erinnerungen.md`, `meldungen.md`, `auftraege-befehle.md`, `einsatz-oberflaeche.md` (+ Bildlauf, falls Kapitelbilder per `doku:bilder`), `e2e/…erinnerung…spec.ts`.
 
-- [ ] Kapitel nach Spec „Doku“; Kürzeltabelle.
-- [ ] e2e: Meldung ⋮ → „Erinnerung anlegen“ → Erfassen → Karte im Modul trägt „› Meldung #…“; Eingänge zeigen fällige Erinnerung, „Erledigt (durchgeführt)“ nimmt sie heraus.
-- [ ] Gates (Vitest der berührten Dateien + Guards, tsc, lint), Bilder per `verify`, Commit.
+- [x] Kapitel nach Spec „Doku“; Kürzeltabelle.
+- [x] e2e: Meldung ⋮ → „Erinnerung anlegen“ → Erfassen → Karte im Modul trägt „› Meldung #…“; Eingänge zeigen fällige Erinnerung, „Erledigt (durchgeführt)“ nimmt sie heraus.
+- [x] Gates (Vitest der berührten Dateien + Guards, tsc, lint), Bilder per `verify`, Commit.
+
+## Abweichungen bei der Umsetzung
+
+- **Palette:** keine Union in `SCHNELLAKTIONEN`, sondern eine eigene Tabelle `DIALOG_SCHNELLAKTIONEN` in `befehle.ts`. Der Schnellaktionen-Wächter bleibt unverändert, weil er nur Sprungzeilen kennt; das Ereignis hört `ErinnerungAnlegen.tsx` (Tests in `befehle.test.ts` und `ErinnerungAnlegen.test.tsx`).
+- **Provider im Rahmen (Task 2):** kein eigener Fall in `EinsatzLayout.test.tsx`; den Weg im echten Rahmen belegt `e2e/erinnerung-ueberall.spec.ts`.
+- **Bezug-Anmeldung:** Hook heißt `useBezugAnmelden`, je Schlüssel mehrere Anmeldungen (Listenkarte und Detail desselben Auftrags).
+- **Kürzel:** greift auch nicht, wenn der Fokus in einem anderen offenen Dialog steht.
+- **Block:** `useAmBezugTraeger` aus `ErinnerungenPage` herausgezogen; Abschluss trägt die Einsatz-Id in den Variablen wie die Seite.
+- **Wort zum Bezug:** eine Quelle `erinnerung/bezugWort.ts` für Karte, Block und Dialog.
