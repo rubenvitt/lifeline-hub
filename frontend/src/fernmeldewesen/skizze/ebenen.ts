@@ -19,12 +19,16 @@ import type { Fernmeldenetz } from '../fernmeldeskizze';
 export type Ebenenfilter = 'alle' | 'sprechfunk' | 'leitergebunden' | 'daten' | 'luecken';
 export type Ebene = Exclude<Ebenenfilter, 'alle' | 'luecken'>;
 
-export const EBENENFILTER: readonly { wert: Ebenenfilter; label: string }[] = [
+/**
+ * Die Leiste „Ebenen“ der Werkzeugleiste. „Nur Lücken“ steht seit LLH-2603 im gemeinsamen Kopf
+ * der Pläne (`fernmeldewesen/PlanKopf.tsx`) und wirkt dort zusätzlich zur Ebene
+ * ({@link schneideVoll}); der Filter `luecken` bleibt die Rechnung dafür.
+ */
+export const EBENENFILTER: readonly { wert: Exclude<Ebenenfilter, 'luecken'>; label: string }[] = [
   { wert: 'alle', label: 'Alle' },
   { wert: 'sprechfunk', label: 'Sprechfunk' },
   { wert: 'leitergebunden', label: 'Leitergebunden' },
   { wert: 'daten', label: 'Daten' },
-  { wert: 'luecken', label: 'Nur Lücken' },
 ];
 
 /** Das Schriftfeld als Element (wählbar, im Paneel bearbeitbar). */
@@ -171,4 +175,31 @@ export function hervorhebung(netz: Fernmeldenetz, key: string | null): Set<strin
   }
   if (key === SCHRIFTFELD || netz.bereiche.some((b) => b.key === key)) return h;
   return null;
+}
+
+/**
+ * Was im Ausschnitt eines Abschnitts voll steht (LLH-2603, `fernmeldewesen/ausschnitt.ts`): seine
+ * Stellen und Schienen, Stichleitungen und Verbindungen nur mit beiden Enden darin; Bereiche und
+ * Schriftfeld sind Rahmen und stehen immer voll.
+ */
+export function sichtbarImAusschnitt(
+  netz: Fernmeldenetz,
+  elemente: ReadonlySet<string>,
+): Set<string> {
+  const voll = new Set<string>([SCHRIFTFELD, ...netz.bereiche.map((b) => b.key)]);
+  for (const s of netz.stellen) if (elemente.has(s.key)) voll.add(s.key);
+  for (const s of netz.schienen) if (elemente.has(s.key)) voll.add(s.key);
+  for (const st of stichleitungen(netz)) {
+    if (voll.has(st.schiene) && voll.has(st.stelle)) voll.add(st.key);
+  }
+  for (const v of netz.verbindungen) if (voll.has(v.von) && voll.has(v.nach)) voll.add(v.key);
+  return voll;
+}
+
+/** Schnitt mehrerer Filter; `null` heißt „alles voll“ und schränkt nicht ein. */
+export function schneideVoll(...mengen: (Set<string> | null)[]): Set<string> | null {
+  const da = mengen.filter((m): m is Set<string> => m != null);
+  if (da.length === 0) return null;
+  const [erste, ...rest] = da;
+  return new Set([...erste].filter((k) => rest.every((m) => m.has(k))));
 }

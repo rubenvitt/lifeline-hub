@@ -1,6 +1,15 @@
 import { Breadcrumb, Button, Flex, Space, Typography } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type Key } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type Key,
+  type RefObject,
+} from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { AbrufZustand } from '../api/abrufZustand';
@@ -35,7 +44,11 @@ import { baueFernmeldenetz, type Fernmeldenetz } from '../fernmeldewesen/fernmel
 import FernmeldeskizzeBild from '../fernmeldewesen/FernmeldeskizzeBild';
 import FunkplanTabelleAnsicht from '../fernmeldewesen/FunkplanTabelle';
 import { EingabeAmOrtBereich } from '../fernmeldewesen/eingabeAmOrt/EingabeAmOrt';
-import { baueFunkplanTabelle, type FunkplanTabelle } from '../fernmeldewesen/funkplanTabelle';
+import {
+  baueFunkplanTabelle,
+  funkplanTabelleSicht,
+  type FunkplanTabelle,
+} from '../fernmeldewesen/funkplanTabelle';
 import SprechgruppeBearbeitenDialog from '../fernmeldewesen/SprechgruppeBearbeitenDialog';
 import SprechgruppeEntfernenDialog from '../fernmeldewesen/SprechgruppeEntfernenDialog';
 import SprechgruppeZuordnenDialog from '../fernmeldewesen/SprechgruppeZuordnenDialog';
@@ -63,6 +76,19 @@ import {
 } from '../fernmeldewesen/funkplan';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import { countLuecken, type Luecke, type Verbindung } from '../fernmeldewesen/luecken';
+import {
+  ausschnittOptionen,
+  bildeAusschnitt,
+  imAusschnitt,
+  lueckenImAusschnitt,
+} from '../fernmeldewesen/ausschnitt';
+import PlanKopf from '../fernmeldewesen/PlanKopf';
+import {
+  skizzenLueckenZiele,
+  type SkizzenLueckenZiel,
+} from '../fernmeldewesen/skizze/lueckenZiele';
+import { useLueckenFolgeImDom, useLueckenFolgeListe } from '../fernmeldewesen/useLueckenFolge';
+import { usePlanSicht } from '../fernmeldewesen/usePlanSicht';
 import { anzahl } from '../anzeige/anzahl';
 import type { SkizzenAktionen } from '../fernmeldewesen/skizzenAktionen';
 import {
@@ -294,9 +320,9 @@ const UMFANG: { quelle: 'abschnitte' | 'einheiten'; wort: string }[] = [
 ];
 
 /**
- * Der Funkplan als Tabelle je Sprechgruppe (LLH-2602) mit der Bedienung der Kanalbelegung: ohne
- * Schreibweg steht der Grund einmal über der Tabelle, gelöste Teilnehmer halten ihren Platz
- * (`rootProps` der Haltefolge, LLH-2413).
+ * Der Funkplan als Tabelle je Sprechgruppe (LLH-2602) mit der Bedienung der Kanalbelegung;
+ * gelöste Teilnehmer halten ihren Platz (`rootProps` der Haltefolge, LLH-2413). Ohne Schreibweg
+ * nennt der Plankopf den Grund einmal.
  */
 function FunkplanBereich({
   tabelle,
@@ -305,6 +331,7 @@ function FunkplanBereich({
   druckt,
   bedienung,
   kanal,
+  wurzel,
 }: {
   tabelle: FunkplanTabelle;
   ladend: boolean;
@@ -312,8 +339,10 @@ function FunkplanBereich({
   druckt: boolean;
   bedienung: KanalBedienung | null;
   kanal: ReturnType<typeof useKanalTeilnehmer>;
+  /** Wurzel der ‹ ›-Folge im Plankopf (LLH-2603): alle `data-luecke` darunter. */
+  wurzel: RefObject<HTMLDivElement | null>;
 }) {
-  const { token, rollen } = useRollen();
+  const { rollen } = useRollen();
   if (ladend && tabelle.bloecke.length === 0) return <SeitenSkeleton />;
   if (tabelle.bloecke.length === 0) {
     return (
@@ -323,12 +352,7 @@ function FunkplanBereich({
     );
   }
   return (
-    <div data-lfh="funkplan" {...kanal.rootProps}>
-      {bedienung?.aktionen === null && bedienung.gesperrtGrund && (
-        <div style={{ color: rollen.gedaempft, marginBottom: token.marginXS }}>
-          {bedienung.gesperrtGrund}
-        </div>
-      )}
+    <div ref={wurzel} data-lfh="funkplan" {...kanal.rootProps}>
       <KanalTeilnehmerKontext.Provider value={kanal.kontext}>
         <FunkplanTabelleAnsicht tabelle={tabelle} druckt={druckt} bedienung={bedienung} />
       </KanalTeilnehmerKontext.Provider>
@@ -356,6 +380,8 @@ function SkizzenBereich({
   onHalten,
   sprechgruppenplan,
   schreibGrund,
+  nurLuecken,
+  ausschnitt,
 }: {
   abschnitte: AbrufZustand;
   netz: Fernmeldenetz;
@@ -373,6 +399,9 @@ function SkizzenBereich({
   onHalten: (halten: boolean) => void;
   /** Die Kanalbelegung: die Skizze liest daraus die Vollständigkeit der Teilnehmer (LLH-2413). */
   sprechgruppenplan: readonly SprechgruppenZeile[];
+  /** Sicht aus dem gemeinsamen Kopf (LLH-2603). */
+  nurLuecken: boolean;
+  ausschnitt: ReadonlySet<string> | null;
 }) {
   const { rollen } = useRollen();
   if (abschnitte === 'laden') return <SeitenSkeleton />;
@@ -398,6 +427,8 @@ function SkizzenBereich({
       onHalten={onHalten}
       sprechgruppenplan={sprechgruppenplan}
       schreibGrund={schreibGrund}
+      nurLuecken={nurLuecken}
+      ausschnitt={ausschnitt}
     />
   );
 }
@@ -484,6 +515,44 @@ export default function FunkplanPage() {
   const aktionen = useSkizzenAktionen(einsatzId, darfSkizzeSchreiben);
   // Das in der Skizze gewählte Element; das Lücken-Paneel setzt es von außen (Spec „Lücken am Bild“).
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
+
+  // ── Gemeinsamer Kopf der Pläne (LLH-2603) ───────────────────────────────────────────────────
+  // „Nur Lücken“ und Ausschnitt stehen in der Adresse; der Zähler zählt im Ausschnitt dieselben
+  // Lücken wie das Paneel (`countLuecken`), ‹ › wählt in der Skizze das Element der Lücke.
+  const planSicht = usePlanSicht();
+  const ausschnitt = useMemo(
+    () =>
+      bildeAusschnitt(
+        { abschnitte, einheiten, fuehrungsstelle, stellen, skizze: skizzenDaten },
+        planSicht.ausschnitt,
+      ),
+    [abschnitte, einheiten, fuehrungsstelle, stellen, skizzenDaten, planSicht.ausschnitt],
+  );
+  const lueckenImKopf = useMemo(() => {
+    const imA = lueckenImAusschnitt(luecken, netz.luecken, ausschnitt);
+    return countLuecken(imA.luecken, imA.netz);
+  }, [luecken, netz.luecken, ausschnitt]);
+  const ausschnittWahl = useMemo(
+    () => ausschnittOptionen(abschnitte.zustand === 'daten' ? abschnitte.daten : []),
+    [abschnitte],
+  );
+  const skizzenZiele = useMemo(
+    () => skizzenLueckenZiele(netz, (k) => imAusschnitt(ausschnitt, k)),
+    [netz, ausschnitt],
+  );
+  const springeInSkizze = useCallback((z: SkizzenLueckenZiel) => {
+    setGewaehlt(z.element);
+    // Steht das Element schon gewählt (zwei Lücken an einem Element), holt die Fläche den Fokus
+    // nicht neu: dann direkt.
+    requestAnimationFrame(() =>
+      document
+        .querySelector<SVGGElement>(
+          `[data-lfh="skizze-element"][data-key="${CSS.escape(z.element)}"]`,
+        )
+        ?.focus(),
+    );
+  }, []);
+  const skizzenFolge = useLueckenFolgeListe(skizzenZiele, springeInSkizze);
   // Die Sprechgruppe, für die der Dialog „zuordnen“ offen ist (LLH-2432).
   const [zuordnenId, setZuordnenId] = useState<number | null>(null);
   const schliesseZuordnen = useCallback(() => setZuordnenId(null), []);
@@ -621,6 +690,18 @@ export default function FunkplanPage() {
       baueFunkplanTabelle({ ...quellen, stellen, skizze: skizzenDaten }, einsatzId, kanal.daten),
     [quellen, stellen, skizzenDaten, einsatzId, kanal.daten],
   );
+  // Ausschnitt und „Nur Lücken“ aus dem Plankopf (LLH-2603); die Anlage der Skizze druckt den
+  // Ausschnitt ganz, ohne „Nur Lücken“.
+  const tabelleSicht = useMemo(
+    () => funkplanTabelleSicht(tabelle, ausschnitt, planSicht.nurLuecken),
+    [tabelle, ausschnitt, planSicht.nurLuecken],
+  );
+  const anlage = useMemo(
+    () => funkplanTabelleSicht(tabelle, ausschnitt, false),
+    [tabelle, ausschnitt],
+  );
+  const tabellenWurzel = useRef<HTMLDivElement | null>(null);
+  const tabellenFolge = useLueckenFolgeImDom(tabellenWurzel);
 
   // Drucken im Seitenkopf (LLH-1836, `druck/AGENTS.md`, „Wortlaut und Platz“).
   const druckWege = useDruckNebenwege();
@@ -769,6 +850,21 @@ export default function FunkplanPage() {
                 },
                 ...(umfang ? [{ etikett: 'Umfang', wert: umfang }] : []),
               ]}
+            />
+
+            {/* Gemeinsamer Kopf der Pläne (LLH-2603): Lückenzähler mit ‹ ›, „Nur Lücken“,
+                Ausschnitt. Im Funkplan springt ‹ › über die Lücken am Ort der Tabelle. */}
+            <PlanKopf
+              grund={ansicht === 'tabelle' && !druckt ? zuordnenGrund : null}
+              luecken={lueckenImKopf}
+              folge={ansicht === 'skizze' ? skizzenFolge : tabellenFolge}
+              nurLuecken={planSicht.nurLuecken}
+              onNurLuecken={planSicht.setNurLuecken}
+              ausschnitt={{
+                wert: ausschnitt?.kennung ?? null,
+                optionen: ausschnittWahl,
+                onWechsel: planSicht.setAusschnitt,
+              }}
             />
 
             {/* ── Lücken ── im ersten Bild (1366 × 768, Panel offen). Jede Zahl aus denselben
@@ -1004,20 +1100,29 @@ export default function FunkplanPage() {
                 onHalten={onSkizzeHaelt}
                 sprechgruppenplan={sprechgruppenplan}
                 schreibGrund={zuordnenGrund}
+                nurLuecken={planSicht.nurLuecken}
+                ausschnitt={ausschnitt?.elemente ?? null}
               />
             ) : (
               <FunkplanBereich
-                tabelle={tabelle}
+                tabelle={tabelleSicht}
                 ladend={
                   quellen.abschnitte.zustand === 'laden' ||
                   quellen.einheiten.zustand === 'laden' ||
                   quellen.sprechgruppen.zustand === 'laden' ||
                   quellen.fuehrungsstelle.zustand === 'laden'
                 }
-                leerText={leerTextFuer(quellen)}
+                leerText={
+                  tabelle.bloecke.length === 0
+                    ? leerTextFuer(quellen)
+                    : planSicht.nurLuecken
+                      ? 'Keine Lücken'
+                      : 'Keine Sprechgruppe im Ausschnitt'
+                }
                 druckt={druckt}
                 bedienung={kanalBedienung}
                 kanal={kanal}
+                wurzel={tabellenWurzel}
               />
             )}
           </div>
@@ -1029,7 +1134,7 @@ export default function FunkplanPage() {
         {ansicht === 'skizze' && druckt && (
           <div data-lfh="druck-anlage">
             <Typography.Title level={2}>Anlage: Funkplan</Typography.Title>
-            <FunkplanTabelleAnsicht tabelle={tabelle} druckt bedienung={null} />
+            <FunkplanTabelleAnsicht tabelle={anlage} druckt bedienung={null} />
           </div>
         )}
         {/* Montiert nur, solange er offen ist: Auswahl und Ablehnung beginnen je Öffnen leer. Fällt

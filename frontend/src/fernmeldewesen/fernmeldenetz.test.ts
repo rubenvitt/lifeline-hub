@@ -21,9 +21,13 @@ import {
   type NetzStelle,
 } from './fernmeldeskizze';
 import { fahrzeug, mitglied } from '../test/fernmeldenetz';
+import { funkplanLuecken } from './funkplan';
 import {
   abschnitteOhneSprechgruppe,
+  countLuecken,
+  einheitenOhneFunkrufname,
   einheitenOhneSprechgruppe,
+  einheitenOhneTelefon,
   lokaleSprechgruppenOhneZuordnung,
   verbindungenOhneGemeinsameSprechgruppe,
 } from './luecken';
@@ -608,9 +612,33 @@ describe('baueFernmeldenetz · Lücken am Element (D11)', () => {
         ]),
       }),
     );
-    expect(stelleMit(netz, 'eh-10').luecken).toEqual([
+    expect(stelleMit(netz, 'eh-10').luecken.filter((l) => l.art === 'keine-gemeinsame')).toEqual([
       { art: 'keine-gemeinsame', text: 'keine gemeinsame Sprechgruppe', gegenstelle: 'ab-1' },
     ]);
+  });
+
+  it('Einheit ohne Rufname und ohne Telefon trägt beide Lücken am Kasten (LLH-2603)', () => {
+    const ohne = baueFernmeldenetz(
+      quellen({ einheiten: daten([einheit(10, { sprechgruppen: [DMO505] })]) }),
+    );
+    expect(lueckenArten(ohne, 'eh-10')).toEqual(['ohne-funkrufname', 'ohne-telefon']);
+    expect(stelleMit(ohne, 'eh-10').luecken.map((l) => l.text)).toEqual([
+      'kein Rufname',
+      'kein Telefon',
+    ]);
+
+    const mit = baueFernmeldenetz(
+      quellen({
+        einheiten: daten([
+          einheit(10, {
+            sprechgruppen: [DMO505],
+            funkrufname: 'Übung 1/83-1',
+            verbindungen: [{ id: 1, mittel: 'mobil', wert: '0170 0000000', hinweis: null }],
+          } as Partial<Einheit>),
+        ]),
+      }),
+    );
+    expect(lueckenArten(mit, 'eh-10')).toEqual([]);
   });
 
   it('Stelle ohne Sprechgruppe zählt nicht doppelt', () => {
@@ -665,12 +693,12 @@ describe('baueFernmeldenetz · Lücken am Element (D11)', () => {
     expect(netz.luecken.leitstelle.fehlt).toBe(false);
   });
 
-  it('Ohne jede Leitstelle hängt die Lücke am Netz, nicht an einem Element', () => {
+  it('Ohne jede Leitstelle hängt die Lücke am Kasten der Einsatzleitung (LLH-2603)', () => {
     const netz = baueFernmeldenetz(quellen());
-    expect(netz.luecken.leitstelle).toEqual({ zustand: 'daten', fehlt: true, element: null });
+    expect(netz.luecken.leitstelle).toEqual({ zustand: 'daten', fehlt: true, element: 'fs' });
     expect(lueckenAmBild(netz)).toEqual([
       {
-        element: null,
+        element: 'fs',
         luecke: { art: 'leitstelle', text: 'Leitstelle: keine Verbindung erfasst' },
       },
     ]);
@@ -764,6 +792,11 @@ describe('baueFernmeldenetz · Eigenschaft: Lücken am Bild zählen wie das Pane
     );
     expect(zahl('ein-teilnehmer')).toBe(netz.luecken.schienenMitEinemTeilnehmer.treffer.length);
     expect(zahl('leitstelle')).toBe(netz.luecken.leitstelle.fehlt ? 1 : 0);
+    expect(zahl('ohne-funkrufname')).toBe(einheitenOhneFunkrufname(q.einheiten).treffer.length);
+    expect(zahl('ohne-telefon')).toBe(einheitenOhneTelefon(q.einheiten).treffer.length);
+    // Ein Zähler (LLH-2603): jede gezählte Lücke steht genau einmal am Bild, an einem Element.
+    expect(amBild).toHaveLength(countLuecken(funkplanLuecken(q), netz.luecken).anzahl ?? -1);
+    for (const l of amBild) expect(l.element).not.toBeNull();
     // Jede Stichleitung zeigt auf ein Element, jede Lücke hängt an einem vorhandenen Element.
     const keys = new Set([...netz.stellen, ...netz.schienen].map((x) => x.key));
     for (const s of netz.schienen) for (const t of s.teilnehmer) expect(keys).toContain(t.element);

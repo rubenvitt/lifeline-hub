@@ -30,7 +30,9 @@ import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import { STELLENART_LABEL } from './kommunikationsplan';
 import {
   abschnitteOhneSprechgruppe,
+  einheitenOhneFunkrufname,
   einheitenOhneSprechgruppe,
+  einheitenOhneTelefon,
   kanalbelegung,
   leitstelleOhneVerbindung,
   lokaleSprechgruppenOhneZuordnung,
@@ -87,6 +89,8 @@ export type NetzRechte = Partial<Record<Rechtsquelle, boolean>>;
 export type ElementLueckeArt =
   | 'ohne-sprechgruppe'
   | 'keine-gemeinsame'
+  | 'ohne-funkrufname'
+  | 'ohne-telefon'
   | 'lokal-ohne-zuordnung'
   | 'ein-teilnehmer'
   | 'leitstelle';
@@ -95,6 +99,10 @@ export type ElementLueckeArt =
 export const LUECKE_TEXT: Record<ElementLueckeArt, string> = {
   'ohne-sprechgruppe': 'keine Sprechgruppe',
   'keine-gemeinsame': 'keine gemeinsame Sprechgruppe',
+  // LLH-2603 (Ruben 15.12.): auch Rufname und Telefon stehen am Element, damit die Skizze dieselbe
+  // Zahl trägt wie die anderen Pläne. Nur das Wort, nie eine Nummer (Regel „Fernmeldeskizze“).
+  'ohne-funkrufname': 'kein Rufname',
+  'ohne-telefon': 'kein Telefon',
   'lokal-ohne-zuordnung': 'ohne Zuordnung',
   'ein-teilnehmer': 'nur ein Teilnehmer',
   leitstelle: 'Leitstelle: keine Verbindung erfasst',
@@ -270,7 +278,10 @@ export interface FehlendeNetzQuelle {
 
 export interface NetzLuecken {
   schienenMitEinemTeilnehmer: Luecke<Sprechgruppe>;
-  /** `element`: die Leitstelle, an der die Lücke steht; `null`, wenn es keine gibt. */
+  /**
+   * `element`: wo die Lücke steht, die erste Leitstelle oder, gibt es keine, die Einsatzleitung
+   * (`fs`, LLH-2603); `null` nur ohne Fläche.
+   */
   leitstelle: { zustand: AbrufZustand; fehlt: boolean; element: string | null };
 }
 
@@ -630,6 +641,12 @@ export function baueFernmeldenetz(q: FernmeldenetzQuellen): Fernmeldenetz {
   for (const e of einheitenOhneSprechgruppe(q.einheiten).treffer) {
     haenge(`eh-${e.id}`, 'ohne-sprechgruppe');
   }
+  for (const e of einheitenOhneFunkrufname(q.einheiten).treffer) {
+    haenge(`eh-${e.id}`, 'ohne-funkrufname');
+  }
+  for (const e of einheitenOhneTelefon(q.einheiten).treffer) {
+    haenge(`eh-${e.id}`, 'ohne-telefon');
+  }
   for (const v of verbindungenOhneGemeinsameSprechgruppe(
     q.abschnitte,
     q.einheiten,
@@ -653,9 +670,10 @@ export function baueFernmeldenetz(q: FernmeldenetzQuellen): Fernmeldenetz {
   }
   const einTeilnehmer = schienenMitEinemTeilnehmer(q);
   for (const s of einTeilnehmer.treffer) haenge(`sg-${s.id}`, 'ein-teilnehmer');
-  // Eine Lücke, nicht eine je Leitstelle: das Paneel nennt sie einmal.
+  // Eine Lücke, nicht eine je Leitstelle: das Paneel nennt sie einmal. Gibt es keine Leitstelle,
+  // steht sie am Kasten der Einsatzleitung (LLH-2603, Ruben 15.12.).
   const ersteLeitstelle =
-    stellen.find((s) => s.art === 'extern' && s.stellenart === 'leitstelle')?.key ?? null;
+    stellen.find((s) => s.art === 'extern' && s.stellenart === 'leitstelle')?.key ?? 'fs';
   const leitstelleElement = leitstelleUrteil.fehlt ? ersteLeitstelle : null;
   if (leitstelleElement) haenge(leitstelleElement, 'leitstelle');
 

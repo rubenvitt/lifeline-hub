@@ -10,6 +10,7 @@ import { telefonVerbindungen } from '../components/verbindungen';
 import { fuehrungsstelleErfasst, FUEHRUNGSSTELLE_STELLE } from '../einsatz/fuehrungsstelle';
 import { einheitDetailPfad, einsatzabschnittePfad, einsatzdatenPfad } from '../routing/deeplinks';
 import { nichtGeladen } from '../offline/lagebildKuerzung';
+import type { Ausschnitt } from './ausschnitt';
 import type { FunkplanQuellen } from './funkplan';
 import {
   einheitenOhneFunkrufname,
@@ -541,5 +542,35 @@ export function baueFunkplanTabelle(
       kanal: null,
     });
   }
+  return { bloecke };
+}
+
+/** Trägt die Zeile eine Lücke am Ort? */
+function hatLuecke(z: FunkplanTabellenZeile): boolean {
+  const l = z.luecken;
+  return l.ohneFunkrufname || l.ohneTelefon || l.ohneSprechgruppe || l.keineGemeinsameMit != null;
+}
+
+/**
+ * Die Sicht aus dem gemeinsamen Kopf der Pläne (LLH-2603) auf die Tabelle. Ein Ausschnitt zeigt
+ * nur seine Stellen und deren Sprechgruppen (Regel in `ausschnitt.ts`), „Nur Lücken“ nur Zeilen
+ * und Blöcke mit Lücke. Laufende Nummern und „auch in“ bleiben die des ganzen Plans: der Ausdruck
+ * und die Fassung sprechen dieselben Nummern.
+ */
+export function funkplanTabelleSicht(
+  tabelle: FunkplanTabelle,
+  ausschnitt: Pick<Ausschnitt, 'elemente' | 'sprechgruppen'> | null,
+  nurLuecken: boolean,
+): FunkplanTabelle {
+  if (!ausschnitt && !nurLuecken) return tabelle;
+  const bloecke = tabelle.bloecke.flatMap((b) => {
+    if (ausschnitt && b.sprechgruppe && !ausschnitt.sprechgruppen.has(b.sprechgruppe.id)) return [];
+    const zeilen = b.zeilen.filter(
+      (z) => (!ausschnitt || ausschnitt.elemente.has(z.stelle)) && (!nurLuecken || hatLuecke(z)),
+    );
+    const blockLuecke = b.einTeilnehmer || b.ohneZuordnung;
+    if (zeilen.length === 0 && !(blockLuecke && (nurLuecken || b.zeilen.length === 0))) return [];
+    return [{ ...b, zeilen }];
+  });
   return { bloecke };
 }
