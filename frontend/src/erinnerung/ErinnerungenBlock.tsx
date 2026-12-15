@@ -222,7 +222,11 @@ export default function ErinnerungenBlock({
     <section
       aria-label="Erinnerungen"
       data-lfh="eingaenge-erinnerungen"
-      style={{ marginBlock: token.marginSM }}
+      style={{
+        marginBlock: token.marginSM,
+        paddingBlockEnd: token.paddingXXS,
+        borderBottom: `1px solid ${token.colorBorderSecondary}`,
+      }}
     >
       <Stapel richtung="zeile" ausrichten="mitte" verteilen="between" abstand="xs">
         <Augenbraue als="h3">Erinnerungen</Augenbraue>
