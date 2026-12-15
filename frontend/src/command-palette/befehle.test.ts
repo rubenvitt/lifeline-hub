@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   baueBefehle,
+  SCHNELLAKTION_IDS,
   kuerzelFuerTastaturAktion,
   tastaturAktionFuerEreignis,
   TASTATUR_AKTIONEN,
@@ -255,6 +256,59 @@ describe('baueBefehle — Schnellaktionen', () => {
       'aktion:infotelefon-anruf',
     ]);
   });
+  describe('Dialogzeile „Erinnerung anlegen“ (LLH-2312)', () => {
+    const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)';
+
+    it('öffnet den Dialog statt zu springen, zählt und steht hinter der festen Folge', () => {
+      const oeffneDialog = vi.fn();
+      const zaehle = vi.fn();
+      const k = kontext({ oeffneDialog, zaehleSchnellaktion: zaehle });
+      const b = baueBefehle(k);
+      const zeile = b.find((x) => x.id === 'aktion:erinnerung-anlegen');
+      expect(zeile).toMatchObject({
+        gruppe: 'schnellaktionen',
+        label: 'Erinnerung anlegen',
+        kontext: 'Erinnerungen',
+        kuerzel: 'Strg+Shift+E',
+      });
+      expect(zeile!.ziel).toBeUndefined();
+      expect(zeile!.schlagworte).toEqual(expect.arrayContaining(['wecker', 'frist', 'termin']));
+      zeile!.ausfuehren();
+      expect(oeffneDialog).toHaveBeenCalledWith('erinnerung-anlegen');
+      expect(zaehle).toHaveBeenCalledWith('aktion:erinnerung-anlegen');
+      expect(k.navigate).not.toHaveBeenCalled();
+      const ids = b.map((x) => x.id).filter((id) => id.startsWith('aktion:'));
+      expect(ids[ids.length - 1]).toBe('aktion:erinnerung-anlegen');
+    });
+
+    it('zeigt am Mac ⌘⇧E', () => {
+      const b = baueBefehle(kontext({ oeffneDialog: vi.fn(), userAgent: MAC }));
+      expect(b.find((x) => x.id === 'aktion:erinnerung-anlegen')?.kuerzel).toBe('⌘⇧E');
+    });
+
+    it('fehlt ohne Öffner, ohne Schreibrecht in den Erinnerungen und ohne Freigabe', () => {
+      const id = 'aktion:erinnerung-anlegen';
+      expect(baueBefehle(kontext()).some((x) => x.id === id)).toBe(false);
+      expect(
+        baueBefehle(
+          kontext({ oeffneDialog: vi.fn(), darfSchreibenIn: (m) => m !== 'erinnerungen' }),
+        ).some((x) => x.id === id),
+      ).toBe(false);
+      expect(
+        baueBefehle(
+          kontext({
+            oeffneDialog: vi.fn(),
+            freigaben: freigabenFixture({ erinnerungen: { zugriff: false } }),
+          }),
+        ).some((x) => x.id === id),
+      ).toBe(false);
+    });
+
+    it('zählt mit: die Id gehört zu den Schnellaktionen', () => {
+      expect(SCHNELLAKTION_IDS).toContain('aktion:erinnerung-anlegen');
+    });
+  });
+
   /**
    * Die Ziele stammen aus `routing/deeplinks.ts`: `/unfallhilfsstellen` und
    * `/bereitstellungsraeume` zeigen auf Seiten, die `?neu=1` nicht lesen, die Schnellaktion

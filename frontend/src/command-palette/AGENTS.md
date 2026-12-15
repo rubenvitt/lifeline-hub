@@ -79,3 +79,11 @@ Gilt für `frontend/src/command-palette/`, ergänzt `frontend/AGENTS.md`. Pfade 
   `Outlet`-Context weiter.
   Funkplan und Kommunikationsplan gehören zum Fernmeldewesen (LLH-1180, `SEITE_MODUL` im Guard).
   „Anruf erfassen“ trägt seit i6k6mzed das eigene Modul `infotelefon` (`InfotelefonPage.tsx`).
+- **Dialogzeilen** (`DIALOG_SCHNELLAKTIONEN` in `befehle.ts`, LLH-2312): eine Schnellaktion, die
+  nicht springt, sondern einen Dialog über der aktuellen Seite öffnet („Erinnerung anlegen“). Eigene
+  Tabelle ohne `pfad` und `parameter`, also außerhalb des Guards; sie steht in derselben Gruppe und
+  derselben Ordnung nach Nutzung, die feste Folge setzt sie hinter `SCHNELLAKTIONEN`. Die Palette
+  lebt über dem Einsatzrahmen und ruft den Dialog über `oeffneDialog` im Kontext, das `useBefehle`
+  als Fensterereignis mit `einsatzId` schickt (`erinnerung/ereignis.ts`); ohne Öffner (außerhalb
+  eines Einsatzes, Gerät) fehlt die Zeile. Sie trägt die Marke des Tastenkürzels, das denselben
+  Dialog öffnet, und keine `ziel` (Strg/⌘+↵ bleibt wirkungslos).

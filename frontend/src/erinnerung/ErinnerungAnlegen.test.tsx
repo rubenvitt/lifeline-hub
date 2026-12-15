@@ -8,7 +8,6 @@ import { einsatzFixture, freigabenFixture } from '../test/fixtures';
 import {
   ERINNERUNG_ANLEGEN_EVENT,
   ErinnerungAnlegenProvider,
-  erinnerungKuerzelMarke,
   erinnerungsTitel,
   useBezugAnmelden,
   useErinnerungAnlegen,
@@ -96,11 +95,6 @@ describe('ErinnerungAnlegen', () => {
     expect(lang.startsWith('Meldung #12: Zeile eins x')).toBe(true);
     expect(lang.endsWith('…')).toBe(true);
     expect(erinnerungsTitel({ typ: 'auftrag', id: 3, lfdNr: null, text: '' })).toBe('Auftrag');
-  });
-
-  it('nennt das Kürzel je Plattform', () => {
-    expect(erinnerungKuerzelMarke(true)).toBe('⌘⇧E');
-    expect(erinnerungKuerzelMarke(false)).toBe('Strg+Shift+E');
   });
 
   it('bietet ohne Schreibrecht keinen Weg an und überhört das Kürzel', async () => {

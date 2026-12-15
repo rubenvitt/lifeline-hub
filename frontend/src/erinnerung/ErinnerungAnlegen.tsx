@@ -19,6 +19,7 @@ import { useCommandPaletteOptional } from '../command-palette/CommandPaletteProv
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import { Kennung, schriftStil, useRollen } from '../components/instrument';
 import { darfZielmodulSchreiben } from '../einsatz/schreibrecht';
+import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { useFunktionsVorschlaege } from '../fuehrung/useFunktionsVorschlaege';
 import { useGeraetDarf } from '../geraet/geraetSicht';
 import { IconKreuz } from '../icons';
@@ -29,6 +30,7 @@ import {
   erinnerungStartwerte,
   type ErinnerungFormWerte,
 } from './ErinnerungFormular';
+import { ERINNERUNG_ANLEGEN_EVENT } from './ereignis';
 
 /**
  * Erinnerung von überall anlegen (LLH-2312, Entwurf
@@ -48,8 +50,7 @@ export interface ErinnerungBezug {
   text: string;
 }
 
-/** Fensterereignis der Sprungpalette: `detail.einsatzId` muss der Einsatz des Rahmens sein. */
-export const ERINNERUNG_ANLEGEN_EVENT = 'lfh:erinnerung-anlegen';
+export { ERINNERUNG_ANLEGEN_EVENT };
 
 const BEZUG_WORT: Record<ErinnerungBezug['typ'], string> = {
   meldung: 'Meldung',
@@ -71,14 +72,10 @@ export function erinnerungsTitel(b: ErinnerungBezug): string {
   return ganz.length > 80 ? `${ganz.slice(0, 77)}…` : ganz;
 }
 
-/** Strg+Shift+E, am Mac ⌘⇧E; kein Alt (AltGr+E ist „€“). */
+/** Strg+Shift+E, am Mac ⌘⇧E; kein Alt (AltGr+E ist „€“). Die Marke trägt die Palettenzeile
+ *  (`DIALOG_SCHNELLAKTIONEN` in `command-palette/befehle.ts`). */
 export function istErinnerungKuerzel(e: KeyboardEvent): boolean {
   return (e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (e.key === 'e' || e.key === 'E');
-}
-
-/** Die Kürzelmarke an der Palettenzeile, mit derselben Plattformweiche wie die Palette. */
-export function erinnerungKuerzelMarke(apple: boolean): string {
-  return apple ? '⌘⇧E' : 'Strg+Shift+E';
 }
 
 interface Wert {
@@ -128,7 +125,9 @@ export function ErinnerungAnlegenProvider({
 }) {
   const geraetDarf = useGeraetDarf();
   const darf =
-    darfZielmodulSchreiben(einsatz, 'erinnerungen', freigaben) && geraetDarf('fremde-module');
+    darfZielmodulSchreiben(einsatz, 'erinnerungen', freigaben) &&
+    istKeyFreigegeben('erinnerungen', freigaben) &&
+    geraetDarf('fremde-module');
   const palette = useCommandPaletteOptional();
   const paletteOffen = palette?.offen ?? false;
   const [auftrag, setAuftrag] = useState<{ bezug: ErinnerungBezug | null } | null>(null);

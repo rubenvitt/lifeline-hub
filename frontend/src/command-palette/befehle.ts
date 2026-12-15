@@ -58,7 +58,7 @@ import {
 } from '../routing/deeplinks';
 import { GRUPPE_MERKBAR, sprungZu } from './typen';
 import { ordneNachNutzung } from './schnellaktionZaehler';
-import type { Befehl, BefehlKontext, Oeffnung, TastaturAktionId } from './typen';
+import type { Befehl, BefehlKontext, Oeffnung, SchnellDialog, TastaturAktionId } from './typen';
 import type { ThemeModus } from '../theme/ThemeModeProvider';
 import type { Dichte } from '../theme/tokens';
 import { HELLIGKEIT_OPTIONEN } from '../theme/darstellungOptionen';
@@ -320,8 +320,38 @@ export function schnellaktionId(a: { kennung?: string; modulKey: string }): stri
   return `aktion:${a.kennung ?? a.modulKey}`;
 }
 
+/**
+ * Schnellaktionen, die NICHT springen, sondern einen Dialog über der aktuellen Seite öffnen
+ * (LLH-2312, Entwurf `docs/superpowers/specs/2026-12-15-dcz6t7i2-erinnerungen-ueberall-design.md`).
+ * Eigene Tabelle, weil der Guard `schnellaktionen.guard.test.ts` je Sprungzeile einen Leser ihres
+ * Parameters auf der Zielseite verlangt; eine Dialogzeile hat keine Zielseite. Ihren Hörer prüft
+ * `befehle.test.ts`. Sie stehen mit den Sprungzeilen in EINER Gruppe und EINER Ordnung nach
+ * Nutzung, die feste Folge setzt sie hinter die Tabelle.
+ */
+export const DIALOG_SCHNELLAKTIONEN: {
+  modulKey: ModulKey;
+  dialog: SchnellDialog;
+  kennung: string;
+  label: string;
+  schlagworte: string[];
+  /** Die Marke des Tastenkürzels, das denselben Dialog öffnet. */
+  kuerzel: (apple: boolean) => string;
+}[] = [
+  {
+    modulKey: 'erinnerungen',
+    dialog: 'erinnerung-anlegen',
+    kennung: 'erinnerung-anlegen',
+    label: 'Erinnerung anlegen',
+    schlagworte: ['wecker', 'frist', 'termin', 'wiedervorlage', 'erinnerung'],
+    kuerzel: (apple) => (apple ? '⌘⇧E' : 'Strg+Shift+E'),
+  },
+];
+
 /** Alle Befehls-Ids der Schnellaktionen; die Zählung (`schnellaktionZaehler.ts`) räumt gegen sie auf. */
-export const SCHNELLAKTION_IDS: readonly string[] = SCHNELLAKTIONEN.map(schnellaktionId);
+export const SCHNELLAKTION_IDS: readonly string[] = [
+  ...SCHNELLAKTIONEN.map(schnellaktionId),
+  ...DIALOG_SCHNELLAKTIONEN.map(schnellaktionId),
+];
 
 const THEME_BEFEHLE: { id: string; label: string; modus: ThemeModus; icon: Icon }[] = [
   { id: 'theme:system', label: 'Darstellung: System', modus: 'system', icon: IconMonitor },
@@ -589,12 +619,36 @@ export function baueBefehle(k: BefehlKontext): Befehl[] {
     //    zeigte eine Schnellaktion auf ein unfertiges Modul.
     // Nach Nutzung geordnet, bei Gleichstand die feste Folge der Tabelle (y3zh5ymv D5). Die
     // Folge gilt in der Startansicht und als Gleichstandsachse der Suche (Eingabeindex).
-    const geordnet = ordneNachNutzung(
-      SCHNELLAKTIONEN,
+    const geordnet = ordneNachNutzung<
+      (typeof SCHNELLAKTIONEN)[number] | (typeof DIALOG_SCHNELLAKTIONEN)[number]
+    >(
+      [...SCHNELLAKTIONEN, ...DIALOG_SCHNELLAKTIONEN],
       schnellaktionId,
       k.schnellaktionZaehlung ?? {},
     );
     for (const a of geordnet) {
+      if ('dialog' in a) {
+        // Dialogzeile (LLH-2312): Schreibrecht im Modul und dessen Freigabe, dazu ein Öffner.
+        const oeffne = k.oeffneDialog;
+        const m = modulRegistry.find((x) => x.key === a.modulKey);
+        if (!oeffne || !k.darfSchreibenIn?.(a.modulKey)) continue;
+        if (!m || !istModulFreigegeben(m, k.freigaben)) continue;
+        const id = schnellaktionId(a);
+        befehle.push({
+          id,
+          gruppe: 'schnellaktionen',
+          label: a.label,
+          kontext: m.label,
+          icon: m.icon,
+          schlagworte: a.schlagworte,
+          kuerzel: a.kuerzel(istApplePlattform(k.userAgent ?? '')),
+          ausfuehren: () => {
+            k.zaehleSchnellaktion?.(id);
+            oeffne(a.dialog);
+          },
+        });
+        continue;
+      }
       if (!schnellaktionErlaubt(a, k)) continue;
       const m = modulRegistry.find((x) => x.key === a.modulKey);
       if (!m || !istModulFreigegeben(m, k.freigaben)) continue;
