@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type FocusEvent,
+  type ReactNode,
 } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,10 +20,12 @@ import {
   ANRUFE_PAGE_SIZE,
   anrufOrdnung,
   anrufSeite,
+  bearbeiteAnruf,
   loadAnruf,
   loadAnrufe,
   loadAnrufZaehler,
   setzeAnrufStatus,
+  type AnrufAenderung,
   type AnrufEingabe,
 } from '../api/infotelefon';
 import { einsatzKeys } from '../api/queryKeys';
@@ -51,6 +54,11 @@ import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import AnrufErfassung from '../infotelefon/AnrufErfassung';
+import AnrufBearbeiten from '../infotelefon/AnrufBearbeiten';
+import FruehereFassungen from '../infotelefon/FruehereFassungen';
+import type { WeitereAktionen } from '../components/Datensicht';
+import { ZeilenMenueAusloeser } from '../components/ZeilenMenueAusloeser';
+import { useDatensatzKontextMenue } from '../components/useDatensatzKontextMenue';
 import { funkprotokollFolge, useFunkprotokollLauf } from '../components/useFunkprotokollLauf';
 import { fensterOptionen, useKopfAnnehmen } from '../components/fensterBeideRichtungen';
 import { useKopfBeimVerlassen, zumKopf } from '../components/listenFenster';
@@ -125,6 +133,21 @@ const SEITE = { titel: modulName(MODUL), mitArtikel: `das ${modulName(MODUL)}` }
 function statusOptionen(a: InfotelefonAnruf): InfotelefonStatus[] {
   if (a.status === 'offen') return ['offen', 'erledigt'];
   return a.rueckruf ? ['erledigt', 'offen'] : ['erledigt'];
+}
+
+/**
+ * Meta des Anrufs: Name und Rückrufnummer, dahinter die Marke „bearbeitet“, sobald es eine frühere
+ * Fassung gibt (LLH-2311); sie öffnet die früheren Fassungen.
+ */
+function anrufMeta(einsatzId: number, a: InfotelefonAnruf): ReactNode {
+  const text = [a.anrufer_name, a.rueckruf].filter(Boolean).join(' · ');
+  if (a.fassung <= 1) return text || undefined;
+  return (
+    <>
+      {text && <span>{text} </span>}
+      <FruehereFassungen einsatzId={einsatzId} anruf={a} />
+    </>
+  );
 }
 
 /** Zeile eines Anrufs, der noch nicht im Protokoll steht: Anliegen und Notiz, wie im Protokoll. */
@@ -298,6 +321,15 @@ export default function InfotelefonPage() {
       return invalidate();
     },
   });
+  // Bearbeiten (LLH-2311): nur online, ändert Bestehendes (ADR-0008). Auch ein 409 lädt neu: der
+  // Dialog sieht die neuere Fassung und bietet „Neuen Stand übernehmen“ an.
+  const [bearbeitetId, setBearbeitetId] = useState<number | null>(null);
+  const bearbeitenMutation = useMutation({
+    mutationFn: (v: { id: number; aenderung: AnrufAenderung }) =>
+      bearbeiteAnruf(einsatzId, v.id, v.aenderung),
+    onSuccess: () => message.success('Anruf gespeichert'),
+    onSettled: () => invalidate(),
+  });
   const statusMutation = useMutation({
     mutationFn: (v: { id: number; status: InfotelefonStatus }) =>
       setzeAnrufStatus(einsatzId, v.id, v.status),
@@ -331,6 +363,30 @@ export default function InfotelefonPage() {
     hierErfasst,
     kopfImFenster,
   );
+  // ⋮ und Kontextmenü der Zeile aus einer Beschreibung (Spec `datensatz-aktionsmenue`): bearbeiten
+  // darf, wer erfassen darf, an jedem Anruf (LLH-2311, Entwurf D3); am Spiegel und am
+  // abgeschlossenen Einsatz nicht (`darfImEinsatzSchreiben`).
+  const darfBearbeiten =
+    einsatzQuery.data != null && darfImEinsatzSchreiben(einsatzQuery.data, 'infotelefon');
+  const zeilenMenue: WeitereAktionen<InfotelefonAnruf> = {
+    eintraege: () => (darfBearbeiten ? [{ key: 'bearbeiten', label: 'Bearbeiten' }] : []),
+    zugaenglicherName: (a) =>
+      `Aktionen zu Anruf ${ANLIEGEN_LABEL[a.anliegen]} ${zeitpunkt(a.eingang_at, konventionen)}`,
+    onWahl: (key, a) => {
+      if (key !== 'bearbeiten') return;
+      bearbeitenMutation.reset();
+      setBearbeitetId(a.id);
+    },
+  };
+  const kontext = useDatensatzKontextMenue<InfotelefonAnruf>({
+    finde: (k) => sichtbar.find((a) => a.id === k),
+    schluessel: (a) => a.id,
+    eintraege: zeilenMenue.eintraege,
+    zugaenglicherName: zeilenMenue.zugaenglicherName,
+    onWahl: zeilenMenue.onWahl,
+  });
+  const bearbeiteterAnruf =
+    bearbeitetId == null ? undefined : gefiltert.find((a) => a.id === bearbeitetId);
 
   /**
    * „Ältere laden“ / „Neuere laden“ (LLH-1886): Die geholte Seite antwortet auf eine eigene
@@ -582,6 +638,18 @@ export default function InfotelefonPage() {
           </>
         )}
         {statusMutation.error != null && <SpeicherFehler fehler={statusMutation.error} />}
+        {bearbeiteterAnruf && (
+          <AnrufBearbeiten
+            key={bearbeiteterAnruf.id}
+            anruf={bearbeiteterAnruf}
+            speicherung={bearbeitenMutation}
+            onSpeichern={(aenderung) =>
+              bearbeitenMutation.mutateAsync({ id: bearbeiteterAnruf.id, aenderung })
+            }
+            onSchliessen={() => setBearbeitetId(null)}
+          />
+        )}
+        {kontext.menue}
         <DeeplinkHinweis lage={deeplinkHinweis} sache="Anruf" />
         <BeantragtListe
           titel="Nicht gesendet"
@@ -641,9 +709,15 @@ export default function InfotelefonPage() {
                   // Die Fläche inline wie im ETB: der Baustein setzt seinen Grund selbst, die
                   // Klassenregel in `index.css` erreicht ihn nicht und liefert nur die Linie (LFH-698).
                   style={a.id === hervorgehoben ? { background: rollen.bedienFlaeche } : undefined}
+                  {...kontext.ausloeser(a)}
                   zeit={<ZeitAnzeige wert={a.eingang_at} />}
                   typwort={ANLIEGEN_LABEL[a.anliegen]}
-                  meta={[a.anrufer_name, a.rueckruf].filter(Boolean).join(' · ') || undefined}
+                  meta={anrufMeta(einsatzId, a)}
+                  menue={
+                    darfSchreiben ? (
+                      <ZeilenMenueAusloeser menue={zeilenMenue} zeile={a} />
+                    ) : undefined
+                  }
                   verfasser={
                     a.anliegen === 'vermisstensuche' && personenFrei ? (
                       <Link

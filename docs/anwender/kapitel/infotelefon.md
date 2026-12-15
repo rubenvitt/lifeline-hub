@@ -2,7 +2,7 @@
 titel: Informationstelefon
 gruppen: [fuehrung]
 reihenfolge: 540
-quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/infotelefon/, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/useModulFreigabe.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/api/queryKeys.ts, frontend/src/command-palette/, src/routes/infotelefon.rs, src/infotelefon/, src/einsatz/modul.rs, src/einsatz/schwaerzung_registry.rs, migrations/0302_infotelefon_modul.sql, frontend/src/api/client.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, src/instanz/spiegel/antrag.rs]
+quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/infotelefon/, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/useModulFreigabe.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/api/queryKeys.ts, frontend/src/command-palette/, src/routes/infotelefon.rs, src/infotelefon/, src/einsatz/modul.rs, src/einsatz/schwaerzung_registry.rs, migrations/0302_infotelefon_modul.sql, migrations/0468_infotelefon_anruf_fassung.sql, frontend/src/api/client.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, src/instanz/spiegel/antrag.rs]
 ---
 
 ## Überblick
@@ -32,12 +32,23 @@ Mitglieder des Einsatzes, erfassen dürfen Einsatzverwaltung und Führungsperson
    Kennzahl „offene Rückrufe“, sobald sie einen zählt.
 2. Beim Anruf die Statusanzeige „Rückruf offen“ auf „erledigt“ setzen.
 
+### Einen Anruf berichtigen
+
+1. Am Anruf im Anrufprotokoll ⋮ und „Bearbeiten“ wählen (oder Rechtsklick auf den Anruf).
+2. Im Dialog „Anruf bearbeiten“ „Anliegen“, „Notiz zum Anruf“, „Name“, „Rückrufnummer“ oder
+   „Uhrzeit“ ändern.
+
+   ![Dialog „Anruf bearbeiten“ mit den Angaben des Anrufs](../bilder/infotelefon/anruf-bearbeiten.png)
+
+3. „Speichern“ wählen. Der Anruf trägt danach die Marke „bearbeitet“; sie zeigt die früheren
+   Fassungen.
+
 ## Hintergrund
 
 ### Wer was darf
 
-Anrufe erfassen und Rückrufe erledigen Einsatzverwaltung und Führungspersonal, solange der Einsatz
-läuft. Einzelheiten stehen in [Rechte im Einsatz](rechte-im-einsatz.md). Das Informationstelefon
+Anrufe erfassen, bearbeiten und Rückrufe erledigen Einsatzverwaltung und Führungspersonal,
+solange der Einsatz läuft. Bearbeiten lässt sich jeder Anruf, nicht nur der selbst erfasste. Einzelheiten stehen in [Rechte im Einsatz](rechte-im-einsatz.md). Das Informationstelefon
 folgt allein der Freigabe des eigenen Moduls „Informationstelefon“: Wer es ausblendet oder auf eine
 Rolle beschränkt, tut das unter „Module“ in den Einstellungen des Einsatzes. Neue Anrufe anderer
 Plätze erreichen nur, wer das Informationstelefon öffnen darf.
@@ -48,6 +59,20 @@ einen einzelnen Anruf.
 ### Einsatztagebuch
 
 Anrufe schreiben nichts ins Einsatztagebuch; das Anrufprotokoll ist selbst der Nachweis.
+
+### Frühere Fassungen
+
+Wer einen Anruf bearbeitet, ersetzt nichts still: Die vorherige Fassung bleibt erhalten. Die Marke
+„bearbeitet“ am Anruf öffnet „Frühere Fassungen“: je Änderung Zeitpunkt und Person, darunter die
+Angaben, die sich geändert haben, mit ihrem Wert davor. Lesen können sie alle, die das
+Informationstelefon lesen.
+
+![Frühere Fassungen eines bearbeiteten Anrufs](../bilder/infotelefon/fruehere-fassungen.png)
+
+Den Status ändert der Dialog nicht, das bleibt bei der Statusanzeige. Solange ein Rückruf offen
+ist, braucht der Anruf seine „Rückrufnummer“. Hat jemand anderes den Anruf inzwischen gespeichert,
+steht im Dialog „Inzwischen von … geändert“; „Neuen Stand übernehmen“ lädt die neue Fassung, erst
+danach lässt sich speichern. Bei der Schwärzung fallen auch die Angaben der früheren Fassungen.
 
 ### Viele Anrufe
 
@@ -97,5 +122,5 @@ prüfen“; die Karte heißt „Abgelehnter Anruf: …“ mit dem Anliegen.
 Name und Rückrufnummer des Anrufers liegen bis zum Senden in der Warteschlange des Geräts. Das
 Protokoll selbst bleibt ohne Netz nicht auf dem Gerät: nach einem Neuladen ohne Netz steht dort
 „Anrufe konnten nicht geladen werden“, die Zahlen „Anrufe“ und „offene Rückrufe“ zeigen den
-letzten Stand, und die Leiste zum Erfassen ist da. Einen Rückruf als erledigt setzen geht nur mit
-Netz.
+letzten Stand, und die Leiste zum Erfassen ist da. Einen Rückruf als erledigt setzen und einen
+Anruf bearbeiten geht nur mit Netz.

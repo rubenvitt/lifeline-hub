@@ -46,6 +46,17 @@ async fn schreibende_routen_am_spiegel_enden_mit_409_die_lesemarke_nicht() {
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     let schaden = v["id"].as_i64().unwrap();
+    let (s, v) = common::anfrage_json(
+        &i.app,
+        "POST",
+        &format!("/api/incidents/{e}/staff/info-line"),
+        &i.admin,
+        Some(&json!({ "anliegen": "hinweis", "notiz": "Baum" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let anruf = v["id"].as_i64().unwrap();
+    let anruf_eingang = v["eingang_at"].clone();
     als_spiegel(&i.pool, e).await;
 
     // Einen Schaden anzulegen ist am Spiegel ein Antrag (LLH-2495), Bearbeiten bleibt gesperrt.
@@ -59,6 +70,13 @@ async fn schreibende_routen_am_spiegel_enden_mit_409_die_lesemarke_nicht() {
             "PATCH",
             format!("/api/incidents/{e}/damages/{schaden}"),
             json!({ "ort": "Hauptstr. 3" }),
+        ),
+        // LLH-2311: einen Anruf bearbeiten ändert Bestehendes, kein Antrag.
+        (
+            "PATCH",
+            format!("/api/incidents/{e}/staff/info-line/{anruf}"),
+            json!({ "anliegen": "hinweis", "notiz": "Baum auf Straße",
+                    "eingang_at": anruf_eingang, "fassung": 1 }),
         ),
     ] {
         let (s, v) = common::anfrage_json(&i.app, methode, &pfad, &i.admin, Some(&body)).await;

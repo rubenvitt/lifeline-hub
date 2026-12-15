@@ -8,6 +8,7 @@ import {
 import type {
   InfotelefonAnliegen,
   InfotelefonAnruf,
+  InfotelefonFassung,
   InfotelefonStatus,
   InfotelefonZaehler,
 } from './types';
@@ -125,4 +126,35 @@ export function setzeAnrufStatus(
   status: InfotelefonStatus,
 ): Promise<InfotelefonAnruf> {
   return apiSend<InfotelefonAnruf>(`${pfad(einsatzId)}/${anrufId}/status`, 'POST', { status });
+}
+
+/**
+ * Kein Backend-Schema: Body von `PATCH …/staff/info-line/{aid}` (LLH-2311). Die ganze bearbeitbare
+ * Fassung; leere Freitexte löschen die Angabe. `fassung` ist die, auf der die Person gearbeitet hat:
+ * gilt inzwischen eine neuere, antwortet der Server 409 und überschreibt nichts.
+ */
+export interface AnrufAenderung {
+  anliegen: InfotelefonAnliegen;
+  notiz: string;
+  anrufer_name: string;
+  rueckruf: string;
+  eingang_at: string;
+  fassung: number;
+}
+
+/** Einen Anruf bearbeiten (LLH-2311). Nur online: ändert Bestehendes (ADR-0008). */
+export function bearbeiteAnruf(
+  einsatzId: number,
+  anrufId: number,
+  body: AnrufAenderung,
+): Promise<InfotelefonAnruf> {
+  return apiSend<InfotelefonAnruf>(`${pfad(einsatzId)}/${anrufId}`, 'PATCH', body);
+}
+
+/** Die abgelösten Fassungen eines Anrufs, älteste zuerst (LLH-2311). */
+export function loadAnrufFassungen(
+  einsatzId: number,
+  anrufId: number,
+): Promise<InfotelefonFassung[]> {
+  return apiGet<InfotelefonFassung[]>(`${pfad(einsatzId)}/${anrufId}/versions`);
 }

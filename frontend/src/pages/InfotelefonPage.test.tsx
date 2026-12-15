@@ -7,9 +7,11 @@ import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import {
   ANRUFE_PAGE_SIZE,
+  bearbeiteAnruf,
   erfasseAnruf,
   loadAnruf,
   loadAnrufe,
+  loadAnrufFassungen,
   loadAnrufZaehler,
   setzeAnrufStatus,
 } from '../api/infotelefon';
@@ -33,6 +35,8 @@ vi.mock('../api/infotelefon', async (original) => ({
   loadAnruf: vi.fn(),
   erfasseAnruf: vi.fn(),
   setzeAnrufStatus: vi.fn(),
+  bearbeiteAnruf: vi.fn(),
+  loadAnrufFassungen: vi.fn(),
 }));
 
 const EINSATZ = {
@@ -52,6 +56,7 @@ function anruf(teil: Partial<InfotelefonAnruf>): InfotelefonAnruf {
     eingang_at: '2026-09-30 10:00:00',
     angelegt_von_id: 1,
     angelegt_at: '2026-09-30 10:00:00',
+    fassung: 1,
     ...teil,
   };
 }
@@ -128,6 +133,10 @@ beforeEach(() => {
   vi.mocked(setzeAnrufStatus)
     .mockReset()
     .mockResolvedValue(anruf({ id: 2 }));
+  vi.mocked(bearbeiteAnruf)
+    .mockReset()
+    .mockResolvedValue(anruf({ id: 1, fassung: 2 }));
+  vi.mocked(loadAnrufFassungen).mockReset();
 });
 
 describe('InfotelefonPage (LFH-554)', () => {
@@ -952,5 +961,88 @@ describe('InfotelefonPage · Anruf ohne Netz vormerken (LLH-2494)', () => {
     expect(within(kennzahl('Anrufe')).getByText('7')).toBeInTheDocument();
     expect(within(kennzahl('offene Rückrufe')).getByText('3')).toBeInTheDocument();
     expect(screen.getByLabelText('Anliegen')).toBeInTheDocument();
+  });
+});
+
+describe('InfotelefonPage · Anruf bearbeiten (LLH-2311)', () => {
+  const eintragZu = async (text: string) =>
+    (await screen.findByText(text)).closest('li') as HTMLElement;
+
+  it('berichtigt einen Tippfehler über ⋮ „Bearbeiten“ und schickt die Fassung mit', async () => {
+    setup();
+    const eintrag = await eintragZu('Sperrung B 3');
+    await userEvent.click(
+      within(eintrag).getByRole('button', { name: /^Aktionen zu Anruf Auskunft zur Lage / }),
+    );
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bearbeiten' }));
+    expect(await screen.findByText('Anruf bearbeiten')).toBeInTheDocument();
+    const notiz = await screen.findByLabelText('Notiz zum Anruf');
+    expect(notiz).toHaveValue('Sperrung B 3');
+    await userEvent.clear(notiz);
+    await userEvent.type(notiz, 'Sperrung B 4');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(bearbeiteAnruf).toHaveBeenCalledWith(1, 1, {
+        anliegen: 'auskunft_lage',
+        notiz: 'Sperrung B 4',
+        anrufer_name: '',
+        rueckruf: '',
+        // Unberührt geht die Uhrzeit so zurück, wie sie gespeichert ist.
+        eingang_at: '2026-09-30 10:00:00',
+        fassung: 1,
+      }),
+    );
+  });
+
+  it('ohne Schreibrecht gibt es kein ⋮ an der Zeile', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
+    setup();
+    const eintrag = await eintragZu('Sperrung B 3');
+    expect(within(eintrag).queryByRole('button', { name: /^Aktionen zu Anruf/ })).toBeNull();
+  });
+
+  it('die Marke „bearbeitet“ öffnet die früheren Fassungen mit dem Wert davor', async () => {
+    serve([
+      anruf({
+        id: 1,
+        notiz: 'Sperrung B 3',
+        fassung: 2,
+        bearbeitet_at: '2026-09-30 10:05:00',
+        bearbeitet_von_name: 'Disponent 2',
+      }),
+    ]);
+    vi.mocked(loadAnrufFassungen).mockResolvedValue([
+      {
+        fassung: 1,
+        anliegen: 'auskunft_lage',
+        notiz: 'Sperung B 3',
+        eingang_at: '2026-09-30 10:00:00',
+        ersetzt_at: '2026-09-30 10:05:00',
+        ersetzt_von_id: 2,
+        ersetzt_von_name: 'Disponent 2',
+      },
+    ]);
+    setup();
+    const eintrag = await eintragZu('Sperrung B 3');
+    // Unbearbeitete Anrufe tragen keine Marke; diese lädt erst beim Öffnen.
+    expect(loadAnrufFassungen).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(eintrag).getByRole('button', { name: 'bearbeitet, frühere Fassungen' }),
+    );
+    const liste = await screen.findByRole('list', { name: 'Frühere Fassungen' });
+    await within(liste).findByText('Sperung B 3');
+    expect(within(liste).getByText('Notiz vorher:')).toBeInTheDocument();
+    expect(within(liste).queryByText('Anliegen vorher:')).toBeNull();
+    expect(loadAnrufFassungen).toHaveBeenCalledWith(1, 1);
+  });
+
+  it('ein unbearbeiteter Anruf trägt keine Marke', async () => {
+    setup();
+    const eintrag = await eintragZu('Sperrung B 3');
+    expect(within(eintrag).queryByRole('button', { name: /frühere Fassungen/ })).toBeNull();
   });
 });
