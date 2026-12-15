@@ -413,7 +413,9 @@ export function baueFunkplanTabelle(
     }
   });
 
-  // Lücken je Stelle nur am ersten Vorkommen (der Plankopf zählt jede einmal).
+  // Lücken je Stelle nur am ersten Vorkommen (der Plankopf zählt jede einmal). „Ohne
+  // Sprechgruppe“ steht immer im Block „ohne Sprechgruppe“, auch wenn eine gelöste, noch gehaltene
+  // Zeile derselben Stelle weiter oben schon das erste Vorkommen war.
   const lueckeGezeigt = new Set<string>();
   const lueckenVon = (
     stelle: string,
@@ -423,21 +425,22 @@ export function baueFunkplanTabelle(
   ): ZeilenLuecken => {
     const erstes = !lueckeGezeigt.has(stelle);
     lueckeGezeigt.add(stelle);
+    const ohneSprechgruppe =
+      imOhneBlock &&
+      ((art === 'abschnitt' && q.abschnitte.zustand === 'daten') ||
+        (art === 'einheit' && q.einheiten.zustand === 'daten'));
     if (!erstes) {
       return {
         ohneFunkrufname: false,
         ohneTelefon: false,
-        ohneSprechgruppe: false,
+        ohneSprechgruppe,
         keineGemeinsameMit: null,
       };
     }
     return {
       ohneFunkrufname: art === 'einheit' && id != null && ohneFunkrufname.has(id),
       ohneTelefon: art === 'einheit' && id != null && ohneTelefon.has(id),
-      ohneSprechgruppe:
-        imOhneBlock &&
-        ((art === 'abschnitt' && q.abschnitte.zustand === 'daten') ||
-          (art === 'einheit' && q.einheiten.zustand === 'daten')),
+      ohneSprechgruppe,
       keineGemeinsameMit: keineGemeinsame.get(stelle) ?? null,
     };
   };

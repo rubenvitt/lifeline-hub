@@ -33,12 +33,23 @@ import {
  *   fehlt, und tragen `data-luecke` für den Sprung im Plankopf (LLH-2603).
  * - **Kanalbelegung** (aus dem früheren Reiter „Sprechgruppen“, LLH-2413): ⋮ am Blockkopf mit
  *   „Teilnehmer hinzufügen …“ (bei einsatzlokalen dazu „Bearbeiten …“, „Entfernen“), ⋮ an der
- *   Zeile mit „Aus ‹Zeichen› lösen“; eine gelöste Stelle hält ihren Platz als „Gelöst ·
- *   Rückgängig“. Geschrieben wird nur über `SkizzenAktionen` (`kanalBedienung.tsx`).
- * - **Telefon** ist personenbezogen: am Schirm ab `xl`, im Druck immer (LLH-1134).
+ *   Zeile mit „Aus ‹Zeichen› lösen“; eine gelöste Stelle hält ihren Platz, gedämpft und
+ *   ohne Link, mit „Rückgängig“. Geschrieben wird nur über `SkizzenAktionen` (`kanalBedienung.tsx`).
+ * - **Telefon** ist personenbezogen: am Schirm ab `xl`, im Druck immer (LLH-1134); darunter steht
+ *   die Lücke „+ Telefon“ in der Bemerkung.
  * - **Schmal** (unter `md`): Rufname, Telefon und Bemerkung rücken als zweite Zeile unter die
  *   Stelle; keine Karten, kein Querbildlauf.
  */
+/** Nur für Vorleser: der Kopf der ⋮-Spalte trägt kein sichtbares Wort. */
+const NUR_VORGELESEN: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+};
+
 export default function FunkplanTabelleAnsicht({
   tabelle,
   druckt,
@@ -64,14 +75,15 @@ export default function FunkplanTabelleAnsicht({
   };
   return (
     <table
+      aria-label="Funkplan"
       data-lfh="funkplan-tabelle"
       style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}
     >
       <colgroup>
         <col style={{ width: 48 }} />
         <col />
-        {!schmal && <col style={{ width: '24%' }} />}
-        <col style={{ width: schmal ? 96 : 112 }} />
+        {!schmal && <col style={{ width: '22%' }} />}
+        <col style={{ width: schmal ? 128 : 144 }} />
         {!schmal && mitTelefon && <col style={{ width: 168 }} />}
         {!schmal && <col style={{ width: '16%' }} />}
         {mitAktion && <col style={{ width: token.controlHeight + token.paddingSM * 2 }} />}
@@ -104,7 +116,7 @@ export default function FunkplanTabelleAnsicht({
           )}
           {mitAktion && (
             <th scope="col" style={kopf}>
-              <span className="sr-only">Aktionen</span>
+              <span style={NUR_VORGELESEN}>Aktionen</span>
             </th>
           )}
         </tr>
@@ -421,6 +433,10 @@ function Zeile({
   const bemerkung = (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: token.marginXS }}>
       {bemerkungTeile.length > 0 && <span>{bemerkungTeile.join(' · ')}</span>}
+      {/* Ohne Spalte Telefon (unter xl) steht die Lücke hier, damit ‹ › sie erreicht. */}
+      {!mitTelefon && !z.telefonNichtGeladen && z.luecken.ohneTelefon && (
+        <LueckeAmOrt stelle={z.stelle} feld="mobil" wort="+ Telefon" art="ohne-telefon" />
+      )}
       {z.luecken.keineGemeinsameMit && (
         <LueckeAmOrt
           stelle={z.stelle}
@@ -465,7 +481,7 @@ function Zeile({
         {grund && <ZeilenFehler fehler={grund.fehler} fallback={grund.fallback} />}
       </td>
       {!schmal && <td style={zelle}>{rufname}</td>}
-      <td style={zelle}>{rolle}</td>
+      <td style={{ ...zelle, whiteSpace: 'nowrap' }}>{rolle}</td>
       {!schmal && mitTelefon && <td style={zelle}>{telefon}</td>}
       {!schmal && <td style={zelle}>{bemerkung}</td>}
       {bedienung && <td style={{ ...zelle, textAlign: 'end' }}>{aktion}</td>}
@@ -474,8 +490,8 @@ function Zeile({
 }
 
 /**
- * ⋮ an der Zeile: „Aus ‹Zeichen› lösen“. Gelöst hält die Zeile ihren Platz, an der Stelle des ⋮
- * stehen „Gelöst“ und „Rückgängig“ (LLH-2413).
+ * ⋮ an der Zeile: „Aus ‹Zeichen› lösen“. Gelöst hält die Zeile ihren Platz (Name gedämpft, ohne
+ * Link), an der Stelle des ⋮ steht „Rückgängig“ (LLH-2413).
  */
 function ZeilenAktion({
   name,

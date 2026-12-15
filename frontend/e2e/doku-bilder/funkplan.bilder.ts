@@ -19,8 +19,8 @@ import {
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep funkplan`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
- *   tabelle.png             frontend/src/pages/FunkplanPage.tsx (Tabelle, Lücken),
- *                           frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx
+ *   tabelle.png             frontend/src/fernmeldewesen/FunkplanTabelle.tsx (Blöcke je Sprechgruppe,
+ *                           Lücken am Ort), frontend/src/pages/FunkplanPage.tsx
  *   skizze.png              frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx
  *   kommunikationsplan.png  frontend/src/pages/KommunikationsplanPage.tsx
  *   verbindung.png          frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx
@@ -158,19 +158,17 @@ test.describe(KAPITEL, () => {
     await api.dispose();
   });
 
-  test('Funkplan als Tabelle mit Lücken', async ({ page }) => {
+  test('Funkplan als Tabelle je Sprechgruppe mit Lücken am Ort', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan`);
-    await expect(page.getByRole('region', { name: 'Lücken' })).toBeVisible();
-    await expect(page.getByText('Florian Musterstadt 11-1').first()).toBeVisible();
-    await expect(page.getByText('UHS Turnhalle').first()).toBeVisible();
-    // Die Übernahme-Knöpfe laden ihre Quellen nach; mit Ladekreis wirkten sie gesperrt.
-    for (const name of ['In Lagebericht übernehmen', 'In Befehl übernehmen']) {
-      await expect(page.getByRole('button', { name })).not.toHaveClass(/ant-btn-loading/);
-    }
-    await fotografiere(page, KAPITEL, 'tabelle');
+    const tabelle = page.getByRole('table', { name: 'Funkplan' });
+    await expect(tabelle.getByText('Florian Musterstadt 11-1').first()).toBeVisible();
+    await expect(tabelle.getByText('UHS Turnhalle').first()).toBeVisible();
+    await expect(tabelle.getByText('ohne Sprechgruppe')).toBeVisible();
+    // Die Tabelle allein: das Bild zeigt die Blöcke, nicht das Paneel darüber.
+    await fotografiere(tabelle, KAPITEL, 'tabelle');
   });
 
   test('Fernmeldeskizze', async ({ page }) => {

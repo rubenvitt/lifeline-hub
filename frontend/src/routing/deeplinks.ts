@@ -820,6 +820,14 @@ export function parseFunkplanAnsicht(params: URLSearchParams): FunkplanAnsicht |
 }
 
 /**
+ * Die frühere Darstellung „Sprechgruppen“ (`?ansicht=sprechgruppen`) ist im Funkplan aufgegangen
+ * (LLH-2602); alte Adressen leiten auf den Funkplan, der den Parameter räumt.
+ */
+export function isFruehereSprechgruppenAnsicht(params: URLSearchParams): boolean {
+  return params.get('ansicht') === 'sprechgruppen';
+}
+
+/**
  * Kommunikationsplan des Sachgebiets S6 (LFH-848): das Organigramm aller Wege nach FwDV 800 und
  * seit LLH-2601 die Startseite des Moduls Fernmeldewesen. Die Altadressen
  * `…/stab/kommunikationsplan` und `…/fernmeldewesen/kommunikationsplan` leiten hierher.

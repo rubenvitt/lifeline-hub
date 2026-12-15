@@ -84,6 +84,7 @@ import {
   parseAbschnitteAnsicht,
   parseAbschnittFeld,
   parseEinheitFeld,
+  isFruehereSprechgruppenAnsicht,
   parseFunkplanAnsicht,
   meldungenPfad,
   lagemeldungenPfad,
@@ -903,6 +904,8 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=tabelle'))).toBe('tabelle');
     // Die frühere Darstellung „Sprechgruppen“ ist im Funkplan aufgegangen (LLH-2602).
     expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=sprechgruppen'))).toBeUndefined();
+    expect(isFruehereSprechgruppenAnsicht(new URLSearchParams('ansicht=sprechgruppen'))).toBe(true);
+    expect(isFruehereSprechgruppenAnsicht(new URLSearchParams('ansicht=tabelle'))).toBe(false);
     expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=quatsch'))).toBeUndefined();
     expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=toString'))).toBeUndefined();
     expect(parseFunkplanAnsicht(new URLSearchParams(''))).toBeUndefined();

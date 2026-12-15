@@ -4,10 +4,12 @@ import type { KommunikationsVerbindung } from '../api/types';
 import { abschnitt, daten, einheit, fs, LEER_SKIZZE, sg, stelle } from '../test/fernmeldenetz';
 import {
   baueFunkplanTabelle,
+  funkplanTabelleSicht,
   lfdBuchstabe,
   type FunkplanBlock,
   type FunkplanTabellenQuellen,
 } from './funkplanTabelle';
+import { baueSprechgruppenplan } from './sprechgruppenplan';
 
 const mobil = (id: number, wert = '0170 555 0101'): KommunikationsVerbindung => ({
   id,
@@ -132,6 +134,28 @@ describe('baueFunkplanTabelle', () => {
     expect(eh(zwei)).toMatchObject({ ohneFunkrufname: false, ohneTelefon: false });
   });
 
+  it('zeigt „ohne Sprechgruppe“ auch, wenn eine gelöste, noch gehaltene Zeile weiter oben steht', () => {
+    const vorher = quellen({
+      sprechgruppen: daten([SAN]),
+      abschnitte: daten([abschnitt(1, { sprechgruppen: [SAN] })]),
+      einheiten: daten([einheit(5, { abschnitt_id: 1, sprechgruppen: [SAN] })]),
+    });
+    const gehalten = baueSprechgruppenplan(vorher, 7, {
+      stellen: [],
+      skizze: LEER_SKIZZE,
+    });
+    const nachher = quellen({
+      sprechgruppen: daten([SAN]),
+      abschnitte: daten([abschnitt(1, { sprechgruppen: [SAN] })]),
+      einheiten: daten([einheit(5, { abschnitt_id: 1 })]),
+    });
+    const bloecke = baueFunkplanTabelle(nachher, 7, gehalten).bloecke;
+    expect(bloecke.map((b) => b.key)).toEqual(['sg-2', 'ohne']);
+    expect(bloecke[0].zeilen.map((z) => z.stelle)).toContain('eh-5');
+    const imOhne = bloecke[1].zeilen.find((z) => z.stelle === 'eh-5')!;
+    expect(imOhne.luecken.ohneSprechgruppe).toBe(true);
+  });
+
   it('nennt die übergeordnete Stelle, wenn keine gemeinsame Sprechgruppe besteht', () => {
     const q = quellen({
       abschnitte: daten([abschnitt(1, { name: 'Sanitätsdienst', sprechgruppen: [SAN] })]),
@@ -170,5 +194,44 @@ describe('baueFunkplanTabelle', () => {
       einheiten: { zustand: 'gesperrt', daten: [] },
     });
     expect(bloeckeVon(q)[0].teilnehmer).toMatchObject({ art: 'unvollstaendig' });
+  });
+});
+
+describe('funkplanTabelleSicht (Plankopf)', () => {
+  const q = quellen({
+    abschnitte: daten([
+      abschnitt(1, { sprechgruppen: [SAN] }),
+      abschnitt(2, { sprechgruppen: [FUEHRUNG] }),
+    ]),
+    einheiten: daten([
+      einheit(5, { abschnitt_id: 1, funkrufname: 'Musterstadt 64-1', sprechgruppen: [SAN] }),
+      einheit(6, { abschnitt_id: 1, sprechgruppen: [SAN], verbindungen: [mobil(1)] }),
+    ]),
+  });
+  const tabelle = baueFunkplanTabelle(q, 7);
+
+  it('lässt ohne Ausschnitt und Schalter die Tabelle unverändert', () => {
+    expect(funkplanTabelleSicht(tabelle, null, false)).toBe(tabelle);
+  });
+
+  it('zeigt im Ausschnitt nur dessen Stellen und Sprechgruppen, Nummern bleiben', () => {
+    const sicht = funkplanTabelleSicht(
+      tabelle,
+      { elemente: new Set(['ab-1', 'eh-5', 'eh-6']), sprechgruppen: new Set([SAN.id]) },
+      false,
+    );
+    expect(sicht.bloecke.map(kurz)).toEqual([
+      { nummer: 2, zeilen: ['a ab-1 leitet', 'b eh-5 teilnehmer', 'c eh-6 teilnehmer'] },
+    ]);
+  });
+
+  it('„Nur Lücken“ behält Zeilen mit Lücke und Blöcke mit Lücke am Kanal', () => {
+    const sicht = funkplanTabelleSicht(tabelle, null, true);
+    // EA 2 allein auf FUEHRUNG: Lücke „nur ein Teilnehmer“ am Block, die Zeile selbst ohne Lücke.
+    // eh-6 ohne Funkrufname, eh-5 ohne Telefon.
+    expect(sicht.bloecke.map(kurz)).toEqual([
+      { nummer: 1, zeilen: [] },
+      { nummer: 2, zeilen: ['b eh-5 teilnehmer', 'c eh-6 teilnehmer'] },
+    ]);
   });
 });

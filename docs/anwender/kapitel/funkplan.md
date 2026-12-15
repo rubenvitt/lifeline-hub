@@ -2,16 +2,16 @@
 titel: Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan
 gruppen: [fuehrung]
 reihenfolge: 530
-quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts]
+quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FunkplanTabelle.tsx, frontend/src/fernmeldewesen/funkplanTabelle.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts]
 ---
 
 ## Überblick
 
 Die Werkzeuge des Sachgebiets S6 stehen im Modul **Fernmeldewesen** in der Kategorie
-„Kommunikation“, mit den Reitern „Funkplan“, „Fernmeldeskizze“, „Sprechgruppen“ und
-„Kommunikationsplan“. Der **Funkplan** zeigt, wer im Einsatz über welche Sprechgruppen und Wege
-erreichbar ist, als Tabelle, als taktische **Fernmeldeskizze** oder als Liste der Sprechgruppen,
-und nennt die Lücken. Der **Kommunikationsplan** sammelt die Verbindungen zu Stellen außerhalb der
+„Kommunikation“, mit den Reitern „Kommunikationsplan“, „Funkplan“ und „Fernmeldeskizze“. Der
+**Funkplan** zeigt je Sprechgruppe, wer auf ihr arbeitet, mit Rufname und Telefon, wie das Muster
+der DV 810.3; die taktische **Fernmeldeskizze** zeigt dasselbe Netz als Bild. Beide nennen die
+Lücken. Der **Kommunikationsplan** sammelt die Verbindungen zu Stellen außerhalb der
 Gliederung, etwa zur Leitstelle oder zu Behörden. Das Modul braucht keine besetzten Sachgebiete:
 Auch ein ELW 1 ohne sie funkt und plant damit. Lesen können alle Mitglieder des Einsatzes, pflegen dürfen
 Einsatzverwaltung und Führungspersonal.
@@ -22,24 +22,28 @@ Einsatzverwaltung und Führungspersonal.
 
 1. In der Modulliste unter „Kommunikation“ „Fernmeldewesen“ wählen, oder in der Sprungpalette
    „Funk“ tippen.
-2. Den Reiter „Funkplan“ wählen. Oben stehen die „Lücken“, darunter der Plan von
-   der Führungsstelle über die Abschnitte bis zu Einheiten und Fahrzeugen.
+2. Den Reiter „Funkplan“ wählen. Je Sprechgruppe steht ein Block mit laufender Nummer,
+   Langsechseck, Zweck und Bedingung, darunter die Stellen auf dieser Sprechgruppe mit „Lfd“ a,
+   b, c …, „Rufname“, „Rolle“, „Telefon“ und „Bemerkung“. Am Ende steht der Block „ohne
+   Sprechgruppe“.
 
-   ![Funkplan als Tabelle mit dem Paneel „Lücken“ und der Führungsstelle in der ersten Zeile](../bilder/funkplan/tabelle.png)
+   ![Funkplan als Tabelle je Sprechgruppe mit der Führungsstelle als erster Zeile](../bilder/funkplan/tabelle.png)
 
-3. Einen Namen in den Lücken wählen. Bei einem Abschnitt oder einer Einheit führt er auf das
-   Feld, an dem die Angabe fehlt: „Sprechgruppen“, „Funkrufname“ oder „Telefon und weitere
-   Verbindungen“ steht im Bild und ist hervorgehoben. Bei der eigenen Führungsstelle führt „auf
-   Einsatzdaten erfassen“ zu ihrem Paneel. Ein Name im Plan führt zum Datensatz.
-4. Dort die Angabe eintragen. Der Funkplan zeigt die Änderung sofort.
-5. Beim Abschnitt steht in der Spalte „Rufname/OPTA“ sein „Rufname“; fehlt er, die
-   „Kurzbezeichnung“. Die Spalte „Telefon“ zeigt die Festnetz- und Mobilnummern des Datensatzes.
+3. In der Spalte „Rolle“ steht „leitet“ bei der Stelle, die die Sprechgruppe führt: die eigene
+   Führungsstelle, sonst der oberste Abschnitt. Die „Bemerkung“ nennt „auch in 2“, wenn die Stelle
+   noch in Block 2 steht, „geplant“ bei einer geplanten externen Stelle und „über EA 2“, wenn eine
+   Einheit ohne eigenes Telefon über ihren Abschnitt erreichbar ist.
+4. Eine fehlende Angabe steht gestrichelt dort, wo sie fehlt, etwa „+ Telefon“ oder
+   „+ Sprechgruppe“. Ein Klick darauf öffnet die Eingabe an dieser Stelle; der Funkplan zeigt die
+   Änderung sofort. Ein Name im Plan führt zum Datensatz.
+5. Beim Abschnitt steht in der Spalte „Rufname“ sein „Rufname“. Die Spalte „Telefon“ zeigt die
+   Festnetz- und Mobilnummern des Datensatzes.
 
 ### Eine Sprechgruppe aus den Lücken zuordnen
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Im Reiter „Funkplan“ oder „Sprechgruppen“ im Paneel „Lücken“ unter „Einsatzlokale
+1. Im Reiter „Funkplan“ im Paneel „Lücken“ unter „Einsatzlokale
    Sprechgruppen ohne Zuordnung“ oder „Sprechgruppen mit nur einem Teilnehmer“ die Sprechgruppe
    wählen. Es öffnet sich ein Dialog mit ihrem Namen, etwa „DMO 505 zuordnen“.
 2. Unter „Teilnehmer“ steht, wer die Sprechgruppe heute trägt. Ein Name führt an die Stelle, an
@@ -59,38 +63,25 @@ Für Einsatzverwaltung und Führungspersonal:
 3. „In Befehl übernehmen“ legt einen Befehl an, in dem der Funkplan unter „Führung und
    Kommunikation“ steht.
 
-### Sprechgruppen vergleichen
-
-1. Im Fernmeldewesen den Reiter „Sprechgruppen“ wählen. Je Sprechgruppe stehen „Bedingung“,
-   „Hinweis“, „Herkunft“ und die „Teilnehmer“ mit ihren Rufnamen.
-2. Im Kopf der Spalte „Bedingung“ nach „TMO“ oder „DMO“ filtern, im Kopf von „Herkunft“ nach
-   „Katalog“ oder „einsatzlokal“: das Trichterzeichen öffnet die Werte zum Ankreuzen, „OK“
-   übernimmt sie. Ein Klick auf einen Spaltenkopf sortiert nach dieser Spalte, „Teilnehmer“ nach
-   ihrer Zahl; ohne Sortierung stehen TMO vor DMO.
-3. Ist die Liste eingeschränkt, steht darüber „Gefiltert“ mit der Zahl der Treffer und je Wert ein
-   Knopf, etwa „Bedingung: DMO“, der genau diesen Filter entfernt; „Filter zurücksetzen“ leert die
-   Filter. Filter und Sortierung stehen in der Adresse der Seite.
-4. Einen Teilnehmer wählen. Er führt zu seinem Datensatz. Zuordnen, lösen, bearbeiten und
-   entfernen lassen sich auch gleich in dieser Liste (nächste Abläufe).
-
-### Teilnehmer in der Kanalbelegung hinzufügen und lösen
+### Teilnehmer einer Sprechgruppe hinzufügen und lösen
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Im Reiter „Sprechgruppen“ in der Zeile der Sprechgruppe das Menü ⋮ öffnen und „Teilnehmer
-   hinzufügen …“ wählen. Es öffnet sich derselbe Dialog wie bei den Lücken, etwa „DMO 505
+1. Im Reiter „Funkplan“ im Kopf des Blocks das Menü ⋮ öffnen und „Teilnehmer hinzufügen …“
+   wählen. Es öffnet sich derselbe Dialog wie bei den Lücken, etwa „DMO 505
    zuordnen“; dort „Zuordnen“.
-2. Zum Lösen beim Teilnehmer das Menü ⋮ öffnen und „Aus DMO 505 lösen“ wählen. Die Stelle bleibt
-   mit „Gelöst“ an ihrem Platz stehen; „Rückgängig“ daneben ordnet sie wieder zu.
+2. Zum Lösen in der Zeile der Stelle das Menü ⋮ öffnen und „Aus DMO 505 lösen“ wählen. Die Stelle
+   bleibt an ihrem Platz stehen; „Rückgängig“ daneben ordnet sie wieder zu.
 
 Eine Stelle, an deren Datensatz das Schreibrecht fehlt, steht gesperrt da, der Grund steht im
-Eintrag.
+Eintrag. Eine einsatzlokale Sprechgruppe ohne Teilnehmer und eine mit nur einem Teilnehmer tragen
+unter ihrem Block die Lücke „+ Teilnehmer“; sie öffnet denselben Dialog.
 
 ### Eine Sprechgruppe bearbeiten oder entfernen
 
 Für Einsatzverwaltung und Führungspersonal, nur bei einsatzlokalen Sprechgruppen:
 
-1. Im Reiter „Sprechgruppen“ in der Zeile der Sprechgruppe das Menü ⋮ öffnen.
+1. Im Reiter „Funkplan“ im Kopf des Blocks das Menü ⋮ öffnen.
 2. „Bearbeiten …“ öffnet einen Dialog mit Bezeichnung, Betriebsart, Netz, Sicherheit und Hinweis;
    „Speichern“ übernimmt die Änderung.
 3. „Entfernen“ fragt „DMO 505 entfernen?“. Sind noch Stellen zugeordnet, nennt die Frage sie:
@@ -148,7 +139,7 @@ Für Einsatzverwaltung und Führungspersonal:
 2. Bei einer einsatzlokalen Sprechgruppe lassen sich die Angaben dort ändern; „Rückgängig“
    (Strg+Z) nimmt die Änderung zurück.
 3. „Teilnehmer hinzufügen …“ öffnet den Dialog zum Zuordnen weiterer Stellen.
-4. „Entfernen“ fragt wie im Reiter „Sprechgruppen“ zurück und löst die Zuordnungen mit.
+4. „Entfernen“ fragt wie im Funkplan zurück und löst die Zuordnungen mit.
 
 Eine Sprechgruppe aus dem Katalog der Stammdaten zeigt die Skizze nur; sie lässt sich dort nicht
 ändern oder entfernen.
@@ -204,10 +195,10 @@ bearbeiten; was sie ohne Netz zeigt, steht unter „Ohne Netz“. Einzelheiten s
 
 ### Eine Wahrheit
 
-Der Funkplan wird nicht eigens gepflegt. Er entsteht aus Abschnitten, Einheiten, Fahrzeugen,
-Personal, Sprechgruppen und der eigenen Führungsstelle (siehe
-[Einsatzdaten und Führungsstelle](einsatzdaten.md)). In der Zeile der Führungsstelle steht unter
-„Leiter/Führer“ der dort festgelegte Einsatzleiter, sonst „—“. Ordnet die Skizze einer Stelle eine
+Der Funkplan wird nicht eigens gepflegt. Er entsteht aus Abschnitten, Einheiten, Sprechgruppen,
+den externen Stellen des Kommunikationsplans, den Komponenten der Skizze und der eigenen
+Führungsstelle (siehe [Einsatzdaten und Führungsstelle](einsatzdaten.md)). Fahrzeuge tragen keine
+Sprechgruppe und stehen deshalb nicht im Funkplan. Ordnet die Skizze einer Stelle eine
 Sprechgruppe zu, schreibt sie das in den Datensatz der Stelle; Funkplan und Skizze zeigen danach
 dasselbe. Die Skizze speichert selbst nur Lage, Komponenten, Verbindungen, Bereiche und das
 Schriftfeld. Externe Stellen der Skizze sind die des Kommunikationsplans. Bei einer Übung beginnt
@@ -244,13 +235,14 @@ eine Quelle fehlt: „Teilnehmer nicht vollständig bekannt“) oder an einer zu
 Schreibrecht fehlt. Ohne Netz sind alle diese Wege gesperrt. Ändert oder entfernt ein anderer
 Arbeitsplatz eine Sprechgruppe, ziehen Liste und Skizze nach.
 
-### Sortieren und Filtern
+### Ordnung des Funkplans
 
-Nur die Liste „Sprechgruppen“ lässt sich sortieren und filtern. Der Funkplan steht in der Ordnung
-der Führungsorganisation, von der Führungsstelle über die Abschnitte bis zu Einheiten und
-Fahrzeugen, und der Kommunikationsplan in seinen vier Gruppen; diese Folge ist die Aussage. Statt
-zu filtern, klappt man Zweige und Gruppen zu. Welche Stellen ohne Sprechgruppe sind, nennen die
-„Lücken“.
+Der Funkplan lässt sich weder sortieren noch filtern; seine Folge ist die des Ausdrucks. Die Blöcke
+stehen TMO vor DMO, in jedem Block zuerst, wer leitet, dann Führungsstelle, Abschnitte und Einheiten
+in der Folge der Führungsorganisation, externe Stellen und Komponenten. Der Kommunikationsplan steht
+in seinen vier Gruppen. Welche Stellen ohne Sprechgruppe sind, zeigt der Block „ohne
+Sprechgruppe“. Eine fehlende Angabe steht im Funkplan nur beim ersten Vorkommen der Stelle
+gestrichelt, damit jede Lücke einmal zählt.
 
 ### Stellen aus den Stammdaten
 
@@ -292,7 +284,8 @@ Grund. Fällt die Verbindung weg, während der Dialog offen ist, bleibt er mit d
 ### Was nicht vorkommt
 
 - Die Spalte „Telefon“ zeigt die Tabelle am Bildschirm erst bei großer Fensterbreite, im Druck
-  immer, im Lagebericht nie.
+  immer, im Lagebericht nie. Auf schmalen Bildschirmen stehen Rufname und Bemerkung unter der
+  Stelle.
 - Kontaktangaben des Personals stehen nie im Kommunikationsplan; die Besetzung einer Funktion
   steht dort nur als Nebentext, mit den Namen der Mitglieder, die sie tragen.
 - Die Skizze zeigt keine Rufnummern und keine Personennamen; im Eigenschaftspaneel einer Stelle
@@ -311,7 +304,7 @@ mitnehmen, wenn das Fernmeldewesen freigegeben ist. Gedruckt wird die Skizze mit
 ### Alte Adressen
 
 Lesezeichen auf frühere Adressen führen weiter zum Fernmeldewesen, auch mit der
-gewählten Darstellung.
+gewählten Darstellung. Die frühere Darstellung „Sprechgruppen“ führt auf den Funkplan.
 
 ### Ohne Netz
 
@@ -330,5 +323,6 @@ wie sie zuletzt mit Netz geladen war. Die Funkplan-Tabelle bleibt lesbar (siehe
 ## Grundlagen und Quellen
 
 - FwDV 100, Anlage 5: Funkplan.
+- DV 810.3, Anlage 7: Funkplan je Sprechgruppe.
 - BBK, „Taktische Zeichen im Bevölkerungsschutz“, Anhang J.5: Fernmeldeskizze.
 - DV 800, Nr. 1.5.1.1: Kommunikationsunterlagen im Befehl.

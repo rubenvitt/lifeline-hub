@@ -3,6 +3,7 @@ import KommunikationsplanPage from '../pages/KommunikationsplanPage';
 import {
   einsaetzePfad,
   funkplanPfad,
+  isFruehereSprechgruppenAnsicht,
   parseFunkplanAnsicht,
   parseRouteId,
 } from '../routing/deeplinks';
@@ -21,7 +22,7 @@ export default function FernmeldewesenStart() {
   const { search, hash } = useLocation();
   if (einsatzId == null) return <Navigate to={einsaetzePfad()} replace />;
   const params = new URLSearchParams(search);
-  if (parseFunkplanAnsicht(params) != null || params.get('ansicht') === 'sprechgruppen') {
+  if (parseFunkplanAnsicht(params) != null || isFruehereSprechgruppenAnsicht(params)) {
     return <Navigate to={`${funkplanPfad(einsatzId)}${search}${hash}`} replace />;
   }
   return <KommunikationsplanPage />;

@@ -27,21 +27,27 @@ Altadressen `stab/funkplan` und `stab/kommunikationsplan` leiten dauerhaft um un
 `ALTPFAD_MODUL` (`einsatz/modulRegistry.ts`) dem Fernmeldewesen; Sprungmarken und Palette prüfen
 dessen Freigabe (`istSprungGesperrt('fernmeldewesen')`).
 
-**Funkplan S6** (LFH-548, `openspec/changes/archive/2026-09-30-lfh-548-funkplan/design.md`):
+**Funkplan S6** (LFH-548; seit LLH-2602 Tabelle je Sprechgruppe nach DV 810.3 Anl. 7):
 Unterroute `fernmeldewesen/funkplan` des Moduls (`funkplanPfad`, bis LLH-2601 Startseite); die Seite prüft
-die Freigabe des Fernmeldewesens selbst (ihre Listen hängen an anderen Modulen). Abgeleitet im Client aus
-Abschnitten, Einheiten, Fahrzeugen, Personal, Sprechgruppen (`fernmeldewesen/funkplan.ts`), kein Endpunkt;
-jede Liste mit eigener Weiche (`api/abrufZustand.ts`), fehlend = „—“ mit Grund. Lücken nur über
-`fernmeldewesen/luecken.ts`, ihre Zahl im Kopf des Paneels nur über `countLuecken`. Jede Zeile des Paneels
-„Lücken“ trägt ihren Ausweg (LLH-2432): ein Treffer an Abschnitt oder Einheit führt mit Feldmarke
-auf das Feld (ADR-0162), die beiden Sprechgruppen-Lücken öffnen am Treffer den Dialog „zuordnen“
-(`fernmeldewesen/SprechgruppeZuordnenDialog.tsx`), in der Skizze wählt ein Treffer sein Element.
-Zugeordnet wird aus dem Paneel nur über `SkizzenAktionen.ordneZu`; ohne Schreibweg stehen die
-Treffer gesperrt da und die Zeile nennt den Grund einmal. Die Funkplan-Tabelle bleibt schreibgeschützt. Spalte Telefon (Festnetz/Mobil aus `verbindungen`, LLH-1134): Schirm ab `xl`, Druck immer (`useDruckModus`),
-Lagebericht nie. Sechste Quelle ist die eigene Führungsstelle (LFH-849, `einsatz/fuehrungsstelle.ts`,
-gepflegt im Paneel auf Einsatzdaten, live über `einsatz`): erfasst (`fuehrungsstelleErfasst`, die
-eine Regel) steht sie als Zeile `fs` vor den Wurzeln und an der Skizzenwurzel und ist Gegenstelle
-der obersten Abschnitte in `verbindungsurteil`; sonst nennt `gegenstelleHinweis` sie als Lücke.
+die Freigabe des Fernmeldewesens selbst (ihre Listen hängen an anderen Modulen). Abgeleitet im Client
+(`fernmeldewesen/funkplanTabelle.ts`, Ansicht `FunkplanTabelle.tsx`), kein Endpunkt: je Sprechgruppe ein
+Block (laufende Nummer, Langsechseck nur aus `skizzenZeichen.tsx`, Zweck, Bedingung), Zeilen Lfd a, b, …
+mit Stelle, Rufname, Rolle (leitet: Führungsstelle, sonst der eindeutig oberste Abschnitt), Telefon,
+Bemerkung („auch in n“, „geplant“, „über ‹Abschnitt›“); am Ende „ohne Sprechgruppe“. Menge und Folge der
+Blöcke wie die Kanalbelegung (`sprechgruppenplan.ts`). Fahrzeuge sind keine Zeilen. Eigene `<table>` mit
+einem `tbody` je Block, nicht `Datensicht`: kein Sortieren, Filtern, Aufklappen. Jede Liste mit eigener
+Weiche (`api/abrufZustand.ts`), fehlend = „—“ mit Grund. Lücken nur, was `fernmeldewesen/luecken.ts`
+zählt, am Ort über `eingabeAmOrt/` (`AmOrt`, `LueckeAmOrt`) und je Stelle nur am ersten Vorkommen, jede mit
+`data-luecke="<stelle>:<art>"` für ‹ › im Plankopf (`PlanKopf.tsx`); Ausschnitt und „Nur Lücken“ nur über
+`funkplanTabelleSicht`, Nummern bleiben die des ganzen Plans. Telefon (Festnetz/Mobil aus `verbindungen`,
+LLH-1134): Schirm ab `xl`, Druck immer (`useDruckModus`), Lagebericht nie; unter `xl` steht die Lücke
+„+ Telefon“ in der Bemerkung, unter `md` rücken Rufname und Bemerkung unter die Stelle. Druck A4 hoch, Kopf wiederholt, ein Block bricht nicht unter
+seinem Kopf (`pages/funkplanPrint.css`); die Anlage der Skizze druckt dieselbe Tabelle. Die eigene
+Führungsstelle (LFH-849, `einsatz/fuehrungsstelle.ts`): erfasst (`fuehrungsstelleErfasst`, die eine
+Regel) ist sie erste Zeile ihrer Sprechgruppen und Gegenstelle der obersten Abschnitte in
+`verbindungsurteil`; sonst nennt `gegenstelleHinweis` sie als Lücke. Das Paneel „Lücken“ über dem Plan
+trägt bis zu seinem Abbau je Treffer den Ausweg (LLH-2432: Feldmarke, Dialog „zuordnen“, in der Skizze
+das Element).
 
 **Einsatzleiter** (LFH-1199, `openspec/changes/archive/2026-10-11-lfh-1199-einsatzleiter-angabe/design.md`):
 eine Angabe der eigenen Führungsstelle (Person aus dem disponierten Personal oder Freitext, dazu
@@ -127,26 +133,22 @@ Netzes kommt dorthin, nie in eine Seite), Druckform außerhalb des Sichtbereichs
 „Stand“ im Schriftfeld ist der Zeitpunkt der Aufnahme. Gerastert wird in
 `fernmeldewesen/skizze/skizzeAlsBild.ts` (Stile inline aufgelöst, Schriften als Daten-URL eingebettet).
 
-**Sprechgruppen** (LFH-848 D8): dritte Darstellung des Funkplans (Reiter „Sprechgruppen“,
-`?ansicht=sprechgruppen`), flach. Sie ist die **Kanalbelegung** und das Ende „Sprechgruppe“ der
-Verknüpfung (LLH-2413, `frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“): „Teilnehmer
-hinzufügen …“ öffnet den Zuordnen-Dialog (in der Tabelle der erste Eintrag des ⋮ der Zeile, denn ein Knopf
-sprengte am Fükw die Breite; die Karte zeigt ihn als sichtbaren Knopf), das ⋮ am Teilnehmer löst („Aus ‹Zeichen› lösen“, die
-Stelle hält ihren Platz als „Gelöst · Rückgängig“), eine einsatzlokale Sprechgruppe lässt sich
-bearbeiten und entfernen (Katalogzeilen nur Teilnehmer, die Stammdaten sind Admin-Fläche).
+**Kanalbelegung** (LFH-848 D8, LLH-2413; bis LLH-2602 eigener Reiter „Sprechgruppen“, die alte Adresse
+`?ansicht=sprechgruppen` führt auf den Funkplan): das Ende „Sprechgruppe“ der Verknüpfung
+(`frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“) steht am Funkplan. ⋮ am Blockkopf:
+„Teilnehmer hinzufügen …“ (Zuordnen-Dialog), bei einsatzlokalen „Bearbeiten …“ und „Entfernen“
+(`kanalWeitere`); ⋮ an der Zeile: „Aus ‹Zeichen› lösen“, die Stelle hält ihren Platz (gedämpft, ohne
+Link) mit „Rückgängig“ (`useKanalTeilnehmer`). Katalogzeilen nur Teilnehmer, die Stammdaten sind Admin-Fläche.
 „Entfernen“ fragt zurück, löst die Zuordnungen über die Einzelwege (`fernmeldewesen/sprechgruppeEntfernen.ts`)
 und ist gesperrt, solange die Teilnehmer nicht vollständig bekannt sind oder ein Recht fehlt; der
 Server antwortet 409 ohne Zahl und Namen, wenn inzwischen jemand zugeordnet hat, der Dialog bleibt
-offen. Geschrieben wird nur über `SkizzenAktionen` (`fernmeldewesen/skizzenAktionen.ts`), ohne
-Schreibweg stehen die Aktionen gesperrt da; im Druck entfällt die Aktionsspalte. Menge und Teilnehmer nur über
-`fernmeldewesen/sprechgruppenplan.ts` aus denselben `FunkplanQuellen` (dazu externe Stellen mit Status und
-Komponenten der Skizze, LFH-893): zugeordnete plus einsatzlokale
-Sprechgruppen, nach `id` entdoppelt, TMO vor DMO; im Spaltenkopf sortier- und filterbar (Betriebsart
-in „Bedingung“, Herkunft), Stand in der Adresse über `SprechgruppenSicht` (LLH-1096). Die
-Funkplan-Tabelle und der Kommunikationsplan sind Bäume und bleiben ohne Sortieren und Filtern. Spalte „Bedingung“ statt „Betriebsart“
-(LFH-1030), Summe der festen Breiten bleibt 630. Die eigene Führungsstelle ist erster Teilnehmer
-ihrer Sprechgruppen und Strukturquelle (LFH-1018). Fehlt eine Strukturquelle, steht „—“ bzw.
-„unvollständig“ mit Grund, nie „keine“. Eigene `key` je `Datensicht` (zwei Sichten in einer Datei).
+offen. Geschrieben wird nur über `SkizzenAktionen` (`fernmeldewesen/skizzenAktionen.ts`); ohne
+Schreibweg stehen die Aktionen gesperrt da, der Grund steht einmal im Plankopf; im Druck entfallen sie.
+Menge und Teilnehmer nur über `fernmeldewesen/sprechgruppenplan.ts` aus denselben `FunkplanQuellen` (dazu
+externe Stellen mit Status und Komponenten der Skizze, LFH-893): zugeordnete plus einsatzlokale
+Sprechgruppen, nach `id` entdoppelt, TMO vor DMO. Die eigene Führungsstelle ist erster Teilnehmer ihrer
+Sprechgruppen und Strukturquelle (LFH-1018). Fehlt eine Strukturquelle, steht „unvollständig“ mit
+Grund, nie „keine“.
 
 **Kommunikationsplan S6** (LFH-848,
 `openspec/changes/archive/2026-10-04-lfh-848-kommunikationsplan/design.md`): Modulroute
