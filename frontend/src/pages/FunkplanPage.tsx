@@ -96,7 +96,7 @@ import {
   imAusschnitt,
   lueckenImAusschnitt,
 } from '../fernmeldewesen/ausschnitt';
-import PlanKopf from '../fernmeldewesen/PlanKopf';
+import PlanKopf, { type PlanKopfProps } from '../fernmeldewesen/PlanKopf';
 import {
   skizzenLueckenZiele,
   type SkizzenLueckenZiel,
@@ -1053,6 +1053,21 @@ export default function FunkplanPage() {
   // ohne Parameter; ein unbrauchbarer Wert wird geräumt, sonst stünde er im geteilten Link wieder.
   const [searchParams, setSearchParams] = useSearchParams();
   const ansicht = parseFunkplanAnsicht(searchParams) ?? 'tabelle';
+  // Die Funkplan-Tabelle bekommt den Kopf mit LLH-2602, der Kommunikationsplan mit LLH-2601.
+  const planKopf: PlanKopfProps | null =
+    ansicht === 'skizze'
+      ? {
+          luecken: lueckenImKopf,
+          folge: skizzenFolge,
+          nurLuecken: planSicht.nurLuecken,
+          onNurLuecken: planSicht.setNurLuecken,
+          ausschnitt: {
+            wert: ausschnitt?.kennung ?? null,
+            optionen: ausschnittWahl,
+            onWechsel: planSicht.setAusschnitt,
+          },
+        }
+      : null;
   const setzeAnsicht = (a: FunkplanAnsicht) =>
     setSearchParams(
       (alt) => {
@@ -1263,6 +1278,7 @@ export default function FunkplanPage() {
           onDarstellung={setzeAnsicht}
           className="funkplan-no-print"
           flaecheId={reiterflaecheId}
+          zusatz={planKopf ? <PlanKopf {...planKopf} sichtbarkeit="schirm" /> : undefined}
         />
         {/* Das Blatt: Druckkopf, Lücken und Darstellung. In der Skizze trägt es die Klasse des
             Papierformats (A3/A4 quer, `fernmeldewesen/skizze/skizzeDruck.css`); die Anlage steht dahinter. */}
@@ -1288,21 +1304,8 @@ export default function FunkplanPage() {
             ]}
           />
 
-          {/* Gemeinsamer Kopf der Pläne (LLH-2603). Die Funkplan-Tabelle bekommt ihn mit LLH-2602,
-            der Kommunikationsplan mit LLH-2601. */}
-          {ansicht === 'skizze' && (
-            <PlanKopf
-              luecken={lueckenImKopf}
-              folge={skizzenFolge}
-              nurLuecken={planSicht.nurLuecken}
-              onNurLuecken={planSicht.setNurLuecken}
-              ausschnitt={{
-                wert: ausschnitt?.kennung ?? null,
-                optionen: ausschnittWahl,
-                onWechsel: planSicht.setAusschnitt,
-              }}
-            />
-          )}
+          {/* Gemeinsamer Kopf der Pläne (LLH-2603) im Druck; am Schirm steht er bei den Reitern. */}
+          {planKopf ? <PlanKopf {...planKopf} sichtbarkeit="druck" /> : null}
 
           {/* ── Lücken ── im ersten Bild (1366 × 768, Panel offen). Jede Zahl aus denselben
             Listen wie die Tabelle; ohne Daten „—" mit Grund, nie „0". */}

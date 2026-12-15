@@ -464,6 +464,29 @@ describe('Fernmeldeskizze — Darstellung (2.5, 4.2)', () => {
     expect(element('eh-10')!.getAttribute('aria-label')).toContain('keine Sprechgruppe');
   });
 
+  it('Einheit (LLH-2603): „kein Rufname“ im Feld des Rufnamens, Sprechgruppe und Telefon je eine Zeile', () => {
+    const n = baueFernmeldenetz({
+      ...quellen({
+        abschnitte: daten([abschnitt(1, { name: 'EA 1', sprechgruppen: [BN_BOS] })]),
+        einheiten: daten([einheit(10, { name: '1. Zug', abschnitt_id: 1 })]),
+      }),
+      rechte: ALLE,
+    });
+    bild(n);
+    const zug = element('eh-10')!;
+    const feld = zug.querySelector('[data-teil="luecke-feld"] > text');
+    expect(feld?.textContent).toBe('kein Rufname');
+    const zeile = zug.querySelectorAll('[data-teil="luecke"] > text');
+    expect(zeile).toHaveLength(1);
+    expect([...zeile[0].querySelectorAll('tspan')].map((t) => t.textContent)).toEqual([
+      'keine Sprechgruppe',
+      'kein Telefon',
+    ]);
+    // Das Wort steht einmal: keine neutrale Rufnamen-Zeile daneben.
+    const texte = [...zug.querySelectorAll('[data-teil="stelle"] text')].map((t) => t.textContent);
+    expect(texte).not.toContain('kein Rufname');
+  });
+
   it('Wer hört mit? Ein Klick auf die Schiene hebt sie und ihre Teilnehmer hervor, der Rest tritt zurück', async () => {
     const user = userEvent.setup();
     bild();

@@ -71,6 +71,11 @@ export const NAME_ZEILE = 16;
  * Lücke kein Element verschiebt. */
 export const RUFNAME_ZEILE = 16;
 export const LUECKE_ZEILE = 16;
+/**
+ * Eine Einheit hält zwei Lückenzeilen frei (LLH-2603): Sprechgruppe und Telefon passen nicht in
+ * eine Zeile ihrer Breite; „kein Rufname“ steht im Feld des Rufnamens.
+ */
+export const EINHEIT_LUECKEN_ZEILEN = 2;
 /** Höhe einer Schienenspur: Bedingungszeichen auf der Linie, Hinweis darunter. */
 export const SPUR_HOEHE = 64;
 /** Lage der Linie in ihrer Spur, von oben. */
@@ -86,7 +91,7 @@ const ZEICHEN_ABSTAND = 4;
  * Fükw eingepasst den Boden von 24 px wie eine Einheit.
  */
 export const KOMPONENTE_HOEHE = aufRaster(
-  TZ_HOEHE + ZEICHEN_ABSTAND + NAME_ZEILE + RUFNAME_ZEILE + LUECKE_ZEILE,
+  TZ_HOEHE + ZEICHEN_ABSTAND + NAME_ZEILE + RUFNAME_ZEILE + EINHEIT_LUECKEN_ZEILEN * LUECKE_ZEILE,
 );
 /** Abstand zweier Komponenten auf einer Schiene, wie zwischen zwei Stellen einer Spalte. */
 export const KOMPONENTE_ABSTAND = STAPEL_ABSTAND;
@@ -244,7 +249,7 @@ export function stellenMasse(s: NetzStelle): { breite: number; hoehe: number } {
         ZEICHEN_ABSTAND +
         zeilen(s.bezeichnung, NAME_SCHRIFT, breite) * NAME_ZEILE +
         rufnamenHoehe(s, breite) +
-        LUECKE_ZEILE;
+        (s.art === 'einheit' ? EINHEIT_LUECKEN_ZEILEN : 1) * LUECKE_ZEILE;
       return { breite, hoehe: aufRaster(hoehe) };
     }
     case 'komponente':
