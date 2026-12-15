@@ -279,7 +279,7 @@ Lücke zurücktreten, „Ausschnitt“ beschränkt Skizze und Zähler auf einen 
 Unterabschnitten, Einheiten, der Einsatzleitung und den externen Stellen; der Rest tritt zurück.
 Beides bleibt in der Adresse, ein Link zeigt dieselbe Sicht. In der Skizze steht jede Lücke an
 ihrem Element: eine Einheit ohne Funkrufname trägt „kein Rufname“, eine ohne Telefon „kein
-Telefon“, und fehlt jede Leitstelle, steht die Lücke am Kasten „Einsatzleitung“.
+Telefon“, und fehlt jede Leitstelle, steht „keine Leitstelle“ am Kasten „Einsatzleitung“.
 
 Der Sprung auf ein Feld öffnet keine Eingabe; wer nur nachsieht, verlässt die Seite ohne
 Rückfrage. Im Reiter „Fernmeldeskizze“ wählt ein Name in den Lücken stattdessen sein Element in
