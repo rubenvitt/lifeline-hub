@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { waehleIn } from '../auswahl-kern';
 import {
+  KONTEXTE,
   apiAlsAdmin,
   anmelden,
   demoEinsatz,
@@ -22,7 +23,9 @@ import {
  *   tabelle.png             frontend/src/pages/FunkplanPage.tsx (Tabelle, Lücken),
  *                           frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx
  *   skizze.png              frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx
- *   kommunikationsplan.png  frontend/src/pages/KommunikationsplanPage.tsx
+ *   kommunikationsplan.png  frontend/src/pages/KommunikationsplanPage.tsx,
+ *                           frontend/src/fernmeldewesen/OrganigrammAnsicht.tsx
+ *   kommunikationsplan-handy.png  dieselben, am Handy
  *   verbindung.png          frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx
  *   zuordnen.png            frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx
  *
@@ -189,12 +192,33 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
-    await expect(page.getByText('0561 7000 112')).toBeVisible();
-    await expect(page.getByText('presse@musterstadt.example')).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Sanitätsdienst · / })).toBeVisible();
-    // Die eigene Führungsstelle (LFH-1148) lädt getrennt; ohne Anker fehlte die Zeile mal.
-    await expect(page.getByText('0561 123 4567')).toBeVisible();
+    const plan = page.locator('[data-lfh="organigramm"]');
+    await expect(plan.getByText('0561 7000 112')).toBeVisible();
+    await expect(plan.getByText('presse@musterstadt.example')).toBeVisible();
+    await expect(plan.getByRole('link', { name: 'Sanitätsdienst' })).toBeVisible();
+    // Die eigene Führungsstelle (LFH-1148) lädt getrennt; ohne Anker fehlte ihr Kasten mal.
+    await expect(plan.getByText('0561 123 4567')).toBeVisible();
+    await page.mouse.move(0, 0);
     await fotografiere(page, KAPITEL, 'kommunikationsplan');
+  });
+
+  test('Kommunikationsplan am Handy', async ({ browser }) => {
+    const kontext = await browser.newContext({ viewport: KONTEXTE.handy });
+    const page = await kontext.newPage();
+    try {
+      await anmelden(page);
+      const demo = await demoEinsatz(page);
+      await uhrAnhalten(page);
+      await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
+      const plan = page.locator('[data-lfh="organigramm"][data-form="handy"]');
+      await expect(plan.getByText('0561 123 4567')).toBeVisible();
+      await plan.locator('button[aria-expanded]', { hasText: 'Logistik' }).click();
+      await expect(plan.getByText('Erkundungstrupp Mühlbach')).toBeVisible();
+      await page.mouse.move(0, 0);
+      await fotografiere(plan, KAPITEL, 'kommunikationsplan-handy');
+    } finally {
+      await kontext.close();
+    }
   });
 
   test('Dialog „Verbindung hinzufügen“', async ({ page }) => {

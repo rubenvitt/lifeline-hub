@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { WeitereAktionen } from '../components/Datensicht';
 import { Augenbraue, NUR_VORLESER } from '../components/instrument';
@@ -129,7 +129,6 @@ function StillerKnopf({
   return (
     <Button
       type="link"
-      size="small"
       disabled={!!gesperrt}
       title={gesperrt ?? undefined}
       onClick={onClick}
@@ -619,7 +618,7 @@ function EinheitZeile({ e, handlungen }: { e: OrgEinheit; handlungen: Organigram
   return (
     <li data-lfh="org-einheit" data-stelle={e.key}>
       <div className="lfh-org__zeile">
-        <span className="lfh-org__fuellen">
+        <span className="lfh-org__fuellen lfh-org__name">
           {e.ziel ? <Link to={e.ziel}>{e.bezeichnung}</Link> : e.bezeichnung}
         </span>
         {handlungen.einheitMenue && (
@@ -675,7 +674,7 @@ function Einheiten({
   return (
     <div className="lfh-org__trenner">
       <Augenbraue als="div">Einheiten</Augenbraue>
-      <ul className="lfh-org__einheiten" style={{ marginBlockStart: 4 }}>
+      <ul className="lfh-org__einheiten" style={{ marginBlockStart: 'var(--lfh-luft-1)' }}>
         {einheiten.map((e) => (
           <EinheitZeile key={e.key} e={e} handlungen={handlungen} />
         ))}
@@ -692,21 +691,20 @@ function AbschnittInhalt({
   a: OrgAbschnitt;
   handlungen: OrganigrammHandlungen;
 }) {
+  // Wie Bild K1: der Rufname steht ohne Etikett als erste Zeile, in voller Breite.
   const zeilen: Feldzeile[] = [
-    {
-      schluessel: 'rufname',
-      etikett: 'Rufname',
-      wert: a.rufname ? (
-        <Rufname stelle={a.key} rufname={a.rufname} />
-      ) : (
-        <StillesPlus stelle={a.key} feld="rufname" wort="+ Rufname" />
-      ),
-    },
     ...(a.leitung ? [{ schluessel: 'leitung', etikett: 'Leitung', wert: a.leitung }] : []),
     ...verbindungsZeilen(a.key, a.verbindungen, { stillesTelefon: true }),
   ];
   return (
     <>
+      <div className="lfh-org__rufzeile">
+        {a.rufname ? (
+          <Rufname stelle={a.key} rufname={a.rufname} />
+        ) : (
+          <StillesPlus stelle={a.key} feld="rufname" wort="+ Rufname" />
+        )}
+      </div>
       <Felder zeilen={zeilen} />
       {a.unterabschnitte.map((u) => (
         <Unterabschnitt key={u.key} a={u} handlungen={handlungen} />
@@ -729,19 +727,26 @@ function AbschnittKopf({ a }: { a: OrgAbschnitt }) {
 
 /** Die Sprechgruppen unter einem Kasten und die Marken „Sprechgruppe fehlt“/„keine gemeinsame“. */
 function AbschnittFunk({ a, handlungen }: { a: OrgAbschnitt; handlungen: OrganigrammHandlungen }) {
+  if (a.sprechgruppen.length === 0 && a.luecken.length === 0) return null;
   return (
-    <>
+    <div className="lfh-org__strang">
       {a.sprechgruppen.map((s) => (
-        <Sechseck key={s.key} sg={s} stelle={a.key} handlungen={handlungen} />
+        <Fragment key={s.key}>
+          <span className="lfh-org__stich" aria-hidden="true" />
+          <Sechseck sg={s} stelle={a.key} handlungen={handlungen} />
+        </Fragment>
       ))}
       {a.luecken.length > 0 && (
-        <div className="lfh-org__sg-spalte">
-          {a.luecken.map((l) => (
-            <MarkeAmOrt key={l.schluessel} stelle={a.key} l={l} />
-          ))}
-        </div>
+        <>
+          <span className="lfh-org__stich" aria-hidden="true" />
+          <div className="lfh-org__sg-spalte">
+            {a.luecken.map((l) => (
+              <MarkeAmOrt key={l.schluessel} stelle={a.key} l={l} />
+            ))}
+          </div>
+        </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -875,7 +880,8 @@ function KlappZeile({
         <span>
           {augenbraue && <Augenbraue>{augenbraue}</Augenbraue>}{' '}
           <span className="lfh-org__titel">{titel}</span>
-          <span style={{ display: 'block' }}>{unterzeile}</span>
+          {/* Offen steht dasselbe im Inhalt: Rufname und Sprechgruppen nur einmal (Bild H1). */}
+          {!offen && <span style={{ display: 'block' }}>{unterzeile}</span>}
         </span>
         {zahl > 0 ? (
           <span className="lfh-org__zahl" aria-label={`${zahl} ${zahl === 1 ? 'Lücke' : 'Lücken'}`}>
@@ -914,7 +920,7 @@ function HandyAnsicht({
       {o.einsatzleitung?.sprechgruppen.map((s) => (
         <Sechseck key={s.key} sg={s} stelle="fs" handlungen={handlungen} />
       ))}
-      <div className="lfh-org__klapp" style={{ marginBlockStart: 12 }}>
+      <div className="lfh-org__klapp" style={{ marginBlockStart: 'var(--lfh-luft-3)' }}>
         {o.abschnitte.map((a) => (
           <KlappZeile
             key={a.key}
@@ -993,7 +999,7 @@ function HandyAnsicht({
       </div>
       <div
         className="lfh-org__klapp lfh-org__kasten--gestrichelt"
-        style={{ marginBlockStart: 12, borderStyle: 'dashed' }}
+        style={{ marginBlockStart: 'var(--lfh-luft-3)', borderStyle: 'dashed' }}
       >
         <KlappZeile
           schluessel={EXTERN_KEY}
@@ -1037,7 +1043,10 @@ export default function OrganigrammAnsicht({
             <Einsatzleitung el={o.einsatzleitung} handlungen={handlungen} handy={false} />
             <div className="lfh-org__el-fuss">
               {elSg.map((s) => (
-                <Sechseck key={s.key} sg={s} stelle="fs" handlungen={handlungen} />
+                <Fragment key={s.key}>
+                  <span className="lfh-org__stich" aria-hidden="true" />
+                  <Sechseck sg={s} stelle="fs" handlungen={handlungen} />
+                </Fragment>
               ))}
               {(o.abschnitte.length > 0 || o.ohneAbschnitt.length > 0) && (
                 <span className="lfh-org__senkrecht" aria-hidden="true" />

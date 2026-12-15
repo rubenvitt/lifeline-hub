@@ -7,7 +7,7 @@ Gilt für `frontend/src/fernmeldewesen/`, `pages/FunkplanPage.tsx`, `pages/Kommu
 **Fernmeldewesen** (LLH-1180, `openspec/changes/archive/2026-10-13-nrptfg8r-fernmeldewesen-modul/design.md`): eigenes
 Modul `fernmeldewesen` (Kategorie Kommunikation) mit Funkplan, Fernmeldeskizze, Sprechgruppen und
 Kommunikationsplan; die Dateien liegen unter `fernmeldewesen/` (umgezogen mit LLH-1602).
-Die Besetzung (Nebentext im Kommunikationsplan, Sachgebiete im Kasten „Einsatzleitung“) kommt aus
+Die Besetzung (Sachgebiete im Kasten „Einsatzleitung“ von Skizze und Kommunikationsplan) kommt aus
 den Mitgliedern (`GET …/members`, ohne eigenes Modulrecht, über
 `fuehrung/besetzungAusMitgliedern.ts`; i6k6mzed D7) und ist eine eigene Quelle mit Weiche
 (`fernmeldewesen/useNetzQuellen.ts`, Quelle „Mitglieder“): fehlt sie, steht „—“ mit Grund bzw.
@@ -155,8 +155,8 @@ ihrer Sprechgruppen und Strukturquelle (LFH-1018). Fehlt eine Strukturquelle, st
 dem Katalog, Leitstelle, Behörde, Verbindungsperson, sonstige) mit Verbindungen (`src/fernmeldewesen/kommunikation.rs`,
 zwei Tabellen, eine Funktion je Einsatz, FHP/FB je Bezeichnung); **Abschnitte und Einheiten werden
 abgeleitet** (alle `verbindungen` des Datensatzes, LLH-1134; Zeile führt zum Datensatz, keine zweite
-Datenhaltung). Die Besetzung ist nur Beiwerk (Namen der Mitglieder mit der Funktion,
-alphabetisch, sonst „nicht vergeben“), **Kontaktangaben des Personals kommen nie vor**.
+Datenhaltung). Die Besetzung steht nur als Sachgebiete unter „Stab“ (seit LLH-2601 ohne Namen der
+Mitglieder), **Kontaktangaben des Personals kommen nie vor**.
 Kern `fernmeldewesen/kommunikationsplan.ts`, Lücke „Leitstelle“ nur über `fernmeldewesen/luecken.ts`. `tel:` nur
 Festnetz/Mobil, `mailto:` nur mit `@`. **Kein Lagebericht**, Druck ja (alles aufgeklappt, ohne
 Bedienung). **Offline lesbar** als Unter-Key des Fernmeldewesens in `LAGEBILD_OFFLINE`, neben der Skizze (LLH-2491); ohne Netz Bedienung gesperrt, nicht versteckt; die Mitglieder liegen ohne Benutzernamen auf der Platte (LLH-2492), fehlen sie, steht die Besetzung „—“ mit Grund. Schreibantworten tragen den ganzen

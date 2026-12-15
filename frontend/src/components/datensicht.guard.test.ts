@@ -128,9 +128,6 @@ const NUR_TABELLE: string[] = [
   // Der Funkplan (LFH-548) wird verglichen („welche Stelle funkt auf welcher Gruppe?“) und
   // gedruckt; Tabelle in jeder Breite, auf schmalem Schirm angepasst.
   '/src/pages/FunkplanPage.tsx',
-  // Der Kommunikationsplan (LFH-848): „welche Nummer hat …?“ ist ein Vergleich, Tabelle in jeder
-  // Breite.
-  '/src/pages/KommunikationsplanPage.tsx',
   // Das Meldeblatt der Kräfteübersicht (LLH-2241 D9): der Baum steht nur auf Papier, und Papier
   // kennt keine Karte. Die Einheitenliste am Schirm ist seitdem Karte am Handy.
   '/src/kraefte/meldebild/MeldeblattDruck.tsx',
@@ -187,8 +184,6 @@ const KONSUMENTEN = [
   '/src/pages/FahrzeugePage.tsx',
   // Der Funkplan S6 (LFH-548): abgeleiteter Baum Abschnitt → Einheit → Fahrzeug, schreibgeschützt.
   '/src/pages/FunkplanPage.tsx',
-  // Der Kommunikationsplan S6 (LFH-848): Gruppen als Baumknoten, Aktionsspalte selbst gebaut.
-  '/src/pages/KommunikationsplanPage.tsx',
   '/src/pages/MaterialPage.tsx',
   // Die Ansicht „Personen“ der Kräfte (LLH-2543, vorher die Seite Personal).
   '/src/kraefte/personen/PersonenAnsicht.tsx',

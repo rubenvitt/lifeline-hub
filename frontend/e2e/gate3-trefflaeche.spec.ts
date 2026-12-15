@@ -2041,11 +2041,11 @@ test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px im Funkplan', async
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
 });
 
-// ── Kommunikationsplan S6 (LFH-848) ──────────────────────────────────────────────────
+// ── Kommunikationsplan S6 (LFH-848, Organigramm seit LLH-2601) ─────────────────────────────
 //
-// Wählbare Nummern (`tel:`) als handgebaute Bedienziele (`linkZeilenzielStil`), die Titel-Links
-// abgeleiteter Zeilen, „+ Verbindung“, der Menüauslöser und die Seitenknöpfe. Der Beobachter
-// misst ohne Aktionsspalte und ohne „Stelle hinzufügen“.
+// Wählbare Nummern (`tel:`) und Namen als Verweise, die Knöpfe im Organigramm (Eingabe am Ort,
+// Lücken-Marken, „+ Einheit“, „+ Externe Stelle“, ⋮) und die Seitenknöpfe. Der Beobachter misst
+// ohne Bedienung und ohne „Stelle hinzufügen“; seine Nummern sind Verweise.
 
 async function kommunikationsplanSaeen(page: Page, einsatzId: string) {
   const basis = `/api/incidents/${einsatzId}`;
@@ -2071,18 +2071,24 @@ async function messeKommunikationsplan(
   dichte: string,
   schreibend: boolean,
 ) {
-  const tabelle = page.getByRole('region', { name: 'Kommunikationsplan', exact: true });
-  // Datenanker: Nummer der Leitstelle und Titel-Link des Abschnitts stehen beide.
-  await expect(tabelle.getByRole('link', { name: '0421 112' })).toHaveCount(1);
-  await expect(tabelle.getByRole('link', { name: 'Abschnitt Nord' })).toHaveCount(1);
+  const plan = page.locator('[data-lfh="organigramm"]');
+  // Datenanker: Nummer der Leitstelle und Name des Abschnitts stehen beide. Mit Schreibrecht
+  // öffnen die Nummern die Eingabe am Ort (Knopf), ohne sind sie `tel:`-Verweise.
+  await expect(plan.getByText('0421 112', { exact: true })).toHaveCount(1);
+  await expect(plan.getByRole('link', { name: 'Abschnitt Nord' })).toHaveCount(1);
   if (!schreibend) {
     await expect(
       page.getByRole('button', { name: 'Stelle hinzufügen' }),
       'Vorbedingung: ohne Schreibrecht kein „Stelle hinzufügen“',
     ).toHaveCount(0);
   }
-  // Zwei Nummern (Leitstelle, Abschnitt) und ein Titel-Link (Abschnitt).
-  const links = await alleHaltenStufe(tabelle.getByRole('link'), soll, `Link (${dichte})`, 3);
+  // Name des Abschnitts; ohne Schreibrecht dazu die Nummern von Leitstelle und Abschnitt.
+  const links = await alleHaltenStufe(
+    plan.getByRole('link'),
+    soll,
+    `Link (${dichte})`,
+    schreibend ? 1 : 3,
+  );
   const druck = await seitendruckMessen(
     page,
     'Weitere Aktionen zum Kommunikationsplan',
@@ -2096,17 +2102,15 @@ async function messeKommunikationsplan(
       soll,
       `Stelle hinzufügen (${dichte})`,
     );
-    const verbindung = await haeltStufe(
-      tabelle.getByRole('button', { name: 'Verbindung zu ILS Nord hinzufügen' }),
+    // Nummern von Leitstelle und Abschnitt (Eingabe am Ort), „+ Einheit“, „+ Externe Stelle“,
+    // das ⋮ der Leitstelle und die übrigen Felder.
+    const knoepfe = await alleHaltenStufe(
+      plan.getByRole('button'),
       soll,
-      `+ Verbindung (${dichte})`,
+      `Knopf im Organigramm (${dichte})`,
+      5,
     );
-    const menue = await haeltStufe(
-      tabelle.getByRole('button', { name: 'Weitere Aktionen zu ILS Nord' }),
-      soll,
-      `Menü (${dichte})`,
-    );
-    schreiben = `, Stelle hinzufügen ${neu}, + Verbindung ${verbindung}, Menü ${menue}`;
+    schreiben = `, Stelle hinzufügen ${neu}, Knöpfe ${knoepfe}`;
   }
   return `${dichte} (Soll ≥ ${soll}): Link ${links}, Drucken ${druck}${schreiben}`;
 }

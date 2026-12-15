@@ -2,29 +2,30 @@ import { expect, test, type Page } from '@playwright/test';
 import { waehleIn, waehleStehend } from './auswahl-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 import { waehleDruckweg } from './druckweg-kern';
+import { waehleImMenue } from './menue-kern';
 
 /**
- * Kommunikationsplan S6 (LFH-848): die Nachweise, die NUR im Browser gehen. jsdom rechnet kein
- * Layout, wertet `@media print` nicht aus und kennt keine Contentbreite.
+ * Kommunikationsplan S6 (LFH-848) als Organigramm (LLH-2601): die Nachweise, die NUR im Browser
+ * gehen. jsdom rechnet kein Layout, wertet `@media print` und Container-Abfragen nicht aus.
  *
- * - MESSUNG (Aufgabe 1.1, „Breite vor dem Bau“): Contentbreite am Fükw mit offenem Panel und die
- *   Laufweiten langer Werte; die Werte stehen als Annotation da und in design.md D5 (Nachtrag).
- *   Die Tabelle hat am Fükw keinen Überhang.
- * - LÜCKE „Leitstelle“ im ersten Bild bei 1366 × 768 mit offenem Modulpanel.
- * - 390 px: Tabelle, nicht Karten; die Kennung bleibt fixiert.
- * - ANLEGEN über die Masken, LIVE in einer zweiten Seite ohne Neuladen; die Lücke schließt sich.
- * - DRUCKPFAD bei A4-Breite (680 px): keine Aktionsspalte, keine Knöpfe, nichts ragt heraus.
- * - ZEILENSCHLEUSE IM BAUM (LFH-1020): Fokus oder Zeiger in der Tabelle, eine Stelle kommt live
- *   dazu: keine Zeile rückt, der Sammelbanner nennt sie.
+ * - FÜKW (1366 × 768, Panel offen): kein Überhang, „+ Leitstelle“ im ersten Bild, jede Lücke genau
+ *   einmal als Marke und der Kopf zählt dieselbe Zahl (LLH-2603).
+ * - TABLET (1024 px): die Abschnitte brechen in Spalten um, keine ragt heraus.
+ * - 390 px: Kästen untereinander, Abschnitte klappen auf, kein Querlauf.
+ * - ANLEGEN über „+ Leitstelle“ und „+ Verbindung“, LIVE in einer zweiten Seite ohne Neuladen;
+ *   die Lücke schließt sich.
+ * - DRUCKPFAD bei A4-Breite (680 px): keine Knöpfe, nichts ragt heraus.
  * - KATALOG „Externe Stellen“ (LLH-1165): die Wahl im echten AutoComplete übernimmt Bezeichnung
- *   und Rufnummer; die Rufnummer steht danach als wählbare Verbindung im Plan.
+ *   und Rufnummer; die Rufnummer steht danach als Verbindung im Kasten der externen Stellen.
  *
- * Mutationsprobe (Prüfliste): `mindestBreite` der Verbindungen auf 700 → Überhang am Fükw rot.
+ * Mutationsprobe (Prüfliste): `minmax(min(100%, 250px), 1fr)` der Reihe auf feste 400px → Tablet
+ * rot; `data-luecke` an einer zweiten Stelle derselben Lücke → Zählprobe rot.
  */
 
 const PW = process.env.E2E_ADMIN_PW ?? 'e2e-admin-pw';
 const FUEKW = { width: 1366, height: 768 };
 const HANDSCHIRM = { width: 390, height: 844 };
+const TABLET = { width: 1024, height: 768 };
 const A4_DRUCKBREITE = 680;
 const SUBPIXEL = 0.5;
 
@@ -80,95 +81,96 @@ async function seede(page: Page, einsatzId: string) {
   expect(ab.ok(), `Abschnitt: ${await ab.text()}`).toBeTruthy();
 }
 
-const tabelle = (page: Page) => page.getByRole('region', { name: 'Kommunikationsplan' });
+const plan = (page: Page) => page.locator('[data-lfh="organigramm"]');
 
 async function oeffne(page: Page, einsatzId: string) {
   await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
-  // Datenanker: die Nummer steht erst, wenn der gepflegte Plan geladen ist.
-  await expect(tabelle(page).getByRole('link', { name: NUMMER })).toBeVisible();
-  await expect(tabelle(page).getByText(ABSCHNITT)).toBeVisible();
+  // Datenanker: die Nummer steht erst, wenn der gepflegte Plan geladen ist. Mit Schreibrecht
+  // öffnet sie die Eingabe am Ort (Knopf), ohne ist sie ein `tel:`-Verweis.
+  await expect(plan(page).getByText(NUMMER, { exact: true })).toBeVisible();
+  await expect(plan(page).getByText(ABSCHNITT)).toBeVisible();
 }
 
-test('Fükw mit offenem Panel: Messwerte, kein Überhang, Lücke im ersten Bild', async ({ page }) => {
+async function querlauf(page: Page): Promise<number> {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+}
+
+test('Fükw mit offenem Panel: kein Überhang, Leitstelle im ersten Bild, Kopf zählt die Marken', async ({
+  page,
+}) => {
   await page.setViewportSize(FUEKW);
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Kommunikationsplan ${Date.now()}`);
   await seede(page, einsatzId);
   await oeffne(page, einsatzId);
   await expect(page.locator('[data-lfh="modul-panel"]'), 'Panel offen am Fükw').toBeVisible();
+  await expect(plan(page)).toHaveAttribute('data-form', 'breit');
 
-  const messwerte = await page.evaluate(
-    async ({ werte }) => {
-      await document.fonts.ready;
-      const inhalt = document.querySelector('[data-lfh="seiten-inhalt"]') as HTMLElement;
-      const s = getComputedStyle(inhalt);
-      const contentBreite =
-        inhalt.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-      const zelle = document.querySelector('tr.ant-table-row td:nth-child(2)') as HTMLElement;
-      const zs = getComputedStyle(zelle);
-      const probe = document.createElement('span');
-      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
-      document.body.append(probe);
-      const miss = (wert: string, schrift: string) => {
-        probe.style.font = schrift;
-        probe.textContent = wert;
-        return Math.ceil(probe.getBoundingClientRect().width);
-      };
-      const text = `400 14px ${getComputedStyle(zelle).fontFamily}`;
-      const mono = "400 14px 'LFH JetBrains Mono', ui-monospace, monospace";
-      const ergebnis: Record<string, number> = {
-        contentBreite,
-        zellpolster: parseFloat(zs.paddingLeft) + parseFloat(zs.paddingRight),
-        'text:funktion': miss(werte.funktion, text),
-        'mono:nummer': miss(werte.nummer, mono),
-        'text:hinweis': miss(werte.hinweis, text),
-      };
-      probe.remove();
-      return ergebnis;
-    },
-    {
-      werte: {
-        funktion: `Führungshilfspersonal · ${FHP}`,
-        nummer: NUMMER,
-        hinweis: HINWEIS,
-      },
-    },
-  );
-  for (const [k, v] of Object.entries(messwerte)) {
-    test.info().annotations.push({ type: 'messwert', description: `${k}=${v}` });
-  }
+  const ueberhang = await plan(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(ueberhang, `Organigramm ohne Überhang (${ueberhang}px)`).toBeLessThanOrEqual(SUBPIXEL);
+  expect(await querlauf(page), 'Seite ohne waagerechten Bildlauf').toBeLessThanOrEqual(SUBPIXEL);
 
-  const ueberhang = await tabelle(page)
-    .locator('.ant-table-body, .ant-table-content')
-    .first()
-    .evaluate((el) => el.scrollWidth - el.clientWidth);
-  expect(ueberhang, `Tabelle am Fükw ohne Überhang (gemessen ${ueberhang}px)`).toBeLessThanOrEqual(
-    SUBPIXEL,
-  );
-  const seite = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(seite, 'Seite ohne waagerechten Bildlauf').toBeLessThanOrEqual(SUBPIXEL);
+  const leitstelle = plan(page).locator('[data-luecke="fs:leitstelle"]');
+  await expect(leitstelle).toHaveText('+ Leitstelle');
+  await expect(leitstelle).toBeInViewport();
 
-  await expect(page.getByText('Leitstelle: keine Verbindung erfasst')).toBeInViewport();
+  const schluessel = await plan(page)
+    .locator('[data-luecke]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-luecke')));
+  expect(new Set(schluessel).size, 'jede Lücke genau einmal').toBe(schluessel.length);
+  await expect(page.locator('[data-lfh="plankopf-luecken"]')).toHaveAttribute(
+    'data-anzahl',
+    String(schluessel.length),
+  );
 });
 
-test('390 px: Tabelle statt Karten, die Kennung bleibt fixiert', async ({ page }) => {
+test('Tablet: die Abschnitte brechen in Spalten um, keine ragt heraus', async ({ page }) => {
+  await page.setViewportSize(TABLET);
+  await anmelden(page);
+  const einsatzId = await einsatzAnlegen(page, `E2E Kommunikationsplan Tablet ${Date.now()}`);
+  await seede(page, einsatzId);
+  for (const name of ['Abschnitt Ost', 'Abschnitt Süd', 'Abschnitt West']) {
+    const a = await page.request.post(`/api/incidents/${einsatzId}/sectors`, { data: { name } });
+    expect(a.ok(), `Abschnitt: ${await a.text()}`).toBeTruthy();
+  }
+  await oeffne(page, einsatzId);
+  await expect(
+    plan(page).locator('[data-lfh="org-reihe"] > [data-lfh="org-abschnitt"]'),
+  ).toHaveCount(4);
+  const lage = await plan(page).evaluate((org) => {
+    const rechts = org.getBoundingClientRect().right;
+    const spalten = Array.from(
+      org.querySelectorAll('[data-lfh="org-reihe"] > [data-lfh="org-abschnitt"]'),
+    ).map((s) => s.getBoundingClientRect());
+    return {
+      reihen: new Set(spalten.map((r) => Math.round(r.top))).size,
+      ueber: Math.max(...spalten.map((r) => r.right - rechts)),
+    };
+  });
+  expect(lage.reihen, 'vier Abschnitte brechen in mehr als eine Reihe um').toBeGreaterThan(1);
+  expect(lage.ueber, 'keine Spalte ragt rechts heraus').toBeLessThanOrEqual(SUBPIXEL);
+  expect(await querlauf(page), 'Seite ohne waagerechten Bildlauf').toBeLessThanOrEqual(SUBPIXEL);
+});
+
+test('390 px: Kästen untereinander, Abschnitte klappen auf, kein Querlauf', async ({ page }) => {
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Kommunikationsplan schmal ${Date.now()}`);
   await seede(page, einsatzId);
   await page.setViewportSize(HANDSCHIRM);
-  await oeffne(page, einsatzId);
-  await expect(tabelle(page).locator('.ant-table')).toHaveCount(1);
-  await expect(page.locator('[data-lfh="datensicht-karte"]')).toHaveCount(0);
-  const fixiert = tabelle(page).locator('th.ant-table-cell-fix-start');
-  await expect(fixiert).toHaveCount(1);
-  await expect(fixiert).toHaveText('Stelle');
-  await expect(fixiert).toHaveCSS('position', 'sticky');
-  const seite = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
+  await expect(plan(page)).toHaveAttribute('data-form', 'handy');
+  // Der Knopf der Klappzeile; „+ Einheit“ im geöffneten Kasten nennt den Abschnitt ebenfalls.
+  const zeile = plan(page).locator('button[aria-expanded]', { hasText: ABSCHNITT });
+  await expect(zeile).toHaveAttribute('aria-expanded', 'false');
+  await expect(plan(page).getByText('0421 500')).toHaveCount(0);
+  await zeile.click();
+  await expect(zeile).toHaveAttribute('aria-expanded', 'true');
+  await expect(plan(page).getByText('0421 500')).toBeVisible();
+  expect(await querlauf(page), 'Seite ohne waagerechten Bildlauf bei 390 px').toBeLessThanOrEqual(
+    SUBPIXEL,
   );
-  expect(seite, 'Seite ohne waagerechten Bildlauf bei 390 px').toBeLessThanOrEqual(SUBPIXEL);
 });
 
 test('Leitstelle und Verbindung anlegen: die zweite Seite folgt live, die Lücke schließt sich', async ({
@@ -184,38 +186,38 @@ test('Leitstelle und Verbindung anlegen: die zweite Seite folgt live, die Lücke
   const zweite = await context.newPage();
   await zweite.setViewportSize(FUEKW);
   await oeffne(zweite, einsatzId);
-  await expect(zweite.getByText('Leitstelle: keine Verbindung erfasst')).toBeVisible();
+  await expect(plan(zweite).locator('[data-luecke="fs:leitstelle"]')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Stelle hinzufügen' }).click();
+  await plan(page).locator('[data-luecke="fs:leitstelle"]').click();
   const maske = page.getByRole('dialog', { name: 'Stelle hinzufügen' });
-  await waehleIn(maske.getByLabel('Art'), 'Leitstelle');
+  // Die Art ist vorbelegt (das Auswahlfeld zeigt sie neben dem leeren Suchfeld).
+  await expect(maske).toContainText('Leitstelle');
   await maske.getByLabel('Bezeichnung').fill('ILS Nordwest');
   await maske.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(maske).toBeHidden();
 
-  await page.getByRole('button', { name: 'Verbindung zu ILS Nordwest hinzufügen' }).click();
+  await plan(page).getByRole('button', { name: 'Verbindung zu ILS Nordwest hinzufügen' }).click();
   const verbindung = page.getByRole('dialog', { name: /Verbindung hinzufügen/ });
   await waehleIn(verbindung.getByLabel('Mittel'), 'Festnetz');
   await verbindung.getByLabel('Nummer/Adresse').fill('0421 112 0');
   await verbindung.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(verbindung).toBeHidden();
 
-  // Ohne Neuladen: das `stab`-Ereignis zieht den Plan der zweiten Seite nach.
-  await expect(zweite.getByRole('link', { name: '0421 112 0' })).toHaveAttribute(
-    'href',
-    'tel:04211120',
-  );
-  await expect(zweite.getByText('Leitstelle: keine Verbindung erfasst')).toHaveCount(0);
-  await expect(page.getByText('Leitstelle: keine Verbindung erfasst')).toHaveCount(0);
+  // Ohne Neuladen: das Ereignis des Fernmeldewesens zieht den Plan der zweiten Seite nach.
+  await expect(plan(zweite).getByText('0421 112 0', { exact: true })).toBeVisible();
+  await expect(plan(zweite).locator('[data-luecke="fs:leitstelle"]')).toHaveCount(0);
+  await expect(plan(page).locator('[data-luecke="fs:leitstelle"]')).toHaveCount(0);
 });
 
-test('Druckpfad bei A4-Breite: ohne Aktionen und Knöpfe, nichts ragt heraus', async ({ page }) => {
+test('Druckpfad bei A4-Breite: ohne Knöpfe, nichts ragt heraus', async ({ page }) => {
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Kommunikationsplan Druck ${Date.now()}`);
   await seede(page, einsatzId);
-  await page.setViewportSize({ width: A4_DRUCKBREITE, height: 900 });
+  // Geöffnet am Fükw: bei 680 px stünde am Schirm die Handyform; der Druck zeigt immer die breite.
+  await page.setViewportSize(FUEKW);
   await oeffne(page, einsatzId);
-  await expect(tabelle(page).getByRole('columnheader', { name: 'Aktionen' })).toHaveCount(1);
+  await expect(plan(page).getByRole('button').first()).toBeVisible();
+  await page.setViewportSize({ width: A4_DRUCKBREITE, height: 900 });
 
   await page.evaluate(() => {
     window.print = () => {
@@ -225,72 +227,30 @@ test('Druckpfad bei A4-Breite: ohne Aktionen und Knöpfe, nichts ragt heraus', a
   await waehleDruckweg(page, { weitere: 'Weitere Aktionen zum Kommunikationsplan' });
   await page.emulateMedia({ media: 'print' });
 
-  await expect(tabelle(page).getByRole('columnheader', { name: 'Aktionen' })).toHaveCount(0);
   await expect(page.locator('[data-lfh="druckkopf"]')).toContainText('Kommunikationsplan');
+  await expect(plan(page)).toHaveAttribute('data-form', 'breit');
+  await expect(plan(page).getByText('+ Mobil')).toHaveCount(0);
   const lage = await page.evaluate(() => {
-    const wurzel = document
-      .querySelector('.kommunikationsplan-print-root')!
-      .getBoundingClientRect();
-    const koerper = (document.querySelector('.kommunikationsplan-print-root .ant-table-body') ??
-      document.querySelector('.kommunikationsplan-print-root .ant-table-content'))!;
-    const zellen = Array.from(
-      document.querySelector('tr.ant-table-row')!.querySelectorAll(':scope > td'),
-    ) as HTMLElement[];
-    const knoepfe = Array.from(
-      document.querySelectorAll('.kommunikationsplan-print-root button'),
-    ).filter((b) => (b as HTMLElement).offsetParent !== null).length;
-    return {
-      wurzelRechts: wurzel.right,
-      letzteRechts: zellen[zellen.length - 1].getBoundingClientRect().right,
-      ueberhang: koerper.scrollWidth - koerper.clientWidth,
-      knoepfe,
-    };
+    const wurzel = document.querySelector('.kommunikationsplan-print-root')!;
+    const rechts = wurzel.getBoundingClientRect().right;
+    const org = document.querySelector('[data-lfh="organigramm"]')!;
+    const knoepfe = Array.from(wurzel.querySelectorAll('button')).filter(
+      (b) => (b as HTMLElement).offsetParent !== null,
+    ).length;
+    const ueber = Math.max(
+      ...Array.from(org.querySelectorAll('section, [data-lfh="org-abschnitt"]')).map(
+        (k) => k.getBoundingClientRect().right - rechts,
+      ),
+    );
+    return { knoepfe, ueber, ueberhang: org.scrollWidth - org.clientWidth };
   });
   expect(lage.knoepfe, 'keine sichtbaren Knöpfe im Druck').toBe(0);
   expect(lage.ueberhang, `nichts im Bildlauf verborgen (${lage.ueberhang}px)`).toBeLessThanOrEqual(
     1,
   );
-  expect(
-    lage.letzteRechts,
-    `letzte Spalte in der Druckwurzel (Zelle ${lage.letzteRechts}px, Wurzel ${lage.wurzelRechts}px)`,
-  ).toBeLessThanOrEqual(lage.wurzelRechts + SUBPIXEL);
+  expect(lage.ueber, 'kein Kasten ragt über die Druckwurzel').toBeLessThanOrEqual(SUBPIXEL);
   await page.emulateMedia({ media: null });
 });
-
-// ── Zeilenschleuse im Baum (LFH-1020, Spec `datensicht-zufluss`) ────────────────────────────────
-//
-// Eine neue Funktion landet in der Gruppe der Funktionen, oberhalb von Behörde und Abschnitt;
-// gemessen wird die Abschnittszeile darunter. Mutationsproben wie in `funkplan.spec.ts`.
-
-for (const art of ['Fokus', 'Zeiger'] as const) {
-  test(`Schleuse, ${art}: eine live angelegte Stelle schiebt keine Zeile`, async ({ page }) => {
-    await page.setViewportSize(FUEKW);
-    await anmelden(page);
-    const einsatzId = await einsatzAnlegen(page, `E2E Kommunikationsplan Schleuse ${Date.now()}`);
-    await seede(page, einsatzId);
-    await oeffne(page, einsatzId);
-
-    const zeile = tabelle(page).locator('tr.ant-table-row', { hasText: ABSCHNITT });
-    if (art === 'Fokus') await tabelle(page).getByRole('link', { name: NUMMER }).focus();
-    else await zeile.hover();
-    const vorher = await zeile.boundingBox();
-    expect(vorher, 'Zeile sichtbar').not.toBeNull();
-
-    const antwort = await page.request.post(
-      `/api/incidents/${einsatzId}/staff/comms-plan/positions`,
-      { data: { stellenart: 'funktion', funktion: 's3' } },
-    );
-    expect(antwort.status(), `Stelle: ${await antwort.text()}`).toBe(201);
-
-    const banner = tabelle(page).getByRole('button', { name: '1 neuer Eintrag — anzeigen' });
-    await expect(banner).toBeVisible();
-    expect(await zeile.boundingBox(), 'keine Zeile rückt').toEqual(vorher);
-
-    await banner.click();
-    await expect(banner).toHaveCount(0);
-    expect((await zeile.boundingBox())!.y).toBeGreaterThan(vorher!.y);
-  });
-}
 
 // Der Katalog gilt für die ganze Organisation und damit für jede Spec dieses Laufs: eigener Name,
 // nie „zuständig“ (die Nachforderung belegt sonst vor), am Ende deaktiviert.
@@ -312,7 +272,11 @@ test('Katalog: Bezeichnung und Rufnummer einer Polizeidienststelle übernehmen',
     await seede(page, einsatzId);
     await oeffne(page, einsatzId);
 
-    await page.getByRole('button', { name: 'Stelle hinzufügen' }).click();
+    await waehleImMenue(
+      page,
+      page.getByRole('button', { name: 'Stelle hinzufügen' }),
+      'Externe Stelle',
+    );
     const maske = page.getByRole('dialog', { name: 'Stelle hinzufügen' });
     await waehleIn(maske.getByLabel('Art'), 'Behörde');
     await maske.getByLabel('Bezeichnung').fill('Katalogprobe');
@@ -322,12 +286,11 @@ test('Katalog: Bezeichnung und Rufnummer einer Polizeidienststelle übernehmen',
     await maske.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(maske).toBeHidden();
 
-    const zeile = tabelle(page).locator('tr.ant-table-row', { hasText: name });
-    await expect(zeile.getByText('Behörde')).toBeVisible();
-    await expect(zeile.getByRole('link', { name: rufnummer })).toHaveAttribute(
-      'href',
-      `tel:${rufnummer.replace(/\D/g, '')}`,
-    );
+    const stelle = plan(page)
+      .locator('[data-lfh="org-extern"] [data-lfh="org-stelle"]')
+      .filter({ hasText: name });
+    await expect(stelle).toContainText('Behörde');
+    await expect(stelle.getByText(rufnummer, { exact: true })).toBeVisible();
   } finally {
     const weg = await page.request.patch(`/api/external-agencies/${katalogId}`, {
       data: { aktiv: false },

@@ -15,10 +15,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) 48px minmax(0, 0.85fr);
   grid-template-areas: 'el leitung extern';
-  align-items: start;
+  align-items: stretch;
 }
+/* Die Spalte der Einsatzleitung reicht bis zur Reihe: ihre Leitung läuft bis zur Querlinie. */
 .lfh-org__el {
   grid-area: el;
+  display: flex;
+  flex-direction: column;
 }
 .lfh-org__extern-leitung {
   grid-area: leitung;
@@ -28,6 +31,7 @@
 }
 .lfh-org__extern {
   grid-area: extern;
+  align-self: start;
 }
 
 @container (max-width: 860px) {
@@ -36,7 +40,8 @@
     grid-template-areas: 'el' 'extern';
     row-gap: var(--lfh-org-stich);
   }
-  .lfh-org__extern-leitung {
+  .lfh-org__extern-leitung,
+  .lfh-org__el-fuss > .lfh-org__senkrecht {
     display: none;
   }
 }
@@ -62,6 +67,29 @@
 .lfh-org__titel {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+/* Namen führen zum Datensatz, stehen aber in Textfarbe wie im Entwurf (Bild K1): Blau trägt die
+   Bedienung („+ Einheit“, „+ Mobil“), sonst stünde der ganze Plan in Blau. */
+.lfh-org__titel a,
+.lfh-org__name a {
+  color: inherit;
+}
+.lfh-org__titel a:hover,
+.lfh-org__name a:hover,
+.lfh-org__titel a:focus-visible,
+.lfh-org__name a:focus-visible {
+  color: var(--lfh-bedien-text);
+  text-decoration: underline;
+}
+/* Trefffläche jedes Verweises nach der Dichte-Staffel 30 / 48 / 72 px (Gate 3, wie
+   `linkZeilenzielStil`); die Knöpfe der Eingabe am Ort bringen sie selbst mit. */
+.lfh-org a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--lfh-zeilenhoehe);
+}
+.lfh-org__rufzeile {
+  min-height: 1.4em;
 }
 .lfh-org__inhalt {
   padding: 6px 10px 8px;
@@ -197,6 +225,22 @@
   flex-direction: column;
   align-items: center;
   width: 100%;
+  flex: 1 0 auto;
+}
+/* Kurzes Stück Leitung vor jeder Sprechgruppe; Beschriftungen unterbrechen sie wie im Plan. */
+.lfh-org__stich {
+  width: 0;
+  height: 10px;
+  border-inline-start: 1px solid var(--lfh-linie-stark);
+}
+.lfh-org__el-fuss > .lfh-org__sg-spalte,
+.lfh-org__strang > .lfh-org__sg-spalte {
+  padding-block: 0;
+}
+.lfh-org__strang {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 .lfh-org__senkrecht {
   width: 0;
@@ -269,7 +313,7 @@
 .lfh-org__luecke {
   display: inline-flex;
   align-items: center;
-  min-height: var(--lfh-org-ziel, 30px);
+  min-height: var(--lfh-zeilenhoehe);
   padding: 2px 8px;
   border: 1px dashed var(--lfh-achtung);
   color: var(--lfh-achtung-text);
@@ -301,6 +345,7 @@
   gap: 2px 8px;
   align-items: baseline;
   width: 100%;
+  min-height: var(--lfh-zeilenhoehe);
   padding: 8px 10px;
   border: none;
   background: transparent;

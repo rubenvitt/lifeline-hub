@@ -106,10 +106,6 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
   'pages/FahrzeugePage.tsx': { anzahl: 9, grund: 'Spaltenbreiten der Fahrzeugtabelle' },
   // `fernmeldewesen/AGENTS.md`: die Summe der festen Spaltenbreiten bleibt 630.
   'pages/FunkplanPage.tsx': { anzahl: 9, grund: 'Spaltenbreiten von Funkplan und Sprechgruppen' },
-  'pages/KommunikationsplanPage.tsx': {
-    anzahl: 3,
-    grund: 'Spaltenbreiten des Kommunikationsplans',
-  },
   'kraefte/meldebild/MeldeblattDruck.tsx': { anzahl: 8, grund: 'Spaltenbreiten des Meldeblatts' },
   'pages/MaterialPage.tsx': { anzahl: 6, grund: 'Spaltenbreiten der Materialtabelle' },
   'kraefte/personen/PersonenAnsicht.tsx': {

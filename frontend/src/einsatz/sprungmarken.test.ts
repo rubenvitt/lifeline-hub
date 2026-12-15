@@ -23,9 +23,10 @@ describe('Sprungmarken (LFH-620)', () => {
       'fms-tableau',
       // Einheiten ohne Schicht auf der Seite Ablösung (LLH-1312).
       'ohne-schicht',
-      // Ansichten des Fernmeldewesens (LLH-1180); den Funkplan öffnet das Modul selbst.
+      // Ansichten des Fernmeldewesens (LLH-1180); den Kommunikationsplan öffnet das Modul selbst
+      // (Startseite seit LLH-2601).
+      'funkplan',
       'fernmeldeskizze',
-      'kommunikationsplan',
     ]);
   });
 
@@ -38,8 +39,8 @@ describe('Sprungmarken (LFH-620)', () => {
       vermisste: '/einsaetze/7/personen?filter=vermisst&ansicht=zeilen',
       'fms-tableau': '/einsaetze/7/fahrzeuge?ansicht=tableau',
       'ohne-schicht': '/einsaetze/7/abloesung?ansicht=ohne-schicht',
+      funkplan: '/einsaetze/7/fernmeldewesen/funkplan',
       fernmeldeskizze: '/einsaetze/7/fernmeldewesen/funkplan?ansicht=skizze',
-      kommunikationsplan: '/einsaetze/7/fernmeldewesen',
     });
   });
 
@@ -81,8 +82,8 @@ describe('Sprungmarken (LFH-620)', () => {
       'erinnerungen',
       'meldungen',
       'fernmeldewesen',
+      '›funkplan',
       '›fernmeldeskizze',
-      '›kommunikationsplan',
       // Das Informationstelefon steht als Modulzeile hinter den Marken des Fernmeldewesens.
       'infotelefon',
     ]);
@@ -116,8 +117,8 @@ describe('Sprungmarken (LFH-620)', () => {
   it('nennt das Ziel ohne Verb (LFH-1078)', () => {
     const hinweise = Object.fromEntries(sprungmarken.map((m) => [m.key, m.hinweis]));
     expect(hinweise).toMatchObject({
+      funkplan: 'Fernmeldewesen · Funkplan',
       fernmeldeskizze: 'Fernmeldewesen · Skizze',
-      kommunikationsplan: 'Fernmeldewesen · Kommunikationsplan',
     });
   });
 
@@ -129,9 +130,7 @@ describe('Sprungmarken (LFH-620)', () => {
     expect(worte('fernmeldeskizze')).toEqual(
       expect.arrayContaining(['sprechgruppe', 'tmo', 'dmo', 's6']),
     );
-    expect(worte('kommunikationsplan')).toEqual(
-      expect.arrayContaining(['telefon', 'rufnummer', 'leitstelle', 's6']),
-    );
+    expect(worte('funkplan')).toEqual(expect.arrayContaining(['funkplan', 's6']));
     expect(worte('fernmeldeskizze')).toEqual(expect.arrayContaining(['skizze', 's6']));
   });
 

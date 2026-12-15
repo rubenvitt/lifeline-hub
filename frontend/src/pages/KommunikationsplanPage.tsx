@@ -661,15 +661,20 @@ export default function KommunikationsplanPage() {
             </div>
           )}
 
-          <EingabeAmOrtBereich einsatzId={einsatzId}>
-            <OrganigrammAnsicht
-              o={gezeigt}
-              handlungen={handlungen}
-              handy={handy}
-              offen={offenAmHandy}
-              onUmschalten={umschalten}
-            />
-          </EingabeAmOrtBereich>
+          {/* Im Druck ohne Eingabe am Ort: kein „+ Mobil“, Nummern als Text, Lücken als Marke. */}
+          {druckt ? (
+            <OrganigrammAnsicht o={gezeigt} handlungen={handlungen} handy={false} />
+          ) : (
+            <EingabeAmOrtBereich einsatzId={einsatzId}>
+              <OrganigrammAnsicht
+                o={gezeigt}
+                handlungen={handlungen}
+                handy={handy}
+                offen={offenAmHandy}
+                onUmschalten={umschalten}
+              />
+            </EingabeAmOrtBereich>
+          )}
         </div>
       </EinsatzSeite>
 

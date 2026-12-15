@@ -502,10 +502,10 @@ test('Leitstelle: anlegen, in den rückwärtigen Bereich ziehen, über „TMO SL
 
   expect(await zaehle(), 'kein Abschnitt, keine Einheit hinzugekommen').toEqual(vorher);
   await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
-  const plan = page.getByRole('region', { name: 'Kommunikationsplan' });
-  const zeile = plan.locator('tr').filter({ hasText: 'ILS Musterhausen' });
-  await expect(zeile).toHaveCount(1);
-  await expect(zeile).toContainText('SL AS');
+  const extern = page.locator('[data-lfh="organigramm"] [data-lfh="org-extern"]');
+  const stelle = extern.locator('[data-lfh="org-stelle"]').filter({ hasText: 'ILS Musterhausen' });
+  await expect(stelle).toHaveCount(1);
+  await expect(stelle).toContainText('SL AS');
 });
 
 // ── Geplant: Strichmuster und Wort ─────────────────────────────────────────────────────────

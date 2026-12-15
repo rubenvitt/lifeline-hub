@@ -2,17 +2,18 @@
 titel: Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan
 gruppen: [fuehrung]
 reihenfolge: 530
-quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts]
+quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/organigramm.ts, frontend/src/fernmeldewesen/OrganigrammAnsicht.tsx, frontend/src/fernmeldewesen/EinheitAnlegenModal.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts]
 ---
 
 ## Überblick
 
 Die Werkzeuge des Sachgebiets S6 stehen im Modul **Fernmeldewesen** in der Kategorie
-„Kommunikation“, mit den Reitern „Funkplan“, „Fernmeldeskizze“, „Sprechgruppen“ und
-„Kommunikationsplan“. Der **Funkplan** zeigt, wer im Einsatz über welche Sprechgruppen und Wege
+„Kommunikation“, mit den Reitern „Kommunikationsplan“, „Funkplan“, „Fernmeldeskizze“ und
+„Sprechgruppen“; das Modul öffnet mit dem Kommunikationsplan. Der **Funkplan** zeigt, wer im Einsatz über welche Sprechgruppen und Wege
 erreichbar ist, als Tabelle, als taktische **Fernmeldeskizze** oder als Liste der Sprechgruppen,
-und nennt die Lücken. Der **Kommunikationsplan** sammelt die Verbindungen zu Stellen außerhalb der
-Gliederung, etwa zur Leitstelle oder zu Behörden. Das Modul braucht keine besetzten Sachgebiete:
+und nennt die Lücken. Der **Kommunikationsplan** zeigt alle Wege als Organigramm nach dem Muster der
+FwDV 800: oben die Einsatzleitung, rechts die externen Stellen wie Leitstelle oder Behörden,
+darunter je Abschnitt ein Kasten mit Leitung, Telefon, Einheiten und Sprechgruppe. Das Modul braucht keine besetzten Sachgebiete:
 Auch ein ELW 1 ohne sie funkt und plant damit. Lesen können alle Mitglieder des Einsatzes, pflegen dürfen
 Einsatzverwaltung und Führungspersonal.
 
@@ -20,9 +21,9 @@ Einsatzverwaltung und Führungspersonal.
 
 ### Den Funkplan lesen und Lücken schließen
 
-1. In der Modulliste unter „Kommunikation“ „Fernmeldewesen“ wählen, oder in der Sprungpalette
-   „Funk“ tippen.
-2. Den Reiter „Funkplan“ wählen. Oben stehen die „Lücken“, darunter der Plan von
+1. In der Modulliste unter „Kommunikation“ unter „Fernmeldewesen“ „Funkplan“ wählen, oder in der
+   Sprungpalette „Funk“ tippen.
+2. Im Fernmeldewesen steht dann der Reiter „Funkplan“. Oben stehen die „Lücken“, darunter der Plan von
    der Führungsstelle über die Abschnitte bis zu Einheiten und Fahrzeugen.
 
    ![Funkplan als Tabelle mit dem Paneel „Lücken“ und der Führungsstelle in der ersten Zeile](../bilder/funkplan/tabelle.png)
@@ -153,25 +154,53 @@ Für Einsatzverwaltung und Führungspersonal:
 Eine Sprechgruppe aus dem Katalog der Stammdaten zeigt die Skizze nur; sie lässt sich dort nicht
 ändern oder entfernen.
 
+### Den Kommunikationsplan lesen und Lücken schließen
+
+1. In der Modulliste unter „Kommunikation“ „Fernmeldewesen“ wählen. Der Kommunikationsplan steht
+   als erster Reiter.
+
+   ![Kommunikationsplan als Organigramm: Einsatzleitung mit Sprechgruppe, externe Stellen rechts, darunter die Abschnitte mit Einheiten](../bilder/funkplan/kommunikationsplan.png)
+
+2. Oben stehen die Einsatzleitung mit Leiter, Fahrzeug, Rufname, Festnetz, Mobil, E-Mail und dem
+   Stab, darunter ihre Sprechgruppe als Langsechseck. Rechts, gestrichelt, stehen die externen
+   Stellen. Darunter hat jeder Abschnitt einen Kasten mit Rufname, Leitung, Telefon und seinen
+   Einheiten; Unterabschnitte stehen darin eingerückt, die Sprechgruppen des Abschnitts darunter.
+   Einheiten ohne Abschnitt stehen im Kasten „Ohne Abschnitt“ am Ende der Reihe.
+3. Was fehlt, steht als gestricheltes Feld am Ort, etwa „+ Rufname“, „+ Telefon“, „Sprechgruppe
+   fehlt“ oder „+ Leitstelle“. Ein Klick öffnet die Eingabe genau dort. Der Zähler „Lücken“ im
+   Kopf zählt diese Felder; ‹ und › springen von Lücke zu Lücke, „Nur Lücken“ blendet Vollständiges
+   aus, „Ausschnitt“ zeigt einen einzelnen Abschnitt.
+4. Ein Name führt zum Datensatz, etwa zum Abschnitt oder zur Einheit.
+
+Ein ruhiges „+ Mobil“ oder „+ E-Mail“ in Blau ist keine Lücke, nur ein schneller Weg zur Eingabe;
+es zählt nicht mit und steht nur mit Schreibrecht da.
+
+Am Handy stehen die Kästen untereinander. Abschnitte, „Ohne Abschnitt“ und die externen Stellen
+sind zugeklappt und nennen ihre Zahl der Lücken; ein Tipp klappt sie auf.
+
+![Kommunikationsplan am Handy mit aufgeklapptem Abschnitt Logistik](../bilder/funkplan/kommunikationsplan-handy.png)
+
 ### Eine Stelle in den Kommunikationsplan aufnehmen
 
-1. Im Fernmeldewesen den Reiter „Kommunikationsplan“ wählen oder in der Modulliste unter
-   „Fernmeldewesen“ gleich „Kommunikationsplan“.
-
-   ![Kommunikationsplan mit Führungsstelle und Führungsfunktionen, abgeleiteten Abschnitten und externen Stellen](../bilder/funkplan/kommunikationsplan.png)
-
-2. „Stelle hinzufügen“ wählen.
-3. Unter „Art“ „Führungsfunktion“, „Leitstelle“, „Behörde“, „Verbindungsperson“ oder „Sonstige
-   Stelle“ wählen, bei einer Führungsfunktion die „Funktion“, sonst die „Bezeichnung“.
-4. Bei einer externen Stelle bietet „Bezeichnung“ die passenden Stellen aus den
+1. „Stelle hinzufügen“ wählen und „Abschnitt“, „Einheit“ oder „Externe Stelle“. „+ Einheit“ unter
+   einem Abschnitt legt die Einheit gleich dort an.
+2. Bei „Externe Stelle“ unter „Art“ „Führungsfunktion“, „Leitstelle“, „Behörde“,
+   „Verbindungsperson“ oder „Sonstige Stelle“ wählen, bei einer Führungsfunktion die „Funktion“,
+   sonst die „Bezeichnung“.
+3. Bei einer externen Stelle bietet „Bezeichnung“ die passenden Stellen aus den
    [Stammdaten](stammdaten.md) an. Eine davon wählen oder einen eigenen Text eintragen. Die Wahl
    trägt die „Rufnummer“ der Stelle ein, sofern dort noch nichts von Hand steht.
-5. „Anlegen“ wählen. Eine eingetragene „Rufnummer“ steht danach als Festnetz-Verbindung an der
+4. „Anlegen“ wählen. Eine eingetragene „Rufnummer“ steht danach als Festnetz-Verbindung an der
    Stelle.
 
-Fehlt dem Plan jede Leitstelle, nennt das Paneel „Lücken“ die zuständige Leitstelle aus den
-Stammdaten als Knopf, etwa „ILS Nord hinzufügen“. Er öffnet „Stelle hinzufügen“ mit Art,
-Bezeichnung und Rufnummer vorbelegt.
+Eine Führungsfunktion steht danach im Kasten der Einsatzleitung unter „Stab“, eine Leitstelle,
+Behörde oder sonstige Stelle bei den externen Stellen.
+
+Fehlt dem Plan jede Leitstelle, steht bei den externen Stellen „+ Leitstelle“. Es öffnet „Stelle
+hinzufügen“ mit Art, Bezeichnung und Rufnummer der zuständigen Leitstelle aus den Stammdaten
+vorbelegt.
+
+Eine Einheit gliedert man über ihr Menü ⋮ und „In Abschnitt …“ um. Ziehen gibt es nicht.
 
 ### Eine Verbindung erfassen
 
@@ -183,20 +212,20 @@ Bezeichnung und Rufnummer vorbelegt.
 
 3. „Anlegen“ wählen; „Speichern und nächste“ hält den Dialog für die nächste Verbindung offen.
 
-Über das Menü der Zeile lassen sich Verbindungen bearbeiten oder entfernen, die Bezeichnung
-ändern und die Stelle entfernen.
+Über das Menü ⋮ einer externen Stelle oder Führungsfunktion lassen sich Verbindungen bearbeiten
+oder entfernen, die Bezeichnung ändern und die Stelle entfernen. Telefon, Rufname und Sprechgruppe
+eines Abschnitts, einer Einheit oder der Einsatzleitung ändert ein Klick auf den Wert.
 
 ## Hintergrund
 
 ### Wer was darf
 
-Das Fernmeldewesen hat eine eigene Freigabe. Die Namen in der Spalte „Besetzung“ des
-Kommunikationsplans und die Sachgebiete im Kasten „Einsatzleitung“ der Skizze kommen aus den
+Das Fernmeldewesen hat eine eigene Freigabe. Die Sachgebiete im Kasten „Einsatzleitung“ von
+Kommunikationsplan und Skizze kommen aus den
 Führungsfunktionen der Mitglieder (Reiter „Zugriff“ der Einstellungen, siehe
 [Rechte im Einsatz](rechte-im-einsatz.md)); dafür braucht es kein weiteres Modul. Tragen mehrere
-Mitglieder dieselbe Funktion, nennt der Kommunikationsplan alle Namen alphabetisch, die Skizze
-das Sachgebiet einmal. Lassen sich die Mitglieder nicht laden, steht als Besetzung „—“ mit dem
-Grund, und die Skizze nennt „Mitglieder: nicht geladen“.
+Mitglieder dieselbe Funktion, steht das Sachgebiet einmal. Lassen sich die Mitglieder nicht
+laden, nennt die Seite „Mitglieder: nicht geladen“.
 Kommunikationsplan und Fernmeldeskizze pflegen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft. „In Lagebericht übernehmen“ braucht zusätzlich das Modul Lageberichte, „In Befehl
 übernehmen“ das Modul Aufträge. Auf schmalen Bildschirmen und ohne Netz lässt sich die Skizze nicht
 bearbeiten; was sie ohne Netz zeigt, steht unter „Ohne Netz“. Einzelheiten stehen in
@@ -225,12 +254,11 @@ wenn der Rufname inzwischen ein anderer ist; verworfen geschieht der Schritt nic
 Abschnitt ohne eigenen Rufnamen seine Kurzbezeichnung, gilt sie dabei nicht als Rufname.
 
 Auch im Kommunikationsplan stehen Abschnitte, Einheiten und die eigene Führungsstelle nur
-abgeleitet, mit allen ihren Verbindungen unter „Telefon und weitere Verbindungen“; ihre Angaben
-pflegt man an ihrem Datensatz, die der Führungsstelle in „Einsatzdaten“
-(siehe [Einsatzdaten und Führungsstelle](einsatzdaten.md)). Die Führungsstelle steht dort als
-erste Zeile unter „Führungsstelle und Führungsfunktionen“, sobald sie erfasst ist, mit ihrem Rufnamen und dem
-Einsatzleiter, etwa „Florian Kreis 10-1 · Einsatzleiter Anna Schulz“; ist keiner festgelegt, steht
-„Einsatzleiter nicht erfasst“. Gepflegt werden im
+abgeleitet, mit allen ihren Verbindungen; was man am Ort einträgt, landet in ihrem Datensatz, bei
+der Führungsstelle in „Einsatzdaten“
+(siehe [Einsatzdaten und Führungsstelle](einsatzdaten.md)). Die Führungsstelle trägt den Kasten
+„Einsatzleitung“, sobald sie erfasst ist, mit ihrem Rufnamen und dem Einsatzleiter; ist keiner
+festgelegt, steht „nicht erfasst“. Gepflegt werden im
 Kommunikationsplan nur Stellen ohne eigenen Datensatz. Jede Führungsfunktion kommt je Einsatz
 einmal vor.
 
@@ -248,7 +276,8 @@ Arbeitsplatz eine Sprechgruppe, ziehen Liste und Skizze nach.
 
 Nur die Liste „Sprechgruppen“ lässt sich sortieren und filtern. Der Funkplan steht in der Ordnung
 der Führungsorganisation, von der Führungsstelle über die Abschnitte bis zu Einheiten und
-Fahrzeugen, und der Kommunikationsplan in seinen vier Gruppen; diese Folge ist die Aussage. Statt
+Fahrzeugen, und der Kommunikationsplan als Organigramm der Führungsebenen; diese Folge ist die
+Aussage. Statt
 zu filtern, klappt man Zweige und Gruppen zu. Welche Stellen ohne Sprechgruppe sind, nennen die
 „Lücken“.
 
@@ -293,8 +322,8 @@ Grund. Fällt die Verbindung weg, während der Dialog offen ist, bleibt er mit d
 
 - Die Spalte „Telefon“ zeigt die Tabelle am Bildschirm erst bei großer Fensterbreite, im Druck
   immer, im Lagebericht nie.
-- Kontaktangaben des Personals stehen nie im Kommunikationsplan; die Besetzung einer Funktion
-  steht dort nur als Nebentext, mit den Namen der Mitglieder, die sie tragen.
+- Kontaktangaben und Namen des Personals stehen nie im Kommunikationsplan; die Besetzung steht
+  dort nur als Sachgebiete unter „Stab“.
 - Die Skizze zeigt keine Rufnummern und keine Personennamen; im Eigenschaftspaneel einer Stelle
   steht nur der Rufname, Telefon und weitere Verbindungen pflegt man am Datensatz.
 - Weder Funkplan noch Skizze noch Kommunikationsplan schreiben ins Einsatztagebuch. Ausnahme:

@@ -9,8 +9,8 @@ import { anmeldenAlsAdmin, wechsleZuRolle } from './rollen-kern';
  *   anfügen“ sind allein mit der Freigabe des Fernmeldewesens voll nutzbar (das Modul Stab gibt es
  *   seit i6k6mzed nicht mehr). Gemessen als Führungspersonal; Vorbedingung ist die Freigabe vom
  *   Server (kein Modul Stab, Fernmeldewesen frei).
- * - BESETZUNG: im Kommunikationsplan kommt die Besetzung aus den Mitgliedern (i6k6mzed, D7); ohne
- *   Mitglied mit der Funktion steht „nicht vergeben“, die Verbindung der Stelle bleibt.
+ * - KOMMUNIKATIONSPLAN: Startseite des Moduls (LLH-2601), S2 steht mit ihrer Verbindung unter
+ *   „Stab“ im Kasten der Einsatzleitung.
  * - ALTADRESSE: `…/stab/funkplan?ansicht=skizze` landet in der Skizze des Moduls.
  * - HANDY (390 px): die vier Reiter ohne Querlauf.
  *
@@ -20,7 +20,7 @@ import { anmeldenAlsAdmin, wechsleZuRolle } from './rollen-kern';
 const BREITE = 390;
 const NUMMER = '0170 1112223';
 
-/** Legt S2 mit einer Mobilnummer an; der Nebentext nennt die Besetzung aus den Mitgliedern. */
+/** Legt S2 mit einer Mobilnummer an. */
 async function seedeS2(page: Page, einsatzId: string) {
   const a = api(page, einsatzId);
   const plan = await a.post<{ id: number; funktion?: string }[]>('staff/comms-plan/positions', {
@@ -74,12 +74,12 @@ test.describe('Fernmeldewesen (LLH-1180)', () => {
     await expect(reiter(page, 'Sprechgruppen')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('region', { name: 'Funkplan' })).toHaveCount(0);
 
-    // Kommunikationsplan: Verbindung da, Besetzung aus den Mitgliedern, Schreiben möglich.
+    // Kommunikationsplan: S2 mit Verbindung im Kasten der Einsatzleitung, Schreiben möglich.
     await reiter(page, 'Kommunikationsplan').click();
     await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/fernmeldewesen$`));
-    const plan = page.getByRole('region', { name: 'Kommunikationsplan' });
-    await expect(plan.getByRole('link', { name: NUMMER })).toBeVisible();
-    await expect(plan.getByText('nicht vergeben', { exact: true }).first()).toBeVisible();
+    const el = page.locator('[data-lfh="organigramm"] [data-lfh="org-einsatzleitung"]');
+    await expect(el.getByRole('link', { name: NUMMER })).toBeVisible();
+    await expect(el.getByText(/^S2/).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stelle hinzufügen' })).toBeEnabled();
   });
 
