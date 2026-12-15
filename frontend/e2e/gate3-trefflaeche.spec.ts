@@ -1928,9 +1928,9 @@ test('Funkplan: Titel-Links, Lücken am Ort, ⋮, Lücken-Verweise und Werkzeugk
     const luecken = page.getByRole('region', { name: 'Lücken', exact: true });
     const tabelle = await messeFunkplanTabelle(page, dichte, soll);
     const verweise = await alleHaltenStufe(
-      luecken.getByRole('link'),
+      luecken.getByRole('button').or(luecken.getByRole('link')),
       soll,
-      `Lücken-Verweis (${dichte})`,
+      `Lücken-Treffer (${dichte})`,
       FUNKPLAN_LUECKEN_LINKS,
     );
     const uebernahme = await haeltStufe(
