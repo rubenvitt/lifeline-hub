@@ -2239,8 +2239,10 @@ for (const schreibend of [true, false]) {
 const SKIZZE_WERKZEUGE_SCHREIBEND = 7;
 /** Verkleinern, Vergrößern, Einpassen. */
 const SKIZZE_WERKZEUGE_LESEND = 3;
-/** Ebenen: Alle, Sprechfunk, Leitergebunden, Daten, Nur Lücken. */
-const SKIZZE_EBENEN = 5;
+/** Ebenen: Alle, Sprechfunk, Leitergebunden, Daten („Nur Lücken“ steht seit LLH-2603 im Kopf). */
+const SKIZZE_EBENEN = 4;
+/** Kopf der Pläne (LLH-2603): ‹, › und „Nur Lücken“. */
+const PLANKOPF_KNOEPFE = 3;
 /** Drei Anlegen-Knöpfe und mindestens ein Palettenknopf („Setzen“ bzw. „Zeigen“). */
 const SKIZZE_PALETTE = 4;
 /** Abschnitt ohne Sprechgruppe, Einheit ohne Sprechgruppe, Einheit ohne Erreichbarkeit. */
@@ -2312,6 +2314,12 @@ async function messeSkizze(page: Page, soll: number, dichte: string, schreibend:
     `Paneel (${dichte})`,
     1,
   );
+  const kopf = await alleHaltenStufe(
+    page.locator('[data-lfh="plankopf"]').getByRole('button'),
+    soll,
+    `Kopf der Pläne (${dichte})`,
+    PLANKOPF_KNOEPFE,
+  );
   const wahl = await alleHaltenStufe(
     page.getByRole('region', { name: 'Lücken', exact: true }).getByRole('button'),
     soll,
@@ -2330,7 +2338,7 @@ async function messeSkizze(page: Page, soll: number, dichte: string, schreibend:
   return (
     `${dichte} (Soll ≥ ${soll}): Werkzeug ${knoepfe}, Segment ${segmente}, ` +
     `${paletteKnoepfe == null ? '' : `Palette ${paletteKnoepfe}, `}Paneel ${paneelZiele}, ` +
-    `Lücken-Wahl ${wahl}, Umschalter ${umschalter}, Drucken ${druck}`
+    `Kopf ${kopf}, Lücken-Wahl ${wahl}, Umschalter ${umschalter}, Drucken ${druck}`
   );
 }
 
