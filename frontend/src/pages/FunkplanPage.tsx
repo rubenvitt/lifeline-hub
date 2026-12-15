@@ -90,6 +90,19 @@ import {
 } from '../fernmeldewesen/funkplan';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import { countLuecken, type Luecke, type Verbindung } from '../fernmeldewesen/luecken';
+import {
+  ausschnittOptionen,
+  bildeAusschnitt,
+  imAusschnitt,
+  lueckenImAusschnitt,
+} from '../fernmeldewesen/ausschnitt';
+import PlanKopf from '../fernmeldewesen/PlanKopf';
+import {
+  skizzenLueckenZiele,
+  type SkizzenLueckenZiel,
+} from '../fernmeldewesen/skizze/lueckenZiele';
+import { useLueckenFolgeListe } from '../fernmeldewesen/useLueckenFolge';
+import { usePlanSicht } from '../fernmeldewesen/usePlanSicht';
 import { anzahl } from '../anzeige/anzahl';
 import type { SkizzenAktionen } from '../fernmeldewesen/skizzenAktionen';
 import {
@@ -771,6 +784,8 @@ function SkizzenBereich({
   onHalten,
   sprechgruppenplan,
   schreibGrund,
+  nurLuecken,
+  ausschnitt,
 }: {
   abschnitte: AbrufZustand;
   netz: Fernmeldenetz;
@@ -788,6 +803,9 @@ function SkizzenBereich({
   onHalten: (halten: boolean) => void;
   /** Die Kanalbelegung: die Skizze liest daraus die Vollständigkeit der Teilnehmer (LLH-2413). */
   sprechgruppenplan: readonly SprechgruppenZeile[];
+  /** Sicht aus dem gemeinsamen Kopf (LLH-2603). */
+  nurLuecken: boolean;
+  ausschnitt: ReadonlySet<string> | null;
 }) {
   const { rollen } = useRollen();
   if (abschnitte === 'laden') return <SeitenSkeleton />;
@@ -813,6 +831,8 @@ function SkizzenBereich({
       onHalten={onHalten}
       sprechgruppenplan={sprechgruppenplan}
       schreibGrund={schreibGrund}
+      nurLuecken={nurLuecken}
+      ausschnitt={ausschnitt}
     />
   );
 }
@@ -909,6 +929,44 @@ export default function FunkplanPage() {
   const aktionen = useSkizzenAktionen(einsatzId, darfSkizzeSchreiben);
   // Das in der Skizze gewählte Element; das Lücken-Paneel setzt es von außen (Spec „Lücken am Bild“).
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
+
+  // ── Gemeinsamer Kopf der Pläne (LLH-2603) ───────────────────────────────────────────────────
+  // „Nur Lücken“ und Ausschnitt stehen in der Adresse; der Zähler zählt im Ausschnitt dieselben
+  // Lücken wie das Paneel (`countLuecken`), ‹ › wählt in der Skizze das Element der Lücke.
+  const planSicht = usePlanSicht();
+  const ausschnitt = useMemo(
+    () =>
+      bildeAusschnitt(
+        { abschnitte, einheiten, fuehrungsstelle, stellen, skizze: skizzenDaten },
+        planSicht.ausschnitt,
+      ),
+    [abschnitte, einheiten, fuehrungsstelle, stellen, skizzenDaten, planSicht.ausschnitt],
+  );
+  const lueckenImKopf = useMemo(() => {
+    const imA = lueckenImAusschnitt(luecken, netz.luecken, ausschnitt);
+    return countLuecken(imA.luecken, imA.netz);
+  }, [luecken, netz.luecken, ausschnitt]);
+  const ausschnittWahl = useMemo(
+    () => ausschnittOptionen(abschnitte.zustand === 'daten' ? abschnitte.daten : []),
+    [abschnitte],
+  );
+  const skizzenZiele = useMemo(
+    () => skizzenLueckenZiele(netz, (k) => imAusschnitt(ausschnitt, k)),
+    [netz, ausschnitt],
+  );
+  const springeInSkizze = useCallback((z: SkizzenLueckenZiel) => {
+    setGewaehlt(z.element);
+    // Steht das Element schon gewählt (zwei Lücken an einem Element), holt die Fläche den Fokus
+    // nicht neu: dann direkt.
+    requestAnimationFrame(() =>
+      document
+        .querySelector<SVGGElement>(
+          `[data-lfh="skizze-element"][data-key="${CSS.escape(z.element)}"]`,
+        )
+        ?.focus(),
+    );
+  }, []);
+  const skizzenFolge = useLueckenFolgeListe(skizzenZiele, springeInSkizze);
   // Die Sprechgruppe, für die der Dialog „zuordnen“ offen ist (LLH-2432).
   const [zuordnenId, setZuordnenId] = useState<number | null>(null);
   const schliesseZuordnen = useCallback(() => setZuordnenId(null), []);
@@ -1230,6 +1288,22 @@ export default function FunkplanPage() {
             ]}
           />
 
+          {/* Gemeinsamer Kopf der Pläne (LLH-2603). Die Funkplan-Tabelle bekommt ihn mit LLH-2602,
+            der Kommunikationsplan mit LLH-2601. */}
+          {ansicht === 'skizze' && (
+            <PlanKopf
+              luecken={lueckenImKopf}
+              folge={skizzenFolge}
+              nurLuecken={planSicht.nurLuecken}
+              onNurLuecken={planSicht.setNurLuecken}
+              ausschnitt={{
+                wert: ausschnitt?.kennung ?? null,
+                optionen: ausschnittWahl,
+                onWechsel: planSicht.setAusschnitt,
+              }}
+            />
+          )}
+
           {/* ── Lücken ── im ersten Bild (1366 × 768, Panel offen). Jede Zahl aus denselben
             Listen wie die Tabelle; ohne Daten „—" mit Grund, nie „0". */}
           <Paneel
@@ -1463,6 +1537,8 @@ export default function FunkplanPage() {
               onHalten={onSkizzeHaelt}
               sprechgruppenplan={sprechgruppenplan}
               schreibGrund={zuordnenGrund}
+              nurLuecken={planSicht.nurLuecken}
+              ausschnitt={ausschnitt?.elemente ?? null}
             />
           ) : ansicht === 'sprechgruppen' ? (
             <SprechgruppenSicht
