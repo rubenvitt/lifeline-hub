@@ -3,17 +3,10 @@ import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Alert, App, Breadcrumb, Button, Spin } from 'antd';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type UseQueryResult,
-} from '@tanstack/react-query';
-import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
-import { listeOffeneMeldungen } from '../api/meldungen';
-import { listeOffeneAuftraege } from '../api/auftraege';
-import { bezugTraeger, isFaelligUngetragen } from '../erinnerung/amBezug';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ladeEinsatz } from '../api/einsaetze';
+import { isFaelligUngetragen } from '../erinnerung/amBezug';
+import { useAmBezugTraeger } from '../erinnerung/useAmBezugTraeger';
 import Filterhinweis from '../components/instrument/Filterhinweis';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzKeys } from '../api/queryKeys';
@@ -52,7 +45,7 @@ import type { Speicherung } from '../components/Erfassung';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { GewanderteGruende } from '../components/GewanderteGruende';
 import { useZeilenFehler } from '../components/useZeilenFehler';
-import { freigabeVon, modulName } from '../einsatz/modulRegistry';
+import { modulName } from '../einsatz/modulRegistry';
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import ZumKopfKnopf from '../components/ZumKopfKnopf';
@@ -115,23 +108,7 @@ export default function ErinnerungenPage() {
    * der Modulseiten (ein Abruf, ein Cache). Ohne `nur` lädt sie nichts davon.
    */
   const mitBezug = eingrenzung === 'faellig';
-  const freigabenQuery = useQuery({
-    queryKey: einsatzKeys.modulFreigaben(einsatzId),
-    queryFn: () => ladeModulFreigaben(einsatzId),
-    enabled: mitBezug,
-  });
-  const meldungenFrei = freigabeVon('meldungen', freigabenQuery.data);
-  const auftraegeFrei = freigabeVon('auftraege', freigabenQuery.data);
-  const bezugMeldungenQuery = useQuery({
-    queryKey: einsatzKeys.meldungenPhase(einsatzId, 'offen', 'alle'),
-    queryFn: () => listeOffeneMeldungen(einsatzId),
-    enabled: mitBezug && meldungenFrei === true,
-  });
-  const bezugAuftraegeQuery = useQuery({
-    queryKey: einsatzKeys.auftraegePhase(einsatzId, 'offen', 'alle', 'alle'),
-    queryFn: () => listeOffeneAuftraege(einsatzId),
-    enabled: mitBezug && auftraegeFrei === true,
-  });
+  const { traegt, laedt: isBezugLoading } = useAmBezugTraeger(einsatzId, mitBezug);
   const kennzahlenQuery = useQuery({
     queryKey: einsatzKeys.erinnerungKennzahlen(einsatzId),
     queryFn: () => ladeErinnerungKennzahlen(einsatzId),
@@ -246,33 +223,11 @@ export default function ErinnerungenPage() {
    * Frist als getragen (sonst blitzte sie auf); scheitert ein Abruf, trägt das Modul nichts: eine
    * fällige Frist zu viel ist besser als eine verschwiegene.
    */
-  // Ohne Stand und ohne Aussicht darauf: gescheitert, oder ohne Netz angehalten (`paused`).
-  type BezugAbruf = Pick<UseQueryResult<unknown>, 'data' | 'isError' | 'isPending' | 'fetchStatus'>;
-  const hasNoStand = (q: BezugAbruf) =>
-    q.data === undefined && (q.isError || (q.isPending && q.fetchStatus === 'paused'));
-  const bezugListe = <T extends { id: number }>(
-    frei: boolean | undefined,
-    q: BezugAbruf & { data: T[] | undefined },
-  ) => {
-    if (hasNoStand(freigabenQuery)) return null;
-    if (frei === undefined) return undefined;
-    if (!frei || hasNoStand(q)) return null;
-    return q.data;
-  };
-  const traegt = bezugTraeger({
-    meldungen: bezugListe(meldungenFrei, bezugMeldungenQuery),
-    auftraege: bezugListe(auftraegeFrei, bezugAuftraegeQuery),
-    abloesung: freigabeVon('abloesung', freigabenQuery.data) ?? !hasNoStand(freigabenQuery),
-  });
   const offeneGezeigt = mitBezug
     ? (offeneQuery.data ?? []).filter((e) => isFaelligUngetragen(e, traegt))
     : (offeneQuery.data ?? []);
   // Genau ein Treffer: hervorgehoben und einmal je Ankunft in den Blick gerollt. Geprüft wird erst
   // mit vollständigem Stand; löst sich später ein Treffer, springt die Liste nicht.
-  const isBezugLoading =
-    (freigabenQuery.isPending && !hasNoStand(freigabenQuery)) ||
-    (meldungenFrei === true && bezugMeldungenQuery.isPending && !hasNoStand(bezugMeldungenQuery)) ||
-    (auftraegeFrei === true && bezugAuftraegeQuery.isPending && !hasNoStand(bezugAuftraegeQuery));
   const isTrefferReady =
     mitBezug && offeneQuery.isSuccess && einsatzQuery.isSuccess && !isBezugLoading;
   const einzelTreffer = isTrefferReady && offeneGezeigt.length === 1 ? offeneGezeigt[0].id : null;
