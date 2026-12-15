@@ -327,16 +327,13 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
     await screen.findByText('Florian 1/42-1');
     const abschnitte = lueckenZeile('Abschnitte ohne Sprechgruppe');
     expect(within(abschnitte).getByText('1')).toBeInTheDocument();
-    // LLH-2432: der Treffer führt auf das Feld, an dem die Angabe fehlt (Feldmarke).
-    expect(within(abschnitte).getByRole('link', { name: 'Abschnitt Süd' })).toHaveAttribute(
-      'href',
-      '/einsaetze/1/einsatzabschnitte?abschnitt=2&feld=sprechgruppen',
-    );
+    // LLH-2600: mit Schreibrecht öffnet der Treffer die Eingabe am Ort (statt des Sprungs mit
+    // Feldmarke aus LLH-2432, der ohne Recht bleibt).
+    expect(within(abschnitte).getByRole('button', { name: 'Abschnitt Süd' })).toBeEnabled();
     const einheiten = lueckenZeile('Einheiten ohne Sprechgruppe');
-    expect(within(einheiten).getByRole('link', { name: '1. Zug' })).toHaveAttribute(
-      'href',
-      '/einsaetze/1/einheiten/10?feld=sprechgruppen',
-    );
+    await userEvent.click(within(einheiten).getByRole('button', { name: '1. Zug' }));
+    const eingabe = await screen.findByRole('form', { name: 'Kommunikation 1. Zug' });
+    await waitFor(() => expect(within(eingabe).getByLabelText('Sprechgruppe')).toHaveFocus());
     // LLH-1134: Funk und Telefon getrennt — zwei Lücken statt „ohne Erreichbarkeit“.
     expect(within(lueckenZeile('Einheiten ohne Funkrufname')).getByText('0')).toBeInTheDocument();
     expect(within(lueckenZeile('Einheiten ohne Telefon')).getByText('0')).toBeInTheDocument();
@@ -378,12 +375,66 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
     ] as Einheit[]);
     setup();
     await screen.findByText('Florian 1/42-1');
+    // Mit Schreibrecht öffnet der Treffer die Eingabe am Ort auf genau diesem Feld (LLH-2600).
+    await userEvent.click(
+      within(lueckenZeile('Einheiten ohne Funkrufname')).getByRole('button', { name: '1. Zug' }),
+    );
+    let eingabe = await screen.findByRole('form', { name: 'Kommunikation 1. Zug' });
+    await waitFor(() => expect(within(eingabe).getByLabelText('Funkrufname')).toHaveFocus());
+    await userEvent.click(within(eingabe).getByRole('button', { name: 'Abbrechen' }));
+    await userEvent.click(
+      within(lueckenZeile('Einheiten ohne Telefon')).getByRole('button', { name: '1. Zug' }),
+    );
+    eingabe = await screen.findByRole('form', { name: 'Kommunikation 1. Zug' });
+    await waitFor(() => expect(within(eingabe).getByLabelText('Festnetz')).toHaveFocus());
+  });
+
+  it('ohne Schreibrecht führt der Treffer weiter auf genau dieses Feld (LLH-2432)', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
+    vi.mocked(listeEinheiten).mockResolvedValue([
+      { ...EINHEITEN[0], funkrufname: null, verbindungen: [] },
+    ] as Einheit[]);
+    setup();
+    await screen.findByText('Florian 1/42-1');
+    expect(
+      within(lueckenZeile('Abschnitte ohne Sprechgruppe')).getByRole('link', {
+        name: 'Abschnitt Süd',
+      }),
+    ).toHaveAttribute('href', '/einsaetze/1/einsatzabschnitte?abschnitt=2&feld=sprechgruppen');
+    expect(
+      within(lueckenZeile('Einheiten ohne Sprechgruppe')).getByRole('link', { name: '1. Zug' }),
+    ).toHaveAttribute('href', '/einsaetze/1/einheiten/10?feld=sprechgruppen');
     expect(
       within(lueckenZeile('Einheiten ohne Funkrufname')).getByRole('link', { name: '1. Zug' }),
     ).toHaveAttribute('href', '/einsaetze/1/einheiten/10?feld=funkrufname');
     expect(
       within(lueckenZeile('Einheiten ohne Telefon')).getByRole('link', { name: '1. Zug' }),
     ).toHaveAttribute('href', '/einsaetze/1/einheiten/10?feld=telefon');
+    // Die Lücke in der Tabelle bleibt sichtbar und fokussierbar, ohne Knopf.
+    const zeile = document.querySelector('tr[data-row-key="eh-10"]') as HTMLElement;
+    const luecke = within(zeile).getByText('+ Funkrufname');
+    expect(luecke).toHaveAttribute('data-luecke', 'eh-10:ohne-funkrufname');
+    expect(luecke.tagName).toBe('SPAN');
+  });
+
+  it('Tabelle: Rufname, Sprechgruppe und Telefon öffnen die Eingabe am Ort (LLH-2600)', async () => {
+    const { container } = setup();
+    await screen.findByText('Florian 1/42-1');
+    const einheit = container.querySelector('tr[data-row-key="eh-10"]') as HTMLElement;
+    // Die fehlende Sprechgruppe steht als Lücke am Ort, gezählt wie im Paneel.
+    const luecke = within(einheit).getByRole('button', { name: 'Sprechgruppe fehlt' });
+    expect(luecke).toHaveAttribute('data-luecke', 'eh-10:ohne-sprechgruppe');
+    await userEvent.click(within(einheit).getByRole('button', { name: 'Florian 1/10' }));
+    const eingabe = await screen.findByRole('form', { name: 'Kommunikation 1. Zug' });
+    expect(within(eingabe).getByLabelText('Funkrufname')).toHaveValue('Florian 1/10');
+    expect(within(eingabe).getByLabelText('Mobil')).toHaveValue('0160 GEHEIM');
+    // Fahrzeugzeilen bleiben Text.
+    const fz = container.querySelector('tr[data-row-key="fz-100"]') as HTMLElement;
+    expect(within(fz).queryByRole('button', { name: /Florian 1\/42-1/ })).toBeNull();
   });
 
   it('zeigt bei gesperrten Einheiten „—“ mit Grund statt „0“ und nennt die fehlende Ebene', async () => {
@@ -659,7 +710,7 @@ describe('FunkplanPage — nichts wird als leerer Bestand behauptet', () => {
   it('schreibt fehlende Quellen in den Lagebericht, statt sie zu verschweigen', async () => {
     vi.mocked(listeEinsatzFahrzeuge).mockRejectedValue(new ApiError(403, 'verboten'));
     setup();
-    await screen.findByText('1. Zug', { selector: 'a' });
+    await screen.findByText('Anna Leiter');
     const knopf = screen.getByRole('button', { name: /In Lagebericht übernehmen/ });
     await waitFor(() => expect(knopf).toBeEnabled());
     fireEvent.click(knopf);
@@ -1526,7 +1577,7 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
     }
   });
 
-  it('Klick im Paneel wählt in der Skizze das Element; in der Tabelle bleibt es ein Verweis', async () => {
+  it('Klick im Paneel wählt in der Skizze das Element; in der Tabelle öffnet er die Eingabe', async () => {
     rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     const einheiten = lueckenZeile('Einheiten ohne Sprechgruppe');
@@ -1545,10 +1596,12 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
     // Die Fläche meldet ihre Wahl zurück (Klick ins Leere).
     act(() => bild.props?.onWahl?.(null));
     expect(screen.getByTestId('gewaehlt')).toHaveTextContent(/^$/);
+    // In der Tabelle öffnet derselbe Treffer die Eingabe am Ort (LLH-2600).
     await userEvent.click(screen.getByRole('tab', { name: 'Funkplan' }));
-    expect(
-      within(lueckenZeile('Einheiten ohne Sprechgruppe')).getByRole('link', { name: '1. Zug' }),
-    ).toHaveAttribute('href', '/einsaetze/1/einheiten/10?feld=sprechgruppen');
+    await userEvent.click(
+      within(lueckenZeile('Einheiten ohne Sprechgruppe')).getByRole('button', { name: '1. Zug' }),
+    );
+    expect(await screen.findByRole('form', { name: 'Kommunikation 1. Zug' })).toBeInTheDocument();
   });
 
   it('gibt der Skizze Netz, Einsatzbezeichnung und Aktionen; ohne Schreibrecht keine Aktionen', async () => {

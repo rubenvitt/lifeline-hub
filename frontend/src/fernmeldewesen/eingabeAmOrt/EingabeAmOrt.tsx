@@ -236,7 +236,9 @@ export function EingabeAmOrtBereich({
       if (!recht(o.stelle, o.feld).darf) return false;
       if (offen && offen.stelle !== o.stelle && (geaendertRef.current || sendetRef.current)) {
         // Ein offener Entwurf geht vor: höchstens eine Eingabe, nichts geht still verloren.
-        inhaltRef.current?.querySelector<HTMLElement>('input, button')?.focus();
+        inhaltRef.current
+          ?.querySelector<HTMLElement>('input, button')
+          ?.focus({ preventScroll: true });
         return false;
       }
       zaehler.current += 1;
@@ -376,10 +378,22 @@ function Darstellung({
       open
       trigger={[]}
       placement="bottomLeft"
+      // Passt die Eingabe weder unter noch über den Auslöser (Handschuh am Tablet), rückt sie
+      // ins Bild, statt über den Rand zu ragen.
+      align={{ overflow: { adjustX: true, adjustY: true, shiftX: true, shiftY: true } }}
       arrow={false}
       destroyOnHidden
       content={
-        <div style={{ minWidth: 280, maxWidth: 'min(380px, calc(100vw - 32px))' }}>{children}</div>
+        <div
+          style={{
+            minWidth: 280,
+            maxWidth: 'min(380px, calc(100vw - 32px))',
+            maxHeight: 'calc(100dvh - 32px)',
+            overflowY: 'auto',
+          }}
+        >
+          {children}
+        </div>
       }
     >
       <span aria-hidden data-lfh="am-ort-anker" style={flaeche} />
@@ -453,6 +467,9 @@ export function LueckeAmOrt({
   const text = wort ?? lueckenWort(feld);
   const stil: CSSProperties = {
     ...wertKnopfStil(token),
+    // Die Lücke trägt feste kurze Wörter: Umbruch nur zwischen ihnen, sonst schrumpft die
+    // Spalte bis „Sprechgru|ppe fehlt“.
+    overflowWrap: 'normal',
     borderStyle: 'dashed',
     borderWidth: 1,
     borderColor: rollen.achtung,
