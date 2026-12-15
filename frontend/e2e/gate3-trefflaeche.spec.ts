@@ -1832,7 +1832,8 @@ test('Informationstelefon (Beobachter): der Verweis „Vermisste“ folgt der St
 const FUNKPLAN_TITEL_LINKS = 3;
 /**
  * Mindestens: Abschnitt ohne Sprechgruppe, Einheit ohne Sprechgruppe, Einheit ohne Telefon (seit
- * LLH-1134 zusätzlich Einheit ohne Funkrufname).
+ * LLH-1134 zusätzlich Einheit ohne Funkrufname). Mit Schreibrecht Knöpfe der Eingabe am Ort
+ * (LLH-2600), lesend Verweise.
  */
 const FUNKPLAN_LUECKEN_LINKS = 3;
 
@@ -1901,10 +1902,11 @@ test('Funkplan: Titel-Links, Lücken-Verweise und Werkzeugknöpfe folgen der Dic
       `Titel-Link (${dichte})`,
       FUNKPLAN_TITEL_LINKS,
     );
+    // Mit Schreibrecht öffnen die Treffer die Eingabe am Ort (Knopf, LLH-2600), sonst Verweis.
     const verweise = await alleHaltenStufe(
-      luecken.getByRole('link'),
+      luecken.getByRole('button').or(luecken.getByRole('link')),
       soll,
-      `Lücken-Verweis (${dichte})`,
+      `Lücken-Treffer (${dichte})`,
       FUNKPLAN_LUECKEN_LINKS,
     );
     const uebernahme = await haeltStufe(

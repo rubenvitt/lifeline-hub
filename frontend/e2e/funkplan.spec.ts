@@ -57,10 +57,11 @@ import { einsatzPerApi } from './einsatz-kern';
  *
  * Mutationsprobe (LFH-977): mit dem `Datensicht` von vor LFH-977 wird der Einzug rot.
  *
- * - LÜCKEN MIT AUSWEG (LLH-2432): ein Treffer an einer Einheit landet auf dem Feld (im Bild,
- *   hervorgehoben, Fokus auf dem Auslöser, nichts offen); die Sprechgruppen-Lücken ordnen am
- *   Treffer zu, und Zeile und Zahl im Kopf folgen ohne Neuladen. Ablauf über zwei Seiten, Lage im
- *   Bild und Fokus: das zeigt nur der Browser.
+ * - LÜCKEN MIT AUSWEG (LLH-2432, LLH-2600): ein Treffer an einer Einheit öffnet die Eingabe am
+ *   Ort (im Bild, Fokus im Feld der Lücke; am Handschirm als Blatt), gespeichert verschwindet er;
+ *   die Sprechgruppen-Lücken ordnen am Treffer zu, und Zeile und Zahl im Kopf folgen ohne
+ *   Neuladen. Lage im Bild und Fokus: das zeigt nur der Browser. Den Verweis ohne Schreibrecht
+ *   prüft `pages/FunkplanPage.test.tsx`.
  */
 
 doppelteSchluesselVerbieten();
@@ -137,7 +138,7 @@ test('Fükw mit offenem Panel: Messwerte, kein Überhang, Lücken im ersten Bild
     luecken.locator('[data-lfh="funkplan-luecke"]').filter({ hasText: titel });
   await expect(zeile('Einheiten ohne Sprechgruppe')).toContainText('1');
   await expect(
-    zeile('Einheiten ohne Sprechgruppe').getByRole('link', { name: EINHEIT }),
+    zeile('Einheiten ohne Sprechgruppe').getByRole('button', { name: EINHEIT }),
   ).toBeVisible();
   await expect(zeile('Abschnitte ohne Sprechgruppe')).toContainText('0');
   await expect(zeile('Einsatzlokale Sprechgruppen ohne Zuordnung')).toContainText(LOKAL);
@@ -515,43 +516,43 @@ async function lueckenZahl(page: Page): Promise<number> {
 
 const OHNE_RUF = 'Betreuungsgruppe Musterstadt-Süd';
 
-test('Lücke an einer Einheit führt auf das Feld: im Bild, hervorgehoben, Fokus auf dem Auslöser (LLH-2432)', async ({
+test('Lücke an einer Einheit öffnet die Eingabe am Ort, gespeichert schließt sie (LLH-2600)', async ({
   page,
 }) => {
   await page.setViewportSize(FUEKW);
   await anmelden(page, { startseite: false });
-  const einsatzId = await einsatzPerApi(page, `E2E Feldmarke ${Date.now()}`);
+  const einsatzId = await einsatzPerApi(page, `E2E Eingabe am Ort ${Date.now()}`);
   await seede(page, einsatzId);
   const ohne = await page.request.post(`/api/incidents/${einsatzId}/units`, {
     data: { name: OHNE_RUF },
   });
   expect(ohne.ok(), `Seeding Einheit: ${ohne.status()} ${await ohne.text()}`).toBeTruthy();
   await oeffne(page, einsatzId);
+  const vorher = await lueckenZahl(page);
 
   await lueckenZeile(page, 'Einheiten ohne Funkrufname')
-    .getByRole('link', { name: OHNE_RUF })
+    .getByRole('button', { name: OHNE_RUF })
     .click();
-  const funkrufname = page.locator('[data-feldmarke="funkrufname"]');
-  await expect(funkrufname).toHaveClass(/feld-hervorgehoben/);
-  await expect(funkrufname).toBeInViewport();
-  // Der Auftrag ist verbraucht: ein Neuladen oder Lesezeichen springt nicht erneut.
-  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/einheiten/\\d+$`));
-  await expect(funkrufname.getByRole('button', { name: /Funkrufname eintragen/ })).toBeFocused();
-  await expect(page.getByRole('textbox', { name: 'Funkrufname' })).toHaveCount(0);
+  const eingabe = page.getByRole('form', { name: `Kommunikation ${OHNE_RUF}` });
+  await expect(eingabe).toBeInViewport();
+  const funkrufname = eingabe.getByLabel('Funkrufname');
+  await expect(funkrufname).toBeFocused();
+  await funkrufname.fill('Rotkreuz Musterstadt 1/77-1');
+  await eingabe.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(eingabe).toBeHidden();
+  await expect(lueckenZeile(page, 'Einheiten ohne Funkrufname')).not.toContainText(OHNE_RUF);
+  await expect.poll(() => lueckenZahl(page)).toBe(vorher - 1);
+  await expect(tabelle(page).getByText('Rotkreuz Musterstadt 1/77-1')).toBeVisible();
 
-  // Am Handschirm liegt „Sprechgruppen“ unter dem ersten Bild: die Ankunft rollt dorthin.
+  // Am Handschirm öffnet derselbe Treffer das Blatt von unten, der Fokus steht in der Lücke.
   await page.setViewportSize(HANDSCHIRM);
   await oeffne(page, einsatzId);
   await lueckenZeile(page, 'Einheiten ohne Sprechgruppe')
-    .getByRole('link', { name: EINHEIT, exact: true })
+    .getByRole('button', { name: EINHEIT, exact: true })
     .click();
-  const sprechgruppen = page.locator('[data-feldmarke="sprechgruppen"]');
-  await expect(sprechgruppen).toHaveClass(/feld-hervorgehoben/);
-  await expect(sprechgruppen).toBeInViewport();
-  await expect(
-    sprechgruppen.getByRole('button', { name: 'Sprechgruppen eintragen' }),
-  ).toBeFocused();
-  await expect(page.getByRole('combobox', { name: 'Sprechgruppen' })).toHaveCount(0);
+  const blatt = page.getByRole('form', { name: `Kommunikation ${EINHEIT}` });
+  await expect(blatt).toBeInViewport();
+  await expect(blatt.getByLabel('Sprechgruppe')).toBeFocused();
 });
 
 test('Sprechgruppen-Lücken ordnen am Treffer zu: Zeile und Zahl im Kopf folgen (LLH-2432)', async ({
