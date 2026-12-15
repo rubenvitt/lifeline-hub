@@ -37,7 +37,7 @@ describe('FernmeldewesenStart', () => {
     );
   });
 
-  it('leitet jede bekannte Darstellung um, eine unbekannte zeigt die Startseite', async () => {
+  it('leitet die frühere Darstellung „Sprechgruppen“ auf den Funkplan um (LLH-2602)', async () => {
     rendere('/einsaetze/7/fernmeldewesen?ansicht=sprechgruppen');
     expect(await screen.findByTestId('pfad')).toHaveTextContent(
       '/einsaetze/7/fernmeldewesen/funkplan?ansicht=sprechgruppen',

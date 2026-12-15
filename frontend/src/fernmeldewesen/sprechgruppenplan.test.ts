@@ -71,7 +71,6 @@ function quellen(p: Partial<FunkplanQuellen> = {}): FunkplanQuellen {
     abschnitte: daten([]),
     einheiten: daten([]),
     fahrzeuge: daten([]),
-    personal: daten([]),
     sprechgruppen: daten([]),
     fuehrungsstelle: { zustand: 'daten', daten: null },
     ...p,

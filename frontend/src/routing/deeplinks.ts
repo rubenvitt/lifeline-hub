@@ -797,18 +797,18 @@ export function funkplanPfad(einsatzId: number, opts: { ansicht?: FunkplanAnsich
 }
 
 /**
- * Darstellung des Funkplans: Tabelle, Fernmeldeskizze (LFH-625) oder Kanalbelegung je
- * Sprechgruppe (LFH-848 D8). Anders als bei {@link einsatzabschnittePfad} ist `ansicht` hier
- * ZUSTAND wie der Reiter bei {@link auftraegePfad} (LLH-1432): er bleibt in der Adresse, damit
- * Browser-Zurück aus einem Teilnehmer im selben Reiter landet und die Sortierung und Filter der
- * Sprechgruppen dort wieder wirken. Die Vorgabe „tabelle“ steht ohne Parameter.
+ * Darstellung des Funkplans: Tabelle je Sprechgruppe oder Fernmeldeskizze (LFH-625). Anders als
+ * bei {@link einsatzabschnittePfad} ist `ansicht` hier ZUSTAND wie der Reiter bei
+ * {@link auftraegePfad} (LLH-1432): er bleibt in der Adresse, damit Browser-Zurück aus einem
+ * Teilnehmer im selben Reiter landet. Die Vorgabe „tabelle“ steht ohne Parameter. Die frühere
+ * Darstellung `sprechgruppen` (LFH-848 D8) ist mit LLH-2602 im Funkplan aufgegangen: sie gilt als
+ * unbekannt, die Seite räumt sie und zeigt den Funkplan.
  */
-export type FunkplanAnsicht = 'tabelle' | 'skizze' | 'sprechgruppen';
+export type FunkplanAnsicht = 'tabelle' | 'skizze';
 
 const FUNKPLAN_ANSICHT_ERLAUBT: Record<FunkplanAnsicht, true> = {
   tabelle: true,
   skizze: true,
-  sprechgruppen: true,
 };
 
 /** Umkehr von {@link funkplanPfad}: ein unbekannter Wert wird GANZ verworfen. */

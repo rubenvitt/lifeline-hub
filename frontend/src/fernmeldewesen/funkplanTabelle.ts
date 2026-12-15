@@ -23,6 +23,7 @@ import {
   baueSprechgruppenplan,
   type FehlendeStruktur,
   type SprechgruppenTeilnehmer,
+  type SprechgruppenZeile,
 } from './sprechgruppenplan';
 import { vergleicheSprechgruppen } from './sprechgruppenOrdnung';
 import { kanalBedingung } from './skizzenZeichen';
@@ -87,6 +88,11 @@ export interface FunkplanTabellenZeile {
   /** Pflegeort der Stelle; eine Komponente hat keinen. */
   ziel: string | null;
   luecken: ZeilenLuecken;
+  /**
+   * Der Teilnehmer der Kanalbelegung, aus dem die Zeile stammt (dasselbe Objekt): Lösen und
+   * Rückgängig führen ihn (`kanalBedienung.tsx`). `null` im Block „ohne Sprechgruppe“.
+   */
+  teilnehmer: SprechgruppenTeilnehmer | null;
 }
 
 export type BlockTeilnehmer =
@@ -111,6 +117,8 @@ export interface FunkplanBlock {
   einTeilnehmer: boolean;
   /** Lücke: einsatzlokale Sprechgruppe, die niemand trägt. */
   ohneZuordnung: boolean;
+  /** Die Zeile der Kanalbelegung (Bedienung des Blocks); `null` bei „ohne“ und reiner Schiene. */
+  kanal: SprechgruppenZeile | null;
 }
 
 export interface FunkplanTabelle {
@@ -217,9 +225,15 @@ function abschnittStelle(a: Einsatzabschnitt): string {
   return `${kurz} ${a.name}`;
 }
 
+/**
+ * @param kanalbelegung die Kanalbelegung, wenn der Aufrufer sie schon hat — mit den gehaltenen,
+ *   selbst gelösten Teilnehmern (`useKanalTeilnehmer`), damit eine gelöste Zeile ihren Platz hält.
+ *   Fehlt sie, wird sie aus den Quellen gebaut.
+ */
 export function baueFunkplanTabelle(
   q: FunkplanTabellenQuellen,
   einsatzId: number,
+  kanalbelegung?: readonly SprechgruppenZeile[],
 ): FunkplanTabelle {
   const abschnitte = geladen(q.abschnitte);
   const einheiten = geladen(q.einheiten);
@@ -357,11 +371,20 @@ export function baueFunkplanTabelle(
   };
 
   // ── Blöcke je Sprechgruppe ────────────────────────────────────────────────────────────────────
-  const plan = baueSprechgruppenplan(q, einsatzId, { stellen: q.stellen, skizze: q.skizze });
+  const plan =
+    kanalbelegung ?? baueSprechgruppenplan(q, einsatzId, { stellen: q.stellen, skizze: q.skizze });
   const imPlan = new Set(plan.map((z) => z.id));
   // Schienen der Skizze ohne Teilnehmer (Lücke „nur ein Teilnehmer“) stehen als leere Blöcke da.
   const nurSchiene = einTeilnehmer.filter((s) => !imPlan.has(s.id));
+  // Die volle Sprechgruppe (Ordnung, Netz, Sicherheit): aus der Liste des Einsatzes, sonst von den
+  // Stellen, die sie tragen — fehlt die Liste, ordnet und beschreibt der Block trotzdem richtig.
   const sprechgruppeJeId = new Map<number, Sprechgruppe>();
+  for (const s of [
+    ...(fsDaten?.sprechgruppen ?? []),
+    ...abschnitte.flatMap((a) => a.sprechgruppen),
+    ...einheiten.flatMap((e) => e.sprechgruppen),
+  ])
+    sprechgruppeJeId.set(s.id, s);
   for (const s of geladen(q.sprechgruppen)) sprechgruppeJeId.set(s.id, s);
   for (const s of nurSchiene) sprechgruppeJeId.set(s.id, s);
   const alle = [
@@ -450,6 +473,7 @@ export function baueFunkplanTabelle(
         ueber: angaben?.ueber ?? null,
         ziel: angaben?.ziel ?? t.ziel,
         luecken: lueckenVon(t.key, t.art, t.id, false),
+        teilnehmer: t,
       };
     });
     return {
@@ -465,6 +489,7 @@ export function baueFunkplanTabelle(
           : { art: angabe.art, fehlend: angabe.fehlend },
       einTeilnehmer: einTeilnehmerIds.has(s.id),
       ohneZuordnung: ohneZuordnung.has(s.id),
+      kanal: zeile,
     };
   });
 
@@ -507,11 +532,13 @@ export function baueFunkplanTabelle(
           ueber: angaben?.ueber ?? null,
           ziel: angaben?.ziel ?? null,
           luecken: lueckenVon(t.key, t.art, t.id, true),
+          teilnehmer: null,
         };
       }),
       teilnehmer: { art: 'vollstaendig' },
       einTeilnehmer: false,
       ohneZuordnung: false,
+      kanal: null,
     });
   }
   return { bloecke };

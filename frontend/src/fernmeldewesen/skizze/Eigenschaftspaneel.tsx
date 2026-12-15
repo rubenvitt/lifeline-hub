@@ -655,8 +655,8 @@ const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProp
             </div>
           ) : null}
           <div style={{ marginBlockStart: token.marginSM }}>
-            <Sprung ziel={funkplanPfad(netz.einsatzId, { ansicht: 'sprechgruppen' })}>
-              Sprechgruppe in der Kanalbelegung
+            <Sprung ziel={funkplanPfad(netz.einsatzId)}>
+              Sprechgruppe im Funkplan
             </Sprung>
           </div>
         </>

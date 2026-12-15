@@ -8,18 +8,18 @@ export type FernmeldewesenReiterKey = FunkplanAnsicht | 'kommunikationsplan';
 
 /**
  * Die Reiter in der Folge des Entwurfs LLH-2309 (LLH-2601): Kommunikationsplan · Funkplan ·
- * Fernmeldeskizze; der Kommunikationsplan ist die Startseite des Moduls.
+ * Fernmeldeskizze; der Kommunikationsplan ist die Startseite des Moduls. Der frühere Reiter
+ * „Sprechgruppen“ ist mit LLH-2602 im Funkplan aufgegangen (je Sprechgruppe ein Block).
  */
 export const FERNMELDEWESEN_REITER: readonly { key: FernmeldewesenReiterKey; label: string }[] = [
   { key: 'kommunikationsplan', label: 'Kommunikationsplan' },
   { key: 'tabelle', label: 'Funkplan' },
   { key: 'skizze', label: 'Fernmeldeskizze' },
-  { key: 'sprechgruppen', label: 'Sprechgruppen' },
 ];
 
 /**
  * Reiterleiste des Moduls Fernmeldewesen (LLH-1180, design.md D5) unter dem h1 „Fernmeldewesen“.
- * Funkplan, Fernmeldeskizze und Sprechgruppen sind Darstellungen EINER Seite: dort setzt ein Reiter
+ * Funkplan und Fernmeldeskizze sind Darstellungen EINER Seite: dort setzt ein Reiter
  * nur die Darstellung (`onDarstellung`); die Seite hält sie als `?ansicht=` in der Adresse, ohne
  * Verlaufsschritt (LLH-1432). Der Kommunikationsplan ist die Modulroute (LLH-2601); von dort
  * führt ein Darstellungsreiter mit `?ansicht=` auf den Funkplan (`…/fernmeldewesen/funkplan`).
@@ -70,7 +70,7 @@ export default function FernmeldewesenReiter({
         wert: r.key,
         label: r.label,
         // `aria-controls` nur, wo der Inhalt des Reiters auf dieser Seite steht: auf dem Funkplan
-        // die drei Darstellungen, sonst nur der aktive Reiter.
+        // beide Darstellungen, sonst nur der aktive Reiter.
         steuert:
           r.key === aktiv || (onDarstellung && r.key !== 'kommunikationsplan')
             ? flaecheId

@@ -12,13 +12,16 @@ import {
  * Kommunikationsplan. Bis dahin lag hier der Funkplan, seine Darstellung stand als `?ansicht=` in
  * der Adresse; solche Lesezeichen und Verweise führen weiter auf den Funkplan, samt aller übrigen
  * Parameter und Anker. Eine unbekannte Darstellung verwirft schon der Funkplan; hier zeigt sie die
- * Startseite. `replace`, damit „Zurück“ nicht erneut auf der Altadresse landet.
+ * Startseite. `replace`, damit „Zurück“ nicht erneut auf der Altadresse landet. Die frühere
+ * Darstellung „Sprechgruppen“ ist im Funkplan aufgegangen (LLH-2602): sie führt ebenfalls dorthin,
+ * und der Funkplan räumt den Parameter.
  */
 export default function FernmeldewesenStart() {
   const einsatzId = parseRouteId(useParams().id);
   const { search, hash } = useLocation();
   if (einsatzId == null) return <Navigate to={einsaetzePfad()} replace />;
-  if (parseFunkplanAnsicht(new URLSearchParams(search)) != null) {
+  const params = new URLSearchParams(search);
+  if (parseFunkplanAnsicht(params) != null || params.get('ansicht') === 'sprechgruppen') {
     return <Navigate to={`${funkplanPfad(einsatzId)}${search}${hash}`} replace />;
   }
   return <KommunikationsplanPage />;

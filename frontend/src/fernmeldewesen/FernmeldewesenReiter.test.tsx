@@ -11,9 +11,10 @@ function PfadAnzeige() {
 }
 
 /**
- * Reiter des Moduls Fernmeldewesen (LLH-1180, design.md D5): Funkplan, Fernmeldeskizze und
- * Sprechgruppen sind Darstellungen EINER Seite (`…/fernmeldewesen/funkplan`), der
- * Kommunikationsplan ist seit LLH-2601 die Modulroute und steht vorn.
+ * Reiter des Moduls Fernmeldewesen (LLH-1180, design.md D5): Funkplan und Fernmeldeskizze sind
+ * Darstellungen EINER Seite (`…/fernmeldewesen/funkplan`), der Kommunikationsplan ist seit
+ * LLH-2601 die Modulroute und steht vorn. Den Reiter „Sprechgruppen“ gibt es seit LLH-2602 nicht
+ * mehr: die Sprechgruppen sind die Blöcke des Funkplans.
  */
 describe('FernmeldewesenReiter', () => {
   it('führt den Kommunikationsplan vorn, dann Funkplan und Fernmeldeskizze (LLH-2601)', () => {
@@ -21,7 +22,6 @@ describe('FernmeldewesenReiter', () => {
       'Kommunikationsplan',
       'Funkplan',
       'Fernmeldeskizze',
-      'Sprechgruppen',
     ]);
   });
 
@@ -102,7 +102,7 @@ describe('FernmeldewesenReiter als Segmentleiste', () => {
       </>,
       { route: '/einsaetze/7/fernmeldewesen' },
     );
-    for (const name of ['Funkplan', 'Fernmeldeskizze', 'Sprechgruppen']) {
+    for (const name of ['Funkplan', 'Fernmeldeskizze']) {
       expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-controls', 'blatt');
     }
     expect(screen.getByRole('tab', { name: 'Kommunikationsplan' })).not.toHaveAttribute(
