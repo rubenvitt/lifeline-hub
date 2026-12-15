@@ -2,7 +2,7 @@
 titel: Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan
 gruppen: [fuehrung]
 reihenfolge: 530
-quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/organigramm.ts, frontend/src/fernmeldewesen/OrganigrammAnsicht.tsx, frontend/src/fernmeldewesen/EinheitAnlegenModal.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts]
+quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/organigramm.ts, frontend/src/fernmeldewesen/OrganigrammAnsicht.tsx, frontend/src/fernmeldewesen/EinheitAnlegenModal.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts, frontend/src/fernmeldewesen/PlanKopf.tsx, frontend/src/fernmeldewesen/ausschnitt.ts, frontend/src/fernmeldewesen/lueckenFolge.ts, frontend/src/fernmeldewesen/useLueckenFolge.ts, frontend/src/fernmeldewesen/usePlanSicht.ts]
 ---
 
 ## Überblick
@@ -113,8 +113,8 @@ den neuen Stand; die Sprechgruppe wird dann nicht entfernt.
 3. Über „Palette“ eine „Externe Stelle“, eine „Komponente“ oder einen „Bereich“ anlegen oder eine
    Sprechgruppe auf die Fläche ziehen; „Anlegen › Sprechgruppe“ legt eine neue einsatzlokale
    Sprechgruppe mit Bezeichnung und Betriebsart an.
-4. Mit „Ebenen“ nur Sprechfunk, leitergebundene Wege, Daten oder nur Lücken zeigen; „Einpassen“
-   holt die ganze Skizze ins Bild.
+4. Mit „Ebenen“ nur Sprechfunk, leitergebundene Wege oder Daten zeigen, mit „Nur Lücken“ im
+   Kopf über der Skizze nur die Stellen mit Lücke; „Einpassen“ holt die ganze Skizze ins Bild.
 5. Mit „Rückgängig“ (Strg+Z) und „Wiederholen“ (Strg+Y) Schritte zurücknehmen; „Neu anordnen“
    verwirft alle verschobenen Lagen.
 6. Zum Drucken „Papierformat“ wählen („A3 quer“ oder „A4 quer“) und „Drucken / als PDF“.
@@ -301,6 +301,14 @@ eine nicht erfasste eigene Führungsstelle. Fehlt eine Quelle, steht „—“ m
 Der Kopf des Paneels zählt alle Lücken zusammen, etwa „6 Lücken“; eine Einheit ohne Sprechgruppe
 und ohne Telefon zählt dabei zweimal, die fehlende eigene Führungsstelle nicht. Fehlt eine
 Quelle, steht dort keine Zahl.
+
+Über der Fernmeldeskizze steht derselbe Zähler im Kopf des Plans. „‹“ und „›“ wählen die vorige
+und die nächste Lücke in der Skizze, am Ende geht es vorn weiter. „Nur Lücken“ lässt alles ohne
+Lücke zurücktreten, „Ausschnitt“ beschränkt Skizze und Zähler auf einen Abschnitt mit seinen
+Unterabschnitten, Einheiten, der Einsatzleitung und den externen Stellen; der Rest tritt zurück.
+Beides bleibt in der Adresse, ein Link zeigt dieselbe Sicht. In der Skizze steht jede Lücke an
+ihrem Element: eine Einheit ohne Funkrufname trägt „kein Rufname“, eine ohne Telefon „kein
+Telefon“, und fehlt jede Leitstelle, steht die Lücke am Kasten „Einsatzleitung“.
 
 Der Sprung auf ein Feld öffnet keine Eingabe; wer nur nachsieht, verlässt die Seite ohne
 Rückfrage. Im Reiter „Fernmeldeskizze“ wählt ein Name in den Lücken stattdessen sein Element in

@@ -729,8 +729,10 @@ export function baueFernmeldenetz(q: FernmeldenetzQuellen): Fernmeldenetz {
 }
 
 /**
- * Alle Lücken am Bild, flach: je Element seine Lücken, dazu die Lücke „Leitstelle“ am Netz, wenn
- * keine Leitstelle dasteht (`element: null`). Zählung und Filter „nur Lücken“ lesen hier.
+ * Alle Lücken am Bild, flach: je Element seine Lücken, dazu die Lücke „Leitstelle“ an der ersten
+ * Leitstelle oder, ohne Leitstelle, an der Einsatzleitung `fs` (LLH-2603; `element: null` nur
+ * ohne Fläche). Zählung, Filter „Nur Lücken“ und ‹ › im Kopf lesen hier; es sind dieselben Lücken
+ * wie `countLuecken` (Eigenschaftstest in `fernmeldenetz.test.ts`).
  */
 export function lueckenAmBild(
   netz: Fernmeldenetz,

@@ -101,11 +101,12 @@ async function vorbereiten(page: Page, format: 'A3 quer' | 'A4 quer') {
   const einsatzId = await einsatzAnlegen(page, `E2E Skizze Druck ${format} ${Date.now()}`);
   const n = await seedeDruck(page, einsatzId);
   await oeffneSkizze(page, einsatzId, element(page, `vb-${n.geplant}`));
-  // Spec-Szenario: mit gesetztem Filter „Nur Lücken“ gedruckt.
-  await page
-    .getByRole('radiogroup', { name: 'Ebenen' })
-    .getByRole('radio', { name: 'Nur Lücken' })
-    .click();
+  // Spec-Szenario: mit gesetztem Filter „Nur Lücken“ gedruckt (seit LLH-2603 im Kopf der Pläne).
+  await page.getByRole('button', { name: 'Nur Lücken' }).click();
+  await expect(page.getByRole('button', { name: 'Nur Lücken' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(element(page, `vb-${n.geplant}`), 'Vorbedingung: Filter greift').toHaveAttribute(
     'data-zurueck',
     'true',
