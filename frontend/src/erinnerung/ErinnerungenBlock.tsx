@@ -1,5 +1,6 @@
 import { App, Button } from 'antd';
 import { Link } from 'react-router';
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeOffeneErinnerungen, oeffneErinnerung } from '../api/erinnerungen';
@@ -22,6 +23,7 @@ import { useVorgemerkteSchreibaktionen } from '../offline/useVorgemerkteSchreiba
 import { vorgemerktDauer, vorgemerktText } from '../offline/vorgemerktText';
 import { erinnerungenPfad } from '../routing/deeplinks';
 import { amBezugGetragen, type BezugModul } from './amBezug';
+import { bezugKennung } from './bezugWort';
 import { useErinnerungAnlegen } from './ErinnerungAnlegen';
 import { ERINNERUNG_FAELLIG, istFaellig } from './erinnerungZustand';
 import { useAmBezugTraeger } from './useAmBezugTraeger';
@@ -51,13 +53,6 @@ export function blockAuswahl(
       .slice(0, NAECHSTE_HOECHSTENS),
   };
 }
-
-const BEZUG_WORT: Record<string, string> = {
-  meldung: 'Meldung',
-  auftrag: 'Auftrag',
-  etb: 'ETB-Eintrag',
-  abloesung: 'Ablösung',
-};
 
 /**
  * Block „Erinnerungen“ in den Eingängen (LLH-2312, Entwurf
@@ -111,19 +106,29 @@ export default function ErinnerungenBlock({
     ),
   );
   const zeilenFehler = useZeilenFehler<number>();
-  const invalidiere = () => qc.invalidateQueries({ queryKey: einsatzKeys.erinnerungen(einsatzId) });
+  // Eine Antwort, die nach einem Einsatzwechsel eintrifft, gehört zum alten Einsatz: dessen
+  // Liste neu laden, aber keine Zeilenfehler oder Hinweise in den neuen tragen.
+  const einsatzJetzt = useRef(einsatzId);
+  useEffect(() => {
+    einsatzJetzt.current = einsatzId;
+  }, [einsatzId]);
+  const nochDa = (eid: number) => eid === einsatzJetzt.current;
+  const invalidiere = (eid: number) =>
+    qc.invalidateQueries({ queryKey: einsatzKeys.erinnerungen(eid) });
   const wiederOeffnen = useMutation({
-    mutationFn: (eid: number) => oeffneErinnerung(einsatzId, eid),
-    onSuccess: () => invalidiere(),
-    onError: (e, eid) => zeilenFehler.melde(eid, e, 'Rückgängig fehlgeschlagen'),
+    mutationFn: (v: { einsatzId: number; id: number }) => oeffneErinnerung(v.einsatzId, v.id),
+    onSuccess: (_d, v) => invalidiere(v.einsatzId),
+    onError: (e, v) => {
+      if (nochDa(v.einsatzId)) zeilenFehler.melde(v.id, e, 'Rückgängig fehlgeschlagen');
+    },
   });
   const abschluss = useMutation({
     networkMode: 'always',
-    mutationFn: (v: { e: Erinnerung; ziel: 'erledigt' | 'quittiert' }) => {
+    mutationFn: (v: { einsatzId: number; e: Erinnerung; ziel: 'erledigt' | 'quittiert' }) => {
       if (!benutzer) throw new Error('Nicht angemeldet');
       return saveErinnerungAbschlussOfflineCapable(
         benutzer.id,
-        einsatzId,
+        v.einsatzId,
         { id: v.e.id, titel: v.e.titel },
         v.ziel,
       );
@@ -135,11 +140,15 @@ export default function ErinnerungenBlock({
         message.warning(vorgemerktText(ergebnis.grund, text), vorgemerktDauer(ergebnis.grund));
         return;
       }
-      void invalidiere();
-      zeigeRueckgaengig(message, text, () => wiederOeffnen.mutate(v.e.id));
+      void invalidiere(v.einsatzId);
+      if (!nochDa(v.einsatzId)) return;
+      zeigeRueckgaengig(message, text, () =>
+        wiederOeffnen.mutate({ einsatzId: v.einsatzId, id: v.e.id }),
+      );
     },
     onError: (e, v) => {
-      if (e instanceof ApiError && e.status === 422) void invalidiere();
+      if (e instanceof ApiError && e.status === 422) void invalidiere(v.einsatzId);
+      if (!nochDa(v.einsatzId)) return;
       zeilenFehler.melde(
         v.e.id,
         e,
@@ -155,9 +164,7 @@ export default function ErinnerungenBlock({
   const zeile = (e: Erinnerung, istFaelligeZeile: boolean) => {
     const ziel = vorgemerkt.get(e.id);
     const grund = zeilenFehler.grund(e.id);
-    const bezug = e.bezug_typ
-      ? `› ${BEZUG_WORT[e.bezug_typ] ?? e.bezug_typ}${e.bezug_lfd_nr != null ? ` #${e.bezug_lfd_nr}` : ''}`
-      : null;
+    const bezug = e.bezug_typ ? `› ${bezugKennung(e.bezug_typ, e.bezug_lfd_nr)}` : null;
     return (
       <li
         key={e.id}
@@ -200,14 +207,14 @@ export default function ErinnerungenBlock({
           <Stapel als="span" richtung="zeile" abstand="xs">
             <Button
               disabled={ziel != null}
-              onClick={() => abschluss.mutate({ e, ziel: 'quittiert' })}
+              onClick={() => abschluss.mutate({ einsatzId, e, ziel: 'quittiert' })}
             >
               {ERINNERUNG_HANDLUNG.quittiert}
             </Button>
             <Button
               type="primary"
               disabled={ziel != null}
-              onClick={() => abschluss.mutate({ e, ziel: 'erledigt' })}
+              onClick={() => abschluss.mutate({ einsatzId, e, ziel: 'erledigt' })}
             >
               {ERINNERUNG_HANDLUNG.erledigt}
             </Button>

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -73,6 +74,29 @@ function kuerzel(init: KeyboardEventInit = {}) {
 }
 
 const dialog = () => screen.queryByText('Neue Erinnerung');
+
+/** Zweite Anmeldung desselben Bezugs ohne eigene Karte, wie das Detail neben der Listenkarte. */
+function NurAnmeldung({ bezug }: { bezug: ErinnerungBezug }) {
+  useBezugAnmelden(bezug);
+  return null;
+}
+
+function ZweiAnmeldungen() {
+  const [detail, setDetail] = useState(true);
+  return (
+    <ErinnerungAnlegenProvider
+      einsatzId={1}
+      einsatz={einsatzFixture()}
+      freigaben={freigabenFixture()}
+    >
+      <Karte bezug={MELDUNG} />
+      {detail && <NurAnmeldung bezug={MELDUNG} />}
+      <button type="button" onClick={() => setDetail(false)}>
+        Detail schließen
+      </button>
+    </ErinnerungAnlegenProvider>
+  );
+}
 
 describe('ErinnerungAnlegen', () => {
   let gesendet: Record<string, unknown>[];
@@ -177,5 +201,31 @@ describe('ErinnerungAnlegen', () => {
     });
     expect(await screen.findByText('Neue Erinnerung')).toBeInTheDocument();
     expect(screen.getByText('› Meldung #12')).toBeInTheDocument();
+  });
+  it('behält den Bezug, wenn eine zweite Anmeldung derselben Meldung verschwindet', async () => {
+    renderMitProviders(<ZweiAnmeldungen />);
+    fireEvent.click(screen.getByRole('button', { name: 'Detail schließen' }));
+    screen.getByRole('button', { name: 'Karte 12' }).focus();
+    kuerzel();
+    await screen.findByText('Neue Erinnerung');
+    expect(document.querySelector('[data-lfh="erinnerung-bezug"]')).not.toBeNull();
+  });
+
+  it('öffnet über einem anderen offenen Dialog keinen zweiten', async () => {
+    renderMitProviders(
+      <ErinnerungAnlegenProvider
+        einsatzId={1}
+        einsatz={einsatzFixture()}
+        freigaben={freigabenFixture()}
+      >
+        <div role="dialog" aria-label="Meldung erfassen">
+          <input aria-label="Inhalt" />
+        </div>
+      </ErinnerungAnlegenProvider>,
+    );
+    screen.getByLabelText('Inhalt').focus();
+    kuerzel();
+    await act(() => Promise.resolve());
+    expect(dialog()).toBeNull();
   });
 });

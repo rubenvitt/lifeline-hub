@@ -30,6 +30,7 @@ import {
   erinnerungStartwerte,
   type ErinnerungFormWerte,
 } from './ErinnerungFormular';
+import { bezugKennung as bezugWortKennung } from './bezugWort';
 import { ERINNERUNG_ANLEGEN_EVENT } from './ereignis';
 
 /**
@@ -52,14 +53,9 @@ export interface ErinnerungBezug {
 
 export { ERINNERUNG_ANLEGEN_EVENT };
 
-const BEZUG_WORT: Record<ErinnerungBezug['typ'], string> = {
-  meldung: 'Meldung',
-  auftrag: 'Auftrag',
-};
-
 /** „Meldung #12“ bzw. „Auftrag“ ohne Nummer. */
 export function bezugKennung(b: Pick<ErinnerungBezug, 'typ' | 'lfdNr'>): string {
-  return b.lfdNr != null ? `${BEZUG_WORT[b.typ]} #${b.lfdNr}` : BEZUG_WORT[b.typ];
+  return bezugWortKennung(b.typ, b.lfdNr);
 }
 
 /**
@@ -133,12 +129,16 @@ export function ErinnerungAnlegenProvider({
   const [auftrag, setAuftrag] = useState<{ bezug: ErinnerungBezug | null } | null>(null);
   const offen = auftrag !== null;
 
-  const bezuege = useRef(new Map<string, ErinnerungBezug>());
+  // Dieselbe Meldung kann zweimal stehen (Listenkarte und Detail): je Schlüssel alle Anmeldungen,
+  // damit das Abmelden der einen die andere nicht mitnimmt.
+  const bezuege = useRef(new Map<string, ErinnerungBezug[]>());
   const melde = useCallback((b: ErinnerungBezug) => {
     const schluessel = `${b.typ}:${b.id}`;
-    bezuege.current.set(schluessel, b);
+    bezuege.current.set(schluessel, [...(bezuege.current.get(schluessel) ?? []), b]);
     return () => {
-      if (bezuege.current.get(schluessel) === b) bezuege.current.delete(schluessel);
+      const rest = (bezuege.current.get(schluessel) ?? []).filter((x) => x !== b);
+      if (rest.length > 0) bezuege.current.set(schluessel, rest);
+      else bezuege.current.delete(schluessel);
     };
   }, []);
   const bezugVon = useCallback((el: Element | null): ErinnerungBezug | null => {
@@ -149,28 +149,36 @@ export function ErinnerungAnlegenProvider({
     const id = Number(meldung ?? karte.getAttribute('data-auftrag-id'));
     if (!Number.isInteger(id)) return null;
     // Nur angemeldete Karten: eine fremde Fläche mit derselben Marke (Lagemeldungen) ist kein Bezug.
-    return bezuege.current.get(`${typ}:${id}`) ?? null;
+    const angemeldet = bezuege.current.get(`${typ}:${id}`);
+    return angemeldet?.[angemeldet.length - 1] ?? null;
   }, []);
 
   const oeffne = useCallback((bezug?: ErinnerungBezug) => {
     setAuftrag({ bezug: bezug ?? null });
   }, []);
 
-  // Die Palette nimmt den Fokus an sich; ihr Bezug ist die Karte, die ihn vorher hatte.
+  // Die Palette nimmt den Fokus an sich; ihr Bezug ist die Karte, die ihn vorher hatte. Ein Klick
+  // auf freie Fläche verschiebt keinen Fokus, zählt aber als neue Stelle.
   const letzterFokus = useRef<Element | null>(null);
   useEffect(() => {
-    const aufFokus = (e: FocusEvent) => {
+    const merke = (e: Event) => {
       if (!(e.target instanceof Element) || e.target.closest('[role="dialog"]')) return;
       letzterFokus.current = e.target;
     };
-    window.addEventListener('focusin', aufFokus);
-    return () => window.removeEventListener('focusin', aufFokus);
+    window.addEventListener('focusin', merke);
+    window.addEventListener('pointerdown', merke, true);
+    return () => {
+      window.removeEventListener('focusin', merke);
+      window.removeEventListener('pointerdown', merke, true);
+    };
   }, []);
 
   useEffect(() => {
     if (!darf || offen || paletteOffen) return;
     const aufTaste = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.isComposing || !istErinnerungKuerzel(e)) return;
+      // Kein zweiter Dialog über einem offenen (Meldung erfassen, Vollzug …).
+      if (document.activeElement?.closest('[role="dialog"]')) return;
       e.preventDefault();
       oeffne(bezugVon(document.activeElement) ?? undefined);
     };
