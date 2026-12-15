@@ -148,7 +148,8 @@ export function ErinnerungAnlegenProvider({
     const typ: ErinnerungBezug['typ'] = meldung != null ? 'meldung' : 'auftrag';
     const id = Number(meldung ?? karte.getAttribute('data-auftrag-id'));
     if (!Number.isInteger(id)) return null;
-    return bezuege.current.get(`${typ}:${id}`) ?? { typ, id, lfdNr: null, text: '' };
+    // Nur angemeldete Karten: eine fremde Fläche mit derselben Marke (Lagemeldungen) ist kein Bezug.
+    return bezuege.current.get(`${typ}:${id}`) ?? null;
   }, []);
 
   const oeffne = useCallback((bezug?: ErinnerungBezug) => {

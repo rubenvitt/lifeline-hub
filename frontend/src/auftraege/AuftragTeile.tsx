@@ -19,6 +19,11 @@ import EmpfaengerQuittung, { Quittungsstand } from './EmpfaengerQuittung';
 import { READ_LABEL, READ_ORDER } from './auftragsschemaKern';
 import { zustellHinweis } from './helferZustellung';
 import { useEmpfaengerPfad } from './empfaengerPfad';
+import {
+  useBezugAnmelden,
+  useErinnerungAnlegen,
+  type ErinnerungBezug,
+} from '../erinnerung/ErinnerungAnlegen';
 
 /**
  * Die Teile eines Einzelauftrags (Change `oxgob5gk-auftraege-befehle-angleichen`, design.md D4).
@@ -327,7 +332,23 @@ export interface AuftragHandlungenProps {
   ausrichtung?: 'flex-start' | 'flex-end';
 }
 
-type WeitereAuftragAktion = 'berichtigen' | 'aufheben';
+type WeitereAuftragAktion = 'berichtigen' | 'aufheben' | 'erinnerung';
+
+/** Der Auftrag als Bezug einer Erinnerung (LLH-2312). */
+export function auftragBezug(a: Pick<Auftrag, 'id' | 'lfd_nr' | 'auftrag_text'>): ErinnerungBezug {
+  return { typ: 'auftrag', id: a.id, lfdNr: a.lfd_nr ?? null, text: a.auftrag_text };
+}
+
+/**
+ * „Erinnerung anlegen“ an diesem Auftrag (LLH-2312): da, wo der Einsatzrahmen den Weg anbietet
+ * (Schreibrecht in den Erinnerungen), sonst `undefined`. Die Karte meldet den Bezug zugleich an.
+ */
+export function useAuftragErinnerung(a: Auftrag): (() => void) | undefined {
+  const oeffne = useErinnerungAnlegen();
+  const bezug = auftragBezug(a);
+  useBezugAnmelden(bezug);
+  return oeffne ? () => oeffne(bezug) : undefined;
+}
 
 /** Kennung im Namen von ⋮ und Kontextmenü („Auftrag #9“). */
 export function auftragAktionsKennung(a: Pick<Auftrag, 'lfd_nr'>): string {
@@ -349,11 +370,19 @@ export function auftragAktionen({
   onAbnehmen,
   onBerichtigen,
   onAufheben,
-}: Omit<AuftragHandlungenProps, 'fehlerGrund' | 'ausrichtung'>): {
+  onErinnerung,
+}: Omit<AuftragHandlungenProps, 'fehlerGrund' | 'ausrichtung'> & {
+  /** „Erinnerung anlegen“ (LLH-2312): fragt das Recht in den Erinnerungen, nicht in den Aufträgen,
+   *  steht also auch ohne `darfSchreiben` und an einem abgenommenen Auftrag. */
+  onErinnerung?: () => void;
+}): {
   knoepfe: KartenAktion[];
   weitere: KartenAktion<WeitereAuftragAktion>[];
 } {
-  if (!darfSchreiben) return { knoepfe: [], weitere: [] };
+  const erinnerung: KartenAktion<WeitereAuftragAktion>[] = onErinnerung
+    ? [{ key: 'erinnerung', label: 'Erinnerung anlegen', onWahl: onErinnerung }]
+    : [];
+  if (!darfSchreiben) return { knoepfe: [], weitere: erinnerung };
   const knoepfe: KartenAktion[] = [
     // EIN Klick; der Rückweg steht im Rückgängig-Toast (`POST …/vollzug` mit `status: 'offen'`, nur
     // aus `in_arbeit`). „Abnehmen" behält seine Rückfrage: die Abnahme hat keinen Rückweg.
@@ -414,6 +443,7 @@ export function auftragAktionen({
           },
         ]
       : []),
+    ...erinnerung,
   ];
   return { knoepfe, weitere };
 }
@@ -425,7 +455,8 @@ export function AuftragHandlungen({
   ...props
 }: AuftragHandlungenProps) {
   const { token } = theme.useToken();
-  const { knoepfe, weitere } = auftragAktionen(props);
+  const onErinnerung = useAuftragErinnerung(props.auftrag);
+  const { knoepfe, weitere } = auftragAktionen({ ...props, onErinnerung });
   const aktionen: ReactNode[] = knoepfe.map((k) =>
     k.rueckfrage ? (
       <Popconfirm

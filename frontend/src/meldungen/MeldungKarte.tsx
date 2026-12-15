@@ -28,6 +28,7 @@ import { KEINE_BERECHTIGUNG } from '../einsatz/modulRegistry';
 import { ZeilenFehler } from '../components/SpeicherHinweis';
 import type { ZeilenGrund } from '../components/useZeilenFehler';
 import MeldungKorrektur, { type FunktionsAuswahl, type VonGruppe } from './MeldungKorrektur';
+import { useBezugAnmelden, useErinnerungAnlegen } from '../erinnerung/ErinnerungAnlegen';
 
 const { Text } = Typography;
 
@@ -252,6 +253,14 @@ function MeldungKarte({
     darfKorrigieren && onKorrigieren
       ? [{ key: 'bk', label: 'Bearbeiten', onClick: () => setBearbeiten(true) }]
       : [];
+  // Erinnerung an dieser Meldung (LLH-2312): fragt das Recht in den Erinnerungen, nicht in den
+  // Meldungen, steht also auch Lesenden und an erledigten Meldungen. Ohne Einsatzrahmen fehlt sie.
+  const erinnerungAnlegen = useErinnerungAnlegen();
+  const bezug = { typ: 'meldung' as const, id: m.id, lfdNr: m.lfd_nr, text: m.inhalt };
+  useBezugAnmelden(bezug);
+  const erinnerungAktion: WeitereAktion[] = erinnerungAnlegen
+    ? [{ key: 'erinnerung', label: 'Erinnerung anlegen', onClick: () => erinnerungAnlegen(bezug) }]
+    : [];
   const weitere: WeitereAktion[] = darfSchreiben
     ? [
         // Was der Primär-Knopf gerade nicht zeigt, bleibt über das Menü erreichbar (z. B. der
@@ -349,8 +358,9 @@ function MeldungKarte({
                 : { key: 'pa', label: 'Patient anlegen', onClick: () => onPatientAnlegen(m) },
             ]
           : []),
+        ...erinnerungAktion,
       ]
-    : bearbeitenAktion;
+    : [...bearbeitenAktion, ...erinnerungAktion];
   // Patienten aus dieser Meldung (D6): die pseudonyme Registriernummer, mit Zugriff als Verweis.
   const patientenVerweis = !personenGesperrt && darf('fremde-module');
 

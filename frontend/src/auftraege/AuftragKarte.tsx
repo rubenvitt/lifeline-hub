@@ -13,6 +13,7 @@ import {
   AuftragVollzug,
   AuftragZeit,
   auftragAktionen,
+  useAuftragErinnerung,
   auftragAktionsKennung,
   auftragKante,
   auftragKennung,
@@ -81,8 +82,10 @@ function AuftragKarte({
   const { zeitpunkt } = useAnzeigeKonventionen();
   const hasSchema = gefuellteFelder(a, zeitpunkt).length > 0;
   // Kontextmenü aus denselben Daten wie Knöpfe und ⋮ der `AuftragHandlungen` (LLH-1598).
+  const onErinnerung = useAuftragErinnerung(a);
   const { knoepfe, weitere } = auftragAktionen({
     auftrag: a,
+    onErinnerung,
     darfSchreiben,
     onInArbeit,
     onVollzugMelden,

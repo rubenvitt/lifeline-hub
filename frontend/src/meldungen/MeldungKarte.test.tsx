@@ -11,6 +11,10 @@ import { offenesMenue, warteAufMenueFokus } from '../test/menue';
 import type { Meldung } from '../api/types';
 import { zeitpunkt } from '../anzeige/zeitDarstellung';
 import { renderMitProviders } from '../test/utils';
+import { http, HttpResponse } from 'msw';
+import { server } from '../test/server';
+import { einsatzFixture, freigabenFixture } from '../test/fixtures';
+import { ErinnerungAnlegenProvider } from '../erinnerung/ErinnerungAnlegen';
 
 // Gerätekontext (Standort ohne Lagekarte): vorgabe wie ohne Gerät, ein Test schaltet ab.
 const geraet = vi.hoisted(() => ({ darf: true }));
@@ -979,5 +983,42 @@ describe('MeldungKarte — Kontextmenü (LLH-1598)', () => {
   it('ohne Schreibrecht bleibt das Browsermenü', () => {
     renderMitProviders(<MeldungKarte meldung={schlimmstenfalls()} einsatzId={7} />);
     expect(rechtsklick(screen.getByText('Deich instabil'))).toBe(true);
+  });
+});
+
+describe('MeldungKarte — Erinnerung anlegen (LLH-2312)', () => {
+  function mitRahmen(ui: React.ReactElement) {
+    server.use(http.get('/api/incidents/:id/settings', () => HttpResponse.json({})));
+    return renderMitProviders(
+      <ErinnerungAnlegenProvider
+        einsatzId={7}
+        einsatz={einsatzFixture({ id: 7 })}
+        freigaben={freigabenFixture()}
+      >
+        {ui}
+      </ErinnerungAnlegenProvider>,
+    );
+  }
+
+  it('fehlt ohne Einsatzrahmen', () => {
+    renderKarte(<MeldungKarte meldung={meldung({ status: 'erledigt' })} einsatzId={7} />);
+    expect(screen.queryByRole('button', { name: 'Erinnerung anlegen' })).toBeNull();
+  });
+
+  it('steht auch ohne Schreibrecht in den Meldungen und an einer erledigten Meldung', async () => {
+    mitRahmen(<MeldungKarte meldung={meldung({ status: 'erledigt' })} einsatzId={7} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Erinnerung anlegen' }));
+    expect(await screen.findByText('Neue Erinnerung')).toBeInTheDocument();
+    expect(screen.getByText('› Meldung #1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Titel')).toHaveValue('Meldung #1: Deich instabil');
+  });
+
+  it('steht mit Schreibrecht als letzter Eintrag im ⋮', async () => {
+    mitRahmen(<MeldungKarte meldung={schlimmstenfalls()} einsatzId={7} {...alleCallbacks()} />);
+    const menue = await oeffneAktionsmenue();
+    const punkte = within(menue)
+      .getAllByRole('menuitem')
+      .map((i) => i.textContent);
+    expect(punkte[punkte.length - 1]).toBe('Erinnerung anlegen');
   });
 });
