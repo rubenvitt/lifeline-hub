@@ -18,6 +18,8 @@ mod betreuung_registrierung;
 mod fahrzeug;
 #[path = "../fahrzeug_status.rs"]
 mod fahrzeug_status;
+#[path = "../fernmelde_fassung.rs"]
+mod fernmelde_fassung;
 #[path = "../fernmeldewesen.rs"]
 mod fernmeldewesen;
 #[path = "../fuehrungsfunktionen.rs"]

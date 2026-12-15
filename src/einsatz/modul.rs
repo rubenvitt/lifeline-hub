@@ -190,6 +190,11 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
         "/api/incidents/{id}/staff/comms-sketch",
         Some("fernmeldewesen"),
     ),
+    // LLH-2604: Fassungen der Fernmeldepläne.
+    (
+        "/api/incidents/{id}/staff/comms-editions",
+        Some("fernmeldewesen"),
+    ),
     // i6k6mzed: das Informationstelefon liegt unter `…/staff`, ist aber das eigene
     // Modul `infotelefon` (Herleitung `openspec/changes/archive/2026-11-09-i6k6mzed-stab-herausnehmen/design.md`,
     // D3).
@@ -503,6 +508,10 @@ mod tests {
         );
         assert_eq!(
             key_fuer_pfad("/api/incidents/{id}/staff/comms-sketch/areas/{bid}"),
+            Some(Some("fernmeldewesen"))
+        );
+        assert_eq!(
+            key_fuer_pfad("/api/incidents/{id}/staff/comms-editions/{nummer}"),
             Some(Some("fernmeldewesen"))
         );
         // Informationstelefon (i6k6mzed, design.md D3): eigenes Modul unter `…/staff/info-line`.

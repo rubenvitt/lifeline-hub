@@ -2280,6 +2280,13 @@ export type InfotelefonAnruf = S['InfotelefonAnrufAnzeige'];
 export type InfotelefonZaehler = S['InfotelefonZaehler'];
 export type InfotelefonAnliegenZaehler = S['InfotelefonAnliegenZaehler'];
 
+// ============================== LLH-2604 Fassungen der Fernmeldepläne ==============================
+// ADR-0183: der Server friert beim Ausgeben die Quellen ein; `daten` ist das Dokument
+// (`fernmeldewesen/fassungQuellen.ts`, `FassungDaten`).
+export type FernmeldeFassung = S['FernmeldeFassungAnzeige'];
+export type FernmeldeFassungDokument = S['FernmeldeFassungDokument'];
+export type FernmeldePlan = S['Plan'];
+
 // ============================== LFH-893 Taktische Fernmeldeskizze ==============================
 // API-Vertrag: openspec/changes/archive/2026-10-05-lfh-893-taktische-fernmeldeskizze/design.md (D14).
 export type Fernmeldeskizze = S['Fernmeldeskizze'];

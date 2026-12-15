@@ -1115,6 +1115,15 @@ export const einsatzKeys = {
    */
   fernmeldewesenSkizze: (einsatzId: number) =>
     [EINSATZ_KEYS.fernmeldewesen, einsatzId, 'skizze'] as const,
+  /**
+   * Fassungen der Fernmeldepläne (LLH-2604): Liste und je Nummer der eingefrorene Inhalt, unter
+   * dem Prefix des Fernmeldewesens (das Ereignis kommt beim Ausgeben). Nicht offline vorgehalten
+   * (Folgeaufgabe); eine ausgegebene Fassung ändert sich nie.
+   */
+  fernmeldewesenFassungen: (einsatzId: number) =>
+    [EINSATZ_KEYS.fernmeldewesen, einsatzId, 'fassungen'] as const,
+  fernmeldewesenFassung: (einsatzId: number, nummer: number) =>
+    [EINSATZ_KEYS.fernmeldewesen, einsatzId, 'fassungen', nummer] as const,
 
   // Dokumentenablage.
   dokumente: (einsatzId: number) => [EINSATZ_KEYS.dokumente, einsatzId] as const,
