@@ -6,20 +6,23 @@ import { funkplanPfad, kommunikationsplanPfad, type FunkplanAnsicht } from '../r
 /** Ein Reiter des Moduls: eine Darstellung des Funkplans oder der Kommunikationsplan. */
 export type FernmeldewesenReiterKey = FunkplanAnsicht | 'kommunikationsplan';
 
-/** Die Reiter in der Reihenfolge der Spec `fernmeldewesen` („Modulseite mit vier Reitern“). */
+/**
+ * Die Reiter in der Folge des Entwurfs LLH-2309 (LLH-2601): Kommunikationsplan · Funkplan ·
+ * Fernmeldeskizze; der Kommunikationsplan ist die Startseite des Moduls.
+ */
 export const FERNMELDEWESEN_REITER: readonly { key: FernmeldewesenReiterKey; label: string }[] = [
+  { key: 'kommunikationsplan', label: 'Kommunikationsplan' },
   { key: 'tabelle', label: 'Funkplan' },
   { key: 'skizze', label: 'Fernmeldeskizze' },
   { key: 'sprechgruppen', label: 'Sprechgruppen' },
-  { key: 'kommunikationsplan', label: 'Kommunikationsplan' },
 ];
 
 /**
  * Reiterleiste des Moduls Fernmeldewesen (LLH-1180, design.md D5) unter dem h1 „Fernmeldewesen“.
  * Funkplan, Fernmeldeskizze und Sprechgruppen sind Darstellungen EINER Seite: dort setzt ein Reiter
  * nur die Darstellung (`onDarstellung`); die Seite hält sie als `?ansicht=` in der Adresse, ohne
- * Verlaufsschritt (LLH-1432). Der Kommunikationsplan ist eine eigene Route; von dort führt ein
- * Darstellungsreiter mit `?ansicht=` auf den Funkplan.
+ * Verlaufsschritt (LLH-1432). Der Kommunikationsplan ist die Modulroute (LLH-2601); von dort
+ * führt ein Darstellungsreiter mit `?ansicht=` auf den Funkplan (`…/fernmeldewesen/funkplan`).
  *
  * Nur die Leiste: der Inhalt steht darunter in der Seite, damit Druckwurzel und Seitenkopf bei der
  * Seite bleiben; trägt sie die Rolle `tabpanel`, nennt `flaecheId` ihre Id. Die Leiste ist eine

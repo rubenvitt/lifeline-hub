@@ -1889,7 +1889,7 @@ test('Funkplan: Titel-Links, Lücken-Verweise und Werkzeugknöpfe folgen der Dic
 
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
-    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen`, dichte);
+    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen/funkplan`, dichte);
     const tabelle = page.getByRole('region', { name: 'Funkplan', exact: true });
     const luecken = page.getByRole('region', { name: 'Lücken', exact: true });
     // Datenanker: das Fahrzeug steht erst, wenn alle drei Ebenen geladen sind.
@@ -1943,7 +1943,7 @@ test('Funkplan (Beobachter): Titel-Links, Lücken-Verweise und Drucken folgen de
 
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
-    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen`, dichte);
+    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen/funkplan`, dichte);
     const tabelle = page.getByRole('region', { name: 'Funkplan', exact: true });
     await expect(tabelle.getByRole('link', { name: 'Florian 1/42-1' })).toHaveCount(1);
     // Vorbedingung: der Rollenzweig steht, bevor gemessen wird.
@@ -2124,7 +2124,7 @@ for (const schreibend of [true, false]) {
 
     const gemessen: string[] = [];
     for (const { dichte, soll } of STAFFEL) {
-      await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen/kommunikationsplan`, dichte);
+      await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen`, dichte);
       gemessen.push(await messeKommunikationsplan(page, soll, dichte, schreibend));
     }
     test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
@@ -2345,7 +2345,11 @@ test('Fernmeldeskizze: Werkzeugleiste, Palette, Paneel, Lücken-Wahl und Umschal
 
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
-    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen?ansicht=skizze`, dichte);
+    await ladeInDichte(
+      page,
+      `/einsaetze/${einsatzId}/fernmeldewesen/funkplan?ansicht=skizze`,
+      dichte,
+    );
     gemessen.push(await messeSkizze(page, soll, dichte, true));
   }
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
@@ -2363,7 +2367,11 @@ test('Fernmeldeskizze (Beobachter): Werkzeugleiste, Paneel, Lücken-Wahl und Ums
 
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
-    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen?ansicht=skizze`, dichte);
+    await ladeInDichte(
+      page,
+      `/einsaetze/${einsatzId}/fernmeldewesen/funkplan?ansicht=skizze`,
+      dichte,
+    );
     gemessen.push(await messeSkizze(page, soll, dichte, false));
   }
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });

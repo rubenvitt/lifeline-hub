@@ -111,7 +111,7 @@ import SchaedenPage from './pages/SchaedenPage';
 import DokumentePage from './pages/DokumentePage';
 import LagebesprechungPage from './pages/LagebesprechungPage';
 import FunkplanPage from './pages/FunkplanPage';
-import KommunikationsplanPage from './pages/KommunikationsplanPage';
+import FernmeldewesenStart from './fernmeldewesen/FernmeldewesenStart';
 import InfotelefonPage from './pages/InfotelefonPage';
 import AbloesungPage from './pages/AbloesungPage';
 import BetreuungPage from './pages/BetreuungPage';
@@ -226,9 +226,9 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
   einheiten: <EinheitenWeiterleitung />,
   einsatzabschnitte: <EinsatzabschnittePage />,
   lagebesprechung: <LagebesprechungPage />,
-  // LLH-1180: die Modulroute des Fernmeldewesens zeigt den Funkplan (Reiter Funkplan,
-  // Fernmeldeskizze, Sprechgruppen); der Kommunikationsplan ist die Unterroute daneben.
-  fernmeldewesen: <FunkplanPage />,
+  // LLH-2601: die Modulroute des Fernmeldewesens zeigt den Kommunikationsplan; der Funkplan
+  // (Darstellungen Tabelle, Fernmeldeskizze, Sprechgruppen) ist die Unterroute `funkplan`.
+  fernmeldewesen: <FernmeldewesenStart />,
   // i6k6mzed: das Informationstelefon ist ein eigenes Modul (design.md D3).
   infotelefon: <InfotelefonPage />,
   dokumente: <DokumentePage />,
@@ -687,8 +687,13 @@ export const appRouten = createRoutesFromElements(
                 </DruckVorschau>
               }
             />
-            {/* Kommunikationsplan S6 (LFH-848): Unterroute des Moduls Fernmeldewesen (LLH-1180). */}
-            <Route path="fernmeldewesen/kommunikationsplan" element={<KommunikationsplanPage />} />
+            {/* Funkplan S6 (LFH-548): Unterroute des Moduls Fernmeldewesen (LLH-2601); die Startseite
+              ist der Kommunikationsplan, seine frühere Unterroute leitet auf das Modul. */}
+            <Route path="fernmeldewesen/funkplan" element={<FunkplanPage />} />
+            <Route
+              path="fernmeldewesen/kommunikationsplan"
+              element={<AltpfadWeiterleitung modul="fernmeldewesen" />}
+            />
             {/* Ausgabeansicht eines Zeitfensters (LLH-1032): Unterroute des Moduls Verpflegung,
               `modulAusPfad` gatet sie über das Segment `verpflegung`. */}
             <Route path="verpflegung/:zeitfensterId/ausgabe" element={<AusgabeAnsicht />} />
@@ -697,12 +702,13 @@ export const appRouten = createRoutesFromElements(
             <Route path="verpflegung/aus-vorlage" element={<TagAusVorlage />} />
             {/* Altadressen der S6-Werkzeuge unter dem Stab leiten dauerhaft um, samt `?ansicht=`
               (LLH-1180, design.md D7). `modulAusPfad` gatet sie nach dem Fernmeldewesen. */}
-            <Route path="stab/funkplan" element={<AltpfadWeiterleitung modul="fernmeldewesen" />} />
+            <Route
+              path="stab/funkplan"
+              element={<AltpfadWeiterleitung modul="fernmeldewesen" unterpfad="funkplan" />}
+            />
             <Route
               path="stab/kommunikationsplan"
-              element={
-                <AltpfadWeiterleitung modul="fernmeldewesen" unterpfad="kommunikationsplan" />
-              }
+              element={<AltpfadWeiterleitung modul="fernmeldewesen" />}
             />
             {/* Altadresse des Informationstelefons (i6k6mzed, design.md D3/D8): leitet dauerhaft auf
               das eigene Modul um, samt `?anruf=` und `?neu=1`; `modulAusPfad` gatet sie danach. */}

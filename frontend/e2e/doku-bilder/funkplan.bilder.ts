@@ -162,7 +162,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan`);
     await expect(page.getByRole('region', { name: 'Lücken' })).toBeVisible();
     await expect(page.getByText('Florian Musterstadt 11-1').first()).toBeVisible();
     await expect(page.getByText('UHS Turnhalle').first()).toBeVisible();
@@ -177,7 +177,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen?ansicht=skizze`);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan?ansicht=skizze`);
     const blatt = page.locator('[data-lfh="funkplan-blatt"]');
     await expect(blatt.locator('svg text').filter({ hasText: '311_F_SAN' }).first()).toBeVisible();
     await page.mouse.move(0, 0);
@@ -188,7 +188,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/kommunikationsplan`);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
     await expect(page.getByText('0561 7000 112')).toBeVisible();
     await expect(page.getByText('presse@musterstadt.example')).toBeVisible();
     await expect(page.getByRole('link', { name: /^Sanitätsdienst · / })).toBeVisible();
@@ -201,7 +201,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/kommunikationsplan`);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
     await page
       .getByRole('button', { name: /^Verbindung zu .*Ordnungsamt Musterstadt.* hinzufügen$/ })
       .click();
@@ -219,7 +219,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan`);
     // „DMO 505“ trägt nur die Führungsstelle: die Lücke „nur ein Teilnehmer“ bietet den Dialog an.
     await page
       .getByRole('region', { name: 'Lücken' })

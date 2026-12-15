@@ -15,15 +15,20 @@ den Mitgliedern (`GET …/members`, ohne eigenes Modulrecht, über
 Seiten prüfen `useModulFreigabe(einsatzId, 'fernmeldewesen')` fail-closed (der Rahmen rendert bei
 gescheitertem Freigabeabruf). Die API-Pfade liegen unter `…/staff/comms-plan…` und
 `…/staff/comms-sketch…` (Marker `Fernmeldewesen`, `PFAD_KEY`), live über `fernmeldewesen`, Keys
-unter `einsatzKeys.fernmeldewesen*`. Reiter nur über `fernmeldewesen/FernmeldewesenReiter.tsx`; die
-Darstellung des Funkplans ist Zustand der Adresse (`?ansicht=`, per `replace`, Vorgabe „Funkplan“
-ohne Parameter, wie `?reiter=` der Aufträge, LLH-1432), Zurück landet im selben Reiter. Die
+unter `einsatzKeys.fernmeldewesen*`. Reiter nur über `fernmeldewesen/FernmeldewesenReiter.tsx`, in
+der Folge Kommunikationsplan · Funkplan · Fernmeldeskizze (LLH-2601). **Adressen** (LLH-2601): die
+Modulroute `fernmeldewesen` ist der Kommunikationsplan (`kommunikationsplanPfad`, Startseite), der
+Funkplan die Unterroute `fernmeldewesen/funkplan` (`funkplanPfad`); die Darstellung des Funkplans
+ist Zustand der Adresse (`?ansicht=`, per `replace`, Vorgabe „Funkplan“ ohne Parameter, wie
+`?reiter=` der Aufträge, LLH-1432), Zurück landet im selben Reiter. Alte Adressen leiten um:
+`fernmeldewesen?ansicht=…` auf den Funkplan (`fernmeldewesen/FernmeldewesenStart.tsx`, alle
+Parameter bleiben), `fernmeldewesen/kommunikationsplan` auf die Modulroute. Die
 Altadressen `stab/funkplan` und `stab/kommunikationsplan` leiten dauerhaft um und gehören über
 `ALTPFAD_MODUL` (`einsatz/modulRegistry.ts`) dem Fernmeldewesen; Sprungmarken und Palette prüfen
 dessen Freigabe (`istSprungGesperrt('fernmeldewesen')`).
 
 **Funkplan S6** (LFH-548, `openspec/changes/archive/2026-09-30-lfh-548-funkplan/design.md`):
-Startseite des Moduls Fernmeldewesen (`funkplanPfad`); die Seite prüft
+Unterroute `fernmeldewesen/funkplan` des Moduls (`funkplanPfad`, bis LLH-2601 Startseite); die Seite prüft
 die Freigabe des Fernmeldewesens selbst (ihre Listen hängen an anderen Modulen). Abgeleitet im Client aus
 Abschnitten, Einheiten, Fahrzeugen, Personal, Sprechgruppen (`fernmeldewesen/funkplan.ts`), kein Endpunkt;
 jede Liste mit eigener Weiche (`api/abrufZustand.ts`), fehlend = „—“ mit Grund. Lücken nur über
@@ -144,8 +149,8 @@ ihrer Sprechgruppen und Strukturquelle (LFH-1018). Fehlt eine Strukturquelle, st
 „unvollständig“ mit Grund, nie „keine“. Eigene `key` je `Datensicht` (zwei Sichten in einer Datei).
 
 **Kommunikationsplan S6** (LFH-848,
-`openspec/changes/archive/2026-10-04-lfh-848-kommunikationsplan/design.md`): Unterroute
-`fernmeldewesen/kommunikationsplan` (`kommunikationsplanPfad`), Reiter des Moduls,
+`openspec/changes/archive/2026-10-04-lfh-848-kommunikationsplan/design.md`): Modulroute
+`fernmeldewesen` und Startseite (`kommunikationsplanPfad`, LLH-2601), erster Reiter des Moduls,
 `useModulFreigabe('fernmeldewesen')` fail-closed. Gepflegt werden nur Stellen ohne eigenes Heim (Führungsfunktion aus
 dem Katalog, Leitstelle, Behörde, Verbindungsperson, sonstige) mit Verbindungen (`src/fernmeldewesen/kommunikation.rs`,
 zwei Tabellen, eine Funktion je Einsatz, FHP/FB je Bezeichnung); **Abschnitte und Einheiten werden
