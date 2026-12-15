@@ -27,6 +27,11 @@ import type { LueckenFolge } from './useLueckenFolge';
  * Fehlt eine Quelle der Zahl, steht „—“ mit Grund, nie „0“. Ohne Lücken stehen ‹ › gesperrt.
  * Im Druck nur Fassung und Ausschnitt (`useDruckModus`), keine Bedienung.
  *
+ * Am Schirm steht der Kopf in der Zeile der Reiter (`FernmeldewesenReiter`, Slot `zusatz`, mit
+ * `sichtbarkeit="schirm"`), damit am Fükw keine Zeile der Fläche verloren geht; im Blatt steht er
+ * mit `sichtbarkeit="druck"` nur für den Druck. Ohne Angabe (`beide`) steht er an seinem Ort für
+ * Schirm und Druck.
+ *
  * `data-lfh`: `plankopf`, `plankopf-luecken` (mit `data-anzahl`), `plankopf-vor`,
  * `plankopf-zurueck`, `plankopf-ausschnitt`, `plankopf-ansage`.
  */
@@ -40,6 +45,8 @@ export interface PlanKopfProps {
   folge: LueckenFolge;
   nurLuecken: boolean;
   onNurLuecken: (an: boolean) => void;
+  /** Wo der Kopf erscheint (siehe oben); Vorgabe `beide`. */
+  sichtbarkeit?: 'schirm' | 'druck' | 'beide';
   ausschnitt: {
     /** `ab-<id>` oder `null` (Gesamt). */
     wert: string | null;
@@ -58,6 +65,7 @@ export default function PlanKopf({
   nurLuecken,
   onNurLuecken,
   ausschnitt,
+  sichtbarkeit = 'beide',
 }: PlanKopfProps) {
   const { token, rollen } = useRollen();
   const druckt = useDruckModus();
@@ -76,6 +84,7 @@ export default function PlanKopf({
       </div>
     ) : null;
 
+  if (druckt ? sichtbarkeit === 'schirm' : sichtbarkeit === 'druck') return null;
   if (druckt) {
     return (
       <div
@@ -101,7 +110,8 @@ export default function PlanKopf({
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: token.marginSM,
-        marginBlockEnd: token.marginSM,
+        flex: '1 1 auto',
+        marginBlockEnd: sichtbarkeit === 'schirm' ? 0 : token.marginSM,
       }}
     >
       {links ?? <span />}
