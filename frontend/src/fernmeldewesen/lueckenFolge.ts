@@ -10,7 +10,7 @@ import type { ElementLueckeArt } from './fernmeldeskizze';
  * `eh-<id>`, `ks-<id>`, `sg-<id>`), die Art eine der {@link LUECKEN_ARTEN}. Das Element ist
  * fokussierbar, auch ohne Schreibrecht. Steht eine Stelle mehrfach im Plan, trägt nur das erste
  * Vorkommen die Marke; {@link lueckenImDom} entdoppelt zur Sicherheit (erstes gewinnt).
- * Schlüssel und Regeln für alle drei Pläne: `/mnt/project-files/LLH-2603/luecken-schluessel.md`.
+ * Regel für alle drei Pläne: `fernmeldewesen/AGENTS.md`, „Kopf der Pläne“.
  */
 
 /** Eine Art je Zeile von `countLuecken`. */

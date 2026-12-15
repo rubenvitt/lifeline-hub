@@ -136,7 +136,6 @@ export default function PlanKopf({
           </span>
           <Button
             type="text"
-            size="small"
             aria-label="Vorige Lücke"
             disabled={!offen}
             onClick={folge.zurueck}
@@ -146,7 +145,6 @@ export default function PlanKopf({
           </Button>
           <Button
             type="text"
-            size="small"
             aria-label="Nächste Lücke"
             disabled={!offen}
             onClick={folge.vor}

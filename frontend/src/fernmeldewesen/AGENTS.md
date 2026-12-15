@@ -63,6 +63,18 @@ gespeichert wird nie beim Verlassen, ein Klick daneben schließt nur eine unver�
 Lücke trägt `data-luecke="<stelle>:<art>"` mit den Arten von `countLuecken` und bleibt ohne Recht
 fokussierbar.
 
+**Kopf der Pläne** (LLH-2603, Entwurf LLH-2309): Kommunikationsplan, Funkplan und Skizze tragen
+denselben Kopf `fernmeldewesen/PlanKopf.tsx` (links Fassung aus LLH-2604, rechts Lückenzähler mit
+‹ ›, „Nur Lücken“, Ausschnitt). **Eine Zahl:** `countLuecken`, im Ausschnitt über
+`ausschnitt.ts:lueckenImAusschnitt`; „Nur Lücken“ (`?luecken=1`) und Ausschnitt (`?ausschnitt=ab-<id>`)
+nur über `usePlanSicht`. Jede gezählte Lücke steht in genau einem fokussierbaren Element mit
+`data-luecke="<element>:<art>"` (`lueckenFolge.ts`, Elementschlüssel der Skizze, auch ohne
+Schreibrecht); ‹ › springt über `useLueckenFolge` (DOM-Folge oder Liste mit eigenem Sprung, etwa
+zugeklappte Zeilen oder die Skizze). Ein Ausschnitt umfasst Abschnitt mit Unterabschnitten, ihre
+Einheiten, Führungsstelle, externe Stellen und deren Sprechgruppen; Tabelle und Organigramm zeigen
+nur ihn, in der Skizze tritt der Rest zurück. Die Lücke „Leitstelle“ gehört der Führungsstelle und
+zählt in jedem Ausschnitt.
+
 **Einsatzleiter** (LFH-1199, `openspec/changes/archive/2026-10-11-lfh-1199-einsatzleiter-angabe/design.md`):
 eine Angabe der eigenen Führungsstelle (Person aus dem disponierten Personal oder Freitext, dazu
 „seit“), gepflegt in deren Paneel auf Einsatzdaten; ein Wechsel schreibt der Server als Übergabe
