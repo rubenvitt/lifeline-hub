@@ -212,10 +212,14 @@ test.describe(KAPITEL, () => {
       await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
       const plan = page.locator('[data-lfh="organigramm"][data-form="handy"]');
       await expect(plan.getByText('0561 123 4567')).toBeVisible();
-      await plan.locator('button[aria-expanded]', { hasText: 'Logistik' }).click();
+      const logistik = plan.getByRole('button', { name: /^EA \d+ Logistik/ });
+      await logistik.click();
       await expect(plan.getByText('Erkundungstrupp Mühlbach')).toBeVisible();
+      // Der ganze Schirm, mit dem aufgeklappten Abschnitt in der Mitte: ein Ausschnitt des
+      // Organigramms wäre höher als der Schirm, und der Kopf der App läge darüber.
+      await logistik.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await page.mouse.move(0, 0);
-      await fotografiere(plan, KAPITEL, 'kommunikationsplan-handy');
+      await fotografiere(page, KAPITEL, 'kommunikationsplan-handy');
     } finally {
       await kontext.close();
     }

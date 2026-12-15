@@ -8,6 +8,12 @@
 .lfh-org {
   container-type: inline-size;
   --lfh-org-stich: 16px;
+  /* Geometrie, kein Abstand: Spitze des Sechsecks, Höhe bis zur Mitte des ersten Kastens der
+     externen Stellen, Spalte des Klappzeichens und Einzug unter den Titel daneben. */
+  --lfh-org-spitze: 22px;
+  --lfh-org-leitung-hoehe: 40px;
+  --lfh-org-zeichen: 16px;
+  --lfh-org-einzug: calc(var(--lfh-luft-2) + var(--lfh-org-zeichen) + var(--lfh-luft-2));
 }
 
 /* ── Kopfreihe: Einsatzleitung, gestrichelte Leitung, externe Stellen ─────────────────────── */
@@ -26,7 +32,7 @@
 .lfh-org__extern-leitung {
   grid-area: leitung;
   align-self: start;
-  margin-block-start: 40px;
+  margin-block-start: var(--lfh-org-leitung-hoehe);
   border-block-start: 1px dashed var(--lfh-linie-stark);
 }
 .lfh-org__extern {
@@ -60,8 +66,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 8px;
-  padding: 6px 10px;
+  gap: var(--lfh-luft-1) var(--lfh-luft-2);
+  padding: var(--lfh-luft-2) var(--lfh-luft-2);
   border-block-end: 1px solid var(--lfh-linie);
 }
 .lfh-org__titel {
@@ -92,18 +98,18 @@
   min-height: 1.4em;
 }
 .lfh-org__inhalt {
-  padding: 6px 10px 8px;
+  padding: var(--lfh-luft-2) var(--lfh-luft-2) var(--lfh-luft-2);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--lfh-luft-2);
 }
 
 /* Etikett · Wert, zwei Spalten; am Fükw im Kasten der Einsatzleitung zwei Paare nebeneinander. */
 .lfh-org__felder {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: 12px;
-  row-gap: 2px;
+  column-gap: var(--lfh-luft-3);
+  row-gap: calc(var(--lfh-luft-1) / 2);
   align-items: baseline;
   margin: 0;
 }
@@ -126,7 +132,7 @@
 }
 .lfh-org__trenner {
   border-block-start: 1px solid var(--lfh-linie);
-  padding-block-start: 6px;
+  padding-block-start: var(--lfh-luft-2);
 }
 
 .lfh-org__kennung {
@@ -141,7 +147,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 8px;
+  gap: calc(var(--lfh-luft-1) / 2) var(--lfh-luft-2);
   min-width: 0;
 }
 .lfh-org__zeile > .lfh-org__fuellen {
@@ -152,7 +158,7 @@
   font-family: var(--lfh-schrift-zahl);
   font-size: var(--lfh-typo-mono-klein-groesse);
   border: 1px solid var(--lfh-linie-stark);
-  padding: 0 4px;
+  padding: 0 var(--lfh-luft-1);
   white-space: nowrap;
 }
 
@@ -160,13 +166,13 @@
 .lfh-org__stab {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--lfh-luft-1);
 }
 .lfh-org__stab > span {
   font-family: var(--lfh-schrift-zahl);
   border: 1px solid var(--lfh-linie);
   background: var(--lfh-flaeche);
-  padding: 0 6px;
+  padding: 0 var(--lfh-luft-2);
 }
 
 /* ── Langsechseck der Sprechgruppe (BBK TZ J.5) ───────────────────────────────────────────── */
@@ -174,8 +180,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding-block: 8px 0;
+  gap: var(--lfh-luft-1);
+  padding-block: var(--lfh-luft-2) 0;
 }
 .lfh-org__sechseck {
   position: relative;
@@ -183,7 +189,7 @@
   align-items: center;
   justify-content: center;
   min-height: 26px;
-  padding-inline: 22px;
+  padding-inline: var(--lfh-org-spitze);
   font-family: var(--lfh-schrift-zahl);
   font-size: var(--lfh-typo-mono-klein-groesse);
   white-space: nowrap;
@@ -253,7 +259,7 @@
 .lfh-org__reihe {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-  gap: calc(var(--lfh-org-stich) * 1.5) 12px;
+  gap: calc(var(--lfh-org-stich) * 1.5) var(--lfh-luft-3);
   border-block-start: 1px solid var(--lfh-linie-stark);
   padding-block-start: var(--lfh-org-stich);
 }
@@ -286,27 +292,27 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--lfh-luft-2);
 }
 .lfh-org__einheiten .lfh-org__einheiten {
-  padding-inline-start: 12px;
+  padding-inline-start: var(--lfh-luft-3);
   border-inline-start: 1px solid var(--lfh-linie);
-  margin-block-start: 4px;
+  margin-block-start: var(--lfh-luft-1);
 }
 .lfh-org__unterabschnitt {
   border: 1px solid var(--lfh-linie);
-  margin-inline-start: 8px;
+  margin-inline-start: var(--lfh-luft-2);
 }
 
 /* ── Leiste der übrigen Sprechgruppen ─────────────────────────────────────────────────────── */
 .lfh-org__weitere {
   margin-block-start: calc(var(--lfh-org-stich) * 1.5);
   border-block-start: 1px solid var(--lfh-linie);
-  padding-block-start: 8px;
+  padding-block-start: var(--lfh-luft-2);
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px 16px;
+  gap: var(--lfh-luft-2) var(--lfh-luft-4);
 }
 
 /* ── Lücke: gestrichelt in Achtung (Bedeutung nie nur über Farbe, das Wort steht dabei) ──── */
@@ -314,7 +320,7 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--lfh-zeilenhoehe);
-  padding: 2px 8px;
+  padding: calc(var(--lfh-luft-1) / 2) var(--lfh-luft-2);
   border: 1px dashed var(--lfh-achtung);
   color: var(--lfh-achtung-text);
   background: transparent;
@@ -341,12 +347,12 @@
 }
 .lfh-org__klapp-kopf {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-  gap: 2px 8px;
+  grid-template-columns: var(--lfh-org-zeichen) minmax(0, 1fr) auto;
+  gap: calc(var(--lfh-luft-1) / 2) var(--lfh-luft-2);
   align-items: baseline;
   width: 100%;
   min-height: var(--lfh-zeilenhoehe);
-  padding: 8px 10px;
+  padding: var(--lfh-luft-2) var(--lfh-luft-2);
   border: none;
   background: transparent;
   color: inherit;
@@ -359,16 +365,16 @@
   outline-offset: -2px;
 }
 .lfh-org__klapp-inhalt {
-  padding: 0 10px 10px 34px;
+  padding: 0 var(--lfh-luft-2) var(--lfh-luft-2) var(--lfh-org-einzug);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--lfh-luft-2);
 }
 .lfh-org__zahl {
   font-family: var(--lfh-schrift-zahl);
   border: 1px solid var(--lfh-achtung);
   color: var(--lfh-achtung-text);
-  padding: 0 5px;
+  padding: 0 var(--lfh-luft-1);
 }
 
 @media print {

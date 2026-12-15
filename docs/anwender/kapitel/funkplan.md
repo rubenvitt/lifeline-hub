@@ -175,10 +175,13 @@ Eine Sprechgruppe aus dem Katalog der Stammdaten zeigt die Skizze nur; sie läss
 Ein ruhiges „+ Mobil“ oder „+ E-Mail“ in Blau ist keine Lücke, nur ein schneller Weg zur Eingabe;
 es zählt nicht mit und steht nur mit Schreibrecht da.
 
-Am Handy stehen die Kästen untereinander. Abschnitte, „Ohne Abschnitt“ und die externen Stellen
-sind zugeklappt und nennen ihre Zahl der Lücken; ein Tipp klappt sie auf.
+### Den Kommunikationsplan am Handy lesen
 
-![Kommunikationsplan am Handy mit aufgeklapptem Abschnitt Logistik](../bilder/funkplan/kommunikationsplan-handy.png)
+1. Am Handy stehen die Kästen untereinander, die Einsatzleitung zuerst. Abschnitte, „Ohne
+   Abschnitt“ und die externen Stellen sind zugeklappt und nennen ihre Zahl der Lücken.
+2. Ein Tipp auf die Zeile klappt den Kasten auf.
+
+   ![Kommunikationsplan am Handy mit aufgeklapptem Abschnitt Logistik](../bilder/funkplan/kommunikationsplan-handy.png)
 
 ### Eine Stelle in den Kommunikationsplan aufnehmen
 

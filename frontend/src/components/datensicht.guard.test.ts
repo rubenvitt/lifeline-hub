@@ -706,12 +706,13 @@ describe('Datensicht-Guard (LFH-330 · B2)', () => {
     // ein Vorschlag.
     expect(KARTEN_EIGENBAU).toHaveLength(0);
     // Kein Kartenmodul mehr (die Befehlsliste steht seit oxgob5gk auf `ListeDetail`, die Bezirke
-    // seit LLH-1034 als Tabelle, die Lageberichte seit LLH-1064 auf Paneelen), sechs
-    // Vergleichsflächen; die Einheiten-Gliederung ist seit LLH-2542 die Tafel der Seite „Kräfte“. Wer
-    // einträgt, ohne umzubauen, fällt am Anwesenheits-Gegentest auf; wer umbaut, ohne
-    // einzutragen, an der Formprüfung.
+    // seit LLH-1034 als Tabelle, die Lageberichte seit LLH-1064 auf Paneelen), fünf
+    // Vergleichsflächen (der Kommunikationsplan ist seit LLH-2601 ein Organigramm); die
+    // Einheiten-Gliederung ist seit LLH-2542 die Tafel der Seite „Kräfte“. Wer einträgt, ohne
+    // umzubauen, fällt am Anwesenheits-Gegentest auf; wer umbaut, ohne einzutragen, an der
+    // Formprüfung.
     expect(NUR_KARTE).toHaveLength(0);
-    expect(NUR_TABELLE).toHaveLength(6);
+    expect(NUR_TABELLE).toHaveLength(5);
     // Eine PFLICHT, dateibezogen: das Meldeblatt der Seite „Kräfte“ (es kumuliert über den
     // Kräftebaum; die Seite selbst zeigt seit LLH-2540 eine Tafel, die Einheiten-Gliederung ging
     // mit LLH-2542 in ihr auf). Ein weiterer Eintrag braucht dieselbe Herleitung.

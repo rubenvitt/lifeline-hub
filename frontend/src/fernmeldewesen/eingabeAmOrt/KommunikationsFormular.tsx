@@ -403,7 +403,7 @@ export default function KommunikationsFormular({
           </Feldetikett>
           {abschnitt ? (
             abschnitt.sprechgruppen.length > 0 ? (
-              <Button type="link" size="small" onClick={wieAbschnitt}>
+              <Button type="link" onClick={wieAbschnitt}>
                 {`wie ${abschnitt.kurz}`}
               </Button>
             ) : (
