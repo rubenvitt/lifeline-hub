@@ -825,16 +825,17 @@ function gate1RoutenKraefte(einsatzId: string): Gate1Route[] {
       },
     },
     {
-      // Funkplan S6 (LFH-548). Datenanker ist die gesäte Einheit mit langem Namen IN der Tabelle
-      // (sie steht auch in den Lücken, deshalb auf die Sicht verengt); der Baum startet offen.
+      // Funkplan S6 (LFH-548, seit LLH-2602 Tabelle je Sprechgruppe). Datenanker ist die gesäte
+      // Einheit mit langem Namen IN der Tabelle (Block „ohne Sprechgruppe“; sie steht auch in den
+      // Lücken, deshalb auf die Tabelle verengt).
       pfad: `/einsaetze/${einsatzId}/fernmeldewesen/funkplan`,
       anker: (p: Page) =>
-        p.getByRole('region', { name: 'Funkplan' }).getByRole('link', {
+        p.getByRole('table', { name: 'Funkplan' }).getByRole('link', {
           name: 'Fachgruppe Wasserschaden/Pumpen Ortsverband Musterstadt-Nordwest',
         }),
       lesend: {
         anker: (p: Page) =>
-          p.getByRole('region', { name: 'Funkplan' }).getByRole('link', {
+          p.getByRole('table', { name: 'Funkplan' }).getByRole('link', {
             name: 'Fachgruppe Wasserschaden/Pumpen Ortsverband Musterstadt-Nordwest',
           }),
         vorbedingung: (p: Page) =>

@@ -317,7 +317,7 @@ function LueckenKnopf({
     border: `1px dashed ${rollen.achtung}`,
     background: 'transparent',
     padding: `0 ${token.paddingSM}px`,
-    minHeight: token.controlHeightSM,
+    minHeight: token.controlHeight,
     font: 'inherit',
     cursor: onKlick ? 'pointer' : 'default',
   };

@@ -141,8 +141,8 @@ describe('baueFunkplanTabelle', () => {
       einheiten: daten([einheit(5, { abschnitt_id: 1, sprechgruppen: [SAN] })]),
     });
     const gehalten = baueSprechgruppenplan(vorher, 7, {
-      stellen: [],
-      skizze: LEER_SKIZZE,
+      stellen: daten([]),
+      skizze: { zustand: 'daten', daten: LEER_SKIZZE },
     });
     const nachher = quellen({
       sprechgruppen: daten([SAN]),

@@ -297,11 +297,13 @@ test('Ziehen: Einheit auf die Schiene, Tabelle und Detailseite im zweiten Kontex
     );
     await tabelle.goto(`/einsaetze/${einsatzId}/fernmeldewesen/funkplan`);
     await strom;
-    const zeile = tabelle
-      .getByRole('region', { name: 'Funkplan' })
-      .locator(`tr[data-row-key="eh-${n.zug}"]`);
-    await expect(zeile).toContainText('BN_BOS');
-    await expect(zeile).not.toContainText('314_F*');
+    // Seit LLH-2602 steht der Zug je Sprechgruppe in deren Block: „BN_BOS“ trägt ihn, „314_F*“
+    // (noch) nicht.
+    const plan = tabelle.getByRole('table', { name: 'Funkplan' });
+    const zeile = (sg: number) =>
+      plan.locator(`tbody[data-block="sg-${sg}"] tr[data-stelle="eh-${n.zug}"]`);
+    await expect(zeile(n.bnBos)).toBeVisible();
+    await expect(zeile(n.f314)).toHaveCount(0);
 
     const detail = await zweiter.newPage();
     const strom2 = detail.waitForResponse(
@@ -332,7 +334,7 @@ test('Ziehen: Einheit auf die Schiene, Tabelle und Detailseite im zweiten Kontex
     await expect(element(page, `sg-${n.f314}~eh-${n.zug}`)).toHaveCount(1);
 
     // Der zweite Kontext folgt ohne Neuladen.
-    await expect(zeile).toContainText('314_F*');
+    await expect(zeile(n.f314)).toBeVisible();
     await expect(funk).toContainText('DMO 314_F*');
 
     // Strg+Z am Element: die Zuordnung ist wieder weg, überall.
@@ -346,9 +348,9 @@ test('Ziehen: Einheit auf die Schiene, Tabelle und Detailseite im zweiten Kontex
     await page.keyboard.press('Control+z');
     expect((await loesen).ok(), 'Rückgängig gespeichert').toBe(true);
     await expect(element(page, `sg-${n.f314}~eh-${n.zug}`)).toHaveCount(0);
-    await expect(zeile).not.toContainText('314_F*');
+    await expect(zeile(n.f314)).toHaveCount(0);
     await expect(funk).not.toContainText('314_F*');
-    await expect(zeile).toContainText('BN_BOS');
+    await expect(zeile(n.bnBos)).toBeVisible();
   } finally {
     await zweiter.close();
   }

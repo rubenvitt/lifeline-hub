@@ -5,14 +5,14 @@ import { anmeldenAlsAdmin, wechsleZuRolle } from './rollen-kern';
 /**
  * Das Modul Fernmeldewesen (LLH-1180) im Browser:
  *
- * - EIGENE FREIGABE: Funkplan (alle drei Darstellungen), Kommunikationsplan und „Fernmeldeskizze
+ * - EIGENE FREIGABE: Funkplan (beide Darstellungen), Kommunikationsplan und „Fernmeldeskizze
  *   anfügen“ sind allein mit der Freigabe des Fernmeldewesens voll nutzbar (das Modul Stab gibt es
  *   seit i6k6mzed nicht mehr). Gemessen als Führungspersonal; Vorbedingung ist die Freigabe vom
  *   Server (kein Modul Stab, Fernmeldewesen frei).
  * - BESETZUNG: im Kommunikationsplan kommt die Besetzung aus den Mitgliedern (i6k6mzed, D7); ohne
  *   Mitglied mit der Funktion steht „nicht vergeben“, die Verbindung der Stelle bleibt.
  * - ALTADRESSE: `…/stab/funkplan?ansicht=skizze` landet in der Skizze des Moduls.
- * - HANDY (390 px): die vier Reiter ohne Querlauf.
+ * - HANDY (390 px): die drei Reiter ohne Querlauf (seit LLH-2602 ohne „Sprechgruppen“).
  *
  * Kein `networkidle` (SSE-Strom, LFH-385); gewartet wird auf Inhaltsanker.
  */
@@ -48,7 +48,7 @@ async function vorbedingungFreigabe(page: Page, einsatzId: string) {
 const reiter = (page: Page, name: string) => page.getByRole('tablist').getByRole('tab', { name });
 
 test.describe('Fernmeldewesen (LLH-1180)', () => {
-  test('Führungspersonal: alle vier Reiter voll nutzbar, alte Adresse führt in die Skizze', async ({
+  test('Führungspersonal: alle drei Reiter voll nutzbar, alte Adresse führt in die Skizze', async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -69,10 +69,9 @@ test.describe('Fernmeldewesen (LLH-1180)', () => {
     await expect(flaeche(page)).toBeVisible();
 
     await reiter(page, 'Funkplan').click();
-    await expect(page.getByRole('region', { name: 'Funkplan' })).toBeVisible();
-    await reiter(page, 'Sprechgruppen').click();
-    await expect(reiter(page, 'Sprechgruppen')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('region', { name: 'Funkplan' })).toHaveCount(0);
+    await expect(page.getByRole('table', { name: 'Funkplan' })).toBeVisible();
+    // Der frühere Reiter „Sprechgruppen“ ist in der Tabelle aufgegangen (LLH-2602).
+    await expect(reiter(page, 'Sprechgruppen')).toHaveCount(0);
 
     // Kommunikationsplan: Verbindung da, Besetzung aus den Mitgliedern, Schreiben möglich.
     await reiter(page, 'Kommunikationsplan').click();
@@ -111,7 +110,7 @@ test.describe('Fernmeldewesen (LLH-1180)', () => {
     await seedeGrund(page, id);
     await page.goto(`/einsaetze/${id}/fernmeldewesen`);
     const leiste = page.getByRole('tablist');
-    await expect(leiste.getByRole('tab')).toHaveCount(4);
+    await expect(leiste.getByRole('tab')).toHaveCount(3);
     const breite = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(breite, 'documentElement.scrollWidth').toBeLessThanOrEqual(BREITE);
     const b = await leiste.boundingBox();

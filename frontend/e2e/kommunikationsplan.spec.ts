@@ -260,7 +260,9 @@ test('Druckpfad bei A4-Breite: ohne Aktionen und Knöpfe, nichts ragt heraus', a
 // ── Zeilenschleuse im Baum (LFH-1020, Spec `datensicht-zufluss`) ────────────────────────────────
 //
 // Eine neue Funktion landet in der Gruppe der Funktionen, oberhalb von Behörde und Abschnitt;
-// gemessen wird die Abschnittszeile darunter. Mutationsproben wie in `funkplan.spec.ts`.
+// gemessen wird die Abschnittszeile darunter. Mutationsproben (bis LLH-2602 auch am Funkplan): das
+// Gerippe der Schleuse nicht mehr halten (`gerippe: null` in `standJetzt`) → beide Fälle rot (die
+// Zeile rückt, kein Banner); die Zeigerhandler am `<section>` entfernt → der Zeigerfall rot.
 
 for (const art of ['Fokus', 'Zeiger'] as const) {
   test(`Schleuse, ${art}: eine live angelegte Stelle schiebt keine Zeile`, async ({ page }) => {
