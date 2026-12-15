@@ -80,12 +80,13 @@ export default function FunkplanTabelleAnsicht({
       style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}
     >
       <colgroup>
-        <col style={{ width: 48 }} />
+        {/* Im Druck (A4 hoch, 680 px) schmaler, sonst bliebe der Stelle kaum Platz. */}
+        <col style={{ width: druckt ? 32 : 48 }} />
         <col />
-        {!schmal && <col style={{ width: '22%' }} />}
-        <col style={{ width: schmal ? 128 : 144 }} />
-        {!schmal && mitTelefon && <col style={{ width: 168 }} />}
-        {!schmal && <col style={{ width: '16%' }} />}
+        {!schmal && <col style={{ width: druckt ? '20%' : '22%' }} />}
+        <col style={{ width: druckt || schmal ? 128 : 144 }} />
+        {!schmal && mitTelefon && <col style={{ width: druckt ? 120 : 168 }} />}
+        {!schmal && <col style={{ width: druckt ? '14%' : '16%' }} />}
         {mitAktion && <col style={{ width: token.controlHeight + token.paddingSM * 2 }} />}
       </colgroup>
       <thead>

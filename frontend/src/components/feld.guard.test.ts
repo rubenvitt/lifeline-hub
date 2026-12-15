@@ -105,8 +105,8 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
   'pages/EinsaetzePage.tsx': { anzahl: 1, grund: 'Statuspunkt der Einsatzkachel' },
   'pages/FahrzeugePage.tsx': { anzahl: 9, grund: 'Spaltenbreiten der Fahrzeugtabelle' },
   'fernmeldewesen/FunkplanTabelle.tsx': {
-    anzahl: 3,
-    grund: 'Spaltenbreiten Lfd und Telefon des Funkplans, visuell verborgener Spaltenkopf (Clip)',
+    anzahl: 1,
+    grund: 'visuell verborgener Spaltenkopf (Clip)',
   },
   'pages/KommunikationsplanPage.tsx': {
     anzahl: 3,
