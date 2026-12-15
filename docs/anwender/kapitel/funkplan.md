@@ -130,9 +130,14 @@ Für Einsatzverwaltung und Führungspersonal:
    schließt, unter „Eigenschaften“ steht die Sprechgruppe bei „Kanäle“.
 
 Ist die Sprechgruppe noch nicht angelegt, bietet dieselbe Suche nach dem getippten Text
-„„‹Text›“ als Sprechgruppe anlegen“ an. Danach fragt ein Menü nach „TMO“ oder „DMO“; die neue
+„„‹Text›“ als Sprechgruppe anlegen“ an. Danach fragt eine Liste nach „TMO“ oder „DMO“; die neue
 Sprechgruppe wird angelegt und der Stelle zugeordnet. „Rückgängig“ nimmt dann nur die Zuordnung
 zurück.
+
+Steht vor dem Treffer „Verbindung“, fragt der Dialog danach nach der „Art der Verbindung“, etwa
+„Telefon“, „Melder“ oder „Richtfunk“. Auch hier filtert Tippen die Liste („mel“ findet „Melder“),
+die Pfeiltasten wählen, Enter legt die Verbindung an; Esc führt zurück zur Suche. Am Tablet steht
+die Art als Kreis zum Antippen. Alle Tasten der Skizze nennt die Hilfe im Reiter „Tastenkürzel“.
 
 Mit dem Zeiger geht es auch so: die Stelle oder ihren Anschlusspunkt auf die Schiene der
 Sprechgruppe ziehen. Gelöst wird eine Zuordnung unter „Eigenschaften“ bei „Kanäle“ mit „Lösen“, im
