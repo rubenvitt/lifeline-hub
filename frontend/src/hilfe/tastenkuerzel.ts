@@ -6,7 +6,11 @@
  * Ohne Kapiteltexte (Haupt-Chunk, `hauptChunk.guard.test.ts`).
  */
 
-import { TASTATUR_AKTIONEN, TASTATUR_AKTION_REIHENFOLGE } from '../command-palette/befehle';
+import {
+  DIALOG_SCHNELLAKTIONEN,
+  TASTATUR_AKTIONEN,
+  TASTATUR_AKTION_REIHENFOLGE,
+} from '../command-palette/befehle';
 
 export interface KuerzelEintrag {
   /** Gleichwertige Tastenwege, je eine Marke („⌘ S“, „⌘ ↵“). */
@@ -35,6 +39,8 @@ function ueberall(apple: boolean): KuerzelGruppe {
     eintraege: [
       { tasten: [primaer(apple, 'K')], wirkung: 'Sprungpalette öffnen' },
       { tasten: ['?', 'F1'], wirkung: 'Hilfe zu dieser Seite' },
+      // Dialogzeilen der Palette mit eigenem Kürzel (LLH-2312, „Erinnerung anlegen“).
+      ...DIALOG_SCHNELLAKTIONEN.map((d) => ({ tasten: [d.kuerzel(apple)], wirkung: d.label })),
       ...aktionen,
     ],
   };

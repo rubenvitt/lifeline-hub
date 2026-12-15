@@ -269,7 +269,7 @@ describe('baueBefehle — Schnellaktionen', () => {
         gruppe: 'schnellaktionen',
         label: 'Erinnerung anlegen',
         kontext: 'Erinnerungen',
-        kuerzel: 'Strg+Shift+E',
+        kuerzel: 'Strg + Shift + E',
       });
       expect(zeile!.ziel).toBeUndefined();
       expect(zeile!.schlagworte).toEqual(expect.arrayContaining(['wecker', 'frist', 'termin']));
@@ -283,7 +283,7 @@ describe('baueBefehle — Schnellaktionen', () => {
 
     it('zeigt am Mac ⌘⇧E', () => {
       const b = baueBefehle(kontext({ oeffneDialog: vi.fn(), userAgent: MAC }));
-      expect(b.find((x) => x.id === 'aktion:erinnerung-anlegen')?.kuerzel).toBe('⌘⇧E');
+      expect(b.find((x) => x.id === 'aktion:erinnerung-anlegen')?.kuerzel).toBe('⌘ ⇧ E');
     });
 
     it('fehlt ohne Öffner, ohne Schreibrecht in den Erinnerungen und ohne Freigabe', () => {

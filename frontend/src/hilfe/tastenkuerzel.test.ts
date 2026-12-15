@@ -26,6 +26,13 @@ describe('kuerzelGruppen', () => {
     expect(palette(false)).toEqual(['Strg + K']);
   });
 
+  it('nennt das Kürzel für „Erinnerung anlegen“ (LLH-2312)', () => {
+    const erinnerung = (apple: boolean) =>
+      ueberall(apple).eintraege.find((e) => e.wirkung === 'Erinnerung anlegen')?.tasten;
+    expect(erinnerung(false)).toEqual(['Strg + Shift + E']);
+    expect(erinnerung(true)).toEqual(['⌘ ⇧ E']);
+  });
+
   it('nennt ? und F1 für die Hilfe', () => {
     const hilfe = ueberall(false).eintraege.find((e) => e.wirkung === 'Hilfe zu dieser Seite');
     expect(hilfe?.tasten).toEqual(['?', 'F1']);

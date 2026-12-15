@@ -295,7 +295,8 @@ Auftrag steht gleich im Detail. „Filter zurücksetzen“ und der Wechsel auf �
 
 Eine berichtigte Frist verschiebt die Erinnerung; sie meldet sich zur neuen Frist erneut. Eine
 entfernte Frist und das Aufheben schließen sie. Eine selbst angelegte Erinnerung zum Auftrag
-bleibt stehen.
+bleibt stehen; „Erinnerung anlegen“ am Auftrag (im ⋮ oder im Kontextmenü) legt sie an, auch an
+einem Auftrag, der schon abgenommen ist (Kapitel [Erinnerungen](erinnerungen.md)).
 
 Ein aufgehobener Auftrag ist nie offen und nie überfällig: Er fehlt in den Zahlen im Überblick,
 im Lagebild, in der Vorbereitung der Lagebesprechung und im Lagebericht.

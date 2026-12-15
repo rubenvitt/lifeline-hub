@@ -343,7 +343,7 @@ export const DIALOG_SCHNELLAKTIONEN: {
     kennung: 'erinnerung-anlegen',
     label: 'Erinnerung anlegen',
     schlagworte: ['wecker', 'frist', 'termin', 'wiedervorlage', 'erinnerung'],
-    kuerzel: (apple) => (apple ? '⌘⇧E' : 'Strg+Shift+E'),
+    kuerzel: (apple) => (apple ? '⌘ ⇧ E' : 'Strg + Shift + E'),
   },
 ];
 

@@ -2,7 +2,7 @@
 titel: Erinnerungen
 gruppen: [fuehrung]
 reihenfolge: 510
-quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/ErinnerungenPage.tsx, frontend/src/erinnerung/ErinnerungFormular.tsx, frontend/src/erinnerung/ErinnerungKarte.tsx, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, src/routes/erinnerung.rs, src/erinnerung/repo.rs, src/erinnerung/scheduler.rs, src/erinnerung/faelligkeit.rs, src/erinnerung/mod.rs, src/erinnerung/benachrichtigung.rs, frontend/src/alarm/erinnerungInhalt.ts, src/benachrichtigung/aufloesung.rs, frontend/src/fuehrung/funktionsOptionenKern.ts, frontend/src/api/queryKeys.ts, frontend/src/api/client.ts]
+quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/ErinnerungenPage.tsx, frontend/src/erinnerung/ErinnerungFormular.tsx, frontend/src/erinnerung/ErinnerungAnlegen.tsx, frontend/src/erinnerung/ErinnerungenBlock.tsx, frontend/src/command-palette/befehle.ts, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/erinnerung/ErinnerungKarte.tsx, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, src/routes/erinnerung.rs, src/erinnerung/repo.rs, src/erinnerung/scheduler.rs, src/erinnerung/faelligkeit.rs, src/erinnerung/mod.rs, src/erinnerung/benachrichtigung.rs, frontend/src/alarm/erinnerungInhalt.ts, src/benachrichtigung/aufloesung.rs, frontend/src/fuehrung/funktionsOptionenKern.ts, frontend/src/api/queryKeys.ts, frontend/src/api/client.ts]
 ---
 
 ## Überblick
@@ -41,6 +41,30 @@ Für Einsatzverwaltung und Führungspersonal:
 „Speichern und nächste“ (Strg+Enter, am Mac ⌘+Enter) legt an und leert das Formular. Mit dem
 Häkchen „Werte behalten“ bleiben Empfänger und Intervall stehen.
 
+### Eine Erinnerung von jeder Seite aus anlegen
+
+Für Einsatzverwaltung und Führungspersonal, auf jeder Seite des Einsatzes:
+
+1. **Strg+Shift+E** drücken (am Mac **⌘⇧E**), auch mitten in einem Eingabefeld. Oder in der
+   Sprungpalette „Erinnerung anlegen“ wählen, oder in den „Eingängen“ unter „Erinnerungen“
+   „Erinnerung anlegen“.
+2. Über der Seite öffnet sich „Neue Erinnerung“ mit denselben Feldern wie oben. Die Seite
+   darunter bleibt, wie sie war.
+3. „Erfassen“ wählen. Der Hinweis „Erinnerung angelegt“ führt mit „Anzeigen“ zu ihr.
+
+Steht der Fokus auf einer Meldung oder einem Auftrag, bezieht sich die Erinnerung darauf: Über
+den Feldern steht „› Meldung #12“ mit dem Wortlaut, und der Titel ist mit „Meldung #12: …“
+vorbelegt. „Bezug entfernen“ (✕) legt sie ohne Bezug an.
+
+### Eine Erinnerung an einer Meldung oder einem Auftrag anlegen
+
+1. An der Meldung oder am Auftrag „Erinnerung anlegen“ wählen, im ⋮ oder im Kontextmenü.
+2. In „Neue Erinnerung“ Fälligkeit und Titel anpassen und „Erfassen“ wählen.
+
+Die Erinnerung trägt den Verweis „› Meldung #…“ bzw. „› Auftrag #…“ und führt zurück. Der
+Eintrag steht auch an erledigten Meldungen und abgenommenen Aufträgen und auch für jemanden, der
+dort nur lesen darf: Es zählt das Recht in den Erinnerungen.
+
 ### Erinnerungen abarbeiten
 
 1. In den Erinnerungen die Ansicht „Offen“ wählen. Die Erinnerungen stehen in den Gruppen
@@ -61,6 +85,19 @@ Unter „Abgeschlossen“ holt „Ältere laden“ die nächsten Einträge. Die 
 Aus dem Überblick (Kapitel [Überblick](ueberblick.md)) springt ein Klick auf eine
 Erinnerung direkt zu ihr: Die Seite zeigt sie in ihrer Ansicht, rollt zu ihr und hebt sie mit einer
 Linie oben und unten hervor.
+
+### Offene Erinnerungen in den Eingängen sehen
+
+1. In der Kopfzeile „Eingänge“ wählen (auf dem Handy die Alarmzentrale,
+   dann „Eingänge, … ungelesen“).
+2. Unter „Erinnerungen“ stehen alle fälligen mit „fällig“ in Gelb, darunter die nächsten drei.
+   Ein Titel führt zur Erinnerung, „Alle Erinnerungen →“ zur Seite.
+3. An einer fälligen „Erledigt (durchgeführt)“ oder „Erübrigt (zur Kenntnis)“ wählen, wie auf
+   der Seite mit „Rückgängig“.
+
+Ist nichts offen, steht dort „Keine offenen Erinnerungen.“. Die Zahl an „Eingänge“ zählt
+Erinnerungen nicht mit. Automatische Fristen, die ihre Meldung oder ihr Auftrag schon zeigt,
+fehlen hier wie im Zähler.
 
 ### Auf eine fällige Erinnerung reagieren
 
