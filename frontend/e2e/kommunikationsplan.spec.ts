@@ -196,17 +196,23 @@ test('Leitstelle und Verbindung anlegen: die zweite Seite folgt live, die Lücke
   await maske.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(maske).toBeHidden();
 
-  await plan(page).getByRole('button', { name: 'Verbindung zu ILS Nordwest hinzufügen' }).click();
-  const verbindung = page.getByRole('dialog', { name: /Verbindung hinzufügen/ });
-  await waehleIn(verbindung.getByLabel('Mittel'), 'Festnetz');
-  await verbindung.getByLabel('Nummer/Adresse').fill('0421 112 0');
-  await verbindung.getByRole('button', { name: 'Anlegen', exact: true }).click();
-  await expect(verbindung).toBeHidden();
+  // Die Lücke wandert an die neue Leitstelle; ihr „+ Verbindung“ öffnet die Eingabe am Ort.
+  await expect(plan(page).locator('[data-luecke="fs:leitstelle"]')).toHaveCount(0);
+  await plan(page)
+    .locator('[data-lfh="org-extern"] [data-luecke$=":leitstelle"]')
+    .filter({ hasText: '+ Verbindung' })
+    .click();
+  const eingabe = page.getByRole('form', { name: 'Kommunikation ILS Nordwest' });
+  const festnetz = eingabe.getByLabel('Festnetz');
+  await expect(festnetz).toBeFocused();
+  await festnetz.fill('0421 112 0');
+  await eingabe.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(eingabe).toBeHidden();
 
   // Ohne Neuladen: das Ereignis des Fernmeldewesens zieht den Plan der zweiten Seite nach.
   await expect(plan(zweite).getByText('0421 112 0', { exact: true })).toBeVisible();
-  await expect(plan(zweite).locator('[data-luecke="fs:leitstelle"]')).toHaveCount(0);
-  await expect(plan(page).locator('[data-luecke="fs:leitstelle"]')).toHaveCount(0);
+  await expect(plan(zweite).locator('[data-luecke$=":leitstelle"]')).toHaveCount(0);
+  await expect(plan(page).locator('[data-luecke$=":leitstelle"]')).toHaveCount(0);
 });
 
 test('Druckpfad bei A4-Breite: ohne Knöpfe, nichts ragt heraus', async ({ page }) => {
@@ -234,9 +240,9 @@ test('Druckpfad bei A4-Breite: ohne Knöpfe, nichts ragt heraus', async ({ page 
     const wurzel = document.querySelector('.kommunikationsplan-print-root')!;
     const rechts = wurzel.getBoundingClientRect().right;
     const org = document.querySelector('[data-lfh="organigramm"]')!;
-    const knoepfe = Array.from(wurzel.querySelectorAll('button')).filter(
-      (b) => (b as HTMLElement).offsetParent !== null,
-    ).length;
+    const knoepfe = Array.from(wurzel.querySelectorAll('button'))
+      .filter((b) => (b as HTMLElement).offsetParent !== null)
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent ?? '');
     const ueber = Math.max(
       ...Array.from(org.querySelectorAll('section, [data-lfh="org-abschnitt"]')).map(
         (k) => k.getBoundingClientRect().right - rechts,
@@ -244,7 +250,7 @@ test('Druckpfad bei A4-Breite: ohne Knöpfe, nichts ragt heraus', async ({ page 
     );
     return { knoepfe, ueber, ueberhang: org.scrollWidth - org.clientWidth };
   });
-  expect(lage.knoepfe, 'keine sichtbaren Knöpfe im Druck').toBe(0);
+  expect(lage.knoepfe, 'keine sichtbaren Knöpfe im Druck').toEqual([]);
   expect(lage.ueberhang, `nichts im Bildlauf verborgen (${lage.ueberhang}px)`).toBeLessThanOrEqual(
     1,
   );

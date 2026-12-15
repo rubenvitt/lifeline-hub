@@ -328,7 +328,8 @@
   cursor: pointer;
 }
 .lfh-org__luecke:disabled,
-.lfh-org__luecke[aria-disabled='true'] {
+.lfh-org__luecke[aria-disabled='true'],
+span.lfh-org__luecke {
   cursor: default;
 }
 .lfh-org__luecke:focus-visible {

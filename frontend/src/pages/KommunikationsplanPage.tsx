@@ -71,7 +71,7 @@ import {
   type OrgFunktion,
   type OrgVerbindung,
 } from '../fernmeldewesen/organigramm';
-import PlanKopf from '../fernmeldewesen/PlanKopf';
+import PlanKopf, { type PlanKopfProps } from '../fernmeldewesen/PlanKopf';
 import {
   ausschnittOptionen,
   bildeAusschnitt,
@@ -552,6 +552,19 @@ export default function KommunikationsplanPage() {
   const datenstand = gemeinsamerDatenstand(...quellen.zeitstempel);
   const entfernFehler = stelleEntfernen.error ?? verbindungEntfernen.error;
   const grund = !darfSchreiben ? KEIN_SCHREIBRECHT_IM_EINSATZ : null;
+  // Ein Kopf, zwei Orte: am Schirm in der Zeile der Reiter, im Druck auf dem Blatt (LLH-2603).
+  const planKopf: PlanKopfProps = {
+    grund,
+    luecken: lueckenImKopf,
+    folge,
+    nurLuecken: sicht.nurLuecken,
+    onNurLuecken: sicht.setNurLuecken,
+    ausschnitt: {
+      wert: ausschnitt?.kennung ?? null,
+      optionen: ausschnittWahl,
+      onWechsel: sicht.setAusschnitt,
+    },
+  };
   const hinzufuegen: MenueEintrag<'abschnitt' | 'einheit' | 'stelle'>[] = [
     {
       key: 'abschnitt',
@@ -608,6 +621,7 @@ export default function KommunikationsplanPage() {
           aktiv="kommunikationsplan"
           className="kommunikationsplan-no-print"
           flaecheId={reiterflaecheId}
+          zusatz={<PlanKopf {...planKopf} sichtbarkeit="schirm" />}
         />
         <div role="tabpanel" id={reiterflaecheId} aria-label="Kommunikationsplan">
           <Druckkopf
@@ -622,18 +636,7 @@ export default function KommunikationsplanPage() {
             ]}
           />
           <div style={{ marginBlockEnd: token.margin }}>
-            <PlanKopf
-              grund={grund}
-              luecken={lueckenImKopf}
-              folge={folge}
-              nurLuecken={sicht.nurLuecken}
-              onNurLuecken={sicht.setNurLuecken}
-              ausschnitt={{
-                wert: ausschnitt?.kennung ?? null,
-                optionen: ausschnittWahl,
-                onWechsel: sicht.setAusschnitt,
-              }}
-            />
+            <PlanKopf {...planKopf} sichtbarkeit="druck" />
           </div>
 
           {rufnummerFehler != null && (

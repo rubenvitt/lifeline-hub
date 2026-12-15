@@ -75,7 +75,10 @@ function MarkeAmOrt({ stelle, l }: { stelle: string; l: OrgLuecke }) {
   return <LueckeAmOrt stelle={stelle} feld={feld} art={l.art} wort={wort} />;
 }
 
-/** Eine Marke ohne Eingabe am Ort (Sprechgruppe, fehlende Leitstelle): eigener Knopf. */
+/**
+ * Eine Marke ohne Eingabe am Ort (Sprechgruppe, fehlende Leitstelle): eigener Knopf. Ohne Handlung
+ * (Druck, ohne Schreibrecht) nur die Marke, kein Knopf; ‹ › erreicht sie trotzdem (`tabIndex -1`).
+ */
 function MarkeKnopf({
   l,
   wort,
@@ -88,6 +91,18 @@ function MarkeKnopf({
   gesperrt?: string | null;
 }) {
   const bedienbar = onKlick != null && !gesperrt;
+  if (onKlick == null) {
+    return (
+      <span
+        className="lfh-org__luecke"
+        data-luecke={l.schluessel}
+        data-lfh="luecke-am-ort"
+        tabIndex={-1}
+      >
+        {wort}
+      </span>
+    );
+  }
   return (
     <button
       type="button"
