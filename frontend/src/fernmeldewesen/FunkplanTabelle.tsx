@@ -412,7 +412,7 @@ function Zeile({
   const telefon = z.telefonNichtGeladen ? (
     <NichtGeladenZelle />
   ) : z.luecken.ohneTelefon ? (
-    <LueckeAmOrt stelle={z.stelle} feld="mobil" wort="+ Telefon" art="ohne-telefon" />
+    <LueckeAmOrt stelle={z.stelle} feld="telefon" wort="+ Telefon" art="ohne-telefon" />
   ) : z.telefon.length === 0 ? (
     <Leer />
   ) : (
@@ -435,7 +435,7 @@ function Zeile({
       {bemerkungTeile.length > 0 && <span>{bemerkungTeile.join(' · ')}</span>}
       {/* Ohne Spalte Telefon (unter xl) steht die Lücke hier, damit ‹ › sie erreicht. */}
       {!mitTelefon && !z.telefonNichtGeladen && z.luecken.ohneTelefon && (
-        <LueckeAmOrt stelle={z.stelle} feld="mobil" wort="+ Telefon" art="ohne-telefon" />
+        <LueckeAmOrt stelle={z.stelle} feld="telefon" wort="+ Telefon" art="ohne-telefon" />
       )}
       {z.luecken.keineGemeinsameMit && (
         <LueckeAmOrt

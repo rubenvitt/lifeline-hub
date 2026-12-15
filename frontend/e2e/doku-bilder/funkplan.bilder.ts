@@ -21,6 +21,7 @@ import {
  * (`pnpm doku:bilder --grep funkplan`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   tabelle.png             frontend/src/fernmeldewesen/FunkplanTabelle.tsx (Blöcke je Sprechgruppe,
  *                           Lücken am Ort), frontend/src/pages/FunkplanPage.tsx
+ *   eingabe-am-ort.png      frontend/src/fernmeldewesen/eingabeAmOrt/ (Eingabe am Ort, LLH-2600)
  *   skizze.png              frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx
  *   kommunikationsplan.png  frontend/src/pages/KommunikationsplanPage.tsx
  *   verbindung.png          frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx
@@ -169,6 +170,26 @@ test.describe(KAPITEL, () => {
     await expect(tabelle.getByText('ohne Sprechgruppe')).toBeVisible();
     // Die Tabelle allein: das Bild zeigt die Blöcke, nicht das Paneel darüber.
     await fotografiere(tabelle, KAPITEL, 'tabelle');
+  });
+
+  test('Eingabe am Ort an einer Einheit', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan`);
+    await expect(page.getByRole('region', { name: 'Lücken' })).toBeVisible();
+    // Eine Einheit ohne Sprechgruppe: ihre Lücke steht gestrichelt im Block „ohne Sprechgruppe“.
+    const luecke = page
+      .getByRole('table', { name: 'Funkplan' })
+      .locator('tr[data-stelle^="eh-"] [data-luecke$=":ohne-sprechgruppe"]')
+      .first();
+    await luecke.scrollIntoViewIfNeeded();
+    await luecke.click();
+    const eingabe = page.getByRole('form', { name: /^Kommunikation / });
+    await expect(eingabe).toBeVisible();
+    await expect(eingabe.getByLabel('Sprechgruppe')).toBeFocused();
+    await page.mouse.move(0, 0);
+    await fotografiere(page, KAPITEL, 'eingabe-am-ort');
   });
 
   test('Fernmeldeskizze', async ({ page }) => {

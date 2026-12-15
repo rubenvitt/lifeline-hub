@@ -43,7 +43,8 @@ import {
 import { baueFernmeldenetz, type Fernmeldenetz } from '../fernmeldewesen/fernmeldeskizze';
 import FernmeldeskizzeBild from '../fernmeldewesen/FernmeldeskizzeBild';
 import FunkplanTabelleAnsicht from '../fernmeldewesen/FunkplanTabelle';
-import { EingabeAmOrtBereich } from '../fernmeldewesen/eingabeAmOrt/EingabeAmOrt';
+import { EingabeAmOrtBereich, useEingabeAmOrt } from '../fernmeldewesen/eingabeAmOrt/EingabeAmOrt';
+import type { AngabenFeld } from '../fernmeldewesen/eingabeAmOrt/kommunikationsangaben';
 import {
   baueFunkplanTabelle,
   funkplanTabelleSicht,
@@ -169,6 +170,25 @@ interface LueckenTreffer {
    */
   zuordnen?: number;
   zeichen?: string;
+  /** Öffnet die Eingabe am Treffer (LLH-2600); ohne Recht bleibt `ziel`. */
+  amOrt?: { stelle: string; feld: AngabenFeld };
+}
+
+/** Ein Treffer, der die Eingabe am Ort an sich selbst öffnet (LLH-2600). */
+function AmOrtTreffer({ name, stelle, feld }: { name: string; stelle: string; feld: AngabenFeld }) {
+  const amOrt = useEingabeAmOrt();
+  const ref = useRef<HTMLSpanElement>(null);
+  return (
+    <span ref={ref} style={{ display: 'inline-flex' }}>
+      <WahlKnopf
+        name={name}
+        onWahl={() => {
+          const knopf = ref.current?.querySelector('button');
+          if (knopf) amOrt.oeffne({ stelle, feld, anker: knopf });
+        }}
+      />
+    </span>
+  );
 }
 
 /**
@@ -240,6 +260,7 @@ function LueckenZeile<T>({
   druckt?: boolean;
 }) {
   const { token, rollen } = useRollen();
+  const amOrt = useEingabeAmOrt();
   const gezeigt = luecke.treffer.slice(0, TREFFER_DECKEL).map(treffer);
   const rest = luecke.treffer.length - gezeigt.length;
   // Rangfolge je Treffer: in der Skizze wählt er sein Element, sonst handelt er (Dialog), sonst
@@ -273,6 +294,13 @@ function LueckenZeile<T>({
                   handlung={`${t.zeichen ?? t.name} zuordnen`}
                   gesperrt={!onZuordnen}
                   onWahl={() => onZuordnen?.(t.zuordnen!)}
+                />
+              ) : t.amOrt && !druckt && amOrt.recht(t.amOrt.stelle, t.amOrt.feld).darf ? (
+                <AmOrtTreffer
+                  key={t.key}
+                  name={t.name}
+                  stelle={t.amOrt.stelle}
+                  feld={t.amOrt.feld}
                 />
               ) : t.ziel ? (
                 <Link key={t.key} to={t.ziel} style={linkZeilenzielStil(token)}>
@@ -886,6 +914,7 @@ export default function FunkplanPage() {
                   name: a.name,
                   ziel: lueckeAbschnittZiel(a.id),
                   element: `ab-${a.id}`,
+                  amOrt: { stelle: `ab-${a.id}`, feld: 'sprechgruppe' },
                 })}
                 onWahl={onLueckenWahl}
               />
@@ -897,6 +926,7 @@ export default function FunkplanPage() {
                   name: e.name,
                   ziel: lueckeEinheitZiel(e.id, 'sprechgruppen'),
                   element: `eh-${e.id}`,
+                  amOrt: { stelle: `eh-${e.id}`, feld: 'sprechgruppe' },
                 })}
                 onWahl={onLueckenWahl}
               />
@@ -908,6 +938,7 @@ export default function FunkplanPage() {
                   name: e.name,
                   ziel: lueckeEinheitZiel(e.id, 'funkrufname'),
                   element: `eh-${e.id}`,
+                  amOrt: { stelle: `eh-${e.id}`, feld: 'rufname' },
                 })}
                 onWahl={onLueckenWahl}
               />
@@ -919,6 +950,7 @@ export default function FunkplanPage() {
                   name: e.name,
                   ziel: lueckeEinheitZiel(e.id, 'telefon'),
                   element: `eh-${e.id}`,
+                  amOrt: { stelle: `eh-${e.id}`, feld: 'telefon' },
                 })}
                 onWahl={onLueckenWahl}
               />

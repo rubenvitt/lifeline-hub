@@ -138,7 +138,9 @@ export default function KommunikationsFormular({
               : feld === 'telefon'
                 ? festnetzRef
                 : null;
-    ziel?.current?.focus();
+    // preventScroll: Das Popover steht beim ersten Fokus noch nicht ausgerichtet; ohne
+    // würde die Seite an seinen Vorplatz springen und der Auslöser aus dem Blick rollen.
+    ziel?.current?.focus({ preventScroll: true });
     // Nur beim Öffnen und wenn ein anderer Teil derselben Stelle angeklickt wird.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feld]);
@@ -403,7 +405,7 @@ export default function KommunikationsFormular({
           </Feldetikett>
           {abschnitt ? (
             abschnitt.sprechgruppen.length > 0 ? (
-              <Button type="link" size="small" onClick={wieAbschnitt}>
+              <Button type="link" onClick={wieAbschnitt}>
                 {`wie ${abschnitt.kurz}`}
               </Button>
             ) : (

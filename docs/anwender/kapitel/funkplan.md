@@ -2,7 +2,7 @@
 titel: Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan
 gruppen: [fuehrung]
 reihenfolge: 530
-quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FunkplanTabelle.tsx, frontend/src/fernmeldewesen/funkplanTabelle.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts]
+quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FunkplanTabelle.tsx, frontend/src/fernmeldewesen/funkplanTabelle.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts, frontend/src/fernmeldewesen/eingabeAmOrt/]
 ---
 
 ## Überblick
@@ -18,7 +18,7 @@ Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
 
-### Den Funkplan lesen und Lücken schließen
+### Den Funkplan lesen
 
 1. In der Modulliste unter „Kommunikation“ „Fernmeldewesen“ wählen, oder in der Sprungpalette
    „Funk“ tippen.
@@ -34,10 +34,30 @@ Einsatzverwaltung und Führungspersonal.
    noch in Block 2 steht, „geplant“ bei einer geplanten externen Stelle und „über EA 2“, wenn eine
    Einheit ohne eigenes Telefon über ihren Abschnitt erreichbar ist.
 4. Eine fehlende Angabe steht gestrichelt dort, wo sie fehlt, etwa „+ Telefon“ oder
-   „+ Sprechgruppe“. Ein Klick darauf öffnet die Eingabe an dieser Stelle; der Funkplan zeigt die
-   Änderung sofort. Ein Name im Plan führt zum Datensatz.
+   „+ Sprechgruppe“; ausfüllen lässt sie sich direkt dort (Ablauf „Lücken am Ort schließen“). Ein
+   Name im Plan führt zum Datensatz.
 5. Beim Abschnitt steht in der Spalte „Rufname“ sein „Rufname“. Die Spalte „Telefon“ zeigt die
    Festnetz- und Mobilnummern des Datensatzes.
+
+### Lücken am Ort schließen
+
+1. Im Reiter „Funkplan“ einen Namen in den „Lücken“ wählen, oder im Plan den Rufnamen, das
+   Telefon oder eine gestrichelte Lücke wie „+ Sprechgruppe“ oder „+ Funkrufname“. Bei der Führungsstelle, einem Abschnitt oder einer Einheit öffnet sich die
+   Eingabe direkt dort, mit dem Namen der Stelle im Kopf: „Funkrufname“ mit Vorschlägen aus den
+   Fahrzeugen, „Sprechgruppe“, „Festnetz“, „Mobil“ und „E-Mail“. Am Handy öffnet sie sich als
+   Blatt von unten.
+
+   ![Eingabe am Ort an einer Einheit mit Funkrufname, Sprechgruppe und Telefon](../bilder/funkplan/eingabe-am-ort.png)
+
+2. Die Angaben eintragen. Eine Einheit übernimmt mit „wie EA 3“ die Sprechgruppen ihres
+   Abschnitts. Ein neuer Name in „Sprechgruppe“ wird mit „… als TMO anlegen“ oder „… als DMO
+   anlegen“ beim Speichern zur einsatzlokalen Sprechgruppe. Festnetz, Mobil und E-Mail ändern je
+   die erste Angabe ihrer Art; weitere Nummern stehen am Datensatz.
+3. „Speichern“ wählen. Der Funkplan, die Skizze und die Kräfte zeigen die Änderung sofort;
+   gespeichert wird sie im Datensatz der Stelle. Ein Klick daneben schließt nur eine unveränderte
+   Eingabe, „Abbrechen“ verwirft.
+4. Ohne Schreibrecht oder ohne Verbindung führt der Name in den Lücken auf das Feld am Datensatz.
+   Bei der eigenen Führungsstelle führt „auf Einsatzdaten erfassen“ zu ihrem Paneel.
 
 ### Eine Sprechgruppe aus den Lücken zuordnen
 
@@ -265,8 +285,8 @@ Der Kopf des Paneels zählt alle Lücken zusammen, etwa „6 Lücken“; eine Ei
 und ohne Telefon zählt dabei zweimal, die fehlende eigene Führungsstelle nicht. Fehlt eine
 Quelle, steht dort keine Zahl.
 
-Der Sprung auf ein Feld öffnet keine Eingabe; wer nur nachsieht, verlässt die Seite ohne
-Rückfrage. Im Reiter „Fernmeldeskizze“ wählt ein Name in den Lücken stattdessen sein Element in
+Ein Name in den Lücken öffnet am Abschnitt und an der Einheit die Eingabe am Ort; ohne
+Schreibrecht springt er auf das Feld am Datensatz, ohne dort eine Eingabe zu öffnen. Im Reiter „Fernmeldeskizze“ wählt ein Name in den Lücken stattdessen sein Element in
 der Skizze.
 
 Eine einsatzlokale Sprechgruppe ohne Zuordnung braucht zwei Teilnehmer: nach einer einzigen
