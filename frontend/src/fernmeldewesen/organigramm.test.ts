@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Fernmeldeskizze, KommunikationsStelleMitKanaelen } from '../api/fernmeldeskizzeVertrag';
+import type {
+  Fernmeldeskizze,
+  KommunikationsStelleMitKanaelen,
+} from '../api/fernmeldeskizzeVertrag';
 import type {
   Einheit,
   Einsatzabschnitt,
@@ -11,7 +14,14 @@ import type { Quelle } from '../api/abrufZustand';
 import { baueFernmeldenetz, type FernmeldenetzQuellen } from './fernmeldeskizze';
 import { funkplanLuecken } from './funkplan';
 import { countLuecken } from './luecken';
-import { baueOrganigramm, lueckenSchluessel, type Organigramm } from './organigramm';
+import { bildeAusschnitt, lueckenImAusschnitt } from './ausschnitt';
+import {
+  baueOrganigramm,
+  lueckenSchluessel,
+  lueckenZiele,
+  sichtAuf,
+  type Organigramm,
+} from './organigramm';
 
 /**
  * Das Organigramm des Kommunikationsplans (LLH-2601): Aufbau wie Bild K1 und die Regel der
@@ -19,7 +29,14 @@ import { baueOrganigramm, lueckenSchluessel, type Organigramm } from './organigr
  */
 
 const sg = (id: number, betriebsart: 'TMO' | 'DMO', bezeichnung: string, lokal = false) =>
-  ({ id, bezeichnung, betriebsart, aktiv: true, einsatz_lokal: lokal, sortier: id }) as Sprechgruppe;
+  ({
+    id,
+    bezeichnung,
+    betriebsart,
+    aktiv: true,
+    einsatz_lokal: lokal,
+    sortier: id,
+  }) as Sprechgruppe;
 const EL = sg(1, 'TMO', '311_F_EL');
 const SAN = sg(2, 'TMO', '311_F_SAN');
 const DMO505 = sg(3, 'DMO', '505');
@@ -86,7 +103,7 @@ const LEER_SKIZZE: Fernmeldeskizze = {
   stand: null,
 };
 
-const daten = <T,>(d: T[]): Quelle<T> => ({ zustand: 'daten', daten: d });
+const daten = <T>(d: T[]): Quelle<T> => ({ zustand: 'daten', daten: d });
 
 function quellen(
   p: Partial<Omit<FernmeldenetzQuellen, 'skizze'>> & { skizze?: Partial<Fernmeldeskizze> } = {},
@@ -314,7 +331,7 @@ describe('baueOrganigramm · Lücken am Ort', () => {
         sprechgruppen: daten([solo]),
         skizze: {
           komponenten: [
-            { id: 3, art: 'relais', bezeichnung: 'Relais', sprechgruppen: [solo] },
+            { id: 3, art: 'repeater', bezeichnung: 'Repeater', sprechgruppen: [solo] },
           ] as Fernmeldeskizze['komponenten'],
         },
       }),
@@ -371,5 +388,70 @@ describe('baueOrganigramm · Lücken am Ort', () => {
       expect(new Set(schluessel).size, `Lauf ${lauf}`).toBe(schluessel.length);
       expect(schluessel.length, `Lauf ${lauf}`).toBe(anzahl);
     }
+  });
+});
+
+describe('sichtAuf · Ausschnitt und „Nur Lücken“ (LLH-2603)', () => {
+  const netz = baueFernmeldenetz(STARKREGEN);
+  const o = baueOrganigramm(netz, STARKREGEN);
+
+  it('Ausschnitt zeigt nur seinen Abschnitt und zählt wie countLuecken im Ausschnitt', () => {
+    for (const id of [1, 3, 4]) {
+      const ausschnitt = bildeAusschnitt(STARKREGEN, `ab-${id}`);
+      const sicht = sichtAuf(o, { ausschnitt, nurLuecken: false });
+      expect(sicht.abschnitte.map((a) => a.id)).toEqual([id]);
+      expect(sicht.ohneAbschnitt).toEqual([]);
+      const imA = lueckenImAusschnitt(funkplanLuecken(STARKREGEN), netz.luecken, ausschnitt);
+      const { anzahl } = countLuecken(imA.luecken, imA.netz);
+      const schluessel = lueckenSchluessel(sicht);
+      expect(new Set(schluessel).size, `ab-${id}`).toBe(schluessel.length);
+      expect(schluessel.length, `ab-${id}`).toBe(anzahl);
+      expect(sicht.lueckenzahl).toBe(anzahl);
+    }
+  });
+
+  it('„Nur Lücken“ blendet Vollständiges aus, die Einsatzleitung bleibt, die Zahl bleibt', () => {
+    const sicht = sichtAuf(o, { ausschnitt: null, nurLuecken: true });
+    expect(sicht.einsatzleitung).toBeDefined();
+    expect(sicht.lueckenzahl).toBe(o.lueckenzahl);
+    expect(lueckenSchluessel(sicht).sort()).toEqual(lueckenSchluessel(o).sort());
+    const vollstaendig = (e: { lueckenzahl: number }) => e.lueckenzahl === 0;
+    expect(sicht.abschnitte.filter(vollstaendig)).toEqual([]);
+    expect(sicht.ohneAbschnitt.filter(vollstaendig)).toEqual([]);
+  });
+
+  it('ohne Ausschnitt und ohne Filter bleibt das Organigramm unverändert', () => {
+    expect(sichtAuf(o, { ausschnitt: null, nurLuecken: false })).toBe(o);
+  });
+});
+
+describe('lueckenZiele · Folge für ‹ › (LLH-2603)', () => {
+  const { o } = bau(STARKREGEN);
+  const ziele = lueckenZiele(o);
+
+  it('jede Marke genau einmal, mit sprechendem Namen', () => {
+    expect(ziele.map((z) => z.schluessel).sort()).toEqual(lueckenSchluessel(o).sort());
+    expect(ziele.find((z) => z.schluessel === 'eh-30:ohne-funkrufname')?.name).toBe(
+      'Logistiktrupp, Funkrufname fehlt',
+    );
+    expect(ziele.find((z) => z.schluessel === 'eh-40:keine-gemeinsame')?.name).toBe(
+      'Erkundungstrupp Mühlbach, keine gemeinsame mit EA 4',
+    );
+  });
+
+  it('Lesereihenfolge: Einsatzleitung und externe Stellen vor den Abschnitten', () => {
+    const ziele = lueckenZiele(bau({ ...STARKREGEN, stellen: daten([]) }).o);
+    expect(ziele[0]).toMatchObject({ schluessel: 'fs:leitstelle', aufklappen: 'extern' });
+    const erste = ziele.findIndex((z) => z.schluessel.startsWith('ab-'));
+    const oben = ziele.map((z) => z.schluessel.startsWith('fs:'));
+    const letzteOben = oben.lastIndexOf(true);
+    expect(letzteOben).toBeLessThan(erste);
+  });
+
+  it('am Handy klappt jedes Ziel in einem Abschnitt dessen Zeile auf', () => {
+    const imAbschnitt = ziele.filter((z) => /^(ab-3|eh-30):/.test(z.schluessel));
+    expect(imAbschnitt).toHaveLength(4);
+    for (const z of imAbschnitt) expect(z.aufklappen).toBe('ab-3');
+    expect(ziele.find((z) => z.schluessel === 'sg-4:lokal-ohne-zuordnung')?.aufklappen).toBeNull();
   });
 });

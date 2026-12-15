@@ -18,6 +18,7 @@ import type {
   NetzStelle,
 } from './fernmeldeskizze';
 import { einheitenOhneFunkrufname, einheitenOhneTelefon } from './luecken';
+import type { Ausschnitt } from './ausschnitt';
 
 /**
  * Der Kommunikationsplan als Organigramm (LLH-2601, Entwurf LLH-2309 Bild K1): alle Wege je
@@ -302,7 +303,9 @@ export function baueOrganigramm(netz: Fernmeldenetz, q: OrganigrammQuellen): Org
             .filter((a) => a.art === 'funktion')
             .map(({ schluessel, text, titel }) => ({ schluessel, text, titel })),
           funktionen,
-          luecken: lueckenAn(fs),
+          // „+ Leitstelle“ steht im Kasten der externen Stellen (Entwurf LLH-2601), der Schlüssel
+          // bleibt `fs:leitstelle` (LLH-2603).
+          luecken: lueckenAn(fs).filter((l) => l.art !== 'leitstelle'),
           sprechgruppen: sprechgruppenVon('fs'),
         }
       : null;
@@ -329,7 +332,9 @@ export function baueOrganigramm(netz: Fernmeldenetz, q: OrganigrammQuellen): Org
   });
   const { leitstelle } = netz.luecken;
   const leitstelleFehlt =
-    leitstelle.fehlt && leitstelle.element == null ? marke('fs', 'leitstelle') : null;
+    leitstelle.fehlt && (leitstelle.element == null || leitstelle.element === 'fs')
+      ? marke('fs', 'leitstelle')
+      : null;
 
   // ── Abschnitte und Einheiten aus dem Baum des Netzes ─────────────────────────────────────────
   const sgIds = (key: string) =>
@@ -358,9 +363,7 @@ export function baueOrganigramm(netz: Fernmeldenetz, q: OrganigrammQuellen): Org
       sprechgruppen,
       kinder,
       lueckenzahl:
-        luecken.length +
-        summe(sprechgruppen) +
-        kinder.reduce((n, c) => n + c.lueckenzahl, 0),
+        luecken.length + summe(sprechgruppen) + kinder.reduce((n, c) => n + c.lueckenzahl, 0),
     };
   };
 
@@ -441,7 +444,8 @@ export function baueOrganigramm(netz: Fernmeldenetz, q: OrganigrammQuellen): Org
 /** Alle Lücken-Schlüssel in Planfolge (für Tests und die Prüfung „genau einmal“). */
 export function lueckenSchluessel(o: Organigramm): string[] {
   const aus: string[] = [];
-  const sg = (xs: OrgSprechgruppe[]) => xs.forEach((x) => aus.push(...x.luecken.map((l) => l.schluessel)));
+  const sg = (xs: OrgSprechgruppe[]) =>
+    xs.forEach((x) => aus.push(...x.luecken.map((l) => l.schluessel)));
   const eh = (e: OrgEinheit) => {
     aus.push(...e.luecken.map((l) => l.schluessel));
     sg(e.sprechgruppen);
@@ -467,3 +471,151 @@ export function lueckenSchluessel(o: Organigramm): string[] {
   sg(o.weitereSprechgruppen);
   return aus;
 }
+
+/**
+ * Was am Schirm steht (LLH-2603): ein Ausschnitt zeigt nur seinen Abschnitt (mit Unterabschnitten
+ * und Einheiten), die Einsatzleitung und die externen Stellen; Marken außerhalb des Ausschnitts
+ * fallen weg, damit Zähler und ‹ › gleich zählen (`ausschnitt.ts:lueckenImAusschnitt`). „Nur
+ * Lücken“ blendet aus, was keine Marke trägt; die Einsatzleitung bleibt als Wurzel stehen.
+ */
+export function sichtAuf(
+  o: Organigramm,
+  { ausschnitt, nurLuecken }: { ausschnitt: Ausschnitt | null; nurLuecken: boolean },
+): Organigramm {
+  if (!ausschnitt && !nurLuecken) return o;
+  const drin = (l: OrgLuecke) => {
+    if (!ausschnitt) return true;
+    if (l.art === 'lokal-ohne-zuordnung') return false;
+    if (l.art === 'leitstelle') return true;
+    return ausschnitt.elemente.has(l.schluessel.slice(0, l.schluessel.lastIndexOf(':')));
+  };
+  const sg = (xs: OrgSprechgruppe[]) => {
+    const neu = xs.map((x) => ({ ...x, luecken: x.luecken.filter(drin) }));
+    return nurLuecken ? neu.filter((x) => x.luecken.length > 0) : neu;
+  };
+  const summe = (xs: { luecken: OrgLuecke[] }[]) => xs.reduce((n, x) => n + x.luecken.length, 0);
+  const eh = (e: OrgEinheit): OrgEinheit | null => {
+    const luecken = e.luecken.filter(drin);
+    const sprechgruppen = e.sprechgruppen.map((x) => ({ ...x, luecken: x.luecken.filter(drin) }));
+    const kinder = e.kinder.flatMap((k) => eh(k) ?? []);
+    const lueckenzahl =
+      luecken.length + summe(sprechgruppen) + kinder.reduce((n, k) => n + k.lueckenzahl, 0);
+    if (nurLuecken && lueckenzahl === 0) return null;
+    return { ...e, luecken, sprechgruppen, kinder, lueckenzahl };
+  };
+  const ab = (a: OrgAbschnitt): OrgAbschnitt | null => {
+    const luecken = a.luecken.filter(drin);
+    const sprechgruppen = sg(a.sprechgruppen);
+    const unterabschnitte = a.unterabschnitte.flatMap((u) => ab(u) ?? []);
+    const einheiten = a.einheiten.flatMap((e) => eh(e) ?? []);
+    const lueckenzahl =
+      luecken.length +
+      summe(sprechgruppen) +
+      unterabschnitte.reduce((n, u) => n + u.lueckenzahl, 0) +
+      einheiten.reduce((n, e) => n + e.lueckenzahl, 0);
+    if (nurLuecken && lueckenzahl === 0) return null;
+    return { ...a, luecken, sprechgruppen, unterabschnitte, einheiten, lueckenzahl };
+  };
+  const finde = (xs: OrgAbschnitt[], id: number): OrgAbschnitt | undefined => {
+    for (const a of xs) {
+      if (a.id === id) return a;
+      const t = finde(a.unterabschnitte, id);
+      if (t) return t;
+    }
+    return undefined;
+  };
+  const wurzeln = ausschnitt
+    ? [finde(o.abschnitte, ausschnitt.abschnittId)].filter((a): a is OrgAbschnitt => a != null)
+    : o.abschnitte;
+  const abschnitte = wurzeln.flatMap((a) => ab(a) ?? []);
+  const ohneAbschnitt = ausschnitt ? [] : o.ohneAbschnitt.flatMap((e) => eh(e) ?? []);
+  const extern = o.extern
+    .map((x) => ({ ...x, luecken: x.luecken.filter(drin), kanaele: sg(x.kanaele) }))
+    .map((x) => (nurLuecken ? x : { ...x, kanaele: x.kanaele }))
+    .filter((x) => !nurLuecken || x.luecken.length + summe(x.kanaele) > 0);
+  const einsatzleitung = o.einsatzleitung && {
+    ...o.einsatzleitung,
+    luecken: o.einsatzleitung.luecken.filter(drin),
+    sprechgruppen: o.einsatzleitung.sprechgruppen.map((x) => ({
+      ...x,
+      luecken: x.luecken.filter(drin),
+    })),
+  };
+  const weitereSprechgruppen = sg(o.weitereSprechgruppen).filter(
+    (x) => !ausschnitt || x.luecken.length > 0,
+  );
+  const lueckenzahl =
+    (einsatzleitung ? einsatzleitung.luecken.length + summe(einsatzleitung.sprechgruppen) : 0) +
+    extern.reduce((n, x) => n + x.luecken.length + summe(x.kanaele), 0) +
+    (o.leitstelleFehlt ? 1 : 0) +
+    abschnitte.reduce((n, a) => n + a.lueckenzahl, 0) +
+    ohneAbschnitt.reduce((n, e) => n + e.lueckenzahl, 0) +
+    summe(weitereSprechgruppen);
+  return {
+    ...o,
+    einsatzleitung,
+    extern,
+    abschnitte,
+    ohneAbschnitt,
+    weitereSprechgruppen,
+    lueckenzahl,
+  };
+}
+
+/** Die Ziele für ‹ › in Planfolge, mit Namen für die Ansage („EA 3, kein Telefon“). */
+export function lueckenZiele(
+  o: Organigramm,
+): { schluessel: string; name: string; aufklappen: string | null }[] {
+  const ziele: { schluessel: string; name: string; aufklappen: string | null }[] = [];
+  // Die Marke heißt „+ Rufname“; angesagt wird, was fehlt.
+  const wort = (l: OrgLuecke) => (ANSAGE[l.art] ?? LUECKEN_WORT[l.art])(l.gegenstelle);
+  const nimm = (l: OrgLuecke, stelle: string, aufklappen: string | null) =>
+    ziele.push({ schluessel: l.schluessel, name: `${stelle}, ${wort(l)}`, aufklappen });
+  const sg = (xs: OrgSprechgruppe[], aufklappen: string | null) =>
+    xs.forEach((x) => x.luecken.forEach((l) => nimm(l, x.zeichen, aufklappen)));
+  const eh = (e: OrgEinheit, aufklappen: string) => {
+    e.luecken.forEach((l) => nimm(l, e.bezeichnung, aufklappen));
+    sg(e.sprechgruppen, aufklappen);
+    e.kinder.forEach((k) => eh(k, aufklappen));
+  };
+  const ab = (a: OrgAbschnitt, aufklappen: string) => {
+    const name = a.kurz ?? a.bezeichnung;
+    a.luecken.forEach((l) => nimm(l, name, aufklappen));
+    a.unterabschnitte.forEach((u) => ab(u, aufklappen));
+    a.einheiten.forEach((e) => eh(e, aufklappen));
+    sg(a.sprechgruppen, aufklappen);
+  };
+  // Lesefolge des Fükw: Einsatzleitung, rechts die externen Stellen, darunter die Reihe.
+  o.einsatzleitung?.luecken.forEach((l) => nimm(l, 'Einsatzleitung', null));
+  for (const x of o.extern) {
+    x.luecken.forEach((l) => nimm(l, x.bezeichnung, EXTERN_KEY));
+    sg(x.kanaele, EXTERN_KEY);
+  }
+  if (o.leitstelleFehlt) nimm(o.leitstelleFehlt, 'Externe Stellen', EXTERN_KEY);
+  if (o.einsatzleitung) sg(o.einsatzleitung.sprechgruppen, null);
+  o.abschnitte.forEach((a) => ab(a, a.key));
+  o.ohneAbschnitt.forEach((e) => eh(e, OHNE_ABSCHNITT_KEY));
+  sg(o.weitereSprechgruppen, null);
+  return ziele;
+}
+
+/** Schlüssel der aufklappbaren Zeilen am Handy, die keine Abschnitte sind. */
+export const EXTERN_KEY = 'extern';
+export const OHNE_ABSCHNITT_KEY = 'ohne-abschnitt';
+
+/** Das Wort einer Marke; Bedeutung nie nur über Farbe. */
+const ANSAGE: Partial<Record<OrgLueckeArt, () => string>> = {
+  'ohne-funkrufname': () => 'Funkrufname fehlt',
+  'ohne-telefon': () => 'Telefon fehlt',
+  leitstelle: () => 'Leitstelle fehlt',
+};
+
+export const LUECKEN_WORT: Record<OrgLueckeArt, (gegenstelle?: string) => string> = {
+  'ohne-sprechgruppe': () => 'Sprechgruppe fehlt',
+  'keine-gemeinsame': (g) => (g ? `keine gemeinsame mit ${g}` : 'keine gemeinsame Sprechgruppe'),
+  'ohne-funkrufname': () => '+ Rufname',
+  'ohne-telefon': () => '+ Telefon',
+  'lokal-ohne-zuordnung': () => 'ohne Teilnehmer',
+  'ein-teilnehmer': () => 'nur einer im Netz',
+  leitstelle: () => '+ Leitstelle',
+};

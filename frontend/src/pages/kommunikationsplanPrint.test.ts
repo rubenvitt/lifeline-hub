@@ -44,7 +44,7 @@ describe('kommunikationsplanPrint.css', () => {
     expect(seite).toMatch(/className="kommunikationsplan-print-root"\s+data-lfh="druckwurzel"/);
     expect(seite).toContain("import './kommunikationsplanPrint.css';");
     expect(seite).toMatch(/<Druckkopf\s+dokumentart="Kommunikationsplan"/);
-    // Die Aktionsspalte fehlt im Druck schon in der Seite, nicht erst per CSS.
-    expect(seite).toMatch(/const mitAktionen = darfSchreiben && !druckt;/);
+    // Die Bedienung fehlt im Druck schon in der Seite, nicht erst per CSS (LLH-2601).
+    expect(seite).toMatch(/if \(!darfSchreiben \|\| druckt\) return \{\};/);
   });
 });

@@ -1,0 +1,338 @@
+/* Kommunikationsplan als Organigramm (LLH-2601, Entwurf LLH-2309 Bild K1/H1). Kästen und Linien in
+   CSS: Haarlinien, Radius 0, keine Zeichenfläche. Die Breite misst der INHALT (Container-Abfrage,
+   Muster `components/instrument/gliederungsPaneel.css`): am Fükw stehen die externen Stellen
+   rechts neben der Einsatzleitung, schmaler rücken sie darunter; die Reihe der Abschnitte bricht
+   von selbst in weitere Reihen. Das Handy (unter `md`) baut die Seite anders (aufklappbare
+   Zeilen) und fragt dafür `useViewport`. */
+
+.lfh-org {
+  container-type: inline-size;
+  --lfh-org-stich: 16px;
+}
+
+/* ── Kopfreihe: Einsatzleitung, gestrichelte Leitung, externe Stellen ─────────────────────── */
+.lfh-org__oben {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) 48px minmax(0, 0.85fr);
+  grid-template-areas: 'el leitung extern';
+  align-items: start;
+}
+.lfh-org__el {
+  grid-area: el;
+}
+.lfh-org__extern-leitung {
+  grid-area: leitung;
+  align-self: start;
+  margin-block-start: 40px;
+  border-block-start: 1px dashed var(--lfh-linie-stark);
+}
+.lfh-org__extern {
+  grid-area: extern;
+}
+
+@container (max-width: 860px) {
+  .lfh-org__oben {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'el' 'extern';
+    row-gap: var(--lfh-org-stich);
+  }
+  .lfh-org__extern-leitung {
+    display: none;
+  }
+}
+
+/* ── Kasten ───────────────────────────────────────────────────────────────────────────────── */
+.lfh-org__kasten {
+  border: 1px solid var(--lfh-linie-stark);
+  background: var(--lfh-paneel);
+  min-width: 0;
+}
+.lfh-org__kasten--gestrichelt {
+  border-style: dashed;
+  background: transparent;
+}
+.lfh-org__kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  border-block-end: 1px solid var(--lfh-linie);
+}
+.lfh-org__titel {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.lfh-org__inhalt {
+  padding: 6px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Etikett · Wert, zwei Spalten; am Fükw im Kasten der Einsatzleitung zwei Paare nebeneinander. */
+.lfh-org__felder {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: baseline;
+  margin: 0;
+}
+.lfh-org__felder--doppelt {
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+}
+@container (max-width: 640px) {
+  .lfh-org__felder--doppelt {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+}
+.lfh-org__felder dt {
+  color: var(--lfh-gedaempft);
+  font-size: var(--lfh-typo-meta-groesse);
+}
+.lfh-org__felder dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lfh-org__trenner {
+  border-block-start: 1px solid var(--lfh-linie);
+  padding-block-start: 6px;
+}
+
+.lfh-org__kennung {
+  font-family: var(--lfh-schrift-zahl);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.lfh-org__gedaempft {
+  color: var(--lfh-gedaempft);
+}
+.lfh-org__zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.lfh-org__zeile > .lfh-org__fuellen {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.lfh-org__marke {
+  font-family: var(--lfh-schrift-zahl);
+  font-size: var(--lfh-typo-mono-klein-groesse);
+  border: 1px solid var(--lfh-linie-stark);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/* ── Stab: Sachgebiete als Kürzel ─────────────────────────────────────────────────────────── */
+.lfh-org__stab {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lfh-org__stab > span {
+  font-family: var(--lfh-schrift-zahl);
+  border: 1px solid var(--lfh-linie);
+  background: var(--lfh-flaeche);
+  padding: 0 6px;
+}
+
+/* ── Langsechseck der Sprechgruppe (BBK TZ J.5) ───────────────────────────────────────────── */
+.lfh-org__sg-spalte {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-block: 8px 0;
+}
+.lfh-org__sechseck {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding-inline: 22px;
+  font-family: var(--lfh-schrift-zahl);
+  font-size: var(--lfh-typo-mono-klein-groesse);
+  white-space: nowrap;
+}
+.lfh-org__sechseck > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.lfh-org__sechseck > svg polygon {
+  fill: var(--lfh-paneel);
+  stroke: var(--lfh-text);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.lfh-org__sechseck--geplant > svg polygon {
+  stroke-dasharray: 4 3;
+}
+.lfh-org__sechseck--luecke > svg polygon {
+  fill: transparent;
+  stroke: var(--lfh-achtung);
+  stroke-dasharray: 4 3;
+}
+.lfh-org__sechseck > :not(svg) {
+  position: relative;
+}
+.lfh-org__unterzeile {
+  color: var(--lfh-gedaempft);
+  font-size: var(--lfh-typo-meta-groesse);
+  text-align: center;
+}
+
+/* Senkrechte Leitung von der Sprechgruppe der Einsatzleitung zur Reihe der Abschnitte. */
+.lfh-org__el-fuss {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+.lfh-org__senkrecht {
+  width: 0;
+  min-height: var(--lfh-org-stich);
+  border-inline-start: 1px solid var(--lfh-linie-stark);
+  flex: 1 0 auto;
+}
+
+/* ── Reihe der Abschnitte ─────────────────────────────────────────────────────────────────── */
+.lfh-org__reihe {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: calc(var(--lfh-org-stich) * 1.5) 12px;
+  border-block-start: 1px solid var(--lfh-linie-stark);
+  padding-block-start: var(--lfh-org-stich);
+}
+.lfh-org__spalte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lfh-org__spalte::before {
+  content: '';
+  position: absolute;
+  inset-block-start: calc(var(--lfh-org-stich) * -1);
+  inset-inline-start: 50%;
+  height: var(--lfh-org-stich);
+  border-inline-start: 1px solid var(--lfh-linie-stark);
+}
+.lfh-org__spalte--ohne::before {
+  border-inline-start-style: dashed;
+}
+.lfh-org__spalte-fuss {
+  display: flex;
+  justify-content: center;
+}
+
+/* Einheiten im Kasten: Name, Rufname; Untereinheiten und Unterabschnitte eingerückt. */
+.lfh-org__einheiten {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lfh-org__einheiten .lfh-org__einheiten {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--lfh-linie);
+  margin-block-start: 4px;
+}
+.lfh-org__unterabschnitt {
+  border: 1px solid var(--lfh-linie);
+  margin-inline-start: 8px;
+}
+
+/* ── Leiste der übrigen Sprechgruppen ─────────────────────────────────────────────────────── */
+.lfh-org__weitere {
+  margin-block-start: calc(var(--lfh-org-stich) * 1.5);
+  border-block-start: 1px solid var(--lfh-linie);
+  padding-block-start: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+}
+
+/* ── Lücke: gestrichelt in Achtung (Bedeutung nie nur über Farbe, das Wort steht dabei) ──── */
+.lfh-org__luecke {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--lfh-org-ziel, 30px);
+  padding: 2px 8px;
+  border: 1px dashed var(--lfh-achtung);
+  color: var(--lfh-achtung-text);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.lfh-org__luecke:disabled,
+.lfh-org__luecke[aria-disabled='true'] {
+  cursor: default;
+}
+.lfh-org__luecke:focus-visible {
+  outline: 2px solid var(--lfh-bedien);
+  outline-offset: 1px;
+}
+
+/* ── Handy: Kästen untereinander, Abschnitte und externe Stellen als aufklappbare Zeilen ──── */
+.lfh-org--handy .lfh-org__klapp {
+  border: 1px solid var(--lfh-linie-stark);
+  border-block-start: none;
+  background: var(--lfh-paneel);
+}
+.lfh-org--handy .lfh-org__klapp-gruppe {
+  border-block-start: 1px solid var(--lfh-linie-stark);
+}
+.lfh-org__klapp-kopf {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.lfh-org__klapp-kopf:focus-visible {
+  outline: 2px solid var(--lfh-bedien);
+  outline-offset: -2px;
+}
+.lfh-org__klapp-inhalt {
+  padding: 0 10px 10px 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lfh-org__zahl {
+  font-family: var(--lfh-schrift-zahl);
+  border: 1px solid var(--lfh-achtung);
+  color: var(--lfh-achtung-text);
+  padding: 0 5px;
+}
+
+@media print {
+  .lfh-org__luecke {
+    color: inherit;
+    border-color: currentColor;
+  }
+  .lfh-org__kasten,
+  .lfh-org__spalte {
+    break-inside: avoid;
+  }
+}
