@@ -498,14 +498,24 @@ describe('Fernmeldeskizze — Darstellung (2.5, 4.2)', () => {
     expect(deckkraft(marke)).toBe(1);
   });
 
-  it('Nur Lücken: Elemente mit Lücke voll, die übrigen zurückgenommen', async () => {
-    const user = userEvent.setup();
-    bild();
-    await user.click(screen.getByRole('radio', { name: 'Nur Lücken' }));
+  it('Nur Lücken (aus dem Kopf der Pläne): Elemente mit Lücke voll, die übrigen zurückgenommen', () => {
+    bild(undefined, undefined, { nurLuecken: true });
+    // Der Schalter steht im gemeinsamen Kopf (LLH-2603), nicht mehr in der Ebenenleiste.
+    expect(screen.queryByRole('radio', { name: 'Nur Lücken' })).toBeNull();
     expect(zurueck('eh-10')).toBe(false);
     // „DMO 314_F*“ hat nur einen Teilnehmer: Schiene und Stelle bleiben voll.
     expect(zurueck('sg-2')).toBe(false);
     expect(zurueck('ks-6')).toBe(false);
+    expect(zurueck('ab-2')).toBe(true);
+    expect(zurueck('schriftfeld')).toBe(false);
+  });
+
+  it('Ausschnitt (LLH-2603): Elemente außerhalb treten zurück', () => {
+    bild(undefined, undefined, {
+      ausschnitt: new Set(['fs', 'ab-1', 'eh-10', 'sg-1', 'ks-5', 'ks-6']),
+    });
+    expect(zurueck('ab-1')).toBe(false);
+    expect(zurueck('eh-10')).toBe(false);
     expect(zurueck('ab-2')).toBe(true);
     expect(zurueck('schriftfeld')).toBe(false);
   });
