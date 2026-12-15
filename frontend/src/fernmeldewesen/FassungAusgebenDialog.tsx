@@ -25,6 +25,7 @@ import { anzahl } from '../anzeige/anzahl';
 import { ErfassungsModal } from '../components/Erfassung';
 import { Select } from '../components/Select';
 import { Feld, monoStil, useRollen } from '../components/instrument';
+import { pflicht } from '../components/pflichtRegel';
 import { serverJetzt } from '../offline/serveruhr';
 import { bildeAusschnitt, type AusschnittOption } from './ausschnitt';
 import { fassungQuellen } from './fassungQuellen';
@@ -160,11 +161,7 @@ export default function FassungAusgebenDialog({
       onFertig={onSchliessen}
       onAbbrechen={onSchliessen}
     >
-      <Feld
-        label="Pläne"
-        name="plaene"
-        rules={[{ required: true, type: 'array', min: 1, message: 'Mindestens ein Plan' }]}
-      >
+      <Feld label="Pläne" name="plaene" rules={[pflicht('Plan')]}>
         <Checkbox.Group
           style={{ display: 'flex', flexDirection: 'column', gap: token.marginXS }}
           options={PLAENE.map((p) => ({ value: p, label: PLAN_NAME[p] }))}

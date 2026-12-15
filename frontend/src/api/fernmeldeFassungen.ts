@@ -24,7 +24,7 @@ export function ladeFernmeldeFassung(
   return apiGet<FernmeldeFassungDokument>(`${fassungen(einsatzId)}/${nummer}`);
 }
 
-export interface FassungAusgeben {
+export interface FassungAusgebenEingabe {
   /** Die erwartete nächste Nummer; ist inzwischen eine andere ausgegeben, antwortet der Server 409. */
   nummer: number;
   plaene: FernmeldePlan[];
@@ -39,7 +39,7 @@ export interface FassungAusgeben {
 
 export function gibFernmeldeFassungAus(
   einsatzId: number,
-  eingabe: FassungAusgeben,
+  eingabe: FassungAusgebenEingabe,
 ): Promise<FernmeldeFassungDokument> {
   return apiSend<FernmeldeFassungDokument>(fassungen(einsatzId), 'POST', eingabe);
 }

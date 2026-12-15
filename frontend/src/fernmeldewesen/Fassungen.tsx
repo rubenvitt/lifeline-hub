@@ -84,7 +84,7 @@ export function FassungImKopf({
         <span style={neben}>· Stand</span>
         <span style={mono}>{zeitKurz(angesehen.stand_at)}</span>
         {!druckt && onZumArbeitsstand && (
-          <Button type="link" size="small" onClick={onZumArbeitsstand} data-lfh="fassung-zurueck">
+          <Button type="link" onClick={onZumArbeitsstand} data-lfh="fassung-zurueck">
             Arbeitsstand
           </Button>
         )}
@@ -178,7 +178,6 @@ export function FassungenListe({ fassungen, status, angesehen, onAnsehen }: Fass
                 )}
                 <Button
                   type="link"
-                  size="small"
                   onClick={() => onAnsehen(f.nummer)}
                   data-lfh="fassung-ansehen"
                   aria-label={`Fassung ${f.nummer} ansehen`}

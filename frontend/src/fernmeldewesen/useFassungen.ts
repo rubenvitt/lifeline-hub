@@ -4,7 +4,7 @@ import {
   gibFernmeldeFassungAus,
   ladeFernmeldeFassung,
   listeFernmeldeFassungen,
-  type FassungAusgeben,
+  type FassungAusgebenEingabe,
 } from '../api/fernmeldeFassungen';
 import { einsatzKeys } from '../api/queryKeys';
 import type { FernmeldeFassung, FernmeldeFassungDokument } from '../api/types';
@@ -78,7 +78,7 @@ export function useFassungsSicht(einsatzId: number): FassungsSicht {
 export function useFassungAusgeben(einsatzId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (eingabe: FassungAusgeben) => gibFernmeldeFassungAus(einsatzId, eingabe),
+    mutationFn: (eingabe: FassungAusgebenEingabe) => gibFernmeldeFassungAus(einsatzId, eingabe),
     onSuccess: (dok: FernmeldeFassungDokument) => {
       qc.setQueryData(einsatzKeys.fernmeldewesenFassung(einsatzId, dok.nummer), dok);
       return qc.invalidateQueries({ queryKey: einsatzKeys.fernmeldewesenFassungen(einsatzId) });
