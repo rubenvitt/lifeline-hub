@@ -2,6 +2,7 @@ import type { SprechgruppeFelder } from '../api/sprechgruppen';
 import type {
   Betriebsart,
   KommunikationsStelle,
+  KommunikationsVerbindung,
   Komponentenart,
   Schriftfeld,
   Sprechgruppe,
@@ -17,6 +18,7 @@ import type {
 } from '../api/types';
 import type { OFFEN_LASSEN } from '../components/InlineAngabe';
 import type { VERWORFEN } from '../components/useFeldKonflikt';
+import type { FesteVerbindung } from './eingabeAmOrt/kommunikationsangaben';
 
 /**
  * Die Schreibwege der Fernmeldeskizze (LFH-893) als eine Schnittstelle zwischen Zeichenfläche
@@ -120,6 +122,20 @@ export interface SkizzenAktionen {
     rufname: string | null,
     erwartet: string | null,
   ): Promise<string | null>;
+
+  /**
+   * Festnetz, Mobil und E-Mail im Datensatz der Stelle (LLH-2600, Eingabe am Ort): je geändertem
+   * Mittel die ERSTE Angabe ersetzen, entfernen (`null`) oder anfügen; weitere Angaben und Hinweise
+   * bleiben. `beimOeffnen` ist die Liste zu Beginn der Handlung. Abschnitt, Einheit und
+   * Führungsstelle ersetzen die Liste über ihr PATCH mit Feld-CAS (Rückfrage „Zwischenzeitlich
+   * geändert“, verfallen wie bei {@link setzeRufname}); externe Stellen schreiben je Verbindung über
+   * die Wege des Kommunikationsplans.
+   */
+  setzeVerbindungen(
+    stelle: string,
+    aenderung: Partial<Record<FesteVerbindung, string | null>>,
+    beimOeffnen: readonly KommunikationsVerbindung[],
+  ): Promise<void>;
 }
 
 /**
