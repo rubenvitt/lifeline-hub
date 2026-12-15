@@ -699,7 +699,7 @@ describe('baueFernmeldenetz · Lücken am Element (D11)', () => {
     expect(lueckenAmBild(netz)).toEqual([
       {
         element: 'fs',
-        luecke: { art: 'leitstelle', text: 'Leitstelle: keine Verbindung erfasst' },
+        luecke: { art: 'leitstelle', text: 'keine Leitstelle' },
       },
     ]);
   });

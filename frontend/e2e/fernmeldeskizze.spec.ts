@@ -608,6 +608,9 @@ test('Geplant: Verbindung und Stichleitung gestrichelt mit dem Wort „geplant�
 const SKIZZEN_LUECKEN = [
   'Abschnitte ohne Sprechgruppe',
   'Einheiten ohne Sprechgruppe',
+  // Seit LLH-2603 am Kasten der Einheit.
+  'Einheiten ohne Funkrufname',
+  'Einheiten ohne Telefon',
   'Verbindungen ohne gemeinsame Sprechgruppe',
   'Einsatzlokale Sprechgruppen ohne Zuordnung',
   'Sprechgruppen mit nur einem Teilnehmer',
@@ -647,10 +650,19 @@ test('Lücken: die Zahl im Bild ist die Zahl im Paneel; ein Klick auf die Lücke
   const n = await seedeLuecken(page, einsatzId);
   await oeffneSkizze(page, einsatzId, element(page, `ks-${n.ils}`));
 
+  // Eine Lücke je Wort: mit „·“ in einer Zeile oder je Zeile (`tspan`) gestapelt; „kein Rufname“
+  // steht im Feld des Rufnamens (LLH-2603).
   const imBild = await page
-    .locator('[data-lfh="skizze-flaeche"] [data-teil="luecke"] > text')
+    .locator(
+      '[data-lfh="skizze-flaeche"] :is([data-teil="luecke"], [data-teil="luecke-feld"]) > text',
+    )
     .evaluateAll((ts) =>
-      ts.flatMap((t) => (t.textContent ?? '').split(' · ').filter((s) => s.trim() !== '')),
+      ts.flatMap((t) => {
+        const zeilen = [...t.querySelectorAll('tspan')].map((z) => z.textContent ?? '');
+        return (zeilen.length > 0 ? zeilen : [t.textContent ?? ''])
+          .flatMap((z) => z.split(' · '))
+          .filter((s) => s.trim() !== '');
+      }),
     );
   const luecken = page.getByRole('region', { name: 'Lücken' });
   const imPaneel = await luecken.locator('[data-lfh="funkplan-luecke"]').evaluateAll(
@@ -674,6 +686,11 @@ test('Lücken: die Zahl im Bild ist die Zahl im Paneel; ein Klick auf die Lücke
       'keine gemeinsame Sprechgruppe',
       'nur ein Teilnehmer',
       'Leitstelle: keine Verbindung erfasst',
+      // 2. Zug ohne Funkrufname; keiner der drei Züge hat ein Telefon.
+      'kein Rufname',
+      'kein Telefon',
+      'kein Telefon',
+      'kein Telefon',
     ].sort(),
   );
   expect(imBild.length, 'Bild zählt wie das Paneel').toBe(imPaneel);
@@ -714,9 +731,10 @@ test('Wurzel: ohne erfasste Führungsstelle keine erfundene Einsatzleitung', asy
   });
   await oeffneSkizze(page, einsatzId, element(page, `ab-${ea}`));
 
+  // Ohne Leitstelle steht deren Lücke an der Einsatzleitung (LLH-2603).
   await expect(element(page, 'fs')).toHaveAttribute(
     'aria-label',
-    'Führungsstelle Einsatzleitung: Gegenstelle nicht erfasst',
+    'Führungsstelle Einsatzleitung: Gegenstelle nicht erfasst, keine Leitstelle',
   );
   expect(
     (await stiche(page)).filter((k) => k.endsWith('~fs')),
@@ -1297,7 +1315,8 @@ for (const modus of ['dark', 'light'] as const) {
     const faelle: [string, Locator][] = [
       ['Name', zurueck(`eh-${n.mit}`).locator('[data-teil="stelle"] > text').first()],
       ['Rufname', zurueck(`eh-${n.mit}`).locator('[data-teil="stelle"] > text').nth(1)],
-      ['kein Rufname', zurueck(`eh-${n.ohne}`).locator('[data-teil="stelle"] > text').nth(1)],
+      // Seit LLH-2603 steht „kein Rufname“ am „2. Zug“ als Lücke im Feld des Rufnamens.
+      ['kein Rufname', zurueck(`eh-${n.ohne}`).locator('[data-teil="luecke-feld"] > text')],
       ['Lückenwort', zurueck(`eh-${n.ohne}`).locator('[data-teil="luecke"] > text')],
       ['Kasten (EA 1)', zurueck(`ab-${n.ea}`).locator('[data-teil="stelle"] > text').first()],
     ];

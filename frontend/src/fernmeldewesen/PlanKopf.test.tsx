@@ -73,6 +73,11 @@ describe('PlanKopf', () => {
     expect(p.ausschnitt.onWechsel).toHaveBeenCalledWith(null);
   });
 
+  it('sichtbarkeit „druck“ steht am Schirm nicht (der Kopf steht dort bei den Reitern)', () => {
+    kopf({ sichtbarkeit: 'druck' });
+    expect(document.querySelector('[data-lfh="plankopf"]')).toBeNull();
+  });
+
   it('ohne Abschnitte ist der Ausschnitt gesperrt', () => {
     kopf({ ausschnitt: { wert: null, optionen: OPTIONEN.slice(0, 1), onWechsel: vi.fn() } });
     expect(screen.getByRole('combobox', { name: 'Ausschnitt' })).toBeDisabled();

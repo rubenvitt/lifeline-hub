@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { theme } from 'antd';
 import { Segmentleiste } from '../components/instrument';
 import { useNavigate } from 'react-router';
@@ -35,6 +36,7 @@ export default function FernmeldewesenReiter({
   onDarstellung,
   className,
   flaecheId,
+  zusatz,
 }: {
   einsatzId: number;
   aktiv: FernmeldewesenReiterKey;
@@ -43,6 +45,8 @@ export default function FernmeldewesenReiter({
   /** Nur auf dem Funkplan: setzt die Darstellung, statt zu navigieren. */
   onDarstellung?: (ansicht: FunkplanAnsicht) => void;
   className?: string;
+  /** Rechts in derselben Zeile: der Kopf der Pläne (`PlanKopf`, LLH-2603). */
+  zusatz?: ReactNode;
 }) {
   const navigate = useNavigate();
   const { token } = theme.useToken();
@@ -57,7 +61,7 @@ export default function FernmeldewesenReiter({
       navigate(funkplanPfad(einsatzId, { ansicht: reiter === 'tabelle' ? undefined : reiter }));
     }
   };
-  return (
+  const leiste = (
     <Segmentleiste<FernmeldewesenReiterKey>
       rolle="tablist"
       // Der Kommunikationsplan ist eine eigene Route: die Pfeiltaste bewegt nur den Fokus, Enter
@@ -76,8 +80,25 @@ export default function FernmeldewesenReiter({
             ? flaecheId
             : undefined,
       }))}
-      className={className}
-      style={{ marginBottom: token.margin }}
+      className={zusatz ? undefined : className}
+      style={{ marginBottom: zusatz ? 0 : token.margin }}
     />
+  );
+  if (!zusatz) return leiste;
+  return (
+    <div
+      className={className}
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: token.marginSM,
+        marginBottom: token.margin,
+      }}
+    >
+      {leiste}
+      {zusatz}
+    </div>
   );
 }
