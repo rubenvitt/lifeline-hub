@@ -61,7 +61,9 @@ test.describe('Fernmeldewesen (LLH-1180)', () => {
 
     // Altadresse mit Darstellung: landet in der Skizze des Moduls, `?ansicht=` bleibt (LLH-1432).
     await page.goto(`/einsaetze/${id}/stab/funkplan?ansicht=skizze`);
-    await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/fernmeldewesen\\?ansicht=skizze$`));
+    await expect(page).toHaveURL(
+      new RegExp(`/einsaetze/${id}/fernmeldewesen/funkplan\\?ansicht=skizze$`),
+    );
     await expect(page.getByRole('heading', { level: 1, name: 'Fernmeldewesen' })).toBeVisible();
     await expect(reiter(page, 'Fernmeldeskizze')).toHaveAttribute('aria-selected', 'true');
     await expect(flaeche(page)).toBeVisible();
@@ -74,7 +76,7 @@ test.describe('Fernmeldewesen (LLH-1180)', () => {
 
     // Kommunikationsplan: Verbindung da, Besetzung aus den Mitgliedern, Schreiben möglich.
     await reiter(page, 'Kommunikationsplan').click();
-    await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/fernmeldewesen/kommunikationsplan$`));
+    await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/fernmeldewesen$`));
     const plan = page.getByRole('region', { name: 'Kommunikationsplan' });
     await expect(plan.getByRole('link', { name: NUMMER })).toBeVisible();
     await expect(plan.getByText('nicht vergeben', { exact: true }).first()).toBeVisible();

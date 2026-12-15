@@ -887,15 +887,15 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     expect(infotelefonPfad(E, { neu: true })).toBe('/einsaetze/5/infotelefon?neu=1');
   });
 
-  it('kommunikationsplanPfad liegt im Fernmeldewesen (LFH-848, LLH-1180)', () => {
-    expect(kommunikationsplanPfad(E)).toBe('/einsaetze/5/fernmeldewesen/kommunikationsplan');
+  it('kommunikationsplanPfad ist die Modulroute des Fernmeldewesens (LFH-848, LLH-2601)', () => {
+    expect(kommunikationsplanPfad(E)).toBe('/einsaetze/5/fernmeldewesen');
   });
-  it('funkplanPfad ist die Modulroute des Fernmeldewesens (LFH-548, LLH-1180)', () => {
-    expect(funkplanPfad(E)).toBe('/einsaetze/5/fernmeldewesen');
+  it('funkplanPfad ist die Unterroute funkplan des Fernmeldewesens (LFH-548, LLH-2601)', () => {
+    expect(funkplanPfad(E)).toBe('/einsaetze/5/fernmeldewesen/funkplan');
   });
   it('funkplanPfad mit ?ansicht= (Fernmeldeskizze, LFH-625)', () => {
     expect(funkplanPfad(E, { ansicht: 'skizze' })).toBe(
-      '/einsaetze/5/fernmeldewesen?ansicht=skizze',
+      '/einsaetze/5/fernmeldewesen/funkplan?ansicht=skizze',
     );
   });
   it('parseFunkplanAnsicht liest alle drei Darstellungen und verwirft einen unbekannten Wert GANZ', () => {
@@ -906,7 +906,7 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
       'sprechgruppen',
     );
     expect(funkplanPfad(E, { ansicht: 'sprechgruppen' })).toBe(
-      '/einsaetze/5/fernmeldewesen?ansicht=sprechgruppen',
+      '/einsaetze/5/fernmeldewesen/funkplan?ansicht=sprechgruppen',
     );
     expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=quatsch'))).toBeUndefined();
     expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=toString'))).toBeUndefined();

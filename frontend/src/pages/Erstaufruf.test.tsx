@@ -103,8 +103,8 @@ const FAELLE: {
   },
   {
     seite: 'Funkplan',
-    muster: 'fernmeldewesen',
-    pfad: 'fernmeldewesen',
+    muster: 'fernmeldewesen/funkplan',
+    pfad: 'fernmeldewesen/funkplan',
     modul: 'fernmeldewesen',
     element: <FunkplanPage />,
   },
@@ -117,8 +117,8 @@ const FAELLE: {
   },
   {
     seite: 'Kommunikationsplan',
-    muster: 'fernmeldewesen/kommunikationsplan',
-    pfad: 'fernmeldewesen/kommunikationsplan',
+    muster: 'fernmeldewesen',
+    pfad: 'fernmeldewesen',
     modul: 'fernmeldewesen',
     element: <KommunikationsplanPage />,
   },

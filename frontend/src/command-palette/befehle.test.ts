@@ -1252,7 +1252,7 @@ describe('baueBefehle — Ansichten (LLH-1127)', () => {
       expect(zeile.ziel, marke.key).toBe(marke.pfad(5));
     }
     zeilen.find((b) => b.id === 'ansicht:fernmeldeskizze')!.ausfuehren();
-    expect(k.navigate).toHaveBeenCalledWith('/einsaetze/5/fernmeldewesen?ansicht=skizze');
+    expect(k.navigate).toHaveBeenCalledWith('/einsaetze/5/fernmeldewesen/funkplan?ansicht=skizze');
   });
 
   it('bietet keine Marke an, deren Zielmodul gesperrt oder ausgeblendet ist', () => {

@@ -97,7 +97,7 @@ test('Sprechgruppen im Druck bei A4-Breite: Druckkopf, Bedienung aus, nichts rag
   const einsatzId = await einsatzAnlegen(page, `E2E Sprechgruppen Druck ${Date.now()}`);
   await seedeSprechgruppen(page, einsatzId);
   await page.setViewportSize({ width: A4_DRUCKBREITE, height: 900 });
-  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen?ansicht=sprechgruppen`);
+  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen/funkplan?ansicht=sprechgruppen`);
   await expect(sgZeile(page, SG_LANG).getByRole('link', { name: EINHEIT_ZWEI })).toBeVisible();
 
   await page.evaluate(() => {

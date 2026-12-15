@@ -781,13 +781,19 @@ export function lagebesprechungPfad(einsatzId: number, opts: { neu?: boolean } =
   });
 }
 
+/** Unterroute des Funkplans unter dem Modul Fernmeldewesen (LLH-2601). */
+export const FUNKPLAN_UNTERPFAD = 'funkplan';
+
 /**
- * Funkplan des Sachgebiets S6 (LFH-548): die Startseite des Moduls Fernmeldewesen (LLH-1180),
- * Sperre und Sichtbarkeit erbt die Seite von diesem Modul. Die Altadresse
- * `…/stab/funkplan` leitet hierher (`einsatz/AltpfadWeiterleitung.tsx`).
+ * Funkplan des Sachgebiets S6 (LFH-548): Unterroute `…/fernmeldewesen/funkplan` des Moduls
+ * Fernmeldewesen (seit LLH-2601; Startseite ist der Kommunikationsplan), Sperre und Sichtbarkeit
+ * erbt die Seite vom Modul. Die Altadressen `…/stab/funkplan` und `…/fernmeldewesen?ansicht=…`
+ * leiten hierher (`einsatz/AltpfadWeiterleitung.tsx`, `fernmeldewesen/FernmeldewesenStart.tsx`).
  */
 export function funkplanPfad(einsatzId: number, opts: { ansicht?: FunkplanAnsicht } = {}): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'fernmeldewesen'), { ansicht: opts.ansicht });
+  return mitQuery(`${einsatzModulPfad(einsatzId, 'fernmeldewesen')}/${FUNKPLAN_UNTERPFAD}`, {
+    ansicht: opts.ansicht,
+  });
 }
 
 /**
@@ -814,12 +820,12 @@ export function parseFunkplanAnsicht(params: URLSearchParams): FunkplanAnsicht |
 }
 
 /**
- * Kommunikationsplan des Sachgebiets S6 (LFH-848): Verbindungen außerhalb des Funks je Stelle.
- * Unterroute des Moduls Fernmeldewesen (LLH-1180); die Altadresse `…/stab/kommunikationsplan`
- * leitet hierher.
+ * Kommunikationsplan des Sachgebiets S6 (LFH-848): das Organigramm aller Wege nach FwDV 800 und
+ * seit LLH-2601 die Startseite des Moduls Fernmeldewesen. Die Altadressen
+ * `…/stab/kommunikationsplan` und `…/fernmeldewesen/kommunikationsplan` leiten hierher.
  */
 export function kommunikationsplanPfad(einsatzId: number): string {
-  return `${einsatzModulPfad(einsatzId, 'fernmeldewesen')}/kommunikationsplan`;
+  return einsatzModulPfad(einsatzId, 'fernmeldewesen');
 }
 
 /**

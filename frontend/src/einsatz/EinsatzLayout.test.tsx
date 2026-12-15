@@ -1329,17 +1329,16 @@ describe('EinsatzLayout · Modulwächter (LFH-888)', () => {
         <Routes>
           <Route path="/einsaetze/:id" element={<EinsatzLayout />}>
             <Route path="lagemeldungen" element={<div>Lagemeldungen-Inhalt</div>} />
-            <Route path="fernmeldewesen" element={<div>Funkplan-Inhalt</div>} />
+            {/* LLH-2601: die Modulroute ist der Kommunikationsplan, der Funkplan die Unterroute. */}
+            <Route path="fernmeldewesen" element={<div>Kommunikationsplan-Inhalt</div>} />
+            <Route path="fernmeldewesen/funkplan" element={<div>Funkplan-Inhalt</div>} />
             <Route
-              path="fernmeldewesen/kommunikationsplan"
-              element={<div>Kommunikationsplan-Inhalt</div>}
+              path="stab/funkplan"
+              element={<AltpfadWeiterleitung modul="fernmeldewesen" unterpfad="funkplan" />}
             />
-            <Route path="stab/funkplan" element={<AltpfadWeiterleitung modul="fernmeldewesen" />} />
             <Route
               path="stab/kommunikationsplan"
-              element={
-                <AltpfadWeiterleitung modul="fernmeldewesen" unterpfad="kommunikationsplan" />
-              }
+              element={<AltpfadWeiterleitung modul="fernmeldewesen" />}
             />
             <Route path="infotelefon" element={<AnrufSonde />} />
             <Route path="stab/infotelefon" element={<AltpfadWeiterleitung modul="infotelefon" />} />
@@ -1449,15 +1448,15 @@ describe('EinsatzLayout · Modulwächter (LFH-888)', () => {
     expect(await screen.findByText('Überblick-Inhalt')).toBeInTheDocument();
   });
 
-  it('Unterroute eines gesperrten Moduls (Fernmeldewesen › Kommunikationsplan) zeigt den Hinweis für „Fernmeldewesen“', async () => {
+  it('Unterroute eines gesperrten Moduls (Fernmeldewesen › Funkplan) zeigt den Hinweis für „Fernmeldewesen“', async () => {
     setupWaechter(
-      '/einsaetze/7/fernmeldewesen/kommunikationsplan',
+      '/einsaetze/7/fernmeldewesen/funkplan',
       freigabenFixture({ fernmeldewesen: { zugriff: false } }),
     );
     expect(
       await screen.findByRole('heading', { level: 1, name: /Fernmeldewesen/ }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Kommunikationsplan-Inhalt')).not.toBeInTheDocument();
+    expect(screen.queryByText('Funkplan-Inhalt')).not.toBeInTheDocument();
   });
 
   it('Ausgabeansicht eines ausgeblendeten Moduls Verpflegung zeigt die Sperre wie die Modulseite (LLH-1032)', async () => {
@@ -1476,7 +1475,7 @@ describe('EinsatzLayout · Modulwächter (LFH-888)', () => {
   it('Altadresse des Funkplans leitet ins Fernmeldewesen, samt Darstellung', async () => {
     setupWaechter('/einsaetze/7/stab/funkplan?ansicht=skizze', freigabenFixture());
     expect(await screen.findByText('Funkplan-Inhalt')).toBeInTheDocument();
-    expect(pfad()).toBe('/einsaetze/7/fernmeldewesen');
+    expect(pfad()).toBe('/einsaetze/7/fernmeldewesen/funkplan');
     expect(screen.getByTestId('pfad')).toHaveAttribute('data-suche', '?ansicht=skizze');
   });
 
@@ -1503,7 +1502,7 @@ describe('EinsatzLayout · Modulwächter (LFH-888)', () => {
   it('Altadresse des Kommunikationsplans leitet ins Fernmeldewesen', async () => {
     setupWaechter('/einsaetze/7/stab/kommunikationsplan', freigabenFixture());
     expect(await screen.findByText('Kommunikationsplan-Inhalt')).toBeInTheDocument();
-    expect(pfad()).toBe('/einsaetze/7/fernmeldewesen/kommunikationsplan');
+    expect(pfad()).toBe('/einsaetze/7/fernmeldewesen');
   });
 
   it('Altadresse bei gesperrtem Fernmeldewesen zeigt den Hinweis für „Fernmeldewesen“', async () => {

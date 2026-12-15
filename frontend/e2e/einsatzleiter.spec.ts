@@ -61,7 +61,7 @@ test('Einsatzleiter setzen und übergeben: ein Name überall, eine Übergabe im 
   await expect(bild.locator('[data-lfh="org-stand"]')).toHaveText('Live pausiert');
   await page.unroute(fsPfad);
 
-  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
+  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen/funkplan`);
   await expect(page.locator('tr[data-row-key="fs"]')).toContainText('BI Krause (extern)');
 
   const antwort = await page.request.get(`/api/incidents/${einsatzId}/etb`);

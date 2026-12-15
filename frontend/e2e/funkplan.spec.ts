@@ -349,7 +349,7 @@ test('Sprechgruppen am Fükw: Umschalten, Teilnehmer, kein Überhang, Lücken im
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Sprechgruppen ${Date.now()}`);
   const { einheit } = await seedeSprechgruppen(page, einsatzId);
-  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
+  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen/funkplan`);
   await expect(tabelle(page).getByRole('link', { name: EINHEIT })).toBeVisible();
   await expect(page.locator('[data-lfh="modul-panel"]'), 'Panel offen am Fükw').toBeVisible();
 
@@ -475,7 +475,7 @@ test('Sprechgruppen: die Führungsstelle ist Teilnehmer, ohne sie keine Vollstä
   });
   expect(fs.ok(), `Seeding Führungsstelle: ${fs.status()}`).toBeTruthy();
 
-  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen?ansicht=sprechgruppen`);
+  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen/funkplan?ansicht=sprechgruppen`);
   const zeile = sgZeile(page, NUR_FS);
   await expect(zeile.getByRole('link', { name: 'Führungsstelle' })).toBeVisible();
   await expect(zeile).toContainText('Florian Musterstadt 10/1');
@@ -492,7 +492,7 @@ test('Sprechgruppen: die Führungsstelle ist Teilnehmer, ohne sie keine Vollstä
       ? route.fulfill({ status: 403, json: { error: 'verboten' } })
       : route.continue(),
   );
-  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen?ansicht=sprechgruppen`);
+  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen/funkplan?ansicht=sprechgruppen`);
   await expect(sgZeile(page, LOKAL)).toContainText('Führungsstelle nicht freigegeben');
   await expect(sgZeile(page, LOKAL)).not.toContainText('keine');
   await expect(sgZeile(page, NUR_FS)).toContainText('Führungsstelle nicht freigegeben');
