@@ -50,13 +50,15 @@
  * `skizze-palette-eintrag` (`data-key`), `skizze-palette-setzen`, `skizze-anlegen-extern`,
  * `skizze-anlegen-komponente`, `skizze-anlegen-bereich`, `skizze-paneel`, `skizze-paneel-titel`,
  * `skizze-paneel-leer`, `skizze-rechte-grund`, `skizze-meldung`, `skizze-kanaele`,
- * `skizze-verbinden`, `skizze-verbinden-dialog`, `skizze-verbinden-ziel`, `skizze-artwahl`,
+ * `skizze-verbinden`, `skizze-verbinden-dialog`, `skizze-verbinden-suche`, `skizze-verbinden-ziel`
+ * (Eintrag jedes Auswahlschritts), `skizze-artwahl`, `skizze-betriebsartwahl`,
  * `skizze-kontextmenue`, `skizze-status`, `skizze-fehlend`, `inspector-sprung`.
  */
 import { DndContext, DragOverlay, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { Flex, Typography } from 'antd';
 import {
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -391,6 +393,18 @@ function Skizze({
 
   // ── Dialoge, Kontextmenü ──────────────────────────────────────────────────────────────────
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  /**
+   * Stelle, die nach dem Schließen eines Dialogs den Fokus bekommt (LLH-2310). Erst wenn der
+   * Dialog ausgehängt ist: solange er steht, hält seine Fokusfalle den Fokus fest, und mit dem
+   * Aushängen fiele er sonst auf `body` – das nächste V ginge ins Leere.
+   */
+  const fokusNachDialog = useRef<string | null>(null);
+  useEffect(() => {
+    if (dialog !== null || fokusNachDialog.current === null) return;
+    const key = fokusNachDialog.current;
+    fokusNachDialog.current = null;
+    api.current?.fokussiere(key);
+  }, [dialog]);
   const [menue, setMenue] = useState<Kontextmenue | null>(null);
   const [artMenue, setArtMenue] = useState<{ von: string; nach: string; anker: Punkt } | null>(
     null,
@@ -925,9 +939,8 @@ function Skizze({
           }
           onVerbinden={(nach, art) => verbinde(dialog.quelle, nach, art)}
           onSchliessen={() => {
-            const quelle = dialog.quelle;
+            fokusNachDialog.current = dialog.quelle;
             setDialog(null);
-            api.current?.fokussiere(quelle);
           }}
         />
       ) : null}

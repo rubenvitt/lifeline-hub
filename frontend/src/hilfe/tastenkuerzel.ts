@@ -76,6 +76,37 @@ function module(apple: boolean): KuerzelGruppe[] {
       ],
     },
     {
+      titel: 'Fernmeldeskizze',
+      modulKey: 'fernmeldewesen',
+      eintraege: [
+        { tasten: ['V'], wirkung: 'Verbinden mit …' },
+        { tasten: ['↵'], wirkung: 'Eigenschaften des Elements' },
+        { tasten: ['Tab'], wirkung: 'Nächstes Element' },
+        { tasten: ['Umschalt + Tab'], wirkung: 'Voriges Element' },
+        { tasten: ['← ↑ → ↓'], wirkung: 'Verschieben' },
+        { tasten: ['Umschalt + Pfeil'], wirkung: 'In großen Schritten verschieben' },
+        { tasten: ['Alt + Pfeil'], wirkung: 'Größe eines Bereichs ändern' },
+        { tasten: ['Entf', 'Rücktaste'], wirkung: 'Lösen oder entfernen' },
+        { tasten: ['Menütaste', 'Umschalt + F10'], wirkung: 'Menü des Elements' },
+        { tasten: [primaer(apple, 'Z')], wirkung: 'Rückgängig' },
+        { tasten: [primaer(apple, 'Y'), primaer(apple, 'Umschalt + Z')], wirkung: 'Wiederholen' },
+        { tasten: ['+'], wirkung: 'Vergrößern' },
+        { tasten: ['−'], wirkung: 'Verkleinern' },
+        { tasten: ['0'], wirkung: 'Einpassen' },
+        { tasten: ['Esc'], wirkung: 'Meldung quittieren, dann Auswahl aufheben' },
+      ],
+    },
+    {
+      titel: 'Fernmeldeskizze: Verbinden mit …',
+      modulKey: 'fernmeldewesen',
+      eintraege: [
+        { tasten: ['A–Z'], wirkung: 'Liste filtern' },
+        { tasten: ['↑ ↓'], wirkung: 'Treffer wählen' },
+        { tasten: ['↵'], wirkung: 'Übernehmen, weiter zur Art oder Betriebsart' },
+        { tasten: ['Esc'], wirkung: 'Einen Schritt zurück, im ersten Schritt schließen' },
+      ],
+    },
+    {
       titel: 'Lagekarte',
       modulKey: 'lagekarte',
       eintraege: [

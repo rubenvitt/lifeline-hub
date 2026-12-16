@@ -45,6 +45,20 @@ describe('kuerzelGruppen', () => {
     expect(kuerzelGruppen(false, 'chat')[0].titel).toBe('Überall');
   });
 
+  it('führt im Fernmeldewesen die Tasten der Fernmeldeskizze und von „Verbinden mit …“ zuerst (LLH-2310)', () => {
+    const gruppen = kuerzelGruppen(false, 'fernmeldewesen');
+    expect(gruppen.slice(0, 2).map((g) => g.titel)).toEqual([
+      'Fernmeldeskizze',
+      'Fernmeldeskizze: Verbinden mit …',
+    ]);
+    expect(gruppen[0].eintraege.find((e) => e.tasten.includes('V'))?.wirkung).toBe(
+      'Verbinden mit …',
+    );
+    expect(gruppen[0].eintraege.find((e) => e.wirkung === 'Rückgängig')?.tasten).toEqual([
+      'Strg + Z',
+    ]);
+  });
+
   it('hat keine leere Gruppe und keinen leeren Eintrag', () => {
     for (const g of kuerzelGruppen(true, null)) {
       expect(g.eintraege.length).toBeGreaterThan(0);
