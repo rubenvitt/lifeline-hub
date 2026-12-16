@@ -246,3 +246,8 @@ Ansehen ist die Seite lesend: keine Handlungen, keine Kanalbedienung, keine Übe
 `EingabeAmOrtBereich` mit `nurLesen`; der Druckkopf trägt den Stand der Fassung. Der
 Kommunikationsplan druckt quer auf der benannten Seite `kommunikationsplan` (Papier wählt der
 Druckdialog), der Funkplan hoch.
+Ohne Netz (LLH-2606): Die Planseiten laden die Dokumente aller geltenden und kommenden Fassungen
+nach (`useFassungenVorhalten`), damit sie auf der Platte liegen (Regeln in `offline/AGENTS.md`).
+Ein angehaltenes Dokument ohne Stand ist ein Ladefehler (`angehaltenOhneStand`), kein ewiges
+Laden. Ohne Verbindung trägt die Liste bei einer Fassung ohne Dokument im Cache statt „Ansehen“
+`FASSUNG_OHNE_NETZ` (`data-lfh="fassung-nicht-geladen"`).

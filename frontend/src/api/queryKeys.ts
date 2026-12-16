@@ -1120,8 +1120,9 @@ export const einsatzKeys = {
     [EINSATZ_KEYS.fernmeldewesen, einsatzId, 'skizze'] as const,
   /**
    * Fassungen der Fernmeldepläne (LLH-2604): Liste und je Nummer der eingefrorene Inhalt, unter
-   * dem Prefix des Fernmeldewesens (das Ereignis kommt beim Ausgeben). Nicht offline vorgehalten
-   * (Folgeaufgabe); eine ausgegebene Fassung ändert sich nie.
+   * dem Prefix des Fernmeldewesens (das Ereignis kommt beim Ausgeben); eine ausgegebene Fassung
+   * ändert sich nie. Ohne Netz lesbar (LLH-2606, `LAGEBILD_OFFLINE.einsatzUnterKeys`): die Liste
+   * und die Dokumente der geltenden und kommenden Fassungen (`offline/fassungenVorhalt.ts`).
    */
   fernmeldewesenFassungen: (einsatzId: number) =>
     [EINSATZ_KEYS.fernmeldewesen, einsatzId, 'fassungen'] as const,
@@ -1943,6 +1944,11 @@ export const LAGEBILD_OFFLINE = {
     // Fernmeldeskizze (LLH-2315): lesbar ohne Netz; bearbeitet wird sie nur mit Server (versioniert,
     // 409). Die Besetzung kommt aus den Mitgliedern, die seit LLH-2492 gekürzt vorgehalten werden.
     [EINSATZ_KEYS.fernmeldewesen, 'skizze'],
+    // Fassungen der Fernmeldepläne (LLH-2606): die Liste und die Dokumente der geltenden und
+    // kommenden Fassungen je Ausschnitt; abgelöste fallen (`offline/fassungenVorhalt.ts`). Das
+    // Dokument gekürzt wie live, nur das Telefon der Führungsstelle bleibt (Entscheidung Ruben
+    // 16.12.2026: der Ausdruck ohne Netz ist derselbe wie mit Netz).
+    [EINSATZ_KEYS.fernmeldewesen, 'fassungen'],
     // Erinnerungen (LLH-2315): nur die offenen und die Kennzahlen, Fristen laufen ohne Netz weiter.
     // Die abgeschlossenen (Seitenkette) und die Vollliste bleiben draußen.
     [EINSATZ_KEYS.erinnerungen, 'offen'],

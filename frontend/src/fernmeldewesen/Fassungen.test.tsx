@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FernmeldeFassung } from '../api/types';
 import { renderMitProviders } from '../test/utils';
-import { FassungenListe, FassungImKopf, fassungUmfang } from './Fassungen';
+import { FASSUNG_OHNE_NETZ, FassungenListe, FassungImKopf, fassungUmfang } from './Fassungen';
 
 function fassung(nummer: number, p: Partial<FernmeldeFassung> = {}): FernmeldeFassung {
   return {
@@ -98,6 +98,30 @@ describe('FassungenListe', () => {
     expect(zeilen[0]).toHaveTextContent('gilt');
     await userEvent.click(screen.getByRole('button', { name: 'Fassung 2 ansehen' }));
     expect(ansehen).toHaveBeenCalledWith(2);
+  });
+
+  it('ohne Netz: nicht vorgehaltene Fassungen tragen den Grund statt „Ansehen“ (LLH-2606)', async () => {
+    const ansehen = vi.fn();
+    renderMitProviders(
+      <FassungenListe
+        fassungen={[fassung(3), fassung(2)]}
+        status={
+          new Map([
+            [3, 'gilt'],
+            [2, 'abgeloest'],
+          ])
+        }
+        angesehen={undefined}
+        nichtGeladen={(n) => n === 2}
+        onAnsehen={ansehen}
+      />,
+    );
+    const [geltend, abgeloest] = document.querySelectorAll('[data-lfh="fassung-zeile"]');
+    expect(abgeloest).toHaveTextContent(FASSUNG_OHNE_NETZ);
+    expect(screen.queryByRole('button', { name: 'Fassung 2 ansehen' })).toBeNull();
+    expect(geltend).not.toHaveTextContent(FASSUNG_OHNE_NETZ);
+    await userEvent.click(screen.getByRole('button', { name: 'Fassung 3 ansehen' }));
+    expect(ansehen).toHaveBeenCalledWith(3);
   });
 
   it('ohne Fassung steht das', () => {

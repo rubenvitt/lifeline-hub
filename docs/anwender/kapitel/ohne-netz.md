@@ -168,6 +168,7 @@ dem, was bewusst nicht geht.
 | Informationstelefon | nur die Zahlen | Anrufe erfassen | Name und Rückrufnummer der Anrufer liegen bis zum Senden nur in der Warteschlange; das Protokoll nie |
 | Kommunikationsplan | ja, mit Besetzung; die Verbindungen der eigenen Führungsstelle nicht | nein | — |
 | Fernmeldeskizze, Sprechgruppen | ja, mit Besetzung | nein | Bearbeitet wird gemeinsam und mit Versionsprüfung |
+| Fassungen der Fernmeldepläne | die geltenden und kommenden, wenn eine Seite des Fernmeldewesens vorher mit Netz offen war, mit Telefon der eigenen Führungsstelle; abgelöste nicht | nein | Ausgeben vergibt die nächste Nummer |
 | Mitglieder samt Führungsfunktionen | ja, ohne Benutzername | nein | — |
 | Eingänge | ja | „Alle gelesen“, einzelner Eingang gelesen | — |
 | Gekoppelte Geräte | ja, ein enger Stand je Ansicht (unten, „Gekoppelte Geräte“) | wie oben | Ein Gerät hält nur, was seine Ansicht braucht, höchstens bis zum Ende der Kopplung |

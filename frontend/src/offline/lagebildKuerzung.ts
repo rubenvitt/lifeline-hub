@@ -146,6 +146,17 @@ export const FUEHRUNGSSTELLE_AUF_DER_PLATTE = {
 } as const satisfies Record<keyof Fuehrungsstelle, 'behalten' | 'auslassen'>;
 
 /**
+ * Die Führungsstelle im Dokument einer Fassung der Fernmeldepläne (LLH-2606, Entscheidung Ruben
+ * 16.12.2026, Variante A): eine ausgegebene Fassung ist ein verteiltes Papier, ihr Ausdruck ohne
+ * Netz soll derselbe sein wie mit Netz. Darum bleiben hier die Verbindungen (Telefon in Funkplan
+ * und Kommunikationsplan); weg ist nur, was kein Plan zeigt: Adresse und Änderungsvermerke.
+ */
+export const FUEHRUNGSSTELLE_IN_DER_FASSUNG = {
+  ...FUEHRUNGSSTELLE_AUF_DER_PLATTE,
+  verbindungen: 'behalten',
+} as const satisfies Record<keyof Fuehrungsstelle, 'behalten' | 'auslassen'>;
+
+/**
  * Die Mitglieder des Einsatzes (LLH-2492): die Besetzung in Kommunikationsplan, Organigramm und
  * Skizze lebt davon. Ausgelassen ist nur der Benutzername, die Anmeldekennung; der Anzeigename
  * bleibt.
@@ -178,6 +189,8 @@ const AUSGELASSEN = felder(PERSON_AUF_DER_PLATTE, 'auslassen');
 const AUSWAHL_BEHALTEN = felder(PERSONENAUSWAHL_AUF_DER_PLATTE, 'behalten');
 const FS_BEHALTEN = felder(FUEHRUNGSSTELLE_AUF_DER_PLATTE, 'behalten');
 const FS_AUSGELASSEN = felder(FUEHRUNGSSTELLE_AUF_DER_PLATTE, 'auslassen');
+const FS_FASSUNG_BEHALTEN = felder(FUEHRUNGSSTELLE_IN_DER_FASSUNG, 'behalten');
+const FS_FASSUNG_AUSGELASSEN = felder(FUEHRUNGSSTELLE_IN_DER_FASSUNG, 'auslassen');
 const MITGLIED_BEHALTEN = felder(MITGLIED_AUF_DER_PLATTE, 'behalten');
 const MITGLIED_AUSGELASSEN = felder(MITGLIED_AUF_DER_PLATTE, 'auslassen');
 
@@ -263,15 +276,56 @@ function hatInhalt(wert: unknown): boolean {
  * bleibt, auch wenn das Feld dann leer ist.
  */
 function fuehrungsstelleKuerzen(fs: unknown): unknown {
+  return fsNachListe(fs, FS_BEHALTEN, FS_AUSGELASSEN);
+}
+
+function fsNachListe(
+  fs: unknown,
+  behalten: readonly string[],
+  ausgelassen: readonly string[],
+): unknown {
   if (fs === null || typeof fs !== 'object') return fs;
   const quelle = fs as Record<string, unknown>;
   const alteMarke = Array.isArray(quelle[MARKE]) ? (quelle[MARKE] as unknown[]) : [];
-  const marke = FS_AUSGELASSEN.filter((f) => hatInhalt(quelle[f]) || alteMarke.includes(f));
+  const marke = ausgelassen.filter((f) => hatInhalt(quelle[f]) || alteMarke.includes(f));
   return {
-    ...nurBehaltene(quelle, FS_BEHALTEN),
     verbindungen: [],
+    ...nurBehaltene(quelle, behalten),
     ...(marke.length > 0 ? { [MARKE]: marke } : {}),
   };
+}
+
+/** Ist dieser Key das Dokument einer Fassung (`[fernmeldewesen, id, 'fassungen', nummer]`)? */
+function istFassungsDokument(key: readonly unknown[]): boolean {
+  return (
+    key.length === 4 &&
+    key[0] === EINSATZ_KEYS.fernmeldewesen &&
+    key[2] === 'fassungen' &&
+    typeof key[3] === 'number'
+  );
+}
+
+/**
+ * Das Dokument einer Fassung (LLH-2606): die eingefrorenen Quellen unter `daten` wie live gekürzt,
+ * nur die Führungsstelle nach {@link FUEHRUNGSSTELLE_IN_DER_FASSUNG} (Verbindungen bleiben).
+ * Mitglieder ohne Benutzernamen. Ein geschwärztes Dokument (`daten: {}`) bleibt, wie es ist.
+ * Wiederholt angewandt gleich.
+ */
+function fassungsDokumentKuerzen(dok: unknown): unknown {
+  if (dok === null || typeof dok !== 'object') return dok;
+  const daten = (dok as { daten?: unknown }).daten;
+  if (daten === null || typeof daten !== 'object' || Array.isArray(daten)) return dok;
+  const d = daten as Record<string, unknown>;
+  const neu: Record<string, unknown> = { ...d };
+  if ('fuehrungsstelle' in d) {
+    neu.fuehrungsstelle = fsNachListe(
+      d.fuehrungsstelle,
+      FS_FASSUNG_BEHALTEN,
+      FS_FASSUNG_AUSGELASSEN,
+    );
+  }
+  if (Array.isArray(d.mitglieder)) neu.mitglieder = d.mitglieder.map(mitgliedKuerzen);
+  return { ...dok, daten: neu };
 }
 
 function mitgliedKuerzen(m: unknown): unknown {
@@ -358,6 +412,9 @@ export function lagebildKuerzen<
   E extends { queryKey: readonly unknown[]; state: { data?: unknown } },
 >(eintrag: E): E {
   const daten = eintrag.state.data;
+  if (istFassungsDokument(eintrag.queryKey)) {
+    return { ...eintrag, state: { ...eintrag.state, data: fassungsDokumentKuerzen(daten) } };
+  }
   if (istSchichtplan(eintrag.queryKey)) {
     const plan = schichtplanKuerzen(daten);
     return plan === daten ? eintrag : { ...eintrag, state: { ...eintrag.state, data: plan } };

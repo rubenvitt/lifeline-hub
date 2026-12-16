@@ -18,6 +18,8 @@ import {
   FASSUNG_PARAM,
   useFassungDokument,
   useFassungenListe,
+  useFassungenVorhalten,
+  useFassungImCache,
   type FassungsSicht,
 } from './useFassungen';
 import type { NetzQuellen } from './useNetzQuellen';
@@ -104,6 +106,15 @@ export function useFassungAmPlan({
   const status = useMemo(() => fassungStatus(fassungen, jetzt), [fassungen, jetzt]);
   const ansehen = sicht.nummer != null;
 
+  // Ohne Netz (LLH-2606): die geltenden und kommenden Fassungen aller Ausschnitte vorhalten; in der
+  // Liste lässt sich ohne Netz nur ansehen, was im Cache liegt.
+  const vorzuhalten = useMemo(
+    () => fassungen.filter((f) => status.get(f.nummer) !== 'abgeloest').map((f) => f.nummer),
+    [fassungen, status],
+  );
+  useFassungenVorhalten(einsatzId, vorzuhalten);
+  const imCache = useFassungImCache(einsatzId);
+
   // Arbeitsstand: die geltende Fassung der Sicht und wie viel sich seitdem geändert hat.
   const geltend = ansehen ? null : geltendFuerSicht(fassungen, ausschnitt, jetzt);
   const geltendDokument = useFassungDokument(einsatzId, geltend?.nummer);
@@ -181,6 +192,7 @@ export function useFassungAmPlan({
       fassungen={fassungen}
       status={status}
       angesehen={sicht.nummer}
+      nichtGeladen={ohneVerbindung ? (n) => !imCache(n) : undefined}
       onAnsehen={(n) => {
         const f = fassungen.find((x) => x.nummer === n);
         if (f) zeige(n, f.ausschnitt ?? null, f.plaene);

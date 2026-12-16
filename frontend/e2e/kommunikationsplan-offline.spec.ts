@@ -127,16 +127,20 @@ test.describe('Kommunikationsplan ohne Netz (LFH-848)', () => {
 
     // (1) Vorbedingung: der Plan liegt auf der Platte (Präfix des Fernmeldewesens, LLH-1180), die
     // Mitglieder auch (LLH-2492), der übrige Stab nicht. Vom Präfix nur die freigegebenen Unter-Keys:
-    // neben dem Plan die Fernmeldeskizze, die die Seite mitlädt (LLH-2491), sonst nichts.
+    // neben dem Plan die Fernmeldeskizze, die die Seite mitlädt (LLH-2491), und die Liste der
+    // Fassungen (LLH-2606), sonst nichts.
     const planKey = `einsatz-fernmeldewesen/${einsatzId}/kommunikationsplan`;
     const mitgliederKey = `einsatz-mitglieder/${einsatzId}`;
     await expect.poll(() => vorgehalteneKeys(page), { timeout: 20_000 }).toContain(planKey);
     await expect.poll(() => vorgehalteneKeys(page), { timeout: 20_000 }).toContain(mitgliederKey);
     const keys = await vorgehalteneKeys(page);
-    const skizzeKey = `einsatz-fernmeldewesen/${einsatzId}/skizze`;
-    expect(keys.filter((k) => k.startsWith('einsatz-fernmeldewesen/') && k !== skizzeKey)).toEqual([
-      planKey,
+    const mitgeladen = new Set([
+      `einsatz-fernmeldewesen/${einsatzId}/skizze`,
+      `einsatz-fernmeldewesen/${einsatzId}/fassungen`,
     ]);
+    expect(
+      keys.filter((k) => k.startsWith('einsatz-fernmeldewesen/') && !mitgeladen.has(k)),
+    ).toEqual([planKey]);
     expect(keys.filter((k) => k.startsWith('einsatz-stab/'))).toEqual([]);
 
     // (2) Netz weg — und nachweislich weg.
