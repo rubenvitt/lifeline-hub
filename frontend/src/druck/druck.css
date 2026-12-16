@@ -62,6 +62,10 @@
     page: fernmeldeskizze-a4-uebung;
   }
 
+  [data-lfh='druckwurzel']:has([data-lfh='druckkopf'][data-uebung]) .kommunikationsplan-blatt {
+    page: kommunikationsplan-uebung;
+  }
+
   @page uebung {
     @top-center {
       content: 'ÜBUNG';

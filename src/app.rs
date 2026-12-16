@@ -1294,6 +1294,16 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             put(routes::fernmeldewesen::kommunikationsplan_kanal_setzen)
                 .delete(routes::fernmeldewesen::kommunikationsplan_kanal_loesen),
         )
+        // LLH-2604 (ADR-0183): Fassungen der Fernmeldepläne, unveränderlich (kein PATCH/DELETE).
+        .route(
+            "/api/incidents/{id}/staff/comms-editions",
+            get(routes::fernmeldewesen::fassungen_liste)
+                .post(routes::fernmeldewesen::fassung_ausgeben),
+        )
+        .route(
+            "/api/incidents/{id}/staff/comms-editions/{nummer}",
+            get(routes::fernmeldewesen::fassung_laden),
+        )
         .route(
             "/api/incidents/{id}/staff/comms-sketch",
             get(routes::fernmeldewesen::fernmeldeskizze_laden),

@@ -157,9 +157,15 @@ interface Offen extends OeffneAmOrt {
 
 export function EingabeAmOrtBereich({
   einsatzId,
+  nurLesen,
   children,
 }: {
   einsatzId: number;
+  /**
+   * Lesend mit diesem Grund, etwa solange eine Fassung angesehen wird (LLH-2604): nichts öffnet,
+   * Lücken stehen als Marke mit dem Grund da.
+   */
+  nurLesen?: string | null;
   children: ReactNode;
 }) {
   const { benutzer } = useAuth();
@@ -273,8 +279,11 @@ export function EingabeAmOrtBereich({
   }, [offen, angaben, schliessen]);
 
   const wert = useMemo<EingabeAmOrt>(
-    () => ({ oeffne, recht, offen: offen ? { stelle: offen.stelle, feld: offen.feld } : null }),
-    [oeffne, recht, offen],
+    () =>
+      nurLesen
+        ? { oeffne: () => false, recht: () => ({ darf: false, grund: nurLesen }), offen: null }
+        : { oeffne, recht, offen: offen ? { stelle: offen.stelle, feld: offen.feld } : null },
+    [nurLesen, oeffne, recht, offen],
   );
 
   const onGeaendert = useCallback((g: boolean) => {

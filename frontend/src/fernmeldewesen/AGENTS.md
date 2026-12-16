@@ -224,3 +224,25 @@ Leitstelle ist `fs:leitstelle` im Kasten der externen Stellen. Leere Felder ohne
 („+ Mobil“) zählen nicht und stehen nur mit Schreibrecht (`AmOrt`, LLH-2600). Geschrieben wird
 über „Stelle hinzufügen ▾“ (Abschnitt, Einheit, externe Stelle), die Eingabe am Ort und die ⋮
 an Stelle und Einheit; Umgliedern nur über `useUmgliedern` (Weg der Kräfte, LLH-2541), kein Ziehen.
+
+**Fassungen** (LLH-2604, [ADR-0183](../../../docs/architektur/entscheidungen/ADR-0183-eine-fassung-der-fernmeldeplaene-friert-ihre-quellen-auf-dem-server-ein.md)):
+„Ausgeben …“ friert am Server ALLE Quellen des ganzen Einsatzes ein (`…/staff/comms-editions`,
+`src/fernmeldewesen/fassung.rs`); der Ausschnitt ist nur eine Kennung (`ab-<id>`) und wird beim
+Ansehen angewandt. Eine Fassung ändert sich nie und wird nie gelöscht; eine Korrektur ist die
+nächste Fassung. Angesehen wird sie mit dem heutigen Code: `fassungQuellen.ts` macht aus `daten`
+dieselben `NetzQuellen` wie `useNetzQuellen` (ausgeblendetes Modul = `gesperrt`, geschwärzte oder
+neuere Version = alles `gesperrt`). „Änderungen seit“ rechnet nur `fassungVergleich.ts` (je Stelle
+`fs`/`ab-`/`eh-`/`ks-`; fehlt eine Quelle, kein Vergleich statt „alle weg“), „gilt“ und die
+Vergleichsbasis nur `fassungStand.ts` (je Ausschnitt die höchste erreichte Nummer; Basis ist die
+letzte desselben Ausschnitts, sonst die letzte Gesamtfassung). Die Zeilen gehen gekürzt
+(`zeilenFuerDieFassung`, Grenzen des Servers) mit der Fassung zum Server, der sie ins ETB schreibt.
+Am Spiegel (Hub) tragen die Dokumente die IDs des ELW: ein Vergleich mit dem Live-Stand stimmt
+nur an der ausgebenden Instanz.
+An den Seiten: zuerst `useFassungsSicht` (`?fassung=<n>` tauscht die Quellen; solange das
+Dokument lädt oder scheitert, stehen alle Quellen in diesem Zustand, nie der Arbeitsstand an
+seiner Stelle), dann rechnet die Seite wie gewohnt, zuletzt `useFassungAmPlan` (Kopfangabe für
+`PlanKopf.fassung`, Knöpfe „Fassungen“ und „Ausgeben …“, Dialog, Druck nach dem Ausgeben). Beim
+Ansehen ist die Seite lesend: keine Handlungen, keine Kanalbedienung, keine Übernahme,
+`EingabeAmOrtBereich` mit `nurLesen`; der Druckkopf trägt den Stand der Fassung. Der
+Kommunikationsplan druckt quer auf der benannten Seite `kommunikationsplan` (Papier wählt der
+Druckdialog), der Funkplan hoch.

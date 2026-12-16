@@ -4624,6 +4624,49 @@ export interface components {
             at: string;
             von?: string | null;
         };
+        /** @description Eine Fassung ohne `daten` (Liste; `daten` kann einige hundert KB groß sein). */
+        FernmeldeFassungAnzeige: {
+            /** @description Die Änderungszeilen, wie der Dialog sie zeigte (nach Schwärzung leer). */
+            aenderungen: string[];
+            /** @description `ab-<id>` (Kennung im Dokument); fehlt = Gesamt. */
+            ausschnitt?: string | null;
+            /** @description Bezeichnung des Abschnitts beim Ausgeben; fehlt = Gesamt. */
+            ausschnitt_name?: string | null;
+            /** Format: int64 */
+            einsatz_id: number;
+            erstellt_at: string;
+            /** Format: int64 */
+            erstellt_von: number;
+            /** @description Ab wann die Fassung gilt (UTC). */
+            gueltig_ab: string;
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description Offene Lücken beim Ausgeben.
+             */
+            luecken: number;
+            /**
+             * Format: int64
+             * @description Fortlaufend je Einsatz, über alle Ausschnitte.
+             */
+            nummer: number;
+            /** @description Die ausgegebenen Pläne, in Reiterfolge. */
+            plaene: components["schemas"]["Plan"][];
+            /** Format: int64 */
+            schema_version: number;
+            /**
+             * Format: int64
+             * @description Nummer der Fassung, mit der `aenderungen` verglichen wurden; fehlt = erste Fassung.
+             */
+            seit_nummer?: number | null;
+            /** @description Zeitpunkt des Einfrierens (UTC). */
+            stand_at: string;
+        };
+        /** @description Eine Fassung mit dem eingefrorenen Dokument (`daten`; nach Schwärzung `{}`). */
+        FernmeldeFassungDokument: components["schemas"]["FernmeldeFassungAnzeige"] & {
+            daten: Record<string, never>;
+        };
         /**
          * @description Alles, was die Skizze selbst speichert. Zuordnungen von Abschnitt, Einheit, Führungsstelle und
          *     externen Stellen liest der Client aus ihren Datensätzen.
@@ -8764,6 +8807,11 @@ export interface components {
          * @enum {string}
          */
         PersonenArt: "betroffene" | "externe_kraft" | "infotelefon_anruf";
+        /**
+         * @description Die Pläne einer Fassung, in fester Reihenfolge (Reiterfolge des Moduls).
+         * @enum {string}
+         */
+        Plan: "kommunikationsplan" | "funkplan" | "skizze";
         /** @description Ein Prüfbefund an einem Block oder an einer Person in einem Block. */
         PlanBefund: {
             /**

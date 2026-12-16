@@ -2046,6 +2046,35 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("erfasst_at", G_ZEIT),
         ],
     },
+    // Fassungen der Fernmeldepläne (LLH-2604, ADR-0183): `daten` friert Namen, Rufnummern und
+    // Adressen der Stellen ein, `aenderungen` nennt sie in Zeilen; beide gehen mit dem Einsatz
+    // (leeres JSON statt Text-Platzhalter, damit das Laden nicht bricht). Nummer, gültig ab, Pläne
+    // und Ausschnitt bleiben als Skelett: erkennbar bleibt, DASS Fassung 3 ausgegeben wurde.
+    TabellenRegel {
+        tabelle: "fernmelde_fassung",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("einsatz_id", G_SCOPE),
+            retain("nummer", G_ZAEHLER),
+            retain("gueltig_ab", G_ZEIT),
+            retain("plan_kommunikation", G_ENUM),
+            retain("plan_funk", G_ENUM),
+            retain("plan_skizze", G_ENUM),
+            retain("ausschnitt", G_POLY),
+            retain("ausschnitt_name", G_OP_LABEL),
+            retain("seit_nummer", G_ZAEHLER),
+            scrub("aenderungen", Strategie::LeeresJsonArray, Z_EINSATZ), // REVIEW: Rufnamen, Rufnummern, Namen in Zeilen
+            retain("luecken", G_ZAEHLER),
+            retain("stand_at", G_ZEIT),
+            retain("schema_version", G_KONFIG),
+            scrub("daten", Strategie::LeeresJsonObjekt, Z_EINSATZ), // REVIEW: eingefrorenes Netz mit Namen und Rufnummern
+            retain("erstellt_von", G_FK),
+            retain("erstellt_at", G_ZEIT),
+        ],
+    },
     // Kommunikationsplan des S6 (LFH-848, design.md D10): die Bezeichnung kann eine Person
     // nennen („Verbindungsperson Herr Beispiel“), Wert und Hinweis tragen Rufnummern und Adressen.
     // Art, Funktion und Mittel bleiben als Skelett: erkennbar bleibt, DASS S2 ein Mobiltelefon

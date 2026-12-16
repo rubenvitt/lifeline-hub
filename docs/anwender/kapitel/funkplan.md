@@ -2,7 +2,7 @@
 titel: Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan
 gruppen: [fuehrung]
 reihenfolge: 530
-quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FunkplanTabelleAnsicht.tsx, frontend/src/fernmeldewesen/funkplanTabelle.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts, frontend/src/fernmeldewesen/eingabeAmOrt/, frontend/src/fernmeldewesen/PlanKopf.tsx, frontend/src/fernmeldewesen/ausschnitt.ts, frontend/src/fernmeldewesen/lueckenFolge.ts, frontend/src/fernmeldewesen/useLueckenFolge.ts, frontend/src/fernmeldewesen/usePlanSicht.ts, frontend/src/fernmeldewesen/organigramm.ts, frontend/src/fernmeldewesen/OrganigrammAnsicht.tsx, frontend/src/fernmeldewesen/EinheitAnlegenModal.tsx]
+quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FunkplanTabelleAnsicht.tsx, frontend/src/fernmeldewesen/funkplanTabelle.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts, frontend/src/fernmeldewesen/eingabeAmOrt/, frontend/src/fernmeldewesen/PlanKopf.tsx, frontend/src/fernmeldewesen/ausschnitt.ts, frontend/src/fernmeldewesen/lueckenFolge.ts, frontend/src/fernmeldewesen/useLueckenFolge.ts, frontend/src/fernmeldewesen/usePlanSicht.ts, frontend/src/fernmeldewesen/organigramm.ts, frontend/src/fernmeldewesen/OrganigrammAnsicht.tsx, frontend/src/fernmeldewesen/EinheitAnlegenModal.tsx, frontend/src/fernmeldewesen/useFassungAmPlan.tsx, frontend/src/fernmeldewesen/FassungAusgebenDialog.tsx, frontend/src/fernmeldewesen/Fassungen.tsx, frontend/src/fernmeldewesen/fassungStand.ts, frontend/src/fernmeldewesen/fassungVergleich.ts, src/fernmeldewesen/fassung.rs]
 ---
 
 ## Überblick
@@ -88,6 +88,30 @@ Für Einsatzverwaltung und Führungspersonal:
 2. „In Lagebericht übernehmen“ legt einen Lagebericht „Funkplan …“ mit dem heutigen Stand an.
 3. „In Befehl übernehmen“ legt einen Befehl an, in dem der Funkplan unter „Führung und
    Kommunikation“ steht.
+
+### Eine Fassung ausgeben
+
+Für Einsatzverwaltung und Führungspersonal:
+
+1. Im Kommunikationsplan, im Funkplan oder in der Skizze im Kopf der Seite „Ausgeben …“ wählen.
+   Der Titel nennt die Nummer, die die Fassung bekommt.
+2. Unter „Pläne“ wählen, was ausgegeben wird: „Kommunikationsplan“, „Funkplan“,
+   „Fernmeldeskizze“. Der Plan der Seite ist vorgewählt.
+3. Unter „Ausschnitt“ „Gesamt“ oder „Abschnitt“ wählen; ein Abschnitt nimmt seine
+   Führungsstelle und seine Sprechgruppen mit.
+4. „Gültig ab“ prüfen; vorgegeben ist jetzt.
+5. Unter „Seit Fassung …“ stehen die Änderungen seit der letzten Fassung, bei der ersten
+   „Erste Fassung“. Unter „Lücken“ steht, wie viele offen sind; sie halten das Ausgeben nicht auf.
+6. „Ausgeben und drucken“ oder „Als PDF“ wählen. Die neue Fassung steht auf der Seite, der
+   Druckdialog öffnet sich.
+
+### Eine Fassung ansehen
+
+1. Im Kopf der Seite „Fassungen“ wählen. Die Liste nennt je Fassung Nummer, „gültig ab“,
+   Ausschnitt und Pläne, die geltende mit „gilt“, eine spätere mit „ab …“.
+2. Bei der Fassung „Ansehen“ wählen. Der Plan zeigt die Fassung, im Kopf stehen ihre Nummer,
+   „gültig ab“ und ihr Stand.
+3. „Arbeitsstand“ im Kopf führt zum heutigen Stand zurück.
 
 ### Teilnehmer einer Sprechgruppe hinzufügen und lösen
 
@@ -368,6 +392,24 @@ Auswahl stehen; „Zuordnen“ ist gesperrt, bis die Verbindung wieder steht.
   der Seite der Einheit. Das Anlegen, Ändern und Entfernen der Sprechgruppe selbst steht dort nicht.
   Der Kommunikationsplan geht nicht in den Lagebericht; er wird gedruckt.
 
+### Fassungen
+
+Eine Fassung hält Kommunikationsplan, Funkplan und Skizze so fest, wie sie beim Ausgeben
+waren, und ändert sich danach nie; zurückziehen oder löschen lässt sie sich nicht, eine
+Berichtigung ist die nächste Fassung. Die Nummern zählen je Einsatz. Festgehalten wird immer
+der ganze Einsatz; der Ausschnitt bestimmt nur, was die Fassung zeigt. Das Ausgeben steht mit
+Plänen, Ausschnitt, „gültig ab“, den Änderungen und der Zahl offener Lücken im
+Einsatztagebuch.
+
+Ausgeben darf, wer das Fernmeldewesen bearbeiten und alle Module lesen darf, aus denen die Pläne
+entstehen; sonst nennt die Meldung das fehlende Modul. Ansehen darf jede Fassung, wer das
+Fernmeldewesen lesen darf.
+
+Je Ausschnitt gilt die Fassung mit der höchsten Nummer, deren „gültig ab“ erreicht ist; für einen
+Abschnitt zählt auch eine Gesamtfassung. Im heutigen Stand nennt der Kopf die geltende Fassung
+und die Änderungen seitdem. Ein Ausdruck des heutigen Stands trägt „Arbeitsstand, keine Fassung“.
+Der Kommunikationsplan druckt quer; ob auf A4 oder A3, entscheidet der Druckdialog.
+
 ### Skizze als Anlage
 
 Lagebericht und Befehl können die Fernmeldeskizze mit „Fernmeldeskizze anfügen“ als Bild
@@ -381,6 +423,7 @@ gewählten Darstellung. Die frühere Darstellung „Sprechgruppen“ führt auf 
 ### Ohne Netz
 
 Der Kommunikationsplan bleibt ohne Netz lesbar, mit Besetzung; seine Bedienung ist dann gesperrt.
+„Ausgeben …“ ist ohne Netz gesperrt.
 Die eigene Führungsstelle hält die App ohne ihre Verbindungen vor: Nach einem Neuladen ohne Netz
 steht ihre Zeile mit Rufname da, ihre Verbindungen im Kommunikationsplan und ihr Telefon in der
 Funkplan-Tabelle als „nicht geladen“.

@@ -23,7 +23,7 @@ use crate::fernmeldewesen::fernmeldeskizze::{
     SkizzenLageKonflikt, SkizzenVerbindung, Verbindungsart, Verbindungsmedium, Verbindungsstatus,
     Verkehrsart, VsVermerk,
 };
-use crate::fernmeldewesen::kommunikation;
+use crate::fernmeldewesen::{fassung, kommunikation};
 use crate::live::LiveEvent;
 use crate::routes::support::{self, pflicht};
 
@@ -976,4 +976,44 @@ pub async fn fernmeldeskizze_bereich_entfernen(
     skizze::bereich_entfernen(&state.pool, einsatz_id, bid).await?;
     sse_fernmeldewesen(&state, einsatz_id);
     Ok(StatusCode::NO_CONTENT)
+}
+
+// ── Fassungen (LLH-2604, ADR-0183) ──────────────────────────────────────────────────────────
+//
+// Lesen am Fernmeldewesen, ohne die Modulrechte der Quellen: eine ausgegebene Fassung ist ein
+// verteiltes Dokument. Ausgeben verlangt Schreibrecht und Lesen in jeder sichtbaren Quelle
+// (`fassung::ausgeben`). Kein PATCH, kein DELETE.
+
+/// GET /api/incidents/{id}/staff/comms-editions — alle Fassungen ohne `daten`, neueste zuerst.
+pub async fn fassungen_liste(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Fernmeldewesen>,
+) -> Result<Json<Vec<fassung::FernmeldeFassungAnzeige>>, AppError> {
+    Ok(Json(fassung::liste(&state.pool, ctx.einsatz.id).await?))
+}
+
+/// GET /api/incidents/{id}/staff/comms-editions/{nummer} — eine Fassung mit `daten`.
+pub async fn fassung_laden(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Fernmeldewesen>,
+    PfadParam((_id, nummer)): PfadParam<(i64, i64)>,
+) -> Result<Json<fassung::FernmeldeFassungDokument>, AppError> {
+    fassung::laden(&state.pool, ctx.einsatz.id, nummer)
+        .await?
+        .map(Json)
+        .ok_or(AppError::NotFound)
+}
+
+/// POST /api/incidents/{id}/staff/comms-editions — „Ausgeben“: friert das Netz ein, schreibt die
+/// Fassung und einen ETB-Eintrag. 409, wenn inzwischen eine andere Fassung ausgegeben wurde.
+pub async fn fassung_ausgeben(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Fernmeldewesen>,
+    JsonBody(req): JsonBody<fassung::FernmeldeFassungNeu>,
+) -> Result<(StatusCode, Json<fassung::FernmeldeFassungDokument>), AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    let (dokument, etb_id) = fassung::ausgeben(&state.pool, &ctx, req).await?;
+    sse_fernmeldewesen(&state, einsatz_id);
+    state.live.publiziere(einsatz_id, etb_id);
+    Ok((StatusCode::CREATED, Json(dokument)))
 }
