@@ -21,7 +21,9 @@ import { useRundgang } from '../hilfe/rundgang/RundgangProvider';
 import { useViewport } from '../components/useViewport';
 import type { BefehlsGedaechtnis } from './useZuletztBefehle';
 import type { SchnellaktionZaehlung } from './useSchnellaktionZaehler';
-import type { Befehl, BefehlKontext, TastaturAktionen } from './typen';
+import type { Befehl, BefehlKontext, SchnellDialog, TastaturAktionen } from './typen';
+import { geraetDarf } from '../geraet/geraetSicht';
+import { ERINNERUNG_ANLEGEN_EVENT } from '../erinnerung/ereignis';
 
 /** Kein Gedächtnis übergeben → keine Gruppe, keine Aufzeichnung. EIN Objekt statt eines
  *  Vorgabewerts im Kopf: ein `{}` dort wäre je Render eine neue Identität und machte das
@@ -53,7 +55,7 @@ export function useBefehle(
 ): Befehl[] {
   const gedaechtnisOderLeer = gedaechtnis ?? OHNE_GEDAECHTNIS;
   const zaehlungOderLeer = zaehlung ?? OHNE_ZAEHLUNG;
-  const { benutzer } = useAuth();
+  const { benutzer, geraet } = useAuth();
   const { setModus } = useThemeMode();
   const { setDichte } = useDichte();
   // Wie `setDichte`: der Setter ist identitätsstabil, das Objekt von `useHelligkeit()` nicht.
@@ -95,6 +97,21 @@ export function useBefehle(
     [aktuellerEinsatz],
   );
   const darfZugriff = darfZugriffVerwalten(aktuellerEinsatz);
+  // Dialogzeilen (LLH-2312): der Dialog hängt am Einsatzrahmen, unterhalb der Palette; sie ruft ihn
+  // über ein Fensterereignis mit dem Einsatz. Ein Gerät legt nichts in fremden Modulen an.
+  const geraetDarfFremde = geraetDarf(geraet ?? null, 'fremde-module');
+  const oeffneDialog = useMemo(
+    () =>
+      einsatzId == null || !geraetDarfFremde
+        ? undefined
+        : (dialog: SchnellDialog) => {
+            if (dialog === 'erinnerung-anlegen')
+              window.dispatchEvent(
+                new CustomEvent(ERINNERUNG_ANLEGEN_EVENT, { detail: { einsatzId } }),
+              );
+          },
+    [einsatzId, geraetDarfFremde],
+  );
 
   /**
    * Der Speicher liegt in localStorage, nicht in React: gelesen wird bei JEDEM Render (höchstens
@@ -153,6 +170,7 @@ export function useBefehle(
         oeffneHilfe,
         starteRundgang,
         istBeruehrung,
+        oeffneDialog,
       }),
     // `setDichte` ist identitätsstabil, das Objekt aus `useDichte()` NICHT (je Aufruf frisch).
     // `gedaechtnis` als Ganzes: es ist beim Aufrufer memoisiert.
@@ -178,6 +196,7 @@ export function useBefehle(
       oeffneHilfe,
       starteRundgang,
       istBeruehrung,
+      oeffneDialog,
     ],
   );
 }

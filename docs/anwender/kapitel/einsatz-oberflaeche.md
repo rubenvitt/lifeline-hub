@@ -134,6 +134,9 @@ Auf schmalen Schirmen (Tablet hochkant, Telefon) stehen Kategorien und Module hi
    öffnet ihn in einem neuen Tab. **→** am Ende der Eingabe zeigt eine Vorschau, **Esc**
    schließt die Palette.
 
+„Erinnerung anlegen“ in der Palette springt nicht, sondern öffnet „Neue Erinnerung“ über der
+Seite; daneben steht sein Kürzel **Strg+Shift+E** (am Mac **⌘⇧E**).
+
 Ein Zeichen am Anfang der Eingabe grenzt die Suche ein: **>** nur Aktionen, **#** nur das
 Einsatztagebuch (`#42` findet Eintrag 42), **@** nur Personen und Kräfte. Auf einem Gerät mit
 Touch stehen diese Filter als Knöpfe am unteren Rand der Palette.
@@ -353,7 +356,8 @@ Von links nach rechts:
   auf die Lupe, erst dann kürzt der Name mit „…“. Ganz steht er im Tooltip.
 - **Suchen** öffnet die Sprungpalette. Am Touch-Gerät steht dort kein Tastenkürzel.
 - **Eingänge**: der Verlauf der eigenen Benachrichtigungen dieses Einsatzes; die Zahl darüber
-  nennt die ungelesenen Eingänge (siehe „Eingänge nachlesen“).
+  nennt die ungelesenen Eingänge (siehe „Eingänge nachlesen“). Über „Neu“ stehen die offenen
+  Erinnerungen (Kapitel [Erinnerungen](erinnerungen.md)); sie zählen nicht mit.
 - **Alarmzentrale**: Das erste Zeichen zeigt, ob der Browser Benachrichtigungen zeigen darf
   (Haken: erlaubt, Bildschirm: aus oder nicht verfügbar, Verbotsschild: blockiert), die Glocke, ob
   Alarmtöne zu hören sind. Ist alles in Ordnung, stehen beide nur als Zeichen; den

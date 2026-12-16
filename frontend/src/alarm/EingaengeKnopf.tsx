@@ -24,6 +24,7 @@ import { ladeHinweisInhalt, titelMit } from './hinweisInhalt';
 import { EINGAENGE_OEFFNEN_EVENT, eingaengeName, useKopfBuendelt } from './eingaenge';
 import { EINGANG_ARTEN, setzeStumm, useStummeArten } from './eingaengeStumm';
 import EingaengeZahl from './EingaengeZahl';
+import ErinnerungenBlock from '../erinnerung/ErinnerungenBlock';
 import { pushKanal } from './pushKanal';
 import { detailAmSchirm, useQuittiereNachNutzer } from './useBenachrichtigungen';
 import {
@@ -219,7 +220,15 @@ function StummListe() {
  * „Schreiben ohne Netz“), die Zahl fällt sofort. „Stumm“ klappt die Schalter für dieses Gerät auf
  * ({@link StummListe}, LLH-1421).
  */
-function VerlaufPaneel({ einsatzId, schliessen }: { einsatzId: number; schliessen: () => void }) {
+function VerlaufPaneel({
+  einsatzId,
+  offen,
+  schliessen,
+}: {
+  einsatzId: number;
+  offen: boolean;
+  schliessen: () => void;
+}) {
   const { token } = theme.useToken();
   const qc = useQueryClient();
   const { data, dataUpdatedAt, isPending, isError } = useBenachrichtigungVerlauf(einsatzId);
@@ -292,6 +301,9 @@ function VerlaufPaneel({ einsatzId, schliessen }: { einsatzId: number; schliesse
           Nicht gespeichert, bitte noch einmal.
         </div>
       )}
+      {/* Offene Erinnerungen von jeder Seite aus (LLH-2312, Variante B): zwischen Kopf und „Neu“,
+          am Handschirm unter den Alarmen. Ohne freies Modul steht nichts. */}
+      <ErinnerungenBlock einsatzId={einsatzId} offen={offen} schliessen={schliessen} />
       {isPending ? (
         <p style={{ color: token.colorTextSecondary }}>Wird geladen …</p>
       ) : isError && !data ? (
@@ -440,7 +452,7 @@ export default function EingaengeKnopf({ einsatzId }: { einsatzId: number }) {
   const schliessen = () => setOffen(false);
   const paneel = (
     <VerlaufOffen.Provider value={oeffnung}>
-      <VerlaufPaneel einsatzId={einsatzId} schliessen={schliessen} />
+      <VerlaufPaneel einsatzId={einsatzId} offen={offen} schliessen={schliessen} />
     </VerlaufOffen.Provider>
   );
 

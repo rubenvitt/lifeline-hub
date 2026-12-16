@@ -16,7 +16,7 @@ import { pflicht } from '../components/pflichtRegel';
 const { TextArea } = Input;
 
 /** Werte des Formulars; Zeiten sind Zeitpunkte, das Feld zeigt die Anzeigezone (LFH-692). */
-interface FormWerte {
+export interface ErinnerungFormWerte {
   titel: string;
   beschreibung: string;
   faellig: Dayjs | null;
@@ -36,7 +36,7 @@ interface FormWerte {
 const INTERVALL_MAX_MINUTEN = 7 * 24 * 60;
 
 /** Wiederholfelder einer Serie: meist dieselbe Funktion im selben Takt; der Anlass wechselt. */
-const UEBERNAHME: (keyof FormWerte & string)[] = ['empfaenger', 'intervall'];
+const UEBERNAHME: (keyof ErinnerungFormWerte & string)[] = ['empfaenger', 'intervall'];
 
 interface Props {
   senden: boolean;
@@ -56,54 +56,50 @@ interface Props {
   speicherung?: Speicherung;
 }
 
-export default function ErinnerungFormular({
-  senden,
-  onAnlegen,
-  card = true,
-  einsatzId,
-  speicherung,
-}: Props) {
-  const { token } = theme.useToken();
-  const [form] = Form.useForm<FormWerte>();
-  const funktionen = useFunktionsVorschlaege(einsatzId);
-
-  // Das `return` ist tragend: die Hülle lässt die Felder stehen, wenn die Zusage bricht.
-  const absenden = (w: FormWerte) => {
-    // Typ-Guard (die Pflicht-Rule deckt es ab). Ablehnen statt zurückkehren, sonst räumte die
-    // Hülle ein Formular, das nichts gespeichert hat.
-    if (!w.faellig) return Promise.reject(new Error('Keine Fälligkeit'));
-    const empfaenger = dekodiere(w.empfaenger?.[0] ?? '', funktionen.katalog);
-    return onAnlegen({
-      titel: w.titel.trim(),
-      beschreibung: w.beschreibung?.trim() || undefined,
-      faellig_at: alsBackendZeit(w.faellig),
-      intervall_minuten: w.intervall ?? undefined,
-      empfaenger_funktion: empfaenger.text,
-      empfaenger_funktion_code: empfaenger.funktion,
-    });
+/**
+ * Rechnet die Formularwerte in die Anlage um (geteilt mit dem Dialog „Neue Erinnerung“, LLH-2312).
+ * Lehnt ohne Fälligkeit ab, statt zurückzukehren: sonst räumte die Hülle ein Formular, das nichts
+ * gespeichert hat (die Pflicht-Regel deckt den Fall ab, das hier ist der Typ-Guard).
+ */
+export function erinnerungAusWerten(
+  w: ErinnerungFormWerte,
+  katalog: Parameters<typeof dekodiere>[1],
+): NeueErinnerung {
+  if (!w.faellig) throw new Error('Keine Fälligkeit');
+  const empfaenger = dekodiere(w.empfaenger?.[0] ?? '', katalog);
+  return {
+    titel: w.titel.trim(),
+    beschreibung: w.beschreibung?.trim() || undefined,
+    faellig_at: alsBackendZeit(w.faellig),
+    intervall_minuten: w.intervall ?? undefined,
+    empfaenger_funktion: empfaenger.text,
+    empfaenger_funktion_code: empfaenger.funktion,
   };
+}
 
-  const formular = (
-    <ErfassungsFormular<FormWerte>
-      form={form}
-      initialValues={{
-        titel: '',
-        beschreibung: '',
-        faellig: serverJetzt().add(VORGABE_FRIST_MINUTEN, 'minute'),
-        intervall: null,
-        empfaenger: [],
-      }}
-      onErfassen={absenden}
-      // Das Inline-Formular schließt nach dem Anlegen NICHT — Zuklappen ist ausdrückliche Nutzeraktion.
-      onFertig={() => {}}
-      laeuft={senden}
-      speicherung={speicherung}
-      speicherFehlerTitel="Erinnerung nicht angelegt"
-      speicherFehlerFallback="Anlegen fehlgeschlagen"
-      erfassenText="Erfassen"
-      serie
-      uebernahme={UEBERNAHME}
-    >
+/** Startwerte einer neuen Erinnerung: Fälligkeit jetzt plus Vorgabefrist nach der Serveruhr. */
+export function erinnerungStartwerte(titel = ''): ErinnerungFormWerte {
+  return {
+    titel,
+    beschreibung: '',
+    faellig: serverJetzt().add(VORGABE_FRIST_MINUTEN, 'minute'),
+    intervall: null,
+    empfaenger: [],
+  };
+}
+
+/**
+ * Die Felder einer neuen Erinnerung, ohne Hülle: das Modul setzt sie in sein Formular in der Seite,
+ * der Dialog „Neue Erinnerung“ (LLH-2312) in die Dialoghülle. Eine Quelle für beide.
+ */
+export function ErinnerungFelder({
+  funktionen,
+}: {
+  funktionen: ReturnType<typeof useFunktionsVorschlaege>;
+}) {
+  const { token } = theme.useToken();
+  return (
+    <>
       <Feld name="titel" label="Titel / Anlass" rules={[pflicht('Titel')]}>
         <Input aria-label="Titel" placeholder="z. B. Lagemeldung aller EA" />
       </Feld>
@@ -138,6 +134,40 @@ export default function ErinnerungFormular({
           placeholder="Funktion (z. B. S2) oder Freitext"
         />
       </Feld>
+    </>
+  );
+}
+
+export default function ErinnerungFormular({
+  senden,
+  onAnlegen,
+  card = true,
+  einsatzId,
+  speicherung,
+}: Props) {
+  const [form] = Form.useForm<ErinnerungFormWerte>();
+  const funktionen = useFunktionsVorschlaege(einsatzId);
+
+  // Das `return` ist tragend: die Hülle lässt die Felder stehen, wenn die Zusage bricht.
+  const absenden = (w: ErinnerungFormWerte) =>
+    Promise.resolve().then(() => onAnlegen(erinnerungAusWerten(w, funktionen.katalog)));
+
+  const formular = (
+    <ErfassungsFormular<ErinnerungFormWerte>
+      form={form}
+      initialValues={erinnerungStartwerte()}
+      onErfassen={absenden}
+      // Das Inline-Formular schließt nach dem Anlegen NICHT — Zuklappen ist ausdrückliche Nutzeraktion.
+      onFertig={() => {}}
+      laeuft={senden}
+      speicherung={speicherung}
+      speicherFehlerTitel="Erinnerung nicht angelegt"
+      speicherFehlerFallback="Anlegen fehlgeschlagen"
+      erfassenText="Erfassen"
+      serie
+      uebernahme={UEBERNAHME}
+    >
+      <ErinnerungFelder funktionen={funktionen} />
     </ErfassungsFormular>
   );
 

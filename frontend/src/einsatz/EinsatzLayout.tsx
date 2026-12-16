@@ -132,6 +132,7 @@ import { useModulZaehler } from './useModulZaehler';
 import { useGesperrteListenRaeumen } from './gesperrteListen';
 import { setzeAppBadge } from '../alarm/appBadge';
 import EingaengeKnopf from '../alarm/EingaengeKnopf';
+import { ErinnerungAnlegenProvider } from '../erinnerung/ErinnerungAnlegen';
 import { useUngeleseneEingaenge } from '../alarm/useBenachrichtigungVerlauf';
 import { einsatzKennung } from './einsatzKennung';
 import UnwetterHinweis from '../wetter/UnwetterHinweis';
@@ -585,318 +586,327 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
   }
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Header
-        ref={kopfRef}
-        data-lfh="rahmen-kopf"
-        style={{ ...KOPF_STIL, ...RAHMEN_KLEBT, top: kopfOben }}
-      >
-        {/* LINKE GRUPPE: Marke (bzw. Griff unter `lg`), Wortmarke, Einsatzkennung. Ab `lg` liegt
+    <ErinnerungAnlegenProvider einsatzId={einsatzId} einsatz={einsatz} freigaben={modulFreigaben}>
+      <Layout style={{ minHeight: '100vh' }}>
+        <Header
+          ref={kopfRef}
+          data-lfh="rahmen-kopf"
+          style={{ ...KOPF_STIL, ...RAHMEN_KLEBT, top: kopfOben }}
+        >
+          {/* LINKE GRUPPE: Marke (bzw. Griff unter `lg`), Wortmarke, Einsatzkennung. Ab `lg` liegt
            sie mit der Suche in einem Raster, das dem Namen Vorrang gibt (LLH-1726). Bei Platzmangel
            bricht die rechte Gruppe um. */}
-        <NameUndSuche
-          breit={breit && !ohneRahmen}
-          flex={kopfNameSucheFlex(token)}
-          spalten={kopfRasterSpalten(suchTrefflaeche(token))}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'stretch',
-              ...(breit ? {} : { flex: KOPF_NAME_FLEX_SCHMAL }),
-              // Boden = fester Teil plus Trefffläche des Namens (LFH-1126). Ab diesem Maß zählt der
-              // Umbruch (`flexWrap`), statt dass die Gruppe schrumpft und der Wechsler über die
-              // Suche läuft: in `handschuh` ist der feste Teil breiter als die Basis vorsieht.
-              minWidth: 'min-content',
-            }}
+          <NameUndSuche
+            breit={breit && !ohneRahmen}
+            flex={kopfNameSucheFlex(token)}
+            spalten={kopfRasterSpalten(suchTrefflaeche(token))}
           >
-            {breit ? (
-              <Markenzelle />
-            ) : (
-              // Ohne Trennlinie (LLH-2401): die Einsatzwahl daneben steht als Feld.
-              <div style={{ ...kopfZelleStil({ padding: 0 }, 'keiner'), flexShrink: 0 }}>
-                <Button
-                  type="text"
-                  ref={navGriff}
-                  data-lfh="navigation-oeffnen"
-                  aria-label="Navigation öffnen"
-                  // `flexShrink: 0`: sonst drückt der Inhalt daneben den Knopf auf dem Handschirm auf die halbe
-                  // Trefffläche. Die Farbe folgt dem dunklen Rahmengrund, nicht dem Modus.
-                  style={{
-                    width: navGriffMass(token),
-                    height: navGriffMass(token),
-                    flexShrink: 0,
-                    color: rahmenFarben.text,
-                  }}
-                  icon={<IconMenue size={22} />}
-                  onClick={() => {
-                    setSucheAusDrawer(false);
-                    setNavOffen(true);
-                  }}
-                />
-              </div>
-            )}
-            <div style={{ ...kopfZelleStil(zellToken), ...REST_STIL }}>
-              {/* Die Wortmarke erst ab `xxl` (LLH-1726, Spec `app-marke`): darunter gehört ihr Platz
-                dem Namen, zur Einsatzliste führt „Alle Einsätze …“ im Wechsler. */}
-              {abBreite('xxl') && !ohneRahmen && (
-                <>
-                  <Wortmarke />
-                  <span
-                    aria-hidden="true"
-                    style={{ width: 1, height: 18, flexShrink: 0, background: rahmenFarben.linie }}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'stretch',
+                ...(breit ? {} : { flex: KOPF_NAME_FLEX_SCHMAL }),
+                // Boden = fester Teil plus Trefffläche des Namens (LFH-1126). Ab diesem Maß zählt der
+                // Umbruch (`flexWrap`), statt dass die Gruppe schrumpft und der Wechsler über die
+                // Suche läuft: in `handschuh` ist der feste Teil breiter als die Basis vorsieht.
+                minWidth: 'min-content',
+              }}
+            >
+              {breit ? (
+                <Markenzelle />
+              ) : (
+                // Ohne Trennlinie (LLH-2401): die Einsatzwahl daneben steht als Feld.
+                <div style={{ ...kopfZelleStil({ padding: 0 }, 'keiner'), flexShrink: 0 }}>
+                  <Button
+                    type="text"
+                    ref={navGriff}
+                    data-lfh="navigation-oeffnen"
+                    aria-label="Navigation öffnen"
+                    // `flexShrink: 0`: sonst drückt der Inhalt daneben den Knopf auf dem Handschirm auf die halbe
+                    // Trefffläche. Die Farbe folgt dem dunklen Rahmengrund, nicht dem Modus.
+                    style={{
+                      width: navGriffMass(token),
+                      height: navGriffMass(token),
+                      flexShrink: 0,
+                      color: rahmenFarben.text,
+                    }}
+                    icon={<IconMenue size={22} />}
+                    onClick={() => {
+                      setSucheAusDrawer(false);
+                      setNavOffen(true);
+                    }}
                   />
-                </>
+                </div>
               )}
-              {/* Solange der Einsatz lädt, hält ein leerer Platz die Breite des Statuspunkts und
+              <div style={{ ...kopfZelleStil(zellToken), ...REST_STIL }}>
+                {/* Die Wortmarke erst ab `xxl` (LLH-1726, Spec `app-marke`): darunter gehört ihr Platz
+                dem Namen, zur Einsatzliste führt „Alle Einsätze …“ im Wechsler. */}
+                {abBreite('xxl') && !ohneRahmen && (
+                  <>
+                    <Wortmarke />
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 1,
+                        height: 18,
+                        flexShrink: 0,
+                        background: rahmenFarben.linie,
+                      }}
+                    />
+                  </>
+                )}
+                {/* Solange der Einsatz lädt, hält ein leerer Platz die Breite des Statuspunkts und
                 die Spinnerzelle die Höhe des Umschalters: Name und Punkt erscheinen dann, ohne
                 den Kopf zu verschieben (LFH-883). Auf 390 px fiel dieser Sprung sonst in
                 dasselbe Bild wie der Ortspfad der Seite und hob dessen Seiten-CLS auf 0,02. */}
-              {einsatz ? (
-                <StatusPunkt status={einsatz.status} />
-              ) : (
-                einsatzQuery.isLoading && <span aria-hidden="true" style={STATUSPUNKT_PLATZ} />
-              )}
-              {mittel && einsatzKennung(einsatz) && (
-                <span data-lfh="kopf-einsatznummer" style={EINSATZNUMMER_STIL}>
-                  {einsatzKennung(einsatz)}
-                </span>
-              )}
-              {mittel && !einsatz && einsatzQuery.isLoading && (
-                <span aria-hidden="true" style={{ ...EINSATZNUMMER_STIL, visibility: 'hidden' }}>
-                  {EINSATZNUMMER_PLATZHALTER}
-                </span>
-              )}
-              {/* Führung je Einsatz (LLH-1491): nur, wenn eine andere Instanz führt. Dann ist hier
+                {einsatz ? (
+                  <StatusPunkt status={einsatz.status} />
+                ) : (
+                  einsatzQuery.isLoading && <span aria-hidden="true" style={STATUSPUNKT_PLATZ} />
+                )}
+                {mittel && einsatzKennung(einsatz) && (
+                  <span data-lfh="kopf-einsatznummer" style={EINSATZNUMMER_STIL}>
+                    {einsatzKennung(einsatz)}
+                  </span>
+                )}
+                {mittel && !einsatz && einsatzQuery.isLoading && (
+                  <span aria-hidden="true" style={{ ...EINSATZNUMMER_STIL, visibility: 'hidden' }}>
+                    {EINSATZNUMMER_PLATZHALTER}
+                  </span>
+                )}
+                {/* Führung je Einsatz (LLH-1491): nur, wenn eine andere Instanz führt. Dann ist hier
                 alles nur zu lesen: `achtung` mit Wort. Führt diese Instanz, zeigt den Stand das
                 Paneel „Führung“ auf Einsatzdaten; der Kopf bleibt dem Einsatznamen. */}
-              {mittel && einsatz?.fuehrung && !einsatz.fuehrung.fuehrend && (
-                <span data-lfh="kopf-fuehrung">
-                  <Status
-                    groesse="klein"
-                    ton="achtung"
-                    wort={fuehrungBeiKurz(einsatz.fuehrung.bei)}
-                  />
-                </span>
-              )}
-              {/* Übung (LLH-1725, D5): ab `md` vor dem Namen; darunter trägt das klebende Band.
-                Fester Teil der Namensgruppe, kürzt nie (LLH-1726). */}
-              {mittel && <UebungsMarke einsatz={einsatz} />}
-              <div data-lfh="kopf-einsatzname" style={nameZelleStil(token)}>
-                {einsatzQuery.isLoading ? (
-                  <span
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      minHeight: token.controlHeight,
-                    }}
-                  >
-                    <Spin />
+                {mittel && einsatz?.fuehrung && !einsatz.fuehrung.fuehrend && (
+                  <span data-lfh="kopf-fuehrung">
+                    <Status
+                      groesse="klein"
+                      ton="achtung"
+                      wort={fuehrungBeiKurz(einsatz.fuehrung.bei)}
+                    />
                   </span>
-                ) : (
-                  <EinsatzSwitcher
-                    aktuellId={einsatzId}
-                    aktuellName={einsatz?.bezeichnung ?? 'Einsatz'}
-                  />
                 )}
+                {/* Übung (LLH-1725, D5): ab `md` vor dem Namen; darunter trägt das klebende Band.
+                Fester Teil der Namensgruppe, kürzt nie (LLH-1726). */}
+                {mittel && <UebungsMarke einsatz={einsatz} />}
+                <div data-lfh="kopf-einsatzname" style={nameZelleStil(token)}>
+                  {einsatzQuery.isLoading ? (
+                    <span
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        minHeight: token.controlHeight,
+                      }}
+                    >
+                      <Spin />
+                    </span>
+                  ) : (
+                    <EinsatzSwitcher
+                      aktuellId={einsatzId}
+                      aktuellName={einsatz?.bezeichnung ?? 'Einsatz'}
+                    />
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-          {/* SUCHZELLE ab `lg`: das Suchfeld als Auslöser der Palette. Sie trägt die Kopf-Polsterung
+            {/* SUCHZELLE ab `lg`: das Suchfeld als Auslöser der Palette. Sie trägt die Kopf-Polsterung
            (`kopfpolsterung.guard.test.ts` zählt genau diese Stelle). Als Größen-Container
            `kopfsuche`: ist sie schmal, bleibt vom Feld nur die Lupe (`CommandPaletteTrigger.css`).
            Unsichtbar, solange der Einsatz lädt, höchstens eine Sekunde (LLH-1726, `useSucheWartet`): mit dem Namen nimmt die Namensspalte ihre
            Eigenbreite, und die Suche rückte sonst nach rechts (CLS 0,0103 an der Umbruchkante). So
            erscheint sie gleich an ihrem Platz; ein Element, das erst sichtbar wird, verschiebt nichts. */}
-          {breit && !ohneRahmen && (
-            <div
-              data-lfh="kopf-suche"
-              style={{
-                minWidth: 0,
-                display: 'flex',
-                alignItems: 'center',
-                paddingInline: 'var(--lfh-kopf-polsterung)',
-                containerType: 'inline-size',
-                containerName: 'kopfsuche',
-                ...(sucheWartet ? { visibility: 'hidden' as const } : {}),
-              }}
-            >
-              <CommandPaletteTrigger />
-            </div>
-          )}
-          {/* Helfer-Alarm (LLH-2567) ab `lg` in der dritten Spalte des Rasters, rechts der Suche, nicht
+            {breit && !ohneRahmen && (
+              <div
+                data-lfh="kopf-suche"
+                style={{
+                  minWidth: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  paddingInline: 'var(--lfh-kopf-polsterung)',
+                  containerType: 'inline-size',
+                  containerName: 'kopfsuche',
+                  ...(sucheWartet ? { visibility: 'hidden' as const } : {}),
+                }}
+              >
+                <CommandPaletteTrigger />
+              </div>
+            )}
+            {/* Helfer-Alarm (LLH-2567) ab `lg` in der dritten Spalte des Rasters, rechts der Suche, nicht
               in der rechten Gruppe: deren Breite setzt die Umbruchkante, und der Knopf kommt erst mit
               dem Einsatz. Dort brach er den Kopf bei 1024 und 1280 px in zwei Zeilen und sprang an der
               Kante beim Laden (alpha rot 12.12.2026). Hier nimmt er zuerst der Suche Platz, dem Namen
               erst, wenn sie auf der Lupe steht; die Basis des Rasters hängt nicht an ihm. Darunter steht „Helfer alarmieren …“ im
               Bereich Helfer. */}
-          {breit && !ohneRahmen && einsatz && (
-            <HelferAlarmKopfKnopf einsatz={einsatz} zelle={kopfZelleStil(zellToken, 'anfang')} />
-          )}
-        </NameUndSuche>
-        {/* RECHTE GRUPPE: Zellen mit Haarlinien. Die Alarmzentrale steht in EIGENER Zelle — sie ZEIGT
+            {breit && !ohneRahmen && einsatz && (
+              <HelferAlarmKopfKnopf einsatz={einsatz} zelle={kopfZelleStil(zellToken, 'anfang')} />
+            )}
+          </NameUndSuche>
+          {/* RECHTE GRUPPE: Zellen mit Haarlinien. Die Alarmzentrale steht in EIGENER Zelle — sie ZEIGT
            einen Zustand — auf JEDER Breite und nennt ihn im Text: „blockiert" oder „stumm" darf im
            Einsatz nicht nur über ein Icon laufen. */}
-        <KopfRechts>
-          <div data-lfh="kopf-alarm" style={kopfZelleStil(zellToken)}>
-            {/* Eigener Provider (geteilter Query-Key, kein zweiter Abruf): der Kopf liegt außerhalb
+          <KopfRechts>
+            <div data-lfh="kopf-alarm" style={kopfZelleStil(zellToken)}>
+              {/* Eigener Provider (geteilter Query-Key, kein zweiter Abruf): der Kopf liegt außerhalb
                des Inhalts-Providers, und der Ablösungshinweis nennt eine Uhrzeit (LFH-692). */}
-            {/* Eingänge neben der Alarmzentrale (LLH-1143): beide ZEIGEN einen Zustand. */}
-            <EingaengeKnopf einsatzId={einsatzId} />
-            <EinsatzAnzeigeProvider einsatzId={einsatzId}>
-              <AlarmZentrale
-                einsatzId={einsatzId}
-                darfSichten={darfImEinsatzSchreiben(einsatz, 'meldungen')}
-                eingaengeUngelesen={ungelesen}
-                modulFreigaben={modulFreigaben}
-              />
-            </EinsatzAnzeigeProvider>
-          </div>
-          {/* Im Arbeitsmodus gibt es kein Raster mit Suche; dort steht der Helfer-Alarm hier. */}
-          {breit && ohneRahmen && einsatz && (
-            <HelferAlarmKopfKnopf einsatz={einsatz} zelle={kopfZelleStil(zellToken)} />
-          )}
-          <SyncAnzeige liveErwartet kompakt={!mittel} />
-          <AnmeldungEndetHinweis kompakt={!mittel} />
-          {/* Am Handy ist die Uhr die letzte Zelle; Suche und Benutzermenü stehen dort in der
-              Navigation (LLH-1728, D3), sonst bliebe der Kopf zweizeilig. */}
-          {/* Die Uhr folgt der Darstellung des Einsatzes, wenn das Gerät nichts wählt (LLH-1750). */}
-          <EinsatzAnzeigeProvider einsatzId={einsatzId}>
-            <Uhr zelle={zellToken} trenner={mittel ? 'ende' : 'keiner'} />
-          </EinsatzAnzeigeProvider>
-          {mittel && !breit && !ohneRahmen && (
-            <div style={kopfZelleStil(zellToken)}>
-              <CommandPaletteTrigger />
+              {/* Eingänge neben der Alarmzentrale (LLH-1143): beide ZEIGEN einen Zustand. */}
+              <EingaengeKnopf einsatzId={einsatzId} />
+              <EinsatzAnzeigeProvider einsatzId={einsatzId}>
+                <AlarmZentrale
+                  einsatzId={einsatzId}
+                  darfSichten={darfImEinsatzSchreiben(einsatz, 'meldungen')}
+                  eingaengeUngelesen={ungelesen}
+                  modulFreigaben={modulFreigaben}
+                />
+              </EinsatzAnzeigeProvider>
             </div>
-          )}
-          {/* Hilfe zur Seite (LLH-1824) erst ab `xl`: darunter bräche sie den Kopf mit den
+            {/* Im Arbeitsmodus gibt es kein Raster mit Suche; dort steht der Helfer-Alarm hier. */}
+            {breit && ohneRahmen && einsatz && (
+              <HelferAlarmKopfKnopf einsatz={einsatz} zelle={kopfZelleStil(zellToken)} />
+            )}
+            <SyncAnzeige liveErwartet kompakt={!mittel} />
+            <AnmeldungEndetHinweis kompakt={!mittel} />
+            {/* Am Handy ist die Uhr die letzte Zelle; Suche und Benutzermenü stehen dort in der
+              Navigation (LLH-1728, D3), sonst bliebe der Kopf zweizeilig. */}
+            {/* Die Uhr folgt der Darstellung des Einsatzes, wenn das Gerät nichts wählt (LLH-1750). */}
+            <EinsatzAnzeigeProvider einsatzId={einsatzId}>
+              <Uhr zelle={zellToken} trenner={mittel ? 'ende' : 'keiner'} />
+            </EinsatzAnzeigeProvider>
+            {mittel && !breit && !ohneRahmen && (
+              <div style={kopfZelleStil(zellToken)}>
+                <CommandPaletteTrigger />
+              </div>
+            )}
+            {/* Hilfe zur Seite (LLH-1824) erst ab `xl`: darunter bräche sie den Kopf mit den
               längsten Störungswörtern um (820 px Finger, 1024 px Maus; `alarmton-freischalten`).
               Von `md` bis `xl` steht „Hilfe zu dieser Seite“ im Benutzermenü, am Handy im Fuß der
               Navigation. */}
-          {weit && !ohneRahmen && (
-            <div style={kopfZelleStil(zellToken)}>
-              <HilfeKnopf />
-            </div>
-          )}
-          {mittel && !ohneRahmen && (
-            <div
-              style={{ ...kopfZelleStil(zellToken, 'keiner'), paddingInlineStart: token.paddingXS }}
-            >
-              {/* Das Etikett hält seine Breite: die Funktion kommt erst mit dem Einsatz (LLH-1272). */}
-              <BenutzerMenu
-                funktion={einsatz?.meine_funktion}
-                hasFixedWidth
-                hilfeDaneben
-                hilfeZurSeite={!weit}
-              />
-            </div>
-          )}
-          {/* Arbeitsmodus (LLH-2305): der Rückweg als letzte Zelle; unter `md` nur das Symbol,
-              sonst bräche der einzeilige Handykopf. */}
-          {ohneRahmen && (
-            <div style={kopfZelleStil(zellToken, 'keiner')}>
-              <Button
-                type="text"
-                data-lfh="arbeitsmodus-verlassen"
-                aria-label="Arbeitsmodus verlassen"
-                icon={<IconPfeileEinwaerts size={20} />}
-                onClick={arbeitsmodus.verlassen}
-                style={{ color: rahmenFarben.text, minHeight: suchTrefflaeche(token) }}
+            {weit && !ohneRahmen && (
+              <div style={kopfZelleStil(zellToken)}>
+                <HilfeKnopf />
+              </div>
+            )}
+            {mittel && !ohneRahmen && (
+              <div
+                style={{
+                  ...kopfZelleStil(zellToken, 'keiner'),
+                  paddingInlineStart: token.paddingXS,
+                }}
               >
-                {mittel ? 'Arbeitsmodus verlassen' : null}
-              </Button>
-            </div>
-          )}
-        </KopfRechts>
-      </Header>
-      {/* Übung (LLH-1725, Spec `uebungsmarke`, D4): direkt unter dem Kopf, klebt in jeder Breite
+                {/* Das Etikett hält seine Breite: die Funktion kommt erst mit dem Einsatz (LLH-1272). */}
+                <BenutzerMenu
+                  funktion={einsatz?.meine_funktion}
+                  hasFixedWidth
+                  hilfeDaneben
+                  hilfeZurSeite={!weit}
+                />
+              </div>
+            )}
+            {/* Arbeitsmodus (LLH-2305): der Rückweg als letzte Zelle; unter `md` nur das Symbol,
+              sonst bräche der einzeilige Handykopf. */}
+            {ohneRahmen && (
+              <div style={kopfZelleStil(zellToken, 'keiner')}>
+                <Button
+                  type="text"
+                  data-lfh="arbeitsmodus-verlassen"
+                  aria-label="Arbeitsmodus verlassen"
+                  icon={<IconPfeileEinwaerts size={20} />}
+                  onClick={arbeitsmodus.verlassen}
+                  style={{ color: rahmenFarben.text, minHeight: suchTrefflaeche(token) }}
+                >
+                  {mittel ? 'Arbeitsmodus verlassen' : null}
+                </Button>
+              </div>
+            )}
+          </KopfRechts>
+        </Header>
+        {/* Übung (LLH-1725, Spec `uebungsmarke`, D4): direkt unter dem Kopf, klebt in jeder Breite
          unter den übrigen Rahmenquellen. Beim Realeinsatz steht nichts, auch kein Platzhalter. */}
-      <UebungsBand einsatz={einsatz} />
-      {/* Alarmzone (LLH-1735, Spec `benachrichtigungen`, „Alarmzone verdeckt nichts“): direkt unter
+        <UebungsBand einsatz={einsatz} />
+        {/* Alarmzone (LLH-1735, Spec `benachrichtigungen`, „Alarmzone verdeckt nichts“): direkt unter
          Kopf und Übungsband, klebt darunter und schiebt den Inhalt. Unter `md` trägt die Leiste am
          Handschirm die Alarme (`alarm/HandyLeiste.tsx`). */}
-      <AlarmZone nurAbMd />
-      {/* Warnung, keine Sackgasse: ohne Freigaben fällt `istModulSichtbar` nach OFFEN, jedes
+        <AlarmZone nurAbMd />
+        {/* Warnung, keine Sackgasse: ohne Freigaben fällt `istModulSichtbar` nach OFFEN, jedes
          ausgeblendete oder gesperrte Modul stünde stumm bedienbar in der Navigation. Ein stiller
          Fehlschlag sähe aus wie eine Konfiguration, die niemand gesetzt hat. `warning`, weil Rot der
          Gefahr vorbehalten ist. Nur der Zustand und der Knopf, keine Folgenerklärung (LFH-1078). */}
-      {/* LLH-1491: eine gültige Notübernahme wartet auf die Einsatzleitung. */}
-      {einsatz?.fuehrung?.offen && (
-        <EinsatzAnzeigeProvider einsatzId={einsatzId}>
-          <FuehrungHinweisband einsatz={einsatz} />
-        </EinsatzAnzeigeProvider>
-      )}
-      {/* LLH-2074: das Push-Relais sperrt einen Hub, über den die Hinweise reisen; nur Einsatzleitung
+        {/* LLH-1491: eine gültige Notübernahme wartet auf die Einsatzleitung. */}
+        {einsatz?.fuehrung?.offen && (
+          <EinsatzAnzeigeProvider einsatzId={einsatzId}>
+            <FuehrungHinweisband einsatz={einsatz} />
+          </EinsatzAnzeigeProvider>
+        )}
+        {/* LLH-2074: das Push-Relais sperrt einen Hub, über den die Hinweise reisen; nur Einsatzleitung
          und Admins der Einsatz-Org sehen es (im Band geprüft). */}
-      {einsatz?.ios_push_hub_gesperrt?.length ? (
-        <EinsatzAnzeigeProvider einsatzId={einsatzId}>
-          <IosPushHubBand einsatz={einsatz} />
-        </EinsatzAnzeigeProvider>
-      ) : null}
-      {/* Helfer-App: wartende Helfer, nur für die Einsatzleitung (im Band geprüft). */}
-      {einsatz && <HelferWartenBand einsatz={einsatz} />}
-      {/* Auch ohne Netz angehalten und ohne Stand (LLH-2376): dann fehlen die Freigaben ebenso. */}
-      {(modulFreigabenQuery.isError || angehaltenOhneStand(modulFreigabenQuery)) && (
-        <Alert
-          type="warning"
-          showIcon
-          banner
-          title="Modulfreigaben nicht geladen"
-          action={
-            <Button onClick={() => void modulFreigabenQuery.refetch()}>Erneut abrufen</Button>
-          }
-        />
-      )}
-      {/* Am Spiegel (LLH-1492, D13): Herkunft, Stand des Abgleichs und die eigenen Anträge, über
-         jeder Einsatzseite. Ohne Spiegel rendert es nichts. */}
-      <SpiegelBand einsatz={einsatz} />
-      {/* `hasSider` ist tragend: weder Rail noch Panel ist eine antd-Seitenspalte, ohne das Attribut
-         stapelten die Spalten untereinander. */}
-      <Layout hasSider>
-        {breit && !ohneRahmen && (
-          <IconRail
-            kategorien={kategorien}
-            aktiveKategorie={offeneKategorie ?? aktiveKategorie}
-            onKategorieKlick={onKategorieKlick}
-            kategoriePfad={kategoriePfad}
-            panel={
-              offeneKategorie
-                ? { offen: !panelEingeklappt, onUmschalten: panelUmschalten }
-                : undefined
+        {einsatz?.ios_push_hub_gesperrt?.length ? (
+          <EinsatzAnzeigeProvider einsatzId={einsatzId}>
+            <IosPushHubBand einsatz={einsatz} />
+          </EinsatzAnzeigeProvider>
+        ) : null}
+        {/* Helfer-App: wartende Helfer, nur für die Einsatzleitung (im Band geprüft). */}
+        {einsatz && <HelferWartenBand einsatz={einsatz} />}
+        {/* Auch ohne Netz angehalten und ohne Stand (LLH-2376): dann fehlen die Freigaben ebenso. */}
+        {(modulFreigabenQuery.isError || angehaltenOhneStand(modulFreigabenQuery)) && (
+          <Alert
+            type="warning"
+            showIcon
+            banner
+            title="Modulfreigaben nicht geladen"
+            action={
+              <Button onClick={() => void modulFreigabenQuery.refetch()}>Erneut abrufen</Button>
             }
           />
         )}
-        {breit && !ohneRahmen && offeneKategorie && !panelEingeklappt && (
-          <ModulPanel
-            einsatzId={einsatzId}
-            titel={kategorien.find((k) => k.key === offeneKategorie)!.label}
-            einsatz={einsatz}
-            module={navigationsModule(offeneKategorie)}
-            freigaben={modulFreigaben}
-            zaehler={modulZaehler}
-            aktiverModulKey={aktuellesModul?.key ?? null}
-            onModulKlick={onModulKlick}
-            sprungmarken={sprungmarkenNachKategorie(offeneKategorie)}
-            onSprungKlick={onSprungKlick}
-          />
-        )}
-        {/* Ziel des Sprunglinks zum Inhalt (nufmon70 D2): Kopf, Rail und Modulpanel liegen davor. */}
-        <Content {...sprungzielInhalt} style={{ padding: 'var(--lfh-seiten-polsterung)' }}>
-          <EinsatzAnzeigeProvider einsatzId={einsatzId}>
-            <EinsatzRahmenProvider value={einsatz}>
-              {/* Auch während des Ladens: die Seite zeigt unter `md` nur den Rückweg (LLH-1728, D6). */}
-              <ImEinsatzRahmenProvider value>
-                <ArbeitsmodusProvider value={arbeitsmodus}>
-                  <NichtGefundenProvider value={nichtGefundenMarke}>
-                    {/* Neue Unwetterwarnung am Einsatzort → ein Hinweis in der AlarmZentrale (LFH-663).
+        {/* Am Spiegel (LLH-1492, D13): Herkunft, Stand des Abgleichs und die eigenen Anträge, über
+         jeder Einsatzseite. Ohne Spiegel rendert es nichts. */}
+        <SpiegelBand einsatz={einsatz} />
+        {/* `hasSider` ist tragend: weder Rail noch Panel ist eine antd-Seitenspalte, ohne das Attribut
+         stapelten die Spalten untereinander. */}
+        <Layout hasSider>
+          {breit && !ohneRahmen && (
+            <IconRail
+              kategorien={kategorien}
+              aktiveKategorie={offeneKategorie ?? aktiveKategorie}
+              onKategorieKlick={onKategorieKlick}
+              kategoriePfad={kategoriePfad}
+              panel={
+                offeneKategorie
+                  ? { offen: !panelEingeklappt, onUmschalten: panelUmschalten }
+                  : undefined
+              }
+            />
+          )}
+          {breit && !ohneRahmen && offeneKategorie && !panelEingeklappt && (
+            <ModulPanel
+              einsatzId={einsatzId}
+              titel={kategorien.find((k) => k.key === offeneKategorie)!.label}
+              einsatz={einsatz}
+              module={navigationsModule(offeneKategorie)}
+              freigaben={modulFreigaben}
+              zaehler={modulZaehler}
+              aktiverModulKey={aktuellesModul?.key ?? null}
+              onModulKlick={onModulKlick}
+              sprungmarken={sprungmarkenNachKategorie(offeneKategorie)}
+              onSprungKlick={onSprungKlick}
+            />
+          )}
+          {/* Ziel des Sprunglinks zum Inhalt (nufmon70 D2): Kopf, Rail und Modulpanel liegen davor. */}
+          <Content {...sprungzielInhalt} style={{ padding: 'var(--lfh-seiten-polsterung)' }}>
+            <EinsatzAnzeigeProvider einsatzId={einsatzId}>
+              <EinsatzRahmenProvider value={einsatz}>
+                {/* Auch während des Ladens: die Seite zeigt unter `md` nur den Rückweg (LLH-1728, D6). */}
+                <ImEinsatzRahmenProvider value>
+                  <ArbeitsmodusProvider value={arbeitsmodus}>
+                    <NichtGefundenProvider value={nichtGefundenMarke}>
+                      {/* Neue Unwetterwarnung am Einsatzort → ein Hinweis in der AlarmZentrale (LFH-663).
                Im Rahmen, weil nur er für den ganzen Einsatz steht; im Provider, weil der Text
                Zeitzone und Zeitformat des Einsatzes trägt. */}
-                    <UnwetterHinweis
-                      einsatzId={einsatzId}
-                      benutzer={benutzer}
-                      freigaben={modulFreigaben}
-                    />
-                    {/* Modulwächter (LFH-888, Spec `modul-freigabe`, D1 in
+                      <UnwetterHinweis
+                        einsatzId={einsatzId}
+                        benutzer={benutzer}
+                        freigaben={modulFreigaben}
+                      />
+                      {/* Modulwächter (LFH-888, Spec `modul-freigabe`, D1 in
                `openspec/changes/archive/2026-10-04-lfh-888-modulwaechter-gesperrte-sprungziele/design.md`):
                meldet der Server für das Modul der Route `zugriff: false`, steht der Hinweis an der
                Stelle der Seite — auch für Unterrouten (`modulAusPfad`). Solange die Freigaben laden, wartet der
@@ -904,91 +914,92 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
                raus); Einsatzdaten und Einstellungen sind nie gesperrt und warten nicht. Ein
                gescheiterter oder pausierter Abruf (offline) sperrt nicht, dann bleibt der
                403-Zustand der Seite das Netz. */}
-                    {aktuellesModul &&
-                    istModulAusblendbar(aktuellesModul.key) &&
-                    modulFreigabenQuery.isLoading ? (
-                      <div data-testid="modulwaechter-laedt">
-                        <SeitenSkeleton />
-                      </div>
-                    ) : aktuellesModul && istModulGesperrt(aktuellesModul, modulFreigaben) ? (
-                      <GesperrtesModul
-                        einsatzId={einsatzId}
-                        modul={aktuellesModul}
-                        freigaben={modulFreigaben!}
-                        darfFreigabenVerwalten={darfModuleVerwalten(einsatz, benutzer)}
-                        liestNicht={!liestModul(einsatz, benutzer, aktuellesModul.key)}
-                      />
-                    ) : (
-                      // Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec
-                      // `seiten-zustaende`): nach Wächter und Sperre, damit beide Vorrang behalten.
-                      <ModulWechselGerippe modul={aktuellesModul}>
-                        <Outlet />
-                      </ModulWechselGerippe>
-                    )}
-                  </NichtGefundenProvider>
-                </ArbeitsmodusProvider>
-              </ImEinsatzRahmenProvider>
-            </EinsatzRahmenProvider>
-          </EinsatzAnzeigeProvider>
-        </Content>
-      </Layout>
-      {/* Nur im Schmal-Zweig vorhanden und OHNE Vorab-Rendern, sonst stünde die Navigation doppelt im
+                      {aktuellesModul &&
+                      istModulAusblendbar(aktuellesModul.key) &&
+                      modulFreigabenQuery.isLoading ? (
+                        <div data-testid="modulwaechter-laedt">
+                          <SeitenSkeleton />
+                        </div>
+                      ) : aktuellesModul && istModulGesperrt(aktuellesModul, modulFreigaben) ? (
+                        <GesperrtesModul
+                          einsatzId={einsatzId}
+                          modul={aktuellesModul}
+                          freigaben={modulFreigaben!}
+                          darfFreigabenVerwalten={darfModuleVerwalten(einsatz, benutzer)}
+                          liestNicht={!liestModul(einsatz, benutzer, aktuellesModul.key)}
+                        />
+                      ) : (
+                        // Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec
+                        // `seiten-zustaende`): nach Wächter und Sperre, damit beide Vorrang behalten.
+                        <ModulWechselGerippe modul={aktuellesModul}>
+                          <Outlet />
+                        </ModulWechselGerippe>
+                      )}
+                    </NichtGefundenProvider>
+                  </ArbeitsmodusProvider>
+                </ImEinsatzRahmenProvider>
+              </EinsatzRahmenProvider>
+            </EinsatzAnzeigeProvider>
+          </Content>
+        </Layout>
+        {/* Nur im Schmal-Zweig vorhanden und OHNE Vorab-Rendern, sonst stünde die Navigation doppelt im
          Baum. `destroyOnHidden`, damit ein „ist zu"-Assert etwas belegt. */}
-      {!breit && (
-        <Drawer
-          placement="left"
-          title="Navigation"
-          // `size`, nicht `width` (in antd 6 abgekündigt); antd reicht den CSS-Ausdruck durch.
-          size={`min(${navDrawerBreite}px, calc(100vw - ${navDrawerRand}px))`}
-          open={navOffen}
-          onClose={() => setNavOffen(false)}
-          focusable={{ focusTriggerAfterClose: !sucheAusDrawer }}
-          destroyOnHidden
-          // Der Schließer folgt der Staffel wie der Hamburger, der ihn öffnet (LFH-384).
-          styles={{ close: { minWidth: navGriffMass(token), minHeight: navGriffMass(token) } }}
-          // Am Handy trägt die Navigation auch, was im Kopf keinen Platz hat (LLH-1728, D3).
-          footer={
-            mittel ? undefined : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: token.marginXS }}>
-                <HilfeKnopf beschriftet onVorOeffnen={() => setNavOffen(false)} />
-                <BenutzerMenu funktion={einsatz?.meine_funktion} hilfeDaneben inNavigation />
-              </div>
-            )
-          }
-        >
-          {!mittel && (
-            <Button
-              block
-              icon={<IconLupe size={20} />}
-              onClick={() => {
-                setSucheAusDrawer(true);
-                setNavOffen(false);
-                palette.oeffne(navGriff.current);
-              }}
-              // Dieselbe Trefffläche wie der Griff „Menü“ (A1, LFH-384), wie vorher im Kopf.
-              style={{
-                height: navGriffMass(token),
-                justifyContent: 'flex-start',
-                marginBlockEnd: token.marginSM,
-              }}
-            >
-              Suchen
-            </Button>
-          )}
-          <ModulAkkordeon
-            einsatzId={einsatzId}
-            kategorien={kategorien}
-            offeneKategorie={offeneKategorie}
-            aktiverModulKey={aktuellesModul?.key ?? null}
-            freigaben={modulFreigaben}
-            zaehler={modulZaehler}
-            onKategorieKlick={onDrawerKategorieKlick}
-            onModulKlick={onModulKlick}
-            onSprungKlick={onSprungKlick}
-          />
-        </Drawer>
-      )}
-    </Layout>
+        {!breit && (
+          <Drawer
+            placement="left"
+            title="Navigation"
+            // `size`, nicht `width` (in antd 6 abgekündigt); antd reicht den CSS-Ausdruck durch.
+            size={`min(${navDrawerBreite}px, calc(100vw - ${navDrawerRand}px))`}
+            open={navOffen}
+            onClose={() => setNavOffen(false)}
+            focusable={{ focusTriggerAfterClose: !sucheAusDrawer }}
+            destroyOnHidden
+            // Der Schließer folgt der Staffel wie der Hamburger, der ihn öffnet (LFH-384).
+            styles={{ close: { minWidth: navGriffMass(token), minHeight: navGriffMass(token) } }}
+            // Am Handy trägt die Navigation auch, was im Kopf keinen Platz hat (LLH-1728, D3).
+            footer={
+              mittel ? undefined : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: token.marginXS }}>
+                  <HilfeKnopf beschriftet onVorOeffnen={() => setNavOffen(false)} />
+                  <BenutzerMenu funktion={einsatz?.meine_funktion} hilfeDaneben inNavigation />
+                </div>
+              )
+            }
+          >
+            {!mittel && (
+              <Button
+                block
+                icon={<IconLupe size={20} />}
+                onClick={() => {
+                  setSucheAusDrawer(true);
+                  setNavOffen(false);
+                  palette.oeffne(navGriff.current);
+                }}
+                // Dieselbe Trefffläche wie der Griff „Menü“ (A1, LFH-384), wie vorher im Kopf.
+                style={{
+                  height: navGriffMass(token),
+                  justifyContent: 'flex-start',
+                  marginBlockEnd: token.marginSM,
+                }}
+              >
+                Suchen
+              </Button>
+            )}
+            <ModulAkkordeon
+              einsatzId={einsatzId}
+              kategorien={kategorien}
+              offeneKategorie={offeneKategorie}
+              aktiverModulKey={aktuellesModul?.key ?? null}
+              freigaben={modulFreigaben}
+              zaehler={modulZaehler}
+              onKategorieKlick={onDrawerKategorieKlick}
+              onModulKlick={onModulKlick}
+              onSprungKlick={onSprungKlick}
+            />
+          </Drawer>
+        )}
+      </Layout>
+    </ErinnerungAnlegenProvider>
   );
 }
 
