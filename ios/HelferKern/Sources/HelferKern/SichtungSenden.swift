@@ -165,11 +165,16 @@ public struct Sendebody: Encodable, Equatable, Sendable {
         public var clientId: String
         public var kategorie: Sichtungskategorie?
         public var zeitpunkt: Date
+        /// Geführte Vorsichtung (LLH-2449): `method`, `reason`, `bleeding_controlled`.
+        public var vorsichtung: Vorsichtung? = nil
 
         enum CodingKeys: String, CodingKey {
             case clientId = "client_id"
             case kategorie = "category"
             case zeitpunkt = "at"
+            case verfahren = "method"
+            case grund = "reason"
+            case blutungGestoppt = "bleeding_controlled"
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -177,6 +182,7 @@ public struct Sendebody: Encodable, Equatable, Sendable {
             try c.encode(clientId, forKey: .clientId)
             try c.encode(kategorie, forKey: .kategorie)
             try c.encode(zeitpunkt, forKey: .zeitpunkt)
+            try vorsichtung?.schreib(&c, verfahren: .verfahren, grund: .grund, blutung: .blutungGestoppt)
         }
     }
 
@@ -420,7 +426,9 @@ extension Sichtungslage {
                 clientId: p.clientId, nummer: p.nummer, art: p.art, notiz: p.notiz, lat: p.fundort?.lat,
                 lon: p.fundort?.lon,
                 sichtungen: p.sichtungen.map {
-                    .init(clientId: $0.clientId, kategorie: $0.kategorie, zeitpunkt: $0.zeitpunkt)
+                    .init(
+                        clientId: $0.clientId, kategorie: $0.kategorie, zeitpunkt: $0.zeitpunkt,
+                        vorsichtung: $0.vorsichtung)
                 })
         }
         return Sendeauftrag(

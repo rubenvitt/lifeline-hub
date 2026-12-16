@@ -43,6 +43,8 @@ import { ZahlFeld } from '../../components/ZahlFeld';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { serverJetzt } from '../../offline/serveruhr';
+import { Select } from '../../components/Select';
+import { VORSICHTUNG_OPTIONEN } from '../../personen/vorsichtung';
 
 /** Vorgabe des Servers für ein leeres Einsatznummer-Präfix (`einsatz/nummer.rs`, `PRAEFIX_VORGABE`). */
 const EINSATZ_PRAEFIX_VORGABE = 'E-';
@@ -318,6 +320,18 @@ export default function EinsatzDefaults() {
             </Feld>
             <Feld label="Auch Personen orten" name="ortung_personen" valuePropName="checked">
               <Switch disabled={!darf || !ortungAn} />
+            </Feld>
+          </Formularpaneel>
+
+          {/* Geführte Vorsichtung (LLH-2449): eine Vorgabe sperrt die Wahl am Handy. */}
+          <Formularpaneel titel="Sichtung in der Helfer-App">
+            <Feld label="Vorsichtung" name="vorsichtung_verfahren">
+              <Select
+                allowClear
+                disabled={!darf}
+                placeholder="Keine Vorgabe"
+                options={VORSICHTUNG_OPTIONEN}
+              />
             </Feld>
           </Formularpaneel>
 

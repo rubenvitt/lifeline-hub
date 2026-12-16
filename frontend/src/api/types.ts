@@ -290,6 +290,9 @@ export interface OrgEinstellungenUpdate {
   ortung_im_einsatz?: boolean;
   /** „Auch Personen orten“; nur zusammen mit `ortung_im_einsatz` (sonst 422). */
   ortung_personen?: boolean;
+  /** Vorgabe der geführten Vorsichtung in der Helfer-App (LLH-2449): Kennung der Fassung aus
+   *  `src/helfer/vorsichtung.json`; null = keine Vorgabe, die Wahl bleibt am Handy. */
+  vorsichtung_verfahren: string | null;
 }
 
 /** Benötigte Rolle eines Moduls (Spec `modul-freigabe`, LFH-1150); `null` = frei. Der Server

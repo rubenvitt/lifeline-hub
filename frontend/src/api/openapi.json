@@ -13246,7 +13246,8 @@
           "state",
           "org_name",
           "shared",
-          "last_end_reason"
+          "last_end_reason",
+          "triage_method"
         ],
         "properties": {
           "last_end_reason": {
@@ -13269,6 +13270,13 @@
           },
           "state": {
             "$ref": "#/components/schemas/GeraetZustand"
+          },
+          "triage_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Vorsichtungsverfahren, das die Organisation vorgibt (LLH-2449, Kennung aus\n`src/helfer/vorsichtung.json`); `null` = keine Vorgabe, das Handy wählt selbst."
           }
         }
       },
@@ -19592,6 +19600,13 @@
             "format": "int64",
             "description": "Skelett-Frist in Tagen ab Abschluss (LFH-750); fehlt = das Skelett bleibt unbegrenzt."
           },
+          "vorsichtung_verfahren": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Vorsichtungsverfahren für die Helfer-App (LLH-2449, Kennung aus\n`src/helfer/vorsichtung.json`); `null` = keine Vorgabe."
+          },
           "zeitdarstellung": {
             "oneOf": [
               {
@@ -24361,6 +24376,13 @@
             ],
             "description": "Namentliche Bestätigung am Gerät (LFH-1046): Name der bestätigenden Person."
           },
+          "blutung_gestoppt": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Während der Vorsichtung wurde eine kritische Blutung gestoppt; fehlt sonst."
+          },
           "eingegangen_at": {
             "type": [
               "string",
@@ -24378,6 +24400,13 @@
           "gesichtet_von": {
             "type": "integer",
             "format": "int64"
+          },
+          "grund": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Schritt, an dem die Checkliste endete, oder `sonst`; den Text liest die Oberfläche aus\nderselben Datei."
           },
           "herkunft": {
             "type": [
@@ -24409,6 +24438,13 @@
           "person_id": {
             "type": "integer",
             "format": "int64"
+          },
+          "verfahren": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Geführte Vorsichtung der Helfer-App (LLH-2449): Kennung des Verfahrens in seiner Fassung\n(`src/helfer/vorsichtung.json`, z. B. `prior-2018`); fehlt bei Flächenwahl."
           }
         }
       },

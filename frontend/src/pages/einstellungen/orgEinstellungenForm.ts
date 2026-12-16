@@ -59,6 +59,8 @@ export interface FormWerteEinsatz {
   ortung_im_einsatz: boolean;
   /** „Auch Personen orten“; gesperrt, solange `ortung_im_einsatz` aus ist. */
   ortung_personen: boolean;
+  /** Vorsichtung in der Helfer-App (LLH-2449); leer = keine Vorgabe. */
+  vorsichtung_verfahren?: string;
   /** Dauer und Rechtsgrundlage je Datenkategorie (LFH-749); leere Dauer = keine eigene Frist. */
   kategorien?: Partial<Record<Datenkategorie, KategorieFormWert>>;
 }
@@ -91,6 +93,7 @@ export function zuUpdate(e: OrgEinstellungen): OrgEinstellungenUpdate {
     br_wartezeit_schwelle_min: e.br_wartezeit_schwelle_min ?? null,
     // 0 = aus; null/1 = an (Default an).
     auto_etb_eintraege: e.auto_etb_eintraege !== 0,
+    vorsichtung_verfahren: e.vorsichtung_verfahren ?? null,
   };
 }
 
@@ -135,6 +138,7 @@ export function normalisiereEinsatz(
   | 'aufbewahrung_kategorien'
   | 'ortung_im_einsatz'
   | 'ortung_personen'
+  | 'vorsichtung_verfahren'
 > {
   return {
     retention_dauer_tage: w.retention_dauer_tage ?? null,
@@ -153,6 +157,7 @@ export function normalisiereEinsatz(
     ortung_im_einsatz: w.ortung_im_einsatz,
     // Spiegel von `routes::org_einstellungen::setzen`: Personen nur mit Ortung im Einsatz.
     ortung_personen: w.ortung_im_einsatz && w.ortung_personen,
+    vorsichtung_verfahren: w.vorsichtung_verfahren || null,
   };
 }
 
@@ -202,6 +207,7 @@ export function initialEinsatz(e: OrgEinstellungen): FormWerteEinsatz {
     auto_etb_eintraege: e.auto_etb_eintraege !== 0,
     ortung_im_einsatz: e.ortung_im_einsatz,
     ortung_personen: e.ortung_im_einsatz && e.ortung_personen,
+    vorsichtung_verfahren: e.vorsichtung_verfahren ?? undefined,
     kategorien: Object.fromEntries(
       (e.aufbewahrung_kategorien ?? []).map((v) => [
         v.kategorie,

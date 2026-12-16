@@ -26,13 +26,14 @@ const VOLL = {
   rueckmeldung_frist_min: 25,
   br_wartezeit_schwelle_min: 90,
   auto_etb_eintraege: 0,
+  vorsichtung_verfahren: 'prior-2018',
   geocoder_url: 'https://geo.example',
   geaendert_at: null,
   geaendert_von: null,
 } as unknown as OrgEinstellungen;
 
 describe('zuUpdate', () => {
-  it('mappt alle 17 Felder aus dem geladenen Zustand (auto_etb 0 → false)', () => {
+  it('mappt alle 18 Felder aus dem geladenen Zustand (auto_etb 0 → false)', () => {
     expect(zuUpdate(VOLL)).toEqual({
       zeitzone: 'Europe/Berlin',
       zeitdarstellung: 'datum_uhrzeit',
@@ -55,6 +56,8 @@ describe('zuUpdate', () => {
       rueckmeldung_frist_min: 25,
       br_wartezeit_schwelle_min: 90,
       auto_etb_eintraege: false,
+      // Der PUT ersetzt alles: fehlte es hier, leerte jedes Speichern die Vorgabe (LLH-2449).
+      vorsichtung_verfahren: 'prior-2018',
       // Die Geocoder-URL hat einen eigenen Schreibweg und fehlt im PUT (LLH-2183).
     });
     expect(zuUpdate(VOLL)).not.toHaveProperty('geocoder_url');
@@ -122,6 +125,7 @@ describe('normalisiereEinsatz', () => {
       aufbewahrung_kategorien: [],
       ortung_im_einsatz: false,
       ortung_personen: false,
+      vorsichtung_verfahren: null,
     });
   });
 

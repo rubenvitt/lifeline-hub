@@ -131,6 +131,37 @@ describe('PersonVerlauf', () => {
     expect(renderVerlauf(person).container.textContent).not.toContain('Helfer-App');
   });
 
+  it('zeigt Verfahren und Grund der geführten Vorsichtung (LLH-2449)', () => {
+    const mit = renderVerlauf({
+      ...person,
+      sichtungen: [
+        {
+          ...person.sichtungen[0],
+          herkunft: 'helfer_app',
+          verfahren: 'prior-2018',
+          grund: 'atmung',
+          blutung_gestoppt: true,
+        },
+      ],
+    });
+    const zeilen = [...mit.container.querySelectorAll('li')].map((li) => li.textContent ?? '');
+    expect(zeilen[2]).toContain('PRIOR: Atemstörung · Blutung gestoppt · über Helfer-App');
+    mit.unmount();
+    const sonst = renderVerlauf({
+      ...person,
+      sichtungen: [{ ...person.sichtungen[0], verfahren: 'mstart-by-2025', grund: 'sonst' }],
+    });
+    expect(sonst.container.textContent).toContain('mSTaRT: Keiner der Punkte');
+    expect(sonst.container.textContent).not.toContain('Blutung gestoppt');
+    sonst.unmount();
+    // Eine Fassung, die die Oberfläche nicht kennt, zeigt nichts statt einer Kennung.
+    const fremd = renderVerlauf({
+      ...person,
+      sichtungen: [{ ...person.sichtungen[0], verfahren: 'neu-2030', grund: 'x' }],
+    });
+    expect(fremd.container.querySelector('[data-lfh="vorsichtung"]')).toBeNull();
+  });
+
   it('rendert den Zeitstempel taktisch (DTG), nicht als Wire-String', () => {
     const { container } = renderVerlauf(person);
     const text = container.textContent ?? '';

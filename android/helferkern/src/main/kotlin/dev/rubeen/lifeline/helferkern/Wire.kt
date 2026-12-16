@@ -106,6 +106,8 @@ data class GeraetSelbst(
     val shared: Boolean,
     /** Warum die jüngste Kopplung der letzten 24 Stunden endete (`HelferEndeGrund`), sonst `null`. */
     @SerialName("last_end_reason") val lastEndReason: String? = null,
+    /** Vorgabe der Organisation für die geführte Vorsichtung (LLH-2449); `null` = eigene Wahl. */
+    @SerialName("triage_method") val triageMethod: String? = null,
 ) {
     val freischaltung: Freischaltung? get() = Freischaltung.ausWire(state)
 }

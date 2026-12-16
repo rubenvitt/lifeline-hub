@@ -137,6 +137,8 @@ pub const BESCHREIBUNGEN: &[ArtBeschreibung] = &[
             "ortung_bestaetigt_at",
             // PZC-Liste (LLH-2549): am Spiegel gilt dieselbe Leitstelle wie am Hub.
             "pzc_liste",
+            // Vorsichtung der Helfer-App (LLH-2449): dieselbe Vorgabe wie am Hub.
+            "vorsichtung_verfahren",
         ],
         verweise: &[],
         quali_soll: None,

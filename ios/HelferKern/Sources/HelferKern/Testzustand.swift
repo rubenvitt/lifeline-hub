@@ -60,6 +60,12 @@ public enum Testzustand: String, CaseIterable, Sendable {
     case sichtungVerbunden = "sichtung-verbunden"
     case sichtungVorgemerkt = "sichtung-vorgemerkt"
     case sichtungNichtZustellbar = "sichtung-nicht-zustellbar"
+    // Geführte Vorsichtung (LLH-2449): Lagefragen vor dem ersten geführten Patienten, eine Frage
+    // von PRIOR, die Flächen mit dem Vorschlag und das Blatt „Vorsichtung“ über der Übersicht.
+    case sichtenLage = "sichten-lage"
+    case sichtenGefuehrt = "sichten-gefuehrt"
+    case sichtenVorschlag = "sichten-vorschlag"
+    case sichtungVorsichtung = "sichtung-vorsichtung"
     // Alarmierung (ADR-0176, LLH-2569; Android dieselben, LLH-2568): Zuhause mit der Karte
     // „Alarmierung“ an, die Karte mit dem wichtigsten Hinweis (iOS: Critical Alerts fehlen), die
     // Alarmseite eines offenen Alarms und dieselbe mit der Antwort „Komme in 10 min“.

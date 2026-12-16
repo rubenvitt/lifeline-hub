@@ -65,6 +65,16 @@ pub struct SichtungEingabe {
     pub category: Option<String>,
     /// Uhrzeit des Handys (ISO-8601).
     pub at: String,
+    /// Geführte Vorsichtung (LLH-2449): Kennung des Verfahrens in seiner Fassung, z. B.
+    /// `prior-2018` (`src/helfer/vorsichtung.json`). Nur, wenn die Kategorie der Vorschlag war.
+    #[serde(default)]
+    pub method: Option<String>,
+    /// Schritt, an dem die Checkliste endete, oder `sonst`; nur mit `method`.
+    #[serde(default)]
+    pub reason: Option<String>,
+    /// Eine kritische Blutung wurde während der Vorsichtung gestoppt; nur mit `method`.
+    #[serde(default)]
+    pub bleeding_controlled: Option<bool>,
 }
 
 /// Art der Nummer: aus der Patiententasche oder vorläufig vom Handy vergeben.
@@ -99,6 +109,8 @@ pub struct Sichtung {
     pub kategorie: Option<Sichtungskategorie>,
     /// Umgerechnet auf die Uhr des Servers, Drahtform UTC.
     pub zeitpunkt: String,
+    /// Geführte Vorsichtung (LLH-2449), geprüft gegen `vorsichtung.json`.
+    pub vorsichtung: Option<crate::helfer::vorsichtung::Vorsichtung>,
 }
 
 /// Bereitet eine PAT-Nummer auf (Antwort Ruben 04.12.: „Vorschlag nehmen“), gleich in App und
@@ -239,9 +251,17 @@ pub fn pruefe(body: SendungBody, jetzt: DateTime<Utc>) -> Result<Sendung, AppErr
                         .ok_or_else(|| abgewiesen(&pid, "unbekannte Sichtungskategorie"))?,
                 ),
             };
+            let vorsichtung = crate::helfer::vorsichtung::pruefe(
+                s.method.as_deref(),
+                s.reason.as_deref(),
+                s.bleeding_controlled,
+                s.category.as_deref(),
+            )
+            .map_err(|grund| abgewiesen(&pid, grund))?;
             sichtungen.push(Sichtung {
                 client_id: sid,
                 kategorie,
+                vorsichtung,
                 zeitpunkt: korrigiere(&s.at, &body.sent_at, jetzt)
                     .map_err(|_| abgewiesen(&pid, "Zeitpunkt ungültig"))?,
             });
@@ -700,6 +720,7 @@ pub async fn uebernehmen_tx(
                         herkunft: Some(sichtung_repo::HerkunftSichtung {
                             name: herkunft_name,
                         }),
+                        vorsichtung: s.vorsichtung.as_ref(),
                         ..sichtung_repo::NeueSichtung::default()
                     },
                     akteur,

@@ -801,10 +801,12 @@ schritt_20() {
 }
 
 schritt_21() {
-  echo "==> [21/$SCHRITTE] Native Design-Tokens der Helfer-Apps: Tokens.swift und Tokens.kt aus tokens.json (Helfer-App)"
+  echo "==> [21/$SCHRITTE] Native Design-Tokens und Vorsichtungsverfahren der Helfer-Apps aus ihrer Quelle (Helfer-App, LLH-2449)"
   # Erzeugt beide Dateien neu und vergleicht sie mit dem Repo (scripts/design/tokens-nativ.mjs):
   # ein geänderter Token der Oberfläche, dessen native Ausgabe niemand nachzieht, wird rot.
   "$ROOT/scripts/check-design-tokens-nativ.sh"
+  # Die Verfahren der geführten Vorsichtung (LLH-2449) aus src/helfer/vorsichtung.json, gleiches Muster.
+  "$ROOT/scripts/check-vorsichtung-nativ.sh"
 }
 
 schritt_22() {

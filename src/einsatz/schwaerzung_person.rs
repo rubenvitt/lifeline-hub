@@ -179,6 +179,9 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
             ("notiz", Mit),
             ("bestaetigt_name", Ohne(O_BESTAETIGT)),
             ("herkunft_name", Ohne(O_SICHTENDE)),
+            // Geführte Vorsichtung (LLH-2449): Grund und gestoppte Blutung gehören zur Person.
+            ("grund", Mit),
+            ("blutung_gestoppt", Mit),
         ],
     },
     PersonenBezug {
@@ -361,6 +364,8 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
             ("bestaetigt_name", Mit),
             ("notiz", Ohne(O_BEHANDELT)),
             ("herkunft_name", Ohne(O_SICHTENDE)),
+            ("grund", Ohne(O_BEHANDELT)),
+            ("blutung_gestoppt", Ohne(O_BEHANDELT)),
         ],
     },
     PersonenBezug {
