@@ -115,7 +115,7 @@ export default function FassungAusgebenDialog({
     <ErfassungsModal<Werte>
       offen
       titel={
-        <span style={{ display: 'flex', justifyContent: 'space-between', gap: token.marginSM }}>
+        <span style={{ display: 'flex', alignItems: 'baseline', gap: token.marginSM }}>
           Ausgeben
           <span style={{ color: rollen.gedaempft, fontWeight: 'normal' }}>
             wird Fassung <span style={monoStil('mono')}>{nummer}</span>
