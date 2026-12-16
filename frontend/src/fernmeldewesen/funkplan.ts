@@ -1,26 +1,8 @@
 import { ZUSTAND_GRUND, type AbrufZustand } from '../api/abrufZustand';
 import { md } from '../lib/markdown';
-import type {
-  Einheit,
-  EinsatzFahrzeug,
-  EinsatzPersonal,
-  Einsatzabschnitt,
-  KommunikationsVerbindung,
-  Sprechgruppe,
-} from '../api/types';
-import { mitBetriebsart, teileSprechgruppen } from '../components/kommunikationsmittel';
-import { telefonVerbindungen } from '../components/verbindungen';
-import {
-  einsatzleiterDarstellung,
-  einsatzleiterKurz,
-  type EinsatzleiterDarstellung,
-} from '../einsatz/einsatzleiter';
-import type { Fernmeldenetz, NetzStelle } from './fernmeldeskizze';
-import {
-  FUEHRUNGSSTELLE_STELLE,
-  fuehrungsstelleErfasst,
-  type FuehrungsstelleQuelle,
-} from '../einsatz/fuehrungsstelle';
+import type { Einheit, EinsatzFahrzeug, Einsatzabschnitt, Sprechgruppe } from '../api/types';
+import type { Fernmeldenetz } from './fernmeldeskizze';
+import { fuehrungsstelleErfasst, type FuehrungsstelleQuelle } from '../einsatz/fuehrungsstelle';
 import {
   abschnitteOhneSprechgruppe,
   einheitenOhneFunkrufname,
@@ -28,277 +10,30 @@ import {
   einheitenOhneTelefon,
   lokaleSprechgruppenOhneZuordnung,
   verbindungenOhneGemeinsameSprechgruppe,
-  type KanalTeilnehmer,
   type Luecke,
   type Verbindung,
   type WeitereKanalQuellen,
 } from './luecken';
 import { type Quelle } from '../api/abrufZustand';
-import { nichtGeladen } from '../offline/lagebildKuerzung';
+import type { FunkplanBlock, FunkplanTabelle, FunkplanTabellenZeile } from './funkplanTabelle';
+import { bedingungszeichenText } from './skizzenZeichen';
 
 /**
- * Der Funkplan des Sachgebiets S6 (FwDV 100 Anlage 5, LFH-548) als reine Ableitung aus den
- * geladenen Listen. Keine eigene Datenhaltung: was hier steht, steht so an Abschnitt, Einheit,
- * Fahrzeug und Personal (Migrationen 0047/0073/0086) und an der eigenen Führungsstelle (0145).
+ * Quellen, Lücken und Übernahme des Funkplans (S6, LFH-548). Die Tabelle selbst baut seit
+ * LLH-2602 `funkplanTabelle.ts` (je Sprechgruppe ein Block, DV 810.3 Anlage 7); hier stehen die
+ * Quellen, die Lückenrechnung für Seite und Lagevortrag (LFH-869) und der Wortlaut für Lagebericht
+ * und Befehl. Keine eigene Datenhaltung.
  *
- * Herleitung: `openspec/changes/archive/2026-09-30-lfh-548-funkplan/design.md` (D3, D6),
  * Führungsstelle: `openspec/changes/archive/2026-10-04-lfh-849-eigene-fuehrungsstelle/design.md` (D4).
  */
-
-export type FunkplanArt = 'fuehrungsstelle' | 'abschnitt' | 'einheit' | 'fahrzeug' | 'sammel';
-
-/** Leiter/Führer einer Zeile. `zustand`: die Quelle fehlt, es ist KEIN leerer Bestand. */
-export type Leitung =
-  | { art: 'name'; namen: string[] }
-  | { art: 'leer' }
-  | { art: 'zustand'; zustand: Exclude<AbrufZustand, 'daten'> };
-
-/**
- * Eine Zeile des Baums. EIN Typ für alle Ebenen, weil `Datensicht.baum` Kinder desselben Typs
- * verlangt (`KinderFeld<T>`); `art` unterscheidet.
- */
-export interface FunkplanZeile {
-  /** Über alle Ebenen eindeutig: `fs`, `ab-<id>`, `eh-<id>`, `fz-<id>`, `sammel`. */
-  key: string;
-  art: FunkplanArt;
-  /** Datenbank-ID der Quelle — nur für Deeplinks, nie für die Anzeige. */
-  id: number | null;
-  /** Menschenlesbare Kennung: Name bzw. beim Fahrzeug der Funkrufname. */
-  stelle: string;
-  /** Beim Fahrzeug der Fahrzeugtyp, sonst `null`. */
-  stelleZusatz: string | null;
-  /**
-   * Führungsstelle: Rufname · Abschnitt: Rufname, sonst Kurzbezeichnung (LLH-1134) · Einheit:
-   * Funkrufname · Fahrzeug: OPTA. Nie geraten.
-   */
-  rufname: string | null;
-  leitung: Leitung;
-  tmo: string[];
-  dmo: string[];
-  /**
-   * Telefon (Festnetz, Mobil) aus den Verbindungen des Datensatzes (LLH-1134). Personenbezogen:
-   * nur Anzeige und Druck, nie Lagebericht (D5).
-   */
-  telefon: KommunikationsVerbindung[];
-  /**
-   * Die Verbindungen sind ohne Netz nicht geladen (LLH-2492, gekürzte Führungsstelle): die Zelle
-   * sagt „nicht geladen“, nicht „—“. Fehlt sonst.
-   */
-  telefonNichtGeladen?: true;
-  children?: FunkplanZeile[];
-}
 
 export interface FunkplanQuellen {
   abschnitte: Quelle<Einsatzabschnitt>;
   einheiten: Quelle<Einheit>;
   fahrzeuge: Quelle<EinsatzFahrzeug>;
-  personal: Quelle<EinsatzPersonal>;
   sprechgruppen: Quelle<Sprechgruppe>;
   /** Die eigene Führungsstelle (LFH-849): eine Angabe, keine Liste. */
   fuehrungsstelle: FuehrungsstelleQuelle;
-}
-
-export const SAMMEL_STELLE = 'Ohne Abschnitt / Einheit';
-
-function leitungAus(name: string | null | undefined): Leitung {
-  return name ? { art: 'name', namen: [name] } : { art: 'leer' };
-}
-
-function funk(sprechgruppen: readonly Sprechgruppe[]): Pick<FunkplanZeile, 'tmo' | 'dmo'> {
-  const { tmo, dmo } = teileSprechgruppen(sprechgruppen);
-  return { tmo: tmo.map((s) => s.bezeichnung), dmo: dmo.map((s) => s.bezeichnung) };
-}
-
-function mitKindern(zeile: FunkplanZeile, kinder: FunkplanZeile[]): FunkplanZeile {
-  // Ohne Kinder KEIN leeres Feld: antd zeichnet sonst einen Aufklapppfeil ins Leere.
-  return kinder.length > 0 ? { ...zeile, children: kinder } : zeile;
-}
-
-function gruppiere<T, K>(liste: readonly T[], schluessel: (x: T) => K): Map<K, T[]> {
-  const m = new Map<K, T[]>();
-  for (const x of liste) {
-    const k = schluessel(x);
-    const bisher = m.get(k);
-    if (bisher) bisher.push(x);
-    else m.set(k, [x]);
-  }
-  return m;
-}
-
-function einsatzleiterLeitung(d: EinsatzleiterDarstellung): Leitung {
-  return d.art === 'erfasst' ? { art: 'name', namen: [einsatzleiterKurz(d)] } : { art: 'leer' };
-}
-
-/** Die Zeile der eigenen Führungsstelle — nur, wenn sie geladen und erfasst ist (D4). */
-function fuehrungsstelleZeile(q: FuehrungsstelleQuelle): FunkplanZeile | null {
-  const fs = q.zustand === 'daten' ? q.daten : null;
-  if (!fs || !fuehrungsstelleErfasst(fs)) return null;
-  return {
-    key: 'fs',
-    art: 'fuehrungsstelle',
-    id: null,
-    stelle: FUEHRUNGSSTELLE_STELLE,
-    // Die Bezeichnung (LFH-1181) steht wie der Typ einer Fahrzeugzeile im Zusatz; nie abgeleitet.
-    stelleZusatz: fs.bezeichnung?.trim() || null,
-    rufname: fs.rufname ?? null,
-    // Der Einsatzleiter der Führungsstelle (LFH-1199), dargestellt wie in Kopfleiste und
-    // Organigramm; nie aus App-Rolle oder Stab-Besetzung.
-    leitung: einsatzleiterLeitung(einsatzleiterDarstellung(q)),
-    ...funk(fs.sprechgruppen),
-    telefon: telefonVerbindungen(fs.verbindungen),
-    ...(nichtGeladen(fs, 'verbindungen') ? { telefonNichtGeladen: true as const } : {}),
-  };
-}
-
-export function baueFunkplan(q: FunkplanQuellen): FunkplanZeile[] {
-  const abschnitteDa = q.abschnitte.zustand === 'daten';
-  const einheitenDa = q.einheiten.zustand === 'daten';
-  const fahrzeugeDa = q.fahrzeuge.zustand === 'daten';
-  const abschnitte = abschnitteDa ? q.abschnitte.daten : [];
-  const einheiten = einheitenDa ? q.einheiten.daten : [];
-  // Fahrzeuge der Führungsstelle stehen unter ihrer Zeile und nirgends sonst (LFH-1106); ohne
-  // Zeile bleiben sie, wo sie ohne Zuordnung stünden.
-  const fsBasis = fuehrungsstelleZeile(q.fuehrungsstelle);
-  const fsIds = new Set(
-    fsBasis && q.fuehrungsstelle.zustand === 'daten'
-      ? (q.fuehrungsstelle.daten?.fahrzeug_ids ?? [])
-      : [],
-  );
-  const alleFahrzeuge = fahrzeugeDa ? q.fahrzeuge.daten : [];
-  const fsFahrzeuge = alleFahrzeuge.filter((f) => fsIds.has(f.id));
-  const fahrzeuge = alleFahrzeuge.filter((f) => !fsIds.has(f.id));
-
-  // ── Fahrzeugführer: Besatzung mit Position „Führer“ (Migration 0072) ─────────────────────────
-  const fuehrerJeFahrzeug = gruppiere(
-    q.personal.zustand === 'daten'
-      ? q.personal.daten.filter((p) => p.fahrzeug_id != null && p.staerke_position === 'fuehrer')
-      : [],
-    (p) => p.fahrzeug_id!,
-  );
-  const fahrzeugLeitung = (ef: EinsatzFahrzeug): Leitung => {
-    if (q.personal.zustand !== 'daten') return { art: 'zustand', zustand: q.personal.zustand };
-    const namen = (fuehrerJeFahrzeug.get(ef.id) ?? []).map((p) => p.name);
-    return namen.length > 0 ? { art: 'name', namen } : { art: 'leer' };
-  };
-
-  const fahrzeugZeile = (ef: EinsatzFahrzeug): FunkplanZeile => ({
-    key: `fz-${ef.id}`,
-    art: 'fahrzeug',
-    id: ef.id,
-    stelle: ef.funkrufname,
-    stelleZusatz: ef.fahrzeugtyp ?? null,
-    rufname: ef.opta ?? null,
-    leitung: fahrzeugLeitung(ef),
-    tmo: [],
-    dmo: [],
-    telefon: [],
-  });
-
-  // ── Einheiten: Untereinheiten unter ihrer Einheit, Fahrzeuge unter ihrer Einheit ─────────────
-  const einheitIds = new Set(einheiten.map((e) => e.id));
-  const fahrzeugeJeEinheit = gruppiere(
-    fahrzeuge.filter((f) => f.einheit_id != null && einheitIds.has(f.einheit_id)),
-    (f) => f.einheit_id!,
-  );
-  const istUntereinheit = (e: Einheit) =>
-    e.ueber_einheit_id != null && einheitIds.has(e.ueber_einheit_id);
-  const untereinheiten = gruppiere(einheiten.filter(istUntereinheit), (e) => e.ueber_einheit_id!);
-
-  const einheitZeile = (e: Einheit): FunkplanZeile =>
-    mitKindern(
-      {
-        key: `eh-${e.id}`,
-        art: 'einheit',
-        id: e.id,
-        stelle: e.name,
-        stelleZusatz: null,
-        rufname: e.funkrufname ?? null,
-        leitung: leitungAus(e.fuehrer_name),
-        ...funk(e.sprechgruppen),
-        telefon: telefonVerbindungen(e.verbindungen),
-      },
-      [
-        ...(untereinheiten.get(e.id) ?? []).map(einheitZeile),
-        ...(fahrzeugeJeEinheit.get(e.id) ?? []).map(fahrzeugZeile),
-      ],
-    );
-
-  // ── Abschnitte: Waisen-Promotion wie `baueKraeftebild` ───────────────────────────────────────
-  const abschnittIds = new Set(abschnitte.map((a) => a.id));
-  const istUnterabschnitt = (a: Einsatzabschnitt) =>
-    a.ueber_abschnitt_id != null && abschnittIds.has(a.ueber_abschnitt_id);
-  const unterabschnitte = gruppiere(
-    abschnitte.filter(istUnterabschnitt),
-    (a) => a.ueber_abschnitt_id!,
-  );
-  const obersteEinheiten = einheiten.filter((e) => !istUntereinheit(e));
-  const einheitenJeAbschnitt = gruppiere(
-    obersteEinheiten.filter((e) => e.abschnitt_id != null && abschnittIds.has(e.abschnitt_id)),
-    (e) => e.abschnitt_id!,
-  );
-
-  const abschnittZeile = (a: Einsatzabschnitt): FunkplanZeile =>
-    mitKindern(
-      {
-        key: `ab-${a.id}`,
-        art: 'abschnitt',
-        id: a.id,
-        stelle: a.name,
-        stelleZusatz: null,
-        rufname: a.rufname?.trim() || a.kurzbezeichnung || null,
-        leitung: leitungAus(a.leiter_name),
-        // Aus den Zuordnungen (0073), nie aus `sprechgruppe_tmo/_dmo` (0047, eingefroren).
-        ...funk(a.sprechgruppen),
-        telefon: telefonVerbindungen(a.verbindungen),
-      },
-      [
-        ...(unterabschnitte.get(a.id) ?? []).map(abschnittZeile),
-        ...(einheitenJeAbschnitt.get(a.id) ?? []).map(einheitZeile),
-      ],
-    );
-
-  // ── Wurzeln und Sammelknoten ─────────────────────────────────────────────────────────────────
-  // Fehlt eine ganze Ebene (gesperrt/nicht geladen), rücken ihre Kinder an die Wurzel: sie sind
-  // nicht heimatlos, ihre Heimat ist nur nicht sichtbar. Den Grund nennt die Seite oberhalb.
-  const wurzeln: FunkplanZeile[] = abschnitte
-    .filter((a) => !istUnterabschnitt(a))
-    .map(abschnittZeile);
-  const heimatlos: FunkplanZeile[] = [];
-
-  const einheitenOhneAbschnitt = obersteEinheiten.filter(
-    (e) => e.abschnitt_id == null || !abschnittIds.has(e.abschnitt_id),
-  );
-  (abschnitteDa ? heimatlos : wurzeln).push(...einheitenOhneAbschnitt.map(einheitZeile));
-
-  const fahrzeugeOhneEinheit = fahrzeuge.filter(
-    (f) => f.einheit_id == null || !einheitIds.has(f.einheit_id),
-  );
-  (einheitenDa ? heimatlos : wurzeln).push(...fahrzeugeOhneEinheit.map(fahrzeugZeile));
-
-  if (heimatlos.length > 0) {
-    wurzeln.push({
-      key: 'sammel',
-      art: 'sammel',
-      id: null,
-      stelle: SAMMEL_STELLE,
-      stelleZusatz: null,
-      rufname: null,
-      leitung: { art: 'leer' },
-      tmo: [],
-      dmo: [],
-      telefon: [],
-      children: heimatlos,
-    });
-  }
-  // Die Führungsstelle steht VOR den Wurzeln, nicht über ihnen: der Baum bleibt gleich dem
-  // Organigramm, die Verbindung zu den obersten Abschnitten urteilt die Lücke (D5).
-  const fs = fsBasis && mitKindern(fsBasis, fsFahrzeuge.map(fahrzeugZeile));
-  return fs ? [fs, ...wurzeln] : wurzeln;
-}
-
-/** Schlüssel aller Knoten mit Kindern — der Druck klappt alles auf. */
-export function aufklappbareSchluessel(zeilen: readonly FunkplanZeile[]): string[] {
-  return zeilen.flatMap((z) => (z.children ? [z.key, ...aufklappbareSchluessel(z.children)] : []));
 }
 
 // ── Lücken ─────────────────────────────────────────────────────────────────────────────────────
@@ -350,14 +85,9 @@ export function funkplanLuecken(q: LueckenQuellen): FunkplanLuecken {
 /** Warum eine Zahl oder Zelle fehlt — derselbe Wortlaut auf Seite, Druck und Lagebericht. */
 
 /** Die Quellen, deren Fehlen eine Ebene oder Spalte leert — mit ihrem Namen für Seite und Bericht. */
-export const QUELLEN_NAME: Record<
-  Exclude<keyof FunkplanQuellen, 'sprechgruppen' | 'fuehrungsstelle'>,
-  string
-> = {
+export const QUELLEN_NAME: Record<'abschnitte' | 'einheiten', string> = {
   abschnitte: 'Abschnitte',
   einheiten: 'Einheiten',
-  fahrzeuge: 'Fahrzeuge',
-  personal: 'Personal (Fahrzeugführer)',
 };
 
 export interface FehlendeQuelle {
@@ -370,20 +100,20 @@ export interface FehlendeQuelle {
  * Quellen ohne Daten (gesperrt, gescheitert, noch ladend), in fester Reihenfolge. Was hier steht,
  * fehlt im Plan; Seite und Bericht nennen es, statt eine leere Ebene als Bestand auszugeben.
  */
-export function fehlendeQuellen(q: FunkplanQuellen): FehlendeQuelle[] {
+export function fehlendeQuellen(
+  q: Pick<FunkplanQuellen, 'abschnitte' | 'einheiten'>,
+): FehlendeQuelle[] {
   return (Object.keys(QUELLEN_NAME) as (keyof typeof QUELLEN_NAME)[]).flatMap((quelle) => {
     const { zustand } = q[quelle];
     return zustand === 'daten' ? [] : [{ quelle, name: QUELLEN_NAME[quelle], zustand }];
   });
 }
 
-/** Sind Abschnitte, Einheiten und Fahrzeuge geladen? Erst dann heißt „keine Zeile“ „kein Bestand“. */
-export function strukturVollstaendig(q: FunkplanQuellen): boolean {
-  return (
-    q.abschnitte.zustand === 'daten' &&
-    q.einheiten.zustand === 'daten' &&
-    q.fahrzeuge.zustand === 'daten'
-  );
+/** Sind Abschnitte und Einheiten geladen? Erst dann heißt „keine Zeile“ „kein Bestand“. */
+export function strukturVollstaendig(
+  q: Pick<FunkplanQuellen, 'abschnitte' | 'einheiten'>,
+): boolean {
+  return q.abschnitte.zustand === 'daten' && q.einheiten.zustand === 'daten';
 }
 
 /** Der Hinweis auf die eigene Gegenstelle, solange sie fehlt (LFH-849 D4). */
@@ -401,33 +131,6 @@ export function gegenstelleHinweis(q: Pick<FunkplanQuellen, 'fuehrungsstelle'>):
 }
 
 // ── Markdown für den Lagebericht ───────────────────────────────────────────────────────────────
-
-function leitungMarkdown(z: FunkplanZeile): string | null {
-  const wort =
-    z.art === 'abschnitt' ? 'Leitung' : z.art === 'fuehrungsstelle' ? 'Einsatzleiter' : 'Führer';
-  if (z.leitung.art === 'name') return `${wort} ${z.leitung.namen.map(md).join(', ')}`;
-  if (z.leitung.art === 'zustand') return `${wort} ${ZUSTAND_GRUND[z.leitung.zustand]}`;
-  return null;
-}
-
-function zeileMarkdown(z: FunkplanZeile, tiefe: number): string[] {
-  const kopf =
-    z.art === 'sammel'
-      ? md(z.stelle)
-      : `**${md(z.stelle)}**${z.stelleZusatz ? ` (${md(z.stelleZusatz)})` : ''}`;
-  // Das Telefon fehlt hier mit Absicht: personenbezogen, und der Lagebericht geht bei
-  // Freigabe ins ETB und in die Aufbewahrung (Entscheidung 30.09.2026).
-  const teile = [
-    kopf,
-    z.rufname ? `${z.art === 'fahrzeug' ? 'OPTA' : 'Rufname'} ${md(z.rufname)}` : null,
-    leitungMarkdown(z),
-    // „TMO 311, 312“, aber „TMO 412_F_DRK“ statt „TMO TMO …“: dieselbe Regel wie die Skizze.
-    z.tmo.length > 0 ? mitBetriebsart('TMO', z.tmo.map(md).join(', ')) : null,
-    z.dmo.length > 0 ? mitBetriebsart('DMO', z.dmo.map(md).join(', ')) : null,
-  ].filter((t): t is string => t != null);
-  const zeile = `${'  '.repeat(tiefe)}- ${teile.join(' · ')}`;
-  return [zeile, ...(z.children ?? []).flatMap((k) => zeileMarkdown(k, tiefe + 1))];
-}
 
 function lueckeMarkdown<T>(titel: string, l: Luecke<T>, name: (x: T) => string): string {
   if (l.zustand !== 'daten') return `- ${titel}: — (${ZUSTAND_GRUND[l.zustand]})`;
@@ -486,33 +189,23 @@ export interface KommunikationsskizzeAngabe {
   gueltigAb: string | null;
 }
 
-function teilnehmerMarkdown(s: NetzStelle, t: KanalTeilnehmer): string {
-  const name = md(s.bezeichnung);
-  // Status nur bei externen Stellen: Zuordnungen am Datensatz sind der Funkplan, also bestehend (D7).
-  if (s.art === 'extern') return `${name} (${t.status})`;
-  return s.rufname ? `${name} (Rufname ${md(s.rufname)})` : name;
-}
-
 /**
- * Der Abschnitt „Kommunikationsskizze“ (LFH-893 D10): „Gültig ab“, je Schiene Bedingungszeichen
- * und Teilnehmer, danach die übrigen Verbindungen mit Art, Medium und Status. Das Netz trägt
- * weder Telefon noch Rufnummern; den Hinweis einer Verbindung (Freitext, darin könnte eine
- * Nummer stehen) lässt der Bericht weg. Fehlen externe Stellen oder Skizzendaten, steht der Grund.
+ * Der Abschnitt „Kommunikationsskizze“ (LFH-893 D10): „Gültig ab“ und die Verbindungen der
+ * Skizze mit Art, Medium und Status. Die Sprechgruppen stehen seit LLH-2602 im Funkplan selbst
+ * (je Block ihre Teilnehmer), hier nicht ein zweites Mal. Das Netz trägt weder Telefon noch
+ * Rufnummern; den Hinweis einer Verbindung (Freitext, darin könnte eine Nummer stehen) lässt der
+ * Bericht weg. Fehlen externe Stellen oder Skizzendaten, steht der Grund.
  */
 function kommunikationsskizzeMarkdown({ netz, gueltigAb }: KommunikationsskizzeAngabe): string[] {
   const kopf = ['## Kommunikationsskizze', ''];
   if (!netz.darstellbar) {
     const abschnitte = netz.fehlend.find((f) => f.quelle === 'abschnitte');
     const grund = abschnitte ? ZUSTAND_GRUND[abschnitte.zustand] : 'fehlen';
-    return [...kopf, `_(keine Kanäle: Abschnitte ${grund})_`, ''];
+    return [...kopf, `_(keine Verbindungen: Abschnitte ${grund})_`, ''];
   }
   const skizzeFehlt = netz.fehlend.find((f) => f.quelle === 'skizze');
   const fehlend = netz.fehlend.filter((f) => f.quelle === 'stellen' || f.quelle === 'skizze');
   const stelle = new Map(netz.stellen.map((s) => [s.key, s]));
-  const schienen = netz.schienen.map((s) => {
-    const teilnehmer = s.teilnehmer.map((t) => teilnehmerMarkdown(stelle.get(t.element)!, t));
-    return `- ${md(s.zeichen)}: ${teilnehmer.length > 0 ? teilnehmer.join(', ') : 'keine Teilnehmer'}`;
-  });
   const verbindungen = skizzeFehlt
     ? [`— (${ZUSTAND_GRUND[skizzeFehlt.zustand]})`]
     : netz.verbindungen.length > 0
@@ -533,10 +226,6 @@ function kommunikationsskizzeMarkdown({ netz, gueltigAb }: KommunikationsskizzeA
           '',
         ]
       : []),
-    '### Sprechgruppen',
-    '',
-    ...(schienen.length > 0 ? schienen : ['_(keine)_']),
-    '',
     '### Verbindungen',
     '',
     ...verbindungen,
@@ -545,11 +234,52 @@ function kommunikationsskizzeMarkdown({ netz, gueltigAb }: KommunikationsskizzeA
 }
 
 /**
+ * Eine Zeile eines Blocks: Lfd, Stelle, Rufname, Rolle, Bemerkung. Das Telefon fehlt mit Absicht:
+ * personenbezogen, und der Lagebericht geht bei Freigabe ins ETB und in die Aufbewahrung
+ * (Entscheidung 30.09.2026, LLH-1134).
+ */
+function tabellenZeileMarkdown(z: FunkplanTabellenZeile): string {
+  const teile = [
+    `${z.lfd} **${md(z.name)}**${z.zusatz ? ` (${md(z.zusatz)})` : ''}`,
+    z.rufname ? `Rufname ${md(z.rufname)}` : null,
+    z.rolle === 'leitet' ? 'leitet' : null,
+    z.auchIn.length > 0 ? `auch in ${z.auchIn.join(', ')}` : null,
+    z.geplant ? 'geplant' : null,
+    z.ueber ? `über ${md(z.ueber)}` : null,
+  ].filter((t): t is string => t != null);
+  return `- ${teile.join(' · ')}`;
+}
+
+function blockMarkdown(b: FunkplanBlock): string[] {
+  const zeichen = b.sprechgruppe
+    ? md(bedingungszeichenText(b.sprechgruppe.betriebsart, b.sprechgruppe.bezeichnung))
+    : 'ohne Sprechgruppe';
+  const kopf = [
+    `### ${b.nummer != null ? `${b.nummer} · ` : ''}${zeichen}${b.zweck ? ` — ${md(b.zweck)}` : ''}`,
+    '',
+  ];
+  const angaben = [
+    ...(b.bedingung ? [`_${md(b.bedingung)}_`] : []),
+    ...(b.teilnehmer.art !== 'vollstaendig'
+      ? [`_(Teilnehmer unvollständig: ${b.teilnehmer.fehlend.map((f) => f.name).join(', ')})_`]
+      : []),
+  ];
+  return [
+    ...kopf,
+    ...(angaben.length > 0 ? [...angaben, ''] : []),
+    ...(b.zeilen.length > 0 ? b.zeilen.map(tabellenZeileMarkdown) : ['_(keine Teilnehmer)_']),
+    '',
+  ];
+}
+
+/**
+ * Der Funkplan für Lagebericht und Befehl: Lücken, fehlende Quellen, je Sprechgruppe ein Block in
+ * derselben Folge wie die Tabelle (LLH-2602), danach Gültigkeit und Verbindungen der Skizze.
+ *
  * @param skizze die Fernmeldeskizze für den Abschnitt „Kommunikationsskizze“ (LFH-893 D10).
- *   Fehlt sie, fehlt der Abschnitt — Übergang, bis die Seite das Netz übergibt (tasks.md 2.6).
  */
 export function rendereFunkplanMarkdown(
-  zeilen: readonly FunkplanZeile[],
+  tabelle: FunkplanTabelle,
   stand: string,
   luecken: FunkplanLuecken,
   quellen: FunkplanQuellen,
@@ -557,7 +287,7 @@ export function rendereFunkplanMarkdown(
 ): string {
   const fehlend = fehlendeQuellen(quellen);
   // Der Bericht geht bei Freigabe unveränderlich ins ETB: was fehlt, steht darin, sonst läse
-  // sich eine gesperrte Ebene später als „keine Fahrzeuge“.
+  // sich eine gesperrte Ebene später als „keine Einheiten“.
   const quellenAbschnitt =
     fehlend.length > 0
       ? [
@@ -580,10 +310,9 @@ export function rendereFunkplanMarkdown(
     ...funkplanLueckenZeilen(luecken, quellen),
     '',
     ...quellenAbschnitt,
-    '## Gliederung',
+    '## Sprechgruppen',
     '',
-    ...(zeilen.length > 0 ? zeilen.flatMap((z) => zeileMarkdown(z, 0)) : [leer]),
-    '',
+    ...(tabelle.bloecke.length > 0 ? tabelle.bloecke.flatMap(blockMarkdown) : [leer, '']),
     ...(skizze ? kommunikationsskizzeMarkdown(skizze) : []),
   ].join('\n');
 }

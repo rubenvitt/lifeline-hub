@@ -246,12 +246,9 @@ afterEach(() => setzeOnline(true));
 function setup() {
   return renderMitProviders(
     <Routes>
-      <Route
-        path="/einsaetze/:id/fernmeldewesen/kommunikationsplan"
-        element={<KommunikationsplanPage />}
-      />
+      <Route path="/einsaetze/:id/fernmeldewesen" element={<KommunikationsplanPage />} />
     </Routes>,
-    { route: '/einsaetze/1/fernmeldewesen/kommunikationsplan' },
+    { route: '/einsaetze/1/fernmeldewesen' },
   );
 }
 

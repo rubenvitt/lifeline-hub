@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { baueFernmeldenetz } from '../fernmeldeskizze';
 import {
+  EBENENFILTER,
+  SCHRIFTFELD,
   hervorhebung,
+  schneideVoll,
+  sichtbarImAusschnitt,
   sichtbarImFilter,
   stichSchluessel,
   stichleitungen,
@@ -145,5 +149,36 @@ describe('Erkunden: Ebenenfilter', () => {
     expect(d.has('vb-1')).toBe(true);
     expect(d.has('vb-2')).toBe(false);
     expect(d.has('sg-1')).toBe(false);
+  });
+});
+
+describe('Ausschnitt und Schnitt der Filter (LLH-2603)', () => {
+  it('„Nur Lücken“ steht nicht mehr in der Ebenenleiste', () => {
+    expect(EBENENFILTER.map((e) => e.label)).toEqual([
+      'Alle',
+      'Sprechfunk',
+      'Leitergebunden',
+      'Daten',
+    ]);
+  });
+
+  it('Ausschnitt: Stellen und Schienen im Ausschnitt voll, Linien nur mit beiden Enden', () => {
+    const n = netz();
+    const voll = sichtbarImAusschnitt(n, new Set(['fs', 'ab-1', 'sg-1', 'sg-2', 'ks-5']));
+    expect(voll.has('ab-1')).toBe(true);
+    expect(voll.has('ab-2')).toBe(false);
+    expect(voll.has('eh-10')).toBe(false);
+    expect(voll.has('sg-1~ab-1')).toBe(true);
+    expect(voll.has('sg-1~ab-2')).toBe(false);
+    expect(voll.has('vb-1')).toBe(true);
+    expect(voll.has('vb-2')).toBe(false);
+    // Rahmen stehen immer voll.
+    expect(voll.has(SCHRIFTFELD)).toBe(true);
+  });
+
+  it('Schnitt: null schränkt nicht ein, sonst nur, was in allen Mengen steht', () => {
+    expect(schneideVoll(null, null)).toBeNull();
+    expect(schneideVoll(new Set(['a', 'b']), null)).toEqual(new Set(['a', 'b']));
+    expect(schneideVoll(new Set(['a', 'b']), new Set(['b', 'c']))).toEqual(new Set(['b']));
   });
 });

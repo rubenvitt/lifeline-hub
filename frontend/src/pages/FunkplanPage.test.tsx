@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Routes, Route, useLocation } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
-import { renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { server } from '../test/server';
 import FunkplanPage from './FunkplanPage';
 import {
@@ -25,7 +25,7 @@ import { ladeFernmeldeskizze } from '../api/fernmeldeskizze';
 import { ApiError } from '../api/client';
 import { freigabenFixture } from '../test/fixtures';
 import { gewaehlteOptionen, waehle } from '../test/auswahlListe';
-import { kopfFilterWaehlen } from '../test/kopfFilter';
+import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 import type {
   Einheit,
   EinsatzAnzeige,
@@ -252,9 +252,9 @@ function leitstelle(p: Partial<KommunikationsStelle> = {}): KommunikationsStelle
 function setup() {
   return renderMitProviders(
     <Routes>
-      <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+      <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
     </Routes>,
-    { route: '/einsaetze/1/fernmeldewesen' },
+    { route: '/einsaetze/1/fernmeldewesen/funkplan' },
   );
 }
 
@@ -262,61 +262,98 @@ const luecken = () => screen.getByRole('region', { name: 'Lücken' });
 const lueckenZeile = (titel: string) =>
   within(luecken()).getByText(titel).closest('[data-lfh="funkplan-luecke"]') as HTMLElement;
 
+/** Die Funkplan-Tabelle (LLH-2602): eine `<table>` mit einem `tbody` je Sprechgruppe. */
+const TABELLE = '[data-lfh="funkplan-tabelle"]';
+const tabelle = () => screen.getByRole('table', { name: 'Funkplan' });
+/** Ein Block der Tabelle: `sg-<id>` oder `ohne`. */
+const block = (key: string) =>
+  document.querySelector<HTMLElement>(`${TABELLE} tbody[data-block="${key}"]`);
+/** Die Zeile einer Stelle (`fs`, `ab-1`, `eh-10`, `ks-5`, `ko-2`) in einem Block. */
+const stelleIn = (key: string, stelle: string) =>
+  block(key)?.querySelector<HTMLElement>(`tr[data-stelle="${stelle}"]`) ?? null;
+/** Die Blöcke in ihrer Folge. */
+const bloecke = () =>
+  [...document.querySelectorAll<HTMLElement>(`${TABELLE} tbody[data-block]`)].map(
+    (b) => b.dataset.block,
+  );
+/** Die Stellen eines Blocks in ihrer Folge. */
+const stellenIn = (key: string) =>
+  [...(block(key)?.querySelectorAll<HTMLElement>('tr[data-stelle]') ?? [])].map(
+    (z) => z.dataset.stelle,
+  );
+/** Eine Lücke am Ort über ihre Kennung `<stelle>:<art>` (Sprung im Plankopf, LLH-2603). */
+const lueckeAmOrt = (kennung: string) =>
+  document.querySelector<HTMLElement>(`${TABELLE} [data-luecke="${kennung}"]`);
+const plankopf = () => document.querySelector<HTMLElement>('[data-lfh="plankopf"]')!;
+
+/** Datenanker (bis LLH-2602 ein Fahrzeug): wartet, bis die Stelle im Block steht. */
+function zeileDa(key: string, stelle: string): Promise<HTMLElement> {
+  return waitFor(() => {
+    const z = stelleIn(key, stelle);
+    expect(z).not.toBeNull();
+    return z!;
+  });
+}
+/** Der Plan steht: der 1. Zug trägt in den Fixtures keine Sprechgruppe, er steht im letzten Block. */
+const planDa = () => zeileDa('ohne', 'eh-10');
+
 describe('FunkplanPage — Tabelle', () => {
-  it('zeigt den Baum als Tabelle mit menschenlesbarer Stelle und allen Funkspalten', async () => {
-    const { container } = setup();
+  it('zeigt je Sprechgruppe einen Block mit menschenlesbarer Stelle und den Spalten des Funkplans', async () => {
+    setup();
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Fernmeldewesen' }),
     ).toBeInTheDocument();
-    await screen.findByText('Florian 1/42-1');
-    const kopf = [...container.querySelectorAll('th.ant-table-cell')].map((z) => z.textContent);
-    // LLH-1134: keine Spalte „Kommunikationsmittel“ mehr; „Telefon“ erst ab `xl` (hier schmal).
-    expect(kopf.slice(0, 5)).toEqual(['Stelle', 'Rufname/OPTA', 'Leiter/Führer', 'TMO', 'DMO']);
-    expect(kopf).not.toContain('Kommunikationsmittel');
-    expect(kopf).not.toContain('Telefon');
-    const nord = container.querySelector('tr[data-row-key="ab-1"]') as HTMLElement;
-    expect(within(nord).getByText('EA-N')).toBeInTheDocument();
-    expect(within(nord).getByText('Anna Leiter')).toBeInTheDocument();
-    expect(within(nord).getByText('TMO 311')).toBeInTheDocument();
-    expect(within(nord).getByText('DMO 505')).toBeInTheDocument();
-    const fz = container.querySelector('tr[data-row-key="fz-100"]') as HTMLElement;
-    expect(within(fz).getByText('FW-1-42-1')).toBeInTheDocument();
-    expect(within(fz).getByText('Clara Führerin')).toBeInTheDocument();
-    expect(within(fz).getByText('HLF 20')).toBeInTheDocument();
-  });
-
-  it('stellt Fahrzeuge ohne Einheit in den Sammelknoten, ohne Link', async () => {
-    const { container } = setup();
-    await screen.findByText('Florian ELW 1');
-    const sammel = container.querySelector('tr[data-row-key="sammel"]') as HTMLElement;
-    expect(within(sammel).getByText('Ohne Abschnitt / Einheit')).toBeInTheDocument();
-    expect(within(sammel).queryByRole('link')).toBeNull();
+    await planDa();
+    const kopf = [...tabelle().querySelectorAll('thead th')].map((z) => z.textContent);
+    // LLH-1134: „Telefon“ erst ab `xl` (hier 1024 px); „Aktionen“ nur für Vorleser.
+    expect(kopf).toEqual(['Lfd', 'Stelle', 'Rufname', 'Rolle', 'Bemerkung', 'Aktionen']);
+    expect(within(tabelle()).queryByText('0171 111')).toBeNull();
+    // TMO vor DMO, die einsatzlokale dahinter, „ohne Sprechgruppe“ zuletzt.
+    expect(bloecke()).toEqual(['sg-1', 'sg-2', 'sg-9', 'ohne']);
+    const tmo = block('sg-1')!;
+    expect(tmo.querySelector('th')).toHaveTextContent(/^1/);
+    expect(tmo.querySelector('th svg')).not.toBeNull();
+    const nord = stelleIn('sg-1', 'ab-1')!;
+    expect(within(nord).getByText('a')).toBeInTheDocument();
+    expect(within(nord).getByRole('link', { name: 'EA-N Abschnitt Nord' })).toBeInTheDocument();
+    expect(within(nord).getByText('leitet')).toBeInTheDocument();
+    // Abschnitt Nord steht auch im zweiten Block.
+    expect(within(nord).getByText('auch in 2')).toBeInTheDocument();
+    expect(within(block('ohne')!).getByText('ohne Sprechgruppe')).toBeInTheDocument();
+    expect(stellenIn('ohne')).toEqual(['ab-2', 'eh-10']);
+    // Fahrzeuge und ihr Personal sind keine Zeilen mehr.
+    expect(document.querySelector(`${TABELLE} tr[data-stelle^="fz-"]`)).toBeNull();
+    expect(screen.queryByText('Florian 1/42-1')).toBeNull();
+    expect(screen.queryByText('Clara Führerin')).toBeNull();
   });
 
   it('führt jede Zeile per Link zu ihrem Pflegeort', async () => {
     setup();
-    expect(await screen.findByRole('link', { name: 'Abschnitt Nord' })).toHaveAttribute(
+    const nord = await zeileDa('sg-1', 'ab-1');
+    expect(within(nord).getByRole('link', { name: 'EA-N Abschnitt Nord' })).toHaveAttribute(
       'href',
       '/einsaetze/1/einsatzabschnitte?abschnitt=1',
     );
-    const tabelle = screen.getByRole('region', { name: 'Funkplan' });
-    expect(within(tabelle).getByRole('link', { name: '1. Zug' })).toHaveAttribute(
-      'href',
-      '/einsaetze/1/einheiten/10',
-    );
-    expect(within(tabelle).getByRole('link', { name: /Florian 1\/42-1/ })).toHaveAttribute(
-      'href',
-      '/einsaetze/1/fahrzeuge?fahrzeug=100',
-    );
+    expect(
+      within((await planDa()) as HTMLElement).getByRole('link', { name: '1. Zug' }),
+    ).toHaveAttribute('href', '/einsaetze/1/einheiten/10');
+    // Die Sprechgruppe selbst hat keine Seite: der Blockkopf ist kein Link.
+    expect(within(block('sg-1')!.querySelector('th')!).queryByRole('link')).toBeNull();
   });
 
-  it('bietet in der Tabelle keine Bearbeitung an', async () => {
+  it('trägt die Lücken am Ort, jede mit ihrer Kennung für den Sprung im Plankopf', async () => {
     setup();
-    await screen.findByText('Florian 1/42-1');
-    // LLH-2432: die einzige Handlung der Seite steht an den Sprechgruppen-Lücken (Dialog
-    // „zuordnen“), nie in der Tabelle.
-    const handlungen = screen.queryAllByRole('button', { name: /bearbeiten|ändern|zuordnen/i });
-    expect(handlungen.filter((k) => !luecken().contains(k))).toEqual([]);
+    await planDa();
+    // Abschnitt und Einheit ohne Sprechgruppe: das gestrichelte Feld steht in ihrer Zeile.
+    const sued = lueckeAmOrt('ab-2:ohne-sprechgruppe')!;
+    expect(sued).toHaveTextContent('+ Sprechgruppe');
+    expect(stelleIn('ohne', 'ab-2')).toContainElement(sued);
+    expect(stelleIn('ohne', 'eh-10')).toContainElement(lueckeAmOrt('eh-10:ohne-sprechgruppe'));
+    // Lücken des Blocks stehen unter seinem Kopf.
+    expect(lueckeAmOrt('sg-2:ein-teilnehmer')).toHaveTextContent('+ Teilnehmer: nur einer im Netz');
+    expect(block('sg-2')).toContainElement(lueckeAmOrt('sg-2:ein-teilnehmer'));
+    expect(lueckeAmOrt('sg-9:lokal-ohne-zuordnung')).toHaveTextContent(/^\+ Teilnehmer$/);
+    // Bearbeitet wird am Ort: kein Eingabefeld, solange nichts geöffnet ist.
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
@@ -324,7 +361,7 @@ describe('FunkplanPage — Tabelle', () => {
 describe('FunkplanPage — Lücken und Rechteweiche', () => {
   it('zählt die Lücken und nennt die Betroffenen', async () => {
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     const abschnitte = lueckenZeile('Abschnitte ohne Sprechgruppe');
     expect(within(abschnitte).getByText('1')).toBeInTheDocument();
     // LLH-2600: mit Schreibrecht öffnet der Treffer die Eingabe am Ort (statt des Sprungs mit
@@ -343,24 +380,30 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
     // LLH-2432: die Sprechgruppe trägt ihre Handlung am Treffer (Dialog „zuordnen“), kein Verweis.
     expect(within(lokal).getByRole('button', { name: 'DMO 999 zuordnen' })).toBeEnabled();
     expect(within(lokal).queryByRole('link')).toBeNull();
+    // LLH-2602: dieselben Lücken stehen am Ort in der Tabelle.
+    expect(stelleIn('ohne', 'ab-2')).toContainElement(lueckeAmOrt('ab-2:ohne-sprechgruppe'));
+    expect(block('sg-9')).toContainElement(lueckeAmOrt('sg-9:lokal-ohne-zuordnung'));
   });
 
-  it('zeigt die Zahl der Lücken im Kopf des Paneels (LLH-1124)', async () => {
+  it('zeigt die Zahl der Lücken im Kopf des Paneels und im Plankopf (LLH-1124, LLH-2603)', async () => {
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     // 1 Abschnitt + 1 Einheit + 1 einsatzlokale + 2 mit einem Teilnehmer + 1 Leitstelle; die
     // fehlende Gegenstelle zählt nicht (Spec `stab-funkplan`, „Zahl der Lücken“).
-    expect(within(luecken()).getByText('6 Lücken')).toBeInTheDocument();
+    await waitFor(() => expect(within(luecken()).getByText('6 Lücken')).toBeInTheDocument());
+    const zaehler = plankopf().querySelector('[data-lfh="plankopf-luecken"]') as HTMLElement;
+    expect(zaehler).toHaveAttribute('data-anzahl', '6');
+    expect(zaehler).toHaveTextContent('6 Lücken');
   });
 
   it('benennt die fehlende eigene Gegenstelle, ohne eine Zeile zu erfinden', async () => {
-    const { container } = setup();
-    await screen.findByText('Florian 1/42-1');
+    setup();
+    await planDa();
     expect(
       within(luecken()).getByText(/Eigene Gegenstelle \(Führungsstelle\)/),
     ).toBeInTheDocument();
     expect(within(luecken()).getByText(/nicht erfasst/)).toBeInTheDocument();
-    expect(container.querySelectorAll('tr[data-row-key="fs"]')).toHaveLength(0);
+    expect(document.querySelectorAll(`${TABELLE} tr[data-stelle="fs"]`)).toHaveLength(0);
     // Der Hinweis führt dorthin, wo die Führungsstelle gepflegt wird.
     expect(
       within(lueckenZeile('Eigene Gegenstelle (Führungsstelle)')).getByRole('link', {
@@ -369,13 +412,12 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
     ).toHaveAttribute('href', '/einsaetze/1/einsatzdaten?paneel=fuehrungsstelle');
   });
 
-  it('Funkrufname und Telefon: der Treffer führt auf genau dieses Feld der Einheit (LLH-2432)', async () => {
+  it('Funkrufname und Telefon: der Treffer öffnet die Eingabe auf genau diesem Feld (LLH-2600)', async () => {
     vi.mocked(listeEinheiten).mockResolvedValue([
       { ...EINHEITEN[0], funkrufname: null, verbindungen: [] },
     ] as Einheit[]);
     setup();
-    await screen.findByText('Florian 1/42-1');
-    // Mit Schreibrecht öffnet der Treffer die Eingabe am Ort auf genau diesem Feld (LLH-2600).
+    const zug = await planDa();
     await userEvent.click(
       within(lueckenZeile('Einheiten ohne Funkrufname')).getByRole('button', { name: '1. Zug' }),
     );
@@ -387,6 +429,13 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
     );
     eingabe = await screen.findByRole('form', { name: 'Kommunikation 1. Zug' });
     await waitFor(() => expect(within(eingabe).getByLabelText('Festnetz')).toHaveFocus());
+    await userEvent.click(within(eingabe).getByRole('button', { name: 'Abbrechen' }));
+    // Am Ort: der fehlende Funkrufname steht in der Zeile der Einheit.
+    expect(zug).toContainElement(lueckeAmOrt('eh-10:ohne-funkrufname'));
+    expect(lueckeAmOrt('eh-10:ohne-funkrufname')).toHaveTextContent('+ Funkrufname');
+    // Unter `xl` fehlt die Spalte Telefon: die Lücke steht in der Bemerkung, ‹ › erreicht sie.
+    expect(zug).toContainElement(lueckeAmOrt('eh-10:ohne-telefon'));
+    expect(lueckeAmOrt('eh-10:ohne-telefon')).toHaveTextContent('+ Telefon');
   });
 
   it('ohne Schreibrecht führt der Treffer weiter auf genau dieses Feld (LLH-2432)', async () => {
@@ -399,7 +448,7 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
       { ...EINHEITEN[0], funkrufname: null, verbindungen: [] },
     ] as Einheit[]);
     setup();
-    await screen.findByText('Florian 1/42-1');
+    const zug = await planDa();
     expect(
       within(lueckenZeile('Abschnitte ohne Sprechgruppe')).getByRole('link', {
         name: 'Abschnitt Süd',
@@ -415,32 +464,34 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
       within(lueckenZeile('Einheiten ohne Telefon')).getByRole('link', { name: '1. Zug' }),
     ).toHaveAttribute('href', '/einsaetze/1/einheiten/10?feld=telefon');
     // Die Lücke in der Tabelle bleibt sichtbar und fokussierbar, ohne Knopf.
-    const zeile = document.querySelector('tr[data-row-key="eh-10"]') as HTMLElement;
-    const luecke = within(zeile).getByText('+ Funkrufname');
-    expect(luecke).toHaveAttribute('data-luecke', 'eh-10:ohne-funkrufname');
+    const luecke = lueckeAmOrt('eh-10:ohne-funkrufname')!;
+    expect(zug).toContainElement(luecke);
     expect(luecke.tagName).toBe('SPAN');
   });
 
-  it('Tabelle: Rufname, Sprechgruppe und Telefon öffnen die Eingabe am Ort (LLH-2600)', async () => {
-    const { container } = setup();
-    await screen.findByText('Florian 1/42-1');
-    const einheit = container.querySelector('tr[data-row-key="eh-10"]') as HTMLElement;
-    // Die fehlende Sprechgruppe steht als Lücke am Ort, gezählt wie im Paneel.
-    const luecke = within(einheit).getByRole('button', { name: 'Sprechgruppe fehlt' });
-    expect(luecke).toHaveAttribute('data-luecke', 'eh-10:ohne-sprechgruppe');
-    await userEvent.click(within(einheit).getByRole('button', { name: 'Florian 1/10' }));
+  it('Tabelle: Rufname und Lücken öffnen die Eingabe am Ort (LLH-2600)', async () => {
+    setup();
+    const zug = await planDa();
+    const luecke = lueckeAmOrt('eh-10:ohne-sprechgruppe')!;
+    expect(luecke.tagName).toBe('BUTTON');
+    await userEvent.click(within(zug).getByRole('button', { name: 'Florian 1/10' }));
     const eingabe = await screen.findByRole('form', { name: 'Kommunikation 1. Zug' });
     expect(within(eingabe).getByLabelText('Funkrufname')).toHaveValue('Florian 1/10');
-    expect(within(eingabe).getByLabelText('Mobil')).toHaveValue('0160 GEHEIM');
-    // Fahrzeugzeilen bleiben Text.
-    const fz = container.querySelector('tr[data-row-key="fz-100"]') as HTMLElement;
-    expect(within(fz).queryByRole('button', { name: /Florian 1\/42-1/ })).toBeNull();
+    await userEvent.click(within(eingabe).getByRole('button', { name: 'Abbrechen' }));
+    await userEvent.click(luecke);
+    const zweite = await screen.findByRole('form', { name: 'Kommunikation 1. Zug' });
+    await waitFor(() => expect(within(zweite).getByLabelText('Sprechgruppe')).toHaveFocus());
   });
 
   it('zeigt bei gesperrten Einheiten „—“ mit Grund statt „0“ und nennt die fehlende Ebene', async () => {
     vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(403, 'verboten'));
     setup();
-    await screen.findByText('Florian ELW 1');
+    await zeileDa('sg-1', 'ab-1');
+    await waitFor(() =>
+      expect(
+        within(lueckenZeile('Einheiten ohne Sprechgruppe')).getByText('—'),
+      ).toBeInTheDocument(),
+    );
     for (const titel of [
       'Einheiten ohne Sprechgruppe',
       'Einheiten ohne Funkrufname',
@@ -455,24 +506,23 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
     expect(screen.getByText(/Einheiten: nicht freigegeben/)).toBeInTheDocument();
     // Keine Teilsumme im Kopf, solange eine Zeile „—“ zeigt.
     expect(within(luecken()).queryByText(/^\d+ Lücken?$/)).toBeNull();
+    // Der Block nennt, dass seine Teilnehmer nicht vollständig bekannt sind.
+    expect(within(block('sg-1')!).getByText('unvollständig · Einheiten')).toBeInTheDocument();
   });
 
-  it('zeigt bei gesperrtem Personal „—“ mit Grund in der Führerzelle der Fahrzeuge', async () => {
-    vi.mocked(listeEinsatzPersonal).mockRejectedValue(new ApiError(403, 'verboten'));
-    const { container } = setup();
-    await screen.findByText('Florian 1/42-1');
-    const fz = container.querySelector('tr[data-row-key="fz-100"]') as HTMLElement;
-    await waitFor(() => expect(within(fz).getByText(/nicht freigegeben/)).toBeInTheDocument());
-    expect(within(fz).queryByText('Clara Führerin')).toBeNull();
-    // Der Rest der Tabelle bleibt: Abschnitt und Einheit tragen ihre Leitung weiter.
-    expect(screen.getByText('Anna Leiter')).toBeInTheDocument();
+  it('fragt kein Personal an: Fahrzeugführer stehen nicht mehr im Funkplan (LLH-2602)', async () => {
+    vi.mocked(listeEinsatzPersonal).mockClear();
+    setup();
+    await planDa();
+    expect(vi.mocked(listeEinsatzPersonal)).not.toHaveBeenCalled();
+    expect(screen.queryByText('Clara Führerin')).toBeNull();
   });
 });
 
 describe('FunkplanPage — Übernahme in den Lagebericht', () => {
   it('legt EINEN Freitext-Bericht mit dem Funkplan an, ohne Telefon, und öffnet ihn', async () => {
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     fireEvent.click(screen.getByRole('button', { name: /In Lagebericht übernehmen/ }));
     await waitFor(() => expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/lageberichte/77'));
     expect(vi.mocked(legeLageberichtAn)).toHaveBeenCalledTimes(1);
@@ -482,7 +532,13 @@ describe('FunkplanPage — Übernahme in den Lagebericht', () => {
     expect(daten.titel).toMatch(/^Funkplan /);
     const text = daten.abschnitte![0].text;
     expect(daten.abschnitte![0].schluessel).toBe('text');
-    expect(text).toContain('**Abschnitt Nord**');
+    // LLH-2602: je Sprechgruppe ein Block in der Folge der Tabelle, „ohne Sprechgruppe“ zuletzt.
+    expect(text).toContain('## Sprechgruppen');
+    expect(text).toContain('### 1 · TMO 311\n');
+    expect(text).toContain('- a **EA-N Abschnitt Nord** · leitet · auch in 2');
+    expect(text).toContain('### ohne Sprechgruppe');
+    expect(text).toContain('- b **1. Zug** · Rufname Florian 1/10');
+    expect(text.indexOf('### 1 · TMO 311')).toBeLessThan(text.indexOf('### ohne Sprechgruppe'));
     expect(text).not.toContain('GEHEIM');
     expect(text).not.toContain('0171 111');
   });
@@ -492,7 +548,7 @@ describe('FunkplanPage — Übernahme in den Lagebericht', () => {
       new ApiError(422, 'Einsatz ist abgeschlossen'),
     );
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     fireEvent.click(screen.getByRole('button', { name: /In Lagebericht übernehmen/ }));
     expect(await screen.findByText('Einsatz ist abgeschlossen')).toBeInTheDocument();
     expect(navigiere).not.toHaveBeenCalled();
@@ -505,7 +561,7 @@ describe('FunkplanPage — Übernahme in den Lagebericht', () => {
       meine_rechte: rechteFuer('beobachter'),
     } as EinsatzAnzeige);
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     expect(screen.queryByRole('button', { name: /In Lagebericht übernehmen/ })).toBeNull();
     // Drucken steht im Seitenkopf (LLH-1836).
     const kopf = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
@@ -516,7 +572,7 @@ describe('FunkplanPage — Übernahme in den Lagebericht', () => {
 describe('FunkplanPage — Übernahme in den Befehl (LFH-1027)', () => {
   it('legt EINEN LADEF-Befehl mit dem Funkplan unter „Führung und Kommunikation“ an und öffnet ihn', async () => {
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     const knopf = screen.getByRole('button', { name: /In Befehl übernehmen/ });
     await waitFor(() => expect(knopf).toBeEnabled());
     fireEvent.click(knopf);
@@ -532,9 +588,10 @@ describe('FunkplanPage — Übernahme in den Befehl (LFH-1027)', () => {
     expect(daten.abschnitte).toHaveLength(1);
     expect(daten.abschnitte![0].schluessel).toBe('fuehrung_kommunikation');
     const text = daten.abschnitte![0].text;
-    // Baum und Kommunikationsskizze, derselbe Wortlaut wie im Lagebericht.
-    expect(text).toContain('## Gliederung');
-    expect(text).toContain('**Abschnitt Nord**');
+    // Blöcke je Sprechgruppe und Kommunikationsskizze, derselbe Wortlaut wie im Lagebericht.
+    expect(text).toContain('## Sprechgruppen');
+    expect(text).toContain('### 1 · TMO 311');
+    expect(text).toContain('**EA-N Abschnitt Nord**');
     expect(text).toContain('## Kommunikationsskizze');
     expect(text).not.toContain('GEHEIM');
     expect(text).not.toContain('0171 111');
@@ -543,7 +600,7 @@ describe('FunkplanPage — Übernahme in den Befehl (LFH-1027)', () => {
   it('zeigt einen Fehler an der Seite und navigiert nicht', async () => {
     vi.mocked(legeBefehlAn).mockRejectedValueOnce(new ApiError(422, 'Einsatz ist abgeschlossen'));
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     const knopf = screen.getByRole('button', { name: /In Befehl übernehmen/ });
     await waitFor(() => expect(knopf).toBeEnabled());
     fireEvent.click(knopf);
@@ -556,9 +613,9 @@ describe('FunkplanPage — Übernahme in den Befehl (LFH-1027)', () => {
   it('steht in jeder Darstellung', async () => {
     renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
       </Routes>,
-      { route: '/einsaetze/1/fernmeldewesen?ansicht=skizze' },
+      { route: '/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze' },
     );
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     expect(screen.getByRole('button', { name: /In Befehl übernehmen/ })).toBeInTheDocument();
@@ -567,7 +624,7 @@ describe('FunkplanPage — Übernahme in den Befehl (LFH-1027)', () => {
   it('sperrt die Übernahme, solange eine Quelle noch lädt', async () => {
     vi.mocked(listeEinsatzSprechgruppen).mockReturnValue(new Promise(() => {}));
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     expect(screen.getByRole('button', { name: /In Befehl übernehmen/ })).toBeDisabled();
   });
 
@@ -578,7 +635,7 @@ describe('FunkplanPage — Übernahme in den Befehl (LFH-1027)', () => {
       meine_rechte: rechteFuer('beobachter'),
     } as EinsatzAnzeige);
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     expect(screen.queryByRole('button', { name: /In Befehl übernehmen/ })).toBeNull();
   });
 
@@ -587,22 +644,45 @@ describe('FunkplanPage — Übernahme in den Befehl (LFH-1027)', () => {
       freigabenFixture({ auftraege: { sichtbar: false } }),
     );
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     expect(screen.queryByRole('button', { name: /In Befehl übernehmen/ })).toBeNull();
     expect(screen.getByRole('button', { name: /In Lagebericht übernehmen/ })).toBeInTheDocument();
   });
 });
 
-describe('FunkplanPage — Baum', () => {
-  it('startet aufgeklappt; ein Klick neben den Link klappt den Knoten zu', async () => {
-    const { container } = setup();
-    await screen.findByText('Florian 1/42-1');
-    expect(container.querySelector('tr[data-row-key="fz-100"]')).not.toBeNull();
-    const zelle = container.querySelector(
-      'tr[data-row-key="eh-10"] td:nth-child(2)',
-    ) as HTMLElement;
-    await userEvent.click(zelle);
-    await waitFor(() => expect(container.querySelector('tr[data-row-key="fz-100"]')).toBeNull());
+/**
+ * Gemeinsamer Kopf der Pläne (LLH-2603) über der Tabelle: „Nur Lücken“ und Ausschnitt stehen in
+ * der Adresse; laufende Nummern bleiben die des ganzen Plans.
+ */
+describe('FunkplanPage — Plankopf über der Tabelle (LLH-2603)', () => {
+  function rendereMit(route: string) {
+    return renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
+      </Routes>,
+      { route },
+    );
+  }
+
+  it('„Nur Lücken“ (?luecken=1) zeigt nur Zeilen und Blöcke mit Lücke', async () => {
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?luecken=1');
+    await planDa();
+    // Abschnitt Nord trägt keine Lücke; seine Blöcke bleiben mit ihrer Lücke „nur einer im Netz“.
+    expect(stelleIn('sg-1', 'ab-1')).toBeNull();
+    expect(block('sg-1')).toContainElement(lueckeAmOrt('sg-1:ein-teilnehmer'));
+    expect(block('sg-1')!.querySelector('th')).toHaveTextContent(/^1/);
+    expect(stellenIn('ohne')).toEqual(['ab-2', 'eh-10']);
+    expect(
+      within(plankopf()).getByRole('button', { name: 'Nur Lücken', pressed: true }),
+    ).toBeInTheDocument();
+  });
+
+  it('ein Ausschnitt (?ausschnitt=ab-2) zeigt nur seine Stellen und deren Sprechgruppen', async () => {
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ausschnitt=ab-2');
+    await zeileDa('ohne', 'ab-2');
+    // Abschnitt Süd hat weder Sprechgruppe noch Einheit.
+    expect(bloecke()).toEqual(['ohne']);
+    expect(stellenIn('ohne')).toEqual(['ab-2']);
   });
 });
 
@@ -616,7 +696,7 @@ describe('FunkplanPage — Sperre des Fernmeldewesens', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Fernmeldewesen' }),
     ).toBeInTheDocument();
-    expect(await screen.findByText('Florian 1/42-1')).toBeInTheDocument();
+    expect(await planDa()).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Funkplan' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -626,7 +706,7 @@ describe('FunkplanPage — Sperre des Fernmeldewesens', () => {
     );
     const { container } = setup();
     expect(await screen.findByText(/Modul Fernmeldewesen nicht freigegeben/)).toBeInTheDocument();
-    expect(container.querySelector('.ant-table')).toBeNull();
+    expect(container.querySelector(TABELLE)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Lücken' })).toBeNull();
   });
 
@@ -637,7 +717,7 @@ describe('FunkplanPage — Sperre des Fernmeldewesens', () => {
     );
     const { container } = setup();
     expect(await screen.findByText(/Modul Fernmeldewesen nicht freigegeben/)).toBeInTheDocument();
-    expect(container.querySelector('.ant-table')).toBeNull();
+    expect(container.querySelector(TABELLE)).toBeNull();
   });
 
   it('Gegenprobe: der Client rechnet keine Rolle nach — gibt der Server den Stab frei, ist der Funkplan da', async () => {
@@ -658,7 +738,7 @@ describe('FunkplanPage — Sperre des Fernmeldewesens', () => {
     );
     vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
     setup();
-    expect(await screen.findByText('Florian 1/42-1')).toBeInTheDocument();
+    expect(await planDa()).toBeInTheDocument();
   });
 
   it('zeigt nichts, solange die Freigabe nicht ermittelt ist, und bei deren Fehler einen Fehler', async () => {
@@ -667,7 +747,7 @@ describe('FunkplanPage — Sperre des Fernmeldewesens', () => {
     expect(
       await screen.findByText(/Freigabe des Moduls Fernmeldewesen nicht ermittelbar/),
     ).toBeInTheDocument();
-    expect(container.querySelector('.ant-table')).toBeNull();
+    expect(container.querySelector(TABELLE)).toBeNull();
     expect(screen.queryByRole('button', { name: /In Lagebericht übernehmen/ })).toBeNull();
   });
 });
@@ -677,20 +757,55 @@ describe('FunkplanPage — nichts wird als leerer Bestand behauptet', () => {
     vi.mocked(listeAbschnitte).mockRejectedValue(new ApiError(403, 'verboten'));
     vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(403, 'verboten'));
     vi.mocked(listeEinsatzFahrzeuge).mockRejectedValue(new ApiError(403, 'verboten'));
+    // Ohne einsatzlokale Sprechgruppe bleibt kein Block, der Leertext steht.
+    vi.mocked(listeEinsatzSprechgruppen).mockResolvedValue([]);
     setup();
-    const tabelle = await screen.findByRole('region', { name: 'Funkplan' });
-    await waitFor(() =>
-      expect(
-        within(tabelle).getByText(/Abschnitte, Einheiten, Fahrzeuge: nicht freigegeben/),
-      ).toBeInTheDocument(),
+    const leer = await waitFor(() => {
+      const l = document.querySelector<HTMLElement>('[data-lfh="funkplan-leer"]');
+      expect(l).not.toBeNull();
+      return l!;
+    });
+    // Fahrzeuge sind keine Quelle des Funkplans mehr (LLH-2602).
+    expect(leer).toHaveTextContent(
+      /^Keine Zeilen darstellbar — Abschnitte, Einheiten: nicht freigegeben$/,
     );
+    expect(screen.queryByText(/Weder Abschnitte/)).toBeNull();
+  });
+
+  it('nennt „Weder Abschnitte noch Einheiten im Einsatz“ nur bei geladenem, leerem Bestand', async () => {
+    vi.mocked(listeAbschnitte).mockResolvedValue([]);
+    vi.mocked(listeEinheiten).mockResolvedValue([]);
+    vi.mocked(listeEinsatzSprechgruppen).mockResolvedValue([]);
+    setup();
+    expect(await screen.findByText('Weder Abschnitte noch Einheiten im Einsatz')).toHaveAttribute(
+      'data-lfh',
+      'funkplan-leer',
+    );
+  });
+
+  it('nennt mit „Nur Lücken“ ohne jede Lücke „Keine Lücken“, keinen leeren Bestand', async () => {
+    // Abschnitt Nord und der 1. Zug arbeiten auf TMO 311, beide erreichbar: keine Lücke am Ort.
+    vi.mocked(listeAbschnitte).mockResolvedValue([
+      { ...ABSCHNITTE[0], sprechgruppen: [sg(1, 'TMO', 'TMO 311')] },
+    ]);
+    vi.mocked(listeEinheiten).mockResolvedValue([
+      { ...EINHEITEN[0], sprechgruppen: [sg(1, 'TMO', 'TMO 311')] },
+    ]);
+    vi.mocked(listeEinsatzSprechgruppen).mockResolvedValue([sg(1, 'TMO', 'TMO 311')]);
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/fernmeldewesen/funkplan?luecken=1' },
+    );
+    expect(await screen.findByText('Keine Lücken')).toHaveAttribute('data-lfh', 'funkplan-leer');
     expect(screen.queryByText(/Weder Abschnitte/)).toBeNull();
   });
 
   it('sperrt die Übernahme, solange eine Quelle noch lädt', async () => {
     vi.mocked(listeEinsatzSprechgruppen).mockReturnValue(new Promise(() => {}));
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     expect(screen.getByRole('button', { name: /In Lagebericht übernehmen/ })).toBeDisabled();
     // Der Grund steht am Knopf: er dreht, solange eine Quelle lädt (kein Tooltip, LFH-1078).
     expect(screen.getByRole('button', { name: /In Lagebericht übernehmen/ })).toHaveClass(
@@ -703,20 +818,24 @@ describe('FunkplanPage — nichts wird als leerer Bestand behauptet', () => {
       freigabenFixture({ lageberichte: { sichtbar: false } }),
     );
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     expect(screen.queryByRole('button', { name: /In Lagebericht übernehmen/ })).toBeNull();
   });
 
   it('schreibt fehlende Quellen in den Lagebericht, statt sie zu verschweigen', async () => {
+    vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(403, 'verboten'));
+    // Fahrzeuge zählen nicht: der Funkplan zeigt sie nicht (LLH-2602).
     vi.mocked(listeEinsatzFahrzeuge).mockRejectedValue(new ApiError(403, 'verboten'));
     setup();
-    await screen.findByText('Anna Leiter');
+    await zeileDa('sg-1', 'ab-1');
     const knopf = screen.getByRole('button', { name: /In Lagebericht übernehmen/ });
     await waitFor(() => expect(knopf).toBeEnabled());
     fireEvent.click(knopf);
     await waitFor(() => expect(vi.mocked(legeLageberichtAn)).toHaveBeenCalledTimes(1));
     const text = vi.mocked(legeLageberichtAn).mock.calls[0][1].abschnitte![0].text;
-    expect(text).toContain('Fahrzeuge: nicht freigegeben');
+    expect(text).toContain('- Einheiten: nicht freigegeben — diese Angaben fehlen');
+    expect(text).toContain('_(Teilnehmer unvollständig: Einheiten)_');
+    expect(text).not.toContain('Fahrzeuge');
   });
 });
 
@@ -736,10 +855,10 @@ describe('FunkplanPage — Modulgrenze der Quellen (LFH-669)', () => {
       freigabenFixture({ einheiten: { zugriff: false } }),
     );
     setup();
-    await screen.findByText('Florian ELW 1');
-    // Vorbedingung: die freien Listen liefen.
+    await zeileDa('sg-1', 'ab-1');
+    // Vorbedingung: die freien Listen liefen (die Fahrzeuge für die Kästen der Skizze).
     expect(vi.mocked(listeAbschnitte)).toHaveBeenCalled();
-    expect(vi.mocked(listeEinsatzFahrzeuge)).toHaveBeenCalled();
+    await waitFor(() => expect(vi.mocked(listeEinsatzFahrzeuge)).toHaveBeenCalled());
     expect(vi.mocked(listeEinheiten)).not.toHaveBeenCalled();
     // Der Plan wirkt nicht vollständig: die fehlende Ebene steht mit Grund da.
     expect(screen.getByText(/Einheiten: nicht freigegeben/)).toBeInTheDocument();
@@ -759,12 +878,13 @@ describe('FunkplanPage — Modulgrenze der Quellen (LFH-669)', () => {
     client.setQueryData(['einsatz-einheiten', 1], EINHEITEN);
     renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
       </Routes>,
-      { route: '/einsaetze/1/fernmeldewesen', client },
+      { route: '/einsaetze/1/fernmeldewesen/funkplan', client },
     );
-    await screen.findByText('Florian ELW 1');
+    await zeileDa('sg-1', 'ab-1');
     expect(screen.queryByText('1. Zug')).toBeNull();
+    expect(document.querySelector(`${TABELLE} tr[data-stelle="eh-10"]`)).toBeNull();
     expect(screen.getByText(/Einheiten: nicht freigegeben/)).toBeInTheDocument();
   });
 
@@ -797,7 +917,7 @@ describe('FunkplanPage — Modulgrenze der Quellen (LFH-669)', () => {
   it('ein freies Modul mit echtem Ausfall bleibt ein Ausfall („nicht geladen“)', async () => {
     vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(500, 'kaputt'));
     setup();
-    await screen.findByText('Florian ELW 1');
+    await zeileDa('sg-1', 'ab-1');
     await waitFor(() => expect(screen.getByText(/Einheiten: nicht geladen/)).toBeInTheDocument());
     expect(screen.queryByText(/Einheiten: nicht freigegeben/)).toBeNull();
   });
@@ -812,11 +932,11 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
   function SuchAnzeige() {
     return <span data-testid="suche">{useLocation().search}</span>;
   }
-  function rendereMit(route = '/einsaetze/1/fernmeldewesen') {
+  function rendereMit(route = '/einsaetze/1/fernmeldewesen/funkplan') {
     return renderMitProviders(
       <>
         <Routes>
-          <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+          <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
         </Routes>
         <SuchAnzeige />
       </>,
@@ -834,7 +954,7 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
       meine_rechte: rechteFuer('beobachter'),
     });
     const { container } = rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     const umschalter = screen.getByRole('tablist');
     expect(within(umschalter).getByRole('tab', { name: 'Funkplan' })).toHaveAttribute(
       'aria-selected',
@@ -842,14 +962,16 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
     );
     await userEvent.click(within(umschalter).getByRole('tab', { name: 'Fernmeldeskizze' }));
     expect(within(skizze()).getByText('Abschnitt Nord')).toBeInTheDocument();
-    expect(container.querySelector('.ant-table')).toBeNull();
+    expect(container.querySelector(TABELLE)).toBeNull();
     // Fahrzeuge sind keine Knoten der Skizze.
     expect(within(skizze()).queryByText('Florian 1/42-1')).toBeNull();
     expect(screen.getByRole('region', { name: 'Lücken' })).toBeInTheDocument();
+    // Der Plankopf steht in beiden Darstellungen (LLH-2603).
+    expect(plankopf()).toBeInTheDocument();
   });
 
   it('?ansicht=skizze öffnet die Skizze, der Parameter bleibt in der Adresse (LLH-1432)', async () => {
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     expect(await screen.findByRole('region', { name: 'Fernmeldeskizze' })).toBeInTheDocument();
     expect(screen.getByTestId('suche')).toHaveTextContent(/^\?ansicht=skizze$/);
     expect(
@@ -859,11 +981,11 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
     ).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('ein unbrauchbarer Wert wird nur geräumt, die Darstellung bleibt Tabelle', async () => {
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=quatsch');
-    await screen.findByText('Florian 1/42-1');
+  it('ein unbrauchbarer Wert wird nur geräumt, die Darstellung bleibt Funkplan', async () => {
+    const { container } = rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=quatsch');
+    await planDa();
     await waitFor(() => expect(screen.getByTestId('suche')).toHaveTextContent(/^$/));
-    expect(container.querySelector('.ant-table')).not.toBeNull();
+    expect(container.querySelector(TABELLE)).not.toBeNull();
     expect(screen.queryByRole('region', { name: 'Fernmeldeskizze' })).toBeNull();
   });
 
@@ -871,14 +993,14 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
     vi.mocked(ladeModulFreigaben).mockResolvedValue(
       freigabenFixture({ fernmeldewesen: { sichtbar: false } }),
     );
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     expect(await screen.findByText(/Modul Fernmeldewesen nicht freigegeben/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Fernmeldeskizze' })).toBeNull();
   });
 
   it('nennt im Druckkopf die Dokumentart der aktiven Darstellung', async () => {
     const { container } = rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     expect(druckkopf(container)).toHaveTextContent('Funkplan');
     expect(druckkopf(container)).not.toHaveTextContent('Fernmeldeskizze');
     await userEvent.click(screen.getByRole('tab', { name: 'Fernmeldeskizze' }));
@@ -888,7 +1010,7 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
 
   // Spec „Druck als eigenes Druckstück“: die Funkplan-Tabelle folgt als Anlage ab neuer Seite.
   it('hängt im Druck der Skizze die ganze Funkplan-Tabelle als Anlage an', async () => {
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    const { container } = rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     await waitFor(() => expect(within(skizze()).getByText('1. Zug')).toBeInTheDocument());
     // Am Bildschirm keine Anlage.
@@ -899,12 +1021,15 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
     ) as HTMLElement;
     expect(anlage).not.toBeNull();
     expect(within(anlage).getByText('Anlage: Funkplan')).toBeInTheDocument();
-    // Ganz offen: das Fahrzeug unter der Einheit steht da, samt Spalte „Telefon“ (Druck, LLH-1134).
-    expect(anlage.querySelector('tr[data-row-key="fz-100"]')).not.toBeNull();
-    expect([...anlage.querySelectorAll('th.ant-table-cell')].map((z) => z.textContent)).toContain(
-      'Telefon',
-    );
+    // Die Tabelle je Sprechgruppe (LLH-2602), samt Spalte „Telefon“ (Druck, LLH-1134), ohne ⋮.
+    const tab = anlage.querySelector(TABELLE) as HTMLElement;
+    expect(
+      [...tab.querySelectorAll('tbody[data-block]')].map((b) => b.getAttribute('data-block')),
+    ).toEqual(['sg-1', 'sg-2', 'sg-9', 'ohne']);
+    expect(tab.querySelector('tbody[data-block="ohne"] tr[data-stelle="eh-10"]')).not.toBeNull();
+    expect([...tab.querySelectorAll('thead th')].map((z) => z.textContent)).toContain('Telefon');
     expect(within(anlage).getByText('0160 GEHEIM')).toBeInTheDocument();
+    expect(within(anlage).queryByRole('button', { name: /Aktionen zu/ })).toBeNull();
     // Das Blatt trägt das Papierformat der Skizze (A3 quer als Vorgabe), die Anlage nicht.
     const blatt = container.querySelector('.lfh-skizze-druck-a3') as HTMLElement;
     expect(blatt).toContainElement(skizze());
@@ -921,14 +1046,14 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
 
   it('druckt aus der Tabelle keine Anlage', async () => {
     const { container } = rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     fireEvent(window, new Event('beforeprint'));
     expect(container.querySelector('[data-lfh="druck-anlage"]')).toBeNull();
     fireEvent(window, new Event('afterprint'));
   });
 
   it('übernimmt auch aus der Skizze den Funkplan mit genau einem Aufruf', async () => {
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     const knopf = screen.getByRole('button', { name: /In Lagebericht übernehmen/ });
     await waitFor(() => expect(knopf).toBeEnabled());
@@ -938,14 +1063,15 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
     const [, eingabe] = vi.mocked(legeLageberichtAn).mock.calls[0];
     expect(eingabe.titel).toMatch(/^Funkplan /);
     expect(eingabe.abschnitte?.[0].text).toContain('Verbindungen ohne gemeinsame Sprechgruppe');
+    expect(eingabe.abschnitte?.[0].text).toContain('## Sprechgruppen');
     expect(eingabe.abschnitte?.[0].text).toContain('## Kommunikationsskizze');
   });
 
   it('zeigt mit ?ansicht=skizze die Tabelle nie, auch nicht im ersten Bild', async () => {
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    const { container } = rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     const tabellen: number[] = [];
     const beobachter = new MutationObserver(() =>
-      tabellen.push(container.querySelectorAll('.ant-table').length),
+      tabellen.push(container.querySelectorAll(TABELLE).length),
     );
     beobachter.observe(container, { childList: true, subtree: true });
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
@@ -953,18 +1079,26 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
     expect(Math.max(0, ...tabellen)).toBe(0);
   });
 
-  it('zählt im Umfang der Skizze keine Fahrzeuge, die sie nicht zeigt', async () => {
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+  it('zählt im Umfang keine Fahrzeuge; der Funkplan zählt seine Sprechgruppen vorweg', async () => {
+    const { container } = rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
-    expect(druckkopf(container)).toHaveTextContent('2 Abschnitte · 1 Einheiten');
+    await waitFor(() =>
+      expect(druckkopf(container)).toHaveTextContent('2 Abschnitte · 1 Einheiten'),
+    );
     expect(druckkopf(container)).not.toHaveTextContent('Fahrzeuge');
+    expect(druckkopf(container)).not.toHaveTextContent('Sprechgruppen');
     await userEvent.click(screen.getByRole('tab', { name: 'Funkplan' }));
-    expect(druckkopf(container)).toHaveTextContent('2 Fahrzeuge');
+    await waitFor(() =>
+      expect(druckkopf(container)).toHaveTextContent(
+        '3 Sprechgruppen · 2 Abschnitte · 1 Einheiten',
+      ),
+    );
+    expect(druckkopf(container)).not.toHaveTextContent('Fahrzeuge');
   });
 
   it('nennt bei gesperrten Abschnitten den Grund statt eines Sammelknotens', async () => {
     vi.mocked(listeAbschnitte).mockRejectedValue(new ApiError(403, 'verboten'));
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     expect(
       await screen.findByText('Keine Skizze darstellbar — Abschnitte: nicht freigegeben'),
     ).toBeInTheDocument();
@@ -977,7 +1111,7 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
     vi.mocked(ladeModulFreigaben).mockResolvedValue(
       freigabenFixture({ einsatzabschnitte: { zugriff: false } }),
     );
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     expect(
       await screen.findByText('Keine Skizze darstellbar — Abschnitte: nicht freigegeben'),
     ).toBeInTheDocument();
@@ -987,7 +1121,7 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
 
   it('nennt bei fehlenden Einheiten den Grund und zeigt die Abschnitte', async () => {
     vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(500, 'kaputt'));
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     const region = await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     expect(within(region).getByText('Abschnitt Nord')).toBeInTheDocument();
     // Über der Fläche nennt den Grund nur das Bild aus `netz.fehlend` (`skizze-fehlend`); die
@@ -1006,28 +1140,25 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
 });
 
 /**
- * Darstellung „Sprechgruppen“ (LFH-848 D8): die Kanalbelegung als dritte Darstellung derselben
- * Seite. Umschalter dreistellig, Darstellung `?ansicht=sprechgruppen` in der Adresse (LLH-1432), Druckkopf
- * nennt die Darstellung, Lücken-Paneel und Übernahme bleiben die der Seite.
+ * Der Funkplan je Sprechgruppe (LLH-2602, DV 810.3 Anl. 7): der frühere Reiter „Sprechgruppen“
+ * (LFH-848 D8) ist darin aufgegangen. Zwei Darstellungen neben dem Kommunikationsplan, die alte
+ * Adresse `?ansicht=sprechgruppen` führt auf den Funkplan.
  */
-describe('FunkplanPage — Darstellung Sprechgruppen (LFH-848)', () => {
+describe('FunkplanPage — Funkplan je Sprechgruppe (LLH-2602)', () => {
   function SuchAnzeige() {
     return <span data-testid="suche">{useLocation().search}</span>;
   }
-  function rendereMit(route = '/einsaetze/1/fernmeldewesen') {
+  function rendereMit(route = '/einsaetze/1/fernmeldewesen/funkplan') {
     return renderMitProviders(
       <>
         <Routes>
-          <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+          <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
         </Routes>
         <SuchAnzeige />
       </>,
       { route },
     );
   }
-  const plan = () => screen.getByRole('region', { name: 'Sprechgruppen' });
-  const zeile = (c: HTMLElement, id: number) =>
-    c.querySelector(`[aria-label="Sprechgruppen"] tr[data-row-key="sg-${id}"]`) as HTMLElement;
   const druckkopf = (c: HTMLElement) =>
     c.querySelector('[data-lfh="druckwurzel"] [data-lfh="druckkopf"]') as HTMLElement;
 
@@ -1050,261 +1181,104 @@ describe('FunkplanPage — Darstellung Sprechgruppen (LFH-848)', () => {
     ]);
   });
 
-  it('schaltet dreistellig um, auch ohne Schreibrecht; Spalten fest, Lücken bleiben', async () => {
+  it('zwei Darstellungen neben dem Kommunikationsplan, auch ohne Schreibrecht; „Aktionen“ bleibt', async () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
       meine_rechte: rechteFuer('beobachter'),
     });
     rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await zeileDa('sg-1', 'eh-10');
     const umschalter = screen.getByRole('tablist');
     expect(
       within(umschalter)
         .getAllByRole('tab')
         .map((r) => r.textContent),
-    ).toEqual(['Funkplan', 'Fernmeldeskizze', 'Sprechgruppen', 'Kommunikationsplan']);
-    await userEvent.click(within(umschalter).getByRole('tab', { name: 'Sprechgruppen' }));
-    expect(within(umschalter).getByRole('tab', { name: 'Sprechgruppen' })).toHaveAttribute(
+    ).toEqual(['Kommunikationsplan', 'Funkplan', 'Fernmeldeskizze']);
+    expect(within(umschalter).getByRole('tab', { name: 'Funkplan' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    const kopf = [...plan().querySelectorAll('th.ant-table-cell')].map((z) => z.textContent);
     // „Aktionen“ steht auch ohne Schreibrecht da, gesperrt statt ausgeblendet (LLH-2413).
-    expect(kopf).toEqual([
-      'Sprechgruppe',
-      'Bedingung',
-      'Hinweis',
-      'Herkunft',
-      'Teilnehmer',
+    expect([...tabelle().querySelectorAll('thead th')].map((z) => z.textContent)).toContain(
       'Aktionen',
-    ]);
-    // Die Funkplan-Tabelle ist weg, Fahrzeuge sind keine Teilnehmer.
-    expect(screen.queryByRole('region', { name: 'Funkplan' })).toBeNull();
-    expect(within(plan()).queryByText('Florian 1/42-1')).toBeNull();
+    );
     expect(screen.getByRole('region', { name: 'Lücken' })).toBeInTheDocument();
-    // Katalog ohne Zuordnung fehlt; TMO vor DMO.
-    expect(within(plan()).queryByText('TMO 400')).toBeNull();
-    expect(
-      [...plan().querySelectorAll('tr[data-row-key^="sg-"]')].map((z) =>
-        z.getAttribute('data-row-key'),
-      ),
-    ).toEqual(['sg-1', 'sg-2', 'sg-9']);
+    // Katalog ohne Zuordnung fehlt; TMO vor DMO; „ohne Sprechgruppe“ zuletzt.
+    expect(within(tabelle()).queryByText('TMO 400')).toBeNull();
+    expect(bloecke()).toEqual(['sg-1', 'sg-2', 'sg-9', 'ohne']);
   });
 
-  it('nennt je Sprechgruppe die Teilnehmer mit Rufnamen, jede führt zu ihrem Datensatz', async () => {
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen');
-    await waitFor(() => expect(zeile(container, 1)).not.toBeNull());
-    const tmo = zeile(container, 1);
-    await waitFor(() => expect(within(tmo).getByRole('link', { name: '1. Zug' })).toBeVisible());
-    expect(within(tmo).getByText('TMO 311')).toBeInTheDocument();
-    expect(within(tmo).getByText('TMO')).toBeInTheDocument();
-    expect(within(tmo).getByText('Führungskanal')).toBeInTheDocument();
-    expect(within(tmo).getByText('Katalog')).toBeInTheDocument();
-    expect(within(tmo).getByRole('link', { name: 'Abschnitt Nord' })).toHaveAttribute(
+  it('nennt je Sprechgruppe die Teilnehmer mit Rufnamen und Rolle, jede führt zu ihrem Datensatz', async () => {
+    rendereMit();
+    const zug = await zeileDa('sg-1', 'eh-10');
+    const kopf = block('sg-1')!.querySelector('th') as HTMLElement;
+    expect(kopf).toHaveTextContent(/^1/);
+    expect(within(kopf).getByText('Führungskanal')).toBeInTheDocument();
+    expect(within(kopf).getByText('TMO')).toBeInTheDocument();
+    // Wer leitet, steht zuerst: der eine oberste Abschnitt.
+    expect(stellenIn('sg-1')).toEqual(['ab-1', 'eh-10']);
+    const nord = stelleIn('sg-1', 'ab-1')!;
+    expect(within(nord).getByRole('link', { name: 'EA-N Abschnitt Nord' })).toHaveAttribute(
       'href',
       '/einsaetze/1/einsatzabschnitte?abschnitt=1',
     );
-    expect(within(tmo).getByRole('link', { name: '1. Zug' })).toHaveAttribute(
+    expect(within(nord).getByText('leitet')).toBeInTheDocument();
+    expect(within(nord).getByText('auch in 2')).toBeInTheDocument();
+    expect(within(zug).getByRole('link', { name: '1. Zug' })).toHaveAttribute(
       'href',
       '/einsaetze/1/einheiten/10',
     );
-    expect(within(tmo).getByText('EA-N')).toBeInTheDocument();
-    expect(within(tmo).getByText('Florian 1/10')).toBeInTheDocument();
-    // Die Sprechgruppe selbst hat keine Seite: die Kennung ist kein Link.
-    expect(within(tmo).queryByRole('link', { name: 'TMO 311' })).toBeNull();
+    expect(within(zug).getByText('b')).toBeInTheDocument();
+    expect(within(zug).getByText('Florian 1/10')).toBeInTheDocument();
+    expect(within(zug).getByText('Teilnehmer')).toBeInTheDocument();
+    // Die Sprechgruppe selbst hat keine Seite: der Blockkopf ist kein Link.
+    expect(within(kopf).queryByRole('link')).toBeNull();
   });
 
-  it('zeigt eine einsatzlokale Sprechgruppe ohne Zuordnung mit „keine“ Teilnehmer', async () => {
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen');
-    await waitFor(() => expect(zeile(container, 9)).not.toBeNull());
-    // Erst mit geladenen Abschnitten und Einheiten ist „keine“ belegt (vorher „lädt“).
-    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
-    expect(within(zeile(container, 9)).getByText('einsatzlokal')).toBeInTheDocument();
-  });
-
-  it('?ansicht=sprechgruppen öffnet die Darstellung, behält den Parameter, nie zuerst die Tabelle', async () => {
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen');
-    const tabellen: number[] = [];
-    const beobachter = new MutationObserver(() =>
-      tabellen.push(container.querySelectorAll('[aria-label="Funkplan"]').length),
-    );
-    beobachter.observe(container, { childList: true, subtree: true });
-    expect(await screen.findByRole('region', { name: 'Sprechgruppen' })).toBeInTheDocument();
-    beobachter.disconnect();
-    expect(Math.max(0, ...tabellen)).toBe(0);
-    expect(screen.getByTestId('suche')).toHaveTextContent(/^\?ansicht=sprechgruppen$/);
-    expect(screen.getByRole('tab', { name: 'Sprechgruppen' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-  });
-
-  it('nennt im Druckkopf die Darstellung „Sprechgruppen“ und zählt keine Fahrzeuge', async () => {
-    const { container } = rendereMit();
-    await screen.findByText('Florian 1/42-1');
-    expect(druckkopf(container)).not.toHaveTextContent('Sprechgruppen');
-    await userEvent.click(screen.getByRole('tab', { name: 'Sprechgruppen' }));
-    expect(druckkopf(container)).toHaveTextContent('Funkplan – Sprechgruppen');
-    expect(druckkopf(container)).toHaveTextContent('3 Sprechgruppen · 2 Abschnitte · 1 Einheiten');
-    expect(druckkopf(container)).not.toHaveTextContent('Fahrzeuge');
-    expect(container.querySelectorAll('[data-lfh="druckwurzel"]')).toHaveLength(1);
-  });
-
-  it('Einheiten gesperrt: „—“ mit Grund statt „keine“, bekannte Teilnehmer „unvollständig“', async () => {
-    vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(403, 'verboten'));
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen');
-    await waitFor(() =>
-      expect(
-        within(zeile(container, 1)).getByRole('link', { name: 'Abschnitt Nord' }),
-      ).toBeInTheDocument(),
-    );
-    await waitFor(() =>
-      expect(screen.getByText(/Einheiten: nicht freigegeben/)).toBeInTheDocument(),
-    );
-    const lokal = zeile(container, 9);
-    expect(within(lokal).queryByText('keine')).toBeNull();
-    expect(within(lokal).getByText(/—.*Einheiten nicht freigegeben/)).toBeInTheDocument();
-    const tmo = zeile(container, 1);
-    expect(within(tmo).getByRole('link', { name: 'Abschnitt Nord' })).toBeInTheDocument();
-    expect(within(tmo).getByText(/unvollständig/)).toBeInTheDocument();
-    expect(within(tmo).getByText(/Einheiten nicht freigegeben/)).toBeInTheDocument();
-    // Oberhalb steht, dass die Einheiten fehlen.
-    expect(screen.getByText(/Einheiten: nicht freigegeben/)).toBeInTheDocument();
-  });
-
-  it('nennt die fehlende Sprechgruppenliste, statt lokale ohne Zuordnung still wegzulassen', async () => {
-    vi.mocked(listeEinsatzSprechgruppen).mockRejectedValue(new ApiError(500, 'kaputt'));
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen');
-    await waitFor(() => expect(zeile(container, 1)).not.toBeNull());
-    expect(zeile(container, 9)).toBeNull();
-    expect(
-      await screen.findByText(/Sprechgruppen des Einsatzes: nicht geladen/),
-    ).toBeInTheDocument();
-  });
-
-  it('übernimmt auch aus dieser Darstellung den Funkplan mit genau einem Aufruf', async () => {
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen');
-    await screen.findByRole('region', { name: 'Sprechgruppen' });
-    const knopf = screen.getByRole('button', { name: /In Lagebericht übernehmen/ });
-    await waitFor(() => expect(knopf).toBeEnabled());
+  it('eine einsatzlokale Sprechgruppe ohne Zuordnung: Block ohne Zeile, die Lücke öffnet „zuordnen“', async () => {
+    rendereMit();
+    await zeileDa('sg-1', 'eh-10');
+    const knopf = await waitFor(() => {
+      const k = lueckeAmOrt('sg-9:lokal-ohne-zuordnung');
+      expect(k).not.toBeNull();
+      return k!;
+    });
+    expect(stellenIn('sg-9')).toEqual([]);
+    expect(block('sg-9')).toContainElement(knopf);
     await userEvent.click(knopf);
-    await waitFor(() => expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/lageberichte/77'));
-    expect(legeLageberichtAn).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(legeLageberichtAn).mock.calls[0][1].titel).toMatch(/^Funkplan /);
+    const dialog = await screen.findByRole('dialog', { name: 'DMO 999 zuordnen' });
+    expect(within(dialog).getByText('keine')).toBeInTheDocument();
   });
 
-  it('zeigt bei gesperrtem Fernmeldewesen auch mit ?ansicht=sprechgruppen nur die Sperre', async () => {
-    vi.mocked(ladeModulFreigaben).mockResolvedValue(
-      freigabenFixture({ fernmeldewesen: { sichtbar: false } }),
-    );
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen');
-    expect(await screen.findByText(/Modul Fernmeldewesen nicht freigegeben/)).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Sprechgruppen' })).toBeNull();
+  it('die alte Adresse ?ansicht=sprechgruppen wird geräumt und zeigt den Funkplan', async () => {
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=sprechgruppen');
+    await zeileDa('sg-1', 'eh-10');
+    await waitFor(() => expect(screen.getByTestId('suche')).toHaveTextContent(/^$/));
+    expect(screen.getByRole('tab', { name: 'Funkplan' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: 'Sprechgruppen' })).toBeNull();
   });
 
-  /**
-   * Sortieren und Filtern im Spaltenkopf (LLH-1096): die flache Kanalbelegung ist eine
-   * Vergleichstabelle („wer funkt auf 311?“) und folgt dem Muster der Schadenliste. Die
-   * Funkplan-Tabelle selbst ist ein Baum und bleibt ohne (Kommentar an der Sicht).
-   */
-  it('Sortieren und Filtern ändern die Menge und die Adresse (LLH-1096)', async () => {
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen');
-    const folge = () =>
-      [...plan().querySelectorAll('tr[data-row-key^="sg-"]')].map((z) =>
-        z.getAttribute('data-row-key'),
-      );
-    await waitFor(() => expect(folge()).toEqual(['sg-1', 'sg-2', 'sg-9']));
-    expect(screen.getByRole('button', { name: /^Herkunft filtern/ })).toBeInTheDocument();
-
-    await kopfFilterWaehlen('Bedingung', ['DMO (2)']);
-    await waitFor(() => expect(folge()).toEqual(['sg-2', 'sg-9']));
-    await waitFor(() =>
-      expect(screen.getByTestId('suche')).toHaveTextContent(
-        '?ansicht=sprechgruppen&f.bedingung=DMO',
-      ),
-    );
-
-    await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
-    await waitFor(() => expect(folge()).toHaveLength(3));
-
-    await userEvent.click(
-      sortTarget(within(plan()).getByRole('columnheader', { name: /^Sprechgruppe/ })),
-    );
-    await waitFor(() => expect(folge()).toEqual(['sg-2', 'sg-9', 'sg-1']));
-    await waitFor(() =>
-      expect(screen.getByTestId('suche')).toHaveTextContent(
-        '?ansicht=sprechgruppen&sort=sprechgruppe%3Aauf',
-      ),
-    );
-  });
-
-  /**
-   * Der Reiter ist Zustand der Adresse (LLH-1432): wer in „Sprechgruppen“ filtert, einem Teilnehmer
-   * folgt und Zurück wählt, steht wieder in „Sprechgruppen“ mit demselben Filter. Der Reiterwechsel
-   * ist kein Verlaufsschritt (`replace`), wie der Reiter der Aufträge.
-   */
-  it('Zurück aus einem Teilnehmer zeigt denselben Reiter mit demselben Filter (LLH-1432)', async () => {
-    const { useNavigate: echtesNavigate, useNavigationType } =
+  it('der Reiterwechsel schreibt die Darstellung per replace in die Adresse (LLH-1432)', async () => {
+    const { useNavigationType } =
       await vi.importActual<typeof import('react-router')>('react-router');
-    function ZurueckKnopf() {
-      const navigate = echtesNavigate();
-      return (
-        <button type="button" onClick={() => navigate(-1)}>
-          Zurück
-        </button>
-      );
-    }
     function ArtAnzeige() {
       return <span data-testid="art">{useNavigationType()}</span>;
     }
-    const { container } = renderMitProviders(
+    renderMitProviders(
       <>
         <Routes>
-          <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
-          <Route path="/einsaetze/:id/einsatzabschnitte" element={<ZurueckKnopf />} />
+          <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
         </Routes>
         <SuchAnzeige />
         <ArtAnzeige />
       </>,
-      { route: '/einsaetze/1/fernmeldewesen' },
+      { route: '/einsaetze/1/fernmeldewesen/funkplan' },
     );
-    const folge = () =>
-      [...plan().querySelectorAll('tr[data-row-key^="sg-"]')].map((z) =>
-        z.getAttribute('data-row-key'),
-      );
-    await screen.findByText('Florian 1/42-1');
-
-    await userEvent.click(screen.getByRole('tab', { name: 'Sprechgruppen' }));
-    await waitFor(() =>
-      expect(screen.getByTestId('suche')).toHaveTextContent('?ansicht=sprechgruppen'),
-    );
+    await zeileDa('sg-1', 'eh-10');
+    await userEvent.click(screen.getByRole('tab', { name: 'Fernmeldeskizze' }));
+    await waitFor(() => expect(screen.getByTestId('suche')).toHaveTextContent('?ansicht=skizze'));
     expect(screen.getByTestId('art')).toHaveTextContent('REPLACE');
-    await waitFor(() => expect(folge()).toEqual(['sg-1', 'sg-2', 'sg-9']));
-    await kopfFilterWaehlen('Bedingung', ['DMO (2)']);
-    await waitFor(() => expect(folge()).toEqual(['sg-2', 'sg-9']));
-    // Das Gedächtnis meldet entprellt; erst danach steht der Filter in der Adresse.
-    await waitFor(() =>
-      expect(screen.getByTestId('suche')).toHaveTextContent(
-        '?ansicht=sprechgruppen&f.bedingung=DMO',
-      ),
-    );
-
-    await userEvent.click(
-      within(zeile(container, 2)).getByRole('link', { name: 'Abschnitt Nord' }),
-    );
-    await userEvent.click(await screen.findByRole('button', { name: 'Zurück' }));
-
-    expect(await screen.findByRole('region', { name: 'Sprechgruppen' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Sprechgruppen' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await waitFor(() => expect(folge()).toEqual(['sg-2', 'sg-9']));
-    const suche = new URLSearchParams(screen.getByTestId('suche').textContent ?? '');
-    expect(suche.get('ansicht')).toBe('sprechgruppen');
-    expect(suche.get('f.bedingung')).toBe('DMO');
-
     // Zurück auf „Funkplan“: der Parameter fällt weg, die Vorgabe steht ohne ihn.
     await userEvent.click(screen.getByRole('tab', { name: 'Funkplan' }));
     await waitFor(() =>
@@ -1314,6 +1288,78 @@ describe('FunkplanPage — Darstellung Sprechgruppen (LFH-848)', () => {
     );
     expect(screen.getByTestId('art')).toHaveTextContent('REPLACE');
   });
+
+  it('nennt im Druckkopf den Funkplan, keine Darstellung „Sprechgruppen“, und zählt keine Fahrzeuge', async () => {
+    const { container } = rendereMit();
+    await zeileDa('sg-1', 'eh-10');
+    expect(druckkopf(container)).toHaveTextContent('Funkplan');
+    expect(druckkopf(container)).not.toHaveTextContent('Funkplan – Sprechgruppen');
+    await waitFor(() =>
+      expect(druckkopf(container)).toHaveTextContent(
+        '3 Sprechgruppen · 2 Abschnitte · 1 Einheiten',
+      ),
+    );
+    expect(druckkopf(container)).not.toHaveTextContent('Fahrzeuge');
+    expect(container.querySelectorAll('[data-lfh="druckwurzel"]')).toHaveLength(1);
+  });
+
+  it('Einheiten gesperrt: der Block nennt „unvollständig“ mit Grund, keine Lücke „ohne Zuordnung“', async () => {
+    vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(403, 'verboten'));
+    rendereMit();
+    await zeileDa('sg-1', 'ab-1');
+    await waitFor(() =>
+      expect(screen.getByText(/Einheiten: nicht freigegeben/)).toBeInTheDocument(),
+    );
+    expect(within(block('sg-1')!).getByText('unvollständig · Einheiten')).toBeInTheDocument();
+    expect(stellenIn('sg-1')).toEqual(['ab-1']);
+    // Die einsatzlokale steht da, ihre Teilnehmer sind unbekannt: kein „+ Teilnehmer“.
+    expect(within(block('sg-9')!).getByText('unvollständig · Einheiten')).toBeInTheDocument();
+    expect(block('sg-9')!.querySelector('[data-luecke]')).toBeNull();
+  });
+
+  it('nennt die fehlende Sprechgruppenliste, statt lokale ohne Zuordnung still wegzulassen', async () => {
+    vi.mocked(listeEinsatzSprechgruppen).mockRejectedValue(new ApiError(500, 'kaputt'));
+    rendereMit();
+    await zeileDa('sg-1', 'eh-10');
+    expect(block('sg-9')).toBeNull();
+    expect(
+      await screen.findByText(/Sprechgruppen des Einsatzes: nicht geladen/),
+    ).toBeInTheDocument();
+  });
+
+  it('übernimmt je Sprechgruppe einen Block mit Zweck, ohne Telefon', async () => {
+    rendereMit();
+    await zeileDa('sg-1', 'eh-10');
+    const knopf = screen.getByRole('button', { name: /In Lagebericht übernehmen/ });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/lageberichte/77'));
+    expect(legeLageberichtAn).toHaveBeenCalledTimes(1);
+    const text = vi.mocked(legeLageberichtAn).mock.calls[0][1].abschnitte![0].text;
+    expect(text).toContain('## Sprechgruppen');
+    expect(text).toContain(
+      [
+        '### 1 · TMO 311 — Führungskanal',
+        '',
+        '_TMO_',
+        '',
+        '- a **EA-N Abschnitt Nord** · leitet · auch in 2',
+        '- b **1. Zug** · Rufname Florian 1/10',
+      ].join('\n'),
+    );
+    expect(text).toContain('### 3 · DMO 999');
+    expect(text).not.toContain('GEHEIM');
+    expect(text).not.toContain('0171 111');
+  });
+
+  it('zeigt bei gesperrtem Fernmeldewesen auch mit ?ansicht=sprechgruppen nur die Sperre', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ fernmeldewesen: { sichtbar: false } }),
+    );
+    const { container } = rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=sprechgruppen');
+    expect(await screen.findByText(/Modul Fernmeldewesen nicht freigegeben/)).toBeInTheDocument();
+    expect(container.querySelector(TABELLE)).toBeNull();
+  });
 });
 
 describe('FunkplanPage — Lücke „Verbindungen ohne gemeinsame Sprechgruppe“ (LFH-625)', () => {
@@ -1322,7 +1368,7 @@ describe('FunkplanPage — Lücke „Verbindungen ohne gemeinsame Sprechgruppe�
       { ...EINHEITEN[0], sprechgruppen: [sg(5, 'DMO', 'DMO 506')] },
     ]);
     setup();
-    await screen.findByText('Florian 1/42-1');
+    const zug = await zeileDa('sg-5', 'eh-10');
     const zeile = lueckenZeile('Verbindungen ohne gemeinsame Sprechgruppe');
     expect(within(zeile).getByText('1')).toBeInTheDocument();
     // Beide Enden der Verbindung stehen da, der Verweis führt zur unteren Stelle.
@@ -1330,14 +1376,18 @@ describe('FunkplanPage — Lücke „Verbindungen ohne gemeinsame Sprechgruppe�
       'href',
       '/einsaetze/1/einheiten/10?feld=sprechgruppen',
     );
+    // Am Ort: die Bemerkung der Einheit nennt, mit wem sie keine Sprechgruppe teilt.
+    const amOrt = lueckeAmOrt('eh-10:keine-gemeinsame')!;
+    expect(zug).toContainElement(amOrt);
+    expect(amOrt).toHaveTextContent('keine gemeinsame mit Abschnitt Nord');
   });
 
   it('zeigt bei gesperrten Einheiten „—“ mit Grund statt „0“', async () => {
     vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(403, 'verboten'));
     setup();
-    await screen.findByText('Florian ELW 1');
+    await zeileDa('sg-1', 'ab-1');
     const zeile = lueckenZeile('Verbindungen ohne gemeinsame Sprechgruppe');
-    expect(within(zeile).getByText('—')).toBeInTheDocument();
+    await waitFor(() => expect(within(zeile).getByText('—')).toBeInTheDocument());
     expect(within(zeile).getByText(/nicht freigegeben/)).toBeInTheDocument();
   });
 });
@@ -1351,22 +1401,19 @@ describe('FunkplanPage — eigene Führungsstelle (LFH-849)', () => {
     fahrzeug_ids: [],
   };
 
-  it('steht erfasst als erste Zeile mit Verweis auf die Einsatzdaten; der Hinweis entfällt', async () => {
+  it('steht erfasst als erste Zeile ihrer Sprechgruppe und leitet; der Hinweis entfällt', async () => {
     vi.mocked(ladeFuehrungsstelle).mockResolvedValue(FS);
-    const { container } = setup();
-    await screen.findByText('Florian Stadt 10/1');
-    await screen.findByText('Florian 1/42-1');
-    const zeilen = [...container.querySelectorAll('tr[data-row-key]')].map((z) =>
-      z.getAttribute('data-row-key'),
-    );
-    expect(zeilen[0]).toBe('fs');
-    expect(zeilen[1]).toBe('ab-1');
-    const fs = container.querySelector('tr[data-row-key="fs"]') as HTMLElement;
+    setup();
+    const fs = await zeileDa('sg-1', 'fs');
+    expect(stellenIn('sg-1')).toEqual(['fs', 'ab-1']);
     expect(within(fs).getByRole('link', { name: 'Führungsstelle' })).toHaveAttribute(
       'href',
       '/einsaetze/1/einsatzdaten',
     );
-    expect(within(fs).getByText('TMO 311')).toBeInTheDocument();
+    expect(within(fs).getByText('Florian Stadt 10/1')).toBeInTheDocument();
+    expect(within(fs).getByText('leitet')).toBeInTheDocument();
+    // Abschnitt Nord ist hier nur Teilnehmer.
+    expect(within(stelleIn('sg-1', 'ab-1')!).getByText('Teilnehmer')).toBeInTheDocument();
     expect(within(luecken()).queryByText(/Eigene Gegenstelle/)).toBeNull();
   });
 
@@ -1379,18 +1426,18 @@ describe('FunkplanPage — eigene Führungsstelle (LFH-849)', () => {
     }).state.data as typeof FS;
     vi.mocked(ladeFuehrungsstelle).mockResolvedValue(gekuerzt);
     const { container } = setup();
-    await screen.findByText('Florian Stadt 10/1');
+    await zeileDa('sg-1', 'fs');
     fireEvent(window, new Event('beforeprint'));
     const fs = await waitFor(() => {
       const z = container.querySelector(
-        '[data-lfh="druckwurzel"] tr[data-row-key="fs"]',
+        `[data-lfh="druckwurzel"] ${TABELLE} tr[data-stelle="fs"]`,
       ) as HTMLElement | null;
       expect(z).not.toBeNull();
       return z!;
     });
-    const kopf = [
-      ...(fs.closest('table') as HTMLElement).querySelectorAll('th.ant-table-cell'),
-    ].map((z) => z.textContent);
+    const kopf = [...(fs.closest('table') as HTMLElement).querySelectorAll('thead th')].map(
+      (z) => z.textContent,
+    );
     const telefon = fs.querySelectorAll('td')[kopf.indexOf('Telefon')] as HTMLElement;
     expect(telefon).toHaveTextContent(/^nicht geladen$/);
     // Keine Lücke „ohne Telefon“ für die Führungsstelle, und die Gegenstelle gilt als erfasst.
@@ -1399,26 +1446,10 @@ describe('FunkplanPage — eigene Führungsstelle (LFH-849)', () => {
     fireEvent(window, new Event('afterprint'));
   });
 
-  it('zeigt den Einsatzleiter in der Spalte Leiter/Führer der Führungsstelle (LFH-1199)', async () => {
-    vi.mocked(ladeFuehrungsstelle).mockResolvedValue({
-      ...FS,
-      einsatzleiter: {
-        art: 'extern',
-        name: 'KBM Weber',
-        personal_noch_disponiert: false,
-        seit: '2026-10-11 12:30:00',
-      },
-    });
-    const { container } = setup();
-    await screen.findByText('Florian Stadt 10/1');
-    const fs = container.querySelector('tr[data-row-key="fs"]') as HTMLElement;
-    expect(within(fs).getByText('KBM Weber (extern)')).toBeInTheDocument();
-  });
-
   it('nennt bei 403 den Grund statt „nicht erfasst“', async () => {
     vi.mocked(ladeFuehrungsstelle).mockRejectedValue(new ApiError(403, 'verboten'));
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     const zeile = await waitFor(() => lueckenZeile('Eigene Gegenstelle (Führungsstelle)'));
     await waitFor(() => expect(within(zeile).getByText(/nicht freigegeben/)).toBeInTheDocument());
     expect(within(zeile).queryByText(/nicht erfasst/)).toBeNull();
@@ -1427,7 +1458,7 @@ describe('FunkplanPage — eigene Führungsstelle (LFH-849)', () => {
   it('sperrt die Übernahme, solange die Führungsstelle noch lädt', async () => {
     vi.mocked(ladeFuehrungsstelle).mockReturnValue(new Promise(() => {}));
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     expect(screen.getByRole('button', { name: /In Lagebericht übernehmen/ })).toBeDisabled();
   });
 
@@ -1439,7 +1470,7 @@ describe('FunkplanPage — eigene Führungsstelle (LFH-849)', () => {
       fahrzeug_ids: [],
     });
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     const zeile = lueckenZeile('Verbindungen ohne gemeinsame Sprechgruppe');
     await waitFor(() =>
       expect(
@@ -1451,11 +1482,13 @@ describe('FunkplanPage — eigene Führungsstelle (LFH-849)', () => {
   it('übernimmt die Führungsstelle ohne ihr Telefon in den Lagebericht', async () => {
     vi.mocked(ladeFuehrungsstelle).mockResolvedValue(FS);
     setup();
-    await screen.findByText('Florian Stadt 10/1');
-    await userEvent.click(screen.getByRole('button', { name: /In Lagebericht übernehmen/ }));
+    await zeileDa('sg-1', 'fs');
+    const knopf = screen.getByRole('button', { name: /In Lagebericht übernehmen/ });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
     await waitFor(() => expect(legeLageberichtAn).toHaveBeenCalledTimes(1));
     const text = vi.mocked(legeLageberichtAn).mock.calls[0][1].abschnitte![0].text as string;
-    expect(text).toContain('- **Führungsstelle** · Rufname Florian Stadt 10/1 · TMO 311\n');
+    expect(text).toContain('- a **Führungsstelle** · Rufname Florian Stadt 10/1 · leitet\n');
     expect(text).not.toContain('0171 ELW');
   });
 });
@@ -1465,10 +1498,10 @@ describe('FunkplanPage — eigene Führungsstelle (LFH-849)', () => {
  * Skizzendaten als eigene Quellen, das Netz EINMAL für Skizze, Lücken-Paneel und Übernahme.
  */
 describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
-  function rendereMit(route = '/einsaetze/1/fernmeldewesen') {
+  function rendereMit(route = '/einsaetze/1/fernmeldewesen/funkplan') {
     return renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
       </Routes>,
       { route },
     );
@@ -1489,23 +1522,27 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
       { ...EINHEITEN[0], sprechgruppen: [sg(1, 'TMO', 'TMO 311'), sg(2, 'DMO', 'DMO 505')] },
     ]);
     rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await zeileDa('sg-2', 'eh-10');
     const z = lueckenZeile('Sprechgruppen mit nur einem Teilnehmer');
     await waitFor(() => expect(within(z).getByText('1')).toBeInTheDocument());
     expect(within(z).getByText('DMO 505')).toBeInTheDocument();
     expect(within(z).queryByText('TMO 311')).toBeNull();
     // Eine einsatzlokale ohne Teilnehmer zählt nur bei „ohne Zuordnung“.
     expect(within(z).queryByText('DMO 999')).toBeNull();
+    // Am Ort: nur der Block „DMO 505“ trägt die Lücke.
+    expect(block('sg-2')).toContainElement(lueckeAmOrt('sg-2:ein-teilnehmer'));
+    expect(lueckeAmOrt('sg-1:ein-teilnehmer')).toBeNull();
+    expect(lueckeAmOrt('sg-9:ein-teilnehmer')).toBeNull();
   });
 
   it('Leitstelle ohne Verbindung: die Lücke verweist auf den Kommunikationsplan', async () => {
     vi.mocked(ladeKommunikationsplan).mockResolvedValue([leitstelle()]);
     rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     const z = await waitFor(() => lueckenZeile('Leitstelle: keine Verbindung erfasst'));
     expect(within(z).getByRole('link', { name: 'im Kommunikationsplan erfassen' })).toHaveAttribute(
       'href',
-      '/einsaetze/1/fernmeldewesen/kommunikationsplan',
+      '/einsaetze/1/fernmeldewesen',
     );
   });
 
@@ -1528,7 +1565,7 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
       }),
     );
     rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     // Erst mit allen Quellen steht eine Zahl: TMO 311 und DMO 505 trägt nur Abschnitt Nord.
     await waitFor(() =>
       expect(
@@ -1542,7 +1579,7 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
   it('Kommunikationsplan nicht geladen: „—“ mit Grund, nicht „0“', async () => {
     vi.mocked(ladeKommunikationsplan).mockRejectedValue(new ApiError(500, 'kaputt'));
     rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     const z = await waitFor(() => lueckenZeile('Leitstelle'));
     await waitFor(() =>
       expect(within(z).getByText('Kommunikationsplan nicht geladen')).toBeInTheDocument(),
@@ -1557,7 +1594,7 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
     vi.mocked(ladeKommunikationsplan).mockResolvedValue([leitstelle()]);
     vi.mocked(ladeFernmeldeskizze).mockRejectedValue(new ApiError(500, 'kaputt'));
     rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     await waitFor(() =>
       expect(
         within(lueckenZeile('Leitstelle')).getByText('Fernmeldeskizze nicht geladen'),
@@ -1565,11 +1602,11 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
     );
   });
 
-  it('die neuen Lücken stehen in allen drei Darstellungen', async () => {
+  it('die neuen Lücken stehen in beiden Darstellungen', async () => {
     vi.mocked(ladeKommunikationsplan).mockResolvedValue([leitstelle()]);
     rendereMit();
-    await screen.findByText('Florian 1/42-1');
-    for (const ansicht of ['Funkplan', 'Fernmeldeskizze', 'Sprechgruppen']) {
+    await planDa();
+    for (const ansicht of ['Funkplan', 'Fernmeldeskizze']) {
       await userEvent.click(screen.getByRole('tab', { name: ansicht }));
       for (const titel of LUECKEN_NEU) {
         await waitFor(() => expect(lueckenZeile(titel)).not.toBeNull());
@@ -1578,7 +1615,7 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
   });
 
   it('Klick im Paneel wählt in der Skizze das Element; in der Tabelle öffnet er die Eingabe', async () => {
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     const einheiten = lueckenZeile('Einheiten ohne Sprechgruppe');
     await waitFor(() => expect(within(einheiten).getByText('1')).toBeInTheDocument());
@@ -1596,8 +1633,8 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
     // Die Fläche meldet ihre Wahl zurück (Klick ins Leere).
     act(() => bild.props?.onWahl?.(null));
     expect(screen.getByTestId('gewaehlt')).toHaveTextContent(/^$/);
-    // In der Tabelle öffnet derselbe Treffer die Eingabe am Ort (LLH-2600).
     await userEvent.click(screen.getByRole('tab', { name: 'Funkplan' }));
+    // In der Tabelle öffnet derselbe Treffer die Eingabe am Ort (LLH-2600).
     await userEvent.click(
       within(lueckenZeile('Einheiten ohne Sprechgruppe')).getByRole('button', { name: '1. Zug' }),
     );
@@ -1605,7 +1642,7 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
   });
 
   it('gibt der Skizze Netz, Einsatzbezeichnung und Aktionen; ohne Schreibrecht keine Aktionen', async () => {
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     await waitFor(() => expect(bild.props?.netz.darstellbar).toBe(true));
     expect(bild.props?.einsatzbezeichnung).toBe('Hochwasser Nord');
@@ -1620,7 +1657,7 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
       meine_rolle: 'beobachter',
       meine_rechte: rechteFuer('beobachter'),
     });
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     await waitFor(() => expect(bild.props?.netz.darstellbar).toBe(true));
     expect(bild.props?.aktionen).toBeNull();
@@ -1631,20 +1668,15 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
     vi.mocked(ladeKommunikationsplan).mockResolvedValue([
       leitstelle({ sprechgruppen: [{ sprechgruppe: SL_AS, status: 'geplant' }] }),
     ]);
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen');
-    await waitFor(() =>
-      expect(
-        container.querySelector('[aria-label="Sprechgruppen"] tr[data-row-key="sg-31"]'),
-      ).not.toBeNull(),
-    );
-    const z = container.querySelector(
-      '[aria-label="Sprechgruppen"] tr[data-row-key="sg-31"]',
-    ) as HTMLElement;
+    rendereMit();
+    const z = await zeileDa('sg-31', 'ks-5');
     expect(within(z).getByRole('link', { name: 'ILS Musterhausen' })).toHaveAttribute(
       'href',
-      '/einsaetze/1/fernmeldewesen/kommunikationsplan',
+      '/einsaetze/1/fernmeldewesen',
     );
     expect(within(z).getByText('geplant')).toBeInTheDocument();
+    // Eine externe Stelle leitet nie.
+    expect(within(z).queryByText('leitet')).toBeNull();
   });
 
   it('Komponente als Teilnehmer: ohne Verweis', async () => {
@@ -1660,19 +1692,9 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
         ],
       }),
     );
-    const { container } = rendereMit('/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen');
-    await waitFor(() =>
-      expect(
-        within(
-          container.querySelector(
-            '[aria-label="Sprechgruppen"] tr[data-row-key="sg-2"]',
-          ) as HTMLElement,
-        ).getByText('RP Nord'),
-      ).toBeInTheDocument(),
-    );
-    const z = container.querySelector(
-      '[aria-label="Sprechgruppen"] tr[data-row-key="sg-2"]',
-    ) as HTMLElement;
+    rendereMit();
+    const z = await zeileDa('sg-2', 'ko-2');
+    expect(within(z).getByText('RP Nord')).toBeInTheDocument();
     expect(within(z).queryByRole('link', { name: 'RP Nord' })).toBeNull();
   });
 
@@ -1695,7 +1717,7 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
       }),
     );
     rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await zeileDa('sg-1', 'ks-5');
     const knopf = screen.getByRole('button', { name: /In Lagebericht übernehmen/ });
     await waitFor(() => expect(knopf).toBeEnabled());
     await userEvent.click(knopf);
@@ -1703,14 +1725,15 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
     const text = vi.mocked(legeLageberichtAn).mock.calls[0][1].abschnitte![0].text;
     expect(text).toContain('## Kommunikationsskizze');
     expect(text).toMatch(/\*\*Gültig ab:\*\* \d{6}[a-z]{3}\d{2}/);
-    expect(text).toMatch(/TMO 311: .*ILS Musterhausen \(geplant\)/);
+    // LLH-2602: die externe Stelle steht als Teilnehmer im Block ihrer Sprechgruppe.
+    expect(text).toMatch(/### 1 · TMO 311\n[^#]*- b \*\*ILS Musterhausen\*\* · geplant\n/);
     expect(text).not.toContain('0221 112');
   });
 
   it('sperrt die Übernahme, solange der Kommunikationsplan noch lädt', async () => {
     vi.mocked(ladeKommunikationsplan).mockReturnValue(new Promise(() => {}));
     rendereMit();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     expect(screen.getByRole('button', { name: /In Lagebericht übernehmen/ })).toBeDisabled();
   });
 
@@ -1732,7 +1755,7 @@ describe('FunkplanPage — Ausstattung der Kästen (LFH-1029)', () => {
   function rendereMit(route: string) {
     return renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
       </Routes>,
       { route },
     );
@@ -1766,7 +1789,7 @@ describe('FunkplanPage — Ausstattung der Kästen (LFH-1029)', () => {
         fuehrungsfunktion: 's2',
       },
     ]);
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     await waitFor(() => expect(ausstattung('fs')).toEqual(['S2']));
     await waitFor(() => expect(ausstattung('ab-1')).toEqual(['EAL', 'ELW 1']));
@@ -1779,7 +1802,7 @@ describe('FunkplanPage — Ausstattung der Kästen (LFH-1029)', () => {
       ABSCHNITTE[1],
     ]);
     vi.mocked(listeEinsatzFahrzeuge).mockRejectedValue(new ApiError(403, 'verboten'));
-    rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
+    rendereMit('/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze');
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     await waitFor(() =>
       expect(bild.props?.netz.fehlend).toContainEqual(
@@ -1802,7 +1825,7 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
 
   it('eine einsatzlokale Sprechgruppe ohne Zuordnung öffnet am Treffer den Dialog', async () => {
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     await userEvent.click(
       within(lueckenZeile(OHNE_ZUORDNUNG)).getByRole('button', { name: 'DMO 999 zuordnen' }),
     );
@@ -1812,10 +1835,9 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('eine Sprechgruppe mit nur einem Teilnehmer ebenso, auch in der Darstellung Sprechgruppen', async () => {
+  it('eine Sprechgruppe mit nur einem Teilnehmer ebenso, im Paneel wie an ihrem Block', async () => {
     setup();
-    await screen.findByText('Florian 1/42-1');
-    await userEvent.click(screen.getByRole('tab', { name: 'Sprechgruppen' }));
+    await planDa();
     // „DMO 505“ trägt nur Abschnitt Nord: er steht als Teilnehmer da, mit dem Weg zum Lösen.
     await userEvent.click(
       await waitFor(() =>
@@ -1827,6 +1849,11 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
       'href',
       '/einsaetze/1/einsatzabschnitte?abschnitt=1&feld=sprechgruppen',
     );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Dieselbe Lücke am Ort: „+ Teilnehmer: nur einer im Netz“ unter dem Blockkopf.
+    await userEvent.click(lueckeAmOrt('sg-2:ein-teilnehmer')!);
+    expect(await screen.findByRole('dialog', { name: 'DMO 505 zuordnen' })).toBeInTheDocument();
   });
 
   it('ohne Schreibrecht stehen die Treffer gesperrt da und die Zeile nennt den Grund einmal', async () => {
@@ -1836,7 +1863,7 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
       meine_rechte: rechteFuer('beobachter'),
     });
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     const zeile = await waitFor(() => {
       const z = lueckenZeile(EIN_TEILNEHMER);
       expect(within(z).getByText('2')).toBeInTheDocument();
@@ -1855,17 +1882,21 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
         'Kein Schreibrecht im Einsatz',
       ),
     ).toBeNull();
+    // Am Ort bleiben die Lücken lesbar, aber ohne Knopf.
+    expect(lueckeAmOrt('sg-2:ein-teilnehmer')?.tagName).toBe('SPAN');
+    expect(lueckeAmOrt('sg-9:lokal-ohne-zuordnung')?.tagName).toBe('SPAN');
   });
 
   it('mit Schreibrecht steht kein Sperrgrund in der Zeile', async () => {
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     expect(within(luecken()).queryByText('Kein Schreibrecht im Einsatz')).toBeNull();
+    expect(within(plankopf()).queryByText('Kein Schreibrecht im Einsatz')).toBeNull();
   });
 
   it('ohne Verbindung sind die Treffer gesperrt, mit dem Wortlaut für „ohne Netz“', async () => {
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     try {
       act(() => setzeOnline(false));
       const lokal = lueckenZeile(OHNE_ZUORDNUNG);
@@ -1881,7 +1912,7 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
 
   it('fällt die Verbindung weg, bleibt der offene Dialog mit seiner Auswahl stehen', async () => {
     setup();
-    await screen.findByText('Florian 1/42-1');
+    await planDa();
     await userEvent.click(
       within(lueckenZeile(OHNE_ZUORDNUNG)).getByRole('button', { name: 'DMO 999 zuordnen' }),
     );
@@ -1905,9 +1936,9 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
   it('in der Skizze wählt der Treffer weiter sein Element, auch eine einsatzlokale Sprechgruppe', async () => {
     renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
       </Routes>,
-      { route: '/einsaetze/1/fernmeldewesen?ansicht=skizze' },
+      { route: '/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze' },
     );
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     const lokal = lueckenZeile(OHNE_ZUORDNUNG);
@@ -1917,22 +1948,29 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
   });
 });
 
-describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', () => {
+/**
+ * Kanalbelegung als Ende „Sprechgruppe“ der Verknüpfung (LLH-2413), seit LLH-2602 an den Blöcken
+ * des Funkplans: ⋮ am Blockkopf, ⋮ an der Zeile, „Rückgängig“ an der Stelle der gelösten Zeile.
+ */
+describe('FunkplanPage — Kanalbelegung am Block der Sprechgruppe (LLH-2413, LLH-2602)', () => {
   const TMO311 = sg(1, 'TMO', 'TMO 311');
   const DMO999 = sg(9, 'DMO', 'DMO 999', true);
-  const zeile = (c: HTMLElement, id: number) =>
-    c.querySelector(`[aria-label="Sprechgruppen"] tr[data-row-key="sg-${id}"]`) as HTMLElement;
-  const kanal = (c: HTMLElement) => c.querySelector('[data-lfh="kanalbelegung"]') as HTMLElement;
-  const menue = () =>
-    document.querySelector('.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]') as HTMLElement;
+  /** Das ⋮ am Blockkopf bzw. an der Zeile einer Stelle. */
+  const kopfMenue = (key: string, name: string) =>
+    within(block(key)!).getByRole('button', { name: `Aktionen zu ${name}` });
 
   function rendereKanal() {
     return renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
       </Routes>,
-      { route: '/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen' },
+      { route: '/einsaetze/1/fernmeldewesen/funkplan' },
     );
+  }
+  /** Der Plan steht mit beiden Teilnehmern von TMO 311 und dem leeren Block DMO 999. */
+  async function kanalDa() {
+    await zeileDa('sg-1', 'eh-10');
+    await waitFor(() => expect(block('sg-9')).not.toBeNull());
   }
 
   beforeEach(() => {
@@ -1945,55 +1983,49 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
     vi.mocked(listeEinsatzSprechgruppen).mockResolvedValue([TMO311, DMO999]);
   });
 
-  it('einsatzlokale Zeile: „Teilnehmer hinzufügen …“ öffnet den Dialog, ⋮ bietet Bearbeiten und Entfernen', async () => {
-    const { container } = rendereKanal();
-    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
-    const z = zeile(container, 9);
-    // Die Spalte trägt nur das ⋮, „Teilnehmer hinzufügen …“ ist sein erster Eintrag.
-    expect(within(z).queryByRole('button', { name: /Teilnehmer hinzufügen/ })).toBeNull();
-    await userEvent.click(within(z).getByRole('button', { name: 'Aktionen zu DMO 999' }));
-    await userEvent.click(
-      within(menue()).getByRole('menuitem', { name: 'Teilnehmer hinzufügen …' }),
-    );
+  it('einsatzlokaler Block: ⋮ am Kopf bietet „Teilnehmer hinzufügen …“, Bearbeiten und Entfernen', async () => {
+    rendereKanal();
+    await kanalDa();
+    // Der Kopf trägt nur das ⋮, „Teilnehmer hinzufügen …“ ist sein erster Eintrag.
+    expect(
+      within(block('sg-9')!).queryByRole('button', { name: /^Teilnehmer hinzufügen/ }),
+    ).toBeNull();
+    await waehleMenueEintrag(kopfMenue('sg-9', 'DMO 999'), 'Teilnehmer hinzufügen …');
     const dialog = await screen.findByRole('dialog', { name: 'DMO 999 zuordnen' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    await userEvent.click(within(z).getByRole('button', { name: 'Aktionen zu DMO 999' }));
+    await userEvent.click(kopfMenue('sg-9', 'DMO 999'));
+    await warteAufMenueFokus();
     expect(
-      within(menue())
+      within(offenesMenue())
         .getAllByRole('menuitem')
         .map((m) => m.textContent),
     ).toEqual(['Teilnehmer hinzufügen …', 'Bearbeiten …', 'Entfernen']);
-    await userEvent.click(within(menue()).getByRole('menuitem', { name: 'Bearbeiten …' }));
+    await userEvent.click(within(offenesMenue()).getByRole('menuitem', { name: 'Bearbeiten …' }));
     expect(
       await screen.findByRole('dialog', { name: 'Sprechgruppe bearbeiten' }),
     ).toBeInTheDocument();
   });
 
   it('„Entfernen“ im ⋮ öffnet die Rückfrage', async () => {
-    const { container } = rendereKanal();
-    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
-    await userEvent.click(
-      within(zeile(container, 9)).getByRole('button', { name: 'Aktionen zu DMO 999' }),
-    );
-    await userEvent.click(within(menue()).getByRole('menuitem', { name: 'Entfernen' }));
+    rendereKanal();
+    await kanalDa();
+    await waehleMenueEintrag(kopfMenue('sg-9', 'DMO 999'), 'Entfernen');
     expect(await screen.findByRole('dialog', { name: 'DMO 999 entfernen?' })).toBeInTheDocument();
   });
 
-  it('Katalogzeile: Teilnehmer hinzufügen ja, aber kein Bearbeiten und kein Entfernen', async () => {
-    const { container } = rendereKanal();
-    await waitFor(() =>
-      expect(within(zeile(container, 1)).getByRole('link', { name: '1. Zug' })).toBeVisible(),
-    );
-    const z = zeile(container, 1);
-    await userEvent.click(within(z).getByRole('button', { name: 'Aktionen zu TMO 311' }));
-    const eintraege = within(menue()).getAllByRole('menuitem');
+  it('Katalogblock: Teilnehmer hinzufügen ja, aber kein Bearbeiten und kein Entfernen', async () => {
+    rendereKanal();
+    await kanalDa();
+    await userEvent.click(kopfMenue('sg-1', 'TMO 311'));
+    await warteAufMenueFokus();
+    const eintraege = within(offenesMenue()).getAllByRole('menuitem');
     expect(eintraege.map((m) => m.textContent)).toEqual(['Teilnehmer hinzufügen …']);
     expect(eintraege[0]).not.toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('einen Teilnehmer lösen: DELETE, dann „Gelöst“ und „Rückgängig“, das PUT desselben Pfads', async () => {
+  it('einen Teilnehmer lösen: DELETE, die Zeile hält ihren Platz mit „Rückgängig“, das PUT desselben Pfads', async () => {
     const aufrufe: string[] = [];
     server.use(
       http.delete('/api/incidents/1/units/10/talk-groups/1', () => {
@@ -2007,41 +2039,45 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const { container } = rendereKanal();
-    await waitFor(() =>
-      expect(within(zeile(container, 1)).getByRole('link', { name: '1. Zug' })).toBeVisible(),
+    rendereKanal();
+    await kanalDa();
+    const zug = () => stelleIn('sg-1', 'eh-10')!;
+    await waehleMenueEintrag(
+      within(zug()).getByRole('button', { name: 'Aktionen zu 1. Zug (TMO 311)' }),
+      'Aus TMO 311 lösen',
     );
-    const z = () => zeile(container, 1);
-    await userEvent.click(
-      within(z()).getByRole('button', { name: 'Aktionen zu 1. Zug (TMO 311)' }),
-    );
-    await userEvent.click(within(menue()).getByRole('menuitem', { name: 'Aus TMO 311 lösen' }));
     await waitFor(() => expect(aufrufe).toEqual(['DELETE']));
-    // Der Datensatz fällt aus der Quelle, die Zeile hält ihre Stelle.
-    const rueck = await within(z()).findByRole('button', { name: /^Rückgängig: 1\. Zug/ });
-    expect(within(z()).getByText('Gelöst')).toBeInTheDocument();
+    // Der Datensatz fällt aus der Quelle, die Zeile hält ihre Stelle im Block.
+    const rueck = await within(zug()).findByRole('button', {
+      name: 'Rückgängig: 1. Zug zurück zu TMO 311',
+    });
+    expect(stellenIn('sg-1')).toEqual(['ab-1', 'eh-10']);
+    // Gelöst führt die Stelle nicht mehr weg.
+    expect(within(zug()).queryByRole('link', { name: '1. Zug' })).toBeNull();
     await userEvent.click(rueck);
     await waitFor(() => expect(aufrufe).toEqual(['DELETE', 'PUT']));
-    await waitFor(() => expect(within(z()).queryByText('Gelöst')).toBeNull());
-    expect(within(z()).getByRole('link', { name: '1. Zug' })).toBeVisible();
+    await waitFor(() =>
+      expect(within(zug()).queryByRole('button', { name: /^Rückgängig/ })).toBeNull(),
+    );
+    expect(within(zug()).getByRole('link', { name: '1. Zug' })).toBeVisible();
   });
 
-  it('ohne Verbindung stehen die Knöpfe gesperrt da, mit dem Grund einmal', async () => {
-    const { container } = rendereKanal();
-    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
+  it('ohne Verbindung stehen die Einträge gesperrt da, mit dem Grund einmal im Plankopf', async () => {
+    rendereKanal();
+    await kanalDa();
     try {
       act(() => setzeOnline(false));
-      const z = zeile(container, 9);
       await waitFor(() =>
-        expect(
-          within(kanal(container)).getAllByText('Ohne Verbindung nicht änderbar'),
-        ).toHaveLength(1),
+        expect(within(plankopf()).getAllByText('Ohne Verbindung nicht änderbar')).toHaveLength(1),
       );
-      await userEvent.click(within(z).getByRole('button', { name: 'Aktionen zu DMO 999' }));
+      // Nicht je Block oder Zeile wiederholt.
+      expect(within(tabelle()).queryByText('Ohne Verbindung nicht änderbar')).toBeNull();
+      // Alle Einträge gesperrt: das Menü nimmt keinen Fokus, also ohne Warten prüfen.
+      await userEvent.click(kopfMenue('sg-9', 'DMO 999'));
       expect(
-        within(menue()).getByRole('menuitem', { name: 'Teilnehmer hinzufügen …' }),
+        within(offenesMenue()).getByRole('menuitem', { name: 'Teilnehmer hinzufügen …' }),
       ).toHaveAttribute('aria-disabled', 'true');
-      expect(within(menue()).getByRole('menuitem', { name: /^Entfernen/ })).toHaveAttribute(
+      expect(within(offenesMenue()).getByRole('menuitem', { name: /^Entfernen/ })).toHaveAttribute(
         'aria-disabled',
         'true',
       );
@@ -2051,51 +2087,54 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
   });
 
   it('ohne Verbindung nennt das ⋮ am Teilnehmer kein Recht, nur „lösen“ gesperrt', async () => {
-    const { container } = rendereKanal();
-    await waitFor(() =>
-      expect(within(zeile(container, 1)).getByRole('link', { name: '1. Zug' })).toBeVisible(),
-    );
+    rendereKanal();
+    await kanalDa();
     try {
       act(() => setzeOnline(false));
       await waitFor(() =>
-        expect(
-          within(kanal(container)).getAllByText('Ohne Verbindung nicht änderbar'),
-        ).toHaveLength(1),
+        expect(within(plankopf()).getAllByText('Ohne Verbindung nicht änderbar')).toHaveLength(1),
       );
       await userEvent.click(
-        within(zeile(container, 1)).getByRole('button', { name: 'Aktionen zu 1. Zug (TMO 311)' }),
+        within(stelleIn('sg-1', 'eh-10')!).getByRole('button', {
+          name: 'Aktionen zu 1. Zug (TMO 311)',
+        }),
       );
-      const eintrag = within(menue()).getByRole('menuitem', { name: 'Aus TMO 311 lösen' });
+      const eintrag = within(offenesMenue()).getByRole('menuitem', { name: 'Aus TMO 311 lösen' });
       expect(eintrag).toHaveAttribute('aria-disabled', 'true');
-      expect(within(menue()).queryByText(/kein Schreibrecht/)).toBeNull();
+      expect(within(offenesMenue()).queryByText(/kein Schreibrecht/)).toBeNull();
     } finally {
       act(() => setzeOnline(true));
     }
   });
 
-  it('ohne Schreibrecht: gesperrt mit dem Grund, nichts ausgeblendet', async () => {
+  it('ohne Schreibrecht: gesperrt mit dem Grund einmal, nichts ausgeblendet', async () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
       meine_rechte: rechteFuer('beobachter'),
     });
-    const { container } = rendereKanal();
-    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
-    await userEvent.click(
-      within(zeile(container, 9)).getByRole('button', { name: 'Aktionen zu DMO 999' }),
-    );
+    rendereKanal();
+    await kanalDa();
+    await userEvent.click(kopfMenue('sg-9', 'DMO 999'));
     expect(
-      within(menue()).getByRole('menuitem', { name: 'Teilnehmer hinzufügen …' }),
+      within(offenesMenue()).getByRole('menuitem', { name: 'Teilnehmer hinzufügen …' }),
     ).toHaveAttribute('aria-disabled', 'true');
-    expect(within(kanal(container)).getAllByText('Kein Schreibrecht im Einsatz')).toHaveLength(1);
+    expect(within(plankopf()).getAllByText('Kein Schreibrecht im Einsatz')).toHaveLength(1);
+    expect(within(tabelle()).queryByText('Kein Schreibrecht im Einsatz')).toBeNull();
+    // Das ⋮ der Zeile steht ebenfalls da.
+    expect(
+      within(stelleIn('sg-1', 'eh-10')!).getByRole('button', {
+        name: 'Aktionen zu 1. Zug (TMO 311)',
+      }),
+    ).toBeInTheDocument();
   });
 
   it('die Skizze bekommt die Kanalbelegung: daraus liest sie die Vollständigkeit der Teilnehmer', async () => {
     renderMitProviders(
       <Routes>
-        <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
       </Routes>,
-      { route: '/einsaetze/1/fernmeldewesen?ansicht=skizze' },
+      { route: '/einsaetze/1/fernmeldewesen/funkplan?ansicht=skizze' },
     );
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     await waitFor(() => {
@@ -2105,24 +2144,31 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
   });
 
   it('der Druck trägt keine Aktionen', async () => {
-    const { container } = rendereKanal();
-    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
+    rendereKanal();
+    await kanalDa();
+    expect(screen.getAllByRole('button', { name: /Aktionen zu/ }).length).toBeGreaterThan(0);
     fireEvent(window, new Event('beforeprint'));
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: /Teilnehmer hinzufügen/ })).toBeNull(),
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Aktionen zu/ })).toBeNull());
+    expect([...tabelle().querySelectorAll('thead th')].map((z) => z.textContent)).not.toContain(
+      'Aktionen',
     );
-    expect(screen.queryByRole('button', { name: /Aktionen zu/ })).toBeNull();
+    // Die Lücke „+ Teilnehmer“ bleibt als Text stehen, ohne Knopf.
+    expect(lueckeAmOrt('sg-9:lokal-ohne-zuordnung')?.tagName).toBe('SPAN');
+    // Der Grund des Plankopfs gehört nicht aufs Papier.
+    expect(within(plankopf()).queryByText('Kein Schreibrecht im Einsatz')).toBeNull();
     fireEvent(window, new Event('afterprint'));
   });
 
   it('unvollständige Teilnehmerliste: „Entfernen“ gesperrt mit Grund, kein Aufruf', async () => {
     vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(403, 'verboten'));
-    const { container } = rendereKanal();
-    await waitFor(() => expect(zeile(container, 9)).not.toBeNull());
-    await userEvent.click(
-      await within(zeile(container, 9)).findByRole('button', { name: 'Aktionen zu DMO 999' }),
+    rendereKanal();
+    await waitFor(() => expect(block('sg-9')).not.toBeNull());
+    await waitFor(() =>
+      expect(within(block('sg-9')!).getByText('unvollständig · Einheiten')).toBeInTheDocument(),
     );
-    const eintrag = await within(menue()).findByRole('menuitem', {
+    await userEvent.click(kopfMenue('sg-9', 'DMO 999'));
+    await warteAufMenueFokus();
+    const eintrag = await within(offenesMenue()).findByRole('menuitem', {
       name: /Teilnehmer nicht vollständig bekannt: /,
     });
     expect(eintrag).toHaveTextContent(/^Entfernen/);

@@ -11,16 +11,17 @@ function PfadAnzeige() {
 }
 
 /**
- * Reiter des Moduls Fernmeldewesen (LLH-1180, design.md D5): Funkplan, Fernmeldeskizze und
- * Sprechgruppen sind Darstellungen EINER Seite, der Kommunikationsplan eine eigene Route.
+ * Reiter des Moduls Fernmeldewesen (LLH-1180, design.md D5): Funkplan und Fernmeldeskizze sind
+ * Darstellungen EINER Seite (`…/fernmeldewesen/funkplan`), der Kommunikationsplan ist seit
+ * LLH-2601 die Modulroute und steht vorn. Den Reiter „Sprechgruppen“ gibt es seit LLH-2602 nicht
+ * mehr: die Sprechgruppen sind die Blöcke des Funkplans.
  */
 describe('FernmeldewesenReiter', () => {
-  it('führt die vier Reiter in der Reihenfolge der Spec', () => {
+  it('führt den Kommunikationsplan vorn, dann Funkplan und Fernmeldeskizze (LLH-2601)', () => {
     expect(FERNMELDEWESEN_REITER.map((r) => r.label)).toEqual([
+      'Kommunikationsplan',
       'Funkplan',
       'Fernmeldeskizze',
-      'Sprechgruppen',
-      'Kommunikationsplan',
     ]);
   });
 
@@ -29,7 +30,7 @@ describe('FernmeldewesenReiter', () => {
     renderMitProviders(
       <Routes>
         <Route
-          path="/einsaetze/:id/fernmeldewesen"
+          path="/einsaetze/:id/fernmeldewesen/funkplan"
           element={
             <>
               <FernmeldewesenReiter einsatzId={7} aktiv="tabelle" onDarstellung={onDarstellung} />
@@ -38,48 +39,46 @@ describe('FernmeldewesenReiter', () => {
           }
         />
       </Routes>,
-      { route: '/einsaetze/7/fernmeldewesen' },
+      { route: '/einsaetze/7/fernmeldewesen/funkplan' },
     );
     expect(screen.getByRole('tab', { name: 'Funkplan', selected: true })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Fernmeldeskizze' }));
     expect(onDarstellung).toHaveBeenCalledWith('skizze');
-    expect(screen.getByTestId('pfad')).toHaveTextContent('/einsaetze/7/fernmeldewesen');
+    expect(screen.getByTestId('pfad')).toHaveTextContent('/einsaetze/7/fernmeldewesen/funkplan');
   });
 
-  it('der Reiter „Kommunikationsplan“ navigiert auf dessen Route', async () => {
+  it('der Reiter „Kommunikationsplan“ navigiert auf die Modulroute', async () => {
     renderMitProviders(
       <Routes>
         <Route
-          path="/einsaetze/:id/fernmeldewesen"
+          path="/einsaetze/:id/fernmeldewesen/funkplan"
           element={<FernmeldewesenReiter einsatzId={7} aktiv="tabelle" onDarstellung={vi.fn()} />}
         />
-        <Route path="/einsaetze/:id/fernmeldewesen/kommunikationsplan" element={<PfadAnzeige />} />
+        <Route path="/einsaetze/:id/fernmeldewesen" element={<PfadAnzeige />} />
       </Routes>,
-      { route: '/einsaetze/7/fernmeldewesen' },
+      { route: '/einsaetze/7/fernmeldewesen/funkplan' },
     );
     await userEvent.click(screen.getByRole('tab', { name: 'Kommunikationsplan' }));
-    expect(await screen.findByTestId('pfad')).toHaveTextContent(
-      '/einsaetze/7/fernmeldewesen/kommunikationsplan',
-    );
+    expect(await screen.findByTestId('pfad')).toHaveTextContent(/^\/einsaetze\/7\/fernmeldewesen$/);
   });
 
   it('aus dem Kommunikationsplan führt „Fernmeldeskizze“ auf den Funkplan mit Sichtvorgabe', async () => {
     renderMitProviders(
       <Routes>
         <Route
-          path="/einsaetze/:id/fernmeldewesen/kommunikationsplan"
+          path="/einsaetze/:id/fernmeldewesen"
           element={<FernmeldewesenReiter einsatzId={7} aktiv="kommunikationsplan" />}
         />
-        <Route path="/einsaetze/:id/fernmeldewesen" element={<PfadAnzeige />} />
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<PfadAnzeige />} />
       </Routes>,
-      { route: '/einsaetze/7/fernmeldewesen/kommunikationsplan' },
+      { route: '/einsaetze/7/fernmeldewesen' },
     );
     expect(
       screen.getByRole('tab', { name: 'Kommunikationsplan', selected: true }),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Fernmeldeskizze' }));
     expect(await screen.findByTestId('pfad')).toHaveTextContent(
-      '/einsaetze/7/fernmeldewesen?ansicht=skizze',
+      '/einsaetze/7/fernmeldewesen/funkplan?ansicht=skizze',
     );
   });
 });
@@ -103,7 +102,7 @@ describe('FernmeldewesenReiter als Segmentleiste', () => {
       </>,
       { route: '/einsaetze/7/fernmeldewesen' },
     );
-    for (const name of ['Funkplan', 'Fernmeldeskizze', 'Sprechgruppen']) {
+    for (const name of ['Funkplan', 'Fernmeldeskizze']) {
       expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-controls', 'blatt');
     }
     expect(screen.getByRole('tab', { name: 'Kommunikationsplan' })).not.toHaveAttribute(

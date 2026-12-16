@@ -38,8 +38,8 @@ describe('Sprungmarken (LFH-620)', () => {
       vermisste: '/einsaetze/7/personen?filter=vermisst&ansicht=zeilen',
       'fms-tableau': '/einsaetze/7/fahrzeuge?ansicht=tableau',
       'ohne-schicht': '/einsaetze/7/abloesung?ansicht=ohne-schicht',
-      fernmeldeskizze: '/einsaetze/7/fernmeldewesen?ansicht=skizze',
-      kommunikationsplan: '/einsaetze/7/fernmeldewesen/kommunikationsplan',
+      fernmeldeskizze: '/einsaetze/7/fernmeldewesen/funkplan?ansicht=skizze',
+      kommunikationsplan: '/einsaetze/7/fernmeldewesen',
     });
   });
 
