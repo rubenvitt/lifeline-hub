@@ -20,6 +20,7 @@ pub const ZEITPUNKTE_OHNE_ENDUNG: &[(&str, &str)] = &[
     ("einsatz_planschicht", "von"),
     ("einsatz_planschicht", "bis"),
     ("fernmeldeskizze_schriftfeld", "gueltig_ab"),
+    ("fernmelde_fassung", "gueltig_ab"),
 ];
 
 /// Spalten, die nach Zeit klingen, aber keinen Zeitpunkt im kanonischen Format halten

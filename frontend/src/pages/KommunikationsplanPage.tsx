@@ -626,7 +626,10 @@ export default function KommunikationsplanPage() {
       <EinsatzSeite
         titel={modulName('fernmeldewesen')}
         dataUpdatedAt={datenstand}
-        weitere={{ name: 'Weitere Aktionen zum Kommunikationsplan', eintraege: druckWege }}
+        weitere={{
+          name: 'Weitere Aktionen zum Kommunikationsplan',
+          eintraege: [...fassung.nebenwege, ...druckWege],
+        }}
         breadcrumb={
           <Breadcrumb
             items={[
