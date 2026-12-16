@@ -34,7 +34,7 @@ import {
  * einsatzlokale Sprechgruppen, die eigene Führungsstelle, Funkangaben an zwei Abschnitten und
  * zwei Einheiten sowie zwei externe Stellen und die Stelle S5 kommen über die API, jeweils nur, wenn sie fehlen
  * (ein Lauf aller Kapitel teilt eine Datenbank). Logistik und drei Einheiten bleiben ohne
- * Sprechgruppe: so zeigt das Paneel „Lücken“, wofür es da ist.
+ * Sprechgruppe: so zeigen die Lücken am Ort, wofür sie da sind.
  */
 
 const KAPITEL = 'funkplan';
@@ -171,7 +171,7 @@ test.describe(KAPITEL, () => {
     await expect(tabelle.getByText('Florian Musterstadt 11-1').first()).toBeVisible();
     await expect(tabelle.getByText('UHS Turnhalle').first()).toBeVisible();
     await expect(tabelle.getByText('ohne Sprechgruppe')).toBeVisible();
-    // Die Tabelle allein: das Bild zeigt die Blöcke, nicht das Paneel darüber.
+    // Die Tabelle allein: das Bild zeigt die Blöcke, nicht Kopf und Wurzel darüber.
     await fotografiere(tabelle, KAPITEL, 'tabelle');
   });
 
@@ -180,7 +180,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan`);
-    await expect(page.getByRole('region', { name: 'Lücken' })).toBeVisible();
+    await expect(page.locator('[data-lfh="plankopf-luecken"][data-anzahl]:visible')).toBeVisible();
     // Eine Einheit ohne Sprechgruppe: ihre Lücke steht gestrichelt im Block „ohne Sprechgruppe“.
     const luecke = page
       .getByRole('table', { name: 'Funkplan' })
@@ -269,8 +269,10 @@ test.describe(KAPITEL, () => {
     await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan`);
     // „DMO 505“ trägt nur die Führungsstelle: die Lücke „nur ein Teilnehmer“ bietet den Dialog an.
     await page
-      .getByRole('region', { name: 'Lücken' })
-      .getByRole('button', { name: 'DMO 505 zuordnen' })
+      .getByRole('table', { name: 'Funkplan' })
+      .locator('tbody[data-block]')
+      .filter({ hasText: 'DMO 505' })
+      .locator('[data-luecke$=":ein-teilnehmer"]')
       .click();
     const dialog = page.getByRole('dialog', { name: 'DMO 505 zuordnen' });
     await waehleIn(dialog.getByRole('combobox', { name: 'Stellen' }), 'Logistik');

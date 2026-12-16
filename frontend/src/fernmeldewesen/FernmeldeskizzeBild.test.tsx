@@ -37,6 +37,23 @@ import { VERSCHOBEN_MELDUNG } from './skizze/useSkizzenHandlungen';
 import { tippeZeit } from '../test/zeitEingabe';
 import { zeitpunkt } from '../anzeige/zeitDarstellung';
 import type { SprechgruppenZeile } from './sprechgruppenplan';
+import type { EingabeAmOrt } from './eingabeAmOrt/EingabeAmOrt';
+
+/**
+ * Die Eingabe am Ort (LLH-2600) ohne ihren Bereich: ein Test setzt `amOrt.aktiv`, um zu sehen, was
+ * die Lückenfelder der Skizze öffnen (LLH-2603). Ohne Wert gilt der echte Hook (nichts öffnet).
+ */
+const amOrt = vi.hoisted(() => ({ aktiv: null as EingabeAmOrt | null }));
+vi.mock('./eingabeAmOrt/EingabeAmOrt', async (original) => {
+  const echt = await original<typeof import('./eingabeAmOrt/EingabeAmOrt')>();
+  return {
+    ...echt,
+    useEingabeAmOrt: () => {
+      const ohne = echt.useEingabeAmOrt();
+      return amOrt.aktiv ?? ohne;
+    },
+  };
+});
 
 /**
  * Die Zeichenfläche als Ganzes (LFH-893, Spec-Szenarien aus `stab-fernmeldeskizze` und
@@ -477,12 +494,28 @@ describe('Fernmeldeskizze — Darstellung (2.5, 4.2)', () => {
     const zug = element('eh-10')!;
     const feld = zug.querySelector('[data-teil="luecke-feld"] > text');
     expect(feld?.textContent).toBe('kein Rufname');
-    const zeile = zug.querySelectorAll('[data-teil="luecke"] > text');
-    expect(zeile).toHaveLength(1);
-    expect([...zeile[0].querySelectorAll('tspan')].map((t) => t.textContent)).toEqual([
+    expect(zug.querySelector('[data-teil="luecke-feld"]')).toHaveAttribute(
+      'data-luecke',
+      'eh-10:ohne-funkrufname',
+    );
+    // Je Lücke ein Feld mit gestricheltem Rahmen, übereinander.
+    const felder = [...zug.querySelectorAll<SVGGElement>('[data-teil="luecke"]')];
+    expect(felder.map((f) => f.querySelector(':scope > text')?.textContent)).toEqual([
       'keine Sprechgruppe',
       'kein Telefon',
     ]);
+    expect(felder.map((f) => f.dataset.luecke)).toEqual([
+      'eh-10:ohne-sprechgruppe',
+      'eh-10:ohne-telefon',
+    ]);
+    const ys = felder.map((f) => Number(f.querySelector(':scope > text')!.getAttribute('y')));
+    expect(ys[1]).toBeGreaterThan(ys[0]);
+    for (const f of felder) {
+      expect(f.querySelector('[data-teil="lueckenrahmen"]')).toHaveAttribute(
+        'stroke-dasharray',
+        '3 2',
+      );
+    }
     // Das Wort steht einmal: keine neutrale Rufnamen-Zeile daneben.
     const texte = [...zug.querySelectorAll('[data-teil="stelle"] text')].map((t) => t.textContent);
     expect(texte).not.toContain('kein Rufname');
@@ -580,7 +613,7 @@ describe('Fernmeldeskizze — Darstellung (2.5, 4.2)', () => {
     expect(Number(schiene.getAttribute('height')) * skala).toBeGreaterThan(23.99);
   });
 
-  it('Wahl von außen (Klick im Lücken-Paneel) wählt das Element in der Skizze', () => {
+  it('Wahl von außen (Sprung im Kopf der Pläne) wählt das Element in der Skizze', () => {
     bild(netz(), aktionenAttrappe(), { gewaehlt: 'eh-10' });
     expect(element('eh-10')!.getAttribute('aria-pressed')).toBe('true');
     expect(element('eh-10')!.getAttribute('tabindex')).toBe('0');
@@ -1556,5 +1589,110 @@ describe('Fernmeldeskizze — Sammelschiene als Ende der Sprechgruppe (LLH-2413)
     expect(within(paneel()).getByRole('button', { name: 'Entfernen' })).toBeDisabled();
     expect(within(paneel()).getByText('Kein Schreibrecht im Einsatz')).toBeInTheDocument();
     expect(within(paneel()).queryByRole('button', { name: /bearbeiten$/ })).toBeNull();
+  });
+});
+
+describe('Fernmeldeskizze — Lückenfelder am Element (LLH-2603)', () => {
+  function amOrtAttrappe(): EingabeAmOrt & { oeffne: ReturnType<typeof vi.fn> } {
+    return { oeffne: vi.fn(() => true), recht: () => ({ darf: true }), offen: null };
+  }
+  const feld = (kennung: string) =>
+    document.querySelector<SVGGElement>(`[data-lfh="skizze-flaeche"] [data-luecke="${kennung}"]`);
+
+  afterEach(() => {
+    amOrt.aktiv = null;
+  });
+
+  it('ein Klick aufs Feld öffnet die Eingabe am Ort auf genau dieser Angabe und wählt das Element mit', async () => {
+    const user = userEvent.setup();
+    const eingabe = amOrtAttrappe();
+    amOrt.aktiv = eingabe;
+    bild();
+    const telefon = feld('eh-10:ohne-telefon')!;
+    expect(telefon).toHaveAttribute('role', 'button');
+    expect(telefon).toHaveAttribute('tabindex', '-1');
+    await user.click(telefon);
+    expect(eingabe.oeffne).toHaveBeenCalledWith(
+      expect.objectContaining({ stelle: 'eh-10', feld: 'telefon', anker: telefon }),
+    );
+    // Der Fokus im Feld ist Fokus im Element: das Paneel zeigt, wessen Angabe offen ist.
+    expect(element('eh-10')!.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(telefon);
+  });
+
+  it('Enter auf dem fokussierten Feld öffnet ebenso; der Fokus zeigt einen Rahmen in Bedienblau', async () => {
+    const eingabe = amOrtAttrappe();
+    amOrt.aktiv = eingabe;
+    bild();
+    const sg = feld('eh-10:ohne-sprechgruppe')!;
+    act(() => sg.focus());
+    expect(sg.querySelector('[data-teil="lueckenfokus"]')).not.toBeNull();
+    fireEvent.keyDown(sg, { key: 'Enter' });
+    expect(eingabe.oeffne).toHaveBeenCalledWith(
+      expect.objectContaining({ stelle: 'eh-10', feld: 'sprechgruppe' }),
+    );
+  });
+
+  it('die Sprechgruppe mit nur einem Teilnehmer öffnet „zuordnen“', async () => {
+    const user = userEvent.setup();
+    bild();
+    await user.click(feld('sg-2:ein-teilnehmer')!);
+    expect(await screen.findByRole('dialog', { name: 'DMO 314_F* zuordnen' })).toBeInTheDocument();
+  });
+
+  it('ohne Leitstelle öffnet die Lücke am Kasten Einsatzleitung „Externe Stelle anlegen“', async () => {
+    const user = userEvent.setup();
+    const n = baueFernmeldenetz({
+      ...quellen({
+        fuehrungsstelle: fs({ sprechgruppen: [BN_BOS] }),
+        sprechgruppen: daten([BN_BOS]),
+        abschnitte: daten([abschnitt(1, { name: 'EA 1', sprechgruppen: [BN_BOS] })]),
+        stellen: daten([]),
+      }),
+      rechte: ALLE,
+    });
+    bild(n);
+    const l = feld('fs:leitstelle')!;
+    expect(element('fs')).toContainElement(l);
+    await user.click(l);
+    const dialog = await screen.findByRole('dialog', { name: 'Externe Stelle anlegen' });
+    expect(within(dialog).getAllByText('Leitstelle').length).toBeGreaterThan(0);
+  });
+
+  it('ohne Recht ist das Feld kein Knopf: es nennt den Grund, ein Klick wählt das Element', async () => {
+    const user = userEvent.setup();
+    bild();
+    const telefon = feld('eh-10:ohne-telefon')!;
+    expect(telefon).not.toHaveAttribute('role');
+    expect(telefon.querySelector('title')).toHaveTextContent('Kein Schreibrecht im Einsatz');
+    await user.click(telefon);
+    expect(element('eh-10')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('das Eigenschaftspaneel führt die Lücken als Knöpfe, die dieselbe Eingabe öffnen', async () => {
+    const user = userEvent.setup();
+    const eingabe = amOrtAttrappe();
+    amOrt.aktiv = eingabe;
+    bild(netz(), aktionenAttrappe(), { gewaehlt: 'eh-10' });
+    const knoepfe = [
+      ...paneel().querySelectorAll<HTMLButtonElement>('[data-lfh="skizze-paneel-luecke"]'),
+    ];
+    expect(knoepfe.map((k) => k.textContent)).toEqual(['keine Sprechgruppe', 'kein Telefon']);
+    await user.click(knoepfe[1]);
+    expect(eingabe.oeffne).toHaveBeenCalledWith(
+      expect.objectContaining({ stelle: 'eh-10', feld: 'telefon', anker: knoepfe[1] }),
+    );
+  });
+
+  it('im Druck ist das Feld nur gestrichelt, ohne Bedienung', () => {
+    amOrt.aktiv = amOrtAttrappe();
+    bild(netz(), aktionenAttrappe(), { druckt: true });
+    const telefon = feld('eh-10:ohne-telefon')!;
+    expect(telefon).not.toHaveAttribute('tabindex');
+    expect(telefon).not.toHaveAttribute('role');
+    expect(telefon.querySelector('[data-teil="lueckenrahmen"]')).toHaveAttribute(
+      'stroke-dasharray',
+      '3 2',
+    );
   });
 });

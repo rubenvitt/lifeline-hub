@@ -302,7 +302,7 @@ function Langsechseck({
 }
 
 /** Eine Lücke, die nicht am Feld einer Stelle hängt (Teilnehmer eines Kanals): öffnet „zuordnen“. */
-function LueckenKnopf({
+export function LueckenKnopf({
   luecke,
   wort,
   onKlick,

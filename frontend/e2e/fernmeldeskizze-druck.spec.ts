@@ -215,16 +215,19 @@ for (const fall of [
       expect(erste.text, `Seite 1 trägt „${wort}“`).toContain(wort);
     }
     expect(erste.text, 'die Anlage steht nicht auf Seite 1').not.toContain('Anlage: Funkplan');
-    // Die Lücken folgen der Skizze im Blatt (quer), die Anlage beginnt eine eigene Seite.
+    // Die Anlage beginnt eine eigene Seite.
     const anlage = rest.findIndex((s) => s.text.includes('Anlage: Funkplan'));
     expect(anlage, 'die Anlage folgt').toBeGreaterThanOrEqual(0);
     expect(rest[anlage].text, 'die Anlage beginnt ihre Seite').toMatch(
       /^Seite \d+ von \d+ Anlage: Funkplan/,
     );
-    expect(
-      [erste, ...rest.slice(0, anlage)].map((s) => s.text).join(' '),
-      'die Lücken stehen vor der Anlage',
-    ).toContain('Sprechgruppen mit nur einem Teilnehmer');
+    // Seit LLH-2603 stehen die Lücken am Element (gestrichelt), ein Paneel gibt es nicht mehr.
+    for (const wort of ['nur ein Teilnehmer', 'kein Telefon']) {
+      expect(erste.text, `die Lücke „${wort}“ steht am Element auf Seite 1`).toContain(wort);
+    }
+    expect(erste.text, 'kein Paneel „Lücken“').not.toContain(
+      'Sprechgruppen mit nur einem Teilnehmer',
+    );
     await page.emulateMedia({ media: null });
   });
 }

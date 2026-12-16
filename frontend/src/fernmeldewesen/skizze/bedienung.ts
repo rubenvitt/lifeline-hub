@@ -160,8 +160,8 @@ export function rechtGrund(recht: Rechtsquelle): string {
 }
 
 /**
- * Der eine Wortlaut, wenn die Schreibwege der Skizze ganz fehlen (`aktionen === null`); auch das
- * Lücken-Paneel des Funkplans nennt ihn an seinen gesperrten Zuordnen-Treffern (LLH-2432).
+ * Der eine Wortlaut, wenn die Schreibwege der Skizze ganz fehlen (`aktionen === null`); auch der
+ * Kopf der Pläne nennt ihn einmal, wenn die Lücken der Tabelle gesperrt stehen (LLH-2432, LLH-2603).
  */
 export const KEIN_SCHREIBRECHT_IM_EINSATZ = 'Kein Schreibrecht im Einsatz';
 

@@ -11,7 +11,7 @@ Die Werkzeuge des Sachgebiets S6 stehen im Modul **Fernmeldewesen** in der Kateg
 „Kommunikation“, mit den Reitern „Kommunikationsplan“, „Funkplan“ und „Fernmeldeskizze“; das
 Modul öffnet mit dem Kommunikationsplan. Der **Funkplan** zeigt je Sprechgruppe, wer auf ihr
 arbeitet, mit Rufname und Telefon, wie das Muster der DV 810.3; die taktische **Fernmeldeskizze**
-zeigt dasselbe Netz als Bild. Beide nennen die Lücken. Der **Kommunikationsplan** zeigt alle Wege
+zeigt dasselbe Netz als Bild. Beide zeigen jede Lücke dort, wo sie fehlt. Der **Kommunikationsplan** zeigt alle Wege
 als Organigramm nach dem Muster der FwDV 800: oben die Einsatzleitung, rechts die externen Stellen
 wie Leitstelle oder Behörden, darunter je Abschnitt ein Kasten mit Leitung, Telefon, Einheiten und
 Sprechgruppe. Das Modul braucht keine besetzten Sachgebiete:
@@ -43,8 +43,9 @@ Einsatzverwaltung und Führungspersonal.
 
 ### Lücken am Ort schließen
 
-1. Im Reiter „Funkplan“ einen Namen in den „Lücken“ wählen, oder im Plan den Rufnamen, das
-   Telefon oder eine gestrichelte Lücke wie „+ Sprechgruppe“ oder „+ Funkrufname“. Bei der Führungsstelle, einem Abschnitt oder einer Einheit öffnet sich die
+1. Im Reiter „Funkplan“ den Rufnamen, das Telefon oder eine gestrichelte Lücke wie
+   „+ Sprechgruppe“ oder „+ Funkrufname“ wählen, im Reiter „Fernmeldeskizze“ ein gestricheltes
+   Feld wie „kein Telefon“ am Element; „‹“ und „›“ im Kopf springen von Lücke zu Lücke. Bei der Führungsstelle, einem Abschnitt oder einer Einheit öffnet sich die
    Eingabe direkt dort, mit dem Namen der Stelle im Kopf: „Funkrufname“ mit Vorschlägen aus den
    Fahrzeugen, „Sprechgruppe“, „Festnetz“, „Mobil“ und „E-Mail“. Am Handy öffnet sie sich als
    Blatt von unten.
@@ -58,16 +59,19 @@ Einsatzverwaltung und Führungspersonal.
 3. „Speichern“ wählen. Der Funkplan, die Skizze und die Kräfte zeigen die Änderung sofort;
    gespeichert wird sie im Datensatz der Stelle. Ein Klick daneben schließt nur eine unveränderte
    Eingabe, „Abbrechen“ verwirft.
-4. Ohne Schreibrecht oder ohne Verbindung führt der Name in den Lücken auf das Feld am Datensatz.
-   Bei der eigenen Führungsstelle führt „auf Einsatzdaten erfassen“ zu ihrem Paneel.
+4. Ohne Schreibrecht oder ohne Verbindung bleibt die Lücke stehen, ohne eine Eingabe zu öffnen;
+   der Kopf nennt den Grund. Ist die eigene Führungsstelle nicht erfasst, steht über den Blöcken
+   „Eigene Gegenstelle (Führungsstelle)“ mit „auf Einsatzdaten erfassen“; der Link führt zu ihrem
+   Paneel.
 
-### Eine Sprechgruppe aus den Lücken zuordnen
+### Eine Sprechgruppe aus ihrer Lücke zuordnen
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Im Reiter „Funkplan“ im Paneel „Lücken“ unter „Einsatzlokale
-   Sprechgruppen ohne Zuordnung“ oder „Sprechgruppen mit nur einem Teilnehmer“ die Sprechgruppe
-   wählen. Es öffnet sich ein Dialog mit ihrem Namen, etwa „DMO 505 zuordnen“.
+1. Im Reiter „Funkplan“ unter dem Block einer einsatzlokalen Sprechgruppe ohne Teilnehmer oder
+   einer Sprechgruppe mit nur einem Teilnehmer die Lücke „+ Teilnehmer“ wählen, in der Skizze an
+   der Schiene „ohne Zuordnung“ oder „nur ein Teilnehmer“. Es öffnet sich ein Dialog mit ihrem
+   Namen, etwa „DMO 505 zuordnen“.
 2. Unter „Teilnehmer“ steht, wer die Sprechgruppe heute trägt. Ein Name führt an die Stelle, an
    der sich die Zuordnung lösen lässt.
 3. Im Feld „Stellen“ eine oder mehrere Stellen wählen. Zur Wahl stehen Führungsstelle, Abschnitte,
@@ -75,7 +79,7 @@ Für Einsatzverwaltung und Führungspersonal:
 
    ![Dialog „DMO 505 zuordnen“ mit einem Teilnehmer und einer gewählten Stelle](../bilder/funkplan/zuordnen.png)
 
-4. „Zuordnen“ wählen. Die Sprechgruppe verschwindet aus den Lücken, sobald sie zwei Teilnehmer hat.
+4. „Zuordnen“ wählen. Die Lücke schließt, sobald die Sprechgruppe zwei Teilnehmer hat.
 
 ### Den Funkplan weitergeben
 
@@ -90,7 +94,7 @@ Für Einsatzverwaltung und Führungspersonal:
 Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Reiter „Funkplan“ im Kopf des Blocks das Menü ⋮ öffnen und „Teilnehmer hinzufügen …“
-   wählen. Es öffnet sich derselbe Dialog wie bei den Lücken, etwa „DMO 505
+   wählen. Es öffnet sich derselbe Dialog wie an der Lücke, etwa „DMO 505
    zuordnen“; dort „Zuordnen“.
 2. Zum Lösen in der Zeile der Stelle das Menü ⋮ öffnen und „Aus DMO 505 lösen“ wählen. Die Stelle
    bleibt an ihrem Platz stehen; „Rückgängig“ daneben ordnet sie wieder zu.
@@ -314,37 +318,40 @@ trotzdem im Plan, und über dem Plan steht „Rufnummer nicht übernommen“ mit
 
 ### Lücken
 
-Das Paneel „Lücken“ nennt Abschnitte und Einheiten ohne Sprechgruppe, Einheiten ohne
-Funkrufname, Einheiten ohne Telefon, Verbindungen ohne gemeinsame Sprechgruppe, einsatzlokale Sprechgruppen ohne
-Zuordnung, Sprechgruppen mit nur einem Teilnehmer, eine fehlende Verbindung zur Leitstelle und
-eine nicht erfasste eigene Führungsstelle. Fehlt eine Quelle, steht „—“ mit Grund statt einer 0.
-Der Kopf des Paneels zählt alle Lücken zusammen, etwa „6 Lücken“; eine Einheit ohne Sprechgruppe
-und ohne Telefon zählt dabei zweimal, die fehlende eigene Führungsstelle nicht. Fehlt eine
-Quelle, steht dort keine Zahl.
+Eine Lücke steht dort, wo die Angabe fehlt: im Funkplan gestrichelt in der Zeile oder unter dem
+Block, in der Skizze als gestricheltes Feld am Element. Lücken sind Abschnitte und Einheiten ohne
+Sprechgruppe, Einheiten ohne Funkrufname, Einheiten ohne Telefon, Verbindungen ohne gemeinsame
+Sprechgruppe, einsatzlokale Sprechgruppen ohne Zuordnung, Sprechgruppen mit nur einem Teilnehmer
+und eine fehlende Verbindung zur Leitstelle. In der Skizze trägt eine Einheit ohne Funkrufname
+„kein Rufname“, eine ohne Telefon „kein Telefon“; fehlt jede Leitstelle, steht „keine Leitstelle“
+am Kasten „Einsatzleitung“. Im Funkplan stehen Leitstelle und eine nicht erfasste eigene
+Führungsstelle über den Blöcken; „+ Leitstelle“ öffnet „Externe Stelle anlegen“ mit der Art
+„Leitstelle“.
 
-Über der Fernmeldeskizze steht derselbe Zähler im Kopf des Plans. „‹“ und „›“ wählen die vorige
-und die nächste Lücke in der Skizze, am Ende geht es vorn weiter. „Nur Lücken“ lässt alles ohne
-Lücke zurücktreten, „Ausschnitt“ beschränkt Skizze und Zähler auf einen Abschnitt mit seinen
-Unterabschnitten, Einheiten, der Einsatzleitung und den externen Stellen; der Rest tritt zurück.
-Beides bleibt in der Adresse, ein Link zeigt dieselbe Sicht. In der Skizze steht jede Lücke an
-ihrem Element: eine Einheit ohne Funkrufname trägt „kein Rufname“, eine ohne Telefon „kein
-Telefon“, und fehlt jede Leitstelle, steht „keine Leitstelle“ am Kasten „Einsatzleitung“.
+Kommunikationsplan, Funkplan und Skizze tragen denselben Kopf mit dem Zähler „Lücken“. Er zählt
+alle Lücken zusammen; eine Einheit ohne Sprechgruppe und ohne Telefon zählt dabei zweimal, die
+fehlende eigene Führungsstelle nicht. Fehlt eine Quelle, steht „—“ mit Grund statt einer Zahl.
+„‹“ und „›“ wählen die vorige und die nächste Lücke, am Ende geht es vorn weiter; in der Skizze
+steht der Fokus dann im Feld der Lücke, und die Eingabetaste öffnet sie. „Nur Lücken“ lässt alles
+ohne Lücke zurücktreten, „Ausschnitt“ beschränkt Plan und Zähler auf einen Abschnitt mit seinen
+Unterabschnitten, Einheiten, der Einsatzleitung und den externen Stellen. Beides bleibt in der
+Adresse, ein Link zeigt dieselbe Sicht.
 
-Ein Name in den Lücken öffnet am Abschnitt und an der Einheit die Eingabe am Ort; ohne
-Schreibrecht springt er auf das Feld am Datensatz, ohne dort eine Eingabe zu öffnen. Im Reiter „Fernmeldeskizze“ wählt ein Name in den Lücken stattdessen sein Element in
-der Skizze.
+Jede Lücke öffnet ihren Ausweg: Rufname, Sprechgruppe und Telefon die Eingabe am Ort, die
+Sprechgruppen-Lücken den Dialog „zuordnen“. In der Skizze nennt auch das Eigenschaftspaneel des
+gewählten Elements unter „Lücken“ jede Lücke; ein Eintrag öffnet dieselbe Eingabe. Ohne
+Schreibrecht oder ohne Verbindung bleibt die Lücke lesbar stehen, und der Kopf nennt den Grund
+einmal.
 
 Eine einsatzlokale Sprechgruppe ohne Zuordnung braucht zwei Teilnehmer: nach einer einzigen
-Zuordnung steht sie unter „Sprechgruppen mit nur einem Teilnehmer“, und die Zahl im Kopf bleibt
-gleich. Der Dialog nimmt deshalb mehrere Stellen in einem Zug. Eine Stelle, an deren Datensatz
-das Schreibrecht fehlt, steht in der Auswahl gesperrt mit ihrem Grund, etwa „Einheiten: kein
-Schreibrecht“. Lehnt der Server eine Stelle ab, bleibt der Dialog offen: der Grund steht darin,
-was schon zugeordnet ist, steht unter „Teilnehmer“, der Rest bleibt gewählt. Eine externe Stelle
-wird als „bestehend“ zugeordnet; „geplant“ setzt man im Kommunikationsplan oder in der Skizze.
-Solange der Dialog zuordnet, ist „Abbrechen“ gesperrt. Ohne Schreibrecht im Einsatz oder ohne
-Verbindung stehen die Sprechgruppen in diesen beiden Lücken gesperrt da, und die Zeile nennt den
-Grund. Fällt die Verbindung weg, während der Dialog offen ist, bleibt er mit der Auswahl stehen;
-„Zuordnen“ ist gesperrt, bis die Verbindung wieder steht.
+Zuordnung trägt sie die Lücke „nur ein Teilnehmer“, und die Zahl im Kopf bleibt gleich. Der Dialog
+nimmt deshalb mehrere Stellen in einem Zug. Eine Stelle, an deren Datensatz das Schreibrecht fehlt,
+steht in der Auswahl gesperrt mit ihrem Grund, etwa „Einheiten: kein Schreibrecht“. Lehnt der Server
+eine Stelle ab, bleibt der Dialog offen: der Grund steht darin, was schon zugeordnet ist, steht
+unter „Teilnehmer“, der Rest bleibt gewählt. Eine externe Stelle wird als „bestehend“ zugeordnet;
+„geplant“ setzt man im Kommunikationsplan oder in der Skizze. Solange der Dialog zuordnet, ist
+„Abbrechen“ gesperrt. Fällt die Verbindung weg, während der Dialog offen ist, bleibt er mit der
+Auswahl stehen; „Zuordnen“ ist gesperrt, bis die Verbindung wieder steht.
 
 ### Was nicht vorkommt
 
