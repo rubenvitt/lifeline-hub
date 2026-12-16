@@ -2297,12 +2297,13 @@ async function messeSkizze(page: Page, soll: number, dichte: string, schreibend:
     SKIZZE_LUECKEN_WAHL,
   );
   // Reiter des Fernmeldewesens (LLH-1180) statt des Umschalters „Darstellung“, als Segmentleiste
-  // (Spec `bedien-umschalten`): `role="tab"` sitzt auf dem Knopf, der den Klick trägt.
+  // (Spec `bedien-umschalten`): `role="tab"` sitzt auf dem Knopf, der den Klick trägt. Drei Reiter,
+  // seit LLH-2602 ohne „Sprechgruppen“.
   const umschalter = await alleHaltenStufe(
     page.getByRole('tablist', { name: 'Fernmeldewesen' }).getByRole('tab'),
     soll,
     `Reiter (${dichte})`,
-    4,
+    3,
   );
   const druck = await seitendruckMessen(page, 'Weitere Aktionen zum Fernmeldewesen', dichte, soll);
   return (
