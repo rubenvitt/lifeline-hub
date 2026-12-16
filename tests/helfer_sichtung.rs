@@ -796,3 +796,137 @@ async fn liste_zum_senden_zeigt_aktive_einsaetze_mit_personen() {
     assert_eq!(eigen["keyword"], "ÜBUNG – Starkregen", "{v}");
     assert_eq!(eigen["led_by"], lifeline_hub::instanz::name(), "{v}");
 }
+
+/// Geführte Vorsichtung (LLH-2449): Verfahren, Grund und gestoppte Blutung gehen mit der Sichtung
+/// in den Hub, der Verlauf der Person liefert sie. Ohne Verfahren bleiben die Felder leer.
+#[tokio::test]
+async fn vorsichtung_geht_mit_der_sichtung_in_den_hub() {
+    let (app, pool, admin, key, einsatz) = aufbau().await;
+    let mut gefuehrt = sichtung("pv-1", Some("sk1"), &vor_min(10));
+    gefuehrt["method"] = json!("prior-2018");
+    gefuehrt["reason"] = json!("atmung");
+    gefuehrt["bleeding_controlled"] = json!(true);
+    let mut sonst = sichtung("pw-1", Some("sk2"), &vor_min(9));
+    sonst["method"] = json!("mstart-by-2025");
+    sonst["reason"] = json!("sonst");
+    let (s, v) = senden(
+        &app,
+        &key,
+        einsatz,
+        sendung(vec![
+            patient("pv", "11111111", "pat", vec![gefuehrt]),
+            patient("pw", "22222222", "pat", vec![sonst]),
+            patient(
+                "px",
+                "33333333",
+                "pat",
+                vec![sichtung("px-1", Some("sk3"), &vor_min(8))],
+            ),
+        ]),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let q = v["patients"].as_array().unwrap();
+    let pv = person(&app, &admin, einsatz, q[0]["person_id"].as_i64().unwrap()).await;
+    let sv = &pv["sichtungen"][0];
+    assert_eq!(sv["verfahren"], "prior-2018", "{pv}");
+    assert_eq!(sv["grund"], "atmung", "{pv}");
+    assert_eq!(sv["blutung_gestoppt"], true, "{pv}");
+    let pw = person(&app, &admin, einsatz, q[1]["person_id"].as_i64().unwrap()).await;
+    assert_eq!(pw["sichtungen"][0]["grund"], "sonst", "{pw}");
+    assert!(
+        pw["sichtungen"][0].get("blutung_gestoppt").is_none(),
+        "{pw}"
+    );
+    let px = person(&app, &admin, einsatz, q[2]["person_id"].as_i64().unwrap()).await;
+    let sx = &px["sichtungen"][0];
+    assert!(
+        sx.get("verfahren").is_none() && sx.get("grund").is_none(),
+        "{px}"
+    );
+    let gespeichert: (Option<String>, Option<String>, Option<i64>) = sqlx::query_as(
+        "SELECT verfahren, grund, blutung_gestoppt FROM person_sichtung WHERE client_id = 'pv-1'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        gespeichert,
+        (Some("prior-2018".into()), Some("atmung".into()), Some(1))
+    );
+}
+
+/// Eine Vorsichtung, die nicht zur Datei passt, weist die ganze Sendung ab (400), nichts wird
+/// gespeichert.
+#[tokio::test]
+async fn unpassende_vorsichtung_weist_die_sendung_ab() {
+    let (app, pool, _admin, key, einsatz) = aufbau().await;
+    for (kat, method, reason, blutung) in [
+        // Kategorie passt nicht zum Grund.
+        ("sk2", Some("prior-2018"), Some("atmung"), None),
+        // Unbekanntes Verfahren.
+        ("sk1", Some("start-1990"), Some("atmung"), None),
+        // Grund ohne Verfahren.
+        ("sk1", None, Some("atmung"), None),
+        // Maßnahmen-Schritt ist kein Grund.
+        ("sk1", Some("tacstart-2018"), Some("blutung"), None),
+        // Blutung ohne Verfahren.
+        ("sk1", None, None, Some(true)),
+    ] {
+        let mut s = sichtung("pz-1", Some(kat), &vor_min(5));
+        if let Some(m) = method {
+            s["method"] = json!(m);
+        }
+        if let Some(r) = reason {
+            s["reason"] = json!(r);
+        }
+        if let Some(b) = blutung {
+            s["bleeding_controlled"] = json!(b);
+        }
+        let (status, v) = senden(
+            &app,
+            &key,
+            einsatz,
+            sendung(vec![patient("pz", "44444444", "pat", vec![s])]),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::BAD_REQUEST,
+            "{method:?} {reason:?}: {v}"
+        );
+    }
+    assert_eq!(sichtungen(&pool, einsatz).await, 0);
+}
+
+/// Die Org-Vorgabe (LLH-2449) erreicht das Helfergerät über `GET /api/helper-devices/me`; ein
+/// unbekanntes Verfahren nimmt `PUT /api/org-settings` nicht an.
+#[tokio::test]
+async fn org_vorgabe_der_vorsichtung_erreicht_das_geraet() {
+    let (app, _pool, admin, key, _einsatz) = aufbau().await;
+    let (s, v) = mit_schluessel(&app, "GET", "/api/helper-devices/me", &key, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["triage_method"], Value::Null, "{v}");
+    let (s, fehler) = common::anfrage_json(
+        &app,
+        "PUT",
+        "/api/org-settings",
+        &admin,
+        Some(&json!({"vorsichtung_verfahren": "x-1"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{fehler}");
+    let (s, v) = common::anfrage_json(
+        &app,
+        "PUT",
+        "/api/org-settings",
+        &admin,
+        Some(&json!({"vorsichtung_verfahren": "tacstart-2018"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["vorsichtung_verfahren"], "tacstart-2018", "{v}");
+    let (s, v) = mit_schluessel(&app, "GET", "/api/helper-devices/me", &key, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["triage_method"], "tacstart-2018", "{v}");
+}

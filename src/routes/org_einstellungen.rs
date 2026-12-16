@@ -46,6 +46,9 @@ pub struct OrgEinstellungenUpdate {
     /// Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die Vorgabe gilt. Unbekannt → 400.
     #[serde(default)]
     pub pzc_liste: Option<String>,
+    /// Vorsichtungsverfahren für die Helfer-App (LLH-2449); `null` = keine Vorgabe. Unbekannt → 400.
+    #[serde(default)]
+    pub vorsichtung_verfahren: Option<String>,
     // Aufbewahrung.
     pub retention_dauer_tage: Option<i64>,
     /// Skelett-Frist in Tagen ab Abschluss (LFH-750); `None` = das Skelett bleibt unbegrenzt.
@@ -134,6 +137,15 @@ pub async fn setzen(
     if let Some(k) = pzc_liste.as_deref() {
         if !crate::person::pzc::ist_gueltige_pzc_liste(k) {
             return Err(AppError::Validation("Unbekannte pzc_liste".into()));
+        }
+    }
+
+    let vorsichtung_verfahren = bereinige(req.vorsichtung_verfahren);
+    if let Some(k) = vorsichtung_verfahren.as_deref() {
+        if !crate::helfer::vorsichtung::ist_gueltiges_verfahren(k) {
+            return Err(AppError::Validation(
+                "Unbekanntes vorsichtung_verfahren".into(),
+            ));
         }
     }
 
@@ -251,6 +263,7 @@ pub async fn setzen(
             einheiten: einheiten.as_deref(),
             koordinatenformat: koordinatenformat.as_deref(),
             pzc_liste: pzc_liste.as_deref(),
+            vorsichtung_verfahren: vorsichtung_verfahren.as_deref(),
             retention_dauer_tage: req.retention_dauer_tage,
             skelett_dauer_tage: req.skelett_dauer_tage,
             nachbereitung_tage: req.nachbereitung_tage,

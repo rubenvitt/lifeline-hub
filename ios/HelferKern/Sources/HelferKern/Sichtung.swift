@@ -38,13 +38,35 @@ public struct Sichtungseintrag: Codable, Equatable, Sendable, Identifiable {
     public var clientId: String
     public var kategorie: Sichtungskategorie?
     public var zeitpunkt: Date
+    /// Geführte Vorsichtung, wenn die Fläche ihr Vorschlag war (LLH-2449, E5).
+    public var vorsichtung: Vorsichtung?
 
     public var id: String { clientId }
+
+    public init(
+        clientId: String, kategorie: Sichtungskategorie?, zeitpunkt: Date, vorsichtung: Vorsichtung? = nil
+    ) {
+        self.clientId = clientId
+        self.kategorie = kategorie
+        self.zeitpunkt = zeitpunkt
+        self.vorsichtung = vorsichtung
+    }
 
     enum CodingKeys: String, CodingKey {
         case clientId = "client_id"
         case kategorie = "category"
         case zeitpunkt = "at"
+        case verfahren = "method"
+        case grund = "reason"
+        case blutungGestoppt = "bleeding_controlled"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        clientId = try c.decode(String.self, forKey: .clientId)
+        kategorie = try c.decodeIfPresent(Sichtungskategorie.self, forKey: .kategorie)
+        zeitpunkt = try c.decode(Date.self, forKey: .zeitpunkt)
+        vorsichtung = try Vorsichtung.lies(c, verfahren: .verfahren, grund: .grund, blutung: .blutungGestoppt)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -52,6 +74,7 @@ public struct Sichtungseintrag: Codable, Equatable, Sendable, Identifiable {
         try c.encode(clientId, forKey: .clientId)
         try c.encode(kategorie, forKey: .kategorie)
         try c.encode(zeitpunkt, forKey: .zeitpunkt)
+        try vorsichtung?.schreib(&c, verfahren: .verfahren, grund: .grund, blutung: .blutungGestoppt)
     }
 }
 
@@ -150,6 +173,8 @@ public struct Berichtszeile: Equatable, Sendable {
     public var isNachgesichtet: Bool
     public var notiz: String?
     public var gesichtetVon: String?
+    /// Grund der geführten Vorsichtung der letzten Sichtung („PRIOR: Atemstörung“, LLH-2449).
+    public var grund: String? = nil
 }
 
 /// Inhalt des PDF: Zähler und Liste, die zuletzt geänderten Patienten zuerst.
@@ -185,6 +210,8 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
     public var laufend: Int
     /// Der Einsatz, an den die Sichtungslage geht (LLH-2447); fehlt ohne „An Hub senden“.
     public var verbindung: Hubverbindung?
+    /// Verfahren, deren Lagefragen schon gezeigt wurden (LLH-2449, E4); fehlt in älteren Ablagen.
+    public var lagefragenGezeigt: [String]?
 
     enum CodingKeys: String, CodingKey {
         case kuerzel = "prefix"
@@ -193,6 +220,7 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
         case patienten = "patients"
         case laufend = "provisional_count"
         case verbindung = "hub"
+        case lagefragenGezeigt = "situation_checked"
     }
 
     public init(kuerzel: String, jetzt: Date) {
@@ -254,6 +282,11 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
         return .neu(nummer)
     }
 
+    /// Kommen vor dem ersten geführten Patienten noch die Lagefragen dieses Verfahrens (E4).
+    public func brauchtLagefragen(_ v: Vorsichtungsverfahren) -> Bool {
+        !(lagefragenGezeigt ?? []).contains(v.kennung)
+    }
+
     public var zaehler: Sichtungszaehler {
         var z = Sichtungszaehler()
         for p in patienten {
@@ -280,12 +313,20 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
 
     // MARK: Ändern
 
+    /// Merkt, dass die Lagefragen des Verfahrens gezeigt wurden; keine Änderung im Sinn der Frist.
+    public mutating func merkeLagefragen(_ v: Vorsichtungsverfahren) {
+        guard brauchtLagefragen(v) else { return }
+        lagefragenGezeigt = (lagefragenGezeigt ?? []) + [v.kennung]
+    }
+
     /// Erfasst einen neuen Patienten. `nummer` `nil` = ohne Tasche, die nächste vorläufige
-    /// Nummer. `kategorie` `nil` = betroffen, nicht gesichtet (nur hier, E17).
+    /// Nummer. `kategorie` `nil` = betroffen, nicht gesichtet (nur hier, E17). Ein `vorschlag` der
+    /// geführten Vorsichtung wird nur mitgeschrieben, wenn `kategorie` sein Vorschlag ist (LLH-2449).
     @discardableResult
     public mutating func erfasse(
         nummer roh: String?, kategorie: Sichtungskategorie?, jetzt: Date, fundort: Fundort? = nil,
-        von: String? = nil, neueId: () -> String = { UUID().uuidString.lowercased() }
+        von: String? = nil, vorschlag: Vorsichtungsvorschlag? = nil,
+        neueId: () -> String = { UUID().uuidString.lowercased() }
     ) -> Sichtungsergebnis {
         guard patienten.count < Self.patientenMax else { return .abgewiesen(.lageVoll) }
         let nummer: String
@@ -306,7 +347,11 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
         let p = Sichtungspatient(
             clientId: neueId(), nummer: nummer, art: art, notiz: nil, fundort: fundort,
             gesichtetVon: (von?.isEmpty ?? true) ? nil : von,
-            sichtungen: [Sichtungseintrag(clientId: neueId(), kategorie: kategorie, zeitpunkt: jetzt)],
+            sichtungen: [
+                Sichtungseintrag(
+                    clientId: neueId(), kategorie: kategorie, zeitpunkt: jetzt,
+                    vorsichtung: vorschlag?.vorsichtung(fuer: kategorie))
+            ],
             geaendert: jetzt)
         patienten.append(p)
         geaendert = jetzt
@@ -317,6 +362,7 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
     @discardableResult
     public mutating func nachsichten(
         clientId: String, kategorie: Sichtungskategorie?, jetzt: Date,
+        vorschlag: Vorsichtungsvorschlag? = nil,
         neueId: () -> String = { UUID().uuidString.lowercased() }
     ) -> Sichtungsergebnis {
         guard let i = patienten.firstIndex(where: { $0.clientId == clientId }) else {
@@ -327,7 +373,9 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
             return .abgewiesen(.zuVieleSichtungen)
         }
         patienten[i].sichtungen.append(
-            Sichtungseintrag(clientId: neueId(), kategorie: kategorie, zeitpunkt: jetzt))
+            Sichtungseintrag(
+                clientId: neueId(), kategorie: kategorie, zeitpunkt: jetzt,
+                vorsichtung: vorschlag?.vorsichtung(fuer: kategorie)))
         patienten[i].geaendert = jetzt
         geaendert = jetzt
         return .ok(clientId: clientId)
@@ -375,7 +423,8 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
                 Berichtszeile(
                     nummer: $0.nummer, kategorie: Anzeige.kategorie($0.kategorie), erfasst: $0.erfasst,
                     geaendert: $0.geaendert, isNachgesichtet: $0.isNachgesichtet, notiz: $0.notiz,
-                    gesichtetVon: $0.gesichtetVon)
+                    gesichtetVon: $0.gesichtetVon,
+                    grund: $0.sichtungen.last?.vorsichtung.flatMap(Vorsichtungsverfahren.beschreibung))
             })
     }
 

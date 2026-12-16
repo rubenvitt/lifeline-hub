@@ -91,6 +91,7 @@ describe('speichereOrgEinstellungen', () => {
       rueckmeldung_frist_min: null,
       br_wartezeit_schwelle_min: null,
       auto_etb_eintraege: null,
+      vorsichtung_verfahren: null,
     };
     server.use(
       http.put('/api/org-settings', async ({ request }) => {
@@ -128,6 +129,7 @@ describe('speichereOrgEinstellungen', () => {
       rueckmeldung_frist_min: null,
       br_wartezeit_schwelle_min: null,
       auto_etb_eintraege: false,
+      vorsichtung_verfahren: 'prior-2018',
     };
     server.use(
       http.put('/api/org-settings', async ({ request }) => {

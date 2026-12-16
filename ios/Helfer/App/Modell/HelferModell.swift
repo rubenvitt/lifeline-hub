@@ -693,6 +693,7 @@ final class HelferModell {
         let antwort = entscheideHeimat(status: selbst.status, grund: selbst.grund)
         if antwort == .weiter, let geraet = selbst.dekodiert(GeraetSelbst.self) {
             orgName = geraet.orgName
+            sichtung.setzeVorgabe(geraet.triageMethod)
             if let neu = Freischaltung(wire: geraet.state) { setzeFreischaltung(neu) }
         } else if antwort == .entzogen {
             setzeFreischaltung(.entzogen)
@@ -1923,7 +1924,8 @@ final class HelferModell {
             michOrten = true
         case .sichtungZuhause, .sichtenNummer, .sichtenKategorie, .sichtenGespeichert,
             .sichtungUebersicht, .sichtungPatient, .sichtungBeenden, .sichtungSenden, .sichtungVerbunden,
-            .sichtungVorgemerkt, .sichtungNichtZustellbar:
+            .sichtungVorgemerkt, .sichtungNichtZustellbar, .sichtenLage, .sichtenGefuehrt, .sichtenVorschlag,
+            .sichtungVorsichtung:
             anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             freischaltung = .freigeschaltet
             katalog = Beispiel.katalog

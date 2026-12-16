@@ -84,6 +84,18 @@ Jede Wahl gilt sofort, ohne „Speichern“. Die App meldet „Modul-Vorgabe ges
 Unter dem Schalter steht danach „Eingeschaltet und bestätigt“ mit dem Zeitpunkt. Ausschalten geht
 ohne Rückfrage und nimmt „Auch Personen orten“ mit.
 
+### Verfahren der Vorsichtung vorgeben
+
+1. Unter „Einstellungen“ „Einsatz-Vorgaben“ wählen.
+2. Im Paneel „Sichtung in der Helfer-App“ unter „Vorsichtung“ ein Verfahren wählen, etwa „PRIOR ·
+   PRIOR erweitert 2018“. Ein leeres Feld („Keine Vorgabe“) lässt die Wahl am Handy frei.
+3. „Speichern“ wählen.
+
+Helfer-Apps, die bei der Organisation eingerichtet sind, übernehmen die Vorgabe beim nächsten
+Abruf und zeigen das Verfahren fest mit „Vorgabe der Organisation“. Die Vorgabe gilt für alle
+Handys der Organisation, nicht je Einsatz. Was die geführte Vorsichtung tut, beschreibt
+[Sichtung mit der Helfer-App](sichtung-helfer-app.md).
+
 ### Anmeldeverfahren ein- oder ausschalten
 
 1. Unter „Einstellungen“ „Anmeldeverfahren“ wählen.

@@ -201,6 +201,10 @@ data class Sendebody(
         /** Ohne Vorgabe: `null` (betroffen, nicht gesichtet) steht im Body. */
         @SerialName("category") val kategorie: Sichtungskategorie?,
         @SerialName("at") @Serializable(with = InstantAufSekunden::class) val zeitpunkt: Instant,
+        /** Geführte Vorsichtung (LLH-2449); ohne sie fehlen die drei Felder. */
+        @SerialName("method") val verfahren: String? = null,
+        @SerialName("reason") val grund: String? = null,
+        @SerialName("bleeding_controlled") val blutungGestoppt: Boolean? = null,
     )
 
     @Serializable
@@ -410,7 +414,9 @@ fun Sichtungslage.sendeauftrag(jetzt: Instant, von: String?): Sendeauftrag? {
                 notiz = p.notiz,
                 lat = p.fundort?.lat,
                 lon = p.fundort?.lon,
-                sichtungen = p.sichtungen.map { Sendebody.Sichtung(it.clientId, it.kategorie, it.zeitpunkt) },
+                sichtungen = p.sichtungen.map {
+                    Sendebody.Sichtung(it.clientId, it.kategorie, it.zeitpunkt, it.verfahren, it.grund, it.blutungGestoppt)
+                },
             )
         },
     )

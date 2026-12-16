@@ -81,11 +81,12 @@ object Sichtungspdf {
         val dokument = PdfDocument()
         val breite = BREITE - 2 * RAND
         val spalten = listOf(
-            Anzeige.PAT_NUMMER to 110f,
-            Anzeige.SICHTUNG to 70f,
-            Anzeige.ERSTSICHTUNG to 70f,
+            Anzeige.PAT_NUMMER to 96f,
+            Anzeige.SICHTUNG to 56f,
+            Anzeige.ERSTSICHTUNG to 64f,
             Anzeige.VERLAUF to 70f,
-            Anzeige.NOTIZ to breite - 320f,
+            Anzeige.GRUND to 120f,
+            Anzeige.NOTIZ to breite - 406f,
         )
         var nummer = 0
         var seite: PdfDocument.Page? = null
@@ -148,6 +149,8 @@ object Sichtungspdf {
                 z.kategorie,
                 zeit(z.erfasst),
                 if (z.isNachgesichtet) "${Anzeige.NACHGESICHTET} ${zeit(z.geaendert)}" else "–",
+                // Geführte Vorsichtung der letzten Sichtung (LLH-2449).
+                z.grund ?: "–",
                 notiz,
             )
             if (y > HOEHE - RAND - 40) {

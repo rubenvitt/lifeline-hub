@@ -368,6 +368,24 @@ public enum Anzeige {
     public static let nochNichtBeimHub = "Noch nicht beim Hub: "
     public static let hubNimmtNicht = "Der Hub hat die Sichtungen nicht angenommen."
 
+    // Geführte Vorsichtung (LLH-2449).
+    public static let vorsichtung = "Vorsichtung"
+    public static let gefuehrt = "Geführt"
+    public static let immerGefuehrt = "Immer geführt"
+    public static let verfahren = "Verfahren"
+    public static let ohneVerfahren = "Ohne"
+    public static let vorgabeOrganisation = "Vorgabe der Organisation"
+    public static let flaechen = "Flächen"
+    public static let ja = "Ja"
+    public static let nein = "Nein"
+    public static let erledigtWeiter = "Erledigt, weiter"
+    public static let vorschlag = "Vorschlag"
+    /// Anfang; die App hängt Verfahren, Buchstabe und Grund an.
+    public static let vorschlagNach = "Vorschlag nach "
+    public static let blutungGestoppt = "Blutung gestoppt"
+    public static let lagePruefen = "Lage prüfen"
+    public static let grund = "Grund"
+
     /// Kurzname der Kategorie („SK I“ … „unverletzt“); `nil` = „Betroffen, nicht gesichtet“.
     public static func kategorie(_ k: Sichtungskategorie?) -> String {
         switch k {

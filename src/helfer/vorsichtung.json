@@ -1,0 +1,66 @@
+{
+  "zweck": "Geführte Vorsichtung der Helfer-App (Zunder LLH-2449, Entwurf /mnt/project-files/LLH-2449/entwurf.md). Einzige Quelle: scripts/vorsichtung-nativ.mjs erzeugt daraus Swift und Kotlin, Server (src/helfer/vorsichtung.rs) und Oberfläche (Verlauf der Person) lesen die Datei direkt. Fragen in eigenen Worten nach dem Inhalt der Karten (Entscheidungslogik und Schwellen), ohne deren Gestaltung. Jede Frage ist so gestellt, dass „Ja“ heißt: trifft zu. Die Checkliste endet beim ersten Ja einer Frage; ein Maßnahmen-Schritt endet nicht. Kategorien: sk1, sk2, sk3, tot.",
+  "verfahren": [
+    {
+      "kennung": "mstart-by-2025",
+      "name": "mSTaRT",
+      "fassung": "Checkliste Vorsichtung MAN Bayern, Version 1.0 vom 30.04.2025",
+      "quelle": "Arbeitsgruppe 7 des Rettungsdienstausschusses Bayern, Empfehlung 01/07-2025; Nachfolger von „mSTaRT – Modell Bayern“ 1.1 (2014)",
+      "lage": [
+        "Kann sicher gesichtet werden? Vorsicht bei lebensbedrohlicher Einsatzlage, auffälligem Geruch (Knoblauch, Senf, Heu, Bittermandel, Chlor) und bei mehr als einem Vergifteten."
+      ],
+      "schritte": [
+        { "kennung": "gehfaehig", "zeichen": "", "art": "frage", "frage": "Gehfähig?", "merkmale": "Zur Sammelstelle schicken.", "kategorie": "sk3", "grund": "Gehfähig" },
+        { "kennung": "toedlich", "zeichen": "", "art": "frage", "frage": "Tödliche Verletzung?", "merkmale": "Zum Beispiel Abtrennung des Kopfes oder Durchtrennung des Körpers.", "kategorie": "tot", "grund": "Tödliche Verletzung" },
+        { "kennung": "blutung", "zeichen": "c", "art": "massnahme", "frage": "Kritische Blutung?", "massnahme": "Tourniquet anlegen, sonst Druck durch Helfer." },
+        { "kennung": "atemwege", "zeichen": "A", "art": "frage", "frage": "Atemwege nur mit Hilfe offen?", "merkmale": "Wendl-Tubus oder Seitenlage nötig.", "kategorie": "sk1", "grund": "Atemwege offenhalten" },
+        { "kennung": "stridor", "zeichen": "A", "art": "frage", "frage": "Inhalationstrauma mit Stridor?", "merkmale": "", "kategorie": "sk1", "grund": "Inhalationstrauma mit Stridor" },
+        { "kennung": "atemfrequenz", "zeichen": "B", "art": "frage", "frage": "Atemfrequenz unter 10 oder über 30 pro Minute?", "merkmale": "Kind unter 10 Jahren: unter 15 oder über 45 pro Minute.", "kategorie": "sk1", "grund": "Atemfrequenz" },
+        { "kennung": "kreislauf", "zeichen": "C", "art": "frage", "frage": "Kein Puls am Handgelenk oder Rekap über 2 Sekunden?", "merkmale": "", "kategorie": "sk1", "grund": "Kein Puls am Handgelenk oder Rekap verlängert" },
+        { "kennung": "befehle", "zeichen": "D", "art": "frage", "frage": "Hebt auf Aufforderung den Arm nicht?", "merkmale": "„Heben Sie den Arm.“", "kategorie": "sk1", "grund": "Befolgt keine Aufforderung" }
+      ],
+      "sonst": { "kategorie": "sk2", "grund": "Keiner der Punkte" }
+    },
+    {
+      "kennung": "prior-2018",
+      "name": "PRIOR",
+      "fassung": "PRIOR erweitert 2018",
+      "quelle": "BBK und DGKM; „PRIOR“ ist eine eingetragene Marke (DPMA 302014060543) und wird hier nur als Name des Verfahrens genannt",
+      "lage": [
+        "Anschlag? Eigenschutz. Gesichtet wird erst, wenn die Polizei Betroffene aus dem Gefahrenbereich gerettet hat.",
+        "CBRN-Lage? Eigenschutz. Gesichtet wird erst nach Rettung durch die Feuerwehr, kontaminierte Betroffene nach PRIOR-CBRN."
+      ],
+      "schritte": [
+        { "kennung": "blutung", "zeichen": "!", "art": "massnahme", "frage": "Lebensbedrohliche Blutung?", "massnahme": "Blutung stoppen. Schnellstmöglich transportieren lassen." },
+        { "kennung": "atemweg", "zeichen": "A", "art": "frage", "frage": "Bewusstlos oder Atemweg verlegt oder bedroht?", "merkmale": "Sofort: Atemwege freimachen, Seitenlage, starke Blutung stoppen. Kind: auch Zyanose.", "kategorie": "sk1", "grund": "Bewusstlos oder Atemweg bedroht" },
+        { "kennung": "atmung", "zeichen": "B", "art": "frage", "frage": "Atemstörung?", "merkmale": "Atemstillstand, deutlich gestörte Atemfrequenz, lautes krankhaftes Atemgeräusch. Kind: auch Nasenflügeln.", "kategorie": "sk1", "grund": "Atemstörung" },
+        { "kennung": "kreislauf", "zeichen": "C", "art": "frage", "frage": "Kreislaufstörung?", "merkmale": "Kein Puls am Handgelenk, Nagelbettfüllung deutlich verzögert, starke Blutung. Kind: auch Blässe.", "kategorie": "sk1", "grund": "Kreislaufstörung" },
+        { "kennung": "bewusstsein", "zeichen": "D", "art": "frage", "frage": "Bewusstseinsstörung?", "merkmale": "Desorientiert bis somnolent, folgt einfachen Anweisungen nicht. Kind: auch Lethargie.", "kategorie": "sk1", "grund": "Bewusstseinsstörung" },
+        { "kennung": "schmerz", "zeichen": "E", "art": "frage", "frage": "Starke Schmerzen am Körperstamm?", "merkmale": "Brustkorb, Bauch, Becken. Kind: auch punktförmige Hauteinblutungen.", "kategorie": "sk1", "grund": "Starke Schmerzen am Körperstamm" },
+        { "kennung": "liegend", "zeichen": "", "art": "frage", "frage": "Muss liegen, kann nicht ohne Hilfe gehen?", "merkmale": "", "kategorie": "sk2", "grund": "Nicht gehfähig" }
+      ],
+      "sonst": { "kategorie": "sk3", "grund": "Gehfähig" }
+    },
+    {
+      "kennung": "tacstart-2018",
+      "name": "tacSTART",
+      "fassung": "Checkliste Vorsichtung nach Ladehof et al. 2018",
+      "quelle": "Ladehof et al., Notfall + Rettungsmedizin 2018; abgebildet in Wunderlich et al., Notfall + Rettungsmedizin 2024",
+      "lage": [
+        "Sicherheit gegeben, Strukturen im Aufbau, Erstmeldung abgesetzt?",
+        "Zuruf: „Wer mich hört, hebt Arm oder Bein!“ Wer reagiert, wird nachrangig gesichtet.",
+        "Auffindesituation merken: Sturz, Nähe zur Explosion, geschlossener Raum, Überrollen."
+      ],
+      "schritte": [
+        { "kennung": "gehfaehig", "zeichen": "", "art": "frage", "frage": "Gehfähig?", "merkmale": "In Sicherheit schicken.", "kategorie": "sk3", "grund": "Gehfähig" },
+        { "kennung": "blutung", "zeichen": "<C>", "art": "massnahme", "frage": "Kritische Blutung?", "massnahme": "Tourniquet anlegen, sonst Druckverband oder Druck durch Helfer." },
+        { "kennung": "toedlich", "zeichen": "", "art": "frage", "frage": "Tödliche Verletzung oder keine Atmung nach Freimachen der Atemwege?", "merkmale": "", "kategorie": "tot", "grund": "Tödliche Verletzung oder keine Atmung" },
+        { "kennung": "atemwege", "zeichen": "A", "art": "frage", "frage": "Atemwege nur mit Hilfe offen?", "merkmale": "Stabile Seitenlage, Wendl- oder Guedel-Tubus nötig.", "kategorie": "sk1", "grund": "Atemwege offenhalten" },
+        { "kennung": "atemfrequenz", "zeichen": "B", "art": "frage", "frage": "Atemfrequenz über 30 oder unter 10 pro Minute?", "merkmale": "10 Sekunden zählen. Fachpersonal: auch inspiratorischer Stridor.", "kategorie": "sk1", "grund": "Atemfrequenz" },
+        { "kennung": "kreislauf", "zeichen": "C", "art": "frage", "frage": "Kein Puls am Handgelenk oder Rekap über 2 Sekunden?", "merkmale": "10 Sekunden prüfen.", "kategorie": "sk1", "grund": "Kein Puls am Handgelenk oder Rekap verlängert" },
+        { "kennung": "befehle", "zeichen": "D", "art": "frage", "frage": "Befolgt einfache Aufforderungen nicht?", "merkmale": "Keine gezielte Bewegung auf Aufforderung.", "kategorie": "sk1", "grund": "Befolgt keine Aufforderung" }
+      ],
+      "sonst": { "kategorie": "sk2", "grund": "Keiner der Punkte" }
+    }
+  ]
+}

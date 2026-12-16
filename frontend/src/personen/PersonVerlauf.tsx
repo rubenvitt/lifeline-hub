@@ -15,6 +15,7 @@ import {
 import VerbleibText from './VerbleibText';
 import { Marke } from '../components/instrument/Marke';
 import { pzcStandText } from './pzc';
+import { vorsichtungText } from './vorsichtung';
 
 const { useToken } = theme;
 
@@ -22,6 +23,17 @@ const { useToken } = theme;
 function Bestaetigt({ name }: { name?: string | null }) {
   if (!name) return null;
   return <Typography.Text type="secondary"> · bestätigt: {name}</Typography.Text>;
+}
+
+/** Verfahren und Grund der geführten Vorsichtung in der Helfer-App (LLH-2449). */
+function Vorsichtung({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <Typography.Text type="secondary" data-lfh="vorsichtung">
+      {' '}
+      · {text}
+    </Typography.Text>
+  );
 }
 
 /** Sichtung aus der Helfer-App (LLH-2444), mit dem Namen „gesichtet von“, falls bekannt. */
@@ -73,6 +85,7 @@ export default function PersonVerlauf({ person }: { person: PersonDetail }) {
           <SichtungsTag kategorie={s.kategorie} />
           {s.notiz && <Typography.Text type="secondary"> — {s.notiz}</Typography.Text>}
           <Bestaetigt name={s.bestaetigt_name} />
+          <Vorsichtung text={vorsichtungText(s.verfahren, s.grund, s.blutung_gestoppt)} />
           <HelferApp herkunft={s.herkunft} name={s.herkunft_name} />
           <Nachgetragen erfassung={s.gesichtet_at} eingang={s.eingegangen_at} />
         </span>

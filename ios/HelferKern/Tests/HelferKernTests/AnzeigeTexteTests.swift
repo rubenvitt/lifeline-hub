@@ -204,6 +204,21 @@ final class AnzeigeTexteTests: XCTestCase {
         ("erneut_senden", Anzeige.erneutSenden),
         ("noch_nicht_beim_hub", Anzeige.nochNichtBeimHub),
         ("hub_nimmt_nicht", Anzeige.hubNimmtNicht),
+        ("vorsichtung", Anzeige.vorsichtung),
+        ("gefuehrt", Anzeige.gefuehrt),
+        ("immer_gefuehrt", Anzeige.immerGefuehrt),
+        ("verfahren", Anzeige.verfahren),
+        ("ohne_verfahren", Anzeige.ohneVerfahren),
+        ("vorgabe_organisation", Anzeige.vorgabeOrganisation),
+        ("flaechen", Anzeige.flaechen),
+        ("ja", Anzeige.ja),
+        ("nein", Anzeige.nein),
+        ("erledigt_weiter", Anzeige.erledigtWeiter),
+        ("vorschlag", Anzeige.vorschlag),
+        ("vorschlag_nach", Anzeige.vorschlagNach),
+        ("blutung_gestoppt", Anzeige.blutungGestoppt),
+        ("lage_pruefen", Anzeige.lagePruefen),
+        ("grund", Anzeige.grund),
     ]
 
     func testJedeKonstanteStehtMitGleichemWortlautInDenGemeinsamenFaellen() throws {

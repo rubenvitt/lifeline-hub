@@ -25,6 +25,9 @@ import dev.rubeen.lifeline.helferkern.Sichtungskategorie
 import dev.rubeen.lifeline.helferkern.Sichtungslage
 import dev.rubeen.lifeline.helferkern.Sichtungsziel
 import dev.rubeen.lifeline.helferkern.Testzustand
+import dev.rubeen.lifeline.helferkern.Vorsichtungseinstellung
+import dev.rubeen.lifeline.helferkern.Vorsichtungsgang
+import dev.rubeen.lifeline.helferkern.Vorsichtungsverfahren
 import dev.rubeen.lifeline.helferkern.Uebergabeergebnis
 import dev.rubeen.lifeline.helferkern.Verbindungsstand as Hubstand
 import dev.rubeen.lifeline.helferkern.Wiederholung
@@ -123,6 +126,27 @@ class SichtungsModell(
     /** Name „gesichtet von“: das Profil am eigenen Handy, am geteilten Gerät keiner. */
     var verfasser: () -> String? = { null }
 
+    // Geführte Vorsichtung (LLH-2449)
+
+    /** Verfahren, „Immer geführt“ und Vorgabe der Organisation; liegt in [Sichtungsdienste.vorsichtung]. */
+    var vorsichtung: Vorsichtungseinstellung by mutableStateOf(dienste?.vorsichtung() ?: Vorsichtungseinstellung())
+        private set
+
+    /** Der Gang durch die Fragen des gerade gesichteten Patienten; `null` = Flächen. */
+    var gang: Vorsichtungsgang? by mutableStateOf(null)
+        private set
+
+    /** Lagefragen dieses Verfahrens vor dem ersten geführten Patienten (E4). */
+    var lagefragen: Vorsichtungsverfahren? by mutableStateOf(null)
+        private set
+
+    /** Seite „Vorsichtung“ aus dem Menü der Übersicht offen. */
+    var isVorsichtungOffen by mutableStateOf(false)
+
+    /** Erstes „Geführt“ ohne Verfahren: die Wahl steht an Stelle der Fragen (Standard festlegen). */
+    var isFestlegen by mutableStateOf(false)
+        private set
+
     // An Hub senden (LLH-2447)
 
     /** Heimat und Kopplung, wie sie gerade sind ([HelferModell]); ohne: keins von beiden. */
@@ -215,8 +239,10 @@ class SichtungsModell(
         offenerPatient = null
         nachsichtenFuer = null
         isSendenOffen = false
+        isVorsichtungOffen = false
         sendenFrage = null
         ansicht = null
+        beendeGang()
     }
 
     /** „Fertig“ auf „Patient sichten“: zur Übersicht, ohne Patienten zurück. */
@@ -230,6 +256,7 @@ class SichtungsModell(
         meldung = null
         uebergabe = null
         schritt = Schritt.Nummer
+        beendeGang()
         laden()
         if (lage == null) lage = Sichtungslage.neu(Sichtungslage.zufallsKuerzel(zufall), jetzt())
         offenerPatient = null
@@ -237,15 +264,17 @@ class SichtungsModell(
     }
 
     /**
-     * Zurück-Taste: Nachsichtung → Patient → Übersicht → zu; „An Hub senden“ → Übersicht; auf
-     * „Patient sichten“ von der Kategorie zur Nummer, sonst wie „Fertig“. `false`, wenn nichts offen ist.
+     * Zurück-Taste: Nachsichtung (erst die Vorsichtung Schritt für Schritt) → Patient → Übersicht →
+     * zu; „An Hub senden“ und „Vorsichtung“ → Übersicht; auf „Patient sichten“ wie „‹“
+     * ([sichtenZurueck]), sonst wie „Fertig“. `false`, wenn nichts offen ist.
      */
     fun zurueck(): Boolean {
         when {
             ansicht == null -> return false
             ansicht == Ansicht.UEBERSICHT && isSendenOffen -> schliesseSenden()
-            nachsichtenFuer != null -> nachsichtenFuer = null
-            ansicht == Ansicht.SICHTEN && schritt is Schritt.Kategorie -> schritt = Schritt.Nummer
+            ansicht == Ansicht.UEBERSICHT && isVorsichtungOffen -> isVorsichtungOffen = false
+            nachsichtenFuer != null -> if (!vorsichtungZurueck()) nachsichtenFuer = null
+            ansicht == Ansicht.SICHTEN && schritt is Schritt.Kategorie -> sichtenZurueck()
             ansicht == Ansicht.SICHTEN -> sichtenFertig()
             offenerPatient != null -> offenerPatient = null
             else -> schliessen()
@@ -264,6 +293,7 @@ class SichtungsModell(
             is Sichtungsziel.Neu -> {
                 meldung = null
                 schritt = Schritt.Kategorie(ziel.nummer)
+                beginneErstsichtung()
             }
             is Sichtungsziel.Vorhanden -> {
                 meldung = null
@@ -277,20 +307,25 @@ class SichtungsModell(
     fun ohneTasche() {
         meldung = null
         schritt = Schritt.Kategorie(null)
+        beginneErstsichtung()
     }
 
-    /** Tipp auf eine Fläche: speichert sofort (E2), der Fundort kommt nach, sobald gemessen. */
+    /**
+     * Tipp auf eine Fläche: speichert sofort (E2), der Fundort kommt nach, sobald gemessen. War die
+     * Fläche der Vorschlag der geführten Vorsichtung, geht ihr Grund mit (E5).
+     */
     fun erfasse(kategorie: Sichtungskategorie?) {
         val nummer = (schritt as? Schritt.Kategorie)?.nummer
         if (schritt !is Schritt.Kategorie) return
         val alt = lage ?: return
-        val aenderung = alt.erfasse(nummer, kategorie, jetzt(), von = verfasser())
+        val aenderung = alt.erfasse(nummer, kategorie, jetzt(), von = verfasser(), vorschlag = gang?.vorschlag)
         when (val ergebnis = aenderung.ergebnis) {
             is Sichtungsergebnis.Abgewiesen -> meldung = Anzeige.meldungSichtung(ergebnis.fehler)
             is Sichtungsergebnis.Ok -> {
                 lage = aenderung.lage
                 speichern()
                 schritt = Schritt.Gespeichert(ergebnis.clientId)
+                beendeGang()
                 scheduleSenden(LIVE_MS)
                 messeFundort(ergebnis.clientId)
             }
@@ -298,8 +333,10 @@ class SichtungsModell(
     }
 
     fun nachsichten(clientId: String, kategorie: Sichtungskategorie) {
+        val vorschlag = gang?.vorschlag
+        beendeGang()
         val alt = lage ?: return
-        val aenderung = alt.nachsichten(clientId, kategorie, jetzt())
+        val aenderung = alt.nachsichten(clientId, kategorie, jetzt(), vorschlag)
         when (val ergebnis = aenderung.ergebnis) {
             is Sichtungsergebnis.Abgewiesen -> meldung = Anzeige.meldungSichtung(ergebnis.fehler)
             is Sichtungsergebnis.Ok -> {
@@ -309,6 +346,125 @@ class SichtungsModell(
             }
         }
         nachsichtenFuer = null
+    }
+
+    // Geführte Vorsichtung (LLH-2449)
+
+    /**
+     * Ein Schritt zurück in der Vorsichtung: eine Frage zurück, von der ersten Frage, den
+     * Lagefragen oder dem Festlegen zu den Flächen. `false`, wenn keine Vorsichtung läuft.
+     */
+    fun vorsichtungZurueck(): Boolean {
+        if (lagefragen != null || isFestlegen) {
+            beendeGang()
+            return true
+        }
+        val g = gang ?: return false
+        gang = g.zurueck()
+        return true
+    }
+
+    /**
+     * „‹“ auf „Patient sichten“: in der Vorsichtung einen Schritt zurück; wer mit „Immer geführt“
+     * die Vorsichtung verlässt, kommt zur Nummer, sonst zu den Flächen. Von den Flächen zur Nummer.
+     */
+    fun sichtenZurueck() {
+        val lief = laeuftVorsichtung
+        if (!vorsichtungZurueck()) {
+            schritt = Schritt.Nummer
+            return
+        }
+        if (lief && !laeuftVorsichtung && vorsichtung.beginntGefuehrt) schritt = Schritt.Nummer
+    }
+
+    private val laeuftVorsichtung: Boolean get() = gang != null || lagefragen != null || isFestlegen
+
+    /** Mit „Immer geführt“ beginnt die erste Sichtung mit den Fragen (E6: nur die erste). */
+    private fun beginneErstsichtung() {
+        beendeGang()
+        if (vorsichtung.beginntGefuehrt) gefuehrt()
+    }
+
+    /**
+     * Knopf „Geführt“: die Fragen des geltenden Verfahrens, vor dem ersten geführten Patienten die
+     * Lagefragen (E4). Ohne Verfahren fragt die Seite einmal nach (Standard festlegen).
+     */
+    fun gefuehrt() {
+        val v = vorsichtung.verfahren
+        if (v == null) {
+            if (vorsichtung.mussFestlegen) isFestlegen = true
+            return
+        }
+        if (lage?.brauchtLagefragen(v) == true) {
+            lagefragen = v
+            gang = null
+        } else {
+            gang = Vorsichtungsgang(v)
+        }
+    }
+
+    /** „Weiter“ nach den Lagefragen: gemerkt für diese Sichtungslage, dann die erste Frage. */
+    fun lagefragenGeprueft() {
+        val v = lagefragen ?: return
+        lage?.let { alt ->
+            val neu = alt.merkeLagefragen(v)
+            if (neu != alt) {
+                lage = neu
+                speichern()
+            }
+        }
+        lagefragen = null
+        gang = Vorsichtungsgang(v)
+    }
+
+    /** Die Flächen stehen da: ohne Vorsichtung oder mit ihrem Vorschlag. */
+    val zeigtFlaechen: Boolean get() = !isFestlegen && lagefragen == null && (gang == null || gang?.vorschlag != null)
+
+    /** „Flächen“: die Abkürzung aus den Fragen zur Flächenwahl ohne Vorschlag. */
+    fun zuDenFlaechen() = beendeGang()
+
+    fun antworte(ja: Boolean) {
+        val g = gang ?: return
+        gang = if (ja) g.ja() else g.nein()
+    }
+
+    /** „Erledigt, weiter“ nach einer Maßnahme. */
+    fun massnahmeErledigt() {
+        gang = gang?.weiter()
+    }
+
+    private fun beendeGang() {
+        gang = null
+        lagefragen = null
+        isFestlegen = false
+    }
+
+    /** Eigene Wahl (Seite oder Festlegen); beim Festlegen beginnen danach gleich die Fragen. */
+    fun waehleVerfahren(kennung: String) {
+        if (vorsichtung.isGesperrt) return
+        vorsichtung = vorsichtung.copy(eigenes = kennung)
+        sichereVorsichtung()
+        if (isFestlegen) {
+            isFestlegen = false
+            gefuehrt()
+        }
+    }
+
+    fun setzeImmerGefuehrt(an: Boolean) {
+        vorsichtung = vorsichtung.copy(immerGefuehrt = an)
+        sichereVorsichtung()
+    }
+
+    /** Vorgabe der Organisation aus `GET /api/helper-devices/me`; bleibt, bis die Heimat sie ändert. */
+    fun setzeVorgabe(kennung: String?) {
+        if (vorsichtung.vorgabe == kennung) return
+        vorsichtung = vorsichtung.copy(vorgabe = kennung)
+        sichereVorsichtung()
+    }
+
+    /** Kein Geheimnis: liegt in den Einstellungen der App, nicht in der Ablage der Sichtung. */
+    private fun sichereVorsichtung() {
+        dienste?.speichereVorsichtung(vorsichtung)
     }
 
     fun notiz(clientId: String, text: String) {
@@ -635,7 +791,7 @@ class SichtungsModell(
         val von = "J. Muster"
         var l = Sichtungslage.neu("S7", start)
         l = l.erfasse(null, Sichtungskategorie.SK3, um(0.0), von = von, neueId = id).lage
-        l = l.erfasse("12345678", Sichtungskategorie.SK2, um(0.5), ort, von, id).lage
+        l = l.erfasse("12345678", Sichtungskategorie.SK2, um(0.5), ort, von, neueId = id).lage
         l = l.erfasse("12345655", Sichtungskategorie.UNVERLETZT, um(2.0), von = von, neueId = id).lage
         l = l.erfasse("12345671", Sichtungskategorie.TOT, um(4.0), von = von, neueId = id).lage
         l = l.erfasse("12345688", Sichtungskategorie.SK3, um(6.0), von = von, neueId = id).lage
@@ -668,7 +824,7 @@ class SichtungsModell(
             }
             else -> Unit
         }
-        l = l.nachsichten(haupt, Sichtungskategorie.SK1, um(19.0), id).lage
+        l = l.nachsichten(haupt, Sichtungskategorie.SK1, um(19.0), neueId = id).lage
         if (testzustand == Testzustand.SICHTUNG_NICHT_ZUSTELLBAR) {
             l.sendeauftrag(um(19.0), von)?.let { l = l.nachSendung(it, Sendefolge.Geloest(Loesegrund.EINSATZ_WEG), emptyList()) }
         }
@@ -714,6 +870,24 @@ class SichtungsModell(
                 uebergabe = l.uebergabeergebnis(quittungen)
             }
             Testzustand.SICHTUNG_VORGEMERKT, Testzustand.SICHTUNG_NICHT_ZUSTELLBAR -> ansicht = Ansicht.UEBERSICHT
+            Testzustand.SICHTEN_LAGE, Testzustand.SICHTEN_GEFUEHRT, Testzustand.SICHTEN_VORSCHLAG -> {
+                // PRIOR als eigene Wahl; die Blutung ist gestoppt, dann „Atemstörung?“ (B).
+                val prior = checkNotNull(Vorsichtungsverfahren.mit("prior-2018"))
+                vorsichtung = Vorsichtungseinstellung(eigenes = prior.kennung)
+                ansicht = Ansicht.SICHTEN
+                schritt = Schritt.Kategorie("12345710")
+                if (testzustand == Testzustand.SICHTEN_LAGE) {
+                    lagefragen = prior
+                } else {
+                    val g = Vorsichtungsgang(prior).ja().weiter().nein()
+                    gang = if (testzustand == Testzustand.SICHTEN_VORSCHLAG) g.ja() else g
+                }
+            }
+            Testzustand.SICHTUNG_VORSICHTUNG -> {
+                vorsichtung = Vorsichtungseinstellung(eigenes = "prior-2018", immerGefuehrt = true)
+                ansicht = Ansicht.UEBERSICHT
+                isVorsichtungOffen = true
+            }
             else -> Unit
         }
     }
@@ -732,6 +906,10 @@ class SichtungsModell(
             Testzustand.SICHTUNG_VERBUNDEN,
             Testzustand.SICHTUNG_VORGEMERKT,
             Testzustand.SICHTUNG_NICHT_ZUSTELLBAR,
+            Testzustand.SICHTEN_LAGE,
+            Testzustand.SICHTEN_GEFUEHRT,
+            Testzustand.SICHTEN_VORSCHLAG,
+            Testzustand.SICHTUNG_VORSICHTUNG,
         )
 
         /** Nach jeder Änderung wird so viel später gesendet (Änderungen kurz hintereinander gehen zusammen). */

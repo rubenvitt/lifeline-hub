@@ -6,6 +6,7 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import dev.rubeen.lifeline.helferkern.Fundort
 import dev.rubeen.lifeline.helferkern.Sichtungslage
+import dev.rubeen.lifeline.helferkern.Vorsichtungseinstellung
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -17,6 +18,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 /** Was die Ablage der Sichtung findet. */
 sealed interface Ablagestand {
@@ -40,6 +42,11 @@ interface Sichtungsdienste {
 
     /** Eine Messung für den Fundort, höchstens [Fundortmessung.FRIST_MS]; `null` ohne Freigabe oder Ergebnis. */
     suspend fun messeFundort(): Fundort?
+
+    /** Verfahren der geführten Vorsichtung und „Immer geführt“ (LLH-2449); bleibt beim Beenden. */
+    fun vorsichtung(): Vorsichtungseinstellung = Vorsichtungseinstellung()
+
+    fun speichereVorsichtung(einstellung: Vorsichtungseinstellung) = Unit
 }
 
 /** Die Dienste der Sichtung auf dem Gerät. */
@@ -63,6 +70,22 @@ class Sichtungssystem(context: Context) : Sichtungsdienste {
     }
 
     override suspend fun messeFundort(): Fundort? = fundort.messen()
+
+    /** Kein Geheimnis: in den Einstellungen der App, nicht in der verschlüsselten Ablage. */
+    private val einstellungen = app.getSharedPreferences("helfer", Context.MODE_PRIVATE)
+
+    override fun vorsichtung(): Vorsichtungseinstellung = einstellungen.getString(VORSICHTUNG, null)
+        ?.let { text -> runCatching { JSON.decodeFromString<Vorsichtungseinstellung>(text) }.getOrNull() }
+        ?: Vorsichtungseinstellung()
+
+    override fun speichereVorsichtung(einstellung: Vorsichtungseinstellung) {
+        einstellungen.edit().putString(VORSICHTUNG, JSON.encodeToString(einstellung)).apply()
+    }
+
+    private companion object {
+        const val VORSICHTUNG = "vorsichtung"
+        val JSON = Json { ignoreUnknownKeys = true }
+    }
 }
 
 /**

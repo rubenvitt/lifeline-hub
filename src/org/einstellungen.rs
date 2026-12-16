@@ -24,6 +24,9 @@ pub struct OrgEinstellungen {
     pub koordinatenformat: Option<String>,
     /// Kennung der PZC-Liste (`person::pzc`); `None` = die Vorgabe gilt.
     pub pzc_liste: Option<String>,
+    /// Vorsichtungsverfahren, das die Helfer-App vorgibt (LLH-2449, `helfer::vorsichtung`);
+    /// `None` = keine Vorgabe, das Handy wählt selbst.
+    pub vorsichtung_verfahren: Option<String>,
     // Aufbewahrung.
     pub retention_dauer_tage: Option<i64>,
     /// Skelett-Frist in Tagen ab Abschluss (LFH-750); `None` = das Skelett bleibt unbegrenzt.
@@ -196,6 +199,7 @@ impl OrgEinstellungen {
             einheiten: None,
             koordinatenformat: None,
             pzc_liste: None,
+            vorsichtung_verfahren: None,
             retention_dauer_tage: None,
             skelett_dauer_tage: None,
             nachbereitung_tage: None,
@@ -233,6 +237,7 @@ impl OrgEinstellungen {
             einheiten: self.einheiten.clone(),
             koordinatenformat: self.koordinatenformat.clone(),
             pzc_liste: self.pzc_liste.clone(),
+            vorsichtung_verfahren: self.vorsichtung_verfahren.clone(),
             retention_dauer_tage: self.retention_dauer_tage,
             skelett_dauer_tage: self.skelett_dauer_tage,
             nachbereitung_tage: self.nachbereitung_tage,
@@ -291,6 +296,9 @@ pub struct OrgEinstellungenAnzeige {
     pub koordinatenformat: Option<String>,
     /// Kennung der PZC-Liste (`GET /api/pzc-lists`); `null` = die Vorgabe gilt.
     pub pzc_liste: Option<String>,
+    /// Vorsichtungsverfahren für die Helfer-App (LLH-2449, Kennung aus
+    /// `src/helfer/vorsichtung.json`); `null` = keine Vorgabe.
+    pub vorsichtung_verfahren: Option<String>,
     pub retention_dauer_tage: Option<i64>,
     /// Skelett-Frist in Tagen ab Abschluss (LFH-750); fehlt = das Skelett bleibt unbegrenzt.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -364,6 +372,7 @@ pub struct OrgEinstellungenDaten<'a> {
     pub einheiten: Option<&'a str>,
     pub koordinatenformat: Option<&'a str>,
     pub pzc_liste: Option<&'a str>,
+    pub vorsichtung_verfahren: Option<&'a str>,
     pub retention_dauer_tage: Option<i64>,
     pub skelett_dauer_tage: Option<i64>,
     pub nachbereitung_tage: Option<i64>,
@@ -396,7 +405,7 @@ pub async fn laden_oder_default(
 ) -> Result<OrgEinstellungen, AppError> {
     let row = sqlx::query_as::<_, OrgEinstellungen>(
         "SELECT org_id, zeitzone, zeitdarstellung, einheiten, koordinatenformat, pzc_liste, \
-                retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage, etb_nummer_praefix, \
+                vorsichtung_verfahren, retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage, etb_nummer_praefix, \
                 meldung_nummer_praefix, auftrag_nummer_praefix, einsatz_nummer_praefix, meldung_bestaetigung_frist_min, \
                 auftrag_quittierung_frist_min, rueckmeldung_frist_min, br_wartezeit_schwelle_min, auto_etb_eintraege, geocoder_url, \
                 fremdebenen_lan_erlaubt, ortung_im_einsatz, ortung_personen, ortung_bestaetigt_von, \
@@ -463,10 +472,10 @@ pub async fn speichern(
              retention_dauer_tage, skelett_dauer_tage, nachbereitung_tage, etb_nummer_praefix, \
              meldung_nummer_praefix, auftrag_nummer_praefix, einsatz_nummer_praefix, \
              meldung_bestaetigung_frist_min, auftrag_quittierung_frist_min, rueckmeldung_frist_min, \
-             br_wartezeit_schwelle_min, auto_etb_eintraege, pzc_liste, ortung_im_einsatz, \
-             ortung_personen, ortung_bestaetigt_von, ortung_bestaetigt_at, geaendert_at, \
-             geaendert_von) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
+             br_wartezeit_schwelle_min, auto_etb_eintraege, pzc_liste, vorsichtung_verfahren, \
+             ortung_im_einsatz, ortung_personen, ortung_bestaetigt_von, ortung_bestaetigt_at, \
+             geaendert_at, geaendert_von) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
                  COALESCE(?, 0), COALESCE(?, 0), \
                  CASE WHEN ? = 1 THEN ? END, CASE WHEN ? = 1 THEN datetime('now') END, \
                  datetime('now'), ?) \
@@ -488,6 +497,7 @@ pub async fn speichern(
              br_wartezeit_schwelle_min = excluded.br_wartezeit_schwelle_min, \
              auto_etb_eintraege = excluded.auto_etb_eintraege, \
              pzc_liste = excluded.pzc_liste, \
+             vorsichtung_verfahren = excluded.vorsichtung_verfahren, \
              ortung_im_einsatz = COALESCE(?, ortung_im_einsatz), \
              ortung_personen = COALESCE(?, ortung_personen), \
              ortung_bestaetigt_von = CASE WHEN ? = 1 AND ortung_im_einsatz = 0 THEN ? \
@@ -515,6 +525,7 @@ pub async fn speichern(
     .bind(daten.br_wartezeit_schwelle_min)
     .bind(daten.auto_etb_eintraege)
     .bind(daten.pzc_liste)
+    .bind(daten.vorsichtung_verfahren)
     // Ortung, erst für die neue Zeile, dann für das Update (SET liest die alten Werte, die
     // Bestätigung greift also nur beim Wechsel von aus auf an).
     .bind(im)
@@ -636,6 +647,7 @@ pub fn is_gueltiger_verteilter_wert(spalte: &str, wert: &serde_json::Value) -> b
         "einheiten" => text(e::ist_gueltiges_einheiten_system),
         "koordinatenformat" => text(e::ist_gueltiges_koordinatenformat),
         "pzc_liste" => text(crate::person::pzc::ist_gueltige_pzc_liste),
+        "vorsichtung_verfahren" => text(crate::helfer::vorsichtung::ist_gueltiges_verfahren),
         "etb_nummer_praefix"
         | "meldung_nummer_praefix"
         | "auftrag_nummer_praefix"
@@ -706,6 +718,7 @@ mod tests {
             "einheiten" => json!("metrisch"),
             "koordinatenformat" => json!("mgrs"),
             "pzc_liste" => json!("by-2023-12"),
+            "vorsichtung_verfahren" => json!("prior-2018"),
             "retention_dauer_tage" | "nachbereitung_tage" => json!(30),
             "skelett_dauer_tage" => json!(3650),
             "etb_nummer_praefix"
@@ -853,6 +866,7 @@ mod tests {
                 ortung_im_einsatz: Some(true),
                 ortung_personen: Some(true),
                 aufbewahrung_kategorien: Some(&vorgaben),
+                vorsichtung_verfahren: Some("prior-2018"),
             },
         )
         .await
@@ -873,6 +887,7 @@ mod tests {
         assert_eq!(g.einheiten.as_deref(), Some("metrisch"));
         assert_eq!(g.koordinatenformat.as_deref(), Some("mgrs"));
         assert_eq!(g.pzc_liste.as_deref(), Some("by-2023-12"));
+        assert_eq!(g.vorsichtung_verfahren.as_deref(), Some("prior-2018"));
         assert_eq!(g.retention_dauer_tage, Some(365));
         assert_eq!(g.etb_nummer_praefix.as_deref(), Some("EB-"));
         assert_eq!(g.meldung_nummer_praefix.as_deref(), Some("M-"));

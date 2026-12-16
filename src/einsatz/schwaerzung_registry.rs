@@ -436,6 +436,11 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Sichtung aus der Helfer-App (LLH-2444): Art und Name „gesichtet von“.
             retain("herkunft", G_ENUM),
             scrub("herkunft_name", Strategie::NullSetzen, Z_EINSATZ),
+            // Geführte Vorsichtung (LLH-2449): das Verfahren ist eine feste Kennung; Grund und
+            // gestoppte Blutung sagen etwas über den Zustand der Person und gehen wie die Notiz.
+            retain("verfahren", G_ENUM),
+            scrub("grund", Strategie::NullSetzen, Z_BEHANDLUNG),
+            scrub("blutung_gestoppt", Strategie::NullSetzen, Z_BEHANDLUNG),
         ],
     },
     TabellenRegel {
@@ -5168,6 +5173,8 @@ mod tests {
                     "einsatz_person.unvertraeglichkeiten",
                     "einsatz_person.zustand",
                     "person_anlass.anlass",
+                    "person_sichtung.blutung_gestoppt",
+                    "person_sichtung.grund",
                     "person_sichtung.notiz",
                     "person_transport.fachrichtung",
                     "person_transport.pzc_dringlichkeit",

@@ -79,6 +79,12 @@ fall src-tauri/faelle/helfer.json "ios android"
 fall src-tauri/faelle/freigaben.json "ios android"
 fall scripts/design/tokens-nativ.mjs "ios android"
 fall scripts/check-design-tokens-nativ.sh "ios android"
+# Geführte Vorsichtung (LLH-2449): die Quelle trifft Server, Frontend und beide Kerne, ihr Erzeuger
+# und Wächter nur die Kerne.
+fall src/helfer/vorsichtung.json "rust frontend ios android"
+fall scripts/vorsichtung-nativ.mjs "ios android"
+fall scripts/check-vorsichtung-nativ.sh "ios android"
+fall src-tauri/faelle/helfer-vorsichtung.json "rust ios android"
 fall ios/HelferKern/Sources/HelferKern/Tokens.swift "ios"
 fall android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Tokens.kt "android"
 

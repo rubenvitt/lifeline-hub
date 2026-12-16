@@ -65,6 +65,16 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   über `entscheide` der Kopplung leiten). Verbunden mit offenen Patienten löscht die Frist nichts.
   „Nicht mehr senden“ löst nur die Verbindung am Handy; im Hub bleibt alles. Einen Rückkanal vom
   Hub gibt es nicht (LLH-2451).
+- **Geführte Vorsichtung** (LLH-2449): mSTaRT, PRIOR und tacSTART stehen einmal in
+  `src/helfer/vorsichtung.json`; `scripts/vorsichtung-nativ.mjs` erzeugt daraus
+  `HelferKern/Vorsichtungsverfahren.swift` (nie von Hand ändern, Wächter in Schritt 21 von
+  `check-all.sh`). Den Gang durch die Fragen, den Vorschlag und die Einstellung entscheiden
+  `Vorsichtungsgang` und `Vorsichtungseinstellung` im Kern mit den Fällen
+  `src-tauri/faelle/helfer-vorsichtung.json`; `SichtungsModell` führt nur aus, die Seiten stehen in
+  `Seiten/VorsichtungSeiten.swift`. Grund und Verfahren gehen nur mit, wenn die gewählte Fläche
+  der Vorschlag ist (`Vorsichtungsvorschlag.vorsichtung(fuer:)`). Die Einstellung liegt in den
+  `UserDefaults` (kein Geheimnis), nicht in der Ablage; die Vorgabe der Organisation kommt aus
+  `GET /api/helper-devices/me` (`triage_method`). Neue Verfahren nur über die JSON-Quelle.
 - **Nur auf diesem Gerät** (HUEL-07): Sitzung (`Sitzungsablage`) und Push-Schlüssel
   (`Schluesselbund`) liegen im Schlüsselbund mit `…ThisDeviceOnly`, beim Start zieht
   `HelferModell` ältere Push-Schlüssel nach (Regel: `ios/AGENTS.md`, „Daten nur auf diesem

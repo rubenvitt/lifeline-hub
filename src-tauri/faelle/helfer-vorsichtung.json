@@ -1,0 +1,665 @@
+{
+  "zweck": "Gemeinsame Fälle der geführten Vorsichtung (LLH-2449) für HelferKern (Swift), helferkern (Kotlin) und den Server (src/helfer/vorsichtung.rs). Eingaben: ja, nein, weiter (nach einer Maßnahme), zurueck. Erwartet: stand vorschlag (kategorie, grund = Schrittkennung oder sonst, blutung) oder frage/massnahme mit der Kennung des offenen Schritts.",
+  "ablauf": [
+    {
+      "name": "mstart-by-2025: gehfaehig",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk3",
+        "grund": "gehfaehig",
+        "blutung": false
+      }
+    },
+    {
+      "name": "mstart-by-2025: toedlich",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "tot",
+        "grund": "toedlich",
+        "blutung": false
+      }
+    },
+    {
+      "name": "mstart-by-2025: atemwege mit Blutung",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "nein",
+        "nein",
+        "ja",
+        "weiter",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "atemwege",
+        "blutung": true
+      }
+    },
+    {
+      "name": "mstart-by-2025: stridor",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "stridor",
+        "blutung": false
+      }
+    },
+    {
+      "name": "mstart-by-2025: atemfrequenz mit Blutung",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "nein",
+        "nein",
+        "ja",
+        "weiter",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "atemfrequenz",
+        "blutung": true
+      }
+    },
+    {
+      "name": "mstart-by-2025: kreislauf",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "kreislauf",
+        "blutung": false
+      }
+    },
+    {
+      "name": "mstart-by-2025: befehle mit Blutung",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "nein",
+        "nein",
+        "ja",
+        "weiter",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "befehle",
+        "blutung": true
+      }
+    },
+    {
+      "name": "mstart-by-2025: keiner der Punkte, Blutung gestoppt",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "nein",
+        "nein",
+        "ja",
+        "weiter",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk2",
+        "grund": "sonst",
+        "blutung": true
+      }
+    },
+    {
+      "name": "mstart-by-2025: keiner der Punkte",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk2",
+        "grund": "sonst",
+        "blutung": false
+      }
+    },
+    {
+      "name": "mstart-by-2025: Blutung zeigt die Maßnahme",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "massnahme",
+        "schritt": "blutung"
+      }
+    },
+    {
+      "name": "mstart-by-2025: zurück aus der Maßnahme nimmt die Blutung zurück",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "nein",
+        "nein",
+        "ja",
+        "zurueck",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk2",
+        "grund": "sonst",
+        "blutung": false
+      }
+    },
+    {
+      "name": "mstart-by-2025: zurück aus dem Vorschlag fragt wieder",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "ja",
+        "zurueck"
+      ],
+      "erwartet": {
+        "stand": "frage",
+        "schritt": "gehfaehig"
+      }
+    },
+    {
+      "name": "mstart-by-2025: zurück am Anfang bleibt bei der ersten Frage",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "zurueck"
+      ],
+      "erwartet": {
+        "stand": "frage",
+        "schritt": "gehfaehig"
+      }
+    },
+    {
+      "name": "mstart-by-2025: Eingaben nach dem Vorschlag ändern nichts",
+      "verfahren": "mstart-by-2025",
+      "eingaben": [
+        "ja",
+        "nein",
+        "ja",
+        "weiter"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk3",
+        "grund": "gehfaehig",
+        "blutung": false
+      }
+    },
+    {
+      "name": "prior-2018: atemweg mit Blutung",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "ja",
+        "weiter",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "atemweg",
+        "blutung": true
+      }
+    },
+    {
+      "name": "prior-2018: atmung",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "atmung",
+        "blutung": false
+      }
+    },
+    {
+      "name": "prior-2018: kreislauf mit Blutung",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "ja",
+        "weiter",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "kreislauf",
+        "blutung": true
+      }
+    },
+    {
+      "name": "prior-2018: bewusstsein",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "bewusstsein",
+        "blutung": false
+      }
+    },
+    {
+      "name": "prior-2018: schmerz mit Blutung",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "ja",
+        "weiter",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "schmerz",
+        "blutung": true
+      }
+    },
+    {
+      "name": "prior-2018: liegend",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk2",
+        "grund": "liegend",
+        "blutung": false
+      }
+    },
+    {
+      "name": "prior-2018: keiner der Punkte, Blutung gestoppt",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "ja",
+        "weiter",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk3",
+        "grund": "sonst",
+        "blutung": true
+      }
+    },
+    {
+      "name": "prior-2018: keiner der Punkte",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk3",
+        "grund": "sonst",
+        "blutung": false
+      }
+    },
+    {
+      "name": "prior-2018: Blutung zeigt die Maßnahme",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "massnahme",
+        "schritt": "blutung"
+      }
+    },
+    {
+      "name": "prior-2018: zurück aus der Maßnahme nimmt die Blutung zurück",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "ja",
+        "zurueck",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk3",
+        "grund": "sonst",
+        "blutung": false
+      }
+    },
+    {
+      "name": "prior-2018: zurück aus dem Vorschlag fragt wieder",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "nein",
+        "ja",
+        "zurueck"
+      ],
+      "erwartet": {
+        "stand": "frage",
+        "schritt": "atemweg"
+      }
+    },
+    {
+      "name": "prior-2018: zurück am Anfang bleibt bei der ersten Frage",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "zurueck"
+      ],
+      "erwartet": {
+        "stand": "frage",
+        "schritt": "blutung"
+      }
+    },
+    {
+      "name": "prior-2018: Eingaben nach dem Vorschlag ändern nichts",
+      "verfahren": "prior-2018",
+      "eingaben": [
+        "nein",
+        "ja",
+        "nein",
+        "ja",
+        "weiter"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "atemweg",
+        "blutung": false
+      }
+    },
+    {
+      "name": "tacstart-2018: gehfaehig",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk3",
+        "grund": "gehfaehig",
+        "blutung": false
+      }
+    },
+    {
+      "name": "tacstart-2018: toedlich",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "tot",
+        "grund": "toedlich",
+        "blutung": false
+      }
+    },
+    {
+      "name": "tacstart-2018: atemwege mit Blutung",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "nein",
+        "ja",
+        "weiter",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "atemwege",
+        "blutung": true
+      }
+    },
+    {
+      "name": "tacstart-2018: atemfrequenz",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "atemfrequenz",
+        "blutung": false
+      }
+    },
+    {
+      "name": "tacstart-2018: kreislauf mit Blutung",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "nein",
+        "ja",
+        "weiter",
+        "nein",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "kreislauf",
+        "blutung": true
+      }
+    },
+    {
+      "name": "tacstart-2018: befehle",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk1",
+        "grund": "befehle",
+        "blutung": false
+      }
+    },
+    {
+      "name": "tacstart-2018: keiner der Punkte, Blutung gestoppt",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "nein",
+        "ja",
+        "weiter",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk2",
+        "grund": "sonst",
+        "blutung": true
+      }
+    },
+    {
+      "name": "tacstart-2018: keiner der Punkte",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk2",
+        "grund": "sonst",
+        "blutung": false
+      }
+    },
+    {
+      "name": "tacstart-2018: Blutung zeigt die Maßnahme",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "nein",
+        "ja"
+      ],
+      "erwartet": {
+        "stand": "massnahme",
+        "schritt": "blutung"
+      }
+    },
+    {
+      "name": "tacstart-2018: zurück aus der Maßnahme nimmt die Blutung zurück",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "nein",
+        "ja",
+        "zurueck",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein",
+        "nein"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk2",
+        "grund": "sonst",
+        "blutung": false
+      }
+    },
+    {
+      "name": "tacstart-2018: zurück aus dem Vorschlag fragt wieder",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "ja",
+        "zurueck"
+      ],
+      "erwartet": {
+        "stand": "frage",
+        "schritt": "gehfaehig"
+      }
+    },
+    {
+      "name": "tacstart-2018: zurück am Anfang bleibt bei der ersten Frage",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "zurueck"
+      ],
+      "erwartet": {
+        "stand": "frage",
+        "schritt": "gehfaehig"
+      }
+    },
+    {
+      "name": "tacstart-2018: Eingaben nach dem Vorschlag ändern nichts",
+      "verfahren": "tacstart-2018",
+      "eingaben": [
+        "ja",
+        "nein",
+        "ja",
+        "weiter"
+      ],
+      "erwartet": {
+        "stand": "vorschlag",
+        "kategorie": "sk3",
+        "grund": "gehfaehig",
+        "blutung": false
+      }
+    }
+  ]
+}

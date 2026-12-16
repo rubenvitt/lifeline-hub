@@ -15,6 +15,9 @@ import dev.rubeen.lifeline.helferkern.Sichtungslage
 import dev.rubeen.lifeline.helferkern.Testzustand
 import dev.rubeen.lifeline.helferkern.Uebergabeergebnis
 import dev.rubeen.lifeline.helferkern.Verbindungsstand
+import dev.rubeen.lifeline.helferkern.Vorsichtung
+import dev.rubeen.lifeline.helferkern.Vorsichtungseinstellung
+import dev.rubeen.lifeline.helferkern.Vorsichtungsgang
 import dev.rubeen.lifeline.helferkern.Zustellung
 import dev.rubeen.lifeline.helferkern.band
 import dev.rubeen.lifeline.helferkern.offene
@@ -70,6 +73,14 @@ class SichtungsModellTest {
         }
 
         override suspend fun messeFundort(): Fundort? = fundort
+
+        var vorsichtung = Vorsichtungseinstellung()
+
+        override fun vorsichtung() = vorsichtung
+
+        override fun speichereVorsichtung(einstellung: Vorsichtungseinstellung) {
+            vorsichtung = einstellung
+        }
     }
 
     private val start: Instant = Instant.ofEpochSecond(1_796_000_000)
@@ -718,5 +729,140 @@ class SichtungsModellTest {
         assertEquals(Hubband.Geloest(Loesegrund.EINSATZ_WEG), l.band)
         assertEquals(1, l.patienten.count { l.zustellung(it) == Zustellung.NichtZugestellt })
         assertNull(weg.uebergabe)
+    }
+
+    // Geführte Vorsichtung (LLH-2449)
+
+    @Test
+    fun `das erste Gefuehrt legt das Verfahren fest, dann Lagefragen, Fragen und Vorschlag`() {
+        val probe = Probe()
+        val m = modell(probe)
+        m.sichtenStarten()
+        m.nummer("11")
+        assertTrue(m.vorsichtung.zeigtGefuehrt)
+        assertNull(m.gang)
+        m.gefuehrt()
+        assertTrue(m.isFestlegen)
+        assertFalse(m.zeigtFlaechen)
+        m.waehleVerfahren("prior-2018")
+        assertEquals("prior-2018", probe.vorsichtung.eigenes)
+        assertFalse(m.isFestlegen)
+        assertEquals("prior-2018", m.lagefragen?.kennung)
+        m.lagefragenGeprueft()
+        assertEquals(listOf("prior-2018"), m.lage?.lagefragenGezeigt)
+        // Blutung: Ja, Maßnahme erledigt; A: Nein; B: Ja → SK I.
+        m.antworte(true)
+        assertTrue(m.gang?.stand is Vorsichtungsgang.Stand.Massnahme)
+        m.massnahmeErledigt()
+        m.antworte(false)
+        assertFalse(m.zeigtFlaechen)
+        m.antworte(true)
+        assertTrue(m.zeigtFlaechen)
+        assertEquals(Sichtungskategorie.SK1, m.gang?.vorschlag?.kategorie)
+        m.erfasse(Sichtungskategorie.SK1)
+        val p = checkNotNull(m.lage?.patientZuNummer("11"))
+        assertEquals(Vorsichtung("prior-2018", "atmung", true), p.sichtungen.single().vorsichtung)
+        assertNull("nach dem Speichern wieder die Flächen", m.gang)
+    }
+
+    @Test
+    fun `eine andere Flaeche als der Vorschlag schreibt keinen Grund mit`() {
+        val m = modell(Probe().apply { vorsichtung = Vorsichtungseinstellung(eigenes = "mstart-by-2025") })
+        m.sichtenStarten()
+        m.nummer("11")
+        m.gefuehrt()
+        m.lagefragenGeprueft()
+        m.antworte(true)
+        assertEquals(Sichtungskategorie.SK3, m.gang?.vorschlag?.kategorie)
+        m.erfasse(Sichtungskategorie.SK2)
+        assertNull(m.lage?.patientZuNummer("11")?.sichtungen?.single()?.vorsichtung)
+    }
+
+    @Test
+    fun `immer gefuehrt beginnt die Erstsichtung mit den Fragen, zurueck fuehrt zur Nummer`() {
+        val m = modell(Probe().apply { vorsichtung = Vorsichtungseinstellung(eigenes = "tacstart-2018", immerGefuehrt = true) })
+        m.sichtenStarten()
+        m.nummer("11")
+        assertEquals("Lagefragen vor dem ersten Patienten", "tacstart-2018", m.lagefragen?.kennung)
+        m.lagefragenGeprueft()
+        m.erfasse(Sichtungskategorie.SK3)
+        m.nummer("12")
+        assertNotNull("ohne Lagefragen ab dem zweiten", m.gang)
+        assertNull(m.lagefragen)
+        m.antworte(false)
+        assertTrue(m.zurueck())
+        assertTrue(m.gang?.kannZurueck == false)
+        assertTrue(m.zurueck())
+        assertNull(m.gang)
+        assertEquals(SichtungsModell.Schritt.Nummer, m.schritt)
+    }
+
+    @Test
+    fun `Flaechen springt aus den Fragen, ohne immer gefuehrt fuehrt zurueck zu den Flaechen`() {
+        val m = modell(Probe().apply { vorsichtung = Vorsichtungseinstellung(eigenes = "prior-2018") })
+        m.sichtenStarten()
+        m.nummer("11")
+        assertNull(m.gang)
+        m.gefuehrt()
+        m.zurueck()
+        assertNull(m.lagefragen)
+        assertEquals(SichtungsModell.Schritt.Kategorie("11"), m.schritt)
+        m.gefuehrt()
+        m.lagefragenGeprueft()
+        m.zuDenFlaechen()
+        assertNull(m.gang)
+        assertTrue(m.zeigtFlaechen)
+    }
+
+    @Test
+    fun `Nachsichten fuehrt nur auf Wunsch und schreibt den Vorschlag mit`() {
+        val m = modell(Probe().apply { vorsichtung = Vorsichtungseinstellung(eigenes = "prior-2018", immerGefuehrt = true) })
+        m.sichtenStarten()
+        m.nummer("11")
+        m.zuDenFlaechen()
+        m.erfasse(Sichtungskategorie.SK3)
+        val id = checkNotNull(m.lage?.patientZuNummer("11")).clientId
+        m.nachsichtenFuer = id
+        assertNull(m.gang)
+        m.gefuehrt()
+        m.lagefragenGeprueft()
+        m.antworte(false)
+        m.antworte(true)
+        assertTrue("zurück in der Nachsichtung: eine Frage zurück", m.zurueck())
+        assertEquals(id, m.nachsichtenFuer)
+        m.antworte(true)
+        m.nachsichten(id, Sichtungskategorie.SK1)
+        assertEquals(Vorsichtung("prior-2018", "atemweg", false), m.lage?.patient(id)?.sichtungen?.last()?.vorsichtung)
+        assertNull(m.gang)
+    }
+
+    @Test
+    fun `die Vorgabe der Organisation sperrt die eigene Wahl und bleibt gespeichert`() {
+        val probe = Probe().apply { vorsichtung = Vorsichtungseinstellung(eigenes = "prior-2018", immerGefuehrt = true) }
+        val m = modell(probe)
+        m.setzeVorgabe("mstart-by-2025")
+        assertEquals("mstart-by-2025", m.vorsichtung.verfahren?.kennung)
+        assertEquals("mstart-by-2025", probe.vorsichtung.vorgabe)
+        m.waehleVerfahren("tacstart-2018")
+        assertEquals("prior-2018", m.vorsichtung.eigenes)
+        m.setzeImmerGefuehrt(false)
+        assertFalse(probe.vorsichtung.immerGefuehrt)
+        m.setzeVorgabe(null)
+        assertEquals("prior-2018", m.vorsichtung.verfahren?.kennung)
+        // Beenden nimmt die Sichtung, nicht die Einstellung.
+        m.sichtenStarten()
+        m.beenden()
+        assertEquals("prior-2018", modell(probe).vorsichtung.eigenes)
+    }
+
+    @Test
+    fun `die Testzustaende der Vorsichtung zeigen Lagefragen, Frage, Vorschlag und die Seite`() {
+        assertEquals("prior-2018", modell(null).apply { zeige(Testzustand.SICHTEN_LAGE) }.lagefragen?.kennung)
+        val frage = modell(null).apply { zeige(Testzustand.SICHTEN_GEFUEHRT) }
+        assertEquals("atmung", (frage.gang?.stand as? Vorsichtungsgang.Stand.Frage)?.schritt?.kennung)
+        val vorschlag = modell(null).apply { zeige(Testzustand.SICHTEN_VORSCHLAG) }
+        assertEquals(Sichtungskategorie.SK1, vorschlag.gang?.vorschlag?.kategorie)
+        assertTrue(vorschlag.gang?.blutungGestoppt == true)
+        assertTrue(modell(null).apply { zeige(Testzustand.SICHTUNG_VORSICHTUNG) }.isVorsichtungOffen)
     }
 }

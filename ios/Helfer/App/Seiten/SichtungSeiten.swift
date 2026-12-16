@@ -188,6 +188,9 @@ struct SichtungUebersicht: View {
             .sheet(isPresented: $sichtung.isSendenOffen, onDismiss: { sichtung.sendenSchliessen() }) {
                 SendenBlatt(sichtung: sichtung)
             }
+            .sheet(isPresented: $sichtung.isVorsichtungOffen) {
+                VorsichtungBlatt(sichtung: sichtung)
+            }
         }
         .sheet(
             isPresented: Binding(get: { pdf != nil }, set: { if !$0 { pdf = nil } }),
@@ -286,6 +289,12 @@ struct SichtungUebersicht: View {
                     }
                     .accessibilityIdentifier("als-pdf-teilen")
                 }
+                Button {
+                    sichtung.isVorsichtungOffen = true
+                } label: {
+                    Label(Anzeige.vorsichtung, systemImage: "list.bullet.clipboard")
+                }
+                .accessibilityIdentifier("vorsichtung")
                 if sichtung.isVerbunden {
                     Button {
                         sichtung.nichtMehrSendenFragen = true
@@ -384,7 +393,7 @@ struct SichtenSeite: View {
             HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
                 if case .kategorie = sichtung.schritt {
                     Button {
-                        sichtung.schritt = .nummer
+                        sichtung.sichtenZurueck()
                     } label: {
                         Image(systemName: "chevron.left").font(.body.weight(.semibold))
                     }
@@ -495,11 +504,13 @@ struct SichtenSeite: View {
                 .foregroundStyle(Farbe.text)
                 .accessibilityIdentifier("sichten-nummer")
         }
-        Kategorieflaechen { sichtung.erfasse($0) }
-        Button(Anzeige.nichtGesichtet) { sichtung.erfasse(nil) }
-            .buttonStyle(Textknopfstil(farbe: Farbe.gedaempft))
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("nicht-gesichtet")
+        Vorsichtungsteil(sichtung: sichtung) { sichtung.erfasse($0) }
+        if sichtung.zeigtFlaechen {
+            Button(Anzeige.nichtGesichtet) { sichtung.erfasse(nil) }
+                .buttonStyle(Textknopfstil(farbe: Farbe.gedaempft))
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("nicht-gesichtet")
+        }
     }
 
     // Quittung des letzten Patienten mit Notiz.
@@ -540,8 +551,11 @@ struct SichtenSeite: View {
     }
 }
 
-/// Die sechs Flächen SK I–IV, tot, unverletzt (E3), zwei Spalten, groß genug für Handschuhe.
+/// Die sechs Flächen SK I–IV, tot, unverletzt (E3), zwei Spalten, groß genug für Handschuhe. Der
+/// Vorschlag der geführten Vorsichtung trägt eine starke Kante und das Wort „Vorschlag“ (LLH-2449);
+/// die übrigen bleiben bedienbar.
 struct Kategorieflaechen: View {
+    var vorschlag: Sichtungskategorie? = nil
     let gewaehlt: (Sichtungskategorie) -> Void
 
     var body: some View {
@@ -551,6 +565,9 @@ struct Kategorieflaechen: View {
                     gewaehlt(k)
                 } label: {
                     VStack(spacing: 2) {
+                        if k == vorschlag {
+                            Text(Anzeige.vorschlag).schrift(Stil.augenbraue, relativeTo: .caption)
+                        }
                         Text(Anzeige.kategorie(k)).schrift(Stil.titel, relativeTo: .title)
                         Text(Anzeige.kategorieText(k)).schrift(Stil.klein, relativeTo: .subheadline)
                     }
@@ -558,10 +575,12 @@ struct Kategorieflaechen: View {
                     .foregroundStyle(Sichtungsfarbe.schrift(k))
                     .background(Sichtungsfarbe.flaeche(k), in: eckig)
                     .overlay(eckig.strokeBorder(Farbe.linieStark, lineWidth: k == .unverletzt ? 1 : 0))
+                    .overlay(eckig.strokeBorder(Farbe.text, lineWidth: k == vorschlag ? 4 : 0))
                     .contentShape(eckig)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("kategorie-\(k.rawValue)")
+                .accessibilityAddTraits(k == vorschlag ? .isSelected : [])
             }
         }
     }
@@ -596,10 +615,14 @@ struct PatientSeite: View {
                 set: { if !$0 { sichtung.nachsichtenFuer = nil } })
         ) {
             Seite {
-                Zurueckzeile(titel: Anzeige.nachsichten) { sichtung.nachsichtenFuer = nil }
-                Kategorieflaechen { sichtung.nachsichten(clientId, $0) }
+                Zurueckzeile(titel: Anzeige.nachsichten) {
+                    if !sichtung.vorsichtungZurueck() { sichtung.nachsichtenFuer = nil }
+                }
+                // „Immer geführt“ gilt nur für die erste Sichtung; hier führt der Knopf (E6).
+                Vorsichtungsteil(sichtung: sichtung) { sichtung.nachsichten(clientId, $0) }
             }
             .presentationDetents([.large])
+            .onAppear { sichtung.zuDenFlaechen() }
         }
     }
 

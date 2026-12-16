@@ -426,6 +426,11 @@ final class HelferModellTests: XCTestCase {
             .sichtungVerbunden: .zuhause,
             .sichtungVorgemerkt: .zuhause,
             .sichtungNichtZustellbar: .zuhause,
+            // Geführte Vorsichtung (LLH-2449).
+            .sichtenLage: .zuhause,
+            .sichtenGefuehrt: .zuhause,
+            .sichtenVorschlag: .zuhause,
+            .sichtungVorsichtung: .zuhause,
             // Alarmierung (LLH-2569): Karte auf Zuhause, Alarmseite darüber.
             .alarmierung: .zuhause,
             .alarmierungHinweis: .zuhause,
