@@ -163,9 +163,23 @@ async fn beobachter_liest_aber_erfasst_nicht() {
         r#"{{"anliegen":"hinweis","eingang_at":"{}","fassung":1}}"#,
         a["eingang_at"].as_str().unwrap()
     );
-    let (s, _) = anfrage(&app, "PATCH", &format!("{}/{id}", pfad(e)), &beob, Some(&body)).await;
+    let (s, _) = anfrage(
+        &app,
+        "PATCH",
+        &format!("{}/{id}", pfad(e)),
+        &beob,
+        Some(&body),
+    )
+    .await;
     assert_eq!(s, StatusCode::FORBIDDEN);
-    let (s, _) = anfrage(&app, "GET", &format!("{}/{id}/versions", pfad(e)), &beob, None).await;
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("{}/{id}/versions", pfad(e)),
+        &beob,
+        None,
+    )
+    .await;
     assert_eq!(s, StatusCode::OK);
 }
 
@@ -224,11 +238,13 @@ async fn anruf_bearbeiten_und_fruehere_fassungen() {
         ),
         (
             format!(r#"{{"anliegen":"hinweis","eingang_at":"{eingang}"}}"#),
-            StatusCode::UNPROCESSABLE_ENTITY,
+            StatusCode::BAD_REQUEST,
             "Fassung fehlt",
         ),
         (
-            format!(r#"{{"anliegen":"hinweis","rueckruf":"","eingang_at":"{eingang}","fassung":2}}"#),
+            format!(
+                r#"{{"anliegen":"hinweis","rueckruf":"","eingang_at":"{eingang}","fassung":2}}"#
+            ),
             StatusCode::UNPROCESSABLE_ENTITY,
             "offener Rückruf ohne Nummer",
         ),

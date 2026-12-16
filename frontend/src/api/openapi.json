@@ -14265,7 +14265,8 @@
           "status",
           "eingang_at",
           "angelegt_von_id",
-          "angelegt_at"
+          "angelegt_at",
+          "fassung"
         ],
         "properties": {
           "angelegt_at": {
@@ -14279,6 +14280,26 @@
             "$ref": "#/components/schemas/InfotelefonAnliegen"
           },
           "anrufer_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bearbeitet_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Letzte Änderung (LLH-2311); fehlt, solange der Anruf nie bearbeitet wurde."
+          },
+          "bearbeitet_von_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "bearbeitet_von_name": {
             "type": [
               "string",
               "null"
@@ -14310,6 +14331,11 @@
               "null"
             ]
           },
+          "fassung": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Laufende Fassung ab 1 (LLH-2311); wer bearbeitet, schickt sie mit (409 sonst)."
+          },
           "id": {
             "type": "integer",
             "format": "int64"
@@ -14328,6 +14354,60 @@
           },
           "status": {
             "$ref": "#/components/schemas/InfotelefonStatus"
+          }
+        }
+      },
+      "InfotelefonFassungAnzeige": {
+        "type": "object",
+        "description": "Eine abgelöste Fassung eines Anrufs (LLH-2311): die Werte, wie sie bis `ersetzt_at` galten,\nund wer sie ersetzt hat. Personenbezogen wie der Anruf.",
+        "required": [
+          "fassung",
+          "anliegen",
+          "eingang_at",
+          "ersetzt_at",
+          "ersetzt_von_id"
+        ],
+        "properties": {
+          "anliegen": {
+            "$ref": "#/components/schemas/InfotelefonAnliegen"
+          },
+          "anrufer_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eingang_at": {
+            "type": "string"
+          },
+          "ersetzt_at": {
+            "type": "string"
+          },
+          "ersetzt_von_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ersetzt_von_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fassung": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "notiz": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rueckruf": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

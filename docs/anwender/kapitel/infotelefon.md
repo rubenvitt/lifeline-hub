@@ -40,8 +40,15 @@ Mitglieder des Einsatzes, erfassen dürfen Einsatzverwaltung und Führungsperson
 
    ![Dialog „Anruf bearbeiten“ mit den Angaben des Anrufs](../bilder/infotelefon/anruf-bearbeiten.png)
 
-3. „Speichern“ wählen. Der Anruf trägt danach die Marke „bearbeitet“; sie zeigt die früheren
-   Fassungen.
+3. „Speichern“ wählen. Der Anruf trägt danach die Marke „bearbeitet“.
+
+### Frühere Fassungen eines Anrufs ansehen
+
+1. Am Anruf die Marke „bearbeitet“ wählen.
+2. „Frühere Fassungen“ zeigt je Änderung Zeitpunkt und Person, darunter die geänderten Angaben mit
+   ihrem Wert davor.
+
+   ![Frühere Fassungen eines bearbeiteten Anrufs](../bilder/infotelefon/fruehere-fassungen.png)
 
 ## Hintergrund
 
@@ -62,12 +69,8 @@ Anrufe schreiben nichts ins Einsatztagebuch; das Anrufprotokoll ist selbst der N
 
 ### Frühere Fassungen
 
-Wer einen Anruf bearbeitet, ersetzt nichts still: Die vorherige Fassung bleibt erhalten. Die Marke
-„bearbeitet“ am Anruf öffnet „Frühere Fassungen“: je Änderung Zeitpunkt und Person, darunter die
-Angaben, die sich geändert haben, mit ihrem Wert davor. Lesen können sie alle, die das
-Informationstelefon lesen.
-
-![Frühere Fassungen eines bearbeiteten Anrufs](../bilder/infotelefon/fruehere-fassungen.png)
+Wer einen Anruf bearbeitet, ersetzt nichts still: Die vorherige Fassung bleibt erhalten und steht
+unter der Marke „bearbeitet“. Lesen können sie alle, die das Informationstelefon lesen.
 
 Den Status ändert der Dialog nicht, das bleibt bei der Statusanzeige. Solange ein Rückruf offen
 ist, braucht der Anruf seine „Rückrufnummer“. Hat jemand anderes den Anruf inzwischen gespeichert,

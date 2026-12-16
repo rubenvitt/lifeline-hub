@@ -441,16 +441,26 @@ async fn tippfehler_korrigieren_legt_die_alte_fassung_ab() {
     neu.notiz = Some("  Frage nach Sperrung B 4 ".into());
     neu.anliegen = InfotelefonAnliegen::AuskunftLage;
     neu.eingang_at = "2026-09-30 11:55:00".into();
-    assert_eq!(bearbeite(&w, w.e, id, &neu).await.unwrap(), Bearbeitet::Geaendert);
+    assert_eq!(
+        bearbeite(&w, w.e, id, &neu).await.unwrap(),
+        Bearbeitet::Geaendert
+    );
 
     let a = laden(&w.pool, w.e, id).await.unwrap();
     assert_eq!(a.fassung, 2);
-    assert_eq!(a.notiz.as_deref(), Some("Frage nach Sperrung B 4"), "getrimmt");
+    assert_eq!(
+        a.notiz.as_deref(),
+        Some("Frage nach Sperrung B 4"),
+        "getrimmt"
+    );
     assert_eq!(a.anliegen, InfotelefonAnliegen::AuskunftLage);
     assert_eq!(a.eingang_at, "2026-09-30 11:55:00");
     assert_eq!(a.bearbeitet_von_name.as_deref(), Some("Telefon 1"));
     assert!(a.bearbeitet_at.is_some());
-    assert_eq!(a.status, vorher.status, "der Status bleibt bei der Statuswahl");
+    assert_eq!(
+        a.status, vorher.status,
+        "der Status bleibt bei der Statuswahl"
+    );
 
     let f = fassungen(&w.pool, w.e, id).await.unwrap();
     assert_eq!(f.len(), 1);
@@ -506,9 +516,13 @@ async fn ueberholte_fassung_ist_409_und_nennt_wer_geaendert_hat() {
 #[tokio::test]
 async fn offener_rueckruf_behaelt_seine_nummer() {
     let w = welt().await;
-    let id = anlegen(&w, w.e, anruf(InfotelefonAnliegen::Hinweis, Some("0171 1"), true))
-        .await
-        .unwrap();
+    let id = anlegen(
+        &w,
+        w.e,
+        anruf(InfotelefonAnliegen::Hinweis, Some("0171 1"), true),
+    )
+    .await
+    .unwrap();
     let vorher = laden(&w.pool, w.e, id).await.unwrap();
     let mut ohne = aenderung(&vorher);
     ohne.rueckruf = Some("  ".into());
@@ -517,7 +531,9 @@ async fn offener_rueckruf_behaelt_seine_nummer() {
         StatusCode::UNPROCESSABLE_ENTITY
     );
     // Erledigt darf die Nummer gehen.
-    setze(&w, w.e, id, InfotelefonStatus::Erledigt).await.unwrap();
+    setze(&w, w.e, id, InfotelefonStatus::Erledigt)
+        .await
+        .unwrap();
     let erledigt = laden(&w.pool, w.e, id).await.unwrap();
     let mut ohne = aenderung(&erledigt);
     ohne.rueckruf = None;
@@ -536,7 +552,10 @@ async fn bearbeiten_eines_fremden_anrufs_ist_404() {
         code(bearbeite(&w, w.e2, id, &aenderung(&a)).await),
         StatusCode::NOT_FOUND
     );
-    assert_eq!(code(fassungen(&w.pool, w.e2, id).await), StatusCode::NOT_FOUND);
+    assert_eq!(
+        code(fassungen(&w.pool, w.e2, id).await),
+        StatusCode::NOT_FOUND
+    );
 }
 
 #[tokio::test]

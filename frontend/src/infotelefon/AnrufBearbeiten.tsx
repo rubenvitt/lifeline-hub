@@ -2,7 +2,7 @@ import { Alert, Button, Form, Input } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { INFOTELEFON_KURZ_MAX, INFOTELEFON_NOTIZ_MAX } from '../api/eingabegrenzen';
-import type { AnrufAenderung } from '../api/infotelefon';
+import type { AnrufPatch } from '../api/infotelefon';
 import type { InfotelefonAnliegen, InfotelefonAnruf } from '../api/types';
 import { ZeitpunktEingabe } from '../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
@@ -47,7 +47,7 @@ function vorbelegung(a: InfotelefonAnruf): Werte {
 }
 
 /** Body des PATCH aus den Werten und der Fassung, auf der die Person gearbeitet hat. */
-export function aenderungAus(w: Werte, basis: InfotelefonAnruf): AnrufAenderung {
+export function aenderungAus(w: Werte, basis: InfotelefonAnruf): AnrufPatch {
   const vorher = alsZeitpunkt(basis.eingang_at);
   const eingangUnveraendert =
     w.eingang == null || (vorher != null && w.eingang.valueOf() === vorher.valueOf());
@@ -70,7 +70,7 @@ export default function AnrufBearbeiten({
   /** Der Anruf in seinem jüngsten bekannten Stand (live aus der Liste). */
   anruf: InfotelefonAnruf;
   /** Muss bei Ablehnung ablehnen (`mutateAsync`), sonst schließt die Hülle. */
-  onSpeichern: (aenderung: AnrufAenderung) => Promise<unknown>;
+  onSpeichern: (aenderung: AnrufPatch) => Promise<unknown>;
   onSchliessen: () => void;
   speicherung: Speicherung;
 }) {
@@ -105,7 +105,6 @@ export default function AnrufBearbeiten({
           }
           action={
             <Button
-              size="small"
               onClick={() => {
                 speicherung.reset();
                 setBasis(anruf);

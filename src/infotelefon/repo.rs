@@ -454,7 +454,9 @@ pub async fn bearbeiten_tx(
     .rows_affected();
     if geaendert != 1 {
         // Unter der Schreibsperre der Transaktion nicht zu erreichen; der Schutz bleibt am Ort.
-        return Err(AppError::Conflict("Der Anruf wurde inzwischen geändert".into()));
+        return Err(AppError::Conflict(
+            "Der Anruf wurde inzwischen geändert".into(),
+        ));
     }
     Ok(Bearbeitet::Geaendert)
 }

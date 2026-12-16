@@ -25,7 +25,7 @@ import {
   loadAnrufe,
   loadAnrufZaehler,
   setzeAnrufStatus,
-  type AnrufAenderung,
+  type AnrufPatch,
   type AnrufEingabe,
 } from '../api/infotelefon';
 import { einsatzKeys } from '../api/queryKeys';
@@ -325,7 +325,7 @@ export default function InfotelefonPage() {
   // Dialog sieht die neuere Fassung und bietet „Neuen Stand übernehmen“ an.
   const [bearbeitetId, setBearbeitetId] = useState<number | null>(null);
   const bearbeitenMutation = useMutation({
-    mutationFn: (v: { id: number; aenderung: AnrufAenderung }) =>
+    mutationFn: (v: { id: number; aenderung: AnrufPatch }) =>
       bearbeiteAnruf(einsatzId, v.id, v.aenderung),
     onSuccess: () => message.success('Anruf gespeichert'),
     onSettled: () => invalidate(),

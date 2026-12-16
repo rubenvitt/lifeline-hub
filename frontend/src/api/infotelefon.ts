@@ -133,7 +133,7 @@ export function setzeAnrufStatus(
  * Fassung; leere Freitexte löschen die Angabe. `fassung` ist die, auf der die Person gearbeitet hat:
  * gilt inzwischen eine neuere, antwortet der Server 409 und überschreibt nichts.
  */
-export interface AnrufAenderung {
+export interface AnrufPatch {
   anliegen: InfotelefonAnliegen;
   notiz: string;
   anrufer_name: string;
@@ -146,7 +146,7 @@ export interface AnrufAenderung {
 export function bearbeiteAnruf(
   einsatzId: number,
   anrufId: number,
-  body: AnrufAenderung,
+  body: AnrufPatch,
 ): Promise<InfotelefonAnruf> {
   return apiSend<InfotelefonAnruf>(`${pfad(einsatzId)}/${anrufId}`, 'PATCH', body);
 }
