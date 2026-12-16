@@ -472,6 +472,52 @@ final class StartTests: XCTestCase {
         XCTAssertTrue(app.textFields["pat-nummer"].exists)
     }
 
+    /// Geführte Vorsichtung (LLH-2449): Lagefragen vor dem ersten geführten Patienten.
+    @MainActor
+    func testSichtenLage() {
+        let app = hellUndDunkel("sichten-lage", bild: "helfer-sichten-lage") { app in
+            XCTAssertTrue(app.buttons["lagefragen-weiter"].waitForExistence(timeout: 15))
+            XCTAssertFalse(app.buttons["kategorie-sk1"].exists)
+        }
+        app.buttons["lagefragen-weiter"].tap()
+        XCTAssertTrue(self.element(app, "vorsichtung-frage").waitForExistence(timeout: 5))
+    }
+
+    /// Eine Frage mit „Ja“ und „Nein“; „Ja“ auf die Atemstörung schlägt SK I vor.
+    @MainActor
+    func testSichtenGefuehrt() {
+        let app = hellUndDunkel("sichten-gefuehrt", bild: "helfer-sichten-gefuehrt") { app in
+            XCTAssertTrue(self.element(app, "vorsichtung-frage").waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["antwort-ja"].exists)
+            XCTAssertTrue(app.buttons["antwort-nein"].exists)
+            XCTAssertTrue(app.buttons["flaechen"].exists)
+        }
+        app.buttons["antwort-ja"].tap()
+        XCTAssertTrue(self.element(app, "vorschlag").waitForExistence(timeout: 5))
+    }
+
+    /// Die Flächen mit dem Vorschlag; ein Tipp darauf speichert ihn.
+    @MainActor
+    func testSichtenVorschlag() {
+        let app = hellUndDunkel("sichten-vorschlag", bild: "helfer-sichten-vorschlag") { app in
+            XCTAssertTrue(self.element(app, "vorschlag").waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["kategorie-sk1"].isSelected)
+        }
+        app.buttons["kategorie-sk1"].tap()
+        XCTAssertTrue(self.element(app, "gespeichert").waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSichtungVorsichtung() {
+        hellUndDunkel("sichtung-vorsichtung", bild: "helfer-sichtung-vorsichtung") { app in
+            XCTAssertTrue(app.buttons["verfahren-prior-2018"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["verfahren-mstart-by-2025"].exists)
+            XCTAssertTrue(app.buttons["verfahren-tacstart-2018"].exists)
+            XCTAssertTrue(app.buttons["verfahren-ohne"].exists)
+            XCTAssertTrue(self.element(app, "immer-gefuehrt").exists)
+        }
+    }
+
     @MainActor
     func testSichtenGespeichert() {
         hellUndDunkel("sichten-gespeichert", bild: "helfer-sichten-gespeichert") { app in

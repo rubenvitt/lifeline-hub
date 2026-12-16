@@ -123,6 +123,8 @@ struct GeraetSelbst: Decodable, Equatable, Sendable {
     let orgName: String
     let shared: Bool
     let lastEndReason: String?
+    /// Vorgabe der geführten Vorsichtung (LLH-2449); `nil` = keine, die Wahl bleibt am Handy.
+    let triageMethod: String?
 }
 
 /// Eine Qualifikation aus dem Katalog der Organisation (`GET
