@@ -27,7 +27,8 @@ Wetter, Ablösung samt Schichtplan (nicht seine Druckansicht; die Rufnummern der
 Lagebesprechung; Namen darin (Besatzung der Ablösung, Zeichnender der Skizze) ungekürzt
 (Entscheidung Ruben 06.12.2026). Von den Meldungen zählen die Rückmeldungen und die festen
 Ansichten des Eingangs (unten), vom Fernmeldewesen der Kommunikationsplan (LFH-848; seit LLH-1180
-unter dem Prefix des Fernmeldewesens, nicht des Stabs) und die Skizze, von den Erinnerungen nur
+unter dem Prefix des Fernmeldewesens, nicht des Stabs), die Skizze und die geltenden und kommenden
+Fassungen (LLH-2606, unten), von den Erinnerungen nur
 die offenen und die Kennzahlen (abgeschlossene nicht), vom Informationstelefon nur die Zählung
 (LLH-2494; Liste und Anrufe tragen Namen und Rückrufnummern). Gespeichert wird in einer eigenen
 IndexedDB `lifeline-lagebild` (`offline/lagebildSpeicher.ts`, genau ein Datensatz je Gerät), nie
@@ -90,6 +91,16 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   sind, regelt `fernmeldewesen/AGENTS.md`. Wer den Benutzernamen anzeigt, kommt ohne ihn aus
   (`chat/erwaehnung.ts`). Herleitung:
   `docs/superpowers/specs/2026-12-05-gg5dcb69-ohne-netz-luecken-design.md`, „Paket B“.
+- **Von den Fassungen nur die geltenden und kommenden** (LLH-2606, Entscheidung Ruben 16.12.2026):
+  Liste und Dokumente stehen als Unter-Key `[fernmeldewesen, 'fassungen']` in
+  `LAGEBILD_OFFLINE`; `fassungenImVorhalt` (`offline/fassungenVorhalt.ts`) lässt beim Speichern
+  und vor dem `hydrate` nur Dokumente durch, deren Nummer laut Liste desselben Einsatzes nicht
+  `abgeloest` ist (`fassungStatus`, also je Ausschnitt). Ohne Liste fällt jedes Dokument weg.
+  Vorgeladen werden sie in `useFassungAmPlan` (`useFassungenVorhalten`), nicht beim Start. Ein
+  Dokument wird wie die Live-Führungsstelle gekürzt (`fassungsDokumentKuerzen`), aber mit
+  `FUEHRUNGSSTELLE_IN_DER_FASSUNG`: die Verbindungen (Telefon der Führungsstelle) bleiben,
+  Adresse und Vermerke fallen weg; die Mitglieder ohne Benutzername. Ein geschwärztes `daten`
+  bleibt, wie es ist.
 - **Fremdebenen nur im Budget** (LLH-2130, Entscheidung Ruben 25.11.2026): Liste und Daten stehen
   in `LAGEBILD_OFFLINE`, die Daten aber höchstens `FREMDEBENEN_OFFLINE_BUDGET` (16 MiB) je Einsatz
   (`offline/fremdebenenBudget.ts`): nach `data_size` der Liste aufsteigend, Gleichstand neuere

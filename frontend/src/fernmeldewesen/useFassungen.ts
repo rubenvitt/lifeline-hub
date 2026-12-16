@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import {
   gibFernmeldeFassungAus,
@@ -8,6 +8,7 @@ import {
 } from '../api/fernmeldeFassungen';
 import { einsatzKeys } from '../api/queryKeys';
 import type { FernmeldeFassung, FernmeldeFassungDokument } from '../api/types';
+import { angehaltenOhneStand } from '../api/abrufZustand';
 import { useAdressKennung } from '../routing/useAdressWert';
 import { fassungQuellen, quellenOhneDaten } from './fassungQuellen';
 import type { NetzQuellen } from './useNetzQuellen';
@@ -58,7 +59,8 @@ export function useFassungsSicht(einsatzId: number): FassungsSicht {
   const dokument = useFassungDokument(einsatzId, nummer);
   const daten = dokument.data;
   const fehlt = nummer != null && !daten;
-  const gescheitert = dokument.isError;
+  // Ohne Netz und nicht vorgehalten (LLH-2606) lädt nichts: ein Fehler, nicht „lädt“ (LLH-2376).
+  const gescheitert = dokument.isError || angehaltenOhneStand(dokument);
   // Solange die angesehene Fassung fehlt, zeigt die Seite nicht den Arbeitsstand an ihrer Stelle.
   const quellen = useMemo(
     () =>
@@ -80,9 +82,34 @@ export function useFassungsSicht(einsatzId: number): FassungsSicht {
     setNummer,
     fassung,
     quellen,
-    zustand: nummer == null ? 'keine' : daten ? 'daten' : dokument.isError ? 'fehler' : 'laden',
+    zustand: nummer == null ? 'keine' : daten ? 'daten' : gescheitert ? 'fehler' : 'laden',
     fehler: dokument.error,
   };
+}
+
+/**
+ * Hält die Dokumente der übergebenen Fassungen im Cache (LLH-2606): eine Planseite mit Netz holt
+ * die geltenden und kommenden aller Ausschnitte, damit sie ohne Netz vorgehalten sind
+ * (`offline/fassungenVorhalt.ts`). Je Dokument ein Abruf, einmal (`staleTime: Infinity`); ohne
+ * Netz hält TanStack die Abrufe an.
+ */
+export function useFassungenVorhalten(einsatzId: number, nummern: readonly number[]): void {
+  useQueries({
+    queries: nummern.map((nummer) => ({
+      queryKey: einsatzKeys.fernmeldewesenFassung(einsatzId, nummer),
+      queryFn: () => ladeFernmeldeFassung(einsatzId, nummer),
+      staleTime: Infinity,
+    })),
+    // Nur das Vorhalten zählt; die Seite rendert deshalb nicht bei jedem Abruf neu.
+    combine: () => null,
+  });
+}
+
+/** Liegt das Dokument dieser Fassung im Cache (mit Netz geladen oder vorgehalten)? */
+export function useFassungImCache(einsatzId: number): (nummer: number) => boolean {
+  const qc = useQueryClient();
+  return (nummer) =>
+    qc.getQueryData(einsatzKeys.fernmeldewesenFassung(einsatzId, nummer)) !== undefined;
 }
 
 /**

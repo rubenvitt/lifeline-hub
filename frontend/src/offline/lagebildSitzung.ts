@@ -10,6 +10,7 @@ import {
   lagebildStandZulaessig,
 } from './lagebildFilter';
 import { lagebildKuerzen } from './lagebildKuerzung';
+import { fassungenImVorhalt } from './fassungenVorhalt';
 import { fremdebenenImBudget } from './fremdebenenBudget';
 import { erzeugeLagebildPersister, type LagebildPersister } from './lagebildPersister';
 import {
@@ -136,8 +137,11 @@ function abonnieren(
       // (`zulaessigeEintraege`).
       clientState: {
         ...clientState,
-        // Fremdebenen nur im Budget (LLH-2130), über Live und Vorrat zusammen.
-        queries: fremdebenenImBudget([...clientState.queries.map(lagebildKuerzen), ...rest]),
+        // Fremdebenen nur im Budget (LLH-2130), Fassungen der Fernmeldepläne nur die geltenden
+        // und kommenden (LLH-2606), beides über Live und Vorrat zusammen.
+        queries: fassungenImVorhalt(
+          fremdebenenImBudget([...clientState.queries.map(lagebildKuerzen), ...rest]),
+        ),
       },
     };
   };
@@ -191,7 +195,10 @@ function wiederherstellen(qc: QueryClient, client: PersistedClient): void {
   const cache = qc.getQueryCache();
   // Das Budget der Fremdebenen (LLH-2130) gilt über den ganzen Stand, nie über den Vorrat allein:
   // dort fehlt die Liste, sobald der Live-Stand sie überdeckt.
-  const queries = fremdebenenImBudget(zulaessigeEintraege(qc, client.clientState.queries))
+  // Ebenso die Auswahl der Fassungen (LLH-2606): was inzwischen abgelöst ist, kommt nicht zurück.
+  const queries = fassungenImVorhalt(
+    fremdebenenImBudget(zulaessigeEintraege(qc, client.clientState.queries)),
+  )
     .filter((q) => cache.find({ queryKey: q.queryKey, exact: true })?.state.status !== 'error')
     .map((q) =>
       q.state.status === 'error'

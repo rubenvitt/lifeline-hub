@@ -8,7 +8,7 @@
  * „Arbeitsstand, keine Fassung“ und den Stand, damit niemand ihn für eine Fassung hält.
  *
  * `data-lfh`: `fassung-kopf` (mit `data-nummer`), `fassungen`, `fassung-zeile` (mit
- * `data-nummer`, `data-status`), `fassung-ansehen`, `fassung-zurueck`.
+ * `data-nummer`, `data-status`), `fassung-ansehen`, `fassung-nicht-geladen`, `fassung-zurueck`.
  */
 import { Button } from 'antd';
 import type { FernmeldeFassung } from '../api/types';
@@ -18,6 +18,9 @@ import { useDruckModus } from '../components/druck/useDruckModus';
 import { Augenbraue, monoStil, useRollen } from '../components/instrument';
 import { PLAN_NAME } from './FassungAusgebenDialog';
 import type { FassungStatus } from './fassungStand';
+
+/** Grund an einer Fassung, die ohne Netz nicht vorgehalten ist (LLH-2606). */
+export const FASSUNG_OHNE_NETZ = 'ohne Netz nicht geladen';
 
 const STATUS_TEXT: Record<Exclude<FassungStatus, 'kommt'>, string> = {
   gilt: 'gilt',
@@ -130,11 +133,22 @@ export interface FassungenListeProps {
   fassungen: readonly FernmeldeFassung[];
   status: ReadonlyMap<number, FassungStatus>;
   angesehen: number | undefined;
+  /**
+   * Ohne Netz (LLH-2606): ist diese Fassung nicht vorgehalten? Dann steht statt „Ansehen“ der
+   * Grund. Fehlt die Funktion, lässt sich jede ansehen.
+   */
+  nichtGeladen?: (nummer: number) => boolean;
   onAnsehen: (nummer: number) => void;
 }
 
 /** Die Fassungen des Einsatzes, neueste zuerst (Reihenfolge des Servers). */
-export function FassungenListe({ fassungen, status, angesehen, onAnsehen }: FassungenListeProps) {
+export function FassungenListe({
+  fassungen,
+  status,
+  angesehen,
+  nichtGeladen,
+  onAnsehen,
+}: FassungenListeProps) {
   const { rollen, token } = useRollen();
   const { zeitKurz } = useAnzeigeKonventionen();
   const statusText = useStatusText();
@@ -176,14 +190,20 @@ export function FassungenListe({ fassungen, status, angesehen, onAnsehen }: Fass
                 {s !== 'abgeloest' && (
                   <span style={{ color: rollen.gedaempft }}>{statusText(f, s)}</span>
                 )}
-                <Button
-                  type="link"
-                  onClick={() => onAnsehen(f.nummer)}
-                  data-lfh="fassung-ansehen"
-                  aria-label={`Fassung ${f.nummer} ansehen`}
-                >
-                  Ansehen
-                </Button>
+                {nichtGeladen?.(f.nummer) ? (
+                  <span data-lfh="fassung-nicht-geladen" style={{ color: rollen.gedaempft }}>
+                    {FASSUNG_OHNE_NETZ}
+                  </span>
+                ) : (
+                  <Button
+                    type="link"
+                    onClick={() => onAnsehen(f.nummer)}
+                    data-lfh="fassung-ansehen"
+                    aria-label={`Fassung ${f.nummer} ansehen`}
+                  >
+                    Ansehen
+                  </Button>
+                )}
               </span>
             )}
           </li>

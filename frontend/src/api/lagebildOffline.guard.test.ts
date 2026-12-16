@@ -174,6 +174,11 @@ describe('istLagebildOfflineKey', () => {
     expect(istLagebildOfflineKey(['einsatz-fernmeldewesen', 7, 'neu'])).toBe(false);
   });
 
+  it('nimmt vom Fernmeldewesen die Fassungen, Liste und Dokument (LLH-2606)', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.fernmeldewesenFassungen(7))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.fernmeldewesenFassung(7, 3))).toBe(true);
+  });
+
   it('nimmt von den Erinnerungen nur die offenen und die Kennzahlen (LLH-2315)', () => {
     expect(istLagebildOfflineKey(einsatzKeys.erinnerungenPhase(7, 'offen'))).toBe(true);
     expect(istLagebildOfflineKey(einsatzKeys.erinnerungKennzahlen(7))).toBe(true);
@@ -268,6 +273,7 @@ describe('Guard: nur die Allowlist erreicht die Platte', () => {
     qc.setQueryData(['einsatz-erinnerungen', 7, 'kennzahlen'], { x: 1 });
     qc.setQueryData(['einsatz-fernmeldewesen', 7, 'skizze'], { x: 1 });
     qc.setQueryData(['einsatz-fernmeldewesen', 7, 'kommunikationsplan'], { x: 1 });
+    qc.setQueryData(['einsatz-fernmeldewesen', 7, 'fassungen'], []);
     for (const prefix of Object.values(GLOBAL_KEYS)) qc.setQueryData([prefix], { x: 1 });
 
     const geschrieben = geschriebeneKeys(qc);
@@ -288,13 +294,13 @@ describe('Guard: nur die Allowlist erreicht die Platte', () => {
         .map((k) => k[2])
         .sort(),
     ).toEqual(['kennzahlen', 'offen']);
-    // Vom Fernmeldewesen Kommunikationsplan und Skizze, nicht der bloße Prefix.
+    // Vom Fernmeldewesen Kommunikationsplan, Skizze und Fassungen, nicht der bloße Prefix.
     expect(
       geschrieben
         .filter((k) => k[0] === 'einsatz-fernmeldewesen')
         .map((k) => k[2])
         .sort(),
-    ).toEqual(['kommunikationsplan', 'skizze']);
+    ).toEqual(['fassungen', 'kommunikationsplan', 'skizze']);
   });
 
   it('schreibt keine Fehler- und keine Ladezustände', async () => {

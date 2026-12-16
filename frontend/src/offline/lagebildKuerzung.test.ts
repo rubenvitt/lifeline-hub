@@ -4,6 +4,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import {
   belegungNotizNichtGeladen,
   FUEHRUNGSSTELLE_AUF_DER_PLATTE,
+  FUEHRUNGSSTELLE_IN_DER_FASSUNG,
   helferTelefonNichtGeladen,
   lagebildKuerzen,
   MITGLIED_AUF_DER_PLATTE,
@@ -515,6 +516,61 @@ describe('nichtGeladen', () => {
     expect(nichtGeladen(p, 'notiz')).toBe(true);
     expect(nichtGeladen(p, 'antreff_lat')).toBe(true);
     expect(nichtGeladen(VOLL, 'notiz')).toBe(false);
+  });
+});
+
+describe('lagebildKuerzen — Dokument einer Fassung (LLH-2606)', () => {
+  const dokument = () => ({
+    nummer: 3,
+    daten: {
+      version: 1,
+      fuehrungsstelle: FS_VOLL,
+      mitglieder: [MITGLIED_VOLL],
+      einheiten: [{ id: 1, name: 'Logistiktrupp' }],
+    },
+  });
+  const kuerze = (d: unknown) =>
+    lagebildKuerzen(eintrag(einsatzKeys.fernmeldewesenFassung(7, 3), d)).state.data as {
+      daten: { fuehrungsstelle: Record<string, unknown>; mitglieder: Record<string, unknown>[] };
+    };
+
+  it('lässt nur Adresse und Vermerke der Führungsstelle aus, die Verbindungen bleiben', () => {
+    expect(
+      Object.entries(FUEHRUNGSSTELLE_IN_DER_FASSUNG)
+        .filter(([, w]) => w === 'auslassen')
+        .map(([f]) => f)
+        .sort(),
+    ).toEqual(['standort_adresse', 'vermerke']);
+    const { fuehrungsstelle } = kuerze(dokument()).daten;
+    expect(fuehrungsstelle.verbindungen).toEqual(FS_VOLL.verbindungen);
+    expect(fuehrungsstelle).not.toHaveProperty('standort_adresse');
+    expect(fuehrungsstelle).not.toHaveProperty('vermerke');
+    expect(fuehrungsstelle.nicht_geladen).toEqual(['standort_adresse', 'vermerke']);
+    expect(nichtGeladen(fuehrungsstelle as Fuehrungsstelle, 'verbindungen')).toBe(false);
+  });
+
+  it('kürzt die Mitglieder um den Benutzernamen, der Rest bleibt', () => {
+    const d = kuerze(dokument());
+    expect(d.daten.mitglieder[0]).not.toHaveProperty('benutzername');
+    expect(d.daten.mitglieder[0].anzeigename).toBe(MITGLIED_VOLL.anzeigename);
+    expect((d.daten as Record<string, unknown>).einheiten).toEqual(dokument().daten.einheiten);
+    expect((d as unknown as { nummer: number }).nummer).toBe(3);
+  });
+
+  it('lässt ein geschwärztes Dokument und die Liste unberührt', () => {
+    const geschwaerzt = { nummer: 3, daten: {} };
+    expect(kuerze(geschwaerzt)).toEqual(geschwaerzt);
+    const liste = [{ nummer: 3 }];
+    expect(lagebildKuerzen(eintrag(einsatzKeys.fernmeldewesenFassungen(7), liste)).state.data).toBe(
+      liste,
+    );
+  });
+
+  it('ist idempotent und lässt den Eingang stehen', () => {
+    const eingang = dokument();
+    const einmal = kuerze(eingang);
+    expect(kuerze(einmal)).toEqual(einmal);
+    expect(eingang).toEqual(dokument());
   });
 });
 
