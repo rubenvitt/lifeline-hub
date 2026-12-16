@@ -17251,9 +17251,9 @@ async fn migration_0467_helfer_vermittlung_frei() {
 /// LLH-2604 (ADR-0183): Fassungen der Fernmeldepläne. Nummer je Einsatz eindeutig, mindestens
 /// ein Plan, Ausschnitt nur `ab-<id>` und nur mit Bezeichnung.
 #[tokio::test]
-async fn migration_0468_fernmelde_fassung() {
+async fn migration_0469_fernmelde_fassung() {
     // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
-    const VERSION: i64 = 468;
+    const VERSION: i64 = 469;
     let pool = pool_bis(
         SqliteConnectOptions::new().filename(":memory:"),
         VERSION - 1,

@@ -10,7 +10,7 @@
 -- Dokument seine Kennungen auch nicht umschreibt. `ausschnitt_name` hält die Bezeichnung zum
 -- Zeitpunkt des Ausgebens für Liste und ETB fest.
 --
--- Abgesichert von db::tests::migration_0468_fernmelde_fassung.
+-- Abgesichert von db::tests::migration_0469_fernmelde_fassung.
 CREATE TABLE fernmelde_fassung (
     id                 INTEGER PRIMARY KEY,
     einsatz_id         INTEGER NOT NULL REFERENCES einsatz(id) ON DELETE CASCADE,

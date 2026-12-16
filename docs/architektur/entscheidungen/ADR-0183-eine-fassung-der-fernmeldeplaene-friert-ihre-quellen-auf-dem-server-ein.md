@@ -5,7 +5,7 @@ status: akzeptiert
 datum: 2026-12-15
 gilt_fuer:
   - src/fernmeldewesen/fassung.rs
-  - migrations/0468_fernmelde_fassung.sql
+  - migrations/0469_fernmelde_fassung.sql
 herleitung:
   - Zunder LLH-2604 (Entwurf freigegeben 15.12.2026), Entwurf LLH-2309
 ---
