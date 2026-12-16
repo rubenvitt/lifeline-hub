@@ -63,12 +63,12 @@ test('Einsatzleiter setzen und übergeben: ein Name überall, eine Übergabe im 
   await expect(bild.locator('[data-lfh="org-stand"]')).toHaveText('Live pausiert');
   await page.unroute(fsPfad);
 
-  // Seit LLH-2602 nennt der Funkplan keinen Leiter mehr; der Kommunikationsplan trägt ihn im
-  // Nebentext der Führungsstelle.
+  // Seit LLH-2602 nennt der Funkplan keinen Leiter mehr; der Kommunikationsplan (Organigramm,
+  // LLH-2601) trägt ihn im Kasten der Einsatzleitung.
   await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
-  await expect(page.getByRole('region', { name: 'Kommunikationsplan' })).toContainText(
-    'Einsatzleiter BI Krause (extern)',
-  );
+  await expect(
+    page.locator('[data-lfh="organigramm"] [data-lfh="org-einsatzleitung"]'),
+  ).toContainText('BI Krause (extern)');
 
   const antwort = await page.request.get(`/api/incidents/${einsatzId}/etb`);
   expect(antwort.ok()).toBeTruthy();
