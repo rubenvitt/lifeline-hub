@@ -5772,6 +5772,11 @@ export interface components {
             angelegt_von_id: number;
             anliegen: components["schemas"]["InfotelefonAnliegen"];
             anrufer_name?: string | null;
+            /** @description Letzte Änderung (LLH-2311); fehlt, solange der Anruf nie bearbeitet wurde. */
+            bearbeitet_at?: string | null;
+            /** Format: int64 */
+            bearbeitet_von_id?: number | null;
+            bearbeitet_von_name?: string | null;
             eingang_at: string;
             /** Format: int64 */
             einsatz_id: number;
@@ -5779,11 +5784,33 @@ export interface components {
             /** Format: int64 */
             erledigt_von_id?: number | null;
             erledigt_von_name?: string | null;
+            /**
+             * Format: int64
+             * @description Laufende Fassung ab 1 (LLH-2311); wer bearbeitet, schickt sie mit (409 sonst).
+             */
+            fassung: number;
             /** Format: int64 */
             id: number;
             notiz?: string | null;
             rueckruf?: string | null;
             status: components["schemas"]["InfotelefonStatus"];
+        };
+        /**
+         * @description Eine abgelöste Fassung eines Anrufs (LLH-2311): die Werte, wie sie bis `ersetzt_at` galten,
+         *     und wer sie ersetzt hat. Personenbezogen wie der Anruf.
+         */
+        InfotelefonFassungAnzeige: {
+            anliegen: components["schemas"]["InfotelefonAnliegen"];
+            anrufer_name?: string | null;
+            eingang_at: string;
+            ersetzt_at: string;
+            /** Format: int64 */
+            ersetzt_von_id: number;
+            ersetzt_von_name?: string | null;
+            /** Format: int64 */
+            fassung: number;
+            notiz?: string | null;
+            rueckruf?: string | null;
         };
         /**
          * @description Status eines Anrufs. Wire == `as_str()`.

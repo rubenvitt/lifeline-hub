@@ -23,8 +23,11 @@ import {
   type ZuordnungsZiel,
 } from '../api/fernmeldeskizze';
 import {
+  aendereVerbindung as aendereKommunikationsVerbindung,
   entferneKommunikationsStelle,
+  entferneVerbindung as entferneKommunikationsVerbindung,
   legeKommunikationsStelleEinzelnAn,
+  legeVerbindungAn as legeKommunikationsVerbindungAn,
 } from '../api/kommunikationsplan';
 import {
   aendereEinsatzSprechgruppe,
@@ -36,7 +39,9 @@ import type {
   Einsatzabschnitt,
   Fernmeldeskizze,
   KommunikationsStelle,
+  KommunikationsVerbindung,
   ModulFreigaben,
+  NeueVerbindung,
   SkizzenLage,
 } from '../api/types';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
@@ -47,6 +52,8 @@ import {
   type EinsatzOrgKontext,
 } from '../einsatz/schreibrecht';
 import { useFeldKonflikt } from '../components/useFeldKonflikt';
+import { alsEingabe, gleicheVerbindungen } from '../components/verbindungen';
+import { ersetzeErsteJeMittel, FESTE_VERBINDUNGEN } from './eingabeAmOrt/kommunikationsangaben';
 import type { NetzRechte } from './fernmeldeskizze';
 import { HandlungVerfallen, type SkizzenAktionen } from './skizzenAktionen';
 
@@ -261,6 +268,106 @@ export function useSkizzenAktionen(
       return vorher;
     };
 
+    /** Die gespeicherte Verbindungsliste im frisch geladenen Datensatz; `undefined` = weg. */
+    const loadVerbindungenFrisch = async (
+      ziel: ZuordnungsZiel,
+    ): Promise<KommunikationsVerbindung[] | undefined> => {
+      switch (ziel.art) {
+        case 'abschnitt': {
+          const liste = await qc.fetchQuery({
+            queryKey: einsatzKeys.abschnitte(einsatzId),
+            queryFn: () => listeAbschnitte(einsatzId),
+            staleTime: 0,
+          });
+          return liste.find((x) => x.id === ziel.id)?.verbindungen;
+        }
+        case 'einheit': {
+          const liste = await qc.fetchQuery({
+            queryKey: einsatzKeys.einheiten(einsatzId),
+            queryFn: () => listeEinheiten(einsatzId),
+            staleTime: 0,
+          });
+          return liste.find((x) => x.id === ziel.id)?.verbindungen;
+        }
+        default: {
+          const fs = await qc.fetchQuery({
+            queryKey: einsatzKeys.fuehrungsstelle(einsatzId),
+            queryFn: () => ladeFuehrungsstelle(einsatzId),
+            staleTime: 0,
+          });
+          return fs.verbindungen;
+        }
+      }
+    };
+    /** Externe Stelle: je geändertem Mittel ein Einzelweg; die Antwort trägt den ganzen Plan. */
+    const verbindungenDerExternen = async (
+      stelleId: number,
+      aenderung: Partial<Record<(typeof FESTE_VERBINDUNGEN)[number], string | null>>,
+      beimOeffnen: readonly KommunikationsVerbindung[],
+    ) => {
+      let plan: KommunikationsStelle[] | null = null;
+      for (const mittel of FESTE_VERBINDUNGEN) {
+        if (!(mittel in aenderung)) continue;
+        const wert = aenderung[mittel] ?? null;
+        const alt = beimOeffnen.find((v) => v.mittel === mittel);
+        if (alt && wert == null) {
+          plan = await entferneKommunikationsVerbindung(einsatzId, alt.id);
+        } else if (alt && wert != null) {
+          plan = await aendereKommunikationsVerbindung(einsatzId, alt.id, { wert });
+        } else if (wert != null) {
+          plan = await legeKommunikationsVerbindungAn(einsatzId, stelleId, { mittel, wert });
+        }
+      }
+      if (plan) {
+        qc.setQueryData<KommunikationsStelle[]>(
+          einsatzKeys.fernmeldewesenKommunikationsplan(einsatzId),
+          plan,
+        );
+      }
+    };
+    const verbindungenDesDatensatzes = async (
+      stelle: string,
+      aenderung: Partial<Record<(typeof FESTE_VERBINDUNGEN)[number], string | null>>,
+      beimOeffnen: readonly KommunikationsVerbindung[],
+    ): Promise<void> => {
+      const ziel = zielAus(stelle);
+      if (ziel.art === 'komponente') throw new Error(`„${stelle}“ trägt keine Verbindungen`);
+      if (ziel.art === 'stelle') {
+        await verbindungenDerExternen(ziel.id, aenderung, beimOeffnen);
+        return;
+      }
+      const vorher = alsEingabe(beimOeffnen);
+      const neu = ersetzeErsteJeMittel(vorher, aenderung);
+      const save = async (erwartet: NeueVerbindung[] | undefined) => {
+        const cas = erwartet === undefined ? undefined : { verbindungen: erwartet };
+        switch (ziel.art) {
+          case 'abschnitt':
+            await patcheAbschnitt(einsatzId, ziel.id, { verbindungen: neu }, cas);
+            await holeDatensatz(ziel);
+            return;
+          case 'einheit':
+            await patcheEinheit(einsatzId, ziel.id, { verbindungen: neu }, cas);
+            await holeDatensatz(ziel);
+            return;
+          case 'fuehrungsstelle': {
+            const fs = await patcheFuehrungsstelle(einsatzId, { verbindungen: neu }, cas);
+            qc.setQueryData(einsatzKeys.fuehrungsstelle(einsatzId), fs);
+            return;
+          }
+        }
+      };
+      const ergebnis = await konfliktRef.current({
+        etikett: 'Telefon',
+        erwartet: vorher,
+        speichern: save,
+        ladeFrisch: () => loadVerbindungenFrisch(ziel),
+        aktuell: (frisch) => (frisch === undefined ? undefined : { wert: alsEingabe(frisch) }),
+        text: (l) => l.map((v) => v.wert).join(', '),
+        gleich: gleicheVerbindungen,
+      });
+      if (ergebnis !== undefined) throw new HandlungVerfallen(ergebnis);
+    };
+
     return {
       async verschiebe(element, lage, version) {
         const neu = await beiKonflikt(
@@ -414,6 +521,8 @@ export function useSkizzenAktionen(
       },
 
       setzeRufname: (stelle, rufname, erwartet) => rufnameDesDatensatzes(stelle, rufname, erwartet),
+      setzeVerbindungen: (stelle, aenderung, beimOeffnen) =>
+        verbindungenDesDatensatzes(stelle, aenderung, beimOeffnen),
     };
   }, [qc, einsatzId]);
   return darfSchreiben ? aktionen : null;

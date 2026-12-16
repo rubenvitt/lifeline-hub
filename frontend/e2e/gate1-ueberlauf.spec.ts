@@ -825,16 +825,17 @@ function gate1RoutenKraefte(einsatzId: string): Gate1Route[] {
       },
     },
     {
-      // Funkplan S6 (LFH-548). Datenanker ist die gesäte Einheit mit langem Namen IN der Tabelle
-      // (sie steht auch in den Lücken, deshalb auf die Sicht verengt); der Baum startet offen.
-      pfad: `/einsaetze/${einsatzId}/fernmeldewesen`,
+      // Funkplan S6 (LFH-548, seit LLH-2602 Tabelle je Sprechgruppe). Datenanker ist die gesäte
+      // Einheit mit langem Namen IN der Tabelle (Block „ohne Sprechgruppe“; sie steht auch in den
+      // Lücken, deshalb auf die Tabelle verengt).
+      pfad: `/einsaetze/${einsatzId}/fernmeldewesen/funkplan`,
       anker: (p: Page) =>
-        p.getByRole('region', { name: 'Funkplan' }).getByRole('link', {
+        p.getByRole('table', { name: 'Funkplan' }).getByRole('link', {
           name: 'Fachgruppe Wasserschaden/Pumpen Ortsverband Musterstadt-Nordwest',
         }),
       lesend: {
         anker: (p: Page) =>
-          p.getByRole('region', { name: 'Funkplan' }).getByRole('link', {
+          p.getByRole('table', { name: 'Funkplan' }).getByRole('link', {
             name: 'Fachgruppe Wasserschaden/Pumpen Ortsverband Musterstadt-Nordwest',
           }),
         vorbedingung: (p: Page) =>
@@ -845,10 +846,9 @@ function gate1RoutenKraefte(einsatzId: string): Gate1Route[] {
       },
     },
     {
-      // Kommunikationsplan S6 (LFH-848). Datenanker ist die gesäte Behörde IN der Tabelle.
-      pfad: `/einsaetze/${einsatzId}/fernmeldewesen/kommunikationsplan`,
-      anker: (p: Page) =>
-        p.getByRole('region', { name: 'Kommunikationsplan' }).getByText(KOMMUNIKATION_STELLE),
+      // Kommunikationsplan S6 (LFH-848). Datenanker ist die gesäte Behörde IM Organigramm.
+      pfad: `/einsaetze/${einsatzId}/fernmeldewesen`,
+      anker: (p: Page) => p.locator('[data-lfh="organigramm"]').getByText(KOMMUNIKATION_STELLE),
       lesend: {
         vorbedingung: (p: Page) =>
           expect(
@@ -863,7 +863,7 @@ function gate1RoutenKraefte(einsatzId: string): Gate1Route[] {
       // nicht mobil; ab `xxl` ohnehin offen) und die gesäte Einheit mit langem Namen gewählt,
       // also Werkzeugleiste, Palette, Fläche und Eigenschaftspaneel nebeneinander bzw. darunter.
       // Datenanker ist der Titel des Paneels mit ihrem Namen.
-      pfad: `/einsaetze/${einsatzId}/fernmeldewesen?ansicht=skizze`,
+      pfad: `/einsaetze/${einsatzId}/fernmeldewesen/funkplan?ansicht=skizze`,
       vorbereiten: async (p: Page) => {
         const einheit = p
           .getByRole('group', { name: 'Fernmeldeskizze', exact: true })

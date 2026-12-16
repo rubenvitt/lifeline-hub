@@ -409,3 +409,167 @@ async fn gleichzeitiger_replay_legt_einen_anruf_an() {
     assert_ne!(anderer, erster);
     assert!(nach_client_id(&w.pool, w.e, "c-2").await.unwrap().is_none());
 }
+
+// ---------- LLH-2311: Anruf bearbeiten, frühere Fassungen ----------
+
+fn aenderung(von: &InfotelefonAnrufAnzeige) -> AnrufAenderung {
+    AnrufAenderung {
+        anliegen: von.anliegen,
+        notiz: von.notiz.clone(),
+        anrufer_name: von.anrufer_name.clone(),
+        rueckruf: von.rueckruf.clone(),
+        eingang_at: von.eingang_at.clone(),
+        fassung: von.fassung,
+    }
+}
+
+async fn bearbeite(w: &Welt, e: i64, id: i64, a: &AnrufAenderung) -> Result<Bearbeitet, AppError> {
+    write_retry!(&w.pool, |conn| { bearbeiten_tx(conn, e, id, w.b, a).await })
+}
+
+#[tokio::test]
+async fn tippfehler_korrigieren_legt_die_alte_fassung_ab() {
+    let w = welt().await;
+    let id = anlegen(&w, w.e, anruf(InfotelefonAnliegen::Hinweis, None, false))
+        .await
+        .unwrap();
+    let vorher = laden(&w.pool, w.e, id).await.unwrap();
+    assert_eq!(vorher.fassung, 1);
+    assert_eq!(vorher.bearbeitet_at, None);
+
+    let mut neu = aenderung(&vorher);
+    neu.notiz = Some("  Frage nach Sperrung B 4 ".into());
+    neu.anliegen = InfotelefonAnliegen::AuskunftLage;
+    neu.eingang_at = "2026-09-30 11:55:00".into();
+    assert_eq!(
+        bearbeite(&w, w.e, id, &neu).await.unwrap(),
+        Bearbeitet::Geaendert
+    );
+
+    let a = laden(&w.pool, w.e, id).await.unwrap();
+    assert_eq!(a.fassung, 2);
+    assert_eq!(
+        a.notiz.as_deref(),
+        Some("Frage nach Sperrung B 4"),
+        "getrimmt"
+    );
+    assert_eq!(a.anliegen, InfotelefonAnliegen::AuskunftLage);
+    assert_eq!(a.eingang_at, "2026-09-30 11:55:00");
+    assert_eq!(a.bearbeitet_von_name.as_deref(), Some("Telefon 1"));
+    assert!(a.bearbeitet_at.is_some());
+    assert_eq!(
+        a.status, vorher.status,
+        "der Status bleibt bei der Statuswahl"
+    );
+
+    let f = fassungen(&w.pool, w.e, id).await.unwrap();
+    assert_eq!(f.len(), 1);
+    assert_eq!(f[0].fassung, 1);
+    assert_eq!(f[0].notiz.as_deref(), Some("Frage nach Sperrung B 3"));
+    assert_eq!(f[0].anliegen, InfotelefonAnliegen::Hinweis);
+    assert_eq!(f[0].eingang_at, "2026-09-30 12:00:00");
+    assert_eq!(f[0].ersetzt_von_name.as_deref(), Some("Telefon 1"));
+    assert_eq!(Some(f[0].ersetzt_at.clone()), a.bearbeitet_at);
+}
+
+#[tokio::test]
+async fn unveraenderte_eingabe_legt_keine_fassung_an() {
+    let w = welt().await;
+    let id = anlegen(&w, w.e, anruf(InfotelefonAnliegen::Hinweis, None, false))
+        .await
+        .unwrap();
+    let vorher = laden(&w.pool, w.e, id).await.unwrap();
+    let mut gleich = aenderung(&vorher);
+    gleich.notiz = Some(" Frage nach Sperrung B 3 ".into());
+    assert_eq!(
+        bearbeite(&w, w.e, id, &gleich).await.unwrap(),
+        Bearbeitet::Unveraendert
+    );
+    assert_eq!(laden(&w.pool, w.e, id).await.unwrap(), vorher);
+    assert!(fassungen(&w.pool, w.e, id).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn ueberholte_fassung_ist_409_und_nennt_wer_geaendert_hat() {
+    let w = welt().await;
+    let id = anlegen(&w, w.e, anruf(InfotelefonAnliegen::Hinweis, None, false))
+        .await
+        .unwrap();
+    let vorher = laden(&w.pool, w.e, id).await.unwrap();
+    let mut erste = aenderung(&vorher);
+    erste.anrufer_name = Some("A. Anrufer-Meyer".into());
+    bearbeite(&w, w.e, id, &erste).await.unwrap();
+
+    let mut zweite = aenderung(&vorher);
+    zweite.notiz = Some("anders".into());
+    let r = bearbeite(&w, w.e, id, &zweite).await;
+    match r {
+        Err(AppError::Conflict(text)) => assert!(text.contains("Telefon 1"), "{text}"),
+        andere => panic!("409 erwartet: {andere:?}"),
+    }
+    let a = laden(&w.pool, w.e, id).await.unwrap();
+    assert_eq!(a.fassung, 2);
+    assert_eq!(a.notiz, vorher.notiz, "nichts überschrieben");
+    assert_eq!(fassungen(&w.pool, w.e, id).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn offener_rueckruf_behaelt_seine_nummer() {
+    let w = welt().await;
+    let id = anlegen(
+        &w,
+        w.e,
+        anruf(InfotelefonAnliegen::Hinweis, Some("0171 1"), true),
+    )
+    .await
+    .unwrap();
+    let vorher = laden(&w.pool, w.e, id).await.unwrap();
+    let mut ohne = aenderung(&vorher);
+    ohne.rueckruf = Some("  ".into());
+    assert_eq!(
+        code(bearbeite(&w, w.e, id, &ohne).await),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    // Erledigt darf die Nummer gehen.
+    setze(&w, w.e, id, InfotelefonStatus::Erledigt)
+        .await
+        .unwrap();
+    let erledigt = laden(&w.pool, w.e, id).await.unwrap();
+    let mut ohne = aenderung(&erledigt);
+    ohne.rueckruf = None;
+    bearbeite(&w, w.e, id, &ohne).await.unwrap();
+    assert_eq!(laden(&w.pool, w.e, id).await.unwrap().rueckruf, None);
+}
+
+#[tokio::test]
+async fn bearbeiten_eines_fremden_anrufs_ist_404() {
+    let w = welt().await;
+    let id = anlegen(&w, w.e, anruf(InfotelefonAnliegen::Hinweis, None, false))
+        .await
+        .unwrap();
+    let a = laden(&w.pool, w.e, id).await.unwrap();
+    assert_eq!(
+        code(bearbeite(&w, w.e2, id, &aenderung(&a)).await),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        code(fassungen(&w.pool, w.e2, id).await),
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn grenzen_gelten_beim_bearbeiten() {
+    let w = welt().await;
+    let id = anlegen(&w, w.e, anruf(InfotelefonAnliegen::Hinweis, None, false))
+        .await
+        .unwrap();
+    let a = laden(&w.pool, w.e, id).await.unwrap();
+    let mut lang = aenderung(&a);
+    lang.notiz = Some("x".repeat(crate::infotelefon::NOTIZ_MAX + 1));
+    assert_eq!(code(pruefe_aenderung(&lang)), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        code(bearbeite(&w, w.e, id, &lang).await),
+        StatusCode::BAD_REQUEST
+    );
+}

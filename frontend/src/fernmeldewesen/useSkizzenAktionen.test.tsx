@@ -19,8 +19,11 @@ import { listeAbschnitte, patcheAbschnitt } from '../api/einsatzabschnitte';
 import { patcheEinheit } from '../api/einheiten';
 import { patcheFuehrungsstelle } from '../api/einsaetze';
 import {
+  aendereVerbindung,
   entferneKommunikationsStelle,
+  entferneVerbindung,
   legeKommunikationsStelleEinzelnAn,
+  legeVerbindungAn,
 } from '../api/kommunikationsplan';
 import type {
   BenutzerAnzeige,
@@ -68,6 +71,9 @@ vi.mock('../api/einsaetze', () => ({
 vi.mock('../api/kommunikationsplan', () => ({
   legeKommunikationsStelleEinzelnAn: vi.fn(),
   entferneKommunikationsStelle: vi.fn(),
+  legeVerbindungAn: vi.fn(),
+  aendereVerbindung: vi.fn(),
+  entferneVerbindung: vi.fn(),
 }));
 
 /** Literale statt Factory (Charakterisierung, `frontend/AGENTS.md` Query-Key-Registry). */
@@ -429,6 +435,88 @@ describe('useSkizzenAktionen — Datensatz der Stelle', () => {
     expect(entferneKommunikationsStelle).toHaveBeenCalledWith(7, 4);
     expect(qc.getQueryData(PLAN_KEY)).toEqual(plan);
     expect(invalidiert(SKIZZE_KEY)).toBe(true);
+  });
+});
+
+describe('useSkizzenAktionen — Festnetz, Mobil, E-Mail (LLH-2600)', () => {
+  const ALT = [
+    { id: 1, mittel: 'festnetz' as const, wert: '0561 1', hinweis: null },
+    { id: 2, mittel: 'mobil' as const, wert: '0170 1', hinweis: 'Zugführer' },
+    { id: 3, mittel: 'mobil' as const, wert: '0170 2', hinweis: null },
+    { id: 4, mittel: 'fax' as const, wert: '0561 9', hinweis: null },
+  ];
+
+  it('ersetzt am Datensatz nur die erste Angabe je Mittel, der Rest bleibt (Feld-CAS)', async () => {
+    vi.mocked(patcheEinheit).mockResolvedValue({} as never);
+    await setup().current!.setzeVerbindungen(
+      'eh-10',
+      { mobil: '0170 9', email: 'el@x.example' },
+      ALT,
+    );
+    expect(patcheEinheit).toHaveBeenCalledWith(
+      7,
+      10,
+      {
+        verbindungen: [
+          { mittel: 'festnetz', wert: '0561 1' },
+          { mittel: 'mobil', wert: '0170 9', hinweis: 'Zugführer' },
+          { mittel: 'mobil', wert: '0170 2' },
+          { mittel: 'fax', wert: '0561 9' },
+          { mittel: 'email', wert: 'el@x.example' },
+        ],
+      },
+      {
+        verbindungen: [
+          { mittel: 'festnetz', wert: '0561 1' },
+          { mittel: 'mobil', wert: '0170 1', hinweis: 'Zugführer' },
+          { mittel: 'mobil', wert: '0170 2' },
+          { mittel: 'fax', wert: '0561 9' },
+        ],
+      },
+    );
+    expect(invalidiert(EINHEITEN_KEY)).toBe(true);
+  });
+
+  it('leert das Festnetz eines Abschnitts und setzt die Führungsstelle in den Cache', async () => {
+    vi.mocked(patcheAbschnitt).mockResolvedValue({} as never);
+    const fs = { rufname: null, sprechgruppen: [], verbindungen: [] } as unknown as Fuehrungsstelle;
+    vi.mocked(patcheFuehrungsstelle).mockResolvedValue(fs);
+    const a = setup().current!;
+    await a.setzeVerbindungen('ab-3', { festnetz: null }, ALT.slice(0, 1));
+    expect(patcheAbschnitt).toHaveBeenCalledWith(
+      7,
+      3,
+      { verbindungen: [] },
+      { verbindungen: [{ mittel: 'festnetz', wert: '0561 1' }] },
+    );
+    await a.setzeVerbindungen('fs', { festnetz: '0561 2' }, []);
+    expect(patcheFuehrungsstelle).toHaveBeenCalledWith(
+      7,
+      { verbindungen: [{ mittel: 'festnetz', wert: '0561 2' }] },
+      { verbindungen: [] },
+    );
+    expect(qc.getQueryData(FS_KEY)).toEqual(fs);
+  });
+
+  it('schreibt an einer externen Stelle je Mittel über die Wege des Kommunikationsplans', async () => {
+    const plan = [{ id: 5 }] as unknown as KommunikationsStelle[];
+    vi.mocked(legeVerbindungAn).mockResolvedValue(plan);
+    vi.mocked(aendereVerbindung).mockResolvedValue(plan);
+    vi.mocked(entferneVerbindung).mockResolvedValue(plan);
+    await setup().current!.setzeVerbindungen(
+      'ks-5',
+      { festnetz: null, mobil: '0170 9', email: 'ils@x.example' },
+      ALT,
+    );
+    expect(entferneVerbindung).toHaveBeenCalledWith(7, 1);
+    expect(aendereVerbindung).toHaveBeenCalledWith(7, 2, { wert: '0170 9' });
+    expect(legeVerbindungAn).toHaveBeenCalledWith(7, 5, { mittel: 'email', wert: 'ils@x.example' });
+    expect(patcheEinheit).not.toHaveBeenCalled();
+    expect(qc.getQueryData(PLAN_KEY)).toEqual(plan);
+  });
+
+  it('kennt keine Verbindungen an einer Komponente', async () => {
+    await expect(setup().current!.setzeVerbindungen('ko-2', { mobil: '1' }, [])).rejects.toThrow();
   });
 });
 

@@ -12,6 +12,7 @@ import {
 } from '../../test/fernmeldenetz';
 import {
   bezugAus,
+  filtereAuswahl,
   fokusfolge,
   griffGrund,
   lageGrund,
@@ -177,6 +178,17 @@ const ALLE_RECHTE = {
 };
 
 describe('„Verbinden mit …“ (Spec „Verbinden ohne Ziehen“)', () => {
+  it('filtert einen Auswahlschritt nach Teilwort ohne Groß-/Kleinschreibung (LLH-2310)', () => {
+    const arten = ['Telefon', 'Fax', 'Richtfunk', 'Satellit'].map((label) => ({
+      key: label,
+      label,
+    }));
+    expect(filtereAuswahl(arten, '').map((a) => a.label)).toHaveLength(4);
+    expect(filtereAuswahl(arten, '  FUNK ').map((a) => a.label)).toEqual(['Richtfunk']);
+    expect(filtereAuswahl(arten, 'a').map((a) => a.label)).toEqual(['Fax', 'Satellit']);
+    expect(filtereAuswahl(arten, 'xyz')).toEqual([]);
+  });
+
   it('Schienen ohne die schon zugeordneten, dann Stellen ohne sich selbst; Suche über Zeichen und Namen', () => {
     const n = netz({
       fernmeldewesen: true,

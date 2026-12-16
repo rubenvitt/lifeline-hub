@@ -2880,6 +2880,31 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("angelegt_at", G_ZEIT),
             // LLH-2494: Kennung des Geräts für das Nachsenden eines vorgemerkten Anrufs.
             retain("client_id", G_IDEMPOTENZ),
+            // LLH-2311: Zähler der Fassungen und die letzte Änderung.
+            retain("fassung", G_ZAEHLER),
+            retain("bearbeitet_at", G_ZEIT),
+            retain("bearbeitet_von_id", G_FK),
+        ],
+    },
+    // LLH-2311: abgelöste Fassungen eines Anrufs, personenbezogen wie der Anruf. `rueckruf` darf
+    // hier leer werden: kein Status verlangt ihn.
+    TabellenRegel {
+        tabelle: "infotelefon_anruf_fassung",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("einsatz_id", G_SCOPE),
+            retain("anruf_id", G_FK),
+            retain("fassung", G_ZAEHLER),
+            retain("anliegen", G_ENUM),
+            scrub("notiz", Strategie::NullSetzen, Z_EINSATZ),
+            scrub("anrufer_name", Strategie::NullSetzen, Z_EINSATZ),
+            scrub("rueckruf", Strategie::NullSetzen, Z_EINSATZ),
+            retain("eingang_at", G_ZEIT),
+            retain("ersetzt_at", G_ZEIT),
+            retain("ersetzt_von_id", G_FK),
         ],
     },
     TabellenRegel {

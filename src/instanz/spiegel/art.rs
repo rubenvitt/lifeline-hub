@@ -116,6 +116,7 @@ pub const GESPIEGELT: &[Gespiegelt] = &[
     g("lagebericht_verteiler", K::Kommunikation),
     g("nachforderung", K::Kommunikation),
     g("infotelefon_anruf", K::Kommunikation),
+    g("infotelefon_anruf_fassung", K::Kommunikation),
     g("chat_kanal", K::Kommunikation),
     g("chat_nachricht", K::Kommunikation),
     g("chat_erwaehnung", K::Kommunikation),

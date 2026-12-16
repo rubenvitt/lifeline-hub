@@ -10,9 +10,9 @@ import { anmeldenPerApi } from './anmelde-kern';
 // DIE VORBEDINGUNGEN SIND TEIL DER AUSSAGE:
 //  - Der Plan liegt in der IndexedDB, BEVOR das Netz weggeht (gelesen, nicht erwartet).
 //  - `/api/health` scheitert offline; sonst zeigte die Seite schlicht frisch geladene Daten.
-// Danach: die Nummer steht, die Besetzung steht wie mit Netz (die Mitglieder liegen seit LLH-2492
-// ohne Benutzernamen auf der Platte; vorher „—“ mit „nicht geladen“, i6k6mzed D7), und „Stelle
-// hinzufügen“ ist gesperrt, nicht versteckt.
+// Danach: die Nummer steht, die Stelle S2 im Kasten der Einsatzleitung steht wie mit Netz (die
+// Mitglieder liegen seit LLH-2492 ohne Benutzernamen auf der Platte; nichts heißt „nicht geladen“),
+// und „Stelle hinzufügen“ ist gesperrt, nicht versteckt (Organigramm seit LLH-2601).
 //
 // Mutationsprobe (Prüfliste): ohne den Unter-Key in `LAGEBILD_OFFLINE.einsatzUnterKeys` wird
 // die Vorbedingung rot.
@@ -114,13 +114,15 @@ test.describe('Kommunikationsplan ohne Netz (LFH-848)', () => {
     });
     expect(v.ok(), await v.text()).toBeTruthy();
 
-    const pfad = `/einsaetze/${einsatzId}/fernmeldewesen/kommunikationsplan`;
+    const pfad = `/einsaetze/${einsatzId}/fernmeldewesen`;
     await page.goto(pfad);
-    const tabelle = page.getByRole('region', { name: 'Kommunikationsplan' });
-    await expect(tabelle.getByRole('link', { name: NUMMER })).toBeVisible();
-    // Die Besetzung von S2 mit Netz; ohne Netz muss dieselbe stehen.
-    const besetzung = 'nicht vergeben';
-    await expect(tabelle.getByRole('row', { name: /S2/ })).toContainText(besetzung);
+    const organigramm = page.locator('[data-lfh="organigramm"]');
+    const s2 = organigramm.locator('[data-lfh="org-einsatzleitung"] [data-lfh="org-stelle"]', {
+      hasText: 'S2',
+    });
+    await expect(organigramm.getByRole('link', { name: NUMMER })).toBeVisible();
+    // S2 mit Netz; ohne Netz muss sie ebenso stehen.
+    await expect(s2).toBeVisible();
 
     // (1) Vorbedingung: der Plan liegt auf der Platte (Präfix des Fernmeldewesens, LLH-1180), die
     // Mitglieder auch (LLH-2492), der übrige Stab nicht. Vom Präfix nur die freigegebenen Unter-Keys:
@@ -147,17 +149,15 @@ test.describe('Kommunikationsplan ohne Netz (LFH-848)', () => {
       ),
     ).toBe('scheitert');
 
-    // (3) Neu laden: Plan da, Besetzung wie mit Netz (kein „nicht geladen“), Bedienung gesperrt.
+    // (3) Neu laden: Plan da, S2 wie mit Netz (kein „nicht geladen“), Bedienung gesperrt.
     await page.goto(pfad);
     await expect(page).not.toHaveURL(/\/login/);
-    await expect(tabelle.getByRole('link', { name: NUMMER })).toBeVisible();
-    await expect(tabelle.getByRole('row', { name: /S2/ })).toContainText(besetzung);
-    await expect(tabelle.getByTitle('nicht geladen')).toHaveCount(0);
+    await expect(organigramm.getByRole('link', { name: NUMMER })).toBeVisible();
+    await expect(s2).toBeVisible();
+    await expect(organigramm.getByTitle('nicht geladen')).toHaveCount(0);
     await expect(page.getByText(/^Stand \d{4} · offline$/).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stelle hinzufügen' })).toBeDisabled();
-    await expect(
-      tabelle.getByRole('button', { name: 'Verbindung zu ILS Nord hinzufügen' }),
-    ).toBeDisabled();
+    await expect(organigramm.getByRole('button', { name: '+ Externe Stelle' })).toBeDisabled();
     await page.context().setOffline(false);
   });
 });

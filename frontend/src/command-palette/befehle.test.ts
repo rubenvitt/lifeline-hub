@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   baueBefehle,
+  SCHNELLAKTION_IDS,
   kuerzelFuerTastaturAktion,
   tastaturAktionFuerEreignis,
   TASTATUR_AKTIONEN,
@@ -159,7 +160,9 @@ describe('baueBefehle — Synonyme der Module', () => {
     const erster = (q: string) =>
       ordneTreffer(filtereBefehle(baueBefehle(kontext({ benutzer: admin })), q), q)[0]?.id;
     expect(erster('kraefte')).toBe('modul:kraefteuebersicht');
-    expect(erster('funk')).toBe('modul:fernmeldewesen');
+    // Szenario „Funk findet den Funkplan“: seit LLH-2601 öffnet das Modul den Kommunikationsplan,
+    // den Funkplan öffnet die Marke, und sie steht vorn.
+    expect(erster('funk')).toBe('ansicht:funkplan');
     expect(erster('hilfe')).toBe('nav:hilfe');
   });
   it('lässt „rtw“ an der echten Liste weder Lagekarte noch Zeichnen noch Benutzer treffen', () => {
@@ -255,6 +258,59 @@ describe('baueBefehle — Schnellaktionen', () => {
       'aktion:infotelefon-anruf',
     ]);
   });
+  describe('Dialogzeile „Erinnerung anlegen“ (LLH-2312)', () => {
+    const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)';
+
+    it('öffnet den Dialog statt zu springen, zählt und steht hinter der festen Folge', () => {
+      const oeffneDialog = vi.fn();
+      const zaehle = vi.fn();
+      const k = kontext({ oeffneDialog, zaehleSchnellaktion: zaehle });
+      const b = baueBefehle(k);
+      const zeile = b.find((x) => x.id === 'aktion:erinnerung-anlegen');
+      expect(zeile).toMatchObject({
+        gruppe: 'schnellaktionen',
+        label: 'Erinnerung anlegen',
+        kontext: 'Erinnerungen',
+        kuerzel: 'Strg + Shift + E',
+      });
+      expect(zeile!.ziel).toBeUndefined();
+      expect(zeile!.schlagworte).toEqual(expect.arrayContaining(['wecker', 'frist', 'termin']));
+      zeile!.ausfuehren();
+      expect(oeffneDialog).toHaveBeenCalledWith('erinnerung-anlegen');
+      expect(zaehle).toHaveBeenCalledWith('aktion:erinnerung-anlegen');
+      expect(k.navigate).not.toHaveBeenCalled();
+      const ids = b.map((x) => x.id).filter((id) => id.startsWith('aktion:'));
+      expect(ids[ids.length - 1]).toBe('aktion:erinnerung-anlegen');
+    });
+
+    it('zeigt am Mac ⌘⇧E', () => {
+      const b = baueBefehle(kontext({ oeffneDialog: vi.fn(), userAgent: MAC }));
+      expect(b.find((x) => x.id === 'aktion:erinnerung-anlegen')?.kuerzel).toBe('⌘ ⇧ E');
+    });
+
+    it('fehlt ohne Öffner, ohne Schreibrecht in den Erinnerungen und ohne Freigabe', () => {
+      const id = 'aktion:erinnerung-anlegen';
+      expect(baueBefehle(kontext()).some((x) => x.id === id)).toBe(false);
+      expect(
+        baueBefehle(
+          kontext({ oeffneDialog: vi.fn(), darfSchreibenIn: (m) => m !== 'erinnerungen' }),
+        ).some((x) => x.id === id),
+      ).toBe(false);
+      expect(
+        baueBefehle(
+          kontext({
+            oeffneDialog: vi.fn(),
+            freigaben: freigabenFixture({ erinnerungen: { zugriff: false } }),
+          }),
+        ).some((x) => x.id === id),
+      ).toBe(false);
+    });
+
+    it('zählt mit: die Id gehört zu den Schnellaktionen', () => {
+      expect(SCHNELLAKTION_IDS).toContain('aktion:erinnerung-anlegen');
+    });
+  });
+
   /**
    * Die Ziele stammen aus `routing/deeplinks.ts`: `/unfallhilfsstellen` und
    * `/bereitstellungsraeume` zeigen auf Seiten, die `?neu=1` nicht lesen, die Schnellaktion
@@ -1230,7 +1286,7 @@ describe('baueBefehle — Einsatzakte (LLH-1835)', () => {
 
 describe('baueBefehle — Ansichten (LLH-1127)', () => {
   // LLH-1180: die Ansichten des Fernmeldewesens hängen an dessen Freigabe.
-  const FERNMELDEWESEN = ['fernmeldeskizze', 'kommunikationsplan'];
+  const FERNMELDEWESEN = ['funkplan', 'fernmeldeskizze'];
   // Ohne die Zeilen des Arbeitsmodus (LLH-2305): sie stehen in derselben Gruppe, sind aber keine Marke.
   const ansichten = (k: BefehlKontext) =>
     baueBefehle(k).filter(
@@ -1252,7 +1308,7 @@ describe('baueBefehle — Ansichten (LLH-1127)', () => {
       expect(zeile.ziel, marke.key).toBe(marke.pfad(5));
     }
     zeilen.find((b) => b.id === 'ansicht:fernmeldeskizze')!.ausfuehren();
-    expect(k.navigate).toHaveBeenCalledWith('/einsaetze/5/fernmeldewesen?ansicht=skizze');
+    expect(k.navigate).toHaveBeenCalledWith('/einsaetze/5/fernmeldewesen/funkplan?ansicht=skizze');
   });
 
   it('bietet keine Marke an, deren Zielmodul gesperrt oder ausgeblendet ist', () => {
@@ -1269,7 +1325,7 @@ describe('baueBefehle — Ansichten (LLH-1127)', () => {
       kontext({ freigaben: freigabenFixture({ etb: { sichtbar: false } }) }),
     );
     expect(ausgeblendet.some((b) => b.id === 'ansicht:entscheidungen')).toBe(false);
-    expect(ausgeblendet.some((b) => b.id === 'ansicht:kommunikationsplan')).toBe(true);
+    expect(ausgeblendet.some((b) => b.id === 'ansicht:funkplan')).toBe(true);
   });
 
   it('bietet „Ohne Schicht“ nur an, wenn auch die Einheiten frei sind (LLH-1312)', () => {
@@ -1289,13 +1345,14 @@ describe('baueBefehle — Ansichten (LLH-1127)', () => {
 
   it('findet die Arbeitsseiten von Stab und Fernmeldewesen über Namen und Schlagworte', () => {
     const k = kontext();
-    // LLH-1180: „Funk“ trifft das Modul über seine Beschreibung, nicht mehr eine Marke.
-    expect(suche(k, 'Funk')[0]).toBe('Fernmeldewesen');
+    // LLH-2601: das Modul öffnet den Kommunikationsplan; „Funk“ trifft die Marke „Funkplan“.
+    expect(suche(k, 'Funk')[0]).toBe('Funkplan');
     // Das Informationstelefon ist ein Modul (i6k6mzed), keine Marke mehr.
     expect(suche(k, 'Info')).toContain('Informationstelefon');
     expect(ansichten(k).some((b) => b.id === 'ansicht:infotelefon')).toBe(false);
     expect(suche(k, 'sprechgruppe')[0]).toBe('Fernmeldeskizze');
-    expect(suche(k, 'Kommunikationsplan')[0]).toBe('Kommunikationsplan');
+    expect(suche(k, 'Kommunikationsplan')[0]).toBe('Fernmeldewesen');
+    expect(suche(k, 'Leitstelle')).toContain('Fernmeldewesen');
     expect(suche(k, 'entscheid')).toContain('Entscheidungen');
     // LLH-1078: wer „Anforderung“ sucht, findet die Nachforderungen über ihre Beschreibung.
     expect(suche(k, 'Anforderung')).toContain('Nachforderungen');
@@ -1307,9 +1364,9 @@ describe('baueBefehle — Ansichten (LLH-1127)', () => {
     );
     const k = kontext({ merkeBefehl: vi.fn() });
     baueBefehle(k)
-      .find((b) => b.id === 'ansicht:kommunikationsplan')!
+      .find((b) => b.id === 'ansicht:funkplan')!
       .ausfuehren();
-    expect(k.merkeBefehl).toHaveBeenCalledWith('ansicht:kommunikationsplan');
+    expect(k.merkeBefehl).toHaveBeenCalledWith('ansicht:funkplan');
   });
 });
 

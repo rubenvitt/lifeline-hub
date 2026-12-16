@@ -15,6 +15,7 @@ import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import KommKarte from '../kommunikation/KommKarte';
 import { Status, Textstufe, schriftStil, useRollen } from '../components/instrument';
 import { useMinutenTakt } from '../components/useMinutenTakt';
+import { bezugKennung } from './bezugWort';
 import { ERINNERUNG_FAELLIG, istFaellig } from './erinnerungZustand';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { mitBesetzung } from '../fuehrung/funktionsOptionenKern';
@@ -25,28 +26,22 @@ import type { ZeilenGrund } from '../components/useZeilenFehler';
 const { Text } = Typography;
 
 /**
- * bezug_typ → Deeplink-Builder mit Objekt-Selektion + Anzeige-Wort. Ohne Treffer: kein Deeplink.
+ * bezug_typ → Deeplink-Builder mit Objekt-Selektion; das Wort kommt aus `bezugWort.ts`. Ohne Treffer: kein Deeplink.
  */
-const BEZUG_LINK: Record<
-  string,
-  { pfad: (einsatzId: number, id: number) => string; wort: string }
-> = {
-  auftrag: { pfad: (einsatzId, id) => auftraegePfad(einsatzId, { auftrag: id }), wort: 'Auftrag' },
-  meldung: { pfad: (einsatzId, id) => meldungenPfad(einsatzId, { meldung: id }), wort: 'Meldung' },
-  etb: { pfad: (einsatzId, id) => etbPfad(einsatzId, { eintrag: id }), wort: 'ETB-Eintrag' },
+const BEZUG_LINK: Record<string, { pfad: (einsatzId: number, id: number) => string }> = {
+  auftrag: { pfad: (einsatzId, id) => auftraegePfad(einsatzId, { auftrag: id }) },
+  meldung: { pfad: (einsatzId, id) => meldungenPfad(einsatzId, { meldung: id }) },
+  etb: { pfad: (einsatzId, id) => etbPfad(einsatzId, { eintrag: id }) },
   // Auto-Fristen einer Ablösungsschicht: die Seite kennt keine Selektion per Query, der Link
   // führt auf die nach Fälligkeit geordnete Liste.
   abloesung: {
     pfad: (einsatzId) => abloesungPfad(einsatzId, { ansicht: 'laufend' }),
-    wort: 'Ablösung',
   },
   abloesung_vorwarnung: {
     pfad: (einsatzId) => abloesungPfad(einsatzId, { ansicht: 'laufend' }),
-    wort: 'Ablösung',
   },
   abloesung_planung: {
     pfad: (einsatzId) => abloesungPfad(einsatzId, { ansicht: 'laufend' }),
-    wort: 'Ablösung',
   },
 };
 
@@ -58,8 +53,7 @@ const BEZUG_LINK: Record<
 function BezugLink({ e, einsatzId }: { e: Erinnerung; einsatzId: string | undefined }) {
   if (!e.bezug_typ || e.bezug_id == null) return null;
   const bezug = BEZUG_LINK[e.bezug_typ];
-  const nummer = e.bezug_lfd_nr != null ? ` #${e.bezug_lfd_nr}` : '';
-  const text = `› ${bezug?.wort ?? e.bezug_typ}${nummer}`;
+  const text = `› ${bezugKennung(e.bezug_typ, e.bezug_lfd_nr)}`;
   const eid = parseRouteId(einsatzId);
   if (!bezug || eid == null) {
     // Unbekannter Bezugstyp oder fehlende/ungültige Einsatz-id → Verweistext ohne Link.

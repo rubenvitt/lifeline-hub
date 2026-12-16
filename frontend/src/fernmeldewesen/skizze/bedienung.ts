@@ -281,6 +281,20 @@ export function verbindenZiele(
   return [...schienen, ...stellen, ...anlegen];
 }
 
+/**
+ * Die Einträge eines Auswahlschritts im Dialog „Verbinden mit …“ (Art der Verbindung,
+ * Betriebsart; LLH-2310), gefiltert wie die Ziele: Teilwort ohne Groß-/Kleinschreibung, eine
+ * leere Suche zeigt alle.
+ */
+export function filtereAuswahl<T extends { label: string }>(
+  eintraege: readonly T[],
+  suche: string,
+): T[] {
+  const begriff = suche.trim().toLocaleLowerCase('de');
+  if (begriff === '') return [...eintraege];
+  return eintraege.filter((e) => e.label.toLocaleLowerCase('de').includes(begriff));
+}
+
 const BEZUG_ART = {
   ab: 'abschnitt',
   eh: 'einheit',

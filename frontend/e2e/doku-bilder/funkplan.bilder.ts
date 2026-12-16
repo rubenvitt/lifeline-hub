@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { waehleIn } from '../auswahl-kern';
 import {
+  KONTEXTE,
   apiAlsAdmin,
   anmelden,
   demoEinsatz,
@@ -19,10 +20,13 @@ import {
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep funkplan`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
- *   tabelle.png             frontend/src/pages/FunkplanPage.tsx (Tabelle, Lücken),
- *                           frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx
+ *   tabelle.png             frontend/src/fernmeldewesen/FunkplanTabelleAnsicht.tsx (Blöcke je Sprechgruppe,
+ *                           Lücken am Ort), frontend/src/pages/FunkplanPage.tsx
+ *   eingabe-am-ort.png      frontend/src/fernmeldewesen/eingabeAmOrt/ (Eingabe am Ort, LLH-2600)
  *   skizze.png              frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx
- *   kommunikationsplan.png  frontend/src/pages/KommunikationsplanPage.tsx
+ *   kommunikationsplan.png  frontend/src/pages/KommunikationsplanPage.tsx,
+ *                           frontend/src/fernmeldewesen/OrganigrammAnsicht.tsx
+ *   kommunikationsplan-handy.png  dieselben, am Handy
  *   verbindung.png          frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx
  *   zuordnen.png            frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx
  *
@@ -158,26 +162,44 @@ test.describe(KAPITEL, () => {
     await api.dispose();
   });
 
-  test('Funkplan als Tabelle mit Lücken', async ({ page }) => {
+  test('Funkplan als Tabelle je Sprechgruppe mit Lücken am Ort', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan`);
+    const tabelle = page.getByRole('table', { name: 'Funkplan' });
+    await expect(tabelle.getByText('Florian Musterstadt 11-1').first()).toBeVisible();
+    await expect(tabelle.getByText('UHS Turnhalle').first()).toBeVisible();
+    await expect(tabelle.getByText('ohne Sprechgruppe')).toBeVisible();
+    // Die Tabelle allein: das Bild zeigt die Blöcke, nicht das Paneel darüber.
+    await fotografiere(tabelle, KAPITEL, 'tabelle');
+  });
+
+  test('Eingabe am Ort an einer Einheit', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan`);
     await expect(page.getByRole('region', { name: 'Lücken' })).toBeVisible();
-    await expect(page.getByText('Florian Musterstadt 11-1').first()).toBeVisible();
-    await expect(page.getByText('UHS Turnhalle').first()).toBeVisible();
-    // Die Übernahme-Knöpfe laden ihre Quellen nach; mit Ladekreis wirkten sie gesperrt.
-    for (const name of ['In Lagebericht übernehmen', 'In Befehl übernehmen']) {
-      await expect(page.getByRole('button', { name })).not.toHaveClass(/ant-btn-loading/);
-    }
-    await fotografiere(page, KAPITEL, 'tabelle');
+    // Eine Einheit ohne Sprechgruppe: ihre Lücke steht gestrichelt im Block „ohne Sprechgruppe“.
+    const luecke = page
+      .getByRole('table', { name: 'Funkplan' })
+      .locator('tr[data-stelle^="eh-"] [data-luecke$=":ohne-sprechgruppe"]')
+      .first();
+    await luecke.scrollIntoViewIfNeeded();
+    await luecke.click();
+    const eingabe = page.getByRole('form', { name: /^Kommunikation / });
+    await expect(eingabe).toBeVisible();
+    await expect(eingabe.getByLabel('Sprechgruppe')).toBeFocused();
+    await page.mouse.move(0, 0);
+    await fotografiere(page, KAPITEL, 'eingabe-am-ort');
   });
 
   test('Fernmeldeskizze', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen?ansicht=skizze`);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan?ansicht=skizze`);
     const blatt = page.locator('[data-lfh="funkplan-blatt"]');
     await expect(blatt.locator('svg text').filter({ hasText: '311_F_SAN' }).first()).toBeVisible();
     await page.mouse.move(0, 0);
@@ -188,20 +210,45 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/kommunikationsplan`);
-    await expect(page.getByText('0561 7000 112')).toBeVisible();
-    await expect(page.getByText('presse@musterstadt.example')).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Sanitätsdienst · / })).toBeVisible();
-    // Die eigene Führungsstelle (LFH-1148) lädt getrennt; ohne Anker fehlte die Zeile mal.
-    await expect(page.getByText('0561 123 4567')).toBeVisible();
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
+    const plan = page.locator('[data-lfh="organigramm"]');
+    await expect(plan.getByText('0561 7000 112')).toBeVisible();
+    await expect(plan.getByText('presse@musterstadt.example')).toBeVisible();
+    await expect(plan.getByRole('link', { name: 'Sanitätsdienst' })).toBeVisible();
+    // Die eigene Führungsstelle (LFH-1148) lädt getrennt; ohne Anker fehlte ihr Kasten mal.
+    await expect(plan.getByText('0561 123 4567')).toBeVisible();
+    await page.mouse.move(0, 0);
     await fotografiere(page, KAPITEL, 'kommunikationsplan');
+  });
+
+  test('Kommunikationsplan am Handy', async ({ browser }) => {
+    const kontext = await browser.newContext({ viewport: KONTEXTE.handy });
+    const page = await kontext.newPage();
+    try {
+      await anmelden(page);
+      const demo = await demoEinsatz(page);
+      await uhrAnhalten(page);
+      await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
+      const plan = page.locator('[data-lfh="organigramm"][data-form="handy"]');
+      await expect(plan.getByText('0561 123 4567')).toBeVisible();
+      const logistik = plan.getByRole('button', { name: /^EA \d+ Logistik/ });
+      await logistik.click();
+      await expect(plan.getByText('Erkundungstrupp Mühlbach')).toBeVisible();
+      // Der ganze Schirm, mit dem aufgeklappten Abschnitt in der Mitte: ein Ausschnitt des
+      // Organigramms wäre höher als der Schirm, und der Kopf der App läge darüber.
+      await logistik.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await page.mouse.move(0, 0);
+      await fotografiere(page, KAPITEL, 'kommunikationsplan-handy');
+    } finally {
+      await kontext.close();
+    }
   });
 
   test('Dialog „Verbindung hinzufügen“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/kommunikationsplan`);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
     await page
       .getByRole('button', { name: /^Verbindung zu .*Ordnungsamt Musterstadt.* hinzufügen$/ })
       .click();
@@ -219,7 +266,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen/funkplan`);
     // „DMO 505“ trägt nur die Führungsstelle: die Lücke „nur ein Teilnehmer“ bietet den Dialog an.
     await page
       .getByRole('region', { name: 'Lücken' })

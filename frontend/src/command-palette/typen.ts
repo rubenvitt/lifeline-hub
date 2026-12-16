@@ -241,7 +241,15 @@ export interface BefehlKontext {
   abmelden: () => void;
   tastaturAktionen?: TastaturAktionen;
   userAgent?: string;
+  /**
+   * Öffnet einen Dialog über der aktuellen Seite (LLH-2312, `DIALOG_SCHNELLAKTIONEN`). Fehlt es
+   * (außerhalb eines Einsatzes, Gerät), fehlen die Dialogzeilen.
+   */
+  oeffneDialog?: (dialog: SchnellDialog) => void;
 }
+
+/** Die Dialoge, die eine Schnellaktion öffnen kann (LLH-2312). */
+export type SchnellDialog = 'erinnerung-anlegen';
 
 /**
  * Reihenfolge der Startansicht: das Nützlichste zuerst (Gedächtnis, Aktionen, Schnellaktionen,

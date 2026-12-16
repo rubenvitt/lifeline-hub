@@ -63,3 +63,15 @@ solange der Fokus nicht in ihr liegt und das Formular leer ist), die Kennzahlen 
 im Kopf, Segmentleiste und „Nach Anliegen“ (Knopf, klappt die Aufgliederung auf) als
 Kopfaktionen, der Ortspfad erst ab `md` (`EinsatzSeite ortspfadAbMd`). Nachweis: zwei Anrufe ganz
 über der Leiste auf 390 × 844 in jeder Dichte (`e2e/leisten-flaeche.spec.ts`).
+
+**Bearbeiten und frühere Fassungen** (LLH-2311, Entwurf `/mnt/project-files/LLH-2311/entwurf.md`):
+`PATCH …/staff/info-line/{aid}` schickt die ganze bearbeitbare Fassung (Anliegen, Notiz, Name,
+Rückrufnummer, Uhrzeit) samt `fassung`, auf der die Person gearbeitet hat. Der Server legt die
+alte Fassung in `infotelefon_anruf_fassung` ab und zählt `fassung` hoch; eine überholte Fassung
+ist 409 („inzwischen von … geändert“), eine unveränderte Eingabe legt keine Fassung an, ein
+offener Rückruf behält seine Nummer (422). Bearbeiten darf, wer erfassen darf, an jedem Anruf
+(⋮ und Kontextmenü über `useDatensatzKontextMenue`); nur online, am Spiegel nicht. Den Status
+ändert der Dialog nicht. Die Marke „bearbeitet“ (`FruehereFassungen.tsx`) lädt `…/{aid}/versions`
+erst beim Öffnen und hält nichts auf der Platte. Die Fassungen werden mit dem Anruf geschwärzt
+(`schwaerzung_registry`, `schwaerzung_person`) und gespiegelt. Das Formular der Erfassung heißt
+`anruf-erfassung`: ohne Namen trügen Erfassung und Dialog dieselben Feld-ids.

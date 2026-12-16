@@ -18,3 +18,24 @@
     display: none !important;
   }
 }
+
+/* Funkplan je Sprechgruppe (LLH-2602), A4 hoch: der Tabellenkopf wiederholt sich auf jeder Seite,
+   ein Blockkopf bleibt bei seiner ersten Zeile, keine Zeile bricht in sich. Ein Block bricht nur,
+   wenn er länger als eine Seite ist. */
+@media print {
+  [data-lfh='funkplan-tabelle'] thead {
+    display: table-header-group;
+  }
+
+  [data-lfh='funkplan-tabelle'] tbody[data-block] {
+    break-inside: avoid;
+  }
+
+  [data-lfh='funkplan-tabelle'] tbody[data-block] > tr {
+    break-inside: avoid;
+  }
+
+  [data-lfh='funkplan-tabelle'] tbody[data-block] > tr:first-child {
+    break-after: avoid;
+  }
+}

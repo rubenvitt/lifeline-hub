@@ -6,7 +6,11 @@
  * Ohne Kapiteltexte (Haupt-Chunk, `hauptChunk.guard.test.ts`).
  */
 
-import { TASTATUR_AKTIONEN, TASTATUR_AKTION_REIHENFOLGE } from '../command-palette/befehle';
+import {
+  DIALOG_SCHNELLAKTIONEN,
+  TASTATUR_AKTIONEN,
+  TASTATUR_AKTION_REIHENFOLGE,
+} from '../command-palette/befehle';
 
 export interface KuerzelEintrag {
   /** Gleichwertige Tastenwege, je eine Marke („⌘ S“, „⌘ ↵“). */
@@ -35,6 +39,8 @@ function ueberall(apple: boolean): KuerzelGruppe {
     eintraege: [
       { tasten: [primaer(apple, 'K')], wirkung: 'Sprungpalette öffnen' },
       { tasten: ['?', 'F1'], wirkung: 'Hilfe zu dieser Seite' },
+      // Dialogzeilen der Palette mit eigenem Kürzel (LLH-2312, „Erinnerung anlegen“).
+      ...DIALOG_SCHNELLAKTIONEN.map((d) => ({ tasten: [d.kuerzel(apple)], wirkung: d.label })),
       ...aktionen,
     ],
   };
@@ -67,6 +73,37 @@ function module(apple: boolean): KuerzelGruppe[] {
         { tasten: [primaer(apple, '↵')], wirkung: 'Eintrag erfassen' },
         { tasten: ['/'], wirkung: 'Felder und Bausteine, am Zeilenanfang auch der Typ' },
         { tasten: ['@'], wirkung: 'Funkrufname für Von oder An' },
+      ],
+    },
+    {
+      titel: 'Fernmeldeskizze',
+      modulKey: 'fernmeldewesen',
+      eintraege: [
+        { tasten: ['V'], wirkung: 'Verbinden mit …' },
+        { tasten: ['↵'], wirkung: 'Eigenschaften des Elements' },
+        { tasten: ['Tab'], wirkung: 'Nächstes Element' },
+        { tasten: ['Umschalt + Tab'], wirkung: 'Voriges Element' },
+        { tasten: ['← ↑ → ↓'], wirkung: 'Verschieben' },
+        { tasten: ['Umschalt + Pfeil'], wirkung: 'In großen Schritten verschieben' },
+        { tasten: ['Alt + Pfeil'], wirkung: 'Größe eines Bereichs ändern' },
+        { tasten: ['Entf', 'Rücktaste'], wirkung: 'Lösen oder entfernen' },
+        { tasten: ['Menütaste', 'Umschalt + F10'], wirkung: 'Menü des Elements' },
+        { tasten: [primaer(apple, 'Z')], wirkung: 'Rückgängig' },
+        { tasten: [primaer(apple, 'Y'), primaer(apple, 'Umschalt + Z')], wirkung: 'Wiederholen' },
+        { tasten: ['+'], wirkung: 'Vergrößern' },
+        { tasten: ['−'], wirkung: 'Verkleinern' },
+        { tasten: ['0'], wirkung: 'Einpassen' },
+        { tasten: ['Esc'], wirkung: 'Meldung quittieren, dann Auswahl aufheben' },
+      ],
+    },
+    {
+      titel: 'Fernmeldeskizze: Verbinden mit …',
+      modulKey: 'fernmeldewesen',
+      eintraege: [
+        { tasten: ['A–Z'], wirkung: 'Liste filtern' },
+        { tasten: ['↑ ↓'], wirkung: 'Treffer wählen' },
+        { tasten: ['↵'], wirkung: 'Übernehmen, weiter zur Art oder Betriebsart' },
+        { tasten: ['Esc'], wirkung: 'Einen Schritt zurück, im ersten Schritt schließen' },
       ],
     },
     {

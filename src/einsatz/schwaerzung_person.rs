@@ -543,6 +543,13 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
         bezug: Bezug::SelbstId,
         spalten: &[("notiz", Mit), ("anrufer_name", Mit), ("rueckruf", Mit)],
     },
+    // LLH-2311: frühere Fassungen desselben Anrufs tragen dieselben Angaben.
+    PersonenBezug {
+        art: PersonenArt::InfotelefonAnruf,
+        tabelle: "infotelefon_anruf_fassung",
+        bezug: Bezug::Spalte("anruf_id"),
+        spalten: &[("notiz", Mit), ("anrufer_name", Mit), ("rueckruf", Mit)],
+    },
 ];
 
 /// Ein Datei-Linker einer Personenart (LFH-757): bindet Dateien (`anhang`) an die Person. Die

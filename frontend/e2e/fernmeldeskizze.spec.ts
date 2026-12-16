@@ -29,7 +29,8 @@ import { ADMIN, ADMIN_PW, anmeldenAls, wechsleZuRolle } from './rollen-kern';
  * - SAMMELSCHIENE: eine Linie je Sprechgruppe, vier Stellen per Stichleitung daran.
  * - ZIEHEN mit zweitem Kontext: Einheit auf die Schiene, Tabelle und Detailseite folgen ohne
  *   Neuladen; Strg+Z nimmt die Zuordnung zurück, auch dort.
- * - TASTATUR: Zuordnen nur über „Verbinden mit …“, ohne ein einziges Zeigerereignis.
+ * - TASTATUR: Zuordnen und Verbinden samt Art nur über „Verbinden mit …“, ohne ein einziges
+ *   Zeigerereignis (LLH-2310).
  * - LEITSTELLE: anlegen, in den rückwärtigen Bereich ziehen, über „TMO SL AS“ an die
  *   Führungsstelle binden; sie steht im Kommunikationsplan, kein Abschnitt, keine Einheit kommt
  *   hinzu.
@@ -295,13 +296,15 @@ test('Ziehen: Einheit auf die Schiene, Tabelle und Detailseite im zweiten Kontex
     const strom = tabelle.waitForResponse(
       (r) => r.url().endsWith(`/api/incidents/${einsatzId}/live`) && r.status() === 200,
     );
-    await tabelle.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
+    await tabelle.goto(`/einsaetze/${einsatzId}/fernmeldewesen/funkplan`);
     await strom;
-    const zeile = tabelle
-      .getByRole('region', { name: 'Funkplan' })
-      .locator(`tr[data-row-key="eh-${n.zug}"]`);
-    await expect(zeile).toContainText('BN_BOS');
-    await expect(zeile).not.toContainText('314_F*');
+    // Seit LLH-2602 steht der Zug je Sprechgruppe in deren Block: „BN_BOS“ trägt ihn, „314_F*“
+    // (noch) nicht.
+    const plan = tabelle.getByRole('table', { name: 'Funkplan' });
+    const zeile = (sg: number) =>
+      plan.locator(`tbody[data-block="sg-${sg}"] tr[data-stelle="eh-${n.zug}"]`);
+    await expect(zeile(n.bnBos)).toBeVisible();
+    await expect(zeile(n.f314)).toHaveCount(0);
 
     const detail = await zweiter.newPage();
     const strom2 = detail.waitForResponse(
@@ -332,7 +335,7 @@ test('Ziehen: Einheit auf die Schiene, Tabelle und Detailseite im zweiten Kontex
     await expect(element(page, `sg-${n.f314}~eh-${n.zug}`)).toHaveCount(1);
 
     // Der zweite Kontext folgt ohne Neuladen.
-    await expect(zeile).toContainText('314_F*');
+    await expect(zeile(n.f314)).toBeVisible();
     await expect(funk).toContainText('DMO 314_F*');
 
     // Strg+Z am Element: die Zuordnung ist wieder weg, überall.
@@ -346,9 +349,9 @@ test('Ziehen: Einheit auf die Schiene, Tabelle und Detailseite im zweiten Kontex
     await page.keyboard.press('Control+z');
     expect((await loesen).ok(), 'Rückgängig gespeichert').toBe(true);
     await expect(element(page, `sg-${n.f314}~eh-${n.zug}`)).toHaveCount(0);
-    await expect(zeile).not.toContainText('314_F*');
+    await expect(zeile(n.f314)).toHaveCount(0);
     await expect(funk).not.toContainText('314_F*');
-    await expect(zeile).toContainText('BN_BOS');
+    await expect(zeile(n.bnBos)).toBeVisible();
   } finally {
     await zweiter.close();
   }
@@ -356,7 +359,7 @@ test('Ziehen: Einheit auf die Schiene, Tabelle und Detailseite im zweiten Kontex
 
 // ── Zuordnen mit der Tastatur ──────────────────────────────────────────────────────────────
 
-test('Tastatur: „1. Zug“ per Tab wählen, „Verbinden mit …“ (V), „314“ suchen, Enter — ohne Zeiger zugeordnet', async ({
+test('Tastatur: „1. Zug“ per Tab wählen, „Verbinden mit …“ (V), „314“ suchen, Enter; dann mit „EA 1“ verbinden, Art „Melder“ tippen, Enter — alles ohne Zeiger', async ({
   page,
 }) => {
   await page.setViewportSize(FUEKW);
@@ -406,6 +409,28 @@ test('Tastatur: „1. Zug“ per Tab wählen, „Verbinden mit …“ (V), „31
     { id: number; sprechgruppen: { id: number }[] }[]
   >('units');
   expect(einheiten.find((e) => e.id === n.zug)!.sprechgruppen.map((s) => s.id)).toContain(n.f314);
+
+  // Punkt-zu-Punkt samt Art (LLH-2310): der Fokus steht wieder am Zug, auch die Art wird getippt.
+  await expect(zug).toBeFocused();
+  await page.keyboard.press('v');
+  await expect(suche).toBeFocused();
+  await page.keyboard.type('Einsatzabschnitt Nord');
+  await expect(dialog.getByRole('option').first()).toContainText('Einsatzabschnitt Nord');
+  await page.keyboard.press('Enter');
+  const art = dialog.getByRole('combobox', { name: 'Art der Verbindung' });
+  await expect(art).toBeFocused();
+  await page.keyboard.type('mel');
+  await expect(dialog.getByRole('option')).toHaveText(['Melder']);
+  const verbindung = page.waitForResponse(
+    (r) => r.url().endsWith('/staff/comms-sketch/connections') && r.request().method() === 'POST',
+  );
+  await page.keyboard.press('Enter');
+  const antwort = await verbindung;
+  expect(antwort.ok()).toBe(true);
+  const neu = (await antwort.json()) as { id: number; art: string };
+  expect(neu.art).toBe('melder');
+  await expect(dialog).toHaveCount(0);
+  await expect(element(page, `vb-${neu.id}`)).toHaveCount(1);
   expect(
     await page.evaluate(() => (window as unknown as { zeiger: number }).zeiger),
     'kein Zeigerereignis',
@@ -501,11 +526,11 @@ test('Leitstelle: anlegen, in den rückwärtigen Bereich ziehen, über „TMO SL
   ).toHaveCount(0);
 
   expect(await zaehle(), 'kein Abschnitt, keine Einheit hinzugekommen').toEqual(vorher);
-  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen/kommunikationsplan`);
-  const plan = page.getByRole('region', { name: 'Kommunikationsplan' });
-  const zeile = plan.locator('tr').filter({ hasText: 'ILS Musterhausen' });
-  await expect(zeile).toHaveCount(1);
-  await expect(zeile).toContainText('SL AS');
+  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
+  const extern = page.locator('[data-lfh="organigramm"] [data-lfh="org-extern"]');
+  const stelle = extern.locator('[data-lfh="org-stelle"]').filter({ hasText: 'ILS Musterhausen' });
+  await expect(stelle).toHaveCount(1);
+  await expect(stelle).toContainText('SL AS');
 });
 
 // ── Geplant: Strichmuster und Wort ─────────────────────────────────────────────────────────
@@ -608,6 +633,9 @@ test('Geplant: Verbindung und Stichleitung gestrichelt mit dem Wort „geplant�
 const SKIZZEN_LUECKEN = [
   'Abschnitte ohne Sprechgruppe',
   'Einheiten ohne Sprechgruppe',
+  // Seit LLH-2603 am Kasten der Einheit.
+  'Einheiten ohne Funkrufname',
+  'Einheiten ohne Telefon',
   'Verbindungen ohne gemeinsame Sprechgruppe',
   'Einsatzlokale Sprechgruppen ohne Zuordnung',
   'Sprechgruppen mit nur einem Teilnehmer',
@@ -647,10 +675,19 @@ test('Lücken: die Zahl im Bild ist die Zahl im Paneel; ein Klick auf die Lücke
   const n = await seedeLuecken(page, einsatzId);
   await oeffneSkizze(page, einsatzId, element(page, `ks-${n.ils}`));
 
+  // Eine Lücke je Wort: mit „·“ in einer Zeile oder je Zeile (`tspan`) gestapelt; „kein Rufname“
+  // steht im Feld des Rufnamens (LLH-2603).
   const imBild = await page
-    .locator('[data-lfh="skizze-flaeche"] [data-teil="luecke"] > text')
+    .locator(
+      '[data-lfh="skizze-flaeche"] :is([data-teil="luecke"], [data-teil="luecke-feld"]) > text',
+    )
     .evaluateAll((ts) =>
-      ts.flatMap((t) => (t.textContent ?? '').split(' · ').filter((s) => s.trim() !== '')),
+      ts.flatMap((t) => {
+        const zeilen = [...t.querySelectorAll('tspan')].map((z) => z.textContent ?? '');
+        return (zeilen.length > 0 ? zeilen : [t.textContent ?? ''])
+          .flatMap((z) => z.split(' · '))
+          .filter((s) => s.trim() !== '');
+      }),
     );
   const luecken = page.getByRole('region', { name: 'Lücken' });
   const imPaneel = await luecken.locator('[data-lfh="funkplan-luecke"]').evaluateAll(
@@ -674,6 +711,11 @@ test('Lücken: die Zahl im Bild ist die Zahl im Paneel; ein Klick auf die Lücke
       'keine gemeinsame Sprechgruppe',
       'nur ein Teilnehmer',
       'Leitstelle: keine Verbindung erfasst',
+      // 2. Zug ohne Funkrufname; keiner der drei Züge hat ein Telefon.
+      'kein Rufname',
+      'kein Telefon',
+      'kein Telefon',
+      'kein Telefon',
     ].sort(),
   );
   expect(imBild.length, 'Bild zählt wie das Paneel').toBe(imPaneel);
@@ -714,9 +756,10 @@ test('Wurzel: ohne erfasste Führungsstelle keine erfundene Einsatzleitung', asy
   });
   await oeffneSkizze(page, einsatzId, element(page, `ab-${ea}`));
 
+  // Ohne Leitstelle steht deren Lücke an der Einsatzleitung (LLH-2603).
   await expect(element(page, 'fs')).toHaveAttribute(
     'aria-label',
-    'Führungsstelle Einsatzleitung: Gegenstelle nicht erfasst',
+    'Führungsstelle Einsatzleitung: Gegenstelle nicht erfasst, keine Leitstelle',
   );
   expect(
     (await stiche(page)).filter((k) => k.endsWith('~fs')),
@@ -1297,7 +1340,8 @@ for (const modus of ['dark', 'light'] as const) {
     const faelle: [string, Locator][] = [
       ['Name', zurueck(`eh-${n.mit}`).locator('[data-teil="stelle"] > text').first()],
       ['Rufname', zurueck(`eh-${n.mit}`).locator('[data-teil="stelle"] > text').nth(1)],
-      ['kein Rufname', zurueck(`eh-${n.ohne}`).locator('[data-teil="stelle"] > text').nth(1)],
+      // Seit LLH-2603 steht „kein Rufname“ am „2. Zug“ als Lücke im Feld des Rufnamens.
+      ['kein Rufname', zurueck(`eh-${n.ohne}`).locator('[data-teil="luecke-feld"] > text')],
       ['Lückenwort', zurueck(`eh-${n.ohne}`).locator('[data-teil="luecke"] > text')],
       ['Kasten (EA 1)', zurueck(`ab-${n.ea}`).locator('[data-teil="stelle"] > text').first()],
     ];

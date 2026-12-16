@@ -26,6 +26,13 @@ describe('kuerzelGruppen', () => {
     expect(palette(false)).toEqual(['Strg + K']);
   });
 
+  it('nennt das Kürzel für „Erinnerung anlegen“ (LLH-2312)', () => {
+    const erinnerung = (apple: boolean) =>
+      ueberall(apple).eintraege.find((e) => e.wirkung === 'Erinnerung anlegen')?.tasten;
+    expect(erinnerung(false)).toEqual(['Strg + Shift + E']);
+    expect(erinnerung(true)).toEqual(['⌘ ⇧ E']);
+  });
+
   it('nennt ? und F1 für die Hilfe', () => {
     const hilfe = ueberall(false).eintraege.find((e) => e.wirkung === 'Hilfe zu dieser Seite');
     expect(hilfe?.tasten).toEqual(['?', 'F1']);
@@ -36,6 +43,20 @@ describe('kuerzelGruppen', () => {
     expect(kuerzelGruppen(false, 'etb')[0].modulKey).toBe('etb');
     expect(kuerzelGruppen(false, null)[0].titel).toBe('Überall');
     expect(kuerzelGruppen(false, 'chat')[0].titel).toBe('Überall');
+  });
+
+  it('führt im Fernmeldewesen die Tasten der Fernmeldeskizze und von „Verbinden mit …“ zuerst (LLH-2310)', () => {
+    const gruppen = kuerzelGruppen(false, 'fernmeldewesen');
+    expect(gruppen.slice(0, 2).map((g) => g.titel)).toEqual([
+      'Fernmeldeskizze',
+      'Fernmeldeskizze: Verbinden mit …',
+    ]);
+    expect(gruppen[0].eintraege.find((e) => e.tasten.includes('V'))?.wirkung).toBe(
+      'Verbinden mit …',
+    );
+    expect(gruppen[0].eintraege.find((e) => e.wirkung === 'Rückgängig')?.tasten).toEqual([
+      'Strg + Z',
+    ]);
   });
 
   it('hat keine leere Gruppe und keinen leeren Eintrag', () => {

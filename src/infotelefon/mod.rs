@@ -3,7 +3,9 @@
 //!
 //! Ein Anruf mit Rückrufbedarf beginnt `offen` und braucht eine Rückrufnummer, jeder andere
 //! beginnt `erledigt`. Ein offener Rückruf wird erledigt und lässt sich wieder öffnen. Gelöscht
-//! wird nichts. Name, Rückrufnummer und Notiz sind personenbezogen (Schwärzungs-Registry) und
+//! wird nichts. Anliegen, Notiz, Name, Rückrufnummer und Uhrzeit lassen sich bearbeiten
+//! (LLH-2311); die bisherige Fassung bleibt in `infotelefon_anruf_fassung` stehen, denn das
+//! Protokoll ist selbst der Nachweis. Name, Rückrufnummer und Notiz sind personenbezogen (Schwärzungs-Registry) und
 //! fehlen in jeder Ableitung (Medienlage, Lagebericht).
 //!
 //! Die Routen liegen unter `/api/incidents/{id}/staff/info-line` und erben die Stab-Sperre.
@@ -74,6 +76,34 @@ pub struct InfotelefonAnrufAnzeige {
     pub erledigt_at: Option<String>,
     pub angelegt_von_id: i64,
     pub angelegt_at: String,
+    /// Laufende Fassung ab 1 (LLH-2311); wer bearbeitet, schickt sie mit (409 sonst).
+    pub fassung: i64,
+    /// Letzte Änderung (LLH-2311); fehlt, solange der Anruf nie bearbeitet wurde.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bearbeitet_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bearbeitet_von_id: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bearbeitet_von_name: Option<String>,
+}
+
+/// Eine abgelöste Fassung eines Anrufs (LLH-2311): die Werte, wie sie bis `ersetzt_at` galten,
+/// und wer sie ersetzt hat. Personenbezogen wie der Anruf.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct InfotelefonFassungAnzeige {
+    pub fassung: i64,
+    pub anliegen: InfotelefonAnliegen,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notiz: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub anrufer_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rueckruf: Option<String>,
+    pub eingang_at: String,
+    pub ersetzt_at: String,
+    pub ersetzt_von_id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ersetzt_von_name: Option<String>,
 }
 
 #[cfg(test)]

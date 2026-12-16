@@ -50,13 +50,15 @@
  * `skizze-palette-eintrag` (`data-key`), `skizze-palette-setzen`, `skizze-anlegen-extern`,
  * `skizze-anlegen-komponente`, `skizze-anlegen-bereich`, `skizze-paneel`, `skizze-paneel-titel`,
  * `skizze-paneel-leer`, `skizze-rechte-grund`, `skizze-meldung`, `skizze-kanaele`,
- * `skizze-verbinden`, `skizze-verbinden-dialog`, `skizze-verbinden-ziel`, `skizze-artwahl`,
+ * `skizze-verbinden`, `skizze-verbinden-dialog`, `skizze-verbinden-suche`, `skizze-verbinden-ziel`
+ * (Eintrag jedes Auswahlschritts), `skizze-artwahl`, `skizze-betriebsartwahl`,
  * `skizze-kontextmenue`, `skizze-status`, `skizze-fehlend`, `inspector-sprung`.
  */
 import { DndContext, DragOverlay, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { Flex, Typography } from 'antd';
 import {
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -104,6 +106,8 @@ import {
 import { DRUCKFORMAT_VORGABE, type Druckformat } from './skizze/druckformat';
 import {
   hervorhebung,
+  schneideVoll,
+  sichtbarImAusschnitt,
   sichtbarImFilter,
   teileStichSchluessel,
   type Ebenenfilter,
@@ -159,6 +163,16 @@ export interface FernmeldeskizzeBildProps {
    * für fehlendes Schreibrecht.
    */
   schreibGrund?: string | null;
+  /**
+   * „Nur Lücken“ aus dem gemeinsamen Kopf der Pläne (LLH-2603): was keine Lücke trägt, tritt
+   * zurück, zusätzlich zur Ebene der Werkzeugleiste.
+   */
+  nurLuecken?: boolean;
+  /**
+   * Elemente des Ausschnitts (`fernmeldewesen/ausschnitt.ts`, `elemente`); `null` = Gesamt. Was
+   * außerhalb steht, tritt zurück (Ruben 15.12.2026), Lückenzeilen nie (LFH-1039).
+   */
+  ausschnitt?: ReadonlySet<string> | null;
 }
 
 /** Größe eines neuen Bereichs in Skizzeneinheiten. */
@@ -225,6 +239,8 @@ function Skizze({
   onHalten: onHaltenVonAussen,
   sprechgruppenplan,
   schreibGrund,
+  nurLuecken = false,
+  ausschnitt = null,
 }: FernmeldeskizzeBildProps) {
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
@@ -377,6 +393,18 @@ function Skizze({
 
   // ── Dialoge, Kontextmenü ──────────────────────────────────────────────────────────────────
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  /**
+   * Stelle, die nach dem Schließen eines Dialogs den Fokus bekommt (LLH-2310). Erst wenn der
+   * Dialog ausgehängt ist: solange er steht, hält seine Fokusfalle den Fokus fest, und mit dem
+   * Aushängen fiele er sonst auf `body` – das nächste V ginge ins Leere.
+   */
+  const fokusNachDialog = useRef<string | null>(null);
+  useEffect(() => {
+    if (dialog !== null || fokusNachDialog.current === null) return;
+    const key = fokusNachDialog.current;
+    fokusNachDialog.current = null;
+    api.current?.fokussiere(key);
+  }, [dialog]);
   const [menue, setMenue] = useState<Kontextmenue | null>(null);
   const [artMenue, setArtMenue] = useState<{ von: string; nach: string; anker: Punkt } | null>(
     null,
@@ -618,7 +646,13 @@ function Skizze({
   // Offen erst ab `xxl`: am Fükw (1366 px mit Modulpanel) gehört die Breite der Fläche.
   const paletteZeigen = paletteDa && (paletteOffen ?? abBreite('xxl'));
   const hervor = druck ? null : hervorhebung(angezeigt, zeiger ?? gewaehlt);
-  const voll = druck ? null : sichtbarImFilter(angezeigt, filter);
+  const voll = druck
+    ? null
+    : schneideVoll(
+        sichtbarImFilter(angezeigt, filter),
+        nurLuecken ? sichtbarImFilter(angezeigt, 'luecken') : null,
+        ausschnitt ? sichtbarImAusschnitt(angezeigt, ausschnitt) : null,
+      );
   const schreibt = aktionen != null && !istSchmal;
   const meldungsKey = gewaehlt ? meldungsElement(gewaehlt) : null;
   const meldung = meldungsKey ? (h.meldungen.get(meldungsKey) ?? null) : null;
@@ -905,9 +939,8 @@ function Skizze({
           }
           onVerbinden={(nach, art) => verbinde(dialog.quelle, nach, art)}
           onSchliessen={() => {
-            const quelle = dialog.quelle;
+            fokusNachDialog.current = dialog.quelle;
             setDialog(null);
-            api.current?.fokussiere(quelle);
           }}
         />
       ) : null}

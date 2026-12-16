@@ -1,20 +1,15 @@
-import { Breadcrumb, Button, Flex, Space, Typography } from 'antd';
-import { useMutation, useQuery, useQueryClient, type FetchStatus } from '@tanstack/react-query';
-import { useId, useMemo, useState, type Key, type ReactNode } from 'react';
+import { Breadcrumb } from 'antd';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
-import { abrufZustand, type AbrufZustand } from '../api/abrufZustand';
-import { mitgliederAbfrage } from '../fuehrung/besetzungAusMitgliedern';
-import { ladeEinsatz, ladeFuehrungsstelle } from '../api/einsaetze';
-import { listeEinheiten } from '../api/einheiten';
-import { listeAbschnitte } from '../api/einsatzabschnitte';
-import { ladeFernmeldeskizze } from '../api/fernmeldeskizze';
+import { ZUSTAND_GRUND, type Quelle } from '../api/abrufZustand';
+import { ladeEinsatz } from '../api/einsaetze';
 import {
   aendereVerbindung,
   benenneKommunikationsStelleUm,
   entferneKommunikationsStelle,
   entferneVerbindung,
-  ladeKommunikationsplan,
   legeKommunikationsStelleAn,
   legeKommunikationsStelleEinzelnAn,
   legeVerbindungAn,
@@ -22,39 +17,33 @@ import {
 import { einsatzKeys } from '../api/queryKeys';
 import type {
   KommunikationsStelle,
-  MitgliedAnzeige,
   NeueKommunikationsStelle,
   NeueVerbindung,
   SkizzenVerbindung,
   VerbindungPatch,
 } from '../api/types';
-import Datensicht, {
-  spaltenFuer,
-  type PrimaerAktion,
-  type WeitereAktionen,
-} from '../components/Datensicht';
+import { useAuth } from '../auth/AuthContext';
+import type { WeitereAktionen } from '../components/Datensicht';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
 import EinsatzSeite from '../components/EinsatzSeite';
 import Druckkopf from '../components/druck/Druckkopf';
 import { useDruckNebenwege } from '../components/druck/useDruckNebenwege';
 import { useDruckModus } from '../components/druck/useDruckModus';
-import {
-  NUR_VORLESER,
-  Paneel,
-  PaneelZeile,
-  Stapel,
-  monoStil,
-  useRollen,
-} from '../components/instrument';
+import { useRollen } from '../components/instrument';
+import { MenueAusloeser } from '../components/MenueAusloeser';
 import type { MenueEintrag } from '../components/MenueAusloeser';
-import { ZeilenMenueAusloeser } from '../components/ZeilenMenueAusloeser';
 import { SeitenFehler } from '../components/SeitenZustand';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
-import { istKeyFreigegeben } from '../einsatz/modulRegistry';
+import { useViewport } from '../components/useViewport';
+import { modulName } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
-import { useOhneVerbindung } from '../offline/verbindung';
-import { NichtGeladenZelle } from '../offline/NichtGeladen';
-import { ZUSTAND_GRUND } from '../api/abrufZustand';
+import { modulFreigabeAnzeige, useModulFreigabe } from '../einsatz/useModulFreigabe';
+import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import EinheitAnlegenModal from '../fernmeldewesen/EinheitAnlegenModal';
+import { EingabeAmOrtBereich } from '../fernmeldewesen/eingabeAmOrt/EingabeAmOrt';
+import FernmeldewesenReiter from '../fernmeldewesen/FernmeldewesenReiter';
+import { baueFernmeldenetz } from '../fernmeldewesen/fernmeldeskizze';
+import { funkplanLuecken } from '../fernmeldewesen/funkplan';
 import {
   BezeichnungModal,
   StelleAnlegenModal,
@@ -63,170 +52,78 @@ import {
   type StelleVorbelegung,
 } from '../fernmeldewesen/KommunikationsplanDialoge';
 import {
-  baueKommunikationsplan,
   brauchtRueckfrage,
   entfernText,
   entfernUmfang,
   leitstellenVorschlag,
-  type KommunikationsGruppe,
-  type KommunikationsZeile,
   type VerbindungsAnzeige,
 } from '../fernmeldewesen/kommunikationsplan';
-import { leitstelleOhneVerbindung } from '../fernmeldewesen/luecken';
-import { type Quelle } from '../api/abrufZustand';
-import { modulFreigabeAnzeige, useModulFreigabe } from '../einsatz/useModulFreigabe';
-import { modulName } from '../einsatz/modulRegistry';
-import FernmeldewesenReiter from '../fernmeldewesen/FernmeldewesenReiter';
-import { linkZeilenzielStil } from '../components/linkZeilenziel';
+import { countLuecken } from '../fernmeldewesen/luecken';
+import OrganigrammAnsicht, {
+  type OrganigrammHandlungen,
+} from '../fernmeldewesen/OrganigrammAnsicht';
+import {
+  baueOrganigramm,
+  lueckenZiele,
+  sichtAuf,
+  type OrgEinheit,
+  type OrgExtern,
+  type OrgFunktion,
+  type OrgVerbindung,
+} from '../fernmeldewesen/organigramm';
+import PlanKopf, { type PlanKopfProps } from '../fernmeldewesen/PlanKopf';
+import {
+  ausschnittOptionen,
+  bildeAusschnitt,
+  lueckenImAusschnitt,
+} from '../fernmeldewesen/ausschnitt';
+import { KEIN_SCHREIBRECHT_IM_EINSATZ } from '../fernmeldewesen/skizze/bedienung';
+import SprechgruppeZuordnenDialog from '../fernmeldewesen/SprechgruppeZuordnenDialog';
+import { useLueckenFolgeListe } from '../fernmeldewesen/useLueckenFolge';
+import { useNetzQuellen } from '../fernmeldewesen/useNetzQuellen';
+import { usePlanSicht } from '../fernmeldewesen/usePlanSicht';
+import { skizzenRechte, useSkizzenAktionen } from '../fernmeldewesen/useSkizzenAktionen';
+import QuittungsZeile from '../kraefte/tafel/QuittungsZeile';
+import { namenAus } from '../kraefte/tafel/umgliedernKern';
+import { useUmgliedern } from '../kraefte/tafel/useUmgliedern';
+import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../offline/verbindung';
+import { datenstandAufServeruhr } from '../offline/serveruhr';
+import AbschnittAnlegenModal from './einsatzabschnitte/AbschnittAnlegenModal';
 import { useExterneStellen } from '../stammdaten/externeStellenVorschlaege';
 import { zeitpunkt } from '../anzeige/zeitDarstellung';
 import './kommunikationsplanPrint.css';
-import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
-import { datenstandAufServeruhr } from '../offline/serveruhr';
 
 /**
- * Kommunikationsplan des Sachgebiets S6 (LFH-848): wer über welche Verbindung außerhalb des
- * Funks erreichbar ist. Herleitung: `openspec/changes/archive/2026-10-04-lfh-848-kommunikationsplan/design.md`.
+ * Kommunikationsplan des Sachgebiets S6 als Organigramm (LLH-2601; zuvor Tabelle, LFH-848):
+ * alle Wege je Führungsebene wie das Muster der FwDV 800 (Anlage 1), Startseite des Moduls
+ * Fernmeldewesen (`kommunikationsplanPfad`). Entwurf LLH-2309 (Bilder K1, H1), Umsetzung
+ * `/mnt/project-files/LLH-2601/entwurf.md`.
  *
- * - **Ort:** Reiter „Kommunikationsplan“ des Moduls Fernmeldewesen (`kommunikationsplanPfad`,
- *   LLH-1180), Einstieg auch in der S6-Kachel. Sperre und Sichtbarkeit sind die des
- *   Fernmeldewesens, fail-closed über `useModulFreigabe` (design.md D6). Die Besetzung steht als
- *   Nebentext aus den Mitgliedern (i6k6mzed, D7), ohne eigenes Modulrecht; fehlen sie, steht „—“
- *   mit Grund.
- * - **Daten:** gepflegte Stellen (Funktionen und externe Stellen) vom Server; Abschnitte,
- *   Einheiten und die eigene Führungsstelle (LFH-1148) abgeleitet aus ihren eigenen Angaben,
- *   gepflegt wird dort (D4, D7). Die Besetzung ist nur Nebentext, Kontaktangaben des Personals
- *   kommen nie vor.
- * - **Form:** `form="tabelle"` in jeder Breite (Vergleichsfläche „welche Nummer hat …?“), die vier
- *   Gruppen als Baumknoten. Die Verbindungen sind hier der Inhalt und immer sichtbar (D5).
- * - **Kein Lagebericht** (D6): ein Bericht wird verteilt und fortgeschrieben, Rufnummern gehören
- *   nicht hinein. Druck ja.
- * - **Ohne Netz** lesbar (Unter-Key in `LAGEBILD_OFFLINE`), die Bedienung ist gesperrt (D9).
- * - **Fernmeldeskizze** (LFH-893, `openspec/changes/archive/2026-10-05-lfh-893-taktische-fernmeldeskizze/`): die
- *   Kanäle einer externen Stelle stehen als Nebentext (gepflegt in der Skizze); die Verbindungen
- *   der Skizze sind eine eigene Quelle mit Weiche. Sie belegen die Leitstelle als verbunden
- *   (`leitstelleOhneVerbindung`) und zählen in der Rückfrage beim Entfernen mit.
- * - **Katalog „Externe Stellen“** (LLH-1165): „Stelle hinzufügen“ schlägt die aktiven Stellen vor
- *   und übernimmt Bezeichnung und Rufnummer als Text; fehlt dem Plan jede Leitstelle, bietet die
- *   Lücke die zuständige Leitstelle an. Ohne Katalog bleibt alles Freitext.
+ * - **Eine Rechnung:** Aufbau und Lücken aus dem Fernmeldenetz (`baueFernmeldenetz`), das auch die
+ *   Skizze zeichnet; das Organigramm (`fernmeldewesen/organigramm.ts`) zählt nichts selbst. Der
+ *   Kopf (`PlanKopf`, LLH-2603) zählt über `countLuecken` im Ausschnitt; ‹ › springt über die
+ *   Ziele des Organigramms und klappt am Handy die Zeile der Lücke auf.
+ * - **Bearbeiten am Ort** (LLH-2600): Klick auf Feld oder Lücke öffnet die Eingabe dort. Gepflegte
+ *   Stellen (externe Stellen, Führungsfunktionen) behalten ihr ⋮ und ihre Masken
+ *   (`KommunikationsplanDialoge.tsx`). „Stelle hinzufügen ▾“: Abschnitt, Einheit, externe Stelle,
+ *   je nach dem Recht ihres Moduls. Umgliedern im ⋮ einer Einheit über den Weg der Kräfte
+ *   (`useUmgliedern`, LLH-2541) mit Quittung und Rückgängig, kein Ziehen.
+ * - **Ohne Netz** lesbar (Unter-Key in `LAGEBILD_OFFLINE`), die Bedienung ist gesperrt.
+ * - **Kein Lagebericht**: Rufnummern gehören nicht in einen verteilten Bericht. Druck ja, quer.
  */
-
-/** Eine Zeile der Tabelle: ein Gruppenknoten oder eine Stelle darunter. */
-interface PlanZeile {
-  key: string;
-  gruppe?: KommunikationsGruppe;
-  zeile?: KommunikationsZeile;
-  children?: PlanZeile[];
-}
-
-type SpalteKey = 'stelle' | 'besetzung' | 'verbindungen' | 'aktionen';
 
 const SEITE = { titel: 'Kommunikationsplan', mitArtikel: 'der Kommunikationsplan' };
 
-/** Wie `FunkplanPage`: Fehler MIT Daten ist ein Stand; ohne Freigabe `gesperrt` ohne Altstand. */
-function useQuelle<T>(
-  q: {
-    data: T[] | undefined;
-    error: unknown;
-    isError: boolean;
-    isPending: boolean;
-    fetchStatus: FetchStatus;
-  },
-  frei = true,
-): Quelle<T> {
-  const zustand: AbrufZustand = !frei ? 'gesperrt' : q.data != null ? 'daten' : abrufZustand(q);
-  const data = frei ? q.data : undefined;
-  return useMemo(() => ({ zustand, daten: data ?? [] }), [zustand, data]);
-}
+type Dialog =
+  | { art: 'stelle'; vorbelegung?: StelleVorbelegung }
+  | { art: 'verbindung'; stelle: KommunikationsStelle; kennung: string; basis?: VerbindungsAnzeige }
+  | { art: 'bezeichnung'; stelle: KommunikationsStelle; kennung: string }
+  | { art: 'entfernen'; stelle: KommunikationsStelle; text: string }
+  | { art: 'abschnitt' }
+  | { art: 'einheit'; abschnittId: number | null }
+  | { art: 'zuordnen'; sprechgruppeId: number };
 
-function Gedaempft({ children }: { children: ReactNode }) {
-  const { rollen } = useRollen();
-  return <span style={{ color: rollen.gedaempft }}>{children}</span>;
-}
-
-/** Leertext eines Gruppenknotens: der Grund, wenn die Quelle fehlt, sonst „keine“. */
-function gruppenLeer(g: KommunikationsGruppe): string {
-  if (g.zustand !== 'daten') return `— · ${ZUSTAND_GRUND[g.zustand]}`;
-  if (g.art === 'abschnitte' || g.art === 'einheiten') return 'keine mit Kommunikationsangaben';
-  return 'keine erfasst';
-}
-
-/** Ist die Zeile eine Führungsfunktion? Nur dort steht die Besetzung in eigener Spalte. */
-function istFunktion(z: KommunikationsZeile): boolean {
-  return z.art === 'gepflegt' && z.stelle.stellenart === 'funktion';
-}
-
-function StelleZelle({ zeile: p }: { zeile: PlanZeile }) {
-  const { token } = useRollen();
-  if (p.gruppe) return <Typography.Text strong>{p.gruppe.titel}</Typography.Text>;
-  const z = p.zeile!;
-  return (
-    <span style={{ overflowWrap: 'anywhere' }}>
-      <span>{z.kennung}</span>
-      {!istFunktion(z) && z.nebentext && (
-        <>
-          {' · '}
-          <Gedaempft>{z.nebentext}</Gedaempft>
-        </>
-      )}
-      {/* Kanäle externer Stellen (LFH-893): Kennungen in Mono, je eine eigene Angabe. */}
-      {z.kanaele.length > 0 && (
-        <Flex wrap data-lfh="stelle-kanaele" gap={token.marginXS}>
-          {z.kanaele.map((k) => (
-            <span key={k} style={monoStil('monoKlein')}>
-              <Gedaempft>{k}</Gedaempft>
-            </span>
-          ))}
-        </Flex>
-      )}
-    </span>
-  );
-}
-
-function VerbindungenZelle({
-  verbindungen,
-  nichtGeladen,
-}: {
-  verbindungen: VerbindungsAnzeige[];
-  /** Ohne Netz nicht geladen ist nicht leer (LLH-2492, gekürzte Führungsstelle). */
-  nichtGeladen?: boolean;
-}) {
-  const { token } = useRollen();
-  if (nichtGeladen) return <NichtGeladenZelle />;
-  if (verbindungen.length === 0) return <Gedaempft>—</Gedaempft>;
-  return (
-    <Stapel abstand="xxs">
-      {verbindungen.map((v) => (
-        <Stapel key={v.schluessel} richtung="zeile" umbruch abstand="xs" ausrichten="baseline">
-          {v.mittelLabel && <Gedaempft>{v.mittelLabel}</Gedaempft>}
-          {v.wert &&
-            (v.verweis ? (
-              // Ein Bedienziel wie die Zeilenziele des Stabs: Höhe aus `controlHeight` (Gate 3).
-              <a
-                href={v.verweis}
-                data-schrift="kennung"
-                style={{
-                  ...linkZeilenzielStil(token),
-                  ...monoStil('monoGross'),
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                {v.wert}
-              </a>
-            ) : (
-              <span
-                data-schrift="kennung"
-                style={{ ...monoStil('monoGross'), overflowWrap: 'anywhere' }}
-              >
-                {v.wert}
-              </span>
-            ))}
-          {v.hinweis && <Gedaempft>{v.hinweis}</Gedaempft>}
-        </Stapel>
-      ))}
-    </Stapel>
-  );
-}
+type StellenAktion = 'bezeichnung' | 'entfernen' | `bearbeiten-${number}` | `weg-${number}`;
 
 /** Kann die Bezeichnung einer gepflegten Stelle geändert werden? Extern, FHP und Fachberater. */
 function hatBezeichnung(s: KommunikationsStelle): boolean {
@@ -237,158 +134,39 @@ function hatBezeichnung(s: KommunikationsStelle): boolean {
   );
 }
 
-type MenueAktion = 'bezeichnung' | 'entfernen' | `bearbeiten-${number}` | `weg-${number}`;
+function alleVerbindungen(x: OrgExtern | OrgFunktion): OrgVerbindung[] {
+  const v = x.verbindungen;
+  return [...v.festnetz, ...v.mobil, ...v.email, ...v.weitere];
+}
 
-function menueFuer(z: KommunikationsZeile & { art: 'gepflegt' }): MenueEintrag<MenueAktion>[] {
-  const text = (v: VerbindungsAnzeige) => [v.mittelLabel, v.wert].filter(Boolean).join(' ');
+function kennungVon(x: OrgExtern | OrgFunktion): string {
+  return 'kennung' in x ? x.kennung : x.bezeichnung;
+}
+
+function alsAnzeige(v: OrgVerbindung): VerbindungsAnzeige {
+  return {
+    schluessel: v.schluessel,
+    id: v.id,
+    mittel: v.mittel,
+    mittelLabel: v.mittelLabel,
+    wert: v.wert,
+    hinweis: v.hinweis,
+    verweis: v.verweis,
+  };
+}
+
+function stellenMenueEintraege(x: OrgExtern | OrgFunktion): MenueEintrag<StellenAktion>[] {
+  const text = (v: OrgVerbindung) => `${v.mittelLabel} ${v.wert}`;
+  const liste = alleVerbindungen(x);
   return [
-    ...z.verbindungen.map((v) => ({
-      key: `bearbeiten-${v.id!}` as const,
-      label: `${text(v)} bearbeiten`,
-    })),
-    ...z.verbindungen.map((v) => ({
-      key: `weg-${v.id!}` as const,
-      label: `${text(v)} entfernen`,
-    })),
-    ...(hatBezeichnung(z.stelle)
+    ...liste.map((v) => ({ key: `bearbeiten-${v.id}` as const, label: `${text(v)} bearbeiten` })),
+    ...liste.map((v) => ({ key: `weg-${v.id}` as const, label: `${text(v)} entfernen` })),
+    ...(hatBezeichnung(x.stelle)
       ? [{ key: 'bezeichnung' as const, label: 'Bezeichnung ändern' }]
       : []),
     { key: 'entfernen' as const, label: 'Stelle entfernen', gefahr: true as const },
   ];
 }
-
-/** Grund am gesperrten Knopf ohne Netz; dass die Seite offline ist, zeigt der Datenstand im Kopf. */
-const OFFLINE_GRUND = 'Offline';
-
-type Gepflegt = KommunikationsZeile & { art: 'gepflegt' };
-
-/** Die gepflegte Zeile hinter einer Planzeile; Gruppen und abgeleitete Zeilen tragen keine Aktion. */
-function gepflegtVon(p: PlanZeile): Gepflegt | null {
-  return p.zeile?.art === 'gepflegt' ? (p.zeile as Gepflegt) : null;
-}
-
-/**
- * Aktionen einer gepflegten Stelle, EINE Quelle für Aktionsspalte und Kontextmenü (LLH-1599,
- * Spec `datensatz-aktionsmenue`, design.md D7): „+ Verbindung“ als Primäraktion, dann das ⋮.
- * Ohne Netz steht beides gesperrt, im Kontextmenü wie am Knopf. Ohne Schreibrecht oder im Druck
- * gibt es keine Aktionen.
- */
-function planAktionen(
-  mitAktionen: boolean,
-  gesperrt: boolean,
-  onVerbindung: (z: Gepflegt) => void,
-  onMenue: (aktion: MenueAktion, z: Gepflegt) => void,
-): { aktion?: PrimaerAktion<PlanZeile>; weitere?: WeitereAktionen<PlanZeile> } {
-  if (!mitAktionen) return {};
-  return {
-    aktion: {
-      etikett: '+ Verbindung',
-      zugaenglicherName: (p) => `Verbindung zu ${p.zeile?.kennung ?? ''} hinzufügen`,
-      sichtbar: (p) => gepflegtVon(p) != null,
-      gesperrt: () => gesperrt,
-      onKlick: (p) => {
-        const z = gepflegtVon(p);
-        if (z) onVerbindung(z);
-      },
-    },
-    weitere: {
-      eintraege: (p) => {
-        const z = gepflegtVon(p);
-        if (!z) return [];
-        const eintraege = menueFuer(z);
-        return gesperrt ? eintraege.map((e) => ({ ...e, gesperrt: true as const })) : eintraege;
-      },
-      zugaenglicherName: (p) => `Weitere Aktionen zu ${p.zeile?.kennung ?? ''}`,
-      onWahl: (key, p) => {
-        const z = gepflegtVon(p);
-        if (z) onMenue(key as MenueAktion, z);
-      },
-    },
-  };
-}
-
-/**
- * Spalten. Gewählt gegen die Fläche des Funkplans (LFH-548 D4: 1050 px Contentbreite am Fükw mit
- * offenem Panel): Σ Zahlbreiten 600 + `mindestBreite` 300 = 900 px. EINE fließende Spalte
- * (Verbindungen, LFH-523); Kennung und Werte brechen um. Ohne Schreibrecht und im Druck fehlt
- * die Aktionsspalte.
- */
-function planSpalten(gesperrt: boolean, { aktion, weitere }: ReturnType<typeof planAktionen>) {
-  const sperrGrund = gesperrt ? OFFLINE_GRUND : undefined;
-  return spaltenFuer<PlanZeile>()([
-    {
-      title: 'Stelle',
-      key: 'stelle' as SpalteKey,
-      width: 260,
-      immerSichtbar: true,
-      render: (_t, p) => <StelleZelle zeile={p} />,
-    },
-    {
-      title: 'Besetzung',
-      key: 'besetzung' as SpalteKey,
-      width: 180,
-      render: (_t, p) =>
-        p.zeile && istFunktion(p.zeile) && p.zeile.nebentext ? (
-          // Ohne geladene Mitglieder: „—“ mit Grund am Zeiger und für Vorleser.
-          <span style={{ overflowWrap: 'anywhere' }} title={p.zeile.nebentextGrund}>
-            {p.zeile.nebentext}
-            {p.zeile.nebentextGrund && (
-              <span style={NUR_VORLESER}>{` (${p.zeile.nebentextGrund})`}</span>
-            )}
-          </span>
-        ) : null,
-    },
-    {
-      title: 'Verbindungen',
-      key: 'verbindungen' as SpalteKey,
-      mindestBreite: 300,
-      render: (_t, p) =>
-        p.gruppe ? (
-          p.gruppe.zeilen.length === 0 ? (
-            <Gedaempft>{gruppenLeer(p.gruppe)}</Gedaempft>
-          ) : null
-        ) : (
-          <VerbindungenZelle
-            verbindungen={p.zeile!.verbindungen}
-            nichtGeladen={p.zeile!.verbindungenNichtGeladen}
-          />
-        ),
-    },
-    ...(aktion && weitere
-      ? [
-          {
-            title: 'Aktionen',
-            key: 'aktionen' as SpalteKey,
-            width: 160,
-            render: (_t: unknown, p: PlanZeile) => {
-              // Abgeleitete Zeilen werden an ihrem Datensatz gepflegt: keine Aktion.
-              if (!gepflegtVon(p)) return null;
-              return (
-                // `middle`: ≥ 16 px zwischen zwei Zielen im Handschuh-Betrieb (LFH-653).
-                <Space wrap size="middle">
-                  <Button
-                    aria-label={aktion.zugaenglicherName?.(p)}
-                    disabled={gesperrt}
-                    title={sperrGrund}
-                    onClick={() => aktion.onKlick(p)}
-                  >
-                    {aktion.etikett}
-                  </Button>
-                  <ZeilenMenueAusloeser menue={weitere} zeile={p} gesperrt={gesperrt} />
-                </Space>
-              );
-            },
-          },
-        ]
-      : []),
-  ]);
-}
-
-type Dialog =
-  | { art: 'stelle'; vorbelegung?: StelleVorbelegung }
-  | { art: 'verbindung'; stelle: KommunikationsStelle; kennung: string; basis?: VerbindungsAnzeige }
-  | { art: 'bezeichnung'; stelle: KommunikationsStelle; kennung: string }
-  | { art: 'entfernen'; stelle: KommunikationsStelle; text: string };
 
 export default function KommunikationsplanPage() {
   const reiterflaecheId = useId();
@@ -399,147 +177,137 @@ export default function KommunikationsplanPage() {
   const druckt = useDruckModus();
   const ohneVerbindung = useOhneVerbindung();
   const queryClient = useQueryClient();
+  const { benutzer } = useAuth();
+  const { abBreite } = useViewport();
+  const handy = !druckt && !abBreite('md');
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
     queryFn: () => ladeEinsatz(einsatzId),
   });
   const freigabe = useModulFreigabe(einsatzId, 'fernmeldewesen');
-  const modulFrei = freigabe.zustand === 'frei';
-  const frei = (key: string) => modulFrei && istKeyFreigegeben(key, freigabe.freigaben);
-  const abschnitteFrei = frei('einsatzabschnitte');
-  const einheitenFrei = frei('einheiten');
-
+  const quellen = useNetzQuellen(einsatzId, freigabe, ohneVerbindung);
+  const {
+    abschnitte,
+    einheiten,
+    fahrzeuge,
+    mitglieder,
+    sprechgruppen,
+    fuehrungsstelle,
+    stellen,
+    skizze,
+    freigaben,
+  } = quellen;
   const planKey = einsatzKeys.fernmeldewesenKommunikationsplan(einsatzId);
-  const stellenQuery = useQuery({
-    queryKey: planKey,
-    queryFn: () => ladeKommunikationsplan(einsatzId),
-    enabled: modulFrei,
-  });
-  // Nur für den Nebentext der Sachgebiete (i6k6mzed, D7), ohne eigenes Modulrecht; ohne Netz
-  // nicht gespeichert (D9) → „nicht geladen“.
-  const mitgliederQuery = useQuery({ ...mitgliederAbfrage(einsatzId), enabled: modulFrei });
-  const abschnitteQuery = useQuery({
-    queryKey: einsatzKeys.abschnitte(einsatzId),
-    queryFn: () => listeAbschnitte(einsatzId),
-    enabled: abschnitteFrei,
-  });
-  const einheitenQuery = useQuery({
-    queryKey: einsatzKeys.einheiten(einsatzId),
-    queryFn: () => listeEinheiten(einsatzId),
-    enabled: einheitenFrei,
-  });
 
-  // Die eigene Führungsstelle (LFH-849, LFH-1148): Teil der Kopfdaten, kein Modul; live über
-  // `einsatz`. Gekürzt auf der Platte (LLH-2492): ohne Netz fehlen Adresse und Verbindungen, die
-  // Zeile nennt sie „nicht geladen“. Ohne Stand auf der Platte gilt sie als nicht geladen.
-  const fuehrungsstelleQuery = useQuery({
-    queryKey: einsatzKeys.fuehrungsstelle(einsatzId),
-    queryFn: () => ladeFuehrungsstelle(einsatzId),
-  });
-
-  // Die Verbindungen der Fernmeldeskizze (LFH-893), eigene Quelle mit Weiche. Nicht auf der
-  // Platte: ohne Netz pausiert die Abfrage, dann gilt sie als nicht geladen.
-  const skizzeQuery = useQuery({
-    queryKey: einsatzKeys.fernmeldewesenSkizze(einsatzId),
-    queryFn: () => ladeFernmeldeskizze(einsatzId),
-    enabled: modulFrei,
-  });
-  const skizzeZustand: AbrufZustand =
-    skizzeQuery.data != null ? 'daten' : ohneVerbindung ? 'fehler' : abrufZustand(skizzeQuery);
-  const skizzeVerbindungen = skizzeQuery.data?.verbindungen;
-  const skizzenVerbindungen: Quelle<SkizzenVerbindung> = useMemo(
-    () => ({ zustand: skizzeZustand, daten: skizzeVerbindungen ?? [] }),
-    [skizzeZustand, skizzeVerbindungen],
-  );
-
-  const stellen = useQuelle(stellenQuery);
-  const abschnitte = useQuelle(abschnitteQuery, abschnitteFrei);
-  const einheiten = useQuelle(einheitenQuery, einheitenFrei);
-  // Die Mitglieder liegen ohne Benutzernamen auf der Platte (LLH-2492). Fehlt ihr Stand, pausiert
-  // die Abfrage ohne Netz und bliebe für immer „lädt“; die Mitglieder sind dann nicht geladen.
-  const mitgliederZustand: AbrufZustand = !modulFrei
-    ? 'gesperrt'
-    : mitgliederQuery.data != null
-      ? 'daten'
-      : ohneVerbindung
-        ? 'fehler'
-        : abrufZustand(mitgliederQuery);
-  const mitgliederDaten = modulFrei ? mitgliederQuery.data : undefined;
-  const mitglieder: Quelle<MitgliedAnzeige> = useMemo(
-    () => ({ zustand: mitgliederZustand, daten: mitgliederDaten ?? [] }),
-    [mitgliederZustand, mitgliederDaten],
-  );
-  const fuehrungsstelleZustand: AbrufZustand =
-    fuehrungsstelleQuery.data != null
-      ? 'daten'
-      : ohneVerbindung
-        ? 'fehler'
-        : abrufZustand(fuehrungsstelleQuery);
-  const fuehrungsstelleDaten = fuehrungsstelleQuery.data ?? null;
-  const plan = useMemo(
+  // ── Das Netz EINMAL, daraus das Organigramm ─────────────────────────────────────────────────
+  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data, 'fernmeldewesen');
+  const bedienbar = darfSchreiben && !ohneVerbindung && !druckt;
+  // Die Rechte je Modul bestimmen, was angeboten wird; ohne Netz steht es gesperrt da. Das Netz
+  // bekommt sie nur, wenn wirklich geschrieben werden kann (`schreibbar`).
+  const rechteImEinsatz = useMemo(
     () =>
-      baueKommunikationsplan({
+      darfSchreiben && !druckt ? skizzenRechte(einsatzQuery.data, benutzer, freigaben) : undefined,
+    [darfSchreiben, druckt, einsatzQuery.data, benutzer, freigaben],
+  );
+  const rechte = bedienbar ? rechteImEinsatz : undefined;
+  const netz = useMemo(
+    () =>
+      baueFernmeldenetz({
         einsatzId,
-        stellen,
         abschnitte,
         einheiten,
+        fahrzeuge,
         mitglieder,
-        fuehrungsstelle: { zustand: fuehrungsstelleZustand, daten: fuehrungsstelleDaten },
+        fuehrungsstelle,
+        sprechgruppen,
+        stellen,
+        skizze,
+        rechte,
       }),
     [
       einsatzId,
-      stellen,
       abschnitte,
       einheiten,
+      fahrzeuge,
       mitglieder,
-      fuehrungsstelleZustand,
-      fuehrungsstelleDaten,
+      fuehrungsstelle,
+      sprechgruppen,
+      stellen,
+      skizze,
+      rechte,
     ],
   );
-  const luecke = useMemo(
-    () => leitstelleOhneVerbindung(stellen, skizzenVerbindungen),
-    [stellen, skizzenVerbindungen],
+  const organigramm = useMemo(
+    () => baueOrganigramm(netz, { abschnitte, einheiten, fuehrungsstelle, stellen }),
+    [netz, abschnitte, einheiten, fuehrungsstelle, stellen],
   );
-  // Katalog „Externe Stellen“ (LLH-1165): nur Komfort. Fehlt er, fehlt der Vorschlag, nicht mehr.
-  const externeStellen = useExterneStellen();
-  const vorschlag = useMemo(
+
+  // ── Kopf: Ausschnitt, „Nur Lücken“, Zähler, ‹ › (LLH-2603) ─────────────────────────────────
+  const sicht = usePlanSicht();
+  const ausschnitt = useMemo(
     () =>
-      luecke.fehlt && stellen.zustand === 'daten'
-        ? leitstellenVorschlag(stellen.daten, externeStellen.data ?? [])
-        : undefined,
-    [luecke.fehlt, stellen, externeStellen.data],
+      bildeAusschnitt(
+        { abschnitte, einheiten, fuehrungsstelle, stellen, skizze },
+        sicht.ausschnitt,
+      ),
+    [abschnitte, einheiten, fuehrungsstelle, stellen, skizze, sicht.ausschnitt],
   );
-  const zeilen: PlanZeile[] = useMemo(
+  const luecken = useMemo(
     () =>
-      plan.map((g) => ({
-        key: `gruppe-${g.art}`,
-        gruppe: g,
-        children:
-          g.zeilen.length > 0 ? g.zeilen.map((z) => ({ key: z.schluessel, zeile: z })) : undefined,
-      })),
-    [plan],
+      funkplanLuecken({ abschnitte, einheiten, sprechgruppen, fuehrungsstelle, stellen, skizze }),
+    [abschnitte, einheiten, sprechgruppen, fuehrungsstelle, stellen, skizze],
+  );
+  const lueckenImKopf = useMemo(() => {
+    const imA = lueckenImAusschnitt(luecken, netz.luecken, ausschnitt);
+    return countLuecken(imA.luecken, imA.netz);
+  }, [luecken, netz.luecken, ausschnitt]);
+  const ausschnittWahl = useMemo(
+    () => ausschnittOptionen(abschnitte.zustand === 'daten' ? abschnitte.daten : []),
+    [abschnitte],
+  );
+  const gezeigt = useMemo(
+    () => sichtAuf(organigramm, { ausschnitt, nurLuecken: sicht.nurLuecken }),
+    [organigramm, ausschnitt, sicht.nurLuecken],
   );
 
-  const flach = useMemo(
-    () => zeilen.flatMap((g) => [{ key: g.key, gruppe: g.gruppe }, ...(g.children ?? [])]),
-    [zeilen],
+  // Am Handy aufklappbare Zeilen, zu beim Öffnen; im Druck und mit „Nur Lücken“ alles offen.
+  const [offen, setOffen] = useState<ReadonlySet<string>>(new Set());
+  const umschalten = useCallback(
+    (key: string) =>
+      setOffen((alt) => {
+        const neu = new Set(alt);
+        if (neu.has(key)) neu.delete(key);
+        else neu.add(key);
+        return neu;
+      }),
+    [],
   );
+  const ziele = useMemo(() => lueckenZiele(gezeigt), [gezeigt]);
+  const springe = useCallback((z: (typeof ziele)[number]) => {
+    if (z.aufklappen)
+      setOffen((alt) => (alt.has(z.aufklappen!) ? alt : new Set(alt).add(z.aufklappen!)));
+    // Nach dem Aufklappen steht das Element erst im nächsten Bild.
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-luecke="${CSS.escape(z.schluessel)}"]`);
+      el?.focus();
+      el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    });
+  }, []);
+  const folge = useLueckenFolgeListe(ziele, springe);
+  const offenAmHandy = useMemo(() => {
+    if (!sicht.nurLuecken) return offen;
+    return new Set([...offen, ...ziele.flatMap((z) => (z.aufklappen ? [z.aufklappen] : []))]);
+  }, [offen, sicht.nurLuecken, ziele]);
 
-  // Zugeklappt statt aufgeklappt gemerkt: der Plan wird gelesen, also steht er offen.
-  const [zugeklappt, setZugeklappt] = useState<ReadonlySet<Key>>(new Set());
-  const aufklappbar = zeilen.filter((p) => p.children).map((p) => p.key);
-  const aufgeklappt = aufklappbar.filter((k) => !zugeklappt.has(k));
-
-  // ── Schreiben: jede Antwort ist der ganze Plan nach dem Commit (setQueryData) ─────────────
+  // ── Schreiben der gepflegten Stellen: jede Antwort ist der ganze Plan (setQueryData) ─────────
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const schliessen = () => setDialog(null);
   const mitAntwort = {
     onSuccess: (neu: KommunikationsStelle[]) => queryClient.setQueryData(planKey, neu),
   };
   // Die Rufnummer aus dem Katalog (LLH-1165) wird die erste Verbindung der neuen Stelle. Scheitert
-  // nur sie, steht die Stelle schon: die Maske schließt (ein zweites „Anlegen“ gäbe eine Dublette),
-  // und der Grund steht über dem Plan.
+  // nur sie, steht die Stelle schon: die Maske schließt, der Grund steht über dem Plan.
   const [rufnummerFehler, setRufnummerFehler] = useState<unknown>(null);
   const stelleAnlegen = useMutation({
     mutationFn: async ({
@@ -550,9 +318,9 @@ export default function KommunikationsplanPage() {
       verbindung?: NeueVerbindung;
     }): Promise<KommunikationsStelle[] | undefined> => {
       if (!verbindung) return legeKommunikationsStelleAn(einsatzId, body);
-      const stelle = await legeKommunikationsStelleEinzelnAn(einsatzId, body);
+      const neu = await legeKommunikationsStelleEinzelnAn(einsatzId, body);
       try {
-        return await legeVerbindungAn(einsatzId, stelle.id, verbindung);
+        return await legeVerbindungAn(einsatzId, neu.id, verbindung);
       } catch (e) {
         setRufnummerFehler(e);
         await queryClient.invalidateQueries({ queryKey: planKey });
@@ -596,46 +364,172 @@ export default function KommunikationsplanPage() {
     setDialog(d);
   };
 
-  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data, 'fernmeldewesen');
-  const mitAktionen = darfSchreiben && !druckt;
-  const aktionen = useMemo(
-    () =>
-      planAktionen(
-        mitAktionen,
-        ohneVerbindung,
-        (z) => oeffne({ art: 'verbindung', stelle: z.stelle, kennung: z.kennung }),
-        (aktion, z) => {
-          stelleEntfernen.reset();
-          verbindungEntfernen.reset();
-          if (aktion === 'bezeichnung') {
-            oeffne({ art: 'bezeichnung', stelle: z.stelle, kennung: z.kennung });
-          } else if (aktion === 'entfernen') {
-            // Ohne Verbindungen, Kanäle und Skizzen-Verbindungen ist nichts verloren, was ein Feld
-            // nicht wiederbrächte. Ist die Skizze nicht geladen, ist das unbekannt: Rückfrage.
-            const umfang = entfernUmfang(z.stelle, skizzenVerbindungen);
-            if (!brauchtRueckfrage(umfang)) stelleEntfernen.mutate(z.stelle.id);
-            else {
-              setDialog({
-                art: 'entfernen',
-                stelle: z.stelle,
-                text: entfernText(z.kennung, umfang),
-              });
-            }
-          } else if (aktion.startsWith('bearbeiten-')) {
-            const vid = Number(aktion.slice('bearbeiten-'.length));
-            const basis = z.verbindungen.find((v) => v.id === vid);
-            oeffne({ art: 'verbindung', stelle: z.stelle, kennung: z.kennung, basis });
-          } else {
-            verbindungEntfernen.mutate(Number(aktion.slice('weg-'.length)));
-          }
-        },
-      ),
-    // Die Mutationen sind identitätsstabil genug; neu gebaut wird mit Recht, Netz, Druck und den
-    // Verbindungen der Skizze (sie bestimmen die Rückfrage beim Entfernen).
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [mitAktionen, ohneVerbindung, skizzenVerbindungen],
+  const skizzenVerbindungen: Quelle<SkizzenVerbindung> = useMemo(
+    () => ({ zustand: skizze.zustand, daten: skizze.daten?.verbindungen ?? [] }),
+    [skizze],
   );
-  const spalten = useMemo(() => planSpalten(ohneVerbindung, aktionen), [ohneVerbindung, aktionen]);
+  // Katalog „Externe Stellen“ (LLH-1165): nur Komfort. Fehlt er, fehlt der Vorschlag, nicht mehr.
+  const externeStellen = useExterneStellen();
+  const leitstelleVorschlag = useMemo(
+    () =>
+      organigramm.leitstelleFehlt && stellen.zustand === 'daten'
+        ? leitstellenVorschlag(stellen.daten, externeStellen.data ?? [])
+        : undefined,
+    [organigramm.leitstelleFehlt, stellen, externeStellen.data],
+  );
+
+  // ── Umgliedern im ⋮ einer Einheit (LLH-2541) ────────────────────────────────────────────────
+  const abschnittDaten = useMemo(
+    () => (abschnitte.zustand === 'daten' ? abschnitte.daten : []),
+    [abschnitte],
+  );
+  const einheitDaten = useMemo(
+    () => (einheiten.zustand === 'daten' ? einheiten.daten : []),
+    [einheiten],
+  );
+  const namen = useMemo(
+    () =>
+      namenAus(einheitDaten, fahrzeuge.zustand === 'daten' ? fahrzeuge.daten : [], abschnittDaten),
+    [einheitDaten, fahrzeuge, abschnittDaten],
+  );
+  const umgliedern = useUmgliedern(einsatzId, namen);
+  const skizzenAktionen = useSkizzenAktionen(einsatzId, darfSchreiben && !ohneVerbindung);
+
+  const gesperrt = ohneVerbindung ? OHNE_VERBINDUNG_NICHT_AENDERBAR : null;
+  const recht = rechteImEinsatz ?? {};
+  const handlungen: OrganigrammHandlungen = useMemo(() => {
+    if (!darfSchreiben || druckt) return {};
+    const stellenMenue: WeitereAktionen<OrgExtern | OrgFunktion> | undefined = recht.fernmeldewesen
+      ? {
+          eintraege: (x) => {
+            const e = stellenMenueEintraege(x);
+            return gesperrt ? e.map((y) => ({ ...y, gesperrt: true as const })) : e;
+          },
+          zugaenglicherName: (x) => `Weitere Aktionen zu ${kennungVon(x)}`,
+          onWahl: (key, x) => {
+            stelleEntfernen.reset();
+            verbindungEntfernen.reset();
+            const kennung = kennungVon(x);
+            const aktion = key as StellenAktion;
+            if (aktion === 'bezeichnung') {
+              oeffne({ art: 'bezeichnung', stelle: x.stelle, kennung });
+            } else if (aktion === 'entfernen') {
+              // Ohne Verbindungen, Kanäle und Skizzen-Verbindungen ist nichts verloren. Ist die
+              // Skizze nicht geladen, ist das unbekannt: Rückfrage.
+              const umfang = entfernUmfang(x.stelle, skizzenVerbindungen);
+              if (!brauchtRueckfrage(umfang)) stelleEntfernen.mutate(x.stelle.id);
+              else
+                setDialog({
+                  art: 'entfernen',
+                  stelle: x.stelle,
+                  text: entfernText(kennung, umfang),
+                });
+            } else if (aktion.startsWith('bearbeiten-')) {
+              const vid = Number(aktion.slice('bearbeiten-'.length));
+              const v = alleVerbindungen(x).find((y) => y.id === vid);
+              oeffne({
+                art: 'verbindung',
+                stelle: x.stelle,
+                kennung,
+                basis: v ? alsAnzeige(v) : undefined,
+              });
+            } else {
+              verbindungEntfernen.mutate(Number(aktion.slice('weg-'.length)));
+            }
+          },
+        }
+      : undefined;
+    const einheitJeId = new Map(einheitDaten.map((e) => [e.id, e]));
+    const einheitMenue: WeitereAktionen<OrgEinheit> | undefined = recht.einheiten
+      ? {
+          eintraege: (e) => {
+            const daten = einheitJeId.get(e.id);
+            // Eine Untereinheit folgt ihrer oberen Einheit; sie hat keinen eigenen Abschnitt.
+            if (!daten || daten.ueber_einheit_id != null) return [];
+            const ziele: MenueEintrag[] = [
+              ...abschnittDaten.map((a) => ({
+                key: `ab-${a.id}`,
+                label: a.kurzbezeichnung?.trim() ? `${a.kurzbezeichnung} · ${a.name}` : a.name,
+                ...(daten.abschnitt_id === a.id ? { gesperrt: true as const } : {}),
+              })),
+              {
+                key: 'ab-ohne',
+                label: 'Ohne Abschnitt',
+                ...(daten.abschnitt_id == null ? { gesperrt: true as const } : {}),
+              },
+            ];
+            return [
+              {
+                key: 'umgliedern',
+                label: 'In Abschnitt …',
+                unter: ziele,
+                ...(gesperrt ? { gesperrt: true as const } : {}),
+              },
+            ];
+          },
+          zugaenglicherName: (e) => `Aktionen zu ${e.bezeichnung}`,
+          laeuft: () => umgliedern.laeuft,
+          onWahl: (key, e) => {
+            const daten = einheitJeId.get(e.id);
+            if (!daten) return;
+            const nach = key === 'ab-ohne' ? null : Number(key.slice(3));
+            umgliedern.fuehreAus({
+              art: 'abschnitt',
+              eid: e.id,
+              name: e.bezeichnung,
+              von: daten.abschnitt_id ?? null,
+              nach,
+            });
+          },
+        }
+      : undefined;
+    return {
+      stellenMenue,
+      einheitMenue,
+      gesperrt,
+      onVerbindung: recht.fernmeldewesen
+        ? (x) => oeffne({ art: 'verbindung', stelle: x.stelle, kennung: kennungVon(x) })
+        : undefined,
+      onEinheitAnlegen: recht.einheiten
+        ? (abschnittId) => oeffne({ art: 'einheit', abschnittId })
+        : undefined,
+      onExterneStelle: recht.fernmeldewesen ? () => oeffne({ art: 'stelle' }) : undefined,
+      onLeitstelle: recht.fernmeldewesen
+        ? () =>
+            oeffne({
+              art: 'stelle',
+              vorbelegung: {
+                stellenart: 'leitstelle',
+                ...(leitstelleVorschlag
+                  ? {
+                      bezeichnung: leitstelleVorschlag.bezeichnung,
+                      rufnummer: leitstelleVorschlag.rufnummer ?? '',
+                    }
+                  : {}),
+              },
+            })
+        : undefined,
+      onZuordnen: skizzenAktionen
+        ? (sprechgruppeId) => oeffne({ art: 'zuordnen', sprechgruppeId })
+        : undefined,
+    };
+    // Die Mutationen sind identitätsstabil genug; neu gebaut wird mit Recht, Netz, Daten und
+    // Vorschlag.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    darfSchreiben,
+    druckt,
+    gesperrt,
+    recht.fernmeldewesen,
+    recht.einheiten,
+    einheitDaten,
+    abschnittDaten,
+    skizzenVerbindungen,
+    leitstelleVorschlag,
+    skizzenAktionen,
+    umgliedern.laeuft,
+    umgliedern.fuehreAus,
+  ]);
 
   // Drucken im Seitenkopf (LLH-1836, `druck/AGENTS.md`, „Wortlaut und Platz“).
   const druckWege = useDruckNebenwege();
@@ -655,19 +549,35 @@ export default function KommunikationsplanPage() {
     return modulFreigabeAnzeige(freigabe, 'fernmeldewesen', SEITE, einsatzId);
   }
 
-  const datenstand = gemeinsamerDatenstand(
-    stellenQuery.dataUpdatedAt,
-    skizzeQuery.dataUpdatedAt,
-    fuehrungsstelleQuery.dataUpdatedAt,
-    abschnitteFrei ? abschnitteQuery.dataUpdatedAt : undefined,
-    einheitenFrei ? einheitenQuery.dataUpdatedAt : undefined,
-  );
-  const umfang =
-    stellen.zustand === 'daten'
-      ? `${stellen.daten.length} ${stellen.daten.length === 1 ? 'gepflegte Stelle' : 'gepflegte Stellen'}`
-      : undefined;
-  const sperrGrund = ohneVerbindung ? OFFLINE_GRUND : undefined;
+  const datenstand = gemeinsamerDatenstand(...quellen.zeitstempel);
   const entfernFehler = stelleEntfernen.error ?? verbindungEntfernen.error;
+  const grund = !darfSchreiben ? KEIN_SCHREIBRECHT_IM_EINSATZ : null;
+  // Ein Kopf, zwei Orte: am Schirm in der Zeile der Reiter, im Druck auf dem Blatt (LLH-2603).
+  const planKopf: PlanKopfProps = {
+    grund,
+    luecken: lueckenImKopf,
+    folge,
+    nurLuecken: sicht.nurLuecken,
+    onNurLuecken: sicht.setNurLuecken,
+    ausschnitt: {
+      wert: ausschnitt?.kennung ?? null,
+      optionen: ausschnittWahl,
+      onWechsel: sicht.setAusschnitt,
+    },
+  };
+  const hinzufuegen: MenueEintrag<'abschnitt' | 'einheit' | 'stelle'>[] = [
+    {
+      key: 'abschnitt',
+      label: 'Abschnitt',
+      ...(!recht.einsatzabschnitte ? { gesperrt: true as const } : {}),
+    },
+    { key: 'einheit', label: 'Einheit', ...(!recht.einheiten ? { gesperrt: true as const } : {}) },
+    {
+      key: 'stelle',
+      label: 'Externe Stelle',
+      ...(!recht.fernmeldewesen || stellen.zustand !== 'daten' ? { gesperrt: true as const } : {}),
+    },
+  ];
 
   return (
     // Druckwurzel (LFH-22): Mechanik in `druck/druck.css`, Eigenheiten in
@@ -675,7 +585,6 @@ export default function KommunikationsplanPage() {
     <div className="kommunikationsplan-print-root" data-lfh="druckwurzel">
       <EinsatzSeite
         titel={modulName('fernmeldewesen')}
-        meta={umfang}
         dataUpdatedAt={datenstand}
         weitere={{ name: 'Weitere Aktionen zum Kommunikationsplan', eintraege: druckWege }}
         breadcrumb={
@@ -689,14 +598,21 @@ export default function KommunikationsplanPage() {
         }
         aktionen={
           darfSchreiben ? (
-            <Button
-              type="primary"
-              disabled={ohneVerbindung || stellen.zustand !== 'daten'}
-              title={sperrGrund}
-              onClick={() => oeffne({ art: 'stelle' })}
-            >
-              Stelle hinzufügen
-            </Button>
+            <MenueAusloeser
+              label="Stelle hinzufügen"
+              zugaenglicherName="Stelle hinzufügen"
+              eintraege={hinzufuegen}
+              gesperrt={ohneVerbindung}
+              onWahl={(key) =>
+                oeffne(
+                  key === 'abschnitt'
+                    ? { art: 'abschnitt' }
+                    : key === 'einheit'
+                      ? { art: 'einheit', abschnittId: null }
+                      : { art: 'stelle' },
+                )
+              }
+            />
           ) : undefined
         }
       >
@@ -705,6 +621,7 @@ export default function KommunikationsplanPage() {
           aktiv="kommunikationsplan"
           className="kommunikationsplan-no-print"
           flaecheId={reiterflaecheId}
+          zusatz={<PlanKopf {...planKopf} sichtbarkeit="schirm" />}
         />
         <div role="tabpanel" id={reiterflaecheId} aria-label="Kommunikationsplan">
           <Druckkopf
@@ -718,56 +635,9 @@ export default function KommunikationsplanPage() {
               },
             ]}
           />
-
-          {/* ── Lücke „Leitstelle“ ── im ersten Bild. Ohne geladene Stellen „—“ mit Grund. */}
-          {(luecke.fehlt || luecke.zustand !== 'daten') && luecke.zustand !== 'laden' && (
-            <Paneel titel="Lücken" style={{ marginBlockEnd: token.margin }}>
-              <PaneelZeile style={{ borderBlockEnd: 'none' }}>
-                <Flex
-                  wrap
-                  align="baseline"
-                  gap={token.marginXS}
-                  data-lfh="kommunikationsplan-luecke"
-                >
-                  {luecke.zustand === 'daten' ? (
-                    <>
-                      <span>Leitstelle: keine Verbindung erfasst</span>
-                      {vorschlag && darfSchreiben && (
-                        <Button
-                          className="kommunikationsplan-no-print"
-                          disabled={ohneVerbindung}
-                          title={sperrGrund}
-                          onClick={() =>
-                            oeffne({
-                              art: 'stelle',
-                              vorbelegung: {
-                                stellenart: 'leitstelle',
-                                bezeichnung: vorschlag.bezeichnung,
-                                rufnummer: vorschlag.rufnummer ?? '',
-                              },
-                            })
-                          }
-                        >
-                          {`${vorschlag.bezeichnung} hinzufügen`}
-                        </Button>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <span>Leitstelle</span>
-                      <span style={monoStil('monoGross', 500)}>—</span>
-                      {/* Ohne Stellen fehlt alles; sonst fehlt nur die Skizze (Spec-Delta). */}
-                      <Gedaempft>
-                        {stellen.zustand !== 'daten'
-                          ? ZUSTAND_GRUND[luecke.zustand]
-                          : `Fernmeldeskizze ${ZUSTAND_GRUND[luecke.zustand]}`}
-                      </Gedaempft>
-                    </>
-                  )}
-                </Flex>
-              </PaneelZeile>
-            </Paneel>
-          )}
+          <div style={{ marginBlockEnd: token.margin }}>
+            <PlanKopf {...planKopf} sichtbarkeit="druck" />
+          </div>
 
           {rufnummerFehler != null && (
             <div className="kommunikationsplan-no-print" style={{ marginBlockEnd: token.margin }}>
@@ -779,46 +649,35 @@ export default function KommunikationsplanPage() {
               <SpeicherFehler fehler={entfernFehler} titel="Nicht entfernt" />
             </div>
           )}
+          {netz.fehlend.length > 0 && (
+            <p className="lfh-org__gedaempft" data-lfh="kommunikationsplan-fehlend">
+              {netz.fehlend.map((f) => `${f.name} ${ZUSTAND_GRUND[f.zustand]}`).join(' · ')}
+            </p>
+          )}
+          {umgliedern.quittung && (
+            <div className="kommunikationsplan-no-print" style={{ marginBlockEnd: token.margin }}>
+              <QuittungsZeile
+                quittung={umgliedern.quittung}
+                onRueckgaengig={umgliedern.rueckgaengig}
+                onSchliessen={umgliedern.schliesse}
+              />
+            </div>
+          )}
 
-          {/*
-            Weder Sortierung noch Kopffilter (LLH-1096, Ausnahme wie Meldebild und Funkplan): der Plan
-            ist ein Baum aus vier Gruppen, und im Baummodus verbietet `Datensicht` beides. Die Gruppen
-            SIND die Achse Stellenart (Führungsstelle und Führungsfunktionen, externe Stellen, Abschnitte,
-            Einheiten), eine leere Gruppe nennt ihren Grund; zugeklappt wird statt gefiltert. Ein
-            Filter nach Verbindungsmittel risse Stellen aus ihrer Gruppe, und den Grund einer leeren
-            Gruppe sähe man nicht mehr.
-          */}
-          <Datensicht
-            bezeichnung="Kommunikationsplan"
-            form="tabelle"
-            spalten={spalten}
-            // Im Druck flach: alles steht da, und kein Aufklappsymbol landet auf dem Papier.
-            daten={druckt ? flach : zeilen}
-            zeilenSchluessel="key"
-            ladend={stellen.zustand === 'laden'}
-            baum={
-              druckt
-                ? undefined
-                : {
-                    kinder: 'children',
-                    aufgeklappt,
-                    onAufgeklappt: (offen) =>
-                      setZugeklappt(new Set(aufklappbar.filter((k) => !offen.includes(k)))),
-                  }
-            }
-            karte={{
-              art: 'plan',
-              titel: {
-                spalte: 'stelle',
-                // Abgeleitete Zeilen führen zu ihrem Datensatz, die Führungsstelle zu Einsatzdaten.
-                ziel: (p) => (p.zeile && p.zeile.art !== 'gepflegt' ? p.zeile.ziel : null),
-              },
-              sekundaer: ['besetzung', 'verbindungen'],
-              // Kontextmenü der gepflegten Stellen (LLH-1599 D7); der Kartenzweig rendert bei
-              // `form="tabelle"` nie, die Karten bekommen also keinen zweiten Knopf.
-              ...aktionen,
-            }}
-          />
+          {/* Im Druck ohne Eingabe am Ort: kein „+ Mobil“, Nummern als Text, Lücken als Marke. */}
+          {druckt ? (
+            <OrganigrammAnsicht o={gezeigt} handlungen={handlungen} handy={false} />
+          ) : (
+            <EingabeAmOrtBereich einsatzId={einsatzId}>
+              <OrganigrammAnsicht
+                o={gezeigt}
+                handlungen={handlungen}
+                handy={handy}
+                offen={offenAmHandy}
+                onUmschalten={umschalten}
+              />
+            </EingabeAmOrtBereich>
+          )}
         </div>
       </EinsatzSeite>
 
@@ -860,6 +719,39 @@ export default function KommunikationsplanPage() {
           text={dialog.text}
           laeuft={stelleEntfernen.isPending}
           onEntfernen={() => stelleEntfernen.mutate(dialog.stelle.id, { onSettled: schliessen })}
+          onSchliessen={schliessen}
+        />
+      )}
+      {dialog?.art === 'abschnitt' && (
+        <AbschnittAnlegenModal
+          open
+          einsatzId={einsatzId}
+          abschnitte={[...abschnittDaten]}
+          onAngelegt={() => undefined}
+          onClose={schliessen}
+        />
+      )}
+      {dialog?.art === 'einheit' && (
+        <EinheitAnlegenModal
+          einsatzId={einsatzId}
+          abschnitte={abschnittDaten}
+          abschnittId={dialog.abschnittId}
+          onSchliessen={schliessen}
+        />
+      )}
+      {dialog?.art === 'zuordnen' && (
+        <SprechgruppeZuordnenDialog
+          einsatzId={einsatzId}
+          netz={netz}
+          sprechgruppeId={dialog.sprechgruppeId}
+          aktionen={skizzenAktionen}
+          gesperrtGrund={
+            skizzenAktionen
+              ? null
+              : ohneVerbindung
+                ? OHNE_VERBINDUNG_NICHT_AENDERBAR
+                : KEIN_SCHREIBRECHT_IM_EINSATZ
+          }
           onSchliessen={schliessen}
         />
       )}
