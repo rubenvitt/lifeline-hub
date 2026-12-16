@@ -14,11 +14,22 @@
  * `SkizzenFlaeche.tsx` trägt nur die Marke `data-zurueck`.
  */
 import type { RenderTheme } from '@einsatzzeichen/core';
-import type { CSSProperties, ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useRollen } from '../../components/instrument/index';
 import EinsatzZeichen, { FunktionsZeichen } from '../../zeichen/EinsatzZeichen';
 import type {
   AusstattungsZeichen,
+  ElementLuecke,
+  ElementLueckeArt,
   NetzBereich,
   NetzSchiene,
   NetzStelle,
@@ -29,7 +40,6 @@ import {
   AUSSTATTUNG_SCHRIFT,
   AUSSTATTUNG_ZEICHEN,
   AUSSTATTUNG_ZEILE,
-  EINHEIT_BREITE,
   EINHEIT_LUECKEN_ZEILEN,
   KASTEN_POLSTER,
   KASTEN_SCHRIFT,
@@ -38,7 +48,6 @@ import {
   LUECKE_ZEILE,
   NAME_ZEILE,
   RUFNAME_ZEILE,
-  SPALTEN_ABSTAND,
   TZ_HOEHE,
   ausstattungsZeilen,
   komponentenBildHoehe,
@@ -47,6 +56,7 @@ import {
   type Platz,
 } from '../fernmeldeskizzeLayout';
 import { STELLENART_LABEL } from '../kommunikationsplan';
+import { lueckenSchluessel } from '../lueckenFolge';
 import {
   BereichsRahmen,
   KomponentenZeichen,
@@ -125,33 +135,25 @@ export function LueckenMarke({ x, y }: { x: number; y: number }) {
   );
 }
 
-/** Zeile mit Marke und Wort, z. B. „keine Sprechgruppe“ (Lücke) oder eine Meldung. */
+/** Zeile mit Marke und Wort: eine Meldung am Element (im Druck ausgeblendet, Prüfliste O4). */
 function MarkenZeile({
   x,
   y,
   text,
-  teil,
   anker = 'start',
 }: {
   x: number;
   y: number;
-  /** Mehrere Zeilen stehen untereinander (`LUECKE_ZEILE`), die Marke vor der ersten. */
-  text: string | readonly string[];
-  /**
-   * `meldung` blendet `skizzeDruck.css` im Druck aus (Prüfliste O4); `luecke-feld` ist eine Lücke,
-   * die an ihrem Feld steht (Rufname der Einheit, LLH-2603).
-   */
-  teil: 'luecke' | 'luecke-feld' | 'meldung';
+  text: string;
   anker?: 'start' | 'middle';
 }) {
   const { rollen } = useRollen();
-  const zeilen = typeof text === 'string' ? [text] : text;
   // Bei mittiger Ausrichtung steht die Marke links vor dem Wort.
-  const breite = markenTextBreite(zeilen[0] ?? '');
+  const breite = markenTextBreite(text);
   const mx = anker === 'middle' ? x - breite / 2 - MARKE - 2 : x;
   const tx = anker === 'middle' ? x + (MARKE + 2) / 2 : x + MARKE + 3;
   return (
-    <g data-teil={teil} style={{ color: rollen.achtungText }}>
+    <g data-teil="meldung" style={{ color: rollen.achtungText }}>
       <LueckenMarke x={mx} y={y} />
       <text
         x={tx}
@@ -162,13 +164,7 @@ function MarkenZeile({
         fill="currentColor"
         style={SCHRIFT_TEXT}
       >
-        {zeilen.length === 1
-          ? zeilen[0]
-          : zeilen.map((z, i) => (
-              <tspan key={i} x={tx} dy={i === 0 ? 0 : LUECKE_ZEILE}>
-                {z}
-              </tspan>
-            ))}
+        {text}
       </text>
     </g>
   );
@@ -179,20 +175,205 @@ function markenTextBreite(text: string): number {
   return text.length * NAME_SCHRIFT * 0.55;
 }
 
+/** Höhe und Innenabstand des gestrichelten Lückenfelds; es bleibt in seiner Zeile (`LUECKE_ZEILE`). */
+const FELD_HOEHE = LUECKE_ZEILE - 2;
+const FELD_POLSTER = 3;
+/** Abstand zweier Lückenfelder in einer Zeile. */
+const FELD_ABSTAND = 8;
+
+/** Breite eines Lückenfelds samt Marke und Polster (geschätzt, für die Lage in der Zeile). */
+function feldBreite(text: string): number {
+  return MARKE + 3 + markenTextBreite(text) + 2 * FELD_POLSTER;
+}
+
 /**
- * Die Lückenzeile(n) eines Elements (LLH-2603). Kasten, externe Stelle und Schiene: eine Zeile,
- * die Lücken mit „·“ verbunden. Eine Einheit hat zwei Zeilen Platz (`EINHEIT_LUECKEN_ZEILEN`):
- * passt alles nicht in eine, steht jede Lücke in ihrer Zeile; „kein Rufname“ steht nicht hier,
- * sondern im Feld des Rufnamens ({@link rufnamenLuecke}).
+ * Wie die Lückenfelder der Skizze bedient werden (LLH-2603 Teil B): `sperre` nennt den Grund, warum
+ * ein Feld nichts öffnet (`null` = bedienbar), `oeffne` öffnet am Feld die Eingabe am Ort bzw. den
+ * Dialog der Schiene. Ohne Anbieter (Druck, Aufnahme als Bild) sind die Felder nur Anzeige.
  */
-export function lueckenZeilen(s: NetzStelle): string[] {
-  const texte = s.luecken.filter((l) => l !== rufnamenLuecke(s)).map((l) => l.text);
-  if (texte.length === 0) return [];
-  const eine = texte.join(' · ');
-  if (s.art !== 'einheit') return [eine];
-  return markenTextBreite(eine) + MARKE + 2 <= EINHEIT_BREITE + SPALTEN_ABSTAND - 4
-    ? [eine]
-    : texte.slice(0, EINHEIT_LUECKEN_ZEILEN);
+export interface SkizzenLueckenBedienung {
+  sperre: (element: string, art: ElementLueckeArt) => string | null;
+  oeffne: (element: string, art: ElementLueckeArt, anker: Element) => void;
+}
+
+export const SkizzenLueckenKontext = createContext<SkizzenLueckenBedienung | null>(null);
+
+/**
+ * Eine Lücke am Element (LLH-2603): gestricheltes Feld mit Marke und Wort in Achtung, ein eigener
+ * Fokushalt mit `data-luecke="<element>:<art>"` für ‹ › im Plankopf. Klick, Enter oder Leertaste
+ * öffnen über {@link SkizzenLueckenKontext}; der Zeigerdruck wählt und zieht das Element nicht.
+ * Außerhalb der Fokusfolge der Fläche (`tabIndex -1`): ‹ › und das Eigenschaftspaneel führen hin.
+ */
+function LueckenFeld({
+  element,
+  luecke,
+  x,
+  y,
+  teil,
+}: {
+  element: string;
+  luecke: ElementLuecke;
+  /** Mitte des Felds. */
+  x: number;
+  y: number;
+  /** `luecke-feld` steht im Feld seiner Angabe (Rufname der Einheit). */
+  teil: 'luecke' | 'luecke-feld';
+}) {
+  const { rollen } = useRollen();
+  const bedienung = useContext(SkizzenLueckenKontext);
+  const textRef = useRef<SVGTextElement>(null);
+  const [gemessen, setGemessen] = useState<number | null>(null);
+  const [fokus, setFokus] = useState(false);
+  // Die echte Breite des Worts (die Schätzung trägt nur die Lage in der Zeile); jsdom misst nicht.
+  useLayoutEffect(() => {
+    const t = textRef.current;
+    const w = t && typeof t.getComputedTextLength === 'function' ? t.getComputedTextLength() : 0;
+    setGemessen(w > 0 ? w : null);
+  }, [luecke.text]);
+  const wort = gemessen ?? markenTextBreite(luecke.text);
+  const innen = MARKE + 3 + wort;
+  const links = x - innen / 2;
+  const sperre = bedienung ? bedienung.sperre(element, luecke.art) : null;
+  const bedienbar = bedienung != null && sperre == null;
+  const oeffne = (anker: Element) => bedienung?.oeffne(element, luecke.art, anker);
+  return (
+    <g
+      data-teil={teil}
+      data-luecke={lueckenSchluessel(element, luecke.art)}
+      style={{
+        color: rollen.achtungText,
+        cursor: bedienbar ? 'pointer' : undefined,
+        outline: 'none',
+      }}
+      tabIndex={bedienung ? -1 : undefined}
+      role={bedienbar ? 'button' : undefined}
+      aria-haspopup={bedienbar ? 'dialog' : undefined}
+      aria-label={bedienung ? luecke.text : undefined}
+      onFocus={bedienung ? () => setFokus(true) : undefined}
+      onBlur={bedienung ? () => setFokus(false) : undefined}
+      // Gesperrt geht der Klick ans Element: es wird gewählt, das Paneel nennt den Grund.
+      onPointerDown={bedienbar ? (e) => e.stopPropagation() : undefined}
+      onClick={
+        bedienbar
+          ? (e) => {
+              e.stopPropagation();
+              oeffne(e.currentTarget);
+            }
+          : undefined
+      }
+      onKeyDown={
+        bedienbar
+          ? (e: KeyboardEvent<SVGGElement>) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              e.preventDefault();
+              e.stopPropagation();
+              oeffne(e.currentTarget);
+            }
+          : undefined
+      }
+    >
+      {sperre ? <title>{sperre}</title> : null}
+      <rect
+        data-teil="lueckenrahmen"
+        x={links - FELD_POLSTER}
+        y={y - FELD_HOEHE / 2}
+        width={innen + 2 * FELD_POLSTER}
+        height={FELD_HOEHE}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1}
+        strokeDasharray="3 2"
+      />
+      {fokus ? (
+        <rect
+          data-teil="lueckenfokus"
+          x={links - FELD_POLSTER - 2}
+          y={y - FELD_HOEHE / 2 - 2}
+          width={innen + 2 * FELD_POLSTER + 4}
+          height={FELD_HOEHE + 4}
+          fill="none"
+          stroke={rollen.bedien}
+          strokeWidth={2}
+        />
+      ) : null}
+      <LueckenMarke x={links} y={y} />
+      <text
+        ref={textRef}
+        x={links + MARKE + 3}
+        y={y}
+        fontSize={NAME_SCHRIFT - 1}
+        textAnchor="start"
+        dominantBaseline="central"
+        fill="currentColor"
+        style={SCHRIFT_TEXT}
+      >
+        {luecke.text}
+      </text>
+    </g>
+  );
+}
+
+/**
+ * Die Lückenfelder eines Elements in seiner Lückenzeile (LLH-2603): eine Einheit stapelt sie (je
+ * Lücke eine Zeile, Platz für `EINHEIT_LUECKEN_ZEILEN`), Kasten, externe Stelle und Schiene stellen
+ * sie nebeneinander. `anker` sagt, ob `x` die Mitte der Zeile oder ihr Anfang ist.
+ */
+function LueckenFelder({
+  element,
+  luecken,
+  x,
+  y,
+  anker,
+  stapeln,
+}: {
+  element: string;
+  luecken: readonly ElementLuecke[];
+  x: number;
+  y: number;
+  anker: 'start' | 'middle';
+  stapeln: boolean;
+}) {
+  if (luecken.length === 0) return null;
+  if (stapeln) {
+    return (
+      <>
+        {luecken.map((l, i) => (
+          <LueckenFeld
+            key={l.art}
+            element={element}
+            luecke={l}
+            x={anker === 'middle' ? x : x + feldBreite(l.text) / 2}
+            y={y + i * LUECKE_ZEILE}
+            teil="luecke"
+          />
+        ))}
+      </>
+    );
+  }
+  const breiten = luecken.map((l) => feldBreite(l.text));
+  const gesamt = breiten.reduce((a, b) => a + b, 0) + FELD_ABSTAND * (breiten.length - 1);
+  let links = anker === 'middle' ? x - gesamt / 2 : x;
+  return (
+    <>
+      {luecken.map((l, i) => {
+        const mitte = links + breiten[i] / 2;
+        links += breiten[i] + FELD_ABSTAND;
+        return (
+          <LueckenFeld key={l.art} element={element} luecke={l} x={mitte} y={y} teil="luecke" />
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * Die Lücken eines Elements in seiner Lückenzeile (LLH-2603), ohne „kein Rufname“ der Einheit: das
+ * steht im Feld des Rufnamens ({@link rufnamenLuecke}). Eine Einheit hat Platz für
+ * `EINHEIT_LUECKEN_ZEILEN` übereinander.
+ */
+export function lueckenZeilen(s: NetzStelle): ElementLuecke[] {
+  const liste = s.luecken.filter((l) => l !== rufnamenLuecke(s));
+  return s.art === 'einheit' ? liste.slice(0, EINHEIT_LUECKEN_ZEILEN) : liste;
 }
 
 /** Die Lücke „kein Rufname“ einer Einheit; sie steht im Feld des Rufnamens. */
@@ -419,7 +600,6 @@ export function StelleBild({
             x={cx}
             y={platz.y + komponentenBildHoehe(stelle) + 8}
             text={meldung}
-            teil="meldung"
             anker="middle"
           />
         ) : null}
@@ -530,25 +710,24 @@ export function StelleBild({
         ) : null}
       </g>
       {feldLuecke ? (
-        <MarkenZeile
+        <LueckenFeld
+          element={stelle.key}
+          luecke={feldLuecke}
           x={cx}
           y={rufY + RUFNAME_ZEILE / 2}
-          text={feldLuecke.text}
           teil="luecke-feld"
-          anker="middle"
         />
       ) : null}
-      {luecke.length > 0 ? (
-        <MarkenZeile x={cx} y={lueckeY + 8} text={luecke} teil="luecke" anker="middle" />
-      ) : null}
+      <LueckenFelder
+        element={stelle.key}
+        luecken={luecke}
+        x={cx}
+        y={lueckeY + 8}
+        anker="middle"
+        stapeln={stelle.art === 'einheit'}
+      />
       {meldung ? (
-        <MarkenZeile
-          x={cx}
-          y={platz.y + platz.hoehe + 10}
-          text={meldung}
-          teil="meldung"
-          anker="middle"
-        />
+        <MarkenZeile x={cx} y={platz.y + platz.hoehe + 10} text={meldung} anker="middle" />
       ) : null}
     </>
   );
@@ -566,7 +745,6 @@ export function SchieneBild({
   meldung?: string | null;
 }) {
   const y = schienenLinieY(platz);
-  const luecke = schiene.luecken.map((l) => l.text).join(' · ');
   return (
     <g data-teil="schiene-bild">
       <g opacity={zurueckDeckkraft(zustand.zurueck, 'bild')}>
@@ -583,8 +761,15 @@ export function SchieneBild({
           hervorgehoben={zustand.hervorgehoben}
         />
       </g>
-      {luecke ? <MarkenZeile x={platz.x} y={y + 30} text={luecke} teil="luecke" /> : null}
-      {meldung ? <MarkenZeile x={platz.x} y={y - 20} text={meldung} teil="meldung" /> : null}
+      <LueckenFelder
+        element={schiene.key}
+        luecken={schiene.luecken}
+        x={platz.x + FELD_POLSTER}
+        y={y + 30}
+        anker="start"
+        stapeln={false}
+      />
+      {meldung ? <MarkenZeile x={platz.x} y={y - 20} text={meldung} /> : null}
     </g>
   );
 }

@@ -366,9 +366,9 @@ export function verbindungenOhneGemeinsameSprechgruppe(
 }
 
 /**
- * Die Zahl der Lücken (LLH-1124, Spec `stab-funkplan`, „Zahl der Lücken“): Kopf des Lücken-Paneels
- * im Funkplan UND Werkzeug „Funkplan“ der Stab-Seite, aus dieser einen Rechnung. Summe der Treffer
- * aller Zeilen des Paneels; ein Datensatz unter zwei Lücken zählt bei jeder (die Zahl sagt, wie viel
+ * Die Zahl der Lücken (LLH-1124, Spec `stab-funkplan`, „Zahl der Lücken“): Kopf der Pläne
+ * (`PlanKopf`, LLH-2603) UND Werkzeug „Funkplan“ der Stab-Seite, aus dieser einen Rechnung. Summe
+ * der Treffer aller Lückenarten; ein Datensatz unter zwei Lücken zählt bei jeder (die Zahl sagt, wie viel
  * zu tun ist), die Leitstelle ohne Verbindung zählt eins. Die fehlende eigene Gegenstelle zählt
  * nicht, sie ist ein Hinweis auf ihren Pflegeort. Fehlt auch nur eine Quelle, gibt es keine
  * Teilsumme, sondern den schlechtesten Zustand.

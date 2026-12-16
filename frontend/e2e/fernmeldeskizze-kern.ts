@@ -95,7 +95,7 @@ export async function mitte(ziel: Locator): Promise<{ x: number; y: number }> {
 }
 
 /**
- * Holt die Fläche ganz ins Bild: über ihr stehen Druckkopf und Lücken-Paneel, am Fükw liegt sie
+ * Holt die Fläche ganz ins Bild: über ihr stehen Reiter, Kopf und Werkzeugleiste, am Fükw liegt sie
  * unter dem Falz. Zeigerkoordinaten gelten im Fenster, ein Zug außerhalb träfe nichts.
  */
 export async function flaecheInsBild(page: Page) {

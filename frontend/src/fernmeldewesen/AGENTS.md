@@ -45,10 +45,12 @@ LLH-1134): Schirm ab `xl`, Druck immer (`useDruckModus`), Lagebericht nie; unter
 seinem Kopf (`pages/funkplanPrint.css`); die Anlage der Skizze druckt dieselbe Tabelle. Die eigene
 Führungsstelle (LFH-849, `einsatz/fuehrungsstelle.ts`): erfasst (`fuehrungsstelleErfasst`, die eine
 Regel) ist sie erste Zeile ihrer Sprechgruppen und Gegenstelle der obersten Abschnitte in
-`verbindungsurteil`; sonst nennt `gegenstelleHinweis` sie als Lücke. Das Paneel „Lücken“ über dem Plan
-trägt bis zu seinem Abbau je Treffer den Ausweg (LLH-2432: Feldmarke, Dialog „zuordnen“, in der Skizze
-das Element); die Lücken an Abschnitt und Einheit öffnen die Eingabe am Ort (unten), ohne Recht bleibt
-der Sprung mit Feldmarke.
+`verbindungsurteil`; sonst nennt `gegenstelleHinweis` sie als Hinweis (nicht gezählt) an der Wurzel
+des Plans (`PlanWurzel` in `pages/FunkplanPage.tsx`), dort auch die Leitstelle ohne Verbindung oder
+ohne Stelle („+ Leitstelle“ öffnet „Externe Stelle anlegen“ mit Art Leitstelle). Ein Paneel „Lücken“
+gibt es nicht mehr (LLH-2603): jede Lücke trägt ihren Ausweg am Ort (Eingabe am Ort, Dialog
+„zuordnen“ nach LLH-2432); ohne Recht bleibt sie fokussierbares Ziel ohne Knopf, den Grund nennt der
+Kopf einmal.
 
 **Eingabe am Ort** (LLH-2600, Entwurf LLH-2309 Bild K2): Funkrufname, Sprechgruppen, Festnetz,
 Mobil und E-Mail einer Stelle (`fs`, `ab-`, `eh-`, `ks-`) ändern Organigramm, Funkplan-Tabelle und
@@ -74,6 +76,15 @@ zugeklappte Zeilen oder die Skizze). Ein Ausschnitt umfasst Abschnitt mit Untera
 Einheiten, Führungsstelle, externe Stellen und deren Sprechgruppen; Tabelle und Organigramm zeigen
 nur ihn, in der Skizze tritt der Rest zurück. Die Lücke „Leitstelle“ gehört der Führungsstelle und
 zählt in jedem Ausschnitt.
+**Lückenfelder der Skizze** (LLH-2603 Teil B): jede Lücke steht am Element als gestricheltes Feld
+(`SkizzenElemente.tsx:LueckenFeld`, auch im Druck gestrichelt), die Einheit trägt „kein Rufname“ im
+Feld des Rufnamens und stapelt höchstens `EINHEIT_LUECKEN_ZEILEN` weitere. Bedienung nur über
+`SkizzenLueckenKontext` (gesetzt von `FernmeldeskizzeBild`, im Druck `null`): Rufname, Sprechgruppe
+und Telefon öffnen die Eingabe am Ort, `sg-`-Lücken „zuordnen“, „keine Leitstelle“ am Kasten
+Einsatzleitung „Externe Stelle anlegen“. Das Feld ist `tabIndex -1` (Tab wandert über Elemente, ‹ ›
+fokussiert das Feld); der Tastaturweg ohne ‹ › ist die Liste „Lücken“ im Eigenschaftspaneel, deren
+Einträge dieselbe Eingabe öffnen. Gesperrt ist das Feld kein Knopf: der Klick wählt das Element, der
+Grund steht als `<title>`.
 
 **Einsatzleiter** (LFH-1199, `openspec/changes/archive/2026-10-11-lfh-1199-einsatzleiter-angabe/design.md`):
 eine Angabe der eigenen Führungsstelle (Person aus dem disponierten Personal oder Freitext, dazu
@@ -91,8 +102,8 @@ Fernmeldeskizze steht kein Name (Regel unten).
 Vorgänger LFH-625): taktische Skizze nach BBK-Anhang J.5 als zweite Darstellung des Funkplans
 (Reiter „Fernmeldeskizze“ des Fernmeldewesens, `?ansicht=skizze`), keine eigene Route. **Ein Modell:** `fernmeldewesen/fernmeldeskizze.ts:
 baueFernmeldenetz` (Stellen `fs`/`ab-`/`eh-`/`ks-`/`ko-`, Schienen `sg-` aus
-`luecken.ts:kanalbelegung`, Verbindungen, Bereiche, Lücken je Element) speist Bild, Lücken-Paneel,
-Druck und Übernahme; Lücken nur über `fernmeldewesen/luecken.ts` (Bild zählt wie das Paneel). Je
+`luecken.ts:kanalbelegung`, Verbindungen, Bereiche, Lücken je Element) speist Bild, Plankopf,
+Druck und Übernahme; Lücken nur über `fernmeldewesen/luecken.ts` (Bild zählt wie der Kopf). Je
 Sprechgruppe **eine Sammelschiene**, keine Kante je Eltern-Kind-Paar; die Führungsorganisation ist
 nur Vorlage für Auto-Layout (`fernmeldewesen/fernmeldeskizzeLayout.ts`) und Fokusfolge. Zeichen nur aus
 `fernmeldewesen/skizzenZeichen.tsx`, und dort nur aus `@einsatzzeichen/core` (Katalog J.1–J.4 und
@@ -120,13 +131,13 @@ nur Kennungen), das die Sprechgruppen-Listen auffrischt.
 Arbeitsplatz bewegt: auto-gelegte Plätze, gespeicherte Lagen und Bereiche
 (`fernmeldewesen/skizze/ruhigeFlaeche.ts`, geschrieben wird mit der gehaltenen Version, also 409 statt
 stillem Überschreiben), den Maßstab der eingepassten Ansicht und den Ort der Fläche am Schirm
-(`fernmeldewesen/skizze/useAmSchirmHalten.ts`, Bildlauf gleicht aus; das Lücken-Paneel schrumpft nicht).
+(`fernmeldewesen/skizze/useAmSchirmHalten.ts`, Bildlauf gleicht aus, was darüber wächst).
 Eigenes Schreiben gibt das Element frei. Nachweis am Schirm, nie nur in SVG-Koordinaten.
 **Treffläche der Fläche** (LFH-1038): Elemente sind nur über dem Mindestmaßstab der Stufe
 Zeigerziel (`fernmeldewesen/skizze/ansicht.ts:mindestMassstab`, gerechnet aus den Plätzen des Layouts; Boden
 über `trefferboden` aus dem Token: 24 px, Handschuh 72 px und 16 px Abstand). Darunter ist die
 Fläche Übersicht (`data-uebersicht`): das erste Tippen zoomt um den Punkt, Tastatur, Paneel und
-Lücken-Wahl wählen immer; keine Erklärung im UI. Abstand je Achse ohne das Band der Schiene,
+der Sprung ‹ › im Plankopf wählen immer; keine Erklärung im UI. Abstand je Achse ohne das Band der Schiene,
 Paare mit Stichleitung zählen nicht. Komponenten mindestens `KOMPONENTE_HOEHE` hoch, ihre gezeichnete
 Höhe nur über `komponentenBildHoehe`. Linienziele (Verbindung, Stichleitung) halten den Boden in der
 Breite, nicht im Abstand. Nachweis e2e „Prüfliste 1 und 2“; e2e wählen Elemente per Zeiger über `tippe`

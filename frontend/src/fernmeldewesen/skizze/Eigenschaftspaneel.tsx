@@ -15,7 +15,7 @@
  */
 import { Alert, Button, Flex, Input, theme } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { forwardRef, type ReactNode } from 'react';
+import { forwardRef, useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
 import { ZeitpunktEingabe, type ZeitArt } from '../../anzeige/ZeitpunktEingabe';
@@ -46,7 +46,7 @@ import { Select } from '../../components/Select';
 import { SPRECHGRUPPE_BEDINGUNG_MAX } from '../../api/eingabegrenzen';
 import Tastenkuerzel from '../../components/Tastenkuerzel';
 import { funkplanPfad } from '../../routing/deeplinks';
-import type { Fernmeldenetz, NetzStelle } from '../fernmeldeskizze';
+import type { ElementLuecke, Fernmeldenetz, NetzStelle } from '../fernmeldeskizze';
 import { STELLENART_LABEL } from '../kommunikationsplan';
 import { entfernenLage } from '../sprechgruppeEntfernen';
 import { HERKUNFT_LABEL, type SprechgruppenZeile } from '../sprechgruppenplan';
@@ -61,7 +61,7 @@ import {
 import { flaechenGrund, griffGrund, lageGrund, type Bedienkontext } from './bedienung';
 import { SCHRIFTFELD, stichleitungen, teileStichSchluessel } from './ebenen';
 import { VS_NFD } from './schriftfeld';
-import { anzeigeName, rufnamenZeile } from './SkizzenElemente';
+import { SkizzenLueckenKontext, anzeigeName, rufnamenZeile } from './SkizzenElemente';
 import type { SkizzenHandlungen } from './useSkizzenHandlungen';
 
 const ART_WORT: Record<NetzStelle['art'], string> = {
@@ -251,6 +251,53 @@ function Sprung({ ziel, children }: { ziel: string; children: ReactNode }) {
         ›
       </span>
     </Link>
+  );
+}
+
+/**
+ * Die Lücken des gewählten Elements (LLH-2603): jede öffnet dieselbe Eingabe wie ihr Feld am Bild
+ * (`SkizzenLueckenKontext`); ohne Weg bleibt sie Wort. Kein `data-luecke`: das trägt nur das Feld.
+ */
+function LueckenListe({
+  element,
+  luecken,
+}: {
+  element: string;
+  luecken: readonly ElementLuecke[];
+}) {
+  const { token, rollen } = useRollen();
+  const bedienung = useContext(SkizzenLueckenKontext);
+  return (
+    <>
+      {luecken.map((l) => {
+        const sperre = bedienung ? bedienung.sperre(element, l.art) : '';
+        return (
+          <div key={l.art} style={{ color: rollen.achtungText }}>
+            {bedienung && sperre == null ? (
+              <button
+                type="button"
+                data-lfh="skizze-paneel-luecke"
+                aria-haspopup="dialog"
+                onClick={(e) => bedienung.oeffne(element, l.art, e.currentTarget)}
+                style={{
+                  ...linkZeilenzielStil(token),
+                  background: 'none',
+                  border: 'none',
+                  font: 'inherit',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}
+              >
+                {l.text}
+              </button>
+            ) : (
+              l.text
+            )}
+          </div>
+        );
+      })}
+    </>
   );
 }
 
@@ -470,11 +517,7 @@ const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProp
             </Datenfeld>
             {stelle.luecken.length > 0 ? (
               <Datenfeld label="Lücken">
-                {stelle.luecken.map((l) => (
-                  <div key={l.art} style={{ color: rollen.achtungText }}>
-                    {l.text}
-                  </div>
-                ))}
+                <LueckenListe element={stelle.key} luecken={stelle.luecken} />
               </Datenfeld>
             ) : null}
           </Datenraster>
@@ -622,11 +665,7 @@ const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProp
             </Datenfeld>
             {schiene.luecken.length > 0 ? (
               <Datenfeld label="Lücken">
-                {schiene.luecken.map((l) => (
-                  <div key={l.art} style={{ color: rollen.achtungText }}>
-                    {l.text}
-                  </div>
-                ))}
+                <LueckenListe element={schiene.key} luecken={schiene.luecken} />
               </Datenfeld>
             ) : null}
           </Datenraster>

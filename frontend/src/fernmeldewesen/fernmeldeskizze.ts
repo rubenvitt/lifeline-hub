@@ -673,7 +673,7 @@ export function baueFernmeldenetz(q: FernmeldenetzQuellen): Fernmeldenetz {
   }
   const einTeilnehmer = schienenMitEinemTeilnehmer(q);
   for (const s of einTeilnehmer.treffer) haenge(`sg-${s.id}`, 'ein-teilnehmer');
-  // Eine Lücke, nicht eine je Leitstelle: das Paneel nennt sie einmal. Gibt es keine Leitstelle,
+  // Eine Lücke, nicht eine je Leitstelle: der Kopf zählt sie einmal. Gibt es keine Leitstelle,
   // steht sie am Kasten der Einsatzleitung (LLH-2603, Ruben 15.12.).
   const ersteLeitstelle =
     stellen.find((s) => s.art === 'extern' && s.stellenart === 'leitstelle')?.key ?? 'fs';

@@ -1829,8 +1829,11 @@ test('Informationstelefon (Beobachter): der Verweis „Vermisste“ folgt der St
 
 /** Abschnitt und Einheit: zwei Titel-Links in der Tabelle (seit LLH-2602 kein Fahrzeug mehr). */
 const FUNKPLAN_TITEL_LINKS = 2;
-/** Einheit ohne Sprechgruppe, ohne Funkrufname und ohne Telefon (LLH-1134). */
-const FUNKPLAN_LUECKEN_LINKS = 3;
+/**
+ * Ziele an der Wurzel des Plans (LLH-2603, statt des Lücken-Paneels): „auf Einsatzdaten erfassen“
+ * (eigene Führungsstelle nicht erfasst) und „+ Leitstelle“; ohne Schreibrecht nur der Link.
+ */
+const FUNKPLAN_WURZEL_ZIELE = 2;
 /**
  * Lücken am Ort (LLH-2602, `data-luecke`): die drei der Einheit und „nur einer im Netz“ am Block
  * der Sprechgruppe des Abschnitts.
@@ -1924,13 +1927,13 @@ test('Funkplan: Titel-Links, Lücken am Ort, ⋮, Lücken-Verweise und Werkzeugk
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen/funkplan`, dichte);
-    const luecken = page.getByRole('region', { name: 'Lücken', exact: true });
+    const wurzel = page.locator('[data-lfh="funkplan-wurzel"]');
     const tabelle = await messeFunkplanTabelle(page, dichte, soll);
     const verweise = await alleHaltenStufe(
-      luecken.getByRole('button').or(luecken.getByRole('link')),
+      wurzel.getByRole('button').or(wurzel.getByRole('link')),
       soll,
-      `Lücken-Treffer (${dichte})`,
-      FUNKPLAN_LUECKEN_LINKS,
+      `Wurzel des Plans (${dichte})`,
+      FUNKPLAN_WURZEL_ZIELE,
     );
     const uebernahme = await haeltStufe(
       page.getByRole('button', { name: 'In Lagebericht übernehmen', exact: true }),
@@ -1983,10 +1986,10 @@ test('Funkplan (Beobachter): Titel-Links, Lücken am Ort, ⋮, Lücken-Verweise 
 
     const tabelle = await messeFunkplanTabelle(page, dichte, soll);
     const verweise = await alleHaltenStufe(
-      page.getByRole('region', { name: 'Lücken', exact: true }).getByRole('link'),
+      page.locator('[data-lfh="funkplan-wurzel"]').getByRole('link'),
       soll,
-      `Lücken-Verweis (${dichte})`,
-      FUNKPLAN_LUECKEN_LINKS,
+      `Wurzel des Plans (${dichte})`,
+      1,
     );
     const druck = await seitendruckMessen(
       page,
@@ -2198,12 +2201,12 @@ for (const schreibend of [true, false]) {
 //
 // Die Bedienung um die Zeichenfläche: Werkzeugleiste (antd-`Button`, zwei `Segmentleiste`n),
 // Palette (Einträge mit „Setzen“/„Zeigen“, die drei Anlegen-Knöpfe), Eigenschaftspaneel des
-// gewählten Elements, die Wahlknöpfe des Lücken-Paneels (handgebaut, `linkZeilenzielStil`) und
+// gewählten Elements samt seiner Lücken (handgebaut, `linkZeilenzielStil`, LLH-2603) und
 // der Umschalter der Darstellung. Die Elemente AUF der Fläche skalieren mit dem Maßstab, nicht
 // mit der Dichte; unter dem Mindestmaßstab der Stufe ist die Fläche Übersicht, und das erste
 // Tippen zoomt (LFH-1038). Ihre Trefffläche misst `fernmeldeskizze.spec.ts` („Prüfliste 1 und 2“).
-// Seeding wie der Funkplan (Abschnitt Nord, 1. Zug, je ohne Sprechgruppe: drei Lücken mit
-// Wahlknopf) und eine einsatzlokale Sprechgruppe für die Palette.
+// Seeding wie der Funkplan (Abschnitt Nord, 1. Zug, je ohne Sprechgruppe; der 1. Zug trägt drei
+// Lücken im Paneel) und eine einsatzlokale Sprechgruppe für die Palette.
 
 /** Palette, Verkleinern, Vergrößern, Einpassen, Rückgängig, Wiederholen, Neu anordnen. */
 const SKIZZE_WERKZEUGE_SCHREIBEND = 7;
@@ -2215,8 +2218,8 @@ const SKIZZE_EBENEN = 4;
 const PLANKOPF_KNOEPFE = 3;
 /** Drei Anlegen-Knöpfe und mindestens ein Palettenknopf („Setzen“ bzw. „Zeigen“). */
 const SKIZZE_PALETTE = 4;
-/** Abschnitt ohne Sprechgruppe, Einheit ohne Sprechgruppe, Einheit ohne Erreichbarkeit. */
-const SKIZZE_LUECKEN_WAHL = 3;
+/** Lücken des 1. Zugs im Paneel: ohne Sprechgruppe, ohne Funkrufname, ohne Telefon. */
+const SKIZZE_PANEEL_LUECKEN = 3;
 
 async function skizzeSaeen(page: Page, einsatzId: string) {
   await funkplanSaeen(page, einsatzId);
@@ -2290,12 +2293,16 @@ async function messeSkizze(page: Page, soll: number, dichte: string, schreibend:
     `Kopf der Pläne (${dichte})`,
     PLANKOPF_KNOEPFE,
   );
-  const wahl = await alleHaltenStufe(
-    page.getByRole('region', { name: 'Lücken', exact: true }).getByRole('button'),
-    soll,
-    `Lücken-Wahlknopf (${dichte})`,
-    SKIZZE_LUECKEN_WAHL,
-  );
+  // Die Lücken des gewählten Elements im Paneel öffnen die Eingabe am Ort (LLH-2603); ohne
+  // Schreibrecht stehen sie als Text da.
+  const wahl = schreibend
+    ? await alleHaltenStufe(
+        paneel.locator('[data-lfh="skizze-paneel-luecke"]'),
+        soll,
+        `Lücke im Paneel (${dichte})`,
+        SKIZZE_PANEEL_LUECKEN,
+      )
+    : null;
   // Reiter des Fernmeldewesens (LLH-1180) statt des Umschalters „Darstellung“, als Segmentleiste
   // (Spec `bedien-umschalten`): `role="tab"` sitzt auf dem Knopf, der den Klick trägt. Drei Reiter,
   // seit LLH-2602 ohne „Sprechgruppen“.
@@ -2309,11 +2316,12 @@ async function messeSkizze(page: Page, soll: number, dichte: string, schreibend:
   return (
     `${dichte} (Soll ≥ ${soll}): Werkzeug ${knoepfe}, Segment ${segmente}, ` +
     `${paletteKnoepfe == null ? '' : `Palette ${paletteKnoepfe}, `}Paneel ${paneelZiele}, ` +
-    `Kopf ${kopf}, Lücken-Wahl ${wahl}, Umschalter ${umschalter}, Drucken ${druck}`
+    `Kopf ${kopf}, ${wahl == null ? '' : `Lücke im Paneel ${wahl}, `}Umschalter ${umschalter}, ` +
+    `Drucken ${druck}`
   );
 }
 
-test('Fernmeldeskizze: Werkzeugleiste, Palette, Paneel, Lücken-Wahl und Umschalter folgen der Dichte-Staffel 30 / 48 / 72 px', async ({
+test('Fernmeldeskizze: Werkzeugleiste, Palette, Paneel, Lücken im Paneel und Umschalter folgen der Dichte-Staffel 30 / 48 / 72 px', async ({
   page,
 }) => {
   test.setTimeout(120_000);

@@ -1,4 +1,4 @@
-import { Breadcrumb, Button, Flex, Space, Typography } from 'antd';
+import { Breadcrumb, Button, Space, Typography } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   useCallback,
@@ -7,7 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type Key,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -23,28 +23,24 @@ import EinsatzSeite from '../components/EinsatzSeite';
 import Druckkopf from '../components/druck/Druckkopf';
 import { useDruckNebenwege } from '../components/druck/useDruckNebenwege';
 import { useDruckModus } from '../components/druck/useDruckModus';
-import { Paneel, PaneelZeile, Stapel, monoStil, useRollen } from '../components/instrument';
+import { Stapel, useRollen } from '../components/instrument';
 import { SeitenFehler, SeitenSkeleton } from '../components/SeitenZustand';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../offline/verbindung';
 import {
-  einheitDetailPfad,
-  einsatzabschnittePfad,
   einsatzdatenPfad,
-  kommunikationsplanPfad,
   befehlDetailPfad,
   lageberichtDetailPfad,
   parseFunkplanAnsicht,
-  type EinheitFeld,
   type FunkplanAnsicht,
 } from '../routing/deeplinks';
 import { baueFernmeldenetz, type Fernmeldenetz } from '../fernmeldewesen/fernmeldeskizze';
 import FernmeldeskizzeBild from '../fernmeldewesen/FernmeldeskizzeBild';
-import FunkplanTabelleAnsicht from '../fernmeldewesen/FunkplanTabelleAnsicht';
-import { EingabeAmOrtBereich, useEingabeAmOrt } from '../fernmeldewesen/eingabeAmOrt/EingabeAmOrt';
-import type { AngabenFeld } from '../fernmeldewesen/eingabeAmOrt/kommunikationsangaben';
+import FunkplanTabelleAnsicht, { LueckenKnopf } from '../fernmeldewesen/FunkplanTabelleAnsicht';
+import { EingabeAmOrtBereich, LueckeAmOrt } from '../fernmeldewesen/eingabeAmOrt/EingabeAmOrt';
+import { AnlegenDialog } from '../fernmeldewesen/skizze/SkizzenDialoge';
 import {
   baueFunkplanTabelle,
   funkplanTabelleSicht,
@@ -59,7 +55,6 @@ import {
   type KanalBedienung,
 } from '../fernmeldewesen/kanalBedienung';
 import { KEIN_SCHREIBRECHT_IM_EINSATZ } from '../fernmeldewesen/skizze/bedienung';
-import { bedingungszeichenText } from '../fernmeldewesen/skizzenZeichen';
 import {
   DRUCKFORMAT_VORGABE,
   skizzenDruckKlasse,
@@ -76,7 +71,7 @@ import {
   type FunkplanQuellen,
 } from '../fernmeldewesen/funkplan';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
-import { countLuecken, type Luecke, type Verbindung } from '../fernmeldewesen/luecken';
+import { countLuecken } from '../fernmeldewesen/luecken';
 import {
   ausschnittOptionen,
   bildeAusschnitt,
@@ -125,7 +120,7 @@ import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
  *   `modul-freigabe`); ist ihr Modul gesperrt, geht sie ohne Anfrage durch dieselbe Weiche wie
  *   ein 403. Die Sprechgruppen gehören keinem Modul (`PFAD_KEY`), ebenso die eigene
  *   Führungsstelle als sechste Quelle (LFH-849, gepflegt auf den Einsatzdaten): erfasst steht
- *   sie als erste Zeile, sonst nennt das Lücken-Paneel sie.
+ *   sie als erste Zeile, sonst nennt die Wurzel des Plans sie (`PlanWurzel`, LLH-2603).
  * - **Form:** `form="tabelle"` in jeder Breite (Vergleichsfläche, `NUR_TABELLE`). Kein Suchen,
  *   Sortieren oder Filtern, die Ordnung ist der Baum (D3, D4). Bearbeitet wird am Datensatz, jede
  *   Zeile führt über ihre Kennung dorthin (D7).
@@ -135,191 +130,97 @@ import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
  * - **Drei Darstellungen** (LFH-625, `openspec/changes/archive/2026-10-01-lfh-625-fernmeldeskizze/design.md` D1, D6;
  *   LFH-848, `openspec/changes/archive/2026-10-04-lfh-848-kommunikationsplan/design.md` D8): „Tabelle“, „Skizze“
  *   (Fernmeldeskizze, `fernmeldewesen/FernmeldeskizzeBild.tsx`) und „Sprechgruppen“ (Kanalbelegung,
- *   `fernmeldewesen/sprechgruppenplan.ts`). Dieselben Quellen, dasselbe Lücken-Paneel, dieselbe Übernahme
+ *   `fernmeldewesen/sprechgruppenplan.ts`). Dieselben Quellen, derselbe Kopf (`PlanKopf`), dieselbe Übernahme
  *   (sie schreibt immer die Tabelle); eine Druckwurzel, der Druckkopf nennt die aktive
  *   Darstellung. Die Tabelle klappt, die Sprechgruppen sind flach.
  * - **Taktische Fernmeldeskizze** (LFH-893, `openspec/changes/archive/2026-10-05-lfh-893-taktische-fernmeldeskizze/
  *   design.md`): zwei weitere Quellen mit eigener Weiche — die Stellen des Kommunikationsplans und
  *   die Daten der Skizze (ohne Netz aus dem vorgehaltenen Stand, LLH-2315; ohne ihn „nicht
  *   geladen“). Das Netz
- *   (`baueFernmeldenetz`) entsteht EINMAL und speist Skizze, Lücken-Paneel und Übernahme; das
- *   Paneel trägt dazu „Sprechgruppen mit nur einem Teilnehmer“ und die Lücke „Leitstelle“. In der
- *   Skizze wählt ein Klick auf einen Betroffenen das Element. Bearbeitet wird nur mit
+ *   (`baueFernmeldenetz`) entsteht EINMAL und speist Skizze, Kopf und Übernahme. Bearbeitet wird nur mit
  *   Schreibrecht und Verbindung (`useSkizzenAktionen`, sonst schreibgeschützt). Der Druck der
  *   Skizze hängt die Funkplan-Tabelle als Anlage ab neuer Seite an (`data-lfh="druck-anlage"`).
  * - **Lücken tragen ihren Ausweg** (LLH-2432,
- *   `docs/superpowers/specs/2026-12-04-w3usu761-funkplan-luecken-feldsprung-design.md`): ein
- *   Treffer an Abschnitt oder Einheit führt mit Feldmarke (`?feld=`) auf das Feld, an dem die
- *   Angabe fehlt. Die beiden Sprechgruppen-Lücken handeln am Treffer: der Dialog
- *   `fernmeldewesen/SprechgruppeZuordnenDialog.tsx` ordnet über denselben Einzelweg zu wie die
- *   Skizze. Die Tabellen bleiben schreibgeschützt.
+ *   `docs/superpowers/specs/2026-12-04-w3usu761-funkplan-luecken-feldsprung-design.md`): seit
+ *   LLH-2603 am Ort: jede Lücke steht an ihrer Zeile bzw. ihrem Element und öffnet die Eingabe am
+ *   Ort (LLH-2600) oder den Dialog `fernmeldewesen/SprechgruppeZuordnenDialog.tsx`; das Paneel
+ *   „Lücken“ ist weg.
  */
 
-/** Höchstens so viele Betroffene je Lücke, danach „+n weitere". */
-const TREFFER_DECKEL = 5;
-
-/** Ein Betroffener einer Lücke; `element` ist sein Schlüssel in der Skizze (`ab-1`, `sg-3` …). */
-interface LueckenTreffer {
-  key: Key;
-  name: string;
-  ziel: string | null;
-  element?: string;
-  /**
-   * ID der Sprechgruppe, deren Lücke der Dialog „zuordnen“ schließt (LLH-2432); `zeichen` nennt
-   * sie im Namen des Knopfes („DMO 505 zuordnen“).
-   */
-  zuordnen?: number;
-  zeichen?: string;
-  /** Öffnet die Eingabe am Treffer (LLH-2600); ohne Recht bleibt `ziel`. */
-  amOrt?: { stelle: string; feld: AngabenFeld };
-}
-
-/** Ein Treffer, der die Eingabe am Ort an sich selbst öffnet (LLH-2600). */
-function AmOrtTreffer({ name, stelle, feld }: { name: string; stelle: string; feld: AngabenFeld }) {
-  const amOrt = useEingabeAmOrt();
-  const ref = useRef<HTMLSpanElement>(null);
-  return (
-    <span ref={ref} style={{ display: 'inline-flex' }}>
-      <WahlKnopf
-        name={name}
-        onWahl={() => {
-          const knopf = ref.current?.querySelector('button');
-          if (knopf) amOrt.oeffne({ stelle, feld, anker: knopf });
-        }}
-      />
-    </span>
-  );
-}
+/** Die Maske „Externe Stelle anlegen“ legt hier nur die Leitstelle an; die übrigen Arten fehlen. */
+const nurExtern = async () => {};
 
 /**
- * Wahl statt Verweis (LFH-893, Spec „Lücken am Bild“): in der Skizze wählt der Betroffene sein
- * Element, statt die Seite zu verlassen. Ein Knopf mit der Trefffläche der Lücken-Verweise.
+ * Was im Funkplan an der Wurzel steht, weil es keine Zeile hat (LLH-2603 Teil B; das Paneel
+ * „Lücken“ ist weg): die eigene Führungsstelle, solange sie fehlt (Hinweis mit Ausweg, zählt
+ * nicht), und die Lücke „Leitstelle“. In der Skizze stehen beide am Kasten der Einsatzleitung.
  */
-function WahlKnopf({
-  name,
-  onWahl,
-  handlung,
-  gesperrt = false,
+function PlanWurzel({
+  einsatzId,
+  gegenstelle,
+  fuehrungsstelleGeladen,
+  leitstelle,
+  leitstelleName,
+  stellenGeladen,
+  onLeitstelleAnlegen,
 }: {
-  name: string;
-  onWahl: () => void;
-  /**
-   * Zugänglicher Name, wenn der Knopf nicht wählt, sondern handelt („DMO 505 zuordnen“,
-   * LLH-2432); er enthält den sichtbaren Namen (WCAG 2.5.3).
-   */
-  handlung?: string;
-  /** Gesperrt steht er ohne Unterstreichung da; den Grund nennt die Zeile der Lücke. */
-  gesperrt?: boolean;
+  einsatzId: number;
+  gegenstelle: string | null;
+  fuehrungsstelleGeladen: boolean;
+  leitstelle: Fernmeldenetz['luecken']['leitstelle'];
+  leitstelleName: string | null;
+  stellenGeladen: boolean;
+  /** `null` ohne Schreibweg oder Recht: dann bleibt „+ Leitstelle“ fokussierbares Ziel. */
+  onLeitstelleAnlegen: (() => void) | null;
 }) {
   const { token, rollen } = useRollen();
+  const leitstelleZeigen = leitstelle.zustand !== 'daten' || leitstelle.fehlt;
+  if (gegenstelle == null && !leitstelleZeigen) return null;
   return (
-    <button
-      type="button"
-      onClick={onWahl}
-      aria-label={handlung}
-      disabled={gesperrt}
-      style={{
-        ...linkZeilenzielStil(token),
-        background: 'none',
-        border: 'none',
-        font: 'inherit',
-        color: gesperrt ? rollen.gedaempft : 'inherit',
-        cursor: gesperrt ? 'not-allowed' : 'pointer',
-        textDecoration: gesperrt ? 'none' : 'underline',
-      }}
-    >
-      {name}
-    </button>
-  );
-}
-
-function LueckenZeile<T>({
-  titel,
-  luecke,
-  treffer,
-  letzte = false,
-  onWahl,
-  onZuordnen,
-  zuordnenGrund = null,
-  druckt = false,
-}: {
-  titel: string;
-  luecke: Luecke<T>;
-  treffer: (x: T) => LueckenTreffer;
-  letzte?: boolean;
-  /** Nur in der Skizze: ein Betroffener mit `element` wählt sein Element. */
-  onWahl?: (element: string) => void;
-  /**
-   * Öffnet den Dialog „zuordnen“ für einen Treffer mit `zuordnen` (LLH-2432). Fehlt der Weg
-   * (kein Schreibrecht, ohne Verbindung), stehen diese Treffer gesperrt da und die Zeile nennt
-   * `zuordnenGrund` einmal, sichtbar und nicht je Treffer (M16).
-   */
-  onZuordnen?: (sprechgruppeId: number) => void;
-  zuordnenGrund?: string | null;
-  /** Im Druck bleibt ein Zuordnen-Treffer Text. */
-  druckt?: boolean;
-}) {
-  const { token, rollen } = useRollen();
-  const amOrt = useEingabeAmOrt();
-  const gezeigt = luecke.treffer.slice(0, TREFFER_DECKEL).map(treffer);
-  const rest = luecke.treffer.length - gezeigt.length;
-  // Rangfolge je Treffer: in der Skizze wählt er sein Element, sonst handelt er (Dialog), sonst
-  // führt er weg oder bleibt Text.
-  const hasAction = (t: LueckenTreffer) => !druckt && !(onWahl && t.element) && t.zuordnen != null;
-  const showGrund = !onZuordnen && zuordnenGrund != null && gezeigt.some(hasAction);
-  return (
-    <PaneelZeile style={letzte ? { borderBlockEnd: 'none' } : undefined}>
-      <div data-lfh="funkplan-luecke">
-        <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="baseline">
-          <span>{titel}</span>
-          {luecke.zustand === 'daten' ? (
-            <span style={monoStil('monoGross', 500)}>{luecke.treffer.length}</span>
-          ) : (
-            <>
-              <span style={monoStil('monoGross', 500)}>—</span>
-              <span style={{ color: rollen.gedaempft }}>{ZUSTAND_GRUND[luecke.zustand]}</span>
-            </>
-          )}
-          {showGrund && <span style={{ color: rollen.gedaempft }}>{zuordnenGrund}</span>}
-        </Stapel>
-        {gezeigt.length > 0 && (
-          <Flex wrap align="center">
-            {gezeigt.map((t) =>
-              onWahl && t.element ? (
-                <WahlKnopf key={t.key} name={t.name} onWahl={() => onWahl(t.element!)} />
-              ) : hasAction(t) ? (
-                <WahlKnopf
-                  key={t.key}
-                  name={t.name}
-                  handlung={`${t.zeichen ?? t.name} zuordnen`}
-                  gesperrt={!onZuordnen}
-                  onWahl={() => onZuordnen?.(t.zuordnen!)}
-                />
-              ) : t.amOrt && !druckt && amOrt.recht(t.amOrt.stelle, t.amOrt.feld).darf ? (
-                <AmOrtTreffer
-                  key={t.key}
-                  name={t.name}
-                  stelle={t.amOrt.stelle}
-                  feld={t.amOrt.feld}
-                />
-              ) : t.ziel ? (
-                <Link key={t.key} to={t.ziel} style={linkZeilenzielStil(token)}>
-                  {t.name}
-                </Link>
-              ) : (
-                <span
-                  key={t.key}
-                  style={{ ...linkZeilenzielStil(token), ...monoStil('monoKlein') }}
-                >
-                  {t.name}
-                </span>
-              ),
+    <div data-lfh="funkplan-wurzel" style={{ marginBlockEnd: token.marginSM }}>
+      <Stapel richtung="zeile" umbruch abstand="md" ausrichten="baseline">
+        {gegenstelle != null && (
+          <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="baseline">
+            <span>{GEGENSTELLE_HINWEIS}</span>
+            <span style={{ color: rollen.gedaempft }}>{gegenstelle}</span>
+            {fuehrungsstelleGeladen && (
+              <Link
+                to={einsatzdatenPfad(einsatzId, { paneel: 'fuehrungsstelle' })}
+                style={linkZeilenzielStil(token)}
+              >
+                auf Einsatzdaten erfassen
+              </Link>
             )}
-            {rest > 0 && <span style={{ color: rollen.gedaempft }}>+{rest} weitere</span>}
-          </Flex>
+          </Stapel>
         )}
-      </div>
-    </PaneelZeile>
+        {leitstelleZeigen &&
+          (leitstelle.zustand !== 'daten' ? (
+            <span style={{ color: rollen.gedaempft }}>
+              {`Leitstelle — ${
+                stellenGeladen
+                  ? `Fernmeldeskizze ${ZUSTAND_GRUND[leitstelle.zustand]}`
+                  : `Kommunikationsplan ${ZUSTAND_GRUND[leitstelle.zustand]}`
+              }`}
+            </span>
+          ) : leitstelle.element && leitstelle.element !== 'fs' ? (
+            <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="baseline">
+              <span>{leitstelleName ?? 'Leitstelle'}</span>
+              <LueckeAmOrt
+                stelle={leitstelle.element}
+                feld="telefon"
+                art="leitstelle"
+                wort="+ Verbindung"
+              />
+            </Stapel>
+          ) : (
+            <LueckenKnopf
+              luecke="fs:leitstelle"
+              wort="+ Leitstelle"
+              onKlick={onLeitstelleAnlegen}
+            />
+          ))}
+      </Stapel>
+    </div>
   );
 }
 
@@ -360,6 +261,7 @@ function FunkplanBereich({
   bedienung,
   kanal,
   wurzel,
+  wurzelZeile,
 }: {
   tabelle: FunkplanTabelle;
   ladend: boolean;
@@ -369,21 +271,29 @@ function FunkplanBereich({
   kanal: ReturnType<typeof useKanalTeilnehmer>;
   /** Wurzel der ‹ ›-Folge im Plankopf (LLH-2603): alle `data-luecke` darunter. */
   wurzel: RefObject<HTMLDivElement | null>;
+  /** Was an der Wurzel des Plans steht (`PlanWurzel`), vor den Blöcken. */
+  wurzelZeile: ReactNode;
 }) {
   const { rollen } = useRollen();
   if (ladend && tabelle.bloecke.length === 0) return <SeitenSkeleton />;
   if (tabelle.bloecke.length === 0) {
     return (
-      <Typography.Paragraph data-lfh="funkplan-leer" style={{ color: rollen.gedaempft }}>
-        {leerText}
-      </Typography.Paragraph>
+      <div ref={wurzel}>
+        {wurzelZeile}
+        <Typography.Paragraph data-lfh="funkplan-leer" style={{ color: rollen.gedaempft }}>
+          {leerText}
+        </Typography.Paragraph>
+      </div>
     );
   }
   return (
-    <div ref={wurzel} data-lfh="funkplan" {...kanal.rootProps}>
-      <KanalTeilnehmerKontext.Provider value={kanal.kontext}>
-        <FunkplanTabelleAnsicht tabelle={tabelle} druckt={druckt} bedienung={bedienung} />
-      </KanalTeilnehmerKontext.Provider>
+    <div ref={wurzel}>
+      {wurzelZeile}
+      <div data-lfh="funkplan" {...kanal.rootProps}>
+        <KanalTeilnehmerKontext.Provider value={kanal.kontext}>
+          <FunkplanTabelleAnsicht tabelle={tabelle} druckt={druckt} bedienung={bedienung} />
+        </KanalTeilnehmerKontext.Provider>
+      </div>
     </div>
   );
 }
@@ -405,7 +315,6 @@ function SkizzenBereich({
   onDruckFormat,
   druckt,
   befehle,
-  onHalten,
   sprechgruppenplan,
   schreibGrund,
   nurLuecken,
@@ -424,7 +333,6 @@ function SkizzenBereich({
   onDruckFormat: (f: Druckformat) => void;
   druckt: boolean;
   befehle: Befehlsstapel;
-  onHalten: (halten: boolean) => void;
   /** Die Kanalbelegung: die Skizze liest daraus die Vollständigkeit der Teilnehmer (LLH-2413). */
   sprechgruppenplan: readonly SprechgruppenZeile[];
   /** Sicht aus dem gemeinsamen Kopf (LLH-2603). */
@@ -452,7 +360,6 @@ function SkizzenBereich({
       onDruckFormat={onDruckFormat}
       druckt={druckt}
       befehle={befehle}
-      onHalten={onHalten}
       sprechgruppenplan={sprechgruppenplan}
       schreibGrund={schreibGrund}
       nurLuecken={nurLuecken}
@@ -499,13 +406,13 @@ export default function FunkplanPage() {
     () => ({ abschnitte, einheiten, fahrzeuge, sprechgruppen, fuehrungsstelle }),
     [abschnitte, einheiten, fahrzeuge, sprechgruppen, fuehrungsstelle],
   );
-  // Mit Stellen und Skizze: Paneel und Bild zählen dieselben Träger (Review O2).
+  // Mit Stellen und Skizze: Kopf und Bild zählen dieselben Träger (Review O2).
   const luecken = useMemo(
     () => funkplanLuecken({ ...quellen, stellen, skizze: skizzenDaten }),
     [quellen, stellen, skizzenDaten],
   );
 
-  // Das Netz EINMAL (LFH-893): Skizze, Lücken-Paneel und Übernahme lesen dasselbe. Die Rechte je
+  // Das Netz EINMAL (LFH-893): Skizze, Kopf und Übernahme lesen dasselbe. Die Rechte je
   // Quelle bestimmen, was die Fläche anbietet; ohne Verbindung bietet sie nichts an.
   const darfSkizzeSchreiben =
     darfImEinsatzSchreiben(einsatzQuery.data, 'fernmeldewesen') && !ohneVerbindung;
@@ -541,12 +448,12 @@ export default function FunkplanPage() {
     ],
   );
   const aktionen = useSkizzenAktionen(einsatzId, darfSkizzeSchreiben);
-  // Das in der Skizze gewählte Element; das Lücken-Paneel setzt es von außen (Spec „Lücken am Bild“).
+  // Das in der Skizze gewählte Element; ‹ › im Kopf setzt es von außen (LLH-2603).
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
 
   // ── Gemeinsamer Kopf der Pläne (LLH-2603) ───────────────────────────────────────────────────
   // „Nur Lücken“ und Ausschnitt stehen in der Adresse; der Zähler zählt im Ausschnitt dieselben
-  // Lücken wie das Paneel (`countLuecken`), ‹ › wählt in der Skizze das Element der Lücke.
+  // Lücken nach `countLuecken`; ‹ › wählt in der Skizze das Element und fokussiert sein Lückenfeld.
   const planSicht = usePlanSicht();
   const ausschnitt = useMemo(
     () =>
@@ -570,17 +477,21 @@ export default function FunkplanPage() {
   );
   const springeInSkizze = useCallback((z: SkizzenLueckenZiel) => {
     setGewaehlt(z.element);
-    // Steht das Element schon gewählt (zwei Lücken an einem Element), holt die Fläche den Fokus
-    // nicht neu: dann direkt.
-    requestAnimationFrame(() =>
-      document
-        .querySelector<SVGGElement>(
-          `[data-lfh="skizze-element"][data-key="${CSS.escape(z.element)}"]`,
-        )
-        ?.focus(),
-    );
+    // Erst holt die Fläche das Element ins Bild und den Fokus, dann geht er auf das Lückenfeld
+    // (LLH-2603 Teil B); fehlt es (Druckform), bleibt er am Element.
+    requestAnimationFrame(() => {
+      const element = document.querySelector<SVGGElement>(
+        `[data-lfh="skizze-element"][data-key="${CSS.escape(z.element)}"]`,
+      );
+      const feld = element?.querySelector<SVGGElement>(
+        `[data-luecke="${CSS.escape(z.schluessel)}"]`,
+      );
+      (feld ?? element)?.focus();
+    });
   }, []);
   const skizzenFolge = useLueckenFolgeListe(skizzenZiele, springeInSkizze);
+  // „+ Leitstelle“ an der Wurzel des Funkplans öffnet „Externe Stelle anlegen“ (LLH-2603).
+  const [leitstelleAnlegen, setLeitstelleAnlegen] = useState(false);
   // Die Sprechgruppe, für die der Dialog „zuordnen“ offen ist (LLH-2432).
   const [zuordnenId, setZuordnenId] = useState<number | null>(null);
   const schliesseZuordnen = useCallback(() => setZuordnenId(null), []);
@@ -600,15 +511,6 @@ export default function FunkplanPage() {
     stapelJeEinsatz.set(einsatzId, neu);
     return neu;
   }, [stapelJeEinsatz, einsatzId]);
-
-  // Ruhige Fläche (LFH-1037 D2): solange die Skizze hält, schrumpft das Lücken-Paneel nicht. Was
-  // wächst, gleicht die Skizze per Bildlauf aus; ein Schrumpfen ganz oben auf der Seite nicht.
-  const blatt = useRef<HTMLDivElement | null>(null);
-  const [lueckenHoehe, setLueckenHoehe] = useState<number | null>(null);
-  const onSkizzeHaelt = useCallback((halten: boolean) => {
-    const p = blatt.current?.querySelector(':scope > [data-lfh="paneel"]');
-    setLueckenHoehe(halten && p ? p.getBoundingClientRect().height : null);
-  }, []);
 
   // Ein Wortlaut für Lagebericht und Befehl: Blöcke, Lücken und Kommunikationsskizze. Das
   // Telefon kennt das Markdown nicht. Zeiten ohne die Wahl am Gerät (LLH-2435): der Text wird
@@ -799,29 +701,6 @@ export default function FunkplanPage() {
   // Nur Gescheitertes und Gesperrtes: Ladendes kündigt die Tabelle selbst an.
   const fehlend = fehlendeQuellen(quellen).filter((f) => f.zustand !== 'laden');
 
-  // Beide Enden stehen da, sonst läse sich der Treffer wie „ohne Sprechgruppe“. Der Verweis führt
-  // zur unteren Stelle: dort wird die Sprechgruppe zugeordnet.
-  // Ziele der Lücken (LLH-2432, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“): der
-  // Treffer springt per Feldmarke auf das Feld, an dem die Angabe fehlt. Die Stellen der Tabelle
-  // führen weiter auf den Datensatz (`funkplanTabelle.ts`).
-  const lueckeAbschnittZiel = (aid: number) =>
-    einsatzabschnittePfad(einsatzId, { abschnitt: aid, feld: 'sprechgruppen' });
-  const lueckeEinheitZiel = (eid: number, feld: EinheitFeld) =>
-    einheitDetailPfad(einsatzId, eid, { feld });
-  const verbindungTreffer = (v: Verbindung): LueckenTreffer => ({
-    key: `${v.unten.art}-${v.unten.id}`,
-    name: `${v.unten.name} → ${v.oben.name}`,
-    ziel:
-      v.unten.art === 'abschnitt'
-        ? lueckeAbschnittZiel(v.unten.id)
-        : lueckeEinheitZiel(v.unten.id, 'sprechgruppen'),
-    element: `${v.unten.art === 'abschnitt' ? 'ab' : 'eh'}-${v.unten.id}`,
-  });
-  // In der Skizze wählt ein Betroffener sein Element (Spec „Lücken am Bild“), sonst führt er weg.
-  const onLueckenWahl = ansicht === 'skizze' ? setGewaehlt : undefined;
-  // Die Sprechgruppen-Lücken handeln am Treffer (LLH-2432). Ohne Schreibweg stehen die Treffer
-  // gesperrt da, und die Zeile nennt, warum: ohne Verbindung mit dem Wortlaut aus `offline/`.
-  const onZuordnen = aktionen ? setZuordnenId : undefined;
   const bearbeitenSprechgruppe =
     bearbeitenId == null
       ? null
@@ -829,17 +708,14 @@ export default function FunkplanPage() {
   const entfernenAngabe: TeilnehmerAngabe = sprechgruppenplan.find((z) => z.id === entfernenId)
     ?.teilnehmer ?? { art: 'unbekannt', fehlend: [] };
 
-  // Lücke „Leitstelle“ (LFH-848, LFH-893): dieselbe Regel wie im Kommunikationsplan. Ohne Stellen
-  // fehlt alles, sonst nur die Skizze; geladen und verbunden steht keine Zeile.
+  // Lücke „Leitstelle“ (LFH-848, LFH-893): dieselbe Regel wie im Kommunikationsplan; im Funkplan
+  // an der Wurzel (`PlanWurzel`), in der Skizze am Element.
   const leitstelle = netz.luecken.leitstelle;
-  // Die Zahl im Kopf des Paneels: dieselbe Rechnung wie das Werkzeug „Funkplan“ der Stab-Seite
-  // (LLH-1124). Fehlt eine Quelle, steht keine Teilsumme da; die Zeilen nennen den Grund.
-  const lueckenZahl = countLuecken(luecken, netz.luecken).anzahl;
-  const leitstelleZeigen = leitstelle.zustand !== 'daten' || leitstelle.fehlt;
   const leitstelleName =
     leitstelle.element != null
       ? (netz.stellen.find((st) => st.key === leitstelle.element)?.bezeichnung ?? null)
       : null;
+  const darfLeitstelleAnlegen = aktionen != null && rechte?.fernmeldewesen === true && !druckt;
 
   return (
     // Druckwurzel (LFH-22): Mechanik in `druck/druck.css`, Eigenheiten in `funkplanPrint.css`.
@@ -875,7 +751,6 @@ export default function FunkplanPage() {
           {/* Das Blatt: Druckkopf, Lücken und Darstellung. In der Skizze trägt es die Klasse des
             Papierformats (A3/A4 quer, `fernmeldewesen/skizze/skizzeDruck.css`); die Anlage steht dahinter. */}
           <div
-            ref={blatt}
             role="tabpanel"
             id={reiterflaecheId}
             aria-label={FERNMELDEWESEN_REITER.find((r) => r.key === ansicht)?.label}
@@ -897,169 +772,6 @@ export default function FunkplanPage() {
 
             {/* Gemeinsamer Kopf der Pläne (LLH-2603) im Druck; am Schirm steht er bei den Reitern. */}
             <PlanKopf {...planKopf} sichtbarkeit="druck" />
-
-            {/* ── Lücken ── im ersten Bild (1366 × 768, Panel offen). Jede Zahl aus denselben
-            Listen wie die Tabelle; ohne Daten „—" mit Grund, nie „0". */}
-            <Paneel
-              titel="Lücken"
-              meta={lueckenZahl != null ? anzahl(lueckenZahl, 'Lücke', 'Lücken') : undefined}
-              style={{
-                marginBlockEnd: token.margin,
-                // Nur in der Skizze: wechselt die Darstellung beim Halten, meldet niemand dessen Ende.
-                minHeight: (ansicht === 'skizze' ? lueckenHoehe : null) ?? undefined,
-              }}
-            >
-              <LueckenZeile
-                titel="Abschnitte ohne Sprechgruppe"
-                luecke={luecken.abschnitteOhneSprechgruppe}
-                treffer={(a) => ({
-                  key: a.id,
-                  name: a.name,
-                  ziel: lueckeAbschnittZiel(a.id),
-                  element: `ab-${a.id}`,
-                  amOrt: { stelle: `ab-${a.id}`, feld: 'sprechgruppe' },
-                })}
-                onWahl={onLueckenWahl}
-              />
-              <LueckenZeile
-                titel="Einheiten ohne Sprechgruppe"
-                luecke={luecken.einheitenOhneSprechgruppe}
-                treffer={(e) => ({
-                  key: e.id,
-                  name: e.name,
-                  ziel: lueckeEinheitZiel(e.id, 'sprechgruppen'),
-                  element: `eh-${e.id}`,
-                  amOrt: { stelle: `eh-${e.id}`, feld: 'sprechgruppe' },
-                })}
-                onWahl={onLueckenWahl}
-              />
-              <LueckenZeile
-                titel="Einheiten ohne Funkrufname"
-                luecke={luecken.einheitenOhneFunkrufname}
-                treffer={(e) => ({
-                  key: e.id,
-                  name: e.name,
-                  ziel: lueckeEinheitZiel(e.id, 'funkrufname'),
-                  element: `eh-${e.id}`,
-                  amOrt: { stelle: `eh-${e.id}`, feld: 'rufname' },
-                })}
-                onWahl={onLueckenWahl}
-              />
-              <LueckenZeile
-                titel="Einheiten ohne Telefon"
-                luecke={luecken.einheitenOhneTelefon}
-                treffer={(e) => ({
-                  key: e.id,
-                  name: e.name,
-                  ziel: lueckeEinheitZiel(e.id, 'telefon'),
-                  element: `eh-${e.id}`,
-                  amOrt: { stelle: `eh-${e.id}`, feld: 'telefon' },
-                })}
-                onWahl={onLueckenWahl}
-              />
-              <LueckenZeile
-                titel="Verbindungen ohne gemeinsame Sprechgruppe"
-                luecke={luecken.verbindungenOhneGemeinsameSprechgruppe}
-                treffer={verbindungTreffer}
-                onWahl={onLueckenWahl}
-              />
-              <LueckenZeile
-                titel="Einsatzlokale Sprechgruppen ohne Zuordnung"
-                luecke={luecken.lokaleSprechgruppenOhneZuordnung}
-                // Eine Sprechgruppe hat keine eigene Seite. Ihre Lücke schließt, wer sie Stellen
-                // zuordnet: die Handlung steht am Treffer (LLH-2432, „Ein Hinweis trägt seinen
-                // Ausweg“), der Dialog nimmt mehrere Stellen in einem Zug.
-                treffer={(s) => ({
-                  key: s.id,
-                  name: s.bezeichnung,
-                  ziel: null,
-                  element: `sg-${s.id}`,
-                  zuordnen: s.id,
-                  zeichen: bedingungszeichenText(s.betriebsart, s.bezeichnung),
-                })}
-                onWahl={onLueckenWahl}
-                onZuordnen={onZuordnen}
-                zuordnenGrund={zuordnenGrund}
-                druckt={druckt}
-              />
-              {/* LFH-893: dieselbe Kanalbelegung wie die Schienen der Skizze; eine einsatzlokale ohne
-              Teilnehmer zählt nur oben bei „ohne Zuordnung“. */}
-              <LueckenZeile
-                titel="Sprechgruppen mit nur einem Teilnehmer"
-                luecke={netz.luecken.schienenMitEinemTeilnehmer}
-                treffer={(s) => ({
-                  key: s.id,
-                  name: s.bezeichnung,
-                  ziel: null,
-                  element: `sg-${s.id}`,
-                  zuordnen: s.id,
-                  zeichen: bedingungszeichenText(s.betriebsart, s.bezeichnung),
-                })}
-                onWahl={onLueckenWahl}
-                onZuordnen={onZuordnen}
-                zuordnenGrund={zuordnenGrund}
-                druckt={druckt}
-                letzte={gegenstelle == null && !leitstelleZeigen}
-              />
-              {leitstelleZeigen && (
-                <PaneelZeile style={gegenstelle == null ? { borderBlockEnd: 'none' } : undefined}>
-                  <div data-lfh="funkplan-luecke">
-                    <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="baseline">
-                      {leitstelle.zustand === 'daten' ? (
-                        <>
-                          <span>Leitstelle: keine Verbindung erfasst</span>
-                          {onLueckenWahl && leitstelle.element && leitstelleName && (
-                            <WahlKnopf
-                              name={leitstelleName}
-                              onWahl={() => onLueckenWahl(leitstelle.element!)}
-                            />
-                          )}
-                          <Link
-                            to={kommunikationsplanPfad(einsatzId)}
-                            style={linkZeilenzielStil(token)}
-                          >
-                            im Kommunikationsplan erfassen
-                          </Link>
-                        </>
-                      ) : (
-                        <>
-                          <span>Leitstelle</span>
-                          <span style={monoStil('monoGross', 500)}>—</span>
-                          <span style={{ color: rollen.gedaempft }}>
-                            {stellen.zustand !== 'daten'
-                              ? `Kommunikationsplan ${ZUSTAND_GRUND[leitstelle.zustand]}`
-                              : `Fernmeldeskizze ${ZUSTAND_GRUND[leitstelle.zustand]}`}
-                          </span>
-                        </>
-                      )}
-                    </Stapel>
-                  </div>
-                </PaneelZeile>
-              )}
-              {/* LFH-849: solange die eigene Führungsstelle nicht erfasst ist (oder nicht vorliegt),
-              steht sie als benannte Lücke da, mit dem Weg zu ihrem Pflegeort. Erfasst ist sie
-              die erste Zeile des Plans. */}
-              {gegenstelle != null && (
-                <PaneelZeile style={{ borderBlockEnd: 'none' }}>
-                  <div data-lfh="funkplan-luecke">
-                    <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="baseline">
-                      <span>{GEGENSTELLE_HINWEIS}</span>
-                      <span style={monoStil('monoGross', 500)}>—</span>
-                      <span style={{ color: rollen.gedaempft }}>{gegenstelle}</span>
-                      {/* In derselben Zeile, mit der Trefffläche der übrigen Lücken-Verweise. */}
-                      {quellen.fuehrungsstelle.zustand === 'daten' && (
-                        <Link
-                          to={einsatzdatenPfad(einsatzId, { paneel: 'fuehrungsstelle' })}
-                          style={linkZeilenzielStil(token)}
-                        >
-                          auf Einsatzdaten erfassen
-                        </Link>
-                      )}
-                    </Stapel>
-                  </div>
-                </PaneelZeile>
-              )}
-            </Paneel>
 
             {fehlend.length > 0 && (
               <Typography.Paragraph data-lfh="funkplan-quellen" style={{ color: rollen.gedaempft }}>
@@ -1132,7 +844,6 @@ export default function FunkplanPage() {
                 onDruckFormat={setDruckFormat}
                 druckt={druckt}
                 befehle={befehle}
-                onHalten={onSkizzeHaelt}
                 sprechgruppenplan={sprechgruppenplan}
                 schreibGrund={zuordnenGrund}
                 nurLuecken={planSicht.nurLuecken}
@@ -1158,6 +869,19 @@ export default function FunkplanPage() {
                 bedienung={kanalBedienung}
                 kanal={kanal}
                 wurzel={tabellenWurzel}
+                wurzelZeile={
+                  <PlanWurzel
+                    einsatzId={einsatzId}
+                    gegenstelle={gegenstelle}
+                    fuehrungsstelleGeladen={quellen.fuehrungsstelle.zustand === 'daten'}
+                    leitstelle={leitstelle}
+                    leitstelleName={leitstelleName}
+                    stellenGeladen={stellen.zustand === 'daten'}
+                    onLeitstelleAnlegen={
+                      darfLeitstelleAnlegen ? () => setLeitstelleAnlegen(true) : null
+                    }
+                  />
+                }
               />
             )}
           </div>
@@ -1171,6 +895,17 @@ export default function FunkplanPage() {
             <Typography.Title level={2}>Anlage: Funkplan</Typography.Title>
             <FunkplanTabelleAnsicht tabelle={anlage} druckt bedienung={null} />
           </div>
+        )}
+        {/* „+ Leitstelle“ an der Wurzel des Funkplans (LLH-2603): dieselbe Maske wie in der Skizze. */}
+        {leitstelleAnlegen && aktionen && (
+          <AnlegenDialog
+            art="extern"
+            onExtern={(art, bezeichnung) => aktionen.legeExterneStelleAn(art, bezeichnung)}
+            onKomponente={nurExtern}
+            onBereich={nurExtern}
+            onSprechgruppe={nurExtern}
+            onSchliessen={() => setLeitstelleAnlegen(false)}
+          />
         )}
         {/* Montiert nur, solange er offen ist: Auswahl und Ablehnung beginnen je Öffnen leer. Fällt
             der Schreibweg weg, bleibt er stehen und nennt den Grund; öffnen lässt er sich dann nicht. */}
