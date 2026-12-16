@@ -30,7 +30,7 @@ dessen Freigabe (`istSprungGesperrt('fernmeldewesen')`).
 **Funkplan S6** (LFH-548; seit LLH-2602 Tabelle je Sprechgruppe nach DV 810.3 Anl. 7):
 Unterroute `fernmeldewesen/funkplan` des Moduls (`funkplanPfad`, bis LLH-2601 Startseite); die Seite prüft
 die Freigabe des Fernmeldewesens selbst (ihre Listen hängen an anderen Modulen). Abgeleitet im Client
-(`fernmeldewesen/funkplanTabelle.ts`, Ansicht `FunkplanTabelle.tsx`), kein Endpunkt: je Sprechgruppe ein
+(`fernmeldewesen/funkplanTabelle.ts`, Ansicht `FunkplanTabelleAnsicht.tsx`), kein Endpunkt: je Sprechgruppe ein
 Block (laufende Nummer, Langsechseck nur aus `skizzenZeichen.tsx`, Zweck, Bedingung), Zeilen Lfd a, b, …
 mit Stelle, Rufname, Rolle (leitet: Führungsstelle, sonst der eindeutig oberste Abschnitt), Telefon,
 Bemerkung („auch in n“, „geplant“, „über ‹Abschnitt›“); am Ende „ohne Sprechgruppe“. Menge und Folge der

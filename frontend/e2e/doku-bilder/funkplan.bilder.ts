@@ -19,7 +19,7 @@ import {
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep funkplan`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
- *   tabelle.png             frontend/src/fernmeldewesen/FunkplanTabelle.tsx (Blöcke je Sprechgruppe,
+ *   tabelle.png             frontend/src/fernmeldewesen/FunkplanTabelleAnsicht.tsx (Blöcke je Sprechgruppe,
  *                           Lücken am Ort), frontend/src/pages/FunkplanPage.tsx
  *   eingabe-am-ort.png      frontend/src/fernmeldewesen/eingabeAmOrt/ (Eingabe am Ort, LLH-2600)
  *   skizze.png              frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx

@@ -42,7 +42,7 @@ import {
 } from '../routing/deeplinks';
 import { baueFernmeldenetz, type Fernmeldenetz } from '../fernmeldewesen/fernmeldeskizze';
 import FernmeldeskizzeBild from '../fernmeldewesen/FernmeldeskizzeBild';
-import FunkplanTabelleAnsicht from '../fernmeldewesen/FunkplanTabelle';
+import FunkplanTabelleAnsicht from '../fernmeldewesen/FunkplanTabelleAnsicht';
 import { EingabeAmOrtBereich, useEingabeAmOrt } from '../fernmeldewesen/eingabeAmOrt/EingabeAmOrt';
 import type { AngabenFeld } from '../fernmeldewesen/eingabeAmOrt/kommunikationsangaben';
 import {

@@ -104,7 +104,7 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
   'wetter/VorhersageTabelle.tsx': { anzahl: 4, grund: 'Spaltenbreiten der Vorhersagetabelle' },
   'pages/EinsaetzePage.tsx': { anzahl: 1, grund: 'Statuspunkt der Einsatzkachel' },
   'pages/FahrzeugePage.tsx': { anzahl: 9, grund: 'Spaltenbreiten der Fahrzeugtabelle' },
-  'fernmeldewesen/FunkplanTabelle.tsx': {
+  'fernmeldewesen/FunkplanTabelleAnsicht.tsx': {
     anzahl: 1,
     grund: 'visuell verborgener Spaltenkopf (Clip)',
   },
