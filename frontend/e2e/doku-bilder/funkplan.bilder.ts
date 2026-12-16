@@ -9,14 +9,16 @@ import {
   fotografiere,
   fuehrungsstelleOrtFuellen,
   fuelle,
+  skizze,
   test,
   uhrAnhalten,
 } from './kern';
 
 /**
- * Bilder des Kapitels „Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan“
+ * Bilder des Kapitels „Fernmeldewesen mit Kommunikationsplan, Funkplan und Fernmeldeskizze“
  * (`docs/anwender/kapitel/funkplan.md`). Seit LLH-1180 liegen die Seiten im Modul Fernmeldewesen
- * (Reiter unter dem h1), die Altadressen unter „Stab“ leiten um.
+ * (Reiter unter dem h1), die Altadressen unter „Stab“ leiten um; seit LLH-2601 öffnet das Modul
+ * mit dem Kommunikationsplan.
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep funkplan`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
@@ -29,6 +31,9 @@ import {
  *   kommunikationsplan-handy.png  dieselben, am Handy
  *   verbindung.png          frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx
  *   zuordnen.png            frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx
+ *   ausgeben.png            frontend/src/fernmeldewesen/FassungAusgebenDialog.tsx,
+ *                           frontend/src/fernmeldewesen/useFassungAmPlan.tsx (LLH-2604)
+ *   skizze-ein-datensatz.png  docs/anwender/skizzen/funkplan/ein-datensatz.svg (keine Ansicht)
  *
  * Füllung (D3): der Demo-Einsatz kennt keine Sprechgruppen und keinen Kommunikationsplan. Drei
  * einsatzlokale Sprechgruppen, die eigene Führungsstelle, Funkangaben an zwei Abschnitten und
@@ -280,5 +285,23 @@ test.describe(KAPITEL, () => {
     await dialog.getByText('Teilnehmer', { exact: true }).click();
     await page.mouse.move(0, 0);
     await fotografiere(dialog, KAPITEL, 'zuordnen');
+  });
+
+  test('Dialog „Ausgeben …“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
+    await expect(page.locator('[data-lfh="organigramm"]').getByText('0561 123 4567')).toBeVisible();
+    await page.locator('[data-lfh="fassung-ausgeben"]:visible').click();
+    const dialog = page.getByRole('dialog', { name: /^Ausgeben/ });
+    // Erst mit gezählten Lücken und gerechneten Änderungen ist der Dialog bereit.
+    await expect(dialog.locator('[data-lfh="fassung-luecken"][data-anzahl]')).toBeVisible();
+    await page.mouse.move(0, 0);
+    await fotografiere(dialog, KAPITEL, 'ausgeben');
+  });
+
+  test('Skizze Ein Datensatz, drei Pläne', async ({ page }) => {
+    await skizze(page, KAPITEL, 'ein-datensatz');
   });
 });

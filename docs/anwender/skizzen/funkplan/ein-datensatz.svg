@@ -1,0 +1,76 @@
+<!-- Skizze „Ein Datensatz, drei Pläne“ (Kapitel funkplan, Hintergrund „Ein Datensatz, drei
+     Pläne“). Bild: bilder/funkplan/skizze-ein-datensatz.png, erzeugt mit pnpm doku:bilder
+     (LLH-2605). Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="900" height="392" viewBox="0 0 900 392" role="img" aria-label="Ein Datensatz, drei Pläne">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .kasten { fill: var(--lfh-paneel); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .kopf { fill: var(--lfh-kopf); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .zelle { fill: var(--lfh-flaeche-2); stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .marke { fill: var(--lfh-marke); }
+    .skz .fuge { stroke: var(--lfh-linie); stroke-width: 1; }
+    .skz .pfeil { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; }
+    .skz .pfeil-leise { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    .skz .spitze { fill: var(--lfh-bedien); }
+  </style>
+  <defs>
+    <marker id="spitze-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+  </defs>
+
+  <!-- Datensätze -->
+  <rect class="kopf" x="0.5" y="0.5" width="300" height="36"/>
+  <rect class="marke" x="12" y="14" width="8" height="8"/>
+  <text class="aug" x="26" y="22">DATENSÄTZE</text>
+  <rect class="kasten" x="0.5" y="36.5" width="300" height="250"/>
+  <rect class="zelle" x="16.5" y="52.5" width="268" height="36"/>
+  <text x="30" y="75">Führungsstelle</text>
+  <text class="klein" x="160" y="75">Einsatzdaten</text>
+  <rect class="zelle" x="16.5" y="98.5" width="268" height="36"/>
+  <text x="30" y="121">Abschnitt</text>
+  <rect class="zelle" x="16.5" y="144.5" width="268" height="36"/>
+  <text x="30" y="167">Einheit</text>
+  <rect class="zelle" x="16.5" y="190.5" width="268" height="36"/>
+  <text x="30" y="213">Externe Stelle</text>
+  <rect class="zelle" x="16.5" y="236.5" width="268" height="36"/>
+  <text x="30" y="259">Sprechgruppe</text>
+  <text class="klein" x="16" y="308">Rufname, Telefon, Sprechgruppen, Verbindungen</text>
+
+  <!-- Pläne -->
+  <rect class="kopf" x="560.5" y="0.5" width="338" height="36"/>
+  <rect class="marke" x="572" y="14" width="8" height="8"/>
+  <text class="aug" x="586" y="22">PLÄNE</text>
+  <rect class="kasten" x="560.5" y="36.5" width="338" height="250"/>
+  <rect class="zelle" x="576.5" y="52.5" width="306" height="60"/>
+  <text x="590" y="77" font-weight="600">Kommunikationsplan</text>
+  <text class="klein" x="590" y="98">Organigramm · FwDV 800</text>
+  <rect class="zelle" x="576.5" y="128.5" width="306" height="60"/>
+  <text x="590" y="153" font-weight="600">Funkplan</text>
+  <text class="klein" x="590" y="174">Tabelle je Sprechgruppe · DV 810.3</text>
+  <rect class="zelle" x="576.5" y="204.5" width="306" height="60"/>
+  <text x="590" y="229" font-weight="600">Fernmeldeskizze</text>
+  <text class="klein" x="590" y="250">Schaubild · BBK TZ J.5</text>
+
+  <!-- Lesen -->
+  <path class="pfeil" d="M302 160 L 572 82" marker-end="url(#spitze-d)"/>
+  <path class="pfeil" d="M302 160 L 572 158" marker-end="url(#spitze-d)"/>
+  <path class="pfeil" d="M302 160 L 572 234" marker-end="url(#spitze-d)"/>
+  <text class="betont" x="380" y="62">zeigen</text>
+  <text class="klein" x="380" y="78">sofort, in allen drei Plänen</text>
+
+  <!-- Schreiben am Ort -->
+  <path class="pfeil-leise" d="M572 262 C 470 300, 380 300, 302 262" marker-end="url(#spitze-d)"/>
+  <text class="betont" x="370" y="318">Eingabe am Ort</text>
+  <text class="klein" x="370" y="334">schreibt in den Datensatz der Stelle</text>
+
+  <!-- Fassung -->
+  <line class="fuge" x1="0" y1="352" x2="900" y2="352"/>
+  <rect class="zelle" x="560.5" y="360.5" width="338" height="30"/>
+  <text x="574" y="380" font-weight="600">„Ausgeben …“</text>
+  <text class="klein" x="680" y="380">hält den Stand als Fassung fest</text>
+  <path class="pfeil" d="M729 288 L 729 356" marker-end="url(#spitze-d)"/>
+</svg>

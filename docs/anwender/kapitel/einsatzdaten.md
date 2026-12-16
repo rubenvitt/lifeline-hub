@@ -185,7 +185,7 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
 - Die **eigene Führungsstelle** ist der Ort, an dem die Einsatzleitung arbeitet: mobil in einem
   Führungsfahrzeug oder ortsfest in einem Gebäude. Ihre Bezeichnung erscheint in Funkplan,
   Fernmeldeskizze und Organigramm (siehe
-  [Funkplan, Fernmeldeskizze und Kommunikationsplan](funkplan.md)), ihr Standort auf der
+  [Fernmeldewesen](funkplan.md)), ihr Standort auf der
   Lagekarte; bearbeitet wird sie nur hier.
   „Führungsfahrzeuge“ bietet nur disponierte Fahrzeuge an und nur, wenn das Modul Fahrzeuge
   freigegeben ist.
