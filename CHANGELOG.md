@@ -1,3 +1,73 @@
+## [1.0.0-alpha.234](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.233...v1.0.0-alpha.234) (2026-12-16)
+
+### Wichtige Änderungen
+
+- **Datenbank:** Das Datenbankschema wird erweitert, unter anderem um Skizzen, frühere Fassungen von Anrufen, Fassungen der Fernmeldepläne, das Sichtungsverfahren samt Grund und die Empfänger des Helfer-Alarms. Vor dem Update eine Datensicherung anlegen.
+- **Fernmeldewesen:** Die Startseite des Moduls ist jetzt der Kommunikationsplan. Der Funkplan liegt auf einer eigenen Unterseite, die Fernmeldeskizze bleibt dort als Ansicht erreichbar. Der Reiter „Sprechgruppen“ entfällt, der Funkplan zeigt diese Inhalte als Tabelle. Alte Adressen und Lesezeichen leiten automatisch um.
+- **Helfer-Alarm:** Ein entferntes Helfergerät bleibt mit seinem Namen im Verlauf eines Alarms erhalten und erscheint dort als „entfernt“. Bisher gingen seine Empfängerzeilen mit verloren.
+- **Neue Schnittstellen am Hub:**
+  - Skizzen (nur am Hub),
+  - „Frei“-Meldung eines Helfergeräts,
+  - Fassungen der Fernmeldepläne.
+- **Geändert:** Der Abruf der Geräteeinstellungen durch Helfergeräte liefert zusätzlich das von der Organisation vorgegebene Sichtungsverfahren.
+
+### Fernmeldewesen
+
+- **Kommunikationsplan als Organigramm:** Die Einsatzleitung steht im Kasten oben, die Stellen darunter. Am Handy gibt es dafür einen eigenen Lesemodus.
+- **Funkplan je Sprechgruppe:** Statt des Baums zeigt der Funkplan je Sprechgruppe eine Tabelle mit Abschnitt, Einheit und Fahrzeug. Die Kanalbelegung lässt sich dort bedienen. Die Übernahme in Lagebericht oder Befehl schreibt dieselben Blöcke. Der Druck nutzt schmalere feste Spalten, die Stelle bleibt lesbar.
+- **Eingabe am Ort:** Rufname, Sprechgruppe und Telefon von Führungsstelle, Abschnitt oder Einheit lassen sich direkt am Feld erfassen. Fehlende Angaben erscheinen als gestrichelte Lücke. Das Eingabefenster rückt am Tablet ins Bild, wenn es weder über noch unter das Feld passt.
+- **Gemeinsamer Plankopf:**
+  - Kommunikationsplan, Funkplan und Skizze haben einen gemeinsamen Kopf mit Lückenzähler.
+  - Die Pfeile ‹ › springen von Lücke zu Lücke.
+  - „Nur Lücken“ blendet alles andere aus.
+  - Der gewählte Ausschnitt steht in der Adresse.
+- **Lücken in der Skizze:** Jede Lücke steht als gestricheltes Feld am Element, auch im Druck. Fehlt die Leitstelle, erscheint „keine Leitstelle“ am Kasten der Einsatzleitung, von dort lässt sich eine externe Stelle anlegen. Das Paneel „Lücken“ im Funkplan entfällt. Hinweise auf die eigene Führungsstelle und die Leitstelle stehen jetzt an der Wurzel des Plans. Ohne Schreibrecht ist das Feld kein Knopf, ein Klick wählt das Element.
+- **Fassungen der Pläne:**
+  - Mit „Ausgeben …“ wird der aktuelle Stand von Kommunikationsplan, Funkplan und Skizze als nummerierte Fassung eingefroren.
+  - „Fassungen“ listet alle bisherigen Stände. Eine Fassung lässt sich lesend ansehen und drucken, ohne Eingabe am Ort, Kanalbedienung oder Übernahme.
+  - Der Plankopf zeigt die geltende Fassung und „seitdem n Änderungen“.
+  - Jede Ausgabe schreibt einen Eintrag ins Einsatztagebuch. Wer ausgibt, muss alle zugrunde liegenden Quellen lesen dürfen.
+  - Der Kommunikationsplan druckt im Querformat.
+  - Am Handy liegen „Fassungen“ und „Ausgeben …“ unter „Weitere“, die Fassungsliste öffnet dort als Seitenfenster.
+- **Fernmeldeskizze:** Bei „Verbinden mit …“ lassen sich Art der Verbindung und Betriebsart einer neuen Sprechgruppe per Tastatur wählen und filtern (Pfeile, Enter, Esc). Nach dem Schließen des Dialogs bekommt die Stelle wieder den Fokus. Der Hilfe-Reiter „Tastenkürzel“ führt die Fernmeldeskizze.
+
+### Informationstelefon
+
+- Aufgenommene Anrufe lassen sich über ⋮ → „Bearbeiten“ nachträglich berichtigen (Anliegen, Notiz, Name, Rückrufnummer, Uhrzeit).
+- Die vorherige Fassung bleibt erhalten und ist über die Marke „bearbeitet“ lesbar.
+- Wurde der Anruf zwischenzeitlich anderweitig geändert, wird die Änderung abgewiesen. Ein offener Rückruf behält seine Nummer.
+- Schwärzung und Spiegel berücksichtigen die früheren Fassungen.
+- Das Zeilenmenü ⋮ steht links unter der Uhrzeit. Am Handy im Handschuh-Betrieb bleiben die Anrufzeilen dadurch niedrig, und mehr Anrufe sind gleichzeitig sichtbar.
+
+### Erinnerungen
+
+- Erinnerungen lassen sich von jeder Stelle aus anlegen, über den Dialog „Neue Erinnerung“ mit Kürzel und Bezug (Strg+Shift+E bzw. ⌘⇧E) und über die Sprungpalette.
+- An Meldungen und Aufträgen gibt es „Erinnerung anlegen“.
+- Offene Erinnerungen erscheinen als eigener Block in den Eingängen und lassen sich dort erledigen.
+- Ein Bezug kann mehrere Karten betreffen. Das Tastenkürzel erscheint nicht mehr über einem fremden Dialog.
+
+### Lagekarte und Skizzen
+
+- **Skizzen ohne Einsatz:** Auf der Karte ohne laufenden Einsatz lässt sich zeichnen. Der Entwurf wird mit „Ablegen“ gespeichert oder mit „Verwerfen“ gelöscht. Abgelegte Skizzen erscheinen in einer Liste.
+- **Skizzen verwalten:** Auf der Skizzenseite lassen sie sich umbenennen, teilen, löschen und in einen laufenden Einsatz oder eine Planung übernehmen. Dafür ist das Recht „Lagekarte“ nötig.
+- **Handy und Tablet:** Unter der Breite „lg“ ist die Leiste mit Ortssuche, Skizzen und Fachebenen jetzt über den Kopf erreichbar.
+- **Automatisches Einpassen:** Beim Öffnen einer Skizze, der Karte einer Planung oder eines Entwurfs passt sich die Karte auf alle Zonen und freien Zeichen ein. Ist nichts gezeichnet, bleibt die Startansicht. Wer die Karte vor dem Laden bewegt, wird danach nicht weggezogen. Das gilt auch für Lagekarte, Geräte-Abschnittskarte und Betroffenenkarte.
+
+### Helfer-App
+
+- **„Frei“ ohne Auftrag:** Wer einen Einsatz über Funk bekommen hat, meldet sich mit einem Tipp auf „Frei“ wieder frei. Der Server setzt Fahrzeug bzw. Einheit auf FMS 1 und die zugeordnete Person auf den ersten verfügbaren Personalstatus, aber nur, was gerade gebunden ist. Bei einer vermittelten Kopplung geht die Meldung an das ELW. Solange ein eigener Auftrag angenommen ist, gibt es den Knopf nicht. Verfügbar für Android und iOS.
+- **Geführte Vorsichtung:** Die Verfahren mSTaRT, PRIOR und tacSTART stehen als Fragenablauf bereit. Das Gerät zeigt einen Vorschlag, den ein Tipp bestätigt. Mit „immer geführt“ lässt sich der Ablauf dauerhaft einschalten. Die Organisation kann das Verfahren vorgeben, das Gerät fragt die Vorgabe bei jedem Aufruf der Startseite ab. Die Sichtung speichert Verfahren und auslösenden Grund, der Hub zeigt beides im Verlauf. Verfügbar für Android und iOS.
+- **Helfer-Alarm:**
+  - Entfernte Geräte bleiben im Verlauf sichtbar (siehe Wichtige Änderungen).
+  - Das Zugangsprotokoll zeigt Helfergruppen als Ziel und bei Umbenennungen „Name: Alt → Neu“.
+  - Die Zustellbestätigung ist robuster bei gleichzeitigen Zugriffen.
+  - Scheitert beim Probealarm das Laden der Push-Anmeldungen, wird die Drosselung zurückgenommen.
+
+### Dokumentation
+
+- Neues Anwenderkapitel „Helfer alarmieren“ mit Gruppen, Probealarm, Antworten, Rückmeldungen, Alarmende und Grenzen.
+- Aktualisiert: Kapitel Funkplan (Lücken am Ort schließen, Fassungen, Kommunikationsplan am Handy), Informationstelefon, Erinnerungen, Skizzen, „Helfer anmelden“ (Frei-Meldung) und die geführte Vorsichtung mit Organisationsvorgabe.
+
 ## [1.0.0-alpha.233](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.232...v1.0.0-alpha.233) (2026-12-13)
 
 ### Wichtige Änderungen
