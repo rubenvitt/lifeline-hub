@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { FernmeldeFassung } from '../api/types';
-import { fassungStatus, geltendeFassung, naechsteNummer, vergleichsFassung } from './fassungStand';
+import {
+  fassungStatus,
+  geltendeFassung,
+  geltendFuerSicht,
+  naechsteNummer,
+  vergleichsFassung,
+} from './fassungStand';
 
 function fassung(
   nummer: number,
@@ -79,5 +85,21 @@ describe('naechsteNummer', () => {
   it('zählt je Einsatz weiter', () => {
     expect(naechsteNummer([])).toBe(1);
     expect(naechsteNummer([fassung(3, '2026-12-15 08:00:00'), fassung(1, 'x')])).toBe(4);
+  });
+});
+
+describe('geltendFuerSicht', () => {
+  it('ein Abschnitt nimmt die neuere von eigener und Gesamtfassung', () => {
+    const liste = [
+      fassung(1, '2026-12-15 08:00:00'),
+      fassung(2, '2026-12-15 10:00:00', 'ab-4'),
+      fassung(3, '2026-12-15 11:00:00'),
+      fassung(4, '2026-12-15 11:30:00', 'ab-5'),
+    ];
+    expect(geltendFuerSicht(liste, null, JETZT)?.nummer).toBe(3);
+    expect(geltendFuerSicht(liste, 'ab-4', JETZT)?.nummer).toBe(3);
+    expect(geltendFuerSicht(liste, 'ab-5', JETZT)?.nummer).toBe(4);
+    expect(geltendFuerSicht(liste, 'ab-6', JETZT)?.nummer).toBe(3);
+    expect(geltendFuerSicht([fassung(2, '2026-12-15 10:00:00', 'ab-4')], 'ab-6', JETZT)).toBeNull();
   });
 });

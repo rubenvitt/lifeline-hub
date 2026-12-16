@@ -36,6 +36,11 @@ export const server = setupServer(
    */
   http.get('/api/helper-devices', () => HttpResponse.json([])),
   /**
+   * Fassungen der Fernmeldepläne (LLH-2604) — keine als Default. Kommunikationsplan, Funkplan und
+   * Skizze fragen sie beim Mount ab; Tests mit Fassungen überschreiben per `server.use()`.
+   */
+  http.get('/api/incidents/:id/staff/comms-editions', () => HttpResponse.json([])),
+  /**
    * Eigene Zeichenbegriffe der Org (LLH-2579) — keine als Default. Die Lagekarte und die
    * Schnellwahl fragen sie beim Mount ab; Tests mit Begriffen überschreiben per `server.use()`.
    */

@@ -9,7 +9,7 @@ import {
 import { einsatzKeys } from '../api/queryKeys';
 import type { FernmeldeFassung, FernmeldeFassungDokument } from '../api/types';
 import { useAdressKennung } from '../routing/useAdressWert';
-import { fassungQuellen } from './fassungQuellen';
+import { fassungQuellen, quellenOhneDaten } from './fassungQuellen';
 import type { NetzQuellen } from './useNetzQuellen';
 
 /**
@@ -44,7 +44,10 @@ export interface FassungsSicht {
   setNummer: (nummer: number | undefined) => void;
   /** Die Kopfdaten der angesehenen Fassung, sobald geladen. */
   fassung: FernmeldeFassung | null;
-  /** Ihre eingefrorenen Quellen; `null`, solange nichts angesehen wird oder das Dokument fehlt. */
+  /**
+   * Ihre eingefrorenen Quellen (beim Laden bzw. Scheitern alle in diesem Zustand); `null`, solange
+   * nichts angesehen wird.
+   */
   quellen: NetzQuellen | null;
   zustand: 'keine' | 'laden' | 'fehler' | 'daten';
   fehler: unknown;
@@ -54,7 +57,18 @@ export function useFassungsSicht(einsatzId: number): FassungsSicht {
   const [nummer, setNummer] = useAdressKennung(FASSUNG_PARAM);
   const dokument = useFassungDokument(einsatzId, nummer);
   const daten = dokument.data;
-  const quellen = useMemo(() => (daten ? fassungQuellen(daten.daten) : null), [daten]);
+  const fehlt = nummer != null && !daten;
+  const gescheitert = dokument.isError;
+  // Solange die angesehene Fassung fehlt, zeigt die Seite nicht den Arbeitsstand an ihrer Stelle.
+  const quellen = useMemo(
+    () =>
+      daten
+        ? fassungQuellen(daten.daten)
+        : fehlt
+          ? quellenOhneDaten(gescheitert ? 'fehler' : 'laden')
+          : null,
+    [daten, fehlt, gescheitert],
+  );
   const fassung = useMemo<FernmeldeFassung | null>(() => {
     if (!daten) return null;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars

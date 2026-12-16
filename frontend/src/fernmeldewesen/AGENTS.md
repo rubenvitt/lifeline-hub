@@ -227,3 +227,11 @@ letzte desselben Ausschnitts, sonst die letzte Gesamtfassung). Die Zeilen gehen 
 (`zeilenFuerDieFassung`, Grenzen des Servers) mit der Fassung zum Server, der sie ins ETB schreibt.
 Am Spiegel (Hub) tragen die Dokumente die IDs des ELW: ein Vergleich mit dem Live-Stand stimmt
 nur an der ausgebenden Instanz.
+An den Seiten: zuerst `useFassungsSicht` (`?fassung=<n>` tauscht die Quellen; solange das
+Dokument lädt oder scheitert, stehen alle Quellen in diesem Zustand, nie der Arbeitsstand an
+seiner Stelle), dann rechnet die Seite wie gewohnt, zuletzt `useFassungAmPlan` (Kopfangabe für
+`PlanKopf.fassung`, Knöpfe „Fassungen“ und „Ausgeben …“, Dialog, Druck nach dem Ausgeben). Beim
+Ansehen ist die Seite lesend: keine Handlungen, keine Kanalbedienung, keine Übernahme,
+`EingabeAmOrtBereich` mit `nurLesen`; der Druckkopf trägt den Stand der Fassung. Der
+Kommunikationsplan druckt quer auf der benannten Seite `kommunikationsplan` (Papier wählt der
+Druckdialog), der Funkplan hoch.

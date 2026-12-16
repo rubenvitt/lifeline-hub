@@ -42,6 +42,7 @@ import type { SprechgruppenZeile } from '../fernmeldewesen/sprechgruppenplan';
 import { einsatzKeys } from '../api/queryKeys';
 import { lagebildKuerzen } from '../offline/lagebildKuerzung';
 import { rechteFuer } from '../test/rechte';
+import type { FassungDaten } from '../fernmeldewesen/fassungQuellen';
 
 vi.mock('../api/einsaetze', () => ({
   ladeEinsatz: vi.fn(),
@@ -683,6 +684,65 @@ describe('FunkplanPage — Plankopf über der Tabelle (LLH-2603)', () => {
     // Abschnitt Süd hat weder Sprechgruppe noch Einheit.
     expect(bloecke()).toEqual(['ohne']);
     expect(stellenIn('ohne')).toEqual(['ab-2']);
+  });
+});
+
+/**
+ * Eine angesehene Fassung (LLH-2604, `?fassung=<n>`): eingefrorene Quellen, die Seite lesend, der
+ * Druckkopf mit dem Stand der Fassung.
+ */
+describe('FunkplanPage — Fassung ansehen (LLH-2604)', () => {
+  const FASSUNG = {
+    id: 1,
+    einsatz_id: 1,
+    nummer: 1,
+    gueltig_ab: '2026-12-15 08:00:00',
+    plaene: ['funkplan' as const],
+    ausschnitt: null,
+    ausschnitt_name: null,
+    seit_nummer: null,
+    aenderungen: [],
+    luecken: 3,
+    stand_at: '2026-12-15 07:55:00',
+    schema_version: 1,
+    erstellt_von: 4,
+    erstellt_at: '2026-12-15 07:55:00',
+  };
+  const DATEN: FassungDaten = {
+    version: 1,
+    stand_at: '2026-12-15 07:55:00',
+    ausgeblendet: [],
+    abschnitte: ABSCHNITTE,
+    einheiten: [{ ...EINHEITEN[0]!, name: '2. Zug' }],
+    fahrzeuge: FAHRZEUGE,
+    sprechgruppen: SPRECHGRUPPEN,
+    fuehrungsstelle: { art: 'mobil', sprechgruppen: [], verbindungen: [], fahrzeug_ids: [] },
+    stellen: [],
+    skizze: skizze(),
+    mitglieder: [],
+  };
+
+  it('zeigt die eingefrorenen Daten ohne Bedienung und Übernahme', async () => {
+    server.use(
+      http.get('/api/incidents/1/staff/comms-editions', () => HttpResponse.json([FASSUNG])),
+      http.get('/api/incidents/1/staff/comms-editions/1', () =>
+        HttpResponse.json({ ...FASSUNG, daten: DATEN }),
+      ),
+    );
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/fernmeldewesen/funkplan" element={<FunkplanPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/fernmeldewesen/funkplan?fassung=1' },
+    );
+    const zeile = await zeileDa('ohne', 'eh-10');
+    await waitFor(() => expect(zeile).toHaveTextContent('2. Zug'));
+    expect(screen.queryByRole('button', { name: /In Lagebericht übernehmen/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /In Befehl übernehmen/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ausgeben …' })).toBeDisabled();
+    // Lücken am Ort stehen als Marke, nicht als Knopf.
+    expect(lueckeAmOrt('eh-10:ohne-sprechgruppe')?.tagName).toBe('SPAN');
+    expect(document.querySelector('[data-lfh="fassung-kopf"]')).toHaveAttribute('data-nummer', '1');
   });
 });
 

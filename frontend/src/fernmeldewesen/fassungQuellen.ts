@@ -1,4 +1,4 @@
-import type { Quelle } from '../api/abrufZustand';
+import type { AbrufZustand, Quelle } from '../api/abrufZustand';
 import type {
   EinsatzFahrzeug,
   Einheit,
@@ -60,21 +60,7 @@ function liste<T>(daten: readonly T[] | undefined, gesperrt: boolean): Quelle<T>
  * nicht das Alter eines Caches. `freigaben` fehlt: die Fassung trägt ihre Sperren selbst.
  */
 export function fassungQuellen(daten: unknown): NetzQuellen {
-  if (!istLesbar(daten)) {
-    const leer = { zustand: 'gesperrt' as const, daten: [] };
-    return {
-      abschnitte: leer,
-      einheiten: leer,
-      fahrzeuge: leer,
-      sprechgruppen: leer,
-      stellen: leer,
-      mitglieder: leer,
-      fuehrungsstelle: { zustand: 'gesperrt', daten: null },
-      skizze: { zustand: 'gesperrt', daten: null },
-      freigaben: undefined,
-      zeitstempel: [],
-    };
-  }
+  if (!istLesbar(daten)) return quellenOhneDaten('gesperrt');
   const aus = new Set(daten.ausgeblendet);
   return {
     abschnitte: liste(daten.abschnitte, aus.has('abschnitte')),
@@ -85,6 +71,23 @@ export function fassungQuellen(daten: unknown): NetzQuellen {
     mitglieder: liste(daten.mitglieder, false),
     fuehrungsstelle: { zustand: 'daten', daten: daten.fuehrungsstelle },
     skizze: { zustand: 'daten', daten: daten.skizze },
+    freigaben: undefined,
+    zeitstempel: [],
+  };
+}
+
+/** Alle Quellen im selben Zustand ohne Daten: Fassung lädt, scheitert oder ist unlesbar. */
+export function quellenOhneDaten(zustand: Exclude<AbrufZustand, 'daten'>): NetzQuellen {
+  const leer = { zustand, daten: [] };
+  return {
+    abschnitte: leer,
+    einheiten: leer,
+    fahrzeuge: leer,
+    sprechgruppen: leer,
+    stellen: leer,
+    mitglieder: leer,
+    fuehrungsstelle: { zustand, daten: null },
+    skizze: { zustand, daten: null },
     freigaben: undefined,
     zeitstempel: [],
   };

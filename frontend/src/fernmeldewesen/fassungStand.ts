@@ -79,3 +79,19 @@ export function vergleichsFassung(
 export function naechsteNummer(fassungen: readonly FernmeldeFassung[]): number {
   return (letzte(fassungen)?.nummer ?? 0) + 1;
 }
+
+/**
+ * Die Fassung, die für eine Sicht gilt: bei „Gesamt“ die geltende Gesamtfassung, bei einem
+ * Abschnitt die neuere von seiner geltenden und der geltenden Gesamtfassung (eine Gesamtfassung
+ * umfasst jeden Abschnitt).
+ */
+export function geltendFuerSicht(
+  fassungen: readonly FernmeldeFassung[],
+  ausschnitt: string | null,
+  jetztMs: number,
+): FernmeldeFassung | null {
+  const gesamt = geltendeFassung(fassungen, null, jetztMs);
+  if (ausschnitt == null) return gesamt;
+  const eigene = geltendeFassung(fassungen, ausschnitt, jetztMs);
+  return letzte([eigene, gesamt].filter((f): f is FernmeldeFassung => f != null));
+}

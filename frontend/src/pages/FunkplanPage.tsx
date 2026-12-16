@@ -90,6 +90,8 @@ import {
 } from '../fernmeldewesen/skizze/lueckenZiele';
 import { useLueckenFolgeImDom, useLueckenFolgeListe } from '../fernmeldewesen/useLueckenFolge';
 import { usePlanSicht } from '../fernmeldewesen/usePlanSicht';
+import { FASSUNG_NICHT_AENDERBAR, useFassungAmPlan } from '../fernmeldewesen/useFassungAmPlan';
+import { useFassungsSicht } from '../fernmeldewesen/useFassungen';
 import { anzahl } from '../anzeige/anzahl';
 import type { SkizzenAktionen } from '../fernmeldewesen/skizzenAktionen';
 import {
@@ -483,7 +485,12 @@ export default function FunkplanPage() {
   // Seite ohnehin nichts) UND der Server ihr Modul freigibt. Keys nach `PFAD_KEY`. Die Quellen des
   // Netzes teilt die Seite mit der Skizze als Anlage (`fernmeldewesen/useNetzQuellen.ts`).
   const ohneVerbindung = useOhneVerbindung();
-  const netzQuellen = useNetzQuellen(einsatzId, freigabe, ohneVerbindung);
+  const live = useNetzQuellen(einsatzId, freigabe, ohneVerbindung);
+  // Eine angesehene Fassung (`?fassung=<n>`, LLH-2604) tauscht die Quellen; die Seite ist dann
+  // lesend: keine Eingabe am Ort, keine Kanalbedienung, keine Übernahme.
+  const fassungsSicht = useFassungsSicht(einsatzId);
+  const ansehen = fassungsSicht.nummer != null;
+  const netzQuellen = fassungsSicht.quellen ?? live;
   const {
     abschnitte,
     einheiten,
@@ -507,8 +514,8 @@ export default function FunkplanPage() {
 
   // Das Netz EINMAL (LFH-893): Skizze, Lücken-Paneel und Übernahme lesen dasselbe. Die Rechte je
   // Quelle bestimmen, was die Fläche anbietet; ohne Verbindung bietet sie nichts an.
-  const darfSkizzeSchreiben =
-    darfImEinsatzSchreiben(einsatzQuery.data, 'fernmeldewesen') && !ohneVerbindung;
+  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data, 'fernmeldewesen');
+  const darfSkizzeSchreiben = darfSchreiben && !ohneVerbindung && !ansehen;
   const rechte = useMemo(
     () => (darfSkizzeSchreiben ? skizzenRechte(einsatzQuery.data, benutzer, freigaben) : undefined),
     [darfSkizzeSchreiben, einsatzQuery.data, benutzer, freigaben],
@@ -684,13 +691,15 @@ export default function FunkplanPage() {
   // Warum der Schreibweg fehlt (LLH-2432): ohne Verbindung mit dem Wortlaut aus `offline/`.
   const zuordnenGrund = aktionen
     ? null
-    : ohneVerbindung
-      ? OHNE_VERBINDUNG_NICHT_AENDERBAR
-      : KEIN_SCHREIBRECHT_IM_EINSATZ;
+    : ansehen
+      ? FASSUNG_NICHT_AENDERBAR
+      : ohneVerbindung
+        ? OHNE_VERBINDUNG_NICHT_AENDERBAR
+        : KEIN_SCHREIBRECHT_IM_EINSATZ;
   // Die Bedienung der Kanalbelegung (LLH-2413); im Druck keine Aktionen, die Spalte entfällt.
   const kanalBedienung = useMemo<KanalBedienung | null>(
     () =>
-      druckt
+      druckt || ansehen
         ? null
         : {
             aktionen,
@@ -700,7 +709,7 @@ export default function FunkplanPage() {
             onBearbeiten: setBearbeitenId,
             onEntfernen: setEntfernenId,
           },
-    [druckt, aktionen, zuordnenGrund, netz],
+    [druckt, ansehen, aktionen, zuordnenGrund, netz],
   );
   // Kanalbelegung (LFH-848 D8): Teilnehmer sind auch externe Stellen und Komponenten (LFH-893).
   // Der Funkplan baut seine Blöcke daraus, die Skizze liest die Vollständigkeit der Teilnehmer,
@@ -730,10 +739,36 @@ export default function FunkplanPage() {
   );
   const tabellenWurzel = useRef<HTMLDivElement | null>(null);
   const tabellenFolge = useLueckenFolgeImDom(tabellenWurzel);
+  // ── Fassungen (LLH-2604): Kopf, „Fassungen“, „Ausgeben …“ ───────────────────────────────────
+  const lueckenFuer = useCallback(
+    (kennung: string | null) => {
+      const a = bildeAusschnitt(
+        { abschnitte, einheiten, fuehrungsstelle, stellen, skizze: skizzenDaten },
+        kennung,
+      );
+      const imA = lueckenImAusschnitt(luecken, netz.luecken, a);
+      return countLuecken(imA.luecken, imA.netz);
+    },
+    [abschnitte, einheiten, fuehrungsstelle, stellen, skizzenDaten, luecken, netz.luecken],
+  );
+  const fassung = useFassungAmPlan({
+    einsatzId,
+    frei: freigabe.zustand === 'frei',
+    sicht: fassungsSicht,
+    live,
+    plan: ansicht === 'skizze' ? 'skizze' : 'funkplan',
+    ausschnitt: ausschnitt?.kennung ?? null,
+    setAusschnitt: planSicht.setAusschnitt,
+    ausschnittOptionen: ausschnittWahl,
+    darfSchreiben,
+    ohneVerbindung,
+    lueckenFuer,
+  });
   // Gemeinsamer Kopf der Pläne (LLH-2603): Lückenzähler mit ‹ ›, „Nur Lücken“, Ausschnitt. Im
   // Funkplan springt ‹ › über die Lücken am Ort der Tabelle (LLH-2602).
   const planKopf: PlanKopfProps = {
-    grund: ansicht === 'tabelle' && !druckt ? zuordnenGrund : null,
+    fassung: fassung.kopf,
+    grund: ansicht === 'tabelle' && !druckt && !ansehen ? zuordnenGrund : null,
     luecken: lueckenImKopf,
     folge: ansicht === 'skizze' ? skizzenFolge : tabellenFolge,
     nurLuecken: planSicht.nurLuecken,
@@ -768,10 +803,12 @@ export default function FunkplanPage() {
   // freigegeben (Freigaben vom Server, LFH-669). Solange eine Quelle lädt, stünde „lädt“ im
   // unveränderlichen Bericht.
   const darfUebernehmen =
+    !ansehen &&
     darfImEinsatzSchreiben(einsatz, 'lageberichte') &&
     istKeyFreigegeben('lageberichte', freigabe.freigaben);
   // Befehle hängen am Modul Aufträge (`src/routes/befehl.rs`, `MODUL_KEY`).
   const darfInBefehl =
+    !ansehen &&
     darfImEinsatzSchreiben(einsatz, 'auftraege') &&
     istKeyFreigegeben('auftraege', freigabe.freigaben);
   const quellenLaden = [...Object.values(quellen), stellen, skizzenDaten].some(
@@ -849,6 +886,7 @@ export default function FunkplanPage() {
         meta={umfang || undefined}
         dataUpdatedAt={datenstand}
         weitere={{ name: 'Weitere Aktionen zum Fernmeldewesen', eintraege: druckWege }}
+        aktionen={fassung.knoepfe}
         breadcrumb={
           <Breadcrumb
             items={[
@@ -871,7 +909,10 @@ export default function FunkplanPage() {
         />
         {/* Die Eingabe am Ort (LLH-2600): Rufname, Telefon und Sprechgruppe einer Stelle werden
             am Funkplan selbst gepflegt; höchstens eine offene Eingabe je Seite. */}
-        <EingabeAmOrtBereich einsatzId={einsatzId}>
+        <EingabeAmOrtBereich
+          einsatzId={einsatzId}
+          nurLesen={ansehen ? FASSUNG_NICHT_AENDERBAR : null}
+        >
           {/* Das Blatt: Druckkopf, Lücken und Darstellung. In der Skizze trägt es die Klasse des
             Papierformats (A3/A4 quer, `fernmeldewesen/skizze/skizzeDruck.css`); die Anlage steht dahinter. */}
           <div
@@ -889,7 +930,10 @@ export default function FunkplanPage() {
               zeilen={[
                 {
                   etikett: 'Stand',
-                  wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen),
+                  wert: zeitpunkt(
+                    fassung.stand ?? datenstandAufServeruhr(datenstand),
+                    konventionen,
+                  ),
                 },
                 ...(umfang ? [{ etikett: 'Umfang', wert: umfang }] : []),
               ]}
