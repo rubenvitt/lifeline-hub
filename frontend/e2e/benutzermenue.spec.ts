@@ -55,6 +55,9 @@ async function anmelden(page: Page, nutzer: Nutzer): Promise<string> {
       : undefined;
   const konto = await wechsleZuRolle(page, nutzer, einsatzId);
   await orgHinweiseAus(page);
+  // Was zwischen dem Quittieren in `wechsleZuRolle` und dem Abschalten kam, steht sonst offen in
+  // der Zone (alpha-Lauf 16.12.: „Helligkeit“ zu 52 % im Fenster).
+  await benachrichtigungenQuittieren(konto);
   return konto.benutzername;
 }
 
