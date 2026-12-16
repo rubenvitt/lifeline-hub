@@ -84,6 +84,7 @@ import {
   parseAbschnitteAnsicht,
   parseAbschnittFeld,
   parseEinheitFeld,
+  isFruehereSprechgruppenAnsicht,
   parseFunkplanAnsicht,
   meldungenPfad,
   lagemeldungenPfad,
@@ -887,27 +888,24 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     expect(infotelefonPfad(E, { neu: true })).toBe('/einsaetze/5/infotelefon?neu=1');
   });
 
-  it('kommunikationsplanPfad liegt im Fernmeldewesen (LFH-848, LLH-1180)', () => {
-    expect(kommunikationsplanPfad(E)).toBe('/einsaetze/5/fernmeldewesen/kommunikationsplan');
+  it('kommunikationsplanPfad ist die Modulroute des Fernmeldewesens (LFH-848, LLH-2601)', () => {
+    expect(kommunikationsplanPfad(E)).toBe('/einsaetze/5/fernmeldewesen');
   });
-  it('funkplanPfad ist die Modulroute des Fernmeldewesens (LFH-548, LLH-1180)', () => {
-    expect(funkplanPfad(E)).toBe('/einsaetze/5/fernmeldewesen');
+  it('funkplanPfad ist die Unterroute funkplan des Fernmeldewesens (LFH-548, LLH-2601)', () => {
+    expect(funkplanPfad(E)).toBe('/einsaetze/5/fernmeldewesen/funkplan');
   });
   it('funkplanPfad mit ?ansicht= (Fernmeldeskizze, LFH-625)', () => {
     expect(funkplanPfad(E, { ansicht: 'skizze' })).toBe(
-      '/einsaetze/5/fernmeldewesen?ansicht=skizze',
+      '/einsaetze/5/fernmeldewesen/funkplan?ansicht=skizze',
     );
   });
-  it('parseFunkplanAnsicht liest alle drei Darstellungen und verwirft einen unbekannten Wert GANZ', () => {
+  it('parseFunkplanAnsicht liest beide Darstellungen und verwirft einen unbekannten Wert GANZ', () => {
     expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=skizze'))).toBe('skizze');
     expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=tabelle'))).toBe('tabelle');
-    // Dritte Darstellung „Sprechgruppen“ (LFH-848 D8).
-    expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=sprechgruppen'))).toBe(
-      'sprechgruppen',
-    );
-    expect(funkplanPfad(E, { ansicht: 'sprechgruppen' })).toBe(
-      '/einsaetze/5/fernmeldewesen?ansicht=sprechgruppen',
-    );
+    // Die frühere Darstellung „Sprechgruppen“ ist im Funkplan aufgegangen (LLH-2602).
+    expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=sprechgruppen'))).toBeUndefined();
+    expect(isFruehereSprechgruppenAnsicht(new URLSearchParams('ansicht=sprechgruppen'))).toBe(true);
+    expect(isFruehereSprechgruppenAnsicht(new URLSearchParams('ansicht=tabelle'))).toBe(false);
     expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=quatsch'))).toBeUndefined();
     expect(parseFunkplanAnsicht(new URLSearchParams('ansicht=toString'))).toBeUndefined();
     expect(parseFunkplanAnsicht(new URLSearchParams(''))).toBeUndefined();

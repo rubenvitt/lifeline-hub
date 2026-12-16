@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { theme } from 'antd';
 import { Segmentleiste } from '../components/instrument';
 import { useNavigate } from 'react-router';
@@ -6,20 +7,23 @@ import { funkplanPfad, kommunikationsplanPfad, type FunkplanAnsicht } from '../r
 /** Ein Reiter des Moduls: eine Darstellung des Funkplans oder der Kommunikationsplan. */
 export type FernmeldewesenReiterKey = FunkplanAnsicht | 'kommunikationsplan';
 
-/** Die Reiter in der Reihenfolge der Spec `fernmeldewesen` („Modulseite mit vier Reitern“). */
+/**
+ * Die Reiter in der Folge des Entwurfs LLH-2309 (LLH-2601): Kommunikationsplan · Funkplan ·
+ * Fernmeldeskizze; der Kommunikationsplan ist die Startseite des Moduls. Der frühere Reiter
+ * „Sprechgruppen“ ist mit LLH-2602 im Funkplan aufgegangen (je Sprechgruppe ein Block).
+ */
 export const FERNMELDEWESEN_REITER: readonly { key: FernmeldewesenReiterKey; label: string }[] = [
+  { key: 'kommunikationsplan', label: 'Kommunikationsplan' },
   { key: 'tabelle', label: 'Funkplan' },
   { key: 'skizze', label: 'Fernmeldeskizze' },
-  { key: 'sprechgruppen', label: 'Sprechgruppen' },
-  { key: 'kommunikationsplan', label: 'Kommunikationsplan' },
 ];
 
 /**
  * Reiterleiste des Moduls Fernmeldewesen (LLH-1180, design.md D5) unter dem h1 „Fernmeldewesen“.
- * Funkplan, Fernmeldeskizze und Sprechgruppen sind Darstellungen EINER Seite: dort setzt ein Reiter
+ * Funkplan und Fernmeldeskizze sind Darstellungen EINER Seite: dort setzt ein Reiter
  * nur die Darstellung (`onDarstellung`); die Seite hält sie als `?ansicht=` in der Adresse, ohne
- * Verlaufsschritt (LLH-1432). Der Kommunikationsplan ist eine eigene Route; von dort führt ein
- * Darstellungsreiter mit `?ansicht=` auf den Funkplan.
+ * Verlaufsschritt (LLH-1432). Der Kommunikationsplan ist die Modulroute (LLH-2601); von dort
+ * führt ein Darstellungsreiter mit `?ansicht=` auf den Funkplan (`…/fernmeldewesen/funkplan`).
  *
  * Nur die Leiste: der Inhalt steht darunter in der Seite, damit Druckwurzel und Seitenkopf bei der
  * Seite bleiben; trägt sie die Rolle `tabpanel`, nennt `flaecheId` ihre Id. Die Leiste ist eine
@@ -32,6 +36,7 @@ export default function FernmeldewesenReiter({
   onDarstellung,
   className,
   flaecheId,
+  zusatz,
 }: {
   einsatzId: number;
   aktiv: FernmeldewesenReiterKey;
@@ -40,6 +45,8 @@ export default function FernmeldewesenReiter({
   /** Nur auf dem Funkplan: setzt die Darstellung, statt zu navigieren. */
   onDarstellung?: (ansicht: FunkplanAnsicht) => void;
   className?: string;
+  /** Rechts in derselben Zeile: der Kopf der Pläne (`PlanKopf`, LLH-2603). */
+  zusatz?: ReactNode;
 }) {
   const navigate = useNavigate();
   const { token } = theme.useToken();
@@ -54,7 +61,7 @@ export default function FernmeldewesenReiter({
       navigate(funkplanPfad(einsatzId, { ansicht: reiter === 'tabelle' ? undefined : reiter }));
     }
   };
-  return (
+  const leiste = (
     <Segmentleiste<FernmeldewesenReiterKey>
       rolle="tablist"
       // Der Kommunikationsplan ist eine eigene Route: die Pfeiltaste bewegt nur den Fokus, Enter
@@ -67,14 +74,31 @@ export default function FernmeldewesenReiter({
         wert: r.key,
         label: r.label,
         // `aria-controls` nur, wo der Inhalt des Reiters auf dieser Seite steht: auf dem Funkplan
-        // die drei Darstellungen, sonst nur der aktive Reiter.
+        // beide Darstellungen, sonst nur der aktive Reiter.
         steuert:
           r.key === aktiv || (onDarstellung && r.key !== 'kommunikationsplan')
             ? flaecheId
             : undefined,
       }))}
-      className={className}
-      style={{ marginBottom: token.margin }}
+      className={zusatz ? undefined : className}
+      style={{ marginBottom: zusatz ? 0 : token.margin }}
     />
+  );
+  if (!zusatz) return leiste;
+  return (
+    <div
+      className={className}
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: token.marginSM,
+        marginBottom: token.margin,
+      }}
+    >
+      {leiste}
+      {zusatz}
+    </div>
   );
 }

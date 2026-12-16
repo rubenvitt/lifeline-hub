@@ -3,7 +3,6 @@ import {
   etbPfad,
   fahrzeugePfad,
   funkplanPfad,
-  kommunikationsplanPfad,
   personenPfad,
 } from '../routing/deeplinks';
 import {
@@ -67,19 +66,29 @@ export interface Sprungmarke {
 
 /**
  * Die Ansichten des Fernmeldewesens (LLH-1180, design.md D10) als Marken direkt hinter
- * „Fernmeldewesen“: die Fernmeldeskizze und der Kommunikationsplan. Den Funkplan öffnet das Modul
- * selbst, eine Marke dafür wäre doppelt. Sperre und Sichtbarkeit erben sie vom Fernmeldewesen.
- * Die Funk-Schlagworte hängen an der Skizze, damit „tmo“ oder „sprechgruppe“ in der Palette
- * weiter in die Fernmeldeansicht führt; „funk“ selbst nicht, das trifft das Modul über seine
- * Beschreibung („Funkplan, …“) als ersten Treffer (Spec `sprungpalette`).
+ * „Fernmeldewesen“: Funkplan und Fernmeldeskizze. Den Kommunikationsplan öffnet das Modul selbst
+ * (Startseite seit LLH-2601), eine Marke dafür wäre doppelt; seine Suchworte trägt das Modul.
+ * Sperre und Sichtbarkeit erben die Marken vom Fernmeldewesen. Die Funk-Schlagworte hängen an der
+ * Skizze, damit „tmo“ oder „sprechgruppe“ in der Palette weiter in die Fernmeldeansicht führt;
+ * „funk“ trifft die Marke „Funkplan“ über ihren Namen (Spec `sprungpalette`).
  */
 const FERNMELDEWESEN_MARKEN: Sprungmarke[] = [
+  {
+    key: 'funkplan',
+    kategorie: 'kommunikation',
+    label: 'Funkplan',
+    zielModul: 'fernmeldewesen',
+    nach: 'fernmeldewesen',
+    hinweis: 'Fernmeldewesen · Funkplan',
+    schlagworte: ['funkplan', 'funkrufname', 'lücken', 's6'],
+    pfad: (einsatzId) => funkplanPfad(einsatzId),
+  },
   {
     key: 'fernmeldeskizze',
     kategorie: 'kommunikation',
     label: 'Fernmeldeskizze',
     zielModul: 'fernmeldewesen',
-    nach: 'fernmeldewesen',
+    nach: 'funkplan',
     hinweis: 'Fernmeldewesen · Skizze',
     schlagworte: [
       'skizze',
@@ -93,16 +102,6 @@ const FERNMELDEWESEN_MARKEN: Sprungmarke[] = [
       's6',
     ],
     pfad: (einsatzId) => funkplanPfad(einsatzId, { ansicht: 'skizze' }),
-  },
-  {
-    key: 'kommunikationsplan',
-    kategorie: 'kommunikation',
-    label: 'Kommunikationsplan',
-    zielModul: 'fernmeldewesen',
-    nach: 'fernmeldeskizze',
-    hinweis: 'Fernmeldewesen · Kommunikationsplan',
-    schlagworte: ['telefon', 'rufnummer', 'leitstelle', 'erreichbarkeit', 's6'],
-    pfad: kommunikationsplanPfad,
   },
 ];
 

@@ -594,8 +594,9 @@ export const modulRegistry: ModulEintrag[] = [
     beschreibung: 'Eingang, Ausgang, Bearbeitung',
     zaehlerQuelle: 'meldungen',
   },
-  // LLH-1180: S6 als eigenes Modul (auch im ELW 1). Die
-  // Beschreibung trägt „Funkplan“ vorn, damit „Funk“ in der Palette trifft (40 Zeichen, D1).
+  // LLH-1180: S6 als eigenes Modul (auch im ELW 1). Die Beschreibung ist Spec (40 Zeichen, D1).
+  // Startseite ist seit LLH-2601 der Kommunikationsplan; die Suchworte seiner früheren Marke
+  // trägt das Modul.
   {
     key: 'fernmeldewesen',
     kategorie: 'kommunikation',
@@ -605,6 +606,7 @@ export const modulRegistry: ModulEintrag[] = [
     hilfeKapitel: 'funkplan',
     status: 'fertig',
     beschreibung: 'Funkplan, Skizze, Kommunikationsplan',
+    schlagworte: ['Telefon', 'Rufnummer', 'Leitstelle', 'S6'],
   },
   {
     // i6k6mzed (design.md D3): eigenes Modul, ohne Modulzähler. Die

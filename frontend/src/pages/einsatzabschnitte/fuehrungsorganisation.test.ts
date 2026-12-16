@@ -3,7 +3,6 @@ import { createElement } from 'react';
 import { render } from '@testing-library/react';
 import Markdown from '../../components/Markdown';
 import type { Einheit, Einsatzabschnitt } from '../../api/types';
-import { baueFunkplan, type FunkplanZeile } from '../../fernmeldewesen/funkplan';
 import type { EinsatzleiterDarstellung } from '../../einsatz/einsatzleiter';
 import { abschnittStaerken } from './abschnittStaerke';
 import {
@@ -56,9 +55,6 @@ function einheit(
 type Schluesselbaum = [string, Schluesselbaum[]];
 function schluessel(k: OrgKnoten): Schluesselbaum {
   return [k.key, k.kinder.map(schluessel)];
-}
-function funkplanSchluessel(z: FunkplanZeile): Schluesselbaum {
-  return [z.key, (z.children ?? []).filter((c) => c.art !== 'fahrzeug').map(funkplanSchluessel)];
 }
 
 function findKnoten(knoten: readonly OrgKnoten[], key: string): OrgKnoten | undefined {
@@ -421,38 +417,6 @@ describe('buildFuehrungsorganisation — abgestellte Untereinheit (LLH-1744)', (
     expect(text).toContain(
       '**Sanitätsgruppe UHS** · kein Rufname · Leitung nicht besetzt · Stärke 0/1/1//2 · aus Sanitätszug',
     );
-  });
-});
-
-describe('buildFuehrungsorganisation — dieselbe Platzierung wie der Funkplan', () => {
-  it('ergibt denselben Abschnitt/Einheit-Baum wie baueFunkplan ohne Fahrzeuge', () => {
-    const abschnitte = [
-      abschnitt(1),
-      abschnitt(2, { ueber_abschnitt_id: 1 }),
-      abschnitt(3, { ueber_abschnitt_id: 42 }),
-      abschnitt(4),
-    ];
-    const einheiten = [
-      einheit(10, { abschnitt_id: 1 }),
-      // Ohne eigenen Abschnitt: eine abgestellte Untereinheit stünde im Organigramm unter ihrem
-      // Abschnitt, im Funkplan am Verband (LLH-1744, eigener Test oben).
-      einheit(11, { abschnitt_id: null, ueber_einheit_id: 10 }),
-      einheit(12, { abschnitt_id: 2 }),
-      einheit(13, { abschnitt_id: null }),
-      einheit(14, { abschnitt_id: 3, ueber_einheit_id: 99 }),
-    ];
-    const daten = <T>(d: T[]) => ({ zustand: 'daten' as const, daten: d });
-    const funkplan = baueFunkplan({
-      abschnitte: daten(abschnitte),
-      einheiten: daten(einheiten),
-      fahrzeuge: daten([]),
-      personal: daten([]),
-      sprechgruppen: daten([]),
-      // Ohne erfasste Führungsstelle: sie stünde sonst als Zeile vor den Wurzeln (LFH-849).
-      fuehrungsstelle: { zustand: 'daten', daten: null },
-    });
-    const org = buildFuehrungsorganisation(abschnitte, einheiten);
-    expect(org.wurzeln.map(schluessel)).toEqual(funkplan.map(funkplanSchluessel));
   });
 });
 

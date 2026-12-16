@@ -14,7 +14,6 @@ import {
   type EinheitReiter,
 } from './einheit-fixture';
 import { SPERR_SZENARIEN, seedKraefteGesperrt, sperrzweigSteht } from './kraefte-sperre-fixture';
-import { baumLage, pruefeHaengendenEinzug } from './baum-einzug-kern';
 import { tippe } from './fernmeldeskizze-kern';
 import { seedeVorlage } from './vorlage-kern';
 import { weitereAusloeser, weitereOeffnen } from './nebenweg-kern';
@@ -1828,14 +1827,21 @@ test('Informationstelefon (Beobachter): der Verweis „Vermisste“ folgt der St
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
 });
 
-/** Abschnitt, Einheit und Fahrzeug: drei Titel-Links in der Tabelle. */
-const FUNKPLAN_TITEL_LINKS = 3;
-/**
- * Mindestens: Abschnitt ohne Sprechgruppe, Einheit ohne Sprechgruppe, Einheit ohne Telefon (seit
- * LLH-1134 zusätzlich Einheit ohne Funkrufname).
- */
+/** Abschnitt und Einheit: zwei Titel-Links in der Tabelle (seit LLH-2602 kein Fahrzeug mehr). */
+const FUNKPLAN_TITEL_LINKS = 2;
+/** Einheit ohne Sprechgruppe, ohne Funkrufname und ohne Telefon (LLH-1134). */
 const FUNKPLAN_LUECKEN_LINKS = 3;
+/**
+ * Lücken am Ort (LLH-2602, `data-luecke`): die drei der Einheit und „nur einer im Netz“ am Block
+ * der Sprechgruppe des Abschnitts.
+ */
+const FUNKPLAN_LUECKEN_AM_ORT = 4;
 
+/**
+ * Ein Abschnitt auf einer einsatzlokalen Sprechgruppe (er leitet sie allein: ⋮ an Block und
+ * Zeile, Lücke „nur einer im Netz“) und eine Einheit ohne Sprechgruppe, Funkrufname und Telefon
+ * im Block „ohne Sprechgruppe“.
+ */
 async function funkplanSaeen(page: Page, einsatzId: string) {
   const post = async (pfad: string, data: unknown) => {
     const antwort = await page.request.post(`/api/incidents/${einsatzId}/${pfad}`, { data });
@@ -1845,14 +1851,42 @@ async function funkplanSaeen(page: Page, einsatzId: string) {
     ).toBeTruthy();
     return ((await antwort.json()) as { id: number }).id;
   };
-  const abschnitt = await post('sectors', { name: 'Abschnitt Nord' });
-  const einheit = await post('units', { name: '1. Zug', abschnitt_id: abschnitt });
-  const fahrzeug = await post('vehicles', { adhoc: { funkrufname: 'Florian 1/42-1' } });
-  const zuordnung = await page.request.put(
-    `/api/incidents/${einsatzId}/units/${einheit}/vehicles/${fahrzeug}`,
+  const sprechgruppe = await post('talk-groups', { bezeichnung: 'TMO 311', betriebsart: 'TMO' });
+  const abschnitt = await post('sectors', {
+    name: 'Abschnitt Nord',
+    sprechgruppe_ids: [sprechgruppe],
+  });
+  await post('units', { name: '1. Zug', abschnitt_id: abschnitt });
+}
+
+/**
+ * Die Bedienziele in der Funkplan-Tabelle (LLH-2602): Titel-Links der Stellen, Lücken am Ort
+ * (Knopf, ohne Schreibrecht ein fokussierbares Feld) und die ⋮ an Blockkopf und Zeile (ohne
+ * Schreibrecht gesperrt, aber da).
+ */
+async function messeFunkplanTabelle(page: Page, dichte: string, soll: number): Promise<string> {
+  const tabelle = page.getByRole('table', { name: 'Funkplan', exact: true });
+  // Datenanker: die Einheit steht im Block „ohne Sprechgruppe“ erst, wenn alle Listen geladen sind.
+  await expect(tabelle.getByRole('link', { name: '1. Zug', exact: true })).toHaveCount(1);
+  const titel = await alleHaltenStufe(
+    tabelle.locator('tr[data-stelle]').getByRole('link'),
+    soll,
+    `Titel-Link (${dichte})`,
+    FUNKPLAN_TITEL_LINKS,
   );
-  expect(zuordnung.ok(), `Zuordnung: ${await zuordnung.text()}`).toBeTruthy();
-  return { einheit };
+  const amOrt = await alleHaltenStufe(
+    tabelle.locator('[data-luecke]'),
+    soll,
+    `Lücke am Ort (${dichte})`,
+    FUNKPLAN_LUECKEN_AM_ORT,
+  );
+  const menue = await alleHaltenStufe(
+    tabelle.getByRole('button', { name: /^Aktionen zu / }),
+    soll,
+    `⋮ (${dichte})`,
+    2,
+  );
+  return `Titel-Link ${titel}, Lücke am Ort ${amOrt}, ⋮ ${menue}`;
 }
 
 /**
@@ -1878,7 +1912,7 @@ async function seitendruckMessen(
   return hoehe;
 }
 
-test('Funkplan: Titel-Links, Lücken-Verweise und Werkzeugknöpfe folgen der Dichte-Staffel 30 / 48 / 72 px', async ({
+test('Funkplan: Titel-Links, Lücken am Ort, ⋮, Lücken-Verweise und Werkzeugknöpfe folgen der Dichte-Staffel 30 / 48 / 72 px', async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -1889,22 +1923,13 @@ test('Funkplan: Titel-Links, Lücken-Verweise und Werkzeugknöpfe folgen der Dic
 
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
-    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen`, dichte);
-    const tabelle = page.getByRole('region', { name: 'Funkplan', exact: true });
+    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen/funkplan`, dichte);
     const luecken = page.getByRole('region', { name: 'Lücken', exact: true });
-    // Datenanker: das Fahrzeug steht erst, wenn alle drei Ebenen geladen sind.
-    await expect(tabelle.getByRole('link', { name: 'Florian 1/42-1' })).toHaveCount(1);
-
-    const titel = await alleHaltenStufe(
-      tabelle.locator('tr.ant-table-row').getByRole('link'),
-      soll,
-      `Titel-Link (${dichte})`,
-      FUNKPLAN_TITEL_LINKS,
-    );
+    const tabelle = await messeFunkplanTabelle(page, dichte, soll);
     const verweise = await alleHaltenStufe(
-      luecken.getByRole('link'),
+      luecken.getByRole('button').or(luecken.getByRole('link')),
       soll,
-      `Lücken-Verweis (${dichte})`,
+      `Lücken-Treffer (${dichte})`,
       FUNKPLAN_LUECKEN_LINKS,
     );
     const uebernahme = await haeltStufe(
@@ -1924,14 +1949,14 @@ test('Funkplan: Titel-Links, Lücken-Verweise und Werkzeugknöpfe folgen der Dic
       soll,
     );
     gemessen.push(
-      `${dichte} (Soll ≥ ${soll}): Titel-Link ${titel}, Lücken-Verweis ${verweise}, ` +
+      `${dichte} (Soll ≥ ${soll}): ${tabelle}, Lücken-Verweis ${verweise}, ` +
         `Übernahme ${uebernahme}, Übernahme Befehl ${befehl}, Drucken ${druck}`,
     );
   }
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
 });
 
-test('Funkplan (Beobachter): Titel-Links, Lücken-Verweise und Drucken folgen der Staffel, die Übernahme fehlt', async ({
+test('Funkplan (Beobachter): Titel-Links, Lücken am Ort, ⋮, Lücken-Verweise und Drucken folgen der Staffel, die Übernahme fehlt', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -1943,21 +1968,20 @@ test('Funkplan (Beobachter): Titel-Links, Lücken-Verweise und Drucken folgen de
 
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
-    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen`, dichte);
-    const tabelle = page.getByRole('region', { name: 'Funkplan', exact: true });
-    await expect(tabelle.getByRole('link', { name: 'Florian 1/42-1' })).toHaveCount(1);
+    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen/funkplan`, dichte);
+    await expect(
+      page.getByRole('table', { name: 'Funkplan', exact: true }).getByRole('link', {
+        name: '1. Zug',
+        exact: true,
+      }),
+    ).toHaveCount(1);
     // Vorbedingung: der Rollenzweig steht, bevor gemessen wird.
     await expect(
       page.getByRole('button', { name: 'In Lagebericht übernehmen' }),
       'Vorbedingung: ohne Schreibrecht keine Übernahme',
     ).toHaveCount(0);
 
-    const titel = await alleHaltenStufe(
-      tabelle.locator('tr.ant-table-row').getByRole('link'),
-      soll,
-      `Titel-Link (${dichte})`,
-      FUNKPLAN_TITEL_LINKS,
-    );
+    const tabelle = await messeFunkplanTabelle(page, dichte, soll);
     const verweise = await alleHaltenStufe(
       page.getByRole('region', { name: 'Lücken', exact: true }).getByRole('link'),
       soll,
@@ -1971,7 +1995,7 @@ test('Funkplan (Beobachter): Titel-Links, Lücken-Verweise und Drucken folgen de
       soll,
     );
     gemessen.push(
-      `${dichte} (Soll ≥ ${soll}): Titel-Link ${titel}, Lücken-Verweis ${verweise}, Drucken ${druck}`,
+      `${dichte} (Soll ≥ ${soll}): ${tabelle}, Lücken-Verweis ${verweise}, Drucken ${druck}`,
     );
   }
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
@@ -1979,73 +2003,15 @@ test('Funkplan (Beobachter): Titel-Links, Lücken-Verweise und Drucken folgen de
 
 // ── Aufklappsymbol der Baumtabellen (LLH-1240) ──────────────────────────────────────────
 //
-// antds Symbol misst fest ~17 px, in jeder Stufe; `Datensicht` setzt es in einen Knopf mit dem
-// Boden der Staffel (`baumSymbolZielStil`): Höhe 30 / 48 / 72, Breite 24 / 48 / 72 wie der
-// Knopfboden (`antdKnopf()`, `minWidth` = `controlHeightSM`). Gemessen am Knopf, nicht am
-// Symbol. Dazu je Stufe der hängende Einzug (`baum-einzug-kern.ts`): das Symbol steht neben der
-// ersten Textzeile, auch wenn der Text ein nackter Text ist („Ohne Einheit“) statt eines Links
-// mit Steuerhöhe — der Textblock einer Elternzeile hält dafür die Höhe des Knopfs und mittet.
+// Entfallen: Seit LLH-2602 (Funkplan als Tabelle je Sprechgruppe) und LLH-2601 (Kommunikationsplan
+// als Organigramm) zeigt keine Seite mehr eine Baumtabelle am Schirm; der Baum des Meldeblatts steht
+// nur auf Papier.
 
-/** Knopfbreite je Stufe, als Literal wie {@link STAFFEL}. */
-const BAUM_ZIEL_BREITE = { kompakt: 24, komfortabel: 48, handschuh: 72 } as const;
-
-/** Eine Baumtabelle je Route: Pfad, Name des Bereichs, Mindestzahl der Knöpfe, Einzugsvergleich. */
-const BAUMTABELLEN = [
-  // Die Seite „Kräfte“ ist seit LLH-2540 eine Tafel ohne Baumtabelle; ihr Baum steht nur auf Papier.
-  // Die Gliederung der Einheiten ging mit LLH-2542 in der Tafel auf.
-  // Abschnitt Nord und 1. Zug.
-  { modul: 'fernmeldewesen', bereich: 'Funkplan', knoepfe: 2, vergleich: 'text' },
-] as const;
-
-test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px im Funkplan', async ({ page }) => {
-  test.setTimeout(180_000);
-  await page.setViewportSize(FUEKW);
-  await anmelden(page);
-  const einsatzId = await einsatzAnlegen(page, `E2E Gate3 ${Date.now()} Baum`);
-  await funkplanSaeen(page, einsatzId);
-
-  const gemessen: string[] = [];
-  for (const { modul, bereich, knoepfe, vergleich } of BAUMTABELLEN) {
-    const je = new Map<string, number>();
-    for (const { dichte, soll } of STAFFEL) {
-      await ladeInDichte(page, `/einsaetze/${einsatzId}/${modul}`, dichte);
-      const tabelle = page.getByRole('region', { name: bereich, exact: true });
-      // Datenanker: der 1. Zug steht erst, wenn die gesäten Daten geladen sind.
-      await expect(tabelle.getByText('1. Zug', { exact: true })).toHaveCount(1);
-      const ziele = tabelle.locator('[data-lfh="datensicht-baum-ziel"]');
-      const hoehe = await alleHaltenStufe(
-        ziele,
-        soll,
-        `${bereich}: Aufklappsymbol (${dichte})`,
-        knoepfe,
-      );
-      let breite = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < (await ziele.count()); i += 1) {
-        const kasten = (await ziele.nth(i).boundingBox())!;
-        expect(
-          kasten.width,
-          `${bereich}: Aufklappsymbol #${i + 1} (${dichte}, gemessen ${kasten.width}px breit, Soll ≥ ${BAUM_ZIEL_BREITE[dichte]})`,
-        ).toBeGreaterThanOrEqual(BAUM_ZIEL_BREITE[dichte] - SUBPIXEL);
-        breite = Math.min(breite, kasten.width);
-      }
-      pruefeHaengendenEinzug(
-        await baumLage(page, `[aria-label="${bereich}"]`),
-        `${bereich} (${dichte})`,
-        vergleich,
-      );
-      je.set(`${dichte} Aufklappsymbol`, hoehe);
-      gemessen.push(`${bereich} ${dichte} (Soll ≥ ${soll}): ${breite}×${hoehe}`);
-    }
-    gegenprobe(je, 'Aufklappsymbol');
-  }
-  test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
-});
-
-// ── Kommunikationsplan S6 (LFH-848) ──────────────────────────────────────────────────
+// ── Kommunikationsplan S6 (LFH-848, Organigramm seit LLH-2601) ─────────────────────────────
 //
-// Wählbare Nummern (`tel:`) als handgebaute Bedienziele (`linkZeilenzielStil`), die Titel-Links
-// abgeleiteter Zeilen, „+ Verbindung“, der Menüauslöser und die Seitenknöpfe. Der Beobachter
-// misst ohne Aktionsspalte und ohne „Stelle hinzufügen“.
+// Wählbare Nummern (`tel:`) und Namen als Verweise, die Knöpfe im Organigramm (Eingabe am Ort,
+// Lücken-Marken, „+ Einheit“, „+ Externe Stelle“, ⋮) und die Seitenknöpfe. Der Beobachter misst
+// ohne Bedienung und ohne „Stelle hinzufügen“; seine Nummern sind Verweise.
 
 async function kommunikationsplanSaeen(page: Page, einsatzId: string) {
   const basis = `/api/incidents/${einsatzId}`;
@@ -2071,18 +2037,24 @@ async function messeKommunikationsplan(
   dichte: string,
   schreibend: boolean,
 ) {
-  const tabelle = page.getByRole('region', { name: 'Kommunikationsplan', exact: true });
-  // Datenanker: Nummer der Leitstelle und Titel-Link des Abschnitts stehen beide.
-  await expect(tabelle.getByRole('link', { name: '0421 112' })).toHaveCount(1);
-  await expect(tabelle.getByRole('link', { name: 'Abschnitt Nord' })).toHaveCount(1);
+  const plan = page.locator('[data-lfh="organigramm"]');
+  // Datenanker: Nummer der Leitstelle und Name des Abschnitts stehen beide. Mit Schreibrecht
+  // öffnen die Nummern die Eingabe am Ort (Knopf), ohne sind sie `tel:`-Verweise.
+  await expect(plan.getByText('0421 112', { exact: true })).toHaveCount(1);
+  await expect(plan.getByRole('link', { name: 'Abschnitt Nord' })).toHaveCount(1);
   if (!schreibend) {
     await expect(
       page.getByRole('button', { name: 'Stelle hinzufügen' }),
       'Vorbedingung: ohne Schreibrecht kein „Stelle hinzufügen“',
     ).toHaveCount(0);
   }
-  // Zwei Nummern (Leitstelle, Abschnitt) und ein Titel-Link (Abschnitt).
-  const links = await alleHaltenStufe(tabelle.getByRole('link'), soll, `Link (${dichte})`, 3);
+  // Name des Abschnitts; ohne Schreibrecht dazu die Nummern von Leitstelle und Abschnitt.
+  const links = await alleHaltenStufe(
+    plan.getByRole('link'),
+    soll,
+    `Link (${dichte})`,
+    schreibend ? 1 : 3,
+  );
   const druck = await seitendruckMessen(
     page,
     'Weitere Aktionen zum Kommunikationsplan',
@@ -2096,17 +2068,15 @@ async function messeKommunikationsplan(
       soll,
       `Stelle hinzufügen (${dichte})`,
     );
-    const verbindung = await haeltStufe(
-      tabelle.getByRole('button', { name: 'Verbindung zu ILS Nord hinzufügen' }),
+    // Nummern von Leitstelle und Abschnitt (Eingabe am Ort), „+ Einheit“, „+ Externe Stelle“,
+    // das ⋮ der Leitstelle und die übrigen Felder.
+    const knoepfe = await alleHaltenStufe(
+      plan.getByRole('button'),
       soll,
-      `+ Verbindung (${dichte})`,
+      `Knopf im Organigramm (${dichte})`,
+      5,
     );
-    const menue = await haeltStufe(
-      tabelle.getByRole('button', { name: 'Weitere Aktionen zu ILS Nord' }),
-      soll,
-      `Menü (${dichte})`,
-    );
-    schreiben = `, Stelle hinzufügen ${neu}, + Verbindung ${verbindung}, Menü ${menue}`;
+    schreiben = `, Stelle hinzufügen ${neu}, Knöpfe ${knoepfe}`;
   }
   return `${dichte} (Soll ≥ ${soll}): Link ${links}, Drucken ${druck}${schreiben}`;
 }
@@ -2124,7 +2094,7 @@ for (const schreibend of [true, false]) {
 
     const gemessen: string[] = [];
     for (const { dichte, soll } of STAFFEL) {
-      await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen/kommunikationsplan`, dichte);
+      await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen`, dichte);
       gemessen.push(await messeKommunikationsplan(page, soll, dichte, schreibend));
     }
     test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
@@ -2239,8 +2209,10 @@ for (const schreibend of [true, false]) {
 const SKIZZE_WERKZEUGE_SCHREIBEND = 7;
 /** Verkleinern, Vergrößern, Einpassen. */
 const SKIZZE_WERKZEUGE_LESEND = 3;
-/** Ebenen: Alle, Sprechfunk, Leitergebunden, Daten, Nur Lücken. */
-const SKIZZE_EBENEN = 5;
+/** Ebenen: Alle, Sprechfunk, Leitergebunden, Daten („Nur Lücken“ steht seit LLH-2603 im Kopf). */
+const SKIZZE_EBENEN = 4;
+/** Kopf der Pläne (LLH-2603): ‹, › und „Nur Lücken“. */
+const PLANKOPF_KNOEPFE = 3;
 /** Drei Anlegen-Knöpfe und mindestens ein Palettenknopf („Setzen“ bzw. „Zeigen“). */
 const SKIZZE_PALETTE = 4;
 /** Abschnitt ohne Sprechgruppe, Einheit ohne Sprechgruppe, Einheit ohne Erreichbarkeit. */
@@ -2312,6 +2284,12 @@ async function messeSkizze(page: Page, soll: number, dichte: string, schreibend:
     `Paneel (${dichte})`,
     1,
   );
+  const kopf = await alleHaltenStufe(
+    page.locator('[data-lfh="plankopf"]').getByRole('button'),
+    soll,
+    `Kopf der Pläne (${dichte})`,
+    PLANKOPF_KNOEPFE,
+  );
   const wahl = await alleHaltenStufe(
     page.getByRole('region', { name: 'Lücken', exact: true }).getByRole('button'),
     soll,
@@ -2319,18 +2297,19 @@ async function messeSkizze(page: Page, soll: number, dichte: string, schreibend:
     SKIZZE_LUECKEN_WAHL,
   );
   // Reiter des Fernmeldewesens (LLH-1180) statt des Umschalters „Darstellung“, als Segmentleiste
-  // (Spec `bedien-umschalten`): `role="tab"` sitzt auf dem Knopf, der den Klick trägt.
+  // (Spec `bedien-umschalten`): `role="tab"` sitzt auf dem Knopf, der den Klick trägt. Drei Reiter,
+  // seit LLH-2602 ohne „Sprechgruppen“.
   const umschalter = await alleHaltenStufe(
     page.getByRole('tablist', { name: 'Fernmeldewesen' }).getByRole('tab'),
     soll,
     `Reiter (${dichte})`,
-    4,
+    3,
   );
   const druck = await seitendruckMessen(page, 'Weitere Aktionen zum Fernmeldewesen', dichte, soll);
   return (
     `${dichte} (Soll ≥ ${soll}): Werkzeug ${knoepfe}, Segment ${segmente}, ` +
     `${paletteKnoepfe == null ? '' : `Palette ${paletteKnoepfe}, `}Paneel ${paneelZiele}, ` +
-    `Lücken-Wahl ${wahl}, Umschalter ${umschalter}, Drucken ${druck}`
+    `Kopf ${kopf}, Lücken-Wahl ${wahl}, Umschalter ${umschalter}, Drucken ${druck}`
   );
 }
 
@@ -2345,7 +2324,11 @@ test('Fernmeldeskizze: Werkzeugleiste, Palette, Paneel, Lücken-Wahl und Umschal
 
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
-    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen?ansicht=skizze`, dichte);
+    await ladeInDichte(
+      page,
+      `/einsaetze/${einsatzId}/fernmeldewesen/funkplan?ansicht=skizze`,
+      dichte,
+    );
     gemessen.push(await messeSkizze(page, soll, dichte, true));
   }
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
@@ -2363,7 +2346,11 @@ test('Fernmeldeskizze (Beobachter): Werkzeugleiste, Paneel, Lücken-Wahl und Ums
 
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
-    await ladeInDichte(page, `/einsaetze/${einsatzId}/fernmeldewesen?ansicht=skizze`, dichte);
+    await ladeInDichte(
+      page,
+      `/einsaetze/${einsatzId}/fernmeldewesen/funkplan?ansicht=skizze`,
+      dichte,
+    );
     gemessen.push(await messeSkizze(page, soll, dichte, false));
   }
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });

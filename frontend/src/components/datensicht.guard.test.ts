@@ -125,12 +125,6 @@ const NUR_TABELLE: string[] = [
   '/src/betreuung/BezirkTabelle.tsx',
   // Betreuungsstellen werden VERGLICHEN („welche hat noch Platz?“), Tabelle in jeder Breite.
   '/src/betreuung/StellenBlock.tsx',
-  // Der Funkplan (LFH-548) wird verglichen („welche Stelle funkt auf welcher Gruppe?“) und
-  // gedruckt; Tabelle in jeder Breite, auf schmalem Schirm angepasst.
-  '/src/pages/FunkplanPage.tsx',
-  // Der Kommunikationsplan (LFH-848): „welche Nummer hat …?“ ist ein Vergleich, Tabelle in jeder
-  // Breite.
-  '/src/pages/KommunikationsplanPage.tsx',
   // Das Meldeblatt der Kräfteübersicht (LLH-2241 D9): der Baum steht nur auf Papier, und Papier
   // kennt keine Karte. Die Einheitenliste am Schirm ist seitdem Karte am Handy.
   '/src/kraefte/meldebild/MeldeblattDruck.tsx',
@@ -185,10 +179,6 @@ const KONSUMENTEN = [
   // `titel.ziel`, das wäre eine Client-Navigation).
   '/src/pages/DokumentePage.tsx',
   '/src/pages/FahrzeugePage.tsx',
-  // Der Funkplan S6 (LFH-548): abgeleiteter Baum Abschnitt → Einheit → Fahrzeug, schreibgeschützt.
-  '/src/pages/FunkplanPage.tsx',
-  // Der Kommunikationsplan S6 (LFH-848): Gruppen als Baumknoten, Aktionsspalte selbst gebaut.
-  '/src/pages/KommunikationsplanPage.tsx',
   '/src/pages/MaterialPage.tsx',
   // Die Ansicht „Personen“ der Kräfte (LLH-2543, vorher die Seite Personal).
   '/src/kraefte/personen/PersonenAnsicht.tsx',
@@ -711,12 +701,13 @@ describe('Datensicht-Guard (LFH-330 · B2)', () => {
     // ein Vorschlag.
     expect(KARTEN_EIGENBAU).toHaveLength(0);
     // Kein Kartenmodul mehr (die Befehlsliste steht seit oxgob5gk auf `ListeDetail`, die Bezirke
-    // seit LLH-1034 als Tabelle, die Lageberichte seit LLH-1064 auf Paneelen), sechs
-    // Vergleichsflächen; die Einheiten-Gliederung ist seit LLH-2542 die Tafel der Seite „Kräfte“. Wer
-    // einträgt, ohne umzubauen, fällt am Anwesenheits-Gegentest auf; wer umbaut, ohne
-    // einzutragen, an der Formprüfung.
+    // seit LLH-1034 als Tabelle, die Lageberichte seit LLH-1064 auf Paneelen), vier
+    // Vergleichsflächen; die Einheiten-Gliederung ist seit LLH-2542 die Tafel der Seite „Kräfte“,
+    // der Funkplan seit LLH-2602 eine eigene Tabelle je Sprechgruppe (Blöcke), der
+    // Kommunikationsplan seit LLH-2601 ein Organigramm. Wer einträgt, ohne umzubauen, fällt am
+    // Anwesenheits-Gegentest auf; wer umbaut, ohne einzutragen, an der Formprüfung.
     expect(NUR_KARTE).toHaveLength(0);
-    expect(NUR_TABELLE).toHaveLength(6);
+    expect(NUR_TABELLE).toHaveLength(4);
     // Eine PFLICHT, dateibezogen: das Meldeblatt der Seite „Kräfte“ (es kumuliert über den
     // Kräftebaum; die Seite selbst zeigt seit LLH-2540 eine Tafel, die Einheiten-Gliederung ging
     // mit LLH-2542 in ihr auf). Ein weiterer Eintrag braucht dieselbe Herleitung.

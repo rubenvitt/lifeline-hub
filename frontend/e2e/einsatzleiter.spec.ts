@@ -4,14 +4,16 @@ import { doppelteSchluesselVerbieten } from './react-schluessel-kern';
 
 /**
  * Einsatzleiter an der eigenen Führungsstelle (LFH-1199, Spec `einsatz-fuehrungsstelle`): über
- * die Oberfläche setzen und übergeben, danach zeigen Kopfleiste, Organigramm und Funkplan denselben
- * Namen, und das ETB trägt genau einen Übergabe-Eintrag. Die Einzelregeln (Statuscodes, gleiche
- * Wahl, Schwärzung) pinnen `tests/einsatz_fuehrungsstelle.rs` und die Vitest-Suiten; hier steht
- * der Weg durch Browser, Server und Live-Strom.
+ * die Oberfläche setzen und übergeben, danach zeigen Kopfleiste, Organigramm und
+ * Kommunikationsplan denselben Namen (der Funkplan nennt seit LLH-2602 keinen Leiter mehr), und
+ * das ETB trägt genau einen Übergabe-Eintrag. Die Einzelregeln (Statuscodes, gleiche Wahl,
+ * Schwärzung) pinnen `tests/einsatz_fuehrungsstelle.rs` und die Vitest-Suiten; hier steht der
+ * Weg durch Browser, Server und Live-Strom.
  *
- * Mutationsprobe: in `fernmeldewesen/funkplan.ts:fuehrungsstelleZeile` `leitung: { art: 'leer' }` setzen →
- * der Funkplan-Nachweis wird rot. In `Organigramm.tsx` `kopfLaedt={false}` an `OrganigrammBild`
- * geben → der Organigramm-Kopf bleibt auf „Leitung: lädt“ (LLH-1166).
+ * Mutationsprobe: in `fernmeldewesen/kommunikationsplan.ts:fuehrungsstelleNebentext` den Leiter
+ * weglassen → der Nachweis im Kommunikationsplan wird rot. In `Organigramm.tsx`
+ * `kopfLaedt={false}` an `OrganigrammBild` geben → der Organigramm-Kopf bleibt auf „Leitung:
+ * lädt“ (LLH-1166).
  */
 
 doppelteSchluesselVerbieten();
@@ -61,8 +63,12 @@ test('Einsatzleiter setzen und übergeben: ein Name überall, eine Übergabe im 
   await expect(bild.locator('[data-lfh="org-stand"]')).toHaveText('Live pausiert');
   await page.unroute(fsPfad);
 
+  // Seit LLH-2602 nennt der Funkplan keinen Leiter mehr; der Kommunikationsplan (Organigramm,
+  // LLH-2601) trägt ihn im Kasten der Einsatzleitung.
   await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
-  await expect(page.locator('tr[data-row-key="fs"]')).toContainText('BI Krause (extern)');
+  await expect(
+    page.locator('[data-lfh="organigramm"] [data-lfh="org-einsatzleitung"]'),
+  ).toContainText('BI Krause (extern)');
 
   const antwort = await page.request.get(`/api/incidents/${einsatzId}/etb`);
   expect(antwort.ok()).toBeTruthy();

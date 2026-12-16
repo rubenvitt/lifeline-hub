@@ -29,12 +29,16 @@ import {
   AUSSTATTUNG_SCHRIFT,
   AUSSTATTUNG_ZEICHEN,
   AUSSTATTUNG_ZEILE,
+  EINHEIT_BREITE,
+  EINHEIT_LUECKEN_ZEILEN,
   KASTEN_POLSTER,
   KASTEN_SCHRIFT,
   KASTEN_ZEILE,
   NAME_SCHRIFT,
+  LUECKE_ZEILE,
   NAME_ZEILE,
   RUFNAME_ZEILE,
+  SPALTEN_ABSTAND,
   TZ_HOEHE,
   ausstattungsZeilen,
   komponentenBildHoehe,
@@ -131,14 +135,19 @@ function MarkenZeile({
 }: {
   x: number;
   y: number;
-  text: string;
-  /** `meldung` blendet `skizzeDruck.css` im Druck aus (Prüfliste O4). */
-  teil: 'luecke' | 'meldung';
+  /** Mehrere Zeilen stehen untereinander (`LUECKE_ZEILE`), die Marke vor der ersten. */
+  text: string | readonly string[];
+  /**
+   * `meldung` blendet `skizzeDruck.css` im Druck aus (Prüfliste O4); `luecke-feld` ist eine Lücke,
+   * die an ihrem Feld steht (Rufname der Einheit, LLH-2603).
+   */
+  teil: 'luecke' | 'luecke-feld' | 'meldung';
   anker?: 'start' | 'middle';
 }) {
   const { rollen } = useRollen();
+  const zeilen = typeof text === 'string' ? [text] : text;
   // Bei mittiger Ausrichtung steht die Marke links vor dem Wort.
-  const breite = text.length * NAME_SCHRIFT * 0.55;
+  const breite = markenTextBreite(zeilen[0] ?? '');
   const mx = anker === 'middle' ? x - breite / 2 - MARKE - 2 : x;
   const tx = anker === 'middle' ? x + (MARKE + 2) / 2 : x + MARKE + 3;
   return (
@@ -153,10 +162,44 @@ function MarkenZeile({
         fill="currentColor"
         style={SCHRIFT_TEXT}
       >
-        {text}
+        {zeilen.length === 1
+          ? zeilen[0]
+          : zeilen.map((z, i) => (
+              <tspan key={i} x={tx} dy={i === 0 ? 0 : LUECKE_ZEILE}>
+                {z}
+              </tspan>
+            ))}
       </text>
     </g>
   );
+}
+
+/** Geschätzte Breite eines Worts der Markenzeile (Schrift `NAME_SCHRIFT - 1`). */
+function markenTextBreite(text: string): number {
+  return text.length * NAME_SCHRIFT * 0.55;
+}
+
+/**
+ * Die Lückenzeile(n) eines Elements (LLH-2603). Kasten, externe Stelle und Schiene: eine Zeile,
+ * die Lücken mit „·“ verbunden. Eine Einheit hat zwei Zeilen Platz (`EINHEIT_LUECKEN_ZEILEN`):
+ * passt alles nicht in eine, steht jede Lücke in ihrer Zeile; „kein Rufname“ steht nicht hier,
+ * sondern im Feld des Rufnamens ({@link rufnamenLuecke}).
+ */
+export function lueckenZeilen(s: NetzStelle): string[] {
+  const texte = s.luecken.filter((l) => l !== rufnamenLuecke(s)).map((l) => l.text);
+  if (texte.length === 0) return [];
+  const eine = texte.join(' · ');
+  if (s.art !== 'einheit') return [eine];
+  return markenTextBreite(eine) + MARKE + 2 <= EINHEIT_BREITE + SPALTEN_ABSTAND - 4
+    ? [eine]
+    : texte.slice(0, EINHEIT_LUECKEN_ZEILEN);
+}
+
+/** Die Lücke „kein Rufname“ einer Einheit; sie steht im Feld des Rufnamens. */
+export function rufnamenLuecke(s: NetzStelle) {
+  return s.art === 'einheit' && !s.rufname
+    ? s.luecken.find((l) => l.art === 'ohne-funkrufname')
+    : undefined;
 }
 
 /** Mehrzeiliger, mittiger Text; bricht um, kürzt nie. */
@@ -323,6 +366,9 @@ export function rufnamenZeile(s: NetzStelle): string | null {
   if (s.art === 'komponente') return null;
   if (s.art === 'extern') return STELLENART_LABEL[s.stellenart];
   if (s.art === 'fuehrungsstelle' && !s.erfasst) return null;
+  // Trägt die Einheit die Lücke „kein Rufname“ (LLH-2603), steht im Feld die Lücke
+  // ({@link rufnamenLuecke}), nicht das neutrale Wort.
+  if (rufnamenLuecke(s)) return null;
   return s.rufname ?? 'kein Rufname';
 }
 
@@ -353,7 +399,8 @@ export function StelleBild({
   const strich = zustand.hervorgehoben ? STRICH_HERVORGEHOBEN : STRICH;
   const deckkraft = zurueckDeckkraft(zustand.zurueck, 'bild');
   const cx = platz.x + platz.breite / 2;
-  const luecke = stelle.luecken.map((l) => l.text).join(' · ');
+  const luecke = lueckenZeilen(stelle);
+  const feldLuecke = rufnamenLuecke(stelle);
 
   if (stelle.art === 'komponente') {
     const mitte = zeichenMitte(stelle, platz);
@@ -482,7 +529,16 @@ export function StelleBild({
           />
         ) : null}
       </g>
-      {luecke ? (
+      {feldLuecke ? (
+        <MarkenZeile
+          x={cx}
+          y={rufY + RUFNAME_ZEILE / 2}
+          text={feldLuecke.text}
+          teil="luecke-feld"
+          anker="middle"
+        />
+      ) : null}
+      {luecke.length > 0 ? (
         <MarkenZeile x={cx} y={lueckeY + 8} text={luecke} teil="luecke" anker="middle" />
       ) : null}
       {meldung ? (
