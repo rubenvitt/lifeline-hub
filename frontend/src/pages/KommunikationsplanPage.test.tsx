@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Routes, Route } from 'react-router';
 import { renderMitProviders, setzeOnline } from '../test/utils';
+import { setzeViewportBreite } from '../test/viewport';
 import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 import KommunikationsplanPage from './KommunikationsplanPage';
 import { einsatzKeys } from '../api/queryKeys';
@@ -641,6 +642,33 @@ describe('KommunikationsplanPage — Fassungen (LLH-2604)', () => {
     expect(dialog).toHaveTextContent(/wird Fassung\s*2/);
     await waitFor(() => expect(dialog).toHaveTextContent('Seit Fassung 1'));
     expect(within(dialog).getByText(/2\. Zug.*1\. Zug/)).toBeInTheDocument();
+  });
+
+  it('am Handy stehen „Fassungen …“ und „Ausgeben …“ unter „Weitere“, die Liste im Drawer', async () => {
+    setzeViewportBreite(390);
+    const user = userEvent.setup();
+    setup();
+    const kopf = await warteAuf('fassung-kopf');
+    await waitFor(() => expect(kopf).toHaveTextContent('seitdem 1 Änderung'));
+    // Kein Knopf je Weg im Kopf: drei Knöpfe nebeneinander liefen auf 390 px über den Rand.
+    expect(screen.queryByRole('button', { name: 'Fassungen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ausgeben …' })).toBeNull();
+    const weitere = screen.getByRole('button', { name: 'Weitere Aktionen zum Kommunikationsplan' });
+    await waitFor(() => expect(weitere).toBeEnabled());
+    await user.click(weitere);
+    await warteAufMenueFokus();
+    const menue = offenesMenue();
+    expect(within(menue).getByRole('menuitem', { name: 'Ausgeben …' })).toBeInTheDocument();
+    await user.click(within(menue).getByRole('menuitem', { name: 'Fassungen …' }));
+    const titel = await screen.findByText('Fassungen', { selector: '.ant-drawer-title' });
+    const blatt = titel.closest('.ant-drawer') as HTMLElement;
+    await user.click(within(blatt).getByRole('button', { name: 'Fassung 1 ansehen' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-lfh="fassung-kopf"]')).toHaveAttribute(
+        'data-nummer',
+        '1',
+      ),
+    );
   });
 });
 

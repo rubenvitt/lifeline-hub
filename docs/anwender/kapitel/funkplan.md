@@ -243,7 +243,8 @@ Eine Sprechgruppe aus dem Katalog der Stammdaten zeigt die Skizze nur; sie läss
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Im Kommunikationsplan, im Funkplan oder in der Skizze im Kopf der Seite „Ausgeben …“ wählen.
+1. Im Kommunikationsplan, im Funkplan oder in der Skizze im Kopf der Seite „Ausgeben …“ wählen
+   (am Handy unter „Weitere“).
    Der Titel nennt die Nummer, die die Fassung bekommt.
 
    ![Dialog „Ausgeben · wird Fassung 1“ mit den Plänen, dem Ausschnitt „Gesamt“, „Gültig ab“, „Erste Fassung“ und der Zahl offener Lücken](../bilder/funkplan/ausgeben.png)
@@ -260,8 +261,9 @@ Für Einsatzverwaltung und Führungspersonal:
 
 ### Eine Fassung ansehen
 
-1. Im Kopf der Seite „Fassungen“ wählen. Die Liste nennt je Fassung Nummer, „gültig ab“,
-   Ausschnitt und Pläne, die geltende mit „gilt“, eine spätere mit „ab …“.
+1. Im Kopf der Seite „Fassungen“ wählen (am Handy „Fassungen …“ unter „Weitere“). Die Liste
+   nennt je Fassung Nummer, „gültig ab“, Ausschnitt und Pläne, die geltende mit „gilt“, eine
+   spätere mit „ab …“.
 2. Bei der Fassung „Ansehen“ wählen. Der Plan zeigt die Fassung, im Kopf stehen ihre Nummer,
    „gültig ab“ und ihr Stand.
 3. „Arbeitsstand“ im Kopf führt zum heutigen Stand zurück.

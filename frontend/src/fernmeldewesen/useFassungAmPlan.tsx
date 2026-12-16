@@ -1,9 +1,10 @@
-import { Button, Popover } from 'antd';
+import { Button, Drawer, Popover } from 'antd';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { AbrufZustand } from '../api/abrufZustand';
 import type { FernmeldeFassungDokument, FernmeldePlan } from '../api/types';
 import { useDrucken } from '../components/druck/useDrucken';
+import { useNebenwegeImMenue, type Nebenweg } from '../components/EinsatzSeite';
 import { useRollen } from '../components/instrument';
 import { useMinutenTakt } from '../components/useMinutenTakt';
 import { funkplanPfad, kommunikationsplanPfad } from '../routing/deeplinks';
@@ -55,8 +56,14 @@ export interface FassungAmPlan {
   ansehen: boolean;
   /** Inhalt für `PlanKopfProps.fassung`. */
   kopf: ReactNode;
-  /** „Fassungen“ und „Ausgeben …“ für den Seitenkopf. */
+  /** „Fassungen“ und „Ausgeben …“ als Knöpfe im Seitenkopf; leer, wo der Kopf bündelt. */
   knoepfe: ReactNode;
+  /**
+   * Dieselben Wege für „Weitere“, wo der Kopf seine Nebenwege bündelt (unter `md`, Stufen 48/72):
+   * dort stünden drei Knöpfe nebeneinander über den Rand (`frontend/AGENTS.md`, Aktionen).
+   * „Fassungen“ öffnet dann die Liste in einem Drawer (nur ansehen).
+   */
+  nebenwege: Nebenweg[];
   /** Der Dialog „Ausgeben“, solange offen. */
   dialog: ReactNode;
   /** Stand der angesehenen Fassung (Serverzeit) für den Druckkopf. */
@@ -129,6 +136,7 @@ export function useFassungAmPlan({
 
   const [dialogOffen, setDialogOffen] = useState(false);
   const [listeOffen, setListeOffen] = useState(false);
+  const imMenue = useNebenwegeImMenue();
 
   const zeige = (
     nummer: number,
@@ -168,7 +176,50 @@ export function useFassungAmPlan({
   );
 
   const ausgebenGesperrt = ohneVerbindung || ansehen || !liste.data;
-  const knoepfe = (
+  const fassungsListe = (
+    <FassungenListe
+      fassungen={fassungen}
+      status={status}
+      angesehen={sicht.nummer}
+      onAnsehen={(n) => {
+        const f = fassungen.find((x) => x.nummer === n);
+        if (f) zeige(n, f.ausschnitt ?? null, f.plaene);
+      }}
+    />
+  );
+  const nebenwege: Nebenweg[] = imMenue
+    ? [
+        {
+          key: 'fassungen',
+          label: 'Fassungen …',
+          onWahl: () => setListeOffen(true),
+          ...(liste.data ? {} : { gesperrt: true as const }),
+        },
+        ...(darfSchreiben
+          ? [
+              {
+                key: 'fassung-ausgeben',
+                label: 'Ausgeben …',
+                onWahl: () => setDialogOffen(true),
+                ...(ausgebenGesperrt ? { gesperrt: true as const } : {}),
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const knoepfe = imMenue ? (
+    <Drawer
+      title="Fassungen"
+      open={listeOffen}
+      onClose={() => setListeOffen(false)}
+      placement="bottom"
+      size="auto"
+      destroyOnHidden
+      styles={{ body: { paddingBlock: token.paddingSM } }}
+    >
+      {fassungsListe}
+    </Drawer>
+  ) : (
     <span style={{ display: 'inline-flex', gap: token.marginXS }}>
       <Popover
         trigger="click"
@@ -176,19 +227,7 @@ export function useFassungAmPlan({
         onOpenChange={setListeOffen}
         placement="bottomRight"
         title="Fassungen"
-        content={
-          <div style={{ minWidth: 360 }}>
-            <FassungenListe
-              fassungen={fassungen}
-              status={status}
-              angesehen={sicht.nummer}
-              onAnsehen={(n) => {
-                const f = fassungen.find((x) => x.nummer === n);
-                if (f) zeige(n, f.ausschnitt ?? null, f.plaene);
-              }}
-            />
-          </div>
-        }
+        content={<div style={{ minWidth: 360 }}>{fassungsListe}</div>}
       >
         <Button data-lfh="fassungen-knopf" disabled={!liste.data}>
           Fassungen
@@ -224,5 +263,5 @@ export function useFassungAmPlan({
       />
     ) : null;
 
-  return { ansehen, kopf, knoepfe, dialog, stand: angesehen?.stand_at ?? null };
+  return { ansehen, kopf, knoepfe, nebenwege, dialog, stand: angesehen?.stand_at ?? null };
 }
