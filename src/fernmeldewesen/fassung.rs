@@ -531,7 +531,10 @@ pub async fn ausgeben(
     let aenderungen_text = serde_json::to_string(&g.aenderungen)
         .map_err(|e| AppError::Internal(format!("Fassung-Serialisierung: {e}")))?;
     let gueltig_ab = g.gueltig_ab.clone().unwrap_or_else(|| stand_at.clone());
-    let zeitstil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    // Nur für den ETB-Text: mit Zeitstellen-Beilage (LLH-2434).
+    let zeitstil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
+        .await?
+        .mit_stellen();
     let gueltig_ab_text = crate::zeit::parse_utc(&gueltig_ab)
         .map(|t| zeitstil.zeitpunkt(t))
         .unwrap_or_else(|| gueltig_ab.clone());

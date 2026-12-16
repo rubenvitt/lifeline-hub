@@ -1209,6 +1209,16 @@ fn stab_kommunikation_verbindungsmittel_wire() {
     } in lifeline_hub::fernmeldewesen::kommunikation::Verbindungsmittel::ALLE);
 }
 
+/// LLH-2604: Pläne einer ausgegebenen Fassung (`plaene` in `…/staff/comms-editions`).
+#[test]
+fn stab_fernmelde_fassung_plan_wire() {
+    enum_wire!(lifeline_hub::fernmeldewesen::fassung::Plan {
+        Kommunikationsplan => "kommunikationsplan",
+        Funkplan => "funkplan",
+        Skizze => "skizze",
+    });
+}
+
 /// LFH-893: taktische Fernmeldeskizze. Die Werte stehen als CHECK in
 /// `migrations/0148_fernmeldeskizze.sql`; der Client zeichnet je Wert ein Zeichen (J.1–J.3).
 #[test]

@@ -761,7 +761,10 @@ export default function FunkplanPage() {
         titel={modulName('fernmeldewesen')}
         meta={umfang || undefined}
         dataUpdatedAt={datenstand}
-        weitere={{ name: 'Weitere Aktionen zum Fernmeldewesen', eintraege: druckWege }}
+        weitere={{
+          name: 'Weitere Aktionen zum Fernmeldewesen',
+          eintraege: [...fassung.nebenwege, ...druckWege],
+        }}
         aktionen={fassung.knoepfe}
         breadcrumb={
           <Breadcrumb

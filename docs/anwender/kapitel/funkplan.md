@@ -93,7 +93,8 @@ Für Einsatzverwaltung und Führungspersonal:
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Im Kommunikationsplan, im Funkplan oder in der Skizze im Kopf der Seite „Ausgeben …“ wählen.
+1. Im Kommunikationsplan, im Funkplan oder in der Skizze im Kopf der Seite „Ausgeben …“ wählen
+   (am Handy unter „Weitere“).
    Der Titel nennt die Nummer, die die Fassung bekommt.
 2. Unter „Pläne“ wählen, was ausgegeben wird: „Kommunikationsplan“, „Funkplan“,
    „Fernmeldeskizze“. Der Plan der Seite ist vorgewählt.
@@ -107,8 +108,9 @@ Für Einsatzverwaltung und Führungspersonal:
 
 ### Eine Fassung ansehen
 
-1. Im Kopf der Seite „Fassungen“ wählen. Die Liste nennt je Fassung Nummer, „gültig ab“,
-   Ausschnitt und Pläne, die geltende mit „gilt“, eine spätere mit „ab …“.
+1. Im Kopf der Seite „Fassungen“ wählen (am Handy „Fassungen …“ unter „Weitere“). Die Liste
+   nennt je Fassung Nummer, „gültig ab“, Ausschnitt und Pläne, die geltende mit „gilt“, eine
+   spätere mit „ab …“.
 2. Bei der Fassung „Ansehen“ wählen. Der Plan zeigt die Fassung, im Kopf stehen ihre Nummer,
    „gültig ab“ und ihr Stand.
 3. „Arbeitsstand“ im Kopf führt zum heutigen Stand zurück.
