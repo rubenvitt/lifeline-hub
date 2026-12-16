@@ -54,7 +54,25 @@ async function anmelden(page: Page, nutzer: Nutzer): Promise<string> {
       ? await einsatzAnlegen(page, `Benutzermenü Beobachter ${Date.now()}`)
       : undefined;
   const konto = await wechsleZuRolle(page, nutzer, einsatzId);
+  await orgHinweiseAus(page);
   return konto.benutzername;
+}
+
+/**
+ * Org-Hinweise anderer Tests aus (alpha-rot 16.12.): Legt ein paralleler Worker einen Einsatz an,
+ * erreicht „Neuer Einsatz“ jede Führungskraft der Org und steht in der Alarmzone unter dem Kopf.
+ * Die schiebt den Rahmen nach unten, das Menü wird um ihre Höhe kürzer und rollt; „Helligkeit“
+ * stand dann nur noch zu 22 % im Fenster. Gemessen wird das Menü ohne fremde Hinweise; die
+ * Zone selbst prüft `alarm-verdeckung.spec.ts`. Alarm-Arten lassen sich nicht abschalten, an der
+ * Org gibt es keine.
+ */
+async function orgHinweiseAus(page: Page) {
+  const antwort = await page.request.put('/api/user-settings/benachrichtigungen_aus', {
+    data: { wert: JSON.stringify(['einsatz_neu', 'einsatz_aufnahme', 'einsatzleitung_notweg']) },
+  });
+  expect(antwort.ok(), `Hinweise abschalten: ${antwort.status()} ${await antwort.text()}`).toBe(
+    true,
+  );
 }
 
 /** Vorbedingung vor der Messung: der Kopf zeigt die Person und genau ihren Rollenzweig. */

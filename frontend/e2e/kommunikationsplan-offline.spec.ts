@@ -120,7 +120,8 @@ test.describe('Kommunikationsplan ohne Netz (LFH-848)', () => {
     const s2 = organigramm.locator('[data-lfh="org-einsatzleitung"] [data-lfh="org-stelle"]', {
       hasText: 'S2',
     });
-    await expect(organigramm.getByRole('link', { name: NUMMER })).toBeVisible();
+    // Mit Netz öffnet die Nummer die Eingabe am Ort (LLH-2600), ohne Netz wählt sie (tel:).
+    await expect(organigramm.getByRole('button', { name: NUMMER })).toBeVisible();
     // S2 mit Netz; ohne Netz muss sie ebenso stehen.
     await expect(s2).toBeVisible();
 
