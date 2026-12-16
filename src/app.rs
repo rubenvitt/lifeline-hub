@@ -1256,7 +1256,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         )
         .route(
             "/api/incidents/{id}/staff/info-line/{aid}",
-            get(routes::infotelefon::detail),
+            get(routes::infotelefon::detail).patch(routes::infotelefon::bearbeiten),
+        )
+        .route(
+            "/api/incidents/{id}/staff/info-line/{aid}/versions",
+            get(routes::infotelefon::fassungen),
         )
         .route(
             "/api/incidents/{id}/staff/info-line/{aid}/status",

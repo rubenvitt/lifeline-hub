@@ -6,12 +6,14 @@ import { AuswahlZiel, type AuswahlZielProps } from '../components/ListeDetail';
 import { mitBesetzung } from '../fuehrung/funktionsOptionenKern';
 import { schriftStil, useRollen } from '../components/instrument';
 import {
+  auftragBezug,
   AuftragKopf,
   AuftragQuittungsstand,
   AuftragZeit,
   auftragKante,
   auftragKennung,
 } from './AuftragTeile';
+import { useBezugAnmelden } from '../erinnerung/ErinnerungAnlegen';
 
 const { Text } = Typography;
 
@@ -38,6 +40,8 @@ function AuftragListenKarte({
   auswahl: AuswahlZielProps;
 }) {
   const { rollen, token } = useRollen();
+  // Kürzel und Palette nehmen die fokussierte Karte als Bezug (LLH-2312).
+  useBezugAnmelden(auftragBezug(a));
   const kennung = auftragKennung(a);
   const empfaenger = a.empfaenger
     .map((e) => mitBesetzung(e.snap_anzeige, e.aktuelle_besetzung))

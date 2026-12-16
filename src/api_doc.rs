@@ -489,6 +489,7 @@ use utoipa::OpenApi;
         crate::infotelefon::InfotelefonAnliegen,
         crate::infotelefon::InfotelefonAnliegenZaehler,
         crate::infotelefon::InfotelefonAnrufAnzeige,
+        crate::infotelefon::InfotelefonFassungAnzeige,
         crate::infotelefon::InfotelefonStatus,
         crate::infotelefon::InfotelefonZaehler,
         crate::katalog::Betriebsart,

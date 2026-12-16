@@ -9,9 +9,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { offenesMenue, warteAufMenueFokus } from '../test/menue';
 import type { Auftrag } from '../api/types';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
-import { freigabenFixture } from '../test/fixtures';
+import { einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { server } from '../test/server';
-import { neuerQueryClient } from '../test/utils';
+import { neuerQueryClient, renderMitProviders } from '../test/utils';
+import { ErinnerungAnlegenProvider } from '../erinnerung/ErinnerungAnlegen';
 import AuftragKarte from './AuftragKarte';
 
 /**
@@ -201,5 +202,37 @@ describe('AuftragKarte — Herkunft aus einer Meldung (LLH-2411)', () => {
   it('ohne Meldung nennt der Kopf keine', () => {
     renderKarte(auftrag());
     expect(screen.queryByText(/Meldung #/)).toBeNull();
+  });
+});
+
+describe('AuftragKarte — Erinnerung anlegen (LLH-2312)', () => {
+  const zeige = (a: Auftrag) => {
+    server.use(http.get('/api/incidents/:id/settings', () => HttpResponse.json({})));
+    return renderMitProviders(
+      <ErinnerungAnlegenProvider
+        einsatzId={5}
+        einsatz={einsatzFixture({ id: 5 })}
+        freigaben={freigabenFixture()}
+      >
+        <AnzeigeKonventionenProvider konventionen={{ zeitzone: 'Europe/Berlin' }}>
+          <AuftragKarte auftrag={a} einsatzId={5} />
+        </AnzeigeKonventionenProvider>
+      </ErinnerungAnlegenProvider>,
+    );
+  };
+
+  it('fehlt ohne Einsatzrahmen', () => {
+    renderKarte(auftrag());
+    expect(screen.queryByRole('button', { name: 'Erinnerung anlegen' })).toBeNull();
+  });
+
+  it('steht ohne Schreibrecht in den Aufträgen und öffnet den Dialog mit Bezug', async () => {
+    zeige(auftrag({ bearbeitungsstatus: 'abgenommen' } as Partial<Auftrag>));
+    await userEvent.click(screen.getByRole('button', { name: 'Erinnerung anlegen' }));
+    expect(await screen.findByText('Neue Erinnerung')).toBeInTheDocument();
+    expect(screen.getByText('› Auftrag #9')).toBeInTheDocument();
+    expect(screen.getByLabelText('Titel')).toHaveValue(
+      'Auftrag #9: Stromerzeuger 8 kVA bereitstellen',
+    );
   });
 });

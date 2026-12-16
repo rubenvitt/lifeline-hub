@@ -16,7 +16,7 @@ import {
   schreibaktionenLaden,
 } from '../offline/queue';
 import { useOfflineSync } from '../offline/useOfflineSync';
-import { benutzerFixture } from '../test/fixtures';
+import { benutzerFixture, einsatzFixture } from '../test/fixtures';
 import { meHandler, server } from '../test/server';
 import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { setzeViewportBreite, VIEWPORT_STANDARD } from '../test/viewport';
@@ -103,7 +103,15 @@ beforeEach(async () => {
   setzeViewportBreite(1366);
   setzeStumm('meldung', false);
   setzeStumm('gefahr', false);
-  server.use(meHandler(benutzerFixture({ id: BENUTZER })));
+  server.use(
+    meHandler(benutzerFixture({ id: BENUTZER })),
+    // Der Block „Erinnerungen“ (LLH-2312) liest Einsatz, offene Erinnerungen und, solange die
+    // Fläche steht, die offenen Bezüge; ohne Antwort hielte die App sich für offline.
+    http.get('/api/incidents/:id', () => HttpResponse.json(einsatzFixture({ id: 1 }))),
+    http.get('/api/incidents/:id/reminders', () => HttpResponse.json([])),
+    http.get('/api/incidents/:id/reports', () => HttpResponse.json([])),
+    http.get('/api/incidents/:id/tasks', () => HttpResponse.json([])),
+  );
   await queueLeerenFuerTests();
 });
 afterEach(() => {

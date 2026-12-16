@@ -2277,6 +2277,8 @@ export interface KategorieFristBody {
 export type InfotelefonAnliegen = S['InfotelefonAnliegen'];
 export type InfotelefonStatus = S['InfotelefonStatus'];
 export type InfotelefonAnruf = S['InfotelefonAnrufAnzeige'];
+/** Eine abgelöste Fassung eines Anrufs (LLH-2311). */
+export type InfotelefonFassung = S['InfotelefonFassungAnzeige'];
 export type InfotelefonZaehler = S['InfotelefonZaehler'];
 export type InfotelefonAnliegenZaehler = S['InfotelefonAnliegenZaehler'];
 

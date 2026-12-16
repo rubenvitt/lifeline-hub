@@ -272,6 +272,10 @@ Alarm „Bestätigung ausstehend“, wie beim Eingang mit Absender und Anfang de
 der Bestätigung schließt die Erinnerung
 (Kapitel [Erinnerungen](erinnerungen.md)).
 
+Eine eigene Erinnerung zu einer Meldung legt „Erinnerung anlegen“ an der Meldung an, im ⋮ oder im
+Kontextmenü (Kapitel [Erinnerungen](erinnerungen.md)). Sie bleibt, wenn die Meldung erledigt
+ist.
+
 Die Einträge „Sofortmeldung“, „Bestätigung überfällig“ und „dringend“ der Zeile „Handlungsbedarf“
 öffnen die Meldungen auf die Betroffenen eingegrenzt, ebenso die Kennzahlen „Unbearbeitet“ und
 „Bestätigung überfällig“ über der Liste; ist dort eine Richtung gewählt, bleibt sie stehen. Über

@@ -804,11 +804,18 @@ describe('Fernmeldeskizze — Bearbeiten ohne Zeiger (5.3, 6.3, 6.4)', () => {
     await user.keyboard('v');
     await user.type(await screen.findByRole('combobox'), '606{Enter}');
     const dialog = await screen.findByRole('dialog');
-    // Der Betriebsart-Schritt: noch nichts angelegt, TMO hat den Fokus.
-    expect(within(dialog).getByRole('menuitem', { name: 'TMO' })).toHaveFocus();
+    // Der Betriebsart-Schritt: noch nichts angelegt, das Feld hat den Fokus, TMO ist vorgewählt.
+    expect(within(dialog).getByRole('combobox', { name: 'Betriebsart' })).toHaveFocus();
+    expect(within(dialog).getByRole('option', { name: 'TMO' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     expect(aktionen.legeSprechgruppeAn).not.toHaveBeenCalled();
     await user.keyboard('{ArrowDown}');
-    expect(within(dialog).getByRole('menuitem', { name: 'DMO' })).toHaveFocus();
+    expect(within(dialog).getByRole('option', { name: 'DMO' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await user.keyboard('{Enter}');
     await waitFor(() => expect(aktionen.legeSprechgruppeAn).toHaveBeenCalledWith('606', 'DMO'));
     await waitFor(() => expect(aktionen.ordneZu).toHaveBeenCalledWith('eh-10', 9, undefined));
@@ -831,7 +838,7 @@ describe('Fernmeldeskizze — Bearbeiten ohne Zeiger (5.3, 6.3, 6.4)', () => {
     await user.keyboard('v');
     await user.type(await screen.findByRole('combobox'), '606{Enter}');
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('menuitem', { name: 'TMO' }),
+      within(await screen.findByRole('dialog')).getByRole('option', { name: 'TMO' }),
     );
     await waitFor(() => expect(aktionen.legeSprechgruppeAn).toHaveBeenCalledWith('606', 'TMO'));
     expect(aktionen.ordneZu).not.toHaveBeenCalled();
@@ -941,7 +948,7 @@ describe('Fernmeldeskizze — Bearbeiten ohne Zeiger (5.3, 6.3, 6.4)', () => {
     await user.click(element('ab-2')!);
     await user.click(within(paneel()).getByRole('button', { name: /Verbinden mit/ }));
     await user.type(await screen.findByRole('combobox'), 'Marsch{Enter}');
-    await user.click(await screen.findByRole('menuitem', { name: 'Melder' }));
+    await user.click(await screen.findByRole('option', { name: 'Melder' }));
     await waitFor(() =>
       expect(aktionen!.legeVerbindungAn).toHaveBeenCalledWith(
         { art: 'abschnitt', id: 2 },
@@ -949,6 +956,67 @@ describe('Fernmeldeskizze — Bearbeiten ohne Zeiger (5.3, 6.3, 6.4)', () => {
         { art: 'melder', medium: 'leitung', status: 'bestehend' },
       ),
     );
+  });
+
+  it('„Verbinden mit …“ nur mit der Tastatur, auch die Art: tippen filtert, Enter übernimmt (LLH-2310)', async () => {
+    const user = userEvent.setup();
+    const { aktionen } = bild();
+    await tabBis(user, 'ab-2');
+    await user.keyboard('v');
+    await user.keyboard('Marsch{Enter}');
+    const dialog = await screen.findByRole('dialog');
+    const art = within(dialog).getByRole('combobox', { name: 'Art der Verbindung' });
+    // Der Fokus steht nach dem ersten Schritt sofort im Feld der Art.
+    await waitFor(() => expect(art).toHaveFocus());
+    expect(within(dialog).getAllByRole('option')).toHaveLength(9);
+    await user.keyboard('funk');
+    expect(
+      within(dialog)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Richtfunk']);
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(aktionen!.legeVerbindungAn).toHaveBeenCalledWith(
+        { art: 'abschnitt', id: 2 },
+        { art: 'stelle', id: 6 },
+        { art: 'richtfunk', medium: 'funk', status: 'bestehend' },
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('Artwahl: Pfeile wählen, ohne Treffer tut Enter nichts, Escape geht mit stehender Suche zurück (LLH-2310)', async () => {
+    const user = userEvent.setup();
+    const { aktionen } = bild();
+    await tabBis(user, 'ab-2');
+    await user.keyboard('v');
+    await user.keyboard('Marsch{Enter}');
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('combobox', { name: 'Art der Verbindung' })).toHaveFocus(),
+    );
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(within(dialog).getByRole('option', { name: 'Daten' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}');
+    expect(within(dialog).getByRole('option', { name: 'Sonstige' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.keyboard('xyz');
+    expect(within(dialog).queryAllByRole('option')).toHaveLength(0);
+    expect(within(dialog).getByText('Keine Art gefunden.')).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(aktionen!.legeVerbindungAn).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    const suche = within(screen.getByRole('dialog')).getByRole('combobox', {
+      name: 'Sprechgruppe oder Stelle suchen',
+    });
+    await waitFor(() => expect(suche).toHaveFocus());
+    expect(suche).toHaveValue('Marsch');
   });
 
   it('Kontextmenü über die rechte Maustaste bzw. Langdruck: „Verbinden mit …“ und „zum Datensatz“', async () => {
@@ -1296,6 +1364,15 @@ describe('Fernmeldeskizze — Rechte und Geräte (6.5)', () => {
     await user.type(await screen.findByRole('combobox'), 'Marsch{Enter}');
     const menue = await screen.findByRole('menu', { name: 'Art der Verbindung' });
     expect(menue).toHaveAttribute('data-radial', 'true');
+    // Ohne Feld (keine Bildschirmtastatur); eine angesteckte Tastatur blättert mit den Pfeilen.
+    expect(within(menue).queryByRole('combobox')).toBeNull();
+    await waitFor(() =>
+      expect(within(menue).getByRole('menuitem', { name: 'Telefon' })).toHaveFocus(),
+    );
+    await user.keyboard('{ArrowRight}');
+    expect(within(menue).getByRole('menuitem', { name: 'Fax' })).toHaveFocus();
+    await user.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(within(menue).getByRole('menuitem', { name: 'Sonstige' })).toHaveFocus();
   });
 });
 

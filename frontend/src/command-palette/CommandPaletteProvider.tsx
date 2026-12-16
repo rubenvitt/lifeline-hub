@@ -477,6 +477,11 @@ export function useCommandPalette(): PaletteWert {
   return w;
 }
 
+/** Wie {@link useCommandPalette}, aber ohne Provider `null` (Flächen, die auch außerhalb laufen). */
+export function useCommandPaletteOptional(): PaletteWert | null {
+  return useContext(PaletteContext);
+}
+
 export function useTastaturEbene({
   name,
   wurzel,

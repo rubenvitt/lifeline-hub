@@ -188,7 +188,7 @@ pub fn modul_der_zeile(tabelle: &str, kategorie: SpiegelKategorie) -> &'static s
         "auftrag" | "auftrag_empfaenger" => "auftraege",
         "befehl" | "befehl_verteiler" | "lagebericht" | "lagebericht_verteiler" => "lageberichte",
         "nachforderung" => "nachforderungen",
-        "infotelefon_anruf" => "infotelefon",
+        "infotelefon_anruf" | "infotelefon_anruf_fassung" => "infotelefon",
         t if t.starts_with("chat_") => "chat",
         "erinnerung" => "erinnerungen",
         "uhs" | "uhs_platz" | "person_uhs_belegung" => "unfallhilfsstellen",

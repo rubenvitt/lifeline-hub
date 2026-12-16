@@ -29,7 +29,8 @@ import { ADMIN, ADMIN_PW, anmeldenAls, wechsleZuRolle } from './rollen-kern';
  * - SAMMELSCHIENE: eine Linie je Sprechgruppe, vier Stellen per Stichleitung daran.
  * - ZIEHEN mit zweitem Kontext: Einheit auf die Schiene, Tabelle und Detailseite folgen ohne
  *   Neuladen; Strg+Z nimmt die Zuordnung zurück, auch dort.
- * - TASTATUR: Zuordnen nur über „Verbinden mit …“, ohne ein einziges Zeigerereignis.
+ * - TASTATUR: Zuordnen und Verbinden samt Art nur über „Verbinden mit …“, ohne ein einziges
+ *   Zeigerereignis (LLH-2310).
  * - LEITSTELLE: anlegen, in den rückwärtigen Bereich ziehen, über „TMO SL AS“ an die
  *   Führungsstelle binden; sie steht im Kommunikationsplan, kein Abschnitt, keine Einheit kommt
  *   hinzu.
@@ -358,7 +359,7 @@ test('Ziehen: Einheit auf die Schiene, Tabelle und Detailseite im zweiten Kontex
 
 // ── Zuordnen mit der Tastatur ──────────────────────────────────────────────────────────────
 
-test('Tastatur: „1. Zug“ per Tab wählen, „Verbinden mit …“ (V), „314“ suchen, Enter — ohne Zeiger zugeordnet', async ({
+test('Tastatur: „1. Zug“ per Tab wählen, „Verbinden mit …“ (V), „314“ suchen, Enter; dann mit „EA 1“ verbinden, Art „Melder“ tippen, Enter — alles ohne Zeiger', async ({
   page,
 }) => {
   await page.setViewportSize(FUEKW);
@@ -408,6 +409,28 @@ test('Tastatur: „1. Zug“ per Tab wählen, „Verbinden mit …“ (V), „31
     { id: number; sprechgruppen: { id: number }[] }[]
   >('units');
   expect(einheiten.find((e) => e.id === n.zug)!.sprechgruppen.map((s) => s.id)).toContain(n.f314);
+
+  // Punkt-zu-Punkt samt Art (LLH-2310): der Fokus steht wieder am Zug, auch die Art wird getippt.
+  await expect(zug).toBeFocused();
+  await page.keyboard.press('v');
+  await expect(suche).toBeFocused();
+  await page.keyboard.type('Einsatzabschnitt Nord');
+  await expect(dialog.getByRole('option').first()).toContainText('Einsatzabschnitt Nord');
+  await page.keyboard.press('Enter');
+  const art = dialog.getByRole('combobox', { name: 'Art der Verbindung' });
+  await expect(art).toBeFocused();
+  await page.keyboard.type('mel');
+  await expect(dialog.getByRole('option')).toHaveText(['Melder']);
+  const verbindung = page.waitForResponse(
+    (r) => r.url().endsWith('/staff/comms-sketch/connections') && r.request().method() === 'POST',
+  );
+  await page.keyboard.press('Enter');
+  const antwort = await verbindung;
+  expect(antwort.ok()).toBe(true);
+  const neu = (await antwort.json()) as { id: number; art: string };
+  expect(neu.art).toBe('melder');
+  await expect(dialog).toHaveCount(0);
+  await expect(element(page, `vb-${neu.id}`)).toHaveCount(1);
   expect(
     await page.evaluate(() => (window as unknown as { zeiger: number }).zeiger),
     'kein Zeigerereignis',
