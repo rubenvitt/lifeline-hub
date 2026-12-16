@@ -846,10 +846,9 @@ function gate1RoutenKraefte(einsatzId: string): Gate1Route[] {
       },
     },
     {
-      // Kommunikationsplan S6 (LFH-848). Datenanker ist die gesäte Behörde IN der Tabelle.
+      // Kommunikationsplan S6 (LFH-848). Datenanker ist die gesäte Behörde IM Organigramm.
       pfad: `/einsaetze/${einsatzId}/fernmeldewesen`,
-      anker: (p: Page) =>
-        p.getByRole('region', { name: 'Kommunikationsplan' }).getByText(KOMMUNIKATION_STELLE),
+      anker: (p: Page) => p.locator('[data-lfh="organigramm"]').getByText(KOMMUNIKATION_STELLE),
       lesend: {
         vorbedingung: (p: Page) =>
           expect(

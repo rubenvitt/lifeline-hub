@@ -152,7 +152,7 @@ describe('ModulAkkordeon · Sprungmarken', () => {
     const knoepfe = screen.getAllByRole('link').map((b) => b.textContent);
     const modul = knoepfe.findIndex((t) => t?.startsWith('Fernmeldewesen'));
     expect(modul).toBeGreaterThanOrEqual(0);
-    expect(knoepfe.slice(modul + 1, modul + 3)).toEqual(['Fernmeldeskizze', 'Kommunikationsplan']);
+    expect(knoepfe.slice(modul + 1, modul + 3)).toEqual(['Funkplan', 'Fernmeldeskizze']);
   });
 
   it('sperrt sie im Drawer mit dem Fernmeldewesen und lässt sie mit ausgeblendetem Fernmeldewesen weg', () => {
@@ -160,12 +160,12 @@ describe('ModulAkkordeon · Sprungmarken', () => {
       offeneKategorie: 'kommunikation',
       freigaben: freigabenFixture({ fernmeldewesen: { zugriff: false } }),
     });
-    expect(screen.getByRole('button', { name: /^Kommunikationsplan, springt zu/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Funkplan, springt zu/ })).toBeDisabled();
     unmount();
     zeige({
       offeneKategorie: 'kommunikation',
       freigaben: freigabenFixture({ fernmeldewesen: { sichtbar: false, zugriff: false } }),
     });
-    expect(screen.queryByRole('button', { name: /^Kommunikationsplan, springt zu/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Funkplan, springt zu/ })).toBeNull();
   });
 });

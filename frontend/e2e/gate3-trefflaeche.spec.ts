@@ -14,7 +14,6 @@ import {
   type EinheitReiter,
 } from './einheit-fixture';
 import { SPERR_SZENARIEN, seedKraefteGesperrt, sperrzweigSteht } from './kraefte-sperre-fixture';
-import { baumLage, pruefeHaengendenEinzug } from './baum-einzug-kern';
 import { tippe } from './fernmeldeskizze-kern';
 import { seedeVorlage } from './vorlage-kern';
 import { weitereAusloeser, weitereOeffnen } from './nebenweg-kern';
@@ -2004,86 +2003,15 @@ test('Funkplan (Beobachter): Titel-Links, Lücken am Ort, ⋮, Lücken-Verweise 
 
 // ── Aufklappsymbol der Baumtabellen (LLH-1240) ──────────────────────────────────────────
 //
-// antds Symbol misst fest ~17 px, in jeder Stufe; `Datensicht` setzt es in einen Knopf mit dem
-// Boden der Staffel (`baumSymbolZielStil`): Höhe 30 / 48 / 72, Breite 24 / 48 / 72 wie der
-// Knopfboden (`antdKnopf()`, `minWidth` = `controlHeightSM`). Gemessen am Knopf, nicht am
-// Symbol. Dazu je Stufe der hängende Einzug (`baum-einzug-kern.ts`): das Symbol steht neben der
-// ersten Textzeile, auch wenn der Text ein nackter Text ist („Ohne Einheit“) statt eines Links
-// mit Steuerhöhe — der Textblock einer Elternzeile hält dafür die Höhe des Knopfs und mittet.
+// Entfallen: Seit LLH-2602 (Funkplan als Tabelle je Sprechgruppe) und LLH-2601 (Kommunikationsplan
+// als Organigramm) zeigt keine Seite mehr eine Baumtabelle am Schirm; der Baum des Meldeblatts steht
+// nur auf Papier.
 
-/** Knopfbreite je Stufe, als Literal wie {@link STAFFEL}. */
-const BAUM_ZIEL_BREITE = { kompakt: 24, komfortabel: 48, handschuh: 72 } as const;
-
-/**
- * Eine Baumtabelle je Route: Pfad, Name des Bereichs, Datenanker (Link), Mindestzahl der Knöpfe,
- * Einzugsvergleich.
- */
-const BAUMTABELLEN = [
-  // Die Seite „Kräfte“ ist seit LLH-2540 eine Tafel ohne Baumtabelle; ihr Baum steht nur auf Papier.
-  // Die Gliederung der Einheiten ging mit LLH-2542 in der Tafel auf. Der Funkplan ist seit LLH-2602
-  // eine Tabelle je Sprechgruppe ohne Baum; der Kommunikationsplan (Startseite des
-  // Fernmeldewesens, LLH-2601) gliedert seine Stellen weiter als Baum.
-  // Die Gruppen „Abschnitte“ und „Externe Stellen“ (je eine Stelle mit Verbindung).
-  {
-    pfad: 'fernmeldewesen',
-    bereich: 'Kommunikationsplan',
-    anker: 'Abschnitt Nord',
-    knoepfe: 2,
-    vergleich: 'text',
-  },
-] as const;
-
-test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px im Kommunikationsplan', async ({
-  page,
-}) => {
-  test.setTimeout(180_000);
-  await page.setViewportSize(FUEKW);
-  await anmelden(page);
-  const einsatzId = await einsatzAnlegen(page, `E2E Gate3 ${Date.now()} Baum`);
-  await kommunikationsplanSaeen(page, einsatzId);
-
-  const gemessen: string[] = [];
-  for (const { pfad, bereich, anker, knoepfe, vergleich } of BAUMTABELLEN) {
-    const je = new Map<string, number>();
-    for (const { dichte, soll } of STAFFEL) {
-      await ladeInDichte(page, `/einsaetze/${einsatzId}/${pfad}`, dichte);
-      const tabelle = page.getByRole('region', { name: bereich, exact: true });
-      // Datenanker: die gesäte Stelle steht erst, wenn ihre Liste geladen ist.
-      await expect(tabelle.getByRole('link', { name: anker, exact: true })).toHaveCount(1);
-      const ziele = tabelle.locator('[data-lfh="datensicht-baum-ziel"]');
-      const hoehe = await alleHaltenStufe(
-        ziele,
-        soll,
-        `${bereich}: Aufklappsymbol (${dichte})`,
-        knoepfe,
-      );
-      let breite = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < (await ziele.count()); i += 1) {
-        const kasten = (await ziele.nth(i).boundingBox())!;
-        expect(
-          kasten.width,
-          `${bereich}: Aufklappsymbol #${i + 1} (${dichte}, gemessen ${kasten.width}px breit, Soll ≥ ${BAUM_ZIEL_BREITE[dichte]})`,
-        ).toBeGreaterThanOrEqual(BAUM_ZIEL_BREITE[dichte] - SUBPIXEL);
-        breite = Math.min(breite, kasten.width);
-      }
-      pruefeHaengendenEinzug(
-        await baumLage(page, `[aria-label="${bereich}"]`),
-        `${bereich} (${dichte})`,
-        vergleich,
-      );
-      je.set(`${dichte} Aufklappsymbol`, hoehe);
-      gemessen.push(`${bereich} ${dichte} (Soll ≥ ${soll}): ${breite}×${hoehe}`);
-    }
-    gegenprobe(je, 'Aufklappsymbol');
-  }
-  test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
-});
-
-// ── Kommunikationsplan S6 (LFH-848) ──────────────────────────────────────────────────
+// ── Kommunikationsplan S6 (LFH-848, Organigramm seit LLH-2601) ─────────────────────────────
 //
-// Wählbare Nummern (`tel:`) als handgebaute Bedienziele (`linkZeilenzielStil`), die Titel-Links
-// abgeleiteter Zeilen, „+ Verbindung“, der Menüauslöser und die Seitenknöpfe. Der Beobachter
-// misst ohne Aktionsspalte und ohne „Stelle hinzufügen“.
+// Wählbare Nummern (`tel:`) und Namen als Verweise, die Knöpfe im Organigramm (Eingabe am Ort,
+// Lücken-Marken, „+ Einheit“, „+ Externe Stelle“, ⋮) und die Seitenknöpfe. Der Beobachter misst
+// ohne Bedienung und ohne „Stelle hinzufügen“; seine Nummern sind Verweise.
 
 async function kommunikationsplanSaeen(page: Page, einsatzId: string) {
   const basis = `/api/incidents/${einsatzId}`;
@@ -2109,18 +2037,24 @@ async function messeKommunikationsplan(
   dichte: string,
   schreibend: boolean,
 ) {
-  const tabelle = page.getByRole('region', { name: 'Kommunikationsplan', exact: true });
-  // Datenanker: Nummer der Leitstelle und Titel-Link des Abschnitts stehen beide.
-  await expect(tabelle.getByRole('link', { name: '0421 112' })).toHaveCount(1);
-  await expect(tabelle.getByRole('link', { name: 'Abschnitt Nord' })).toHaveCount(1);
+  const plan = page.locator('[data-lfh="organigramm"]');
+  // Datenanker: Nummer der Leitstelle und Name des Abschnitts stehen beide. Mit Schreibrecht
+  // öffnen die Nummern die Eingabe am Ort (Knopf), ohne sind sie `tel:`-Verweise.
+  await expect(plan.getByText('0421 112', { exact: true })).toHaveCount(1);
+  await expect(plan.getByRole('link', { name: 'Abschnitt Nord' })).toHaveCount(1);
   if (!schreibend) {
     await expect(
       page.getByRole('button', { name: 'Stelle hinzufügen' }),
       'Vorbedingung: ohne Schreibrecht kein „Stelle hinzufügen“',
     ).toHaveCount(0);
   }
-  // Zwei Nummern (Leitstelle, Abschnitt) und ein Titel-Link (Abschnitt).
-  const links = await alleHaltenStufe(tabelle.getByRole('link'), soll, `Link (${dichte})`, 3);
+  // Name des Abschnitts; ohne Schreibrecht dazu die Nummern von Leitstelle und Abschnitt.
+  const links = await alleHaltenStufe(
+    plan.getByRole('link'),
+    soll,
+    `Link (${dichte})`,
+    schreibend ? 1 : 3,
+  );
   const druck = await seitendruckMessen(
     page,
     'Weitere Aktionen zum Kommunikationsplan',
@@ -2134,17 +2068,15 @@ async function messeKommunikationsplan(
       soll,
       `Stelle hinzufügen (${dichte})`,
     );
-    const verbindung = await haeltStufe(
-      tabelle.getByRole('button', { name: 'Verbindung zu ILS Nord hinzufügen' }),
+    // Nummern von Leitstelle und Abschnitt (Eingabe am Ort), „+ Einheit“, „+ Externe Stelle“,
+    // das ⋮ der Leitstelle und die übrigen Felder.
+    const knoepfe = await alleHaltenStufe(
+      plan.getByRole('button'),
       soll,
-      `+ Verbindung (${dichte})`,
+      `Knopf im Organigramm (${dichte})`,
+      5,
     );
-    const menue = await haeltStufe(
-      tabelle.getByRole('button', { name: 'Weitere Aktionen zu ILS Nord' }),
-      soll,
-      `Menü (${dichte})`,
-    );
-    schreiben = `, Stelle hinzufügen ${neu}, + Verbindung ${verbindung}, Menü ${menue}`;
+    schreiben = `, Stelle hinzufügen ${neu}, Knöpfe ${knoepfe}`;
   }
   return `${dichte} (Soll ≥ ${soll}): Link ${links}, Drucken ${druck}${schreiben}`;
 }

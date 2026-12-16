@@ -108,10 +108,6 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
     anzahl: 1,
     grund: 'visuell verborgener Spaltenkopf (Clip)',
   },
-  'pages/KommunikationsplanPage.tsx': {
-    anzahl: 3,
-    grund: 'Spaltenbreiten des Kommunikationsplans',
-  },
   'kraefte/meldebild/MeldeblattDruck.tsx': { anzahl: 8, grund: 'Spaltenbreiten des Meldeblatts' },
   'pages/MaterialPage.tsx': { anzahl: 6, grund: 'Spaltenbreiten der Materialtabelle' },
   'kraefte/personen/PersonenAnsicht.tsx': {

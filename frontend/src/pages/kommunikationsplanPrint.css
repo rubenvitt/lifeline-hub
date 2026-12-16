@@ -1,7 +1,7 @@
 /* Eigenheiten des Kommunikationsplans im Druck (LFH-848). Die Mechanik (Ausblenden des Rahmens,
    Fluss, Papierfarben, Umbruch, Tabellen-Neutralisierer) liegt in `druck/druck.css`;
-   `.kommunikationsplan-print-root` trägt dafür `data-lfh="druckwurzel"`. Die Aktionsspalte fehlt
-   im Druck schon in der Seite (`useDruckModus`). */
+   `.kommunikationsplan-print-root` trägt dafür `data-lfh="druckwurzel"`. Die Bedienung des
+   Organigramms fehlt im Druck schon in der Seite (`useDruckModus`, LLH-2601). */
 @media print {
   .kommunikationsplan-no-print {
     display: none !important;

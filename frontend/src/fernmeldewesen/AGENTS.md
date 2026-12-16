@@ -7,7 +7,7 @@ Gilt für `frontend/src/fernmeldewesen/`, `pages/FunkplanPage.tsx`, `pages/Kommu
 **Fernmeldewesen** (LLH-1180, `openspec/changes/archive/2026-10-13-nrptfg8r-fernmeldewesen-modul/design.md`): eigenes
 Modul `fernmeldewesen` (Kategorie Kommunikation) mit Funkplan, Fernmeldeskizze, Sprechgruppen und
 Kommunikationsplan; die Dateien liegen unter `fernmeldewesen/` (umgezogen mit LLH-1602).
-Die Besetzung (Nebentext im Kommunikationsplan, Sachgebiete im Kasten „Einsatzleitung“) kommt aus
+Die Besetzung (Sachgebiete im Kasten „Einsatzleitung“ von Skizze und Kommunikationsplan) kommt aus
 den Mitgliedern (`GET …/members`, ohne eigenes Modulrecht, über
 `fuehrung/besetzungAusMitgliedern.ts`; i6k6mzed D7) und ist eine eigene Quelle mit Weiche
 (`fernmeldewesen/useNetzQuellen.ts`, Quelle „Mitglieder“): fehlt sie, steht „—“ mit Grund bzw.
@@ -183,14 +183,33 @@ Grund, nie „keine“.
 dem Katalog, Leitstelle, Behörde, Verbindungsperson, sonstige) mit Verbindungen (`src/fernmeldewesen/kommunikation.rs`,
 zwei Tabellen, eine Funktion je Einsatz, FHP/FB je Bezeichnung); **Abschnitte und Einheiten werden
 abgeleitet** (alle `verbindungen` des Datensatzes, LLH-1134; Zeile führt zum Datensatz, keine zweite
-Datenhaltung). Die Besetzung ist nur Nebentext (Namen der Mitglieder mit der Funktion,
-alphabetisch, sonst „nicht vergeben“), **Kontaktangaben des Personals kommen nie vor**.
+Datenhaltung). Die Besetzung steht nur als Sachgebiete unter „Stab“ (seit LLH-2601 ohne Namen der
+Mitglieder), **Kontaktangaben des Personals kommen nie vor**.
 Kern `fernmeldewesen/kommunikationsplan.ts`, Lücke „Leitstelle“ nur über `fernmeldewesen/luecken.ts`. `tel:` nur
-Festnetz/Mobil, `mailto:` nur mit `@`. **Kein Lagebericht**, Druck ja (im Druck flach, ohne
-Aktionsspalte). **Offline lesbar** als Unter-Key des Fernmeldewesens in `LAGEBILD_OFFLINE`, neben der Skizze (LLH-2491); ohne Netz Bedienung gesperrt, nicht versteckt; die Mitglieder liegen ohne Benutzernamen auf der Platte (LLH-2492), fehlen sie, steht die Besetzung „—“ mit Grund. Schreibantworten tragen den ganzen
+Festnetz/Mobil, `mailto:` nur mit `@`. **Kein Lagebericht**, Druck ja (alles aufgeklappt, ohne
+Bedienung). **Offline lesbar** als Unter-Key des Fernmeldewesens in `LAGEBILD_OFFLINE`, neben der Skizze (LLH-2491); ohne Netz Bedienung gesperrt, nicht versteckt; die Mitglieder liegen ohne Benutzernamen auf der Platte (LLH-2492), fehlen sie, steht die Besetzung „—“ mit Grund. Schreibantworten tragen den ganzen
 Plan (`setQueryData`). **Die eigene Führungsstelle** (LFH-849, D7; LFH-1148) ist abgeleitet wie
-Abschnitte und Einheiten: erfasst (`fuehrungsstelleErfasst`, die eine Regel) erste Zeile `fs` in
-„Führungsstelle und Führungsfunktionen“ (Rufname, alle ihre `verbindungen`, führt zu
-Einsatzdaten; Nebentext Rufname und „Einsatzleiter …“, LLH-1168), sonst keine Zeile; fehlt ihre
-Quelle, steht die Zeile mit Grund. Ohne Netz liegt sie gekürzt auf der Platte (LLH-2492): ihre
+Abschnitte und Einheiten: erfasst (`fuehrungsstelleErfasst`, die eine Regel) trägt sie den Kasten
+„Einsatzleitung“ (Rufname, alle ihre `verbindungen`, Einsatzleiter, LLH-1168); fehlt ihre Quelle,
+steht der Kasten mit Grund. Ohne Netz liegt sie gekürzt auf der Platte (LLH-2492): ihre
 Verbindungen und ihr Telefon im Funkplan heißen dann „nicht geladen“, nie „—“.
+
+**Kommunikationsplan als Organigramm** (LLH-2601, Entwurf LLH-2309 Bild K1/H1): die Tabelle ist
+weg. Modell nur über `fernmeldewesen/organigramm.ts` (`baueOrganigramm` aus dem Netz von
+`baueFernmeldenetz` und denselben Quellen), Ansicht `fernmeldewesen/OrganigrammAnsicht.tsx` mit
+`organigramm.css` (Klassen `lfh-org__…`, Umbruch per Container-Abfrage, nie per Media Query).
+Oben die Einsatzleitung (Leiter, Fahrzeug, Rufname, Festnetz/Mobil/E-Mail, darunter „Stab“ mit den
+Sachgebieten der Mitglieder und den gepflegten Führungsfunktionen) mit ihrer Sprechgruppe als
+Langsechseck; rechts gestrichelt nur echte externe Stellen. Darunter je oberstem Abschnitt eine
+Spalte (Leitung, Telefon, Einheiten mit Rufname, Sprechgruppen darunter, Unterabschnitte innen),
+Einheiten ohne Abschnitt im eigenen Kasten „Ohne Abschnitt“ am Ende der Reihe, Sprechgruppen ohne
+Platz in „Weitere Sprechgruppen“. Am Handy (`useViewport`, unter `md`) stehen die Kästen
+untereinander, Abschnitte, externe Stellen und „Ohne Abschnitt“ klappen auf.
+**Lücken am Ort:** jede gezählte Lücke steht genau einmal als Marke mit
+`data-luecke="<element>:<art>"` (`lueckenSchluessel`), ihre Zahl gleich `countLuecken` über
+`lueckenImAusschnitt`; Test-Eigenschaft in `organigramm.test.ts`. Ausschnitt und „Nur Lücken“
+über `sichtAuf`, die Folge für ‹ › über `lueckenZiele` (Kopf `PlanKopf`, LLH-2603). Fehlende
+Leitstelle ist `fs:leitstelle` im Kasten der externen Stellen. Leere Felder ohne Lückenart
+(„+ Mobil“) zählen nicht und stehen nur mit Schreibrecht (`AmOrt`, LLH-2600). Geschrieben wird
+über „Stelle hinzufügen ▾“ (Abschnitt, Einheit, externe Stelle), die Eingabe am Ort und die ⋮
+an Stelle und Einheit; Umgliedern nur über `useUmgliedern` (Weg der Kräfte, LLH-2541), kein Ziehen.
