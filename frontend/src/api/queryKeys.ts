@@ -1091,6 +1091,9 @@ export const einsatzKeys = {
   /** Ein Anruf für den Deeplink auf eine nicht geladene Zeile. */
   infotelefonAnruf: (einsatzId: number, anrufId: number) =>
     [EINSATZ_KEYS.infotelefon, einsatzId, 'anruf', anrufId] as const,
+  /** Die früheren Fassungen eines Anrufs (LLH-2311); das Ereignis trifft sie über den Prefix. */
+  infotelefonFassungen: (einsatzId: number, anrufId: number) =>
+    [EINSATZ_KEYS.infotelefon, einsatzId, 'fassungen', anrufId] as const,
   /** Versandliste einer Quelle (LLH-2093); das `ausgang`-Ereignis trifft alle per Prefix. */
   deliveries: (einsatzId: number, kind: QuelleArt, id: number) =>
     [EINSATZ_KEYS.deliveries, einsatzId, kind, id] as const,

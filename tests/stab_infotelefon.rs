@@ -158,6 +158,102 @@ async fn beobachter_liest_aber_erfasst_nicht() {
     )
     .await;
     assert_eq!(s, StatusCode::FORBIDDEN);
+    // LLH-2311: bearbeiten wie erfassen, die früheren Fassungen lesen wie den Anruf.
+    let body = format!(
+        r#"{{"anliegen":"hinweis","eingang_at":"{}","fassung":1}}"#,
+        a["eingang_at"].as_str().unwrap()
+    );
+    let (s, _) = anfrage(
+        &app,
+        "PATCH",
+        &format!("{}/{id}", pfad(e)),
+        &beob,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("{}/{id}/versions", pfad(e)),
+        &beob,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+}
+
+/// LLH-2311: ein Tippfehler lässt sich korrigieren; die alte Fassung bleibt abrufbar, eine
+/// überholte Fassung ist 409, das Live-Ereignis trägt nur die Kennung.
+#[tokio::test]
+async fn anruf_bearbeiten_und_fruehere_fassungen() {
+    let (app, live) = setup_mit_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let (_, a) = anfrage(&app, "POST", &pfad(e), &admin, Some(RUECKRUF)).await;
+    let id = a["id"].as_i64().unwrap();
+    assert_eq!(a["fassung"], 1);
+    let uri = format!("{}/{id}", pfad(e));
+    let eingang = a["eingang_at"].as_str().unwrap().to_string();
+
+    let mut rx = live.abonniere(e);
+    let body = format!(
+        r#"{{"anliegen":"vermisstensuche","notiz":"sucht Vater, 82 J.","anrufer_name":"K. Meier",
+            "rueckruf":"0171 000000","eingang_at":"{eingang}","fassung":1}}"#
+    );
+    let (s, b) = anfrage(&app, "PATCH", &uri, &admin, Some(&body)).await;
+    assert_eq!(s, StatusCode::OK, "{b:?}");
+    assert_eq!(b["fassung"], 2);
+    assert_eq!(b["anrufer_name"], "K. Meier");
+    assert_eq!(b["status"], "offen");
+    assert!(b["bearbeitet_at"].is_string());
+    assert!(b["bearbeitet_von_name"].is_string());
+    let n = recv_until_tag(&mut rx, "infotelefon", Duration::from_secs(1)).await;
+    for pii in ["Meier", "Meyer", "0171", "Vater"] {
+        assert!(!n.data.contains(pii), "{pii} im Ereignis: {}", n.data);
+    }
+
+    let (s, f) = anfrage(&app, "GET", &format!("{uri}/versions"), &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{f:?}");
+    let f = f.as_array().unwrap();
+    assert_eq!(f.len(), 1);
+    assert_eq!(f[0]["fassung"], 1);
+    assert_eq!(f[0]["anrufer_name"], "K. Meyer");
+    assert_eq!(f[0]["notiz"], "sucht Vater");
+
+    // Auf der alten Fassung gespeichert: 409, nichts überschrieben.
+    let (s, _) = anfrage(&app, "PATCH", &uri, &admin, Some(&body)).await;
+    assert_eq!(s, StatusCode::CONFLICT);
+
+    for (body, erwartet, fall) in [
+        (
+            format!(r#"{{"anliegen":"spende","eingang_at":"{eingang}","fassung":2}}"#),
+            StatusCode::BAD_REQUEST,
+            "unbekanntes Anliegen",
+        ),
+        (
+            r#"{"anliegen":"hinweis","eingang_at":"gestern","fassung":2}"#.to_string(),
+            StatusCode::BAD_REQUEST,
+            "unlesbare Uhrzeit",
+        ),
+        (
+            format!(r#"{{"anliegen":"hinweis","eingang_at":"{eingang}"}}"#),
+            StatusCode::BAD_REQUEST,
+            "Fassung fehlt",
+        ),
+        (
+            format!(
+                r#"{{"anliegen":"hinweis","rueckruf":"","eingang_at":"{eingang}","fassung":2}}"#
+            ),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "offener Rückruf ohne Nummer",
+        ),
+    ] {
+        let (s, _) = anfrage(&app, "PATCH", &uri, &admin, Some(&body)).await;
+        assert_eq!(s, erwartet, "{fall}");
+    }
+    let (_, f) = anfrage(&app, "GET", &format!("{uri}/versions"), &admin, None).await;
+    assert_eq!(f.as_array().unwrap().len(), 1, "nichts dazugekommen");
 }
 
 #[tokio::test]

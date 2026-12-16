@@ -2,11 +2,15 @@
 //!
 //! **Statuscodes:** 400 für unbekannte Enum-Werte (Route); 422 für „Rückruf nötig“ ohne
 //! Rückrufnummer und für einen Statuswechsel auf den bestehenden Status; 404 für einen fremden
-//! Anruf. Kein ETB-Eintrag: das Protokoll ist selbst der Nachweis.
+//! Anruf; 409 für das Bearbeiten auf einer überholten Fassung (LLH-2311). Kein ETB-Eintrag: das
+//! Protokoll ist selbst der Nachweis, darum legt jede Änderung die bisherige Fassung ab.
 
 use sqlx::{QueryBuilder, Sqlite, SqliteConnection, SqlitePool};
 
-use super::{InfotelefonAnliegen, InfotelefonAnrufAnzeige, InfotelefonStatus, InfotelefonZaehler};
+use super::{
+    InfotelefonAnliegen, InfotelefonAnrufAnzeige, InfotelefonFassungAnzeige, InfotelefonStatus,
+    InfotelefonZaehler,
+};
 use crate::error::AppError;
 use crate::kommunikation::{Blaettern, FensterSeite};
 use crate::routes::support::hoechstens;
@@ -40,6 +44,10 @@ struct Zeile {
     erledigt_at: Option<String>,
     angelegt_von_id: i64,
     angelegt_at: String,
+    fassung: i64,
+    bearbeitet_at: Option<String>,
+    bearbeitet_von_id: Option<i64>,
+    bearbeitet_von_name: Option<String>,
 }
 
 impl TryFrom<Zeile> for InfotelefonAnrufAnzeige {
@@ -62,6 +70,10 @@ impl TryFrom<Zeile> for InfotelefonAnrufAnzeige {
             erledigt_at: z.erledigt_at,
             angelegt_von_id: z.angelegt_von_id,
             angelegt_at: z.angelegt_at,
+            fassung: z.fassung,
+            bearbeitet_at: z.bearbeitet_at,
+            bearbeitet_von_id: z.bearbeitet_von_id,
+            bearbeitet_von_name: z.bearbeitet_von_name,
         })
     }
 }
@@ -70,8 +82,10 @@ macro_rules! anruf_select {
     () => {
         "SELECT a.id, a.einsatz_id, a.anliegen, a.notiz, a.anrufer_name, a.rueckruf, a.status, \
                 a.eingang_at, a.erledigt_von_id, b.anzeigename AS erledigt_von_name, \
-                a.erledigt_at, a.angelegt_von_id, a.angelegt_at \
-         FROM infotelefon_anruf a LEFT JOIN benutzer b ON b.id = a.erledigt_von_id "
+                a.erledigt_at, a.angelegt_von_id, a.angelegt_at, a.fassung, a.bearbeitet_at, \
+                a.bearbeitet_von_id, c.anzeigename AS bearbeitet_von_name \
+         FROM infotelefon_anruf a LEFT JOIN benutzer b ON b.id = a.erledigt_von_id \
+         LEFT JOIN benutzer c ON c.id = a.bearbeitet_von_id "
     };
 }
 
@@ -191,6 +205,27 @@ fn text_opt(s: Option<&str>) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Grenzen der Freitexte (400; LFH-937, design.md D6), getrimmt: Notiz, Name, Rückrufnummer.
+fn pruefe_texte(
+    notiz: Option<&str>,
+    anrufer_name: Option<&str>,
+    rueckruf: Option<&str>,
+) -> Result<(Option<String>, Option<String>, Option<String>), AppError> {
+    let notiz = text_opt(notiz);
+    let anrufer_name = text_opt(anrufer_name);
+    let rueckruf = text_opt(rueckruf);
+    for (wert, feld, max) in [
+        (&notiz, "Notiz", super::NOTIZ_MAX),
+        (&anrufer_name, "Anrufername", super::KURZ_MAX),
+        (&rueckruf, "Rückruf", super::KURZ_MAX),
+    ] {
+        if let Some(w) = wert {
+            hoechstens(w, feld, max)?;
+        }
+    }
+    Ok((notiz, anrufer_name, rueckruf))
+}
+
 /// Die Felder eines Anrufs, getrimmt und geprüft.
 pub struct GepruefterAnruf {
     notiz: Option<String>,
@@ -203,18 +238,11 @@ pub struct GepruefterAnruf {
 /// sie vor dem Replay und vor dem Zustand des Einsatzes (LLH-2494, Muster Eintreffen).
 pub fn pruefe_eingabe(e: &AnrufEingabe) -> Result<GepruefterAnruf, AppError> {
     // Grenzen vor dem Zusammenhang (400 vor 422; LFH-937, design.md D6).
-    let notiz = text_opt(e.notiz.as_deref());
-    let anrufer_name = text_opt(e.anrufer_name.as_deref());
-    let rueckruf = text_opt(e.rueckruf.as_deref());
-    for (wert, feld, max) in [
-        (&notiz, "Notiz", super::NOTIZ_MAX),
-        (&anrufer_name, "Anrufername", super::KURZ_MAX),
-        (&rueckruf, "Rückruf", super::KURZ_MAX),
-    ] {
-        if let Some(w) = wert {
-            hoechstens(w, feld, max)?;
-        }
-    }
+    let (notiz, anrufer_name, rueckruf) = pruefe_texte(
+        e.notiz.as_deref(),
+        e.anrufer_name.as_deref(),
+        e.rueckruf.as_deref(),
+    )?;
     if e.rueckruf_noetig && rueckruf.is_none() {
         return Err(AppError::UnprocessableEntity(
             "Für einen Rückruf fehlt die Rückrufnummer".into(),
@@ -313,6 +341,174 @@ pub async fn status_tx(
         }
     }
     Ok(())
+}
+
+/// Eingabe „Anruf bearbeiten“ (LLH-2311): die ganze bearbeitbare Fassung und die Fassung, auf
+/// der die Person gearbeitet hat. Anliegen und Eingang hat die Route gelesen und normalisiert.
+#[derive(Debug, Clone)]
+pub struct AnrufAenderung {
+    pub anliegen: InfotelefonAnliegen,
+    pub notiz: Option<String>,
+    pub anrufer_name: Option<String>,
+    pub rueckruf: Option<String>,
+    pub eingang_at: String,
+    pub fassung: i64,
+}
+
+/// Prüft eine Änderung ohne Datenbank: die Grenzen der Freitexte (400).
+pub fn pruefe_aenderung(a: &AnrufAenderung) -> Result<(), AppError> {
+    pruefe_texte(
+        a.notiz.as_deref(),
+        a.anrufer_name.as_deref(),
+        a.rueckruf.as_deref(),
+    )?;
+    Ok(())
+}
+
+/// Ergebnis von [`bearbeiten_tx`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bearbeitet {
+    /// Eine neue Fassung ist entstanden.
+    Geaendert,
+    /// Die Eingabe gleicht der laufenden Fassung: nichts geschrieben.
+    Unveraendert,
+}
+
+/// Bearbeitet einen Anruf (LLH-2311). Die laufende Fassung muss die sein, auf der die Person
+/// gearbeitet hat (409 sonst, mit dem Namen dessen, der inzwischen geändert hat). Ein offener
+/// Rückruf behält seine Rückrufnummer (422). Gleicht die Eingabe der laufenden Fassung, bleibt
+/// alles, wie es ist; sonst kommt die bisherige Fassung nach `infotelefon_anruf_fassung`, und der
+/// Anruf trägt die neue mit Fassungsnummer + 1. Der Status bleibt bei der Statuswahl.
+pub async fn bearbeiten_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    id: i64,
+    benutzer_id: i64,
+    a: &AnrufAenderung,
+) -> Result<Bearbeitet, AppError> {
+    let (notiz, anrufer_name, rueckruf) = pruefe_texte(
+        a.notiz.as_deref(),
+        a.anrufer_name.as_deref(),
+        a.rueckruf.as_deref(),
+    )?;
+    let alt = laden(&mut *conn, einsatz_id, id).await?;
+    if alt.fassung != a.fassung {
+        let wer = alt
+            .bearbeitet_von_name
+            .as_deref()
+            .map(|n| format!(" von {n}"))
+            .unwrap_or_default();
+        return Err(AppError::Conflict(format!(
+            "Der Anruf wurde inzwischen{wer} geändert"
+        )));
+    }
+    if alt.status == InfotelefonStatus::Offen && rueckruf.is_none() {
+        return Err(AppError::UnprocessableEntity(
+            "Ein offener Rückruf braucht seine Rückrufnummer".into(),
+        ));
+    }
+    if alt.anliegen == a.anliegen
+        && alt.notiz == notiz
+        && alt.anrufer_name == anrufer_name
+        && alt.rueckruf == rueckruf
+        && alt.eingang_at == a.eingang_at
+    {
+        return Ok(Bearbeitet::Unveraendert);
+    }
+    let jetzt = crate::zeit::jetzt();
+    sqlx::query(
+        "INSERT INTO infotelefon_anruf_fassung \
+            (einsatz_id, anruf_id, fassung, anliegen, notiz, anrufer_name, rueckruf, eingang_at, \
+             ersetzt_at, ersetzt_von_id) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(einsatz_id)
+    .bind(id)
+    .bind(alt.fassung)
+    .bind(alt.anliegen.as_str())
+    .bind(&alt.notiz)
+    .bind(&alt.anrufer_name)
+    .bind(&alt.rueckruf)
+    .bind(&alt.eingang_at)
+    .bind(&jetzt)
+    .bind(benutzer_id)
+    .execute(&mut *conn)
+    .await?;
+    let geaendert = sqlx::query(
+        "UPDATE infotelefon_anruf SET anliegen = ?, notiz = ?, anrufer_name = ?, rueckruf = ?, \
+            eingang_at = ?, fassung = fassung + 1, bearbeitet_at = ?, bearbeitet_von_id = ? \
+         WHERE einsatz_id = ? AND id = ? AND fassung = ?",
+    )
+    .bind(a.anliegen.as_str())
+    .bind(notiz)
+    .bind(anrufer_name)
+    .bind(rueckruf)
+    .bind(&a.eingang_at)
+    .bind(&jetzt)
+    .bind(benutzer_id)
+    .bind(einsatz_id)
+    .bind(id)
+    .bind(alt.fassung)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    if geaendert != 1 {
+        // Unter der Schreibsperre der Transaktion nicht zu erreichen; der Schutz bleibt am Ort.
+        return Err(AppError::Conflict(
+            "Der Anruf wurde inzwischen geändert".into(),
+        ));
+    }
+    Ok(Bearbeitet::Geaendert)
+}
+
+#[derive(sqlx::FromRow)]
+struct FassungZeile {
+    fassung: i64,
+    anliegen: String,
+    notiz: Option<String>,
+    anrufer_name: Option<String>,
+    rueckruf: Option<String>,
+    eingang_at: String,
+    ersetzt_at: String,
+    ersetzt_von_id: i64,
+    ersetzt_von_name: Option<String>,
+}
+
+/// Die abgelösten Fassungen eines Anrufs, älteste zuerst (LLH-2311). 404 für einen fremden Anruf.
+pub async fn fassungen(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    id: i64,
+) -> Result<Vec<InfotelefonFassungAnzeige>, AppError> {
+    laden(pool, einsatz_id, id).await?;
+    let zeilen: Vec<FassungZeile> = sqlx::query_as(
+        "SELECT f.fassung, f.anliegen, f.notiz, f.anrufer_name, f.rueckruf, f.eingang_at, \
+                f.ersetzt_at, f.ersetzt_von_id, b.anzeigename AS ersetzt_von_name \
+         FROM infotelefon_anruf_fassung f LEFT JOIN benutzer b ON b.id = f.ersetzt_von_id \
+         WHERE f.einsatz_id = ? AND f.anruf_id = ? ORDER BY f.fassung",
+    )
+    .bind(einsatz_id)
+    .bind(id)
+    .fetch_all(pool)
+    .await?;
+    zeilen
+        .into_iter()
+        .map(|z| {
+            Ok(InfotelefonFassungAnzeige {
+                fassung: z.fassung,
+                anliegen: InfotelefonAnliegen::parse(&z.anliegen).ok_or_else(|| {
+                    AppError::Internal(format!("Unbekanntes Anliegen: {}", z.anliegen))
+                })?,
+                notiz: z.notiz,
+                anrufer_name: z.anrufer_name,
+                rueckruf: z.rueckruf,
+                eingang_at: z.eingang_at,
+                ersetzt_at: z.ersetzt_at,
+                ersetzt_von_id: z.ersetzt_von_id,
+                ersetzt_von_name: z.ersetzt_von_name,
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]

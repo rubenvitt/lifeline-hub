@@ -19,9 +19,10 @@ use crate::einsatz::kontext::{
 use crate::einsatz::modul::Infotelefon;
 use crate::error::AppError;
 use crate::extract::{JsonBody, PfadParam};
-use crate::infotelefon::repo::{self, AnrufEingabe, AnrufFilter};
+use crate::infotelefon::repo::{self, AnrufAenderung, AnrufEingabe, AnrufFilter, Bearbeitet};
 use crate::infotelefon::{
-    InfotelefonAnliegen, InfotelefonAnrufAnzeige, InfotelefonStatus, InfotelefonZaehler,
+    InfotelefonAnliegen, InfotelefonAnrufAnzeige, InfotelefonFassungAnzeige, InfotelefonStatus,
+    InfotelefonZaehler,
 };
 use crate::live::LiveEvent;
 
@@ -226,4 +227,64 @@ pub async fn status_setzen(
     })?;
     sse(&state, einsatz_id, aid);
     Ok(Json(repo::laden(&state.pool, einsatz_id, aid).await?))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AnrufBearbeiten {
+    /// Als `String`, damit ein unbekannter Wert eine benannte 400 liefert.
+    anliegen: String,
+    #[serde(default)]
+    notiz: Option<String>,
+    #[serde(default)]
+    anrufer_name: Option<String>,
+    #[serde(default)]
+    rueckruf: Option<String>,
+    eingang_at: String,
+    /// Die Fassung, auf der die Person gearbeitet hat (409, wenn inzwischen eine neuere gilt).
+    fassung: i64,
+}
+
+/// PATCH /api/incidents/{id}/staff/info-line/{aid} — einen Anruf bearbeiten (LLH-2311): die ganze
+/// bearbeitbare Fassung (Anliegen, Notiz, Name, Rückrufnummer, Eingang) samt `fassung`. Leere
+/// Freitexte löschen die Angabe. Die bisherige Fassung bleibt abrufbar (`…/versions`). Ändert
+/// Bestehendes und bleibt online (ADR-0008): keine `client_id`, kein Antrag am Spiegel.
+pub async fn bearbeiten(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Infotelefon>,
+    PfadParam((_eid, aid)): PfadParam<(i64, i64)>,
+    JsonBody(req): JsonBody<AnrufBearbeiten>,
+) -> Result<Json<InfotelefonAnrufAnzeige>, AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    let anliegen = InfotelefonAnliegen::parse(&req.anliegen)
+        .ok_or_else(|| AppError::Validation(format!("Unbekanntes Anliegen '{}'", req.anliegen)))?;
+    let eingang_at = crate::etb::normalisiere_zeit(req.eingang_at.trim())?;
+    let aenderung = AnrufAenderung {
+        anliegen,
+        notiz: req.notiz,
+        anrufer_name: req.anrufer_name,
+        rueckruf: req.rueckruf,
+        eingang_at,
+        fassung: req.fassung,
+    };
+    repo::pruefe_aenderung(&aenderung)?;
+    let benutzer_id = ctx.benutzer.id;
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
+        repo::bearbeiten_tx(conn, einsatz_id, aid, benutzer_id, &aenderung).await
+    })?;
+    if ergebnis == Bearbeitet::Geaendert {
+        sse(&state, einsatz_id, aid);
+    }
+    Ok(Json(repo::laden(&state.pool, einsatz_id, aid).await?))
+}
+
+/// GET /api/incidents/{id}/staff/info-line/{aid}/versions — die abgelösten Fassungen eines Anrufs,
+/// älteste zuerst (LLH-2311). Personenbezogen wie der Anruf; 404 bei fremdem Einsatz.
+pub async fn fassungen(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Infotelefon>,
+    PfadParam((_eid, aid)): PfadParam<(i64, i64)>,
+) -> Result<Json<Vec<InfotelefonFassungAnzeige>>, AppError> {
+    Ok(Json(
+        repo::fassungen(&state.pool, ctx.einsatz.id, aid).await?,
+    ))
 }

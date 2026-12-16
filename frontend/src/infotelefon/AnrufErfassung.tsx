@@ -206,6 +206,9 @@ export default function AnrufErfassung({
   return (
     <Form<Werte>
       form={form}
+      // Eigener Name: „Anruf bearbeiten“ hat dieselben Felder, ohne Präfix trügen beide dieselben
+      // ids und das Label im Dialog zeigte auf die Erfassung (LLH-2311).
+      name="anruf-erfassung"
       layout="vertical"
       onFinish={(w) => void absenden(w)}
       onKeyDown={(e) => {
