@@ -257,6 +257,24 @@ describe('Zeitachseneintrag: Aufbau je Dichte (LFH-958)', () => {
       expect(kopfzeile()).not.toContainElement(screen.getByText(VERFASSER));
     },
   );
+  it.each([48, 72])(
+    'controlHeight %i: trägt die Spalte eine Aktion, steht das Menü unter der Zeit (LLH-2311)',
+    (hoehe) => {
+      // Untereinander in der gedeckelten Spalte machten Statuswahl und ⋮ die Zeile am Handy
+      // 185 px hoch (Informationstelefon, e2e leisten-flaeche.spec.ts).
+      const { container } = renderMitProviders(
+        <ConfigProvider theme={{ token: { controlHeight: hoehe } }}>
+          {zeile({ aktionen: <button type="button">Rückruf offen</button> })}
+        </ConfigProvider>,
+      );
+      const spalte = container.querySelector('[data-lfh="metaspalte"]')!;
+      const menue = screen.getByRole('button', { name: 'Aktionen zu Eintrag 409' });
+      expect(spalte).toContainElement(screen.getByRole('button', { name: 'Rückruf offen' }));
+      expect(spalte).not.toContainElement(menue);
+      expect(kopfzeile()).not.toContainElement(menue);
+      expect(screen.getByText('14:06').parentElement).toContainElement(menue);
+    },
+  );
 });
 
 function hexZuRgb(hex: string): string {

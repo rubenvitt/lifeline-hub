@@ -16,7 +16,11 @@ import { monoStil, schriftStil, useRollen } from './rollenwerte';
  * DICHTE (LFH-958, {@link zeitachsenAufbau}): in `kompakt` stehen Verfasser und Weg als Meta
  * in der Kopfzeile neben dem Typwort, das Zeilenmenü (`menue`) an ihrem Ende; die Spalte rechts
  * trägt dann nur noch Text-Aktionen (`aktionen`). So ist ein einzeiliger Eintrag im Fükw eine
- * Zeile hoch statt drei. In `komfortabel` und `handschuh` bleibt die Spalte.
+ * Zeile hoch statt drei. In `komfortabel` und `handschuh` bleibt die Spalte. Trägt sie schon eine
+ * Aktion (Statuswahl im Informationstelefon), steht das Zeilenmenü links unter der Zeit, wo die
+ * Zeitspalte ohnehin Höhe frei hat: untereinander in der auf 40 % gedeckelten Spalte machten zwei
+ * 72-px-Ziele die Zeile am Handy 185 px hoch, nebeneinander passen sie nicht, und in der
+ * Kopfzeile ließen sie dem Text am Handy keine Breite (LLH-2311, e2e `leisten-flaeche.spec.ts`).
  *
  * TYP ALS KANTE + WORT, NICHT ALS ETIKETT. Die Farbe kommt aus `etbTypFarbe`
  * (`theme/statusFarben.ts`): Kante und Wort sind zwei Werte, weil sie verschiedene Böden haben
@@ -140,6 +144,7 @@ export default function Zeitachseneintrag({
   // hochzöge; er bleibt mit dem Weg in der Spalte.
   const metaImKopf = einzeilig && (verfasser == null || typeof verfasser === 'string');
   const menueImKopf = einzeilig && menue != null;
+  const menueUnterZeit = !einzeilig && menue != null && aktionen != null;
   const trenner = (
     <span aria-hidden="true" style={{ ...schriftStil('meta'), color: rollen.schwach }}>
       ·
@@ -176,6 +181,7 @@ export default function Zeitachseneintrag({
           {zeit}
         </span>
         {nr != null && <span style={{ ...monoStil('monoFein'), color: rollen.schwach }}>{nr}</span>}
+        {menueUnterZeit && <span data-lfh="menue-unter-zeit">{menue}</span>}
       </div>
       <span
         aria-hidden="true"
@@ -272,7 +278,7 @@ export default function Zeitachseneintrag({
       </div>
       {((!metaImKopf && (verfasser != null || weg != null)) ||
         aktionen != null ||
-        (!menueImKopf && menue != null)) && (
+        (!menueImKopf && !menueUnterZeit && menue != null)) && (
         <div
           data-lfh="metaspalte"
           style={{
@@ -307,7 +313,7 @@ export default function Zeitachseneintrag({
             <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{weg}</span>
           )}
           {aktionen}
-          {!menueImKopf && menue}
+          {!menueImKopf && !menueUnterZeit && menue}
         </div>
       )}
     </Element>
