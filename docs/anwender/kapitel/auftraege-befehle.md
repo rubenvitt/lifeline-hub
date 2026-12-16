@@ -188,7 +188,7 @@ Für Einsatzverwaltung und Führungspersonal:
 6. Bei Bedarf „Fernmeldeskizze anfügen“ wählen. Die App nimmt die aktuelle Fernmeldeskizze als
    Bild auf und hängt sie unter „Anlagen“ an. Das geht nur mit Verbindung und nur, wenn das
    Fernmeldewesen im Einsatz freigegeben ist
-   ([Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan](funkplan.md)).
+   ([Fernmeldewesen mit Kommunikationsplan, Funkplan und Fernmeldeskizze](funkplan.md)).
 
 Ein gespeicherter Entwurf öffnet sich wieder über den Reiter „Einsatzbefehle“, Ansicht
 „Entwürfe“: Befehl wählen und „Entwurf bearbeiten“.

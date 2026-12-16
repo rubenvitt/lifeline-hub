@@ -62,7 +62,7 @@ Dieselben Kapitel erscheinen an drei Stellen:
 | Kommunikation | [Chat](kapitel/chat.md) | Alle |
 | Kommunikation | [Erinnerungen](kapitel/erinnerungen.md) | Führung |
 | Kommunikation | [Meldungen](kapitel/meldungen.md) | Alle, Führung |
-| Kommunikation | [Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan](kapitel/funkplan.md) | Führung |
+| Kommunikation | [Fernmeldewesen mit Kommunikationsplan, Funkplan und Fernmeldeskizze](kapitel/funkplan.md) | Führung |
 | Kommunikation | [Informationstelefon](kapitel/infotelefon.md) | Führung |
 | Einstellungen und Verwaltung | [Einstellungen des Einsatzes und Module](kapitel/einsatz-einstellungen.md) | Führung |
 | Einstellungen und Verwaltung | [Einsatz abschließen und Einsatzbericht](kapitel/einsatzabschluss.md) | Führung |
