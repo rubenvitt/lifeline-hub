@@ -482,9 +482,7 @@ describe('modulZuRoute / modulAusPfad', () => {
     expect(modulAusPfad('/einsaetze/7/etb')?.key).toBe('etb');
     // Fernmeldewesen (LLH-1180): neue Modulroute und Unterroute.
     expect(modulAusPfad('/einsaetze/7/fernmeldewesen')?.key).toBe('fernmeldewesen');
-    expect(modulAusPfad('/einsaetze/7/fernmeldewesen/kommunikationsplan')?.key).toBe(
-      'fernmeldewesen',
-    );
+    expect(modulAusPfad('/einsaetze/7/fernmeldewesen/funkplan')?.key).toBe('fernmeldewesen');
     // Die Altpfade unter `stab/` gehören dem Ziel ihrer Weiterleitung (design.md D7), damit der
     // Rahmen sie nach dessen Freigabe gatet.
     expect(modulAusPfad('/einsaetze/7/stab/funkplan')?.key).toBe('fernmeldewesen');

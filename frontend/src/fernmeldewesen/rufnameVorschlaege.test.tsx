@@ -7,6 +7,7 @@ import {
   rufnameOptions,
   rufnamePlaceholder,
   rufnameVorschlaege,
+  rufnameVorschlaegeFuerStelle,
 } from './rufnameVorschlaege';
 
 function disponiert(
@@ -187,5 +188,41 @@ describe('rufnameFilter (LFH-1187)', () => {
 
   it('eine Gruppe trifft nie selbst, damit rc-select ihre Optionen einzeln prüft', () => {
     expect(rufnameFilter('Disponierte', gruppe)).toBe(false);
+  });
+});
+
+describe('rufnameVorschlaegeFuerStelle (LLH-2600)', () => {
+  const mitEinheit = [
+    disponiert(1, 'Florian Musterstadt 19/1', 'MTW', { fahrzeug_id: 101, einheit_id: 20 }),
+    disponiert(2, 'Florian Musterstadt 11/1', 'ELW 1', { fahrzeug_id: 102, einheit_id: 21 }),
+    disponiert(3, 'Heros Musterstadt 10/1', 'ELW 2', { fahrzeug_id: 103 }),
+    disponiert(4, 'Florian Musterstadt 44/1', 'HLF 20', { fahrzeug_id: 104, einheit_id: 21 }),
+  ];
+
+  it('Einheit: ihre Fahrzeuge zuerst, dann alle übrigen disponierten, dann die der Organisation', () => {
+    expect(
+      readable(rufnameVorschlaegeFuerStelle({ art: 'einheit', id: 21 }, mitEinheit, orgFahrzeuge)),
+    ).toEqual([
+      `${RUFNAME_GROUP.einheit}: Florian Musterstadt 11/1, Florian Musterstadt 44/1`,
+      `${RUFNAME_GROUP.einheitDisponiert}: Florian Musterstadt 19/1, Heros Musterstadt 10/1`,
+      `${RUFNAME_GROUP.einheitOrganisation}: Kater Musterstadt 1, Florian Musterstadt 23/1, Rotkreuz Musterstadt 10/1`,
+      `${DEMO_GROUP}: Demo ELW`,
+    ]);
+  });
+
+  it('Abschnitt: nur Führungsfahrzeuge, die seiner Einheiten zuerst', () => {
+    const gruppen = rufnameVorschlaegeFuerStelle(
+      { art: 'abschnitt', einheitenIds: [21] },
+      mitEinheit,
+      null,
+    );
+    expect(readable(gruppen)).toEqual([
+      `${RUFNAME_GROUP.abschnitt}: Florian Musterstadt 11/1`,
+      `${RUFNAME_GROUP.disponiert}: Heros Musterstadt 10/1`,
+    ]);
+  });
+
+  it('ohne Quellen keine Gruppe, nichts erfunden', () => {
+    expect(rufnameVorschlaegeFuerStelle({ art: 'einheit', id: 1 }, null, null)).toEqual([]);
   });
 });

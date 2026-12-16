@@ -56,7 +56,7 @@ describe('IosPushHubBand (LLH-2074)', () => {
     renderMitProviders(<IosPushHubBand einsatz={einsatz('einsatzleitung', [NORD])} />);
     expect(screen.getByRole('link', { name: /Kommunikationsplan/ })).toHaveAttribute(
       'href',
-      '/einsaetze/7/fernmeldewesen/kommunikationsplan',
+      '/einsaetze/7/fernmeldewesen',
     );
     expect(screen.queryByText(/Wichtiges auf anderem Weg absichern/)).toBeNull();
   });

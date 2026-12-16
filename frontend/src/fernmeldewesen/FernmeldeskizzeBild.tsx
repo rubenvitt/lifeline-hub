@@ -104,6 +104,8 @@ import {
 import { DRUCKFORMAT_VORGABE, type Druckformat } from './skizze/druckformat';
 import {
   hervorhebung,
+  schneideVoll,
+  sichtbarImAusschnitt,
   sichtbarImFilter,
   teileStichSchluessel,
   type Ebenenfilter,
@@ -159,6 +161,16 @@ export interface FernmeldeskizzeBildProps {
    * für fehlendes Schreibrecht.
    */
   schreibGrund?: string | null;
+  /**
+   * „Nur Lücken“ aus dem gemeinsamen Kopf der Pläne (LLH-2603): was keine Lücke trägt, tritt
+   * zurück, zusätzlich zur Ebene der Werkzeugleiste.
+   */
+  nurLuecken?: boolean;
+  /**
+   * Elemente des Ausschnitts (`fernmeldewesen/ausschnitt.ts`, `elemente`); `null` = Gesamt. Was
+   * außerhalb steht, tritt zurück (Ruben 15.12.2026), Lückenzeilen nie (LFH-1039).
+   */
+  ausschnitt?: ReadonlySet<string> | null;
 }
 
 /** Größe eines neuen Bereichs in Skizzeneinheiten. */
@@ -225,6 +237,8 @@ function Skizze({
   onHalten: onHaltenVonAussen,
   sprechgruppenplan,
   schreibGrund,
+  nurLuecken = false,
+  ausschnitt = null,
 }: FernmeldeskizzeBildProps) {
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
@@ -618,7 +632,13 @@ function Skizze({
   // Offen erst ab `xxl`: am Fükw (1366 px mit Modulpanel) gehört die Breite der Fläche.
   const paletteZeigen = paletteDa && (paletteOffen ?? abBreite('xxl'));
   const hervor = druck ? null : hervorhebung(angezeigt, zeiger ?? gewaehlt);
-  const voll = druck ? null : sichtbarImFilter(angezeigt, filter);
+  const voll = druck
+    ? null
+    : schneideVoll(
+        sichtbarImFilter(angezeigt, filter),
+        nurLuecken ? sichtbarImFilter(angezeigt, 'luecken') : null,
+        ausschnitt ? sichtbarImAusschnitt(angezeigt, ausschnitt) : null,
+      );
   const schreibt = aktionen != null && !istSchmal;
   const meldungsKey = gewaehlt ? meldungsElement(gewaehlt) : null;
   const meldung = meldungsKey ? (h.meldungen.get(meldungsKey) ?? null) : null;

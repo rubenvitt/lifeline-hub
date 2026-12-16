@@ -4,27 +4,26 @@ import {
   A4_DRUCKBREITE,
   EINHEIT,
   EINHEIT_RUF,
-  EINHEIT_ZWEI,
-  FAHRZEUG,
   FUEKW,
   KURZ,
   LOKAL,
   SG_HINWEIS,
   SG_NETZ,
   SG_SICHERHEIT,
-  SG_LANG,
   SUBPIXEL,
   TELEFON,
   anmelden,
+  block,
+  blockFolge,
   einsatzAnlegen,
   oeffne,
   seede,
   seedeSprechgruppen,
-  sgZeile,
-  sprechgruppenSicht,
+  stelleIn,
+  stellenFolge,
   tabelle,
+  ueberstaende,
 } from './funkplan-kern';
-import { baumLage, pruefeHaengendenEinzug } from './baum-einzug-kern';
 import { wechsleZuRolle } from './rollen-kern';
 import { doppelteSchluesselVerbieten } from './react-schluessel-kern';
 import { waehleDruckweg } from './druckweg-kern';
@@ -33,34 +32,40 @@ import { dialogSteht } from './dialog-kern';
 import { einsatzPerApi } from './einsatz-kern';
 
 /**
- * Funkplan S6 (LFH-548): die Nachweise, die NUR im Browser gehen. jsdom rechnet kein Layout,
- * wertet `@media print` nicht aus und kennt keine Contentbreite.
+ * Funkplan S6 (LFH-548; seit LLH-2602 eine Tabelle je Sprechgruppe nach DV 810.3): die Nachweise,
+ * die NUR im Browser gehen. jsdom rechnet kein Layout, wertet `@media print` nicht aus und kennt
+ * keine Contentbreite. Blöcke, Zeilen, Rollen und Lücken am Ort aus gemockten Listen belegt
+ * `FunkplanPage.test.tsx`.
  *
  * - MESSUNG (Aufgabe 1.1, Akzeptanzkriterium „Breite vor dem Bau“): Contentbreite am Fükw mit
  *   offenem Panel und die Laufweiten langer Werte. Die Werte stehen in design.md D4 (Nachtrag);
  *   hier bleiben sie als Annotation stehen, und die Tabelle hat am Fükw keinen Überhang.
  * - LÜCKEN IM ERSTEN BILD bei 1366 × 768 mit offenem Modulpanel (`toBeInViewport`).
- * - 390 px: Tabelle, nicht Karten; die Kennung bleibt fixiert.
+ * - 390 px: Tabelle, nicht Karten; Rufname und Bemerkung rücken unter die Stelle (LLH-2602).
+ * - UMBRUCH IN DER ZELLE (LLH-2602, löst den hängenden Einzug des Baums ab, LFH-977): bei 390, 820,
+ *   1180 und 1440 px und im Druck bei A4-Breite ragt kein Text und kein Element aus seiner Zelle,
+ *   keine Zelle aus der Tabelle; als Admin und als Beobachter (LFH-435).
  * - ÜBERNAHME: genau EIN POST auf `…/situation-reports`, kein PATCH, danach der Bericht offen.
- * - ZEILENLINK: das Ziel jeder Kennung belegt `FunkplanPage.test.tsx` („führt jede Zeile per Link
+ * - ZEILENLINK: das Ziel jeder Stelle belegt `FunkplanPage.test.tsx` („führt jede Zeile per Link
  *   zu ihrem Pflegeort“); der e2e-Fall dazu entfiel (LLH-1665, Spec `e2e-zuschnitt`).
- * - HÄNGENDER EINZUG (LFH-977): bei 390, 820, 1180 und 1440 px und im Druck bei A4-Breite steht
- *   der Text jeder Zeile rechts von dem ihrer Elternzeile, auch wenn er umbricht; als Admin und
- *   als Beobachter (LFH-435).
+ * - TABELLE JE SPRECHGRUPPE (LLH-2602, aus dem früheren Reiter „Sprechgruppen“, LFH-848 D8): am
+ *   Fükw Blöcke in der Folge TMO vor DMO, wer leitet zuerst, kein Überhang, der Verweis eines
+ *   Teilnehmers bedient (geklickt). Die Führungsstelle ist Teilnehmer ihrer Sprechgruppe (LFH-1018).
  *
  * Der Druckpfad (A4-Breite, `beforeprint`) steht in `funkplan-druck.spec.ts` und läuft dort auch
- * in Firefox und WebKit (`DRUCK_SPECS`, LFH-915). Hier bleibt nur der Druckschritt der
- * Führungsstelle: er hängt an der Erfassung auf den Einsatzdaten und an der Übernahme.
+ * in Firefox und WebKit (`DRUCK_SPECS`, LFH-915). Hier bleiben der Druckschritt der Führungsstelle
+ * (er hängt an der Erfassung auf den Einsatzdaten und an der Übernahme) und der Umbruch im Druck.
  *
- * - ZEILENSCHLEUSE IM BAUM (LFH-1020): Fokus oder Zeiger in der Tabelle, eine Einheit kommt live
- *   dazu: keine Zeile rückt, der Sammelbanner nennt sie.
+ * Gestrichen mit LLH-2602, weil es ihren Gegenstand nicht mehr gibt: die Zeilenschleuse im Baum
+ * (LFH-1020; die Tabelle ist keine `Datensicht` mehr, den Zufluss prüft weiter
+ * `kommunikationsplan.spec.ts`), das fixierte Stellen-Feld der antd-Tabelle bei 390 px und die
+ * Fahrzeugzeile als Umbruchprobe.
  *
- * Mutationsprobe (LFH-977): mit dem `Datensicht` von vor LFH-977 wird der Einzug rot.
- *
- * - LÜCKEN MIT AUSWEG (LLH-2432): ein Treffer an einer Einheit landet auf dem Feld (im Bild,
- *   hervorgehoben, Fokus auf dem Auslöser, nichts offen); die Sprechgruppen-Lücken ordnen am
- *   Treffer zu, und Zeile und Zahl im Kopf folgen ohne Neuladen. Ablauf über zwei Seiten, Lage im
- *   Bild und Fokus: das zeigt nur der Browser.
+ * - LÜCKEN MIT AUSWEG (LLH-2432, LLH-2600): ein Treffer an einer Einheit öffnet die Eingabe am
+ *   Ort (im Bild, Fokus im Feld der Lücke; am Handschirm als Blatt), gespeichert verschwindet er;
+ *   die Sprechgruppen-Lücken ordnen am Treffer zu, und Zeile und Zahl im Kopf folgen ohne
+ *   Neuladen. Lage im Bild und Fokus: das zeigt nur der Browser. Den Verweis ohne Schreibrecht
+ *   prüft `pages/FunkplanPage.test.tsx`.
  */
 
 doppelteSchluesselVerbieten();
@@ -86,7 +91,9 @@ test('Fükw mit offenem Panel: Messwerte, kein Überhang, Lücken im ersten Bild
       const s = getComputedStyle(inhalt);
       const contentBreite =
         inhalt.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-      const zelle = document.querySelector('tr.ant-table-row td:nth-child(2)') as HTMLElement;
+      const zelle = document.querySelector(
+        '[data-lfh="funkplan-tabelle"] tr[data-stelle] td:nth-child(2)',
+      ) as HTMLElement;
       const zs = getComputedStyle(zelle);
       const probe = document.createElement('span');
       probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
@@ -105,30 +112,22 @@ test('Fükw mit offenem Panel: Messwerte, kein Überhang, Lücken im ersten Bild
       probe.remove();
       return ergebnis;
     },
-    {
-      werte: {
-        kurz: KURZ,
-        einheitRuf: EINHEIT_RUF,
-        fahrzeug: FAHRZEUG,
-        sprechgruppe: 'TMO 412_F_DRK',
-      },
-    },
+    { werte: { kurz: KURZ, einheitRuf: EINHEIT_RUF, sprechgruppe: 'TMO 412_F_DRK' } },
   );
   for (const [k, v] of Object.entries(messwerte)) {
     test.info().annotations.push({ type: 'messwert', description: `${k}=${v}` });
   }
 
-  // Die Spaltenbreiten (Σ 1020 px) passen in die Contentbreite: kein waagerechter Bildlauf,
-  // auch mit dem Telefon (1366 ≥ xl; LLH-1134 statt Kommunikationsmittel und Erreichbarkeit).
+  // Die Spalten passen in die Contentbreite: kein waagerechter Bildlauf, auch mit dem Telefon
+  // (1366 ≥ xl; LLH-1134 statt Kommunikationsmittel und Erreichbarkeit).
   await expect(
     tabelle(page).getByRole('columnheader', { name: 'Telefon', exact: true }),
   ).toBeVisible();
-  const ueberhang = await page
-    .locator('.ant-table-body')
-    .evaluate((el) => el.scrollWidth - el.clientWidth);
-  expect(ueberhang, `Tabelle am Fükw ohne Überhang (gemessen ${ueberhang}px)`).toBeLessThanOrEqual(
-    SUBPIXEL,
-  );
+  await expect(tabelle(page).getByText(TELEFON)).toBeVisible();
+  expect(
+    await ueberstaende(page, '[data-lfh="funkplan"]'),
+    'Tabelle am Fükw ohne Überhang',
+  ).toEqual([]);
 
   // ── Lücken im ersten Bild, mit ihren Zahlen.
   const luecken = page.getByRole('region', { name: 'Lücken' });
@@ -137,52 +136,68 @@ test('Fükw mit offenem Panel: Messwerte, kein Überhang, Lücken im ersten Bild
     luecken.locator('[data-lfh="funkplan-luecke"]').filter({ hasText: titel });
   await expect(zeile('Einheiten ohne Sprechgruppe')).toContainText('1');
   await expect(
-    zeile('Einheiten ohne Sprechgruppe').getByRole('link', { name: EINHEIT }),
+    zeile('Einheiten ohne Sprechgruppe').getByRole('button', { name: EINHEIT }),
   ).toBeVisible();
   await expect(zeile('Abschnitte ohne Sprechgruppe')).toContainText('0');
   await expect(zeile('Einsatzlokale Sprechgruppen ohne Zuordnung')).toContainText(LOKAL);
   await expect(luecken.getByText('nicht erfasst')).toBeInViewport();
 });
 
-test('390 px: Tabelle statt Karten, die Kennung bleibt fixiert', async ({ page }) => {
+test('390 px: Tabelle statt Karten, Rufname rückt unter die Stelle, nichts ragt heraus', async ({
+  page,
+}) => {
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Funkplan schmal ${Date.now()}`);
-  await seede(page, einsatzId);
+  const n = await seede(page, einsatzId);
   await page.setViewportSize(HANDSCHIRM);
   await oeffne(page, einsatzId);
-  await expect(tabelle(page).locator('.ant-table')).toHaveCount(1);
   await expect(page.locator('[data-lfh="datensicht-karte"]')).toHaveCount(0);
-  const fixiert = tabelle(page).locator('th.ant-table-cell-fix-start');
-  await expect(fixiert).toHaveCount(1);
-  await expect(fixiert).toHaveText('Stelle');
-  await expect(fixiert).toHaveCSS('position', 'sticky');
+  // Unter `md` (LLH-2602): Rufname, Telefon und Bemerkung haben keine eigene Spalte.
+  await expect(tabelle(page).locator('thead th')).toHaveText([
+    'Lfd',
+    'Stelle',
+    'Rolle',
+    'Aktionen',
+  ]);
+  const zelle = stelleIn(page, 'ohne', `eh-${n.einheit}`).locator('td').nth(1);
+  const name = await zelle.getByRole('link', { name: EINHEIT, exact: true }).boundingBox();
+  const ruf = await zelle.getByText(EINHEIT_RUF, { exact: true }).boundingBox();
+  expect(name && ruf, 'Stelle und Rufname messbar').toBeTruthy();
+  expect(ruf!.y, 'der Rufname steht unter der Stelle').toBeGreaterThanOrEqual(
+    name!.y + name!.height - SUBPIXEL,
+  );
+  expect(await ueberstaende(page, '[data-lfh="funkplan"]'), '390 px ohne Überhang').toEqual([]);
+  const breite = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(breite, 'kein waagerechter Bildlauf').toBeLessThanOrEqual(HANDSCHIRM.width);
 });
 
-// ── Hängender Einzug (LFH-977) ──────────────────────────────────────────────────────────────
+// ── Umbruch in der Zelle (LLH-2602, löst den hängenden Einzug ab, LFH-977) ──────────────────
+//
+// Mutationsprobe: die Texte der Zellen per Stil auf `white-space: nowrap` gezwungen → bei 390 px
+// ragen die Namen von Abschnitt und Einheit aus ihrer Zelle, `ueberstaende` meldet sie, rot.
 
 /** Die vier Viewports der Prüfung: Handy, Tablet hoch, Tablet quer, Desktop. */
-const EINZUG_VIEWPORTS = [
+const UMBRUCH_VIEWPORTS = [
   { width: 390, height: 844 },
   { width: 820, height: 1180 },
   { width: 1180, height: 820 },
   { width: 1440, height: 900 },
 ];
 
-/** Vorbedingung: der lange Fahrzeug-Funkrufname bricht auf Ebene ≥ 2 wirklich um. */
-function pruefeUmbruch(zeilen: Awaited<ReturnType<typeof baumLage>>, wo: string) {
-  const fahrzeug = zeilen.find((z) => z.text.startsWith(FAHRZEUG));
-  expect(fahrzeug, `${wo}: Fahrzeugzeile fehlt`).toBeDefined();
-  expect(fahrzeug!.ebene, `${wo}: Fahrzeug unter Abschnitt und Einheit`).toBeGreaterThanOrEqual(2);
-  expect(fahrzeug!.zeilen, `${wo}: der Funkrufname bricht um`).toBeGreaterThan(1);
-}
+/** Eine Einheit ohne Funkrufname, Telefon und Sprechgruppe: drei Lücken am Ort in einer Zeile. */
+const OHNE_ALLES = 'Betreuungsgruppe Musterstadt-Südwest Reserve';
 
 for (const rolle of ['admin', 'beobachter'] as const) {
-  test(`Einzug bleibt beim Umbruch erhalten, 390 bis 1440 px und im Druck (${rolle})`, async ({
+  test(`Jede Angabe bleibt in ihrer Zelle, 390 bis 1440 px und im Druck (${rolle})`, async ({
     page,
   }) => {
     await anmelden(page);
-    const einsatzId = await einsatzAnlegen(page, `E2E Funkplan Einzug ${Date.now()}`);
-    await seede(page, einsatzId);
+    const einsatzId = await einsatzAnlegen(page, `E2E Funkplan Umbruch ${Date.now()}`);
+    const n = await seedeSprechgruppen(page, einsatzId);
+    const ohne = await page.request.post(`/api/incidents/${einsatzId}/units`, {
+      data: { name: OHNE_ALLES, abschnitt_id: n.abschnitt },
+    });
+    expect(ohne.ok(), `Seeding Einheit: ${ohne.status()} ${await ohne.text()}`).toBeTruthy();
     if (rolle === 'beobachter') {
       await wechsleZuRolle(page, 'beobachter', einsatzId);
       await page.setViewportSize(FUEKW);
@@ -191,16 +206,28 @@ for (const rolle of ['admin', 'beobachter'] as const) {
       await expect(page.getByRole('button', { name: 'In Lagebericht übernehmen' })).toHaveCount(0);
     }
 
-    for (const viewport of EINZUG_VIEWPORTS) {
+    for (const viewport of UMBRUCH_VIEWPORTS) {
       await page.setViewportSize(viewport);
       await oeffne(page, einsatzId);
       const wo = `${viewport.width} px (${rolle})`;
-      const zeilen = await baumLage(page, '[aria-label="Funkplan"]');
-      pruefeUmbruch(zeilen, wo);
-      pruefeHaengendenEinzug(zeilen, wo);
+      await expect(block(page, 'ohne').getByText(OHNE_ALLES)).toBeVisible();
+      if (viewport.width === HANDSCHIRM.width) {
+        // Vorbedingung: der lange Name der Einheit bricht wirklich um.
+        const zeilen = await stelleIn(page, `sg-${n.tmo}`, `eh-${n.einheit}`)
+          .getByRole('link', { name: EINHEIT, exact: true })
+          .evaluate((el) => {
+            // Zeilenboxen des Textes, nicht des Links: der Link kann ein Block-Kasten sein.
+            const bereich = document.createRange();
+            bereich.selectNodeContents(el);
+            const kaesten = Array.from(bereich.getClientRects()).filter((r) => r.width > 0);
+            return new Set(kaesten.map((r) => Math.round(r.top))).size;
+          });
+        expect(zeilen, `${wo}: der Name der Einheit bricht um`).toBeGreaterThan(1);
+      }
+      expect(await ueberstaende(page, '[data-lfh="funkplan"]'), wo).toEqual([]);
     }
 
-    // Druckpfad bei A4-Breite, alle Knoten offen (wie im Druck-Test oben).
+    // Druckpfad bei A4-Breite: mit Telefon-Spalte, ohne Aktionen.
     await page.setViewportSize({ width: A4_DRUCKBREITE, height: 900 });
     await oeffne(page, einsatzId);
     await page.evaluate(() => {
@@ -210,10 +237,10 @@ for (const rolle of ['admin', 'beobachter'] as const) {
     });
     await waehleDruckweg(page, { weitere: 'Weitere Aktionen zum Fernmeldewesen' });
     await page.emulateMedia({ media: 'print' });
-    await expect(tabelle(page).getByText(TELEFON)).toHaveCount(1);
-    const druck = await baumLage(page, '.funkplan-print-root');
-    pruefeUmbruch(druck, `Druck A4 (${rolle})`);
-    pruefeHaengendenEinzug(druck, `Druck A4 (${rolle})`);
+    await expect(
+      tabelle(page).getByRole('columnheader', { name: 'Telefon', exact: true }),
+    ).toHaveCount(1);
+    expect(await ueberstaende(page, '.funkplan-print-root'), `Druck A4 (${rolle})`).toEqual([]);
     await page.emulateMedia({ media: null });
   });
 }
@@ -264,7 +291,8 @@ test('Übernahme in den Befehl (LFH-1027): genau ein POST, danach der LADEF-Befe
 // ── Eigene Führungsstelle (LFH-849) ─────────────────────────────────────────────────────────────
 //
 // Erfasst wird sie auf den Einsatzdaten (Zeilenbearbeitung), der Funkplan zeigt sie als erste
-// Zeile. Der Druckpfad (A4, `beforeprint`) trägt ihr Telefon (LLH-1134), die Übernahme nie.
+// Zeile ihres Blocks: ohne Sprechgruppe im Block „ohne Sprechgruppe“ (LLH-2602). Der Druckpfad
+// (A4, `beforeprint`) trägt ihr Telefon (LLH-1134), die Übernahme nie.
 
 const FS_RUF = 'Florian Musterstadt 10/1';
 const FS_TELEFON = '+49 171 7654321';
@@ -296,16 +324,18 @@ test('Führungsstelle: auf Einsatzdaten erfasst, erste Zeile im Plan, im Druck m
   await expect(paneel.getByRole('button', { name: `${verbindungen} bearbeiten` })).toBeVisible();
 
   await oeffne(page, einsatzId);
-  const ersteZeile = tabelle(page).locator('tr[data-row-key]').first();
-  await expect(ersteZeile).toHaveAttribute('data-row-key', 'fs');
-  await expect(ersteZeile).toContainText(FS_RUF);
+  // Ohne Sprechgruppe steht sie im Block „ohne Sprechgruppe“, dort als erste Zeile (LLH-2602).
+  await expect.poll(() => stellenFolge(page, 'ohne')).toEqual(expect.arrayContaining(['fs']));
+  expect((await stellenFolge(page, 'ohne'))[0], 'Führungsstelle zuerst').toBe('fs');
+  const fs = stelleIn(page, 'ohne', 'fs');
+  await expect(fs).toContainText(FS_RUF);
   await expect(
     page.getByRole('region', { name: 'Lücken' }).getByText('Eigene Gegenstelle (Führungsstelle)'),
   ).toHaveCount(0);
 
   // Druckpfad bei A4-Breite: das Telefon der Führungsstelle steht da.
   await page.setViewportSize({ width: A4_DRUCKBREITE, height: 900 });
-  await expect(ersteZeile).not.toContainText(FS_TELEFON);
+  await expect(fs).not.toContainText(FS_TELEFON);
   await page.evaluate(() => {
     window.print = () => {
       window.dispatchEvent(new Event('beforeprint'));
@@ -313,13 +343,14 @@ test('Führungsstelle: auf Einsatzdaten erfasst, erste Zeile im Plan, im Druck m
   });
   await waehleDruckweg(page, { weitere: 'Weitere Aktionen zum Fernmeldewesen' });
   await page.emulateMedia({ media: 'print' });
-  await expect(tabelle(page).locator('tr[data-row-key="fs"]')).toContainText(FS_TELEFON);
+  await expect(fs).toContainText(FS_TELEFON);
   await page.emulateMedia({ media: null });
 
   // Übernahme: die Führungsstelle steht im Bericht, ihr Telefon nie.
   await page.reload();
   await page.setViewportSize(FUEKW);
-  await expect(tabelle(page).getByText(FAHRZEUG)).toBeVisible();
+  await expect(fs).toContainText(FS_RUF);
+  await expect(tabelle(page).locator('[data-luecke$=":lokal-ohne-zuordnung"]')).toHaveCount(1);
   await page.getByRole('button', { name: 'In Lagebericht übernehmen' }).click();
   await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/lageberichte/\\d+$`));
   await expect(page.getByText(FS_RUF).first()).toBeVisible();
@@ -332,170 +363,133 @@ test('Führungsstelle: auf Einsatzdaten erfasst, erste Zeile im Plan, im Druck m
 // Tastatur, Rechte, Lage) und `fernmeldeskizze-druck.spec.ts` (Druck). Die Tests der alten
 // Baum-Skizze (LFH-625: Klappen, Kante, Schleuse) sind dort ersetzt.
 
-// ── Darstellung „Sprechgruppen“: die Kanalbelegung (LFH-848 D8) ───────────────────────────────────
+// ── Tabelle je Sprechgruppe (LLH-2602; bis dahin Reiter „Sprechgruppen“, LFH-848 D8) ───────────
 //
-// - UMSCHALTEN am Fükw mit offenem Panel: dritte Stellung des Umschalters, eine Zeile je
-//   Sprechgruppe mit ihren Teilnehmern; der Teilnehmer-Verweis führt (geklickt) zur Einheit.
-// - BREITE: Σ Spaltenbreiten 930 px gegen die gemessene Contentbreite (LFH-548 D4) — kein
-//   waagerechter Bildlauf, die Lücken stehen im ersten Bild.
+// - AM FÜKW mit offenem Panel: kein Reiter „Sprechgruppen“ mehr, die Blöcke in der Folge TMO vor
+//   DMO, im Kopf Zweck und Bedingung (LFH-1030), wer leitet zuerst; der Teilnehmer-Verweis führt
+//   (geklickt) zur Einheit.
+// - BREITE: lange Bezeichnung, Zweck, Netz und Sicherheit brechen um, statt die Tabelle über die
+//   Contentbreite zu treiben (LFH-548 D4); die Lücken stehen im ersten Bild.
 //
-// Mutationsprobe: `mindestBreite` der Teilnehmer auf 600 → am Fükw Überhang, die Breitenprobe wird
-// rot.
+// Die Breitenprobe ist dieselbe wie beim Umbruch in der Zelle (`ueberstaende`, Mutationsprobe dort).
 
-test('Sprechgruppen am Fükw: Umschalten, Teilnehmer, kein Überhang, Lücken im ersten Bild', async ({
+test('Tabelle je Sprechgruppe am Fükw: Blöcke, Teilnehmer, kein Überhang, Lücken im ersten Bild', async ({
   page,
 }) => {
   await page.setViewportSize(FUEKW);
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Sprechgruppen ${Date.now()}`);
-  const { einheit } = await seedeSprechgruppen(page, einsatzId);
-  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
-  await expect(tabelle(page).getByRole('link', { name: EINHEIT })).toBeVisible();
+  const n = await seedeSprechgruppen(page, einsatzId);
+  await oeffne(page, einsatzId);
   await expect(page.locator('[data-lfh="modul-panel"]'), 'Panel offen am Fükw').toBeVisible();
 
-  // Reiter des Fernmeldewesens statt des Umschalters „Darstellung“ (LLH-1180).
+  // Der frühere Reiter „Sprechgruppen“ ist in der Tabelle aufgegangen.
   const reiter = page.getByRole('tablist');
-  await reiter.getByRole('tab', { name: 'Sprechgruppen' }).click();
-  await expect(reiter.getByRole('tab', { name: 'Sprechgruppen' })).toHaveAttribute(
+  await expect(reiter.getByRole('tab')).toHaveText([
+    'Kommunikationsplan',
+    'Funkplan',
+    'Fernmeldeskizze',
+  ]);
+  await expect(reiter.getByRole('tab', { name: 'Funkplan' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
-  await expect(tabelle(page)).toHaveCount(0);
 
-  // Datenanker: die Zeile der langen TMO-Gruppe mit beiden Einheiten und dem Abschnitt.
-  const tmo = sgZeile(page, SG_LANG);
-  await expect(tmo.getByRole('link', { name: EINHEIT_ZWEI })).toBeVisible();
-  await expect(tmo.getByRole('link', { name: ABSCHNITT })).toBeVisible();
-  await expect(tmo).toContainText(SG_HINWEIS);
+  // TMO vor DMO, die einsatzlokale ohne Teilnehmer dahinter; jede Stelle hat eine Sprechgruppe.
+  expect(await blockFolge(page)).toEqual([`sg-${n.tmo}`, `sg-${n.dmo}`, `sg-${n.lokal}`]);
+  const kopf = block(page, `sg-${n.tmo}`).locator('th[scope="rowgroup"]');
+  await expect(kopf).toContainText(SG_HINWEIS);
   // Bedingung statt Betriebsart (LFH-1030): lange Angaben brechen um, statt zu überhängen.
-  await expect(tmo).toContainText(`TMO · ${SG_NETZ} · ${SG_SICHERHEIT}`);
-  await expect(tmo).toContainText(EINHEIT_RUF);
-  // `POST …/incidents/{id}/talk-groups` legt einsatzlokal an; der Katalog ist Org-Stammdaten.
-  await expect(tmo).toContainText('einsatzlokal');
-  // TMO vor DMO, die lokale ohne Zuordnung mit „keine“.
-  await expect(sprechgruppenSicht(page).locator('tr.ant-table-row').first()).toContainText(SG_LANG);
-  await expect(sgZeile(page, LOKAL)).toContainText('einsatzlokal');
-  await expect(sgZeile(page, LOKAL)).toContainText('keine');
+  await expect(kopf).toContainText(`TMO · ${SG_NETZ} · ${SG_SICHERHEIT}`);
+  await expect(kopf.locator('svg')).toHaveCount(1);
+  // Wer leitet, steht zuerst: der oberste Abschnitt; die Einheiten sind Teilnehmer.
+  expect(await stellenFolge(page, `sg-${n.tmo}`)).toEqual([
+    `ab-${n.abschnitt}`,
+    `eh-${n.einheit}`,
+    `eh-${n.einheitZwei}`,
+  ]);
+  const abschnitt = stelleIn(page, `sg-${n.tmo}`, `ab-${n.abschnitt}`);
+  await expect(abschnitt).toContainText('leitet');
+  await expect(abschnitt).toContainText('auch in 2');
+  const zug = stelleIn(page, `sg-${n.tmo}`, `eh-${n.einheit}`);
+  await expect(zug).toContainText(EINHEIT_RUF);
+  await expect(zug).toContainText('Teilnehmer');
+  await expect(
+    block(page, `sg-${n.lokal}`).locator(`[data-luecke="sg-${n.lokal}:lokal-ohne-zuordnung"]`),
+  ).toBeVisible();
 
-  const ueberhang = await sprechgruppenSicht(page)
-    .locator('.ant-table-body')
-    .evaluate((el) => el.scrollWidth - el.clientWidth);
-  expect(ueberhang, `Sprechgruppen am Fükw ohne Überhang (${ueberhang}px)`).toBeLessThanOrEqual(
-    SUBPIXEL,
-  );
+  expect(
+    await ueberstaende(page, '[data-lfh="funkplan"]'),
+    'Tabelle je Sprechgruppe am Fükw ohne Überhang',
+  ).toEqual([]);
   await expect(page.getByRole('region', { name: 'Lücken' })).toBeInViewport();
 
   // Der Verweis eines Teilnehmers bedient (geklickt, nicht nur sichtbar).
-  await tmo.getByRole('link', { name: EINHEIT, exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/einheiten/${einheit}$`));
+  await zug.getByRole('link', { name: EINHEIT, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/einheiten/${n.einheit}$`));
 });
-
-// ── Zeilenschleuse im Baum (LFH-1020, Spec `datensicht-zufluss`) ────────────────────────────────
-//
-// Gemessen wird die Zeile UNTER der Einfügestelle, relativ zur Tabelle: das Fahrzeug ohne Einheit
-// steht im Sammelknoten am Ende, eine neue Einheit im Abschnitt schöbe es ohne Schleuse sofort nach
-// unten. Relativ, weil das Lücken-Paneel ÜBER der Tabelle mit seinem Inhalt wächst (eine neue Lücke
-// ist eine Zeile mehr); das ist nicht die Datensicht. Die neue Einheit bekommt deshalb einen
-// Funkrufnamen und ein Telefon (LLH-1134: je eine eigene Lücke).
-// Mutationsproben: das Gerippe der Schleuse nicht mehr halten (`gerippe: null` in `standJetzt`)
-// → beide Fälle rot (die Zeile rückt, kein Banner); die Zeigerhandler am `<section>` entfernt →
-// der Zeigerfall rot.
-
-const SAMMEL_FAHRZEUG = 'Florian ELW 1';
-const NEUE_EINHEIT = 'Wasserrettungszug Musterstadt-Nord';
-
-for (const art of ['Fokus', 'Zeiger'] as const) {
-  test(`Schleuse, ${art}: eine live angelegte Einheit schiebt keine Zeile`, async ({ page }) => {
-    await page.setViewportSize(FUEKW);
-    await anmelden(page);
-    const einsatzId = await einsatzAnlegen(page, `E2E Funkplan Schleuse ${art} ${Date.now()}`);
-    const { abschnitt } = await seede(page, einsatzId);
-    await oeffne(page, einsatzId);
-
-    const zeile = tabelle(page).locator('tr.ant-table-row', { hasText: SAMMEL_FAHRZEUG });
-    const lage = async () => {
-      const [z, t] = await Promise.all([zeile.boundingBox(), tabelle(page).boundingBox()]);
-      expect(z && t, 'Zeile und Tabelle sichtbar').toBeTruthy();
-      return z!.y - t!.y;
-    };
-    if (art === 'Fokus') await tabelle(page).getByRole('link', { name: EINHEIT }).focus();
-    else await zeile.hover();
-    const vorher = await lage();
-
-    const antwort = await page.request.post(`/api/incidents/${einsatzId}/units`, {
-      data: {
-        name: NEUE_EINHEIT,
-        funkrufname: 'Florian Musterstadt 3/10',
-        abschnitt_id: abschnitt,
-        verbindungen: [{ mittel: 'mobil', wert: '+49 171 7777777' }],
-      },
-    });
-    expect(antwort.ok(), `Einheit: ${await antwort.text()}`).toBeTruthy();
-
-    const banner = tabelle(page).getByRole('button', { name: '1 neuer Eintrag — anzeigen' });
-    await expect(banner).toBeVisible();
-    await expect(tabelle(page).getByText(NEUE_EINHEIT)).toHaveCount(0);
-    expect(await lage(), 'keine Zeile rückt').toBe(vorher);
-
-    await banner.click();
-    await expect(tabelle(page).getByText(NEUE_EINHEIT)).toBeVisible();
-    await expect(banner).toHaveCount(0);
-    expect(await lage()).toBeGreaterThan(vorher);
-  });
-}
 
 // ── Führungsstelle als Teilnehmer (LFH-1018) ──────────────────────────────────────────────
 //
-// Eine Sprechgruppe, die nur die eigene Führungsstelle nutzt, nennt sie als Teilnehmer statt
-// „keine“, und der Verweis führt (geklickt) auf die Einsatzdaten. Wird die Führungsstelle
-// abgelehnt, behauptet die Zelle keine Vollständigkeit.
+// Eine Sprechgruppe, die nur die eigene Führungsstelle nutzt, führt sie als leitende Zeile statt
+// „keiner im Netz“, und der Verweis führt (geklickt) auf die Einsatzdaten. Wird die Führungsstelle
+// abgelehnt, behauptet der Block keine Vollständigkeit.
 //
-// Mutationsprobe: ohne die Führungsstellen-Schleife in `baueSprechgruppenplan` steht „keine“, der
-// erste Teil wird rot; ohne ihren Strukturzustand wird der zweite rot.
+// Mutationsprobe: ohne die Führungsstellen-Schleife in `baueSprechgruppenplan` fehlt die Zeile
+// `fs`, der erste Teil wird rot; ohne ihren Strukturzustand wird der zweite rot.
 
 const NUR_FS = 'DMO 777 Führung';
 
-test('Sprechgruppen: die Führungsstelle ist Teilnehmer, ohne sie keine Vollständigkeit', async ({
+test('Tabelle je Sprechgruppe: die Führungsstelle ist Teilnehmer, ohne sie keine Vollständigkeit', async ({
   page,
 }) => {
   await page.setViewportSize(FUEKW);
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Sprechgruppen FS ${Date.now()}`);
-  await seedeSprechgruppen(page, einsatzId);
+  const n = await seedeSprechgruppen(page, einsatzId);
   const basis = `/api/incidents/${einsatzId}`;
   const sg = await page.request.post(`${basis}/talk-groups`, {
     data: { bezeichnung: NUR_FS, betriebsart: 'DMO' },
   });
   expect(sg.ok(), `Seeding Sprechgruppe: ${sg.status()}`).toBeTruthy();
-  const fs = await page.request.patch(`${basis}/command-post`, {
-    data: {
-      rufname: 'Florian Musterstadt 10/1',
-      sprechgruppe_ids: [((await sg.json()) as { id: number }).id],
-    },
+  const nurFs = ((await sg.json()) as { id: number }).id;
+  const fsAntwort = await page.request.patch(`${basis}/command-post`, {
+    data: { rufname: FS_RUF, sprechgruppe_ids: [nurFs] },
   });
-  expect(fs.ok(), `Seeding Führungsstelle: ${fs.status()}`).toBeTruthy();
+  expect(fsAntwort.ok(), `Seeding Führungsstelle: ${fsAntwort.status()}`).toBeTruthy();
 
-  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen?ansicht=sprechgruppen`);
-  const zeile = sgZeile(page, NUR_FS);
-  await expect(zeile.getByRole('link', { name: 'Führungsstelle' })).toBeVisible();
-  await expect(zeile).toContainText('Florian Musterstadt 10/1');
-  await expect(zeile).not.toContainText('keine');
-  // Die übrige lokale ohne Zuordnung bleibt „keine“: die Führungsstelle ist geladen.
-  await expect(sgZeile(page, LOKAL)).toContainText('keine');
+  await oeffne(page, einsatzId);
+  const fs = stelleIn(page, `sg-${nurFs}`, 'fs');
+  await expect(fs.getByRole('link', { name: 'Führungsstelle' })).toBeVisible();
+  await expect(fs).toContainText(FS_RUF);
+  await expect(fs).toContainText('leitet');
+  // Sie allein ist ein Teilnehmer, nicht keiner.
+  await expect(
+    block(page, `sg-${nurFs}`).locator(`[data-luecke="sg-${nurFs}:ein-teilnehmer"]`),
+  ).toContainText('nur einer im Netz');
+  // Die übrige lokale ohne Zuordnung bleibt „ohne Zuordnung“: die Führungsstelle ist geladen.
+  await expect(
+    block(page, `sg-${n.lokal}`).locator(`[data-luecke="sg-${n.lokal}:lokal-ohne-zuordnung"]`),
+  ).toBeVisible();
 
-  await zeile.getByRole('link', { name: 'Führungsstelle' }).click();
+  await fs.getByRole('link', { name: 'Führungsstelle' }).click();
   await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/einsatzdaten$`));
 
-  // Führungsstelle abgelehnt: weder ihre noch die übrige lokale Sprechgruppe heißt „keine“.
+  // Führungsstelle abgelehnt: weder ihre noch die übrige lokale Sprechgruppe gilt als vollständig.
   await page.route(`**${basis}/command-post`, (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ status: 403, json: { error: 'verboten' } })
       : route.continue(),
   );
-  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen?ansicht=sprechgruppen`);
-  await expect(sgZeile(page, LOKAL)).toContainText('Führungsstelle nicht freigegeben');
-  await expect(sgZeile(page, LOKAL)).not.toContainText('keine');
-  await expect(sgZeile(page, NUR_FS)).toContainText('Führungsstelle nicht freigegeben');
+  await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen/funkplan`);
+  await expect(tabelle(page).getByRole('link', { name: EINHEIT, exact: true })).toBeVisible();
+  for (const key of [`sg-${n.lokal}`, `sg-${nurFs}`]) {
+    await expect(block(page, key).locator('th[scope="rowgroup"]')).toContainText(
+      'unvollständig · Führungsstelle',
+    );
+    await expect(block(page, key).locator('[data-luecke]')).toHaveCount(0);
+  }
+  await expect(stelleIn(page, `sg-${nurFs}`, 'fs')).toHaveCount(0);
 });
 
 const lueckenZeile = (page: Page, titel: string) =>
@@ -515,43 +509,43 @@ async function lueckenZahl(page: Page): Promise<number> {
 
 const OHNE_RUF = 'Betreuungsgruppe Musterstadt-Süd';
 
-test('Lücke an einer Einheit führt auf das Feld: im Bild, hervorgehoben, Fokus auf dem Auslöser (LLH-2432)', async ({
+test('Lücke an einer Einheit öffnet die Eingabe am Ort, gespeichert schließt sie (LLH-2600)', async ({
   page,
 }) => {
   await page.setViewportSize(FUEKW);
   await anmelden(page, { startseite: false });
-  const einsatzId = await einsatzPerApi(page, `E2E Feldmarke ${Date.now()}`);
+  const einsatzId = await einsatzPerApi(page, `E2E Eingabe am Ort ${Date.now()}`);
   await seede(page, einsatzId);
   const ohne = await page.request.post(`/api/incidents/${einsatzId}/units`, {
     data: { name: OHNE_RUF },
   });
   expect(ohne.ok(), `Seeding Einheit: ${ohne.status()} ${await ohne.text()}`).toBeTruthy();
   await oeffne(page, einsatzId);
+  const vorher = await lueckenZahl(page);
 
   await lueckenZeile(page, 'Einheiten ohne Funkrufname')
-    .getByRole('link', { name: OHNE_RUF })
+    .getByRole('button', { name: OHNE_RUF })
     .click();
-  const funkrufname = page.locator('[data-feldmarke="funkrufname"]');
-  await expect(funkrufname).toHaveClass(/feld-hervorgehoben/);
-  await expect(funkrufname).toBeInViewport();
-  // Der Auftrag ist verbraucht: ein Neuladen oder Lesezeichen springt nicht erneut.
-  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/einheiten/\\d+$`));
-  await expect(funkrufname.getByRole('button', { name: /Funkrufname eintragen/ })).toBeFocused();
-  await expect(page.getByRole('textbox', { name: 'Funkrufname' })).toHaveCount(0);
+  const eingabe = page.getByRole('form', { name: `Kommunikation ${OHNE_RUF}` });
+  await expect(eingabe).toBeInViewport();
+  const funkrufname = eingabe.getByLabel('Funkrufname');
+  await expect(funkrufname).toBeFocused();
+  await funkrufname.fill('Rotkreuz Musterstadt 1/77-1');
+  await eingabe.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(eingabe).toBeHidden();
+  await expect(lueckenZeile(page, 'Einheiten ohne Funkrufname')).not.toContainText(OHNE_RUF);
+  await expect.poll(() => lueckenZahl(page)).toBe(vorher - 1);
+  await expect(tabelle(page).getByText('Rotkreuz Musterstadt 1/77-1')).toBeVisible();
 
-  // Am Handschirm liegt „Sprechgruppen“ unter dem ersten Bild: die Ankunft rollt dorthin.
+  // Am Handschirm öffnet derselbe Treffer das Blatt von unten, der Fokus steht in der Lücke.
   await page.setViewportSize(HANDSCHIRM);
   await oeffne(page, einsatzId);
   await lueckenZeile(page, 'Einheiten ohne Sprechgruppe')
-    .getByRole('link', { name: EINHEIT, exact: true })
+    .getByRole('button', { name: EINHEIT, exact: true })
     .click();
-  const sprechgruppen = page.locator('[data-feldmarke="sprechgruppen"]');
-  await expect(sprechgruppen).toHaveClass(/feld-hervorgehoben/);
-  await expect(sprechgruppen).toBeInViewport();
-  await expect(
-    sprechgruppen.getByRole('button', { name: 'Sprechgruppen eintragen' }),
-  ).toBeFocused();
-  await expect(page.getByRole('combobox', { name: 'Sprechgruppen' })).toHaveCount(0);
+  const blatt = page.getByRole('form', { name: `Kommunikation ${EINHEIT}` });
+  await expect(blatt).toBeInViewport();
+  await expect(blatt.getByLabel('Sprechgruppe')).toBeFocused();
 });
 
 test('Sprechgruppen-Lücken ordnen am Treffer zu: Zeile und Zahl im Kopf folgen (LLH-2432)', async ({

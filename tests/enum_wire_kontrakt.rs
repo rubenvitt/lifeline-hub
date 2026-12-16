@@ -1353,6 +1353,7 @@ fn helfer_meldung_art_wire() {
         Pausiert => "pausiert",
         Fortgesetzt => "fortgesetzt",
         Quittung => "quittung",
+        Frei => "frei",
     } in lifeline_hub::helfer::vermittlung::MeldungArt::ALLE);
 }
 

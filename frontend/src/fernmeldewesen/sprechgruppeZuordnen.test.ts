@@ -95,7 +95,7 @@ describe('teilnehmerZiel', () => {
     expect(ziel('ab-1')).toBe('/einsaetze/7/einsatzabschnitte?abschnitt=1&feld=sprechgruppen');
     expect(ziel('eh-10')).toBe('/einsaetze/7/einheiten/10?feld=sprechgruppen');
     expect(ziel('fs')).toBe('/einsaetze/7/einsatzdaten?paneel=fuehrungsstelle');
-    expect(ziel('ks-5')).toBe('/einsaetze/7/fernmeldewesen/kommunikationsplan');
+    expect(ziel('ks-5')).toBe('/einsaetze/7/fernmeldewesen');
     // Eine Komponente lebt nur in der Skizze.
     expect(ziel('ko-4')).toBeNull();
   });

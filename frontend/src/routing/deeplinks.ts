@@ -781,28 +781,34 @@ export function lagebesprechungPfad(einsatzId: number, opts: { neu?: boolean } =
   });
 }
 
+/** Unterroute des Funkplans unter dem Modul Fernmeldewesen (LLH-2601). */
+export const FUNKPLAN_UNTERPFAD = 'funkplan';
+
 /**
- * Funkplan des Sachgebiets S6 (LFH-548): die Startseite des Moduls Fernmeldewesen (LLH-1180),
- * Sperre und Sichtbarkeit erbt die Seite von diesem Modul. Die Altadresse
- * `…/stab/funkplan` leitet hierher (`einsatz/AltpfadWeiterleitung.tsx`).
+ * Funkplan des Sachgebiets S6 (LFH-548): Unterroute `…/fernmeldewesen/funkplan` des Moduls
+ * Fernmeldewesen (seit LLH-2601; Startseite ist der Kommunikationsplan), Sperre und Sichtbarkeit
+ * erbt die Seite vom Modul. Die Altadressen `…/stab/funkplan` und `…/fernmeldewesen?ansicht=…`
+ * leiten hierher (`einsatz/AltpfadWeiterleitung.tsx`, `fernmeldewesen/FernmeldewesenStart.tsx`).
  */
 export function funkplanPfad(einsatzId: number, opts: { ansicht?: FunkplanAnsicht } = {}): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'fernmeldewesen'), { ansicht: opts.ansicht });
+  return mitQuery(`${einsatzModulPfad(einsatzId, 'fernmeldewesen')}/${FUNKPLAN_UNTERPFAD}`, {
+    ansicht: opts.ansicht,
+  });
 }
 
 /**
- * Darstellung des Funkplans: Tabelle, Fernmeldeskizze (LFH-625) oder Kanalbelegung je
- * Sprechgruppe (LFH-848 D8). Anders als bei {@link einsatzabschnittePfad} ist `ansicht` hier
- * ZUSTAND wie der Reiter bei {@link auftraegePfad} (LLH-1432): er bleibt in der Adresse, damit
- * Browser-Zurück aus einem Teilnehmer im selben Reiter landet und die Sortierung und Filter der
- * Sprechgruppen dort wieder wirken. Die Vorgabe „tabelle“ steht ohne Parameter.
+ * Darstellung des Funkplans: Tabelle je Sprechgruppe oder Fernmeldeskizze (LFH-625). Anders als
+ * bei {@link einsatzabschnittePfad} ist `ansicht` hier ZUSTAND wie der Reiter bei
+ * {@link auftraegePfad} (LLH-1432): er bleibt in der Adresse, damit Browser-Zurück aus einem
+ * Teilnehmer im selben Reiter landet. Die Vorgabe „tabelle“ steht ohne Parameter. Die frühere
+ * Darstellung `sprechgruppen` (LFH-848 D8) ist mit LLH-2602 im Funkplan aufgegangen: sie gilt als
+ * unbekannt, die Seite räumt sie und zeigt den Funkplan.
  */
-export type FunkplanAnsicht = 'tabelle' | 'skizze' | 'sprechgruppen';
+export type FunkplanAnsicht = 'tabelle' | 'skizze';
 
 const FUNKPLAN_ANSICHT_ERLAUBT: Record<FunkplanAnsicht, true> = {
   tabelle: true,
   skizze: true,
-  sprechgruppen: true,
 };
 
 /** Umkehr von {@link funkplanPfad}: ein unbekannter Wert wird GANZ verworfen. */
@@ -814,12 +820,20 @@ export function parseFunkplanAnsicht(params: URLSearchParams): FunkplanAnsicht |
 }
 
 /**
- * Kommunikationsplan des Sachgebiets S6 (LFH-848): Verbindungen außerhalb des Funks je Stelle.
- * Unterroute des Moduls Fernmeldewesen (LLH-1180); die Altadresse `…/stab/kommunikationsplan`
- * leitet hierher.
+ * Die frühere Darstellung „Sprechgruppen“ (`?ansicht=sprechgruppen`) ist im Funkplan aufgegangen
+ * (LLH-2602); alte Adressen leiten auf den Funkplan, der den Parameter räumt.
+ */
+export function isFruehereSprechgruppenAnsicht(params: URLSearchParams): boolean {
+  return params.get('ansicht') === 'sprechgruppen';
+}
+
+/**
+ * Kommunikationsplan des Sachgebiets S6 (LFH-848): das Organigramm aller Wege nach FwDV 800 und
+ * seit LLH-2601 die Startseite des Moduls Fernmeldewesen. Die Altadressen
+ * `…/stab/kommunikationsplan` und `…/fernmeldewesen/kommunikationsplan` leiten hierher.
  */
 export function kommunikationsplanPfad(einsatzId: number): string {
-  return `${einsatzModulPfad(einsatzId, 'fernmeldewesen')}/kommunikationsplan`;
+  return einsatzModulPfad(einsatzId, 'fernmeldewesen');
 }
 
 /**

@@ -22,12 +22,11 @@ import { abschnittStaerken } from './abschnittStaerke';
  * Abschnitten und Einheiten, ohne eigene Datenhaltung (LFH-626). Bildschirm, Druck und Lagebericht
  * lesen alle dieses eine Modell.
  *
- * - **Platzierung wie im Meldebild** und sonst wie im Funkplan (`fernmeldewesen/funkplan.ts:baueFunkplan`):
+ * - **Platzierung wie im Meldebild:**
  *   Unterabschnitte unter ihren Abschnitt, Waisen an die Wurzel; oberste Einheiten unter ihren
  *   Abschnitt, Untereinheiten unter ihre Einheit; Einheiten ohne Abschnitt in den Sammelknoten.
  *   Eine abgestellte Untereinheit (eigener Abschnitt ungleich dem ihrer Obereinheit) steht wie im
- *   Meldebild unter ihrem Abschnitt, mit „aus <Obereinheit>“ (LLH-1744, `abgestelltVon`); der
- *   Funkplan behält sie am Führungsweg ihres Verbands. Dieselben Schlüssel (`ab-<id>`, `eh-<id>`,
+ *   Meldebild unter ihrem Abschnitt, mit „aus <Obereinheit>“ (LLH-1744, `abgestelltVon`). Dieselben Schlüssel (`ab-<id>`, `eh-<id>`,
  *   `sammel`), damit der Kommunikationsplan (LFH-625) seine Ebene auf diesen Baum setzen kann.
  * - **Stärke aus derselben Rechnung wie der Gliederungsbaum** (`abschnittStaerken`, LFH-550). Die
  *   Wurzel „Einsatzleitung“ gehört nicht ins Modell: sie trägt keine Zahl, die Einsatzstärke hat

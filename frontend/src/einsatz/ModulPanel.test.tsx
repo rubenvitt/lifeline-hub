@@ -773,7 +773,7 @@ describe('ModulListe · Beschreibung als zweite Zeile (LFH-965)', () => {
  */
 describe('ModulListe — Marken des Fernmeldewesens', () => {
   const kommunikation = modulRegistry.filter((m) => m.kategorie === 'kommunikation');
-  const MARKEN = ['Fernmeldeskizze', 'Kommunikationsplan'];
+  const MARKEN = ['Funkplan', 'Fernmeldeskizze'];
   const zeige = (props: { freigaben?: ModulFreigaben }) =>
     renderMitProviders(
       <ModulPanel

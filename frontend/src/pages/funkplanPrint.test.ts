@@ -37,11 +37,30 @@ describe('funkplanPrint.css', () => {
     );
   });
 
+  // Die Umbruchregeln der Funkplan-Tabelle (LLH-2602) gehören zur eigenen Tabelle, nicht zur
+  // Mechanik: sie halten Blockkopf und erste Zeile zusammen und gelten nur unter
+  // `[data-lfh='funkplan-tabelle']`.
+  const tabellenRegeln = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) =>
+    m[1].includes("[data-lfh='funkplan-tabelle']"),
+  );
+  const ohneTabelle = tabellenRegeln.reduce((rest, m) => rest.replace(m[0], ''), css);
+
   it('trägt keine Mechanik ein zweites Mal', () => {
-    expect(css).not.toMatch(/visibility\s*:/);
-    expect(css).not.toMatch(/position:\s*absolute/);
-    expect(css).not.toMatch(/break-(after|before|inside)\s*:/);
+    expect(ohneTabelle).not.toMatch(/visibility\s*:/);
+    expect(ohneTabelle).not.toMatch(/position:\s*absolute/);
+    expect(ohneTabelle).not.toMatch(/break-(after|before|inside)\s*:/);
     expect(css).not.toContain('ant-table');
+  });
+
+  it('hält je Sprechgruppe Blockkopf und erste Zeile zusammen (LLH-2602)', () => {
+    const regeln = tabellenRegeln.map((m) => `${m[1].trim()} {${m[2].trim()}}`);
+    expect(regeln).toContain("[data-lfh='funkplan-tabelle'] thead {display: table-header-group;}");
+    expect(regeln).toContain(
+      "[data-lfh='funkplan-tabelle'] tbody[data-block] {break-inside: avoid;}",
+    );
+    expect(regeln).toContain(
+      "[data-lfh='funkplan-tabelle'] tbody[data-block] > tr:first-child {break-after: avoid;}",
+    );
   });
 
   it('die Seite trägt die Druckwurzel und das Blatt', () => {
