@@ -96,6 +96,7 @@ function aktionenAttrappe() {
     setzeRufname: vi.fn(
       async (_stelle: string, _rufname: string | null, erwartet: string | null) => erwartet,
     ),
+    setzeVerbindungen: vi.fn(async () => {}),
   } satisfies SkizzenAktionen;
 }
 

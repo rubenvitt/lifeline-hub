@@ -32,11 +32,24 @@ jede Liste mit eigener Weiche (`api/abrufZustand.ts`), fehlend = „—“ mit G
 auf das Feld (ADR-0162), die beiden Sprechgruppen-Lücken öffnen am Treffer den Dialog „zuordnen“
 (`fernmeldewesen/SprechgruppeZuordnenDialog.tsx`), in der Skizze wählt ein Treffer sein Element.
 Zugeordnet wird aus dem Paneel nur über `SkizzenAktionen.ordneZu`; ohne Schreibweg stehen die
-Treffer gesperrt da und die Zeile nennt den Grund einmal. Die Funkplan-Tabelle bleibt schreibgeschützt. Spalte Telefon (Festnetz/Mobil aus `verbindungen`, LLH-1134): Schirm ab `xl`, Druck immer (`useDruckModus`),
+Treffer gesperrt da und die Zeile nennt den Grund einmal. Die Lücken an Abschnitt und Einheit öffnen die Eingabe am Ort (unten), ohne Recht bleibt der Sprung mit Feldmarke. Spalte Telefon (Festnetz/Mobil aus `verbindungen`, LLH-1134): Schirm ab `xl`, Druck immer (`useDruckModus`),
 Lagebericht nie. Sechste Quelle ist die eigene Führungsstelle (LFH-849, `einsatz/fuehrungsstelle.ts`,
 gepflegt im Paneel auf Einsatzdaten, live über `einsatz`): erfasst (`fuehrungsstelleErfasst`, die
 eine Regel) steht sie als Zeile `fs` vor den Wurzeln und an der Skizzenwurzel und ist Gegenstelle
 der obersten Abschnitte in `verbindungsurteil`; sonst nennt `gegenstelleHinweis` sie als Lücke.
+
+**Eingabe am Ort** (LLH-2600, Entwurf LLH-2309 Bild K2): Funkrufname, Sprechgruppen, Festnetz,
+Mobil und E-Mail einer Stelle (`fs`, `ab-`, `eh-`, `ks-`) ändern Organigramm, Funkplan-Tabelle und
+Skizze nur über `fernmeldewesen/eingabeAmOrt/EingabeAmOrt.tsx` (`EingabeAmOrtBereich` einmal je Seite,
+`AmOrt`, `LueckeAmOrt`, `useEingabeAmOrt`), nie über ein eigenes Formular. Geschrieben wird in den
+Datensatz der Stelle (keine Kopie im Plan) über `SkizzenAktionen` (`setzeRufname`,
+`setzeVerbindungen`, `ordneZu`/`loese`, `legeSprechgruppeAn`), je Teil nur das Geänderte mit Feld-CAS;
+Festnetz, Mobil und E-Mail sind die je ERSTE Angabe ihres Mittels, weitere bleiben. Rufname-Vorschläge
+nur aus Fahrzeugen (`rufnameVorschlaegeFuerStelle`), externe Stellen tragen keinen Funkrufnamen und
+bekommen eine neue Zuordnung als „bestehend“. Ab `md` Popover am Auslöser, darunter Blatt von unten;
+gespeichert wird nie beim Verlassen, ein Klick daneben schließt nur eine unveränderte Eingabe. Eine
+Lücke trägt `data-luecke="<stelle>:<art>"` mit den Arten von `countLuecken` und bleibt ohne Recht
+fokussierbar.
 
 **Einsatzleiter** (LFH-1199, `openspec/changes/archive/2026-10-11-lfh-1199-einsatzleiter-angabe/design.md`):
 eine Angabe der eigenen Führungsstelle (Person aus dem disponierten Personal oder Freitext, dazu

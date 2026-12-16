@@ -20,6 +20,7 @@ import {
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep funkplan`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   tabelle.png             frontend/src/pages/FunkplanPage.tsx (Tabelle, Lücken),
+ *   eingabe-am-ort.png      frontend/src/fernmeldewesen/eingabeAmOrt/ (Eingabe am Ort, LLH-2600)
  *                           frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx
  *   skizze.png              frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx
  *   kommunikationsplan.png  frontend/src/pages/KommunikationsplanPage.tsx
@@ -171,6 +172,25 @@ test.describe(KAPITEL, () => {
       await expect(page.getByRole('button', { name })).not.toHaveClass(/ant-btn-loading/);
     }
     await fotografiere(page, KAPITEL, 'tabelle');
+  });
+
+  test('Eingabe am Ort an einer Einheit', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
+    await expect(page.getByRole('region', { name: 'Lücken' })).toBeVisible();
+    // Eine Einheit ohne Sprechgruppe: ihre Lücke steht gestrichelt in der Spalte TMO.
+    const luecke = page
+      .locator('tr[data-row-key^="eh-"] [data-luecke$=":ohne-sprechgruppe"]')
+      .first();
+    await luecke.scrollIntoViewIfNeeded();
+    await luecke.click();
+    const eingabe = page.getByRole('form', { name: /^Kommunikation / });
+    await expect(eingabe).toBeVisible();
+    await expect(eingabe.getByLabel('Sprechgruppe')).toBeFocused();
+    await page.mouse.move(0, 0);
+    await fotografiere(page, KAPITEL, 'eingabe-am-ort');
   });
 
   test('Fernmeldeskizze', async ({ page }) => {

@@ -54,6 +54,7 @@ function aktionenAttrappe() {
     entferneBereich: vi.fn(),
     setzeSchriftfeld: vi.fn(),
     setzeRufname: vi.fn(async (): Promise<string | null> => null),
+    setzeVerbindungen: vi.fn(async () => {}),
   } satisfies SkizzenAktionen;
 }
 

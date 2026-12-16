@@ -20,6 +20,10 @@ export const RUFNAME_GROUP = {
   fuehrungsstelle: 'Fahrzeuge der Führungsstelle',
   disponiert: 'Disponierte Führungsfahrzeuge',
   organisation: 'Führungsfahrzeuge der Organisation',
+  einheit: 'Fahrzeuge der Einheit',
+  einheitDisponiert: 'Weitere disponierte Fahrzeuge',
+  einheitOrganisation: 'Fahrzeuge der Organisation',
+  abschnitt: 'Führungsfahrzeuge im Abschnitt',
 } as const;
 
 export interface RufnameVorschlag {
@@ -53,6 +57,72 @@ export function rufnameVorschlaege({
   disponiert,
   stamm,
 }: RufnameSources): RufnameGroup[] {
+  const zugeordnet = new Set(fahrzeugIds);
+  return baueGruppen(
+    disponiert,
+    stamm,
+    { title: RUFNAME_GROUP.fuehrungsstelle, trifft: (f) => zugeordnet.has(f.id) },
+    { title: RUFNAME_GROUP.disponiert, trifft: isFuehrungsfahrzeug },
+    { title: RUFNAME_GROUP.organisation, trifft: isFuehrungsfahrzeug },
+  );
+}
+
+/**
+ * Vorschläge für den Funkrufnamen einer Einheit oder der Leitung eines Abschnitts (LLH-2600,
+ * Eingabe am Ort; Entscheidung Ruben 15.12.2026: nur aus Fahrzeugen, nichts erzeugt). Dieselbe
+ * Ordnung wie bei der Führungsstelle: erst die Fahrzeuge der Stelle, dann übrige disponierte, dann
+ * die Organisation, Demo-Daten zuletzt.
+ *
+ * - **Einheit:** ihre disponierten Fahrzeuge (`einheit_id`), dann alle übrigen disponierten, dann
+ *   die nicht disponierten der Organisation; jede Fachaufgabe, denn eine Einheit funkt unter dem
+ *   Rufnamen ihres Fahrzeugs.
+ * - **Abschnitt:** die Führungsfahrzeuge der Einheiten des Abschnitts (`einheitenIds`), dann die
+ *   übrigen disponierten Führungsfahrzeuge, dann die der Organisation.
+ */
+export function rufnameVorschlaegeFuerStelle(
+  stelle: { art: 'einheit'; id: number } | { art: 'abschnitt'; einheitenIds: readonly number[] },
+  disponiert: readonly EinsatzFahrzeug[] | null,
+  stamm: readonly Fahrzeug[] | null,
+): RufnameGroup[] {
+  if (stelle.art === 'einheit') {
+    return baueGruppen(
+      disponiert,
+      stamm,
+      { title: RUFNAME_GROUP.einheit, trifft: (f) => f.einheit_id === stelle.id },
+      { title: RUFNAME_GROUP.einheitDisponiert, trifft: () => true },
+      { title: RUFNAME_GROUP.einheitOrganisation, trifft: () => true },
+    );
+  }
+  const einheiten = new Set(stelle.einheitenIds);
+  return baueGruppen(
+    disponiert,
+    stamm,
+    {
+      title: RUFNAME_GROUP.abschnitt,
+      trifft: (f) => f.einheit_id != null && einheiten.has(f.einheit_id) && isFuehrungsfahrzeug(f),
+    },
+    { title: RUFNAME_GROUP.disponiert, trifft: isFuehrungsfahrzeug },
+    { title: RUFNAME_GROUP.organisation, trifft: isFuehrungsfahrzeug },
+  );
+}
+
+interface Gruppenregel<T> {
+  title: string;
+  trifft: (f: T) => boolean;
+}
+
+/**
+ * Drei Gruppen in fester Folge: die eigenen disponierten Fahrzeuge, die übrigen disponierten, die
+ * nicht disponierten der Organisation (Demo zuletzt). Ohne disponierte Fahrzeuge (`null`) fehlen
+ * die ersten beiden Gruppen, abwesend statt leer behauptet.
+ */
+function baueGruppen(
+  disponiert: readonly EinsatzFahrzeug[] | null,
+  stamm: readonly Fahrzeug[] | null,
+  eigene: Gruppenregel<EinsatzFahrzeug>,
+  uebrige: Gruppenregel<EinsatzFahrzeug>,
+  organisation: Gruppenregel<Fahrzeug>,
+): RufnameGroup[] {
   // Ein Funkrufname steht nur einmal da, in der ersten Gruppe, die ihn nennt.
   const seen = new Set<string>();
   const toVorschlaege = (fahrzeuge: readonly WithFunkrufname[]): RufnameVorschlag[] =>
@@ -70,22 +140,18 @@ export function rufnameVorschlaege({
   };
 
   if (disponiert) {
-    const zugeordnet = new Set(fahrzeugIds);
+    addGroup(eigene.title, disponiert.filter(eigene.trifft));
     addGroup(
-      RUFNAME_GROUP.fuehrungsstelle,
-      disponiert.filter((f) => zugeordnet.has(f.id)),
-    );
-    addGroup(
-      RUFNAME_GROUP.disponiert,
-      disponiert.filter((f) => !zugeordnet.has(f.id) && isFuehrungsfahrzeug(f)),
+      uebrige.title,
+      disponiert.filter((f) => !eigene.trifft(f) && uebrige.trifft(f)),
     );
   }
   if (stamm) {
     const imEinsatz = new Set((disponiert ?? []).map((f) => f.fahrzeug_id));
     const { echte, demo } = splitDemo(
-      stamm.filter((f) => !imEinsatz.has(f.id) && isFuehrungsfahrzeug(f)),
+      stamm.filter((f) => !imEinsatz.has(f.id) && organisation.trifft(f)),
     );
-    addGroup(RUFNAME_GROUP.organisation, echte);
+    addGroup(organisation.title, echte);
     addGroup(DEMO_GROUP, demo);
   }
   return groups;
