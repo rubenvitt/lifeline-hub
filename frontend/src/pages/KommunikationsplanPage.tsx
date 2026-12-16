@@ -79,6 +79,8 @@ import {
 } from '../fernmeldewesen/ausschnitt';
 import { KEIN_SCHREIBRECHT_IM_EINSATZ } from '../fernmeldewesen/skizze/bedienung';
 import SprechgruppeZuordnenDialog from '../fernmeldewesen/SprechgruppeZuordnenDialog';
+import { FASSUNG_NICHT_AENDERBAR, useFassungAmPlan } from '../fernmeldewesen/useFassungAmPlan';
+import { useFassungsSicht } from '../fernmeldewesen/useFassungen';
 import { useLueckenFolgeListe } from '../fernmeldewesen/useLueckenFolge';
 import { useNetzQuellen } from '../fernmeldewesen/useNetzQuellen';
 import { usePlanSicht } from '../fernmeldewesen/usePlanSicht';
@@ -186,7 +188,12 @@ export default function KommunikationsplanPage() {
     queryFn: () => ladeEinsatz(einsatzId),
   });
   const freigabe = useModulFreigabe(einsatzId, 'fernmeldewesen');
-  const quellen = useNetzQuellen(einsatzId, freigabe, ohneVerbindung);
+  const live = useNetzQuellen(einsatzId, freigabe, ohneVerbindung);
+  // Eine angesehene Fassung (`?fassung=<n>`, LLH-2604) tauscht die Quellen; die Seite ist dann
+  // lesend.
+  const fassungsSicht = useFassungsSicht(einsatzId);
+  const ansehen = fassungsSicht.nummer != null;
+  const quellen = fassungsSicht.quellen ?? live;
   const {
     abschnitte,
     einheiten,
@@ -202,13 +209,15 @@ export default function KommunikationsplanPage() {
 
   // ── Das Netz EINMAL, daraus das Organigramm ─────────────────────────────────────────────────
   const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data, 'fernmeldewesen');
-  const bedienbar = darfSchreiben && !ohneVerbindung && !druckt;
+  const bedienbar = darfSchreiben && !ohneVerbindung && !druckt && !ansehen;
   // Die Rechte je Modul bestimmen, was angeboten wird; ohne Netz steht es gesperrt da. Das Netz
   // bekommt sie nur, wenn wirklich geschrieben werden kann (`schreibbar`).
   const rechteImEinsatz = useMemo(
     () =>
-      darfSchreiben && !druckt ? skizzenRechte(einsatzQuery.data, benutzer, freigaben) : undefined,
-    [darfSchreiben, druckt, einsatzQuery.data, benutzer, freigaben],
+      darfSchreiben && !druckt && !ansehen
+        ? skizzenRechte(einsatzQuery.data, benutzer, freigaben)
+        : undefined,
+    [darfSchreiben, druckt, ansehen, einsatzQuery.data, benutzer, freigaben],
   );
   const rechte = bedienbar ? rechteImEinsatz : undefined;
   const netz = useMemo(
@@ -393,12 +402,15 @@ export default function KommunikationsplanPage() {
     [einheitDaten, fahrzeuge, abschnittDaten],
   );
   const umgliedern = useUmgliedern(einsatzId, namen);
-  const skizzenAktionen = useSkizzenAktionen(einsatzId, darfSchreiben && !ohneVerbindung);
+  const skizzenAktionen = useSkizzenAktionen(
+    einsatzId,
+    darfSchreiben && !ohneVerbindung && !ansehen,
+  );
 
   const gesperrt = ohneVerbindung ? OHNE_VERBINDUNG_NICHT_AENDERBAR : null;
   const recht = rechteImEinsatz ?? {};
   const handlungen: OrganigrammHandlungen = useMemo(() => {
-    if (!darfSchreiben || druckt) return {};
+    if (!darfSchreiben || druckt || ansehen) return {};
     const stellenMenue: WeitereAktionen<OrgExtern | OrgFunktion> | undefined = recht.fernmeldewesen
       ? {
           eintraege: (x) => {
@@ -519,6 +531,7 @@ export default function KommunikationsplanPage() {
   }, [
     darfSchreiben,
     druckt,
+    ansehen,
     gesperrt,
     recht.fernmeldewesen,
     recht.einheiten,
@@ -530,6 +543,32 @@ export default function KommunikationsplanPage() {
     umgliedern.laeuft,
     umgliedern.fuehreAus,
   ]);
+
+  // ── Fassungen (LLH-2604): Kopf, „Fassungen“, „Ausgeben …“ ───────────────────────────────────
+  const lueckenFuer = useCallback(
+    (kennung: string | null) => {
+      const a = bildeAusschnitt(
+        { abschnitte, einheiten, fuehrungsstelle, stellen, skizze },
+        kennung,
+      );
+      const imA = lueckenImAusschnitt(luecken, netz.luecken, a);
+      return countLuecken(imA.luecken, imA.netz);
+    },
+    [abschnitte, einheiten, fuehrungsstelle, stellen, skizze, luecken, netz.luecken],
+  );
+  const fassung = useFassungAmPlan({
+    einsatzId,
+    frei: freigabe.zustand === 'frei',
+    sicht: fassungsSicht,
+    live,
+    plan: 'kommunikationsplan',
+    ausschnitt: ausschnitt?.kennung ?? null,
+    setAusschnitt: sicht.setAusschnitt,
+    ausschnittOptionen: ausschnittWahl,
+    darfSchreiben,
+    ohneVerbindung,
+    lueckenFuer,
+  });
 
   // Drucken im Seitenkopf (LLH-1836, `druck/AGENTS.md`, „Wortlaut und Platz“).
   const druckWege = useDruckNebenwege();
@@ -551,9 +590,10 @@ export default function KommunikationsplanPage() {
 
   const datenstand = gemeinsamerDatenstand(...quellen.zeitstempel);
   const entfernFehler = stelleEntfernen.error ?? verbindungEntfernen.error;
-  const grund = !darfSchreiben ? KEIN_SCHREIBRECHT_IM_EINSATZ : null;
+  const grund = ansehen ? null : !darfSchreiben ? KEIN_SCHREIBRECHT_IM_EINSATZ : null;
   // Ein Kopf, zwei Orte: am Schirm in der Zeile der Reiter, im Druck auf dem Blatt (LLH-2603).
   const planKopf: PlanKopfProps = {
+    fassung: fassung.kopf,
     grund,
     luecken: lueckenImKopf,
     folge,
@@ -597,23 +637,26 @@ export default function KommunikationsplanPage() {
           />
         }
         aktionen={
-          darfSchreiben ? (
-            <MenueAusloeser
-              label="Stelle hinzufügen"
-              zugaenglicherName="Stelle hinzufügen"
-              eintraege={hinzufuegen}
-              gesperrt={ohneVerbindung}
-              onWahl={(key) =>
-                oeffne(
-                  key === 'abschnitt'
-                    ? { art: 'abschnitt' }
-                    : key === 'einheit'
-                      ? { art: 'einheit', abschnittId: null }
-                      : { art: 'stelle' },
-                )
-              }
-            />
-          ) : undefined
+          <span style={{ display: 'inline-flex', gap: token.marginXS }}>
+            {fassung.knoepfe}
+            {darfSchreiben && !ansehen && (
+              <MenueAusloeser
+                label="Stelle hinzufügen"
+                zugaenglicherName="Stelle hinzufügen"
+                eintraege={hinzufuegen}
+                gesperrt={ohneVerbindung}
+                onWahl={(key) =>
+                  oeffne(
+                    key === 'abschnitt'
+                      ? { art: 'abschnitt' }
+                      : key === 'einheit'
+                        ? { art: 'einheit', abschnittId: null }
+                        : { art: 'stelle' },
+                  )
+                }
+              />
+            )}
+          </span>
         }
       >
         <FernmeldewesenReiter
@@ -623,7 +666,12 @@ export default function KommunikationsplanPage() {
           flaecheId={reiterflaecheId}
           zusatz={<PlanKopf {...planKopf} sichtbarkeit="schirm" />}
         />
-        <div role="tabpanel" id={reiterflaecheId} aria-label="Kommunikationsplan">
+        <div
+          role="tabpanel"
+          id={reiterflaecheId}
+          aria-label="Kommunikationsplan"
+          className="kommunikationsplan-blatt"
+        >
           <Druckkopf
             dokumentart="Kommunikationsplan"
             einsatz={einsatz}
@@ -631,7 +679,7 @@ export default function KommunikationsplanPage() {
             zeilen={[
               {
                 etikett: 'Stand',
-                wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen),
+                wert: zeitpunkt(fassung.stand ?? datenstandAufServeruhr(datenstand), konventionen),
               },
             ]}
           />
@@ -668,7 +716,10 @@ export default function KommunikationsplanPage() {
           {druckt ? (
             <OrganigrammAnsicht o={gezeigt} handlungen={handlungen} handy={false} />
           ) : (
-            <EingabeAmOrtBereich einsatzId={einsatzId}>
+            <EingabeAmOrtBereich
+              einsatzId={einsatzId}
+              nurLesen={ansehen ? FASSUNG_NICHT_AENDERBAR : null}
+            >
               <OrganigrammAnsicht
                 o={gezeigt}
                 handlungen={handlungen}
@@ -681,6 +732,7 @@ export default function KommunikationsplanPage() {
         </div>
       </EinsatzSeite>
 
+      {fassung.dialog}
       {dialog?.art === 'stelle' && (
         <StelleAnlegenModal
           stellen={stellen.daten}

@@ -4624,6 +4624,49 @@ export interface components {
             at: string;
             von?: string | null;
         };
+        /** @description Eine Fassung ohne `daten` (Liste; `daten` kann einige hundert KB groß sein). */
+        FernmeldeFassungAnzeige: {
+            /** @description Die Änderungszeilen, wie der Dialog sie zeigte (nach Schwärzung leer). */
+            aenderungen: string[];
+            /** @description `ab-<id>` (Kennung im Dokument); fehlt = Gesamt. */
+            ausschnitt?: string | null;
+            /** @description Bezeichnung des Abschnitts beim Ausgeben; fehlt = Gesamt. */
+            ausschnitt_name?: string | null;
+            /** Format: int64 */
+            einsatz_id: number;
+            erstellt_at: string;
+            /** Format: int64 */
+            erstellt_von: number;
+            /** @description Ab wann die Fassung gilt (UTC). */
+            gueltig_ab: string;
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description Offene Lücken beim Ausgeben.
+             */
+            luecken: number;
+            /**
+             * Format: int64
+             * @description Fortlaufend je Einsatz, über alle Ausschnitte.
+             */
+            nummer: number;
+            /** @description Die ausgegebenen Pläne, in Reiterfolge. */
+            plaene: components["schemas"]["Plan"][];
+            /** Format: int64 */
+            schema_version: number;
+            /**
+             * Format: int64
+             * @description Nummer der Fassung, mit der `aenderungen` verglichen wurden; fehlt = erste Fassung.
+             */
+            seit_nummer?: number | null;
+            /** @description Zeitpunkt des Einfrierens (UTC). */
+            stand_at: string;
+        };
+        /** @description Eine Fassung mit dem eingefrorenen Dokument (`daten`; nach Schwärzung `{}`). */
+        FernmeldeFassungDokument: components["schemas"]["FernmeldeFassungAnzeige"] & {
+            daten: Record<string, never>;
+        };
         /**
          * @description Alles, was die Skizze selbst speichert. Zuordnungen von Abschnitt, Einheit, Führungsstelle und
          *     externen Stellen liest der Client aus ihren Datensätzen.
@@ -5363,6 +5406,11 @@ export interface components {
             org_name: string;
             shared: boolean;
             state: components["schemas"]["GeraetZustand"];
+            /**
+             * @description Vorsichtungsverfahren, das die Organisation vorgibt (LLH-2449, Kennung aus
+             *     `src/helfer/vorsichtung.json`); `null` = keine Vorgabe, das Handy wählt selbst.
+             */
+            triage_method: string | null;
         };
         /** @description Eine Gruppe mit der Zahl ihrer Geräte. */
         HelferGruppe: {
@@ -8087,6 +8135,11 @@ export interface components {
              * @description Skelett-Frist in Tagen ab Abschluss (LFH-750); fehlt = das Skelett bleibt unbegrenzt.
              */
             skelett_dauer_tage?: number | null;
+            /**
+             * @description Vorsichtungsverfahren für die Helfer-App (LLH-2449, Kennung aus
+             *     `src/helfer/vorsichtung.json`); `null` = keine Vorgabe.
+             */
+            vorsichtung_verfahren?: string | null;
             zeitdarstellung?: components["schemas"]["Zeitdarstellung"] | null;
             zeitzone?: string | null;
         };
@@ -8754,6 +8807,11 @@ export interface components {
          * @enum {string}
          */
         PersonenArt: "betroffene" | "externe_kraft" | "infotelefon_anruf";
+        /**
+         * @description Die Pläne einer Fassung, in fester Reihenfolge (Reiterfolge des Moduls).
+         * @enum {string}
+         */
+        Plan: "kommunikationsplan" | "funkplan" | "skizze";
         /** @description Ein Prüfbefund an einem Block oder an einer Person in einem Block. */
         PlanBefund: {
             /**
@@ -9874,6 +9932,8 @@ export interface components {
         SichtungAnzeige: {
             /** @description Namentliche Bestätigung am Gerät (LFH-1046): Name der bestätigenden Person. */
             bestaetigt_name?: string | null;
+            /** @description Während der Vorsichtung wurde eine kritische Blutung gestoppt; fehlt sonst. */
+            blutung_gestoppt?: boolean | null;
             /**
              * @description Wann der Eintrag beim Server ankam (LLH-1138); `gesichtet_at` ist die Erfassungszeit.
              *     Fehlt bei Einträgen von vor der Migration 0217.
@@ -9884,6 +9944,11 @@ export interface components {
             gesichtet_at: string;
             /** Format: int64 */
             gesichtet_von: number;
+            /**
+             * @description Schritt, an dem die Checkliste endete, oder `sonst`; den Text liest die Oberfläche aus
+             *     derselben Datei.
+             */
+            grund?: string | null;
             /** @description `helfer_app`, wenn die Sichtung aus einer Sendung der Helfer-App stammt (LLH-2444). */
             herkunft?: string | null;
             /** @description Name „gesichtet von“ aus der Helfer-App; fehlt ohne Profil (LLH-2444). */
@@ -9894,6 +9959,11 @@ export interface components {
             notiz?: string | null;
             /** Format: int64 */
             person_id: number;
+            /**
+             * @description Geführte Vorsichtung der Helfer-App (LLH-2449): Kennung des Verfahrens in seiner Fassung
+             *     (`src/helfer/vorsichtung.json`, z. B. `prior-2018`); fehlt bei Flächenwahl.
+             */
+            verfahren?: string | null;
         };
         /**
          * @description Medizinische Sichtungskategorie (Triage). String = CHECK-Constraint in

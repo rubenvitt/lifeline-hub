@@ -190,7 +190,22 @@
     "nicht_mehr_senden_text": "Was schon übermittelt ist, bleibt im Hub. Die Sichtung bleibt auf diesem Handy, bis du sie beendest.",
     "erneut_senden": "Erneut an Hub senden",
     "noch_nicht_beim_hub": "Noch nicht beim Hub: ",
-    "hub_nimmt_nicht": "Der Hub hat die Sichtungen nicht angenommen."
+    "hub_nimmt_nicht": "Der Hub hat die Sichtungen nicht angenommen.",
+    "vorsichtung": "Vorsichtung",
+    "gefuehrt": "Geführt",
+    "immer_gefuehrt": "Immer geführt",
+    "verfahren": "Verfahren",
+    "ohne_verfahren": "Ohne",
+    "vorgabe_organisation": "Vorgabe der Organisation",
+    "flaechen": "Flächen",
+    "ja": "Ja",
+    "nein": "Nein",
+    "erledigt_weiter": "Erledigt, weiter",
+    "vorschlag": "Vorschlag",
+    "vorschlag_nach": "Vorschlag nach ",
+    "blutung_gestoppt": "Blutung gestoppt",
+    "lage_pruefen": "Lage prüfen",
+    "grund": "Grund"
   },
   "deute_org": [
     { "text": "https://hub.example/helfer-org#K7RM4QX2", "server": "https://hub.example/", "code": "K7RM4QX2" },

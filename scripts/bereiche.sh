@@ -92,6 +92,14 @@ bereiche_von() {
     # Der Erzeuger und sein Wächter: die Ausgabe ist Quelltext beider Helfer-Kerne.
     scripts/design/tokens-nativ.mjs | scripts/check-design-tokens-nativ.sh)
       echo "ios android" ;;
+    # Die Verfahren der geführten Vorsichtung (LLH-2449): der Server bindet sie ein
+    # (src/helfer/vorsichtung.rs), das Frontend liest sie (personen/vorsichtung.ts), der Swift-Kern
+    # prüft sie in seinen Tests, beide Kerne übersetzen die daraus erzeugten Dateien (Schritt 21).
+    src/helfer/vorsichtung.json)
+      echo "rust frontend ios android" ;;
+    # Ihr Erzeuger und Wächter: die Ausgabe ist Quelltext beider Helfer-Kerne.
+    scripts/vorsichtung-nativ.mjs | scripts/check-vorsichtung-nativ.sh)
+      echo "ios android" ;;
     # Vitest erzeugt das Design System aus dem Code und vergleicht es mit der Ausgabe im Repo
     # (designSystem.guard.test.ts); die README schneidet es aus den Frontend-Regeln.
     docs/design/design-system/project/* | frontend/AGENTS.md)

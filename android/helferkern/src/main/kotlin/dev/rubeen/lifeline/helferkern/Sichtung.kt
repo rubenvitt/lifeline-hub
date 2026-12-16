@@ -65,7 +65,31 @@ data class Sichtungseintrag(
     @SerialName("client_id") val clientId: String,
     @SerialName("category") val kategorie: Sichtungskategorie?,
     @SerialName("at") @Serializable(with = InstantAlsText::class) val zeitpunkt: Instant,
-)
+    /** Geführte Vorsichtung, wenn die Fläche ihr Vorschlag war (LLH-2449, E5). */
+    @SerialName("method") val verfahren: String? = null,
+    @SerialName("reason") val grund: String? = null,
+    /** Nur `true`; sonst fehlt das Feld. */
+    @SerialName("bleeding_controlled") val blutungGestoppt: Boolean? = null,
+) {
+    val vorsichtung: Vorsichtung?
+        get() {
+            val v = verfahren ?: return null
+            val g = grund ?: return null
+            return Vorsichtung(v, g, blutungGestoppt == true)
+        }
+
+    companion object {
+        fun mit(clientId: String, kategorie: Sichtungskategorie?, zeitpunkt: Instant, vorsichtung: Vorsichtung?) =
+            Sichtungseintrag(
+                clientId,
+                kategorie,
+                zeitpunkt,
+                verfahren = vorsichtung?.verfahren,
+                grund = vorsichtung?.grund,
+                blutungGestoppt = vorsichtung?.blutungGestoppt?.takeIf { it },
+            )
+    }
+}
 
 /** Ein Patient der Sichtungslage (`patients[]`). Keine Namen (E5). */
 @Serializable
@@ -152,6 +176,8 @@ data class Berichtszeile(
     val isNachgesichtet: Boolean,
     val notiz: String?,
     val gesichtetVon: String?,
+    /** Grund der geführten Vorsichtung der letzten Sichtung („PRIOR: Atemstörung“, LLH-2449). */
+    val grund: String? = null,
 )
 
 /** Inhalt des PDF: Zähler und Liste, die zuletzt geänderten Patienten zuerst. */
@@ -190,12 +216,21 @@ data class Sichtungslage(
     @SerialName("provisional_count") val laufend: Int = 0,
     /** Der Einsatz, an den die Sichtungslage geht (LLH-2447); fehlt ohne „An Hub senden“. */
     @SerialName("hub") val verbindung: Hubverbindung? = null,
+    /** Verfahren, deren Lagefragen schon gezeigt wurden (LLH-2449, E4); fehlt in älteren Ablagen. */
+    @SerialName("situation_checked") val lagefragenGezeigt: List<String> = emptyList(),
 ) {
     // Nummern
 
     val naechsteVorlaeufigeNummer: String get() = vorlaeufigeNummer(kuerzel, laufend + 1)
 
     // Lesen
+
+    /** Kommen vor dem ersten geführten Patienten noch die Lagefragen dieses Verfahrens (E4). */
+    fun brauchtLagefragen(v: Vorsichtungsverfahren): Boolean = v.kennung !in lagefragenGezeigt
+
+    /** Merkt, dass die Lagefragen des Verfahrens gezeigt wurden; keine Änderung im Sinn der Frist. */
+    fun merkeLagefragen(v: Vorsichtungsverfahren): Sichtungslage =
+        if (brauchtLagefragen(v)) copy(lagefragenGezeigt = lagefragenGezeigt + v.kennung) else this
 
     fun patient(clientId: String): Sichtungspatient? = patienten.firstOrNull { it.clientId == clientId }
 
@@ -243,7 +278,8 @@ data class Sichtungslage(
 
     /**
      * Erfasst einen neuen Patienten. [nummer] `null` = ohne Tasche, die nächste vorläufige Nummer.
-     * [kategorie] `null` = betroffen, nicht gesichtet (nur hier, E17).
+     * [kategorie] `null` = betroffen, nicht gesichtet (nur hier, E17). Ein [vorschlag] der geführten
+     * Vorsichtung wird nur mitgeschrieben, wenn [kategorie] sein Vorschlag ist (LLH-2449).
      */
     fun erfasse(
         nummer: String?,
@@ -251,6 +287,7 @@ data class Sichtungslage(
         jetzt: Instant,
         fundort: Fundort? = null,
         von: String? = null,
+        vorschlag: Vorsichtungsvorschlag? = null,
         neueId: NeueId = NeueId.UUID_KLEIN,
     ): Sichtungsaenderung {
         if (patienten.size >= PATIENTEN_MAX) return abgewiesen(Sichtungsfehler.LAGE_VOLL)
@@ -271,7 +308,7 @@ data class Sichtungslage(
             art = art,
             fundort = fundort,
             gesichtetVon = von?.trim()?.takeIf { it.isNotEmpty() },
-            sichtungen = listOf(Sichtungseintrag(neueId.neu(), kategorie, jetzt)),
+            sichtungen = listOf(Sichtungseintrag.mit(neueId.neu(), kategorie, jetzt, vorschlag?.vorsichtungFuer(kategorie))),
             geaendert = jetzt,
         )
         return Sichtungsaenderung(
@@ -285,6 +322,7 @@ data class Sichtungslage(
         clientId: String,
         kategorie: Sichtungskategorie?,
         jetzt: Instant,
+        vorschlag: Vorsichtungsvorschlag? = null,
         neueId: NeueId = NeueId.UUID_KLEIN,
     ): Sichtungsaenderung {
         val i = patienten.indexOfFirst { it.clientId == clientId }
@@ -292,7 +330,8 @@ data class Sichtungslage(
         if (kategorie == null) return abgewiesen(Sichtungsfehler.NICHT_GESICHTET_NUR_ZUERST)
         val p = patienten[i]
         if (p.sichtungen.size >= SICHTUNGEN_MAX) return abgewiesen(Sichtungsfehler.ZU_VIELE_SICHTUNGEN)
-        val neu = p.copy(sichtungen = p.sichtungen + Sichtungseintrag(neueId.neu(), kategorie, jetzt), geaendert = jetzt)
+        val eintrag = Sichtungseintrag.mit(neueId.neu(), kategorie, jetzt, vorschlag?.vorsichtungFuer(kategorie))
+        val neu = p.copy(sichtungen = p.sichtungen + eintrag, geaendert = jetzt)
         return Sichtungsaenderung(ersetze(i, neu).copy(geaendert = jetzt), Sichtungsergebnis.Ok(clientId))
     }
 
@@ -340,6 +379,7 @@ data class Sichtungslage(
                 isNachgesichtet = it.isNachgesichtet,
                 notiz = it.notiz,
                 gesichtetVon = it.gesichtetVon,
+                grund = it.sichtungen.lastOrNull()?.vorsichtung?.let(Vorsichtungsverfahren::beschreibung),
             )
         },
     )

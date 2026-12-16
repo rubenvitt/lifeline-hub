@@ -37,6 +37,19 @@ final class SichtungsModell {
     var beendenFragen = false
     var meldung: String?
 
+    // Geführte Vorsichtung (LLH-2449)
+
+    /// Verfahren, „Immer geführt“ und Vorgabe der Organisation; liegt in den `UserDefaults`.
+    private(set) var vorsichtung = Vorsichtungseinstellung()
+    /// Der Gang durch die Fragen des gerade gesichteten Patienten; `nil` = Flächen.
+    var gang: Vorsichtungsgang?
+    /// Lagefragen dieses Verfahrens vor dem ersten geführten Patienten (E4).
+    var lagefragen: Vorsichtungsverfahren?
+    /// Blatt „Vorsichtung“ aus dem Menü der Übersicht offen.
+    var isVorsichtungOffen = false
+    /// Erstes „Geführt“ ohne Verfahren: die Wahl steht an Stelle der Fragen (Standard festlegen).
+    private(set) var isFestlegen = false
+
     // An Hub senden (LLH-2447)
 
     /// Wohin gesendet werden kann; liefert das `HelferModell`. Heimat nur mit Freischaltung,
@@ -98,6 +111,7 @@ final class SichtungsModell {
         if echt {
             ablage = Sichtungsablage.standard
             fundortdienst = Fundortdienst()
+            vorsichtung = Self.ladeVorsichtung()
             laden()
         } else {
             ablage = nil
@@ -145,6 +159,7 @@ final class SichtungsModell {
         meldung = nil
         uebergabe = nil
         schritt = .nummer
+        beendeGang()
         laden()
         if lage == nil {
             var gen = SystemRandomNumberGenerator()
@@ -167,6 +182,7 @@ final class SichtungsModell {
         case .neu(let nummer):
             meldung = nil
             schritt = .kategorie(nummer: nummer)
+            beginneErstsichtung()
         case .vorhanden(let id):
             meldung = nil
             pfad = [id]
@@ -179,12 +195,15 @@ final class SichtungsModell {
     func ohneTasche() {
         meldung = nil
         schritt = .kategorie(nummer: nil)
+        beginneErstsichtung()
     }
 
-    /// Tipp auf eine Fläche: speichert sofort (E2), der Fundort kommt nach, sobald gemessen.
+    /// Tipp auf eine Fläche: speichert sofort (E2), der Fundort kommt nach, sobald gemessen. War
+    /// die Fläche der Vorschlag der geführten Vorsichtung, geht ihr Grund mit (E5).
     func erfasse(_ kategorie: Sichtungskategorie?) {
         guard case .kategorie(let nummer) = schritt, var neu = lage else { return }
-        let ergebnis = neu.erfasse(nummer: nummer, kategorie: kategorie, jetzt: jetzt(), von: verfasser())
+        let ergebnis = neu.erfasse(
+            nummer: nummer, kategorie: kategorie, jetzt: jetzt(), von: verfasser(), vorschlag: gang?.vorschlag)
         switch ergebnis {
         case .abgewiesen(let fehler):
             meldung = Anzeige.meldungSichtung(fehler)
@@ -192,6 +211,7 @@ final class SichtungsModell {
             lage = neu
             speichern()
             schritt = .gespeichert(clientId: id)
+            beendeGang()
             scheduleSenden()
             messeFundort(fuer: id)
         }
@@ -199,7 +219,10 @@ final class SichtungsModell {
 
     func nachsichten(_ id: String, _ kategorie: Sichtungskategorie) {
         guard var neu = lage else { return }
-        switch neu.nachsichten(clientId: id, kategorie: kategorie, jetzt: jetzt()) {
+        let vorschlag = gang?.vorschlag
+        gang = nil
+        lagefragen = nil
+        switch neu.nachsichten(clientId: id, kategorie: kategorie, jetzt: jetzt(), vorschlag: vorschlag) {
         case .abgewiesen(let fehler):
             meldung = Anzeige.meldungSichtung(fehler)
         case .ok:
@@ -208,6 +231,133 @@ final class SichtungsModell {
             scheduleSenden()
         }
         nachsichtenFuer = nil
+    }
+
+    // MARK: Geführte Vorsichtung (LLH-2449)
+
+    /// Ein Schritt zurück in der Vorsichtung: eine Frage zurück, von der ersten Frage, den
+    /// Lagefragen oder dem Festlegen zu den Flächen. `false`, wenn keine Vorsichtung läuft.
+    @discardableResult
+    func vorsichtungZurueck() -> Bool {
+        if lagefragen != nil || isFestlegen {
+            beendeGang()
+            return true
+        }
+        guard var g = gang else { return false }
+        if g.zurueck() { gang = g } else { gang = nil }
+        return true
+    }
+
+    /// „‹“ auf „Patient sichten“: in der Vorsichtung einen Schritt zurück; wer mit „Immer geführt“
+    /// die Vorsichtung verlässt, kommt zur Nummer, sonst zu den Flächen. Von den Flächen zur Nummer.
+    func sichtenZurueck() {
+        let lief = gang != nil || lagefragen != nil || isFestlegen
+        guard vorsichtungZurueck() else {
+            schritt = .nummer
+            return
+        }
+        let laeuft = gang != nil || lagefragen != nil || isFestlegen
+        if lief, !laeuft, vorsichtung.beginntGefuehrt { schritt = .nummer }
+    }
+
+    /// Mit „Immer geführt“ beginnt die erste Sichtung mit den Fragen (E6: nur die erste).
+    private func beginneErstsichtung() {
+        beendeGang()
+        if vorsichtung.beginntGefuehrt { gefuehrt() }
+    }
+
+    /// Knopf „Geführt“: die Fragen des geltenden Verfahrens, vor dem ersten geführten Patienten
+    /// die Lagefragen (E4). Ohne Verfahren fragt das Blatt einmal nach (Standard festlegen).
+    func gefuehrt() {
+        guard let v = vorsichtung.verfahren else {
+            if vorsichtung.mussFestlegen { isFestlegen = true }
+            return
+        }
+        if lage?.brauchtLagefragen(v) ?? false {
+            lagefragen = v
+            gang = nil
+        } else {
+            gang = Vorsichtungsgang(verfahren: v)
+        }
+    }
+
+    /// „Weiter“ nach den Lagefragen: gemerkt für diese Sichtungslage, dann die erste Frage.
+    func lagefragenGeprueft() {
+        guard let v = lagefragen else { return }
+        if var neu = lage {
+            neu.merkeLagefragen(v)
+            lage = neu
+            speichern()
+        }
+        lagefragen = nil
+        gang = Vorsichtungsgang(verfahren: v)
+    }
+
+    /// Die Flächen stehen da: ohne Vorsichtung oder mit ihrem Vorschlag.
+    var zeigtFlaechen: Bool {
+        !isFestlegen && lagefragen == nil && (gang == nil || gang?.vorschlag != nil)
+    }
+
+    /// „Flächen“: die Abkürzung aus den Fragen zur Flächenwahl ohne Vorschlag.
+    func zuDenFlaechen() {
+        beendeGang()
+    }
+
+    func antworte(_ ja: Bool) {
+        guard var g = gang else { return }
+        if ja { g.ja() } else { g.nein() }
+        gang = g
+    }
+
+    /// „Erledigt, weiter“ nach einer Maßnahme.
+    func massnahmeErledigt() {
+        guard var g = gang else { return }
+        g.weiter()
+        gang = g
+    }
+
+    private func beendeGang() {
+        gang = nil
+        lagefragen = nil
+        isFestlegen = false
+    }
+
+    /// Eigene Wahl (Blatt oder Festlegen); beim Festlegen beginnen danach gleich die Fragen.
+    func waehleVerfahren(_ kennung: String) {
+        guard !vorsichtung.isGesperrt else { return }
+        vorsichtung.eigenes = kennung
+        sichereVorsichtung()
+        if isFestlegen {
+            isFestlegen = false
+            gefuehrt()
+        }
+    }
+
+    func setzeImmerGefuehrt(_ an: Bool) {
+        vorsichtung.immerGefuehrt = an
+        sichereVorsichtung()
+    }
+
+    /// Vorgabe der Organisation aus `GET /api/helper-devices/me`; bleibt, bis die Heimat sie ändert.
+    func setzeVorgabe(_ kennung: String?) {
+        guard vorsichtung.vorgabe != kennung else { return }
+        vorsichtung.vorgabe = kennung
+        sichereVorsichtung()
+    }
+
+    private static let vorsichtungSchluessel = "vorsichtung"
+
+    private static func ladeVorsichtung() -> Vorsichtungseinstellung {
+        guard let daten = UserDefaults.standard.data(forKey: vorsichtungSchluessel),
+            let e = try? JSONDecoder().decode(Vorsichtungseinstellung.self, from: daten)
+        else { return Vorsichtungseinstellung() }
+        return e
+    }
+
+    /// Kein Geheimnis: Verfahren und Schalter liegen in den `UserDefaults`, nicht in der Ablage.
+    private func sichereVorsichtung() {
+        guard ablage != nil, let daten = try? JSONEncoder().encode(vorsichtung) else { return }
+        UserDefaults.standard.set(daten, forKey: Self.vorsichtungSchluessel)
     }
 
     func notiz(_ id: String, _ text: String) {
@@ -589,6 +739,27 @@ final class SichtungsModell {
             isSendenOffen = true
         case .sichtungVerbunden, .sichtungVorgemerkt, .sichtungNichtZustellbar:
             ansicht = .uebersicht
+        case .sichtenLage, .sichtenGefuehrt, .sichtenVorschlag:
+            // PRIOR als eigene Wahl; die Blutung ist gestoppt, dann „Atemstörung?“ (B).
+            let prior = Vorsichtungsverfahren.mit(kennung: "prior-2018")
+            vorsichtung.eigenes = prior?.kennung
+            ansicht = .sichten
+            schritt = .kategorie(nummer: "12345710")
+            if testzustand == .sichtenLage {
+                lagefragen = prior
+            } else if let prior {
+                var g = Vorsichtungsgang(verfahren: prior)
+                g.ja()
+                g.weiter()
+                g.nein()
+                if testzustand == .sichtenVorschlag { g.ja() }
+                gang = g
+            }
+        case .sichtungVorsichtung:
+            vorsichtung.eigenes = "prior-2018"
+            vorsichtung.immerGefuehrt = true
+            ansicht = .uebersicht
+            isVorsichtungOffen = true
         default:
             break
         }

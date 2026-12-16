@@ -50,6 +50,7 @@ const VOLL = {
   ortung_im_einsatz: false,
   ortung_personen: false,
   ortung_bestaetigt_at: null as string | null,
+  vorsichtung_verfahren: 'prior-2018' as string | null,
   geaendert_at: null,
   geaendert_von: null,
 };
@@ -105,6 +106,8 @@ describe('EinsatzDefaults', () => {
         aufbewahrung_kategorien: [],
         ortung_im_einsatz: false,
         ortung_personen: false,
+        // Die Vorgabe der Vorsichtung geht mit (LLH-2449), sonst leerte der Vollersatz sie.
+        vorsichtung_verfahren: 'prior-2018',
       }),
     );
   });

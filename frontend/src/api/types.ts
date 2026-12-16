@@ -290,6 +290,9 @@ export interface OrgEinstellungenUpdate {
   ortung_im_einsatz?: boolean;
   /** „Auch Personen orten“; nur zusammen mit `ortung_im_einsatz` (sonst 422). */
   ortung_personen?: boolean;
+  /** Vorgabe der geführten Vorsichtung in der Helfer-App (LLH-2449): Kennung der Fassung aus
+   *  `src/helfer/vorsichtung.json`; null = keine Vorgabe, die Wahl bleibt am Handy. */
+  vorsichtung_verfahren: string | null;
 }
 
 /** Benötigte Rolle eines Moduls (Spec `modul-freigabe`, LFH-1150); `null` = frei. Der Server
@@ -2281,6 +2284,13 @@ export type InfotelefonAnruf = S['InfotelefonAnrufAnzeige'];
 export type InfotelefonFassung = S['InfotelefonFassungAnzeige'];
 export type InfotelefonZaehler = S['InfotelefonZaehler'];
 export type InfotelefonAnliegenZaehler = S['InfotelefonAnliegenZaehler'];
+
+// ============================== LLH-2604 Fassungen der Fernmeldepläne ==============================
+// ADR-0183: der Server friert beim Ausgeben die Quellen ein; `daten` ist das Dokument
+// (`fernmeldewesen/fassungQuellen.ts`, `FassungDaten`).
+export type FernmeldeFassung = S['FernmeldeFassungAnzeige'];
+export type FernmeldeFassungDokument = S['FernmeldeFassungDokument'];
+export type FernmeldePlan = S['Plan'];
 
 // ============================== LFH-893 Taktische Fernmeldeskizze ==============================
 // API-Vertrag: openspec/changes/archive/2026-10-05-lfh-893-taktische-fernmeldeskizze/design.md (D14).

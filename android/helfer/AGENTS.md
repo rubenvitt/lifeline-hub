@@ -65,6 +65,14 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   Bestätigung mit `kopplungBestaetigt`, das Ende mit `kopplungBeendet`). Verbunden mit offenen
   Patienten löscht die Frist nichts. „Nicht mehr senden“ löst nur die Verbindung am Handy; im Hub
   bleibt alles. Einen Rückkanal vom Hub gibt es nicht (LLH-2451).
+- **Geführte Vorsichtung** (LLH-2449; wie iOS): Verfahren aus `src/helfer/vorsichtung.json`, im
+  Kern erzeugt (`Vorsichtungsverfahren.kt`, `scripts/vorsichtung-nativ.mjs`, nie von Hand ändern).
+  Gang, Vorschlag und Einstellung entscheidet der Kern (`Vorsichtung.kt`, Fälle
+  `helfer-vorsichtung.json`); `SichtungsModell` führt nur aus, die Seiten stehen in
+  `seiten/VorsichtungSeiten.kt`, die Zurück-Taste geht in der Vorsichtung Frage für Frage. Die
+  Einstellung liegt in den SharedPreferences `helfer` (`Sichtungsdienste.vorsichtung`), nicht in
+  der Ablage, und bleibt bei „Sichtung beenden“. `GET …/me` fragt die App deshalb auch
+  freigeschaltet ab (`triage_method`).
 - **Ruhe statt Ende** (403 `no_role`/`tracking_off`): Phase `Ruht` im Kern, der Dienst stoppt
   (Benachrichtigung weg), Kopplung und Sitzung bleiben; die App prüft jede Minute
   (`Ruhegrund.PRUEFABSTAND_S`: Zustand, bei `pruefeMitFortsetzen` dazu `{paused: false}`) und ortet

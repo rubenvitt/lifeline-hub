@@ -2,7 +2,7 @@ import { useLayoutEffect, type RefObject } from 'react';
 
 /**
  * Ruhige Fläche, Teil Schirm (LFH-1037 D2): Solange `halten` gilt, bleibt `ziel` am Schirm stehen,
- * auch wenn darüber etwas wächst oder schrumpft (Lücken-Paneel, Quellenzeilen).
+ * auch wenn darüber etwas wächst oder schrumpft (Quellenzeilen, Eingaben am Ort).
  *
  * Je Bild (`requestAnimationFrame`, vor dem Zeichnen) misst der Haken den Abstand des Ziels zum
  * Dokumentanfang. Ändert er sich, ist darüber etwas umgebrochen, und das Fenster scrollt das Ziel

@@ -2,7 +2,7 @@
 titel: Sichtung mit der Helfer-App
 gruppen: [alle, geraete]
 reihenfolge: 767
-quellen: [ios/HelferKern/Sources/HelferKern/Sichtung.swift, ios/HelferKern/Sources/HelferKern/SichtungSenden.swift, ios/Helfer/App/Seiten/SichtungSeiten.swift, ios/Helfer/App/Modell/SichtungsModell.swift, ios/Helfer/App/Dienste/Sichtungsablage.swift, ios/Helfer/App/Dienste/Sichtungspdf.swift, ios/Helfer/App/Dienste/Fundortdienst.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Sichtung.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/SichtungSenden.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Anzeige.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/SichtungSeiten.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungsablage.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungspdf.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Fundortmessung.kt, src-tauri/faelle/helfer-sichtung.json, src/helfer/sichtung.rs, src/routes/helfer_geraet.rs, src/routes/helfer.rs, frontend/src/personen/PersonVerlauf.tsx]
+quellen: [ios/HelferKern/Sources/HelferKern/Sichtung.swift, ios/HelferKern/Sources/HelferKern/SichtungSenden.swift, ios/Helfer/App/Seiten/SichtungSeiten.swift, ios/Helfer/App/Modell/SichtungsModell.swift, ios/Helfer/App/Dienste/Sichtungsablage.swift, ios/Helfer/App/Dienste/Sichtungspdf.swift, ios/Helfer/App/Dienste/Fundortdienst.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Sichtung.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/SichtungSenden.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Anzeige.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/SichtungSeiten.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungsablage.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungspdf.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Fundortmessung.kt, src-tauri/faelle/helfer-sichtung.json, src/helfer/vorsichtung.json, ios/HelferKern/Sources/HelferKern/Vorsichtung.swift, ios/Helfer/App/Seiten/VorsichtungSeiten.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Vorsichtung.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/VorsichtungSeiten.kt, frontend/src/personen/vorsichtung.ts, src/helfer/sichtung.rs, src/routes/helfer_geraet.rs, src/routes/helfer.rs, frontend/src/personen/PersonVerlauf.tsx]
 ---
 
 ## Überblick
@@ -36,6 +36,41 @@ Für Ersteintreffende, auch gleich auf „Willkommen“:
 
 3. Unter „Gespeichert“ lässt sich eine Notiz anfügen, höchstens 200 Zeichen. Die Kamera ist
    sofort für den nächsten Patienten bereit; „Fertig“ führt zur Übersicht.
+
+### Geführt sichten
+
+Für Helfende, die sich durch ein Vorsichtungsverfahren führen lassen wollen: mSTaRT, PRIOR oder
+tacSTART.
+
+1. Nach der Nummer „Geführt“ wählen; der Knopf nennt das gewählte Verfahren, etwa „Geführt ·
+   PRIOR“. Ist noch keins gewählt, steht beim ersten Mal die Liste der Verfahren da; nach der Wahl
+   beginnen gleich die Fragen.
+2. Vor dem ersten geführten Patienten einer Sichtung zeigt die App unter „Lage prüfen“ die
+   Lagefragen des Verfahrens, etwa zum Eigenschutz. „Weiter“ wählen. Sie kommen je Sichtung und
+   Verfahren nur einmal.
+3. Jede Frage mit „Ja“ oder „Nein“ beantworten. Fragt das Verfahren nach einer
+   lebensbedrohlichen Blutung, zeigt „Ja“ die Maßnahme; „Erledigt, weiter“ führt zur nächsten
+   Frage. „‹“ geht eine Frage zurück, „Flächen“ springt ohne Vorschlag zu den Flächen.
+
+4. Am Ende stehen die Flächen mit dem Vorschlag, etwa „Vorschlag nach PRIOR: B Atemstörung“. Die
+   vorgeschlagene Fläche trägt eine starke Kante und „Vorschlag“; ein Tipp darauf speichert wie
+   gewohnt. Jede andere Fläche bleibt wählbar und gilt dann, ohne Grund.
+
+   ![Flächen mit „Vorschlag nach PRIOR: B Atemstörung“ und „Blutung gestoppt“, die Fläche „SK I“ mit starker Kante und „Vorschlag“](../bilder/sichtung-helfer-app/sichten-vorschlag.png)
+
+Beim Nachsichten steht „Geführt“ ebenso über den Flächen, beginnt aber nie von selbst.
+
+### Verfahren wählen und immer geführt sichten
+
+1. In der Übersicht im Menü „Vorsichtung“ wählen.
+2. Unter „Verfahren“ ein Verfahren oder „Ohne“ wählen. „Ohne“ nimmt „Geführt“ von der Seite.
+3. „Immer geführt“ einschalten, damit jede erste Sichtung eines Patienten mit den Fragen beginnt.
+   „‹“ in der ersten Frage führt dann zurück zur Nummer.
+
+   ![Seite „Vorsichtung“ mit „Ohne“, „mSTaRT“, „PRIOR“ (gewählt) und „tacSTART“ samt Fassung, darunter „Immer geführt“](../bilder/sichtung-helfer-app/sichtung-vorsichtung.png)
+
+Hat die Organisation ein Verfahren vorgegeben, steht es fest mit „Vorgabe der Organisation“;
+„Immer geführt“ bleibt frei. Wie die Vorgabe gesetzt wird, steht in [Verwaltung](verwaltung.md).
 
 ### Übersicht, Nachsichten und Beenden
 
@@ -125,10 +160,26 @@ Die Registriernummer vergibt erst der Hub; die PAT-Nummer bleibt an der Person.
 
 Die übernommenen Personen stehen in Liste, Raster und Karte der Betroffenen wie alle anderen.
 Im Verlauf trägt jede Sichtung „über Helfer-App“ und den Namen „gesichtet von“, wenn es einen
-gibt. Je Sendung entsteht ein Eintrag im Einsatztagebuch, etwa „Helfer-App (J. Muster): 8
+gibt; eine geführte Sichtung dazu Verfahren und Grund, etwa „PRIOR: Atemstörung · Blutung
+gestoppt“. Je Sendung entsteht ein Eintrag im Einsatztagebuch, etwa „Helfer-App (J. Muster): 8
 Sichtungen übernommen, 6 neu (R-012 bis R-017), 2 ergänzt“, und, wenn Personen neu in SK I
 sind, ein Hinweis „Sichtung I“ für die ganze Sendung statt einer je Person. Erfasst hat die
 Personen das Handy, nicht die Person, die es freigeschaltet hat.
+
+### Die Verfahren
+
+Die App kennt drei Vorsichtungsverfahren, jedes in der Fassung, die die Liste nennt: mSTaRT
+(Checkliste Vorsichtung MAN Bayern, Version 1.0 vom 30.04.2025), PRIOR (PRIOR erweitert 2018) und
+tacSTART (Checkliste Vorsichtung nach Ladehof et al. 2018). Fragen und Gründe sind eigene
+Kurzfassungen; die Karten der Verfahren zeigt die App nicht. Vorschläge sind SK I, SK II, SK III
+oder tot; SK IV und unverletzt schlägt keines der Verfahren vor. Die Kategorie wählen immer die
+Helfenden.
+
+Gespeichert wird nur bei der Fläche des Vorschlags: das Verfahren, die Frage, die ihn ausgelöst
+hat, und ob eine Blutung gestoppt wurde. Sie stehen im PDF unter „Grund“ und gehen mit „An Hub
+senden“ an den Einsatz. Verfahren, „Immer geführt“ und die Vorgabe der Organisation bleiben auf
+dem Handy, auch nach „Sichtung beenden“; die Vorgabe holt die App mit der Liste der Einsätze
+von ihrem Hub.
 
 ### Uhrzeit des Handys
 

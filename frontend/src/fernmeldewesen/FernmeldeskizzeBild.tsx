@@ -14,8 +14,8 @@
  *   Hervorheben, Filtern und Zoomen gehen weiter.
  * - `einsatzbezeichnung` — für Titel und Herausgeber-Vorgabe des Schriftfelds.
  * - `gewaehlt?` / `onWahl?` — das gewählte Element (Schlüssel aus dem Netz, z. B. `eh-10`,
- *   `sg-2`, `sg-2~eh-10`, `vb-8`, `be-4`, `schriftfeld`). Mit `gewaehlt` gesteuert (z. B. Klick
- *   im Lücken-Paneel): die Fläche holt das Element in den sichtbaren Ausschnitt. Ohne `gewaehlt`
+ *   `sg-2`, `sg-2~eh-10`, `vb-8`, `be-4`, `schriftfeld`). Mit `gewaehlt` gesteuert (z. B. Sprung
+ *   ‹ › im Kopf der Pläne): die Fläche holt das Element in den sichtbaren Ausschnitt. Ohne `gewaehlt`
  *   hält die Fläche die Wahl selbst und meldet sie nur über `onWahl`.
  * - `druckFormat?` / `onDruckFormat?` — Papierformat (`'a3'` Vorgabe, `'a4'`). Nur mit
  *   `onDruckFormat` steht die Segmentleiste „Papierformat“ in der Werkzeugleiste.
@@ -25,7 +25,7 @@
  * - `befehle?` — der Befehlsstapel für Rückgängig/Wiederholen; Vorgabe ein eigener je Montage.
  *   Die Seite reicht einen, wenn er einen Wechsel der Darstellung überleben soll.
  * - `onHalten?` — meldet, ob die Fläche gerade hält (ruhige Fläche, LFH-1037): die Seite hält dann
- *   die Höhe dessen, was über der Fläche steht (Lücken-Paneel).
+ *   die Höhe dessen, was über der Fläche steht (Quellenzeilen).
  *
  * ── Ruhige Fläche (LFH-893 D4, LFH-1037) ─────────────────────────────────────────────────────
  * Solange Zeiger (ohne Touch) oder Fokus in der Fläche liegen, ändert nichts, was ein anderer
@@ -37,7 +37,7 @@
  *
  * ── Druck (Schnittstelle zur Seite) ──────────────────────────────────────────────────────────
  * Die Seite setzt `skizzenDruckKlasse(druckFormat)` (`fernmeldewesen/skizze/druckformat.ts`) an das Element
- * in der Druckwurzel, das Druckkopf, diese Komponente und das Lücken-Paneel trägt; daraus macht
+ * in der Druckwurzel, das Druckkopf, Plankopf und diese Komponente trägt; daraus macht
  * `fernmeldewesen/skizze/skizzeDruck.css` die benannte Druckseite A3 bzw. A4 quer. Die Funkplan-Tabelle als
  * Anlage folgt mit der Umbruchmechanik von `druck/druck.css` auf einer neuen Seite. Bedienung
  * trägt `lfh-skizze-bedienung` und fehlt im Druck.
@@ -76,7 +76,9 @@ import Tastenkuerzel from '../components/Tastenkuerzel';
 import { useViewport } from '../components/useViewport';
 import { ZugPointerSensor } from '../components/zugPointerSensor';
 import PunktankerMenue from '../components/PunktankerMenue';
-import type { Fernmeldenetz } from './fernmeldeskizze';
+import type { ElementLueckeArt, Fernmeldenetz } from './fernmeldeskizze';
+import { useEingabeAmOrt } from './eingabeAmOrt/EingabeAmOrt';
+import type { AngabenFeld } from './eingabeAmOrt/kommunikationsangaben';
 import { layoutFernmeldenetz, type Platz } from './fernmeldeskizzeLayout';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import type { SkizzenAktionen } from './skizzenAktionen';
@@ -97,6 +99,7 @@ import {
 } from './skizze/ansicht';
 import {
   fokusfolge,
+  flaechenGrund,
   griffGrund,
   lageGrund,
   type Bedienkontext,
@@ -122,6 +125,7 @@ import {
   VerbindenDialog,
   type AnlegenArt,
 } from './skizze/SkizzenDialoge';
+import { SkizzenLueckenKontext, type SkizzenLueckenBedienung } from './skizze/SkizzenElemente';
 import SkizzenFlaeche, { FLAECHE_VORGABE, type FlaechenApi } from './skizze/SkizzenFlaeche';
 import SkizzenPalette from './skizze/SkizzenPalette';
 import SkizzenWerkzeugleiste from './skizze/SkizzenWerkzeugleiste';
@@ -174,6 +178,19 @@ export interface FernmeldeskizzeBildProps {
    */
   ausschnitt?: ReadonlySet<string> | null;
 }
+
+/**
+ * Welches Feld der Eingabe am Ort eine Lücke an einer Stelle öffnet (LLH-2603 Teil B). Die Lücken
+ * der Schiene öffnen „Teilnehmer hinzufügen“, „keine Leitstelle“ am Kasten der Einsatzleitung
+ * „Externe Stelle anlegen“ mit Art Leitstelle.
+ */
+const FELD_DER_LUECKE: Partial<Record<ElementLueckeArt, AngabenFeld>> = {
+  'ohne-sprechgruppe': 'sprechgruppe',
+  'keine-gemeinsame': 'sprechgruppe',
+  'ohne-funkrufname': 'rufname',
+  'ohne-telefon': 'telefon',
+  leitstelle: 'telefon',
+};
 
 /** Größe eines neuen Bereichs in Skizzeneinheiten. */
 const BEREICH_NEU = { breite: 320, hoehe: 192 };
@@ -359,7 +376,7 @@ function Skizze({
   const zoom = (richtung: 1 | -1) =>
     setAnsicht(zoome(effektiv, ZOOM_SCHRITT ** richtung, flaeche, inhalt));
 
-  // Neue Wahl (von außen wie das Lücken-Paneel, oder per Tab, der wählt): Fokus dorthin und in den
+  // Neue Wahl (von außen wie der Sprung im Plankopf, oder per Tab, der wählt): Fokus dorthin und in den
   // sichtbaren Ausschnitt holen — Fokus nie verdeckt (Prüfliste Kriterium 13).
   const [letzteWahl, setLetzteWahl] = useState(gewaehlt);
   if (gewaehlt !== letzteWahl) {
@@ -736,285 +753,322 @@ function Skizze({
 
   const statusText = h.laeuft ? `${h.laeuft} …` : (h.letzte?.text ?? '');
 
-  return (
-    <div
-      ref={wurzel}
-      data-lfh="fernmeldeskizze"
-      className="lfh-skizze"
-      style={{ position: 'relative' }}
-      onKeyDown={wurzelTaste}
-    >
-      {!druck ? (
-        <SkizzenWerkzeugleiste
-          palette={
-            paletteDa
-              ? {
-                  offen: paletteZeigen,
-                  onUmschalten: () => setPaletteOffen(!paletteZeigen),
-                  steuert: paletteId,
-                }
-              : null
+  // ── Lückenfelder am Element (LLH-2603 Teil B) ───────────────────────────────────────────────
+  const amOrt = useEingabeAmOrt();
+  const lueckenBedienung: SkizzenLueckenBedienung | null = druck
+    ? null
+    : {
+        sperre: (element, art) => {
+          if (element.startsWith('sg-')) return flaechenGrund(kontext);
+          if (element === 'fs' && art === 'leitstelle') return lageGrund(angezeigt, kontext);
+          const feld = FELD_DER_LUECKE[art];
+          if (!feld) return KEIN_SCHREIBRECHT_IM_EINSATZ;
+          const r = amOrt.recht(element, feld);
+          return r.darf ? null : r.grund;
+        },
+        oeffne: (element, art, anker) => {
+          if (element.startsWith('sg-')) {
+            setDialog({ art: 'sprechgruppe-zuordnen', id: Number(element.slice(3)) });
+            return;
           }
-          onZoom={zoom}
-          onEinpassen={einpassen}
-          eingepasst={ansicht == null}
-          filter={filter}
-          onFilter={setFilter}
-          befehle={
-            schreibt
-              ? {
-                  stand: h.stand,
-                  onRueckgaengig: () => void h.rueckgaengig(),
-                  onWiederholen: () => void h.wiederholen(),
-                }
-              : null
+          if (element === 'fs' && art === 'leitstelle') {
+            setDialog({ art: 'anlegen', was: 'extern' });
+            return;
           }
-          onNeuAnordnen={lageFrei ? () => setDialog({ art: 'neu-anordnen' }) : null}
-          druck={onDruckFormat ? { format: druckFormat, onFormat: onDruckFormat } : null}
-        />
-      ) : null}
-      {netz.fehlend.length > 0 ? (
-        <div
-          style={{ color: rollen.gedaempft, marginBlockEnd: token.marginSM }}
-          data-lfh="skizze-fehlend"
-        >
-          {netz.fehlend.map((f) => `${f.name}: ${ZUSTAND_GRUND[f.zustand]}`).join(' · ')}
-        </div>
-      ) : null}
-      <DndContext
-        sensors={sensoren}
-        onDragStart={(e) => setAktivDaten((e.active.data.current as ZiehDaten | undefined) ?? null)}
-        onDragCancel={() => setAktivDaten(null)}
-        onDragEnd={zugEnde}
-      >
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: spalten.join(' '),
-            gap: token.marginMD,
-            alignItems: 'start',
-          }}
-        >
-          {paletteZeigen ? (
-            <div id={paletteId} style={{ maxHeight: flaechenHoehe, overflowY: 'auto' }}>
-              <SkizzenPalette
-                netz={angezeigt}
-                onAufFlaeche={aufFlaeche}
-                onZeige={(key) => {
-                  waehle(key);
-                  api.current?.fokussiere(key);
-                }}
-                onAnlegen={(was) => setDialog({ art: 'anlegen', was })}
-              />
-            </div>
-          ) : null}
-          <div ref={flaechenHuelle} style={{ height: flaechenHoehe, minWidth: 0 }}>
-            <SkizzenFlaeche
-              netz={angezeigt}
-              layout={layout}
-              inhalt={inhalt}
-              schriftfeld={{ x: schriftfeld.x, y: schriftfeld.y, block }}
-              ansicht={ansicht}
-              effektiv={effektiv}
-              onAnsicht={setAnsicht}
-              flaeche={flaeche}
-              onFlaeche={onFlaeche}
-              druck={druck}
-              folge={folge}
-              gewaehlt={gewaehlt}
-              fokus={fokus}
-              onFokus={(key) => {
-                setFokus(key);
-                if (key !== gewaehlt) waehle(key);
-              }}
-              onWahl={waehle}
-              onZeiger={setZeiger}
-              hervor={hervor}
-              voll={voll}
-              meldungen={h.meldungen}
-              ziehbar={ziehbar}
-              griff={griff}
-              onTaste={onTaste}
-              onKontext={(key, px) => {
-                waehle(key);
-                setMenue({ key, anker: relativ(px) });
-              }}
-              onHalten={onHalten}
-              api={api}
-            />
-          </div>
-          {!druck ? (
-            <div style={breit ? undefined : { gridColumn: '1 / -1' }}>
-              <Eigenschaftspaneel
-                ref={paneelTitel}
-                netz={angezeigt}
-                gewaehlt={gewaehlt}
-                einsatzbezeichnung={einsatzbezeichnung}
-                kontext={kontext}
-                handlungen={h}
-                meldung={meldung}
-                onQuittieren={() => {
-                  if (meldungsKey) h.quittiere(meldungsKey);
-                }}
-                onVerbinden={oeffneVerbinden}
-                onEntfernenFrage={entfernenFrage}
-                onWahl={waehle}
-                onZuordnen={(id) => setDialog({ art: 'sprechgruppe-zuordnen', id })}
-                onEntfernenSprechgruppe={(id) => setDialog({ art: 'sprechgruppe-entfernen', id })}
-                sprechgruppenplan={sprechgruppenplan}
-              />
-            </div>
-          ) : null}
-        </div>
-        <DragOverlay>
-          {aktivDaten?.art === 'palette' ? (
-            <PaletteSchatten netz={angezeigt} id={aktivDaten.sprechgruppeId} />
-          ) : null}
-        </DragOverlay>
-      </DndContext>
-      {!druck ? (
-        <Flex
-          wrap
-          gap={token.marginSM}
-          className="lfh-skizze-bedienung"
-          style={{ marginBlockStart: token.marginSM, color: rollen.gedaempft }}
-        >
-          <span
-            role="status"
-            aria-live="polite"
-            data-lfh="skizze-status"
-            style={{ color: rollen.text }}
-          >
-            {statusText}
-          </span>
-        </Flex>
-      ) : null}
+          const feld = FELD_DER_LUECKE[art];
+          if (feld) amOrt.oeffne({ stelle: element, feld, anker });
+        },
+      };
 
-      {menue ? (
-        <PunktankerMenue
-          anker={menue.anker}
-          ariaLabel="Kontextmenü"
-          ankerKennung="skizze-kontextmenue"
-          items={menueItems}
-          onWaehlen={menueWahl}
-          onSchliessen={() => setMenue(null)}
-          fokusZiel={() =>
-            wurzel.current?.querySelector<HTMLElement>(
-              '[data-lfh="skizze-element"][tabindex="0"]',
-            ) ?? null
+  return (
+    <SkizzenLueckenKontext.Provider value={lueckenBedienung}>
+      <div
+        ref={wurzel}
+        data-lfh="fernmeldeskizze"
+        className="lfh-skizze"
+        style={{ position: 'relative' }}
+        onKeyDown={wurzelTaste}
+      >
+        {!druck ? (
+          <SkizzenWerkzeugleiste
+            palette={
+              paletteDa
+                ? {
+                    offen: paletteZeigen,
+                    onUmschalten: () => setPaletteOffen(!paletteZeigen),
+                    steuert: paletteId,
+                  }
+                : null
+            }
+            onZoom={zoom}
+            onEinpassen={einpassen}
+            eingepasst={ansicht == null}
+            filter={filter}
+            onFilter={setFilter}
+            befehle={
+              schreibt
+                ? {
+                    stand: h.stand,
+                    onRueckgaengig: () => void h.rueckgaengig(),
+                    onWiederholen: () => void h.wiederholen(),
+                  }
+                : null
+            }
+            onNeuAnordnen={lageFrei ? () => setDialog({ art: 'neu-anordnen' }) : null}
+            druck={onDruckFormat ? { format: druckFormat, onFormat: onDruckFormat } : null}
+          />
+        ) : null}
+        {netz.fehlend.length > 0 ? (
+          <div
+            style={{ color: rollen.gedaempft, marginBlockEnd: token.marginSM }}
+            data-lfh="skizze-fehlend"
+          >
+            {netz.fehlend.map((f) => `${f.name}: ${ZUSTAND_GRUND[f.zustand]}`).join(' · ')}
+          </div>
+        ) : null}
+        <DndContext
+          sensors={sensoren}
+          onDragStart={(e) =>
+            setAktivDaten((e.active.data.current as ZiehDaten | undefined) ?? null)
           }
-        />
-      ) : null}
-      {artMenue ? (
-        <PunktankerMenue
-          anker={artMenue.anker}
-          ariaLabel="Art der Verbindung"
-          ankerKennung="skizze-artwahl"
-          kopf="Art der Verbindung"
-          items={ART_ITEMS}
-          onWaehlen={(art) =>
-            ohneFehler(verbinde(artMenue.von, artMenue.nach, art as Verbindungsart))
-          }
-          onSchliessen={() => setArtMenue(null)}
-        />
-      ) : null}
-      {dialog?.art === 'anlegen' ? (
-        <AnlegenDialog
-          art={dialog.was}
-          onExtern={(art, bezeichnung) => h.legeExterneStelleAn(art, bezeichnung)}
-          onKomponente={(art, bezeichnung) => h.legeKomponenteAn(art, bezeichnung)}
-          onBereich={bereichAnlegen}
-          onSprechgruppe={sprechgruppeAnlegen}
-          onSchliessen={() => setDialog(null)}
-        />
-      ) : null}
-      {dialog?.art === 'verbinden' ? (
-        <VerbindenDialog
-          netz={angezeigt}
-          quelle={dialog.quelle}
-          radial={istBeruehrung}
-          onZuordnen={(sg) => h.zuordnen(dialog.quelle, sg)}
-          onAnlegenUndZuordnen={(bezeichnung, betriebsart) =>
-            sprechgruppeAnlegenUndZuordnen(dialog.quelle, bezeichnung, betriebsart)
-          }
-          onVerbinden={(nach, art) => verbinde(dialog.quelle, nach, art)}
-          onSchliessen={() => {
-            fokusNachDialog.current = dialog.quelle;
-            setDialog(null);
-          }}
-        />
-      ) : null}
-      {dialog?.art === 'artwahl' ? (
-        <ArtDialog
-          von={angezeigt.stellen.find((s) => s.key === dialog.von)?.bezeichnung ?? dialog.von}
-          nach={angezeigt.stellen.find((s) => s.key === dialog.nach)?.bezeichnung ?? dialog.nach}
-          radial={istBeruehrung}
-          onWahl={(art) => verbinde(dialog.von, dialog.nach, art)}
-          onSchliessen={() => setDialog(null)}
-        />
-      ) : null}
-      {dialog?.art === 'komponente-entfernen'
-        ? (() => {
-            const k = angezeigt.stellen.find((s) => s.key === dialog.key);
-            if (!k || k.art !== 'komponente') return null;
-            const kanaele = angezeigt.schienen
-              .filter((s) => s.teilnehmer.some((t) => t.element === k.key))
-              .map((s) => s.id);
-            return (
-              <Rueckfrage
-                titel={`${k.bezeichnung} entfernen?`}
-                text="Entfernt auch Kanäle und Verbindungen; die Verbindungen sind endgültig weg."
-                okText="Entfernen"
-                onOk={async () => {
-                  await h.entferneKomponente(k.key, k.id, k.komponentenart, k.bezeichnung, kanaele);
-                  waehle(null);
+          onDragCancel={() => setAktivDaten(null)}
+          onDragEnd={zugEnde}
+        >
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: spalten.join(' '),
+              gap: token.marginMD,
+              alignItems: 'start',
+            }}
+          >
+            {paletteZeigen ? (
+              <div id={paletteId} style={{ maxHeight: flaechenHoehe, overflowY: 'auto' }}>
+                <SkizzenPalette
+                  netz={angezeigt}
+                  onAufFlaeche={aufFlaeche}
+                  onZeige={(key) => {
+                    waehle(key);
+                    api.current?.fokussiere(key);
+                  }}
+                  onAnlegen={(was) => setDialog({ art: 'anlegen', was })}
+                />
+              </div>
+            ) : null}
+            <div ref={flaechenHuelle} style={{ height: flaechenHoehe, minWidth: 0 }}>
+              <SkizzenFlaeche
+                netz={angezeigt}
+                layout={layout}
+                inhalt={inhalt}
+                schriftfeld={{ x: schriftfeld.x, y: schriftfeld.y, block }}
+                ansicht={ansicht}
+                effektiv={effektiv}
+                onAnsicht={setAnsicht}
+                flaeche={flaeche}
+                onFlaeche={onFlaeche}
+                druck={druck}
+                folge={folge}
+                gewaehlt={gewaehlt}
+                fokus={fokus}
+                onFokus={(key) => {
+                  setFokus(key);
+                  if (key !== gewaehlt) waehle(key);
                 }}
-                onSchliessen={() => setDialog(null)}
+                onWahl={waehle}
+                onZeiger={setZeiger}
+                hervor={hervor}
+                voll={voll}
+                meldungen={h.meldungen}
+                ziehbar={ziehbar}
+                griff={griff}
+                onTaste={onTaste}
+                onKontext={(key, px) => {
+                  waehle(key);
+                  setMenue({ key, anker: relativ(px) });
+                }}
+                onHalten={onHalten}
+                api={api}
               />
-            );
-          })()
-        : null}
-      {/* Montiert nur, solange offen; beide lesen das aktuelle Netz und schließen selbst, wenn die
+            </div>
+            {!druck ? (
+              <div style={breit ? undefined : { gridColumn: '1 / -1' }}>
+                <Eigenschaftspaneel
+                  ref={paneelTitel}
+                  netz={angezeigt}
+                  gewaehlt={gewaehlt}
+                  einsatzbezeichnung={einsatzbezeichnung}
+                  kontext={kontext}
+                  handlungen={h}
+                  meldung={meldung}
+                  onQuittieren={() => {
+                    if (meldungsKey) h.quittiere(meldungsKey);
+                  }}
+                  onVerbinden={oeffneVerbinden}
+                  onEntfernenFrage={entfernenFrage}
+                  onWahl={waehle}
+                  onZuordnen={(id) => setDialog({ art: 'sprechgruppe-zuordnen', id })}
+                  onEntfernenSprechgruppe={(id) => setDialog({ art: 'sprechgruppe-entfernen', id })}
+                  sprechgruppenplan={sprechgruppenplan}
+                />
+              </div>
+            ) : null}
+          </div>
+          <DragOverlay>
+            {aktivDaten?.art === 'palette' ? (
+              <PaletteSchatten netz={angezeigt} id={aktivDaten.sprechgruppeId} />
+            ) : null}
+          </DragOverlay>
+        </DndContext>
+        {!druck ? (
+          <Flex
+            wrap
+            gap={token.marginSM}
+            className="lfh-skizze-bedienung"
+            style={{ marginBlockStart: token.marginSM, color: rollen.gedaempft }}
+          >
+            <span
+              role="status"
+              aria-live="polite"
+              data-lfh="skizze-status"
+              style={{ color: rollen.text }}
+            >
+              {statusText}
+            </span>
+          </Flex>
+        ) : null}
+
+        {menue ? (
+          <PunktankerMenue
+            anker={menue.anker}
+            ariaLabel="Kontextmenü"
+            ankerKennung="skizze-kontextmenue"
+            items={menueItems}
+            onWaehlen={menueWahl}
+            onSchliessen={() => setMenue(null)}
+            fokusZiel={() =>
+              wurzel.current?.querySelector<HTMLElement>(
+                '[data-lfh="skizze-element"][tabindex="0"]',
+              ) ?? null
+            }
+          />
+        ) : null}
+        {artMenue ? (
+          <PunktankerMenue
+            anker={artMenue.anker}
+            ariaLabel="Art der Verbindung"
+            ankerKennung="skizze-artwahl"
+            kopf="Art der Verbindung"
+            items={ART_ITEMS}
+            onWaehlen={(art) =>
+              ohneFehler(verbinde(artMenue.von, artMenue.nach, art as Verbindungsart))
+            }
+            onSchliessen={() => setArtMenue(null)}
+          />
+        ) : null}
+        {dialog?.art === 'anlegen' ? (
+          <AnlegenDialog
+            art={dialog.was}
+            onExtern={(art, bezeichnung) => h.legeExterneStelleAn(art, bezeichnung)}
+            onKomponente={(art, bezeichnung) => h.legeKomponenteAn(art, bezeichnung)}
+            onBereich={bereichAnlegen}
+            onSprechgruppe={sprechgruppeAnlegen}
+            onSchliessen={() => setDialog(null)}
+          />
+        ) : null}
+        {dialog?.art === 'verbinden' ? (
+          <VerbindenDialog
+            netz={angezeigt}
+            quelle={dialog.quelle}
+            radial={istBeruehrung}
+            onZuordnen={(sg) => h.zuordnen(dialog.quelle, sg)}
+            onAnlegenUndZuordnen={(bezeichnung, betriebsart) =>
+              sprechgruppeAnlegenUndZuordnen(dialog.quelle, bezeichnung, betriebsart)
+            }
+            onVerbinden={(nach, art) => verbinde(dialog.quelle, nach, art)}
+            onSchliessen={() => {
+              fokusNachDialog.current = dialog.quelle;
+              setDialog(null);
+            }}
+          />
+        ) : null}
+        {dialog?.art === 'artwahl' ? (
+          <ArtDialog
+            von={angezeigt.stellen.find((s) => s.key === dialog.von)?.bezeichnung ?? dialog.von}
+            nach={angezeigt.stellen.find((s) => s.key === dialog.nach)?.bezeichnung ?? dialog.nach}
+            radial={istBeruehrung}
+            onWahl={(art) => verbinde(dialog.von, dialog.nach, art)}
+            onSchliessen={() => setDialog(null)}
+          />
+        ) : null}
+        {dialog?.art === 'komponente-entfernen'
+          ? (() => {
+              const k = angezeigt.stellen.find((s) => s.key === dialog.key);
+              if (!k || k.art !== 'komponente') return null;
+              const kanaele = angezeigt.schienen
+                .filter((s) => s.teilnehmer.some((t) => t.element === k.key))
+                .map((s) => s.id);
+              return (
+                <Rueckfrage
+                  titel={`${k.bezeichnung} entfernen?`}
+                  text="Entfernt auch Kanäle und Verbindungen; die Verbindungen sind endgültig weg."
+                  okText="Entfernen"
+                  onOk={async () => {
+                    await h.entferneKomponente(
+                      k.key,
+                      k.id,
+                      k.komponentenart,
+                      k.bezeichnung,
+                      kanaele,
+                    );
+                    waehle(null);
+                  }}
+                  onSchliessen={() => setDialog(null)}
+                />
+              );
+            })()
+          : null}
+        {/* Montiert nur, solange offen; beide lesen das aktuelle Netz und schließen selbst, wenn die
           Sprechgruppe verschwindet. Ohne Schreibweg stehen sie gesperrt mit Grund da. */}
-      {dialog?.art === 'sprechgruppe-zuordnen' ? (
-        <SprechgruppeZuordnenDialog
-          einsatzId={netz.einsatzId}
-          netz={angezeigt}
-          sprechgruppeId={dialog.id}
-          aktionen={aktionen}
-          gesperrtGrund={schreibGrund ?? KEIN_SCHREIBRECHT_IM_EINSATZ}
-          onSchliessen={() => setDialog(null)}
-        />
-      ) : null}
-      {dialog?.art === 'sprechgruppe-entfernen' ? (
-        <SprechgruppeEntfernenDialog
-          einsatzId={netz.einsatzId}
-          netz={angezeigt}
-          sprechgruppeId={dialog.id}
-          angabe={entfernenAngabe(dialog.id)}
-          aktionen={aktionen}
-          gesperrtGrund={schreibGrund ?? KEIN_SCHREIBRECHT_IM_EINSATZ}
-          // Abgewählt wird erst, wenn entfernt ist: „Abbrechen“ lässt die Wahl stehen.
-          onSchliessen={() => setDialog(null)}
-          onEntfernt={() => waehle(null)}
-        />
-      ) : null}
-      {dialog?.art === 'neu-anordnen' ? (
-        <Rueckfrage
-          titel="Neu anordnen?"
-          text="Alle gespeicherten Lagen gehen an allen Arbeitsplätzen verloren, ohne Rückgängig."
-          okText="Neu anordnen"
-          onOk={async () => {
-            await h.neuAnordnen();
-            setGehalten(null);
-            setHalt(null);
-            setGehalteneAnsicht(null);
-            setAnsicht(null);
-          }}
-          onSchliessen={() => setDialog(null)}
-        />
-      ) : null}
-    </div>
+        {dialog?.art === 'sprechgruppe-zuordnen' ? (
+          <SprechgruppeZuordnenDialog
+            einsatzId={netz.einsatzId}
+            netz={angezeigt}
+            sprechgruppeId={dialog.id}
+            aktionen={aktionen}
+            gesperrtGrund={schreibGrund ?? KEIN_SCHREIBRECHT_IM_EINSATZ}
+            onSchliessen={() => setDialog(null)}
+          />
+        ) : null}
+        {dialog?.art === 'sprechgruppe-entfernen' ? (
+          <SprechgruppeEntfernenDialog
+            einsatzId={netz.einsatzId}
+            netz={angezeigt}
+            sprechgruppeId={dialog.id}
+            angabe={entfernenAngabe(dialog.id)}
+            aktionen={aktionen}
+            gesperrtGrund={schreibGrund ?? KEIN_SCHREIBRECHT_IM_EINSATZ}
+            // Abgewählt wird erst, wenn entfernt ist: „Abbrechen“ lässt die Wahl stehen.
+            onSchliessen={() => setDialog(null)}
+            onEntfernt={() => waehle(null)}
+          />
+        ) : null}
+        {dialog?.art === 'neu-anordnen' ? (
+          <Rueckfrage
+            titel="Neu anordnen?"
+            text="Alle gespeicherten Lagen gehen an allen Arbeitsplätzen verloren, ohne Rückgängig."
+            okText="Neu anordnen"
+            onOk={async () => {
+              await h.neuAnordnen();
+              setGehalten(null);
+              setHalt(null);
+              setGehalteneAnsicht(null);
+              setAnsicht(null);
+            }}
+            onSchliessen={() => setDialog(null)}
+          />
+        ) : null}
+      </div>
+    </SkizzenLueckenKontext.Provider>
   );
 }
 

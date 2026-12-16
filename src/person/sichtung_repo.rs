@@ -29,11 +29,23 @@ pub struct SichtungAnzeige {
     /// Name „gesichtet von“ aus der Helfer-App; fehlt ohne Profil (LLH-2444).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub herkunft_name: Option<String>,
+    /// Geführte Vorsichtung der Helfer-App (LLH-2449): Kennung des Verfahrens in seiner Fassung
+    /// (`src/helfer/vorsichtung.json`, z. B. `prior-2018`); fehlt bei Flächenwahl.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verfahren: Option<String>,
+    /// Schritt, an dem die Checkliste endete, oder `sonst`; den Text liest die Oberfläche aus
+    /// derselben Datei.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grund: Option<String>,
+    /// Während der Vorsichtung wurde eine kritische Blutung gestoppt; fehlt sonst.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blutung_gestoppt: Option<bool>,
 }
 
 const SELECT_SICHTUNG: &str = "\
     SELECT id, einsatz_id, person_id, kategorie, notiz, gesichtet_at, gesichtet_von, \
-           bestaetigt_name, eingegangen_at, herkunft, herkunft_name \
+           bestaetigt_name, eingegangen_at, herkunft, herkunft_name, verfahren, grund, \
+           blutung_gestoppt \
     FROM person_sichtung";
 
 /// „Aktuell“ (Spec `personen-verlauf`, design.md D6): die Sichtung mit dem jüngsten
@@ -64,6 +76,8 @@ pub struct NeueSichtung<'a> {
     pub bestaetigung: Option<&'a Bestaetigung>,
     /// Sichtung aus einer Sendung der Helfer-App (LLH-2444): Art fest `helfer_app`.
     pub herkunft: Option<HerkunftSichtung<'a>>,
+    /// Geführte Vorsichtung der Helfer-App (LLH-2449), bereits geprüft.
+    pub vorsichtung: Option<&'a crate::helfer::vorsichtung::Vorsichtung>,
 }
 
 /// Herkunft einer Sichtung aus der Helfer-App (LLH-2444): der Name „gesichtet von“, falls bekannt.
@@ -110,9 +124,9 @@ pub async fn erfassen_tx(
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO person_sichtung (einsatz_id, person_id, kategorie, notiz, gesichtet_von, \
             bestaetigt_personal_id, bestaetigt_name, gesichtet_at, eingegangen_at, client_id, \
-            herkunft, herkunft_name) \
+            herkunft, herkunft_name, verfahren, grund, blutung_gestoppt) \
          VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, strftime('%Y-%m-%d %H:%M:%S','now')), \
-                 strftime('%Y-%m-%d %H:%M:%S','now'), ?, ?, ?) RETURNING id",
+                 strftime('%Y-%m-%d %H:%M:%S','now'), ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(einsatz_id)
     .bind(person_id)
@@ -125,6 +139,13 @@ pub async fn erfassen_tx(
     .bind(neu.client_id)
     .bind(neu.herkunft.map(|_| HERKUNFT_HELFER_APP))
     .bind(neu.herkunft.and_then(|h| h.name))
+    .bind(neu.vorsichtung.map(|v| v.verfahren.as_str()))
+    .bind(neu.vorsichtung.map(|v| v.grund.as_str()))
+    .bind(
+        neu.vorsichtung
+            .is_some_and(|v| v.blutung_gestoppt)
+            .then_some(1_i64),
+    )
     .fetch_one(&mut *conn)
     .await?;
     // Der Cache folgt der jüngsten Sichtung (D6), nicht der Einfügung: eine nachgereichte ältere

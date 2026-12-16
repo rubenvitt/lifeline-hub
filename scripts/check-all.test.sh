@@ -419,9 +419,17 @@ schritt_21_def="$(sed -n '/^schritt_21() {/,/^}/p' "$CHECK_ALL")"
 [ -n "$schritt_21_def" ] || { echo "FAIL 20 schritt_21 fehlt in check-all.sh" >&2; fehler=1; }
 printf '#!/bin/sh\necho tokens-gruen\n' > "$ARBEIT/s21/scripts/check-design-tokens-nativ.sh"
 chmod +x "$ARBEIT/s21/scripts/check-design-tokens-nativ.sh"
+# Zweiter Wächter im selben Schritt: die Vorsichtungsverfahren (LLH-2449).
+printf '#!/bin/sh\necho vorsichtung-gruen\n' > "$ARBEIT/s21/scripts/check-vorsichtung-nativ.sh"
+chmod +x "$ARBEIT/s21/scripts/check-vorsichtung-nativ.sh"
 rc=0; fahren "ROOT='$ARBEIT/s21'; $schritt_21_def" 0 21 || rc=$?
 pruefe "20 Wächter grün → Schritt 21 grün" 0 "$rc"
 enthaelt "20 Schritt 21 ruft den Wächter" '^tokens-gruen$'
+enthaelt "20 Schritt 21 ruft den Vorsichtungs-Wächter" '^vorsichtung-gruen$'
+printf '#!/bin/sh\necho vorsichtung-rot; exit 1\n' > "$ARBEIT/s21/scripts/check-vorsichtung-nativ.sh"
+rc=0; fahren "ROOT='$ARBEIT/s21'; $schritt_21_def" 0 21 || rc=$?
+pruefe "20 Vorsichtungs-Wächter rot → Schritt 21 rot" 1 "$rc"
+printf '#!/bin/sh\necho vorsichtung-gruen\n' > "$ARBEIT/s21/scripts/check-vorsichtung-nativ.sh"
 printf '#!/bin/sh\necho tokens-rot; exit 1\n' > "$ARBEIT/s21/scripts/check-design-tokens-nativ.sh"
 rc=0; fahren "ROOT='$ARBEIT/s21'; $schritt_21_def" 0 21 || rc=$?
 pruefe "20 Wächter rot → Schritt 21 rot" 1 "$rc"

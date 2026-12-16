@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { Routes, Route } from 'react-router';
 import { renderMitProviders, setzeOnline } from '../test/utils';
 import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
@@ -44,6 +45,8 @@ import type {
   Sprechgruppe,
 } from '../api/types';
 import { rechteFuer } from '../test/rechte';
+import { server } from '../test/server';
+import type { FassungDaten } from '../fernmeldewesen/fassungQuellen';
 
 vi.mock('../api/einsaetze', () => ({
   ladeEinsatz: vi.fn(),
@@ -252,12 +255,12 @@ beforeEach(() => {
 
 afterEach(() => setzeOnline(true));
 
-function setup() {
+function setup(route = '/einsaetze/1/fernmeldewesen') {
   return renderMitProviders(
     <Routes>
       <Route path="/einsaetze/:id/fernmeldewesen" element={<KommunikationsplanPage />} />
     </Routes>,
-    { route: '/einsaetze/1/fernmeldewesen' },
+    { route },
   );
 }
 
@@ -545,6 +548,99 @@ describe('KommunikationsplanPage — Sperre und Netz', () => {
     expect(document.querySelector('[data-lfh="druckkopf"]')).toHaveTextContent(
       'Kommunikationsplan',
     );
+  });
+});
+
+/** Fassung 1 (LLH-2604): wie der Arbeitsstand, nur hieß der Zug damals „2. Zug“. */
+const FASSUNG_1 = {
+  id: 1,
+  einsatz_id: 1,
+  nummer: 1,
+  gueltig_ab: '2026-12-15 08:00:00',
+  plaene: ['kommunikationsplan' as const],
+  ausschnitt: null,
+  ausschnitt_name: null,
+  seit_nummer: null,
+  aenderungen: [],
+  luecken: 0,
+  stand_at: '2026-12-15 07:55:00',
+  schema_version: 1,
+  erstellt_von: 4,
+  erstellt_at: '2026-12-15 07:55:00',
+};
+const FASSUNG_1_DATEN: FassungDaten = {
+  version: 1,
+  stand_at: '2026-12-15 07:55:00',
+  ausgeblendet: [],
+  abschnitte: ABSCHNITTE,
+  einheiten: [{ ...EINHEITEN[0]!, name: '2. Zug' }],
+  fahrzeuge: [],
+  sprechgruppen: [TMO_SL_AS],
+  fuehrungsstelle: { art: 'mobil', sprechgruppen: [], verbindungen: [], fahrzeug_ids: [] },
+  stellen: [S2, POLIZEI],
+  skizze: skizze(),
+  mitglieder: MITGLIEDER.map((m) => ({ ...m, benutzername: '', rechte: [] })),
+};
+
+describe('KommunikationsplanPage — Fassungen (LLH-2604)', () => {
+  beforeEach(() => {
+    server.use(
+      http.get('/api/incidents/1/staff/comms-editions', () => HttpResponse.json([FASSUNG_1])),
+      http.get('/api/incidents/1/staff/comms-editions/1', () =>
+        HttpResponse.json({ ...FASSUNG_1, daten: FASSUNG_1_DATEN }),
+      ),
+    );
+  });
+
+  it('Arbeitsstand: der Kopf nennt die geltende Fassung und die Änderungen seitdem', async () => {
+    setup();
+    const kopf = await warteAuf('fassung-kopf');
+    await waitFor(() => expect(kopf).toHaveTextContent(/Fassung\s*1/));
+    await waitFor(() => expect(kopf).toHaveTextContent('seitdem 1 Änderung'));
+    expect(screen.getByRole('button', { name: 'Ausgeben …' })).toBeEnabled();
+  });
+
+  it('?fassung=1 zeigt die eingefrorenen Daten lesend, „Arbeitsstand“ führt zurück', async () => {
+    const user = userEvent.setup();
+    setup('/einsaetze/1/fernmeldewesen?fassung=1');
+    const ohne = await warteAuf('org-ohne-abschnitt');
+    expect(await within(ohne).findByText('2. Zug')).toBeInTheDocument();
+    expect(within(ohne).queryByText('1. Zug')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Stelle hinzufügen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Weitere Aktionen zu/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ausgeben …' })).toBeDisabled();
+    expect(document.querySelector('[data-lfh="fassung-kopf"]')).toHaveAttribute('data-nummer', '1');
+
+    await user.click(screen.getByRole('button', { name: 'Arbeitsstand' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-lfh="org-ohne-abschnitt"]')).toHaveTextContent('1. Zug'),
+    );
+    expect(screen.getByRole('button', { name: 'Stelle hinzufügen' })).toBeInTheDocument();
+  });
+
+  it('„Fassungen“ listet die Fassung, „Ansehen“ öffnet sie', async () => {
+    const user = userEvent.setup();
+    setup();
+    await within(await warteAuf('org-extern')).findByText('Polizei PI Nord');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Fassungen' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Fassungen' }));
+    await user.click(await screen.findByRole('button', { name: 'Fassung 1 ansehen' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-lfh="org-ohne-abschnitt"]')).toHaveTextContent('2. Zug'),
+    );
+  });
+
+  it('„Ausgeben …“ öffnet den Dialog mit der nächsten Nummer', async () => {
+    const user = userEvent.setup();
+    setup();
+    await within(await warteAuf('org-extern')).findByText('Polizei PI Nord');
+    const knopf = screen.getByRole('button', { name: 'Ausgeben …' });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await user.click(knopf);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/wird Fassung\s*2/);
+    await waitFor(() => expect(dialog).toHaveTextContent('Seit Fassung 1'));
+    expect(within(dialog).getByText(/2\. Zug.*1\. Zug/)).toBeInTheDocument();
   });
 });
 

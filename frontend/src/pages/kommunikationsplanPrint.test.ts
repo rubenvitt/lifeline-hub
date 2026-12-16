@@ -32,6 +32,11 @@ describe('kommunikationsplanPrint.css', () => {
     );
   });
 
+  it('druckt das Blatt quer, das Papier wählt der Druckdialog (LLH-2604)', () => {
+    expect(css).toMatch(/@page kommunikationsplan \{\s*size: landscape;\s*\}/);
+    expect(regelKoerper('.kommunikationsplan-blatt')).toMatch(/page:\s*kommunikationsplan;/);
+  });
+
   it('trägt keine Mechanik ein zweites Mal', () => {
     expect(css).not.toMatch(/visibility\s*:/);
     expect(css).not.toMatch(/position:\s*absolute/);
@@ -45,6 +50,7 @@ describe('kommunikationsplanPrint.css', () => {
     expect(seite).toContain("import './kommunikationsplanPrint.css';");
     expect(seite).toMatch(/<Druckkopf\s+dokumentart="Kommunikationsplan"/);
     // Die Bedienung fehlt im Druck schon in der Seite, nicht erst per CSS (LLH-2601).
-    expect(seite).toMatch(/if \(!darfSchreiben \|\| druckt\) return \{\};/);
+    // Ebenso beim Ansehen einer Fassung (LLH-2604).
+    expect(seite).toMatch(/if \(!darfSchreiben \|\| druckt \|\| ansehen\) return \{\};/);
   });
 });

@@ -928,6 +928,12 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
   Fälle in `src-tauri/faelle/helfer-sichtung.json`); eine vorläufige Nummer wird nie mit einer
   anderen Person zusammengelegt. Erfasser ist das Gerätekonto (`helfer::geraet::konto_tx`), nie
   der Admin der Freischaltung.
+- **Verfahren der geführten Vorsichtung stehen nur in `src/helfer/vorsichtung.json`** (LLH-2449):
+  Server (`helfer::vorsichtung`), Kerne der Helfer-Apps (erzeugt, `scripts/vorsichtung-nativ.mjs`)
+  und Frontend (`frontend/src/personen/vorsichtung.ts`) lesen dieselbe Datei. Eine Sichtung nimmt
+  `method`/`reason`/`bleeding_controlled` nur als Ganzes und nur mit einem Grund des Verfahrens
+  (`vorsichtung::pruefe`); die Vorgabe der Organisation (`org_einstellungen.vorsichtung_verfahren`)
+  geht über `GET /api/helper-devices/me` als `triage_method` an die App.
 - **Positionen vermittelter Kopplungen liegen nur im Speicher** (`vermittlung/positionen.rs`,
   Verfall nach `POSITION_ALTER_MAX`): kein SQL dort, nichts auf der Platte. Kein Log mit Name,
   Telefon, Qualifikationen, Koordinaten, `daten` oder Kennung.

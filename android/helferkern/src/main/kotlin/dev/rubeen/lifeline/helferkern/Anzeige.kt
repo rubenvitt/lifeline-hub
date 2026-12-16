@@ -359,6 +359,24 @@ object Anzeige {
     const val NOCH_NICHT_BEIM_HUB = "Noch nicht beim Hub: "
     const val HUB_NIMMT_NICHT = "Der Hub hat die Sichtungen nicht angenommen."
 
+    // Geführte Vorsichtung (LLH-2449).
+    const val VORSICHTUNG = "Vorsichtung"
+    const val GEFUEHRT = "Geführt"
+    const val IMMER_GEFUEHRT = "Immer geführt"
+    const val VERFAHREN = "Verfahren"
+    const val OHNE_VERFAHREN = "Ohne"
+    const val VORGABE_ORGANISATION = "Vorgabe der Organisation"
+    const val FLAECHEN = "Flächen"
+    const val JA = "Ja"
+    const val NEIN = "Nein"
+    const val ERLEDIGT_WEITER = "Erledigt, weiter"
+    const val VORSCHLAG = "Vorschlag"
+    /** Anfang; die App hängt Verfahren, Buchstabe und Grund an. */
+    const val VORSCHLAG_NACH = "Vorschlag nach "
+    const val BLUTUNG_GESTOPPT = "Blutung gestoppt"
+    const val LAGE_PRUEFEN = "Lage prüfen"
+    const val GRUND = "Grund"
+
     /** Kurzname der Kategorie („SK I“ … „unverletzt“); `null` = „Betroffen, nicht gesichtet“. */
     fun kategorie(k: Sichtungskategorie?): String = when (k) {
         Sichtungskategorie.SK1 -> SK1

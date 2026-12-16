@@ -40,7 +40,8 @@ import { einsatzPerApi } from './einsatz-kern';
  * - MESSUNG (Aufgabe 1.1, Akzeptanzkriterium „Breite vor dem Bau“): Contentbreite am Fükw mit
  *   offenem Panel und die Laufweiten langer Werte. Die Werte stehen in design.md D4 (Nachtrag);
  *   hier bleiben sie als Annotation stehen, und die Tabelle hat am Fükw keinen Überhang.
- * - LÜCKEN IM ERSTEN BILD bei 1366 × 768 mit offenem Modulpanel (`toBeInViewport`).
+ * - LÜCKEN IM ERSTEN BILD bei 1366 × 768 mit offenem Modulpanel (`toBeInViewport`): Zahl im Kopf
+ *   der Pläne, Hinweis auf die eigene Führungsstelle an der Wurzel des Plans.
  * - 390 px: Tabelle, nicht Karten; Rufname und Bemerkung rücken unter die Stelle (LLH-2602).
  * - UMBRUCH IN DER ZELLE (LLH-2602, löst den hängenden Einzug des Baums ab, LFH-977): bei 390, 820,
  *   1180 und 1440 px und im Druck bei A4-Breite ragt kein Text und kein Element aus seiner Zelle,
@@ -61,10 +62,10 @@ import { einsatzPerApi } from './einsatz-kern';
  * `kommunikationsplan.spec.ts`), das fixierte Stellen-Feld der antd-Tabelle bei 390 px und die
  * Fahrzeugzeile als Umbruchprobe.
  *
- * - LÜCKEN MIT AUSWEG (LLH-2432, LLH-2600): ein Treffer an einer Einheit öffnet die Eingabe am
- *   Ort (im Bild, Fokus im Feld der Lücke; am Handschirm als Blatt), gespeichert verschwindet er;
- *   die Sprechgruppen-Lücken ordnen am Treffer zu, und Zeile und Zahl im Kopf folgen ohne
- *   Neuladen. Lage im Bild und Fokus: das zeigt nur der Browser. Den Verweis ohne Schreibrecht
+ * - LÜCKEN MIT AUSWEG (LLH-2432, LLH-2600, LLH-2603): die Lücke an einer Einheit öffnet die
+ *   Eingabe am Ort (im Bild, Fokus im Feld der Lücke; am Handschirm als Blatt), gespeichert
+ *   verschwindet sie; die Sprechgruppen-Lücken ordnen an ihrer Lücke zu, und Lücke und Zahl im Kopf
+ *   der Pläne folgen ohne Neuladen. Ein Paneel „Lücken“ gibt es nicht mehr. Lage im Bild und Fokus: das zeigt nur der Browser. Den Verweis ohne Schreibrecht
  *   prüft `pages/FunkplanPage.test.tsx`.
  */
 
@@ -129,18 +130,21 @@ test('Fükw mit offenem Panel: Messwerte, kein Überhang, Lücken im ersten Bild
     'Tabelle am Fükw ohne Überhang',
   ).toEqual([]);
 
-  // ── Lücken im ersten Bild, mit ihren Zahlen.
-  const luecken = page.getByRole('region', { name: 'Lücken' });
-  await expect(luecken).toBeInViewport();
-  const zeile = (titel: string) =>
-    luecken.locator('[data-lfh="funkplan-luecke"]').filter({ hasText: titel });
-  await expect(zeile('Einheiten ohne Sprechgruppe')).toContainText('1');
+  // ── Lücken im ersten Bild (LLH-2603): die Zahl im Kopf der Pläne, der Hinweis auf die eigene
+  // Führungsstelle an der Wurzel des Plans, die Lücken selbst am Ort.
+  const zahl = page.locator('[data-lfh="plankopf-luecken"]:visible');
+  await expect(zahl).toBeInViewport();
+  await expect(zahl).toHaveAttribute('data-anzahl', /^[1-9]\d*$/);
+  const wurzel = page.locator('[data-lfh="funkplan-wurzel"]');
+  await expect(wurzel.getByText('Eigene Gegenstelle (Führungsstelle)')).toBeInViewport();
+  await expect(wurzel.getByText('nicht erfasst')).toBeInViewport();
+  await expect(page.getByRole('region', { name: 'Lücken' })).toHaveCount(0);
   await expect(
-    zeile('Einheiten ohne Sprechgruppe').getByRole('button', { name: EINHEIT }),
-  ).toBeVisible();
-  await expect(zeile('Abschnitte ohne Sprechgruppe')).toContainText('0');
-  await expect(zeile('Einsatzlokale Sprechgruppen ohne Zuordnung')).toContainText(LOKAL);
-  await expect(luecken.getByText('nicht erfasst')).toBeInViewport();
+    tabelle(page).locator('[data-luecke^="eh-"][data-luecke$=":ohne-sprechgruppe"]'),
+  ).toHaveCount(1);
+  await expect(tabelle(page).locator('[data-luecke$=":lokal-ohne-zuordnung"]')).toHaveText(
+    '+ Teilnehmer',
+  );
 });
 
 test('390 px: Tabelle statt Karten, Rufname rückt unter die Stelle, nichts ragt heraus', async ({
@@ -330,7 +334,7 @@ test('Führungsstelle: auf Einsatzdaten erfasst, erste Zeile im Plan, im Druck m
   const fs = stelleIn(page, 'ohne', 'fs');
   await expect(fs).toContainText(FS_RUF);
   await expect(
-    page.getByRole('region', { name: 'Lücken' }).getByText('Eigene Gegenstelle (Führungsstelle)'),
+    page.locator('[data-lfh="funkplan-wurzel"]').getByText('Eigene Gegenstelle (Führungsstelle)'),
   ).toHaveCount(0);
 
   // Druckpfad bei A4-Breite: das Telefon der Führungsstelle steht da.
@@ -422,7 +426,7 @@ test('Tabelle je Sprechgruppe am Fükw: Blöcke, Teilnehmer, kein Überhang, Lü
     await ueberstaende(page, '[data-lfh="funkplan"]'),
     'Tabelle je Sprechgruppe am Fükw ohne Überhang',
   ).toEqual([]);
-  await expect(page.getByRole('region', { name: 'Lücken' })).toBeInViewport();
+  await expect(page.locator('[data-lfh="plankopf-luecken"]:visible')).toBeInViewport();
 
   // Der Verweis eines Teilnehmers bedient (geklickt, nicht nur sichtbar).
   await zug.getByRole('link', { name: EINHEIT, exact: true }).click();
@@ -492,20 +496,15 @@ test('Tabelle je Sprechgruppe: die Führungsstelle ist Teilnehmer, ohne sie kein
   await expect(stelleIn(page, `sg-${nurFs}`, 'fs')).toHaveCount(0);
 });
 
-const lueckenZeile = (page: Page, titel: string) =>
-  page
-    .getByRole('region', { name: 'Lücken' })
-    .locator('[data-lfh="funkplan-luecke"]')
-    .filter({ hasText: titel });
-
-/** Die Zahl im Kopf des Paneels („6 Lücken“); sie steht erst, wenn alle Quellen geladen sind. */
+/** Die Zahl im Kopf der Pläne; sie steht erst, wenn alle Quellen geladen sind (LLH-2603). */
 async function lueckenZahl(page: Page): Promise<number> {
-  const text = await page
-    .getByRole('region', { name: 'Lücken' })
-    .getByText(/^\d+ Lücken?$/)
-    .textContent();
-  return Number.parseInt(text ?? '', 10);
+  const zahl = page.locator('[data-lfh="plankopf-luecken"][data-anzahl]:visible');
+  return Number.parseInt((await zahl.getAttribute('data-anzahl')) ?? '', 10);
 }
+
+/** Eine Lücke am Ort in der Tabelle über ihre Kennung `<stelle>:<art>`. */
+const lueckeAmOrt = (page: Page, kennung: string) =>
+  tabelle(page).locator(`[data-luecke="${kennung}"]`);
 
 const OHNE_RUF = 'Betreuungsgruppe Musterstadt-Süd';
 
@@ -515,17 +514,17 @@ test('Lücke an einer Einheit öffnet die Eingabe am Ort, gespeichert schließt 
   await page.setViewportSize(FUEKW);
   await anmelden(page, { startseite: false });
   const einsatzId = await einsatzPerApi(page, `E2E Eingabe am Ort ${Date.now()}`);
-  await seede(page, einsatzId);
+  const n = await seede(page, einsatzId);
   const ohne = await page.request.post(`/api/incidents/${einsatzId}/units`, {
     data: { name: OHNE_RUF },
   });
   expect(ohne.ok(), `Seeding Einheit: ${ohne.status()} ${await ohne.text()}`).toBeTruthy();
+  const ohneId = ((await ohne.json()) as { id: number }).id;
   await oeffne(page, einsatzId);
+  await expect(page.locator('[data-lfh="plankopf-luecken"][data-anzahl]:visible')).toBeVisible();
   const vorher = await lueckenZahl(page);
 
-  await lueckenZeile(page, 'Einheiten ohne Funkrufname')
-    .getByRole('button', { name: OHNE_RUF })
-    .click();
+  await lueckeAmOrt(page, `eh-${ohneId}:ohne-funkrufname`).click();
   const eingabe = page.getByRole('form', { name: `Kommunikation ${OHNE_RUF}` });
   await expect(eingabe).toBeInViewport();
   const funkrufname = eingabe.getByLabel('Funkrufname');
@@ -533,33 +532,32 @@ test('Lücke an einer Einheit öffnet die Eingabe am Ort, gespeichert schließt 
   await funkrufname.fill('Rotkreuz Musterstadt 1/77-1');
   await eingabe.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(eingabe).toBeHidden();
-  await expect(lueckenZeile(page, 'Einheiten ohne Funkrufname')).not.toContainText(OHNE_RUF);
+  await expect(lueckeAmOrt(page, `eh-${ohneId}:ohne-funkrufname`)).toHaveCount(0);
   await expect.poll(() => lueckenZahl(page)).toBe(vorher - 1);
   await expect(tabelle(page).getByText('Rotkreuz Musterstadt 1/77-1')).toBeVisible();
 
-  // Am Handschirm öffnet derselbe Treffer das Blatt von unten, der Fokus steht in der Lücke.
+  // Am Handschirm öffnet dieselbe Lücke das Blatt von unten, der Fokus steht in ihrem Feld.
   await page.setViewportSize(HANDSCHIRM);
   await oeffne(page, einsatzId);
-  await lueckenZeile(page, 'Einheiten ohne Sprechgruppe')
-    .getByRole('button', { name: EINHEIT, exact: true })
-    .click();
+  await lueckeAmOrt(page, `eh-${n.einheit}:ohne-sprechgruppe`).click();
   const blatt = page.getByRole('form', { name: `Kommunikation ${EINHEIT}` });
   await expect(blatt).toBeInViewport();
   await expect(blatt.getByLabel('Sprechgruppe')).toBeFocused();
 });
 
-test('Sprechgruppen-Lücken ordnen am Treffer zu: Zeile und Zahl im Kopf folgen (LLH-2432)', async ({
+test('Sprechgruppen-Lücken ordnen an ihrer Lücke zu: Lücke und Zahl im Kopf folgen (LLH-2432)', async ({
   page,
 }) => {
   await page.setViewportSize(FUEKW);
   await anmelden(page, { startseite: false });
   const einsatzId = await einsatzPerApi(page, `E2E Zuordnen ${Date.now()}`);
-  await seede(page, einsatzId);
+  const n = await seede(page, einsatzId);
   await oeffne(page, einsatzId);
 
-  const einTeilnehmer = lueckenZeile(page, 'Sprechgruppen mit nur einem Teilnehmer');
-  const ohneZuordnung = lueckenZeile(page, 'Einsatzlokale Sprechgruppen ohne Zuordnung');
-  await expect(einTeilnehmer.getByRole('button', { name: 'DMO 505 zuordnen' })).toBeVisible();
+  const einTeilnehmer = lueckeAmOrt(page, `sg-${n.dmo}:ein-teilnehmer`);
+  const ohneZuordnung = lueckeAmOrt(page, `sg-${n.lokal}:lokal-ohne-zuordnung`);
+  await expect(einTeilnehmer).toBeVisible();
+  await expect(page.locator('[data-lfh="plankopf-luecken"][data-anzahl]:visible')).toBeVisible();
   const vorher = await lueckenZahl(page);
 
   /** Wählt Stellen im offenen Dialog und ordnet zu; der Dialog schließt von selbst. */
@@ -577,24 +575,24 @@ test('Sprechgruppen-Lücken ordnen am Treffer zu: Zeile und Zahl im Kopf folgen 
     await expect(dialog).toBeHidden();
   };
 
-  // Eine einsatzlokale Sprechgruppe braucht zwei Teilnehmer, sonst wanderte sie nur in die Zeile
+  // Eine einsatzlokale Sprechgruppe braucht zwei Teilnehmer, sonst wanderte ihre Lücke nur zu
   // „nur ein Teilnehmer“ und die Zahl bliebe gleich: der Dialog nimmt beide in einem Zug.
-  await ohneZuordnung.getByRole('button', { name: `${LOKAL} zuordnen` }).click();
+  await ohneZuordnung.click();
   await ordneZu(LOKAL, [ABSCHNITT, EINHEIT]);
-  await expect(ohneZuordnung.getByRole('button', { name: `${LOKAL} zuordnen` })).toHaveCount(0);
-  await expect(einTeilnehmer).not.toContainText(LOKAL);
+  await expect(ohneZuordnung).toHaveCount(0);
+  await expect(lueckeAmOrt(page, `sg-${n.lokal}:ein-teilnehmer`)).toHaveCount(0);
   // Die Einheit trug bisher keine Sprechgruppe: ihre eigene Lücke schließt mit.
-  await expect(lueckenZeile(page, 'Einheiten ohne Sprechgruppe')).not.toContainText(EINHEIT);
+  await expect(lueckeAmOrt(page, `eh-${n.einheit}:ohne-sprechgruppe`)).toHaveCount(0);
   await expect.poll(() => lueckenZahl(page)).toBe(vorher - 2);
 
   // „DMO 505“ trägt nur der Abschnitt; er steht als Teilnehmer da, mit dem Weg zum Lösen.
-  await einTeilnehmer.getByRole('button', { name: 'DMO 505 zuordnen' }).click();
+  await einTeilnehmer.click();
   const dialog = await dialogSteht(page, 'DMO 505 zuordnen');
   await expect(dialog.getByRole('link', { name: ABSCHNITT })).toHaveAttribute(
     'href',
     /\/einsatzabschnitte\?abschnitt=\d+&feld=sprechgruppen$/,
   );
   await ordneZu('DMO 505', [EINHEIT]);
-  await expect(einTeilnehmer.getByRole('button', { name: 'DMO 505 zuordnen' })).toHaveCount(0);
+  await expect(einTeilnehmer).toHaveCount(0);
   await expect.poll(() => lueckenZahl(page)).toBe(vorher - 3);
 });

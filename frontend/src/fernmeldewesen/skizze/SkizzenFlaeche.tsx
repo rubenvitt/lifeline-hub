@@ -314,7 +314,17 @@ function Griff({
         {...listeners}
         onClick={(e) => e.stopPropagation()}
       >
-        <circle cx={x} cy={y} r={treffer} fill="transparent" />
+        {form === 'kreis' ? (
+          // Der Anschluss sitzt an der Unterkante; seine Trefffläche liegt nur darunter (halbe
+          // Ellipse, 1,5 × so tief wie breit), damit die Lückenfelder am Fuß des Elements klickbar
+          // bleiben (LLH-2603). Der sichtbare Punkt fängt den Zeiger auch darüber.
+          <path
+            d={`M ${x - treffer} ${y} A ${treffer} ${treffer * 1.5} 0 0 0 ${x + treffer} ${y} Z`}
+            fill="transparent"
+          />
+        ) : (
+          <circle cx={x} cy={y} r={treffer} fill="transparent" />
+        )}
         {form === 'kreis' ? (
           <circle
             cx={x}

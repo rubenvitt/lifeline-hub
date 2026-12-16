@@ -47,6 +47,7 @@ const VOLL = {
   rueckmeldung_frist_min: 25,
   br_wartezeit_schwelle_min: 90,
   auto_etb_eintraege: 0,
+  vorsichtung_verfahren: 'mstart-by-2025',
   geocoder_url: null,
   fremdebenen_lan_erlaubt: false,
   geaendert_at: null,
@@ -115,6 +116,8 @@ describe('AnzeigeEinstellungen', () => {
         rueckmeldung_frist_min: 25,
         br_wartezeit_schwelle_min: 90,
         auto_etb_eintraege: false,
+        // Die Vorgabe der Vorsichtung bleibt erhalten (LLH-2449).
+        vorsichtung_verfahren: 'mstart-by-2025',
         // LLH-2131, LLH-2183: LAN-Schalter und Geocoder-URL haben je einen eigenen Schreibweg.
       }),
     );

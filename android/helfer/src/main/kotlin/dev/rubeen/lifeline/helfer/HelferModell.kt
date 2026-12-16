@@ -789,8 +789,9 @@ class HelferModell(
     }
 
     /**
-     * Freischaltung und Liste von der Heimat: beantragt oder entzogen nur `GET …/me` (bis die
-     * Organisation freischaltet), freigeschaltet die Liste (und einmal den Katalog). Ein 401 entzieht
+     * Freischaltung und Liste von der Heimat: immer `GET …/me` (Freischaltung, bis die Organisation
+     * freischaltet, und die Vorgabe für die Vorsichtung), freigeschaltet dazu die Liste (und einmal
+     * den Katalog). Ein 401 entzieht
      * nur die Freischaltung und leert die Liste; ein Netzfehler lässt die letzte Liste mit ihrem Stand.
      * Wechselt die Heimat, während eine Antwort unterwegs ist, gilt die Antwort nicht mehr.
      */
@@ -800,11 +801,13 @@ class HelferModell(
         val schluessel = h.schluessel ?: return
         val v = dienste.verbindung(h.server, null, schluessel)
         val gleicheHeimat = { heimat?.server == h.server && heimat?.schluessel == schluessel }
+        // Auch freigeschaltet: die Vorgabe der Organisation für die Vorsichtung kommt von hier (LLH-2449).
+        val selbst = io { v.selbst() }
+        if (!gleicheHeimat()) return
+        val geraet = if (selbst.isErfolg) Wire.geraetSelbst(selbst.text) else null
+        if (geraet != null) sichtung.setzeVorgabe(geraet.triageMethod)
         if (h.freischaltung != Freischaltung.FREIGESCHALTET) {
-            val rueckmeldung = io { v.selbst() }
-            if (!gleicheHeimat()) return
-            val neu = if (rueckmeldung.isErfolg) Wire.geraetSelbst(rueckmeldung.text)?.freischaltung else null
-            setzeFreischaltung(neu ?: h.freischaltung.nachAntwort(rueckmeldung.heimatAntwort))
+            setzeFreischaltung(geraet?.freischaltung ?: h.freischaltung.nachAntwort(selbst.heimatAntwort))
         }
         if (freischaltung != Freischaltung.FREIGESCHALTET || !gleicheHeimat()) return
         if (katalog == null) {

@@ -88,6 +88,10 @@ pub struct HelferGeraetSelbstAnzeige {
     /// es sich gemerkt hat (`lead_changed`, `incident_closed`, LLH-2392); sonst `null`.
     #[schema(required)]
     pub last_end_reason: Option<crate::helfer::anmeldung::HelferEndeGrund>,
+    /// Vorsichtungsverfahren, das die Organisation vorgibt (LLH-2449, Kennung aus
+    /// `src/helfer/vorsichtung.json`); `null` = keine Vorgabe, das Handy wählt selbst.
+    #[schema(required)]
+    pub triage_method: Option<String>,
 }
 
 /// Schreibt einen Eintrag der Admin-Spur zu einem Helfergerät; Ziel ist [`ORG_QR`] oder
@@ -377,11 +381,18 @@ pub async fn selbst(
         .fetch_one(&state.pool)
         .await?;
     let last_end_reason = geraet::load_letzter_ende_grund(&state.pool, g.geraet_id).await?;
+    let triage_method: Option<String> =
+        sqlx::query_scalar("SELECT vorsichtung_verfahren FROM org_einstellungen WHERE org_id = ?")
+            .bind(g.org_id)
+            .fetch_optional(&state.pool)
+            .await?
+            .flatten();
     Ok(Json(HelferGeraetSelbstAnzeige {
         state: g.zustand,
         org_name,
         shared: g.geteilt,
         last_end_reason,
+        triage_method,
     }))
 }
 

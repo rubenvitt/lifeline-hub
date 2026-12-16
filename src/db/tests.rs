@@ -17247,3 +17247,68 @@ async fn migration_0467_helfer_vermittlung_frei() {
         ]
     );
 }
+
+/// LLH-2604 (ADR-0183): Fassungen der Fernmeldepläne. Nummer je Einsatz eindeutig, mindestens
+/// ein Plan, Ausschnitt nur `ab-<id>` und nur mit Bezeichnung.
+#[tokio::test]
+async fn migration_0470_fernmelde_fassung() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 470;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+
+    migriere_bis(&pool, VERSION).await;
+
+    let einfuegen = |nummer: i64,
+                     plaene: (i64, i64, i64),
+                     ausschnitt: Option<&'static str>,
+                     name: Option<&'static str>| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(
+                "INSERT INTO fernmelde_fassung (einsatz_id, nummer, gueltig_ab, plan_kommunikation, \
+                 plan_funk, plan_skizze, ausschnitt, ausschnitt_name, luecken, stand_at, \
+                 schema_version, daten, erstellt_von) \
+                 VALUES (?, ?, '2026-12-14 13:45:00', ?, ?, ?, ?, ?, 0, '2026-12-14 13:45:00', 1, '{}', ?)",
+            )
+            .bind(e)
+            .bind(nummer)
+            .bind(plaene.0)
+            .bind(plaene.1)
+            .bind(plaene.2)
+            .bind(ausschnitt)
+            .bind(name)
+            .bind(b)
+            .execute(&pool)
+            .await
+        }
+    };
+    einfuegen(1, (1, 1, 0), None, None)
+        .await
+        .expect("Gesamtfassung");
+    einfuegen(2, (0, 1, 0), Some("ab-12"), Some("EA 1"))
+        .await
+        .expect("Fassung eines Abschnitts");
+    einfuegen(2, (1, 0, 0), None, None)
+        .await
+        .expect_err("Nummer je Einsatz eindeutig");
+    einfuegen(3, (0, 0, 0), None, None)
+        .await
+        .expect_err("mindestens ein Plan");
+    einfuegen(3, (1, 0, 0), Some("eh-3"), Some("x"))
+        .await
+        .expect_err("Ausschnitt nur ab-<id>");
+    einfuegen(3, (1, 0, 0), Some("ab-3"), None)
+        .await
+        .expect_err("Ausschnitt nur mit Bezeichnung");
+    let aenderungen: String =
+        sqlx::query_scalar("SELECT aenderungen FROM fernmelde_fassung WHERE nummer = 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(aenderungen, "[]");
+}

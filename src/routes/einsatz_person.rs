@@ -2028,6 +2028,7 @@ pub async fn sichten(
         client_id: client_id.as_deref(),
         bestaetigung: bestaetigung.as_ref(),
         herkunft: None,
+        vorsichtung: None,
     };
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         // Zwei gleichzeitige Übertragungen desselben Schlüssels: unter `BEGIN IMMEDIATE` sieht

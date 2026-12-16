@@ -12,3 +12,26 @@
     display: none !important;
   }
 }
+
+/* Quer (LLH-2604, Entwurf LLH-2309): das Organigramm ist breit. Kein festes Papier: A4 oder A3
+   wählt der Druckdialog, quer bleibt es. Die benannte Seite erbt Rand und Zählung der unbenannten
+   aus `druck/druck.css`; die Variante einer Übung wählt `druck/druck.css`. */
+@media print {
+  @page kommunikationsplan {
+    size: landscape;
+  }
+
+  @page kommunikationsplan-uebung {
+    size: landscape;
+    @top-center {
+      content: 'ÜBUNG';
+      font-size: 11pt;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+    }
+  }
+
+  .kommunikationsplan-blatt {
+    page: kommunikationsplan;
+  }
+}

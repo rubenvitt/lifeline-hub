@@ -521,9 +521,7 @@ test('Leitstelle: anlegen, in den rückwärtigen Bereich ziehen, über „TMO SL
     'Sammelschiene TMO SL AS, 2 Teilnehmer',
   );
   // Mit einem Kanal ist die Lücke „Leitstelle“ zu.
-  await expect(
-    page.getByRole('region', { name: 'Lücken' }).getByText('Leitstelle: keine Verbindung erfasst'),
-  ).toHaveCount(0);
+  await expect(page.locator(`[data-luecke="${ksKey}:leitstelle"]`)).toHaveCount(0);
 
   expect(await zaehle(), 'kein Abschnitt, keine Einheit hinzugekommen').toEqual(vorher);
   await page.goto(`/einsaetze/${einsatzId}/fernmeldewesen`);
@@ -627,19 +625,7 @@ test('Geplant: Verbindung und Stichleitung gestrichelt mit dem Wort „geplant�
   await page.emulateMedia({ media: null });
 });
 
-// ── Lücken: Bild zählt wie das Paneel ──────────────────────────────────────────────────────
-
-/** Zeilen des Lücken-Paneels, die die Skizze am Element zeigt (Erreichbarkeit zeigt sie nie). */
-const SKIZZEN_LUECKEN = [
-  'Abschnitte ohne Sprechgruppe',
-  'Einheiten ohne Sprechgruppe',
-  // Seit LLH-2603 am Kasten der Einheit.
-  'Einheiten ohne Funkrufname',
-  'Einheiten ohne Telefon',
-  'Verbindungen ohne gemeinsame Sprechgruppe',
-  'Einsatzlokale Sprechgruppen ohne Zuordnung',
-  'Sprechgruppen mit nur einem Teilnehmer',
-];
+// ── Lücken am Element: Bild zählt wie der Kopf, jedes Feld öffnet seinen Ausweg (LLH-2603) ──
 
 async function seedeLuecken(page: Page, einsatzId: string) {
   const a = api(page, einsatzId);
@@ -666,7 +652,7 @@ async function seedeLuecken(page: Page, einsatzId: string) {
   return { bnBos, d505, ea, mit, ohne, fremd, ils };
 }
 
-test('Lücken: die Zahl im Bild ist die Zahl im Paneel; ein Klick auf die Lücke wählt das Element', async ({
+test('Lücken am Element: die Felder im Bild sind die Zahl im Kopf; ‹ › und Klick öffnen die Eingabe', async ({
   page,
 }) => {
   await page.setViewportSize(FUEKW);
@@ -674,38 +660,23 @@ test('Lücken: die Zahl im Bild ist die Zahl im Paneel; ein Klick auf die Lücke
   const einsatzId = await einsatzAnlegen(page, `E2E Skizze Lücken ${Date.now()}`);
   const n = await seedeLuecken(page, einsatzId);
   await oeffneSkizze(page, einsatzId, element(page, `ks-${n.ils}`));
+  await expect(page.getByRole('region', { name: 'Lücken' })).toHaveCount(0);
 
-  // Eine Lücke je Wort: mit „·“ in einer Zeile oder je Zeile (`tspan`) gestapelt; „kein Rufname“
-  // steht im Feld des Rufnamens (LLH-2603).
-  const imBild = await page
-    .locator(
-      '[data-lfh="skizze-flaeche"] :is([data-teil="luecke"], [data-teil="luecke-feld"]) > text',
-    )
-    .evaluateAll((ts) =>
-      ts.flatMap((t) => {
-        const zeilen = [...t.querySelectorAll('tspan')].map((z) => z.textContent ?? '');
-        return (zeilen.length > 0 ? zeilen : [t.textContent ?? ''])
-          .flatMap((z) => z.split(' · '))
-          .filter((s) => s.trim() !== '');
-      }),
-    );
-  const luecken = page.getByRole('region', { name: 'Lücken' });
-  const imPaneel = await luecken.locator('[data-lfh="funkplan-luecke"]').evaluateAll(
-    (zeilen, titel) =>
-      zeilen.reduce((summe, z) => {
-        const spans = z.querySelectorAll(':scope > div > span');
-        const name = spans[0]?.textContent ?? '';
-        if (name.startsWith('Leitstelle: keine Verbindung erfasst')) return summe + 1;
-        if (!titel.includes(name)) return summe;
-        return summe + Number(spans[1]?.textContent ?? 'NaN');
-      }, 0),
-    SKIZZEN_LUECKEN,
+  // Je Lücke ein gestricheltes Feld; „kein Rufname“ steht im Feld des Rufnamens.
+  const felder = page.locator('[data-lfh="skizze-flaeche"] [data-luecke]');
+  const zahl = page.locator('[data-lfh="plankopf-luecken"][data-anzahl]:visible');
+  await expect(zahl).toBeVisible();
+  const imBild = await felder.evaluateAll((fs) =>
+    fs.map((f) => (f as SVGGElement).dataset.luecke ?? ''),
+  );
+  const woerter = await felder.evaluateAll((fs) =>
+    fs.map((f) => f.querySelector(':scope > text')?.textContent ?? ''),
   );
   test.info().annotations.push({
     type: 'messwert',
-    description: `Lücken im Bild ${imBild.length} (${imBild.join(', ')}), im Paneel ${imPaneel}`,
+    description: `Lücken im Bild ${imBild.length} (${woerter.join(', ')}), im Kopf ${await zahl.getAttribute('data-anzahl')}`,
   });
-  expect(imBild.sort()).toEqual(
+  expect(woerter.sort()).toEqual(
     [
       'keine Sprechgruppe',
       'keine gemeinsame Sprechgruppe',
@@ -718,19 +689,43 @@ test('Lücken: die Zahl im Bild ist die Zahl im Paneel; ein Klick auf die Lücke
       'kein Telefon',
     ].sort(),
   );
-  expect(imBild.length, 'Bild zählt wie das Paneel').toBe(imPaneel);
+  expect(new Set(imBild).size, 'je Lücke ein Feld').toBe(imBild.length);
+  expect(String(imBild.length), 'Bild zählt wie der Kopf').toBe(
+    await zahl.getAttribute('data-anzahl'),
+  );
+  for (const rahmen of await felder.locator('[data-teil="lueckenrahmen"]').all()) {
+    await expect(rahmen).toHaveAttribute('stroke-dasharray', '3 2');
+  }
 
-  // Klick auf die Lücke im Paneel wählt das Element in der Skizze.
-  await luecken
-    .locator('[data-lfh="funkplan-luecke"]')
-    .filter({ hasText: 'Verbindungen ohne gemeinsame Sprechgruppe' })
-    .getByRole('button', { name: '3. Zug' })
-    .click();
-  await expect(element(page, `eh-${n.fremd}`)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-lfh="skizze-paneel-titel"]')).toContainText('3. Zug');
-  await luecken.getByRole('button', { name: 'ILS Musterhausen' }).click();
-  await expect(element(page, `ks-${n.ils}`)).toHaveAttribute('aria-pressed', 'true');
-  await expect(element(page, `eh-${n.fremd}`)).toHaveAttribute('aria-pressed', 'false');
+  // ‹ › im Kopf fokussiert das Feld der Lücke, Enter öffnet die Eingabe auf genau dieser Angabe.
+  const kopf = page.locator('[data-lfh="plankopf"]:visible');
+  let gefunden = false;
+  for (let i = 0; i < imBild.length && !gefunden; i += 1) {
+    await kopf.getByRole('button', { name: 'Nächste Lücke' }).click();
+    gefunden = await page.evaluate(
+      (k) => document.activeElement?.getAttribute('data-luecke') === k,
+      `eh-${n.ohne}:ohne-funkrufname`,
+    );
+  }
+  expect(gefunden, '‹ › erreicht „kein Rufname“ des 2. Zugs').toBe(true);
+  await expect(element(page, `eh-${n.ohne}`)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
+  const eingabe = page.getByRole('form', { name: 'Kommunikation 2. Zug' });
+  await expect(eingabe).toBeInViewport();
+  await expect(eingabe.getByLabel('Funkrufname')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(eingabe).toBeHidden();
+
+  // Ein Klick aufs Feld öffnet die Eingabe ebenso, mit der Maus.
+  await page.locator(`[data-luecke="eh-${n.mit}:ohne-telefon"]`).click();
+  const telefon = page.getByRole('form', { name: 'Kommunikation 1. Zug' });
+  await expect(telefon).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(telefon).toBeHidden();
+
+  // Die Sprechgruppe mit nur einem Teilnehmer öffnet „zuordnen“.
+  await page.locator(`[data-luecke="sg-${n.d505}:ein-teilnehmer"]`).click();
+  await expect(page.getByRole('dialog', { name: 'DMO 505 zuordnen' })).toBeVisible();
 });
 
 // ── Wurzel ohne Führungsstelle ─────────────────────────────────────────────────────────────
@@ -977,11 +972,9 @@ test('Ruhige Fläche am Schirm (1366 × 768): eine fremde Lücke und eine fremde
   const lageVorher = await lage(ziel);
 
   // An einem anderen Arbeitsplatz entsteht eine Lücke: eine Einheit ohne Sprechgruppe.
-  await a.post('units', { name: 'Zug Ohne', abschnitt_id: ea });
-  // Vorbedingung: das Ereignis ist angekommen — das Paneel nennt die Lücke.
-  await expect(
-    page.locator('[data-lfh="funkplan-luecke"]', { hasText: 'Einheiten ohne Sprechgruppe' }),
-  ).toContainText('Zug Ohne');
+  const zugOhne = (await a.post('units', { name: 'Zug Ohne', abschnitt_id: ea })).id;
+  // Vorbedingung: das Ereignis ist angekommen — die Skizze trägt die Lücke am neuen Element.
+  await expect(page.locator(`[data-luecke="eh-${zugOhne}:ohne-sprechgruppe"]`)).toHaveCount(1);
   steht(await amSchirm(flaeche(page)), flaecheVorher, 'die Fläche bleibt am Schirm stehen');
   steht(await amSchirm(ziel), vorher, 'unter dem Zeiger springt nichts');
 
@@ -1015,9 +1008,7 @@ test('Ruhige Fläche am Schirm (1366 × 768): schließt sich eine Lücke ganz ob
   const bnBos = (await a.post('talk-groups', { bezeichnung: 'BN_BOS', betriebsart: 'TMO' })).id;
   await a.patch('command-post', { rufname: FS_RUF, sprechgruppe_ids: [bnBos] });
   const ea = (await a.post('sectors', { name: 'EA Nord', sprechgruppe_ids: [bnBos] })).id;
-  // Funkrufname und Telefon: „Zug Ohne“ fehlt nur die Sprechgruppe. Sonst stünde er seit LLH-1134
-  // in zwei weiteren Lücken (ohne Funkrufname, ohne Telefon), das Paneel wüchse um eine Zeile mit
-  // Betroffenen, und die Fläche begänne unter dem Fenster.
+  // Funkrufname und Telefon: „Zug Ohne“ fehlt nur die Sprechgruppe, eine Lücke am Element.
   const ohne = (
     await a.post('units', {
       name: 'Zug Ohne',
@@ -1026,21 +1017,19 @@ test('Ruhige Fläche am Schirm (1366 × 768): schließt sich eine Lücke ganz ob
       verbindungen: [{ mittel: 'mobil', wert: '0170 555 0303' }],
     })
   ).id;
-  const lueckeOhne = page.locator('[data-lfh="funkplan-luecke"]', {
-    hasText: 'Einheiten ohne Sprechgruppe',
-  });
+  const lueckeOhne = page.locator(`[data-luecke="eh-${ohne}:ohne-sprechgruppe"]`);
   await oeffneSkizze(page, einsatzId, element(page, `eh-${ohne}`));
-  await expect(lueckeOhne).toContainText('Zug Ohne');
+  await expect(lueckeOhne).toHaveCount(1);
   // Ganz oben: der Bildlauf kann ein Schrumpfen darüber nicht ausgleichen.
   await page.evaluate(() => window.scrollTo(0, 0));
   const oben = await amSchirm(flaeche(page));
   expect(oben.y, 'Vorbedingung: die Fläche beginnt im Fenster').toBeLessThan(FUEKW.height - 40);
   await page.mouse.move(oben.x + oben.breite / 2, FUEKW.height - 20, { steps: 4 });
 
-  // An einem anderen Arbeitsplatz bekommt „Zug Ohne“ seine Sprechgruppe: die Zeile verliert ihren
-  // Betroffenen, das Paneel würde schrumpfen.
+  // An einem anderen Arbeitsplatz bekommt „Zug Ohne“ seine Sprechgruppe: die Lücke schließt, die
+  // Zahl im Kopf über der Fläche wird kleiner.
   await a.put(`units/${ohne}/talk-groups/${bnBos}`);
-  await expect(lueckeOhne).not.toContainText('Zug Ohne');
+  await expect(lueckeOhne).toHaveCount(0);
   steht(await amSchirm(flaeche(page)), oben, 'die Fläche bleibt am Schirm stehen');
 });
 
@@ -1342,7 +1331,7 @@ for (const modus of ['dark', 'light'] as const) {
       ['Rufname', zurueck(`eh-${n.mit}`).locator('[data-teil="stelle"] > text').nth(1)],
       // Seit LLH-2603 steht „kein Rufname“ am „2. Zug“ als Lücke im Feld des Rufnamens.
       ['kein Rufname', zurueck(`eh-${n.ohne}`).locator('[data-teil="luecke-feld"] > text')],
-      ['Lückenwort', zurueck(`eh-${n.ohne}`).locator('[data-teil="luecke"] > text')],
+      ['Lückenwort', zurueck(`eh-${n.ohne}`).locator('[data-teil="luecke"] > text').first()],
       ['Kasten (EA 1)', zurueck(`ab-${n.ea}`).locator('[data-teil="stelle"] > text').first()],
     ];
     const gemessen: string[] = [];

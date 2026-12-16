@@ -11453,6 +11453,117 @@
           }
         }
       },
+      "FernmeldeFassungAnzeige": {
+        "type": "object",
+        "description": "Eine Fassung ohne `daten` (Liste; `daten` kann einige hundert KB groß sein).",
+        "required": [
+          "id",
+          "einsatz_id",
+          "nummer",
+          "gueltig_ab",
+          "plaene",
+          "aenderungen",
+          "luecken",
+          "stand_at",
+          "schema_version",
+          "erstellt_von",
+          "erstellt_at"
+        ],
+        "properties": {
+          "aenderungen": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Die Änderungszeilen, wie der Dialog sie zeigte (nach Schwärzung leer)."
+          },
+          "ausschnitt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`ab-<id>` (Kennung im Dokument); fehlt = Gesamt."
+          },
+          "ausschnitt_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bezeichnung des Abschnitts beim Ausgeben; fehlt = Gesamt."
+          },
+          "einsatz_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "erstellt_at": {
+            "type": "string"
+          },
+          "erstellt_von": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gueltig_ab": {
+            "type": "string",
+            "description": "Ab wann die Fassung gilt (UTC)."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "luecken": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Offene Lücken beim Ausgeben."
+          },
+          "nummer": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fortlaufend je Einsatz, über alle Ausschnitte."
+          },
+          "plaene": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Plan"
+            },
+            "description": "Die ausgegebenen Pläne, in Reiterfolge."
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seit_nummer": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Nummer der Fassung, mit der `aenderungen` verglichen wurden; fehlt = erste Fassung."
+          },
+          "stand_at": {
+            "type": "string",
+            "description": "Zeitpunkt des Einfrierens (UTC)."
+          }
+        }
+      },
+      "FernmeldeFassungDokument": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FernmeldeFassungAnzeige"
+          },
+          {
+            "type": "object",
+            "required": [
+              "daten"
+            ],
+            "properties": {
+              "daten": {
+                "type": "object"
+              }
+            }
+          }
+        ],
+        "description": "Eine Fassung mit dem eingefrorenen Dokument (`daten`; nach Schwärzung `{}`)."
+      },
       "Fernmeldeskizze": {
         "type": "object",
         "description": "Alles, was die Skizze selbst speichert. Zuordnungen von Abschnitt, Einheit, Führungsstelle und\nexternen Stellen liest der Client aus ihren Datensätzen.",
@@ -13246,7 +13357,8 @@
           "state",
           "org_name",
           "shared",
-          "last_end_reason"
+          "last_end_reason",
+          "triage_method"
         ],
         "properties": {
           "last_end_reason": {
@@ -13269,6 +13381,13 @@
           },
           "state": {
             "$ref": "#/components/schemas/GeraetZustand"
+          },
+          "triage_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Vorsichtungsverfahren, das die Organisation vorgibt (LLH-2449, Kennung aus\n`src/helfer/vorsichtung.json`); `null` = keine Vorgabe, das Handy wählt selbst."
           }
         }
       },
@@ -19672,6 +19791,13 @@
             "format": "int64",
             "description": "Skelett-Frist in Tagen ab Abschluss (LFH-750); fehlt = das Skelett bleibt unbegrenzt."
           },
+          "vorsichtung_verfahren": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Vorsichtungsverfahren für die Helfer-App (LLH-2449, Kennung aus\n`src/helfer/vorsichtung.json`); `null` = keine Vorgabe."
+          },
           "zeitdarstellung": {
             "oneOf": [
               {
@@ -21424,6 +21550,15 @@
           "betroffene",
           "externe_kraft",
           "infotelefon_anruf"
+        ]
+      },
+      "Plan": {
+        "type": "string",
+        "description": "Die Pläne einer Fassung, in fester Reihenfolge (Reiterfolge des Moduls).",
+        "enum": [
+          "kommunikationsplan",
+          "funkplan",
+          "skizze"
         ]
       },
       "PlanBefund": {
@@ -24441,6 +24576,13 @@
             ],
             "description": "Namentliche Bestätigung am Gerät (LFH-1046): Name der bestätigenden Person."
           },
+          "blutung_gestoppt": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Während der Vorsichtung wurde eine kritische Blutung gestoppt; fehlt sonst."
+          },
           "eingegangen_at": {
             "type": [
               "string",
@@ -24458,6 +24600,13 @@
           "gesichtet_von": {
             "type": "integer",
             "format": "int64"
+          },
+          "grund": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Schritt, an dem die Checkliste endete, oder `sonst`; den Text liest die Oberfläche aus\nderselben Datei."
           },
           "herkunft": {
             "type": [
@@ -24489,6 +24638,13 @@
           "person_id": {
             "type": "integer",
             "format": "int64"
+          },
+          "verfahren": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Geführte Vorsichtung der Helfer-App (LLH-2449): Kennung des Verfahrens in seiner Fassung\n(`src/helfer/vorsichtung.json`, z. B. `prior-2018`); fehlt bei Flächenwahl."
           }
         }
       },

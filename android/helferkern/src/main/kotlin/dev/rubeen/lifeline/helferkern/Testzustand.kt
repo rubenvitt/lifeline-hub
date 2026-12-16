@@ -115,6 +115,20 @@ enum class Testzustand(val wert: String) {
     /** Übersicht nicht zustellbar: der Einsatz ist beendet. */
     SICHTUNG_NICHT_ZUSTELLBAR("sichtung-nicht-zustellbar"),
 
+    // Geführte Vorsichtung (LLH-2449, wie iOS).
+
+    /** „Patient sichten“: Lagefragen von PRIOR vor dem ersten geführten Patienten. */
+    SICHTEN_LAGE("sichten-lage"),
+
+    /** „Patient sichten“: eine Frage von PRIOR mit „Ja“ und „Nein“. */
+    SICHTEN_GEFUEHRT("sichten-gefuehrt"),
+
+    /** „Patient sichten“: die Flächen mit dem Vorschlag nach PRIOR. */
+    SICHTEN_VORSCHLAG("sichten-vorschlag"),
+
+    /** Seite „Vorsichtung“ über der Übersicht: Verfahren und „Immer geführt“. */
+    SICHTUNG_VORSICHTUNG("sichtung-vorsichtung"),
+
     // Alarme (ADR-0176, wie iOS aus LLH-2569).
 
     /** Zuhause mit der Karte „Alarmierung“, Schalter an, ohne Hinweis. */

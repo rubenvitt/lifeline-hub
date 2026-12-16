@@ -47,8 +47,8 @@ enum Sichtungspdf {
             var y: CGFloat = 0
             let breite = seite.width - 2 * rand
             let spalten: [(String, CGFloat)] = [
-                (Anzeige.patNummer, 110), (Anzeige.sichtung, 70), (Anzeige.erstsichtung, 70),
-                (Anzeige.verlauf, 70), (Anzeige.notiz, breite - 320),
+                (Anzeige.patNummer, 96), (Anzeige.sichtung, 56), (Anzeige.erstsichtung, 64),
+                (Anzeige.verlauf, 70), (Anzeige.grund, 120), (Anzeige.notiz, breite - 406),
             ]
 
             func schreibe(_ text: String, _ font: UIFont, x: CGFloat, breite: CGFloat, farbe: UIColor = .black) -> CGFloat {
@@ -98,7 +98,9 @@ enum Sichtungspdf {
                 if let von = z.gesichtetVon { notiz += notiz.isEmpty ? "\(Anzeige.gesichtetVon)\(von)" : " · \(Anzeige.gesichtetVon)\(von)" }
                 let werte = [
                     z.nummer, z.kategorie, zeit(z.erfasst),
-                    z.isNachgesichtet ? "\(Anzeige.nachgesichtet) \(zeit(z.geaendert))" : "–", notiz,
+                    z.isNachgesichtet ? "\(Anzeige.nachgesichtet) \(zeit(z.geaendert))" : "–",
+                    // Geführte Vorsichtung der letzten Sichtung (LLH-2449).
+                    z.grund ?? "–", notiz,
                 ]
                 if y > seite.height - rand - 40 {
                     neueSeite()
@@ -107,7 +109,7 @@ enum Sichtungspdf {
                 var x = rand
                 var hoehe: CGFloat = 0
                 for (i, (_, w)) in spalten.enumerated() {
-                    hoehe = max(hoehe, schreibe(werte[i], schrift(9.5, fett: i < 2, ziffern: i != 4), x: x, breite: w - 6))
+                    hoehe = max(hoehe, schreibe(werte[i], schrift(9.5, fett: i < 2, ziffern: i < 4), x: x, breite: w - 6))
                     x += w
                 }
                 y += hoehe + 3

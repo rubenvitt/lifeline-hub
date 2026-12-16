@@ -134,6 +134,8 @@ pub const GESPIEGELT: &[Gespiegelt] = &[
     g("fernmeldeskizze_komponente_sprechgruppe", K::Kommunikation),
     g("fernmeldeskizze_verbindung", K::Kommunikation),
     g("fernmeldeskizze_bereich", K::Kommunikation),
+    // Fassungen der Fernmeldepläne (LLH-2604): ausgegeben am Führer, angesehen am Spiegel.
+    g("fernmelde_fassung", K::Kommunikation),
     g("fernmeldeskizze_lage", K::Kommunikation),
     g("fernmeldeskizze_schriftfeld", K::Kommunikation),
     // Anhänge und ihre Verknüpfungen

@@ -17,6 +17,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +61,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -275,6 +277,7 @@ fun SichtungEbene(sichtung: SichtungsModell, kamera: Boolean, onSichten: () -> U
                     val offen = sichtung.offenerPatient?.let { id -> sichtung.lage?.patient(id) }
                     when {
                         sichtung.isSendenOffen -> SendenSeite(sichtung)
+                        sichtung.isVorsichtungOffen -> VorsichtungSeite(sichtung)
                         offen != null && sichtung.nachsichtenFuer == offen.clientId -> NachsichtenSeite(sichtung, offen.clientId)
                         offen != null -> PatientSeite(sichtung, offen)
                         else -> SichtungUebersicht(sichtung, onSichten)
@@ -427,7 +430,7 @@ private fun Uebergabefeld(e: Uebergabeergebnis) {
     }
 }
 
-/** Kopf der Übersicht: Schließen, „Sichtung“ mit Stand, Menü (PDF, beenden). */
+/** Kopf der Übersicht: Schließen, „Sichtung“ mit Stand, Menü (PDF, Vorsichtung, beenden). */
 @Composable
 private fun UebersichtKopf(sichtung: SichtungsModell, onTeilen: () -> Unit) {
     var offen by remember { mutableStateOf(false) }
@@ -466,6 +469,10 @@ private fun UebersichtKopf(sichtung: SichtungsModell, onTeilen: () -> Unit) {
                         offen = false
                         sichtung.nichtMehrSendenFragen = true
                     }
+                }
+                Menueeintrag(R.drawable.symbol_auftrag, Anzeige.VORSICHTUNG, farbe.text, "vorsichtung") {
+                    offen = false
+                    sichtung.isVorsichtungOffen = true
                 }
                 Menueeintrag(R.drawable.symbol_loeschen, Anzeige.SICHTUNG_BEENDEN, farbe.alarmText, "sichtung-beenden") {
                     offen = false
@@ -659,7 +666,7 @@ private fun SichtenSeite(sichtung: SichtungsModell, kamera: Boolean) {
     Seite(modifier = Modifier.testTag("sichten")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             if (schritt is Schritt.Kategorie) {
-                Eckknopf(R.drawable.symbol_zurueck, Anzeige.ZURUECK, onClick = { sichtung.schritt = Schritt.Nummer }, modifier = Modifier.testTag("zurueck"))
+                Eckknopf(R.drawable.symbol_zurueck, Anzeige.ZURUECK, onClick = { sichtung.sichtenZurueck() }, modifier = Modifier.testTag("zurueck"))
             }
             Seitentitel(Anzeige.PATIENT_SICHTEN, modifier = Modifier.weight(1f), stil = Stil.titel.copy(fontSize = 28.sp, lineHeight = 32.sp))
             Verweis(
@@ -754,9 +761,9 @@ private fun Nummerwahl(
     Zeichenzeile(R.drawable.symbol_ortung, Anzeige.STANDORT_MIT)
 }
 
-/** Kategoriewahl: ein Tipp speichert. */
+/** Kategoriewahl: ein Tipp speichert; davor auf Wunsch die geführte Vorsichtung (LLH-2449). */
 @Composable
-private fun Kategoriewahl(sichtung: SichtungsModell, nummer: String?) {
+private fun ColumnScope.Kategoriewahl(sichtung: SichtungsModell, nummer: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Augenbraue(if (nummer == null) Anzeige.OHNE_TASCHE else Anzeige.PAT_NUMMER)
         Text(
@@ -766,13 +773,15 @@ private fun Kategoriewahl(sichtung: SichtungsModell, nummer: String?) {
             color = farbe.text,
         )
     }
-    Kategorieflaechen { sichtung.erfasse(it) }
-    Verweis(
-        Anzeige.NICHT_GESICHTET,
-        onClick = { sichtung.erfasse(null) },
-        modifier = Modifier.fillMaxWidth().testTag("nicht-gesichtet"),
-        farbe = farbe.gedaempft,
-    )
+    Vorsichtungsteil(sichtung) { sichtung.erfasse(it) }
+    if (sichtung.zeigtFlaechen) {
+        Verweis(
+            Anzeige.NICHT_GESICHTET,
+            onClick = { sichtung.erfasse(null) },
+            modifier = Modifier.fillMaxWidth().testTag("nicht-gesichtet"),
+            farbe = farbe.gedaempft,
+        )
+    }
 }
 
 /** Quittung des letzten Patienten mit Notiz. */
@@ -807,26 +816,40 @@ private fun Gespeichert(sichtung: SichtungsModell, clientId: String, notiz: Stri
     }
 }
 
-/** Die sechs Flächen SK I–IV, tot, unverletzt (E3), zwei Spalten, groß genug für Handschuhe. */
+/**
+ * Die sechs Flächen SK I–IV, tot, unverletzt (E3), zwei Spalten, groß genug für Handschuhe. Der
+ * [vorschlag] der geführten Vorsichtung trägt eine starke Kante und das Wort „Vorschlag“ (LLH-2449);
+ * jede Fläche bleibt wählbar.
+ */
 @Composable
-private fun Kategorieflaechen(onWahl: (Sichtungskategorie) -> Unit) {
+internal fun Kategorieflaechen(vorschlag: Sichtungskategorie? = null, onWahl: (Sichtungskategorie) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Sichtungskategorie.entries.chunked(2).forEach { reihe ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 reihe.forEach { k ->
+                    val vorgeschlagen = k == vorschlag
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 96.dp)
                             .background(flaeche(k), eckig)
-                            .border(1.dp, if (k == Sichtungskategorie.UNVERLETZT) farbe.linieStark else Color.Transparent, eckig)
+                            .border(
+                                if (vorgeschlagen) 4.dp else 1.dp,
+                                when {
+                                    vorgeschlagen -> farbe.text
+                                    k == Sichtungskategorie.UNVERLETZT -> farbe.linieStark
+                                    else -> Color.Transparent
+                                },
+                                eckig,
+                            )
                             .clickable(role = Role.Button) { onWahl(k) }
                             .padding(Abstand.sm)
-                            .semantics(mergeDescendants = true) {}
+                            .semantics(mergeDescendants = true) { if (vorgeschlagen) selected = true }
                             .testTag("kategorie-${k.wert}"),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
+                        if (vorgeschlagen) Text(Anzeige.VORSCHLAG.uppercase(), style = Stil.augenbraue, color = schrift(k))
                         Text(Anzeige.kategorie(k), style = Stil.titel.copy(fontSize = 28.sp, lineHeight = 32.sp), color = schrift(k))
                         Text(Anzeige.kategorieText(k), style = Stil.klein, color = schrift(k), textAlign = TextAlign.Center)
                     }
@@ -914,12 +937,17 @@ private fun PatientSeite(sichtung: SichtungsModell, p: Sichtungspatient) {
     }
 }
 
-/** „Nachsichten“: die Flächen; ein Tipp speichert und führt zurück zum Patienten. */
+/**
+ * „Nachsichten“: die Flächen, auf Wunsch geführt (E6, nie von selbst); ein Tipp speichert und führt
+ * zurück zum Patienten.
+ */
 @Composable
 private fun NachsichtenSeite(sichtung: SichtungsModell, clientId: String) {
+    // Jede Nachsichtung beginnt bei den Flächen.
+    LaunchedEffect(clientId) { sichtung.zuDenFlaechen() }
     Seite(modifier = Modifier.testTag("nachsichten-seite")) {
-        Zurueckzeile(Anzeige.NACHSICHTEN) { sichtung.nachsichtenFuer = null }
-        Kategorieflaechen { sichtung.nachsichten(clientId, it) }
+        Zurueckzeile(Anzeige.NACHSICHTEN) { if (!sichtung.vorsichtungZurueck()) sichtung.nachsichtenFuer = null }
+        Vorsichtungsteil(sichtung) { sichtung.nachsichten(clientId, it) }
     }
 }
 

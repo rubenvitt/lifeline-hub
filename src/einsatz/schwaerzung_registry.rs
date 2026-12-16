@@ -436,6 +436,11 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Sichtung aus der Helfer-App (LLH-2444): Art und Name „gesichtet von“.
             retain("herkunft", G_ENUM),
             scrub("herkunft_name", Strategie::NullSetzen, Z_EINSATZ),
+            // Geführte Vorsichtung (LLH-2449): das Verfahren ist eine feste Kennung; Grund und
+            // gestoppte Blutung sagen etwas über den Zustand der Person und gehen wie die Notiz.
+            retain("verfahren", G_ENUM),
+            scrub("grund", Strategie::NullSetzen, Z_BEHANDLUNG),
+            scrub("blutung_gestoppt", Strategie::NullSetzen, Z_BEHANDLUNG),
         ],
     },
     TabellenRegel {
@@ -2039,6 +2044,35 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("etb_eintrag_id", G_FK),
             retain("erfasst_von_id", G_FK),
             retain("erfasst_at", G_ZEIT),
+        ],
+    },
+    // Fassungen der Fernmeldepläne (LLH-2604, ADR-0183): `daten` friert Namen, Rufnummern und
+    // Adressen der Stellen ein, `aenderungen` nennt sie in Zeilen; beide gehen mit dem Einsatz
+    // (leeres JSON statt Text-Platzhalter, damit das Laden nicht bricht). Nummer, gültig ab, Pläne
+    // und Ausschnitt bleiben als Skelett: erkennbar bleibt, DASS Fassung 3 ausgegeben wurde.
+    TabellenRegel {
+        tabelle: "fernmelde_fassung",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("einsatz_id", G_SCOPE),
+            retain("nummer", G_ZAEHLER),
+            retain("gueltig_ab", G_ZEIT),
+            retain("plan_kommunikation", G_ENUM),
+            retain("plan_funk", G_ENUM),
+            retain("plan_skizze", G_ENUM),
+            retain("ausschnitt", G_POLY),
+            retain("ausschnitt_name", G_OP_LABEL),
+            retain("seit_nummer", G_ZAEHLER),
+            scrub("aenderungen", Strategie::LeeresJsonArray, Z_EINSATZ), // REVIEW: Rufnamen, Rufnummern, Namen in Zeilen
+            retain("luecken", G_ZAEHLER),
+            retain("stand_at", G_ZEIT),
+            retain("schema_version", G_KONFIG),
+            scrub("daten", Strategie::LeeresJsonObjekt, Z_EINSATZ), // REVIEW: eingefrorenes Netz mit Namen und Rufnummern
+            retain("erstellt_von", G_FK),
+            retain("erstellt_at", G_ZEIT),
         ],
     },
     // Kommunikationsplan des S6 (LFH-848, design.md D10): die Bezeichnung kann eine Person
@@ -5168,6 +5202,8 @@ mod tests {
                     "einsatz_person.unvertraeglichkeiten",
                     "einsatz_person.zustand",
                     "person_anlass.anlass",
+                    "person_sichtung.blutung_gestoppt",
+                    "person_sichtung.grund",
                     "person_sichtung.notiz",
                     "person_transport.fachrichtung",
                     "person_transport.pzc_dringlichkeit",
