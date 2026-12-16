@@ -108,6 +108,9 @@ export const LUECKE_TEXT: Record<ElementLueckeArt, string> = {
   leitstelle: 'Leitstelle: keine Verbindung erfasst',
 };
 
+/** Die Lücke „Leitstelle“ am Kasten der Einsatzleitung, wenn es keine Leitstelle gibt (LLH-2603). */
+export const LEITSTELLE_FEHLT_TEXT = 'keine Leitstelle';
+
 export interface ElementLuecke {
   art: ElementLueckeArt;
   text: string;
@@ -675,7 +678,12 @@ export function baueFernmeldenetz(q: FernmeldenetzQuellen): Fernmeldenetz {
   const ersteLeitstelle =
     stellen.find((s) => s.art === 'extern' && s.stellenart === 'leitstelle')?.key ?? 'fs';
   const leitstelleElement = leitstelleUrteil.fehlt ? ersteLeitstelle : null;
-  if (leitstelleElement) haenge(leitstelleElement, 'leitstelle');
+  if (leitstelleElement === 'fs') {
+    // Ohne Leitstelle steht die Lücke am Kasten der Einsatzleitung, kurz (LLH-2603).
+    stelleJeKey.get('fs')?.luecken.push({ art: 'leitstelle', text: LEITSTELLE_FEHLT_TEXT });
+  } else if (leitstelleElement) {
+    haenge(leitstelleElement, 'leitstelle');
+  }
 
   // ── Skizzendaten: verwaiste Bezüge fallen weg (D3) ───────────────────────────────────────────
   const verbindungen: NetzVerbindung[] = (skizze?.verbindungen ?? []).flatMap((v) => {

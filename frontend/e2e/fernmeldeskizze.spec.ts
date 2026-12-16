@@ -736,7 +736,7 @@ test('Wurzel: ohne erfasste Führungsstelle keine erfundene Einsatzleitung', asy
   // Ohne Leitstelle steht deren Lücke an der Einsatzleitung (LLH-2603).
   await expect(element(page, 'fs')).toHaveAttribute(
     'aria-label',
-    'Führungsstelle Einsatzleitung: Gegenstelle nicht erfasst, Leitstelle: keine Verbindung erfasst',
+    'Führungsstelle Einsatzleitung: Gegenstelle nicht erfasst, keine Leitstelle',
   );
   expect(
     (await stiche(page)).filter((k) => k.endsWith('~fs')),
