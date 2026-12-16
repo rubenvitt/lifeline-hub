@@ -7650,8 +7650,8 @@ async fn abgabe_beendet_offene_helfer_alarme() {
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO helfer_alarm_empfaenger (alarm_id, geraet_id, erreichbar, antwort) \
-         VALUES (?, ?, 1, 'coming')",
+        "INSERT INTO helfer_alarm_empfaenger (alarm_id, geraet_id, geraet_name, erreichbar, \
+         antwort) VALUES (?, ?, 'A', 1, 'coming')",
     )
     .bind(alarm)
     .bind(geraet)
