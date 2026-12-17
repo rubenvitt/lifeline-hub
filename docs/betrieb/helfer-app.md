@@ -179,7 +179,7 @@ liest dieselbe Datei.
   von“ steht als `herkunft_name` an der Sichtung und wird mit dem Einsatz geschwärzt
   (`src/einsatz/schwaerzung_registry.rs`). Kein Log mit Nummer, Notiz, Name oder Koordinate.
 - **Weiterreichen an das ELW** (LLH-2450, `src/helfer/vermittlung/sichtung.rs`, Migration
-  `0471_helfer_sichtung_vermittlung.sql`): nur über eine Standardkopplung, deren ELW die
+  `0473_helfer_sichtung_vermittlung.sql`): nur über eine Standardkopplung, deren ELW die
   Fähigkeiten `helfer_vermittlung` und `helfer_sichtung` nennt; die Liste zeigt den Einsatz dann
   mit `relayable` (und `reachable`, ob sich das ELW in den letzten 180 Sekunden gemeldet hat).
   Der Hub rechnet die Uhr des Handys um, teilt die Sendung in Stücke von höchstens 16 KiB, legt

@@ -9,7 +9,7 @@ gilt_fuer:
   - src/routes/helfer_geraet.rs
   - src/routes/helfer.rs
   - migrations/0422_helfer_sichtung.sql
-  - migrations/0471_helfer_sichtung_vermittlung.sql
+  - migrations/0473_helfer_sichtung_vermittlung.sql
 ersetzt: ADR-0156
 herleitung:
   - Zunder LLH-2450 (Entwurf freigegeben 17.12.2026, Projektdatei LLH-2450/entwurf.md)
