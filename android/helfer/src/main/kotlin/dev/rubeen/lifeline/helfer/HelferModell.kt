@@ -74,10 +74,12 @@ import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Verbindung zum Server, wie die Seite „Angemeldet“ sie zeigt. */
 enum class Verbindungsstand {
@@ -352,6 +354,9 @@ class HelferModell(
     private var vollbildVerboten by mutableStateOf(false)
 
     private var verbindung: Verbindung? = null
+
+    /** Die laufende Kopplung entstand über „Ich bin dabei“ an der Heimat ([Sitzung.ueberHeimat], LLH-2455). */
+    private var kopplungUeberHeimat = false
     private var abfrage: Job? = null
     private var uhr: Job? = null
 
@@ -453,6 +458,7 @@ class HelferModell(
         viewModelScope.launch { Ortungsstand.pausiert.collect { if (phase == Phase.Aktiv) ereignis(Ereignis.Pausiert) } }
         if (sitzung == null) return
         verbindung = dienste.verbindung(sitzung.server, sitzung.cookie)
+        kopplungUeberHeimat = sitzung.ueberHeimat
         viewModelScope.launch { aktualisiereZustand() }
     }
 
@@ -1106,7 +1112,7 @@ class HelferModell(
                     return
                 }
                 ereignis(Ereignis.DabeiGewaehlt(a.incidentId))
-                koppeln(dienste, h.server, cookie, rueckmeldung.text, body.track, gesendet.name)
+                koppeln(dienste, h.server, cookie, rueckmeldung.text, body.track, gesendet.name, ueberHeimat = true)
             }
             Anmeldefolge.ENTZOGEN -> alarmEntzogen()
             else -> Unit
@@ -1290,7 +1296,7 @@ class HelferModell(
                     return@launch
                 }
                 if (phase != Phase.Dabei(einsatzId)) return@launch verwirf(v)
-                koppeln(dienste, h.server, cookie, rueckmeldung.text, orten, gesendet.name)
+                koppeln(dienste, h.server, cookie, rueckmeldung.text, orten, gesendet.name, ueberHeimat = true)
             } finally {
                 beschaeftigt = false
             }
@@ -1306,8 +1312,17 @@ class HelferModell(
     }
 
     /** Nach Einlösen oder Beitreten: Sitzung speichern, Kopplung beginnen, Dienst starten. */
-    private fun koppeln(dienste: Dienste, server: ServerAdresse, cookie: String, text: String, orten: Boolean, name: String) {
-        dienste.speichern(Sitzung(server, cookie))
+    private fun koppeln(
+        dienste: Dienste,
+        server: ServerAdresse,
+        cookie: String,
+        text: String,
+        orten: Boolean,
+        name: String,
+        ueberHeimat: Boolean,
+    ) {
+        dienste.speichern(Sitzung(server, cookie, ueberHeimat))
+        kopplungUeberHeimat = ueberHeimat
         // Eine eigene Verbindung für die Kopplung: ohne Geräteschlüssel, nur mit der Sitzung.
         verbindung = dienste.verbindung(server, cookie)
         zustand = Wire.zustand(text)
@@ -1487,7 +1502,7 @@ class HelferModell(
                     return@launch
                 }
                 if (phase != Phase.Anmelden(ziel)) return@launch verwirf(neu)
-                koppeln(dienste, ziel.server, cookie, rueckmeldung.text, orten, gesendet.name)
+                koppeln(dienste, ziel.server, cookie, rueckmeldung.text, orten, gesendet.name, ueberHeimat = false)
             } finally {
                 beschaeftigt = false
             }
@@ -1668,13 +1683,44 @@ class HelferModell(
     // Antworten
 
     /** Antwort des Servers auf eine Sendung des Ortungsdienstes, mit `reason` des Fehler-Bodys. */
-    private fun verarbeite(entscheidung: Entscheidung) {
+    private suspend fun verarbeite(entscheidung: Entscheidung) {
         when (entscheidung.antwort) {
             Antwort.WEITER, Antwort.WARTEN -> verbindungsstand = Verbindungsstand.VERBUNDEN
             Antwort.WIEDERHOLEN -> verbindungsstand = Verbindungsstand.WIEDERHOLT
             Antwort.VERWERFEN, Antwort.STOPPEN, Antwort.RUHEN, Antwort.OHNE_ORTUNG -> Unit
         }
-        wechsel { ereignis(Ereignis.Antwortet(entscheidung.antwort, entscheidung.grund)) }
+        antwortet(entscheidung.antwort, entscheidung.grund)
+    }
+
+    /**
+     * Eine Antwort an die Kopplung in den Automaten. Beendet sie die Kopplung ohne Grund (401,
+     * [Antwort.STOPPEN]), fragt die App vorher die Heimat ([endgrundDerHeimat], LLH-2455), damit
+     * die Seite „Beendet“ gleich den richtigen Grund zeigt.
+     */
+    private suspend fun antwortet(antwort: Antwort, grund: String?) {
+        val endgrund = if (antwort == Antwort.STOPPEN && phase.gekoppelt) endgrundDerHeimat() else null
+        wechsel {
+            ereignis(Ereignis.Antwortet(antwort, grund))
+            if (endgrund != null) ereignis(Ereignis.EndeErklaert(endgrund))
+        }
+    }
+
+    /**
+     * Der Grund, mit dem die Heimat das Ende der jüngsten Kopplung dieses Geräts gemerkt hat
+     * (`last_end_reason` von `GET /api/helper-devices/me`, LLH-2392), höchstens [ENDGRUND_FRIST_MS]
+     * lang. Nur für eine Kopplung über „Ich bin dabei“ an dieser Heimat
+     * ([Sitzung.ueberHeimat]): sonst stammte der Grund womöglich von einer älteren Kopplung.
+     */
+    private suspend fun endgrundDerHeimat(): String? {
+        val dienste = dienste ?: return null
+        val h = heimat ?: return null
+        val schluessel = h.schluessel ?: return null
+        if (!kopplungUeberHeimat || verbindung?.server != h.server) return null
+        val v = dienste.verbindung(h.server, null, schluessel)
+        // Die Anfrage selbst lässt sich nicht abbrechen; nach der Frist wartet die App nicht länger.
+        val anfrage = viewModelScope.async(io) { v.selbst() }
+        val selbst = withTimeoutOrNull(ENDGRUND_FRIST_MS) { anfrage.await() } ?: return null
+        return if (selbst.isErfolg) Wire.geraetSelbst(selbst.text)?.lastEndReason else null
     }
 
     /**
@@ -1682,10 +1728,10 @@ class HelferModell(
      * `Ruhegrund` lässt sie ruhen, 403 `tracking_not_requested` nimmt nur den Ortungswunsch (die
      * Wirkung trägt [nachWechsel]).
      */
-    private fun reagiere(rueckmeldung: Rueckmeldung) {
+    private suspend fun reagiere(rueckmeldung: Rueckmeldung) {
         val antwort = rueckmeldung.antwort
         if (antwort !in setOf(Antwort.STOPPEN, Antwort.RUHEN, Antwort.OHNE_ORTUNG) || !phase.gekoppelt) return
-        wechsel { ereignis(Ereignis.Antwortet(antwort, rueckmeldung.grund)) }
+        antwortet(antwort, rueckmeldung.grund)
     }
 
     /**
@@ -1714,7 +1760,7 @@ class HelferModell(
         if (phase !is Phase.Ruht) return
         when (rueckmeldung.antwort) {
             Antwort.WEITER, Antwort.WARTEN, Antwort.RUHEN, Antwort.STOPPEN, Antwort.OHNE_ORTUNG ->
-                wechsel { ereignis(Ereignis.Antwortet(rueckmeldung.antwort, rueckmeldung.grund)) }
+                antwortet(rueckmeldung.antwort, rueckmeldung.grund)
             Antwort.WIEDERHOLEN, Antwort.VERWERFEN -> Unit
         }
     }
@@ -1797,6 +1843,7 @@ class HelferModell(
         startNachRuhe = false
         dienste?.loeschen()
         verbindung = null
+        kopplungUeberHeimat = false
         // Eine Sichtung, die über diese Kopplung ging, ist nicht mehr zustellbar (LLH-2447, E16).
         sichtung.kopplungBeendet()
         Ortungsstand.vergessen()
@@ -2120,6 +2167,9 @@ class HelferModell(
 
         /** Höchstens so viele Schritte bis zur Seite „Heimat“ ([bestaetigeOrgLink]). */
         private const val SCHRITTE_ZUR_HEIMAT = 3
+
+        /** So lange wartet die Seite „Beendet“ höchstens auf den Grund der Heimat ([endgrundDerHeimat]). */
+        const val ENDGRUND_FRIST_MS = 3_000L
 
         /** Takt der Liste „Laufende Einsätze“ im Vordergrund (Plan LLH-2394, Global Constraints). */
         const val LISTE_MS = 30_000L

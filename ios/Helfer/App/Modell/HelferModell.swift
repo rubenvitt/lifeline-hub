@@ -96,6 +96,9 @@ final class HelferModell {
 
     /// Geräteschlüssel der Heimat; nie loggen, nie anzeigen.
     @ObservationIgnored private var geraeteschluessel: String?
+    /// Die laufende Kopplung kam über die Heimat („Ich bin dabei“ oder Alarm, nicht per
+    /// Einsatz-QR): nur dann kennt die Heimat den Grund ihres Endes (`last_end_reason`, LLH-2455).
+    @ObservationIgnored private var kopplungUeberHeimat = false
 
     // Alarmierung (ADR-0176, LLH-2569).
     /// Schalter „Alarmierung empfangen“ (Vorgabe aus).
@@ -339,6 +342,7 @@ final class HelferModell {
         Task { await aktivitaet?.beendeAlte() }
         if let sitzung = Sitzungsablage.lesen() {
             verbindung = Serververbindung(server: sitzung.server, cookie: sitzung.cookie)
+            kopplungUeberHeimat = sitzung.ueberHeimat ?? false
             Task {
                 await aktualisiereZustand()
                 // Einmal je Lauf: so kommt auch ein neues Token zum Server.
@@ -1017,7 +1021,8 @@ final class HelferModell {
             // Das Anmelden per Alarm ist „Ich bin dabei“ an seinem Einsatz (dieselbe Route).
             if phase == .zuhause { anmeldung.verarbeite(.dabeiGewaehlt(einsatzId: alarm.incidentId)) }
             await uebernimmKopplung(
-                server: heimat, cookie: cookie, rueckmeldung: rueckmeldung, name: profil.name, ortung: ortet)
+                server: heimat, cookie: cookie, rueckmeldung: rueckmeldung, name: profil.name,
+                ortung: ortet, ueberHeimat: true)
         case .entzogen:
             setzeFreischaltung(.entzogen)
         case .geschlossen, .wiederholen, .fehler:
@@ -1125,7 +1130,7 @@ final class HelferModell {
         }
         await uebernimmKopplung(
             server: heimat, cookie: cookie, rueckmeldung: rueckmeldung, name: profil.name,
-            ortung: ortet)
+            ortung: ortet, ueberHeimat: true)
     }
 
     /// Fehler einer Route mit Geräteschlüssel: 401 entzieht die Freischaltung; der Satz kommt aus
@@ -1312,16 +1317,22 @@ final class HelferModell {
         }
         await uebernimmKopplung(
             server: ziel.server, cookie: cookie, rueckmeldung: rueckmeldung, name: profil.name,
-            ortung: ortet)
+            ortung: ortet, ueberHeimat: false)
     }
 
     /// Nach dem Einlösen oder Beitreten (201 mit Sitzung): Sitzung in den Schlüsselbund, Zustand
-    /// übernehmen, Ortung starten, wenn gewünscht, Push anmelden (ADR-0111).
+    /// übernehmen, Ortung starten, wenn gewünscht, Push anmelden (ADR-0111). `ueberHeimat`: die
+    /// Kopplung kam über die Heimat (s. `kopplungUeberHeimat`).
     private func uebernimmKopplung(
-        server: URL, cookie: String, rueckmeldung: Rueckmeldung, name: String, ortung ortet: Bool
+        server: URL, cookie: String, rueckmeldung: Rueckmeldung, name: String, ortung ortet: Bool,
+        ueberHeimat: Bool
     ) async {
-        if umgebung == .echt { Sitzungsablage.speichern(.init(server: server, cookie: cookie)) }
+        if umgebung == .echt {
+            Sitzungsablage.speichern(
+                .init(server: server, cookie: cookie, ueberHeimat: ueberHeimat))
+        }
         verbindung = Serververbindung(server: server, cookie: cookie)
+        kopplungUeberHeimat = ueberHeimat
         anmeldename = name
         // Eine neue Kopplung bekommt eine neue Kennung für Push.
         Pushschluessel.loeschen()
@@ -1398,7 +1409,7 @@ final class HelferModell {
             }
         } else {
             meldung = Self.text(fuer: rueckmeldung)
-            reagiere(auf: rueckmeldung)
+            await reagiere(auf: rueckmeldung)
         }
     }
 
@@ -1413,7 +1424,7 @@ final class HelferModell {
         aktivitaet?.aktualisiere(aktivitaetsstand)
         guard let verbindung else { return }
         let rueckmeldung = await verbindung.pausiere(true)
-        reagiere(auf: rueckmeldung)
+        await reagiere(auf: rueckmeldung)
     }
 
     /// „Fortsetzen“ geht nur in der geöffneten App und nur, wenn der Server zustimmt.
@@ -1432,7 +1443,7 @@ final class HelferModell {
             starteOrtung()
         } else {
             meldung = Self.text(fuer: rueckmeldung)
-            reagiere(auf: rueckmeldung)
+            await reagiere(auf: rueckmeldung)
         }
     }
 
@@ -1497,7 +1508,7 @@ final class HelferModell {
         guard umgebung == .echt, phase.zeigtAuftraege, let verbindung else { return }
         let rueckmeldung = await verbindung.auftraege()
         guard rueckmeldung.istErfolg, let liste = Auftraege.liste(aus: rueckmeldung.daten) else {
-            if rueckmeldung.status == 401 { reagiere(auf: rueckmeldung) }
+            if rueckmeldung.status == 401 { await reagiere(auf: rueckmeldung) }
             return
         }
         guard phase.zeigtAuftraege else { return }
@@ -1568,7 +1579,7 @@ final class HelferModell {
             await ladeAuftraege()
         } else {
             schrittfehler[id] = AuftragAnzeige.schrittFehlgeschlagen
-            if rueckmeldung.status == 401 { reagiere(auf: rueckmeldung) }
+            if rueckmeldung.status == 401 { await reagiere(auf: rueckmeldung) }
         }
     }
 
@@ -1599,7 +1610,7 @@ final class HelferModell {
             freiStand = rueckmeldung.fehlertext ?? AuftragAnzeige.freiFehlgeschlagen
         } else {
             freiStand = AuftragAnzeige.freiFehlgeschlagen
-            if rueckmeldung.status == 401 { reagiere(auf: rueckmeldung) }
+            if rueckmeldung.status == 401 { await reagiere(auf: rueckmeldung) }
         }
     }
 
@@ -1661,7 +1672,7 @@ final class HelferModell {
             pushGemeldet = true
             kritischGemeldet = kritisch
         } else if rueckmeldung.status == 401 {
-            reagiere(auf: rueckmeldung)
+            await reagiere(auf: rueckmeldung)
         }
     }
 
@@ -1716,6 +1727,11 @@ final class HelferModell {
 
     /// Antwort des Servers auf eine Sendung des Ortungsdienstes.
     private func verarbeite(_ antwort: Antwort, grund: String?) {
+        if antwort == .stoppen, phase.gekoppelt, kopplungUeberHeimat {
+            // Erst den Grund bei der Heimat erfragen (LLH-2455), dann beenden.
+            Task { await antwortet(antwort, grund: grund) }
+            return
+        }
         switch antwort {
         case .weiter:
             letzteSendung = Date()
@@ -1734,14 +1750,44 @@ final class HelferModell {
 
     /// Eine Antwort außerhalb der Sendungen: 401, 403 und 404 beenden die Kopplung, ein 403 mit
     /// `Ruhegrund` lässt sie ruhen, 403 `tracking_not_requested` nimmt nur die Ortung.
-    private func reagiere(auf rueckmeldung: Rueckmeldung) {
+    private func reagiere(auf rueckmeldung: Rueckmeldung) async {
         let antwort = rueckmeldung.antwort
         guard antwort == .stoppen || antwort == .ruhen || antwort == .ohneOrtung, phase.gekoppelt
         else { return }
+        await antwortet(antwort, grund: rueckmeldung.grund)
+    }
+
+    /// Eine Antwort in den Automaten geben. Beendet sie die Kopplung, fragt die App vorher kurz die
+    /// Heimat nach dem Grund (`last_end_reason`, höchstens `endgrundFrist`): Ein 401 nennt keinen,
+    /// der Server hat die Sitzung schon gelöscht (LLH-2455).
+    private func antwortet(_ antwort: Antwort, grund: String?) async {
+        var endgrund: String?
+        if antwort == .stoppen, phase.gekoppelt { endgrund = await endgrundDerHeimat() }
         let vorher = phase
-        anmeldung.verarbeite(.antwort(antwort, grund: rueckmeldung.grund))
+        anmeldung.verarbeite(.antwort(antwort, grund: grund))
+        if let endgrund { anmeldung.verarbeite(.endeErklaert(grund: endgrund)) }
         nachWechsel(von: vorher)
         pruefeOrtungswunsch()
+    }
+
+    /// Wie lange die App am Ende einer Kopplung auf die Heimat wartet.
+    static let endgrundFrist: Duration = .seconds(3)
+
+    /// Grund, den die Heimat zum Ende der Kopplung nennt, oder nil (Kopplung per Einsatz-QR, andere
+    /// Stelle, kein Grund, Fehler, Frist vorbei).
+    private func endgrundDerHeimat() async -> String? {
+        guard kopplungUeberHeimat, let heimat, verbindung?.server == heimat,
+            let heimatverbindung = heimatverbindung()
+        else { return nil }
+        let anfrage = Task { await heimatverbindung.geraet() }
+        let frist = Task {
+            try? await Task.sleep(for: Self.endgrundFrist)
+            anfrage.cancel()
+        }
+        let selbst = await anfrage.value
+        frist.cancel()
+        guard selbst.istErfolg else { return nil }
+        return selbst.dekodiert(GeraetSelbst.self)?.lastEndReason
     }
 
     /// Während der Ruhe: alle `Ruhegrund.pruefabstandS` Sekunden den eigenen Zustand holen (eine
@@ -1768,10 +1814,7 @@ final class HelferModell {
         guard case .ruht = phase else { return }
         switch rueckmeldung.antwort {
         case .weiter, .warten, .ruhen, .stoppen, .ohneOrtung:
-            let vorher = phase
-            anmeldung.verarbeite(.antwort(rueckmeldung.antwort, grund: rueckmeldung.grund))
-            nachWechsel(von: vorher)
-            pruefeOrtungswunsch()
+            await antwortet(rueckmeldung.antwort, grund: rueckmeldung.grund)
         case .wiederholen, .verwerfen:
             break
         }
@@ -1786,7 +1829,7 @@ final class HelferModell {
         guard rueckmeldung.istErfolg, let neu = rueckmeldung.dekodiert(Zustand.self) else {
             if rueckmeldung.antwort == .stoppen {
                 if phase.gekoppelt {
-                    reagiere(auf: rueckmeldung)
+                    await reagiere(auf: rueckmeldung)
                 } else {
                     // Sitzung ohne Kopplung ungültig: vergessen, auch ein wartendes Tippen.
                     Sitzungsablage.loeschen()
@@ -1854,6 +1897,7 @@ final class HelferModell {
         startNachRuhe = false
         Sitzungsablage.loeschen()
         verbindung = nil
+        kopplungUeberHeimat = false
         // Ein Weg der Sichtung über die Kopplung ist zu; die Patienten bleiben am Handy.
         sichtung.kopplungBeendet()
         // Der Server löscht die Push-Anmeldung mit der Kopplung; hier fallen Kennung und Schlüssel.

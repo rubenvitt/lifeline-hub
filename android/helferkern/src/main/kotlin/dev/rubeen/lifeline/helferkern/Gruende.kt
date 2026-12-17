@@ -1,18 +1,20 @@
 package dev.rubeen.lifeline.helferkern
 
-/** Warum eine Anmeldung endete; die App zeigt den Text auf dem Bildschirm „Beendet“ (Spec „Die Helfer-App“, Bildschirm 5). */
+/**
+ * Warum eine Anmeldung endete; die App zeigt [titel] und [text] auf dem Bildschirm „Beendet“ (Spec
+ * „Die Helfer-App“, Bildschirm 5). Die Texte stehen in [Anzeige] (Wächter `helfer-einrichtung.json`).
+ */
 enum class Grund(val wire: String, val titel: String, val text: String) {
-    EINSATZ_BEENDET("incident_closed", "Einsatz beendet", "Der Einsatz ist beendet. Die Ortung ist aus."),
-    ENTFERNT(
-        "revoked", "Abgemeldet durch die Einsatzleitung",
-        "Die Einsatzleitung hat dich entfernt. Die Ortung ist aus.",
-    ),
-    ABGELAUFEN("expired", "Anmeldung abgelaufen", "Die Anmeldung ist abgelaufen. Die Ortung ist aus."),
-    ABGELEHNT(
-        "rejected", "Anmeldung abgelehnt",
-        "Die Einsatzleitung hat die Anmeldung abgelehnt. Die Ortung ist aus.",
-    ),
-    ABGEMELDET("signed_out", "Abgemeldet", "Du hast dich abgemeldet. Die Ortung ist aus.");
+    EINSATZ_BEENDET("incident_closed", Anzeige.ENDE_EINSATZ_BEENDET, Anzeige.ENDE_EINSATZ_BEENDET_TEXT),
+
+    /** Auch das Ende ohne bekannten Grund (401 an der Kopplung), bis die Heimat ihn nennt ([Ereignis.EndeErklaert]). */
+    ENTFERNT("revoked", Anzeige.ENDE_ENTFERNT, Anzeige.ENDE_ENTFERNT_TEXT),
+    ABGELAUFEN("expired", Anzeige.ENDE_ABGELAUFEN, Anzeige.ENDE_ABGELAUFEN_TEXT),
+    ABGELEHNT("rejected", Anzeige.ENDE_ABGELEHNT, Anzeige.ENDE_ABGELEHNT_TEXT),
+    ABGEMELDET("signed_out", Anzeige.ENDE_ABGEMELDET, Anzeige.ENDE_ABGEMELDET_TEXT),
+
+    /** Die Führung des Einsatzes ist gewechselt, Hub ↔ ELW (LLH-2392, LLH-2455). */
+    FUEHRUNG_GEWECHSELT("lead_changed", Anzeige.ENDE_FUEHRUNG_GEWECHSELT, Anzeige.ENDE_FUEHRUNG_GEWECHSELT_TEXT);
 
     companion object {
         /** Grund aus `reason` des Servers (`HelferEndeGrund` in `src/helfer/anmeldung.rs`); `null` für einen unbekannten Wert. */

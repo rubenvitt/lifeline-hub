@@ -234,6 +234,20 @@ object Anzeige {
     /** Augenbraue der Seite „Beendet“. */
     const val ORTUNG_AUS = "Ortung aus"
     const val EINSATZ = "Einsatz"
+    /** Überschrift und Erklärung der Seite „Beendet“ je Grund ([Grund]). */
+    const val ENDE_EINSATZ_BEENDET = "Einsatz beendet"
+    const val ENDE_EINSATZ_BEENDET_TEXT = "Der Einsatz ist beendet. Die Ortung ist aus."
+    const val ENDE_ENTFERNT = "Abgemeldet durch die Einsatzleitung"
+    const val ENDE_ENTFERNT_TEXT = "Die Einsatzleitung hat dich entfernt. Die Ortung ist aus."
+    const val ENDE_ABGELAUFEN = "Anmeldung abgelaufen"
+    const val ENDE_ABGELAUFEN_TEXT = "Die Anmeldung ist abgelaufen. Die Ortung ist aus."
+    const val ENDE_ABGELEHNT = "Anmeldung abgelehnt"
+    const val ENDE_ABGELEHNT_TEXT = "Die Einsatzleitung hat die Anmeldung abgelehnt. Die Ortung ist aus."
+    const val ENDE_ABGEMELDET = "Abgemeldet"
+    const val ENDE_ABGEMELDET_TEXT = "Du hast dich abgemeldet. Die Ortung ist aus."
+    const val ENDE_FUEHRUNG_GEWECHSELT = "Führung gewechselt"
+    const val ENDE_FUEHRUNG_GEWECHSELT_TEXT =
+        "Den Einsatz führt jetzt eine andere Stelle. Bitte neu anmelden. Die Ortung ist aus."
     // Meldungen der Modelle, soweit nicht `meldung(…)`.
     const val SELBSTANMELDUNG_GESCHLOSSEN = "Die Selbstanmeldung ist für diesen Einsatz geschlossen."
     const val ELW_VOLL =
