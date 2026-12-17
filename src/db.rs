@@ -1,6 +1,8 @@
+use futures::future::BoxFuture;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 
+mod erstverbindung;
 mod lesefrist;
 mod migrationslauf;
 mod physisch;
@@ -45,6 +47,41 @@ pub(crate) async fn connect_with_frist(
     db_path: &str,
     frist: std::time::Duration,
 ) -> Result<SqlitePool, sqlx::Error> {
+    oeffnen(db_path, POOL_FRIST, move |conn| {
+        Box::pin(lesefrist::setup(conn, frist))
+    })
+    .await
+}
+
+/// Wie lange der Pool auf eine Verbindung wartet (`acquire_timeout`), auch auf die erste beim
+/// Start.
+///
+/// Explizit: die sqlx-Vorgabe von 30 s ließe Backpressure als stillen Hänger erscheinen, der am
+/// Ende als 500 endet; 10 s macht daraus schnellen Lastabwurf (503).
+///
+/// Nicht kürzer: `write_retry!` checkt ERST eine Verbindung aus und wartet DANN bis zu
+/// `busy_timeout` (5 s) am BEGIN. Unter Schreib-Contention können alle Slots legitim in dieser
+/// Phase stehen; jeder Wert < 5 s wiese nebenläufige Leser ab, obwohl der Pool nicht erschöpft
+/// ist. Den Worst Case eines Schreibers (4 × 5 s, s. `src/tx.rs`) deckt der Wert bewusst nicht
+/// ab — ein Leser soll dann 503 sehen.
+const POOL_FRIST: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Baut den Pool; `einrichten` läuft auf jeder neuen Verbindung (`after_connect`).
+///
+/// Scheitert schon die erste Verbindung, meldet sqlx nur `PoolTimedOut`. An dessen Stelle tritt
+/// hier der echte Grund (LLH-2485, [`erstverbindung`]): der Fehler des Einrichtens, sonst die
+/// Phase, die länger als `pool_frist` hing.
+async fn oeffnen<E>(
+    db_path: &str,
+    pool_frist: std::time::Duration,
+    einrichten: E,
+) -> Result<SqlitePool, sqlx::Error>
+where
+    E: for<'c> Fn(&'c mut SqliteConnection) -> BoxFuture<'c, Result<(), sqlx::Error>>
+        + Send
+        + Sync
+        + 'static,
+{
     if !db_path.starts_with(':') && !db_path.starts_with("file:") {
         // Scheitert das (etwa ein fehlendes Verzeichnis), meldet SQLite den Fehler gleich selbst.
         let _ = crate::owner_only::create_file(std::path::Path::new(db_path));
@@ -62,24 +99,19 @@ pub(crate) async fn connect_with_frist(
         .pragma("secure_delete", "ON")
         .pragma("journal_size_limit", WAL_GRENZE_BYTES.to_string());
 
-    SqlitePoolOptions::new()
+    let protokoll = std::sync::Arc::new(erstverbindung::Protokoll::default());
+    let beobachter = std::sync::Arc::clone(&protokoll);
+    let ergebnis = SqlitePoolOptions::new()
         .max_connections(5)
-        // `acquire_timeout` explizit: die sqlx-Vorgabe von 30 s ließe Backpressure als stillen
-        // Hänger
-        // erscheinen, der am Ende als 500 endet; 10 s macht daraus schnellen Lastabwurf (503).
-        //
-        // Nicht kürzer: `write_retry!` checkt ERST eine Verbindung aus und wartet DANN bis zu
-        // `busy_timeout` (5 s) am BEGIN. Unter Schreib-Contention können alle Slots legitim in
-        // dieser
-        // Phase stehen; jeder Wert < 5 s wiese nebenläufige Leser ab, obwohl der Pool nicht
-        // erschöpft
-        // ist. Den Worst Case eines Schreibers (4 × 5 s, s. `src/tx.rs`) deckt der Wert bewusst
-        // nicht
-        // ab — ein Leser soll dann 503 sehen.
-        .acquire_timeout(std::time::Duration::from_secs(10))
-        .after_connect(move |conn, _| Box::pin(async move { lesefrist::setup(conn, frist).await }))
+        .acquire_timeout(pool_frist)
+        .after_connect(move |conn, _| {
+            let protokoll = std::sync::Arc::clone(&beobachter);
+            let schritt = einrichten(conn);
+            Box::pin(async move { protokoll.beobachte(schritt).await })
+        })
         .connect_with(options)
-        .await
+        .await;
+    protokoll.ergebnis(ergebnis, db_path, pool_frist)
 }
 
 /// Stellt sicher, dass die Verbindung Fremdschlüssel **sofort** prüft, bevor ein Löschweg sich
