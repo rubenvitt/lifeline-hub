@@ -405,7 +405,9 @@ Einheit überfällig, bekommen alle, die Meldungen bearbeiten, einmal den Eingan
 Der Eingang öffnet den Arbeitsplatz der Einheit, wo „Rückmeldung erfassen“ bereitsteht. Ebenso meldet
 sich eine Einheit ohne jede Rückmeldung einmal, sobald die Frist ab ihrem Eintreffen abläuft; ein
 neues Eintreffen, etwa nach Ablösung oder Entlassung, meldet wieder. Aufgelöste Einheiten melden
-nichts.
+nichts. Eine abgelöste oder entlassene Einheit ist nie überfällig, ebenso eine, die nach ihrem
+Einsatzabschnitt in der Kräfte-Zeitachse erneut nur alarmiert ist: der Fuß zeigt die Zeit ihrer
+letzten Rückmeldung ohne Rot. Trifft sie wieder ein, läuft die Frist ab diesem Eintreffen.
 
 ### Wie die Zeitachse entsteht
 

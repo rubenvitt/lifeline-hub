@@ -828,25 +828,35 @@ pub async fn rueckmeldungen(
         }
         liste
     };
+    let mut conn = state.pool.acquire().await?;
+    let lage = crate::meldung::rueckmeldung::Periodenlage::load(&mut conn, einsatz_id).await?;
+    // Ruhende Einheiten tragen `ruht`, neu eingetroffene die Frist ab dem Eintreffen (LLH-2512).
+    let mut einheiten = repo::letzte_je_einheit(&mut *conn, einsatz_id).await?;
+    for r in &mut einheiten {
+        let anker = lage.anker(r).map(|a| a.zeit().to_string());
+        r.ruht = anker.is_none();
+        r.faellig_at = crate::meldung::rueckmeldung::faellig_at(
+            anker.as_deref().unwrap_or(&r.ereigniszeit),
+            frist_min,
+        );
+    }
     // Ohne jede Rückmeldung läuft die Frist ab dem Eintreffen (LLH-2277).
-    let seit_eintreffen = crate::meldung::rueckmeldung::seit_eintreffen(
-        &mut *state.pool.acquire().await?,
-        einsatz_id,
-    )
-    .await?
-    .into_iter()
-    .map(
-        |(einheit_id, eintreffen_at)| crate::meldung::RueckmeldungSeitEintreffen {
-            einheit_id,
-            faellig_at: crate::meldung::rueckmeldung::faellig_at(&eintreffen_at, frist_min),
-            eintreffen_at,
-        },
-    )
-    .collect();
+    let seit_eintreffen =
+        crate::meldung::rueckmeldung::seit_eintreffen(&mut conn, einsatz_id, &lage)
+            .await?
+            .into_iter()
+            .map(
+                |(einheit_id, eintreffen_at)| crate::meldung::RueckmeldungSeitEintreffen {
+                    einheit_id,
+                    faellig_at: crate::meldung::rueckmeldung::faellig_at(&eintreffen_at, frist_min),
+                    eintreffen_at,
+                },
+            )
+            .collect();
     Ok(Json(crate::meldung::RueckmeldungenAnzeige {
         frist_min,
-        einheiten: mit_faelligkeit(repo::letzte_je_einheit(&state.pool, einsatz_id).await?),
-        abschnitte: mit_faelligkeit(repo::letzte_je_abschnitt(&state.pool, einsatz_id).await?),
+        einheiten,
+        abschnitte: mit_faelligkeit(repo::letzte_je_abschnitt(&mut *conn, einsatz_id).await?),
         seit_eintreffen,
     }))
 }

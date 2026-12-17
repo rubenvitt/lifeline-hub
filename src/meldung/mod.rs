@@ -291,6 +291,12 @@ pub struct LetzteRueckmeldung {
     /// neues Ereignis umschlägt.
     #[sqlx(skip)]
     pub faellig_at: String,
+    /// Die Einheit ruht (LLH-2512): abgelöst, entlassen oder erneut nur alarmiert, ohne offenes
+    /// Eintreffen (`meldung::rueckmeldung::Periodenlage`). Niemand erwartet eine Rückmeldung, sie
+    /// ist nie überfällig. An Abschnitten immer `false`; `false` fehlt auf dem Draht.
+    #[sqlx(skip)]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ruht: bool,
 }
 
 /// Eine Einheit ohne jede Rückmeldung, deren offene Einsatzperiode ein Eintreffen trägt

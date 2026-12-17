@@ -53,6 +53,15 @@ describe('rueckmeldungZustand', () => {
     );
   });
 
+  it('eine ruhende Einheit ist nie überfällig und hat keine Überfälligkeitsdauer (LLH-2512)', () => {
+    const alt = { ...r(1, '2026-09-22 12:00:00', '2026-09-22 13:00:00'), ruht: true };
+    expect(rueckmeldungZustand(alt, JETZT)).toBe('aktuell');
+    expect(rueckmeldungUeberfaelligSeit(alt, JETZT)).toBeNull();
+    // Gegenprobe: dieselbe Rückmeldung ohne Ruhe ist überfällig.
+    expect(rueckmeldungZustand({ ...alt, ruht: false }, JETZT)).toBe('ueberfaellig');
+    expect(rueckmeldungUeberfaelligSeit({ ...alt, ruht: false }, JETZT)).toBe(80);
+  });
+
   it('liest die Wire-Zeit als UTC, nicht als Ortszeit', () => {
     // 14:30 UTC liegt nach 14:20 UTC — als Ortszeit gelesen (Berlin, +2) läge es davor.
     const jetztLokal = dayjs('2026-09-22T16:20:00+02:00');

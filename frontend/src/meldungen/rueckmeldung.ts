@@ -15,6 +15,10 @@
  * Ohne jede Rückmeldung läuft die Frist ab dem Eintreffen der offenen Periode (LLH-2277,
  * `seit_eintreffen` der Antwort): nach ihr ist die Einheit `ueberfaellig` wie nach einer
  * Rückmeldung, davor `keine`.
+ *
+ * Eine ruhende Einheit (`ruht`, LLH-2512: abgelöst, entlassen, erneut nur alarmiert) ist nie
+ * überfällig, von ihr erwartet niemand eine Rückmeldung; sie steht als `aktuell` mit der Uhrzeit
+ * ihrer letzten. Trifft sie neu ein, rechnet der Server die Fälligkeit ab dem Eintreffen.
  */
 import dayjs, { type Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -73,6 +77,7 @@ export function rueckmeldungZustand(
     const f = dayjs.utc(seit.faellig_at);
     return f.isValid() && f.valueOf() <= jetzt.valueOf() ? 'ueberfaellig' : 'keine';
   }
+  if (r.ruht) return 'aktuell';
   const faellig = dayjs.utc(r.faellig_at);
   if (!faellig.isValid()) return 'ueberfaellig';
   return faellig.valueOf() <= jetzt.valueOf() ? 'ueberfaellig' : 'aktuell';
@@ -80,13 +85,15 @@ export function rueckmeldungZustand(
 
 /**
  * Ganze Minuten seit der Fälligkeit einer Rückmeldung (LLH-1741: „Rückm. überfällig seit 47 min“),
- * nie negativ; `null` ohne Rückmeldung oder ohne lesbare Fälligkeit. Zeitbasis ist die Seitenuhr.
+ * nie negativ; `null` ohne Rückmeldung, bei ruhender Einheit oder ohne lesbare Fälligkeit.
+ * Zeitbasis ist die Seitenuhr.
  */
 export function rueckmeldungUeberfaelligSeit(
   r: LetzteRueckmeldung | null | undefined,
   jetzt: Dayjs,
   seit?: RueckmeldungSeitEintreffen | null,
 ): number | null {
+  if (r?.ruht) return null;
   const f = frist(r, seit);
   if (!f) return null;
   const faellig = dayjs.utc(f.faellig_at);

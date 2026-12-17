@@ -868,6 +868,8 @@ async fn abschnitte_und_einheiten_nach_dem_drehbuch() {
                 Some(s("EA 3")),
                 o.org
             ),
+            // Nachgefordert, nur alarmiert: Ablöser der Rettungsstaffel (LLH-2512).
+            (s("Sanitätsgruppe 2"), s("Gruppe"), Some(s("EA 1")), o.org),
         ]
     );
 }
@@ -1073,7 +1075,7 @@ async fn etb_folgt_dem_drehbuch_mit_system_eintraegen_je_vorgang() {
 
     let ist = etb(&pool, erg.einsatz_id).await;
     let erwartet = erwartete_etb();
-    assert_eq!(ist.len(), 197, "Zahl der ETB-Einträge des Drehbuchs");
+    assert_eq!(ist.len(), 199, "Zahl der ETB-Einträge des Drehbuchs");
     assert_eq!(
         ist.iter()
             .map(|(_, typ, inhalt, zeit, _)| (typ.clone(), inhalt.clone(), zeit.clone()))
@@ -1091,12 +1093,13 @@ async fn etb_folgt_dem_drehbuch_mit_system_eintraegen_je_vorgang() {
     // + Bezirk angeordnet; Meldung 6 Meldungen + 3 Vollzüge + 2 Stand- + 2 Belegungsmeldungen
     // + 3 Nachforderungen + Ablösung vollzogen; Anordnung 5 Aufträge + Befehl; System aus den
     // Vorgängen. Die Personensuche (LLH-2533) bringt je eine Lagemeldung, Entscheidung,
-    // drei Rückmeldungen und einen Auftrag mit.
+    // drei Rückmeldungen und einen Auftrag mit; LLH-2512 die Rückmeldung des Erkundungstrupps
+    // und die gebildete Sanitätsgruppe 2.
     assert_eq!(je_typ("lage"), 9);
     assert_eq!(je_typ("entscheidung"), 7);
-    assert_eq!(je_typ("meldung"), 20);
+    assert_eq!(je_typ("meldung"), 21);
     assert_eq!(je_typ("anordnung"), 7);
-    assert_eq!(je_typ("system"), 154);
+    assert_eq!(je_typ("system"), 155);
 
     // Einzelne Wortlaute als Literal, unabhängig von den Textfunktionen.
     let inhalte: Vec<&str> = ist.iter().map(|e| e.2.as_str()).collect();
@@ -1509,14 +1512,14 @@ async fn module_nach_dem_drehbuch() {
         ]
     );
 
-    // Meldungen: zwölf, davon acht Rückmeldungen mit Einheit, eine Sofortmeldung bestätigt.
+    // Meldungen: dreizehn, davon neun Rückmeldungen mit Einheit, eine Sofortmeldung bestätigt.
     assert_eq!(
         zahl("SELECT COUNT(*) FROM meldung WHERE einsatz_id = ?").await,
-        12
+        13
     );
     assert_eq!(
         zahl("SELECT COUNT(*) FROM meldung WHERE einsatz_id = ? AND einheit_id IS NOT NULL").await,
-        8
+        9
     );
     assert_eq!(
         zahl(
@@ -1537,7 +1540,7 @@ async fn module_nach_dem_drehbuch() {
             .fetch_all(&pool)
             .await
             .unwrap();
-    assert_eq!(meldung_nr, (1..=12).collect::<Vec<i64>>());
+    assert_eq!(meldung_nr, (1..=13).collect::<Vec<i64>>());
     let auftrag_nr: Vec<i64> =
         sqlx::query_scalar("SELECT lfd_nr FROM auftrag WHERE einsatz_id = ? ORDER BY lfd_nr")
             .bind(e)
@@ -1913,17 +1916,24 @@ async fn scheduler_takt_nach_import_loest_nichts_aus() {
     // das belegt `ausgeloest == 0` oben; die 30-Minuten-Regel prüft
     // `keine_alarmstufe_in_den_ersten_30_minuten`.
 
-    // Rückmeldung überfällig (LLH-1425): das Drehbuch hat beim Import schon überfällige
-    // Rückmeldungen; der Import merkt sie als gemeldet vor, sonst meldete dieser Takt sie alle.
-    let vorgemerkt: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM einsatz_einheit \
-         WHERE einsatz_id = ? AND rueckmeldung_ueberfaellig_meldung_id IS NOT NULL",
+    // Rückmeldung überfällig (LLH-1425): beim Import ist seit LLH-2512 keine Rückmeldung
+    // überfällig (der Logistiktrupp ruht nach seiner Ablösung, der Erkundungstrupp hat sich nach
+    // der Übernahme gemeldet); also ist nichts vorgemerkt. Das Vormerken selbst prüft
+    // `rueckmeldung::tests`; dieser Takt bleibt trotzdem still (`ausgeloest == 0` oben).
+    let vorgemerkt: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM einsatz_einheit WHERE einsatz_id = ? \
+         AND (rueckmeldung_ueberfaellig_meldung_id IS NOT NULL \
+              OR rueckmeldung_ueberfaellig_eintreffen_at IS NOT NULL) ORDER BY id",
     )
     .bind(erg.einsatz_id)
-    .fetch_one(&pool)
+    .fetch_all(&pool)
     .await
     .unwrap();
-    assert!(vorgemerkt > 0, "überfällige Rückmeldungen vorgemerkt");
+    assert_eq!(
+        vorgemerkt,
+        Vec::<String>::new(),
+        "beim Import ist keine Rückmeldung überfällig"
+    );
 
     // Kein empfangenes Live-Ereignis, gleich welchen Tags.
     let mut empfangen = Vec::new();
@@ -2101,7 +2111,8 @@ async fn starkregen_traegt_nachforderung_verpflegung_tiere_schaeden() {
     );
     assert_eq!(
         n("SELECT COUNT(*) FROM verpflegung_ausgabe WHERE einsatz_id = ?").await,
-        1
+        2,
+        "Frühstück und Mittagessen (LLH-2512)"
     );
 
     assert_eq!(

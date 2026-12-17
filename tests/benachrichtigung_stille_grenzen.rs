@@ -164,6 +164,70 @@ async fn ohne_rueckmeldung_zaehlt_die_frist_ab_dem_eintreffen() {
     assert_eq!(seit[0]["faellig_at"], "2026-12-03 09:00:00");
 }
 
+/// LLH-2512: wer seine Einsatzperiode beendet hat (hier entlassen), ruht. Seine alte Rückmeldung
+/// meldet nichts, die Rückmeldeliste trägt `ruht`. Trifft er neu ein, läuft die Frist ab diesem
+/// Eintreffen, nicht ab der alten Rückmeldung.
+#[tokio::test]
+async fn ruhende_einheit_meldet_nicht_und_neues_eintreffen_startet_die_frist() {
+    use lifeline_hub::meldung::rueckmeldung::ueberfaellige_melden;
+    let w = welt().await;
+    let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
+    w.zeitachse(zug, "eintreffen", "2026-12-03 08:00:00").await;
+    sqlx::query(
+        "INSERT INTO meldung (einsatz_id, lfd_nr, absender, meldeweg, inhalt, \
+                              ereigniszeit, eingang_at, erfasst_von_id, einheit_id) \
+         VALUES (?, 1, '1. Zug', 'funk', 'Lage unverändert', \
+                 '2026-12-03 08:30:00', '2026-12-03 08:30:00', ?, ?)",
+    )
+    .bind(w.einsatz)
+    .bind(w.admin_id)
+    .bind(zug)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    w.zeitachse(zug, "entlassung", "2026-12-03 09:00:00").await;
+
+    let rueckmeldung = |w: &Welt| {
+        let app = w.app.clone();
+        let admin = w.admin.clone();
+        let pfad = format!("/api/incidents/{}/reports/check-ins", w.einsatz);
+        async move {
+            let (s, v) = anfrage(&app, "GET", &pfad, &admin, None).await;
+            assert_eq!(s, StatusCode::OK, "{v}");
+            v["einheiten"][0].clone()
+        }
+    };
+
+    // Ohne die Ruhe wäre der Zug ab 09:30 überfällig.
+    assert_eq!(
+        ueberfaellige_melden(&w.pool, &w.live, t("2026-12-03 09:45:00")).await,
+        0,
+        "ruhende Einheit"
+    );
+    let r = rueckmeldung(&w).await;
+    assert_eq!(r["bezug_id"], zug, "{r}");
+    assert_eq!(r["ruht"], true, "{r}");
+
+    // Neues Eintreffen: Frist ab 10:00, nicht ab der Rückmeldung von 08:30.
+    w.zeitachse(zug, "eintreffen", "2026-12-03 10:00:00").await;
+    assert_eq!(
+        ueberfaellige_melden(&w.pool, &w.live, t("2026-12-03 10:59:00")).await,
+        0
+    );
+    let r = rueckmeldung(&w).await;
+    assert!(r.get("ruht").is_none(), "{r}");
+    assert_eq!(r["faellig_at"], "2026-12-03 11:00:00", "{r}");
+    assert_eq!(
+        ueberfaellige_melden(&w.pool, &w.live, t("2026-12-03 11:00:00")).await,
+        1
+    );
+    assert_eq!(
+        ueberfaellige_melden(&w.pool, &w.live, t("2026-12-03 12:00:00")).await,
+        0,
+        "je Eintreffen einmal"
+    );
+}
+
 // ── 1b: Dienst zu lang ──────────────────────────────────────────────────────────────────────────
 
 /// Spec „Dienst zu lang“: erst echt über dem Höchstdienst (Vorgabe 12 h) ein Eingang an die

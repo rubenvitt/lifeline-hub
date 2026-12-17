@@ -36,13 +36,13 @@ import {
  *
  * Daten (LLH-2316): die Übungslage bringt die Vorgabe des Einsatzes mit („12-h-Schicht
  * Hochwasser“, LLH-1122) und zwei laufende Schichten: die Rettungsstaffel (4 h eigen, fällig etwa
- * 90 min nach dem Import, geplante Ablösung „Sanitätsgruppe UHS“) und die Folgeschicht des
- * „Erkundungstrupp Mühlbach“ (8 h eigen) nach der vollzogenen Ablösung des Logistiktrupps
+ * 90 min nach dem Import, geplante Ablösung die nachgeforderte „Sanitätsgruppe 2“, LLH-2512) und
+ * die Folgeschicht des „Erkundungstrupp Mühlbach“ (8 h eigen) nach der vollzogenen Ablösung des
+ * Logistiktrupps
  * (`src/demo/szenario.rs`). Die Spec nutzt beide und ergänzt je Name nur, was fehlt: am Abschnitt
  * „Sanitätsdienst“ die Vorgabe 6 h, eine überfällige Schicht des Sanitätszugs mit der neu
  * gebildeten „2. Rettungsstaffel“ als Ablöser und eine Schicht der Sanitätsgruppe UHS in der
- * Vorwarnzeit. Weil die UHS selbst eine laufende Schicht hat, trägt die Karte der Rettungsstaffel
- * die Warnung „… steht selbst im Einsatz seit …“.
+ * Vorwarnzeit.
  *
  * „Ohne Schicht“ (LLH-1128): die Übungslage trägt keine Kräfte-Zeitachse. Die Spec lässt den
  * geplanten Ablöser per Nachtrag alarmieren und eintreffen (mit der Vorgabe des Einsatzes begänne
@@ -231,9 +231,14 @@ test.describe(KAPITEL, () => {
       ),
     );
     await expect(karte('Sanitätsgruppe UHS')).toContainText('Ablösung bald fällig');
+    // Geplant ist die nachgeforderte, noch nicht eingetroffene Sanitätsgruppe 2 (LLH-2512):
+    // keine Warnung.
+    await expect(karte('Rettungsstaffel').locator('[data-lfh="abloesung-abloeser"]')).toContainText(
+      'Sanitätsgruppe 2',
+    );
     await expect(
       karte('Rettungsstaffel').locator('[data-lfh="abloesung-planung-warnung"]'),
-    ).toHaveText(new RegExp(String.raw`^Sanitätsgruppe UHS steht selbst im Einsatz seit ${ZEIT}$`));
+    ).toHaveCount(0);
     await expect(karte('Erkundungstrupp Mühlbach')).toContainText('Schichtlänge 8 h (eigen)');
     await fotografiere(schichten, KAPITEL, 'schichten');
   });
