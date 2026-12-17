@@ -390,7 +390,7 @@ private fun Hubbandfeld(band: Hubband, stichwort: String, abgeholt: Instant?, on
     val (titel, text) = Anzeige.band(band, stichwort) ?: return
     val (linie, flaeche) = when (band) {
         Hubband.AllesUebermittelt -> farbe.normalText to farbe.normalFlaeche
-        is Hubband.Offen -> farbe.bedienText to farbe.bedienFlaeche
+        is Hubband.Offen, is Hubband.BeimElw -> farbe.bedienText to farbe.bedienFlaeche
         Hubband.Vorgemerkt -> farbe.achtungText to farbe.achtungFlaeche
         is Hubband.Geloest ->
             if (band.grund == Loesegrund.VON_HAND) farbe.text2 to farbe.flaeche2 else farbe.alarmText to farbe.alarmFlaeche
@@ -625,7 +625,10 @@ private fun SendenSeite(sichtung: SichtungsModell) {
     }
 }
 
-/** Ein Einsatz der Liste: Stichwort, Ort, „Einsatz deiner Anmeldung“; nicht sendbar ausgegraut mit der führenden Stelle. */
+/**
+ * Ein Einsatz der Liste: Stichwort, Ort, „Einsatz deiner Anmeldung“; nicht sendbar ausgegraut mit der führenden Stelle,
+ * über den Hub an ein ELW mit der führenden Stelle und, wenn es sich nicht meldet, „ELW gerade nicht erreichbar“.
+ */
 @Composable
 private fun Zielzeile(ziel: Sendeziel, onClick: () -> Unit) {
     Row(
@@ -647,6 +650,10 @@ private fun Zielzeile(ziel: Sendeziel, onClick: () -> Unit) {
             if (!ziel.sendbar) {
                 ziel.gefuehrtVon?.let { Text(Anzeige.FUEHRT + it, style = Stil.klein, color = farbe.gedaempft) }
                 Text(Anzeige.NICHT_VON_HIER, style = Stil.klein, color = farbe.gedaempft)
+            } else if (ziel.vermittelt) {
+                // Über den Hub an das ELW (LLH-2450): wer führt, und ob es sich gerade meldet.
+                ziel.gefuehrtVon?.let { Text(Anzeige.FUEHRT + it, style = Stil.klein, color = farbe.gedaempft) }
+                if (!ziel.erreichbar) Text(Anzeige.NICHT_ERREICHBAR, style = Stil.klein, color = farbe.achtungText)
             }
         }
         if (ziel.sendbar) {

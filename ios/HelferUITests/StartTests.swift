@@ -594,6 +594,13 @@ final class StartTests: XCTestCase {
     }
 
     @MainActor
+    func testSichtungBeimElw() {
+        hellUndDunkel("sichtung-beim-elw", bild: "helfer-sichtung-beim-elw") { app in
+            XCTAssertTrue(self.element(app, "hub-band").waitForExistence(timeout: 15))
+        }
+    }
+
+    @MainActor
     func testSichtungHubstand() {
         hellUndDunkel("sichtung-hubstand", bild: "helfer-sichtung-hubstand") { app in
             XCTAssertTrue(self.element(app, "hub-band").waitForExistence(timeout: 15))

@@ -184,6 +184,62 @@ async fn unicode_leerzeichen_vor_dem_praefix_gilt_nicht() {
     }
 }
 
+/// LLH-2590: Eine Nachbar-Subdomain wirft ein Cookie mit Nicht-ASCII im Namen oder Wert zu. Früher
+/// verwarf `axum_extra` damit den ganzen `Cookie`-Kopf und die Person war abgemeldet. Jetzt
+/// verliert nur das kaputte Paar sich selbst, vor wie hinter dem Sitzungs-Cookie, mit und ohne TLS.
+#[tokio::test]
+async fn zugeworfenes_nicht_ascii_cookie_meldet_niemanden_ab() {
+    let (app, _pool) = setup_mit_pool().await;
+    for tls in [true, false] {
+        let (token, _) = anmelden(&app, tls, None).await;
+        let name = if tls { NEU } else { ALT };
+        for roh in [
+            format!("zugeworfen=a\u{2000}b; {name}={token}"),
+            format!("{name}={token}; zugeworfen=\u{00a0}"),
+            format!("gr\u{00fc}\u{00df}e=1; {name}={token}; \u{3000}x=2"),
+        ] {
+            let (status, _) = me(&app, tls, HeaderValue::from_bytes(roh.as_bytes()).unwrap()).await;
+            assert_eq!(status, StatusCode::OK, "tls={tls} {roh:?}");
+        }
+    }
+}
+
+/// LLH-2590: Auch Routen, die den `CookieJar` selbst ziehen, lesen den gesäuberten Kopf. Abmelden
+/// mit zugeworfenem Nicht-ASCII-Cookie beendet die Sitzung wirklich.
+#[tokio::test]
+async fn abmelden_trotz_nicht_ascii_cookie_beendet_die_sitzung() {
+    let (app, _pool) = setup_mit_pool().await;
+    let (token, _) = anmelden(&app, true, None).await;
+    let roh = format!("zugeworfen=\u{2000}; {NEU}={token}");
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/logout")
+                .header("x-forwarded-proto", "https")
+                .header(
+                    header::COOKIE,
+                    HeaderValue::from_bytes(roh.as_bytes()).unwrap(),
+                )
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert!(resp.status().is_success(), "{}", resp.status());
+    let geraeumt = set_cookies(&resp)
+        .iter()
+        .any(|z| z.starts_with(&format!("{NEU}=;")));
+    assert!(
+        geraeumt,
+        "Sitzungs-Cookie geräumt: {:?}",
+        set_cookies(&resp)
+    );
+    let (status, _) = me(&app, true, kopf(&format!("{NEU}={token}"))).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
 /// Übergang (Variante A): eine Sitzung von vor dem Update kommt unter TLS mit dem alten Namen,
 /// geht durch und bekommt dieselbe Sitzung als `__Host-` zurück; das alte Cookie wird gelöscht.
 /// Parallele Anfragen gehen im Fenster noch durch, danach zählt nur der neue Name.

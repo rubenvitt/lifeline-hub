@@ -1,4 +1,4 @@
-//! Sichtungen aus der Helfer-App (Zunder LLH-2444, ADR-0156, Entwurf LLH-2443).
+//! Sichtungen aus der Helfer-App (Zunder LLH-2444, ADR-0156, ADR-0184, Entwurf LLH-2443).
 //!
 //! Ersteintreffende sichten auf dem eigenen Handy, auch ohne Hub und ohne Einsatz. Später sendet
 //! die App die gesammelten Patienten und Sichtungen an einen Einsatz ihrer Organisation. Dieses
@@ -28,36 +28,37 @@ pub const SICHTUNGEN_MAX: usize = 50;
 /// Längste Notiz in Zeichen.
 pub const NOTIZ_MAX: usize = 200;
 
-/// Body einer Sendung (`POST …/triage`).
-#[derive(Debug, Deserialize, ToSchema)]
+/// Body einer Sendung (`POST …/triage`). Serialisierbar, weil der Hub eine Sendung an einen
+/// Einsatz, den ein ELW führt, in dieser Form weiterreicht (LLH-2450, ADR-0184).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SendungBody {
     /// Uhrzeit des Handys beim Senden; daraus der Versatz zur Uhr des Servers (E10).
     pub sent_at: String,
     /// Name „gesichtet von“ aus dem Profil; am geteilten Gerät leer. Über die Helfer-Kopplung
     /// gilt der Anzeigename der Kopplung.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub triaged_by: Option<String>,
     pub patients: Vec<PatientEingabe>,
 }
 
 /// Ein Patient der Sendung.
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PatientEingabe {
     pub client_id: String,
     /// PAT-Nummer der Tasche oder vorläufige Nummer des Handys.
     pub number: String,
     pub number_kind: NummerArt,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lat: Option<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lon: Option<f64>,
     pub triages: Vec<SichtungEingabe>,
 }
 
 /// Eine Sichtung eines Patienten.
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SichtungEingabe {
     pub client_id: String,
     /// `sk1` … `sk4`, `tot`, `unverletzt`; `null` = betroffen, nicht gesichtet (nur zuerst).
@@ -67,13 +68,13 @@ pub struct SichtungEingabe {
     pub at: String,
     /// Geführte Vorsichtung (LLH-2449): Kennung des Verfahrens in seiner Fassung, z. B.
     /// `prior-2018` (`src/helfer/vorsichtung.json`). Nur, wenn die Kategorie der Vorschlag war.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
     /// Schritt, an dem die Checkliste endete, oder `sonst`; nur mit `method`.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     /// Eine kritische Blutung wurde während der Vorsichtung gestoppt; nur mit `method`.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bleeding_controlled: Option<bool>,
 }
 
@@ -169,6 +170,17 @@ fn client_id(roh: &str) -> Result<String, AppError> {
 /// Prüft eine Sendung als Ganzes: ein ungültiger Patient weist alles ab (400), der Text nennt
 /// seine `client_id`.
 pub fn pruefe(body: SendungBody, jetzt: DateTime<Utc>) -> Result<Sendung, AppError> {
+    pruefe_mit(body, jetzt, true)
+}
+
+/// Prüft ein Stück, das der Hub weiterreicht (LLH-2450, ADR-0184), wie [`pruefe`], aber ohne
+/// Versatz: Der Hub hat die Zeiten beim Empfang schon auf seine Uhr umgerechnet (E10). Später als
+/// `jetzt` wird keine.
+pub fn pruefe_vermittelt(body: SendungBody, jetzt: DateTime<Utc>) -> Result<Sendung, AppError> {
+    pruefe_mit(body, jetzt, false)
+}
+
+fn pruefe_mit(body: SendungBody, jetzt: DateTime<Utc>, versatz: bool) -> Result<Sendung, AppError> {
     if body.patients.len() > PATIENTEN_MAX {
         return Err(AppError::Validation(format!(
             "Höchstens {PATIENTEN_MAX} Patienten je Sendung"
@@ -262,8 +274,12 @@ pub fn pruefe(body: SendungBody, jetzt: DateTime<Utc>) -> Result<Sendung, AppErr
                 client_id: sid,
                 kategorie,
                 vorsichtung,
-                zeitpunkt: korrigiere(&s.at, &body.sent_at, jetzt)
-                    .map_err(|_| abgewiesen(&pid, "Zeitpunkt ungültig"))?,
+                zeitpunkt: if versatz {
+                    korrigiere(&s.at, &body.sent_at, jetzt)
+                } else {
+                    zeit_utc(&s.at, "at").map(|t| crate::zeit::formatiere_utc(t.min(jetzt)))
+                }
+                .map_err(|_| abgewiesen(&pid, "Zeitpunkt ungültig"))?,
             });
         }
         sichtungen.sort_by(|a, b| a.zeitpunkt.cmp(&b.zeitpunkt));
@@ -363,7 +379,7 @@ pub fn etb_text(name: Option<&str>, b: &Bilanz) -> String {
 }
 
 /// Ergebnis je Patient in der Antwort.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Ergebnis {
     /// Neu angelegt.
@@ -379,8 +395,9 @@ pub enum Ergebnis {
     NotPresent,
 }
 
-/// Quittung je Patient.
-#[derive(Debug, Clone, Serialize, ToSchema)]
+/// Quittung je Patient. An einem Einsatz, den ein ELW führt (LLH-2450), sind `person_id` und
+/// `registration_number` die des ELW.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct PatientQuittung {
     pub client_id: String,
     pub person_id: i64,
@@ -390,7 +407,7 @@ pub struct PatientQuittung {
 }
 
 /// Antwort einer Sendung (200).
-#[derive(Debug, Clone, Serialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct SendungAntwort {
     pub patients: Vec<PatientQuittung>,
 }
@@ -804,15 +821,45 @@ pub async fn uebernehmen_tx(
 /// Meldet eine Übernahme nach dem Commit: ETB-Eintrag und berührte Personen live, höchstens
 /// ein SK-I-Hinweis je Sendung (E12). Kein Log mit Personendaten.
 pub async fn melden(state: &crate::app::AppState, einsatz_id: i64, akteur: i64, u: &Uebernahme) {
+    melden_mit(&state.pool, &state.live, einsatz_id, akteur, u).await;
+}
+
+/// [`melden`] ohne `AppState`, für das ELW, das ein vermitteltes Stück im Abgleich übernimmt
+/// (LLH-2450).
+pub async fn melden_mit(
+    pool: &sqlx::SqlitePool,
+    live: &crate::live::LiveHub,
+    einsatz_id: i64,
+    akteur: i64,
+    u: &Uebernahme,
+) {
+    use crate::benachrichtigung::{
+        Adressat, Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, Bezug,
+    };
     if let Some(etb_id) = u.etb_id {
-        state.live.publiziere(einsatz_id, etb_id);
+        live.publiziere(einsatz_id, etb_id);
     }
     for person_id in &u.personen {
-        crate::routes::einsatz_person::sse_person(state, einsatz_id, *person_id);
+        live.publiziere_objekt(
+            einsatz_id,
+            crate::live::LiveEvent::Person,
+            "person_id",
+            *person_id,
+        );
     }
     if let Some(person_id) = u.sk1 {
-        crate::routes::einsatz_person::melde_sichtung_eins(state, einsatz_id, person_id, akteur)
-            .await;
+        crate::benachrichtigung::melden(
+            pool,
+            live,
+            Anlass::neu(
+                einsatz_id,
+                BenachrichtigungArt::SichtungEins,
+                Bezug::neu(BenachrichtigungBezugTyp::Person, person_id),
+            )
+            .von(akteur)
+            .an(Adressat::ModulLeser("personen")),
+        )
+        .await;
     }
     tracing::info!(
         einsatz_id,

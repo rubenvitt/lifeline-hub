@@ -60,7 +60,14 @@ class SichtungSendenFaelleTest {
     private class Kopplung(val server: String, val einsatz_id: Long, val name: String)
 
     @Serializable
-    private class Erwartet(val weg: String, val server: String, val einsatz_id: Long, val sendbar: Boolean)
+    private class Erwartet(
+        val weg: String,
+        val server: String,
+        val einsatz_id: Long,
+        val sendbar: Boolean,
+        val vermittelt: Boolean = false,
+        val erreichbar: Boolean = true,
+    )
 
     @Serializable
     private class ZieleFall(
@@ -155,8 +162,8 @@ class SichtungSendenFaelleTest {
             val kopplung = fall.kopplung?.let { Kopplungsziel(it.server, it.einsatz_id, it.name) }
             val ziele = Sendeziel.liste(kopplung, fall.heimat, heimatZiele)
             assertEquals(
-                fall.erwartet.map { "${it.weg} ${it.server} ${it.einsatz_id} ${it.sendbar}" },
-                ziele.map { "${it.weg.wert} ${it.server} ${it.einsatzId} ${it.sendbar}" },
+                fall.erwartet.map { "${it.weg} ${it.server} ${it.einsatz_id} ${it.sendbar} ${it.vermittelt} ${it.erreichbar}" },
+                ziele.map { "${it.weg.wert} ${it.server} ${it.einsatzId} ${it.sendbar} ${it.vermittelt} ${it.erreichbar}" },
                 fall.beschreibung,
             )
         }

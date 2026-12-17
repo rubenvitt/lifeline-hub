@@ -23,7 +23,7 @@ use axum::http::header::{COOKIE, SET_COOKIE};
 use axum::http::HeaderValue;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use axum_extra::extract::cookie::{Cookie, CookieJar};
+use axum_extra::extract::cookie::Cookie;
 use sqlx::SqlitePool;
 
 /// Wie lange eine Sitzung nach dem ersten Umschreiben noch unter dem alten Namen kommen darf:
@@ -50,7 +50,7 @@ pub async fn cookie_uebergang(
     if !secure {
         return next.run(req).await;
     }
-    let jar = CookieJar::from_headers(req.headers());
+    let jar = crate::auth::cookie_kopf::jar(req.headers());
     if jar.get(SESSION_COOKIE_TLS).is_some() {
         return next.run(req).await;
     }

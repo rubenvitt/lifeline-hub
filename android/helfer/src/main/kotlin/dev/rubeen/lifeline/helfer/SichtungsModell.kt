@@ -192,6 +192,9 @@ class SichtungsModell(
 
     private val wiederholung = Wiederholung()
 
+    /** Abstand der Nachfrage beim Hub, solange das ELW noch nicht geantwortet hat (202, LLH-2450); eigener Zähler, kein Fehler. */
+    private val nachfrage = Wiederholung()
+
     /** Der geplante Lauf (Warten, dann Senden); eine laufende Sendung hängt nicht daran. */
     private var sendeplan: Job? = null
     private var isSendungUnterwegs = false
@@ -693,6 +696,7 @@ class SichtungsModell(
             Sendefolge.Quittiert -> {
                 if (meldung != null && meldung == sendemeldung) meldung = null
                 sendemeldung = null
+                nachfrage.zuruecksetzen()
                 // Was der Hub jetzt hat, gleich wieder abholen (Storno, fremde Sichtung).
                 scope.launch { holeStand() }
                 if (isUebergabeOffen) {
@@ -710,6 +714,13 @@ class SichtungsModell(
                     wiederholung.zuruecksetzen()
                     if (neu.offene.isNotEmpty()) scheduleSenden(0)
                 }
+            }
+            Sendefolge.Vermittelt -> {
+                // Beim ELW (LLH-2450): dieselben Patienten wieder senden, bis seine Quittung da ist.
+                if (meldung != null && meldung == sendemeldung) meldung = null
+                sendemeldung = null
+                wiederholung.zuruecksetzen()
+                scheduleSenden(nachfrage.naechsterAbstandS() * 1_000L)
             }
             Sendefolge.Wiederholen -> scheduleSenden(wiederholung.naechsterAbstandS() * 1_000L)
             // Wartet auf die Bestätigung ([kopplungBestaetigt]).
@@ -888,6 +899,12 @@ class SichtungsModell(
                 }
                 if (auftrag != null) l = l.nachSendung(auftrag, Sendefolge.Quittiert, quittungen)
             }
+            Testzustand.SICHTUNG_BEIM_ELW -> {
+                // Der Hub hat angenommen und reicht an das ELW weiter (LLH-2450); die Antwort fehlt noch.
+                val elw = ziel.copy(einsatzId = 9, stichwort = "Brand Lager", ort = null, gefuehrtVon = "ELW Nord", vermittelt = true)
+                l = l.verbinde(elw, bestaetigt = true, jetzt = um(17.0))
+                l.sendeauftrag(um(17.0), von)?.let { l = l.nachSendung(it, Sendefolge.Vermittelt, emptyList()) }
+            }
             Testzustand.SICHTUNG_VORGEMERKT -> {
                 val kopplung = ziel.copy(weg = Sendeweg.KOPPLUNG, server = "https://elw.local:8443/", ort = null)
                 l = l.verbinde(kopplung, bestaetigt = false, jetzt = um(17.0))
@@ -957,7 +974,12 @@ class SichtungsModell(
                     BEISPIEL_HUB,
                     listOf(
                         Heimatsendeziel(7, "MANV Bahnhof", "Bahnhofstraße 1", "2026-12-04 09:30:00", "Hub Musterstadt", true),
-                        Heimatsendeziel(9, "Brand Lager", null, "2026-12-04 09:10:00", "ELW Nord", false),
+                        // Zwei Einsätze, die ein ELW führt; der Hub reicht weiter (LLH-2450).
+                        Heimatsendeziel(9, "Brand Lager", null, "2026-12-04 09:10:00", "ELW Nord", false, relayable = true),
+                        Heimatsendeziel(
+                            11, "Unwetter Süd", "Am Deich", "2026-12-04 08:40:00", "ELW Süd", false,
+                            relayable = true, reachable = false,
+                        ),
                     ),
                 )
             }
@@ -965,7 +987,8 @@ class SichtungsModell(
                 ansicht = Ansicht.UEBERSICHT
                 uebergabe = l.uebergabeergebnis(quittungen)
             }
-            Testzustand.SICHTUNG_VORGEMERKT, Testzustand.SICHTUNG_NICHT_ZUSTELLBAR, Testzustand.SICHTUNG_HUBSTAND ->
+            Testzustand.SICHTUNG_VORGEMERKT, Testzustand.SICHTUNG_NICHT_ZUSTELLBAR, Testzustand.SICHTUNG_HUBSTAND,
+            Testzustand.SICHTUNG_BEIM_ELW ->
                 ansicht = Ansicht.UEBERSICHT
             Testzustand.SICHTUNG_STORNIERT -> {
                 ansicht = Ansicht.UEBERSICHT
@@ -1007,6 +1030,7 @@ class SichtungsModell(
             Testzustand.SICHTUNG_VERBUNDEN,
             Testzustand.SICHTUNG_VORGEMERKT,
             Testzustand.SICHTUNG_NICHT_ZUSTELLBAR,
+            Testzustand.SICHTUNG_BEIM_ELW,
             Testzustand.SICHTEN_LAGE,
             Testzustand.SICHTEN_GEFUEHRT,
             Testzustand.SICHTEN_VORSCHLAG,

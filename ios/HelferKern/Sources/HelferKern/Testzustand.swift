@@ -60,6 +60,8 @@ public enum Testzustand: String, CaseIterable, Sendable {
     case sichtungVerbunden = "sichtung-verbunden"
     case sichtungVorgemerkt = "sichtung-vorgemerkt"
     case sichtungNichtZustellbar = "sichtung-nicht-zustellbar"
+    // Der Hub reicht an das ELW weiter, das den Einsatz führt (LLH-2450): „beim ELW“.
+    case sichtungBeimElw = "sichtung-beim-elw"
     // Geführte Vorsichtung (LLH-2449): Lagefragen vor dem ersten geführten Patienten, eine Frage
     // von PRIOR, die Flächen mit dem Vorschlag und das Blatt „Vorsichtung“ über der Übersicht.
     case sichtenLage = "sichten-lage"

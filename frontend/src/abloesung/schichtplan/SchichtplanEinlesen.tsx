@@ -150,7 +150,7 @@ export default function SchichtplanEinlesen({
         footer={fuss}
         width={760}
         destroyOnHidden
-        maskClosable={false}
+        mask={{ closable: false }}
         closable={!uebernehmenMut.isPending}
       >
         <div data-lfh="schichtplan-einlesen">
