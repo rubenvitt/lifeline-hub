@@ -149,6 +149,12 @@ const SCHMAL_BLOCK_PX = 56;
 const ZUG_SCHWELLE_PX = 4;
 /** Marken näher am Rand stehen bündig. */
 const RAND_PX = 24;
+/**
+ * Ebenen im Raster, von unten nach oben. Die Postenspalte steht beim waagerechten Rollen fest und
+ * muss über allem liegen, was unter ihr durchrollt (LLH-2477). Das Raster isoliert seine Ebenen,
+ * sie reichen nicht über Kopf oder Menüs der Seite.
+ */
+const EBENE = { jetzt: 1, block: 2, schatten: 3, titel: 4 } as const;
 
 const AMPEL_TON: Record<Ampel, StatusTon> = {
   besetzt: 'normal',
@@ -403,7 +409,7 @@ export default function SchichtplanRaster({
   const titelZelle: CSSProperties = {
     position: 'sticky',
     left: 0,
-    zIndex: 2,
+    zIndex: EBENE.titel,
     width: TITEL_BREITE,
     minWidth: TITEL_BREITE,
     background: rollen.paneel,
@@ -432,6 +438,7 @@ export default function SchichtplanRaster({
         data-zug={schatten ? (schatten.kopie ? 'kopieren' : schatten.zug.art) : undefined}
         style={{
           overflowX: 'auto',
+          isolation: 'isolate',
           border: `1px solid ${rollen.linie}`,
           background: rollen.paneel,
           // Ein Zug markiert keinen Text.
@@ -490,6 +497,8 @@ export default function SchichtplanRaster({
                       ...titelZelle,
                       width: TITEL_BREITE + zeitBreite,
                       position: 'relative',
+                      // Sonst wäre die Zeile Rollbereich des Namens, und `sticky` griffe nie.
+                      overflow: 'visible',
                       minHeight: token.controlHeightSM,
                       ...kopfStil,
                       borderBottom: `1px solid ${rollen.linie}`,
@@ -607,7 +616,7 @@ export default function SchichtplanRaster({
                           border: `2px dashed ${schatten.pruefung === 'ok' || schatten.pruefung === 'unveraendert' ? rollen.bedien : rollen.alarm}`,
                           background: rollen.auswahlFlaeche,
                           pointerEvents: 'none',
-                          zIndex: 3,
+                          zIndex: EBENE.schatten,
                           ...schriftStil('meta'),
                           color: rollen.text,
                           paddingInline: token.paddingXS,
@@ -643,7 +652,7 @@ export default function SchichtplanRaster({
                 width: 2,
                 background: rollen.bedien,
                 pointerEvents: 'none',
-                zIndex: 1,
+                zIndex: EBENE.jetzt,
               }}
             />
           )}
@@ -764,7 +773,7 @@ function BlockKachel({
         justifyContent: 'center',
         lineHeight: 1.2,
         fontWeight: laeuft ? 600 : 400,
-        zIndex: 2,
+        zIndex: EBENE.block,
       }}
     >
       {breite < KURZ_BLOCK_PX ? (
