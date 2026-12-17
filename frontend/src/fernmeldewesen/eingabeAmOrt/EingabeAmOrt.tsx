@@ -362,7 +362,7 @@ function Darstellung({
         size="auto"
         title={titel}
         // Ein geänderter Entwurf schließt nicht beim Tippen daneben, nur über „Abbrechen“ oder ×.
-        maskClosable={!geaendert}
+        mask={{ closable: !geaendert }}
         onClose={onAbbrechen}
         destroyOnHidden
         styles={{ body: { paddingBlock: token.paddingSM } }}

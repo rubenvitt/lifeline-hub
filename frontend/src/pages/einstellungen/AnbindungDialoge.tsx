@@ -112,7 +112,7 @@ export function CodeDialog({
       open={code != null}
       title={code ? `Code für ${code.zugang.name}` : 'Code'}
       closable={false}
-      maskClosable={false}
+      mask={{ closable: false }}
       keyboard={false}
       footer={
         <Button type="primary" onClick={onFertig}>
@@ -174,7 +174,7 @@ export function WiderrufDialog({
       okButtonProps={{ danger: true, loading: laeuft }}
       cancelButtonProps={{ disabled: laeuft }}
       closable={!laeuft}
-      maskClosable={!laeuft}
+      mask={{ closable: !laeuft }}
       keyboard={!laeuft}
       onOk={() => zugang && onWiderrufen(zugang)}
       onCancel={() => {
