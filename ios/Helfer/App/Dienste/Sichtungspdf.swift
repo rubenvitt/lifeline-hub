@@ -92,13 +92,15 @@ enum Sichtungspdf {
                 zaehler.append("\(Anzeige.nichtGesichtet): \(b.zaehler.nichtGesichtet)")
             }
             y += schreibe(zaehler.joined(separator: "   "), schrift(12, fett: true, ziffern: true), x: rand, breite: breite) + 16
-            kopfzeile()
-            for z in b.zeilen {
+            /// Eine Zeile; die Kategorie aus dem Hub mit Marke, der Verbleib laut Hub im Verlauf
+            /// (LLH-2451).
+            func zeile(_ z: Berichtszeile, farbe: UIColor = .black) {
                 var notiz = z.notiz ?? ""
                 if let von = z.gesichtetVon { notiz += notiz.isEmpty ? "\(Anzeige.gesichtetVon)\(von)" : " · \(Anzeige.gesichtetVon)\(von)" }
+                var verlauf = z.isNachgesichtet ? "\(Anzeige.nachgesichtet) \(zeit(z.geaendert))" : "–"
+                if let v = z.verbleib { verlauf += "\n\(v)" }
                 let werte = [
-                    z.nummer, z.kategorie, zeit(z.erfasst),
-                    z.isNachgesichtet ? "\(Anzeige.nachgesichtet) \(zeit(z.geaendert))" : "–",
+                    z.nummer, z.isVomHub ? "\(z.kategorie) · \(Anzeige.hub)" : z.kategorie, zeit(z.erfasst), verlauf,
                     // Geführte Vorsichtung der letzten Sichtung (LLH-2449).
                     z.grund ?? "–", notiz,
                 ]
@@ -109,13 +111,22 @@ enum Sichtungspdf {
                 var x = rand
                 var hoehe: CGFloat = 0
                 for (i, (_, w)) in spalten.enumerated() {
-                    hoehe = max(hoehe, schreibe(werte[i], schrift(9.5, fett: i < 2, ziffern: i < 4), x: x, breite: w - 6))
+                    hoehe = max(hoehe, schreibe(werte[i], schrift(9.5, fett: i < 2, ziffern: i < 4), x: x, breite: w - 6, farbe: farbe))
                     x += w
                 }
                 y += hoehe + 3
                 UIColor(white: 0.9, alpha: 1).setFill()
                 UIRectFill(CGRect(x: rand, y: y, width: breite, height: 0.5))
                 y += 3
+            }
+
+            kopfzeile()
+            for z in b.zeilen { zeile(z) }
+            // Im Hub storniert: eigener Block, zählt nicht (R3).
+            if !b.stornierte.isEmpty {
+                if y > seite.height - rand - 60 { neueSeite() } else { y += 12 }
+                y += schreibe(Anzeige.imHubStorniert.uppercased(), schrift(9, fett: true), x: rand, breite: breite, farbe: .darkGray) + 4
+                for z in b.stornierte { zeile(z, farbe: .darkGray) }
             }
             y = max(y + 12, seite.height - rand - 14)
             if y > seite.height - rand { neueSeite() }

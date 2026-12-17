@@ -129,6 +129,13 @@ enum class Testzustand(val wert: String) {
     /** Seite „Vorsichtung“ über der Übersicht: Verfahren und „Immer geführt“. */
     SICHTUNG_VORSICHTUNG("sichtung-vorsichtung"),
 
+    // Rückkanal vom Hub (LLH-2451, wie iOS).
+    /** Übersicht mit Kategorie aus dem Hub, Abtransport, Storno und dem Stand am Band. */
+    SICHTUNG_HUBSTAND("sichtung-hubstand"),
+
+    /** Der Patient, den der Hub storniert hat: kein „Nachsichten“. */
+    SICHTUNG_STORNIERT("sichtung-storniert"),
+
     // Alarme (ADR-0176, wie iOS aus LLH-2569).
 
     /** Zuhause mit der Karte „Alarmierung“, Schalter an, ohne Hinweis. */

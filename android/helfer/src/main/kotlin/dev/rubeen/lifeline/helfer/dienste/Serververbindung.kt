@@ -116,6 +116,12 @@ interface Verbindung {
     /** Sichtung über die Kopplung (Sitzung); 403 `not_confirmed` vor der Bestätigung beendet sie nicht. */
     fun sichtungSendenKopplung(body: String): Rueckmeldung
 
+    /** Stand der eigenen Patienten im Hub (LLH-2451, Geräteschlüssel); es wird nichts geschrieben. */
+    fun sichtungsstand(einsatzId: Long, body: String): Rueckmeldung
+
+    /** Stand der eigenen Patienten im Einsatz der Kopplung (Sitzung, LLH-2451). */
+    fun sichtungsstandKopplung(body: String): Rueckmeldung
+
     // Alarme (ADR-0176, src/routes/helfer_alarm.rs): Geräteschlüssel an der Heimat.
 
     /** Offene Alarme des Geräts (`GET …/me/alarms`); der Gerätestrom wiederholt nichts. */
@@ -194,6 +200,13 @@ class Serververbindung(
         anfrage("POST", "api/helper-devices/me/incidents/$einsatzId/triage", body)
 
     override fun sichtungSendenKopplung(body: String): Rueckmeldung = anfrage("POST", "api/devices/me/triage", body)
+
+    // Rückkanal vom Hub (LLH-2451, src/helfer/sichtung_stand.rs).
+
+    override fun sichtungsstand(einsatzId: Long, body: String): Rueckmeldung =
+        anfrage("POST", "api/helper-devices/me/incidents/$einsatzId/triage/state", body)
+
+    override fun sichtungsstandKopplung(body: String): Rueckmeldung = anfrage("POST", "api/devices/me/triage/state", body)
 
     // Alarme (ADR-0176): nur mit Geräteschlüssel an der Heimat.
 

@@ -108,6 +108,8 @@ data class Sichtungspatient(
     @SerialName("changed_at") @Serializable(with = InstantAlsText::class) val geaendert: Instant,
     /** Quittung des Hubs der aktuellen Verbindung (LLH-2447); fehlt in älteren Ablagen. */
     @SerialName("receipt") val quittung: Hubquittung? = null,
+    /** Zuletzt abgeholter Stand im Hub (LLH-2451, `SichtungStand.kt`); fehlt ohne Abholen. */
+    @SerialName("hub_state") val hubstand: Hubstand? = null,
 ) {
     /** Kategorie der letzten Sichtung. */
     val kategorie: Sichtungskategorie? get() = sichtungen.lastOrNull()?.kategorie
@@ -118,7 +120,7 @@ data class Sichtungspatient(
     val verlauf: List<Sichtungseintrag> get() = sichtungen.asReversed()
 }
 
-/** Zähler je Kategorie der letzten Sichtung. */
+/** Zähler je geltender Kategorie (LLH-2451, R2); Stornierte zählen nicht. */
 data class Sichtungszaehler(val je: Map<Sichtungskategorie, Int> = emptyMap(), val nichtGesichtet: Int = 0) {
     operator fun get(k: Sichtungskategorie): Int = je[k] ?: 0
 }
@@ -149,6 +151,12 @@ enum class Sichtungsfehler(val code: String) {
     NICHT_GESICHTET_NUR_ZUERST("nicht_gesichtet_nur_zuerst"),
     ZU_VIELE_SICHTUNGEN("zu_viele_sichtungen"),
     LAGE_VOLL("lage_voll"),
+
+    /** Im Hub storniert; der Hub nimmt keine Sichtung mehr an (LLH-2451, R3). */
+    STORNIERT("storniert"),
+
+    /** Laut Hub nicht mehr vor Ort (R4). */
+    NICHT_VOR_ORT("nicht_vor_ort"),
 }
 
 /** Ergebnis einer Änderung an der Sichtungslage. */
@@ -178,6 +186,10 @@ data class Berichtszeile(
     val gesichtetVon: String?,
     /** Grund der geführten Vorsichtung der letzten Sichtung („PRIOR: Atemstörung“, LLH-2449). */
     val grund: String? = null,
+    /** Die Kategorie kommt aus dem Hub (LLH-2451, R1). */
+    val isVomHub: Boolean = false,
+    /** Laut Hub nicht mehr vor Ort („abtransportiert“ …, R4). */
+    val verbleib: String? = null,
 )
 
 /** Inhalt des PDF: Zähler und Liste, die zuletzt geänderten Patienten zuerst. */
@@ -188,6 +200,8 @@ data class Sichtungsbericht(
     val zaehler: Sichtungszaehler,
     val patientenAnzahl: Int,
     val zeilen: List<Berichtszeile>,
+    /** Im Hub storniert, eigener Block (LLH-2451, R3); zählt nicht. */
+    val stornierte: List<Berichtszeile> = emptyList(),
 )
 
 /** Frische `client_id`; Tests legen sie fest. */
@@ -218,6 +232,8 @@ data class Sichtungslage(
     @SerialName("hub") val verbindung: Hubverbindung? = null,
     /** Verfahren, deren Lagefragen schon gezeigt wurden (LLH-2449, E4); fehlt in älteren Ablagen. */
     @SerialName("situation_checked") val lagefragenGezeigt: List<String> = emptyList(),
+    /** Zuletzt vom Hub abgeholt (LLH-2451, R6); fehlt ohne Abholen. */
+    @SerialName("hub_fetched_at") @Serializable(with = InstantAlsText::class) val hubAbgeholt: Instant? = null,
 ) {
     // Nummern
 
@@ -234,12 +250,16 @@ data class Sichtungslage(
 
     fun patient(clientId: String): Sichtungspatient? = patienten.firstOrNull { it.clientId == clientId }
 
-    /** Patient zu einer Nummer, wie sie angezeigt wird oder eingegeben wurde. */
+    /**
+     * Patient zu einer Nummer, wie sie angezeigt wird oder eingegeben wurde. Im Hub Stornierte zählen
+     * nicht: dieselbe Nummer erfasst neu (LLH-2451, R3).
+     */
     fun patientZuNummer(nummer: String): Sichtungspatient? {
         val roh = nummer.trim()
-        patienten.firstOrNull { it.art == NummerArt.PROVISIONAL && it.nummer == roh }?.let { return it }
+        val aktive = patienten.filter { !it.isStorniert }
+        aktive.firstOrNull { it.art == NummerArt.PROVISIONAL && it.nummer == roh }?.let { return it }
         val auf = aufbereitet(roh)
-        return patienten.firstOrNull { it.art == NummerArt.PAT && it.nummer == auf }
+        return aktive.firstOrNull { it.art == NummerArt.PAT && it.nummer == auf }
     }
 
     /** Wohin ein gescannter oder eingetippter Text führt: eine bekannte Nummer öffnet den Patienten. */
@@ -255,7 +275,8 @@ data class Sichtungslage(
             val je = mutableMapOf<Sichtungskategorie, Int>()
             var nicht = 0
             for (p in patienten) {
-                val k = p.kategorie
+                if (p.isStorniert) continue
+                val k = p.geltendeKategorie
                 if (k == null) nicht++ else je[k] = (je[k] ?: 0) + 1
             }
             return Sichtungszaehler(je, nicht)
@@ -329,6 +350,8 @@ data class Sichtungslage(
         if (i < 0) return abgewiesen(Sichtungsfehler.UNBEKANNT)
         if (kategorie == null) return abgewiesen(Sichtungsfehler.NICHT_GESICHTET_NUR_ZUERST)
         val p = patienten[i]
+        if (p.isStorniert) return abgewiesen(Sichtungsfehler.STORNIERT)
+        if (!p.nimmtSichtung) return abgewiesen(Sichtungsfehler.NICHT_VOR_ORT)
         if (p.sichtungen.size >= SICHTUNGEN_MAX) return abgewiesen(Sichtungsfehler.ZU_VIELE_SICHTUNGEN)
         val eintrag = Sichtungseintrag.mit(neueId.neu(), kategorie, jetzt, vorschlag?.vorsichtungFuer(kategorie))
         val neu = p.copy(sichtungen = p.sichtungen + eintrag, geaendert = jetzt)
@@ -364,25 +387,34 @@ data class Sichtungslage(
 
     // Bericht und Ablage
 
-    fun bericht(jetzt: Instant): Sichtungsbericht = Sichtungsbericht(
-        titel = "${Anzeige.SICHTUNG} $kuerzel",
-        begonnen = begonnen,
-        stand = jetzt,
-        zaehler = zaehler,
-        patientenAnzahl = patienten.size,
-        zeilen = liste.map {
-            Berichtszeile(
-                nummer = it.nummer,
-                kategorie = Anzeige.kategorie(it.kategorie),
-                erfasst = it.erfasst,
-                geaendert = it.geaendert,
-                isNachgesichtet = it.isNachgesichtet,
-                notiz = it.notiz,
-                gesichtetVon = it.gesichtetVon,
-                grund = it.sichtungen.lastOrNull()?.vorsichtung?.let(Vorsichtungsverfahren::beschreibung),
+    /** Mit geltender Kategorie (LLH-2451, R1), Stornierte im eigenen Block (R3). */
+    fun bericht(jetzt: Instant): Sichtungsbericht {
+        fun zeile(p: Sichtungspatient): Berichtszeile {
+            val vomHub = p.isKategorieVomHub
+            return Berichtszeile(
+                nummer = p.nummer,
+                kategorie = Anzeige.kategorie(p.geltendeKategorie),
+                erfasst = p.erfasst,
+                geaendert = p.geaendert,
+                isNachgesichtet = p.isNachgesichtet,
+                notiz = p.notiz,
+                gesichtetVon = p.gesichtetVon,
+                grund = if (vomHub) null else p.sichtungen.lastOrNull()?.vorsichtung?.let(Vorsichtungsverfahren::beschreibung),
+                isVomHub = vomHub,
+                verbleib = p.verbleib?.let(Anzeige::verbleib),
             )
-        },
-    )
+        }
+        val (stornierte, aktive) = liste.partition { it.isStorniert }
+        return Sichtungsbericht(
+            titel = "${Anzeige.SICHTUNG} $kuerzel",
+            begonnen = begonnen,
+            stand = jetzt,
+            zaehler = zaehler,
+            patientenAnzahl = gezaehltePatienten,
+            zeilen = aktive.map(::zeile),
+            stornierte = stornierte.map(::zeile),
+        )
+    }
 
     /** JSON der Ablage (vor der Verschlüsselung in der App), Zeiten als ISO-8601 in UTC. */
     fun kodiert(): String = json.encodeToString(serializer(), this)

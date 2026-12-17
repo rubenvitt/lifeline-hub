@@ -13,6 +13,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
 import dev.rubeen.lifeline.helferkern.Anzeige
+import dev.rubeen.lifeline.helferkern.Berichtszeile
 import dev.rubeen.lifeline.helferkern.Sichtungsbericht
 import dev.rubeen.lifeline.helferkern.Sichtungskategorie
 import java.io.File
@@ -140,15 +141,16 @@ object Sichtungspdf {
         val zaehler = Sichtungskategorie.entries.map { "${Anzeige.kategorie(it)}: ${b.zaehler[it]}" }.toMutableList()
         if (b.zaehler.nichtGesichtet > 0) zaehler += "${Anzeige.NICHT_GESICHTET}: ${b.zaehler.nichtGesichtet}"
         y += schreibe(zaehler.joinToString("   "), stift(12f, fett = true), RAND, breite) + 16
-        kopfzeile()
-        for (z in b.zeilen) {
+        // Eine Zeile; die Kategorie aus dem Hub mit Marke, der Verbleib laut Hub im Verlauf (LLH-2451).
+        fun zeile(z: Berichtszeile, farbe: Int = Color.BLACK) {
             var notiz = z.notiz.orEmpty()
             z.gesichtetVon?.let { von -> notiz += if (notiz.isEmpty()) "${Anzeige.GESICHTET_VON}$von" else " · ${Anzeige.GESICHTET_VON}$von" }
             val werte = listOf(
                 z.nummer,
-                z.kategorie,
+                if (z.isVomHub) "${z.kategorie} · ${Anzeige.HUB}" else z.kategorie,
                 zeit(z.erfasst),
-                if (z.isNachgesichtet) "${Anzeige.NACHGESICHTET} ${zeit(z.geaendert)}" else "–",
+                (if (z.isNachgesichtet) "${Anzeige.NACHGESICHTET} ${zeit(z.geaendert)}" else "–") +
+                    (z.verbleib?.let { "\n$it" } ?: ""),
                 // Geführte Vorsichtung der letzten Sichtung (LLH-2449).
                 z.grund ?: "–",
                 notiz,
@@ -160,12 +162,21 @@ object Sichtungspdf {
             var x = RAND
             var hoehe = 0f
             spalten.forEachIndexed { i, (_, w) ->
-                hoehe = maxOf(hoehe, schreibe(werte[i], stift(9.5f, fett = i < 2), x, w - 6))
+                hoehe = maxOf(hoehe, schreibe(werte[i], stift(9.5f, fett = i < 2, farbe = farbe), x, w - 6))
                 x += w
             }
             y += hoehe + 3
             linie(Color.rgb(230, 230, 230))
             y += 3
+        }
+
+        kopfzeile()
+        for (z in b.zeilen) zeile(z)
+        // Im Hub storniert: eigener Block, zählt nicht (R3).
+        if (b.stornierte.isNotEmpty()) {
+            if (y > HOEHE - RAND - 60) neueSeite() else y += 12
+            y += schreibe(Anzeige.IM_HUB_STORNIERT.uppercase(), stift(9f, fett = true, farbe = Color.DKGRAY), RAND, breite) + 4
+            for (z in b.stornierte) zeile(z, Color.DKGRAY)
         }
         y = maxOf(y + 12, HOEHE - RAND - 14)
         if (y > HOEHE - RAND) neueSeite()

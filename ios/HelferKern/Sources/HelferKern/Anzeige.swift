@@ -416,6 +416,19 @@ public enum Anzeige {
     public static let nochNichtBeimHub = "Noch nicht beim Hub: "
     public static let hubNimmtNicht = "Der Hub hat die Sichtungen nicht angenommen."
 
+    // Rückkanal vom Hub (LLH-2451).
+    /// Marke an einer Kategorie aus dem Hub; Anfang des abgeholten Stands am Band („Hub 14:32“).
+    public static let hub = "Hub"
+    /// Eintrag im Verlauf eines Patienten für die Sichtung aus dem Hub.
+    public static let imHub = "im Hub"
+    public static let storniert = "storniert"
+    public static let abtransportiert = "abtransportiert"
+    public static let abgemeldet = "abgemeldet"
+    public static let vermisst = "vermisst"
+    /// Überschrift des Blocks der Stornierten im PDF.
+    public static let imHubStorniert = "Im Hub storniert"
+    public static let nimmtKeineSichtung = "Der Hub nimmt für diesen Patienten keine Sichtung mehr an."
+
     // Geführte Vorsichtung (LLH-2449).
     public static let vorsichtung = "Vorsichtung"
     public static let gefuehrt = "Geführt"
@@ -526,6 +539,17 @@ public enum Anzeige {
         case .nichtGesichtetNurZuerst: nummerUngueltig
         case .zuVieleSichtungen: zuVieleSichtungen
         case .lageVoll: lageVoll
+        case .storniert, .nichtVorOrt: nimmtKeineSichtung
+        }
+    }
+
+    /// Marke für den Verbleib laut Hub; leer, solange der Patient vor Ort ist.
+    public static func verbleib(_ v: Hubverbleib) -> String {
+        switch v {
+        case .vorOrt: ""
+        case .abtransportiert: abtransportiert
+        case .abgemeldet: abgemeldet
+        case .vermisst: vermisst
         }
     }
 }

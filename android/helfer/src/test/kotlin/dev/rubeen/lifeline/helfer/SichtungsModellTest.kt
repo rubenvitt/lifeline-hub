@@ -20,6 +20,11 @@ import dev.rubeen.lifeline.helferkern.Vorsichtungseinstellung
 import dev.rubeen.lifeline.helferkern.Vorsichtungsgang
 import dev.rubeen.lifeline.helferkern.Zustellung
 import dev.rubeen.lifeline.helferkern.band
+import dev.rubeen.lifeline.helferkern.geltendeKategorie
+import dev.rubeen.lifeline.helferkern.gezaehltePatienten
+import dev.rubeen.lifeline.helferkern.isKategorieVomHub
+import dev.rubeen.lifeline.helferkern.isStorniert
+import dev.rubeen.lifeline.helferkern.nimmtSichtung
 import dev.rubeen.lifeline.helferkern.offene
 import dev.rubeen.lifeline.helferkern.zustellung
 import dev.rubeen.lifeline.kern.ServerAdresse
@@ -29,6 +34,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -864,5 +870,112 @@ class SichtungsModellTest {
         assertEquals(Sichtungskategorie.SK1, vorschlag.gang?.vorschlag?.kategorie)
         assertTrue(vorschlag.gang?.blutungGestoppt == true)
         assertTrue(modell(null).apply { zeige(Testzustand.SICHTUNG_VORSICHTUNG) }.isVorsichtungOffen)
+    }
+
+    // Stand vom Hub (LLH-2451)
+
+    private fun standAntwort(server: Instant, vararg patienten: String) =
+        Rueckmeldung(200, """{"server_time":"$server","patients":[${patienten.joinToString(",")}]}""")
+
+    private fun standPatient(
+        clientId: String,
+        nr: String,
+        kategorie: String,
+        um: Instant,
+        eigene: Boolean,
+        storniert: Boolean = false,
+        verbleib: String = "present",
+    ) = """{"client_id":"$clientId","registration_number":"$nr","category":"$kategorie","triaged_at":"$um",""" +
+        """"own":$eigene,"cancelled":$storniert,"whereabouts":"$verbleib","accepts_triage":${!storniert && verbleib == "present"}}"""
+
+    @Test
+    fun `nach der Quittung holt das Modell den Stand ab, Hub-Sichtung und Storno gelten`() {
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        dienste.antworten["sendeziele"] = Rueckmeldung(
+            200,
+            """[{"id":7,"keyword":"MANV Bahnhof","started_at":"2026-12-04 09:30:00","sendable":true}]""",
+        )
+        val probe = Probe()
+        val m = sender(probe) { Sendezugang(heimat = heimat) }
+        m.anHubSenden()
+        warte()
+        val ziel = checkNotNull(m.sendeziele).single()
+        val (a, b) = checkNotNull(m.lage).patienten
+        uhr = start.plusSeconds(300)
+        // Die Uhr des Servers geht eine Minute nach: die Hub-Sichtung liegt auf dem Handy bei +240 s.
+        val server = uhr.minusSeconds(60)
+        dienste.antworten["sichtungSenden"] = quittiert(m)
+        dienste.antworten["sichtungsstand:7"] = standAntwort(
+            server,
+            standPatient(a.clientId, "R-1", "sk2", server.minusSeconds(60), eigene = false),
+            standPatient(b.clientId, "R-2", "sk3", start, eigene = true, storniert = true),
+        )
+        m.senden(ziel)
+        warte()
+
+        val anfrage = dienste.anfragen("sichtungsstand:7").single()
+        assertEquals("llh_hg_geheim", anfrage.schluessel)
+        assertEquals(listOf(a.clientId, b.clientId), gesendet(anfrage.body))
+        val lage = checkNotNull(m.lage)
+        val hubA = checkNotNull(lage.patient(a.clientId))
+        assertEquals(Sichtungskategorie.SK2, hubA.geltendeKategorie)
+        assertTrue(hubA.isKategorieVomHub)
+        assertEquals(uhr.minusSeconds(60), hubA.hubstand?.gesichtet)
+        assertEquals("die eigene Sichtung bleibt unberührt", 1, hubA.sichtungen.size)
+        assertTrue(checkNotNull(lage.patient(b.clientId)).isStorniert)
+        assertEquals(1, lage.gezaehltePatienten)
+        assertEquals(uhr, lage.hubAbgeholt)
+        assertEquals("abgeholt ist keine Änderung (R7)", a.geaendert, hubA.geaendert)
+        assertEquals("die Ablage hält den Stand", lage, probe.gespeichert.last())
+        assertTrue("Stand ist nichts zu senden", lage.offene.isEmpty())
+    }
+
+    @Test
+    fun `abgeholt wird nur im Vordergrund und nur verbunden, 404 loest die Verbindung`() = runBlocking {
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        dienste.antworten["sendeziele"] = Rueckmeldung(
+            200,
+            """[{"id":7,"keyword":"MANV Bahnhof","started_at":"2026-12-04 09:30:00","sendable":true}]""",
+        )
+        val probe = Probe()
+        val m = sender(probe) { Sendezugang(heimat = heimat) }
+        m.holeStand()
+        assertTrue("noch nicht verbunden: nichts abzuholen", dienste.anfragen("sichtungsstand:7").isEmpty())
+
+        m.anHubSenden()
+        warte()
+        dienste.antworten["sichtungSenden"] = quittiert(m)
+        m.senden(checkNotNull(m.sendeziele).single())
+        warte()
+        val nachSenden = dienste.anfragen("sichtungsstand:7").size
+
+        m.vordergrund(false)
+        m.holeStand()
+        assertEquals("im Hintergrund kein Abholen", nachSenden, dienste.anfragen("sichtungsstand:7").size)
+
+        m.vordergrund(true)
+        warte()
+        dienste.antworten["sichtungsstand:7"] = Rueckmeldung(404, """{"error":"Einsatz nicht gefunden"}""")
+        m.holeStand()
+        warte()
+        assertTrue(dienste.anfragen("sichtungsstand:7").size > nachSenden)
+        assertEquals(Verbindungsstand.GELOEST, m.lage?.verbindung?.stand)
+    }
+
+    @Test
+    fun `die Testzustaende zeigen Hub-Stand und Storno`() {
+        val hubstand = modell(null).apply { zeige(Testzustand.SICHTUNG_HUBSTAND) }
+        val lage = checkNotNull(hubstand.lage)
+        assertTrue(lage.patienten.any { it.isKategorieVomHub })
+        assertTrue(lage.patienten.any { it.isStorniert })
+        assertNotNull(lage.hubAbgeholt)
+        assertEquals(SichtungsModell.Ansicht.UEBERSICHT, hubstand.ansicht)
+
+        val storniert = modell(null).apply { zeige(Testzustand.SICHTUNG_STORNIERT) }
+        val p = checkNotNull(storniert.offenerPatient?.let { storniert.lage?.patient(it) })
+        assertTrue(p.isStorniert)
+        assertFalse(p.nimmtSichtung)
     }
 }

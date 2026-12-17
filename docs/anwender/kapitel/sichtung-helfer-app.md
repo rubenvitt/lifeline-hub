@@ -2,7 +2,7 @@
 titel: Sichtung mit der Helfer-App
 gruppen: [alle, geraete]
 reihenfolge: 767
-quellen: [ios/HelferKern/Sources/HelferKern/Sichtung.swift, ios/HelferKern/Sources/HelferKern/SichtungSenden.swift, ios/Helfer/App/Seiten/SichtungSeiten.swift, ios/Helfer/App/Modell/SichtungsModell.swift, ios/Helfer/App/Dienste/Sichtungsablage.swift, ios/Helfer/App/Dienste/Sichtungspdf.swift, ios/Helfer/App/Dienste/Fundortdienst.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Sichtung.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/SichtungSenden.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Anzeige.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/SichtungSeiten.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungsablage.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungspdf.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Fundortmessung.kt, src-tauri/faelle/helfer-sichtung.json, src/helfer/vorsichtung.json, ios/HelferKern/Sources/HelferKern/Vorsichtung.swift, ios/Helfer/App/Seiten/VorsichtungSeiten.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Vorsichtung.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/VorsichtungSeiten.kt, frontend/src/personen/vorsichtung.ts, src/helfer/sichtung.rs, src/routes/helfer_geraet.rs, src/routes/helfer.rs, frontend/src/personen/PersonVerlauf.tsx]
+quellen: [ios/HelferKern/Sources/HelferKern/Sichtung.swift, ios/HelferKern/Sources/HelferKern/SichtungSenden.swift, ios/Helfer/App/Seiten/SichtungSeiten.swift, ios/Helfer/App/Modell/SichtungsModell.swift, ios/Helfer/App/Dienste/Sichtungsablage.swift, ios/Helfer/App/Dienste/Sichtungspdf.swift, ios/Helfer/App/Dienste/Fundortdienst.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Sichtung.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/SichtungSenden.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Anzeige.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/SichtungSeiten.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungsablage.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungspdf.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Fundortmessung.kt, src-tauri/faelle/helfer-sichtung.json, src/helfer/vorsichtung.json, ios/HelferKern/Sources/HelferKern/Vorsichtung.swift, ios/Helfer/App/Seiten/VorsichtungSeiten.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Vorsichtung.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/VorsichtungSeiten.kt, frontend/src/personen/vorsichtung.ts, src/helfer/sichtung.rs, src/helfer/sichtung_stand.rs, ios/HelferKern/Sources/HelferKern/SichtungStand.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/SichtungStand.kt, src/routes/helfer_geraet.rs, src/routes/helfer.rs, frontend/src/personen/PersonVerlauf.tsx]
 ---
 
 ## Überblick
@@ -124,6 +124,31 @@ Der Hub kennt keinen passenden Einsatz.
    Grund darunter, etwa „Der Einsatz ist beendet oder nicht mehr erreichbar.“ „Erneut an Hub
    senden“ öffnet die Liste der Einsätze wieder.
 
+### Was der Hub zurückmeldet
+
+Solange die App mit dem Einsatz verbunden und geöffnet ist, holt sie jede Minute ab, was der Hub
+zu ihren übermittelten Patienten weiß. Rechts im Band steht, wann zuletzt: „Hub 14:32“. Ohne Netz
+bleibt der letzte Stand mit dieser Uhrzeit stehen.
+
+1. Hat der Hub einen Patienten später gesichtet als dieses Handy, zeigt die Zeile die Kategorie
+   aus dem Hub mit der Marke „Hub“; die Zähler zählen ihn dort. Im Verlauf des Patienten steht die
+   Sichtung des Hubs mit „im Hub“. Sichtet das Handy danach selbst nach, gilt wieder diese
+   Sichtung.
+
+   ![Übersicht mit einem Patienten in der Kategorie aus dem Hub, Marke „Hub“, einem abtransportierten und einem stornierten Patienten](../bilder/sichtung-helfer-app/sichtung-hubstand.png)
+
+### Storno und Verbleib aus dem Hub
+
+1. Ist ein Patient im Hub storniert, ist die Zeile durchgestrichen und trägt „storniert“; die
+   Zähler und das PDF zählen ihn nicht mehr mit. Wird dieselbe PAT-Nummer danach wieder
+   eingegeben, legt die App einen neuen Patienten an.
+2. Ist ein Patient nicht mehr vor Ort, trägt die Zeile „abtransportiert“, „abgemeldet“ oder
+   „vermisst“; er zählt weiter mit.
+3. Bei einem stornierten oder nicht mehr anwesenden Patienten steht auf seiner Seite statt
+   „Nachsichten“ der Hinweis „Der Hub nimmt für diesen Patienten keine Sichtung mehr an.“
+
+   ![Seite eines im Hub stornierten Patienten mit dem Hinweis statt „Nachsichten“](../bilder/sichtung-helfer-app/sichtung-storniert.png)
+
 ## Hintergrund
 
 ### Wer senden darf und wohin
@@ -187,11 +212,15 @@ Die App sendet ihre Uhrzeit mit; der Hub rechnet jeden Zeitpunkt um den Untersch
 Uhr um. Eine Sichtung behält so ihren echten Zeitpunkt, auch wenn er vor dem Beginn des Einsatzes
 liegt; die Erfassung der Person zählt frühestens ab dem Einsatzbeginn.
 
-### Nur eine Richtung
+### Was zurückkommt
 
-Was im Hub geschieht, kommt nicht aufs Handy zurück: Eine Nachsichtung, Berichtigung oder
-Stornierung im Hub zeigt die App nicht. „Nicht mehr senden“ löst nur die Verbindung am Handy;
-im Hub bleibt alles stehen.
+Die App fragt nur nach den Patienten, die der Hub ihr schon quittiert hat, und nur mit den
+Kennungen, die sie selbst vergeben hat. Zurück kommen Registriernummer, die aktuelle Kategorie im
+Hub mit Uhrzeit, ob sie von diesem Handy stammt, Storno und Verbleib (vor Ort, abtransportiert,
+abgemeldet, vermisst); keine Namen, keine Notizen anderer, kein Ziel eines Transports. Was der Hub
+meldet, bleibt eine Anzeige: Die App sendet es nie zurück, und Abholen verlängert die Frist
+nicht. Über einen ELW, dessen Einsatz der Hub nur spiegelt, holt die App nichts ab.
+„Nicht mehr senden“ löst nur die Verbindung am Handy; im Hub bleibt alles stehen.
 
 ### Fristen
 

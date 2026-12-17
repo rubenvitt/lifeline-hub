@@ -2014,7 +2014,7 @@ final class HelferModell {
         case .sichtungZuhause, .sichtenNummer, .sichtenKategorie, .sichtenGespeichert,
             .sichtungUebersicht, .sichtungPatient, .sichtungBeenden, .sichtungSenden, .sichtungVerbunden,
             .sichtungVorgemerkt, .sichtungNichtZustellbar, .sichtenLage, .sichtenGefuehrt, .sichtenVorschlag,
-            .sichtungVorsichtung:
+            .sichtungVorsichtung, .sichtungHubstand, .sichtungStorniert:
             anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             freischaltung = .freigeschaltet
             katalog = Beispiel.katalog
