@@ -79,6 +79,10 @@ pub struct FachebenenState {
     /// eine eigene Instanz austauschbar. Tests lenken sie über
     /// [`FachebenenState::mit_wetter_basis_url`] auf einen Stub.
     pub wetter_basis_url: Arc<str>,
+    /// Wetter-Doppel der e2e-Suite (LLH-2523): statt Bright Sky feste Antworten ohne Warnung
+    /// (`crate::wetter::doppel`). Nur über [`FachebenenState::mit_wetter_doppel`], das es nur in
+    /// Debug-Builds gibt.
+    pub wetter_doppel: bool,
     /// Letzter gescheiterter Wetterabruf je Cache-Schlüssel, getrennt von
     /// [`Self::pegel_fehlschlag`]: ein Ausfall von Bright Sky sperrt keine Pegelstation.
     pub wetter_fehlschlag: Arc<Mutex<HashMap<String, Instant>>>,
@@ -132,6 +136,7 @@ impl FachebenenState {
             pegel_basis_url: Arc::from(PEGELONLINE_BASIS_URL),
             pegel_fehlschlag: Arc::new(Mutex::new(HashMap::new())),
             wetter_basis_url: Arc::from(BRIGHTSKY_BASIS_URL),
+            wetter_doppel: false,
             wetter_fehlschlag: Arc::new(Mutex::new(HashMap::new())),
             nina_basis_url: Arc::from(NINA_BASIS_URL),
             abgeschaltet: Arc::from([]),
@@ -155,6 +160,17 @@ impl FachebenenState {
     pub fn mit_wetter_basis_url(mut self, url: &str) -> Self {
         self.wetter_basis_url = Arc::from(url.trim_end_matches('/'));
         self
+    }
+
+    /// Schaltet das Wetter-Doppel zu (`--wetter-doppel`, LLH-2523): kein Abruf bei Bright Sky,
+    /// feste Antworten ohne Warnung. Nur in einem Debug-Build; im Release-Build immer `None`,
+    /// damit kein Produktivbinary eine amtliche Warnung verschluckt.
+    pub fn mit_wetter_doppel(mut self) -> Option<Self> {
+        if !cfg!(debug_assertions) {
+            return None;
+        }
+        self.wetter_doppel = true;
+        Some(self)
     }
 
     /// Schaltet die genannten Fachebenen ab (LLH-2104).

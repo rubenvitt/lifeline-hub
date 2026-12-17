@@ -40,6 +40,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::SqlitePool;
 
+use super::doppel;
 use super::quelle::{
     frische_messung, gueltige, kommende_stunden, parse_alerts, parse_current_weather, parse_weather,
 };
@@ -109,6 +110,8 @@ struct Teil<T> {
     obergrenze_s: i64,
     url: fn(&str, &GerundeterOrt, DateTime<Utc>) -> String,
     parse: fn(&Value) -> Option<T>,
+    /// Feste Antwort des Wetter-Doppels der e2e-Suite (`super::doppel`, LLH-2523).
+    doppel: fn(&GerundeterOrt, DateTime<Utc>) -> Value,
 }
 
 const WARNUNGEN: Teil<Warnlage> = Teil {
@@ -117,6 +120,7 @@ const WARNUNGEN: Teil<Warnlage> = Teil {
     obergrenze_s: OBERGRENZE_WARNUNGEN_S,
     url: |basis, ort, _| warnungen_url(basis, ort),
     parse: parse_warnlage,
+    doppel: doppel::alerts,
 };
 
 const VORHERSAGE: Teil<WetterVorhersage> = Teil {
@@ -125,6 +129,7 @@ const VORHERSAGE: Teil<WetterVorhersage> = Teil {
     obergrenze_s: OBERGRENZE_VORHERSAGE_S,
     url: vorhersage_url,
     parse: parse_weather,
+    doppel: doppel::weather,
 };
 
 const AKTUELL: Teil<WetterAktuell> = Teil {
@@ -133,6 +138,7 @@ const AKTUELL: Teil<WetterAktuell> = Teil {
     obergrenze_s: OBERGRENZE_AKTUELL_S,
     url: |basis, ort, _| aktuell_url(basis, ort),
     parse: parse_current_weather,
+    doppel: doppel::current_weather,
 };
 
 /// Cache-Schlüssel (zugleich In-flight- und Abkühlungsschlüssel).
@@ -240,25 +246,41 @@ fn beanspruche(fe: &FachebenenState, key: &str) -> Option<InflightFreigabe> {
     })
 }
 
+/// Woher ein Teil kommt: von Bright Sky oder fest aus dem Wetter-Doppel (LLH-2523).
+enum Bezug {
+    Netz {
+        client: reqwest::Client,
+        url: String,
+    },
+    Doppel(Value),
+}
+
 /// Holt einen Teil von der Quelle und schreibt ihn in den Cache. `None` bei jedem
 /// Fehlschlag (geloggt). Besitzt alle Eingaben, damit es als Hintergrundaufgabe laufen kann.
 async fn erneuere<T: Serialize + Send + Sync>(
-    client: reqwest::Client,
-    url: String,
+    bezug: Bezug,
     pool: SqlitePool,
     key: String,
     parse: fn(&Value) -> Option<T>,
 ) -> Option<T> {
-    let fehler = match tokio::time::timeout(ABRUF_FRIST, hole_json(&client, &url)).await {
-        Ok(Ok(roh)) => match parse(&roh) {
+    let roh = match bezug {
+        Bezug::Doppel(roh) => Ok(roh),
+        Bezug::Netz { client, url } => {
+            match tokio::time::timeout(ABRUF_FRIST, hole_json(&client, &url)).await {
+                Ok(ergebnis) => ergebnis,
+                Err(_) => Err(format!("keine Antwort binnen {} s", ABRUF_FRIST.as_secs())),
+            }
+        }
+    };
+    let fehler = match roh {
+        Ok(roh) => match parse(&roh) {
             Some(wert) => {
                 cache::setze_wert(&pool, &key, &wert).await;
                 return Some(wert);
             }
             None => "Antwort hat nicht die erwartete Form".to_string(),
         },
-        Ok(Err(e)) => e,
-        Err(_) => format!("keine Antwort binnen {} s", ABRUF_FRIST.as_secs()),
+        Err(e) => e,
     };
     // Die URL trägt nur die gerundete Koordinate, keinen Einsatzbezug.
     tracing::warn!("Bright Sky {key}: {fehler}");
@@ -277,13 +299,15 @@ fn abruf<T: Serialize + Send + Sync + 'static>(
 ) -> impl std::future::Future<Output = Option<T>> + Send + 'static {
     let fehlschlag = fe.wetter_fehlschlag.clone();
     let key = freigabe.key.clone();
-    let fut = erneuere(
-        fe.client.clone(),
-        (teil.url)(&fe.wetter_basis_url, ort, jetzt),
-        pool.clone(),
-        key.clone(),
-        teil.parse,
-    );
+    let bezug = if fe.wetter_doppel {
+        Bezug::Doppel((teil.doppel)(ort, jetzt))
+    } else {
+        Bezug::Netz {
+            client: fe.client.clone(),
+            url: (teil.url)(&fe.wetter_basis_url, ort, jetzt),
+        }
+    };
+    let fut = erneuere(bezug, pool.clone(), key.clone(), teil.parse);
     async move {
         let ergebnis = fut.await;
         crate::karte::ausgang_vermerken(&fehlschlag, key, ergebnis.is_some(), ABKUEHLUNG);
@@ -637,6 +661,37 @@ mod tests {
         assert_eq!(a.ort, None);
         let a = anzeige(&fe, &pool, ORG, Some((f64::NAN, 8.8)), Utc::now()).await;
         assert_eq!(a.warnungen.zustand, WetterTeilZustand::KeinOrt);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(anzahl(&zaehler), 0);
+    }
+
+    /// LLH-2523: mit dem Wetter-Doppel fragt der Server Bright Sky nie und zeigt ruhiges Wetter
+    /// ohne Warnung, alle drei Teile `ok` — auch Stunden später (Zeiten folgen `jetzt`).
+    #[tokio::test]
+    async fn doppel_ohne_abruf_und_ohne_warnung() {
+        let (basis, zaehler) = quelle_404().await;
+        let fe = FachebenenState::neu()
+            .mit_wetter_basis_url(&basis)
+            .mit_wetter_doppel()
+            .expect("Tests laufen im Debug-Build");
+        for jetzt in [Utc::now(), Utc::now() + chrono::Duration::hours(7)] {
+            // Je Zeitpunkt eine frische Datenbank: sonst käme der erste Stand aus dem Cache.
+            let pool = crate::db::test_pool().await;
+            let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await;
+            assert_eq!(a.warnungen.zustand, WetterTeilZustand::Ok);
+            assert_eq!(a.warnungen.daten, Some(vec![]));
+            assert_eq!(
+                a.ort.as_ref().map(|o| o.name.as_str()),
+                Some(doppel::ORT_NAME)
+            );
+            assert_eq!(a.vorhersage.zustand, WetterTeilZustand::Ok);
+            let stunden = a.vorhersage.daten.unwrap().stunden;
+            assert!(stunden.len() >= 24, "{} Stunden", stunden.len());
+            assert_eq!(a.aktuell.zustand, WetterTeilZustand::Ok);
+            let aktuell = a.aktuell.daten.unwrap();
+            assert_eq!(aktuell.station.name, doppel::ORT_NAME);
+            assert_eq!(aktuell.temperatur_c, Some(8.0));
+        }
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert_eq!(anzahl(&zaehler), 0);
     }

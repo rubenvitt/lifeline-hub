@@ -225,7 +225,9 @@ export default defineConfig({
       // (LLH-2222, ADR-0135). `e2e/einsatz-spiegel.spec.ts` legt eine zweite Org an; danach
       // verlöre der Admin Datenträger, Anmeldewege und Karten-Registry, je nach Reihenfolge
       // der Specs im Anteil.
-      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --betreiber ${ADMIN} --kritis-extrakt false --einwurf-allow-http --dokument-eingang-allow-http --ausgang-testzusteller --lizenz-akzeptiert`,
+      // `--wetter-doppel`: das Wetter am Einsatzort kommt fest aus dem Doppel (keine Warnung),
+      // nicht von Bright Sky; sonst machte eine amtliche Warnung des Tages Tests rot (LLH-2523).
+      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --betreiber ${ADMIN} --kritis-extrakt false --einwurf-allow-http --dokument-eingang-allow-http --ausgang-testzusteller --wetter-doppel --lizenz-akzeptiert`,
       url: `${backendUrl}/api/health`,
       // Nie einen fremden Server übernehmen: ein laufender Dev-Stack hätte eine andere DB und ein
       // anderes Admin-Passwort.
