@@ -1,5 +1,5 @@
 import { useRollen } from '../components/instrument/rollenwerte';
-import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { useSprungSperre, useSprungSperreStand } from '../einsatz/useSprungSperre';
 import { KEINE_BERECHTIGUNG, modulName } from '../einsatz/modulRegistry';
 import { abgleichStatus } from '../theme/statusFarben';
 import SichtungsTag from '../components/SichtungsTag';
@@ -236,25 +236,28 @@ export default function PersonenDetailPage() {
   const aufnahmeAuftrag = useLinkAuftrag();
   const einsatzFuerAuftrag = einsatzQuery.data;
   const personFuerAuftrag = detailQuery.data;
-  // Recht zum Anlegen einer UHS: Schreibrecht im Einsatz und das Modul frei (LLH-2414).
-  const uhsGesperrt = useSprungSperre(einsatzId)('unfallhilfsstellen');
+  // Recht zum Anlegen einer UHS: Schreibrecht im Einsatz und das Modul frei (LLH-2414). Hier gilt
+  // „unbekannt“ nicht als offen (LLH-2506): der Rückweg-Dialog und „UHS anlegen“ warten auf die
+  // Freigabe; die Knöpfe im Patientenkopf folgen der Lesart der Sprünge (`uhsGesperrt`).
+  const uhsSperre = useSprungSperreStand(einsatzId)('unfallhilfsstellen');
+  const uhsGesperrt = uhsSperre === 'gesperrt';
   useEffect(() => {
     const auftrag = parseUhsAufnahmeAuftrag(searchParams);
     if (!auftrag || aufnahmeAuftrag.verbraucht()) return;
-    if (!einsatzFuerAuftrag || !personFuerAuftrag) return;
+    if (!einsatzFuerAuftrag || !personFuerAuftrag || uhsSperre === 'unbekannt') return;
     const bedienbar =
       darf('person-zuordnungen') &&
       darfImEinsatzSchreiben(einsatzFuerAuftrag, 'personen') &&
       // Belegen fordert das Schreibrecht in der UHS (LLH-2525, `einsatz_uhs.rs`).
       darfImEinsatzSchreiben(einsatzFuerAuftrag, 'unfallhilfsstellen') &&
-      !uhsGesperrt &&
+      uhsSperre === 'frei' &&
       !personFuerAuftrag.storniert_at;
     if (bedienbar) {
       setUhsVorwahl(auftrag.uhsId);
       setUhsModalOffen(true);
     }
     aufnahmeAuftrag.raeume('aufnahme_uhs');
-  }, [searchParams, aufnahmeAuftrag, einsatzFuerAuftrag, personFuerAuftrag, darf, uhsGesperrt]);
+  }, [searchParams, aufnahmeAuftrag, einsatzFuerAuftrag, personFuerAuftrag, darf, uhsSperre]);
   // Solange im Patientenkopf „Verletzung markieren“ offen ist, klebt der Seitenkopf nicht
   // (`Patientenkopf`, `onMarkierenOffen`): sonst fehlt der klebenden Wahl der Art die Höhe.
   const [markierenOffen, setMarkierenOffen] = useState(false);
@@ -823,16 +826,22 @@ export default function PersonenDetailPage() {
   const darfUhsBelegen = darfImEinsatzSchreiben(einsatz, 'unfallhilfsstellen');
   const aufenthaltBedienbar =
     darf('person-zuordnungen') && darfSchreiben && darfUhsBelegen && !p.storniert_at;
+  // Gesperrtes Modul UHS (LLH-2506): die Belegung hängt an ihm, der Server lehnte mit 403 ab. Die
+  // Knöpfe stehen gesperrt mit Grund (M16), wie „Auf Lagekarte verorten“.
+  const aufenthaltSperre = uhsGesperrt
+    ? ({ disabled: true, title: KEINE_BERECHTIGUNG } as const)
+    : undefined;
   const aufenthaltAktionen = aufenthaltBedienbar && (
     <>
       {p.aktuelle_uhs_id != null ? (
         <Knopfreihe>
-          <Button type="text" onClick={() => oeffneUhsDialog()}>
+          <Button type="text" {...aufenthaltSperre} onClick={() => oeffneUhsDialog()}>
             Verlegen
           </Button>
           {/* Nicht rot: Austragen ist umkehrbar (LLH-1924); Rot bleibt dem Storno (LLH-2420). */}
           <Button
             type="text"
+            {...aufenthaltSperre}
             loading={austrittMutation.isPending}
             onClick={() =>
               austrittMutation.mutate({
@@ -847,7 +856,7 @@ export default function PersonenDetailPage() {
         </Knopfreihe>
       ) : (
         !p.aktueller_verbleib && (
-          <Button type="text" onClick={() => oeffneUhsDialog()}>
+          <Button type="text" {...aufenthaltSperre} onClick={() => oeffneUhsDialog()}>
             In UHS aufnehmen
           </Button>
         )
@@ -1075,7 +1084,7 @@ export default function PersonenDetailPage() {
         }}
         vorwahlUhsId={uhsVorwahl}
         onUhsAnlegen={
-          darfSchreiben && darfUhsBelegen && !uhsGesperrt
+          darfSchreiben && darfUhsBelegen && uhsSperre === 'frei'
             ? (name) =>
                 navigate(
                   unfallhilfsstellenListePfad(einsatzId, {

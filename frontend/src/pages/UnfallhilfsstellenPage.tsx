@@ -1,4 +1,4 @@
-import { Breadcrumb, Button } from 'antd';
+import { App, Breadcrumb, Button } from 'antd';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { listeUhs } from '../api/einsatzUhs';
 import { einsatzKeys } from '../api/queryKeys';
 import UhsAnlegenModal from './uhs/UhsAnlegenModal';
@@ -77,6 +78,7 @@ export default function UnfallhilfsstellenPage() {
     rueckweg: UhsAufnahmeRueckweg;
   } | null>(null);
   const navigate = useNavigate();
+  const { message } = App.useApp();
 
   const schreibgeschuetzt = !darfImEinsatzSchreiben(einsatzQuery.data, 'unfallhilfsstellen');
 
@@ -85,11 +87,26 @@ export default function UnfallhilfsstellenPage() {
   // Schnellaktion: ?neu=1 öffnet den Anlegen-Dialog, sobald die Rechte feststehen. Einmal je
   // Verlaufseintrag (`useLinkAuftrag`, LLH-1558), geräumt aus einer Kopie statt der Instanz, die
   // Render und andere Effekte lesen.
+  //
+  // Die Rechte stehen erst mit dem geladenen Einsatz fest (LLH-2506): beim Laden, nach einem
+  // gescheiterten Abruf und ohne Netz bleibt der Auftrag liegen, „Erneut abrufen“ führt ihn aus.
+  // Kam er aus der Aufnahme einer Person und darf hier niemand anlegen, geht es sofort mit Grund
+  // dorthin zurück: geräumt stünde man sonst ohne Rückweg auf der Liste.
+  const einsatzFuerAuftrag = einsatzQuery.data;
   useEffect(() => {
     if (searchParams.get('neu') !== '1') return;
     if (neuAuftrag.verbraucht()) return;
-    if (einsatzQuery.isLoading) return;
+    if (!einsatzFuerAuftrag) return;
     const rueckweg = parseUhsAufnahmeRueckweg(searchParams);
+    if (schreibgeschuetzt && rueckweg) {
+      // Verbraucht, ohne die Adresse zu ändern: die Navigation unten ersetzt den Eintrag.
+      neuAuftrag.weiter(() => {});
+      void message.info(
+        `UHS nicht angelegt · ${einsatzRechteGrund(einsatzFuerAuftrag, 'unfallhilfsstellen')}`,
+      );
+      navigate(uhsAufnahmeZurueckPfad(einsatzId, rueckweg), { replace: true });
+      return;
+    }
     if (!schreibgeschuetzt) {
       setAnlegen(true);
       setAusAufnahme(
@@ -97,7 +114,15 @@ export default function UnfallhilfsstellenPage() {
       );
     }
     neuAuftrag.raeume('neu', 'bezeichnung', 'aufnahme', 'aufnahme_von');
-  }, [searchParams, neuAuftrag, einsatzQuery.isLoading, schreibgeschuetzt]);
+  }, [
+    searchParams,
+    neuAuftrag,
+    einsatzFuerAuftrag,
+    schreibgeschuetzt,
+    message,
+    navigate,
+    einsatzId,
+  ]);
 
   // Sortieren und Filtern (LLH-1096, Spec `tabellen-sortieren-filtern`): jede Spalte sortiert,
   // Typ und Status sind Wertelisten und filtern. Standort ist Freitext: sortierbar, ohne Filter.

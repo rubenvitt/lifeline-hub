@@ -1669,20 +1669,93 @@ describe('PersonenDetailPage — Aufenthalt im Kopf (LFH-152, LLH-1129)', () => 
     );
   });
 
-  it('bei gesperrtem Modul Unfallhilfsstellen: kein „UHS anlegen“, kein Dialog vom Rückweg', async () => {
-    const gesperrt = http.get('/api/incidents/1/module-access', () =>
-      HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } })),
-    );
+  // LLH-2506: die Belegung hängt am Modul UHS, der Server lehnte mit 403 ab. Gesperrt mit Grund (M16)
+  // wie „Auf Lagekarte verorten“, nicht weg: der Aufenthalt bleibt lesbar.
+  it('bei gesperrtem Modul Unfallhilfsstellen steht „In UHS aufnehmen“ gesperrt mit Grund', async () => {
     render(einsatzAktiv, detail, [
-      http.get('/api/incidents/1/uhs', () => HttpResponse.json(uhsListe)),
-      gesperrt,
+      http.get('/api/incidents/1/module-access', () =>
+        HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } })),
+      ),
     ]);
     await screen.findByRole('heading', { name: /R-001/ });
-    await userEvent.click(within(kopf()).getByRole('button', { name: 'In UHS aufnehmen' }));
-    const feld = await screen.findByRole('combobox', { name: /Unfallhilfsstelle/ });
-    await userEvent.click(feld);
-    await userEvent.type(feld, 'BHP 2');
-    await waitFor(() => expect(screen.queryByTitle('„BHP 2“ als UHS anlegen')).toBeNull());
+    const knopf = await within(kopf()).findByRole('button', { name: 'In UHS aufnehmen' });
+    await waitFor(() => expect(knopf).toBeDisabled());
+    expect(knopf).toHaveAttribute('title', 'Keine Berechtigung');
+  });
+
+  it('bei gesperrtem Modul Unfallhilfsstellen stehen „Verlegen“ und „Austragen“ gesperrt mit Grund', async () => {
+    render(einsatzAktiv, belegt, [
+      http.get('/api/incidents/1/module-access', () =>
+        HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } })),
+      ),
+    ]);
+    await screen.findByRole('heading', { name: /R-001/ });
+    for (const name of ['Verlegen', 'Austragen']) {
+      const knopf = await within(kopf()).findByRole('button', { name });
+      await waitFor(() => expect(knopf).toBeDisabled());
+      expect(knopf).toHaveAttribute('title', 'Keine Berechtigung');
+    }
+  });
+
+  // LLH-2506: solange die Freigaben laden, ist die Sperre unbekannt. Springen darf man (Lesart der
+  // Navigation), „UHS anlegen“ stößt aber eine Erfassung an und wartet auf die Freigabe.
+  it('bietet „UHS anlegen“ erst an, wenn die Freigabe des Moduls feststeht', async () => {
+    let freigeben!: () => void;
+    const freigabe = new Promise<void>((r) => {
+      freigeben = r;
+    });
+    render(einsatzAktiv, detail, [
+      http.get('/api/incidents/1/uhs', () => HttpResponse.json(uhsListe)),
+      http.get('/api/incidents/1/module-access', async () => {
+        await freigabe;
+        return HttpResponse.json(freigabenFixture());
+      }),
+    ]);
+    try {
+      await screen.findByRole('heading', { name: /R-001/ });
+      await userEvent.click(within(kopf()).getByRole('button', { name: 'In UHS aufnehmen' }));
+      const feld = await screen.findByRole('combobox', { name: /Unfallhilfsstelle/ });
+      await userEvent.click(feld);
+      // „BHP“ trifft „BHP 50“: die Liste ist geladen, nur die Freigabe fehlt noch.
+      await userEvent.type(feld, 'BHP');
+      await screen.findByText('BHP 50');
+      expect(screen.queryByTitle('„BHP“ als UHS anlegen')).toBeNull();
+    } finally {
+      freigeben();
+    }
+    expect(await screen.findByTitle('„BHP“ als UHS anlegen')).toBeInTheDocument();
+  });
+
+  it('öffnet den Dialog vom Rückweg erst, wenn die Freigabe des Moduls feststeht', async () => {
+    let freigeben!: () => void;
+    const freigabe = new Promise<void>((r) => {
+      freigeben = r;
+    });
+    render(
+      einsatzAktiv,
+      detail,
+      [
+        http.get('/api/incidents/1/uhs', () => HttpResponse.json(uhsListe)),
+        http.get('/api/incidents/1/module-access', async () => {
+          await freigabe;
+          return HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } }));
+        }),
+      ],
+      false,
+      '/einsaetze/1/personen/10?aufnahme_uhs=5',
+    );
+    try {
+      await screen.findByRole('heading', { name: /R-001/ });
+      await new Promise((r) => setTimeout(r, 100));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      freigeben();
+    }
+    // Die Freigabe kommt gesperrt: der Auftrag verfällt, ohne dass der Dialog je aufging.
+    await waitFor(() =>
+      expect(within(kopf()).getByRole('button', { name: 'In UHS aufnehmen' })).toBeDisabled(),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('bei gesperrtem Modul öffnet der Rückweg keinen Dialog', async () => {

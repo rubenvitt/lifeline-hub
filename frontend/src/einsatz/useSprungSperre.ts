@@ -54,3 +54,21 @@ export function useSprungSperre(einsatzId: number): (key: string) => boolean {
   const freigaben = useModulFreigaben(einsatzId);
   return useCallback((key: string) => istSprungGesperrt(key, freigaben), [freigaben]);
 }
+
+/** Sperre eines Sprungs mit drittem Wert: `unbekannt`, solange die Modulfreigaben fehlen. */
+export type SprungSperreStand = 'frei' | 'gesperrt' | 'unbekannt';
+
+/**
+ * {@link useSprungSperre} mit drittem Wert (LLH-2506): für Stellen, an denen „unbekannt heißt
+ * offen“ falsch wäre, weil der Schritt etwas anstößt statt nur zu springen: ein Eintrag „UHS
+ * anlegen“ in einer Auswahl oder ein Dialog, den ein Link-Auftrag öffnet. Dort wartet man auf
+ * `frei`. Fehlt nur der Key in bekannten Freigaben, gilt er wie bei `istSprungGesperrt` als frei.
+ */
+export function useSprungSperreStand(einsatzId: number): (key: string) => SprungSperreStand {
+  const freigaben = useModulFreigaben(einsatzId);
+  return useCallback(
+    (key: string) =>
+      freigaben == null ? 'unbekannt' : istSprungGesperrt(key, freigaben) ? 'gesperrt' : 'frei',
+    [freigaben],
+  );
+}

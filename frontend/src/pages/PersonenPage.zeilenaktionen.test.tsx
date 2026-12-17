@@ -953,6 +953,35 @@ describe('UHS aus der Zeile (LLH-2414)', () => {
       expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/personen$/),
     );
   });
+
+  // LLH-2506: der Rückweg-Dialog wartet auf die Freigabe des Moduls, statt „unbekannt“ als offen zu
+  // lesen; kommt sie gesperrt, verfällt der Auftrag, ohne dass der Dialog je aufging.
+  it('der Rückweg wartet auf die Freigabe und öffnet bei gesperrtem Modul nichts', async () => {
+    mitUhs();
+    let freigeben!: () => void;
+    const freigabe = new Promise<void>((r) => {
+      freigeben = r;
+    });
+    server.use(
+      http.get('/api/incidents/1/module-access', async () => {
+        await freigabe;
+        return HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } }));
+      }),
+    );
+    render(() => [r007], {}, '/einsaetze/1/personen?aufnahme_uhs=5&aufnahme_person=70');
+    try {
+      await screen.findByText('R-007');
+      await new Promise((r) => setTimeout(r, 100));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByTestId('ort')).toHaveTextContent('aufnahme_uhs=5');
+    } finally {
+      freigeben();
+    }
+    await waitFor(() =>
+      expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/personen$/),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
 
 const eintraegeMenue = (menue: HTMLElement) =>

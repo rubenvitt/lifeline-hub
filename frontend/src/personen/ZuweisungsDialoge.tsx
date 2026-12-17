@@ -20,6 +20,7 @@ import { belegtePlaetze } from '../pages/uhs/uhsLage';
 import { useUhsPersonen } from '../pages/uhs/useUhsPersonen';
 import {
   OHNE_PLATZ,
+  aufgeloesteUhsOptionen,
   istUnveraendert,
   platzWahlOptionen,
   uhsWahlOptionen,
@@ -263,6 +264,8 @@ export function UhsZuweisenDialog({
           }}
           options={[
             ...uhsOptionen.map((o) => ({ value: o.value, label: o.label })),
+            // Aufgelöste UHS beim Suchen gesperrt mit Grund (LLH-2506): ihr Name ist vergeben.
+            ...aufgeloesteUhsOptionen(uhsQuery.data ?? [], suche),
             ...(anlegen ? [{ value: anlegen.value, label: anlegen.label }] : []),
           ]}
         />
