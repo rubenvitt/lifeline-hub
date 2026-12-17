@@ -458,8 +458,8 @@ function Hinweise({
   ctx: TafelKontext;
   /**
    * Nur unter „Nicht eingeteilt“ (LLH-2460): jeder Hinweis trifft für sich (`mittelKeys`), weil
-   * es keine Karte gibt, die hervorgehoben wird. Material zählt keine Frage, es bleibt ungedämpft
-   * (bis LLH-2609).
+   * es keine Karte gibt, die hervorgehoben wird. Material zählt in der Frage „Ausfall“ mit
+   * (LLH-2609) und trifft oder dämpft wie jeder andere Hinweis.
    */
   treffer?: FrageTreffer | null;
 }) {
@@ -472,7 +472,7 @@ function Hinweise({
         const f = statusFlaeche(rollen, h.rolle);
         const trifft =
           treffer != null && h.mittelKey != null && treffer.mittelKeys.has(h.mittelKey);
-        const gedaempft = treffer != null && !trifft && h.art !== 'material';
+        const gedaempft = treffer != null && !trifft;
         return (
           <li
             key={`${h.art}-${h.mittelKey ?? i}`}

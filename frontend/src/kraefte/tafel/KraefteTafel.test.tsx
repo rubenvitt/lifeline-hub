@@ -196,7 +196,7 @@ describe('KraefteTafel (LLH-2540)', () => {
     );
   });
 
-  it('„Nicht eingeteilt“ trägt den Ausfall seiner Mittel mit Ausweg; Material bleibt ungedämpft (LLH-2460)', async () => {
+  it('„Nicht eingeteilt“ trägt den Ausfall seiner Mittel mit Ausweg; Material trifft wie sie (LLH-2460, LLH-2609)', async () => {
     const onOeffne = vi.fn();
     const hinweise = new Map([
       [
@@ -214,6 +214,12 @@ describe('KraefteTafel (LLH-2540)', () => {
             text: 'Material: Trage, defekt',
             mittelKey: 'em-3',
           },
+          {
+            art: 'material' as const,
+            rolle: 'achtung' as const,
+            text: 'Material: Decke, verbraucht',
+            mittelKey: 'em-4',
+          },
         ],
       ],
     ]);
@@ -223,16 +229,19 @@ describe('KraefteTafel (LLH-2540)', () => {
         einheitIds: new Set(),
         personalIds: new Set(),
         nachforderungIds: new Set(),
-        mittelKeys: new Set(['ef-8']),
+        mittelKeys: new Set(['ef-8', 'em-3']),
       },
     });
     const block = document.querySelector<HTMLElement>(
       '[data-lfh="tafel-nicht-eingeteilt-hinweise"]',
     )!;
     expect(block).toHaveAttribute('data-ton', 'alarm');
-    const [fz, mat] = within(block).getAllByRole('listitem');
+    const [fz, mat, anderes] = within(block).getAllByRole('listitem');
     expect(fz).toHaveAttribute('data-treffer', 'true');
+    expect(mat).toHaveAttribute('data-treffer', 'true');
     expect(mat).not.toHaveAttribute('data-gedaempft');
+    // Material ohne Treffer dämpft wie jeder andere Hinweis; die Ausnahme aus LLH-2460 ist weg.
+    expect(anderes).toHaveAttribute('data-gedaempft', 'true');
     // Ohne Freigabe der Materialliste kein Ausweg.
     expect(within(mat).queryByRole('button')).toBeNull();
     await userEvent.click(within(fz).getByRole('button', { name: /ansehen/ }));
