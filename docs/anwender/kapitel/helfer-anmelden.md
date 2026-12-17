@@ -403,8 +403,9 @@ erreicht das ELW mit dem nächsten Abgleich.
   Anmeldung an; die App meldet „Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal
   versuchen.“
 - Wechselt die Führung des Einsatzes, enden alle Helfer-Anmeldungen des Einsatzes, am Hub wie am
-  ELW. Der Einsatz steht danach wieder in der Liste; „Ich bin dabei“ meldet neu an, mit dem
-  gespeicherten Profil.
+  ELW. Die App zeigt dann „Führung gewechselt“ statt „Abgemeldet durch die Einsatzleitung“. Der
+  Einsatz steht danach wieder in der Liste; „Ich bin dabei“ meldet neu an, mit dem gespeicherten
+  Profil. Wer per Einsatz-QR angemeldet war, sieht weiter das allgemeine Ende.
 
 ### Fristen
 

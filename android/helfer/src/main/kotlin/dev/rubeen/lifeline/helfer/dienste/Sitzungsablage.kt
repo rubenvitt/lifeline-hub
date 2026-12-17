@@ -15,8 +15,11 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Server und Sitzungs-Cookie der einen Kopplung. */
-data class Sitzung(val server: ServerAdresse, val cookie: String)
+/**
+ * Server und Sitzungs-Cookie der einen Kopplung. [ueberHeimat]: die Kopplung entstand über „Ich bin
+ * dabei“ an der Heimat (LLH-2455); nur dann fragt die App nach ihrem Ende die Heimat nach dem Grund.
+ */
+data class Sitzung(val server: ServerAdresse, val cookie: String, val ueberHeimat: Boolean = false)
 
 /**
  * Ablage der Sitzung (Spec „Server-Verbindung“: unter Android verschlüsselt im Keystore). Das Cookie
@@ -35,7 +38,7 @@ class Sitzungsablage(context: Context) {
             val cipher = Cipher.getInstance(VERFAHREN)
             cipher.init(Cipher.DECRYPT_MODE, schluessel(), GCMParameterSpec(128, Base64.getDecoder().decode(iv)))
             val cookie = String(cipher.doFinal(Base64.getDecoder().decode(geheim)), Charsets.UTF_8)
-            Sitzung(ServerAdresse.parse(server), cookie)
+            Sitzung(ServerAdresse.parse(server), cookie, einstellungen.getBoolean(UEBER_HEIMAT, false))
         } catch (_: GeneralSecurityException) {
             vergessen()
         } catch (_: IllegalArgumentException) {
@@ -63,6 +66,7 @@ class Sitzungsablage(context: Context) {
                 .putString(SERVER, sitzung.server.text)
                 .putString(IV, Base64.getEncoder().encodeToString(cipher.iv))
                 .putString(COOKIE, Base64.getEncoder().encodeToString(geheim))
+                .putBoolean(UEBER_HEIMAT, sitzung.ueberHeimat)
                 .apply()
         }
         if (abgelegt == null) loeschen()
@@ -103,6 +107,7 @@ class Sitzungsablage(context: Context) {
         private const val SERVER = "server"
         private const val IV = "iv"
         private const val COOKIE = "cookie"
+        private const val UEBER_HEIMAT = "ueber_heimat"
         private const val KEYSTORE = "AndroidKeyStore"
         private const val ALIAS = "helfer-sitzung"
         private const val VERFAHREN = "AES/GCM/NoPadding"

@@ -8,6 +8,9 @@ enum Sitzungsablage {
     struct Sitzung: Codable, Equatable, Sendable {
         let server: URL
         let cookie: String
+        /// Kopplung über die Heimat („Ich bin dabei“, Alarm), nicht per Einsatz-QR (LLH-2455);
+        /// optional, damit ältere Einträge lesbar bleiben.
+        var ueberHeimat: Bool? = nil
     }
 
     private static let dienst = "dev.rubeen.lifeline.helfer.sitzung"

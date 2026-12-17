@@ -208,6 +208,21 @@ public enum Anzeige {
     /// Augenbraue der Seite „Beendet“.
     public static let ortungAus = "Ortung aus"
     public static let einsatz = "Einsatz"
+    /// Überschrift und Erklärung der Seite „Beendet“ je Grund (`Grund`).
+    public static let endeEinsatzBeendet = "Einsatz beendet"
+    public static let endeEinsatzBeendetText = "Der Einsatz ist beendet. Die Ortung ist aus."
+    public static let endeEntfernt = "Abgemeldet durch die Einsatzleitung"
+    public static let endeEntferntText = "Die Einsatzleitung hat dich entfernt. Die Ortung ist aus."
+    public static let endeAbgelaufen = "Anmeldung abgelaufen"
+    public static let endeAbgelaufenText = "Die Anmeldung ist abgelaufen. Die Ortung ist aus."
+    public static let endeAbgelehnt = "Anmeldung abgelehnt"
+    public static let endeAbgelehntText =
+        "Die Einsatzleitung hat die Anmeldung abgelehnt. Die Ortung ist aus."
+    public static let endeAbgemeldet = "Abgemeldet"
+    public static let endeAbgemeldetText = "Du hast dich abgemeldet. Die Ortung ist aus."
+    public static let endeFuehrungGewechselt = "Führung gewechselt"
+    public static let endeFuehrungGewechseltText =
+        "Den Einsatz führt jetzt eine andere Stelle. Bitte neu anmelden. Die Ortung ist aus."
     // Meldungen der Modelle, soweit nicht `meldung(…)`.
     public static let selbstanmeldungGeschlossen = "Die Selbstanmeldung ist für diesen Einsatz geschlossen."
     public static let elwVoll =

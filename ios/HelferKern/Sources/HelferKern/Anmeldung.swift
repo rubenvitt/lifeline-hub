@@ -113,6 +113,10 @@ public enum Ereignis: Equatable, Sendable {
     /// Wire-Werte (`unbestaetigt`, `aktiv`, `abgelehnt`, `beendet`; `Grund.init?(wire:)`) und
     /// die `Rolle`.
     case zustand(String, grund: String?, rolle: Rolle)
+    /// Der Grund eines Endes ohne Grund (401 an der Kopplung, `Grund.entfernt`), wie ihn die
+    /// Heimat sich gemerkt hat (`last_end_reason` von `GET /api/helper-devices/me`, LLH-2455):
+    /// ein bekannter Wert ersetzt den allgemeinen Grund, sonst ändert sich nichts.
+    case endeErklaert(grund: String?)
 }
 
 /// Phase beim Start der App: mit gespeicherter Kopplung `.unbestaetigt`, bis der Zustand des
@@ -209,6 +213,8 @@ public struct Anmeldung: Equatable, Sendable {
             return Self.zurueck(aus: phase)
         case (.weiter, .beendet):
             return zuhause
+        case (.endeErklaert(let grund), .beendet(.entfernt)):
+            return grund.flatMap(Grund.init(wire:)).map(Phase.beendet)
         // Ein neuer Scan gilt nur ohne Kopplung; während einer Anmeldung fragt die App erst, ob
         // die alte beendet werden soll, und meldet dann `abgemeldet`. Der Einsatz-QR geht auch vor
         // dem Einrichten (Spontanhelfer); ohne Heimat führt das Ende dann zurück zum Willkommen.

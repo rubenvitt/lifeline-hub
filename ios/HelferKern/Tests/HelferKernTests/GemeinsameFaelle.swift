@@ -278,6 +278,14 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
         let antwort_heimat: [HeimatFall]
         let automat: [AutomatFall]
         let startphase: [StartFall]
+        let ende_erklaert: [EndeFall]
+    }
+
+    struct EndeFall: Decodable {
+        let name: String
+        let grund: String?
+        let last_end_reason: String?
+        let ergebnis: String?
     }
 
     func datei() throws -> Datei { try GemeinsameFaelle.load("helfer-einrichtung.json", as: Datei.self) }
@@ -430,6 +438,20 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
             if fall.phase == "profil_bearbeiten" {
                 XCTAssertEqual(phase, .profilBearbeiten(ersteinrichtung: true))
             }
+        }
+    }
+
+    func testJederGemeinsameFallVonEndeErklaertGilt() throws {
+        let faelle = try datei().ende_erklaert
+        XCTAssertGreaterThanOrEqual(faelle.count, 8)
+        func phase(_ grund: String?) -> Phase {
+            guard let grund else { return .aktiv }
+            return .beendet(Grund(wire: grund)!)
+        }
+        for fall in faelle {
+            var anmeldung = Anmeldung(phase: phase(fall.grund), eingerichtet: true)
+            anmeldung.verarbeite(.endeErklaert(grund: fall.last_end_reason))
+            XCTAssertEqual(anmeldung.phase, phase(fall.ergebnis), fall.name)
         }
     }
 }

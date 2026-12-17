@@ -235,7 +235,7 @@ final class AnmeldungTests: XCTestCase {
     }
 
     func testJederWireGrundHatEinenGrund() {
-        let wire = ["incident_closed", "revoked", "expired", "rejected", "signed_out"]
+        let wire = ["incident_closed", "revoked", "expired", "rejected", "signed_out", "lead_changed"]
         XCTAssertEqual(Set(wire.compactMap(Grund.init(wire:))), Set(Grund.allCases))
         for grund in Grund.allCases {
             XCTAssertEqual(Grund(wire: grund.wire), grund)
