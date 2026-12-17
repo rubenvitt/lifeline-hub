@@ -36,7 +36,7 @@ enum Sichtungspdf {
     }
 
     private static func zeit(_ d: Date) -> String {
-        d.formatted(.dateTime.day(.twoDigits).month(.twoDigits).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+        Anzeige.tagUndUhrzeit(d)
     }
 
     static func daten(_ b: Sichtungsbericht) -> Data {

@@ -1,6 +1,6 @@
 # Vorlage: Datenschutz-Folgenabschätzung (DSFA) zur Ortung im Einsatz
 
-Stand: 04.12.2026. Gemeinsame Vorlage für die Ortung in Lifeline Hub: Positionen von Einheiten
+Stand: 17.12.2026. Gemeinsame Vorlage für die Ortung in Lifeline Hub: Positionen von Einheiten
 und Fahrzeugen über die Helfer-App und, wenn die Organisation es freigibt, von Personen. Dazu die
 Selbstanmeldung mit dem eigenen Handy (Profil, Helfergerät, Vermittlung über den Hub; LLH-2391 bis
 LLH-2396), auch wenn dabei nicht geortet wird. Die
@@ -97,10 +97,22 @@ das Profil; nichts davon in der Gerätesicherung.
 - **Position an Einheit oder Fahrzeug:** bleibt als Lagestand erhalten, bis der Einsatz gelöscht
   wird (Aufbewahrung nach dem Kapitel Aufbewahrung der Anwenderdoku). Eine Handposition der
   Leitung ersetzt sie.
-- **Helfer-Kopplung** (Name, Qualifikationen, Telefon, Ziel, Zeiten) und die aufgenommene
-  Kraft: als Teil des Einsatzes, mit dessen Aufbewahrung. Das Ende der Kopplung löscht Telefon
-  und Qualifikationen nicht; erst die Schwärzung oder Löschung des Einsatzes erfasst sie
+- **Telefon der Helfer-Kopplung:** nur solange die Kopplung läuft. Mit ihrem Ende löscht der
+  Server es (Entfernen, Abmelden, Ablehnen, Ablauf, Einsatzabschluss, Führungswechsel); danach
+  zeigt auch die Liste „Helfer“ keins mehr (LLH-2453).
+- **Helfer-Kopplung** (Name, Qualifikationen, Ziel, Zeiten) und die aufgenommene Kraft: als Teil
+  des Einsatzes, mit dessen Aufbewahrung; die Schwärzung oder Löschung des Einsatzes erfasst sie
   (`src/einsatz/schwaerzung_registry.rs`, `geraet_kopplung`).
+- **Löschersuchen einer Person:** Es erfasst die Helfer-Kopplung über die Kraft, die die
+  Einsatzverwaltung ihr zugeordnet hat (`src/einsatz/schwaerzung_person.rs`). Eine Kopplung
+  **ohne zugeordnete Kraft** (nie bestätigt, abgelehnt oder bestätigt ohne Kraft) ist kein Ziel
+  eines Löschersuchens: Im Einsatz gibt es dann keine Person, die man auswählen könnte. Ihr
+  Telefon fällt mit dem Ende der Kopplung, Name und Qualifikationen mit der Schwärzung des
+  Einsatzes. Ebenso bleibt eine Kopplung, deren Kraft die Einsatzverwaltung später gegen eine
+  andere getauscht hat, bei der zuletzt zugeordneten. Bewusst so entschieden (LLH-2453): Die
+  Daten sind nach dem Ende auf Name und Qualifikationen beschränkt und fallen mit der
+  Aufbewahrungsfrist des Einsatzes; ein eigenes Ziel im Löschersuchen stünde dazu in keinem
+  Verhältnis. `<Falls die Organisation früher löschen muss: Schwärzung des Einsatzes>`
 - **Helfergerät:** bis ein Admin es entfernt, spätestens 12 Monate nach dem letzten Kontakt (Anfrage
   der App, Verbindung für den Helfer-Alarm, Freischaltung oder Antrag); eine laufende Anmeldung
   schiebt das auf. Ein abgelehnter Antrag wird sofort gelöscht. Das automatische Löschen steht im
@@ -109,6 +121,9 @@ das Profil; nichts davon in der Gerätesicherung.
   Ausgang des Hubs, bis das ELW sie quittiert, unzugestellt höchstens 24 Stunden (außer „Ich bin
   raus“ und Abmeldung, die bis zur Quittung bleiben). Positionen hält der Hub nur im Speicher,
   höchstens 2 Minuten. Die vermittelte Kopplung am Hub gehört zu dessen Spiegel des Einsatzes.
+  Die Akte führt das ELW; am Hub erreicht eine Schwärzung den Spiegel nicht. Deshalb löscht der
+  Hub mit dem Ende der vermittelten Kopplung ihr ganzes Profil (Name, Qualifikationen, Telefon),
+  spätestens nach 30 Sekunden (LLH-2453).
 - **Auf dem Handy:** Profil, Heimat und Geräteschlüssel bleiben nach „Ich bin raus“; das Profil
   löscht „Gerätenutzung“ → „Geteiltes Gerät“, alles zusammen das Löschen der App.
 - Eintrag im Einsatztagebuch: Anmelden, Bestätigen und Beenden einer Kopplung stehen als
@@ -153,7 +168,7 @@ Mildere Mittel, die die Software bietet:
 | Ortung nach dem Einsatz | Kopplung endet mit dem Einsatz oder nach 72 Stunden; die Einsatzverwaltung kann alle abmelden |
 | Zugriff Unbefugter | Positionen nur über die Rechte des Einsatzes; Live-Ereignis nur an die Einsatzverwaltung; Einladung per Code mit Drosselung; Helfergerät erst nach Freischaltung durch einen Admin, Geräteschlüssel nur für Liste und Anmeldung |
 | Org-QR gerät in falsche Hände | ein Antrag allein öffnet nichts; ein Admin schaltet frei; „Ersetzen …“ oder „Widerrufen …“ macht den Code ungültig |
-| Telefon und Qualifikationen werden weiter genutzt als nötig | nur die Einsatzverwaltung sieht sie; Schwärzung des Einsatzes bzw. einer Person erfasst sie |
+| Telefon und Qualifikationen werden weiter genutzt als nötig | nur die Einsatzverwaltung sieht sie; das Telefon fällt mit dem Ende der Kopplung, am Hub das ganze Profil der vermittelten; Schwärzung des Einsatzes bzw. der zugeordneten Kraft erfasst den Rest |
 | Gerät geht verloren | die Einsatzverwaltung entfernt die Kopplung; die Sitzung endet sofort; ein Admin sperrt oder entfernt das Helfergerät |
 | Auftragstext auf dem Sperrbildschirm eines Privatgeräts | Android zeigt dort nur „Neuer Auftrag“; unter iOS gilt die Einstellung „Vorschauen“ des Geräts; Aufträge liegen nicht in Dateien |
 | Auftrag über Apple-Push | Inhalt Ende-zu-Ende verschlüsselt, Relais und Apple sehen nur Token und Chiffrat |

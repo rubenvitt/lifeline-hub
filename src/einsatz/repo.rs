@@ -1084,6 +1084,8 @@ pub async fn abschliessen(
         // Helfer-App: mit dem Einsatz endet jede Helfer-Kopplung (über den Status); die Position
         // der georteten Personen geht nicht ins Archiv (Spec Helfer-App, „Personenposition“).
         crate::helfer::ende::beende_ortung_im_einsatz(&mut tx, einsatz_id).await?;
+        // LLH-2453: das Telefon des Profils dient nur der laufenden Kopplung.
+        crate::helfer::ende::leere_telefon_im_einsatz(&mut tx, einsatz_id).await?;
         // Helfer-Alarm: offene Alarme enden mit dem Einsatz, je Alarm ein ETB-Eintrag mit den
         // Zählungen der Antworten (Spec Helfer-Alarm, „Ende“).
         let (ids, etb_ids) = crate::helfer::alarm::beende_alle_im_einsatz(

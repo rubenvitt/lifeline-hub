@@ -41,7 +41,7 @@ final class EinrichtungTests: XCTestCase {
 
     func testMitHeimatFuehrtDasEndeEinerWiederhergestelltenKopplungNachZuhause() {
         var a = Anmeldung.start(eingerichtet: true, gekoppelt: true)
-        a.verarbeite(.zustand("beendet", grund: "lead_changed", rolle: tracker))
+        a.verarbeite(.zustand("beendet", grund: "bald_neu", rolle: tracker))
         XCTAssertEqual(a.phase, .beendet(.entfernt), "unbekannter Grund: entfernt")
         a.verarbeite(.weiter)
         XCTAssertEqual(a.phase, .zuhause)

@@ -94,6 +94,7 @@ sagt, **wann** welcher Status gilt; `dev-zunder-orchestrieren` verweist hierher.
 | Freigabe erteilt, `writing-plans` beginnt | `in_progress` | `plan`: Pfad des Plans, sobald er steht |
 | PR gegen `alpha` offen (Schritt 4) | `review` | `pr_url` |
 | PR gemergt | `done` | — |
+| PR gemergt, Zunder lehnt `done` mit `open_subtasks` ab (nur echtes Epic, s. u.) | `in_progress` | Kommentar: PR gemergt, welche Unteraufgaben offen sind |
 | Task wird verworfen | `dropped` | Kommentar: Grund |
 | Frage an den Menschen, ohne die es nicht weitergeht (auch: Session endet mit offener Frage, „Drei Runden, dann der Mensch“) | `feedback` | Rückfrage mit `questions`; nur eine offene Frage ohne greifbare Optionen als Kommentar plus `ask_summary` |
 | Mensch hat geantwortet (in Zunder oder im Chat) | `in_progress` | — (antwortet er in Zunder, setzt Zunder den Status selbst) |
@@ -103,7 +104,9 @@ Regeln dazu:
 
 - **Nur vorwärts** entlang `open → in_progress → review → done`. Steht der Task schon weiter
   (oder genau auf dem Ziel-Status), nicht zurücksetzen und nicht redundant neu schreiben.
-  `feedback` und `blocked` verlassen ist kein Rückschritt.
+  `feedback` und `blocked` verlassen ist kein Rückschritt. **Einzige Ausnahme** (LLH-2458):
+  `review → in_progress`, wenn der eigene PR gemergt ist und echte Unteraufgaben offen sind
+  (Absatz „Eigener PR gemergt, Folgen offen“ unten).
 - **`feedback` heißt: der Ball liegt beim Menschen** (Leiste „Wartet auf dich“ über dem Board,
   die Seitenleiste zählt sie an „Dev“). Die Rückfrage ist **strukturiert**, damit der Mensch
   anklicken statt einen Textblock lesen und eine Antwort formulieren muss:
@@ -139,15 +142,29 @@ Regeln dazu:
   `in_progress`, `feedback` oder `review`, wird ein **offener** Parent `in_progress`; wird der
   letzte offene Subtask geschlossen und ist mindestens einer `done`, wird ein Parent auf `open`
   oder `in_progress` `done`. Den Parent dafür nicht selbst setzen. Zunder lässt ihn stehen, wenn
-  er `blocked`, `feedback` oder `review` ist (z. B. eigener PR am Parent): dann setzt du ihn wie
-  sonst nach der Spur, nach dem Merge auf `done`.
+  er `blocked`, `feedback` oder `review` ist.
+- **Eigener PR gemergt, Folgen offen** (Festlegung des Users vom 17.12.2026, LLH-2458): Ein
+  PR-Merge führt immer auf `done`, nie bleibt ein Task auf `review` stehen.
+  - **Regelfall: Folgen sind Geschwister.** Was nach dem Merge offen bleibt und die Akzeptanz
+    des Tasks nicht mehr trägt (Nachzüge, Restpakete, Ideen), legst du nicht als Unteraufgabe
+    an, sondern als Geschwister unter dem Parent des Tasks; hat er keinen, als eigene Aufgabe im
+    Projekt mit „Nachzug aus LLH-…“ im Kontext (`zunder-task-anlegen`). Der Task geht nach dem
+    Merge auf `done`. Stehen solche Folgen schon als Unteraufgaben am Task, hängst du sie per
+    `move_task` um, bevor du `done` setzt (so bei LLH-2275).
+  - **Rückfall: echtes Epic.** Ist der Task von vornherein so geschnitten, dass seine Akzeptanz
+    erst mit den Unteraufgaben erfüllt ist (eigener PR am Parent nur für Entwurf, Plan oder
+    Grundlage, Umsetzung in Unteraufgaben, Muster LLH-2379), geht er nach dem Merge von
+    `review` auf `in_progress` (Kommentar: PR gemergt, was offen ist). Zunder schließt ihn mit
+    der letzten Unteraufgabe. Nie `force`.
 - **Unabhängig vom Workspace.** Auch wenn der User den Branch-Switch (Schritt 2) ablehnt und
   ihr wo-ihr-seid weiterarbeitet, wird der Status gesetzt.
 - **`dropped`** nur, wenn der Task verworfen wird — nicht beim bloßen Pausieren/Abbrechen
   einer Session. Nie `delete_task`.
 - **Merge nachtragen:** Kein Dienst setzt nach dem Merge `done`. Steht ein Task beim Laden
   (Schritt 1) auf `review` und zeigt `gh pr view <pr_url> --json state` `MERGED`, zuerst auf
-  `done` setzen.
+  `done` setzen. Lehnt Zunder mit `open_subtasks` ab, nach „Eigener PR gemergt, Folgen offen“
+  verfahren: Folgen umhängen und `done`, beim echten Epic `in_progress`. Nie auf `review`
+  stehen lassen.
 - Zwischenstände, Gründe und Fragen als Kommentar (`add_comment`), nie in die Beschreibung
   (`AGENTS.md`, Abschnitt „Zunder“).
 
@@ -335,7 +352,7 @@ nicht. Neue verbindliche Regeln stehen in der Bereichs-`AGENTS.md` oder einer AD
   `Zunder: https://zunder.rubeen.dev/#/aufgabe/<id>` (Konvention: `AGENTS.md`, Abschnitt „Zunder“)
 - Integration → **`superpowers:finishing-a-development-branch`**, **Ziel `alpha`** (PR-Base
   `alpha`, nicht `main`) → PR offen: **Status `review`** samt `pr_url`, dann `release_task`;
-  nach dem Merge **`done`**
+  nach dem Merge **`done`** (offene Folgen: „Eigener PR gemergt, Folgen offen“)
 - **Stehende Wahl im Integrationsmenü: Option 2 — pushen und PR gegen `alpha` öffnen**
   (Festlegung des Users, 22.09.2026). Das Menü von `finishing-a-development-branch` wird
   **nicht** mehr vorgelegt, sondern diese Wahl direkt ausgeführt; kein lokaler Merge, der
@@ -446,7 +463,8 @@ nachzusehen.
 - **Eine Meldung, die nichts verlangt** (Vorschau gebaut, Check läuft noch, Bot-Kommentar ohne
   Befund): ohne Werkzeugaufruf und mit höchstens einem Satz beenden.
 - **Das PR-Abo bleibt** bis zum Merge: Konflikte und Hinweise des Stau-Wächters sollen die
-  Sitzung erreichen. **Weckt der Merge sie:** `done` setzen, falls noch reserviert
+  Sitzung erreichen. **Weckt der Merge sie:** `done` setzen (bei offenen Unteraufgaben nach
+  „Eigener PR gemergt, Folgen offen“), falls noch reserviert
   `release_task`, dann die Abschlussmeldung. Keine erneuten Gates, keine CI-Abfrage, kein
   weiterer Schritt.
 
@@ -525,6 +543,7 @@ hier** — der Orchestrator sammelt Bediensicht/Klickweg je Subtask ein und gibt
 - Nicht wecken lassen, um nachzusehen („Warten ohne Wecken“).
 - Keinen neuen Task anlegen — das ist `zunder-task-anlegen`.
 - Nicht an einer Aufgabe arbeiten, die ein anderer Agent per `claim_task` hält.
-- Status nicht rückwärts oder redundant setzen — nur vorwärts entlang der Spur.
+- Status nicht rückwärts oder redundant setzen — nur vorwärts entlang der Spur (Ausnahme
+  `review → in_progress`, s. „Board-Status mitführen“). Keinen gemergten Task auf `review` lassen.
 - Abschlussmeldung **nicht** als Commit-Liste oder mit Dateinamen — Bediensicht und
   Klickweg, nicht Code. Und **nicht** ausgeben, wenn `dev-zunder-orchestrieren` aufruft.

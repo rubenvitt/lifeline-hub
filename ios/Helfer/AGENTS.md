@@ -91,6 +91,11 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   Messung), feste Texte `Anzeige`; `App/Modell/HelferModell.swift` und
   `App/Dienste/Ortungsdienst.swift` führen nur aus. Jede Seite hat ein Bild in
   `ios/HelferUITests` (Startargument `-HelferTestzustand <seite>`, ohne Netz und Ablage).
+- **Zeiten wie Android** (LLH-2457): Uhrzeit und Tag nur über `Anzeige.uhrzeit` (`HH:mm`) und
+  `Anzeige.tagUndUhrzeit` (`dd.MM. HH:mm`), nie `formatted(date:time:)` oder `.dateTime`: die
+  folgen der Region des Geräts (12 h, Komma). Mitlaufende Abstände (`Text(_:style: .relative)`)
+  stehen unter `.environment(\.locale, Anzeige.sprache)`, an der App-Wurzel und in der
+  Live-Aktivität.
 - **Aufträge (Stufe 2, ADR-0176):** Push nur über das Relais an das Ziel `LifelineHelfer`
   (`aps-environment`), entschlüsselt im Mitteilungsdienst `ios/Helfer/Dienst`
   (`dev.rubeen.lifeline.helfer.dienst`). Ordnung der Liste, Stand und Knöpfe der eigenen Zeile

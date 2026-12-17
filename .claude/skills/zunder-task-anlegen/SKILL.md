@@ -34,8 +34,14 @@ Sobald etwas auftaucht, das nicht jetzt erledigt wird, aber nicht verloren gehen
 - `title`: kurzer, konkreter Titel auf Deutsch; BOS-/Fachsprache statt generischer Dev-Begriffe
 - `description`: strukturiert (siehe unten), Markdown
 - `type`: `bug` für Defekte, `feature` für Funktionales, sonst `aufgabe`
-- Gehört der Punkt zu einer laufenden Aufgabe: `parent_id` setzen. Mehrere Teilaufgaben auf
-  einmal: `decompose_task` statt einzelner `create_task`-Aufrufe.
+- **`parent_id`** (Festlegung des Users vom 17.12.2026, LLH-2458): Eine Unteraufgabe hält ihre
+  Elternaufgabe offen, bis sie geschlossen ist. Deshalb:
+  - **Teil der Akzeptanz** einer laufenden Aufgabe (sie ist erst mit diesem Punkt erfüllt, etwa
+    ein Paket eines Epics): `parent_id` = diese Aufgabe.
+  - **Folge, Nachzug, Restpaket, Idee** aus einer Aufgabe, deren Akzeptanz ohne den Punkt
+    erfüllt ist: als **Geschwister**, also `parent_id` = der Parent dieser Aufgabe; hat sie
+    keinen, ohne `parent_id`. Die Herkunft („Nachzug aus LLH-…“) steht im Kontext.
+  - Mehrere Teilaufgaben auf einmal: `decompose_task` statt einzelner `create_task`-Aufrufe.
 
 Prioritäten, Tags und Zuständige gibt es in Zunder nicht.
 
