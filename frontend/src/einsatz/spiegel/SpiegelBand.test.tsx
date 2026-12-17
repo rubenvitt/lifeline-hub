@@ -499,3 +499,66 @@ describe('SpiegelBand: nicht übernommene Erfassungen nachreichen (LLH-1646)', (
     expect(within(liste).getAllByRole('button', { name: 'Verwerfen' })).toHaveLength(3);
   });
 });
+
+describe('SpiegelBand: offene Bruchstelle nach der Nachbereitung (LLH-2486)', () => {
+  it('hängt „Nachbereitung vorbei“ an den Zähler, solange Erfassungen offen sind', () => {
+    mitBruchServer();
+    renderMitProviders(
+      <SpiegelBand
+        einsatz={einsatzFixture({
+          spiegel: spiegel({ bruchstelle: 4 }),
+          nachbereitung_bis: '2026-11-01 00:00:00',
+        })}
+      />,
+    );
+    expect(document.querySelector('[data-lfh="spiegel-band-nachbereitung"]')).toHaveTextContent(
+      'Nachbereitung vorbei',
+    );
+  });
+
+  it('zeigt sie nicht, solange die Nachbereitung läuft', () => {
+    mitBruchServer();
+    renderMitProviders(
+      <SpiegelBand
+        einsatz={einsatzFixture({
+          spiegel: spiegel({ bruchstelle: 4 }),
+          nachbereitung_bis: '2999-01-01 00:00:00',
+        })}
+      />,
+    );
+    expect(document.querySelector('[data-lfh="spiegel-band-nachbereitung"]')).toBeNull();
+  });
+
+  it('der Sprung der Benachrichtigung klappt „Nicht übernommen“ auf und räumt den Auftrag', async () => {
+    mitBruchServer();
+    function Ort() {
+      const l = useLocation();
+      return <output data-testid="ort">{l.pathname + l.search}</output>;
+    }
+    renderMitProviders(
+      <>
+        <SpiegelBand
+          einsatz={einsatzFixture({
+            spiegel: spiegel({ bruchstelle: 4 }),
+            nachbereitung_bis: '2026-11-01 00:00:00',
+          })}
+        />
+        <Ort />
+      </>,
+      { route: '/einsaetze/1/einsatzdaten?nicht_uebernommen=1' },
+    );
+    const liste = await waitFor(() => {
+      const l = document.querySelector('[data-lfh="spiegel-band-bruchliste"]');
+      expect(l).not.toBeNull();
+      return l as HTMLElement;
+    });
+    expect(await within(liste).findAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getByRole('button', { name: /Nicht übernommen/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/einsatzdaten$/),
+    );
+  });
+});

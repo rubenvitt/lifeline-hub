@@ -485,3 +485,190 @@ async fn phase_r_meldet_den_abgeraeumten_spiegel() {
         "{org_ev:?}"
     );
 }
+
+// ---------- LLH-2486: offene Bruchstelle hält den Spiegel ----------
+
+/// Eine gesicherte Erfassung der Bruchstelle am Einsatz `e`; `folge_von` macht sie zur Folgezeile.
+async fn bruch(pool: &SqlitePool, e: i64, daten: Option<&str>, folge_von: Option<i64>) -> i64 {
+    sqlx::query_scalar(
+        "INSERT INTO einsatz_bruchstelle (einsatz_id, art, schluessel, stand, daten, entfernt, \
+         geklaert, gesichert_at, folge_von) \
+         VALUES (?, 'etb_eintrag', 'k/' || abs(random()), 1, ?, 1, 1, '2026-11-11 10:00:00', ?) \
+         RETURNING id",
+    )
+    .bind(e)
+    .bind(daten)
+    .bind(folge_von)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+async fn erledigen(pool: &SqlitePool, id: i64, wie: &str) {
+    sqlx::query(
+        "UPDATE einsatz_bruchstelle SET erledigt = ?, erledigt_at = datetime('now') WHERE id = ?",
+    )
+    .bind(wie)
+    .bind(id)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// Hinweise `bruchstelle_offen` am Einsatz, je Empfänger eine Zeile.
+async fn hinweise(pool: &SqlitePool, e: i64) -> Vec<i64> {
+    sqlx::query_scalar(
+        "SELECT benutzer_id FROM benachrichtigung WHERE einsatz_id = ? \
+         AND art = 'bruchstelle_offen' AND bezug_typ = 'einsatz' AND bezug_id = einsatz_id \
+         ORDER BY id",
+    )
+    .bind(e)
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+/// Akzeptanz LLH-2486: Ein Spiegel mit offener Bruchstelle wird nach `nachbereitung_bis` nicht
+/// vorgemerkt, die Einsatzleitung bekommt einmal den Hinweis. Nach dem Verwerfen der letzten
+/// Erfassung räumt der nächste Lauf ab.
+#[tokio::test]
+async fn offene_bruchstelle_haelt_den_spiegel_bis_zum_verwerfen() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    kopplung(&pool, "meldet_sich").await;
+    let id = spiegel(&pool, leit, Some("2026-11-01 00:00:00")).await;
+    let erste = bruch(&pool, id, Some("{}"), None).await;
+    let zweite = bruch(&pool, id, Some("{}"), None).await;
+
+    assert_eq!(faellige_spiegel(&pool, JETZT).await.unwrap(), vec![]);
+    assert_eq!(phase_r(&pool, &LiveHub::new(), JETZT).await, 0);
+    assert!(gibt_es(&pool, id).await);
+    let mut conn = pool.acquire().await.unwrap();
+    assert!(
+        !spiegel_vormerken(&mut conn, id, JETZT).await.unwrap(),
+        "auch das Vormerken prüft die Bruchstelle"
+    );
+    drop(conn);
+    assert_eq!(
+        hinweise(&pool, id).await,
+        vec![leit],
+        "an die Einsatzleitung"
+    );
+
+    // Ein zweiter Lauf meldet nicht noch einmal (einmal je Einsatz).
+    erledigen(&pool, erste, "verworfen").await;
+    assert_eq!(phase_r(&pool, &LiveHub::new(), JETZT).await, 0);
+    assert!(gibt_es(&pool, id).await, "eine Erfassung ist noch offen");
+    assert_eq!(
+        hinweise(&pool, id).await,
+        vec![leit],
+        "kein zweiter Hinweis"
+    );
+
+    erledigen(&pool, zweite, "verworfen").await;
+    assert_eq!(phase_r(&pool, &LiveHub::new(), JETZT).await, 1);
+    assert!(!gibt_es(&pool, id).await);
+    assert_eq!(
+        zaehle(
+            &pool,
+            "SELECT COUNT(*) FROM einsatz_bruchstelle_hinweis WHERE einsatz_id = ?",
+            id
+        )
+        .await,
+        0,
+        "der Merker endet mit dem Einsatz"
+    );
+}
+
+/// Nachgereicht zählt wie verworfen; solange der Antrag dazu aussteht, hält er den Spiegel wie
+/// jeder Antrag.
+#[tokio::test]
+async fn nachgereichte_bruchstelle_raeumt_nach_der_antwort_ab() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    kopplung(&pool, "meldet_sich").await;
+    let id = spiegel(&pool, leit, Some("2026-11-01 00:00:00")).await;
+    let b = bruch(&pool, id, Some("{}"), None).await;
+    assert_eq!(phase_r(&pool, &LiveHub::new(), JETZT).await, 0);
+
+    erledigen(&pool, b, "nachgereicht").await;
+    crate::einsatz::spiegel_filter::unter_merker(
+        &pool,
+        "INSERT INTO spiegel_antrag (einsatz_id, art, methode, pfad_vorlage, pfad_lokal, daten, \
+         benutzer_id, client_id, erfasst_at, geaendert_at) \
+         VALUES (?, 'etb', 'POST', '/x', '{}', '{}', ?, 'c1', datetime('now'), datetime('now'))",
+        &[id, leit],
+    )
+    .await;
+    assert_eq!(phase_r(&pool, &LiveHub::new(), JETZT).await, 0);
+    assert!(gibt_es(&pool, id).await, "Antrag steht aus");
+
+    crate::einsatz::spiegel_filter::unter_merker(
+        &pool,
+        "UPDATE spiegel_antrag SET zustand = 'uebernommen' WHERE einsatz_id = ?",
+        &[id],
+    )
+    .await;
+    assert_eq!(phase_r(&pool, &LiveHub::new(), JETZT).await, 1);
+    assert!(!gibt_es(&pool, id).await);
+}
+
+/// Was das Band nicht zählt, hält auch nicht: Folgezeilen (sie gehen mit ihrem Ursprung),
+/// geräumte Zeilen ohne Inhalt (Schwärzung, LLH-1649) und nicht entfernte Zeilen.
+#[tokio::test]
+async fn nur_was_das_band_zaehlt_haelt_den_spiegel() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    kopplung(&pool, "meldet_sich").await;
+    let id = spiegel(&pool, leit, Some("2026-11-01 00:00:00")).await;
+    let ursprung = bruch(&pool, id, Some("{}"), None).await;
+    bruch(&pool, id, Some("{}"), Some(ursprung)).await;
+    bruch(&pool, id, None, None).await;
+    let geblieben = bruch(&pool, id, Some("{}"), None).await;
+    sqlx::query("UPDATE einsatz_bruchstelle SET entfernt = 0 WHERE id = ?")
+        .bind(geblieben)
+        .execute(&pool)
+        .await
+        .unwrap();
+    erledigen(&pool, ursprung, "verworfen").await;
+
+    let zaehler = crate::einsatz::repo::laden(&pool, id)
+        .await
+        .unwrap()
+        .spiegel
+        .spiegel_bruchstelle;
+    assert_eq!(zaehler, 0, "das Band zählt nichts");
+    assert_eq!(phase_r(&pool, &LiveHub::new(), JETZT).await, 1);
+    assert!(!gibt_es(&pool, id).await);
+    assert_eq!(hinweise(&pool, id).await, Vec::<i64>::new());
+}
+
+/// Der Hinweis kommt erst nach der Nachbereitung, und nicht an einem beendeten Spiegel: der
+/// bleibt ohnehin stehen.
+#[tokio::test]
+async fn kein_hinweis_vor_dem_ende_der_nachbereitung_oder_am_beendeten_spiegel() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    kopplung(&pool, "meldet_sich").await;
+    let laeuft = spiegel(&pool, leit, Some("2026-12-01 00:00:00")).await;
+    bruch(&pool, laeuft, Some("{}"), None).await;
+    let beendet = spiegel(&pool, leit, Some("2026-11-01 00:00:00")).await;
+    bruch(&pool, beendet, Some("{}"), None).await;
+    crate::einsatz::spiegel_filter::unter_merker(
+        &pool,
+        "UPDATE einsatz_spiegel SET beendet_at = '2026-11-02 00:00:00' WHERE einsatz_id = ?",
+        &[beendet],
+    )
+    .await;
+
+    assert_eq!(phase_r(&pool, &LiveHub::new(), JETZT).await, 0);
+    assert_eq!(hinweise(&pool, laeuft).await, Vec::<i64>::new());
+    assert_eq!(hinweise(&pool, beendet).await, Vec::<i64>::new());
+
+    // Ist die Nachbereitung vorbei, kommt er.
+    assert_eq!(
+        phase_r(&pool, &LiveHub::new(), "2026-12-02 00:00:00").await,
+        0
+    );
+    assert_eq!(hinweise(&pool, laeuft).await, vec![leit]);
+}

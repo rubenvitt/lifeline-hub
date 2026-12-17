@@ -1,7 +1,7 @@
 import { Button, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { ladeEinsatz } from '../../api/einsaetze';
 import { einsatzKeys } from '../../api/queryKeys';
 import { verwerfeAntrag } from '../../api/spiegelAntraege';
@@ -15,7 +15,8 @@ import { useMinutenTakt } from '../../components/useMinutenTakt';
 import { createAndActivateEntwurf } from '../../etb/entwuerfe/entwurfStore';
 import { kopplungBeendetText } from '../../instanz/fuehrungText';
 import { darfFuehrungBedienen } from '../schreibrecht';
-import { einsatzdatenPfad } from '../../routing/deeplinks';
+import { NICHT_UEBERNOMMEN_PARAM, einsatzdatenPfad } from '../../routing/deeplinks';
+import { useLinkAuftrag } from '../../routing/useLinkAuftrag';
 import { IconChevronHoch, IconChevronRunter } from '../../icons';
 import { useSpiegelAntraege } from './useSpiegelAntraege';
 import {
@@ -26,6 +27,7 @@ import {
   antragErfassungsort,
   antragZaehler,
   bruchText,
+  nachbereitungVorbei,
   spiegelStand,
   spiegelTitel,
 } from './spiegelText';
@@ -56,7 +58,9 @@ function ListeNichtGeladen() {
  * Anträge aus dem Kopf; aufgeklappt die Anträge mit Zustand, abgelehnte mit Grund, „Neu erfassen“
  * und „Verwerfen“. Nach einem Führungswechsel die eigenen Änderungen, die der neue Führer nicht
  * kannte („3 Änderungen nicht übernommen“, LLH-1641); aufgeklappt unter „Nicht übernommen“ zum
- * Nachreichen als Antrag oder Verwerfen (LLH-1646).
+ * Nachreichen als Antrag oder Verwerfen (LLH-1646). Ist die Nachbereitung vorbei, steht dahinter
+ * „Nachbereitung vorbei“: nur die offenen Erfassungen halten den Spiegel noch (LLH-2486);
+ * `?nicht_uebernommen=1` klappt die Liste auf.
  *
  * FARBE: Grund `bannerGrund`, Kante `bannerLinie` wie ein Hinweis; eine Störung des Abgleichs,
  * abgelehnte Anträge und nicht übernommene Änderungen in `achtungText` (zweiter Kanal: das Wort).
@@ -140,6 +144,18 @@ function BandInhalt({
   const zurueckholen = beendetBei != null && darfFuehrungBedienen(einsatz, benutzer);
   const zaehler = antragZaehler(spiegel);
   const bruch = bruchText(spiegel);
+  // LLH-2486: nach der Nachbereitung hält nur noch die offene Bruchstelle den Spiegel.
+  const vorbei = nachbereitungVorbei(spiegel, einsatz.nachbereitung_bis, jetzt);
+  // Sprung der Benachrichtigung „Änderungen nicht übernommen“ (LLH-2486): klappt die Liste auf,
+  // einmal je Verlaufseintrag, und räumt den Parameter. Ohne offene Erfassung nur räumen.
+  const [searchParams] = useSearchParams();
+  const aufklappen = useLinkAuftrag();
+  useEffect(() => {
+    if (searchParams.get(NICHT_UEBERNOMMEN_PARAM) == null) return;
+    if (aufklappen.verbraucht()) return;
+    if (bruch) setBruchOffen(true);
+    aufklappen.raeume(NICHT_UEBERNOMMEN_PARAM);
+  }, [searchParams, aufklappen, bruch]);
   const hatAntraege = (antraege?.length ?? 0) > 0 || zaehler.length > 0;
   return (
     <div
@@ -199,6 +215,12 @@ function BandInhalt({
               <span aria-hidden="true">· </span>
               <span style={monoStil('monoKlein')}>{bruch.split(' ')[0]}</span>
               {bruch.slice(bruch.indexOf(' '))}
+            </span>
+          )}
+          {vorbei && (
+            <span data-lfh="spiegel-band-nachbereitung" style={{ color: rollen.achtungText }}>
+              <span aria-hidden="true">· </span>
+              Nachbereitung vorbei
             </span>
           )}
           {stand.gestoert && (

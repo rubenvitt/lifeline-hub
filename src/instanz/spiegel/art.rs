@@ -224,6 +224,10 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
         "Merker des Speicherhinweises der Instanz, die die Dateien hält (LLH-2238)",
     ),
     (
+        "einsatz_bruchstelle_hinweis",
+        "Merker des Hinweises zur offenen Bruchstelle; die Bruchstelle gilt an der abgelösten Instanz (LLH-2486)",
+    ),
+    (
         "mitarbeit_nachtrag",
         "Ausgang der Mitarbeit-Nachträge an den Führer; der Nachtrag reist im Paket (LLH-2007)",
     ),

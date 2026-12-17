@@ -7,6 +7,7 @@ import {
   antragArtWort,
   antragErfassungsort,
   antragZaehler,
+  nachbereitungVorbei,
   spiegelStand,
   spiegelTitel,
 } from './spiegelText';
@@ -186,5 +187,24 @@ describe('Hinweisband am Spiegel (LLH-1492, Spec `einsatz-spiegel`)', () => {
       '/einsaetze/7/infotelefon?neu=1',
     );
     expect(antragArtWort('anruf')).toBe('Anruf');
+  });
+});
+
+describe('Marke „Nachbereitung vorbei“ an der Bruchstelle (LLH-2486)', () => {
+  const offen = { bruchstelle: 2, beendet: false };
+  const bis = '2026-11-10 08:00:00';
+
+  it('steht ab dem Ende der Nachbereitung, solange Erfassungen offen sind', () => {
+    expect(nachbereitungVorbei(offen, bis, letzterMs - 1)).toBe(false);
+    expect(nachbereitungVorbei(offen, bis, letzterMs)).toBe(true);
+    expect(nachbereitungVorbei({ ...offen, bruchstelle: 0 }, bis, letzterMs)).toBe(false);
+  });
+
+  it('fehlt ohne Nachbereitung, am beendeten Spiegel und am Archiv', () => {
+    expect(nachbereitungVorbei(offen, null, letzterMs)).toBe(false);
+    expect(nachbereitungVorbei({ ...offen, beendet: true }, bis, letzterMs)).toBe(false);
+    expect(
+      nachbereitungVorbei({ ...offen, archiv_bis: '2026-12-01 00:00:00' }, bis, letzterMs),
+    ).toBe(false);
   });
 });

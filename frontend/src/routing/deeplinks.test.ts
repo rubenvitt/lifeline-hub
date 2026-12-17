@@ -1108,6 +1108,11 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
       '/einsaetze/5/einsatzdaten?paneel=fuehrung',
     );
   });
+  it('einsatzdatenPfad klappt am Spiegel „Nicht übernommen“ auf (LLH-2486)', () => {
+    expect(einsatzdatenPfad(E, { nichtUebernommen: true })).toBe(
+      '/einsaetze/5/einsatzdaten?nicht_uebernommen=1',
+    );
+  });
   it('einsatzdatenPfad mit den Sprungaufträgen der Startliste (LLH-1815)', () => {
     expect(einsatzdatenPfad(E, { paneel: 'einsatzort' })).toBe(
       '/einsaetze/5/einsatzdaten?paneel=einsatzort',

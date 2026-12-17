@@ -257,7 +257,9 @@ Mit dem Ende der Nachbereitung gilt an einem ELW, der mit einem Hub gekoppelt is
 - **Nicht übergeben** wird ein Einsatz, der zur Löschung vorgemerkt oder geschwärzt ist oder ein
   offenes Löschersuchen hat.
 - **Spiegel von Einsätzen des Hubs** löscht der ELW nach dem Ende der Nachbereitung, sobald kein
-  Antrag mehr offen ist. Der Einsatz bleibt am Hub.
+  Antrag mehr offen ist und keine nicht übernommene Änderung (siehe „Instanzkopplung“). Bis dahin
+  steht im Hinweisband „Nachbereitung vorbei“, und die Einsatzleitung bekommt einmal die
+  Benachrichtigung „Änderungen nicht übernommen“. Der Einsatz bleibt am Hub.
 
 Ohne Kopplung zu einem Hub bleibt ein Einsatz nach der Nachbereitung, wo er ist, außer die
 Organisation hat einen geprüften Archiv-Schlüssel (siehe „Archiv nach der Nachbereitung“). Löscht eine

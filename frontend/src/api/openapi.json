@@ -4572,7 +4572,7 @@
       },
       "BenachrichtigungArt": {
         "type": "string",
-        "description": "Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art\nfest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die\nCHECK-Liste der jüngsten Migration der Tabelle (`migrations/0457_benachrichtigung_gefahr_verschaerft.sql`)\nspiegelt `ALLE`.",
+        "description": "Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art\nfest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die\nCHECK-Liste der jüngsten Migration der Tabelle (`migrations/0471_bruchstelle_offen.sql`)\nspiegelt `ALLE`.",
         "enum": [
           "sofortmeldung",
           "sofortmeldung_eskaliert",
@@ -4614,7 +4614,8 @@
           "adapter_gestoert",
           "adapter_wieder_ok",
           "aufbewahrung_ohne_frist",
-          "einsatzleitung_notweg"
+          "einsatzleitung_notweg",
+          "bruchstelle_offen"
         ]
       },
       "BenachrichtigungBezugTyp": {

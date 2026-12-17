@@ -1,3 +1,15 @@
+/// Offene Erfassungen der Bruchstelle des Einsatzes `e` (Alias `eb` für `einsatz_bruchstelle`):
+/// entfernt, mit Inhalt, keine Folgezeile, weder nachgereicht noch verworfen (LLH-1646). Bandzähler
+/// (`repo`, `spiegel_bruchstelle`) und Abräumen (`abraeumen`, LLH-2486) prüfen dieselbe Bedingung:
+/// Was das Band zählt, hält den Spiegel nach der Nachbereitung fest. Vor den `mod`-Zeilen, damit
+/// die Untermodule das Makro sehen.
+macro_rules! bruchstelle_offen {
+    () => {
+        "eb.einsatz_id = e.id AND eb.entfernt = 1 AND eb.daten IS NOT NULL \
+         AND eb.folge_von IS NULL AND eb.erledigt IS NULL"
+    };
+}
+
 pub mod abraeumen;
 pub mod abschluss;
 pub mod archiv;
