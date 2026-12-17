@@ -4,6 +4,7 @@
 //! - `repo`: die Festlegung (Tabelle `einsatz_pegel`, Reihenfolge = Leitpegel zuerst).
 //! - `abruf`: die Zeitreihe je Station über PEGELONLINE, gecacht in `karte::cache`.
 //! - `trend`: reine Trendrechnung (lineare Regression über 60 min) und der 24-h-Verlauf.
+//! - `kennwerte`: MNW, MW und MHW einer Station als Bezüge der Verlaufskurve (LLH-2461).
 //! - `vorhersage`: die Vorhersage-Reihe `WV` einer Station als Vorschlag für die Prognose
 //!   (LFH-628) — nur ein Vorschlag, die Prognose selbst wird von Hand gepflegt.
 //!
@@ -15,6 +16,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 pub mod abruf;
+pub mod kennwerte;
 pub mod repo;
 pub mod trend;
 pub mod vorhersage;
@@ -120,4 +122,14 @@ pub struct PegelVerlauf {
     /// Nach Zeit aufsteigend, höchstens 288 Punkte (`trend::VERLAUF_MAX_PUNKTE`). Leer, wenn
     /// die Station keinen Stand hat — dann fehlt auch die Messung der Liste.
     pub punkte: Vec<PegelVerlaufPunkt>,
+    /// Kennwerte der Station in cm (LLH-2461): Mittel der Niedrigwasserstände (MNW), der
+    /// Tageswasserstände (MW) und der Hochwasserstände (MHW), wie PEGELONLINE sie führt. Je
+    /// weggelassen, wenn die Station den Wert nicht führt oder die Quelle nicht antwortet.
+    /// Keiner ist eine Meldestufe.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mnw_cm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mw_cm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mhw_cm: Option<f64>,
 }

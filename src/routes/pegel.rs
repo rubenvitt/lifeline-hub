@@ -40,7 +40,7 @@ use crate::error::AppError;
 use crate::extract::{JsonBody, PfadParam};
 use crate::pegel::repo::{self, PegelEingabe};
 use crate::pegel::{
-    abruf, trend, vorhersage, PegelAnzeige, PegelVerlauf, PegelVerlaufPunkt,
+    abruf, kennwerte, trend, vorhersage, PegelAnzeige, PegelVerlauf, PegelVerlaufPunkt,
     PegelVorhersageAntwort, NAME_MAX, PEGEL_MAX,
 };
 use crate::routes::support::pflicht;
@@ -167,7 +167,8 @@ pub async fn liste(
 /// Verlauf der letzten 24 Stunden. Liest über denselben Weg wie die Messung der Liste
 /// (`abruf::reihen`) und damit aus demselben Cache-Eintrag. Es sind aber zwei Anfragen: dass
 /// Wert und Linie ein Stand sind, ist der Normalfall, keine Zusicherung. Station ohne Stand →
-/// leere Reihe.
+/// leere Reihe. Dazu je Station die Kennwerte MNW/MW/MHW (LLH-2461, `pegel::kennwerte`), parallel
+/// zur Reihe abgerufen; ohne Kennwerte fehlen die Felder.
 pub async fn verlauf(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<OhneModul>,
@@ -176,23 +177,31 @@ pub async fn verlauf(
     let cache = crate::cache_db::cache_pool(&state.karten_dir).await;
     let cache_pool = cache.as_ref().unwrap_or(&state.pool);
     let uuids: Vec<&str> = zeilen.iter().map(|z| z.station_uuid.as_str()).collect();
-    let mut reihen =
-        abruf::reihen(&state.fachebenen, cache_pool, &uuids, abruf::Modus::Warten).await;
+    let (mut reihen, mut kennwerte) = tokio::join!(
+        abruf::reihen(&state.fachebenen, cache_pool, &uuids, abruf::Modus::Warten),
+        kennwerte::kennwerte(&state.fachebenen, cache_pool, &uuids),
+    );
     Ok(Json(
         zeilen
             .iter()
-            .map(|z| PegelVerlauf {
-                pegel_id: z.id,
-                punkte: reihen
-                    .remove(&z.station_uuid)
-                    .map(|r| trend::verlauf(&r))
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|p| PegelVerlaufPunkt {
-                        zeitpunkt: p.zeitpunkt,
-                        wasserstand_cm: p.wert_cm,
-                    })
-                    .collect(),
+            .map(|z| {
+                let kw = kennwerte.remove(&z.station_uuid).unwrap_or_default();
+                PegelVerlauf {
+                    pegel_id: z.id,
+                    punkte: reihen
+                        .remove(&z.station_uuid)
+                        .map(|r| trend::verlauf(&r))
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|p| PegelVerlaufPunkt {
+                            zeitpunkt: p.zeitpunkt,
+                            wasserstand_cm: p.wert_cm,
+                        })
+                        .collect(),
+                    mnw_cm: kw.mnw_cm,
+                    mw_cm: kw.mw_cm,
+                    mhw_cm: kw.mhw_cm,
+                }
             })
             .collect(),
     ))

@@ -8393,6 +8393,18 @@ export interface components {
          *     und Überblick alle 5 min, dort wäre die Reihe nur Gewicht.
          */
         PegelVerlauf: {
+            /** Format: double */
+            mhw_cm?: number | null;
+            /**
+             * Format: double
+             * @description Kennwerte der Station in cm (LLH-2461): Mittel der Niedrigwasserstände (MNW), der
+             *     Tageswasserstände (MW) und der Hochwasserstände (MHW), wie PEGELONLINE sie führt. Je
+             *     weggelassen, wenn die Station den Wert nicht führt oder die Quelle nicht antwortet.
+             *     Keiner ist eine Meldestufe.
+             */
+            mnw_cm?: number | null;
+            /** Format: double */
+            mw_cm?: number | null;
             /**
              * Format: int64
              * @description `id` des Pegels aus [`PegelAnzeige`].

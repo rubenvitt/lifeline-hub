@@ -269,6 +269,107 @@ describe('<Verlaufslinie>', () => {
     expect(live()).toBe('220205: 6,00 m');
   });
 
+  describe('Kennwerte als Bezüge (LLH-2461)', () => {
+    // Skala der Reihe rund 5,52 m bis 6,94 m: Mittelwasser liegt im Bild, die anderen außerhalb.
+    const kennwerte = { mnw_cm: 300, mw_cm: 600, mhw_cm: 725 };
+
+    it('ein Kennwert in der Skala ist eine Linie mit Wort und Wert', () => {
+      const { container } = render(
+        <Verlaufslinie punkte={reihe} richtung="steigend" kennwerte={kennwerte} />,
+      );
+      const linien = container.querySelectorAll('svg [data-lfh="verlauf-kennwert"]');
+      expect(linien).toHaveLength(1);
+      expect(linien[0]).toHaveTextContent('Mittelwasser 6,00 m');
+      expect(linien[0].querySelector('line')!.getAttribute('stroke-dasharray')).toBe('none');
+    });
+
+    it('Kennwerte außerhalb stehen als Randvermerk über und unter dem Bild', () => {
+      const { container } = render(
+        <Verlaufslinie
+          punkte={reihe}
+          richtung="steigend"
+          kennwerte={{ ...kennwerte, mnw_cm: 114 }}
+        />,
+      );
+      const oben = container.querySelector('[data-lfh="verlauf-kennwert-darueber"]')!;
+      const unten = container.querySelector('[data-lfh="verlauf-kennwert-darunter"]')!;
+      expect(oben).toHaveTextContent('▲ Mittleres Hochwasser 7,25 m');
+      expect(unten).toHaveTextContent('▼ Mittleres Niedrigwasser 1,14 m');
+      // Reihenfolge im Dokument: oben vor dem Bild, unten danach.
+      const svg = container.querySelector('svg')!;
+      expect(oben.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(unten.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    });
+
+    it('die Kennwerte ziehen die Skala nicht mit', () => {
+      const ohne = render(<Verlaufslinie punkte={reihe} richtung="steigend" />);
+      const hoehenOhne = Array.from(
+        ohne.container.querySelectorAll('[data-lfh="verlauf-hoehe"]'),
+      ).map((a) => a.textContent);
+      ohne.unmount();
+      const mit = render(
+        <Verlaufslinie
+          punkte={reihe}
+          richtung="steigend"
+          kennwerte={{ mnw_cm: 50, mhw_cm: 1500 }}
+        />,
+      );
+      expect(
+        Array.from(mit.container.querySelectorAll('[data-lfh="verlauf-hoehe"]')).map(
+          (a) => a.textContent,
+        ),
+      ).toEqual(hoehenOhne);
+    });
+
+    it('die Aussage nennt die Kennwerte; keine Beschriftung heißt Meldestufe', () => {
+      const { container } = render(
+        <Verlaufslinie punkte={reihe} richtung="steigend" kennwerte={kennwerte} />,
+      );
+      expect(
+        screen.getByRole('img', {
+          name:
+            'Verlauf 24 h: 5,62 m bis 6,84 m, zuletzt steigend; Mittleres Niedrigwasser 3,00 m, ' +
+            'Mittelwasser 6,00 m, Mittleres Hochwasser 7,25 m',
+        }),
+      ).toBeInTheDocument();
+      expect(container.textContent).not.toMatch(/meldestufe/i);
+    });
+
+    it('ohne Kennwerte sieht die Kurve aus wie vorher', () => {
+      const { container } = render(
+        <Verlaufslinie punkte={reihe} richtung="steigend" kennwerte={{}} />,
+      );
+      for (const k of [
+        'verlauf-kennwert',
+        'verlauf-kennwert-darueber',
+        'verlauf-kennwert-darunter',
+      ]) {
+        expect(container.querySelector(`[data-lfh="${k}"]`)).toBeNull();
+      }
+      expect(
+        screen.getByRole('img', { name: 'Verlauf 24 h: 5,62 m bis 6,84 m, zuletzt steigend' }),
+      ).toBeInTheDocument();
+    });
+
+    it('Prognose und Kennwert an derselben Höhe decken sich nicht', () => {
+      const { container } = render(
+        <Verlaufslinie
+          punkte={reihe}
+          richtung={null}
+          prognoseCm={600}
+          kennwerte={{ mw_cm: 600 }}
+        />,
+      );
+      const yPrognose = Number(
+        container.querySelector('[data-lfh="verlauf-prognose"] text')!.getAttribute('y'),
+      );
+      const yKennwert = Number(
+        container.querySelector('[data-lfh="verlauf-kennwert"] text')!.getAttribute('y'),
+      );
+      expect(Math.abs(yPrognose - yKennwert)).toBeGreaterThanOrEqual(12);
+    });
+  });
+
   it('ohne Punkte rendert sie nichts', () => {
     const { container } = render(<Verlaufslinie punkte={[]} richtung={null} />);
     expect(container.firstChild).toBeNull();

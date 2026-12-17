@@ -20424,6 +20424,28 @@
           "punkte"
         ],
         "properties": {
+          "mhw_cm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "mnw_cm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Kennwerte der Station in cm (LLH-2461): Mittel der Niedrigwasserstände (MNW), der\nTageswasserstände (MW) und der Hochwasserstände (MHW), wie PEGELONLINE sie führt. Je\nweggelassen, wenn die Station den Wert nicht führt oder die Quelle nicht antwortet.\nKeiner ist eine Meldestufe."
+          },
+          "mw_cm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
           "pegel_id": {
             "type": "integer",
             "format": "int64",
