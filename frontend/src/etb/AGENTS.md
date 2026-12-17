@@ -45,7 +45,10 @@ Ableitungen in `etb/zeitachseModell.ts`)
   Vorrang (hält er etwas zurück, steht das Sammelbanner und zählt den Nachtrag mit). Der Hinweis
   folgt dem Zufluss, nicht der Marke „Neu“ (M3, entschieden 07.12.2026): fremd heißt nicht auf
   diesem Gerät geschrieben (`hierGeschrieben`), gesichtet nur `lfd_nr <= gesichtet_lfd_nr`, ohne
-  Lesemarke filtert nichts. Fokus im Hinweis friert die Achse nicht ein, sonst verschwände er vor
+  Lesemarke filtert nichts. Wassermarke und Höchststand des Hinweises sind der Stand der
+  Lesemarke, den die geladenen Seiten kennen (`etb/buchstandDerListe.ts`, LLH-2518): jede Seite
+  merkt sich die Lesemarke von vor ihrem Abruf (wartet auf eine eben verworfene), nie die
+  jüngste, die einem eben committeten Nachtrag vorauseilen kann. Fokus im Hinweis friert die Achse nicht ein, sonst verschwände er vor
   dem Klick. „zeigen“ und „anzeigen“ rollen zur Zeile statt ans Ende, ebenso nach einem eigenen
   Eintrag mit früher Ereigniszeit (er wird dort hervorgehoben). „Zur Marke springen“ führt zur
   ersten ungelesenen Zeile im Fenster, gibt es keine, wie nach Nummer zum Eintrag der Marke.
