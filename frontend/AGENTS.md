@@ -1678,7 +1678,10 @@ und `pages/personen/`.
     auf den Hauptknopf (oder Enter) sendet nicht, setzt den Fokus aufs Feld und schaltet den Knopf
     auf „Trotzdem <Verb>“ (`useUngewoehnlich`, `trotzdemText`; an `InlineAngabe` die Prop
     `ungewoehnlich`, am `ErfassungsFormular` die Prop `vorAbsenden`, die den Lauf zurückhält,
-    LLH-2423); der zweite sendet, eine gehaltene Enter-Taste zählt dort nicht als zweiter. Die
+    LLH-2423); der zweite sendet. Was niemand nach dem Lesen gemeint haben kann, bestätigt nie,
+    im Muster selbst statt je Aufrufer (LLH-2475, `components/ungewoehnlichRiegel.ts`): ein Druck
+    binnen `UNGEWOEHNLICH_SPERRE_MS` (400 ms, Doppelklick, Doppeltipp) und eine gehaltene
+    Enter-Taste (`repeat`); der Knopf bleibt dabei aktiv und heißt schon „Trotzdem …“. Die
     Bestätigung gilt nur für **diesen** Wert. In den Formularhüllen ist es eine Angabe je Feld,
     nichts von Hand (LLH-2425): `ungewoehnlich` an `ErfassungsFormular`/`ErfassungsModal`
     (Prüfung je Feld und das Verb; jeder Abschluss fragt, nur der Hauptknopf wechselt den Text)

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { Input } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
 import { ZeitpunktEingabe } from '../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
@@ -14,6 +14,7 @@ import { ApiError } from '../api/client';
 import { InlineAngabe, OFFEN_LASSEN, leerKnopfStil, type InlineAngabeProps } from './InlineAngabe';
 import { AngabeFormProvider } from './angabeForm';
 import { Select } from './Select';
+import { UNGEWOEHNLICH_SPERRE_MS, setzeUngewoehnlichSperre } from './ungewoehnlich';
 import React from 'react';
 
 /**
@@ -735,6 +736,53 @@ describe('InlineAngabe · Prüfung am Feld (pruefe)', () => {
     await user.click(screen.getByRole('button', { name: 'Bearbeitung von Alter abbrechen' }));
     await user.click(screen.getByRole('button', { name: 'Alter bearbeiten' }));
     expect(screen.queryByText('höchstens 120')).toBeNull();
+  });
+});
+
+describe('InlineAngabe · Ungewöhnliches ohne Lesen bestätigt nicht (LLH-2475)', () => {
+  const ueber120 = (w: string) => (Number(w) > 120 ? `${w} ist ungewöhnlich hoch` : null);
+  beforeEach(() => setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS));
+
+  async function oeffneMit130(onSpeichern: Props['onSpeichern']) {
+    renderMitProviders(
+      <TextAngabe wert="45" etikett="Alter" ungewoehnlich={ueber120} onSpeichern={onSpeichern} />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Alter bearbeiten' }));
+    const feld = screen.getByRole('textbox', { name: 'Alter' });
+    await user.clear(feld);
+    await user.type(feld, '130');
+    return { user, feld };
+  }
+
+  it('ein Doppelklick auf „Speichern“ sendet nicht; ein Druck nach der Sperrzeit schon', async () => {
+    const onSpeichern = vi.fn().mockResolvedValue(undefined);
+    const { user } = await oeffneMit130(onSpeichern);
+    await user.dblClick(screen.getByRole('button', { name: 'Alter speichern' }));
+    const trotzdem = screen.getByRole('button', { name: 'Alter trotzdem speichern' });
+    expect(trotzdem).toHaveTextContent('Trotzdem speichern');
+    expect(trotzdem).toBeEnabled();
+    expect(onSpeichern).not.toHaveBeenCalled();
+
+    await new Promise((r) => setTimeout(r, UNGEWOEHNLICH_SPERRE_MS));
+    await user.click(trotzdem);
+    await waitFor(() =>
+      expect(onSpeichern).toHaveBeenCalledWith('130', { beimOeffnen: expect.anything() }),
+    );
+  });
+
+  it('eine gehaltene Enter-Taste sendet nicht, auch nach der Sperrzeit', async () => {
+    const onSpeichern = vi.fn().mockResolvedValue(undefined);
+    const { user } = await oeffneMit130(onSpeichern);
+    // Gehalten über die Sperrzeit hinaus: ein Druck, dann Wiederholungen (`repeat`) im Abstand
+    // einer halben Sperrzeit, zuletzt losgelassen.
+    const halten = userEvent.setup({ delay: UNGEWOEHNLICH_SPERRE_MS / 2 });
+    await halten.keyboard('{Enter>5/}');
+    expect(screen.getByRole('button', { name: 'Alter trotzdem speichern' })).toBeInTheDocument();
+    expect(onSpeichern).not.toHaveBeenCalled();
+    // Der nächste, eigene Druck sendet.
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
   });
 });
 

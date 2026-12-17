@@ -13,6 +13,7 @@ import { installiereMatchMedia, setzeViewportZurueck } from './viewport';
 import { setzeMasseZurueck } from './elementMasse';
 import { erzeugeBildschleife } from './bildschleife';
 import { setzeStueckweise } from '../components/stueckweise';
+import { ungewoehnlichZuruecksetzenFuerTests } from '../components/ungewoehnlichRiegel';
 import { installiereCssVariablenFilter } from './antdCssVariablen';
 import { installiereAnfragenGrenze, trenneOffeneAnfragen } from './offeneAnfragen';
 import dayjs from 'dayjs';
@@ -227,6 +228,12 @@ afterAll(
 // Zeilen. `Datensicht.stueckweise.test.tsx` und `stueckweise.test.tsx` schalten es selbst ein.
 beforeEach(() => {
   setzeStueckweise(false);
+});
+
+// Die Sperrzeit nach einer Rückfrage (LLH-2475) ist in der Suite aus: Tests bestätigen weiter mit
+// zwei Drücken hintereinander. `ungewoehnlich.test.tsx` und die Tests der Hüllen setzen sie selbst.
+beforeEach(() => {
+  ungewoehnlichZuruecksetzenFuerTests();
 });
 
 // jsdom kennt keine EventSource — No-op-Stub für Seiten, die useEinsatzLiveStream mounten.
