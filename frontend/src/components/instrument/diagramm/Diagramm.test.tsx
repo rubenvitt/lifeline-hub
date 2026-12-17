@@ -59,6 +59,15 @@ describe('<Diagramm>', () => {
     expect(svg.getAttribute('viewBox')).toBe('0 0 400 100');
   });
 
+  it('der Rahmen zählt als Raster- oder Flex-Kind nicht mit der Breite seines Bilds (LLH-2561)', () => {
+    render(<Probe />);
+    // Ohne min-width: 0 hielte das <svg> der Ersatzbreite seine Spur offen: Der Rahmen maß die
+    // eigene Startbreite, bestätigte sie, und die letzte Säule ragte ins Nachbarpaneel.
+    const rahmen = screen.getByRole('img').parentElement!;
+    expect(rahmen.style.minWidth).toBe('0px');
+    expect(rahmen.style.width).toBe('100%');
+  });
+
   it('der Zeiger liest ab (Maßstab aus der gezeigten Größe), die Box nennt Kopf, Wert und Zeilen', () => {
     render(<Probe />);
     const svg = screen.getByRole('img');

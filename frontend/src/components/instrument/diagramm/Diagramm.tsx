@@ -11,6 +11,8 @@
  *    oder rechts davon, je nachdem, wo mehr Platz ist. Sie fängt keinen Zeiger und druckt nicht.
  *  - **Finger:** `touch-action: pan-y`, die Seite rollt senkrecht weiter; ein Tippen liest ab.
  *  - **Farben vom Aufrufer.** Der Rahmen färbt nur die Box (Paneel, Linie, Text).
+ *  - **Die Breite kommt von außen.** Der Rahmen ist so breit wie sein Platz (`minWidth: 0`), auch
+ *    als Raster- oder Flex-Kind; das Bild der Ersatzbreite schiebt ihn nicht auf (LLH-2561).
  */
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { NUR_VORLESER } from '../Status';
@@ -109,7 +111,9 @@ export default function Diagramm({
   const links = gueltig ? gueltig.x <= breite / 2 : true;
 
   return (
-    <div ref={rahmen} style={{ position: 'relative', width: '100%' }}>
+    // `minWidth: 0`: Als Raster- oder Flex-Kind hielte das <svg> der Ersatzbreite die Spur
+    // sonst auf dieser Breite fest; der Rahmen mäße sie und bestätigte sie (LLH-2561).
+    <div ref={rahmen} style={{ position: 'relative', width: '100%', minWidth: 0 }}>
       <svg
         role="img"
         aria-label={aussage}
