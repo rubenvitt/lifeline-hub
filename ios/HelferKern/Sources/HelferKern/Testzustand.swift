@@ -66,6 +66,10 @@ public enum Testzustand: String, CaseIterable, Sendable {
     case sichtenGefuehrt = "sichten-gefuehrt"
     case sichtenVorschlag = "sichten-vorschlag"
     case sichtungVorsichtung = "sichtung-vorsichtung"
+    // Rückkanal vom Hub (LLH-2451): Übersicht mit Kategorie aus dem Hub, Abtransport, Storno und dem
+    // Stand am Band; der Patient, den der Hub storniert hat.
+    case sichtungHubstand = "sichtung-hubstand"
+    case sichtungStorniert = "sichtung-storniert"
     // Alarmierung (ADR-0176, LLH-2569; Android dieselben, LLH-2568): Zuhause mit der Karte
     // „Alarmierung“ an, die Karte mit dem wichtigsten Hinweis (iOS: Critical Alerts fehlen), die
     // Alarmseite eines offenen Alarms und dieselbe mit der Antwort „Komme in 10 min“.

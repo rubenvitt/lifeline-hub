@@ -63,8 +63,15 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   selbst, gebündelt nach 2 s, nur im Vordergrund, eine Sendung zur Zeit, Fehler mit
   `Wiederholung`. 403 `not_confirmed` heißt „vorgemerkt“ und beendet die Kopplung nicht (nicht
   über `entscheide` der Kopplung leiten). Verbunden mit offenen Patienten löscht die Frist nichts.
-  „Nicht mehr senden“ löst nur die Verbindung am Handy; im Hub bleibt alles. Einen Rückkanal vom
-  Hub gibt es nicht (LLH-2451).
+  „Nicht mehr senden“ löst nur die Verbindung am Handy; im Hub bleibt alles.
+- **Stand vom Hub abholen** (LLH-2451): verbunden und im Vordergrund holt `SichtungsModell` den
+  Stand der quittierten Patienten (`POST …/triage/state`, nur lesen): beim Öffnen der Übersicht,
+  dann jede Minute, und gleich nach jeder quittierten Sendung. Auftrag, Umrechnung auf die Uhr des
+  Handys und Folge der Antwort entscheidet der Kern (`SichtungStand.swift`, Fälle `stand` in
+  `helfer-sichtung.json`). Was der Hub hat, steht nur als `hubstand` am Patienten, nie als eigene
+  Sichtung, und geht nie zurück an den Hub; Abholen ist keine Änderung für die Frist. Seiten zeigen
+  `geltendeKategorie` (jüngere Hub-Sichtung gewinnt, mit Marke „Hub“), stornierte Patienten
+  durchgestrichen und ohne Zählung; Nachsichten nur, wenn `nimmtSichtung`.
 - **Geführte Vorsichtung** (LLH-2449): mSTaRT, PRIOR und tacSTART stehen einmal in
   `src/helfer/vorsichtung.json`; `scripts/vorsichtung-nativ.mjs` erzeugt daraus
   `HelferKern/Vorsichtungsverfahren.swift` (nie von Hand ändern, Wächter in Schritt 21 von

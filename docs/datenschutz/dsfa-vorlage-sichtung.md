@@ -60,6 +60,7 @@ belegt die Organisation:
 | Fundort (Breite, Länge) | Handy, Hub | eine Messung beim ersten Erfassen, nur mit Standortfreigabe |
 | „gesichtet von“ (Name aus dem Profil) | Handy, Hub (`herkunft_name`) | Daten der Helfenden |
 | Registriernummer und Ergebnis des Abgleichs | Handy | vom Hub vergeben, nach dem Senden |
+| Stand im Hub: aktuelle Kategorie mit Uhrzeit, Storno, Verbleib (vor Ort, abtransportiert, abgemeldet, vermisst) | Handy | nur zu Patienten, die dieses Handy gesendet hat; abgeholt, solange verbunden und die App offen ist; Gesundheitsdaten |
 | Name des Einsatzes, an den gesendet wird | Handy | Stichwort |
 | PDF mit Zählern und Liste (Nummer, Kategorie, Uhrzeit) | Handy, dann die gewählte App | nur beim Teilen |
 
@@ -86,6 +87,10 @@ Organisation zu Betroffenen im Hub>`).
 ## 6. Empfänger
 
 - Niemand, solange nicht gesendet oder geteilt wird: Die Sichtung liegt nur auf dem Handy.
+- **Abholen** (umgekehrte Richtung): Das Handy bekommt vom Hub den Stand nur der Patienten, die es
+  selbst gesendet hat, erkannt an seinen eigenen Kennungen; keine Namen, keine Notizen anderer,
+  kein Transportziel. Der Stand liegt in derselben verschlüsselten Ablage und wird mit ihr
+  gelöscht.
 - **Senden:** an einen laufenden Einsatz der eigenen Organisation mit Modul „Personen“, den der
   Server des Handys selbst führt. Dort lesen die Personen alle, die das Modul „Betroffene“ des
   Einsatzes lesen dürfen (`<Rollen der Organisation eintragen>`); den Hinweis „Sichtung I“ bekommen

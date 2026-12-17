@@ -25,6 +25,7 @@ SEITEN=(
   sichtung-helfer-app/sichten-kategorie sichtung-helfer-app/sichtung-uebersicht
   sichtung-helfer-app/sichtung-senden sichtung-helfer-app/sichtung-verbunden
   sichtung-helfer-app/sichten-vorschlag sichtung-helfer-app/sichtung-vorsichtung
+  sichtung-helfer-app/sichtung-hubstand sichtung-helfer-app/sichtung-storniert
   helfer-alarmieren/alarmierung helfer-alarmieren/alarm
 )
 BILDER=()

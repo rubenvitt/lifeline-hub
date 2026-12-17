@@ -371,12 +371,13 @@ val Sichtungslage.band: Hubband
         }
     }
 
-/** Verbindet mit einem Ziel; ein anderer Einsatz vergisst die Quittungen des alten. */
+/** Verbindet mit einem Ziel; ein anderer Einsatz vergisst Quittungen und Hubstand des alten. */
 fun Sichtungslage.verbinde(ziel: Sendeziel, bestaetigt: Boolean, jetzt: Instant): Sichtungslage {
-    // Gleicher Einsatz: Quittungen bleiben.
+    // Gleicher Einsatz: Quittungen und Hubstand bleiben.
     val gleich = verbindung?.isGleich(ziel) == true
     return copy(
-        patienten = if (gleich) patienten else patienten.map { it.copy(quittung = null) },
+        patienten = if (gleich) patienten else patienten.map { it.copy(quittung = null, hubstand = null) },
+        hubAbgeholt = if (gleich) hubAbgeholt else null,
         verbindung = Hubverbindung(
             weg = ziel.weg,
             server = ziel.server,
