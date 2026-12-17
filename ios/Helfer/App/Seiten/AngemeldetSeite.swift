@@ -65,7 +65,7 @@ struct AngemeldetSeite: View {
                 if let ablauf = modell.zustand?.ablauf {
                     Wertzeile(
                         bezeichnung: Anzeige.angemeldetBis,
-                        wert: ablauf.formatted(date: .omitted, time: .shortened), symbol: "hourglass")
+                        wert: Anzeige.uhrzeit(ablauf), symbol: "hourglass")
                 }
             }
             .karte()

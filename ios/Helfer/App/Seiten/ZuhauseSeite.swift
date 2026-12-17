@@ -155,7 +155,7 @@ struct ZuhauseSeite: View {
             Band(
                 titel: Anzeige.wartetAufFreischaltung,
                 zeile: modell.beantragtAm.map {
-                    "\(Anzeige.beantragt) \($0.formatted(.dateTime.day(.twoDigits).month(.twoDigits).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))"
+                    "\(Anzeige.beantragt) \(Anzeige.tagUndUhrzeit($0))"
                 },
                 symbol: "clock", farbe: Farbe.achtungText, flaeche: Farbe.achtungFlaeche)
         case .entzogen:
@@ -184,7 +184,7 @@ struct ZuhauseSeite: View {
                 if modell.einsaetzeLaden {
                     ProgressView().controlSize(.small)
                 } else if let stand = modell.einsaetzeStand {
-                    Text("\(Anzeige.stand) \(stand.formatted(date: .omitted, time: .shortened))")
+                    Text("\(Anzeige.stand) \(Anzeige.uhrzeit(stand))")
                         .schrift(Stil.wert, relativeTo: .caption)
                         .foregroundStyle(Farbe.gedaempft)
                         .accessibilityIdentifier("stand")

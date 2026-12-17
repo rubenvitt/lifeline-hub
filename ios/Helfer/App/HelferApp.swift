@@ -33,6 +33,8 @@ struct HelferApp: App {
                     modell.szene(aktiv: neu == .active)
                 }
                 .preferredColorScheme(Self.testAussehen)
+                // Mitlaufende Abstände („neuer Versuch in …“) immer deutsch (LLH-2457).
+                .environment(\.locale, Anzeige.sprache)
         }
     }
 }
