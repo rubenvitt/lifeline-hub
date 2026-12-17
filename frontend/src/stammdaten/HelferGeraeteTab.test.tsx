@@ -239,6 +239,51 @@ describe('HelferGeraeteTab', () => {
     await waitFor(() => expect(aufrufe).toContain('POST /api/helper-groups Logistik'));
   });
 
+  it('Gruppen: Umbenennen und Löschen stehen im ⋮ der Zeile, Löschen fragt per Dialog (LLH-2599)', async () => {
+    const aufrufe = handler();
+    server.use(
+      http.patch('/api/helper-groups/:id', async ({ request }) => {
+        const body = (await request.json()) as { name: string };
+        aufrufe.push(`PATCH ${new URL(request.url).pathname} ${body.name}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.delete('/api/helper-groups/:id', ({ request }) => {
+        aufrufe.push(`DELETE ${new URL(request.url).pathname}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderTab();
+    await screen.findByText('Kim Beispiel');
+    const gruppen = bereich('Gruppen');
+    await within(gruppen).findByText('Technik');
+    // Keine Knopfreihe in der schmalen Spalte: die Aktionen stehen im ⋮.
+    expect(within(gruppen).queryByRole('button', { name: 'Umbenennen …' })).toBeNull();
+    expect(within(gruppen).queryByRole('button', { name: 'Löschen …' })).toBeNull();
+
+    await waehleMenueEintrag(
+      within(gruppen).getByRole('button', { name: 'Aktionen zu Gruppe Sanität' }),
+      'Umbenennen …',
+    );
+    const umbenennen = await screen.findByRole('dialog', { name: 'Gruppe umbenennen' });
+    const feld = within(umbenennen).getByRole('textbox', { name: 'Neuer Name' });
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'Sanitätsdienst');
+    await userEvent.click(within(umbenennen).getByRole('button', { name: 'Umbenennen' }));
+    await waitFor(() => expect(aufrufe).toContain('PATCH /api/helper-groups/7 Sanitätsdienst'));
+
+    await waehleMenueEintrag(
+      within(gruppen).getByRole('button', { name: 'Aktionen zu Gruppe Technik' }),
+      'Löschen …',
+    );
+    const frage = await screen.findByRole('dialog', { name: 'Gruppe Technik löschen?' });
+    expect(
+      within(frage).getByText('Die Geräte bleiben freigeschaltet, nur ohne diese Gruppe.'),
+    ).toBeInTheDocument();
+    expect(aufrufe).not.toContain('DELETE /api/helper-groups/8');
+    await userEvent.click(within(frage).getByRole('button', { name: 'Löschen' }));
+    await waitFor(() => expect(aufrufe).toContain('DELETE /api/helper-groups/8'));
+  });
+
   it('Wieder freischalten ruft reactivate', async () => {
     const aufrufe = handler();
     renderTab();
