@@ -304,6 +304,31 @@ describe('UhsZuweisenDialog — UHS anlegen (LLH-2414)', () => {
     expect(screen.queryByTitle('UHS anlegen')).toBeNull();
   });
 
+  // LLH-2506 (Entscheidung 17.12.2026): der Name einer aufgelösten UHS bleibt vergeben. Wer ihn tippt,
+  // sieht sie gesperrt mit Grund, statt weder eine Option noch „anlegen“ zu bekommen.
+  it('zeigt beim Suchen eine aufgelöste UHS gesperrt mit Grund und bietet ihren Namen nicht an', async () => {
+    standardServer([uhs(5, 'BHP 50'), uhs(6, 'BHP 2', 'aufgeloest')]);
+    const onUhsAnlegen = vi.fn();
+    zeige({ onUhsAnlegen });
+    const dialog = await screen.findByRole('dialog');
+    const feld = within(dialog).getByRole('combobox', { name: /Unfallhilfsstelle/ });
+    await userEvent.click(feld);
+    expect(await screen.findByTitle('BHP 50')).toBeInTheDocument();
+    // Ohne Suche fehlt sie: die Liste bleibt die der aufnehmenden UHS.
+    expect(screen.queryByTitle('BHP 2 · aufgelöst')).toBeNull();
+    await userEvent.type(feld, 'bhp 2');
+    const option = await screen.findByTitle('BHP 2 · aufgelöst');
+    expect(option).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByTitle(/als UHS anlegen/)).toBeNull();
+    await userEvent.click(option);
+    expect(onUhsAnlegen).not.toHaveBeenCalled();
+    expect(
+      within(dialog)
+        .getByRole('combobox', { name: /Unfallhilfsstelle/ })
+        .closest('.ant-select'),
+    ).not.toHaveTextContent('BHP 2');
+  });
+
   it('öffnet nach dem Rückweg mit der neuen UHS vorgewählt', async () => {
     standardServer([uhs(5, 'BHP 50', 'geplant')]);
     zeige({ vorwahlUhsId: 5 });

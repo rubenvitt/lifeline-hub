@@ -47,6 +47,31 @@ export function uhsWahlOptionen(liste: readonly Uhs[]): UhsWahlOption[] {
   ];
 }
 
+/** Eine aufgelöste UHS in der Auswahl: nie wählbar, der Name trägt den Grund. */
+export interface AufgeloesteUhsOption {
+  value: number;
+  label: string;
+  disabled: true;
+}
+
+/**
+ * Aufgelöste UHS, sobald gesucht wird (LLH-2506, Entscheidung 17.12.2026): gesperrt mit Grund
+ * „‹Name› · aufgelöst“ statt still weg. Ihr Name bleibt im Einsatz vergeben (UNIQUE je Einsatz,
+ * aufgelöst ist endgültig), „anlegen“ gibt es für ihn darum nicht; ohne diese Einträge bekäme, wer
+ * ihn tippt, weder eine Option noch einen Grund. Ohne Suche fehlen sie: die Liste bleibt die der
+ * aufnehmenden UHS. Werte unter −1, die keine UHS und nicht „anlegen“ (−1) tragen.
+ */
+export function aufgeloesteUhsOptionen(
+  liste: readonly Uhs[],
+  suche: string,
+): AufgeloesteUhsOption[] {
+  if (!suche.trim()) return [];
+  return liste
+    .filter((u) => u.status === 'aufgeloest' && !u.storniert_at)
+    .sort((a, b) => NATUERLICH(a.bezeichnung, b.bezeichnung))
+    .map((u) => ({ value: -2 - u.id, label: `${u.bezeichnung} · aufgelöst`, disabled: true }));
+}
+
 export interface PlatzWahlOption {
   value: number;
   label: string;
