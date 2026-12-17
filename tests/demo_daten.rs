@@ -372,7 +372,7 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
     // Je Modul die Zahl aus dem Drehbuch.
     for (pfad, n) in [
         ("/sectors", 5),
-        ("/units", 10),
+        ("/units", 11),
         ("/vehicles", 8),
         ("/personnel", 19),
         ("/persons", 12),
@@ -380,7 +380,7 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
         ("/staging-areas", 1),
         ("/zones", 2),
         ("/hazard-areas", 2),
-        ("/reports", 12),
+        ("/reports", 13),
         ("/tasks", 6),
         ("/orders", 1),
         ("/situation-reports", 1),
@@ -428,7 +428,8 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
         );
     }
 
-    // Rückmeldungen: acht Einheiten, genau eine überfällig (Frist gegen die echte Uhr).
+    // Rückmeldungen: neun Einheiten, keine überfällig (Frist gegen die echte Uhr): der abgelöste
+    // Logistiktrupp ruht (LLH-2512).
     let (status, rm) = common::anfrage(
         &app,
         "GET",
@@ -439,13 +440,15 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
     .await;
     assert_eq!(status, StatusCode::OK, "{rm}");
     let einheiten = rm["einheiten"].as_array().unwrap();
-    assert_eq!(einheiten.len(), 8, "{rm}");
+    assert_eq!(einheiten.len(), 9, "{rm}");
     let jetzt = jetzt.format("%Y-%m-%d %H:%M:%S").to_string();
+    let ruhend = |r: &&serde_json::Value| r["ruht"] == true;
     let ueberfaellig = einheiten
         .iter()
-        .filter(|r| r["faellig_at"].as_str().unwrap() < jetzt.as_str())
+        .filter(|r| !ruhend(r) && r["faellig_at"].as_str().unwrap() < jetzt.as_str())
         .count();
-    assert_eq!(ueberfaellig, 1, "{rm}");
+    assert_eq!(ueberfaellig, 0, "{rm}");
+    assert_eq!(einheiten.iter().filter(ruhend).count(), 1, "{rm}");
 
     // Befehl und Lagebericht freigegeben.
     assert_eq!(

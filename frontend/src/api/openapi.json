@@ -17612,6 +17612,10 @@
           "meldung_id": {
             "type": "integer",
             "format": "int64"
+          },
+          "ruht": {
+            "type": "boolean",
+            "description": "Die Einheit ruht (LLH-2512): abgelöst, entlassen oder erneut nur alarmiert, ohne offenes\nEintreffen (`meldung::rueckmeldung::Periodenlage`). Niemand erwartet eine Rückmeldung, sie\nist nie überfällig. An Abschnitten immer `false`; `false` fehlt auf dem Draht."
           }
         }
       },

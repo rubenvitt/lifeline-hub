@@ -362,11 +362,11 @@ test.describe(KAPITEL, () => {
     const ist = await istAnFeldkueche(page, demo.id);
     await page.getByRole('link', { name: new RegExp(`^Ausgabe öffnen zu ${MITTAG}`) }).click();
     await expect(page.getByRole('heading', { level: 1, name: MITTAG })).toBeVisible();
-    // Die Lage meldet den „Erkundungstrupp Mühlbach“ als „Rückmeldung überfällig“ (LLH-2316); das
-    // Eingangsband läge im Bild der ganzen Seite über den Buchungen. Ausgeblendet wird vor dem
-    // Zählen, denn die Sammlung bucht sich nach der Ruhe.
+    // Das nachgetragene Eintreffen (vor 120 min, `beforeAll`) macht die Einheiten ohne Rückmeldung
+    // „Rückmeldung überfällig“ (LLH-2512); das Eingangsband läge im Bild der ganzen Seite über den
+    // Buchungen. Ausgeblendet wird vor dem Zählen, denn die Sammlung bucht sich nach der Ruhe.
     const band = page.locator('[data-lfh="eingangsband"]');
-    await expect(band.getByText('Rückmeldung überfällig')).toBeVisible();
+    await expect(band.getByText('Rückmeldung überfällig').first()).toBeVisible();
     await band.getByRole('button', { name: 'Ausblenden, ohne zu quittieren' }).click();
     await expect(band).toHaveCount(0);
     await waehlePerTastatur(page.getByRole('combobox', { name: 'Stelle' }), FELDKUECHE);

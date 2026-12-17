@@ -240,7 +240,8 @@ automatische ETB-Einträge an. Als Einstiegsmodul stehen nur fertige Module zur 
 und die Wartezeit nehmen 1 bis 10080 Minuten (sieben Tage).
 
 Die Rückmeldefrist läuft ab der letzten Rückmeldung einer Einheit, ohne jede Rückmeldung ab ihrem
-Eintreffen (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)). Ab der Wartezeit unter
+Eintreffen, nach einem neuen Eintreffen ab diesem; abgelöste und entlassene Einheiten haben keine
+Frist (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)). Ab der Wartezeit unter
 „Wartet lange im Bereitstellungsraum ab (Minuten)“ steht eine Kraft im Bereitstellungsraum in Gelb
 mit „wartet lange“, ohne Hinweis und ohne Ton (Kapitel
 [Bereitstellungsräume](bereitstellungsraeume.md)).

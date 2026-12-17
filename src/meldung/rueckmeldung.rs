@@ -7,7 +7,16 @@
 //! [`super::RUECKMELDUNG_FRIST_DEFAULT_MIN`]) liegt nicht nach `jetzt`. Hat sich eine Einheit noch
 //! nie zurückgemeldet, läuft die Frist ab dem Eintreffen ihrer offenen Einsatzperiode in der
 //! Kräfte-Zeitachse ([`seit_eintreffen`], LLH-2277); bis dahin steht sie als „keine Rückmeldung“.
-//! Ohne Eintreffen (nur alarmiert) erwartet niemand eine Rückmeldung, sie meldet nichts. Direkt an
+//! Ohne Eintreffen (nur alarmiert) erwartet niemand eine Rückmeldung, sie meldet nichts.
+//!
+//! **Ruhende Einheit** (LLH-2512, [`Periodenlage`]): von einer abgelösten oder entlassenen Einheit
+//! erwartet niemand eine Rückmeldung, auch wenn ihre letzte alt ist; sie meldet nichts, der Client
+//! zeigt sie nicht als überfällig (`LetzteRueckmeldung::ruht`). Ruhend heißt: sie hat
+//! Einsatzperioden, aber keine offene mit Eintreffen (abgelöst, entlassen, erneut nur alarmiert),
+//! oder, ohne offenes Eintreffen, Schichten der Ablösung, aber keine laufende mehr (vollzogen oder
+//! beendet; ohne Status-Marken schreibt der Vollzug keine Zeitachse). Trifft sie nach ihrer
+//! letzten Rückmeldung neu ein, läuft die Frist ab diesem Eintreffen ([`Anker::Eintreffen`]).
+//! Alle anderen rechnen wie bisher ab der letzten Rückmeldung. Direkt an
 //! einen Abschnitt gebundene Meldungen melden nichts: die Rückmeldung
 //! eines Abschnitts rechnet der Client über den Teilbaum aus denen seiner Einheiten, ein eigener
 //! Hinweis wiederholte sie.
@@ -67,36 +76,189 @@ fn frist_aus(
         .unwrap_or(super::RUECKMELDUNG_FRIST_DEFAULT_MIN)
 }
 
+/// Was die Einsatzperioden der Einheiten eines Einsatzes über ihre Rückmeldepflicht sagen
+/// (LLH-2277, LLH-2512). Einheiten ohne jede Periode stehen in keiner der beiden Mengen.
+#[derive(Debug, Default)]
+pub struct Periodenlage {
+    /// Eintreffen der offenen Periode je Einheit, wo sie eins trägt.
+    pub eintreffen: HashMap<i64, String>,
+    /// Einheiten ohne offenes Eintreffen, die Perioden haben (abgelöst, entlassen oder erneut nur
+    /// alarmiert) oder deren Schichten alle vollzogen oder beendet sind. Von ihnen erwartet
+    /// niemand eine Rückmeldung.
+    pub ruhend: HashSet<i64>,
+}
+
+impl Periodenlage {
+    pub async fn load(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<Self, AppError> {
+        let mut lage = Self::default();
+        for p in crate::zeitachse::repo::perioden_einheiten(&mut *conn, einsatz_id).await? {
+            match crate::zeitachse::perioden::offenes_eintreffen(&p.perioden) {
+                Some(e) => {
+                    lage.eintreffen.insert(p.einheit_id, e.to_string());
+                }
+                None if !p.perioden.is_empty() => {
+                    lage.ruhend.insert(p.einheit_id);
+                }
+                None => {}
+            }
+        }
+        // Abgelöst ohne Zeitachse: alle Schichten vollzogen oder beendet, keine läuft.
+        let abgeloest: Vec<i64> = sqlx::query_scalar(
+            "SELECT einheit_id FROM einsatz_abloesung WHERE einsatz_id = ? \
+             GROUP BY einheit_id HAVING SUM(status = 'laufend') = 0",
+        )
+        .bind(einsatz_id)
+        .fetch_all(&mut *conn)
+        .await?;
+        for id in abgeloest {
+            if !lage.eintreffen.contains_key(&id) {
+                lage.ruhend.insert(id);
+            }
+        }
+        Ok(lage)
+    }
+
+    /// Ab wann die Frist der Einheit mit der jüngsten Rückmeldung `r` läuft; `None`, wenn sie ruht.
+    pub fn anker<'a>(&'a self, r: &'a super::LetzteRueckmeldung) -> Option<Anker<'a>> {
+        if self.ruhend.contains(&r.bezug_id) {
+            return None;
+        }
+        let meldung = Anker::Meldung {
+            meldung_id: r.meldung_id,
+            zeit: &r.ereigniszeit,
+        };
+        let Some(eintreffen) = self.eintreffen.get(&r.bezug_id) else {
+            return Some(meldung);
+        };
+        let spaeter = match (
+            crate::zeit::parse_utc(eintreffen),
+            crate::zeit::parse_utc(&r.ereigniszeit),
+        ) {
+            (Some(e), Some(m)) => e > m,
+            _ => false,
+        };
+        Some(if spaeter {
+            Anker::Eintreffen(eintreffen)
+        } else {
+            meldung
+        })
+    }
+}
+
+/// Beginn der Rückmeldefrist einer Einheit mit Rückmeldung (LLH-2512).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anker<'a> {
+    /// Ihre jüngste Rückmeldung.
+    Meldung { meldung_id: i64, zeit: &'a str },
+    /// Ihr Eintreffen, das nach der jüngsten Rückmeldung liegt (neu eingetroffen).
+    Eintreffen(&'a str),
+}
+
+impl Anker<'_> {
+    pub fn zeit(&self) -> &str {
+        match self {
+            Self::Meldung { zeit, .. } | Self::Eintreffen(zeit) => zeit,
+        }
+    }
+}
+
 /// Einheiten ohne jede gebundene Meldung, deren offene Einsatzperiode ein Eintreffen trägt, mit
 /// diesem Eintreffen (LLH-2277); ohne aufgelöste Einheiten, nach Kennung geordnet.
 pub async fn seit_eintreffen(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
+    lage: &Periodenlage,
 ) -> Result<Vec<(i64, String)>, AppError> {
-    let ohne: HashSet<i64> = sqlx::query_scalar(
+    let mut ohne: Vec<i64> = sqlx::query_scalar(
         "SELECT e.id FROM einsatz_einheit e \
          WHERE e.einsatz_id = ? AND e.aufgeloest_at IS NULL \
            AND NOT EXISTS (SELECT 1 FROM meldung m WHERE m.einheit_id = e.id)",
     )
     .bind(einsatz_id)
     .fetch_all(&mut *conn)
-    .await?
-    .into_iter()
-    .collect();
-    if ohne.is_empty() {
-        return Ok(Vec::new());
+    .await?;
+    ohne.sort_unstable();
+    Ok(ohne
+        .into_iter()
+        .filter_map(|id| lage.eintreffen.get(&id).map(|e| (id, e.clone())))
+        .collect())
+}
+
+/// Merkt eine Überfälligkeit ab `anker` als gemeldet: den Merker der Meldung bzw. des
+/// Eintreffens per Vergleich (s. Modulkopf). `true`, wenn diese Zeile ihn gesetzt hat.
+async fn merken(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    einheit_id: i64,
+    anker: Anker<'_>,
+) -> Result<bool, AppError> {
+    let q = match anker {
+        Anker::Meldung { meldung_id, .. } => sqlx::query(
+            "UPDATE einsatz_einheit SET rueckmeldung_ueberfaellig_meldung_id = ?1 \
+             WHERE id = ?2 AND einsatz_id = ?3 \
+               AND rueckmeldung_ueberfaellig_meldung_id IS NOT ?1",
+        )
+        .bind(meldung_id),
+        Anker::Eintreffen(eintreffen) => sqlx::query(
+            "UPDATE einsatz_einheit SET rueckmeldung_ueberfaellig_eintreffen_at = ?1 \
+             WHERE id = ?2 AND einsatz_id = ?3 \
+               AND rueckmeldung_ueberfaellig_eintreffen_at IS NOT ?1",
+        )
+        .bind(eintreffen),
+    };
+    Ok(q.bind(einheit_id)
+        .bind(einsatz_id)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected()
+        == 1)
+}
+
+/// Alle Einheiten mit laufender Rückmeldepflicht und ihrem Anker: die mit Rückmeldung (ohne
+/// ruhende, [`Periodenlage::anker`]) und die ohne, aber eingetroffen ([`seit_eintreffen`]).
+pub async fn pflichten(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+) -> Result<Vec<(i64, AnkerBesitz)>, AppError> {
+    let lage = Periodenlage::load(&mut *conn, einsatz_id).await?;
+    let mut alle = Vec::new();
+    for r in repo::letzte_je_einheit(&mut *conn, einsatz_id).await? {
+        if let Some(a) = lage.anker(&r) {
+            alle.push((r.bezug_id, AnkerBesitz::von(a)));
+        }
     }
-    Ok(
-        crate::zeitachse::repo::perioden_einheiten(&mut *conn, einsatz_id)
-            .await?
-            .into_iter()
-            .filter(|p| ohne.contains(&p.einheit_id))
-            .filter_map(|p| {
-                crate::zeitachse::perioden::offenes_eintreffen(&p.perioden)
-                    .map(|e| (p.einheit_id, e.to_string()))
-            })
-            .collect(),
-    )
+    for (einheit_id, eintreffen) in seit_eintreffen(&mut *conn, einsatz_id, &lage).await? {
+        alle.push((einheit_id, AnkerBesitz::Eintreffen(eintreffen)));
+    }
+    Ok(alle)
+}
+
+/// [`Anker`] mit eigenem Text, damit er die geladenen Listen überlebt.
+pub enum AnkerBesitz {
+    Meldung { meldung_id: i64, zeit: String },
+    Eintreffen(String),
+}
+
+impl AnkerBesitz {
+    fn von(a: Anker<'_>) -> Self {
+        match a {
+            Anker::Meldung { meldung_id, zeit } => Self::Meldung {
+                meldung_id,
+                zeit: zeit.to_string(),
+            },
+            Anker::Eintreffen(e) => Self::Eintreffen(e.to_string()),
+        }
+    }
+
+    pub fn anker(&self) -> Anker<'_> {
+        match self {
+            Self::Meldung { meldung_id, zeit } => Anker::Meldung {
+                meldung_id: *meldung_id,
+                zeit,
+            },
+            Self::Eintreffen(e) => Anker::Eintreffen(e),
+        }
+    }
 }
 
 /// Merkt die zum Zeitpunkt `jetzt` schon überfälligen Rückmeldungen eines Einsatzes als
@@ -114,35 +276,13 @@ pub async fn vormerken_tx(
     let org_einst = crate::org::einstellungen::laden_oder_default(&mut *conn, org_id).await?;
     let frist = frist_aus(&einst, &org_einst);
     let mut anzahl = 0;
-    for r in repo::letzte_je_einheit(&mut *conn, einsatz_id).await? {
-        if !ist_ueberfaellig(&faellig_at(&r.ereigniszeit, frist), jetzt) {
-            continue;
+    for (einheit_id, a) in pflichten(&mut *conn, einsatz_id).await? {
+        let anker = a.anker();
+        if ist_ueberfaellig(&faellig_at(anker.zeit(), frist), jetzt)
+            && merken(&mut *conn, einsatz_id, einheit_id, anker).await?
+        {
+            anzahl += 1;
         }
-        anzahl += sqlx::query(
-            "UPDATE einsatz_einheit SET rueckmeldung_ueberfaellig_meldung_id = ? \
-             WHERE id = ? AND einsatz_id = ?",
-        )
-        .bind(r.meldung_id)
-        .bind(r.bezug_id)
-        .bind(einsatz_id)
-        .execute(&mut *conn)
-        .await?
-        .rows_affected();
-    }
-    for (einheit_id, eintreffen) in seit_eintreffen(&mut *conn, einsatz_id).await? {
-        if !ist_ueberfaellig(&faellig_at(&eintreffen, frist), jetzt) {
-            continue;
-        }
-        anzahl += sqlx::query(
-            "UPDATE einsatz_einheit SET rueckmeldung_ueberfaellig_eintreffen_at = ? \
-             WHERE id = ? AND einsatz_id = ?",
-        )
-        .bind(&eintreffen)
-        .bind(einheit_id)
-        .bind(einsatz_id)
-        .execute(&mut *conn)
-        .await?
-        .rows_affected();
     }
     Ok(anzahl)
 }
@@ -187,67 +327,38 @@ async fn melden_fuer(
     org_id: i64,
     jetzt: DateTime<Utc>,
 ) -> Result<usize, AppError> {
-    let letzte = repo::letzte_je_einheit(pool, einsatz_id).await?;
-    let ohne = seit_eintreffen(&mut *pool.acquire().await?, einsatz_id).await?;
-    if letzte.is_empty() && ohne.is_empty() {
+    let pflichten = pflichten(&mut *pool.acquire().await?, einsatz_id).await?;
+    if pflichten.is_empty() {
         return Ok(0);
     }
     let frist = frist_min(pool, einsatz_id, org_id).await?;
     // Die schon gemeldeten Überfälligkeiten in einem Zug: ein Takt ohne neue Überfälligkeit
-    // schreibt nichts. Aufgelöste Einheiten stehen nicht in `letzte`.
-    let gemeldet: HashMap<i64, i64> = sqlx::query_as::<_, (i64, i64)>(
-        "SELECT id, rueckmeldung_ueberfaellig_meldung_id FROM einsatz_einheit \
-         WHERE einsatz_id = ? AND aufgeloest_at IS NULL \
-           AND rueckmeldung_ueberfaellig_meldung_id IS NOT NULL",
-    )
-    .bind(einsatz_id)
-    .fetch_all(pool)
-    .await?
-    .into_iter()
-    .collect();
+    // schreibt nichts. Aufgelöste Einheiten haben keine Pflicht.
+    let gemeldet: HashMap<i64, (Option<i64>, Option<String>)> =
+        sqlx::query_as::<_, (i64, Option<i64>, Option<String>)>(
+            "SELECT id, rueckmeldung_ueberfaellig_meldung_id, \
+                    rueckmeldung_ueberfaellig_eintreffen_at FROM einsatz_einheit \
+             WHERE einsatz_id = ? AND aufgeloest_at IS NULL \
+               AND (rueckmeldung_ueberfaellig_meldung_id IS NOT NULL \
+                    OR rueckmeldung_ueberfaellig_eintreffen_at IS NOT NULL)",
+        )
+        .bind(einsatz_id)
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .map(|(id, m, e)| (id, (m, e)))
+        .collect();
     let mut anzahl = 0;
-    for r in letzte {
-        if gemeldet.get(&r.bezug_id) == Some(&r.meldung_id)
-            || !ist_ueberfaellig(&faellig_at(&r.ereigniszeit, frist), jetzt)
-        {
+    for (einheit_id, a) in pflichten {
+        let anker = a.anker();
+        let schon = gemeldet.get(&einheit_id).is_some_and(|(m, e)| match anker {
+            Anker::Meldung { meldung_id, .. } => *m == Some(meldung_id),
+            Anker::Eintreffen(z) => e.as_deref() == Some(z),
+        });
+        if schon || !ist_ueberfaellig(&faellig_at(anker.zeit(), frist), jetzt) {
             continue;
         }
-        let gemerkt = sqlx::query(
-            "UPDATE einsatz_einheit SET rueckmeldung_ueberfaellig_meldung_id = ?1 \
-             WHERE id = ?2 AND einsatz_id = ?3 \
-               AND rueckmeldung_ueberfaellig_meldung_id IS NOT ?1",
-        )
-        .bind(r.meldung_id)
-        .bind(r.bezug_id)
-        .bind(einsatz_id)
-        .execute(pool)
-        .await?
-        .rows_affected()
-            == 1;
-        if !gemerkt {
-            continue;
-        }
-        melden(pool, live, anlass(einsatz_id, r.bezug_id)).await;
-        anzahl += 1;
-    }
-    // Ohne jede Rückmeldung ab dem Eintreffen (LLH-2277), gleich gemerkt und gemeldet.
-    for (einheit_id, eintreffen) in ohne {
-        if !ist_ueberfaellig(&faellig_at(&eintreffen, frist), jetzt) {
-            continue;
-        }
-        let gemerkt = sqlx::query(
-            "UPDATE einsatz_einheit SET rueckmeldung_ueberfaellig_eintreffen_at = ?1 \
-             WHERE id = ?2 AND einsatz_id = ?3 \
-               AND rueckmeldung_ueberfaellig_eintreffen_at IS NOT ?1",
-        )
-        .bind(&eintreffen)
-        .bind(einheit_id)
-        .bind(einsatz_id)
-        .execute(pool)
-        .await?
-        .rows_affected()
-            == 1;
-        if gemerkt {
+        if merken(&mut *pool.acquire().await?, einsatz_id, einheit_id, anker).await? {
             melden(pool, live, anlass(einsatz_id, einheit_id)).await;
             anzahl += 1;
         }
@@ -362,5 +473,89 @@ mod tests {
             !log.contains(crate::instanz::spiegel::SCHUTZ_NACHRICHT),
             "{log}"
         );
+    }
+
+    /// Demo-Import (D10): Vormerken merkt die schon überfälligen Pflichten, ohne zu melden; der
+    /// Takt danach meldet sie nicht mehr. Eine ruhende Einheit (LLH-2512) merkt es nicht vor.
+    #[tokio::test]
+    async fn vormerken_merkt_ueberfaellige_ohne_ruhende() {
+        let pool = crate::db::test_pool().await;
+        sqlx::query("INSERT OR IGNORE INTO organisation (id, name) VALUES (1, 'Orga')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let b: i64 = sqlx::query_scalar(
+            "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
+             VALUES (1, 'L', 'l', 'h') RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let e: i64 = sqlx::query_scalar(
+            "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'E') RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let mut einheiten = Vec::new();
+        for name in ["Aktiv", "Ruhend"] {
+            let einheit: i64 = sqlx::query_scalar(
+                "INSERT INTO einsatz_einheit (einsatz_id, name) VALUES (?, ?) RETURNING id",
+            )
+            .bind(e)
+            .bind(name)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO meldung (einsatz_id, lfd_nr, absender, meldeweg, inhalt, \
+                                      ereigniszeit, eingang_at, erfasst_von_id, einheit_id) \
+                 VALUES (?, ?, ?, 'funk', 'Lage unverändert', \
+                         '2026-10-26 08:00:00', '2026-10-26 08:00:00', ?, ?)",
+            )
+            .bind(e)
+            .bind(einheit)
+            .bind(name)
+            .bind(b)
+            .bind(einheit)
+            .execute(&pool)
+            .await
+            .unwrap();
+            einheiten.push(einheit);
+        }
+        for (art, zeit) in [
+            ("eintreffen", "2026-10-26 07:00:00"),
+            ("entlassung", "2026-10-26 08:30:00"),
+        ] {
+            sqlx::query(
+                "INSERT INTO einsatz_kraft_zeitachse \
+                 (einsatz_id, einheit_id, art, zeitpunkt_at, quelle, erfasst_von) \
+                 VALUES (?, ?, ?, ?, 'nachtrag', ?)",
+            )
+            .bind(e)
+            .bind(einheiten[1])
+            .bind(art)
+            .bind(zeit)
+            .bind(b)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+
+        let jetzt = t("2026-10-26 10:00:00");
+        let mut conn = pool.acquire().await.unwrap();
+        assert_eq!(vormerken_tx(&mut conn, e, 1, jetzt).await.unwrap(), 1);
+        drop(conn);
+        let gemerkt: Vec<(i64, Option<i64>)> = sqlx::query_as(
+            "SELECT id, rueckmeldung_ueberfaellig_meldung_id FROM einsatz_einheit \
+             WHERE einsatz_id = ? ORDER BY id",
+        )
+        .bind(e)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert!(gemerkt[0].1.is_some(), "{gemerkt:?}");
+        assert_eq!(gemerkt[1].1, None, "die ruhende nicht: {gemerkt:?}");
+        assert_eq!(ueberfaellige_melden(&pool, &LiveHub::new(), jetzt).await, 0);
     }
 }

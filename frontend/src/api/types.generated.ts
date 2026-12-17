@@ -7142,6 +7142,12 @@ export interface components {
             meldeweg: components["schemas"]["MeldeWeg"];
             /** Format: int64 */
             meldung_id: number;
+            /**
+             * @description Die Einheit ruht (LLH-2512): abgelöst, entlassen oder erneut nur alarmiert, ohne offenes
+             *     Eintreffen (`meldung::rueckmeldung::Periodenlage`). Niemand erwartet eine Rückmeldung, sie
+             *     ist nie überfällig. An Abschnitten immer `false`; `false` fehlt auf dem Draht.
+             */
+            ruht?: boolean;
         };
         /**
          * @description Ein Konto, dessen Deaktivieren oder Herabstufen die Org ohne gültigen Unterschriftsschlüssel

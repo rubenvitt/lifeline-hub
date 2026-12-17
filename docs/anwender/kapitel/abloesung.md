@@ -50,7 +50,7 @@ Ansicht.
    geplant oder steht sie selbst im Einsatz, nennt die Zeile darunter das, etwa „Sanitätsgruppe UHS
    steht selbst im Einsatz seit 0820“.
 
-   ![Vier Schichtkarten: Sanitätszug Musterstadt überfällig, seine ablösende 2. Rettungsstaffel eingetroffen im Bereitstellungsraum Parkplatz Stadion Nord; Sanitätsgruppe UHS „Ablösung bald fällig“ mit „Schichtlänge 4 h (eigen)“; Rettungsstaffel ohne Marke mit der Sanitätsgruppe UHS als geplanter Ablösung und der Warnung, dass sie selbst im Einsatz steht; Erkundungstrupp Mühlbach ohne Marke mit „Folgeschicht seit“ und „Schichtlänge 8 h (eigen)“](../bilder/abloesung/schichten.png)
+   ![Vier Schichtkarten: Sanitätszug Musterstadt überfällig, seine ablösende 2. Rettungsstaffel eingetroffen im Bereitstellungsraum Parkplatz Stadion Nord; Sanitätsgruppe UHS „Ablösung bald fällig“ mit „Schichtlänge 4 h (eigen)“; Rettungsstaffel ohne Marke mit „Ablösung geplant durch Sanitätsgruppe 2“; Erkundungstrupp Mühlbach ohne Marke mit „Folgeschicht seit“ und „Schichtlänge 8 h (eigen)“](../bilder/abloesung/schichten.png)
 
 3. Unter „Vergangen“ mit „Abgelöst“ die vollzogenen Ablösungen nachlesen: „Abgelöst durch …“
    nennt alle ablösenden Einheiten, eine übernommene Schicht mit „(Schicht übernommen)“, und

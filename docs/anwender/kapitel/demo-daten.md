@@ -117,9 +117,9 @@ Der Import läuft ganz oder gar nicht: scheitert ein Schritt, bleibt alles wie v
 - Nachforderungen: zwei RTW, bei der Leitstelle angefordert und noch offen; eine
   Betreuungsgruppe, zugesagt und in etwa 45 Minuten erwartet; drei Tauchpumpen, eingetroffen und
   noch nicht übernommen.
-- Verpflegung: die „Feldküche Gesamtschule“ ist in Betrieb, das „Frühstück“ ist vorbei, das
-  „Mittagessen“ läuft seit einer halben Stunde, noch anderthalb Stunden, mit einer ersten
-  Ausgabe. Einen Verpflegungsplan gibt es nicht.
+- Verpflegung: die „Feldküche Gesamtschule“ ist in Betrieb, das „Frühstück“ ist vorbei und voll
+  ausgegeben, das „Mittagessen“ läuft seit einer halben Stunde, noch anderthalb Stunden, mit einer
+  ersten Ausgabe. Einen Verpflegungsplan gibt es nicht.
 - Tiere: eine Katze, aufgenommen, mit einer betroffenen Person als Halter; ein Hund, vermisst.
 - Schäden: ein Keller unter Wasser mit aufgeschwommenem Heizöltank im Mühlbachweg, offen,
   verortet und mit Gefahr; eine unterspülte Fahrbahn zwischen Brücke und Wehr, an den Bauhof
@@ -131,9 +131,10 @@ Der Import läuft ganz oder gar nicht: scheitert ein Schritt, bleibt alles wie v
   Ort am Mühlbach, „RH-Trupp Fläche 2“ ist in „Pause“, der Mantrailer meldet das Ende seiner Spur.
   Die Hunde zählen nicht in die Stärke; die Sparte steht im Namen des Trupps und an der
   Qualifikation seines Hundeführers.
-- Ablösung: vor etwa einer Stunde hat der Erkundungstrupp den Logistiktrupp abgelöst; zwei
-  Schichten laufen, eine wird in etwa anderthalb Stunden fällig und hat schon einen Ablöser, die
-  andere erst in einigen Stunden.
+- Ablösung: vor etwa einer Stunde hat der Erkundungstrupp den Logistiktrupp abgelöst und die
+  Übernahme zurückgemeldet; zwei Schichten laufen. Die Schicht der Rettungsstaffel wird in etwa
+  anderthalb Stunden fällig, als Ablöser ist die nachgeforderte, noch nicht eingetroffene
+  „Sanitätsgruppe 2“ geplant; die andere Schicht wird erst in einigen Stunden fällig.
 - „Wetter & Pegel“ zeigt das Wetter am Einsatzort, live wie im Betrieb.
 
 ### Was im Stadtfest läuft

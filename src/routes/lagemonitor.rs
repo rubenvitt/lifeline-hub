@@ -607,28 +607,12 @@ async fn rueckmeldung_ueberfaellig(
     .into_iter()
     .collect();
     let mut rueckmeldung_ueberfaellig = Vec::new();
-    for r in crate::meldung::repo::letzte_je_einheit(pool, einsatz_id).await? {
-        let faellig = crate::meldung::rueckmeldung::faellig_at(&r.ereigniszeit, frist);
-        if !crate::meldung::rueckmeldung::ist_ueberfaellig(&faellig, jetzt_utc) {
-            continue;
-        }
-        let Some(einheit) = namen.get(&r.bezug_id) else {
-            continue;
-        };
-        let seit_min = crate::zeit::parse_utc(&faellig)
-            .map(|f| (jetzt_utc - f).num_minutes().max(0))
-            .unwrap_or(0);
-        rueckmeldung_ueberfaellig.push(LagemonitorRueckmeldung {
-            einheit: einheit.clone(),
-            seit_min,
-        });
-    }
-    // Ohne jede Rückmeldung ab dem Eintreffen (LLH-2277), wie der Hinweis.
-    for (einheit_id, eintreffen) in
-        crate::meldung::rueckmeldung::seit_eintreffen(&mut *pool.acquire().await?, einsatz_id)
-            .await?
+    // Wie der Hinweis: ab der letzten Rückmeldung, ohne sie ab dem Eintreffen (LLH-2277), ohne
+    // ruhende Einheiten (LLH-2512).
+    for (einheit_id, a) in
+        crate::meldung::rueckmeldung::pflichten(&mut *pool.acquire().await?, einsatz_id).await?
     {
-        let faellig = crate::meldung::rueckmeldung::faellig_at(&eintreffen, frist);
+        let faellig = crate::meldung::rueckmeldung::faellig_at(a.anker().zeit(), frist);
         if !crate::meldung::rueckmeldung::ist_ueberfaellig(&faellig, jetzt_utc) {
             continue;
         }

@@ -1664,8 +1664,9 @@ const RING_KIRCHBERG: &[Punkt] = &[
 /// Besatzung auf ELW, RTW 1 und 2, GW-San, MTW und LKW, die KTW ohne Besatzung, eine Sanitäterin
 /// der UHS-Gruppe ohne Fahrzeug; Sanitätsrucksack der Rettungsstaffel „Desinfektion nötig“,
 /// Feldbettensatz der Betreuungsgruppe einsatzbereit.
-/// Endstand Kommunikation: acht Meldungen (Rückmeldung Logistiktrupp überfällig, vier frisch,
-/// Sofortmeldung bestätigt), fünf Aufträge (drei vollzogen, zwei offen ohne Frist), drei
+/// Endstand Kommunikation: Meldungen (vier frisch, Sofortmeldung bestätigt; beim Import keine
+/// Rückmeldung überfällig: der Logistiktrupp ist abgelöst, der Erkundungstrupp wird es 15 min
+/// nach dem Import, LLH-2512), fünf Aufträge (drei vollzogen, zwei offen ohne Frist), drei
 /// Erinnerungen (zwei erledigt, eine in +20 min).
 pub const DREHBUCH: &[Schritt] = &[
     lage(
@@ -1998,6 +1999,16 @@ pub const DREHBUCH: &[Schritt] = &[
         "a_uhs",
         "UHS Turnhalle betriebsbereit, Sichtung läuft.",
     ),
+    // Volle Ausgabe fürs Frühstück (24 + 40 EP) gegen Ende des Fensters: ein abgelaufenes
+    // Zeitfenster ohne Ausgabe zählte als Unterdeckung (LLH-2512).
+    s(
+        214,
+        Vorgang::Ausgabe {
+            zeitfenster: "fruehstueck",
+            stelle: "feldkueche",
+            menge: 64,
+        },
+    ),
     person(
         214,
         "Gisela",
@@ -2188,13 +2199,6 @@ pub const DREHBUCH: &[Schritt] = &[
         Vorgang::Schicht {
             einheit: "rettung",
             rhythmus_min: 240,
-        },
-    ),
-    s(
-        149,
-        Vorgang::SchichtAbloeser {
-            einheit: "rettung",
-            abloeser: &["uhs"],
         },
     ),
     s(
@@ -2506,6 +2510,14 @@ pub const DREHBUCH: &[Schritt] = &[
         None,
         None,
     ),
+    // Nach der Übernahme der Logistik: ohne sie wäre der Erkundungstrupp (Eintreffen vor 62 min)
+    // beim Import schon überfällig; so wird er es erst 15 min danach (LLH-2512).
+    rueckmeldung(
+        45,
+        "Erkundungstrupp Mühlbach",
+        "erkundung",
+        "Logistik EA 3 übernommen, Stromerzeuger an der UHS Turnhalle läuft.",
+    ),
     rueckmeldung(
         45,
         "Sanitätszug Musterstadt",
@@ -2538,6 +2550,16 @@ pub const DREHBUCH: &[Schritt] = &[
         30,
         "Weitere Sanitätsgruppe über die Leitstelle nachgefordert. Die Betreuung richtet \
          zusätzliche Plätze in der Gesamtschule ein.",
+    ),
+    // Die nachgeforderte Gruppe ist noch nicht eingetroffen und löst die Rettungsstaffel ab; die
+    // UHS-Gruppe betreibt die UHS und taugt nicht als Ablöser (LLH-2512).
+    einheit(29, "sangruppe2", "Sanitätsgruppe 2", "Gruppe", "ea1", 25),
+    s(
+        29,
+        Vorgang::SchichtAbloeser {
+            einheit: "rettung",
+            abloeser: &["sangruppe2"],
+        },
     ),
     auftrag(
         27,
