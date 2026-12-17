@@ -2416,3 +2416,115 @@ test.describe('Gate 1 · Fahrzeug als eigene Einheit (LLH-1073)', () => {
     }
   }
 });
+
+/*
+ * LANGER STATUSNAME (LLH-2465): Ein Fahrzeug auf „S0 · Priorisierter Sprechwunsch“ verbreitert die
+ * Statusspalte nicht mehr. Der Statusknopf bricht ab der Breite des längsten Standardstatus im
+ * Knopf um (`STATUSKNOPF_INHALT_EM`, `instrument/StatusKnopf.tsx`), und die Aktionsspalte hält
+ * ihre Breite im Körper (`Datensicht`, `amEnde`). Vorher wuchs die Statusspalte von 224 auf
+ * 272 px: Bei 1280 px drückte der Browser die Aktionsspalte auf 87 px, ihr Kopf brach zu
+ * „AKTIONE / N“; bei 1440 px rutschte die Marke unter den Funkrufnamen, die Zeile wurde 80 px hoch.
+ *
+ * Mutationsprobe: `maxWidth` in `StatusKnopf` entfernen → die Statusspalte wächst um 48 px, alle
+ * drei Fälle rot. Die Mindestbreite der Aktionsspalte allein hielt in den Demo-Daten (acht
+ * Fahrzeuge, Einheiten) den Kopf bei 1280 px auf 90 px, auch ohne die Grenze am Knopf; mit diesem
+ * kleineren Bestand reicht der Platz auch ohne sie.
+ */
+const LANGER_STATUS = 'Priorisierter Sprechwunsch';
+
+/** Zeilen des Kopftexts: verschiedene Oberkanten der Textrechtecke (wie `aktionen-kopf.spec.ts`). */
+async function kopfZeilen(region: Locator, kopf: string): Promise<number> {
+  return region.evaluate((el, name) => {
+    const th = [...el.querySelectorAll('thead th')].find(
+      (t) => (t.textContent ?? '').trim().toLowerCase() === name.toLowerCase(),
+    );
+    if (!th) return -1;
+    const bereich = document.createRange();
+    bereich.selectNodeContents(th);
+    return new Set([...bereich.getClientRects()].map((r) => Math.round(r.top))).size;
+  }, kopf);
+}
+
+/** Setzt alle Fahrzeuge des Einsatzes auf den Status mit diesem Namen. */
+async function alleFahrzeugeAuf(page: Page, einsatzId: string, name: string): Promise<void> {
+  const statuse = (await (await page.request.get('/api/vehicle-statuses')).json()) as {
+    id: number;
+    label: string;
+  }[];
+  const ziel = statuse.find((s) => s.label.includes(name));
+  expect(ziel, `Status „${name}“ im Katalog`).toBeTruthy();
+  const fahrzeuge = (await (
+    await page.request.get(`/api/incidents/${einsatzId}/vehicles`)
+  ).json()) as { id: number }[];
+  for (const ef of fahrzeuge) {
+    const r = await page.request.patch(`/api/incidents/${einsatzId}/vehicles/${ef.id}`, {
+      data: { status_id: ziel!.id },
+    });
+    expect(r.ok(), `Status setzen: ${r.status()} ${await r.text()}`).toBeTruthy();
+  }
+}
+
+test.describe('Gate 1 · Langer Statusname (LLH-2465)', () => {
+  test.describe.configure({ mode: 'parallel' });
+
+  for (const { breite, hoehe, dichte } of [
+    { breite: 1280, hoehe: 800, dichte: 'kompakt' },
+    { breite: 1280, hoehe: 800, dichte: 'komfortabel' },
+    { breite: 1440, hoehe: 900, dichte: 'kompakt' },
+  ] as const) {
+    test(`${breite} px, ${dichte}: „Aktionen“ einzeilig, die Statusspalte wächst nicht über den längsten Standardstatus`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await anmelden(page, { startseite: false });
+      const einsatzId = await seedeKraefte(page);
+      await page.addInitScript((d) => localStorage.setItem('lifeline-hub.dichte', d), dichte);
+      await page.setViewportSize({ width: breite, height: hoehe });
+      const region = page.getByRole('region', { name: 'Fahrzeuge im Einsatz', exact: true });
+      const zeile = region.locator('tr.ant-table-row').filter({ hasText: KRAFT_FAHRZEUG });
+      const knopf = zeile.locator('[data-lfh="status-knopf"]');
+
+      /** Misst die Liste mit allen Fahrzeugen auf dem Status dieses Namens. */
+      const miss = async (status: string) => {
+        await alleFahrzeugeAuf(page, einsatzId, status);
+        await page.goto(`/einsaetze/${einsatzId}/fahrzeuge?ansicht=liste`);
+        await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
+        // Vorbedingung: der Name steht im Knopf.
+        await expect(knopf).toContainText(status);
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const spalte = await region.evaluate((el) => {
+          const th = [...el.querySelectorAll<HTMLElement>('thead th')].find(
+            (t) => (t.textContent ?? '').trim().toLowerCase() === 'status',
+          );
+          return th?.getBoundingClientRect().width ?? -1;
+        });
+        return {
+          spalte,
+          zeile: (await zeile.boundingBox())!.height,
+          kopf: await kopfZeilen(region, 'Aktionen'),
+          ueber: await tabellenUeberlauf(region),
+        };
+      };
+      // Bezug: der längste Standardstatus, einzeilig im Knopf.
+      const standard = await miss('Gebunden (Transport)');
+      const lang = await miss(LANGER_STATUS);
+      test.info().annotations.push({
+        type: 'messwert',
+        description: `${breite}/${dichte}: Statusspalte ${standard.spalte.toFixed(0)} → ${lang.spalte.toFixed(0)} px, Zeile ${standard.zeile.toFixed(0)} → ${lang.zeile.toFixed(0)} px, Kopf „Aktionen“ ${lang.kopf} Zeile(n)`,
+      });
+      expect(lang.kopf, 'Kopf „Aktionen“ in einer Zeile').toBe(1);
+      expect(lang.ueber, 'Fahrzeugtabelle läuft nicht über').toBeLessThanOrEqual(1);
+      // Die Grenze lässt dem längsten Standardstatus rund 4 px Luft (`STATUSKNOPF_INHALT_EM`), damit
+      // er auch im Schriftsatz der CI einzeilig bleibt; ohne Grenze wuchs die Spalte um 48 px.
+      expect(
+        lang.spalte,
+        'Statusspalte nicht breiter als mit dem längsten Standardstatus',
+      ).toBeLessThanOrEqual(standard.spalte + 8);
+      // Der Knopf bricht um; die Zeile wächst dadurch nicht, die übrigen Zellen sind höher.
+      expect(
+        lang.zeile,
+        'Zeile nicht höher als mit dem längsten Standardstatus',
+      ).toBeLessThanOrEqual(standard.zeile + 1);
+    });
+  }
+});
