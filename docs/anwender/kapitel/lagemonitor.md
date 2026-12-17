@@ -50,8 +50,10 @@ kann den Bildschirm nicht wach halten: bitte den Bildschirmschoner am Gerät abs
    „gesamt“. Ist am Einsatz die Reihe „Sanitätsdienst“ gewählt (Kapitel [Lagebild](lagebild.md)),
    steht dort „Hilfeleistungen“: Kontakte, letzte Stunde und vermisst, darunter in Versorgung,
    Transporte und SK I.
-3. „Kräfte“ zählt Personal, Einheiten und die Stärke F/UF/M//Σ; oben rechts steht, wie viele Kräfte an
-   aktiven Unfallhilfsstellen arbeiten, gezählt wie im Lagebild.
+3. „Kräfte“ zählt Einheiten und die Stärke F/UF/M//Σ; Σ ist das Personal im Einsatz. Oben rechts
+   steht, wie viele Kräfte an aktiven Unfallhilfsstellen arbeiten, gezählt wie im Lagebild. Ist
+   die Stärke länger als zwölf Zeichen (etwa „3/15/120//138“), steht die Zahl der Einheiten oben
+   rechts mit dabei, und die Stärke hat die Zeile für sich.
 4. „Belegung der Unfallhilfsstellen“ nennt je UHS Belegte und Plätze, etwa „8/5“, bis zu sechs;
    der Rest steht als „+… weitere“. Überbelegte UHS (mehr Belegte als Plätze) stehen zuerst, rot
    hinterlegt, und oben in der Kachel steht, wie viele es sind, etwa „1 überbelegt“. Danach

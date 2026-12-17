@@ -323,6 +323,18 @@ function hasRechteSpalte(aus: Set<LagemonitorKachel>): boolean {
   return !aus.has('betroffene') || !aus.has('kraefte') || !aus.has('uhs');
 }
 
+/**
+ * So lang darf die Stärke sein (Zeichen, etwa „3/12/85//100“), damit sie bei 1920 × 1080 neben
+ * den Einheiten in die Kachel „Kräfte“ passt (LLH-2587): 72 px JetBrains Mono sind 43,2 px je
+ * Zeichen, die rechte Spalte hat rund 698 px Inhalt, „Einheiten“ samt Fuge nimmt 170 px. Ist sie
+ * länger, stehen die Einheiten in der Titelzeile, und die Stärke hat die Zeile allein (bis 16).
+ */
+export const STAERKE_NEBEN_EINHEITEN = 12;
+
+function einheitenText(anzahl: number): string {
+  return `${anzahl} ${anzahl === 1 ? 'Einheit' : 'Einheiten'}`;
+}
+
 /** So viele UHS passen ohne Bildlauf in die Kachel; der Rest steht als „+n weitere“. */
 const UHS_SICHTBAR = 6;
 
@@ -361,6 +373,8 @@ function Kacheln({
   const anUhs = lage.uhs
     .filter((u) => countsKraefteAnUhs(u.status))
     .reduce((summe, u) => summe + u.kraefte, 0);
+  const staerke = staerkeText(s);
+  const einheitenOben = staerke.length > STAERKE_NEBEN_EINHEITEN;
   return (
     <>
       {!aus.has('betroffene') && (
@@ -407,13 +421,22 @@ function Kacheln({
           eigene Kennzahl fehlt bei 1920 × 1080 der Platz, ohne dass eine Kachel abschneidet. */}
       {!aus.has('kraefte') && (
         <KachelGrenze titel="Kräfte" form="gross" neuversuch={neuversuch}>
-          <Kachel titel="Kräfte" zusatz={aus.has('uhs') ? undefined : `${anUhs} an UHS`}>
+          <Kachel
+            titel="Kräfte"
+            zusatz={
+              [
+                einheitenOben ? einheitenText(k.einheiten) : null,
+                aus.has('uhs') ? null : `${anUhs} an UHS`,
+              ]
+                .filter(Boolean)
+                .join(' · ') || undefined
+            }
+          >
             <div style={{ display: 'flex', gap: 48, alignItems: 'flex-end' }}>
-              <Zahl wert={k.personal} bezeichnung="Personal" />
-              <Zahl wert={k.einheiten} bezeichnung="Einheiten" />
+              {!einheitenOben && <Zahl wert={k.einheiten} bezeichnung="Einheiten" />}
               {/* Mit Summe aus der einen Formatierung (LLH-1750, Spec `lage-verdichtung`). */}
               <Zahl
-                wert={staerkeText(s)}
+                wert={staerke}
                 bezeichnung={`Stärke ${STAERKE_SCHREIBWEISE}`}
                 beschreibung={STAERKE_AUSGESCHRIEBEN}
               />

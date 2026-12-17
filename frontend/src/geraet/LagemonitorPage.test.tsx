@@ -17,6 +17,7 @@ import {
   istVeraltet,
   LANG_DRUECKEN_MS,
   MENUE_ZU_MS,
+  STAERKE_NEBEN_EINHEITEN,
 } from './LagemonitorPage';
 import { KARTE_OHNE, monitorAusschnitt } from './LagemonitorKarte';
 import { spieleAlarmTon } from '../alarm/alarmTon';
@@ -192,6 +193,60 @@ describe('Lagemonitor — Großbild', () => {
     expect(await within(kraefte).findByText('4 an UHS')).toBeInTheDocument();
     const belegung = screen.getByRole('region', { name: 'Belegung der Unfallhilfsstellen' });
     expect(within(belegung).getByText('UHS Süd')).toBeInTheDocument();
+  });
+
+  it('„Kräfte“ zeigt Einheiten und Stärke, kein „Personal“ neben Σ (LLH-2587)', async () => {
+    bereit();
+    renderApp('/geraet/7/monitor');
+    const kraefte = await screen.findByRole('region', { name: 'Kräfte' });
+    const zahlen = [
+      ...kraefte.querySelectorAll('[data-lfh="monitor-zahl"] > span:first-child'),
+    ].map((z) => z.textContent);
+    expect(zahlen).toEqual(['4', '2/6/30//38']);
+    expect(within(kraefte).getByText('Einheiten')).toBeInTheDocument();
+    expect(within(kraefte).queryByText('Personal')).toBeNull();
+    expect(within(kraefte).getByText('4 an UHS')).toBeInTheDocument();
+  });
+
+  it(`bis ${STAERKE_NEBEN_EINHEITEN} Zeichen steht die Stärke neben den Einheiten (LLH-2587)`, async () => {
+    bereit();
+    const staerke = { fuehrer: 3, unterfuehrer: 12, mannschaft: 85 };
+    lagebildAntwort = () =>
+      HttpResponse.json({ ...lage, kraefte: { einheiten: 11, personal: 100, staerke } });
+    renderApp('/geraet/7/monitor');
+    const kraefte = await screen.findByRole('region', { name: 'Kräfte' });
+    expect(await within(kraefte).findByText('3/12/85//100')).toBeInTheDocument();
+    expect('3/12/85//100').toHaveLength(STAERKE_NEBEN_EINHEITEN);
+    expect(within(kraefte).getByText('11')).toBeInTheDocument();
+    expect(within(kraefte).getByText('Einheiten')).toBeInTheDocument();
+    expect(within(kraefte).getByText('4 an UHS')).toBeInTheDocument();
+  });
+
+  it('längere Stärke hat die Zeile allein, die Einheiten stehen in der Titelzeile (LLH-2587)', async () => {
+    bereit();
+    const staerke = { fuehrer: 3, unterfuehrer: 15, mannschaft: 120 };
+    lagebildAntwort = () =>
+      HttpResponse.json({ ...lage, kraefte: { einheiten: 11, personal: 138, staerke } });
+    renderApp('/geraet/7/monitor');
+    const kraefte = await screen.findByRole('region', { name: 'Kräfte' });
+    expect(await within(kraefte).findByText('3/15/120//138')).toBeInTheDocument();
+    expect(kraefte.querySelectorAll('[data-lfh="monitor-zahl"]')).toHaveLength(1);
+    expect(within(kraefte).getByText('11 Einheiten · 4 an UHS')).toBeInTheDocument();
+  });
+
+  it('eine Einheit heißt „1 Einheit“; ohne Modul UHS fehlt „an UHS“ (LLH-2587)', async () => {
+    bereit();
+    const staerke = { fuehrer: 1, unterfuehrer: 10, mannschaft: 100 };
+    lagebildAntwort = () =>
+      HttpResponse.json({
+        ...lage,
+        kraefte: { einheiten: 1, personal: 111, staerke },
+        ausgeblendet: ['uhs'],
+      });
+    renderApp('/geraet/7/monitor');
+    const kraefte = await screen.findByRole('region', { name: 'Kräfte' });
+    expect(await within(kraefte).findByText('1/10/100//111')).toBeInTheDocument();
+    expect(within(kraefte).getByText('1 Einheit')).toBeInTheDocument();
   });
 
   it('Wächter: jede Kachel des Lagemonitors steht in ihrer eigenen KachelGrenze (LLH-1958)', async () => {
