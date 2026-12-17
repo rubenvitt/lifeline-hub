@@ -74,6 +74,7 @@ const FUNKTIONSQUELLEN: Readonly<Record<string, string>> = {
   '/src/geraet/KoppelnPage.tsx': 'Gerätetext, bleibt nach Entscheidung 3 des Entwurfs',
   '/src/geraet/KopplungBeendetPage.tsx': 'Gerätetext, bleibt nach Entscheidung 3 des Entwurfs',
   '/src/geraet/HelferWeichePage.tsx': 'Helfertext, bleibt nach Entscheidung 3 des Entwurfs',
+  '/src/geraet/HelferAppLaden.tsx': 'Helfertext (aus HelferWeichePage gezogen), wie dort',
   '/src/zeichen/wortkatalog.ts': 'Suchwort zum Zeichen „Einsatzleiter“ (EL)',
   '/src/pages/lagekarte/baukasten.ts': 'Führungsstelle „Einsatzleitung“ im Baukasten (DV 102)',
 };
