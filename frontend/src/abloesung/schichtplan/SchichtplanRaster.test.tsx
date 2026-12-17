@@ -277,6 +277,38 @@ describe('SchichtplanRaster, stehende Postenspalte beim Rollen (LLH-2477)', () =
   });
 });
 
+describe('SchichtplanRaster, Beschriftung eines langen Blocks beim Rollen (LLH-2610)', () => {
+  // jsdom malt nicht; festgehalten wird, was der Browser zum Stehenbleiben braucht.
+  const langerBlock = () =>
+    zeige({
+      bloecke: [{ ...BLOCK, id: 9, von: T0 + STUNDE, bis: T0 + 7 * STUNDE }],
+      formatZeit: (ms) => `${new Date(ms).getUTCHours()}:00`,
+    });
+
+  it('Zeitraum, Ampelwort und Besetzung bleiben am Rand der Postenspalte stehen', () => {
+    langerBlock();
+    const beschriftung = blockKnopf().querySelector<HTMLElement>(
+      '[data-lfh="schichtplan-block-beschriftung"]',
+    )!;
+    expect(beschriftung).toHaveTextContent('9:00–15:00 · besetzt');
+    expect(beschriftung).toHaveTextContent('Anna, Ben');
+    expect(beschriftung).toHaveStyle({ position: 'sticky' });
+    // Sie steht rechts der Postenspalte (168 px), nicht darunter.
+    expect(Number.parseFloat(beschriftung.style.left)).toBeGreaterThan(168);
+  });
+
+  it('der Block schneidet ab, ohne selbst Rollbereich zu werden', () => {
+    langerBlock();
+    // `hidden` machte den Block zum Rollbereich der Beschriftung: `sticky` griffe nie.
+    expect(blockKnopf().style.overflow).toBe('clip');
+  });
+
+  it('ein kurzer Block bleibt ohne stehende Beschriftung', () => {
+    zeige({ bloecke: [{ ...BLOCK, id: 8, bis: T0 + 2 * STUNDE }] });
+    expect(blockKnopf().querySelector('[data-lfh="schichtplan-block-beschriftung"]')).toBeNull();
+  });
+});
+
 describe('wortPasst (LLH-2418, A5)', () => {
   it('das Ampelwort steht nur, wenn es ganz in den Block passt', () => {
     expect(wortPasst('besetzt', 70)).toBe(true);
