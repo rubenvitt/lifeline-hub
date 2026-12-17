@@ -698,7 +698,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
         }
         // Der Code steht nur jetzt da: weder Escape noch ein Klick daneben schließt den Dialog.
         keyboard={false}
-        maskClosable={false}
+        mask={{ closable: false }}
         onCancel={() => setNeueEinladung(null)}
         destroyOnHidden
       >

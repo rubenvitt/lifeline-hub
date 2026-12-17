@@ -324,7 +324,7 @@ export default function ArchivSchluessel() {
         // Läuft das Entfernen, bleibt der Dialog stehen, bis die Antwort da ist.
         cancelButtonProps={{ disabled: entfernen.isPending }}
         closable={!entfernen.isPending}
-        maskClosable={!entfernen.isPending}
+        mask={{ closable: !entfernen.isPending }}
         keyboard={!entfernen.isPending}
         onOk={() => entfernenFuer && entfernen.mutate(entfernenFuer)}
         onCancel={() => !entfernen.isPending && setEntfernenFuer(null)}

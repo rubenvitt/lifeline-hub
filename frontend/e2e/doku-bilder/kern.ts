@@ -319,9 +319,32 @@ export function eintreffenVor(jetzt: Date, minuten: number): Date {
  * Zeitpunkt: die nächste volle Minute ab jetzt, also kurz nach dem Import und nach den eigenen
  * Füllungen (die der Server mit seiner Uhr stempelt; ein früherer Zeitpunkt zeigte sie in der
  * Zukunft). Timer laufen weiter, nur `Date` steht.
+ *
+ * Die Seite rechnet Zeiten nach der Serveruhr (`offline/serveruhr.ts`, LLH-2324/LLH-2417) und
+ * misst sie am `Date`-Kopf jeder API-Antwort. Der trüge die echte Zeit und rechnete die angehaltene
+ * Uhr auf sie zurück (LLH-2503). Im Bildlauf gilt deshalb die angehaltene Uhr auch als Serveruhr:
+ * {@link angehalteneUhrAlsServeruhr} läuft vor jeder Seite und sofort in der offenen.
  */
 export async function uhrAnhalten(page: Page, zeit?: Date): Promise<Date> {
   const jetzt = zeit ?? new Date(Math.ceil(Date.now() / 60_000) * 60_000);
   await page.clock.setFixedTime(jetzt);
+  await page.addInitScript(angehalteneUhrAlsServeruhr);
+  await page.evaluate(angehalteneUhrAlsServeruhr);
   return jetzt;
+}
+
+/**
+ * Läuft in der Seite: der `Date`-Kopf jeder Antwort meldet die Uhr des Browsers. Der gemessene
+ * Versatz bleibt so unter der Rauschgrenze der Serveruhr, und `serverJetzt()` ist die angehaltene
+ * Uhr. Kein `page.route`: ein Umweg über Playwright überginge die eigenen Attrappen der
+ * Bilder-Specs, die vor `uhrAnhalten` angemeldet sind. Den Kopf liest nur `serveruhr.ts`.
+ */
+function angehalteneUhrAlsServeruhr(): void {
+  const w = window as unknown as { __lfhUhrAlsServeruhr?: boolean };
+  if (w.__lfhUhrAlsServeruhr) return;
+  w.__lfhUhrAlsServeruhr = true;
+  const lesen = Headers.prototype.get;
+  Headers.prototype.get = function (this: Headers, name: string): string | null {
+    return name.toLowerCase() === 'date' ? new Date().toUTCString() : lesen.call(this, name);
+  };
 }

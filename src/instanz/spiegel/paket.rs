@@ -2,6 +2,9 @@
 //! `POST /api/instance/mirror`. Jede Liste hat eine Obergrenze, das Ganze [`SPIEGEL_MAX`]; ein
 //! neues Feld kommt mit `serde(default)` hinzu, damit eine ältere Gegenseite es überliest.
 
+use crate::helfer::vermittlung::sichtung::{
+    self as helfer_sichtung, HelferSichtung, HelferSichtungErgebnis,
+};
 use crate::helfer::vermittlung::{self, HelferEntscheid, HelferMeldung, HelferPosition};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -145,6 +148,17 @@ pub struct SpiegelPaket {
     /// Anfrage des ELW: Kennungen, deren letzte Position das ELW braucht.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub helfer_positionen_gewuenscht: Vec<String>,
+    /// Sichtungen der Helfer-App (LLH-2450, ADR-0184), Antwort des Hubs: Stücke vermittelter
+    /// Sendungen an das ELW, nur an ein ELW mit der Fähigkeit `helfer_sichtung`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helfer_sichtungen: Vec<HelferSichtung>,
+    /// Antwort des Hubs: Kennungen der Antworten aus `helfer_sichtung_ergebnisse`, die der Hub
+    /// übernommen hat; das ELW löscht sie.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helfer_sichtung_quittungen: Vec<i64>,
+    /// Anfrage des ELW: seine Antworten auf `helfer_sichtungen`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helfer_sichtung_ergebnisse: Vec<HelferSichtungErgebnis>,
 }
 
 /// Höchstens so viele Ortungsanfragen je Paket beantwortet der Hub; Überzählige überliest er.
@@ -592,6 +606,25 @@ impl SpiegelPaket {
             .all(HelferPosition::is_gueltig)
         {
             return Err("Helfer-Position außerhalb des Wertebereichs".into());
+        }
+        // Sichtungen der Helfer-App (LLH-2450): wie die übrigen Helferfelder ohne Kennung,
+        // Nummer oder Daten im Fehlertext.
+        if self.helfer_sichtungen.len() > helfer_sichtung::SICHTUNGEN_MAX
+            || self.helfer_sichtung_ergebnisse.len() > helfer_sichtung::ERGEBNISSE_MAX
+            || self.helfer_sichtung_quittungen.len() > helfer_sichtung::QUITTUNGEN_MAX
+        {
+            return Err("zu viele Sichtungseinträge der Helfer-Vermittlung im Paket".into());
+        }
+        if !self
+            .helfer_sichtungen
+            .iter()
+            .all(HelferSichtung::is_gueltig)
+            || !self
+                .helfer_sichtung_ergebnisse
+                .iter()
+                .all(HelferSichtungErgebnis::is_gueltig)
+        {
+            return Err("ungültiger Sichtungseintrag der Helfer-Vermittlung im Paket".into());
         }
         if self.abrufe.len() > ANHAENGE_MAX || self.anhang_teile.len() > ANHAENGE_MAX {
             return Err(format!("mehr als {ANHAENGE_MAX} Anhänge im Paket"));

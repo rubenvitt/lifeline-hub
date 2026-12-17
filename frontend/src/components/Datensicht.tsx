@@ -2206,6 +2206,20 @@ export default function Datensicht<T extends object, const K extends string>(
         const gebaut: KatalogSpalte<T> = { ...antd };
         // Ab `md` rechts fixiert (LLH-1789); darunter zieht sie in die Kennung (`tabellenSpalten`).
         if (amEnde && aktionRechts) gebaut.fixed = 'right';
+        /*
+         * Die Aktionsspalte hält ihre Breite auch im Körper (LLH-2465). Im Auto-Layout ist eine
+         * Zahlbreite nur ein Wunsch: Wächst eine Nachbarspalte, drückt der Browser die Spalte bis
+         * auf ihren Inhalt (den Menüauslöser), und der feste Kopf darüber brach „AKTIONEN“ im Wort
+         * (1280 px, 87 statt 90 px). Die Breite rechnet `menueSpaltenBreite` mit dem Kopf ein.
+         */
+        if (amEnde && typeof antd.width === 'number') {
+          const breite = antd.width;
+          const eigen = antd.onCell;
+          gebaut.onCell = (zeile, index) => {
+            const basis = eigen?.(zeile, index) ?? {};
+            return { ...basis, style: { ...basis.style, minWidth: breite } };
+          };
+        }
 
         /**
          * Der Titel-Link steht in BEIDEN Zweigen, als Tastatur- und Berührungsziel der Zeile. Trägt

@@ -183,10 +183,10 @@ extension Sichtungslage {
     /// Patienten, die zählen: ohne die im Hub stornierten (R2).
     public var gezaehltePatienten: Int { patienten.filter { !$0.isStorniert }.count }
 
-    /// Der Body aus allen quittierten Patienten; `nil` ohne Verbindung, nicht verbunden oder ohne
-    /// Quittung (R6).
+    /// Der Body aus allen quittierten Patienten; `nil` ohne Verbindung, nicht verbunden, ohne
+    /// Quittung (R6) oder über das ELW (LLH-2450: den Stand vermittelt der Hub noch nicht, LLH-2608).
     public func standauftrag() -> Standauftrag? {
-        guard let v = verbindung, v.stand == .verbunden else { return nil }
+        guard let v = verbindung, v.stand == .verbunden, v.vermittelt != true else { return nil }
         let patienten = patienten.filter { $0.quittung != nil }.map {
             Standbody.Patient(clientId: $0.clientId, sichtungen: $0.sichtungen.map(\.clientId))
         }
@@ -223,7 +223,7 @@ extension Sichtungslage {
                 v.stand = .geloest
                 v.grund = grund
             }
-        case .wiederholen, .meldung:
+        case .wiederholen, .meldung, .vermittelt:
             break
         }
         verbindung = v

@@ -1,7 +1,8 @@
 ---
 id: ADR-0156
 titel: Ein Helfergerät sendet gesammelte Sichtungen an einen Einsatz seiner Organisation; der Hub gleicht über client_id und PAT-Nummer ab
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0184
 datum: 2026-12-04
 gilt_fuer:
   - src/helfer/sichtung.rs

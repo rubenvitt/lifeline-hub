@@ -4,9 +4,15 @@ import type { ReactElement, ReactNode } from 'react';
 import { useErstBeiBedarf } from './useErstBeiBedarf';
 import { useTastaturEbene } from '../command-palette/CommandPaletteProvider';
 import { Status } from './instrument/Status';
-import { StatusBlock, StatusKnopf, type StatusVariante } from './instrument/StatusKnopf';
+import {
+  STATUSKNOPF_INHALT_EM,
+  StatusBlock,
+  StatusKnopf,
+  type StatusVariante,
+} from './instrument/StatusKnopf';
 import { monoStil } from './instrument/rollenwerte';
 import { useDichte } from '../theme/ThemeModeProvider';
+import { schriftskala } from '../theme/tokens';
 import { rollenFarbe, type StatusDarstellung } from '../theme/statusFarben';
 
 /**
@@ -276,7 +282,19 @@ export default function StatusWahl<W extends string | number>({
     if (variante === 'gross')
       return <StatusBlock darstellung={darstellung} code={code} farbe={farbe} />;
     return darstellung ? (
-      <Status darstellung={darstellung} farbe={farbe} code={code} trenner={code != null} />
+      // Dieselbe Grenze wie der Knopf (LLH-2465): ein langer Name bricht um, statt die Spalte zu
+      // verbreitern; die Liste steht ohne Schreibrecht nicht breiter als mit.
+      <Status
+        darstellung={darstellung}
+        farbe={farbe}
+        code={code}
+        trenner={code != null}
+        umbrechen
+        style={{
+          width: 'max-content',
+          maxWidth: STATUSKNOPF_INHALT_EM * schriftskala.text.groesse + 2 * token.paddingXS,
+        }}
+      />
     ) : (
       <span>{OHNE_STATUS}</span>
     );

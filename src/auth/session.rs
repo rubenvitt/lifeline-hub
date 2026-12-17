@@ -29,7 +29,8 @@ pub fn session_cookie_name(secure: bool) -> &'static str {
 
 /// Der Sitzungstoken aus dem Cookie, das zum Transport gehört ([`session_cookie_name`]). Der
 /// Name wird exakt verglichen: ein Cookie, das nur nach dem Kürzen von Leerzeichen so hieße,
-/// verwirft schon `axum_extra` mit dem ganzen Kopf (Nicht-ASCII, `tests/cookie_praefix.rs`).
+/// fällt schon in `auth::cookie_kopf` als unlesbares Paar weg (Nicht-ASCII,
+/// `tests/cookie_praefix.rs`); den `jar` dafür liest [`crate::auth::cookie_kopf::jar`].
 pub fn sitzungs_token(jar: &CookieJar, secure: bool) -> Option<&str> {
     jar.get(session_cookie_name(secure)).map(|c| c.value())
 }
@@ -45,7 +46,7 @@ impl<S: Send + Sync> FromRequestParts<S> for SitzungsCookie {
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         let secure = cookie_secure() || weitergeleitet_als_https(&parts.headers);
-        let jar = CookieJar::from_headers(&parts.headers);
+        let jar = crate::auth::cookie_kopf::jar(&parts.headers);
         Ok(SitzungsCookie(
             sitzungs_token(&jar, secure).map(str::to_string),
         ))
@@ -804,9 +805,7 @@ impl FromRequestParts<AppState> for CurrentUser {
             .ok_or(AppError::Unauthorized)?;
             return Ok(CurrentUser(benutzer));
         }
-        let jar = CookieJar::from_request_parts(parts, state)
-            .await
-            .expect("CookieJar-Extractor ist infallible");
+        let jar = crate::auth::cookie_kopf::jar(&parts.headers);
         let secure = cookie_secure() || weitergeleitet_als_https(&parts.headers);
         let token = sitzungs_token(&jar, secure)
             .map(str::to_string)

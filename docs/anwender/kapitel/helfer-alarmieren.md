@@ -32,10 +32,10 @@ Für System-Admins:
 2. Unter „Neue Gruppe, z. B. Sanität“ den Namen eingeben und „Anlegen“ wählen. Ein Name kommt je
    Organisation nur einmal vor.
 
-   ![Paneel „Gruppen“ mit zwei Gruppen, je mit Zahl der Geräte, „Umbenennen …“ und „Löschen …“, darunter das Feld für eine neue Gruppe und „Anlegen“](../bilder/helfer-alarmieren/gruppen.png)
+   ![Paneel „Gruppen“ mit zwei Gruppen, je mit Zahl der Geräte und dem Aktionsmenü ⋮, darunter das Feld für eine neue Gruppe und „Anlegen“](../bilder/helfer-alarmieren/gruppen.png)
 
-3. „Umbenennen …“ ändert den Namen. „Löschen …“ entfernt die Gruppe nach einer Rückfrage; die
-   Geräte bleiben freigeschaltet, nur ohne diese Gruppe.
+3. Im Aktionsmenü ⋮ einer Gruppe ändert „Umbenennen …“ den Namen. „Löschen …“ entfernt die Gruppe
+   nach einer Rückfrage; die Geräte bleiben freigeschaltet, nur ohne diese Gruppe.
 
 ### Geräte Gruppen zuordnen
 

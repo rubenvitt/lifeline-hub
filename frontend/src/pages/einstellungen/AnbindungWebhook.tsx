@@ -619,7 +619,7 @@ export default function AnbindungWebhook({
         cancelText="Abbrechen"
         // Solange das Entfernen läuft, bleibt die Rückfrage offen: ihr Fehler stünde sonst nirgends.
         closable={!entfernen.isPending}
-        maskClosable={!entfernen.isPending}
+        mask={{ closable: !entfernen.isPending }}
         keyboard={!entfernen.isPending}
         onOk={() => entfernen.mutate()}
         onCancel={() => {

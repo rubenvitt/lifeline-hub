@@ -127,6 +127,85 @@ async fn connect_setzt_acquire_timeout() {
     );
 }
 
+/// LLH-2485: Scheitert das Einrichten jeder neuen Verbindung, meldete der Start nur
+/// „pool timed out“. Der Fehler des Einrichtens selbst muss beim Aufrufer ankommen.
+#[tokio::test]
+async fn erste_verbindung_nennt_den_fehler_des_einrichtens() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.db");
+    let fehler = oeffnen(path.to_str().unwrap(), KURZE_POOL_FRIST, |_| {
+        Box::pin(async { Err(sqlx::Error::Protocol("Lesefrist kaputt".into())) })
+    })
+    .await
+    .expect_err("Einrichten scheitert immer");
+    assert!(
+        matches!(&fehler, sqlx::Error::Protocol(text) if text == "Lesefrist kaputt"),
+        "erwartet den Fehler des Einrichtens, bekam: {fehler:?}"
+    );
+}
+
+/// LLH-2485: Ein Einrichten, das nie fertig wird, nennt seine Phase statt „pool timed out“.
+#[tokio::test]
+async fn erste_verbindung_nennt_ein_haengendes_einrichten() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.db");
+    let fehler = oeffnen(path.to_str().unwrap(), KURZE_POOL_FRIST, |_| {
+        Box::pin(std::future::pending())
+    })
+    .await
+    .expect_err("Einrichten hängt");
+    assert_zeitueberschreitung(&fehler, "das Einrichten der Verbindung (Lesefrist) hing");
+}
+
+/// LLH-2485: Hängt schon das Öffnen der Datei (hier: eine fremde Verbindung hält die Datei
+/// exklusiv, das Umstellen auf WAL wartet bis `busy_timeout`), nennt der Fehler diese Phase.
+#[tokio::test]
+async fn erste_verbindung_nennt_ein_haengendes_oeffnen() {
+    use sqlx::{ConnectOptions, Executor};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.db");
+    let mut sperre = SqliteConnectOptions::new()
+        .filename(&path)
+        .create_if_missing(true)
+        .journal_mode(SqliteJournalMode::Delete)
+        .connect()
+        .await
+        .unwrap();
+    sperre
+        .execute("BEGIN EXCLUSIVE; CREATE TABLE gesperrt (x INTEGER);")
+        .await
+        .unwrap();
+
+    let fehler = oeffnen(path.to_str().unwrap(), KURZE_POOL_FRIST, |_| {
+        Box::pin(async { Ok(()) })
+    })
+    .await
+    .expect_err("die Datei ist gesperrt");
+    assert_zeitueberschreitung(
+        &fehler,
+        "das Öffnen der Datei (SQLite-Verbindung samt WAL und PRAGMAs) hing",
+    );
+    drop(sperre);
+}
+
+/// Kürzer als `busy_timeout` (5 s), damit die gesperrte Datei die Frist sicher reißt.
+const KURZE_POOL_FRIST: std::time::Duration = std::time::Duration::from_millis(300);
+
+fn assert_zeitueberschreitung(fehler: &sqlx::Error, phase: &str) {
+    match fehler {
+        sqlx::Error::Io(io) => {
+            assert_eq!(io.kind(), std::io::ErrorKind::TimedOut, "{io}");
+            let text = io.to_string();
+            assert!(
+                text.contains("erste Verbindung nicht binnen 0.3 s bereit"),
+                "{text}"
+            );
+            assert!(text.ends_with(phase), "{text}");
+        }
+        sonst => panic!("erwartet Io(TimedOut) mit der Phase, bekam: {sonst:?}"),
+    }
+}
+
 /// Jede Migrationsnummer genau einmal. Parallele Branches greifen gern zur selben Nummer; beim
 /// Merge kollidiert das textuell nicht, erst beim Einspielen scheitert jeder DB-Test mit einer
 /// Meldung ohne Dateinamen. Dieser Test nennt die Kollision — aber nur im eigenen Stand; gegen

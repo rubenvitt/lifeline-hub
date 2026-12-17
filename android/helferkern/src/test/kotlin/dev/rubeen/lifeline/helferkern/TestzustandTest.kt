@@ -31,7 +31,7 @@ class TestzustandTest {
                 "frei-gemeldet",
                 "sichtung-zuhause", "sichten-nummer", "sichten-kategorie", "sichten-gespeichert",
                 "sichtung-uebersicht", "sichtung-patient", "sichtung-beenden", "sichtung-senden",
-                "sichtung-verbunden", "sichtung-vorgemerkt", "sichtung-nicht-zustellbar",
+                "sichtung-verbunden", "sichtung-vorgemerkt", "sichtung-nicht-zustellbar", "sichtung-beim-elw",
                 "sichten-lage", "sichten-gefuehrt", "sichten-vorschlag", "sichtung-vorsichtung",
                 "sichtung-hubstand", "sichtung-storniert",
                 "alarmierung", "alarmierung-hinweis", "alarm", "alarm-beantwortet",

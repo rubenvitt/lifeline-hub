@@ -658,9 +658,16 @@ pub struct SichtungsZiel {
     /// Führende Stelle wie in [`HelferGeraetEinsatz::led_by`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub led_by: Option<String>,
-    /// Senden möglich: nur an einen Einsatz, den diese Instanz selbst führt (E8). Ein Spiegel
-    /// steht gesperrt in der Liste.
+    /// Senden direkt möglich: nur an einen Einsatz, den diese Instanz selbst führt (E8). Bleibt
+    /// für einen Spiegel `false`, damit eine App vor LLH-2450 ihn weiter gesperrt zeigt.
     pub sendable: bool,
+    /// Ein Spiegel, an den der Hub die Sichtungen an die führende Stelle weiterreicht (LLH-2450,
+    /// ADR-0184): Das ELW hat die Fähigkeiten `helfer_vermittlung` und `helfer_sichtung`. Senden
+    /// geht, die Antwort kommt erst mit einer Wiederholung (202 `relayed`).
+    pub relayable: bool,
+    /// Die führende Stelle hat sich in den letzten [`ERREICHBAR_SEKUNDEN`] gemeldet; an einem
+    /// eigenen Einsatz immer `true`. Nur ein Hinweis, Senden geht trotzdem.
+    pub reachable: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -671,20 +678,25 @@ struct ZielZeile {
     started_at: String,
     relayed: bool,
     gegenstelle: Option<String>,
+    gegenstelle_erreichbar: bool,
+    vermittelbar: bool,
 }
 
 /// Die Einsätze, an die ein Helfergerät Sichtungen senden kann (LLH-2444, E15): alle aktiven
 /// der Organisation mit Modul „Personen“, unabhängig von der Selbstanmeldung, jüngster Beginn
-/// zuerst. Ein Spiegel steht mit `sendable: false` darin (E8); ein eingefrorener Spiegel fehlt
-/// wie in [`einsaetze`].
+/// zuerst. Ein Spiegel steht mit `sendable: false` darin (E8), `relayable`, wenn der Hub an
+/// sein ELW weiterreicht (LLH-2450); ein eingefrorener Spiegel fehlt wie in [`einsaetze`].
 pub async fn sichtungsziele(
     pool: &SqlitePool,
     org_id: i64,
 ) -> Result<Vec<SichtungsZiel>, AppError> {
-    let zeilen: Vec<ZielZeile> = sqlx::query_as(
+    let zeilen: Vec<ZielZeile> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT e.id, COALESCE(NULLIF(TRIM(e.stichwort), ''), e.bezeichnung) AS keyword, \
                 NULLIF(TRIM(e.einsatzort), '') AS location, e.begonnen_at AS started_at, \
-                e.spiegel <> 0 AS relayed, ik.gegenueber_name AS gegenstelle \
+                e.spiegel <> 0 AS relayed, ik.gegenueber_name AS gegenstelle, \
+                COALESCE(ik.zustand = 'aktiv' AND ik.zuletzt_gesehen_at > datetime('now', ?), 0) \
+                    AS gegenstelle_erreichbar, \
+                COALESCE({} AND ik.gegenueber_helfer_sichtung <> 0, 0) AS vermittelbar \
          FROM einsatz e \
          LEFT JOIN einsatz_spiegel es ON es.einsatz_id = e.id \
          LEFT JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
@@ -693,12 +705,15 @@ pub async fn sichtungsziele(
            AND (e.spiegel = 0 OR (es.beendet_at IS NULL AND iko.id IS NOT NULL \
                                   AND iko.widerrufen_at IS NULL)) \
          ORDER BY e.begonnen_at DESC, e.id DESC",
-    )
+        crate::helfer::vermittlung::hub::KOPPLUNG_VERMITTELT_SQL
+    )))
+    .bind(format!("-{ERREICHBAR_SEKUNDEN} seconds"))
     .bind(org_id)
     .fetch_all(pool)
     .await?;
     let personen = <crate::einsatz::modul::Personen as crate::einsatz::modul::ModulMarker>::KEY
         .expect("Personen ist ein Modul");
+    let sichtung_vermittelbar = crate::helfer::vermittlung::sichtung::is_aktiv();
     let mut ziele = Vec::with_capacity(zeilen.len());
     for z in zeilen {
         if crate::einsatz::berechtigung::load_ausgeblendete_module(pool, z.id, org_id)
@@ -718,6 +733,8 @@ pub async fn sichtungsziele(
                 Some(crate::instanz::name().to_string())
             },
             sendable: !z.relayed,
+            relayable: z.relayed && z.vermittelbar && sichtung_vermittelbar,
+            reachable: !z.relayed || z.gegenstelle_erreichbar,
         });
     }
     Ok(ziele)

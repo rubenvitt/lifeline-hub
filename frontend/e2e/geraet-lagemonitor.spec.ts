@@ -20,6 +20,8 @@ import { anmeldenAlsAdmin } from './rollen-kern';
  * Mutationsprobe: in `LagemonitorPage` die Zeilenhöhe `minmax(0, 1fr)` durch `auto` ersetzt und
  * alle elf UHS gezeigt (`UHS_SICHTBAR`), dazu die Zeile „+5 weitere“ gestrichen → die
  * Belegungskachel schneidet ab, und „keine Kachel schneidet ihren Inhalt ab“ wird rot.
+ * LLH-2587: mit der Kräfte-Kachel von alpha.231 (Personal, Einheiten und Stärke in einer Zeile)
+ * wird „auch nicht quer“ mit „Kräfte“ rot.
  */
 
 const STIL_PFAD = '/api/map/proxy/9/style.json';
@@ -58,7 +60,7 @@ test('LFH-1026: Lagemonitor zeigt das Lagebild ohne Bildlauf und endet beim Wide
   browser,
 }) => {
   // Der Anstieg der Sofortmeldungen kommt spätestens mit dem Abruftakt (30 s).
-  test.setTimeout(150_000);
+  test.setTimeout(210_000);
   await anmeldenAlsAdmin(page);
   // Eine Übung (LLH-1725): die Marke steht in der Statusleiste, und die Kachelung muss sie tragen.
   const einsatz = await anlegen(page, '/api/incidents', {
@@ -301,6 +303,23 @@ test('LFH-1026: Lagemonitor zeigt das Lagebild ohne Bildlauf und endet beim Wide
             .map((k) => k.getAttribute('aria-label')),
         );
       expect(abgeschnitten).toEqual([]);
+      // Auch nicht quer (LLH-2587): die Stärke lief rechts aus der Kachel „Kräfte“, weil nur die
+      // Höhe geprüft war; eine gekürzte Bezeichnung („Perso…“) zählt ebenso. Die Alarmzeile läuft
+      // gewollt über und fasst den Rest als „+n“ zusammen, sie ist keine Kachel.
+      const quergelaufen = await monitor
+        .locator('main section[data-lfh="monitor-kachel"]')
+        .evaluateAll((kacheln) =>
+          kacheln
+            .filter(
+              (k) =>
+                k.scrollWidth > k.clientWidth + 1 ||
+                [...k.querySelectorAll('[data-lfh="monitor-zahl"] > span')].some(
+                  (s) => s.scrollWidth > s.clientWidth + 1,
+                ),
+            )
+            .map((k) => k.getAttribute('aria-label')),
+        );
+      expect(quergelaufen).toEqual([]);
       const namen = punkte.locator('[data-lfh="monitor-ablauf-bezeichnung"]');
       // Neben dem Livebild steht nur der nächste Punkt, der Rest als „+2 weitere“ (LLH-2109).
       await expect(namen).toHaveText(
@@ -355,6 +374,33 @@ test('LFH-1026: Lagemonitor zeigt das Lagebild ohne Bildlauf und endet beim Wide
     await expect(livebild.locator('video')).toHaveJSProperty('muted', true);
     await passtGanz(true);
     await monitor.unroute(`**/api/incidents/${e}/situation-monitor`);
+
+    // LLH-2587: eine dreistellige Stärke passt. Bis 12 Zeichen steht sie neben den Einheiten,
+    // länger hat sie die Zeile allein und die Einheiten stehen in der Titelzeile (bis 16 Zeichen).
+    const kraefte = monitor.getByRole('region', { name: 'Kräfte' });
+    for (const [staerke, text, zusatz] of [
+      [{ fuehrer: 3, unterfuehrer: 12, mannschaft: 85 }, '3/12/85//100', /^2 an UHS$/],
+      [
+        { fuehrer: 10, unterfuehrer: 100, mannschaft: 900 },
+        '10/100/900//1010',
+        /^\d+ Einheit(en)? · 2 an UHS$/,
+      ],
+    ] as const) {
+      await monitor.route(`**/api/incidents/${e}/situation-monitor`, async (route) => {
+        const antwort = await route.fetch();
+        const lage = await antwort.json();
+        await route.fulfill({
+          response: antwort,
+          json: { ...lage, kraefte: { ...lage.kraefte, staerke } },
+        });
+      });
+      await monitor.reload();
+      await monitor.getByRole('button', { name: 'Anzeige starten' }).click();
+      await expect(kraefte.getByText(text, { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(kraefte.locator('[data-lfh="monitor-zusatz"]')).toHaveText(zusatz);
+      await passtGanz();
+      await monitor.unroute(`**/api/incidents/${e}/situation-monitor`);
+    }
 
     // Übungsmarke in der Statusleiste, ≥ 28 px, ohne Band oben (LLH-1725, Spec `uebungsmarke`).
     const marke = monitor.locator('[data-lfh="monitor-statusleiste"] [data-lfh="uebung-marke"]');

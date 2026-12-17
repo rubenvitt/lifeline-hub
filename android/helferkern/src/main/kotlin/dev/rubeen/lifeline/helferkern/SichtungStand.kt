@@ -135,10 +135,13 @@ val Sichtungspatient.isKategorieVomHub: Boolean
 val Sichtungspatient.geltendeKategorie: Sichtungskategorie?
     get() = if (isKategorieVomHub) hubstand?.kategorie else kategorie
 
-/** Der Body aus allen quittierten Patienten; `null` ohne Verbindung, nicht verbunden oder ohne Quittung (R6). */
+/**
+ * Der Body aus allen quittierten Patienten; `null` ohne Verbindung, nicht verbunden, ohne Quittung
+ * (R6) oder über das ELW (LLH-2450: den Stand vermittelt der Hub noch nicht, LLH-2608).
+ */
 fun Sichtungslage.standauftrag(): Standauftrag? {
     val v = verbindung ?: return null
-    if (v.stand != Verbindungsstand.VERBUNDEN) return null
+    if (v.stand != Verbindungsstand.VERBUNDEN || v.vermittelt == true) return null
     val patienten = patienten.filter { it.quittung != null }.map { p ->
         Standbody.Patient(p.clientId, p.sichtungen.map { it.clientId })
     }
@@ -184,7 +187,7 @@ fun Sichtungslage.nachStand(auftrag: Standauftrag, folge: Sendefolge, antwort: S
             if (v.stand == Verbindungsstand.GELOEST) this else copy(verbindung = v.copy(stand = Verbindungsstand.VORGEMERKT))
         is Sendefolge.Geloest ->
             if (v.stand == Verbindungsstand.GELOEST) this else copy(verbindung = v.copy(stand = Verbindungsstand.GELOEST, grund = folge.grund))
-        Sendefolge.Wiederholen, Sendefolge.Meldung -> this
+        Sendefolge.Wiederholen, Sendefolge.Meldung, Sendefolge.Vermittelt -> this
     }
 }
 

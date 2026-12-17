@@ -47,9 +47,11 @@ import {
  * des Raums noch nicht trägt, der BR „BR Ost“ nur, wenn es ihn nicht gibt: der Lauf teilt eine
  * Datenbank, und nach einem roten Test läuft `beforeAll` erneut.
  *
- * Wartezeit: die Anzeige rechnet nach der Uhr des Servers (LLH-2417), eine angehaltene
- * Browser-Uhr verschiebt sie nicht. Deshalb liegt das Eintreffen in der Vergangenheit, und die
- * Bilder zeigen „48 min“, solange sie in der Minute danach entstehen.
+ * Wartezeit (LLH-2503): das Eintreffen liegt {@link WARTEN} vor dem Buchen, die Uhr der Bilder
+ * steht eine halbe Minute nach {@link WARTEN} ab dem Eintreffen, das der Verlauf trägt
+ * ({@link uhrDerBilder}). So zeigen die Bilder „48 min“, auch wenn ein Test erst später läuft oder
+ * `beforeAll` nach einem roten Test erneut läuft und nichts mehr bucht. `uhrAnhalten` lässt die
+ * Seite dabei auch als Serveruhr die angehaltene Uhr lesen.
  */
 
 const KAPITEL = 'bereitstellungsraeume';
@@ -57,12 +59,10 @@ const DEMO_BR = 'Parkplatz Stadion Nord';
 const ZUG = 'Sanitätszug Musterstadt';
 /** Ziel-Abschnitt des Abrufs der Betreuungsgruppe (Demo-Abschnitt „EA 2“). */
 const ZIEL_ABRUF = 'Betreuung';
-/**
- * Wartezeit der eingetroffenen Einheiten in den Bildern: 48 Minuten und 2 Sekunden vor dem
- * Buchen. Die Anzeige rundet auf ganze Minuten ab und zeigt „48 min“ für knapp eine Minute; die
- * Bilder mit Wartezeit entstehen in den ersten Tests.
- */
-const WARTEN = 48 * 60_000 + 2_000;
+/** Wartezeit der eingetroffenen Einheiten in den Bildern; die Anzeige rundet auf ganze Minuten ab. */
+const WARTEN = 48 * 60_000;
+/** Die Uhr der Bilder steht so lange nach {@link WARTEN}: mitten in der Minute „48 min“. */
+const UHR_NACH_WARTEN = 30_000;
 
 /** Drahtformat des Servers: UTC ohne Zonenkennung. */
 function draht(zeit: Date): string {
@@ -72,6 +72,8 @@ function draht(zeit: Date): string {
 interface Verlaufseintrag {
   art: string;
   objekt_id: number;
+  objekt_name: string;
+  zeitpunkt_at: string;
 }
 
 interface Benannt {
@@ -91,6 +93,30 @@ async function demoBr(api: APIRequestContext, einsatzId: number): Promise<Benann
   const br = raeume.find((r) => r.bezeichnung === DEMO_BR);
   expect(br, `BR „${DEMO_BR}“ im Demo-Einsatz`).toBeDefined();
   return br!;
+}
+
+/** Drahtformat (UTC ohne Zonenkennung) als Zeitpunkt. */
+function ausDraht(zeit: string): Date {
+  return new Date(`${zeit.replace(' ', 'T')}Z`);
+}
+
+/**
+ * Zeitpunkt, auf dem die Uhr der Bilder steht: {@link WARTEN} und {@link UHR_NACH_WARTEN} nach dem
+ * Eintreffen der Rettungsstaffel, wie es der Verlauf des Raums trägt.
+ */
+async function uhrDerBilder(
+  api: APIRequestContext,
+  einsatzId: number,
+  brId: number,
+): Promise<Date> {
+  const antwort = await api.get(`/api/incidents/${einsatzId}/staging-areas/${brId}/history`);
+  expect(antwort.ok(), `Verlauf: ${antwort.status()}`).toBe(true);
+  const verlauf = (await antwort.json()) as Verlaufseintrag[];
+  const eintreffen = verlauf.find(
+    (e) => e.art === 'eintritt' && e.objekt_name === 'Rettungsstaffel',
+  );
+  expect(eintreffen, 'Eintreffen der Rettungsstaffel im Verlauf').toBeDefined();
+  return new Date(ausDraht(eintreffen!.zeitpunkt_at).getTime() + WARTEN + UHR_NACH_WARTEN);
 }
 
 test.describe(KAPITEL, () => {
@@ -160,7 +186,8 @@ test.describe(KAPITEL, () => {
   test('Liste der Bereitstellungsräume', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    await uhrAnhalten(page);
+    const br = await demoBr(page.request, demo.id);
+    await uhrAnhalten(page, await uhrDerBilder(page.request, demo.id, br.id));
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/liste`);
     await expect(page.getByRole('link', { name: 'BR Ost' })).toBeVisible();
     await expect(page.getByRole('link', { name: DEMO_BR })).toBeVisible();
@@ -171,7 +198,8 @@ test.describe(KAPITEL, () => {
   test('Dialog „Bereitstellungsraum anlegen“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    await uhrAnhalten(page);
+    const br = await demoBr(page.request, demo.id);
+    await uhrAnhalten(page, await uhrDerBilder(page.request, demo.id, br.id));
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/liste`);
     await page.getByRole('button', { name: 'Neu', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Bereitstellungsraum anlegen' });
@@ -187,7 +215,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     const br = await demoBr(page.request, demo.id);
-    await uhrAnhalten(page);
+    await uhrAnhalten(page, await uhrDerBilder(page.request, demo.id, br.id));
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/${br.id}`);
     await expect(page.getByText('Rettungsstaffel').first()).toBeVisible();
     await expect(page.getByTestId('br-summe')).toContainText(/Fahrzeuge\s*3/);
@@ -205,7 +233,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     const br = await demoBr(page.request, demo.id);
-    await uhrAnhalten(page);
+    await uhrAnhalten(page, await uhrDerBilder(page.request, demo.id, br.id));
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/${br.id}`);
     await page.getByRole('button', { name: 'Eintreffen buchen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Eintreffen buchen' });
@@ -220,7 +248,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     const br = await demoBr(page.request, demo.id);
-    await uhrAnhalten(page);
+    await uhrAnhalten(page, await uhrDerBilder(page.request, demo.id, br.id));
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/${br.id}`);
     await page.getByRole('button', { name: 'Rettungsstaffel abrufen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Rettungsstaffel abrufen' });
@@ -237,7 +265,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     const br = await demoBr(page.request, demo.id);
-    await uhrAnhalten(page);
+    await uhrAnhalten(page, await uhrDerBilder(page.request, demo.id, br.id));
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/${br.id}`);
     await page.getByRole('button', { name: `Verlauf des Bereitstellungsraums ${DEMO_BR}` }).click();
     const verlauf = page.getByRole('list', { name: 'Verlauf' });
@@ -251,7 +279,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     const br = await demoBr(page.request, demo.id);
-    await uhrAnhalten(page);
+    await uhrAnhalten(page, await uhrDerBilder(page.request, demo.id, br.id));
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/${br.id}`);
     await page.getByRole('button', { name: 'Raumdaten bearbeiten' }).click();
     const paneel = page.getByRole('region', { name: 'Raumdaten' });
