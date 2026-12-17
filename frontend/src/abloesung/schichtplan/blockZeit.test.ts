@@ -41,6 +41,50 @@ describe('Zeitraum eines Blocks (LLH-2424)', () => {
   });
 });
 
+describe('Zeitraum eines Blocks über die Zeitumstellung (LLH-2479)', () => {
+  mitProzessZone('UTC');
+
+  /** 27.03.2027 06:00 MEZ; die Nacht danach springt die Uhr von 02:00 auf 03:00. */
+  const FRUEHJAHR = dayjs.utc('2027-03-27 05:00:00').valueOf();
+  /** 24.10.2026 06:00 MESZ; die Nacht danach springt die Uhr von 03:00 auf 02:00. */
+  const HERBST = dayjs.utc('2026-10-24 04:00:00').valueOf();
+
+  it('Frühjahr: 06:00 bis 06:00 am Folgetag dauert 23 h und nennt trotzdem den Tag', () => {
+    const bis = FRUEHJAHR + 23 * STUNDE;
+    expect(dauerMinutenVon(FRUEHJAHR, bis)).toBe(23 * 60);
+    expect(blockZeitraum(FRUEHJAHR, bis, taktisch)).toBe('0600–280600');
+    expect(blockZeitraum(FRUEHJAHR, bis, datumUhrzeit)).toBe('06:00–28.03. 06:00');
+    // Die Rückfrage hängt weiter nur an der echten Dauer.
+    expect(langeDauerGrund(dauerMinutenVon(FRUEHJAHR, bis))).toBeNull();
+  });
+
+  it('Frühjahr: ein Ende zur späteren Uhrzeit nennt den Tag', () => {
+    expect(blockZeitraum(FRUEHJAHR, FRUEHJAHR + 23.5 * STUNDE, taktisch)).toBe('0600–280630');
+  });
+
+  it('Frühjahr: ein Ende vor der Uhrzeit des Beginns bleibt ohne Tag', () => {
+    expect(blockZeitraum(FRUEHJAHR, FRUEHJAHR + 22.5 * STUNDE, taktisch)).toBe('0600–0530');
+    expect(blockZeitraum(FRUEHJAHR + 16 * STUNDE, FRUEHJAHR + 23 * STUNDE, taktisch)).toBe(
+      '2200–0600',
+    );
+  });
+
+  it('Herbst: 06:00 bis 06:00 am Folgetag dauert 25 h und nennt den Tag', () => {
+    const bis = HERBST + 25 * STUNDE;
+    expect(blockZeitraum(HERBST, bis, taktisch)).toBe('0600–250600');
+    expect(blockZeitraum(HERBST, bis, datumUhrzeit)).toBe('06:00–25.10. 06:00');
+    expect(langeDauerGrund(dauerMinutenVon(HERBST, bis))).toBe('dauert 25 h');
+  });
+
+  it('Herbst: über 24 h echte Dauer nennt den Tag, auch wenn die Uhrzeit des Endes früher steht', () => {
+    expect(blockZeitraum(HERBST, HERBST + 24.5 * STUNDE, taktisch)).toBe('0600–250530');
+  });
+
+  it('Herbst: eine Nachtschicht bleibt ohne Tag', () => {
+    expect(blockZeitraum(HERBST + 16 * STUNDE, HERBST + 25 * STUNDE, taktisch)).toBe('2200–0600');
+  });
+});
+
 describe('Grund einer langen Schicht (LLH-2424)', () => {
   it('bis genau 24 h ist die Dauer üblich', () => {
     expect(langeDauerGrund(480)).toBeNull();
