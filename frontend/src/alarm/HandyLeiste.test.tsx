@@ -1,8 +1,13 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { entferneUntereLeiste, meldeUntereLeiste } from '../components/untereLeiste';
-import { FOKUSABSTAND_HANDY_LEISTE } from '../components/fokusabstandUnten';
+import {
+  entferneUntereLeiste,
+  meldeUntereLeiste,
+  useAlsUntereLeiste,
+} from '../components/untereLeiste';
+import { FOKUSABSTAND_HANDY_LEISTE, HANDY_LEISTE_RESERVE } from '../components/fokusabstandUnten';
 import { setzeViewportBreite, VIEWPORT_STANDARD } from '../test/viewport';
 import { zoneSetzen, type ZonenEintrag } from './alarmZoneSpeicher';
 import { EINGAENGE_OEFFNEN_EVENT } from './eingaenge';
@@ -225,6 +230,92 @@ describe('HandyLeiste (LLH-1738)', () => {
       setzeViewportBreite(1024);
       render(<Probe eingaenge={3} />);
       expect(abstand()).toBe('');
+    });
+  });
+
+  /**
+   * LLH-2614: Platz am Seitenende über einer Fußleiste der Seite, und „Nach oben“ rückt über die
+   * Leiste statt umgekehrt. Kästen gestellt: Fenster 844, Fußleiste 780–844, ein schwebender
+   * Knopf („Nach oben“) 740–780 über ihr.
+   */
+  describe('Seitenende und Schwebende (LLH-2614)', () => {
+    const reserve = () => document.documentElement.style.getPropertyValue(HANDY_LEISTE_RESERVE);
+
+    function Schwebend({ el }: { el: HTMLElement }) {
+      const melden = useAlsUntereLeiste();
+      useEffect(() => melden(el), [melden, el]);
+      return null;
+    }
+
+    function mitKaesten(kaesten: Map<Element, Partial<DOMRect>>, lauf: () => void) {
+      Object.defineProperty(document.documentElement, 'clientHeight', {
+        configurable: true,
+        value: 844,
+      });
+      const kasten = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+          const k =
+            kaesten.get(this) ??
+            (this.getAttribute('data-lfh') === 'handy-leiste'
+              ? { top: 0, bottom: 48, left: 0, right: 390, height: 48 }
+              : {});
+          return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, ...k } as DOMRect;
+        });
+      try {
+        lauf();
+      } finally {
+        kasten.mockRestore();
+        delete (document.documentElement as { clientHeight?: number }).clientHeight;
+      }
+    }
+
+    it('über einer Fußleiste der Seite reserviert sie ihre Höhe am Seitenende, sonst nichts', () => {
+      setzeViewportBreite(390);
+      const fuss = document.createElement('div');
+      mitKaesten(
+        new Map([[fuss, { top: 780, bottom: 844, left: 0, right: 390, height: 64 }]]),
+        () => {
+          const { unmount } = render(<Probe eingaenge={1} />);
+          expect(reserve()).toBe('');
+          act(() => meldeUntereLeiste(fuss));
+          expect(Number(leiste()!.dataset.abstandUnten)).toBe(64);
+          expect(reserve()).toBe(`${LEISTE_HOEHE}px`);
+          act(() => entferneUntereLeiste(fuss));
+          unmount();
+          expect(reserve()).toBe('');
+        },
+      );
+    });
+
+    it('rückt nicht über „Nach oben“: ein schwebender Knopf über der Fußleiste ändert ihre Lage nicht', () => {
+      setzeViewportBreite(390);
+      const fuss = document.createElement('div');
+      const nachOben = document.createElement('button');
+      mitKaesten(
+        new Map<Element, Partial<DOMRect>>([
+          [fuss, { top: 780, bottom: 844, left: 0, right: 390, height: 64 }],
+          [nachOben, { top: 740, bottom: 780, left: 280, right: 380, height: 40 }],
+        ]),
+        () => {
+          act(() => meldeUntereLeiste(fuss));
+          try {
+            render(
+              <>
+                <Probe eingaenge={1} />
+                <Schwebend el={nachOben} />
+              </>,
+            );
+            // Über der Fußleiste (844 − 780), nicht über dem Knopf (844 − 740).
+            expect(Number(leiste()!.dataset.abstandUnten)).toBe(64);
+            expect(document.documentElement.style.getPropertyValue(FOKUSABSTAND_HANDY_LEISTE)).toBe(
+              `${LEISTE_HOEHE + 64}px`,
+            );
+          } finally {
+            act(() => entferneUntereLeiste(fuss));
+          }
+        },
+      );
     });
   });
 });

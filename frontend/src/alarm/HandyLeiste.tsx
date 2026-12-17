@@ -1,7 +1,7 @@
 import { Button, theme } from 'antd';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FOKUSABSTAND_HANDY_LEISTE } from '../components/fokusabstandUnten';
+import { FOKUSABSTAND_HANDY_LEISTE, HANDY_LEISTE_RESERVE } from '../components/fokusabstandUnten';
 import { useRollen } from '../components/instrument/rollenwerte';
 import { useBandAbstand } from '../components/untereLeiste';
 import { useViewport } from '../components/useViewport';
@@ -84,8 +84,9 @@ export default function HandyLeiste({
  * Vorher rollte der Browser ein getabbtes Ziel nur bis an den Fensterrand, hinter die Leiste
  * (Unterkunft planen, 390 px: „Abzug hinzufügen“ ganz verdeckt).
  *
- * Die LAGE, nicht nur die Höhe: über einer unteren Leiste der Seite und über „Nach oben“ im ETB
- * steht sie höher (`useBandAbstand`). Die Regeln in `index.css` nehmen das Größere aus ihrem und
+ * Die LAGE, nicht nur die Höhe: über einer unteren Leiste der Seite steht sie höher
+ * (`useBandAbstand`); „Nach oben“ und das Sammelbanner des ETB rücken über sie, nicht sie über
+ * die (LLH-2614). Die Regeln in `index.css` nehmen das Größere aus ihrem und
  * dem Abstand der Seite, statt beide zu addieren; doppelt gepolstert wird so nicht.
  *
  * Gesetzt wird schon, wenn die Leiste etwas hat, nicht erst, wenn sie steht: beim Tippen klappt
@@ -98,8 +99,11 @@ function useFokusabstandHandyLeiste(oben: number | null) {
     if (oben === null) return undefined;
     const wurzel = document.documentElement;
     wurzel.style.setProperty(FOKUSABSTAND_HANDY_LEISTE, `${oben}px`);
+    // Steht sie über einer Fußleiste der Seite, braucht das Seitenende Platz für sie (LLH-2614).
+    if (oben > LEISTE_HOEHE) wurzel.style.setProperty(HANDY_LEISTE_RESERVE, `${LEISTE_HOEHE}px`);
     return () => {
       wurzel.style.removeProperty(FOKUSABSTAND_HANDY_LEISTE);
+      wurzel.style.removeProperty(HANDY_LEISTE_RESERVE);
     };
   }, [oben]);
 }
@@ -126,7 +130,8 @@ function Leiste({
   const { rollen } = useRollen();
   const ref = useRef<HTMLElement>(null);
   const rand = 0;
-  const abstand = useBandAbstand(ref, rand);
+  // Nicht über „Nach oben“ und das Sammelbanner des ETB; die rücken über sie (LLH-2614).
+  const abstand = useBandAbstand(ref, rand, { ohneSchwebende: true });
   useLayoutEffect(() => beiLage(LEISTE_HOEHE + abstand), [abstand, beiLage]);
   const alarm = alarme.length > 0;
 

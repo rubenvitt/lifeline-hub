@@ -24,6 +24,7 @@ import { funkprotokollFolge } from '../components/useFunkprotokollLauf';
 import { MenueAusloeser } from '../components/MenueAusloeser';
 import { KontextMenue, type KontextMenueOffen } from '../components/KontextMenue';
 import { useKontextMenue, type KontextHandler } from '../components/useKontextMenue';
+import { FOKUSABSTAND_HANDY_LEISTE } from '../components/fokusabstandUnten';
 import { useAlsUntereLeiste } from '../components/untereLeiste';
 import { useViewport } from '../components/useViewport';
 import Markdown from '../components/Markdown';
@@ -1020,7 +1021,10 @@ export default function EtbZeitachse({
         data-lfh="etb-schwebend"
         style={{
           position: 'sticky',
-          bottom: 'var(--lfh-etb-fokusabstand, 0px)',
+          // Am Handschirm steht die Leiste „Alarme und Eingänge“ über der Erfassung; „Nach oben“
+          // und das Banner rücken über sie, mit derselben Luft wie über der Erfassung (LLH-2614).
+          // Rückte umgekehrt die Leiste, hinge ihre Lage am Rollen und mit ihr der Fokusabstand.
+          bottom: `max(var(--lfh-etb-fokusabstand, 0px), calc(var(${FOKUSABSTAND_HANDY_LEISTE}, 0px) + ${token.marginSM}px))`,
           height: 0,
           zIndex: 5,
         }}

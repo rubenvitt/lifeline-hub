@@ -48,6 +48,17 @@ export const FOKUSABSTAND_ERFASSUNG_SEITE = '--lfh-erfassung-seite-fokusabstand'
  */
 export const FOKUSABSTAND_HANDY_LEISTE = '--lfh-handy-leiste-fokusabstand';
 /**
+ * Platz für die Leiste am Handschirm am Seitenende (LLH-2614): ihre Höhe, solange sie über einer
+ * klebenden Fußleiste der Seite steht, sonst nicht gesetzt. `scroll-padding` schafft keinen Platz
+ * zum Rollen; ganz unten blieben die letzten Ziele vor der Fußleiste sonst hinter ihr. Die
+ * Fußleisten tragen ihn als Rand OBEN ({@link RESERVE_HANDY_LEISTE}): mitten auf der Seite klebt
+ * die Fußleiste am Rand und der Rand wirkt nicht, am Ende rollt die Seite um ihn weiter, und die
+ * Fußleiste bleibt am unteren Rand.
+ */
+export const HANDY_LEISTE_RESERVE = '--lfh-handy-leiste-reserve';
+/** Der Rand oben an jeder klebenden Fußleiste einer Seite (LLH-2614); ohne Leiste `0px`. */
+export const RESERVE_HANDY_LEISTE = `var(${HANDY_LEISTE_RESERVE}, 0px)`;
+/**
  * Kurzzeile der Ausgabeansicht (LLH-1504), dieselbe Messung für die OBERE Kante: rückwärts
  * getabbt rollt der Browser ein Ziel an den oberen Rand, unter die klebende Zeile mit Soll,
  * ausgegeben und fehlt. `scroll-padding-block-start` am Scrollport (`index.css`), wie beim Rahmen

@@ -1,6 +1,10 @@
 import type { CSSProperties } from 'react';
 import { theme } from 'antd';
-import { FOKUSABSTAND_SPEICHERLEISTE, useFokusabstandUnten } from './fokusabstandUnten';
+import {
+  FOKUSABSTAND_SPEICHERLEISTE,
+  RESERVE_HANDY_LEISTE,
+  useFokusabstandUnten,
+} from './fokusabstandUnten';
 
 // Baustein aller Formularseiten (Einstellungen, `stammdaten/`: Organisation, Fahrzeug- und
 // Personal-Detail) und des Bearbeiten-Modus von Schaden- und Tier-Detail (LLH-1101).
@@ -37,6 +41,8 @@ export function speicherLeisteStil(
     background: token.colorBgContainer,
     paddingBlock: token.paddingSM,
     borderTop: `1px solid ${token.colorBorderSecondary}`,
+    // Platz am Seitenende für die Leiste am Handschirm (LLH-2614).
+    marginBlockStart: RESERVE_HANDY_LEISTE,
     ...(hasAbbrechen ? { display: 'flex', flexWrap: 'wrap', gap: token.padding } : {}),
   };
 }
