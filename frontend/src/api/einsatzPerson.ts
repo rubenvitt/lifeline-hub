@@ -587,6 +587,9 @@ export function saveTransport(
 export interface MassnahmeEingabe extends OfflineEintragEingabe {
   art: MassnahmeArt;
   bestaetigt_personal_id?: number | null;
+  /** Erfassung am Gerät (LLH-2466); `zeitpunkt_at` ist hier die Durchführung. Der Server prüft
+   *  damit nur „Bestätigt von“ einer inzwischen entlassenen Person und speichert sie nicht. */
+  erfasst_at?: string | null;
 }
 
 export function createMassnahme(
