@@ -200,6 +200,37 @@ describe('Eingabe am Ort (LLH-2600)', () => {
     await waitFor(() => expect(knopf).toHaveFocus());
   });
 
+  it('öffnet eine zweite Eingabe vor der Fokusrückgabe der ersten: der Fokus bleibt in der neuen', async () => {
+    // Die Rückgabe an den Auslöser wartet einen Frame. Ein Klick auf den nächsten Auslöser in
+    // diesem Frame öffnet schon die neue Eingabe; die alte Rückgabe darf ihr den Fokus nicht
+    // nehmen (alpha rot 17.12., FunkplanPage-Test unter Last). Frames hier von Hand.
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb) => frames.push(cb));
+    try {
+      zeige(
+        <>
+          <AmOrt stelle="eh-20" feld="rufname">
+            Rotkreuz Musterstadt 93-1
+          </AmOrt>
+          <LueckeAmOrt stelle="eh-20" feld="sprechgruppe" />
+        </>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Rotkreuz Musterstadt 93-1' }));
+      const erste = await eingabe();
+      await userEvent.click(within(erste).getByRole('button', { name: 'Abbrechen' }));
+      await waitFor(() => expect(erste).not.toBeInTheDocument());
+      await userEvent.click(screen.getByRole('button', { name: 'Sprechgruppe fehlt' }));
+      const zweite = await eingabe();
+      await waitFor(() => expect(within(zweite).getByLabelText('Sprechgruppe')).toHaveFocus());
+      for (const cb of frames.splice(0)) cb(performance.now());
+      expect(within(zweite).getByLabelText('Sprechgruppe')).toHaveFocus();
+    } finally {
+      raf.mockRestore();
+    }
+  });
+
   it('eine externe Stelle hat keinen Funkrufnamen, neue Zuordnung „bestehend“', async () => {
     zeige(<LueckeAmOrt stelle="ks-5" feld="sprechgruppe" />);
     await userEvent.click(screen.getByRole('button', { name: 'Sprechgruppe fehlt' }));
