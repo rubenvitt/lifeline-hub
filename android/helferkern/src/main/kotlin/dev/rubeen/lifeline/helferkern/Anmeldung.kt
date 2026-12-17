@@ -135,6 +135,13 @@ sealed interface Ereignis {
      * [rolle] (`Zustand.rolle` in [Wire]).
      */
     data class Zustand(val state: String, val reason: String?, val rolle: Rolle) : Ereignis
+
+    /**
+     * Der Grund eines Endes ohne Grund (401 an der Kopplung, [Grund.ENTFERNT]), wie ihn die Heimat
+     * sich gemerkt hat (`last_end_reason` von `GET /api/helper-devices/me`, LLH-2455): ein
+     * bekannter Wert ersetzt den allgemeinen Grund, sonst ändert sich nichts.
+     */
+    data class EndeErklaert(val reason: String?) : Ereignis
 }
 
 /**
@@ -221,6 +228,8 @@ class Anmeldung(phase: Phase = Phase.Einrichten, eingerichtet: Boolean = phase !
         ereignis is Ereignis.DabeiGewaehlt && phase is Phase.Zuhause -> Phase.Dabei(ereignis.einsatzId)
         ereignis is Ereignis.Zurueck -> zurueck(phase)
         ereignis is Ereignis.Weiter && phase is Phase.Beendet -> zuhause()
+        ereignis is Ereignis.EndeErklaert && phase == Phase.Beendet(Grund.ENTFERNT) ->
+            ereignis.reason?.let(Grund::ausWire)?.let(Phase::Beendet)
         // Ein neuer Scan gilt nur ohne Kopplung; während einer Anmeldung fragt die App erst, ob die
         // alte beendet werden soll, und meldet dann `Abgemeldet`. Der Einsatz-QR geht auch vor dem
         // Einrichten (Spontanhelfer); ohne Heimat führt das Ende dann zurück zum Willkommen.

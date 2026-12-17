@@ -380,7 +380,26 @@ class GemeinsameFaelleTest {
         val antwort_heimat: List<HeimatFall>,
         val automat: List<AutomatFall>,
         val startphase: List<StartFall>,
+        val org_link: List<OrgLinkFall>,
+        val weg_zur_heimat: List<WegFall>,
+        val ende_erklaert: List<EndeFall>,
     )
+
+    @Serializable
+    private class OrgLinkFall(
+        val name: String,
+        val phase: String,
+        val heimat: String? = null,
+        val freischaltung: String,
+        val server: String,
+        val folge: String,
+    )
+
+    @Serializable
+    private class WegFall(val start: String, val ende: String)
+
+    @Serializable
+    private class EndeFall(val name: String, val grund: String?, val last_end_reason: String?, val ergebnis: String?)
 
     @Serializable
     private class OrgFall(val text: String, val server: String? = null, val code: String? = null)
@@ -544,6 +563,34 @@ class GemeinsameFaelleTest {
     }
 
     @Test
+    fun `jeder gemeinsame Fall von org_link gilt`() {
+        val faelle = einrichtung().org_link
+        assertTrue(faelle.size >= 12)
+        for (fall in faelle) {
+            val freischaltung = Freischaltung.entries.first { it.wert == fall.freischaltung }
+            val folge = folgeAufOrgLink(
+                phaseAus(fall.phase),
+                fall.heimat?.let(ServerAdresse::parse),
+                freischaltung,
+                ServerAdresse.parse(fall.server),
+            )
+            assertEquals(fall.folge, folge.kennwort, fall.name)
+        }
+        assertEquals(OrgLinkFolge.entries.map { it.kennwort }.toSet(), faelle.map { it.folge }.toSet())
+    }
+
+    @Test
+    fun `jeder gemeinsame Fall von weg_zur_heimat gilt`() {
+        val faelle = einrichtung().weg_zur_heimat
+        assertTrue(faelle.size >= 6)
+        for (fall in faelle) {
+            val anmeldung = Anmeldung(phaseAus(fall.start), eingerichtet = true)
+            repeat(5) { schrittZurHeimat(anmeldung.phase)?.let(anmeldung::verarbeite) }
+            assertEquals(fall.ende, anmeldung.phase.kennwort(), fall.start)
+        }
+    }
+
+    @Test
     fun `jeder gemeinsame Fall von startphase gilt`() {
         val faelle = einrichtung().startphase
         assertEquals(7, faelle.size)
@@ -551,6 +598,18 @@ class GemeinsameFaelleTest {
             val phase = startphase(fall.eingerichtet, fall.gekoppelt, fall.antrag_offen)
             assertEquals(fall.phase, phase.kennwort(), "${fall.eingerichtet} ${fall.gekoppelt} ${fall.antrag_offen}")
             if (fall.phase == "profil_bearbeiten") assertEquals(Phase.ProfilBearbeiten(ersteinrichtung = true), phase)
+        }
+    }
+
+    @Test
+    fun `jeder gemeinsame Fall von ende_erklaert gilt`() {
+        val faelle = einrichtung().ende_erklaert
+        assertTrue(faelle.size >= 8)
+        val phase = { grund: String? -> grund?.let { Phase.Beendet(Grund.ausWire(it)!!) } ?: Phase.Aktiv }
+        for (fall in faelle) {
+            val a = Anmeldung(phase(fall.grund), eingerichtet = true)
+            a.verarbeite(Ereignis.EndeErklaert(fall.last_end_reason))
+            assertEquals(phase(fall.ergebnis), a.phase, fall.name)
         }
     }
 }

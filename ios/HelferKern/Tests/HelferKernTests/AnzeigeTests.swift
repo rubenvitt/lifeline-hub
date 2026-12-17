@@ -56,6 +56,31 @@ final class AnzeigeTests: XCTestCase {
         XCTAssertNil(Anzeige.beginn(startedAt: "gestern", jetzt: jetzt, zeitzone: berlin()))
     }
 
+    /// LLH-2457: Uhrzeiten immer 24 Stunden, Tag ohne Jahr und ohne Komma, wie Android, auch wenn
+    /// das Gerät auf eine 12-Stunden-Region (en_US) gestellt ist.
+    func testUhrzeitUndTagImmerIm24StundenFormat() {
+        let nachmittag = Date(timeIntervalSince1970: 1_796_392_440)  // 2026-12-04 13:54:00 UTC
+        XCTAssertEqual(Anzeige.uhrzeit(nachmittag, zeitzone: berlin()), "14:54")
+        XCTAssertEqual(Anzeige.tagUndUhrzeit(nachmittag, zeitzone: berlin()), "04.12. 14:54")
+        let mitternacht = Date(timeIntervalSince1970: 1_796_425_500)  // 2026-12-04 23:05:00 UTC
+        XCTAssertEqual(Anzeige.uhrzeit(mitternacht, zeitzone: berlin()), "00:05")
+        XCTAssertEqual(Anzeige.tagUndUhrzeit(mitternacht, zeitzone: berlin()), "05.12. 00:05")
+        XCTAssertEqual(
+            AuftragAnzeige.uhrzeit(nachmittag, zeitzone: berlin()), "14:54", "Aufträge nehmen dasselbe Muster")
+    }
+
+    func testUhrzeitFolgtNichtDerRegionDesGeraets() {
+        let nachmittag = Date(timeIntervalSince1970: 1_796_392_440)  // 2026-12-04 13:54:00 UTC
+        // Gegenprobe: die Systemform einer 12-Stunden-Region wäre „2:54 PM“.
+        let englisch = DateFormatter()
+        englisch.locale = Locale(identifier: "en_US")
+        englisch.timeZone = berlin()
+        englisch.timeStyle = .short
+        XCTAssertTrue(englisch.string(from: nachmittag).contains("PM"))
+        XCTAssertEqual(Anzeige.uhrzeit(nachmittag, zeitzone: berlin()), "14:54")
+        XCTAssertEqual(Anzeige.sprache.identifier, "de_DE", "mitlaufende Abstände immer deutsch")
+    }
+
     func testGefuehrtVonNurMitNamen() {
         XCTAssertEqual(Anzeige.gefuehrtVon("ELW 1"), "geführt von ELW 1")
         XCTAssertNil(Anzeige.gefuehrtVon(nil))

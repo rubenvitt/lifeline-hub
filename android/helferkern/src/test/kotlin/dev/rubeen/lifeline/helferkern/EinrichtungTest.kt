@@ -62,7 +62,7 @@ class EinrichtungTest {
     @Test
     fun `mit Heimat fuehrt das Ende einer wiederhergestellten Kopplung nach Zuhause`() {
         val a = Anmeldung.start(eingerichtet = true, gekoppelt = true)
-        a.verarbeite(Ereignis.Zustand("beendet", "lead_changed", tracker))
+        a.verarbeite(Ereignis.Zustand("beendet", "bald_neu", tracker))
         assertEquals(Phase.Beendet(Grund.ENTFERNT), a.phase, "unbekannter Grund: entfernt")
         a.verarbeite(Ereignis.Weiter)
         assertEquals(Phase.Zuhause, a.phase)

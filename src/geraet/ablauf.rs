@@ -210,12 +210,16 @@ async fn warne_einsatz(
     })
 }
 
-/// Löscht die Personenposition abgelaufener Helfer-Kopplungen und meldet je Person `personal`
+/// Löscht die Personenposition abgelaufener Helfer-Kopplungen, leert das Profil beendeter
+/// (LLH-2453, `helfer::ende::raeume_profil_beendeter`) und meldet je Person `personal`
 /// und je Kopplung `helfer`. Liefert die Zahl der Personen.
 pub async fn raeume_helfer(pool: &SqlitePool, live: &LiveHub) -> Result<usize, AppError> {
     let geraeumt = crate::write_retry!(pool, |conn| {
         // Stufe 2 (ADR-0111): Push-Anmeldungen beendeter Kopplungen gehen mit.
         crate::helfer::push::delete_ended(conn).await?;
+        // LLH-2453: das Telefon fällt mit dem Ende, auch mit dem stillen Ablauf; am Hub das ganze
+        // Profil der vermittelten Kopplung.
+        crate::helfer::ende::raeume_profil_beendeter(conn).await?;
         crate::helfer::ende::raeume_abgelaufene(conn, None).await
     })?;
     for g in &geraeumt {

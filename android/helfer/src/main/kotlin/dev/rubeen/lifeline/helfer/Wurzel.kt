@@ -43,6 +43,7 @@ import dev.rubeen.lifeline.helfer.seiten.WillkommenSeite
 import dev.rubeen.lifeline.helfer.seiten.ZuhauseSeite
 import dev.rubeen.lifeline.helfer.ui.eckig
 import dev.rubeen.lifeline.helfer.ui.farbe
+import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.Phase
 
 /**
@@ -217,6 +218,29 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
                 }
             },
             dismissButton = { TextButton(onClick = { modell.bestaetigeNeuenScan(false) }) { Text("Abbrechen") } },
+        )
+    }
+
+    // Org-Link von außen (Weiche `/helfer-org`, LLH-2456): andere Heimat oder während einer Anmeldung.
+    modell.orgLinkFrage?.let { frage ->
+        BackHandler { modell.bestaetigeOrgLink(false) }
+        AlertDialog(
+            onDismissRequest = { modell.bestaetigeOrgLink(false) },
+            shape = eckig,
+            title = { Text(Anzeige.HEIMAT_AENDERN_FRAGE) },
+            text = { Text(if (frage.angemeldet) Anzeige.HEIMAT_NACH_RAUS else Anzeige.NEUE_HEIMAT + frage.org.server.host) },
+            confirmButton = {
+                if (frage.angemeldet) {
+                    TextButton(onClick = { modell.bestaetigeOrgLink(false) }) { Text(Anzeige.SCHLIESSEN) }
+                } else {
+                    TextButton(onClick = { modell.bestaetigeOrgLink(true) }) { Text(Anzeige.AENDERN) }
+                }
+            },
+            dismissButton = if (frage.angemeldet) {
+                null
+            } else {
+                { TextButton(onClick = { modell.bestaetigeOrgLink(false) }) { Text(Anzeige.ABBRECHEN) } }
+            },
         )
     }
 

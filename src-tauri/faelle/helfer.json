@@ -22,6 +22,11 @@
       "ergebnis": { "server": "https://elw.local:8443/", "code": "AB12CD34" }
     },
     {
+      "beschreibung": "Deeplink des Org-QR ist keine Einladung zum Einsatz (LLH-2456)",
+      "eingabe": "lifeline-helfer://heimat?server=https://elw.local:8443#AB12CD34",
+      "ergebnis": null
+    },
+    {
       "beschreibung": "Deeplink mit prozentkodiertem Server wird gelesen",
       "eingabe": "lifeline-helfer://anmelden?server=https%3A%2F%2Felw.local%3A8443%2F#AB12CD34",
       "ergebnis": { "server": "https://elw.local:8443/", "code": "AB12CD34" }

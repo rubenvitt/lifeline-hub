@@ -108,7 +108,10 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
   anderen Task, einen Dienst oder Dritte) · `done` (Erledigt) · `dropped` (Verworfen). Spur:
   `open → in_progress → review → done`, nur vorwärts; `feedback`, `blocked` und `dropped` sind
   Seitenzustände. Elternaufgaben führt Zunder selbst nach (erster Subtask in Arbeit → Parent
-  `in_progress`, letzter geschlossen → Parent `done`). Wann welcher Status gilt, steht in
+  `in_progress`, letzter geschlossen → Parent `done`), aber nicht auf `review`. Ein gemergter PR
+  lässt keinen Task auf `review`: Folgen kommen als Geschwister, der Task geht auf `done`; nur ein
+  echtes Epic mit offenen Subtasks geht zurück auf `in_progress` (einzige Ausnahme von „nur
+  vorwärts“, LLH-2458). Wann welcher Status gilt, steht in
   `dev-zunder-ausfuehren`, Abschnitt „Board-Status mitführen“. Erledigte und verworfene
   Aufgaben fehlen nach 3 Tagen in `filter_tasks` (`include_closed: true`).
 - **Typen:** `aufgabe`, `bug`, `feature`. Keine Tags, Prioritäten, Zuständigen.

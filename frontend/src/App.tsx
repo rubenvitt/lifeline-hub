@@ -15,6 +15,8 @@ import LoginPage from './pages/LoginPage';
 import AppAnmeldungPage from './pages/AppAnmeldungPage';
 import KoppelnPage from './geraet/KoppelnPage';
 import HelferWeichePage from './geraet/HelferWeichePage';
+import HelferOrgWeichePage from './geraet/HelferOrgWeichePage';
+import { HELFER_ORG_PFAD } from './api/helferGeraete';
 import KopplungBeendetPage from './geraet/KopplungBeendetPage';
 import GeraeteLayout, {
   GeraetAbschnittRahmen,
@@ -360,6 +362,8 @@ export const appRouten = createRoutesFromElements(
     <Route path={KOPPLUNG_BEENDET_PFAD} element={<KopplungBeendetPage />} />
     {/* Weiche der Helfer-App: ohne Sitzung, ohne Abruf, der Code steht im Fragment. */}
     <Route path={HELFER_PFAD} element={<HelferWeichePage />} />
+    {/* Weiche des Org-QR (LLH-2456): ohne Sitzung, ohne Abruf, der Code steht im Fragment. */}
+    <Route path={HELFER_ORG_PFAD} element={<HelferOrgWeichePage />} />
     {/* Lagebild für Externe (LLH-1496): ohne Sitzung, der Schlüssel steht im Fragment. */}
     <Route
       path={EXTERN_PFAD}

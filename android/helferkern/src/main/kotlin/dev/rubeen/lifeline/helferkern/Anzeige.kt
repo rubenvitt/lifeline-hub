@@ -171,6 +171,13 @@ object Anzeige {
     const val KEIN_EINSATZ = "Gerade läuft kein Einsatz, an dem du dich anmelden kannst."
     const val MENUE_PROFIL = "Profil"
     const val MENUE_HEIMAT = "Heimat ändern"
+
+    /** Rückfrage eines Org-Links bei schon gesetzter Heimat (LLH-2456); [NEUE_HEIMAT] + Host. */
+    const val HEIMAT_AENDERN_FRAGE = "Heimat ändern?"
+    const val NEUE_HEIMAT = "Neue Heimat: "
+
+    /** Org-Link während einer Anmeldung (LLH-2456). */
+    const val HEIMAT_NACH_RAUS = "Das geht erst nach „Ich bin raus“."
     const val MENUE_NUTZUNG = "Gerätenutzung"
     const val MENUE_CODE = "Code eingeben"
     const val NUTZUNG_EIGEN = "Mein Handy"
@@ -227,6 +234,20 @@ object Anzeige {
     /** Augenbraue der Seite „Beendet“. */
     const val ORTUNG_AUS = "Ortung aus"
     const val EINSATZ = "Einsatz"
+    /** Überschrift und Erklärung der Seite „Beendet“ je Grund ([Grund]). */
+    const val ENDE_EINSATZ_BEENDET = "Einsatz beendet"
+    const val ENDE_EINSATZ_BEENDET_TEXT = "Der Einsatz ist beendet. Die Ortung ist aus."
+    const val ENDE_ENTFERNT = "Abgemeldet durch die Einsatzleitung"
+    const val ENDE_ENTFERNT_TEXT = "Die Einsatzleitung hat dich entfernt. Die Ortung ist aus."
+    const val ENDE_ABGELAUFEN = "Anmeldung abgelaufen"
+    const val ENDE_ABGELAUFEN_TEXT = "Die Anmeldung ist abgelaufen. Die Ortung ist aus."
+    const val ENDE_ABGELEHNT = "Anmeldung abgelehnt"
+    const val ENDE_ABGELEHNT_TEXT = "Die Einsatzleitung hat die Anmeldung abgelehnt. Die Ortung ist aus."
+    const val ENDE_ABGEMELDET = "Abgemeldet"
+    const val ENDE_ABGEMELDET_TEXT = "Du hast dich abgemeldet. Die Ortung ist aus."
+    const val ENDE_FUEHRUNG_GEWECHSELT = "Führung gewechselt"
+    const val ENDE_FUEHRUNG_GEWECHSELT_TEXT =
+        "Den Einsatz führt jetzt eine andere Stelle. Bitte neu anmelden. Die Ortung ist aus."
     // Meldungen der Modelle, soweit nicht `meldung(…)`.
     const val SELBSTANMELDUNG_GESCHLOSSEN = "Die Selbstanmeldung ist für diesen Einsatz geschlossen."
     const val ELW_VOLL =

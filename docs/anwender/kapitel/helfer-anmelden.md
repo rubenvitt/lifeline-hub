@@ -50,6 +50,10 @@ Für Helfende, einmal je Handy:
    Kamera und Bild „Adresse eingeben“ wählen und „Adresse“ und „Org-Code · freiwillig“ eintragen,
    wie sie unter dem Org-QR stehen. Mit Org-Code geht es weiter wie nach dem Scan. Ohne Org-Code
    merkt sich die App nur den Server, und angemeldet wird mit dem Einsatz-QR.
+   Wurde der Org-QR mit der Kamera des Handys statt in der App gescannt, öffnet sich im Browser die
+   Seite „Zugang der Organisation“ mit „Adresse“ und „Org-Code“. Dort öffnet „In Lifeline Helfer
+   öffnen“ die App mit dem Org-QR. Hat die App schon eine andere Heimat, fragt sie „Heimat
+   ändern?“.
 4. Auf der Seite „Wer bist du?“ den „Name“ eintragen, die „Qualifikationen“ wählen und das
    „Telefon · freiwillig“ angeben. Ist das Handy noch nicht freigeschaltet, stehen die
    Qualifikationen als Text da, mehrere durch Komma getrennt.
@@ -403,8 +407,9 @@ erreicht das ELW mit dem nächsten Abgleich.
   Anmeldung an; die App meldet „Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal
   versuchen.“
 - Wechselt die Führung des Einsatzes, enden alle Helfer-Anmeldungen des Einsatzes, am Hub wie am
-  ELW. Der Einsatz steht danach wieder in der Liste; „Ich bin dabei“ meldet neu an, mit dem
-  gespeicherten Profil.
+  ELW. Die App zeigt dann „Führung gewechselt“ statt „Abgemeldet durch die Einsatzleitung“. Der
+  Einsatz steht danach wieder in der Liste; „Ich bin dabei“ meldet neu an, mit dem gespeicherten
+  Profil. Wer per Einsatz-QR angemeldet war, sieht weiter das allgemeine Ende.
 
 ### Fristen
 

@@ -257,6 +257,15 @@ lauf_policies '{"message":"Must have admin rights to Repository."}'
 pruefe_code "Fehlerantwort ohne Admin-Recht" 2
 lauf_policies ''
 pruefe_code "leere Antwort" 2
+# Die Liste `GET …/actions/policies` liefert `conditions` und `rules` als null (04.12.2026). Daraus
+# darf weder „fehlt“ (Exit 1, der Fehlalarm aus LLH-2452) noch „in Ordnung“ werden.
+POLICIES_LISTE="$(policy '.policies[0].conditions = null | .policies[0].rules = null')"
+lauf_policies "$POLICIES_LISTE"
+pruefe_code "Listenantwort ohne conditions/rules ist nicht lesbar, nicht „fehlt“ (LLH-2452)" 2
+enthaelt "nennt die Detailantwort" "Detailantwort"
+fehlt_text "meldet nicht die fehlende Policy" "Keine aktive"
+lauf_policies "$(policy '.policies[0].rules = null | .policies[0].enforcement = "disabled"')"
+pruefe_code "abgeschaltete Policy ohne rules stört nicht, die aktive fehlt" 1
 
 echo "==> ruleset-pruefen: pflichtnummern.yml startet (LLH-2368)"
 lauf_pflichtlauf() { # <json>
@@ -430,7 +439,9 @@ antworten_gut() {
   geheimnisse APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8 \
     > "$A/${R}_environments_helfer-pr_secrets_per_page_100.json"
   geheimnisse CODECOV_TOKEN ZUNDER_EINGANG_TOKEN > "$A/${R}_actions_secrets_per_page_100.json"
-  echo "$POLICIES_GUT" > "$A/${R}_actions_policies_per_page_100.json"
+  # Wie GitHub: die Liste ohne conditions/rules, die Policy selbst nur in der Detailantwort.
+  echo "$POLICIES_LISTE" > "$A/${R}_actions_policies_per_page_100.json"
+  jq -c '.policies[0]' <<< "$POLICIES_GUT" > "$A/${R}_actions_policies_20433.json"
 }
 aendere() { # <datei ohne Präfix> <jq-Programm>
   jq -c "$2" "$A/${R}_$1.json" > "$A/neu.tmp"
@@ -480,7 +491,8 @@ environments_release_secrets_per_page_100%.secrets = []%RELEASE_APP_PRIVATE_KEY
 environments_helfer-pr_secrets_per_page_100%.secrets += [{name: "ANDROID_KEYSTORE_BASE64"}]%ANDROID_KEYSTORE_BASE64
 rules_branches_alpha%map(if .type == "required_status_checks" then .parameters.required_status_checks[2].integration_id = 15368 else . end)%Migrationsnummern
 actions_policies_per_page_100%.policies = []%pull_request_target
-actions_policies_per_page_100%.policies[0].conditions.workflow_path.include = ["~ALL"]%~ALL
+actions_policies_20433%.conditions.workflow_path.include = ["~ALL"]%~ALL
+actions_policies_20433%.rules[0].parameters.allowed_events = ["pull_request"]%Keine aktive
 FAELLE
 
 antworten_gut
@@ -499,6 +511,20 @@ antworten_gut
 find "$A" -name "${R}_actions_policies_per_page_100.json" -delete
 lauf_voll
 pruefe_code "--voll: Actions-Policies nicht lesbar" 2
+# Die Liste ist lesbar, die Detailantwort einer Policy nicht: ebenfalls nicht lesbar, nicht grün.
+antworten_gut
+find "$A" -name "${R}_actions_policies_20433.json" -delete
+lauf_voll
+pruefe_code "--voll: Detailantwort einer Policy nicht lesbar" 2
+fehlt_text "--voll: ohne Detailantwort kein „fehlt“" "Keine aktive"
+# Eine zweite Policy, die pull_request_target für alle Workflows erlaubt, steht nur in ihrer
+# Detailantwort; --voll muss sie dort finden.
+antworten_gut
+aendere actions_policies_per_page_100 '.policies += [{id: 8, name: "breit", enforcement: "active", conditions: null, rules: null}] | .total_count = 2'
+jq -c '.policies[0] | .id = 8 | .name = "breit" | del(.conditions)' <<< "$POLICIES_GUT" > "$A/${R}_actions_policies_8.json"
+lauf_voll
+pruefe_code "--voll: zweite, breite Policy aus der Detailantwort ist rot" 1
+enthaelt "--voll: nennt die breite Policy" "breit"
 
 if [ "$fehler" -gt 0 ]; then
   echo "==> FEHLER: $fehler Fall/Fälle im Selbsttest ruleset-pruefen." >&2

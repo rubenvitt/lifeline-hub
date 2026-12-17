@@ -185,8 +185,12 @@ fi
 # Seit 02.12.2026 sperrt GitHub `pull_request_target` in öffentlichen Repositories standardmäßig;
 # jeder Lauf von `pflichtnummern.yml` endete dann mit `startup_failure`, und kein PR bekam die
 # Pflichtnummern. Erlaubt wird es über eine Actions-Policy (Settings → Actions → Policies) mit der
-# Regel „Restrict events“ für genau diese Datei. `--policies` liest über stdin die Antwort von
-# `GET repos/{repo}/actions/policies` (Form `{total_count, policies: […]}`) und verlangt:
+# Regel „Restrict events“ für genau diese Datei. `--policies` liest über stdin die Policies in der
+# Form von `GET repos/{repo}/actions/policies` (`{total_count, policies: […]}`), jede aber als
+# Detailantwort `GET …/actions/policies/{id}`: Die Liste liefert `conditions` und `rules` nicht mit
+# (beide null), daraus folgte am 04.12.2026 „Keine aktive Actions-Policy …“, obwohl Policy 20433
+# stand (LLH-2452). `--voll` holt deshalb je Policy die Detailantwort; eine aktive Policy ohne
+# `rules` ist „nicht lesbar“ (Exit 2), nicht „fehlt“. Verlangt wird:
 #   - eine aktive Policy mit Regel `restrict_action_events`, deren `allowed_events`
 #     `pull_request_target` enthält und deren `conditions.workflow_path.include` genau
 #     `PFLICHT_WORKFLOW` ist (ohne `~ALL`); fehlt jede Policy, die die Datei deckt, startet sie nicht;
@@ -199,6 +203,10 @@ PFLICHT_WORKFLOW=.github/workflows/pflichtnummern.yml
 if [ "${1:-}" = --policies ]; then
   antwort="$(cat)"
   [ -n "$antwort" ] || { echo "Die Actions-Policies sind nicht lesbar: leere Antwort"; exit 2; }
+  if [ "$(jq -r 'try ([.policies[]? | select(type == "object" and .enforcement == "active" and .rules == null)] | length > 0) catch false' <<< "$antwort" 2> /dev/null)" = true ]; then
+    echo "Die Actions-Policies sind nicht lesbar: aktive Policy ohne rules, das ist die Listenantwort. Je Policy die Detailantwort GET repos/{repo}/actions/policies/{id} geben (LLH-2452)."
+    exit 2
+  fi
   if ! befunde="$(jq -r --arg datei "$PFLICHT_WORKFLOW" '
     def liste: if type == "array" then . else error("keine Liste") end;
     (.policies | liste)
@@ -311,9 +319,17 @@ if [ "${1:-}" = --voll ]; then
   echo "$ausgabe"
   [ "$code" -le "$rc" ] || rc="$code"
 
-  # 2c. Actions-Policy für pull_request_target (LLH-2368).
+  # 2c. Actions-Policy für pull_request_target (LLH-2368). Die Liste trägt weder `conditions`
+  # noch `rules`; je Policy die Detailantwort holen (LLH-2452), wie bei den Rulesets oben.
+  ids="$(holen "actions/policies?per_page=100" | jq -r '.policies[] | .id' 2> /dev/null)" \
+    || { echo "Die Actions-Policies sind nicht lesbar (unerwartete Form oder ohne Admin-Anmeldung)."; exit 2; }
+  policies="[]"
+  for id in $ids; do
+    [[ "$id" =~ ^[0-9]+$ ]] || { echo "Policy-ID nicht lesbar: ${id:0:40}"; exit 2; }
+    policies="$(jq -c --argjson p "$(holen "actions/policies/$id")" '. + [$p]' <<< "$policies")"
+  done
   code=0
-  ausgabe="$(holen "actions/policies?per_page=100" | "$selbst" --policies)" || code=$?
+  ausgabe="$(jq -c '{total_count: length, policies: .}' <<< "$policies" | "$selbst" --policies)" || code=$?
   echo "$ausgabe"
   [ "$code" -le "$rc" ] || rc="$code"
 

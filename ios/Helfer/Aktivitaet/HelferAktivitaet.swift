@@ -91,13 +91,14 @@ struct Anzeige {
     }
 }
 
-/// Alter der letzten Sendung, vom System fortgeschrieben.
+/// Alter der letzten Sendung, vom System fortgeschrieben, immer deutsch (LLH-2457).
 struct Sendezeit: View {
     let zustand: OrtungAttribute.ContentState
 
     var body: some View {
         if let letzte = zustand.letzteSendung {
             Text(letzte, style: .relative).multilineTextAlignment(.trailing)
+                .environment(\.locale, HelferKern.Anzeige.sprache)
         } else {
             Text("–")
         }
@@ -144,6 +145,7 @@ struct Sperrbildschirm: View {
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(Farbe.text)
                             .multilineTextAlignment(.trailing)
+                            .environment(\.locale, HelferKern.Anzeige.sprache)
                     }
                 }
             }

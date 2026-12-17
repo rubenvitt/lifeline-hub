@@ -278,6 +278,30 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
         let antwort_heimat: [HeimatFall]
         let automat: [AutomatFall]
         let startphase: [StartFall]
+        let org_link: [OrgLinkFall]
+        let weg_zur_heimat: [WegFall]
+        let ende_erklaert: [EndeFall]
+    }
+
+    struct OrgLinkFall: Decodable {
+        let name: String
+        let phase: String
+        let heimat: String?
+        let freischaltung: String
+        let server: String
+        let folge: String
+    }
+
+    struct WegFall: Decodable {
+        let start: String
+        let ende: String
+    }
+
+    struct EndeFall: Decodable {
+        let name: String
+        let grund: String?
+        let last_end_reason: String?
+        let ergebnis: String?
     }
 
     func datei() throws -> Datei { try GemeinsameFaelle.load("helfer-einrichtung.json", as: Datei.self) }
@@ -417,6 +441,32 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
             ])
     }
 
+    func testJederGemeinsameFallVonOrgLinkGilt() throws {
+        let faelle = try datei().org_link
+        XCTAssertGreaterThanOrEqual(faelle.count, 12)
+        for fall in faelle {
+            let folge = folgeAufOrgLink(
+                phase: try phase(fall.phase),
+                heimat: fall.heimat.flatMap(URL.init(string:)),
+                freischaltung: try XCTUnwrap(Freischaltung(rawValue: fall.freischaltung)),
+                ziel: try XCTUnwrap(URL(string: fall.server)))
+            XCTAssertEqual(folge.rawValue, fall.folge, fall.name)
+        }
+        XCTAssertEqual(Set(faelle.map(\.folge)), Set(OrgLinkFolge.allCases.map(\.rawValue)))
+    }
+
+    func testJederGemeinsameFallVonWegZurHeimatGilt() throws {
+        let faelle = try datei().weg_zur_heimat
+        XCTAssertGreaterThanOrEqual(faelle.count, 6)
+        for fall in faelle {
+            var anmeldung = Anmeldung(phase: try phase(fall.start), eingerichtet: true)
+            for _ in 0..<5 {
+                if let schritt = schrittZurHeimat(anmeldung.phase) { anmeldung.verarbeite(schritt) }
+            }
+            XCTAssertEqual(kennwort(anmeldung.phase), fall.ende, fall.start)
+        }
+    }
+
     func testJederGemeinsameFallVonStartphaseGilt() throws {
         let faelle = try datei().startphase
         XCTAssertEqual(faelle.count, 7)
@@ -430,6 +480,20 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
             if fall.phase == "profil_bearbeiten" {
                 XCTAssertEqual(phase, .profilBearbeiten(ersteinrichtung: true))
             }
+        }
+    }
+
+    func testJederGemeinsameFallVonEndeErklaertGilt() throws {
+        let faelle = try datei().ende_erklaert
+        XCTAssertGreaterThanOrEqual(faelle.count, 8)
+        func phase(_ grund: String?) -> Phase {
+            guard let grund else { return .aktiv }
+            return .beendet(Grund(wire: grund)!)
+        }
+        for fall in faelle {
+            var anmeldung = Anmeldung(phase: phase(fall.grund), eingerichtet: true)
+            anmeldung.verarbeite(.endeErklaert(grund: fall.last_end_reason))
+            XCTAssertEqual(anmeldung.phase, phase(fall.ergebnis), fall.name)
         }
     }
 }

@@ -95,7 +95,7 @@ struct AlarmSeite: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let zeit = alarm.ausgeloest {
-                Label(zeit.formatted(date: .omitted, time: .shortened), systemImage: "clock")
+                Label(Anzeige.uhrzeit(zeit), systemImage: "clock")
                     .schrift(Stil.wert, relativeTo: .subheadline)
                     .foregroundStyle(Farbe.gedaempft)
             }

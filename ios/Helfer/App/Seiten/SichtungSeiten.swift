@@ -33,10 +33,10 @@ enum Sichtungsfarbe {
     }
 }
 
-/// Uhrzeit „14:02“ in Ortszeit.
+/// Uhrzeit „14:02“ in Ortszeit, immer 24 Stunden (`Anzeige.uhrzeit`).
 enum Uhrzeit {
     static func text(_ datum: Date) -> String {
-        datum.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+        Anzeige.uhrzeit(datum)
     }
 }
 

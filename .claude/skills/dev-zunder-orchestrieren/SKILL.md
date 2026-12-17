@@ -232,10 +232,14 @@ wartest du ab wie in „Warten ohne Wecken“ dort.
 - Pro (Sub)Task Board-Status vorwärts: PR offen → `review` samt `pr_url`, nach Merge `done`.
   Den Parent führt Zunder selbst nach: Er geht mit dem ersten Subtask in Arbeit auf
   `in_progress` und mit dem letzten geschlossenen (mindestens einer `done`) auf `done`
-  (`dev-zunder-ausfuehren`, „Board-Status mitführen“). Nur wenn er auf `review` steht (eigener
-  PR am Parent), `blocked` oder `feedback`, setzt du ihn selbst, und erst auf `done`, wenn alle
-  Subtasks es sind (`progress` aus `get_task`). Danach `release_task` für jede reservierte
-  Aufgabe.
+  (`dev-zunder-ausfuehren`, „Board-Status mitführen“). Steht er `blocked` oder `feedback`,
+  setzt du ihn selbst nach der Spur. **Eigener PR am Parent gemergt, Subtasks offen**
+  (LLH-2458): Sind die Subtasks Folgen, die seine Akzeptanz nicht mehr tragen, hängst du sie als
+  Geschwister um und setzt den Parent auf `done`. Ist er ein echtes Epic (Akzeptanz erst mit den
+  Subtasks erfüllt), geht er von `review` auf `in_progress`, und Zunder schließt ihn mit dem
+  letzten Subtask. Nie `force`, nie auf `review` stehen lassen (Einzelheiten:
+  `dev-zunder-ausfuehren`, „Eigener PR gemergt, Folgen offen“). Danach `release_task` für jede
+  reservierte Aufgabe.
 - Commit-Body und PR-Beschreibung tragen je (Sub)Task die Zeile
   `Zunder: https://zunder.rubeen.dev/#/aufgabe/<id>`.
 - **Bilder der Änderung** je Subtask in PR und Meldung (Regel und Technik:

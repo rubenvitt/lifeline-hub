@@ -59,7 +59,10 @@ class SichtungsablageTest {
         assertEquals(Ablagestand.Lage(lage), ablage.lesen())
         val roh = String(datei.readBytes(), Charsets.ISO_8859_1)
         assertFalse(roh.contains("12345678"))
-        assertFalse(roh.contains("S4"))
+        // Zwei Zeichen kommen in zufälligem Chiffrat gelegentlich vor (etwa 1 zu 65536 je Stelle):
+        // geprüft wird das Kürzel so, wie es im Klartext steht, mit Anführungszeichen.
+        assertTrue(lage.kodiert().contains("\"S4\""))
+        assertFalse(roh.contains("\"S4\""))
         assertEquals(1, quelle.neuAngelegt)
         // Zweites Speichern nimmt denselben Schlüssel.
         assertTrue(ablage.speichern(lage))

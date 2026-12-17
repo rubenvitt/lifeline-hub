@@ -154,6 +154,13 @@ public enum Anzeige {
     public static let keinEinsatz = "Gerade läuft kein Einsatz, an dem du dich anmelden kannst."
     public static let menueProfil = "Profil"
     public static let menueHeimat = "Heimat ändern"
+
+    /// Rückfrage eines Org-Links bei schon gesetzter Heimat (LLH-2456); `neueHeimat` + Host.
+    public static let heimatAendernFrage = "Heimat ändern?"
+    public static let neueHeimat = "Neue Heimat: "
+
+    /// Org-Link während einer Anmeldung (LLH-2456).
+    public static let heimatNachRaus = "Das geht erst nach „Ich bin raus“."
     public static let menueNutzung = "Gerätenutzung"
     public static let menueCode = "Code eingeben"
     public static let nutzungEigen = "Mein Handy"
@@ -208,6 +215,21 @@ public enum Anzeige {
     /// Augenbraue der Seite „Beendet“.
     public static let ortungAus = "Ortung aus"
     public static let einsatz = "Einsatz"
+    /// Überschrift und Erklärung der Seite „Beendet“ je Grund (`Grund`).
+    public static let endeEinsatzBeendet = "Einsatz beendet"
+    public static let endeEinsatzBeendetText = "Der Einsatz ist beendet. Die Ortung ist aus."
+    public static let endeEntfernt = "Abgemeldet durch die Einsatzleitung"
+    public static let endeEntferntText = "Die Einsatzleitung hat dich entfernt. Die Ortung ist aus."
+    public static let endeAbgelaufen = "Anmeldung abgelaufen"
+    public static let endeAbgelaufenText = "Die Anmeldung ist abgelaufen. Die Ortung ist aus."
+    public static let endeAbgelehnt = "Anmeldung abgelehnt"
+    public static let endeAbgelehntText =
+        "Die Einsatzleitung hat die Anmeldung abgelehnt. Die Ortung ist aus."
+    public static let endeAbgemeldet = "Abgemeldet"
+    public static let endeAbgemeldetText = "Du hast dich abgemeldet. Die Ortung ist aus."
+    public static let endeFuehrungGewechselt = "Führung gewechselt"
+    public static let endeFuehrungGewechseltText =
+        "Den Einsatz führt jetzt eine andere Stelle. Bitte neu anmelden. Die Ortung ist aus."
     // Meldungen der Modelle, soweit nicht `meldung(…)`.
     public static let selbstanmeldungGeschlossen = "Die Selbstanmeldung ist für diesen Einsatz geschlossen."
     public static let elwVoll =
@@ -234,11 +256,37 @@ public enum Anzeige {
         guard let beginn = Serverzeit.datum(startedAt) else { return nil }
         var kalender = Calendar(identifier: .gregorian)
         kalender.timeZone = zeitzone
+        let text =
+            kalender.isDate(beginn, inSameDayAs: jetzt)
+            ? uhrzeit(beginn, zeitzone: zeitzone) : tagUndUhrzeit(beginn, zeitzone: zeitzone)
+        return "seit \(text)"
+    }
+
+    // MARK: Zeiten (LLH-2457)
+
+    /// Sprache der App für Angaben, die das System selbst schreibt (mitlaufende Abstände wie
+    /// `Text(_:style: .relative)`): immer Deutsch, unabhängig von Sprache und Region des Geräts.
+    public static let sprache = Locale(identifier: "de_DE")
+
+    /// Uhrzeit „14:54“: immer 24 Stunden, in Ortszeit `zeitzone`, unabhängig von der Region des
+    /// Geräts (wie Android `HH:mm`).
+    public static func uhrzeit(_ datum: Date, zeitzone: TimeZone = .current) -> String {
+        zeit(datum, muster: "HH:mm", zeitzone: zeitzone)
+    }
+
+    /// Tag und Uhrzeit „04.12. 11:55“: ohne Jahr und ohne Komma, immer 24 Stunden, in Ortszeit
+    /// `zeitzone` (wie Android `dd.MM. HH:mm`).
+    public static func tagUndUhrzeit(_ datum: Date, zeitzone: TimeZone = .current) -> String {
+        zeit(datum, muster: "dd.MM. HH:mm", zeitzone: zeitzone)
+    }
+
+    private static func zeit(_ datum: Date, muster: String, zeitzone: TimeZone) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
+        format.calendar = Calendar(identifier: .gregorian)
         format.timeZone = zeitzone
-        format.dateFormat = kalender.isDate(beginn, inSameDayAs: jetzt) ? "HH:mm" : "dd.MM. HH:mm"
-        return "seit \(format.string(from: beginn))"
+        format.dateFormat = muster
+        return format.string(from: datum)
     }
 
     /// „geführt von <Name>“ an einer Karte der Liste; ohne Namen `nil`.
