@@ -174,7 +174,10 @@ export function GeraeteKopf({ geraet }: { geraet: GeraetAnzeige }) {
         data-lfh="kopf-stelle"
         style={{ ...kopfZelleStil(zellToken), flex: '1 1 0', minWidth: 0, flexWrap: 'wrap' }}
       >
-        <strong style={{ whiteSpace: 'nowrap' }}>{stelle ?? ANSICHT_LABEL[geraet.ansicht]}</strong>
+        {/* Kürzt mit Auslassungszeichen, statt in „Kopplung noch …“ zu laufen (LLH-2511). */}
+        <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {stelle ?? ANSICHT_LABEL[geraet.ansicht]}
+        </strong>
         <span
           style={{
             color: rahmenFarben.gedaempft,
