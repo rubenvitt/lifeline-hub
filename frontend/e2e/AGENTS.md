@@ -60,6 +60,11 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   die Route schreibende Anfragen treffen kann (LLH-2190, ADR-0141): Playwright reicht `Origin`
   weiter, aber kein `Sec-Fetch-Site`, und hinter dem Vite-Proxy weist die Herkunftsprüfung den
   Umweg mit 403 ab.
+- **Die echte Antwort eines Umwegs geht mit ihrem Körper raus** (`body: await antwort.body()`
+  bzw. `json`), nie allein als `fulfill({ response })` (LLH-2519): sonst liest Playwright den
+  Körper erst beim Ausliefern aus `context.request`, und den leert `context.close()` am Testende
+  vor dem Schließen der Seite. Ein Handler, der genau dann ausliefert, macht den grünen Test mit
+  „Fetch response has been disposed“ rot.
 - **Der Admin ist Betreiber** (LLH-2222, ADR-0135): das e2e-Backend startet mit
   `--betreiber admin`. Ohne die Angabe verlöre der Admin Datenträger, Anmeldewege und
   Karten-Registry, sobald eine Spec eine zweite Org anlegt (`e2e/einsatz-spiegel.spec.ts`).

@@ -32,8 +32,16 @@ export async function serveruhrGestellt(page: Page, zeit: () => Date): Promise<v
         return;
       }
       let antwort;
+      let body;
       try {
         antwort = await durchreichen(route);
+        // Den Körper hier holen, nicht per `response` an `fulfill` übergeben (LLH-2519): dann
+        // liest Playwright ihn erst beim Ausliefern aus dem Speicher von `context.request`. Den
+        // leert `context.close()` am Testende als ERSTES, vor dem Schließen der Seite; ein
+        // Handler, der genau dann ausliefert, scheiterte mit „Fetch response has been disposed“
+        // und machte einen grünen Test rot. Mit dem Körper in der Hand hängt das Ausliefern
+        // nicht mehr an diesem Speicher.
+        body = await antwort.body();
       } catch {
         // Ein Abriss beim Umweg ist Netz, nicht Prüfgegenstand: die Seite bekommt ihn wie echt.
         await route.abort('connectionreset').catch(() => {});
@@ -41,6 +49,7 @@ export async function serveruhrGestellt(page: Page, zeit: () => Date): Promise<v
       }
       await route.fulfill({
         response: antwort,
+        body,
         headers: { ...antwort.headers(), date: zeit().toUTCString() },
       });
     },
