@@ -11,6 +11,16 @@ import { statusFlaeche, tonVonRolle, type StatusTon } from './statusFlaeche';
 /** Höhe des großen Statusblocks im FMS-Tableau (LLH-1782, Change `eon26eat-status-und-bedienung`, D9). */
 export const STATUSBLOCK_MINDESTHOEHE = 88;
 
+/**
+ * Breite des Inhalts (Code, Wort, Pfeil), ab der der bedienbare Status umbricht, in der Schrift des
+ * Knopfs (14 px). Der längste Standardstatus „S7 · Gebunden (Transport) ▾“ misst 182 px Inhalt und
+ * bleibt einzeilig; „S0 · Priorisierter Sprechwunsch ▾“ (230 px) und jeder lange Name, den eine
+ * Organisation selbst vergibt, brechen um, statt die Statusspalte zu verbreitern (LLH-2465). Sonst
+ * verlor der Funkrufname bei 1440 px seine Zeile, und bei 1280 px brach der Kopf „Aktionen“ im
+ * Wort (`e2e/gate1-ueberlauf.spec.ts`, „Langer Statusname“).
+ */
+export const STATUSKNOPF_INHALT_EM = 13.25;
+
 export type StatusVariante = 'normal' | 'gross';
 
 interface StatusKnopfProps extends Omit<ButtonProps, 'type' | 'children' | 'size'> {
@@ -139,13 +149,24 @@ export const StatusKnopf = forwardRef<HTMLButtonElement, StatusKnopfProps>(funct
         gap: token.marginXXS,
         paddingInline: token.paddingSM,
         fontSize: schriftskala.text.groesse,
+        // Ein langer Name bricht im Knopf um, statt die Spalte zu verbreitern (LLH-2465): bis zur
+        // Grenze einzeilig (`max-content`, so trägt die Zelle auch im Auto-Layout ihre volle
+        // Breite), darüber zweizeilig an Wortgrenzen. Die Höhe der Dichte bleibt der Boden.
+        width: 'max-content',
+        maxWidth: `calc(${STATUSKNOPF_INHALT_EM}em + ${2 * token.paddingSM + 2}px)`,
+        height: 'auto',
+        minHeight: token.controlHeight,
+        paddingBlock: 2,
+        whiteSpace: 'normal',
+        textAlign: 'start',
+        lineHeight: 1.3,
         ...style,
       }}
     >
       {zeichen}
       {punkt}
-      {code != null && <span style={monoStil('monoGross', 500)}>{code}</span>}
-      <span>{wort}</span>
+      {code != null && <span style={{ ...monoStil('monoGross', 500), flexShrink: 0 }}>{code}</span>}
+      <span style={{ overflowWrap: 'break-word', minWidth: 0 }}>{wort}</span>
       {pfeil}
     </Button>
   );
