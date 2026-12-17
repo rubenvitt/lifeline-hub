@@ -208,6 +208,44 @@ mark.lfh-fundstelle {
   scroll-margin-block-end: var(--lfh-etb-fokusabstand, 0px);
 }
 
+/* Handschirm: Fokusabstand zur Leiste „Alarme und Eingänge“ (LLH-2521, WCAG 2.4.11,
+   `alarm/HandyLeiste.tsx`). Sie steht fest über dem unteren Rand; ohne Abstand rollte der Browser
+   ein getabbtes Ziel nur bis an den Fensterrand, ganz hinter sie (Unterkunft planen, 390 px).
+   `scroll-padding` am SCROLLPORT aus demselben gemessenen Grund wie die Speicherleiste unten. Die
+   Variable ist der Abstand ihrer OBERKANTE vom Rand: sie steht über jeder unteren Leiste der Seite
+   und im ETB über „Nach oben“. Jede Regel unten nimmt deshalb das Größere aus ihrem Abstand und
+   diesem, auch die des Befehlsentwurfs (`pages/befehlAktionsleiste.css`); addiert wäre doppelt
+   gepolstert. Das ETB hält seine Erfassung über `scroll-margin` an den Zielen frei (oben), hier
+   zählt nur, was die Leiste darüber hinaus braucht. Ohne Leiste ist die Variable nicht gesetzt,
+   und es bleibt bei `0px` wie vorher.
+   Wortgleich in `pages/befehlAktionsleiste.css`: dessen `:root`-Regel lädt nach dieser, gilt ab
+   dem ersten Laden des Befehlsentwurfs auf JEDER Seite und gewänne sonst (gemessen im ETB).
+   Ausnahme: Steht der Fokus IN der klebenden Leiste der Seite selbst, gilt wieder nur deren
+   Abstand wie vorher. Sie klebt am Fuß, unter der Leiste am Handschirm und damit im freigehaltenen
+   Streifen. Im ETB rollte ein Fokus in der Erfassung die Seite sonst gemessen um 361 bis 385 px
+   (dieselbe Falle wie LFH-373); für die übrigen Leisten hält die Ausnahme den Stand von vorher. */
+:root {
+  scroll-padding-block-end: max(
+    var(--lfh-befehl-fokusabstand, 0px),
+    var(--lfh-handy-leiste-fokusabstand, 0px) - var(--lfh-etb-fokusabstand, 0px)
+  );
+}
+:root:has(.etb-erfassung-sticky :focus) {
+  scroll-padding-block-end: 0px;
+}
+:root:has([data-lfh='befehl-aktionen'] :focus) {
+  scroll-padding-block-end: var(--lfh-befehl-fokusabstand, 0px);
+}
+:root:has([data-lfh='speicherleiste'] :focus) {
+  scroll-padding-block-end: var(--lfh-speicherleiste-fokusabstand, 0px);
+}
+:root:has([data-lfh='zaehltasten'] :focus) {
+  scroll-padding-block-end: var(--lfh-zaehltasten-fokusabstand, 0px);
+}
+:root:has([data-lfh='erfassung-fuss-seite'] :focus) {
+  scroll-padding-block-end: var(--lfh-erfassung-seite-fokusabstand, 0px);
+}
+
 /* Formularseiten: Fokusabstand zur sticky Speicherleiste (LFH-475, WCAG 2.4.11).
    `scroll-padding-block-end` am SCROLLPORT, wie der Befehlsentwurf (`pages/befehlAktionsleiste.css`,
    LFH-465) und aus demselben gemessenen Grund: `scroll-margin` an den Feldern stand im Browser
@@ -217,7 +255,10 @@ mark.lfh-fundstelle {
    die Befehlsseite (eigener `:root`-Block, keine Speicherleiste) nicht überschreibt. Die Höhe setzt
    `components/speicherLeiste.ts` (`useSpeicherLeiste`) und nimmt sie beim Aushängen wieder weg. */
 :root:has([data-lfh='speicherleiste']) {
-  scroll-padding-block-end: var(--lfh-speicherleiste-fokusabstand, 0px);
+  scroll-padding-block-end: max(
+    var(--lfh-speicherleiste-fokusabstand, 0px),
+    var(--lfh-handy-leiste-fokusabstand, 0px)
+  );
 }
 
 /* Ausgabeansicht der Verpflegung: Fokusabstand zum klebenden Tastenfeld (LLH-1032, WCAG 2.4.11),
@@ -226,7 +267,10 @@ mark.lfh-fundstelle {
    Höhe setzt `components/fokusabstandUnten.ts` und nimmt sie beim Aushängen wieder weg. */
 :root:has([data-lfh='zaehltasten']),
 main:has([data-lfh='zaehltasten']) {
-  scroll-padding-block-end: var(--lfh-zaehltasten-fokusabstand, 0px);
+  scroll-padding-block-end: max(
+    var(--lfh-zaehltasten-fokusabstand, 0px),
+    var(--lfh-handy-leiste-fokusabstand, 0px)
+  );
 }
 
 /* Erfassungsdialog: Fokusabstand zum klebenden Fuß der Hülle (LLH-1274, WCAG 2.4.11), aus demselben
@@ -244,7 +288,10 @@ main:has([data-lfh='zaehltasten']) {
 :root:has([data-lfh='erfassung-fuss-seite']),
 /* In der Gerätehülle ist `main` der Scrollport, die Hülle selbst hat feste Höhe (LLH-1760). */
 .geraet-huelle > main:has([data-lfh='erfassung-fuss-seite']) {
-  scroll-padding-block-end: var(--lfh-erfassung-seite-fokusabstand, 0px);
+  scroll-padding-block-end: max(
+    var(--lfh-erfassung-seite-fokusabstand, 0px),
+    var(--lfh-handy-leiste-fokusabstand, 0px)
+  );
 }
 
 /* Fokusabstand zum klebenden Rahmen oben (LFH-952, WCAG 2.4.11, `frontend/AGENTS.md`, Rahmen).

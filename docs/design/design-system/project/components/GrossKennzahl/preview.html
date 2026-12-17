@@ -840,19 +840,49 @@ mark.lfh-fundstelle {
 [data-lfh='seiten-inhalt'] * {
   scroll-margin-block-end: var(--lfh-etb-fokusabstand, 0px);
 }
-:root:has([data-lfh='speicherleiste']) {
+:root {
+  scroll-padding-block-end: max(
+    var(--lfh-befehl-fokusabstand, 0px),
+    var(--lfh-handy-leiste-fokusabstand, 0px) - var(--lfh-etb-fokusabstand, 0px)
+  );
+}
+:root:has(.etb-erfassung-sticky :focus) {
+  scroll-padding-block-end: 0px;
+}
+:root:has([data-lfh='befehl-aktionen'] :focus) {
+  scroll-padding-block-end: var(--lfh-befehl-fokusabstand, 0px);
+}
+:root:has([data-lfh='speicherleiste'] :focus) {
   scroll-padding-block-end: var(--lfh-speicherleiste-fokusabstand, 0px);
+}
+:root:has([data-lfh='zaehltasten'] :focus) {
+  scroll-padding-block-end: var(--lfh-zaehltasten-fokusabstand, 0px);
+}
+:root:has([data-lfh='erfassung-fuss-seite'] :focus) {
+  scroll-padding-block-end: var(--lfh-erfassung-seite-fokusabstand, 0px);
+}
+:root:has([data-lfh='speicherleiste']) {
+  scroll-padding-block-end: max(
+    var(--lfh-speicherleiste-fokusabstand, 0px),
+    var(--lfh-handy-leiste-fokusabstand, 0px)
+  );
 }
 :root:has([data-lfh='zaehltasten']),
 main:has([data-lfh='zaehltasten']) {
-  scroll-padding-block-end: var(--lfh-zaehltasten-fokusabstand, 0px);
+  scroll-padding-block-end: max(
+    var(--lfh-zaehltasten-fokusabstand, 0px),
+    var(--lfh-handy-leiste-fokusabstand, 0px)
+  );
 }
 :root .ant-modal-wrap:has([data-lfh='erfassung-fuss']) {
   scroll-padding-block-end: var(--lfh-erfassung-fokusabstand, 0px);
 }
 :root:has([data-lfh='erfassung-fuss-seite']),
 .geraet-huelle > main:has([data-lfh='erfassung-fuss-seite']) {
-  scroll-padding-block-end: var(--lfh-erfassung-seite-fokusabstand, 0px);
+  scroll-padding-block-end: max(
+    var(--lfh-erfassung-seite-fokusabstand, 0px),
+    var(--lfh-handy-leiste-fokusabstand, 0px)
+  );
 }
 :root {
   scroll-padding-block-start: var(--lfh-rahmen-oben, 0px);

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, request, test, type Locator, type Page } from '@playwright/test';
 import { dialogSteht } from './dialog-kern';
 import { waehleIn } from './auswahl-kern';
 import {
@@ -21,6 +21,7 @@ import { seedeVorlage } from './vorlage-kern';
 import { seedPlanung, waitForPlanung, waitForRaster } from './planung-kern';
 import { oeffneBaukasten, waehleWerkzeug } from './leisten-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { benutzerAnlegen, mitgliedEintragen } from './rollen-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
 /**
@@ -2643,6 +2644,86 @@ async function unterkunftSeite(page: Page, dichte: string) {
     page.getByRole('button', { name: 'Kapazität übernehmen · 50 Plätze', exact: true }),
   ).toBeEnabled();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  return einsatzId;
+}
+
+/**
+ * Lässt die Leiste „Alarme und Eingänge“ am Handschirm erscheinen (LLH-2521): ein zweites Konto
+ * meldet in seinem eigenen API-Kontext eine Lagemeldung (eigene Aktionen melden nichts, Muster
+ * `eingangsband-ausweichen.spec.ts`). Gezielt statt dem Zufall überlassen: vorher stand sie nur,
+ * wenn ein anderer Test einen Org-Hinweis hinterlassen hatte.
+ */
+async function handyLeisteMitEingang(page: Page, einsatzId: number) {
+  const konto = await benutzerAnlegen(page, 'fuehrungspersonal', 'E2E Leiste Fokusweg');
+  await mitgliedEintragen(page, String(einsatzId), konto.id, 'fuehrungspersonal');
+  const zweiter = await request.newContext({ baseURL: test.info().project.use.baseURL });
+  try {
+    const login = await zweiter.post('/api/auth/login', {
+      data: { benutzername: konto.benutzername, passwort: konto.passwort },
+    });
+    expect(login.ok(), `Anmelden zweites Konto: ${login.status()}`).toBe(true);
+    const meldung = await zweiter.post(`/api/incidents/${einsatzId}/reports`, {
+      data: {
+        absender: 'Abschnitt Halle',
+        meldeweg: 'funk',
+        inhalt: 'Feldbetten für Raum 2 eingetroffen.',
+        meldungsart: 'lagemeldung',
+        ereigniszeit: '2026-10-01 09:30:00',
+      },
+    });
+    expect(meldung.ok(), `Lagemeldung: ${meldung.status()} ${await meldung.text()}`).toBe(true);
+  } finally {
+    await zweiter.dispose();
+  }
+  const leiste = page.locator('[data-lfh="handy-leiste"]');
+  await expect(leiste).toContainText('1 Eingang', { timeout: 20_000 });
+  return leiste;
+}
+
+/**
+ * Rollt jeden markierten Knopf ganz in den Streifen der Leiste (Unterkante 4 px über dem
+ * Fensterrand), fokussiert das Ziel davor ohne Rollen und drückt Tab. Gemeldet wird jeder Knopf,
+ * der danach ganz hinter der Leiste liegt. Knöpfe, die sich nicht so weit rollen lassen
+ * (Seitenanfang oder -ende), zählen nicht.
+ */
+async function knoepfeAmUnterenRand(page: Page, markiert: Locator, leiste: Locator) {
+  const verdeckt: string[] = [];
+  let geprueft = 0;
+  const anzahl = await markiert.count();
+  for (let i = 1; i < anzahl; i += 1) {
+    const ziel = markiert.nth(i);
+    if ((await ziel.evaluate((el) => el.tagName)) !== 'BUTTON') continue;
+    const gerollt = await page.evaluate(
+      ({ davor, ziel }) => {
+        const z = document.querySelector<HTMLElement>(`[data-e2e-fokus="${CSS.escape(ziel)}"]`)!;
+        const soll = scrollY + z.getBoundingClientRect().bottom - (innerHeight - 4);
+        window.scrollTo(0, soll);
+        if (Math.abs(scrollY - soll) > 1) return false;
+        document
+          .querySelector<HTMLElement>(`[data-e2e-fokus="${CSS.escape(davor)}"]`)!
+          .focus({ preventScroll: true });
+        return true;
+      },
+      {
+        davor: (await markiert.nth(i - 1).getAttribute('data-e2e-fokus'))!,
+        ziel: (await ziel.getAttribute('data-e2e-fokus'))!,
+      },
+    );
+    if (!gerollt) continue;
+    await page.keyboard.press('Tab');
+    await expect(ziel).toBeFocused();
+    await expect(leiste).toBeVisible();
+    geprueft += 1;
+    const befund = await ziel.evaluate((el) => {
+      const z = el.getBoundingClientRect();
+      const k = document.querySelector('[data-lfh="handy-leiste"]')!.getBoundingClientRect();
+      return z.top >= k.top - 0.5 && z.bottom <= k.bottom + 0.5
+        ? `${el.getAttribute('data-e2e-fokus')} bei ${Math.round(z.top)}–${Math.round(z.bottom)} ganz hinter der Leiste ${Math.round(k.top)}–${Math.round(k.bottom)}`
+        : null;
+    });
+    if (befund) verdeckt.push(befund);
+  }
+  return { verdeckt, geprueft };
 }
 
 /** Markiert jedes Ziel unter `wurzel`, das der Browser per Tab anläuft, und liefert die Namen. */
@@ -2726,6 +2807,122 @@ for (const viewport of [
     });
   }
 }
+
+/**
+ * Dasselbe mit der Leiste „Alarme und Eingänge“ am Handschirm (LLH-2521). Sie steht fest über dem
+ * unteren Rand; vorher rollte der Browser ein getabbtes Ziel nur bis an den Fensterrand, ganz
+ * hinter sie („Abzug hinzufügen“ und „Raum 1 entfernen“ bei 390 × 600, kompakt). Die Leiste
+ * klappt bei Fokus in einem Feld ein und kommt auf dem nächsten Knopf wieder: der Lauf prüft
+ * damit auch den Wechsel, in dem der Browser den Knopf rollt, bevor sie wieder steht.
+ *
+ * Mutationsprobe (gefahren 17.12.2026): die Grundregel `:root { scroll-padding-block-end }` in
+ * `index.css` entfernt und die Leiste in `pages/befehlAktionsleiste.css` auf `0px` gesetzt → rot
+ * in kompakt am unteren Rand, sechs Knöpfe bei 566–596 ganz hinter der Leiste 552–600, wie im
+ * CI-Lauf. Im Handschuh sind die Knöpfe so hoch wie die Leiste und liegen nie ganz dahinter.
+ */
+for (const dichte of ['kompakt', 'handschuh']) {
+  test(`Unterkunft planen (LLH-2521): kein Ziel hinter der Leiste „Alarme und Eingänge“ bei 390px, ${dichte}, vorwärts und rückwärts`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await ohneDevtoolsKnopf(page);
+    await page.setViewportSize({ width: 390, height: 600 });
+    await anmelden(page);
+    const einsatzId = await unterkunftSeite(page, dichte);
+    const leiste = await handyLeisteMitEingang(page, einsatzId);
+
+    const ziele = await markiereTabZiele(page.getByRole('main'));
+    expect(ziele.length, ziele.join(' | ')).toBeGreaterThanOrEqual(17);
+    const markiert = page.getByRole('main').locator('[data-e2e-fokus]');
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await markiert.first().focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(leiste, 'Vorbedingung: die Leiste steht').toBeVisible();
+    const vor = await pruefeFokusVerdeckung(page, ziele.length + 2);
+    expect([...vor.besuchteZiele].sort(), 'vorwärts: jedes Ziel besucht').toEqual(
+      [...ziele].sort(),
+    );
+    expect(vor.verdeckt, `vorwärts:\n${vor.verdeckt.join('\n')}`).toEqual([]);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await markiert.last().focus();
+    await page.keyboard.press('Tab');
+    const zurueck = await pruefeFokusVerdeckung(page, ziele.length + 2, 'Shift+Tab');
+    expect([...zurueck.besuchteZiele].sort(), 'rückwärts: jedes Ziel besucht').toEqual(
+      [...ziele].sort(),
+    );
+    expect(zurueck.verdeckt, `rückwärts:\n${zurueck.verdeckt.join('\n')}`).toEqual([]);
+    // Gezielt die Lage aus dem roten CI-Lauf: Ob der Lauf oben ein Ziel unter die Leiste bringt,
+    // hängt an Schrift und Zeilenhöhen. Deshalb jeden Knopf vorher so rollen, dass er ganz im
+    // Streifen der Leiste liegt, und ihn per Tab vom Ziel davor anlaufen. Ohne Abstand rollt der
+    // Browser nicht (das Ziel liegt ja im Fenster), und es bleibt ganz verdeckt.
+    const amRand = await knoepfeAmUnterenRand(page, markiert, leiste);
+    expect(amRand.verdeckt, `am unteren Rand:\n${amRand.verdeckt.join('\n')}`).toEqual([]);
+    expect(amRand.geprueft, 'Vorbedingung: Knöpfe am unteren Rand geprüft').toBeGreaterThanOrEqual(
+      3,
+    );
+    // Die Leiste stand während des Laufs: auf einem Knopf ist sie wieder da.
+    await markiert.last().focus();
+    await expect(leiste).toBeVisible();
+    test.info().annotations.push({
+      type: 'messwert',
+      description:
+        `390×600 ${dichte} mit Leiste: ${ziele.length} Ziele, ` +
+        `${vor.stoppsBeruehrt}/${zurueck.stoppsBeruehrt} Stopps an einer stehenden Fläche vor/rück, 0 verdeckt`,
+    });
+  });
+}
+
+/**
+ * Gegenprobe zur Ausnahme in `index.css` (LLH-2521): Steht die Leiste über der ETB-Erfassung, hält
+ * das Dokument ihren Abstand frei. Ein Fokus IN der Erfassung lag dann im freigehaltenen Streifen,
+ * und der Browser rollte die Seite (gemessen 0 → 361 px, dieselbe Falle wie LFH-373). Mit Fokus in
+ * der Erfassung gilt deshalb kein Abstand der Leiste.
+ *
+ * Mutationsprobe (gefahren 17.12.2026): die Regel `:root:has(.etb-erfassung-sticky :focus)`
+ * entfernt → rot (die Seite rollt von 0 auf 385 px).
+ */
+test('ETB mit Leiste „Alarme und Eingänge“ (LLH-2521): Fokus in der Erfassung rollt die Seite nicht', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await ohneDevtoolsKnopf(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await anmelden(page);
+  const einsatzId = await einsatzAnlegenPerApi(page, `Fokus ETB Leiste ${Date.now()}`);
+  for (let i = 0; i < 25; i += 1) {
+    const eintrag = await page.request.post(`/api/incidents/${einsatzId}/etb`, {
+      data: {
+        typ: 'meldung',
+        inhalt: `Fokusprobe ${i}: Pegel steigt.`,
+        von: 'ELW 1',
+        an: 'Leitstelle',
+      },
+    });
+    expect(eintrag.ok(), `ETB ${i}: ${eintrag.status()}`).toBe(true);
+  }
+  await page.goto(`/einsaetze/${einsatzId}/etb`);
+  await expect(page.getByText('Fokusprobe 24:', { exact: false })).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await handyLeisteMitEingang(page, einsatzId);
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight - innerHeight),
+    'Vorbedingung: die Seite rollt',
+  ).toBeGreaterThan(300);
+  await page
+    .locator('.etb-erfassung-sticky')
+    .getByPlaceholder(/Inhalt/)
+    .focus();
+  // Zwei Bilder Zeit: ein Rollen des Browsers wäre dann geschehen.
+  await page.evaluate(
+    () => new Promise((fertig) => requestAnimationFrame(() => requestAnimationFrame(fertig))),
+  );
+  expect(await page.evaluate(() => scrollY), 'Fokus in der Erfassung rollt nicht').toBe(0);
+});
 
 test('Unterkunft planen (LLH-1525): kein Ziel verdeckt im Dialog „Nachforderungen anlegen“ bei 390 px, handschuh', async ({
   page,
