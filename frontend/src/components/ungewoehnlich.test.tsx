@@ -1,8 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import dayjs from 'dayjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  UNGEWOEHNLICH_SPERRE_MS,
   ereignisZukunft,
+  setzeUngewoehnlichSperre,
   trotzdemText,
   useUngewoehnlich,
   useUngewoehnlichFelder,
@@ -150,6 +152,93 @@ describe('useUngewoehnlichFelder (LLH-2425)', () => {
     });
     act(() => result.current.zuruecksetzen());
     expect(result.current.bereit).toBe(false);
+  });
+});
+
+describe('Ein Druck ohne Lesen bestätigt nicht (LLH-2475)', () => {
+  beforeEach(() => {
+    // `performance.now()` mit stellen: die Sperrzeit läuft an der gefälschten Uhr.
+    vi.useFakeTimers();
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const enter = (art: 'keydown' | 'keyup', repeat = false) =>
+    document.body.dispatchEvent(new KeyboardEvent(art, { key: 'Enter', repeat, bubbles: true }));
+
+  it('useUngewoehnlich: ein Druck in der Sperrzeit sendet nicht, der Knopf heißt schon „Trotzdem“', () => {
+    const { result } = renderHook(() => useUngewoehnlich(12, pruefe));
+    act(() => {
+      result.current.vorAbsenden();
+    });
+    expect(result.current.bereit).toBe(true);
+    vi.advanceTimersByTime(UNGEWOEHNLICH_SPERRE_MS - 1);
+    expect(result.current.vorAbsenden()).toBe(false);
+    expect(result.current.bereit).toBe(true);
+    // Der gesperrte Druck verlängert die Sperre nicht.
+    vi.advanceTimersByTime(1);
+    expect(result.current.vorAbsenden()).toBe(true);
+  });
+
+  it('useUngewoehnlichFelder: ein Druck in der Sperrzeit sendet nicht, danach sendet er', () => {
+    const werte = { menge: 500, kisten: 1 };
+    const { result } = renderHook(() => useUngewoehnlichFelder(werte, mengenPruefungen));
+    act(() => {
+      result.current.vorAbsenden(werte);
+    });
+    vi.advanceTimersByTime(100);
+    expect(result.current.vorAbsenden(werte)).toBe(false);
+    expect(result.current.bereit).toBe(true);
+    vi.advanceTimersByTime(UNGEWOEHNLICH_SPERRE_MS);
+    expect(result.current.vorAbsenden(werte)).toBe(true);
+  });
+
+  it('ein üblicher Wert sendet sofort, auch gleich nach einer Rückfrage', () => {
+    const { result, rerender } = renderHook(({ wert }) => useUngewoehnlich(wert, pruefe), {
+      initialProps: { wert: 12 },
+    });
+    act(() => {
+      result.current.vorAbsenden();
+    });
+    rerender({ wert: 5 });
+    expect(result.current.vorAbsenden()).toBe(true);
+  });
+
+  it('eine gehaltene Enter-Taste bestätigt nie, auch nach dem Loslassen; ein neuer Druck schon', () => {
+    const werte = { menge: 500, kisten: 1 };
+    const { result } = renderHook(() => ({
+      einzeln: useUngewoehnlich(12, pruefe),
+      felder: useUngewoehnlichFelder(werte, mengenPruefungen),
+    }));
+    enter('keydown');
+    act(() => {
+      result.current.einzeln.vorAbsenden();
+      result.current.felder.vorAbsenden(werte);
+    });
+    vi.advanceTimersByTime(2 * UNGEWOEHNLICH_SPERRE_MS);
+    enter('keydown', true);
+    expect(result.current.einzeln.vorAbsenden()).toBe(false);
+    expect(result.current.felder.vorAbsenden(werte)).toBe(false);
+    // Der Sendeweg der letzten Wiederholung kann nach dem Loslassen ankommen.
+    enter('keyup');
+    expect(result.current.einzeln.vorAbsenden()).toBe(false);
+    enter('keydown');
+    expect(result.current.einzeln.vorAbsenden()).toBe(true);
+    expect(result.current.felder.vorAbsenden(werte)).toBe(true);
+  });
+
+  it('ein Zeiger nach der gehaltenen Taste bestätigt', () => {
+    const { result } = renderHook(() => useUngewoehnlich(12, pruefe));
+    act(() => {
+      result.current.vorAbsenden();
+    });
+    vi.advanceTimersByTime(UNGEWOEHNLICH_SPERRE_MS);
+    enter('keydown', true);
+    expect(result.current.vorAbsenden()).toBe(false);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(result.current.vorAbsenden()).toBe(true);
   });
 });
 

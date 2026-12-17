@@ -7,7 +7,11 @@ import { ErfassungsFormular, ErfassungsModal, type Nebenaktion } from './Erfassu
 import { Feld } from './instrument';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
 import { renderMitProviders } from '../test/utils';
-import type { UngewoehnlichPruefungen } from './ungewoehnlich';
+import {
+  UNGEWOEHNLICH_SPERRE_MS,
+  setzeUngewoehnlichSperre,
+  type UngewoehnlichPruefungen,
+} from './ungewoehnlich';
 
 /**
  * Rückfrage bei Ungewöhnlichem in der Erfassungs-Hülle (LLH-2425, `frontend/AGENTS.md`,
@@ -124,6 +128,38 @@ describe('ErfassungsFormular — Ungewöhnliches fragt einmal nach (LLH-2425)', 
     await screen.findByRole('button', { name: 'Trotzdem erfassen' });
     expect(onErfassen).not.toHaveBeenCalled();
     // Der zweite, eigene Druck sendet.
+    await nutzer.keyboard('{Enter}');
+    await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
+  });
+
+  it('ein Doppelklick auf „Erfassen“ sendet nicht; ein Druck nach der Sperrzeit schon (LLH-2475)', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    zeige({ onErfassen });
+    const nutzer = userEvent.setup();
+    await nutzer.type(screen.getByLabelText('Menge'), '500');
+    await nutzer.dblClick(screen.getByRole('button', { name: 'Erfassen' }));
+    const trotzdem = await screen.findByRole('button', { name: 'Trotzdem erfassen' });
+    expect(trotzdem).toBeEnabled();
+    expect(onErfassen).not.toHaveBeenCalled();
+
+    await new Promise((r) => setTimeout(r, UNGEWOEHNLICH_SPERRE_MS));
+    await nutzer.click(trotzdem);
+    await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
+  });
+
+  it('eine gehaltene Enter-Taste bestätigt auch nach der Sperrzeit nicht (LLH-2475)', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    zeige({ onErfassen });
+    const nutzer = userEvent.setup();
+    await nutzer.type(screen.getByLabelText('Menge'), '500');
+    // Gehalten über die Sperrzeit hinaus: ein Druck, dann Wiederholungen (`repeat`) im Abstand
+    // einer halben Sperrzeit, zuletzt losgelassen.
+    const halten = userEvent.setup({ delay: UNGEWOEHNLICH_SPERRE_MS / 2 });
+    await halten.keyboard('{Enter>5/}');
+    await screen.findByRole('button', { name: 'Trotzdem erfassen' });
+    expect(onErfassen).not.toHaveBeenCalled();
     await nutzer.keyboard('{Enter}');
     await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
   });

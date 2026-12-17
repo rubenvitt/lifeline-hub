@@ -13,6 +13,7 @@ import BearbeitbaresPaneel, {
   type BearbeitbaresPaneelProps,
 } from './BearbeitbaresPaneel';
 import { FELD_GRENZE } from './Feld';
+import { UNGEWOEHNLICH_SPERRE_MS, setzeUngewoehnlichSperre } from '../ungewoehnlich';
 
 /**
  * Baustein „Bearbeiten in der Ansicht“ (LLH-1139, `frontend/AGENTS.md`, „Bearbeiten in der
@@ -574,6 +575,44 @@ describe('BearbeitbaresPaneel · Ungewöhnliches (LLH-2425)', () => {
     await user.click(trotzdem);
     await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
     expect(onSpeichern).toHaveBeenCalledWith({ kanal: 500 }, '2026-10-22T10:00:00');
+  });
+
+  it('ein Doppelklick auf „Speichern“ sendet nicht; ein Druck nach der Sperrzeit schon (LLH-2475)', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    const user = userEvent.setup();
+    const onSpeichern = vi.fn(async () => undefined);
+    rendern(<FunkPaneel felder={felderMitPruefung(FUNK)} onSpeichern={onSpeichern} />);
+    await user.click(screen.getByRole('button', { name: 'Funk bearbeiten' }));
+    const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+    await user.clear(kanal);
+    await user.type(kanal, '500');
+    await user.dblClick(screen.getByRole('button', { name: 'Speichern' }));
+    const trotzdem = await screen.findByRole('button', { name: 'Trotzdem speichern' });
+    expect(trotzdem).toBeEnabled();
+    expect(onSpeichern).not.toHaveBeenCalled();
+
+    await new Promise((r) => setTimeout(r, UNGEWOEHNLICH_SPERRE_MS));
+    await user.click(trotzdem);
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
+  });
+
+  it('eine gehaltene Enter-Taste sendet nicht, auch nach der Sperrzeit (LLH-2475)', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    const user = userEvent.setup();
+    const onSpeichern = vi.fn(async () => undefined);
+    rendern(<FunkPaneel felder={felderMitPruefung(FUNK)} onSpeichern={onSpeichern} />);
+    await user.click(screen.getByRole('button', { name: 'Funk bearbeiten' }));
+    const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+    await user.clear(kanal);
+    await user.type(kanal, '500');
+    // Gehalten über die Sperrzeit hinaus: ein Druck, dann Wiederholungen (`repeat`) im Abstand
+    // einer halben Sperrzeit, zuletzt losgelassen.
+    const halten = userEvent.setup({ delay: UNGEWOEHNLICH_SPERRE_MS / 2 });
+    await halten.keyboard('{Enter>5/}');
+    await screen.findByRole('button', { name: 'Trotzdem speichern' });
+    expect(onSpeichern).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
   });
 
   it('ein schon gespeicherter ungewöhnlicher Wert fragt nicht, wenn nur ein anderes Feld sich ändert', async () => {

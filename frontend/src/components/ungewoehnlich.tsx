@@ -16,6 +16,7 @@ import { serverJetzt } from '../offline/serveruhr';
 // importiert diese Datei; über den Sammelexport entstünde ein Kreis.
 import Knopfreihe from './instrument/Knopfreihe';
 import { schriftStil, useRollen } from './instrument/rollenwerte';
+import { useBestaetigungsRiegel } from './ungewoehnlichRiegel';
 
 /**
  * Ungewöhnliches mit Rückfrage statt Sperre (LLH-2276, `frontend/AGENTS.md`, Bedien-Leitlinie
@@ -30,6 +31,9 @@ import { schriftStil, useRollen } from './instrument/rollenwerte';
  *    `false`); danach heißt der Knopf „Trotzdem …“ ({@link Ungewoehnlich.bereit}).
  * 3. Der zweite Druck sendet. Die Bestätigung gilt nur für DIESEN Wert: ändert er sich, fragt die
  *    App erneut, sobald auch der neue Wert ungewöhnlich ist.
+ * 4. Ein Druck, den niemand nach dem Hinweis gemeint haben kann, bestätigt nicht (LLH-2475): einer
+ *    binnen {@link UNGEWOEHNLICH_SPERRE_MS} nach dem fragenden (Doppelklick, Doppeltipp) und eine
+ *    gehaltene Enter-Taste. Der Knopf bleibt dabei aktiv und heißt schon „Trotzdem …“.
  *
  * Gesperrt bleibt, was Daten oder Zustand beschädigt, Rechte oder eine Sicherheitsgrenze verletzt
  * oder fachlich nie stimmen kann; dafür gibt es `pruefe`/`FeldFehler` und die harten Grenzen der
@@ -60,6 +64,7 @@ export function useUngewoehnlich<T>(
   gleich: (a: T, b: T) => boolean = Object.is,
 ): Ungewoehnlich<T> {
   const [angefragt, setAngefragt] = useState<{ wert: T } | null>(null);
+  const riegel = useBestaetigungsRiegel();
   const grund = pruefe(wert);
   const bereit = grund !== null && angefragt !== null && gleich(angefragt.wert, wert);
   return {
@@ -68,8 +73,9 @@ export function useUngewoehnlich<T>(
     vorAbsenden: (...args: [T?]) => {
       const w = (args.length > 0 ? args[0] : wert) as T;
       if (pruefe(w) === null) return true;
-      if (angefragt !== null && gleich(angefragt.wert, w)) return true;
+      if (angefragt !== null && gleich(angefragt.wert, w)) return !riegel.gesperrt();
       setAngefragt({ wert: w });
+      riegel.angefragt();
       return false;
     },
     zuruecksetzen: () => setAngefragt(null),
@@ -156,6 +162,7 @@ export function useUngewoehnlichFelder<W extends object>(
 ): UngewoehnlichFelder<W> {
   const basis = useId();
   const [angefragt, setAngefragt] = useState<string | null>(null);
+  const riegel = useBestaetigungsRiegel();
   const befund = checkFelder(werte, pruefungen, ausgangswerte);
   // Stabile Identität, solange sich kein Grund ändert: der Kontext weckt die Felder sonst bei
   // jedem Tastendruck.
@@ -181,8 +188,10 @@ export function useUngewoehnlichFelder<W extends object>(
     bereit: befund.signatur !== null && befund.signatur === angefragt,
     vorAbsenden: (w: W) => {
       const { signatur } = checkFelder(w, pruefungen, ausgangswerte);
-      if (signatur === null || signatur === angefragt) return true;
+      if (signatur === null) return true;
+      if (signatur === angefragt) return !riegel.gesperrt();
       setAngefragt(signatur);
+      riegel.angefragt();
       return false;
     },
     erstesFeldVon: (w: W) =>
@@ -320,4 +329,5 @@ export function UngewoehnlichRueckfrage({
 }
 
 export { ZUKUNFT_TOLERANZ_S, zukunftGrund } from '../anzeige/zukunftGrund';
+export { UNGEWOEHNLICH_SPERRE_MS, setzeUngewoehnlichSperre } from './ungewoehnlichRiegel';
 export { vorBeginnGrund } from '../anzeige/vorBeginnGrund';

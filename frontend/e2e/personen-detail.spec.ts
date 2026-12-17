@@ -3,6 +3,7 @@ import { waehleIn, waehleStehend } from './auswahl-kern';
 import { einsatzPerApi as einsatzOhneDialog } from './einsatz-kern';
 import { wechsleZuRolle } from './rollen-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { UNGEWOEHNLICH_SPERRE_MS } from '../src/components/ungewoehnlichRiegel';
 
 // Die Personen-Detailseite als Vollseiten-Route (LLH-1094/LLH-1129, Spec `personen-detail`):
 // eine Spalte mit dem Patientenkopf zuerst, Nachsichten ohne Dialog, Bezüge als eine Liste.
@@ -521,6 +522,10 @@ test('Maßnahme vor der Alarmzeit: der Klick aus dem Zeitfeld heraus zählt als 
   const trotzdem = massnahme.getByRole('button', { name: 'Trotzdem erfassen' });
   await expect(trotzdem).toBeVisible();
 
+  // Erst den Hinweis lesen: ein Druck in der Sperrzeit danach bestätigt nicht (LLH-2475). Es gibt
+  // keinen Zustand zum Abwarten, der Knopf bleibt aktiv.
+  // oxlint-disable-next-line lfh/e2e-wartezeit -- Lesezeit nach der Rückfrage ist die Sperrzeit
+  await page.waitForTimeout(UNGEWOEHNLICH_SPERRE_MS);
   await trotzdem.click();
   await expect(massnahme).toHaveCount(0);
   await expect(kopf.locator('[data-lfh="massnahmen"]')).toContainText('Zugang');
