@@ -12,6 +12,7 @@ import {
   openKopfFilter,
 } from '../test/kopfFilter';
 import Datensicht, {
+  KARTENFILTER_KLASSE,
   SERVER_SUCHE_ENTPRELLUNG_MS,
   spaltenFuer,
   type Kartenplan,
@@ -341,6 +342,55 @@ describe('Datensicht · Kartenzweig (LLH-1086)', () => {
     expect(screen.getByRole('combobox', { name: 'Ausmaß' })).toBeInTheDocument();
     expect(karten()).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Filter Typ: Sturm entfernen' })).toBeInTheDocument();
+  });
+
+  /*
+   * LLH-2505: am Handy ist das Feld schmal. Mit `maxTagCount="responsive"` wanderte ein Wert, der
+   * nicht ganz passte, in den Rest, und das Feld zeigte nur „Ausmaß:“ und „+ 1 ...“. Der Kartenzweig
+   * zeigt fest den ersten Wert (gekürzt per CSS, `Datensicht.css`) und die übrigen als „+n“.
+   * jsdom misst nicht; das Bild am Handy belegt `verify` (Kontext handy, PR).
+   */
+  it('das Filterfeld zeigt den ersten gewählten Wert und die übrigen als „+n“ (LLH-2505)', () => {
+    setzeViewportBreite(390);
+    rendere({
+      gedaechtnis: {
+        start: {
+          sortierung: null,
+          filter: { typ: ['sturm', 'wasser'], ausmass: ['gross'] },
+          suche: '',
+        },
+        spaltenStart: null,
+        melde: vi.fn(),
+        meldeSpalten: vi.fn(),
+      },
+    });
+    const feld = (name: string) => screen.getByRole('combobox', { name }).closest('.ant-select')!;
+    const werte = (name: string) =>
+      [
+        ...feld(name).querySelectorAll(
+          '.ant-select-content-item:not(.ant-select-content-item-suffix)',
+        ),
+      ]
+        .filter((e) => getComputedStyle(e).opacity !== '0' && !e.hasAttribute('aria-hidden'))
+        .map((e) => e.textContent);
+
+    expect(feld('Typ')).toHaveClass(KARTENFILTER_KLASSE);
+    expect(werte('Typ')).toEqual(['Sturm', '+1']);
+    // Der Wert trägt seinen vollen Text als Titel, auch wenn die Breite ihn kürzt.
+    expect(feld('Typ').querySelector('.ant-select-selection-item[title="Sturm"]')).not.toBeNull();
+    expect(werte('Ausmaß')).toEqual(['Groß']);
+  });
+
+  it('in der Tabelle bleibt das Feld ohne Spalte bei „responsive“, ohne die Klasse des Kartenzweigs', () => {
+    setzeViewportBreite(1366);
+    const weichend = spalten.map((s) =>
+      s.key === 'typ' && s.filter
+        ? { ...s, abBreite: 'xxl' as const, filter: { ...s.filter, feldOhneSpalte: true } }
+        : s,
+    );
+    rendere({ spalten: weichend });
+    const feld = screen.getByRole('combobox', { name: 'Typ' }).closest('.ant-select')!;
+    expect(feld).not.toHaveClass(KARTENFILTER_KLASSE);
   });
 });
 

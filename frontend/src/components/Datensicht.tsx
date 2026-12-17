@@ -67,6 +67,7 @@ import { aktiveFilter, FilterChips, filterMerkmale, kopfGefiltertStil } from './
 import { GEDAECHTNIS_ENTPRELLUNG_MS, type ListenGedaechtnis } from './listenGedaechtnis';
 import { Status } from './instrument/Status';
 import { serverJetztMs } from '../offline/serveruhr';
+import './Datensicht.css';
 
 /**
  * Datensicht-Primitiv der Einsatzmodule (LFH-330 · B2): EINE Spaltendefinition je Modul, zwei
@@ -431,6 +432,12 @@ export type Kartenplan<T, K extends string> =
 // ── Sortierung, Gruppierung, Baum, Zufluss ───────────────────────────────────────────
 /** Wert des Eintrags „wie geliefert“ der Sortierauswahl; ohne `:`, also nie `<spalte>:<richtung>`. */
 const WIE_GELIEFERT = 'wie-geliefert';
+
+/** Klasse des Filterfelds im Kartenzweig: eine Zeile, erster Wert gekürzt (`Datensicht.css`, LLH-2505). */
+export const KARTENFILTER_KLASSE = 'lfh-kartenfilter';
+/** Rest der Kartenfilter-Werte: knapp „+2“ statt antds „+ 2 ...“, das am Handy keinen Platz hat. */
+const kartenfilterRest = (weitere: readonly unknown[]) => `+${weitere.length}`;
+
 /** `null` = Reihenfolge wie geliefert (Serverordnung unangetastet). */
 type Sortierung<K extends string> = { spalte: K; richtung: 'auf' | 'ab' } | null;
 /** Für Seiten, die die Sortierung kontrolliert führen (Servermodus). */
@@ -2048,7 +2055,13 @@ export default function Datensicht<T extends object, const K extends string>(
           key={spalte.key}
           mode="multiple"
           allowClear
-          maxTagCount="responsive"
+          /*
+           * Im Kartenzweig fest der erste Wert, gekürzt, dazu „+n“ (LLH-2505): „responsive“ legt
+           * einen Wert, der nicht ganz passt, in den Rest, und am Handy stand das Feld dann ohne Wert
+           * da. In der Tabelle ist das Feld breit genug und darf so viele Werte zeigen, wie passen.
+           */
+          maxTagCount={alsTabelle ? 'responsive' : 1}
+          maxTagPlaceholder={alsTabelle ? undefined : kartenfilterRest}
           id={`${idPraefix}-filter-${idTeil(spalte.key)}`}
           aria-label={etikettVon(spalte) ?? spalte.key}
           /*
@@ -2065,7 +2078,11 @@ export default function Datensicht<T extends object, const K extends string>(
           value={[...(filterWerte[spalte.key] ?? [])]}
           onChange={(werte: string[]) => setzeFilter(spalte.key, werte)}
           options={spalte.filter!.werte.map((w) => ({ value: w.value, label: w.text }))}
-          style={{ minWidth: 160 }}
+          // Im Kartenzweig wächst das Feld wie „Sortieren“ in die Zeile, damit vom Wert mehr steht.
+          style={
+            alsTabelle ? { minWidth: 160 } : { flex: '1 1 160px', minWidth: 160, maxWidth: 280 }
+          }
+          className={alsTabelle ? undefined : KARTENFILTER_KLASSE}
         />
       ))}
       {/* Steht der Schalter bei der Seite (`spaltenSchalterAussen`), zeichnet ihn nur sie. */}

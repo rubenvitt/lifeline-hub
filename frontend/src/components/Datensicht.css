@@ -1,0 +1,21 @@
+/* Filterfeld des Kartenzweigs (LLH-2505, `Datensicht.tsx`, Werkzeugzeile `feldFilter`).
+
+   Am Handy ist das Feld schmal (160–280 px), das Etikett steht als Präfix davor. antds
+   `maxTagCount="responsive"` zeigte dann keinen Wert, sondern nur „+ 1 ...“: ein Wert, der nicht
+   ganz passt, wandert dort immer in den Rest. Der Kartenzweig zeigt deshalb fest den ERSTEN Wert,
+   gekürzt mit Auslassung, und die übrigen als „+n“, in EINER Zeile.
+
+   `nowrap` hält die Zeile. Ohne `min-width: 0` misst ein Eintrag mindestens seinen Text, die
+   Auslassung griffe nie, und „+n“ ragte über den Pfeil. Der Rest „+n“ schrumpft nicht. */
+.lfh-kartenfilter .ant-select-content {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.lfh-kartenfilter .ant-select-content-item {
+  min-width: 0;
+}
+
+.lfh-kartenfilter .ant-select-content-item-rest {
+  flex: none;
+}
