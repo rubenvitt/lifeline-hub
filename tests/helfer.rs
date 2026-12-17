@@ -3386,6 +3386,58 @@ async fn kopplung_sendet_sichtungen_erst_nach_bestaetigung() {
     assert_eq!(name.as_deref(), Some("Max M."));
 }
 
+/// Rückkanal über die Kopplung (LLH-2451): erst nach der Bestätigung, dann der Stand der
+/// eigenen Patienten.
+#[tokio::test]
+async fn kopplung_holt_den_stand_ihrer_sichtungen() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let p = "aaaaaaaa-0000-4000-8000-0000000000a1";
+    let s1 = "bbbbbbbb-0000-4000-8000-0000000000a1";
+    let stand = json!({"patients": [{"client_id": p, "triage_ids": [s1]}]});
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        "/api/devices/me/triage/state",
+        &cookie,
+        Some(&stand),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["reason"], "not_confirmed", "{v}");
+
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let jetzt = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let sendung = json!({
+        "sent_at": jetzt,
+        "patients": [{
+            "client_id": p, "number": "777", "number_kind": "pat",
+            "triages": [{"client_id": s1, "category": "sk3", "at": jetzt}],
+        }],
+    });
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        "/api/devices/me/triage",
+        &cookie,
+        Some(&sendung),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        "/api/devices/me/triage/state",
+        &cookie,
+        Some(&stand),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["patients"][0]["category"], "sk3", "{v}");
+    assert_eq!(v["patients"][0]["own"], true, "{v}");
+}
+
 #[tokio::test]
 async fn vermittelte_kopplung_sendet_keine_sichtungen() {
     let l = lage().await;

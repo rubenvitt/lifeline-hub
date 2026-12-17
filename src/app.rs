@@ -341,6 +341,12 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::helfer_geraet::sichtung_senden)
                 .layer(DefaultBodyLimit::max(HELFER_SICHTUNG_BODY_MAX)),
         )
+        // Rückkanal: Stand der eigenen Patienten abholen (LLH-2451).
+        .route(
+            "/api/helper-devices/me/incidents/{id}/triage/state",
+            post(routes::helfer_geraet::sichtung_stand)
+                .layer(DefaultBodyLimit::max(HELFER_SICHTUNG_BODY_MAX)),
+        )
         .route(
             "/api/helper-devices/me/push",
             put(routes::helfer_alarm::push_anmelden).delete(routes::helfer_alarm::push_abmelden),
@@ -422,6 +428,12 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/devices/me/triage",
             post(routes::helfer::sichtung_senden)
+                .layer(DefaultBodyLimit::max(HELFER_SICHTUNG_BODY_MAX)),
+        )
+        // Rückkanal: Stand der eigenen Patienten abholen (LLH-2451).
+        .route(
+            "/api/devices/me/triage/state",
+            post(routes::helfer::sichtung_stand)
                 .layer(DefaultBodyLimit::max(HELFER_SICHTUNG_BODY_MAX)),
         )
         // Helfer-App Stufe 2 (ADR-0111): eigene Aufträge lesen und quittieren.
