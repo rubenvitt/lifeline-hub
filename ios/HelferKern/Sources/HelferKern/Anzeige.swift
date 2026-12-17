@@ -234,11 +234,37 @@ public enum Anzeige {
         guard let beginn = Serverzeit.datum(startedAt) else { return nil }
         var kalender = Calendar(identifier: .gregorian)
         kalender.timeZone = zeitzone
+        let text =
+            kalender.isDate(beginn, inSameDayAs: jetzt)
+            ? uhrzeit(beginn, zeitzone: zeitzone) : tagUndUhrzeit(beginn, zeitzone: zeitzone)
+        return "seit \(text)"
+    }
+
+    // MARK: Zeiten (LLH-2457)
+
+    /// Sprache der App für Angaben, die das System selbst schreibt (mitlaufende Abstände wie
+    /// `Text(_:style: .relative)`): immer Deutsch, unabhängig von Sprache und Region des Geräts.
+    public static let sprache = Locale(identifier: "de_DE")
+
+    /// Uhrzeit „14:54“: immer 24 Stunden, in Ortszeit `zeitzone`, unabhängig von der Region des
+    /// Geräts (wie Android `HH:mm`).
+    public static func uhrzeit(_ datum: Date, zeitzone: TimeZone = .current) -> String {
+        zeit(datum, muster: "HH:mm", zeitzone: zeitzone)
+    }
+
+    /// Tag und Uhrzeit „04.12. 11:55“: ohne Jahr und ohne Komma, immer 24 Stunden, in Ortszeit
+    /// `zeitzone` (wie Android `dd.MM. HH:mm`).
+    public static func tagUndUhrzeit(_ datum: Date, zeitzone: TimeZone = .current) -> String {
+        zeit(datum, muster: "dd.MM. HH:mm", zeitzone: zeitzone)
+    }
+
+    private static func zeit(_ datum: Date, muster: String, zeitzone: TimeZone) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
+        format.calendar = Calendar(identifier: .gregorian)
         format.timeZone = zeitzone
-        format.dateFormat = kalender.isDate(beginn, inSameDayAs: jetzt) ? "HH:mm" : "dd.MM. HH:mm"
-        return "seit \(format.string(from: beginn))"
+        format.dateFormat = muster
+        return format.string(from: datum)
     }
 
     /// „geführt von <Name>“ an einer Karte der Liste; ohne Namen `nil`.

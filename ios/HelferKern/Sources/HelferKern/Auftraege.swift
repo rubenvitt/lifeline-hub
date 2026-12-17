@@ -585,13 +585,9 @@ public enum AuftragAnzeige {
         "\(freiGemeldet) · \(uhrzeit(datum, zeitzone: zeitzone))"
     }
 
-    /// `HH:mm` in der Zeitzone des Geräts.
+    /// `HH:mm` in der Zeitzone des Geräts (`Anzeige.uhrzeit`).
     public static func uhrzeit(_ datum: Date, zeitzone: TimeZone = .current) -> String {
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "de_DE")
-        format.timeZone = zeitzone
-        format.dateFormat = "HH:mm"
-        return format.string(from: datum)
+        Anzeige.uhrzeit(datum, zeitzone: zeitzone)
     }
 
     /// An wen der Auftrag ging: eine Person ist „an dich“, sonst der Name der Einheit bzw. des
