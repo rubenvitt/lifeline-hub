@@ -98,6 +98,23 @@ export const SCOPE_TEXT: Record<Scope, string> = {
 
 export const SCOPES = Object.keys(SCOPE_TEXT) as Scope[];
 
+/** Kennt diese App den Wire-Wert? Ein unbekannter stammt von einem neueren Server (LLH-2504). */
+export function istBekannterScope(scope: string): scope is Scope {
+  return Object.prototype.hasOwnProperty.call(SCOPE_TEXT, scope);
+}
+
+/**
+ * Rechte als geordnete Menge für den Server: die bekannten in der Reihenfolge der Auswahl, dahinter
+ * die unbekannten eines neueren Servers in ihrer Reihenfolge. Ein unbekanntes Recht fällt hier nie
+ * heraus (LLH-2504).
+ */
+export function ordneRechte(scopes: readonly string[]): Scope[] {
+  return [
+    ...SCOPES.filter((s) => scopes.includes(s)),
+    ...scopes.filter((s) => !istBekannterScope(s)),
+  ] as Scope[];
+}
+
 /**
  * Ob ein Recht an einer Anbindung heute einen Weg öffnet (LLH-2335). Exhaustiv: ein neuer Scope
  * bricht den Typecheck, bis hier steht, ob er wirkt. Alarme und Positionen kommen bisher nur über

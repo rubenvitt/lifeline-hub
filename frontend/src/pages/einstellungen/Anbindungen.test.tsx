@@ -471,6 +471,58 @@ describe('Anbindungen · Rechte ohne Weg (LLH-2335)', () => {
   });
 });
 
+describe('Anbindung · Recht eines neueren Servers (LLH-2504)', () => {
+  beforeEach(() => {
+    vi.mocked(useAuth).mockReturnValue(authWertFixture(adminFixture()));
+  });
+
+  it('behält ein unbekanntes Recht, wenn ein anderes umgeschaltet wird', async () => {
+    const aufrufe = stelleBereit([zugang('a', { scopes: ['neu:read', 'lage:read'] })]);
+    const user = userEvent.setup();
+    renderSeiten('/admin/einstellungen/anbindungen/a');
+    await user.click(await screen.findByRole('button', { name: 'Zugang bearbeiten' }));
+    const fremd = screen.getByRole('checkbox', { name: 'neu:read' });
+    expect(fremd).toBeChecked();
+    expect(fremd).toBeEnabled();
+    await user.click(screen.getByRole('checkbox', { name: /Ereignisse abrufen/ }));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(aufrufe.some((a) => a.pfad === 'aendern')).toBe(true));
+    const patch = aufrufe.find((a) => a.pfad === 'aendern')!.body as Record<string, unknown>;
+    expect(patch.scopes).toEqual(['lage:read', 'events:read', 'neu:read']);
+  });
+
+  it('lässt ein unbekanntes Recht bewusst abwählen', async () => {
+    const aufrufe = stelleBereit([zugang('a', { scopes: ['neu:read', 'lage:read'] })]);
+    const user = userEvent.setup();
+    renderSeiten('/admin/einstellungen/anbindungen/a');
+    await user.click(await screen.findByRole('button', { name: 'Zugang bearbeiten' }));
+    await user.click(screen.getByRole('checkbox', { name: 'neu:read' }));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(aufrufe.some((a) => a.pfad === 'aendern')).toBe(true));
+    const patch = aufrufe.find((a) => a.pfad === 'aendern')!.body as Record<string, unknown>;
+    expect(patch.scopes).toEqual(['lage:read']);
+  });
+
+  it('bietet ein unbekanntes Recht beim Anlegen nicht an', async () => {
+    stelleBereit([zugang('a', { scopes: ['neu:read'] })]);
+    const user = userEvent.setup();
+    renderSeiten();
+    await user.click(await screen.findByRole('button', { name: /Anbindung anlegen/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Anbindung anlegen' });
+    expect(within(dialog).queryByRole('checkbox', { name: 'neu:read' })).toBeNull();
+  });
+
+  it('Patch: ein unbekanntes Recht bleibt in der Menge, hinter den bekannten', () => {
+    const vorher = { name: 'A', scopes: ['neu:read', 'lage:read'], gueltig_bis: null };
+    expect(
+      zugangPatch(
+        vorher as never,
+        { ...vorher, scopes: ['neu:read', 'lage:read', 'events:read'] } as never,
+      ),
+    ).toEqual({ scopes: ['lage:read', 'events:read', 'neu:read'] });
+  });
+});
+
 describe('Anbindungen · gelesener Einsatz (LLH-1638)', () => {
   beforeEach(() => {
     vi.mocked(useAuth).mockReturnValue(authWertFixture(adminFixture()));
