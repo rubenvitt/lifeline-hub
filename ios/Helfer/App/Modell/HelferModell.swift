@@ -1924,7 +1924,7 @@ final class HelferModell {
             michOrten = true
         case .sichtungZuhause, .sichtenNummer, .sichtenKategorie, .sichtenGespeichert,
             .sichtungUebersicht, .sichtungPatient, .sichtungBeenden, .sichtungSenden, .sichtungVerbunden,
-            .sichtungVorgemerkt, .sichtungNichtZustellbar, .sichtenLage, .sichtenGefuehrt, .sichtenVorschlag,
+            .sichtungVorgemerkt, .sichtungNichtZustellbar, .sichtungBeimElw, .sichtenLage, .sichtenGefuehrt, .sichtenVorschlag,
             .sichtungVorsichtung:
             anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             freischaltung = .freigeschaltet

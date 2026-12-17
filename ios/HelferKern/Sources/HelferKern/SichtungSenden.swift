@@ -1,7 +1,8 @@
 import Foundation
 
 // „An Hub senden“ (Zunder LLH-2447, Entwurf LLH-2443 E6, E8, E9, E13–E16; Server: ADR-0156,
-// `src/helfer/sichtung.rs`). Die Sichtungslage merkt sich den Einsatz, an den sie geht, und je
+// `src/helfer/sichtung.rs`; an einen Einsatz, den ein ELW führt, über den Hub: LLH-2450, ADR-0184).
+// Die Sichtungslage merkt sich den Einsatz, an den sie geht, und je
 // Patient die Quittung des Hubs; gesendet werden nur offene Patienten. Gemeinsame Fälle:
 // `src-tauri/faelle/helfer-sichtung.json` (`sendung`, `antwort_sendung`, `frist_verbunden`, `ziele`);
 // Gegenstück `SichtungSenden.kt` in `android/helferkern`.
@@ -46,6 +47,9 @@ public struct Hubverbindung: Codable, Equatable, Sendable {
     public var stand: Verbindungsstand
     public var grund: Loesegrund?
     public var seit: Date
+    /// Der Hub hat die letzte Sendung an das ELW weitergereicht (202) und dessen Antwort steht noch
+    /// aus (LLH-2450); fehlt in einer älteren Ablage.
+    public var vermittelt: Bool?
 
     enum CodingKeys: String, CodingKey {
         case weg = "way"
@@ -55,6 +59,7 @@ public struct Hubverbindung: Codable, Equatable, Sendable {
         case stand = "state"
         case grund = "reason"
         case seit = "since"
+        case vermittelt = "relayed"
     }
 
     func isGleich(_ ziel: Sendeziel) -> Bool {
@@ -120,6 +125,9 @@ public struct Sendeantwort: Codable, Equatable, Sendable {
 public enum Sendefolge: Equatable, Sendable {
     /// 2xx: die Quittungen übernehmen.
     case quittiert
+    /// 202: der Hub reicht an das ELW weiter, das den Einsatz führt (LLH-2450); dieselben Patienten
+    /// später noch einmal senden, die Wiederholung bringt die Quittung des ELW.
+    case vermittelt
     /// Netzfehler, 408, 429, 5xx: später noch einmal.
     case wiederholen
     /// 403 `not_confirmed` an der Kopplung: bis zur Bestätigung vorgemerkt (E14).
@@ -132,6 +140,7 @@ public enum Sendefolge: Equatable, Sendable {
     public var code: String {
         switch self {
         case .quittiert: "quittiert"
+        case .vermittelt: "vermittelt"
         case .wiederholen: "wiederholen"
         case .vorgemerkt: "vorgemerkt"
         case .geloest(let g): "geloest:\(g.rawValue)"
@@ -143,6 +152,7 @@ public enum Sendefolge: Equatable, Sendable {
 /// Entscheidung je Weg, HTTP-Status (`0` = keine Antwort) und `reason` des Fehler-Bodys.
 public func entscheideSendung(weg: Sendeweg, status: Int, grund: String?) -> Sendefolge {
     switch (status, grund) {
+    case (202, _): return .vermittelt
     case (200...299, _): return .quittiert
     case (0, _), (408, _), (429, _), (500...599, _): return .wiederholen
     case (409, "relayed_incident"?): return .geloest(.gespiegelt)
@@ -244,6 +254,8 @@ public enum Zustellung: Equatable, Sendable {
     /// Keine Verbindung zum Hub.
     case keine
     case offen
+    /// Der Hub hat an das ELW weitergereicht, die Antwort steht aus (LLH-2450).
+    case beimElw
     case nichtZugestellt
     /// Mit der Registriernummer des Hubs („R-012“).
     case quittiert(String)
@@ -252,6 +264,7 @@ public enum Zustellung: Equatable, Sendable {
         switch self {
         case .keine: ""
         case .offen: "offen"
+        case .beimElw: "beim_elw"
         case .nichtZugestellt: "nicht_zugestellt"
         case .quittiert(let nr): nr
         }
@@ -263,6 +276,8 @@ public enum Hubband: Equatable, Sendable {
     case keins
     case allesUebermittelt
     case offen(Int)
+    /// So viele Patienten liegen beim ELW, die Antwort steht aus (LLH-2450).
+    case beimElw(Int)
     case vorgemerkt
     case geloest(Loesegrund)
 }
@@ -299,6 +314,11 @@ public struct Heimatsendeziel: Decodable, Equatable, Sendable {
     public var startedAt: String
     public var ledBy: String?
     public var sendable: Bool
+    /// Der Hub reicht an das ELW weiter, das den Einsatz führt (LLH-2450); fehlt bei einem älteren
+    /// Hub.
+    public var relayable: Bool?
+    /// Die führende Stelle hat sich zuletzt gemeldet; fehlt bei einem älteren Hub.
+    public var reachable: Bool?
 }
 
 /// Ein Eintrag der Liste „An Hub senden“.
@@ -310,12 +330,16 @@ public struct Sendeziel: Equatable, Sendable, Identifiable {
     public var ort: String?
     public var gefuehrtVon: String?
     public var sendbar: Bool
+    /// Senden geht über den Hub an das ELW, das den Einsatz führt (LLH-2450).
+    public var vermittelt: Bool
+    /// Bei `vermittelt`: das ELW hat sich zuletzt beim Hub gemeldet; sonst immer `true`.
+    public var erreichbar: Bool
 
     public var id: String { "\(weg.rawValue) \(server) \(einsatzId)" }
 
     public init(
         weg: Sendeweg, server: String, einsatzId: Int64, stichwort: String, ort: String?,
-        gefuehrtVon: String?, sendbar: Bool
+        gefuehrtVon: String?, sendbar: Bool, vermittelt: Bool = false, erreichbar: Bool = true
     ) {
         self.weg = weg
         self.server = server
@@ -324,6 +348,8 @@ public struct Sendeziel: Equatable, Sendable, Identifiable {
         self.ort = ort
         self.gefuehrtVon = gefuehrtVon
         self.sendbar = sendbar
+        self.vermittelt = vermittelt
+        self.erreichbar = erreichbar
     }
 
     public static func gleicherServer(_ a: String, _ b: String) -> Bool {
@@ -343,9 +369,11 @@ public struct Sendeziel: Equatable, Sendable, Identifiable {
     ) -> [Sendeziel] {
         let ausHeimat: [Sendeziel] = heimat.map { server in
             heimatZiele.map {
-                Sendeziel(
+                let vermittelt = !$0.sendable && ($0.relayable ?? false)
+                return Sendeziel(
                     weg: .geraet, server: server, einsatzId: $0.id, stichwort: $0.keyword, ort: $0.location,
-                    gefuehrtVon: $0.ledBy, sendbar: $0.sendable)
+                    gefuehrtVon: $0.ledBy, sendbar: $0.sendable || vermittelt, vermittelt: vermittelt,
+                    erreichbar: !vermittelt || ($0.reachable ?? true))
             }
         } ?? []
         guard let kopplung else { return ausHeimat }
@@ -378,7 +406,8 @@ extension Sichtungslage {
     public func zustellung(_ p: Sichtungspatient) -> Zustellung {
         guard let v = verbindung else { return .keine }
         if !isOffen(p), let q = p.quittung { return .quittiert(q.registrierNr) }
-        return v.stand == .geloest ? .nichtZugestellt : .offen
+        if v.stand == .geloest { return .nichtZugestellt }
+        return v.vermittelt == true ? .beimElw : .offen
     }
 
     public var band: Hubband {
@@ -388,7 +417,8 @@ extension Sichtungslage {
         case .vorgemerkt: return .vorgemerkt
         case .verbunden:
             let n = offene.count
-            return n == 0 ? .allesUebermittelt : .offen(n)
+            if n == 0 { return .allesUebermittelt }
+            return v.vermittelt == true ? .beimElw(n) : .offen(n)
         }
     }
 
@@ -453,6 +483,10 @@ extension Sichtungslage {
                     stand: stand.geaendert, mitFundort: stand.mitFundort)
             }
             if v.stand == .vorgemerkt { v.stand = .verbunden }
+            v.vermittelt = nil
+        case .vermittelt:
+            if v.stand == .vorgemerkt { v.stand = .verbunden }
+            if v.stand == .verbunden { v.vermittelt = true }
         case .vorgemerkt:
             if v.stand != .geloest { v.stand = .vorgemerkt }
         case .geloest(let grund):

@@ -705,6 +705,9 @@ pub async fn handle_abgleich(
             helfer_meldung_quittungen: Vec::new(),
             helfer_entscheide: Vec::new(),
             helfer_positionen_gewuenscht: Vec::new(),
+            helfer_sichtungen: Vec::new(),
+            helfer_sichtung_quittungen: Vec::new(),
+            helfer_sichtung_ergebnisse: Vec::new(),
         })
     })?;
     // Fahrzeugortung (LLH-2119, LLH-2144): nach dem Commit, damit ein Fehler dort den Abgleich
@@ -725,6 +728,10 @@ pub async fn handle_abgleich(
     let belegt = |a: &SpiegelPaket| serde_json::to_vec(a).map_or(SPIEGEL_MAX, |v| v.len());
     let schon_belegt = belegt(&antwort);
     helfer_meldungen_zustellen(pool, kopplung, &mut antwort, schon_belegt).await;
+    antwort.helfer_sichtung_quittungen =
+        helfer_sichtung_ergebnisse_uebernehmen(pool, kopplung, anfrage).await;
+    let schon_belegt = belegt(&antwort);
+    helfer_sichtungen_zustellen(pool, kopplung, &mut antwort, schon_belegt).await;
     let schon_belegt = belegt(&antwort);
     helfer_positionen_liefern(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
     if !anfrage.tracking_requests.is_empty() || !anfrage.tracking_candidates_wanted.is_empty() {
@@ -800,6 +807,66 @@ async fn helfer_meldungen_zustellen(
         Ok(meldungen) => antwort.helfer_meldungen = meldungen,
         Err(e) => {
             tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Meldungen nicht zugestellt");
+        }
+    }
+}
+
+/// Sichtungen der Helfer-App (LLH-2450, ADR-0184), erreichte Seite nach dem Commit: übernimmt die
+/// Antworten des ELW auf die Stücke des Ausgangs und liefert die Quittungen. Ein Fehler hält den
+/// Abgleich nicht an und quittiert nichts; das ELW schickt die Antworten dann erneut.
+async fn helfer_sichtung_ergebnisse_uebernehmen(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    anfrage: &SpiegelPaket,
+) -> Vec<i64> {
+    use crate::helfer::vermittlung::sichtung;
+    if !sichtung::is_aktiv() || anfrage.helfer_sichtung_ergebnisse.is_empty() {
+        return Vec::new();
+    }
+    match sichtung::uebernimm_ergebnisse(pool, kopplung.id, &anfrage.helfer_sichtung_ergebnisse)
+        .await
+    {
+        Ok(quittungen) => quittungen,
+        Err(e) => {
+            tracing::warn!(
+                kopplung_id = kopplung.id,
+                status = e.status().as_u16(),
+                "Vermittlung: Antworten auf Sichtungen nicht übernommen"
+            );
+            Vec::new()
+        }
+    }
+}
+
+/// Sichtungen der Helfer-App (LLH-2450, ADR-0184), erreichte Seite nach den Meldungen: die offenen
+/// Stücke in den Platz, den die Antwort bis [`SPIEGEL_MAX`] noch lässt, nur an ein ELW mit der
+/// Fähigkeit `helfer_sichtung`. Ein Fehler hält den Abgleich nicht an; die Stücke bleiben im
+/// Ausgang und kommen mit dem nächsten.
+async fn helfer_sichtungen_zustellen(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    antwort: &mut SpiegelPaket,
+    belegt: usize,
+) {
+    use crate::helfer::vermittlung::sichtung;
+    if !sichtung::is_aktiv() || !kopplung.gegenueber_helfer_sichtung {
+        return;
+    }
+    let huelle = r#","helfer_sichtungen":[]"#.len();
+    match sichtung::list_offene(
+        pool,
+        kopplung.id,
+        SPIEGEL_MAX.saturating_sub(belegt.saturating_add(huelle)),
+    )
+    .await
+    {
+        Ok(stuecke) => antwort.helfer_sichtungen = stuecke,
+        Err(e) => {
+            tracing::warn!(
+                kopplung_id = kopplung.id,
+                status = e.status().as_u16(),
+                "Vermittlung: Sichtungen nicht zugestellt"
+            );
         }
     }
 }
@@ -1080,6 +1147,9 @@ pub async fn abgleich_einmal(
                 helfer_meldung_quittungen: helfer_meldung_quittungen.clone(),
                 helfer_entscheide: Vec::new(),
                 helfer_positionen_gewuenscht: Vec::new(),
+                helfer_sichtungen: Vec::new(),
+                helfer_sichtung_quittungen: Vec::new(),
+                helfer_sichtung_ergebnisse: Vec::new(),
             })
         })
         .map_err(fehler)?;
@@ -1108,6 +1178,21 @@ pub async fn abgleich_einmal(
                             Vec::new()
                         });
             }
+        }
+        // Sichtungen der Helfer-App (LLH-2450): die Antworten auf Stücke des Hubs, bis er sie
+        // quittiert. Eine Instanz ohne die Fähigkeit hat keine.
+        if crate::helfer::vermittlung::sichtung::is_aktiv() {
+            anfrage.helfer_sichtung_ergebnisse =
+                crate::helfer::vermittlung::sichtung::offene_ergebnisse(pool, kopplung.id)
+                    .await
+                    .unwrap_or_else(|e| {
+                        tracing::warn!(
+                            kopplung_id = kopplung.id,
+                            status = e.status().as_u16(),
+                            "Vermittlung: Antworten auf Sichtungen nicht gesammelt"
+                        );
+                        Vec::new()
+                    });
         }
         if runde == 0 {
             if let Some(offen) = crate::ortung::fern::pending_requests(pool, kopplung.id) {
@@ -1344,8 +1429,30 @@ pub async fn abgleich_einmal(
                 );
             }
         }
+        // Sichtungen der Helfer-App (LLH-2450): erst die quittierten Antworten löschen, dann die
+        // neuen Stücke verarbeiten; ihre Antworten gehen mit der nächsten Runde hinaus.
+        let mut sichtungen_neu = 0;
+        if crate::helfer::vermittlung::sichtung::is_aktiv() {
+            use crate::helfer::vermittlung::sichtung;
+            if let Err(e) =
+                sichtung::delete_quittiert(pool, kopplung.id, &antwort.helfer_sichtung_quittungen)
+                    .await
+            {
+                tracing::warn!(
+                    kopplung_id = kopplung.id,
+                    status = e.status().as_u16(),
+                    "Vermittlung: quittierte Antworten auf Sichtungen nicht gelöscht"
+                );
+            }
+            if !antwort.helfer_sichtungen.is_empty() {
+                sichtungen_neu = sichtung::verarbeite(pool, kopplung, &antwort.helfer_sichtungen)
+                    .await
+                    .map_err(fehler)?;
+            }
+        }
         abgerufen = antwort.abrufe;
         let weiter = !abgerufen.is_empty()
+            || sichtungen_neu > 0
             || !antwort.anhang_teile.is_empty()
             || ausgefuehrt
             || !geloescht_offen.is_empty()

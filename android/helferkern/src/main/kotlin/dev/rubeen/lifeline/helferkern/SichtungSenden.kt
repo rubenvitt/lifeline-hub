@@ -14,7 +14,8 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 
 // „An Hub senden“ (Zunder LLH-2447, Entwurf LLH-2443 E6, E8, E9, E13–E16; Server: ADR-0156,
-// `src/helfer/sichtung.rs`). Die Sichtungslage merkt sich den Einsatz, an den sie geht, und je
+// `src/helfer/sichtung.rs`; an einen Einsatz, den ein ELW führt, über den Hub: LLH-2450, ADR-0184).
+// Die Sichtungslage merkt sich den Einsatz, an den sie geht, und je
 // Patient die Quittung des Hubs; gesendet werden nur offene Patienten. Gemeinsame Fälle:
 // `src-tauri/faelle/helfer-sichtung.json` (`sendung`, `antwort_sendung`, `frist_verbunden`, `ziele`);
 // Gegenstück zu `ios/HelferKern/…/SichtungSenden.swift`.
@@ -77,6 +78,11 @@ data class Hubverbindung(
     @SerialName("state") val stand: Verbindungsstand,
     @SerialName("reason") val grund: Loesegrund? = null,
     @SerialName("since") @Serializable(with = InstantAlsText::class) val seit: Instant,
+    /**
+     * Der Hub hat die letzte Sendung an das ELW weitergereicht (202) und dessen Antwort steht noch aus
+     * (LLH-2450); fehlt in einer älteren Ablage.
+     */
+    @SerialName("relayed") val vermittelt: Boolean? = null,
 ) {
     internal fun isGleich(ziel: Sendeziel): Boolean =
         weg == ziel.weg && Sendeziel.gleicherServer(server, ziel.server) && einsatzId == ziel.einsatzId
@@ -142,6 +148,14 @@ sealed interface Sendefolge {
         override val code get() = "quittiert"
     }
 
+    /**
+     * 202: der Hub reicht an das ELW weiter, das den Einsatz führt (LLH-2450); dieselben Patienten
+     * später noch einmal senden, die Wiederholung bringt die Quittung des ELW.
+     */
+    data object Vermittelt : Sendefolge {
+        override val code get() = "vermittelt"
+    }
+
     /** Netzfehler, 408, 429, 5xx: später noch einmal. */
     data object Wiederholen : Sendefolge {
         override val code get() = "wiederholen"
@@ -165,6 +179,7 @@ sealed interface Sendefolge {
 
 /** Entscheidung je Weg, HTTP-Status (`0` = keine Antwort) und `reason` des Fehler-Bodys. */
 fun entscheideSendung(weg: Sendeweg, status: Int, grund: String?): Sendefolge = when {
+    status == 202 -> Sendefolge.Vermittelt
     status in 200..299 -> Sendefolge.Quittiert
     status == 0 || status == 408 || status == 429 || status in 500..599 -> Sendefolge.Wiederholen
     status == 409 && grund == "relayed_incident" -> Sendefolge.Geloest(Loesegrund.GESPIEGELT)
@@ -254,6 +269,11 @@ sealed interface Zustellung {
         override val code get() = "offen"
     }
 
+    /** Der Hub hat an das ELW weitergereicht, die Antwort steht aus (LLH-2450). */
+    data object BeimElw : Zustellung {
+        override val code get() = "beim_elw"
+    }
+
     data object NichtZugestellt : Zustellung {
         override val code get() = "nicht_zugestellt"
     }
@@ -271,6 +291,9 @@ sealed interface Hubband {
     data object AllesUebermittelt : Hubband
 
     data class Offen(val anzahl: Int) : Hubband
+
+    /** So viele Patienten liegen beim ELW, die Antwort steht aus (LLH-2450). */
+    data class BeimElw(val anzahl: Int) : Hubband
 
     data object Vorgemerkt : Hubband
 
@@ -299,6 +322,10 @@ data class Heimatsendeziel(
     @SerialName("started_at") val startedAt: String,
     @SerialName("led_by") val ledBy: String? = null,
     val sendable: Boolean,
+    /** Der Hub reicht an das ELW weiter, das den Einsatz führt (LLH-2450); fehlt bei einem älteren Hub. */
+    val relayable: Boolean = false,
+    /** Die führende Stelle hat sich zuletzt gemeldet; fehlt bei einem älteren Hub. */
+    val reachable: Boolean = true,
 )
 
 /** Ein Eintrag der Liste „An Hub senden“. */
@@ -310,6 +337,10 @@ data class Sendeziel(
     val ort: String?,
     val gefuehrtVon: String?,
     val sendbar: Boolean,
+    /** Senden geht über den Hub an das ELW, das den Einsatz führt (LLH-2450). */
+    val vermittelt: Boolean = false,
+    /** Bei [vermittelt]: das ELW hat sich zuletzt beim Hub gemeldet; sonst immer `true`. */
+    val erreichbar: Boolean = true,
 ) {
     val id: String get() = "${weg.wert} $server $einsatzId"
 
@@ -327,7 +358,15 @@ data class Sendeziel(
          */
         fun liste(kopplung: Kopplungsziel?, heimat: String?, heimatZiele: List<Heimatsendeziel>): List<Sendeziel> {
             val ausHeimat = heimat?.let { server ->
-                heimatZiele.map { Sendeziel(Sendeweg.GERAET, server, it.id, it.keyword, it.location, it.ledBy, it.sendable) }
+                heimatZiele.map {
+                    val vermittelt = !it.sendable && it.relayable
+                    Sendeziel(
+                        Sendeweg.GERAET, server, it.id, it.keyword, it.location, it.ledBy,
+                        sendbar = it.sendable || vermittelt,
+                        vermittelt = vermittelt,
+                        erreichbar = !vermittelt || it.reachable,
+                    )
+                }
             }.orEmpty()
             kopplung ?: return ausHeimat
             val i = ausHeimat.indexOfFirst { gleicherServer(it.server, kopplung.server) && it.einsatzId == kopplung.einsatzId }
@@ -358,7 +397,8 @@ fun Sichtungslage.zustellung(p: Sichtungspatient): Zustellung {
     val v = verbindung ?: return Zustellung.Keine
     val q = p.quittung
     if (!isOffen(p) && q != null) return Zustellung.Quittiert(q.registrierNr)
-    return if (v.stand == Verbindungsstand.GELOEST) Zustellung.NichtZugestellt else Zustellung.Offen
+    if (v.stand == Verbindungsstand.GELOEST) return Zustellung.NichtZugestellt
+    return if (v.vermittelt == true) Zustellung.BeimElw else Zustellung.Offen
 }
 
 val Sichtungslage.band: Hubband
@@ -367,7 +407,13 @@ val Sichtungslage.band: Hubband
         return when (v.stand) {
             Verbindungsstand.GELOEST -> Hubband.Geloest(v.grund ?: Loesegrund.VON_HAND)
             Verbindungsstand.VORGEMERKT -> Hubband.Vorgemerkt
-            Verbindungsstand.VERBUNDEN -> offene.size.let { if (it == 0) Hubband.AllesUebermittelt else Hubband.Offen(it) }
+            Verbindungsstand.VERBUNDEN -> offene.size.let {
+                when {
+                    it == 0 -> Hubband.AllesUebermittelt
+                    v.vermittelt == true -> Hubband.BeimElw(it)
+                    else -> Hubband.Offen(it)
+                }
+            }
         }
     }
 
@@ -440,8 +486,13 @@ fun Sichtungslage.nachSendung(auftrag: Sendeauftrag, folge: Sendefolge, quittung
                     val ergebnis = Hubergebnis.from(q.ergebnis) ?: Hubergebnis.ZUGEORDNET
                     p.copy(quittung = Hubquittung(q.registrierNr, ergebnis, stand.geaendert, stand.mitFundort))
                 },
-                verbindung = if (v.stand == Verbindungsstand.VORGEMERKT) v.copy(stand = Verbindungsstand.VERBUNDEN) else v,
+                verbindung = (if (v.stand == Verbindungsstand.VORGEMERKT) v.copy(stand = Verbindungsstand.VERBUNDEN) else v)
+                    .copy(vermittelt = null),
             )
+        }
+        Sendefolge.Vermittelt -> {
+            val verbunden = if (v.stand == Verbindungsstand.VORGEMERKT) v.copy(stand = Verbindungsstand.VERBUNDEN) else v
+            if (verbunden.stand == Verbindungsstand.VERBUNDEN) copy(verbindung = verbunden.copy(vermittelt = true)) else this
         }
         Sendefolge.Vorgemerkt ->
             if (v.stand == Verbindungsstand.GELOEST) this else copy(verbindung = v.copy(stand = Verbindungsstand.VORGEMERKT))

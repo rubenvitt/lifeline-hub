@@ -167,6 +167,14 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
         "Meldungen des Hubs an das ELW gehören zu dieser Kopplung und werden quittiert (LLH-2392)",
     ),
     (
+        "helfer_sichtung_ausgang",
+        "Sichtungen der Helfer-App auf dem Weg an das ELW gehören zu dieser Kopplung und werden quittiert (LLH-2450)",
+    ),
+    (
+        "helfer_sichtung_fern",
+        "Antworten des ELW auf vermittelte Sichtungen gehören zu dieser Kopplung und werden quittiert (LLH-2450)",
+    ),
+    (
         "ausgang",
         "Zustellung ist an die Instanz mit Anbindung und Geheimnis gebunden; der Versand steht über das ETB im Spiegel",
     ),

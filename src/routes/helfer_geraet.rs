@@ -471,22 +471,39 @@ pub async fn sichtungsziele(
 /// Selbstanmeldung; Erfasser ist das Gerätekonto ([`geraet::konto_tx`]). 200 mit der Quittung je
 /// Patient; eine Wiederholung legt nichts doppelt an.
 ///
+/// An einem Spiegel, den ein ELW mit der Fähigkeit `helfer_sichtung` führt, reicht der Hub die
+/// Sendung weiter (LLH-2450, ADR-0184): 202 `{status: "relayed"}`, bis das ELW geantwortet hat;
+/// die Wiederholung der App bekommt dann dessen Quittung (200) oder Ablehnung
+/// (`helfer::vermittlung::sichtung::antwort`).
+///
 /// 400 Sendung ungültig (nichts gespeichert); 401 Gerät gesperrt; 404 Einsatz unbekannt,
-/// beendet, gelöscht oder fremd; 409 `{reason: "relayed_incident"}` an einem Spiegel,
-/// `{reason: "persons_module_hidden"}` ohne Modul „Personen“.
+/// beendet, gelöscht oder fremd; 409 `{reason: "relayed_incident"}` an einem Spiegel ohne diesen
+/// Weg, `{reason: "persons_module_hidden"}` ohne Modul „Personen“; 503 `relay_backlog`, wenn am
+/// Einsatz zu viele Stücke auf das ELW warten.
 pub async fn sichtung_senden(
     State(state): State<AppState>,
     g: HelferGeraetZugriff,
     PfadParam(einsatz_id): PfadParam<i64>,
     JsonBody(body): JsonBody<sichtung::SendungBody>,
 ) -> Result<Response, AppError> {
+    use crate::helfer::vermittlung::sichtung as vermittelt;
     let jetzt = chrono::Utc::now();
     let sendung = sichtung::pruefe(body, jetzt)?;
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         geraet::check_freigeschaltet(conn, g.geraet_id).await?;
         let beginn = match sichtung::pruefe_ziel_tx(conn, g.org_id, einsatz_id).await? {
             Ok(beginn) => beginn,
-            Err(nicht) => return Ok(Err(nicht)),
+            Err(sichtung::NichtZustellbar::Gespiegelt) => {
+                let Some(ik) = vermittelt::vermittelbar_tx(conn, einsatz_id).await? else {
+                    return Ok(Err(Err(sichtung::NichtZustellbar::Gespiegelt)));
+                };
+                let absender = vermittelt::Absender::Geraet(g.geraet_id);
+                let stand =
+                    vermittelt::vermittle_tx(conn, ik, einsatz_id, &absender, &sendung, jetzt)
+                        .await?;
+                return Ok(Err(Ok(stand)));
+            }
+            Err(nicht) => return Ok(Err(Err(nicht))),
         };
         let akteur = geraet::konto_tx(conn, g.geraet_id).await?;
         let u = sichtung::uebernehmen_tx(
@@ -503,7 +520,8 @@ pub async fn sichtung_senden(
     })?;
     let (akteur, u) = match ergebnis {
         Ok(wert) => wert,
-        Err(nicht) => return Ok(nicht.antwort()),
+        Err(Ok(stand)) => return Ok(vermittelt::antwort(stand)),
+        Err(Err(nicht)) => return Ok(nicht.antwort()),
     };
     sichtung::melden(&state, einsatz_id, akteur, &u).await;
     Ok(Json(u.antwort).into_response())

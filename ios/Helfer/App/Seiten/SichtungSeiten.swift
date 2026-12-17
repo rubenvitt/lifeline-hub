@@ -713,6 +713,7 @@ struct Hubbandansicht: View {
         switch band {
         case .keins, .allesUebermittelt: ("checkmark.circle.fill", Farbe.normalText, Farbe.normalFlaeche)
         case .offen: ("arrow.up.circle", Farbe.bedienText, Farbe.bedienFlaeche)
+        case .beimElw: ("arrow.triangle.2.circlepath", Farbe.bedienText, Farbe.bedienFlaeche)
         case .vorgemerkt: ("clock", Farbe.achtungText, Farbe.achtungFlaeche)
         // Von Hand gelöst ist kein Fehler: neutral.
         case .geloest(.vonHand): ("paperplane.circle", Farbe.text2, Farbe.flaeche2)
@@ -862,7 +863,8 @@ struct SendenBlatt: View {
 }
 
 /// Ein Ziel der Liste: Stichwort, Ort oder „Einsatz deiner Anmeldung“; nicht sendbar ausgegraut
-/// mit der führenden Stelle.
+/// mit der führenden Stelle, über den Hub an ein ELW mit der führenden Stelle und, wenn es sich
+/// nicht meldet, „ELW gerade nicht erreichbar“ (LLH-2450).
 private struct Sendezielzeile: View {
     let ziel: Sendeziel
 
@@ -889,6 +891,18 @@ private struct Sendezielzeile: View {
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
                         .fixedSize(horizontal: false, vertical: true)
+                } else if ziel.vermittelt {
+                    // Über den Hub an das ELW (LLH-2450): wer führt, und ob es sich gerade meldet.
+                    if let stelle = ziel.gefuehrtVon {
+                        Text(Anzeige.fuehrt + stelle)
+                            .schrift(Stil.klein, relativeTo: .subheadline)
+                            .foregroundStyle(Farbe.text2)
+                    }
+                    if !ziel.erreichbar {
+                        Text(Anzeige.nichtErreichbar)
+                            .schrift(Stil.klein, relativeTo: .subheadline)
+                            .foregroundStyle(Farbe.achtungText)
+                    }
                 }
             }
             Spacer(minLength: 0)

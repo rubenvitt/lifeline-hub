@@ -245,6 +245,17 @@ pub async fn raeume_vermittlung(pool: &SqlitePool) {
         }
         Err(e) => tracing::warn!(error = %e, "Vermittlung: veraltete Meldungen nicht gelöscht"),
     }
+    // Sichtungen der Helfer-App (LLH-2450): Stücke und Antworten nach 24 h.
+    match crate::helfer::vermittlung::sichtung::delete_veraltet(pool).await {
+        Ok(0) => {}
+        Ok(anzahl) => {
+            tracing::info!(anzahl, "Vermittlung: veraltete Sichtungsstücke gelöscht");
+        }
+        Err(e) => tracing::warn!(
+            status = e.status().as_u16(),
+            "Vermittlung: veraltete Sichtungsstücke nicht gelöscht"
+        ),
+    }
     match crate::helfer::vermittlung::hub::beende_verwaiste(pool).await {
         Ok(0) => {}
         Ok(anzahl) => tracing::info!(anzahl, "Vermittlung: verwaiste Kopplungen beendet"),

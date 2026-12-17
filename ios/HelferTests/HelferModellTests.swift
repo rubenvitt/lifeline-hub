@@ -426,6 +426,7 @@ final class HelferModellTests: XCTestCase {
             .sichtungVerbunden: .zuhause,
             .sichtungVorgemerkt: .zuhause,
             .sichtungNichtZustellbar: .zuhause,
+            .sichtungBeimElw: .zuhause,
             // Geführte Vorsichtung (LLH-2449).
             .sichtenLage: .zuhause,
             .sichtenGefuehrt: .zuhause,

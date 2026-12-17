@@ -1891,7 +1891,8 @@ pub async fn frei(
 /// Kopplung senden (LLH-2444, ADR-0156, E9/E14). Erst nach der Bestätigung durch die
 /// Einsatzleitung (403 `not_confirmed`); Erfasser ist das Gerätekonto der Kopplung, der Name
 /// „gesichtet von“ ihr Anzeigename (`triaged_by` im Body gilt hier nicht). Eine vermittelte
-/// Kopplung sendet nicht (409 `relayed_incident`, E8). Sonst wie
+/// Kopplung sendet über die Vermittlung an das ELW (LLH-2450, ADR-0184; Erfasser dort ihr
+/// Stellvertreter-Konto), sonst 409 `relayed_incident`. Sonst wie
 /// `POST /api/helper-devices/me/incidents/{id}/triage`.
 pub async fn sichtung_senden(
     State(state): State<AppState>,
@@ -1905,11 +1906,30 @@ pub async fn sichtung_senden(
     let jetzt = chrono::Utc::now();
     let sendung = sichtung::pruefe(body, jetzt)?;
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
-        if vermittlung::hub::load_vermittelt_an(conn, g.kopplung_id)
-            .await?
-            .is_some()
-        {
-            return Ok(Err(NichtZustellbar::Gespiegelt));
+        if let Some(an) = vermittlung::hub::load_vermittelt_an(conn, g.kopplung_id).await? {
+            let ik = vermittlung::sichtung::vermittelbar_tx(conn, g.einsatz_id).await?;
+            let kennung: Option<String> =
+                sqlx::query_scalar("SELECT ferne_kennung FROM geraet_kopplung WHERE id = ?")
+                    .bind(g.kopplung_id)
+                    .fetch_one(&mut *conn)
+                    .await?;
+            let (Some(ik), Some(ferne_kennung)) = (ik.filter(|ik| *ik == an), kennung) else {
+                return Ok(Err(Err(NichtZustellbar::Gespiegelt)));
+            };
+            let absender = vermittlung::sichtung::Absender::Kopplung {
+                kopplung_id: g.kopplung_id,
+                ferne_kennung,
+            };
+            let stand = vermittlung::sichtung::vermittle_tx(
+                conn,
+                ik,
+                g.einsatz_id,
+                &absender,
+                &sendung,
+                jetzt,
+            )
+            .await?;
+            return Ok(Err(Ok(stand)));
         }
         let (akteur, name, org_id): (i64, Option<String>, i64) = sqlx::query_as(
             "SELECT k.benutzer_id, NULLIF(TRIM(k.anzeigename), ''), e.org_id \
@@ -1920,7 +1940,7 @@ pub async fn sichtung_senden(
         .await?;
         let beginn = match sichtung::pruefe_ziel_tx(conn, org_id, g.einsatz_id).await? {
             Ok(beginn) => beginn,
-            Err(nicht) => return Ok(Err(nicht)),
+            Err(nicht) => return Ok(Err(Err(nicht))),
         };
         let u = sichtung::uebernehmen_tx(
             conn,
@@ -1936,7 +1956,8 @@ pub async fn sichtung_senden(
     })?;
     let (akteur, u) = match ergebnis {
         Ok(wert) => wert,
-        Err(nicht) => return Ok(nicht.antwort()),
+        Err(Ok(stand)) => return Ok(vermittlung::sichtung::antwort(stand)),
+        Err(Err(nicht)) => return Ok(nicht.antwort()),
     };
     sichtung::melden(&state, g.einsatz_id, akteur, &u).await;
     Ok(Json(u.antwort).into_response())

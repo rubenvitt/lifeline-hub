@@ -24,6 +24,7 @@ SEITEN=(
   helfer-anmelden/dabei-geteilt helfer-anmelden/auftrag-offen helfer-anmelden/frei-gemeldet
   sichtung-helfer-app/sichten-kategorie sichtung-helfer-app/sichtung-uebersicht
   sichtung-helfer-app/sichtung-senden sichtung-helfer-app/sichtung-verbunden
+  sichtung-helfer-app/sichtung-beim-elw
   sichtung-helfer-app/sichten-vorschlag sichtung-helfer-app/sichtung-vorsichtung
   helfer-alarmieren/alarmierung helfer-alarmieren/alarm
 )

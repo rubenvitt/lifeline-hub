@@ -44,6 +44,7 @@ import java.io.File
  *   sichtung-uebersicht.png Testzustand SICHTUNG_UEBERSICHT
  *   sichtung-senden.png     Testzustand SICHTUNG_SENDEN
  *   sichtung-verbunden.png  Testzustand SICHTUNG_VERBUNDEN
+ *   sichtung-beim-elw.png   Testzustand SICHTUNG_BEIM_ELW (LLH-2450)
  *   sichten-vorschlag.png   Testzustand SICHTEN_VORSCHLAG (seiten/VorsichtungSeiten.kt, LLH-2449)
  *   sichtung-vorsichtung.png Testzustand SICHTUNG_VORSICHTUNG (seiten/VorsichtungSeiten.kt)
  * Kapitel `helfer-alarmieren` (LLH-2570):
@@ -76,6 +77,7 @@ class DokuBilderTest(private val bild: Bild, private val modus: Modus) {
         SICHTUNG_UEBERSICHT(Testzustand.SICHTUNG_UEBERSICHT, "sichtung-uebersicht", SICHTUNG),
         SICHTUNG_SENDEN(Testzustand.SICHTUNG_SENDEN, "sichtung-senden", SICHTUNG),
         SICHTUNG_VERBUNDEN(Testzustand.SICHTUNG_VERBUNDEN, "sichtung-verbunden", SICHTUNG),
+        SICHTUNG_BEIM_ELW(Testzustand.SICHTUNG_BEIM_ELW, "sichtung-beim-elw", SICHTUNG),
         SICHTEN_VORSCHLAG(Testzustand.SICHTEN_VORSCHLAG, "sichten-vorschlag", SICHTUNG),
         SICHTUNG_VORSICHTUNG(Testzustand.SICHTUNG_VORSICHTUNG, "sichtung-vorsichtung", SICHTUNG),
         ALARMIERUNG(Testzustand.ALARMIERUNG, "alarmierung", ALARMIEREN),

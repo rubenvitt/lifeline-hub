@@ -348,6 +348,8 @@ public enum Anzeige {
     public static let allesUebermittelt = "Alles übermittelt"
     /// Nach der Zahl: „2 offen, wird gesendet“.
     public static let offenWirdGesendet = "offen, wird gesendet"
+    /// Nach der Zahl: „2 beim ELW, Antwort folgt“ (LLH-2450).
+    public static let beimElwAntwortFolgt = "beim ELW, Antwort folgt"
     public static let wartetAufBestaetigung = "Wird gesendet, sobald die Einsatzleitung deine Anmeldung bestätigt."
     public static let nichtZustellbar = "Nicht zustellbar"
     public static let sendenBeendet = "Senden beendet"
@@ -358,6 +360,8 @@ public enum Anzeige {
     public static let grundKopplungBeendet = "Deine Anmeldung am Einsatz ist beendet."
     public static let grundVonHand = "Was übermittelt ist, bleibt im Hub."
     public static let offen = "offen"
+    /// Zeile eines Patienten, den der Hub an das ELW weitergereicht hat (LLH-2450).
+    public static let beimElw = "beim ELW"
     public static let nichtZugestellt = "nicht zugestellt"
     public static let nichtMehrSenden = "Nicht mehr senden"
     /// Anfang; die App hängt das Stichwort an, dann `sendenFrageEnde`.
@@ -451,6 +455,7 @@ public enum Anzeige {
         case .keins: nil
         case .allesUebermittelt: (an + stichwort, allesUebermittelt)
         case .offen(let n): (an + stichwort, "\(n) \(offenWirdGesendet)")
+        case .beimElw(let n): (an + stichwort, "\(n) \(beimElwAntwortFolgt)")
         case .vorgemerkt: (an + stichwort, wartetAufBestaetigung)
         case .geloest(.vonHand): (sendenBeendet, grundVonHand)
         case .geloest(let g): (nichtZustellbar, grund(g))
@@ -462,6 +467,7 @@ public enum Anzeige {
         switch z {
         case .keine: nil
         case .offen: offen
+        case .beimElw: beimElw
         case .nichtZugestellt: nichtZugestellt
         case .quittiert(let nr): nr
         }

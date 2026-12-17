@@ -710,7 +710,10 @@ class SichtungsModellTest {
     fun `die Testzustaende des Sendens zeigen Liste, Uebergabe, Vormerkung und Abbruch`() {
         val senden = modell(null).apply { zeige(Testzustand.SICHTUNG_SENDEN) }
         assertTrue(senden.isSendenOffen)
-        assertEquals(listOf(true, false), senden.sendeziele?.map { it.sendbar })
+        // Der eigene Einsatz und zwei, die ein ELW führt (LLH-2450); eines davon meldet sich nicht.
+        assertEquals(listOf(true, true, true), senden.sendeziele?.map { it.sendbar })
+        assertEquals(listOf(false, true, true), senden.sendeziele?.map { it.vermittelt })
+        assertEquals(listOf(true, true, false), senden.sendeziele?.map { it.erreichbar })
         assertNull(senden.lage?.verbindung)
 
         val verbunden = modell(null).apply { zeige(Testzustand.SICHTUNG_VERBUNDEN) }
@@ -729,6 +732,12 @@ class SichtungsModellTest {
         assertEquals(Hubband.Geloest(Loesegrund.EINSATZ_WEG), l.band)
         assertEquals(1, l.patienten.count { l.zustellung(it) == Zustellung.NichtZugestellt })
         assertNull(weg.uebergabe)
+
+        val elw = modell(null).apply { zeige(Testzustand.SICHTUNG_BEIM_ELW) }
+        val e = checkNotNull(elw.lage)
+        assertEquals(Hubband.BeimElw(e.patienten.size), e.band)
+        assertTrue(e.patienten.all { e.zustellung(it) == Zustellung.BeimElw })
+        assertEquals(true, e.verbindung?.vermittelt)
     }
 
     // Geführte Vorsichtung (LLH-2449)

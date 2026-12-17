@@ -92,6 +92,9 @@ final class SichtungsModell {
     @ObservationIgnored private var isSendungUnterwegs = false
     @ObservationIgnored private var isNachsendenNoetig = false
     @ObservationIgnored private var wiederholung = Wiederholung()
+    /// Abstand der Nachfrage beim Hub, solange das ELW noch nicht geantwortet hat (202, LLH-2450);
+    /// eigener Zähler, kein Fehler.
+    @ObservationIgnored private var nachfrage = Wiederholung()
     @ObservationIgnored private var imVordergrund = true
     /// Die nächste quittierte Antwort ist die erste der neuen Verbindung: sie zeigt `uebergabe`.
     @ObservationIgnored private var isErsteAntwortOffen = false
@@ -596,6 +599,7 @@ final class SichtungsModell {
         case .quittiert:
             if let sendemeldung, meldung == sendemeldung { meldung = nil }
             sendemeldung = nil
+            nachfrage.zuruecksetzen()
             if isErsteAntwortOffen {
                 isErsteAntwortOffen = false
                 uebergabe = neu.uebergabeergebnis(quittungen)
@@ -612,6 +616,12 @@ final class SichtungsModell {
                 wiederholung.zuruecksetzen()
                 if !neu.offene.isEmpty { scheduleSenden(nach: 0) }
             }
+        case .vermittelt:
+            // Beim ELW (LLH-2450): dieselben Patienten wieder senden, bis seine Quittung da ist.
+            if let sendemeldung, meldung == sendemeldung { meldung = nil }
+            sendemeldung = nil
+            wiederholung.zuruecksetzen()
+            scheduleSenden(nach: nachfrage.naechsterAbstandS())
         case .wiederholen:
             scheduleSenden(nach: wiederholung.naechsterAbstandS())
         case .vorgemerkt:
@@ -698,6 +708,18 @@ final class SichtungsModell {
                 l.nachSendung(auftrag, folge: .quittiert, quittungen: quittungen)
                 if testzustand == .sichtungVerbunden { uebergabe = l.uebergabeergebnis(quittungen) }
             }
+        case .sichtungBeimElw:
+            // Der Hub hat angenommen und reicht an das ELW weiter (LLH-2450); die Antwort fehlt noch.
+            var lager = bahnhof
+            lager.einsatzId = 9
+            lager.stichwort = "Brand Lager"
+            lager.ort = nil
+            lager.gefuehrtVon = "ELW Nord"
+            lager.vermittelt = true
+            l.verbinde(lager, bestaetigt: true, jetzt: um(17))
+            if let auftrag = l.sendeauftrag(jetzt: um(17), von: "J. Muster") {
+                l.nachSendung(auftrag, folge: .vermittelt, quittungen: [])
+            }
         case .sichtungVorgemerkt:
             var ueberKopplung = bahnhof
             ueberKopplung.weg = .kopplung
@@ -731,13 +753,17 @@ final class SichtungsModell {
             ansicht = .uebersicht
             sendeziele = [
                 bahnhof,
+                // Zwei Einsätze, die ein ELW führt; der Hub reicht weiter (LLH-2450).
                 Sendeziel(
                     weg: .geraet, server: server, einsatzId: 9, stichwort: "Brand Lager", ort: nil,
-                    gefuehrtVon: "ELW Nord", sendbar: false),
+                    gefuehrtVon: "ELW Nord", sendbar: true, vermittelt: true),
+                Sendeziel(
+                    weg: .geraet, server: server, einsatzId: 11, stichwort: "Unwetter Süd", ort: "Am Deich",
+                    gefuehrtVon: "ELW Süd", sendbar: true, vermittelt: true, erreichbar: false),
             ]
             hasZieleMitHeimat = true
             isSendenOffen = true
-        case .sichtungVerbunden, .sichtungVorgemerkt, .sichtungNichtZustellbar:
+        case .sichtungVerbunden, .sichtungVorgemerkt, .sichtungNichtZustellbar, .sichtungBeimElw:
             ansicht = .uebersicht
         case .sichtenLage, .sichtenGefuehrt, .sichtenVorschlag:
             // PRIOR als eigene Wahl; die Blutung ist gestoppt, dann „Atemstörung?“ (B).

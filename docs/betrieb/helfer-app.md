@@ -117,7 +117,7 @@ nur im Speicher und höchstens 2 Minuten (`POSITION_ALTER_MAX`).
 
 ## Sichtung am Handy
 
-LLH-2445 bis LLH-2447, ADR-0156; für Anwender: Kapitel „Sichtung mit der Helfer-App“. Sichten geht
+LLH-2445 bis LLH-2447 und LLH-2450, ADR-0184 (ersetzt ADR-0156); für Anwender: Kapitel „Sichtung mit der Helfer-App“. Sichten geht
 ohne Einrichtung, ohne Server und ohne Einsatz. Was gilt (Nummer der Tasche aufbereiten,
 vorläufige Nummer, Fristen, Body und Antworten beim Senden), entscheiden die Kerne `HelferKern`
 und `helferkern` gegen die gemeinsamen Fälle `src-tauri/faelle/helfer-sichtung.json`; der Server
@@ -150,9 +150,9 @@ liest dieselbe Datei.
 - **Senden:** an die Heimat mit dem Geräteschlüssel (`GET /api/helper-devices/me/triage/incidents`
   für die Liste, `POST /api/helper-devices/me/incidents/{id}/triage`) oder über eine bestätigte
   Helfer-Kopplung (`POST /api/devices/me/triage`, Routenliste `HELFER` in `src/geraet/mod.rs`).
-  Ziel ist nur ein aktiver Einsatz der Organisation mit Modul „Personen“, den der Server selbst
-  führt; ein Spiegel antwortet 409 `relayed_incident` (Vermittlung an das ELW: LLH-2450). Einen
-  eigenen Schalter gibt es nicht. Nach dem ersten Senden schickt die App jede Änderung von selbst,
+  Ziel ist ein aktiver Einsatz der Organisation mit Modul „Personen“. Führt ihn ein ELW, reicht
+  der Hub die Sendung weiter (nächster Abschnitt); ohne diesen Weg antwortet ein Spiegel 409
+  `relayed_incident`. Einen eigenen Schalter gibt es nicht. Nach dem ersten Senden schickt die App jede Änderung von selbst,
   gebündelt nach 2 Sekunden, nur bei geöffneter App.
 - **Am Server** (`src/helfer/sichtung.rs`, Migration `0422_helfer_sichtung.sql`): Abgleich über
   `client_id`, dann über die aufbereitete PAT-Nummer; Uhr des Handys über `sent_at` umgerechnet;
@@ -160,6 +160,19 @@ liest dieselbe Datei.
   Gerätekonto ohne Rolle, nie die Person, die das Gerät freigeschaltet hat. Der Name „gesichtet
   von“ steht als `herkunft_name` an der Sichtung und wird mit dem Einsatz geschwärzt
   (`src/einsatz/schwaerzung_registry.rs`). Kein Log mit Nummer, Notiz, Name oder Koordinate.
+- **Weiterreichen an das ELW** (LLH-2450, `src/helfer/vermittlung/sichtung.rs`, Migration
+  `0471_helfer_sichtung_vermittlung.sql`): nur über eine Standardkopplung, deren ELW die
+  Fähigkeiten `helfer_vermittlung` und `helfer_sichtung` nennt; die Liste zeigt den Einsatz dann
+  mit `relayable` (und `reachable`, ob sich das ELW in den letzten 180 Sekunden gemeldet hat).
+  Der Hub rechnet die Uhr des Handys um, teilt die Sendung in Stücke von höchstens 16 KiB, legt
+  sie in `helfer_sichtung_ausgang` und antwortet 202 `{status: "relayed"}`. Das ELW holt die
+  Stücke mit dem Abgleich (alle 5 Sekunden), legt die Personen an (je Stück ein ETB-Eintrag) und
+  schickt die Antwort mit der nächsten Runde zurück. Die App wiederholt, bis sie 200 mit der
+  Quittung des ELW (R-Nummern) oder dessen Ablehnung bekommt; bis dahin zeigt sie „beim ELW“.
+  Erfasser am ELW ist das Konto der vermittelten Kopplung bzw. je Hub und Organisation ein Konto
+  „Helfergeräte über <Hub>“. Patientendaten liegen am Hub nur bis zur Antwort; Stücke und
+  Antworten (`helfer_sichtung_fern` am ELW) löscht der Takt nach 24 Stunden. Höchstens 500
+  offene Stücke je Einsatz, darüber 503 `relay_backlog`.
 
 ## Bezug und Installation
 
