@@ -25,10 +25,10 @@ import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { ZeitpunktEingabe } from '../../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit, alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import {
-  SCOPES,
   ablehnungText,
   aendereAnbindung,
   ladeAnbindungen,
+  ordneRechte,
   stelleAnbindungsCodeAus,
   widerrufeAnbindung,
   type AnbindungPatch,
@@ -66,7 +66,8 @@ const fristText = (d: Dayjs | null) => (d ? alsBackendZeit(d) : null);
 
 /**
  * Nur Geändertes (`frontend/AGENTS.md`, „Bearbeiten in der Ansicht“, Punkt 4): der Name getrimmt,
- * die Rechte als Menge (die Reihenfolge der Haken ändert nichts), die Frist auf die Minute des
+ * die Rechte als Menge (die Reihenfolge der Haken ändert nichts; ein Recht eines neueren Servers
+ * bleibt, LLH-2504), die Frist auf die Minute des
  * Wire-Formats; `gueltig_bis: null` hebt sie auf. Rein und exportiert für den Test.
  */
 export function zugangPatch(vorher: ZugangWerte, nachher: ZugangWerte): AnbindungPatch {
@@ -76,7 +77,7 @@ export function zugangPatch(vorher: ZugangWerte, nachher: ZugangWerte): Anbindun
   const scopes = nachher.scopes ?? [];
   const gleicheRechte =
     scopes.length === vorher.scopes.length && scopes.every((s) => vorher.scopes.includes(s));
-  if (!gleicheRechte) patch.scopes = SCOPES.filter((s) => scopes.includes(s));
+  if (!gleicheRechte) patch.scopes = ordneRechte(scopes);
   const frist = fristText(nachher.gueltig_bis);
   if (frist !== fristText(vorher.gueltig_bis)) patch.gueltig_bis = frist;
   return patch;

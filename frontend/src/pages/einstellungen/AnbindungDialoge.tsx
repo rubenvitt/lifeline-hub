@@ -11,6 +11,7 @@ import {
   SCOPES_OHNE_WEG,
   SCOPE_TEXT,
   SCOPE_WIRKT,
+  istBekannterScope,
   scopeText,
   scopeWirkt,
 } from '../../api/anbindungen';
@@ -41,6 +42,10 @@ export function RechteText({ scopes }: { scopes: readonly string[] }) {
  * „Meldungen einreichen“ wählbar (LLH-2112). Ein Recht ohne Weg (`SCOPE_WIRKT`, LLH-2335) ist nie
  * neu wählbar; die Zeile darunter nennt den Einwurf-Zugang. Ein Recht, das der Zugang schon hat
  * (`behalten`), lässt sich in beiden Fällen noch abwählen.
+ *
+ * Ein Recht, das nur ein neuerer Server kennt, steht als eigener Haken mit seinem Wire-Wert unter
+ * den bekannten (LLH-2504): Die Gruppe gibt nur Werte weiter, für die ein Haken steht, ohne ihn
+ * fiele es beim ersten Umschalten still heraus. Neu wählbar ist es nie, nur bewusst abwählbar.
  */
 export function RechteAuswahl({
   amHubGrund = null,
@@ -53,6 +58,7 @@ export function RechteAuswahl({
   const { rollen } = useRollen();
   const gesperrt = (s: Scope) =>
     !behalten.includes(s) && (!SCOPE_WIRKT[s] || (amHubGrund != null && s !== AM_HUB_SCOPE));
+  const fremde = behalten.filter((s) => !istBekannterScope(s));
   return (
     <Stapel abstand="xs">
       <Checkbox.Group<Scope> {...gruppe}>
@@ -62,6 +68,11 @@ export function RechteAuswahl({
               {SCOPE_TEXT[s]}{' '}
               <span style={{ ...monoStil('monoFein', 500), color: rollen.schwach }}>{s}</span>
               {!SCOPE_WIRKT[s] && <span style={{ color: rollen.schwach }}> (ohne Wirkung)</span>}
+            </Checkbox>
+          ))}
+          {fremde.map((s) => (
+            <Checkbox key={s} value={s}>
+              <span style={monoStil('monoFein', 500)}>{s}</span>
             </Checkbox>
           ))}
         </Stapel>
