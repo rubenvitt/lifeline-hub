@@ -3,8 +3,8 @@ import utc from 'dayjs/plugin/utc';
 import { describe, expect, it } from 'vitest';
 import type { LetzteRueckmeldung, Rueckmeldungen } from '../api/types';
 import {
+  istRueckmeldungAlarm,
   letzteImTeilbaum,
-  ohneRueckmeldung,
   RUECKMELDUNG_ROLLE,
   rueckmeldungJeEinheit,
   rueckmeldungUeberfaelligSeit,
@@ -34,9 +34,14 @@ function r(
 const JETZT = dayjs.utc('2026-09-22 14:20:00');
 
 describe('rueckmeldungZustand', () => {
-  it('ohne Rückmeldung ist „keine"', () => {
-    expect(rueckmeldungZustand(undefined, JETZT)).toBe('keine');
-    expect(rueckmeldungZustand(null, JETZT)).toBe('keine');
+  it('ohne Rückmeldung und ohne Eintreffen erwartet niemand eine (LLH-2612)', () => {
+    expect(rueckmeldungZustand(undefined, JETZT)).toBe('ohne_pflicht');
+    expect(rueckmeldungZustand(null, JETZT, null)).toBe('ohne_pflicht');
+    expect(RUECKMELDUNG_ROLLE.ohne_pflicht).toBe('neutral');
+    expect(istRueckmeldungAlarm('ohne_pflicht')).toBe(false);
+    expect(istRueckmeldungAlarm('aktuell')).toBe(false);
+    expect(istRueckmeldungAlarm('keine')).toBe(true);
+    expect(istRueckmeldungAlarm('ueberfaellig')).toBe(true);
   });
 
   it('vor der Fälligkeit aktuell, ab der Fälligkeit überfällig', () => {
@@ -138,13 +143,7 @@ describe('letzteImTeilbaum', () => {
   });
 });
 
-describe('ohneRueckmeldung', () => {
-  it('zählt nur Einheiten ohne jeden Eintrag, nicht die überfälligen', () => {
-    // 2 ist überfällig, hat aber zurückgemeldet; 4 und 5 haben nie.
-    expect(ohneRueckmeldung([1, 2, 4, 5], DATEN)).toBe(2);
-    expect(ohneRueckmeldung([1, 2], DATEN)).toBe(0);
-  });
-
+describe('rueckmeldungJeEinheit', () => {
   it('rueckmeldungJeEinheit indexiert nach Einheit-id', () => {
     expect(rueckmeldungJeEinheit(DATEN).get(3)?.inhalt).toBe('Meldung 30');
     expect(rueckmeldungJeEinheit(null).size).toBe(0);

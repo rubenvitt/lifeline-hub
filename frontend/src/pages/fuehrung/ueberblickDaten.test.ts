@@ -800,7 +800,13 @@ describe('abschnittGruende — Rückmeldung und Ausfall wie das Meldebild (LLH-1
     meldeweg: 'funk',
     faellig_at: vor(faelligVorMin),
   });
-  const zeileMit = (rueckmeldungen?: LetzteRueckmeldung[]) =>
+  /** Eingetroffen ohne Rückmeldung, Frist ab dem Eintreffen läuft noch (LLH-2277). */
+  const eingetroffen = (einheit_id: number) => ({
+    einheit_id,
+    eintreffen_at: JETZT.subtract(10, 'minute').format('YYYY-MM-DD HH:mm:ss'),
+    faellig_at: JETZT.add(50, 'minute').format('YYYY-MM-DD HH:mm:ss'),
+  });
+  const zeileMit = (rueckmeldungen?: LetzteRueckmeldung[], seitEintreffen: number[] = []) =>
     abschnittZeilen({
       abschnitte,
       einheiten,
@@ -809,7 +815,12 @@ describe('abschnittGruende — Rückmeldung und Ausfall wie das Meldebild (LLH-1
       material,
       auftraege: [],
       rueckmeldungen: rueckmeldungen
-        ? { frist_min: 60, seit_eintreffen: [], einheiten: rueckmeldungen, abschnitte: [] }
+        ? {
+            frist_min: 60,
+            seit_eintreffen: seitEintreffen.map(eingetroffen),
+            einheiten: rueckmeldungen,
+            abschnitte: [],
+          }
         : undefined,
     }).find((z) => z.abschnittId === 1)!;
 
@@ -870,11 +881,19 @@ describe('abschnittGruende — Rückmeldung und Ausfall wie das Meldebild (LLH-1
   });
 
   it('mehrere überfällige: Zahl und die längste Dauer; ohne Rückmeldung getrennt gezählt', () => {
-    // 40 seit 47, 41 seit 12 min überfällig, 42 und 43 nie zurückgemeldet.
-    const z = zeileMit([rueck(40, 47), rueck(41, 12)]);
+    // 40 seit 47, 41 seit 12 min überfällig, 42 und 43 eingetroffen und nie zurückgemeldet.
+    const z = zeileMit([rueck(40, 47), rueck(41, 12)], [42, 43]);
     expect(abschnittGruende(z, JETZT).filter((g) => g.art.startsWith('rueckmeldung'))).toEqual([
       { art: 'rueckmeldung_ueberfaellig', seitMin: 47, einheiten: 2 },
       { art: 'rueckmeldung_keine', einheiten: 2 },
+    ]);
+  });
+
+  it('nie eingetroffen und nie zurückgemeldet ist kein Grund (LLH-2612)', () => {
+    // 42 eingetroffen, 43 nur alarmiert: von 43 erwartet niemand eine Rückmeldung.
+    const z = zeileMit([rueck(40, -30), rueck(41, -30)], [42]);
+    expect(abschnittGruende(z, JETZT).filter((g) => g.art.startsWith('rueckmeldung'))).toEqual([
+      { art: 'rueckmeldung_keine', einheiten: 1 },
     ]);
   });
 

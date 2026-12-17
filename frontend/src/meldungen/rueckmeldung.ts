@@ -9,12 +9,17 @@
  * - `ueberfaellig`: Uhrzeit, `alarm` — die letzte Rückmeldung ist älter als die Frist. Seit
  *   LLH-1741 Alarm statt Achtung: eine Einheit, von der man nichts mehr hört, ist ein Signal
  *   (ein Zustand, eine Rolle; Meldebild und Überblick lesen dieselbe Karte).
- * - `keine`: „—", `alarm` — noch nie eine Rückmeldung. NUR diese zählt die Kachel
- *   „keine Rückmeldung".
+ * - `keine`: „Keine Rückmeldung", `alarm` — eingetroffen, aber noch nie eine Rückmeldung.
+ * - `ohne_pflicht`: „—", neutral — noch nie eine Rückmeldung, aber niemand erwartet eine
+ *   (LLH-2612): nur angelegt oder alarmiert, oder abgelöst bzw. entlassen, ohne je
+ *   zurückgemeldet zu haben.
  *
  * Ohne jede Rückmeldung läuft die Frist ab dem Eintreffen der offenen Periode (LLH-2277,
  * `seit_eintreffen` der Antwort): nach ihr ist die Einheit `ueberfaellig` wie nach einer
- * Rückmeldung, davor `keine`.
+ * Rückmeldung, davor `keine`. Wer weder in `einheiten` noch in `seit_eintreffen` steht, hat nach
+ * der Regel des Servers (`Periodenlage`, `pflichten` in `src/meldung/rueckmeldung.rs`) keine
+ * Rückmeldepflicht: `ohne_pflicht`. Der Client leitet das aus der Antwort ab, statt eine zweite
+ * Regel zu führen.
  *
  * Eine ruhende Einheit (`ruht`, LLH-2512: abgelöst, entlassen, erneut nur alarmiert) ist nie
  * überfällig, von ihr erwartet niemand eine Rückmeldung; sie steht als `aktuell` mit der Uhrzeit
@@ -32,20 +37,27 @@ import type { Statusrolle } from '../theme/statusFarben';
 
 dayjs.extend(utc);
 
-export type RueckmeldungZustand = 'aktuell' | 'ueberfaellig' | 'keine';
+export type RueckmeldungZustand = 'aktuell' | 'ueberfaellig' | 'keine' | 'ohne_pflicht';
 
 /** Zustand → Rolle. Exhaustiv, damit ein vierter Zustand den Build bricht. */
 export const RUECKMELDUNG_ROLLE: Record<RueckmeldungZustand, Statusrolle> = {
   aktuell: 'neutral',
   ueberfaellig: 'alarm',
   keine: 'alarm',
+  ohne_pflicht: 'neutral',
 };
+
+/** Überfällig oder eingetroffen ohne Rückmeldung: die Zustände, die eine Zeile tönen. */
+export function istRueckmeldungAlarm(z: RueckmeldungZustand): boolean {
+  return RUECKMELDUNG_ROLLE[z] === 'alarm';
+}
 
 /** Zweiter Kanal zur Farbe (WCAG 1.4.1) — im zugänglichen Namen bzw. Tooltip. */
 export const RUECKMELDUNG_WORT: Record<RueckmeldungZustand, string> = {
   aktuell: 'Rückmeldung in der Frist',
   ueberfaellig: 'Rückmeldung überfällig',
   keine: 'keine Rückmeldung',
+  ohne_pflicht: 'keine Rückmeldung erwartet',
 };
 
 export const MELDEWEG_WORT: Record<MeldungMeldeweg, string> = {
@@ -65,7 +77,8 @@ function frist(
 
 /**
  * Zustand einer (möglicherweise fehlenden) letzten Rückmeldung zum Zeitpunkt `jetzt`. `seit`:
- * ohne Rückmeldung die Frist ab dem Eintreffen; vor ihrem Ablauf bleibt es `keine`.
+ * ohne Rückmeldung die Frist ab dem Eintreffen; vor ihrem Ablauf bleibt es `keine`. Fehlen beide,
+ * erwartet niemand eine Rückmeldung (`ohne_pflicht`, LLH-2612).
  */
 export function rueckmeldungZustand(
   r: LetzteRueckmeldung | null | undefined,
@@ -73,7 +86,7 @@ export function rueckmeldungZustand(
   seit?: RueckmeldungSeitEintreffen | null,
 ): RueckmeldungZustand {
   if (!r) {
-    if (!seit) return 'keine';
+    if (!seit) return 'ohne_pflicht';
     const f = dayjs.utc(seit.faellig_at);
     return f.isValid() && f.valueOf() <= jetzt.valueOf() ? 'ueberfaellig' : 'keine';
   }
@@ -139,13 +152,4 @@ export function letzteImTeilbaum(
     if (einheitIds.has(r.bezug_id)) beste = beste ? juenger(beste, r) : r;
   }
   return beste;
-}
-
-/** Zahl der Einheiten ohne jede Rückmeldung — die Kachel „keine Rückmeldung". */
-export function ohneRueckmeldung(
-  einheitIds: readonly number[],
-  daten: Rueckmeldungen | null | undefined,
-): number {
-  const je = rueckmeldungJeEinheit(daten);
-  return einheitIds.filter((id) => !je.has(id)).length;
 }

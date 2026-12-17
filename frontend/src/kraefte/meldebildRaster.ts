@@ -17,8 +17,10 @@ import type {
 } from '../api/types';
 import type { Dayjs } from 'dayjs';
 import {
+  istRueckmeldungAlarm,
   rueckmeldungUeberfaelligSeit,
   rueckmeldungZustand,
+  seitEintreffenJeEinheit,
   type RueckmeldungZustand,
 } from '../meldungen/rueckmeldung';
 import { tonVonRolle, type StatusTon } from '../components/instrument/statusFlaeche';
@@ -388,10 +390,17 @@ export function einheitenTreffer(e: EinheitenFilterEingabe): Set<number> | null 
       ? new Map(e.rueckmeldungen.einheiten.map((r) => [r.bezug_id, r]))
       : null;
   if (!auftragJe && !rueckmeldungJe) return null;
+  const seitJe = seitEintreffenJeEinheit(e.rueckmeldungen);
   const treffer = new Set<number>();
   for (const x of e.einheiten) {
     if (auftragJe && auftragJe.has(x.id)) continue;
-    if (rueckmeldungJe && rueckmeldungZustand(rueckmeldungJe.get(x.id), e.jetzt) === 'aktuell')
+    // Ohne Rückmeldepflicht (LLH-2612) fehlt nichts.
+    if (
+      rueckmeldungJe &&
+      !istRueckmeldungAlarm(
+        rueckmeldungZustand(rueckmeldungJe.get(x.id), e.jetzt, seitJe.get(x.id)),
+      )
+    )
       continue;
     treffer.add(x.id);
   }
@@ -746,9 +755,12 @@ export function rueckmeldungDerZeile(
   return { zustand, letzte, seitMin };
 }
 
-/** Überfällig oder nie zurückgemeldet — die Zeile wird getönt wie eine Problemzeile. */
+/**
+ * Überfällig oder eingetroffen und nie zurückgemeldet — die Zeile wird getönt wie eine
+ * Problemzeile. Ohne Rückmeldepflicht (LLH-2612) nicht.
+ */
 export function istRueckmeldungProblem(r: RueckmeldungAnzeige | null | undefined): boolean {
-  return r != null && r.zustand !== 'aktuell';
+  return r != null && istRueckmeldungAlarm(r.zustand);
 }
 
 /**

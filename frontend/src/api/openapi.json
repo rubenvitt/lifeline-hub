@@ -23736,7 +23736,7 @@
       },
       "RueckmeldungenAnzeige": {
         "type": "object",
-        "description": "Antwort von `GET …/reports/check-ins` (LFH-610). Einheiten ohne Eintrag haben\nnoch nie zurückgemeldet. Die Abschnittsliste enthält nur DIREKT an den Abschnitt\ngebundene Meldungen; die Rückmeldung über den Teilbaum rechnet der Client aus beiden.",
+        "description": "Antwort von `GET …/reports/check-ins` (LFH-610). Einheiten ohne Eintrag in `einheiten` haben\nnoch nie zurückgemeldet; steht eine davon auch nicht in `seit_eintreffen`, erwartet niemand\neine Rückmeldung von ihr (nie eingetroffen, oder ohne Rückmeldung abgelöst bzw. entlassen) und\nder Client zeigt sie neutral (LLH-2612). Die Abschnittsliste enthält nur DIREKT an den Abschnitt\ngebundene Meldungen; die Rückmeldung über den Teilbaum rechnet der Client aus beiden.",
         "required": [
           "frist_min",
           "einheiten",
@@ -23766,7 +23766,7 @@
             "items": {
               "$ref": "#/components/schemas/RueckmeldungSeitEintreffen"
             },
-            "description": "Einheiten ohne jede Rückmeldung, die eingetroffen sind (LLH-2277). Eine Einheit steht\nhöchstens in einer der beiden Listen `einheiten` und `seit_eintreffen`."
+            "description": "Einheiten ohne jede Rückmeldung, die eingetroffen sind (LLH-2277): genau die ohne\nRückmeldung, von denen der Server eine erwartet (`meldung::rueckmeldung::pflichten`). Eine Einheit\nsteht höchstens in einer der beiden Listen `einheiten` und `seit_eintreffen`."
           }
         }
       },
