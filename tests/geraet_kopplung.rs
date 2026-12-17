@@ -3957,6 +3957,83 @@ async fn vorgemerkte_bestaetigung_gilt_zur_erfassungszeit() {
     assert_eq!(s, StatusCode::CONFLICT, "nach der Entlassung erfasst: {v}");
 }
 
+/// LLH-2466: Bei der Maßnahme ist `zeitpunkt_at` die Durchführung, die seit LLH-2423 auch vor der
+/// Alarmzeit liegen darf, also vor jeder Einsatzperiode der Kraft. Eine vorgemerkte Maßnahme mit
+/// „Bestätigt von“ geht trotzdem durch, wenn die Kraft bei der Erfassung am Gerät (`erfasst_at`)
+/// eingesetzt war und erst vor dem Nachsenden entlassen wurde. Ohne `erfasst_at` (vorgemerkt vor
+/// LLH-2466) gilt nur die Durchführung, wie bisher 409; erfasst nach der Entlassung ebenso, und
+/// eine Erfassung in der Zukunft gilt als jetzt.
+#[tokio::test]
+async fn vorgemerkte_massnahme_vor_der_alarmzeit_bestaetigt_zur_erfassung() {
+    let (app, pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (einsatz, _nord, _sued, geraet) = zwei_uhs_mit_tablet(&app, &admin).await;
+    let aerztin = kraft(&app, &admin, einsatz, "Dr. A. Muster").await;
+    alarmiert_um(&pool, aerztin, &zeit(-1500)).await;
+    let pid = person_seit_30_min(&app, &pool, &geraet, einsatz).await;
+    // Tourniquet am Fundort vor der Alarmierung, am Gerät erfasst, als die Kraft eingesetzt war.
+    let durchgefuehrt = zeit(-3600);
+    let vorgemerkt = zeit(-600);
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/personnel/{aerztin}/stand-down"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let pfad = format!("/api/incidents/{einsatz}/persons/{pid}/interventions");
+    let senden = |body: serde_json::Value| {
+        let (app, geraet, pfad) = (app.clone(), geraet.clone(), pfad.clone());
+        async move { anfrage_json(&app, "POST", &pfad, &geraet, Some(&body)).await }
+    };
+
+    let (s, v) = senden(json!({
+        "art": "blutstillung", "zeitpunkt_at": durchgefuehrt, "erfasst_at": vorgemerkt,
+        "bestaetigt_personal_id": aerztin, "client_id": "offline-mn-1"
+    }))
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "zur Erfassung eingesetzt: {v}");
+    assert_eq!(v["bestaetigt_name"], "Dr. A. Muster");
+    assert_eq!(
+        v["zeitpunkt_at"], durchgefuehrt,
+        "die Durchführung bleibt die Zeit der Maßnahme"
+    );
+
+    let (s, v) = senden(json!({
+        "art": "blutstillung", "zeitpunkt_at": durchgefuehrt,
+        "bestaetigt_personal_id": aerztin, "client_id": "offline-mn-2"
+    }))
+    .await;
+    assert_eq!(
+        s,
+        StatusCode::CONFLICT,
+        "ohne Erfassung nur die Durchführung: {v}"
+    );
+
+    let (s, v) = senden(json!({
+        "art": "blutstillung", "zeitpunkt_at": durchgefuehrt, "erfasst_at": zeit(0),
+        "bestaetigt_personal_id": aerztin
+    }))
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "nach der Entlassung erfasst: {v}");
+
+    // Eine vorgehende Geräteuhr hält die Maßnahme nicht auf: gekappt auf jetzt, die Kraft ist
+    // entlassen.
+    let (s, v) = senden(json!({
+        "art": "blutstillung", "erfasst_at": zeit(3600), "bestaetigt_personal_id": aerztin
+    }))
+    .await;
+    assert_eq!(
+        s,
+        StatusCode::CONFLICT,
+        "Erfassung in der Zukunft gilt als jetzt: {v}"
+    );
+    let (s, v) = senden(json!({"art": "blutstillung", "erfasst_at": "gestern"})).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "unlesbar: {v}");
+}
+
 /// LLH-1138 (tasks.md 1.7): die Warteschlange des UHS-Tablets überträgt Sichtung, Verbleib und
 /// Notiz nach einem Netzabbruch ein zweites Mal mit derselben `client_id`. Jeder Eintrag steht
 /// genau einmal im Verlauf, Sichtung und Verbleib je einmal im ETB, mit dem Gerät als Erfasser.

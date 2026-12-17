@@ -5,13 +5,14 @@ import {
 } from '../../api/eingabegrenzen';
 import { dauer } from '../../anzeige/dauer';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
-import { tagUndUhrzeit, uhrzeit } from '../../anzeige/zeitDarstellung';
+import { tagUndUhrzeit, uhrzeit, wanduhr } from '../../anzeige/zeitDarstellung';
 
 /**
  * Dauer und Zeitraum eines Blocks im Schichtplan (LLH-2424, `frontend/src/kraefte/AGENTS.md`,
  * „Schichtplan“). Ein Block über 24 h ist ungewöhnlich, nicht gesperrt: die Dialoge und der Zug im
  * Raster fragen einmal nach ({@link langeDauerGrund}), und ab 24 h nennt die Anzeige den Tag des
- * Endes ({@link blockZeitraum}), weil „0600–1200“ sonst wie 6 h gelesen würde.
+ * Endes ({@link blockZeitraum}), weil „0600–1200“ sonst wie 6 h gelesen würde. Über eine
+ * Zeitumstellung zählt dafür auch die Wanduhr (LLH-2479).
  */
 
 const MINUTE_MS = 60_000;
@@ -51,13 +52,29 @@ export function zugDauerGrund(
 }
 
 /**
+ * Minuten zwischen Beginn und Ende nach der Wanduhr der Anzeigezone, so wie man sie aus
+ * „0600–0600“ abliest. Über die Frühjahrsumstellung ist das eine Stunde mehr als die echte Dauer,
+ * über die Herbstumstellung eine weniger.
+ */
+function wanduhrMinuten(vonMs: number, bisMs: number, konv: AnzeigeKonventionen): number {
+  const [a, b] = [wanduhr(dayjs(vonMs), konv), wanduhr(dayjs(bisMs), konv)];
+  if (!a || !b) return dauerMinutenVon(vonMs, bisMs);
+  const ortszeit = (d: dayjs.Dayjs) =>
+    Date.UTC(d.year(), d.month(), d.date(), d.hour(), d.minute());
+  return dauerMinutenVon(ortszeit(a), ortszeit(b));
+}
+
+/**
  * Der Zeitraum eines Blocks für Kachel, Liste und Druck: unter 24 h Uhrzeit–Uhrzeit, ab 24 h das
- * Ende mit Tag.
+ * Ende mit Tag. Den Tag nennt das Ende, sobald die echte Dauer ODER die Wanduhr 24 h erreicht
+ * (LLH-2479): 06:00 bis 06:00 am Folgetag über die Frühjahrsumstellung dauert nur 23 h, läse sich
+ * ohne Tag aber wie 0 h; 06:00 bis 05:30 über die Herbstumstellung dauert 24 h 30 min und hat
+ * schon die Rückfrage gestellt. Die Rückfrage selbst bleibt an der echten Dauer.
  */
 export function blockZeitraum(vonMs: number, bisMs: number, konv: AnzeigeKonventionen): string {
-  const ende =
-    dauerMinutenVon(vonMs, bisMs) >= SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN
-      ? tagUndUhrzeit(dayjs(bisMs), konv)
-      : uhrzeit(dayjs(bisMs), konv);
+  const mitTag =
+    dauerMinutenVon(vonMs, bisMs) >= SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN ||
+    wanduhrMinuten(vonMs, bisMs, konv) >= SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN;
+  const ende = mitTag ? tagUndUhrzeit(dayjs(bisMs), konv) : uhrzeit(dayjs(bisMs), konv);
   return `${uhrzeit(dayjs(vonMs), konv)}–${ende}`;
 }

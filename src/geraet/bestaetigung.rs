@@ -36,17 +36,19 @@ pub struct Bestaetiger {
 /// ohne Gerätesitzung oder mit einer Kennung außerhalb des Einsatzes ist 422 (Zusammenhang,
 /// `src/AGENTS.md`, Statuscode-Konvention).
 ///
-/// `erfasst_at` ist die Erfassungszeit des Schritts (LLH-1138, design.md D7): eine inzwischen
-/// entlassene Kraft bestätigt weiter, wenn sie laut Kräfte-Zeitachse zu dieser Zeit eingesetzt
-/// war ([`eingesetzt_zur`]). Lässt sich das nicht bestimmen (keine Einsatzperiode in der
-/// Zeitachse) oder fehlt die Zeit, gilt der Rückfall „aktiv jetzt“. Eine stornierte Kraft war
-/// nie eingesetzt und bestätigt nie.
+/// `zeiten` sind die Zeiten des Schritts, zu denen die Bestätigung gilt (LLH-1138, design.md
+/// D7): bei Sichtung, Verbleib, Transport und Verletzung die Erfassungszeit, bei der Maßnahme
+/// Durchführung und Erfassung am Gerät (LLH-2466). Eine inzwischen entlassene Kraft bestätigt
+/// weiter, wenn sie laut Kräfte-Zeitachse zu **einer** dieser Zeiten eingesetzt war
+/// ([`eingesetzt_zur`]). Lässt sich das nicht bestimmen (keine Einsatzperiode in der Zeitachse)
+/// oder fehlt jede Zeit, gilt der Rückfall „aktiv jetzt“. Eine stornierte Kraft war nie
+/// eingesetzt und bestätigt nie.
 pub async fn aufloesen(
     pool: &SqlitePool,
     geraet: Option<&GeraetKontext>,
     einsatz_id: i64,
     personal_id: Option<i64>,
-    erfasst_at: Option<&str>,
+    zeiten: &[&str],
 ) -> Result<Option<Bestaetigung>, AppError> {
     let Some(personal_id) = personal_id else {
         return Ok(None);
@@ -67,20 +69,20 @@ pub async fn aufloesen(
         AppError::UnprocessableEntity("Die bestätigende Person gehört nicht zum Einsatz".into())
     })?;
     // Eine entlassene oder stornierte Kraft bestätigt nichts mehr (409, LLH-1079) — außer die
-    // entlassene war zur Erfassungszeit eingesetzt (D7).
+    // entlassene war zu einer Zeit des Schritts eingesetzt (D7, LLH-2466).
     if let Some(als) = ende {
-        let damals = match erfasst_at {
-            Some(t) if als == crate::entlassung::BeendetAls::Entlassen.as_str() => {
+        let damals =
+            if !zeiten.is_empty() && als == crate::entlassung::BeendetAls::Entlassen.as_str() {
                 let zeitachse = crate::zeitachse::repo::laden(
                     pool,
                     einsatz_id,
                     crate::zeitachse::repo::Kraft::Person(personal_id),
                 )
                 .await?;
-                eingesetzt_zur(&zeitachse.perioden, t)
-            }
-            _ => None,
-        };
+                eingesetzt_zu_einer(&zeitachse.perioden, zeiten)
+            } else {
+                None
+            };
         // Rückfall „aktiv jetzt“: nicht bestimmbar heißt wie bisher abgelehnt.
         if damals != Some(true) {
             return Err(crate::personal::disposition_repo::beendet_conflict(&als));
@@ -116,6 +118,23 @@ pub fn eingesetzt_zur(perioden: &[crate::zeitachse::Einsatzperiode], t: &str) ->
         }
     }
     bestimmt.then_some(false)
+}
+
+/// Ob eine Kraft zu einer der Zeiten eingesetzt war (LLH-2466): `Some(true)`, sobald eine
+/// zutrifft; sonst `Some(false)`, wenn sich eine bestimmen ließ, und `None`, wenn keine.
+pub fn eingesetzt_zu_einer(
+    perioden: &[crate::zeitachse::Einsatzperiode],
+    zeiten: &[&str],
+) -> Option<bool> {
+    let mut ergebnis = None;
+    for t in zeiten {
+        match eingesetzt_zur(perioden, t) {
+            Some(true) => return Some(true),
+            Some(false) => ergebnis = Some(false),
+            None => {}
+        }
+    }
+    ergebnis
 }
 
 /// Das Personal des Einsatzes für die Auswahl, nach Name sortiert.
@@ -173,6 +192,31 @@ mod tests {
             eingesetzt_zur(&p, "2026-10-18 13:00:00"),
             Some(true),
             "offen"
+        );
+    }
+
+    #[test]
+    fn eine_der_zeiten_reicht() {
+        let p = [periode("2026-10-18 08:00:00", Some("2026-10-18 10:00:00"))];
+        // Durchführung vor der Alarmzeit, Erfassung am Gerät in der Einsatzzeit (LLH-2466).
+        assert_eq!(
+            eingesetzt_zu_einer(&p, &["2026-10-18 07:00:00", "2026-10-18 09:00:00"]),
+            Some(true)
+        );
+        assert_eq!(
+            eingesetzt_zu_einer(&p, &["2026-10-18 07:00:00", "2026-10-18 11:00:00"]),
+            Some(false)
+        );
+        assert_eq!(
+            eingesetzt_zu_einer(&p, &["gestern", "2026-10-18 11:00:00"]),
+            Some(false),
+            "eine unlesbare Zeit zählt nicht"
+        );
+        assert_eq!(eingesetzt_zu_einer(&p, &[]), None);
+        assert_eq!(
+            eingesetzt_zu_einer(&[], &["2026-10-18 09:00:00"]),
+            None,
+            "ohne Periode unbestimmt"
         );
     }
 

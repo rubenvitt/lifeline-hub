@@ -527,20 +527,22 @@ macro_rules! fuehrung_joins {
 
 /// Spiegel-Angaben (LLH-1492): ob der Einsatz ein Spiegel ist, von wem, wann zuletzt abgeglichen,
 /// die Zahl offener und abgelehnter Anträge und der offenen Erfassungen der Bruchstelle
-/// (LLH-1646: weder nachgereicht noch verworfen, Folgezeilen zählen nicht extra).
+/// (LLH-1646: weder nachgereicht noch verworfen, Folgezeilen zählen nicht extra; `bruchstelle_offen`).
 macro_rules! spiegel_spalten {
     () => {
-        "sp.einsatz_id IS NOT NULL AS spiegel_ist, spk.gegenueber_name AS spiegel_gegenstelle, \
-         sp.letzter_abgleich_at AS spiegel_abgleich_at, sp.beendet_at AS spiegel_beendet_at, \
-         (SELECT ae.loeschen_at FROM einsatz_archiv_eingespielt ae WHERE ae.einsatz_id = e.id) \
-             AS spiegel_archiv_bis, \
-         (SELECT COUNT(*) FROM spiegel_antrag sa WHERE sa.einsatz_id = e.id \
-             AND sa.zustand IN ('ausstehend', 'zugestellt')) AS spiegel_ausstehend, \
-         (SELECT COUNT(*) FROM spiegel_antrag sa WHERE sa.einsatz_id = e.id \
-             AND sa.zustand = 'abgelehnt') AS spiegel_abgelehnt, \
-         (SELECT COUNT(*) FROM einsatz_bruchstelle eb WHERE eb.einsatz_id = e.id \
-             AND eb.entfernt = 1 AND eb.daten IS NOT NULL AND eb.folge_von IS NULL \
-             AND eb.erledigt IS NULL) AS spiegel_bruchstelle"
+        concat!(
+            "sp.einsatz_id IS NOT NULL AS spiegel_ist, spk.gegenueber_name AS spiegel_gegenstelle, \
+             sp.letzter_abgleich_at AS spiegel_abgleich_at, sp.beendet_at AS spiegel_beendet_at, \
+             (SELECT ae.loeschen_at FROM einsatz_archiv_eingespielt ae WHERE ae.einsatz_id = e.id) \
+                 AS spiegel_archiv_bis, \
+             (SELECT COUNT(*) FROM spiegel_antrag sa WHERE sa.einsatz_id = e.id \
+                 AND sa.zustand IN ('ausstehend', 'zugestellt')) AS spiegel_ausstehend, \
+             (SELECT COUNT(*) FROM spiegel_antrag sa WHERE sa.einsatz_id = e.id \
+                 AND sa.zustand = 'abgelehnt') AS spiegel_abgelehnt, \
+             (SELECT COUNT(*) FROM einsatz_bruchstelle eb WHERE ",
+            bruchstelle_offen!(),
+            ") AS spiegel_bruchstelle"
+        )
     };
 }
 

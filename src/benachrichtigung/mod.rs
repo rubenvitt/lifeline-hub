@@ -60,7 +60,7 @@ wire_enum! {
 wire_enum! {
     /// Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
     /// fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0457_benachrichtigung_gefahr_verschaerft.sql`)
+    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0472_bruchstelle_offen.sql`)
     /// spiegelt `ALLE`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, ToSchema)]
     pub enum BenachrichtigungArt {
@@ -145,6 +145,10 @@ wire_enum! {
         /// Einsatzleitung bestimmt; an die bisherige aktive Einsatzleitung. Ohne Grund und Namen
         /// (der Grund steht im ETB).
         EinsatzleitungNotweg => "einsatzleitung_notweg",
+        /// Ein Spiegel bleibt nach der Nachbereitung stehen, weil Erfassungen seiner Bruchstelle
+        /// offen sind (LLH-2486, `einsatz::abraeumen`): an die Einsatzleitung, einmal je Einsatz,
+        /// ohne Auslöser. Der Sprung öffnet die Liste „Nicht übernommen“.
+        BruchstelleOffen => "bruchstelle_offen",
     }
     try_from = |s| format!("Ungültige Benachrichtigungsart: {s}");
 }
@@ -196,7 +200,8 @@ impl BenachrichtigungArt {
             | BenachrichtigungArt::AdapterGestoert
             | BenachrichtigungArt::AdapterWiederOk
             | BenachrichtigungArt::AufbewahrungOhneFrist
-            | BenachrichtigungArt::EinsatzleitungNotweg => BenachrichtigungStufe::Hinweis,
+            | BenachrichtigungArt::EinsatzleitungNotweg
+            | BenachrichtigungArt::BruchstelleOffen => BenachrichtigungStufe::Hinweis,
         }
     }
 

@@ -140,7 +140,10 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   Beginn nicht, fragt es nicht. Die Zeile des Hinweises steht immer (`data-lfh="hinweis-zeile"`):
   das Feld übernimmt erst mit dem Mausdruck auf „Erfassen“, und ein rutschender Knopf verlöre den
   Klick (`e2e/personen-detail.spec.ts`). Das Szenario „Uhrzeit vor dem Einsatzbeginn“ der eingefrorenen
-  Spec `personen-massnahmen` ist damit überholt.
+  Spec `personen-massnahmen` ist damit überholt. Mit „Bestätigt von“ schickt `massnahmeEingabe`
+  auch `erfasst_at` (Erfassung am Gerät, nach der Serveruhr): `zeitpunkt_at` ist bei der Maßnahme
+  die Durchführung, und eine bis zum Nachsenden entlassene Person bestätigt, wenn sie zu einer der
+  beiden Zeiten eingesetzt war (LLH-2466, `geraet::bestaetigung::aufloesen`).
 - **Kostform, Unverträglichkeiten, Haushalt** (LLH-1612): Kostform und Unverträglichkeiten sind
   Personendaten wie die übrigen (feldweise `InlineAngabe`, Feld-CAS), der Haushalt eine Lesezeile;
   angelegt werden sie an der Registrierstelle (`frontend/src/betreuung/AGENTS.md`,

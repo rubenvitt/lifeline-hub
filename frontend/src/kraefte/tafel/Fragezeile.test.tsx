@@ -9,6 +9,7 @@ const leer = {
   einheitIds: new Set<number>(),
   personalIds: new Set<number>(),
   nachforderungIds: new Set<number>(),
+  mittelKeys: new Set<string>(),
 };
 
 function w(teil: Partial<FrageWert>): FrageWert {

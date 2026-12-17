@@ -91,7 +91,11 @@ import type { ZeilenRueckmeldung } from '../personen/ZeilenSichtung';
 import VerbleibErfassung from '../personen/VerbleibErfassung';
 import { UebergabeDialog } from '../personen/UebergabeQuittieren';
 import SichtungDialog from '../personen/SichtungDialog';
-import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
+import {
+  useModulFreigaben,
+  useSprungSperre,
+  useSprungSperreStand,
+} from '../einsatz/useSprungSperre';
 import { useDichte } from '../theme/ThemeModeProvider';
 import { dichten } from '../theme/tokens';
 import { erfassePersonOfflineFaehig } from '../offline/schreiben';
@@ -465,8 +469,11 @@ export default function PersonenPage() {
     },
     [einsatzId, austragen, uhsQuery.data],
   );
-  // Recht zum Anlegen einer UHS aus der Auswahl: Schreibrecht und das Modul frei (LLH-2414).
-  const uhsGesperrt = useSprungSperre(einsatzId)('unfallhilfsstellen');
+  // Recht zum Anlegen einer UHS aus der Auswahl: Schreibrecht und das Modul frei (LLH-2414). „UHS
+  // anlegen“ und der Rückweg-Dialog warten auf die Freigabe (LLH-2506); das Zeilenmenü folgt der
+  // Lesart der Sprünge (`uhsGesperrt`).
+  const uhsSperre = useSprungSperreStand(einsatzId)('unfallhilfsstellen');
+  const uhsGesperrt = uhsSperre === 'gesperrt';
   // Verortungsauftrag nur in eine freie Lagekarte (LFH-888), wie auf der Detailseite.
   const karteGesperrt = useSprungSperre(einsatzId)('lagekarte');
   /**
@@ -788,14 +795,14 @@ export default function PersonenPage() {
   useEffect(() => {
     const auftrag = parseUhsAufnahmeAuftrag(searchParams);
     if (!auftrag || auftrag.personId == null || aufnahmeAuftrag.verbraucht()) return;
-    if (!personenFuerAuftrag || !einsatzFuerAuftrag) return;
+    if (!personenFuerAuftrag || !einsatzFuerAuftrag || uhsSperre === 'unbekannt') return;
     const person = personenFuerAuftrag.find((p) => p.id === auftrag.personId && !p.storniert_at);
     if (
       person &&
       darfImEinsatzSchreiben(einsatzFuerAuftrag, 'personen') &&
       // Belegen fordert das Schreibrecht in der UHS (LLH-2525, `einsatz_uhs.rs`).
       darfImEinsatzSchreiben(einsatzFuerAuftrag, 'unfallhilfsstellen') &&
-      !uhsGesperrt
+      uhsSperre === 'frei'
     ) {
       setUhsFuer({ einsatzId, person, vorwahl: auftrag.uhsId });
     }
@@ -806,7 +813,7 @@ export default function PersonenPage() {
     personenFuerAuftrag,
     einsatzFuerAuftrag,
     einsatzId,
-    uhsGesperrt,
+    uhsSperre,
   ]);
 
   const csvExport = useCsvExport(einsatzId, 'personen', ladePersonenExport);
@@ -1688,7 +1695,7 @@ export default function PersonenPage() {
           }
           vorwahlUhsId={uhsFuer.vorwahl}
           onUhsAnlegen={
-            darfUhsBelegen && !uhsGesperrt
+            darfUhsBelegen && uhsSperre === 'frei'
               ? (name) =>
                   navigate(
                     unfallhilfsstellenListePfad(einsatzId, {

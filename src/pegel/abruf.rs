@@ -91,7 +91,8 @@ async fn erneuere(
 
 /// Gibt die In-flight-Marke frei, wenn der Abruf endet — auch bei Panik oder wenn das
 /// Future verworfen wird (Request abgebrochen). Muster: `karte::quellen::InflightFreigabe`.
-struct InflightFreigabe {
+/// Die Kennwerte (`kennwerte`) nutzen dieselbe Marke unter eigenem Schlüssel.
+pub(super) struct InflightFreigabe {
     inflight: Arc<Mutex<HashSet<String>>>,
     key: String,
 }
@@ -104,22 +105,31 @@ impl Drop for InflightFreigabe {
     }
 }
 
-/// Läuft die Abkühlung nach einem Fehlschlag noch?
-fn in_abkuehlung(fe: &FachebenenState, station_uuid: &str) -> bool {
+/// Läuft die Abkühlung nach einem Fehlschlag unter `schluessel` noch?
+fn in_abkuehlung(fe: &FachebenenState, schluessel: &str) -> bool {
     fe.pegel_fehlschlag
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .get(station_uuid)
+        .get(schluessel)
         .is_some_and(|t| t.elapsed() < ABKUEHLUNG)
 }
 
 /// Belegt die In-flight-Marke der Station. `None`, wenn schon ein Abruf läuft oder die
 /// Station in der Abkühlung ist — dann wird NICHT abgerufen.
 fn beanspruche(fe: &FachebenenState, station_uuid: &str) -> Option<InflightFreigabe> {
-    if in_abkuehlung(fe, station_uuid) {
+    beanspruche_unter(fe, station_uuid, cache_schluessel(station_uuid))
+}
+
+/// [`beanspruche`] mit eigenem Schlüssel für Abkühlung (`pegel_fehlschlag`) und In-flight-Marke,
+/// damit ein zweiter Abruf derselben Station (Kennwerte) die Messreihe weder sperrt noch abkühlt.
+pub(super) fn beanspruche_unter(
+    fe: &FachebenenState,
+    abkuehl_schluessel: &str,
+    key: String,
+) -> Option<InflightFreigabe> {
+    if in_abkuehlung(fe, abkuehl_schluessel) {
         return None;
     }
-    let key = cache_schluessel(station_uuid);
     // Den Mutex NIE über ein await halten (!Send) — nur einfügen und loslassen.
     if !fe.inflight.lock().unwrap().insert(key.clone()) {
         return None;

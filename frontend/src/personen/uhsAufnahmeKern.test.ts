@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Uhs, UhsPlatz } from '../api/types';
 import {
   OHNE_PLATZ,
+  aufgeloesteUhsOptionen,
   istUnveraendert,
   platzWahlOptionen,
   uhsWahlOptionen,
@@ -37,6 +38,29 @@ describe('uhsWahlOptionen', () => {
       [1, 'BHP 10', false],
       [2, 'BHP 2 · geplant', true],
     ]);
+  });
+});
+
+describe('aufgeloesteUhsOptionen (LLH-2506)', () => {
+  const liste = [
+    uhs({ id: 1, bezeichnung: 'BHP 10', status: 'aufgeloest' }),
+    uhs({ id: 2, bezeichnung: 'BHP 2', status: 'aufgeloest' }),
+    uhs({ id: 3, bezeichnung: 'BHP 9' }),
+    uhs({ id: 4, bezeichnung: 'Weg', status: 'aufgeloest', storniert_at: '2026-12-05 10:00:00' }),
+  ];
+
+  it('nennt beim Suchen die aufgelösten UHS gesperrt mit Grund, nach Namen', () => {
+    expect(aufgeloesteUhsOptionen(liste, 'BHP')).toEqual([
+      { value: -4, label: 'BHP 2 · aufgelöst', disabled: true },
+      { value: -3, label: 'BHP 10 · aufgelöst', disabled: true },
+    ]);
+  });
+
+  it('ohne Suche keine; Werte stoßen nie an „anlegen“ (−1) oder eine UHS', () => {
+    expect(aufgeloesteUhsOptionen(liste, '  ')).toEqual([]);
+    expect(
+      aufgeloesteUhsOptionen([uhs({ id: 0, bezeichnung: 'X', status: 'aufgeloest' })], 'X'),
+    ).toEqual([{ value: -2, label: 'X · aufgelöst', disabled: true }]);
   });
 });
 

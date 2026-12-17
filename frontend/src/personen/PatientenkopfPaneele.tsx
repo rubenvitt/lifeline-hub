@@ -18,6 +18,7 @@ import type {
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { ZeitpunktEingabe } from '../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit } from '../anzeige/zeitEingabe';
+import { serverJetzt } from '../offline/serveruhr';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { ErfassungsFormular } from '../components/Erfassung';
 import { Feld, Segmentleiste, Stapel, useRollen } from '../components/instrument';
@@ -416,12 +417,20 @@ interface MassnahmeWerte {
 const MASSNAHME_OPTIONEN = MASSNAHME_REIHE.map((m) => ({ wert: m, label: MASSNAHME_WORT[m] }));
 
 /** Formularwerte → Eingabe; ohne Uhrzeit setzt der Server die Erfassung als Durchführung. */
-export function massnahmeEingabe(v: MassnahmeWerte & { art: MassnahmeArt }): MassnahmeEingabe {
+export function massnahmeEingabe(
+  v: MassnahmeWerte & { art: MassnahmeArt },
+  erfasst: Dayjs = serverJetzt(),
+): MassnahmeEingabe {
   const bestaetigt = v[BESTAETIGT_FELD];
   return {
     art: v.art,
     ...(v.durchgefuehrt ? { zeitpunkt_at: alsBackendZeit(v.durchgefuehrt) } : {}),
-    ...(bestaetigt != null ? { bestaetigt_personal_id: bestaetigt } : {}),
+    // Mit „Bestätigt von“ auch die Erfassung (LLH-2466): `zeitpunkt_at` ist die Durchführung, sie
+    // darf vor der Einsatzzeit der Person liegen. Wird sie vor dem Nachsenden entlassen, gilt die
+    // Bestätigung, wenn sie zu einer der beiden Zeiten eingesetzt war.
+    ...(bestaetigt != null
+      ? { bestaetigt_personal_id: bestaetigt, erfasst_at: alsBackendZeit(erfasst) }
+      : {}),
   };
 }
 

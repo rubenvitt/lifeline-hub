@@ -62,25 +62,51 @@ pub async fn vorgemerkte(pool: &SqlitePool) -> Result<Vec<i64>, AppError> {
     )
 }
 
-/// Von welchen Spiegeln ein Einsatz `e` fällig ist, mit `sp`/`k` für die Gegenstelle; `?1` ist
-/// der Status „abgeschlossen“, `?2` der Zeitpunkt. Auswahl und Vormerken prüfen dieselbe
-/// Bedingung, das Vormerken erneut in seiner Schreibtransaktion.
-const FAELLIGER_SPIEGEL: &str = "FROM einsatz e \
-       JOIN einsatz_spiegel sp ON sp.einsatz_id = e.id \
-       JOIN instanz_kopplung_org ko ON ko.id = sp.kopplung_org_id \
-       JOIN instanz_kopplung k ON k.id = ko.kopplung_id \
-     WHERE k.richtung = 'meldet_sich' AND e.status = ?1 \
-       AND sp.beendet_at IS NULL AND ko.widerrufen_at IS NULL \
-       AND e.nachbereitung_bis GLOB \
-           '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]' \
-       AND ?2 >= e.nachbereitung_bis \
-       AND NOT EXISTS (SELECT 1 FROM spiegel_antrag a WHERE a.einsatz_id = e.id \
-                       AND a.zustand IN ('ausstehend', 'zugestellt')) \
-       AND NOT EXISTS (SELECT 1 FROM einsatz_abraeumen m WHERE m.einsatz_id = e.id)";
+/// Spiegel `e` an der meldenden Seite nach der Nachbereitung (D5), mit `sp`/`k` für die
+/// Gegenstelle; `?1` ist der Status „abgeschlossen“, `?2` der Zeitpunkt. Grundlage von
+/// [`FAELLIGER_SPIEGEL`] und [`WARTET_AUF_BRUCHSTELLE`].
+macro_rules! spiegel_nach_nachbereitung {
+    () => {
+        "FROM einsatz e \
+           JOIN einsatz_spiegel sp ON sp.einsatz_id = e.id \
+           JOIN instanz_kopplung_org ko ON ko.id = sp.kopplung_org_id \
+           JOIN instanz_kopplung k ON k.id = ko.kopplung_id \
+         WHERE k.richtung = 'meldet_sich' AND e.status = ?1 \
+           AND sp.beendet_at IS NULL AND ko.widerrufen_at IS NULL \
+           AND e.nachbereitung_bis GLOB \
+               '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]' \
+           AND ?2 >= e.nachbereitung_bis \
+           AND NOT EXISTS (SELECT 1 FROM einsatz_abraeumen m WHERE m.einsatz_id = e.id)"
+    };
+}
+
+/// Von welchen Spiegeln ein Einsatz `e` fällig ist: kein Antrag, der aussteht oder zugestellt
+/// ist, und keine offene Erfassung der Bruchstelle (LLH-2486, dieselbe Bedingung wie der Zähler
+/// im Band, `bruchstelle_offen`). Auswahl und Vormerken prüfen dieselbe Bedingung, das Vormerken
+/// erneut in seiner Schreibtransaktion.
+const FAELLIGER_SPIEGEL: &str = concat!(
+    spiegel_nach_nachbereitung!(),
+    " AND NOT EXISTS (SELECT 1 FROM spiegel_antrag a WHERE a.einsatz_id = e.id \
+                      AND a.zustand IN ('ausstehend', 'zugestellt')) \
+      AND NOT EXISTS (SELECT 1 FROM einsatz_bruchstelle eb WHERE ",
+    bruchstelle_offen!(),
+    ")"
+);
+
+/// Spiegel nach der Nachbereitung, die eine offene Erfassung der Bruchstelle festhält (LLH-2486),
+/// und deren Einsatzleitung noch keinen Hinweis hat (`einsatz_bruchstelle_hinweis`). Ein offener
+/// Antrag ändert daran nichts: Auch er hält den Spiegel nur, bis seine Antwort da ist.
+const WARTET_AUF_BRUCHSTELLE: &str = concat!(
+    spiegel_nach_nachbereitung!(),
+    " AND EXISTS (SELECT 1 FROM einsatz_bruchstelle eb WHERE ",
+    bruchstelle_offen!(),
+    ") AND NOT EXISTS (SELECT 1 FROM einsatz_bruchstelle_hinweis h WHERE h.einsatz_id = e.id)"
+);
 
 /// Spiegel an der meldenden Seite, deren Nachbereitung zu `jetzt` abgelaufen ist (D5), mit dem
 /// Namen der Gegenstelle. Ausgenommen sind Spiegel mit einem Antrag, der noch aussteht oder
-/// zugestellt ist: die Antwort des Führers soll ankommen, und ein beendeter Spiegel (Widerruf):
+/// zugestellt ist: die Antwort des Führers soll ankommen; Spiegel mit einer offenen Erfassung der
+/// Bruchstelle: sie ginge sonst ungeklärt verloren (LLH-2486); und ein beendeter Spiegel (Widerruf):
 /// er bleibt ohne Kopplung lesbar, kein Führer meldet mehr sein Ende. Ein Spiegel am Hub
 /// (erreichte Seite) ist nie dabei; er endet über Verwahrung oder Lebensende.
 pub async fn faellige_spiegel(
@@ -117,10 +143,12 @@ async fn spiegel_vormerken(
     Ok(r.rows_affected() > 0)
 }
 
-/// Phase R des Purge-Laufs: merkt fällige Spiegel der meldenden Seite vor (D5) und räumt jeden
+/// Phase R des Purge-Laufs: meldet der Einsatzleitung Spiegel, die eine offene Bruchstelle
+/// festhält ([`bruchstelle_hinweise`]), merkt fällige Spiegel der meldenden Seite vor (D5) und räumt jeden
 /// vorgemerkten Einsatz ab, auch einen, dessen Abräumen nach der Quittung scheiterte, und meldet
 /// ihn über `live` (LLH-1713). Liefert die Zahl abgeräumter Einsätze.
 pub async fn phase_r(pool: &SqlitePool, live: &LiveHub, jetzt: &str) -> usize {
+    bruchstelle_hinweise(pool, live, jetzt).await;
     match faellige_spiegel(pool, jetzt).await {
         Ok(faellig) => {
             for (id, _) in faellig {
@@ -144,6 +172,76 @@ pub async fn phase_r(pool: &SqlitePool, live: &LiveHub, jetzt: &str) -> usize {
         Err(e) => tracing::warn!("Purge Phase R: Abfrage fehlgeschlagen: {e}"),
     }
     alle_vorgemerkten(pool, live).await
+}
+
+/// Spiegel, die nach der Nachbereitung wegen einer offenen Erfassung der Bruchstelle stehen
+/// bleiben (LLH-2486, Entscheidung Ruben 17.12.2026), bekommen einmal je Einsatz den Hinweis
+/// `bruchstelle_offen` an die Einsatzleitung: nachreichen oder verwerfen, sonst bleibt der
+/// Spiegel. Der Merker `einsatz_bruchstelle_hinweis` wird gesetzt, bevor gemeldet wird, und nur
+/// wer ihn setzt, meldet (wie `speicher::hinweis_pruefen`); er endet mit dem Einsatz. Fehler gehen
+/// ins Log, das Abräumen läuft weiter.
+async fn bruchstelle_hinweise(pool: &SqlitePool, live: &LiveHub, jetzt: &str) {
+    use crate::benachrichtigung::{
+        self, Adressat, Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, Bezug,
+    };
+    let wartend: Vec<i64> = match sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT e.id {WARTET_AUF_BRUCHSTELLE} ORDER BY e.id"
+    )))
+    .bind(super::STATUS_ABGESCHLOSSEN)
+    .bind(jetzt)
+    .fetch_all(pool)
+    .await
+    {
+        Ok(ids) => ids,
+        Err(e) => {
+            tracing::warn!("Purge Phase R: Bruchstellen-Abfrage fehlgeschlagen: {e}");
+            return;
+        }
+    };
+    for id in wartend {
+        let gesetzt = crate::write_retry!(pool, |conn| {
+            bruchstelle_hinweis_merken(conn, id, jetzt).await
+        });
+        match gesetzt {
+            Ok(true) => {
+                benachrichtigung::melden(
+                    pool,
+                    live,
+                    Anlass::neu(
+                        id,
+                        BenachrichtigungArt::BruchstelleOffen,
+                        Bezug::neu(BenachrichtigungBezugTyp::Einsatz, id),
+                    )
+                    .an(Adressat::Einsatzleitung),
+                )
+                .await;
+            }
+            Ok(false) => {}
+            Err(e) => tracing::warn!(
+                einsatz_id = id,
+                "Purge Phase R: Hinweis zur Bruchstelle nicht vermerkt: {e}"
+            ),
+        }
+    }
+}
+
+/// Setzt den Merker des Hinweises, nur wenn der Spiegel in dieser Transaktion noch wartet und
+/// keinen hat. Liefert, ob er gesetzt wurde.
+async fn bruchstelle_hinweis_merken(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    jetzt: &str,
+) -> Result<bool, AppError> {
+    let r = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO einsatz_bruchstelle_hinweis (einsatz_id, gemeldet_at) \
+         SELECT e.id, ?2 {WARTET_AUF_BRUCHSTELLE} AND e.id = ?3"
+    )))
+    .bind(super::STATUS_ABGESCHLOSSEN)
+    .bind(jetzt)
+    .bind(einsatz_id)
+    .execute(conn)
+    .await?;
+    Ok(r.rows_affected() > 0)
 }
 
 /// Löscht die Datei-Inhalte eines vorgemerkten Einsatzes einzeln, je Zeile eine Transaktion

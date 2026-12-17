@@ -264,7 +264,8 @@ Grenze“): der Server nimmt ihn an, Block-Dialog, „Blöcke erzeugen“, die S
 und der Zug im Raster fragen einmal nach, und nur bei einer Dauer, die der Block noch nicht hat.
 Schwelle ist `SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN` (`api/eingabegrenzen.ts`), die Gründe bildet
 nur `abloesung/schichtplan/blockZeit.ts`. Den Zeitraum eines Blocks zeigt jede Stelle (Kachel,
-Liste im Einsatz, Druck) über `blockZeitraum` dort: ab 24 h das Ende mit Tag; die Liste der
+Liste im Einsatz, Druck) über `blockZeitraum` dort: ab 24 h das Ende mit Tag, gemessen an der
+echten Dauer oder an der Wanduhr (06:00 bis 06:00 über die Frühjahrsumstellung, LLH-2479); die Liste der
 Vorplanung nennt den Tag ohnehin an jeder Zeit. Eine Rückfrage am Raster gilt nur für den Stand
 des Blocks, an dem sie entstand, und für ihren Plan (Editor mit `key` je Einsatz bzw. Planung).
 Überholt sind damit „höchstens 24 Stunden“ der Spec `kraefte-schichtplan` und „10 min bis 24 h“

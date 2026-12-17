@@ -238,6 +238,14 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     org: true,
     einstellbar: true,
   },
+  // Ein Spiegel bleibt nach der Nachbereitung, bis seine Bruchstelle geklärt ist (LLH-2486); an
+  // die Einsatzleitung, einmal je Einsatz.
+  bruchstelle_offen: {
+    name: 'Änderungen nicht übernommen',
+    stufe: 'hinweis',
+    org: false,
+    einstellbar: true,
+  },
 };
 
 /** Arten, die nur System-Admins erreichen (LLH-2026, LLH-2277): nur sie schalten sie. */
@@ -449,6 +457,8 @@ export function ersatzPfad(
   // Die Sektion „Speicher“ zeigt die Belegung und wohin man zum Aufräumen geht (LLH-2459).
   if (e.art === 'speicher_kontingent') return einsatzEinstellungenPfad(einsatz, 'speicher');
   if (istOrgArt(e.art)) return einsatzPfad(einsatz);
+  // Das Hinweisband klappt „Nicht übernommen“ auf (LLH-2486), wie der Server-Pfad.
+  if (e.art === 'bruchstelle_offen') return einsatzdatenPfad(einsatz, { nichtUebernommen: true });
   // Anfrage und ungültige Übernahme klärt das Paneel „Führung“ der Einsatzdaten.
   if (e.art === 'fuehrung_angefragt' || e.art === 'fuehrung_ungueltig') {
     return einsatzdatenPfad(einsatz, { paneel: 'fuehrung' });

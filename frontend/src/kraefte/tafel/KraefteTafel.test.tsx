@@ -169,6 +169,7 @@ describe('KraefteTafel (LLH-2540)', () => {
         einheitIds: new Set([20]),
         personalIds: new Set([5]),
         nachforderungIds: new Set(),
+        mittelKeys: new Set(),
       },
     });
     expect(karte('eh-20')).toHaveAttribute('data-treffer', 'true');
@@ -181,13 +182,61 @@ describe('KraefteTafel (LLH-2540)', () => {
 
   it('hält eine Obereinheit hell, wenn eine ihrer Personen trifft', () => {
     zeige({
-      treffer: { einheitIds: new Set(), personalIds: new Set([2]), nachforderungIds: new Set() },
+      treffer: {
+        einheitIds: new Set(),
+        personalIds: new Set([2]),
+        nachforderungIds: new Set(),
+        mittelKeys: new Set(),
+      },
     });
     expect(karte('eh-10')).not.toHaveAttribute('data-gedaempft');
     expect(screen.getByText('Muster M.').closest('[data-lfh="tafel-person"]')).toHaveAttribute(
       'data-treffer',
       'true',
     );
+  });
+
+  it('„Nicht eingeteilt“ trägt den Ausfall seiner Mittel mit Ausweg; Material bleibt ungedämpft (LLH-2460)', async () => {
+    const onOeffne = vi.fn();
+    const hinweise = new Map([
+      [
+        OHNE_EINHEIT_SCHLUESSEL,
+        [
+          {
+            art: 'ausfall_fahrzeug' as const,
+            rolle: 'alarm' as const,
+            text: '85-2 nicht einsatzbereit',
+            mittelKey: 'ef-8',
+          },
+          {
+            art: 'material' as const,
+            rolle: 'achtung' as const,
+            text: 'Material: Trage, defekt',
+            mittelKey: 'em-3',
+          },
+        ],
+      ],
+    ]);
+    zeige({
+      c: { hinweise, onOeffne, sprungGesperrt: (m) => m === 'material' },
+      treffer: {
+        einheitIds: new Set(),
+        personalIds: new Set(),
+        nachforderungIds: new Set(),
+        mittelKeys: new Set(['ef-8']),
+      },
+    });
+    const block = document.querySelector<HTMLElement>(
+      '[data-lfh="tafel-nicht-eingeteilt-hinweise"]',
+    )!;
+    expect(block).toHaveAttribute('data-ton', 'alarm');
+    const [fz, mat] = within(block).getAllByRole('listitem');
+    expect(fz).toHaveAttribute('data-treffer', 'true');
+    expect(mat).not.toHaveAttribute('data-gedaempft');
+    // Ohne Freigabe der Materialliste kein Ausweg.
+    expect(within(mat).queryByRole('button')).toBeNull();
+    await userEvent.click(within(fz).getByRole('button', { name: /ansehen/ }));
+    expect(onOeffne).toHaveBeenCalledWith(OHNE_EINHEIT_SCHLUESSEL, 'ef-8');
   });
 
   it('öffnet die Einheit über den Namen und eine freie Person mit ihrem Schlüssel', async () => {

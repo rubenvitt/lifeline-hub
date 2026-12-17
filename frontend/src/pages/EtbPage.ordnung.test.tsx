@@ -1,6 +1,6 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { meHandler, server } from '../test/server';
@@ -43,6 +43,12 @@ let einschub: { nr: number; nach: number } | null = null;
 let zaehlungHaengt = false;
 /** Dieser Eintrag ist ein Systemeintrag: unter `ohne_system` liefert der Server ihn nicht. */
 let systemNr: number | null = null;
+/**
+ * Läuft einmal, nachdem der Server eine Seite der Liste gelesen hat (ein Commit direkt danach);
+ * die Antwort kommt dann erst nach {@link listeVerzoegerung} ms an.
+ */
+let nachDemLesen: (() => void) | null = null;
+let listeVerzoegerung = 0;
 
 function eintrag(n: number): EtbEintragAnzeige {
   return {
@@ -73,7 +79,7 @@ function eintrag(n: number): EtbEintragAnzeige {
 let abrufe: string[] = [];
 
 function tagebuch() {
-  return http.get('/api/incidents/7/etb', ({ request }) => {
+  return http.get('/api/incidents/7/etb', async ({ request }) => {
     const p = new URL(request.url).searchParams;
     abrufe.push(p.toString());
     const limit = Number(p.get('limit') ?? 100);
@@ -98,7 +104,12 @@ function tagebuch() {
             ? alle.filter((n) => n < Number(vorNr))
             : alle;
     if (p.get('ohne_system') === 'true') unter = unter.filter((n) => n !== systemNr);
-    return HttpResponse.json(unter.slice(0, limit).map(eintrag));
+    const antwort = unter.slice(0, limit).map(eintrag);
+    const danach = nachDemLesen;
+    nachDemLesen = null;
+    danach?.();
+    if (listeVerzoegerung > 0) await delay(listeVerzoegerung);
+    return HttpResponse.json(antwort);
   });
 }
 
@@ -173,6 +184,8 @@ beforeEach(async () => {
   einschub = null;
   zaehlungHaengt = false;
   systemNr = null;
+  nachDemLesen = null;
+  listeVerzoegerung = 0;
 });
 
 afterEach(() => {
@@ -333,6 +346,57 @@ describe('EtbPage — Ordnung (LLH-2289)', () => {
       false,
     );
   }, 60000);
+
+  /*
+   * LLH-2518: Liste und Lesemarke lesen nach einem Ereignis neu, ihre Ankunft ist ungeordnet. Hier
+   * wird Nachtrag 302 (frühe Ereigniszeit, nach Zeit unter Nr. 250) committet, nachdem die Liste
+   * gelesen ist, und die Lesemarke zählt ihn schon. Die Liste bringt dabei Nr. 301 mit (eine
+   * Änderung). Mit dem nächsten Ereignis kommt Nr. 302 in der Liste an und meldet sich als
+   * Nachtrag weiter oben, statt im Höchststand der Lesemarke unterzugehen.
+   */
+  it('meldet einen Nachtrag, der zwischen Liste und Lesemarke committet wurde', async () => {
+    setzeEtbOrdnung('zeit');
+    erfasser = 2;
+    let lesemarkeVerzoegerung = 0;
+    server.use(
+      http.get('/api/incidents/7/etb/read-marker', async () => {
+        if (lesemarkeVerzoegerung > 0) await delay(lesemarkeVerzoegerung);
+        return HttpResponse.json({
+          neue_anzahl: 0,
+          hoechste_lfd_nr: gesamt,
+          gesichtet_lfd_nr: GESAMT - 10,
+          gesichtet_at: '2026-05-23 10:00:00',
+        });
+      }),
+    );
+    const { client, container } = setup('/einsaetze/7/etb');
+    await screen.findByText('Eintrag 300');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    // Ereignis zu Nr. 301; nach dem Lesen der Liste wird Nachtrag 302 committet.
+    gesamt = GESAMT + 1;
+    nachDemLesen = () => {
+      gesamt = GESAMT + 2;
+      einschub = { nr: GESAMT + 2, nach: 250 };
+    };
+    lesemarkeVerzoegerung = 30;
+    listeVerzoegerung = 120;
+    await act(() => client.invalidateQueries({ queryKey: ['etb', 7] }));
+    await waitFor(() =>
+      expect(container.querySelector('[data-zeile="eintrag-301"]')).not.toBeNull(),
+    );
+    expect(container.querySelector('[data-zeile="eintrag-302"]')).toBeNull();
+
+    // Ereignis zu Nr. 302: jetzt steht er in der Liste, weiter oben.
+    lesemarkeVerzoegerung = 0;
+    listeVerzoegerung = 0;
+    await act(() => client.invalidateQueries({ queryKey: ['etb', 7] }));
+    await waitFor(() =>
+      expect(container.querySelector('[data-zeile="eintrag-302"]')).not.toBeNull(),
+    );
+    expect(await screen.findByText('1 Nachtrag weiter oben')).toBeInTheDocument();
+  }, 60000);
+
   it('der Umschalter steht ab md im Kopf der Seite und stellt die Ordnung um', async () => {
     const user = userEvent.setup();
     setup('/einsaetze/7/etb');

@@ -1782,11 +1782,11 @@ export interface components {
         /**
          * @description Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
          *     fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0457_benachrichtigung_gefahr_verschaerft.sql`)
+         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0472_bruchstelle_offen.sql`)
          *     spiegelt `ALLE`.
          * @enum {string}
          */
-        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "plan_wechsel_faellig" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "dienst_zu_lang" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "nachforderung_ueberfaellig" | "gefahr" | "gefahr_verschaerft" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "kopplung_laeuft_ab" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok" | "aufbewahrung_ohne_frist" | "einsatzleitung_notweg";
+        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "plan_wechsel_faellig" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "dienst_zu_lang" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "nachforderung_ueberfaellig" | "gefahr" | "gefahr_verschaerft" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "kopplung_laeuft_ab" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok" | "aufbewahrung_ohne_frist" | "einsatzleitung_notweg" | "bruchstelle_offen";
         /**
          * @description Wozu eine Benachrichtigung gehört. Der Bezug bestimmt das Modul, das ein Empfänger sehen
          *     muss ([`BenachrichtigungBezugTyp::modul`]), den Sprungpfad und die Detailzeile ([`text`]).
@@ -8393,6 +8393,18 @@ export interface components {
          *     und Überblick alle 5 min, dort wäre die Reihe nur Gewicht.
          */
         PegelVerlauf: {
+            /** Format: double */
+            mhw_cm?: number | null;
+            /**
+             * Format: double
+             * @description Kennwerte der Station in cm (LLH-2461): Mittel der Niedrigwasserstände (MNW), der
+             *     Tageswasserstände (MW) und der Hochwasserstände (MHW), wie PEGELONLINE sie führt. Je
+             *     weggelassen, wenn die Station den Wert nicht führt oder die Quelle nicht antwortet.
+             *     Keiner ist eine Meldestufe.
+             */
+            mnw_cm?: number | null;
+            /** Format: double */
+            mw_cm?: number | null;
             /**
              * Format: int64
              * @description `id` des Pegels aus [`PegelAnzeige`].

@@ -1923,7 +1923,13 @@ Seitenkopf, kein Einsatzort) gelten weiter. Herleitung:
 - **Die Pegelkurve hat Achsen** (`wetter/Verlaufslinie.tsx`): runde Höhenlinien mit Meterangabe,
   Zeitachse in Sechs-Stunden-Schritten nach der Uhr, Tageswechsel als Linie mit dem Tag; festes
   24-h-Fenster und Mindestspanne bleiben. Meldestufen zeichnet sie nicht, solange die Quelle am
-  Messwert keine liefert (Kennwerte als Bezugslinien: LLH-2461).
+  Messwert keine liefert.
+- **Kennwerte sind Bezüge, keine Stufen** (LLH-2461, `wetter/kennwerte.ts`, Herleitung
+  `docs/superpowers/specs/2026-12-17-v6k0tasy-pegel-kennwerte-design.md`): nur MNW, MW und MHW von
+  PEGELONLINE, ausgeschrieben („Mittleres Hochwasser 7,25 m“), nie als Kürzel und nie „Meldestufe“.
+  Sie ziehen die Spanne nicht mit: in der Skala eine durchgezogene gedämpfte Linie mit Wort und Wert
+  rechts, außerhalb ein Randvermerk mit ▲/▼ über bzw. unter dem Bild, je Rand der nächste. Ohne
+  Kennwerte bleibt die Kurve unverändert. Kein Ton, keine Farbe mit Bedeutung.
 
 ## Frontend — Keine Arbeitsplatzachse (LFH-456)
 

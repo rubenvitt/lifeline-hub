@@ -89,7 +89,8 @@ export default function PegelPaneel({
         <ul aria-label="Maßgebliche Pegel" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {pegel.map((p) => {
             const z = pegelZeile(p, jetzt, konv);
-            const reihe = verlauf?.find((v) => v.pegel_id === p.id)?.punkte ?? [];
+            const eintrag = verlauf?.find((v) => v.pegel_id === p.id);
+            const reihe = eintrag?.punkte ?? [];
             const prognoseCm =
               p.prognose && prognoseOffen(p.prognose, jetzt) ? p.prognose.hoechststand_cm : null;
             return (
@@ -150,6 +151,7 @@ export default function PegelPaneel({
                       punkte={reihe}
                       richtung={z.richtung}
                       prognoseCm={prognoseCm}
+                      kennwerte={eintrag}
                       konv={konv}
                     />
                   )}

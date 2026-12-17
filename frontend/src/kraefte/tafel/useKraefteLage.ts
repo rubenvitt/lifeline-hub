@@ -21,6 +21,7 @@ import type { Rohdaten } from '../kraeftebild';
 import {
   baueMeldebildRaster,
   einheitZeilen,
+  OHNE_EINHEIT_SCHLUESSEL,
   rueckmeldungDerZeile,
   type RasterZeile,
   type RueckmeldungAnzeige,
@@ -45,7 +46,12 @@ export interface KraefteFreigaben {
   nachforderungen: boolean | undefined;
 }
 
-/** Hinweise je Einheitenschlüssel über das Raster; Einheiten ohne Hinweis fehlen. */
+/**
+ * Hinweise je Einheitenschlüssel über das Raster; Einheiten ohne Hinweis fehlen. Die Zeile
+ * „Ohne Einheit“ trägt den Ausfall ihrer Mittel mit (LLH-2460): der Überblick zählt ihn in
+ * „Ohne Abschnitt“, die Tafel zeigt ihn unter „Nicht eingeteilt“. Rückmeldung und Dienstzeit
+ * gibt es dort nicht.
+ */
 function hinweiseJeEinheit(
   raster: readonly RasterZeile[],
   rueckmeldung: ReadonlyMap<string, RueckmeldungAnzeige>,
@@ -53,8 +59,12 @@ function hinweiseJeEinheit(
 ): Map<string, readonly Hinweis[]> {
   const m = new Map<string, readonly Hinweis[]>();
   for (const z of einheitZeilen(raster)) {
-    if (z.einheitId == null) continue;
-    const h = hinweiseDerEinheit(z, rueckmeldung.get(z.key), einstufungen?.get(z.einheitId));
+    const h =
+      z.einheitId != null
+        ? hinweiseDerEinheit(z, rueckmeldung.get(z.key), einstufungen?.get(z.einheitId))
+        : z.key === OHNE_EINHEIT_SCHLUESSEL
+          ? hinweiseDerEinheit(z, null, null)
+          : [];
     if (h.length > 0) m.set(z.key, h);
   }
   return m;

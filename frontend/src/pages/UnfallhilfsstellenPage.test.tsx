@@ -259,6 +259,62 @@ describe('UnfallhilfsstellenPage', () => {
         expect(screen.getByTestId('liste-ort')).toHaveTextContent(/^\/einsaetze\/1\/personen\/10$/),
       );
     });
+
+    // LLH-2506 (Entscheidung 17.12.2026): darf hier niemand anlegen, geht es sofort mit Grund zurück;
+    // geräumt stünde man sonst ohne Rückweg auf der Liste.
+    it('führt bei abgeschlossenem Einsatz sofort mit Grund zur Person zurück', async () => {
+      server.use(
+        http.get('/api/incidents/1', () =>
+          HttpResponse.json({ ...einsatzAntwort(), status: 'abgeschlossen' }),
+        ),
+        http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
+      );
+      renderPage(route);
+      await waitFor(() =>
+        expect(screen.getByTestId('liste-ort')).toHaveTextContent(/^\/einsaetze\/1\/personen\/10$/),
+      );
+      expect(
+        await screen.findByText('UHS nicht angelegt · Einsatz abgeschlossen'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('führt ohne Schreibrecht in die Betroffenenliste zurück, von der der Auftrag kam', async () => {
+      server.use(
+        http.get('/api/incidents/1', () => HttpResponse.json(einsatzAntwort('beobachter'))),
+        http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
+      );
+      renderPage(
+        '/einsaetze/1/unfallhilfsstellen/liste?neu=1&bezeichnung=BHP%202&aufnahme=10&aufnahme_von=liste',
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId('liste-ort')).toHaveTextContent(/^\/einsaetze\/1\/personen$/),
+      );
+      expect(await screen.findByText(/^UHS nicht angelegt · /)).toBeInTheDocument();
+    });
+
+    it('hält den Auftrag bei gescheitertem Einsatz-Abruf und öffnet den Dialog nach erneutem Abruf', async () => {
+      let scheitern = true;
+      server.use(
+        http.get('/api/incidents/1', () =>
+          scheitern
+            ? HttpResponse.json({ error: 'x' }, { status: 500 })
+            : HttpResponse.json(einsatzAntwort()),
+        ),
+        http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
+      );
+      renderPage(route);
+      const erneut = await screen.findByRole('button', { name: 'Erneut abrufen' });
+      expect(screen.getByTestId('liste-ort')).toHaveTextContent('aufnahme=10');
+      scheitern = false;
+      await userEvent.click(erneut);
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByRole('textbox', { name: 'Bezeichnung' })).toHaveValue('BHP 2');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+      await waitFor(() =>
+        expect(screen.getByTestId('liste-ort')).toHaveTextContent(/^\/einsaetze\/1\/personen\/10$/),
+      );
+    });
   });
 
   it('ein neuer Link ?neu=1 öffnet den Dialog wieder (LLH-1558)', async () => {

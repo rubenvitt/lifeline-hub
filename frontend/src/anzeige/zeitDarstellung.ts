@@ -91,7 +91,7 @@ function darstellung(konv: AnzeigeKonventionen): Zeitdarstellung {
 }
 
 /** Wert → Wanduhr der Anzeigezone; `null` bei leerem oder unlesbarem Wert. */
-function wanduhr(wert: Zeitwert, konv: AnzeigeKonventionen): Dayjs | null {
+export function wanduhr(wert: Zeitwert, konv: AnzeigeKonventionen): Dayjs | null {
   if (!wert) return null;
   if (typeof wert !== 'string' && !wert.isValid()) return null;
   const wire = typeof wert === 'string' ? wert : wert.utc().format('YYYY-MM-DD HH:mm:ss');
