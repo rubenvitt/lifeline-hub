@@ -3675,6 +3675,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             state.clone(),
             crate::auth::cookie_uebergang::cookie_uebergang,
         ))
+        // Cookie-Kopf paarweise lesen (LLH-2590): ein zugeworfenes Cookie mit Nicht-ASCII verliert
+        // nur sich selbst, statt dass `CookieJar` den ganzen Kopf verwirft und die Person
+        // abmeldet. Außerhalb von allem, was Cookies liest, also auch des Übergangs.
+        .layer(axum::middleware::from_fn(crate::auth::cookie_kopf::schicht))
         .layer(axum::middleware::from_fn(crate::origin_check::origin_check))
         // `no-store` unter `/api/`, wo die Route keinen Cache-Kopf setzt (LLH-2191,
         // `src/AGENTS.md`, „Schutzköpfe“). Außerhalb der Kompression, sonst bliebe JSON roh
