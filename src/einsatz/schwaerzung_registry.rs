@@ -3595,7 +3595,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("erstellt_at", G_ZEIT),
         ],
     },
-    // Sichtungen der Helfer-App auf dem Weg an das ELW (0471, LLH-2450): Patienten, Nummern und
+    // Sichtungen der Helfer-App auf dem Weg an das ELW (0473, LLH-2450): Patienten, Nummern und
     // Notizen bis zur Antwort, danach die Quittung; höchstens 24 h. Ganze Zeile löschen, kein
     // Skelett.
     TabellenRegel {
@@ -3621,7 +3621,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             scrub("beantwortet_at", Strategie::ZeileLoeschen, Z_EINSATZ),
         ],
     },
-    // Antworten des ELW auf vermittelte Sichtungen (0471, LLH-2450), bis der Hub sie quittiert.
+    // Antworten des ELW auf vermittelte Sichtungen (0473, LLH-2450), bis der Hub sie quittiert.
     // Ganze Zeile löschen wie der Ausgang.
     TabellenRegel {
         tabelle: "helfer_sichtung_fern",
