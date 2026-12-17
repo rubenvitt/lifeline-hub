@@ -13,7 +13,8 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *                        frontend/src/wetter/Verlaufslinie.tsx
  *                        (Hochwasserlage: Pegel festgelegt, Reihenfolge Warnungen · Vorhersage ·
  *                        Pegel · Aktuelle Bedingungen, LLH-1117, LLH-2421)
- *   pegel-verlauf.png    frontend/src/wetter/PegelPaneel.tsx, frontend/src/wetter/Verlaufslinie.tsx
+ *   pegel-verlauf.png    frontend/src/wetter/PegelPaneel.tsx, frontend/src/wetter/Verlaufslinie.tsx,
+ *                        frontend/src/wetter/kennwerte.ts
  *   warnung-offen.png    frontend/src/wetter/WetterPaneele.tsx (WarnungenPaneel)
  *   unwetter-hinweis.png frontend/src/einsatz/AlarmZentrale.tsx,
  *                        frontend/src/wetter/useUnwetterHinweis.ts
@@ -61,7 +62,11 @@ const PEGEL = [
   },
 ];
 
-/** 24 h im Viertelstundentakt: langsamer Anstieg, zuletzt flacher. */
+/**
+ * 24 h im Viertelstundentakt: langsamer Anstieg, zuletzt flacher. MUSTERSTADT führt Kennwerte
+ * (LLH-2461): Mittleres Hochwasser liegt im Verlauf, Mittelwasser darunter als Randvermerk;
+ * OBERDORF führt keine.
+ */
 const VERLAUF = [
   {
     pegel_id: 1,
@@ -69,6 +74,9 @@ const VERLAUF = [
       zeitpunkt: vor((95 - i) * 15 * MIN),
       wasserstand_cm: Math.round(205 + 107 * Math.sin((i / 95) * (Math.PI / 2))),
     })),
+    mnw_cm: 95,
+    mw_cm: 160,
+    mhw_cm: 290,
   },
   {
     pegel_id: 2,

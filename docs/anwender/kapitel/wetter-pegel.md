@@ -2,7 +2,7 @@
 titel: Wetter und Pegel
 gruppen: [fuehrung]
 reihenfolge: 440
-quellen: [frontend/src/pages/WetterPegelPage.tsx, frontend/src/wetter/PegelPaneel.tsx, frontend/src/wetter/WetterPaneele.tsx, frontend/src/wetter/VorhersageTabelle.tsx, frontend/src/wetter/vorhersageBloecke.ts, frontend/src/wetter/Verlaufslinie.tsx, frontend/src/wetter/wetterText.ts, frontend/src/theme/statusFarben.ts, frontend/src/wetter/wetterStand.ts, frontend/src/wetter/unwetter.ts, frontend/src/wetter/kopfWarnung.ts, frontend/src/wetter/useUnwetterHinweis.ts, frontend/src/wetter/UnwetterHinweis.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungsEinstellungen.ts, frontend/src/pages/einstellungen/EinsatzPegel.tsx, frontend/src/pages/einstellungen/PegelPrognoseModal.tsx, frontend/src/pegel/pegelKennzahl.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts]
+quellen: [frontend/src/pages/WetterPegelPage.tsx, frontend/src/wetter/PegelPaneel.tsx, frontend/src/wetter/WetterPaneele.tsx, frontend/src/wetter/VorhersageTabelle.tsx, frontend/src/wetter/vorhersageBloecke.ts, frontend/src/wetter/Verlaufslinie.tsx, frontend/src/wetter/kennwerte.ts, frontend/src/wetter/wetterText.ts, frontend/src/theme/statusFarben.ts, frontend/src/wetter/wetterStand.ts, frontend/src/wetter/unwetter.ts, frontend/src/wetter/kopfWarnung.ts, frontend/src/wetter/useUnwetterHinweis.ts, frontend/src/wetter/UnwetterHinweis.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungsEinstellungen.ts, frontend/src/pages/einstellungen/EinsatzPegel.tsx, frontend/src/pages/einstellungen/PegelPrognoseModal.tsx, frontend/src/pegel/pegelKennzahl.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts]
 ---
 
 ## Überblick
@@ -45,9 +45,13 @@ Eine neue Unwetterwarnung meldet die App von selbst als Alarm.
    Metern, die untere Achse die Uhrzeit in Schritten von sechs Stunden. Der Tageswechsel ist
    eine senkrechte Linie mit dem Tag.
 
-   ![Paneel „Pegel“ mit zwei Stationen, je Wasserstand, Trend und Verlauf über 24 Stunden mit Höhenlinien, Zeitachse und der Prognose als gestrichelter Linie](../bilder/wetter-pegel/pegel-verlauf.png)
+   ![Paneel „Pegel“ mit zwei Stationen, je Wasserstand, Trend und Verlauf über 24 Stunden mit Höhenlinien, Zeitachse, der Prognose als gestrichelter Linie und den Kennwerten der Station](../bilder/wetter-pegel/pegel-verlauf.png)
 
 3. Eine erfasste Prognose steht als gestrichelte Linie mit ihrem Wert im Verlauf.
+4. Führt die Station Kennwerte, stehen sie als Bezug am Verlauf: „Mittleres Niedrigwasser“,
+   „Mittelwasser“ und „Mittleres Hochwasser“ mit ihrem Wert. Ein Kennwert in der Höhe des
+   Verlaufs ist eine durchgezogene Linie; liegt er darüber oder darunter, steht er über dem
+   Verlauf mit ▲ oder darunter mit ▼.
 
 ### Eine Warnung im Wortlaut lesen
 
@@ -121,6 +125,13 @@ steht er über den aktuellen Bedingungen.
   („Prognose ändern …“, „Prognose löschen“ im Menü der Station). Ein Löschen lässt sich über die
   Meldung rückgängig machen; „Entfernen“ fragt nicht nach, die Station lässt sich wieder
   hinzufügen.
+- Die **Kennwerte** stammen von PEGELONLINE: Mittelwerte der Niedrigwasser-, Tages- und
+  Hochwasserstände einer Jahresreihe an dieser Station. Sie sagen, ob ein Stand für diese Stelle
+  niedrig, gewöhnlich oder hoch ist. Sie sind keine Meldestufen; die amtlichen Meldeklassen
+  der Länder zeigt die Fachebene „Hochwasser-Meldeklassen (LHP)“ (Kapitel
+  [Fachebenen](fachebenen.md)). Rund die Hälfte der Stationen führt Kennwerte, an den
+  übrigen bleibt der Verlauf ohne Bezug. Der Verlauf wird nicht gestreckt, damit ein Kennwert ins
+  Bild passt; sonst sähe ein Anstieg um wenige Zentimeter flach aus.
 - Ist PEGELONLINE nicht erreichbar, sagt ein Hinweis das; die festgelegte Liste bleibt bedienbar,
   nur das Hinzufügen wartet.
 

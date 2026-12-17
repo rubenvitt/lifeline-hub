@@ -2,6 +2,7 @@
 
 Zunder: https://zunder.rubeen.dev/#/aufgabe/v6k0tasyyj0zhyy5923mrv2l
 Herkunft: LLH-2421, Design-Doc `2026-12-04-x110yxvo-wetter-pegel-lesbar-design.md`, Abschnitt W2.
+Freigegeben von Ruben am 17.12.2026 in Zunder: MNW/MW/MHW, ausgeschrieben, Variante A.
 
 ## Ausgangslage
 
@@ -33,27 +34,26 @@ Die 24-h-Kurve schwankt dagegen meist um wenige Zentimeter (Mindestspanne 20 cm)
 
 ### 1 · Welche Kennwerte
 
-**MNW, MW, MHW** (empfohlen). Sie haben die meisten Stationen, sind Mittelwerte einer
+**MNW, MW, MHW.** Sie haben die meisten Stationen, sind Mittelwerte einer
 Jahresreihe und sagen „normal / niedrig / hoch für diese Stelle“. Tidewerte und
 Schifffahrtsmarken bleiben weg: Die Marken I–III der Schifffahrt liegen nahe an dem, was Leser
 für Meldestufen halten, und sind keine.
 
-Offen: **HHW** (höchster je gemessener Stand) dazunehmen? In einem echten Hochwasser ist „wie
-nah am Rekord?“ eine Frage der Führung; in allen anderen Lagen liegt die Linie weit weg.
+**HHW** (höchster je gemessener Stand) bleibt ebenfalls weg (Entscheidung 17.12.2026).
 
 ### 2 · Wort an der Linie
 
-**Ausgeschrieben** (empfohlen): „Mittleres Hochwasser 7,25 m“, „Mittelwasser 2,97 m“,
-„Mittleres Niedrigwasser 1,14 m“ (`HHW`: „Höchster Hochwasserstand“). Kein Kürzel, also kein
+**Ausgeschrieben**: „Mittleres Hochwasser 7,25 m“, „Mittelwasser 2,97 m“,
+„Mittleres Niedrigwasser 1,14 m“. Kein Kürzel, also kein
 Eintrag in `anzeige/kuerzel.ts`; das Wort steht an der Linie, wie heute „Prognose 3,35 m“.
 Keine Linie heißt „Meldestufe“ (Akzeptanzkriterium, im Test gepinnt).
 
-Alternative: Kürzel MHW/MW/MNW, eingeführt in `kuerzel.ts` und im Kapitel „Zeiten und Kürzel“.
+Verworfen: Kürzel MHW/MW/MNW, eingeführt in `kuerzel.ts` und im Kapitel „Zeiten und Kürzel“.
 Kürzer an der Kurve, aber drei neue Kürzel, die außerhalb der Wasserwirtschaft kaum jemand liest.
 
 ### 3 · Mindestspanne und Kennwerte außerhalb der Kurve
 
-**Variante A (empfohlen): Kennwerte ziehen die Spanne nicht mit.** Die Skala bleibt wie heute
+**Variante A (gewählt): Kennwerte ziehen die Spanne nicht mit.** Die Skala bleibt wie heute
 (Messreihe + Prognose, Mindestspanne 20 cm). Ein Kennwert, der in der Skala liegt, ist eine
 dünne Bezugslinie über die ganze Breite mit Wort und Wert rechts. Ein Kennwert über oder unter
 der Skala steht als **Randvermerk** am oberen bzw. unteren Bildrand rechts: „▲ Mittleres
@@ -62,18 +62,18 @@ So bleibt die Kurve lesbar, und es ist trotzdem immer sichtbar, wo die Bezüge l
 Normalfall liegt Mittelwasser oft im Bild, im Hochwasser rückt Mittleres Hochwasser von selbst
 hinein.
 
-Variante B: Der nächste Kennwert über und unter der Reihe zieht die Spanne mit. Immer eine
+Verworfen, Variante B: Der nächste Kennwert über und unter der Reihe zieht die Spanne mit. Immer eine
 Linie im Bild, aber im Median wird die Kurve dann über 1,6 m statt 20 cm gezeichnet und ist
 flach; ein Anstieg um 10 cm in der Nacht verschwindet.
 
-### 4 · Draht und Abruf (eigene Entscheidung, zum Abnicken)
+### 4 · Draht und Abruf
 
 - **An `PegelVerlauf`, nicht an `PegelAnzeige`** (Abweichung von der Aufgabe): Nur die Kurve
   braucht die Werte. Die Liste (`GET …/gauges`) laden Dashboard und Überblick alle 5 min, die
   Verlaufsroute (`GET …/gauges/history`) nur die Modulseite; dieselbe Begründung, aus der der
   Verlauf seine eigene Route hat.
 - **Drei flache, optionale Felder** im bestehenden (deutschen) Typ: `mnw_cm`, `mw_cm`,
-  `mhw_cm` (ggf. `hhw_cm`), je weggelassen, wenn die Station den Wert nicht führt. Ein neues Feld
+  `mhw_cm`, je weggelassen, wenn die Station den Wert nicht führt. Ein neues Feld
   in einem bestehenden Typ folgt dessen Sprache (Wurzel-`AGENTS.md`, „Bezeichner-Sprache“); die
   Kürzel sind die Namen der Quelle. Typ-Codegen mitziehen.
 - **Abruf** in neuem Modul `src/pegel/kennwerte.rs` nach dem Muster von `vorhersage.rs`: Cache je

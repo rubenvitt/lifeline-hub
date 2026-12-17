@@ -10,6 +10,10 @@
  *  - **Höhenlinien in runden Schritten** ({@link hoehenlinien}), zwei bis vier, jede mit ihrer
  *    Meterangabe links neben dem Bild. Meldestufen zeichnet die Kurve nicht: die Quelle liefert
  *    am Messwert keine.
+ *  - **Kennwerte als Bezüge** (LLH-2461, `kennwerte.ts`): Mittleres Niedrigwasser, Mittelwasser und
+ *    Mittleres Hochwasser, ausgeschrieben. Sie ziehen die Spanne nicht mit; ein Kennwert in der
+ *    Skala ist eine Linie mit Wort und Wert rechts, einer darüber oder darunter ein Randvermerk
+ *    über bzw. unter dem Bild (je Rand der nächste). Ohne Kennwerte sieht die Kurve aus wie vorher.
  *  - **Zeitachse in Sechs-Stunden-Schritten nach der Uhr** (00, 06, 12, 18), am Tageswechsel eine
  *    senkrechte Linie mit dem Tag.
  *  - **Die Farbe trägt keine Bedeutung**; die Richtung sagt das Wort daneben. Die Prognose ist
@@ -39,6 +43,13 @@ import {
   type Zeitfenster,
 } from '../components/instrument/diagramm';
 import { wasserstandMeter, type TrendRichtung } from '../pegel/pegelKennzahl';
+import {
+  beschriftungsLagen,
+  bezuegeAus,
+  bezugsLage,
+  type Bezug,
+  type KennwertFelder,
+} from './kennwerte';
 
 /** Kleinste dargestellte Spanne in cm (Mindesthöhe der y-Achse). */
 const MIN_SPANNE_CM = 20;
@@ -144,14 +155,21 @@ export function hoehenlinien(unten: number, oben: number): number[] {
   return dichter.filter((_, i) => i % jede === 0);
 }
 
-/** Die Aussage des Bilds in Worten (zugänglicher Name). Rein. */
+/** Ein Bezug in Worten: „Mittleres Hochwasser 7,25 m“. Rein. */
+export function bezugText(b: Bezug): string {
+  return `${b.wort} ${wasserstandMeter(b.cm)} m`;
+}
+
+/** Die Aussage des Bilds in Worten (zugänglicher Name), samt Kennwerten. Rein. */
 export function verlaufsAussage(
   minCm: number,
   maxCm: number,
   richtung: TrendRichtung | null,
+  bezuege: readonly Bezug[] = [],
 ): string {
   const spanne = `Verlauf 24 h: ${wasserstandMeter(minCm)} m bis ${wasserstandMeter(maxCm)} m`;
-  return richtung ? `${spanne}, zuletzt ${richtung}` : spanne;
+  const mitRichtung = richtung ? `${spanne}, zuletzt ${richtung}` : spanne;
+  return bezuege.length > 0 ? `${mitRichtung}; ${bezuege.map(bezugText).join(', ')}` : mitRichtung;
 }
 
 /** Breite vor der ersten Messung (und in jsdom). */
@@ -177,6 +195,8 @@ interface VerlaufslinieProps {
   richtung: TrendRichtung | null;
   /** Erwarteter Höchststand in cm — nur übergeben, solange die Prognose offen ist. */
   prognoseCm?: number | null;
+  /** Kennwerte der Station aus der Verlaufsroute (LLH-2461); fehlen sie, keine Bezüge. */
+  kennwerte?: KennwertFelder | null;
   konv?: AnzeigeKonventionen;
 }
 
@@ -184,6 +204,7 @@ export default function Verlaufslinie({
   punkte,
   richtung,
   prognoseCm,
+  kennwerte,
   konv = DEFAULT_KONVENTIONEN,
 }: VerlaufslinieProps) {
   const { token, rollen } = useRollen();
@@ -200,6 +221,27 @@ export default function Verlaufslinie({
   const ticks = stundenTicks(g.fenster, konv, 6);
   /** Lage einer Höhe als Anteil des Felds von oben: gilt bei jeder Bildhöhe. */
   const anteil = (cm: number) => (g.oben - cm) / (g.oben - g.unten);
+  const bezuege = bezuegeAus(kennwerte);
+  // Die Skala (unten/oben in cm) hängt nicht an der Bildgröße: einmal aufteilen.
+  const lage = bezugsLage(bezuege, g.unten, g.oben);
+  /** Randvermerk eines Kennwerts außerhalb der Skala, rechtsbündig über bzw. unter dem Bild. */
+  const randvermerk = (b: Bezug, richtung: 'darueber' | 'darunter') => (
+    <div
+      aria-hidden="true"
+      data-lfh={`verlauf-kennwert-${richtung}`}
+      style={{
+        ...schriftStil('meta'),
+        color: rollen.gedaempft,
+        gridColumn: 2,
+        textAlign: 'end',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      }}
+    >
+      {richtung === 'darueber' ? '▲' : '▼'} {bezugText(b)}
+    </div>
+  );
 
   return (
     <div
@@ -210,12 +252,14 @@ export default function Verlaufslinie({
         columnGap: token.marginXS,
       }}
     >
+      {lage.darueber && randvermerk(lage.darueber, 'darueber')}
       {/* Meterangaben neben dem Bild statt darin: im Bild lägen sie auf der Kurve. */}
       <div
         aria-hidden="true"
         style={{
           ...monoStil('monoFein'),
           color: rollen.gedaempft,
+          gridColumn: 1,
           position: 'relative',
           minWidth: '7ch',
         }}
@@ -237,7 +281,7 @@ export default function Verlaufslinie({
         ))}
       </div>
       <Diagramm
-        aussage={verlaufsAussage(g.minCm, g.maxCm, richtung)}
+        aussage={verlaufsAussage(g.minCm, g.maxCm, richtung, bezuege)}
         hoehe={bildHoehe}
         ersatzBreite={ERSATZ_BREITE}
         anzahl={g.punkte.length}
@@ -260,6 +304,12 @@ export default function Verlaufslinie({
           const gb = geometrie(breite, hoehe)!;
           const innen = hoehe - RAND - ACHSE;
           const prognoseY = prognoseCm != null ? gb.yFuer(prognoseCm) : null;
+          const kennwertY = lage.imBild.map((b) => gb.yFuer(b.cm));
+          // Prognose (links) und Kennwerte (rechts) teilen sich die Zeilen: keine deckt die andere.
+          const [prognoseTextY, ...kennwertTextY] = beschriftungsLagen([
+            prognoseY ?? -1000,
+            ...kennwertY,
+          ]);
           const marke = aktiv != null ? gb.punkte[aktiv] : gb.letzter;
           const achse = ticks.map((tick) => ({
             x: zeitX(gb.fenster, tick.t, breite),
@@ -304,16 +354,25 @@ export default function Verlaufslinie({
                 <g data-lfh="verlauf-prognose">
                   <Bezugslinie y={prognoseY} breite={breite} strich="4 3" />
                   {/* Direkt an der Hilfslinie beschriftet; oben am Rand steht der Text darunter statt außerhalb. */}
-                  <text
-                    x={2}
-                    y={prognoseY < 14 ? prognoseY + 12 : prognoseY - 3}
-                    fill={rollen.gedaempft}
-                    style={schriftStil('meta')}
-                  >
+                  <text x={2} y={prognoseTextY} fill={rollen.gedaempft} style={schriftStil('meta')}>
                     Prognose {wasserstandMeter(prognoseCm)} m
                   </text>
                 </g>
               )}
+              {lage.imBild.map((b, i) => (
+                <g key={b.wort} data-lfh="verlauf-kennwert">
+                  <Bezugslinie y={kennwertY[i]} breite={breite} strich="none" />
+                  <text
+                    x={breite - 2}
+                    y={kennwertTextY[i]}
+                    textAnchor="end"
+                    fill={rollen.gedaempft}
+                    style={schriftStil('meta')}
+                  >
+                    {bezugText(b)}
+                  </text>
+                </g>
+              ))}
               <Verlaufspfad kennung="verlauf-linie" d={gb.d} />
               {aktiv != null && <Ablesungslinie x={marke.x} hoehe={innen} />}
               <Punktmarke x={marke.x} y={marke.y} />
@@ -322,6 +381,7 @@ export default function Verlaufslinie({
           );
         }}
       </Diagramm>
+      {lage.darunter && randvermerk(lage.darunter, 'darunter')}
     </div>
   );
 }

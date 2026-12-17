@@ -862,6 +862,21 @@ async fn verlauf_aus_dem_cache_in_pegel_reihenfolge() {
         )
         .await
     );
+    // Kennwerte (LLH-2461) nur für A; B führt keine (gecacht), C hat keinen Stand.
+    let koeln = lifeline_hub::pegel::kennwerte::Kennwerte {
+        mnw_cm: Some(114.0),
+        mw_cm: Some(297.0),
+        mhw_cm: Some(725.0),
+    };
+    assert!(cache::setze_wert(&cache_pool, &format!("pegel-kw:{A}"), &koeln).await);
+    assert!(
+        cache::setze_wert(
+            &cache_pool,
+            &format!("pegel-kw:{B}"),
+            &lifeline_hub::pegel::kennwerte::Kennwerte::default()
+        )
+        .await
+    );
     anfrage(
         &u.app,
         "PUT",
@@ -916,6 +931,17 @@ async fn verlauf_aus_dem_cache_in_pegel_reihenfolge() {
         liste_json[2]["messung"]["zeitpunkt"],
         punkte_a[4]["zeitpunkt"]
     );
+
+    // Kennwerte: A trägt alle drei, B (führt keine) und C (Quelle tot) tragen keine Felder.
+    assert_eq!(eintraege[2]["mnw_cm"], 114.0);
+    assert_eq!(eintraege[2]["mw_cm"], 297.0);
+    assert_eq!(eintraege[2]["mhw_cm"], 725.0);
+    for e in &eintraege[..2] {
+        let o = e.as_object().unwrap();
+        for feld in ["mnw_cm", "mw_cm", "mhw_cm"] {
+            assert!(!o.contains_key(feld), "{feld} fehlt: {e:?}");
+        }
+    }
 }
 
 #[tokio::test]
