@@ -120,6 +120,7 @@ import {
   einsatzHelferPfad,
   helferAdresse,
   helferAppLink,
+  helferOrgAppLink,
 } from './deeplinks';
 import { ETB_INHALT_MAX } from '../api/eingabegrenzen';
 import { STANDARDUMFANG } from '../druck/einsatzbericht/auswahl';
@@ -1443,6 +1444,12 @@ describe('einsatzEinstellungenPfad (LFH-345 · C10, H15/M15)', () => {
   it('öffnet die Helfer-App mit Server als Abfrage und Code im Fragment', () => {
     expect(helferAppLink('https://hub.example', 'ABCD2345')).toBe(
       'lifeline-helfer://anmelden?server=https://hub.example#ABCD2345',
+    );
+  });
+
+  it('öffnet die Helfer-App mit dem Org-QR als Heimat (LLH-2456)', () => {
+    expect(helferOrgAppLink('https://hub.example', 'K7RM4QX2')).toBe(
+      'lifeline-helfer://heimat?server=https://hub.example#K7RM4QX2',
     );
   });
 

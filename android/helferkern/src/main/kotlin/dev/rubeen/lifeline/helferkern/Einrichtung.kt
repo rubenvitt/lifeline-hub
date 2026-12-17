@@ -65,16 +65,70 @@ enum class Freischaltung(val wert: String) {
 data class OrgEinladung(val server: ServerAdresse, val code: String)
 
 /**
- * Liest den Org-QR `https://<heimat>/helfer-org#<CODE>` (auch mit `/` am Pfad); `null` für alles
- * andere, auch einen Einsatz-QR (`/helfer`, [deuteHelferLink]). Die Adresse prüft
- * [ServerAdresse.parse] wie in `adresse.json`; `http` gilt nie. Einen Deeplink hat der Org-QR nicht.
+ * Liest den Org-QR `https://<heimat>/helfer-org#<CODE>` (auch mit `/` am Pfad) und seinen Deeplink
+ * `lifeline-helfer://heimat?server=<heimat>#<CODE>` (Weiche `/helfer-org`, LLH-2456); `null` für
+ * alles andere, auch einen Einsatz-QR (`/helfer`, [deuteHelferLink]). Die Adresse prüft
+ * [ServerAdresse.parse] wie in `adresse.json`; `http` gilt nie.
  */
 fun deuteOrgLink(text: String): OrgEinladung? {
     val link = parseLink(text) ?: return null
-    if (link.schema != "https") return null
-    if (link.pfad != HelferLink.ORG_PFAD && link.pfad != HelferLink.ORG_PFAD + "/") return null
-    val server = herkunft("https://${link.autoritaet}") ?: return null
+    val server = when (link.schema) {
+        "https" -> {
+            if (link.pfad != HelferLink.ORG_PFAD && link.pfad != HelferLink.ORG_PFAD + "/") return null
+            herkunft("https://${link.autoritaet}")
+        }
+        HelferLink.SCHEMA -> deeplinkServer(link, HelferLink.ORG_BEFEHL)
+        else -> null
+    } ?: return null
     return OrgEinladung(server, link.code.uppercase())
+}
+
+/**
+ * Was ein von außen geöffneter Org-Link tut (Deeplink der Weiche `/helfer-org`, LLH-2456;
+ * gemeinsame Fälle `org_link`).
+ */
+enum class OrgLinkFolge(val kennwort: String) {
+    /** Noch keine Heimat: die App merkt sich den Link bis zur Seite „Heimat“ der Ersteinrichtung. */
+    MERKEN("merken"),
+
+    /** Seite „Heimat“ offen: gilt wie gescannt. */
+    BEANTRAGEN("beantragen"),
+
+    /** Schon diese Heimat mit Antrag oder Freischaltung: nichts Neues. */
+    NICHTS("nichts"),
+
+    /** Eine andere Heimat (oder dieselbe ohne Freischaltung): Rückfrage „Heimat ändern?“. */
+    RUECKFRAGE("rueckfrage"),
+
+    /** An einem Einsatz angemeldet: nichts ändern, die App sagt, dass es erst nach „Ich bin raus“ geht. */
+    ANGEMELDET("angemeldet"),
+}
+
+/**
+ * Folge eines Org-Links [ziel] in [phase] bei der gespeicherten [heimat] (`null`: keine) und ihrer
+ * [freischaltung].
+ */
+fun folgeAufOrgLink(phase: Phase, heimat: ServerAdresse?, freischaltung: Freischaltung, ziel: ServerAdresse): OrgLinkFolge = when {
+    phase.gekoppelt -> OrgLinkFolge.ANGEMELDET
+    phase is Phase.HeimatWaehlen -> OrgLinkFolge.BEANTRAGEN
+    heimat == null -> OrgLinkFolge.MERKEN
+    heimat == ziel && (freischaltung == Freischaltung.BEANTRAGT || freischaltung == Freischaltung.FREIGESCHALTET) ->
+        OrgLinkFolge.NICHTS
+    else -> OrgLinkFolge.RUECKFRAGE
+}
+
+/**
+ * Nächster Schritt zur Seite „Heimat“ nach „Ändern“ in der Rückfrage eines Org-Links (LLH-2456):
+ * Blatt und Anmelden abbrechen, aus dem Profil zurück, vom Ende weiter, aus Zuhause „Heimat
+ * ändern“. `null` auf der Seite „Heimat“ und dort, wo kein Weg hinführt (während einer Kopplung,
+ * vor dem Einrichten). Die App geht ihn mit ihren Knöpfen (Abbrechen, Zurück, Weiter, Menü).
+ */
+fun schrittZurHeimat(phase: Phase): Ereignis? = when (phase) {
+    Phase.Zuhause -> Ereignis.HeimatAendern
+    is Phase.Dabei, is Phase.Anmelden -> Ereignis.Abgemeldet
+    is Phase.ProfilBearbeiten -> Ereignis.Zurueck
+    is Phase.Beendet -> Ereignis.Weiter
+    else -> null
 }
 
 /**

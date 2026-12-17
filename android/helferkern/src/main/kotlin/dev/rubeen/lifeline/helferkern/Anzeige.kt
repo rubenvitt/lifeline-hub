@@ -171,6 +171,13 @@ object Anzeige {
     const val KEIN_EINSATZ = "Gerade läuft kein Einsatz, an dem du dich anmelden kannst."
     const val MENUE_PROFIL = "Profil"
     const val MENUE_HEIMAT = "Heimat ändern"
+
+    /** Rückfrage eines Org-Links bei schon gesetzter Heimat (LLH-2456); [NEUE_HEIMAT] + Host. */
+    const val HEIMAT_AENDERN_FRAGE = "Heimat ändern?"
+    const val NEUE_HEIMAT = "Neue Heimat: "
+
+    /** Org-Link während einer Anmeldung (LLH-2456). */
+    const val HEIMAT_NACH_RAUS = "Das geht erst nach „Ich bin raus“."
     const val MENUE_NUTZUNG = "Gerätenutzung"
     const val MENUE_CODE = "Code eingeben"
     const val NUTZUNG_EIGEN = "Mein Handy"

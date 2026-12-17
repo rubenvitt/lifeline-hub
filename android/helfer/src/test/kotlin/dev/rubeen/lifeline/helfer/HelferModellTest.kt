@@ -15,6 +15,7 @@ import dev.rubeen.lifeline.helferkern.Grund
 import dev.rubeen.lifeline.helferkern.Hubband
 import dev.rubeen.lifeline.helferkern.Loesegrund
 import dev.rubeen.lifeline.helferkern.Nutzung
+import dev.rubeen.lifeline.helferkern.OrgEinladung
 import dev.rubeen.lifeline.helferkern.Phase
 import dev.rubeen.lifeline.helferkern.Profil
 import dev.rubeen.lifeline.helferkern.Profilpruefung
@@ -258,6 +259,105 @@ class HelferModellTest {
         assertNull("eingelöst und gelöscht", dienste.antrag)
         assertEquals(Freischaltung.BEANTRAGT, neu.freischaltung)
         assertEquals(Phase.Zuhause, mit(dienste).phase)
+    }
+
+    // Org-Link von außen (Weiche `/helfer-org`, LLH-2456)
+
+    private val orgLink = "lifeline-helfer://heimat?server=https://hub.musterstadt.example#org12345"
+
+    @Test
+    fun `der Org-Link vor dem Einrichten gilt nach Los gehts wie gescannt`() {
+        val dienste = Probedienste(profil = Profil("Max Mustermann"))
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.oeffne(orgLink)
+        assertEquals("Willkommen bleibt: erst die Nutzung", Phase.Einrichten, m.phase)
+        assertTrue(dienste.anfragen("beantragen").isEmpty())
+        m.einrichten(Nutzung.EIGEN)
+        warte()
+        assertEquals("ORG12345", (dienste.anfragen("beantragen").single().body as Antrag).code)
+        assertEquals(heimatServer, dienste.heimat?.server)
+        assertEquals(Phase.Zuhause, m.phase)
+    }
+
+    @Test
+    fun `der Org-Link auf der Seite Heimat beantragt sofort`() {
+        val dienste = Probedienste(profil = Profil("Max"))
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        m.oeffne(orgLink)
+        warte()
+        assertEquals(1, dienste.anfragen("beantragen").size)
+        assertEquals(Phase.Zuhause, m.phase)
+        assertNull(m.orgLinkFrage)
+    }
+
+    @Test
+    fun `der Org-Link der eigenen freigeschalteten Heimat aendert nichts`() {
+        val dienste = Probedienste(profil = Profil("Max"), heimat = freigeschaltet())
+        val m = mit(dienste)
+        assertEquals(Phase.Zuhause, m.phase)
+        m.oeffne(orgLink)
+        warte()
+        assertNull(m.orgLinkFrage)
+        assertTrue(dienste.anfragen("beantragen").isEmpty())
+        assertEquals(Phase.Zuhause, m.phase)
+    }
+
+    @Test
+    fun `der Org-Link einer anderen Heimat fragt und beantragt erst mit Aendern`() {
+        val alt = Heimat(ServerAdresse.parse("https://alt.example/"), Nutzung.EIGEN, "llh_hg_alt", Freischaltung.FREIGESCHALTET)
+        val dienste = Probedienste(profil = Profil("Max"), heimat = alt)
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.oeffne(orgLink)
+        assertEquals(OrgLinkFrage(OrgEinladung(heimatServer, "ORG12345"), angemeldet = false), m.orgLinkFrage)
+        m.bestaetigeOrgLink(false)
+        assertNull(m.orgLinkFrage)
+        assertEquals("Abbrechen lässt alles", alt, dienste.heimat)
+        assertEquals(Phase.Zuhause, m.phase)
+
+        m.oeffne(orgLink)
+        m.bestaetigeOrgLink(true)
+        warte()
+        assertEquals(heimatServer, dienste.anfragen("beantragen").single().server)
+        assertEquals(heimatServer, dienste.heimat?.server)
+        assertEquals(Freischaltung.BEANTRAGT, m.freischaltung)
+        assertEquals(Phase.Zuhause, m.phase)
+    }
+
+    @Test
+    fun `Aendern fuehrt auch aus dem Anmelden zur Heimat`() {
+        val alt = Heimat(ServerAdresse.parse("https://alt.example/"), Nutzung.EIGEN, "llh_hg_alt", Freischaltung.FREIGESCHALTET)
+        val dienste = Probedienste(profil = Profil("Max"), heimat = alt)
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.oeffne(link)
+        warte()
+        assertTrue(m.phase is Phase.Anmelden)
+        m.oeffne(orgLink)
+        m.bestaetigeOrgLink(true)
+        warte()
+        assertEquals(1, dienste.anfragen("beantragen").size)
+        assertEquals(heimatServer, dienste.heimat?.server)
+        assertEquals(Phase.Zuhause, m.phase)
+    }
+
+    @Test
+    fun `der Org-Link waehrend einer Anmeldung sagt nur, dass es erst nach Ich bin raus geht`() {
+        modell.gescannt(link)
+        warte()
+        modell.eingabeName = "Max M."
+        modell.gewaehltesZiel = Beispiel.zielliste.targets.first()
+        modell.anmelden()
+        warte()
+        assertEquals(Phase.Unbestaetigt, modell.phase)
+        modell.oeffne(orgLink)
+        assertEquals(true, modell.orgLinkFrage?.angemeldet)
+        modell.bestaetigeOrgLink(true)
+        assertNull(modell.orgLinkFrage)
+        assertEquals(Phase.Unbestaetigt, modell.phase)
     }
 
     @Test
