@@ -888,7 +888,9 @@ pub async fn abmelden(
 /// Beendet eine Kopplung (`widerrufen_at`), löscht Sitzungen und Code, setzt das Gerätekonto
 /// inaktiv und schreibt `art` in die Spur. Eine schon beendete bleibt, wie sie ist (`false`).
 /// Jeder Widerrufsweg endet hier; deshalb löscht diese Stelle auch die Personenposition einer
-/// Helfer-Kopplung ([`crate::helfer::ende::beende_ortung`]). Das Live-Ereignis meldet der
+/// Helfer-Kopplung ([`crate::helfer::ende::beende_ortung`]) und ihr Telefon (LLH-2453: nur für
+/// die Einsatzleitung, solange die Kopplung läuft; Ablauf und Abschluss leert
+/// [`crate::helfer::ende::raeume_profil_beendeter`]). Das Live-Ereignis meldet der
 /// Aufrufer (`routes::helfer::melde_helfer_ende`).
 pub async fn beenden(
     conn: &mut SqliteConnection,
@@ -897,7 +899,8 @@ pub async fn beenden(
     art: KopplungEreignis,
 ) -> Result<bool, AppError> {
     let geaendert = sqlx::query(
-        "UPDATE geraet_kopplung SET widerrufen_at = datetime('now'), widerrufen_von = ? \
+        "UPDATE geraet_kopplung SET widerrufen_at = datetime('now'), widerrufen_von = ?, \
+                telefon = NULL \
          WHERE id = ? AND widerrufen_at IS NULL",
     )
     .bind(von)

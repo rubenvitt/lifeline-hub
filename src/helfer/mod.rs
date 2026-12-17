@@ -106,6 +106,7 @@ pub struct HelferAnzeige {
     pub created_at: String,
     /// Qualifikationen aus dem Profil der Kraft, in ihrer Reihenfolge; leer ohne Profil.
     pub qualifications: Vec<String>,
+    // LLH-2453: nur bei `unbestaetigt` und `aktiv` (`anzeige`).
     /// Telefon aus dem Profil, „nur für die Einsatzleitung, wenn die App nicht erreichbar ist“.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phone: Option<String>,
@@ -256,7 +257,10 @@ fn anzeige(z: HelferZeile) -> Result<HelferAnzeige, AppError> {
         expires_at: z.laeuft_ab_at,
         created_at: z.erstellt_at,
         qualifications: anmeldung::qualifikationen_liste(z.qualifikationen.as_deref()),
-        phone: z.telefon,
+        // LLH-2453: nur solange die Kopplung läuft; die Endwege leeren die Spalte ohnehin.
+        phone: matches!(state, HelferStatus::Unbestaetigt | HelferStatus::Aktiv)
+            .then_some(z.telefon)
+            .flatten(),
         via_device: z.ueber_geraet,
         relayed_by: z.vermittelt_von,
         wants_tracking: z.ortung_gewuenscht,
