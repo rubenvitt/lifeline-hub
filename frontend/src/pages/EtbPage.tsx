@@ -25,6 +25,7 @@ import { useAuth } from '../auth/AuthContext';
 import { listeBausteine } from '../api/etbBaustein';
 import {
   erteileAuftragAusEtb,
+  ladeEtbLesemarke,
   ladeEtbZaehler,
   listeEtb,
   SEITENGROESSE,
@@ -69,6 +70,13 @@ import {
   useEtbKopfKleben,
 } from '../etb/etbKopfKleben';
 import EtbLesemarkeBanner, { useEtbLesemarke } from '../etb/EtbLesemarkeBanner';
+import {
+  buchstandDerSeiten,
+  lesemarkeVorAbruf,
+  seiteMitStand,
+  teilenMitStaenden,
+  type Seitenstaende,
+} from '../etb/buchstandDerListe';
 import { istUngelesen, lesemarkeImFenster } from '../etb/lesemarkeModell';
 import { Select } from '../components/Select';
 import EtbFilterleiste, { type LeistenFilter } from '../etb/EtbFilterleiste';
@@ -328,20 +336,36 @@ export default function EtbPage() {
   const ordnung = useEtbOrdnung();
   const listenFilter = useMemo(() => etbListenFilter(filter, ordnung), [filter, ordnung]);
   const etbListenSchluessel = einsatzKeys.etbListe(einsatzId, listenFilter);
+  const qc = useQueryClient();
+  /*
+   * Höchststand des Buchs je Seite (LLH-2518, `etb/buchstandDerListe.ts`): nach Zeit trägt jede
+   * Seite den Stand der Lesemarke von vor ihrem Abruf. Die Achse nimmt ihn statt der Lesemarke,
+   * die einem eben committeten Nachtrag vorauseilen kann.
+   */
+  const [seitenstaende] = useState<Seitenstaende>(() => new WeakMap());
   const etbQuery = useInfiniteQuery({
     queryKey: etbListenSchluessel,
     // Die Casts tragen aus demselben Grund wie in `fensterJeOrdnung`: der Schlüssel trennt die
     // Caches der Ordnungen, ein Seitenparameter kommt nur zu seiner eigenen Ordnung zurück.
     queryFn: ({ pageParam }) =>
       ordnung === 'zeit'
-        ? listeEtb(einsatzId, {
-            ...listenFilter,
-            ...etbSeitenAbfrageZeit(pageParam as FensterParam<EtbZeitCursor>),
-          })
+        ? seiteMitStand(
+            seitenstaende,
+            () =>
+              lesemarkeVorAbruf(qc, einsatzKeys.etbLesemarke(einsatzId, !!filter.ohne_system), () =>
+                ladeEtbLesemarke(einsatzId, !!filter.ohne_system),
+              ),
+            () =>
+              listeEtb(einsatzId, {
+                ...listenFilter,
+                ...etbSeitenAbfrageZeit(pageParam as FensterParam<EtbZeitCursor>),
+              }),
+          )
         : listeEtb(einsatzId, {
             ...filter,
             ...etbSeitenAbfrage(pageParam as FensterParam<number>),
           }),
+    structuralSharing: teilenMitStaenden(seitenstaende),
     ...fensterJeOrdnung(ordnung),
   });
   useKopfAnnehmen(etbListenSchluessel, etbQuery.data, SEITENGROESSE);
@@ -460,7 +484,6 @@ export default function EtbPage() {
   const etbSeiten = etbQuery.data?.pages;
   const eintraege = useMemo(() => etbSeiten?.flat() ?? [], [etbSeiten]);
 
-  const qc = useQueryClient();
   const { message } = App.useApp();
   const [berichtigungZu, setBerichtigungZu] = useState<EtbEintragAnzeige | null>(null);
   /**
@@ -842,6 +865,21 @@ export default function EtbPage() {
    * eigene Zeile kurz „Neu“, anders als die Zählung des Servers.
    */
   const lesemarkeDaten = lesemarkeQuery.data;
+  /*
+   * Lesestand der Achse nach Zeit: gesichtet wie die Lesemarke, der Höchststand aber der, den die
+   * geladenen Seiten kennen (LLH-2518, `buchstandDerSeiten`), nicht der der Lesemarke selbst.
+   * Je Render gerechnet (wenige Seiten), nicht gemerkt: ein Abruf, der eine Seite unverändert
+   * lässt, hebt ihren Stand (`teilenMitStaenden`), ohne dass die Seiten ihre Identität ändern.
+   */
+  const buchstandDerListe = buchstandDerSeiten(etbSeiten, seitenstaende);
+  const lesestand = useMemo(
+    () =>
+      lesemarkeDaten && {
+        gesichtet_lfd_nr: lesemarkeDaten.gesichtet_lfd_nr,
+        hoechste_lfd_nr: buchstandDerListe,
+      },
+    [lesemarkeDaten, buchstandDerListe],
+  );
   const eigeneBenutzerId = benutzer?.id;
   const ungelesen = useMemo(
     () =>
@@ -1583,7 +1621,7 @@ export default function EtbPage() {
               lesemarke={lesemarkeLinie}
               ordnung={ordnung}
               ungelesen={ungelesen}
-              lesestand={lesemarkeDaten}
+              lesestand={lesestand}
               ladend={etbQuery.isLoading}
               fehler={etbNichtGeladen}
               leerText={leerInhalt}
