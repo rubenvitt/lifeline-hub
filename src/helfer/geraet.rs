@@ -13,6 +13,8 @@
 //!   Antrag und der Gerätename, damit der Admin weiß, wessen Handy das ist.
 //! - **Freischalten, Ablehnen, Sperren, Entsperren, Entfernen** durch den Admin der Organisation
 //!   ([`schalten`], [`entfernen`]). Ein abgelehnter Antrag wird gelöscht.
+//! - **Aufräumen** ([`unbenutzte_loeschen`], LLH-2454): der Aufbewahrungs-Purge löscht ein Gerät
+//!   12 Monate nach dem letzten Kontakt, außer es hat eine offene Helfer-Kopplung.
 //! - **Schlüssel an der Route:** [`HelferGeraetZugriff`] öffnet nur die Routen aus
 //!   [`HELFERGERAET_ROUTEN`] und nur einem freigeschalteten Gerät; [`HelferGeraetSelbst`] lässt
 //!   jeden Zustand durch und dient allein `GET /api/helper-devices/me`. Jede andere Route liest
@@ -528,6 +530,80 @@ pub fn spur_ziel(geraet_id: i64) -> String {
     format!("Helfergerät #{geraet_id}")
 }
 
+// ---------- Aufräumen ohne Kontakt ----------
+
+/// Monate ohne Kontakt, nach denen der Aufbewahrungs-Purge ein Helfergerät löscht (ADR-0153,
+/// LLH-2454).
+pub const OHNE_KONTAKT_MONATE: u32 = 12;
+
+/// Handelnder der Admin-Spur, wenn der Purge ein Gerät löscht (wie „Befehl am Server“).
+pub const AUFRAEUMEN_AKTEUR: &str = "Aufräumen nach 12 Monaten ohne Kontakt";
+
+/// Bedingung „ohne Kontakt seit [`OHNE_KONTAKT_MONATE`]“ für `helfer_geraet g`, mit `?1` = jetzt
+/// (DB-Format) und `?2` = Monats-Modifikator. Letzter Kontakt ist der jüngste Zeitpunkt aus
+/// Anfrage mit dem Schlüssel, offener Live-Verbindung des Helfer-Alarms (sie schreibt nur
+/// `live_verbunden_at`), Freischaltung bzw. Sperre und Antrag. Ein Gerät mit offener
+/// Helfer-Kopplung bleibt, wie alt sein letzter Kontakt auch ist.
+const OHNE_KONTAKT_SQL: &str = "\
+    max(COALESCE(g.zuletzt_gesehen_at, ''), COALESCE(g.live_verbunden_at, ''), \
+        COALESCE(g.geschaltet_at, ''), g.beantragt_at) < datetime(?1, ?2) \
+    AND NOT EXISTS (SELECT 1 FROM geraet_kopplung k \
+                    WHERE k.helfer_geraet_id = g.id AND k.ansicht = 'helfer' \
+                      AND k.widerrufen_at IS NULL AND k.laeuft_ab_at > ?1)";
+
+/// Löscht die Helfergeräte jeder Organisation, die seit [`OHNE_KONTAKT_MONATE`] keinen Kontakt
+/// hatten, in jedem Zustand (LLH-2454). Die Folgen sind die von [`entfernen`]. Je Gerät eine
+/// Transaktion mit dem Eintrag der Admin-Spur: Aktion „Helfergerät entfernt“, Ziel nur die
+/// Kennung ([`spur_ziel`]), als Handelnder [`AUFRAEUMEN_AKTEUR`]. Liefert die gelöschten Geräte
+/// als `(org_id, geraet_id)`; ein Gerät, das zwischen Auswahl und Löschen Kontakt hatte, bleibt.
+/// Ein Fehler an einem Gerät hält die übrigen nicht auf.
+pub async fn unbenutzte_loeschen(
+    pool: &SqlitePool,
+    jetzt: chrono::DateTime<chrono::Utc>,
+) -> Result<Vec<(i64, i64)>, AppError> {
+    let jetzt_s = crate::zeit::formatiere_utc(jetzt);
+    let frist = format!("-{OHNE_KONTAKT_MONATE} months");
+    let faellig: Vec<(i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT g.org_id, g.id FROM helfer_geraet g WHERE {OHNE_KONTAKT_SQL} ORDER BY g.id"
+    )))
+    .bind(&jetzt_s)
+    .bind(&frist)
+    .fetch_all(pool)
+    .await?;
+    let mut geloescht = Vec::with_capacity(faellig.len());
+    for (org_id, id) in faellig {
+        let ziel = spur_ziel(id);
+        let weg: Result<bool, AppError> = crate::write_retry!(pool, |conn| {
+            let n = sqlx::query(sqlx::AssertSqlSafe(format!(
+                "DELETE FROM helfer_geraet AS g WHERE g.id = ?3 AND {OHNE_KONTAKT_SQL}"
+            )))
+            .bind(&jetzt_s)
+            .bind(&frist)
+            .bind(id)
+            .execute(&mut *conn)
+            .await?
+            .rows_affected();
+            if n > 0 {
+                crate::auth::admin_audit::schreibe_ohne_akteur_tx(
+                    &mut *conn,
+                    crate::auth::admin_audit::AdminAktion::HelfergeraetEntfernt,
+                    org_id,
+                    AUFRAEUMEN_AKTEUR,
+                    crate::auth::admin_audit::Ziel::Helfergeraet(&ziel),
+                )
+                .await?;
+            }
+            Ok(n > 0)
+        });
+        match weg {
+            Ok(true) => geloescht.push((org_id, id)),
+            Ok(false) => {}
+            Err(e) => tracing::warn!(geraet_id = id, "Helfergerät nicht aufgeräumt: {e}"),
+        }
+    }
+    Ok(geloescht)
+}
+
 // ---------- Liste und Ziele des Geräts ----------
 
 /// Ein laufender Einsatz in der Liste eines Helfergeräts (ADR-0153): nur Stichwort, Ort, Beginn
@@ -1040,6 +1116,207 @@ mod tests {
         .unwrap();
         assert_eq!(name, "Helfer-App · iPhone 13");
         assert_eq!((sys.as_str(), org.as_str(), org_id), ("keiner", "keine", 1));
+    }
+
+    /// Stichtag der Aufräum-Tests; die Grenze liegt bei 2026-12-17 12:00:00.
+    fn stichtag() -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::parse_from_rfc3339("2027-12-17T12:00:00Z")
+            .unwrap()
+            .to_utc()
+    }
+
+    async fn org(pool: &SqlitePool) {
+        sqlx::query("INSERT INTO organisation (id, name) VALUES (1, 'Test-Orga')")
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    /// Ein Gerät mit Namen „Anna“ und Gerätenamen „iPhone 13“, Zeitpunkte wie angegeben.
+    async fn geraet_mit(
+        pool: &SqlitePool,
+        zustand: &str,
+        beantragt: &str,
+        geschaltet: Option<&str>,
+        gesehen: Option<&str>,
+        live: Option<&str>,
+    ) -> i64 {
+        sqlx::query_scalar(
+            "INSERT INTO helfer_geraet (org_id, schluessel_hash, name_bei_antrag, geraetename, \
+                geteilt, zustand, beantragt_at, geschaltet_at, zuletzt_gesehen_at, \
+                live_verbunden_at) \
+             VALUES (1, lower(hex(randomblob(16))), 'Anna', 'iPhone 13', 0, ?, ?, ?, ?, ?) \
+             RETURNING id",
+        )
+        .bind(zustand)
+        .bind(beantragt)
+        .bind(geschaltet)
+        .bind(gesehen)
+        .bind(live)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    async fn vorhanden(pool: &SqlitePool) -> Vec<i64> {
+        sqlx::query_scalar("SELECT id FROM helfer_geraet ORDER BY id")
+            .fetch_all(pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn ohne_kontakt_seit_12_monaten_geloescht_mit_kontakt_bleibt() {
+        let pool = crate::db::test_pool().await;
+        org(&pool).await;
+        let alt = "2026-01-02 08:00:00";
+        // Gelöscht: letzter Kontakt 12 Monate und einen Tag zurück, in jedem Zustand.
+        let gesehen_alt = geraet_mit(
+            &pool,
+            "freigeschaltet",
+            alt,
+            Some(alt),
+            Some("2026-12-16 12:00:00"),
+            None,
+        )
+        .await;
+        let antrag_alt = geraet_mit(&pool, "beantragt", alt, None, None, None).await;
+        let gesperrt_alt = geraet_mit(&pool, "gesperrt", alt, Some(alt), None, None).await;
+        // Bleibt: Kontakt vor 11 Monaten, über den Schlüssel, die Live-Verbindung oder ein
+        // Entsperren; ebenso ein Gerät knapp innerhalb der Frist.
+        let gesehen_jung = geraet_mit(
+            &pool,
+            "freigeschaltet",
+            alt,
+            Some(alt),
+            Some("2027-01-17 12:00:00"),
+            None,
+        )
+        .await;
+        let live_jung = geraet_mit(
+            &pool,
+            "freigeschaltet",
+            alt,
+            Some(alt),
+            Some(alt),
+            Some("2027-12-01 18:00:00"),
+        )
+        .await;
+        let entsperrt_jung = geraet_mit(
+            &pool,
+            "freigeschaltet",
+            alt,
+            Some("2027-03-01 09:00:00"),
+            None,
+            None,
+        )
+        .await;
+        let knapp = geraet_mit(&pool, "beantragt", "2026-12-17 12:00:01", None, None, None).await;
+
+        let weg = unbenutzte_loeschen(&pool, stichtag()).await.unwrap();
+        assert_eq!(
+            weg,
+            [(1, gesehen_alt), (1, antrag_alt), (1, gesperrt_alt)],
+            "gelöscht"
+        );
+        assert_eq!(
+            vorhanden(&pool).await,
+            [gesehen_jung, live_jung, entsperrt_jung, knapp]
+        );
+
+        // Spur je Gerät: nur die Kennung, kein Name, keine Person als Handelnder.
+        let spur: Vec<(String, Option<i64>, String, String, i64)> = sqlx::query_as(
+            "SELECT aktion, akteur_id, akteur_name, ziel, org_id FROM admin_audit ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let erwartet: Vec<_> = [gesehen_alt, antrag_alt, gesperrt_alt]
+            .into_iter()
+            .map(|id| {
+                (
+                    "helfergeraet_entfernt".to_string(),
+                    None,
+                    AUFRAEUMEN_AKTEUR.to_string(),
+                    format!("Helfergerät #{id}"),
+                    1,
+                )
+            })
+            .collect();
+        assert_eq!(spur, erwartet);
+        let mit_namen: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM admin_audit WHERE COALESCE(detail, '') || ziel || akteur_name \
+             LIKE '%Anna%' OR COALESCE(detail, '') || ziel || akteur_name LIKE '%iPhone%'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(mit_namen, 0);
+
+        // Ein zweiter Lauf findet nichts mehr.
+        assert!(unbenutzte_loeschen(&pool, stichtag())
+            .await
+            .unwrap()
+            .is_empty());
+    }
+
+    #[tokio::test]
+    async fn offene_helfer_kopplung_haelt_das_geraet() {
+        let pool = crate::db::test_pool().await;
+        org(&pool).await;
+        let einsatz: i64 = sqlx::query_scalar(
+            "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'Lage') RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let alt = "2026-01-02 08:00:00";
+        let mut ids = Vec::new();
+        // Offen, widerrufen, abgelaufen.
+        for (konto, widerrufen, ablauf) in [
+            (11, None, "2028-01-01 00:00:00"),
+            (12, Some("2027-12-10 10:00:00"), "2028-01-01 00:00:00"),
+            (13, None, "2027-12-17 11:59:59"),
+        ] {
+            let g = geraet_mit(&pool, "freigeschaltet", alt, Some(alt), Some(alt), None).await;
+            sqlx::query(
+                "INSERT INTO benutzer (id, org_id, anzeigename, benutzername, passwort_hash) \
+                 VALUES (?, 1, 'Helfer', ?, 'x')",
+            )
+            .bind(konto)
+            .bind(format!("helfer-{konto}"))
+            .execute(&pool)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, \
+                 erstellt_von, erstellt_at, laeuft_ab_at, helfer_zustand, helfer_geraet_id, \
+                 widerrufen_at) \
+                 VALUES (?, ?, 'helfer', 'Anna', ?, ?, ?, 'aktiv', ?, ?)",
+            )
+            .bind(einsatz)
+            .bind(konto)
+            .bind(konto)
+            .bind(alt)
+            .bind(ablauf)
+            .bind(g)
+            .bind(widerrufen)
+            .execute(&pool)
+            .await
+            .unwrap();
+            ids.push(g);
+        }
+
+        let weg = unbenutzte_loeschen(&pool, stichtag()).await.unwrap();
+        assert_eq!(weg, [(1, ids[1]), (1, ids[2])]);
+        assert_eq!(vorhanden(&pool).await, [ids[0]]);
+        // Die Kopplungen bleiben, nur ohne Gerät (wie beim Entfernen durch den Admin).
+        let kopplungen: Vec<Option<i64>> =
+            sqlx::query_scalar("SELECT helfer_geraet_id FROM geraet_kopplung ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(kopplungen, [Some(ids[0]), None, None]);
     }
 
     #[test]
