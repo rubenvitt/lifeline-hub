@@ -28,6 +28,7 @@ import dev.rubeen.lifeline.helferkern.offene
 import dev.rubeen.lifeline.kern.ServerAdresse
 import java.time.Duration
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -665,6 +666,100 @@ class HelferModellTest {
         assertFalse(vorgabe.orten)
         assertTrue(vorgabe.empfangen)
         assertFalse((dienste.anfragen("beitreten").single().body as Beitreten).track)
+    }
+
+    // Ende mit dem Grund der Heimat (LLH-2455)
+
+    private fun selbstMitEnde(grund: String?) = Rueckmeldung(
+        200,
+        """{"state":"approved","org_name":"DRK","shared":false,"last_end_reason":${grund?.let { "\"$it\"" } ?: "null"}}""",
+    )
+
+    /** Über „Ich bin dabei“ gekoppelt, wartet auf die Bestätigung. */
+    private fun dabeiGekoppelt(dienste: Probedienste): HelferModell {
+        dienste.antworten["katalog"] = Rueckmeldung(200, "[]")
+        dienste.antworten["einsaetze"] = Rueckmeldung(200, EINSAETZE)
+        dienste.antworten["heimatZiele"] = Rueckmeldung(200, ZIELE)
+        dienste.antworten["beitreten"] = Rueckmeldung(201, zustand("unbestaetigt"))
+        val m = mit(dienste)
+        m.aktualisiereZuhause()
+        warte()
+        m.dabei(m.einsaetze!!.first())
+        warte()
+        m.beitreten()
+        warte()
+        assertEquals(Phase.Unbestaetigt, m.phase)
+        assertEquals(true, dienste.sitzung?.ueberHeimat)
+        return m
+    }
+
+    @Test
+    fun `endet eine Kopplung aus Ich bin dabei ohne Grund, nennt die Seite Beendet den Grund der Heimat`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
+        val m = dabeiGekoppelt(dienste)
+        dienste.antworten["selbst"] = selbstMitEnde("lead_changed")
+        dienste.antworten["zustand"] = Rueckmeldung(401, "")
+        val vorher = dienste.anfragen("selbst").size
+        runBlocking { m.aktualisiereZustand() }
+        warte()
+        assertEquals(Phase.Beendet(Grund.FUEHRUNG_GEWECHSELT), m.phase)
+        val frage = dienste.anfragen("selbst").drop(vorher).single()
+        assertEquals("an der Heimat, mit dem Geräteschlüssel", heimatServer, frage.server)
+        assertEquals("llh_hg_geheim", frage.schluessel)
+        assertNull("die Kopplung ist abgeräumt", dienste.sitzung)
+    }
+
+    @Test
+    fun `ohne gemerkten Grund oder ohne Antwort der Heimat bleibt das allgemeine Ende`() {
+        for (selbst in listOf(selbstMitEnde(null), Rueckmeldung.NETZFEHLER, Rueckmeldung(401, ""))) {
+            val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
+            val m = dabeiGekoppelt(dienste)
+            dienste.antworten["selbst"] = selbst
+            dienste.antworten["zustand"] = Rueckmeldung(401, "")
+            runBlocking { m.aktualisiereZustand() }
+            warte()
+            assertEquals("$selbst", Phase.Beendet(Grund.ENTFERNT), m.phase)
+        }
+    }
+
+    @Test
+    fun `nach einem Neustart fragt die App die Heimat nur fuer eine Kopplung aus Ich bin dabei`() {
+        for (ueberHeimat in listOf(true, false)) {
+            val dienste = Probedienste(
+                heimat = freigeschaltet(),
+                profil = Profil("Max"),
+                sitzung = Sitzung(heimatServer, "lifeline_sid=probe", ueberHeimat),
+            )
+            dienste.antworten["selbst"] = selbstMitEnde("incident_closed")
+            dienste.antworten["zustand"] = Rueckmeldung(401, "")
+            val m = mit(dienste)
+            warte()
+            val erwartet = if (ueberHeimat) Grund.EINSATZ_BEENDET else Grund.ENTFERNT
+            assertEquals("über die Heimat: $ueberHeimat", Phase.Beendet(erwartet), m.phase)
+            if (!ueberHeimat) assertTrue(dienste.anfragen("selbst").isEmpty())
+        }
+    }
+
+    @Test
+    fun `eine Kopplung aus dem Einsatz-QR fragt die Heimat nach dem Ende nicht`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max Mustermann"))
+        dienste.antworten["ziele"] = Rueckmeldung(200, ZIELE)
+        dienste.antworten["einloesen"] = Rueckmeldung(201, zustand("unbestaetigt"))
+        val m = mit(dienste)
+        m.gescannt("https://hub.musterstadt.example/helfer#ab12cd34")
+        warte()
+        m.gewaehltesZiel = m.zielliste!!.targets.first()
+        m.anmelden()
+        warte()
+        assertEquals(Phase.Unbestaetigt, m.phase)
+        assertEquals(false, dienste.sitzung?.ueberHeimat)
+        dienste.antworten["selbst"] = selbstMitEnde("lead_changed")
+        dienste.antworten["zustand"] = Rueckmeldung(401, "")
+        val vorher = dienste.anfragen("selbst").size
+        runBlocking { m.aktualisiereZustand() }
+        warte()
+        assertEquals(Phase.Beendet(Grund.ENTFERNT), m.phase)
+        assertEquals("die Heimat merkt sich womöglich eine ältere Kopplung", vorher, dienste.anfragen("selbst").size)
     }
 
     @Test

@@ -1,23 +1,21 @@
-/// Warum eine Anmeldung endete; die App zeigt den Text auf dem Bildschirm „Beendet“ (Spec „Die
-/// Helfer-App“, Bildschirm 5).
+/// Warum eine Anmeldung endete; die App zeigt `titel` und `text` auf dem Bildschirm „Beendet“ (Spec
+/// „Die Helfer-App“, Bildschirm 5). Die Texte stehen in `Anzeige` (Wächter `helfer-einrichtung.json`).
 public enum Grund: String, Sendable, CaseIterable {
     case einsatzBeendet
+    /// Auch das Ende ohne bekannten Grund (401 an der Kopplung), bis die Heimat ihn nennt
+    /// (`Ereignis.endeErklaert`).
     case entfernt
     case abgelaufen
     case abgelehnt
     case abgemeldet
+    /// Die Führung des Einsatzes ist gewechselt, Hub ↔ ELW (LLH-2392, LLH-2455).
+    case fuehrungGewechselt
 
     /// Grund aus `reason` des Servers (`HelferEndeGrund` in `src/helfer/anmeldung.rs`); `nil` für
     /// einen unbekannten Wert.
     public init?(wire: String) {
-        switch wire {
-        case "incident_closed": self = .einsatzBeendet
-        case "revoked": self = .entfernt
-        case "expired": self = .abgelaufen
-        case "rejected": self = .abgelehnt
-        case "signed_out": self = .abgemeldet
-        default: return nil
-        }
+        guard let grund = Grund.allCases.first(where: { $0.wire == wire }) else { return nil }
+        self = grund
     }
 
     /// Wire-Wert von `reason` (Gegenstück zu `init?(wire:)`).
@@ -28,28 +26,31 @@ public enum Grund: String, Sendable, CaseIterable {
         case .abgelaufen: "expired"
         case .abgelehnt: "rejected"
         case .abgemeldet: "signed_out"
+        case .fuehrungGewechselt: "lead_changed"
         }
     }
 
     /// Überschrift auf dem Bildschirm „Beendet“.
     public var titel: String {
         switch self {
-        case .einsatzBeendet: "Einsatz beendet"
-        case .entfernt: "Abgemeldet durch die Einsatzleitung"
-        case .abgelaufen: "Anmeldung abgelaufen"
-        case .abgelehnt: "Anmeldung abgelehnt"
-        case .abgemeldet: "Abgemeldet"
+        case .einsatzBeendet: Anzeige.endeEinsatzBeendet
+        case .entfernt: Anzeige.endeEntfernt
+        case .abgelaufen: Anzeige.endeAbgelaufen
+        case .abgelehnt: Anzeige.endeAbgelehnt
+        case .abgemeldet: Anzeige.endeAbgemeldet
+        case .fuehrungGewechselt: Anzeige.endeFuehrungGewechselt
         }
     }
 
     /// Erklärung unter der Überschrift.
     public var text: String {
         switch self {
-        case .einsatzBeendet: "Der Einsatz ist beendet. Die Ortung ist aus."
-        case .entfernt: "Die Einsatzleitung hat dich entfernt. Die Ortung ist aus."
-        case .abgelaufen: "Die Anmeldung ist abgelaufen. Die Ortung ist aus."
-        case .abgelehnt: "Die Einsatzleitung hat die Anmeldung abgelehnt. Die Ortung ist aus."
-        case .abgemeldet: "Du hast dich abgemeldet. Die Ortung ist aus."
+        case .einsatzBeendet: Anzeige.endeEinsatzBeendetText
+        case .entfernt: Anzeige.endeEntferntText
+        case .abgelaufen: Anzeige.endeAbgelaufenText
+        case .abgelehnt: Anzeige.endeAbgelehntText
+        case .abgemeldet: Anzeige.endeAbgemeldetText
+        case .fuehrungGewechselt: Anzeige.endeFuehrungGewechseltText
         }
     }
 }
