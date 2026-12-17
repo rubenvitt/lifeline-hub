@@ -373,14 +373,22 @@ export type EinsatzdatenPaneel = 'fuehrung' | 'einsatzort' | 'fuehrungsstelle';
 /**
  * Seite Einsatzdaten. `?paneel=` ist ein AUFTRAG (apply-then-clean): die Seite rollt zum genannten
  * Paneel, sobald es steht, und nimmt den Parameter aus der Adresse („Führung“, LLH-1850;
- * „Einsatzort“ und „Eigene Führungsstelle“, LLH-1815).
+ * „Einsatzort“ und „Eigene Führungsstelle“, LLH-1815). `?nicht_uebernommen=1` ist ebenfalls ein
+ * Auftrag, an das Hinweisband am Spiegel: es klappt „Nicht übernommen“ auf (LLH-2486, Sprung der
+ * Benachrichtigung „Änderungen nicht übernommen“, wie `benachrichtigung::text`).
  */
 export function einsatzdatenPfad(
   einsatzId: number,
-  opts: { paneel?: EinsatzdatenPaneel } = {},
+  opts: { paneel?: EinsatzdatenPaneel; nichtUebernommen?: boolean } = {},
 ): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'einsatzdaten'), { paneel: opts.paneel });
+  return mitQuery(einsatzModulPfad(einsatzId, 'einsatzdaten'), {
+    paneel: opts.paneel,
+    [NICHT_UEBERNOMMEN_PARAM]: opts.nichtUebernommen ? 1 : undefined,
+  });
 }
+
+/** Auftrag an das Hinweisband am Spiegel: „Nicht übernommen“ aufklappen (LLH-2486). */
+export const NICHT_UEBERNOMMEN_PARAM = 'nicht_uebernommen';
 
 /**
  * Material des Einsatzes (`MaterialPage`); Sprungziel des Sperrgrunds im UHS-Materialreiter.

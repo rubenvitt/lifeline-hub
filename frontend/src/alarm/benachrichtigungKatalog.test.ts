@@ -86,6 +86,24 @@ describe('Katalog der Benachrichtigungsarten', () => {
     ).toBe('/einsaetze/4/einstellungen/speicher');
   });
 
+  // LLH-2486: der Hinweis trägt seinen Ausweg, die Liste „Nicht übernommen“ im Band.
+  it('springt bei „Änderungen nicht übernommen“ zur aufgeklappten Liste', () => {
+    expect(BENACHRICHTIGUNG_ARTEN.bruchstelle_offen).toMatchObject({
+      name: 'Änderungen nicht übernommen',
+      stufe: 'hinweis',
+      org: false,
+      einstellbar: true,
+    });
+    expect(
+      ersatzPfad({
+        art: 'bruchstelle_offen',
+        bezug_typ: 'einsatz',
+        bezug_id: 4,
+        einsatz_id: 4,
+      }),
+    ).toBe('/einsaetze/4/einsatzdaten?nicht_uebernommen=1');
+  });
+
   describe('Störung einer Anbindung (LLH-2026)', () => {
     const ARTEN = ['adapter_eingriff', 'adapter_gestoert', 'adapter_wieder_ok'] as const;
 

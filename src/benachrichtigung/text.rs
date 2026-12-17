@@ -67,6 +67,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::AdapterWiederOk => "Anbindung läuft wieder",
         BenachrichtigungArt::AufbewahrungOhneFrist => "Einsatz ohne Aufbewahrungsfrist",
         BenachrichtigungArt::EinsatzleitungNotweg => "Weitere Einsatzverwaltung im Notweg bestimmt",
+        BenachrichtigungArt::BruchstelleOffen => "Änderungen nicht übernommen",
     }
 }
 
@@ -905,6 +906,10 @@ async fn bilden_markiert(
     } else if art == BenachrichtigungArt::AufbewahrungOhneFrist {
         // Die Frist trägt der Einsatz selbst ein (LLH-2277), wie `einsatzEinstellungenPfad`.
         format!("/einsaetze/{einsatz_id}/einstellungen/aufbewahrung")
+    } else if art == BenachrichtigungArt::BruchstelleOffen {
+        // Ein Hinweis trägt seinen Ausweg (LLH-2486): das Band klappt „Nicht übernommen“ auf, wie
+        // `einsatzdatenPfad(…, { nichtUebernommen: true })`.
+        format!("/einsaetze/{einsatz_id}/einsatzdaten?nicht_uebernommen=1")
     } else if art == BenachrichtigungArt::SpeicherKontingent {
         // Die Sektion „Speicher“ zeigt die Belegung und wohin man zum Aufräumen geht (LLH-2459),
         // wie `einsatzEinstellungenPfad`.

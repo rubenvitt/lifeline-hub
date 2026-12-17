@@ -857,6 +857,13 @@ Abgleich beendet oder der Einsatz abgeschlossen, bleibt
 die Liste lesbar und Verwerfen möglich; stellen lässt sich dann nichts mehr. Nach dem Löschen
 oder Schwärzen des Einsatzes ist die Liste leer.
 
+Nach der Nachbereitung löscht ein ELW seine Spiegel (siehe „Aufbewahrung“). Ein Spiegel mit
+nicht übernommenen Änderungen bleibt so lange stehen, bis jede gestellt oder verworfen ist; das
+Hinweisband nennt dann hinter der Zahl „Nachbereitung vorbei“. Die Einsatzleitung bekommt dazu
+einmal die Benachrichtigung „Änderungen nicht übernommen“, die die Liste aufklappt. Ist die letzte
+Änderung geklärt, löscht der ELW den Spiegel innerhalb von zehn Minuten. Hat die führende
+Installation den Einsatz selbst gelöscht, geht der Spiegel sofort, samt allem Aufgehobenen.
+
 ### Hinweise an einer Kopplung
 
 „Update nötig“ heißt, die Programmstände liegen zu weit auseinander; Melden geht weiter, sonst

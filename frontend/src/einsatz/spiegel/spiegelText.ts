@@ -95,6 +95,23 @@ export function bruchText(s: Pick<EinsatzSpiegelAnzeige, 'bruchstelle'>): string
   return `${s.bruchstelle} ${s.bruchstelle === 1 ? 'Änderung' : 'Änderungen'} nicht übernommen`;
 }
 
+/**
+ * Marke am Zähler der Bruchstelle (LLH-2486): Die Nachbereitung ist vorbei, und nur die offenen
+ * Erfassungen halten den Spiegel noch. Nach dem Nachreichen oder Verwerfen der letzten räumt die
+ * Instanz ihn ab. Ohne offene Erfassung, ohne Nachbereitung, an einem beendeten Spiegel
+ * (Widerruf, er bleibt ohnehin) und an einem eingespielten Archiv nichts. `jetzt` nach der
+ * Serveruhr (`useMinutenTakt`).
+ */
+export function nachbereitungVorbei(
+  s: Pick<EinsatzSpiegelAnzeige, 'bruchstelle' | 'beendet' | 'archiv_bis'>,
+  nachbereitungBis: string | null | undefined,
+  jetzt: number,
+): boolean {
+  if (!s.bruchstelle || s.beendet || s.archiv_bis || !nachbereitungBis) return false;
+  const bis = dayjs.utc(nachbereitungBis);
+  return bis.isValid() && jetzt >= bis.valueOf();
+}
+
 /** Was beantragt wurde, als Wort; Arten wie in der Warteschlange. */
 const ART_WORT: Readonly<Record<string, string>> = {
   etb: 'ETB-Eintrag',
