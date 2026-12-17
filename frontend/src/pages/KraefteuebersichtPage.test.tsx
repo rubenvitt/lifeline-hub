@@ -883,6 +883,38 @@ describe('KraefteuebersichtPage — Druck (LLH-2241 D9)', () => {
   });
 });
 
+describe('KraefteuebersichtPage — Ausfall an einem Mittel ohne Einheit (LLH-2460)', () => {
+  /** Ein Fahrzeug ohne Einheit in S6, wie es der Überblick in „Ohne Abschnitt“ zählt. */
+  function mitFahrzeugOhneEinheit() {
+    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([
+      {
+        ...FAHRZEUG_F1,
+        einheit_id: null,
+        funkrufname: 'Rotkreuz Musterstadt 85-2',
+        fahrzeugtyp: 'KTW',
+        status_id: 106,
+        status_kategorie: 'nicht_verfuegbar',
+      },
+    ]);
+  }
+
+  it('der Sprung aus dem Überblick trifft den Hinweis unter „Nicht eingeteilt“, „Ansehen“ öffnet das Fahrzeug', async () => {
+    mitFahrzeugOhneEinheit();
+    setupMitSprung('?sicht=aufmerksamkeit');
+    const hinweis = await screen.findByText('KTW 85-2 nicht einsatzbereit');
+    const zeile = hinweis.closest<HTMLElement>('[data-lfh="tafel-hinweis"]')!;
+    expect(zeile.closest('[data-lfh="tafel-nicht-eingeteilt"]')).not.toBeNull();
+    expect(zeile).toHaveAttribute('data-treffer', 'true');
+    expect(zeile).not.toHaveAttribute('data-gedaempft');
+    // Die Zahl der Frage passt zum Grund „1 Ausfall“ im Überblick.
+    expect(fragenZahl(await frage(/^Ausfall/))).toHaveTextContent('1');
+    await userEvent.click(within(zeile).getByRole('button', { name: /ansehen/ }));
+    await waitFor(() =>
+      expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/fahrzeuge?fahrzeug=30'),
+    );
+  });
+});
+
 describe('KraefteuebersichtPage — Rückmeldung am Hinweis erfassen (LLH-2274)', () => {
   it('„Keine Rückmeldung“ auf der Karte öffnet die vorbelegte Erfassung', async () => {
     mitEinheit();

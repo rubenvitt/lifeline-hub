@@ -1,7 +1,12 @@
 import type { AbrufZustand } from '../../api/abrufZustand';
 import { dauer } from '../../anzeige/dauer';
 import type { EinsatzPersonal, StatusKategorie } from '../../api/types';
-import { einheitZeilen, type RasterZeile, type RueckmeldungAnzeige } from '../meldebildRaster';
+import {
+  einheitZeilen,
+  OHNE_EINHEIT_SCHLUESSEL,
+  type RasterZeile,
+  type RueckmeldungAnzeige,
+} from '../meldebildRaster';
 import { istFrei } from '../meldebild/einheitenliste';
 import type { Hinweis } from '../meldebild/hinweise';
 import type { ErwarteteZeile } from '../erwartet';
@@ -44,6 +49,11 @@ export interface FrageTreffer {
   einheitIds: ReadonlySet<number>;
   personalIds: ReadonlySet<number>;
   nachforderungIds: ReadonlySet<number>;
+  /**
+   * Mittel ohne Einheit (`ef-`, `ep-`, `em-<id>`), deren Hinweis unter „Nicht eingeteilt“ trifft
+   * (LLH-2460); sie haben keine Karte, die hervorgehoben werden könnte.
+   */
+  mittelKeys: ReadonlySet<string>;
 }
 
 export interface FrageWert extends FrageTreffer {
@@ -81,6 +91,7 @@ const LEER: FrageTreffer = {
   einheitIds: new Set(),
   personalIds: new Set(),
   nachforderungIds: new Set(),
+  mittelKeys: new Set(),
 };
 
 function ohneDaten(zustand: AbrufZustand, quelle: string): FrageWert {
@@ -225,9 +236,19 @@ export function werteFragen(e: FragenEingabe): Record<FrageSchluessel, FrageWert
         ids.add(z.einheitId);
       }
     }
+    // Mittel ohne Einheit (LLH-2460): der Überblick zählt ihren Ausfall in „Ohne Abschnitt“ und die
+    // Alarmzeile nennt „Ohne Einheit“; die Tafel trifft ihre Hinweise unter „Nicht eingeteilt“.
+    const mittelKeys = new Set<string>();
+    for (const h of e.hinweise.get(OHNE_EINHEIT_SCHLUESSEL) ?? []) {
+      if (!AUSFALL.has(h.art) || h.mittelKey == null) continue;
+      mittel.push(ausfallMittel(h));
+      mittelKeys.add(h.mittelKey);
+      if (h.mittelKey.startsWith('ep-')) personen.add(Number(h.mittelKey.slice(3)));
+    }
     return wert(mittel.length, ersterUndRest(mittel), 'alarm', {
       einheitIds: ids,
       personalIds: personen,
+      mittelKeys,
     });
   };
 
@@ -272,13 +293,15 @@ export function aktiveTreffer(
   const einheitIds = new Set<number>();
   const personalIds = new Set<number>();
   const nachforderungIds = new Set<number>();
+  const mittelKeys = new Set<string>();
   for (const f of aktiv) {
     const w = werte[f];
     w.einheitIds.forEach((id) => einheitIds.add(id));
     w.personalIds.forEach((id) => personalIds.add(id));
     w.nachforderungIds.forEach((id) => nachforderungIds.add(id));
+    w.mittelKeys.forEach((k) => mittelKeys.add(k));
   }
-  return { einheitIds, personalIds, nachforderungIds };
+  return { einheitIds, personalIds, nachforderungIds, mittelKeys };
 }
 
 /**

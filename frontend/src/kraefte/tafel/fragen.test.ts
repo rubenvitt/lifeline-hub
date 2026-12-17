@@ -4,7 +4,11 @@ import type { EinheitStatus } from '../../api/types';
 import type { ErwarteteZeile } from '../erwartet';
 import type { Hinweis } from '../meldebild/hinweise';
 import { testZeile } from '../meldebild/testZeile';
-import type { RasterZeile, RueckmeldungAnzeige } from '../meldebildRaster';
+import {
+  OHNE_EINHEIT_SCHLUESSEL,
+  type RasterZeile,
+  type RueckmeldungAnzeige,
+} from '../meldebildRaster';
 import {
   aktiveTreffer,
   personenTreffer,
@@ -122,6 +126,35 @@ describe('werteFragen (LLH-2540)', () => {
     expect(w.ausfall.zusatz).toBe('Beispiel L. +1');
     expect([...w.ausfall.einheitIds].sort()).toEqual([2, 3]);
     expect([...w.ausfall.personalIds]).toEqual([10]);
+  });
+
+  it('„Ausfall“ zählt Fahrzeuge und Personen ohne Einheit mit, Material nicht (LLH-2460)', () => {
+    const w = werteFragen(
+      eingabe({
+        raster: [
+          eh(1, { einheitStatus: status('verfuegbar') }),
+          testZeile({ key: OHNE_EINHEIT_SCHLUESSEL, art: 'einheit', bezeichnung: 'Ohne Einheit' }),
+        ],
+        hinweise: new Map([
+          ['eh-1', [hinweis('ausfall_fahrzeug', 'RTW 83-1 nicht einsatzbereit', 'ef-7')]],
+          [
+            OHNE_EINHEIT_SCHLUESSEL,
+            [
+              hinweis('ausfall_fahrzeug', 'KTW 85-2 nicht einsatzbereit', 'ef-8'),
+              hinweis('ausfall_person', 'Frei P. ausgefallen', 'ep-12'),
+              { ...hinweis('material', 'Material: Trage, defekt', 'em-3'), rolle: 'achtung' },
+            ],
+          ],
+        ]),
+      }),
+    );
+    expect(w.ausfall.zahl).toBe(3);
+    expect(w.ausfall.zusatz).toBe('RTW 83-1 +2');
+    expect([...w.ausfall.einheitIds]).toEqual([1]);
+    expect([...w.ausfall.personalIds]).toEqual([12]);
+    expect([...w.ausfall.mittelKeys]).toEqual(['ef-8', 'ep-12']);
+    const t = aktiveTreffer(w, new Set(['rueckmeldung', 'abloesung', 'ausfall'] as const));
+    expect([...(t?.mittelKeys ?? [])]).toEqual(['ef-8', 'ep-12']);
   });
 
   it('„Erwartet“ summiert die Restmengen und nennt Art und Zeit der ersten', () => {
