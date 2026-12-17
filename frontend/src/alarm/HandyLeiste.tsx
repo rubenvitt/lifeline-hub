@@ -1,6 +1,7 @@
 import { Button, theme } from 'antd';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { FOKUSABSTAND_HANDY_LEISTE } from '../components/fokusabstandUnten';
 import { useRollen } from '../components/instrument/rollenwerte';
 import { useBandAbstand } from '../components/untereLeiste';
 import { useViewport } from '../components/useViewport';
@@ -49,11 +50,15 @@ export default function HandyLeiste({
   const { istSchmal } = useViewport();
   const tippt = useFokusInEingabe();
   const { eintraege } = useAlarmZone();
+  const hatInhalt = istSchmal && (eintraege.length > 0 || eingaenge > 0);
+  // Abstand der Oberkante vom unteren Rand; bleibt beim Einklappen auf dem letzten Stand.
+  const [oben, setOben] = useState(LEISTE_HOEHE);
+  useFokusabstandHandyLeiste(hatInhalt ? oben : null);
   if (!istSchmal) return null;
   const alarme = eintraege.filter((e) => e.stufe === 'alarm');
   const hinweise = eintraege.filter((e) => e.stufe !== 'alarm');
   // Beim Tippen hält nur ein Alarm die Leiste; sonst braucht sie Neues.
-  if (tippt ? alarme.length === 0 : eintraege.length === 0 && eingaenge === 0) return null;
+  if (tippt ? alarme.length === 0 : !hatInhalt) return null;
   // Eigene Komponente: `useBandAbstand` misst ab dem Einhängen der Leiste. Stünde der Hook hier,
   // läse er die Ref schon, solange die Leiste noch nichts zeigt, und rückte später nicht nach.
   return (
@@ -67,8 +72,36 @@ export default function HandyLeiste({
       tippt={tippt}
       alarme={alarme}
       hinweise={hinweise.length}
+      beiLage={setOben}
     />
   );
+}
+
+/**
+ * Fokusabstand zur Leiste (LLH-2521, WCAG 2.4.11 „Focus Not Obscured“): solange die Leiste etwas
+ * zu zeigen hat, steht der Abstand ihrer Oberkante vom unteren Rand als
+ * {@link FOKUSABSTAND_HANDY_LEISTE} an `<html>`, und `index.css` hält ihn beim Fokus-Scroll frei.
+ * Vorher rollte der Browser ein getabbtes Ziel nur bis an den Fensterrand, hinter die Leiste
+ * (Unterkunft planen, 390 px: „Abzug hinzufügen“ ganz verdeckt).
+ *
+ * Die LAGE, nicht nur die Höhe: über einer unteren Leiste der Seite und über „Nach oben“ im ETB
+ * steht sie höher (`useBandAbstand`). Die Regeln in `index.css` nehmen das Größere aus ihrem und
+ * dem Abstand der Seite, statt beide zu addieren; doppelt gepolstert wird so nicht.
+ *
+ * Gesetzt wird schon, wenn die Leiste etwas hat, nicht erst, wenn sie steht: beim Tippen klappt
+ * sie ein, und tabbt man aus einem Feld auf einen Knopf, rollt der Browser den Knopf, bevor die
+ * Leiste wieder erscheint. Ohne den Abstand läge er dann genau unter ihr. Eingeklappt gilt die
+ * zuletzt gemessene Lage.
+ */
+function useFokusabstandHandyLeiste(oben: number | null) {
+  useLayoutEffect(() => {
+    if (oben === null) return undefined;
+    const wurzel = document.documentElement;
+    wurzel.style.setProperty(FOKUSABSTAND_HANDY_LEISTE, `${oben}px`);
+    return () => {
+      wurzel.style.removeProperty(FOKUSABSTAND_HANDY_LEISTE);
+    };
+  }, [oben]);
 }
 
 function Leiste({
@@ -78,6 +111,7 @@ function Leiste({
   tippt,
   alarme,
   hinweise,
+  beiLage,
 }: {
   einsatzId: number;
   eingaenge: number;
@@ -85,12 +119,15 @@ function Leiste({
   tippt: boolean;
   alarme: readonly ZonenEintrag[];
   hinweise: number;
+  /** Meldet den Abstand der Oberkante vom unteren Rand (Fokusabstand, LLH-2521). */
+  beiLage: (oben: number) => void;
 }) {
   const { token } = theme.useToken();
   const { rollen } = useRollen();
   const ref = useRef<HTMLElement>(null);
   const rand = 0;
   const abstand = useBandAbstand(ref, rand);
+  useLayoutEffect(() => beiLage(LEISTE_HOEHE + abstand), [abstand, beiLage]);
   const alarm = alarme.length > 0;
 
   const juengster = alarme[alarme.length - 1];
