@@ -29,6 +29,11 @@ pub struct MassnahmeBody {
     /// Namentliche Bestätigung am Gerät (LFH-1046): Kennung in `einsatz_personal`.
     #[serde(default)]
     pub bestaetigt_personal_id: Option<i64>,
+    /// Erfassung am Gerät (LLH-2466): `zeitpunkt_at` ist hier die Durchführung, nicht die
+    /// Erfassung. Wird nicht gespeichert; eine inzwischen entlassene Kraft bestätigt weiter, wenn
+    /// sie zur Durchführung **oder** zu dieser Zeit eingesetzt war ([`erfassung_am_geraet`]).
+    #[serde(default)]
+    pub erfasst_at: Option<String>,
     /// Idempotenzschlüssel der Offline-Queue (LLH-1138).
     #[serde(default)]
     pub client_id: Option<String>,
@@ -65,14 +70,20 @@ pub async fn erfassen(
         body.zeitpunkt_at.as_deref(),
         chrono::Utc::now(),
     )?;
+    // Die Erfassung am Gerät; ohne Angabe (vorgemerkt vor LLH-2466) gilt nur die Durchführung.
+    let erfasst_at = erfassung_am_geraet(body.erfasst_at.as_deref(), chrono::Utc::now())?;
     fordere_angetroffen(&person, "keine Maßnahme")?;
-    // Zur Durchführung (D7): eine danach entlassene Kraft bestätigt weiter.
+    // Zur Durchführung oder zur Erfassung (D7, LLH-2466): eine danach entlassene Kraft bestätigt
+    // weiter, auch wenn die Durchführung vor ihrer Einsatzzeit liegt (vor der Alarmzeit).
+    let zeiten: Vec<&str> = std::iter::once(zeitpunkt_at.as_str())
+        .chain(erfasst_at.as_deref())
+        .collect();
     let bestaetigung = crate::geraet::bestaetigung::aufloesen(
         &state.pool,
         ctx.geraet.as_ref(),
         einsatz_id,
         body.bestaetigt_personal_id,
-        Some(&zeitpunkt_at),
+        &zeiten,
     )
     .await?;
     let massnahme = massnahme_repo::anlegen(
@@ -94,6 +105,24 @@ pub async fn erfassen(
     // heraus“).
     sse_person(&state, einsatz_id, person_id);
     Ok((StatusCode::CREATED, Json(massnahme)))
+}
+
+/// Die Erfassung am Gerät (LLH-2466): unlesbar 400, eine Zukunft wird auf `jetzt` gekappt statt
+/// abgewiesen. Die Zeit entscheidet nur, ob eine inzwischen entlassene Kraft noch bestätigt; „jetzt“
+/// ist dafür die strengere Prüfung, und eine vorgehende Geräteuhr soll die Maßnahme nicht
+/// aufhalten. Leer oder fehlend: `None`.
+fn erfassung_am_geraet(
+    eingabe: Option<&str>,
+    jetzt: chrono::DateTime<chrono::Utc>,
+) -> Result<Option<String>, AppError> {
+    let Some(roh) = eingabe.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let zeit = crate::etb::normalisiere_zeit(roh)?;
+    let t = crate::zeit::parse(&zeit)
+        .ok_or_else(|| AppError::Validation(format!("Ungültiger Zeitpunkt '{zeit}'")))?
+        .and_utc();
+    Ok(Some(crate::zeit::formatiere_utc(t.min(jetzt))))
 }
 
 /// Hebt eine Maßnahme genau einmal auf (D1): das bedingte UPDATE entscheidet, ein zweites, auch

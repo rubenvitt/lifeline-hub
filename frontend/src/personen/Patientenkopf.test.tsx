@@ -987,9 +987,12 @@ describe('Patientenkopf — Transport, Maßnahme, PAT und Kontamination (D14)', 
     await user.click(await screen.findByTitle('Dr. A. Muster · Notärztin'));
     await user.click(within(paneel).getByRole('button', { name: 'Erfassen' }));
     await waitFor(() => expect(gesendet).toHaveLength(1));
+    // Mit der Erfassung am Gerät (LLH-2466): die Bestätigung gilt auch, wenn die Person vor dem
+    // Nachsenden entlassen wird und die Durchführung vor ihrer Einsatzzeit liegt.
     expect(gesendet[0].body).toEqual({
       art: 'zugang',
       bestaetigt_personal_id: 5,
+      erfasst_at: expect.stringMatching(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/),
       client_id: expect.any(String),
     });
   });

@@ -220,7 +220,9 @@ ersten Sichtung wie bei jeder weiteren. Es ist keine Anmeldung: das Gerät bekom
 weiteren Rechte, als Erfasser bleibt das Gerät stehen.
 
 Geprüft wird, ob die Person zum Zeitpunkt der Erfassung im Einsatz eingesetzt war. Wird sie
-entlassen, bevor ein ohne Netz vorgemerkter Eintrag ankommt, gilt die Bestätigung trotzdem.
+entlassen, bevor ein ohne Netz vorgemerkter Eintrag ankommt, gilt die Bestätigung trotzdem. Bei
+einer Maßnahme reicht die Erfassung oder die Zeit unter „Durchgeführt“, auch wenn diese vor der
+Alarmzeit liegt.
 
 ### Ohne Netz
 

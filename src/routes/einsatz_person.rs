@@ -809,7 +809,7 @@ pub async fn anlegen(
         ctx.geraet.as_ref(),
         einsatz_id,
         body.bestaetigt_personal_id,
-        Some(&erfasst_at),
+        &[&erfasst_at],
     )
     .await?;
 
@@ -2013,7 +2013,7 @@ pub async fn sichten(
         ctx.geraet.as_ref(),
         einsatz_id,
         body.bestaetigt_personal_id,
-        Some(&gesichtet_at),
+        &[&gesichtet_at],
     )
     .await?;
 
@@ -2494,7 +2494,7 @@ pub async fn verbleib(
         ctx.geraet.as_ref(),
         einsatz_id,
         body.bestaetigt_personal_id,
-        Some(&zeitpunkt_at),
+        &[&zeitpunkt_at],
     )
     .await?;
 

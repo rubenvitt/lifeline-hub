@@ -158,7 +158,7 @@ pub async fn festlegen(
         ctx.geraet.as_ref(),
         einsatz_id,
         body.bestaetigt_personal_id,
-        Some(&zeitpunkt_at),
+        &[&zeitpunkt_at],
     )
     .await?;
 
