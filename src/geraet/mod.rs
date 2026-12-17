@@ -349,6 +349,8 @@ const HELFER: &[(&str, &str)] = &[
     ("POST", "/api/devices/me/available"),
     // Sichtungen der Helfer-App senden (LLH-2444): nur bestätigt, der Handler prüft.
     ("POST", "/api/devices/me/triage"),
+    // Rückkanal: Stand der eigenen Patienten (LLH-2451): nur bestätigt, der Handler prüft.
+    ("POST", "/api/devices/me/triage/state"),
 ];
 
 /// Zusätzliche Einsatzrouten des UHS-Tablets: die eigene UHS lesen, Belegung und

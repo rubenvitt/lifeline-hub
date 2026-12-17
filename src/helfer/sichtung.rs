@@ -480,7 +480,7 @@ pub async fn pruefe_ziel_tx(
 }
 
 /// Status, an denen eine Sichtung gilt (anwesend); nur diese sind Treffer über die PAT-Nummer.
-const ANWESEND: [&str; 3] = ["erfasst", "betroffen", "verstorben"];
+pub(crate) const ANWESEND: [&str; 3] = ["erfasst", "betroffen", "verstorben"];
 
 #[derive(sqlx::FromRow)]
 struct PersonZeile {
@@ -493,41 +493,55 @@ struct PersonZeile {
 /// Die Person, die der Einsatz für diesen Patienten schon kennt: über die Patienten-`client_id`
 /// (beim Anlegen gespeichert) oder über eine schon gespeicherte Sichtung des Patienten (so bleibt
 /// auch ein über die PAT-Nummer zugeordneter Patient bei einer Wiederholung derselbe, selbst wenn
-/// die Person inzwischen storniert oder abgemeldet ist).
+/// die Person inzwischen storniert oder abgemeldet ist). Dieselbe Zuordnung nimmt das Abholen
+/// des Stands (`sichtung_stand`, LLH-2451).
+pub(crate) async fn bekannte_person_id(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    patient: &str,
+    sichtungen: &[&str],
+) -> Result<Option<i64>, AppError> {
+    let ueber_patient: Option<i64> =
+        sqlx::query_scalar("SELECT id FROM einsatz_person WHERE einsatz_id = ? AND client_id = ?")
+            .bind(einsatz_id)
+            .bind(patient)
+            .fetch_optional(&mut *conn)
+            .await?;
+    if ueber_patient.is_some() {
+        return Ok(ueber_patient);
+    }
+    for s in sichtungen.iter().copied() {
+        let person: Option<i64> = sqlx::query_scalar(
+            "SELECT person_id FROM person_sichtung WHERE einsatz_id = ? AND client_id = ?",
+        )
+        .bind(einsatz_id)
+        .bind(s)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if person.is_some() {
+            return Ok(person);
+        }
+    }
+    Ok(None)
+}
+
 async fn bekannte_person(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     select: &str,
     p: &Patient,
 ) -> Result<Option<PersonZeile>, AppError> {
-    let ueber_patient: Option<PersonZeile> =
-        sqlx::query_as(sqlx::AssertSqlSafe(format!("{select} AND client_id = ?")))
+    let sichtungen: Vec<&str> = p.sichtungen.iter().map(|s| s.client_id.as_str()).collect();
+    let Some(id) = bekannte_person_id(conn, einsatz_id, &p.client_id, &sichtungen).await? else {
+        return Ok(None);
+    };
+    Ok(
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("{select} AND id = ?")))
             .bind(einsatz_id)
-            .bind(&p.client_id)
+            .bind(id)
             .fetch_optional(&mut *conn)
-            .await?;
-    if ueber_patient.is_some() {
-        return Ok(ueber_patient);
-    }
-    for s in &p.sichtungen {
-        let person: Option<i64> = sqlx::query_scalar(
-            "SELECT person_id FROM person_sichtung WHERE einsatz_id = ? AND client_id = ?",
-        )
-        .bind(einsatz_id)
-        .bind(&s.client_id)
-        .fetch_optional(&mut *conn)
-        .await?;
-        if let Some(person) = person {
-            return Ok(
-                sqlx::query_as(sqlx::AssertSqlSafe(format!("{select} AND id = ?")))
-                    .bind(einsatz_id)
-                    .bind(person)
-                    .fetch_optional(&mut *conn)
-                    .await?,
-            );
-        }
-    }
-    Ok(None)
+            .await?,
+    )
 }
 
 /// Wie viele Sichtungen mit Kategorie dieses Patienten der Einsatz noch nicht hat.
