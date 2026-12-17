@@ -666,6 +666,13 @@ pub struct Config {
     #[arg(long, hide = true, default_value_t = false)]
     pub ausgang_testzusteller: bool,
 
+    /// Nur für die e2e-Suite (LLH-2523): das Wetter am Einsatzort kommt nicht von Bright Sky,
+    /// sondern fest aus dem Wetter-Doppel (keine Warnung, ruhige Vorhersage). Sonst hinge die
+    /// Suite am Wetter des Tages. Gilt **nur in Debug-Builds**; ein Release-Binary weigert sich
+    /// zu starten, wenn er gesetzt ist. Keine Umgebungsvariable.
+    #[arg(long, hide = true, default_value_t = false)]
+    pub wetter_doppel: bool,
+
     /// Demo-Daten zur Laufzeit importieren und entfernen (LFH-690). **Default AUS.** Nur mit
     /// diesem Schalter werden die Routen unter `/api/demo-data` überhaupt registriert; ohne
     /// ihn antworten sie wie ein unbekannter Pfad (404). Sie öffnen einen harten Löschweg für
@@ -1905,6 +1912,13 @@ mod tests {
         assert!(
             parse_hermetisch(["lifeline-hub", "--ausgang-testzusteller"]).ausgang_testzusteller
         );
+    }
+
+    /// Das Wetter-Doppel (LLH-2523) ist aus und nur per Flag zuschaltbar, nie per Umgebung.
+    #[test]
+    fn wetter_doppel_vorgabe_aus_und_nur_per_flag() {
+        assert!(!parse_hermetisch(["lifeline-hub"]).wetter_doppel);
+        assert!(parse_hermetisch(["lifeline-hub", "--wetter-doppel"]).wetter_doppel);
     }
 
     /// Die App-CSP gilt scharf; `--csp-nur-bericht` ist der Notausgang (LLH-2234, ADR-0127).
