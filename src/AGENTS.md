@@ -812,6 +812,15 @@ Entscheidung: ADR-0141; Herleitung
   Rückleitung sichern `state`-Cookie und PKCE) und Routen ohne Cookie (Lagebild-Link per
   `Bearer`).
 
+## Backend — Cookie-Kopf (LLH-2590)
+
+- Den `Cookie`-Kopf liest nur `src/auth/cookie_kopf.rs`: ein Paar mit einem Byte außerhalb
+  sichtbaren ASCII fällt weg, die übrigen bleiben. `axum_extra` verwürfe sonst den ganzen Kopf,
+  und ein zugeworfenes Cookie einer Nachbar-Subdomain meldete die Person ab (R61).
+- Die Schicht `cookie_kopf::schicht` säubert den Kopf vor allem, was Cookies liest; der
+  Extractor `CookieJar` in einer Route ist deshalb sicher. Wer selbst aus Kopfzeilen liest
+  (Extractor, Middleware), nimmt `cookie_kopf::jar`, nie `CookieJar::from_headers`.
+
 ## Backend — Antwortkompression und Phasenlisten (LFH-940)
 
 - **Gepackt wird nur JSON ab 1 KiB ohne `ETag`/`Cache-Control`** (`CompressionLayer` mit

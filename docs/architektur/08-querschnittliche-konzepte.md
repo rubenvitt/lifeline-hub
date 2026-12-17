@@ -264,7 +264,7 @@ Anmeldewege sind Passwort, Passkey (WebAuthn), OIDC und ein zweiter Faktor per T
 aktiv sind, entscheidet `src/auth/provider/registry.rs`. Die Sitzung ist ein Cookie
 (`src/auth/session.rs`), unter TLS mit dem Präfix `__Host-`, das keine Nachbar-Subdomain setzen
 kann; Sitzungen von vor dem Wechsel schreibt `src/auth/cookie_uebergang.rs` beim ersten Aufruf um
-([ADR-0180](entscheidungen/ADR-0180-unter-tls-heissen-sitzungs-und-oidc-cookie-host.md)). Fehlversuche begrenzt `src/auth/rate_limit.rs` je Quelle. Wege ohne Konto
+([ADR-0180](entscheidungen/ADR-0180-unter-tls-heissen-sitzungs-und-oidc-cookie-host.md)); den `Cookie`-Kopf liest `src/auth/cookie_kopf.rs` paarweise, ein Paar mit Nicht-ASCII verliert nur sich selbst (LLH-2590). Fehlversuche begrenzt `src/auth/rate_limit.rs` je Quelle. Wege ohne Konto
 (Gerät und Instanz koppeln, Helfer-Einladung, App-Code, Lagebild-Link) zählen je Weg in einem
 eigenen Zähler (`rate_limit::code`), nie in der Anmeldesperre (AUTH-12). HTTPS kann der
 Server selbst terminieren (`src/tls/mod.rs`, Zertifikat aus eigener Datei, Cache, mkcert oder
