@@ -221,6 +221,8 @@ export function EingabeAmOrtBereich({
   const geaendertRef = useRef(false);
   const sendetRef = useRef(false);
   const inhaltRef = useRef<HTMLDivElement | null>(null);
+  // Die ausstehende Fokusrückgabe an den alten Auslöser; eine neue Eingabe hebt sie auf.
+  const rueckgabeRef = useRef(0);
 
   const schliessen = useCallback(() => {
     const alt = offenRef.current;
@@ -231,8 +233,12 @@ export function EingabeAmOrtBereich({
     sendetRef.current = false;
     if (!alt) return;
     alt.onSchliessen?.();
-    // Fokus zurück zum Auslöser, sobald die Eingabe weg ist.
-    requestAnimationFrame(() => {
+    // Fokus zurück zum Auslöser, sobald die Eingabe weg ist; nicht, wenn im selben Frame schon
+    // die nächste aufging (sonst nähme die alte Rückgabe ihr den Fokus).
+    cancelAnimationFrame(rueckgabeRef.current);
+    rueckgabeRef.current = requestAnimationFrame(() => {
+      rueckgabeRef.current = 0;
+      if (offenRef.current) return;
       if (alt.anker.isConnected) (alt.anker as HTMLElement | SVGElement).focus?.();
     });
   }, []);
@@ -248,6 +254,8 @@ export function EingabeAmOrtBereich({
         return false;
       }
       zaehler.current += 1;
+      cancelAnimationFrame(rueckgabeRef.current);
+      rueckgabeRef.current = 0;
       if (offen && offen.stelle !== o.stelle) offen.onSchliessen?.();
       setOffen({ ...o, nr: zaehler.current });
       return true;
