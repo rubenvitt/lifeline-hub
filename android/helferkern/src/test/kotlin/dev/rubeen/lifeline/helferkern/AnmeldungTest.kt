@@ -161,7 +161,7 @@ class AnmeldungTest {
 
     @Test
     fun `jeder Wire-Grund hat einen Grund`() {
-        val wire = listOf("incident_closed", "revoked", "expired", "rejected", "signed_out")
+        val wire = listOf("incident_closed", "revoked", "expired", "rejected", "signed_out", "lead_changed")
         assertEquals(Grund.entries.toSet(), wire.mapNotNull(Grund::ausWire).toSet())
         for (grund in Grund.entries) {
             assertEquals(grund, Grund.ausWire(grund.wire))
