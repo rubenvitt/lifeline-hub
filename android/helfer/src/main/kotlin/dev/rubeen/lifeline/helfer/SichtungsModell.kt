@@ -11,6 +11,7 @@ import dev.rubeen.lifeline.helfer.dienste.Verbindung
 import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.Fundort
 import dev.rubeen.lifeline.helferkern.Heimatsendeziel
+import dev.rubeen.lifeline.helferkern.Hubverbleib
 import dev.rubeen.lifeline.helferkern.Kopplungsziel
 import dev.rubeen.lifeline.helferkern.Loesegrund
 import dev.rubeen.lifeline.helferkern.NeueId
@@ -29,12 +30,17 @@ import dev.rubeen.lifeline.helferkern.Vorsichtungseinstellung
 import dev.rubeen.lifeline.helferkern.Vorsichtungsgang
 import dev.rubeen.lifeline.helferkern.Vorsichtungsverfahren
 import dev.rubeen.lifeline.helferkern.Uebergabeergebnis
-import dev.rubeen.lifeline.helferkern.Verbindungsstand as Hubstand
+import dev.rubeen.lifeline.helferkern.Standantwort
+import dev.rubeen.lifeline.helferkern.Standauftrag
+import dev.rubeen.lifeline.helferkern.Standeingang
+import dev.rubeen.lifeline.helferkern.Verbindungsstand
 import dev.rubeen.lifeline.helferkern.Wiederholung
 import dev.rubeen.lifeline.helferkern.Wire
 import dev.rubeen.lifeline.helferkern.entscheideSendung
 import dev.rubeen.lifeline.helferkern.loese
 import dev.rubeen.lifeline.helferkern.nachSendung
+import dev.rubeen.lifeline.helferkern.nachStand
+import dev.rubeen.lifeline.helferkern.standauftrag
 import dev.rubeen.lifeline.helferkern.offene
 import dev.rubeen.lifeline.helferkern.sendeauftrag
 import dev.rubeen.lifeline.helferkern.uebergabeergebnis
@@ -76,6 +82,10 @@ data class Kopplungszugang(val verbindung: Verbindung, val ziel: Kopplungsziel, 
  * selbst ([LIVE_MS] danach), nur im Vordergrund und eine Sendung zur Zeit; Body, offene Patienten
  * und die Folge einer Antwort entscheidet der Kern (`SichtungSenden.kt`). [io] ist der Faden der
  * Anfragen.
+ *
+ * Rückkanal vom Hub (LLH-2451): verbunden holt das Modell den Stand der eigenen Patienten ab, beim
+ * Öffnen der Übersicht, nach jeder quittierten Sendung und jede Minute, solange die Übersicht offen
+ * ist, nur im Vordergrund (Kern: `SichtungStand.kt`).
  */
 class SichtungsModell(
     private val dienste: Sichtungsdienste?,
@@ -188,6 +198,7 @@ class SichtungsModell(
     /** Der geplante Lauf (Warten, dann Senden); eine laufende Sendung hängt nicht daran. */
     private var sendeplan: Job? = null
     private var isSendungUnterwegs = false
+    private var isAbholenUnterwegs = false
     /** Während einer Sendung kam ein neuer Anlass: gleich danach noch einmal. */
     private var isNachsendenNoetig = false
     private var imVordergrund = false
@@ -564,6 +575,7 @@ class SichtungsModell(
         imVordergrund = aktiv
         if (aktiv) {
             scheduleSenden(0)
+            if (ansicht == Ansicht.UEBERSICHT) scope.launch { holeStand() }
         } else {
             sendeplan?.cancel()
             sendeplan = null
@@ -618,7 +630,7 @@ class SichtungsModell(
         sendeplan = null
         if (dienste == null || !imVordergrund) return
         val v = lage?.verbindung ?: return
-        if (v.stand == Hubstand.GELOEST) return
+        if (v.stand == Verbindungsstand.GELOEST) return
         sendeplan = scope.launch {
             if (nachMs > 0) delay(nachMs)
             startSendung()
@@ -685,6 +697,8 @@ class SichtungsModell(
                 if (meldung != null && meldung == sendemeldung) meldung = null
                 sendemeldung = null
                 nachfrage.zuruecksetzen()
+                // Was der Hub jetzt hat, gleich wieder abholen (Storno, fremde Sichtung).
+                scope.launch { holeStand() }
                 if (isUebergabeOffen) {
                     isUebergabeOffen = false
                     uebergabe = vorher.uebergabeergebnis(quittungen)
@@ -746,6 +760,60 @@ class SichtungsModell(
             Sendeweg.KOPPLUNG -> z.kopplung
                 ?.takeIf { Sendeziel.gleicherServer(it.ziel.server, auftrag.server) && it.ziel.einsatzId == auftrag.einsatzId }
                 ?.let { k -> { k.verbindung.sichtungSendenKopplung(body) } }
+        }
+    }
+
+    // Stand vom Hub (LLH-2451)
+
+    /** Mit Ablage und Netz (nicht im Testzustand): die Übersicht holt den Stand ab. */
+    val holtStand: Boolean get() = dienste != null
+
+    /** Solange die Übersicht offen ist (`LaunchedEffect` der Seite): sofort, dann jede Minute abholen. */
+    suspend fun holeStandSolangeOffen() {
+        while (true) {
+            holeStand()
+            delay(STAND_MS)
+        }
+    }
+
+    /**
+     * Holt den Stand der quittierten Patienten ab, nur verbunden und im Vordergrund (R6). Eine Antwort,
+     * die die Verbindung löst, löst sie wie beim Senden; sonst bleibt der letzte Stand still stehen.
+     */
+    suspend fun holeStand() {
+        if (dienste == null || !imVordergrund || isAbholenUnterwegs) return
+        val auftrag = lage?.standauftrag() ?: return
+        // Ohne Weg löst das Senden die Verbindung; hier nichts.
+        val anfrage = standanfrage(auftrag, zugang()) ?: return
+        isAbholenUnterwegs = true
+        val rueckmeldung = try {
+            withContext(io) { anfrage() }
+        } finally {
+            isAbholenUnterwegs = false
+        }
+        val folge = entscheideSendung(auftrag.weg, rueckmeldung.status, rueckmeldung.grund)
+        val antwort = if (folge == Sendefolge.Quittiert) Standantwort.dekodiert(rueckmeldung.text) else null
+        // Beendet, während die Anfrage lief: nichts mehr anzuwenden.
+        val vorher = lage ?: return
+        val neu = vorher.nachStand(auftrag, folge, antwort, jetzt())
+        if (neu == vorher) return
+        lage = neu
+        speichern()
+        if (folge is Sendefolge.Geloest) {
+            sendeplan?.cancel()
+            sendeplan = null
+        }
+    }
+
+    private fun standanfrage(auftrag: Standauftrag, z: Sendezugang): (() -> Rueckmeldung)? {
+        val body = auftrag.kodiert()
+        return when (auftrag.weg) {
+            Sendeweg.GERAET -> z.heimat
+                ?.takeIf { Sendeziel.gleicherServer(it.server.text, auftrag.server) }
+                ?.let { h -> { h.sichtungsstand(auftrag.einsatzId, body) } }
+            Sendeweg.KOPPLUNG -> z.kopplung
+                ?.takeIf { Sendeziel.gleicherServer(it.ziel.server, auftrag.server) && it.ziel.einsatzId == auftrag.einsatzId }
+                ?.let { k -> { k.verbindung.sichtungsstandKopplung(body) } }
         }
     }
 
@@ -816,7 +884,9 @@ class SichtungsModell(
         val ziel = Sendeziel(Sendeweg.GERAET, BEISPIEL_HUB, 7, "MANV Bahnhof", "Bahnhofstraße 1", null, true)
         var quittungen: List<Quittungseingang> = emptyList()
         when (testzustand) {
-            Testzustand.SICHTUNG_VERBUNDEN, Testzustand.SICHTUNG_NICHT_ZUSTELLBAR -> {
+            Testzustand.SICHTUNG_VERBUNDEN, Testzustand.SICHTUNG_NICHT_ZUSTELLBAR,
+            Testzustand.SICHTUNG_HUBSTAND, Testzustand.SICHTUNG_STORNIERT,
+            -> {
                 l = l.verbinde(ziel, bestaetigt = true, jetzt = um(17.0))
                 val auftrag = l.sendeauftrag(um(17.0), von)
                 quittungen = l.patienten.mapIndexed { i, p ->
@@ -844,6 +914,32 @@ class SichtungsModell(
         l = l.nachsichten(haupt, Sichtungskategorie.SK1, um(19.0), neueId = id).lage
         if (testzustand == Testzustand.SICHTUNG_NICHT_ZUSTELLBAR) {
             l.sendeauftrag(um(19.0), von)?.let { l = l.nachSendung(it, Sendefolge.Geloest(Loesegrund.EINSATZ_WEG), emptyList()) }
+        }
+        // Rückkanal vom Hub (LLH-2451, wie iOS): an der Ablage nachgesichtet, abtransportiert, storniert.
+        if (testzustand == Testzustand.SICHTUNG_HUBSTAND || testzustand == Testzustand.SICHTUNG_STORNIERT) {
+            l.standauftrag()?.let { auftrag ->
+                val eintraege = l.patienten.mapNotNull { p ->
+                    val q = p.quittung ?: return@mapNotNull null
+                    val erste = p.sichtungen.firstOrNull()
+                    fun eintrag(
+                        k: Sichtungskategorie?,
+                        zeit: Instant?,
+                        eigene: Boolean = true,
+                        storniert: Boolean = false,
+                        verbleib: Hubverbleib = Hubverbleib.VOR_ORT,
+                    ) = Standeingang(
+                        p.clientId, q.registrierNr, k?.wert, zeit?.toString(), eigene, storniert, verbleib.wert,
+                        !storniert && verbleib == Hubverbleib.VOR_ORT,
+                    )
+                    when (p.nummer) {
+                        "12345655" -> eintrag(Sichtungskategorie.SK2, um(18.0), eigene = false)
+                        "12345688" -> eintrag(Sichtungskategorie.SK3, erste?.zeitpunkt, verbleib = Hubverbleib.ABTRANSPORTIERT)
+                        "12345699" -> eintrag(Sichtungskategorie.SK3, erste?.zeitpunkt, storniert = true)
+                        else -> eintrag(erste?.kategorie, erste?.zeitpunkt)
+                    }
+                }
+                l = l.nachStand(auftrag, Sendefolge.Quittiert, Standantwort(um(19.0).toString(), eintraege), um(19.0))
+            }
         }
         lage = l
         jetzt = { ende }
@@ -891,8 +987,13 @@ class SichtungsModell(
                 ansicht = Ansicht.UEBERSICHT
                 uebergabe = l.uebergabeergebnis(quittungen)
             }
-            Testzustand.SICHTUNG_VORGEMERKT, Testzustand.SICHTUNG_NICHT_ZUSTELLBAR, Testzustand.SICHTUNG_BEIM_ELW ->
+            Testzustand.SICHTUNG_VORGEMERKT, Testzustand.SICHTUNG_NICHT_ZUSTELLBAR, Testzustand.SICHTUNG_HUBSTAND,
+            Testzustand.SICHTUNG_BEIM_ELW ->
                 ansicht = Ansicht.UEBERSICHT
+            Testzustand.SICHTUNG_STORNIERT -> {
+                ansicht = Ansicht.UEBERSICHT
+                offenerPatient = l.patienten.firstOrNull { it.nummer == "12345699" }?.clientId ?: haupt
+            }
             Testzustand.SICHTEN_LAGE, Testzustand.SICHTEN_GEFUEHRT, Testzustand.SICHTEN_VORSCHLAG -> {
                 // PRIOR als eigene Wahl; die Blutung ist gestoppt, dann „Atemstörung?“ (B).
                 val prior = checkNotNull(Vorsichtungsverfahren.mit("prior-2018"))
@@ -934,10 +1035,15 @@ class SichtungsModell(
             Testzustand.SICHTEN_GEFUEHRT,
             Testzustand.SICHTEN_VORSCHLAG,
             Testzustand.SICHTUNG_VORSICHTUNG,
+            Testzustand.SICHTUNG_HUBSTAND,
+            Testzustand.SICHTUNG_STORNIERT,
         )
 
         /** Nach jeder Änderung wird so viel später gesendet (Änderungen kurz hintereinander gehen zusammen). */
         const val LIVE_MS = 2_000L
+
+        /** Takt des Abholens bei offener Übersicht (LLH-2451). */
+        const val STAND_MS = 60_000L
 
         /** Server der Heimat in den Testzuständen (wie `Beispiel.heimat`). */
         private const val BEISPIEL_HUB = "https://hub.musterstadt.example/"

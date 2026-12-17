@@ -7,8 +7,10 @@ import Observation
 /// Einsatz und ohne Einrichtung; alles liegt verschlüsselt in der `Sichtungsablage`, bis „Sichtung
 /// beenden“ oder die Frist es löscht. „An Hub senden“ (LLH-2447, E8, E9, E13–E16) verbindet die
 /// Lage mit einem Einsatz und sendet danach jede Änderung von selbst, nur im Vordergrund; den Body
-/// und die Folge einer Antwort entscheidet der Kern (`sendeauftrag`, `entscheideSendung`). Im
-/// Testzustand ohne Ablage, ohne Ortung und ohne Netz.
+/// und die Folge einer Antwort entscheidet der Kern (`sendeauftrag`, `entscheideSendung`). Verbunden
+/// holt es den Stand der eigenen Patienten im Hub ab (LLH-2451): beim Öffnen der Übersicht, nach jeder
+/// quittierten Sendung und jede Minute, solange die Übersicht offen ist, nur im Vordergrund (Kern:
+/// `standauftrag`, `nachStand`). Im Testzustand ohne Ablage, ohne Ortung und ohne Netz.
 @MainActor
 @Observable
 final class SichtungsModell {
@@ -90,6 +92,7 @@ final class SichtungsModell {
 
     @ObservationIgnored private var plan: Task<Void, Never>?
     @ObservationIgnored private var isSendungUnterwegs = false
+    @ObservationIgnored private var isAbholenUnterwegs = false
     @ObservationIgnored private var isNachsendenNoetig = false
     @ObservationIgnored private var wiederholung = Wiederholung()
     /// Abstand der Nachfrage beim Hub, solange das ELW noch nicht geantwortet hat (202, LLH-2450);
@@ -493,11 +496,13 @@ final class SichtungsModell {
         scheduleSenden(nach: 0)
     }
 
-    /// Vordergrund: sofort senden, was offen ist; Hintergrund: nichts planen.
+    /// Vordergrund: sofort senden, was offen ist, und bei offener Übersicht den Stand abholen;
+    /// Hintergrund: nichts planen.
     func vordergrund(_ aktiv: Bool) {
         imVordergrund = aktiv
         if aktiv {
             scheduleSenden(nach: 0)
+            if ansicht == .uebersicht { Task { await holeStand() } }
         } else {
             plan?.cancel()
             plan = nil
@@ -600,6 +605,8 @@ final class SichtungsModell {
             if let sendemeldung, meldung == sendemeldung { meldung = nil }
             sendemeldung = nil
             nachfrage.zuruecksetzen()
+            // Was der Hub jetzt hat, gleich wieder abholen (Storno, fremde Sichtung).
+            Task { await holeStand() }
             if isErsteAntwortOffen {
                 isErsteAntwortOffen = false
                 uebergabe = neu.uebergabeergebnis(quittungen)
@@ -634,6 +641,55 @@ final class SichtungsModell {
             // Der Satz des Servers kann Kennungen der Patienten nennen; die App sagt es allgemein.
             sendemeldung = Anzeige.hubNimmtNicht
             meldung = Anzeige.hubNimmtNicht
+        }
+    }
+
+    // MARK: Stand vom Hub (LLH-2451)
+
+    /// Solange die Übersicht offen ist (`.task` der Seite): sofort, dann jede Minute abholen. Endet
+    /// mit der Seite.
+    func holeStandSolangeOffen() async {
+        while !Task.isCancelled {
+            await holeStand()
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+
+    /// Holt den Stand der quittierten Patienten ab, nur verbunden und im Vordergrund (R6). Eine
+    /// Antwort, die die Verbindung löst, löst sie wie beim Senden; sonst bleibt der letzte Stand still
+    /// stehen, ohne Meldung.
+    func holeStand() async {
+        guard ablage != nil, imVordergrund, !isAbholenUnterwegs, let auftrag = lage?.standauftrag() else { return }
+        let z = zugang()
+        let rueck: Rueckmeldung
+        switch auftrag.weg {
+        case .geraet:
+            // Ohne Weg mit dem Geräteschlüssel löst das Senden die Verbindung; hier nichts.
+            guard let heimat = z.heimat, Sendeziel.gleicherServer(heimat.server.absoluteString, auftrag.server)
+            else { return }
+            isAbholenUnterwegs = true
+            rueck = await Serververbindung(server: heimat.server, cookie: nil, schluessel: heimat.schluessel)
+                .holeSichtungsstand(einsatz: auftrag.einsatzId, auftrag)
+        case .kopplung:
+            guard let kopplung = z.kopplung, kopplung.ziel.einsatzId == auftrag.einsatzId,
+                Sendeziel.gleicherServer(kopplung.ziel.server, auftrag.server)
+            else { return }
+            isAbholenUnterwegs = true
+            rueck = await kopplung.verbindung.holeSichtungsstand(auftrag)
+        }
+        isAbholenUnterwegs = false
+        let folge = entscheideSendung(weg: auftrag.weg, status: rueck.status, grund: rueck.grund)
+        let antwort = folge == .quittiert ? Standantwort.dekodiert(rueck.daten) : nil
+        // Beendet, während die Anfrage lief: nichts mehr anwenden.
+        guard var neu = lage else { return }
+        neu.nachStand(auftrag, folge: folge, antwort: antwort, jetzt: jetzt())
+        guard neu != lage else { return }
+        lage = neu
+        speichern()
+        if case .geloest = folge {
+            plan?.cancel()
+            plan = nil
+            uebergabe = nil
         }
     }
 
@@ -695,7 +751,7 @@ final class SichtungsModell {
             weg: .geraet, server: server, einsatzId: 7, stichwort: "MANV Bahnhof", ort: "Bahnhofstraße 1",
             gefuehrtVon: nil, sendbar: true)
         switch testzustand {
-        case .sichtungVerbunden, .sichtungNichtZustellbar:
+        case .sichtungVerbunden, .sichtungNichtZustellbar, .sichtungHubstand, .sichtungStorniert:
             l.verbinde(bahnhof, bestaetigt: true, jetzt: um(17))
             if let auftrag = l.sendeauftrag(jetzt: um(17), von: "J. Muster") {
                 // Zwei kannte der Hub schon, einen gibt es dort mehrfach.
@@ -729,6 +785,31 @@ final class SichtungsModell {
         }
         l.nachsichten(clientId: haupt, kategorie: .sk1, jetzt: um(19), neueId: id)
         if testzustand == .sichtungNichtZustellbar { l.loese(.einsatzWeg) }
+        // Rückkanal vom Hub (LLH-2451): an der Ablage nachgesichtet, abtransportiert, storniert.
+        if testzustand == .sichtungHubstand || testzustand == .sichtungStorniert, let auftrag = l.standauftrag() {
+            let eintraege = l.patienten.compactMap { p -> Standeingang? in
+                guard let q = p.quittung else { return nil }
+                let erste = p.sichtungen.first
+                func eintrag(
+                    _ k: Sichtungskategorie?, um zeit: Date?, eigene: Bool = true, storniert: Bool = false,
+                    verbleib: Hubverbleib = .vorOrt
+                ) -> Standeingang {
+                    Standeingang(
+                        clientId: p.clientId, registrierNr: q.registrierNr, kategorie: k?.rawValue, gesichtet: zeit,
+                        eigene: eigene, storniert: storniert, verbleib: verbleib.rawValue,
+                        nimmtSichtung: !storniert && verbleib == .vorOrt)
+                }
+                switch p.nummer {
+                case "12345655": return eintrag(.sk2, um: um(18), eigene: false)
+                case "12345688": return eintrag(.sk3, um: erste?.zeitpunkt, verbleib: .abtransportiert)
+                case "12345699": return eintrag(.sk3, um: erste?.zeitpunkt, storniert: true)
+                default: return eintrag(erste?.kategorie, um: erste?.zeitpunkt)
+                }
+            }
+            l.nachStand(
+                auftrag, folge: .quittiert, antwort: Standantwort(serverZeit: um(19), patienten: eintraege),
+                jetzt: um(19))
+        }
         lage = l
         jetzt = { ende }
         switch testzustand {
@@ -763,8 +844,11 @@ final class SichtungsModell {
             ]
             hasZieleMitHeimat = true
             isSendenOffen = true
-        case .sichtungVerbunden, .sichtungVorgemerkt, .sichtungNichtZustellbar, .sichtungBeimElw:
+        case .sichtungVerbunden, .sichtungVorgemerkt, .sichtungNichtZustellbar, .sichtungHubstand, .sichtungBeimElw:
             ansicht = .uebersicht
+        case .sichtungStorniert:
+            ansicht = .uebersicht
+            pfad = [l.patienten.first { $0.nummer == "12345699" }?.clientId ?? haupt]
         case .sichtenLage, .sichtenGefuehrt, .sichtenVorschlag:
             // PRIOR als eigene Wahl; die Blutung ist gestoppt, dann „Atemstörung?“ (B).
             let prior = Vorsichtungsverfahren.mit(kennung: "prior-2018")

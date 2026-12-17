@@ -387,6 +387,19 @@ object Anzeige {
     const val NOCH_NICHT_BEIM_HUB = "Noch nicht beim Hub: "
     const val HUB_NIMMT_NICHT = "Der Hub hat die Sichtungen nicht angenommen."
 
+    // Rückkanal vom Hub (LLH-2451).
+    /** Marke an einer Kategorie aus dem Hub; Anfang des abgeholten Stands am Band („Hub 14:32“). */
+    const val HUB = "Hub"
+    /** Eintrag im Verlauf eines Patienten für die Sichtung aus dem Hub. */
+    const val IM_HUB = "im Hub"
+    const val STORNIERT = "storniert"
+    const val ABTRANSPORTIERT = "abtransportiert"
+    const val ABGEMELDET = "abgemeldet"
+    const val VERMISST = "vermisst"
+    /** Überschrift des Blocks der Stornierten im PDF. */
+    const val IM_HUB_STORNIERT = "Im Hub storniert"
+    const val NIMMT_KEINE_SICHTUNG = "Der Hub nimmt für diesen Patienten keine Sichtung mehr an."
+
     // Geführte Vorsichtung (LLH-2449).
     const val VORSICHTUNG = "Vorsichtung"
     const val GEFUEHRT = "Geführt"
@@ -486,6 +499,15 @@ object Anzeige {
         Sichtungsfehler.NUMMER_VERGEBEN -> NUMMER_VERGEBEN
         Sichtungsfehler.ZU_VIELE_SICHTUNGEN -> ZU_VIELE_SICHTUNGEN
         Sichtungsfehler.LAGE_VOLL -> LAGE_VOLL
+        Sichtungsfehler.STORNIERT, Sichtungsfehler.NICHT_VOR_ORT -> NIMMT_KEINE_SICHTUNG
+    }
+
+    /** Marke für den Verbleib laut Hub; leer, solange der Patient vor Ort ist. */
+    fun verbleib(v: Hubverbleib): String = when (v) {
+        Hubverbleib.VOR_ORT -> ""
+        Hubverbleib.ABTRANSPORTIERT -> ABTRANSPORTIERT
+        Hubverbleib.ABGEMELDET -> ABGEMELDET
+        Hubverbleib.VERMISST -> VERMISST
     }
 
     /** Menü am Zuhause, in dieser Reihenfolge. */

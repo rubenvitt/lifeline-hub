@@ -27,6 +27,7 @@ pub mod position;
 pub mod push;
 pub mod review_zugang;
 pub mod sichtung;
+pub mod sichtung_stand;
 pub mod status_folgt;
 pub mod vermittlung;
 pub mod vorsichtung;

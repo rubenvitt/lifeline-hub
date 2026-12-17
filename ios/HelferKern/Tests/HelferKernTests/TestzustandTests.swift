@@ -26,6 +26,7 @@ final class TestzustandTests: XCTestCase {
                 "sichtung-senden", "sichtung-verbunden", "sichtung-vorgemerkt", "sichtung-nicht-zustellbar",
                 "sichtung-beim-elw",
                 "sichten-lage", "sichten-gefuehrt", "sichten-vorschlag", "sichtung-vorsichtung",
+                "sichtung-hubstand", "sichtung-storniert",
                 "alarmierung", "alarmierung-hinweis", "alarm", "alarm-beantwortet",
                 "alarm-ueber-blatt",
             ])

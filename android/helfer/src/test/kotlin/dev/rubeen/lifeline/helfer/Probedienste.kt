@@ -215,6 +215,8 @@ class Probedienste(
         override fun sichtungSenden(einsatzId: Long, body: String) = antwort("sichtungSenden", einsatzId to body)
 
         override fun sichtungSendenKopplung(body: String) = antwort("sichtungSendenKopplung", body)
+        override fun sichtungsstand(einsatzId: Long, body: String) = antwort("sichtungsstand:$einsatzId", body)
+        override fun sichtungsstandKopplung(body: String) = antwort("sichtungsstandKopplung", body)
 
         override fun alarme() = antwort("alarme")
 

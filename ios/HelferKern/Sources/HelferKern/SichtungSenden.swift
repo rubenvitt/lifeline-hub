@@ -422,16 +422,21 @@ extension Sichtungslage {
         }
     }
 
-    /// Verbindet mit einem Ziel; ein anderer Einsatz vergisst die Quittungen des alten.
+    /// Verbindet mit einem Ziel; ein anderer Einsatz vergisst Quittungen und Hubstand des alten.
     public mutating func verbinde(_ ziel: Sendeziel, bestaetigt: Bool, jetzt: Date) {
         if let v = verbindung, v.isGleich(ziel) {
-            // Gleicher Einsatz: Quittungen bleiben.
+            // Gleicher Einsatz: Quittungen und Hubstand bleiben.
         } else {
-            for i in patienten.indices { patienten[i].quittung = nil }
+            for i in patienten.indices {
+                patienten[i].quittung = nil
+                patienten[i].hubstand = nil
+            }
+            hubAbgeholt = nil
         }
         verbindung = Hubverbindung(
             weg: ziel.weg, server: ziel.server, einsatzId: ziel.einsatzId, stichwort: ziel.stichwort,
             stand: bestaetigt ? .verbunden : .vorgemerkt, grund: nil, seit: jetzt)
+        if ziel.vermittelt { verbindung?.vermittelt = true }
     }
 
     /// Löst die Verbindung (von Hand, oder die Kopplung ist zu Ende). Keine Änderung im Sinn der
@@ -483,7 +488,7 @@ extension Sichtungslage {
                     stand: stand.geaendert, mitFundort: stand.mitFundort)
             }
             if v.stand == .vorgemerkt { v.stand = .verbunden }
-            v.vermittelt = nil
+            // `vermittelt` bleibt: der Weg geht weiter über das ELW (LLH-2450).
         case .vermittelt:
             if v.stand == .vorgemerkt { v.stand = .verbunden }
             if v.stand == .verbunden { v.vermittelt = true }

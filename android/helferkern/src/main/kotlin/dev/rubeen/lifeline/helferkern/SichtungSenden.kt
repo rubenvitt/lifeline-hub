@@ -417,12 +417,13 @@ val Sichtungslage.band: Hubband
         }
     }
 
-/** Verbindet mit einem Ziel; ein anderer Einsatz vergisst die Quittungen des alten. */
+/** Verbindet mit einem Ziel; ein anderer Einsatz vergisst Quittungen und Hubstand des alten. */
 fun Sichtungslage.verbinde(ziel: Sendeziel, bestaetigt: Boolean, jetzt: Instant): Sichtungslage {
-    // Gleicher Einsatz: Quittungen bleiben.
+    // Gleicher Einsatz: Quittungen und Hubstand bleiben.
     val gleich = verbindung?.isGleich(ziel) == true
     return copy(
-        patienten = if (gleich) patienten else patienten.map { it.copy(quittung = null) },
+        patienten = if (gleich) patienten else patienten.map { it.copy(quittung = null, hubstand = null) },
+        hubAbgeholt = if (gleich) hubAbgeholt else null,
         verbindung = Hubverbindung(
             weg = ziel.weg,
             server = ziel.server,
@@ -431,6 +432,7 @@ fun Sichtungslage.verbinde(ziel: Sendeziel, bestaetigt: Boolean, jetzt: Instant)
             stand = if (bestaetigt) Verbindungsstand.VERBUNDEN else Verbindungsstand.VORGEMERKT,
             grund = null,
             seit = jetzt,
+            vermittelt = if (ziel.vermittelt) true else null,
         ),
     )
 }
@@ -486,8 +488,8 @@ fun Sichtungslage.nachSendung(auftrag: Sendeauftrag, folge: Sendefolge, quittung
                     val ergebnis = Hubergebnis.from(q.ergebnis) ?: Hubergebnis.ZUGEORDNET
                     p.copy(quittung = Hubquittung(q.registrierNr, ergebnis, stand.geaendert, stand.mitFundort))
                 },
-                verbindung = (if (v.stand == Verbindungsstand.VORGEMERKT) v.copy(stand = Verbindungsstand.VERBUNDEN) else v)
-                    .copy(vermittelt = null),
+                // `vermittelt` bleibt: der Weg geht weiter über das ELW (LLH-2450).
+                verbindung = if (v.stand == Verbindungsstand.VORGEMERKT) v.copy(stand = Verbindungsstand.VERBUNDEN) else v,
             )
         }
         Sendefolge.Vermittelt -> {

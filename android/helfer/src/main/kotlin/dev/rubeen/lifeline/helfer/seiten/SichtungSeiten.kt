@@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,7 +96,13 @@ import dev.rubeen.lifeline.helferkern.Uebergabeergebnis
 import dev.rubeen.lifeline.helferkern.Verbindungsstand
 import dev.rubeen.lifeline.helferkern.Zustellung
 import dev.rubeen.lifeline.helferkern.band
+import dev.rubeen.lifeline.helferkern.geltendeKategorie
+import dev.rubeen.lifeline.helferkern.gezaehltePatienten
+import dev.rubeen.lifeline.helferkern.isKategorieVomHub
+import dev.rubeen.lifeline.helferkern.isStorniert
+import dev.rubeen.lifeline.helferkern.nimmtSichtung
 import dev.rubeen.lifeline.helferkern.offene
+import dev.rubeen.lifeline.helferkern.verbleib
 import dev.rubeen.lifeline.helferkern.zustellung
 import java.io.IOException
 import java.time.Instant
@@ -274,6 +281,9 @@ fun SichtungEbene(sichtung: SichtungsModell, kamera: Boolean, onSichten: () -> U
             when (seite) {
                 Ansicht.SICHTEN -> SichtenSeite(sichtung, kamera)
                 Ansicht.UEBERSICHT -> {
+                    // Stand vom Hub (LLH-2451): beim Öffnen und jede Minute, solange die Übersicht
+                    // (samt Patient) offen ist.
+                    if (sichtung.holtStand) LaunchedEffect(Unit) { sichtung.holeStandSolangeOffen() }
                     val offen = sichtung.offenerPatient?.let { id -> sichtung.lage?.patient(id) }
                     when {
                         sichtung.isSendenOffen -> SendenSeite(sichtung)
@@ -312,7 +322,7 @@ private fun SichtungUebersicht(sichtung: SichtungsModell, onSichten: () -> Unit)
             NurAufDiesemHandy()
             Nebenknopf(Anzeige.AN_HUB_SENDEN, onClick = { sichtung.anHubSenden() }, modifier = Modifier.testTag("an-hub-senden"))
         } else {
-            Hubbandfeld(lage.band, verbindung.stichwort, onErneut = { sichtung.anHubSenden() })
+            Hubbandfeld(lage.band, verbindung.stichwort, lage.hubAbgeholt, onErneut = { sichtung.anHubSenden() })
         }
         sichtung.uebergabe?.let { Uebergabefeld(it) }
         sichtung.meldung?.let { Hinweis(it) }
@@ -376,7 +386,7 @@ internal fun beendenText(lage: Sichtungslage?): String {
 
 /** Band über der Liste, solange die Sichtung an einen Einsatz geht; gelöst mit „Erneut an Hub senden“. */
 @Composable
-private fun Hubbandfeld(band: Hubband, stichwort: String, onErneut: () -> Unit) {
+private fun Hubbandfeld(band: Hubband, stichwort: String, abgeholt: Instant?, onErneut: () -> Unit) {
     val (titel, text) = Anzeige.band(band, stichwort) ?: return
     val (linie, flaeche) = when (band) {
         Hubband.AllesUebermittelt -> farbe.normalText to farbe.normalFlaeche
@@ -396,9 +406,19 @@ private fun Hubbandfeld(band: Hubband, stichwort: String, onErneut: () -> Unit) 
                 .testTag("hub-band"),
         ) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(linie))
-            Column(modifier = Modifier.padding(Abstand.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(Abstand.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(titel, style = Stil.kartentitel, color = if (band is Hubband.Geloest) linie else farbe.text)
                 Text(text, style = Stil.klein, color = farbe.text2)
+            }
+            // Zuletzt vom Hub abgeholt (LLH-2451, R6): „Hub 14:32“ rechts oben.
+            abgeholt?.let {
+                Text(
+                    "${Anzeige.HUB} ${uhrzeit(it)}",
+                    modifier = Modifier.padding(Abstand.sm).testTag("hub-abgeholt"),
+                    style = Stil.klein.copy(fontFamily = Stil.wert.fontFamily),
+                    color = farbe.text2,
+                    maxLines = 1,
+                )
             }
         }
         if (band is Hubband.Geloest) {
@@ -440,7 +460,7 @@ private fun UebersichtKopf(sichtung: SichtungsModell, onTeilen: () -> Unit) {
             Seitentitel(Anzeige.SICHTUNG)
             sichtung.lage?.let { lage ->
                 Text(
-                    "${Anzeige.patientenAnzahl(lage.patienten.size)} · seit ${uhrzeit(lage.begonnen)}",
+                    "${Anzeige.patientenAnzahl(lage.gezaehltePatienten)} · seit ${uhrzeit(lage.begonnen)}",
                     modifier = Modifier.testTag("sichtung-stand"),
                     style = Stil.klein.copy(fontFamily = Stil.wert.fontFamily),
                     color = farbe.gedaempft,
@@ -506,15 +526,27 @@ private fun Patientenzeile(p: Sichtungspatient, zustellung: Zustellung, onClick:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Abstand.sm),
     ) {
-        Kategorieschild(p.kategorie)
+        Kategorieschild(p.geltendeKategorie)
         Column(modifier = Modifier.weight(1f)) {
-            Text(p.nummer, style = Stil.wert, color = farbe.text)
-            if (p.isNachgesichtet) Text(Anzeige.NACHGESICHTET, style = Stil.klein, color = farbe.gedaempft)
+            Text(
+                p.nummer,
+                style = Stil.wert.copy(textDecoration = if (p.isStorniert) TextDecoration.LineThrough else null),
+                color = if (p.isStorniert) farbe.gedaempft else farbe.text,
+            )
+            // Marken (LLH-2451): nachgesichtet, Kategorie aus dem Hub, storniert oder Verbleib.
+            val marken = buildList {
+                if (p.isNachgesichtet) add(Anzeige.NACHGESICHTET)
+                if (p.isKategorieVomHub) add(Anzeige.HUB)
+                if (p.isStorniert) add(Anzeige.STORNIERT) else p.verbleib?.let { add(Anzeige.verbleib(it)) }
+            }
+            if (marken.isNotEmpty()) Text(marken.joinToString(" · "), style = Stil.klein, color = farbe.gedaempft, maxLines = 1)
         }
         // Uhrzeit, darunter der Stand beim Hub (LLH-2447): R-Nummer, „offen“ oder „nicht zugestellt“;
         // ohne Verbindung nichts. Untereinander wie iOS, damit die Nummer ihre Breite behält.
         Column(horizontalAlignment = Alignment.End) {
-            Text(uhrzeit(p.geaendert), style = Stil.klein.copy(fontFamily = Stil.wert.fontFamily), color = farbe.gedaempft)
+            // Gilt die Sichtung des Hubs, deren Uhrzeit (LLH-2451).
+            val zeit = p.hubstand?.gesichtet?.takeIf { p.isKategorieVomHub } ?: p.geaendert
+            Text(uhrzeit(zeit), style = Stil.klein.copy(fontFamily = Stil.wert.fontFamily), color = farbe.gedaempft)
             Anzeige.zustellung(zustellung)?.let { kennung ->
                 Text(
                     kennung,
@@ -531,6 +563,12 @@ private fun Patientenzeile(p: Sichtungspatient, zustellung: Zustellung, onClick:
         }
         Icon(painterResource(R.drawable.symbol_weiter_klein), contentDescription = null, tint = farbe.gedaempft, modifier = Modifier.size(16.dp))
     }
+}
+
+/** „Storniert“ oder der Verbleib laut Hub, dann der Satz dazu (LLH-2451). */
+internal fun hubmarke(p: Sichtungspatient): String {
+    val marke = if (p.isStorniert) Anzeige.STORNIERT else p.verbleib?.let(Anzeige::verbleib).orEmpty()
+    return if (marke.isEmpty()) Anzeige.NIMMT_KEINE_SICHTUNG else "${marke.replaceFirstChar { it.uppercase() }}. ${Anzeige.NIMMT_KEINE_SICHTUNG}"
 }
 
 // An Hub senden
@@ -804,7 +842,7 @@ private fun Gespeichert(sichtung: SichtungsModell, clientId: String, notiz: Stri
         ) {
             Icon(painterResource(R.drawable.symbol_haken), contentDescription = null, tint = farbe.normalText, modifier = Modifier.size(20.dp))
             Text(p.nummer, style = Stil.wert, color = farbe.text)
-            Kategorieschild(p.kategorie)
+            Kategorieschild(p.geltendeKategorie)
             Spacer(Modifier.weight(1f))
             Text(Anzeige.GESPEICHERT, style = Stil.klein, color = farbe.normalText)
         }
@@ -892,16 +930,40 @@ private fun PatientSeite(sichtung: SichtungsModell, p: Sichtungspatient) {
                     color = farbe.text,
                 )
             }
-            Kategorieschild(p.kategorie, gross = true)
+            Kategorieschild(p.geltendeKategorie, gross = true)
         }
         sichtung.meldung?.let { Hinweis(it) }
-        Hauptknopf(Anzeige.NACHSICHTEN, onClick = { sichtung.nachsichtenFuer = p.clientId }, modifier = Modifier.testTag("nachsichten"))
+        // Storniert oder nicht mehr vor Ort nimmt der Hub keine Sichtung an (LLH-2451, R3/R4).
+        if (p.isStorniert || !p.nimmtSichtung) {
+            Box(Modifier.testTag("hub-nimmt-nicht")) { Hinweis(hubmarke(p)) }
+        } else {
+            Hauptknopf(Anzeige.NACHSICHTEN, onClick = { sichtung.nachsichtenFuer = p.clientId }, modifier = Modifier.testTag("nachsichten"))
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.xs)) {
             Augenbraue(Anzeige.VERLAUF)
             Liste(Modifier.testTag("verlauf")) {
+                // Die jüngere Sichtung aus dem Hub steht oben, als „im Hub“ (R1).
+                val hub = p.hubstand?.takeIf { p.isKategorieVomHub }
+                if (hub != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = Abstand.md)
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("verlauf-hub"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Abstand.sm),
+                    ) {
+                        Text(hub.gesichtet?.let(::uhrzeit).orEmpty(), style = Stil.wert, color = farbe.gedaempft)
+                        Kategorieschild(hub.kategorie)
+                        Spacer(Modifier.weight(1f))
+                        Text(Anzeige.IM_HUB, style = Stil.klein, color = farbe.gedaempft)
+                    }
+                }
                 val verlauf = p.verlauf
                 verlauf.forEachIndexed { i, s ->
-                    if (i > 0) Trennlinie()
+                    if (i > 0 || hub != null) Trennlinie()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

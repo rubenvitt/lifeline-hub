@@ -94,6 +94,8 @@ public struct Sichtungspatient: Codable, Equatable, Sendable, Identifiable {
     public var geaendert: Date
     /// Quittung des Hubs der aktuellen Verbindung (LLH-2447); fehlt in älteren Ablagen.
     public var quittung: Hubquittung? = nil
+    /// Zuletzt abgeholter Stand im Hub (LLH-2451, `SichtungStand.swift`); fehlt ohne Abholen.
+    public var hubstand: Hubstand? = nil
 
     public var id: String { clientId }
 
@@ -114,10 +116,11 @@ public struct Sichtungspatient: Codable, Equatable, Sendable, Identifiable {
         case sichtungen = "triages"
         case geaendert = "changed_at"
         case quittung = "receipt"
+        case hubstand = "hub_state"
     }
 }
 
-/// Zähler je Kategorie der letzten Sichtung.
+/// Zähler je geltender Kategorie (LLH-2451, R2); Stornierte zählen nicht.
 public struct Sichtungszaehler: Equatable, Sendable {
     public var je: [Sichtungskategorie: Int] = [:]
     public var nichtGesichtet = 0
@@ -162,6 +165,10 @@ public enum Sichtungsfehler: String, Equatable, Sendable {
     case nichtGesichtetNurZuerst = "nicht_gesichtet_nur_zuerst"
     case zuVieleSichtungen = "zu_viele_sichtungen"
     case lageVoll = "lage_voll"
+    /// Im Hub storniert; der Hub nimmt keine Sichtung mehr an (LLH-2451, R3).
+    case storniert
+    /// Laut Hub nicht mehr vor Ort (R4).
+    case nichtVorOrt = "nicht_vor_ort"
 }
 
 /// Zeile im PDF „Als PDF teilen“ (E7).
@@ -175,6 +182,10 @@ public struct Berichtszeile: Equatable, Sendable {
     public var gesichtetVon: String?
     /// Grund der geführten Vorsichtung der letzten Sichtung („PRIOR: Atemstörung“, LLH-2449).
     public var grund: String? = nil
+    /// Die Kategorie kommt aus dem Hub (LLH-2451, R1).
+    public var isVomHub: Bool = false
+    /// Laut Hub nicht mehr vor Ort („abtransportiert“ …, R4).
+    public var verbleib: String? = nil
 }
 
 /// Inhalt des PDF: Zähler und Liste, die zuletzt geänderten Patienten zuerst.
@@ -185,6 +196,8 @@ public struct Sichtungsbericht: Equatable, Sendable {
     public var zaehler: Sichtungszaehler
     public var patientenAnzahl: Int
     public var zeilen: [Berichtszeile]
+    /// Im Hub storniert, eigener Block (LLH-2451, R3); zählt nicht.
+    public var stornierte: [Berichtszeile] = []
 }
 
 /// Die Sichtungen dieses Handys: ein Kürzel für vorläufige Nummern, die Patienten und ihre
@@ -212,6 +225,8 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
     public var verbindung: Hubverbindung?
     /// Verfahren, deren Lagefragen schon gezeigt wurden (LLH-2449, E4); fehlt in älteren Ablagen.
     public var lagefragenGezeigt: [String]?
+    /// Zuletzt vom Hub abgeholt (LLH-2451, R6); fehlt ohne Abholen.
+    public var hubAbgeholt: Date?
 
     enum CodingKeys: String, CodingKey {
         case kuerzel = "prefix"
@@ -221,6 +236,7 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
         case laufend = "provisional_count"
         case verbindung = "hub"
         case lagefragenGezeigt = "situation_checked"
+        case hubAbgeholt = "hub_fetched_at"
     }
 
     public init(kuerzel: String, jetzt: Date) {
@@ -265,12 +281,14 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
         patienten.first { $0.clientId == clientId }
     }
 
-    /// Patient zu einer Nummer, wie sie angezeigt wird oder eingegeben wurde.
+    /// Patient zu einer Nummer, wie sie angezeigt wird oder eingegeben wurde. Im Hub Stornierte
+    /// zählen nicht: dieselbe Nummer erfasst neu (LLH-2451, R3).
     public func patient(nummer: String) -> Sichtungspatient? {
         let roh = nummer.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let p = patienten.first(where: { $0.art == .provisional && $0.nummer == roh }) { return p }
+        let aktive = patienten.filter { !$0.isStorniert }
+        if let p = aktive.first(where: { $0.art == .provisional && $0.nummer == roh }) { return p }
         let aufbereitet = Self.aufbereitet(roh)
-        return patienten.first { $0.art == .pat && $0.nummer == aufbereitet }
+        return aktive.first { $0.art == .pat && $0.nummer == aufbereitet }
     }
 
     /// Wohin ein gescannter oder eingetippter Text führt: eine bekannte Nummer öffnet den
@@ -289,8 +307,8 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
 
     public var zaehler: Sichtungszaehler {
         var z = Sichtungszaehler()
-        for p in patienten {
-            if let k = p.kategorie { z.je[k, default: 0] += 1 } else { z.nichtGesichtet += 1 }
+        for p in patienten where !p.isStorniert {
+            if let k = p.geltendeKategorie { z.je[k, default: 0] += 1 } else { z.nichtGesichtet += 1 }
         }
         return z
     }
@@ -369,6 +387,8 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
             return .abgewiesen(.unbekannt)
         }
         guard let kategorie else { return .abgewiesen(.nichtGesichtetNurZuerst) }
+        if patienten[i].isStorniert { return .abgewiesen(.storniert) }
+        guard patienten[i].nimmtSichtung else { return .abgewiesen(.nichtVorOrt) }
         guard patienten[i].sichtungen.count < Self.sichtungenMax else {
             return .abgewiesen(.zuVieleSichtungen)
         }
@@ -415,17 +435,22 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
 
     // MARK: Bericht und Ablage
 
+    /// Mit geltender Kategorie (LLH-2451, R1), Stornierte im eigenen Block (R3).
     public func bericht(jetzt: Date) -> Sichtungsbericht {
-        Sichtungsbericht(
+        func zeile(_ p: Sichtungspatient) -> Berichtszeile {
+            let vomHub = p.isKategorieVomHub
+            return Berichtszeile(
+                nummer: p.nummer, kategorie: Anzeige.kategorie(p.geltendeKategorie), erfasst: p.erfasst,
+                geaendert: p.geaendert, isNachgesichtet: p.isNachgesichtet, notiz: p.notiz,
+                gesichtetVon: p.gesichtetVon,
+                grund: vomHub ? nil : p.sichtungen.last?.vorsichtung.flatMap(Vorsichtungsverfahren.beschreibung),
+                isVomHub: vomHub, verbleib: p.verbleib.map(Anzeige.verbleib))
+        }
+        let aktive = liste.filter { !$0.isStorniert }
+        return Sichtungsbericht(
             titel: "\(Anzeige.sichtung) \(kuerzel)", begonnen: begonnen, stand: jetzt, zaehler: zaehler,
-            patientenAnzahl: patienten.count,
-            zeilen: liste.map {
-                Berichtszeile(
-                    nummer: $0.nummer, kategorie: Anzeige.kategorie($0.kategorie), erfasst: $0.erfasst,
-                    geaendert: $0.geaendert, isNachgesichtet: $0.isNachgesichtet, notiz: $0.notiz,
-                    gesichtetVon: $0.gesichtetVon,
-                    grund: $0.sichtungen.last?.vorsichtung.flatMap(Vorsichtungsverfahren.beschreibung))
-            })
+            patientenAnzahl: gezaehltePatienten, zeilen: aktive.map(zeile),
+            stornierte: liste.filter(\.isStorniert).map(zeile))
     }
 
     /// JSON der Ablage (vor der Verschlüsselung in der App), Zeiten als ISO-8601 in UTC.

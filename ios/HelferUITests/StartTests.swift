@@ -601,6 +601,22 @@ final class StartTests: XCTestCase {
     }
 
     @MainActor
+    func testSichtungHubstand() {
+        hellUndDunkel("sichtung-hubstand", bild: "helfer-sichtung-hubstand") { app in
+            XCTAssertTrue(self.element(app, "hub-band").waitForExistence(timeout: 15))
+            XCTAssertTrue(self.element(app, "hub-abgeholt").exists)
+        }
+    }
+
+    @MainActor
+    func testSichtungStorniert() {
+        hellUndDunkel("sichtung-storniert", bild: "helfer-sichtung-storniert") { app in
+            XCTAssertTrue(self.element(app, "hub-nimmt-nicht").waitForExistence(timeout: 15))
+            XCTAssertFalse(app.buttons["nachsichten"].exists)
+        }
+    }
+
+    @MainActor
     func testSichtungNichtZustellbar() {
         hellUndDunkel("sichtung-nicht-zustellbar", bild: "helfer-sichtung-nicht-zustellbar") { app in
             XCTAssertTrue(self.element(app, "hub-band").waitForExistence(timeout: 15))

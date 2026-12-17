@@ -731,7 +731,7 @@ async fn quittung_vermitteln(
 ) -> Result<Option<Response>, AppError> {
     let vermittelt = {
         let mut conn = state.pool.acquire().await?;
-        vermittlung::hub::load_vermittelt_an(&mut conn, g.kopplung_id)
+        vermittlung::hub::load_vermittelt_an(&mut *conn, g.kopplung_id)
             .await?
             .is_some()
     };
@@ -1855,7 +1855,7 @@ pub async fn frei(
     }
     let vermittelt = {
         let mut conn = state.pool.acquire().await?;
-        vermittlung::hub::load_vermittelt_an(&mut conn, g.kopplung_id)
+        vermittlung::hub::load_vermittelt_an(&mut *conn, g.kopplung_id)
             .await?
             .is_some()
     };
@@ -1961,6 +1961,43 @@ pub async fn sichtung_senden(
     };
     sichtung::melden(&state, g.einsatz_id, akteur, &u).await;
     Ok(Json(u.antwort).into_response())
+}
+
+/// POST /api/devices/me/triage/state — Stand der eigenen Patienten im Einsatz der Kopplung
+/// (LLH-2451, Rückkanal). Bedingungen und Antworten wie `POST /api/devices/me/triage`
+/// (bestätigt, nicht vermittelt, Ziel geprüft); sonst wie
+/// `POST /api/helper-devices/me/incidents/{id}/triage/state`. Liest nur.
+pub async fn sichtung_stand(
+    State(state): State<AppState>,
+    HelferSitzung(g): HelferSitzung,
+    JsonBody(body): JsonBody<crate::helfer::sichtung_stand::StandBody>,
+) -> Result<Response, AppError> {
+    use crate::helfer::sichtung::{self, NichtZustellbar};
+    use crate::helfer::sichtung_stand;
+    if let Some(abweisung) = fordere_bestaetigt(&state, &g).await? {
+        return Ok(abweisung);
+    }
+    let anfragen = sichtung_stand::pruefe(body)?;
+    let mut conn = state.pool.acquire().await?;
+    if vermittlung::hub::load_vermittelt_an(&mut *conn, g.kopplung_id)
+        .await?
+        .is_some()
+    {
+        return Ok(NichtZustellbar::Gespiegelt.antwort());
+    }
+    let org_id: i64 = sqlx::query_scalar(
+        "SELECT e.org_id FROM geraet_kopplung k JOIN einsatz e ON e.id = k.einsatz_id \
+         WHERE k.id = ?",
+    )
+    .bind(g.kopplung_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if let Err(nicht) = sichtung::pruefe_ziel_tx(&mut *conn, org_id, g.einsatz_id).await? {
+        return Ok(nicht.antwort());
+    }
+    let antwort =
+        sichtung_stand::lesen_tx(&mut *conn, g.einsatz_id, &anfragen, chrono::Utc::now()).await?;
+    Ok(Json(antwort).into_response())
 }
 
 /// `POST /api/auth/logout` mit der Sitzung einer Helfer-Kopplung (Spec Helfer-App, „Enden“):

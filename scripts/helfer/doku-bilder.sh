@@ -26,6 +26,7 @@ SEITEN=(
   sichtung-helfer-app/sichtung-senden sichtung-helfer-app/sichtung-verbunden
   sichtung-helfer-app/sichtung-beim-elw
   sichtung-helfer-app/sichten-vorschlag sichtung-helfer-app/sichtung-vorsichtung
+  sichtung-helfer-app/sichtung-hubstand sichtung-helfer-app/sichtung-storniert
   helfer-alarmieren/alarmierung helfer-alarmieren/alarm
 )
 BILDER=()

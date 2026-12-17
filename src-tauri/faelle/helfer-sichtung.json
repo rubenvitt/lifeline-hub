@@ -1,5 +1,5 @@
 {
-  "zweck": "Gemeinsame Fälle der Sichtung in der Helfer-App (Zunder LLH-2443/LLH-2444; ios/HelferKern, android/helferkern und der Server src/helfer/sichtung.rs lesen diese Datei). „pat_nummer“ legt fest, wie eine PAT-Nummer der Patiententasche aufbereitet wird, bevor App und Hub sie vergleichen: aus einer Adresse nur der letzte Pfadteil ohne Abfrage und Anker, dann ohne Leerzeichen und Bindestriche, in Großbuchstaben. Vorläufige Nummern (ohne Tasche) werden nicht aufbereitet. Die Sichtungslage am Handy (LLH-2445): „vorlaeufige_nummer“ bildet die Nummer ohne Tasche aus dem Kürzel der Sichtungslage und der laufenden Zahl (mindestens dreistellig). „frist“ sagt, ob eine Sichtungslage ohne Verbindung zum Hub so viele Stunden nach ihrer letzten Änderung gelöscht wird (72 h). „ablauf“ spielt Schritte ab einer leeren Sichtungslage mit Kürzel S7 durch: gescannt (Eingabe der Kamera oder Tastatur; ergebnis neu, vorhanden oder ungueltig), erfasst (neuer Patient mit Nummer der Tasche oder ohne Tasche, kategorie null = betroffen, nicht gesichtet), nachgesichtet (Nummer wie angezeigt; kategorie null ist nicht erlaubt), notiz; ergebnis ok oder ein Fehlercode. Am Ende stehen die Zähler je Kategorie der letzten Sichtung (nicht_gesichtet für null) und die Nummern der Liste, die zuletzt geänderte zuerst. Senden an den Hub (LLH-2447): „sendung“ geht von einer Sichtungslage in Ablageform aus (mit Verbindung „hub“ und Quittung „receipt“ je Patient), baut den Body von POST …/triage nur aus den offenen Patienten (ohne Quittung, seit der Quittung geändert oder mit Fundort, den die Quittung noch nicht kannte), mit sent_at = jetzt, triaged_by = Profilname, Fundort flach als lat/lon ohne Genauigkeit, Zeiten in UTC auf die Sekunde; Felder mit null dürfen im Body fehlen. body null heißt: nichts zu senden. Danach wird die Antwort des Hubs angewandt: „folge“ ist die Entscheidung aus „antwort_sendung“, „danach“ der Stand der Verbindung, die Nummern der noch offenen Patienten (Reihenfolge des Erfassens) und je Nummer die Zeile der Liste (R-Nummer, „offen“, „nicht_zugestellt“). Der Server prüft, dass er jeden body annimmt. „antwort_sendung“ entscheidet je Weg (device = Geräteschlüssel, coupling = Kopplung), HTTP-Status (0 = keine Antwort) und reason: quittiert, wiederholen, vorgemerkt (Anmeldung noch nicht bestätigt), geloest:<grund> (Verbindung endgültig gelöst) oder meldung. „frist_verbunden“: verbunden oder vorgemerkt und noch etwas offen, löscht die Frist nicht; sonst 72 h nach der letzten Änderung. „ziele“ bildet die Liste „An Hub senden“: zuerst der Einsatz der Kopplung, dann die Ziele der Heimat (GET …/me/triage/incidents); steht der Einsatz der Kopplung auch bei der Heimat (gleicher Server), gilt er einmal, auf dem Weg device.",
+  "zweck": "Gemeinsame Fälle der Sichtung in der Helfer-App (Zunder LLH-2443/LLH-2444; ios/HelferKern, android/helferkern und der Server src/helfer/sichtung.rs lesen diese Datei). „pat_nummer“ legt fest, wie eine PAT-Nummer der Patiententasche aufbereitet wird, bevor App und Hub sie vergleichen: aus einer Adresse nur der letzte Pfadteil ohne Abfrage und Anker, dann ohne Leerzeichen und Bindestriche, in Großbuchstaben. Vorläufige Nummern (ohne Tasche) werden nicht aufbereitet. Die Sichtungslage am Handy (LLH-2445): „vorlaeufige_nummer“ bildet die Nummer ohne Tasche aus dem Kürzel der Sichtungslage und der laufenden Zahl (mindestens dreistellig). „frist“ sagt, ob eine Sichtungslage ohne Verbindung zum Hub so viele Stunden nach ihrer letzten Änderung gelöscht wird (72 h). „ablauf“ spielt Schritte ab einer leeren Sichtungslage mit Kürzel S7 durch: gescannt (Eingabe der Kamera oder Tastatur; ergebnis neu, vorhanden oder ungueltig), erfasst (neuer Patient mit Nummer der Tasche oder ohne Tasche, kategorie null = betroffen, nicht gesichtet), nachgesichtet (Nummer wie angezeigt; kategorie null ist nicht erlaubt), notiz; ergebnis ok oder ein Fehlercode. Am Ende stehen die Zähler je Kategorie der letzten Sichtung (nicht_gesichtet für null) und die Nummern der Liste, die zuletzt geänderte zuerst. Senden an den Hub (LLH-2447): „sendung“ geht von einer Sichtungslage in Ablageform aus (mit Verbindung „hub“ und Quittung „receipt“ je Patient), baut den Body von POST …/triage nur aus den offenen Patienten (ohne Quittung, seit der Quittung geändert oder mit Fundort, den die Quittung noch nicht kannte), mit sent_at = jetzt, triaged_by = Profilname, Fundort flach als lat/lon ohne Genauigkeit, Zeiten in UTC auf die Sekunde; Felder mit null dürfen im Body fehlen. body null heißt: nichts zu senden. Danach wird die Antwort des Hubs angewandt: „folge“ ist die Entscheidung aus „antwort_sendung“, „danach“ der Stand der Verbindung, die Nummern der noch offenen Patienten (Reihenfolge des Erfassens) und je Nummer die Zeile der Liste (R-Nummer, „offen“, „nicht_zugestellt“). Der Server prüft, dass er jeden body annimmt. „antwort_sendung“ entscheidet je Weg (device = Geräteschlüssel, coupling = Kopplung), HTTP-Status (0 = keine Antwort) und reason: quittiert, wiederholen, vorgemerkt (Anmeldung noch nicht bestätigt), geloest:<grund> (Verbindung endgültig gelöst) oder meldung. „frist_verbunden“: verbunden oder vorgemerkt und noch etwas offen, löscht die Frist nicht; sonst 72 h nach der letzten Änderung. „ziele“ bildet die Liste „An Hub senden“: zuerst der Einsatz der Kopplung, dann die Ziele der Heimat (GET …/me/triage/incidents); steht der Einsatz der Kopplung auch bei der Heimat (gleicher Server), gilt er einmal, auf dem Weg device. Rückkanal vom Hub (LLH-2451): „stand“ geht von einer Sichtungslage in Ablageform aus und baut den Body von POST …/triage/state aus allen quittierten Patienten (nur verbunden; body null heißt: nichts abzuholen), mit den Kennungen ihrer Sichtungen in Reihenfolge. Danach wird die Antwort angewandt (folge wie „antwort_sendung“): Zeiten des Hubs werden über server_time auf die Uhr des Handys umgerechnet (hub_zeit je Nummer), Kennungen, nach denen nicht gefragt wurde, zählen nicht, changed_at bleibt (Abholen ist keine Änderung), hub_fetched_at ist jetzt. Je Nummer: geltende Kategorie (die jüngere Sichtung; eine eigene im Hub gilt nie als Hub-Sichtung), vom_hub, storniert (ohne Stand aus der Quittung), verbleib (transported, discharged, missing; null vor Ort oder storniert) und nimmt_sichtung. Der Zähler zählt die geltende Kategorie ohne Stornierte; eine stornierte Nummer gescannt ist neu, nachsichten dort weist storniert ab, nicht mehr vor Ort nicht_vor_ort. Der Server prüft, dass er jeden body annimmt.",
   "pat_nummer": [
     {
       "eingabe": "12345678",
@@ -1933,6 +1933,1240 @@
       "heimat": null,
       "heimat_ziele": [],
       "erwartet": []
+    }
+  ],
+  "stand": [
+    {
+      "beschreibung": "Nachsichtung, Abtransport und Storno im Hub; die Uhr des Servers geht 2 Minuten nach",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:46:00Z",
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000011",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:40:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:40:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000012",
+                "category": "sk3",
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z",
+            "receipt": {
+              "registration_number": "R-013",
+              "result": "new",
+              "changed_at": "2026-12-04T09:42:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000013",
+                "category": "sk1",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z",
+            "receipt": {
+              "registration_number": "R-014",
+              "result": "new",
+              "changed_at": "2026-12-04T09:45:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000004",
+            "number": "77",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000014",
+                "category": "sk2",
+                "at": "2026-12-04T09:46:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:46:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:50:00Z"
+        }
+      },
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": {
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000011"
+            ]
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000012"
+            ]
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000013"
+            ]
+          }
+        ]
+      },
+      "antwort": {
+        "status": 200,
+        "reason": null,
+        "body": {
+          "server_time": "2026-12-04T09:58:00Z",
+          "patients": [
+            {
+              "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+              "registration_number": "R-012",
+              "category": "sk1",
+              "triaged_at": "2026-12-04T09:53:00Z",
+              "own": false,
+              "cancelled": false,
+              "whereabouts": "present",
+              "accepts_triage": true
+            },
+            {
+              "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+              "registration_number": "R-013",
+              "category": "sk3",
+              "triaged_at": "2026-12-04T09:42:00Z",
+              "own": true,
+              "cancelled": false,
+              "whereabouts": "transported",
+              "accepts_triage": false
+            },
+            {
+              "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+              "registration_number": "R-014",
+              "category": "sk1",
+              "triaged_at": "2026-12-04T09:45:00Z",
+              "own": true,
+              "cancelled": true,
+              "whereabouts": "present",
+              "accepts_triage": false
+            },
+            {
+              "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000099",
+              "registration_number": "R-099",
+              "category": "sk4",
+              "triaged_at": "2026-12-04T09:57:00Z",
+              "own": false,
+              "cancelled": false,
+              "whereabouts": "present",
+              "accepts_triage": true
+            }
+          ]
+        }
+      },
+      "folge": "quittiert",
+      "danach": {
+        "state": "connected",
+        "reason": null,
+        "changed_at": "2026-12-04T09:46:00Z",
+        "hub_fetched_at": "2026-12-04T10:00:00Z",
+        "hub_zeit": {
+          "12345678": "2026-12-04T09:55:00Z"
+        },
+        "zaehler": {
+          "sk1": 1,
+          "sk2": 1,
+          "sk3": 1,
+          "sk4": 0,
+          "tot": 0,
+          "unverletzt": 0,
+          "nicht_gesichtet": 0
+        },
+        "zeilen": {
+          "12345678": {
+            "kategorie": "sk1",
+            "vom_hub": true,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "S7-001": {
+            "kategorie": "sk3",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": "transported",
+            "nimmt_sichtung": false
+          },
+          "AB12": {
+            "kategorie": "sk1",
+            "vom_hub": false,
+            "storniert": true,
+            "verbleib": null,
+            "nimmt_sichtung": false
+          },
+          "77": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          }
+        },
+        "ziele": [
+          {
+            "eingabe": "AB12",
+            "ergebnis": "neu"
+          },
+          {
+            "eingabe": "12345678",
+            "ergebnis": "vorhanden"
+          }
+        ],
+        "nachsichten": [
+          {
+            "nummer": "S7-001",
+            "kategorie": "sk2",
+            "ergebnis": "nicht_vor_ort"
+          },
+          {
+            "nummer": "AB12",
+            "kategorie": "sk2",
+            "ergebnis": "storniert"
+          },
+          {
+            "nummer": "12345678",
+            "kategorie": "sk2",
+            "ergebnis": "ok"
+          }
+        ],
+        "offen": [
+          "77"
+        ]
+      }
+    },
+    {
+      "beschreibung": "Die eigene Nachsichtung am Handy ist jünger als die im Hub: es gilt die eigene",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:58:00Z",
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000011",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000015",
+                "category": "sk3",
+                "at": "2026-12-04T09:58:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:58:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:58:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000012",
+                "category": "sk3",
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z",
+            "receipt": {
+              "registration_number": "R-013",
+              "result": "new",
+              "changed_at": "2026-12-04T09:42:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000013",
+                "category": "sk1",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z",
+            "receipt": {
+              "registration_number": "R-014",
+              "result": "new",
+              "changed_at": "2026-12-04T09:45:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000004",
+            "number": "77",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000014",
+                "category": "sk2",
+                "at": "2026-12-04T09:46:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:46:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:50:00Z"
+        }
+      },
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": {
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000011",
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000015"
+            ]
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000012"
+            ]
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000013"
+            ]
+          }
+        ]
+      },
+      "antwort": {
+        "status": 200,
+        "reason": null,
+        "body": {
+          "server_time": "2026-12-04T10:00:00Z",
+          "patients": [
+            {
+              "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+              "registration_number": "R-012",
+              "category": "sk1",
+              "triaged_at": "2026-12-04T09:57:00Z",
+              "own": false,
+              "cancelled": false,
+              "whereabouts": "present",
+              "accepts_triage": true
+            },
+            {
+              "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+              "registration_number": "R-013",
+              "category": "sk3",
+              "triaged_at": "2026-12-04T09:42:00Z",
+              "own": true,
+              "cancelled": false,
+              "whereabouts": "present",
+              "accepts_triage": true
+            },
+            {
+              "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+              "registration_number": "R-014",
+              "category": "sk1",
+              "triaged_at": "2026-12-04T09:45:00Z",
+              "own": true,
+              "cancelled": false,
+              "whereabouts": "missing",
+              "accepts_triage": false
+            }
+          ]
+        }
+      },
+      "folge": "quittiert",
+      "danach": {
+        "state": "connected",
+        "reason": null,
+        "changed_at": "2026-12-04T09:58:00Z",
+        "hub_fetched_at": "2026-12-04T10:00:00Z",
+        "zaehler": {
+          "sk1": 1,
+          "sk2": 1,
+          "sk3": 2,
+          "sk4": 0,
+          "tot": 0,
+          "unverletzt": 0,
+          "nicht_gesichtet": 0
+        },
+        "zeilen": {
+          "12345678": {
+            "kategorie": "sk3",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "S7-001": {
+            "kategorie": "sk3",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "AB12": {
+            "kategorie": "sk1",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": "missing",
+            "nimmt_sichtung": false
+          },
+          "77": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          }
+        },
+        "ziele": [
+          {
+            "eingabe": "AB12",
+            "ergebnis": "vorhanden"
+          }
+        ],
+        "nachsichten": [
+          {
+            "nummer": "AB12",
+            "kategorie": "sk2",
+            "ergebnis": "nicht_vor_ort"
+          }
+        ],
+        "offen": [
+          "77"
+        ]
+      }
+    },
+    {
+      "beschreibung": "Der Einsatz ist weg (404): die Verbindung löst sich, der letzte Stand bleibt",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:46:00Z",
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000011",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:40:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:40:00Z",
+              "with_location": false
+            },
+            "hub_state": {
+              "registration_number": "R-012",
+              "category": "sk1",
+              "triaged_at": "2026-12-04T09:55:00Z",
+              "own": false,
+              "cancelled": false,
+              "whereabouts": "present",
+              "accepts_triage": true,
+              "fetched_at": "2026-12-04T09:56:00Z"
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000012",
+                "category": "sk3",
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z",
+            "receipt": {
+              "registration_number": "R-013",
+              "result": "new",
+              "changed_at": "2026-12-04T09:42:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000013",
+                "category": "sk1",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z",
+            "receipt": {
+              "registration_number": "R-014",
+              "result": "new",
+              "changed_at": "2026-12-04T09:45:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000004",
+            "number": "77",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000014",
+                "category": "sk2",
+                "at": "2026-12-04T09:46:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:46:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:50:00Z"
+        },
+        "hub_fetched_at": "2026-12-04T09:56:00Z"
+      },
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": {
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000011"
+            ]
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000012"
+            ]
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000013"
+            ]
+          }
+        ]
+      },
+      "antwort": {
+        "status": 404,
+        "reason": null,
+        "body": null
+      },
+      "folge": "geloest:incident_gone",
+      "danach": {
+        "state": "released",
+        "reason": "incident_gone",
+        "changed_at": "2026-12-04T09:46:00Z",
+        "hub_fetched_at": "2026-12-04T09:56:00Z",
+        "zaehler": {
+          "sk1": 2,
+          "sk2": 1,
+          "sk3": 1,
+          "sk4": 0,
+          "tot": 0,
+          "unverletzt": 0,
+          "nicht_gesichtet": 0
+        },
+        "zeilen": {
+          "12345678": {
+            "kategorie": "sk1",
+            "vom_hub": true,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "S7-001": {
+            "kategorie": "sk3",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "AB12": {
+            "kategorie": "sk1",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "77": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          }
+        },
+        "ziele": [],
+        "nachsichten": [],
+        "offen": [
+          "77"
+        ]
+      }
+    },
+    {
+      "beschreibung": "Vorgemerkt (Anmeldung nicht bestätigt): nichts abzuholen",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:46:00Z",
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000011",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:40:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:40:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000012",
+                "category": "sk3",
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z",
+            "receipt": {
+              "registration_number": "R-013",
+              "result": "new",
+              "changed_at": "2026-12-04T09:42:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000013",
+                "category": "sk1",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z",
+            "receipt": {
+              "registration_number": "R-014",
+              "result": "new",
+              "changed_at": "2026-12-04T09:45:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000004",
+            "number": "77",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000014",
+                "category": "sk2",
+                "at": "2026-12-04T09:46:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:46:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "pending",
+          "since": "2026-12-04T09:50:00Z"
+        }
+      },
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": null,
+      "antwort": null,
+      "folge": null,
+      "danach": {
+        "state": "pending",
+        "reason": null,
+        "changed_at": "2026-12-04T09:46:00Z",
+        "hub_fetched_at": null,
+        "zaehler": {
+          "sk1": 1,
+          "sk2": 2,
+          "sk3": 1,
+          "sk4": 0,
+          "tot": 0,
+          "unverletzt": 0,
+          "nicht_gesichtet": 0
+        },
+        "zeilen": {
+          "12345678": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "S7-001": {
+            "kategorie": "sk3",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "AB12": {
+            "kategorie": "sk1",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "77": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          }
+        },
+        "ziele": [],
+        "nachsichten": [],
+        "offen": [
+          "77"
+        ]
+      }
+    },
+    {
+      "beschreibung": "Verbunden, aber noch nichts quittiert: nichts abzuholen",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:46:00Z",
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000011",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:40:00Z"
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000012",
+                "category": "sk3",
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z"
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000013",
+                "category": "sk1",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z"
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000004",
+            "number": "77",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000014",
+                "category": "sk2",
+                "at": "2026-12-04T09:46:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:46:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:50:00Z"
+        }
+      },
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": null,
+      "antwort": null,
+      "folge": null,
+      "danach": {
+        "state": "connected",
+        "reason": null,
+        "changed_at": "2026-12-04T09:46:00Z",
+        "hub_fetched_at": null,
+        "zaehler": {
+          "sk1": 1,
+          "sk2": 2,
+          "sk3": 1,
+          "sk4": 0,
+          "tot": 0,
+          "unverletzt": 0,
+          "nicht_gesichtet": 0
+        },
+        "zeilen": {
+          "12345678": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "S7-001": {
+            "kategorie": "sk3",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "AB12": {
+            "kategorie": "sk1",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "77": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          }
+        },
+        "ziele": [],
+        "nachsichten": [],
+        "offen": [
+          "12345678",
+          "S7-001",
+          "AB12",
+          "77"
+        ]
+      }
+    },
+    {
+      "beschreibung": "Vor dem ersten Abholen zählt die Quittung: storniert quittiert heißt storniert",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:46:00Z",
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000011",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:40:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:40:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000012",
+                "category": "sk3",
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z",
+            "receipt": {
+              "registration_number": "R-013",
+              "result": "new",
+              "changed_at": "2026-12-04T09:42:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000013",
+                "category": "sk1",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z",
+            "receipt": {
+              "registration_number": "R-014",
+              "result": "cancelled",
+              "changed_at": "2026-12-04T09:45:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000004",
+            "number": "77",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000014",
+                "category": "sk2",
+                "at": "2026-12-04T09:46:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:46:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:50:00Z"
+        }
+      },
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": {
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000011"
+            ]
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000012"
+            ]
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "triage_ids": [
+              "0b6e1f0a-5a1e-4c2b-9d3e-000000000013"
+            ]
+          }
+        ]
+      },
+      "antwort": {
+        "status": 503,
+        "reason": null,
+        "body": null
+      },
+      "folge": "wiederholen",
+      "danach": {
+        "state": "connected",
+        "reason": null,
+        "changed_at": "2026-12-04T09:46:00Z",
+        "hub_fetched_at": null,
+        "zaehler": {
+          "sk1": 0,
+          "sk2": 2,
+          "sk3": 1,
+          "sk4": 0,
+          "tot": 0,
+          "unverletzt": 0,
+          "nicht_gesichtet": 0
+        },
+        "zeilen": {
+          "12345678": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "S7-001": {
+            "kategorie": "sk3",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "AB12": {
+            "kategorie": "sk1",
+            "vom_hub": false,
+            "storniert": true,
+            "verbleib": null,
+            "nimmt_sichtung": false
+          },
+          "77": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          }
+        },
+        "ziele": [
+          {
+            "eingabe": "AB12",
+            "ergebnis": "neu"
+          }
+        ],
+        "nachsichten": [
+          {
+            "nummer": "AB12",
+            "kategorie": "sk2",
+            "ergebnis": "storniert"
+          }
+        ],
+        "offen": [
+          "77"
+        ]
+      }
+    },
+    {
+      "beschreibung": "Über das ELW (relayed): den Stand vermittelt der Hub noch nicht, nichts abzuholen",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:46:00Z",
+        "patients": [
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000001",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000011",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:40:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:40:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000002",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000012",
+                "category": "sk3",
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z",
+            "receipt": {
+              "registration_number": "R-013",
+              "result": "new",
+              "changed_at": "2026-12-04T09:42:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000003",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000013",
+                "category": "sk1",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z",
+            "receipt": {
+              "registration_number": "R-014",
+              "result": "new",
+              "changed_at": "2026-12-04T09:45:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000004",
+            "number": "77",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "0b6e1f0a-5a1e-4c2b-9d3e-000000000014",
+                "category": "sk2",
+                "at": "2026-12-04T09:46:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:46:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:50:00Z",
+          "relayed": true
+        }
+      },
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": null,
+      "antwort": null,
+      "folge": null,
+      "danach": {
+        "state": "connected",
+        "reason": null,
+        "changed_at": "2026-12-04T09:46:00Z",
+        "hub_fetched_at": null,
+        "zaehler": {
+          "sk1": 1,
+          "sk2": 2,
+          "sk3": 1,
+          "sk4": 0,
+          "tot": 0,
+          "unverletzt": 0,
+          "nicht_gesichtet": 0
+        },
+        "zeilen": {
+          "12345678": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "S7-001": {
+            "kategorie": "sk3",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "AB12": {
+            "kategorie": "sk1",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          },
+          "77": {
+            "kategorie": "sk2",
+            "vom_hub": false,
+            "storniert": false,
+            "verbleib": null,
+            "nimmt_sichtung": true
+          }
+        },
+        "ziele": [],
+        "nachsichten": [],
+        "offen": [
+          "77"
+        ]
+      }
     }
   ]
 }

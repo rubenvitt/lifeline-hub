@@ -510,6 +510,9 @@ final class HelferModellTests: XCTestCase {
             .sichtenGefuehrt: .zuhause,
             .sichtenVorschlag: .zuhause,
             .sichtungVorsichtung: .zuhause,
+            // Rückkanal vom Hub (LLH-2451).
+            .sichtungHubstand: .zuhause,
+            .sichtungStorniert: .zuhause,
             // Alarmierung (LLH-2569): Karte auf Zuhause, Alarmseite darüber.
             .alarmierung: .zuhause,
             .alarmierungHinweis: .zuhause,
