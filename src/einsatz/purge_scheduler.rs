@@ -31,6 +31,8 @@
 //!   demselben Grund wie Phase C.
 //! - **Phase C3** (LLH-1585): Planungen 90 Tage nach dem Ende ihres Zeitraums
 //!   (`planung::repo::purge_abgelaufene`), samt Posten, Blöcken und Helfern.
+//! - **Phase C4** (LLH-2454): Helfergeräte 12 Monate nach dem letzten Kontakt, außer bei offener
+//!   Helfer-Kopplung (`helfer::geraet::unbenutzte_loeschen`), je Gerät mit Eintrag der Admin-Spur.
 //! - **Phase D** (UNUMKEHRBAR, LFH-750): ein geschwärzter Einsatz, dessen Skelett-Frist der Org
 //!   abgelaufen ist, wird samt ETB endgültig gelöscht (`skelett_loeschung::loeschen`); seine
 //!   einzige Spur ist das Löschprotokoll der Org, bei einem Einsatz mit Kennung dazu ihr
@@ -422,6 +424,24 @@ async fn tick_rumpf(
             geloescht += weg.len();
         }
         Err(e) => tracing::warn!("Purge Phase C3: Planungs-Purge fehlgeschlagen: {e}"),
+    }
+
+    // --- Phase C4: Helfergeräte ohne Kontakt (LLH-2454, ADR-0153) ---
+    // Name beim Antrag und Gerätename hängen an keinem Einsatz: das Gerät geht 12 Monate nach dem
+    // letzten Kontakt, außer es ist gerade angemeldet. Spur je Gerät in der Admin-Spur.
+    match crate::helfer::geraet::unbenutzte_loeschen(pool, jetzt).await {
+        Ok(weg) if weg.is_empty() => {}
+        Ok(weg) => {
+            tracing::warn!(
+                anzahl = weg.len(),
+                monate = crate::helfer::geraet::OHNE_KONTAKT_MONATE,
+                "Purge Phase C4: Helfergeräte ohne Kontakt gelöscht"
+            );
+            anzahl += weg.len();
+            // Name und Gerätename sollen nicht im WAL liegen bleiben, wie bei Phase C3.
+            geloescht += weg.len();
+        }
+        Err(e) => tracing::warn!("Purge Phase C4: Helfergeräte nicht aufgeräumt: {e}"),
     }
 
     // --- Phase R: Abräumen nach Verwahrung und Lebensende (UNUMKEHRBAR, LLH-1494) ---

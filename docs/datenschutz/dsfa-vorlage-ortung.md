@@ -101,9 +101,10 @@ das Profil; nichts davon in der Gerätesicherung.
   Kraft: als Teil des Einsatzes, mit dessen Aufbewahrung. Das Ende der Kopplung löscht Telefon
   und Qualifikationen nicht; erst die Schwärzung oder Löschung des Einsatzes erfasst sie
   (`src/einsatz/schwaerzung_registry.rs`, `geraet_kopplung`).
-- **Helfergerät:** bis ein Admin es entfernt; ein abgelehnter Antrag wird sofort gelöscht. Eine
-  Löschung nach längerer Zeit ohne Kontakt (vorgesehen: 12 Monate) ist noch nicht umgesetzt;
-  bis dahin `<Prüfintervall der Organisation: unbenutzte Geräte unter „Helfergeräte“ entfernen>`.
+- **Helfergerät:** bis ein Admin es entfernt, spätestens 12 Monate nach dem letzten Kontakt (Anfrage
+  der App, Verbindung für den Helfer-Alarm, Freischaltung oder Antrag); eine laufende Anmeldung
+  schiebt das auf. Ein abgelehnter Antrag wird sofort gelöscht. Das automatische Löschen steht im
+  Zugangsprotokoll als „Helfergerät entfernt“, nur mit der Kennung des Geräts.
 - **Vermittlung über den Hub:** Meldungen an das ELW (etwa die Anmeldung mit dem Profil) liegen im
   Ausgang des Hubs, bis das ELW sie quittiert, unzugestellt höchstens 24 Stunden (außer „Ich bin
   raus“ und Abmeldung, die bis zur Quittung bleiben). Positionen hält der Hub nur im Speicher,

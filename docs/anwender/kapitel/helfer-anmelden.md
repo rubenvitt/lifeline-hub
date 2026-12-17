@@ -433,6 +433,9 @@ raus“ lässt Heimat, Schlüssel und Profil stehen. Ein geteiltes Gerät speich
 
 Am Server der Heimat steht zum Helfergerät der Name beim Antrag, der Gerätename, ob es geteilt
 ist, sein Zustand und die Zeitpunkte von Antrag, Freischaltung und letztem Kontakt, kein Profil.
+Ein Gerät ohne Kontakt seit 12 Monaten löscht Lifeline Hub selbst, außer es ist gerade an einem
+Einsatz angemeldet; das [Zugangsprotokoll](zugangsprotokoll.md) zeigt es als „Helfergerät
+entfernt“. Die App beantragt danach neu.
 Name, Qualifikationen und Telefon gehen erst mit einer Anmeldung an einen Einsatz und stehen dort
 an der Anmeldung, mit dem Einsatz. Vermittelt der Hub an ein ELW, hält er die Meldungen nur, bis
 das ELW sie quittiert, und die Position nur im Speicher.
