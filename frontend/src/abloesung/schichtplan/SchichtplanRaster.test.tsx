@@ -238,6 +238,45 @@ describe('SchichtplanRaster, Zeitraum eines Blocks (LLH-2424)', () => {
   });
 });
 
+describe('SchichtplanRaster, stehende Postenspalte beim Rollen (LLH-2477)', () => {
+  // jsdom malt nicht; festgehalten wird die Ebenenordnung, die der Browser beim Rollen anwendet.
+  const ebene = (el: Element | null) => Number((el as HTMLElement).style.zIndex || 0);
+  const titelZelle = (schluessel: string) => zeile(schluessel).firstElementChild as HTMLElement;
+
+  it('die Postenspalte liegt über Block, Schatten und Jetzt-Linie', () => {
+    zeige({ bloecke: [BLOCK], jetzt: T0 + 2 * STUNDE });
+    fireEvent.pointerDown(spur('einheit:2'), {
+      pointerType: 'mouse',
+      button: 0,
+      pointerId: 1,
+      clientX: 400,
+    });
+    fireEvent.pointerMove(document, { pointerType: 'mouse', pointerId: 1, clientX: 600 });
+    const titel = ebene(titelZelle('einheit:2'));
+    const schatten = document.querySelector('[data-lfh="schichtplan-schatten"]');
+    expect(schatten).not.toBeNull();
+    expect(titel).toBeGreaterThan(ebene(blockKnopf()));
+    expect(titel).toBeGreaterThan(ebene(schatten));
+    expect(titel).toBeGreaterThan(ebene(document.querySelector('[data-lfh="schichtplan-jetzt"]')));
+  });
+
+  it('die Ebenen bleiben im Raster und reichen nicht über Kopf oder Menüs der Seite', () => {
+    zeige({ bloecke: [BLOCK] });
+    expect(screen.getByRole('region', { name: 'Schichtplan' })).toHaveStyle({
+      isolation: 'isolate',
+    });
+  });
+
+  it('der Abschnittsname einer Gruppenzeile bleibt stehen, die Zeile schneidet ihn nicht ab', () => {
+    zeige({ zeilen: [{ schluessel: 'einheit:2', titel: 'Streife 2', gruppe: 'Nord' }] });
+    const kopf = document.querySelector<HTMLElement>('[data-lfh="schichtplan-gruppe"]')!;
+    // `overflow: hidden` machte die Zeile zum Rollbereich des Namens: `sticky` griff nie.
+    expect(kopf.style.overflow).not.toBe('hidden');
+    expect(kopf.style.overflow).not.toBe('auto');
+    expect(within(kopf).getByText('Nord')).toHaveStyle({ position: 'sticky' });
+  });
+});
+
 describe('wortPasst (LLH-2418, A5)', () => {
   it('das Ampelwort steht nur, wenn es ganz in den Block passt', () => {
     expect(wortPasst('besetzt', 70)).toBe(true);
