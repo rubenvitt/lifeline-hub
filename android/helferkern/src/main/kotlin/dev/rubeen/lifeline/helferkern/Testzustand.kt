@@ -103,7 +103,7 @@ enum class Testzustand(val wert: String) {
 
     // An Hub senden (LLH-2447, wie iOS).
 
-    /** Seite „An Hub senden“ über der Übersicht ohne Verbindung, mit einem sendbaren und einem gespiegelten Einsatz. */
+    /** Seite „An Hub senden“ über der Übersicht ohne Verbindung, mit einem eigenen und zwei Einsätzen, die ein ELW führt. */
     SICHTUNG_SENDEN("sichtung-senden"),
 
     /** Übersicht verbunden: Rückmeldung der Übergabe, R-Nummern und ein offener Patient. */
@@ -114,6 +114,9 @@ enum class Testzustand(val wert: String) {
 
     /** Übersicht nicht zustellbar: der Einsatz ist beendet. */
     SICHTUNG_NICHT_ZUSTELLBAR("sichtung-nicht-zustellbar"),
+
+    /** Übersicht beim ELW: der Hub reicht die Sichtungen an das führende ELW weiter (LLH-2450). */
+    SICHTUNG_BEIM_ELW("sichtung-beim-elw"),
 
     // Geführte Vorsichtung (LLH-2449, wie iOS).
 

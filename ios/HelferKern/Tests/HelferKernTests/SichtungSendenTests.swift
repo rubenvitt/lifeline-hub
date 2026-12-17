@@ -63,6 +63,8 @@ final class SichtungSendenFaelleTests: XCTestCase {
         let server: String
         let einsatz_id: Int64
         let sendbar: Bool
+        let vermittelt: Bool?
+        let erreichbar: Bool?
     }
 
     struct ZieleFall: Decodable {
@@ -185,8 +187,10 @@ final class SichtungSendenFaelleTests: XCTestCase {
             }
             let ziele = Sendeziel.liste(kopplung: kopplung, heimat: fall.heimat, heimatZiele: heimatZiele)
             XCTAssertEqual(
-                ziele.map { "\($0.weg.rawValue) \($0.server) \($0.einsatzId) \($0.sendbar)" },
-                fall.erwartet.map { "\($0.weg) \($0.server) \($0.einsatz_id) \($0.sendbar)" }, fall.beschreibung)
+                ziele.map { "\($0.weg.rawValue) \($0.server) \($0.einsatzId) \($0.sendbar) \($0.vermittelt) \($0.erreichbar)" },
+                fall.erwartet.map {
+                    "\($0.weg) \($0.server) \($0.einsatz_id) \($0.sendbar) \($0.vermittelt ?? false) \($0.erreichbar ?? true)"
+                }, fall.beschreibung)
         }
     }
 }

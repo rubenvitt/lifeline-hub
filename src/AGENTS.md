@@ -923,11 +923,13 @@ Ein freigeschaltetes Handy einer Org ist ein Helfergerät, kein Konto. Entscheid
   Meldung** (`helfer_vermittlung_ausgang`, `art` im CHECK der Migration). Ohne beides wirkt sie
   am Hub ins Leere oder verändert den Spiegel.
 - **Sichtungen der Helfer-App kommen nur über `helfer::sichtung::uebernehmen_tx` in einen
-  Einsatz** (LLH-2444, [ADR-0156](../docs/architektur/entscheidungen/ADR-0156-ein-helfergeraet-sendet-sichtungen-an-einen-einsatz-seiner-organisation.md)):
+  Einsatz** (LLH-2444, LLH-2450, [ADR-0184](../docs/architektur/entscheidungen/ADR-0184-ein-helfergeraet-sendet-sichtungen-auch-an-einen-einsatz-den-ein-elw-fuehrt-ueber-die-vermittlung-seiner-heimat.md)):
   Abgleich über `client_id`, dann über die aufbereitete PAT-Nummer (`normalisiere_pat_nummer`,
   Fälle in `src-tauri/faelle/helfer-sichtung.json`); eine vorläufige Nummer wird nie mit einer
   anderen Person zusammengelegt. Erfasser ist das Gerätekonto (`helfer::geraet::konto_tx`), nie
-  der Admin der Freischaltung.
+  der Admin der Freischaltung. An einen Spiegel geht eine Sendung nur über
+  `helfer::vermittlung::sichtung` (202 `relayed`, die Wiederholung holt die Quittung des ELW);
+  eine neue Prüfung in `sichtung::pruefe` gilt dort auch für `pruefe_vermittelt`.
 - **Verfahren der geführten Vorsichtung stehen nur in `src/helfer/vorsichtung.json`** (LLH-2449):
   Server (`helfer::vorsichtung`), Kerne der Helfer-Apps (erzeugt, `scripts/vorsichtung-nativ.mjs`)
   und Frontend (`frontend/src/personen/vorsichtung.ts`) lesen dieselbe Datei. Eine Sichtung nimmt
@@ -1027,6 +1029,12 @@ Herleitung in
   Nachholen in `geraet_kopplung.vermittlung_quittiert` der vermittelten Kopplung
   (`hub::hole_nach`). Die Tabelle `helfer_vermittlung_ausgang` steht in
   `spiegel::art::AUSGENOMMEN`.
+- **Fähigkeit `helfer_sichtung`** (LLH-2450, ADR-0184): wie `helfer_vermittlung` gemerkt in
+  `instanz_kopplung.gegenueber_helfer_sichtung`; nur dann gehen Stücke aus
+  `helfer_sichtung_ausgang` als `helfer_sichtungen` an das ELW. Das ELW antwortet mit
+  `helfer_sichtung_ergebnisse` (gemerkt in `helfer_sichtung_fern`, bis der Hub sie mit
+  `helfer_sichtung_quittungen` bestätigt). Ein Stück mit Antwort läuft am ELW nie zweimal; beide
+  Tabellen stehen in `spiegel::art::AUSGENOMMEN` und fallen nach `AUSGANG_ALTER_MAX`.
 - **Unterschriftsschlüssel** (`auth::unterschrift`) liegen getrennt von `webauthn_credential` und
   haben einen eigenen User-Handle: der Anmeldeweg liest sie nie. Neue Schlüssel nimmt eine
   gekoppelte Instanz nur mit Gegenzeichnung eines bekannten an (`repo::accept_lieferungen`); wer ein

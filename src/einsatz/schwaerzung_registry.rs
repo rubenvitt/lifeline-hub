@@ -3595,6 +3595,49 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("erstellt_at", G_ZEIT),
         ],
     },
+    // Sichtungen der Helfer-App auf dem Weg an das ELW (0473, LLH-2450): Patienten, Nummern und
+    // Notizen bis zur Antwort, danach die Quittung; höchstens 24 h. Ganze Zeile löschen, kein
+    // Skelett.
+    TabellenRegel {
+        tabelle: "helfer_sichtung_ausgang",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            scrub("id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("instanz_kopplung_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("einsatz_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("helfer_geraet_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("kopplung_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("ferne_kennung", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("fingerabdruck", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("teil", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("teile", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("daten", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("status", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("grund", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("ergebnis", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("erstellt_at", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("beantwortet_at", Strategie::ZeileLoeschen, Z_EINSATZ),
+        ],
+    },
+    // Antworten des ELW auf vermittelte Sichtungen (0473, LLH-2450), bis der Hub sie quittiert.
+    // Ganze Zeile löschen wie der Ausgang.
+    TabellenRegel {
+        tabelle: "helfer_sichtung_fern",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            scrub("instanz_kopplung_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("meldung_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("einsatz_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("status", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("grund", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("ergebnis", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("erstellt_at", Strategie::ZeileLoeschen, Z_EINSATZ),
+        ],
+    },
     // Helfer-Einladung (Helfer-App, 0373): QR-Code eines Einsatzes, nur sein SHA-256.
     TabellenRegel {
         tabelle: "helfer_einladung",

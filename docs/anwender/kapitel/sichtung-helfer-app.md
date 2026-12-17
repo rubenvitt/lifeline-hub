@@ -2,7 +2,7 @@
 titel: Sichtung mit der Helfer-App
 gruppen: [alle, geraete]
 reihenfolge: 767
-quellen: [ios/HelferKern/Sources/HelferKern/Sichtung.swift, ios/HelferKern/Sources/HelferKern/SichtungSenden.swift, ios/Helfer/App/Seiten/SichtungSeiten.swift, ios/Helfer/App/Modell/SichtungsModell.swift, ios/Helfer/App/Dienste/Sichtungsablage.swift, ios/Helfer/App/Dienste/Sichtungspdf.swift, ios/Helfer/App/Dienste/Fundortdienst.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Sichtung.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/SichtungSenden.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Anzeige.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/SichtungSeiten.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungsablage.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungspdf.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Fundortmessung.kt, src-tauri/faelle/helfer-sichtung.json, src/helfer/vorsichtung.json, ios/HelferKern/Sources/HelferKern/Vorsichtung.swift, ios/Helfer/App/Seiten/VorsichtungSeiten.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Vorsichtung.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/VorsichtungSeiten.kt, frontend/src/personen/vorsichtung.ts, src/helfer/sichtung.rs, src/helfer/sichtung_stand.rs, ios/HelferKern/Sources/HelferKern/SichtungStand.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/SichtungStand.kt, src/routes/helfer_geraet.rs, src/routes/helfer.rs, frontend/src/personen/PersonVerlauf.tsx]
+quellen: [src/helfer/vermittlung/sichtung.rs, ios/HelferKern/Sources/HelferKern/Sichtung.swift, ios/HelferKern/Sources/HelferKern/SichtungSenden.swift, ios/Helfer/App/Seiten/SichtungSeiten.swift, ios/Helfer/App/Modell/SichtungsModell.swift, ios/Helfer/App/Dienste/Sichtungsablage.swift, ios/Helfer/App/Dienste/Sichtungspdf.swift, ios/Helfer/App/Dienste/Fundortdienst.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Sichtung.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/SichtungSenden.kt, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Anzeige.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/SichtungSeiten.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungsablage.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Sichtungspdf.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Fundortmessung.kt, src-tauri/faelle/helfer-sichtung.json, src/helfer/vorsichtung.json, ios/HelferKern/Sources/HelferKern/Vorsichtung.swift, ios/Helfer/App/Seiten/VorsichtungSeiten.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Vorsichtung.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/VorsichtungSeiten.kt, frontend/src/personen/vorsichtung.ts, src/helfer/sichtung.rs, src/helfer/sichtung_stand.rs, ios/HelferKern/Sources/HelferKern/SichtungStand.swift, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/SichtungStand.kt, src/routes/helfer_geraet.rs, src/routes/helfer.rs, frontend/src/personen/PersonVerlauf.tsx]
 ---
 
 ## Überblick
@@ -95,10 +95,13 @@ Für Helfende mit eingerichtetem Handy oder mit Anmeldung über den QR-Code eine
 1. In der Übersicht „An Hub senden“ wählen. Die Seite listet die Einsätze, an die gesendet werden
    darf, mit Stichwort und Ort; der Einsatz der eigenen Anmeldung trägt „Einsatz deiner
    Anmeldung“.
-2. Den Einsatz antippen. Ein Einsatz, den eine andere Stelle führt, steht ausgegraut mit „Führt …“
-   und „Senden geht nur dort.“ und lässt sich nicht wählen.
+2. Den Einsatz antippen. Führt ein ELW den Einsatz, nennt die Zeile es mit „Führt …“; gesendet
+   wird trotzdem an den Hub, der die Sichtungen an das ELW weiterreicht. „ELW gerade nicht
+   erreichbar“ heißt: Die Sichtungen warten beim Hub, bis das ELW sich wieder meldet. Ein
+   Einsatz, den eine andere Stelle ohne diesen Weg führt, steht ausgegraut mit „Führt …“ und
+   „Senden geht nur dort.“ und lässt sich nicht wählen.
 
-   ![Seite „An Hub senden“ mit einem Einsatz zum Antippen und einem ausgegrauten Einsatz mit „Führt …“ und „Senden geht nur dort.“](../bilder/sichtung-helfer-app/sichtung-senden.png)
+   ![Seite „An Hub senden“ mit dem eigenen Einsatz und zwei Einsätzen mit „Führt ELW …“, einer davon mit „ELW gerade nicht erreichbar“](../bilder/sichtung-helfer-app/sichtung-senden.png)
 
 3. Die Rückfrage „An … senden?“ mit „Senden“ bestätigen. Danach steht in der Übersicht
    „Übermittelt“ mit den Zahlen, etwa „6 neu, 2 ergänzt“, und, wenn eine PAT-Nummer im Hub
@@ -123,6 +126,18 @@ Der Hub kennt keinen passenden Einsatz.
 4. Zeigt das Band „Nicht zustellbar“, ist die Verbindung von der Hub-Seite her gelöst, mit dem
    Grund darunter, etwa „Der Einsatz ist beendet oder nicht mehr erreichbar.“ „Erneut an Hub
    senden“ öffnet die Liste der Einsätze wieder.
+
+### An einen Einsatz senden, den ein ELW führt
+
+1. In „An Hub senden“ den Einsatz mit „Führt …“ antippen und die Rückfrage mit „Senden“
+   bestätigen.
+2. Das Band zeigt „… beim ELW, Antwort folgt“, jede Zeile der Liste „beim ELW“: Der Hub hat die
+   Sichtungen angenommen und reicht sie an das ELW weiter.
+
+   ![Übersicht mit dem Band „An Brand Lager“ und „8 beim ELW, Antwort folgt“, in der Liste „beim ELW“ statt der Registriernummern](../bilder/sichtung-helfer-app/sichtung-beim-elw.png)
+
+3. Weiter sichten wie gewohnt. Sobald das ELW geantwortet hat, meist nach wenigen Sekunden,
+   stehen „Übermittelt“ und die Registriernummern da wie beim eigenen Hub.
 
 ### Was der Hub zurückmeldet
 
@@ -156,8 +171,13 @@ bleibt der letzte Stand mit dieser Uhrzeit stehen.
 Senden darf jedes Handy, das ein System-Admin der Organisation freigeschaltet hat, und jedes
 Handy mit einer bestätigten Anmeldung über den QR-Code eines Einsatzes; einen eigenen Schalter
 am Einsatz gibt es nicht. Ziel ist nur ein laufender Einsatz der eigenen Organisation mit dem
-Modul „Personen“, den der Server des Handys selbst führt. Führt ein ELW den Einsatz und hält der
-Hub nur den Spiegel ([Instanzkopplung](instanzkopplung.md)), lässt er sich nicht wählen. Über
+Modul „Personen“, den der Server des Handys selbst führt oder den ein gekoppeltes ELW führt
+([Instanzkopplung](instanzkopplung.md)). Im zweiten Fall nimmt der Hub die Sichtungen an und
+reicht sie beim nächsten Abgleich an das ELW weiter; dort legt das ELW die Personen an und
+vergibt die Registriernummern, der Hub bringt die Antwort an das Handy zurück. Das geht, sobald
+beide Seiten auf einem Stand sind, der das Weiterreichen kennt; sonst steht der Einsatz
+ausgegraut in der Liste. Was das ELW nach 24 Stunden nicht abgeholt hat, meldet die App als
+„nicht zugestellt“. Über
 eine Anmeldung, die die Einsatzleitung noch nicht bestätigt hat, merkt die App die Sichtungen
 vor und sendet sie nach der Bestätigung.
 
@@ -190,6 +210,11 @@ gestoppt“. Je Sendung entsteht ein Eintrag im Einsatztagebuch, etwa „Helfer-
 Sichtungen übernommen, 6 neu (R-012 bis R-017), 2 ergänzt“, und, wenn Personen neu in SK I
 sind, ein Hinweis „Sichtung I“ für die ganze Sendung statt einer je Person. Erfasst hat die
 Personen das Handy, nicht die Person, die es freigeschaltet hat.
+
+Führt ein ELW den Einsatz, steht all das am ELW. Als erfasst gilt dort ein Konto „Helfergeräte
+über …“ mit dem Namen des Hubs, ohne Rolle und ohne Anmeldung; kam die Sendung über eine
+Anmeldung per QR-Code, die das ELW selbst bestätigt hat, steht der Name dieser Anmeldung. Eine
+große Sendung teilt der Hub in mehrere Stücke; jedes ergibt einen eigenen Eintrag.
 
 ### Die Verfahren
 

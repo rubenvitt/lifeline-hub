@@ -8,12 +8,14 @@
 //! - [`hub`]: die vermittelte Helfer-Kopplung am Hub.
 //! - [`fern`]: das ELW verarbeitet die Meldungen des Hubs und schickt seine Entscheide.
 //! - [`positionen`]: der Positionspuffer des Hubs, nur im Speicher.
+//! - [`sichtung`]: Sichtungen der Helfer-App an einen Einsatz, den ein ELW führt (LLH-2450).
 
 pub mod abbildung;
 pub mod ausgang;
 pub mod fern;
 pub mod hub;
 pub mod positionen;
+pub mod sichtung;
 
 use self::abbildung::Verweis;
 use crate::wire_enum::wire_enum;

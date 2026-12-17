@@ -152,6 +152,11 @@ pub struct MeldenAnfrage {
     /// Stand nennt es nicht: dann `false`, und der Hub vermittelt ihm nichts.
     #[serde(default)]
     pub helfer_vermittlung: bool,
+    /// Die meldende Seite nimmt vermittelte Sichtungen der Helfer-App an (LLH-2450, ADR-0184).
+    /// Ein älterer Stand nennt es nicht: dann `false`, und der Hub sperrt Sichtungen an die
+    /// Einsätze, die er führt (er quittierte die unbekannte Meldung und verwürfe sie).
+    #[serde(default)]
+    pub helfer_sichtung: bool,
 }
 
 /// Eine Org in der Antwort.
@@ -1101,6 +1106,7 @@ async fn melden_einmal_mit(
         rollen_rechte: rollen_rechte_melden(),
         rollen_lesen: rollen_lesen_melden(),
         helfer_vermittlung: crate::helfer::vermittlung::is_aktiv(),
+        helfer_sichtung: crate::helfer::vermittlung::sichtung::is_aktiv(),
     };
     let jetzt = crate::zeit::jetzt();
     let ergebnis =
@@ -1732,6 +1738,7 @@ pub async fn handle_meldung(
         repo::save_rollen_rechte(conn, kopplung.id, anfrage.rollen_rechte).await?;
         repo::save_rollen_lesen(conn, kopplung.id, anfrage.rollen_lesen).await?;
         repo::save_helfer_vermittlung(conn, kopplung.id, anfrage.helfer_vermittlung).await?;
+        repo::save_helfer_sichtung(conn, kopplung.id, anfrage.helfer_sichtung).await?;
         if kopplung.art() == super::InstanzKopplungArt::VorOrt {
             repo::save_tls_zertifikat_gemeldet(
                 conn,
@@ -2274,6 +2281,7 @@ mod tests {
             rollen_rechte: true,
             rollen_lesen: true,
             helfer_vermittlung: true,
+            helfer_sichtung: true,
         }
     }
 

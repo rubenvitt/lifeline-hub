@@ -357,6 +357,10 @@ object Anzeige {
 
     /** Nach der Zahl: „2 offen, wird gesendet“. */
     const val OFFEN_WIRD_GESENDET = "offen, wird gesendet"
+
+    /** Nach der Zahl: „2 beim ELW, Antwort folgt“ (LLH-2450). */
+    const val BEIM_ELW_ANTWORT_FOLGT = "beim ELW, Antwort folgt"
+
     const val WARTET_AUF_BESTAETIGUNG = "Wird gesendet, sobald die Einsatzleitung deine Anmeldung bestätigt."
     const val NICHT_ZUSTELLBAR = "Nicht zustellbar"
     const val SENDEN_BEENDET = "Senden beendet"
@@ -367,6 +371,9 @@ object Anzeige {
     const val GRUND_KOPPLUNG_BEENDET = "Deine Anmeldung am Einsatz ist beendet."
     const val GRUND_VON_HAND = "Was übermittelt ist, bleibt im Hub."
     const val OFFEN = "offen"
+
+    /** Zeile eines Patienten, den der Hub an das ELW weitergereicht hat (LLH-2450). */
+    const val BEIM_ELW = "beim ELW"
     const val NICHT_ZUGESTELLT = "nicht zugestellt"
     const val NICHT_MEHR_SENDEN = "Nicht mehr senden"
 
@@ -468,6 +475,7 @@ object Anzeige {
         Hubband.Keins -> null
         Hubband.AllesUebermittelt -> AN + stichwort to ALLES_UEBERMITTELT
         is Hubband.Offen -> AN + stichwort to "${b.anzahl} $OFFEN_WIRD_GESENDET"
+        is Hubband.BeimElw -> AN + stichwort to "${b.anzahl} $BEIM_ELW_ANTWORT_FOLGT"
         Hubband.Vorgemerkt -> AN + stichwort to WARTET_AUF_BESTAETIGUNG
         is Hubband.Geloest ->
             if (b.grund == Loesegrund.VON_HAND) SENDEN_BEENDET to GRUND_VON_HAND else NICHT_ZUSTELLBAR to grund(b.grund)
@@ -477,6 +485,7 @@ object Anzeige {
     fun zustellung(z: Zustellung): String? = when (z) {
         Zustellung.Keine -> null
         Zustellung.Offen -> OFFEN
+        Zustellung.BeimElw -> BEIM_ELW
         Zustellung.NichtZugestellt -> NICHT_ZUGESTELLT
         is Zustellung.Quittiert -> z.registrierNr
     }
