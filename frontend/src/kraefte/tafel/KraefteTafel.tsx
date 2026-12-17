@@ -413,6 +413,22 @@ function Ausweg({
     if ('gesperrt' in a) return <Klein>Ablösung planen ({a.gesperrt})</Klein>;
     return <Klein>…</Klein>;
   }
+  // Ein Mittel ohne Einheit (LLH-2460) öffnet sich in seiner eigenen Liste (`tafelZiel`): ohne
+  // Freigabe dieser Liste gibt es keinen Ausweg.
+  if (zeile.einheitId == null) {
+    const modul = MITTEL_MODUL[hinweis.mittelKey?.slice(0, 2) ?? ''];
+    if (!modul || ctx.sprungGesperrt(modul)) return null;
+    return (
+      <Button
+        {...knopf}
+        data-lfh="tafel-ausweg"
+        aria-label={`${hinweis.text}: ansehen`}
+        onClick={() => ctx.onOeffne(zeile.key, hinweis.mittelKey)}
+      >
+        Ansehen
+      </Button>
+    );
+  }
   // Ausfall und Material: die Einheit öffnet sich mit dem auslösenden Mittel.
   return (
     <Button
@@ -426,7 +442,27 @@ function Ausweg({
   );
 }
 
-function Hinweise({ zeile, ctx }: { zeile: RasterZeile; ctx: TafelKontext }) {
+/** Die Liste, in der ein Mittel ohne Einheit seinen Ausweg hat (`tafelZiel`). */
+const MITTEL_MODUL: Record<string, 'fahrzeuge' | 'personal' | 'material'> = {
+  ef: 'fahrzeuge',
+  ep: 'personal',
+  em: 'material',
+};
+
+function Hinweise({
+  zeile,
+  ctx,
+  treffer,
+}: {
+  zeile: RasterZeile;
+  ctx: TafelKontext;
+  /**
+   * Nur unter „Nicht eingeteilt“ (LLH-2460): jeder Hinweis trifft für sich (`mittelKeys`), weil
+   * es keine Karte gibt, die hervorgehoben wird. Material zählt keine Frage, es bleibt ungedämpft
+   * (bis LLH-2609).
+   */
+  treffer?: FrageTreffer | null;
+}) {
   const { token, rollen } = useRollen();
   const hinweise = ctx.hinweise.get(zeile.key) ?? [];
   if (hinweise.length === 0) return null;
@@ -434,17 +470,29 @@ function Hinweise({ zeile, ctx }: { zeile: RasterZeile; ctx: TafelKontext }) {
     <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: token.marginXXS }}>
       {hinweise.map((h, i) => {
         const f = statusFlaeche(rollen, h.rolle);
+        const trifft =
+          treffer != null && h.mittelKey != null && treffer.mittelKeys.has(h.mittelKey);
+        const gedaempft = treffer != null && !trifft && h.art !== 'material';
         return (
           <li
             key={`${h.art}-${h.mittelKey ?? i}`}
             data-lfh="tafel-hinweis"
             data-ton={h.rolle}
+            data-treffer={trifft || undefined}
+            data-gedaempft={gedaempft || undefined}
             style={{
               display: 'flex',
               flexWrap: 'wrap',
               alignItems: 'baseline',
               columnGap: token.marginXS,
               ...schriftStil('textKlein'),
+              ...(trifft
+                ? {
+                    background: rollen.bedienFlaeche,
+                    boxShadow: `inset 0 0 0 2px ${rollen.bedien}`,
+                    paddingInline: token.paddingXS,
+                  }
+                : {}),
             }}
           >
             <span
@@ -647,12 +695,29 @@ function NichtEingeteilt({
   const personen = personenVon(kinder.filter((k) => k.art !== 'fahrzeug'));
   const fahrzeuge = kinder.filter((k) => k.art === 'fahrzeug');
   const ziel = useZiel({ art: 'frei' }, 'Nicht eingeteilt');
+  // Ausfall der Mittel ohne Einheit (LLH-2460): wie an einer Karte, mit Ausweg je Mittel.
+  const hinweise = ctx.hinweise.get(z.key) ?? [];
+  const rolle = hinweise.some((h) => h.rolle === 'alarm') ? 'alarm' : 'achtung';
   return (
     <div
       ref={ziel.ref}
       data-lfh="tafel-nicht-eingeteilt"
       style={{ display: 'grid', gap: token.marginXXS, ...ziel.stil }}
     >
+      {hinweise.length > 0 && (
+        <div
+          data-lfh="tafel-nicht-eingeteilt-hinweise"
+          data-ton={rolle}
+          style={{
+            padding: token.paddingSM,
+            border: `1px solid ${rollen.linie}`,
+            background: rollen.flaeche,
+            boxShadow: `inset 3px 0 0 ${statusFlaeche(rollen, rolle).kante}`,
+          }}
+        >
+          <Hinweise zeile={z} ctx={ctx} treffer={treffer} />
+        </div>
+      )}
       {fahrzeuge.length > 0 && (
         <div
           style={{
