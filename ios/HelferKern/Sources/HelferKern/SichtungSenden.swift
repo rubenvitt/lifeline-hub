@@ -392,12 +392,16 @@ extension Sichtungslage {
         }
     }
 
-    /// Verbindet mit einem Ziel; ein anderer Einsatz vergisst die Quittungen des alten.
+    /// Verbindet mit einem Ziel; ein anderer Einsatz vergisst Quittungen und Hubstand des alten.
     public mutating func verbinde(_ ziel: Sendeziel, bestaetigt: Bool, jetzt: Date) {
         if let v = verbindung, v.isGleich(ziel) {
-            // Gleicher Einsatz: Quittungen bleiben.
+            // Gleicher Einsatz: Quittungen und Hubstand bleiben.
         } else {
-            for i in patienten.indices { patienten[i].quittung = nil }
+            for i in patienten.indices {
+                patienten[i].quittung = nil
+                patienten[i].hubstand = nil
+            }
+            hubAbgeholt = nil
         }
         verbindung = Hubverbindung(
             weg: ziel.weg, server: ziel.server, einsatzId: ziel.einsatzId, stichwort: ziel.stichwort,

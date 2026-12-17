@@ -930,3 +930,200 @@ async fn org_vorgabe_der_vorsichtung_erreicht_das_geraet() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["triage_method"], "tacstart-2018", "{v}");
 }
+
+// ── Rückkanal: Stand der eigenen Patienten (LLH-2451) ──────────────────────────────────────────
+
+const P1: &str = "aaaaaaaa-0000-4000-8000-000000000001";
+const P2: &str = "aaaaaaaa-0000-4000-8000-000000000002";
+const S1: &str = "bbbbbbbb-0000-4000-8000-000000000001";
+const S2: &str = "bbbbbbbb-0000-4000-8000-000000000002";
+
+fn stand_pfad(einsatz: i64) -> String {
+    format!("/api/helper-devices/me/incidents/{einsatz}/triage/state")
+}
+
+async fn stand(app: &axum::Router, key: &str, einsatz: i64, body: Value) -> (StatusCode, Value) {
+    mit_schluessel(app, "POST", &stand_pfad(einsatz), key, Some(body)).await
+}
+
+fn stand_p1() -> Value {
+    json!({"patients": [{"client_id": P1, "triage_ids": [S1]}]})
+}
+
+#[tokio::test]
+async fn stand_zeigt_nachsichtung_verbleib_und_storno_im_hub() {
+    let (app, pool, admin, key, einsatz) = aufbau().await;
+    let body = sendung(vec![patient(
+        P1,
+        "4711",
+        "pat",
+        vec![sichtung(S1, Some("sk2"), &vor_min(10))],
+    )]);
+    let (s, v) = senden(&app, &key, einsatz, body).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let person = v["patients"][0]["person_id"].as_i64().unwrap();
+
+    // Gleich nach dem Senden: die eigene Sichtung gilt.
+    let (s, v) = stand(&app, &key, einsatz, stand_p1()).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["server_time"].as_str().unwrap().ends_with('Z'), "{v}");
+    let p = &v["patients"][0];
+    assert_eq!(p["client_id"], P1, "{v}");
+    assert_eq!(p["registration_number"], "R-001", "{v}");
+    assert_eq!(p["category"], "sk2", "{v}");
+    assert_eq!(p["own"], true, "{v}");
+    assert_eq!(p["cancelled"], false, "{v}");
+    assert_eq!(p["whereabouts"], "present", "{v}");
+    assert_eq!(p["accepts_triage"], true, "{v}");
+    // Nur die genannten Felder, keine Namen, Notizen, Fundorte.
+    let mut felder: Vec<&str> = p.as_object().unwrap().keys().map(String::as_str).collect();
+    felder.sort_unstable();
+    assert_eq!(
+        felder,
+        [
+            "accepts_triage",
+            "cancelled",
+            "category",
+            "client_id",
+            "own",
+            "registration_number",
+            "triaged_at",
+            "whereabouts"
+        ]
+    );
+
+    // Nachsichtung an der Patientenablage (Hub): gilt, nicht eigene.
+    let (s, v) = common::anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/persons/{person}/triage"),
+        &admin,
+        Some(&json!({"kategorie": "sk1"})),
+    )
+    .await;
+    assert!(s.is_success(), "{v}");
+    let (_, v) = stand(&app, &key, einsatz, stand_p1()).await;
+    assert_eq!(v["patients"][0]["category"], "sk1", "{v}");
+    assert_eq!(v["patients"][0]["own"], false, "{v}");
+
+    // Abtransportiert.
+    sqlx::query(
+        "UPDATE einsatz_person SET aktuelle_verbleib_art = 'transport', \
+         aktueller_verbleib_status = 'abtransportiert' WHERE id = ?",
+    )
+    .bind(person)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, v) = stand(&app, &key, einsatz, stand_p1()).await;
+    assert_eq!(v["patients"][0]["whereabouts"], "transported", "{v}");
+    assert_eq!(v["patients"][0]["accepts_triage"], true, "{v}");
+
+    // Storniert: nimmt keine Sichtung mehr an.
+    sqlx::query("UPDATE einsatz_person SET storniert_at = datetime('now') WHERE id = ?")
+        .bind(person)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, v) = stand(&app, &key, einsatz, stand_p1()).await;
+    assert_eq!(v["patients"][0]["cancelled"], true, "{v}");
+    assert_eq!(v["patients"][0]["accepts_triage"], false, "{v}");
+}
+
+#[tokio::test]
+async fn stand_findet_nur_ueber_die_kennungen_des_handys() {
+    let (app, pool, admin, key, einsatz) = aufbau().await;
+    // Eine Person, die der Hub schon kennt; das Handy ergänzt sie über die PAT-Nummer.
+    let (s, v) = common::anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/persons"),
+        &admin,
+        Some(&json!({"status": "betroffen", "pat_nummer": "9000"})),
+    )
+    .await;
+    assert!(s.is_success(), "{v}");
+    let body = sendung(vec![patient(
+        P1,
+        "9000",
+        "pat",
+        vec![sichtung(S1, Some("sk3"), &vor_min(5))],
+    )]);
+    let (s, v) = senden(&app, &key, einsatz, body).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["patients"][0]["result"], "matched", "{v}");
+
+    // Ohne die Sichtungskennung kennt der Hub den Patienten nicht (die Person trägt eine
+    // fremde client_id); mit ihr schon.
+    let (s, v) = stand(
+        &app,
+        &key,
+        einsatz,
+        json!({"patients": [{"client_id": P1}]}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["patients"].as_array().unwrap().len(), 0, "{v}");
+    let (_, v) = stand(&app, &key, einsatz, stand_p1()).await;
+    assert_eq!(v["patients"][0]["category"], "sk3", "{v}");
+    assert_eq!(v["patients"][0]["own"], true, "{v}");
+
+    // Unbekannte Kennungen fallen still heraus.
+    let (_, v) = stand(
+        &app,
+        &key,
+        einsatz,
+        json!({"patients": [{"client_id": P2, "triage_ids": [S2]}]}),
+    )
+    .await;
+    assert_eq!(v["patients"].as_array().unwrap().len(), 0, "{v}");
+
+    // Kurze, erratbare Kennungen weist der Hub ab.
+    let (s, _) = stand(
+        &app,
+        &key,
+        einsatz,
+        json!({"patients": [{"client_id": "p1"}]}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // Lesen schreibt nichts.
+    let vorher = sichtungen(&pool, einsatz).await;
+    stand(&app, &key, einsatz, stand_p1()).await;
+    assert_eq!(sichtungen(&pool, einsatz).await, vorher);
+    assert_eq!(etb_helfer_app(&app, &admin, einsatz).await.len(), 1);
+}
+
+#[tokio::test]
+async fn stand_prueft_das_ziel_wie_das_senden() {
+    let (app, pool, admin, key, _einsatz) = aufbau().await;
+    let beendet = einsatz_mit_kopf(&app, &admin, "Beendet").await;
+    sqlx::query("UPDATE einsatz SET status = 'abgeschlossen' WHERE id = ?")
+        .bind(beendet)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        stand(&app, &key, beendet, stand_p1()).await.0,
+        StatusCode::NOT_FOUND
+    );
+    let spiegel = einsatz_mit_kopf(&app, &admin, "Spiegel").await;
+    als_spiegel(&pool, spiegel, 10).await;
+    let (s, v) = stand(&app, &key, spiegel, stand_p1()).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["reason"], "relayed_incident", "{v}");
+    let geraet: i64 = sqlx::query_scalar("SELECT id FROM helfer_geraet ORDER BY id DESC LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        admin_aktion(&app, &admin, geraet, "deactivate").await,
+        StatusCode::NO_CONTENT
+    );
+    let ziel = einsatz_mit_kopf(&app, &admin, "Aktiv").await;
+    assert_eq!(
+        stand(&app, &key, ziel, stand_p1()).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+}

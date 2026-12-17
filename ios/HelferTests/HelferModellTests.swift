@@ -179,6 +179,84 @@ final class HelferModellTests: XCTestCase {
         XCTAssertEqual(modell.phase, .anmelden(einladung))
     }
 
+    // MARK: Org-Link von außen (Weiche `/helfer-org`, LLH-2456)
+
+    let orgDeeplink = URL(
+        string: "lifeline-helfer://heimat?server=https://hub.musterstadt.example#org12345")!
+    let andererOrgDeeplink = URL(string: "lifeline-helfer://heimat?server=https://neu.example#org12345")!
+
+    /// Wartet, bis die vom Modell gestartete Aufgabe durch ist (höchstens 100 Runden).
+    private func warte(bis bedingung: () -> Bool) async {
+        for _ in 0..<100 where !bedingung() { await Task.yield() }
+    }
+
+    func testDerOrgLinkVorDemEinrichtenGiltNachLosGehtsWieGescannt() async {
+        let modell = HelferModell(umgebung: .test)
+        modell.oeffne(orgDeeplink)
+        XCTAssertEqual(modell.phase, .einrichten, "erst die Nutzung")
+        XCTAssertNil(modell.heimat)
+        modell.einrichten(.geteilt)
+        await warte { modell.phase == .zuhause }
+        XCTAssertEqual(modell.phase, .zuhause)
+        XCTAssertEqual(modell.heimat?.host(), "hub.musterstadt.example")
+        XCTAssertEqual(modell.freischaltung, .beantragt)
+    }
+
+    func testDerOrgLinkAufDerSeiteHeimatBeantragtSofort() async {
+        let modell = HelferModell(umgebung: .test)
+        modell.einrichten(.geteilt)
+        modell.oeffne(orgDeeplink)
+        await warte { modell.phase == .zuhause }
+        XCTAssertEqual(modell.freischaltung, .beantragt)
+        XCTAssertNil(modell.orgLinkFrage)
+    }
+
+    func testDerOrgLinkDerEigenenFreigeschaltetenHeimatAendertNichts() {
+        let modell = zuhause()
+        modell.oeffne(orgDeeplink)
+        XCTAssertNil(modell.orgLinkFrage)
+        XCTAssertEqual(modell.phase, .zuhause)
+        XCTAssertEqual(modell.freischaltung, .freigeschaltet)
+    }
+
+    func testDerOrgLinkEinerAnderenHeimatFragtUndBeantragtErstMitAendern() async {
+        let modell = zuhause()
+        modell.oeffne(andererOrgDeeplink)
+        XCTAssertEqual(modell.orgLinkFrage?.angemeldet, false)
+        XCTAssertEqual(modell.orgLinkFrage?.org.server.host(), "neu.example")
+        await modell.bestaetigeOrgLink(false)
+        XCTAssertNil(modell.orgLinkFrage)
+        XCTAssertEqual(modell.heimat?.host(), "hub.musterstadt.example", "Abbrechen lässt alles")
+
+        modell.oeffne(andererOrgDeeplink)
+        await modell.bestaetigeOrgLink(true)
+        XCTAssertEqual(modell.heimat?.host(), "neu.example")
+        XCTAssertEqual(modell.freischaltung, .beantragt)
+        XCTAssertEqual(modell.phase, .zuhause)
+    }
+
+    func testAendernFuehrtAuchAusDemAnmeldenZurHeimat() async {
+        let modell = zuhause()
+        XCTAssertTrue(modell.gescannt("https://elw.local:8443/helfer#ab12cd34"))
+        XCTAssertEqual(modell.phase, .anmelden(einladung))
+        modell.oeffne(andererOrgDeeplink)
+        await modell.bestaetigeOrgLink(true)
+        XCTAssertEqual(modell.heimat?.host(), "neu.example")
+        XCTAssertEqual(modell.phase, .zuhause)
+    }
+
+    func testDerOrgLinkWaehrendEinerAnmeldungSagtNurDassEsErstNachIchBinRausGeht() async {
+        let modell = HelferModell.start(argumente: ["-HelferTestzustand", "angemeldet"])
+        XCTAssertTrue(modell.phase.gekoppelt)
+        let vorher = modell.phase
+        modell.oeffne(andererOrgDeeplink)
+        XCTAssertEqual(modell.orgLinkFrage?.angemeldet, true)
+        await modell.bestaetigeOrgLink(true)
+        XCTAssertNil(modell.orgLinkFrage)
+        XCTAssertEqual(modell.phase, vorher)
+        XCTAssertEqual(modell.heimat?.host(), "hub.musterstadt.example")
+    }
+
     func testEinFremderQRCodeBleibtAufZuhauseMitMeldung() {
         let modell = zuhause()
         XCTAssertFalse(modell.gescannt("https://elw.local:8443/koppeln#AB12CD34"))
@@ -431,6 +509,9 @@ final class HelferModellTests: XCTestCase {
             .sichtenGefuehrt: .zuhause,
             .sichtenVorschlag: .zuhause,
             .sichtungVorsichtung: .zuhause,
+            // Rückkanal vom Hub (LLH-2451).
+            .sichtungHubstand: .zuhause,
+            .sichtungStorniert: .zuhause,
             // Alarmierung (LLH-2569): Karte auf Zuhause, Alarmseite darüber.
             .alarmierung: .zuhause,
             .alarmierungHinweis: .zuhause,

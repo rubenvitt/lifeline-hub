@@ -509,6 +509,30 @@ pub async fn sichtung_senden(
     Ok(Json(u.antwort).into_response())
 }
 
+/// POST /api/helper-devices/me/incidents/{id}/triage/state — Stand der eigenen Patienten im
+/// Einsatz (LLH-2451, Rückkanal): aktuelle Kategorie, Storno und Verbleib je Patient, gefunden
+/// nur über die Kennungen des Handys. Liest nur.
+///
+/// 400 Body ungültig; 401 Gerät gesperrt; 404 und 409 wie beim Senden
+/// (`POST …/incidents/{id}/triage`), damit die App die Verbindung genauso löst.
+pub async fn sichtung_stand(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+    PfadParam(einsatz_id): PfadParam<i64>,
+    JsonBody(body): JsonBody<crate::helfer::sichtung_stand::StandBody>,
+) -> Result<Response, AppError> {
+    use crate::helfer::sichtung_stand;
+    let anfragen = sichtung_stand::pruefe(body)?;
+    let mut conn = state.pool.acquire().await?;
+    geraet::check_freigeschaltet(&mut *conn, g.geraet_id).await?;
+    if let Err(nicht) = sichtung::pruefe_ziel_tx(&mut *conn, g.org_id, einsatz_id).await? {
+        return Ok(nicht.antwort());
+    }
+    let antwort =
+        sichtung_stand::lesen_tx(&mut *conn, einsatz_id, &anfragen, chrono::Utc::now()).await?;
+    Ok(Json(antwort).into_response())
+}
+
 /// 409 `enrollment_closed`: die Selbstanmeldung am Einsatz ist aus.
 fn geschlossen() -> Response {
     crate::routes::helfer::abgewiesen(

@@ -171,6 +171,13 @@ object Anzeige {
     const val KEIN_EINSATZ = "Gerade läuft kein Einsatz, an dem du dich anmelden kannst."
     const val MENUE_PROFIL = "Profil"
     const val MENUE_HEIMAT = "Heimat ändern"
+
+    /** Rückfrage eines Org-Links bei schon gesetzter Heimat (LLH-2456); [NEUE_HEIMAT] + Host. */
+    const val HEIMAT_AENDERN_FRAGE = "Heimat ändern?"
+    const val NEUE_HEIMAT = "Neue Heimat: "
+
+    /** Org-Link während einer Anmeldung (LLH-2456). */
+    const val HEIMAT_NACH_RAUS = "Das geht erst nach „Ich bin raus“."
     const val MENUE_NUTZUNG = "Gerätenutzung"
     const val MENUE_CODE = "Code eingeben"
     const val NUTZUNG_EIGEN = "Mein Handy"
@@ -373,6 +380,19 @@ object Anzeige {
     const val NOCH_NICHT_BEIM_HUB = "Noch nicht beim Hub: "
     const val HUB_NIMMT_NICHT = "Der Hub hat die Sichtungen nicht angenommen."
 
+    // Rückkanal vom Hub (LLH-2451).
+    /** Marke an einer Kategorie aus dem Hub; Anfang des abgeholten Stands am Band („Hub 14:32“). */
+    const val HUB = "Hub"
+    /** Eintrag im Verlauf eines Patienten für die Sichtung aus dem Hub. */
+    const val IM_HUB = "im Hub"
+    const val STORNIERT = "storniert"
+    const val ABTRANSPORTIERT = "abtransportiert"
+    const val ABGEMELDET = "abgemeldet"
+    const val VERMISST = "vermisst"
+    /** Überschrift des Blocks der Stornierten im PDF. */
+    const val IM_HUB_STORNIERT = "Im Hub storniert"
+    const val NIMMT_KEINE_SICHTUNG = "Der Hub nimmt für diesen Patienten keine Sichtung mehr an."
+
     // Geführte Vorsichtung (LLH-2449).
     const val VORSICHTUNG = "Vorsichtung"
     const val GEFUEHRT = "Geführt"
@@ -470,6 +490,15 @@ object Anzeige {
         Sichtungsfehler.NUMMER_VERGEBEN -> NUMMER_VERGEBEN
         Sichtungsfehler.ZU_VIELE_SICHTUNGEN -> ZU_VIELE_SICHTUNGEN
         Sichtungsfehler.LAGE_VOLL -> LAGE_VOLL
+        Sichtungsfehler.STORNIERT, Sichtungsfehler.NICHT_VOR_ORT -> NIMMT_KEINE_SICHTUNG
+    }
+
+    /** Marke für den Verbleib laut Hub; leer, solange der Patient vor Ort ist. */
+    fun verbleib(v: Hubverbleib): String = when (v) {
+        Hubverbleib.VOR_ORT -> ""
+        Hubverbleib.ABTRANSPORTIERT -> ABTRANSPORTIERT
+        Hubverbleib.ABGEMELDET -> ABGEMELDET
+        Hubverbleib.VERMISST -> VERMISST
     }
 
     /** Menü am Zuhause, in dieser Reihenfolge. */

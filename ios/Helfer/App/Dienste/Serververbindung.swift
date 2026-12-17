@@ -256,6 +256,19 @@ final class Serververbindung {
         return await anfrage("POST", "api/devices/me/triage", daten: daten)
     }
 
+    /// Stand der eigenen Patienten im Hub (LLH-2451, Geräteschlüssel); 200 `Standantwort`, sonst
+    /// dieselben Fehler wie beim Senden. Es wird nichts geschrieben.
+    func holeSichtungsstand(einsatz: Int64, _ auftrag: Standauftrag) async -> Rueckmeldung {
+        guard let daten = try? auftrag.kodiert() else { return .netzfehler }
+        return await anfrage("POST", "api/helper-devices/me/incidents/\(einsatz)/triage/state", daten: daten)
+    }
+
+    /// Stand der eigenen Patienten im Einsatz der Kopplung (Sitzung, LLH-2451).
+    func holeSichtungsstand(_ auftrag: Standauftrag) async -> Rueckmeldung {
+        guard let daten = try? auftrag.kodiert() else { return .netzfehler }
+        return await anfrage("POST", "api/devices/me/triage/state", daten: daten)
+    }
+
     // MARK: Anfrage
 
     /// Die Anfrage an `pfad` auf dem Server dieser Verbindung: Sitzung als `Cookie`, der

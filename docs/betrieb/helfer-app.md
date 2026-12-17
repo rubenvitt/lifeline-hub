@@ -62,8 +62,18 @@ wird, legen die gemeinsamen Fälle `aus_bild` und `eingabe_org` in
   „Helfergeräte“ (nur System-Admins). Code wie bei der Helfer-Einladung (8 Zeichen, nur als
   SHA-256 gespeichert), ohne Ablauf; je Organisation gilt einer, „Ersetzen …“ widerruft den alten.
   Den Code zeigt die Seite nur gleich nach dem Anlegen oder Ersetzen, zusammen mit der Adresse
-  zum Eintippen (Host ohne `https://`); das Blatt „Drucken …“ danach aufhängen oder weitergeben. Unter der Adresse liegt keine Webseite: der QR ist nur für
-  den Scanner der App.
+  zum Eintippen (Host ohne `https://`); das Blatt „Drucken …“ danach aufhängen oder weitergeben.
+- **Weiche `/helfer-org`** (LLH-2456): Scannt jemand den Org-QR mit der Kamera des Systems, öffnet
+  der Browser diese Seite. Sie zeigt „Adresse“ und „Org-Code“ zum Kopieren, „In Lifeline Helfer
+  öffnen“ und die Bezugswege der App wie `/helfer`. Sie fragt den Server nichts; der Code bleibt
+  im Fragment und erreicht kein Zugriffsprotokoll. Der Knopf öffnet die App mit
+  `lifeline-helfer://heimat?server=<server>#<CODE>`; die App liest ihn wie den Org-QR. Vor dem
+  Einrichten merkt sie ihn sich bis zur Seite „Heimat“, auf der Seite „Heimat“ beantragt sie
+  sofort, mit derselben Heimat und laufendem Antrag oder Freischaltung tut sie nichts, mit einer
+  anderen Heimat (oder ohne bzw. mit entzogener Freischaltung) fragt sie „Heimat ändern?“, und
+  während einer Anmeldung sagt sie nur, dass es erst nach „Ich bin raus“ geht (gemeinsame Fälle
+  `org_link`). Universal Links und App Links gibt es dafür nicht: Sie verlangen, dass die Domains
+  beim Bau der App feststehen, und jede Organisation betreibt ihren eigenen Server.
 - **Antrag:** `POST /api/helper-devices/enroll` mit Code, Name aus dem Profil (bzw. „Geteiltes
   Gerät“), Gerätename (Android `MANUFACTURER MODEL`, iOS das Gerätemodell) und ob es ein
   geteiltes Gerät ist.
@@ -154,6 +164,14 @@ liest dieselbe Datei.
   führt; ein Spiegel antwortet 409 `relayed_incident` (Vermittlung an das ELW: LLH-2450). Einen
   eigenen Schalter gibt es nicht. Nach dem ersten Senden schickt die App jede Änderung von selbst,
   gebündelt nach 2 Sekunden, nur bei geöffneter App.
+- **Stand abholen** (LLH-2451): `POST /api/helper-devices/me/incidents/{id}/triage/state` bzw.
+  `POST /api/devices/me/triage/state` über die Kopplung, nur lesend, gleiche Prüfung des Ziels
+  wie das Senden. Body: je Patient `client_id` und die eigenen `triage_ids` (höchstens 500
+  Patienten); Antwort je bekanntem Patienten Registriernummer, aktuelle Kategorie mit Uhrzeit,
+  `own`, `cancelled`, `whereabouts`, `accepts_triage` und die Serverzeit. Unbekannte Kennungen
+  fehlen in der Antwort. Die App fragt verbunden und im Vordergrund jede Minute, beim Öffnen der
+  Übersicht und nach jeder quittierten Sendung; kein ETB-Eintrag, kein Log mit Nummer oder
+  Kategorie.
 - **Am Server** (`src/helfer/sichtung.rs`, Migration `0422_helfer_sichtung.sql`): Abgleich über
   `client_id`, dann über die aufbereitete PAT-Nummer; Uhr des Handys über `sent_at` umgerechnet;
   je Sendung ein ETB-Eintrag und höchstens ein Hinweis „Sichtung I“. Erfasser ist ein

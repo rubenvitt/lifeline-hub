@@ -10,6 +10,7 @@ gilt_fuer:
   - ios/Helfer/Store/**
   - frontend/src/geraet/helferBezug.ts
   - frontend/src/geraet/HelferWeichePage.tsx
+  - frontend/src/geraet/HelferAppLaden.tsx
   - website/src/daten/anbieter.ts
   - website/src/pages/helfer-app.astro
   - website/src/pages/datenschutz/helfer-app.astro
@@ -45,7 +46,7 @@ verbiete 'reviewSubmissions' 'scripts/ios/appstore-vorbereiten.mjs' '.github/wor
 verlange "return k === 'beta' && store === true" 'scripts/ios/appstore-vorbereiten.mjs'
 verlange "releaseType: 'AFTER_APPROVAL'" 'scripts/ios/appstore-vorbereiten.mjs'
 verlange "helferKanal\(version\) === 'stabil'" 'frontend/src/geraet/helferBezug.ts'
-verlange 'helferAppStoreLink' 'frontend/src/geraet/HelferWeichePage.tsx'
+verlange 'helferAppStoreLink' 'frontend/src/geraet/HelferAppLaden.tsx'
 verlange 'from .*daten/anbieter' 'website/src/pages/helfer-app.astro' 'website/src/pages/datenschutz/helfer-app.astro'
 ```
 

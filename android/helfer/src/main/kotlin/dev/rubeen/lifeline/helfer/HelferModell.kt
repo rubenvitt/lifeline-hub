@@ -45,6 +45,7 @@ import dev.rubeen.lifeline.helferkern.Kopplungslage
 import dev.rubeen.lifeline.helferkern.Kopplungsziel
 import dev.rubeen.lifeline.helferkern.Nutzung
 import dev.rubeen.lifeline.helferkern.OrgEinladung
+import dev.rubeen.lifeline.helferkern.OrgLinkFolge
 import dev.rubeen.lifeline.helferkern.Ortungslage
 import dev.rubeen.lifeline.helferkern.Phase
 import dev.rubeen.lifeline.helferkern.Profil
@@ -62,8 +63,10 @@ import dev.rubeen.lifeline.helferkern.Zustand
 import dev.rubeen.lifeline.helferkern.deuteHelferLink
 import dev.rubeen.lifeline.helferkern.deuteOrgLink
 import dev.rubeen.lifeline.helferkern.empfaengt
+import dev.rubeen.lifeline.helferkern.folgeAufOrgLink
 import dev.rubeen.lifeline.helferkern.orgEingabeLink
 import dev.rubeen.lifeline.helferkern.qrAusBild
+import dev.rubeen.lifeline.helferkern.schrittZurHeimat
 import dev.rubeen.lifeline.kern.ServerAdresse
 import dev.rubeen.lifeline.kern.Updatestand
 import java.time.Instant
@@ -276,6 +279,13 @@ class HelferModell(
 
     /** Ein neuer Scan während einer Anmeldung; die Seite fragt, ob die alte enden soll. */
     var ausstehenderScan: HelferZiel? by mutableStateOf(null)
+
+    /** Rückfrage eines Org-Links von außen (LLH-2456): „Heimat ändern?“ oder nur der Hinweis. */
+    var orgLinkFrage: OrgLinkFrage? by mutableStateOf(null)
+        private set
+
+    /** Org-Link vor dem Einrichten: gilt auf der Seite „Heimat“ der Ersteinrichtung wie gescannt. */
+    private var gemerkterOrgLink: OrgEinladung? = null
 
     /** Ob das Modell echte Dienste hat (sonst Test oder Testzustand). */
     val isEcht: Boolean get() = dienste != null
@@ -549,6 +559,11 @@ class HelferModell(
             schalteAlarmierungAus()
         }
         ereignis(Ereignis.Eingerichtet(nutzung))
+        // Ein Org-Link von außen vor dem Einrichten (LLH-2456) gilt jetzt wie gescannt.
+        gemerkterOrgLink?.let {
+            gemerkterOrgLink = null
+            beantrage(it)
+        }
     }
 
     /**
@@ -1360,9 +1375,44 @@ class HelferModell(
         return true
     }
 
-    /** Ein Deeplink `lifeline-helfer://anmelden?server=…#CODE`. */
+    /**
+     * Ein Deeplink `lifeline-helfer://anmelden?server=…#CODE` (Einsatz) oder
+     * `lifeline-helfer://heimat?server=…#CODE` (Org-QR aus der Weiche `/helfer-org`, LLH-2456).
+     */
     fun oeffne(link: String) {
-        gescannt(link)
+        val org = deuteOrgLink(link)
+        if (org == null) {
+            gescannt(link)
+            return
+        }
+        meldung = null
+        when (folgeAufOrgLink(phase, heimat?.server, freischaltung, org.server)) {
+            OrgLinkFolge.MERKEN -> gemerkterOrgLink = org
+            OrgLinkFolge.BEANTRAGEN -> beantrage(org)
+            OrgLinkFolge.NICHTS -> Unit
+            OrgLinkFolge.RUECKFRAGE -> orgLinkFrage = OrgLinkFrage(org, angemeldet = false)
+            OrgLinkFolge.ANGEMELDET -> orgLinkFrage = OrgLinkFrage(org, angemeldet = true)
+        }
+    }
+
+    /**
+     * Antwort auf die Rückfrage eines Org-Links: „Ändern“ geht mit den Knöpfen der Seiten zur Seite
+     * „Heimat“ ([schrittZurHeimat]) und beantragt dort wie gescannt.
+     */
+    fun bestaetigeOrgLink(aendern: Boolean) {
+        val frage = orgLinkFrage ?: return
+        orgLinkFrage = null
+        if (!aendern || frage.angemeldet) return
+        repeat(SCHRITTE_ZUR_HEIMAT) {
+            when (schrittZurHeimat(phase)) {
+                Ereignis.HeimatAendern -> heimatAendern()
+                Ereignis.Abgemeldet -> abbrechen()
+                Ereignis.Zurueck -> zurueck()
+                Ereignis.Weiter -> weiter()
+                else -> Unit
+            }
+        }
+        if (phase is Phase.HeimatWaehlen) beantrage(frage.org)
     }
 
     /** Antwort auf die Rückfrage nach einem neuen Scan während einer Anmeldung. */
@@ -1377,6 +1427,8 @@ class HelferModell(
     }
 
     private fun uebernimm(ziel: HelferZiel) {
+        // Ein Einsatz-QR vor dem Einrichten: ein gemerkter Org-Link verfällt (LLH-2456).
+        gemerkterOrgLink = null
         // Auch vor dem Einrichten (Kern); ohne Heimat führt das Ende dann zurück zum Willkommen. Im
         // Blatt und auf der Seite „Profil“ ändert ein Scan nichts.
         ereignis(Ereignis.Gescannt(ziel))
@@ -2113,6 +2165,9 @@ class HelferModell(
     companion object {
         private const val ABFRAGE_MS = 15_000L
 
+        /** Höchstens so viele Schritte bis zur Seite „Heimat“ ([bestaetigeOrgLink]). */
+        private const val SCHRITTE_ZUR_HEIMAT = 3
+
         /** So lange wartet die Seite „Beendet“ höchstens auf den Grund der Heimat ([endgrundDerHeimat]). */
         const val ENDGRUND_FRIST_MS = 3_000L
 
@@ -2331,3 +2386,6 @@ object Beispiel {
         serverTime = "2026-11-25 14:00:00",
     )
 }
+
+/** Rückfrage eines Org-Links (LLH-2456); [angemeldet]: nur der Hinweis „Das geht erst nach „Ich bin raus““. */
+data class OrgLinkFrage(val org: OrgEinladung, val angemeldet: Boolean)

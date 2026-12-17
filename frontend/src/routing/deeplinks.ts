@@ -2095,6 +2095,15 @@ export function helferAppLink(origin: string, code: string): string {
   return `lifeline-helfer://anmelden?server=${origin}#${encodeURIComponent(code)}`;
 }
 
+/**
+ * Deeplink des Org-QR in die App „Lifeline Helfer“ (LLH-2456):
+ * `lifeline-helfer://heimat?server=<origin>#<CODE>`. Aufbau wie {@link helferAppLink}; die App
+ * liest ihn wie den Org-QR `https://<server>/helfer-org#<CODE>` (Heimat und Antrag auf Freischaltung).
+ */
+export function helferOrgAppLink(origin: string, code: string): string {
+  return `lifeline-helfer://heimat?server=${origin}#${encodeURIComponent(code)}`;
+}
+
 /** Bereich „Helfer“ der Geräte-Sektion (Ziel des Hinweises im Einsatzkopf). */
 export function einsatzHelferPfad(einsatzId: number): string {
   return `${einsatzEinstellungenPfad(einsatzId, 'geraete')}#helfer`;

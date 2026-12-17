@@ -190,6 +190,10 @@ final class HelferModell {
     var meldung: String?
     /// Ein neuer Scan während einer Anmeldung; die Seite fragt, ob die alte enden soll.
     var ausstehenderScan: HelferZiel?
+    /// Rückfrage eines Org-Links von außen (LLH-2456): „Heimat ändern?“ oder nur der Hinweis.
+    var orgLinkFrage: OrgLinkFrage?
+    /// Org-Link vor dem Einrichten: gilt auf der Seite „Heimat“ der Ersteinrichtung wie gescannt.
+    @ObservationIgnored private var gemerkterOrgLink: String?
     /// Gewähltes Ziel auf „Anmelden“ (Pflicht) und im Blatt „Ich bin dabei“ (`nil`: „Teilt mir die
     /// Einsatzleitung zu“).
     var gewaehltesZiel: ZielOption?
@@ -416,6 +420,11 @@ final class HelferModell {
         setzeNutzung(neu)
         meldung = nil
         anmeldung.verarbeite(.eingerichtet(neu))
+        // Ein Org-Link von außen vor dem Einrichten (LLH-2456) gilt jetzt wie gescannt.
+        if let link = gemerkterOrgLink {
+            gemerkterOrgLink = nil
+            Task { await heimatGescannt(link) }
+        }
     }
 
     /// Menü „Gerätenutzung“ am Zuhause. Der Wechsel zu „geteilt“ löscht das Profil; zurück zu
@@ -1179,9 +1188,43 @@ final class HelferModell {
         return true
     }
 
-    /// Ein Deeplink `lifeline-helfer://anmelden?server=…#CODE`.
+    /// Ein Deeplink `lifeline-helfer://anmelden?server=…#CODE` (Einsatz) oder
+    /// `lifeline-helfer://heimat?server=…#CODE` (Org-QR aus der Weiche `/helfer-org`, LLH-2456).
     func oeffne(_ url: URL) {
-        gescannt(url.absoluteString)
+        let link = url.absoluteString
+        guard let org = deuteOrgLink(link) else {
+            gescannt(link)
+            return
+        }
+        meldung = nil
+        switch folgeAufOrgLink(
+            phase: phase, heimat: heimat, freischaltung: freischaltung, ziel: org.server)
+        {
+        case .merken: gemerkterOrgLink = link
+        case .beantragen: Task { await heimatGescannt(link) }
+        case .nichts: break
+        case .rueckfrage: orgLinkFrage = OrgLinkFrage(org: org, link: link, angemeldet: false)
+        case .angemeldet: orgLinkFrage = OrgLinkFrage(org: org, link: link, angemeldet: true)
+        }
+    }
+
+    /// Antwort auf die Rückfrage eines Org-Links: „Ändern“ geht mit den Knöpfen der Seiten zur
+    /// Seite „Heimat“ (`schrittZurHeimat`) und beantragt dort wie gescannt.
+    func bestaetigeOrgLink(_ aendern: Bool) async {
+        guard let frage = orgLinkFrage else { return }
+        orgLinkFrage = nil
+        guard aendern, !frage.angemeldet else { return }
+        for _ in 0..<3 {
+            switch (schrittZurHeimat(phase), phase) {
+            case (.heimatAendern, _): heimatAendern()
+            case (.abgemeldet, .anmelden): abbrechen()
+            case (.abgemeldet, _), (.zurueck, _): zurueck()
+            case (.weiter, _): weiter()
+            default: break
+            }
+        }
+        guard case .heimatWaehlen = phase else { return }
+        await heimatGescannt(frage.link)
     }
 
     /// Antwort auf die Rückfrage nach einem neuen Scan während einer Anmeldung: die alte endet wie
@@ -1199,6 +1242,8 @@ final class HelferModell {
     }
 
     private func uebernimm(_ ziel: HelferZiel) {
+        // Ein Einsatz-QR vor dem Einrichten: ein gemerkter Org-Link verfällt (LLH-2456).
+        gemerkterOrgLink = nil
         einladung = ziel
         zielliste = nil
         gewaehltesZiel = nil
@@ -1969,7 +2014,7 @@ final class HelferModell {
         case .sichtungZuhause, .sichtenNummer, .sichtenKategorie, .sichtenGespeichert,
             .sichtungUebersicht, .sichtungPatient, .sichtungBeenden, .sichtungSenden, .sichtungVerbunden,
             .sichtungVorgemerkt, .sichtungNichtZustellbar, .sichtenLage, .sichtenGefuehrt, .sichtenVorschlag,
-            .sichtungVorsichtung:
+            .sichtungVorsichtung, .sichtungHubstand, .sichtungStorniert:
             anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             freischaltung = .freigeschaltet
             katalog = Beispiel.katalog
@@ -2240,4 +2285,12 @@ enum Beispiel {
             issuedAt: a.issuedAt, cancelledAt: a.cancelledAt, execution: vollzug,
             recipients: zeilen)
     }
+}
+
+/// Rückfrage eines Org-Links (LLH-2456); `angemeldet`: nur der Hinweis „Das geht erst nach „Ich
+/// bin raus““.
+struct OrgLinkFrage: Equatable {
+    let org: OrgEinladung
+    let link: String
+    let angemeldet: Bool
 }

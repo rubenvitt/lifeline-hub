@@ -278,7 +278,23 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
         let antwort_heimat: [HeimatFall]
         let automat: [AutomatFall]
         let startphase: [StartFall]
+        let org_link: [OrgLinkFall]
+        let weg_zur_heimat: [WegFall]
         let ende_erklaert: [EndeFall]
+    }
+
+    struct OrgLinkFall: Decodable {
+        let name: String
+        let phase: String
+        let heimat: String?
+        let freischaltung: String
+        let server: String
+        let folge: String
+    }
+
+    struct WegFall: Decodable {
+        let start: String
+        let ende: String
     }
 
     struct EndeFall: Decodable {
@@ -423,6 +439,32 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
                 "profil_gespeichert", "profil_oeffnen", "heimat_aendern", "dabei", "gescannt",
                 "eingeloest", "abgemeldet", "zurueck", "weiter",
             ])
+    }
+
+    func testJederGemeinsameFallVonOrgLinkGilt() throws {
+        let faelle = try datei().org_link
+        XCTAssertGreaterThanOrEqual(faelle.count, 12)
+        for fall in faelle {
+            let folge = folgeAufOrgLink(
+                phase: try phase(fall.phase),
+                heimat: fall.heimat.flatMap(URL.init(string:)),
+                freischaltung: try XCTUnwrap(Freischaltung(rawValue: fall.freischaltung)),
+                ziel: try XCTUnwrap(URL(string: fall.server)))
+            XCTAssertEqual(folge.rawValue, fall.folge, fall.name)
+        }
+        XCTAssertEqual(Set(faelle.map(\.folge)), Set(OrgLinkFolge.allCases.map(\.rawValue)))
+    }
+
+    func testJederGemeinsameFallVonWegZurHeimatGilt() throws {
+        let faelle = try datei().weg_zur_heimat
+        XCTAssertGreaterThanOrEqual(faelle.count, 6)
+        for fall in faelle {
+            var anmeldung = Anmeldung(phase: try phase(fall.start), eingerichtet: true)
+            for _ in 0..<5 {
+                if let schritt = schrittZurHeimat(anmeldung.phase) { anmeldung.verarbeite(schritt) }
+            }
+            XCTAssertEqual(kennwort(anmeldung.phase), fall.ende, fall.start)
+        }
     }
 
     func testJederGemeinsameFallVonStartphaseGilt() throws {

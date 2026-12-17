@@ -46,6 +46,8 @@ import java.io.File
  *   sichtung-verbunden.png  Testzustand SICHTUNG_VERBUNDEN
  *   sichten-vorschlag.png   Testzustand SICHTEN_VORSCHLAG (seiten/VorsichtungSeiten.kt, LLH-2449)
  *   sichtung-vorsichtung.png Testzustand SICHTUNG_VORSICHTUNG (seiten/VorsichtungSeiten.kt)
+ *   sichtung-hubstand.png   Testzustand SICHTUNG_HUBSTAND (Stand vom Hub, LLH-2451)
+ *   sichtung-storniert.png  Testzustand SICHTUNG_STORNIERT (LLH-2451)
  * Kapitel `helfer-alarmieren` (LLH-2570):
  *   alarmierung.png   Testzustand ALARMIERUNG (seiten/ZuhauseSeite.kt, seiten/AlarmSeite.kt Alarmkarte)
  *   alarm.png         Testzustand ALARM (seiten/AlarmSeite.kt, eigenes Fenster)
@@ -78,6 +80,8 @@ class DokuBilderTest(private val bild: Bild, private val modus: Modus) {
         SICHTUNG_VERBUNDEN(Testzustand.SICHTUNG_VERBUNDEN, "sichtung-verbunden", SICHTUNG),
         SICHTEN_VORSCHLAG(Testzustand.SICHTEN_VORSCHLAG, "sichten-vorschlag", SICHTUNG),
         SICHTUNG_VORSICHTUNG(Testzustand.SICHTUNG_VORSICHTUNG, "sichtung-vorsichtung", SICHTUNG),
+        SICHTUNG_HUBSTAND(Testzustand.SICHTUNG_HUBSTAND, "sichtung-hubstand", SICHTUNG),
+        SICHTUNG_STORNIERT(Testzustand.SICHTUNG_STORNIERT, "sichtung-storniert", SICHTUNG),
         ALARMIERUNG(Testzustand.ALARMIERUNG, "alarmierung", ALARMIEREN),
         ALARM(Testzustand.ALARM, "alarm", ALARMIEREN, mitRueckfrage = true),
     }

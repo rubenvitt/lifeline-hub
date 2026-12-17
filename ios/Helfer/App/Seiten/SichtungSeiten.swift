@@ -192,6 +192,8 @@ struct SichtungUebersicht: View {
                 VorsichtungBlatt(sichtung: sichtung)
             }
         }
+        // Stand vom Hub (LLH-2451): beim Öffnen und jede Minute, solange die Übersicht offen ist.
+        .task { await sichtung.holeStandSolangeOffen() }
         .sheet(
             isPresented: Binding(get: { pdf != nil }, set: { if !$0 { pdf = nil } }),
             onDismiss: { Sichtungspdf.aufraeumen() }
@@ -228,7 +230,7 @@ struct SichtungUebersicht: View {
     @ViewBuilder
     private func hub(_ lage: Sichtungslage) -> some View {
         if let v = lage.verbindung, let text = Anzeige.band(lage.band, stichwort: v.stichwort) {
-            Hubbandansicht(band: lage.band, titel: text.titel, text: text.text)
+            Hubbandansicht(band: lage.band, titel: text.titel, text: text.text, abgeholt: lage.hubAbgeholt)
             if case .geloest = lage.band {
                 Button(Anzeige.erneutSenden) { sichtung.anHubSenden() }
                     .buttonStyle(Nebenknopfstil())
@@ -271,7 +273,7 @@ struct SichtungUebersicht: View {
             VStack(alignment: .leading, spacing: 2) {
                 Seitentitel(Anzeige.sichtung)
                 if let lage = sichtung.lage {
-                    Text("\(Anzeige.patientenAnzahl(lage.patienten.count)) · seit \(Uhrzeit.text(lage.begonnen))")
+                    Text("\(Anzeige.patientenAnzahl(lage.gezaehltePatienten)) · seit \(Uhrzeit.text(lage.begonnen))")
                         .schrift(Stil.wert, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
                         .lineLimit(1)
@@ -344,22 +346,39 @@ struct Patientenzeile: View {
     /// Stand beim Hub (LLH-2447); ohne Verbindung `.keine`.
     var zustellung: Zustellung = .keine
 
+    /// Marken unter der Nummer: nachgesichtet, Kategorie aus dem Hub, storniert oder Verbleib
+    /// (LLH-2451).
+    private var marken: [String] {
+        var m: [String] = []
+        if patient.isNachgesichtet { m.append(Anzeige.nachgesichtet) }
+        if patient.isKategorieVomHub { m.append(Anzeige.hub) }
+        if patient.isStorniert {
+            m.append(Anzeige.storniert)
+        } else if let v = patient.verbleib {
+            m.append(Anzeige.verbleib(v))
+        }
+        return m
+    }
+
     var body: some View {
         HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
-            Kategorieschild(kategorie: patient.kategorie)
+            Kategorieschild(kategorie: patient.geltendeKategorie)
             VStack(alignment: .leading, spacing: 0) {
                 Text(patient.nummer)
                     .schrift(Stil.wert, relativeTo: .body)
-                    .foregroundStyle(Farbe.text)
-                if patient.isNachgesichtet {
-                    Text(Anzeige.nachgesichtet)
+                    .strikethrough(patient.isStorniert)
+                    .foregroundStyle(patient.isStorniert ? Farbe.gedaempft : Farbe.text)
+                if !marken.isEmpty {
+                    Text(marken.joined(separator: " · "))
                         .schrift(Stil.klein, relativeTo: .footnote)
                         .foregroundStyle(Farbe.gedaempft)
+                        .lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 0) {
-                Text(Uhrzeit.text(patient.geaendert))
+                // Gilt die Sichtung des Hubs, deren Uhrzeit (LLH-2451).
+                Text(Uhrzeit.text(patient.isKategorieVomHub ? (patient.hubstand?.gesichtet ?? patient.geaendert) : patient.geaendert))
                     .schrift(Stil.wert, relativeTo: .subheadline)
                     .foregroundStyle(Farbe.gedaempft)
                 if let text = Anzeige.zustellung(zustellung) {
@@ -521,7 +540,7 @@ struct SichtenSeite: View {
                 HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Farbe.normalText)
                     Text(p.nummer).schrift(Stil.wert, relativeTo: .body).foregroundStyle(Farbe.text)
-                    Kategorieschild(kategorie: p.kategorie)
+                    Kategorieschild(kategorie: p.geltendeKategorie)
                     Spacer(minLength: 0)
                     Text(Anzeige.gespeichert)
                         .schrift(Stil.klein, relativeTo: .subheadline)
@@ -638,15 +657,38 @@ struct PatientSeite: View {
                     .accessibilityIdentifier("patient-nummer")
             }
             Spacer(minLength: 0)
-            Kategorieschild(kategorie: p.kategorie).scaleEffect(1.3)
+            Kategorieschild(kategorie: p.geltendeKategorie).scaleEffect(1.3)
         }
         if let meldung = sichtung.meldung { Hinweis(text: meldung) }
-        Button(Anzeige.nachsichten) { sichtung.nachsichtenFuer = clientId }
-            .buttonStyle(Hauptknopfstil())
-            .accessibilityIdentifier("nachsichten")
+        // Storniert oder nicht mehr vor Ort nimmt der Hub keine Sichtung an (LLH-2451, R3/R4).
+        if p.isStorniert || !p.nimmtSichtung {
+            Hinweis(text: hubmarke(p))
+                .accessibilityIdentifier("hub-nimmt-nicht")
+        } else {
+            Button(Anzeige.nachsichten) { sichtung.nachsichtenFuer = clientId }
+                .buttonStyle(Hauptknopfstil())
+                .accessibilityIdentifier("nachsichten")
+        }
         VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
             Augenbraue(Anzeige.verlauf)
             VStack(spacing: 0) {
+                // Die jüngere Sichtung aus dem Hub steht oben, als „im Hub“ (R1).
+                if p.isKategorieVomHub, let h = p.hubstand {
+                    HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
+                        Text(h.gesichtet.map(Uhrzeit.text) ?? "")
+                            .schrift(Stil.wert, relativeTo: .body)
+                            .foregroundStyle(Farbe.gedaempft)
+                        Kategorieschild(kategorie: h.kategorie)
+                        Spacer(minLength: 0)
+                        Text(Anzeige.imHub)
+                            .schrift(Stil.klein, relativeTo: .subheadline)
+                            .foregroundStyle(Farbe.gedaempft)
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("verlauf-hub")
+                    Trennlinie()
+                }
                 ForEach(Array(p.verlauf.enumerated()), id: \.element.id) { i, s in
                     if i > 0 { Trennlinie() }
                     HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
@@ -689,6 +731,13 @@ struct PatientSeite: View {
         .karte()
     }
 
+    /// „Storniert“ oder der Verbleib laut Hub, dann der Satz dazu.
+    private func hubmarke(_ p: Sichtungspatient) -> String {
+        let marke = p.isStorniert ? Anzeige.storniert : p.verbleib.map(Anzeige.verbleib) ?? ""
+        let gross = marke.prefix(1).uppercased() + marke.dropFirst()
+        return gross.isEmpty ? Anzeige.nimmtKeineSichtung : "\(gross). \(Anzeige.nimmtKeineSichtung)"
+    }
+
     private func fundort(_ f: Fundort?) -> String {
         guard let f else { return Anzeige.ohneFundort }
         let lage = String(format: "%.4f · %.4f", f.lat, f.lon)
@@ -708,6 +757,8 @@ struct Hubbandansicht: View {
     let band: HelferKern.Hubband
     let titel: String
     let text: String
+    /// Zuletzt vom Hub abgeholt (LLH-2451, R6): „Hub 14:32“ rechts oben.
+    var abgeholt: Date? = nil
 
     private var farben: (symbol: String, farbe: Color, flaeche: Color) {
         switch band {
@@ -738,6 +789,13 @@ struct Hubbandansicht: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+            if let abgeholt {
+                Text("\(Anzeige.hub) \(Uhrzeit.text(abgeholt))")
+                    .schrift(Stil.wert, relativeTo: .footnote)
+                    .foregroundStyle(f.farbe)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("hub-abgeholt")
+            }
         }
         .padding(LifelineAbstand.abstandKomfortabelMd)
         .frame(maxWidth: .infinity, alignment: .leading)
