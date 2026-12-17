@@ -101,9 +101,11 @@ export default function UnfallhilfsstellenPage() {
     if (schreibgeschuetzt && rueckweg) {
       // Verbraucht, ohne die Adresse zu ändern: die Navigation unten ersetzt den Eintrag.
       neuAuftrag.weiter(() => {});
-      void message.info(
-        `UHS nicht angelegt · ${einsatzRechteGrund(einsatzFuerAuftrag, 'unfallhilfsstellen')}`,
-      );
+      // Mit Schlüssel: StrictMode führt den Effekt in der Entwicklung zweimal aus (`useLinkAuftrag`).
+      void message.info({
+        key: 'uhs-nicht-angelegt',
+        content: `UHS nicht angelegt · ${einsatzRechteGrund(einsatzFuerAuftrag, 'unfallhilfsstellen')}`,
+      });
       navigate(uhsAufnahmeZurueckPfad(einsatzId, rueckweg), { replace: true });
       return;
     }
