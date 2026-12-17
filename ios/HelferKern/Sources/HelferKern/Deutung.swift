@@ -23,6 +23,8 @@ public enum HelferLink {
     public static let schema = "lifeline-helfer"
     /// Host des Deeplinks.
     public static let befehl = "anmelden"
+    /// Host des Deeplinks des Org-QR (`lifeline-helfer://heimat?server=<url>#<CODE>`, LLH-2456).
+    public static let orgBefehl = "heimat"
     /// Pfad des QR-Codes auf dem Server (`/koppeln` gehört der Geräte-Kopplung).
     public static let pfad = "/helfer"
     /// Pfad des Org-QR (`https://<heimat>/helfer-org#CODE`, ADR-0153; `deuteOrgLink(_:)`).
@@ -48,18 +50,26 @@ public func deuteHelferLink(_ text: String) -> HelferZiel? {
         else { return nil }
         server = herkunft(eingabe)
     case HelferLink.schema:
-        guard teile.percentEncodedHost?.lowercased() == HelferLink.befehl,
-            ["", "/"].contains(teile.percentEncodedPath),
-            let ziel = teile.queryItems?.first(where: { $0.name == "server" })?.value,
-            let adresse = try? ServerAdresse.parse(ziel)
-        else { return nil }
-        // Ein Pfad oder eine Abfrage im Server wäre still abgeschnitten worden: lieber verwerfen.
-        server = herkunft(adresse.text).flatMap { $0 == adresse ? $0 : nil }
+        server = deeplinkServer(teile, befehl: HelferLink.befehl)
     default:
         return nil
     }
     guard let server else { return nil }
     return HelferZiel(server: server.url, code: code.uppercased())
+}
+
+/// Server eines Deeplinks `lifeline-helfer://<befehl>?server=<url>#<CODE>`; `nil` bei anderem
+/// Befehl, mit Pfad oder ohne gültigen Server. Der Server muss eine Herkunft ohne Pfad und Abfrage
+/// sein.
+func deeplinkServer(_ teile: URLComponents, befehl: String) -> ServerAdresse? {
+    guard teile.scheme?.lowercased() == HelferLink.schema,
+        teile.percentEncodedHost?.lowercased() == befehl,
+        ["", "/"].contains(teile.percentEncodedPath),
+        let ziel = teile.queryItems?.first(where: { $0.name == "server" })?.value,
+        let adresse = try? ServerAdresse.parse(ziel)
+    else { return nil }
+    // Ein Pfad oder eine Abfrage im Server wäre still abgeschnitten worden: lieber verwerfen.
+    return herkunft(adresse.text).flatMap { $0 == adresse ? $0 : nil }
 }
 
 /// Herkunft (`https://host[:port]/`) einer Adresse, geprüft wie in `adresse.json`.

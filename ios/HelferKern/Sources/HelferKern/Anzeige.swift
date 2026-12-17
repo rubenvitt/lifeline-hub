@@ -154,6 +154,13 @@ public enum Anzeige {
     public static let keinEinsatz = "Gerade läuft kein Einsatz, an dem du dich anmelden kannst."
     public static let menueProfil = "Profil"
     public static let menueHeimat = "Heimat ändern"
+
+    /// Rückfrage eines Org-Links bei schon gesetzter Heimat (LLH-2456); `neueHeimat` + Host.
+    public static let heimatAendernFrage = "Heimat ändern?"
+    public static let neueHeimat = "Neue Heimat: "
+
+    /// Org-Link während einer Anmeldung (LLH-2456).
+    public static let heimatNachRaus = "Das geht erst nach „Ich bin raus“."
     public static let menueNutzung = "Gerätenutzung"
     public static let menueCode = "Code eingeben"
     public static let nutzungEigen = "Mein Handy"

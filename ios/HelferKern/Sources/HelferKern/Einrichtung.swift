@@ -55,18 +55,71 @@ public struct OrgEinladung: Equatable, Sendable {
     }
 }
 
-/// Liest den Org-QR `https://<heimat>/helfer-org#<CODE>` (auch mit `/` am Pfad); `nil` für alles
-/// andere, auch einen Einsatz-QR (`/helfer`, `deuteHelferLink(_:)`). Die Adresse prüft
-/// `ServerAdresse.parse` wie in `adresse.json`; `http` gilt nie. Einen Deeplink hat der Org-QR nicht.
+/// Liest den Org-QR `https://<heimat>/helfer-org#<CODE>` (auch mit `/` am Pfad) und seinen
+/// Deeplink `lifeline-helfer://heimat?server=<heimat>#<CODE>` (Weiche `/helfer-org`, LLH-2456);
+/// `nil` für alles andere, auch einen Einsatz-QR (`/helfer`, `deuteHelferLink(_:)`). Die Adresse
+/// prüft `ServerAdresse.parse` wie in `adresse.json`; `http` gilt nie.
 public func deuteOrgLink(_ text: String) -> OrgEinladung? {
     let eingabe = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard let teile = URLComponents(string: eingabe),
-        teile.scheme?.lowercased() == "https",
-        let code = teile.fragment, !code.isEmpty,
-        [HelferLink.orgPfad, HelferLink.orgPfad + "/"].contains(teile.percentEncodedPath),
-        let server = herkunft(eingabe)
+        let code = teile.fragment, !code.isEmpty
     else { return nil }
+    let server: ServerAdresse?
+    switch teile.scheme?.lowercased() {
+    case "https":
+        guard [HelferLink.orgPfad, HelferLink.orgPfad + "/"].contains(teile.percentEncodedPath)
+        else { return nil }
+        server = herkunft(eingabe)
+    case HelferLink.schema:
+        server = deeplinkServer(teile, befehl: HelferLink.orgBefehl)
+    default:
+        return nil
+    }
+    guard let server else { return nil }
     return OrgEinladung(server: server.url, code: code.uppercased())
+}
+
+/// Was ein von außen geöffneter Org-Link tut (Deeplink der Weiche `/helfer-org`, LLH-2456;
+/// gemeinsame Fälle `org_link`).
+public enum OrgLinkFolge: String, Equatable, Sendable, CaseIterable {
+    /// Noch keine Heimat: die App merkt sich den Link bis zur Seite „Heimat“ der Ersteinrichtung.
+    case merken
+    /// Seite „Heimat“ offen: gilt wie gescannt.
+    case beantragen
+    /// Schon diese Heimat mit Antrag oder Freischaltung: nichts Neues.
+    case nichts
+    /// Eine andere Heimat (oder dieselbe ohne Freischaltung): Rückfrage „Heimat ändern?“.
+    case rueckfrage
+    /// An einem Einsatz angemeldet: nichts ändern, die App sagt, dass es erst nach „Ich bin raus“ geht.
+    case angemeldet
+}
+
+/// Folge eines Org-Links zum Server `ziel` in `phase` bei der gespeicherten `heimat` (`nil`:
+/// keine) und ihrer `freischaltung`.
+public func folgeAufOrgLink(
+    phase: Phase, heimat: URL?, freischaltung: Freischaltung, ziel: URL
+) -> OrgLinkFolge {
+    if phase.gekoppelt { return .angemeldet }
+    if case .heimatWaehlen = phase { return .beantragen }
+    guard let heimat else { return .merken }
+    if heimat == ziel, freischaltung == .beantragt || freischaltung == .freigeschaltet {
+        return .nichts
+    }
+    return .rueckfrage
+}
+
+/// Nächster Schritt zur Seite „Heimat“ nach „Ändern“ in der Rückfrage eines Org-Links (LLH-2456):
+/// Blatt und Anmelden abbrechen, aus dem Profil zurück, vom Ende weiter, aus Zuhause „Heimat
+/// ändern“. `nil` auf der Seite „Heimat“ und dort, wo kein Weg hinführt (während einer Kopplung,
+/// vor dem Einrichten). Die App geht ihn mit ihren Knöpfen (Abbrechen, Zurück, Weiter, Menü).
+public func schrittZurHeimat(_ phase: Phase) -> Ereignis? {
+    switch phase {
+    case .zuhause: .heimatAendern
+    case .dabei, .anmelden: .abgemeldet
+    case .profilBearbeiten: .zurueck
+    case .beendet: .weiter
+    case .einrichten, .heimatWaehlen, .unbestaetigt, .aktiv, .pausiert, .ruht: nil
+    }
 }
 
 /// Link des Org-QR aus „Adresse eingeben“ mit Org-Code (LLH-2530): `https://<adresse>/helfer-org#<CODE>`,

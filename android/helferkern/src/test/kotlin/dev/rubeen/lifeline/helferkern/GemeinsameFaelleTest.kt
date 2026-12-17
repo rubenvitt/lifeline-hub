@@ -380,7 +380,22 @@ class GemeinsameFaelleTest {
         val antwort_heimat: List<HeimatFall>,
         val automat: List<AutomatFall>,
         val startphase: List<StartFall>,
+        val org_link: List<OrgLinkFall>,
+        val weg_zur_heimat: List<WegFall>,
     )
+
+    @Serializable
+    private class OrgLinkFall(
+        val name: String,
+        val phase: String,
+        val heimat: String? = null,
+        val freischaltung: String,
+        val server: String,
+        val folge: String,
+    )
+
+    @Serializable
+    private class WegFall(val start: String, val ende: String)
 
     @Serializable
     private class OrgFall(val text: String, val server: String? = null, val code: String? = null)
@@ -541,6 +556,34 @@ class GemeinsameFaelleTest {
             ),
             faelle.flatMap { it.ereignisse }.toSet(),
         )
+    }
+
+    @Test
+    fun `jeder gemeinsame Fall von org_link gilt`() {
+        val faelle = einrichtung().org_link
+        assertTrue(faelle.size >= 12)
+        for (fall in faelle) {
+            val freischaltung = Freischaltung.entries.first { it.wert == fall.freischaltung }
+            val folge = folgeAufOrgLink(
+                phaseAus(fall.phase),
+                fall.heimat?.let(ServerAdresse::parse),
+                freischaltung,
+                ServerAdresse.parse(fall.server),
+            )
+            assertEquals(fall.folge, folge.kennwort, fall.name)
+        }
+        assertEquals(OrgLinkFolge.entries.map { it.kennwort }.toSet(), faelle.map { it.folge }.toSet())
+    }
+
+    @Test
+    fun `jeder gemeinsame Fall von weg_zur_heimat gilt`() {
+        val faelle = einrichtung().weg_zur_heimat
+        assertTrue(faelle.size >= 6)
+        for (fall in faelle) {
+            val anmeldung = Anmeldung(phaseAus(fall.start), eingerichtet = true)
+            repeat(5) { schrittZurHeimat(anmeldung.phase)?.let(anmeldung::verarbeite) }
+            assertEquals(fall.ende, anmeldung.phase.kennwort(), fall.start)
+        }
     }
 
     @Test

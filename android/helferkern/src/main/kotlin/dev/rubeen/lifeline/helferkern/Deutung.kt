@@ -21,6 +21,9 @@ object HelferLink {
     /** Host des Deeplinks. */
     const val BEFEHL = "anmelden"
 
+    /** Host des Deeplinks des Org-QR (`lifeline-helfer://heimat?server=<url>#<CODE>`, LLH-2456). */
+    const val ORG_BEFEHL = "heimat"
+
     /** Pfad des QR-Codes auf dem Server (`/koppeln` gehört der Geräte-Kopplung). */
     const val PFAD = "/helfer"
 
@@ -65,29 +68,35 @@ internal fun parseLink(text: String): LinkParts? {
  */
 fun deuteHelferLink(text: String): HelferZiel? {
     val link = parseLink(text) ?: return null
-    val autoritaet = link.autoritaet
-    val pfad = link.pfad
     val server = when (link.schema) {
         "https" -> {
-            if (pfad != HelferLink.PFAD && pfad != HelferLink.PFAD + "/") return null
-            herkunft("https://$autoritaet")
+            if (link.pfad != HelferLink.PFAD && link.pfad != HelferLink.PFAD + "/") return null
+            herkunft("https://${link.autoritaet}")
         }
-        HelferLink.SCHEMA -> {
-            if (!autoritaet.equals(HelferLink.BEFEHL, ignoreCase = true)) return null
-            if (pfad != "" && pfad != "/") return null
-            val ziel = link.abfrage?.split('&')
-                ?.map { it.substringBefore('=') to if ('=' in it) it.substringAfter('=') else null }
-                ?.firstOrNull { (name, _) -> prozentDekodiert(name) == "server" }
-                ?.second
-                ?.let(::prozentDekodiert)
-                ?: return null
-            val adresse = adresse(ziel) ?: return null
-            // Ein Pfad oder eine Abfrage im Server wäre still abgeschnitten worden: lieber verwerfen.
-            herkunft(adresse.text)?.takeIf { it == adresse }
-        }
+        HelferLink.SCHEMA -> deeplinkServer(link, HelferLink.BEFEHL)
         else -> return null
     } ?: return null
     return HelferZiel(server, link.code.uppercase())
+}
+
+/**
+ * Server eines Deeplinks `lifeline-helfer://<befehl>?server=<url>#<CODE>`; `null` bei anderem
+ * Befehl, mit Pfad oder ohne gültigen Server. Der Server muss eine Herkunft ohne Pfad und Abfrage
+ * sein.
+ */
+internal fun deeplinkServer(link: LinkParts, befehl: String): ServerAdresse? {
+    if (link.schema != HelferLink.SCHEMA) return null
+    if (!link.autoritaet.equals(befehl, ignoreCase = true)) return null
+    if (link.pfad != "" && link.pfad != "/") return null
+    val ziel = link.abfrage?.split('&')
+        ?.map { it.substringBefore('=') to if ('=' in it) it.substringAfter('=') else null }
+        ?.firstOrNull { (name, _) -> prozentDekodiert(name) == "server" }
+        ?.second
+        ?.let(::prozentDekodiert)
+        ?: return null
+    val adresse = adresse(ziel) ?: return null
+    // Ein Pfad oder eine Abfrage im Server wäre still abgeschnitten worden: lieber verwerfen.
+    return herkunft(adresse.text)?.takeIf { it == adresse }
 }
 
 private fun adresse(text: String): ServerAdresse? =

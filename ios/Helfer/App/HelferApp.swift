@@ -83,6 +83,30 @@ struct Hauptansicht: View {
         } message: {
             Text("Du bist schon an „\(modell.einsatzname)“ angemeldet. Je Gerät gibt es eine Anmeldung.")
         }
+        // Org-Link von außen (Weiche `/helfer-org`, LLH-2456): andere Heimat oder während einer
+        // Anmeldung.
+        .alert(
+            Anzeige.heimatAendernFrage,
+            isPresented: Binding(
+                get: { modell.orgLinkFrage != nil },
+                set: { if !$0 { modell.orgLinkFrage = nil } }),
+            presenting: modell.orgLinkFrage
+        ) { frage in
+            if frage.angemeldet {
+                Button(Anzeige.schliessen, role: .cancel) {
+                    Task { await modell.bestaetigeOrgLink(false) }
+                }
+            } else {
+                Button(Anzeige.aendern) { Task { await modell.bestaetigeOrgLink(true) } }
+                Button(Anzeige.abbrechen, role: .cancel) {
+                    Task { await modell.bestaetigeOrgLink(false) }
+                }
+            }
+        } message: { frage in
+            Text(
+                frage.angemeldet
+                    ? Anzeige.heimatNachRaus : Anzeige.neueHeimat + (frage.org.server.host() ?? ""))
+        }
     }
 
     @ViewBuilder

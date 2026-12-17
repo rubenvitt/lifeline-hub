@@ -60,12 +60,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Einladung als Deeplink (`lifeline-helfer://anmelden?server=…#CODE`, HelferLink im Kern). -->
+            <!-- Einladung als Deeplink (`lifeline-helfer://anmelden?server=…#CODE`, HelferLink im Kern)
+                 und Org-QR aus der Weiche `/helfer-org` (`lifeline-helfer://heimat?server=…#CODE`, LLH-2456). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="lifeline-helfer" android:host="anmelden" />
+                <data android:scheme="lifeline-helfer" android:host="heimat" />
             </intent-filter>
         </activity>
 
