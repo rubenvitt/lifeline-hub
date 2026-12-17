@@ -672,3 +672,185 @@ async fn kein_hinweis_vor_dem_ende_der_nachbereitung_oder_am_beendeten_spiegel()
     );
     assert_eq!(hinweise(&pool, laeuft).await, vec![leit]);
 }
+
+// ---------- LLH-2611: eine laufende Kette der Bruchstelle hält den Spiegel ----------
+
+/// Eine Erfassung der Bruchstelle der Tabelle `art` am Einsatz `e`.
+async fn bruch_art(pool: &SqlitePool, e: i64, art: &str, folge_von: Option<i64>) -> i64 {
+    let id = bruch(pool, e, Some("{}"), folge_von).await;
+    sqlx::query("UPDATE einsatz_bruchstelle SET art = ? WHERE id = ?")
+        .bind(art)
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+    id
+}
+
+/// Ein Antrag des Spiegels `e` im Zustand `zustand`, mit Kennung.
+async fn antrag(pool: &SqlitePool, e: i64, leit: i64, client_id: &str, zustand: &str) -> i64 {
+    crate::einsatz::spiegel_filter::unter_merker(
+        pool,
+        // `unter_merker` will SQL mit statischer Lebensdauer; im Test darf es auslaufen.
+        format!(
+            "INSERT INTO spiegel_antrag (einsatz_id, art, methode, pfad_vorlage, pfad_lokal, \
+             daten, benutzer_id, client_id, erfasst_at, geaendert_at, zustand) \
+             VALUES (?, 'sichtung', 'POST', '/x', '{{}}', '{{}}', ?, '{client_id}', \
+             datetime('now'), datetime('now'), '{zustand}')"
+        )
+        .leak(),
+        &[e, leit],
+    )
+    .await;
+    sqlx::query_scalar("SELECT id FROM spiegel_antrag WHERE client_id = ?")
+        .bind(client_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// Die Person `person` ist nachgereicht (vor `vorher` Stunden vor [`JETZT`]) und vom Führer
+/// übernommen; `notiz` sagt, ob ihre Nachreich-Notiz schon gestellt ist.
+async fn person_uebernommen(pool: &SqlitePool, person: i64, vorher: i64, notiz: bool) {
+    let jetzt = chrono::NaiveDateTime::parse_from_str(JETZT, crate::zeit::FORMAT).unwrap();
+    let erledigt_at = crate::zeit::formatiere(jetzt - chrono::Duration::hours(vorher));
+    sqlx::query(
+        "UPDATE einsatz_bruchstelle SET erledigt = 'nachgereicht', erledigt_at = ?, \
+         nachgereicht_als = 'p/1', notiz_at = CASE WHEN ? THEN ? END WHERE id = ?",
+    )
+    .bind(&erledigt_at)
+    .bind(notiz)
+    .bind(&erledigt_at)
+    .bind(person)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn ist_faellig(pool: &SqlitePool, id: i64) -> bool {
+    faellige_spiegel(pool, JETZT)
+        .await
+        .unwrap()
+        .iter()
+        .any(|(e, _)| *e == id)
+}
+
+/// Akzeptanz LLH-2611: Person nachgereicht und übernommen, ihre Einträge noch nicht gestellt →
+/// nicht vorgemerkt, auch nicht ein Eintrag einer tieferen Folge. Gestellt hält der Antrag;
+/// sind die Antworten da, räumt der nächste Lauf ab.
+#[tokio::test]
+async fn laufende_kette_haelt_den_spiegel_bis_ihre_antworten_da_sind() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    kopplung(&pool, "meldet_sich").await;
+    let id = spiegel(&pool, leit, Some("2026-11-01 00:00:00")).await;
+    let person = bruch_art(&pool, id, "einsatz_person", None).await;
+    let sichtung = bruch_art(&pool, id, "person_sichtung", Some(person)).await;
+    let verbleib = bruch_art(&pool, id, "person_verbleib", Some(sichtung)).await;
+    person_uebernommen(&pool, person, 1, true).await;
+
+    assert!(
+        !ist_faellig(&pool, id).await,
+        "Einträge warten auf ihre Person"
+    );
+    assert_eq!(phase_r(&pool, &LiveHub::new(), JETZT).await, 0);
+    assert!(gibt_es(&pool, id).await);
+    let mut conn = pool.acquire().await.unwrap();
+    assert!(
+        !spiegel_vormerken(&mut conn, id, JETZT).await.unwrap(),
+        "auch das Vormerken prüft die Kette"
+    );
+    drop(conn);
+    assert_eq!(hinweise(&pool, id).await, Vec::<i64>::new(), "nichts offen");
+
+    // Die Sichtung ist gestellt, der Verbleib (tiefer in der Kette) wartet noch.
+    let a1 = antrag(&pool, id, leit, "c1", "ausstehend").await;
+    sqlx::query(
+        "UPDATE einsatz_bruchstelle SET erledigt = 'nachgereicht', antrag_id = ? WHERE id = ?",
+    )
+    .bind(a1)
+    .bind(sichtung)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(!ist_faellig(&pool, id).await, "der Verbleib wartet noch");
+
+    // Alles gestellt: Die Anträge halten, bis ihre Antworten da sind.
+    let a2 = antrag(&pool, id, leit, "c2", "zugestellt").await;
+    sqlx::query(
+        "UPDATE einsatz_bruchstelle SET erledigt = 'nachgereicht', antrag_id = ? WHERE id = ?",
+    )
+    .bind(a2)
+    .bind(verbleib)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(!ist_faellig(&pool, id).await, "Anträge stehen aus");
+
+    crate::einsatz::spiegel_filter::unter_merker(
+        &pool,
+        "UPDATE spiegel_antrag SET zustand = 'uebernommen' WHERE einsatz_id = ?",
+        &[id],
+    )
+    .await;
+    assert_eq!(phase_r(&pool, &LiveHub::new(), JETZT).await, 1);
+    assert!(!gibt_es(&pool, id).await);
+}
+
+/// Die Nachreich-Notiz der Person gehört zur Kette: Bis sie gestellt ist, bleibt der Spiegel.
+#[tokio::test]
+async fn fehlende_nachreich_notiz_haelt_den_spiegel() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    kopplung(&pool, "meldet_sich").await;
+    let id = spiegel(&pool, leit, Some("2026-11-01 00:00:00")).await;
+    let person = bruch_art(&pool, id, "einsatz_person", None).await;
+    person_uebernommen(&pool, person, 1, false).await;
+    assert!(!ist_faellig(&pool, id).await, "die Notiz fehlt noch");
+
+    sqlx::query("UPDATE einsatz_bruchstelle SET notiz_at = ? WHERE id = ?")
+        .bind(JETZT)
+        .bind(person)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(ist_faellig(&pool, id).await);
+}
+
+/// Eine Kette hält höchstens `KETTE_HAELT_STUNDEN` nach dem Nachreichen: Kommt die Person nie
+/// im Spiegel an, räumt Phase R danach ab. Folgezeilen eines verworfenen Ursprungs halten nicht.
+#[tokio::test]
+async fn haengende_oder_verworfene_kette_haelt_nicht() {
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    kopplung(&pool, "meldet_sich").await;
+    let grenze = crate::einsatz::KETTE_HAELT_STUNDEN;
+
+    let haengt = spiegel(&pool, leit, Some("2026-11-01 00:00:00")).await;
+    let person = bruch_art(&pool, haengt, "einsatz_person", None).await;
+    bruch_art(&pool, haengt, "person_sichtung", Some(person)).await;
+    person_uebernommen(&pool, person, grenze - 1, false).await;
+    assert!(!ist_faellig(&pool, haengt).await, "noch in der Frist");
+    person_uebernommen(&pool, person, grenze, false).await;
+    assert!(ist_faellig(&pool, haengt).await, "Frist um");
+
+    let verworfen = spiegel(&pool, leit, Some("2026-11-01 00:00:00")).await;
+    let person = bruch_art(&pool, verworfen, "einsatz_person", None).await;
+    bruch_art(&pool, verworfen, "person_sichtung", Some(person)).await;
+    erledigen(&pool, person, "verworfen").await;
+    assert!(ist_faellig(&pool, verworfen).await);
+}
+
+/// Das Abräumen nennt dieselben Tabellen wie `ketten_fortsetzen`, und die Frist im SQL ist
+/// `KETTE_HAELT_STUNDEN`.
+#[test]
+fn kette_laeuft_folgt_den_ketten_der_bruchstelle() {
+    let liste = crate::instanz::spiegel::bruchstelle::ketten_tabellen()
+        .iter()
+        .map(|t| format!("'{t}'"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    assert_eq!(ketten_tabellen!(), liste);
+    let frist = format!("'-{} hours'", crate::einsatz::KETTE_HAELT_STUNDEN);
+    assert_eq!(kette_laeuft!().matches(frist.as_str()).count(), 2);
+}

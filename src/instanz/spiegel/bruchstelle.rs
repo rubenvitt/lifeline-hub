@@ -1206,6 +1206,17 @@ pub async fn alle_stellen(
     Ok(ergebnis)
 }
 
+/// Tabellen der Einträge, die als Kette an ihrer nachgereichten Person gestellt werden: die
+/// nachreichbaren mit der Person im Pfad. Das Abräumen (`einsatz::abraeumen`, LLH-2611) nennt
+/// dieselben im Makro `ketten_tabellen!`.
+pub(crate) fn ketten_tabellen() -> Vec<&'static str> {
+    NACHREICHBAR
+        .iter()
+        .filter(|(_, art)| AN_DER_PERSON.contains(art))
+        .map(|(t, _)| *t)
+        .collect()
+}
+
 /// Setzt die Ketten aller Einsätze fort (LLH-1657, K1): Einträge, deren Person (oder anderer
 /// Bezug) inzwischen beim Spiegel zurück ist, gehen als Antrag an den Führer, in Zeitfolge und im
 /// Namen dessen, der den Ursprung gestellt hat. Ein Eintrag, der sich nicht stellen lässt, löst
@@ -1215,11 +1226,7 @@ pub async fn ketten_fortsetzen(pool: &SqlitePool) -> Result<Vec<i64>, AppError> 
     // Nur Ketten, deren Ursprung gestellt ist: Was nie gestellt wird, liest der Takt nicht jede
     // Sekunde neu. Führt der Einsatz hier wieder selbst, lösen sich die Einträge mit Grund (409);
     // die Notiz geht nur an einen Spiegel.
-    let tabellen: Vec<&str> = NACHREICHBAR
-        .iter()
-        .filter(|(_, art)| AN_DER_PERSON.contains(art))
-        .map(|(t, _)| *t)
-        .collect();
+    let tabellen = ketten_tabellen();
     let platzhalter = vec!["?"; tabellen.len()].join(", ");
     let sql = format!(
         "WITH RECURSIVE weg(id, oben) AS ( \
