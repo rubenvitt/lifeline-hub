@@ -623,3 +623,69 @@ async fn scrub_betroffene_loescht_ihre_anhaenge_und_nur_ihre() {
     );
     fk_check_leer(&pool).await;
 }
+
+// ---------- Helfer-Kopplung ohne Kraft (LLH-2453) ----------
+
+/// Legt eine offene Helfer-Kopplung mit Profil an, mit `person` als zugeordneter Kraft.
+async fn helfer_kopplung(pool: &SqlitePool, b: &Bestand, name: &str, person: Option<i64>) -> i64 {
+    let benutzer: i64 = sqlx::query_scalar(
+        "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash, system_rolle, \
+           org_rolle) VALUES (?, ?, ?, '', 'keiner', 'keine') RETURNING id",
+    )
+    .bind(b.org_id)
+    .bind(name)
+    .bind(format!("geraet-{name}"))
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    sqlx::query_scalar(
+        "INSERT INTO geraet_kopplung (einsatz_id, benutzer_id, ansicht, bezeichnung, erstellt_von, \
+           laeuft_ab_at, helfer_zustand, person_id, anzeigename, qualifikationen, telefon) \
+         VALUES (?, ?, 'helfer', 'Helfer', ?, datetime('now', '+1 hour'), 'aktiv', ?, ?, \
+                 'Sanitäter', '0151 9') RETURNING id",
+    )
+    .bind(b.e1)
+    .bind(benutzer)
+    .bind(b.admin)
+    .bind(person)
+    .bind(name)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// LLH-2453 (Entscheidung A, begründet in `docs/datenschutz/dsfa-vorlage-ortung.md`, Abschnitt
+/// „Speicherdauer“): Der Personen-Scrub erreicht eine Helfer-Kopplung nur über ihre zugeordnete
+/// Kraft. Eine Kopplung ohne Kraft ist kein Ziel eines Löschersuchens und bleibt bis zur
+/// Schwärzung des Einsatzes stehen; ihr Telefon fällt schon mit dem Ende der Kopplung.
+#[tokio::test]
+async fn scrub_externe_kraft_erreicht_helfer_kopplung_nur_ueber_die_kraft() {
+    let pool = crate::db::test_pool().await;
+    let b = testdaten::anlegen(&pool).await;
+    let mit_kraft = helfer_kopplung(&pool, &b, "Helfer-mit-Kraft", Some(b.k1)).await;
+    let ohne_kraft = helfer_kopplung(&pool, &b, "Helfer-ohne-Kraft", None).await;
+    scrub(&pool, b.e1, PersonenArt::ExterneKraft, b.k1).await;
+    let profil = |id: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, (Option<String>, Option<String>, Option<String>)>(
+                "SELECT anzeigename, qualifikationen, telefon FROM geraet_kopplung WHERE id = ?",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    assert_eq!(profil(mit_kraft).await, (None, None, None));
+    assert_eq!(
+        profil(ohne_kraft).await,
+        (
+            Some("Helfer-ohne-Kraft".into()),
+            Some("Sanitäter".into()),
+            Some("0151 9".into())
+        ),
+        "ohne Kraft kein Bezug: bleibt bis zur Schwärzung des Einsatzes"
+    );
+    fk_check_leer(&pool).await;
+}

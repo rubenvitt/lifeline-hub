@@ -3417,3 +3417,119 @@ async fn vermittelte_kopplung_sendet_keine_sichtungen() {
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
     assert_eq!(v["reason"], "relayed_incident", "{v}");
 }
+
+// ---------- Telefon nach dem Ende (LLH-2453) ----------
+
+/// Meldet einen Helfer mit Telefon im Profil an; liefert die Kopplung.
+async fn anmelden_mit_telefon(l: &Lage, name: &str, telefon: &str) -> i64 {
+    let a = redeem(
+        &l.app,
+        None,
+        json!({
+            "code": l.code,
+            "profile": {"name": name, "phone": telefon},
+            "target": {"kind": "unit", "id": l.einheit},
+        }),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    sqlx::query_scalar(
+        "SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&l.pool)
+    .await
+    .unwrap()
+}
+
+async fn gespeichertes_telefon(pool: &sqlx::SqlitePool, gid: i64) -> Option<String> {
+    sqlx::query_scalar("SELECT telefon FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// `phone` der Kopplung `gid` aus `GET /helpers` (fehlt das Feld: `Null`) und ihr Zustand.
+async fn telefon_in_der_liste(l: &Lage, gid: i64) -> (Value, Value) {
+    let (s, v) = anfrage(
+        &l.app,
+        "GET",
+        &format!("/api/incidents/{}/helpers", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let h = v["helpers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["id"] == gid)
+        .unwrap_or_else(|| panic!("Helfer {gid} fehlt: {v}"))
+        .clone();
+    (h["phone"].clone(), h["state"].clone())
+}
+
+/// Beendete Helfer liefern kein Telefon mehr, und die Spalte ist leer: nach Widerruf und
+/// Ablehnung sofort (`geraet::repo::beenden`), nach dem Ablauf mit dem nächsten Takt (vorher
+/// schon nicht mehr in der Liste) und mit dem Einsatzabschluss sofort.
+#[tokio::test]
+async fn beendete_helfer_liefern_kein_telefon() {
+    use lifeline_hub::geraet::ablauf::AblaufFenster;
+    let l = lage().await;
+    let widerrufen = anmelden_mit_telefon(&l, "Anna", "0151 111").await;
+    let abgelehnt = anmelden_mit_telefon(&l, "Berta", "0151 222").await;
+    let abgelaufen = anmelden_mit_telefon(&l, "Carla", "0151 333").await;
+    let offen = anmelden_mit_telefon(&l, "Dora", "0151 444").await;
+    assert_eq!(
+        telefon_in_der_liste(&l, offen).await,
+        (json!("0151 444"), json!("unbestaetigt")),
+        "ein wartender Helfer zeigt sein Telefon"
+    );
+
+    let (s, v) = leitung(&l, &format!("/{widerrufen}/revoke"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = leitung(&l, &format!("/{abgelehnt}/reject"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    for gid in [widerrufen, abgelehnt] {
+        assert_eq!(gespeichertes_telefon(&l.pool, gid).await, None, "{gid}");
+        assert_eq!(telefon_in_der_liste(&l, gid).await.0, Value::Null, "{gid}");
+    }
+
+    sqlx::query(
+        "UPDATE geraet_kopplung SET laeuft_ab_at = datetime('now', '-1 minute') WHERE id = ?",
+    )
+    .bind(abgelaufen)
+    .execute(&l.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        telefon_in_der_liste(&l, abgelaufen).await,
+        (Value::Null, json!("beendet")),
+        "abgelaufen: schon vor dem Takt nicht mehr in der Liste"
+    );
+    let jetzt = chrono::Utc::now();
+    let mut fenster = AblaufFenster::ab(jetzt - chrono::Duration::seconds(30));
+    fenster.takt(&l.pool, &l.live, jetzt).await.unwrap();
+    assert_eq!(gespeichertes_telefon(&l.pool, abgelaufen).await, None);
+    assert_eq!(
+        gespeichertes_telefon(&l.pool, offen).await.as_deref(),
+        Some("0151 444"),
+        "der Takt lässt offene Kopplungen stehen"
+    );
+
+    let (s, v) = anfrage(
+        &l.app,
+        "POST",
+        &format!("/api/incidents/{}/close", l.einsatz),
+        &l.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        gespeichertes_telefon(&l.pool, offen).await,
+        None,
+        "der Abschluss leert es in derselben Transaktion"
+    );
+}
