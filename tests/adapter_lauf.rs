@@ -327,6 +327,122 @@ async fn fehlendes_geheimnis_und_fehlender_schluessel_brauchen_eingriff() {
     assert!(u.art.gesehen().is_empty());
 }
 
+// ───────────────────── Pflicht-Geheimnis fehlt (LLH-2520) ─────────────────────
+
+/// Die Versuche eines Adapters.
+async fn versuche_anzahl(u: &Umgebung, id: &str) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM adapter_versuch WHERE adapter_id = ?")
+        .bind(id)
+        .fetch_one(&u.pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn neu_ohne_pflicht_geheimnis_wartet_still_bis_es_gesetzt_ist() {
+    let u = umgebung().await;
+    let (s, v) = anfrage_json(
+        &u.app,
+        "POST",
+        LISTE,
+        &u.admin,
+        Some(&json!({ "art": "test", "name": "Quelle", "intervall_s": 60 })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    // Schon die Antwort des Anlegens zeigt ihn angehalten: kein Rennen mit dem Lauf.
+    assert_eq!(v["zustand"], "braucht_eingriff", "{v}");
+    assert_eq!(v["angehalten_grund"], "geheimnis_fehlt");
+    let id = v["id"].as_str().unwrap().to_string();
+
+    // Der Lauf lässt ihn aus: kein Abruf, kein Versuch, keine Meldung an irgendeinen Admin.
+    u.lauf(Utc::now()).await;
+    assert!(u.art.gesehen().is_empty());
+    assert_eq!(versuche_anzahl(&u, &id).await, 0);
+    assert!(u.meldungen(&u.admin).await.is_empty());
+    assert!(u.meldungen(&u.admin2).await.is_empty());
+    assert_eq!(u.gemeldet(&id).await, None);
+
+    // Anhalten geht nicht, er ist es schon; fortsetzen ohne Geheimnis lässt ihn still warten.
+    assert_eq!(
+        post(&u, &format!("{LISTE}/{id}/pause")).await,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        post(&u, &format!("{LISTE}/{id}/resume")).await,
+        StatusCode::OK
+    );
+    let a = u.ansicht(&id).await;
+    assert_eq!(a["angehalten_grund"], "geheimnis_fehlt");
+    u.lauf(Utc::now()).await;
+    assert!(u.art.gesehen().is_empty());
+    assert!(u.meldungen(&u.admin).await.is_empty());
+
+    // Auch eine Änderung der Einstellungen weckt ihn nicht ohne Geheimnis.
+    let (s, v) = anfrage_json(
+        &u.app,
+        "PATCH",
+        &format!("{LISTE}/{id}"),
+        &u.admin,
+        Some(&json!({ "name": "Quelle Nord" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["angehalten_grund"], "geheimnis_fehlt", "{v}");
+
+    // Mit dem Geheimnis läuft er los.
+    u.set_token(&id, TOKEN).await;
+    assert_eq!(u.ansicht(&id).await["zustand"], "wartet");
+    u.art.plane(Ok(2));
+    u.lauf(Utc::now()).await;
+    assert_eq!(u.art.gesehen().len(), 1);
+    assert_eq!(u.ansicht(&id).await["zustand"], "ok");
+    assert!(u.meldungen(&u.admin).await.is_empty());
+}
+
+#[tokio::test]
+async fn pflicht_geheimnis_entfernen_haelt_still_an() {
+    let u = umgebung().await;
+    let id = u.adapter(true).await;
+    let (s, _) = anfrage_json(
+        &u.app,
+        "DELETE",
+        &format!("{LISTE}/{id}/secrets/token"),
+        &u.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let a = u.ansicht(&id).await;
+    assert_eq!(a["zustand"], "braucht_eingriff");
+    assert_eq!(a["angehalten_grund"], "geheimnis_fehlt");
+    u.lauf(Utc::now()).await;
+    assert!(u.art.gesehen().is_empty());
+    assert_eq!(versuche_anzahl(&u, &id).await, 0);
+    assert!(u.meldungen(&u.admin2).await.is_empty());
+}
+
+#[tokio::test]
+async fn von_admin_angehalten_bleibt_aus_ohne_geheimnis() {
+    let u = umgebung().await;
+    let id = u.adapter(true).await;
+    assert_eq!(
+        post(&u, &format!("{LISTE}/{id}/pause")).await,
+        StatusCode::OK
+    );
+    let (s, _) = anfrage_json(
+        &u.app,
+        "DELETE",
+        &format!("{LISTE}/{id}/secrets/token"),
+        &u.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    // Der Grund des Admins bleibt: „aus“, nicht „Geheimnis fehlt“.
+    assert_eq!(u.ansicht(&id).await["zustand"], "aus");
+}
+
 #[tokio::test]
 async fn unbekannte_art_und_gekoppelter_elw_laufen_nicht() {
     let u = umgebung().await;

@@ -52,10 +52,11 @@ test('Hinweis, Prüfen, Übernehmen: abgerufene Personen kommen ins Personal', a
     },
   });
   expect(angelegt.ok(), `Adapter: ${angelegt.status()} ${await angelegt.text()}`).toBe(true);
-  const adapterId = ((await angelegt.json()) as { id: string }).id;
-  // Angehalten ruft der Lauf im Hintergrund nicht ab; der Schnappschuss bleibt der gesetzte.
-  const angehalten = await page.request.post(`/api/admin/adapter/${adapterId}/pause`);
-  expect(angehalten.ok()).toBe(true);
+  const adapter = (await angelegt.json()) as { id: string; angehalten_grund?: string };
+  const adapterId = adapter.id;
+  // Ohne Zugangsschlüssel legt der Server ihn still angehalten an (LLH-2520): Der Lauf ruft ihn
+  // im Hintergrund nicht ab, der Schnappschuss bleibt der gesetzte.
+  expect(adapter.angehalten_grund).toBe('geheimnis_fehlt');
 
   const personen = [
     { kennung: `e2e-${lauf}-1`, name: `Abruf ${lauf}, Jana` },

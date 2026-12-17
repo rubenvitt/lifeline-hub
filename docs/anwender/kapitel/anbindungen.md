@@ -209,8 +209,8 @@ Für den System-Admin:
 4. Nur für einen Server im lokalen Netz: „Ziel im lokalen Netz erlauben“ ankreuzen.
 5. „Anlegen“ wählen. Danach steht die Ansicht des neuen Adapters.
 
-Ein neuer Adapter ruft sofort ab. Fehlt ihm ein Geheimnis, das seine Art verlangt, hält er mit
-„Geheimnis fehlt“ an, bis es gesetzt ist.
+Ein neuer Adapter ruft sofort ab. Fehlt ihm ein Geheimnis, das seine Art verlangt, wartet er
+still mit „Geheimnis fehlt“, bis alle gesetzt sind.
 
 ### Drohnenbild aus dem eigenen Medienserver
 

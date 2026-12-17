@@ -35,18 +35,26 @@ const INHALT: Record<string, string> = {
 };
 
 /**
- * Legt eine Drohnenquelle der Art „suchlage“ an und hält sie an: angehalten ruft sie nicht ab, und
- * ohne Großbild-Zugang meldete sie sonst „braucht Eingriff“ an alle Admins.
+ * Legt eine Drohnenquelle der Art „suchlage“ an. Ohne Großbild-Zugang (Pflicht-Geheimnis) legt der
+ * Server sie still angehalten an („Geheimnis fehlt“, LLH-2520): Der Lauf ruft sie nie ab und meldet
+ * niemandem „braucht Eingriff“. Früher hielt der Helfer sie selbst an und verlor dabei gelegentlich
+ * das Rennen gegen den Lauf.
  */
 export async function drohnenquelleAnlegen(page: Page, name: string): Promise<string> {
   const angelegt = await page.request.post('/api/admin/adapter', {
     data: { art: 'suchlage', name, einstellungen: { basis_url: 'https://suchlage.example' } },
   });
   expect(angelegt.ok(), `Adapter: ${angelegt.status()} ${await angelegt.text()}`).toBe(true);
-  const id = ((await angelegt.json()) as { id: string }).id;
-  const angehalten = await page.request.post(`/api/admin/adapter/${id}/pause`);
-  expect(angehalten.ok(), `Adapter anhalten: ${angehalten.status()}`).toBe(true);
-  return id;
+  const quelle = (await angelegt.json()) as {
+    id: string;
+    zustand: string;
+    angehalten_grund?: string;
+  };
+  expect(quelle, 'Drohnenquelle wartet still auf ihr Geheimnis').toMatchObject({
+    zustand: 'braucht_eingriff',
+    angehalten_grund: 'geheimnis_fehlt',
+  });
+  return quelle.id;
 }
 
 /** Ein Punkt `[lon, lat]` um `[dx, dy]` Meter neben `mitte`. */
