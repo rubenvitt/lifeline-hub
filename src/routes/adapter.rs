@@ -479,6 +479,15 @@ fn art_von<'r>(rahmen: &'r Rahmen, a: &Adapter) -> Result<&'r dyn AdapterArt, Ap
 
 /// Ein Platz, den die Verwaltung setzen und entfernen darf; einen internen (`Platz::intern`) oder
 /// unbekannten gibt es für sie nicht (400).
+/// Die Plätze, ohne die die Art nicht abrufen kann.
+fn pflicht_plaetze(art: &dyn AdapterArt) -> Vec<&'static str> {
+    art.plaetze()
+        .iter()
+        .filter(|p| p.pflicht)
+        .map(|p| p.name)
+        .collect()
+}
+
 fn check_platz_setzbar(art: &dyn AdapterArt, platz: &str) -> Result<(), AppError> {
     if art.plaetze().iter().any(|p| p.name == platz && !p.intern) {
         Ok(())
@@ -642,7 +651,9 @@ pub async fn load(
     ))
 }
 
-/// POST /api/admin/adapter — legt einen Adapter an (201); er ist sofort fällig.
+/// POST /api/admin/adapter — legt einen Adapter an (201); er ist sofort fällig. Fehlt ihm ein
+/// Pflicht-Geheimnis, wartet er still angehalten mit Grund `geheimnis_fehlt`, bis es gesetzt ist
+/// (LLH-2520).
 /// Admin-Spur `adapter_angelegt`, mit LAN-Ausnahme zusätzlich `adapter_lan_erlaubt`.
 pub async fn create(
     State(state): State<AppState>,
@@ -666,6 +677,7 @@ pub async fn create(
         lan_erlaubt: body.lan_erlaubt,
     };
     let interne = create_interne_geheimnisse(rahmen, &**art).await?;
+    let pflicht = pflicht_plaetze(&**art);
     let jetzt = crate::zeit::jetzt();
     let (org_id, admin_id, code) = (admin.org_id, admin.id, art.code());
     let a = crate::write_retry!(&state.pool, |conn| {
@@ -688,6 +700,14 @@ pub async fn create(
         // Interne Geheimnisse ohne Admin-Spur: kein Admin hat sie gesetzt oder gesehen.
         for (platz, chiffrat, fp) in &interne {
             repo::save_geheimnis(&mut *conn, &a.id, platz, chiffrat, fp, admin_id, &jetzt).await?;
+        }
+        // Ohne Pflicht-Geheimnis wartet die Anbindung still, bis der Admin es setzt (LLH-2520):
+        // sonst riefe der Lauf sie im nächsten Takt ab und meldete allen Admins „braucht
+        // Eingriff“.
+        if repo::halt_ohne_pflicht_geheimnis(&mut *conn, &a.id, &pflicht, &jetzt).await? {
+            return repo::load_in_org(&mut *conn, org_id, &a.id)
+                .await?
+                .ok_or_else(|| AppError::Internal("Adapter nach dem Anlegen nicht lesbar".into()));
         }
         Ok(a)
     })?;
@@ -784,6 +804,22 @@ pub async fn update(
                     .collect()
             } else {
                 Vec::new()
+            };
+            // Fehlt danach ein Pflicht-Geheimnis (neues Ziel, nie gesetzt), wartet er still
+            // (LLH-2520).
+            let nachher = if repo::halt_ohne_pflicht_geheimnis(
+                &mut *conn,
+                &id,
+                &pflicht_plaetze(art),
+                &jetzt,
+            )
+            .await?
+            {
+                repo::load_in_org(&mut *conn, org_id, &id)
+                    .await?
+                    .ok_or(AppError::NotFound)?
+            } else {
+                nachher
             };
             // Hebt die Änderung einen Stopp des Laufs auf, ist die Meldung erledigt (LLH-2026).
             let erledigt =
@@ -936,6 +972,7 @@ pub async fn set_geheimnis(
     } else {
         Vec::new()
     };
+    let pflicht = pflicht_plaetze(art);
     let jetzt = crate::zeit::jetzt();
     let admin_id = admin.id;
     let (a, erledigt) = crate::write_retry!(&state.pool, |conn| {
@@ -944,6 +981,8 @@ pub async fn set_geheimnis(
         for (intern, chiffrat, fp) in &interne {
             repo::save_geheimnis(&mut *conn, &a.id, intern, chiffrat, fp, admin_id, &jetzt).await?;
         }
+        // Fehlt noch ein anderes Pflicht-Geheimnis, wartet er weiter still (LLH-2520).
+        repo::halt_ohne_pflicht_geheimnis(&mut *conn, &a.id, &pflicht, &jetzt).await?;
         // Ein neues Geheimnis hebt einen Stopp des Laufs auf: die Meldung ist erledigt (LLH-2026).
         let erledigt = if a.angehalten_grund.is_some() {
             repo::clear_gemeldet(&mut *conn, &a.id).await?
@@ -981,11 +1020,19 @@ pub async fn delete_geheimnis(
     let a = crate::write_retry!(&state.pool, |conn| {
         let a = load_fuer_schreiben(&mut *conn, org_id, &id).await?;
         // Eine Art, die der Server nicht mehr kennt, behält das Entfernen ihrer Geheimnisse.
-        if let Some(art) = rahmen.arten.find(&a.art) {
+        let art = rahmen.arten.find(&a.art);
+        if let Some(art) = art {
             check_platz_setzbar(&**art, &platz)?;
         }
         if !repo::delete_geheimnis(&mut *conn, &a.id, &platz).await? {
             return Err(AppError::NotFound);
+        }
+        // Ohne Pflicht-Geheimnis wartet er still, statt beim nächsten Abruf allen Admins
+        // „braucht Eingriff“ zu melden (LLH-2520).
+        if let Some(art) = art {
+            let jetzt = crate::zeit::jetzt();
+            repo::halt_ohne_pflicht_geheimnis(&mut *conn, &a.id, &pflicht_plaetze(&**art), &jetzt)
+                .await?;
         }
         Ok(a)
     })?;
@@ -1061,7 +1108,8 @@ pub async fn halt(
     Ok(Json(anzeige(&mut conn, &state.adapter, &a, true).await?))
 }
 
-/// POST /api/admin/adapter/{id}/resume — nur aus „angehalten“, sonst 422; sofort fällig.
+/// POST /api/admin/adapter/{id}/resume — nur aus „angehalten“, sonst 422; sofort fällig. Fehlt
+/// ein Pflicht-Geheimnis, bleibt er still angehalten mit Grund `geheimnis_fehlt` (LLH-2520).
 pub async fn resume(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,
@@ -1069,11 +1117,23 @@ pub async fn resume(
     PfadParam(id): PfadParam<String>,
 ) -> Result<Json<AdapterAnzeige>, AppError> {
     let org_id = admin.org_id;
+    let rahmen = &state.adapter;
     let (a, erledigt) = crate::write_retry!(&state.pool, |conn| {
         load_fuer_schreiben(&mut *conn, org_id, &id).await?;
-        let a = repo::resume(&mut *conn, org_id, &id)
+        let mut a = repo::resume(&mut *conn, org_id, &id)
             .await?
             .ok_or_else(|| AppError::UnprocessableEntity("Der Adapter läuft schon.".into()))?;
+        // Fehlt ein Pflicht-Geheimnis, wartet er weiter still (LLH-2520).
+        if let Some(art) = rahmen.arten.find(&a.art) {
+            let jetzt = crate::zeit::jetzt();
+            if repo::halt_ohne_pflicht_geheimnis(&mut *conn, &id, &pflicht_plaetze(&**art), &jetzt)
+                .await?
+            {
+                a = repo::load_in_org(&mut *conn, org_id, &id)
+                    .await?
+                    .ok_or(AppError::NotFound)?;
+            }
+        }
         Ok((a, repo::clear_gemeldet(&mut *conn, &id).await?))
     })?;
     meldung_erledigen(&state, org_id, &id, erledigt).await;

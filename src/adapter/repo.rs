@@ -303,6 +303,34 @@ pub async fn resume(
     load_in_org(conn, org_id, id).await
 }
 
+/// Hält einen aktiven Adapter still an, dem ein Pflicht-Geheimnis fehlt (LLH-2520): Grund
+/// `geheimnis_fehlt`, ohne Versuch und ohne Meldung. So ruft der Lauf eine frisch angelegte
+/// Anbindung nicht ab, bevor der Admin ihre Geheimnisse gesetzt hat, und meldet das nicht als
+/// „braucht Eingriff“ an alle Admins. Liefert, ob er angehalten wurde.
+pub async fn halt_ohne_pflicht_geheimnis(
+    conn: &mut SqliteConnection,
+    id: &str,
+    pflicht: &[&str],
+    jetzt: &str,
+) -> Result<bool, sqlx::Error> {
+    let gesetzt = load_chiffrate(&mut *conn, id).await?;
+    if pflicht.iter().all(|p| gesetzt.iter().any(|c| c.name == *p)) {
+        return Ok(false);
+    }
+    let n = sqlx::query(
+        "UPDATE adapter SET zustand = 'angehalten', angehalten_grund = ?, angehalten_at = ?, \
+                naechster_abruf_at = NULL, stand = stand + 1 \
+         WHERE id = ? AND zustand = 'aktiv'",
+    )
+    .bind(AdapterFehler::GeheimnisFehlt.as_str())
+    .bind(jetzt)
+    .bind(id)
+    .execute(conn)
+    .await?
+    .rows_affected();
+    Ok(n == 1)
+}
+
 /// Ein Platz, wie die Verwaltung ihn sieht: ohne Chiffrat.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct PlatzStand {

@@ -60,7 +60,9 @@ async fn anlegen_zeigt_den_adapter_mit_vorschlag_und_ohne_gesetztes_geheimnis() 
     assert_eq!(a["name"], "Leitstelle Nord");
     assert_eq!(a["art_bezeichnung"], "Testquelle");
     assert_eq!(a["intervall_s"], 60);
-    assert_eq!(a["zustand"], "wartet");
+    // Ohne Pflicht-Geheimnis wartet er still darauf (LLH-2520).
+    assert_eq!(a["zustand"], "braucht_eingriff");
+    assert_eq!(a["angehalten_grund"], "geheimnis_fehlt");
     assert_eq!(a["lan_erlaubt"], false);
     // Eine Abruf-Anbindung kennt keine Übergabe (LLH-2160).
     assert!(a.get("letzte_uebergabe").is_none(), "{a}");
@@ -550,6 +552,15 @@ async fn anhalten_fortsetzen_loeschen() {
     let (app, pool, _art, admin) = setup().await;
     let id = adapter(&app, &admin).await;
     let pfad = format!("{LISTE}/{id}");
+    // Mit Pflicht-Geheimnis läuft er; ohne wartete er still angehalten (LLH-2520).
+    anfrage_json(
+        &app,
+        "PUT",
+        &geheimnis_pfad(&id),
+        &admin,
+        Some(&json!({ "wert": TOKEN })),
+    )
+    .await;
 
     let (s, a) = anfrage_json(&app, "POST", &format!("{pfad}/pause"), &admin, None).await;
     assert_eq!(s, StatusCode::OK, "{a}");
@@ -562,14 +573,6 @@ async fn anhalten_fortsetzen_loeschen() {
     let (s, _) = anfrage_json(&app, "POST", &format!("{pfad}/resume"), &admin, None).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
 
-    anfrage_json(
-        &app,
-        "PUT",
-        &geheimnis_pfad(&id),
-        &admin,
-        Some(&json!({ "wert": TOKEN })),
-    )
-    .await;
     let (s, _) = anfrage_json(&app, "DELETE", &pfad, &admin, None).await;
     assert_eq!(s, StatusCode::NO_CONTENT);
     let (s, _) = anfrage_json(&app, "GET", &pfad, &admin, None).await;
@@ -584,9 +587,9 @@ async fn anhalten_fortsetzen_loeschen() {
     assert_eq!(
         &aktionen[aktionen.len() - 4..],
         [
+            "adapter_geheimnis_gesetzt",
             "adapter_angehalten",
             "adapter_fortgesetzt",
-            "adapter_geheimnis_gesetzt",
             "adapter_geloescht"
         ]
     );
