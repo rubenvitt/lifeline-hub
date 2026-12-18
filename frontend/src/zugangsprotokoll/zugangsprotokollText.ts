@@ -120,6 +120,8 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   einsatzrolle_geloescht: 'Einsatzrolle gelöscht',
   einsatzrolle_bestaetigt: 'Neue Rechte der Einsatzrolle bestätigt',
   instanz_identitaet_erneuert: 'Instanzidentität erneuert',
+  konto_verknuepft: 'Konto mit dem Hub verknüpft',
+  konto_umbenannt: 'Konto umbenannt',
 };
 
 /**

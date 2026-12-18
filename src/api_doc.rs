@@ -340,6 +340,8 @@ use utoipa::OpenApi;
         crate::routes::fuehrung::FuehrungUnterschriftStart,
         crate::instanz::repo::InstanzOrgZuordnung,
         crate::instanz::repo::InstanzStammdatenStand,
+        crate::instanz::stammdaten::konflikt::KontoKonfliktAnzeige,
+        crate::instanz::stammdaten::konflikt::KontoKonfliktLokal,
         crate::instanz::repo::InstanzSpiegelStand,
         crate::instanz::repo::InstanzSpiegelEinsatz,
         crate::instanz::spiegel::EinsatzSpiegelAnzeige,

@@ -66,6 +66,30 @@ export function gleicheStammdatenNeuAb(id: number): Promise<InstanzKopplungAnzei
   return apiSend<InstanzKopplungAnzeige>(`/api/admin/instance/pairings/${id}/resync`, 'POST');
 }
 
+/** „Verknüpfen“ eines gleichnamigen Kontos (LLH-2489, ADR-0185): das lokale Konto wird das Konto
+ *  vom Hub, danach gleicht die Org neu ab. */
+export function verknuepfeKonto(id: number, schluessel: string): Promise<InstanzKopplungAnzeige> {
+  return apiSend<InstanzKopplungAnzeige>(
+    `/api/admin/instance/pairings/${id}/account-conflicts/link`,
+    'POST',
+    { schluessel },
+  );
+}
+
+/** „Umbenennen“ eines gleichnamigen lokalen Kontos (LLH-2489): das Konto vom Hub kommt als
+ *  eigenes, danach gleicht die Org neu ab. */
+export function benenneKontoUm(
+  id: number,
+  schluessel: string,
+  benutzername: string,
+): Promise<InstanzKopplungAnzeige> {
+  return apiSend<InstanzKopplungAnzeige>(
+    `/api/admin/instance/pairings/${id}/account-conflicts/rename`,
+    'POST',
+    { schluessel, benutzername },
+  );
+}
+
 /** Welche Stammdaten der eigenen Org vom Hub kommen (LLH-1493, design.md D9). */
 export function loadStammdatenHerkunft(): Promise<StammdatenHerkunftAnzeige> {
   return apiGet<StammdatenHerkunftAnzeige>('/api/instance/master-data/origin');

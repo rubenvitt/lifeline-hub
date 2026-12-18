@@ -237,6 +237,12 @@ wire_enum! {
         /// (LLH-2378, `instanz-identitaet-erneuern`, Migration 0459): eine Kopie der Datenbank
         /// läuft als eigene Instanz. Angaben: neuer Fingerabdruck und beendete Anmeldungen.
         InstanzIdentitaetErneuert => "instanz_identitaet_erneuert",
+        /// Ein Admin am ELW hat ein gleichnamiges lokales Konto mit dem Konto vom Hub verknüpft
+        /// (LLH-2489, ADR-0185, Migration 0474); Ziel ist das Konto, Angaben nennen die Org dort.
+        KontoVerknuepft => "konto_verknuepft",
+        /// Ein Admin am ELW hat ein lokales Konto umbenannt, damit das gleichnamige Konto vom Hub
+        /// ankommt (LLH-2489); Angaben `name_vorher` und `name`, die Org dort.
+        KontoUmbenannt => "konto_umbenannt",
         /// Eigene Einsatzrolle der Org angelegt (LLH-2282, Migration 0439); Ziel ist ihr Name.
         EinsatzrolleAngelegt => "einsatzrolle_angelegt",
         /// Name, Beschreibung oder Rechte einer eigenen Einsatzrolle geändert; Ziel ist der neue
@@ -253,7 +259,8 @@ wire_enum! {
 /// Worauf die Aktion zielt.
 #[derive(Debug, Clone, Copy)]
 pub enum Ziel<'a> {
-    /// Ein Konto, mit seinem Benutzernamen (Login-Identität, nicht änderbar).
+    /// Ein Konto, mit seinem Benutzernamen (Login-Identität; umbenennen nur bei einem
+    /// Namenskonflikt mit dem Hub, LLH-2489).
     Benutzer { id: i64, benutzername: &'a str },
     /// Ein Anmeldeweg, mit seiner id (`passwort`, `oidc`, …).
     Anmeldeweg(&'a str),
@@ -316,6 +323,8 @@ pub enum Ziel<'a> {
 ///   `sitzungen_beendet`; Ziel ist „diese Instanz“.
 /// - `helfergruppe_*` (LLH-2573): `name`; `helfergruppe_umbenannt` zusätzlich `name_vorher`.
 ///   Ziel bleibt „Helfergruppe #<id>“. Den Gruppennamen gibt die Verwaltung ein, keine Person.
+/// - `konto_verknuepft` (LLH-2489): `instanz_kennung`, `fremde_org` und `sitzungen_beendet`;
+///   `konto_umbenannt`: `name_vorher`, `name` (Benutzernamen) und die Gegenstelle.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ZugangsAngaben {
     #[serde(default, skip_serializing_if = "Option::is_none")]

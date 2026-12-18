@@ -7,6 +7,7 @@ access-log	Zugangsprotokoll
 accesses	Zugriffe
 accommodation	Unterkunft
 accommodation-guidelines	Unterkunft-Richtwerte
+account-conflicts	Kontokonflikte
 acknowledge	quittieren
 activate	aktivieren
 adapter	-
@@ -191,6 +192,7 @@ layout	Anordnung
 lead-candidates	Kandidaten für die Einsatzleitung
 leave	-
 limits	Grenzwerte
+link	verknüpfen
 list-accesses	Listenzugriffe
 live	-
 lock	sperren
@@ -302,6 +304,7 @@ release	freigeben
 release-notes	Versionsstand
 reliefs	Ablösungen
 reminders	Erinnerungen
+rename	umbenennen
 reopen	wiedereröffnen
 report-suggestions	Meldungsvorschläge
 reports	Meldungen

@@ -136,10 +136,29 @@ Das geht auch, wenn die Kopplung schon vorher widerrufen wurde: Die Passwörter,
 gingen, liegen dann noch auf dem ELW. Ist der ELW einmal als verloren gemeldet, fehlt der Eintrag
 im Menü.
 
+### Gleichnamiges Konto am ELW
+
+Für den System-Admin am ELW, wenn an der Kopplung „Konto „…“ ist hier schon vergeben.“ steht:
+
+1. Unter „Gekoppelte Instanzen“ an der Zeile des Hubs beim Konto wählen:
+   - **Verknüpfen …**, wenn es dieselbe Person ist. Die Rückfrage zeigt beide Konten mit
+     Anzeigename und Rolle. Nach „Verknüpfen“ kommt das Konto vom Hub: Name, Rollen, Passwort und
+     zweiter Faktor gelten wie am Hub, Einsätze, Einträge und Passkeys am ELW bleiben beim Konto.
+     Die Person meldet sich neu an, mit dem Passwort vom Hub. Kommen keine Passwörter an den ELW
+     (siehe „Anmeldung am ELW ohne Netz“), vergibt ein Admin am ELW
+     ein Einmalpasswort.
+   - **Umbenennen …**, wenn es zwei Personen sind. Das Konto am ELW bekommt einen neuen
+     Benutzernamen, mit dem sich die Person ab jetzt anmeldet; das Konto vom Hub kommt als eigenes.
+2. Die Instanz gleicht die Stammdaten gleich danach neu ab. Beides steht im
+   [Zugangsprotokoll](zugangsprotokoll.md).
+
+Das eigene Konto verknüpft ein anderer System-Admin („Verknüpfen gesperrt: eigenes Konto“).
+Gehört das gleichnamige Konto zu einer anderen Organisation des ELW, steht dort „Gehört zu einer
+anderen Organisation“ ohne Knöpfe; das löst der Betrieb des Servers.
+
 ### Stammdaten erneut abgleichen
 
-Für den System-Admin am ELW, nachdem ein Hinweis an der Kopplung gelöst ist (etwa ein lokales
-Konto umbenannt wurde, dessen Name der Hub auch vergibt):
+Für den System-Admin am ELW, nachdem ein Hinweis an der Kopplung gelöst ist:
 
 1. Unter „Gekoppelte Instanzen“ im Menü der Zeile des Hubs „Stammdaten erneut abgleichen“
    wählen.
@@ -474,9 +493,9 @@ Personal mit derselben Personalnummer, Material mit derselben Bestandsnummer, Ka
 Vorlagen mit demselben Namen, Sprechgruppen mit derselben Betriebsart und Bezeichnung. Die Daten
 des Hubs gelten danach, Einsätze zeigen weiter auf dieselbe Zeile. Gibt der Hub ein Schichtmodell
 als Vorgabe vor oder eine Leitstelle als zuständig, gilt das auch am ELW; eine eigene Vorgabe
-oder zuständige Leitstelle des ELW verliert diese Markierung und bleibt sonst erhalten. Konten werden nie zusammengeführt: Ist ein Benutzername am ELW schon vergeben,
+oder zuständige Leitstelle des ELW verliert diese Markierung und bleibt sonst erhalten. Konten werden nie still zusammengeführt: Ist ein Benutzername am ELW schon vergeben,
 kommt das Konto vom Hub nicht an, und an der Kopplung steht „Konto „…“ ist hier schon
-vergeben.“ Löscht der Hub eine Zeile, die am ELW noch verwendet wird, wird sie dort außer
+vergeben.“ Wie der System-Admin das löst, steht unter „Gleichnamiges Konto am ELW“. Löscht der Hub eine Zeile, die am ELW noch verwendet wird, wird sie dort außer
 Dienst genommen oder deaktiviert statt gelöscht. Schichtmodelle, Einsatz-Vorlagen,
 Stichwort-Vorschläge und Unterkunft-Richtwerte kennen das nicht: Zeigt eine eigene Einsatz-Vorlage
 des ELW auf ein am Hub gelöschtes Schichtmodell, bleibt es stehen, gehört dem ELW und ist dort

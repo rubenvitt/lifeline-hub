@@ -6,6 +6,7 @@
 //! - [`liefern`]: Nachlieferung an der erreichten Seite (D2, D6).
 //! - [`uebernehmen`]: Übernahme an der meldenden Seite (D3, D4, D5, D6).
 //! - [`geheimnis`]: Passwort-Hash und TOTP, Ende-zu-Ende verschlüsselt (D6).
+//! - [`konflikt`]: gleichnamige Konten verknüpfen oder umbenennen (LLH-2489, ADR-0185).
 //!
 //! Änderungslog und Schreibschutz sitzen in Triggern (`migrations/0306_stammdaten_verteilung.sql`),
 //! damit kein Schreibweg sie umgeht.
@@ -14,6 +15,7 @@ pub mod art;
 pub mod bestand;
 pub mod geheimnis;
 pub mod herkunft;
+pub mod konflikt;
 pub mod liefern;
 pub mod uebernehmen;
 

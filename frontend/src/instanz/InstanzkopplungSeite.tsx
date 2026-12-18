@@ -47,6 +47,7 @@ import type {
   UnterschriftSchluesselAnzeige,
 } from '../api/types';
 import { EinsaetzeBeimGegenueber } from './EinsaetzeBeimGegenueber';
+import { KontoKonflikte } from './KontoKonflikte';
 import {
   LAN_AUS,
   MEHRFACH_ANGEKUENDIGT,
@@ -435,6 +436,11 @@ export default function InstanzkopplungSeite() {
                               {h}
                             </div>
                           ))}
+                          <KontoKonflikte
+                            kopplung={k}
+                            isAdmin={isAdmin && aktiv && standard}
+                            eigeneId={benutzer?.id}
+                          />
                           <SpiegelEinsaetze
                             gegenstelle={k.gegenueber_name}
                             einsaetze={k.spiegel.einsaetze}

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderMitProviders } from '../test/utils';
 import { ApiError } from '../api/client';
 import InstanzkopplungSeite from './InstanzkopplungSeite';
-import type { InstanzUebersicht } from '../api/types';
+import type { InstanzUebersicht, KontoKonfliktAnzeige } from '../api/types';
 
 vi.mock('../auth/AuthContext', () => ({
   useAuth: vi.fn(),
@@ -23,10 +23,13 @@ vi.mock('../api/instanz', () => ({
   widerrufeUnterschriftsschluessel: vi.fn(),
   confirmUnterschriftsschluessel: vi.fn(),
   rejectUnterschriftsschluessel: vi.fn(),
+  verknuepfeKonto: vi.fn(),
+  benenneKontoUm: vi.fn(),
 }));
 
 import { useAuth } from '../auth/AuthContext';
 import {
+  benenneKontoUm,
   confirmUnterschriftsschluessel,
   gegenzeichne,
   rejectUnterschriftsschluessel,
@@ -34,6 +37,7 @@ import {
   issueKopplungscode,
   meldeElwVerloren,
   searchInstanzenImNetz,
+  verknuepfeKonto,
   widerrufeKopplung,
   widerrufeUnterschriftsschluessel,
 } from '../api/instanz';
@@ -74,6 +78,7 @@ const uebersicht = (teil: Partial<InstanzUebersicht> = {}): InstanzUebersicht =>
           hinweise: [],
           geheimnisse_verteilt: false,
           konten_mit_geheimnis: 0,
+          konto_konflikte: [],
         },
       },
       spiegel: { einsaetze: [] },
@@ -395,7 +400,13 @@ describe('InstanzkopplungSeite', () => {
       protokoll: 'passt' as const,
       org: {
         ...uebersicht().kopplungen[0].org,
-        stammdaten: { stand: 0, hinweise: [], geheimnisse_verteilt: true, konten_mit_geheimnis: 3 },
+        stammdaten: {
+          stand: 0,
+          hinweise: [],
+          geheimnisse_verteilt: true,
+          konten_mit_geheimnis: 3,
+          konto_konflikte: [],
+        },
       },
     };
     vi.mocked(loadInstanzUebersicht).mockResolvedValue(uebersicht({ kopplungen: [elw] }));
@@ -432,6 +443,7 @@ describe('InstanzkopplungSeite', () => {
             hinweise: [],
             geheimnisse_verteilt: true,
             konten_mit_geheimnis: konten,
+            konto_konflikte: [],
           },
         },
       };
@@ -448,6 +460,90 @@ describe('InstanzkopplungSeite', () => {
       expect(screen.queryByText('Widerrufen …')).not.toBeInTheDocument();
     },
   );
+
+  describe('gleichnamiges Konto am ELW (LLH-2489)', () => {
+    const mitKonflikten = (konto_konflikte: KontoKonfliktAnzeige[]) => {
+      const basis = uebersicht();
+      const k = basis.kopplungen[0];
+      return uebersicht({
+        kopplungen: [
+          {
+            ...k,
+            protokoll: 'passt',
+            org: { ...k.org, stammdaten: { ...k.org.stammdaten, konto_konflikte } },
+          },
+        ],
+      });
+    };
+    const anna: KontoKonfliktAnzeige = {
+      schluessel: '7',
+      benutzername: 'anna',
+      anzeigename: 'Anna Meier',
+      system_rolle: 'keiner',
+      org_rolle: 'fuehrungskraft',
+      lokal: {
+        id: 5,
+        anzeigename: 'Anna M.',
+        system_rolle: 'keiner',
+        org_rolle: 'keine',
+        aktiv: true,
+      },
+    };
+
+    it('Verknüpfen fragt mit beiden Seiten nach und schickt den Schlüssel', async () => {
+      vi.mocked(loadInstanzUebersicht).mockResolvedValue(mitKonflikten([anna]));
+      vi.mocked(verknuepfeKonto).mockResolvedValue(uebersicht().kopplungen[0]);
+      renderMitProviders(<InstanzkopplungSeite />);
+      expect(await screen.findByText('Konto „anna“ ist hier schon vergeben.')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Verknüpfen …' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Konto „anna“ verknüpfen?' });
+      expect(within(dialog).getByText('Anna M.')).toBeInTheDocument();
+      expect(within(dialog).getByText('Anna Meier')).toBeInTheDocument();
+      expect(within(dialog).getByText('Am Hub Landesverband')).toBeInTheDocument();
+      expect(within(dialog).getByText(/Die Sitzungen des Kontos enden\./)).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Verknüpfen' }));
+      await waitFor(() => expect(verknuepfeKonto).toHaveBeenCalledWith(1, '7'));
+    });
+
+    it('Umbenennen schickt den neuen Namen ohne Leerzeichen', async () => {
+      vi.mocked(loadInstanzUebersicht).mockResolvedValue(mitKonflikten([anna]));
+      vi.mocked(benenneKontoUm).mockResolvedValue(uebersicht().kopplungen[0]);
+      renderMitProviders(<InstanzkopplungSeite />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Umbenennen …' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Konto „anna“ umbenennen' });
+      await userEvent.type(within(dialog).getByLabelText('Neuer Benutzername'), '  anna.elw ');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Umbenennen' }));
+      await waitFor(() => expect(benenneKontoUm).toHaveBeenCalledWith(1, '7', 'anna.elw'));
+    });
+
+    it('das eigene Konto ist nicht verknüpfbar und sagt warum', async () => {
+      vi.mocked(loadInstanzUebersicht).mockResolvedValue(
+        mitKonflikten([{ ...anna, lokal: { ...anna.lokal!, id: 1 } }]),
+      );
+      renderMitProviders(<InstanzkopplungSeite />);
+      expect(await screen.findByRole('button', { name: 'Verknüpfen …' })).toBeDisabled();
+      expect(screen.getByText('Verknüpfen gesperrt: eigenes Konto')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Umbenennen …' })).toBeEnabled();
+    });
+
+    it('mit Sperre oder ohne Admin-Rolle gibt es keinen Knopf', async () => {
+      vi.mocked(loadInstanzUebersicht).mockResolvedValue(
+        mitKonflikten([
+          { ...anna, lokal: undefined, sperre: 'Gehört zu einer anderen Organisation' },
+        ]),
+      );
+      const { unmount } = renderMitProviders(<InstanzkopplungSeite />);
+      expect(await screen.findByText('Gehört zu einer anderen Organisation')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Verknüpfen …' })).not.toBeInTheDocument();
+      unmount();
+
+      vi.mocked(useAuth).mockReturnValue(authWertFixture(benutzerFixture()));
+      vi.mocked(loadInstanzUebersicht).mockResolvedValue(mitKonflikten([anna]));
+      renderMitProviders(<InstanzkopplungSeite />);
+      expect(await screen.findByText('Konto „anna“ ist hier schon vergeben.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Umbenennen …' })).not.toBeInTheDocument();
+    });
+  });
 
   describe('Direktkopplung vor Ort (LLH-1497)', () => {
     const vorOrt = {

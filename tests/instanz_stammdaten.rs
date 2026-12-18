@@ -310,46 +310,63 @@ async fn vorlage_kommt_mit_typ_fahrzeug_personal_und_qualifikationssoll() {
 
 // ── Konten ───────────────────────────────────────────────────────────────────────────────────
 
+/// Die Konflikte gleichnamiger Konten an der Kopplung des ELW (LLH-2489).
+fn konflikte(kopplung: &Value) -> Vec<Value> {
+    kopplung["org"]["stammdaten"]["konto_konflikte"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn konflikt(kopplung: &Value, name: &str) -> Option<Value> {
+    konflikte(kopplung)
+        .into_iter()
+        .find(|k| k["benutzername"] == name)
+}
+
+/// Löst einen Konflikt per Route aus und liefert Status und Antwort.
+async fn ausweg(elw: &Instanz, wie: &str, body: Value) -> (StatusCode, Value) {
+    let id = kopplung_elw(elw).await["id"].as_i64().unwrap();
+    common::anfrage_json(
+        &elw.app,
+        "POST",
+        &format!("/api/admin/instance/pairings/{id}/account-conflicts/{wie}"),
+        &elw.admin,
+        Some(&body),
+    )
+    .await
+}
+
 #[tokio::test]
-async fn gleicher_kontoname_bleibt_draussen_bis_zum_erneuten_abgleich() {
+async fn gleicher_kontoname_steht_als_konflikt_an_der_kopplung() {
     let (hub, elw) = gekoppelt().await;
     konto(&hub, "annameier").await;
     konto(&hub, "maxmuster").await;
-    konto(&elw, "annameier").await;
+    let anna = konto(&elw, "annameier").await;
     melden(&elw).await;
-    let hinweise = kopplung_elw(&elw).await["org"]["stammdaten"]["hinweise"].clone();
-    let hinweise: Vec<String> = serde_json::from_value(hinweise).unwrap();
+    let k = kopplung_elw(&elw).await;
+    let hinweise: Vec<String> =
+        serde_json::from_value(k["org"]["stammdaten"]["hinweise"].clone()).unwrap();
     assert!(
-        hinweise.contains(&"Konto „admin“ ist hier schon vergeben.".to_string()),
-        "{hinweise:?}"
+        !hinweise.iter().any(|h| h.contains("schon vergeben")),
+        "Der Konflikt steht strukturiert, nicht als Hinweis: {hinweise:?}"
     );
-    assert!(
-        hinweise.contains(&"Konto „annameier“ ist hier schon vergeben.".to_string()),
-        "{hinweise:?}"
-    );
+    // Beide Instanzen haben „admin“: auch er steht da, gelöst wird er von einem anderen Admin.
+    assert!(konflikt(&k, "admin").is_some(), "{k}");
+    let a = konflikt(&k, "annameier").expect("annameier");
+    assert_eq!(a["anzeigename"], "annameier");
+    assert_eq!(a["lokal"]["id"], anna);
+    assert!(a.get("sperre").is_none(), "{a}");
     assert_eq!(
         eine::<i64>(
             &elw.pool,
-            "SELECT COUNT(*) FROM benutzer WHERE benutzername = 'maxmuster'"
+            "SELECT COUNT(*) FROM benutzer WHERE benutzername IN ('maxmuster', 'annameier')"
         )
         .await,
-        1
+        2
     );
-    assert_eq!(
-        eine::<i64>(
-            &elw.pool,
-            "SELECT COUNT(*) FROM benutzer WHERE benutzername = 'annameier'"
-        )
-        .await,
-        1
-    );
-    // Konflikt lösen und erneut abgleichen.
-    exec(
-        &elw.pool,
-        "UPDATE benutzer SET benutzername = 'annameier-lokal' WHERE benutzername = 'annameier'",
-    )
-    .await;
-    let id = kopplung_elw(&elw).await["id"].as_i64().unwrap();
+    // „Erneut abgleichen“ leert die Konflikte und findet die bestehenden neu.
+    let id = k["id"].as_i64().unwrap();
     let (s, v) = common::anfrage(
         &elw.app,
         "POST",
@@ -359,19 +376,202 @@ async fn gleicher_kontoname_bleibt_draussen_bis_zum_erneuten_abgleich() {
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(konflikt(&v, "annameier").is_some(), "{v}");
+}
+
+#[tokio::test]
+async fn umbenennen_laesst_das_konto_vom_hub_als_eigenes_ankommen() {
+    let (hub, elw) = gekoppelt().await;
+    konto(&hub, "annameier").await;
+    let lokal = konto(&elw, "annameier").await;
+    melden(&elw).await;
+    let schluessel =
+        konflikt(&kopplung_elw(&elw).await, "annameier").unwrap()["schluessel"].clone();
+    let (s, v) = ausweg(
+        &elw,
+        "rename",
+        json!({"schluessel": schluessel, "benutzername": "Admin"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    let (s, v) = ausweg(
+        &elw,
+        "rename",
+        json!({"schluessel": schluessel, "benutzername": "  anna.elw "}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(konflikt(&v, "annameier").is_none(), "{v}");
+    assert_eq!(
+        eine::<String>(
+            &elw.pool,
+            &format!("SELECT benutzername FROM benutzer WHERE id = {lokal}")
+        )
+        .await,
+        "anna.elw"
+    );
+    let vom_hub = lokale_id(&elw, "benutzer", "benutzername", "annameier").await;
+    assert_ne!(vom_hub, lokal);
     assert_eq!(
         eine::<i64>(
             &elw.pool,
-            "SELECT COUNT(*) FROM benutzer WHERE benutzername = 'annameier'"
+            &format!(
+                "SELECT COUNT(*) FROM stammdaten_herkunft WHERE art = 'konto' \
+                 AND lokaler_schluessel = '{vom_hub}'"
+            )
         )
         .await,
         1
     );
-    let hinweise: Vec<String> =
-        serde_json::from_value(v["org"]["stammdaten"]["hinweise"].clone()).unwrap();
+    let detail: String = eine(
+        &elw.pool,
+        &format!(
+            "SELECT detail FROM admin_audit WHERE aktion = 'konto_umbenannt' \
+             AND ziel_benutzer_id = {lokal}"
+        ),
+    )
+    .await;
     assert!(
-        !hinweise.iter().any(|h| h.contains("annameier")),
-        "{hinweise:?}"
+        detail.contains("\"name_vorher\":\"annameier\"") && detail.contains("anna.elw"),
+        "{detail}"
+    );
+    // Ein zweites Mal gibt es den Konflikt nicht mehr.
+    let (s, _) = ausweg(
+        &elw,
+        "rename",
+        json!({"schluessel": schluessel, "benutzername": "anna.zwei"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn verknuepfen_macht_das_lokale_konto_zum_konto_vom_hub() {
+    let (hub, elw) = gekoppelt_mit_platte(true).await;
+    konto_bereit(&hub, "annameier").await;
+    let lokal = konto(&elw, "annameier").await;
+    // Hier ein anderes Passwort als am Hub, und eine laufende Sitzung.
+    exec(
+        &elw.pool,
+        &format!(
+            "UPDATE benutzer SET passwort_hash = (SELECT passwort_hash FROM benutzer \
+             WHERE benutzername = 'admin'), passwort_wechsel_pflicht = 0 WHERE id = {lokal}"
+        ),
+    )
+    .await;
+    exec(
+        &elw.pool,
+        &format!(
+            "INSERT INTO session (token_hash, benutzer_id, expires_at, kennung) \
+             VALUES ('t-anna', {lokal}, '2999-01-01 00:00:00', 'k-anna')"
+        ),
+    )
+    .await;
+    melden(&elw).await;
+    let schluessel =
+        konflikt(&kopplung_elw(&elw).await, "annameier").unwrap()["schluessel"].clone();
+    let (s, v) = ausweg(&elw, "link", json!({"schluessel": schluessel})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(konflikt(&v, "annameier").is_none(), "{v}");
+    // Dasselbe Konto, jetzt vom Hub: Herkunft, Passwort vom Hub, Sitzung beendet.
+    assert_eq!(
+        lokale_id(&elw, "benutzer", "benutzername", "annameier").await,
+        lokal
+    );
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            &format!(
+                "SELECT COUNT(*) FROM stammdaten_herkunft WHERE art = 'konto' \
+                 AND lokaler_schluessel = '{lokal}'"
+            )
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            &format!("SELECT COUNT(*) FROM session WHERE benutzer_id = {lokal}")
+        )
+        .await,
+        0
+    );
+    let (s, _) = login(&elw, "annameier", "startpw12").await;
+    assert_eq!(
+        s,
+        StatusCode::UNAUTHORIZED,
+        "das lokale Passwort gilt nicht mehr"
+    );
+    let (s, v) = login(&elw, "annameier", "annameier-pw-123").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    // Am ELW nur lesbar.
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PATCH",
+        &format!("/api/users/{lokal}"),
+        &elw.admin,
+        Some(&json!({"anzeigename": "Anna"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    let detail: String = eine(
+        &elw.pool,
+        &format!(
+            "SELECT detail FROM admin_audit WHERE aktion = 'konto_verknuepft' \
+             AND ziel_benutzer_id = {lokal}"
+        ),
+    )
+    .await;
+    assert!(detail.contains("\"sitzungen_beendet\":1"), "{detail}");
+    let _ = &hub;
+}
+
+#[tokio::test]
+async fn eigenes_konto_und_konto_einer_anderen_org_bleiben_ohne_ausweg() {
+    let (hub, elw) = gekoppelt().await;
+    konto(&hub, "maxmuster").await;
+    exec(
+        &elw.pool,
+        "INSERT INTO organisation (id, name) VALUES (2, 'Zweite Org')",
+    )
+    .await;
+    exec(
+        &elw.pool,
+        "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
+         VALUES (2, 'Max', 'maxmuster', 'x')",
+    )
+    .await;
+    melden(&elw).await;
+    let k = kopplung_elw(&elw).await;
+    // Das eigene Konto: der Admin verlöre Sitzung und womöglich den Zugang.
+    let admin = konflikt(&k, "admin").unwrap();
+    let (s, v) = ausweg(&elw, "link", json!({"schluessel": admin["schluessel"]})).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Das eigene Konto verknüpft ein anderer Admin.");
+    // Ein Konto einer anderen Org sieht und ändert der Admin nicht (LFH-1123).
+    let max = konflikt(&k, "maxmuster").unwrap();
+    assert_eq!(
+        max["sperre"], "Gehört zu einer anderen Organisation",
+        "{max}"
+    );
+    assert!(max.get("lokal").is_none(), "{max}");
+    let (s, _) = ausweg(&elw, "link", json!({"schluessel": max["schluessel"]})).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    let (s, _) = ausweg(
+        &elw,
+        "rename",
+        json!({"schluessel": max["schluessel"], "benutzername": "max.zwei"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT COUNT(*) FROM benutzer WHERE benutzername = 'maxmuster' AND org_id = 2"
+        )
+        .await,
+        1
     );
 }
 
