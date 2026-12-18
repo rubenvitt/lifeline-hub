@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes, useLocation } from 'react-router';
 import { einsatzKeys } from '../../api/queryKeys';
 import { server } from '../../test/server';
@@ -967,6 +967,63 @@ describe('Gerät koppeln aus dem Einheiten-Detail (LLH-1579)', () => {
     expect(within(neu).queryAllByTitle('Einheit')).toHaveLength(0);
     expect(within(neu).queryByText('Einheit wählen')).not.toBeInTheDocument();
     expect(within(neu).getByText('Ansicht wählen')).toBeInTheDocument();
+  });
+});
+
+/**
+ * Trägt eine Adresse beide Aufträge (nur von Hand gebaut, LLH-2483), geht genau ein Dialog auf:
+ * „Verlängern“ der ablaufenden Kopplung vor „Gerät koppeln“. Beide räumen über `useLinkAuftrag`
+ * aufeinander aufbauend, die Adresse ist danach leer.
+ */
+describe('Gerät koppeln und Sprung auf eine Kopplung zugleich (LLH-2483)', () => {
+  const MIT_EINHEIT = [
+    ...ANSICHTEN,
+    { ansicht: 'einheit', stellenart: 'einheit', stelle_pflicht: true },
+  ];
+
+  function Ort() {
+    return <output data-testid="ort">{useLocation().search}</output>;
+  }
+
+  function rendernMitOrt(route: string) {
+    return renderMitProviders(
+      <>
+        <Ort />
+        <Routes>
+          <Route path="/einsaetze/:id/einstellungen/geraete" element={<EinsatzGeraete />} />
+        </Routes>
+      </>,
+      { route },
+    );
+  }
+
+  beforeEach(() => {
+    server.use(
+      http.get('/api/incidents/1/units', () =>
+        HttpResponse.json([
+          { id: 11, name: 'Fußtrupp 1', funkrufname: 'Rotkreuz Musterstadt 74/1' },
+        ]),
+      ),
+    );
+  });
+
+  it('öffnet nur „Verlängern“ und räumt beide Parameter', async () => {
+    stelleBereit({ kopplungen: [kopplung(5, 'aktiv')], ansichten: MIT_EINHEIT });
+    rendernMitOrt('/einsaetze/1/einstellungen/geraete?einheit=11&kopplung=5');
+    await screen.findByRole('dialog', { name: 'Verlängern — UHS Nord · Tablet 5' });
+    await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^$/));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('geht „Verlängern“ nicht auf, öffnet „Gerät koppeln“ mit der Einheit', async () => {
+    stelleBereit({ kopplungen: [kopplung(6, 'abgelaufen')], ansichten: MIT_EINHEIT });
+    rendernMitOrt('/einsaetze/1/einstellungen/geraete?kopplung=6&einheit=11');
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByTitle('Fußtrupp 1 (Rotkreuz Musterstadt 74/1)'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^$/));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
 });
 

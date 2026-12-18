@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, App, Button, Form, Input, Modal, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams, useSearchParams } from 'react-router';
+import { useParams } from 'react-router';
 import type { Dayjs } from 'dayjs';
 import { QRCodeSVG } from 'qrcode.react';
 import { IconKreuz, IconPlus, IconSchluessel, IconUhr } from '../../icons';
@@ -158,8 +158,6 @@ export default function EinsatzGeraete() {
 
   const [anlegenOffen, setAnlegenOffen] = useState(false);
   const [anlegenVorbelegung, setAnlegenVorbelegung] = useState<AnlegenWerte | undefined>();
-  const [suche, setSuche] = useSearchParams();
-  const einheitAuftrag = parseRouteId(suche.get('einheit') ?? undefined);
   const [anzeigeCode, setAnzeigeCode] = useState<KopplungMitCode | null>(null);
   const [verlaengernFuer, setVerlaengernFuer] = useState<KopplungAnzeige | null>(null);
   const [widerrufFuer, setWiderrufFuer] = useState<KopplungAnzeige | null>(null);
@@ -208,25 +206,6 @@ export default function EinsatzGeraete() {
     queryFn: () => listeEinheiten(einsatzId),
     enabled: darfKoppeln && stellenart === 'einheit',
   });
-
-  // Auftrag aus dem Einheiten-Detail: einmal öffnen, dann aus der Adresse nehmen. Ohne Recht
-  // verfällt er ebenso, die Sektion nennt dann ihren Grund.
-  const uebersichtDa = geraeteQ.data != null;
-  useEffect(() => {
-    if (einheitAuftrag == null || daten.laedt || (geraeteLesen && !uebersichtDa)) return;
-    if (darfKoppeln) {
-      setAnlegenVorbelegung({ ansicht: 'einheit', stelle_id: einheitAuftrag });
-      setAnlegenOffen(true);
-    }
-    setSuche(
-      (vorher) => {
-        const rest = new URLSearchParams(vorher);
-        rest.delete('einheit');
-        return rest;
-      },
-      { replace: true },
-    );
-  }, [einheitAuftrag, daten.laedt, geraeteLesen, uebersichtDa, darfKoppeln, setSuche]);
 
   // Vorbelegen ist kein Reset (`frontend/AGENTS.md`, Erfassung): erst wenn das Formular hängt,
   // und nicht als `initialValues`, sonst setzten Abbrechen und Erfolg auf die Einheit zurück und
@@ -289,25 +268,42 @@ export default function EinsatzGeraete() {
     return auswahl != null && !liegtInRechtegrenze(auswahl.rechte, grenze);
   };
 
-  // Auftrag aus „Kopplung läuft ab“: einmal anwenden, dann räumt der Hook den Parameter. Ohne
-  // das Recht auf die Geräte gibt es keine Liste: der Auftrag verfällt still, die Sektion nennt ihren Grund.
+  // Link-Aufträge (`frontend/AGENTS.md`, Deeplink-Muster): einmal anwenden, dann räumt der Hook
+  // den Parameter über `useLinkAuftrag`; trägt die Adresse beide, bauen die Räumungen aufeinander
+  // auf (LLH-2483). Ohne das Recht auf die Geräte gibt es keine Liste: die Aufträge verfallen
+  // still, die Sektion nennt ihren Grund.
+  const auftragStand = geraeteLesen ? deeplinkStand([geraeteQ]) : !daten.laedt;
+  /** Die Kopplung, für die ein Sprung „Verlängern“ öffnet; `undefined` ohne Dialog. */
+  const verlaengerbar = (kid: number) => {
+    const k = geraeteQ.data?.kopplungen.find((x) => x.id === kid);
+    return k && darfKoppeln && !istBeendet(k) && !ueberGrenze(k.ansicht) ? k : undefined;
+  };
+
+  // Auftrag aus „Kopplung läuft ab“ (LLH-2429): Zeile hervorheben, „Verlängern“ öffnen.
   const [hervorgehobenId, setHervorgehobenId] = useState<number | null>(null);
   const [scrollZiel, setScrollZiel] = useState<number | null>(null);
-  const kopplungHinweis = useQueryParamSelektion(
-    'kopplung',
-    geraeteLesen ? deeplinkStand([geraeteQ]) : !daten.laedt,
-    (kid) => {
-      if (!geraeteLesen) return;
-      const k = geraeteQ.data?.kopplungen.find((x) => x.id === kid);
-      if (!k) return false;
-      setHervorgehobenId(kid);
-      setScrollZiel(kid);
-      if (darfKoppeln && !istBeendet(k) && !ueberGrenze(k.ansicht)) {
-        verlaengern.reset();
-        setVerlaengernFuer(k);
-      }
-    },
-  );
+  const kopplungHinweis = useQueryParamSelektion('kopplung', auftragStand, (kid) => {
+    if (!geraeteLesen) return;
+    if (!geraeteQ.data?.kopplungen.some((x) => x.id === kid)) return false;
+    setHervorgehobenId(kid);
+    setScrollZiel(kid);
+    const k = verlaengerbar(kid);
+    if (k) {
+      verlaengern.reset();
+      setVerlaengernFuer(k);
+    }
+  });
+
+  // Auftrag aus dem Einheiten-Detail (LLH-1579): „Gerät koppeln“ mit der Einheit. Öffnet der Sprung
+  // auf eine Kopplung „Verlängern“, verfällt er still: genau ein Dialog, die ablaufende Kopplung
+  // geht vor (LLH-2483).
+  useQueryParamSelektion('einheit', auftragStand, (eid, params) => {
+    if (!darfKoppeln) return;
+    const kid = parseRouteId(params.get('kopplung') ?? undefined);
+    if (kid != null && verlaengerbar(kid)) return;
+    setAnlegenVorbelegung({ ansicht: 'einheit', stelle_id: eid });
+    setAnlegenOffen(true);
+  });
   // Einmal ins Bild rollen, sobald die Zeile steht.
   useEffect(() => {
     if (scrollZiel == null) return;
