@@ -289,9 +289,14 @@ export default function ErinnerungenPage() {
       legeErinnerungAn(v.einsatzId, v.daten),
     // Das Inline-Formular bleibt nach dem Anlegen offen, damit die nächste Erinnerung ohne
     // Aufklappen folgt; ein Schließen unmountete es samt Serienzähler und Wertübernahme.
-    onSuccess: (_daten, v) => {
+    onSuccess: (neu, v) => {
       invalidiere(v.einsatzId);
       message.success('Erinnerung angelegt');
+      // Ist die neue Erinnerung nicht fällig, hebt sie `nur` auf (LLH-2476): sonst käme die
+      // Bestätigung, aber keine Karte.
+      if (v.einsatzId === einsatzId && mitBezug && !isFaelligUngetragen(neu, traegt)) {
+        setNur(undefined);
+      }
     },
   });
   // Nur das Anlegen DIESES Einsatzes gehört ins Paneel; eines aus dem vorigen hält es nicht.

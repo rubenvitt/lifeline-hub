@@ -2216,7 +2216,9 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
   liest es mit `useAdressWahl`, filtert ihren geladenen offenen Bestand mit der Regel des Zählers
   (dieselbe Funktion oder dasselbe Feld, nie eine zweite Fassung) und zeigt `Filterhinweis` ohne
   Zahlen. Es wirkt nur in der Vorgabe-Ansicht; ein Wechsel von Ansicht oder Reiter und ein
-  Einzel-Deeplink löschen es, „Filter zurücksetzen“ löscht alle Merkmale des Bands. Den einzigen
+  Einzel-Deeplink löschen es, „Filter zurücksetzen“ löscht alle Merkmale des Bands. Was man unter
+  `nur` anlegt und nicht unter die Eingrenzung fällt, löscht es ebenfalls (sonst käme die
+  Erfolgsmeldung ohne Karte); andere Filter wie Richtung oder Stelle bleiben (LLH-2476). Den einzigen
   Treffer findet man bei der Ankunft ohne Suchen (hervorgehoben und gerollt, oder im Detail
   gewählt; je Seitenform: ADR-0161). `nur` ist ein Filter, kein Ziel: nicht in `ZIEL_PARAMETER`.
 - **Ortspfad zur Liste über `ListenRueckweg`** (LLH-1997): Ein Ortspfad-Glied, das auf eine Liste

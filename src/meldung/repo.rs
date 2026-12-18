@@ -1885,7 +1885,7 @@ mod tests {
         let pool = crate::db::test_pool().await;
         let (b, e) = setup(&pool).await;
         let mut ids = Vec::new();
-        for inhalt in ["A", "B", "C"] {
+        for inhalt in ["A", "B", "C", "D", "E"] {
             let m = anlegen(
                 &pool,
                 e,
@@ -1906,6 +1906,24 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
+        // Bestätigt und eskaliert (LLH-2476): die Bestätigung räumt die Eskalation, zählt nicht.
+        pflicht_ueberfaellig(&pool, ids[3]).await;
+        sqlx::query("UPDATE meldung SET eskaliert = 1 WHERE id = ?")
+            .bind(ids[3])
+            .execute(&pool)
+            .await
+            .unwrap();
+        bestaetige(&pool, 1, e, ids[3], b, "2026-06-12 09:45:00")
+            .await
+            .unwrap();
+        // Pflicht ohne Frist (LLH-2476): nie abgelaufen, also nicht überfällig.
+        sqlx::query(
+            "UPDATE meldung SET bestaetigung_pflicht = 1, bestaetigung_frist_at = NULL WHERE id = ?",
+        )
+        .bind(ids[4])
+        .execute(&pool)
+        .await
+        .unwrap();
         let jetzt = "2026-06-12 10:00:00";
         let treffer = liste(
             &pool,
@@ -1920,7 +1938,13 @@ mod tests {
         .unwrap();
         let zaehler = zaehlen(&pool, e, jetzt).await.unwrap();
         assert_eq!(treffer.len() as i64, zaehler.bestaetigung_ueberfaellig);
-        assert_eq!(treffer.len(), 2);
+        let kennzahl = kennzahlen(&pool, e, &MeldungFilter::default(), jetzt)
+            .await
+            .unwrap();
+        assert_eq!(kennzahl.alarmiert, zaehler.bestaetigung_ueberfaellig);
+        let mut treffer_ids: Vec<_> = treffer.iter().map(|m| m.id).collect();
+        treffer_ids.sort_unstable();
+        assert_eq!(treffer_ids, [ids[0], ids[1]]);
         // Vor Ablauf der Frist ist nur die eskalierte überfällig.
         let frueher = liste(
             &pool,

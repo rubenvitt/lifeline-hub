@@ -6,7 +6,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { einsatzKeys } from '../api/queryKeys';
-import { angehaltenOhneStand } from '../api/abrufZustand';
+import { angehaltenOhneStand, ohneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeMitglieder } from '../api/einsaetze';
 import {
   darfErfassungBeantragen,
@@ -317,10 +317,15 @@ export default function MeldungenPage() {
   });
 
   // Erledigte Meldungen mit überfälliger Bestätigung: der Zähler zählt quer zur Phase, also zeigt
-  // `?nur=bestaetigung` sie neben den offenen Treffern. Nur dann wird geladen.
-  const erledigteUeberfaelligQuery = useQuery({
+  // `?nur=bestaetigung` sie neben den offenen Treffern. Nur dann wird geladen. Seitenweise wie
+  // „Abgeschlossen“ (LLH-2476), aber ohne Fenster: die Gruppe ist selten länger als eine Seite.
+  const erledigteUeberfaelligQuery = useInfiniteQuery({
     queryKey: einsatzKeys.meldungenBestaetigungUeberfaellig(einsatzId, richtungsKey),
-    queryFn: () => listeErledigteBestaetigungUeberfaellig(einsatzId, richtungFilter),
+    queryFn: ({ pageParam }) =>
+      listeErledigteBestaetigungUeberfaellig(einsatzId, richtungFilter, pageParam),
+    initialPageParam: undefined as AbschlussCursor | undefined,
+    getNextPageParam: (letzte) =>
+      letzte.length < MELDUNGEN_SEITE ? undefined : abschlussCursor(letzte[letzte.length - 1]),
     enabled: eingrenzung === 'bestaetigung',
     placeholderData: (prev) => prev,
   });
@@ -359,10 +364,16 @@ export default function MeldungenPage() {
     () => (eingrenzung ? offene.filter(NUR_REGEL[eingrenzung]) : offene),
     [offene, eingrenzung],
   );
-  const erledigteUeberfaellige = useMemo(
-    () => (eingrenzung === 'bestaetigung' ? (erledigteUeberfaelligQuery.data ?? []) : []),
-    [eingrenzung, erledigteUeberfaelligQuery.data],
-  );
+  const erledigteUeberfaellige = useMemo(() => {
+    if (eingrenzung !== 'bestaetigung') return [];
+    // Wie unter „Abgeschlossen“: verschiebt sich der Bestand zwischen zwei Seiten, gilt die vordere.
+    const gesehen = new Set<number>();
+    return (erledigteUeberfaelligQuery.data?.pages ?? []).flat().filter((m) => {
+      if (gesehen.has(m.id)) return false;
+      gesehen.add(m.id);
+      return true;
+    });
+  }, [eingrenzung, erledigteUeberfaelligQuery.data]);
   const offeneGruppen = useMemo(() => {
     const neue = offeneGezeigt.filter(isUnbearbeitet);
     const angefasste = offeneGezeigt.filter((m) => !isUnbearbeitet(m));
@@ -543,6 +554,9 @@ export default function MeldungenPage() {
       );
       invalidiere(eid);
       message.success(`Meldung #${meldung.lfd_nr} erfasst`);
+      // Fällt die neue Meldung nicht unter die Eingrenzung, hebt sie `nur` auf (LLH-2476): sonst
+      // käme die Bestätigung, aber keine Karte. Die Richtung hat man selbst gewählt, sie bleibt.
+      if (eid === einsatzId && eingrenzung && !NUR_REGEL[eingrenzung](meldung)) setNur(undefined);
     },
   });
   // Nur das Erfassen DIESES Einsatzes gehört ins Paneel; eines aus dem vorigen hält es nicht.
@@ -1292,27 +1306,40 @@ export default function MeldungenPage() {
                 <MeldungListe meldungen={meldungen} ansicht="offen" {...listenProps} />
               </div>
             ))}
+            {/* Ohne Netz angehalten und nie geladen ist ein Ladefehler, kein Laden (LLH-2476). */}
             {eingrenzung === 'bestaetigung' &&
-              (erledigteUeberfaelligQuery.isPending ? (
-                <SeitenSkeleton />
-              ) : erledigteUeberfaelligQuery.isError && erledigteUeberfaellige.length === 0 ? (
+              (ohneStand(erledigteUeberfaelligQuery) ? (
                 <SeitenFehler
                   text="Erledigte Meldungen mit überfälliger Bestätigung konnten nicht geladen werden"
                   ursache={erledigteUeberfaelligQuery.error}
                   laedt={erledigteUeberfaelligQuery.isFetching}
                   onWiederholen={() => void erledigteUeberfaelligQuery.refetch()}
                 />
+              ) : erledigteUeberfaelligQuery.isPending ? (
+                <SeitenSkeleton />
               ) : (
                 erledigteUeberfaellige.length > 0 && (
                   <div style={{ marginBottom: token.margin }}>
                     <Augenbraue als="h2" style={{ display: 'block', marginBottom: token.marginXS }}>
-                      {`Erledigt, Bestätigung überfällig (${erledigteUeberfaellige.length})`}
+                      {`Erledigt, Bestätigung überfällig (${erledigteUeberfaellige.length}${
+                        erledigteUeberfaelligQuery.hasNextPage ? '+' : ''
+                      })`}
                     </Augenbraue>
                     <MeldungListe
                       meldungen={erledigteUeberfaellige}
                       ansicht="abgeschlossen"
                       {...listenProps}
                     />
+                    {erledigteUeberfaelligQuery.hasNextPage && (
+                      <div style={{ textAlign: 'center', marginTop: token.margin }}>
+                        <Button
+                          onClick={() => void erledigteUeberfaelligQuery.fetchNextPage()}
+                          loading={erledigteUeberfaelligQuery.isFetchingNextPage}
+                        >
+                          Ältere laden
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )
               ))}

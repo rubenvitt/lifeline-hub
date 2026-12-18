@@ -12,6 +12,7 @@ import { benutzerFixture } from '../test/fixtures';
 import { setzeViewportBreite } from '../test/viewport';
 import { waehle } from '../test/auswahlListe';
 import { rechteFuer } from '../test/rechte';
+import { MELDUNGEN_SEITE, abschlussCursor } from '../api/meldungen';
 
 /**
  * Meldungsseite mit getrennten Abrufen (LFH-940, Spec `meldungen-blaettern`): offene, Kennzahlen
@@ -53,12 +54,15 @@ const listeOffeneMeldungen = vi.fn();
 const listeAbgeschlosseneMeldungen = vi.fn();
 const ladeMeldungKennzahlen = vi.fn();
 const ladeMeldung = vi.fn();
+const listeErledigteBestaetigungUeberfaellig = vi.fn();
 vi.mock('../api/meldungen', async (importOriginal) => {
   const echt = await importOriginal<typeof import('../api/meldungen')>();
   return {
     ...echt,
     listeOffeneMeldungen: (...a: unknown[]) => listeOffeneMeldungen(...a),
     listeAbgeschlosseneMeldungen: (...a: unknown[]) => listeAbgeschlosseneMeldungen(...a),
+    listeErledigteBestaetigungUeberfaellig: (...a: unknown[]) =>
+      listeErledigteBestaetigungUeberfaellig(...a),
     ladeMeldungKennzahlen: (...a: unknown[]) => ladeMeldungKennzahlen(...a),
     ladeMeldung: (...a: unknown[]) => ladeMeldung(...a),
     // Vorschläge des Maschinen-Eingangs (LLH-2112): hier keine.
@@ -346,5 +350,52 @@ describe('MeldungenPage — schmaler Schirm (LFH-974)', () => {
 
     await waehle('Richtung', 'Extern');
     await waitFor(() => expect(listeOffeneMeldungen).toHaveBeenLastCalledWith(1, 'extern'));
+  });
+});
+
+/**
+ * LLH-2476: Die Gruppe „Erledigt, Bestätigung überfällig“ unter `?nur=bestaetigung` endete still
+ * bei der ersten Seite. Sie blättert jetzt wie „Abgeschlossen“ und sagt, dass mehr kommt.
+ */
+describe('MeldungenPage — erledigte mit überfälliger Bestätigung blättern (LLH-2476)', () => {
+  const ueberfaellig = (von: number, n: number) =>
+    erledigte(von, n).map((m) => ({ ...m, bestaetigung_pflicht: true, eskaliert: true }));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    listeOffeneMeldungen.mockResolvedValue([meldung()]);
+    ladeMeldungKennzahlen.mockResolvedValue(KENNZAHLEN);
+    listeAbgeschlosseneMeldungen.mockResolvedValue([]);
+    listeErledigteBestaetigungUeberfaellig.mockReset();
+  });
+
+  it('eine volle Seite heißt „100+“, „Ältere laden“ holt die nächste ab dem letzten Eintrag', async () => {
+    const erste = ueberfaellig(0, MELDUNGEN_SEITE);
+    listeErledigteBestaetigungUeberfaellig
+      .mockResolvedValueOnce(erste)
+      .mockResolvedValueOnce(ueberfaellig(MELDUNGEN_SEITE, 5));
+    renderPage('/einsaetze/1/meldungen?nur=bestaetigung');
+    expect(
+      await screen.findByText(`Erledigt, Bestätigung überfällig (${MELDUNGEN_SEITE}+)`),
+    ).toBeInTheDocument();
+    expect(listeErledigteBestaetigungUeberfaellig).toHaveBeenCalledWith(1, undefined, undefined);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ältere laden' }));
+    expect(
+      await screen.findByText(`Erledigt, Bestätigung überfällig (${MELDUNGEN_SEITE + 5})`),
+    ).toBeInTheDocument();
+    expect(listeErledigteBestaetigungUeberfaellig).toHaveBeenLastCalledWith(
+      1,
+      undefined,
+      abschlussCursor(erste[erste.length - 1]),
+    );
+    expect(screen.queryByRole('button', { name: 'Ältere laden' })).toBeNull();
+  });
+
+  it('eine kurze Seite ist alles: keine Zusatzmarke, kein „Ältere laden“', async () => {
+    listeErledigteBestaetigungUeberfaellig.mockResolvedValue(ueberfaellig(0, 3));
+    renderPage('/einsaetze/1/meldungen?nur=bestaetigung');
+    expect(await screen.findByText('Erledigt, Bestätigung überfällig (3)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ältere laden' })).toBeNull();
   });
 });

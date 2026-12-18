@@ -57,17 +57,23 @@ export function listeOffeneMeldungen(einsatzId: number, richtung?: string): Prom
 /**
  * Erledigte Meldungen, deren Bestätigung überfällig ist (LLH-2428): die Meldungsseite zeigt sie
  * unter `?nur=bestaetigung` neben den offenen Treffern, weil der Zähler „Bestätigung überfällig“
- * quer zur Phase zählt. Erste Seite, zuletzt erledigte zuerst.
+ * quer zur Phase zählt. Eine Seite, zuletzt erledigte zuerst; geblättert wird wie unter
+ * „Abgeschlossen“ (LLH-2476).
  */
 export function listeErledigteBestaetigungUeberfaellig(
   einsatzId: number,
   richtung?: string,
+  vor?: AbschlussCursor,
+  limit: number = MELDUNGEN_SEITE,
 ): Promise<Meldung[]> {
   return apiGet<Meldung[]>(
     mitParametern(`/api/incidents/${einsatzId}/reports`, {
       phase: 'abgeschlossen',
       richtung,
       bestaetigung_ueberfaellig: 'true',
+      vor_zeit: vor?.zeit,
+      vor_id: vor?.id,
+      limit,
     }),
   );
 }

@@ -2239,6 +2239,84 @@ describe('MeldungenPage — ?nur= grenzt auf die Betroffenen eines Hinweises ein
     expect(erledigteUeberfaellig).not.toHaveBeenCalled();
   });
 
+  describe('Erfassen unter der Eingrenzung (LLH-2476)', () => {
+    const erfasse = async () => {
+      await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+      await userEvent.type(screen.getByLabelText('Absender'), 'RTW 2');
+      await userEvent.type(screen.getByLabelText('Inhalt / Wortlaut'), 'Eingetroffen');
+      await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
+    };
+
+    it('eine nicht passende neue Meldung hebt nur auf, die Richtung bleibt', async () => {
+      listeMeldungen.mockResolvedValue([sofort()]);
+      const neu = { ...normal(), richtung: 'intern' as const };
+      legeMeldungAn.mockImplementationOnce(async () => {
+        listeMeldungen.mockResolvedValue([sofort(), neu]);
+        return neu;
+      });
+      const { container } = renderPage('/einsaetze/1/meldungen?nur=sofort&richtung=intern');
+      await screen.findByText('Sofort offen');
+      await erfasse();
+      await waitFor(() => expect(adresse()).toBe('?richtung=intern'));
+      expect(band()).toBeNull();
+      await waitFor(() => expect(container.querySelector('[data-meldung-id="4"]')).not.toBeNull());
+    });
+
+    it('eine passende neue Meldung lässt die Eingrenzung stehen', async () => {
+      listeMeldungen.mockResolvedValue([sofort()]);
+      legeMeldungAn.mockResolvedValue(sofort({ id: 9, lfd_nr: 9, inhalt: 'Eingetroffen' }));
+      renderPage('/einsaetze/1/meldungen?nur=sofort');
+      await screen.findByText('Sofort offen');
+      await erfasse();
+      expect(await screen.findByText('Meldung #9 erfasst')).toBeInTheDocument();
+      expect(adresse()).toBe('?nur=sofort');
+      expect(band()).toHaveTextContent('Sofortmeldungen');
+    });
+  });
+
+  it('ohne Netz nennt die erledigte Gruppe den Ladefehler statt dauernd das Skelett (LLH-2476)', async () => {
+    listeMeldungen.mockResolvedValue([offenUeberfaellig(), erledigtUeberfaellig()]);
+    function ZuBestaetigung() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate('/einsaetze/1/meldungen?nur=bestaetigung')}>
+          Zu überfälligen Bestätigungen
+        </button>
+      );
+    }
+    server.use(meHandler(benutzerFixture({ anzeigename: 'Leitung' })));
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <AntApp>
+          <AuthProvider>
+            <MemoryRouter initialEntries={['/einsaetze/1/meldungen']}>
+              <ZuBestaetigung />
+              <Routes>
+                <Route path="/einsaetze/:id/meldungen" element={<MeldungenPage />} />
+              </Routes>
+            </MemoryRouter>
+          </AuthProvider>
+        </AntApp>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Offen überfällig');
+    // Die offenen stehen, dann fällt das Netz weg: die erledigten wurden nie geladen.
+    setzeOnline(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Zu überfälligen Bestätigungen' }));
+    expect(
+      await screen.findByText(
+        'Erledigte Meldungen mit überfälliger Bestätigung konnten nicht geladen werden',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Offen überfällig')).toBeInTheDocument();
+    expect(erledigteUeberfaellig).not.toHaveBeenCalled();
+    // Mit dem Netz lädt die angehaltene Abfrage von selbst nach.
+    act(() => setzeOnline(true));
+    expect(await screen.findByText('Erledigt überfällig')).toBeInTheDocument();
+  });
+
   it('aus zwei Treffern wird einer: hervorgehoben, aber kein Sprung; aus einem keiner: Leertext', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     listeMeldungen.mockResolvedValue([

@@ -945,6 +945,41 @@ describe('ErinnerungenPage — ?nur=faellig zeigt, was der Zähler zählt (LLH-2
     expect(ort()).toBe('/einsaetze/1/erinnerungen?nur=faellig');
   });
 
+  describe('Anlegen unter der Eingrenzung (LLH-2476)', () => {
+    const legeAn = async () => {
+      await userEvent.click(screen.getByRole('button', { name: /Erinnerung anlegen/ }));
+      const paneel = within(screen.getByRole('region', { name: 'Neue Erinnerung' }));
+      await userEvent.type(paneel.getByLabelText('Titel'), 'Funkcheck');
+      await userEvent.click(paneel.getByRole('button', { name: 'Erfassen' }));
+    };
+
+    it('eine nicht fällige neue Erinnerung hebt nur auf', async () => {
+      vi.mocked(legeErinnerungAn).mockResolvedValueOnce(
+        eintrag({
+          id: 9,
+          titel: 'Funkcheck',
+          ist_faellig: false,
+          faellig_at: '2099-01-01 10:00:00',
+        }),
+      );
+      renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+      await screen.findByText('Lagemeldung absetzen');
+      await legeAn();
+      await waitFor(() => expect(ort()).toBe('/einsaetze/1/erinnerungen'));
+      expect(band()).toBeNull();
+    });
+
+    it('eine fällige neue Erinnerung lässt die Eingrenzung stehen', async () => {
+      vi.mocked(legeErinnerungAn).mockResolvedValueOnce(eintrag({ id: 9, titel: 'Funkcheck' }));
+      renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+      await screen.findByText('Lagemeldung absetzen');
+      await legeAn();
+      expect(await screen.findByText('Erinnerung angelegt')).toBeInTheDocument();
+      expect(ort()).toBe('/einsaetze/1/erinnerungen?nur=faellig');
+      expect(band()).toHaveTextContent('fällig');
+    });
+  });
+
   it('ohne nur lädt die Seite weder Freigaben noch Meldungen noch Aufträge und zeigt alles', async () => {
     renderPage();
     expect(await screen.findByText('Frist an offener Meldung')).toBeInTheDocument();
