@@ -10,6 +10,49 @@ macro_rules! bruchstelle_offen {
     };
 }
 
+/// Tabellen der Einträge an einer Person, die als Kette ihrer nachgereichten Person gestellt
+/// werden (LLH-1657, K1), als SQL-Liste. Dieselben wie `bruchstelle::ketten_tabellen` (ein Test
+/// hält beide gleich).
+macro_rules! ketten_tabellen {
+    () => {
+        "'person_sichtung', 'person_verbleib', 'person_verlaufsnotiz', 'person_transport', \
+         'person_anlass', 'person_massnahme', 'person_verletzung'"
+    };
+}
+
+/// Eine Kette der Bruchstelle am Einsatz `e` läuft noch (LLH-2611): Ein Eintrag an einer
+/// nachgereichten Person wartet darauf, gestellt zu werden, oder die Person hat ihre
+/// Nachreich-Notiz noch nicht (wie `bruchstelle::ketten_fortsetzen`). Nur, solange das Nachreichen
+/// des Ursprungs höchstens `KETTE_HAELT_STUNDEN` vor `?2` (jetzt) liegt: Eine Kette, deren Person
+/// nie im Spiegel ankommt, hält nicht für immer.
+macro_rules! kette_laeuft {
+    () => {
+        concat!(
+            "EXISTS (WITH RECURSIVE weg(id, oben) AS ( \
+               SELECT id, folge_von FROM einsatz_bruchstelle WHERE einsatz_id = e.id \
+                 AND entfernt = 1 AND daten IS NOT NULL AND folge_von IS NOT NULL \
+                 AND erledigt IS NULL AND antrag_id IS NULL AND grund IS NULL \
+                 AND art IN (",
+            ketten_tabellen!(),
+            ") UNION SELECT w.id, b.folge_von FROM weg w \
+                 JOIN einsatz_bruchstelle b ON b.id = w.oben WHERE b.folge_von IS NOT NULL) \
+             SELECT 1 FROM weg w JOIN einsatz_bruchstelle b ON b.id = w.oben \
+             WHERE b.folge_von IS NULL AND b.erledigt = 'nachgereicht' \
+               AND b.erledigt_at > datetime(?2, '-24 hours')) \
+           OR EXISTS (SELECT 1 FROM einsatz_bruchstelle b WHERE b.einsatz_id = e.id \
+             AND b.art = 'einsatz_person' AND b.entfernt = 1 AND b.daten IS NOT NULL \
+             AND b.erledigt = 'nachgereicht' AND b.notiz_at IS NULL \
+             AND b.nachgereicht_als IS NOT NULL \
+             AND b.erledigt_at > datetime(?2, '-24 hours'))"
+        )
+    };
+}
+
+/// Wie lange eine laufende Kette der Bruchstelle den Spiegel nach dem Nachreichen ihres
+/// Ursprungs höchstens hält (`kette_laeuft`, LLH-2611); steht als Wert im SQL des Makros, ein
+/// Test hält beide gleich.
+pub const KETTE_HAELT_STUNDEN: i64 = 24;
+
 pub mod abraeumen;
 pub mod abschluss;
 pub mod archiv;

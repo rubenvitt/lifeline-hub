@@ -81,15 +81,19 @@ macro_rules! spiegel_nach_nachbereitung {
 }
 
 /// Von welchen Spiegeln ein Einsatz `e` fällig ist: kein Antrag, der aussteht oder zugestellt
-/// ist, und keine offene Erfassung der Bruchstelle (LLH-2486, dieselbe Bedingung wie der Zähler
-/// im Band, `bruchstelle_offen`). Auswahl und Vormerken prüfen dieselbe Bedingung, das Vormerken
-/// erneut in seiner Schreibtransaktion.
+/// ist, keine offene Erfassung der Bruchstelle (LLH-2486, dieselbe Bedingung wie der Zähler
+/// im Band, `bruchstelle_offen`) und keine Kette der Bruchstelle, die noch Einträge einer
+/// nachgereichten Person stellt (LLH-2611, `kette_laeuft`): zwischen der Quittung der Person und
+/// dem Stellen ihrer Einträge hält sonst nichts den Spiegel. Auswahl und Vormerken prüfen dieselbe
+/// Bedingung, das Vormerken erneut in seiner Schreibtransaktion.
 const FAELLIGER_SPIEGEL: &str = concat!(
     spiegel_nach_nachbereitung!(),
     " AND NOT EXISTS (SELECT 1 FROM spiegel_antrag a WHERE a.einsatz_id = e.id \
                       AND a.zustand IN ('ausstehend', 'zugestellt')) \
       AND NOT EXISTS (SELECT 1 FROM einsatz_bruchstelle eb WHERE ",
     bruchstelle_offen!(),
+    ") AND NOT (",
+    kette_laeuft!(),
     ")"
 );
 
@@ -106,7 +110,8 @@ const WARTET_AUF_BRUCHSTELLE: &str = concat!(
 /// Spiegel an der meldenden Seite, deren Nachbereitung zu `jetzt` abgelaufen ist (D5), mit dem
 /// Namen der Gegenstelle. Ausgenommen sind Spiegel mit einem Antrag, der noch aussteht oder
 /// zugestellt ist: die Antwort des Führers soll ankommen; Spiegel mit einer offenen Erfassung der
-/// Bruchstelle: sie ginge sonst ungeklärt verloren (LLH-2486); und ein beendeter Spiegel (Widerruf):
+/// Bruchstelle: sie ginge sonst ungeklärt verloren (LLH-2486); Spiegel, deren Bruchstelle noch eine
+/// Kette stellt (LLH-2611); und ein beendeter Spiegel (Widerruf):
 /// er bleibt ohne Kopplung lesbar, kein Führer meldet mehr sein Ende. Ein Spiegel am Hub
 /// (erreichte Seite) ist nie dabei; er endet über Verwahrung oder Lebensende.
 pub async fn faellige_spiegel(
