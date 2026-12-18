@@ -15,11 +15,6 @@ import { ZeitraumEingabe, type Zeitraum } from '../../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit, alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { ErfassungsModal, type Speicherung } from '../../components/Erfassung';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
-import {
-  trotzdemText,
-  UngewoehnlichHinweis,
-  useUngewoehnlich,
-} from '../../components/ungewoehnlich';
 import { Feld } from '../../components/instrument';
 import { mitVorgabe } from '../../components/vorgabeText';
 import { zeichenGrenze, zeichenRegel } from '../../components/zeichenGrenze';
@@ -119,11 +114,6 @@ function zeitraumGueltig(z: Zeitraum | null | undefined): z is [Dayjs, Dayjs] {
 
 function dauerMinuten(z: Zeitraum | null | undefined): number | null {
   return zeitraumGueltig(z) ? dauerMinutenVon(z[0].valueOf(), z[1].valueOf()) : null;
-}
-
-function gleicherZeitraum(a: Zeitraum | null | undefined, b: Zeitraum | null | undefined) {
-  if (!zeitraumGueltig(a) || !zeitraumGueltig(b)) return a === b;
-  return a[0].valueOf() === b[0].valueOf() && a[1].valueOf() === b[1].valueOf();
 }
 
 export default function SchichtplanBlockDialog({
@@ -285,26 +275,18 @@ export default function SchichtplanBlockDialog({
   };
 
   // Über 24 h (LLH-2424): ungewöhnlich. Die Dauer des gespeicherten Blocks ist schon bestätigt.
-  const zeitWert = Form.useWatch('zeit', form);
+  // Die Hülle hält den ersten Druck zurück, ohne `onErfassen` und ohne Fehler-Haptik (LLH-2478).
   const gespeicherteDauer = dauerMinuten(anfang.zeit);
-  const lang = useUngewoehnlich<Zeitraum | null | undefined>(
-    zeitWert === undefined ? anfang.zeit : zeitWert,
-    (z) => {
-      const minuten = dauerMinuten(z);
-      if (minuten == null || (block != null && minuten === gespeicherteDauer)) return null;
-      return langeDauerGrund(minuten);
-    },
-    gleicherZeitraum,
-  );
+  const zeitUngewoehnlich = (z: Zeitraum | null | undefined) => {
+    const minuten = dauerMinuten(z);
+    if (minuten == null || (block != null && minuten === gespeicherteDauer)) return null;
+    return langeDauerGrund(minuten);
+  };
 
   const speichern = (w: BlockWerte) => {
     if (!zeitraumGueltig(w.zeit)) return Promise.reject(new Error('Zeit fehlt'));
     const p = postenEingabe(w.posten);
     if (!p) return Promise.reject(new Error('Posten fehlt'));
-    if (!lang.vorAbsenden(w.zeit)) {
-      form.focusField('zeit');
-      return Promise.reject(new Error('Rückfrage'));
-    }
     const von = alsBackendZeit(w.zeit[0]);
     const bis = alsBackendZeit(w.zeit[1]);
     const pause = w.posten === PAUSE;
@@ -366,11 +348,11 @@ export default function SchichtplanBlockDialog({
       titel={titel}
       form={form}
       initialValues={anfang}
-      erfassenText={
-        block
-          ? trotzdemText(lang, 'Speichern', 'speichern')
-          : trotzdemText(lang, 'Anlegen', 'anlegen')
-      }
+      erfassenText={block ? 'Speichern' : 'Anlegen'}
+      ungewoehnlich={{
+        felder: { zeit: zeitUngewoehnlich },
+        verb: block ? 'speichern' : 'anlegen',
+      }}
       laeuft={laeuft}
       gesperrt={!schreibbar || !!kopierenLaeuft}
       speicherung={speicherung}
@@ -419,7 +401,6 @@ export default function SchichtplanBlockDialog({
         <Feld<BlockWerte>
           name="zeit"
           label="Zeit"
-          extra={lang.grund && <UngewoehnlichHinweis>{lang.grund}</UngewoehnlichHinweis>}
           rules={[
             {
               validator: (_, z: Zeitraum | null) => {

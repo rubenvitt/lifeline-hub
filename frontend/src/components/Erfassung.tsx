@@ -191,7 +191,9 @@ interface ErfassungsFormularProps<T> {
   form: FormInstance<T>;
   /**
    * Speichern. **Muss bei Ablehnung ablehnen** (`mutateAsync`, nicht `mutate`) —
-   * sonst leert die Hülle die Felder, obwohl der Datensatz nie ankam.
+   * sonst leert die Hülle die Felder, obwohl der Datensatz nie ankam. Jede Ablehnung gilt als
+   * Fehler (Fehler-Haptik in den Hüllen): eine Rückfrage hält nie über eine Ablehnung zurück,
+   * sondern über `ungewoehnlich` oder `vorAbsenden` (LLH-2478).
    */
   onErfassen: (werte: T, aktion?: string) => Promise<unknown>;
   /**

@@ -1687,7 +1687,10 @@ und `pages/personen/`.
     nichts von Hand (LLH-2425): `ungewoehnlich` an `ErfassungsFormular`/`ErfassungsModal`
     (Prüfung je Feld und das Verb; jeder Abschluss fragt, nur der Hauptknopf wechselt den Text)
     und an einem `BearbeitbaresFeld` (fragt nur, wenn der Wert vom Stand beim Öffnen abweicht);
-    den Grund zeigen `Feld` und `DatenfeldEingabe`. Eine Prüfung gilt nur einem Feld der Hülle mit
+    den Grund zeigen `Feld` und `DatenfeldEingabe`. Zurückgehalten wird nie über eine Ablehnung
+    von `onErfassen` (LLH-2478): das `ErfassungsFormular` nimmt jede Ablehnung als Fehler, in den
+    App-Hüllen mit Fehler-Haptik; der Druck, der nur nachfragt, bleibt still (Wächter in
+    `components/ungewoehnlich.guard.test.ts`). Eine Prüfung gilt nur einem Feld der Hülle mit
     diesem `name` (ohne solches Feld fragt sie nie) und verträgt einen fehlenden Wert. Ein
     zurückgehaltener Druck meldet das Feld an `onPruefungGescheitert`, damit ein Klappteil
     aufgeht, bevor der Fokus kommt; ein Feld mit Prüfung hält seine Hinweiszeile auch ohne Grund

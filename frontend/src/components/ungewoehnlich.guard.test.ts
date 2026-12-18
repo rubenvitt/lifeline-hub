@@ -97,3 +97,34 @@ describe('Harte Zeitgrenzen (keineZukunftstage)', () => {
     ).toEqual(erwartet);
   });
 });
+
+/**
+ * Zurückhalten ist kein Fehler (LLH-2478): ein Aufrufer der Formularhüllen hält einen Druck nie
+ * über eine Ablehnung von `onErfassen` zurück. `ErfassungsFormular` nimmt jede Ablehnung als
+ * Fehler (Fehler-Haptik in den Hüllen); die Rückfrage läuft über `ungewoehnlich` oder
+ * `vorAbsenden`. Der Wächter sucht das alte Muster `new Error('Rückfrage')` im Quelltext.
+ */
+export function findeRueckfrageAlsFehler(quelle: string): number {
+  const ohneKommentare = quelle.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  return [...ohneKommentare.matchAll(/new Error\(\s*['"`]Rückfrage/g)].length;
+}
+
+describe('Rückfrage nicht als Ablehnung (LLH-2478)', () => {
+  it('erkennt das Muster, nicht Kommentare', () => {
+    expect(findeRueckfrageAlsFehler("return Promise.reject(new Error('Rückfrage'));")).toBe(1);
+    expect(findeRueckfrageAlsFehler('throw new Error(`Rückfrage`);')).toBe(1);
+    expect(findeRueckfrageAlsFehler("// früher: new Error('Rückfrage')")).toBe(0);
+    expect(findeRueckfrageAlsFehler("new Error('Zeit fehlt')")).toBe(0);
+  });
+
+  it('keine Datei hält einen Druck über eine Ablehnung zurück', () => {
+    const treffer = dateien(SRC)
+      .filter((datei) => findeRueckfrageAlsFehler(readFileSync(datei, 'utf8')) > 0)
+      .map((datei) => relative(SRC, datei).split('\\').join('/'));
+    expect(
+      treffer,
+      'Eine Rückfrage zurückhalten über `ungewoehnlich` (Prüfung je Feld) oder `vorAbsenden` am ' +
+        '`ErfassungsFormular`, nie über eine Ablehnung von `onErfassen`.',
+    ).toEqual([]);
+  });
+});
