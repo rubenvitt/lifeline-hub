@@ -129,11 +129,16 @@ async fn connect_setzt_acquire_timeout() {
 
 /// LLH-2485: Scheitert das Einrichten jeder neuen Verbindung, meldete der Start nur
 /// „pool timed out“. Der Fehler des Einrichtens selbst muss beim Aufrufer ankommen.
+///
+/// Mit der Frist des Servers, nicht der kurzen: in die Frist fällt auch das Öffnen der frischen
+/// Datei, und das dauerte unter der Last der vollen Suite länger als 300 ms (LLH-2619). Dann lief
+/// das Einrichten nie, und der Code meldete richtig „Öffnen hing“. Der Test dauert so lange wie
+/// die Frist, weil sqlx das Einrichten bis dahin wiederholt.
 #[tokio::test]
 async fn erste_verbindung_nennt_den_fehler_des_einrichtens() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("test.db");
-    let fehler = oeffnen(path.to_str().unwrap(), KURZE_POOL_FRIST, |_| {
+    let fehler = oeffnen(path.to_str().unwrap(), POOL_FRIST, |_| {
         Box::pin(async { Err(sqlx::Error::Protocol("Lesefrist kaputt".into())) })
     })
     .await
@@ -145,16 +150,21 @@ async fn erste_verbindung_nennt_den_fehler_des_einrichtens() {
 }
 
 /// LLH-2485: Ein Einrichten, das nie fertig wird, nennt seine Phase statt „pool timed out“.
+/// Frist des Servers wie oben: das Öffnen davor muss sicher hineinpassen (LLH-2619).
 #[tokio::test]
 async fn erste_verbindung_nennt_ein_haengendes_einrichten() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("test.db");
-    let fehler = oeffnen(path.to_str().unwrap(), KURZE_POOL_FRIST, |_| {
+    let fehler = oeffnen(path.to_str().unwrap(), POOL_FRIST, |_| {
         Box::pin(std::future::pending())
     })
     .await
     .expect_err("Einrichten hängt");
-    assert_zeitueberschreitung(&fehler, "das Einrichten der Verbindung (Lesefrist) hing");
+    assert_zeitueberschreitung(
+        &fehler,
+        POOL_FRIST,
+        "das Einrichten der Verbindung (Lesefrist) hing",
+    );
 }
 
 /// LLH-2485: Hängt schon das Öffnen der Datei (hier: eine fremde Verbindung hält die Datei
@@ -183,23 +193,27 @@ async fn erste_verbindung_nennt_ein_haengendes_oeffnen() {
     .expect_err("die Datei ist gesperrt");
     assert_zeitueberschreitung(
         &fehler,
+        KURZE_POOL_FRIST,
         "das Öffnen der Datei (SQLite-Verbindung samt WAL und PRAGMAs) hing",
     );
     drop(sperre);
 }
 
-/// Kürzer als `busy_timeout` (5 s), damit die gesperrte Datei die Frist sicher reißt.
+/// Kürzer als `busy_timeout` (5 s), damit die gesperrte Datei die Frist sicher reißt. Nur für
+/// den Fall, in dem das Öffnen hängen SOLL: Unter Last braucht schon ein gewöhnliches Öffnen
+/// länger (LLH-2619).
 const KURZE_POOL_FRIST: std::time::Duration = std::time::Duration::from_millis(300);
 
-fn assert_zeitueberschreitung(fehler: &sqlx::Error, phase: &str) {
+fn assert_zeitueberschreitung(fehler: &sqlx::Error, frist: std::time::Duration, phase: &str) {
     match fehler {
         sqlx::Error::Io(io) => {
             assert_eq!(io.kind(), std::io::ErrorKind::TimedOut, "{io}");
             let text = io.to_string();
-            assert!(
-                text.contains("erste Verbindung nicht binnen 0.3 s bereit"),
-                "{text}"
+            let erwartet = format!(
+                "erste Verbindung nicht binnen {} s bereit",
+                frist.as_secs_f32()
             );
+            assert!(text.contains(&erwartet), "{text}");
             assert!(text.ends_with(phase), "{text}");
         }
         sonst => panic!("erwartet Io(TimedOut) mit der Phase, bekam: {sonst:?}"),
