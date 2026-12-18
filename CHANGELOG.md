@@ -1,3 +1,22 @@
+## [1.0.0-alpha.237](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.236...v1.0.0-alpha.237) (2026-12-18)
+
+### Meldungen, Aufträge und Befehle
+
+- „n dringend“ in der Zeile „Handlungsbedarf“, im Lagemonitor und in der Liste unter „nur dringend“ zählt nur noch ungesichtete Meldungen. Sobald eine dringende Meldung gesichtet ist, fällt sie aus der Zählung, so wie eine Sofortmeldung nach dem Bestätigen. An allen Stellen gilt dieselbe Regel. Das Handbuch ist angepasst.
+- Ist die Liste eingegrenzt (z. B. „nur überfällig“) und legt jemand etwas an, das nicht unter diese Eingrenzung fällt, hebt die Anwendung nur die Eingrenzung auf. Das gilt für Meldungen, Aufträge, Erinnerungen und Nachforderungen, damit der neue Eintrag sichtbar bleibt. Richtung, Stelle, Empfänger und Suche bleiben erhalten.
+- Die Gruppe „Erledigt, Bestätigung überfällig“ blättert jetzt wie „Abgeschlossen“. Gibt es mehr Einträge, steht „(100+)“ in der Überschrift, und „Ältere laden“ holt weitere nach.
+- Ohne Netzverbindung zeigt diese Gruppe jetzt den Ladefehler statt dauerhaft einen Platzhalter.
+
+### Schichtplan und Planung
+
+- Das Ziehen von Blöcken im Schichtplan läuft auch in langen Planungen flüssig. In der Ansicht „Ganze Planung“ einer Jahresplanung dauerte ein Zugschritt bisher fast 2 Sekunden. Das betrifft den Schichtplan des Einsatzes und die Vorplanung.
+- Der Zeitraum einer Planung nennt beim Beginn immer Monat und Jahr, z. B. „120800jun27–140800“. Das gilt im Kopf und in der Liste der Planungen. Die Blockliste im Schichtplan einer Planung auf dem Handschirm nennt den Monat, sobald die Planung über eine Monatsgrenze reicht.
+- Die Rückfrage bei „ungewöhnlichen“ Eingaben (Dauer über 24 Stunden) löst in den Dialogen „Block anlegen/bearbeiten“, „Blöcke erzeugen“ und „Posten“ der Vorplanung keine Fehler-Haptik mehr aus. Die Rückfrage erscheint still, der Fokus springt aufs Feld, und die Schaltfläche heißt „Trotzdem …“.
+
+### Kräfte und Mittel
+
+- Öffnet ein Link zugleich den Auftrag „Gerät koppeln“ aus dem Einheiten-Detail und eine Gerätekopplung, gehen nicht mehr zwei Dialoge gleichzeitig auf. Führt der Sprung auf „Verlängern“ einer ablaufenden Kopplung, hat diese Vorrang, und „Gerät koppeln“ wird übergangen. In allen anderen Fällen öffnet „Gerät koppeln“ wie bisher.
+
 ## [1.0.0-alpha.236](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.235...v1.0.0-alpha.236) (2026-12-18)
 
 ### Kräfte und Mittel
