@@ -1741,6 +1741,61 @@ describe('AuftraegePage — ?nur=ueberfaellig grenzt auf überfällige Aufträge
     expect(within(detail()).getByText('Überfälliger Auftrag')).toBeInTheDocument();
   });
 
+  it('aus zwei Treffern wird einer: die Wahl springt nicht, der entfallene bleibt mit Hinweis im Detail (LLH-2476)', async () => {
+    const zweiter = () => ueberfaellig({ id: 3, auftrag_text: 'Auch überfällig' });
+    listeAuftraege.mockResolvedValue([ueberfaellig(), zweiter()]);
+    const { client } = renderPage('/einsaetze/1/auftraege?nur=ueberfaellig');
+    await geladen('Überfälliger Auftrag');
+    await waitFor(() => expect(karte(2)).toHaveAttribute('data-gewaehlt', 'true'));
+
+    // Der vorgewählte bekommt eine neue Frist und fällt aus der Eingrenzung: wer an ihm
+    // arbeitet, behält ihn im Detail (Spec `liste-detail`, „Gewähltes Objekt entfällt“).
+    listeAuftraege.mockResolvedValue([
+      ueberfaellig({ frist_at: '2026-06-13 10:00:00', ist_ueberfaellig: false }),
+      zweiter(),
+    ]);
+    await act(() => client.invalidateQueries({ queryKey: einsatzKeys.auftraege(1) }));
+    await waitFor(() => expect(within(liste()).queryByText('Überfälliger Auftrag')).toBeNull());
+    expect(within(detail()).getByText('Nicht mehr in dieser Ansicht')).toBeInTheDocument();
+    expect(within(detail()).getByText('Überfälliger Auftrag')).toBeInTheDocument();
+    expect(karte(3)).not.toHaveAttribute('data-gewaehlt', 'true');
+  });
+
+  it('aus zwei Treffern wird einer: fällt der andere heraus, bleibt die Wahl (LLH-2476)', async () => {
+    const zweiter = () => ueberfaellig({ id: 3, auftrag_text: 'Auch überfällig' });
+    listeAuftraege.mockResolvedValue([ueberfaellig(), zweiter()]);
+    const { client } = renderPage('/einsaetze/1/auftraege?nur=ueberfaellig');
+    await geladen('Auch überfällig');
+    await waehle('Auch überfällig');
+    await waitFor(() => expect(karte(3)).toHaveAttribute('data-gewaehlt', 'true'));
+
+    listeAuftraege.mockResolvedValue([
+      ueberfaellig({ bearbeitungsstatus: 'vollzogen' }),
+      zweiter(),
+    ]);
+    await act(() => client.invalidateQueries({ queryKey: einsatzKeys.auftraege(1) }));
+    await waitFor(() => expect(within(liste()).queryByText('Überfälliger Auftrag')).toBeNull());
+    expect(karte(3)).toHaveAttribute('data-gewaehlt', 'true');
+    expect(within(detail()).getByText('Auch überfällig')).toBeInTheDocument();
+    expect(within(detail()).queryByText('Nicht mehr in dieser Ansicht')).toBeNull();
+  });
+
+  it('ein neuer, nicht überfälliger Auftrag hebt nur auf, die Richtung bleibt (LLH-2476)', async () => {
+    const neu = auftrag({ id: 7, auftrag_text: 'Erkunden' });
+    listeAuftraege.mockResolvedValue([ueberfaellig()]);
+    legeAuftragAn.mockImplementationOnce(async () => {
+      listeAuftraege.mockResolvedValue([ueberfaellig(), neu]);
+      return neu;
+    });
+    renderPage('/einsaetze/1/auftraege?nur=ueberfaellig&richtung=intern');
+    await geladen('Überfälliger Auftrag');
+    const dialog = await oeffneErteilen();
+    await fuelleErteilen(dialog);
+    await userEvent.click(erteilen(dialog));
+    await waitFor(() => expect(adresse()).toBe('?richtung=intern'));
+    expect(await within(liste()).findByText('Erkunden')).toBeInTheDocument();
+  });
+
   it('ohne Treffer nennt die Liste die leere Menge, das Band bleibt', async () => {
     listeAuftraege.mockResolvedValue([auftrag({ id: 1, auftrag_text: 'Ohne Frist' })]);
     renderPage('/einsaetze/1/auftraege?nur=ueberfaellig');

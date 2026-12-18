@@ -306,9 +306,12 @@ export default function AuftraegeListe({
   // Den Dialog schließt `onFertig` des Formulars; „Speichern und nächste“ hält ihn offen.
   const anlegenMutation = useMutation({
     mutationFn: (d: NeuerAuftrag) => legeAuftragAn(einsatzId, d),
-    onSuccess: () => {
+    onSuccess: (neu) => {
       invalidiere();
       message.success('Auftrag erteilt');
+      // Ein neuer Auftrag, der nicht überfällig ist, hebt `nur` auf (LLH-2476): sonst käme die
+      // Bestätigung, aber keine Karte. Richtung, Empfänger und Suche bleiben.
+      if (eingrenzung === 'ueberfaellig' && !neu.ist_ueberfaellig) setNur(undefined);
     },
   });
   const quittierenMutation = useMutation({

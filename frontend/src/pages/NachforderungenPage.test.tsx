@@ -2119,6 +2119,19 @@ describe('NachforderungenPage — Betreuungsstelle (LLH-1082)', () => {
       expect(band()).toBeNull();
     });
 
+    it('eine neue Nachforderung hebt nur auf, „für Stelle“ bleibt (LLH-2476)', async () => {
+      listeNachforderungen.mockResolvedValue([FELDBETTEN, ZUGESAGT]);
+      legeNachforderungAn.mockResolvedValueOnce(nf({ id: 9, bezeichnung: 'Eine SEG' }));
+      renderPage('/einsaetze/1/nachforderungen?nur=ueberfaellig&stelle=8');
+      expect(await screen.findByText('Überfällige Zusage')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+      await fuelleErfassung('SEG', 'Eine SEG');
+      await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
+      await waitFor(() => expect(ort()).toBe('/einsaetze/1/nachforderungen?stelle=8'));
+      await waitFor(() => expect(band()).not.toHaveTextContent('überfällig'));
+      expect(band()).toHaveTextContent('Betreuungsstelle Turnhalle Ost');
+    });
+
     it('genau ein Treffer ist hervorgehoben und einmal in den Blick gerollt', async () => {
       listeNachforderungen.mockResolvedValue([FELDBETTEN, ZUGESAGT]);
       renderPage(nachforderungenPfad(1, { nur: 'ueberfaellig' }));

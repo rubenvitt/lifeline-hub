@@ -478,9 +478,12 @@ export default function NachforderungenPage() {
     mutationFn: (d: NeueNachforderung) => legeNachforderungAn(einsatzId, d),
     // Das Inline-Formular bleibt nach dem Anlegen offen, damit die nächste Nachforderung ohne
     // Aufklappen folgt; ein Zuklappen unmountete es samt Serienzähler und Wertübernahme.
-    onSuccess: (_n, d) => {
+    onSuccess: (neu, d) => {
       invalidiere();
       message.success('Nachforderung abgesetzt');
+      // Eine neue Nachforderung ist nie überfällig (erst eine Zusage läuft über): sie hebt `nur`
+      // auf (LLH-2476), sonst käme die Bestätigung, aber keine Karte. „Für Stelle“ bleibt.
+      if (nur === 'ueberfaellig' && !istUeberfaellig(neu, jetzt)) setNur(undefined);
       // Ein Rettungsmittel je Anforderung (LLH-1573 D1): keine Serie für dieselbe Person.
       if (d.person_id != null) schliesseFormular();
     },

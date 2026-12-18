@@ -471,7 +471,8 @@ erwartete Eintreffen nach „Benötigt bis“, steht an der Zeile „· nach Bed
 
 Der Eintrag „Nachforderungen überfällig“ der Zeile „Handlungsbedarf“ öffnet das Brett auf diese
 Karten eingegrenzt: über den Spalten steht „Gefiltert“ mit „überfällig“, eine einzige Karte ist
-hervorgehoben. „Filter zurücksetzen“ zeigt wieder alle.
+hervorgehoben. Eine dort angelegte Nachforderung ist noch nicht überfällig und hebt die
+Eingrenzung auf; der Filter „Für Stelle“ bleibt. „Filter zurücksetzen“ zeigt wieder alle.
 
 Sobald die erwartete Zeit verstrichen ist, bekommen die Person, die die Nachforderung angelegt hat,
 und die Personen, die S4 tragen, einmal den Hinweis „Nachforderung überfällig“ mit Sprung zur
