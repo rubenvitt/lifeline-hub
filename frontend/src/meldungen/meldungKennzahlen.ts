@@ -30,9 +30,12 @@ export function isSofortOffen(m: Meldung): boolean {
   return istSofort(m) && m.ist_offen && !m.ist_bestaetigt;
 }
 
-/** Offen, unbestätigt, dringend und keine Sofortmeldung: Zähler `dringend_offen`, `?nur=dringend`. */
+/**
+ * Ungesichtet (Status `neu`), unbestätigt, dringend und keine Sofortmeldung: Zähler `dringend_offen`
+ * und `?nur=dringend`. „Sichten“ nimmt eine Meldung heraus (LLH-2471).
+ */
 export function isDringendOffen(m: Meldung): boolean {
-  return m.prioritaet === 'dringend' && !istSofort(m) && m.ist_offen && !m.ist_bestaetigt;
+  return m.prioritaet === 'dringend' && !istSofort(m) && isUnbearbeitet(m) && !m.ist_bestaetigt;
 }
 
 /**

@@ -2097,16 +2097,18 @@ describe('MeldungenPage — ?nur= grenzt auf die Betroffenen eines Hinweises ein
     expect(erledigteUeberfaellig).not.toHaveBeenCalled();
   });
 
-  it('nur=dringend zeigt nur offene, unbestätigte dringende Meldungen', async () => {
+  it('nur=dringend zeigt nur ungesichtete, unbestätigte dringende Meldungen (LLH-2471)', async () => {
     listeMeldungen.mockResolvedValue([
       sofort(),
       dringend(),
       dringend({ id: 8, lfd_nr: 8, status: 'gesichtet', inhalt: 'Dringend gesichtet' }),
+      dringend({ id: 9, lfd_nr: 9, status: 'in_bearbeitung', inhalt: 'Dringend in Arbeit' }),
       normal(),
     ]);
     renderPage('/einsaetze/1/meldungen?nur=dringend');
     expect(await screen.findByText('Dringend offen')).toBeInTheDocument();
-    expect(screen.getByText('Dringend gesichtet')).toBeInTheDocument();
+    expect(screen.queryByText('Dringend gesichtet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dringend in Arbeit')).not.toBeInTheDocument();
     expect(screen.queryByText('Sofort offen')).not.toBeInTheDocument();
     expect(screen.queryByText('Normal offen')).not.toBeInTheDocument();
     expect(band()).toHaveTextContent('dringend');
@@ -2164,7 +2166,7 @@ describe('MeldungenPage — ?nur= grenzt auf die Betroffenen eines Hinweises ein
 
   it.each([
     ['sofort', 'Keine offenen Sofortmeldungen'],
-    ['dringend', 'Keine offenen dringenden Meldungen'],
+    ['dringend', 'Keine ungesichteten dringenden Meldungen'],
     ['bestaetigung', 'Keine Bestätigung überfällig'],
   ])('nur=%s ohne Treffer nennt die leere Menge, das Band bleibt', async (nur, text) => {
     listeMeldungen.mockResolvedValue([normal()]);

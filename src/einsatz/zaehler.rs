@@ -55,7 +55,8 @@ pub struct MeldungsZaehler {
     /// Offene, unbestätigte Sofortmeldungen (Art oder Priorität, [`crate::meldung::ist_sofort`]),
     /// ab Eingang (LLH-1743, Alarmzeile). Dieselbe Zahl zeigt der Lagemonitor.
     pub sofort_offen: i64,
-    /// Offene, unbestätigte Meldungen mit Priorität „dringend“, die keine Sofortmeldungen sind.
+    /// Ungesichtete (Status „neu“), unbestätigte Meldungen mit Priorität „dringend“, die keine
+    /// Sofortmeldungen sind: „Sichten“ nimmt eine Meldung heraus (LLH-2471).
     pub dringend_offen: i64,
     /// Sofortalarm der ältesten offenen, unbestätigten Sofortmeldung (UTC, SQLite-Format): bei
     /// einer heraufgestuften Meldung `sofortalarm_at`, sonst ihr Eingang; fehlt ohne eine solche.
@@ -142,9 +143,14 @@ impl MeldungsMerkmale {
         self.ist_sofort && self.ist_offen_unbestaetigt()
     }
 
-    /// Zählt als offene dringende Meldung (`dringend_offen`): keine Sofortmeldung.
+    /// Zählt als offene dringende Meldung (`dringend_offen`): keine Sofortmeldung und noch
+    /// ungesichtet (Status „neu“, LLH-2471). Der erste Griff an der Karte, „Sichten“, löst den
+    /// Eintrag der Alarmzeile wie „Bestätigen“ den einer Sofortmeldung.
     pub fn ist_dringend_offen(&self) -> bool {
-        self.ist_dringend && !self.ist_sofort && self.ist_offen_unbestaetigt()
+        self.ist_dringend
+            && !self.ist_sofort
+            && self.status == MeldungStatus::Neu
+            && self.ist_offen_unbestaetigt()
     }
 }
 
@@ -179,8 +185,8 @@ pub fn zaehle_auftraege_gewichtet(
 }
 
 /// Zählregel der Meldungen: offen, davon ungesehen (Status „neu"), die überfällige
-/// Bestätigungspflicht über ALLE Meldungen (LFH-397) und die offenen, unbestätigten Sofort- und
-/// dringenden Meldungen (LLH-1743). Die letzte Regel kennt auch der Client
+/// Bestätigungspflicht über ALLE Meldungen (LFH-397), die offenen, unbestätigten Sofortmeldungen
+/// und die ungesichteten dringenden Meldungen (LLH-1743, LLH-2471). Die letzte Regel kennt auch der Client
 /// (`istAlarmiert` in `frontend/src/meldungen/meldungKennzahlen.ts`); das gemeinsame Fixture
 /// hält beide gleich.
 pub fn zaehle_meldungen(meldungen: &[MeldungsMerkmale]) -> MeldungsZaehler {
