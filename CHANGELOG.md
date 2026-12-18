@@ -1,3 +1,25 @@
+## [1.0.0-alpha.236](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.235...v1.0.0-alpha.236) (2026-12-18)
+
+### Kräfte und Mittel
+
+- Einheiten, die nie eingetroffen sind oder ohne Rückmeldung abgelöst bzw. entlassen wurden, gelten nicht mehr als „Keine Rückmeldung“. Für sie besteht nach der Server-Regel keine Rückmeldepflicht. Sie lösen keinen Alarm aus, die Karte wird nicht mehr getönt, und sie werden nicht unter „Ohne Rückmeldung“ gezählt.
+- Stattdessen zeigt die Anwendung den neutralen Zustand „—“ mit dem Hinweis „keine Rückmeldung erwartet“. Das gilt in der Kräfte-Tafel, am Arbeitsplatz, im Meldebild-Druck, in der Fragezeile und bei den Abschnittsgründen im Überblick. Der Zustand wird auch vorgelesen.
+- Die Frage „Ausfall“ zählt jetzt auch Materialausfälle mit. Die Kräfte-Tafel zeigt eine Einheit, bei der nur Material ausgefallen ist, nach dem Sprung aus dem Überblick („n Ausfall Material“) nicht mehr gedämpft an. Das gilt sowohl für Einheiten auf der Karte als auch für „Nicht eingeteilt“.
+
+### Bedienung auf dem Handy und Tablet
+
+- Die Leiste „Alarme und Eingänge“ verdeckt am Seitenende keine Bedienelemente mehr, wenn eine klebende Fußleiste der Seite darunter liegt. Das betrifft die Aktionsleiste im Befehl, die Speicherleiste, die Erfassung auf Seiten und die Erfassung im Einsatztagebuch.
+- Im Einsatztagebuch rückt die Leiste nicht mehr über „Nach oben“ und das Sammelbanner. Diese rücken stattdessen über die Leiste. Der Fokusabstand hängt damit nicht mehr vom Rollen der Seite ab.
+
+### Verwaltung und Anbindungen
+
+- Eine neue Anbindung, der noch ein Pflicht-Geheimnis fehlt, wartet jetzt still. Zuvor wurde sie sofort abgerufen und mit „Geheimnis fehlt“ angehalten, und alle Admins erhielten die Meldung „Anbindung braucht Eingriff“. Das passierte oft, bevor das Geheimnis überhaupt gesetzt werden konnte.
+- Nach jedem Schreiben eines Admins hält der Server eine aktive Anbindung ohne Pflicht-Geheimnis ohne Abrufversuch und ohne Meldung an. Das gilt beim Anlegen, beim Setzen eines anderen Geheimnisses, beim Entfernen eines Geheimnisses, beim Ändern und beim Fortsetzen. Sobald alle Pflicht-Geheimnisse gesetzt sind, läuft die Anbindung wie bisher los. Eine Migration ist nicht nötig.
+
+### Betrieb und Installation
+
+- Nachgereichte Personendaten nach einer Unterbrechung gehen bei der Nachbereitung nicht mehr verloren. Das Abräumen wartet jetzt, bis die Einträge einer nachgereichten Person vollständig gestellt sind. Das gilt auch bei gekürzter Lieferung oder Netzabriss. Es wartet höchstens 24 Stunden nach dem Nachreichen.
+
 ## [1.0.0-alpha.235](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.234...v1.0.0-alpha.235) (2026-12-17)
 
 ### Wichtige Änderungen
