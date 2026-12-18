@@ -125,6 +125,10 @@ const NICHT_STELLBAR: &str = "Lässt sich nicht als Antrag stellen.";
 /// Grund an einem Eintrag einer Kette, wenn der Einsatz hier wieder selbst geführt wird.
 pub const FUEHRUNG_GEWECHSELT: &str = "Führung gewechselt; bitte neu erfassen.";
 
+/// Grund an einem Eintrag einer Kette, wenn diese Instanz den Einsatz verwahrt (LLH-2488): Er ist
+/// abgeschlossen, neu erfassen geht nicht mehr.
+pub const EINSATZ_VERWAHRT: &str = "Einsatz verwahrt; nicht übernommen.";
+
 /// Höchstlänge des Kurzinhalts in der Liste (Zeichen).
 pub const KURZ_MAX: usize = 200;
 
@@ -589,6 +593,18 @@ impl<'a> Ketten<'a> {
             && nachreichbar_als(&z.art, &z.daten()).is_some()
             && self.ursprung(z).erledigt.as_deref() == Some("nachgereicht")
     }
+}
+
+/// Zahl der offenen Erfassungen der Bruchstelle eines Einsatzes, wie das Band sie zählt
+/// (`einsatz::bruchstelle_offen!`; LLH-2488 für den Systemeintrag der Verwahrung).
+pub async fn offene(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<i64, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT COUNT(*) FROM einsatz_bruchstelle WHERE einsatz_id = ? AND entfernt = 1 \
+         AND daten IS NOT NULL AND folge_von IS NULL AND erledigt IS NULL",
+    )
+    .bind(einsatz_id)
+    .fetch_one(&mut *conn)
+    .await?)
 }
 
 /// Die offenen Erfassungen der Bruchstelle eines Einsatzes, nach Zeit (N2). `darf` sagt je Modul,
@@ -1316,17 +1332,23 @@ async fn kette_des_einsatzes(pool: &SqlitePool, einsatz_id: i64) -> Result<bool,
             .filter(|z| ketten.wartet(z))
             .map(|z| z.id)
             .collect();
-        drop(conn);
         if wartend.is_empty() {
             return Ok(false);
         }
+        // Am verwahrten Einsatz lässt sich nichts neu erfassen (LLH-2488).
+        let grund = if super::lebensende::ist_verwahrt(&mut conn, einsatz_id).await? {
+            EINSATZ_VERWAHRT
+        } else {
+            FUEHRUNG_GEWECHSELT
+        };
+        drop(conn);
         crate::write_retry!(pool, |conn| {
             for id in &wartend {
                 sqlx::query(
                     "UPDATE einsatz_bruchstelle SET grund = ?, folge_von = NULL WHERE id = ? \
                      AND erledigt IS NULL AND antrag_id IS NULL",
                 )
-                .bind(FUEHRUNG_GEWECHSELT)
+                .bind(grund)
                 .bind(id)
                 .execute(&mut *conn)
                 .await?;

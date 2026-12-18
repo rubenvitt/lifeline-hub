@@ -1531,12 +1531,11 @@ async fn bruch(
     b
 }
 
-/// LLH-2488 (Ist-Verhalten): Bruchstelle am Hub-Spiegel, danach Verwahrung. Die Verwahrung wartet
-/// nicht auf offene Erfassungen; danach ist der Einsatz kein Spiegel mehr, das Band (und mit ihm
-/// sein Zähler und die Liste „Nicht übernommen“) verschwindet. Die Zeilen bleiben in
-/// `einsatz_bruchstelle`, die Route liefert sie weiter, Stellen scheitert (kein Abgleich mehr),
-/// Verwerfen geht, und eine wartende Kette löst sich mit `FUEHRUNG_GEWECHSELT` als weitere offene
-/// Erfassung.
+/// LLH-2488 (Weg A, Ruben 18.12.2026): Bruchstelle am Hub-Spiegel, danach Verwahrung. Die
+/// Verwahrung wartet nicht auf offene Erfassungen; sie bleiben am verwahrten Einsatz sichtbar
+/// (`bruchstelle_offen` im Kopf statt des Spiegel-Bands), lassen sich lesen und verwerfen, aber
+/// nicht mehr stellen. Der Systemeintrag der Verwahrung nennt ihre Zahl, und eine wartende Kette
+/// löst sich mit [`bruchstelle::EINSATZ_VERWAHRT`].
 #[tokio::test]
 async fn bruchstelle_am_hub_nach_der_verwahrung() {
     use crate::instanz::spiegel::bruchstelle;
@@ -1612,12 +1611,21 @@ async fn bruchstelle_am_hub_nach_der_verwahrung() {
     );
     assert_eq!(umgewandelt, Some(id));
 
-    // Hinweisband: weg, mit ihm Zähler und Liste. Der Zähler läuft im Kopf unsichtbar weiter.
+    // Kein Spiegel mehr: Statt des Spiegel-Bands nennt der Kopf die offenen Erfassungen.
     let kopf = crate::einsatz::repo::laden(&pool, id).await.unwrap();
-    assert!(kopf.spiegel.anzeige().is_none(), "kein Band ohne Spiegel");
+    assert!(kopf.spiegel.anzeige().is_none(), "kein Spiegel-Band");
+    assert_eq!(kopf.spiegel.bruchstelle_ohne_spiegel(), Some(2));
+    let vermerk: String = sqlx::query_scalar(
+        "SELECT inhalt FROM etb_eintrag WHERE einsatz_id = ? AND typ = 'system' \
+         ORDER BY id DESC LIMIT 1",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert_eq!(
-        kopf.spiegel.spiegel_bruchstelle, 2,
-        "gezählt, aber nicht gezeigt"
+        vermerk,
+        "Zur Verwahrung übernommen von Gegenstelle, 2 Änderungen nicht übernommen"
     );
     let zeilen: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM einsatz_bruchstelle WHERE einsatz_id = ?")
@@ -1626,11 +1634,11 @@ async fn bruchstelle_am_hub_nach_der_verwahrung() {
             .await
             .unwrap();
     assert_eq!(zeilen, 5, "die Verwahrung räumt die Bruchstelle nicht");
-    // Die Route (GET …/breaks) liefert die Erfassungen weiter; niemand ruft sie mehr auf.
+    // Die Liste (GET …/breaks) bleibt lesbar.
     let nachher = bruchstelle::liste(&pool, id, |_| true).await.unwrap();
     assert_eq!(ids(&nachher), vec![etb, meldung, person]);
 
-    // Stellen: kein Abgleich mehr, also kein Antrag (409).
+    // Stellen: kein Abgleich und abgeschlossen, also kein Antrag (409).
     let mut tx = pool.begin().await.unwrap();
     let gestellt = bruchstelle::stellen_tx(&mut tx, id, etb, leit).await;
     drop(tx);
@@ -1643,18 +1651,28 @@ async fn bruchstelle_am_hub_nach_der_verwahrung() {
         .await
         .unwrap();
 
-    // Die Kette stellt nichts mehr: Die Sichtung löst sich mit Grund und steht als eigene Zeile da.
+    // Die Kette stellt nichts mehr: Die Sichtung löst sich mit Grund und steht als eigene Zeile da;
+    // neu erfassen geht am verwahrten Einsatz nicht.
     let geaendert = bruchstelle::ketten_fortsetzen(&pool).await.unwrap();
     assert_eq!(geaendert, vec![id]);
     let nachher = bruchstelle::liste(&pool, id, |_| true).await.unwrap();
     assert_eq!(ids(&nachher), vec![etb, sichtung]);
     assert_eq!(
         nachher[1].grund.as_deref(),
-        Some(bruchstelle::FUEHRUNG_GEWECHSELT)
+        Some(bruchstelle::EINSATZ_VERWAHRT)
     );
     let kopf = crate::einsatz::repo::laden(&pool, id).await.unwrap();
     assert_eq!(
-        kopf.spiegel.spiegel_bruchstelle, 2,
+        kopf.spiegel.bruchstelle_ohne_spiegel(),
+        Some(2),
         "ETB-Eintrag und Sichtung"
     );
+    // Alles verworfen: nichts mehr im Kopf.
+    for b in [etb, sichtung] {
+        bruchstelle::verwerfen(&pool, id, b, leit, |_| true)
+            .await
+            .unwrap();
+    }
+    let kopf = crate::einsatz::repo::laden(&pool, id).await.unwrap();
+    assert_eq!(kopf.spiegel.bruchstelle_ohne_spiegel(), None);
 }

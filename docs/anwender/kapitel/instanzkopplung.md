@@ -857,6 +857,12 @@ Abgleich beendet oder der Einsatz abgeschlossen, bleibt
 die Liste lesbar und Verwerfen möglich; stellen lässt sich dann nichts mehr. Nach dem Löschen
 oder Schwärzen des Einsatzes ist die Liste leer.
 
+Nimmt der Hub den Einsatz in Verwahrung oder führt diese Installation ihn wieder selbst, ist er
+kein Spiegel mehr. Was dann noch offen ist, steht in einem Band „n Änderungen nicht übernommen“
+mit derselben Liste, zum Lesen und Verwerfen. Der ETB-Eintrag der Verwahrung nennt die Zahl.
+Einträge an einer Person, die noch folgen sollten, stehen am verwahrten Einsatz einzeln mit dem
+Grund „Einsatz verwahrt; nicht übernommen.“
+
 Nach der Nachbereitung löscht ein ELW seine Spiegel (siehe „Aufbewahrung“). Ein Spiegel mit
 nicht übernommenen Änderungen bleibt so lange stehen, bis jede gestellt oder verworfen ist; das
 Hinweisband nennt dann hinter der Zahl „Nachbereitung vorbei“. Die Einsatzleitung bekommt dazu

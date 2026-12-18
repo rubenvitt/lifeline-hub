@@ -961,6 +961,7 @@ pub async fn liste_fuer(
                 teilschwaerzungen: r.teilschwaerzungen,
                 einsatzleiter: r.einsatzleiter.anzeige(),
                 fuehrung: r.fuehrung.anzeige(),
+                bruchstelle_offen: r.spiegel.bruchstelle_ohne_spiegel(),
                 spiegel: r.spiegel.anzeige(),
                 ios_push_hub_gesperrt: r.ios_push_hub_gesperrt.0,
                 vermerke: Default::default(),

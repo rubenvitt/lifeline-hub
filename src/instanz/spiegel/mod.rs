@@ -93,6 +93,13 @@ impl SpiegelSpalten {
             bruchstelle: self.spiegel_bruchstelle,
         })
     }
+
+    /// Offene Erfassungen der Bruchstelle an einem Einsatz, der kein Spiegel mehr ist (LLH-2488):
+    /// nach der Verwahrung am Hub oder wenn die Instanz wieder selbst führt. Am Spiegel stehen sie
+    /// in [`EinsatzSpiegelAnzeige::bruchstelle`]; ohne offene Erfassung nichts.
+    pub fn bruchstelle_ohne_spiegel(&self) -> Option<i64> {
+        (!self.spiegel_ist && self.spiegel_bruchstelle > 0).then_some(self.spiegel_bruchstelle)
+    }
 }
 
 /// Beendet den Abgleich der Einsätze einer widerrufenen Org-Zuordnung (D14): Spiegel bleiben

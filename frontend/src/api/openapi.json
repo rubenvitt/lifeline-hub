@@ -8108,6 +8108,14 @@
           "bezeichnung": {
             "type": "string"
           },
+          "bruchstelle_offen": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Offene Erfassungen der Bruchstelle an einem Einsatz, der kein Spiegel mehr ist (LLH-2488):\nnach der Verwahrung am Hub oder wenn diese Instanz wieder selbst führt. Sie lassen sich nur\nnoch lesen und verwerfen (`GET …/breaks`, `…/discard`). Fehlt bei 0 und am Spiegel (dort\n`spiegel.bruchstelle`); in Liste und Detail dieselbe Aussage."
+          },
           "einsatzart": {
             "$ref": "#/components/schemas/Einsatzart"
           },

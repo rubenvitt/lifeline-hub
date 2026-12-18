@@ -487,6 +487,9 @@ async fn umwandeln(
     sqlx::query("INSERT OR IGNORE INTO spiegel_uebernahme (id) VALUES (1)")
         .execute(&mut *conn)
         .await?;
+    // Offene Erfassungen der Bruchstelle bleiben stehen und lassen sich am verwahrten Einsatz
+    // lesen und verwerfen (LLH-2488); der Systemeintrag nennt ihre Zahl.
+    let nicht_uebernommen = super::bruchstelle::offene(conn, id).await?;
     for k in &l.kategorien {
         if Datenkategorie::parse(&k.kategorie).is_none() {
             continue;
@@ -579,6 +582,14 @@ async fn umwandeln(
     let mut inhalt = format!("Zur Verwahrung übernommen von {}", kopplung.gegenueber_name);
     if let Some((alt, neu)) = umnummeriert {
         inhalt.push_str(&format!(" (Einsatznummer {neu}, dort {alt})"));
+    }
+    if nicht_uebernommen > 0 {
+        let wort = if nicht_uebernommen == 1 {
+            "Änderung"
+        } else {
+            "Änderungen"
+        };
+        inhalt.push_str(&format!(", {nicht_uebernommen} {wort} nicht übernommen"));
     }
     let startwert = crate::einsatz::einstellungen::etb_startwert(&mut *conn, id).await?;
     crate::etb::repo::anlegen_tx(
