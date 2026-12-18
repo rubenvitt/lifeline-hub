@@ -157,6 +157,10 @@ pub struct MeldenAnfrage {
     /// Einsätze, die er führt (er quittierte die unbekannte Meldung und verwürfe sie).
     #[serde(default)]
     pub helfer_sichtung: bool,
+    /// Schalterstand der Führung je Einsatz der meldenden Seite (`LIFELINE_FUEHRUNG`, LLH-2487).
+    /// Ein älterer Stand nennt ihn nicht: dann `None`, und die erreichte Seite zeigt „unbekannt“.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fuehrung_an: Option<bool>,
 }
 
 /// Eine Org in der Antwort.
@@ -234,6 +238,10 @@ pub struct MeldenAntwort {
     /// [`MeldenAnfrage::rollen_lesen`].
     #[serde(default)]
     pub rollen_lesen: bool,
+    /// Schalterstand der Führung je Einsatz der erreichten Seite (LLH-2487); wie
+    /// [`MeldenAnfrage::fuehrung_an`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fuehrung_an: Option<bool>,
 }
 
 /// Bytes eines Feldes der Antwort samt Namen und Trennzeichen (LLH-1871): was es vom Budget der
@@ -1107,6 +1115,7 @@ async fn melden_einmal_mit(
         rollen_lesen: rollen_lesen_melden(),
         helfer_vermittlung: crate::helfer::vermittlung::is_aktiv(),
         helfer_sichtung: crate::helfer::vermittlung::sichtung::is_aktiv(),
+        fuehrung_an: Some(fuehrung_an),
     };
     let jetzt = crate::zeit::jetzt();
     let ergebnis =
@@ -1194,6 +1203,7 @@ async fn melden_einmal_mit(
         .await?;
         repo::save_rollen_rechte(conn, kopplung.id, a.rollen_rechte).await?;
         repo::save_rollen_lesen(conn, kopplung.id, a.rollen_lesen).await?;
+        repo::save_gegenueber_fuehrung(conn, kopplung.id, a.fuehrung_an).await?;
         let ids: Vec<i64> = offen.iter().map(|o| o.id).collect();
         repo::mark_widerruf_gemeldet(conn, &ids, &jetzt).await?;
         for oa in &a.orgs {
@@ -1739,6 +1749,7 @@ pub async fn handle_meldung(
         repo::save_rollen_lesen(conn, kopplung.id, anfrage.rollen_lesen).await?;
         repo::save_helfer_vermittlung(conn, kopplung.id, anfrage.helfer_vermittlung).await?;
         repo::save_helfer_sichtung(conn, kopplung.id, anfrage.helfer_sichtung).await?;
+        repo::save_gegenueber_fuehrung(conn, kopplung.id, anfrage.fuehrung_an).await?;
         if kopplung.art() == super::InstanzKopplungArt::VorOrt {
             repo::save_tls_zertifikat_gemeldet(
                 conn,
@@ -2144,6 +2155,7 @@ pub async fn handle_meldung(
         rolle_mitarbeit: rolle_mitarbeit_melden(),
         rollen_rechte: rollen_rechte_melden(),
         rollen_lesen: rollen_lesen_melden(),
+        fuehrung_an: Some(fuehrung_an),
     })
 }
 
@@ -2282,6 +2294,7 @@ mod tests {
             rollen_lesen: true,
             helfer_vermittlung: true,
             helfer_sichtung: true,
+            fuehrung_an: Some(true),
         }
     }
 
@@ -2422,7 +2435,29 @@ mod tests {
             rolle_mitarbeit: true,
             rollen_rechte: true,
             rollen_lesen: true,
+            fuehrung_an: Some(true),
         }
+    }
+
+    /// LLH-2487: Der Schalterstand der Führung ist additiv. Ein älterer Stand nennt ihn nicht, dann
+    /// gilt er als unbekannt (`None`), nicht als Fehler; ein neuer nennt ihn in beide Richtungen.
+    #[test]
+    fn fuehrung_an_fehlt_bei_aelterem_stand() {
+        let mut alt = serde_json::to_value(anfrage(&["h/1"], &[])).unwrap();
+        alt.as_object_mut().unwrap().remove("fuehrung_an");
+        let a: MeldenAnfrage = serde_json::from_value(alt).expect("ältere Meldung lesbar");
+        assert_eq!(a.fuehrung_an, None);
+        let mut alt = serde_json::to_value(antwort(1, 0)).unwrap();
+        alt.as_object_mut().unwrap().remove("fuehrung_an");
+        let a: MeldenAntwort = serde_json::from_value(alt).expect("ältere Antwort lesbar");
+        assert_eq!(a.fuehrung_an, None);
+
+        let neu = serde_json::to_value(anfrage(&["h/1"], &[])).unwrap();
+        assert_eq!(neu["fuehrung_an"], serde_json::json!(true));
+        let mut aus = antwort(1, 0);
+        aus.fuehrung_an = Some(false);
+        let neu = serde_json::to_value(aus).unwrap();
+        assert_eq!(neu["fuehrung_an"], serde_json::json!(false));
     }
 
     #[test]

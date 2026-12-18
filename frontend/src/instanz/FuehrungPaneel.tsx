@@ -627,6 +627,15 @@ export default function FuehrungPaneel({
           {grund}
         </Typography.Paragraph>
       ))}
+      {moeglich.unbekannt.map((zeile, i) => (
+        <Typography.Paragraph
+          key={`unbekannt-${i}`}
+          style={{ color: rollen.gedaempft, marginBlock: token.marginXS }}
+          data-lfh="fuehrung-schalter-unbekannt"
+        >
+          {zeile}
+        </Typography.Paragraph>
+      ))}
       <div style={{ marginBlockStart: token.marginSM }}>
         <SpeicherFehler fehler={uebergeben.error} titel="Nicht übergeben" />
         <SpeicherFehler fehler={perCode.error} titel="Kein Code" />

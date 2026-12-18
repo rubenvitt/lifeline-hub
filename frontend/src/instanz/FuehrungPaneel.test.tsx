@@ -56,6 +56,7 @@ const akte = (teil: Partial<FuehrungAnzeige> = {}): FuehrungAnzeige => ({
       richtung: 'meldet_sich',
       art: 'standard',
       wechsel: 'nach_richtung',
+      fuehrung_an: true,
     },
   ],
   verlauf: [
@@ -96,6 +97,36 @@ describe('FuehrungPaneel (LLH-1491)', () => {
     expect(uebergebeFuehrung).not.toHaveBeenCalled();
     await bestaetigeRueckfrage('Führung übergeben');
     await waitFor(() => expect(uebergebeFuehrung).toHaveBeenCalledWith({ einsatzId: 7 }, 'k-hub'));
+  });
+
+  // LLH-2487: Gegenstelle mit Führung je Einsatz aus ist kein Ziel; unbekannt nur eine Zeile.
+  it('bietet keine Übergabe an eine Gegenstelle mit Führung je Einsatz aus', () => {
+    const hub = akte().gegenueber[0];
+    const { unmount } = renderMitProviders(
+      <FuehrungPaneel
+        fuehrung={akte({
+          gegenueber: [
+            { ...hub, fuehrung_an: false, wechsel_grund: 'Führung je Einsatz bei Hub Nord aus' },
+          ],
+        })}
+        darfBedienen
+      />,
+    );
+    expect(screen.getByText('Führung je Einsatz bei Hub Nord aus')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /übergeben/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /per Code/ })).toBeNull();
+    unmount();
+
+    renderMitProviders(
+      <FuehrungPaneel
+        fuehrung={akte({ gegenueber: [{ ...hub, fuehrung_an: undefined }] })}
+        darfBedienen
+      />,
+    );
+    expect(screen.getByText('Führung je Einsatz bei Hub Nord unbekannt')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Führung an Hub Nord übergeben' }),
+    ).toBeInTheDocument();
   });
 
   it('zeigt eine Ablehnung am Ort', async () => {

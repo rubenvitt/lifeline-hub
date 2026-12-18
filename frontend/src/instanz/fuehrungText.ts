@@ -75,8 +75,11 @@ export interface FuehrungMoeglich {
   /** Eine Gegenstelle vor Ort bittet um die Führung; die Einsatzleitung entscheidet (LLH-1678). */
   anfrageEingang: FuehrungAnzeige['anfrage_eingang'] | null;
   /** Gründe, warum die Führung zu einer Gegenstelle nicht wechselt, wo sie es sonst würde
-   *  (Gegenstelle vor Ort vor Protokoll 4, wörtlich wie die 409). */
+   *  (Gegenstelle vor Ort vor Protokoll 4, Führung je Einsatz dort aus; wörtlich wie die 409). */
   gesperrt: string[];
+  /** Gegenstellen, deren Schalter der Führung unbekannt ist (älterer Stand, LLH-2487): eine Zeile,
+   *  keine Sperre. */
+  unbekannt: string[];
 }
 
 /** Die Kopplung zur führenden Instanz ist beendet (LLH-1850): Paneel „Führung“ und Hinweisband. */
@@ -87,6 +90,21 @@ export function kopplungBeendetText(name: string): string {
 /** Grund, warum zu einer Gegenstelle vor Ort keine Führung wechselt (wörtlich wie die 409). */
 export function updateHinweis(name: string): string {
   return `${name} braucht ein Update für den Führungswechsel vor Ort.`;
+}
+
+/** Die Gegenstelle hat die Führung je Einsatz aus (LLH-2487, wörtlich wie die 409). */
+export function fuehrungAusText(name: string): string {
+  return `Führung je Einsatz bei ${name} aus`;
+}
+
+/** Diese Instanz hat die Führung je Einsatz aus, die Gegenstelle an (LLH-2487). */
+export function fuehrungNurDortText(name: string): string {
+  return `Führung je Einsatz hier aus, bei ${name} an`;
+}
+
+/** Die Gegenstelle nennt ihren Schalter nicht (älterer Stand) oder hat sich noch nicht gemeldet. */
+export function fuehrungUnbekanntText(name: string): string {
+  return `Führung je Einsatz bei ${name} unbekannt`;
 }
 
 /** Titel einer Anfrage vor Ort an dieser Instanz. */
@@ -103,18 +121,23 @@ export function fuehrungMoeglich(
   const liegtHier = f.einsatz_id != null;
   // Die Regel je Gegenüber kommt vom Server (LLH-1678, design.md D1): `nach_richtung` an einer
   // Standardkopplung, `gleichrangig` vor Ort, `gesperrt` vor Ort mit älterer Gegenstelle.
-  const grund = (g: FuehrungAnzeige['gegenueber'][number]) =>
-    g.wechsel_grund ?? updateHinweis(g.name);
-  const tragend = f.gegenueber.filter((g) => g.wechsel !== 'gesperrt');
+  type Gegenueber = FuehrungAnzeige['gegenueber'][number];
+  // Hat die Gegenstelle die Führung je Einsatz aus, übernähme sie keine Akte (LLH-2487): kein Ziel
+  // für Übergabe und Code. Den Grund nennt der Server; holen (Anfrage, Notübernahme) bleibt.
+  const aus = (g: Gegenueber) => g.fuehrung_an === false;
+  const grund = (g: Gegenueber) =>
+    g.wechsel_grund ?? (aus(g) ? fuehrungAusText(g.name) : updateHinweis(g.name));
+  const tragend = f.gegenueber.filter((g) => g.wechsel !== 'gesperrt' && !aus(g));
   const fuehrer = f.gegenueber.find((g) => g.kennung === f.fuehrer_kennung);
   const zumFuehrerGesperrt = fuehrer?.wechsel === 'gesperrt';
   const gleichrangig = fuehrer?.wechsel === 'gleichrangig';
   const wechselZumFuehrer = !f.fuehrend && !zumFuehrerGesperrt;
-  const gesperrt = frei
-    ? f.gegenueber.filter((g) => g.wechsel === 'gesperrt').map(grund)
-    : fuehrer && zumFuehrerGesperrt && !f.fuehrend
-      ? [grund(fuehrer)]
-      : [];
+  // Die Gegenüber, um die es gerade geht: als freier Führer alle Ziele, sonst der Führer.
+  const betroffen = frei ? f.gegenueber : fuehrer && !f.fuehrend ? [fuehrer] : [];
+  const gesperrt = betroffen.filter((g) => g.wechsel === 'gesperrt' || aus(g)).map(grund);
+  const unbekannt = betroffen
+    .filter((g) => g.wechsel !== 'gesperrt' && g.fuehrung_an == null)
+    .map((g) => fuehrungUnbekanntText(g.name));
   const mitBeweis =
     liegtHier && wechselZumFuehrer && (gleichrangig || f.fuehrer_richtung === 'wird_gemeldet');
   return {
@@ -134,5 +157,6 @@ export function fuehrungMoeglich(
     entscheiden: f.offen != null,
     anfrageEingang: frei ? (f.anfrage_eingang ?? null) : null,
     gesperrt,
+    unbekannt,
   };
 }

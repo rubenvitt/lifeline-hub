@@ -4844,6 +4844,11 @@ export interface components {
         FuehrungGegenueber: {
             /** @description Art der Kopplung (LLH-1497). */
             art: components["schemas"]["InstanzKopplungArt"];
+            /**
+             * @description Schalterstand der Führung je Einsatz beim Gegenüber aus seiner letzten Meldung (LLH-2487).
+             *     Fehlt = unbekannt (ein älterer Stand nennt ihn nicht); sperrt dann nichts.
+             */
+            fuehrung_an?: boolean | null;
             kennung: string;
             /** Format: int64 */
             kopplung_id: number;
@@ -4851,7 +4856,10 @@ export interface components {
             richtung: components["schemas"]["InstanzKopplungRichtung"];
             /** @description Nach welcher Regel die Führung zu diesem Gegenüber wechselt (LLH-1678, design.md D1). */
             wechsel: components["schemas"]["Wechselregel"];
-            /** @description Bei `gesperrt`: warum (Gegenstelle braucht ein Update). */
+            /**
+             * @description Warum die Führung zu diesem Gegenüber nicht wechselt: bei `gesperrt` braucht die
+             *     Gegenstelle ein Update, sonst hat sie die Führung je Einsatz aus (LLH-2487).
+             */
             wechsel_grund?: string | null;
         };
         /** @description Eine offene Übernahme gegen diese Instanz, wie die Oberfläche sie zeigt. */
@@ -5898,6 +5906,11 @@ export interface components {
             gegenueber_adresse?: string | null;
             gegenueber_fingerabdruck: string;
             /**
+             * @description Schalterstand der Führung je Einsatz beim Gegenüber aus seiner letzten Meldung (LLH-2487).
+             *     Fehlt = unbekannt: ein älterer Stand nennt ihn nicht, oder es kam noch keine Meldung.
+             */
+            gegenueber_fuehrung_an?: boolean | null;
+            /**
              * @description Meldende Seite: das Push-Relais sperrt das Gegenüber seit (UTC, LLH-2074); iOS-Push an
              *     Konten vom Hub kommt nicht an. Fehlt ohne Sperre und an der erreichten Seite.
              */
@@ -6033,6 +6046,11 @@ export interface components {
              */
             eigener_schluessel: boolean;
             fingerabdruck: string;
+            /**
+             * @description Die Führung je Einsatz ist an dieser Instanz eingeschaltet (`LIFELINE_FUEHRUNG`); die Seite
+             *     vergleicht sie mit dem Stand des Gegenübers (LLH-2487).
+             */
+            fuehrung_an: boolean;
             /**
              * @description Das Push-Relais nimmt diese Instanz nicht an (`403`, LLH-2040): seit wann, UTC. Nur mit
              *     `--ios-push`; die Verwaltung zeigt dann die Warnung.

@@ -7695,3 +7695,94 @@ async fn abgabe_beendet_offene_helfer_alarme() {
     assert_eq!(ereignis.as_str(), "helfer_alarm_ende");
     assert_eq!((ids, id), (vec![geraet], alarm));
 }
+
+/// Kopplung aus `GET /api/admin/instance` (die einzige der Org) und der eigene Schalter.
+async fn kopplung_in_uebersicht(i: &Instanz) -> (bool, Value) {
+    let (s, v) = common::anfrage(&i.app, "GET", "/api/admin/instance", &i.admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    (
+        v["fuehrung_an"].as_bool().unwrap(),
+        v["kopplungen"][0].clone(),
+    )
+}
+
+/// LLH-2487: Jede Seite nennt bei der Meldung ihren Schalter; nach der nächsten Meldung kennen
+/// beide den Stand der anderen. Ist er beim Gegenüber aus, gehen Übergabe und Code-Abgabe dorthin
+/// nicht (409 mit dem Satz, den das Paneel zeigt), das Anfragen bleibt.
+#[tokio::test]
+async fn schalter_des_gegenuebers_steht_an_der_kopplung_und_sperrt_die_uebergabe() {
+    let (hub, elw) = gekoppelt().await;
+    let (e, _) = elw_einsatz(&hub, &elw).await;
+    let (an, k) = kopplung_in_uebersicht(&elw).await;
+    assert!(an);
+    assert_eq!(k["gegenueber_fuehrung_an"], json!(true), "{k}");
+    let (_, k) = kopplung_in_uebersicht(&hub).await;
+    assert_eq!(k["gegenueber_fuehrung_an"], json!(true), "{k}");
+
+    // Am Hub ausgeschaltet: der ELW erfährt es aus der Antwort, der Hub nennt den ELW weiter an.
+    lifeline_hub::instanz::fuehrung::save_schalter(&hub.pool, false)
+        .await
+        .unwrap();
+    elw_meldet(&elw).await;
+    let (_, k) = kopplung_in_uebersicht(&elw).await;
+    assert_eq!(k["gegenueber_fuehrung_an"], json!(false), "{k}");
+    let (an, k) = kopplung_in_uebersicht(&hub).await;
+    assert!(!an);
+    assert_eq!(k["gegenueber_fuehrung_an"], json!(true), "{k}");
+
+    let f = fuehrung(&elw, e).await;
+    let g = &f["gegenueber"][0];
+    assert_eq!(g["fuehrung_an"], json!(false), "{f}");
+    let grund = lifeline_hub::instanz::fuehrung_aus_hinweis(g["name"].as_str().unwrap());
+    assert_eq!(g["wechsel_grund"], json!(grund), "{f}");
+    for pfad in ["hand-over", "code"] {
+        let (s, v) = post(
+            &elw,
+            &format!("/api/incidents/{e}/command/{pfad}"),
+            json!({"an": hub.kennung}),
+        )
+        .await;
+        assert_eq!(s, StatusCode::CONFLICT, "{pfad}: {v}");
+        assert_eq!(v["error"], json!(grund), "{pfad}: {v}");
+    }
+    assert_eq!(fuehrung(&elw, e).await["fuehrend"], true);
+
+    // Wieder an: nach der nächsten Meldung geht die Übergabe.
+    lifeline_hub::instanz::fuehrung::save_schalter(&hub.pool, true)
+        .await
+        .unwrap();
+    elw_meldet(&elw).await;
+    let (_, k) = kopplung_in_uebersicht(&elw).await;
+    assert_eq!(k["gegenueber_fuehrung_an"], json!(true), "{k}");
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/hand-over"),
+        json!({"an": hub.kennung}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// LLH-2487: Eine ältere Gegenstelle nennt den Schalter nicht. Ihr Stand gilt als unbekannt, die
+/// Übersicht lässt das Feld weg, und die Übergabe bleibt möglich.
+#[tokio::test]
+async fn unbekannter_schalter_sperrt_nichts() {
+    let (hub, elw) = gekoppelt().await;
+    let (e, _) = elw_einsatz(&hub, &elw).await;
+    sqlx::query("UPDATE instanz_kopplung SET gegenueber_fuehrung_an = NULL")
+        .execute(&elw.pool)
+        .await
+        .unwrap();
+    let (_, k) = kopplung_in_uebersicht(&elw).await;
+    assert!(k.get("gegenueber_fuehrung_an").is_none(), "{k}");
+    let f = fuehrung(&elw, e).await;
+    assert!(f["gegenueber"][0].get("fuehrung_an").is_none(), "{f}");
+    assert!(f["gegenueber"][0].get("wechsel_grund").is_none(), "{f}");
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/hand-over"),
+        json!({"an": hub.kennung}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}

@@ -743,6 +743,15 @@ ein; ohne sie bleibt jeder Einsatz an der Installation, an der er angelegt wurde
 „Führung“ fehlt. Wird sie wieder ausgeschaltet, bleibt jeder Einsatz bei der Installation, die
 ihn gerade führt.
 
+Beide Installationen nennen bei jeder Meldung, ob die Führung je Einsatz bei ihnen an ist. Ist
+sie nur an einer an, steht das spätestens nach der nächsten Meldung an der Kopplung, auf beiden
+Seiten: „Führung je Einsatz bei … aus“ oder „Führung je Einsatz hier aus, bei … an“. Im Paneel
+„Führung“ steht „Führung je Einsatz bei … aus“, und an diese Installation lässt sich die Führung
+weder übergeben noch per Code abgeben: Sie würde sie nicht annehmen, und der Einsatz hätte danach
+niemanden, der ihn führt. Anfragen und Notübernahme bleiben möglich. Nennt eine Installation mit
+älterem Stand ihren Schalter nicht, steht „Führung je Einsatz bei … unbekannt“; gesperrt wird
+dann nichts.
+
 Das Paneel „Einsätze beim Gegenüber“ unter „Instanzkopplung“ listet die Einsätze, die hier nicht
 geführt werden: die einer anderen Installation und eigene, deren Führung abgegeben ist. Es zeigt
 sie, solange die Organisation in einer aktiven Kopplung zugeordnet ist; mit dem Widerruf der

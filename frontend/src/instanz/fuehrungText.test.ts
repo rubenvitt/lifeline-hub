@@ -4,6 +4,7 @@ import {
   FUEHRUNG_ART_TEXT,
   fuehrungBeiKurz,
   fuehrungKurz,
+  fuehrungAusText,
   fuehrungMoeglich,
   anfrageEingangTitel,
   kopplungBeendetText,
@@ -190,6 +191,31 @@ describe('Führung vor Ort (LLH-1497, LLH-1678)', () => {
     expect(updateHinweis('ELW 2')).toBe(
       'ELW 2 braucht ein Update für den Führungswechsel vor Ort.',
     );
+  });
+
+  // LLH-2487: Hat die Gegenstelle die Führung je Einsatz aus, ist sie kein Ziel; unbekannt sperrt
+  // nichts und steht als Zeile da.
+  it('Gegenstelle mit Schalter aus ist kein Ziel, unbekannt nur eine Zeile', () => {
+    const aus: FuehrungGegenueber = {
+      ...vorOrt,
+      fuehrung_an: false,
+      wechsel_grund: 'Führung je Einsatz bei ELW 2 aus',
+    };
+    const m = fuehrungMoeglich(akte({ gegenueber: [{ ...hub, fuehrung_an: true }, aus] }));
+    expect(m.uebergeben.map((g) => g.name)).toEqual(['Hub Nord']);
+    expect(m.perCode.map((g) => g.name)).toEqual(['Hub Nord']);
+    expect(m.gesperrt).toEqual(['Führung je Einsatz bei ELW 2 aus']);
+    expect(m.unbekannt).toEqual([]);
+    expect(fuehrungAusText('ELW 2')).toBe('Führung je Einsatz bei ELW 2 aus');
+
+    const offen = fuehrungMoeglich(akte({ gegenueber: [{ ...hub, fuehrung_an: true }, vorOrt] }));
+    expect(offen.uebergeben.map((g) => g.name)).toEqual(['Hub Nord', 'ELW 2']);
+    expect(offen.unbekannt).toEqual(['Führung je Einsatz bei ELW 2 unbekannt']);
+
+    // Führt die Gegenstelle mit Schalter aus, bleibt das Anfragen; die Zeile nennt den Grund.
+    const geholt = fuehrungMoeglich(akte({ ...fuehrtElw2, gegenueber: [hub, aus] }));
+    expect(geholt.anfragen).toBe(true);
+    expect(geholt.gesperrt).toEqual(['Führung je Einsatz bei ELW 2 aus']);
   });
 
   it('gegen die führende Gegenstelle vor Ort: anfragen und nur mit Beweis übernehmen', () => {

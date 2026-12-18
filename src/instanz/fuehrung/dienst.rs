@@ -78,6 +78,19 @@ pub fn fordere_wechsel(g: &FuehrungGegenueber) -> Result<(), AppError> {
     }
 }
 
+/// 409, wenn diese Instanz die Führung an ein Gegenüber gäbe (Übergabe, Code), das die Führung je
+/// Einsatz aus hat (LLH-2487): Es wendet keine Akte an, und der Einsatz hätte danach niemanden,
+/// der ihn führt. Ein unbekannter Stand (ältere Gegenstelle) sperrt nicht. Holt diese Instanz die
+/// Führung (Anfrage, Notübernahme), bleibt der Weg offen.
+pub fn fordere_fuehrung_beim_gegenueber(g: &FuehrungGegenueber) -> Result<(), AppError> {
+    if g.fuehrung_an == Some(false) {
+        return Err(AppError::Conflict(crate::instanz::fuehrung_aus_hinweis(
+            &g.name,
+        )));
+    }
+    Ok(())
+}
+
 /// Grund der Sperre eines Führungswechsels an ein Gegenüber ohne eigene Einsatzrollen (LLH-2282,
 /// Entwurf §7, Entscheidung vom 07.12.2026).
 pub const EIGENE_ROLLEN_GESPERRT: &str =
@@ -311,6 +324,7 @@ pub async fn uebergeben(
         fordere_fuehrend(&a, &ich)?;
         fordere_nicht_verwahrt(conn, &a).await?;
         let g = gegenueber(conn, &a, an).await?;
+        fordere_fuehrung_beim_gegenueber(&g)?;
         fordere_rollen_rechte(conn, &a, &g).await?;
         // Übergeben wird nur, was das Gegenüber vollständig hat (LLH-1641, E4); sonst entstünde
         // ohne Not eine Bruchstelle.
@@ -366,6 +380,7 @@ pub async fn code_abgeben(
                 "Per Code gibt nur die Seite ab, die sich meldet.".into(),
             ));
         }
+        fordere_fuehrung_beim_gegenueber(&g)?;
         fordere_rollen_rechte(conn, &a, &g).await?;
         let epoche = Epoche::naechste([&a.epoche()], &ich.kennung);
         let schluessel = erklaerung::abgabe_schluessel(&c, &a.kennung, &epoche);

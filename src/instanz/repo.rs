@@ -56,6 +56,9 @@ pub struct KopplungZeile {
     /// Erreichte Seite: das ELW nimmt vermittelte Sichtungen der Helfer-App an (LLH-2450,
     /// ADR-0184).
     pub gegenueber_helfer_sichtung: bool,
+    /// Beide Seiten: `LIFELINE_FUEHRUNG` des Gegenübers aus seiner letzten Meldung bzw.
+    /// Meldeantwort (LLH-2487); `None` = unbekannt (ein älterer Stand nennt ihn nicht).
+    pub gegenueber_fuehrung_an: Option<bool>,
 }
 
 impl KopplungZeile {
@@ -82,7 +85,8 @@ const KOPPLUNG_SPALTEN: &str = "id, gegenueber_kennung, gegenueber_schluessel, g
      naechste_meldung_at, angebahnt_at, erstellt_at, gegenueber_age_empfaenger, \
      gegenueber_datentraeger_verschluesselt, art, tls_zertifikat, tls_zertifikat_gemeldet, \
      gegenueber_hinweise, gegenueber_web_push, gegenueber_ios_push, gegenueber_ios_push_gesperrt_seit, \
-     gegenueber_rolle_mitarbeit, gegenueber_helfer_vermittlung, gegenueber_helfer_sichtung";
+     gegenueber_rolle_mitarbeit, gegenueber_helfer_vermittlung, gegenueber_helfer_sichtung, \
+     gegenueber_fuehrung_an";
 
 /// Eine Org-Zuordnung einer Kopplung.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -911,6 +915,25 @@ pub async fn save_helfer_sichtung(
     Ok(())
 }
 
+/// Beide Seiten: Schalterstand der Führung je Einsatz beim Gegenüber aus seiner Meldung bzw.
+/// Meldeantwort (LLH-2487). `None` (ein älterer Stand nennt ihn nicht) schreibt „unbekannt“.
+pub async fn save_gegenueber_fuehrung(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    an: Option<bool>,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE instanz_kopplung SET gegenueber_fuehrung_an = ? \
+         WHERE id = ? AND gegenueber_fuehrung_an IS NOT ?",
+    )
+    .bind(an)
+    .bind(kopplung_id)
+    .bind(an)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
 /// Meldende Seite: Ergebnis eines Meldeversuchs. Bei Erfolg (`fehler = None`) beginnt der Abstand
 /// wieder von vorn, sonst verdoppelt er sich bis zur Obergrenze (design.md D4).
 pub async fn save_meldeversuch(
@@ -1319,6 +1342,10 @@ pub struct InstanzKopplungAnzeige {
     /// Konten vom Hub kommt nicht an. Fehlt ohne Sperre und an der erreichten Seite.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gegenueber_ios_push_gesperrt_seit: Option<String>,
+    /// Schalterstand der Führung je Einsatz beim Gegenüber aus seiner letzten Meldung (LLH-2487).
+    /// Fehlt = unbekannt: ein älterer Stand nennt ihn nicht, oder es kam noch keine Meldung.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gegenueber_fuehrung_an: Option<bool>,
 }
 
 crate::wire_enum::wire_enum! {
@@ -1578,6 +1605,7 @@ fn to_anzeige(k: KopplungZeile, o: OrgZeile, konten_mit_geheimnis: i64) -> Insta
         art: k.art(),
         zertifikat: None,
         gegenueber_ios_push_gesperrt_seit,
+        gegenueber_fuehrung_an: k.gegenueber_fuehrung_an,
         richtung: k
             .richtung()
             .unwrap_or(InstanzKopplungRichtung::WirdGemeldet),

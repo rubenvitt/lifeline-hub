@@ -26,10 +26,11 @@ ab da nur noch liest. Dann führt niemand.
      „Führung an … übergeben“ und „Führung per Code … abgeben“ für dieses Ziel entfallen.
    - Gegenüber **unbekannt**: Zeile „Führung je Einsatz bei ‹Gegenüber› unbekannt“, die Knöpfe
      bleiben (eine ältere Gegenstelle kann den Schalter an haben; heute geht der Wechsel auch).
-3. **Server sperrt mit**: Übergabe, Abgabe per Code und das Zusagen einer wartenden Anfrage an ein
-   Gegenüber mit gemeldetem Schalter aus enden mit 409 und demselben Satz
-   („Führung je Einsatz bei ‹Gegenüber› aus“). Anfrage und Notübernahme (diese Instanz holt die
-   Führung) bleiben offen, wie bei der Rollensperre (LLH-2282).
+3. **Server sperrt mit**: Übergabe und Abgabe per Code an ein Gegenüber mit gemeldetem Schalter
+   aus enden mit 409 und demselben Satz („Führung je Einsatz bei ‹Gegenüber› aus“). Anfrage und
+   Notübernahme (diese Instanz holt die Führung) bleiben offen, wie bei der Rollensperre
+   (LLH-2282). Eine wartende Anfrage braucht keine eigene Sperre: Anfragen kann nur eine
+   Gegenstelle mit Schalter an (ohne ihn sind die Routen 404).
 
 Nach der nächsten Meldung (Vorgabe alle 60 s) zeigen beide Seiten den neuen Stand.
 
@@ -60,8 +61,9 @@ Nach der nächsten Meldung (Vorgabe alle 60 s) zeigen beide Seiten den neuen Sta
   - `InstanzKopplungAnzeige.gegenueber_fuehrung_an: Option<bool>` (fehlt = unbekannt).
   - `FuehrungGegenueber.fuehrung_an: Option<bool>` und, bei `Some(false)`, `wechsel_grund` mit
     dem Satz oben (der Grund kommt vom Server wie heute bei `gesperrt`).
-- **Sperre** (`dienst.rs`): `fordere_wechsel` prüft zusätzlich `fuehrung_an == Some(false)` und
-  antwortet mit 409 und `fuehrung_aus_hinweis(name)`.
+- **Sperre** (`dienst.rs`): `fordere_fuehrung_beim_gegenueber` neben `fordere_rollen_rechte` in
+  `uebergeben` und `code_abgeben`, 409 mit `fuehrung_aus_hinweis(name)`. `fordere_wechsel` bleibt
+  unverändert, weil es auch den Weg zum Führer (Anfrage, Notübernahme) prüft.
 - **Frontend**: `kopplungHinweise` (instanzText.ts) bekommt den eigenen Schalter; Texte in
   `fuehrungText.ts`; `fuehrungMoeglich` filtert Ziele mit `fuehrung_an === false` aus
   `uebergeben`/`perCode` und nimmt ihren Grund in `gesperrt` auf, unbekannte als eigene Zeile.

@@ -12007,6 +12007,13 @@
             "$ref": "#/components/schemas/InstanzKopplungArt",
             "description": "Art der Kopplung (LLH-1497)."
           },
+          "fuehrung_an": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Schalterstand der Führung je Einsatz beim Gegenüber aus seiner letzten Meldung (LLH-2487).\nFehlt = unbekannt (ein älterer Stand nennt ihn nicht); sperrt dann nichts."
+          },
           "kennung": {
             "type": "string"
           },
@@ -12029,7 +12036,7 @@
               "string",
               "null"
             ],
-            "description": "Bei `gesperrt`: warum (Gegenstelle braucht ein Update)."
+            "description": "Warum die Führung zu diesem Gegenüber nicht wechselt: bei `gesperrt` braucht die\nGegenstelle ein Update, sonst hat sie die Führung je Einsatz aus (LLH-2487)."
           }
         }
       },
@@ -14638,6 +14645,13 @@
           "gegenueber_fingerabdruck": {
             "type": "string"
           },
+          "gegenueber_fuehrung_an": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Schalterstand der Führung je Einsatz beim Gegenüber aus seiner letzten Meldung (LLH-2487).\nFehlt = unbekannt: ein älterer Stand nennt ihn nicht, oder es kam noch keine Meldung."
+          },
           "gegenueber_ios_push_gesperrt_seit": {
             "type": [
               "string",
@@ -14939,6 +14953,7 @@
           "lan_entdeckung",
           "eigener_schluessel",
           "datentraeger_bestaetigt",
+          "fuehrung_an",
           "kopplungen",
           "schluessel"
         ],
@@ -14953,6 +14968,10 @@
           },
           "fingerabdruck": {
             "type": "string"
+          },
+          "fuehrung_an": {
+            "type": "boolean",
+            "description": "Die Führung je Einsatz ist an dieser Instanz eingeschaltet (`LIFELINE_FUEHRUNG`); die Seite\nvergleicht sie mit dem Stand des Gegenübers (LLH-2487)."
           },
           "ios_push_relais_gesperrt_seit": {
             "type": [
