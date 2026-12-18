@@ -1,3 +1,24 @@
+## [1.0.0-alpha.238](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.237...v1.0.0-alpha.238) (2026-12-18)
+
+### Wichtige Änderungen
+
+- **Datenbankmigration:** Dieses Release enthält eine Migration (0474). Sie speichert an jeder Instanzkopplung den Schalterstand der Gegenstelle.
+- **Erweiterte Meldung zwischen Instanzen:** Beide Seiten übermitteln bei der Meldung nun ihren Schalter `LIFELINE_FUEHRUNG`. Die Angabe ist additiv. Fehlt sie, gilt der Stand der Gegenstelle als unbekannt.
+- **Übergabe und Code-Abgabe gesperrt:** Beide Vorgänge werden abgelehnt (Fehler 409), wenn bei der Gegenstelle der Schalter ausgeschaltet ist.
+- **Erweiterter Kopf des Einsatzes:** Er enthält jetzt zusätzlich die Zahl offener Erfassungen der Bruchstelle.
+
+### Führung und Instanzkopplung
+
+- Auf der Seite „Instanzkopplung“ und im Paneel „Führung“ ist nun sichtbar, wenn der Schalter der Führung nur an einer der beiden Seiten eingeschaltet ist.
+- Die Übergabe der Führung und die Abgabe eines Codes an eine Gegenstelle mit ausgeschaltetem Schalter sind gesperrt. So scheitert der Vorgang nicht erst auf der Gegenseite.
+
+### Spiegel und Verwahrung
+
+- Offene Erfassungen der Bruchstelle bleiben auch nach der Verwahrung eines Einsatzes sichtbar. Das gilt ebenso, wenn ein Einsatz wieder selbst geführt wird und keinen Spiegel mehr hat.
+- Solche Erfassungen erscheinen im Band „n Änderungen nicht übernommen“ mit derselben Liste wie bisher. Sie lassen sich lesen und verwerfen, ein Antrag ist nicht nötig.
+- Der Systemeintrag der Verwahrung nennt die Zahl der offenen Erfassungen.
+- Gelöste Ketteneinträge am verwahrten Einsatz tragen den Grund „Einsatz verwahrt; nicht übernommen.“
+
 ## [1.0.0-alpha.237](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.236...v1.0.0-alpha.237) (2026-12-18)
 
 ### Meldungen, Aufträge und Befehle

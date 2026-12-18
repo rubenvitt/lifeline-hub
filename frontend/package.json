@@ -1,7 +1,7 @@
 {
   "name": "lifeline-hub-frontend",
   "private": true,
-  "version": "1.0.0-alpha.237",
+  "version": "1.0.0-alpha.238",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
