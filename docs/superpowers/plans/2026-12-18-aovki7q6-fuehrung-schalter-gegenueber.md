@@ -9,11 +9,11 @@ Entwurf: `docs/superpowers/specs/2026-12-18-aovki7q6-fuehrung-schalter-gegenuebe
 - [x] API: `InstanzUebersicht.fuehrung_an`, `InstanzKopplungAnzeige.gegenueber_fuehrung_an`,
       `FuehrungGegenueber.fuehrung_an` samt `wechsel_grund`
 - [x] Sperre `fordere_fuehrung_beim_gegenueber` in Übergabe und Code-Abgabe (409)
-- [ ] Integrationstests `tests/instanz_fuehrung.rs`: Stand nach der Meldung auf beiden Seiten,
+- [x] Integrationstests `tests/instanz_fuehrung.rs`: Stand nach der Meldung auf beiden Seiten,
       409 bei aus, wieder an geht; unbekannt sperrt nichts
-- [ ] openapi.json und types.generated.ts neu erzeugen
+- [x] openapi.json und types.generated.ts neu erzeugen
 - [x] Frontend: `fuehrungSchalterZeile`/`kopplungHinweise`, `fuehrungMoeglich` (aus = gesperrt,
       unbekannt = Zeile), Paneel-Zeile; Vitest
 - [x] Kapitel „Instanzkopplung“, Abschnitt „Führung je Einsatz“
-- [ ] Gates: `check-all.sh --geaendert --ohne-e2e` bzw. gezielte Läufe (siehe PR „Geprüft“)
-- [ ] Bilder der Änderung (Kopplungszeile, Paneel)
+- [x] Gates: `check-all.sh --geaendert --ohne-e2e` bzw. gezielte Läufe (siehe PR „Geprüft“)
+- [x] Bilder der Änderung (Kopplungszeile, Paneel)
