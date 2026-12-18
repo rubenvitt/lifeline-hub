@@ -39,7 +39,15 @@
    `scroll-margin` an den ZIELEN frei (`index.css`), das hier bleibt, wie es war. Die
    Befehlsseite zeigt den Sprung NICHT — gemessen am 25.09.2026 bei 390 px in `kompakt` und
    `handschuh`: Feld oben fokussiert, dann „Entwurf speichern" in der Leiste angeklickt,
-   scrollY blieb 0. */
+   scrollY blieb 0.
+
+   Die Leiste „Alarme und Eingänge“ am Handschirm (LLH-2521) steht über der Aktionsleiste; es
+   gilt das Größere aus beiden Abständen. Die Regel ist wortgleich die Grundregel in `index.css`:
+   diese Datei lädt danach und gilt, sobald der Befehlsentwurf einmal geladen war, auf jeder Seite
+   (im ETB gemessen). Wer eine der beiden ändert, ändert beide. */
 :root {
-  scroll-padding-block-end: var(--lfh-befehl-fokusabstand, 0px);
+  scroll-padding-block-end: max(
+    var(--lfh-befehl-fokusabstand, 0px),
+    var(--lfh-handy-leiste-fokusabstand, 0px) - var(--lfh-etb-fokusabstand, 0px)
+  );
 }

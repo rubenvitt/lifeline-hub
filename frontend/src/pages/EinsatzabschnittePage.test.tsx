@@ -2319,6 +2319,14 @@ describe('EinsatzabschnittePage · Umhängen (LFH-1212)', () => {
       expect(zustand('Süd')).toBe('frei');
       expect(zustand('Nord')).toBe('gesperrt');
       expect(zustand('Nord-Ost')).toBe('gesperrt');
+      // Das Ziel unter dem Zeiger ist lesbar markiert; e2e lässt erst darauf los (LLH-2588).
+      const darueber = (name: string) =>
+        within(screen.getByRole('tree'))
+          .getByText(name)
+          .closest('[data-lfh="gliederung-ziel"]')
+          ?.getAttribute('data-darueber');
+      await waitFor(() => expect(darueber('Süd')).toBe('ja'));
+      expect(darueber('Nord')).toBeNull();
       loslassen();
 
       await waitFor(() =>

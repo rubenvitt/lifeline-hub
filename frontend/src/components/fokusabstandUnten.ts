@@ -41,6 +41,13 @@ export const FOKUSABSTAND_ERFASSUNG = '--lfh-erfassung-fokusabstand';
  */
 export const FOKUSABSTAND_ERFASSUNG_SEITE = '--lfh-erfassung-seite-fokusabstand';
 /**
+ * Leiste „Alarme und Eingänge“ am Handschirm (LLH-2521, `alarm/HandyLeiste.tsx`): Abstand ihrer
+ * Oberkante vom unteren Rand. Sie steht fest über dem Rand und über jeder unteren Leiste der
+ * Seite; `index.css` nimmt je Regel das Größere aus diesem und dem Abstand der Seite. Gesetzt,
+ * solange sie etwas zu zeigen hat, auch eingeklappt.
+ */
+export const FOKUSABSTAND_HANDY_LEISTE = '--lfh-handy-leiste-fokusabstand';
+/**
  * Kurzzeile der Ausgabeansicht (LLH-1504), dieselbe Messung für die OBERE Kante: rückwärts
  * getabbt rollt der Browser ein Ziel an den oberen Rand, unter die klebende Zeile mit Soll,
  * ausgegeben und fehlt. `scroll-padding-block-start` am Scrollport (`index.css`), wie beim Rahmen

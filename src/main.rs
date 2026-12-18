@@ -767,6 +767,23 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             "Fachebene NINA abgeschaltet (--nina false): kein Abruf bei warnung.bund.de"
         );
     }
+    // LLH-2523: nur die e2e-Suite schaltet das Wetter-Doppel zu; ein Release-Binary startet damit
+    // nicht (wie `--ausgang-testzusteller`).
+    if config.wetter_doppel {
+        match fachebenen.mit_wetter_doppel() {
+            Some(fe) => {
+                fachebenen = fe;
+                tracing::warn!(
+                    "Wetter: Doppel aktiv (--wetter-doppel), kein Abruf bei Bright Sky, keine \
+                     amtlichen Warnungen"
+                );
+            }
+            None => {
+                eprintln!("--wetter-doppel gibt es nur in Debug-Builds.");
+                std::process::exit(2);
+            }
+        }
+    }
     // Der kurz getimeboxte Fachebenen-Client holt auch das Katalog-Manifest (wie `offline_katalog`).
     let auto_aktualisierung = lifeline_hub::karte::auto_aktualisierung::AutoAktualisierung::neu(
         auto_vorgabe,

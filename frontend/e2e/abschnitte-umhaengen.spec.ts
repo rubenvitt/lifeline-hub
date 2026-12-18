@@ -43,6 +43,21 @@ async function ueberAbschnitt(page: Page, einsatzId: string, id: number) {
   return liste.find((a) => a.id === id)?.ueber_abschnitt_id ?? null;
 }
 
+/**
+ * Loslassen erst, wenn das Ziel unter dem Zeiger steht wie für eine Person: gefüllt markiert
+ * (`data-darueber`, LLH-2588). dnd-kit rechnet das Ziel erst im Render nach der Bewegung aus und
+ * hält es über einen Effekt fest; das Loslassen liest den zuletzt festgehaltenen Stand. Unter Last
+ * kam das `mouseup` vor diesem Render an: der Zug endete über keinem Ziel und änderte nichts.
+ *
+ * Gegenprobe: den letzten Schritt auf die Wurzelzone und das Loslassen ohne Pause per CDP
+ * (`Input.dispatchMouseEvent`) senden → kein PATCH, West bleibt unter Süd; mit dem Warten hier
+ * dazwischen geht der Umhang durch.
+ */
+async function lasseLosUeber(page: Page, ziel: Locator) {
+  await expect(ziel).toHaveAttribute('data-darueber', 'ja');
+  await page.mouse.up();
+}
+
 /** Mausgeste vom Griff auf das Ziel, in Schritten, damit dnd-kit die Bewegung sieht. */
 async function ziehe(page: Page, quelle: Locator, ziel: Locator) {
   const a = (await quelle.boundingBox())!;
@@ -50,7 +65,7 @@ async function ziehe(page: Page, quelle: Locator, ziel: Locator) {
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 16 });
-  await page.mouse.up();
+  await lasseLosUeber(page, ziel);
 }
 
 const ziel = (page: Page, id: number) =>
@@ -142,7 +157,7 @@ test('Gliederung: der verschobene Abschnitt zieht wieder und nimmt selbst einen 
   expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('');
   const w = (await wurzel.boundingBox())!;
   await page.mouse.move(w.x + w.width / 2, w.y + w.height / 2, { steps: 12 });
-  await page.mouse.up();
+  await lasseLosUeber(page, wurzel);
   await expect.poll(() => ueberAbschnitt(page, einsatzId, west)).toBeNull();
   // Nord-Ost hängt weiter unter West und zieht mit; Nord bleibt oben.
   expect(await ueberAbschnitt(page, einsatzId, ost)).toBe(west);

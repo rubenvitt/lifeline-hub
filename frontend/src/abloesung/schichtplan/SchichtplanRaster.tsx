@@ -155,6 +155,8 @@ const RAND_PX = 24;
  * sie reichen nicht über Kopf oder Menüs der Seite.
  */
 const EBENE = { jetzt: 1, block: 2, schatten: 3, titel: 4 } as const;
+/** Linke Kante eines Blocks: die Farbe der Ampel steht breiter als die übrigen Kanten. */
+const BLOCK_KANTE_LINKS = 3;
 
 const AMPEL_TON: Record<Ampel, StatusTon> = {
   besetzt: 'normal',
@@ -758,7 +760,7 @@ function BlockKachel({
         // Ohne Kurzform: `border` neben `borderLeftWidth` warnt React beim Wechsel der Farbe.
         borderStyle: 'solid',
         borderColor: ton.kante,
-        borderWidth: '1px 1px 1px 3px',
+        borderWidth: `1px 1px 1px ${BLOCK_KANTE_LINKS}px`,
         outline: isOver ? `2px solid ${rollen.bedien}` : undefined,
         outlineOffset: 1,
         boxShadow: laeuft ? `inset 0 0 0 1px ${ton.kante}` : undefined,
@@ -766,7 +768,9 @@ function BlockKachel({
         color: ton.text,
         opacity: gezogen ? 0.4 : 1,
         cursor: darfSchreiben ? 'grab' : 'pointer',
-        overflow: 'hidden',
+        // `clip` statt `hidden`: Der Block schneidet ab, ohne selbst Rollbereich zu werden. Sonst
+        // bezöge sich die stehende Beschriftung auf ihn statt auf das Raster (LLH-2610).
+        overflow: 'clip',
         textAlign: 'left',
         display: 'flex',
         flexDirection: 'column',
@@ -798,7 +802,21 @@ function BlockKachel({
         </span>
       ) : null}
       {breite < KURZ_BLOCK_PX ? null : (
-        <>
+        // Rollt der Anfang eines langen Blocks unter die Postenspalte, bleibt die Beschriftung an
+        // ihrem Rand stehen, bis das Ende des Blocks sie mitnimmt (LLH-2610). So breit wie ihr
+        // Inhalt, sonst hätte sie im Block keinen Platz zum Wandern.
+        <span
+          data-lfh="schichtplan-block-beschriftung"
+          style={{
+            position: 'sticky',
+            left: TITEL_BREITE + BLOCK_KANTE_LINKS + token.paddingXS,
+            alignSelf: 'flex-start',
+            display: 'flex',
+            flexDirection: 'column',
+            minWidth: 0,
+            maxWidth: '100%',
+          }}
+        >
           <span style={{ ...schriftStil('meta'), whiteSpace: 'nowrap' }}>
             {zeit} · {block.ampelWort}
           </span>
@@ -815,7 +833,7 @@ function BlockKachel({
           >
             {block.text}
           </span>
-        </>
+        </span>
       )}
       {kanten.anfang && <span aria-hidden="true" style={kanteStil('left')} />}
       {kanten.ende && <span aria-hidden="true" style={kanteStil('right')} />}

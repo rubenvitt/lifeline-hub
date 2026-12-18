@@ -84,7 +84,12 @@ function canDrop(
     : canDropEinheit({ abschnitt_id: drag.abschnittId }, zielId);
 }
 
-/** Rahmen eines Ziels während des Zugs: gestrichelt frei, gefüllt unter dem Zeiger, sonst keiner. */
+/**
+ * Rahmen eines Ziels während des Zugs: gestrichelt frei, gefüllt unter dem Zeiger, sonst keiner.
+ * Die gefüllte Form steht in derselben Runde, in der dnd-kit das Ziel für das Loslassen festhält;
+ * `data-darueber` macht sie für e2e lesbar (LLH-2588): wer vorher loslässt, lässt über keinem Ziel
+ * los.
+ */
 function useDropStil(frei: boolean, darueber: boolean, laeuft: boolean): CSSProperties {
   const { rollen } = useRollen();
   if (!laeuft) return {};
@@ -163,6 +168,7 @@ export function DropKnoten({
       data-lfh="gliederung-ziel"
       data-abschnitt={abschnitt.id}
       data-ziel={drag === null ? undefined : frei ? 'frei' : 'gesperrt'}
+      data-darueber={isOver ? 'ja' : undefined}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -197,6 +203,7 @@ export function ObersteEbeneDropZone({ abschnitte }: { abschnitte: readonly Eins
       ref={setNodeRef}
       data-lfh="gliederung-wurzel"
       data-ziel={frei ? 'frei' : 'gesperrt'}
+      data-darueber={isOver ? 'ja' : undefined}
       style={{
         display: 'flex',
         alignItems: 'center',
