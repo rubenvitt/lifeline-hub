@@ -1906,14 +1906,15 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        // Bestätigt und eskaliert (LLH-2476): die Bestätigung räumt die Eskalation, zählt nicht.
+        // Bestätigt und eskaliert (LLH-2476): zählt nicht. Die Bestätigung räumt den Merker sonst
+        // selbst; gesetzt wird er danach, damit beide Regeln den Fall wirklich sehen.
         pflicht_ueberfaellig(&pool, ids[3]).await;
+        bestaetige(&pool, 1, e, ids[3], b, "2026-06-12 09:45:00")
+            .await
+            .unwrap();
         sqlx::query("UPDATE meldung SET eskaliert = 1 WHERE id = ?")
             .bind(ids[3])
             .execute(&pool)
-            .await
-            .unwrap();
-        bestaetige(&pool, 1, e, ids[3], b, "2026-06-12 09:45:00")
             .await
             .unwrap();
         // Pflicht ohne Frist (LLH-2476): nie abgelaufen, also nicht überfällig.
