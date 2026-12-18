@@ -228,6 +228,52 @@ async fn ruhende_einheit_meldet_nicht_und_neues_eintreffen_startet_die_frist() {
     );
 }
 
+/// LLH-2612, Vertrag mit dem Client: eine Einheit ohne jede Rückmeldung steht genau dann in
+/// `seit_eintreffen`, wenn der Server von ihr eine Rückmeldung erwartet. Nie eingetroffen oder
+/// ohne Rückmeldung entlassen steht sie in keiner Liste; der Client zeigt sie dann neutral
+/// („keine Rückmeldung erwartet“), und der Server meldet sie nie als überfällig.
+#[tokio::test]
+async fn ohne_pflicht_steht_in_keiner_liste_und_meldet_nie() {
+    use lifeline_hub::meldung::rueckmeldung::ueberfaellige_melden;
+    let w = welt().await;
+    let eingetroffen = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
+    let nur_alarmiert = einheit_bilden(&w.app, &w.admin, w.einsatz, "2. Zug").await;
+    let entlassen = einheit_bilden(&w.app, &w.admin, w.einsatz, "3. Zug").await;
+    w.zeitachse(eingetroffen, "eintreffen", "2026-12-03 08:00:00")
+        .await;
+    w.zeitachse(entlassen, "eintreffen", "2026-12-03 08:00:00")
+        .await;
+    w.zeitachse(entlassen, "entlassung", "2026-12-03 08:30:00")
+        .await;
+
+    let (s, v) = anfrage(
+        &w.app,
+        "GET",
+        &format!("/api/incidents/{}/reports/check-ins", w.einsatz),
+        &w.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["einheiten"].as_array().unwrap().is_empty(), "{v}");
+    let seit: Vec<i64> = v["seit_eintreffen"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["einheit_id"].as_i64().unwrap())
+        .collect();
+    assert_eq!(seit, vec![eingetroffen], "{v}");
+    assert!(!seit.contains(&nur_alarmiert) && !seit.contains(&entlassen));
+
+    // Dieselbe Regel im Takt: nur der eingetroffene Zug wird überfällig.
+    assert_eq!(
+        ueberfaellige_melden(&w.pool, &w.live, t("2026-12-03 12:00:00")).await,
+        1
+    );
+    let zeilen = w.zeilen("rueckmeldung_ueberfaellig").await;
+    assert!(zeilen.iter().all(|z| z.3 == eingetroffen), "{zeilen:?}");
+}
+
 // ── 1b: Dienst zu lang ──────────────────────────────────────────────────────────────────────────
 
 /// Spec „Dienst zu lang“: erst echt über dem Höchstdienst (Vorgabe 12 h) ein Eingang an die

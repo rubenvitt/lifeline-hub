@@ -60,6 +60,11 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   die Route schreibende Anfragen treffen kann (LLH-2190, ADR-0141): Playwright reicht `Origin`
   weiter, aber kein `Sec-Fetch-Site`, und hinter dem Vite-Proxy weist die Herkunftsprüfung den
   Umweg mit 403 ab.
+- **Die echte Antwort eines Umwegs geht mit ihrem Körper raus** (`body: await antwort.body()`
+  bzw. `json`), nie allein als `fulfill({ response })` (LLH-2519): sonst liest Playwright den
+  Körper erst beim Ausliefern aus `context.request`, und den leert `context.close()` am Testende
+  vor dem Schließen der Seite. Ein Handler, der genau dann ausliefert, macht den grünen Test mit
+  „Fetch response has been disposed“ rot.
 - **Der Admin ist Betreiber** (LLH-2222, ADR-0135): das e2e-Backend startet mit
   `--betreiber admin`. Ohne die Angabe verlöre der Admin Datenträger, Anmeldewege und
   Karten-Registry, sobald eine Spec eine zweite Org anlegt (`e2e/einsatz-spiegel.spec.ts`).
@@ -149,3 +154,11 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   Verbindungsprüfung der Matrix-Anbindung erreicht keinen Homeserver, eine gestörte Anbindung hält
   den Versand nicht auf. Das Fax-Doppel meldet ein Fax bei der ersten Abfrage (30 s nach der
   Übergabe) als gesendet.
+- **Der e2e-Server fragt kein echtes Wetter** (LLH-2523): `playwright.config.ts` startet ihn mit
+  `--wetter-doppel` (nur Debug-Build, `src/wetter/doppel.rs`). Jeder verortete Einsatz bekommt
+  dann dasselbe ruhige Wetter: Warnzelle „Musterstadt“, **keine Warnung**, trockene Vorhersage,
+  Messung von vor zehn Minuten. Ohne das ging der Server an Bright Sky, und eine amtliche Warnung
+  des Tages stand als Alarm „Unwetterwarnung“ in Alarmzone und Handy-Leiste. Ein Spec stellt das
+  Wetter also nicht mehr nur, um eine Warnung loszuwerden. Braucht er eine Warnung oder andere
+  Werte, stellt er sie selbst über `page.route` auf `/api/incidents/{id}/weather`
+  (`e2e/wetter-pegel.spec.ts`, `wetterStub` in `e2e/gate1-ueberlauf.spec.ts`).

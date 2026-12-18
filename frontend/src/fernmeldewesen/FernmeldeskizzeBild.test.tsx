@@ -1145,6 +1145,44 @@ describe('Fernmeldeskizze — Ziehen (5.2, 6.2, 7.3)', () => {
   });
 });
 
+// ── „Neu anordnen“ und die ruhige Fläche (LLH-2524) ─────────────────────────────────────────
+
+describe('Fernmeldeskizze — „Neu anordnen“ gilt sofort (LLH-2524)', () => {
+  const rechteckX = (key: string) =>
+    Number(element(key)!.querySelector(':scope > rect')!.getAttribute('x'));
+
+  it('ein Halten, das vor dem nachgezogenen Netz beginnt, hält nicht die verworfene Lage', async () => {
+    const user = userEvent.setup();
+    const auto = plaetze(netz()).get('ab-1')!;
+    const n = netz();
+    const verschoben: Fernmeldenetz = {
+      ...n,
+      lage: new Map([
+        ['ab-1', { element: 'ab-1', x: auto.x + 16, y: auto.y, breite: null, version: 1 }],
+      ]),
+    };
+    const { aktionen, neu } = bild(verschoben);
+    expect(rechteckX('ab-1')).toBe(auto.x + 16);
+
+    await user.click(screen.getByRole('button', { name: 'Neu anordnen' }));
+    const frage = await screen.findByRole('dialog', { name: 'Neu anordnen?' });
+    await user.click(within(frage).getByRole('button', { name: 'Neu anordnen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Neu anordnen?' })).toBeNull());
+    expect(aktionen!.neuAnordnen).toHaveBeenCalledTimes(1);
+
+    // Der Cache trägt schon den verworfenen Stand, das Netz der Seite zieht erst mit dem nächsten
+    // Takt nach (TanStack Query meldet `setQueryData` per setTimeout). Kommt der Zeiger in dieser
+    // Lücke auf die Fläche (im Browser: der Dialog verschwindet unter dem stehenden Zeiger), hält
+    // sie an.
+    const flaeche = document.querySelector('[data-lfh="skizze-flaeche"]')!;
+    fireEvent.pointerEnter(flaeche, { pointerType: 'mouse' });
+    expect(rechteckX('ab-1'), 'schon vor dem Nachziehen im Auto-Layout').toBe(auto.x);
+
+    neu({ ...n, lage: new Map() });
+    expect(rechteckX('ab-1'), 'nach dem Nachziehen im Auto-Layout').toBe(auto.x);
+  });
+});
+
 // ── Rechte und Geräte ────────────────────────────────────────────────────────────────────────
 
 describe('Fernmeldeskizze — Übersicht unter dem Mindestmaßstab (LFH-1038 D3, D4)', () => {

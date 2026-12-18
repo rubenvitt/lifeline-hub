@@ -266,6 +266,18 @@ function rueckmeldungVon(bezugId: number, faelligInMin: number): LetzteRueckmeld
   };
 }
 
+/** Eingetroffen, ohne je zurückgemeldet zu haben; die Frist ab dem Eintreffen läuft (LLH-2277). */
+function eingetroffenOhneRueckmeldung(...einheitIds: number[]): Rueckmeldungen {
+  return {
+    ...KEINE_RUECKMELDUNGEN,
+    seit_eintreffen: einheitIds.map((einheit_id) => ({
+      einheit_id,
+      eintreffen_at: wire(dayjs().subtract(10, 'minute')),
+      faellig_at: wire(dayjs().add(50, 'minute')),
+    })),
+  };
+}
+
 let drucke: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
@@ -918,6 +930,7 @@ describe('KraefteuebersichtPage — Ausfall an einem Mittel ohne Einheit (LLH-24
 describe('KraefteuebersichtPage — Rückmeldung am Hinweis erfassen (LLH-2274)', () => {
   it('„Keine Rückmeldung“ auf der Karte öffnet die vorbelegte Erfassung', async () => {
     mitEinheit();
+    vi.mocked(holeRueckmeldungen).mockResolvedValue(eingetroffenOhneRueckmeldung(20));
     setup();
     const z = await warteAufZeile('eh-20');
     const knopf = await waitFor(() =>
@@ -933,6 +946,7 @@ describe('KraefteuebersichtPage — Rückmeldung am Hinweis erfassen (LLH-2274)'
   it('abgeschlossen: gesperrt mit Grund, die Karte bleibt Text', async () => {
     mitEinheit();
     vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, status: 'abgeschlossen' });
+    vi.mocked(holeRueckmeldungen).mockResolvedValue(eingetroffenOhneRueckmeldung(20));
     setup();
     const z = await warteAufZeile('eh-20');
     await waitFor(() =>
@@ -940,6 +954,21 @@ describe('KraefteuebersichtPage — Rückmeldung am Hinweis erfassen (LLH-2274)'
         'Keine Rückmeldung',
       ),
     );
+    expect(within(z).queryByRole('button', { name: /Rückmeldung 1. Zug erfassen/ })).toBeNull();
+  });
+
+  it('nicht eingetroffen: neutraler Strich, kein Hinweis, kein Knopf (LLH-2612)', async () => {
+    mitEinheit();
+    setup();
+    const z = await warteAufZeile('eh-20');
+    const wert = await waitFor(() => {
+      const w = z.querySelector<HTMLElement>('[data-lfh="einheit-rueckmeldung"]');
+      expect(w).toHaveAttribute('data-zustand', 'ohne_pflicht');
+      return w!;
+    });
+    expect(wert).toHaveTextContent('—');
+    expect(wert).toHaveAttribute('title', 'keine Rückmeldung erwartet');
+    expect(within(z).queryByText('Keine Rückmeldung')).toBeNull();
     expect(within(z).queryByRole('button', { name: /Rückmeldung 1. Zug erfassen/ })).toBeNull();
   });
 });
@@ -1597,7 +1626,7 @@ describe('KraefteuebersichtPage — Fragezeile (LLH-2540)', () => {
   it('eine Rückmeldung in der Frist steht im Fuß der Karte und zählt nicht unter „Ohne Rückmeldung“', async () => {
     mitFreiUndGebunden();
     vi.mocked(holeRueckmeldungen).mockResolvedValue({
-      ...KEINE_RUECKMELDUNGEN,
+      ...eingetroffenOhneRueckmeldung(22),
       einheiten: [rueckmeldungVon(20, 50)],
     });
     setup();
@@ -1607,12 +1636,21 @@ describe('KraefteuebersichtPage — Fragezeile (LLH-2540)', () => {
     await waitFor(() => expect(fragenZahl(rm)).toHaveTextContent('1'));
   });
 
-  it('„Ohne Rückmeldung“ zählt Einheiten ohne Rückmeldung in Alarm', async () => {
+  it('„Ohne Rückmeldung“ zählt eingetroffene Einheiten ohne Rückmeldung in Alarm', async () => {
     mitFreiUndGebunden();
+    vi.mocked(holeRueckmeldungen).mockResolvedValue(eingetroffenOhneRueckmeldung(20, 22));
     setup();
     const rm = await frage('Ohne Rückmeldung');
     await waitFor(() => expect(fragenZahl(rm)).toHaveTextContent('2'));
     expect(rm).toHaveAttribute('data-ton', 'alarm');
+  });
+
+  it('„Ohne Rückmeldung“ zählt nicht eingetroffene Einheiten nicht (LLH-2612)', async () => {
+    mitFreiUndGebunden();
+    vi.mocked(holeRueckmeldungen).mockResolvedValue(eingetroffenOhneRueckmeldung(22));
+    setup();
+    const rm = await frage('Ohne Rückmeldung');
+    await waitFor(() => expect(fragenZahl(rm)).toHaveTextContent('1'));
   });
 
   it('403 auf Meldungen: „Ohne Rückmeldung“ gesperrt mit Grund, nie 0', async () => {

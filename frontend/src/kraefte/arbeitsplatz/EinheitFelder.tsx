@@ -13,9 +13,13 @@ import type { Einstufung, LaufendeDauer } from '../zeitachse';
 import type { ReactNode } from 'react';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import { useUhr } from '../../abloesung/useUhr';
-import { MELDEWEG_WORT } from '../../meldungen/rueckmeldung';
+import {
+  istRueckmeldungAlarm,
+  MELDEWEG_WORT,
+  RUECKMELDUNG_WORT,
+} from '../../meldungen/rueckmeldung';
 import type { RueckmeldungAnzeige } from '../meldebildRaster';
-import { rueckmeldungText } from '../meldebild/einheitenSpalten';
+import { rueckmeldungText, RueckmeldungWert } from '../meldebild/einheitenSpalten';
 import { RueckmeldungKnopf, type RueckmeldungErfassen } from './Ausweg';
 
 /** Wert der Wahl „ohne“ in den Menüs (ein Menüschlüssel ist Text). */
@@ -176,10 +180,16 @@ function RueckmeldungFeld({
       <span
         data-lfh="einheit-rueckmeldung"
         style={{
-          color: anzeige && anzeige.zustand !== 'aktuell' ? rollen.alarmText : undefined,
+          color: anzeige && istRueckmeldungAlarm(anzeige.zustand) ? rollen.alarmText : undefined,
         }}
+        data-zustand={anzeige?.zustand}
+        title={anzeige?.zustand === 'ohne_pflicht' ? RUECKMELDUNG_WORT.ohne_pflicht : undefined}
       >
-        {anzeige ? rueckmeldungText(anzeige, jetzt) : '—'}
+        {anzeige ? (
+          <RueckmeldungWert zustand={anzeige.zustand} text={rueckmeldungText(anzeige, jetzt)} />
+        ) : (
+          '—'
+        )}
         {letzte &&
           `, ${zeitKurz(letzte.ereigniszeit, konventionen)} · ${MELDEWEG_WORT[letzte.meldeweg]}`}
       </span>

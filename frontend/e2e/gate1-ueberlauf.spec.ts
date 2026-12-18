@@ -562,7 +562,10 @@ async function gate1Vorbereiten(
   return einsatzId;
 }
 
-/** Wetter per Stub, sonst ginge das Backend an Bright Sky. Langer Gemeindename als Stoff. */
+/**
+ * Wetter per Stub: Warnung, langer Gemeindename und breite Vorhersage als Stoff. Das Doppel des
+ * e2e-Servers liefert nur ruhiges Wetter ohne Warnung (LLH-2523).
+ */
 async function wetterStub(page: Page, einsatzId: string) {
   await page.route(`**/api/incidents/${einsatzId}/weather`, (route) =>
     route.fulfill({

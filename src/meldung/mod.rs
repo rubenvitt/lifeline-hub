@@ -312,8 +312,10 @@ pub struct RueckmeldungSeitEintreffen {
     pub faellig_at: String,
 }
 
-/// Antwort von `GET …/reports/check-ins` (LFH-610). Einheiten ohne Eintrag haben
-/// noch nie zurückgemeldet. Die Abschnittsliste enthält nur DIREKT an den Abschnitt
+/// Antwort von `GET …/reports/check-ins` (LFH-610). Einheiten ohne Eintrag in `einheiten` haben
+/// noch nie zurückgemeldet; steht eine davon auch nicht in `seit_eintreffen`, erwartet niemand
+/// eine Rückmeldung von ihr (nie eingetroffen, oder ohne Rückmeldung abgelöst bzw. entlassen) und
+/// der Client zeigt sie neutral (LLH-2612). Die Abschnittsliste enthält nur DIREKT an den Abschnitt
 /// gebundene Meldungen; die Rückmeldung über den Teilbaum rechnet der Client aus beiden.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct RueckmeldungenAnzeige {
@@ -321,8 +323,9 @@ pub struct RueckmeldungenAnzeige {
     pub frist_min: i64,
     pub einheiten: Vec<LetzteRueckmeldung>,
     pub abschnitte: Vec<LetzteRueckmeldung>,
-    /// Einheiten ohne jede Rückmeldung, die eingetroffen sind (LLH-2277). Eine Einheit steht
-    /// höchstens in einer der beiden Listen `einheiten` und `seit_eintreffen`.
+    /// Einheiten ohne jede Rückmeldung, die eingetroffen sind (LLH-2277): genau die ohne
+    /// Rückmeldung, von denen der Server eine erwartet (`meldung::rueckmeldung::pflichten`). Eine Einheit
+    /// steht höchstens in einer der beiden Listen `einheiten` und `seit_eintreffen`.
     pub seit_eintreffen: Vec<RueckmeldungSeitEintreffen>,
 }
 

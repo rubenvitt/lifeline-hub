@@ -3,7 +3,8 @@ import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import { dauer, relativ } from '../../anzeige/dauer';
-import { schriftStil, useRollen } from '../../components/instrument';
+import { NUR_VORLESER, schriftStil, useRollen } from '../../components/instrument';
+import { istRueckmeldungAlarm, RUECKMELDUNG_WORT } from '../../meldungen/rueckmeldung';
 import type { RasterZeile, RueckmeldungAnzeige } from '../meldebildRaster';
 
 /**
@@ -24,8 +25,12 @@ function echteEinheit(z: RasterZeile): boolean {
   return z.art === 'einheit' && z.einheitId != null;
 }
 
-/** „vor 12 min“, „überfällig 40 min“, „Keine Rückmeldung“; nie ein „—“ ohne Wort. */
+/**
+ * „vor 12 min“, „überfällig 40 min“, „Keine Rückmeldung“; „—“ nur ohne Rückmeldepflicht
+ * (LLH-2612), dann trägt {@link RueckmeldungKurz} das Wort für Vorleser und Tooltip.
+ */
 export function rueckmeldungText(r: RueckmeldungAnzeige, jetzt: Dayjs): string {
+  if (r.zustand === 'ohne_pflicht') return '—';
   if (r.zustand === 'keine') return 'Keine Rückmeldung';
   if (r.zustand === 'ueberfaellig')
     return r.seitMin != null ? `überfällig ${dauer(r.seitMin, { tage: true })}` : 'überfällig';
@@ -47,7 +52,7 @@ export function RueckmeldungKurz({
   if (zustand === 'fehler') return <span style={{ color: rollen.gedaempft }}>nicht abrufbar</span>;
   const r = jeZeile.get(z.key);
   if (zustand === 'laden' || !r) return <span style={{ color: rollen.gedaempft }}>…</span>;
-  const problem = r.zustand !== 'aktuell';
+  const problem = istRueckmeldungAlarm(r.zustand);
   const text = rueckmeldungText(r, ctx.jetzt);
   // Ein Hinweis trägt seinen Ausweg (LLH-2274): der Wert selbst öffnet die Erfassung.
   if (problem && ctx.onRueckmeldung) {
@@ -84,8 +89,26 @@ export function RueckmeldungKurz({
         color: problem ? rollen.alarmText : rollen.text2,
         whiteSpace: 'nowrap',
       }}
+      title={r.zustand === 'ohne_pflicht' ? RUECKMELDUNG_WORT.ohne_pflicht : undefined}
     >
-      {text}
+      <RueckmeldungWert zustand={r.zustand} text={text} />
     </span>
+  );
+}
+
+/** Der Text; ohne Rückmeldepflicht der Strich, das Wort für Vorleser daneben (LLH-2612). */
+export function RueckmeldungWert({
+  zustand,
+  text,
+}: {
+  zustand: RueckmeldungAnzeige['zustand'];
+  text: string;
+}) {
+  if (zustand !== 'ohne_pflicht') return <>{text}</>;
+  return (
+    <>
+      <span aria-hidden>{text}</span>
+      <span style={NUR_VORLESER}>{RUECKMELDUNG_WORT.ohne_pflicht}</span>
+    </>
   );
 }

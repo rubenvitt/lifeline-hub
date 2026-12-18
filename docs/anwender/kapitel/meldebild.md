@@ -397,7 +397,9 @@ letzte älter als die Frist, steht im Fuß der Karte in Rot „überfällig“ m
 Ablauf der Frist, und die Einheit zählt unter „Ohne Rückmeldung“. Hat sich eine Einheit noch
 nie zurückgemeldet, läuft die Frist ab ihrem Eintreffen im laufenden Einsatzabschnitt der
 Kräfte-Zeitachse: bis zum Ablauf steht „Keine Rückmeldung“, danach „überfällig“ wie nach einer
-Rückmeldung. Ohne Eintreffen, etwa nur alarmiert, bleibt es bei „Keine Rückmeldung“. Die Frist beträgt
+Rückmeldung. Ohne Eintreffen, etwa nur alarmiert, erwartet niemand eine Rückmeldung: im Fuß der
+Karte steht ein grauer Strich „—“, und die Einheit zählt nicht unter „Ohne Rückmeldung“. Ebenso
+steht eine Einheit, die abgelöst oder entlassen wurde, ohne sich je zurückzumelden. Die Frist beträgt
 60 Minuten, solange nichts anderes eingestellt ist. Einsatzverwaltung und Führungspersonal ändern sie
 in den Einstellungen des Einsatzes unter „Verhalten & Automatik“, Feld „Rückmeldefrist Einheiten
 (Minuten)“. In der Verwaltung unter „Einsatz-Vorgaben“ steht dasselbe Feld als Vorgabe der
