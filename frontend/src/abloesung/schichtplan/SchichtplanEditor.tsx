@@ -10,7 +10,7 @@ import {
 import { App, Button, Flex, Spin } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { listeQualifikationen } from '../../api/qualifikationen';
 import { globalKeys } from '../../api/queryKeys';
 import type {
@@ -282,8 +282,13 @@ export default function SchichtplanEditor<P>({
   // Blöcke bleiben lesbar, kein Schreibweg an ihnen geht hinaus.
   const zeileGesperrt = (b: SchichtplanBlock) =>
     zeilen.find((z) => z.schluessel === postenSchluessel(b.posten))?.gesperrt != null;
-  const zeitText = (ms: number) => uhrzeit(dayjs(ms), konventionen);
-  const zeitraumText = (von: number, bis: number) => blockZeitraum(von, bis, konventionen);
+  // Stabil je Konvention: das Raster zeichnet Achse und Blöcke nur neu, wenn sie sich ändern
+  // (LLH-2474); sonst zeichnete jeder Zugbeginn eine Jahresplanung ganz neu.
+  const zeitText = useCallback((ms: number) => uhrzeit(dayjs(ms), konventionen), [konventionen]);
+  const zeitraumText = useCallback(
+    (von: number, bis: number) => blockZeitraum(von, bis, konventionen),
+    [konventionen],
+  );
   // Über 24 h (LLH-2424, `frontend/AGENTS.md`, „Drei Sorten Grenze“): ein Zug mit einer solchen
   // Dauer wird nicht gesendet, sondern steht als Rückfrage über dem Raster. Ein weiterer Zug, ein
   // Dialog und der Wechsel auf einen anderen Reiter räumen sie; ein anderer Plan hängt den Editor
@@ -323,10 +328,13 @@ export default function SchichtplanEditor<P>({
     });
   };
   const listeZeit = adapter.liste?.formatZeit;
-  const markeText = (ms: number) => {
-    const u = uhrzeit(dayjs(ms), konventionen);
-    return /^00:?00$/.test(u) ? datum(dayjs(ms), konventionen) : u;
-  };
+  const markeText = useCallback(
+    (ms: number) => {
+      const u = uhrzeit(dayjs(ms), konventionen);
+      return /^00:?00$/.test(u) ? datum(dayjs(ms), konventionen) : u;
+    },
+    [konventionen],
+  );
 
   const onAnlegen = (zeile: string, von: number, bis: number) => {
     const posten = postenEingabe(zeile);

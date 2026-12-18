@@ -270,12 +270,21 @@ export function markenSchritt(pxStunde: number, mindestAbstand = 56): number {
 /**
  * Volle Stunden der Anzeigezone in der Spanne, alle `schritt` Stunden (Wanduhr 0, 2, 4 … bei 2).
  * Über eine Umstellung der Uhr hinweg zählt die Wanduhr, nicht die Dauer.
+ *
+ * Die Marken reichen über die ganze Spanne, ohne feste Obergrenze (LLH-2474): Blöcke dürfen
+ * beliebig weit außerhalb einer Planung liegen, und die Achse reicht so weit wie das Raster. Die
+ * Schleife endet, weil die Spanne endlich ist; eine nicht endliche Spanne hat keine Marken.
+ *
+ * Die Zone wird je Tag gelesen, nicht je Stunde (eine Jahresplanung hat rund 8.800 Stunden): hat
+ * die Zone am Anfang und am Ende eines Tagesstücks denselben Versatz, zählt die Wanduhr darin
+ * einfach weiter. Nur ein Stück mit Umstellung wird Stunde für Stunde gelesen.
  */
 export function stundenMarken(
   spanne: Spanne,
   zone: string | null | undefined,
   schritt: number,
 ): number[] {
+  if (!Number.isFinite(spanne.von) || !Number.isFinite(spanne.bis)) return [];
   const z = effektiveZone(zone);
   const inZone = (ms: number) => (z ? dayjs(ms).tz(z) : dayjs(ms));
   const marken: number[] = [];
@@ -283,9 +292,16 @@ export function stundenMarken(
   // Rückstellung doppelt über dieselbe Stunde.
   let t = inZone(spanne.von).startOf('hour').valueOf();
   if (t < spanne.von) t += STUNDE_MS;
-  // Sicher gegen Endlosschleifen: höchstens eine Marke je Stunde.
-  for (let i = 0; i < 24 * 400 && t <= spanne.bis; i++, t += STUNDE_MS) {
-    if (inZone(t).hour() % schritt === 0) marken.push(t);
+  while (t <= spanne.bis) {
+    const ende = Math.min(t + 23 * STUNDE_MS, spanne.bis);
+    const anfang = inZone(t);
+    if (anfang.utcOffset() === inZone(ende).utcOffset()) {
+      for (let h = anfang.hour(); t <= ende; t += STUNDE_MS, h = (h + 1) % 24) {
+        if (h % schritt === 0) marken.push(t);
+      }
+    } else {
+      for (; t <= ende; t += STUNDE_MS) if (inZone(t).hour() % schritt === 0) marken.push(t);
+    }
   }
   return marken;
 }
