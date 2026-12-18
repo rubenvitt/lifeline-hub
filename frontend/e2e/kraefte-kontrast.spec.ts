@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { anmeldenPerApi } from './anmelde-kern';
+import { eintreffenBuchen } from './meldebild-kern';
 
 /** Echte StatusTags auf Karten-/Tabellengrund, einschließlich DB-Freitext. Keine
  * Tokenimporte: getComputedStyle liefert Vordergrund und die komponierten Flächen.
@@ -351,6 +352,8 @@ for (const modus of ['light', 'dark'] as const) {
       const einheit = await post(page, `${basis}/units`, { name: `Messeinheit ${i + 1}` });
       const z = await page.request.put(`${basis}/units/${einheit}/vehicles/${id}`);
       expect(z.ok(), await z.text()).toBeTruthy();
+      // Eingetroffen: erst dann erwartet die Lage eine Rückmeldung (LLH-2612).
+      await eintreffenBuchen(page, einsatzId, einheit);
     }
 
     await page.evaluate((m) => localStorage.setItem('lifeline-hub.theme', m), modus);
@@ -372,7 +375,8 @@ for (const modus of ['light', 'dark'] as const) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', modus);
     const tafel = page.locator('[data-lfh="kraefte-tafel"]');
     await expect(tafel.locator('[data-lfh="tafel-karte"]')).toHaveCount(3);
-    // Keine Einheit hat je zurückgemeldet: die Frage zählt drei, jede Karte trägt den Hinweis.
+    // Alle drei sind eingetroffen, keine hat je zurückgemeldet: die Frage zählt drei, jede Karte
+    // trägt den Hinweis.
     const ohneRueckmeldung = page.locator('[data-lfh="frage"][data-frage="rueckmeldung"]');
     await expect(ohneRueckmeldung.locator('[data-lfh="frage-zahl"]')).toHaveText('3');
     await pruefe(

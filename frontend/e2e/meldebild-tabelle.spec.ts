@@ -4,6 +4,7 @@ import {
   anmelden,
   arbeitsplatzMittel,
   einsatzAnlegen,
+  eintreffenBuchen,
   oeffneArbeitsplatz,
   seedeKraefte,
   seedKraeftebaum,
@@ -66,7 +67,8 @@ test('Kräfte bei 390 px: „Nicht eingeteilt“ ohne Querlauf, „Ansehen“ ö
 
 /**
  * NACHWEIS 2 — die Fragezeile bricht um, statt waagerecht zu scrollen (1024 px). Gesät werden
- * Personal und vier Einheiten mit je einem Fahrzeug; keine hat je zurückgemeldet.
+ * Personal und vier eingetroffene Einheiten mit je einem Fahrzeug; keine hat je zurückgemeldet
+ * (ohne Eintreffen gälte keine Rückmeldepflicht, LLH-2612).
  */
 test('Fragezeile bricht bei 1024 px um statt waagerecht zu scrollen', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -86,6 +88,7 @@ test('Fragezeile bricht bei 1024 px um statt waagerecht zu scrollen', async ({ p
     const eid = ((await einheit.json()) as { id: number }).id;
     const zu = await page.request.put(`/api/incidents/${einsatzId}/units/${eid}/vehicles/${ef}`);
     expect(zu.ok(), `Zuordnung ${i}: ${zu.status()}`).toBeTruthy();
+    await eintreffenBuchen(page, einsatzId, eid);
   }
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
 
@@ -132,6 +135,7 @@ test('Karten: lange Namen ohne Überlauf, Rückmeldung je Rolle und Leserecht', 
     const eid = ((await einheit.json()) as { id: number }).id;
     const zu = await page.request.put(`/api/incidents/${einsatzId}/units/${eid}/vehicles/${ef}`);
     expect(zu.ok(), `Zuordnung ${i}: ${zu.status()}`).toBeTruthy();
+    await eintreffenBuchen(page, einsatzId, eid);
   }
 
   const pruefe = async (wer: string, rueckmeldungLesbar: boolean) => {

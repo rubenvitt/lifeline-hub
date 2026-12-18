@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { anmelden, einsatzAnlegen, tafelKarte } from './meldebild-kern';
+import { anmelden, einsatzAnlegen, eintreffenBuchen, tafelKarte } from './meldebild-kern';
 
 /**
  * Ein Hinweis trägt seinen Ausweg (LLH-2274, `frontend/AGENTS.md`, „Rückwege und Fehler“):
  * Der Hinweis „Keine Rückmeldung“ an der Karte der Tafel öffnet über „Rückmeldung erfassen“ die
  * vorbelegte Erfassung (LLH-2540). Gespeichert löst die Rückmeldung den Hinweis auf: der Fuß der
  * Karte zeigt „gerade eben“, der Hinweis verschwindet. Nur im Browser: der echte Server zählt die
- * Meldung als Rückmeldung.
+ * Meldung als Rückmeldung. Die Einheit ist eingetroffen: ohne Eintreffen gilt keine
+ * Rückmeldepflicht und es gibt keinen Hinweis (LLH-2612).
  */
 test('Rückmeldung erfassen löst „Keine Rückmeldung“ auf', async ({ page }) => {
   await anmelden(page);
@@ -16,6 +17,7 @@ test('Rückmeldung erfassen löst „Keine Rückmeldung“ auf', async ({ page }
   });
   expect(antwort.ok(), await antwort.text()).toBeTruthy();
   const zug = ((await antwort.json()) as { id: number }).id;
+  await eintreffenBuchen(page, einsatzId, zug);
 
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
   const karte = tafelKarte(page, `eh-${zug}`);

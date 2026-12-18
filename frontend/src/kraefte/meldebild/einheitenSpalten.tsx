@@ -105,10 +105,12 @@ export function RueckmeldungWert({
   text: string;
 }) {
   if (zustand !== 'ohne_pflicht') return <>{text}</>;
+  // `position: relative` hält das absolut gesetzte Vorleserwort in der Karte: ohne eigenen
+  // Bezugsrahmen entkäme es dem quer rollenden Tafelbereich und weitete die Seite auf (390 px).
   return (
-    <>
+    <span style={{ position: 'relative' }}>
       <span aria-hidden>{text}</span>
       <span style={NUR_VORLESER}>{RUECKMELDUNG_WORT.ohne_pflicht}</span>
-    </>
+    </span>
   );
 }
