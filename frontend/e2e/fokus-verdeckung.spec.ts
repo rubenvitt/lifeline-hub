@@ -2991,6 +2991,72 @@ for (const dichte of ['kompakt', 'handschuh']) {
 }
 
 /**
+ * Dieselbe Regel an den übrigen klebenden Fußleisten einer Seite (LLH-2614, Ruben 18.12.2026:
+ * alle Seitenleisten am Dokumentende): Erfassung auf einer Seite (Aufnahme) und Speicherleiste
+ * (Einsatz-Einstellungen „Allgemein“). Vorwärts und rückwärts kein Ziel ganz hinter einer
+ * stehenden Fläche, und ganz unten liegt das letzte Ziel vor der Fußleiste über der Leiste.
+ */
+for (const seite of [
+  { name: 'Aufnahme', pfad: 'personen/aufnahme', fuss: 'erfassung-fuss-seite' },
+  { name: 'Einstellungen „Allgemein“', pfad: 'einstellungen/allgemein', fuss: 'speicherleiste' },
+]) {
+  for (const dichte of ['kompakt', 'handschuh']) {
+    test(`${seite.name} (LLH-2614): kein Ziel hinter der Leiste „Alarme und Eingänge“ am Seitenende bei 390px, ${dichte}, vorwärts und rückwärts`, async ({
+      page,
+    }) => {
+      test.setTimeout(150_000);
+      await ohneDevtoolsKnopf(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await anmelden(page);
+      const einsatzId = await einsatzAnlegenPerApi(page, `Fokus Fuß Leiste ${Date.now()}`);
+      await ladeInDichte(page, `/einsaetze/${einsatzId}/${seite.pfad}`, dichte);
+      const fuss = page.locator(`[data-lfh="${seite.fuss}"]`);
+      await expect(fuss).toBeVisible();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      const leiste = await handyLeisteMitEingang(page, einsatzId);
+
+      const ziele = await markiereTabZiele(page.getByRole('main'));
+      const markiert = page.getByRole('main').locator('[data-e2e-fokus]');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await markiert.first().focus();
+      await page.keyboard.press('Shift+Tab');
+      const vor = await pruefeFokusVerdeckung(page, ziele.length + 2);
+      expect(vor.verdeckt, `vorwärts:\n${vor.verdeckt.join('\n')}`).toEqual([]);
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await markiert.last().focus();
+      await page.keyboard.press('Tab');
+      const zurueck = await pruefeFokusVerdeckung(page, ziele.length + 2, 'Shift+Tab');
+      expect(zurueck.verdeckt, `rückwärts:\n${zurueck.verdeckt.join('\n')}`).toEqual([]);
+
+      // Ganz unten: das letzte Ziel vor der Fußleiste liegt über der Leiste, nicht in ihrem
+      // Streifen, und die Fußleiste klebt weiter am unteren Rand.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(leiste).toBeVisible();
+      const lage = await page.evaluate((sel) => {
+        const f = document.querySelector(sel)!;
+        const davor = [...document.querySelectorAll<HTMLElement>('main [data-e2e-fokus]')].filter(
+          (z) => !f.contains(z) && f.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_PRECEDING,
+        );
+        const z = davor[davor.length - 1];
+        const k = document.querySelector('[data-lfh="handy-leiste"]')!.getBoundingClientRect();
+        return {
+          ziel: z?.getAttribute('data-e2e-fokus') ?? null,
+          unten: z?.getBoundingClientRect().bottom ?? 0,
+          leisteOben: k.top,
+          fussUnten: f.getBoundingClientRect().bottom,
+          fenster: innerHeight,
+        };
+      }, `[data-lfh="${seite.fuss}"]`);
+      expect(lage.ziel, 'Vorbedingung: ein Ziel vor der Fußleiste').not.toBeNull();
+      expect(lage.unten, JSON.stringify(lage)).toBeLessThanOrEqual(lage.leisteOben + 0.5);
+      expect(lage.fussUnten, JSON.stringify(lage)).toBeGreaterThan(lage.fenster - 40);
+    });
+  }
+}
+
+/**
  * ETB (LLH-2614): „Nach oben“ erscheint erst nach dem Rollen. Rückte die Leiste über den Knopf,
  * galt beim Tab, der ihn einblendet, noch der alte Abstand, und ein Ziel lag einmal hinter ihr
  * (gemessen „Aktionen zu Eintrag 21“ bei 661).
