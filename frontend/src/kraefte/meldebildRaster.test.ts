@@ -21,7 +21,7 @@ import { staerkeText } from '../anzeige/staerke';
 import { verdichte } from './kraeftebild';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { rueckmeldungJeEinheit } from '../meldungen/rueckmeldung';
+import { rueckmeldungJeEinheit, seitEintreffenJeEinheit } from '../meldungen/rueckmeldung';
 import type {
   Auftrag,
   Einheit,
@@ -903,36 +903,48 @@ describe('Rückmeldung je Rasterzeile', () => {
     meldeweg: 'funk',
     faellig_at,
   });
-  /** E1 in der Frist, E2 überfällig, E3 nie zurückgemeldet. */
+  /**
+   * E1 in der Frist, E2 überfällig, E3 eingetroffen und nie zurückgemeldet (Frist ab dem
+   * Eintreffen läuft noch), E4 nie eingetroffen und nie zurückgemeldet (LLH-2612).
+   */
   const DATEN: Rueckmeldungen = {
     frist_min: 60,
-    seit_eintreffen: [],
+    seit_eintreffen: [
+      { einheit_id: 3, eintreffen_at: '2026-09-22 11:30:00', faellig_at: '2026-09-22 12:30:00' },
+    ],
     einheiten: [rm(1, '2026-09-22 12:30:00'), rm(2, '2026-09-22 11:59:00')],
     abschnitte: [],
   };
   const raster = baueMeldebildRaster(
     eingabe({
-      einheiten: [eh(1, null), eh(2, null), eh(3, null)],
+      einheiten: [eh(1, null), eh(2, null), eh(3, null), eh(4, null)],
       // Ein Fahrzeug ohne Einheit erzeugt die synthetische Zeile „Ohne Einheit".
       fahrzeuge: [fz(9, 1, null), fz(10, null, null)],
     }),
   );
   const zeile = (key: string) => raster.find((z) => z.key === key)!;
   const je = rueckmeldungJeEinheit(DATEN);
+  const seit = seitEintreffenJeEinheit(DATEN);
 
   it('unterscheidet in der Frist, überfällig und nie zurückgemeldet', () => {
-    expect(rueckmeldungDerZeile(zeile('eh-1'), je, JETZT)).toEqual({
+    expect(rueckmeldungDerZeile(zeile('eh-1'), je, JETZT, seit)).toEqual({
       zustand: 'aktuell',
       letzte: DATEN.einheiten[0],
       seitMin: null,
     });
-    expect(rueckmeldungDerZeile(zeile('eh-2'), je, JETZT)).toEqual({
+    expect(rueckmeldungDerZeile(zeile('eh-2'), je, JETZT, seit)).toEqual({
       zustand: 'ueberfaellig',
       letzte: DATEN.einheiten[1],
       seitMin: 1,
     });
-    expect(rueckmeldungDerZeile(zeile('eh-3'), je, JETZT)).toEqual({
+    expect(rueckmeldungDerZeile(zeile('eh-3'), je, JETZT, seit)).toEqual({
       zustand: 'keine',
+      letzte: null,
+      seitMin: null,
+    });
+    // Ohne Eintreffen erwartet niemand eine Rückmeldung, wie der Server (LLH-2612).
+    expect(rueckmeldungDerZeile(zeile('eh-4'), je, JETZT, seit)).toEqual({
+      zustand: 'ohne_pflicht',
       letzte: null,
       seitMin: null,
     });
@@ -940,28 +952,29 @@ describe('Rückmeldung je Rasterzeile', () => {
 
   it('schlägt mit der Uhr um, ohne neue Daten', () => {
     const spaeter = dayjs.utc('2026-09-22 12:31:00');
-    expect(rueckmeldungDerZeile(zeile('eh-1'), je, spaeter)?.zustand).toBe('ueberfaellig');
+    expect(rueckmeldungDerZeile(zeile('eh-1'), je, spaeter, seit)?.zustand).toBe('ueberfaellig');
   });
 
   it('„Ohne Einheit" und Mittelzeilen tragen keine Rückmeldung — auch nicht „keine"', () => {
-    expect(rueckmeldungDerZeile(zeile(OHNE_EINHEIT_SCHLUESSEL), je, JETZT)).toBeNull();
+    expect(rueckmeldungDerZeile(zeile(OHNE_EINHEIT_SCHLUESSEL), je, JETZT, seit)).toBeNull();
     const mittel = zeile('eh-1').children![0];
     expect(mittel.art).toBe('fahrzeug');
-    expect(rueckmeldungDerZeile(mittel, je, JETZT)).toBeNull();
+    expect(rueckmeldungDerZeile(mittel, je, JETZT, seit)).toBeNull();
   });
 
   it('tönt überfällig und nie, nicht aber in der Frist oder ohne Anzeige', () => {
     const urteil = (key: string) =>
-      istRueckmeldungProblem(rueckmeldungDerZeile(zeile(key), je, JETZT));
+      istRueckmeldungProblem(rueckmeldungDerZeile(zeile(key), je, JETZT, seit));
     expect(urteil('eh-1')).toBe(false);
     expect(urteil('eh-2')).toBe(true);
     expect(urteil('eh-3')).toBe(true);
+    expect(urteil('eh-4')).toBe(false);
     expect(istRueckmeldungProblem(null)).toBe(false);
   });
 
   it('begründet die Tönung mit einem Grund je Rückmeldungszustand, überfällig mit Dauer', () => {
     const gruende = (key: string, jetzt = JETZT) =>
-      toenungsGruende(zeile(key), rueckmeldungDerZeile(zeile(key), je, jetzt));
+      toenungsGruende(zeile(key), rueckmeldungDerZeile(zeile(key), je, jetzt, seit));
     expect(gruende('eh-1')).toEqual([]);
     expect(gruende('eh-2')).toEqual([{ art: 'rueckmeldung_ueberfaellig', seitMin: 1 }]);
     expect(gruende('eh-3')).toEqual([{ art: 'rueckmeldung_keine' }]);
@@ -973,6 +986,7 @@ describe('Rückmeldung je Rasterzeile', () => {
       'Rückmeldung überfällig seit 2 h 05 min',
     ]);
     expect(gruende('eh-3').map(grundWort)).toEqual(['keine Rückmeldung']);
+    expect(gruende('eh-4')).toEqual([]);
   });
 
   it('in der ersten Minute „seit < 1 min“, nie „seit 0 min“ (Review)', () => {
@@ -1021,9 +1035,12 @@ describe('einheitenTreffer', () => {
     faellig_at,
   });
   /** E1 in der Frist, E2 überfällig, E3 nie zurückgemeldet. */
+  /** E3 ist eingetroffen und hat nie zurückgemeldet (Frist ab dem Eintreffen bis 12:30). */
   const RUECKMELDUNGEN: Rueckmeldungen = {
     frist_min: 60,
-    seit_eintreffen: [],
+    seit_eintreffen: [
+      { einheit_id: 3, eintreffen_at: '2026-09-22 11:30:00', faellig_at: '2026-09-22 12:30:00' },
+    ],
     einheiten: [rm(1, '2026-09-22 12:30:00'), rm(2, '2026-09-22 11:59:00')],
     abschnitte: [],
   };
@@ -1063,6 +1080,11 @@ describe('einheitenTreffer', () => {
 
   it('„Rückmeldung fehlt oder überfällig“ trifft überfällige und nie zurückgemeldete', () => {
     expect(treffer({ rueckmeldungFehlt: true })).toEqual([2, 3]);
+  });
+
+  it('ohne Eintreffen fehlt keine Rückmeldung (LLH-2612)', () => {
+    const ohneEintreffen = { ...RUECKMELDUNGEN, seit_eintreffen: [] };
+    expect(treffer({ rueckmeldungFehlt: true }, { rueckmeldungen: ohneEintreffen })).toEqual([2]);
   });
 
   it('schlägt mit der Seitenuhr um', () => {
