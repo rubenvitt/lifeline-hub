@@ -48,6 +48,7 @@ const uebersicht = (teil: Partial<InstanzUebersicht> = {}): InstanzUebersicht =>
   passkeys_eingerichtet: true,
   eigener_schluessel: true,
   datentraeger_bestaetigt: true,
+  fuehrung_an: true,
   tls_eigen: true,
   lan_entdeckung: true,
   kopplungen: [
@@ -62,6 +63,7 @@ const uebersicht = (teil: Partial<InstanzUebersicht> = {}): InstanzUebersicht =>
       zustand: 'aktiv',
       protokoll: 'update_hier',
       zuletzt_gesehen_at: '2026-11-08 12:00:00',
+      gegenueber_fuehrung_an: true,
       wartende_schluessel: 0,
       ohne_gueltigen_schluessel: false,
       org: {
@@ -108,6 +110,19 @@ describe('InstanzkopplungSeite', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Update nötig: diese Instanz ist zu alt')).toBeInTheDocument();
     expect(screen.getByText('Bea Admin · Stick B')).toBeInTheDocument();
+  });
+
+  // LLH-2487: Führung je Einsatz nur an einer Seite an.
+  it('nennt an der Kopplung, wenn die Führung je Einsatz beim Gegenüber aus ist', async () => {
+    const u = uebersicht();
+    vi.mocked(loadInstanzUebersicht).mockResolvedValue({
+      ...u,
+      kopplungen: [{ ...u.kopplungen[0], gegenueber_fuehrung_an: false }],
+    });
+    renderMitProviders(<InstanzkopplungSeite />);
+    expect(
+      await screen.findByText('Führung je Einsatz bei Hub Landesverband aus'),
+    ).toBeInTheDocument();
   });
 
   it('warnt, wenn das Push-Relais den Server sperrt, und sonst nicht', async () => {

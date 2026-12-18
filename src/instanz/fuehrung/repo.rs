@@ -1000,9 +1000,14 @@ pub struct FuehrungGegenueber {
     pub art: crate::instanz::InstanzKopplungArt,
     /// Nach welcher Regel die Führung zu diesem Gegenüber wechselt (LLH-1678, design.md D1).
     pub wechsel: crate::instanz::Wechselregel,
-    /// Bei `gesperrt`: warum (Gegenstelle braucht ein Update).
+    /// Warum die Führung zu diesem Gegenüber nicht wechselt: bei `gesperrt` braucht die
+    /// Gegenstelle ein Update, sonst hat sie die Führung je Einsatz aus (LLH-2487).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wechsel_grund: Option<String>,
+    /// Schalterstand der Führung je Einsatz beim Gegenüber aus seiner letzten Meldung (LLH-2487).
+    /// Fehlt = unbekannt (ein älterer Stand nennt ihn nicht); sperrt dann nichts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fuehrung_an: Option<bool>,
     /// Org-Schlüssel der Akte auf der Leitung (die Org der erreichten Seite).
     #[serde(skip)]
     pub org_schluessel: String,
@@ -1036,10 +1041,20 @@ pub async fn list_gegenueber(
 ) -> Result<Vec<FuehrungGegenueber>, AppError> {
     let ich = ich(conn).await?;
     #[allow(clippy::type_complexity)]
-    let rows: Vec<(i64, String, String, String, String, String, Option<i64>)> = sqlx::query_as(
+    let rows: Vec<(
+        i64,
+        String,
+        String,
+        String,
+        String,
+        String,
+        Option<i64>,
+        Option<bool>,
+    )> = sqlx::query_as(
         "SELECT k.id, k.gegenueber_kennung, k.gegenueber_name, k.richtung, \
                 CASE WHEN k.richtung = 'meldet_sich' THEN o.fremde_org_kennung \
-                     ELSE ? || '/' || o.org_id END, k.art, k.gegenueber_protokoll \
+                     ELSE ? || '/' || o.org_id END, k.art, k.gegenueber_protokoll, \
+                k.gegenueber_fuehrung_an \
          FROM instanz_kopplung_org o JOIN instanz_kopplung k ON k.id = o.kopplung_id \
          WHERE o.org_id = ? AND o.widerrufen_at IS NULL AND k.zustand = 'aktiv' \
          ORDER BY k.id",
@@ -1051,17 +1066,33 @@ pub async fn list_gegenueber(
     Ok(rows
         .into_iter()
         .filter_map(
-            |(kopplung_id, kennung, name, richtung, org_schluessel, art, protokoll)| {
+            |(
+                kopplung_id,
+                kennung,
+                name,
+                richtung,
+                org_schluessel,
+                art,
+                protokoll,
+                fuehrung_an,
+            )| {
                 let art = crate::instanz::InstanzKopplungArt::parse(&art)
                     .unwrap_or(crate::instanz::InstanzKopplungArt::VorOrt);
                 let wechsel = crate::instanz::wechselregel(art, protokoll);
+                let wechsel_grund = if wechsel == crate::instanz::Wechselregel::Gesperrt {
+                    Some(crate::instanz::update_hinweis(&name))
+                } else if fuehrung_an == Some(false) {
+                    Some(crate::instanz::fuehrung_aus_hinweis(&name))
+                } else {
+                    None
+                };
                 Some(FuehrungGegenueber {
                     kopplung_id,
                     richtung: InstanzKopplungRichtung::parse(&richtung)?,
                     art,
                     wechsel,
-                    wechsel_grund: (wechsel == crate::instanz::Wechselregel::Gesperrt)
-                        .then(|| crate::instanz::update_hinweis(&name)),
+                    wechsel_grund,
+                    fuehrung_an,
                     kennung,
                     name,
                     org_schluessel,
@@ -1918,6 +1949,7 @@ pub(crate) mod tests {
             art: crate::instanz::InstanzKopplungArt::Standard,
             wechsel: crate::instanz::Wechselregel::NachRichtung,
             wechsel_grund: None,
+            fuehrung_an: None,
             org_schluessel: String::new(),
         }
     }
