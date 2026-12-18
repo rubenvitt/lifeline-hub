@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanungPosten } from '../api/types';
 import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
@@ -42,6 +42,17 @@ function zeige(p: PlanungPosten | null) {
 const hinweis = (dialog: HTMLElement) => dialog.querySelector('[data-ungewoehnlich]');
 
 describe('PlanungPostenDialog · Schichtlänge über 24 h (LLH-2424)', () => {
+  // Die Rückfrage ist Achtung, kein Fehler (LLH-2478): der zurückgehaltene Druck läuft nicht über
+  // eine Ablehnung von `onErfassen` und löst in der Hülle keine Fehler-Haptik aus.
+  const haptik = vi.fn();
+  beforeEach(() => {
+    window.__LIFELINE_HUELLE__ = { haptics: haptik };
+  });
+  afterEach(() => {
+    delete window.__LIFELINE_HUELLE__;
+    haptik.mockClear();
+  });
+
   it('ein neuer Posten mit 48 h fragt einmal nach und wird dann angelegt', async () => {
     const { onSpeichern, dialog } = zeige(null);
     await userEvent.type(within(dialog).getByLabelText('Bezeichnung'), 'Bereitschaft');
@@ -52,6 +63,7 @@ describe('PlanungPostenDialog · Schichtlänge über 24 h (LLH-2424)', () => {
     const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem anlegen' });
     expect(onSpeichern).not.toHaveBeenCalled();
     expect(feld).toHaveFocus();
+    expect(haptik).not.toHaveBeenCalled();
     await userEvent.click(trotzdem);
     await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
     expect(onSpeichern.mock.calls[0][0]).toMatchObject({

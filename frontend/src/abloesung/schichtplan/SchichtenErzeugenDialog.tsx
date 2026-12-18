@@ -7,11 +7,6 @@ import { ZeitraumEingabe, type Zeitraum } from '../../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { ABLOESUNG_RHYTHMUS_MAX_MINUTEN } from '../../api/eingabegrenzen';
 import { ErfassungsModal, type Speicherung } from '../../components/Erfassung';
-import {
-  trotzdemText,
-  UngewoehnlichHinweis,
-  useUngewoehnlich,
-} from '../../components/ungewoehnlich';
 import { einsatzVorgabe, mitVorgabe } from '../../components/vorgabeText';
 import { Feld } from '../../components/instrument';
 import { dauerMinuten, dauerRegel } from '../dauer';
@@ -103,19 +98,10 @@ export default function SchichtenErzeugenDialog({
         ? einsatzVorgabe(schichtmodell)
         : undefined;
 
-  const lang = useUngewoehnlich<number | null>(
-    dauerMinuten(Form.useWatch('laenge', form)),
-    langeLaengeGrund,
-  );
-
   const erzeugen = (w: ErzeugenWerte) => {
     if (!zeitraumGueltig(w.zeit)) return Promise.reject(new Error('Zeit fehlt'));
     const posten = postenEingabe(w.posten);
     if (!posten) return Promise.reject(new Error('Posten fehlt'));
-    if (!lang.vorAbsenden(dauerMinuten(w.laenge))) {
-      form.focusField('laenge');
-      return Promise.reject(new Error('Rückfrage'));
-    }
     const body: SchichtplanErzeugenBody = {
       posten,
       von: alsBackendZeit(w.zeit[0]),
@@ -132,7 +118,12 @@ export default function SchichtenErzeugenDialog({
       titel="Blöcke erzeugen"
       form={form}
       initialValues={{ zeit: null }}
-      erfassenText={trotzdemText(lang, 'Blöcke erzeugen', 'erzeugen')}
+      erfassenText="Blöcke erzeugen"
+      // Über 24 h fragt die Hülle einmal nach, ohne Fehler-Haptik (LLH-2424, LLH-2478).
+      ungewoehnlich={{
+        felder: { laenge: (wert) => langeLaengeGrund(dauerMinuten(wert)) },
+        verb: 'erzeugen',
+      }}
       laeuft={laeuft}
       gesperrt={!darfSchreiben}
       speicherung={huelle}
@@ -171,7 +162,6 @@ export default function SchichtenErzeugenDialog({
         name="laenge"
         label="Länge je Schicht"
         required={isLaengePflicht}
-        extra={lang.grund && <UngewoehnlichHinweis>{lang.grund}</UngewoehnlichHinweis>}
         // Die Pflicht hängt am Posten (dessen Schichtlänge ist die Vorgabe): ein Wechsel prüft neu.
         dependencies={['posten']}
         rules={[

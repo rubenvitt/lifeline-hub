@@ -126,6 +126,17 @@ describe('SchichtenErzeugenDialog (LLH-1584)', () => {
 });
 
 describe('SchichtenErzeugenDialog · Länge über 24 h (LLH-2424)', () => {
+  // Die Rückfrage ist Achtung, kein Fehler (LLH-2478): der zurückgehaltene Druck läuft nicht über
+  // eine Ablehnung von `onErfassen` und löst in der Hülle keine Fehler-Haptik aus.
+  const haptik = vi.fn();
+  beforeEach(() => {
+    window.__LIFELINE_HUELLE__ = { haptics: haptik };
+  });
+  afterEach(() => {
+    delete window.__LIFELINE_HUELLE__;
+    haptik.mockClear();
+  });
+
   const hinweis = (dialog: HTMLElement) => dialog.querySelector('[data-ungewoehnlich]');
   const laenge = (dialog: HTMLElement) =>
     within(dialog).getByRole('textbox', { name: 'Länge je Schicht' });
@@ -141,6 +152,7 @@ describe('SchichtenErzeugenDialog · Länge über 24 h (LLH-2424)', () => {
     const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem erzeugen' });
     expect(onErzeugen).not.toHaveBeenCalled();
     expect(laenge(dialog)).toHaveFocus();
+    expect(haptik).not.toHaveBeenCalled();
     await userEvent.click(trotzdem);
     await waitFor(() => expect(onErzeugen).toHaveBeenCalledTimes(1));
     expect(onErzeugen.mock.calls[0][0]).toMatchObject({ laenge_minuten: 1800 });

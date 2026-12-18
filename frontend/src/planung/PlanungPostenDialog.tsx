@@ -19,7 +19,6 @@ import type {
 import { dauerFeldText, dauerMinuten } from '../abloesung/dauer';
 import { langeLaengeGrund } from '../abloesung/schichtplan/blockZeit';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
-import { trotzdemText, UngewoehnlichHinweis, useUngewoehnlich } from '../components/ungewoehnlich';
 import { Select } from '../components/Select';
 import { teilwortSuche } from '../components/teilwortSuche';
 import { mitVorgabe } from '../components/vorgabeText';
@@ -179,17 +178,14 @@ export default function PlanungPostenDialog({
   };
 
   const gespeicherteLaenge = posten?.schichtlaenge_minuten ?? null;
-  const lang = useUngewoehnlich<number | null>(
-    dauerMinuten(Form.useWatch('schichtlaenge', form) ?? anfang.schichtlaenge),
-    (minuten) =>
-      posten != null && minuten === gespeicherteLaenge ? null : langeLaengeGrund(minuten),
-  );
+  // Über 24 h fragt die Hülle einmal nach, ohne Fehler-Haptik (LLH-2424, LLH-2478); die
+  // gespeicherte Länge ist schon bestätigt.
+  const laengeUngewoehnlich = (wert: string | undefined) => {
+    const minuten = dauerMinuten(wert);
+    return posten != null && minuten === gespeicherteLaenge ? null : langeLaengeGrund(minuten);
+  };
 
   const speichern = (w: PostenWerte) => {
-    if (!lang.vorAbsenden(dauerMinuten(w.schichtlaenge))) {
-      form.focusField('schichtlaenge');
-      return Promise.reject(new Error('Rückfrage'));
-    }
     if (!posten) return onSpeichern({ art: 'anlegen', body: postenBody(w) });
     const body = postenAenderung(posten, w);
     if (Object.keys(body).length === 0) return Promise.resolve();
@@ -208,11 +204,11 @@ export default function PlanungPostenDialog({
       titel={posten ? `Posten ${posten.bezeichnung}` : 'Posten anlegen'}
       form={form}
       initialValues={anfang}
-      erfassenText={
-        posten
-          ? trotzdemText(lang, 'Speichern', 'speichern')
-          : trotzdemText(lang, 'Anlegen', 'anlegen')
-      }
+      erfassenText={posten ? 'Speichern' : 'Anlegen'}
+      ungewoehnlich={{
+        felder: { schichtlaenge: laengeUngewoehnlich },
+        verb: posten ? 'speichern' : 'anlegen',
+      }}
       laeuft={laeuft}
       speicherung={speicherung}
       speicherFehlerTitel={posten ? 'Posten nicht gespeichert' : 'Posten nicht angelegt'}
@@ -283,12 +279,7 @@ export default function PlanungPostenDialog({
         <Feld<PostenWerte> label="Abschnitt" name="abschnitt">
           <Input maxLength={PLANUNG_ABSCHNITT_MAX} />
         </Feld>
-        <Feld<PostenWerte>
-          label="Schichtlänge"
-          name="schichtlaenge"
-          rules={schichtlaengeRegeln}
-          extra={lang.grund && <UngewoehnlichHinweis>{lang.grund}</UngewoehnlichHinweis>}
-        >
+        <Feld<PostenWerte> label="Schichtlänge" name="schichtlaenge" rules={schichtlaengeRegeln}>
           <Input placeholder="z. B. 4 h" autoComplete="off" />
         </Feld>
         <Feld<PostenWerte> label="Soll" name="soll">

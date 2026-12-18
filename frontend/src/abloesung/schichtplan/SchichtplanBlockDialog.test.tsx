@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QualiSollEintrag, SchichtplanBlock } from '../../api/types';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
@@ -241,6 +241,17 @@ describe('SchichtplanBlockDialog · „nicht am Posten“ trägt den Ausweg (LLH
 });
 
 describe('SchichtplanBlockDialog · lange Schicht (LLH-2424)', () => {
+  // Die Rückfrage ist Achtung, kein Fehler (LLH-2478): der zurückgehaltene Druck läuft nicht über
+  // eine Ablehnung von `onErfassen` und löst in der Hülle keine Fehler-Haptik aus.
+  const haptik = vi.fn();
+  beforeEach(() => {
+    window.__LIFELINE_HUELLE__ = { haptics: haptik };
+  });
+  afterEach(() => {
+    delete window.__LIFELINE_HUELLE__;
+    haptik.mockClear();
+  });
+
   const STUNDE = 3_600_000;
   const VON = Date.UTC(2026, 10, 7, 9);
   const neu = (stunden: number) =>
@@ -254,6 +265,7 @@ describe('SchichtplanBlockDialog · lange Schicht (LLH-2424)', () => {
     const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem anlegen' });
     expect(onSpeichern).not.toHaveBeenCalled();
     expect(zeitFeld('Beginn')).toHaveFocus();
+    expect(haptik).not.toHaveBeenCalled();
     await userEvent.click(trotzdem);
     await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
     expect(onSpeichern.mock.calls[0][0]).toMatchObject({
