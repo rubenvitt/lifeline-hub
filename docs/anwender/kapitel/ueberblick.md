@@ -24,7 +24,7 @@ sind; erfasst wird in den Modulen selbst.
    Stand eines festgelegten Pegels.
 3. Ganz oben die Zeile „Handlungsbedarf“ lesen: Sie nennt in Rot offene Sofortmeldungen ab Eingang,
    überfällige Bestätigungen, Vermisste, kritische Abschnitte, überfällige Rückmeldungen, Ausfälle
-   und überfällige Aufträge, danach in Gelb dringende Meldungen, fällige Erinnerungen,
+   und überfällige Aufträge, danach in Gelb ungesichtete dringende Meldungen, fällige Erinnerungen,
    überfällige Nachforderungen und Einheiten, die „zu lang“ im Dienst sind oder deren „Ruhe zu
    kurz“ war. Ein Eintrag führt in sein Modul und zeigt dort nur die Betroffenen: über der Liste
    steht „Gefiltert“ mit dem Merkmal, etwa „überfällig“, und „Filter zurücksetzen“. Ist es genau

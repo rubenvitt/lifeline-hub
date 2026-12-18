@@ -291,6 +291,7 @@ pub struct LagemonitorAlarm {
     /// Eingang der ältesten davon (UTC); fehlt ohne offene Sofortmeldung.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sofort_aelteste_at: Option<String>,
+    /// Ungesichtete dringende Meldungen (`meldungen.dringend_offen` des Modulzählers, LLH-2471).
     pub dringend_offen: i64,
     pub bestaetigung_ueberfaellig: i64,
     pub auftraege_ueberfaellig: i64,

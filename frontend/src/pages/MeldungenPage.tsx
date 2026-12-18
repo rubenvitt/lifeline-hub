@@ -156,7 +156,7 @@ const NUR_MERKMAL: Record<MeldungenNur, string> = {
 };
 const NUR_LEER: Record<MeldungenNur, string> = {
   sofort: 'Keine offenen Sofortmeldungen',
-  dringend: 'Keine offenen dringenden Meldungen',
+  dringend: 'Keine ungesichteten dringenden Meldungen',
   bestaetigung: 'Keine Bestätigung überfällig',
   unbearbeitet: 'Keine unbearbeiteten Meldungen',
 };

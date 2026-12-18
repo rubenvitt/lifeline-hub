@@ -16972,7 +16972,8 @@
           },
           "dringend_offen": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Ungesichtete dringende Meldungen (`meldungen.dringend_offen` des Modulzählers, LLH-2471)."
           },
           "erinnerungen_faellig": {
             "type": "integer",
@@ -18566,7 +18567,7 @@
           "dringend_offen": {
             "type": "integer",
             "format": "int64",
-            "description": "Offene, unbestätigte Meldungen mit Priorität „dringend“, die keine Sofortmeldungen sind."
+            "description": "Ungesichtete (Status „neu“), unbestätigte Meldungen mit Priorität „dringend“, die keine\nSofortmeldungen sind: „Sichten“ nimmt eine Meldung heraus (LLH-2471)."
           },
           "offen": {
             "type": "integer",
