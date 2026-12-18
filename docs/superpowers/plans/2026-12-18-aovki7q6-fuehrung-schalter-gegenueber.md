@@ -8,7 +8,7 @@ Entwurf: `docs/superpowers/specs/2026-12-18-aovki7q6-fuehrung-schalter-gegenuebe
       (`repo::save_gegenueber_fuehrung`); Unit-Test ältere Meldung/Antwort ohne Feld
 - [x] API: `InstanzUebersicht.fuehrung_an`, `InstanzKopplungAnzeige.gegenueber_fuehrung_an`,
       `FuehrungGegenueber.fuehrung_an` samt `wechsel_grund`
-- [x] Sperre `fordere_fuehrung_beim_gegenueber` in Übergabe und Code-Abgabe (409)
+- [x] Sperre `fordere_schalter_beim_gegenueber` in Übergabe und Code-Abgabe (409)
 - [x] Integrationstests `tests/instanz_fuehrung.rs`: Stand nach der Meldung auf beiden Seiten,
       409 bei aus, wieder an geht; unbekannt sperrt nichts
 - [x] openapi.json und types.generated.ts neu erzeugen

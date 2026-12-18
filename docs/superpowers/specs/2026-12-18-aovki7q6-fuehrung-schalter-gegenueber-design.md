@@ -61,7 +61,7 @@ Nach der nächsten Meldung (Vorgabe alle 60 s) zeigen beide Seiten den neuen Sta
   - `InstanzKopplungAnzeige.gegenueber_fuehrung_an: Option<bool>` (fehlt = unbekannt).
   - `FuehrungGegenueber.fuehrung_an: Option<bool>` und, bei `Some(false)`, `wechsel_grund` mit
     dem Satz oben (der Grund kommt vom Server wie heute bei `gesperrt`).
-- **Sperre** (`dienst.rs`): `fordere_fuehrung_beim_gegenueber` neben `fordere_rollen_rechte` in
+- **Sperre** (`dienst.rs`): `fordere_schalter_beim_gegenueber` neben `fordere_rollen_rechte` in
   `uebergeben` und `code_abgeben`, 409 mit `fuehrung_aus_hinweis(name)`. `fordere_wechsel` bleibt
   unverändert, weil es auch den Weg zum Führer (Anfrage, Notübernahme) prüft.
 - **Frontend**: `kopplungHinweise` (instanzText.ts) bekommt den eigenen Schalter; Texte in
