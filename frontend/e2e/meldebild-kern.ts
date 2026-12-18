@@ -19,6 +19,19 @@ export async function anmelden(page: Page, optionen?: { startseite?: boolean }) 
 
 export { einsatzAnlegen } from './einsatz-kern';
 
+/**
+ * Bucht das Eintreffen einer Einheit (jetzt) in der Kräfte-Zeitachse. Erst damit erwartet die Lage
+ * eine Rückmeldung: eine Einheit ohne Eintreffen steht neutral mit „—“, nicht unter „Keine
+ * Rückmeldung“ (LLH-2612).
+ */
+export async function eintreffenBuchen(page: Page, einsatzId: string | number, einheitId: number) {
+  const antwort = await page.request.post(
+    `/api/incidents/${einsatzId}/units/${einheitId}/timeline`,
+    { data: { art: 'eintreffen', zeitpunkt_at: new Date().toISOString() } },
+  );
+  expect(antwort.ok(), `Eintreffen ${einheitId}: ${await antwort.text()}`).toBeTruthy();
+}
+
 /** Das ⋮ einer Karte selbst, nicht das einer Untereinheit darin. */
 export function kartenMenue(karte: Locator): Locator {
   return karte
