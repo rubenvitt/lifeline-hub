@@ -27,6 +27,7 @@ use crate::instanz::{
     org_kennung, zertifikat, InstanzKopplungArt, InstanzKopplungRichtung, InstanzKopplungZustand,
     PROTOKOLL, PROTOKOLL_VOR_ORT,
 };
+use crate::write_retry;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -1450,12 +1451,16 @@ async fn nach_ausweg_abgleichen(
     state: &AppState,
     kopplung: &repo::KopplungZeile,
     zuordnung: &repo::OrgZeile,
-) -> Result<(), AppError> {
-    repo::reset_stammdaten(&state.pool, zuordnung.id).await?;
+) {
+    // Der Ausweg ist schon gespeichert und gespurt; ein gescheiterter Abgleich holt der nächste
+    // Lauf nach, statt die Antwort rot zu machen.
+    if let Err(e) = repo::reset_stammdaten(&state.pool, zuordnung.id).await {
+        tracing::warn!(kopplung_id = kopplung.id, fehler = %e, "Neuabgleich nach Kontokonflikt nicht angestoßen");
+        return;
+    }
     if let Err(e) = melden::melden_einmal(&state.pool, kopplung).await {
         tracing::warn!(kopplung_id = kopplung.id, fehler = %e, "Abgleich nach Kontokonflikt verschoben");
     }
-    Ok(())
 }
 
 /// Welches Konto vom Hub ein Ausweg betrifft (LLH-2489).
@@ -1479,16 +1484,17 @@ pub async fn konto_verknuepfen(
     JsonBody(wahl): JsonBody<KontoKonfliktWahl>,
 ) -> Result<Json<InstanzKopplungAnzeige>, AppError> {
     let (kopplung, zuordnung) = konflikt_zuordnung(&state, &admin, kopplung_id).await?;
-    let mut tx = state.pool.begin().await?;
-    let geloest = crate::instanz::stammdaten::konflikt::verknuepfen(
-        &mut tx,
-        zuordnung.id,
-        zuordnung.org_id,
-        &wahl.schluessel,
-        admin.id,
-    )
-    .await?;
-    tx.commit().await?;
+    // Prüfen und Schreiben in einer Schreibtransaktion: der Abgleich kann dazwischenfunken.
+    let geloest = write_retry!(&state.pool, |conn| {
+        crate::instanz::stammdaten::konflikt::verknuepfen(
+            conn,
+            zuordnung.id,
+            zuordnung.org_id,
+            &wahl.schluessel,
+            admin.id,
+        )
+        .await
+    })?;
     let beendet = geloest.sitzungen.len() as i64;
     state.live.melde_sitzung_ende(geloest.sitzungen);
     admin_audit::schreibe(
@@ -1510,7 +1516,7 @@ pub async fn konto_verknuepfen(
         },
     )
     .await;
-    nach_ausweg_abgleichen(&state, &kopplung, &zuordnung).await?;
+    nach_ausweg_abgleichen(&state, &kopplung, &zuordnung).await;
     Ok(Json(
         repo::load_anzeige_fuer_org(&state.pool, kopplung_id, admin.org_id).await?,
     ))
@@ -1537,16 +1543,17 @@ pub async fn konto_umbenennen(
     crate::routes::support::pflicht(&eingabe.benutzername, "Benutzername")?;
     let neu = crate::auth::benutzername::normalisiere(&eingabe.benutzername)?.to_string();
     let (kopplung, zuordnung) = konflikt_zuordnung(&state, &admin, kopplung_id).await?;
-    let mut tx = state.pool.begin().await?;
-    let geloest = crate::instanz::stammdaten::konflikt::umbenennen(
-        &mut tx,
-        zuordnung.id,
-        zuordnung.org_id,
-        &eingabe.schluessel,
-        &neu,
-    )
-    .await?;
-    tx.commit().await?;
+    // Prüfen und Schreiben in einer Schreibtransaktion: der Abgleich kann dazwischenfunken.
+    let geloest = write_retry!(&state.pool, |conn| {
+        crate::instanz::stammdaten::konflikt::umbenennen(
+            conn,
+            zuordnung.id,
+            zuordnung.org_id,
+            &eingabe.schluessel,
+            &neu,
+        )
+        .await
+    })?;
     admin_audit::schreibe(
         &state.pool,
         AdminEintrag {
@@ -1567,7 +1574,7 @@ pub async fn konto_umbenennen(
         },
     )
     .await;
-    nach_ausweg_abgleichen(&state, &kopplung, &zuordnung).await?;
+    nach_ausweg_abgleichen(&state, &kopplung, &zuordnung).await;
     Ok(Json(
         repo::load_anzeige_fuer_org(&state.pool, kopplung_id, admin.org_id).await?,
     ))

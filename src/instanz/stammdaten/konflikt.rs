@@ -235,6 +235,16 @@ async fn loesbar(
     .fetch_optional(&mut *conn)
     .await?
     .ok_or(AppError::NotFound)?;
+    // Schon angekommen (der nächste Abgleich räumt die Zeile): kein Ausweg mehr nötig.
+    if herkunft::find_lokal(conn, kopplung_org_id, StammdatenArt::Konto, fremd)
+        .await?
+        .is_some()
+    {
+        return Err(AppError::Conflict(format!(
+            "Konto „{}“ kommt schon vom Hub.",
+            z.benutzername
+        )));
+    }
     let lokal = lokal_laden(conn, z.lokales_konto_id)
         .await?
         .ok_or(AppError::NotFound)?;

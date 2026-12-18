@@ -317,6 +317,11 @@ async fn upsert(
                     }
                 }
             }
+            if b.art == StammdatenArt::Konto {
+                // Kommt das Konto ohne Konflikt an (etwa am Hub umbenannt), ist ein gemerkter
+                // Konflikt erledigt; sonst böte die Kopplung einen Ausweg für ein Phantom an.
+                konflikt::delete(conn, zuordnung.id, &l.schluessel).await?;
+            }
             // Selbstverweise setzt erst der zweite Durchgang.
             let spalten: Vec<&str> = b
                 .spalten

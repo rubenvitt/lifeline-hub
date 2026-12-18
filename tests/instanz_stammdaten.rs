@@ -380,6 +380,34 @@ async fn gleicher_kontoname_steht_als_konflikt_an_der_kopplung() {
 }
 
 #[tokio::test]
+async fn am_hub_umbenannt_raeumt_den_konflikt_und_verknuepfen_greift_nicht_mehr() {
+    let (hub, elw) = gekoppelt().await;
+    konto(&hub, "annameier").await;
+    konto(&elw, "annameier").await;
+    melden(&elw).await;
+    let k = kopplung_elw(&elw).await;
+    let schluessel = konflikt(&k, "annameier").expect("annameier")["schluessel"].clone();
+    exec(
+        &hub.pool,
+        "UPDATE benutzer SET benutzername = 'anna.m' WHERE benutzername = 'annameier'",
+    )
+    .await;
+    melden(&elw).await;
+    let k = kopplung_elw(&elw).await;
+    assert!(konflikt(&k, "annameier").is_none(), "{k}");
+    let (s, v) = ausweg(&elw, "link", json!({ "schluessel": schluessel })).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT COUNT(*) FROM benutzer WHERE benutzername IN ('anna.m', 'annameier')"
+        )
+        .await,
+        2
+    );
+}
+
+#[tokio::test]
 async fn umbenennen_laesst_das_konto_vom_hub_als_eigenes_ankommen() {
     let (hub, elw) = gekoppelt().await;
     konto(&hub, "annameier").await;
