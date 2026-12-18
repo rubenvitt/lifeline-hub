@@ -6840,7 +6840,10 @@ export interface components {
              *     `zeitachse::einstufung`), in der Folge der Einheitenliste.
              */
             dienst_zu_lang: string[];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Ungesichtete dringende Meldungen (`meldungen.dringend_offen` des Modulzählers, LLH-2471).
+             */
             dringend_offen: number;
             /** Format: int64 */
             erinnerungen_faellig: number;
@@ -7566,7 +7569,8 @@ export interface components {
             bestaetigung_ueberfaellig: number;
             /**
              * Format: int64
-             * @description Offene, unbestätigte Meldungen mit Priorität „dringend“, die keine Sofortmeldungen sind.
+             * @description Ungesichtete (Status „neu“), unbestätigte Meldungen mit Priorität „dringend“, die keine
+             *     Sofortmeldungen sind: „Sichten“ nimmt eine Meldung heraus (LLH-2471).
              */
             dringend_offen: number;
             /** Format: int64 */

@@ -305,7 +305,8 @@ async fn kommunikationszaehler_entsprechen_den_listen() {
 
 /// Delta-Spec `modul-zaehler`, „Sofort- und dringende Meldungen im Zähler“ und „Eingang der
 /// ältesten offenen Sofortmeldung“ (LLH-1743): offen und unbestätigt; eine Sofortmeldung mit
-/// Priorität „dringend“ zählt nur als Sofort. Dieselbe Zahl zeigt der Lagemonitor
+/// Priorität „dringend“ zählt nur als Sofort. Eine dringende Meldung zählt nur ungesichtet,
+/// „Sichten“ nimmt sie heraus (LLH-2471). Dieselbe Zahl zeigt der Lagemonitor
 /// (`geraet_kopplung.rs`).
 #[tokio::test]
 async fn sofort_und_dringend_zaehlen_offen_und_unbestaetigt() {
@@ -334,6 +335,7 @@ async fn sofort_und_dringend_zaehlen_offen_und_unbestaetigt() {
         ("lagemeldung", "dringend"),   // Dringend, wird bestätigt
         ("sofortmeldung", "sofort"),   // Sofort, wird bestätigt
         ("lagemeldung", "normal"),     // nichts
+        ("lagemeldung", "dringend"),   // Dringend, wird gesichtet
     ] {
         let body = json!({
             "absender": "Florian Nord 1", "empfaenger": "ELW 1", "meldeweg": "funk",
@@ -375,6 +377,15 @@ async fn sofort_und_dringend_zaehlen_offen_und_unbestaetigt() {
         .await;
         assert_eq!(status, StatusCode::OK, "{m:?}");
     }
+    let (status, m) = anfrage(
+        &app,
+        "POST",
+        &format!("{basis}/reports/{}/status", ids[7]),
+        &admin,
+        Some(r#"{"status":"gesichtet"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{m:?}");
 
     let v = zaehler(&app, &admin, einsatz).await;
     assert_eq!(v["meldungen"]["sofort_offen"], json!(3), "{v}");

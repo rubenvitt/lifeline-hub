@@ -280,8 +280,9 @@ Die Einträge „Sofortmeldung“, „Bestätigung überfällig“ und „dringe
 öffnen die Meldungen auf die Betroffenen eingegrenzt, ebenso die Kennzahlen „Unbearbeitet“ und
 „Bestätigung überfällig“ über der Liste; ist dort eine Richtung gewählt, bleibt sie stehen. Über
 der Liste steht „Gefiltert“ mit „Sofortmeldungen“, „Bestätigung überfällig“, „dringend“ oder
-„unbearbeitet“; eine einzige Meldung ist hervorgehoben. Unter „Bestätigung überfällig“ stehen auch erledigte Meldungen, deren
-Bestätigung noch fehlt, in der Gruppe „Erledigt, Bestätigung überfällig“. „Filter zurücksetzen“
+„unbearbeitet“; eine einzige Meldung ist hervorgehoben. „dringend“ zählt nur dringende Meldungen,
+die noch niemand gesichtet hat: „Sichten“ an der Meldung nimmt sie aus der Zeile. Unter
+„Bestätigung überfällig“ stehen auch erledigte Meldungen, deren Bestätigung noch fehlt, in der Gruppe „Erledigt, Bestätigung überfällig“. „Filter zurücksetzen“
 und der Wechsel auf „Abgeschlossen“ zeigen wieder alle.
 
 ### Wer den Alarm bekommt

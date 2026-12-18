@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { describe, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { loadPlanung } from '../api/planungen';
 import { globalKeys } from '../api/queryKeys';
 import type { Planung, PlanungBlock } from '../api/types';
@@ -9,6 +10,7 @@ import {
   type PlanEditorHuelle,
 } from '../abloesung/schichtplan/planEditor.cases';
 import { renderMitProviders } from '../test/utils';
+import { setzeViewportBreite } from '../test/viewport';
 import PlanungSchichtplan from './PlanungSchichtplan';
 
 /**
@@ -162,4 +164,29 @@ const huelle: PlanEditorHuelle = {
 
 describe('PlanungSchichtplan als Hülle des Plan-Editors', () => {
   planEditorFaelle(huelle);
+});
+
+describe('Blockliste auf dem Handschirm (LLH-2470)', () => {
+  const zeiten = async () =>
+    (await screen.findAllByRole('button', { name: /^RTW 1 / })).map((b) =>
+      b.getAttribute('aria-label'),
+    );
+
+  it('eine Planung in einem Monat nennt je Block Tag und Uhrzeit', async () => {
+    setzeViewportBreite(390);
+    api.load.mockResolvedValue(stand());
+    renderMitProviders(<PlanungAusCache />);
+    // 12.06.2027 10:00–12:00 Berlin, wie bisher ohne Monat.
+    expect(await zeiten()).toEqual([expect.stringMatching(/^RTW 1 121000–121200, /)]);
+  });
+
+  it('reicht die Planung über eine Monatsgrenze, nennt der Beginn den Monat', async () => {
+    setzeViewportBreite(390);
+    const lang = stand();
+    lang.kopf = { ...lang.kopf, bis: '2027-07-12 20:00:00' };
+    api.load.mockResolvedValue(lang);
+    renderMitProviders(<PlanungAusCache />);
+    // Ohne Monat stünde ein Block am 12.07. genauso da wie der am 12.06.
+    expect(await zeiten()).toEqual([expect.stringMatching(/^RTW 1 121000jun27–121200, /)]);
+  });
 });
