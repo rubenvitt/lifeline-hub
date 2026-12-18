@@ -128,7 +128,7 @@ describe('werteFragen (LLH-2540)', () => {
     expect([...w.ausfall.personalIds]).toEqual([10]);
   });
 
-  it('„Ausfall“ zählt Fahrzeuge und Personen ohne Einheit mit, Material nicht (LLH-2460)', () => {
+  it('„Ausfall“ zählt Mittel ohne Einheit mit, Material eingeschlossen (LLH-2460, LLH-2609)', () => {
     const w = werteFragen(
       eingabe({
         raster: [
@@ -148,13 +148,42 @@ describe('werteFragen (LLH-2540)', () => {
         ]),
       }),
     );
-    expect(w.ausfall.zahl).toBe(3);
-    expect(w.ausfall.zusatz).toBe('RTW 83-1 +2');
+    expect(w.ausfall.zahl).toBe(4);
+    expect(w.ausfall.zusatz).toBe('RTW 83-1 +3');
     expect([...w.ausfall.einheitIds]).toEqual([1]);
     expect([...w.ausfall.personalIds]).toEqual([12]);
-    expect([...w.ausfall.mittelKeys]).toEqual(['ef-8', 'ep-12']);
+    expect([...w.ausfall.mittelKeys]).toEqual(['ef-8', 'ep-12', 'em-3']);
     const t = aktiveTreffer(w, new Set(['rueckmeldung', 'abloesung', 'ausfall'] as const));
-    expect([...(t?.mittelKeys ?? [])]).toEqual(['ef-8', 'ep-12']);
+    expect([...(t?.mittelKeys ?? [])]).toEqual(['ef-8', 'ep-12', 'em-3']);
+  });
+
+  it('„Ausfall“ trifft eine Einheit mit nur Materialausfall, je Posten gezählt (LLH-2609)', () => {
+    const material = (text: string, key: string): Hinweis => ({
+      ...hinweis('material', text, key),
+      rolle: 'achtung',
+    });
+    const w = werteFragen(
+      eingabe({
+        hinweise: new Map([
+          [
+            'eh-1',
+            [
+              material('Material: Absaugpumpe, defekt', 'em-4'),
+              material('Material: Trage, Desinfektion nötig', 'em-5'),
+            ],
+          ],
+          // Nicht verfügbar ohne Fahrzeug: der Status bleibt ein eigener Grund neben dem Material.
+          ['eh-3', [material('Material: Decke', 'em-6')]],
+        ]),
+      }),
+    );
+    expect(w.ausfall.zahl).toBe(4);
+    expect(w.ausfall.zusatz).toBe('Absaugpumpe +3');
+    expect([...w.ausfall.einheitIds].sort()).toEqual([1, 3]);
+    expect([...w.ausfall.personalIds]).toEqual([]);
+    expect([...w.ausfall.mittelKeys]).toEqual([]);
+    // Die Ansicht „Personen“ zeigt beim Materialausfall niemanden (keine Person ausgefallen).
+    expect([...(personenTreffer(w, new Set(['ausfall'] as const), personal) ?? [])]).toEqual([]);
   });
 
   it('„Erwartet“ summiert die Restmengen und nennt Art und Zeit der ersten', () => {

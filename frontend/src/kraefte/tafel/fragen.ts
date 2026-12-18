@@ -137,10 +137,24 @@ function ersterUndRest(namen: readonly string[], anhang = ''): string | null {
 }
 
 const DIENST: ReadonlySet<Hinweis['art']> = new Set(['dienst_zu_lang', 'ruhe_zu_kurz']);
-const AUSFALL: ReadonlySet<Hinweis['art']> = new Set(['ausfall_fahrzeug', 'ausfall_person']);
+/**
+ * Hinweise, die die Frage „Ausfall“ zählt: Fahrzeuge, Personen und Material (LLH-2609). Der
+ * Material-Hinweis entsteht nur bei Ausfall (`hinweiseDerEinheit`), einer je Posten, wie der
+ * Überblick „n Ausfall Material“ zählt (`materialAusfall`).
+ */
+const AUSFALL: ReadonlySet<Hinweis['art']> = new Set([
+  'ausfall_fahrzeug',
+  'ausfall_person',
+  'material',
+]);
 
-/** Das Mittel eines Ausfall-Hinweises ohne Zustandswort: „KTW 85-2“. */
+/** Das Mittel eines Ausfall-Hinweises ohne Zustandswort: „KTW 85-2“, „Trage“. */
 function ausfallMittel(h: Hinweis): string {
+  if (h.art === 'material') {
+    const ohne = h.text.replace(/^Material: /, '');
+    const komma = ohne.lastIndexOf(', ');
+    return komma > 0 ? ohne.slice(0, komma) : ohne;
+  }
   return h.text.replace(/ (nicht einsatzbereit|ausgefallen)$/, '');
 }
 
@@ -230,14 +244,17 @@ export function werteFragen(e: FragenEingabe): Record<FrageSchluessel, FrageWert
           personen.add(Number(h.mittelKey.slice(3)));
         }
       }
-      // Eine Einheit ohne Fahrzeug meldet „nicht einsatzbereit“ nur über ihren Status.
-      if (hinweise.length === 0 && z.einheitStatus?.kategorie === 'nicht_verfuegbar') {
+      // Eine Einheit ohne Fahrzeug meldet „nicht einsatzbereit“ nur über ihren Status; ihr
+      // Materialausfall ersetzt diesen Grund nicht.
+      const mittelAusfall = hinweise.some((h) => h.art !== 'material');
+      if (!mittelAusfall && z.einheitStatus?.kategorie === 'nicht_verfuegbar') {
         mittel.push(z.bezeichnung);
         ids.add(z.einheitId);
       }
     }
-    // Mittel ohne Einheit (LLH-2460): der Überblick zählt ihren Ausfall in „Ohne Abschnitt“ und die
-    // Alarmzeile nennt „Ohne Einheit“; die Tafel trifft ihre Hinweise unter „Nicht eingeteilt“.
+    // Mittel ohne Einheit (LLH-2460, Material seit LLH-2609): der Überblick zählt ihren Ausfall in
+    // „Ohne Abschnitt“ und die Alarmzeile nennt „Ohne Einheit“; die Tafel trifft ihre Hinweise unter
+    // „Nicht eingeteilt“.
     const mittelKeys = new Set<string>();
     for (const h of e.hinweise.get(OHNE_EINHEIT_SCHLUESSEL) ?? []) {
       if (!AUSFALL.has(h.art) || h.mittelKey == null) continue;

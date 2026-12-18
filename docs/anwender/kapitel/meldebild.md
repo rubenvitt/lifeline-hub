@@ -371,13 +371,15 @@ verfügbar“ steht; mit dem mitgelieferten Katalog Personen in „abgemeldet“
 Stammdaten fest (Kapitel [Stammdaten](stammdaten.md)). Entlassene zählen nicht. Eine Pause ist kein
 Ausfall: Wer im Status mit dem Schalter „Pause im Schichtplan“ steht (mitgeliefert „Pause“), ist
 nicht verfügbar, zählt aber nicht als Ausfall; an der Karte steht neben dem Namen „Pause“. An der Karte
-steht jeder Ausfall einzeln mit seinem Namen als Hinweis, die Frage „Ausfall“ zählt die Einheiten. Ein
-Fahrzeug oder eine Person ohne Einheit steht mit dem Hinweis unter „Nicht eingeteilt“; „Ansehen“
-öffnet das Mittel in seiner Liste, und die Frage „Ausfall“ zählt es mit. Das rote Etikett „n Ausfall“
-im Druck und im Überblick zählt sie zusammen; es entfällt, wenn die Einheit selbst auf „nicht
-verfügbar“ steht, denn das nennt schon ihr Status. „n Ausfall Material“ zählt die Materialposten
-(nicht die Mengen) an der Einheit und in der Beladung ihrer Fahrzeuge, die defekt, verbraucht,
-„Desinfektion nötig“ oder aufgebraucht sind.
+steht jeder Ausfall einzeln mit seinem Namen als Hinweis, die Frage „Ausfall“ zählt jeden davon. Ein
+Fahrzeug, eine Person oder ein Materialposten ohne Einheit steht mit dem Hinweis unter „Nicht
+eingeteilt“; „Ansehen“ öffnet das Mittel in seiner Liste, und die Frage „Ausfall“ zählt es mit. Das
+rote Etikett „n Ausfall“ im Druck und im Überblick zählt sie zusammen; es entfällt, wenn die Einheit
+selbst auf „nicht verfügbar“ steht, denn das nennt schon ihr Status. „n Ausfall Material“ zählt die
+Materialposten (nicht die Mengen) an der Einheit und in der Beladung ihrer Fahrzeuge, die defekt,
+verbraucht, „Desinfektion nötig“ oder aufgebraucht sind. Die Frage „Ausfall“ zählt diese Posten
+mit: Wer im Überblick auf „n Ausfall Material“ klickt, sieht die Einheit auf der Tafel
+hervorgehoben, mit dem Hinweis „Material: …“ und „Ansehen“ daran.
 
 ### Zulauf aus Nachforderungen
 
