@@ -3085,8 +3085,10 @@ test('ETB (LLH-2614): kein Ziel hinter der Leiste „Alarme und Eingänge“, we
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const leiste = await handyLeisteMitEingang(page, einsatzId);
 
+  // Die Lagemeldung des Eingangs steht selbst im ETB und kommt live als 26. Eintrag dazu. Mit 25
+  // hing die Zählung davon ab, ob die Liste schon nachgeladen hatte.
   const zeitachse = page.getByRole('button', { name: /^Aktionen zu Eintrag/ });
-  await expect(zeitachse).toHaveCount(25);
+  await expect(zeitachse).toHaveCount(26);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await expect(page.locator('[data-lfh="etb-nach-oben"]')).toHaveCount(0);
