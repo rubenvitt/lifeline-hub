@@ -290,8 +290,9 @@ die Erinnerung.
 
 Der Eintrag „Aufträge überfällig“ der Zeile „Handlungsbedarf“ öffnet die offenen Aufträge auf die
 überfälligen eingegrenzt: über der Liste steht „Gefiltert“ mit „überfällig“, ein einziger
-Auftrag steht gleich im Detail. „Filter zurücksetzen“ und der Wechsel auf „Abgeschlossen“ oder
-„Einsatzbefehle“ zeigen wieder alle.
+Auftrag steht gleich im Detail. Ein dort erteilter Auftrag ist noch nicht überfällig und hebt
+die Eingrenzung auf; Richtung, Empfänger und Suche bleiben. „Filter zurücksetzen“ und der Wechsel
+auf „Abgeschlossen“ oder „Einsatzbefehle“ zeigen wieder alle.
 
 Eine berichtigte Frist verschiebt die Erinnerung; sie meldet sich zur neuen Frist erneut. Eine
 entfernte Frist und das Aufheben schließen sie. Eine selbst angelegte Erinnerung zum Auftrag

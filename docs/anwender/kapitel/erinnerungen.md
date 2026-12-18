@@ -152,6 +152,7 @@ Anlasses.
 Der Eintrag „Erinnerungen fällig“ der Zeile „Handlungsbedarf“ öffnet die Erinnerungen auf genau diese
 eingegrenzt: über der Liste steht „Gefiltert“ mit „fällig“, eine einzige Karte ist hervorgehoben.
 Die automatischen Erinnerungen, die an ihrem Anlass zählen, fehlen dort wie in der Zahl.
+Eine dort angelegte Erinnerung, die noch nicht fällig ist, hebt die Eingrenzung auf.
 „Filter zurücksetzen“ und der Wechsel auf „Abgeschlossen“ zeigen wieder alle.
 
 ### Wer den Hinweis bekommt
