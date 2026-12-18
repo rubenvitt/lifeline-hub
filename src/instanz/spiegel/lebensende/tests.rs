@@ -1493,3 +1493,168 @@ async fn verworfener_zeitpunkt_laesst_den_lokalen_stehen() {
         "verworfen: lokal bleibt; geliefertes NULL und gültiger Wert ersetzen"
     );
 }
+
+/// Eine Zeile der Bruchstelle am Spiegel `id`, unter dem Merker; liefert ihre Kennung.
+async fn bruch(
+    pool: &SqlitePool,
+    id: i64,
+    art: &str,
+    daten: serde_json::Value,
+    folge_von: Option<i64>,
+    erledigt: Option<&str>,
+) -> i64 {
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::query("INSERT INTO spiegel_uebernahme (id) VALUES (1)")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let b: i64 = sqlx::query_scalar(
+        "INSERT INTO einsatz_bruchstelle (einsatz_id, art, schluessel, stand, daten, entfernt, \
+         geklaert, gesichert_at, folge_von, erledigt, erledigt_at, erledigt_von_id) \
+         VALUES (?1, ?2, abs(random()), 1, ?3, 1, 1, '2026-11-11 10:00:00', ?4, ?5, \
+         CASE WHEN ?5 IS NULL THEN NULL ELSE '2026-11-11 11:00:00' END, \
+         (SELECT MIN(id) FROM benutzer)) RETURNING id",
+    )
+    .bind(id)
+    .bind(art)
+    .bind(daten.to_string())
+    .bind(folge_von)
+    .bind(erledigt)
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM spiegel_uebernahme")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    b
+}
+
+/// LLH-2488 (Ist-Verhalten): Bruchstelle am Hub-Spiegel, danach Verwahrung. Die Verwahrung wartet
+/// nicht auf offene Erfassungen; danach ist der Einsatz kein Spiegel mehr, das Band (und mit ihm
+/// sein Zähler und die Liste „Nicht übernommen“) verschwindet. Die Zeilen bleiben in
+/// `einsatz_bruchstelle`, die Route liefert sie weiter, Stellen scheitert (kein Abgleich mehr),
+/// Verwerfen geht, und eine wartende Kette löst sich mit `FUEHRUNG_GEWECHSELT` als weitere offene
+/// Erfassung.
+#[tokio::test]
+async fn bruchstelle_am_hub_nach_der_verwahrung() {
+    use crate::instanz::spiegel::bruchstelle;
+    use serde_json::json;
+    let pool = crate::db::test_pool().await;
+    let leit = leitung(&pool).await;
+    let k = kopplung(&pool, "wird_gemeldet").await;
+    let id = spiegel(&pool, leit, "gegen/7", 3).await;
+    let etb = bruch(
+        &pool,
+        id,
+        "etb_eintrag",
+        json!({"typ": "meldung", "inhalt": "Deich hält", "ereigniszeit": "2026-11-11 09:00:00"}),
+        None,
+        None,
+    )
+    .await;
+    let meldung = bruch(
+        &pool,
+        id,
+        "meldung",
+        json!({"inhalt": "Pegel steigt", "ereigniszeit": "2026-11-11 09:05:00"}),
+        None,
+        None,
+    )
+    .await;
+    bruch(
+        &pool,
+        id,
+        "etb_eintrag",
+        json!({"typ": "meldung", "inhalt": "abgelegt"}),
+        None,
+        Some("verworfen"),
+    )
+    .await;
+    // Eine nachgereichte Person, deren Sichtung die Kette noch stellen würde (LLH-1657, K1).
+    let person = bruch(
+        &pool,
+        id,
+        "einsatz_person",
+        json!({"name": "Muster", "erfasst_at": "2026-11-11 09:10:00"}),
+        None,
+        Some("nachgereicht"),
+    )
+    .await;
+    let sichtung = bruch(
+        &pool,
+        id,
+        "person_sichtung",
+        json!({"kategorie": "T2", "gesichtet_at": "2026-11-11 09:12:00"}),
+        Some(person),
+        None,
+    )
+    .await;
+
+    let kopf = crate::einsatz::repo::laden(&pool, id).await.unwrap();
+    let band = kopf.spiegel.anzeige().expect("am Spiegel steht das Band");
+    assert_eq!(band.bruchstelle, 2, "Band zählt ETB-Eintrag und Meldung");
+    let ids = |l: &[bruchstelle::BruchErfassung]| l.iter().map(|e| e.id).collect::<Vec<_>>();
+    let vorher = bruchstelle::liste(&pool, id, |_| true).await.unwrap();
+    assert_eq!(
+        ids(&vorher),
+        vec![etb, meldung, person],
+        "Person wartet auf ihre Kette"
+    );
+
+    let (q, umgewandelt) = annehmen(&pool, &k, &verwahrt("gegen/7", 3, vec![]))
+        .await
+        .unwrap();
+    assert_eq!(
+        q.ergebnis, VERWAHRUNG_ANGENOMMEN,
+        "die Bruchstelle hält nichts auf"
+    );
+    assert_eq!(umgewandelt, Some(id));
+
+    // Hinweisband: weg, mit ihm Zähler und Liste. Der Zähler läuft im Kopf unsichtbar weiter.
+    let kopf = crate::einsatz::repo::laden(&pool, id).await.unwrap();
+    assert!(kopf.spiegel.anzeige().is_none(), "kein Band ohne Spiegel");
+    assert_eq!(
+        kopf.spiegel.spiegel_bruchstelle, 2,
+        "gezählt, aber nicht gezeigt"
+    );
+    let zeilen: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM einsatz_bruchstelle WHERE einsatz_id = ?")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(zeilen, 5, "die Verwahrung räumt die Bruchstelle nicht");
+    // Die Route (GET …/breaks) liefert die Erfassungen weiter; niemand ruft sie mehr auf.
+    let nachher = bruchstelle::liste(&pool, id, |_| true).await.unwrap();
+    assert_eq!(ids(&nachher), vec![etb, meldung, person]);
+
+    // Stellen: kein Abgleich mehr, also kein Antrag (409).
+    let mut tx = pool.begin().await.unwrap();
+    let gestellt = bruchstelle::stellen_tx(&mut tx, id, etb, leit).await;
+    drop(tx);
+    assert!(
+        matches!(&gestellt, Err(AppError::Conflict(g)) if g.contains("Abgleich")),
+        "{gestellt:?}"
+    );
+    // Verwerfen geht weiter.
+    bruchstelle::verwerfen(&pool, id, meldung, leit, |_| true)
+        .await
+        .unwrap();
+
+    // Die Kette stellt nichts mehr: Die Sichtung löst sich mit Grund und steht als eigene Zeile da.
+    let geaendert = bruchstelle::ketten_fortsetzen(&pool).await.unwrap();
+    assert_eq!(geaendert, vec![id]);
+    let nachher = bruchstelle::liste(&pool, id, |_| true).await.unwrap();
+    assert_eq!(ids(&nachher), vec![etb, sichtung]);
+    assert_eq!(
+        nachher[1].grund.as_deref(),
+        Some(bruchstelle::FUEHRUNG_GEWECHSELT)
+    );
+    let kopf = crate::einsatz::repo::laden(&pool, id).await.unwrap();
+    assert_eq!(
+        kopf.spiegel.spiegel_bruchstelle, 2,
+        "ETB-Eintrag und Sichtung"
+    );
+}
