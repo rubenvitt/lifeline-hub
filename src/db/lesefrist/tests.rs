@@ -161,12 +161,28 @@ async fn lesen_in_schreibtransaktion_laeuft_ueber_die_frist() {
     assert_eq!(anzahl, VIELE as i64);
 }
 
+/// Höchstzahl der Verdopplungen in `vacuum_into_laeuft_ueber_die_frist`: Ab [`VIELE`] Zeilen
+/// reichen 2^5 = 32-mal so viele für einen Rechner, der 32-mal so schnell kopiert wie einer, der
+/// gerade an der Frist liegt (Cloud-Sitzung 17.12.2026: ~0,15 s für [`VIELE`] Zeilen).
+const VERDOPPLUNGEN: u32 = 5;
+
+/// `VACUUM INTO` schreibt in die angehängte Kopie und hält dabei eine Schreibtransaktion, also
+/// darf es länger als die Frist laufen. Wie lange das Kopieren dauert, hängt am Rechner: auf einem
+/// schnellen blieb es mit [`VIELE`] Zeilen unter der Frist, und der Test prüfte nichts
+/// (LLH-2613). Darum verdoppelt er die Tabelle, bis eine Kopie die Frist reißt; keine Kopie darf
+/// abbrechen. Gefüllt wird über eine eigene Verbindung ohne Frist, damit nur `VACUUM INTO` von
+/// der Frist abhängt (eine Lesefrist ohne Ausnahme für Schreibtransaktionen bricht genau dort ab).
 #[tokio::test]
 async fn vacuum_into_laeuft_ueber_die_frist() {
     let dir = tempfile::tempdir().unwrap();
     let pool = pool(&dir).await;
+    let mut fuellen = SqliteConnection::connect_with(
+        &SqliteConnectOptions::new().filename(dir.path().join("frist.db")),
+    )
+    .await
+    .unwrap();
     sqlx::query("CREATE TABLE t(x)")
-        .execute(&pool)
+        .execute(&mut fuellen)
         .await
         .unwrap();
     let sql = format!(
@@ -174,21 +190,34 @@ async fn vacuum_into_laeuft_ueber_die_frist() {
          SELECT x+1 FROM c WHERE x < {VIELE}) SELECT x FROM c)"
     );
     sqlx::query(sqlx::AssertSqlSafe(sql))
-        .execute(&pool)
+        .execute(&mut fuellen)
         .await
         .unwrap();
 
     let ziel = dir.path().join("kopie.db");
-    let start = Instant::now();
-    let sql = format!("VACUUM INTO '{}'", ziel.to_str().unwrap());
-    mit_haengeschutz(sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&pool))
-        .await
-        .unwrap();
-    assert!(
-        start.elapsed() > FRIST,
-        "zu schnell, um die Frist zu prüfen"
+    for runde in 0..=VERDOPPLUNGEN {
+        if runde > 0 {
+            sqlx::query("INSERT INTO t SELECT x FROM t")
+                .execute(&mut fuellen)
+                .await
+                .unwrap();
+            std::fs::remove_file(&ziel).unwrap();
+        }
+        let start = Instant::now();
+        let sql = format!("VACUUM INTO '{}'", ziel.to_str().unwrap());
+        mit_haengeschutz(sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&pool))
+            .await
+            .unwrap();
+        let dauer = start.elapsed();
+        assert!(ziel.exists());
+        if dauer > FRIST {
+            return;
+        }
+    }
+    panic!(
+        "zu schnell, um die Frist zu prüfen: auch {} Zeilen kopierte VACUUM INTO in unter {FRIST:?}",
+        VIELE << VERDOPPLUNGEN
     );
-    assert!(ziel.exists());
 }
 
 #[tokio::test]

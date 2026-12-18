@@ -69,7 +69,7 @@ import {
 import { useNavigate } from 'react-router';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { Verbindungsart } from '../api/fernmeldeskizzeVertrag';
-import type { Betriebsart } from '../api/types';
+import type { Betriebsart, SkizzenLage } from '../api/types';
 import { useDruckModus } from '../components/druck/useDruckModus';
 import { useRollen } from '../components/instrument/index';
 import Tastenkuerzel from '../components/Tastenkuerzel';
@@ -243,7 +243,7 @@ export default function FernmeldeskizzeBild(props: FernmeldeskizzeBildProps) {
 }
 
 function Skizze({
-  netz,
+  netz: netzDerSeite,
   aktionen,
   einsatzbezeichnung,
   uebung = false,
@@ -266,6 +266,19 @@ function Skizze({
   const druck = druckVonAussen ?? druckModus;
   const navigate = useNavigate();
   const [eigenerStapel] = useState(() => new Befehlsstapel());
+  // „Neu anordnen“ gilt sofort (LLH-2524): Der Cache trägt den verworfenen Stand mit der Antwort,
+  // das Netz der Seite aber erst nach der Meldung des Query-Clients (`setQueryData` meldet über
+  // `setTimeout`). Bis dahin steht die Fläche schon ohne Lagen; sonst hielte ein Halten, das in
+  // dieser Lücke beginnt (der Dialog verschwindet unter dem stehenden Zeiger), die verworfenen
+  // Lagen fest, und mit `gehalten` die alten Plätze, bis der Zeiger die Fläche verlässt.
+  const [verworfen, setVerworfen] = useState<Fernmeldenetz['lage'] | null>(null);
+  const netz = useMemo(
+    () =>
+      verworfen != null && netzDerSeite.lage === verworfen
+        ? { ...netzDerSeite, lage: new Map<string, SkizzenLage>() }
+        : netzDerSeite,
+    [netzDerSeite, verworfen],
+  );
   // Ruhige Fläche, Teil Netz (LFH-1037 D1): Fremdes wartet, eigenes Schreiben gibt frei.
   const [halt, setHalt] = useState<Halt | null>(null);
   const gibEigenesFrei = useCallback(
@@ -324,12 +337,14 @@ function Skizze({
     layoutRef.current = layout;
   }, [layout]);
   const netzRef = useRef(netz);
+  const netzDerSeiteRef = useRef(netzDerSeite);
   const effektivRef = useRef<Ansicht | null>(null);
   const haltenVonAussen = useRef(onHaltenVonAussen);
   useLayoutEffect(() => {
     netzRef.current = netz;
+    netzDerSeiteRef.current = netzDerSeite;
     haltenVonAussen.current = onHaltenVonAussen;
-  }, [netz, onHaltenVonAussen]);
+  }, [netz, netzDerSeite, onHaltenVonAussen]);
   const onHalten = useCallback((halten: boolean) => {
     setGehalten((alt) => (halten ? (alt ?? layoutRef.current.plaetze) : null));
     setHalt((alt) => (halten ? (alt ?? halteAn(netzRef.current)) : null));
@@ -1059,6 +1074,8 @@ function Skizze({
             okText="Neu anordnen"
             onOk={async () => {
               await h.neuAnordnen();
+              // Das Netz, das die Seite gerade zeigt: zieht sie nach, gilt wieder ihres.
+              setVerworfen(netzDerSeiteRef.current.lage);
               setGehalten(null);
               setHalt(null);
               setGehalteneAnsicht(null);

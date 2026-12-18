@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 pub mod abruf;
+pub mod doppel;
 pub mod quelle;
 
 wire_enum! {

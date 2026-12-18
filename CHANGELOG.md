@@ -1,3 +1,81 @@
+## [1.0.0-alpha.235](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.234...v1.0.0-alpha.235) (2026-12-17)
+
+### Wichtige Änderungen
+
+- **Datenbank:** Dieses Release enthält zwei neue Datenbank-Migrationen. Eine betrifft die Vermittlung von Helfer-Sichtungen an ELW-geführte Einsätze, die andere den Hinweis „Änderungen nicht übernommen“.
+- **Neue Schnittstellen:** Die Helfer-App kann den Stand ihrer Sichtungen beim Hub abfragen. Eine Maßnahme nimmt optional den Zeitpunkt der Erfassung am Gerät entgegen.
+- **Datenaufbewahrung:** Helfergeräte ohne Kontakt werden nach 12 Monaten automatisch gelöscht. Ausgenommen sind Geräte mit offener Helfer-Kopplung. Jede Löschung steht in der Admin-Spur.
+- **Datenschutz bei Helfern:** Das Telefon im Helfer-Profil wird mit dem Ende der Kopplung geleert. Am Hub entfällt bei vermittelten Kopplungen nach deren Ende das gesamte Profil.
+- **Benachrichtigungen:** Es gibt einen neuen einstellbaren Hinweis „Änderungen nicht übernommen“.
+- **Lagemonitor:** Die Kachel „Kräfte“ zeigt kein „Personal“ mehr. Es war immer identisch mit der Summe der Stärke.
+
+### Helfer-App und Helferalarmierung
+
+- Sichtungen der Helfer-App lassen sich jetzt auch an einen Einsatz senden, den ein gekoppeltes ELW führt. Der Hub vermittelt sie an das ELW und gibt dessen Antwort an die App zurück. Ist die Sendung nach 24 Stunden nicht zustellbar, meldet die App das.
+- Die App holt den Stand ihrer Sichtungen vom Hub ab: beim Öffnen der Übersicht, jede Minute und nach jeder quittierten Sendung. Eine jüngere Sichtung im Hub gilt, stornierte Sichtungen erscheinen durchgestrichen, und die Nachsichtung ist nur möglich, solange der Hub annimmt. Das Sichtungs-PDF führt Stornierte in einem eigenen Block.
+- Bei einem Führungswechsel (Hub ↔ ELW) zeigt die App den Hinweis „Führung gewechselt“ statt „Abgemeldet durch die Einsatzleitung“.
+- Neue Weiche `/helfer-org` für den QR-Code der Organisation. Sie öffnet die App direkt über einen Link, und die App entscheidet selbst, ob sie die Heimat merkt, direkt beantragt oder nachfragt. Bei bestehender Anmeldung ist das erst nach „Ich bin raus“ möglich.
+- Die iOS-App zeigt Uhrzeiten und Tage immer im 24-Stunden-Format, unabhängig von der Region des Geräts.
+- Auf der Seite „Helfergeräte“ stehen „Umbenennen …“ und „Löschen …“ der Gruppen im ⋮-Menü und im Kontextmenü der Zeile. Das Löschen fragt per Dialog nach. Das spart Platz in der schmalen Spalte.
+
+### Kräfte und Mittel
+
+- Lange Statusnamen brechen im Statusknopf um. Die Aktionsspalte der Fahrzeugliste behält dadurch ihre Breite, und die Zeilen werden nicht mehr höher.
+- Ein Ausfall an Mitteln ohne Einheit ist jetzt auf der Kräfte-Tafel unter „Nicht eingeteilt“ sichtbar. Jedes betroffene Mittel hat einen Link „Ansehen“, und die Frage „Ausfall“ zählt diese Mittel mit.
+- Im Gerätekopf kürzt ein langer Stellenname mit Auslassungszeichen und überlagert „Kopplung noch …“ nicht mehr.
+- Die Rückmeldepflicht berücksichtigt ruhende Einheiten: Wer abgelöst, entlassen oder nur erneut alarmiert ist, gilt nie als überfällig. Ein neues Eintreffen startet die Frist neu. Das gilt in Melder, Lagemonitor und beim Import.
+- Der Lagemonitor zeigt in der Kachel „Kräfte“ Einheiten und Stärke nebeneinander. Ab 13 Zeichen Stärke stehen die Einheiten in der Titelzeile. Zweistellige Werte laufen nicht mehr aus der Kachel.
+
+### Betroffene und Unfallhilfsstelle
+
+- Beim Eintrag „Bestätigt von“ einer Maßnahme gilt die Bestätigung zum Zeitpunkt der Durchführung oder der Erfassung. Eine bis zum Nachsenden entlassene Kraft kann dadurch nachträglich bestätigen und scheitert nicht mehr mit „Abgelehnte Maßnahme“.
+- Bei gesperrtem Modul Unfallhilfsstellen sind „In UHS aufnehmen“, „Verlegen“ und „Austragen“ mit Begründung gesperrt, statt mit einem Fehler zu scheitern.
+- Kommt man aus der Aufnahme zu „UHS anlegen“ und darf dort niemand anlegen, geht es sofort mit Begründung zurück. Aufgelöste UHS erscheinen in der Auswahl gesperrt als „‹Name› · aufgelöst“.
+
+### Einsatztagebuch
+
+- Der Hinweis „Nachtrag weiter oben“ fehlt nicht mehr, wenn ein Nachtrag gleichzeitig mit dem Neuladen der Liste eingeht.
+
+### Lage und Wetter
+
+- Die Pegelkurve zeigt die Kennwerte MNW, MW und MHW der Station als Bezugslinien oder, wenn sie außerhalb der Skala liegen, als Randvermerk. Die Daten werden 24 Stunden zwischengespeichert.
+- Diagramme nehmen die Breite ihres Platzes. Der Verlauf ragt im Lagebild Sanitätsdienst nicht mehr ins Nachbarpaneel hinein.
+
+### Kommunikation und Fernmeldewesen
+
+- Die geltende Fassung der Pläne lässt sich auch ohne Netz ansehen und drucken. Gespeichert werden nur geltende und kommende Fassungen. Das Telefon der Führungsstelle bleibt dabei erhalten. Fassungen ohne geladenes Dokument sind in der Liste als „ohne Netz nicht geladen“ markiert.
+- Die Eingabe am Ort gibt den Fokus nicht mehr ab, wenn man direkt die nächste Eingabe öffnet.
+- In der Fernmeldeskizze gilt „Neu anordnen“ sofort, auch wenn der Zeiger gerade über der Lücke steht.
+- Das Anwenderkapitel heißt jetzt „Fernmeldewesen mit Kommunikationsplan, Funkplan und Fernmeldeskizze“. Es beschreibt Organigramm, Funkplan je Sprechgruppe, Lücken am Ort und das Ausgeben von Fassungen.
+
+### Schichtplan
+
+- Bei langen Blöcken bleiben Zeitraum, Ampelwort und Besetzung beim waagerechten Rollen am Rand der Postenspalte stehen.
+- Die Postenspalte bleibt beim Rollen lesbar, weil Blöcke nicht mehr über die Postennamen malen. Abschnittsnamen in Gruppenzeilen bleiben stehen.
+- Ein Block über die Zeitumstellung (z. B. 06:00 bis 06:00 am Folgetag, nur 23 Stunden) nennt den Tag des Endes. Das gilt in Einsatz und Vorplanung.
+
+### Bedienung
+
+- Doppelklick und gehaltenes Enter überspringen die Rückfrage bei Ungewöhnlichem nicht mehr. Innerhalb von 400 ms nach der Rückfrage bestätigt kein Druck, und der Knopf heißt dann „Trotzdem …“. Das gilt überall, wo diese Rückfrage erscheint.
+- Am Handy hält die feste Leiste „Alarme und Eingänge“ das per Tab angesprungene Ziel frei, sodass es nicht mehr dahinter verschwindet.
+- Im Kartenzweig der Datensicht zeigt das Filterfeld am Handy den gewählten Wert gekürzt, die übrigen als „+n“, statt „Einheit: + 1 …“.
+
+### Verwaltung und Sicherheit
+
+- Beim Bearbeiten einer Anbindung bleibt ein Recht, das die App nicht kennt (z. B. von einem neueren Server), erhalten. Es erscheint als eigener Haken und lässt sich bewusst abwählen.
+- Ein Cookie mit Nicht-ASCII-Zeichen von einer Nachbar-Subdomain meldet niemanden mehr am Hub ab. Nur das fehlerhafte Cookie wird verworfen.
+
+### Betrieb und Installation
+
+- Spiegel werden nach der Nachbereitung erst abgeräumt, wenn an der Bruchstelle nichts mehr offen ist. Bis dahin zeigt ein Band „Nachbereitung vorbei“. Die Einsatzleitung erhält je Einsatz einmal den Hinweis „Änderungen nicht übernommen“ mit Sprung zur Liste „Nicht übernommen“.
+- Scheitert der Start der ersten Datenbankverbindung, nennt die Fehlermeldung jetzt den tatsächlichen Grund oder die hängende Phase statt nur „pool timed out“.
+- Veraltete Modal- und Drawer-Eigenschaften der Oberfläche wurden ersetzt. Sie erzeugten Warnungen in der Konsole.
+
+### Übungslage und Dokumentation
+
+- Die Übungslage Starkregen zeigt nach dem Import keine irreführenden Hinweise mehr. Das Frühstück ist voll ausgegeben, der Erkundungstrupp meldet die Übernahme der Logistik zurück, und die Rettungsstaffel löst die richtige Sanitätsgruppe ab.
+- Die Anwenderkapitel und Bilder zu den oben genannten Bereichen wurden aktualisiert. Die DSFA-Vorlage Ortung und die Betriebsdokumentation nennen die neuen Fristen und Abläufe.
+
 ## [1.0.0-alpha.234](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.233...v1.0.0-alpha.234) (2026-12-16)
 
 ### Wichtige Änderungen

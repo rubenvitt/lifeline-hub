@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { entferneUntereLeiste, meldeUntereLeiste } from '../components/untereLeiste';
+import { FOKUSABSTAND_HANDY_LEISTE } from '../components/fokusabstandUnten';
 import { setzeViewportBreite, VIEWPORT_STANDARD } from '../test/viewport';
 import { zoneSetzen, type ZonenEintrag } from './alarmZoneSpeicher';
 import { EINGAENGE_OEFFNEN_EVENT } from './eingaenge';
@@ -193,5 +194,37 @@ describe('HandyLeiste (LLH-1738)', () => {
     const l = leiste()!;
     expect(l).toHaveTextContent('1 Alarm · 1 Hinweis · 2 Eingänge');
     expect(l.dataset.alarm).toBe('ja');
+  });
+
+  describe('Fokusabstand (LLH-2521)', () => {
+    const abstand = () =>
+      document.documentElement.style.getPropertyValue(FOKUSABSTAND_HANDY_LEISTE);
+
+    it('hält ihre Höhe frei, solange sie etwas hat, auch eingeklappt beim Tippen', () => {
+      setzeViewportBreite(390);
+      const { unmount } = render(<Probe eingaenge={3} />);
+      expect(abstand()).toBe(`${LEISTE_HOEHE}px`);
+      // Eingeklappt bleibt der Abstand: tabbt man vom Feld auf einen Knopf, rollt der Browser den
+      // Knopf, bevor die Leiste wieder steht.
+      act(() => screen.getByLabelText('Wortlaut').focus());
+      expect(leiste()).toBeNull();
+      expect(abstand()).toBe(`${LEISTE_HOEHE}px`);
+      unmount();
+      expect(abstand()).toBe('');
+    });
+
+    it('ohne Neues und ab md setzt sie nichts', () => {
+      setzeViewportBreite(390);
+      const { rerender, unmount } = render(<Probe eingaenge={0} />);
+      expect(abstand()).toBe('');
+      rerender(<Probe eingaenge={2} />);
+      expect(abstand()).toBe(`${LEISTE_HOEHE}px`);
+      rerender(<Probe eingaenge={0} />);
+      expect(abstand()).toBe('');
+      unmount();
+      setzeViewportBreite(1024);
+      render(<Probe eingaenge={3} />);
+      expect(abstand()).toBe('');
+    });
   });
 });
