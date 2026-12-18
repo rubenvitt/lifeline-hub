@@ -318,3 +318,58 @@ describe('wortPasst (LLH-2418, A5)', () => {
     expect(wortPasst('nicht am Posten', 125)).toBe(true);
   });
 });
+
+describe('SchichtplanRaster, Zeichnen beim Ziehen (LLH-2474)', () => {
+  // Eine Jahresplanung hat tausende Marken und Blöcke: ein Zug zeichnet nur den Schatten neu,
+  // nicht die Achse und nicht die Blöcke, die er nicht berührt.
+  const VIELE: RasterBlock[] = Array.from({ length: 12 }, (_, i) => ({
+    ...BLOCK,
+    id: 100 + i,
+    zeile: 'einheit:2',
+    von: T0 + i * 30 * 60_000,
+    bis: T0 + (i * 30 + 20) * 60_000,
+  }));
+
+  function zieheAnlegen() {
+    fireEvent.pointerDown(spur('einheit:2'), {
+      pointerType: 'mouse',
+      button: 0,
+      pointerId: 1,
+      clientX: 400,
+    });
+    for (const clientX of [420, 460, 500, 540])
+      fireEvent.pointerMove(document, { pointerType: 'mouse', pointerId: 1, clientX });
+  }
+
+  it('ein Zug beschriftet die Achse nicht neu', () => {
+    const formatMarke = vi.fn((ms: number) => String(ms));
+    zeige({ formatMarke, bloecke: VIELE });
+    const vorher = formatMarke.mock.calls.length;
+    expect(vorher).toBeGreaterThan(0);
+    zieheAnlegen();
+    expect(document.querySelector('[data-lfh="schichtplan-schatten"]')).not.toBeNull();
+    expect(formatMarke).toHaveBeenCalledTimes(vorher);
+  });
+
+  it('ein Zug zeichnet die übrigen Blöcke nicht neu', () => {
+    const formatZeitraum = vi.fn((von: number, bis: number) => `${von}–${bis}`);
+    zeige({ formatZeitraum, bloecke: VIELE });
+    formatZeitraum.mockClear();
+    zieheAnlegen();
+    // Nur der Schatten nennt seinen Zeitraum, je Bewegung einmal; kein Block zeichnet sich neu.
+    const bloeckeNeu = formatZeitraum.mock.calls.filter(([von, bis]) =>
+      VIELE.some((b) => b.von === von && b.bis === bis),
+    );
+    expect(bloeckeNeu).toHaveLength(0);
+  });
+
+  it('eine neue Beschriftung oder ein neuer Rückruf des Aufrufers gilt sofort', () => {
+    const onOeffnen = vi.fn();
+    const r = zeige({ formatMarke: () => 'alt', bloecke: [BLOCK], onOeffnen: vi.fn() });
+    r.neu({ formatMarke: () => 'neu', onOeffnen });
+    const achse = document.querySelector('[data-lfh="schichtplan-achse"]')!;
+    expect(achse).toHaveTextContent(/^(neu)+$/);
+    fireEvent.click(blockKnopf());
+    expect(onOeffnen).toHaveBeenCalledWith(BLOCK.id);
+  });
+});

@@ -283,6 +283,56 @@ describe('raster (LLH-1554)', () => {
       expect(marken).toHaveLength(6);
       expect(new Set(marken).size).toBe(6);
     });
+
+    // LLH-2474: Die Marken stehen über die ganze Spanne, ohne feste Obergrenze; Blöcke dürfen
+    // beliebig weit außerhalb einer Planung liegen, und die Achse reicht so weit wie sie.
+    it('setzt Marken über die ganze Spanne, auch weit über ein Jahr hinaus', () => {
+      const von = Date.UTC(2026, 0, 1, 0, 0);
+      const bis = von + 800 * 24 * STUNDE_MS;
+      const marken = stundenMarken({ von, bis }, 'Europe/Berlin', 2);
+      expect(marken.length).toBeGreaterThan(800 * 12 - 2);
+      expect(bis - marken[marken.length - 1]).toBeLessThan(2 * STUNDE_MS);
+    });
+
+    it('rechnet über Zeitumstellungen hinweg wie Stunde für Stunde', () => {
+      // Vergleich mit dem schlichten Weg: jede volle Stunde einzeln über `Intl` lesen (dayjs-tz
+      // verrutscht eine Stunde, wenn die Wanduhr der Zone in eine Lücke der Browserzone fällt).
+      const einzeln = (von: number, bis: number, zone: string, schritt: number) => {
+        const teile = (ms: number) => {
+          const p = new Intl.DateTimeFormat('en-GB', {
+            timeZone: zone,
+            hour: 'numeric',
+            minute: 'numeric',
+            hourCycle: 'h23',
+          }).formatToParts(ms);
+          const wert = (typ: string) => Number(p.find((x) => x.type === typ)?.value);
+          return { stunde: wert('hour'), minute: wert('minute') };
+        };
+        const marken: number[] = [];
+        let t = von - teile(von).minute * MINUTE_MS;
+        if (t < von) t += STUNDE_MS;
+        for (; t <= bis; t += STUNDE_MS) if (teile(t).stunde % schritt === 0) marken.push(t);
+        return marken;
+      };
+      // Über beide Umstellungen in Berlin (März, Oktober) und Lord Howe (April, Oktober).
+      const von = Date.UTC(2026, 1, 3, 7, 20);
+      const bis = von + 300 * 24 * STUNDE_MS;
+      // Berlin (Stunde), Kolkata (+5:30, ohne Umstellung), Lord Howe (Umstellung um 30 min).
+      for (const zone of ['Europe/Berlin', 'Asia/Kolkata', 'Australia/Lord_Howe']) {
+        for (const schritt of [1, 2]) {
+          expect(stundenMarken({ von, bis }, zone, schritt)).toEqual(
+            einzeln(von, bis, zone, schritt),
+          );
+        }
+      }
+    });
+
+    it('gibt bei einer nicht endlichen Spanne keine Marken', () => {
+      expect(stundenMarken({ von: T0, bis: Number.POSITIVE_INFINITY }, 'Europe/Berlin', 2)).toEqual(
+        [],
+      );
+      expect(stundenMarken({ von: Number.NaN, bis: T0 }, 'Europe/Berlin', 2)).toEqual([]);
+    });
   });
 
   it('nennt je Zeile, was jetzt läuft und was als Nächstes beginnt', () => {

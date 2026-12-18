@@ -1,10 +1,12 @@
 import { useDroppable } from '@dnd-kit/core';
 import {
   Fragment,
+  memo,
   useCallback,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -237,7 +239,16 @@ export default function SchichtplanRaster({
   const zeilenHoehe = token.controlHeight + 2 * einzug;
   const pxStunde = pxJeStunde(aussenBreite - TITEL_BREITE - 2, spanne, MINDEST_JE_STUNDE);
   const zeitBreite = Math.round(((spanne.bis - spanne.von) / STUNDE_MS) * pxStunde);
-  const marken = stundenMarken(spanne, zone, markenSchritt(pxStunde));
+  // Achse und Blöcke hängen nur an Zahlen, nicht am Objekt der Spanne: ein Aufrufer darf sie je
+  // Zeichnen neu bilden (LLH-2474).
+  const { von: spanneVon, bis: spanneBis } = spanne;
+  const schritt = markenSchritt(pxStunde);
+  // Eine Jahresplanung hat rund 4.400 Marken: nur neu rechnen, wenn sich Spanne, Zone oder
+  // Maßstab ändern, nicht bei jeder Mausbewegung eines Zugs (LLH-2474).
+  const marken = useMemo(
+    () => stundenMarken({ von: spanneVon, bis: spanneBis }, zone, schritt),
+    [spanneVon, spanneBis, zone, schritt],
+  );
   const [lauf, setLauf] = useState<LaufenderZug | null>(null);
   const laufRef = useRef<LaufenderZug | null>(null);
   laufRef.current = lauf;
@@ -392,8 +403,12 @@ export default function SchichtplanRaster({
     onMenueJetzt.current?.(true);
     return () => onMenueJetzt.current?.(false);
   }, [menueOffen]);
-  const formatZeitraum =
-    formatZeitraumProp ?? ((von: number, bis: number) => `${formatZeit(von)}–${formatZeit(bis)}`);
+  // Stabil, damit die Blöcke beim Ziehen nicht neu zeichnen (LLH-2474).
+  const formatZeitraumErsatz = useCallback(
+    (von: number, bis: number) => `${formatZeit(von)}–${formatZeit(bis)}`,
+    [formatZeit],
+  );
+  const formatZeitraum = formatZeitraumProp ?? formatZeitraumErsatz;
   const menueName = (() => {
     if (menueBlock == null) return '';
     const titel = zeilen.find((z) => z.schluessel === menueBlock.zeile)?.titel;
@@ -429,6 +444,60 @@ export default function SchichtplanRaster({
     background: rollen.flaeche3,
   };
 
+  const gedaempft = rollen.gedaempft;
+  // Die Achse steht beim Ziehen still: neu nur mit Marken, Breite, Spanne oder Beschriftung.
+  const achse = useMemo(() => {
+    const xAchse = (t: number) => xAusZeit(t, zeitBreite, { von: spanneVon, bis: spanneBis });
+    return marken.map((m) => {
+      const xm = xAchse(m);
+      return (
+        <span
+          key={m}
+          style={{
+            position: 'absolute',
+            left: xm,
+            // Am Rand bündig statt mittig: sonst läge die halbe Marke unter der Titelspalte.
+            transform:
+              xm < RAND_PX
+                ? 'translateX(2px)'
+                : xm > zeitBreite - RAND_PX
+                  ? 'translateX(calc(-100% - 2px))'
+                  : 'translateX(-50%)',
+            bottom: 2,
+            color: gedaempft,
+            ...monoStil('monoFein'),
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {formatMarke(m)}
+        </span>
+      );
+    });
+  }, [marken, zeitBreite, spanneVon, spanneBis, formatMarke, gedaempft]);
+
+  // Rückrufe der Blöcke bleiben über Zeichnungen gleich; sie lesen den jeweils letzten Stand.
+  // So zeichnet ein Zug nur den Schatten neu, nicht jeden der Blöcke (LLH-2474).
+  const blockDruckJetzt = useRef<BlockDruck>(() => {});
+  useLayoutEffect(() => {
+    blockDruckJetzt.current = (e, art, b) => {
+      const zeit = zeitAmZeiger(e.clientX);
+      const zug: Zug =
+        art === 'verschieben'
+          ? { art, blockId: b.id, von: b.von, bis: b.bis, griff: zeit - b.von }
+          : { art, blockId: b.id, zeile: b.zeile, von: b.von, bis: b.bis };
+      starte(e, zug, b.zeile);
+    };
+  });
+  const blockDruck = useCallback<BlockDruck>((e, art, b) => blockDruckJetzt.current(e, art, b), []);
+  const onOeffnenJetzt = useRef(onOeffnen);
+  useLayoutEffect(() => {
+    onOeffnenJetzt.current = onOeffnen;
+  });
+  const blockKlick = useCallback((blockId: number) => {
+    if (klickSchlucken.current) return;
+    onOeffnenJetzt.current(blockId);
+  }, []);
+
   let letzteGruppe: string | null | undefined;
   return (
     <>
@@ -456,28 +525,7 @@ export default function SchichtplanRaster({
               data-lfh="schichtplan-achse"
               style={{ position: 'relative', width: zeitBreite, height: token.controlHeightSM }}
             >
-              {marken.map((m) => (
-                <span
-                  key={m}
-                  style={{
-                    position: 'absolute',
-                    left: x(m),
-                    // Am Rand bündig statt mittig: sonst läge die halbe Marke unter der Titelspalte.
-                    transform:
-                      x(m) < RAND_PX
-                        ? 'translateX(2px)'
-                        : x(m) > zeitBreite - RAND_PX
-                          ? 'translateX(calc(-100% - 2px))'
-                          : 'translateX(-50%)',
-                    bottom: 2,
-                    color: rollen.gedaempft,
-                    ...monoStil('monoFein'),
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {formatMarke(m)}
-                </span>
-              ))}
+              {achse}
             </div>
           </div>
           {zeilen.map((z) => {
@@ -562,6 +610,9 @@ export default function SchichtplanRaster({
                         2,
                         x(Math.min(b.bis, spanne.bis)) - x(Math.max(b.von, spanne.von)),
                       );
+                      const kanten = zeileSchreibbar
+                        ? griffKanten(b, spanne, breite)
+                        : KEINE_KANTEN;
                       return (
                         <BlockKachel
                           key={b.id}
@@ -569,7 +620,8 @@ export default function SchichtplanRaster({
                           zeileTitel={z.titel}
                           links={x(Math.max(b.von, spanne.von))}
                           breite={breite}
-                          kanten={zeileSchreibbar ? griffKanten(b, spanne, breite) : KEINE_KANTEN}
+                          griffAnfang={kanten.anfang}
+                          griffEnde={kanten.ende}
                           hoehe={zeilenHoehe}
                           laeuft={jetzt != null && b.von <= jetzt && jetzt < b.bis}
                           gezogen={gezogenerBlock === b.id}
@@ -577,29 +629,10 @@ export default function SchichtplanRaster({
                           personenZiel={personenZiel && z.gesperrt == null}
                           formatZeit={formatZeit}
                           formatZeitraum={formatZeitraum}
-                          kontext={
-                            blockMenue ? kontextAusloeser<HTMLButtonElement>(b.id) : undefined
-                          }
-                          onDruck={(e, art) => {
-                            // Ein Block einer gesperrten Zeile wird nur geöffnet (LLH-2525).
-                            if (z.gesperrt != null) return;
-                            const zeit = zeitAmZeiger(e.clientX);
-                            const zug: Zug =
-                              art === 'verschieben'
-                                ? {
-                                    art,
-                                    blockId: b.id,
-                                    von: b.von,
-                                    bis: b.bis,
-                                    griff: zeit - b.von,
-                                  }
-                                : { art, blockId: b.id, zeile: b.zeile, von: b.von, bis: b.bis };
-                            starte(e, zug, b.zeile);
-                          }}
-                          onKlick={() => {
-                            if (klickSchlucken.current) return;
-                            onOeffnen(b.id);
-                          }}
+                          kontextFabrik={blockMenue ? kontextAusloeser : undefined}
+                          // Ein Block einer gesperrten Zeile wird nur geöffnet (LLH-2525).
+                          onDruck={z.gesperrt != null ? undefined : blockDruck}
+                          onKlick={blockKlick}
                         />
                       );
                     })}
@@ -680,8 +713,12 @@ interface BlockKachelProps {
   block: RasterBlock;
   zeileTitel: string;
   links: number;
-  /** Kanten mit Griff; eine Kante außerhalb der Spanne ist der Fensterrand und hat keinen. */
-  kanten: { anfang: boolean; ende: boolean };
+  /**
+   * Kanten mit Griff; eine Kante außerhalb der Spanne ist der Fensterrand und hat keinen. Einzeln
+   * als Wahrheitswert, damit die Kachel beim Ziehen nicht neu zeichnet (LLH-2474).
+   */
+  griffAnfang: boolean;
+  griffEnde: boolean;
   breite: number;
   hoehe: number;
   laeuft: boolean;
@@ -690,11 +727,19 @@ interface BlockKachelProps {
   personenZiel: boolean;
   formatZeit: (ms: number) => string;
   formatZeitraum: (von: number, bis: number) => string;
-  /** Handler des Kontextmenüs (`useKontextMenue`); ohne bleibt das Browsermenü. */
-  kontext?: KontextHandler<HTMLButtonElement>;
-  onDruck: (e: ReactPointerEvent, art: 'verschieben' | 'anfang' | 'ende') => void;
-  onKlick: () => void;
+  /** Fabrik der Handler des Kontextmenüs (`useKontextMenue`); ohne bleibt das Browsermenü. */
+  kontextFabrik?: (blockId: number) => KontextHandler<HTMLButtonElement>;
+  /** Druck auf den Block oder eine seiner Kanten; ohne (gesperrte Zeile) wird nur geöffnet. */
+  onDruck?: BlockDruck;
+  onKlick: (blockId: number) => void;
 }
+
+/** Druck auf einen Block: verschieben oder eine Kante ziehen. */
+type BlockDruck = (
+  e: ReactPointerEvent,
+  art: 'verschieben' | 'anfang' | 'ende',
+  block: RasterBlock,
+) => void;
 
 /** Daten eines Blocks als Ziel gezogener Personen. */
 export interface BlockZielDaten {
@@ -702,11 +747,16 @@ export interface BlockZielDaten {
   name: string;
 }
 
-function BlockKachel({
+/**
+ * Eine Kachel zeichnet nur neu, wenn sich ihre Angaben ändern: beim Ziehen eines anderen Blocks
+ * bleibt sie stehen (LLH-2474). Alle Rückrufe kommen deshalb stabil vom Raster.
+ */
+const BlockKachel = memo(function BlockKachel({
   block,
   zeileTitel,
   links,
-  kanten,
+  griffAnfang,
+  griffEnde,
   breite,
   hoehe,
   laeuft,
@@ -715,10 +765,15 @@ function BlockKachel({
   personenZiel,
   formatZeit,
   formatZeitraum,
-  kontext,
+  kontextFabrik,
   onDruck,
   onKlick,
 }: BlockKachelProps) {
+  const kanten = useMemo(
+    () => ({ anfang: griffAnfang, ende: griffEnde }),
+    [griffAnfang, griffEnde],
+  );
+  const kontext = useMemo(() => kontextFabrik?.(block.id), [kontextFabrik, block.id]);
   const { token, rollen } = useRollen();
   const einzug = blockEinzug(token.marginSM);
   const zeit = formatZeitraum(block.von, block.bis);
@@ -741,10 +796,10 @@ function BlockKachel({
       aria-label={`${name}, ${block.text}, ${block.ampelWort}`}
       title={`${zeit} · ${block.text} · ${block.ampelWort}`}
       {...kontext}
-      onClick={onKlick}
+      onClick={() => onKlick(block.id)}
       onPointerDown={(e) => {
         const rand = e.currentTarget.getBoundingClientRect();
-        onDruck(e, griffAn(e.clientX - rand.left, rand.width, kanten));
+        onDruck?.(e, griffAn(e.clientX - rand.left, rand.width, kanten), block);
         kontext?.onPointerDown(e);
       }}
       style={{
@@ -839,7 +894,7 @@ function BlockKachel({
       {kanten.ende && <span aria-hidden="true" style={kanteStil('right')} />}
     </button>
   );
-}
+});
 
 function kanteStil(seite: 'left' | 'right'): CSSProperties {
   return {
