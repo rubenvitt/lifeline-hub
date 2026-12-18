@@ -19,6 +19,7 @@ import type { OfflineSchreibErgebnis } from '../offline/schreiben';
 import {
   FOKUSABSTAND_ERFASSUNG,
   FOKUSABSTAND_ERFASSUNG_SEITE,
+  RESERVE_HANDY_LEISTE,
   useFokusabstandUnten,
 } from './fokusabstandUnten';
 import { gleichFuerStand } from './aenderungsstand';
@@ -799,7 +800,11 @@ export function ErfassungsFormular<T extends object>({
                 : undefined
           }
           style={{
-            marginTop: token.margin,
+            // Auf einer Seite: Platz am Seitenende für die Leiste am Handschirm (LLH-2614).
+            marginTop:
+              fussKlebt === 'seite'
+                ? `calc(${token.margin}px + ${RESERVE_HANDY_LEISTE})`
+                : token.margin,
             paddingTop: token.paddingSM,
             borderTop: `1px solid ${token.colorBorderSecondary}`,
             ...(fussKlebt

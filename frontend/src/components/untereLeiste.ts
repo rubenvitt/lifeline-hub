@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type RefObject } from 'react';
 
 /**
  * Untere Leisten und was ihnen ausweicht (LLH-1424, Spec `benachrichtigungen`, „Das Eingangsband
@@ -21,6 +21,12 @@ import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react
  */
 
 const leisten = new Set<HTMLElement>();
+/**
+ * Schwebende Elemente über dem Rand („Nach oben“, Sammelbanner des ETB), gemeldet über
+ * {@link useAlsUntereLeiste}. Das Eingangsband ab `md` rückt über sie; die Leiste am Handschirm
+ * nicht, über sie rücken umgekehrt die Schwebenden (LLH-2614, {@link useBandAbstand}).
+ */
+const schwebende = new WeakSet<HTMLElement>();
 const hoerer = new Set<() => void>();
 let schnappschuss: readonly HTMLElement[] = [];
 
@@ -57,6 +63,7 @@ export function useAlsUntereLeiste(aktiv = true): (el: HTMLElement | null) => vo
   const [el, setEl] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!el || !aktiv) return undefined;
+    schwebende.add(el);
     meldeUntereLeiste(el);
     return () => entferneUntereLeiste(el);
   }, [el, aktiv]);
@@ -146,9 +153,22 @@ export function bandAbstand({
  * Hook des Bands: misst Band und angemeldete Leisten und liefert {@link bandAbstand}. Neu
  * gerechnet bei Rollen (auch in inneren Rollbereichen), Fenstergröße, Größenänderung von Band, Leisten oder Seite (die Lage einer
  * Leiste ändert sich, wenn Inhalt darüber wächst), höchstens einmal je Bild.
+ *
+ * `ohneSchwebende`: die Leiste am Handschirm rückt nicht über „Nach oben“ und das Sammelbanner,
+ * die rücken über sie (LLH-2614). Sonst hinge ihre Lage am Rollen: „Nach oben“ erscheint erst
+ * weiter unten, und beim Tab, der ihn einblendet, galt noch der alte Fokusabstand. Ein Ziel lag
+ * dann einmal ganz hinter der Leiste.
  */
-export function useBandAbstand(band: RefObject<HTMLElement | null>, rand: number) {
-  const angemeldet = useUntereLeisten();
+export function useBandAbstand(
+  band: RefObject<HTMLElement | null>,
+  rand: number,
+  { ohneSchwebende = false }: { ohneSchwebende?: boolean } = {},
+) {
+  const alle = useUntereLeisten();
+  const angemeldet = useMemo(
+    () => (ohneSchwebende ? alle.filter((l) => !schwebende.has(l)) : alle),
+    [alle, ohneSchwebende],
+  );
   const [abstand, setAbstand] = useState(rand);
 
   useEffect(() => {

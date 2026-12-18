@@ -2924,6 +2924,193 @@ test('ETB mit Leiste „Alarme und Eingänge“ (LLH-2521): Fokus in der Erfassu
   expect(await page.evaluate(() => scrollY), 'Fokus in der Erfassung rollt nicht').toBe(0);
 });
 
+/**
+ * Zwei Restlagen aus LLH-2521 (LLH-2614), gemessen bei 390 × 844 mit der Leiste „Alarme und
+ * Eingänge“: Der Lauf geht vorwärts und rückwärts über alle Ziele der Seite und meldet jedes,
+ * das ganz hinter einer stehenden Fläche liegt.
+ *
+ * Befehlsentwurf: Die Leiste steht über der klebenden Aktionsleiste. Am Seitenende ließ sich
+ * nicht weiter rollen; „Fernmeldeskizze anfügen“ und „Schreibweise der Skizze“ blieben hinter ihr.
+ */
+for (const dichte of ['kompakt', 'handschuh']) {
+  test(`Befehlsentwurf (LLH-2614): kein Ziel hinter der Leiste „Alarme und Eingänge“ am Seitenende bei 390px, ${dichte}, vorwärts und rückwärts`, async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    await ohneDevtoolsKnopf(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await anmelden(page);
+    const einsatzId = await einsatzAnlegenPerApi(page, `Fokus Befehl Leiste ${Date.now()}`);
+    const befehl = await page.request.post(`/api/incidents/${einsatzId}/orders`, {
+      data: { vorlage: 'befehl_ladef', titel: 'Einsatzbefehl Übung' },
+    });
+    expect(befehl.ok(), await befehl.text()).toBe(true);
+    const befehlId = ((await befehl.json()) as { id: number }).id;
+    await page.evaluate((wert) => localStorage.setItem('lifeline-hub.dichte', wert), dichte);
+    await page.goto(`/einsaetze/${einsatzId}/auftraege/befehle/${befehlId}`);
+    await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
+    await expect(page.locator('.befehl-print-root').getByLabel('Titel')).toBeVisible();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const leiste = await handyLeisteMitEingang(page, einsatzId);
+
+    const ziele = await markiereTabZiele(page.getByRole('main'));
+    expect(
+      ziele.some((z) => z.includes('Fernmeldeskizze')),
+      `Vorbedingung: Skizze am Seitenende unter den Zielen\n${ziele.join(' | ')}`,
+    ).toBe(true);
+    const markiert = page.getByRole('main').locator('[data-e2e-fokus]');
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await markiert.first().focus();
+    await page.keyboard.press('Shift+Tab');
+    const vor = await pruefeFokusVerdeckung(page, ziele.length + 2);
+    expect(vor.verdeckt, `vorwärts:\n${vor.verdeckt.join('\n')}`).toEqual([]);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await markiert.last().focus();
+    await page.keyboard.press('Tab');
+    const zurueck = await pruefeFokusVerdeckung(page, ziele.length + 2, 'Shift+Tab');
+    expect(zurueck.verdeckt, `rückwärts:\n${zurueck.verdeckt.join('\n')}`).toEqual([]);
+
+    // Gezielt das Seitenende: ganz unten gerollt liegt der letzte Knopf vor der Aktionsleiste
+    // ganz über der Leiste, nicht in ihrem Streifen.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const skizze = page
+      .getByRole('main')
+      .getByRole('button', { name: /Fernmeldeskizze/ })
+      .first();
+    await skizze.focus();
+    await expect(leiste).toBeVisible();
+    const lage = await skizze.evaluate((el) => {
+      const z = el.getBoundingClientRect();
+      const k = document.querySelector('[data-lfh="handy-leiste"]')!.getBoundingClientRect();
+      return { unten: z.bottom, leisteOben: k.top };
+    });
+    expect(lage.unten, JSON.stringify(lage)).toBeLessThanOrEqual(lage.leisteOben + 0.5);
+  });
+}
+
+/**
+ * Dieselbe Regel an den übrigen klebenden Fußleisten einer Seite (LLH-2614, Ruben 18.12.2026:
+ * alle Seitenleisten am Dokumentende): Erfassung auf einer Seite (Aufnahme) und Speicherleiste
+ * (Einsatz-Einstellungen „Allgemein“). Vorwärts und rückwärts kein Ziel ganz hinter einer
+ * stehenden Fläche, und ganz unten liegt das letzte Ziel vor der Fußleiste über der Leiste.
+ */
+for (const seite of [
+  { name: 'Aufnahme', pfad: 'personen/aufnahme', fuss: 'erfassung-fuss-seite' },
+  { name: 'Einstellungen „Allgemein“', pfad: 'einstellungen/allgemein', fuss: 'speicherleiste' },
+]) {
+  for (const dichte of ['kompakt', 'handschuh']) {
+    test(`${seite.name} (LLH-2614): kein Ziel hinter der Leiste „Alarme und Eingänge“ am Seitenende bei 390px, ${dichte}, vorwärts und rückwärts`, async ({
+      page,
+    }) => {
+      test.setTimeout(150_000);
+      await ohneDevtoolsKnopf(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await anmelden(page);
+      const einsatzId = await einsatzAnlegenPerApi(page, `Fokus Fuß Leiste ${Date.now()}`);
+      await ladeInDichte(page, `/einsaetze/${einsatzId}/${seite.pfad}`, dichte);
+      const fuss = page.locator(`[data-lfh="${seite.fuss}"]`);
+      await expect(fuss).toBeVisible();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      const leiste = await handyLeisteMitEingang(page, einsatzId);
+
+      const ziele = await markiereTabZiele(page.getByRole('main'));
+      const markiert = page.getByRole('main').locator('[data-e2e-fokus]');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await markiert.first().focus();
+      await page.keyboard.press('Shift+Tab');
+      const vor = await pruefeFokusVerdeckung(page, ziele.length + 2);
+      expect(vor.verdeckt, `vorwärts:\n${vor.verdeckt.join('\n')}`).toEqual([]);
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await markiert.last().focus();
+      await page.keyboard.press('Tab');
+      const zurueck = await pruefeFokusVerdeckung(page, ziele.length + 2, 'Shift+Tab');
+      expect(zurueck.verdeckt, `rückwärts:\n${zurueck.verdeckt.join('\n')}`).toEqual([]);
+
+      // Ganz unten: das letzte Ziel vor der Fußleiste liegt über der Leiste, nicht in ihrem
+      // Streifen, und die Fußleiste klebt weiter am unteren Rand.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(leiste).toBeVisible();
+      const lage = await page.evaluate((sel) => {
+        const f = document.querySelector(sel)!;
+        const davor = [...document.querySelectorAll<HTMLElement>('main [data-e2e-fokus]')].filter(
+          (z) => !f.contains(z) && f.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_PRECEDING,
+        );
+        const z = davor[davor.length - 1];
+        const k = document.querySelector('[data-lfh="handy-leiste"]')!.getBoundingClientRect();
+        return {
+          ziel: z?.getAttribute('data-e2e-fokus') ?? null,
+          unten: z?.getBoundingClientRect().bottom ?? 0,
+          leisteOben: k.top,
+          fussUnten: f.getBoundingClientRect().bottom,
+          fenster: innerHeight,
+        };
+      }, `[data-lfh="${seite.fuss}"]`);
+      expect(lage.ziel, 'Vorbedingung: ein Ziel vor der Fußleiste').not.toBeNull();
+      expect(lage.unten, JSON.stringify(lage)).toBeLessThanOrEqual(lage.leisteOben + 0.5);
+      expect(lage.fussUnten, JSON.stringify(lage)).toBeGreaterThan(lage.fenster - 40);
+    });
+  }
+}
+
+/**
+ * ETB (LLH-2614): „Nach oben“ erscheint erst nach dem Rollen. Rückte die Leiste über den Knopf,
+ * galt beim Tab, der ihn einblendet, noch der alte Abstand, und ein Ziel lag einmal hinter ihr
+ * (gemessen „Aktionen zu Eintrag 21“ bei 661).
+ */
+test('ETB (LLH-2614): kein Ziel hinter der Leiste „Alarme und Eingänge“, wenn „Nach oben“ erscheint, 390px, vorwärts und rückwärts', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await ohneDevtoolsKnopf(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await anmelden(page);
+  const einsatzId = await einsatzAnlegenPerApi(page, `Fokus ETB Nach oben ${Date.now()}`);
+  for (let i = 0; i < 25; i += 1) {
+    const eintrag = await page.request.post(`/api/incidents/${einsatzId}/etb`, {
+      data: {
+        typ: 'meldung',
+        inhalt: `Fokusprobe ${i}: Lagemeldung aus dem Abschnitt.`,
+        von: 'ELW 1',
+        an: 'Leitstelle',
+      },
+    });
+    expect(eintrag.ok(), `ETB ${i}: ${eintrag.status()}`).toBe(true);
+  }
+  await page.goto(`/einsaetze/${einsatzId}/etb`);
+  await expect(page.getByText('Fokusprobe 24:', { exact: false })).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const leiste = await handyLeisteMitEingang(page, einsatzId);
+
+  const zeitachse = page.getByRole('button', { name: /^Aktionen zu Eintrag/ });
+  await expect(zeitachse).toHaveCount(25);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect(page.locator('[data-lfh="etb-nach-oben"]')).toHaveCount(0);
+  await zeitachse.first().focus();
+  await expect(leiste).toBeVisible();
+  // „Nach oben“ und das Sammelbanner schweben absolut in einer klebenden Schale ohne Höhe; der Kern
+  // zählt sie nur als benannte Zusatzverdecker. Sie rücken über die Leiste und dürfen dort ebenso
+  // kein Ziel ganz verdecken.
+  const schwebend = {
+    zusatzKandidaten: ['[data-lfh="etb-nach-oben"]', '[data-lfh="etb-schwebend"] > div > *'],
+  };
+  const vor = await pruefeFokusVerdeckung(page, 30, 'Tab', schwebend);
+  expect(vor.verdeckt, `vorwärts:\n${vor.verdeckt.join('\n')}`).toEqual([]);
+  await expect(
+    page.locator('[data-lfh="etb-nach-oben"]'),
+    'Vorbedingung: „Nach oben“ erschien',
+  ).toHaveCount(1);
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await zeitachse.last().focus();
+  const zurueck = await pruefeFokusVerdeckung(page, 30, 'Shift+Tab', schwebend);
+  expect(zurueck.verdeckt, `rückwärts:\n${zurueck.verdeckt.join('\n')}`).toEqual([]);
+});
+
 test('Unterkunft planen (LLH-1525): kein Ziel verdeckt im Dialog „Nachforderungen anlegen“ bei 390 px, handschuh', async ({
   page,
 }) => {

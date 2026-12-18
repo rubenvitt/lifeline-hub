@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { RESERVE_HANDY_LEISTE } from '../components/fokusabstandUnten';
 import type { AbBreitePunkt } from '../components/useViewport';
 
 /**
@@ -27,5 +28,7 @@ export function aktionsleisteStil(
     background: token.colorBgContainer,
     paddingBlock: token.paddingSM,
     borderTop: `1px solid ${token.colorBorderSecondary}`,
+    // Platz am Seitenende für die Leiste am Handschirm (LLH-2614).
+    marginBlockStart: RESERVE_HANDY_LEISTE,
   };
 }
