@@ -53,7 +53,8 @@ export default function BruchstelleListe({ einsatz }: { einsatz: EinsatzAnzeige 
     mutationFn: () => stelleAlleBruchAntraege(einsatzId),
     onSettled: neuLaden,
   });
-  const stellen = darfBeantragen(einsatz, null);
+  // Ohne Spiegel (verwahrt oder wieder selbst geführt, LLH-2488) geht kein Antrag mehr.
+  const stellen = einsatz.spiegel != null && darfBeantragen(einsatz, null);
   const verwerfen = darfNachreichenVerwerfen(einsatz);
   const eintraege = liste.data;
   // Der Antrag ist eine Erfassung im Modul seiner Art: dort fordert der Server das Erfassungsrecht

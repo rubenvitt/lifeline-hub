@@ -330,6 +330,7 @@ impl Einsatz {
             einsatzleiter: self.einsatzleiter.clone().anzeige(),
             fuehrung: self.fuehrung.anzeige(),
             spiegel: self.spiegel.anzeige(),
+            bruchstelle_offen: self.spiegel.bruchstelle_ohne_spiegel(),
             ios_push_hub_gesperrt: self.ios_push_hub_gesperrt.0.clone(),
             vermerke: Default::default(),
         }
@@ -460,6 +461,12 @@ pub struct EinsatzAnzeige {
     /// nur beantragbare Erfassungen (`frontend/src/einsatz/schreibrecht.ts`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spiegel: Option<crate::instanz::spiegel::EinsatzSpiegelAnzeige>,
+    /// Offene Erfassungen der Bruchstelle an einem Einsatz, der kein Spiegel mehr ist (LLH-2488):
+    /// nach der Verwahrung am Hub oder wenn diese Instanz wieder selbst führt. Sie lassen sich nur
+    /// noch lesen und verwerfen (`GET …/breaks`, `…/discard`). Fehlt bei 0 und am Spiegel (dort
+    /// `spiegel.bruchstelle`); in Liste und Detail dieselbe Aussage.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bruchstelle_offen: Option<i64>,
     /// Hubs, über die die Hinweise dieses Einsatzes reisen und deren iOS-Push das Push-Relais
     /// gerade sperrt (LLH-2074): iPhones von Hub-Konten bekommen nichts, diese Instanz pusht ihnen
     /// nicht selbst. Die Oberfläche zeigt es Einsatzleitung und Admins der Einsatz-Org. In Liste und

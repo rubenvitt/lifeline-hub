@@ -3219,6 +3219,14 @@ export interface components {
             anzahl_betroffene_initial?: number | null;
             begonnen_at: string;
             bezeichnung: string;
+            /**
+             * Format: int64
+             * @description Offene Erfassungen der Bruchstelle an einem Einsatz, der kein Spiegel mehr ist (LLH-2488):
+             *     nach der Verwahrung am Hub oder wenn diese Instanz wieder selbst führt. Sie lassen sich nur
+             *     noch lesen und verwerfen (`GET …/breaks`, `…/discard`). Fehlt bei 0 und am Spiegel (dort
+             *     `spiegel.bruchstelle`); in Liste und Detail dieselbe Aussage.
+             */
+            bruchstelle_offen?: number | null;
             einsatzart: components["schemas"]["Einsatzart"];
             einsatzleiter?: components["schemas"]["EinsatzleiterAnzeige"] | null;
             einsatznummer_intern?: string | null;
