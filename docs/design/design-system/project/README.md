@@ -864,7 +864,6 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Nebenformen im Kern:
   `datum`/`kalendertag` (Tag ohne Uhrzeit, `10okt26` bzw. `10.10.26`), `uhrzeitOhneDatum`
   (Wanduhrzeit `HH:MM` ohne Tag: Verpflegungsplan, Wechselzeiten), `tagUndUhrzeit` (Anfang eines
-  Zeitraums), `zeitraumVonBis` (Beginn und Ende, etwa einer Vorplanung: im selben Monat Tag und
-  Uhrzeit, über eine Monatsgrenze beide Enden als „Zeitpunkt“), `leereUhrzeit` (Lücke in
+  Zeitraums), `zeitraumVonBis` (Beginn und Ende, etwa einer Vorplanung: Beginn immer als „Zeitpunkt“, das Ende im selben Monat mit Tag und Uhrzeit, über eine Monatsgrenze auch als „Zeitpunkt“; `ueberMonatsgrenze` sagt, ob Tag und Uhrzeit innerhalb reichen), `leereUhrzeit` (Lücke in
   Ziffernbreite); „heute“ einer Nebenzeit (Nachtrag, Übergabe,
   Zeitraumende) über das `jetzt` von `zeitKurz`.

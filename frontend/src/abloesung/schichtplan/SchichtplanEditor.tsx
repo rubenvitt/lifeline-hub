@@ -137,8 +137,15 @@ export interface SchichtplanEditorAdapter<P> {
   alternative?: ReactNode;
   /** Der Plan lädt noch: statt Raster oder Liste ein Spinner. */
   isLoading?: boolean;
-  /** Liste auf dem Handschirm: Zeitformat (Vorgabe Uhrzeit) und alle Blöcke statt der nächsten. */
-  liste?: { formatZeit?: (ms: number) => string; alleBloecke?: boolean };
+  /**
+   * Liste auf dem Handschirm: Zeitformat (Vorgabe Uhrzeit) und alle Blöcke statt der nächsten.
+   * `formatZeitraum` schreibt Beginn und Ende eines Blocks zusammen und geht `formatZeit` vor.
+   */
+  liste?: {
+    formatZeit?: (ms: number) => string;
+    formatZeitraum?: (von: number, bis: number) => string;
+    alleBloecke?: boolean;
+  };
   api: SchichtplanEditorApi<P>;
   cache: SchichtplanEditorCache<P>;
   wechsel?: SchichtplanEditorWechsel;
@@ -323,6 +330,7 @@ export default function SchichtplanEditor<P>({
     });
   };
   const listeZeit = adapter.liste?.formatZeit;
+  const listeZeitraum = adapter.liste?.formatZeitraum;
   const markeText = (ms: number) => {
     const u = uhrzeit(dayjs(ms), konventionen);
     return /^00:?00$/.test(u) ? datum(dayjs(ms), konventionen) : u;
@@ -563,7 +571,8 @@ export default function SchichtplanEditor<P>({
               bloecke={adapter.rasterBloecke}
               jetzt={jetzt}
               formatZeitraum={
-                listeZeit ? (von, bis) => `${listeZeit(von)}–${listeZeit(bis)}` : zeitraumText
+                listeZeitraum ??
+                (listeZeit ? (von, bis) => `${listeZeit(von)}–${listeZeit(bis)}` : zeitraumText)
               }
               onOeffnen={openBlock}
               alleBloecke={adapter.liste?.alleBloecke}

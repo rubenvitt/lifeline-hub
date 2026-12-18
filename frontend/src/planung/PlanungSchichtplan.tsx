@@ -11,7 +11,12 @@ import {
 import { globalKeys } from '../api/queryKeys';
 import type { Planung } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
-import { datum, tagUndUhrzeit } from '../anzeige/zeitDarstellung';
+import {
+  datum,
+  tagUndUhrzeit,
+  ueberMonatsgrenze,
+  zeitraumVonBis,
+} from '../anzeige/zeitDarstellung';
 import { Segmentleiste } from '../components/instrument';
 import { Select } from '../components/Select';
 import SchichtplanEditor, {
@@ -93,6 +98,7 @@ export default function PlanungSchichtplan({
     () => planungTage(planung.kopf, konventionen.zeitzone),
     [planung.kopf, konventionen.zeitzone],
   );
+  const mehrereMonate = ueberMonatsgrenze(planung.kopf.von, planung.kopf.bis, konventionen);
   const [wahlRoh, setWahl] = useState<string | null>(null);
   // Ändert sich der Zeitraum, kann der gewählte Tag fehlen: dann der erste.
   const wahl =
@@ -150,8 +156,15 @@ export default function PlanungSchichtplan({
     // Ausgabe wie im Einsatz (LLH-1593) steht im Seitenkopf der Planung (LLH-1836); hier nur ihr
     // Fehler.
     tools: ausgabeFehler != null ? <div style={{ flexBasis: '100%' }}>{ausgabeFehler}</div> : null,
-    // Die Liste fürs Handy nennt den Tag: eine Planung reicht über mehrere.
-    liste: { formatZeit: (ms) => tagUndUhrzeit(dayjs(ms), konventionen), alleBloecke: true },
+    // Die Liste fürs Handy nennt den Tag: eine Planung reicht über mehrere. Reicht sie über eine
+    // Monatsgrenze, auch den Monat (LLH-2470), sonst stünden der 12.06. und der 12.07. gleich da.
+    liste: {
+      formatZeitraum: mehrereMonate
+        ? (von, bis) => zeitraumVonBis(dayjs(von), dayjs(bis), konventionen)
+        : (von, bis) =>
+            `${tagUndUhrzeit(dayjs(von), konventionen)}–${tagUndUhrzeit(dayjs(bis), konventionen)}`,
+      alleBloecke: true,
+    },
     api: {
       create: (body) => createPlanungBlock(planungId, blockBody(body)),
       update: (blockId, body) => updatePlanungBlock(planungId, blockId, blockAendernBody(body)),

@@ -184,16 +184,30 @@ export function tagUndUhrzeit(wert: Zeitwert, konv: AnzeigeKonventionen): string
 }
 
 /**
- * Ein Zeitraum mit Beginn und Ende (LLH-2425), etwa einer Vorplanung: im selben Monat Tag und
- * Uhrzeit (`010800–140800`), über eine Monatsgrenze beide Enden in der Rolle „Zeitpunkt“
- * (`010800jun27–010800jul27`). Ohne Monat läse sich eine Planung vom 01.06. bis zum 01.07. wie
- * eine von null Minuten. Der Monat gilt in der Anzeigezone; ein unlesbares Ende bleibt leer.
+ * Ein Zeitraum mit Beginn und Ende, etwa einer Vorplanung (LLH-2425, LLH-2470): der Beginn immer in
+ * der Rolle „Zeitpunkt“, das Ende im selben Monat nur mit Tag und Uhrzeit (`120800jun27–140800`
+ * bzw. `12.06.27 08:00–14.06. 08:00`), über eine Monatsgrenze ebenfalls als „Zeitpunkt“
+ * (`010800jun27–010800jul27`). Ohne Monat läse sich eine Planung in sechs Monaten wie eine nächste
+ * Woche und eine vom 01.06. bis zum 01.07. wie eine von null Minuten. Der Monat gilt in der
+ * Anzeigezone; ein unlesbares Ende bleibt leer.
  */
 export function zeitraumVonBis(von: Zeitwert, bis: Zeitwert, konv: AnzeigeKonventionen): string {
+  const ende = ueberMonatsgrenze(von, bis, konv) ? zeitpunkt : tagUndUhrzeit;
+  return `${zeitpunkt(von, konv)}–${ende(bis, konv)}`;
+}
+
+/**
+ * Liegen Beginn und Ende in verschiedenen Monaten der Anzeigezone (LLH-2470)? Dann reicht Tag und
+ * Uhrzeit innerhalb des Zeitraums nicht mehr, etwa für die Blöcke im Schichtplan einer Planung.
+ * Ein unlesbares Ende zählt als derselbe Monat.
+ */
+export function ueberMonatsgrenze(
+  von: Zeitwert,
+  bis: Zeitwert,
+  konv: AnzeigeKonventionen,
+): boolean {
   const [a, b] = [wanduhr(von, konv), wanduhr(bis, konv)];
-  const gleicherMonat = a && b && a.year() === b.year() && a.month() === b.month();
-  const form = gleicherMonat || !a || !b ? tagUndUhrzeit : zeitpunkt;
-  return `${form(von, konv)}–${form(bis, konv)}`;
+  return !!a && !!b && (a.year() !== b.year() || a.month() !== b.month());
 }
 
 /**

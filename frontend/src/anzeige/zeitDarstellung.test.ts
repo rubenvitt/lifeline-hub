@@ -17,6 +17,7 @@ import {
   zeitKurz,
   zeitpunkt,
   zeitraumVonBis,
+  ueberMonatsgrenze,
 } from './zeitDarstellung';
 import type { AnzeigeKonventionen } from './format';
 
@@ -147,12 +148,13 @@ describe('Zeitdarstellung — drei Rollen (LLH-1053, Spec `zeitdarstellung`)', (
     expect(zeitpunkt('Unsinn', taktisch)).toBe('');
   });
 
-  describe('Zeitraum mit Beginn und Ende (LLH-2425)', () => {
-    it('im selben Monat reichen Tag und Uhrzeit', () => {
-      // 01.06.2027 08:00 bis 14.06.2027 08:00 Berlin.
+  describe('Zeitraum mit Beginn und Ende (LLH-2425, LLH-2470)', () => {
+    it('der Beginn nennt immer Monat und Jahr, das Ende im selben Monat nur Tag und Uhrzeit', () => {
+      // 01.06.2027 08:00 bis 14.06.2027 08:00 Berlin: ohne Monat sähe eine Planung in sechs
+      // Monaten aus wie eine nächste Woche.
       const [von, bis] = ['2027-06-01 06:00:00', '2027-06-14 06:00:00'];
-      expect(zeitraumVonBis(von, bis, taktisch)).toBe('010800–140800');
-      expect(zeitraumVonBis(von, bis, datumUhrzeit)).toBe('01.06. 08:00–14.06. 08:00');
+      expect(zeitraumVonBis(von, bis, taktisch)).toBe('010800jun27–140800');
+      expect(zeitraumVonBis(von, bis, datumUhrzeit)).toBe('01.06.27 08:00–14.06. 08:00');
     });
 
     it('über eine Monatsgrenze nennen beide Enden Monat und Jahr', () => {
@@ -170,12 +172,22 @@ describe('Zeitdarstellung — drei Rollen (LLH-1053, Spec `zeitdarstellung`)', (
     it('der Monat gilt in der Anzeigezone, nicht in UTC', () => {
       // 30.06.2027 23:30 UTC ist in Berlin schon der 01.07. 01:30: selber Monat wie das Ende.
       expect(zeitraumVonBis('2027-06-30 23:30:00', '2027-07-02 06:00:00', taktisch)).toBe(
-        '010130–020800',
+        '010130jul27–020800',
       );
     });
 
     it('ein unlesbares Ende bleibt leer, der Rest steht', () => {
-      expect(zeitraumVonBis('2027-06-01 06:00:00', 'Unsinn', taktisch)).toBe('010800–');
+      expect(zeitraumVonBis('2027-06-01 06:00:00', 'Unsinn', taktisch)).toBe('010800jun27–');
+      expect(zeitraumVonBis('Unsinn', '2027-06-01 06:00:00', taktisch)).toBe('–010800');
+    });
+
+    it('über eine Monatsgrenze: Monat oder Jahr verschieden, in der Anzeigezone', () => {
+      expect(ueberMonatsgrenze('2027-06-01 06:00:00', '2027-06-30 06:00:00', taktisch)).toBe(false);
+      expect(ueberMonatsgrenze('2027-06-01 06:00:00', '2027-07-01 06:00:00', taktisch)).toBe(true);
+      expect(ueberMonatsgrenze('2027-03-01 07:00:00', '2028-03-01 07:00:00', taktisch)).toBe(true);
+      // 30.06. 23:30 UTC ist in Berlin der 01.07.
+      expect(ueberMonatsgrenze('2027-06-30 23:30:00', '2027-07-02 06:00:00', taktisch)).toBe(false);
+      expect(ueberMonatsgrenze('2027-06-01 06:00:00', 'Unsinn', taktisch)).toBe(false);
     });
   });
 
