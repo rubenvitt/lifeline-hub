@@ -88,6 +88,9 @@ pub struct InstanzUebersicht {
     /// `--ios-push`; die Verwaltung zeigt dann die Warnung.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ios_push_relais_gesperrt_seit: Option<String>,
+    /// Die Führung je Einsatz ist an dieser Instanz eingeschaltet (`LIFELINE_FUEHRUNG`); die Seite
+    /// vergleicht sie mit dem Stand des Gegenübers (LLH-2487).
+    pub fuehrung_an: bool,
     pub kopplungen: Vec<InstanzKopplungAnzeige>,
     pub schluessel: Vec<UnterschriftSchluesselAnzeige>,
 }
@@ -131,6 +134,7 @@ pub async fn uebersicht(
             Some(_) => crate::ios_push::repo::relais_gesperrt_seit(&state.pool).await?,
             None => None,
         },
+        fuehrung_an: crate::instanz::fuehrung::is_enabled(&state.pool).await?,
         kopplungen: repo::list_fuer_org(&state.pool, admin.org_id).await?,
         schluessel: unterschrift::list_fuer_org(&state.pool, admin.org_id, admin.id).await?,
     }))

@@ -97,7 +97,7 @@ export default function SpiegelBand({ einsatz }: { einsatz: EinsatzAnzeige | und
   }, [zaehler, qc, einsatzId]);
   // Eine abgelehnte Nachreichung öffnet ihre Erfassung wieder (LLH-1646, N2): der Zähler der
   // Bruchstelle steigt, die Liste lädt neu.
-  const bruchZahl = spiegel?.bruchstelle ?? null;
+  const bruchZahl = spiegel?.bruchstelle ?? einsatz?.bruchstelle_offen ?? null;
   const vorigeBruchZahl = useRef(bruchZahl);
   useEffect(() => {
     const vorher = vorigeBruchZahl.current;
@@ -105,7 +105,10 @@ export default function SpiegelBand({ einsatz }: { einsatz: EinsatzAnzeige | und
     if (vorher == null || bruchZahl == null || vorher === bruchZahl) return;
     void qc.invalidateQueries({ queryKey: einsatzKeys.bruchstelle(einsatzId) });
   }, [bruchZahl, qc, einsatzId]);
-  if (!einsatz || !spiegel) return null;
+  if (!einsatz) return null;
+  if (!spiegel) {
+    return einsatz.bruchstelle_offen ? <OhneSpiegelBand einsatz={einsatz} /> : null;
+  }
   return (
     <BandInhalt einsatz={einsatz} antraege={antraege.data} antraegeFehler={antraege.isError} />
   );
@@ -289,6 +292,84 @@ function BandInhalt({
               ))}
             </ul>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Offene Erfassungen der Bruchstelle an einem Einsatz, der kein Spiegel mehr ist (LLH-2488):
+ * nach der Verwahrung am Hub oder wenn diese Instanz wieder selbst führt. Nur die Zahl und
+ * „Nicht übernommen“ mit derselben Liste wie am Spiegel; stellen lässt sich dort nichts mehr,
+ * lesen und verwerfen schon. `?nicht_uebernommen=1` klappt die Liste auf.
+ *
+ * FARBE: wie das Band am Spiegel, die Zahl in `achtungText` (zweiter Kanal: das Wort).
+ */
+function OhneSpiegelBand({ einsatz }: { einsatz: EinsatzAnzeige }) {
+  const { token, rollen } = useRollen();
+  const [bruchOffen, setBruchOffen] = useState(false);
+  const bruchListeId = useId();
+  const bruch = bruchText({ bruchstelle: einsatz.bruchstelle_offen ?? 0 });
+  const [searchParams] = useSearchParams();
+  const aufklappen = useLinkAuftrag();
+  useEffect(() => {
+    if (searchParams.get(NICHT_UEBERNOMMEN_PARAM) == null) return;
+    if (aufklappen.verbraucht()) return;
+    if (bruch) setBruchOffen(true);
+    aufklappen.raeume(NICHT_UEBERNOMMEN_PARAM);
+  }, [searchParams, aufklappen, bruch]);
+  if (!bruch) return null;
+  return (
+    <div
+      data-lfh="spiegel-band"
+      style={{
+        background: rollen.bannerGrund,
+        borderBlockEnd: `1px solid ${rollen.bannerLinie}`,
+        borderInlineStart: `3px solid ${rollen.bannerLinie}`,
+        paddingBlock: token.paddingXXS,
+        paddingInline: 'var(--lfh-seiten-polsterung)',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          columnGap: token.marginXS,
+          rowGap: token.paddingXXS,
+          minHeight: token.controlHeight,
+        }}
+      >
+        <span role="status" style={{ display: 'contents' }}>
+          <strong data-lfh="spiegel-band-bruch" style={{ color: rollen.achtungText }}>
+            <span style={monoStil('monoKlein')}>{bruch.split(' ')[0]}</span>
+            {bruch.slice(bruch.indexOf(' '))}
+          </strong>
+        </span>
+        <Button
+          type="link"
+          aria-expanded={bruchOffen}
+          aria-controls={bruchListeId}
+          icon={bruchOffen ? <IconChevronHoch /> : <IconChevronRunter />}
+          iconPlacement="end"
+          onClick={() => setBruchOffen((o) => !o)}
+          style={{ paddingInline: 0, marginInlineStart: 'auto' }}
+        >
+          Nicht übernommen
+        </Button>
+      </div>
+      {bruchOffen && (
+        <div
+          id={bruchListeId}
+          data-lfh="spiegel-band-bruchliste"
+          style={{ paddingBlockEnd: token.paddingXS }}
+        >
+          <Suspense
+            fallback={<Typography.Text type="secondary">Liste wird geladen</Typography.Text>}
+          >
+            <BruchstelleListe einsatz={einsatz} />
+          </Suspense>
         </div>
       )}
     </div>

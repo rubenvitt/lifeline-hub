@@ -238,7 +238,7 @@ wire_enum! {
         /// läuft als eigene Instanz. Angaben: neuer Fingerabdruck und beendete Anmeldungen.
         InstanzIdentitaetErneuert => "instanz_identitaet_erneuert",
         /// Ein Admin am ELW hat ein gleichnamiges lokales Konto mit dem Konto vom Hub verknüpft
-        /// (LLH-2489, ADR-0185, Migration 0474); Ziel ist das Konto, Angaben nennen die Org dort.
+        /// (LLH-2489, ADR-0185, Migration 0475); Ziel ist das Konto, Angaben nennen die Org dort.
         KontoVerknuepft => "konto_verknuepft",
         /// Ein Admin am ELW hat ein lokales Konto umbenannt, damit das gleichnamige Konto vom Hub
         /// ankommt (LLH-2489); Angaben `name_vorher` und `name`, die Org dort.

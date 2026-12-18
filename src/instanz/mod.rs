@@ -183,6 +183,12 @@ pub fn update_hinweis(name: &str) -> String {
     format!("{name} braucht ein Update für den Führungswechsel vor Ort.")
 }
 
+/// Grund, warum die Führung zu einem Gegenüber nicht wechselt, das die Führung je Einsatz aus hat
+/// (LLH-2487): Es übernähme die Akte nie, und hier führte danach niemand.
+pub fn fuehrung_aus_hinweis(name: &str) -> String {
+    format!("Führung je Einsatz bei {name} aus")
+}
+
 static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
 /// Setzt den Namen dieser Instanz einmal beim Start (`Config::instanz_anzeigename`).

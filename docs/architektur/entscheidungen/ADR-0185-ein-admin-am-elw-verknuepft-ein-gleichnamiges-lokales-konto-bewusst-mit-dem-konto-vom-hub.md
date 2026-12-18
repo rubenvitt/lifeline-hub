@@ -7,7 +7,7 @@ gilt_fuer:
   - src/instanz/stammdaten/konflikt.rs
   - src/instanz/stammdaten/uebernehmen.rs
   - src/routes/instanz.rs
-  - migrations/0474_stammdaten_konto_konflikt.sql
+  - migrations/0475_stammdaten_konto_konflikt.sql
 herleitung:
   - docs/superpowers/specs/2026-12-18-yf8nj5uj-gleichnamiges-konto-design.md
   - Zunder LLH-2489 (Entwurf freigegeben 18.12.2026, Projektdatei LLH-2489/entwurf.md)

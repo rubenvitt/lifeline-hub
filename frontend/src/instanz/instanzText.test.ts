@@ -21,7 +21,8 @@ const kopplungHinweise = (
   k: InstanzKopplungAnzeige,
   datentraegerBestaetigt = true,
   zeit: (wert: string) => string = (wert) => wert,
-) => kopplungHinweiseMit(k, datentraegerBestaetigt, zeit);
+  fuehrungHier = false,
+) => kopplungHinweiseMit(k, datentraegerBestaetigt, zeit, fuehrungHier);
 
 const kopplung = (teil: Partial<InstanzKopplungAnzeige> = {}): InstanzKopplungAnzeige => ({
   id: 1,
@@ -76,6 +77,20 @@ describe('instanzText', () => {
   it('Richtung ohne Hub und ELW', () => {
     expect(richtungText(kopplung())).toBe('diese Instanz meldet sich dort');
     expect(richtungText(kopplung({ richtung: 'wird_gemeldet' }))).toBe('meldet sich hier');
+  });
+
+  // LLH-2487: Führung je Einsatz nur an einer Seite an, oder dort unbekannt (älterer Stand).
+  it('Hinweis zum Schalter der Führung je Einsatz', () => {
+    const mit = (dort: boolean | undefined, hier: boolean, teil = {}) =>
+      kopplungHinweise(kopplung({ gegenueber_fuehrung_an: dort, ...teil }), true, zeit, hier);
+    expect(mit(false, true)).toEqual(['Führung je Einsatz bei Hub DRK aus']);
+    expect(mit(true, false)).toEqual(['Führung je Einsatz hier aus, bei Hub DRK an']);
+    expect(mit(undefined, true)).toEqual(['Führung je Einsatz bei Hub DRK unbekannt']);
+    expect(mit(true, true)).toEqual([]);
+    expect(mit(false, false)).toEqual([]);
+    expect(mit(undefined, false)).toEqual([]);
+    // Nach dem Widerruf meldet niemand mehr: der Stand wäre veraltet.
+    expect(mit(false, true, { zustand: 'widerrufen' })).toEqual([]);
   });
 
   it('Hinweise: Update, Uhr, Fehler, bleibender Hinweis', () => {
@@ -234,6 +249,7 @@ describe('instanzText', () => {
       passkeys_eingerichtet: true,
       eigener_schluessel: true,
       datentraeger_bestaetigt: true,
+      fuehrung_an: true,
       tls_eigen: true,
       lan_entdeckung: false,
       kopplungen: [],

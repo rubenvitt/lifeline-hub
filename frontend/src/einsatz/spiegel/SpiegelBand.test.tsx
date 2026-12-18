@@ -562,3 +562,45 @@ describe('SpiegelBand: offene Bruchstelle nach der Nachbereitung (LLH-2486)', ()
     );
   });
 });
+
+describe('SpiegelBand: Bruchstelle ohne Spiegel (LLH-2488)', () => {
+  it('nennt am verwahrten Einsatz die offenen Erfassungen; sie lassen sich nur lesen und verwerfen', async () => {
+    mitBruchServer();
+    const einsatz = einsatzFixture({
+      status: 'abgeschlossen',
+      spiegel: undefined,
+      bruchstelle_offen: 4,
+    });
+    const { liste, zeilen } = await bruchAufklappen(einsatz);
+    const band = document.querySelector('[data-lfh="spiegel-band"]') as HTMLElement;
+    expect(band).toHaveTextContent('4 Änderungen nicht übernommen');
+    expect(band).not.toHaveTextContent('Spiegel von');
+    expect(zeilen).toHaveLength(4);
+    expect(within(liste).queryByRole('button', { name: 'Als Antrag stellen' })).toBeNull();
+    expect(within(liste).queryByRole('button', { name: 'Alle stellen' })).toBeNull();
+    expect(within(liste).getAllByRole('button', { name: 'Verwerfen' })).toHaveLength(3);
+  });
+
+  it('auch an einem laufenden Einsatz, den diese Instanz wieder führt, kein Antrag', async () => {
+    mitBruchServer();
+    const { liste } = await bruchAufklappen(
+      einsatzFixture({ spiegel: undefined, bruchstelle_offen: 4 }),
+    );
+    expect(within(liste).queryByRole('button', { name: 'Als Antrag stellen' })).toBeNull();
+    expect(within(liste).getAllByRole('button', { name: 'Verwerfen' })).toHaveLength(3);
+  });
+
+  it('der Sprung der Benachrichtigung klappt die Liste auf', async () => {
+    mitBruchServer();
+    renderMitProviders(
+      <SpiegelBand einsatz={einsatzFixture({ spiegel: undefined, bruchstelle_offen: 4 })} />,
+      { route: '/einsaetze/1/einsatzdaten?nicht_uebernommen=1' },
+    );
+    const liste = await waitFor(() => {
+      const l = document.querySelector('[data-lfh="spiegel-band-bruchliste"]');
+      expect(l).not.toBeNull();
+      return l as HTMLElement;
+    });
+    expect(await within(liste).findAllByRole('listitem')).toHaveLength(4);
+  });
+});

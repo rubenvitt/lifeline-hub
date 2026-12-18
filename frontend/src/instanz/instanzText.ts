@@ -10,6 +10,7 @@ import type {
   KontoKonfliktAnzeige,
 } from '../api/types';
 import { ORG_ROLLE, SYSTEM_ROLLE } from '../einsatz/rollenVokabular';
+import { fuehrungAusText, fuehrungNurDortText, fuehrungUnbekanntText } from './fuehrungText';
 
 /**
  * Wortlaut der Seite „Instanzkopplung“ (LLH-1490). Exhaustive `Record`s: ein neuer Wert im Backend
@@ -90,6 +91,19 @@ export function kontoRollenText(k: { system_rolle: string; org_rolle: string }):
 export const VERKNUEPFEN_FOLGE =
   'Danach kommen Name, Rollen und Passwort vom Hub, Einsätze und Einträge bleiben. Die Sitzungen des Kontos enden.';
 
+/** Schalterstand der Führung je Einsatz an einer Kopplung (LLH-2487); `null`, wenn beide Seiten
+ *  gleich stehen oder hier aus und dort unbekannt. */
+export function fuehrungSchalterZeile(
+  k: Pick<InstanzKopplungAnzeige, 'gegenueber_name' | 'gegenueber_fuehrung_an'>,
+  fuehrungHier: boolean,
+): string | null {
+  const dort = k.gegenueber_fuehrung_an;
+  if (fuehrungHier && dort === false) return fuehrungAusText(k.gegenueber_name);
+  if (!fuehrungHier && dort === true) return fuehrungNurDortText(k.gegenueber_name);
+  if (fuehrungHier && dort == null) return fuehrungUnbekanntText(k.gegenueber_name);
+  return null;
+}
+
 /** Hinweise, die an einer Kopplung stehen müssen; leer, wenn alles passt. `datentraegerBestaetigt`
  *  sagt, ob diese Instanz ihre Datenträgerverschlüsselung bestätigt hat (LLH-1493). `zeit` ist
  *  Pflicht (LLH-2086): ein Vorgabewert zeigte rohes UTC, und kein Test bemerkte ihn (ADR-0012). */
@@ -97,6 +111,7 @@ export function kopplungHinweise(
   k: InstanzKopplungAnzeige,
   datentraegerBestaetigt: boolean,
   zeit: (wert: string) => string,
+  fuehrungHier: boolean,
 ): string[] {
   const aus: string[] = [];
   const aktiv = k.zustand === 'aktiv' && k.org.widerrufen_at == null;
@@ -133,6 +148,10 @@ export function kopplungHinweise(
   ) {
     aus.push(`Führungswechsel vor Ort erst nach Update von ${k.gegenueber_name}`);
   }
+  // LLH-2487: Die Führung je Einsatz wirkt nur mit dem Schalter an beiden Seiten. Unbekannt
+  // (älterer Stand) zählt nur, wenn er hier an ist; ist er hier aus, wechselt ohnehin nichts.
+  const fuehrungZeile = aktiv ? fuehrungSchalterZeile(k, fuehrungHier) : null;
+  if (fuehrungZeile) aus.push(fuehrungZeile);
   if (k.protokoll === 'update_hier') aus.push('Update nötig: diese Instanz ist zu alt');
   if (k.protokoll === 'update_gegenueber') aus.push('Update nötig: das Gegenüber ist zu alt');
   if (k.uhr_abweichung_s != null && Math.abs(k.uhr_abweichung_s) > UHR_HINWEIS_AB_S) {
