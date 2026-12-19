@@ -1317,10 +1317,27 @@ describe('Nach oben', () => {
       const zeile = container.querySelector('[data-zeile="eintrag-1"]')!;
       expect(zeile.compareDocumentPosition(platz!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(platz!.nextElementSibling).toHaveAttribute('data-lfh', 'etb-schwebend');
-      expect(parseFloat(platz!.style.height)).toBeGreaterThanOrEqual(30);
+      // So hoch wie der Fokusabstand der schwebenden Elemente (LLH-2615); bis zur Messung der
+      // Platz des Knopfs.
+      const hoehe = /^var\(--lfh-etb-schwebend-abstand, (\d+(?:\.\d+)?)px\)$/.exec(
+        platz!.style.height,
+      );
+      expect(hoehe, platz!.style.height).not.toBeNull();
+      expect(parseFloat(hoehe![1])).toBeGreaterThanOrEqual(30);
+      expect(
+        parseFloat(document.documentElement.style.getPropertyValue('--lfh-etb-schwebend-abstand')),
+      ).toBeGreaterThanOrEqual(30);
     } finally {
       rolle(0);
     }
+  });
+
+  it('nimmt den Fokusabstand der schwebenden Elemente beim Aushängen wieder weg (LLH-2615)', () => {
+    const { unmount } = renderZeitachse({ eintraege: [eintrag()] });
+    const wurzel = document.documentElement.style;
+    expect(wurzel.getPropertyValue('--lfh-etb-schwebend-abstand')).not.toBe('');
+    unmount();
+    expect(wurzel.getPropertyValue('--lfh-etb-schwebend-abstand')).toBe('');
   });
 
   it('steht über dem Sammelbanner, nicht darauf', () => {
