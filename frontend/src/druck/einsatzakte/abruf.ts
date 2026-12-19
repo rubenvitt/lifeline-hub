@@ -4,6 +4,7 @@ import { listeDokumentAnlagen, type AnlagenDokument } from '../../api/dokumentAn
 import { ladePersonenDruck } from '../../api/einsatzPerson';
 import { listeUhs } from '../../api/einsatzUhs';
 import { ladeLagebericht, listeLageberichte } from '../../api/lageberichte';
+import { ladeWarnungsverlauf } from '../../api/wetter';
 import type {
   Auftrag,
   BefehlAnzeige,
@@ -11,6 +12,7 @@ import type {
   LageberichtAnzeige,
   Person,
   Uhs,
+  WetterWarnungsverlauf,
 } from '../../api/types';
 import { ladeEtbVollstaendig } from '../../etb/druckAbruf';
 import { kettenKoepfe } from '../../lageberichte/ketten';
@@ -52,6 +54,8 @@ export interface AkteRoh {
   auftraege: QuellenErgebnis<Auftrag[]>;
   befehle: QuellenErgebnis<DokumentMitAnlagen<BefehlAnzeige>[]>;
   lageberichte: QuellenErgebnis<DokumentMitAnlagen<LageberichtAnzeige>[]>;
+  /** Alle festgehaltenen Fassungen der amtlichen Warnungen (LLH-2621). */
+  wetterwarnungen: QuellenErgebnis<WetterWarnungsverlauf>;
   /** Stand des Schnappschusses (ISO, UTC): Beginn des Abrufs. */
   geladenAt: string;
 }
@@ -93,24 +97,35 @@ export async function ladeEinsatzakte(
 ): Promise<AkteRoh> {
   const geladenAt = serverJetzt().toISOString();
   const k = freigabe.kapitel;
-  const [bericht, etb, betroffene, auftraege, befehle, lageberichte] = await Promise.all([
-    ladeEinsatzbericht(einsatzId, berichtFreigabe(freigaben, AKTE_BERICHT_BLOECKE).je),
-    eineQuelle(k.etb, () => ladeEtbVollstaendig(einsatzId, {})),
-    eineQuelle(k.betroffene, async () => {
-      const [personen, uhs] = await Promise.all([
-        ladePersonenDruck(einsatzId),
-        // Nur für den Namen im Verbleib; ohne UHS-Modul steht „UHS“ ohne Namen.
-        listeUhs(einsatzId).catch(() => [] as Uhs[]),
-      ]);
-      return { personen, uhs };
-    }),
-    eineQuelle(k.auftraege, () => listeAuftraege(einsatzId)),
-    eineQuelle(k.befehle, () => ladeDokumente('befehle', einsatzId, listeBefehle, ladeBefehl)),
-    eineQuelle(k.lageberichte, () =>
-      ladeDokumente('lageberichte', einsatzId, listeLageberichte, ladeLagebericht),
-    ),
-  ]);
-  return { bericht, etb, betroffene, auftraege, befehle, lageberichte, geladenAt };
+  const [bericht, etb, betroffene, auftraege, befehle, lageberichte, wetterwarnungen] =
+    await Promise.all([
+      ladeEinsatzbericht(einsatzId, berichtFreigabe(freigaben, AKTE_BERICHT_BLOECKE).je),
+      eineQuelle(k.etb, () => ladeEtbVollstaendig(einsatzId, {})),
+      eineQuelle(k.betroffene, async () => {
+        const [personen, uhs] = await Promise.all([
+          ladePersonenDruck(einsatzId),
+          // Nur für den Namen im Verbleib; ohne UHS-Modul steht „UHS“ ohne Namen.
+          listeUhs(einsatzId).catch(() => [] as Uhs[]),
+        ]);
+        return { personen, uhs };
+      }),
+      eineQuelle(k.auftraege, () => listeAuftraege(einsatzId)),
+      eineQuelle(k.befehle, () => ladeDokumente('befehle', einsatzId, listeBefehle, ladeBefehl)),
+      eineQuelle(k.lageberichte, () =>
+        ladeDokumente('lageberichte', einsatzId, listeLageberichte, ladeLagebericht),
+      ),
+      eineQuelle(k.wetterwarnungen, () => ladeWarnungsverlauf(einsatzId)),
+    ]);
+  return {
+    bericht,
+    etb,
+    betroffene,
+    auftraege,
+    befehle,
+    lageberichte,
+    wetterwarnungen,
+    geladenAt,
+  };
 }
 
 export type AkteZustand =

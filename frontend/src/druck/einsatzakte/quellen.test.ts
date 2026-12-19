@@ -23,6 +23,7 @@ describe('Einsatzakte: Module und Kapitel', () => {
       'Aufträge',
       'Einsatzbefehle',
       'Lageberichte',
+      'Amtliche Wetterwarnungen',
     ]);
   });
 });
@@ -49,6 +50,15 @@ describe('akteFreigabe', () => {
     expect(f.kapitel.auftraege).toBe('nicht-genutzt');
     expect(f.kapitel.befehle).toBe('nicht-genutzt');
     expect(f.kapitel.etb).toBe('abrufen');
+  });
+
+  it('Wetter & Pegel gesperrt oder nicht gelesen sperrt die Akte (LLH-2621)', () => {
+    expect(
+      akteFreigabe(freigabenFixture({ 'wetter-pegel': { zugriff: false } })).gesperrteModule,
+    ).toEqual(['Wetter & Pegel']);
+    expect(akteFreigabe(freigabenFixture(), (m) => m !== 'wetter-pegel').gesperrteModule).toEqual([
+      'Wetter & Pegel',
+    ]);
   });
 
   it('ohne Eintrag in den Freigaben gilt fail-closed', () => {

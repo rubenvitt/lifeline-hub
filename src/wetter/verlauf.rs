@@ -8,6 +8,8 @@
 //!   5 min in Bewegung.
 //! - [`abgelaufene`] liest, was unter „Abgelaufen“ steht: Ende verstrichen oder aufgehoben,
 //!   ohne die Fassungen, die eine neuere desselben Ereignisses ersetzt hat.
+//! - [`alle_fassungen`] liest für die Einsatzakte (LLH-2621) alle Fassungen samt Ende-Art, auch
+//!   die ersetzten.
 //!
 //! Zeiten stehen in der Tabelle im kanonischen Format (`crate::zeit`), auf dem Draht als RFC 3339
 //! in UTC wie die übrigen Wetterzeiten.
@@ -16,7 +18,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use sqlx::SqlitePool;
 
 use super::abruf::Warnstand;
-use super::{WetterWarnstufe, WetterWarnung};
+use super::{
+    WetterEndeArt, WetterVerlaufEintrag, WetterWarnstufe, WetterWarnung, WetterWarnungsverlauf,
+};
 
 /// Höchstlänge der Kennung (CHECK der Migration).
 const KENNUNG_MAX: usize = 300;
@@ -153,14 +157,7 @@ pub async fn abgelaufene(
     aktuell: &[WetterWarnung],
     jetzt: DateTime<Utc>,
 ) -> Result<Vec<WetterWarnung>, sqlx::Error> {
-    let zeilen: Vec<Zeile> = sqlx::query_as(
-        "SELECT id, kennung, stufe, ereignis, ueberschrift, beschreibung, handlungsempfehlung, \
-         beginn_at, ende_at, ausgegeben_at, warnzelle, gesehen_at, aufgehoben_at \
-         FROM einsatz_wetterwarnung WHERE einsatz_id = ?",
-    )
-    .bind(einsatz_id)
-    .fetch_all(pool)
-    .await?;
+    let zeilen = zeilen(pool, einsatz_id).await?;
     let jetzt_k = crate::zeit::formatiere_utc(jetzt);
     let aktuell: Vec<String> = aktuell.iter().map(kennung).collect();
     let mut liste: Vec<(String, &Zeile)> = zeilen
@@ -176,24 +173,85 @@ pub async fn abgelaufene(
         })
         .collect();
     liste.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.id.cmp(&a.1.id)));
-    Ok(liste
+    Ok(liste.into_iter().filter_map(|(_, z)| warnung(z)).collect())
+}
+
+/// Zeile → Warnung auf dem Draht. `None` bei unbekannter Stufe.
+fn warnung(z: &Zeile) -> Option<WetterWarnung> {
+    Some(WetterWarnung {
+        stufe: WetterWarnstufe::parse(&z.stufe)?,
+        ereignis: z.ereignis.clone(),
+        ueberschrift: z.ueberschrift.clone(),
+        beschreibung: z.beschreibung.clone(),
+        handlungsempfehlung: z.handlungsempfehlung.clone(),
+        beginn: z.beginn_at.as_deref().and_then(draht),
+        ende: z.ende_at.as_deref().and_then(draht),
+        ausgegeben: z.ausgegeben_at.as_deref().and_then(draht),
+        kennung: Some(z.kennung.clone()),
+        aufgehoben_at: z.aufgehoben_at.as_deref().and_then(draht),
+        warnzelle: z.warnzelle.clone(),
+    })
+}
+
+async fn zeilen(pool: &SqlitePool, einsatz_id: i64) -> Result<Vec<Zeile>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT id, kennung, stufe, ereignis, ueberschrift, beschreibung, handlungsempfehlung, \
+         beginn_at, ende_at, ausgegeben_at, warnzelle, gesehen_at, aufgehoben_at \
+         FROM einsatz_wetterwarnung WHERE einsatz_id = ?",
+    )
+    .bind(einsatz_id)
+    .fetch_all(pool)
+    .await
+}
+
+/// Alle festgehaltenen Fassungen des Einsatzes für die Einsatzakte (LLH-2621), auch die
+/// ersetzten, nach Beginn (ohne Beginn: nach dem ersten Sehen). `bezug` ist die Uhr, an der
+/// „abgelaufen“ gemessen wird: jetzt am laufenden, der Abschluss am abgeschlossenen Einsatz.
+pub async fn alle_fassungen(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    bezug: DateTime<Utc>,
+    laufend: bool,
+) -> Result<WetterWarnungsverlauf, sqlx::Error> {
+    let zeilen = zeilen(pool, einsatz_id).await?;
+    let bezug_k = crate::zeit::formatiere_utc(bezug);
+    let warnzelle_einsatzort = zeilen
+        .iter()
+        .max_by(|a, b| (a.gesehen_at.as_str(), a.id).cmp(&(b.gesehen_at.as_str(), b.id)))
+        .and_then(|z| z.warnzelle.clone());
+    let mut sortiert: Vec<&Zeile> = zeilen.iter().collect();
+    sortiert.sort_by(|a, b| {
+        let schluessel = |z: &Zeile| {
+            (
+                z.beginn_at.clone().unwrap_or_else(|| z.gesehen_at.clone()),
+                z.id,
+            )
+        };
+        schluessel(a).cmp(&schluessel(b))
+    });
+    let eintraege = sortiert
         .into_iter()
-        .filter_map(|(_, z)| {
-            Some(WetterWarnung {
-                stufe: WetterWarnstufe::parse(&z.stufe)?,
-                ereignis: z.ereignis.clone(),
-                ueberschrift: z.ueberschrift.clone(),
-                beschreibung: z.beschreibung.clone(),
-                handlungsempfehlung: z.handlungsempfehlung.clone(),
-                beginn: z.beginn_at.as_deref().and_then(draht),
-                ende: z.ende_at.as_deref().and_then(draht),
-                ausgegeben: z.ausgegeben_at.as_deref().and_then(draht),
-                kennung: Some(z.kennung.clone()),
-                aufgehoben_at: z.aufgehoben_at.as_deref().and_then(draht),
-                warnzelle: z.warnzelle.clone(),
+        .filter_map(|z| {
+            let (ende_art, beendet) = match (&z.aufgehoben_at, &z.ende_at) {
+                (Some(auf), _) if ersetzt(z, &zeilen) => (WetterEndeArt::Ersetzt, Some(auf)),
+                (Some(auf), _) => (WetterEndeArt::Aufgehoben, Some(auf)),
+                (None, Some(ende)) if ende.as_str() <= bezug_k.as_str() => {
+                    (WetterEndeArt::Abgelaufen, Some(ende))
+                }
+                (None, _) if laufend => (WetterEndeArt::GiltNoch, None),
+                (None, _) => (WetterEndeArt::GaltBeiAbschluss, None),
+            };
+            Some(WetterVerlaufEintrag {
+                warnung: warnung(z)?,
+                ende_art,
+                beendet_at: beendet.and_then(|t| draht(t)),
             })
         })
-        .collect())
+        .collect();
+    Ok(WetterWarnungsverlauf {
+        warnzelle_einsatzort,
+        eintraege,
+    })
 }
 
 #[cfg(test)]
@@ -536,6 +594,183 @@ mod tests {
             .unwrap();
         // b: aufgehoben 09:00 (Ende 10:00 noch nicht erreicht), c: aufgehoben 09:00, a: Ende 08:00.
         assert_eq!(kennungen(&l), vec!["c", "b", "a"]);
+    }
+
+    fn arten(v: &WetterWarnungsverlauf) -> Vec<(&str, WetterEndeArt, Option<&str>)> {
+        v.eintraege
+            .iter()
+            .map(|e| {
+                (
+                    e.warnung.kennung.as_deref().unwrap_or(""),
+                    e.ende_art,
+                    e.beendet_at.as_deref(),
+                )
+            })
+            .collect()
+    }
+
+    /// LLH-2621: Die Akte nennt alle Fassungen nach Beginn, auch die ersetzte, je mit Ende-Art.
+    #[tokio::test]
+    async fn alle_fassungen_samt_ersetzter_nach_beginn() {
+        let (pool, e) = grundlage().await;
+        let alt = w(
+            "a1",
+            "STURMBÖEN",
+            "2026-12-19T06:00:00Z",
+            "2026-12-19T12:00:00Z",
+        );
+        let gewitter = w(
+            "b",
+            "GEWITTER",
+            "2026-12-19T05:00:00Z",
+            "2026-12-19T12:00:00Z",
+        );
+        let s1 = stand("Musterstadt", "2026-12-19T07:00:00Z", vec![alt, gewitter]);
+        festhalten(&pool, e, &s1, t("2026-12-19T07:01:00Z"))
+            .await
+            .unwrap();
+        let mut neu = w(
+            "a2",
+            "STURMBÖEN",
+            "2026-12-19T06:00:00Z",
+            "2026-12-19T15:00:00Z",
+        );
+        neu.stufe = WetterWarnstufe::Schwer;
+        let s2 = stand("Musterstadt", "2026-12-19T08:00:00Z", vec![neu]);
+        festhalten(&pool, e, &s2, t("2026-12-19T08:01:00Z"))
+            .await
+            .unwrap();
+
+        let v = alle_fassungen(&pool, e, t("2026-12-19T09:00:00Z"), true)
+            .await
+            .unwrap();
+        assert_eq!(
+            arten(&v),
+            vec![
+                ("b", WetterEndeArt::Aufgehoben, Some("2026-12-19T08:00:00Z")),
+                ("a1", WetterEndeArt::Ersetzt, Some("2026-12-19T08:00:00Z")),
+                ("a2", WetterEndeArt::GiltNoch, None),
+            ]
+        );
+        assert_eq!(v.warnzelle_einsatzort.as_deref(), Some("Musterstadt"));
+        assert_eq!(v.eintraege[2].warnung.stufe, WetterWarnstufe::Schwer);
+        assert_eq!(
+            v.eintraege[0].warnung.beschreibung.as_deref(),
+            Some("Es treten Sturmböen auf.")
+        );
+    }
+
+    /// Ende erreicht → abgelaufen mit dem Ende; eine aufgehobene bleibt aufgehoben, auch nachdem
+    /// ihr Ende verstrichen ist.
+    #[tokio::test]
+    async fn abgelaufen_und_aufgehoben_nach_dem_ende() {
+        let (pool, e) = grundlage().await;
+        let frost = w("a", "FROST", "2026-12-19T00:00:00Z", "2026-12-19T08:00:00Z");
+        let nebel = w("b", "NEBEL", "2026-12-19T01:00:00Z", "2026-12-19T10:00:00Z");
+        let s1 = stand(
+            "Musterstadt",
+            "2026-12-19T07:00:00Z",
+            vec![frost, nebel.clone()],
+        );
+        festhalten(&pool, e, &s1, t("2026-12-19T07:01:00Z"))
+            .await
+            .unwrap();
+        let s2 = stand("Musterstadt", "2026-12-19T09:00:00Z", vec![]);
+        festhalten(&pool, e, &s2, t("2026-12-19T09:01:00Z"))
+            .await
+            .unwrap();
+        let v = alle_fassungen(&pool, e, t("2026-12-19T12:00:00Z"), true)
+            .await
+            .unwrap();
+        assert_eq!(
+            arten(&v),
+            vec![
+                ("a", WetterEndeArt::Abgelaufen, Some("2026-12-19T08:00:00Z")),
+                ("b", WetterEndeArt::Aufgehoben, Some("2026-12-19T09:00:00Z")),
+            ]
+        );
+    }
+
+    /// Am abgeschlossenen Einsatz: was beim Abschluss noch lief (auch ohne Ende), galt bei
+    /// Abschluss noch; was vorher endete, ist abgelaufen.
+    #[tokio::test]
+    async fn galt_bei_abschluss_noch() {
+        let (pool, e) = grundlage().await;
+        let kurz = w("a", "FROST", "2026-12-19T00:00:00Z", "2026-12-19T08:00:00Z");
+        let lang = w(
+            "b",
+            "GLÄTTE",
+            "2026-12-19T00:00:00Z",
+            "2026-12-19T20:00:00Z",
+        );
+        let mut offen = w(
+            "c",
+            "DAUERREGEN",
+            "2026-12-19T02:00:00Z",
+            "2026-12-19T20:00:00Z",
+        );
+        offen.ende = None;
+        let s1 = stand(
+            "Musterstadt",
+            "2026-12-19T07:00:00Z",
+            vec![kurz, lang, offen],
+        );
+        festhalten(&pool, e, &s1, t("2026-12-19T07:01:00Z"))
+            .await
+            .unwrap();
+        let v = alle_fassungen(&pool, e, t("2026-12-19T10:00:00Z"), false)
+            .await
+            .unwrap();
+        assert_eq!(
+            arten(&v),
+            vec![
+                ("a", WetterEndeArt::Abgelaufen, Some("2026-12-19T08:00:00Z")),
+                ("b", WetterEndeArt::GaltBeiAbschluss, None),
+                ("c", WetterEndeArt::GaltBeiAbschluss, None),
+            ]
+        );
+    }
+
+    /// Ohne Verlauf: leer, ohne Warnzelle. Nach einem Ortswechsel ist die jüngste Zelle die des
+    /// Einsatzorts.
+    #[tokio::test]
+    async fn warnzelle_des_einsatzorts_ist_die_juengste() {
+        let (pool, e) = grundlage().await;
+        let v = alle_fassungen(&pool, e, t("2026-12-19T09:00:00Z"), true)
+            .await
+            .unwrap();
+        assert!(v.eintraege.is_empty());
+        assert_eq!(v.warnzelle_einsatzort, None);
+        let hier = w(
+            "a",
+            "STURMBÖEN",
+            "2026-12-19T06:00:00Z",
+            "2026-12-19T12:00:00Z",
+        );
+        let s1 = stand("Musterstadt", "2026-12-19T07:00:00Z", vec![hier]);
+        festhalten(&pool, e, &s1, t("2026-12-19T07:01:00Z"))
+            .await
+            .unwrap();
+        let dort = w(
+            "b",
+            "STURMBÖEN",
+            "2026-12-19T06:00:00Z",
+            "2026-12-19T12:00:00Z",
+        );
+        let s2 = stand("Beispielheim", "2026-12-19T08:00:00Z", vec![dort]);
+        festhalten(&pool, e, &s2, t("2026-12-19T08:01:00Z"))
+            .await
+            .unwrap();
+        let v = alle_fassungen(&pool, e, t("2026-12-19T09:00:00Z"), true)
+            .await
+            .unwrap();
+        assert_eq!(v.warnzelle_einsatzort.as_deref(), Some("Beispielheim"));
+        // Andere Zelle: aufgehoben, nicht ersetzt.
+        assert_eq!(v.eintraege[0].ende_art, WetterEndeArt::Aufgehoben);
+        assert_eq!(
+            v.eintraege[0].warnung.warnzelle.as_deref(),
+            Some("Musterstadt")
+        );
     }
 
     /// Ohne Kennung der Quelle trägt der Inhalt die Warnung.

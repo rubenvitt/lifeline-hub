@@ -39,6 +39,8 @@ pub const AKTE_MODULE: &[&str] = &[
     "dokumente",
     "tiere",
     "unfallhilfsstellen",
+    // Kapitel Amtliche Wetterwarnungen (LLH-2621).
+    "wetter-pegel",
 ];
 
 /// Woher eine Datei im ZIP stammt; bestimmt Ordner, Modul-Key und Protokoll.
