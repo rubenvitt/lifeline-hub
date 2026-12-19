@@ -56,8 +56,8 @@ pruefe() { # <name> <erwartet> <gemessen>
   fi
 }
 
-# Ein Repo-Skelett: das Skript unter Test plus die drei npm-Pakete (`website/`, `frontend/`,
-# Wurzelpaket, LLH-2213) mit je Manifest, Lockfile und pnpm-workspace.yaml. Der Lockfile-Inhalt
+# Ein Repo-Skelett: das Skript unter Test plus die vier npm-Pakete (`website/`, `frontend/`,
+# Wurzelpaket, LLH-2213; Mail-Worker `scripts/rueckmeldung/mail/`, LLH-2517) mit je Manifest, Lockfile und pnpm-workspace.yaml. Der Lockfile-Inhalt
 # ist für die Aussagen egal, seine Bytes nicht (Fall 2): jedes Paket führt eine eigene Version,
 # damit eine vertauschte Kopie auffällt. Der Name in package.json sagt der Attrappe, welches
 # Paket sie prüft.
@@ -65,10 +65,11 @@ repo_neu() { # <name> -> pfad
   local pfad="$ARBEIT/$1" paket name version
   mkdir -p "$pfad/scripts" "$pfad/bin"
   cp "$SKRIPT_UNTER_TEST" "$pfad/scripts/check-deps.sh"
-  for paket in website frontend .; do
+  for paket in website frontend . scripts/rueckmeldung/mail; do
     case "$paket" in
       .) name=wurzel; version=1.0.1 ;;
       website) name=website; version=1.0.2 ;;
+      scripts/rueckmeldung/mail) name=rueckmeldung-mail; version=1.0.3 ;;
       *) name="$paket"; version=1.0.0 ;;
     esac
     mkdir -p "$pfad/$paket"
@@ -206,15 +207,15 @@ verz="$(befund "$r" frontend dir)"
 pruefe "das Wegwerf-Verzeichnis ist danach weg" "WEG" \
   "$([ -e "$verz" ] && echo DA || echo WEG)"
 
-# 4a — Sauber heißt: alle drei Pakete geprüft, je genau einmal (LLH-2213). Bis dahin sah der
+# 4a — Sauber heißt: alle vier Pakete geprüft, je genau einmal (LLH-2213). Bis dahin sah der
 # Audit nur `frontend/`, und ein Fund im Release-Werkzeug der Wurzel blieb still.
-pruefe "sauber: website, frontend und Wurzel werden geprüft" "frontend website wurzel" "$(geprueft "$r")"
+pruefe "sauber: website, frontend, Wurzel und Mail-Worker werden geprüft" "frontend rueckmeldung-mail website wurzel" "$(geprueft "$r")"
 pruefe "sauber: die Meldung nennt jedes Lockfile" "ja ja ja" \
   "$(ausgabe_hat "$r" 'website/pnpm-lock.yaml') $(ausgabe_hat "$r" 'frontend/pnpm-lock.yaml') $(ausgabe_hat "$r" '→ pnpm-lock.yaml')"
 
 # 5 — Die Schwelle wird durchgereicht; fiele sie weg, wäre das Gate durch moderate-Rauschen
 # dauerrot.
-pruefe "--audit-level=high wird jedem Paket übergeben" "3" \
+pruefe "--audit-level=high wird jedem Paket übergeben" "4" \
   "$(grep -c -- '--audit-level=high' "$r/protokoll/pnpm-aufrufe" || true)"
 
 # 6 — Ein Fund schlägt durch, mit stale node_modules gefahren — sonst belegte die Datei nur,
@@ -227,7 +228,7 @@ pruefe "ein Frontend-Fund bricht das Gate (trotz stale node_modules)" "1" "$rc"
 # Lauf ans Licht.
 rc="$(lauf "$r" STUB_FUND=wurzel)"
 pruefe "ein Fund in der Wurzel bricht das Gate" "1" "$rc"
-pruefe "Fund in der Wurzel: alle Pakete werden trotzdem geprüft" "frontend website wurzel" "$(geprueft "$r")"
+pruefe "Fund in der Wurzel: alle Pakete werden trotzdem geprüft" "frontend rueckmeldung-mail website wurzel" "$(geprueft "$r")"
 pruefe "Fund in der Wurzel: die Meldung nennt das Lockfile der Wurzel" "ja" \
   "$(grep -E '^FEHLER: pnpm audit' -A3 "$r/protokoll/ausgabe" | grep -qE '^[[:space:]]+- pnpm-lock\.yaml' && echo ja || echo nein)"
 pruefe "Fund in der Wurzel: die Meldung nennt website/ nicht" "nein" \
@@ -236,7 +237,7 @@ pruefe "Fund in der Wurzel: die Meldung nennt website/ nicht" "nein" \
 # 6b — Dasselbe für website/ (die Marketing-Seite; ihr Lockfile prüfte bis LLH-2213 niemand).
 rc="$(lauf "$r" STUB_FUND=website)"
 pruefe "ein Fund in website/ bricht das Gate" "1" "$rc"
-pruefe "Fund in website/: alle Pakete werden trotzdem geprüft" "frontend website wurzel" "$(geprueft "$r")"
+pruefe "Fund in website/: alle Pakete werden trotzdem geprüft" "frontend rueckmeldung-mail website wurzel" "$(geprueft "$r")"
 pruefe "Fund in website/: die Meldung nennt website/pnpm-lock.yaml" "ja" \
   "$(grep -E '^FEHLER: pnpm audit' -A3 "$r/protokoll/ausgabe" | grep -q 'website/pnpm-lock.yaml' && echo ja || echo nein)"
 

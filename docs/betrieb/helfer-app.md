@@ -171,7 +171,10 @@ liest dieselbe Datei.
   `own`, `cancelled`, `whereabouts`, `accepts_triage` und die Serverzeit. Unbekannte Kennungen
   fehlen in der Antwort. Die App fragt verbunden und im Vordergrund jede Minute, beim Öffnen der
   Übersicht und nach jeder quittierten Sendung; kein ETB-Eintrag, kein Log mit Nummer oder
-  Kategorie.
+  Kategorie. Führt ein ELW den Einsatz (LLH-2608), liest der Hub den Stand aus seinem Spiegel,
+  unter denselben Bedingungen wie das Weiterreichen (nächster Abschnitt; eine Kopplung nur, wenn
+  sie an diese Instanzkopplung vermittelt ist). Hat sich das ELW länger als 60 Sekunden nicht
+  gemeldet, antwortet er 202 `{status: "relayed"}`, und die App behält ihren letzten Stand.
 - **Am Server** (`src/helfer/sichtung.rs`, Migration `0422_helfer_sichtung.sql`): Abgleich über
   `client_id`, dann über die aufbereitete PAT-Nummer; Uhr des Handys über `sent_at` umgerechnet;
   je Sendung ein ETB-Eintrag und höchstens ein Hinweis „Sichtung I“. Erfasser ist ein

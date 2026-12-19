@@ -172,3 +172,10 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   Browser über `page.route` (`/api/map/overlays/…`, `/api/incidents/{id}/gauges`), nie über
   das echte Netz. Der Browser selbst lädt nichts von draußen; Karten und Fachebenen gehen über
   den Server.
+- **Ein Mauszug lässt erst nach dem festgehaltenen Zielstand los** (LLH-2588, LLH-2617): nach der
+  letzten Bewegung nie direkt `page.mouse.up()`, sondern `lasseLosUeber(page, ziel)` (Ziel
+  markiert) bzw. `lasseLosVersetzt` (freier Zug, Element am Ziel) aus `e2e/zug-kern.ts`. dnd-kit
+  hält Ziel und Versatz erst im Render nach der Bewegung fest; kommt das Loslassen unter Last
+  vorher an, endet der Zug über keinem Ziel oder am alten Versatz. Ein neues dnd-kit-Ziel trägt
+  dafür `data-darueber={isOver ? 'ja' : undefined}`. Gegenprobe: letzte Bewegung und Loslassen
+  ohne Pause per CDP (`Input.dispatchMouseEvent`).

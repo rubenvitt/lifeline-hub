@@ -1,7 +1,7 @@
 import { apiGet } from './client';
 import { PEGEL_ABRUF_MS } from './pegel';
 import { einsatzKeys } from './queryKeys';
-import type { WetterAnzeige } from './types';
+import type { WetterAnzeige, WetterWarnungsverlauf } from './types';
 
 /**
  * Wetter am Einsatzort (LFH-633): gültige DWD-Warnungen der Warnzelle und die 24-h-Vorhersage,
@@ -19,4 +19,12 @@ export function wetterAbfrage(einsatzId: number) {
     queryFn: () => ladeWetter(einsatzId),
     refetchInterval: PEGEL_ABRUF_MS,
   };
+}
+
+/**
+ * Alle festgehaltenen Fassungen der amtlichen Warnungen des Einsatzes für die Einsatzakte
+ * (LLH-2621). Liest nur den Verlauf am Server, ruft die Quelle nicht ab.
+ */
+export function ladeWarnungsverlauf(einsatzId: number): Promise<WetterWarnungsverlauf> {
+  return apiGet<WetterWarnungsverlauf>(`/api/incidents/${einsatzId}/weather/warnings`);
 }

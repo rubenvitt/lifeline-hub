@@ -284,6 +284,7 @@ function MittelZeile({
   return (
     <div
       ref={flaeche.ref}
+      data-darueber={flaeche.darueber}
       data-lfh="tafel-mittel"
       style={{
         ...flaeche.stil,
@@ -565,6 +566,7 @@ function Karte({
   return (
     <article
       ref={ziel.ref}
+      data-darueber={ziel.darueber}
       data-lfh="tafel-karte"
       data-key={z.key}
       data-tiefe={tiefe}
@@ -701,6 +703,7 @@ function NichtEingeteilt({
   return (
     <div
       ref={ziel.ref}
+      data-darueber={ziel.darueber}
       data-lfh="tafel-nicht-eingeteilt"
       style={{ display: 'grid', gap: token.marginXXS, ...ziel.stil }}
     >
@@ -935,6 +938,7 @@ function Gruppe({
   return (
     <div
       ref={ziel.ref}
+      data-darueber={ziel.darueber}
       data-lfh="tafel-gruppe"
       data-key={`ab-${abschnittId}`}
       style={{ display: 'grid', gap: token.marginXS, ...ziel.stil }}
@@ -977,6 +981,7 @@ function Spalte({
   return (
     <section
       ref={ziel.ref}
+      data-darueber={ziel.darueber}
       data-lfh="tafel-spalte"
       data-key={spaltenKey}
       data-name={name}

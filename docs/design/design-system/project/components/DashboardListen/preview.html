@@ -839,7 +839,9 @@ mark.lfh-fundstelle {
 }
 [data-lfh='seitenkopf'] *,
 [data-lfh='seiten-inhalt'] * {
-  scroll-margin-block-end: var(--lfh-etb-fokusabstand, 0px);
+  scroll-margin-block-end: calc(
+    var(--lfh-etb-fokusabstand, 0px) + var(--lfh-etb-schwebend-abstand, 0px)
+  );
 }
 :root {
   scroll-padding-block-end: max(

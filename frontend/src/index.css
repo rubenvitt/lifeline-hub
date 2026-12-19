@@ -205,10 +205,15 @@ mark.lfh-fundstelle {
    `scroll-margin` an den ZIELEN von Seitenkopf und Inhalt, NICHT `scroll-padding` am Dokument:
    die Scrollport-Variante zählt auch die Ziele IN der Leiste zum verdeckten Streifen und rollt
    bei jedem Fokus dort die Seite ans Ende. Die Leiste steht neben `seiten-inhalt` und ist damit
-   ausgenommen. Die Höhe setzt `components/fokusabstandUnten.ts`; ohne ETB greift `0px`. */
+   ausgenommen. Die Höhe setzt `components/fokusabstandUnten.ts`; ohne ETB greift `0px`.
+   Dazu kommt, was über der Erfassung schwebt („Nach oben“, ein stehendes Sammelbanner): es steht
+   rechts in der Spalte der ⋮-Knöpfe, ein Ziel lag sonst ganz dahinter (LLH-2615). Die Höhe setzt
+   die Zeitachse (`etb/nachOben.ts`, `useSchwebendAbstand`); ohne sie greift `0px`. */
 [data-lfh='seitenkopf'] *,
 [data-lfh='seiten-inhalt'] * {
-  scroll-margin-block-end: var(--lfh-etb-fokusabstand, 0px);
+  scroll-margin-block-end: calc(
+    var(--lfh-etb-fokusabstand, 0px) + var(--lfh-etb-schwebend-abstand, 0px)
+  );
 }
 
 /* Handschirm: Fokusabstand zur Leiste „Alarme und Eingänge“ (LLH-2521, WCAG 2.4.11,

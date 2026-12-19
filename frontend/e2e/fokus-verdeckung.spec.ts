@@ -3113,6 +3113,189 @@ test('ETB (LLH-2614): kein Ziel hinter der Leiste „Alarme und Eingänge“, we
   expect(zurueck.verdeckt, `rückwärts:\n${zurueck.verdeckt.join('\n')}`).toEqual([]);
 });
 
+/** „Nach oben“ und das Sammelbanner: absolut in einer klebenden Schale ohne Höhe, für den Kern nur als benannte Zusatzverdecker sichtbar. */
+const ETB_SCHWEBEND = {
+  zusatzKandidaten: ['[data-lfh="etb-nach-oben"]', '[data-lfh="etb-schwebend"] > div > *'],
+};
+
+/**
+ * Strenger als der Kern (LLH-2615): ohne Leiste hält der Fokusabstand „Nach oben“ und ein stehendes
+ * Banner ganz frei, ein Ziel überlappt sie also gar nicht. Der Kern meldet nur, was EIN Verdecker
+ * ganz umschließt; Knopf und Banner übereinander ließen ein Ziel aber bis auf einen Spalt zu
+ * (gemessen 4 px, ohne die Bannerhöhe im Abstand). Und er misst gleich nach dem Tab, „Nach oben“
+ * erscheint erst einen Rahmen nach dem Rollen; hier zählt, was zwei Rahmen später steht.
+ */
+async function ueberlappungMitSchwebenden(
+  page: Page,
+  schritte: number,
+  taste: 'Tab' | 'Shift+Tab',
+) {
+  const befunde: string[] = [];
+  for (let i = 0; i < schritte; i += 1) {
+    await page.keyboard.press(taste);
+    const befund = await page.evaluate(async (sel) => {
+      for (let r = 0; r < 2; r += 1) await new Promise((f) => requestAnimationFrame(f));
+      const ziel = document.activeElement as HTMLElement | null;
+      if (!ziel?.hasAttribute('data-e2e-fokus')) return null;
+      const z = ziel.getBoundingClientRect();
+      const treffer: string[] = [];
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel.join(',')))) {
+        const k = el.getBoundingClientRect();
+        if (k.width === 0 || k.height === 0 || getComputedStyle(el).visibility === 'hidden')
+          continue;
+        const ueber =
+          z.left < k.right - 0.5 &&
+          z.right > k.left + 0.5 &&
+          z.top < k.bottom - 0.5 &&
+          z.bottom > k.top + 0.5;
+        if (ueber) {
+          treffer.push(
+            `${ziel.getAttribute('data-e2e-fokus')} ${Math.round(z.top)}–${Math.round(z.bottom)} überlappt ` +
+              `${el.getAttribute('data-lfh') ?? el.tagName.toLowerCase()} ${Math.round(k.top)}–${Math.round(k.bottom)}`,
+          );
+        }
+      }
+      return treffer;
+    }, ETB_SCHWEBEND.zusatzKandidaten);
+    if (befund) befunde.push(...befund);
+  }
+  return [...new Set(befunde)];
+}
+
+/** 25 Einträge, ETB in `dichte` geladen, Fokus aus der Erfassung genommen; liefert die ⋮-Knöpfe. */
+async function etbMitFokusproben(page: Page, name: string, dichte: string) {
+  const einsatzId = await einsatzAnlegenPerApi(page, `${name} ${Date.now()}`);
+  for (let i = 0; i < 25; i += 1) {
+    const eintrag = await page.request.post(`/api/incidents/${einsatzId}/etb`, {
+      data: {
+        typ: 'meldung',
+        inhalt: `Fokusprobe ${i}: Lagemeldung aus dem Abschnitt.`,
+        von: 'ELW 1',
+        an: 'Leitstelle',
+      },
+    });
+    expect(eintrag.ok(), `ETB ${i}: ${eintrag.status()}`).toBe(true);
+  }
+  await ladeInDichte(page, `/einsaetze/${einsatzId}/etb`, dichte);
+  await expect(page.getByText('Fokusprobe 24:', { exact: false })).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const ziele = page.getByRole('button', { name: /^Aktionen zu Eintrag/ });
+  await expect(ziele).toHaveCount(25);
+  await ziele.evaluateAll((els) =>
+    els.forEach((el) => el.setAttribute('data-e2e-fokus', el.getAttribute('aria-label')!)),
+  );
+  return { einsatzId, ziele };
+}
+
+/**
+ * ETB (LLH-2615): ohne Leiste „Alarme und Eingänge“ rollte der Browser ein vorwärts getabbtes Ziel
+ * bis knapp über die Erfassung, genau unter „Nach oben“, rechts in der Spalte der ⋮-Knöpfe
+ * (gemessen „Aktionen zu Eintrag 22“ bis „25“ ganz dahinter, 390 × 844, kompakt). Der Knopf
+ * erscheint erst mitten im Lauf; der Abstand muss schon vorher stehen.
+ */
+for (const dichte of ['kompakt', 'handschuh']) {
+  test(`ETB (LLH-2615): kein Ziel ganz hinter „Nach oben“ ohne Leiste, 390px, ${dichte}, vorwärts und rückwärts`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await ohneDevtoolsKnopf(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await anmelden(page);
+    const { ziele } = await etbMitFokusproben(page, 'Fokus ETB ohne Leiste', dichte);
+    await expect(page.locator('[data-lfh="handy-leiste"]')).toHaveCount(0);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await expect(page.locator('[data-lfh="etb-nach-oben"]')).toHaveCount(0);
+    await ziele.first().focus();
+    // Der erste Knopf hat den Fokus schon; der Lauf besucht die übrigen 24.
+    const vor = await pruefeFokusVerdeckung(page, 30, 'Tab', ETB_SCHWEBEND);
+    expect(vor.verdeckt, `vorwärts:\n${vor.verdeckt.join('\n')}`).toEqual([]);
+    expect(vor.besuchteZiele.length, 'Vorbedingung: der Lauf geht die Zeitachse ab').toBe(24);
+    await expect(
+      page.locator('[data-lfh="etb-nach-oben"]'),
+      'Vorbedingung: „Nach oben“ erschien',
+    ).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await ziele.first().focus();
+    expect(await ueberlappungMitSchwebenden(page, 24, 'Tab'), 'vorwärts, gar nicht').toEqual([]);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await ziele.last().focus();
+    const zurueck = await pruefeFokusVerdeckung(page, 30, 'Shift+Tab', ETB_SCHWEBEND);
+    expect(zurueck.verdeckt, `rückwärts:\n${zurueck.verdeckt.join('\n')}`).toEqual([]);
+    expect(zurueck.besuchteZiele.length, 'Vorbedingung: der Lauf geht die Zeitachse ab').toBe(24);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await ziele.last().focus();
+    expect(await ueberlappungMitSchwebenden(page, 24, 'Shift+Tab'), 'rückwärts, gar nicht').toEqual(
+      [],
+    );
+  });
+}
+
+/**
+ * ETB (LLH-2615): ein stehendes Sammelbanner schwebt unter „Nach oben“ über der Erfassung, quer
+ * über die ganze Breite. Der Fokusabstand rechnet seine gemessene Höhe dazu; kein Ziel liegt ganz
+ * dahinter, vorwärts wie rückwärts (am Seitenende über den Platzhalter der Zeitachse).
+ */
+test('ETB (LLH-2615): kein Ziel ganz hinter dem stehenden Sammelbanner, 390px, vorwärts und rückwärts', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await ohneDevtoolsKnopf(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await anmelden(page);
+  const { einsatzId, ziele } = await etbMitFokusproben(page, 'Fokus ETB Banner', 'kompakt');
+
+  // Hochgerollt und mit Fokus in der Zeitachse wartet ein fremder Eintrag im Sammelbanner.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await ziele.first().focus();
+  const konto = await benutzerAnlegen(page, 'fuehrungspersonal', 'E2E Banner Fokusweg');
+  await mitgliedEintragen(page, String(einsatzId), konto.id, 'fuehrungspersonal');
+  const zweiter = await request.newContext({ baseURL: test.info().project.use.baseURL });
+  try {
+    const login = await zweiter.post('/api/auth/login', {
+      data: { benutzername: konto.benutzername, passwort: konto.passwort },
+    });
+    expect(login.ok(), `Anmelden zweites Konto: ${login.status()}`).toBe(true);
+    const r = await zweiter.post(`/api/incidents/${einsatzId}/etb`, {
+      data: { typ: 'meldung', inhalt: 'Fremder Eintrag', von: 'ELW 2', an: 'Leitstelle' },
+    });
+    expect(r.ok(), `ETB zweites Konto: ${r.status()}`).toBe(true);
+  } finally {
+    await zweiter.dispose();
+  }
+  const banner = page.locator('[data-lfh="etb-schwebend"] [data-lfh="sammelbanner"]');
+  await expect(banner).toBeVisible();
+  await expect(page.locator('[data-lfh="handy-leiste"]')).toHaveCount(0);
+
+  // Genau 24 Schritte: der Lauf bleibt in der Zeitachse. Verlässt der Fokus sie am Ende, taut sie
+  // auf, und das Banner verschwände mitten in der Messung.
+  const vor = await pruefeFokusVerdeckung(page, 24, 'Tab', ETB_SCHWEBEND);
+  expect(vor.verdeckt, `vorwärts:\n${vor.verdeckt.join('\n')}`).toEqual([]);
+  expect(vor.besuchteZiele.length, 'Vorbedingung: der Lauf geht die Zeitachse ab').toBe(24);
+  await expect(banner, 'Vorbedingung: das Banner stand den ganzen Lauf').toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await ziele.first().focus();
+  expect(await ueberlappungMitSchwebenden(page, 24, 'Tab'), 'vorwärts, gar nicht').toEqual([]);
+  await expect(banner, 'Vorbedingung: das Banner stand den ganzen Lauf').toBeVisible();
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await ziele.last().focus();
+  await expect(banner, 'Vorbedingung: das Banner steht auch am Ende').toBeVisible();
+  const zurueck = await pruefeFokusVerdeckung(page, 24, 'Shift+Tab', ETB_SCHWEBEND);
+  expect(zurueck.verdeckt, `rückwärts:\n${zurueck.verdeckt.join('\n')}`).toEqual([]);
+  expect(zurueck.besuchteZiele.length, 'Vorbedingung: der Lauf geht die Zeitachse ab').toBe(24);
+  await expect(banner, 'Vorbedingung: das Banner stand den ganzen Lauf').toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await ziele.last().focus();
+  expect(await ueberlappungMitSchwebenden(page, 24, 'Shift+Tab'), 'rückwärts, gar nicht').toEqual(
+    [],
+  );
+  await expect(banner, 'Vorbedingung: das Banner stand den ganzen Lauf').toBeVisible();
+});
+
 test('Unterkunft planen (LLH-1525): kein Ziel verdeckt im Dialog „Nachforderungen anlegen“ bei 390 px, handschuh', async ({
   page,
 }) => {

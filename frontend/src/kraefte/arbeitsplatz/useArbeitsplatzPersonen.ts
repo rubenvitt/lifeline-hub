@@ -12,6 +12,7 @@ import { einschluesseAus } from '../qualiDeckung';
 import {
   baueQualiZeile,
   bauePersonenPool,
+  qualiEinheiten,
   type PersonenFilter,
   type PersonenPool,
   type QualiZahl,
@@ -42,8 +43,14 @@ export interface ArbeitsplatzPersonen {
   zuordnen: ((epId: number, einheitId?: number) => void) | null;
   laeuft: (epId: number) => boolean;
   fehler: (epId: number) => ZeilenGrund | null;
-  /** Zeile „Qualifikation“ unter der Besatzung. */
+  /**
+   * Zeile „Qualifikation“ unter der Besatzung und Deckung in den Kopfdaten. Leer, solange die
+   * Qualifikationen der Personen nicht feststehen (ohne Recht am Stamm oder noch nicht geladen):
+   * sonst stünde jedes Soll fälschlich als „fehlt“ da.
+   */
   quali: QualiZahl[];
+  /** Personen der Untereinheiten zählen mit (die Einheit hat unterstellte, LLH-2548). */
+  qualiKumuliert: boolean;
 }
 
 /**
@@ -114,18 +121,24 @@ export function useArbeitsplatzPersonen({
     [personal, einheit.id, namen, qualiJePerson, pauseStatusIds, filter, suche],
   );
 
+  // Das Soll zählt die Personen der Einheit samt aller unterstellten, wie die kumulierte Stärke
+  // (LLH-2548).
+  const zaehlende = useMemo(() => qualiEinheiten(einheit.id, einheiten), [einheit.id, einheiten]);
+  const qualiBekannt = stammQuery.isSuccess && qualiKatalogQuery.isSuccess && personal != null;
   const quali = useMemo(
     () =>
-      baueQualiZeile(
-        (personal ?? [])
-          .filter((p) => p.einheit_id === einheit.id)
-          .map((p) => ({
-            quali: p.personal_id != null ? (qualiRefs.get(p.personal_id) ?? []) : [],
-          })),
-        einheit.quali_soll,
-        einschluesseAus(qualiKatalogQuery.data ?? []),
-      ),
-    [personal, einheit.id, einheit.quali_soll, qualiRefs, qualiKatalogQuery.data],
+      qualiBekannt
+        ? baueQualiZeile(
+            (personal ?? [])
+              .filter((p) => p.einheit_id != null && zaehlende.has(p.einheit_id))
+              .map((p) => ({
+                quali: p.personal_id != null ? (qualiRefs.get(p.personal_id) ?? []) : [],
+              })),
+            einheit.quali_soll,
+            einschluesseAus(qualiKatalogQuery.data ?? []),
+          )
+        : [],
+    [qualiBekannt, personal, zaehlende, einheit.quali_soll, qualiRefs, qualiKatalogQuery.data],
   );
 
   const fehler = useZeilenFehler<number>();
@@ -175,5 +188,6 @@ export function useArbeitsplatzPersonen({
     laeuft: (epId) => laufend.has(epId),
     fehler: (epId) => fehler.grund(epId),
     quali,
+    qualiKumuliert: zaehlende.size > 1,
   };
 }

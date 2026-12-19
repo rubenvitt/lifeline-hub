@@ -1,0 +1,19 @@
+// Worker `rueckmeldung-mail` (LLH-2517). Ausrollen von Hand: `scripts/AGENTS.md`, „Rückmeldungen“.
+// Zwei Secrets stehen nur am Worker, nie hier (das Repo ist öffentlich): ZUNDER_EINGANG_TOKEN
+// (Eingang „mail“ des Projekts „Lifeline Hub Eingang“) und WEITERLEITEN_AN (das Postfach, eine in
+// Email Routing bestätigte Zieladresse). Setzen mit `wrangler secret put <NAME>` oder im Dashboard;
+// `wrangler deploy` lässt sie stehen.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rueckmeldung-mail",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-15",
+  // Klein halten: aus einer Cloud-Sitzung geht das Bündel durch den Cloudflare-Connector.
+  "minify": true,
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "vars": {
+    "ZUNDER_URL": "https://zunder.rubeen.dev"
+  }
+}

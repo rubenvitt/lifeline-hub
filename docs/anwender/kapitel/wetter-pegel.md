@@ -2,7 +2,7 @@
 titel: Wetter und Pegel
 gruppen: [fuehrung]
 reihenfolge: 440
-quellen: [frontend/src/pages/WetterPegelPage.tsx, frontend/src/wetter/PegelPaneel.tsx, frontend/src/wetter/WetterPaneele.tsx, frontend/src/wetter/VorhersageTabelle.tsx, frontend/src/wetter/vorhersageBloecke.ts, frontend/src/wetter/Verlaufslinie.tsx, frontend/src/wetter/kennwerte.ts, frontend/src/wetter/wetterText.ts, frontend/src/theme/statusFarben.ts, frontend/src/wetter/wetterStand.ts, frontend/src/wetter/unwetter.ts, frontend/src/wetter/kopfWarnung.ts, frontend/src/wetter/useUnwetterHinweis.ts, frontend/src/wetter/UnwetterHinweis.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungsEinstellungen.ts, frontend/src/pages/einstellungen/EinsatzPegel.tsx, frontend/src/pages/einstellungen/PegelPrognoseModal.tsx, frontend/src/pegel/pegelKennzahl.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts]
+quellen: [frontend/src/pages/WetterPegelPage.tsx, frontend/src/wetter/PegelPaneel.tsx, frontend/src/wetter/WetterPaneele.tsx, frontend/src/wetter/VorhersageTabelle.tsx, frontend/src/wetter/vorhersageBloecke.ts, frontend/src/wetter/Verlaufslinie.tsx, frontend/src/wetter/kennwerte.ts, frontend/src/wetter/wetterText.ts, frontend/src/theme/statusFarben.ts, frontend/src/wetter/wetterStand.ts, frontend/src/wetter/unwetter.ts, frontend/src/wetter/kopfWarnung.ts, frontend/src/wetter/useUnwetterHinweis.ts, frontend/src/wetter/UnwetterHinweis.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungsEinstellungen.ts, frontend/src/pages/einstellungen/EinsatzPegel.tsx, frontend/src/pages/einstellungen/PegelPrognoseModal.tsx, frontend/src/pegel/pegelKennzahl.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/druck/einsatzakte/WetterwarnungsListe.tsx]
 ---
 
 ## Überblick
@@ -165,6 +165,9 @@ steht er über den aktuellen Bedingungen.
 - Wurde der Einsatzort verlegt, bleiben die Warnungen des alten Orts im Verlauf; „für …“ nennt
   dann die Gemeinde, für die sie galten.
 - Hatte kein Gerät den Einsatz offen, als eine Warnung kam und ging, fehlt sie im Verlauf.
+- Die Einsatzakte nennt jede festgehaltene Warnung im Kapitel „Amtliche Wetterwarnungen“, dort
+  auch die ersetzten Fassungen (siehe [Einsatz abschließen und Einsatzbericht](einsatzabschluss.md)).
+  Wer „Wetter & Pegel“ nicht lesen darf, bekommt keine Einsatzakte.
 - „Aktuelle Bedingungen“ ist eine Messung naher Stationen, keine Modellrechnung; ihr Stand ist die
   Messzeit. Die Werte stehen ohne Bewertung da.
 - Am Seitenende nennt eine Zeile die Quellen: „Datenbasis: Deutscher Wetterdienst, bezogen über

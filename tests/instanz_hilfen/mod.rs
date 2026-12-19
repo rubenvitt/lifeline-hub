@@ -23,14 +23,26 @@ pub struct Instanz {
 }
 
 pub struct TlsServer {
-    addr: std::net::SocketAddr,
+    /// Hält den Port über den Neustart hinweg gebunden (LLH-2618): ein Duplikat des Lauschers,
+    /// das der jeweils laufende Server nicht besitzt. Ein Port, der zwischen zwei Binds frei
+    /// wird, kann in der Zwischenzeit an einen parallelen Test gehen (`AddrInUse`).
+    lauscher: std::net::TcpListener,
     handle: std::sync::Mutex<axum_server::Handle<std::net::SocketAddr>>,
 }
 
-/// Startet den Router per TLS auf `addr` mit dem PEM-Paar; liefert den Handle zum Beenden.
+/// Ein Loopback-Lauscher auf freiem Port, fertig für [`tls_starten`]. Der Port bleibt gebunden,
+/// bis der Lauscher (und jede Kopie per `try_clone`) fällt; nie freigeben und neu binden.
+pub fn lauscher() -> std::net::TcpListener {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    l.set_nonblocking(true).unwrap();
+    l
+}
+
+/// Startet den Router per TLS auf dem schon gebundenen `lauscher` mit dem PEM-Paar; liefert
+/// den Handle zum Beenden.
 pub async fn tls_starten(
     app: axum::Router,
-    addr: std::net::SocketAddr,
+    lauscher: std::net::TcpListener,
     cert: String,
     key: String,
 ) -> axum_server::Handle<std::net::SocketAddr> {
@@ -41,7 +53,8 @@ pub async fn tls_starten(
     let handle = axum_server::Handle::new();
     let h = handle.clone();
     tokio::spawn(async move {
-        axum_server::bind_rustls(addr, config)
+        axum_server::from_tcp_rustls(lauscher, config)
+            .unwrap()
             .handle(h)
             .serve(app.into_make_service_with_connect_info::<std::net::SocketAddr>())
             .await
@@ -88,10 +101,10 @@ pub async fn instanz_tls() -> Instanz {
     lifeline_hub::instanz::identitaet::save_tls_zertifikat(&pool, Some(&fp))
         .await
         .unwrap();
-    let frei = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = frei.local_addr().unwrap();
-    drop(frei);
-    let handle = tls_starten(app.clone(), addr, cert, key).await;
+    let lauscher = lauscher();
+    let addr = lauscher.local_addr().unwrap();
+    let behalten = lauscher.try_clone().unwrap();
+    let handle = tls_starten(app.clone(), lauscher, cert, key).await;
     Instanz {
         app,
         pool,
@@ -99,14 +112,15 @@ pub async fn instanz_tls() -> Instanz {
         admin,
         _server: tokio::spawn(async {}),
         tls: Some(TlsServer {
-            addr,
+            lauscher: behalten,
             handle: std::sync::Mutex::new(handle),
         }),
     }
 }
 
 /// Startet eine [`instanz_tls`] mit einem neuen Zertifikat neu (wie nach einem IP-Wechsel):
-/// offene Verbindungen enden, der neue Fingerabdruck steht in der DB; liefert ihn.
+/// offene Verbindungen enden, der neue Fingerabdruck steht in der DB; liefert ihn. Der Port
+/// bleibt dabei gebunden: Der neue Server übernimmt ein Duplikat desselben Lauschers.
 pub async fn zertifikat_neu(i: &Instanz) -> String {
     let tls = i.tls.as_ref().expect("nur an instanz_tls");
     let alt = tls.handle.lock().unwrap().clone();
@@ -118,7 +132,8 @@ pub async fn zertifikat_neu(i: &Instanz) -> String {
     lifeline_hub::instanz::identitaet::save_tls_zertifikat(&i.pool, Some(&fp))
         .await
         .unwrap();
-    let neu = tls_starten(i.app.clone(), tls.addr, cert, key).await;
+    let lauscher = tls.lauscher.try_clone().unwrap();
+    let neu = tls_starten(i.app.clone(), lauscher, cert, key).await;
     *tls.handle.lock().unwrap() = neu;
     fp
 }

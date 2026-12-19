@@ -73,3 +73,8 @@ Die App wiederholt nach 202, bis die Quittung des ELW da ist, und zeigt solange 
 App vor LLH-2450 sieht weiter einen gesperrten Spiegel. Eine große Sendung steht am ELW als
 mehrere ETB-Einträge. Fehlt die Antwort des ELW länger als 24 Stunden, reiht die nächste
 Wiederholung neu ein; nichts entsteht doppelt, weil das ELW über `client_id` abgleicht.
+
+## Nachtrag
+
+19.12.2026, LLH-2608: Den Stand (`…/triage/state`) liest die Heimat so aus ihrem Spiegel; meldet
+sich das ELW über 60 s nicht, antwortet sie 202 `relayed`. Nichts geht dafür an das ELW.

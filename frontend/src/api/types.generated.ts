@@ -12103,6 +12103,11 @@ export interface components {
             warnungen: components["schemas"]["WetterWarnungen"];
         };
         /**
+         * @description Wie eine festgehaltene Fassung endete (LLH-2621, Einsatzakte). Wire == `as_str()`.
+         * @enum {string}
+         */
+        WetterEndeArt: "ersetzt" | "aufgehoben" | "abgelaufen" | "gilt_noch" | "galt_bei_abschluss";
+        /**
          * @description Werte aus einer anderen als der Station im Kopf (ergänzt über `fallback_source_ids` oder
          *     von der genannten `source_id`), gruppiert je Station.
          */
@@ -12187,6 +12192,17 @@ export interface components {
          * @enum {string}
          */
         WetterTeilZustand: "ok" | "kein_ort" | "ausfall";
+        /** @description Eine festgehaltene Fassung im Verlauf (LLH-2621). */
+        WetterVerlaufEintrag: {
+            /**
+             * @description Wann sie endete: Aufhebung oder Ersatz, sonst das erreichte Ende. RFC 3339 in UTC; fehlt
+             *     bei `gilt_noch` und `galt_bei_abschluss`.
+             */
+            beendet_at?: string | null;
+            ende_art: components["schemas"]["WetterEndeArt"];
+            /** @description Die Fassung samt Warnzelle und, falls aufgehoben oder ersetzt, `aufgehoben_at`. */
+            warnung: components["schemas"]["WetterWarnung"];
+        };
         /**
          * @description Vorhersage für den Einsatzort: die Station, aus deren Vorhersage die Werte stammen, und
          *     die Stunden ab der laufenden Stunde, aufsteigend.
@@ -12263,6 +12279,15 @@ export interface components {
              */
             daten?: components["schemas"]["WetterWarnung"][] | null;
             zustand: components["schemas"]["WetterTeilZustand"];
+        };
+        /**
+         * @description Antwort von `GET /api/incidents/{id}/weather/warnings` (LLH-2621): alle Fassungen, die am
+         *     Einsatz festgehalten sind, nach Beginn.
+         */
+        WetterWarnungsverlauf: {
+            eintraege: components["schemas"]["WetterVerlaufEintrag"][];
+            /** @description Warnzelle der jüngsten Fassung; eine Fassung aus einer anderen Zelle nennt der Druck. */
+            warnzelle_einsatzort?: string | null;
         };
         Zaehlung: {
             fahrzeuge: components["schemas"]["ArtZaehlung"];

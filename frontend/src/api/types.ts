@@ -900,6 +900,10 @@ export type WetterAktuell = S['WetterAktuell'];
 export type WetterErgaenzung = S['WetterErgaenzung'];
 export type WetterMessgroesse = S['WetterMessgroesse'];
 export type WetterSymbol = S['WetterSymbol'];
+// LLH-2621: Verlauf aller Fassungen für die Einsatzakte.
+export type WetterWarnungsverlauf = S['WetterWarnungsverlauf'];
+export type WetterVerlaufEintrag = S['WetterVerlaufEintrag'];
+export type WetterEndeArt = S['WetterEndeArt'];
 
 // ============================== LFH-632 Dokumentenablage ==============================
 export type Dokument = S['DokumentAnzeige'];

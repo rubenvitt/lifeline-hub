@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { einsatzPerApi } from './einsatz-kern';
 import { anmelden, tafelKarte } from './meldebild-kern';
+import { lasseLosUeber } from './zug-kern';
 
 /**
  * Umgliedern auf der Tafel der Seite Kräfte (LLH-2541, Entwurf LLH-2294): eine Person wechselt
@@ -42,7 +43,10 @@ const quittung = (page: Page) => page.locator('[data-lfh="tafel-quittung"]');
 const spalte = (page: Page, abschnitt: number | 'ohne') =>
   page.locator(`[data-lfh="tafel-spalte"][data-key="sp-${abschnitt}"]`);
 
-/** Zieht mit der Maus von `von` nach `nach`, in Schritten, damit der Sensor anspringt. */
+/**
+ * Zieht mit der Maus von `von` nach `nach`, in Schritten, damit der Sensor anspringt, und lässt
+ * erst über dem markierten Ziel los (LLH-2617).
+ */
 async function ziehe(page: Page, von: Locator, nach: Locator) {
   const a = (await von.boundingBox())!;
   const b = (await nach.boundingBox())!;
@@ -51,7 +55,7 @@ async function ziehe(page: Page, von: Locator, nach: Locator) {
   await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 4 });
   await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 40), { steps: 12 });
   await expect(page.locator('[data-lfh="tafel-zug"]')).toBeVisible();
-  await page.mouse.up();
+  await lasseLosUeber(page, nach);
 }
 
 test('Menüweg: Person in drei Schritten in eine andere Einheit, Rückgängig holt sie zurück', async ({

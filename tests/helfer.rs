@@ -3468,6 +3468,18 @@ async fn vermittelte_kopplung_sendet_keine_sichtungen() {
     .await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
     assert_eq!(v["reason"], "relayed_incident", "{v}");
+    // Den Stand gibt es für eine vermittelte Kopplung nur aus einem Spiegel (LLH-2608); hier
+    // ist der Einsatz ein eigener, also wie beim Senden 409.
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        "/api/devices/me/triage/state",
+        &cookie,
+        Some(&json!({"patients": []})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["reason"], "relayed_incident", "{v}");
 }
 
 // ---------- Telefon nach dem Ende (LLH-2453) ----------
