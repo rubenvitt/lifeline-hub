@@ -42,6 +42,7 @@ import {
   Ablesungslinie,
   Diagramm,
   Grundlinie,
+  Legende,
   Spannenbalken,
   Verlaufspfad,
   naechsterPunkt,
@@ -50,6 +51,7 @@ import {
   stundenTicks,
   wertskala,
   zeitX,
+  type LegendenFarbe,
   type Zeitfenster,
 } from '../../components/instrument/diagramm';
 import { freigabeVon } from '../../einsatz/modulRegistry';
@@ -322,10 +324,7 @@ function VerlaufDiagramm({
     .filter(Boolean)
     .join(', ');
 
-  const farbe = (ton: VerlaufPhase) =>
-    ton === 'vor_ort'
-      ? { fuellung: rollen.steuerRahmen, kante: rollen.gedaempft }
-      : { fuellung: rollen.flaeche3, kante: rollen.steuerRahmen };
+  const farbe = (ton: VerlaufPhase) => phasenFarbe(rollen, ton);
 
   const meta = { ...schriftStil('meta'), fill: rollen.schwach } as const;
 
@@ -516,7 +515,7 @@ function VerlaufDiagramm({
           );
         }}
       </Diagramm>
-      <Legende laufend={laufend} />
+      <VerlaufLegende laufend={laufend} />
     </>
   );
 }
@@ -527,52 +526,39 @@ export function kuerze(name: string, px: number): string {
   return name.length <= max ? name : `${name.slice(0, max - 1)}…`;
 }
 
-function Legende({ laufend }: { laufend: boolean }) {
+/** Farbe der Spanne je Phase, im Bild und in der Legende. */
+function phasenFarbe(rollen: ReturnType<typeof useRollen>['rollen'], ton: VerlaufPhase) {
+  return ton === 'vor_ort'
+    ? { fuellung: rollen.steuerRahmen, kante: rollen.gedaempft }
+    : { fuellung: rollen.flaeche3, kante: rollen.steuerRahmen };
+}
+
+/** Einträge der Legende: die zwei Phasen, die offene Spanne, die Fläche der Stärke vor Ort. */
+const LEGENDE = ['alarmiert', 'vor_ort', 'laufend', 'staerke'] as const;
+type LegendenEintrag = (typeof LEGENDE)[number];
+const LEGENDE_WORT: Record<LegendenEintrag, string> = {
+  alarmiert: PHASE_WORT.alarmiert,
+  vor_ort: PHASE_WORT.vor_ort,
+  laufend: 'noch im Einsatz',
+  staerke: 'Stärke vor Ort',
+};
+
+function VerlaufLegende({ laufend }: { laufend: boolean }) {
   const { token, rollen } = useRollen();
-  const kaestchen = (fuellung: string, kante: string, gestrichelt = false) => (
-    <span
-      aria-hidden
-      style={{
-        display: 'inline-block',
-        width: token.sizeSM,
-        height: token.sizeXS,
-        marginInlineEnd: token.marginXXS,
-        background: fuellung,
-        border: `1px ${gestrichelt ? 'dashed' : 'solid'} ${kante}`,
-        verticalAlign: '-1px',
-      }}
-    />
-  );
+  const farbe = (k: LegendenEintrag): LegendenFarbe => {
+    if (k === 'alarmiert' || k === 'vor_ort') return phasenFarbe(rollen, k);
+    if (k === 'laufend')
+      return { fuellung: 'transparent', kante: rollen.gedaempft, gestrichelt: true };
+    return rollen.flaeche3;
+  };
   return (
-    <div
-      data-lfh="kraefteverlauf-legende"
-      style={{
-        ...schriftStil('meta'),
-        color: rollen.gedaempft,
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: token.margin,
-        marginTop: token.marginXS,
-      }}
-    >
-      <span>
-        {kaestchen(rollen.flaeche3, rollen.steuerRahmen)}
-        {PHASE_WORT.alarmiert}
-      </span>
-      <span>
-        {kaestchen(rollen.steuerRahmen, rollen.gedaempft)}
-        {PHASE_WORT.vor_ort}
-      </span>
-      {laufend && (
-        <span>
-          {kaestchen('transparent', rollen.gedaempft, true)}
-          noch im Einsatz
-        </span>
-      )}
-      <span>
-        {kaestchen(rollen.flaeche3, rollen.flaeche3)}
-        Stärke vor Ort
-      </span>
+    <div style={{ marginTop: token.marginXS }}>
+      <Legende
+        kennung="kraefteverlauf-legende"
+        folge={LEGENDE.filter((k) => laufend || k !== 'laufend')}
+        wort={(k) => LEGENDE_WORT[k]}
+        farbe={farbe}
+      />
     </div>
   );
 }
