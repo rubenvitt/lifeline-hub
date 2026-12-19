@@ -8,6 +8,8 @@
   "name": "rueckmeldung-mail",
   "main": "worker.mjs",
   "compatibility_date": "2026-12-15",
+  // Klein halten: aus einer Cloud-Sitzung geht das Bündel durch den Cloudflare-Connector.
+  "minify": true,
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
