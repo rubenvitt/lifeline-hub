@@ -33,6 +33,18 @@ import { typBilanz } from '../../etb/zeitachseModell';
 import { fuehrungsfunktionZeilen } from '../../fuehrung/besetzungAusMitgliedern';
 import { kraftDauern } from '../../kraefte/zeitachse';
 import { kraefteBilanz } from '../../kraefte/kraefteBilanz';
+import { ART_WORT } from '../../kraefte/zeitachse';
+import {
+  ablesestellen,
+  bildeVerlauf,
+  einheitenAn,
+  hoechststand,
+  msWire,
+  staerkeAn,
+  verlaufFenster,
+  type Kraefteverlauf,
+} from '../../kraefte/verlauf/verlaufKern';
+import type { Zeitfenster } from '../../components/instrument/diagramm';
 import type { BilanzTon, Bilanzschritt } from '../../components/instrument/diagramm/bilanzKern';
 import { funktionText } from '../../kraefte/einsatzfunktionKern';
 import { kettenKoepfe } from '../../lageberichte/ketten';
@@ -93,6 +105,8 @@ dayjs.extend(utc);
 export const KEINE_EINTRAEGE = 'keine Einträge';
 export const NICHT_GENUTZT = 'In diesem Einsatz nicht genutzt';
 const KEINE_ZEITACHSE = 'keine Zeitachse erfasst';
+/** Kräfteverlauf ohne Stärke: das Modul Personal ist im Einsatz ausgeblendet (LLH-2546). */
+const OHNE_PERSONAL = 'Personal in diesem Einsatz nicht genutzt';
 const LEER = '—';
 
 /** Eine Angabe einer Etikett-Wert-Liste; der Typ gehört der Liste (`druck/ZeilenListe.tsx`). */
@@ -105,7 +119,19 @@ export type Inhalt =
   | { art: 'vermerk'; text: string }
   | { art: 'markdown'; abschnitte: { titel: string; text: string }[] }
   /** Bilanz-Wasserfall (LLH-2361): Schritte mit Wort und Zahl, `satz` darunter. */
-  | { art: 'bilanz'; titel: string; schritte: Bilanzschritt<BilanzTon>[]; satz?: string | null };
+  | { art: 'bilanz'; titel: string; schritte: Bilanzschritt<BilanzTon>[]; satz?: string | null }
+  /**
+   * Bild des Kräfteverlaufs (LLH-2546) über `fenster`. `ohneStaerke`: Grund, warum die Stärke fehlt
+   * (Personal nicht genutzt); `null`, wenn sie gezeichnet wird. `vorlaeufig`: der Einsatz läuft,
+   * offene Perioden reichen bis zum Stand.
+   */
+  | {
+      art: 'kraefteverlauf';
+      verlauf: Kraefteverlauf;
+      fenster: Zeitfenster;
+      ohneStaerke: string | null;
+      vorlaeufig: boolean;
+    };
 
 export interface Abschnitt {
   /** Fehlt bei Blöcken mit genau einem Abschnitt (Stammdaten, Zeiten). */
@@ -353,6 +379,94 @@ function kraefte(
     });
   }
   return abschnitte;
+}
+
+/**
+ * Block Kräfteverlauf (LLH-2546, Entwurf
+ * `docs/superpowers/specs/2026-12-19-w115aoeg-kraefteverlauf-einsatzbericht-design.md`): Stärke
+ * über den ganzen Einsatz und das Kommen und Gehen der Einheiten. Gerechnet nur im Kern der
+ * Darstellung „Verlauf“ (`kraefte/verlauf/verlaufKern.ts`), damit die Zahlen dort, in der
+ * Kräfte-Zeitachse und hier übereinstimmen. Das Fenster endet wie die Helferstunden am Abschluss,
+ * höchstens am Stand (`bisMs`). Aufgelöste Einheiten stehen mit Namen, anders als am Bildschirm.
+ */
+function kraefteverlaufBlock(
+  aktive: Einheit[] | null,
+  aufgeloeste: Einheit[] | null,
+  einheitenPerioden: EinheitPerioden[] | null,
+  personalPerioden: PersonPerioden[] | null,
+  bisMs: number,
+  vorlaeufig: boolean,
+  konv: AnzeigeKonventionen,
+): Abschnitt[] {
+  const einheiten = aktive != null && aufgeloeste != null ? [...aktive, ...aufgeloeste] : null;
+  if (einheiten == null || einheitenPerioden == null) return [{ inhalt: [vermerk(NICHT_GENUTZT)] }];
+  const verlauf = bildeVerlauf({ einheiten, einheitenPerioden, personen: personalPerioden });
+  const fenster = verlaufFenster(verlauf.beginn, bisMs);
+  if (fenster == null) return [{ inhalt: [vermerk(KEINE_ZEITACHSE)] }];
+  const namen = new Map(einheiten.map((e) => [e.id, einheitName(e)]));
+  const wann = (t: number) => zeit(msWire(t), konv);
+  const stufen = verlauf.stufen;
+  const spitze = stufen ? hoechststand(stufen, fenster.bis) : null;
+  const ohneStaerke = stufen ? null : OHNE_PERSONAL;
+
+  const ueberblick: Zeile[] = [
+    {
+      etikett: 'Zeitraum',
+      wert: `${wann(verlauf.beginn ?? fenster.von)} bis ${vorlaeufig ? `${wann(fenster.bis)} (Stand)` : wann(fenster.bis)}`,
+    },
+    {
+      etikett: 'Höchststand',
+      wert: stufen == null ? NICHT_GENUTZT : spitze ? `${spitze.wert} um ${wann(spitze.t)}` : '0',
+    },
+    { etikett: 'Einheiten', wert: zahl(verlauf.zeilen.length) },
+  ];
+
+  const stunden: Inhalt =
+    stufen == null
+      ? vermerk(OHNE_PERSONAL)
+      : {
+          art: 'tabelle',
+          kopf: ['Zeit', 'Stärke', 'vor Ort', 'alarmiert', 'Einheiten'],
+          zeilen: ablesestellen(fenster, konv).map((t) => {
+            const s = staerkeAn(stufen, t);
+            return [
+              wann(t),
+              zahl(s.imEinsatz),
+              zahl(s.vorOrt),
+              zahl(s.imEinsatz - s.vorOrt),
+              zahl(einheitenAn(verlauf.zeilen, t)),
+            ];
+          }),
+        };
+
+  const ereignisse: Inhalt =
+    verlauf.ereignisse.length === 0
+      ? vermerk(KEINE_EINTRAEGE)
+      : {
+          art: 'tabelle',
+          kopf: ['Zeit', 'Einheit', 'Ereignis', 'Personen', 'Stärke danach'],
+          zeilen: verlauf.ereignisse.map((e) => [
+            wann(e.t),
+            `${namen.get(e.einheitId) ?? e.name}${e.aufgeloest ? ' (aufgelöst)' : ''}`,
+            ART_WORT[e.art],
+            e.personen == null
+              ? LEER
+              : `${e.personen > 0 ? '+' : e.personen < 0 ? '−' : '±'}${Math.abs(e.personen)}`,
+            e.staerkeDanach == null ? LEER : zahl(e.staerkeDanach),
+          ]),
+        };
+
+  return [
+    {
+      titel: 'Stärke über die Zeit',
+      inhalt: [
+        zeilen(ueberblick),
+        { art: 'kraefteverlauf', verlauf, fenster, ohneStaerke, vorlaeufig },
+      ],
+    },
+    { titel: 'Stärke je Stunde', inhalt: [stunden] },
+    { titel: 'Kommen und Gehen der Einheiten', inhalt: [ereignisse] },
+  ];
 }
 
 /** Abschnitte eines Lageberichts in der Reihenfolge seiner Vorlage, leere ausgelassen. */
@@ -986,6 +1100,16 @@ export function verdichteEinsatzbericht(
         daten(q.personalPerioden),
         daten(q.fahrzeuge),
         bisMs,
+      ),
+    kraefteverlauf: () =>
+      kraefteverlaufBlock(
+        daten(q.einheiten),
+        daten(q.einheitenAufgeloest),
+        daten(q.einheitenPerioden),
+        daten(q.personalPerioden),
+        bisMs,
+        einsatz.status === 'aktiv',
+        konv,
       ),
     lage: () => lage(daten(q.lageberichte), konv),
     bilanz: () => [

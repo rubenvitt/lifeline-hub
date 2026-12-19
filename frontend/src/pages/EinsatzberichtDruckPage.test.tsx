@@ -1,7 +1,8 @@
 import { delay, http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import dayjs from 'dayjs';
 import { Route, Routes, useLocation } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { neuerQueryClient, renderMitProviders } from '../test/utils';
@@ -18,6 +19,13 @@ import EinsatzberichtDruckPage from './EinsatzberichtDruckPage';
  * fehlende Rechte, kennzeichnet den laufenden Einsatz als vorläufig und lässt keinen Namen
  * Betroffener auf das Blatt.
  */
+
+// Stand des Schnappschusses wie in den Testdaten (`rohBericht`): Der Kräfteverlauf (LLH-2546)
+// reicht bei laufendem Einsatz bis zum Stand und schriebe sonst je Stunde seit März eine Zeile.
+vi.mock('../offline/serveruhr', async (orig) => ({
+  ...(await orig<typeof import('../offline/serveruhr')>()),
+  serverJetzt: () => dayjs('2026-03-29T02:00:00.000Z'),
+}));
 
 const E = 5;
 const kraft = benutzerFixture({ system_rolle: 'keiner', org_rolle: 'keine' });
@@ -138,7 +146,7 @@ async function fertig() {
 }
 
 describe('EinsatzberichtDruckPage', () => {
-  it('zeigt die acht Blöcke in einer Druckwurzel, laufender Einsatz vorläufig', async () => {
+  it('zeigt die neun Blöcke in einer Druckwurzel, laufender Einsatz vorläufig', async () => {
     quellen();
     rendere();
     await fertig();
@@ -152,6 +160,7 @@ describe('EinsatzberichtDruckPage', () => {
       'Zeiten',
       'Führung',
       'Kräfte',
+      'Kräfteverlauf',
       'Lage',
       'Bilanz',
       'Hilfeleistungen',
@@ -167,6 +176,12 @@ describe('EinsatzberichtDruckPage', () => {
         (b) => b.getAttribute('aria-label')?.split(':')[0],
       ),
     ).toEqual(['Kräfte', 'Betroffene']);
+    // Kräfteverlauf (LLH-2546): ein Bild, Zug 1 kommt in der Tabelle.
+    const verlauf = document.querySelector(
+      '[data-lfh="einsatzbericht-block-kraefteverlauf"]',
+    ) as HTMLElement;
+    expect(verlauf.querySelectorAll('svg[data-lfh="bericht-kraefteverlauf-bild"]')).toHaveLength(1);
+    expect(within(verlauf).getByRole('cell', { name: 'Zug 1' })).toBeInTheDocument();
   });
 
   it('lässt keinen Namen, kein Geburtsdatum und keine Registriernummer Betroffener auf das Blatt', async () => {
@@ -340,7 +355,7 @@ describe('EinsatzberichtDruckPage – Auswahl der Blöcke (LFH-902)', () => {
   const adresse = () => screen.getByTestId('adresse').textContent ?? '';
   const auswahlleiste = () => screen.getByRole('region', { name: 'Blöcke' });
 
-  it('ohne Auswahl: Standardumfang, alle acht gewählt, Anlagen nicht', async () => {
+  it('ohne Auswahl: Standardumfang, alle neun gewählt, Anlagen nicht', async () => {
     quellen();
     rendere();
     await fertig();
@@ -366,16 +381,17 @@ describe('EinsatzberichtDruckPage – Auswahl der Blöcke (LFH-902)', () => {
       'Zeiten',
       'Führung',
       'Kräfte',
+      'Kräfteverlauf',
       'Lage',
       'Hilfeleistungen',
       'ETB-Auszug',
     ]);
     expect(document.querySelector('[data-lfh="einsatzbericht-block-bilanz"]')).toBeNull();
     expect(new URLSearchParams(adresse()).get('bloecke')).toBe(
-      'stammdaten,zeiten,fuehrung,kraefte,lage,hilfeleistungen,etb',
+      'stammdaten,zeiten,fuehrung,kraefte,kraefteverlauf,lage,hilfeleistungen,etb',
     );
     expect(kopf()).toHaveTextContent(
-      'Auswahl: Stammdaten, Zeiten, Führung, Kräfte, Lage, Hilfeleistungen, ETB-Auszug',
+      'Auswahl: Stammdaten, Zeiten, Führung, Kräfte, Kräfteverlauf, Lage, Hilfeleistungen, ETB-Auszug',
     );
   });
 
@@ -419,7 +435,7 @@ describe('EinsatzberichtDruckPage – Auswahl der Blöcke (LFH-902)', () => {
     rendere('?bloecke=stammdaten');
     await fertig();
     await userEvent.click(within(auswahlleiste()).getByRole('button', { name: 'Standardumfang' }));
-    await waitFor(() => expect(blockTitel()).toHaveLength(8));
+    await waitFor(() => expect(blockTitel()).toHaveLength(9));
     expect(adresse()).toBe('');
   });
 

@@ -4,6 +4,7 @@ import Markdown from '../../components/Markdown';
 import { monoStil } from '../../components/instrument';
 import { Bilanz } from '../../components/instrument/diagramm';
 import { bilanzFarbe } from '../../theme/statusFarben';
+import { VerlaufBild, VerlaufLegende } from '../../kraefte/verlauf/VerlaufBild';
 import type { Abschnitt, Einsatzbericht, Inhalt } from './verdichtung';
 import { BEGINNT_MIT_ZIFFER, Titelfolge, ZeilenListe, type Titel } from '../ZeilenListe';
 import '../druckansichtSchmal.css';
@@ -39,6 +40,27 @@ const NUR_ZAHL_ODER_ZEIT = /^[\d.: ]+$/;
  * Seite. Mehr hielte er nicht zusammen, ohne davor eine halbe Seite leer zu lassen.
  */
 export const KURZE_TABELLE = 12;
+
+/**
+ * Einheitenzeilen je Bild des Kräfteverlaufs (LLH-2546). Ein SVG bricht auf Papier nicht um; mit
+ * der Stärke darüber passt ein Stück dieser Größe auf eine A4-Seite.
+ */
+export const ZEILEN_JE_BILD = 20;
+
+/**
+ * Breite des Kräfteverlaufs in px: A4 hoch bei 15 mm Rand (`druck.css`) lässt 180 mm ≈ 680 px.
+ * Das Bild misst sich am Bildschirm; beim Drucken misst es nicht neu (ResizeObserver läuft nicht
+ * im Drucklayout). Gedeckelt auf die Papierbreite stimmen Bildschirm und Blatt überein.
+ */
+export const DRUCK_BILD_BREITE = 680;
+
+/** Ausschnitte `[von, bis)` der Einheitenzeilen, je Bild höchstens `je` Zeilen; mindestens einer. */
+export function bildStuecke(zeilen: number, je = ZEILEN_JE_BILD): { von: number; bis: number }[] {
+  const stuecke: { von: number; bis: number }[] = [];
+  for (let von = 0; von < Math.max(1, zeilen); von += je)
+    stuecke.push({ von, bis: Math.min(zeilen, von + je) });
+  return stuecke;
+}
 
 /**
  * Titel im Fluss vor dem Inhalt in einer Hülle, die `druck/druck.css` nicht brechen lässt. Ohne
@@ -263,6 +285,38 @@ function InhaltAnzeige({ inhalt, titel }: { inhalt: Inhalt; titel: readonly Tite
           </div>
         </Titelblock>
       );
+    case 'kraefteverlauf': {
+      // Je Stück ein Bild mit eigener Stundenleiste; nur das erste trägt die Stärke und die Titel.
+      const stuecke = bildStuecke(inhalt.verlauf.zeilen.length);
+      return (
+        <>
+          {stuecke.map((stueck, i) => (
+            <Titelblock key={stueck.von} titel={i === 0 ? titel : []}>
+              <div
+                data-lfh="bericht-kraefteverlauf"
+                style={{
+                  breakInside: 'avoid',
+                  marginBottom: token.marginXS,
+                  maxWidth: DRUCK_BILD_BREITE,
+                }}
+              >
+                <VerlaufBild
+                  verlauf={inhalt.verlauf}
+                  fenster={inhalt.fenster}
+                  laufend={false}
+                  zeilen={stueck}
+                  mitStaerke={i === 0}
+                  ohneStaerke={inhalt.ohneStaerke ?? undefined}
+                  ersatzBreite={DRUCK_BILD_BREITE}
+                  kennung="bericht-kraefteverlauf-bild"
+                />
+                {i === stuecke.length - 1 && <VerlaufLegende laufend={inhalt.vorlaeufig} />}
+              </div>
+            </Titelblock>
+          ))}
+        </>
+      );
+    }
     case 'markdown':
       return (
         <>
