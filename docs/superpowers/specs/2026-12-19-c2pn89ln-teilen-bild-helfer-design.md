@@ -97,7 +97,7 @@ nicht, ihre App zu öffnen.
 - `docs/anwender/kapitel/helfer-anmelden.md`: Einrichtung und Einsatz-Weg nennen „Teilen →
   Lifeline Helfer“ neben „Bild wählen“.
 - `docs/betrieb/helfer-app.md`: Erweiterung und Übergabe.
-- **ADR-0186** „Die Helfer-App nimmt geteilte Bilder mit QR-Code an“ (Weg je Plattform, Übergabe
+- **ADR-0187** „Die Helfer-App nimmt geteilte Bilder mit QR-Code an“ (Weg je Plattform, Übergabe
   im Schlüsselbund, Öffnen über die Responder-Kette als zurücknehmbarer Zusatz).
 - `ios/Helfer/AGENTS.md`, `android/helfer/AGENTS.md`: je eine Regel (was die Erweiterung darf, wie
   die Übergabe lebt; Android: nur `ACTION_SEND` mit einem Bild).
