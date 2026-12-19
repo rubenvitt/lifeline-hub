@@ -90,7 +90,8 @@ Organisation zu Betroffenen im Hub>`).
 - **Abholen** (umgekehrte Richtung): Das Handy bekommt vom Hub den Stand nur der Patienten, die es
   selbst gesendet hat, erkannt an seinen eigenen Kennungen; keine Namen, keine Notizen anderer,
   kein Transportziel. Der Stand liegt in derselben verschlüsselten Ablage und wird mit ihr
-  gelöscht.
+  gelöscht. Führt ein gekoppeltes ELW den Einsatz, liest der Hub den Stand aus seinem Spiegel des
+  Einsatzes; dafür geht keine Anfrage und kein Datum zusätzlich an das ELW.
 - **Senden:** an einen laufenden Einsatz der eigenen Organisation mit Modul „Personen“, den der
   Server des Handys selbst führt. Dort lesen die Personen alle, die das Modul „Betroffene“ des
   Einsatzes lesen dürfen (`<Rollen der Organisation eintragen>`); den Hinweis „Sichtung I“ bekommen

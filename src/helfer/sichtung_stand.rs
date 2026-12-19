@@ -11,6 +11,12 @@
 //! Die Antwort trägt nur Registriernummer, aktuelle Kategorie mit Zeit, Storno und Verbleib, keine
 //! Namen, Transportziele, Notizen oder Fundorte. Gelesen wird nur: kein ETB-Eintrag, kein
 //! Live-Ereignis, kein Log mit Personendaten.
+//!
+//! Führt ein ELW den Einsatz (Spiegel), antwortet der Hub aus seinem Spiegel (LLH-2608, Nachtrag
+//! in ADR-0184): Personen und Sichtungen des ELW samt den Kennungen des Handys stehen dort schon.
+//! Das gilt unter denselben Bedingungen wie das Senden über die Vermittlung ([`pruefe_ziel_tx`]);
+//! hat sich das ELW länger als [`SPIEGEL_FRISCH_SEKUNDEN`] nicht gemeldet, antwortet der Hub 202
+//! `relayed` statt mit einem alten Stand, und die App behält ihren letzten.
 
 use crate::error::AppError;
 use crate::person::{registrier_anzeige, Sichtungskategorie};
@@ -20,7 +26,89 @@ use sqlx::SqliteConnection;
 use std::collections::HashSet;
 use utoipa::ToSchema;
 
-use super::sichtung::{bekannte_person_id, ANWESEND, PATIENTEN_MAX, SICHTUNGEN_MAX};
+use super::sichtung::{
+    bekannte_person_id, NichtZustellbar, ANWESEND, PATIENTEN_MAX, SICHTUNGEN_MAX,
+};
+
+/// So lange nach der letzten Meldung des ELW gilt sein Spiegel als frisch genug für den Stand
+/// (LLH-2608, E3); passt zum Minutentakt der App, der Spiegel kommt sonst alle 5 s.
+pub const SPIEGEL_FRISCH_SEKUNDEN: i64 = 60;
+
+/// Wer abholt (für [`pruefe_ziel_tx`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Abholer {
+    /// Ein Helfergerät über seinen Schlüssel (Heimat-Liste).
+    Geraet,
+    /// Eine Helfer-Kopplung an dieser Instanz.
+    Kopplung,
+    /// Eine Helfer-Kopplung, die an diese Instanzkopplung vermittelt ist (LLH-2392).
+    VermittelteKopplung(i64),
+}
+
+/// Was das Abholen am Ziel bekommt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ziel {
+    /// Der Stand ist lesbar: am eigenen Einsatz oder aus einem frischen Spiegel.
+    Lesbar,
+    /// Ein Spiegel, dessen ELW sich zu lange nicht gemeldet hat: 202 `relayed`.
+    Wartet,
+}
+
+/// Prüft das Ziel des Abholens wie das Senden ([`super::sichtung::pruefe_ziel_tx`]): gleiche
+/// 404/409, damit die App die Verbindung genauso löst. An einem Spiegel (LLH-2608) gilt, was das
+/// Senden über die Vermittlung verlangt: ein Helfergerät oder eine an genau diese Instanzkopplung
+/// vermittelte Kopplung, ein Spiegel, den die Vermittlung trägt
+/// ([`crate::helfer::vermittlung::sichtung::vermittelbar_tx`]), Modul „Personen“ an; sonst 409
+/// `relayed_incident`. Eine vermittelte Kopplung an einem Einsatz, der kein Spiegel mehr ist,
+/// bekommt wie beim Senden 409.
+pub async fn pruefe_ziel_tx(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    einsatz_id: i64,
+    abholer: Abholer,
+) -> Result<Result<Ziel, NichtZustellbar>, AppError> {
+    let geprueft = super::sichtung::pruefe_ziel_tx(conn, org_id, einsatz_id).await?;
+    let gespiegelt = match geprueft {
+        Ok(_) => false,
+        Err(NichtZustellbar::Gespiegelt) => true,
+        Err(nicht) => return Ok(Err(nicht)),
+    };
+    let vermittelt_an = match (abholer, gespiegelt) {
+        (Abholer::VermittelteKopplung(_), false) | (Abholer::Kopplung, true) => {
+            return Ok(Err(NichtZustellbar::Gespiegelt))
+        }
+        (_, false) => return Ok(Ok(Ziel::Lesbar)),
+        (Abholer::VermittelteKopplung(an), true) => Some(an),
+        (Abholer::Geraet, true) => None,
+    };
+    let Some(ik) = crate::helfer::vermittlung::sichtung::vermittelbar_tx(conn, einsatz_id).await?
+    else {
+        return Ok(Err(NichtZustellbar::Gespiegelt));
+    };
+    if vermittelt_an.is_some_and(|an| an != ik) {
+        return Ok(Err(NichtZustellbar::Gespiegelt));
+    }
+    if crate::einsatz::berechtigung::is_modul_ausgeblendet_tx(
+        &mut *conn,
+        einsatz_id,
+        org_id,
+        <crate::einsatz::modul::Personen as crate::einsatz::modul::ModulMarker>::KEY
+            .expect("Personen ist ein Modul"),
+    )
+    .await?
+    {
+        return Ok(Err(NichtZustellbar::PersonenAus));
+    }
+    let frisch: bool = sqlx::query_scalar(
+        "SELECT COALESCE(zustand = 'aktiv' AND zuletzt_gesehen_at > datetime('now', ?), 0) \
+         FROM instanz_kopplung WHERE id = ?",
+    )
+    .bind(format!("-{SPIEGEL_FRISCH_SEKUNDEN} seconds"))
+    .bind(ik)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(Ok(if frisch { Ziel::Lesbar } else { Ziel::Wartet }))
+}
 
 /// Body des Abholens (`POST …/triage/state`).
 #[derive(Debug, Deserialize, ToSchema)]
@@ -169,8 +257,8 @@ fn rfc3339(gespeichert: &str) -> Option<String> {
     crate::zeit::parse(gespeichert).map(|t| t.and_utc().to_rfc3339_opts(SecondsFormat::Secs, true))
 }
 
-/// Liest den Stand der genannten Patienten im Einsatz (nach
-/// [`super::sichtung::pruefe_ziel_tx`] auf derselben Verbindung). Reihenfolge wie die Anfrage;
+/// Liest den Stand der genannten Patienten im Einsatz (nach [`pruefe_ziel_tx`] auf derselben
+/// Verbindung); an einem Spiegel aus dessen Zeilen. Reihenfolge wie die Anfrage;
 /// was der Einsatz nicht kennt, fehlt.
 pub async fn lesen_tx(
     conn: &mut SqliteConnection,

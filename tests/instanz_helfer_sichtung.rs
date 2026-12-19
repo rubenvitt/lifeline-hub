@@ -528,3 +528,208 @@ async fn beitreten_cookie(l: &Lage, key: &str) -> String {
         .unwrap()
         .to_string()
 }
+
+const P1: &str = "aaaaaaaa-0000-4000-8000-000000000001";
+const P2: &str = "aaaaaaaa-0000-4000-8000-000000000002";
+const S1: &str = "bbbbbbbb-0000-4000-8000-000000000001";
+const S2: &str = "bbbbbbbb-0000-4000-8000-000000000002";
+
+/// Wie [`sendung`], aber mit UUIDs als Kennungen, wie das Abholen des Stands sie verlangt.
+fn sendung_uuid(p: [&str; 2], s: [&str; 2], nummern: [&str; 2]) -> Value {
+    let mut v = sendung(0);
+    for i in 0..2 {
+        v["patients"][i]["client_id"] = json!(p[i]);
+        v["patients"][i]["number"] = json!(nummern[i]);
+        v["patients"][i]["triages"][0]["client_id"] = json!(s[i]);
+    }
+    v
+}
+
+fn stand_body(p: [&str; 2], s: [&str; 2]) -> Value {
+    json!({"patients": [
+        {"client_id": p[0], "triage_ids": [s[0]]},
+        {"client_id": p[1], "triage_ids": [s[1]]},
+    ]})
+}
+
+/// Je Patient der Antwort (nach `client_id`).
+fn je_patient(v: &Value) -> std::collections::HashMap<String, Value> {
+    v["patients"]
+        .as_array()
+        .unwrap_or_else(|| panic!("keine Patienten: {v}"))
+        .iter()
+        .map(|p| (p["client_id"].as_str().unwrap().to_string(), p.clone()))
+        .collect()
+}
+
+async fn person_am_elw(elw: &Instanz, einsatz: i64, client_id: &str) -> (i64, i64) {
+    sqlx::query_as(
+        "SELECT id, registrier_nr FROM einsatz_person WHERE einsatz_id = ? AND client_id = ?",
+    )
+    .bind(einsatz)
+    .bind(client_id)
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap()
+}
+
+/// Den Stand eines Einsatzes, den ein ELW führt, liest der Hub aus seinem Spiegel (LLH-2608):
+/// Nachsichtung und Storno am ELW kommen nach dem nächsten Abgleich an, über den Geräteschlüssel
+/// wie über die vermittelte Kopplung. Ist das ELW länger still, 202; ohne Fähigkeit 409 wie beim
+/// Senden.
+#[tokio::test]
+async fn stand_kommt_aus_dem_spiegel() {
+    let _g = NACHEINANDER.lock().await;
+    let l = lage().await;
+    let key = helfergeraet(&l.hub).await;
+    let senden = format!("/api/helper-devices/me/incidents/{}/triage", l.spiegel);
+    let stand = format!(
+        "/api/helper-devices/me/incidents/{}/triage/state",
+        l.spiegel
+    );
+    let body = sendung_uuid([P1, P2], [S1, S2], ["101", "102"]);
+    let (s, v) = roh(&l.hub.app, "POST", &senden, Some(&key), Some(body.clone())).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    durchlauf(&l.elw).await;
+    durchlauf(&l.elw).await;
+    let (s, v) = roh(&l.hub.app, "POST", &senden, Some(&key), Some(body)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // Gleich nach der Quittung: die eigene Sichtung, Registriernummer des ELW.
+    let (s, v) = roh(
+        &l.hub.app,
+        "POST",
+        &stand,
+        Some(&key),
+        Some(stand_body([P1, P2], [S1, S2])),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let je = je_patient(&v);
+    assert_eq!(je.len(), 2, "{v}");
+    let (person1, nr1) = person_am_elw(&l.elw, l.einsatz, P1).await;
+    let (person2, _) = person_am_elw(&l.elw, l.einsatz, P2).await;
+    assert_eq!(je[P1]["registration_number"], format!("R-{nr1:03}"), "{v}");
+    assert_eq!(je[P1]["category"], "sk1", "{v}");
+    assert_eq!(je[P1]["own"], true, "{v}");
+    assert_eq!(je[P2]["cancelled"], false, "{v}");
+
+    // Am ELW nachgesichtet und storniert; nach dem Abgleich steht es im Spiegel.
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/persons/{person1}/triage", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({"kategorie": "sk2"})),
+    )
+    .await;
+    assert!(s.is_success(), "{v}");
+    sqlx::query("UPDATE einsatz_person SET storniert_at = datetime('now') WHERE id = ?")
+        .bind(person2)
+        .execute(&l.elw.pool)
+        .await
+        .unwrap();
+    durchlauf(&l.elw).await;
+    let (s, v) = roh(
+        &l.hub.app,
+        "POST",
+        &stand,
+        Some(&key),
+        Some(stand_body([P1, P2], [S1, S2])),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let je = je_patient(&v);
+    assert_eq!(je[P1]["category"], "sk2", "Nachsichtung des ELW: {v}");
+    assert_eq!(je[P1]["own"], false, "{v}");
+    assert_eq!(je[P2]["cancelled"], true, "Storno des ELW: {v}");
+    assert_eq!(je[P2]["accepts_triage"], false, "{v}");
+
+    // Die vermittelte Kopplung holt über ihre Sitzung ab, sobald das ELW sie bestätigt hat.
+    let cookie = beitreten_cookie(&l, &key).await;
+    durchlauf(&l.elw).await;
+    let gid: i64 = sqlx::query_scalar(
+        "SELECT id FROM geraet_kopplung WHERE instanz_kopplung_id IS NOT NULL ORDER BY id DESC",
+    )
+    .fetch_one(&l.elw.pool)
+    .await
+    .unwrap();
+    let (s, v) = common::anfrage_json(
+        &l.elw.app,
+        "POST",
+        &format!("/api/incidents/{}/helpers/{gid}/confirm", l.einsatz),
+        &l.elw.admin,
+        Some(&json!({"is_tracker": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    durchlauf(&l.elw).await;
+    const P3: &str = "aaaaaaaa-0000-4000-8000-000000000003";
+    const P4: &str = "aaaaaaaa-0000-4000-8000-000000000004";
+    const S3: &str = "bbbbbbbb-0000-4000-8000-000000000003";
+    const S4: &str = "bbbbbbbb-0000-4000-8000-000000000004";
+    let body = sendung_uuid([P3, P4], [S3, S4], ["103", "104"]);
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "POST",
+        "/api/devices/me/triage",
+        &cookie,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    durchlauf(&l.elw).await;
+    durchlauf(&l.elw).await;
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "POST",
+        "/api/devices/me/triage/state",
+        &cookie,
+        Some(&stand_body([P3, P4], [S3, S4])),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let je = je_patient(&v);
+    assert_eq!(je.len(), 2, "{v}");
+    assert_eq!(je[P3]["own"], true, "{v}");
+
+    // Das ELW hat sich länger als eine Minute nicht gemeldet: 202, kein alter Stand.
+    sqlx::query("UPDATE instanz_kopplung SET zuletzt_gesehen_at = datetime('now', '-2 minutes')")
+        .execute(&l.hub.pool)
+        .await
+        .unwrap();
+    let (s, v) = roh(
+        &l.hub.app,
+        "POST",
+        &stand,
+        Some(&key),
+        Some(stand_body([P1, P2], [S1, S2])),
+    )
+    .await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    assert_eq!(v, json!({"status": "relayed"}));
+    let (s, v) = common::anfrage_json(
+        &l.hub.app,
+        "POST",
+        "/api/devices/me/triage/state",
+        &cookie,
+        Some(&stand_body([P3, P4], [S3, S4])),
+    )
+    .await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+
+    // Ein ELW vor LLH-2450 (ohne Fähigkeit): 409 wie beim Senden.
+    helfer_sichtung_fuer_tests(false);
+    melden(&l.elw).await;
+    helfer_sichtung_fuer_tests(true);
+    let (s, v) = roh(
+        &l.hub.app,
+        "POST",
+        &stand,
+        Some(&key),
+        Some(stand_body([P1, P2], [S1, S2])),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["reason"], "relayed_incident", "{v}");
+}

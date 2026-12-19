@@ -143,7 +143,9 @@ Der Hub kennt keinen passenden Einsatz.
 
 Solange die App mit dem Einsatz verbunden und geöffnet ist, holt sie jede Minute ab, was der Hub
 zu ihren übermittelten Patienten weiß. Rechts im Band steht, wann zuletzt: „Hub 14:32“. Ohne Netz
-bleibt der letzte Stand mit dieser Uhrzeit stehen.
+bleibt der letzte Stand mit dieser Uhrzeit stehen. Führt ein ELW den Einsatz, meldet der Hub, was
+er zuletzt vom ELW übernommen hat; hat sich das ELW seit einer Minute nicht beim Hub gemeldet,
+bleibt der letzte Stand ebenso stehen.
 
 1. Hat der Hub einen Patienten später gesichtet als dieses Handy, zeigt die Zeile die Kategorie
    aus dem Hub mit der Marke „Hub“; die Zähler zählen ihn dort. Im Verlauf des Patienten steht die
@@ -244,7 +246,10 @@ Kennungen, die sie selbst vergeben hat. Zurück kommen Registriernummer, die akt
 Hub mit Uhrzeit, ob sie von diesem Handy stammt, Storno und Verbleib (vor Ort, abtransportiert,
 abgemeldet, vermisst); keine Namen, keine Notizen anderer, kein Ziel eines Transports. Was der Hub
 meldet, bleibt eine Anzeige: Die App sendet es nie zurück, und Abholen verlängert die Frist
-nicht. Über einen ELW, dessen Einsatz der Hub nur spiegelt, holt die App nichts ab.
+nicht. Führt ein ELW den Einsatz, antwortet der Hub aus dem, was ihm das ELW beim Abgleich
+schickt (alle paar Sekunden): Registriernummern, Nachsichtungen und Storno sind dann die des ELW.
+Antwortet das ELW länger als eine Minute nicht, sagt der Hub nur „noch beim ELW“, damit die App
+keinen alten Stand als neu zeigt.
 „Nicht mehr senden“ löst nur die Verbindung am Handy; im Hub bleibt alles stehen.
 
 ### Fristen
