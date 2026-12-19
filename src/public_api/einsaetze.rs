@@ -1,5 +1,9 @@
 //! Leserouten für Einsätze unter `/api/v1/` (LLH-1655, Spec `ereignis-abruf`, Herleitung
 //! `openspec/changes/archive/2026-11-13-umeqho2b-outbox-ereignis-abruf/design.md`, D7 und D11).
+//!
+//! Daneben die Liste der laufenden Einsätze der Org ([`der_org`], Scope `einsaetze:list`,
+//! LLH-2564, ADR-0186): ohne Freigabe, deshalb nur der Kopf zur Wiedererkennung
+//! ([`EinsatzKopf`]) und keine Ereignisse.
 
 /// Die Spalten von `einsatz`, aus denen der Einsatz der öffentlichen API entsteht. Ändert sich
 /// eine davon an einem freigegebenen laufenden Einsatz, schreibt der Trigger
@@ -198,6 +202,90 @@ pub async fn einzeln(
     Ok(client.antwort(StatusCode::OK, &einsatz))
 }
 
+/// Ein laufender Einsatz der Org, so weit ein Fremdsystem ihn ohne Freigabe sieht: nur, was ihn
+/// wiedererkennbar macht (ADR-0186). Kein Ort, keine Koordinate, keine Leitstellennummer.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+pub struct EinsatzKopf {
+    /// Kennung des Einsatzes an dieser Instanz; dieselbe wie unter `GET /api/v1/incidents` und
+    /// in der Adresse des Einsatzes in der App.
+    pub id: i64,
+    /// Einsatznummer der Organisation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub einsatznummer: Option<String>,
+    pub bezeichnung: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stichwort: Option<String>,
+    pub einsatzart: LageEinsatzart,
+    /// Beginn in UTC, `JJJJ-MM-TT hh:mm:ss`.
+    pub begonnen_at: String,
+}
+
+/// Antwort der Einsatzliste der Org. Ohne Cursor: zu dieser Liste gibt es keine Ereignisse.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+pub struct EinsatzlisteResponse {
+    /// Die laufenden Einsätze der Org, der zuletzt begonnene zuerst.
+    pub einsaetze: Vec<EinsatzKopf>,
+}
+
+/// Die laufenden, nicht gelöschten Einsätze der Org, auch Übungen und Spiegel (ADR-0186).
+async fn einsaetze_der_org(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+) -> Result<Vec<EinsatzKopf>, AppError> {
+    let zeilen = sqlx::query(
+        "SELECT id, einsatznummer_intern, bezeichnung, stichwort, einsatzart, begonnen_at \
+         FROM einsatz WHERE org_id = ? AND status = 'aktiv' AND geloescht_at IS NULL \
+         ORDER BY begonnen_at DESC, id DESC",
+    )
+    .bind(org_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    zeilen
+        .iter()
+        .map(|zeile| {
+            let einsatzart: String = zeile.try_get("einsatzart")?;
+            let einsatzart = crate::einsatz::Einsatzart::parse(&einsatzart).ok_or_else(|| {
+                AppError::Internal(format!("unbekannte Einsatzart: {einsatzart}"))
+            })?;
+            Ok(EinsatzKopf {
+                id: zeile.try_get("id")?,
+                einsatznummer: zeile.try_get("einsatznummer_intern")?,
+                bezeichnung: zeile.try_get("bezeichnung")?,
+                stichwort: zeile.try_get("stichwort")?,
+                einsatzart: einsatzart.into(),
+                begonnen_at: zeile.try_get("begonnen_at")?,
+            })
+        })
+        .collect()
+}
+
+/// Die laufenden Einsätze der Organisation des Zugangs, ohne Freigabe der Einsatzleitung und
+/// deshalb nur ihr Kopf: zum Auswählen eines Einsatzes, etwa für eine Personalplanung. Lesen
+/// lässt sich ein Einsatz weiter nur mit Freigabe (`GET /api/v1/incidents`).
+#[utoipa::path(
+    get,
+    path = "/api/v1/organization/incidents",
+    tag = "Einsätze",
+    operation_id = "get_einsaetze_der_org",
+    security(("machine" = ["einsaetze:list"])),
+    responses(
+        (status = 200, description = "Laufende Einsätze der Organisation (ohne einen eine leere Liste), der zuletzt begonnene zuerst; Antwort signiert im Kopf `Lifeline-Signature`", body = EinsatzlisteResponse),
+        (status = 401, description = "Anmeldung fehlgeschlagen (Grund nur am Zugang)", body = super::ApiErrorBody),
+        (status = 403, description = "Dem Zugang fehlt `einsaetze:list` (`missing_scope`)", body = super::ApiErrorBody),
+        (status = 429, description = "Gedrosselt; `Retry-After` nennt die Wartezeit", body = super::ApiErrorBody),
+        (status = "default", description = "Fehler mit stabilem `code`", body = super::ApiErrorBody),
+    ),
+)]
+pub async fn der_org(
+    State(state): State<AppState>,
+    client: MachineClient,
+) -> Result<Response, ApiError> {
+    let mut conn = state.pool.acquire().await?;
+    let einsaetze = einsaetze_der_org(&mut conn, client.zugang.org_id).await?;
+    drop(conn);
+    Ok(client.antwort(StatusCode::OK, &EinsatzlisteResponse { einsaetze }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -264,6 +352,34 @@ mod tests {
         assert_eq!(
             v["koordinate"],
             serde_json::json!({ "lat": 52.1, "lon": 9.3 })
+        );
+    }
+
+    /// Der Kopf der Liste der Org trägt genau diese Felder (ADR-0186): ein neues Feld ist eine
+    /// bewusste Entscheidung, denn die Liste braucht keine Freigabe.
+    #[test]
+    fn der_kopf_der_org_liste_traegt_genau_sechs_felder() {
+        let kopf = EinsatzKopf {
+            id: 7,
+            einsatznummer: Some("2026-0007".into()),
+            bezeichnung: "Stadtfest".into(),
+            stichwort: Some("SAN".into()),
+            einsatzart: LageEinsatzart::Realeinsatz,
+            begonnen_at: "2026-11-12 08:30:00".into(),
+        };
+        let v = serde_json::to_value(kopf).unwrap();
+        let mut felder: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
+        felder.sort();
+        assert_eq!(
+            felder,
+            [
+                "begonnen_at",
+                "bezeichnung",
+                "einsatzart",
+                "einsatznummer",
+                "id",
+                "stichwort"
+            ]
         );
     }
 }

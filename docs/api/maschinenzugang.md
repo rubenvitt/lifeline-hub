@@ -42,6 +42,7 @@ Ohne das Binary: die Referenz-Clients unten tun dasselbe.
 | `positionen:write`     | Positionen einliefern                         |
 | `rechner:use`          | Rechner nutzen (`/api/v1/calculators/accommodation`) |
 | `meldungen:write`      | Meldungen einreichen (`POST /api/v1/report-suggestions`) |
+| `einsaetze:list`       | Laufende Einsätze auflisten (`GET /api/v1/organization/incidents`) |
 
 Scopes mit Einsatzbezug (`lage:read`, `einsaetze:read`, `meldungen:write`) wirken nur auf den
 Einsatz, den die Einsatzverwaltung für den Zugang freigegeben hat; siehe „Lage lesen“, „Einsätze
@@ -51,7 +52,9 @@ Freigabe öffnet `rechner:use` die Richtwerte dieses Einsatzes (siehe „Rechner
 Zelte“). Geben oder Nehmen von `rechner:use` beendet eine Freigabe nicht: Ein Zugang, der einen
 Einsatz liest und `rechner:use` dazubekommt, rechnet ab da mit dessen Richtwerten.
 `events:read` allein öffnet nichts: Welche Ereignisse ein Zugang sieht, folgt aus seinen übrigen
-Lese-Scopes. Neue Scopes kommen nur hinzu; ein Client überspringt unbekannte Werte.
+Lese-Scopes. `einsaetze:list` hat keinen Einsatzbezug: Es braucht keine Freigabe, öffnet keine
+Ereignisse und berührt eine Freigabe nicht (siehe „Laufende Einsätze auflisten“). Neue Scopes
+kommen nur hinzu; ein Client überspringt unbekannte Werte.
 
 ## Einlösen im Einzelnen
 
@@ -276,6 +279,52 @@ für ein Einsatzbuch, das Stichwort, Ort und Nummern führt.
 - Sachverhalt, meldende Stelle, Zahl der Betroffenen, Personen und Mitglieder kommen nicht vor.
 - `GET /api/v1/incidents/{id}` liefert denselben Einsatz einzeln. Für jeden anderen Einsatz kommt
   `404 not_found`, gleich ob er nicht freigegeben, abgeschlossen, fremd oder unbekannt ist.
+
+## Laufende Einsätze auflisten
+
+Mit dem Scope `einsaetze:list` sieht ein Fremdsystem, welche Einsätze seiner Organisation gerade
+laufen, ohne dass die Einsatzleitung etwas freigibt (ADR-0186). Gedacht ist das für eine Auswahl,
+etwa eine Personalplanung, die ihren Einsatz wählt. Weil keine Freigabe davorsteht, kommt nur, was
+einen Einsatz wiedererkennbar macht.
+
+`GET /api/v1/organization/incidents`:
+
+```json
+{
+  "einsaetze": [
+    {
+      "id": 43,
+      "einsatznummer": "2026-0043",
+      "bezeichnung": "Stadtfest",
+      "stichwort": "SAN",
+      "einsatzart": "sanitaetsdienst",
+      "begonnen_at": "2026-11-14 09:00:00"
+    },
+    {
+      "id": 42,
+      "einsatznummer": "2026-0042",
+      "bezeichnung": "Hochwasser Süd",
+      "einsatzart": "realeinsatz",
+      "begonnen_at": "2026-11-12 16:00:00"
+    }
+  ]
+}
+```
+
+- In der Liste stehen alle laufenden, nicht gelöschten Einsätze der Organisation des Zugangs,
+  auch Übungen und Einsätze, die ein ELW führt und der Hub mitführt; der zuletzt begonnene zuerst.
+  Ohne laufenden Einsatz ist sie leer.
+- `einsatznummer` und `stichwort` fehlen, wenn sie leer sind. Einsatzort, Koordinate, Nummer der
+  Leitstelle, Sachverhalt und Personen kommen nie vor.
+- Die `id` ist dieselbe wie unter `GET /api/v1/incidents` und in der Adresse des Einsatzes in der
+  App. Mehr über den Einsatz liest nur ein Zugang mit `einsaetze:read` und Freigabe.
+- Zu dieser Liste gibt es keine Ereignisse und keinen Cursor: Ein Fremdsystem fragt sie ab, wenn
+  es sie braucht, etwa beim Öffnen seiner Auswahl.
+- An einem ELW, der sich bei einem Hub meldet, gilt der Zugang nicht (`instanz_gekoppelt`, siehe
+  „Betrieb“); die Liste kommt vom Hub, der auch die Einsätze des ELW kennt.
+
+Am Terminal: `lifeline-hub zugang einsaetze lifeline-zugang.json`. Aus Rust:
+`lifeline_machine_client::einsaetze_der_org(&client, &cred, now)`.
 
 ## Meldungen einreichen
 

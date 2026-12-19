@@ -135,6 +135,11 @@ pub fn router() -> OpenApiRouter<crate::app::AppState> {
                 scope::Scope::EinsaetzeRead,
             ))),
         )
+        // Laufende Einsätze der Org, ohne Freigabe nur ihr Kopf (LLH-2564, ADR-0186).
+        .routes(
+            routes!(einsaetze::der_org)
+                .layer(Extension(ScopeAnforderung::Scope(Scope::EinsaetzeList))),
+        )
         // Lage des freigegebenen Einsatzes (LLH-1638).
         .routes(routes!(lage::lage).layer(Extension(ScopeAnforderung::Scope(Scope::LageRead))))
         // Meldungsvorschläge (LLH-2112): unbestätigt, übernimmt ein Mensch.

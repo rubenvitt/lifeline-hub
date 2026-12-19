@@ -487,17 +487,18 @@ tragen.
 
 ### Rechte
 
-| Recht                     | Das Fremdsystem soll                               |
-| ------------------------- | -------------------------------------------------- |
-| Lage lesen                | die Lage eines freigegebenen Einsatzes lesen       |
-| Einsätze lesen            | die Köpfe freigegebener Einsätze lesen             |
-| Ereignisse abrufen        | erfahren, dass sich etwas geändert hat             |
-| Alarmmeldungen einliefern | Alarme als Vorschlag einliefern, nie einen Einsatz |
-| Positionen einliefern     | Positionen melden                                  |
-| Rechner nutzen            | die Rechner verwenden                              |
-| Meldungen einreichen      | Text als unverifizierte Vorschläge einreichen      |
+| Recht                       | Das Fremdsystem soll                               |
+| --------------------------- | -------------------------------------------------- |
+| Lage lesen                  | die Lage eines freigegebenen Einsatzes lesen       |
+| Einsätze lesen              | die Köpfe freigegebener Einsätze lesen             |
+| Ereignisse abrufen          | erfahren, dass sich etwas geändert hat             |
+| Alarmmeldungen einliefern   | Alarme als Vorschlag einliefern, nie einen Einsatz |
+| Positionen einliefern       | Positionen melden                                  |
+| Rechner nutzen              | die Rechner verwenden                              |
+| Meldungen einreichen        | Text als unverifizierte Vorschläge einreichen      |
+| Laufende Einsätze auflisten | sehen, welche Einsätze der Organisation laufen     |
 
-Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen fünf Rechte etwas:
+Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen sechs Rechte etwas:
 
 - „Rechner nutzen“: Damit rechnet ein Fremdsystem Unterkunft und Zelte durch, mit denselben
   Regeln wie der [Unterkunftsrechner](betreuung.md) und mit den Richtwerten der Organisation aus
@@ -520,6 +521,11 @@ Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen f�
   ist ihr Schalter gesperrt, denn Vorschläge nimmt die führende Instanz an.
   Ist das Modul „Meldungen“ im freigegebenen Einsatz ausgeblendet, nimmt der Server keinen
   Vorschlag an, denn niemand sähe ihn; das Fremdsystem behält ihn und versucht es später wieder.
+- „Laufende Einsätze auflisten“ (`einsaetze:list`): Das Fremdsystem sieht, welche Einsätze der
+  Organisation laufen, auch Übungen, etwa damit eine Personalplanung ihren Einsatz auswählt. Es
+  bekommt nur Einsatznummer, Bezeichnung, Stichwort, Einsatzart und Beginn, keinen Ort und
+  nichts aus dem Einsatz. Dafür braucht es keine Freigabe, und im Paneel „Anbindungen“ eines
+  Einsatzes steht eine Anbindung nur mit diesem Recht nicht.
 
 „Alarmmeldungen einliefern“ und „Positionen einliefern“ öffnen an einer Anbindung noch nichts:
 Alarme und Positionen liefert ein Fremdsystem heute über einen Einwurf-Zugang (siehe unten).

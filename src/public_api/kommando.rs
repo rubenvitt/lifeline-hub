@@ -1,6 +1,7 @@
 //! Kommando `lifeline-hub zugang …` (LLH-1652, design.md D9): Einlösen eines Einmal-Codes, die
-//! Prüfroute und die Lage (LLH-1638) für Betreiber eines Fremdsystems. Die Krypto steckt im Referenz-Client
-//! `lifeline-machine-client`; hier nur Schlüsseldatei und Ausgabe.
+//! Prüfroute, die Lage (LLH-1638) und die Einsätze der Org (LLH-2564) für Betreiber eines
+//! Fremdsystems. Die Krypto steckt im Referenz-Client `lifeline-machine-client`; hier nur
+//! Schlüsseldatei und Ausgabe.
 
 use crate::config::ZugangCommand;
 use anyhow::{bail, Context};
@@ -94,6 +95,14 @@ pub async fn ausfuehren(befehl: ZugangCommand) -> anyhow::Result<()> {
             let abfrage = (!karte).then_some(lifeline_machine_client::KARTE_NONE);
             let lage = lifeline_machine_client::lage(&client()?, &cred, abfrage, jetzt).await?;
             println!("{}", serde_json::to_string_pretty(&lage)?);
+            Ok(())
+        }
+        ZugangCommand::Einsaetze { datei } => {
+            let cred = read_schluesseldatei(&datei)?;
+            let jetzt = chrono::Utc::now().timestamp();
+            let liste =
+                lifeline_machine_client::einsaetze_der_org(&client()?, &cred, jetzt).await?;
+            println!("{}", serde_json::to_string_pretty(&liste)?);
             Ok(())
         }
     }
