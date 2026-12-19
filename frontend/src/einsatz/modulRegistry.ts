@@ -605,7 +605,7 @@ export const modulRegistry: ModulEintrag[] = [
     route: 'fernmeldewesen',
     hilfeKapitel: 'funkplan',
     status: 'fertig',
-    beschreibung: 'Funkplan, Skizze, Kommunikationsplan',
+    beschreibung: 'Kommunikationsplan, Funkplan, Skizze',
     schlagworte: ['Telefon', 'Rufnummer', 'Leitstelle', 'S6'],
   },
   {
