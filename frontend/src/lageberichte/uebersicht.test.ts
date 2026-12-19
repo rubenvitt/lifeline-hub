@@ -4,7 +4,9 @@ import utc from 'dayjs/plugin/utc';
 import type { LageberichtAbschnitt, LageberichtKopf } from '../api/types';
 import {
   abschnittsFuellstand,
+  aktuellerLagevortrag,
   hatNachfolger,
+  istLagevortrag,
   kernAbschnitt,
   teileUebersicht,
   textAuszug,
@@ -77,6 +79,53 @@ describe('teileUebersicht', () => {
     const t = teileUebersicht(berichte);
     const gezeigt = [t.aktuell, ...t.inArbeit, ...t.verlauf].map((b) => b?.id).sort();
     expect(gezeigt).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('Freie Berichte zählen nicht als aktueller Lagevortrag (LLH-2515)', () => {
+  it('kennt nur die beiden Lagevortrags-Vorlagen als Lagevortrag', () => {
+    expect(istLagevortrag({ vorlage: 'lagebericht' })).toBe(true);
+    expect(istLagevortrag({ vorlage: 'lagebeurteilung' })).toBe(true);
+    expect(istLagevortrag({ vorlage: 'freitext' })).toBe(false);
+  });
+
+  it('stellt einen jüngeren freigegebenen Freien Bericht in den Verlauf, nicht nach oben', () => {
+    const vortrag = kopf({ id: 10, zeitstand: '2026-06-02 12:00:00' });
+    const schnappschuss = kopf({
+      id: 11,
+      vorlage: 'freitext',
+      titel: 'Kräfteübersicht 1410',
+      zeitstand: '2026-06-02 14:10:00',
+    });
+    const t = teileUebersicht([schnappschuss, vortrag]);
+    expect(t.aktuell?.id).toBe(10);
+    expect(t.verlauf.map((b) => b.id)).toEqual([11]);
+    expect(t.inArbeit).toEqual([]);
+  });
+
+  it('nimmt einen Lagevortrag zur Entscheidung als aktuellen Stand', () => {
+    const t = teileUebersicht([
+      kopf({ id: 1, zeitstand: '2026-06-02 09:00:00' }),
+      kopf({ id: 2, vorlage: 'lagebeurteilung', zeitstand: '2026-06-02 11:00:00' }),
+    ]);
+    expect(t.aktuell?.id).toBe(2);
+    expect(t.verlauf.map((b) => b.id)).toEqual([1]);
+  });
+
+  it('hat mit nur Freien Berichten keinen aktuellen Stand, sie stehen im Verlauf', () => {
+    const t = teileUebersicht([
+      kopf({ id: 1, vorlage: 'freitext' }),
+      kopf({ id: 2, vorlage: 'freitext', status: 'entwurf' }),
+    ]);
+    expect(t.aktuell).toBeNull();
+    expect(t.verlauf.map((b) => b.id)).toEqual([1]);
+    expect(t.inArbeit.map((b) => b.id)).toEqual([2]);
+  });
+
+  it('lässt einen Entwurf nie gelten', () => {
+    expect(
+      aktuellerLagevortrag([kopf({ id: 1, status: 'entwurf', zeitstand: '2026-06-02 23:00:00' })]),
+    ).toBeNull();
   });
 });
 

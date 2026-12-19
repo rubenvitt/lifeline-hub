@@ -14,6 +14,7 @@ import { SK_WORT } from '../personen/personMeta';
 import { sichtung as SK_META, warnstufeKennzahl } from '../theme/statusFarben';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
+import { keinerGiltNotiz } from '../pages/lage-dashboard/kennzahlAnzeige';
 
 /**
  * Vorbereitung der Lagebesprechung (LFH-550; FwDV 100 Anl. 2: S2 bereitet vor).
@@ -209,7 +210,7 @@ export function vorbereitungsZeilen(
             wert: zeitKurz(l.fuehrung.bericht.stand, konv),
             notiz: `${l.fuehrung.bericht.statusLabel} · ${l.fuehrung.bericht.titel}`,
           }
-        : { wert: 'keiner', notiz: 'noch nicht erstellt' },
+        : { wert: 'keiner', notiz: keinerGiltNotiz(l.fuehrung.lagevortragInArbeit) },
     ),
     zeile('besprechung', 'Letzte Lagebesprechung', 'lagebesprechung', q.zustand.besprechung, () =>
       letzte

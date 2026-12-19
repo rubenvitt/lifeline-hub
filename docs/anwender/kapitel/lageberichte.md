@@ -18,8 +18,8 @@ sie.
 ### Den aktuellen Stand lesen
 
 1. Im Bereich „Lage“ „Lageberichte“ öffnen. Oben steht „Aktueller Lagevortrag“: der jüngste
-   freigegebene Bericht mit Zeitstand, wer ihn wann freigegeben hat, und den ersten Zeilen der
-   Zusammenfassung.
+   freigegebene Lagevortrag mit Zeitstand, wer ihn wann freigegeben hat, und den ersten Zeilen der
+   Zusammenfassung. Freie Berichte stehen im Verlauf.
 
    ![Übersicht der Lageberichte mit aktuellem Lagevortrag, einem Entwurf in Arbeit und dem Verlauf](../bilder/lageberichte/lageberichte.png)
 
@@ -134,16 +134,20 @@ Für eine gesperrte Faxnummer rückt nichts nach. Erneut „Senden“ wählen.
 
 ### Lagemeldung, Lagebericht, Lagevortrag, Vorbereitung
 
-Vier ähnliche Wörter, vier verschiedene Dinge:
+Ähnliche Wörter, verschiedene Dinge:
 
 - **Lagemeldung:** eine Meldung der Art „Lagemeldung“, die eingeht oder nach außen geht. Sie
   steht im Modul [Lagemeldungen](lagemeldungen.md), nicht hier.
 - **Lagebericht:** das Dokument der eigenen Führung, das die Lage zu einem Zeitstand festhält. Es
-  entsteht als Entwurf und gilt mit der Freigabe; dann steht es im Einsatztagebuch. Der jüngste
-  freigegebene steht im [Lagebild](lagebild.md) am Fuß und im
-  [Lagebild für Externe](lagebild-extern.md) unter „Lagebericht“.
+  entsteht als Entwurf und gilt mit der Freigabe; dann steht es im Einsatztagebuch.
 - **Lagevortrag:** ein Lagebericht nach der Vorlage für die Lagebesprechung, zur Information oder
-  zur Entscheidung. Ein „Freier Bericht“ ist ein Lagebericht ohne diese Gliederung.
+  zur Entscheidung. Der jüngste freigegebene ist der aktuelle Stand: oben in der Übersicht, im
+  [Lagebild](lagebild.md) am Fuß unter „Lagebericht“ und in der Vorbereitung der
+  [Lagebesprechung](lagebesprechung.md). Das [Lagebild für Externe](lagebild-extern.md) zeigt unter
+  „Lagebericht“ den jüngsten Lagevortrag zur Information.
+- **Freier Bericht:** ein Lagebericht ohne diese Gliederung, etwa der Stand, den „In Lagebericht
+  übernehmen“ in Kräfteübersicht, Funkplan oder Führungsorganisation anlegt. Er zählt nie als
+  aktueller Stand und steht nach der Freigabe im Verlauf.
 - **Vorbereitung:** das Paneel der Seite [Lagebesprechung](lagebesprechung.md) mit dem laufenden
   Stand der Kennzahlen zur nächsten Besprechung. Sie speichert nichts und ist kein Lagebericht;
   „Lagevortrag anlegen“ dort legt einen Lagevortrag zur Information an wie „Neuer Lagevortrag“
@@ -226,9 +230,10 @@ Einsatzbefehl:
 Die Freigabe ist endgültig: Der Text geht ins Einsatztagebuch, eine Korrektur gibt es nur als
 Fortschreibung. Die Fortschreibung ist eine neue Fassung mit demselben Titel; die Vorgänger
 bleiben freigegeben und stehen im Verlauf. Als aktueller Lagevortrag gilt die Freigabe mit dem
-jüngsten Zeitstand, gleich welcher Vorlage. Die ersten Zeilen darunter stammen aus der
-„Zusammenfassung“, beim Lagevortrag zur Entscheidung aus dem „Vorschlag der besten Möglichkeit“,
-beim freien Bericht aus dem „Bericht“; ist der Abschnitt leer, fehlen sie. „Fortschreiben“ steht in der Übersicht nur, solange
+jüngsten Zeitstand unter den Lagevorträgen zur Information und zur Entscheidung; ein Freier Bericht
+steht immer im Verlauf, auch wenn er jünger ist. Die ersten Zeilen darunter stammen aus der
+„Zusammenfassung“, beim Lagevortrag zur Entscheidung aus dem „Vorschlag der besten Möglichkeit“;
+ist der Abschnitt leer, fehlen sie. „Fortschreiben“ steht in der Übersicht nur, solange
 der aktuelle Bericht noch nicht fortgeschrieben ist; eine Fortschreibung in Arbeit steht unter
 „In Arbeit“.
 
