@@ -327,7 +327,7 @@ test('Ziehen: Einheit auf die Schiene, Tabelle und Detailseite im zweiten Kontex
       (r) =>
         r.url().endsWith(`/units/${n.zug}/talk-groups/${n.f314}`) && r.request().method() === 'PUT',
     );
-    await ziehe(page, await mitte(zug.locator(':scope > rect').first()), {
+    await ziehe(page, zug.locator(':scope > rect').first(), {
       x: k.x + k.width * 0.2,
       y: k.y + k.height / 2,
     });
@@ -497,7 +497,7 @@ test('Leitstelle: anlegen, in den rückwärtigen Bereich ziehen, über „TMO SL
     if (abstand > bester) [bester, zielY] = [abstand, y];
   }
   expect(bester, 'Vorbedingung: im Bereich gibt es Platz abseits der Schienen').toBeGreaterThan(24);
-  await ziehe(page, await mitte(platz), { x: zielX, y: zielY });
+  await ziehe(page, platz, { x: zielX, y: zielY });
   expect((await verschoben).ok(), 'Lage gespeichert').toBe(true);
   await expect(async () => {
     const r = (await platz.boundingBox())!;

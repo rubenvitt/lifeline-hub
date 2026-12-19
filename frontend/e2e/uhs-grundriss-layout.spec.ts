@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { wechsleZuRolle } from './rollen-kern';
 import { HANDSCHIRM, STAFFEL, alleHaltenStufe, anmelden, stelleDichte } from './trefflaeche-kern';
+import { lasseLosVersetzt } from './zug-kern';
 
 /**
  * UHS-Grundriss: Form nach Inhaltsbreite, Überlaufhinweis und Trefffläche der Personenmarke
@@ -356,7 +357,7 @@ test('Zug in der gestreckten Fläche: der Server speichert die Strecke in Grundm
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   await page.mouse.move(cx, cy + 120, { steps: 12 });
-  await page.mouse.up();
+  await lasseLosVersetzt(page, karte, { x: cx, y: box.y + box.height / 2 }, { x: 0, y: 120 });
 
   const body = JSON.parse((await patch).postData() ?? '{}') as { pos_y: number };
   expect(body.pos_y, 'Strecke durch den Faktor').toBe(startY + Math.round(120 / faktor));

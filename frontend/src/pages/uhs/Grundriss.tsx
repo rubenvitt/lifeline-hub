@@ -757,6 +757,7 @@ function PlatzKarte({
     <div
       ref={setRef}
       data-testid="platz-karte"
+      data-darueber={isOver ? 'ja' : undefined}
       data-fehler={abgelehnt ? 'true' : undefined}
       style={style}
       {...dragProps}
@@ -1004,6 +1005,7 @@ function PersonenSpalte({
           72-px-Handschuhknopf wäre das kein Abstand. */}
       <div
         ref={listeRef}
+        data-darueber={droppableId && drop.isOver ? 'ja' : undefined}
         {...(schleuse ? bereich : {})}
         style={{ minHeight: 48, display: 'flex', flexDirection: 'column', gap: token.marginXS }}
       >
@@ -1131,6 +1133,7 @@ function UnterwegsSpalte({
     >
       <div
         ref={gesperrt ? undefined : drop.setNodeRef}
+        data-darueber={!gesperrt && drop.isOver ? 'ja' : undefined}
         style={{ minHeight: 48, display: 'flex', flexDirection: 'column', gap: token.marginSM }}
       >
         {personen.map((p) => {

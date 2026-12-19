@@ -249,9 +249,15 @@ export default function SchichtplanRaster({
     () => stundenMarken({ von: spanneVon, bis: spanneBis }, zone, schritt),
     [spanneVon, spanneBis, zone, schritt],
   );
-  const [lauf, setLauf] = useState<LaufenderZug | null>(null);
+  const [lauf, setLaufZustand] = useState<LaufenderZug | null>(null);
+  // Der Stand des Zugs gilt ab der Bewegung, nicht erst ab dem nächsten Render: kommt das Loslassen
+  // vor diesem Render an (Last, schnelle Hand), läse es sonst den Stand der vorletzten Bewegung und
+  // legte den Block dort ab (LLH-2617).
   const laufRef = useRef<LaufenderZug | null>(null);
-  laufRef.current = lauf;
+  const setLauf = useCallback((neu: LaufenderZug | null) => {
+    laufRef.current = neu;
+    setLaufZustand(neu);
+  }, []);
   // Nach einem Zug schluckt das Raster den Klick, der dem Loslassen folgt (sonst öffnete er den
   // Block).
   const klickSchlucken = useRef(false);
@@ -372,7 +378,7 @@ export default function SchichtplanRaster({
       document.removeEventListener('keydown', tasten);
       document.removeEventListener('keyup', tasten);
     };
-  }, [laeuft, zeitAmZeiger, zeilen, bloecke, onAnlegen, onAendern, onKopieren, alsKopie]);
+  }, [laeuft, zeitAmZeiger, zeilen, bloecke, onAnlegen, onAendern, onKopieren, alsKopie, setLauf]);
 
   // ── Kontextmenü eines Blocks (LLH-1600) ──
   const [menue, setMenue] = useState<{ blockId: number; offen: KontextMenueOffen } | null>(null);
@@ -793,6 +799,7 @@ const BlockKachel = memo(function BlockKachel({
       data-block-id={block.id}
       data-ampel={block.ampel}
       data-laeuft={laeuft || undefined}
+      data-darueber={isOver ? 'ja' : undefined}
       aria-label={`${name}, ${block.text}, ${block.ampelWort}`}
       title={`${zeit} · ${block.text} · ${block.ampelWort}`}
       {...kontext}

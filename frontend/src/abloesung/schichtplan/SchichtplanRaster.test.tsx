@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderMitProviders } from '../../test/utils';
@@ -75,6 +75,27 @@ describe('SchichtplanRaster, Zeilenschleuse (LLH-1604)', () => {
     expect(onZug).toHaveBeenLastCalledWith(true);
     fireEvent.pointerUp(document, { pointerType: 'mouse', pointerId: 1 });
     expect(onZug).toHaveBeenLastCalledWith(false);
+  });
+
+  it('ein Loslassen vor dem Render der letzten Bewegung legt an deren Stand an (LLH-2617)', () => {
+    const zug = (einRender: boolean) => {
+      const { onAnlegen } = zeige();
+      const zeiger = { pointerType: 'mouse', pointerId: 1 };
+      fireEvent.pointerDown(spur('einheit:2'), { ...zeiger, button: 0, clientX: 400 });
+      const bewegenUndLoslassen = () => {
+        fireEvent.pointerMove(document, { ...zeiger, clientX: 600 });
+        fireEvent.pointerUp(document, { ...zeiger, clientX: 600 });
+      };
+      // In einem `act` rendert React erst nach beiden Ereignissen: so kommt das Loslassen unter
+      // Last vor dem Render der Bewegung an.
+      if (einRender) act(bewegenUndLoslassen);
+      else bewegenUndLoslassen();
+      cleanup();
+      return onAnlegen.mock.calls;
+    };
+    const gerendert = zug(false);
+    expect(gerendert).toHaveLength(1);
+    expect(zug(true)).toEqual(gerendert);
   });
 });
 

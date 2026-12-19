@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { wechsleZuRolle } from './rollen-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { erwarteZielMarkiert, lasseLosUeber, lasseLosVersetzt } from './zug-kern';
 
 /**
  * UHS-Grundriss unter Berührungsbedienung.
@@ -178,6 +179,7 @@ async function ziehePerTouch(page: Page, quelle: Locator, ziel: Locator) {
   expect(kasten, 'Drag-Ziel muss im Layout stehen').not.toBeNull();
   const mitte = { x: kasten!.x + kasten!.width / 2, y: kasten!.y + kasten!.height / 2 };
   await starteTouchDrag(quelle, mitte);
+  await erwarteZielMarkiert(ziel);
   await page.evaluate((m) => {
     document.dispatchEvent(
       new PointerEvent('pointerup', {
@@ -548,7 +550,7 @@ test.describe('UHS-Grundriss unter Touch', () => {
     await page.mouse.move(von.x + von.width / 2, von.y + von.height / 2);
     await page.mouse.down();
     await page.mouse.move(nach.x + nach.width / 2, nach.y + nach.height / 2, { steps: 16 });
-    await page.mouse.up();
+    await lasseLosUeber(page, wartebereich);
     await expect(wartebereich.getByText(personName)).toBeVisible();
     await expect(bett1(page)).not.toContainText(personName);
     await expect(offenesMenue, 'der Personen-Zug hat kein Menü geöffnet').toHaveCount(0);
@@ -564,7 +566,12 @@ test.describe('UHS-Grundriss unter Touch', () => {
     await page.mouse.move(vorher.x + vorher.width / 2, vorher.y + 14);
     await page.mouse.down();
     await page.mouse.move(vorher.x + vorher.width / 2 + 120, vorher.y + 14 + 60, { steps: 16 });
-    await page.mouse.up();
+    await lasseLosVersetzt(
+      page,
+      karte,
+      { x: vorher.x + vorher.width / 2, y: vorher.y + vorher.height / 2 },
+      { x: 120, y: 60 },
+    );
     await patch;
     await expect(offenesMenue, 'der Layout-Zug hat kein Menü geöffnet').toHaveCount(0);
     await expect(karte).toHaveAttribute('aria-expanded', 'false');
