@@ -136,12 +136,13 @@ val Sichtungspatient.geltendeKategorie: Sichtungskategorie?
     get() = if (isKategorieVomHub) hubstand?.kategorie else kategorie
 
 /**
- * Der Body aus allen quittierten Patienten; `null` ohne Verbindung, nicht verbunden, ohne Quittung
- * (R6) oder über das ELW (LLH-2450: den Stand vermittelt der Hub noch nicht, LLH-2608).
+ * Der Body aus allen quittierten Patienten; `null` ohne Verbindung, nicht verbunden oder ohne
+ * Quittung (R6). Über das ELW (LLH-2450) antwortet der Hub aus seinem Spiegel (LLH-2608), meldet
+ * sich das ELW nicht, mit 202 (`Vermittelt`, der letzte Stand bleibt).
  */
 fun Sichtungslage.standauftrag(): Standauftrag? {
     val v = verbindung ?: return null
-    if (v.stand != Verbindungsstand.VERBUNDEN || v.vermittelt == true) return null
+    if (v.stand != Verbindungsstand.VERBUNDEN) return null
     val patienten = patienten.filter { it.quittung != null }.map { p ->
         Standbody.Patient(p.clientId, p.sichtungen.map { it.clientId })
     }

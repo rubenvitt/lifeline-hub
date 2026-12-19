@@ -531,6 +531,9 @@ pub async fn sichtung_senden(
 /// Einsatz (LLH-2451, Rückkanal): aktuelle Kategorie, Storno und Verbleib je Patient, gefunden
 /// nur über die Kennungen des Handys. Liest nur.
 ///
+/// An einem Spiegel, an den der Hub Sichtungen weiterreicht, antwortet er aus dem Spiegel
+/// (LLH-2608); hat sich das ELW länger als eine Minute nicht gemeldet, 202 `{status: "relayed"}`.
+///
 /// 400 Body ungültig; 401 Gerät gesperrt; 404 und 409 wie beim Senden
 /// (`POST …/incidents/{id}/triage`), damit die App die Verbindung genauso löst.
 pub async fn sichtung_stand(
@@ -543,7 +546,18 @@ pub async fn sichtung_stand(
     let anfragen = sichtung_stand::pruefe(body)?;
     let mut conn = state.pool.acquire().await?;
     geraet::check_freigeschaltet(&mut *conn, g.geraet_id).await?;
-    sichtung::pruefe_ziel_tx(&mut *conn, g.org_id, einsatz_id).await??;
+    let ziel = sichtung_stand::pruefe_ziel_tx(
+        &mut *conn,
+        g.org_id,
+        einsatz_id,
+        sichtung_stand::Abholer::Geraet,
+    )
+    .await??;
+    if ziel == sichtung_stand::Ziel::Wartet {
+        return Ok(crate::helfer::vermittlung::sichtung::antwort(
+            crate::helfer::vermittlung::sichtung::Stand::Wartet,
+        ));
+    }
     let antwort =
         sichtung_stand::lesen_tx(&mut *conn, einsatz_id, &anfragen, chrono::Utc::now()).await?;
     Ok(Json(antwort).into_response())
