@@ -20,7 +20,7 @@ umschrieben (`einsaetze`).
 
 | Art | Deutsch (Fachbegriff) | Englisch (Technik) |
 | --- | --- | --- |
-| Pfade | – | `incidents`, `situation`, `intake`, `alarm`, `position`, `calculators`, `accommodation`, `reference-values`, `access`, `instance`, `v1`, `me`, `events`, `redeem`, `jwks.json`, `openapi.json` |
+| Pfade | – | `incidents`, `organization`, `situation`, `intake`, `alarm`, `position`, `calculators`, `accommodation`, `reference-values`, `access`, `instance`, `v1`, `me`, `events`, `redeem`, `jwks.json`, `openapi.json` |
 | Felder | `stichwort`, `einsatznummer`, `einsatz_id`, `alarmiert_at`, `lagemeldung`, `stand_at`, `weg`, `trennung`, `raeume`, `richtwerte`, `herkunft` | `id`, `external_id`, `cursor`, `type`, `occurred_at`, `state`, `kind` |
 | Abfrage | `karte` | `after`, `wait` |
 | Fehler | Text (`error`) | `code` |
@@ -38,6 +38,10 @@ antwortet mit `404 not_found`. Die Ereignisse eines Zugangs betreffen nur seinen
 Einsatz. Dieselbe Freigabe öffnet `rechner:use` die Richtwerte dieses Einsatzes, wenn die Anfrage
 ihn mit `einsatz_id` nennt; jeder andere Einsatz ergibt `404 not_found`. Geben oder Nehmen von
 `rechner:use` beendet eine Freigabe nicht.
+
+`einsaetze:list` hat keinen Einsatzbezug: `GET /api/v1/organization/incidents` nennt ohne Freigabe
+die laufenden Einsätze der Organisation des Zugangs, nur ihren Kopf (Kennung, Einsatznummer,
+Bezeichnung, Stichwort, Einsatzart, Beginn), ohne Cursor und ohne Ereignisse.
 
 ## Meldungsvorschläge
 

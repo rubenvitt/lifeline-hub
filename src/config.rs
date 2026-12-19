@@ -1374,6 +1374,12 @@ pub enum ZugangCommand {
         #[arg(long)]
         karte: bool,
     },
+    /// Laufende Einsätze der Org `GET /api/v1/organization/incidents` signiert aufrufen (Recht
+    /// „Laufende Einsätze auflisten“): zeigt ihren Kopf, ohne Freigabe.
+    Einsaetze {
+        /// Pfad der Schlüsseldatei aus `redeem`.
+        datei: String,
+    },
 }
 
 #[cfg(test)]

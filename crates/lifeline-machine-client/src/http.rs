@@ -99,3 +99,14 @@ pub async fn lage(
     };
     get_signed(client, cred, &pfad, now).await
 }
+
+/// Ruft `GET /api/v1/organization/incidents` signiert auf (Scope `einsaetze:list`), prüft die
+/// Antwortsignatur und liefert den Body: die laufenden Einsätze der Org des Zugangs, nur ihr Kopf,
+/// ohne Freigabe der Einsatzleitung.
+pub async fn einsaetze_der_org(
+    client: &reqwest::Client,
+    cred: &Credentials,
+    now: i64,
+) -> Result<serde_json::Value, Error> {
+    get_signed(client, cred, "/api/v1/organization/incidents", now).await
+}

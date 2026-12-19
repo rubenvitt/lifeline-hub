@@ -72,6 +72,8 @@ mod path_extractor_guard;
 mod public_api;
 #[path = "../public_api_einsaetze.rs"]
 mod public_api_einsaetze;
+#[path = "../public_api_einsatzliste.rs"]
+mod public_api_einsatzliste;
 #[path = "../public_api_events.rs"]
 mod public_api_events;
 #[path = "../public_api_lage.rs"]
