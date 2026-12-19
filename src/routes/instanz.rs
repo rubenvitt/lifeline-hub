@@ -27,6 +27,7 @@ use crate::instanz::{
     org_kennung, zertifikat, InstanzKopplungArt, InstanzKopplungRichtung, InstanzKopplungZustand,
     PROTOKOLL, PROTOKOLL_VOR_ORT,
 };
+use crate::write_retry;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -1416,6 +1417,168 @@ pub async fn stammdaten_neu(
     };
     repo::reset_stammdaten(&state.pool, zuordnung.id).await?;
     melden::melden_einmal(&state.pool, &kopplung).await?;
+    Ok(Json(
+        repo::load_anzeige_fuer_org(&state.pool, kopplung_id, admin.org_id).await?,
+    ))
+}
+
+/// Kopplung und Org-Zuordnung des Admins an der meldenden Seite, für die Auswege eines
+/// Namenskonflikts (LLH-2489). 404 ohne Kopplung der Org, 422 an der erreichten Seite.
+async fn konflikt_zuordnung(
+    state: &AppState,
+    admin: &crate::auth::Benutzer,
+    kopplung_id: i64,
+) -> Result<(repo::KopplungZeile, repo::OrgZeile), AppError> {
+    repo::load_anzeige_fuer_org(&state.pool, kopplung_id, admin.org_id).await?; // 404
+    let kopplung = repo::load_kopplung(&state.pool, kopplung_id).await?;
+    if kopplung.richtung() != Some(InstanzKopplungRichtung::MeldetSich)
+        || kopplung.art() != InstanzKopplungArt::Standard
+    {
+        return Err(AppError::UnprocessableEntity(
+            "Stammdaten kommen nur in der Kopplung, in der sich diese Instanz meldet.".into(),
+        ));
+    }
+    let zuordnung = {
+        let mut conn = state.pool.acquire().await?;
+        repo::list_orgs_aktiv(&mut conn, kopplung_id)
+            .await?
+            .into_iter()
+            .find(|o| o.org_id == admin.org_id)
+            .ok_or(AppError::NotFound)?
+    };
+    Ok((kopplung, zuordnung))
+}
+
+/// Nach einem Ausweg: Stammdaten der Org neu abgleichen, damit das Konto vom Hub gleich kommt.
+/// Erreicht die Meldung den Hub gerade nicht, holt die nächste reguläre sie nach.
+async fn nach_ausweg_abgleichen(
+    state: &AppState,
+    kopplung: &repo::KopplungZeile,
+    zuordnung: &repo::OrgZeile,
+) {
+    // Der Ausweg ist schon gespeichert und gespurt; ein gescheiterter Abgleich holt der nächste
+    // Lauf nach, statt die Antwort rot zu machen.
+    if let Err(e) = repo::reset_stammdaten(&state.pool, zuordnung.id).await {
+        tracing::warn!(kopplung_id = kopplung.id, fehler = %e, "Neuabgleich nach Kontokonflikt nicht angestoßen");
+        return;
+    }
+    if let Err(e) = melden::melden_einmal(&state.pool, kopplung).await {
+        tracing::warn!(kopplung_id = kopplung.id, fehler = %e, "Abgleich nach Kontokonflikt verschoben");
+    }
+}
+
+/// Welches Konto vom Hub ein Ausweg betrifft (LLH-2489).
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct KontoKonfliktWahl {
+    /// `schluessel` aus `konto_konflikte` der Kopplung.
+    pub schluessel: String,
+}
+
+/// POST /api/admin/instance/pairings/{id}/account-conflicts/link — „Verknüpfen“ (LLH-2489,
+/// ADR-0185): Das gleichnamige lokale Konto wird das Konto vom Hub. Es behält seine ID, damit
+/// Mitgliedschaften, Einträge und Passkeys; Name, Rollen, Passwort und zweiter Faktor kommen
+/// danach vom Hub, seine Sitzungen enden. Nur an der meldenden Seite, nur für ein Konto „nur
+/// hier“ der eigenen Org (sonst 422), nicht das eigene (422). 404 ohne Konflikt, 409, wenn das
+/// Konto inzwischen anders heißt. Danach gleicht die Org ihre Stammdaten neu ab.
+pub async fn konto_verknuepfen(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(kopplung_id): PfadParam<i64>,
+    JsonBody(wahl): JsonBody<KontoKonfliktWahl>,
+) -> Result<Json<InstanzKopplungAnzeige>, AppError> {
+    let (kopplung, zuordnung) = konflikt_zuordnung(&state, &admin, kopplung_id).await?;
+    // Prüfen und Schreiben in einer Schreibtransaktion: der Abgleich kann dazwischenfunken.
+    let geloest = write_retry!(&state.pool, |conn| {
+        crate::instanz::stammdaten::konflikt::verknuepfen(
+            conn,
+            zuordnung.id,
+            zuordnung.org_id,
+            &wahl.schluessel,
+            admin.id,
+        )
+        .await
+    })?;
+    let beendet = geloest.sitzungen.len() as i64;
+    state.live.melde_sitzung_ende(geloest.sitzungen);
+    admin_audit::schreibe(
+        &state.pool,
+        AdminEintrag {
+            aktion: AdminAktion::KontoVerknuepft,
+            akteur: &admin,
+            ziel: Ziel::Benutzer {
+                id: geloest.konto_id,
+                benutzername: &geloest.benutzername,
+            },
+            angaben: Some(ZugangsAngaben {
+                instanz_kennung: Some(kopplung.gegenueber_kennung.clone()),
+                fremde_org: Some(zuordnung.fremde_org_name.clone()),
+                sitzungen_beendet: (beendet > 0).then_some(beendet),
+                ..Default::default()
+            }),
+            peer_ip,
+        },
+    )
+    .await;
+    nach_ausweg_abgleichen(&state, &kopplung, &zuordnung).await;
+    Ok(Json(
+        repo::load_anzeige_fuer_org(&state.pool, kopplung_id, admin.org_id).await?,
+    ))
+}
+
+/// Neuer Benutzername für das lokale Konto eines Namenskonflikts (LLH-2489).
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct KontoKonfliktUmbenennen {
+    pub schluessel: String,
+    pub benutzername: String,
+}
+
+/// POST /api/admin/instance/pairings/{id}/account-conflicts/rename — „Umbenennen“ (LLH-2489):
+/// Das gleichnamige lokale Konto bekommt einen neuen Benutzernamen, das Konto vom Hub kommt als
+/// eigenes. Sitzungen und Passwort bleiben. Dieselben Schranken wie beim Verknüpfen, außer dem
+/// eigenen Konto; 409, wenn der neue Name vergeben ist. Danach gleicht die Org neu ab.
+pub async fn konto_umbenennen(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(kopplung_id): PfadParam<i64>,
+    JsonBody(eingabe): JsonBody<KontoKonfliktUmbenennen>,
+) -> Result<Json<InstanzKopplungAnzeige>, AppError> {
+    crate::routes::support::pflicht(&eingabe.benutzername, "Benutzername")?;
+    let neu = crate::auth::benutzername::normalisiere(&eingabe.benutzername)?.to_string();
+    let (kopplung, zuordnung) = konflikt_zuordnung(&state, &admin, kopplung_id).await?;
+    // Prüfen und Schreiben in einer Schreibtransaktion: der Abgleich kann dazwischenfunken.
+    let geloest = write_retry!(&state.pool, |conn| {
+        crate::instanz::stammdaten::konflikt::umbenennen(
+            conn,
+            zuordnung.id,
+            zuordnung.org_id,
+            &eingabe.schluessel,
+            &neu,
+        )
+        .await
+    })?;
+    admin_audit::schreibe(
+        &state.pool,
+        AdminEintrag {
+            aktion: AdminAktion::KontoUmbenannt,
+            akteur: &admin,
+            ziel: Ziel::Benutzer {
+                id: geloest.konto_id,
+                benutzername: &neu,
+            },
+            angaben: Some(ZugangsAngaben {
+                name_vorher: Some(geloest.benutzername.clone()),
+                name: Some(neu.clone()),
+                instanz_kennung: Some(kopplung.gegenueber_kennung.clone()),
+                fremde_org: Some(zuordnung.fremde_org_name.clone()),
+                ..Default::default()
+            }),
+            peer_ip,
+        },
+    )
+    .await;
+    nach_ausweg_abgleichen(&state, &kopplung, &zuordnung).await;
     Ok(Json(
         repo::load_anzeige_fuer_org(&state.pool, kopplung_id, admin.org_id).await?,
     ))

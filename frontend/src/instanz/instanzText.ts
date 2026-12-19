@@ -7,7 +7,9 @@ import type {
   InstanzZertifikatZustand,
   UnterschriftSchluesselAnzeige,
   UnterschriftSchluesselZustand,
+  KontoKonfliktAnzeige,
 } from '../api/types';
+import { ORG_ROLLE, SYSTEM_ROLLE } from '../einsatz/rollenVokabular';
 import { fuehrungAusText, fuehrungNurDortText, fuehrungUnbekanntText } from './fuehrungText';
 
 /**
@@ -66,6 +68,28 @@ export function stammdatenZeile(k: InstanzKopplungAnzeige): string | null {
   }
   return null;
 }
+
+/** Ein Konto vom Hub, das wegen eines gleichnamigen Kontos hier nicht ankam (LLH-2489). */
+export function kontoKonfliktText(k: Pick<KontoKonfliktAnzeige, 'benutzername'>): string {
+  return `Konto „${k.benutzername}“ ist hier schon vergeben.`;
+}
+
+/** Rollen eines Kontos in einem Konflikt, etwa „System-Admin · Führungskraft der Organisation“;
+ *  ohne Rolle „Keine“. Ein unbekannter Wert erscheint roh. */
+export function kontoRollenText(k: { system_rolle: string; org_rolle: string }): string {
+  const namen: string[] = [];
+  if (k.system_rolle !== 'keiner') {
+    namen.push(SYSTEM_ROLLE[k.system_rolle as keyof typeof SYSTEM_ROLLE]?.name ?? k.system_rolle);
+  }
+  if (k.org_rolle !== 'keine') {
+    namen.push(ORG_ROLLE[k.org_rolle as keyof typeof ORG_ROLLE]?.name ?? k.org_rolle);
+  }
+  return namen.length > 0 ? namen.join(' · ') : 'Keine';
+}
+
+/** Folgesatz vor dem Verknüpfen (LLH-2489, ADR-0185): was sich am Konto ändert und was bleibt. */
+export const VERKNUEPFEN_FOLGE =
+  'Danach kommen Name, Rollen und Passwort vom Hub, Einsätze und Einträge bleiben. Die Sitzungen des Kontos enden.';
 
 /** Schalterstand der Führung je Einsatz an einer Kopplung (LLH-2487); `null`, wenn beide Seiten
  *  gleich stehen oder hier aus und dort unbekannt. */

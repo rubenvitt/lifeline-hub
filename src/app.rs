@@ -2766,6 +2766,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::instanz::stammdaten_neu),
         )
         .route(
+            "/api/admin/instance/pairings/{id}/account-conflicts/link",
+            post(routes::instanz::konto_verknuepfen),
+        )
+        .route(
+            "/api/admin/instance/pairings/{id}/account-conflicts/rename",
+            post(routes::instanz::konto_umbenennen),
+        )
+        .route(
             "/api/admin/instance/pairings/{id}/lost",
             post(routes::instanz::elw_verloren),
         )

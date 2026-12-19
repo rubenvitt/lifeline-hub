@@ -643,6 +643,7 @@ pub async fn org_widerrufen(
             .await?;
         // Übernommene Stammdaten gehören danach der Instanz (LLH-1493, design.md D3).
         crate::instanz::stammdaten::herkunft::delete_fuer_zuordnung(conn, org_zeile_id).await?;
+        crate::instanz::stammdaten::konflikt::delete_fuer_zuordnung(conn, org_zeile_id).await?;
         // Der Abgleich ihrer Einsätze endet; Spiegel bleiben lesbar (LLH-1492, D14).
         crate::instanz::spiegel::beende_fuer_zuordnung(conn, org_zeile_id, jetzt).await?;
         // Einsätze, die das Gegenüber führte, holt diese Instanz zurück (LLH-1491). Über eine
@@ -1132,15 +1133,19 @@ pub async fn add_stammdaten_hinweise(
     Ok(())
 }
 
-/// Meldende Seite, „Erneut abgleichen“: Stand auf 0, Hinweise leer.
+/// Meldende Seite, „Erneut abgleichen“: Stand auf 0, Hinweise und Kontokonflikte leer; der
+/// Abgleich findet die Konflikte, die noch bestehen, neu (LLH-2489).
 pub async fn reset_stammdaten(pool: &SqlitePool, org_zeile_id: i64) -> Result<(), AppError> {
+    let mut tx = pool.begin().await?;
     sqlx::query(
         "UPDATE instanz_kopplung_org SET stammdaten_stand = 0, stammdaten_hinweis = NULL \
          WHERE id = ?",
     )
     .bind(org_zeile_id)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
+    crate::instanz::stammdaten::konflikt::delete_fuer_zuordnung(&mut tx, org_zeile_id).await?;
+    tx.commit().await?;
     Ok(())
 }
 
@@ -1500,6 +1505,9 @@ pub struct InstanzStammdatenStand {
     /// Nur erreichte Seite: Konten, deren Geheimnisse an diese Kopplung gingen, über alle
     /// Zuordnungen der Org, und dort noch gelten („ELW verloren“ räumt sie).
     pub konten_mit_geheimnis: i64,
+    /// Nur meldende Seite: Konten vom Hub, die wegen eines gleichnamigen Kontos hier nicht
+    /// ankamen (LLH-2489); der Admin verknüpft oder benennt um.
+    pub konto_konflikte: Vec<crate::instanz::stammdaten::konflikt::KontoKonfliktAnzeige>,
 }
 
 /// Die Kopplungen, an denen `org_id` beteiligt ist oder war, jüngste Zuordnung je Kopplung.
@@ -1553,7 +1561,16 @@ pub async fn list_fuer_org(
         };
         let spiegel = load_spiegel_stand(pool, &k, &o).await?;
         let zertifikat = zertifikat_zustand(&k, eigenes_tls.as_deref());
+        // Nur solange die Zuordnung gilt und Stammdaten hierher fließen (LLH-2489).
+        let konto_konflikte = if k.richtung() == Some(InstanzKopplungRichtung::MeldetSich)
+            && o.widerrufen_at.is_none()
+        {
+            crate::instanz::stammdaten::konflikt::list_anzeige(pool, o.id, o.org_id).await?
+        } else {
+            Vec::new()
+        };
         let mut anzeige = to_anzeige(k, o, konten);
+        anzeige.org.stammdaten.konto_konflikte = konto_konflikte;
         anzeige.zertifikat = zertifikat;
         anzeige.spiegel = spiegel;
         anzeige.wartende_schluessel = wartende;
@@ -1638,6 +1655,7 @@ fn to_anzeige(k: KopplungZeile, o: OrgZeile, konten_mit_geheimnis: i64) -> Insta
                     .collect(),
                 geheimnisse_verteilt,
                 konten_mit_geheimnis,
+                konto_konflikte: Vec::new(),
             },
         },
         wartende_schluessel: 0,

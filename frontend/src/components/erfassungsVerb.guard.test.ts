@@ -113,6 +113,8 @@ const ERLAUBT: readonly string[] = [
   'Stelle schließen',
   'Streichen',
   'Transport festlegen',
+  // LLH-2489: gibt einem gleichnamigen Konto am ELW einen neuen Benutzernamen.
+  'Umbenennen',
   'Verlängern',
   'Verlegen',
   // LLH-2411: macht einen bestehenden Auftrag zum Bezug einer Meldung, erteilt keinen neuen.

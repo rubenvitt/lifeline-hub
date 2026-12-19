@@ -10,6 +10,7 @@
 use super::art::{self, ArtBeschreibung, Schluessel};
 use super::geheimnis;
 use super::herkunft;
+use super::konflikt;
 use super::liefern::parse_quali_soll;
 use super::{StammdatenArt, StammdatenLieferung};
 use crate::auth::PASSWORT_HASH_KEIN_LOKALES;
@@ -228,8 +229,9 @@ async fn find_natuerlich(
 enum Upsert {
     /// Lokaler Schlüssel der Zeile.
     Ok(String),
-    /// Übersprungen, mit Hinweis.
-    Hinweis(String),
+    /// Konto übersprungen, weil sein Benutzername hier vergeben ist; der Konflikt steht in
+    /// [`konflikt`] und zeigt sich an der Kopplung statt als Hinweis.
+    Konflikt,
 }
 
 /// Erster Durchgang für eine Zeile: anlegen oder ändern, Herkunft festhalten.
@@ -291,16 +293,17 @@ async fn upsert(
             if lokal.is_none() {
                 if b.art == StammdatenArt::Konto {
                     let name = daten["benutzername"].as_str().unwrap_or_default();
-                    let vergeben: bool = sqlx::query_scalar(
-                        "SELECT EXISTS (SELECT 1 FROM benutzer WHERE benutzername = ? COLLATE NOCASE)",
+                    let vergeben: Option<i64> = sqlx::query_scalar(
+                        "SELECT id FROM benutzer WHERE benutzername = ? COLLATE NOCASE",
                     )
                     .bind(name)
-                    .fetch_one(&mut *conn)
+                    .fetch_optional(&mut *conn)
                     .await?;
-                    if vergeben {
-                        return Ok(Upsert::Hinweis(format!(
-                            "Konto „{name}“ ist hier schon vergeben."
-                        )));
+                    if let Some(lokal) = vergeben {
+                        // Nie still zusammenführen: Die Kopplung bietet dem Admin Verknüpfen und
+                        // Umbenennen an (LLH-2489, ADR-0185).
+                        konflikt::merken(conn, zuordnung.id, l, daten, lokal).await?;
+                        return Ok(Upsert::Konflikt);
                     }
                 } else if !b.natuerlich.is_empty() {
                     if let Some((gefunden, alt)) =
@@ -313,6 +316,11 @@ async fn upsert(
                         lokal = Some(gefunden);
                     }
                 }
+            }
+            if b.art == StammdatenArt::Konto {
+                // Kommt das Konto ohne Konflikt an (etwa am Hub umbenannt), ist ein gemerkter
+                // Konflikt erledigt; sonst böte die Kopplung einen Ausweg für ein Phantom an.
+                konflikt::delete(conn, zuordnung.id, &l.schluessel).await?;
             }
             // Selbstverweise setzt erst der zweite Durchgang.
             let spalten: Vec<&str> = b
@@ -527,6 +535,10 @@ async fn delete_zeile(
     nachholen: bool,
 ) -> Result<Loeschung, AppError> {
     let Some(lokal) = herkunft::find_lokal(conn, zuordnung.id, b.art, &l.schluessel).await? else {
+        if b.art == StammdatenArt::Konto {
+            // Am Hub gelöscht, ehe der Admin den Namenskonflikt löste (LLH-2489).
+            konflikt::delete(conn, zuordnung.id, &l.schluessel).await?;
+        }
         return Ok(Loeschung::Erledigt);
     };
     match b.schluessel {
@@ -894,11 +906,10 @@ pub async fn uebernehmen(
                     zweiter.push((b, uebersetzt.clone(), id));
                 }
             }
-            Ok(Upsert::Hinweis(h)) => {
+            Ok(Upsert::Konflikt) => {
                 sqlx::query("RELEASE stammdaten_zeile")
                     .execute(&mut *conn)
                     .await?;
-                ergebnis.hinweise.push(h);
             }
             Err(e) if ist_regelverstoss(&e) => {
                 tracing::warn!(art = a.as_str(), fehler = %e, "Stammdaten-Zeile nicht übernommen");

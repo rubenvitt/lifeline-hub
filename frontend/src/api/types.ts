@@ -109,6 +109,7 @@ export type GeoJsonFeatureCollection = S['GeoJsonFeatureCollection'];
 export type InstanzUebersicht = S['InstanzUebersicht'];
 export type InstanzKopplungAnzeige = S['InstanzKopplungAnzeige'];
 export type InstanzStammdatenStand = S['InstanzStammdatenStand'];
+export type KontoKonfliktAnzeige = S['KontoKonfliktAnzeige'];
 export type StammdatenHerkunftAnzeige = S['StammdatenHerkunftAnzeige'];
 export type StammdatenArt = S['StammdatenArt'];
 export type ElwVerlorenAntwort = S['ElwVerlorenAntwort'];
