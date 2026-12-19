@@ -21,6 +21,7 @@ Vermittlung `docs/superpowers/specs/2026-12-02-qlpxej73-helfer-app-eigenes-handy
 |---|---|---|
 | Bundle-ID / Application-ID | `dev.rubeen.lifeline.helfer` | `dev.rubeen.lifeline.helfer` |
 | Erweiterung (Live-Aktivität) | `dev.rubeen.lifeline.helfer.aktivitaet` | – |
+| Erweiterung (Teilen, ADR-0187) | `dev.rubeen.lifeline.helfer.teilen` | – (Intent-Filter `ACTION_SEND` der App) |
 | Team | `H95J852PKP` | – |
 | App Store Connect | „Lifeline Helfer“, App-ID 6838950939 | – |
 | Verteilung | App Store „nicht gelistet“ (stabil, [App Store](#app-store-iphone)); TestFlight: „Intern“ (alle Stände), „Extern“ mit öffentlichem Link (Beta, stabil) | APK-Kanäle `android-helfer-*` mit Selbst-Updater |
@@ -254,8 +255,10 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
 
 - **iOS** (`ios-helfer.yml`): archiviert das Schema `LifelineHelfer` auf `macos-26` mit Xcode 26.6,
   signiert automatisch und lädt über `scripts/ios/testflight.sh --app helfer` hoch. Die
-  Build-Nummer ist die Laufnummer plus 1000; App-ID, Erweiterung und App Group legt
-  `-allowProvisioningUpdates` an. Die Gruppe „Intern“ verteilt selbst. Am Beta- oder stabilen
+  Build-Nummer ist die Laufnummer plus 1000; App-ID, Erweiterungen und App Group legt
+  `-allowProvisioningUpdates` an. Die Teilen-Erweiterung öffnet die App auf einem inoffiziellen
+  Weg ([ADR-0187](../architektur/entscheidungen/ADR-0187-ein-an-die-helfer-app-geteiltes-bild-gilt-wie-ein-geoeffneter-link-ios-uebergibt-es-ueber-den-schluesselbund.md));
+  lehnt die Prüfung das ab, bleibt die Übergabe, und die Person öffnet die App selbst. Die Gruppe „Intern“ verteilt selbst. Am Beta- oder stabilen
   Tag hängt danach der Job `verteilen` (Ubuntu, Environment `signatur`) den Build an „Extern“:
   `scripts/ios/testflight-verteilen.mjs --app helfer` wartet auf Apples Verarbeitung, setzt „Was
   testen“, reicht zur Beta-Prüfung ein und schaltet den öffentlichen Link ein. Den Link schreibt er

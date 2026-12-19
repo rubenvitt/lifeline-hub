@@ -238,6 +238,11 @@ public enum Anzeige {
     public static let keinOrgQr = "Das ist kein QR-Code deiner Organisation."
     /// Aus „Bild wählen“: im gewählten Bild steht kein QR-Code (LLH-2530).
     public static let keinQrImBild = "Im Bild ist kein QR-Code."
+    /// Blatt der Share Extension (LLH-2531): Knopf, Art des QR-Codes, Öffnen gescheitert.
+    public static let teilenOeffnen = "In Lifeline Helfer öffnen"
+    public static let teilenOrg = "Zugang der Organisation"
+    public static let teilenEinsatz = "Einladung zum Einsatz"
+    public static let teilenNichtGeoeffnet = "Lifeline Helfer konnte nicht geöffnet werden."
     /// Aus „Adresse eingeben“.
     public static let adresseUngueltig = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
     public static let profilNichtGespeichert = "Das Profil ließ sich auf diesem Handy nicht speichern."
