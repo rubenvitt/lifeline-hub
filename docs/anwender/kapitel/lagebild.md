@@ -33,8 +33,9 @@ Modul, in dem sie erfasst wird.
 
    ![Lagebild mit der Zeile „Handlungsbedarf“, Kennzahlenband, Gefahrenmatrix, Sichtung, jüngsten ETB-Einträgen und Stand](../bilder/lagebild/lagebild.png)
 
-5. Am Fuß den Stand lesen: der jüngste „Lagebericht“ und „UHS aktiv“ mit den geplanten UHS und
-   den Kräften an aktiven UHS, etwa „1 geplant · 3 Kräfte an UHS“.
+5. Am Fuß den Stand lesen: unter „Lagebericht“ der jüngste freigegebene Lagevortrag und „UHS aktiv“
+   mit den geplanten UHS und den Kräften an aktiven UHS, etwa „1 geplant · 3 Kräfte an UHS“. Ein
+   Entwurf und ein Freier Bericht zählen nicht; ist erst ein Entwurf da, steht „Entwurf in Arbeit“.
 6. Um ins Modul zu wechseln, den Verweis eines Paneels wählen, etwa „Gefahren ›“ in der
    Gefahrenmatrix.
 

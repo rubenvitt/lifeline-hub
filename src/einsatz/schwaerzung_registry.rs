@@ -168,6 +168,9 @@ const G_POLY: &str =
 // Person.
 const G_OP_LABEL: &str =
     "Operatives Struktur-Label (Objekt-/Einheiten-/Abschnitts-/Funkgruppen-Bezeichnung, kein Personenbezug)";
+// Amtlicher Text einer Behörde (Warnungen des DWD, LLH-2509): Wortlaut der Quelle, kein Personenbezug.
+const G_AMTLICH: &str =
+    "Amtlicher Wortlaut einer Behörde (DWD-Warnung, Warnzelle), kein Personenbezug";
 const G_OP_SNAP: &str =
     "Disponier-Snapshot von Betriebsmittel-Stammdaten (Fahrzeug/Material/Einheit der eigenen Org, kein Betroffenen-Bezug)";
 // Die Freitexte der Führungsmodule (Meldung, Auftrag, Nachforderung, Lagebericht, Befehl,
@@ -2276,6 +2279,30 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("prognose_zeit", G_ZEIT),
             retain("prognose_gesetzt_von_id", G_FK),
             retain("prognose_gesetzt_at", G_ZEIT),
+        ],
+    },
+    // Verlauf der amtlichen Wetterwarnungen (LLH-2509): Wortlaut des DWD und die Warnzelle
+    // (Gemeinde) der Quelle, keine Person; bleibt wie die Pegel im Skelett.
+    TabellenRegel {
+        tabelle: "einsatz_wetterwarnung",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("einsatz_id", G_SCOPE),
+            retain("kennung", G_ANBIETER),
+            retain("stufe", G_ENUM),
+            retain("ereignis", G_AMTLICH),
+            retain("ueberschrift", G_AMTLICH),
+            retain("beschreibung", G_AMTLICH),
+            retain("handlungsempfehlung", G_AMTLICH),
+            retain("beginn_at", G_ZEIT),
+            retain("ende_at", G_ZEIT),
+            retain("ausgegeben_at", G_ZEIT),
+            retain("warnzelle", G_AMTLICH),
+            retain("gesehen_at", G_ZEIT),
+            retain("aufgehoben_at", G_ZEIT),
         ],
     },
     // Gewählte Lagekennzahlen (LLH-1371): eine Darstellungsentscheidung, kein Personenbezug.

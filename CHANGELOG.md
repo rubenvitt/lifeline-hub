@@ -1,3 +1,39 @@
+## [1.0.0-alpha.240](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.239...v1.0.0-alpha.240) (2026-12-19)
+
+### Wichtige Änderungen
+
+- **Neue Datenbanktabelle für den Wetterwarnungs-Verlauf:** Eine zusätzliche Migration legt die Tabelle für den Verlauf der amtlichen Wetterwarnungen je Einsatz an. Sie gehört zur Kategorie „Lage“ und wird gespiegelt.
+- **Erweiterte Wetter-Schnittstelle:** Die Antwort des Wetterabrufs je Einsatz enthält jetzt zusätzlich die abgelaufenen und aufgehobenen Warnungen. Bestehende Angaben zu gültigen und angekündigten Warnungen bleiben erhalten.
+
+### Lage und Wetter
+
+- **Verlauf der amtlichen Wetterwarnungen:** Jeder Abruf hält die gültigen und angekündigten Warnungen für den Einsatz fest. Verschwindet eine Warnung vor ihrem Ende aus dem Abruf, gilt sie als aufgehoben. Eine durch eine neuere Fassung ersetzte Warnung (gleiches Ereignis, gleiche Warnzelle) wird nicht doppelt geführt.
+- **Gruppe „Abgelaufen“:** Abgelaufene und aufgehobene Warnungen stehen in dieser Gruppe mit „aufgehoben um …“ oder „abgelaufen um …“. Weicht die Warnzelle ab, wird sie genannt. Das gilt auch bei Ausfall des Abrufs und ohne hinterlegten Einsatzort.
+- **Unverändert:** Kopfmarke, Unwetteralarm und Modulzähler zählen weiterhin nur gültige und angekündigte Warnungen.
+
+### Lageberichte
+
+- **Aktueller Lagevortrag:** Die Lagebild-Kennzahl „Lagebericht“, die Vorbereitungszeile „Letzter Lagebericht“ und das Paneel „Aktueller Lagevortrag“ folgen jetzt einer gemeinsamen Regel. Maßgeblich ist die jüngste Freigabe nach Zeitstand unter den Vorlagen „Lagevortrag zur Information“ und „Lagevortrag zur Entscheidung“.
+- **Freie Berichte und Entwürfe:** Ein Freier Bericht zählt nicht als aktueller Lagevortrag. Das gilt auch für den Schnappschuss aus „In Lagebericht übernehmen“. Freigegebene Freie Berichte erscheinen im Verlauf als „weitere Freigabe“. Entwürfe gelten ebenfalls nie als aktuell.
+- **Hinweis bei fehlendem Lagevortrag:** Gibt es keinen geltenden Lagevortrag, aber einen Entwurf, nennt die Notiz ihn „Entwurf in Arbeit“.
+
+### Diagramme
+
+- **Einheitliche Legenden:** Wasserfall und Kräfteverlauf nutzen jetzt denselben Legendenbaustein, also eine feste Liste ohne Schalter. Er zeigt Farbkästchen mit Füllung und Kante, offene Zeitspannen gestrichelt. In allen Legenden ist die Schrift einheitlich klein.
+
+### Kommunikation
+
+- **Fernmeldewesen:** Die Modulbeschreibung nennt die Reiter jetzt in der tatsächlichen Reihenfolge: „Kommunikationsplan, Funkplan, Skizze“. Das gilt für die Modulliste und die Suche.
+
+### Dokumentation
+
+- **Instanzkopplung:** Das Anwenderkapitel beginnt mit dem Überblick „Wer führt wann“. Er behandelt fünf Fälle: Normalbetrieb, Verbindung reißt, Notübernahme, Abschluss und Verwahrung. Dazu gehören eine Skizze und die Grenzen nach heutigem Stand:
+  - Der Schalter muss an beiden Seiten gesetzt sein.
+  - Beide Seiten brauchen den gleichen Softwarestand.
+  - Konten werden nie still zusammengeführt.
+  - Nachreichen ist nur bei laufendem Einsatz möglich.
+- **Aktualisierte Bilder:** Die Abbildungen zu Lagemonitor, Lagekarte, Erinnerungen und Lageplan-Druckblatt zeigen jetzt durchgängig den Einsatzort der Übungslage. Auch die Bilder zu Kräfteverlauf und Auftragsverlauf sind mit der neuen Legende aktualisiert.
+
 ## [1.0.0-alpha.239](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.238...v1.0.0-alpha.239) (2026-12-19)
 
 ### Wichtige Änderungen

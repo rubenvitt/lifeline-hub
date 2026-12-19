@@ -74,7 +74,7 @@ describe('filtereBefehle', () => {
     b('aktion:gefahr', 'Gefahrengebiet zeichnen', ['gefahr', 'lagekarte'], 'schnellaktionen'),
     b('nav:benutzer', 'Benutzerverwaltung', undefined, 'navigation'),
     b('einstellung:dunkel', 'Dunkel', ['theme', 'hell', 'dunkel'], 'einstellungen'),
-    b('modul:fernmeldewesen', 'Fernmeldewesen', ['Funkplan, Skizze, Kommunikationsplan']),
+    b('modul:fernmeldewesen', 'Fernmeldewesen', ['Kommunikationsplan, Funkplan, Skizze']),
   ];
 
   it('gibt bei leerer Suche alles zurück', () => {

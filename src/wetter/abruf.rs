@@ -99,6 +99,14 @@ pub struct Warnlage {
     pub warnungen: Vec<WetterWarnung>,
 }
 
+/// Der Warnstand hinter einer Antwort (LLH-2509): ungefilterte Warnlage und Zeitpunkt des
+/// Abrufs, aus dem sie stammt. Daraus schreibt `verlauf::festhalten` den Verlauf fort.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Warnstand {
+    pub lage: Warnlage,
+    pub abgerufen: DateTime<Utc>,
+}
+
 fn parse_warnlage(roh: &Value) -> Option<Warnlage> {
     parse_alerts(roh).map(|(ort, warnungen)| Warnlage { ort, warnungen })
 }
@@ -385,20 +393,24 @@ fn abgerufen_at(jetzt: DateTime<Utc>, alter_s: i64) -> String {
 /// Die ganze Antwort des Wetter-Endpunkts. `ort` ist der Einsatzort (lat, lon); ohne ihn
 /// sind alle drei Teile `kein_ort`, und es gibt keinen Abruf. `org_id` ist die Organisation des
 /// Einsatzes (nur im Cache-Schlüssel). Die Teile laufen parallel.
+///
+/// Dazu der Warnstand, wenn der Teil `ok` ist (LLH-2509). `warnungen.abgelaufen` bleibt hier
+/// leer; den Verlauf des Einsatzes setzt die Route (`verlauf::abgelaufene`).
 pub async fn anzeige(
     fe: &FachebenenState,
     pool: &SqlitePool,
     org_id: i64,
     ort: Option<(f64, f64)>,
     jetzt: DateTime<Utc>,
-) -> WetterAnzeige {
+) -> (WetterAnzeige, Option<Warnstand>) {
     let Some((lat, lon)) = ort.filter(|(lat, lon)| lat.is_finite() && lon.is_finite()) else {
-        return WetterAnzeige {
+        let anzeige = WetterAnzeige {
             ort: None,
             warnungen: WetterWarnungen {
                 zustand: WetterTeilZustand::KeinOrt,
                 abgerufen_at: None,
                 daten: None,
+                abgelaufen: Vec::new(),
             },
             vorhersage: WetterVorhersageTeil {
                 zustand: WetterTeilZustand::KeinOrt,
@@ -411,6 +423,7 @@ pub async fn anzeige(
                 daten: None,
             },
         };
+        return (anzeige, None);
     };
     let ort = GerundeterOrt::neu(org_id, lat, lon);
     let (warn, vorh, akt) = tokio::join!(
@@ -418,14 +431,19 @@ pub async fn anzeige(
         vorhersage(fe, pool, &ort, jetzt),
         aktuell(fe, pool, &ort, jetzt)
     );
-    let (wetter_ort, warnungen) = match warn {
+    let (wetter_ort, warnungen, warnstand) = match warn {
         Stand::Ok { wert, alter_s } => (
-            wert.ort,
+            wert.ort.clone(),
             WetterWarnungen {
                 zustand: WetterTeilZustand::Ok,
                 abgerufen_at: Some(abgerufen_at(jetzt, alter_s)),
-                daten: Some(gueltige(wert.warnungen, jetzt)),
+                daten: Some(gueltige(wert.warnungen.clone(), jetzt)),
+                abgelaufen: Vec::new(),
             },
+            Some(Warnstand {
+                lage: wert,
+                abgerufen: jetzt - chrono::Duration::seconds(alter_s.max(0)),
+            }),
         ),
         Stand::Ausfall => (
             None,
@@ -433,7 +451,9 @@ pub async fn anzeige(
                 zustand: WetterTeilZustand::Ausfall,
                 abgerufen_at: None,
                 daten: None,
+                abgelaufen: Vec::new(),
             },
+            None,
         ),
     };
     let vorhersage = match vorh {
@@ -467,12 +487,15 @@ pub async fn anzeige(
             daten: None,
         },
     };
-    WetterAnzeige {
-        ort: wetter_ort,
-        warnungen,
-        vorhersage,
-        aktuell,
-    }
+    (
+        WetterAnzeige {
+            ort: wetter_ort,
+            warnungen,
+            vorhersage,
+            aktuell,
+        },
+        warnstand,
+    )
 }
 
 #[cfg(test)]
@@ -509,6 +532,9 @@ mod tests {
             beginn: None,
             ende,
             ausgegeben: None,
+            kennung: None,
+            aufgehoben_at: None,
+            warnzelle: None,
         }
     }
 
@@ -654,12 +680,14 @@ mod tests {
         let pool = crate::db::test_pool().await;
         let (basis, zaehler) = quelle_404().await;
         let fe = FachebenenState::neu().mit_wetter_basis_url(&basis);
-        let a = anzeige(&fe, &pool, ORG, None, Utc::now()).await;
+        let a = anzeige(&fe, &pool, ORG, None, Utc::now()).await.0;
         assert_eq!(a.warnungen.zustand, WetterTeilZustand::KeinOrt);
         assert_eq!(a.vorhersage.zustand, WetterTeilZustand::KeinOrt);
         assert_eq!(a.aktuell.zustand, WetterTeilZustand::KeinOrt);
         assert_eq!(a.ort, None);
-        let a = anzeige(&fe, &pool, ORG, Some((f64::NAN, 8.8)), Utc::now()).await;
+        let a = anzeige(&fe, &pool, ORG, Some((f64::NAN, 8.8)), Utc::now())
+            .await
+            .0;
         assert_eq!(a.warnungen.zustand, WetterTeilZustand::KeinOrt);
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert_eq!(anzahl(&zaehler), 0);
@@ -677,7 +705,7 @@ mod tests {
         for jetzt in [Utc::now(), Utc::now() + chrono::Duration::hours(7)] {
             // Je Zeitpunkt eine frische Datenbank: sonst käme der erste Stand aus dem Cache.
             let pool = crate::db::test_pool().await;
-            let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await;
+            let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await.0;
             assert_eq!(a.warnungen.zustand, WetterTeilZustand::Ok);
             assert_eq!(a.warnungen.daten, Some(vec![]));
             assert_eq!(
@@ -711,7 +739,7 @@ mod tests {
         let (basis, zaehler) = quelle_404().await;
         let fe = FachebenenState::neu().mit_wetter_basis_url(&basis);
 
-        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await;
+        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await.0;
         assert_eq!(a.ort.as_ref().unwrap().name, "Stadt Bremen");
         assert_eq!(a.aktuell.zustand, WetterTeilZustand::Ok);
         assert_eq!(a.warnungen.zustand, WetterTeilZustand::Ok);
@@ -729,7 +757,9 @@ mod tests {
         cache::setze_wert(&pool, &schluessel_warnungen(&ort()), &warnlage_mit(vec![])).await;
         altere(&pool, 120).await;
         let jetzt = Utc::now();
-        let a = anzeige(&ohne_netz(), &pool, ORG, Some((LAT, LON)), jetzt).await;
+        let a = anzeige(&ohne_netz(), &pool, ORG, Some((LAT, LON)), jetzt)
+            .await
+            .0;
         let abgerufen = DateTime::parse_from_rfc3339(a.warnungen.abgerufen_at.as_deref().unwrap())
             .unwrap()
             .with_timezone(&Utc);
@@ -772,7 +802,9 @@ mod tests {
     #[tokio::test]
     async fn kalt_und_ausfall_ist_ausfall() {
         let pool = crate::db::test_pool().await;
-        let a = anzeige(&ohne_netz(), &pool, ORG, Some((LAT, LON)), Utc::now()).await;
+        let a = anzeige(&ohne_netz(), &pool, ORG, Some((LAT, LON)), Utc::now())
+            .await
+            .0;
         assert_eq!(a.warnungen.zustand, WetterTeilZustand::Ausfall);
         assert_eq!(a.vorhersage.zustand, WetterTeilZustand::Ausfall);
         assert_eq!(a.aktuell.zustand, WetterTeilZustand::Ausfall);
@@ -793,7 +825,7 @@ mod tests {
 
         // Knapp unter beiden Obergrenzen: alter Stand, Abruf im Hintergrund.
         altere(&pool, OBERGRENZE_WARNUNGEN_S - 60).await;
-        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await;
+        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await.0;
         assert_eq!(a.warnungen.zustand, WetterTeilZustand::Ok);
         assert_eq!(a.vorhersage.zustand, WetterTeilZustand::Ok);
 
@@ -802,7 +834,7 @@ mod tests {
         warte_bis_marken_frei(&fe).await;
         fe.wetter_fehlschlag.lock().unwrap().clear();
         altere(&pool, 7 * 3600).await;
-        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await;
+        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await.0;
         assert_eq!(a.warnungen.zustand, WetterTeilZustand::Ausfall);
         assert_eq!(a.warnungen.daten, None);
         assert_eq!(a.vorhersage.zustand, WetterTeilZustand::Ok);
@@ -811,7 +843,7 @@ mod tests {
         warte_bis_marken_frei(&fe).await;
         fe.wetter_fehlschlag.lock().unwrap().clear();
         altere(&pool, 13 * 3600).await;
-        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await;
+        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await.0;
         assert_eq!(a.vorhersage.zustand, WetterTeilZustand::Ausfall);
         assert!(anzahl(&zaehler) >= 3, "zu alt heißt: neu abrufen");
     }
@@ -892,7 +924,9 @@ mod tests {
         )
         .await;
         altere(&pool, 45 * 60).await;
-        let a = anzeige(&ohne_netz(), &pool, ORG, Some((LAT, LON)), jetzt).await;
+        let a = anzeige(&ohne_netz(), &pool, ORG, Some((LAT, LON)), jetzt)
+            .await
+            .0;
         assert_eq!(a.warnungen.zustand, WetterTeilZustand::Ok);
         let daten = a.warnungen.daten.unwrap();
         assert_eq!(daten.len(), 1);
@@ -939,7 +973,9 @@ mod tests {
         });
         let pool = crate::db::test_pool().await;
         let fe = FachebenenState::neu().mit_wetter_basis_url(&basis);
-        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), Utc::now()).await;
+        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), Utc::now())
+            .await
+            .0;
         assert_eq!(a.ort.unwrap().name, "Stadt Bremen");
         assert_eq!(a.warnungen.zustand, WetterTeilZustand::Ok);
         assert_eq!(a.vorhersage.zustand, WetterTeilZustand::Ok);
@@ -992,7 +1028,7 @@ mod tests {
         // Frontend an `gemessen_at`.
         let messung = aktuell_gemessen(jetzt - chrono::Duration::hours(2));
         cache::setze_wert(&pool, &schluessel_aktuell(&ort()), &messung).await;
-        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await;
+        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await.0;
         assert_eq!(a.aktuell.zustand, WetterTeilZustand::Ok);
         assert_eq!(a.aktuell.daten, Some(messung));
         assert!(a.aktuell.abgerufen_at.is_some());
@@ -1004,7 +1040,7 @@ mod tests {
             &aktuell_gemessen(jetzt - chrono::Duration::hours(4)),
         )
         .await;
-        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await;
+        let a = anzeige(&fe, &pool, ORG, Some((LAT, LON)), jetzt).await.0;
         assert_eq!(a.aktuell.zustand, WetterTeilZustand::Ausfall);
         assert_eq!(a.aktuell.daten, None);
         assert_eq!(a.aktuell.abgerufen_at, None);
@@ -1024,7 +1060,9 @@ mod tests {
         cache::setze_wert(&pool, &schluessel_vorhersage(&ort()), &vorhersage_ab(jetzt)).await;
         cache::setze_wert(&pool, &schluessel_aktuell(&ort()), &aktuell_gemessen(jetzt)).await;
         altere(&pool, OBERGRENZE_AKTUELL_S + 60).await;
-        let a = anzeige(&ohne_netz(), &pool, ORG, Some((LAT, LON)), jetzt).await;
+        let a = anzeige(&ohne_netz(), &pool, ORG, Some((LAT, LON)), jetzt)
+            .await
+            .0;
         assert_eq!(a.aktuell.zustand, WetterTeilZustand::Ausfall);
         assert_eq!(a.warnungen.zustand, WetterTeilZustand::Ok);
         assert_eq!(a.vorhersage.zustand, WetterTeilZustand::Ok);

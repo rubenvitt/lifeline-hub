@@ -7,6 +7,7 @@ import {
 import {
   anmelden,
   demoEinsatz,
+  einsatzortDerLage,
   expect,
   fuehrungsstelleOrtFuellen,
   fuelle,
@@ -19,9 +20,10 @@ import {
  * Testdatei aus einer anderen importieren lässt; so zeigen beide Kapitel dieselbe Lage.
  *
  * Kartengrundlage aus `e2e/kartenFixture.ts` (kein Netz): eine Vektorkarte mit grauem Grund und
- * einer Linie je Kachel. Die Lageobjekte darauf sind die des Demo-Einsatzes; die Demo verortet nur
- * Zonen und die Betreuungsstelle, der Lauf setzt den Einsatzort, vier Einheiten und den
- * Bereitstellungsraum dazu (Koordinaten im Gebiet des Szenarios, `src/demo/szenario.rs`).
+ * einer Linie je Kachel. Die Lageobjekte darauf sind die des Demo-Einsatzes: Einsatzort, Zonen und
+ * Betreuungsstelle bringt die Lage mit; der Lauf verortet vier Einheiten und den
+ * Bereitstellungsraum dazu, nur solange sie keinen Ort haben (Koordinaten im Gebiet des
+ * Szenarios, `src/demo/szenario.rs`; Regel „Daten:“ in `docs/anwender/AGENTS.md`).
  */
 
 const KACHEL_PRAEFIX = '/api/map/proxy/9/tile/';
@@ -44,18 +46,25 @@ const EINHEITEN_ORT: Record<string, [number, number]> = {
 const BR_NAME = 'Parkplatz Stadion Nord';
 const BR_ORT: [number, number] = [10.2445, 50.9585];
 
-/** Verortet Einsatzort und Einheiten über die API, wie es „Platzieren“ täte. */
-async function lageVerorten(page: Page, einsatzId: number) {
-  await fuelle(page, 'patch', `/api/incidents/${einsatzId}`, {
-    einsatzort_lat: 50.9571,
-    einsatzort_lon: 10.2525,
-  });
+/**
+ * Verortet die Lage für das Bild, wie es „Platzieren“ täte: den Einsatzort nur, wenn er fehlt
+ * (`einsatzortDerLage`), Einheiten und Bereitstellungsraum je Name nur, solange sie keinen Ort
+ * haben. Gibt den Einsatzort (lon, lat) zurück.
+ */
+async function lageVerorten(page: Page, einsatzId: number): Promise<[number, number]> {
+  const einsatzort = await einsatzortDerLage(page, einsatzId);
   const antwort = await page.request.get(`/api/incidents/${einsatzId}/units`);
   expect(antwort.ok()).toBe(true);
-  const einheiten = (await antwort.json()) as { id: number; name: string }[];
+  const einheiten = (await antwort.json()) as {
+    id: number;
+    name: string;
+    lat?: number | null;
+    lon?: number | null;
+  }[];
   for (const [name, [lon, lat]] of Object.entries(EINHEITEN_ORT)) {
     const einheit = einheiten.find((e) => e.name === name);
     expect(einheit, `Demo-Einheit „${name}“ fehlt`).toBeTruthy();
+    if (einheit!.lat != null && einheit!.lon != null) continue;
     await fuelle(page, 'patch', `/api/incidents/${einsatzId}/units/${einheit!.id}/position`, {
       lat,
       lon,
@@ -64,14 +73,22 @@ async function lageVerorten(page: Page, einsatzId: number) {
   // Der Demo-Bereitstellungsraum steht mit seinem Raumzeichen auf der Karte (LLH-1107).
   const raeume = await page.request.get(`/api/incidents/${einsatzId}/staging-areas`);
   expect(raeume.ok()).toBe(true);
-  const raum = ((await raeume.json()) as { id: number; bezeichnung: string }[]).find(
-    (r) => r.bezeichnung === BR_NAME,
-  );
+  const raum = (
+    (await raeume.json()) as {
+      id: number;
+      bezeichnung: string;
+      lat?: number | null;
+      lon?: number | null;
+    }[]
+  ).find((r) => r.bezeichnung === BR_NAME);
   expect(raum, `Demo-Bereitstellungsraum „${BR_NAME}“ fehlt`).toBeTruthy();
-  await fuelle(page, 'patch', `/api/incidents/${einsatzId}/staging-areas/${raum!.id}`, {
-    lat: BR_ORT[1],
-    lon: BR_ORT[0],
-  });
+  if (raum!.lat == null || raum!.lon == null) {
+    await fuelle(page, 'patch', `/api/incidents/${einsatzId}/staging-areas/${raum!.id}`, {
+      lat: BR_ORT[1],
+      lon: BR_ORT[0],
+    });
+  }
+  return einsatzort;
 }
 
 /**

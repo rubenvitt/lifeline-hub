@@ -57,7 +57,10 @@ Gilt für `frontend/src/entwurf/`, `frontend/src/lageberichte/`, `pages/BefehlDe
     Druck-CSS der Seiten trägt keine Editor-Regel (`pages/*Print.test.ts`).
 - **Lageberichte-Übersicht** (LLH-1064): Paneele „Aktueller Lagevortrag“ (jüngste Freigabe nach
   Zeitstand) · „In Arbeit“ · „Verlauf“, Teilung nur in `lageberichte/uebersicht.ts`, jeder Bericht
-  genau einmal. Text, Füllstand („5/8 Abschnitte“) und „zuletzt gespeichert“ aus dem Einzelabruf
+  genau einmal. **Was gilt, regelt `aktuellerLagevortrag`** (LLH-2515): nur eine Freigabe der
+  Vorlagen „Lagevortrag zur Information/Entscheidung“, nie ein Freier Bericht (auch nicht der
+  Schnappschuss aus „In Lagebericht übernehmen“), nie ein Entwurf. Lagebild-Kennzahl „Lagebericht“
+  und Vorbereitungszeile „Letzter Lagebericht“ lesen dieselbe Funktion, keine eigene Auswahl. Text, Füllstand („5/8 Abschnitte“) und „zuletzt gespeichert“ aus dem Einzelabruf
   (Spec `listen-projektion`), nie als Feld der Liste. „Neuer Lagevortrag“ legt ohne Dialog mit
   EINEM POST an und öffnet den Entwurf (`lageberichte/NeuerLagevortragKnopf.tsx`, Pfeil für
   „Leerer Lagevortrag“ und die übrigen Vorlagen); der Startinhalt geht in denselben POST.
