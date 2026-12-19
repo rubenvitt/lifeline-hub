@@ -97,12 +97,12 @@
 
 - [x] Paket anlegen, `mise exec -- pnpm -C scripts/rueckmeldung/mail install`, `buendeln` → `dist/worker.js` entsteht.
 - [x] `scripts/check-deps.test.sh`, `scripts/check-karenzzeit.test.sh`, `scripts/check-karenzzeit.sh`, `scripts/check-deps.sh` → grün.
-- [ ] Doku-Wächter (`docs/anwender`) und `./scripts/check-all.sh --geaendert --ohne-e2e` → grün bzw. nur bekannte Umgebungsröte.
+- [x] Doku-Wächter (`docs/anwender`) und `./scripts/check-all.sh --geaendert --ohne-e2e` → grün bzw. nur bekannte Umgebungsröte.
 - [x] Commit `feat(rueckmeldung): Paket rueckmeldung-mail, Gates und Doku (LLH-2517)`.
 
 ### Task 5: Ausrollen und Nachweis (nach Rubens Token)
 
 - [x] Bündel über den Cloudflare-Connector als Worker `rueckmeldung-mail` hochladen (Variable `ZUNDER_URL`, Secret `WEITERLEITEN_AN`).
-- [ ] Ruben trägt `ZUNDER_EINGANG_TOKEN` ein.
+- [x] Ruben trägt `ZUNDER_EINGANG_TOKEN` ein.
 - [x] Routing-Regel rueckmeldung@ → Worker anlegen.
-- [ ] Probemail + Antwort im Faden aus Fastmail; Aufgabe in LLHE und Köpfe prüfen; Bilder.
+- [x] Probemail + Antwort im Faden aus Fastmail; Aufgabe in LLHE und Köpfe prüfen; Bilder.
