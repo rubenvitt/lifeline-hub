@@ -298,7 +298,8 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642, LLH-2285)', () => {
     );
     expect(await bereich()).toBe('/einsatz/:id/etb');
     expect(await mailText()).toContain(`Version: ${__APP_VERSION__}`);
-    expect(await mailLink()).not.toContain('42');
+    // Die Kennung fehlt im Pfad; die Version (etwa alpha.242) darf „42“ tragen.
+    expect(await mailLink()).not.toContain(encodeURIComponent('/einsatz/42'));
   });
 
   it('die Herkunft bleibt über einen Wechsel der Lesergruppe erhalten', async () => {
@@ -329,7 +330,8 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642, LLH-2285)', () => {
     await waehle('Lesergruppe', 'Alle');
     await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^\/hilfe$/));
     expect(await bereich()).toBe('/einsatz/:id/etb');
-    expect(await mailLink()).not.toContain('42');
+    // Die Kennung fehlt im Pfad; die Version (etwa alpha.242) darf „42“ tragen.
+    expect(await mailLink()).not.toContain(encodeURIComponent('/einsatz/42'));
   });
 
   it('verwirft einen `von`, der keine Adresse der App ist', async () => {
