@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Privacy-Manifest der Teilen-Erweiterung der Helfer-App (LLH-2531, ADR-0187). Sie verfolgt
+  niemanden, erhebt keine Daten und nutzt keine Required-Reason-API: sie liest das geteilte Bild im
+  Speicher und legt nur den Text des QR-Codes im Schlüsselbund ab.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array/>
+</dict>
+</plist>

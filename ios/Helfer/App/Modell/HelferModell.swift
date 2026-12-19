@@ -194,6 +194,9 @@ final class HelferModell {
     var orgLinkFrage: OrgLinkFrage?
     /// Org-Link vor dem Einrichten: gilt auf der Seite „Heimat“ der Ersteinrichtung wie gescannt.
     @ObservationIgnored private var gemerkterOrgLink: String?
+    /// Übergabe der Teilen-Erweiterung (LLH-2531, ADR-0187); in Tests ein Speicher im
+    /// Arbeitsspeicher, im Testzustand keine.
+    @ObservationIgnored var geteiltablage: Geteiltablage?
     /// Gewähltes Ziel auf „Anmelden“ (Pflicht) und im Blatt „Ich bin dabei“ (`nil`: „Teilt mir die
     /// Einsatzleitung zu“).
     var gewaehltesZiel: ZielOption?
@@ -248,6 +251,7 @@ final class HelferModell {
             if stand.nutzung == .geteilt { profilablage?.loeschen() }
             self.heimatablage = heimatablage
             self.profilablage = profilablage
+            geteiltablage = .standard
             profil = stand.nutzung == .eigen ? profilablage?.lesen() : nil
             uebernimmHeimat(stand, gekoppelt: Sitzungsablage.lesen() != nil)
         case .test:
@@ -365,6 +369,7 @@ final class HelferModell {
         imVordergrund = aktiv
         sichtung.vordergrund(aktiv)
         guard aktiv else { return }
+        geteiltAbholen()
         sichtung.pruefeFrist()
         // Ohne eigene Live-Verbindung (ADR-0111): die Aufträge kommen beim Öffnen, bei jedem Push
         // (`pushEmpfangen`) und mit dieser Abfrage, auch wenn Mitteilungen aus sind.
@@ -1191,7 +1196,23 @@ final class HelferModell {
     /// Ein Deeplink `lifeline-helfer://anmelden?server=…#CODE` (Einsatz) oder
     /// `lifeline-helfer://heimat?server=…#CODE` (Org-QR aus der Weiche `/helfer-org`, LLH-2456).
     func oeffne(_ url: URL) {
-        let link = url.absoluteString
+        // Die Teilen-Erweiterung öffnet nur die App; den Link bringt die Übergabe.
+        if istGeteiltLink(url.absoluteString) {
+            geteiltAbholen()
+            return
+        }
+        oeffne(link: url.absoluteString)
+    }
+
+    /// Ein Bild mit QR-Code, an „Lifeline Helfer“ geteilt (LLH-2531, ADR-0187): eine gültige
+    /// Übergabe der Erweiterung gilt wie ein geöffneter Link (`oeffne`); sonst nichts, ohne
+    /// Meldung. Beim Aktivwerden und mit `lifeline-helfer://geteilt`, wer zuerst kommt.
+    func geteiltAbholen(jetzt: Date = .now) {
+        guard let link = geteiltablage?.abholen(jetzt: jetzt) else { return }
+        oeffne(link: link)
+    }
+
+    private func oeffne(link: String) {
         guard let org = deuteOrgLink(link) else {
             gescannt(link)
             return
