@@ -218,7 +218,13 @@ export function useZiehbar(daten: ZiehDaten | null): {
 export function useZiel(
   ziel: ZielDaten | null,
   zielname: string,
-): { ref: (el: HTMLElement | null) => void; stil: CSSProperties; frei: boolean } {
+): {
+  ref: (el: HTMLElement | null) => void;
+  stil: CSSProperties;
+  frei: boolean;
+  /** `data-darueber`: in derselben Runde wie dnd-kits festgehaltenes Ziel (LLH-2617, e2e). */
+  darueber: 'ja' | undefined;
+} {
   const { aktiv, fahrzeugZiele } = useContext(ZiehenAn);
   const { rollen } = useRollen();
   const zug = useZug();
@@ -237,5 +243,5 @@ export function useZiel(
           background: isOver ? rollen.auswahlFlaeche : undefined,
         }
       : {};
-  return { ref: setNodeRef, stil, frei };
+  return { ref: setNodeRef, stil, frei, darueber: zug && frei && isOver ? 'ja' : undefined };
 }

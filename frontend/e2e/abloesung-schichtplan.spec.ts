@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { anmeldenPerApi } from './anmelde-kern';
+import { lasseLosUeber } from './zug-kern';
 
 /**
  * Ablösung, Schichtplan (LLH-1554): Raster mit Aufziehen, Verschieben, Kanten und Personen ziehen,
@@ -133,7 +134,7 @@ test('Schichtplan: Block aufziehen, verschieben, Kante ziehen, Person ziehen', a
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(z.x, z.y, { steps: 16 });
-  await page.mouse.up();
+  await lasseLosUeber(page, imRtw);
   await expect
     .poll(async () => (await bloecke())[0].personen?.map((p) => p.name))
     .toEqual(['Anna Plan']);

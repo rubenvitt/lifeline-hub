@@ -2,6 +2,7 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { einsatzDialogOeffnen } from './einsatz-kern';
 import { dialogSteht } from './dialog-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { lasseLosVersetzt } from './zug-kern';
 
 const ADMIN = 'admin';
 const PW = process.env.E2E_ADMIN_PW ?? 'e2e-admin-pw';
@@ -68,7 +69,12 @@ test('UHS Grundriss: Platz-Karte per Maus verschieben löst genau einen PATCH au
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   await page.mouse.move(cx + 80, cy + 60, { steps: 12 });
-  await page.mouse.up();
+  await lasseLosVersetzt(
+    page,
+    karte,
+    { x: cx, y: before!.y + before!.height / 2 },
+    { x: 80, y: 60 },
+  );
 
   const patch = await patchPromise;
   const body = JSON.parse(patch.postData() ?? '{}') as { pos_x?: number; pos_y?: number };

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { FUEKW, anmelden, einsatzAnlegen, post } from './fuehrungsorganisation-kern';
 import { drueckeImMenue, menueHatFokus } from './menue-kern';
+import { lasseLosUeber } from './zug-kern';
 
 /**
  * Umhängen in der Gliederung (LFH-1212): was jsdom nicht belegt. Der Zug läuft mit echter Maus
@@ -41,21 +42,6 @@ async function ueberAbschnitt(page: Page, einsatzId: string, id: number) {
   const antwort = await page.request.get(`/api/incidents/${einsatzId}/sectors`);
   const liste = (await antwort.json()) as { id: number; ueber_abschnitt_id: number | null }[];
   return liste.find((a) => a.id === id)?.ueber_abschnitt_id ?? null;
-}
-
-/**
- * Loslassen erst, wenn das Ziel unter dem Zeiger steht wie für eine Person: gefüllt markiert
- * (`data-darueber`, LLH-2588). dnd-kit rechnet das Ziel erst im Render nach der Bewegung aus und
- * hält es über einen Effekt fest; das Loslassen liest den zuletzt festgehaltenen Stand. Unter Last
- * kam das `mouseup` vor diesem Render an: der Zug endete über keinem Ziel und änderte nichts.
- *
- * Gegenprobe: den letzten Schritt auf die Wurzelzone und das Loslassen ohne Pause per CDP
- * (`Input.dispatchMouseEvent`) senden → kein PATCH, West bleibt unter Süd; mit dem Warten hier
- * dazwischen geht der Umhang durch.
- */
-async function lasseLosUeber(page: Page, ziel: Locator) {
-  await expect(ziel).toHaveAttribute('data-darueber', 'ja');
-  await page.mouse.up();
 }
 
 /** Mausgeste vom Griff auf das Ziel, in Schritten, damit dnd-kit die Bewegung sieht. */

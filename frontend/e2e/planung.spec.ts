@@ -8,6 +8,7 @@ import {
   zeitpunktAm,
 } from './planung-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { lasseLosUeber } from './zug-kern';
 
 /**
  * Vorplanung ohne Einsatz (LLH-1586, Spec `vorplanung`): der ganze Weg über die Oberfläche gegen
@@ -119,7 +120,7 @@ test('Vorplanung: anlegen, Posten, Helfer, Blöcke erzeugen, einteilen, Befund',
   await page.mouse.move(von.x, von.y);
   await page.mouse.down();
   await page.mouse.move(nach.x, nach.y, { steps: 16 });
-  await page.mouse.up();
+  await lasseLosUeber(page, bloecke.first());
   await expect
     .poll(async () => (await lade()).bloecke.flatMap((b) => b.personen.map((p) => p.name)))
     .toEqual(['Hanna Helfer']);

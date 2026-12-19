@@ -2,6 +2,7 @@ import { expect, test, type Page, type Locator } from '@playwright/test';
 import { dialogSteht } from './dialog-kern';
 import { einsatzDialogOeffnen } from './einsatz-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { lasseLosUeber } from './zug-kern';
 
 // Gezogen wird zwischen Liste und Platz: das verlangt die Drei-Spalten-Form, und die steht erst,
 // wenn die Fläche neben beiden Seitenspalten ganz in den Rahmen passt (`dreiSpaltenPassen` in
@@ -23,7 +24,7 @@ async function ziehe(page: Page, quelle: Locator, ziel: Locator) {
   await page.mouse.move(a!.x + a!.width / 2, a!.y + a!.height / 2);
   await page.mouse.down();
   await page.mouse.move(b!.x + b!.width / 2, b!.y + b!.height / 2, { steps: 16 });
-  await page.mouse.up();
+  await lasseLosUeber(page, ziel);
 }
 
 /** Legt Einsatz + Person + aktive UHS mit einem Platz an und weist die Person ihm zu.
@@ -372,7 +373,7 @@ test('UHS Grundriss: belegte Platz-Karte bleibt unter dem Raster-Zeilenabstand (
   await page.mouse.move(zielBox!.x + zielBox!.width / 2, zielBox!.y + zielBox!.height / 2, {
     steps: 16,
   });
-  await page.mouse.up();
+  await lasseLosUeber(page, bett1Text);
 
   // Belegung bestätigt (Karte zeigt „belegt").
   await expect(page.getByText('belegt', { exact: true })).toBeVisible();
@@ -461,7 +462,7 @@ test('UHS Grundriss: Person-Drop auf einen Platz löst die Belegung weiterhin au
   await page.mouse.move(zielBox!.x + zielBox!.width / 2, zielBox!.y + zielBox!.height / 2, {
     steps: 16,
   });
-  await page.mouse.up();
+  await lasseLosUeber(page, platzFrei);
 
   // Der Drop traf den PLATZ (platz_id gesetzt). Die UHS ist 'geplant', das Backend lehnt die
   // Belegung fachlich ab — für den Drop irrelevant.
