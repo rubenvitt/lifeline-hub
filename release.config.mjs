@@ -131,13 +131,15 @@ export default {
       },
     ],
     /*
-     * `conventionalcommits` als Preset, dessen Version gepinnt ist: Version 10 setzt
-     * `conventional-changelog-writer@9` voraus, `@semantic-release/release-notes-generator`
-     * 14.1.1 (der konventionelle Generator in `scripts/release/ki-notizen.mjs`) bringt aber `@8`
-     * mit, und der Lauf bräche mitten in `generateNotes` („Missing helper"). semantic-release 26
-     * führt Writer 9 nur in seinem eigenen release-notes-generator 15-beta (Stand 21.11.2026).
-     * Deshalb `^9.3.1` in package.json und eine Major-Sperre in .github/dependabot.yml, bis ein
-     * stabiler release-notes-generator Writer 9 mitbringt.
+     * PLUGINS UND KERN GEHÖREN ZUSAMMEN (LLH-2596): Seit semantic-release 26 ist die CLI eine
+     * dünne Hülle um `@semantic-release/core`; die Plugins ab commit-analyzer 14,
+     * release-notes-generator 15, changelog 8, exec 8, git 12 und github 13 verlangen den Kern
+     * als Peer. Deshalb stehen Kern und jedes hier genannte Plugin direkt in package.json: der
+     * Kern lädt ein Plugin zuerst aus seinem eigenen Umfeld, dann aus diesem Verzeichnis. Ohne
+     * eigenen Eintrag liefen still die Fassungen, die die CLI mitbringt (bis LLH-2596 github 12
+     * und commit-analyzer 14.0.0-beta.4).
+     * `conventionalcommits` 10 braucht `conventional-changelog-writer@9`, den
+     * release-notes-generator 15 mitbringt; der frühere Pin auf 9 ist damit gefallen.
      */
     /*
      * DIE NOTIZEN SCHREIBT CLAUDE, die konventionellen bleiben Rückfallebene und Quelle der
