@@ -50,7 +50,9 @@ provenance = "github-attestations"
 checksum = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
 url = "https://github.com/pnpm/pnpm/releases/download/v11.10.0/pnpm-darwin-arm64.tar.gz"
 TOML
-  for p in "$b/package.json" "$b/frontend/package.json" "$b/website/package.json"; do
+  mkdir -p "$b/scripts/rueckmeldung/mail"
+  for p in "$b/package.json" "$b/frontend/package.json" "$b/website/package.json" \
+    "$b/scripts/rueckmeldung/mail/package.json"; do
     printf '{\n  "packageManager": "pnpm@11.10.0",\n  "engines": {\n    "node": "26.7.0"\n  }\n}\n' > "$p"
   done
   # Cloudflare Pages liest Node nur aus dieser Datei, nicht aus `engines` (LLH-1884).
@@ -141,6 +143,8 @@ fall "harte Zahl in einem Skill" rot "echo 'mise exec pnpm@11.10.0 -- pnpm dev' 
 fall "packageManager weicht ab" rot "sed -i.bak 's/pnpm@11.10.0/pnpm@11.9.0/' frontend/package.json"
 fall "Website: packageManager weicht ab" rot "sed -i.bak 's/pnpm@11.10.0/pnpm@11.9.0/' website/package.json"
 fall "Website: engines.node weicht ab" rot "sed -i.bak 's/\"26.7.0\"/\"26.6.0\"/' website/package.json"
+fall "Mail-Worker: packageManager weicht ab" rot "sed -i.bak 's/pnpm@11.10.0/pnpm@11.9.0/' scripts/rueckmeldung/mail/package.json"
+fall "Lockfile und node_modules unter scripts/ zählen nicht als harte Zahl" gruen "printf '  pnpm@11.10.0:\\n' > scripts/rueckmeldung/mail/pnpm-lock.yaml; mkdir -p scripts/rueckmeldung/mail/node_modules/.bin; printf 'pnpm@11.10.0\\n' > scripts/rueckmeldung/mail/node_modules/.bin/x"
 fall "Website: .node-version weicht ab (Cloudflare baute mit anderem Node)" rot "printf '22.23.4\\n' > website/.node-version"
 fall "Website: .node-version fehlt" rot "rm website/.node-version"
 fall "Website: .node-version mit führendem v" rot "printf 'v26.7.0\\n' > website/.node-version"
@@ -200,7 +204,7 @@ fall "cargo install ohne Version im Workflow" rot \
 # mise.lock (LLH-2355): Version, Plattformen, Prüfsummen; MISE_LOCKED in jedem Workflow mit mise.
 fall "mise.lock fehlt" rot "rm mise.lock"
 fall "mise.lock: Node-Zahl gehoben, Lockdatei nicht" rot \
-  "sed -i.bak 's/^node = \"26.7.0\"/node = \"26.8.0\"/' mise.toml; for p in package.json frontend/package.json website/package.json; do sed -i.bak 's/\"26.7.0\"/\"26.8.0\"/' \$p; done; printf '26.8.0\\n' > website/.node-version"
+  "sed -i.bak 's/^node = \"26.7.0\"/node = \"26.8.0\"/' mise.toml; for p in package.json frontend/package.json website/package.json scripts/rueckmeldung/mail/package.json; do sed -i.bak 's/\"26.7.0\"/\"26.8.0\"/' \$p; done; printf '26.8.0\\n' > website/.node-version"
 fall "mise.lock: Plattform fehlt" rot \
   "sed -i.bak 's/\"linux-x64\", \"macos-arm64\"/\"linux-x64\", \"linux-arm64\", \"macos-arm64\"/' mise.toml"
 fall "mise.lock: Prüfsumme fehlt" rot "sed -i.bak '/sha256:3333/d' mise.lock"

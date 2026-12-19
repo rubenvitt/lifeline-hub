@@ -128,7 +128,7 @@ import PersonalDisponierenModal from '../kraefte/PersonalDisponierenModal';
 import ArbeitsplatzGliederung from '../kraefte/arbeitsplatz/ArbeitsplatzGliederung';
 import EinheitFelder from '../kraefte/arbeitsplatz/EinheitFelder';
 import PersonenPool, { PERSON_ZIEHEN_TYP } from '../kraefte/arbeitsplatz/PersonenPool';
-import QualiZeile from '../kraefte/arbeitsplatz/QualiZeile';
+import QualiZeile, { QualiDeckung } from '../kraefte/arbeitsplatz/QualiZeile';
 import { useArbeitsplatzLage } from '../kraefte/arbeitsplatz/useArbeitsplatzLage';
 import { useArbeitsplatzPersonen } from '../kraefte/arbeitsplatz/useArbeitsplatzPersonen';
 import '../kraefte/arbeitsplatz/arbeitsplatz.css';
@@ -1051,7 +1051,7 @@ function EinheitAnsicht({
                       </>
                     )}
                   </FahrzeugeBesatzung>
-                  <QualiZeile quali={personen.quali} />
+                  <QualiZeile quali={personen.quali} kumuliert={personen.qualiKumuliert} />
                 </div>,
               )}
 
@@ -1069,6 +1069,9 @@ function EinheitAnsicht({
                     onPatch={onPatch}
                     feldmarke={feldmarke}
                     onSetHandStatus={(statusId) => handStatus.mutateAsync(statusId)}
+                    qualiDeckung={
+                      <QualiDeckung quali={personen.quali} kumuliert={personen.qualiKumuliert} />
+                    }
                     nachforderungPfad={
                       aktuell.nachforderung_id != null &&
                       istKeyFreigegeben('nachforderungen', freigaben)

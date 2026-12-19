@@ -109,6 +109,24 @@ updates:
       # pnpm kommt aus mise.toml (LFH-773), `packageManager` spiegelt nur die Zahl.
       - dependency-name: pnpm
 
+  # Der Mail-Worker für Rückmeldungen (LLH-2517): eigenes Lockfile wie website/, ausgerollt von
+  # Hand. Gehoben wird im Montags-Sammel-PR; danach neu ausrollen (scripts/AGENTS.md).
+  - package-ecosystem: npm
+    directory: /scripts/rueckmeldung/mail
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      rueckmeldung-mail-minor-und-patch:
+        update-types: [minor, patch]
+    cooldown:
+      default-days: 1
+    commit-message:
+      prefix: 'chore(deps)'
+    ignore:
+      - dependency-name: pnpm
+
   # Die Basis-Abbilder der drei Dockerfiles sind per Tag UND Digest gepinnt (CI-08, LLH-2214;
   # Wächter in scripts/ci-stufen.test.sh). Wie bei den Actions hebt den Digest niemand von Hand;
   # Dependabot liest den Tag und zieht beide nach, auch einen neuen Digest unter demselben Tag

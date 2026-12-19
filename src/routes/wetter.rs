@@ -11,6 +11,9 @@
 //! **Verlauf (LLH-2509):** Jede Antwort mit Warnstand schreibt am laufenden, selbst geführten
 //! Einsatz den Verlauf fort (`wetter::verlauf`), und `warnungen.abgelaufen` trägt, was während
 //! des Einsatzes galt und inzwischen beendet oder aufgehoben ist, auch ohne Abruf.
+//!
+//! **Für die Einsatzakte (LLH-2621):** `GET /api/incidents/{id}/weather/warnings` liest nur den
+//! festgehaltenen Verlauf, alle Fassungen samt Ende-Art, und ruft die Quelle nie ab.
 
 use axum::extract::State;
 use axum::Json;
@@ -20,7 +23,7 @@ use crate::einsatz::kontext::EinsatzLesezugriff;
 use crate::einsatz::modul::WetterPegel;
 use crate::einsatz::EinsatzStatus;
 use crate::error::AppError;
-use crate::wetter::{abruf, verlauf, WetterAnzeige};
+use crate::wetter::{abruf, verlauf, WetterAnzeige, WetterWarnungsverlauf};
 
 /// GET /api/incidents/{id}/weather — Warnungen der Warnzelle des Einsatzorts und Vorhersage der
 /// nächsten 24 Stunden. Cache im Nachschlage-Cache mit Rückfall auf den operativen Pool (wie
@@ -52,4 +55,28 @@ pub async fn anzeige(
         }
     }
     Ok(Json(anzeige))
+}
+
+/// GET /api/incidents/{id}/weather/warnings — alle festgehaltenen Fassungen des Einsatzes für die
+/// Einsatzakte (LLH-2621). Liest nur die Tabelle: die Akte eines abgeschlossenen Einsatzes holt
+/// nicht das heutige Wetter. Gemessen wird am Abschluss, solange der Einsatz abgeschlossen ist.
+pub async fn warnungsverlauf(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<WetterPegel>,
+) -> Result<Json<WetterWarnungsverlauf>, AppError> {
+    let e = &ctx.einsatz;
+    let laufend = e.status != EinsatzStatus::Abgeschlossen;
+    let jetzt = chrono::Utc::now();
+    let bezug = if laufend {
+        jetzt
+    } else {
+        e.abgeschlossen_at
+            .as_deref()
+            .and_then(crate::zeit::parse_utc)
+            .unwrap_or(jetzt)
+    };
+    let verlauf = verlauf::alle_fassungen(&state.pool, e.id, bezug, laufend)
+        .await
+        .map_err(|f| AppError::Internal(format!("Verlauf der Wetterwarnungen: {f}")))?;
+    Ok(Json(verlauf))
 }

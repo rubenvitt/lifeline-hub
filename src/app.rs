@@ -1009,6 +1009,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         // Wetter am Einsatzort, am Modul `wetter-pegel` gegatet. Ein Quellausfall ist kein
         // HTTP-Fehler, sondern ein Zustand je Teil.
         .route("/api/incidents/{id}/weather", get(routes::wetter::anzeige))
+        // Verlauf aller Fassungen für die Einsatzakte (LLH-2621): nur die Tabelle, kein Abruf.
+        .route(
+            "/api/incidents/{id}/weather/warnings",
+            get(routes::wetter::warnungsverlauf),
+        )
         // Prognose am einzelnen Pegel: eigene Routen, nicht im Vollersatz-PUT.
         .route(
             "/api/incidents/{id}/gauges/{pegel_id}/forecast",

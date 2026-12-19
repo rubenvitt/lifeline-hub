@@ -92,6 +92,9 @@ interface EinheitKopfProps {
    * Nachforderungen — dann steht die Herkunft ohne Sprung.
    */
   nachforderungPfad?: string | null;
+  /** Deckung des Qualifikationssolls unter dem Soll (LLH-2548); die Seite rechnet sie mit der
+   *  Besatzung samt Untereinheiten (`QualiDeckung`). */
+  qualiDeckung?: React.ReactNode;
   /** Das Feld, auf das eine Feldmarke `?feld=` gesprungen ist (LLH-2432, `routing/useFeldmarke.ts`). */
   feldmarke?: EinheitFeld | null;
   /** Im Feld „Abschnitt“ einen fehlenden anlegen (`EinheitRechte.canAnlegenAbschnitt`). */
@@ -140,6 +143,7 @@ export default function EinheitKopf({
   onPatch,
   onSetHandStatus,
   nachforderungPfad,
+  qualiDeckung = null,
   feldmarke = null,
   canAnlegenAbschnitt = false,
 }: EinheitKopfProps) {
@@ -507,6 +511,7 @@ export default function EinheitKopf({
                   </div>
                 )}
               />
+              {qualiDeckung}
               <VermerkZeile vermerk={e.vermerke?.quali_soll} praesenz={praesenz('quali_soll')} />
             </Datenfeld>
             <Datenfeld

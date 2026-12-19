@@ -66,7 +66,13 @@ import {
 } from './etbSpalten';
 import { vermerkeVon, type Vermerk } from './vermerke';
 import { AnhangGrossansicht } from '../components/AnhangVorschau';
-import { scrollNachOben, useNachObenPasst, useWeitGerollt } from './nachOben';
+import {
+  SCHWEBEND_ABSTAND,
+  scrollNachOben,
+  useNachObenPasst,
+  useSchwebendAbstand,
+  useWeitGerollt,
+} from './nachOben';
 import type { EtbZeile } from './etbZeile';
 import { eigeneZeileZiel } from './ordnungSprung';
 import { MELDEWEG_OPTIONEN } from './schnellerfassungModell';
@@ -439,6 +445,16 @@ export default function EtbZeitachse({
     [nachObenMessen, nachObenMelden],
   );
   const bannerRef = useAlsUntereLeiste();
+  /*
+   * Was über der Erfassung schwebt, hält der Fokusabstand der Zeitachse frei (LLH-2615): „Nach
+   * oben“ immer, ein stehendes Sammelbanner des Zuflusses gemessen dazu (`nachOben.ts`,
+   * `index.css`).
+   */
+  const schwebendMessen = useSchwebendAbstand({
+    knopfHoehe: token.controlHeight,
+    luft: token.marginSM,
+    spalt: token.marginXS,
+  });
   /*
    * Hochgerollt friert ein, zurück am Ende taut auf — sofern kein Fokus darin liegt (LLH-1149,
    * design.md D2). Im Render angeglichen wie der Sprung unten: ein Effekt käme einen Commit zu
@@ -1000,16 +1016,20 @@ export default function EtbZeitachse({
           melde={(text) => ladeOptionen.current.melde('error', text)}
         />
       )}
-      {/* Die Achse hält unten die Höhe von „Nach oben“ frei: in der Funkprotokoll-Ordnung steht er
-          fast immer, und rechts unten läge er sonst auf dem ⋮ der jüngsten Zeile (Review S11).
-          IMMER, nicht erst mit dem Knopf: der erscheint nach dem Sprung ans Ende, ein dann
-          wachsender Platz läge unter dem Bild und die Zeile bliebe verdeckt. Nur für den Knopf,
-          nicht für das Banner: das meldet Neues und darf kurz überdecken. */}
+      {/* Die Achse hält unten den Platz der Überlagerung frei: in der Funkprotokoll-Ordnung steht
+          „Nach oben“ fast immer, und rechts unten läge er sonst auf dem ⋮ der jüngsten Zeile
+          (Review S11). IMMER, nicht erst mit dem Knopf: der erscheint nach dem Sprung ans Ende, ein
+          dann wachsender Platz läge unter dem Bild und die Zeile bliebe verdeckt. Ein stehendes
+          Sammelbanner des Zuflusses kommt dazu (LLH-2615): dieselbe Höhe wie der Fokusabstand,
+          sonst blieben die letzten Ziele am Seitenende dahinter. Bis zur ersten Messung der Platz
+          des Knopfs. */}
       {sichtbar.length > 0 && (
         <div
           aria-hidden="true"
           data-lfh="etb-nach-oben-platz"
-          style={{ height: token.controlHeight + token.marginXS }}
+          style={{
+            height: `var(${SCHWEBEND_ABSTAND}, ${token.controlHeight + token.marginSM}px)`,
+          }}
         />
       )}
       {/* Überlagerung mit Nullhöhe am UNTEREN Rand (LLH-1149): neue Einträge kommen unten an,
@@ -1030,6 +1050,7 @@ export default function EtbZeitachse({
         }}
       >
         <div
+          ref={sichtbar.length > 0 ? schwebendMessen : undefined}
           style={{
             position: 'absolute',
             insetInline: 0,

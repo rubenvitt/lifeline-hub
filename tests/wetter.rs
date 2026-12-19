@@ -493,3 +493,88 @@ async fn verlauf_steht_auch_bei_ausfall() {
     assert_eq!(liste[0]["ereignis"], "GEWITTER");
     assert!(liste[0]["aufgehoben_at"].as_str().unwrap().ends_with('Z'));
 }
+
+/// LLH-2621: Der Verlauf für die Einsatzakte nennt alle Fassungen samt Ende-Art und ruft die
+/// Quelle nie ab; am abgeschlossenen Einsatz gilt der Abschluss als Bezug.
+#[tokio::test]
+async fn warnungsverlauf_fuer_die_akte_ohne_abruf() {
+    let a = attrappe(alerts(), weather()).await;
+    let u = setup_mit_basis(&a.basis).await;
+    let admin = login_cookie(&u.app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&u.app, &admin).await;
+    ort_setzen(&u.app, &admin, einsatz).await;
+    let vorher = a.zaehler.load(Ordering::SeqCst);
+    sqlx::query(
+        "INSERT INTO einsatz_wetterwarnung (einsatz_id, kennung, stufe, ereignis, ueberschrift, \
+         beginn_at, ende_at, warnzelle, gesehen_at, aufgehoben_at) VALUES \
+         (?1, 'k1', 'schwer', 'GEWITTER', 'Amtliche UNWETTERWARNUNG vor GEWITTER', \
+          datetime('now', '-3 hours'), datetime('now', '+3 hours'), 'Stadt Bremen', \
+          datetime('now', '-3 hours'), datetime('now', '-1 hours')), \
+         (?1, 'k2', 'gering', 'FROST', 'Amtliche WARNUNG vor FROST', \
+          datetime('now', '-2 hours'), datetime('now', '+5 hours'), 'Stadt Bremen', \
+          datetime('now', '-2 hours'), NULL)",
+    )
+    .bind(einsatz)
+    .execute(&u.pool)
+    .await
+    .unwrap();
+
+    let warnungen = format!("/api/incidents/{einsatz}/weather/warnings");
+    let (status, json) = anfrage(&u.app, "GET", &warnungen, &admin, None).await;
+    assert_eq!(status, StatusCode::OK, "{json:?}");
+    assert_eq!(json["warnzelle_einsatzort"], "Stadt Bremen");
+    let e = json["eintraege"].as_array().unwrap();
+    assert_eq!(e.len(), 2, "{json:?}");
+    assert_eq!(e[0]["warnung"]["kennung"], "k1");
+    assert_eq!(e[0]["ende_art"], "aufgehoben");
+    assert!(e[0]["beendet_at"].as_str().unwrap().ends_with('Z'));
+    assert_eq!(e[1]["ende_art"], "gilt_noch");
+    assert!(!e[1].as_object().unwrap().contains_key("beendet_at"));
+
+    // Abgeschlossen: was beim Abschluss noch lief, galt bei Abschluss noch.
+    sqlx::query(
+        "UPDATE einsatz SET status = 'abgeschlossen', abgeschlossen_at = datetime('now', '-30 minutes') \
+         WHERE id = ?",
+    )
+    .bind(einsatz)
+    .execute(&u.pool)
+    .await
+    .unwrap();
+    let (status, json) = anfrage(&u.app, "GET", &warnungen, &admin, None).await;
+    assert_eq!(status, StatusCode::OK, "{json:?}");
+    assert_eq!(json["eintraege"][1]["ende_art"], "galt_bei_abschluss");
+
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert_eq!(
+        a.zaehler.load(Ordering::SeqCst),
+        vorher,
+        "kein Abruf bei der Quelle"
+    );
+}
+
+/// LLH-2621: Der Verlauf ist am Modul gegatet wie die Wetter-Route.
+#[tokio::test]
+async fn warnungsverlauf_modul_ausgeblendet_ist_403() {
+    let u = setup_mit_basis("http://127.0.0.1:1").await;
+    let admin = login_cookie(&u.app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&u.app, &admin).await;
+    let fid = benutzer_anlegen(&u.app, &admin, "frieda", "keine").await;
+    rolle_setzen(&u.app, &admin, einsatz, fid, "fuehrungspersonal").await;
+    let frieda = login_cookie(&u.app, "frieda", "friedapw1").await;
+    let warnungen = format!("/api/incidents/{einsatz}/weather/warnings");
+    let (status, json) = anfrage(&u.app, "GET", &warnungen, &frieda, None).await;
+    assert_eq!(status, StatusCode::OK, "{json:?}");
+    assert_eq!(json["eintraege"], json!([]));
+
+    let (status, _) = anfrage(
+        &u.app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/module-overrides/wetter-pegel"),
+        &admin,
+        Some(r#"{"sichtbar":false,"benoetigte_rolle":null}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = anfrage(&u.app, "GET", &warnungen, &frieda, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}

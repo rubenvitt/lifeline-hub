@@ -287,6 +287,45 @@ pub struct WetterWarnungen {
     pub abgelaufen: Vec<WetterWarnung>,
 }
 
+wire_enum! {
+    /// Wie eine festgehaltene Fassung endete (LLH-2621, Einsatzakte). Wire == `as_str()`.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+    pub enum WetterEndeArt {
+        /// Eine neuere Fassung desselben Ereignisses in derselben Warnzelle hat sie abgelöst.
+        Ersetzt => "ersetzt",
+        /// Vor ihrem Ende aus der Quelle verschwunden.
+        Aufgehoben => "aufgehoben",
+        /// Ihr Ende ist erreicht.
+        Abgelaufen => "abgelaufen",
+        /// Gilt noch; der Einsatz läuft.
+        GiltNoch => "gilt_noch",
+        /// Galt noch, als der Einsatz abgeschlossen wurde.
+        GaltBeiAbschluss => "galt_bei_abschluss",
+    }
+}
+
+/// Eine festgehaltene Fassung im Verlauf (LLH-2621).
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+pub struct WetterVerlaufEintrag {
+    /// Die Fassung samt Warnzelle und, falls aufgehoben oder ersetzt, `aufgehoben_at`.
+    pub warnung: WetterWarnung,
+    pub ende_art: WetterEndeArt,
+    /// Wann sie endete: Aufhebung oder Ersatz, sonst das erreichte Ende. RFC 3339 in UTC; fehlt
+    /// bei `gilt_noch` und `galt_bei_abschluss`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beendet_at: Option<String>,
+}
+
+/// Antwort von `GET /api/incidents/{id}/weather/warnings` (LLH-2621): alle Fassungen, die am
+/// Einsatz festgehalten sind, nach Beginn.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+pub struct WetterWarnungsverlauf {
+    /// Warnzelle der jüngsten Fassung; eine Fassung aus einer anderen Zelle nennt der Druck.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warnzelle_einsatzort: Option<String>,
+    pub eintraege: Vec<WetterVerlaufEintrag>,
+}
+
 /// Teil „Vorhersage“ der Wetter-Antwort.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct WetterVorhersageTeil {

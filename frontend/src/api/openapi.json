@@ -30167,6 +30167,17 @@
           }
         }
       },
+      "WetterEndeArt": {
+        "type": "string",
+        "description": "Wie eine festgehaltene Fassung endete (LLH-2621, Einsatzakte). Wire == `as_str()`.",
+        "enum": [
+          "ersetzt",
+          "aufgehoben",
+          "abgelaufen",
+          "gilt_noch",
+          "galt_bei_abschluss"
+        ]
+      },
       "WetterErgaenzung": {
         "type": "object",
         "description": "Werte aus einer anderen als der Station im Kopf (ergänzt über `fallback_source_ids` oder\nvon der genannten `source_id`), gruppiert je Station.",
@@ -30339,6 +30350,30 @@
           "kein_ort",
           "ausfall"
         ]
+      },
+      "WetterVerlaufEintrag": {
+        "type": "object",
+        "description": "Eine festgehaltene Fassung im Verlauf (LLH-2621).",
+        "required": [
+          "warnung",
+          "ende_art"
+        ],
+        "properties": {
+          "beendet_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Wann sie endete: Aufhebung oder Ersatz, sonst das erreichte Ende. RFC 3339 in UTC; fehlt\nbei `gilt_noch` und `galt_bei_abschluss`."
+          },
+          "ende_art": {
+            "$ref": "#/components/schemas/WetterEndeArt"
+          },
+          "warnung": {
+            "$ref": "#/components/schemas/WetterWarnung",
+            "description": "Die Fassung samt Warnzelle und, falls aufgehoben oder ersetzt, `aufgehoben_at`."
+          }
+        }
       },
       "WetterVorhersage": {
         "type": "object",
@@ -30519,6 +30554,28 @@
           },
           "zustand": {
             "$ref": "#/components/schemas/WetterTeilZustand"
+          }
+        }
+      },
+      "WetterWarnungsverlauf": {
+        "type": "object",
+        "description": "Antwort von `GET /api/incidents/{id}/weather/warnings` (LLH-2621): alle Fassungen, die am\nEinsatz festgehalten sind, nach Beginn.",
+        "required": [
+          "eintraege"
+        ],
+        "properties": {
+          "eintraege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WetterVerlaufEintrag"
+            }
+          },
+          "warnzelle_einsatzort": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Warnzelle der jüngsten Fassung; eine Fassung aus einer anderen Zelle nennt der Druck."
           }
         }
       },

@@ -2,7 +2,7 @@
 titel: Einsatz abschließen und Einsatzbericht
 gruppen: [fuehrung]
 reihenfolge: 610
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussDialog.tsx, frontend/src/pages/einsatzdaten/EinsatzWiedereroeffnenDialog.tsx, src/einsatz/abschluss.rs, src/einsatz/kontext.rs, frontend/src/pages/EinsatzberichtDruckPage.tsx, frontend/src/druck/einsatzbericht/Auswahlleiste.tsx, frontend/src/druck/einsatzbericht/auswahl.ts, frontend/src/druck/einsatzbericht/quellen.ts, frontend/src/druck/einsatzbericht/verdichtung.ts, frontend/src/pages/EinsatzakteDruckPage.tsx, frontend/src/druck/einsatzakte/quellen.ts, frontend/src/druck/einsatzakte/abruf.ts, src/routes/einsatzakte.rs, src/einsatzakte/mod.rs, frontend/src/personen/personenBilanz.ts, frontend/src/kraefte/kraefteBilanz.ts, frontend/src/components/instrument/diagramm/Bilanz.tsx, src/person/verbleib_repo.rs, frontend/src/einsatz/einsatzleiter.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz.rs, src/einsatz/repo.rs, src/einsatz/berechtigung.rs, src/einsatz/nachbereitung.rs, src/instanz/spiegel/uebernehmen.rs, src/lagebild_extern/mod.rs, src/helfer/einladung.rs]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussDialog.tsx, frontend/src/pages/einsatzdaten/EinsatzWiedereroeffnenDialog.tsx, src/einsatz/abschluss.rs, src/einsatz/kontext.rs, frontend/src/pages/EinsatzberichtDruckPage.tsx, frontend/src/druck/einsatzbericht/Auswahlleiste.tsx, frontend/src/druck/einsatzbericht/auswahl.ts, frontend/src/druck/einsatzbericht/quellen.ts, frontend/src/druck/einsatzbericht/verdichtung.ts, frontend/src/pages/EinsatzakteDruckPage.tsx, frontend/src/druck/einsatzakte/quellen.ts, frontend/src/druck/einsatzakte/abruf.ts, frontend/src/druck/einsatzakte/WetterwarnungsListe.tsx, src/routes/einsatzakte.rs, src/einsatzakte/mod.rs, frontend/src/personen/personenBilanz.ts, frontend/src/kraefte/kraefteBilanz.ts, frontend/src/components/instrument/diagramm/Bilanz.tsx, src/person/verbleib_repo.rs, frontend/src/einsatz/einsatzleiter.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz.rs, src/einsatz/repo.rs, src/einsatz/berechtigung.rs, src/einsatz/nachbereitung.rs, src/instanz/spiegel/uebernehmen.rs, src/lagebild_extern/mod.rs, src/helfer/einladung.rs]
 ---
 
 ## Überblick
@@ -207,7 +207,7 @@ Aufbewahrungsfrist abgelaufen“.
 
 ### Was die Einsatzakte enthält
 
-Das Druckstück hat sechs Kapitel, jedes beginnt auf einer neuen Seite mit eigenem Druckkopf:
+Das Druckstück hat sieben Kapitel, jedes beginnt auf einer neuen Seite mit eigenem Druckkopf:
 
 - **Einsatzbericht** mit allen Blöcken und allen drei Anlagen,
 - **Einsatztagebuch** mit allen Einträgen,
@@ -216,6 +216,12 @@ Das Druckstück hat sechs Kapitel, jedes beginnt auf einer neuen Seite mit eigen
   aufgehobene stehen darin,
 - **Einsatzbefehle** und **Lageberichte**, nur freigegebene, je Kette der jüngste Stand, mit
   ihren Bildanlagen.
+- **Amtliche Wetterwarnungen**, jede Fassung, die der Server während des Einsatzes festgehalten
+  hat, nach Beginn: Stufe, Ereignis und Zeitraum, darunter wie sie endete („abgelaufen“,
+  „aufgehoben …“, „ersetzt …“ durch eine neuere Fassung, „gilt noch“ oder „galt bei Abschluss
+  noch“), die Gemeinde, wenn sie nicht die des Einsatzorts ist, und Überschrift und Text der
+  Warnung. Anders als auf der Seite „Wetter & Pegel“ stehen auch ersetzte Fassungen darin. Eine
+  Warnung, die kam und ging, während kein Gerät den Einsatz offen hatte, fehlt.
 
 Ein Kapitel ohne Daten steht mit „keine Einträge“ da, ein im Einsatz ausgeblendetes Modul mit
 „nicht genutzt“. Bei einem laufenden Einsatz trägt jeder Druckkopf „Vorläufig – Einsatz läuft“.

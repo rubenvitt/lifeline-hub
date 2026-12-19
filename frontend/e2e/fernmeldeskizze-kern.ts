@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { lasseLosVersetzt } from './zug-kern';
 
 /**
  * Hilfen der Fernmeldeskizzen-Specs (LFH-893), geteilt von `fernmeldeskizze.spec.ts` und
@@ -104,17 +105,18 @@ export async function flaecheInsBild(page: Page) {
     .evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'nearest' }));
 }
 
-/** Ein Zug mit echten Zeigerereignissen in Schritten (dnd-kit startet erst nach 6 px). */
-export async function ziehe(
-  page: Page,
-  von: { x: number; y: number },
-  nach: { x: number; y: number },
-) {
+/**
+ * Ein Zug mit echten Zeigerereignissen in Schritten (dnd-kit startet erst nach 6 px), von der
+ * Mitte von `gezogen` nach `nach`. Losgelassen wird erst, wenn das Element dort steht: die Skizze
+ * legt am Versatz ab, den dnd-kit im Render nach der letzten Bewegung festhält (LLH-2617).
+ */
+export async function ziehe(page: Page, gezogen: Locator, nach: { x: number; y: number }) {
+  const von = await mitte(gezogen);
   await page.mouse.move(von.x, von.y);
   await page.mouse.down();
   await page.mouse.move(von.x + 10, von.y + 10, { steps: 4 });
   await page.mouse.move(nach.x, nach.y, { steps: 12 });
-  await page.mouse.up();
+  await lasseLosVersetzt(page, gezogen, von, { x: nach.x - von.x, y: nach.y - von.y });
 }
 
 /** Schlüssel aller Stichleitungen (`sg-<id>~<stelle>`), sortiert. */
