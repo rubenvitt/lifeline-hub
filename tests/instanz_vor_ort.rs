@@ -2421,10 +2421,9 @@ async fn das_neuaufloesen_laeuft_je_meldung_hoechstens_einmal() {
                 }
             },
         ));
-        let frei = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = frei.local_addr().unwrap();
-        drop(frei);
-        let _handle = tls_starten(nur_aussage, addr, cert.clone(), key.clone()).await;
+        let lauscher = lauscher();
+        let addr = lauscher.local_addr().unwrap();
+        let _handle = tls_starten(nur_aussage, lauscher, cert.clone(), key.clone()).await;
         adressen.push(format!("https://{addr}"));
     }
     exec(
