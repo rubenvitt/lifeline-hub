@@ -14,7 +14,8 @@ import { etbEintrag, lagebericht, person, rohBericht } from '../druck/einsatzber
 import EinsatzakteDruckPage from './EinsatzakteDruckPage';
 
 /**
- * Einsatzakte (LLH-1835, Spec `einsatzakte`): ein Druckstück aus sechs Kapiteln, vollständig oder
+ * Einsatzakte (LLH-1835, Spec `einsatzakte`): ein Druckstück aus sieben Kapiteln (das siebte,
+ * Amtliche Wetterwarnungen, seit LLH-2621), vollständig oder
  * gar nicht, Betroffene mit Namen über den protokollierten Abruf, nur freigegebene Dokumente.
  */
 
@@ -47,6 +48,54 @@ const befehl = (teil: Record<string, unknown>) => ({
   abschnitte: [{ schluessel: 'lage', text: 'Halle 3 brennt.' }],
   verteiler: [],
   ...teil,
+});
+
+/** LLH-2621: drei Fassungen, eine ersetzt, eine aus einer anderen Warnzelle. */
+const warnungsverlauf = () => ({
+  warnzelle_einsatzort: 'Musterstadt',
+  eintraege: [
+    {
+      warnung: {
+        stufe: 'maessig',
+        ereignis: 'STURMBÖEN',
+        ueberschrift: 'Amtliche WARNUNG vor STURMBÖEN',
+        beschreibung: 'Es treten Sturmböen um 70 km/h auf.',
+        handlungsempfehlung: 'Achten Sie auf herabstürzende Äste.',
+        beginn: '2026-03-28T22:00:00Z',
+        ende: '2026-03-29T06:00:00Z',
+        kennung: 'a1',
+        aufgehoben_at: '2026-03-28T23:00:00Z',
+        warnzelle: 'Musterstadt',
+      },
+      ende_art: 'ersetzt',
+      beendet_at: '2026-03-28T23:00:00Z',
+    },
+    {
+      warnung: {
+        stufe: 'schwer',
+        ereignis: 'ORKANARTIGE BÖEN',
+        ueberschrift: 'Amtliche UNWETTERWARNUNG vor ORKANARTIGEN BÖEN',
+        beschreibung: 'Es treten orkanartige Böen um 110 km/h auf.',
+        beginn: '2026-03-28T22:00:00Z',
+        ende: '2026-03-29T08:00:00Z',
+        kennung: 'a2',
+        warnzelle: 'Musterstadt',
+      },
+      ende_art: 'gilt_noch',
+    },
+    {
+      warnung: {
+        stufe: 'gering',
+        ereignis: 'FROST',
+        ueberschrift: 'Amtliche WARNUNG vor FROST',
+        ende: '2026-03-29T01:00:00Z',
+        kennung: 'b',
+        warnzelle: 'Gemeinde Nachbarort',
+      },
+      ende_art: 'abgelaufen',
+      beendet_at: '2026-03-29T01:00:00Z',
+    },
+  ],
 });
 
 /** Bedient jede Quelle der Akte; zählt die Aufrufe je Pfad. */
@@ -139,6 +188,7 @@ function quellen(freigaben = freigabenFixture()) {
       return HttpResponse.json(befehl({ id: Number(params.bid) }));
     }),
     http.get(`/api/incidents/${E}/orders/:bid/enclosures`, () => HttpResponse.json([])),
+    json('/weather/warnings', warnungsverlauf),
   );
   return { aufrufe, lageQuelle: wert<LageberichtQuelle>(roh, 'lageberichte') };
 }
@@ -165,7 +215,7 @@ const kapitel = () =>
   Array.from(document.querySelectorAll<HTMLElement>('[data-lfh="druck-kapitel"]'));
 
 describe('EinsatzakteDruckPage', () => {
-  it('druckt sechs Kapitel mit eigenem Druckkopf in einer Druckwurzel', async () => {
+  it('druckt sieben Kapitel mit eigenem Druckkopf in einer Druckwurzel', async () => {
     const { aufrufe } = quellen();
     rendere();
     await waitFor(() => expect(druckKnopf()).toBeEnabled());
@@ -179,6 +229,7 @@ describe('EinsatzakteDruckPage', () => {
       'Aufträge',
       'Einsatzbefehle',
       'Lageberichte',
+      'Amtliche Wetterwarnungen',
     ]);
     for (const k of kapitel()) expect(k.querySelector('[data-lfh="druckkopf"]')).not.toBeNull();
     // Betroffene mit Namen, genau ein protokollierter Abruf.
@@ -228,6 +279,58 @@ describe('EinsatzakteDruckPage', () => {
     expect(kapitel()[3]).toHaveTextContent('nicht genutzt');
     expect(kapitel()[4]).toHaveTextContent('nicht genutzt');
     expect(aufrufe.get('/auftraege')).toBeUndefined();
+  });
+
+  it('Amtliche Wetterwarnungen: alle Fassungen mit Ende-Art und Wortlaut, ohne Empfehlung', async () => {
+    const { aufrufe } = quellen();
+    rendere();
+    await waitFor(() => expect(druckKnopf()).toBeEnabled());
+    const k = kapitel()[6]!;
+    expect(aufrufe.get('/weather/warnings')).toBe(1);
+    expect(k).toHaveTextContent('3 Fassungen');
+    expect(k).toHaveTextContent('Nur während des Einsatzes abgerufene Warnungen');
+    const bloecke = Array.from(k.querySelectorAll<HTMLElement>('[data-lfh="akte-wetterwarnung"]'));
+    expect(bloecke).toHaveLength(3);
+    // Ersetzte Fassung bleibt mit Zeitpunkt; Wortlaut ohne Handlungsempfehlung.
+    expect(bloecke[0]).toHaveTextContent('Markantes Wetter · STURMBÖEN');
+    expect(bloecke[0]).toHaveTextContent(/ersetzt \S/);
+    expect(bloecke[0]).toHaveTextContent('Es treten Sturmböen um 70 km/h auf.');
+    expect(k).not.toHaveTextContent('herabstürzende Äste');
+    expect(bloecke[0]).not.toHaveTextContent('Warnzelle');
+    expect(bloecke[1]).toHaveTextContent('Unwetterwarnung · ORKANARTIGE BÖEN');
+    expect(bloecke[1]).toHaveTextContent('gilt noch');
+    expect(bloecke[1]).toHaveTextContent('Amtliche UNWETTERWARNUNG vor ORKANARTIGEN BÖEN');
+    // Ohne Beginn „ab Ausgabe“; abweichende Warnzelle steht dabei.
+    expect(bloecke[2]).toHaveTextContent('ab Ausgabe –');
+    expect(bloecke[2]).toHaveTextContent('abgelaufen');
+    expect(bloecke[2]).toHaveTextContent('Warnzelle: Gemeinde Nachbarort');
+  });
+
+  it('Amtliche Wetterwarnungen ohne Fassung: „keine Einträge“', async () => {
+    quellen();
+    server.use(
+      http.get(`/api/incidents/${E}/weather/warnings`, () => HttpResponse.json({ eintraege: [] })),
+    );
+    rendere();
+    await waitFor(() => expect(druckKnopf()).toBeEnabled());
+    expect(kapitel()[6]).toHaveTextContent('keine Einträge');
+  });
+
+  it('Wetter & Pegel ausgeblendet: Kapitel „nicht genutzt“, kein Abruf', async () => {
+    const { aufrufe } = quellen(
+      freigabenFixture({ 'wetter-pegel': { sichtbar: false, zugriff: false } }),
+    );
+    rendere();
+    await waitFor(() => expect(druckKnopf()).toBeEnabled());
+    expect(kapitel()[6]).toHaveTextContent('nicht genutzt');
+    expect(aufrufe.get('/weather/warnings')).toBeUndefined();
+  });
+
+  it('Wetter & Pegel gesperrt: keine Akte', async () => {
+    quellen(freigabenFixture({ 'wetter-pegel': { zugriff: false } }));
+    rendere();
+    expect(await screen.findByText('Kein Zugriff: Wetter & Pegel')).toBeInTheDocument();
+    expect(druckKnopf()).not.toBeInTheDocument();
   });
 
   it('scheitert ein Kapitel, ist Drucken gesperrt und das Kapitel genannt', async () => {

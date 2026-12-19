@@ -33,13 +33,15 @@ export const AKTE_MODULE = [
   'dokumente',
   'tiere',
   'unfallhilfsstellen',
+  // Kapitel Amtliche Wetterwarnungen (LLH-2621).
+  'wetter-pegel',
 ];
 
 /** Der Einsatzbericht der Akte: alle Blöcke samt Anlagen. */
 export const AKTE_BERICHT_BLOECKE: readonly BlockSchluessel[] = BLOECKE.map((b) => b.schluessel);
 
 export type KapitelSchluessel =
-  'bericht' | 'etb' | 'betroffene' | 'auftraege' | 'befehle' | 'lageberichte';
+  'bericht' | 'etb' | 'betroffene' | 'auftraege' | 'befehle' | 'lageberichte' | 'wetterwarnungen';
 
 export interface KapitelDef {
   schluessel: KapitelSchluessel;
@@ -56,6 +58,8 @@ export const KAPITEL: readonly KapitelDef[] = [
   { schluessel: 'auftraege', titel: 'Aufträge', modul: 'auftraege' },
   { schluessel: 'befehle', titel: 'Einsatzbefehle', modul: 'auftraege' },
   { schluessel: 'lageberichte', titel: 'Lageberichte', modul: 'lageberichte' },
+  // LLH-2621: alle festgehaltenen Fassungen der amtlichen Warnungen.
+  { schluessel: 'wetterwarnungen', titel: 'Amtliche Wetterwarnungen', modul: 'wetter-pegel' },
 ];
 
 export interface AkteFreigabe {

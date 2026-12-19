@@ -18,6 +18,7 @@ import Bloecke from '../druck/einsatzbericht/Bloecke';
 import { verdichteEinsatzbericht } from '../druck/einsatzbericht/verdichtung';
 import { akteZustand, ladeEinsatzakte, type DokumentMitAnlagen } from '../druck/einsatzakte/abruf';
 import AuftragsListe from '../druck/einsatzakte/AuftragsListe';
+import WetterwarnungsListe from '../druck/einsatzakte/WetterwarnungsListe';
 import {
   AKTE_BERICHT_BLOECKE,
   KAPITEL,
@@ -292,6 +293,27 @@ export default function EinsatzakteDruckPage() {
           />
         ) : (
           <NichtGenutzt kopf={kapitelKopf('Lageberichte')} />
+        ),
+      // LLH-2621: alle festgehaltenen Fassungen, auch die ersetzten. Festgehalten ist nur, was
+      // ein Gerät während des Einsatzes abgerufen hat; der Hinweis im Kopf sagt das.
+      wetterwarnungen: () =>
+        roh.wetterwarnungen.zustand === 'daten' ? (
+          <>
+            {kapitelKopf('Amtliche Wetterwarnungen', [
+              {
+                etikett: 'Umfang',
+                wert: `${roh.wetterwarnungen.daten.eintraege.length} Fassungen`,
+              },
+              { etikett: 'Hinweis', wert: 'Nur während des Einsatzes abgerufene Warnungen' },
+            ])}
+            {roh.wetterwarnungen.daten.eintraege.length === 0 ? (
+              <Vermerk text="keine Einträge" />
+            ) : (
+              <WetterwarnungsListe verlauf={roh.wetterwarnungen.daten} />
+            )}
+          </>
+        ) : (
+          <NichtGenutzt kopf={kapitelKopf('Amtliche Wetterwarnungen')} />
         ),
     };
     inhalt = (
