@@ -95,14 +95,14 @@
 - Create: `scripts/rueckmeldung/mail/package.json` (Skripte `ausrollen` = `wrangler deploy`, `buendeln` = `wrangler deploy --dry-run --outdir dist`), `pnpm-lock.yaml`, `pnpm-workspace.yaml` (`minimumReleaseAge: 1440`, `allowBuilds` esbuild/workerd), `wrangler.jsonc`, `.gitignore` (`dist/`, `node_modules/`)
 - Modify: `scripts/check-all.sh` (Schritt 8: beide neuen Tests), `scripts/check-deps.sh`, `scripts/check-karenzzeit.sh` und deren `.test.sh` (viertes Paket), `.github/dependabot.yml`, `scripts/AGENTS.md` („Rückmeldungen“), `docs/anwender/kapitel/rueckmeldung.md` („Was danach passiert“)
 
-- [ ] Paket anlegen, `mise exec -- pnpm -C scripts/rueckmeldung/mail install`, `buendeln` → `dist/worker.js` entsteht.
-- [ ] `scripts/check-deps.test.sh`, `scripts/check-karenzzeit.test.sh`, `scripts/check-karenzzeit.sh`, `scripts/check-deps.sh` → grün.
+- [x] Paket anlegen, `mise exec -- pnpm -C scripts/rueckmeldung/mail install`, `buendeln` → `dist/worker.js` entsteht.
+- [x] `scripts/check-deps.test.sh`, `scripts/check-karenzzeit.test.sh`, `scripts/check-karenzzeit.sh`, `scripts/check-deps.sh` → grün.
 - [ ] Doku-Wächter (`docs/anwender`) und `./scripts/check-all.sh --geaendert --ohne-e2e` → grün bzw. nur bekannte Umgebungsröte.
-- [ ] Commit `feat(rueckmeldung): Paket rueckmeldung-mail, Gates und Doku (LLH-2517)`.
+- [x] Commit `feat(rueckmeldung): Paket rueckmeldung-mail, Gates und Doku (LLH-2517)`.
 
 ### Task 5: Ausrollen und Nachweis (nach Rubens Token)
 
-- [ ] Bündel über den Cloudflare-Connector als Worker `rueckmeldung-mail` hochladen (Variable `ZUNDER_URL`, Secret `WEITERLEITEN_AN`).
+- [x] Bündel über den Cloudflare-Connector als Worker `rueckmeldung-mail` hochladen (Variable `ZUNDER_URL`, Secret `WEITERLEITEN_AN`).
 - [ ] Ruben trägt `ZUNDER_EINGANG_TOKEN` ein.
-- [ ] Routing-Regel rueckmeldung@ → Worker anlegen.
+- [x] Routing-Regel rueckmeldung@ → Worker anlegen.
 - [ ] Probemail + Antwort im Faden aus Fastmail; Aufgabe in LLHE und Köpfe prüfen; Bilder.
