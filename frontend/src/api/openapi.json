@@ -30418,6 +30418,13 @@
           "ueberschrift"
         ],
         "properties": {
+          "aufgehoben_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nur im Verlauf (`WetterWarnungen::abgelaufen`, LLH-2509): die Warnung verschwand vor ihrem\nEnde aus der Quelle, zu diesem Zeitpunkt (Abruf des ersten Stands ohne sie)."
+          },
           "ausgegeben": {
             "type": [
               "string",
@@ -30455,12 +30462,26 @@
               "null"
             ]
           },
+          "kennung": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kennung der Fassung bei der Quelle (`alert_id`, CAP-Kennung, LLH-2509). Eine neue Fassung\nderselben Warnung trägt eine neue Kennung."
+          },
           "stufe": {
             "$ref": "#/components/schemas/WetterWarnstufe"
           },
           "ueberschrift": {
             "type": "string",
             "description": "Überschrift, z. B. „Amtliche WARNUNG vor STURMBÖEN“ (`headline_de`)."
+          },
+          "warnzelle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nur im Verlauf: Warnzelle (Gemeinde), für die die Warnung galt."
           }
         }
       },
@@ -30471,6 +30492,13 @@
           "zustand"
         ],
         "properties": {
+          "abgelaufen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WetterWarnung"
+            },
+            "description": "Verlauf des Einsatzes (LLH-2509, `verlauf`): Warnungen, die während des Einsatzes galten\nund deren Ende verstrichen ist oder die aufgehoben wurden, die zuletzt beendete zuerst.\nUnabhängig vom Zustand des Abrufs; fehlt ohne Verlauf."
+          },
           "abgerufen_at": {
             "type": [
               "string",

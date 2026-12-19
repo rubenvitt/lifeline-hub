@@ -1921,8 +1921,11 @@ Seitenkopf, kein Einsatzort) gelten weiter. Herleitung:
   `wetter/wetterStand.ts`): was die App schon hat und dessen Ende verstrichen ist, fällt nicht
   heraus, sondern steht als dritte Gruppe unter „Gilt jetzt“ und „Angekündigt“, die zuletzt
   abgelaufene zuerst, ohne Stufenfarbe, mit „abgelaufen um …“. Gezählt, im Seitenkopf, im Alarm und
-  im Lagebericht nur geltende und angekündigte. Der Server liefert keine abgelaufenen
-  (`wetter::quelle::gueltige`); ein Verlauf je Einsatz ist LLH-2509.
+  im Lagebericht nur geltende und angekündigte. Dazu kommt der Verlauf des Einsatzes vom Server
+  (`warnungen.abgelaufen`, LLH-2509, `src/wetter/verlauf.rs`): was ein Gerät des Einsatzes gesehen
+  hat und inzwischen abgelaufen oder aufgehoben ist, auf jedem Gerät gleich und auch bei „Stand
+  unbekannt“. Eine eigene Kopie derselben Warnung (gleiche Kennung, `warnungKennung`) weicht ihm.
+  Aufgehobene stehen mit „aufgehoben um …“, eine andere Warnzelle als die heutige mit „für …“.
 - **Die Quellen nennt eine Zeile am Seitenende** (`Quellenzeile` in `wetter/WetterPaneele.tsx`),
   immer sichtbar: Pflicht nach den Nutzungsbedingungen, aber einmal je Seite, nicht je Paneel. Sie
   nennt Anbieter, keine Datenprodukte („SYNOP“, „MOSMIX“). Station und Entfernung stehen im Kopf

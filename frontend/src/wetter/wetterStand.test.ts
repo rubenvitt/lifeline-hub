@@ -6,6 +6,7 @@ import {
   messStand,
   teileWarnungen,
   teilStand,
+  warnungKennung,
 } from './wetterStand';
 
 const BERLIN = { zeitzone: 'Europe/Berlin' };
@@ -167,6 +168,38 @@ describe('teileWarnungen', () => {
     expect(abgelaufen.map((w) => w.id)).toEqual(['genau', 'b', 'a']);
     expect(giltJetzt.map((w) => w.id)).toEqual(['laeuft']);
     expect(angekuendigt.map((w) => w.id)).toEqual(['kommt']);
+  });
+
+  it('nimmt den Verlauf des Servers dazu; die eigene Kopie derselben Warnung weicht ihm (LLH-2509)', () => {
+    const iso = (ms: number) => new Date(JETZT + ms).toISOString();
+    // Eigene Kopie aus `daten`, Ende vor 10 min; der Server führt sie mit derselben Kennung.
+    const eigen = { id: 'eigen', kennung: 'k1', beginn: vor(240 * MIN), ende: iso(-10 * MIN) };
+    const server = { id: 'server', kennung: 'k1', beginn: vor(240 * MIN), ende: iso(-10 * MIN) };
+    // Aufgehoben vor 5 min, ihr Ende läge noch in der Zukunft: zählt mit der Aufhebung.
+    const aufgehoben = {
+      id: 'aufgehoben',
+      kennung: 'k2',
+      beginn: vor(240 * MIN),
+      ende: iso(120 * MIN),
+      aufgehoben_at: iso(-5 * MIN),
+    };
+    const frueh = { id: 'frueh', kennung: 'k3', beginn: vor(600 * MIN), ende: iso(-300 * MIN) };
+    const { giltJetzt, abgelaufen } = teileWarnungen([eigen], JETZT, [frueh, server, aufgehoben]);
+    expect(abgelaufen.map((w) => w.id)).toEqual(['aufgehoben', 'server', 'frueh']);
+    expect(giltJetzt).toEqual([]);
+  });
+
+  it('erkennt eine Warnung ohne Kennung der Quelle am Inhalt wie das Backend', () => {
+    const w = {
+      stufe: 'maessig',
+      ereignis: 'FROST',
+      beginn: '2026-12-19T00:00:00Z',
+      ende: '2026-12-19T08:00:00Z',
+    };
+    expect(warnungKennung(w)).toBe(
+      'inhalt:maessig|FROST|2026-12-19T00:00:00Z|2026-12-19T08:00:00Z',
+    );
+    expect(warnungKennung({ ...w, kennung: 'k' })).toBe('k');
   });
 });
 
