@@ -15,6 +15,7 @@ export type BlockSchluessel =
   | 'zeiten'
   | 'fuehrung'
   | 'kraefte'
+  | 'kraefteverlauf'
   | 'lage'
   | 'bilanz'
   | 'hilfeleistungen'
@@ -39,6 +40,8 @@ export const BLOECKE: readonly BlockDef[] = [
   { schluessel: 'zeiten', titel: 'Zeiten', standard: true },
   { schluessel: 'fuehrung', titel: 'Führung', standard: true },
   { schluessel: 'kraefte', titel: 'Kräfte', standard: true },
+  // LLH-2546: Stärke über die Zeit und Kommen/Gehen der Einheiten, nicht im Kurzbericht.
+  { schluessel: 'kraefteverlauf', titel: 'Kräfteverlauf', standard: true },
   { schluessel: 'lage', titel: 'Lage', standard: true },
   { schluessel: 'bilanz', titel: 'Bilanz', standard: true },
   // LLH-1575 (design.md D1): Zählungen eines Sanitätsdienstes, im Standardumfang.

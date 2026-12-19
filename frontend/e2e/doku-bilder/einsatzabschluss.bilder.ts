@@ -2,6 +2,7 @@ import {
   KONTEXTE,
   anmelden,
   demoEinsatz,
+  eintreffenVor,
   expect,
   fotografiere,
   fuelle,
@@ -16,6 +17,8 @@ import {
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep einsatzabschluss`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   bericht-bloecke.png   frontend/src/druck/einsatzbericht/Auswahlleiste.tsx
+ *   bericht-kraefteverlauf.png  frontend/src/druck/einsatzbericht/Bloecke.tsx (Block
+ *                         „Kräfteverlauf“, Bild aus frontend/src/kraefte/verlauf/VerlaufBild.tsx)
  *   abschluss-dialog.png  frontend/src/pages/einsatzdaten/EinsatzAbschlussDialog.tsx
  *                         (ListenAbschnitt aus components/instrument/ListenPaneel.tsx)
  *   wieder-oeffnen.png    frontend/src/pages/einsatzdaten/EinsatzWiedereroeffnenDialog.tsx
@@ -43,6 +46,48 @@ test.describe(KAPITEL, () => {
     await page.mouse.move(0, 0);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await fotografiere(bloecke, KAPITEL, 'bericht-bloecke');
+  });
+
+  test('Block „Kräfteverlauf“ im Einsatzbericht', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    // Demo-Lücke (D3): die Demo-Daten tragen keine Kräfte-Zeitachse. Wie im Kapitel „meldebild“
+    // Alarmierung und Eintreffen für drei Einheiten nachtragen; der Lauf hat eine eigene Temp-DB.
+    const jetzt = new Date();
+    const draht = (zeit: Date) => zeit.toISOString().slice(0, 19).replace('T', ' ');
+    const liste = await page.request.get(`/api/incidents/${demo.id}/units`);
+    expect(liste.ok(), `Einheiten: ${liste.status()}`).toBe(true);
+    const einheiten = (await liste.json()) as { id: number; name: string }[];
+    const nachtrag = async (name: string, art: string, zeit: Date) => {
+      const einheit = einheiten.find((e) => e.name === name);
+      expect(einheit, `Einheit „${name}“ im Demo-Einsatz`).toBeDefined();
+      await fuelle(page, 'post', `/api/incidents/${demo.id}/units/${einheit!.id}/timeline`, {
+        art,
+        zeitpunkt_at: draht(zeit),
+      });
+    };
+    await nachtrag(
+      'Sanitätszug Musterstadt',
+      'alarmierung',
+      new Date(jetzt.getTime() - 288 * 60_000),
+    );
+    await nachtrag('Sanitätszug Musterstadt', 'eintreffen', eintreffenVor(jetzt, 178));
+    await nachtrag('Rettungsstaffel', 'alarmierung', new Date(jetzt.getTime() - 287 * 60_000));
+    await nachtrag('Rettungsstaffel', 'eintreffen', eintreffenVor(jetzt, 179));
+    await nachtrag('Sanitätsgruppe UHS', 'eintreffen', eintreffenVor(jetzt, 175));
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/einsatzdaten/bericht?bloecke=kraefteverlauf`);
+    await expect(page.getByRole('button', { name: 'Drucken / als PDF' })).toBeEnabled({
+      timeout: 30_000,
+    });
+    const block = page.locator('[data-lfh="einsatzbericht-block-kraefteverlauf"]');
+    const ueberblick = block.locator(':scope > section').first();
+    await expect(
+      ueberblick.locator('[data-lfh="bericht-kraefteverlauf-bild"]').first(),
+    ).toBeVisible();
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await fotografiere(ueberblick, KAPITEL, 'bericht-kraefteverlauf');
   });
 
   test('Dialog „Einsatz abschließen“ mit den offenen Punkten', async ({ page }) => {

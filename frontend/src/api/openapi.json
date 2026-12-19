@@ -24668,7 +24668,8 @@
           "alarmmeldungen:write",
           "positionen:write",
           "rechner:use",
-          "meldungen:write"
+          "meldungen:write",
+          "einsaetze:list"
         ]
       },
       "ShellInfo": {

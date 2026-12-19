@@ -136,6 +136,14 @@
     max-width: none !important;
   }
 
+  /* Diagramme (ADR-0139) zeichnen in der am Bildschirm gemessenen Breite; das Drucklayout misst
+     nicht neu. Ein breiteres Bild schrumpft aufs Blatt statt am Rand abgeschnitten zu werden
+     (LLH-2546); viewBox hält das Seitenverhältnis. */
+  [data-lfh='druckwurzel'] svg.lfh-diagramm {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
   /* ---- Papier ist hell ----
      Im Nachtbetrieb stehen die Flächen INLINE fast schwarz, Browser drucken Hintergründe aber
      nicht — übrig bliebe weißer Text auf weißem Papier. `!important`, weil die Bausteine ihre

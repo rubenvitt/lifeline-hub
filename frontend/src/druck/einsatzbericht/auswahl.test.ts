@@ -15,12 +15,13 @@ import {
 const params = (s: string) => new URLSearchParams(s);
 
 describe('BLOECKE', () => {
-  it('Standardumfang sind die sieben Blöcke aus LFH-726 und die Hilfeleistungen nach der Bilanz', () => {
+  it('Standardumfang: die sieben Blöcke aus LFH-726, Hilfeleistungen nach der Bilanz, Kräfteverlauf nach Kräfte', () => {
     expect(STANDARDUMFANG).toEqual([
       'stammdaten',
       'zeiten',
       'fuehrung',
       'kraefte',
+      'kraefteverlauf',
       'lage',
       'bilanz',
       'hilfeleistungen',
@@ -83,7 +84,7 @@ describe('parseBerichtAuswahl', () => {
 });
 
 describe('istStandardumfang', () => {
-  it('erkennt genau die acht Standardblöcke', () => {
+  it('erkennt genau die neun Standardblöcke', () => {
     expect(istStandardumfang(STANDARDUMFANG)).toBe(true);
     expect(istStandardumfang(STANDARDUMFANG.filter((b) => b !== 'bilanz'))).toBe(false);
     expect(istStandardumfang([...STANDARDUMFANG, 'personal-kopf'])).toBe(false);

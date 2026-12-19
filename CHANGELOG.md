@@ -1,3 +1,39 @@
+## [1.0.0-alpha.242](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.241...v1.0.0-alpha.242) (2026-12-19)
+
+### Lageberichte und Einsatzabschluss
+
+- **Neuer Block „Kräfteverlauf“ im Einsatzbericht:** Er steht im Standardumfang direkt nach dem Block „Kräfte“. Im Kurzbericht ist er nicht enthalten, im Standardbericht lässt er sich abwählen.
+- **Inhalt des Blocks:**
+  - Überblick mit Zeitraum, Höchststand und Einheiten
+  - Diagramm wie die Darstellung „Verlauf“, bei vielen Einheiten in Stücken zu je 20 Einheiten
+  - Tabelle „Stärke je Stunde“ mit Beginn, jeder vollen Stunde und Ende
+  - Liste „Kommen und Gehen der Einheiten“, die älteste Bewegung steht oben, aufgelöste Einheiten erscheinen mit Namen
+- **Berechnung ohne Server:** Die Zahlen werden direkt in der Anwendung berechnet, der Block funktioniert daher auch offline.
+- **Druck:** Diagramme im Bericht werden auf A4-Breite begrenzt. Beim Drucken werden sie auf Blattbreite verkleinert und nicht mehr abgeschnitten.
+
+### Kräfte und Mittel
+
+- **Feste Legende im Kräfteverlauf:** Das Verlaufsdiagramm verwendet dieselbe Legende auch im Einsatzbericht.
+
+### Dokumentation
+
+- Das Kapitel zum Einsatzabschluss beschreibt den neuen Ablauf und enthält neue Abbildungen in hellem und dunklem Design.
+
+## [1.0.0-alpha.241](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.240...v1.0.0-alpha.241) (2026-12-19)
+
+### Schnittstellen für Fremdsysteme
+
+- **Einsatzliste der Organisation:** Fremdsysteme können jetzt die laufenden Einsätze der eigenen Organisation abrufen (`GET /api/v1/organization/incidents`). Dafür gibt es das neue Zugriffsrecht `einsaetze:list`, das keinen Bezug zu einem einzelnen Einsatz hat.
+- **Umfang der Liste:** Sie enthält alle laufenden, nicht gelöschten Einsätze der Organisation des Zugangs, auch Übungen und Spiegel. Je Einsatz werden nur die Kopfdaten geliefert: Kennung, Einsatznummer, Bezeichnung, Stichwort, Einsatzart und Beginn. Ereignisse werden nicht übertragen, und eine Freigabe ist dafür nicht nötig.
+- **Spiegel mit beendetem Abgleich:** Solche Spiegel erscheinen nicht in der Liste. Am Hub würden sie sonst dauerhaft als „laufend“ gelten.
+- **Einsatznummer:** Die Einsatznummer ist ein Freitextfeld und nicht zwingend eindeutig. Fremdsysteme sollten sie daher nicht als alleinigen Schlüssel verwenden. Der Hinweis steht im OpenAPI-Dokument der Liste.
+- **Bestehende Rechte unverändert:** `einsaetze:read` und die Freigabe von Einsätzen funktionieren wie bisher.
+
+### Verwaltung
+
+- Das neue Recht `einsaetze:list` kann in der Verwaltung für Zugänge von Fremdsystemen vergeben werden.
+- Referenz-Client und Kommandozeile unterstützen den Abruf der Einsatzliste.
+
 ## [1.0.0-alpha.240](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.239...v1.0.0-alpha.240) (2026-12-19)
 
 ### Wichtige Änderungen

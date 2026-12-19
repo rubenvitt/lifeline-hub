@@ -55,6 +55,7 @@ describe('QUELLEN', () => {
       'Zeiten',
       'Führung',
       'Kräfte',
+      'Kräfteverlauf',
       'Lage',
       'Bilanz',
       'Hilfeleistungen',
@@ -76,11 +77,11 @@ describe('berichtFreigabe', () => {
     expect(f.gesperrteModule).toEqual([]);
   });
 
-  it('der Standardumfang ruft jede Quelle ab außer denen nur für Einheiten- und Material-Anlage', () => {
+  it('der Standardumfang ruft jede Quelle ab außer denen nur für die Material-Anlage', () => {
     const f = berichtFreigabe(freigabenFixture());
     const nicht = Object.entries(f.je).filter(([, z]) => z !== 'abrufen');
+    // Aufgelöste Einheiten liest seit LLH-2546 auch der Kräfteverlauf.
     expect(nicht).toEqual([
-      ['einheitenAufgeloest', 'nicht-gewaehlt'],
       ['material', 'nicht-gewaehlt'],
       ['materialEntlassen', 'nicht-gewaehlt'],
     ]);

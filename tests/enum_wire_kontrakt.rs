@@ -790,6 +790,7 @@ fn serde_wire_gleich_as_str() {
         PositionenWrite => "positionen:write",
         RechnerUse => "rechner:use",
         MeldungenWrite => "meldungen:write",
+        EinsaetzeList => "einsaetze:list",
     });
     enum_wire!(lifeline_hub::public_api::scope::ZugangZustand {
         Wartet => "wartet",

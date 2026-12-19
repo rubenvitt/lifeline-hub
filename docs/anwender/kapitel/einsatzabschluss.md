@@ -12,8 +12,8 @@ Dialog, was noch offen ist, und verlangt die Einsatznummer oder die Bezeichnung 
 Danach ist er schreibgeschützt: niemand legt mehr Einträge an oder berichtigt sie. War es der
 falsche Einsatz oder zu früh, öffnen Einsatzverwaltung und System-Admins der Organisation ihn binnen
 24 Stunden mit Grund wieder. Der Einsatzbericht fasst den Einsatz zum Drucken oder als PDF
-zusammen, aus Stammdaten, Zeiten, Führung, Kräften, Lage, Bilanz, Hilfeleistungen und einem
-Auszug des Einsatztagebuchs. Er lässt sich jederzeit erzeugen, auch während der Einsatz noch
+zusammen, aus Stammdaten, Zeiten, Führung, Kräften, Kräfteverlauf, Lage, Bilanz, Hilfeleistungen
+und einem Auszug des Einsatztagebuchs. Er lässt sich jederzeit erzeugen, auch während der Einsatz noch
 läuft. Für den Auftraggeber eines Sanitätsdienstes gibt es einen Kurzbericht ohne
 Einsatztagebuch und ohne Anlagen. Für die Übergabe an die Einsatzleitung sichert die Einsatzakte
 das ganze Einsatzgeschehen in einem Zug: ein Druckstück und ein ZIP mit allen Anhängen und
@@ -44,6 +44,18 @@ holt den aktuellen Stand, „Zurück zu den Einsatzdaten“ verlässt die Drucka
 3. Bei Bedarf eine Anlage dazunehmen, etwa „Anlage Materialverbrauch“. Der Kopf nennt dann die
    gewählten Blöcke als „Auswahl“.
 4. „Drucken / als PDF“ wählen.
+
+### Nur den Kräfteverlauf drucken
+
+1. Die Druckansicht wie oben öffnen.
+2. Unter „Blöcke“ alle Blöcke außer „Kräfteverlauf“ abwählen. Der Kopf nennt als Umfang
+   „Auswahl: Kräfteverlauf“.
+
+   ![Block „Kräfteverlauf“ im Einsatzbericht: Zeitraum, Höchststand, Bild der Stärke und der Einheiten](../bilder/einsatzabschluss/bericht-kraefteverlauf.png)
+
+3. „Drucken / als PDF“ wählen.
+
+Was der Block zeigt, steht unter „Der Kräfteverlauf im Bericht“.
 
 ### Einsatzakte sichern
 
@@ -254,6 +266,28 @@ Versorgung“, im Block „Kräfte“ unter „Bilanz der Personen“ die Kräft
 im Einsatz“, mit Stand Druckzeitpunkt, nach dem Abschluss höchstens dem Abschluss. Jede Säule trägt
 Wort und Zahl, die Teile der letzten Säule stehen in einer Zeile darunter. „Personen im Einsatz“
 zählt Personen; die Zeile „Stärke“ darüber ist die Stärke der Einheiten und kann davon abweichen.
+
+### Der Kräfteverlauf im Bericht
+
+Der Block „Kräfteverlauf“ zeigt die Stärke über den ganzen Einsatz und das Kommen und Gehen der
+Einheiten, mit denselben Zahlen wie die Ansicht „Verlauf“ unter „Kräfte“ (siehe
+[Kräfte und Kräfte-Zeitachse](meldebild.md)):
+
+- unter „Stärke über die Zeit“ den Zeitraum von der ersten Alarmierung bis zum Abschluss (bei
+  einem laufenden Einsatz bis zum Stand), den Höchststand mit Uhrzeit und die Zahl der Einheiten,
+  darunter das Bild: oben die Stärke, hell darunter die Kräfte vor Ort, je Einheit eine Zeile mit
+  „alarmiert“ und „vor Ort“ und dem Ende, etwa „abgelöst 13:30“. Bei mehr als 20 Einheiten steht
+  das Bild in mehreren Stücken mit je eigener Zeitleiste untereinander.
+- unter „Stärke je Stunde“ eine Zeile für den Beginn, jede volle Stunde und das Ende: Stärke, vor
+  Ort, alarmiert und Einheiten.
+- unter „Kommen und Gehen der Einheiten“ jede Alarmierung, jedes Eintreffen, jede Ablösung und
+  Entlassung, älteste zuerst, mit dem Sprung der Personen und der Stärke danach. Aufgelöste
+  Einheiten stehen mit „(aufgelöst)“.
+
+Die Stärke zählt Personen ab ihrer Alarmierung; Personen ohne Einheit zählen mit, haben aber keine
+eigene Zeile. Der Block braucht das Recht an den Modulen Einheiten und Personal. Ist Personal im
+Einsatz ausgeblendet, fehlt die Stärke, und „Personal in diesem Einsatz nicht genutzt“ steht an
+ihrer Stelle. Im Kurzbericht steht der Block nicht.
 
 ### Stand, Anlagen und Adresse
 

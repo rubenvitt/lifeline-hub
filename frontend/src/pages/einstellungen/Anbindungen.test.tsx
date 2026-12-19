@@ -205,6 +205,28 @@ describe('Anbindungen (LLH-1652)', () => {
     expect(screen.getByRole('link', { name: 'Anbindungen' })).toBeInTheDocument();
   });
 
+  it('bietet „Laufende Einsätze auflisten“ als eigenes Recht an (LLH-2564)', async () => {
+    const aufrufe = stelleBereit([]);
+    const user = userEvent.setup();
+    renderSeiten();
+    await screen.findByText('Noch keine Anbindung');
+    await user.click(screen.getByRole('button', { name: /Anbindung anlegen/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Anbindung anlegen' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Schichtplanung');
+    const recht = within(dialog).getByRole('checkbox', { name: /Laufende Einsätze auflisten/ });
+    expect(recht).toBeEnabled();
+    await user.click(recht);
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen und Code zeigen' }));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([
+        {
+          pfad: 'anlegen',
+          body: { name: 'Schichtplanung', scopes: ['einsaetze:list'], gueltig_bis: null },
+        },
+      ]),
+    );
+  });
+
   it('verlangt beim Anlegen mindestens ein Recht', async () => {
     const aufrufe = stelleBereit([]);
     const user = userEvent.setup();
