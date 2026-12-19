@@ -58,7 +58,7 @@ frühere Stände wieder. Ohne Einsatz gibt es eine reine Ansichtskarte, die
    weit ins Bild, ohne zu zoomen. Eine Zeile der Liste fliegt die Karte zum Objekt und zoomt dabei
    nur heran, nie heraus.
 
-   ![Objektliste mit Suchfeld, „Nicht verortet 30“, dem Einsatzort und der aufgeklappten Gruppe „Einheiten 4/6“](../bilder/lagekarte/objektliste.png)
+   ![Objektliste mit Suchfeld, „Nicht verortet 43“, dem Einsatzort und der aufgeklappten Gruppe „Einheiten 4/11“](../bilder/lagekarte/objektliste.png)
 
 2. Mit „Ebenen“ oder „Objekte“ bleibt das Objekt gewählt, „Auswahl“ holt es zurück.
 3. „Zurück zu Objekte“ (oder „Zurück zu Ebenen“) wählen oder Esc drücken: Die Auswahl ist
