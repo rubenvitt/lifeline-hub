@@ -4,9 +4,9 @@
 # selbst. Was die Zahl trotzdem tragen muss, weil ein anderes Werkzeug sie liest, prüft dieses
 # Skript gegen den Block:
 #
-#   - `packageManager` in package.json, frontend/package.json und website/package.json
-#     (corepack, pnpm)
-#   - `engines.node` in denselben drei package.json (pnpm prüft die Node-Version)
+#   - `packageManager` in package.json, frontend/package.json, website/package.json und
+#     scripts/rueckmeldung/mail/package.json (corepack, pnpm)
+#   - `engines.node` in denselben package.json (pnpm prüft die Node-Version)
 #   - website/.node-version: Cloudflare Pages baut die Website mit der Node-Version aus dieser
 #     Datei und liest `engines` nicht (LLH-1884; ohne Datei nahm es seine Vorgabe 22.x)
 #   - der Devcontainer holt Node/pnpm über mise (kein Node-Feature, kein corepack; LLH-2355)
@@ -96,7 +96,11 @@ pruefe_gleich() { # <beschreibung> <soll> <ist>
   fi
 }
 
-for paket in package.json frontend/package.json website/package.json; do
+# Der Mail-Worker (LLH-2517) nur, wenn es ihn gibt; dass sein Paket fehlt, melden Audit und
+# Karenzzeit (scripts/check-deps.sh, scripts/check-karenzzeit.sh).
+pakete=(package.json frontend/package.json website/package.json)
+[ -f "$ROOT/scripts/rueckmeldung/mail/package.json" ] && pakete+=(scripts/rueckmeldung/mail/package.json)
+for paket in "${pakete[@]}"; do
   pruefe_gleich "$paket packageManager" "pnpm@$PNPM" "$(json_wert "$ROOT/$paket" packageManager)"
   pruefe_gleich "$paket engines.node" "$NODE" "$(json_wert "$ROOT/$paket" $'engines\x1fnode')"
 done
@@ -232,7 +236,10 @@ if [ -d "$ROOT/.github/workflows" ]; then
   done
 fi
 
-# Harte Zahlen. Der Guard und sein Selbsttest nennen die Muster selbst und sind ausgenommen.
+# Harte Zahlen. Der Guard und sein Selbsttest nennen die Muster selbst und sind ausgenommen,
+# ebenso Lockfiles und installierte Pakete eines Pakets unter scripts/ (Mail-Worker, LLH-2517):
+# pnpm schreibt dort `pnpm@<zahl>` aus `packageManager` selbst; dessen package.json prüft die
+# Schleife oben gegen mise.toml.
 suchorte=()
 for ort in scripts .github README.md .claude/skills; do
   [ -e "$ROOT/$ort" ] && suchorte+=("$ROOT/$ort")
@@ -240,7 +247,9 @@ done
 # Ohne Suchort kein grep: ein `grep -r` ohne Pfad durchsuchte still das aktuelle Verzeichnis.
 treffer=""
 [ ${#suchorte[@]} -gt 0 ] && treffer="$(grep -rnE '(^|[^[:alnum:]_/-])(node|pnpm)@[0-9]|actions/setup-node' "${suchorte[@]}" \
-  --exclude=check-toolversionen.sh --exclude=check-toolversionen.test.sh 2>/dev/null || true)"
+  --exclude=check-toolversionen.sh --exclude=check-toolversionen.test.sh \
+  --exclude=pnpm-lock.yaml --exclude-dir=node_modules 2>/dev/null \
+  | grep -v "^$ROOT/scripts/rueckmeldung/mail/package.json:" || true)"
 if [ -n "$treffer" ]; then
   melde "harte Node-/pnpm-Version außerhalb von mise.toml — stattdessen \`mise exec -- …\` bzw."
   echo "        \`jdx/mise-action\` ohne \`install_args\`:" >&2

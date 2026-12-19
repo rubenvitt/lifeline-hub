@@ -61,7 +61,7 @@ Adresse des Servers. Alles Weitere steht nur in der E-Mail, wenn es dort eingetr
 
 ### Was danach passiert
 
-Die Entwicklung übernimmt jede Rückmeldung von Hand in ihre Aufgabenliste. Rückfragen und
+Jede Rückmeldung landet automatisch in der Aufgabenliste der Entwicklung. Rückfragen und
 Antworten kommen per E-Mail an die Absenderadresse. Ergänzungen gehen als Antwort auf dieselbe
 E-Mail, nicht als neue Rückmeldung.
 

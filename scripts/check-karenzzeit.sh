@@ -3,7 +3,8 @@
 # ein Paket führt, das jünger als `minimumReleaseAge` ist. Cloudflare baut die Website mit genau
 # dieser Regel; die PR-CI installiert aber nur `frontend/`, und so mergte am 13.11.2026 ein
 # Dependabot-Bump, an dem danach jeder Vorschau-Bau scheiterte. Dieser Schritt stellt dieselbe
-# Frage für alle drei Pakete (`website/`, `frontend/`, Wurzelpaket) an jedem PR.
+# Frage für alle Pakete (`website/`, `frontend/`, Wurzelpaket, Mail-Worker
+# `scripts/rueckmeldung/mail/`) an jedem PR.
 #
 # Das Urteil fällt pnpm selbst (`install --frozen-lockfile --lockfile-only`: prüft das Lockfile
 # gegen die Regeln, lädt kein Paket, braucht aber Netz für die Veröffentlichungszeiten). Keine
@@ -29,8 +30,9 @@ PNPM="mise exec -- pnpm"
 # Die Karenzzeit in Minuten; dieselbe Zahl steht in jeder pnpm-workspace.yaml.
 KARENZ_MINUTEN=1440
 
-# Paketverzeichnis relativ zur Wurzel („." ist das Wurzelpaket mit semantic-release).
-PAKETE=(website frontend .)
+# Paketverzeichnis relativ zur Wurzel („." ist das Wurzelpaket mit semantic-release,
+# `scripts/rueckmeldung/mail` der Mail-Worker aus LLH-2517).
+PAKETE=(website frontend . scripts/rueckmeldung/mail)
 DATEIEN=(package.json pnpm-lock.yaml pnpm-workspace.yaml)
 
 anzeige() { # <paket> <datei> -> Pfad relativ zur Wurzel

@@ -1,0 +1,11 @@
+# Eigenes Paket des Mail-Workers (LLH-2517); Audit und Karenzzeit prüfen es wie website/ und
+# frontend/ (PAKETE in scripts/check-deps.sh und scripts/check-karenzzeit.sh).
+
+# Bauskripte nur für das, was wrangler zum Bündeln und für die lokale Laufzeit braucht.
+allowBuilds:
+  esbuild: true
+  workerd: true
+  sharp: false
+
+# Karenzzeit für frisch veröffentlichte Pakete (LLH-1884): 1440 Minuten = 24 Stunden. Nicht senken.
+minimumReleaseAge: 1440
