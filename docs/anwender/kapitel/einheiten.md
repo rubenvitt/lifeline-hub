@@ -128,8 +128,13 @@ Für Einsatzverwaltung und Führungspersonal:
    daneben „unterbesetzt“ oder „Soll erfüllt“.
 5. Unter „Qualifikationssoll“ mit „Qualifikation fordern“ festlegen, welche Qualifikationen die
    Einheit mindestens braucht. Ohne eigenes gilt das des Einheitstyps und trägt „(Vorgabe)“;
-   alle Zeilen entfernt heißt zurück zum Einheitstyp. Ob es gedeckt ist, zeigt im Reiter
-   „Besatzung“ die Zeile „Qualifikation“ mit Ist und Soll; ein ungedecktes Soll trägt „fehlt“.
+   alle Zeilen entfernt heißt zurück zum Einheitstyp. Darunter steht je Forderung „gedeckt“
+   oder, wie viele fehlen, etwa „Notfallsanitäter 1 fehlt“. Im Reiter „Besatzung“ zeigt die
+   Zeile „Qualifikation“ dasselbe als Zahl, gedeckt gegen Soll („Sanitäter 2/2“); ein
+   ungedecktes Soll trägt „fehlt“. Eine höhere Qualifikation deckt eine geforderte niedrigere,
+   etwa ein Notfallsanitäter einen Sanitäter, jede Person aber nur eine Forderung. Mit
+   unterstellten Einheiten zählt deren Personal mit, wie bei der Stärke, und es steht
+   „kumuliert“ dabei.
 6. Hat die Einheit kein Fahrzeug, steht „Status“ oben bei den Feldern des Arbeitsplatzes, in
    jedem Reiter: dort den Status wählen; „kein Status“ nimmt ihn zurück. Unten erscheint kurz „Rettungsstaffel: S2 → S3 · Rückgängig“, auch auf der Seite
    „Kräfte“. „Rückgängig“ stellt den Status mit seiner alten „seit“-Zeit her, auch nach
@@ -557,9 +562,12 @@ solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
 - **Zählen:** Hunde zählen nicht in die Stärke; sie zählt nur das Personal. Wie viele Teams im
   Einsatz sind, zeigt die Zahl der Trupps mit der Fachaufgabe „Rettungshunde“ in der Gliederung,
   ihre Sparte steht im Namen. Das Qualifikationssoll des Trupps nennt die geforderte Sparte; ob
-  sie gedeckt ist, zeigt im Arbeitsplatz unter der Besatzung die Zeile „Qualifikation“ mit Ist
-  und Soll, ein ungedecktes Soll mit „fehlt“, ebenso ein Block im Schichtplan, der das
-  Qualifikationssoll übernimmt (Kapitel [Ablösung](abloesung.md)).
+  sie gedeckt ist, steht in den Kopfdaten unter dem Soll („Rettungshundeführer Fläche
+  gedeckt“) und im Reiter „Besatzung“ in der Zeile „Qualifikation“ („1/1“, sonst mit „fehlt“),
+  ebenso an einem Block im Schichtplan, der das Qualifikationssoll übernimmt (Kapitel
+  [Ablösung](abloesung.md)). Fordert eine Rettungshundegruppe mit unterstellten Trupps etwa
+  3 „Rettungshundeführer Fläche“, zählen die Hundeführer aller Trupps mit, und dort steht
+  „3/3“ für drei Flächenteams.
 - **Zeichen:** Die Fachaufgabe „Rettungshunde“ zeichnet das Zeichen der biologischen Ortung,
   im Kopf der Einheit, auf der Tafel und auf der Lagekarte. Die Größe „Trupp“ zeichnet
   die App nur, wenn der Typ genau „Trupp“ heißt; ein Typ „Rettungshundetrupp“ zeichnete keine
