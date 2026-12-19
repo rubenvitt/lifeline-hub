@@ -57,6 +57,7 @@ pub const GESPIEGELT: &[Gespiegelt] = &[
     g("karten_ansicht", K::Lage),
     g("lage_snapshot", K::Lage),
     g("einsatz_pegel", K::Lage),
+    g("einsatz_wetterwarnung", K::Lage),
     g("einsatz_schaden", K::Lage),
     g("einsatz_tier", K::Lage),
     // Kräfte

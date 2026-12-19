@@ -2,7 +2,7 @@
 titel: Instanzkopplung
 gruppen: [alle, administration]
 reihenfolge: 690
-quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/spiegel/, frontend/src/instanz/instanzText.ts, frontend/src/instanz/herkunft.tsx, frontend/src/api/instanz.ts, src/routes/instanz.rs, src/instanz/mod.rs, src/instanz/melden.rs, src/helfer/vermittlung/, src/instanz/repo.rs, src/instanz/stammdaten/, src/instanz/spiegel/, src/einsatz/nummer.rs, src/error.rs, src/auth/unterschrift/repo.rs, src/routes/auth.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/instanz/FuehrungHinweisband.tsx, frontend/src/instanz/IosPushHubBand.tsx, frontend/src/instanz/EinsaetzeBeimGegenueber.tsx, frontend/src/components/nurAnsicht.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/fuehrung.ts, src/instanz/fuehrung/, src/routes/fuehrung.rs, src/instanz/entdeckung.rs, src/instanz/zertifikat.rs, frontend/src/instanz/fuehrungText.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/einsatz/spiegel/abgelehnteAntraege.ts, src/einsatz/kontext.rs, src/benachrichtigung/text.rs, src/geraet/mod.rs, src/routes/leitung_freigabe.rs]
+quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/spiegel/, frontend/src/instanz/instanzText.ts, frontend/src/instanz/herkunft.tsx, frontend/src/api/instanz.ts, src/routes/instanz.rs, src/instanz/mod.rs, src/instanz/melden.rs, src/helfer/vermittlung/, src/instanz/repo.rs, src/instanz/stammdaten/, src/instanz/spiegel/, src/einsatz/nummer.rs, src/error.rs, src/auth/unterschrift/repo.rs, src/routes/auth.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/instanz/FuehrungHinweisband.tsx, frontend/src/instanz/IosPushHubBand.tsx, frontend/src/instanz/EinsaetzeBeimGegenueber.tsx, frontend/src/components/nurAnsicht.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/fuehrung.ts, src/instanz/fuehrung/, src/routes/fuehrung.rs, src/instanz/entdeckung.rs, src/instanz/zertifikat.rs, frontend/src/instanz/fuehrungText.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/einsatz/spiegel/abgelehnteAntraege.ts, src/einsatz/kontext.rs, src/benachrichtigung/text.rs, src/geraet/mod.rs, src/routes/leitung_freigabe.rs, src/einsatz/abraeumen.rs]
 ---
 
 ## Überblick
@@ -18,7 +18,9 @@ Installation angelegt wurde, erscheint an der anderen als **Spiegel**. Der Spieg
 ein eigener Einsatz, mit Seiten, Druck und Suche. Geändert wird er nur dort, wo er geführt wird,
 ohne Führung je Einsatz also dort, wo er angelegt wurde. Am Spiegel wird nicht geschrieben,
 sondern **beantragt**. Ist die **Führung je Einsatz** eingeschaltet, kann die Führung wechseln:
-wer sie abgibt, hat den Einsatz danach als Spiegel; wer sie bekommt, schreibt ihn weiter.
+wer sie abgibt, hat den Einsatz danach als Spiegel; wer sie bekommt, schreibt ihn weiter. Wer
+einen Einsatz vom Anlegen bis zur Verwahrung führt, fasst „Wer führt wann“ unter Hintergrund
+zusammen.
 
 Die Seite „Instanzkopplung“ in der Verwaltung unter „Einstellungen“ zeigt diese Installation
 mit ihrem **Fingerabdruck**, die gekoppelten Installationen und die **Unterschriftsschlüssel**
@@ -296,6 +298,46 @@ Installation nicht mehr gekoppelt ist (Widerruf bei ausgeschalteter Führung je 
    das Hinweisband verschwindet, und der Einsatz ist wieder schreibbar.
 
 ## Hintergrund
+
+### Wer führt wann
+
+![Skizze: Ein Einsatz über die Zeit, an Hub und ELW. Angelegt am ELW, führt der ELW ihn, und der Hub hat den Spiegel. Reißt die Verbindung, ändert sich nichts: Der ELW schreibt weiter, Anträge am Hub warten. Stattdessen kann der Hub die Führung per Notübernahme übernehmen. Abgeschlossen wird am ELW, der Spiegel bekommt den Abschluss mit dem nächsten Abgleich. Nach der Nachbereitung übergibt der ELW den Einsatz dem Hub zur Verwahrung: Der Hub führt ihn dann endgültig, und der ELW löscht seinen.](../bilder/instanzkopplung/skizze-wer-fuehrt-wann.png)
+
+Jeder Einsatz einer gekoppelten Organisation hat genau eine führende Installation. Nur sie
+schreibt ihn; an der anderen ist er ein Spiegel, an dem gelesen und beantragt wird.
+
+- **Normalbetrieb:** Wer einen Einsatz anlegt, führt ihn, am ELW wie am Hub. Eine Vorgabe „der
+  Hub führt“ gibt es nicht. Mit eingeschalteter Führung je Einsatz lässt sich die Führung
+  übergeben oder anfragen.
+- **Verbindung reißt:** Von selbst ändert sich nichts. Die führende Installation schreibt weiter;
+  der Spiegel bleibt gesperrt und zeigt „keine Verbindung seit …“, Anträge warten ohne Frist bis
+  zum nächsten Abgleich.
+- **Notübernahme:** nur am Spiegel und nur mit eingeschalteter Führung je Einsatz. Gegen den ELW
+  braucht sie die Unterschrift eines Admins oder den Code, den der ELW mit „Führung per Code
+  abgeben“ erzeugt hat, gegen den Hub nur einen Grund. Die übernehmende Installation führt
+  sofort. Die abgelöste schreibt weiter, bis dort jemand „Übernahme bestätigen“ oder
+  „Widersprechen“ wählt; was sie seit der Bruchstelle geschrieben hat, hebt sie als „nicht
+  übernommen“ auf.
+- **Abschluss:** Abgeschlossen wird an der führenden Installation, nach einer Notübernahme also an
+  der übernehmenden. Der Spiegel bekommt den Abschluss mit dem nächsten Abgleich.
+- **Verwahrung:** Nach der Nachbereitung übergibt der ELW die Einsätze, die er führt, dem Hub; der
+  Hub führt sie dann endgültig, und der ELW löscht seine. Spiegel von Einsätzen, die der Hub
+  führt, löscht der ELW nach der Nachbereitung, sobald nichts mehr „nicht übernommen“ ist. Über
+  eine Direktkopplung vor Ort gibt es keine Verwahrung.
+
+Dabei gilt:
+
+- Die Führung je Einsatz wirkt nur, wenn `LIFELINE_FUEHRUNG` an beiden Installationen an ist. Ob
+  sie beim Gegenüber an ist, zeigt die Kopplung.
+- Beide Installationen brauchen denselben Softwarestand; sonst wechselt die Führung nicht, und die
+  Kopplung zeigt „Update nötig“ oder „… braucht ein Update für den Führungswechsel vor Ort“.
+- Konten werden nie still zusammengeführt. Ein gleichnamiges Konto am ELW löst der System-Admin
+  dort (Ablauf „Gleichnamiges Konto am ELW“); ein Konto, das es nur an der beantragenden
+  Installation gibt, lehnt die führende mit „Konto am Führer unbekannt.“ ab.
+- Nachreichen lassen sich nur ETB-Einträge, Meldungen und Personen samt den Einträgen an ihnen,
+  und nur, solange der Einsatz läuft. Alles andere (Kräfte, Lagekarte, Aufträge …) bleibt zum
+  Lesen und Verwerfen; die führende Installation erfasst es bei Bedarf neu. Darum die Liste „Nicht
+  übernommen“ vor dem Abschluss klären.
 
 ### Wer sich bei wem meldet
 

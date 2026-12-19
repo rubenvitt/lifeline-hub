@@ -2,7 +2,6 @@ import type {
   GefahrBewertung,
   Gefahrengebiet,
   Gefahrentyp,
-  LageberichtKopf,
   Person,
   Schaden,
   Sichtungskategorie,
@@ -187,15 +186,6 @@ export function verdichtePersonen(personen: Person[]): BetroffeneVerdichtung {
     vermisst: status.vermisst,
     gesamt: personen.length,
   };
-}
-
-/**
- * Jüngster Lagebericht nach `erstellt_at` (das Format ist lexikografisch sortierbar). Null bei
- * leerer Liste.
- */
-export function neuesterLagebericht(berichte: LageberichtKopf[]): LageberichtKopf | null {
-  if (berichte.length === 0) return null;
-  return berichte.reduce((neuester, b) => (b.erstellt_at > neuester.erstellt_at ? b : neuester));
 }
 
 interface TierVerdichtung {

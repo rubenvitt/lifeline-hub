@@ -17405,3 +17405,59 @@ async fn migration_0470_fernmelde_fassung() {
             .unwrap();
     assert_eq!(aenderungen, "[]");
 }
+
+/// LLH-2509: Verlauf der Wetterwarnungen je Einsatz. Kennung je Einsatz eindeutig, Stufe nur aus
+/// dem Katalog, die Zeilen gehen mit dem Einsatz.
+#[tokio::test]
+async fn migration_0476_einsatz_wetterwarnung() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 476;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, _) = bild_grundlage(&pool).await;
+
+    migriere_bis(&pool, VERSION).await;
+
+    let einfuegen = |kennung: &'static str, stufe: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(
+                "INSERT INTO einsatz_wetterwarnung (einsatz_id, kennung, stufe, ereignis, \
+                 ueberschrift, gesehen_at) VALUES (?, ?, ?, 'STURMBÖEN', \
+                 'Amtliche WARNUNG vor STURMBÖEN', '2026-12-19 08:00:00')",
+            )
+            .bind(e)
+            .bind(kennung)
+            .bind(stufe)
+            .execute(&pool)
+            .await
+        }
+    };
+    einfuegen("a", "maessig").await.expect("Warnung");
+    einfuegen("a", "schwer")
+        .await
+        .expect_err("Kennung je Einsatz eindeutig");
+    einfuegen("b", "rot")
+        .await
+        .expect_err("Stufe aus dem Katalog");
+    einfuegen("", "gering")
+        .await
+        .expect_err("Kennung nicht leer");
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM einsatz WHERE id = ?")
+        .bind(e)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let rest: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM einsatz_wetterwarnung")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rest, 0, "geht mit dem Einsatz");
+}

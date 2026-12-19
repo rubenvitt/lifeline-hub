@@ -418,9 +418,9 @@ pub fn antwort(stand: Stand) -> axum::response::Response {
         Stand::Abgelehnt { status, grund } => {
             let status = StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_GATEWAY);
             match (status, grund.as_deref()) {
-                (StatusCode::NOT_FOUND, _) => NichtZustellbar::Unbekannt.antwort(),
-                (_, Some(kern::GRUND_PERSONEN_AUS)) => NichtZustellbar::PersonenAus.antwort(),
-                (_, Some(kern::GRUND_GESPIEGELT)) => NichtZustellbar::Gespiegelt.antwort(),
+                (StatusCode::NOT_FOUND, _) => AppError::from(NichtZustellbar::Unbekannt),
+                (_, Some(kern::GRUND_PERSONEN_AUS)) => NichtZustellbar::PersonenAus.into(),
+                (_, Some(kern::GRUND_GESPIEGELT)) => NichtZustellbar::Gespiegelt.into(),
                 (status, grund) => crate::routes::helfer::abgewiesen(
                     status,
                     "Die führende Stelle hat die Sichtungen nicht angenommen.",
@@ -431,6 +431,7 @@ pub fn antwort(stand: Stand) -> axum::response::Response {
                     },
                 ),
             }
+            .into_response()
         }
     }
 }

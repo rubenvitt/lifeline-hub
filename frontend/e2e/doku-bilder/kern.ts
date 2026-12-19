@@ -267,6 +267,35 @@ export async function fuelle<T = unknown>(
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+/** Einsatzort der Übungslage Starkregen als (lon, lat), wie in `src/demo/szenario.rs` (LLH-2316). */
+const DEMO_EINSATZORT: [number, number] = [10.246, 50.954];
+
+/**
+ * Der verortete Einsatzort des Demo-Einsatzes als (lon, lat). Die Lage bringt ihn mit
+ * (LLH-2316); nur wenn er fehlt, setzt der Lauf den Ort der Lage. Kein Kapitel überschreibt
+ * oder löscht ihn (Regel „Daten:“ in `docs/anwender/AGENTS.md`, LLH-2513).
+ */
+export async function einsatzortDerLage(
+  quelle: Page | APIRequestContext,
+  einsatzId: number,
+): Promise<[number, number]> {
+  const pfad = `/api/incidents/${einsatzId}`;
+  const antwort = await apiVon(quelle).get(pfad);
+  expect(antwort.ok(), `Einsatz: ${antwort.status()}`).toBe(true);
+  const einsatz = (await antwort.json()) as {
+    einsatzort_lat?: number | null;
+    einsatzort_lon?: number | null;
+  };
+  if (einsatz.einsatzort_lat != null && einsatz.einsatzort_lon != null) {
+    return [einsatz.einsatzort_lon, einsatz.einsatzort_lat];
+  }
+  await fuelle(quelle, 'patch', pfad, {
+    einsatzort_lat: DEMO_EINSATZORT[1],
+    einsatzort_lon: DEMO_EINSATZORT[0],
+  });
+  return DEMO_EINSATZORT;
+}
+
 /**
  * Bezeichnung und Standort der eigenen Führungsstelle des Demo-Einsatzes (LFH-1181), nur wenn sie
  * fehlen. Eine Quelle für alle Kapitel, die sie zeigen (Einsatzdaten, Funkplan, Organigramm,

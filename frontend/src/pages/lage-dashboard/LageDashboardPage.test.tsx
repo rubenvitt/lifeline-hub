@@ -2237,9 +2237,9 @@ describe('LageDashboardPage — Stand des Lageberichts (LFH-350 · H60)', () => 
     expect(screen.queryByText(/2026-07-25 12:00:00/)).toBeNull();
   });
 
-  // LFH-532: der Status folgt der Phasenachse (`LAGEBERICHT_STATUS`) — ein Entwurf ist kein
-  // Warnzustand, und beschriftet wird mit dem Fachlabel, nie mit dem Wire-Wert.
-  it('führt einen Entwurf neutral und mit Fachlabel', async () => {
+  // LLH-2515: nur ein freigegebener Lagevortrag gilt. Ein Entwurf steht nicht als Stand, wird aber
+  // in der Notiz genannt; ein Freier Bericht verdrängt den Lagevortrag nicht, auch wenn er jünger ist.
+  it('zeigt einen Entwurf nicht als Stand, nennt ihn aber', async () => {
     mockEndpunkte({
       personen: [person('sk3')],
       lageberichte: [{ ...lagebericht, status: 'entwurf' }],
@@ -2248,12 +2248,34 @@ describe('LageDashboardPage — Stand des Lageberichts (LFH-350 · H60)', () => 
     await kennzahlGeladen('Betroffene');
     const zelle = await waitFor(() => {
       const z = kennzahl('Lagebericht', 'Stand');
-      expect(z.querySelector('[data-lfh="kennzahl-notiz"]')?.textContent).toBe(
-        'Entwurf · Lage 14:00',
-      );
+      expect(z.querySelector('[data-lfh="kennzahl-notiz"]')?.textContent).toBe('Entwurf in Arbeit');
       return z;
     });
+    expect(zelle.querySelector('[data-lfh="kennzahl-wert"]')?.textContent).toBe('keiner');
     expect(zelle.getAttribute('data-ton')).toBe('neutral');
+  });
+
+  it('lässt einen jüngeren Freien Bericht den Lagevortrag nicht verdrängen', async () => {
+    mockEndpunkte({
+      personen: [person('sk3')],
+      lageberichte: [
+        lagebericht,
+        {
+          ...lagebericht,
+          id: lagebericht.id + 1,
+          vorlage: 'freitext',
+          titel: 'Kräfteübersicht 1500',
+          zeitstand: '2026-07-25 13:00:00',
+          erstellt_at: '2026-07-25 13:00:00',
+        },
+      ],
+    });
+    renderMitZone();
+    await kennzahlGeladen('Betroffene');
+    await waitFor(() =>
+      expect(kennzahl('Lagebericht', 'Stand')).toHaveTextContent('Freigegeben · Lage 14:00'),
+    );
+    expect(kennzahl('Lagebericht', 'Stand')).not.toHaveTextContent('Kräfteübersicht');
   });
 });
 

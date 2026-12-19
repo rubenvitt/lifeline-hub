@@ -56,7 +56,6 @@ import {
   type Zaehlstand,
 } from './fuehrungsZahlen';
 import {
-  neuesterLagebericht,
   verdichteGefahrengebiete,
   verdichtePersonen,
   verdichteSchaeden,
@@ -64,6 +63,7 @@ import {
   type SkVerteilung,
 } from './lageVerdichtung';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
+import { aktuellerLagevortrag, istLagevortrag } from '../../lageberichte/uebersicht';
 
 /**
  * Die Datenzustände einer Fläche. `fehler` und `leer` sind bewusst getrennt: Fehler darf nicht
@@ -215,6 +215,7 @@ interface Fuehrungsstand {
   uhsGeplant: number;
   /** Kräfte an aktiven UHS (LFH-1045). */
   uhsKraefte: number;
+  /** Der geltende Lagevortrag (`aktuellerLagevortrag`, LLH-2515); nie ein Freier Bericht. */
   bericht: {
     id: number;
     titel: string;
@@ -223,6 +224,8 @@ interface Fuehrungsstand {
     stand: string;
     status: LageberichtStatus;
   } | null;
+  /** Liegt ein Lagevortrag als Entwurf vor? Trägt nur die Notiz, solange keiner gilt. */
+  lagevortragInArbeit: boolean;
 }
 
 export interface Lagebild {
@@ -508,7 +511,7 @@ export function baueLagebild(
   const uhs = verdichteUhs(r.uhs);
   const schaeden = verdichteSchaeden(r.schaeden);
   const gefahren = verdichteGefahrengebiete(r.gefahren);
-  const bericht = neuesterLagebericht(r.lageberichte);
+  const bericht = aktuellerLagevortrag(r.lageberichte);
   const pegel = pegelKennzahl(r.pegel, jetzt, konv);
   const versorgung = versorgungsBilanz(r.personen);
   const kontakte = anlassbild(r.personen);
@@ -680,6 +683,9 @@ export function baueLagebild(
             stand: bericht.zeitstand,
           }
         : null,
+      lagevortragInArbeit: r.lageberichte.some(
+        (b) => b.status !== 'freigegeben' && istLagevortrag(b),
+      ),
     },
   };
 }

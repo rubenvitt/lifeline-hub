@@ -7,6 +7,10 @@
 //! (`ok | kein_ort | ausfall`), die Antwort ist 200, damit ein Ausfall nicht den anderen Teil
 //! mitreißt. Ohne Koordinate des Einsatzorts kein Abruf. Kein Live-Ereignis; das Frontend fragt
 //! alle 5 min.
+//!
+//! **Verlauf (LLH-2509):** Jede Antwort mit Warnstand schreibt am laufenden, selbst geführten
+//! Einsatz den Verlauf fort (`wetter::verlauf`), und `warnungen.abgelaufen` trägt, was während
+//! des Einsatzes galt und inzwischen beendet oder aufgehoben ist, auch ohne Abruf.
 
 use axum::extract::State;
 use axum::Json;
@@ -14,8 +18,9 @@ use axum::Json;
 use crate::app::AppState;
 use crate::einsatz::kontext::EinsatzLesezugriff;
 use crate::einsatz::modul::WetterPegel;
+use crate::einsatz::EinsatzStatus;
 use crate::error::AppError;
-use crate::wetter::{abruf, WetterAnzeige};
+use crate::wetter::{abruf, verlauf, WetterAnzeige};
 
 /// GET /api/incidents/{id}/weather — Warnungen der Warnzelle des Einsatzorts und Vorhersage der
 /// nächsten 24 Stunden. Cache im Nachschlage-Cache mit Rückfall auf den operativen Pool (wie
@@ -24,17 +29,27 @@ pub async fn anzeige(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<WetterPegel>,
 ) -> Result<Json<WetterAnzeige>, AppError> {
-    let ort = ctx.einsatz.einsatzort_lat.zip(ctx.einsatz.einsatzort_lon);
+    let e = &ctx.einsatz;
+    let ort = e.einsatzort_lat.zip(e.einsatzort_lon);
     let cache = crate::cache_db::cache_pool(&state.karten_dir).await;
     let cache_pool = cache.as_ref().unwrap_or(&state.pool);
-    Ok(Json(
-        abruf::anzeige(
-            &state.fachebenen,
-            cache_pool,
-            ctx.einsatz.org_id,
-            ort,
-            chrono::Utc::now(),
-        )
-        .await,
-    ))
+    let jetzt = chrono::Utc::now();
+    let (mut anzeige, warnstand) =
+        abruf::anzeige(&state.fachebenen, cache_pool, e.org_id, ort, jetzt).await;
+    // Verlauf (LLH-2509): fortschreiben nur am laufenden, selbst geführten Einsatz. Ein Fehler
+    // dabei kostet den Verlauf einen Stand, nicht die Antwort.
+    let laufend = e.status != EinsatzStatus::Abgeschlossen && !e.spiegel.spiegel_ist;
+    if let (true, Some(stand)) = (laufend, &warnstand) {
+        if let Err(fehler) = verlauf::festhalten(&state.pool, e.id, stand, jetzt).await {
+            tracing::warn!(einsatz = e.id, %fehler, "Verlauf der Wetterwarnungen nicht fortgeschrieben");
+        }
+    }
+    let aktuell = anzeige.warnungen.daten.as_deref().unwrap_or_default();
+    match verlauf::abgelaufene(&state.pool, e.id, aktuell, jetzt).await {
+        Ok(liste) => anzeige.warnungen.abgelaufen = liste,
+        Err(fehler) => {
+            tracing::warn!(einsatz = e.id, %fehler, "Verlauf der Wetterwarnungen nicht gelesen")
+        }
+    }
+    Ok(Json(anzeige))
 }

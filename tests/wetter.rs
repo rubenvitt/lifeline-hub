@@ -399,3 +399,97 @@ async fn fremde_org_wird_abgewiesen() {
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     assert_eq!(a.zaehler.load(Ordering::SeqCst), 0);
 }
+
+/// LLH-2509: Die Route hält gesehene Warnungen am Einsatz fest; was inzwischen beendet ist, steht
+/// für jedes Mitglied gleich unter `warnungen.abgelaufen`, auch wenn die Quelle ausgefallen ist.
+#[tokio::test]
+async fn verlauf_haelt_fest_und_liefert_abgelaufene_fuer_jedes_geraet() {
+    let a = attrappe(alerts(), weather()).await;
+    let u = setup_mit_basis(&a.basis).await;
+    let admin = login_cookie(&u.app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&u.app, &admin).await;
+    ort_setzen(&u.app, &admin, einsatz).await;
+
+    let (status, json) = anfrage(&u.app, "GET", &pfad(einsatz), &admin, None).await;
+    assert_eq!(status, StatusCode::OK, "{json:?}");
+    assert!(
+        !json["warnungen"]
+            .as_object()
+            .unwrap()
+            .contains_key("abgelaufen"),
+        "ohne Verlauf fehlt die Liste: {json:?}"
+    );
+    // Festgehalten: die geltende und die angekündigte, nicht die schon abgelaufene und nicht
+    // `health`; die Warnzelle der Quelle dabei.
+    let zeilen: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT ereignis, warnzelle FROM einsatz_wetterwarnung WHERE einsatz_id = ? \
+         ORDER BY ereignis",
+    )
+    .bind(einsatz)
+    .fetch_all(&u.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        zeilen,
+        vec![
+            ("ORKANARTIGE BÖEN".into(), Some("Stadt Bremen".into())),
+            ("STURMBÖEN".into(), Some("Stadt Bremen".into())),
+        ]
+    );
+
+    // Eine früher gesehene Warnung, deren Ende verstrichen ist.
+    sqlx::query(
+        "INSERT INTO einsatz_wetterwarnung (einsatz_id, kennung, stufe, ereignis, ueberschrift, \
+         beginn_at, ende_at, warnzelle, gesehen_at) VALUES (?, 'k-frost', 'gering', 'FROST', \
+         'Amtliche WARNUNG vor FROST', datetime('now', '-5 hours'), datetime('now', '-1 hours'), \
+         'Stadt Bremen', datetime('now', '-4 hours'))",
+    )
+    .bind(einsatz)
+    .execute(&u.pool)
+    .await
+    .unwrap();
+
+    let beob = benutzer_anlegen(&u.app, &admin, "beobachter", "keine").await;
+    rolle_setzen(&u.app, &admin, einsatz, beob, "beobachter").await;
+    let beob_cookie = login_cookie(&u.app, "beobachter", "beobachterpw1").await;
+    for cookie in [&admin, &beob_cookie] {
+        let (status, json) = anfrage(&u.app, "GET", &pfad(einsatz), cookie, None).await;
+        assert_eq!(status, StatusCode::OK, "{json:?}");
+        let liste = json["warnungen"]["abgelaufen"].as_array().unwrap();
+        assert_eq!(liste.len(), 1, "{liste:?}");
+        assert_eq!(liste[0]["ereignis"], "FROST");
+        assert_eq!(liste[0]["kennung"], "k-frost");
+        assert_eq!(liste[0]["warnzelle"], "Stadt Bremen");
+        assert!(liste[0]["ende"].as_str().unwrap().ends_with('Z'));
+        assert!(!liste[0].as_object().unwrap().contains_key("aufgehoben_at"));
+        // Gezählt wird weiter nur, was gilt oder angekündigt ist.
+        assert_eq!(json["warnungen"]["daten"].as_array().unwrap().len(), 2);
+    }
+}
+
+/// LLH-2509: Fällt die Quelle aus, steht der Verlauf trotzdem da.
+#[tokio::test]
+async fn verlauf_steht_auch_bei_ausfall() {
+    let u = setup_mit_basis("http://127.0.0.1:1").await;
+    let admin = login_cookie(&u.app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&u.app, &admin).await;
+    ort_setzen(&u.app, &admin, einsatz).await;
+    sqlx::query(
+        "INSERT INTO einsatz_wetterwarnung (einsatz_id, kennung, stufe, ereignis, ueberschrift, \
+         ende_at, gesehen_at, aufgehoben_at) VALUES (?, 'k1', 'schwer', 'GEWITTER', \
+         'Amtliche UNWETTERWARNUNG vor GEWITTER', datetime('now', '+3 hours'), \
+         datetime('now', '-2 hours'), datetime('now', '-1 hours'))",
+    )
+    .bind(einsatz)
+    .execute(&u.pool)
+    .await
+    .unwrap();
+
+    let (status, json) = anfrage(&u.app, "GET", &pfad(einsatz), &admin, None).await;
+    assert_eq!(status, StatusCode::OK, "{json:?}");
+    assert_eq!(json["warnungen"]["zustand"], "ausfall");
+    let liste = json["warnungen"]["abgelaufen"].as_array().unwrap();
+    assert_eq!(liste.len(), 1);
+    assert_eq!(liste[0]["ereignis"], "GEWITTER");
+    assert!(liste[0]["aufgehoben_at"].as_str().unwrap().ends_with('Z'));
+}

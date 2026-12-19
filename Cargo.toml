@@ -21,11 +21,8 @@ sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "migrate", "sql
 # Doku-Nachzug.
 libsqlite3-sys = { version = "0.40", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
-# Fest gepinnt (07.12.2026): 1.0.157 behebt RUSTSEC-2026-0649 (RawValue aus Map ohne
-# JSON-Prüfung) und RUSTSEC-2026-0650 (Stapelüberlauf beim Parsen von `Value`). Bei der Hebung
-# erst Stunden alt; Sicherheits-Update, Ausnahme von der Zwei-Wochen-Frist nach scripts/AGENTS.md,
-# „Karenzzeit für Crates und Actions“. Pin lösen, sobald 1.0.157 zwei Wochen alt ist (21.12.).
-serde_json = "=1.0.157"
+# Untergrenze 1.0.157: behebt RUSTSEC-2026-0649 und RUSTSEC-2026-0650 (LLH-2514).
+serde_json = "1.0.157"
 # Feldpfad in Einlesefehlern der öffentlichen API (LLH-1524); axum bringt die Crate schon mit.
 serde_path_to_error = "0.1"
 # `gzip` (LFH-599): die Fachebenen-Quellen packen auf Anfrage (ODL 890 KB → 81 KB, PEGELONLINE
@@ -464,7 +461,7 @@ clamav = ["dep:clamav-client"]
 # `cargo set-version -p lifeline-hub` (release.config.mjs), beide Pakete erben sie. Zwei eigene
 # Versionsfelder drifteten beim Einmergen eines alpha-Releases auseinander.
 [workspace.package]
-version = "1.0.0-alpha.238"
+version = "1.0.0-alpha.240"
 
 [workspace]
 members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "karten-service", "push-relais", "src-tauri"]
