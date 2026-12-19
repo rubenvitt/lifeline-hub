@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { EinsatzAnzeige, Gefahrengebiet, PegelAnzeige, Person } from '../../api/types';
+import type {
+  EinsatzAnzeige,
+  Gefahrengebiet,
+  LageberichtKopf,
+  PegelAnzeige,
+  Person,
+} from '../../api/types';
 import {
   VERMISST_LANG_MS,
   langeVermisst,
@@ -377,10 +383,62 @@ describe('baueLagebild', () => {
     const { fuehrung } = baueLagebild(roh(), JETZT);
     expect(Object.keys(fuehrung).sort()).toEqual([
       'bericht',
+      'lagevortragInArbeit',
       'uhsAktiv',
       'uhsGeplant',
       'uhsKraefte',
     ]);
+  });
+
+  it('Führungsstand: nur ein freigegebener Lagevortrag gilt, kein Freier Bericht (LLH-2515)', () => {
+    const kopf = (p: Partial<LageberichtKopf> & { id: number }): LageberichtKopf =>
+      ({
+        einsatz_id: 1,
+        vorlage: 'lagebericht',
+        titel: `Bericht ${p.id}`,
+        zeitstand: '2026-06-11 10:00:00',
+        erstellt_at: '2026-06-11 10:00:00',
+        status: 'freigegeben',
+        ...p,
+      }) as LageberichtKopf;
+    const { fuehrung } = baueLagebild(
+      roh({
+        lageberichte: [
+          kopf({ id: 1, titel: 'Lageüberblick 1000' }),
+          // Jünger, aber Schnappschuss aus „In Lagebericht übernehmen“: zählt nicht.
+          kopf({
+            id: 2,
+            vorlage: 'freitext',
+            titel: 'Kräfteübersicht 1130',
+            zeitstand: '2026-06-11 11:30:00',
+            erstellt_at: '2026-06-11 11:30:00',
+          }),
+          // Jünger, aber Entwurf: gilt nicht, wird nur genannt.
+          kopf({
+            id: 3,
+            status: 'entwurf',
+            zeitstand: '2026-06-11 11:45:00',
+            erstellt_at: '2026-06-11 11:45:00',
+          }),
+        ],
+      }),
+      JETZT,
+    );
+    expect(fuehrung.bericht).toMatchObject({ id: 1, titel: 'Lageüberblick 1000' });
+    expect(fuehrung.lagevortragInArbeit).toBe(true);
+  });
+
+  it('Führungsstand: ein Freier Bericht als Entwurf ist kein Lagevortrag in Arbeit', () => {
+    const { fuehrung } = baueLagebild(
+      roh({
+        lageberichte: [
+          { id: 9, vorlage: 'freitext', status: 'entwurf', zeitstand: '2026-06-11 11:00:00' },
+        ] as LageberichtKopf[],
+      }),
+      JETZT,
+    );
+    expect(fuehrung.bericht).toBeNull();
+    expect(fuehrung.lagevortragInArbeit).toBe(false);
   });
 });
 

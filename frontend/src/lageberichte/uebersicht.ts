@@ -16,12 +16,35 @@ function juengsterZuerst(a: LageberichtKopf, b: LageberichtKopf): number {
   return b.id - a.id;
 }
 
+/**
+ * Vorlagen eines Lagevortrags: zur Information und zur Entscheidung (Begriffe aus LLH-2293). Ein
+ * Freier Bericht ist keiner, gleich ob von Hand angelegt oder als Schnappschuss aus „In Lagebericht
+ * übernehmen“ (Kräfteübersicht, Funkplan, Führungsorganisation); er zählt nie als aktueller Stand
+ * (LLH-2515).
+ */
+export function istLagevortrag(b: Pick<LageberichtKopf, 'vorlage'>): boolean {
+  return b.vorlage === 'lagebericht' || b.vorlage === 'lagebeurteilung';
+}
+
+/**
+ * Der Lagevortrag, der gilt: die jüngste Freigabe nach Zeitstand unter den Lagevorträgen, `null`
+ * ohne eine. Die eine Regel für „Aktueller Lagevortrag“ der Übersicht, die Kennzahl „Lagebericht“
+ * im Lagebild und „Letzter Lagebericht“ der Vorbereitung (LLH-2515). Ein Entwurf gilt nicht.
+ */
+export function aktuellerLagevortrag(berichte: readonly LageberichtKopf[]): LageberichtKopf | null {
+  return (
+    berichte
+      .filter((b) => b.status === 'freigegeben' && istLagevortrag(b))
+      .sort(juengsterZuerst)[0] ?? null
+  );
+}
+
 export interface Uebersicht {
-  /** Die jüngste Freigabe nach Zeitstand: der Stand, der gilt. `null` ohne Freigabe. */
+  /** Der geltende Lagevortrag ({@link aktuellerLagevortrag}). `null` ohne Freigabe. */
   aktuell: LageberichtKopf | null;
   /** Alle Entwürfe, jüngster Zeitstand zuerst. */
   inArbeit: LageberichtKopf[];
-  /** Alle übrigen Freigaben, jüngster Zeitstand zuerst. */
+  /** Alle übrigen Freigaben samt Freien Berichten, jüngster Zeitstand zuerst. */
   verlauf: LageberichtKopf[];
 }
 
@@ -29,14 +52,17 @@ export interface Uebersicht {
  * Teilt die Liste in aktuell · in Arbeit · Verlauf. Jeder Bericht steht genau einmal; anders als
  * die Kettensicht (`ketten.ts`) liest die Übersicht keine Vorgänger, ein Zyklus kann also nichts
  * verschlucken. Der aktuelle Stand ist der Zeitstand, nicht die letzte Anlage: eine spät
- * freigegebene ältere Lage verdrängt keine jüngere.
+ * freigegebene ältere Lage verdrängt keine jüngere. Ein freigegebener Freier Bericht steht im
+ * Verlauf, auch wenn er jünger ist als der Lagevortrag (LLH-2515).
  */
 export function teileUebersicht(berichte: readonly LageberichtKopf[]): Uebersicht {
-  const freigegeben = berichte.filter((b) => b.status === 'freigegeben').sort(juengsterZuerst);
+  const aktuell = aktuellerLagevortrag(berichte);
   return {
-    aktuell: freigegeben[0] ?? null,
+    aktuell,
     inArbeit: berichte.filter((b) => b.status !== 'freigegeben').sort(juengsterZuerst),
-    verlauf: freigegeben.slice(1),
+    verlauf: berichte
+      .filter((b) => b.status === 'freigegeben' && b !== aktuell)
+      .sort(juengsterZuerst),
   };
 }
 

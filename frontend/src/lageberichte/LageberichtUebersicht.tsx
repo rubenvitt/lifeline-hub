@@ -30,9 +30,11 @@ import { abschnittsFuellstand, kernAbschnitt, textAuszug, type Uebersicht } from
  * Die drei Paneele der Lageberichte-Übersicht (LLH-1064) in der Paneelsprache des Lagebild-Dashboards
  * (`pages/lage-dashboard/LagePaneele.tsx`): Augenbraue-Kopf mit Meta und Sprung „… ›“.
  *
- * - **Aktueller Lagevortrag**: die jüngste Freigabe; ohne Freigabe entfällt das Paneel.
+ * - **Aktueller Lagevortrag**: der geltende Lagevortrag (`aktuellerLagevortrag`, nie ein Freier
+ *   Bericht); ohne ihn entfällt das Paneel.
  * - **In Arbeit**: die Entwürfe mit „zuletzt gespeichert“ und Füllstand.
- * - **Verlauf**: die übrigen Freigaben als Zeitliste; ohne sie entfällt das Paneel.
+ * - **Verlauf**: die übrigen Freigaben samt Freien Berichten als Zeitliste; ohne sie entfällt das
+ *   Paneel.
  *
  * Text, Füllstand und „zuletzt gespeichert“ stehen nicht in der Liste (Spec `listen-projektion`,
  * LFH-931: Kopfdaten ohne Abschnitte und ohne `aktualisiert_at`). Sie kommen aus dem Einzelabruf
@@ -263,7 +265,7 @@ function VerlaufPaneel({
   return (
     <Paneel
       titel="Verlauf"
-      meta={`${berichte.length} ${berichte.length === 1 ? 'frühere Freigabe' : 'frühere Freigaben'}`}
+      meta={`${berichte.length} ${berichte.length === 1 ? 'weitere Freigabe' : 'weitere Freigaben'}`}
     >
       <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {berichte.map((b) => (
