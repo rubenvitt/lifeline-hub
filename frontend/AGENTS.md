@@ -366,7 +366,10 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Farben vom Aufrufer; eine Reihe ohne Legende trägt die Textfarbe, eine offene Spanne ist
   gestrichelt bis jetzt. Keine Bewegung beim Zeichnen (Entscheidung Ruben 02.12.2026); die
   Box druckt nicht. Ein Baustein, den zwei Diagramme brauchen, kommt hierher, nicht in die Seite.
-  Mehrere Reihen bekommen die `Legende` als Schalter (`aria-pressed`, LLH-2365): ausgeblendet heißt
+  Jede Legende ist der Baustein `Legende` (ein Kästchen 12 × 10, Füllung und Kante vom Aufrufer,
+  offene Spanne gestrichelt; LLH-2562). Phasen eines Vorgangs (Wasserfall, Kräfteverlauf) bekommen
+  sie fest, ohne `onSchalte`: eine Phase auszublenden zerrisse den Balken.
+  Mehrere unabhängige Reihen bekommen sie als Schalter (`aria-pressed`, LLH-2365): ausgeblendet heißt
   durchgestrichen und leeres Kästchen, die letzte sichtbare Reihe bleibt an, der Zustand bleibt lokal
   im Paneel; Skala, Ablesung und Aussage rechnen nur Sichtbares, die Aussage nennt das Ausgeblendete
   (`legendeKern`, im Lagebild-Verlauf `ohneToene`).

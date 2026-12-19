@@ -21,6 +21,7 @@ import { zeileAn } from './ablesung';
 import { spannenGeometrie } from './spannen';
 import { Ablesungsband, JetztLinie, Zeitachse } from './Zeichen';
 import { Spannenbalken } from './Formen';
+import Legende from './Legende';
 import {
   abbruchStrecke,
   phasenAblesung,
@@ -64,6 +65,8 @@ const BALKEN = 14;
 const OBEN = 20;
 const UNTEN = 16;
 const ERSATZ_BREITE = 640;
+/** Schlüssel des Legendeneintrags für die offene Spanne; keine Phase. */
+const OFFEN = '_offen';
 
 export default function Wasserfall<T extends string>({
   zeilen,
@@ -104,49 +107,16 @@ export default function Wasserfall<T extends string>({
 
   return (
     <div data-lfh={kennung} style={{ display: 'grid', gap: token.paddingXS }}>
-      <ul
-        aria-label="Legende"
-        data-lfh="wasserfall-legende"
-        style={{
-          listStyle: 'none',
-          margin: 0,
-          padding: 0,
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: `${token.paddingXXS}px ${token.paddingSM}px`,
-          ...schriftStil('textKlein'),
-          color: rollen.gedaempft,
-        }}
-      >
-        {reihe.map((t) => (
-          <li key={t} style={{ display: 'flex', alignItems: 'center', gap: token.marginXS }}>
-            <span
-              aria-hidden="true"
-              style={{
-                width: 12,
-                height: 10,
-                borderRadius: 2,
-                background: farbe(t).fuellung,
-                boxShadow: `inset 0 0 0 1px ${farbe(t).kante}`,
-              }}
-            />
-            {worte[t]}
-          </li>
-        ))}
-        <li style={{ display: 'flex', alignItems: 'center', gap: token.marginXS }}>
-          <span
-            aria-hidden="true"
-            style={{
-              width: 12,
-              height: 10,
-              borderRadius: 2,
-              outline: `1px dashed ${rollen.text2}`,
-              outlineOffset: -1,
-            }}
-          />
-          offen, bis jetzt
-        </li>
-      </ul>
+      <Legende
+        kennung="wasserfall-legende"
+        folge={[...reihe, OFFEN]}
+        wort={(k) => (k === OFFEN ? 'offen, bis jetzt' : worte[k as T])}
+        farbe={(k) =>
+          k === OFFEN
+            ? { fuellung: 'transparent', kante: rollen.text2, gestrichelt: true }
+            : farbe(k as T)
+        }
+      />
       <div
         style={{
           display: 'grid',
