@@ -1,3 +1,24 @@
+## [1.0.0-alpha.242](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.241...v1.0.0-alpha.242) (2026-12-19)
+
+### Lageberichte und Einsatzabschluss
+
+- **Neuer Block „Kräfteverlauf“ im Einsatzbericht:** Er steht im Standardumfang direkt nach dem Block „Kräfte“. Im Kurzbericht ist er nicht enthalten, im Standardbericht lässt er sich abwählen.
+- **Inhalt des Blocks:**
+  - Überblick mit Zeitraum, Höchststand und Einheiten
+  - Diagramm wie die Darstellung „Verlauf“, bei vielen Einheiten in Stücken zu je 20 Einheiten
+  - Tabelle „Stärke je Stunde“ mit Beginn, jeder vollen Stunde und Ende
+  - Liste „Kommen und Gehen der Einheiten“, die älteste Bewegung steht oben, aufgelöste Einheiten erscheinen mit Namen
+- **Berechnung ohne Server:** Die Zahlen werden direkt in der Anwendung berechnet, der Block funktioniert daher auch offline.
+- **Druck:** Diagramme im Bericht werden auf A4-Breite begrenzt. Beim Drucken werden sie auf Blattbreite verkleinert und nicht mehr abgeschnitten.
+
+### Kräfte und Mittel
+
+- **Feste Legende im Kräfteverlauf:** Das Verlaufsdiagramm verwendet dieselbe Legende auch im Einsatzbericht.
+
+### Dokumentation
+
+- Das Kapitel zum Einsatzabschluss beschreibt den neuen Ablauf und enthält neue Abbildungen in hellem und dunklem Design.
+
 ## [1.0.0-alpha.241](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.240...v1.0.0-alpha.241) (2026-12-19)
 
 ### Schnittstellen für Fremdsysteme
