@@ -314,10 +314,16 @@ einen Einsatz wiedererkennbar macht.
 - In der Liste stehen alle laufenden, nicht gelöschten Einsätze der Organisation des Zugangs,
   auch Übungen und Einsätze, die ein ELW führt und der Hub mitführt; der zuletzt begonnene zuerst.
   Ohne laufenden Einsatz ist sie leer.
+- Ein Einsatz, den der Hub nicht mehr mit dem ELW abgleicht, fehlt: Ob er dort noch läuft, weiß
+  der Hub nicht.
 - `einsatznummer` und `stichwort` fehlen, wenn sie leer sind. Einsatzort, Koordinate, Nummer der
-  Leitstelle, Sachverhalt und Personen kommen nie vor.
+  Leitstelle, Sachverhalt und Personen kommen nie vor. `bezeichnung` und `stichwort` stehen so
+  da, wie die Einsatzleitung sie eingetragen hat.
 - Die `id` ist dieselbe wie unter `GET /api/v1/incidents` und in der Adresse des Einsatzes in der
-  App. Mehr über den Einsatz liest nur ein Zugang mit `einsaetze:read` und Freigabe.
+  App. Eindeutig ist nur sie: Ein Einsatz, den ein ELW führt, trägt dessen Einsatznummer, und die
+  kann eine Nummer des Hubs doppeln.
+- Mehr über den Einsatz liest nur ein Zugang mit Freigabe, mit `einsaetze:read` den Kopf, mit
+  `lage:read` die Lage.
 - Zu dieser Liste gibt es keine Ereignisse und keinen Cursor: Ein Fremdsystem fragt sie ab, wenn
   es sie braucht, etwa beim Öffnen seiner Auswahl.
 - An einem ELW, der sich bei einem Hub meldet, gilt der Zugang nicht (`instanz_gekoppelt`, siehe

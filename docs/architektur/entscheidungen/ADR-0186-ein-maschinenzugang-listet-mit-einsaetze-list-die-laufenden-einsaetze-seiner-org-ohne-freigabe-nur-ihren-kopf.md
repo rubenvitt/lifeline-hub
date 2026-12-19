@@ -14,6 +14,10 @@ herleitung:
 
 # ADR-0186: Ein Maschinenzugang listet mit einsaetze:list die laufenden Einsätze seiner Org ohne Freigabe, nur ihren Kopf
 
+Präzisiert ADR-0096 („Einsatzbezogenes Lesen braucht die Freigabe der Einsatzleitung“): Den Kopf
+laufender Einsätze aufzulisten ist kein einsatzbezogenes Lesen. Alles darüber hinaus bleibt an
+der Freigabe nach ADR-0113.
+
 ## Regeln
 
 - MUST: `einsaetze:list` ist ein Scope ohne Einsatzbezug (`Scope::has_einsatzbezug` ist
@@ -21,7 +25,7 @@ herleitung:
   nie aus der Org des Zugangs zu bestimmen, gilt für ihn nicht.
 - MUST: `GET /api/v1/organization/incidents` liefert die Einsätze mit der Org des Zugangs,
   `status = 'aktiv'` und ohne `geloescht_at`, auch Übungen und Spiegel, der zuletzt begonnene
-  zuerst.
+  zuerst. Ein Spiegel mit beendetem Abgleich (`einsatz_spiegel.beendet_at`) fehlt.
 - MUST: Ein Eintrag trägt nur `id`, `einsatznummer`, `bezeichnung`, `stichwort`, `einsatzart`
   und `begonnen_at` (Schema `EinsatzKopf`); ein weiteres Feld braucht eine neue Entscheidung.
 - MUST NOT: Die Liste nennt Einsatzort, Koordinate, Leitstellennummer, Sachverhalt, meldende
@@ -39,6 +43,7 @@ verlange 'EinsaetzeList => "einsaetze:list"' src/public_api/scope.rs
 verlange 'path = "/api/v1/organization/incidents"' src/public_api/einsaetze.rs
 verlange 'ScopeAnforderung::Scope\(Scope::EinsaetzeList\)' src/public_api/mod.rs
 verlange "status = 'aktiv' AND geloescht_at IS NULL" src/public_api/einsaetze.rs
+verlange 's\.beendet_at IS NOT NULL' src/public_api/einsaetze.rs
 verbiete 'Scope::EinsaetzeList' src/public_api/events.rs src/public_api/freigabe.rs
 verlange "'einsaetze:list'" frontend/src/api/anbindungen.ts
 ```
@@ -53,5 +58,7 @@ Eine Personalplanung der iuk-suite soll ihren Hub-Einsatz aus einer Liste wähle
 ## Konsequenzen
 
 Ein Fremdsystem erfährt ohne Zutun der Einsatzleitung, welche Einsätze laufen, aber nur so viel,
-wie es zum Wiedererkennen braucht. Es fragt die Liste ab, statt Ereignisse zu bekommen. Lesen
+wie es zum Wiedererkennen braucht. `bezeichnung` und `stichwort` sind Freitext: Was dort steht,
+geht an jeden Zugang der Org mit `einsaetze:list`. Eindeutig ist nur `id`; ein Spiegel trägt die
+Einsatznummer des ELW, die eine Nummer des Hubs doppeln kann. Es fragt die Liste ab, statt Ereignisse zu bekommen. Lesen
 bleibt an der Freigabe; wer mehr will, braucht weiter `einsaetze:read` und die Freigabe.

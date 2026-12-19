@@ -181,23 +181,34 @@ async fn beendete_geloeschte_und_fremde_einsaetze_fehlen_spiegel_gehoeren_dazu()
     let beendet = einsatz_anlegen_mit(&l.app, &l.admin, "Stadtfest").await;
     let geloescht = einsatz_anlegen_mit(&l.app, &l.admin, "Probe").await;
     let gespiegelt = einsatz_anlegen_mit(&l.app, &l.admin, "Vom ELW").await;
+    let abgerissen = einsatz_anlegen_mit(&l.app, &l.admin, "Abgleich beendet").await;
     abschliessen(&l, beendet).await;
     sqlx::query("UPDATE einsatz SET geloescht_at = datetime('now') WHERE id = ?")
         .bind(geloescht)
         .execute(&l.pool)
         .await
         .unwrap();
-    // Den Einsatz führt ein ELW, der Hub hält ihn als Spiegel.
+    // Beide führt ein ELW, der Hub hält sie als Spiegel. Beim zweiten ist der Abgleich beendet:
+    // Ob der ELW ihn noch führt, weiß der Hub nicht, also fehlt er.
     let mut tx = l.pool.begin().await.unwrap();
     sqlx::query("INSERT INTO spiegel_uebernahme (id) VALUES (1)")
         .execute(&mut *tx)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO einsatz_spiegel (einsatz_id, fremde_kennung) VALUES (?1, 'x/' || ?1)")
-        .bind(gespiegelt)
+    for (einsatz, beendet_at) in [
+        (gespiegelt, None),
+        (abgerissen, Some("2026-12-18 08:00:00")),
+    ] {
+        sqlx::query(
+            "INSERT INTO einsatz_spiegel (einsatz_id, fremde_kennung, beendet_at) \
+             VALUES (?1, 'x/' || ?1, ?2)",
+        )
+        .bind(einsatz)
+        .bind(beendet_at)
         .execute(&mut *tx)
         .await
         .unwrap();
+    }
     sqlx::query("DELETE FROM spiegel_uebernahme")
         .execute(&mut *tx)
         .await
@@ -226,7 +237,7 @@ async fn beendete_geloeschte_und_fremde_einsaetze_fehlen_spiegel_gehoeren_dazu()
     erwartet.sort();
     assert_eq!(
         gesehen, erwartet,
-        "fremd {fremd}, beendet {beendet}, gelöscht {geloescht}"
+        "fremd {fremd}, beendet {beendet}, gelöscht {geloescht}, abgerissen {abgerissen}"
     );
 }
 
@@ -254,7 +265,7 @@ async fn die_liste_ersetzt_weder_einsaetze_lesen_noch_die_freigabe() {
         None,
     )
     .await;
-    assert!(!s.is_success(), "ohne Einsatzbezug keine Freigabe: {s}");
+    assert_eq!(s, StatusCode::NOT_FOUND, "ohne Einsatzbezug keine Freigabe");
 
     // Nur lesen: die Liste der Org bleibt zu.
     let buch = anbindung(&l, "Einsatzbuch", json!(["einsaetze:read"]), 4).await;
@@ -295,4 +306,46 @@ async fn jeder_abruf_zaehlt_im_abrufprotokoll() {
     .await
     .unwrap();
     assert_eq!(zahl, 2);
+}
+
+/// Am ELW, der sich für die Org beim Hub meldet, gilt der Zugang nicht (ADR-0186): Die Liste
+/// kommt vom Hub, der die Einsätze des ELW als Spiegel kennt.
+#[tokio::test]
+async fn am_gekoppelten_elw_lehnt_die_liste_mit_instanz_gekoppelt_ab() {
+    let l = lage().await;
+    einsatz_anlegen_mit(&l.app, &l.admin, "Hochwasser").await;
+    let cred = planung(&l, 6).await;
+    let org: i64 = sqlx::query_scalar("SELECT org_id FROM benutzer WHERE benutzername = 'admin'")
+        .fetch_one(&l.pool)
+        .await
+        .unwrap();
+    let kopplung: i64 = sqlx::query_scalar(
+        "INSERT INTO instanz_kopplung (gegenueber_kennung, gegenueber_schluessel, gegenueber_name, \
+         richtung, gegenueber_adresse, zustand, art) VALUES ('hub-1', 'X', 'Hub', 'meldet_sich', \
+         'https://hub.example', 'aktiv', 'standard') RETURNING id",
+    )
+    .fetch_one(&l.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO instanz_kopplung_org (kopplung_id, org_id, fremde_org_kennung, fremde_org_name) \
+         VALUES (?, ?, 'hub-1/1', 'Kreis')",
+    )
+    .bind(kopplung)
+    .bind(org)
+    .execute(&l.pool)
+    .await
+    .unwrap();
+
+    let (s, _) = abruf(&l, &cred, LISTE).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (_, liste) = anfrage_json(&l.app, "GET", "/api/admin/integrations", &l.admin, None).await;
+    let zeile = liste["zugaenge"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|z| z["id"] == cred.zugang_id.as_str())
+        .cloned()
+        .unwrap();
+    assert_eq!(zeile["letzte_ablehnung"]["grund"], "instanz_gekoppelt");
 }

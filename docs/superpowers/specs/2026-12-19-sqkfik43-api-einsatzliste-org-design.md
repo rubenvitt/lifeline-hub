@@ -45,7 +45,9 @@ Scope **ohne** Einsatzbezug und eine eigene ADR.
 5. **Menge:** Einsätze mit `org_id` des Zugangs, `status = 'aktiv'`, `geloescht_at IS NULL`.
    Dazu gehören Übungen (die `einsatzart` sagt es) und Einsätze, die ein ELW führt und der Hub
    als Spiegel hält: Für eine Planung sind beide ein Einsatz der Org. Beendete und gelöschte
-   Einsätze fehlen, auch Vorplanungen (die werden erst mit der Übernahme ein Einsatz).
+   Einsätze fehlen, auch Vorplanungen (die werden erst mit der Übernahme ein Einsatz). Nach dem
+   Review ergänzt: Ein Spiegel mit beendetem Abgleich (`einsatz_spiegel.beendet_at`) fehlt, weil
+   der Hub nicht mehr weiß, ob der ELW ihn noch führt; sonst bliebe er für immer „laufend“.
 6. **Keine Ereignisse:** `events:read` öffnet mit `einsaetze:list` keine Ereignisart. Das
    Fremdsystem fragt die Liste ab, wenn es sie braucht (etwa beim Öffnen der Auswahl). Org-weite
    Ereignisse bräuchten eine eigene Entscheidung.
@@ -70,7 +72,7 @@ Scope **ohne** Einsatzbezug und eine eigene ADR.
 
 - Integration (`tests/public_api_einsatzliste.rs`): Zugang nur mit `einsaetze:list` sieht die
   laufenden Einsätze seiner Org ohne Freigabe; nicht die einer fremden Org, keinen beendeten,
-  keinen gelöschten; Spiegel-Einsatz dabei; Reihenfolge. Zugang nur mit `einsaetze:read` bekommt
+  keinen gelöschten; Spiegel-Einsatz dabei, Spiegel mit beendetem Abgleich nicht; Reihenfolge. Zugang nur mit `einsaetze:read` bekommt
   `403 missing_scope`; `GET /api/v1/incidents` mit `einsaetze:list` allein ebenfalls 403.
   Gekoppelte Instanz: 401, Grund `instanz_gekoppelt` am Zugang. Abrufprotokoll zählt die Route.
 - Unit: `EinsatzKopf` trägt genau die sechs Felder; `einsaetze:list` hat keinen Einsatzbezug;

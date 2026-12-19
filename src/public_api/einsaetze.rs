@@ -52,7 +52,8 @@ pub struct Koordinate {
 pub struct Einsatz {
     /// Kennung des Einsatzes an dieser Instanz; dieselbe wie `einsatz_id` in den Ereignissen.
     pub id: i64,
-    /// Einsatznummer der Organisation.
+    /// Einsatznummer der Organisation. Nicht eindeutig: Ein Spiegel trägt die Nummer, die der
+    /// führende ELW vergeben hat. Eindeutig ist nur `id`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub einsatznummer: Option<String>,
     pub bezeichnung: String,
@@ -209,7 +210,8 @@ pub struct EinsatzKopf {
     /// Kennung des Einsatzes an dieser Instanz; dieselbe wie unter `GET /api/v1/incidents` und
     /// in der Adresse des Einsatzes in der App.
     pub id: i64,
-    /// Einsatznummer der Organisation.
+    /// Einsatznummer der Organisation. Nicht eindeutig: Ein Spiegel trägt die Nummer, die der
+    /// führende ELW vergeben hat. Eindeutig ist nur `id`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub einsatznummer: Option<String>,
     pub bezeichnung: String,
@@ -227,7 +229,8 @@ pub struct EinsatzlisteResponse {
     pub einsaetze: Vec<EinsatzKopf>,
 }
 
-/// Die laufenden, nicht gelöschten Einsätze der Org, auch Übungen und Spiegel (ADR-0186).
+/// Die laufenden, nicht gelöschten Einsätze der Org, auch Übungen und Spiegel (ADR-0186). Ein
+/// Spiegel, dessen Abgleich beendet ist, fehlt: Ob der ELW ihn noch führt, weiß der Hub nicht mehr.
 async fn einsaetze_der_org(
     conn: &mut SqliteConnection,
     org_id: i64,
@@ -235,6 +238,8 @@ async fn einsaetze_der_org(
     let zeilen = sqlx::query(
         "SELECT id, einsatznummer_intern, bezeichnung, stichwort, einsatzart, begonnen_at \
          FROM einsatz WHERE org_id = ? AND status = 'aktiv' AND geloescht_at IS NULL \
+         AND NOT EXISTS (SELECT 1 FROM einsatz_spiegel s \
+                         WHERE s.einsatz_id = einsatz.id AND s.beendet_at IS NOT NULL) \
          ORDER BY begonnen_at DESC, id DESC",
     )
     .bind(org_id)
