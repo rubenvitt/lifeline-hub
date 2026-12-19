@@ -8,6 +8,7 @@ import {
   KONTEXTE,
   anmelden,
   demoEinsatz,
+  einsatzortDerLage,
   expect,
   fotografiere,
   fuelle,
@@ -33,9 +34,7 @@ import {
  */
 
 const KAPITEL = 'lagemonitor';
-/** Musterstadt, wie die Fundorte der Demo-Personen. */
-const EINSATZORT = { einsatzort_lat: 50.953, einsatzort_lon: 10.244 };
-/** Die Turnhalle, ein Stück nordöstlich davon. */
+/** Die Turnhalle, ein Stück nordöstlich des Einsatzorts der Lage (Mühlbachweg). */
 const UHS_ORT = { lat: 50.957, lon: 10.252 };
 /**
  * Fläche des ersten Demo-Abschnitts um Einsatzort und Turnhalle (die Demo-Abschnitte tragen keine
@@ -91,16 +90,24 @@ async function monitor(
       ereigniszeit: new Date().toISOString(),
     });
   }
-  // Der Demo-Einsatz trägt keinen verorteten Einsatzort; ohne ihn bliebe die Kartenkachel leer
-  // („Kein Einsatzort verortet“). Teil-PATCH des Einsatzkopfs; `orteZuruecksetzen` räumt ihn
-  // wieder ab, damit kein anderes Kapitel ihn sieht.
-  await fuelle(page, 'patch', `/api/incidents/${demo.id}`, EINSATZORT);
+  // Den Einsatzort bringt die Lage mit (LLH-2316); ohne ihn bliebe die Kartenkachel leer („Kein
+  // Einsatzort verortet“). UHS-Ort und Abschnittsfläche fehlen der Lage: der Lauf füllt sie nur,
+  // wenn sie fehlen, und `orteZuruecksetzen` nimmt genau das wieder heraus, damit kein anderes
+  // Kapitel es sieht.
+  await einsatzortDerLage(page, demo.id);
   const uhs = await ersteUhs(page, demo.id);
-  await fuelle(page, 'patch', `/api/incidents/${demo.id}/uhs/${uhs}`, UHS_ORT);
   const abschnitt = await ersterAbschnitt(page, demo.id);
-  await fuelle(page, 'patch', `/api/incidents/${demo.id}/sectors/${abschnitt}/area`, {
-    flaeche_geojson: ABSCHNITT_FLAECHE,
-  });
+  const gefuellt = { uhs: null as number | null, abschnitt: null as number | null };
+  if (uhs.lat == null || uhs.lon == null) {
+    await fuelle(page, 'patch', `/api/incidents/${demo.id}/uhs/${uhs.id}`, UHS_ORT);
+    gefuellt.uhs = uhs.id;
+  }
+  if (!abschnitt.flaeche_geojson) {
+    await fuelle(page, 'patch', `/api/incidents/${demo.id}/sectors/${abschnitt.id}/area`, {
+      flaeche_geojson: ABSCHNITT_FLAECHE,
+    });
+    gefuellt.abschnitt = abschnitt.id;
+  }
   const k = await fuelle<{ code: { code: string } }>(
     page,
     'post',
@@ -122,7 +129,7 @@ async function monitor(
     'open',
   );
   await expect(geraet.locator('[data-lfh="monitor-uhs"]').first()).toBeVisible();
-  return { kontext, geraet, einsatz: demo.id, uhs, abschnitt };
+  return { kontext, geraet, einsatz: demo.id, gefuellt };
 }
 
 /**
@@ -142,38 +149,58 @@ async function livebildBeantworten(geraet: Page, einsatz: number) {
 }
 
 /** Der erste Abschnitt des Demo-Einsatzes. */
-async function ersterAbschnitt(page: Page, einsatz: number): Promise<number> {
+async function ersterAbschnitt(
+  page: Page,
+  einsatz: number,
+): Promise<{ id: number; flaeche_geojson?: string | null }> {
   const antwort = await page.request.get(`/api/incidents/${einsatz}/sectors`);
   expect(antwort.ok(), `Abschnitte: ${antwort.status()}`).toBe(true);
-  const [erster] = (await antwort.json()) as { id: number }[];
+  const [erster] = (await antwort.json()) as { id: number; flaeche_geojson?: string | null }[];
   expect(erster, 'der Demo-Einsatz hat einen Abschnitt').toBeDefined();
-  return erster.id;
+  return erster;
 }
 
 /** Die UHS des Demo-Einsatzes. */
-async function ersteUhs(page: Page, einsatz: number): Promise<number> {
+async function ersteUhs(
+  page: Page,
+  einsatz: number,
+): Promise<{ id: number; lat?: number | null; lon?: number | null }> {
   const antwort = await page.request.get(`/api/incidents/${einsatz}/uhs`);
   expect(antwort.ok(), `UHS: ${antwort.status()}`).toBe(true);
-  const [erste] = (await antwort.json()) as { id: number }[];
+  const [erste] = (await antwort.json()) as {
+    id: number;
+    lat?: number | null;
+    lon?: number | null;
+  }[];
   expect(erste, 'der Demo-Einsatz hat eine UHS').toBeDefined();
-  return erste.id;
+  return erste;
 }
 
-/** Nimmt Einsatzort, UHS-Ort und Abschnittsfläche wieder heraus (Teil-PATCH mit `null`). */
-async function orteZuruecksetzen(page: Page, einsatz: number, uhs: number, abschnitt: number) {
-  await fuelle(page, 'patch', `/api/incidents/${einsatz}/sectors/${abschnitt}/area`, {
-    flaeche_geojson: null,
-  });
-  await fuelle(page, 'patch', `/api/incidents/${einsatz}`, {
-    einsatzort_lat: null,
-    einsatzort_lon: null,
-  });
-  await fuelle(page, 'patch', `/api/incidents/${einsatz}/uhs/${uhs}`, { lat: null, lon: null });
+/**
+ * Nimmt UHS-Ort und Abschnittsfläche wieder heraus, soweit der Lauf sie gesetzt hat (Teil-PATCH
+ * mit `null`). Den Einsatzort der Lage lässt er stehen.
+ */
+async function orteZuruecksetzen(
+  page: Page,
+  einsatz: number,
+  gefuellt: { uhs: number | null; abschnitt: number | null },
+) {
+  if (gefuellt.abschnitt !== null) {
+    await fuelle(page, 'patch', `/api/incidents/${einsatz}/sectors/${gefuellt.abschnitt}/area`, {
+      flaeche_geojson: null,
+    });
+  }
+  if (gefuellt.uhs !== null) {
+    await fuelle(page, 'patch', `/api/incidents/${einsatz}/uhs/${gefuellt.uhs}`, {
+      lat: null,
+      lon: null,
+    });
+  }
 }
 
 test.describe(KAPITEL, () => {
   test('Großbild mit Karte, Kacheln und Statusleiste', async ({ page, browser }) => {
-    const { kontext, geraet, einsatz, uhs, abschnitt } = await monitor(page, browser, {
+    const { kontext, geraet, einsatz, gefuellt } = await monitor(page, browser, {
       sofortmeldung: true,
     });
     try {
@@ -244,12 +271,12 @@ test.describe(KAPITEL, () => {
       await fotografiere(geraet, KAPITEL, 'lagemonitor');
     } finally {
       await kontext.close();
-      await orteZuruecksetzen(page, einsatz, uhs, abschnitt);
+      await orteZuruecksetzen(page, einsatz, gefuellt);
     }
   });
 
   test('Livebild der Drohne neben Meldungen und Ablauf', async ({ page, browser }) => {
-    const { kontext, geraet, einsatz, uhs, abschnitt } = await monitor(page, browser, {
+    const { kontext, geraet, einsatz, gefuellt } = await monitor(page, browser, {
       sofortmeldung: true,
       livebild: true,
     });
@@ -261,7 +288,7 @@ test.describe(KAPITEL, () => {
       await fotografiere(geraet, KAPITEL, 'livebild');
     } finally {
       await kontext.close();
-      await orteZuruecksetzen(page, einsatz, uhs, abschnitt);
+      await orteZuruecksetzen(page, einsatz, gefuellt);
     }
   });
 
@@ -297,7 +324,7 @@ test.describe(KAPITEL, () => {
   });
 
   test('Gerätemenü nach langem Drücken auf die Statusleiste', async ({ page, browser }) => {
-    const { kontext, geraet, einsatz, uhs, abschnitt } = await monitor(page, browser);
+    const { kontext, geraet, einsatz, gefuellt } = await monitor(page, browser);
     try {
       const leiste = geraet.locator('[data-lfh="monitor-statusleiste"]');
       const box = await leiste.boundingBox();
@@ -321,7 +348,7 @@ test.describe(KAPITEL, () => {
       await expect(menue).toHaveCount(0);
     } finally {
       await kontext.close();
-      await orteZuruecksetzen(page, einsatz, uhs, abschnitt);
+      await orteZuruecksetzen(page, einsatz, gefuellt);
     }
   });
 });

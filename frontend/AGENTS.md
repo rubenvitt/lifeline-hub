@@ -366,7 +366,10 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Farben vom Aufrufer; eine Reihe ohne Legende trägt die Textfarbe, eine offene Spanne ist
   gestrichelt bis jetzt. Keine Bewegung beim Zeichnen (Entscheidung Ruben 02.12.2026); die
   Box druckt nicht. Ein Baustein, den zwei Diagramme brauchen, kommt hierher, nicht in die Seite.
-  Mehrere Reihen bekommen die `Legende` als Schalter (`aria-pressed`, LLH-2365): ausgeblendet heißt
+  Jede Legende ist der Baustein `Legende` (ein Kästchen 12 × 10, Füllung und Kante vom Aufrufer,
+  offene Spanne gestrichelt; LLH-2562). Phasen eines Vorgangs (Wasserfall, Kräfteverlauf) bekommen
+  sie fest, ohne `onSchalte`: eine Phase auszublenden zerrisse den Balken.
+  Mehrere unabhängige Reihen bekommen sie als Schalter (`aria-pressed`, LLH-2365): ausgeblendet heißt
   durchgestrichen und leeres Kästchen, die letzte sichtbare Reihe bleibt an, der Zustand bleibt lokal
   im Paneel; Skala, Ablesung und Aussage rechnen nur Sichtbares, die Aussage nennt das Ausgeblendete
   (`legendeKern`, im Lagebild-Verlauf `ohneToene`).
@@ -1921,8 +1924,11 @@ Seitenkopf, kein Einsatzort) gelten weiter. Herleitung:
   `wetter/wetterStand.ts`): was die App schon hat und dessen Ende verstrichen ist, fällt nicht
   heraus, sondern steht als dritte Gruppe unter „Gilt jetzt“ und „Angekündigt“, die zuletzt
   abgelaufene zuerst, ohne Stufenfarbe, mit „abgelaufen um …“. Gezählt, im Seitenkopf, im Alarm und
-  im Lagebericht nur geltende und angekündigte. Der Server liefert keine abgelaufenen
-  (`wetter::quelle::gueltige`); ein Verlauf je Einsatz ist LLH-2509.
+  im Lagebericht nur geltende und angekündigte. Dazu kommt der Verlauf des Einsatzes vom Server
+  (`warnungen.abgelaufen`, LLH-2509, `src/wetter/verlauf.rs`): was ein Gerät des Einsatzes gesehen
+  hat und inzwischen abgelaufen oder aufgehoben ist, auf jedem Gerät gleich und auch bei „Stand
+  unbekannt“. Eine eigene Kopie derselben Warnung (gleiche Kennung, `warnungKennung`) weicht ihm.
+  Aufgehobene stehen mit „aufgehoben um …“, eine andere Warnzelle als die heutige mit „für …“.
 - **Die Quellen nennt eine Zeile am Seitenende** (`Quellenzeile` in `wetter/WetterPaneele.tsx`),
   immer sichtbar: Pflicht nach den Nutzungsbedingungen, aber einmal je Seite, nicht je Paneel. Sie
   nennt Anbieter, keine Datenprodukte („SYNOP“, „MOSMIX“). Station und Entfernung stehen im Kopf

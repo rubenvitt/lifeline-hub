@@ -438,11 +438,11 @@ pub async fn ziele(
     PfadParam(einsatz_id): PfadParam<i64>,
 ) -> Result<Response, AppError> {
     match geraet::selbstanmeldung_stand(&state.pool, g.org_id, einsatz_id).await? {
-        SelbstanmeldungStand::Geschlossen => return Ok(geschlossen()),
+        SelbstanmeldungStand::Geschlossen => return Err(geschlossen()),
         SelbstanmeldungStand::Offen { vermittelt: true } => {
             let mut conn = state.pool.acquire().await?;
             if hub::is_vermittelbar(&mut conn, einsatz_id).await?.is_none() {
-                return Ok(vermittelt());
+                return Err(vermittelt());
             }
         }
         SelbstanmeldungStand::Offen { vermittelt: false } => {}
@@ -495,15 +495,16 @@ pub async fn sichtung_senden(
             Ok(beginn) => beginn,
             Err(sichtung::NichtZustellbar::Gespiegelt) => {
                 let Some(ik) = vermittelt::vermittelbar_tx(conn, einsatz_id).await? else {
-                    return Ok(Err(Err(sichtung::NichtZustellbar::Gespiegelt)));
+                    return Err(sichtung::NichtZustellbar::Gespiegelt.into());
                 };
                 let absender = vermittelt::Absender::Geraet(g.geraet_id);
                 let stand =
                     vermittelt::vermittle_tx(conn, ik, einsatz_id, &absender, &sendung, jetzt)
                         .await?;
-                return Ok(Err(Ok(stand)));
+                return Ok(Err(stand));
             }
-            Err(nicht) => return Ok(Err(Err(nicht))),
+            // Bis hier nur gelesen: die Abweisung rollt nichts zurück, was bleiben müsste.
+            Err(nicht) => return Err(nicht.into()),
         };
         let akteur = geraet::konto_tx(conn, g.geraet_id).await?;
         let u = sichtung::uebernehmen_tx(
@@ -520,8 +521,7 @@ pub async fn sichtung_senden(
     })?;
     let (akteur, u) = match ergebnis {
         Ok(wert) => wert,
-        Err(Ok(stand)) => return Ok(vermittelt::antwort(stand)),
-        Err(Err(nicht)) => return Ok(nicht.antwort()),
+        Err(stand) => return Ok(vermittelt::antwort(stand)),
     };
     sichtung::melden(&state, einsatz_id, akteur, &u).await;
     Ok(Json(u.antwort).into_response())
@@ -543,16 +543,14 @@ pub async fn sichtung_stand(
     let anfragen = sichtung_stand::pruefe(body)?;
     let mut conn = state.pool.acquire().await?;
     geraet::check_freigeschaltet(&mut *conn, g.geraet_id).await?;
-    if let Err(nicht) = sichtung::pruefe_ziel_tx(&mut *conn, g.org_id, einsatz_id).await? {
-        return Ok(nicht.antwort());
-    }
+    sichtung::pruefe_ziel_tx(&mut *conn, g.org_id, einsatz_id).await??;
     let antwort =
         sichtung_stand::lesen_tx(&mut *conn, einsatz_id, &anfragen, chrono::Utc::now()).await?;
     Ok(Json(antwort).into_response())
 }
 
 /// 409 `enrollment_closed`: die Selbstanmeldung am Einsatz ist aus.
-fn geschlossen() -> Response {
+fn geschlossen() -> AppError {
     crate::routes::helfer::abgewiesen(
         StatusCode::CONFLICT,
         "Die Anmeldung aus der App ist für diesen Einsatz geschlossen.",
@@ -562,7 +560,7 @@ fn geschlossen() -> Response {
 
 /// 409 `relay_unsupported`: ein Spiegel, den die Heimat nicht vermitteln kann (Direktkopplung
 /// oder ein ELW ohne die Fähigkeit `helfer_vermittlung`, LLH-2392).
-fn vermittelt() -> Response {
+fn vermittelt() -> AppError {
     crate::routes::helfer::abgewiesen(
         StatusCode::CONFLICT,
         "Diesen Einsatz führt eine andere Stelle. Bitte den Einsatz-QR scannen.",
@@ -588,12 +586,6 @@ pub struct BeitretenBody {
     /// Empfängerzeile die neue Kopplung, sonst wird der Verweis ignoriert.
     #[serde(default)]
     pub alarm_id: Option<i64>,
-}
-
-/// Warum ein Beitreten in der Transaktion abgewiesen wird.
-enum NichtBeigetreten {
-    Geschlossen,
-    Vermittelt,
 }
 
 /// POST /api/helper-devices/me/incidents/{id}/join — „Ich bin dabei“: Helfer-Kopplung im Zustand
@@ -631,28 +623,29 @@ pub async fn beitreten(
 ) -> Result<Response, AppError> {
     let alt = crate::routes::helfer::alte_sitzung(&state, &jar, secure).await?;
     if matches!(alt, AlteSitzung::Person) {
-        return Ok(crate::routes::helfer::personensitzung_abgewiesen());
+        return Err(crate::routes::helfer::personensitzung_abgewiesen());
     }
     let profil = anmeldung::check_profil(body.profile)?;
     anmeldung::check_ortungshaekchen(body.track, body.track_person)?;
     let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, g.org_id).await?;
     if !anmeldung::is_ortungswunsch_erlaubt(ortung, body.track, body.track_person) {
-        return Ok(crate::routes::helfer::ortung_nicht_erlaubt());
+        return Err(crate::routes::helfer::ortung_nicht_erlaubt());
     }
     let ip_text = peer_ip.map(|ip| ip.to_string());
     // Kennung der Kopplung beim ELW; gespeichert nur an einer vermittelten Kopplung.
     let ferne_kennung = uuid::Uuid::new_v4().to_string();
-    let ergebnis = crate::write_retry!(&state.pool, |conn| {
+    let (neu, token, abgemeldet) = crate::write_retry!(&state.pool, |conn| {
         // Der Extractor hat den Zustand vor der Transaktion gelesen; inzwischen gesperrt oder
         // entfernt ist 401 wie am Eingang.
         geraet::check_freigeschaltet(conn, g.geraet_id).await?;
         let vermittelt_an =
             match geraet::selbstanmeldung_stand(&mut *conn, g.org_id, einsatz_id).await? {
-                SelbstanmeldungStand::Geschlossen => return Ok(Err(NichtBeigetreten::Geschlossen)),
+                // Vor jedem Schreiben: die Abweisung rollt nichts zurück, was bleiben müsste.
+                SelbstanmeldungStand::Geschlossen => return Err(geschlossen()),
                 SelbstanmeldungStand::Offen { vermittelt: true } => {
                     match hub::is_vermittelbar(conn, einsatz_id).await? {
                         Some(ik) => Some(ik),
-                        None => return Ok(Err(NichtBeigetreten::Vermittelt)),
+                        None => return Err(vermittelt()),
                     }
                 }
                 SelbstanmeldungStand::Offen { vermittelt: false } => None,
@@ -743,13 +736,8 @@ pub async fn beitreten(
             );
             ausgang::einreihen(conn, neu.kopplung_id, MeldungArt::Angemeldet, daten).await?;
         }
-        Ok(Ok((neu, token, abgemeldet)))
+        Ok((neu, token, abgemeldet))
     })?;
-    let (neu, token, abgemeldet) = match ergebnis {
-        Ok(wert) => wert,
-        Err(NichtBeigetreten::Geschlossen) => return Ok(geschlossen()),
-        Err(NichtBeigetreten::Vermittelt) => return Ok(vermittelt()),
-    };
     for a in &abgemeldet {
         crate::routes::helfer::melde_abgemeldet(&state, a);
     }

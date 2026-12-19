@@ -166,12 +166,16 @@ function WarnungEintrag({
   jetzt,
   konv,
   abgelaufen = false,
+  warnzelle = null,
 }: {
   w: WetterWarnung;
   jetzt: number;
   konv: AnzeigeKonventionen;
-  /** Ende verstrichen (LLH-2491): ohne Stufenfarbe, Zeitraum „abgelaufen um …“. */
+  /** Ende verstrichen (LLH-2491): ohne Stufenfarbe, Zeitraum „abgelaufen um …“; mit
+   *  `aufgehoben_at` aus dem Verlauf (LLH-2509) „aufgehoben um …“. */
   abgelaufen?: boolean;
+  /** Heutige Warnzelle; weicht die der Warnung ab, steht ihr Name dabei (LLH-2509). */
+  warnzelle?: string | null;
 }) {
   const { token, rollen } = useRollen();
   const [offen, setOffen] = useState(false);
@@ -182,11 +186,19 @@ function WarnungEintrag({
   // Umschalter, damit nichts Amtliches verschwindet.
   const ueberschrift = w.ueberschrift?.trim();
   const hatText = !!(ueberschrift || w.beschreibung?.trim() || w.handlungsempfehlung?.trim());
+  const aufgehoben = abgelaufen ? w.aufgehoben_at : null;
+  const endeWort = aufgehoben ? 'aufgehoben' : 'abgelaufen';
+  const endeZeit = aufgehoben ?? w.ende;
+  const andereZelle =
+    abgelaufen && w.warnzelle?.trim() && w.warnzelle.trim() !== warnzelle
+      ? w.warnzelle.trim()
+      : null;
   return (
     <li
       data-lfh="wetter-warnung"
       data-stufe={w.stufe}
       data-abgelaufen={abgelaufen || undefined}
+      data-aufgehoben={aufgehoben ? true : undefined}
       style={{
         display: 'grid',
         gap: token.marginXXS,
@@ -197,7 +209,7 @@ function WarnungEintrag({
     >
       <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="mitte">
         {abgelaufen ? (
-          <Status groesse="klein" ton="neutral" wort="abgelaufen" />
+          <Status groesse="klein" ton="neutral" wort={endeWort} />
         ) : (
           <Status groesse="klein" ton={tonVonRolle(d.rolle) ?? 'achtung'} wort={d.label} />
         )}
@@ -217,9 +229,10 @@ function WarnungEintrag({
           color: rollen.text2,
         }}
       >
-        {abgelaufen && w.ende
-          ? `abgelaufen um ${standZeit(w.ende, jetzt, konv)}`
+        {abgelaufen && endeZeit
+          ? `${endeWort} um ${standZeit(endeZeit, jetzt, konv)}`
           : warnZeitraum(w.beginn, w.ende, jetzt, konv)}
+        {andereZelle && ` · für ${andereZelle}`}
       </span>
       {hatText && (
         <span>
@@ -267,12 +280,15 @@ function WarnGruppe({
   jetzt,
   konv,
   abgelaufen = false,
+  warnzelle = null,
 }: {
   titel: string;
   liste: readonly WetterWarnung[];
   jetzt: number;
   konv: AnzeigeKonventionen;
   abgelaufen?: boolean;
+  /** Heutige Warnzelle: eine abweichende steht an der Warnung (LLH-2509). */
+  warnzelle?: string | null;
 }) {
   const { token } = useRollen();
   if (liste.length === 0) return null;
@@ -292,6 +308,7 @@ function WarnGruppe({
             jetzt={jetzt}
             konv={konv}
             abgelaufen={abgelaufen}
+            warnzelle={warnzelle}
           />
         ))}
       </ul>
@@ -359,9 +376,12 @@ export function WarnungenPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Te
   const teil = wetter?.warnungen;
   const stand = teil ? teilStand(teil, 'warnungen', jetzt, konv) : null;
   const ort = ortName(wetter?.ort);
+  // Der Verlauf des Einsatzes (LLH-2509) hängt nicht am Abruf: er steht auch bei „Stand
+  // unbekannt“ und ohne Einsatzort.
   const { giltJetzt, angekuendigt, abgelaufen } = teileWarnungen(
     teil?.zustand === 'ok' ? (teil.daten ?? []) : [],
     jetzt,
+    teil?.abgelaufen ?? [],
   );
   // Gezählt wird, was gilt oder angekündigt ist; Abgelaufenes steht nur darunter (LLH-2491).
   const anzahl = giltJetzt.length + angekuendigt.length;
@@ -394,15 +414,16 @@ export function WarnungenPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Te
                 <WarnGruppe titel="Angekündigt" liste={angekuendigt} jetzt={jetzt} konv={konv} />
               </>
             )}
-            <WarnGruppe
-              titel="Abgelaufen"
-              liste={abgelaufen}
-              jetzt={jetzt}
-              konv={konv}
-              abgelaufen
-            />
           </>
         )}
+        <WarnGruppe
+          titel="Abgelaufen"
+          liste={abgelaufen}
+          jetzt={jetzt}
+          konv={konv}
+          abgelaufen
+          warnzelle={ort}
+        />
       </PaneelZustand>
     </Paneel>
   );

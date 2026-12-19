@@ -43,10 +43,9 @@ use crate::live::org::OrgAbonnent;
 use crate::live::strom;
 use crate::live::ConnectionKind;
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::HeaderMap;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use std::convert::Infallible;
 use tokio_stream::{Stream, StreamExt};
 
@@ -72,7 +71,8 @@ pub async fn stream(
     let platz = match helfer {
         Some(g) => {
             if !crate::helfer::auftraege::is_confirmed(&state.pool, g.kopplung_id).await? {
-                return Ok(nicht_bestaetigt());
+                // 403 `not_confirmed`, derselbe Grund wie bei ihren Aufträgen.
+                return Err(crate::routes::helfer::nicht_bestaetigt());
             }
             state
                 .live
@@ -202,19 +202,6 @@ pub async fn stream(
     ))
     .keep_alive(KeepAlive::default())
     .into_response())
-}
-
-/// 403 `{reason: "not_confirmed"}` für den Strom einer unbestätigten Helfer-Kopplung, derselbe
-/// Grund wie bei ihren Aufträgen (`routes::helfer::GRUND_NICHT_BESTAETIGT`).
-fn nicht_bestaetigt() -> Response {
-    (
-        StatusCode::FORBIDDEN,
-        Json(serde_json::json!({
-            "error": "Die Einsatzleitung hat dich noch nicht bestätigt",
-            "reason": crate::routes::helfer::GRUND_NICHT_BESTAETIGT,
-        })),
-    )
-        .into_response()
 }
 
 /// SSE `helfer_auftrag` mit `{"task_id": n}` für jeden Auftrag an `kopplung_id`. Verpasste Meldungen

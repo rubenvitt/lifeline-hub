@@ -42,6 +42,26 @@ impl Abweisung {
     }
 }
 
+/// Die Antwort an die App, `{error, reason}` mit [`Abweisung::grund`] (LLH-2589). Die Route wandelt
+/// erst nach dem Commit um: [`senden`] vermerkt vor `target_removed` den letzten Zugriff.
+impl From<Abweisung> for AppError {
+    fn from(a: Abweisung) -> Self {
+        use axum::http::StatusCode;
+        let (status, meldung) = match a {
+            Abweisung::Unbestaetigt => (
+                StatusCode::CONFLICT,
+                "Die Leitung hat die Anmeldung noch nicht bestätigt",
+            ),
+            Abweisung::KeineRolle => (
+                StatusCode::FORBIDDEN,
+                "Dieses Gerät ortet weder ein Ziel noch eine Person",
+            ),
+            Abweisung::ZielEntfernt => (StatusCode::FORBIDDEN, "Das Ziel gibt es nicht mehr"),
+        };
+        crate::routes::helfer::abgewiesen(status, meldung, a.grund())
+    }
+}
+
 /// Ergebnis einer Sendung, die nicht abgewiesen wurde.
 #[derive(Debug, Default)]
 pub struct Gesendet {

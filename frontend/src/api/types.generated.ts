@@ -9989,7 +9989,7 @@ export interface components {
          *     Zugriffsart englisch. Neue Werte kommen nur hinzu (Stabilitätszusage v1).
          * @enum {string}
          */
-        Scope: "lage:read" | "einsaetze:read" | "events:read" | "alarmmeldungen:write" | "positionen:write" | "rechner:use" | "meldungen:write";
+        Scope: "lage:read" | "einsaetze:read" | "events:read" | "alarmmeldungen:write" | "positionen:write" | "rechner:use" | "meldungen:write" | "einsaetze:list";
         /** @description Antwort von `GET /api/shell`. Felder kommen nur hinzu (Spec `huellen-vertrag`). */
         ShellInfo: {
             /**
@@ -12218,6 +12218,11 @@ export interface components {
         WetterWarnstufe: "gering" | "maessig" | "schwer" | "extrem";
         /** @description Eine amtliche Wetterwarnung des DWD. Zeitpunkte RFC 3339 in UTC (`…Z`). */
         WetterWarnung: {
+            /**
+             * @description Nur im Verlauf (`WetterWarnungen::abgelaufen`, LLH-2509): die Warnung verschwand vor ihrem
+             *     Ende aus der Quelle, zu diesem Zeitpunkt (Abruf des ersten Stands ohne sie).
+             */
+            aufgehoben_at?: string | null;
             /** @description Ausgabe der Warnung (`effective`). */
             ausgegeben?: string | null;
             /** @description Beginn (`onset`). „gilt jetzt“ gegen „angekündigt“ trennt das Frontend daran. */
@@ -12231,12 +12236,25 @@ export interface components {
             /** @description Ereignis, z. B. „STURMBÖEN“ (`event_de`; so schreibt der DWD es). */
             ereignis: string;
             handlungsempfehlung?: string | null;
+            /**
+             * @description Kennung der Fassung bei der Quelle (`alert_id`, CAP-Kennung, LLH-2509). Eine neue Fassung
+             *     derselben Warnung trägt eine neue Kennung.
+             */
+            kennung?: string | null;
             stufe: components["schemas"]["WetterWarnstufe"];
             /** @description Überschrift, z. B. „Amtliche WARNUNG vor STURMBÖEN“ (`headline_de`). */
             ueberschrift: string;
+            /** @description Nur im Verlauf: Warnzelle (Gemeinde), für die die Warnung galt. */
+            warnzelle?: string | null;
         };
         /** @description Teil „Warnungen“ der Wetter-Antwort. */
         WetterWarnungen: {
+            /**
+             * @description Verlauf des Einsatzes (LLH-2509, `verlauf`): Warnungen, die während des Einsatzes galten
+             *     und deren Ende verstrichen ist oder die aufgehoben wurden, die zuletzt beendete zuerst.
+             *     Unabhängig vom Zustand des Abrufs; fehlt ohne Verlauf.
+             */
+            abgelaufen?: components["schemas"]["WetterWarnung"][];
             /** @description Zeitpunkt des letzten erfolgreichen Abrufs, RFC 3339 in UTC. Nur bei `ok`. */
             abgerufen_at?: string | null;
             /**

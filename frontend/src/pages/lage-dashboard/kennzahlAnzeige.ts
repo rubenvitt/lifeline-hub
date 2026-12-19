@@ -72,10 +72,19 @@ interface FuehrungsQuellen {
 }
 
 /**
- * Der Stand der Lage: Lagebericht und UHS aktiv. Aufträge und Meldungen offen zeigt nur der
- * Überblick (LLH-1743, `frontend/AGENTS.md`, „Rollen der Übersichten“); ihr Überfällig-Signal
- * trägt die Alarmzeile, auf dem Großbild ab LLH-1931. Der Lagebericht hat keinen Ton (LFH-532):
- * ein Entwurf ist kein Warnzustand.
+ * Notiz, solange kein Lagevortrag gilt (LLH-2515): ein Entwurf zählt nicht, wird aber genannt.
+ * Lagebild und Vorbereitung lesen beide hierüber.
+ */
+export function keinerGiltNotiz(lagevortragInArbeit: boolean): string {
+  return lagevortragInArbeit ? 'Entwurf in Arbeit' : 'noch nicht erstellt';
+}
+
+/**
+ * Der Stand der Lage: der geltende Lagevortrag (Beschriftung „Lagebericht“) und UHS aktiv.
+ * Aufträge und Meldungen offen zeigt nur der Überblick (LLH-1743, `frontend/AGENTS.md`, „Rollen der
+ * Übersichten“); ihr Überfällig-Signal trägt die Alarmzeile, auf dem Großbild ab LLH-1931. Der
+ * Lagebericht hat keinen Ton (LFH-532). Er zeigt nur einen freigegebenen Lagevortrag, nie einen
+ * Entwurf oder Freien Bericht (LLH-2515).
  */
 export function fuehrungsKennzahlen(q: FuehrungsQuellen): KennzahlAnzeige[] {
   const { lagebild, konv, ziele } = q;
@@ -99,7 +108,7 @@ export function fuehrungsKennzahlen(q: FuehrungsQuellen): KennzahlAnzeige[] {
         ? NICHT_FREIGEGEBEN
         : fuehrung?.bericht
           ? `${fuehrung.bericht.statusLabel} · ${fuehrung.bericht.titel}`
-          : 'noch nicht erstellt',
+          : keinerGiltNotiz(fuehrung?.lagevortragInArbeit ?? false),
       ton: 'neutral',
       zustand: zQuelle(q.lageberichte),
       ziel: berichteGesperrt

@@ -94,6 +94,7 @@ export const SCOPE_TEXT: Record<Scope, string> = {
   'positionen:write': 'Positionen einliefern',
   'rechner:use': 'Rechner nutzen',
   'meldungen:write': 'Meldungen einreichen (als unverifizierte Vorschläge)',
+  'einsaetze:list': 'Laufende Einsätze auflisten',
 };
 
 export const SCOPES = Object.keys(SCOPE_TEXT) as Scope[];
@@ -129,6 +130,7 @@ export const SCOPE_WIRKT: Record<Scope, boolean> = {
   'positionen:write': false,
   'rechner:use': true,
   'meldungen:write': true,
+  'einsaetze:list': true,
 };
 
 export const SCOPES_OHNE_WEG = SCOPES.filter((s) => !SCOPE_WIRKT[s]);

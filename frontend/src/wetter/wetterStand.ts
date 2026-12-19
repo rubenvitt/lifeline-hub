@@ -97,28 +97,62 @@ export function messStand(
   return einordnen(teil.zustand, teil.daten?.gemessen_at, 'aktuell', 'Messung', jetzt, konv);
 }
 
+/** Die Felder, an denen Einordnung und Verlauf hängen (strukturell, wie `WetterWarnung`). */
+interface WarnungZeiten {
+  beginn?: string | null;
+  ende?: string | null;
+  stufe?: string;
+  ereignis?: string;
+  kennung?: string | null;
+  aufgehoben_at?: string | null;
+}
+
+/**
+ * Kennung einer Warnung wie im Backend (`wetter::verlauf::kennung`): die der Quelle, sonst der
+ * Inhalt. Damit erkennt der Verlauf des Servers die eigene abgelaufene Kopie. Rein.
+ */
+export function warnungKennung(w: WarnungZeiten): string {
+  return (
+    w.kennung ?? `inhalt:${w.stufe ?? ''}|${w.ereignis ?? ''}|${w.beginn ?? ''}|${w.ende ?? ''}`
+  );
+}
+
+/** Zeitpunkt, zu dem eine Warnung nicht mehr galt: aufgehoben, sonst ihr Ende. */
+function beendet(w: WarnungZeiten): number {
+  return Date.parse(w.aufgehoben_at ?? w.ende ?? '');
+}
+
 /**
  * „gilt jetzt" (Beginn ≤ jetzt oder unbekannt) gegen „angekündigt" und „abgelaufen"
  * (`ende ≤ jetzt`, wie `quelle::gueltige`). Abgelaufene fallen nicht heraus (LLH-2491): die
  * zuletzt abgelaufene steht vorn. Sonst bleibt die Eingabereihenfolge. Rein.
+ *
+ * `verlauf` ist der Verlauf des Einsatzes vom Server (`warnungen.abgelaufen`, LLH-2509): er kommt
+ * zu den abgelaufenen dazu, eine eigene Kopie derselben Warnung (gleiche Kennung) weicht ihm.
+ * Seine Einträge tragen `aufgehoben_at`; das zählt dann als Zeitpunkt des Endes.
  */
-export function teileWarnungen<W extends { beginn?: string | null; ende?: string | null }>(
+export function teileWarnungen<W extends WarnungZeiten>(
   warnungen: readonly W[],
   jetzt: number,
+  verlauf: readonly W[] = [],
 ): { giltJetzt: W[]; angekuendigt: W[]; abgelaufen: W[] } {
   const giltJetzt: W[] = [];
   const angekuendigt: W[] = [];
   const abgelaufen: Array<[number, W]> = [];
+  const imVerlauf = new Set(verlauf.map(warnungKennung));
   for (const w of warnungen) {
     const ende = w.ende ? Date.parse(w.ende) : Number.NaN;
     if (Number.isFinite(ende) && ende <= jetzt) {
-      abgelaufen.push([ende, w]);
+      if (!imVerlauf.has(warnungKennung(w))) abgelaufen.push([ende, w]);
       continue;
     }
     const t = w.beginn ? Date.parse(w.beginn) : Number.NaN;
     (Number.isFinite(t) && t > jetzt ? angekuendigt : giltJetzt).push(w);
   }
-  abgelaufen.sort((a, b) => b[0] - a[0]);
+  for (const w of verlauf) abgelaufen.push([beendet(w), w]);
+  // Unlesbare Zeitpunkte ans Ende, sonst stabil.
+  const schluessel = (t: number) => (Number.isFinite(t) ? t : Number.NEGATIVE_INFINITY);
+  abgelaufen.sort((a, b) => schluessel(b[0]) - schluessel(a[0]));
   return { giltJetzt, angekuendigt, abgelaufen: abgelaufen.map(([, w]) => w) };
 }
 

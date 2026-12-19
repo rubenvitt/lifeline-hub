@@ -17,6 +17,9 @@ wire_enum! {
         RechnerUse => "rechner:use",
         /// Meldungen als unverifizierte Vorschläge einreichen (Route `POST /api/v1/report-suggestions`).
         MeldungenWrite => "meldungen:write",
+        /// Die laufenden Einsätze der eigenen Org auflisten, nur ihren Kopf, ohne Freigabe
+        /// (Route `GET /api/v1/organization/incidents`, ADR-0186). Kein Einsatzbezug.
+        EinsaetzeList => "einsaetze:list",
     }
 }
 
@@ -29,6 +32,8 @@ impl Scope {
     ///
     /// `events:read` gehört nicht dazu: allein öffnet es keine Ereignisart
     /// (`super::events::EventType::scope`), ein Schalter hätte keine Folge (LLH-1655).
+    /// `einsaetze:list` auch nicht: es listet die laufenden Einsätze der Org ohne Freigabe
+    /// (ADR-0186), eine Freigabe hätte keine Wirkung.
     pub fn has_einsatzbezug(self) -> bool {
         matches!(
             self,
@@ -157,6 +162,16 @@ mod tests {
             assert!(art.scope().has_einsatzbezug(), "{}", art.as_str());
         }
         assert!(!Scope::EventsRead.has_einsatzbezug());
+    }
+
+    /// Die Liste der Org hängt an keiner Freigabe und öffnet keine Ereignisart (ADR-0186).
+    #[test]
+    fn einsaetze_list_hat_keinen_einsatzbezug_und_keine_ereignisse() {
+        assert!(!Scope::EinsaetzeList.has_einsatzbezug());
+        assert_eq!(Scope::parse("einsaetze:list"), Some(Scope::EinsaetzeList));
+        for art in crate::public_api::events::EventType::ALLE {
+            assert_ne!(art.scope(), Scope::EinsaetzeList, "{}", art.as_str());
+        }
     }
 
     #[test]

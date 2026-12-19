@@ -20,6 +20,8 @@ import {
  */
 
 const KAPITEL = 'erinnerungen';
+/** Die wiederkehrende Erinnerung im Bild; die Lage bringt keine mit. */
+const WIEDERKEHRENDE = 'Lagemeldung aller Einsatzabschnitte';
 
 /** Zeitpunkt `minuten` ab jetzt in der Form des Servers ('YYYY-MM-DD HH:MM', UTC). */
 function inMinuten(minuten: number): string {
@@ -33,17 +35,25 @@ async function erinnerungenOeffnen(page: Page) {
   await uhrAnhalten(page);
   await page.goto(`/einsaetze/${demo.id}/erinnerungen`);
   await expect(page.getByRole('button', { name: 'Erinnerung anlegen' })).toBeVisible();
-  await expect(page.getByText('Lagemeldung aller Einsatzabschnitte').first()).toBeVisible();
+  await expect(page.getByText(WIEDERKEHRENDE)).toBeVisible();
 }
 
 test.describe(KAPITEL, () => {
-  // Demo-Lücke (D3): der Demo-Einsatz hat nur eine offene Erinnerung und keine wiederkehrende.
-  // Einmal je Lauf, die Datenbank teilen alle Tests.
+  // Demo-Lücke (D3): die Lage trägt Erinnerungen, aber keine wiederkehrende. Nur anlegen, wenn
+  // sie fehlt (je Titel geprüft): die Datenbank teilen alle Tests, und ein wiederholter Lauf
+  // zeigte sie sonst doppelt (LLH-2513).
   test.beforeAll(async () => {
     const api = await apiAlsAdmin();
     const demo = await demoEinsatz(api);
+    const antwort = await api.get(`/api/incidents/${demo.id}/reminders`);
+    expect(antwort.ok(), `Erinnerungen: ${antwort.status()}`).toBe(true);
+    const vorhanden = (await antwort.json()) as { titel: string }[];
+    if (vorhanden.some((e) => e.titel === WIEDERKEHRENDE)) {
+      await api.dispose();
+      return;
+    }
     await fuelle(api, 'post', `/api/incidents/${demo.id}/reminders`, {
-      titel: 'Lagemeldung aller Einsatzabschnitte',
+      titel: WIEDERKEHRENDE,
       beschreibung: 'Stand Kräfte, Betroffene und Schäden je Abschnitt abfragen.',
       faellig_at: inMinuten(45),
       intervall_minuten: 60,

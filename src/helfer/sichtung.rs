@@ -440,12 +440,12 @@ pub const GRUND_GESPIEGELT: &str = "relayed_incident";
 /// Wert von `reason` im 409, wenn das Modul „Personen“ im Einsatz ausgeblendet ist.
 pub const GRUND_PERSONEN_AUS: &str = "persons_module_hidden";
 
-impl NichtZustellbar {
-    /// Die Antwort an die App: 404 ohne Grund, sonst 409 mit `reason`.
-    pub fn antwort(self) -> axum::response::Response {
-        use axum::response::IntoResponse;
-        match self {
-            NichtZustellbar::Unbekannt => AppError::NotFound.into_response(),
+/// Die Antwort an die App: 404 ohne Grund, sonst 409 mit `reason` (LLH-2589: als [`AppError`],
+/// damit sie durch `?` und aus der Transaktion geht).
+impl From<NichtZustellbar> for AppError {
+    fn from(nicht: NichtZustellbar) -> Self {
+        match nicht {
+            NichtZustellbar::Unbekannt => AppError::NotFound,
             NichtZustellbar::Gespiegelt => crate::routes::helfer::abgewiesen(
                 axum::http::StatusCode::CONFLICT,
                 "Diesen Einsatz führt eine andere Stelle.",

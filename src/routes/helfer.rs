@@ -29,7 +29,7 @@ use crate::helfer::anmeldung::{
 use crate::helfer::bestaetigung::{self, Bestaetigt, Bestaetigung};
 use crate::helfer::einladung::{self, HelferEinladungAnzeige};
 use crate::helfer::geraet;
-use crate::helfer::position::{self, Abweisung};
+use crate::helfer::position;
 use crate::helfer::vermittlung;
 use crate::helfer::{self, HelferAnzeige};
 use crate::ortung::{self, Ortungsziel};
@@ -268,16 +268,15 @@ pub const GRUND_PERSONENORTUNG_OHNE_ORTUNG: &str = "person_tracking_needs_tracki
 /// ([`anmeldung::check_ortungshaekchen`]); als [`AppError::HelferAbgewiesen`], damit er durch `?`
 /// geht (LLH-2398).
 pub(crate) fn personenortung_ohne_ortung() -> AppError {
-    AppError::HelferAbgewiesen {
-        status: StatusCode::UNPROCESSABLE_ENTITY,
-        meldung: "Als Person orten geht nur mit „Mich orten lassen“".into(),
-        reason: GRUND_PERSONENORTUNG_OHNE_ORTUNG,
-        retry_after_s: None,
-    }
+    abgewiesen(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "Als Person orten geht nur mit „Mich orten lassen“",
+        GRUND_PERSONENORTUNG_OHNE_ORTUNG,
+    )
 }
 
 /// 422 [`GRUND_ORTUNG_NICHT_ERLAUBT`] für Einlösen und Beitreten.
-pub(crate) fn ortung_nicht_erlaubt() -> Response {
+pub(crate) fn ortung_nicht_erlaubt() -> AppError {
     abgewiesen(
         StatusCode::UNPROCESSABLE_ENTITY,
         "Die Organisation erlaubt diese Ortung nicht",
@@ -286,14 +285,14 @@ pub(crate) fn ortung_nicht_erlaubt() -> Response {
 }
 
 /// Die ausgeschöpfte Einladung als 422 mit Grund; jeder andere Fehler bleibt, wie er ist.
-fn ausgeschoepft(e: AppError) -> Result<Response, AppError> {
+fn ausgeschoepft(e: AppError) -> AppError {
     match e {
-        AppError::UnprocessableEntity(m) if m == einladung::AUSGESCHOEPFT => Ok(abgewiesen(
+        AppError::UnprocessableEntity(m) if m == einladung::AUSGESCHOEPFT => abgewiesen(
             StatusCode::UNPROCESSABLE_ENTITY,
-            &m,
+            m,
             GRUND_EINLADUNG_AUSGESCHOEPFT,
-        )),
-        e => Err(e),
+        ),
+        e => e,
     }
 }
 
@@ -388,15 +387,12 @@ pub(crate) async fn alte_sitzung(
 
 /// 409 `{reason: "person_session"}`: das Cookie trägt ein Personenkonto
 /// ([`AlteSitzung::Person`]); Einlösen und Beitreten ersetzen es nicht.
-pub(crate) fn personensitzung_abgewiesen() -> Response {
-    (
+pub(crate) fn personensitzung_abgewiesen() -> AppError {
+    abgewiesen(
         StatusCode::CONFLICT,
-        Json(serde_json::json!({
-            "error": "Mit einem persönlichen Konto angemeldet. Bitte erst abmelden.",
-            "reason": GRUND_PERSONENSITZUNG,
-        })),
+        "Mit einem persönlichen Konto angemeldet. Bitte erst abmelden.",
+        GRUND_PERSONENSITZUNG,
     )
-        .into_response()
 }
 
 /// POST /api/devices/helpers/targets `{code}` — Einheiten und Fahrzeuge des Einsatzes der
@@ -416,7 +412,7 @@ pub async fn ziele(
             fehlversuch(&state, peer_ip).await;
             return Err(AppError::Unauthorized);
         }
-        Err(e) => return ausgeschoepft(e),
+        Err(e) => return Err(ausgeschoepft(e)),
     };
     let ortung = crate::org::einstellungen::ortung_der_org(&state.pool, org_id).await?;
     Ok(Json(HelferZielliste {
@@ -452,7 +448,7 @@ pub async fn einloesen(
     fordere_einloesung_frei(peer_ip)?;
     let alt = alte_sitzung(&state, &jar, secure).await?;
     if matches!(alt, AlteSitzung::Person) {
-        return Ok(personensitzung_abgewiesen());
+        return Err(personensitzung_abgewiesen());
     }
     let profil = body.profil()?;
     // Ältere Apps schicken kein `track` und orteten bisher immer: der fehlende Wert gilt als
@@ -475,7 +471,7 @@ pub async fn einloesen(
         anmeldung::is_ortungswunsch_erlaubt(freigabe, body.track == Some(true), body.track_person)
     });
     let ergebnis = match wunsch {
-        Ok(false) => return Ok(ortung_nicht_erlaubt()),
+        Ok(false) => return Err(ortung_nicht_erlaubt()),
         Ok(true) => crate::write_retry!(&state.pool, |conn| {
             let (einladung_id, einsatz_id, org_id) =
                 einladung::einladung_einloesen(conn, &body.code).await?;
@@ -517,7 +513,7 @@ pub async fn einloesen(
             fehlversuch(&state, peer_ip).await;
             return Err(AppError::Unauthorized);
         }
-        Err(e) => return ausgeschoepft(e),
+        Err(e) => return Err(ausgeschoepft(e)),
     };
     if let Some(ip) = peer_ip {
         crate::auth::rate_limit::helfer_einloesung::vermerke(ip);
@@ -640,18 +636,21 @@ pub async fn ziel_aendern(
 pub const GRUND_NICHT_BESTAETIGT: &str = "not_confirmed";
 
 /// 403 `not_confirmed`, wenn die Kopplung nicht bestätigt ist.
-async fn fordere_bestaetigt(
-    state: &AppState,
-    g: &GeraetKontext,
-) -> Result<Option<Response>, AppError> {
+async fn fordere_bestaetigt(state: &AppState, g: &GeraetKontext) -> Result<(), AppError> {
     if helfer::auftraege::is_confirmed(&state.pool, g.kopplung_id).await? {
-        return Ok(None);
+        return Ok(());
     }
-    Ok(Some(abgewiesen(
+    Err(nicht_bestaetigt())
+}
+
+/// 403 `not_confirmed`: die Leitung hat die Kopplung noch nicht bestätigt (Aufträge, „Frei“,
+/// Sichtung und der Live-Strom, `routes::live`).
+pub(crate) fn nicht_bestaetigt() -> AppError {
+    abgewiesen(
         StatusCode::FORBIDDEN,
         "Die Einsatzleitung hat dich noch nicht bestätigt",
         GRUND_NICHT_BESTAETIGT,
-    )))
+    )
 }
 
 /// GET /api/devices/me/tasks — die Aufträge an Einheit, Fahrzeug oder Person der Kopplung, neueste
@@ -660,9 +659,7 @@ pub async fn auftraege(
     State(state): State<AppState>,
     HelferSitzung(g): HelferSitzung,
 ) -> Result<Response, AppError> {
-    if let Some(abweisung) = fordere_bestaetigt(&state, &g).await? {
-        return Ok(abweisung);
-    }
+    fordere_bestaetigt(&state, &g).await?;
     let tasks = helfer::auftraege::list_own(&state.pool, g.kopplung_id).await?;
     Ok(Json(helfer::auftraege::HelperTaskList { tasks }).into_response())
 }
@@ -676,9 +673,7 @@ pub async fn auftrag_quittieren(
     HelferSitzung(g): HelferSitzung,
     PfadParam((auftrag_id, empfaenger_id)): PfadParam<(i64, i64)>,
 ) -> Result<Response, AppError> {
-    if let Some(abweisung) = fordere_bestaetigt(&state, &g).await? {
-        return Ok(abweisung);
-    }
+    fordere_bestaetigt(&state, &g).await?;
     if !helfer::auftraege::is_own_row(&state.pool, g.kopplung_id, auftrag_id, empfaenger_id).await?
     {
         return Err(AppError::NotFound);
@@ -808,9 +803,7 @@ async fn zeilenschritt(
     empfaenger_id: i64,
     schritt: crate::auftrag::zeile::Schritt,
 ) -> Result<Response, AppError> {
-    if let Some(abweisung) = fordere_bestaetigt(state, g).await? {
-        return Ok(abweisung);
-    }
+    fordere_bestaetigt(state, g).await?;
     if !helfer::auftraege::is_own_row(&state.pool, g.kopplung_id, auftrag_id, empfaenger_id).await?
     {
         return Err(AppError::NotFound);
@@ -1042,13 +1035,19 @@ pub struct PositionAntwort {
     pub server_time: String,
 }
 
-/// Abweisung mit Grund (`{error, reason}`), wie `tracker_taken` beim Bestätigen.
-pub(crate) fn abgewiesen(status: StatusCode, meldung: &str, grund: &str) -> Response {
-    (
+/// Abweisung mit Grund (`{error, reason}`), wie `tracker_taken` beim Bestätigen: als
+/// [`AppError::HelferAbgewiesen`], damit sie durch `?` und aus einer Transaktion geht (LLH-2589).
+pub(crate) fn abgewiesen(
+    status: StatusCode,
+    meldung: impl Into<String>,
+    reason: &'static str,
+) -> AppError {
+    AppError::HelferAbgewiesen {
         status,
-        Json(serde_json::json!({ "error": meldung, "reason": grund })),
-    )
-        .into_response()
+        meldung: meldung.into(),
+        reason,
+        retry_after_s: None,
+    }
 }
 
 /// Prüft eine Position vor der Transaktion: ein fehlendes Feld und ein Zeitpunkt, der kein
@@ -1093,7 +1092,7 @@ pub async fn position_senden(
 ) -> Result<Response, AppError> {
     let sendekontext = position::load_sendekontext(&state.pool, g.kopplung_id).await?;
     if !sendekontext.ortung_gewuenscht {
-        return Ok(abgewiesen(
+        return Err(abgewiesen(
             StatusCode::FORBIDDEN,
             "Bei der Anmeldung wurde keine Ortung gewählt",
             GRUND_ORTUNG_NICHT_GEWUENSCHT,
@@ -1103,7 +1102,7 @@ pub async fn position_senden(
     let ortung =
         crate::org::einstellungen::ortung_der_org(&state.pool, sendekontext.org_id).await?;
     if !ortung.im_einsatz {
-        return Ok(abgewiesen(
+        return Err(abgewiesen(
             StatusCode::FORBIDDEN,
             "Die Ortung ist für diese Organisation ausgeschaltet",
             GRUND_ORTUNG_AUS,
@@ -1142,16 +1141,7 @@ pub async fn position_senden(
         if vermittelt {
             vermittlung::positionen::vergiss(&state.pool, kopplung_id);
         }
-        let p = match ergebnis {
-            Ok(p) => p,
-            Err(a) => {
-                return Ok(abgewiesen(
-                    StatusCode::CONFLICT,
-                    "Die Leitung hat die Anmeldung noch nicht bestätigt",
-                    a.grund(),
-                ))
-            }
-        };
+        let p = ergebnis?;
         if p.geaendert {
             state.live.publiziere_helfer_selbst(einsatz_id, kopplung_id);
         }
@@ -1166,10 +1156,8 @@ pub async fn position_senden(
         let ergebnis = crate::write_retry!(&state.pool, |conn| {
             position::check_vermittelt(conn, kopplung_id, ortung.personen).await
         })?;
-        let kennung = match ergebnis {
-            Ok(Some(kennung)) => kennung,
-            Ok(None) => return Ok(antwort(false)),
-            Err(a) => return Ok(abweisung_antwort(a)),
+        let Some(kennung) = ergebnis? else {
+            return Ok(antwort(false));
         };
         // Wie `position::senden`: der Zeitpunkt des Geräts geklemmt, im Paket in UTC.
         let zeitpunkt = ortung::klemme_zeitpunkt(&zeitpunkt, &crate::zeit::jetzt());
@@ -1204,10 +1192,9 @@ pub async fn position_senden(
         )
         .await
     })?;
-    let gesendet = match ergebnis {
-        Ok(gesendet) => gesendet,
-        Err(a) => return Ok(abweisung_antwort(a)),
-    };
+    // Erst nach dem Commit abweisen: `senden` vermerkt auch bei `target_removed` den letzten
+    // Zugriff.
+    let gesendet = ergebnis?;
     for ziel in &gesendet.geaendert {
         ortung::publiziere(&state, einsatz_id, *ziel);
     }
@@ -1217,22 +1204,6 @@ pub async fn position_senden(
             .publiziere_helfer_position(einsatz_id, kopplung_id);
     }
     Ok(antwort(gesendet.gespeichert))
-}
-
-/// Die Antwort auf eine abgewiesene Sendung (`reason` aus [`Abweisung::grund`]).
-fn abweisung_antwort(a: Abweisung) -> Response {
-    let (status, meldung) = match a {
-        Abweisung::Unbestaetigt => (
-            StatusCode::CONFLICT,
-            "Die Leitung hat die Anmeldung noch nicht bestätigt",
-        ),
-        Abweisung::KeineRolle => (
-            StatusCode::FORBIDDEN,
-            "Dieses Gerät ortet weder ein Ziel noch eine Person",
-        ),
-        Abweisung::ZielEntfernt => (StatusCode::FORBIDDEN, "Das Ziel gibt es nicht mehr"),
-    };
-    abgewiesen(status, meldung, a.grund())
 }
 
 // ---------- Bestätigen, Ablehnen, Entfernen (Leitung) ----------
@@ -1245,11 +1216,18 @@ pub const GRUND_ORTUNGSGERAET_BELEGT: &str = "tracker_taken";
 /// Leitung gesehen hat (`expected_target`, LLH-2194): der Helfer hat es inzwischen geändert.
 pub const GRUND_ZIEL_GEAENDERT: &str = "target_changed";
 
-/// Warum das Bestätigen nichts geschrieben hat.
-enum NichtBestaetigt {
-    Belegt(i64),
-    OrtungNichtGewuenscht,
-    ZielGeaendert,
+/// Das Ziel hat schon ein Ortungsgerät (`halter`): 409 `tracker_taken` nach dem Commit, weil
+/// `bestaetigen` vorher abgelaufene Ortungsgeräte freigibt; die Antwort trägt zusätzlich `holder`
+/// und bleibt deshalb ein eigener Umschlag statt [`AppError::HelferAbgewiesen`].
+struct Belegt(i64);
+
+/// 409 `target_changed`: der Helfer hat sein Ziel geändert, seit die Leitung es gesehen hat.
+fn ziel_geaendert() -> AppError {
+    abgewiesen(
+        StatusCode::CONFLICT,
+        "Der Helfer hat sein Ziel inzwischen geändert",
+        GRUND_ZIEL_GEAENDERT,
+    )
 }
 
 /// „Als Kraft aufnehmen“ beim Bestätigen (LLH-2391): eine Ad-hoc-Kraft aus dem Profil.
@@ -1413,7 +1391,7 @@ pub async fn bestaetigen(
         let offen = stand.ist_unbestaetigt() || stand.ist_aktiv();
         match body.expected_target {
             Some(gesehen) if offen && stand.ziel() != Some(gesehen.spalte()) => {
-                return Ok(Err(NichtBestaetigt::ZielGeaendert));
+                return Err(ziel_geaendert());
             }
             None if body.target.is_none() && stand.ist_unbestaetigt() && stand.ziel().is_some() => {
                 return Err(AppError::UnprocessableEntity(
@@ -1429,7 +1407,7 @@ pub async fn bestaetigen(
         if let Some(geprueft) = &geprueft {
             let platz = bestaetigung::platz_der_kraft(conn, einsatz_id, ziel).await?;
             if platz.braucht_mehr_als(geprueft) {
-                return Ok(Err(NichtBestaetigt::ZielGeaendert));
+                return Err(ziel_geaendert());
             }
         }
         let eingabe = Bestaetigung {
@@ -1442,8 +1420,12 @@ pub async fn bestaetigen(
             von,
         };
         match bestaetigung::bestaetigen(conn, &stand, eingabe).await? {
-            Bestaetigt::Belegt { halter } => Ok(Err(NichtBestaetigt::Belegt(halter))),
-            Bestaetigt::OrtungNichtGewuenscht => Ok(Err(NichtBestaetigt::OrtungNichtGewuenscht)),
+            Bestaetigt::Belegt { halter } => Ok(Err(Belegt(halter))),
+            Bestaetigt::OrtungNichtGewuenscht => Err(abgewiesen(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Die Kraft hat „Mich orten lassen“ nicht gewählt",
+                GRUND_ORTUNG_NICHT_GEWUENSCHT,
+            )),
             Bestaetigt::Ja {
                 erstmals,
                 ziel_name,
@@ -1479,7 +1461,7 @@ pub async fn bestaetigen(
     })?;
     let (etb_id, alte_person, neue_kraft) = match ergebnis {
         Ok(wert) => wert,
-        Err(NichtBestaetigt::Belegt(halter)) => {
+        Err(Belegt(halter)) => {
             return Ok((
                 StatusCode::CONFLICT,
                 Json(serde_json::json!({
@@ -1489,20 +1471,6 @@ pub async fn bestaetigen(
                 })),
             )
                 .into_response())
-        }
-        Err(NichtBestaetigt::OrtungNichtGewuenscht) => {
-            return Ok(abgewiesen(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "Die Kraft hat „Mich orten lassen“ nicht gewählt",
-                GRUND_ORTUNG_NICHT_GEWUENSCHT,
-            ))
-        }
-        Err(NichtBestaetigt::ZielGeaendert) => {
-            return Ok(abgewiesen(
-                StatusCode::CONFLICT,
-                "Der Helfer hat sein Ziel inzwischen geändert",
-                GRUND_ZIEL_GEAENDERT,
-            ))
         }
     };
     state.live.publiziere(einsatz_id, etb_id);
@@ -1843,11 +1811,9 @@ pub async fn frei(
     State(state): State<AppState>,
     HelferSitzung(g): HelferSitzung,
 ) -> Result<Response, AppError> {
-    if let Some(abweisung) = fordere_bestaetigt(&state, &g).await? {
-        return Ok(abweisung);
-    }
+    fordere_bestaetigt(&state, &g).await?;
     if helfer::auftraege::has_accepted_open(&state.pool, g.kopplung_id).await? {
-        return Ok(abgewiesen(
+        return Err(abgewiesen(
             StatusCode::CONFLICT,
             "Ein angenommener Auftrag ist noch offen",
             GRUND_AUFTRAG_ANGENOMMEN,
@@ -1900,9 +1866,7 @@ pub async fn sichtung_senden(
     JsonBody(body): JsonBody<crate::helfer::sichtung::SendungBody>,
 ) -> Result<Response, AppError> {
     use crate::helfer::sichtung::{self, NichtZustellbar};
-    if let Some(abweisung) = fordere_bestaetigt(&state, &g).await? {
-        return Ok(abweisung);
-    }
+    fordere_bestaetigt(&state, &g).await?;
     let jetzt = chrono::Utc::now();
     let sendung = sichtung::pruefe(body, jetzt)?;
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
@@ -1914,7 +1878,8 @@ pub async fn sichtung_senden(
                     .fetch_one(&mut *conn)
                     .await?;
             let (Some(ik), Some(ferne_kennung)) = (ik.filter(|ik| *ik == an), kennung) else {
-                return Ok(Err(Err(NichtZustellbar::Gespiegelt)));
+                // Bis hier nur gelesen: die Abweisung rollt nichts zurück, was bleiben müsste.
+                return Err(NichtZustellbar::Gespiegelt.into());
             };
             let absender = vermittlung::sichtung::Absender::Kopplung {
                 kopplung_id: g.kopplung_id,
@@ -1929,7 +1894,7 @@ pub async fn sichtung_senden(
                 jetzt,
             )
             .await?;
-            return Ok(Err(Ok(stand)));
+            return Ok(Err(stand));
         }
         let (akteur, name, org_id): (i64, Option<String>, i64) = sqlx::query_as(
             "SELECT k.benutzer_id, NULLIF(TRIM(k.anzeigename), ''), e.org_id \
@@ -1938,10 +1903,7 @@ pub async fn sichtung_senden(
         .bind(g.kopplung_id)
         .fetch_one(&mut *conn)
         .await?;
-        let beginn = match sichtung::pruefe_ziel_tx(conn, org_id, g.einsatz_id).await? {
-            Ok(beginn) => beginn,
-            Err(nicht) => return Ok(Err(Err(nicht))),
-        };
+        let beginn = sichtung::pruefe_ziel_tx(conn, org_id, g.einsatz_id).await??;
         let u = sichtung::uebernehmen_tx(
             conn,
             g.einsatz_id,
@@ -1956,8 +1918,7 @@ pub async fn sichtung_senden(
     })?;
     let (akteur, u) = match ergebnis {
         Ok(wert) => wert,
-        Err(Ok(stand)) => return Ok(vermittlung::sichtung::antwort(stand)),
-        Err(Err(nicht)) => return Ok(nicht.antwort()),
+        Err(stand) => return Ok(vermittlung::sichtung::antwort(stand)),
     };
     sichtung::melden(&state, g.einsatz_id, akteur, &u).await;
     Ok(Json(u.antwort).into_response())
@@ -1974,16 +1935,14 @@ pub async fn sichtung_stand(
 ) -> Result<Response, AppError> {
     use crate::helfer::sichtung::{self, NichtZustellbar};
     use crate::helfer::sichtung_stand;
-    if let Some(abweisung) = fordere_bestaetigt(&state, &g).await? {
-        return Ok(abweisung);
-    }
+    fordere_bestaetigt(&state, &g).await?;
     let anfragen = sichtung_stand::pruefe(body)?;
     let mut conn = state.pool.acquire().await?;
     if vermittlung::hub::load_vermittelt_an(&mut *conn, g.kopplung_id)
         .await?
         .is_some()
     {
-        return Ok(NichtZustellbar::Gespiegelt.antwort());
+        return Err(NichtZustellbar::Gespiegelt.into());
     }
     let org_id: i64 = sqlx::query_scalar(
         "SELECT e.org_id FROM geraet_kopplung k JOIN einsatz e ON e.id = k.einsatz_id \
@@ -1992,9 +1951,7 @@ pub async fn sichtung_stand(
     .bind(g.kopplung_id)
     .fetch_one(&mut *conn)
     .await?;
-    if let Err(nicht) = sichtung::pruefe_ziel_tx(&mut *conn, org_id, g.einsatz_id).await? {
-        return Ok(nicht.antwort());
-    }
+    sichtung::pruefe_ziel_tx(&mut *conn, org_id, g.einsatz_id).await??;
     let antwort =
         sichtung_stand::lesen_tx(&mut *conn, g.einsatz_id, &anfragen, chrono::Utc::now()).await?;
     Ok(Json(antwort).into_response())

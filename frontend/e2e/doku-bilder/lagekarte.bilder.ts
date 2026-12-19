@@ -16,7 +16,15 @@ import {
   waehleWerkzeug,
   zeigeLeistenAnsicht,
 } from '../leisten-kern';
-import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test } from './kern';
+import {
+  anmelden,
+  demoEinsatz,
+  einsatzortDerLage,
+  expect,
+  fotografiere,
+  fuelle,
+  test,
+} from './kern';
 import { GRUNDKARTE, oeffneKarte } from './lagekarte-kern';
 
 /**
@@ -63,10 +71,13 @@ import { GRUNDKARTE, oeffneKarte } from './lagekarte-kern';
 const KAPITEL = 'lagekarte';
 
 /**
- * Mitte der simulierten Drohnenlage: rund 650 m östlich des Einsatzorts der Demo-Lage
- * (`lagekarte-kern.ts`, 10.2525/50.9571), rechts neben dem Livebild-Fenster.
+ * Mitte der simulierten Drohnenlage, versetzt gegen den Einsatzort der Lage (lon, lat): rund
+ * 650 m östlich, rechts neben dem Livebild-Fenster. Das Foto liegt so neben den Marken der
+ * Einheiten, sonst träfe der Klick ihre Beschriftung statt des Fotos.
  */
-const DROHNEN_MITTE: [number, number] = [10.2618, 50.958];
+function drohnenMitte([lon, lat]: [number, number]): [number, number] {
+  return [lon + 0.0093, lat - 0.0003];
+}
 
 /** Klickt relativ zur Kartenmitte; darunter liegt die Steuerung im Kartenfuß. */
 async function tippe(page: Page, canvas: Locator, dx: number, dy: number) {
@@ -276,8 +287,9 @@ test.describe(KAPITEL, () => {
   test('Drohnenbild aus Suchlage', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
+    const mitte = drohnenMitte(await einsatzortDerLage(page, demo.id));
     await drohnenquelleAnlegen(page, 'Drohnengruppe Suchlage');
-    await drohnenLageSimulieren(page, demo.id, DROHNEN_MITTE);
+    await drohnenLageSimulieren(page, demo.id, mitte);
     const canvas = await oeffneKarte(page);
     await oeffneEbenenGruppe(page, 'drohne');
     const gruppe = page.locator('section[data-paneel="drohne"]');
@@ -313,7 +325,7 @@ test.describe(KAPITEL, () => {
         }
       ).__lfhKarte;
       return karte.project([lon, lat]);
-    }, drohnenFotoOrt(DROHNEN_MITTE));
+    }, drohnenFotoOrt(mitte));
     const box = (await canvas.boundingBox())!;
     await page.mouse.click(box.x + punkt.x, box.y + punkt.y);
     const vorschau = page.getByRole('img', { name: 'Drohnenfoto' });

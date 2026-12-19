@@ -15,7 +15,7 @@ export {
   type Bilanzteil,
 } from './bilanzKern';
 export { default as Diagramm, ablesungsText, type AblesungInhalt, type Feld } from './Diagramm';
-export { default as Legende, type LegendeProps } from './Legende';
+export { default as Legende, type LegendeProps, type LegendenFarbe } from './Legende';
 export { ausgeblendetSatz, istAusblendbar, schalteReihe, sichtbareReihen } from './legendeKern';
 export { Saeulen, Spannenbalken, Verlaufspfad } from './Formen';
 export { default as Wasserfall, type WasserfallProps, type WasserfallZeile } from './Wasserfall';

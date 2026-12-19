@@ -15,7 +15,13 @@ const BETROFFENE: Lagebild['kennzahlen'][number] = {
 
 const LAGEBILD = {
   kennzahlen: [BETROFFENE],
-  fuehrung: { uhsAktiv: 3, uhsGeplant: 1, uhsKraefte: 24, bericht: null },
+  fuehrung: {
+    uhsAktiv: 3,
+    uhsGeplant: 1,
+    uhsKraefte: 24,
+    bericht: null,
+    lagevortragInArbeit: false,
+  },
 } as unknown as Lagebild;
 
 describe('bandKennzahl (LLH-1747)', () => {
@@ -64,6 +70,15 @@ describe('fuehrungsKennzahlen (LLH-1747, LLH-1743)', () => {
     const [bericht, uhs] = fuehrungsKennzahlen(basis);
     expect(bericht).toMatchObject({ wert: 'keiner', notiz: 'noch nicht erstellt', ton: 'neutral' });
     expect(uhs).toMatchObject({ wert: 3, notiz: '1 geplant · 24 Kräfte an UHS' });
+  });
+
+  it('nennt einen Entwurf in Arbeit, solange kein Lagevortrag gilt (LLH-2515)', () => {
+    const lagebild = {
+      ...LAGEBILD,
+      fuehrung: { ...LAGEBILD.fuehrung, lagevortragInArbeit: true },
+    } as Lagebild;
+    const [bericht] = fuehrungsKennzahlen({ ...basis, lagebild });
+    expect(bericht).toMatchObject({ wert: 'keiner', notiz: 'Entwurf in Arbeit' });
   });
 
   it('behauptet ohne Lagebild nichts', () => {
