@@ -25,6 +25,8 @@ public enum HelferLink {
     public static let befehl = "anmelden"
     /// Host des Deeplinks des Org-QR (`lifeline-helfer://heimat?server=<url>#<CODE>`, LLH-2456).
     public static let orgBefehl = "heimat"
+    /// Host des Links, mit dem die Share Extension die App öffnet (LLH-2531, ADR-0187).
+    public static let geteiltBefehl = "geteilt"
     /// Pfad des QR-Codes auf dem Server (`/koppeln` gehört der Geräte-Kopplung).
     public static let pfad = "/helfer"
     /// Pfad des Org-QR (`https://<heimat>/helfer-org#CODE`, ADR-0153; `deuteOrgLink(_:)`).

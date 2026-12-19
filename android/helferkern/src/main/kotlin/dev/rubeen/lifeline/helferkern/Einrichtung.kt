@@ -154,3 +154,25 @@ fun qrAusBild(texte: List<String>): String? {
     val gelesen = texte.filter { it.isNotBlank() }
     return gelesen.firstOrNull { deuteOrgLink(it) != null || deuteHelferLink(it) != null } ?: gelesen.firstOrNull()
 }
+
+/** Was ein an die App geteiltes Bild tut (LLH-2531, ADR-0187; gemeinsame Fälle `geteilt`). */
+sealed interface GeteiltesBild {
+    /** QR-Text eines Org-QR oder einer Helfer-Einladung: weiter wie ein Deeplink von außen. */
+    data class Oeffnen(val text: String) : GeteiltesBild
+
+    /** Kein QR-Code im Bild oder Bild nicht lesbar ([Anzeige.KEIN_QR_IM_BILD]). */
+    data object KeinQr : GeteiltesBild
+
+    /** Nur fremde QR-Codes ([Anzeige.KEINE_EINLADUNG]). */
+    data object KeineEinladung : GeteiltesBild
+}
+
+/** Entscheidet aus den QR-Texten eines geteilten Bilds (`ACTION_SEND`), wie [qrAusBild]. */
+fun geteiltesBild(texte: List<String>): GeteiltesBild {
+    val text = qrAusBild(texte) ?: return GeteiltesBild.KeinQr
+    return if (deuteOrgLink(text) != null || deuteHelferLink(text) != null) {
+        GeteiltesBild.Oeffnen(text)
+    } else {
+        GeteiltesBild.KeineEinladung
+    }
+}

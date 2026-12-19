@@ -143,3 +143,40 @@ public func qrAusBild(_ texte: [String]) -> String? {
     let gelesen = texte.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     return gelesen.first { deuteOrgLink($0) != nil || deuteHelferLink($0) != nil } ?? gelesen.first
 }
+
+/// Was ein an die App geteiltes Bild tut (LLH-2531, ADR-0187; gemeinsame Fälle `geteilt`).
+public enum GeteiltesBild: Equatable, Sendable {
+    /// QR-Text eines Org-QR oder einer Helfer-Einladung: weiter wie ein Deeplink von außen.
+    case oeffnen(String)
+    /// Kein QR-Code im Bild oder Bild nicht lesbar (`Anzeige.keinQrImBild`).
+    case keinQr
+    /// Nur fremde QR-Codes (`Anzeige.keineEinladung`).
+    case keineEinladung
+}
+
+/// Entscheidet aus den QR-Texten eines geteilten Bilds (Share Extension), wie `qrAusBild`.
+public func geteiltesBild(_ texte: [String]) -> GeteiltesBild {
+    guard let text = qrAusBild(texte) else { return .keinQr }
+    return deuteOrgLink(text) != nil || deuteHelferLink(text) != nil ? .oeffnen(text) : .keineEinladung
+}
+
+/// Wie lange die App eine Übergabe der Share Extension annimmt (ADR-0187).
+public let geteiltFrist: TimeInterval = 600
+
+/// `true`, solange eine um `abgelegt` abgelegte Übergabe gilt: höchstens `geteiltFrist` alt, nicht
+/// aus der Zukunft (verstellte Uhr).
+public func geteiltGilt(abgelegt: Date, jetzt: Date) -> Bool {
+    let alter = jetzt.timeIntervalSince(abgelegt)
+    return alter >= 0 && alter <= geteiltFrist
+}
+
+/// Link, mit dem die Share Extension die App öffnet; die App holt dann die Übergabe ab.
+public let geteiltLink = "\(HelferLink.schema)://\(HelferLink.geteiltBefehl)"
+
+/// `true` für `lifeline-helfer://geteilt` (ohne Pfad, Groß- und Kleinschreibung egal).
+public func istGeteiltLink(_ text: String) -> Bool {
+    guard let teile = URLComponents(string: text) else { return false }
+    return teile.scheme?.lowercased() == HelferLink.schema
+        && teile.host?.lowercased() == HelferLink.geteiltBefehl
+        && (teile.path.isEmpty || teile.path == "/")
+}
