@@ -1467,6 +1467,19 @@ fn wetter_warnstufe_wire() {
     });
 }
 
+/// LLH-2621: Ende-Art einer Fassung im Warnungsverlauf der Einsatzakte
+/// (Frontend `druck/einsatzakte/wetterwarnungsZeilen.ts`).
+#[test]
+fn wetter_ende_art_wire() {
+    enum_wire!(lifeline_hub::wetter::WetterEndeArt {
+        Ersetzt => "ersetzt",
+        Aufgehoben => "aufgehoben",
+        Abgelaufen => "abgelaufen",
+        GiltNoch => "gilt_noch",
+        GaltBeiAbschluss => "galt_bei_abschluss",
+    });
+}
+
 #[test]
 fn wetter_teil_zustand_wire() {
     enum_wire_as_str!(lifeline_hub::wetter::WetterTeilZustand {

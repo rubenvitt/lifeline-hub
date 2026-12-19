@@ -3,7 +3,7 @@ import { pdfAuszug } from './pdf-kern';
 import { ADMIN, ADMIN_PW, anmeldenAls } from './rollen-kern';
 
 /**
- * Einsatzakte (LLH-1835, Spec `einsatzakte`): sechs Kapitel in einer Druckwurzel, jedes ab neuer
+ * Einsatzakte (LLH-1835, Spec `einsatzakte`): sieben Kapitel in einer Druckwurzel, jedes ab neuer
  * Seite mit eigenem Druckkopf. Chromium, Firefox und WebKit prüfen die Mechanik unter Druckmedium
  * (`DRUCK_SPECS`); das PDF (jedes Kapitel beginnt auf eigener Seite, der Name der Betroffenen
  * steht darin) gibt es nur in Chromium. Daneben liefert der ZIP-Link ein ZIP.
@@ -20,6 +20,7 @@ const KAPITEL = [
   'Aufträge',
   'Einsatzbefehle',
   'Lageberichte',
+  'Amtliche Wetterwarnungen',
 ];
 
 async function seede(page: Page): Promise<number> {
