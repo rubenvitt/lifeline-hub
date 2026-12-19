@@ -1,3 +1,29 @@
+## [1.0.0-alpha.239](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.238...v1.0.0-alpha.239) (2026-12-19)
+
+### Wichtige Änderungen
+
+- **Datenbankmigration:** Dieses Release erweitert die Datenbank um eine Ablage für gemerkte Kontokonflikte bei der Instanzkopplung.
+- **Zugangsprotokoll:** Es enthält zwei neue Aktionsarten, „Konto verknüpft“ und „Konto umbenannt“. Auswertungen oder Anbindungen, die das Protokoll lesen, sollten sie berücksichtigen.
+
+### Verwaltung
+
+#### Instanzkopplung: Ausweg bei gleichnamigem Konto am ELW
+
+Ein Konto vom Hub kam bisher nicht an, wenn sein Benutzername am ELW schon vergeben war. Der Abgleich merkt sich diesen Konflikt jetzt an der Kopplung. Der System-Admin der Organisation kann ihn dort auflösen:
+
+- **Verknüpfen:** Das lokale Konto behält seine Geschichte und wird danach vom Hub geführt. Name, Rollen und Passwort kommen wie bei einem neuen Hub-Konto vom Hub. Die Sitzungen des Kontos enden, Passkeys bleiben erhalten. Das eigene Konto des Admins ist für diese Aktion gesperrt.
+- **Umbenennen:** Das lokale Konto erhält einen neuen Benutzernamen. Das Konto vom Hub kommt beim nächsten Abgleich als eigenes Konto an.
+
+Gehört das lokale Konto zu einer anderen Organisation oder kommt es bereits vom Hub, gibt es keinen Ausweg. Die Kopplung nennt dann den Grund.
+
+Beide Aktionen werden im Zugangsprotokoll festgehalten.
+
+#### Konfliktanzeige räumt sich selbst auf
+
+Wurde ein Konto im Hub umbenannt und kommt anschließend ohne Konflikt an, bleibt der gemerkte Konflikt nicht mehr stehen. Der Abgleich entfernt ihn bei jeder Konto-Lieferung. So kann „Verknüpfen“ nicht versehentlich die Herkunft eines bereits angelegten Kontos umbiegen. Zusätzlich prüft die Aktion die Herkunft des Kontos.
+
+Beide Aktionen laufen in einem Schritt. Scheitert der Neuabgleich danach, wird die Antwort nicht mehr fälschlich als Fehler angezeigt.
+
 ## [1.0.0-alpha.238](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.237...v1.0.0-alpha.238) (2026-12-18)
 
 ### Wichtige Änderungen
