@@ -1623,7 +1623,7 @@
               "string",
               "null"
             ],
-            "description": "Einsatznummer der Organisation."
+            "description": "Einsatznummer der Organisation. Nicht eindeutig: Ein Spiegel trägt die Nummer, die der\nführende ELW vergeben hat. Eindeutig ist nur `id`."
           },
           "id": {
             "type": "integer",

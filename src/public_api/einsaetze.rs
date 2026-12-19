@@ -52,8 +52,7 @@ pub struct Koordinate {
 pub struct Einsatz {
     /// Kennung des Einsatzes an dieser Instanz; dieselbe wie `einsatz_id` in den Ereignissen.
     pub id: i64,
-    /// Einsatznummer der Organisation. Nicht eindeutig: Ein Spiegel trägt die Nummer, die der
-    /// führende ELW vergeben hat. Eindeutig ist nur `id`.
+    /// Einsatznummer der Organisation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub einsatznummer: Option<String>,
     pub bezeichnung: String,
