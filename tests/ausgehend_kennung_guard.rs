@@ -7,6 +7,9 @@
 //!   schickte sonst gar keine Kennung, ein eigenes `.user_agent(…)` eine ohne Version und
 //!   Betreiberkontakt.
 //!
+//! - Wer `.no_proxy()` setzt, setzt in derselben Zeile die Außennetz-Sperre der e2e-Suite wieder
+//!   (`mit_aussennetz_sperre`, LLH-2616); `.no_proxy()` räumt sie sonst mit ab.
+//!
 //! Testcode ist ausgenommen: die Rümpfe von `#[cfg(test)] mod … { … }`, wo immer sie stehen.
 //! Liest Quelltext, bewusst ohne `regex`-Dependency, wie `tests/json_extractor_guard.rs`.
 
@@ -193,6 +196,28 @@ fn http_clients_nur_ueber_die_zentrale_kennung() {
     );
 }
 
+/// LLH-2616: `.no_proxy()` räumt auch die Sackgasse der Außennetz-Sperre ab. Wer es setzt, legt
+/// sie in derselben Zeile wieder an: `mit_aussennetz_sperre(client_builder(…).no_proxy())`.
+#[test]
+fn no_proxy_nimmt_die_aussennetz_sperre_wieder_auf() {
+    let mut funde = Vec::new();
+    for (pfad, quelle) in src_dateien() {
+        let produktiv = ohne_testmodule(&quelle);
+        for (nr, zeile) in produktiv.lines().enumerate() {
+            let code = zeile.split("//").next().unwrap_or_default();
+            if code.contains(".no_proxy()") && !code.contains("mit_aussennetz_sperre(") {
+                funde.push(format!("{pfad}:{}: {}", nr + 1, zeile.trim()));
+            }
+        }
+    }
+    assert!(
+        funde.is_empty(),
+        "`.no_proxy()` ohne Außennetz-Sperre (LLH-2616); so schreiben: \
+         mit_aussennetz_sperre(client_builder(Zweck::…).no_proxy()):\n{}",
+        funde.join("\n")
+    );
+}
+
 /// Die Zentrale setzt die Kennung samt Version wirklich.
 #[test]
 fn zentrale_setzt_die_kennung() {
@@ -202,6 +227,10 @@ fn zentrale_setzt_die_kennung() {
     assert!(
         produktiv.contains("reqwest::Client::builder().user_agent(user_agent(zweck))"),
         "client_builder setzt die Kennung nicht mehr"
+    );
+    assert!(
+        produktiv.contains("mit_aussennetz_sperre(reqwest::Client::builder()"),
+        "client_builder setzt die Außennetz-Sperre nicht mehr (LLH-2616)"
     );
     assert!(produktiv.contains("env!(\"CARGO_PKG_VERSION\")"));
 }

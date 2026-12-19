@@ -227,7 +227,10 @@ export default defineConfig({
       // der Specs im Anteil.
       // `--wetter-doppel`: das Wetter am Einsatzort kommt fest aus dem Doppel (keine Warnung),
       // nicht von Bright Sky; sonst machte eine amtliche Warnung des Tages Tests rot (LLH-2523).
-      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --betreiber ${ADMIN} --kritis-extrakt false --einwurf-allow-http --dokument-eingang-allow-http --ausgang-testzusteller --wetter-doppel --lizenz-akzeptiert`,
+      // `--ohne-aussennetz`: kein Abruf des Servers geht nach draußen, jeder scheitert sofort wie
+      // ohne Netz; Loopback bleibt (LLH-2616). Sonst hingen Seiten an Tagesdaten (Pegelonline,
+      // Katalog-Manifest, NINA …).
+      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --betreiber ${ADMIN} --kritis-extrakt false --einwurf-allow-http --dokument-eingang-allow-http --ausgang-testzusteller --wetter-doppel --ohne-aussennetz --lizenz-akzeptiert`,
       url: `${backendUrl}/api/health`,
       // Nie einen fremden Server übernehmen: ein laufender Dev-Stack hätte eine andere DB und ein
       // anderes Admin-Passwort.

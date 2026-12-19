@@ -673,6 +673,14 @@ pub struct Config {
     #[arg(long, hide = true, default_value_t = false)]
     pub wetter_doppel: bool,
 
+    /// Nur für die e2e-Suite (LLH-2616): kein Abruf des Servers geht an ein nicht-lokales Ziel;
+    /// jeder scheitert sofort wie ohne Netz (`crate::ausgehend::aussennetz_sperren`). Loopback
+    /// bleibt erreichbar. Sonst hinge die Suite an Tagesdaten (Pegelonline, NINA,
+    /// Katalog-Manifest …). Gilt **nur in Debug-Builds**; ein Release-Binary weigert sich zu
+    /// starten, wenn er gesetzt ist. Keine Umgebungsvariable.
+    #[arg(long, hide = true, default_value_t = false)]
+    pub ohne_aussennetz: bool,
+
     /// Demo-Daten zur Laufzeit importieren und entfernen (LFH-690). **Default AUS.** Nur mit
     /// diesem Schalter werden die Routen unter `/api/demo-data` überhaupt registriert; ohne
     /// ihn antworten sie wie ein unbekannter Pfad (404). Sie öffnen einen harten Löschweg für
@@ -1925,6 +1933,12 @@ mod tests {
     fn wetter_doppel_vorgabe_aus_und_nur_per_flag() {
         assert!(!parse_hermetisch(["lifeline-hub"]).wetter_doppel);
         assert!(parse_hermetisch(["lifeline-hub", "--wetter-doppel"]).wetter_doppel);
+    }
+
+    #[test]
+    fn ohne_aussennetz_vorgabe_aus_und_nur_per_flag() {
+        assert!(!parse_hermetisch(["lifeline-hub"]).ohne_aussennetz);
+        assert!(parse_hermetisch(["lifeline-hub", "--ohne-aussennetz"]).ohne_aussennetz);
     }
 
     /// Die App-CSP gilt scharf; `--csp-nur-bericht` ist der Notausgang (LLH-2234, ADR-0127).
