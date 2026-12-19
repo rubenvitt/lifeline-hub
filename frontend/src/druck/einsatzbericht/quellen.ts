@@ -79,21 +79,33 @@ export const QUELLEN: readonly Quelle[] = [
   // Die Personal-Anlage liest daraus den Namen der Einheit je Kraft (LFH-902).
   {
     schluessel: 'einheiten',
-    bloecke: ['kraefte', 'einheiten-zeiten', 'personal-kopf'],
+    bloecke: ['kraefte', 'kraefteverlauf', 'einheiten-zeiten', 'personal-kopf'],
     modul: 'einheiten',
   },
   // GET …/units?aufgeloeste=1 — dasselbe Gate (LLH-1079). Eine aufgelöste Einheit bleibt
-  // mit ihrer Zeitachse im Nachweis der Anlage.
-  { schluessel: 'einheitenAufgeloest', bloecke: nur('einheiten-zeiten'), modul: 'einheiten' },
+  // mit ihrer Zeitachse im Nachweis der Anlage und im Kräfteverlauf (LLH-2546).
+  {
+    schluessel: 'einheitenAufgeloest',
+    bloecke: ['kraefteverlauf', 'einheiten-zeiten'],
+    modul: 'einheiten',
+  },
   // GET …/units/timeline — `EinsatzLesezugriff<Einheiten>` (src/routes/zeitachse.rs:176).
-  { schluessel: 'einheitenPerioden', bloecke: ['kraefte', 'einheiten-zeiten'], modul: 'einheiten' },
+  {
+    schluessel: 'einheitenPerioden',
+    bloecke: ['kraefte', 'kraefteverlauf', 'einheiten-zeiten'],
+    modul: 'einheiten',
+  },
   // GET …/personnel — `EinsatzLesezugriff<Personal>` (src/routes/einsatz_personal.rs:46).
   { schluessel: 'personal', bloecke: ['kraefte', 'personal-kopf'], modul: 'personal' },
   // GET …/personnel?entlassene=1 — dasselbe Gate (LLH-1079). Entlassene sind geführt: sie zählen in
   // „insgesamt“ und in der Anlage, nie in der Stärke; Stornierte liefert der Server nicht.
   { schluessel: 'personalEntlassen', bloecke: ['kraefte', 'personal-kopf'], modul: 'personal' },
   // GET …/personnel/timeline — `EinsatzLesezugriff<Personal>` (src/routes/zeitachse.rs:237).
-  { schluessel: 'personalPerioden', bloecke: ['kraefte', 'personal-kopf'], modul: 'personal' },
+  {
+    schluessel: 'personalPerioden',
+    bloecke: ['kraefte', 'kraefteverlauf', 'personal-kopf'],
+    modul: 'personal',
+  },
   // GET …/vehicles — `EinsatzLesezugriff<Fahrzeuge>` (src/routes/einsatz_fahrzeug.rs:30).
   { schluessel: 'fahrzeuge', bloecke: nur('kraefte'), modul: 'fahrzeuge' },
   // GET …/situation-reports — `fordere_lesen` mit `MODUL_KEY = "lageberichte"`

@@ -74,7 +74,10 @@ auf Entscheidung vom 30.09.2026 — gilt nur hierfür.
 Perioden rechnet nur `kraefte/verlauf/verlaufKern.ts` aus denselben Perioden-Listen (Personen für
 die Stärke ab Beginn der Periode, „vor Ort“ ab Eintreffen; Einheiten für Zeilen und Ereignisse),
 kein eigener Server-Weg. Der Baustein `kraefte/verlauf/Kraefteverlauf.tsx` holt seine Listen selbst
-und hängt an keiner Seite; die Kräfteübersicht zeigt ihn unter `?ansicht=verlauf`.
+und hängt an keiner Seite; die Kräfteübersicht zeigt ihn unter `?ansicht=verlauf`. Das Bild selbst
+(`kraefte/verlauf/VerlaufBild.tsx`) teilt er mit dem Block „Kräfteverlauf“ des Einsatzberichts
+(LLH-2546, `druck/einsatzbericht/verdichtung.ts`): dort in Stücken zu 20 Einheiten und auf
+Papierbreite gedeckelt, Zahlen aus demselben Kern.
 **Einstufung** (LLH-730, `openspec/changes/archive/2026-11-08-u1piomi1-zeitachse-grenzwerte-einstufen/design.md`):
 nur `zeitachse.ts:stufeEin` gegen die wirksamen `SchichtplanGrenzwerte` (Vorgaben 12 h/8 h
 eingeschlossen, keine zweite Einstellung), mit derselben Trennregel wie der Plan-Befund `dienst`

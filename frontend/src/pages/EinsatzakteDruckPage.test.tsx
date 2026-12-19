@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import dayjs from 'dayjs';
 import { Route, Routes } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { neuerQueryClient, renderMitProviders } from '../test/utils';
@@ -16,6 +17,13 @@ import EinsatzakteDruckPage from './EinsatzakteDruckPage';
  * Einsatzakte (LLH-1835, Spec `einsatzakte`): ein Druckstück aus sechs Kapiteln, vollständig oder
  * gar nicht, Betroffene mit Namen über den protokollierten Abruf, nur freigegebene Dokumente.
  */
+
+// Stand des Schnappschusses wie in den Testdaten (`rohBericht`): Der Kräfteverlauf (LLH-2546)
+// reicht bei laufendem Einsatz bis zum Stand und schriebe sonst je Stunde seit März eine Zeile.
+vi.mock('../offline/serveruhr', async (orig) => ({
+  ...(await orig<typeof import('../offline/serveruhr')>()),
+  serverJetzt: () => dayjs('2026-03-29T02:00:00.000Z'),
+}));
 
 const E = 5;
 const kraft = benutzerFixture({ system_rolle: 'keiner', org_rolle: 'keine' });

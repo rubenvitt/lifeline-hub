@@ -11,8 +11,8 @@ import { einsatzAnlegen, einsatzPerApi } from './einsatz-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 
 /**
- * Einsatzbericht (LFH-726) gegen einen echten Server: Einstieg über die Einsatzdaten, acht
- * Blöcke in fester Reihenfolge (seit LLH-1575 mit Hilfeleistungen), „In diesem Einsatz nicht genutzt“ für ein ausgeblendetes Modul,
+ * Einsatzbericht (LFH-726) gegen einen echten Server: Einstieg über die Einsatzdaten, neun
+ * Blöcke in fester Reihenfolge (seit LLH-1575 mit Hilfeleistungen, seit LLH-2546 mit Kräfteverlauf), „In diesem Einsatz nicht genutzt“ für ein ausgeblendetes Modul,
  * kein Name einer betroffenen Person auf dem Blatt, Vorläufig-Vermerk im Kopf und das Druckbild.
  *
  * Der zweite Fall läuft als Beobachter (nicht privilegiert, `e2e/rollen-kern.ts`; ein Admin
@@ -100,7 +100,7 @@ async function saeen(page: Page, einsatzId: string) {
   });
 }
 
-test('Einsatzbericht: Einstieg, acht Blöcke, nicht genutztes Modul, kein Personenbezug, Druckbild', async ({
+test('Einsatzbericht: Einstieg, neun Blöcke, nicht genutztes Modul, kein Personenbezug, Druckbild', async ({
   page,
 }) => {
   await anmelden(page, { startseite: false });
@@ -122,6 +122,7 @@ test('Einsatzbericht: Einstieg, acht Blöcke, nicht genutztes Modul, kein Person
     'Zeiten',
     'Führung',
     'Kräfte',
+    'Kräfteverlauf',
     'Lage',
     'Bilanz',
     'Hilfeleistungen',
@@ -144,6 +145,12 @@ test('Einsatzbericht: Einstieg, acht Blöcke, nicht genutztes Modul, kein Person
   );
   const kraefte = page.locator('[data-lfh="einsatzbericht-block-kraefte"]');
   await expect(kraefte.locator('dt', { hasText: 'Einheiten' }).last()).toBeVisible();
+  // Kräfteverlauf (LLH-2546): Bild und das Kommen der Einheit aus der Zeitachse des Servers.
+  const verlauf = page.locator('[data-lfh="einsatzbericht-block-kraefteverlauf"]');
+  await expect(verlauf.locator('[data-lfh="bericht-kraefteverlauf-bild"]')).toHaveCount(1);
+  await expect(
+    verlauf.locator('tr').filter({ hasText: 'Zug Nord' }).filter({ hasText: 'Alarmierung' }),
+  ).toHaveCount(1);
   const bilanz = page.locator('[data-lfh="einsatzbericht-block-bilanz"]');
   // Die Zahl, nicht das Etikett: jede Sichtungsklasse steht immer da, auch mit 0.
   await expect(
@@ -330,6 +337,7 @@ test('Einsatzbericht: Blöcke abwählen, Anlage Personal je Kopf, Auswahl in der
     'Zeiten',
     'Führung',
     'Kräfte',
+    'Kräfteverlauf',
     'Hilfeleistungen',
     'ETB-Auszug',
     'Anlage Personal je Kopf',

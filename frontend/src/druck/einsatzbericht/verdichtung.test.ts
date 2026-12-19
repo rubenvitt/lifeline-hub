@@ -80,13 +80,14 @@ function einsatz(teil: Partial<EinsatzAnzeige>) {
 }
 
 describe('verdichteEinsatzbericht – Blöcke', () => {
-  it('liefert die acht Blöcke in fester Reihenfolge', () => {
+  it('liefert die neun Blöcke in fester Reihenfolge', () => {
     const b = verdichteEinsatzbericht(rohBericht(), konv);
     expect(b.bloecke.map((x) => x.titel)).toEqual([
       'Stammdaten',
       'Zeiten',
       'Führung',
       'Kräfte',
+      'Kräfteverlauf',
       'Lage',
       'Bilanz',
       'Hilfeleistungen',
@@ -638,7 +639,7 @@ describe('3.5 ETB-Auszug', () => {
 });
 
 describe('Auswahl der Blöcke (LFH-902)', () => {
-  it('ohne Auswahl die acht Standardblöcke, keine Anlage', () => {
+  it('ohne Auswahl die neun Standardblöcke, keine Anlage', () => {
     const b = verdichteEinsatzbericht(rohBericht(), konv);
     expect(b.bloecke.map((x) => x.schluessel)).toEqual(STANDARDUMFANG);
   });
