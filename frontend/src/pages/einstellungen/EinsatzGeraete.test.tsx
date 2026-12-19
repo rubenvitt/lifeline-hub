@@ -264,6 +264,19 @@ describe('EinsatzGeraete (LFH-892)', () => {
     await waitFor(() => expect(screen.queryByText(hinweis)).not.toBeInTheDocument());
   });
 
+  it('behält die UHS beim Wechsel zwischen Ansichten derselben Stellenart (LLH-2620)', async () => {
+    const { aufrufe } = stelleBereit({ kopplungen: [] });
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Gerät koppeln' }));
+    await waehle('Ansicht', 'UHS-Tablet');
+    await waehle('Unfallhilfsstelle', 'UHS Nord');
+    await waehle('Ansicht', 'UHS-Laptop');
+    await userEvent.type(screen.getByLabelText('Gerätebezeichnung'), 'Laptop');
+    await userEvent.click(screen.getByRole('button', { name: 'Koppeln' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0].body).toEqual({ ansicht: 'uhs-laptop', stelle_id: 2, bezeichnung: 'Laptop' });
+  });
+
   it('fragt bei einem Lagemonitor nach keiner UHS', async () => {
     const { aufrufe } = stelleBereit({ kopplungen: [] });
     rendern();
@@ -460,6 +473,27 @@ describe('EinsatzGeraete (LFH-892)', () => {
         ansicht: 'lagemonitor',
         stelle_id: null,
         bezeichnung: 'Wand',
+      });
+    });
+
+    it('nach einem Wechsel der Stellenart beginnt sie wieder bei „ohne Stelle“ (LLH-2620)', async () => {
+      const { aufrufe } = verpflegungBereit();
+      rendern();
+      await userEvent.click(await screen.findByRole('button', { name: 'Gerät koppeln' }));
+      await waehle('Ansicht', 'Verpflegung');
+      await screen.findByRole('combobox', { name: 'Verpflegungsstelle' });
+      await waehle('Verpflegungsstelle', 'Feldküche BR Sportplatz');
+      await waehle('Ansicht', 'UHS-Tablet');
+      await screen.findByRole('combobox', { name: 'Unfallhilfsstelle' });
+      await waehle('Ansicht', 'Verpflegung');
+      await screen.findByRole('combobox', { name: 'Verpflegungsstelle' });
+      await userEvent.type(screen.getByLabelText('Gerätebezeichnung'), 'Tresen');
+      await userEvent.click(screen.getByRole('button', { name: 'Koppeln' }));
+      await waitFor(() => expect(aufrufe).toHaveLength(1));
+      expect(aufrufe[0].body).toEqual({
+        ansicht: 'verpflegung',
+        stelle_id: null,
+        bezeichnung: 'Tresen',
       });
     });
   });

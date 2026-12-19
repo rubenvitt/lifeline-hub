@@ -532,6 +532,15 @@ export default function EinsatzGeraete() {
         >
           <Select<Funktionsansicht>
             placeholder="Ansicht wählen"
+            // Wechselt die Person zu einer Ansicht anderer Stellenart, verwirft das die gewählte
+            // Stelle. Hier statt `preserve={false}` am Stellenfeld: das räumte den Wert auch, wenn
+            // StrictMode das frisch eingehängte Feld probeweise abbaut, und verlor so die
+            // Vorbelegung aus `?einheit=` (LLH-2620). `setFieldsValue` löst kein `onChange` aus.
+            onChange={(neu) => {
+              if (stellenFeldVon(ansichten, neu)?.art !== stellenFeld?.art) {
+                anlegenForm.setFieldValue('stelle_id', undefined);
+              }
+            }}
             options={ansichten.map(({ ansicht }) => {
               const gesperrt = ueberGrenze(ansicht);
               return {
@@ -546,9 +555,8 @@ export default function EinsatzGeraete() {
         </Feld>
         {stellenFeld && (
           <Feld
-            // Je Art ein eigenes Feld: ein Wechsel der Ansicht verwirft die gewählte Stelle.
+            // Je Art ein eigenes Feld; die gewählte Stelle verwirft `onChange` der Ansicht.
             key={stellenFeld.art}
-            preserve={false}
             label={STELLENART_FELD[stellenFeld.art].label}
             name="stelle_id"
             // Wahlweise (Verpflegung, LLH-1048): Vorgabe „ohne Stelle (einsatzweit)“ als eigene
