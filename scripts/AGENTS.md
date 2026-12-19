@@ -469,15 +469,34 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   Stände gepinnt mit Commit in `drittanbieter-quellen.txt`, Selbsttest in Schritt 8). Ein neuer
   Stand einer Bibliothek im Binary heißt: Liste nachziehen (Herleitung
   `frontend/src/heic/LIESMICH.md`).
-- **Rückmeldungen** (LLH-1549, LLH-2285): App und Kapitel `rueckmeldung` nennen nur die E-Mail an
-  rueckmeldung@lifeline-hub.de (`frontend/src/rueckmeldung/adresse.ts`); die Übernahme nach Zunder
-  ist Handarbeit. Das Issue-Formular `.github/ISSUE_TEMPLATE/rueckmeldung.yml` bleibt für
-  GitHub-Nutzer, unverlinkt (freie Issues sind abgeschaltet). Der Workflow `rueckmeldung.yml`
-  (`issues: opened`) wirft jedes Formular-Issue über den Zunder-Eingang in das Projekt „Lifeline
-  Hub Eingang“ ein (`scripts/rueckmeldung/einwurf.mjs`, Selbsttest in Schritt 8) und setzt
-  `aufgenommen` bzw. `nicht-aufgenommen`. Wer ein Feld des Formulars umbenennt, zieht `FELDER` im
-  Skript nach; der Selbsttest vergleicht die Labels. Secret `ZUNDER_EINGANG_TOKEN`, Variable
-  `ZUNDER_URL`.
+- **Rückmeldungen** (LLH-1549, LLH-2285, LLH-2517): App und Kapitel `rueckmeldung` nennen nur die
+  E-Mail an rueckmeldung@lifeline-hub.de (`frontend/src/rueckmeldung/adresse.ts`). Beide Wege
+  werfen über den Zunder-Eingang (`POST /intake/v1/tasks`, gemeinsamer Aufruf mit Frist und
+  Wiederholung in `scripts/rueckmeldung/zunder.mjs`) in das Projekt „Lifeline Hub Eingang“ ein,
+  idempotent über `external_id`, ohne `type`, fremder Text nur als JSON, nie Token in Ausgaben.
+  - **E-Mail** (Hauptweg): Die Routing-Regel rueckmeldung@ in Cloudflare Email Routing geht an den
+    Worker `rueckmeldung-mail` (`scripts/rueckmeldung/mail/`), alle übrigen Adressen an den
+    Catch-all. Der Worker leitet **jede** Mail ans Postfach weiter, Ergebnis im Kopf
+    `X-Lifeline-Einwurf` (`eingeworfen LLHE-n`, `fehlgeschlagen`, `uebersprungen` für
+    Autoantworten und Bounces); nur eine gescheiterte Weiterleitung wirft. Ein Mail-Faden ist eine
+    Aufgabe: `external_id` aus der ersten Message-ID in `References`, Antworten bleiben im
+    Postfach. Titel aus dem Betreff, beim Standardbetreff „Rückmeldung“ aus der ersten Textzeile;
+    die Angaben der App (`Version:`, `Oberfläche:`, `Bereich der App:`) gehen in den
+    Kontextblock. Wer diese Zeilen in `adresse.ts` umbenennt, zieht `ANGABEN` in
+    `mail/einwurf-mail.mjs` nach. Selbsttests in Schritt 8 (ohne postal-mime).
+  - **Ausrollen von Hand**, nie aus der CI: `mise exec -- pnpm -C scripts/rueckmeldung/mail install
+    && mise exec -- pnpm -C scripts/rueckmeldung/mail run ausrollen` (`wrangler deploy`, vorher
+    `wrangler login`). Aus einer Cloud-Sitzung: `run buendeln` (→ `dist/worker.js`) und über den
+    Cloudflare-Connector als Modul-Worker hochladen; die Secrets bleiben dabei stehen. Nach einem
+    Dependabot-Bump des Pakets neu ausrollen. Secrets nur am Worker, nie im Repo (es ist
+    öffentlich): `ZUNDER_EINGANG_TOKEN` (Eingang „mail“) und `WEITERLEITEN_AN` (bestätigte
+    Zieladresse in Email Routing).
+  - **GitHub-Formular** `.github/ISSUE_TEMPLATE/rueckmeldung.yml` bleibt für GitHub-Nutzer,
+    unverlinkt (freie Issues sind abgeschaltet). Der Workflow `rueckmeldung.yml` (`issues: opened`)
+    wirft jedes Formular-Issue ein (`scripts/rueckmeldung/einwurf.mjs`, Selbsttest in Schritt 8)
+    und setzt `aufgenommen` bzw. `nicht-aufgenommen`. Wer ein Feld des Formulars umbenennt, zieht
+    `FELDER` im Skript nach; der Selbsttest vergleicht die Labels. Secret `ZUNDER_EINGANG_TOKEN`
+    (Eingang „github“), Variable `ZUNDER_URL`.
 - **Eigene Lizenz** (LLH-1446): `LICENSE` ist die einzige Quelle. Das Binary bettet sie ein
   (`src/lizenz.rs`, Unterbefehl `lizenz`), das Abbild legt sie unter `/LICENSE` ab, `artefakte.yml`
   hängt sie als `lifeline-hub-<version>-LIZENZ.txt` ans Release und vergleicht im Starttest die

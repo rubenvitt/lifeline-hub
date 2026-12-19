@@ -1,0 +1,21 @@
+{
+  "name": "rueckmeldung-mail",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Cloudflare Email Worker für rueckmeldung@lifeline-hub.de (LLH-2517): wirft Rückmelde-Mails in den Zunder-Eingang ein und leitet sie ans Postfach weiter. Wird nie veröffentlicht.",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": "26.15.0"
+  },
+  "scripts": {
+    "ausrollen": "wrangler deploy",
+    "buendeln": "wrangler deploy --dry-run --outdir dist"
+  },
+  "dependencies": {
+    "postal-mime": "4.2.1"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.0"
+  }
+}

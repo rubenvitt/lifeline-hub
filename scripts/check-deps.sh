@@ -17,10 +17,11 @@ cd "$ROOT"
 PNPM="mise exec -- pnpm"
 
 # Die npm-Pakete mit eigenem Lockfile, relativ zur Wurzel („." ist das Wurzelpaket mit
-# semantic-release). Dieselbe Liste wie in scripts/check-karenzzeit.sh (LLH-2213; der Selbsttest
-# vergleicht beide Zeilen): bis dahin sah der Audit nur `frontend/`, und ein Fund im
-# Release-Werkzeug oder in der Website blieb still.
-PAKETE=(website frontend .)
+# semantic-release, `scripts/rueckmeldung/mail` der Mail-Worker aus LLH-2517). Dieselbe Liste
+# wie in scripts/check-karenzzeit.sh (LLH-2213; der Selbsttest vergleicht beide Zeilen): bis
+# dahin sah der Audit nur `frontend/`, und ein Fund im Release-Werkzeug oder in der Website
+# blieb still.
+PAKETE=(website frontend . scripts/rueckmeldung/mail)
 DATEIEN=(package.json pnpm-lock.yaml pnpm-workspace.yaml)
 
 anzeige() { # <paket> <datei> -> Pfad relativ zur Wurzel
