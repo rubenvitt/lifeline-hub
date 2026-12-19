@@ -41,29 +41,29 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/sdtbxe4qno7pqjo48z5t9tr7
 - `pub struct WetterWarnungsverlauf { warnzelle_einsatzort: Option<String>, eintraege: Vec<WetterVerlaufEintrag> }`
 - `pub async fn alle_fassungen(pool, einsatz_id, bezug: DateTime<Utc>, laufend: bool) -> Result<WetterWarnungsverlauf, sqlx::Error>`
 
-- [ ] Tests in `verlauf::tests`: `alle_fassungen_mit_ersetzter` (a1 ersetzt mit Zeitpunkt, a2 gilt noch, b aufgehoben), `abgelaufen_nach_ende`, `galt_bei_abschluss_ohne_ende` (laufend=false), `aufgehobene_bleibt_aufgehoben_nach_ende`, Reihenfolge nach Beginn, `warnzelle_einsatzort` = jüngste.
-- [ ] Implementieren (Reihenfolge der Ende-Art laut Spec, `ersetzt()` wiederverwenden, Zeiten über `draht`).
-- [ ] `cargo test --lib wetter::verlauf` grün, Commit.
+- [x] Tests in `verlauf::tests`: `alle_fassungen_mit_ersetzter` (a1 ersetzt mit Zeitpunkt, a2 gilt noch, b aufgehoben), `abgelaufen_nach_ende`, `galt_bei_abschluss_ohne_ende` (laufend=false), `aufgehobene_bleibt_aufgehoben_nach_ende`, Reihenfolge nach Beginn, `warnzelle_einsatzort` = jüngste.
+- [x] Implementieren (Reihenfolge der Ende-Art laut Spec, `ersetzt()` wiederverwenden, Zeiten über `draht`).
+- [x] `cargo test --lib wetter::verlauf` grün, Commit.
 
 ### Task 2: Route + Gate
 
 **Files:** Modify `src/routes/wetter.rs`, `src/app.rs`; Test `tests/wetter.rs`
 
-- [ ] Tests: `warnungsverlauf_liefert_alle_fassungen_ohne_abruf` (Attrappe-Zähler 0, Zeilen direkt in die Tabelle), `warnungsverlauf_modul_ausgeblendet_403`.
-- [ ] `pub async fn warnungsverlauf(State, EinsatzLesezugriff<WetterPegel>) -> Json<WetterWarnungsverlauf>`; laufend = `status != Abgeschlossen`; Bezug = laufend ? now : `abgeschlossen_at` (sonst now). Route `/api/incidents/{id}/weather/warnings`.
-- [ ] `AKTE_MODULE` (Rust) um `"wetter-pegel"` am Ende ergänzen.
-- [ ] Tests + `openapi_spec_aktuell` (schreibt openapi.json), `gen:types`, Commit.
+- [x] Tests: `warnungsverlauf_liefert_alle_fassungen_ohne_abruf` (Attrappe-Zähler 0, Zeilen direkt in die Tabelle), `warnungsverlauf_modul_ausgeblendet_403`.
+- [x] `pub async fn warnungsverlauf(State, EinsatzLesezugriff<WetterPegel>) -> Json<WetterWarnungsverlauf>`; laufend = `status != Abgeschlossen`; Bezug = laufend ? now : `abgeschlossen_at` (sonst now). Route `/api/incidents/{id}/weather/warnings`.
+- [x] `AKTE_MODULE` (Rust) um `"wetter-pegel"` am Ende ergänzen.
+- [x] Tests + `openapi_spec_aktuell` (schreibt openapi.json), `gen:types`, Commit.
 
 ### Task 3: Kapitel im Druck
 
 **Files:** Modify `frontend/src/druck/einsatzakte/quellen.ts`, `abruf.ts`, `frontend/src/api/wetter.ts`, `frontend/src/pages/EinsatzakteDruckPage.tsx`; Create `frontend/src/druck/einsatzakte/WetterwarnungsListe.tsx`; Test `EinsatzakteDruckPage.test.tsx`
 
-- [ ] `ladeWarnungsverlauf(einsatzId)` in `api/wetter.ts`; `AKTE_MODULE` + `KAPITEL` (`'wetterwarnungen'`) ergänzen; `AkteRoh.wetterwarnungen`.
-- [ ] Tests: sieben Kapitel; Kapitel zeigt Stufe-Label, Ereignis, „ersetzt …“, Wortlaut, Warnzelle nur bei Abweichung, keine Handlungsempfehlung; leer „keine Einträge“; ausgeblendet „nicht genutzt“.
-- [ ] `WetterwarnungsListe` bauen (Stufe über `dwdWarnstufe[...].label`, Zeiten über `zeitpunkt`).
-- [ ] Vitest `src/pages/EinsatzakteDruckPage.test.tsx src/druck/einsatzakte` grün, Commit.
+- [x] `ladeWarnungsverlauf(einsatzId)` in `api/wetter.ts`; `AKTE_MODULE` + `KAPITEL` (`'wetterwarnungen'`) ergänzen; `AkteRoh.wetterwarnungen`.
+- [x] Tests: sieben Kapitel; Kapitel zeigt Stufe-Label, Ereignis, „ersetzt …“, Wortlaut, Warnzelle nur bei Abweichung, keine Handlungsempfehlung; leer „keine Einträge“; ausgeblendet „nicht genutzt“.
+- [x] `WetterwarnungsListe` bauen (Stufe über `dwdWarnstufe[...].label`, Zeiten über `zeitpunkt`).
+- [x] Vitest `src/pages/EinsatzakteDruckPage.test.tsx src/druck/einsatzakte` grün, Commit.
 
 ### Task 4: Doku + Bilder
 
-- [ ] `einsatzabschluss.md` (sieben Kapitel, Sperre), `drucken-export.md`, `wetter-pegel.md`.
-- [ ] Bilder für PR über Wegwerf-Spec (`pnpm -C frontend verify`), Commit.
+- [x] `einsatzabschluss.md` (sieben Kapitel, Sperre), `drucken-export.md`, `wetter-pegel.md`.
+- [x] Bilder für PR über Wegwerf-Spec (`pnpm -C frontend verify`), Commit.
