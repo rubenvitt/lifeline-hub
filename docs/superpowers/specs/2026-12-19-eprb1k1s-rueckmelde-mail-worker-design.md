@@ -11,7 +11,7 @@ Stand: alpha `679a7bbc` (1.0.0-alpha.239), 19.12.2026
   (`frontend/src/rueckmeldung/adresse.ts`). Sicherheitslücken gehen an dieselbe Adresse mit
   Betreff „Sicherheit: …“ (Kapitel `rueckmeldung`, `SECURITY.md`).
 - lifeline-hub.de empfängt über Cloudflare Email Routing (LLH-2516). Einzige Regel: Catch-all →
-  lifeline-hub@rubeen.dev. Im Account gibt es keinen Email Worker.
+  Rubens Postfach. Im Account gibt es keinen Email Worker.
 - Ruben übernimmt jede Mail von Hand nach „Lifeline Hub Eingang“ (LLHE). Der GitHub-Weg wirft
   dagegen automatisch ein (`scripts/rueckmeldung/einwurf.mjs`, `POST /intake/v1/tasks`,
   `external_id` = `github-issue-N`).
@@ -43,7 +43,7 @@ Absender → MX Cloudflare → Regel „rueckmeldung@lifeline-hub.de“ → Work
    1. Mail zerlegen (postal-mime)
    2. Autoantwort/Bounce?  ja → nicht einwerfen
                            nein → POST /intake/v1/tasks (Frist, Wiederholung, idempotent)
-   3. weiterleiten an lifeline-hub@rubeen.dev, Kopf X-Lifeline-Einwurf: <Ergebnis>
+   3. weiterleiten an das Postfach, Kopf X-Lifeline-Einwurf: <Ergebnis>
 alle übrigen Adressen → Catch-all wie bisher
 ```
 
@@ -100,8 +100,9 @@ nicht veröffentlichten Adresse wenig, die Triage in LLHE verwirft ihn.
     `forward`.
   - `einwurf-mail.test.mjs`: Selbsttest mit `node --test`, Schritt 8 von `check-all.sh` neben dem
     GitHub-Test.
-  - `wrangler.jsonc`: Name `rueckmeldung-mail`, Variablen `ZUNDER_URL`,
-    `WEITERLEITEN_AN` (lifeline-hub@rubeen.dev), Secret `ZUNDER_EINGANG_TOKEN` (nur am Worker).
+  - `wrangler.jsonc`: Name `rueckmeldung-mail`, Variable `ZUNDER_URL`. Die Secrets
+    `ZUNDER_EINGANG_TOKEN` und `WEITERLEITEN_AN` (das Postfach, eine in Email Routing bestätigte
+    Zieladresse) stehen nur am Worker: Das Repo ist öffentlich.
   - `package.json`, `pnpm-lock.yaml` und `pnpm-workspace.yaml` mit `minimumReleaseAge: 1440`.
     Abhängigkeiten: `postal-mime`, als devDependency `wrangler` (fest gepinnt).
     Das Paket kommt in `PAKETE` von `check-deps.sh` und `check-karenzzeit.sh`.

@@ -26,14 +26,14 @@ enthaelt() { # <datei> <text> -> ja|nein
   if grep -qF -- "$2" "$1" 2>/dev/null; then echo ja; else echo nein; fi
 }
 
-# Ein Repo-Skelett: das Skript unter Test plus die drei Pakete mit je Manifest, Lockfile und
+# Ein Repo-Skelett: das Skript unter Test plus die vier Pakete mit je Manifest, Lockfile und
 # pnpm-workspace.yaml. Der Paketname in package.json sagt der Attrappe, welches Paket sie prüft.
 repo_neu() { # <name> -> pfad
   local pfad="$ARBEIT/$1" paket name
   mkdir -p "$pfad/scripts" "$pfad/bin"
   cp "$SKRIPT_UNTER_TEST" "$pfad/scripts/check-karenzzeit.sh"
-  for paket in . frontend website; do
-    case "$paket" in .) name=wurzel ;; *) name="$paket" ;; esac
+  for paket in . frontend website scripts/rueckmeldung/mail; do
+    case "$paket" in .) name=wurzel ;; scripts/rueckmeldung/mail) name=rueckmeldung-mail ;; *) name="$paket" ;; esac
     mkdir -p "$pfad/$paket"
     printf '{"name":"%s","version":"0.0.0","private":true}\n' "$name" > "$pfad/$paket/package.json"
     printf "lockfileVersion: '9.0'\n" > "$pfad/$paket/pnpm-lock.yaml"
@@ -98,12 +98,12 @@ aufruf() { # <repo> <paket> -> Argumente des pnpm-Aufrufs für dieses Paket
 
 echo "==> Selbsttest check-karenzzeit.sh"
 
-# 1 — Alle drei Pakete werden geprüft, jedes mit der Install-Prüfung ohne Download. Fehlt eines,
+# 1 — Alle vier Pakete werden geprüft, jedes mit der Install-Prüfung ohne Download. Fehlt eines,
 # fiele ein zu junges Paket dort erst bei Cloudflare (Website) oder im Release (Wurzel) auf.
 r="$(repo_neu gruen)"
 rc="$(lauf "$r")"
 pruefe "alle alt genug: grün" "0" "$rc"
-for paket in wurzel frontend website; do
+for paket in wurzel frontend website rueckmeldung-mail; do
   args="$(aufruf "$r" "$paket")"
   pruefe "$paket wird geprüft" "ja" "$([ -n "$args" ] && echo ja || echo nein)"
   pruefe "$paket: install --frozen-lockfile --lockfile-only" "ja" \
@@ -176,4 +176,4 @@ if [ "$fehler" -gt 0 ]; then
   echo "==> $fehler Fehler im Selbsttest von check-karenzzeit.sh." >&2
   exit 1
 fi
-echo "==> OK: check-karenzzeit.sh prüft alle drei Lockfiles, und ein Verstoß bricht."
+echo "==> OK: check-karenzzeit.sh prüft alle Lockfiles, und ein Verstoß bricht."

@@ -39,9 +39,9 @@
 - Produces: `einwerfen(einwurf, { zunderUrl, token, abruf?, frist?, versuche?, warte? }) → Promise<{ ok, status, ref?, fehler? }>`, `wiederholt`, `warteAus`, `FRIST_MS`, `VERSUCHE`, `TITEL_MAX`, `BESCHREIBUNG_MAX`, `schlafen` – alles aus `zunder.mjs`, ohne `node:`-Importe.
 - `einwurf.mjs` re-exportiert dieselben Namen; `einwurf.test.mjs` bleibt unverändert grün.
 
-- [ ] Code verschieben, `einwurf.mjs` importiert/re-exportiert.
-- [ ] `mise exec -- node --test scripts/rueckmeldung/einwurf.test.mjs` → alles grün.
-- [ ] Commit `refactor(rueckmeldung): Zunder-Aufruf in eigenes Modul (LLH-2517)`.
+- [x] Code verschieben, `einwurf.mjs` importiert/re-exportiert.
+- [x] `mise exec -- node --test scripts/rueckmeldung/einwurf.test.mjs` → alles grün.
+- [x] Commit `refactor(rueckmeldung): Zunder-Aufruf in eigenes Modul (LLH-2517)`.
 
 ### Task 2: Einwurf aus einer Mail
 
@@ -56,7 +56,7 @@
   - `buildMailEinwurf(email) → Promise<{ external_id, title, description }>`.
   - `EINWURF_KOPF = 'X-Lifeline-Einwurf'`.
 
-- [ ] Tests zuerst (`node:test`), je ein Test:
+- [x] Tests zuerst (`node:test`), je ein Test:
   - Standardbetreff „Rückmeldung“ + App-Angaben → Titel = erste Beobachtungszeile; Beschreibung ohne Angabe-Zeilen; Kontext nennt `**Version:** \`1.0.0-beta.1\``, Oberfläche, Bereich `\`/einsatz/:id/etb\``.
   - Eigener Betreff „Filter springt zurück“ → Titel = Betreff.
   - „AW: Rückmeldung“ / „Re: Rückmeldung“ → wie Standardbetreff.
@@ -71,10 +71,10 @@
   - Titel einzeilig und ≤ 200; Steuerzeichen raus.
   - `isAutoReply`: `Auto-Submitted: auto-replied` ja, `Auto-Submitted: no` nein, `Precedence: bulk` ja, `X-Autoreply` ja, Absender `MAILER-DAEMON@…` ja, `Return-Path: <>` ja, normale Mail nein.
   - Kein `type`, kein `links` im Ergebnis.
-- [ ] Lauf → rot (Modul fehlt).
-- [ ] Umsetzen.
-- [ ] Lauf → grün.
-- [ ] Commit `feat(rueckmeldung): Einwurf aus einer Rückmelde-Mail bauen (LLH-2517)`.
+- [x] Lauf → rot (Modul fehlt).
+- [x] Umsetzen.
+- [x] Lauf → grün.
+- [x] Commit `feat(rueckmeldung): Einwurf aus einer Rückmelde-Mail bauen (LLH-2517)`.
 
 ### Task 3: Handler und Worker
 
@@ -85,9 +85,9 @@
 - Consumes: `buildMailEinwurf`, `isAutoReply`, `EINWURF_KOPF` (Task 2), `einwerfen` (Task 1).
 - Produces: `handleEmail(message, env, { parse, einwerfen, log }) → Promise<string>` (Rückgabe = Kopfwert). `message` hat `raw`, `forward(adresse, headers)`; `env` hat `ZUNDER_URL`, `ZUNDER_EINGANG_TOKEN`, `WEITERLEITEN_AN`. `worker.mjs`: `export default { email(message, env, ctx) }` mit `parse = PostalMime.parse`.
 
-- [ ] Tests: eingeworfen → `forward` an `WEITERLEITEN_AN` mit Kopf `eingeworfen LLHE-7`; Autoantwort → kein Einwurf, `uebersprungen`; `einwerfen` liefert `ok:false` → `fehlgeschlagen`; `einwerfen` wirft → `fehlgeschlagen`, Weiterleitung trotzdem; `parse` wirft → `fehlgeschlagen`, Weiterleitung trotzdem; `forward` wirft → Handler wirft; Protokollzeilen enthalten weder Absenderadresse noch Token.
-- [ ] rot → umsetzen → grün.
-- [ ] Commit `feat(rueckmeldung): Email-Handler mit Weiterleitung (LLH-2517)`.
+- [x] Tests: eingeworfen → `forward` an `WEITERLEITEN_AN` mit Kopf `eingeworfen LLHE-7`; Autoantwort → kein Einwurf, `uebersprungen`; `einwerfen` liefert `ok:false` → `fehlgeschlagen`; `einwerfen` wirft → `fehlgeschlagen`, Weiterleitung trotzdem; `parse` wirft → `fehlgeschlagen`, Weiterleitung trotzdem; `forward` wirft → Handler wirft; Protokollzeilen enthalten weder Absenderadresse noch Token.
+- [x] rot → umsetzen → grün.
+- [x] Commit `feat(rueckmeldung): Email-Handler mit Weiterleitung (LLH-2517)`.
 
 ### Task 4: Paket, Gates, Doku
 
@@ -102,7 +102,7 @@
 
 ### Task 5: Ausrollen und Nachweis (nach Rubens Token)
 
-- [ ] Bündel über den Cloudflare-Connector als Worker `rueckmeldung-mail` hochladen (Variablen `ZUNDER_URL`, `WEITERLEITEN_AN`).
+- [ ] Bündel über den Cloudflare-Connector als Worker `rueckmeldung-mail` hochladen (Variable `ZUNDER_URL`, Secret `WEITERLEITEN_AN`).
 - [ ] Ruben trägt `ZUNDER_EINGANG_TOKEN` ein.
 - [ ] Routing-Regel rueckmeldung@ → Worker anlegen.
 - [ ] Probemail + Antwort im Faden aus Fastmail; Aufgabe in LLHE und Köpfe prüfen; Bilder.

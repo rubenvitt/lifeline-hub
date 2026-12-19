@@ -485,6 +485,11 @@ schritt_8() {
   # Rückmeldungen aus GitHub-Issues nach Zunder (LLH-1549): ein falsch gelesenes Formular oder
   # ein `type` an das Eingangsprojekt fiele erst an der ersten echten Tester-Meldung auf.
   mise exec -- node --test "$ROOT/scripts/rueckmeldung/einwurf.test.mjs"
+  # Rückmelde-Mails nach Zunder (LLH-2517): ein falscher Titel, eine zweite Aufgabe je Antwort im
+  # Faden oder eine verlorene Weiterleitung fiele erst an echter Post auf. Ohne Netz und ohne
+  # postal-mime (die Tests reichen zerlegte Mails herein).
+  mise exec -- node --test "$ROOT/scripts/rueckmeldung/mail/einwurf-mail.test.mjs" \
+    "$ROOT/scripts/rueckmeldung/mail/handler.test.mjs"
   # Hinweis und Quelltext der LGPL-Bibliotheken (LFH-1000): fehlt die Quelle am Release, ist die
   # Weitergabe des Binarys nicht mehr lizenzgerecht — und niemand merkt es. Ohne Netz.
   "$ROOT/scripts/release/drittanbieter-quellen.test.sh"
