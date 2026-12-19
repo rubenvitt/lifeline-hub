@@ -244,7 +244,7 @@ pub async fn alle_fassungen(
             Some(WetterVerlaufEintrag {
                 warnung: warnung(z)?,
                 ende_art,
-                beendet_at: beendet.and_then(|t| draht(t)),
+                beendet_at: beendet.map(String::as_str).and_then(draht),
             })
         })
         .collect();
