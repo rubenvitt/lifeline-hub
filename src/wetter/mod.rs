@@ -5,6 +5,8 @@
 //! - `quelle`: reine Auswertung der Bright-Sky-Antworten (`/alerts`, `/weather`,
 //!   `/current_weather`) und der Filter, der bei jeder Antwort abgelaufene Warnungen entfernt.
 //! - `abruf`: Abruf mit Cache (stale-while-revalidate) nach dem Muster von `pegel::abruf`.
+//! - `verlauf`: die Warnungen, die ein Einsatz gesehen hat (LLH-2509, Tabelle
+//!   `einsatz_wetterwarnung`); abgelaufene und aufgehobene stehen in `warnungen.abgelaufen`.
 //!
 //! **Quelle:** Bright Sky (`api.brightsky.dev`), eine freie JSON-API auf DWD-Open-Data. Sie
 //! ordnet den Punkt selbst der Gemeinde-Warnzelle zu und nennt deren Namen — eigener
@@ -27,6 +29,7 @@ use utoipa::ToSchema;
 pub mod abruf;
 pub mod doppel;
 pub mod quelle;
+pub mod verlauf;
 
 wire_enum! {
     /// Amtliche Warnstufe des DWD, abgebildet aus `severity` der Quelle. Wire == `as_str()`.
@@ -96,6 +99,17 @@ pub struct WetterWarnung {
     /// Ausgabe der Warnung (`effective`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ausgegeben: Option<String>,
+    /// Kennung der Fassung bei der Quelle (`alert_id`, CAP-Kennung, LLH-2509). Eine neue Fassung
+    /// derselben Warnung trägt eine neue Kennung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kennung: Option<String>,
+    /// Nur im Verlauf (`WetterWarnungen::abgelaufen`, LLH-2509): die Warnung verschwand vor ihrem
+    /// Ende aus der Quelle, zu diesem Zeitpunkt (Abruf des ersten Stands ohne sie).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aufgehoben_at: Option<String>,
+    /// Nur im Verlauf: Warnzelle (Gemeinde), für die die Warnung galt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub warnzelle: Option<String>,
 }
 
 /// Vorhersagewerte einer Stunde (MOSMIX). Jeder Wert, den die Quelle nicht liefert, fehlt —
@@ -266,6 +280,11 @@ pub struct WetterWarnungen {
     /// auch leer, wenn keine gilt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub daten: Option<Vec<WetterWarnung>>,
+    /// Verlauf des Einsatzes (LLH-2509, `verlauf`): Warnungen, die während des Einsatzes galten
+    /// und deren Ende verstrichen ist oder die aufgehoben wurden, die zuletzt beendete zuerst.
+    /// Unabhängig vom Zustand des Abrufs; fehlt ohne Verlauf.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub abgelaufen: Vec<WetterWarnung>,
 }
 
 /// Teil „Vorhersage“ der Wetter-Antwort.

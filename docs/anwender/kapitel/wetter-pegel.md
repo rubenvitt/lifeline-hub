@@ -153,10 +153,18 @@ steht er über den aktuellen Bedingungen.
   „Amtliche Warnungen“.
 - Eine Warnung nennt ihren Zeitraum. Reicht er über den heutigen Tag hinaus, tragen Beginn und
   Ende den Tag.
-- Ist das Ende einer Warnung verstrichen, seit die App sie zuletzt geholt hat, fällt sie nicht
-  weg: sie steht unter „Abgelaufen“, die zuletzt abgelaufene zuerst, mit „abgelaufen um …“ und
-  ohne Farbe der Stufe. Gezählt, im Seitenkopf und im Alarm stehen nur geltende und angekündigte.
-  Was schon abgelaufen war, als die App zuletzt Netz hatte, liefert der Server nicht mehr.
+- Eine Warnung, die während des Einsatzes galt, fällt nach ihrem Ende nicht weg: sie steht unter
+  „Abgelaufen“, die zuletzt beendete zuerst, mit „abgelaufen um …“ und ohne Farbe der Stufe. Der
+  Server merkt sich jede Warnung, die ein Gerät des laufenden Einsatzes gesehen hat; der Verlauf
+  ist deshalb auf jedem Gerät gleich, auch nach dem Neuladen, ohne Netz aus dem vorgehaltenen Stand
+  und bei „Stand unbekannt“. Gezählt, im Seitenkopf und im Alarm stehen nur geltende und
+  angekündigte.
+- Nimmt der Deutsche Wetterdienst eine Warnung vor ihrem Ende zurück, steht sie mit „aufgehoben
+  um …“ unter „Abgelaufen“. Hat er sie nur durch eine neue Fassung ersetzt (etwa mit späterem
+  Ende), steht allein die neue da.
+- Wurde der Einsatzort verlegt, bleiben die Warnungen des alten Orts im Verlauf; „für …“ nennt
+  dann die Gemeinde, für die sie galten.
+- Hatte kein Gerät den Einsatz offen, als eine Warnung kam und ging, fehlt sie im Verlauf.
 - „Aktuelle Bedingungen“ ist eine Messung naher Stationen, keine Modellrechnung; ihr Stand ist die
   Messzeit. Die Werte stehen ohne Bewertung da.
 - Am Seitenende nennt eine Zeile die Quellen: „Datenbasis: Deutscher Wetterdienst, bezogen über

@@ -40,6 +40,14 @@ fn text(v: &Value, feld: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Kennung der Fassung (`alert_id`): Text, bei manchen Quellen auch eine Zahl (LLH-2509).
+fn kennung(a: &Value) -> Option<String> {
+    match a.get("alert_id")? {
+        Value::Number(n) => Some(n.to_string()),
+        _ => text(a, "alert_id"),
+    }
+}
+
 /// Endliche Zahl eines Felds; `null` oder fehlend → `None`, nie 0.
 fn zahl(v: &Value, feld: &str) -> Option<f64> {
     v.get(feld)
@@ -82,6 +90,9 @@ fn warnung(a: &Value) -> Option<WetterWarnung> {
         beginn: text(a, "onset").and_then(|s| utc(&s)),
         ende: text(a, "expires").and_then(|s| utc(&s)),
         ausgegeben: text(a, "effective").and_then(|s| utc(&s)),
+        kennung: kennung(a),
+        aufgehoben_at: None,
+        warnzelle: None,
     })
 }
 
@@ -592,6 +603,9 @@ mod tests {
             beginn: beginn.map(str::to_string),
             ende: None,
             ausgegeben: None,
+            kennung: None,
+            aufgehoben_at: None,
+            warnzelle: None,
         };
         let g = gueltige(
             vec![

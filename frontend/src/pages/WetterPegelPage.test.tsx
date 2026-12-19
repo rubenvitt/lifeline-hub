@@ -517,6 +517,62 @@ describe('WetterPegelPage (LFH-633)', () => {
       expect(screen.getByText(/1 Warnung(?!en)/)).toBeInTheDocument();
     });
 
+    it('der Verlauf des Servers steht unter „Abgelaufen“: aufgehoben, andere Gemeinde (LLH-2509)', async () => {
+      const w = wetterOk();
+      const [sturm, orkan] = w.warnungen.daten ?? [];
+      const abgelaufen = [
+        {
+          ...sturm,
+          ereignis: 'GEWITTER',
+          kennung: 'g1',
+          beginn: vor(180 * MIN),
+          ende: vor(-120 * MIN),
+          aufgehoben_at: vor(20 * MIN),
+          warnzelle: 'Stadt Bremen',
+        },
+        {
+          ...sturm,
+          ereignis: 'FROST',
+          kennung: 'f1',
+          beginn: vor(600 * MIN),
+          ende: vor(300 * MIN),
+          warnzelle: 'Gemeinde Musterheim',
+        },
+      ];
+      antworten({
+        wetter: { ...w, warnungen: { ...w.warnungen, daten: [orkan], abgelaufen } },
+      });
+      renderPage();
+      const vorbei = await screen.findByRole('region', { name: 'Abgelaufen' });
+      const zeilen = vorbei.querySelectorAll('[data-lfh="wetter-warnung"]');
+      expect(zeilen).toHaveLength(2);
+      expect(zeilen[0].getAttribute('data-aufgehoben')).toBe('true');
+      expect(within(vorbei).getByText(/^aufgehoben um \d/)).toBeInTheDocument();
+      expect(within(vorbei).getByText(/^abgelaufen um \d/)).toBeInTheDocument();
+      // Die heutige Gemeinde steht nicht dabei, eine andere schon.
+      expect(within(vorbei).queryByText(/für Stadt Bremen/)).toBeNull();
+      expect(within(vorbei).getByText(/· für Gemeinde Musterheim/)).toBeInTheDocument();
+      // Gezählt wird nur die geltende.
+      expect(screen.getByText(/1 Warnung(?!en)/)).toBeInTheDocument();
+    });
+
+    it('der Verlauf steht auch bei ausgefallener Quelle (LLH-2509)', async () => {
+      const w = wetterOk();
+      const [sturm] = w.warnungen.daten ?? [];
+      antworten({
+        wetter: {
+          ...w,
+          warnungen: {
+            zustand: 'ausfall',
+            abgelaufen: [{ ...sturm, kennung: 's1', beginn: vor(240 * MIN), ende: vor(60 * MIN) }],
+          },
+        },
+      });
+      renderPage();
+      const vorbei = await screen.findByRole('region', { name: 'Abgelaufen' });
+      expect(within(vorbei).getByText('Sturmböen')).toBeInTheDocument();
+    });
+
     it('keine gültige Warnung: ausdrücklich gesagt, mit Gemeinde', async () => {
       antworten({
         wetter: wetterOk({ warnungen: { zustand: 'ok', abgerufen_at: vor(MIN), daten: [] } }),
