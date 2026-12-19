@@ -8,6 +8,7 @@ import {
   bauePersonenPool,
   baueQualiZeile,
   hinweisWort,
+  qualiEinheiten,
   istFreiePerson,
   type PoolEingabe,
 } from './arbeitsplatzKern';
@@ -212,14 +213,14 @@ describe('baueQualiZeile', () => {
     [2, null],
   ]);
 
-  it('Soll zuerst mit Ist/Soll, ein Einschluss deckt; übrige ohne Soll nach Zahl, dann Name', () => {
+  it('Soll zuerst mit Gedeckt/Soll, ein Einschluss deckt; übrige ohne Soll nach Zahl, dann Name', () => {
     const z = baueQualiZeile(
       [{ quali: [NFS] }, { quali: [{ id: 3, label: 'Atemschutz' }] }],
       [{ qualifikation_id: 2, anzahl: 1, label: 'Rettungssanitäter' }],
       katalog,
     );
     expect(z).toEqual([
-      { label: 'Rettungssanitäter', ist: 0, soll: 1, fehlt: false },
+      { label: 'Rettungssanitäter', ist: 1, soll: 1, fehlt: false },
       { label: 'Atemschutz', ist: 1, soll: null, fehlt: false },
       { label: 'Notfallsanitäter', ist: 1, soll: null, fehlt: false },
     ]);
@@ -234,7 +235,58 @@ describe('baueQualiZeile', () => {
     expect(z[0]).toEqual({ label: 'Notfallsanitäter', ist: 0, soll: 1, fehlt: true });
   });
 
+  it('die Zahl am Soll zählt gedeckte Plätze nach der Regel, nie über das Soll (LLH-2548)', () => {
+    // Soll 2 × Rettungssanitäter: Notfallsanitäter und Rettungssanitäter decken beide; ein
+    // dritter Rettungssanitäter hebt die Zahl nicht über das Soll.
+    const z = baueQualiZeile(
+      [{ quali: [NFS] }, { quali: [RS] }, { quali: [RS] }],
+      [{ qualifikation_id: 2, anzahl: 2, label: 'Rettungssanitäter' }],
+      katalog,
+    );
+    expect(z[0]).toEqual({ label: 'Rettungssanitäter', ist: 2, soll: 2, fehlt: false });
+  });
+
+  it('eine Person zählt nur für einen Platz: teilweise gedeckt nennt die gedeckten', () => {
+    // Soll 1 × Notfallsanitäter + 2 × Rettungssanitäter, da sind ein NFS und ein RS: der NFS
+    // deckt den strengeren Platz, von den Rettungssanitätern ist einer gedeckt.
+    const z = baueQualiZeile(
+      [{ quali: [NFS] }, { quali: [RS] }],
+      [
+        { qualifikation_id: 1, anzahl: 1, label: 'Notfallsanitäter' },
+        { qualifikation_id: 2, anzahl: 2, label: 'Rettungssanitäter' },
+      ],
+      katalog,
+    );
+    expect(z).toEqual([
+      { label: 'Notfallsanitäter', ist: 1, soll: 1, fehlt: false },
+      { label: 'Rettungssanitäter', ist: 1, soll: 2, fehlt: true },
+    ]);
+  });
+
   it('ohne Personen und ohne Soll leer', () => {
     expect(baueQualiZeile([], null, katalog)).toEqual([]);
+  });
+});
+
+describe('qualiEinheiten', () => {
+  const e = (id: number, ueber: number | null, aufgeloest = false) => ({
+    id,
+    ueber_einheit_id: ueber,
+    aufgeloest_at: aufgeloest ? '2026-12-19T10:00:00Z' : null,
+  });
+
+  it('die Einheit selbst und alle unterstellten, wie die kumulierte Stärke (LLH-2548)', () => {
+    const alle = [e(1, null), e(2, 1), e(3, 2), e(4, null)];
+    expect([...qualiEinheiten(1, alle)].sort()).toEqual([1, 2, 3]);
+    expect([...qualiEinheiten(4, alle)]).toEqual([4]);
+  });
+
+  it('eine aufgelöste Untereinheit zählt nicht, auch nicht, was darunter hängt', () => {
+    const alle = [e(1, null), e(2, 1, true), e(3, 2)];
+    expect([...qualiEinheiten(1, alle)]).toEqual([1]);
+  });
+
+  it('ein Kreis im Bestand bricht die Suche nicht', () => {
+    expect([...qualiEinheiten(1, [e(1, 2), e(2, 1)])].sort()).toEqual([1, 2]);
   });
 });

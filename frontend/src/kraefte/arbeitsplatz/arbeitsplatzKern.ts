@@ -275,6 +275,7 @@ export function bauePersonenPool(e: PoolEingabe): PersonenPool {
 
 export interface QualiZahl {
   label: string;
+  /** Mit Soll: die gedeckten Plätze (höchstens das Soll); ohne Soll: die Träger. */
   ist: number;
   /** Gefordert laut Soll; `null` ohne Soll für diese Qualifikation. */
   soll: number | null;
@@ -283,10 +284,41 @@ export interface QualiZahl {
 }
 
 /**
- * Die Zeile „Qualifikation“ unter der Besatzung: je Qualifikation die Zahl der Personen, die sie
- * selbst tragen; wo die Einheit ein Soll hat, mit Soll und der Deckung nach der Regel aus
- * `qualiDeckung.ts` (ein Notfallsanitäter deckt einen geforderten Rettungssanitäter). Soll zuerst
- * in seiner Folge, dann die übrigen nach Häufigkeit.
+ * Die Einheiten, deren Personen für das Qualifikationssoll einer Einheit zählen (LLH-2548): sie
+ * selbst und alle unterstellten, wie die kumulierte Stärke (`ist_kumuliert`). Eine aufgelöste
+ * Untereinheit zählt nicht, und mit ihr nichts darunter. Ein Kreis im Bestand bricht die Suche
+ * nicht.
+ */
+export function qualiEinheiten(
+  einheitId: number,
+  einheiten: readonly {
+    id: number;
+    ueber_einheit_id?: number | null;
+    aufgeloest_at?: string | null;
+  }[],
+): Set<number> {
+  const kinder = new Map<number, number[]>();
+  for (const e of einheiten) {
+    if (e.ueber_einheit_id == null || e.aufgeloest_at) continue;
+    kinder.set(e.ueber_einheit_id, [...(kinder.get(e.ueber_einheit_id) ?? []), e.id]);
+  }
+  const ergebnis = new Set<number>();
+  const stapel = [einheitId];
+  while (stapel.length > 0) {
+    const id = stapel.pop()!;
+    if (ergebnis.has(id)) continue;
+    ergebnis.add(id);
+    stapel.push(...(kinder.get(id) ?? []));
+  }
+  return ergebnis;
+}
+
+/**
+ * Die Zeile „Qualifikation“ (Besatzung) und die Deckung in den Kopfdaten: wo die Einheit ein Soll
+ * hat, je Forderung die gedeckten Plätze gegen das Soll nach der Regel aus `qualiDeckung.ts` (ein
+ * Notfallsanitäter deckt einen geforderten Rettungssanitäter, jede Person höchstens einen Platz),
+ * so passt die Zahl immer zum „fehlt“ (LLH-2548). Die übrigen Qualifikationen ohne Soll zählen
+ * ihre Träger. Soll zuerst in seiner Folge, dann die übrigen nach Häufigkeit.
  */
 export function baueQualiZeile(
   personen: readonly { quali: readonly { id: number; label: string }[] }[],
@@ -304,12 +336,10 @@ export function baueQualiZeile(
       personen.map((p) => p.quali.map((q) => q.id)),
     ).map((o) => [o.qualifikation_id, o.fehlen]),
   );
-  const mitSoll: QualiZahl[] = (soll ?? []).map((s) => ({
-    label: s.label,
-    ist: istJe.get(s.label) ?? 0,
-    soll: s.anzahl,
-    fehlt: (offen.get(s.qualifikation_id) ?? 0) > 0,
-  }));
+  const mitSoll: QualiZahl[] = (soll ?? []).map((s) => {
+    const fehlen = offen.get(s.qualifikation_id) ?? 0;
+    return { label: s.label, ist: s.anzahl - fehlen, soll: s.anzahl, fehlt: fehlen > 0 };
+  });
   const gesehen = new Set(mitSoll.map((q) => q.label));
   const uebrige: QualiZahl[] = [...istJe.entries()]
     .filter(([label]) => !gesehen.has(label))
