@@ -6,7 +6,15 @@ use std::path::PathBuf;
 pub struct ServiceConfig {
     #[arg(long, env = "KS_BIND", default_value = "0.0.0.0:8088")]
     pub bind: String,
-    #[arg(long, env = "KS_TOKEN", default_value = "")]
+    /// Bearer-Token der API. Wert nie in `--help` zeigen (LLH-2628): clap druckt sonst
+    /// `[env: KS_TOKEN=<Wert>]`, und jeder mit `docker exec` liest ihn mit.
+    #[arg(
+        long,
+        env = "KS_TOKEN",
+        default_value = "",
+        hide_env_values = true,
+        hide_default_value = true
+    )]
     pub token: String,
     /// Öffentliche Basis-URL des Object-Storage (ohne End-Slash), z. B. https://cdn.example/maps
     #[arg(long, env = "KS_BASE_URL", default_value = "")]
@@ -90,4 +98,49 @@ pub enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ServiceConfig;
+    use clap::CommandFactory;
+
+    /// LLH-2628: Geheimnisse aus der Umgebung erscheinen nie in `--help`. Jede Option, deren
+    /// Umgebungsvariable nach Geheimnis klingt, muss `hide_env_values` tragen.
+    #[test]
+    fn geheimnisse_stehen_nie_in_der_hilfe() {
+        let cmd = ServiceConfig::command();
+        let geheim = [
+            "TOKEN",
+            "SCHLUESSEL",
+            "SECRET",
+            "PASSWORT",
+            "PASSWORD",
+            "KEY",
+        ];
+        let mut gefunden = 0;
+        for arg in cmd.get_arguments() {
+            let Some(env) = arg.get_env() else { continue };
+            let name = env.to_string_lossy().to_uppercase();
+            if geheim.iter().any(|g| name.contains(g)) {
+                gefunden += 1;
+                assert!(
+                    arg.is_hide_env_values_set(),
+                    "{name}: Wert stünde in --help, hide_env_values fehlt"
+                );
+            }
+        }
+        assert!(gefunden >= 2, "KS_TOKEN und KS_MANIFEST_SCHLUESSEL geprüft");
+    }
+
+    #[test]
+    fn hilfe_zeigt_den_token_nicht() {
+        // clap liest den Wert der Umgebung beim Bau des Kommandos; kein anderer Test liest
+        // KS_TOKEN.
+        std::env::set_var("KS_TOKEN", "llh-2628-geheim");
+        let hilfe = ServiceConfig::command().render_long_help().to_string();
+        std::env::remove_var("KS_TOKEN");
+        assert!(hilfe.contains("KS_TOKEN"));
+        assert!(!hilfe.contains("llh-2628-geheim"), "{hilfe}");
+    }
 }
