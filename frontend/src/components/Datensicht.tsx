@@ -1135,7 +1135,8 @@ function useGarnitur(werte: readonly unknown[]): { nummer: number; neu: boolean 
  * Zellen, die die Uhr lesen („1430“ heute, „161430“ sonst, `zeitKurz`), sähen den Tageswechsel
  * sonst erst mit dem nächsten geänderten Datensatz. Die Viertelstunde trifft jede Tagesgrenze der
  * Anzeigezone, auch halbstündig versetzte; der erste Render danach zeichnet alles neu. Nach der
- * Serveruhr wie `zeitKurz` selbst (LLH-2417).
+ * Serveruhr wie `zeitKurz` selbst (LLH-2417). Tests, die neu zeichnende Zeilen zählen, stellen
+ * die Uhr fest (`mitStehenderUhr`, `test/stehendeUhr.ts`), sonst fällt der Wechsel mal dazwischen.
  */
 function viertelstunde(): number {
   return Math.floor(serverJetztMs() / 900_000);

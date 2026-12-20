@@ -12,6 +12,7 @@ import { queueLeerenFuerTests } from '../offline/queue';
 import { offlineQuittungsKanalZuruecksetzenFuerTests } from '../offline/ereignisse';
 import { benutzerFixture, einsatzFixture } from '../test/fixtures';
 import { FakeEventSource } from '../test/eventSource';
+import { mitStehenderUhr } from '../test/stehendeUhr';
 
 /**
  * Die Personenseite merkt sich Spalten und Kartenplan (LFH-949, D4): ein `person`-Ereignis, das
@@ -83,6 +84,9 @@ const P = (id: number): Person => ({
 });
 
 describe('PersonenPage rendert gemerkt (LFH-949)', () => {
+  // Gezählt wird, welche Zeilen neu zeichnen: ein Wechsel der Viertelstunde dazwischen zeichnete alle.
+  mitStehenderUhr();
+
   it('eine geänderte Person rendert nur ihre Zeile', async () => {
     setzeViewportBreite(1440);
     const zehn = Array.from({ length: 10 }, (_, i) => P(i + 1));

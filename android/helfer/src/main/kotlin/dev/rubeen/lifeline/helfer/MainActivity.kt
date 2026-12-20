@@ -1,6 +1,7 @@
 package dev.rubeen.lifeline.helfer
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -8,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider
@@ -16,6 +18,7 @@ import dev.rubeen.lifeline.aktualisierung.UpdatePruefung
 import dev.rubeen.lifeline.helfer.dienste.Alarmmitteilungen
 import dev.rubeen.lifeline.helfer.dienste.Mitteilungen
 import dev.rubeen.lifeline.helfer.dienste.Systemdienste
+import dev.rubeen.lifeline.helfer.seiten.liesQr
 import dev.rubeen.lifeline.helfer.ui.HelferThema
 import dev.rubeen.lifeline.helferkern.Testzustand
 import kotlinx.coroutines.launch
@@ -23,8 +26,8 @@ import kotlinx.coroutines.launch
 /**
  * Einzige Activity von Lifeline Helfer (ADR-0101): von Rand zu Rand, die Systemleisten folgen dem
  * Systemmodus, Zurück mit vorausschauender Geste (`enableOnBackInvokedCallback` im Manifest,
- * `BackHandler` in den Seiten). `singleTask`: ein Deeplink `lifeline-helfer://anmelden` kommt als
- * neues Intent in dieselbe Activity. Ein Testzustand im Intent ([Testzustand.EXTRA]) zeigt nur in
+ * `BackHandler` in den Seiten). `singleTask`: ein Deeplink `lifeline-helfer://anmelden` oder ein
+ * geteiltes Bild („Teilen → Lifeline Helfer“, LLH-2531) kommt als neues Intent in dieselbe Activity. Ein Testzustand im Intent ([Testzustand.EXTRA]) zeigt nur in
  * einem Debug-Bau seine Seite mit Beispieldaten, ohne Netz, Ablage und Ortung.
  */
 class MainActivity : ComponentActivity() {
@@ -97,8 +100,24 @@ class MainActivity : ComponentActivity() {
         val alarm = intent?.getLongExtra(Alarmmitteilungen.EXTRA_ALARM, -1L) ?: -1L
         intent?.removeExtra(Alarmmitteilungen.EXTRA_ALARM)
         if (alarm >= 0) modell.oeffneAlarm(alarm)
+        if (intent?.action == Intent.ACTION_SEND) {
+            teile(intent)
+            return
+        }
         val link = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
         modell.oeffne(link)
+    }
+
+    /**
+     * „Teilen → Lifeline Helfer“ (LLH-2531, ADR-0187): liest die QR-Codes des einen geteilten Bilds
+     * wie „Bild wählen“ (auf dem Handy, nichts gespeichert) und gibt sie dem Modell. Das Leserecht
+     * gibt das teilende Programm für genau dieses Bild mit. Ein Neubau der Activity liest nicht noch
+     * einmal (`savedInstanceState` in [onCreate]).
+     */
+    private fun teile(intent: Intent) {
+        val bild = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) ?: return
+        val leser = qrLeser
+        lifecycleScope.launch { modell.geteilt(leser(applicationContext, bild)) }
     }
 
     /** Die Seite der App in den Einstellungen des Systems (Standort, Kamera, Benachrichtigungen). */
@@ -111,6 +130,9 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Liest die QR-Texte eines Bilds; Naht für Tests, in denen ML Kit nicht läuft. */
+        internal var qrLeser: suspend (Context, Uri) -> List<String> = ::liesQr
+
         /** Testzustand des Starts; die Release-App übergeht das Extra (`Testzustand.fromStart`). */
         internal fun testzustand(intent: Intent?, isDebug: Boolean = BuildConfig.DEBUG): Testzustand? =
             Testzustand.fromStart(intent?.getStringExtra(Testzustand.EXTRA), isDebug)

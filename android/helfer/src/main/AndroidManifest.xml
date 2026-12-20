@@ -69,6 +69,13 @@
                 <data android:scheme="lifeline-helfer" android:host="anmelden" />
                 <data android:scheme="lifeline-helfer" android:host="heimat" />
             </intent-filter>
+            <!-- „Teilen → Lifeline Helfer“ (LLH-2531, ADR-0187): genau ein Bild mit Org-QR oder
+                 Einsatz-QR aus Fotos oder der Screenshot-Vorschau; das Leserecht gibt die teilende App mit. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
 
         <!-- Vollbild des Pagers (LLH-2157): über dem Sperrbildschirm, ohne Inhalt, eigener Task. -->

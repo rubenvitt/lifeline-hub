@@ -36,6 +36,18 @@ async fn main() -> anyhow::Result<()> {
     lifeline_hub::owner_only::restrict_umask();
     // Kennung ausgehender Abrufe (LLH-1547): vor dem ersten HTTP-Client setzen.
     lifeline_hub::ausgehend::set_betreiber_kontakt(config.betreiber_kontakt()?);
+    // LLH-2616: nur die e2e-Suite sperrt das Außennetz; ein Release-Binary startet damit nicht
+    // (wie `--wetter-doppel`). Vor dem ersten HTTP-Client, sonst trüge er die Sackgasse nicht.
+    if config.ohne_aussennetz {
+        if lifeline_hub::ausgehend::aussennetz_sperren().is_err() {
+            eprintln!("--ohne-aussennetz gibt es nur in Debug-Builds.");
+            std::process::exit(2);
+        }
+        tracing::warn!(
+            "Außennetz gesperrt (--ohne-aussennetz): jeder Abruf an ein nicht-lokales Ziel \
+             scheitert sofort, Loopback bleibt erreichbar"
+        );
+    }
 
     match config.command.clone() {
         Some(Command::Backup {

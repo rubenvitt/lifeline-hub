@@ -46,7 +46,9 @@ Für Helfende, einmal je Handy:
    „Geteiltes Gerät einrichten und nutzen“).
 3. Auf der Seite „Org-QR scannen“ den QR-Code der Organisation mit der Kamera erfassen. Liegt der
    Org-QR als Bild vor, etwa als Bildschirmfoto oder aus einem Chat, „Bild wählen“ antippen und
-   das Bild aussuchen; die App liest den Code auf dem Handy und lädt das Bild nirgends hoch. Ohne
+   das Bild aussuchen; die App liest den Code auf dem Handy und lädt das Bild nirgends hoch. Aus
+   Fotos oder der Vorschau eines Bildschirmfotos geht es auch über „Teilen“ und „Lifeline
+   Helfer“ (siehe „Ein Bild an Lifeline Helfer teilen“). Ohne
    Kamera und Bild „Adresse eingeben“ wählen und „Adresse“ und „Org-Code · freiwillig“ eintragen,
    wie sie unter dem Org-QR stehen. Mit Org-Code geht es weiter wie nach dem Scan. Ohne Org-Code
    merkt sich die App nur den Server, und angemeldet wird mit dem Einsatz-QR.
@@ -143,13 +145,34 @@ Für Helfende, auf dem freigeschalteten Handy:
 Steht bei einem Einsatz „Nur vor Ort per QR“, nimmt die App dort keine Anmeldung aus der Liste
 an; dann den Einsatz-QR der Einsatzleitung scannen.
 
+### Ein Bild an Lifeline Helfer teilen
+
+Ein Org-QR oder Einsatz-QR, der als Bildschirmfoto oder Foto vorliegt, geht ohne Umweg über die
+App:
+
+1. Das Bild in Fotos, im Chat oder in der Vorschau eines Bildschirmfotos öffnen und „Teilen“
+   antippen.
+2. „Lifeline Helfer“ wählen.
+   - **Android:** Die App öffnet sich und macht weiter wie nach dem Scan.
+   - **iPhone:** Ein Blatt zeigt „Zugang der Organisation“ oder „Einladung zum Einsatz“ mit dem
+     Server. „In Lifeline Helfer öffnen“ öffnet die App, die weitermacht wie nach dem Scan. Meldet
+     das Blatt „Lifeline Helfer konnte nicht geöffnet werden.“, „Schließen“ antippen und die App
+     innerhalb von zehn Minuten selbst öffnen.
+3. Ohne QR-Code im Bild meldet die App „Im Bild ist kein QR-Code.“, bei einem fremden QR-Code
+   „Das ist kein QR-Code einer Helfer-Einladung.“
+
+Die App liest den Code auf dem Handy; das Bild wird nirgends hochgeladen und nicht gespeichert.
+Wie beim Scan fragt sie nach, wenn das Bild eine andere Heimat bringt oder schon eine Anmeldung
+läuft.
+
 ### Mit dem Einsatz-QR anmelden
 
 Für Helfende, ohne Freischaltung oder an einem fremden Server:
 
 1. Den QR-Code der Einsatzleitung scannen: in der App mit „Einsatz-QR scannen“ oder mit der
    Kamera des Geräts; die Seite im Browser bietet „In Lifeline Helfer öffnen“ an. Liegt der
-   QR-Code als Bild vor, im Scanner „Bild wählen“ antippen und das Bild aussuchen. Ohne QR-Code im
+   QR-Code als Bild vor, im Scanner „Bild wählen“ antippen und das Bild aussuchen oder das Bild an
+   „Lifeline Helfer“ teilen. Ohne QR-Code im
    „Menü“ „Code eingeben“ wählen und Server und Code eintragen. Wer den QR-Code ohne die App
    scannt, landet auf einer Seite mit den Wegen unter „Noch keine App?“ und dem Verweis
    „Installationsanleitung“.

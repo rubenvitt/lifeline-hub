@@ -1,3 +1,53 @@
+## [1.0.0-alpha.245](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.244...v1.0.0-alpha.245) (2026-12-20)
+
+### Lifeline Helfer
+
+- **Bild mit QR-Code teilen (Android):** Lifeline Helfer nimmt jetzt ein geteiltes Bild an. Die App liest den QR-Code im Bild einmal aus und behandelt ihn wie einen geöffneten Link.
+- **Bild mit QR-Code teilen (iOS):** Eine neue Teilen-Erweiterung liest den QR-Code eines geteilten Bildes. Den QR-Code der Organisation oder die Einladung hält sie zehn Minuten bereit und öffnet dann Lifeline Helfer. Die App übernimmt diese Übergabe beim Öffnen oder über den Link genau einmal.
+- Android und iOS verwenden für den Umgang mit geteilten Bildern dieselben Fälle und Texte.
+
+### Betrieb und Installation
+
+- **Beta-Einweisung für Tester:** Neue Checkliste für Betreiber, Systemadministratoren und Anwender einer Beta-Installation. Sie behandelt Server, Organisation, Geräte, bekannte Grenzen, Rückmeldung und Bestätigung. Sie ist aus der Installationsdokumentation und der Projektübersicht verlinkt.
+- **Eigener Geocoder für die Beta:** Eine neue Betriebsseite beschreibt den projekteigenen Geocoder auf Nominatim-Basis. Er deckt Deutschland und die Nachbarländer ab und wird täglich aktualisiert. Die Seite beschreibt auch das Verhalten bei Ausfall.
+- **Betriebsdaten des Geocoders:** Die Dokumentation nennt nun Abbild-Version 5.3.3, den täglichen Update-Zeitpunkt um 02:30 Uhr, die Überwachung per Checkmk und die Ratenbegrenzung. Außerdem enthält sie die gemessene Größe des Flatnode-Speichers und die Platzüberwachung der Festplatte.
+
+## [1.0.0-alpha.244](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.243...v1.0.0-alpha.244) (2026-12-20)
+
+### Betrieb und Installation
+
+- Dieses Release enthält ausschließlich interne Verbesserungen an der automatisierten Qualitätssicherung. An Bedienung, Funktionen, Konfiguration und Betrieb ändert sich nichts. Ein Update ist ohne Umstellung möglich.
+
+## [1.0.0-alpha.243](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.242...v1.0.0-alpha.243) (2026-12-19)
+
+### Einsatztagebuch
+
+- Am Handy-Bildschirm überdecken „Nach oben“ und das Sammelbanner neu eingehender Einträge keine Bedienelemente mehr. Wer per Tabulator durch die Einträge springt, sieht das fokussierte ⋮-Menü jetzt immer frei. Das gilt auch, wenn die Leiste „Alarme und Eingänge“ fehlt.
+
+### Kräfte und Mittel
+
+- Im Reiter „Besatzung“ zeigt die Zeile „Qualifikation“ jetzt die nach der Deckungsregel gedeckten Plätze an, z. B. „Sanitäter 2/2“. Die Zahl passt damit immer zur Angabe „fehlt“. Zuvor zählten nur genaue Träger der Qualifikation, sodass „0/2“ ohne „fehlt“ erschien, wenn höhere Qualifikationen das Soll deckten.
+- Im Reiter „Angaben“ steht unter dem Qualifikationssoll je Forderung „gedeckt“ oder „n fehlt“. Personen unterstellter Einheiten zählen mit, wie bei der kumulierten Stärke, und der Zusatz „kumuliert“ weist darauf hin.
+- Stehen die Qualifikationen der Personen noch nicht fest, weil das Recht am Stamm fehlt oder die Daten noch laden, zeigt die Ansicht keine Deckung an. Ein falsches „fehlt“ erscheint so nicht mehr.
+- Im Schichtplan-Raster landet ein Block auch bei schnellem Loslassen an der richtigen Stelle. Vorher konnte er an der Position der vorletzten Mausbewegung abgelegt werden.
+
+### Betroffene und Sichtung
+
+- Auch bei Einsätzen, die ein ELW führt, liefert der Hub den Stand der Sichtung. Er liest ihn aus dem Spiegel des ELW, unter denselben Bedingungen wie das Senden über die Vermittlung.
+- Hat sich das ELW länger als 60 Sekunden nicht gemeldet, antwortet der Hub mit „relayed“, und die App behält ihren letzten Stand.
+- Beide Kerne der Helfer-App holen den Stand jetzt auch über das ELW ab.
+
+### Einsatzakte
+
+- Die Einsatzakte enthält als siebtes Kapitel die „Amtlichen Wetterwarnungen“. Es listet alle während des Einsatzes festgehaltenen Fassungen einer Warnung auf.
+- Zu jeder Fassung steht, wie sie endete: abgelaufen, aufgehoben, ersetzt, gilt noch oder galt bei Abschluss noch.
+- Die Wetterquelle wird dafür nicht erneut abgefragt.
+- Die Warnungen stehen auch über eine neue Leseroute der Schnittstelle zur Verfügung.
+
+### Verwaltung
+
+- Beim Koppeln eines Geräts bleibt die Einheit vorbelegt, wenn sie über den Aufrufparameter `?einheit=` vorgegeben wird. Zuvor blieb das Feld „Einheit“ in der Entwicklungsansicht (StrictMode) leer.
+
 ## [1.0.0-alpha.242](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.241...v1.0.0-alpha.242) (2026-12-19)
 
 ### Lageberichte und Einsatzabschluss

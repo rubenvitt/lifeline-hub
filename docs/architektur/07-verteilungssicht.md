@@ -161,6 +161,7 @@ Diese ausgehenden Verbindungen hängen an Schaltern (Vorgaben aus `src/config.rs
 | Geofabrik-Extrakt für KRITIS (rund 4–5 GB je neuem Stand) | `--kritis-extrakt` aus; eingeschaltet alle 168 h |
 | Katalog und neue Stände der Offline-Karten | `--karten-auto-aktualisierung` an, alle 6 h |
 | `karten-service` | `--karten-service-url` und `--karten-service-token`, beide nötig |
+| Geocoder (Ortssuche, Ort-Vorschau) | „Geocoder-URL“ je Organisation (Verwaltung → Anzeige), ohne Eintrag `https://nominatim.openstreetmap.org`; für die Beta betreibt das Projekt `https://geocoder.rubeen.dev` ([`geocoder.md`](../betrieb/geocoder.md)), nicht einkompiliert; höchstens ein Abruf je Sekunde |
 | clamd | `--clamav-addr`, ohne Angabe ungescannt; nicht erreichbar → 503 außer `--clamav-fail-open` |
 | Push-Dienste der Browser | `--web-push` aus |
 | Push-Relais für iOS | `--ios-push` aus; Adresse `--ios-push-relais`, Vorgabe `https://push.rubeen.dev`, nur `https`; Kontakt erst beim ersten Versand |

@@ -86,6 +86,8 @@ Beim ersten Start entstehen Datenbank und Administrationskonto; der Lizenztext u
 erzeugte Passwort stehen in der Ausgabe. Ohne die Annahme der Lizenz (`--lizenz-akzeptiert`,
 im Container `LIFELINE_LIZENZ_AKZEPTIERT=true`) bricht der erste Start ab. Alles Weitere — TLS, Anmeldeverfahren, Offline-Karten, Sicherung — steht in
 [docs/betrieb/packaging.md](docs/betrieb/packaging.md).
+Wer an der Beta teilnimmt, arbeitet vorher die
+[Beta-Einweisung](docs/betrieb/beta-einweisung.md) ab.
 
 **Herkunft prüfen:** Jede Server-Datei am Release und jedes Abbild trägt einen
 Herkunftsnachweis (Attestation), der sie an den Bau in diesem Repository und an den Tag bindet.

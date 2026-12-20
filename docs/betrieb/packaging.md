@@ -9,6 +9,9 @@ geschlossen; der nächste Abschnitt erklärt wie und was das kostet.
 Die **Desktop-App** für macOS und Windows ist eine Hülle um genau diese Anwendung und
 beschreibt sich selbst in [desktop-app.md](desktop-app.md).
 
+Wer an der **Beta 1** teilnimmt, arbeitet vor dem ersten Einsatz die
+[Beta-Einweisung](beta-einweisung.md) ab: Einrichtung, Geräte und bekannte Grenzen als Checkliste.
+
 ## Bauen
 
 Voraussetzungen: rustup (installiert die Rust-Version aus `rust-toolchain.toml` selbst),

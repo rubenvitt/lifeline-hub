@@ -12,7 +12,16 @@
 //!
 //! Clients entstehen nur über [`client_builder`]; `tests/ausgehend_kennung_guard.rs` lehnt
 //! `reqwest::Client::builder()` und jedes eigene `.user_agent(…)` an anderer Stelle ab.
+//!
+//! **Außennetz-Sperre der e2e-Suite** (LLH-2616): Mit `--ohne-aussennetz` (nur Debug-Build)
+//! schickt [`client_builder`] jeden Abruf an ein nicht-lokales Ziel in eine Sackgasse: einen
+//! Proxy auf `127.0.0.1:9`, an dem niemand lauscht. Der Abruf scheitert sofort wie ohne Netz;
+//! Loopback bleibt erreichbar (zweite Instanz, Attrappen der Specs). So hängt kein e2e-Lauf an
+//! Tagesdaten von Pegelonline, NINA, Katalog-Manifest oder einer Quelle, die erst später
+//! dazukommt. Wer `.no_proxy()` setzt (Zielschutz der Webhooks und Adapter), nimmt die Sperre
+//! danach mit [`mit_aussennetz_sperre`] wieder auf; der Wächter prüft das.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
 pub mod zieladresse;
@@ -130,14 +139,115 @@ fn kennung(zweck: Zweck, kontakt: Option<&str>) -> String {
 }
 
 /// Einziger Einstieg für HTTP-Clients des Servers: ein `reqwest::ClientBuilder` mit der Kennung
-/// für `zweck`. Zeitlimits, Redirect-Politik und Resolver setzt der Aufrufer wie bisher.
+/// für `zweck`. Zeitlimits, Redirect-Politik und Resolver setzt der Aufrufer wie bisher. Ist das
+/// Außennetz gesperrt ([`aussennetz_sperren`]), trägt der Builder die Sackgasse schon.
 pub fn client_builder(zweck: Zweck) -> reqwest::ClientBuilder {
-    reqwest::Client::builder().user_agent(user_agent(zweck))
+    mit_aussennetz_sperre(reqwest::Client::builder().user_agent(user_agent(zweck)))
+}
+
+static AUSSENNETZ_GESPERRT: AtomicBool = AtomicBool::new(false);
+
+/// Proxy, an dem niemand lauscht: jede Verbindung über ihn scheitert sofort.
+const SACKGASSE: &str = "http://127.0.0.1:9";
+
+/// Ziele, die an der Sackgasse vorbeigehen: Loopback mit Namen und Adressen.
+const LOOPBACK: &str = "localhost,.localhost,127.0.0.0/8,::1";
+
+/// Sperrt das Außennetz für alle danach gebauten Clients (`--ohne-aussennetz`, LLH-2616). Nur
+/// in einem Debug-Build; im Release-Build `Err`, damit kein Produktivbinary still ohne Netz
+/// läuft. Einmal beim Start aufrufen, bevor der erste Client entsteht.
+pub fn aussennetz_sperren() -> Result<(), ()> {
+    if !cfg!(debug_assertions) {
+        return Err(());
+    }
+    AUSSENNETZ_GESPERRT.store(true, Ordering::SeqCst);
+    Ok(())
+}
+
+/// Ist das Außennetz gesperrt?
+pub fn aussennetz_gesperrt() -> bool {
+    AUSSENNETZ_GESPERRT.load(Ordering::SeqCst)
+}
+
+/// Setzt die Sackgasse, wenn das Außennetz gesperrt ist; sonst bleibt `builder` unverändert.
+/// Wer nach [`client_builder`] `.no_proxy()` aufruft, ruft das danach noch einmal auf.
+pub fn mit_aussennetz_sperre(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    sperre_anwenden(builder, aussennetz_gesperrt())
+}
+
+fn sperre_anwenden(builder: reqwest::ClientBuilder, gesperrt: bool) -> reqwest::ClientBuilder {
+    if !gesperrt {
+        return builder;
+    }
+    let sackgasse = reqwest::Proxy::all(SACKGASSE)
+        .expect("Sackgassen-Proxy lesbar")
+        .no_proxy(reqwest::NoProxy::from_string(LOOPBACK));
+    builder.proxy(sackgasse)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Ein Loopback-Server, der jede Anfrage mit 200 „da“ beantwortet; liefert seine Adresse.
+    async fn loopback_server() -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let adresse = format!("http://127.0.0.1:{}/", l.local_addr().unwrap().port());
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = l.accept().await {
+                let mut puffer = [0u8; 2048];
+                let _ = s.read(&mut puffer).await;
+                let _ = s
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nda",
+                    )
+                    .await;
+            }
+        });
+        adresse
+    }
+
+    /// LLH-2616: gesperrt scheitert ein Abruf nach draußen sofort an der Sackgasse, ohne auf eine
+    /// Frist zu warten. 192.0.2.1 (TEST-NET-1) wäre sonst ein Ziel, das nie antwortet.
+    #[tokio::test]
+    async fn gesperrt_scheitert_draussen_sofort() {
+        let client = sperre_anwenden(client_builder(Zweck::Lagekarte), true)
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .unwrap();
+        let start = std::time::Instant::now();
+        let fehler = client.get("http://192.0.2.1/").send().await.unwrap_err();
+        assert!(fehler.is_connect(), "{fehler:?}");
+        assert!(start.elapsed() < std::time::Duration::from_secs(5));
+        let fehler = client.get("https://192.0.2.1/").send().await.unwrap_err();
+        assert!(fehler.is_connect(), "{fehler:?}");
+    }
+
+    /// LLH-2616: Loopback geht gesperrt an der Sackgasse vorbei (zweite Instanz, Attrappen).
+    #[tokio::test]
+    async fn gesperrt_bleibt_loopback_erreichbar() {
+        let adresse = loopback_server().await;
+        let client = sperre_anwenden(client_builder(Zweck::Instanzkopplung), true)
+            .build()
+            .unwrap();
+        let antwort = client.get(&adresse).send().await.unwrap();
+        assert_eq!(antwort.text().await.unwrap(), "da");
+        let ueber_namen = adresse.replace("127.0.0.1", "localhost");
+        let antwort = client.get(&ueber_namen).send().await.unwrap();
+        assert_eq!(antwort.text().await.unwrap(), "da");
+    }
+
+    /// LLH-2616: Die Sperre greift auch nach `.no_proxy()`, wenn der Aufrufer sie wieder setzt
+    /// (Zielschutz der Webhooks und Adapter).
+    #[tokio::test]
+    async fn sperre_nach_no_proxy_wieder_gesetzt() {
+        let client = sperre_anwenden(client_builder(Zweck::Webhook).no_proxy(), true)
+            .build()
+            .unwrap();
+        let fehler = client.get("http://192.0.2.1/").send().await.unwrap_err();
+        assert!(fehler.is_connect(), "{fehler:?}");
+    }
 
     #[test]
     fn kennung_nennt_zweck_version_und_adresse() {

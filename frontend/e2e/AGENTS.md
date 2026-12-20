@@ -162,6 +162,16 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   Wetter also nicht mehr nur, um eine Warnung loszuwerden. Braucht er eine Warnung oder andere
   Werte, stellt er sie selbst über `page.route` auf `/api/incidents/{id}/weather`
   (`e2e/wetter-pegel.spec.ts`, `wetterStub` in `e2e/gate1-ueberlauf.spec.ts`).
+- **Der e2e-Server geht nicht nach draußen** (LLH-2616): `playwright.config.ts` startet ihn mit
+  `--ohne-aussennetz` (nur Debug-Build, `src/ausgehend.rs`). Jeder Abruf des Servers an ein
+  nicht-lokales Ziel scheitert sofort wie ohne Netz, Loopback bleibt erreichbar (zweite Instanz,
+  Attrappen auf `127.0.0.1`). Gemessen am 19.12.2026 ging ein Lauf sonst an Pegelonline
+  (Zeitreihen, sobald ein Spec Pegel über die echte API festlegt) und je Start an das
+  Katalog-Manifest der Offline-Karten; NINA und die übrigen Fachebenen nur, wenn ein Spec sie
+  zuschaltet. Braucht ein Spec Werte einer Außenquelle, stellt er die Antwort des Servers im
+  Browser über `page.route` (`/api/map/overlays/…`, `/api/incidents/{id}/gauges`), nie über
+  das echte Netz. Der Browser selbst lädt nichts von draußen; Karten und Fachebenen gehen über
+  den Server.
 - **Ein Mauszug lässt erst nach dem festgehaltenen Zielstand los** (LLH-2588, LLH-2617): nach der
   letzten Bewegung nie direkt `page.mouse.up()`, sondern `lasseLosUeber(page, ziel)` (Ziel
   markiert) bzw. `lasseLosVersetzt` (freier Zug, Element am Ziel) aus `e2e/zug-kern.ts`. dnd-kit

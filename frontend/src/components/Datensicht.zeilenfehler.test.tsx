@@ -6,6 +6,7 @@ import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvide
 import { ApiError } from '../api/client';
 import { renderMitProviders as renderMitBasisProviders } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
+import { mitStehenderUhr } from '../test/stehendeUhr';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import Datensicht, { spaltenFuer, type Kartenplan } from './Datensicht';
 import type { ZeilenGrund } from './useZeilenFehler';
@@ -74,6 +75,9 @@ function Sicht({
 }
 
 const abgelehnt: ZeilenGrund = { fehler: new ApiError(409, 'Status abgelehnt') };
+
+// Gezählt wird, welche Zeilen neu zeichnen: ein Wechsel der Viertelstunde dazwischen zeichnete alle.
+mitStehenderUhr();
 
 describe.each(['tabelle', 'karte'] as const)('Datensicht-Zeilenfehler (%s, LFH-1077)', (form) => {
   beforeEach(() => {
