@@ -44,6 +44,7 @@ describe('Katalog der Benachrichtigungsarten', () => {
       'adapter_wieder_ok',
       'aufbewahrung_ohne_frist',
       'einsatzleitung_notweg',
+      'einsatz_archiviert',
     ]);
   });
 
@@ -72,6 +73,19 @@ describe('Katalog der Benachrichtigungsarten', () => {
         einsatz_id: 4,
       }),
     ).toBe('/einsaetze/4/einstellungen/aufbewahrung');
+  });
+
+  it('Einsatz archiviert springt in die Archivakte, nur für Admins (LLH-2635)', () => {
+    expect(BENACHRICHTIGUNG_ARTEN.einsatz_archiviert).toEqual({
+      name: 'Einsatz archiviert',
+      stufe: 'hinweis',
+      org: true,
+      einstellbar: true,
+    });
+    expect(NUR_ADMIN_ARTEN).toContain('einsatz_archiviert');
+    expect(
+      ersatzPfad({ art: 'einsatz_archiviert', bezug_typ: 'einsatz', bezug_id: 4, einsatz_id: 4 }),
+    ).toBe('/admin/aufbewahrung/4');
   });
 
   // Ein Hinweis trägt seinen Ausweg (LLH-2459): die Sektion „Speicher“ zeigt die Belegung.

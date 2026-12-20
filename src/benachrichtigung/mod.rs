@@ -60,7 +60,7 @@ wire_enum! {
 wire_enum! {
     /// Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
     /// fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0472_bruchstelle_offen.sql`)
+    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0477_einsatz_archiviert.sql`)
     /// spiegelt `ALLE`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, ToSchema)]
     pub enum BenachrichtigungArt {
@@ -149,6 +149,11 @@ wire_enum! {
         /// offen sind (LLH-2486, `einsatz::abraeumen`): an die Einsatzleitung, einmal je Einsatz,
         /// ohne Auslöser. Der Sprung öffnet die Liste „Nicht übernommen“.
         BruchstelleOffen => "bruchstelle_offen",
+        /// Org-Art (LLH-2635): ein Einsatz ist archiviert und wird nach der Karenz geschwärzt; an
+        /// die System-Admins seiner Org, damit sie das Archiv bis dahin prüfen. Der Sprung öffnet
+        /// die Archivakte; lesen dürfen ihn die Admins, auch wenn der Einsatz gesperrt ist
+        /// ([`BenachrichtigungArt::liest_archivakte`]).
+        EinsatzArchiviert => "einsatz_archiviert",
     }
     try_from = |s| format!("Ungültige Benachrichtigungsart: {s}");
 }
@@ -201,7 +206,8 @@ impl BenachrichtigungArt {
             | BenachrichtigungArt::AdapterWiederOk
             | BenachrichtigungArt::AufbewahrungOhneFrist
             | BenachrichtigungArt::EinsatzleitungNotweg
-            | BenachrichtigungArt::BruchstelleOffen => BenachrichtigungStufe::Hinweis,
+            | BenachrichtigungArt::BruchstelleOffen
+            | BenachrichtigungArt::EinsatzArchiviert => BenachrichtigungStufe::Hinweis,
         }
     }
 
@@ -218,7 +224,15 @@ impl BenachrichtigungArt {
                 | BenachrichtigungArt::AdapterWiederOk
                 | BenachrichtigungArt::AufbewahrungOhneFrist
                 | BenachrichtigungArt::EinsatzleitungNotweg
+                | BenachrichtigungArt::EinsatzArchiviert
         )
+    }
+
+    /// Arten, deren Ziel die Archivakte ist (LLH-2635): Der Einsatz ist dann zur Löschung
+    /// vorgemerkt und für alle gesperrt, die Archivakte lesen aber die System-Admins seiner Org.
+    /// Sie, und nur sie, erreicht die Art; das Leserecht am Einsatz zählt dafür nicht.
+    pub const fn liest_archivakte(self) -> bool {
+        matches!(self, BenachrichtigungArt::EinsatzArchiviert)
     }
 
     /// Arten, die nur als Schalter in den Einstellungen bestehen und nie gemeldet werden.

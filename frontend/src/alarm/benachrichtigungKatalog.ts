@@ -1,4 +1,4 @@
-import { anbindungenPfad } from '../admin/adminPfade';
+import { anbindungenPfad, archivaktePfad } from '../admin/adminPfade';
 import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
 import type {
   BenachrichtigungArt,
@@ -246,6 +246,14 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     org: false,
     einstellbar: true,
   },
+  // Ein Einsatz ist archiviert und zur Löschung vorgemerkt (LLH-2635): an die Admins der Org,
+  // bis jemand das Archiv herunterlädt, den Einsatz wiederherstellt oder die Karenz abläuft.
+  einsatz_archiviert: {
+    name: 'Einsatz archiviert',
+    stufe: 'hinweis',
+    org: true,
+    einstellbar: true,
+  },
 };
 
 /** Arten, die nur System-Admins erreichen (LLH-2026, LLH-2277): nur sie schalten sie. */
@@ -254,6 +262,7 @@ export const NUR_ADMIN_ARTEN: readonly BenachrichtigungArt[] = [
   'adapter_gestoert',
   'adapter_wieder_ok',
   'aufbewahrung_ohne_frist',
+  'einsatz_archiviert',
 ];
 
 /** Die Störungen einer Anbindung (LLH-2026): nur für Admins, ohne Einsatz. */
@@ -454,6 +463,8 @@ export function ersatzPfad(
   if (e.art === 'aufbewahrung_ohne_frist') {
     return einsatzEinstellungenPfad(einsatz, 'aufbewahrung');
   }
+  // Die Archivakte zeigt Karenz, Prüfen und Wiederherstellen (LLH-2635), wie der Server-Pfad.
+  if (e.art === 'einsatz_archiviert') return archivaktePfad(einsatz);
   // Die Sektion „Speicher“ zeigt die Belegung und wohin man zum Aufräumen geht (LLH-2459).
   if (e.art === 'speicher_kontingent') return einsatzEinstellungenPfad(einsatz, 'speicher');
   if (istOrgArt(e.art)) return einsatzPfad(einsatz);

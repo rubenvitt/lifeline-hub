@@ -15,18 +15,22 @@ export function archivDateiname(kennung: string, block: number): string {
 }
 
 /**
- * Archiv eines geschwärzten Einsatzes am Hub (LLH-1494): der gültige Block, wie lange er gilt,
- * welche Schlüssel ihn öffnen, und der Download. Den Abruf schreibt der Server ins
- * Zugangsprotokoll. Ohne Archiv steht das Paneel nicht da.
+ * Archiv eines Einsatzes am Hub (LLH-1494): der gültige Block, wie lange er gilt, welche
+ * Schlüssel ihn öffnen, und der Download. Den Abruf schreibt der Server ins Zugangsprotokoll.
+ * Ohne Archiv steht das Paneel nicht da. In der Karenz nach der Archivierung (LLH-2635) nennt es
+ * den Tag der Schwärzung: bis dahin lässt sich der Block prüfen.
  */
 export default function ArchivPaneel({
   einsatzId,
   kennung,
   archiv,
+  schwaerzungAm = null,
 }: {
   einsatzId: number;
   kennung: string;
   archiv: ArchivAngabe;
+  /** Ende der Karenz, solange der Einsatz noch nicht geschwärzt ist (LLH-2635). */
+  schwaerzungAm?: string | null;
 }) {
   const { token } = theme.useToken();
   const laden = useMutation({
@@ -51,6 +55,13 @@ export default function ArchivPaneel({
         <Datenfeld label="Schlüssel" mono>
           <span data-lfh="archiv-fingerabdruecke">{archiv.fingerabdruecke.join(', ')}</span>
         </Datenfeld>
+        {schwaerzungAm && (
+          <Datenfeld label="Schwärzung am" mono>
+            <span data-lfh="archiv-schwaerzung-am">
+              <ZeitAnzeige wert={schwaerzungAm} />
+            </span>
+          </Datenfeld>
+        )}
       </Datenraster>
       <div style={{ marginTop: token.marginSM }}>
         <Stapel abstand="sm">

@@ -481,9 +481,17 @@ pub async fn zuruecknehmen(
             let Some(v) = vorher else {
                 return Err(AppError::NotFound);
             };
-            // Ein Personen-Antrag am archivierten Einsatz wartet auf den Befehl (LLH-1712).
+            // Ein Personen-Antrag am archivierten, geschwärzten Einsatz wartet auf den Befehl
+            // (LLH-1712); in der Karenz nach dem Archivieren vollzieht ihn der Lauf (LLH-2635).
             let im_archiv = v.ziel_art != AntragZielArt::Einsatz.as_str()
-                && ist_archiviert(&mut *conn, einsatz_id).await?;
+                && ist_archiviert(&mut *conn, einsatz_id).await?
+                && sqlx::query_scalar::<_, Option<String>>(
+                    "SELECT geschwaerzt_at FROM einsatz WHERE id = ?",
+                )
+                .bind(einsatz_id)
+                .fetch_one(&mut *conn)
+                .await?
+                .is_some();
             return Err(AppError::Conflict(
                 if v.vollzogen_at.is_some() {
                     "Der Antrag ist vollzogen — eine Rücknahme ist nicht mehr möglich"
@@ -599,7 +607,9 @@ pub async fn offener_einsatz_antrag(
     .await?)
 }
 
-/// Bedingung über `schwaerzung_antrag`: ein Personen-Antrag an einem archivierten Einsatz.
+/// Bedingung über `schwaerzung_antrag`: ein Personen-Antrag an einem archivierten Einsatz. Den
+/// vollzieht nicht der allgemeine Lauf: nach der Karenz der Befehl mit dem Archiv-Schlüssel
+/// (LLH-1712), in der Karenz `einsatz::archiv::karenz` mit neu gebauten Blöcken (LLH-2635).
 const IM_ARCHIV: &str = "schwaerzung_antrag.ziel_art <> 'einsatz' AND EXISTS (SELECT 1 FROM \
      einsatz_archiv a WHERE a.einsatz_id = schwaerzung_antrag.einsatz_id)";
 
@@ -753,11 +763,22 @@ pub async fn vollziehen_mit_etb(
                             z.einsatz_id
                         )));
                     }
+                    // Ein archivierter Einsatz in der Karenz (LLH-2635): das Archiv geht mit.
+                    let bloecke =
+                        crate::einsatz::archiv::alle_loeschen_tx(&mut *conn, z.einsatz_id).await?;
+                    let archiv = if bloecke > 0 {
+                        format!(
+                            "; das Archiv des Einsatzes ({bloecke} {}) ist unwiderruflich gelöscht",
+                            if bloecke == 1 { "Block" } else { "Blöcke" }
+                        )
+                    } else {
+                        String::new()
+                    };
                     // Jeder andere offene Antrag dieses Einsatzes ist damit erledigt (im Scrub des
                     // ganzen Einsatzes, `einsatz::repo`).
                     (
                         crate::einsatz::repo::schwaerzungs_audit(&format!(
-                            "Löschersuchen nach Art. 17 DSGVO für {ziel}, Aktenzeichen {}",
+                            "Löschersuchen nach Art. 17 DSGVO für {ziel}, Aktenzeichen {}{archiv}",
                             z.aktenzeichen
                         )),
                         Vollzug::Einsatz(z.einsatz_id),
@@ -838,6 +859,73 @@ pub(crate) async fn im_archiv_vollzogen_tx(
     )
     .await?;
     Ok(kennung)
+}
+
+/// Was mit dem Archiv geschah, als ein Personen-Antrag in der Karenz nach dem Archivieren
+/// vollzogen wurde (LLH-2635, `einsatz::archiv::karenz`); die Zahl der Blöcke.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArchivInKarenz {
+    /// Aus dem geschwärzten Klartext neu gebaut, an die geprüften Schlüssel.
+    NeuGebaut(usize),
+    /// Ohne geprüften Archiv-Schlüssel nicht neu baubar, deshalb gelöscht.
+    Verworfen(usize),
+}
+
+/// Vollzieht einen fälligen Personen-Antrag an einem archivierten Einsatz in der Karenz, dessen
+/// Blöcke der Aufrufer in derselben Transaktion ersetzt oder gelöscht hat (LLH-2635): Kennzeichen
+/// „vollzogen“, Schwärzung der Person im Klartext und ETB-Eintrag. Liefert die Kennung des
+/// ETB-Eintrags. Der Aufrufer hat geprüft, dass der Antrag offen und fällig ist; sonst ist es ein
+/// Fehler, der alles zurückrollt.
+pub(crate) async fn in_karenz_vollziehen_tx(
+    conn: &mut sqlx::SqliteConnection,
+    antrag_id: i64,
+    art: PersonenArt,
+    person_id: i64,
+    etb_startwert: i64,
+    jetzt_s: &str,
+    archiv: ArchivInKarenz,
+) -> Result<i64, AppError> {
+    let z: AntragZeile = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "UPDATE schwaerzung_antrag SET vollzogen_at = ?1 \
+         WHERE id = ?2 AND zurueckgenommen_at IS NULL AND vollzogen_at IS NULL \
+           AND faellig_at <= ?1 \
+         RETURNING {ANTRAG_SPALTEN}"
+    )))
+    .bind(jetzt_s)
+    .bind(antrag_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or_else(|| AppError::Internal(format!("Antrag {antrag_id} nicht mehr offen")))?;
+    let ziel_art = z.ziel_art()?;
+    let kennung = gespeicherte_kennung(&mut *conn, ziel_art, z.ziel_id, z.einsatz_id).await?;
+    let akteur = vollzugs_akteur(&mut *conn, &z, antrag_id).await?;
+    scrubbe_person(&mut *conn, z.einsatz_id, art, person_id).await?;
+    let archiv_text = match archiv {
+        ArchivInKarenz::NeuGebaut(1) => "Der Block des Archivs ist ohne sie neu gebaut.".into(),
+        ArchivInKarenz::NeuGebaut(n) => {
+            format!("Die {n} Blöcke des Archivs sind ohne sie neu gebaut.")
+        }
+        ArchivInKarenz::Verworfen(n) => format!(
+            "Das Archiv ({n} {}) ist gelöscht: ohne geprüften Archiv-Schlüssel ließ es sich \
+             nicht neu bauen.",
+            if n == 1 { "Block" } else { "Blöcke" }
+        ),
+    };
+    let text = format!(
+        "Löschersuchen (Aktenzeichen {}) vollzogen: personenbezogene Angaben von {} \
+         unwiderruflich entfernt. {archiv_text} Heruntergeladene Blöcke erreicht das nicht. \
+         Erwähnungen in Freitexten und im ETB bleiben bis zur Schwärzung des Einsatzes.",
+        z.aktenzeichen,
+        ziel_text(ziel_art, &kennung),
+    );
+    crate::etb::repo::anlegen_tx(
+        &mut *conn,
+        z.einsatz_id,
+        akteur,
+        etb_startwert,
+        system_eintrag(&text),
+    )
+    .await
 }
 
 /// ETB-Erfasser eines Vollzugs: wer den Antrag gestellt hat, ersatzweise die Akteurskette.

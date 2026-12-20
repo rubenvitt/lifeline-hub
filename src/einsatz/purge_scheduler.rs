@@ -4,16 +4,19 @@
 //! testbar. Idempotent über WHERE-Guards in den Repo-Queries.
 //!
 //! Phasen in dieser Reihenfolge:
-//! - **Phase N** (IRREVERSIBEL für den Klartext, LLH-1494): am Ende der Nachbereitung legt die
-//!   verwahrende Instanz einen Einsatz als age-verschlüsselte Blöcke ab und schwärzt ihn ohne
-//!   Karenz (`archiv::archivieren`), wenn die Org geprüfte Archiv-Schlüssel hat. Blöcke, deren
-//!   Frist abgelaufen ist, löscht dieselbe Phase (`archiv::abgelaufene_bloecke_loeschen`).
+//! - **Phase N** (LLH-1494, LLH-2635): am Ende der Nachbereitung legt die verwahrende Instanz
+//!   einen Einsatz als age-verschlüsselte Blöcke ab und merkt ihn zur Löschung vor
+//!   (`archiv::archivieren`), wenn die Org geprüfte Archiv-Schlüssel hat; geschwärzt wird er nach
+//!   der Karenz in Phase B. Blöcke, deren Frist abgelaufen ist, löscht dieselbe Phase
+//!   (`archiv::abgelaufene_bloecke_loeschen`).
 //! - **Phase A** (reversibel): Einsätze mit abgelaufener Aufbewahrungsfrist werden
 //!   soft-gelöscht (`geloescht_at` = Karenz-Start: Fristablauf bzw. Setzen einer Frist in die
 //!   Vergangenheit, höchstens jetzt; LFH-906). Ab da am Datenzugriff
 //!   gesperrt (`darf_lesen`).
 //! - **Phase A2** (IRREVERSIBEL, LFH-751): fällige Schwärzungsanträge (Löschersuchen nach
-//!   Art. 17) werden vollzogen (`aufbewahrung::antrag::vollziehe_faellige`).
+//!   Art. 17) werden vollzogen (`aufbewahrung::antrag::vollziehe_faellige`); Personen-Anträge an
+//!   einem archivierten Einsatz in der Karenz mit neu gebauten Blöcken (`archiv::karenz`,
+//!   LLH-2635).
 //! - **Phasen K1/K2** (LFH-749): dasselbe je Datenkategorie — Vormerkung nach Ablauf der
 //!   Kategorie-Frist (`vorgemerkt_at` = Karenz-Start wie in Phase A, LFH-1049), Schwärzung nur
 //!   ihrer Daten nach der Karenz. Der Einsatz bleibt lesbar.
@@ -126,9 +129,9 @@ async fn tick_rumpf(
     let mut geschwaerzt = 0;
     let mut geloescht = 0;
 
-    // --- Phase N: Archiv am Ende der Nachbereitung (LLH-1494, IRREVERSIBEL für den Klartext) ---
-    // Vor Phase A: ein archivierter Einsatz ist danach vorgemerkt und geschwärzt, Phase A und B
-    // übergehen ihn. Zählt für den WAL-Rückschrieb wie Phase B.
+    // --- Phase N: Archiv am Ende der Nachbereitung (LLH-1494, LLH-2635) ---
+    // Vor Phase A: ein archivierter Einsatz ist danach vorgemerkt, Phase A übergeht ihn, Phase B
+    // schwärzt ihn nach der Karenz.
     match super::archiv::faellige(pool, &jetzt_s).await {
         Ok(ids) => {
             for id in ids {
@@ -140,10 +143,10 @@ async fn tick_rumpf(
                 {
                     Ok(true) => {
                         anzahl += 1;
-                        geschwaerzt += 1;
-                        // Gesperrt und geschwärzt: offene Tabs und Geräte erfahren es über den
-                        // Kopf wie nach Phase A (src/AGENTS.md).
+                        // Gesperrt: offene Tabs und Geräte erfahren es über den Kopf wie nach
+                        // Phase A (src/AGENTS.md).
                         crate::live::org::kopf_melden(pool, live, id, &[]).await;
+                        super::archiv::archiviert_melden(pool, live, id).await;
                     }
                     Ok(false) => {}
                     Err(e) => tracing::error!(einsatz_id = id, "Purge Phase N fehlgeschlagen: {e}"),
@@ -201,6 +204,31 @@ async fn tick_rumpf(
     let vollzogen = crate::aufbewahrung::antrag::vollziehe_faellige(pool, live, jetzt).await;
     anzahl += vollzogen;
     geschwaerzt += vollzogen;
+    // Personen-Anträge an einem archivierten Einsatz in der Karenz (LLH-2635): Klartext und neu
+    // gebaute Blöcke in einer Transaktion.
+    match super::archiv::karenz::faellige_einsaetze(pool, jetzt).await {
+        Ok(ids) => {
+            for id in ids {
+                // Der Einsatz ist gesperrt: ein `etb` liefe in einen Refetch mit 403.
+                match crate::etb::nachlauf::ohne_verteilung(
+                    crate::etb::nachlauf::GRUND_BETRIEB_VERLASSEN,
+                    super::archiv::karenz::vollziehen(pool, id, jetzt),
+                )
+                .await
+                {
+                    Ok(etb_ids) => {
+                        anzahl += etb_ids.len();
+                        geschwaerzt += etb_ids.len();
+                    }
+                    Err(e) => tracing::error!(
+                        einsatz_id = id,
+                        "Purge Phase A2: Löschersuchen in der Archiv-Karenz fehlgeschlagen: {e}"
+                    ),
+                }
+            }
+        }
+        Err(e) => tracing::warn!("Purge Phase A2: Abfrage der Archiv-Karenz fehlgeschlagen: {e}"),
+    }
 
     // --- Phase K1: Vormerkung fälliger Datenkategorien (LFH-749, reversibel, Karenz-Start ab
     // Fristablauf wie Phase A, LFH-1049) ---
@@ -297,6 +325,8 @@ async fn tick_rumpf(
                         );
                         anzahl += 1;
                         geschwaerzt += 1;
+                        // Nach dem Archivieren (LLH-2635): die Karenz zum Prüfen ist vorbei.
+                        super::archiv::archiviert_erledigen(pool, live, id).await;
                     }
                     Ok(false) => {} // Bereits geschwärzt (Idempotenz).
                     Err(e) => tracing::error!(einsatz_id = id, "Purge Phase B fehlgeschlagen: {e}"),
