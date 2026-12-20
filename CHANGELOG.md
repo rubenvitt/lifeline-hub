@@ -1,3 +1,10 @@
+## [1.0.0-alpha.246](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.245...v1.0.0-alpha.246) (2026-12-20)
+
+### Betrieb und Installation
+
+- **Kartendienst:** Das Zugriffstoken des Kartendienstes (`KS_TOKEN`) wird in der Kommandozeilenhilfe (`--help`) nicht mehr im Klartext angezeigt. Bisher konnten Personen mit Zugriff auf den Container das Token dort auslesen. Der Wert des Schlüssels für das Kartenmanifest war bereits verborgen.
+- Ein automatischer Test prüft jetzt alle Optionen mit geheimnisartigen Umgebungsvariablen, damit solche Werte künftig nicht versehentlich in der Hilfe erscheinen.
+
 ## [1.0.0-alpha.245](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.244...v1.0.0-alpha.245) (2026-12-20)
 
 ### Lifeline Helfer
