@@ -230,14 +230,16 @@ pub fn normalize_pin(roh: &str) -> Result<Option<String>, PinFehler> {
 /// Die einzige Stelle mit den Schutzeinstellungen der Webhooks (ADR-0046); `tls` ersetzt die
 /// Vertrauensanker des Systems (Fingerabdruck oder Erfassung, ADR-0092).
 fn baue_client(lan_erlaubt: bool, tls: Option<rustls::ClientConfig>) -> reqwest::Client {
-    let mut builder = client_builder(Zweck::Webhook)
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .https_only(true)
-        .no_gzip()
-        .connect_timeout(VERBINDUNG_ZEITLIMIT)
-        .timeout(ZEITLIMIT)
-        .dns_resolver(Arc::new(WebhookResolver { lan_erlaubt }));
+    // `.no_proxy()` räumt auch die Außennetz-Sperre der e2e-Suite ab; sie kommt gleich wieder
+    // drauf (LLH-2616).
+    let mut builder =
+        crate::ausgehend::mit_aussennetz_sperre(client_builder(Zweck::Webhook).no_proxy())
+            .redirect(reqwest::redirect::Policy::none())
+            .https_only(true)
+            .no_gzip()
+            .connect_timeout(VERBINDUNG_ZEITLIMIT)
+            .timeout(ZEITLIMIT)
+            .dns_resolver(Arc::new(WebhookResolver { lan_erlaubt }));
     if let Some(tls) = tls {
         builder = builder.tls_backend_preconfigured(tls);
     }

@@ -19,7 +19,7 @@ use serde_json::{Map, Value};
 
 use super::art::Fehlschlag;
 use super::zustand::AdapterFehler;
-use crate::ausgehend::{client_builder, Zweck};
+use crate::ausgehend::{client_builder, mit_aussennetz_sperre, Zweck};
 use crate::http_begrenzt::{self, LeseFehler};
 use crate::karte_fremdebene::FremdebeneFehler;
 use crate::public_api::webhook::ziel::{check_url, fehler_art, WebhookResolver, ZielFehler};
@@ -38,8 +38,9 @@ pub const ZEITLIMIT: Duration = Duration::from_secs(20);
 /// (Matrix, LLH-2094); sie setzen ihr Zeitlimit selbst. IP-Literale umgeht der Resolver: die URL
 /// muss vorher [`check_url`] bestehen.
 pub fn client_builder_mit_zielschutz(lan_erlaubt: bool) -> reqwest::ClientBuilder {
-    client_builder(Zweck::Adapter)
-        .no_proxy()
+    // `.no_proxy()` räumt auch die Außennetz-Sperre der e2e-Suite ab; sie kommt gleich wieder
+    // drauf (LLH-2616).
+    mit_aussennetz_sperre(client_builder(Zweck::Adapter).no_proxy())
         .redirect(reqwest::redirect::Policy::none())
         .https_only(true)
         .connect_timeout(VERBINDUNG_ZEITLIMIT)
@@ -57,8 +58,7 @@ fn protected_client_builder(lan_erlaubt: bool) -> reqwest::ClientBuilder {
 /// Zielschutz, sonst wie [`client_builder_mit_zielschutz`] (kein Proxy, keine Weiterleitung).
 /// Kein Produktivpfad ruft das auf.
 pub fn client_builder_ohne_zielschutz_fuer_tests() -> reqwest::ClientBuilder {
-    client_builder(Zweck::Adapter)
-        .no_proxy()
+    mit_aussennetz_sperre(client_builder(Zweck::Adapter).no_proxy())
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(VERBINDUNG_ZEITLIMIT)
 }
