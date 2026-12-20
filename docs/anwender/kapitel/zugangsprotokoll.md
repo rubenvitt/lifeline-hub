@@ -227,6 +227,12 @@ fest und hängen an keinem Einsatz; die Fristen der Einsätze beschreibt
 ### Lücken
 
 Klemmt die Datenbank beim Schreiben eines Eintrags, geht die Anmeldung bzw. die Aktion trotzdem
-durch, und der Eintrag fehlt. Der Server vermerkt das in seinem Betriebsprotokoll. Bei einem
-Verdacht, etwa einem verlorenen Gerät, hilft das Zugangsprotokoll beim Nachvollziehen, siehe
+durch, und der Server holt den Eintrag nach, sobald die Datenbank wieder schreibt. Er trägt dann
+den Zeitpunkt der Anmeldung bzw. Aktion und steht deshalb womöglich über Einträgen, die in der
+Zwischenzeit dazukamen.
+
+Verloren geht ein Eintrag nur, wenn die Datenbank einen ganzen Tag nicht schreibt, sehr viele
+Einträge zugleich warten oder der Server beendet wird, bevor er nachholen konnte. Das vermerkt
+er in seinem Betriebsprotokoll („Zugangsprotokoll-Eintrag verloren“). Bei einem Verdacht, etwa
+einem verlorenen Gerät, hilft das Zugangsprotokoll beim Nachvollziehen, siehe
 [Gerät verloren](geraet-verloren.md).

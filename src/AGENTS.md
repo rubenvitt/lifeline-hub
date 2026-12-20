@@ -891,7 +891,10 @@ Spec `passwort-anmeldung`, Herleitung
   `auth::admin_audit::schreibe`** (Tabelle `admin_audit`, nicht `auth_audit`): Konto anlegen,
   deaktivieren, reaktivieren, Rolle ändern, Zweitfaktor zurücksetzen, Anmeldeweg schalten. Auch
   ein zweiter Weg zur selben Wirkung (PATCH `bearbeiten`) schreibt; eine abgewiesene Aktion nicht.
-- Der Eintrag schlägt nie nach außen durch (wie `audit::schreibe`). Ausnahme „Archiv eingespielt“
+- Der Eintrag schlägt nie nach außen durch (wie `audit::schreibe`); scheitert er, holt
+  `auth::spur_nachholen` ihn mit dem Zeitpunkt der Aktion nach (LLH-2629, ADR-0188). Neue
+  Schreibwege beider Spuren außerhalb einer Transaktion gehen über `spur_nachholen::schreiben`,
+  Nachweis `src/auth/spur_nachholen/tests.rs`. Ausnahme „Archiv eingespielt“
   (LLH-1494, LLH-1711): `admin_audit::schreibe_ohne_akteur_tx` (Befehl) bzw. `schreibe_tx`
   (Person über die Verwaltung, mit `peer_ip`) schreibt in der Transaktion, die das Einspielen
   abschließt; ein Fehler bricht es ab, ein Einspielen, das vorher scheitert, hinterlässt nichts.

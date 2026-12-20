@@ -110,7 +110,6 @@ Je nach Gerät:
 
 | Bereich | Grenze |
 |---|---|
-| Zugangsprotokoll | Klemmt die Datenbank beim Schreiben eines Eintrags, geht die Anmeldung bzw. Aktion durch, und der Eintrag fehlt. Der Server vermerkt das in seinem Betriebsprotokoll ([Zugangsprotokoll](../anwender/kapitel/zugangsprotokoll.md), „Lücken“). |
 | Alarmübernahme | gibt es nicht; Alarmmeldungen über einen Einwurf liest niemand. |
 | Instanzkopplung | nicht Teil der Beta 1. |
 | Archiv | nicht Teil der Beta 1 (kein Archiv-Schlüssel). |

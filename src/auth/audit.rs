@@ -19,6 +19,7 @@
 
 use crate::auth::benutzername;
 use crate::auth::spur::SpurFilter;
+use crate::auth::spur_nachholen;
 use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
@@ -91,36 +92,58 @@ pub struct AuditEintrag<'a> {
 /// die des Kontos, dessen Name dem versuchten entspricht (ungekürzt, wie der Login vergleicht),
 /// sonst keine. Ohne Org ist der Eintrag serverweit ([`liste`]).
 ///
-/// **Schlägt bewusst nie nach außen durch.** Ein Schreibfehler wird laut geloggt, aber
-/// nicht propagiert: einen Einsatzkräfte-Login zu verweigern, weil die Audit-Tabelle
-/// klemmt, wäre im Feld der schlechtere Ausgang als eine Lücke in der Spur. Die Lücke
-/// bleibt durch den `error!` sichtbar.
+/// **Schlägt bewusst nie nach außen durch.** Einen Einsatzkräfte-Login zu verweigern, weil die
+/// Audit-Tabelle klemmt, wäre im Feld der schlechtere Ausgang. Scheitert das Schreiben, holt der
+/// Server den Eintrag mit seinem Zeitpunkt nach (LLH-2629, [`crate::auth::spur_nachholen`]); was
+/// trotzdem verloren geht, meldet er laut.
 pub async fn schreibe(pool: &SqlitePool, eintrag: AuditEintrag<'_>) {
-    let ergebnis = sqlx::query(
-        "INSERT INTO auth_audit (ereignis, benutzername, benutzer_id, peer_ip, provider, org_id)
-         VALUES (?, ?, ?, ?, ?, COALESCE(
-             (SELECT org_id FROM benutzer WHERE id = ?),
-             (SELECT org_id FROM benutzer WHERE benutzername = ? COLLATE NOCASE)))",
-    )
-    .bind(eintrag.ereignis.as_str())
-    .bind(
-        eintrag
-            .benutzername
-            .map(crate::auth::benutzername::fuer_protokoll),
-    )
-    .bind(eintrag.benutzer_id)
-    .bind(eintrag.peer_ip.as_deref())
-    .bind(eintrag.provider)
-    .bind(eintrag.benutzer_id)
-    .bind(eintrag.benutzername.map(str::trim))
-    .execute(pool)
-    .await;
+    let zeile = AnmeldeZeile {
+        ereignis: eintrag.ereignis,
+        benutzername: eintrag.benutzername.map(str::to_string),
+        benutzer_id: eintrag.benutzer_id,
+        peer_ip: eintrag.peer_ip,
+        provider: eintrag.provider.to_string(),
+        zeitpunkt: crate::zeit::jetzt(),
+    };
+    spur_nachholen::schreiben(pool, spur_nachholen::Zeile::Anmeldung(zeile)).await;
+}
 
-    if let Err(e) = ergebnis {
-        tracing::error!(
-            ereignis = eintrag.ereignis.as_str(),
-            "Auth-Audit konnte nicht geschrieben werden: {e}"
-        );
+/// Ein Eintrag der Anmeldespur, fertig zum Einfügen (LLH-2629): der Zeitpunkt ist der des
+/// Ereignisses, auch wenn der Eintrag erst später nachgeholt wird.
+#[derive(Debug, Clone)]
+pub(crate) struct AnmeldeZeile {
+    pub ereignis: Ereignis,
+    /// Ungekürzt: gekürzt wird beim Einfügen, die Org sucht der Server mit dem vollen Namen.
+    pub benutzername: Option<String>,
+    pub benutzer_id: Option<i64>,
+    pub peer_ip: Option<String>,
+    pub provider: String,
+    pub zeitpunkt: String,
+}
+
+impl AnmeldeZeile {
+    pub(crate) async fn einfuegen(&self, pool: &SqlitePool) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "INSERT INTO auth_audit (zeitpunkt, ereignis, benutzername, benutzer_id, peer_ip, provider, org_id)
+             VALUES (?, ?, ?, ?, ?, ?, COALESCE(
+                 (SELECT org_id FROM benutzer WHERE id = ?),
+                 (SELECT org_id FROM benutzer WHERE benutzername = ? COLLATE NOCASE)))",
+        )
+        .bind(&self.zeitpunkt)
+        .bind(self.ereignis.as_str())
+        .bind(
+            self.benutzername
+                .as_deref()
+                .map(crate::auth::benutzername::fuer_protokoll),
+        )
+        .bind(self.benutzer_id)
+        .bind(self.peer_ip.as_deref())
+        .bind(&self.provider)
+        .bind(self.benutzer_id)
+        .bind(self.benutzername.as_deref().map(str::trim))
+        .execute(pool)
+        .await?;
+        Ok(())
     }
 }
 

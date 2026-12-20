@@ -1020,6 +1020,10 @@ async fn herunterfahren(
         adapter_task.abort();
         tracing::warn!("Adapter-Abruf beim Herunterfahren abgebrochen");
     }
+    // Zugangsspur (LLH-2629): wartende Einträge bekommen vor dem Schließen einen letzten
+    // Versuch; was dabei scheitert, meldet sich als verloren.
+    lifeline_hub::auth::spur_nachholen::zum_ende(lifeline_hub::auth::spur_nachholen::ENDE_FRIST)
+        .await;
     if tokio::time::timeout(std::time::Duration::from_secs(10), pool.close())
         .await
         .is_err()
