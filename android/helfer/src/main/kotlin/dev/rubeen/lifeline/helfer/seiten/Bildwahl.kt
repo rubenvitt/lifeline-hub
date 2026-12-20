@@ -40,8 +40,11 @@ fun rememberBildwahl(onTexte: (List<String>) -> Unit): () -> Unit {
     return { auswahl.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 
-/** Texte aller QR-Codes im Bild unter [uri]; leer, wenn keiner da ist oder das Bild nicht lesbar ist. */
-private suspend fun liesQr(context: Context, uri: Uri): List<String> {
+/**
+ * Texte aller QR-Codes im Bild unter [uri]; leer, wenn keiner da ist oder das Bild nicht lesbar ist.
+ * Auch für ein geteiltes Bild („Teilen → Lifeline Helfer“, LLH-2531, `MainActivity`).
+ */
+internal suspend fun liesQr(context: Context, uri: Uri): List<String> {
     val bild = withContext(Dispatchers.IO) { ladeBild(context, uri) } ?: return emptyList()
     val leser = BarcodeScanning.getClient(
         BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),

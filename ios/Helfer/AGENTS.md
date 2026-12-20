@@ -22,6 +22,12 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   dem Handy; der Server sieht es erst mit einer Anmeldung. Ein Org-QR ohne Profil wartet in der
   `Heimatablage` (Server und Code) bis „Speichern“ auf „Wer bist du?“; nach einem Neustart beginnt
   die App dann wieder auf dieser Seite.
+- **Teilen → Lifeline Helfer** (LLH-2531, ADR-0187): die Erweiterung `HelferTeilen` liest den
+  QR-Code eines geteilten Bilds auf dem Handy und übergibt nur den Text über die `Geteiltablage`
+  (Schlüsselbund der App Group, zehn Minuten, genau einmal); die App holt ihn beim Aktivwerden oder
+  mit `lifeline-helfer://geteilt` ab und behandelt ihn wie einen geöffneten Link. Die Erweiterung
+  bindet nur Dateien ohne Modell ein (`ios/project.yml`); Übergabe und QR-Leser nicht in die
+  Live-Aktivität.
 - **Seitenfolge** (LLH-2394): Willkommen, Heimat, Profil, dann Zuhause; welche Seite gilt,
   entscheidet `Anmeldung` (Phasen `einrichten`, `heimatWaehlen`, `profilBearbeiten`, `zuhause`,
   `dabei`). Zuhause listet die Einsätze über `GET /api/helper-devices/me/incidents`, alle 30 s, nur

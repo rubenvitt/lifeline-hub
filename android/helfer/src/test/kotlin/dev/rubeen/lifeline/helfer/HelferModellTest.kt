@@ -454,6 +454,52 @@ class HelferModellTest {
         assertTrue(m.phase is Phase.Anmelden)
     }
 
+    // Geteiltes Bild (LLH-2531, ADR-0187): wie ein Deeplink von außen
+
+    @Test
+    fun `ein geteilter Org-QR auf der Seite Heimat beantragt sofort`() {
+        val dienste = Probedienste(profil = Profil("Max Mustermann"))
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        assertTrue(m.geteilt(listOf("https://example.org/", orgQr)))
+        warte()
+        assertEquals("ORG12345", (dienste.anfragen("beantragen").single().body as Antrag).code)
+        assertEquals(Phase.Zuhause, m.phase)
+    }
+
+    @Test
+    fun `ein geteilter Org-QR vor dem Einrichten wartet auf Los gehts`() {
+        val dienste = Probedienste(profil = Profil("Max Mustermann"))
+        val m = mit(dienste)
+        assertTrue(m.geteilt(listOf(orgQr)))
+        assertEquals(Phase.Einrichten, m.phase)
+        assertTrue(dienste.anfragen("beantragen").isEmpty())
+        assertNull(m.meldung)
+    }
+
+    @Test
+    fun `ein geteilter Einsatz-QR waehrend einer Anmeldung fragt erst`() {
+        modell.gescannt(link)
+        modell.eingabeName = "Max M."
+        modell.gewaehltesZiel = Beispiel.zielliste.targets.first()
+        modell.anmelden()
+        warte()
+        assertTrue(modell.geteilt(listOf("https://anderer.example/helfer#ZZ")))
+        assertNotNull(modell.ausstehenderScan)
+        assertEquals(Phase.Unbestaetigt, modell.phase)
+    }
+
+    @Test
+    fun `ein geteiltes Bild ohne passenden QR-Code meldet nur`() {
+        val m = mit(Probedienste(heimat = freigeschaltet()))
+        assertFalse(m.geteilt(emptyList()))
+        assertEquals(Anzeige.KEIN_QR_IM_BILD, m.meldung)
+        assertFalse(m.geteilt(listOf("WIFI:S:Gast;T:WPA;P:geheim;;")))
+        assertEquals(Anzeige.KEINE_EINLADUNG, m.meldung)
+        assertEquals(Phase.Zuhause, m.phase)
+    }
+
     @Test
     fun `ein Einsatz-QR auf der Heimat fuehrt zum Anmelden, ohne Heimat zu speichern`() {
         val dienste = Probedienste()

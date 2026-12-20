@@ -19,6 +19,10 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   Qualifikationen, Telefon) liegt nur auf dem Handy; der Server sieht es erst mit einer Anmeldung.
   Ein Org-QR ohne Profil wartet in der `Heimatablage` (Server und Code) bis „Speichern“ auf der Seite
   „Profil“; nach einem Neustart beginnt die App dann wieder dort, Zurück führt zur Heimat.
+- **Teilen → Lifeline Helfer** (LLH-2531, ADR-0187): `MainActivity` nimmt `ACTION_SEND` mit
+  genau einem `image/*` an, liest den QR-Code einmal je Intent (`liesQr`, nicht nach einem
+  Neuaufbau) und gibt die Texte an `HelferModell.geteilt`; ein Org-QR oder eine Einladung gilt dann
+  wie ein geöffneter Link (`oeffne`), sonst die Meldung wie bei „Bild wählen“.
 - **Seitenfolge** (LLH-2395): Willkommen, Heimat, Profil, dann Zuhause; welche Seite gilt,
   entscheidet `Anmeldung` (Phasen `Einrichten`, `HeimatWaehlen`, `ProfilBearbeiten`, `Zuhause`,
   `Dabei`). Zuhause listet die Einsätze über `GET /api/helper-devices/me/incidents`, alle 30 s (`LISTE_MS`), nur

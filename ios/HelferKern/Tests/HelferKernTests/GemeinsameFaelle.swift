@@ -244,6 +244,12 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
         let text: String?
     }
 
+    struct GeteiltFall: Decodable {
+        let texte: [String]
+        let ergebnis: String
+        let text: String?
+    }
+
     struct FreischaltungFall: Decodable {
         let state: String?
         let wert: String?
@@ -274,6 +280,7 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
         let deute_org: [OrgFall]
         let eingabe_org: [OrgEingabeFall]
         let aus_bild: [BildFall]
+        let geteilt: [GeteiltFall]
         let freischaltung: [FreischaltungFall]
         let antwort_heimat: [HeimatFall]
         let automat: [AutomatFall]
@@ -386,6 +393,21 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(faelle.count, 5)
         for fall in faelle {
             XCTAssertEqual(qrAusBild(fall.texte), fall.text, "\(fall.texte)")
+        }
+    }
+
+    func testJederGemeinsameFallVonGeteiltGilt() throws {
+        let faelle = try datei().geteilt
+        XCTAssertGreaterThanOrEqual(faelle.count, 7)
+        for fall in faelle {
+            let erwartet: GeteiltesBild
+            switch fall.ergebnis {
+            case "oeffnen": erwartet = .oeffnen(try XCTUnwrap(fall.text))
+            case "kein_qr": erwartet = .keinQr
+            case "keine_einladung": erwartet = .keineEinladung
+            default: return XCTFail("unbekanntes Ergebnis \(fall.ergebnis)")
+            }
+            XCTAssertEqual(geteiltesBild(fall.texte), erwartet, "\(fall.texte)")
         }
     }
 

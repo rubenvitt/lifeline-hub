@@ -376,6 +376,7 @@ class GemeinsameFaelleTest {
         val deute_org: List<OrgFall>,
         val eingabe_org: List<OrgEingabeFall>,
         val aus_bild: List<BildFall>,
+        val geteilt: List<GeteiltFall>,
         val freischaltung: List<FreischaltungFall>,
         val antwort_heimat: List<HeimatFall>,
         val automat: List<AutomatFall>,
@@ -409,6 +410,9 @@ class GemeinsameFaelleTest {
 
     @Serializable
     private class BildFall(val texte: List<String>, val text: String? = null)
+
+    @Serializable
+    private class GeteiltFall(val texte: List<String>, val ergebnis: String, val text: String? = null)
 
     @Serializable
     private class FreischaltungFall(val state: String? = null, val wert: String? = null)
@@ -501,6 +505,21 @@ class GemeinsameFaelleTest {
         assertTrue(faelle.size >= 5)
         for (fall in faelle) {
             assertEquals(fall.text, qrAusBild(fall.texte), "${fall.texte}")
+        }
+    }
+
+    @Test
+    fun `jeder gemeinsame Fall von geteilt gilt`() {
+        val faelle = einrichtung().geteilt
+        assertTrue(faelle.size >= 7)
+        for (fall in faelle) {
+            val erwartet = when (fall.ergebnis) {
+                "oeffnen" -> GeteiltesBild.Oeffnen(requireNotNull(fall.text))
+                "kein_qr" -> GeteiltesBild.KeinQr
+                "keine_einladung" -> GeteiltesBild.KeineEinladung
+                else -> error("unbekanntes Ergebnis ${fall.ergebnis}")
+            }
+            assertEquals(erwartet, geteiltesBild(fall.texte), "${fall.texte}")
         }
     }
 

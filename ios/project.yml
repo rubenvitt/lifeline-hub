@@ -235,6 +235,8 @@ targets:
       - target: HelferAktivitaet
       # Wird als App-Erweiterung eingebettet (PlugIns/HelferDienst.appex).
       - target: HelferDienst
+      # Teilen → Lifeline Helfer (PlugIns/HelferTeilen.appex, ADR-0187).
+      - target: HelferTeilen
     configFiles:
       Debug: Helfer/App/Version.xcconfig
       Release: Helfer/App/Version.xcconfig
@@ -287,10 +289,14 @@ targets:
           - "Info.plist"
           - "HelferAktivitaet.entitlements"
           - "PrivacyInfo.xcprivacy"
-      # Der Geräteschlüssel nur in App und Mitteilungsdienst (ADR-0176).
+      # Der Geräteschlüssel nur in App und Mitteilungsdienst (ADR-0176), Übergabe und QR-Leser nur
+      # in App und Teilen-Erweiterung (ADR-0187).
       - path: Helfer/Gemeinsam
         excludes:
           - "Geraeteschluessel.swift"
+          - "Schluesselzugriff.swift"
+          - "Geteiltablage.swift"
+          - "QrLeser.swift"
       - path: Helfer/Aktivitaet/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
@@ -334,6 +340,7 @@ targets:
       - path: Gemeinsam/Schluesselbund.swift
       # Geräteschlüssel und Heimat für die Zustellmeldung eines Alarms (ADR-0176).
       - path: Helfer/Gemeinsam/Geraeteschluessel.swift
+      - path: Helfer/Gemeinsam/Schluesselzugriff.swift
       - path: Helfer/Dienst/PrivacyInfo.xcprivacy
         buildPhase: resources
       # Pagerton (LLH-2157): liegt im App-Bündel, hier zur Sicherheit auch im Bündel des Dienstes.
@@ -365,6 +372,58 @@ targets:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Dienst
 
+  # Teilen-Erweiterung der Helfer-App (Share Extension, LLH-2531, ADR-0187): liest den QR-Code
+  # eines geteilten Bilds, legt Org-QR oder Einladung im Schlüsselbund der App Group ab und öffnet
+  # die App über die Responder-Kette (inoffiziell; scheitert es, holt die App die Übergabe beim
+  # nächsten Öffnen).
+  HelferTeilen:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.4"
+    sources:
+      - path: Helfer/Teilen
+        excludes:
+          - "Info.plist"
+          - "HelferTeilen.entitlements"
+          - "PrivacyInfo.xcprivacy"
+      - path: Helfer/Gemeinsam/Thema.swift
+      - path: Helfer/Gemeinsam/Markenkachel.swift
+      - path: Helfer/Gemeinsam/Schluesselzugriff.swift
+      - path: Helfer/Gemeinsam/Geteiltablage.swift
+      - path: Helfer/Gemeinsam/QrLeser.swift
+      # Knöpfe, Kopf und Hinweis wie in der App.
+      - path: Helfer/App/Gestaltung/Bausteine.swift
+      - path: Helfer/Teilen/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - package: HelferKern
+    # Dieselbe Version wie die App; App Store Connect lehnt eine abweichende ab.
+    configFiles:
+      Debug: Helfer/App/Version.xcconfig
+      Release: Helfer/App/Version.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.lifeline.helfer.teilen
+        PRODUCT_NAME: HelferTeilen
+        GENERATE_INFOPLIST_FILE: "NO"
+        CODE_SIGN_ENTITLEMENTS: Helfer/Teilen/HelferTeilen.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: "YES"
+    info:
+      path: Helfer/Teilen/Info.plist
+      properties:
+        CFBundleDisplayName: Lifeline Helfer
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LifelineSchluesselbundGruppe: group.dev.rubeen.lifeline.helfer
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TeilenController
+          NSExtensionAttributes:
+            # Genau ein Bild, sonst taucht „Lifeline Helfer“ nicht im Teilen-Menü auf.
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsImageWithMaxCount: 1
+
   # Unit-Tests der Helfer-App im Simulator (Modell im Testzustand, ohne Netz).
   LifelineHelferTests:
     type: bundle.unit-test
@@ -374,6 +433,8 @@ targets:
       - path: HelferTests
       # Gehört zum Mitteilungsdienst; hier mitkompiliert, damit die Tests sie sehen.
       - path: Helfer/Dienst/Zustellmeldung.swift
+      # Gehört zur Teilen-Erweiterung; ebenso.
+      - path: Helfer/Teilen/Teilenlage.swift
     dependencies:
       - target: LifelineHelfer
     settings:

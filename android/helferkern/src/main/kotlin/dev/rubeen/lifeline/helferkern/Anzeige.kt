@@ -256,6 +256,11 @@ object Anzeige {
     const val KEIN_ORG_QR = "Das ist kein QR-Code deiner Organisation."
     /** Aus „Bild wählen“: im gewählten Bild steht kein QR-Code (LLH-2530). */
     const val KEIN_QR_IM_BILD = "Im Bild ist kein QR-Code."
+    /** Blatt der iOS-Share-Extension (LLH-2531); Android zeigt das Teilen-Menü des Systems. */
+    const val TEILEN_OEFFNEN = "In Lifeline Helfer öffnen"
+    const val TEILEN_ORG = "Zugang der Organisation"
+    const val TEILEN_EINSATZ = "Einladung zum Einsatz"
+    const val TEILEN_NICHT_GEOEFFNET = "Lifeline Helfer konnte nicht geöffnet werden."
     /** Aus „Adresse eingeben“. */
     const val ADRESSE_UNGUELTIG = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
     const val PROFIL_NICHT_GESPEICHERT = "Das Profil ließ sich auf diesem Handy nicht speichern."

@@ -34,6 +34,7 @@ import dev.rubeen.lifeline.helferkern.Beitreten
 import dev.rubeen.lifeline.helferkern.Einloesung
 import dev.rubeen.lifeline.helferkern.Ereignis
 import dev.rubeen.lifeline.helferkern.Freischaltung
+import dev.rubeen.lifeline.helferkern.GeteiltesBild
 import dev.rubeen.lifeline.helferkern.Grund
 import dev.rubeen.lifeline.helferkern.HeimatAntwort
 import dev.rubeen.lifeline.helferkern.HeimatEinsatz
@@ -64,6 +65,7 @@ import dev.rubeen.lifeline.helferkern.deuteHelferLink
 import dev.rubeen.lifeline.helferkern.deuteOrgLink
 import dev.rubeen.lifeline.helferkern.empfaengt
 import dev.rubeen.lifeline.helferkern.folgeAufOrgLink
+import dev.rubeen.lifeline.helferkern.geteiltesBild
 import dev.rubeen.lifeline.helferkern.orgEingabeLink
 import dev.rubeen.lifeline.helferkern.qrAusBild
 import dev.rubeen.lifeline.helferkern.schrittZurHeimat
@@ -1364,6 +1366,27 @@ class HelferModell(
         }
         return gescannt(text)
     }
+
+    /**
+     * Ein an die App geteiltes Bild (LLH-2531, ADR-0187): die Texte seiner QR-Codes. Ein Org-QR oder
+     * eine Helfer-Einladung gilt wie ein Deeplink von außen ([oeffne]), sonst bleibt die Seite mit
+     * [Anzeige.KEIN_QR_IM_BILD] bzw. [Anzeige.KEINE_EINLADUNG] stehen.
+     */
+    fun geteilt(texte: List<String>): Boolean =
+        when (val ergebnis = geteiltesBild(texte)) {
+            is GeteiltesBild.Oeffnen -> {
+                oeffne(ergebnis.text)
+                true
+            }
+            GeteiltesBild.KeinQr -> {
+                meldung = Anzeige.KEIN_QR_IM_BILD
+                false
+            }
+            GeteiltesBild.KeineEinladung -> {
+                meldung = Anzeige.KEINE_EINLADUNG
+                false
+            }
+        }
 
     /** Server und Code aus „Code eingeben“; der Server ohne `https://` ist erlaubt. */
     fun eingegeben(server: String, code: String): Boolean {
