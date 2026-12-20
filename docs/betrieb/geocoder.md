@@ -21,17 +21,19 @@ Koordinaten nur von Installationen an den Projektserver, die das bewusst eingetr
 ## Betrieb
 
 Der Dienst läuft auf dem Alpha-Server (r-server) neben dem Karten-Dienst, als eigener Stack
-`nominatim` im Infrastruktur-Repo des Servers (nicht in diesem Repo). Abbild `mediagis/nominatim`,
-per Tag und Digest festgelegt.
+`nominatim` im Infrastruktur-Repo des Servers (nicht in diesem Repo). Abbild
+`mediagis/nominatim:5.3.3`, per Tag und Digest festgelegt; Importstil `full` mit POIs und
+Wikipedia-Wichtigkeit.
 
 | Punkt | Stand |
 | --- | --- |
 | Adresse | `https://geocoder.rubeen.dev`, Traefik mit Let's Encrypt hinter dem Cloudflare-Proxy (wie `karten.rubeen.dev`) |
 | Daten | Geofabrik-Auszüge der zehn Länder, gemeinsam importiert, je Land ein eigener Update-Stand (Nominatim „Importing multiple regions“) |
-| Updates | täglich nachts mit den Geofabrik-Diffs je Land, danach Indexierung; kein Neuimport, keine Ausfallzeit. Die Daten sind höchstens einen Tag alt. |
-| Zugang | ohne Schlüssel (der Hub schickt keinen mit), Ratenbremse je Client-IP am Traefik; Antworten mit `Cache-Control: no-store`, damit Cloudflare keine Suchtexte zwischenspeichert |
+| Updates | täglich um 02:30 (Timer `nominatim-update` des Servers) mit den Geofabrik-Diffs je Land, danach Indexierung; der Stand eines Landes rückt erst vor, wenn sein Diff eingespielt ist. Kein Neuimport, keine Ausfallzeit; die Daten sind höchstens einen Tag alt. |
+| Überwachung | Checkmk-Dienste für den letzten Update-Lauf und das Datenalter aus `/status` (Warnung ab 3, kritisch ab 7 Tagen) |
+| Zugang | ohne Schlüssel (der Hub schickt keinen mit), Ratenbremse je Client-IP am Traefik (5 je Sekunde, Spitze 20, IPv6 je /64), darüber 429; Antworten mit `Cache-Control: no-store`, damit Cloudflare keine Suchtexte zwischenspeichert |
 | Sicherung | keine: die Datenbank lässt sich aus den Auszügen neu aufbauen (Neuimport 1–2 Tage) |
-| Platte | Datenbank mit Update-Tabellen in der Größenordnung von 300–400 GB |
+| Platte | Datenbank mit Update-Tabellen in der Größenordnung von 300–400 GB, davon 116 GB Flatnode-Datei; ein Wächter bricht den Import ab, wenn auf dem Server weniger als 120 GB frei bleiben |
 
 Ein Lifeline-Server schickt seine Abrufe wie an jeden Geocoder mit Kennung im User-Agent
 (`LifelineHub-Geocoder/<Version> (+…; <Kontakt>)`, LLH-1547) und höchstens einem Abruf je Sekunde.
