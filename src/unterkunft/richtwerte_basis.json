@@ -1,6 +1,6 @@
 {
-  "_zweck": "Basis-Richtwerte des Unterkunfts- und Zeltrechners (LLH-1520). Einzige Quelle der Basis für Server (include_str!) und Oberfläche (Import). Herleitung: Recherche zu LLH-1519. herkunft: belegt = mit Quelle, annahme = ohne Quelle, fachlich zu prüfen.",
-  "stand": "2026-11-01",
+  "_zweck": "Basis-Richtwerte des Unterkunfts- und Zeltrechners (LLH-1520). Einzige Quelle der Basis für Server (include_str!) und Oberfläche (Import). Herleitung: Recherche zu LLH-1519, Quellen nachgezogen in LLH-2627. herkunft: belegt = mit Quelle, annahme = ohne Quelle, fachlich zu prüfen.",
+  "stand": "2026-12-20",
   "zelttypen": [
     {
       "typ": "sg20",
@@ -30,7 +30,7 @@
       "max": 20,
       "ganzzahl": false,
       "herkunft": "belegt",
-      "quelle": "DRK-LV RLP, Taschenkarte Betreuungsdienst 2024; THW; Nds. 3–4 m²; Sphere 3,5 m²"
+      "quelle": "DRK-LV RLP, Taschenkarte Betreuungsdienst 2024 und Fachdienstausbildung 2025; ÖRK, Notunterkünfte – Mindeststandards 2018 (ca. 4 m²); THW; Sphere 3,5 m²"
     },
     {
       "schluessel": "feldbett_je_person",
@@ -42,7 +42,7 @@
       "max": 3,
       "ganzzahl": false,
       "herkunft": "belegt",
-      "quelle": "Nds. RdErl. Aufnahmeplanung 15.11.2023 (aufgehoben 01.09.2024) (Einzelbelegung)"
+      "quelle": "ÖRK, Notunterkünfte – Mindeststandards 2018 (ein Bett je Person)"
     },
     {
       "schluessel": "decken_je_person",
@@ -53,8 +53,8 @@
       "min": 0,
       "max": 10,
       "ganzzahl": true,
-      "herkunft": "annahme",
-      "quelle": "Sphere: mindestens 1, bei Kälte mehr; 2 ist Annahme"
+      "herkunft": "belegt",
+      "quelle": "ÖRK, Notunterkünfte – Mindeststandards 2018 (mindestens zwei Decken je Person); Sphere: mindestens 1, bei Kälte mehr"
     },
     {
       "schluessel": "toilette_je_personen_maenner",
@@ -66,7 +66,7 @@
       "max": 200,
       "ganzzahl": false,
       "herkunft": "belegt",
-      "quelle": "Nds. RdErl. Aufnahmeplanung 15.11.2023 (aufgehoben 01.09.2024); DRK-LV RLP, Taschenkarte Betreuungsdienst 2024; Sphere"
+      "quelle": "DRK-LV RLP, Taschenkarte Betreuungsdienst 2024 und Fachdienstausbildung 2025; ÖRK, Notunterkünfte – Mindeststandards 2018 (nach Geschlechtern getrennt); Sphere"
     },
     {
       "schluessel": "toilette_je_personen_frauen",
@@ -78,7 +78,7 @@
       "max": 200,
       "ganzzahl": false,
       "herkunft": "belegt",
-      "quelle": "Nds. RdErl. Aufnahmeplanung 15.11.2023 (aufgehoben 01.09.2024); DRK-LV RLP, Taschenkarte Betreuungsdienst 2024; Sphere"
+      "quelle": "DRK-LV RLP, Taschenkarte Betreuungsdienst 2024 und Fachdienstausbildung 2025; ÖRK, Notunterkünfte – Mindeststandards 2018 (nach Geschlechtern getrennt); Sphere"
     },
     {
       "schluessel": "toilette_je_personen_gemischt",
@@ -90,7 +90,7 @@
       "max": 200,
       "ganzzahl": false,
       "herkunft": "belegt",
-      "quelle": "DRK-LV RLP, Taschenkarte Betreuungsdienst 2024"
+      "quelle": "DRK-LV RLP, Taschenkarte Betreuungsdienst 2024 und Fachdienstausbildung 2025; ÖRK, Notunterkünfte – Mindeststandards 2018"
     },
     {
       "schluessel": "urinal_je_maenner",
@@ -102,7 +102,7 @@
       "max": 200,
       "ganzzahl": false,
       "herkunft": "belegt",
-      "quelle": "VwV Unterbringung Sachsen 2015; Mindestbedingungen Brandenburg 2016; Nds. 15–20"
+      "quelle": "ÖRK, Notunterkünfte – Mindeststandards 2018; VwV Unterbringung Sachsen 2015; Mindestbedingungen Brandenburg 2016"
     },
     {
       "schluessel": "maenneranteil_ohne_trennung_prozent",
@@ -126,7 +126,7 @@
       "max": 100,
       "ganzzahl": false,
       "herkunft": "belegt",
-      "quelle": "Nds. RdErl. Aufnahmeplanung 15.11.2023 (aufgehoben 01.09.2024); DRK-LV RLP, Taschenkarte Betreuungsdienst 2024"
+      "quelle": "DRK-LV RLP, Taschenkarte Betreuungsdienst 2024 und Fachdienstausbildung 2025 (20 %); ÖRK, Notunterkünfte – Mindeststandards 2018 (20 %)"
     },
     {
       "schluessel": "dusche_je_personen",
@@ -138,7 +138,7 @@
       "max": 200,
       "ganzzahl": false,
       "herkunft": "belegt",
-      "quelle": "Nds. RdErl. Aufnahmeplanung 15.11.2023 (aufgehoben 01.09.2024); DRK-LV RLP, Taschenkarte Betreuungsdienst 2024 (kurzfristig)"
+      "quelle": "DRK-LV RLP, Taschenkarte Betreuungsdienst 2024 und Fachdienstausbildung 2025 (5 %, kurzfristig); ÖRK, Notunterkünfte – Mindeststandards 2018"
     },
     {
       "schluessel": "krankenbett_je_personen",
@@ -186,7 +186,7 @@
       "max": 100000,
       "ganzzahl": true,
       "herkunft": "annahme",
-      "quelle": "keine Quelle gefunden, Wert aus den Ausgangstabellen; Nds. empfiehlt Isolationszimmer ohne Schwelle"
+      "quelle": "keine Quelle gefunden, Wert aus den Ausgangstabellen"
     },
     {
       "schluessel": "wasser_je_person_l",
@@ -258,7 +258,7 @@
       "max": 10,
       "ganzzahl": false,
       "herkunft": "belegt",
-      "quelle": "Nds. RdErl. Aufnahmeplanung 15.11.2023 (aufgehoben 01.09.2024) (ein Drittel); DRK-LV RLP 30–50 %"
+      "quelle": "ÖRK, Notunterkünfte – Mindeststandards 2018 (ein Drittel); DRK-LV RLP, Taschenkarte Betreuungsdienst 2024 und Fachdienstausbildung 2025 (30–50 %)"
     },
     {
       "schluessel": "plaetze_je_garnitur",

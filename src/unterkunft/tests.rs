@@ -12,7 +12,7 @@ fn wert<'a>(r: &'a UnterkunftRichtwerte, schluessel: &str) -> &'a RichtwertEbene
 #[test]
 fn basis_ist_lesbar() {
     assert!(!basis().is_empty());
-    assert_eq!(stand(), "2026-11-01");
+    assert_eq!(stand(), "2026-12-20");
     let flaeche = basiswert("flaeche_je_person_m2").expect("Fläche je Person");
     assert_eq!(flaeche.wert, 4.0);
     for b in basis() {
