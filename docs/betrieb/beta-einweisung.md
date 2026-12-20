@@ -1,0 +1,137 @@
+# Betrieb: Beta-Einweisung für Tester (LLH-2625)
+
+Beta 1 (`1.0.0-beta.N`) geht an bekannte Tester, die vorher eingewiesen sind. Ziel der Beta ist,
+Lifeline Hub in Übungen und auf echten Geräten zu prüfen. Einige Grenzen dieser Beta sind bewusst
+in Kauf genommen (Entscheidungen zu LLH-2317 und LLH-2624). Tragbar sind sie nur, wenn jede
+teilnehmende Installation sie kennt. Diese Checkliste ist die Einweisung: Sie wird einmal vor dem
+ersten Einsatz abgearbeitet, von oben nach unten.
+
+Drei Rollen kommen vor. Eine Person kann mehrere davon haben.
+
+- **Betreiber:** betreibt den Rechner, auf dem der Server läuft.
+- **System-Admin:** richtet die Organisation in der Verwaltung ein.
+- **Jede Person, die die App bedient:** im Browser, in der Desktop-App, der iOS- oder der
+  Android-App.
+
+## 1. Server einrichten (Betreiber)
+
+- [ ] **Beta-Stand installieren:** die Server-Datei vom Release `v1.0.0-beta.N` unter
+  [Releases](https://github.com/rubenvitt/lifeline-hub/releases) oder das Abbild
+  `ghcr.io/rubenvitt/lifeline-hub:1.0.0-beta.N`. Die Herkunft prüfen, wie in
+  [packaging.md, „Herkunft prüfen“](packaging.md#herkunft-prüfen-llh-2214) beschrieben.
+- [ ] **Datenträgerverschlüsselung einschalten:** Die Datenbank liegt im Klartext auf der Platte,
+  samt Anhängen und Gesundheitsdaten. Datenverzeichnis, Sicherungen und Auslagerung liegen auf
+  einem verschlüsselten Datenträger (LUKS2, BitLocker oder FileVault), der
+  Wiederherstellungsschlüssel getrennt vom Gerät. Einzelheiten:
+  [packaging.md, „Datenträgerverschlüsselung ist Pflicht“](packaging.md#datenträgerverschlüsselung-ist-pflicht-lfh-1004).
+  Nach dem Start prüfen: Über den Seiten der Verwaltung steht **keine** Warnleiste zur
+  Verschlüsselung. Steht eine da, zuerst sie beheben.
+- [ ] **TLS mit festem Hostnamen:** etwa `https://elw.local:8443`, das Zertifikat auf jedem
+  Gerät vertraut ([packaging.md, „Lokaler Betrieb“](packaging.md#lokaler-betrieb-elw--mini-pc),
+  [betrieb-tls.md](../betrieb-tls.md)). Ohne TLS gibt es keinen Betrieb ohne Netz und keine
+  Passkeys.
+- [ ] **Betreiber-Kontakt setzen:** `--betreiber-kontakt` mit einer Funktionsadresse der
+  Organisation, keiner persönlichen ([env-registry.md](env-registry.md)). Der Kontakt geht mit
+  jedem Abruf an fremde Dienste, damit sie bei einem Problem jemanden erreichen.
+- [ ] **Eine Organisation je Installation:** Beim ersten Start entsteht eine Organisation
+  (`--org-name`). Empfohlen ist, keine weitere anzulegen. Mehrere sind erlaubt; dann vergibt die
+  Admin-Rolle einer Organisation der Betreiber am Server
+  ([packaging.md, „Admin-Rolle am Server vergeben“](packaging.md#admin-rolle-am-server-vergeben-llh-2358)).
+- [ ] **Keine Instanzkopplung:** Die Kopplung von ELW und Hub ist nicht Teil der Beta 1. Wer
+  trotzdem koppelt, hält beide Installationen auf demselben Beta-Stand und aktualisiert sie
+  zusammen. Sonst wechselt die Führung nicht, und die Kopplung zeigt „Update nötig“
+  ([Instanzkopplung](../anwender/kapitel/instanzkopplung.md)).
+- [ ] **Reverse-Proxy (nur falls einer davor steht):** Unter `/api/v1/intake/` protokolliert er
+  weder Pfad noch Abfrage; die Adresse eines Einwurf-Zugangs enthält dessen Schlüssel
+  ([betrieb-tls.md](../betrieb-tls.md), [Einwurf](../api/einwurf.md)).
+
+## 2. Organisation einrichten (System-Admin)
+
+Als Erstes, vor dem ersten Einsatz:
+
+- [ ] **Aufbewahrung vorgeben:** Oben „Verwaltung“ öffnen, unter „Einstellungen“
+  „Einsatz-Vorgaben“ wählen. Im Paneel „Aufbewahrung“ die „Aufbewahrungs-Dauer (Tage)“ eintragen
+  und „Speichern“ wählen. Ohne Dauer bekommt ein abgeschlossener Einsatz nie eine Frist, und seine
+  Personendaten bleiben unbegrenzt lesbar ([Aufbewahrung](../anwender/kapitel/aufbewahrung.md),
+  Ablauf „Vorgaben der Organisation festlegen“).
+
+Danach, in beliebiger Reihenfolge:
+
+- [ ] **Keinen Archiv-Schlüssel eintragen:** Unter „Einstellungen“ „Archiv-Schlüssel“ bleibt in
+  der Beta 1 leer. Mit einem Schlüssel archiviert der Server jeden Einsatz am Ende der
+  Nachbereitung und schwärzt ihn danach sofort; ohne den privaten Schlüssel ist das Archiv
+  verloren. Archivieren erst nach der Beta oder in einer Demo-Organisation.
+- [ ] **Eigenen Geocoder eintragen:** Unter „Einstellungen“ „Anzeige“ wählen, unter
+  „Ort-Vorschau“ als „Geocoder-URL“ die Adresse des Beta-Geocoders eintragen und „Speichern“
+  wählen. Ortssuche und Ort-Vorschau fragen dann diesen Dienst statt des öffentlichen Nominatim.
+  <!-- LLH-2626: Adresse des Beta-Geocoders hier eintragen, sobald er läuft. -->
+  Die Adresse: **wird mit LLH-2626 nachgetragen** (eigener Geocoder für die Beta).
+- [ ] **Keinen Einwurf für Alarmmeldungen:** Unter „Anbindungen“ keinen Einwurf-Zugang mit dem
+  Zweck „Alarmmeldungen einliefern“ anlegen. Alarmmeldungen landen dort in einer Ablage, die die
+  Oberfläche nicht zeigt; eine Alarmübernahme gibt es in der Beta 1 nicht.
+- [ ] **Einwurf für Positionen nur per POST:** Wer einen Einwurf-Zugang mit dem Zweck „Positionen
+  einliefern“ anlegt, lässt den Absender per POST einliefern, nicht per GET; bei GET steht alles
+  in der URL. Fällt die Adresse in fremde Hände, im Menü der Zeile „Schlüssel wechseln …“
+  ([Anbindungen](../anwender/kapitel/anbindungen.md)).
+- [ ] **Ortung nur mit Grundlage:** „Ortung im Einsatz“ (unter „Einsatz-Vorgaben“, Paneel
+  „Ortung“) nur einschalten, wenn eine Einwilligung der Beteiligten oder eine Betriebs- bzw.
+  Dienstvereinbarung vorliegt; das prüft die App nicht. In der Beta 1 nur in Übungen und nur mit
+  Einwilligung. Vorlage zur Datenschutz-Folgenabschätzung:
+  `docs/datenschutz/dsfa-vorlage-ortung.md`.
+
+## 3. Geräte (jede Person)
+
+- [ ] **Einweisung Endgeräte:** Wer die App bedient, kennt die Vorgaben aus
+  [endgeraete.md](endgeraete.md) und hält sie ein: Geräteverschlüsselung, automatische
+  Bildschirmsperre, Abmelden an Gemeinschaftsgeräten und den Ablauf bei Verlust. Das ist
+  Voraussetzung für die Teilnahme.
+- [ ] **Belege mit Chrome oder Edge drucken:** Nur dort trägt jede Seite „Seite … von …“ und, bei
+  Übungen, „ÜBUNG“ ([Drucken und Export](../anwender/kapitel/drucken-export.md)).
+
+Je nach Gerät:
+
+- [ ] **Desktop-App unter Windows:** Der Installer ist bis zur stabilen Version nicht signiert.
+  SmartScreen warnt; „Weitere Informationen“ → „Trotzdem ausführen“
+  ([desktop-app.md](desktop-app.md)). Die Datei vorher an der `.sha256` neben ihr prüfen.
+- [ ] **iOS-App:** über TestFlight, Gruppe „Extern“ ([ios-app.md](ios-app.md)). Grenze: Ohne
+  Server startet die App nur aus ihrer Ablage. Hat iOS den Cache geräumt, zeigt sie „Server nicht
+  erreichbar“, bis der Server antwortet. Lagebild und Warteschlange sind dann nicht verloren, nur
+  bis dahin nicht erreichbar. Tritt das auf, bitte melden (Abschnitt 5).
+- [ ] **Android-App:** über den Beta-Link in [android-app.md](android-app.md). Die Beta ist der
+  erste Test auf echten Geräten. Was dabei auffällt, besonders zu den Punkten der „Prüfliste der
+  ersten Alpha“ dort, bitte melden. Grenze: Bei geschlossener App kommt keine Meldung an. Die
+  Android-App ist deshalb kein Alarmweg; wer Meldungen braucht, lässt sie offen oder nutzt
+  zusätzlich Browser oder Desktop-App.
+- [ ] **Helfer-App:** über die Seite hinter dem QR der Einladung (`/helfer`) oder die Seite
+  [Helfer-App der Website](https://lifeline-hub.de/helfer-app/), Kanal Beta
+  ([helfer-app.md](helfer-app.md)).
+
+## 4. Bekannte Grenzen der Beta 1
+
+| Bereich | Grenze |
+|---|---|
+| Zugangsprotokoll | Klemmt die Datenbank beim Schreiben eines Eintrags, geht die Anmeldung bzw. Aktion durch, und der Eintrag fehlt. Der Server vermerkt das in seinem Betriebsprotokoll ([Zugangsprotokoll](../anwender/kapitel/zugangsprotokoll.md), „Lücken“). |
+| Alarmübernahme | gibt es nicht; Alarmmeldungen über einen Einwurf liest niemand. |
+| Instanzkopplung | nicht Teil der Beta 1. |
+| Archiv | nicht Teil der Beta 1 (kein Archiv-Schlüssel). |
+| Druck | Seitenzahlen und „ÜBUNG“ auf jeder Seite nur in Chrome und Edge. |
+| Android-App | keine Meldung bei geschlossener App; erster Test auf echten Geräten. |
+| iOS-App | Start ohne Server nur aus der Ablage, siehe oben. |
+| Desktop-App Windows | Installer nicht signiert (SmartScreen). |
+
+## 5. Rückmeldung
+
+Fehler, Wünsche und Fragen gehen per E-Mail an **rueckmeldung@lifeline-hub.de**. Am einfachsten aus
+der App: Benutzermenü → „Hilfe“ → unter „Fehler gefunden oder eine Idee?“ „E-Mail schreiben“.
+Version, Oberfläche und Bereich der App stehen dann schon im Text
+([Rückmeldung geben](../anwender/kapitel/rueckmeldung.md)). Keine echten Einsatz- oder
+Personendaten mitschicken; ein Bildschirmfoto mit Demo-Daten zeigt dasselbe. Eine Sicherheitslücke
+mit dem Betreff „Sicherheit: …“.
+
+## 6. Einweisung bestätigen
+
+- [ ] Der Betreiber schreibt nach dem Abarbeiten eine kurze E-Mail an
+  rueckmeldung@lifeline-hub.de mit dem Betreff „Beta-Einweisung“: Name der Organisation, Version
+  des Servers, und dass die Punkte aus Abschnitt 1 und 2 erledigt sind, ausdrücklich die
+  Datenträgerverschlüsselung, die Aufbewahrungs-Dauer, kein Archiv-Schlüssel und kein Einwurf für
+  Alarmmeldungen.
