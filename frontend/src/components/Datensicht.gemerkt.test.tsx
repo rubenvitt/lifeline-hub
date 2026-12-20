@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
 import { renderMitProviders as renderMitBasisProviders } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
+import { mitStehenderUhr } from '../test/stehendeUhr';
 import Datensicht, { spaltenFuer, type Kartenplan } from './Datensicht';
 
 /**
@@ -67,21 +68,11 @@ function Sicht(props: {
 
 const ids = () => new Set(gezeichnet.mock.calls.map(([id]) => id));
 
-/*
- * Die Uhr steht mitten in einer Viertelstunde: deren Wechsel zeichnet absichtlich alles neu
- * (`viertelstunde()` in der Garnitur). Mit echter Uhr fiel er unter Last zwischen Render und
- * Rerender, und „nur die geänderte Zeile“ sah alle zwanzig.
- */
-const MITTEN_IN_DER_VIERTELSTUNDE = new Date('2026-10-22T10:07:30Z');
+/* Die Uhr steht mitten in einer Viertelstunde (`mitStehenderUhr`), deren Wechsel zeichnet alles neu. */
+mitStehenderUhr();
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(MITTEN_IN_DER_VIERTELSTUNDE);
   gezeichnet.mockClear();
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe.each(['tabelle', 'karte'] as const)('Datensicht rendert gemerkt (%s, LFH-949)', (form) => {
