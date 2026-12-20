@@ -9,7 +9,7 @@ import { neuerQueryClient } from './test/utils';
 import { appRouten } from './App';
 import { http, HttpResponse } from 'msw';
 import { meHandler, server } from './test/server';
-import { SITZUNG_ABGELAUFEN } from './auth/sitzungsEvent';
+import { SITZUNG_ABGELAUFEN, sitzungsMeldungZuruecksetzen } from './auth/sitzungsEvent';
 import { adminFixture, freigabenFixture } from './test/fixtures';
 import { freiesRueckwegModul, modulZielRoute } from './einsatz/modulRegistry';
 import { leseLetztenOrt } from './einsatz/letzterOrt';
@@ -58,7 +58,11 @@ const einsatz = {
   lagekennzahlen: [],
 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  // Eine Prüfung mit 401 meldet den Ablauf und sperrt weitere Meldungen bis zur nächsten Anmeldung.
+  sitzungsMeldungZuruecksetzen();
+});
 
 function renderApp(route: string) {
   const client = neuerQueryClient();
@@ -145,6 +149,11 @@ describe('App-Routing', () => {
       await router.navigate(ziel);
     });
     await waitFor(() => expect(platzhalterTitel()).toHaveTextContent('WIP-Probe'));
+    // Die Sitzung endet auf dem Server: ab jetzt antwortet `/me` 401. Bliebe sie gültig, heilte
+    // jede noch laufende Benutzerprüfung den Tab (dieselbe Person, LLH-1770), und der Dialog
+    // verschwände vor dem Klick. Anstoß sind hier die Default-403 auf Leseanfragen (LLH-1360),
+    // die unter Last erst nach dem Ablauf ankommen (LLH-2622).
+    server.use(http.get('/api/auth/me', () => new HttpResponse(null, { status: 401 })));
     act(() => window.dispatchEvent(new Event(SITZUNG_ABGELAUFEN)));
     // Die Seite bleibt, darüber der Dialog.
     expect(await screen.findByRole('dialog', { name: 'Sitzung beendet' })).toBeInTheDocument();
