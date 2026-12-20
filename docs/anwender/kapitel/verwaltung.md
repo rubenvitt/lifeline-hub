@@ -148,6 +148,11 @@ diese Installation und wird nicht übertragen: Ein Einsatzleitwagen, dessen übr
 Organisations-Einstellungen ein Hub liefert, trägt seinen Ortsdienst selbst ein, etwa einen
 Nominatim im eigenen Netz. Das Feld bleibt dort bedienbar.
 
+Dieselbe Adresse fragt auch die Ortssuche (Kapitel [Einsatzdaten](einsatzdaten.md)). Für die
+Beta betreibt das Projekt einen eigenen Geocoder für Deutschland und die Nachbarländer unter
+`https://geocoder.rubeen.dev`; wer ihn nutzen will, trägt diese Adresse als „Geocoder-URL“ ein.
+Ist der eingetragene Dienst nicht erreichbar, fragt der Server keinen anderen.
+
 ### Fremdebenen im eigenen Netz
 
 Eine Fremdebene der Lagekarte kann aus einer https-Adresse stammen, die der Server selbst abruft
