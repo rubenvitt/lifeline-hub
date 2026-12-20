@@ -51,7 +51,7 @@ async fn org_lesen_zeigt_basis_mit_stand() {
 
     let (status, json) = anfrage(&app, "GET", ORG, &helfer, None).await;
     assert_eq!(status, StatusCode::OK, "{json}");
-    assert_eq!(json["stand"], "2026-11-01");
+    assert_eq!(json["stand"], "2026-12-20");
     let f = eintrag(&json, "flaeche_je_person_m2");
     assert_eq!(f["basis"], 4.0);
     assert_eq!(f["wert"], 4.0);

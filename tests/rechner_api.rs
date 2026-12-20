@@ -90,7 +90,7 @@ async fn hundert_personen_mit_eigenem_wasserwert() {
     assert_eq!(v["ergebnis"]["versorgung"]["wasser_l_tag"], 1500);
     assert_eq!(v["ergebnis"]["personen"], 100);
     assert!(v["ergebnis"]["kapazitaet"].is_null());
-    assert_eq!(v["stand"], "2026-11-01");
+    assert_eq!(v["stand"], "2026-12-20");
 
     let richtwerte = v["richtwerte"].as_array().unwrap();
     assert_eq!(
@@ -329,7 +329,7 @@ async fn auskunft_nennt_richtwerte_mit_angaben_und_zelttypen() {
     let (s, h, v) = signiert(&app, &cred, "GET", RICHTWERTE, jetzt(), "a1", &ip).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert!(h.contains_key("lifeline-signature"), "Antwort signiert");
-    assert_eq!(v["stand"], "2026-11-01");
+    assert_eq!(v["stand"], "2026-12-20");
 
     let richtwerte = v["richtwerte"].as_array().unwrap();
     assert_eq!(richtwerte.len(), 38);
