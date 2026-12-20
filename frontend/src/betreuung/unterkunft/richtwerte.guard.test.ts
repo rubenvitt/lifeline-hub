@@ -39,6 +39,12 @@ describe('Basis-Richtwerte (src/unterkunft/richtwerte_basis.json)', () => {
     }
   });
 
+  it('kein belegter Wert stützt sich auf eine aufgehobene Quelle (LLH-2627)', () => {
+    for (const r of RICHTWERTE_BASIS) {
+      if (r.herkunft === 'belegt') expect(r.quelle, r.schluessel).not.toMatch(/aufgehoben/i);
+    }
+  });
+
   it('jeder Zelttyp hat alle vier Werte', () => {
     for (const { typ } of ZELTTYPEN) {
       for (const teil of ['schlafplaetze', 'garnituren', 'laenge_m', 'breite_m']) {

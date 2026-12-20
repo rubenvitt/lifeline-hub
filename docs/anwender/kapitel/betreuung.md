@@ -365,8 +365,11 @@ Mehr in [Arbeiten ohne Netz](ohne-netz.md).
 
 Die Vorgaben des Unterkunftsrechners stützen sich auf:
 
-- **DRK-Landesverband Rheinland-Pfalz**, Taschenkarte Betreuungsdienst 2024.
-- **Runderlass Niedersachsen** zur Aufnahmeplanung vom 15.11.2023 (aufgehoben zum 01.09.2024).
+- **DRK-Landesverband Rheinland-Pfalz**, Taschenkarte Betreuungsdienst 2024 und Unterlagen der
+  Fachdienstausbildung Betreuungsdienst 2025.
+- **Österreichisches Rotes Kreuz**, Notunterkünfte – Informationen und Checklisten 2018
+  (Mindeststandards: Bett und Decken je Person, Toiletten, Urinale, Waschplätze, Duschen,
+  Sitzplätze).
 - **Sphere Handbook** 2018 und UNHCR 2016 (Wasser, Trinkwasser, Abfall, Sanitär).
 - **THW**, Taschenkarten Logistikdaten und Flächenbedarf Zelt, sowie Herstellerdatenblätter der
   SG-Zelte.
