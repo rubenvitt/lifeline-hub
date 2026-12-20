@@ -1,3 +1,9 @@
+## [1.0.0-alpha.244](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.243...v1.0.0-alpha.244) (2026-12-20)
+
+### Betrieb und Installation
+
+- Dieses Release enthält ausschließlich interne Verbesserungen an der automatisierten Qualitätssicherung. An Bedienung, Funktionen, Konfiguration und Betrieb ändert sich nichts. Ein Update ist ohne Umstellung möglich.
+
 ## [1.0.0-alpha.243](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.242...v1.0.0-alpha.243) (2026-12-19)
 
 ### Einsatztagebuch
