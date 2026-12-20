@@ -1,3 +1,17 @@
+## [1.0.0-alpha.245](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.244...v1.0.0-alpha.245) (2026-12-20)
+
+### Lifeline Helfer
+
+- **Bild mit QR-Code teilen (Android):** Lifeline Helfer nimmt jetzt ein geteiltes Bild an. Die App liest den QR-Code im Bild einmal aus und behandelt ihn wie einen geöffneten Link.
+- **Bild mit QR-Code teilen (iOS):** Eine neue Teilen-Erweiterung liest den QR-Code eines geteilten Bildes. Den QR-Code der Organisation oder die Einladung hält sie zehn Minuten bereit und öffnet dann Lifeline Helfer. Die App übernimmt diese Übergabe beim Öffnen oder über den Link genau einmal.
+- Android und iOS verwenden für den Umgang mit geteilten Bildern dieselben Fälle und Texte.
+
+### Betrieb und Installation
+
+- **Beta-Einweisung für Tester:** Neue Checkliste für Betreiber, Systemadministratoren und Anwender einer Beta-Installation. Sie behandelt Server, Organisation, Geräte, bekannte Grenzen, Rückmeldung und Bestätigung. Sie ist aus der Installationsdokumentation und der Projektübersicht verlinkt.
+- **Eigener Geocoder für die Beta:** Eine neue Betriebsseite beschreibt den projekteigenen Geocoder auf Nominatim-Basis. Er deckt Deutschland und die Nachbarländer ab und wird täglich aktualisiert. Die Seite beschreibt auch das Verhalten bei Ausfall.
+- **Betriebsdaten des Geocoders:** Die Dokumentation nennt nun Abbild-Version 5.3.3, den täglichen Update-Zeitpunkt um 02:30 Uhr, die Überwachung per Checkmk und die Ratenbegrenzung. Außerdem enthält sie die gemessene Größe des Flatnode-Speichers und die Platzüberwachung der Festplatte.
+
 ## [1.0.0-alpha.244](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.243...v1.0.0-alpha.244) (2026-12-20)
 
 ### Betrieb und Installation
