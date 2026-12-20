@@ -17,6 +17,7 @@
 //! [`liste`]); das Lesen selbst schreibt keinen Eintrag.
 
 use crate::auth::spur::SpurFilter;
+use crate::auth::spur_nachholen;
 use crate::auth::{Benutzer, OrgRolle, SystemRolle};
 use crate::wire_enum::wire_enum;
 use serde::{Deserialize, Serialize};
@@ -438,64 +439,103 @@ pub struct AdminEintrag<'a> {
 /// LFH-1123 immer in derselben Org, und das Schalten eines Anmeldewegs zählt zur Org des Admins.
 ///
 /// **Schlägt bewusst nie nach außen durch** (wie `audit::schreibe`): eine Kontosperre im Vorfall
-/// darf nicht an einer klemmenden Audit-Tabelle scheitern. Die Lücke bleibt durch den `error!`
-/// sichtbar.
+/// darf nicht an einer klemmenden Audit-Tabelle scheitern. Scheitert das Schreiben, holt der
+/// Server den Eintrag mit seinem Zeitpunkt nach (LLH-2629, [`crate::auth::spur_nachholen`]); was
+/// trotzdem verloren geht, meldet er laut.
 pub async fn schreibe(pool: &SqlitePool, eintrag: AdminEintrag<'_>) {
-    let (ziel_benutzer_id, ziel) = match eintrag.ziel {
-        Ziel::Benutzer { id, benutzername } => (
-            Some(id),
-            crate::auth::benutzername::fuer_protokoll(benutzername),
-        ),
-        Ziel::Anmeldeweg(id)
-        | Ziel::Instanz(id)
-        | Ziel::Unterschrift(id)
-        | Ziel::Archiv(id)
-        | Ziel::Maschinenzugang(id)
-        | Ziel::EinwurfZugang(id)
-        | Ziel::Adapter(id)
-        | Ziel::Org(id)
-        | Ziel::Sicherung(id)
-        | Ziel::Helfergeraet(id)
-        | Ziel::Einsatzrolle(id) => (None, crate::auth::benutzername::fuer_protokoll(id)),
+    let (ziel_benutzer_id, ziel) = ziel_teile(eintrag.ziel);
+    let zeile = AdminZeile {
+        aktion: eintrag.aktion,
+        akteur_id: Some(eintrag.akteur.id),
+        akteur_name: crate::auth::benutzername::fuer_protokoll(&eintrag.akteur.benutzername)
+            .into_owned(),
+        ziel_benutzer_id,
+        ziel: crate::auth::benutzername::fuer_protokoll(ziel).into_owned(),
+        detail: eintrag
+            .angaben
+            .as_ref()
+            .map(|a| serde_json::to_string(a).expect("ZugangsAngaben sind serialisierbar")),
+        peer_ip: eintrag.peer_ip.map(|ip| ip.to_string()),
+        org_id: eintrag.akteur.org_id,
+        zeitpunkt: crate::zeit::jetzt(),
     };
-    let akteur_name = crate::auth::benutzername::fuer_protokoll(&eintrag.akteur.benutzername);
-    let peer_ip = eintrag.peer_ip.map(|ip| ip.to_string());
-    let detail = eintrag
-        .angaben
-        .as_ref()
-        .map(|a| serde_json::to_string(a).expect("ZugangsAngaben sind serialisierbar"));
 
     tracing::info!(
-        aktion = eintrag.aktion.as_str(),
+        aktion = zeile.aktion.as_str(),
         akteur_id = eintrag.akteur.id,
-        akteur = %akteur_name,
-        ziel_benutzer_id = ?ziel_benutzer_id,
-        ziel = %ziel,
-        detail = ?detail,
-        peer_ip = ?peer_ip,
+        akteur = %zeile.akteur_name,
+        ziel_benutzer_id = ?zeile.ziel_benutzer_id,
+        ziel = %zeile.ziel,
+        detail = ?zeile.detail,
+        peer_ip = ?zeile.peer_ip,
         "Zugang durch Admin geändert"
     );
 
-    let ergebnis = sqlx::query(
-        "INSERT INTO admin_audit (aktion, akteur_id, akteur_name, ziel_benutzer_id, ziel, detail, peer_ip, org_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-    .bind(eintrag.aktion.as_str())
-    .bind(eintrag.akteur.id)
-    .bind(&akteur_name)
-    .bind(ziel_benutzer_id)
-    .bind(&ziel)
-    .bind(detail.as_deref())
-    .bind(peer_ip.as_deref())
-    .bind(eintrag.akteur.org_id)
-    .execute(pool)
-    .await;
+    spur_nachholen::schreiben(pool, spur_nachholen::Zeile::Admin(zeile)).await;
+}
 
-    if let Err(e) = ergebnis {
-        tracing::error!(
-            aktion = eintrag.aktion.as_str(),
-            "Admin-Audit konnte nicht geschrieben werden: {e}"
-        );
+/// Ein Eintrag der Admin-Spur, fertig zum Einfügen (LLH-2629): Namen schon gekürzt, der Zeitpunkt
+/// ist der der Aktion, auch wenn der Eintrag erst später nachgeholt wird.
+#[derive(Debug, Clone)]
+pub(crate) struct AdminZeile {
+    pub aktion: AdminAktion,
+    /// `None`: eine gekoppelte Instanz hat ausgelöst, `akteur_name` ist die Gegenstelle.
+    pub akteur_id: Option<i64>,
+    pub akteur_name: String,
+    pub ziel_benutzer_id: Option<i64>,
+    pub ziel: String,
+    pub detail: Option<String>,
+    pub peer_ip: Option<String>,
+    pub org_id: i64,
+    pub zeitpunkt: String,
+}
+
+impl AdminZeile {
+    /// Ein Eintrag ohne handelnde Person dieser Instanz (LLH-1490).
+    fn ohne_akteur(
+        aktion: AdminAktion,
+        org_id: i64,
+        gegenstelle: &str,
+        ziel: Ziel<'_>,
+        angaben: Option<ZugangsAngaben>,
+        peer_ip: Option<IpAddr>,
+    ) -> AdminZeile {
+        let (ziel_benutzer_id, ziel) = ziel_teile(ziel);
+        AdminZeile {
+            aktion,
+            akteur_id: None,
+            akteur_name: crate::auth::benutzername::fuer_protokoll(gegenstelle).into_owned(),
+            ziel_benutzer_id,
+            ziel: crate::auth::benutzername::fuer_protokoll(ziel).into_owned(),
+            detail: angaben
+                .as_ref()
+                .map(|a| serde_json::to_string(a).expect("ZugangsAngaben sind serialisierbar")),
+            peer_ip: peer_ip.map(|ip| ip.to_string()),
+            org_id,
+            zeitpunkt: crate::zeit::jetzt(),
+        }
+    }
+
+    pub(crate) async fn einfuegen<'e>(
+        &self,
+        e: impl sqlx::SqliteExecutor<'e>,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "INSERT INTO admin_audit (zeitpunkt, aktion, akteur_id, akteur_name, ziel_benutzer_id, ziel, detail, peer_ip, org_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&self.zeitpunkt)
+        .bind(self.aktion.as_str())
+        .bind(self.akteur_id)
+        .bind(&self.akteur_name)
+        .bind(self.ziel_benutzer_id)
+        .bind(&self.ziel)
+        .bind(self.detail.as_deref())
+        .bind(self.peer_ip.as_deref())
+        .bind(self.org_id)
+        .execute(e)
+        .await?;
+        Ok(())
     }
 }
 
@@ -518,14 +558,8 @@ pub async fn schreibe_ohne_akteur(
         detail = ?angaben.as_ref().and_then(|a| serde_json::to_string(a).ok()),
         "Zugang durch gekoppelte Instanz geändert"
     );
-    if let Err(e) =
-        einfuegen_ohne_akteur(pool, aktion, org_id, gegenstelle, ziel, angaben, peer_ip).await
-    {
-        tracing::error!(
-            aktion = aktion.as_str(),
-            "Admin-Audit konnte nicht geschrieben werden: {e}"
-        );
-    }
+    let zeile = AdminZeile::ohne_akteur(aktion, org_id, gegenstelle, ziel, angaben, peer_ip);
+    spur_nachholen::schreiben(pool, spur_nachholen::Zeile::Admin(zeile)).await;
 }
 
 /// Wie [`schreibe_ohne_akteur`], aber in der Transaktion `conn` und mit Fehler: für einen
@@ -610,26 +644,9 @@ async fn einfuegen_ohne_akteur<'e>(
     angaben: Option<ZugangsAngaben>,
     peer_ip: Option<IpAddr>,
 ) -> Result<(), sqlx::Error> {
-    let (ziel_benutzer_id, ziel) = ziel_teile(ziel);
-    let ziel = crate::auth::benutzername::fuer_protokoll(ziel);
-    let akteur_name = crate::auth::benutzername::fuer_protokoll(gegenstelle);
-    let detail = angaben
-        .as_ref()
-        .map(|a| serde_json::to_string(a).expect("ZugangsAngaben sind serialisierbar"));
-    sqlx::query(
-        "INSERT INTO admin_audit (aktion, akteur_id, akteur_name, ziel_benutzer_id, ziel, detail, peer_ip, org_id)
-         VALUES (?, NULL, ?, ?, ?, ?, ?, ?)",
-    )
-    .bind(aktion.as_str())
-    .bind(&akteur_name)
-    .bind(ziel_benutzer_id)
-    .bind(&ziel)
-    .bind(detail.as_deref())
-    .bind(peer_ip.map(|ip| ip.to_string()))
-    .bind(org_id)
-    .execute(e)
-    .await?;
-    Ok(())
+    AdminZeile::ohne_akteur(aktion, org_id, gegenstelle, ziel, angaben, peer_ip)
+        .einfuegen(e)
+        .await
 }
 
 /// Eine Zeile der Admin-Spur, wie die Verwaltung sie liest (LFH-1097).

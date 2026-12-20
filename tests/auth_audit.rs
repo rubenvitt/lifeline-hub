@@ -287,3 +287,58 @@ async fn formfehler_beim_passwortwechsel_hinterlaesst_keine_spur() {
 
     assert!(passwort_spur(&pool).await.is_empty());
 }
+
+/// LLH-2629: Klemmt die Datenbank beim Schreiben des Eintrags (ein fremder Schreiber hält die
+/// Sperre länger als `busy_timeout`), geht der Anmeldeversuch trotzdem durch, und der Eintrag
+/// steht nach dem Lösen der Sperre mit dem Zeitpunkt des Versuchs in der Spur. Vorher fehlte er.
+#[tokio::test]
+async fn eintrag_bei_gesperrter_datenbank_wird_nachgeholt() {
+    let (_dir, pool) = lifeline_hub::db::test_pool_datei().await;
+    let (app, pool, _live) = common::setup_mit_optionen_auf(pool, Default::default()).await;
+
+    let mut sperre = pool.acquire().await.unwrap();
+    sqlx::query("BEGIN IMMEDIATE")
+        .execute(&mut *sperre)
+        .await
+        .unwrap();
+    let vorher = lifeline_hub::zeit::jetzt();
+
+    let status = login(&app, "admin", "falsches-passwort").await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "der Versuch wird beantwortet, auch wenn die Spur klemmt"
+    );
+    let nachher = lifeline_hub::zeit::jetzt();
+
+    // Lesen geht neben dem fremden Schreiber (WAL); er hält die Sperre bis hierher.
+    assert!(
+        spur(&pool).await.is_empty(),
+        "der erste Versuch ist gescheitert"
+    );
+    sqlx::query("COMMIT").execute(&mut *sperre).await.unwrap();
+    drop(sperre);
+
+    let mut eintraege: Vec<(String, String)> = Vec::new();
+    for _ in 0..100 {
+        eintraege = sqlx::query_as("SELECT ereignis, zeitpunkt FROM auth_audit ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        if !eintraege.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(
+        eintraege.len(),
+        1,
+        "der Eintrag ist nachgeholt: {eintraege:?}"
+    );
+    let (ereignis, zeitpunkt) = &eintraege[0];
+    assert_eq!(ereignis, "login_fehlgeschlagen");
+    assert!(
+        vorher.as_str() <= zeitpunkt.as_str() && zeitpunkt.as_str() <= nachher.as_str(),
+        "Zeitpunkt des Versuchs, nicht des Nachholens: {zeitpunkt} nicht in [{vorher}, {nachher}]"
+    );
+}

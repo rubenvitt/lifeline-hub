@@ -196,8 +196,17 @@ Einsatz-Aufbewahrungsfrist — sie braucht deshalb eine eigene. Durchgesetzt wir
 Phase C im Purge-Scheduler, der ohnehin läuft.
 
 **Ein Schreibfehler bricht die Anmeldung nicht.** Bewusst so: einen Login im Einsatz zu
-verweigern, weil die Audit-Tabelle klemmt, wäre der schlechtere Ausgang. Die Lücke bleibt
-über einen `error!` im Log sichtbar.
+verweigern, weil die Audit-Tabelle klemmt, wäre der schlechtere Ausgang. Der Server holt den
+Eintrag mit seinem Zeitpunkt nach (LLH-2629, [ADR-0188](../architektur/entscheidungen/ADR-0188-ein-eintrag-der-zugangsspur-wird-nachgeholt-wenn-die-datenbank-beim-schreiben-klemmt.md)),
+für die Admin-Spur ebenso. Im Log:
+
+- `WARN` „Zugangsprotokoll-Eintrag konnte nicht geschrieben werden, wird nachgeholt“ beim ersten
+  Fehlschlag, `INFO` „Zugangsprotokoll-Eintrag nachgeholt“, sobald er steht.
+- `ERROR` „Zugangsprotokoll-Eintrag verloren“, wenn er nicht mehr kommt: Frist von 24 Stunden
+  abgelaufen, schon 10.000 Einträge wartend oder Server beendet (nach einem letzten Versuch).
+  Die Zeile nennt Spur, Ereignis bzw. Aktion, Zeitpunkt und Konto-ID.
+
+Stürzt der Prozess ab, während Einträge warten, bleibt nur die `WARN`-Zeile.
 
 ## Admin-Spur
 
