@@ -1,3 +1,18 @@
+## [1.0.0-alpha.247](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.246...v1.0.0-alpha.247) (2026-12-20)
+
+### Verwaltung und Betrieb
+
+- **Zugangsprotokoll geht nicht mehr verloren, wenn die Datenbank hakt:** Lässt sich ein Eintrag der Anmelde- oder Administrationsspur nicht speichern, wird er mit dem ursprünglichen Zeitpunkt des Ereignisses zwischengehalten und automatisch erneut versucht.
+  - Die Wiederholungen erfolgen in wachsenden Abständen von 1 bis 60 Sekunden, für bis zu 24 Stunden. Es werden höchstens 10.000 Einträge gleichzeitig vorgehalten.
+  - Beim Herunterfahren erhält jeder noch wartende Eintrag einen letzten Speicherversuch.
+  - Einträge, die trotzdem nicht gespeichert werden können, meldet der Server einzeln als Fehler.
+
+### Betroffene und Betreuung
+
+- **Richtwerte des Unterkunftsrechners auf gültigen Quellen:** Die Basis-Richtwerte stützen sich nicht mehr auf den zum 1. September 2024 aufgehobenen niedersächsischen Runderlass „Aufnahmeplanung“. Stattdessen dienen nun die ÖRK-Mindeststandards für Notunterkünfte (2018) und die Fachdienstausbildung Betreuungsdienst des DRK-Landesverbands Rheinland-Pfalz (2025) als Grundlage, zusätzlich zu den bisherigen Quellen. **Die Rechenwerte bleiben unverändert**, auch Feldbetten und Decken je Person.
+- Die Quellenangaben im Kapitel Betreuung der Dokumentation sind entsprechend aktualisiert.
+- Der Unterkunftsrechner und die Richtwerte-Abfrage weisen für die Basis-Richtwerte jetzt den Stand 20.12.2026 aus.
+
 ## [1.0.0-alpha.246](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.245...v1.0.0-alpha.246) (2026-12-20)
 
 ### Betrieb und Installation
