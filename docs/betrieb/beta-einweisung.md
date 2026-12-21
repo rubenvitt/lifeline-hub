@@ -67,8 +67,8 @@ Danach, in beliebiger Reihenfolge:
 - [ ] **Eigenen Geocoder eintragen:** Unter „Einstellungen“ „Anzeige“ wählen, unter
   „Ort-Vorschau“ als „Geocoder-URL“ die Adresse des Beta-Geocoders eintragen und „Speichern“
   wählen. Ortssuche und Ort-Vorschau fragen dann diesen Dienst statt des öffentlichen Nominatim.
-  <!-- LLH-2626: Adresse des Beta-Geocoders hier eintragen, sobald er läuft. -->
-  Die Adresse: **wird mit LLH-2626 nachgetragen** (eigener Geocoder für die Beta).
+  Die Adresse: **`https://geocoder.rubeen.dev`** (eigener Geocoder für die Beta, LLH-2626;
+  Betrieb in [Geocoder](geocoder.md)).
 - [ ] **Keinen Einwurf für Alarmmeldungen:** Unter „Anbindungen“ keinen Einwurf-Zugang mit dem
   Zweck „Alarmmeldungen einliefern“ anlegen. Alarmmeldungen landen dort in einer Ablage, die die
   Oberfläche nicht zeigt; eine Alarmübernahme gibt es in der Beta 1 nicht.

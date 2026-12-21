@@ -132,7 +132,8 @@
         "gefahren",
         "wetter-pegel",
         "lagemeldungen",
-        "lageberichte"
+        "lageberichte",
+        "karte-ohne-einsatz"
       ],
       "ablaeufe": [
         "6.7",
@@ -180,6 +181,7 @@
         "geraet-einheit",
         "geraet-verpflegung",
         "helfer-anmelden",
+        "helfer-alarmieren",
         "sichtung-helfer-app",
         "lagemonitor",
         "geraet-verloren"

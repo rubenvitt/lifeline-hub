@@ -1,3 +1,29 @@
+## [1.0.0-alpha.248](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.247...v1.0.0-alpha.248) (2026-12-21)
+
+### Wichtige Änderungen
+
+- **Archivieren schwärzt nicht mehr sofort.** Am Ende der Nachbereitung legt der Server das Archiv ab und merkt den Einsatz nur zur Löschung vor. Die Schwärzung erfolgt erst nach einer Karenzzeit von 30 Tagen. Wer bisher davon ausging, dass personenbezogene Daten direkt beim Archivieren geschwärzt werden, sollte die Karenz einplanen.
+- **Datenbankmigration.** Dieses Release enthält eine Migration für den neuen Eingang „Einsatz archiviert“.
+
+### Aufbewahrung und Archivierung
+
+- **Karenzzeit von 30 Tagen:** In dieser Zeit lässt sich ein archivierter Einsatz noch wiederherstellen. Die Wiederherstellung verwirft das Archiv und das Ende der Nachbereitung.
+- **Neuer Eingang „Einsatz archiviert“:** Die Administratoren der Organisation werden benachrichtigt. Der Eintrag gilt als erledigt, sobald das Archiv heruntergeladen, der Einsatz wiederhergestellt oder die Schwärzung durchgeführt wurde.
+- **Löschersuchen während der Karenz:**
+  - Betrifft das Ersuchen den ganzen Einsatz, wird er geschwärzt und das Archiv gelöscht.
+  - Betrifft es eine einzelne Person, wird sie im Klartext geschwärzt und das Archiv neu aufgebaut.
+  - Die endgültige Schwärzung nach der Karenz wartet, solange Löschanträge offen sind.
+- **Oberfläche:** Der Zeitpunkt der Schwärzung wird angezeigt. Die zugehörigen Dialoge enthalten neue Hinweise.
+
+### Betrieb und Installation
+
+- **Geocoder-Betrieb:** Die Dokumentation nennt jetzt Betriebsdaten nach dem Import:
+  - Die Datenbank umfasst rund 375 GB, ohne Flatnode-Datei.
+  - Ein Neuimport dauert etwa einen Tag.
+  - Der Datenstand richtet sich nach dem Land, dessen Daten am weitesten zurückliegen.
+- **Beta-Einweisung:** Sie nennt nun die Adresse des Beta-Geocoders (`https://geocoder.rubeen.dev`) statt eines Platzhalters. Außerdem beschreibt sie die neue Archivierung mit Karenz und das Kapitel Aufbewahrung.
+- **Sicherheit:** Die sechs neuen Meldungen der automatischen Code-Prüfung wurden geprüft. Keine davon ist ein echter Fund; sie sind im Sicherheitsprotokoll dokumentiert.
+
 ## [1.0.0-alpha.247](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.246...v1.0.0-alpha.247) (2026-12-20)
 
 ### Verwaltung und Betrieb
