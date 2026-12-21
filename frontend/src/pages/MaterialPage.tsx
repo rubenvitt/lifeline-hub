@@ -106,11 +106,9 @@ import { useAdressWert } from '../routing/useAdressWert';
 import { pflicht } from '../components/pflichtRegel';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { SeitenAnfang } from '../components/SeitenAnfang';
-import { IconHierarchie, IconLagerhalle, IconPlus } from '../icons';
-import { loadEinheitVorlagen } from '../api/einheitVorlagen';
+import { IconLagerhalle, IconPlus } from '../icons';
 import EinheitBildenDialog from '../kraefte/EinheitBildenDialog';
-import { istErwartet } from '../kraefte/erwartet';
-import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { useErwartetBand, useVorlagenWeg } from '../kraefte/useAnfangsWege';
 
 /**
  * Die Farbentscheidung für den Materialstatus liegt in `theme/statusFarben.ts` (`materialStatus`).
@@ -322,13 +320,14 @@ function MaterialInhalt() {
    * lädt sie, was ihre Wege zählen (Vorlagen mit Beladung, erwartete Nachforderungen).
    */
   const leerGeladen = emQuery.isSuccess && emQuery.data.length === 0;
-  const sprungGesperrt = useSprungSperre(einsatzId);
-  const einheitenFrei = !sprungGesperrt('einheiten');
-  const vorlagenQuery = useQuery({
-    queryKey: globalKeys.einheitVorlagenListe('aktiv'),
-    queryFn: () => loadEinheitVorlagen('aktiv'),
-    enabled: leerGeladen && einheitenFrei,
+  const vorlagenWeg = useVorlagenWeg({
+    einsatzId,
+    einsatz: einsatzQuery.data,
+    aktiv: leerGeladen,
+    inhalt: 'material',
+    onBilden: () => setBildenOffen(true),
   });
+  const erwartetBand = useErwartetBand(einsatzId, leerGeladen);
   /**
    * `?material=<id>` ist Zeilenmarke (LLH-1260, Sprung aus der Nachforderung): der Posten wird
    * hervorgehoben und ins Bild gerollt (best-effort). Die Gruppen der Liste klappen nicht zu, die
@@ -376,8 +375,7 @@ function MaterialInhalt() {
     // Derselbe Schlüssel und Abruf wie `NachforderungenPage` — ein Cache-Fach, live.
     queryKey: einsatzKeys.nachforderungen(einsatzId),
     queryFn: () => listeNachforderungen(einsatzId, {}),
-    // Auch für die leere Liste: die Startfläche nennt, was schon erwartet wird (LLH-2640).
-    enabled: nachforderungenFrei && (hasHerkunft || leerGeladen),
+    enabled: nachforderungenFrei && hasHerkunft,
   });
   const nachforderungNamen = useMemo(
     () =>
@@ -692,16 +690,9 @@ function MaterialInhalt() {
 
   /*
    * Die Wege, die die leere Liste im Einsatz füllen (LLH-2640, Variante A), je mit dem, was dafür
-   * bereitsteht. Unbekannt (lädt, gescheitert) steht „—“, nie 0. Den Weg über eine Vorlage gibt es
-   * nur mit freiem Modul Einheiten und, sobald bekannt, mindestens einer Vorlage mit Beladung; er
-   * schreibt Einheiten und nennt deren Sperre selbst.
+   * bereitsteht. Unbekannt (lädt, gescheitert) steht „—“, nie 0. Den Weg über eine Vorlage und das
+   * Band „erwartet“ regelt `kraefte/useAnfangsWege.ts` für alle Kräftelisten gleich.
    */
-  const vorlagenMitBeladung = vorlagenQuery.data?.filter((v) => v.material.length > 0).length;
-  const erwartet =
-    nachforderungenFrei && nachforderungenQuery.data
-      ? nachforderungenQuery.data.filter((n) => istErwartet(n)).length
-      : 0;
-  const darfEinheitBilden = darfImEinsatzSchreiben(einsatz, 'einheiten');
   const anfang = (
     <SeitenAnfang
       titel="Noch kein Material im Einsatz"
@@ -714,26 +705,10 @@ function MaterialInhalt() {
           zahlWort: 'Posten verfügbar',
           onClick: () => setDisponierenOffen(true),
         },
-        ...(einheitenFrei && (vorlagenMitBeladung ?? 1) > 0
-          ? [
-              {
-                label: 'Einheit aus Vorlage bilden',
-                icon: IconHierarchie,
-                zahl: vorlagenMitBeladung ?? null,
-                zahlWort:
-                  vorlagenMitBeladung === 1 ? 'Vorlage mit Beladung' : 'Vorlagen mit Beladung',
-                onClick: () => setBildenOffen(true),
-                gesperrt: darfEinheitBilden ? null : einsatzRechteGrund(einsatz, 'einheiten'),
-              },
-            ]
-          : []),
+        ...vorlagenWeg.einstiege,
         { label: 'Ad-hoc erfassen', icon: IconPlus, onClick: () => setAdhocOffen(true) },
       ]}
-      unterwegs={{
-        zahl: erwartet,
-        wort: erwartet === 1 ? 'Nachforderung erwartet' : 'Nachforderungen erwartet',
-        aktion: { label: 'Eintreffen buchen', pfad: nachforderungenPfad(einsatzId) },
-      }}
+      unterwegs={erwartetBand}
     />
   );
   /** Läuft für diese Zeile eine Handlung aus Knopf oder Menü? Dann keine zweite. */
@@ -1470,7 +1445,7 @@ function MaterialInhalt() {
         ortOptionen={buildOrtOptions(ortKontext.quellen)}
       />
       {/* Weg der Startfläche (LLH-2640): mit gewählter Vorlage weiter auf „Aus Vorlage“. */}
-      {einheitenFrei && darfEinheitBilden && (
+      {vorlagenWeg.bildbar && (
         <EinheitBildenDialog
           einsatzId={einsatzId}
           einsatz={einsatz}

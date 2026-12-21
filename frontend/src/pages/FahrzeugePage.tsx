@@ -125,6 +125,11 @@ import { useEigeneRuecknahme } from '../kraefte/useEigeneRuecknahme';
 import { ausgelassenSatz } from '../kraefte/ruecknahmeSatz';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
 import ErwartetBlock from '../kraefte/ErwartetBlock';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { IconAuto, IconPlus } from '../icons';
+import { listeFahrzeuge } from '../api/fahrzeuge';
+import EinheitBildenDialog from '../kraefte/EinheitBildenDialog';
+import { freiImStamm, useVorlagenWeg, zahlWort } from '../kraefte/useAnfangsWege';
 import EigeneEinheitDialog from '../kraefte/EigeneEinheitDialog';
 import BesatzungUebernehmenDialog from '../kraefte/BesatzungUebernehmenDialog';
 import MaterialAmOrt from '../kraefte/MaterialAmOrt';
@@ -590,6 +595,8 @@ function FahrzeugeInhalt() {
   const [adhocOffen, setAdhocOffen] = useState(false);
   const [adhocWeitereOffen, setAdhocWeitereOffen] = useState(false);
   const [disponierenOffen, setDisponierenOffen] = useState(false);
+  /** „Einheit aus Vorlage bilden“ der Startfläche (LLH-2640): die Vorlage bringt ihre Fahrzeuge mit. */
+  const [bildenOffen, setBildenOffen] = useState(false);
   const [highlightId, setHighlightId] = useState<number | null>(null);
   /** Offene Rückfrage „Stornieren“ (LLH-1079): als `<Modal>` außerhalb der Zeilen-`map`. */
   const [stornoFuer, setStornoFuer] = useState<{ id: number; name: string } | null>(null);
@@ -647,6 +654,25 @@ function FahrzeugeInhalt() {
   const entlasseneQuery = useQuery({
     queryKey: einsatzKeys.fahrzeugeEntlassene(einsatzId),
     queryFn: () => listEntlasseneFahrzeuge(einsatzId),
+  });
+  /**
+   * Startfläche der leeren Liste (LLH-2640): erst wenn feststeht, dass kein Fahrzeug disponiert
+   * ist, lädt sie, was ihre Wege zählen (Bestand im Dienst, Vorlagen mit Fahrzeugen). Erwartetes
+   * nennt schon der Block „Erwartet“ unter der Liste, ein Band darüber doppelte ihn.
+   */
+  const leerGeladen = efQuery.isSuccess && efQuery.data.length === 0;
+  const bestandQuery = useQuery({
+    // Derselbe Schlüssel wie der Dialog „Fahrzeuge disponieren“: ein Cache-Fach.
+    queryKey: globalKeys.fahrzeugeListe('im-dienst'),
+    queryFn: () => listeFahrzeuge(true),
+    enabled: leerGeladen,
+  });
+  const vorlagenWeg = useVorlagenWeg({
+    einsatzId,
+    einsatz: einsatzQuery.data,
+    aktiv: leerGeladen,
+    inhalt: 'fahrzeuge',
+    onBilden: () => setBildenOffen(true),
   });
   const statusQuery = useQuery({
     queryKey: globalKeys.fahrzeugStatus(),
@@ -1053,6 +1079,33 @@ function FahrzeugeInhalt() {
   const listeGescheitert = (efQuery.isError && efs.length === 0) || efFehler.gescheitert;
   const standVeraltet = efQuery.isError && efs.length > 0;
 
+  /*
+   * Die Wege, die die leere Liste im Einsatz füllen (LLH-2640, Variante A), in Liste und Tableau
+   * gleich. Der Bestand zählt, was der Dialog „Fahrzeuge disponieren“ anbietet: im Dienst und
+   * weder aktiv noch entlassen in diesem Einsatz. Unbekannt steht „—“, nie 0.
+   */
+  const imBestand = freiImStamm(bestandQuery.data, [
+    efQuery.data?.map((ef) => ef.fahrzeug_id),
+    entlasseneQuery.data?.map((ef) => ef.fahrzeug_id),
+  ]);
+  const anfang = (
+    <SeitenAnfang
+      titel="Noch keine Fahrzeuge im Einsatz"
+      gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'fahrzeuge')}
+      einstiege={[
+        {
+          label: 'Aus dem Bestand disponieren',
+          icon: IconAuto,
+          zahl: imBestand,
+          zahlWort: zahlWort(imBestand, ['Fahrzeug verfügbar', 'Fahrzeuge verfügbar']),
+          onClick: () => setDisponierenOffen(true),
+        },
+        ...vorlagenWeg.einstiege,
+        { label: 'Ad-hoc erfassen', icon: IconPlus, onClick: () => setAdhocOffen(true) },
+      ]}
+    />
+  );
+
   const stati = statusQuery.data ?? [];
   const personal = personalQuery.data ?? [];
 
@@ -1410,7 +1463,8 @@ function FahrzeugeInhalt() {
   return (
     <EinsatzSeite
       dataUpdatedAt={gemeinsamerDatenstand(efQuery.dataUpdatedAt, personalQuery.dataUpdatedAt)}
-      meta={efQuery.isSuccess ? `${efs.length} Fahrzeuge` : undefined}
+      // Leer steht keine Null: die Startfläche sagt, dass nichts da ist (LLH-2640).
+      meta={efQuery.isSuccess && efs.length > 0 ? `${efs.length} Fahrzeuge` : undefined}
       metaPlatzhalter="0 Fahrzeuge"
       // Die Stärke steht als Meta im Kopf, nicht als eigene Zeile über der Liste (LLH-1786, Change
       // `z137bgm5-seitenkopf-einzeilig` D2); sie hält ihre Breite beim Laden selbst.
@@ -1539,7 +1593,10 @@ function FahrzeugeInhalt() {
               {ansichtWahl}
             </div>
           )}
-          {ansicht === 'tableau' ? (
+          {leerGeladen && ansicht === 'tableau' ? (
+            // Das leere Tableau zeigt dieselbe Startfläche wie die Liste (LLH-2640).
+            anfang
+          ) : ansicht === 'tableau' ? (
             <FmsTableau
               fahrzeuge={efs}
               katalog={stati}
@@ -1574,7 +1631,8 @@ function FahrzeugeInhalt() {
               daten={efs}
               zeilenSchluessel="id"
               ladend={efQuery.isLoading}
-              leerText="Noch keine Fahrzeuge disponiert"
+              // Leer steht die Startfläche, nicht ein Leertext (LLH-2640).
+              anfang={anfang}
               suche={{ platzhalter: 'Funkrufname, Typ, Kennzeichen' }}
               // Der EINE Sperrgrund, solange eine Angabe einen Entwurf hat (LLH-1480).
               werkzeuge={<OffeneBearbeitungGrundZeile />}
@@ -1781,6 +1839,16 @@ function FahrzeugeInhalt() {
         serie
         onSchliessen={() => setDisponierenOffen(false)}
       />
+
+      {/* Weg der Startfläche (LLH-2640): mit gewählter Vorlage weiter auf „Aus Vorlage“. */}
+      {vorlagenWeg.bildbar && (
+        <EinheitBildenDialog
+          einsatzId={einsatzId}
+          einsatz={einsatz}
+          offen={bildenOffen}
+          onSchliessen={() => setBildenOffen(false)}
+        />
+      )}
 
       {/* Ad-hoc-Disposition als Schnellerfassung.
 

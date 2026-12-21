@@ -43,7 +43,8 @@ interface SeitenAnfangProps {
   einstiege: readonly [SeitenAnfangEinstieg, ...SeitenAnfangEinstieg[]];
   /**
    * Grund, warum hier niemand füllen darf (Schreibrecht): alle Kacheln stehen gesperrt, der Grund
-   * einmal darunter.
+   * einmal darunter. Tragen alle Wege dieselbe eigene Sperre (etwa „Einsatz abgeschlossen“ auf einer
+   * Seite, deren Wege in verschiedene Module schreiben), steht sie ebenso nur einmal.
    */
   gesperrt?: string | null;
   unterwegs?: SeitenAnfangUnterwegs | null;
@@ -71,6 +72,7 @@ export function SeitenAnfang({
 }: SeitenAnfangProps) {
   const navigate = useNavigate();
   const grundId = useId();
+  const alleGesperrt = gesperrt ?? gemeinsameSperre(einstiege);
   const gehe = (ziel: { pfad?: string; onClick?: () => void }) =>
     ziel.onClick ?? (ziel.pfad != null ? () => void navigate(ziel.pfad!) : undefined);
   return (
@@ -89,16 +91,16 @@ export function SeitenAnfang({
               key={e.label}
               einstieg={e}
               haupt={i === 0}
-              sperre={gesperrt ?? e.gesperrt ?? null}
-              grundId={gesperrt != null ? grundId : `${grundId}-${i}`}
-              eigenerGrund={gesperrt == null && e.gesperrt != null}
+              sperre={alleGesperrt ?? e.gesperrt ?? null}
+              grundId={alleGesperrt != null ? grundId : `${grundId}-${i}`}
+              eigenerGrund={alleGesperrt == null && e.gesperrt != null}
               onClick={gehe(e)}
             />
           ))}
         </div>
-        {gesperrt != null && (
+        {alleGesperrt != null && (
           <div id={grundId} className="lfh-anfang__grund lfh-anfang__grund--alle">
-            {gesperrt}
+            {alleGesperrt}
           </div>
         )}
         {unterwegs != null && unterwegs.zahl > 0 && (
@@ -122,6 +124,12 @@ export function SeitenAnfang({
       </div>
     </div>
   );
+}
+
+/** Die Sperre, die jeder Weg gleich trägt; sonst `null` (dann nennt jede Kachel ihre eigene). */
+function gemeinsameSperre(einstiege: readonly SeitenAnfangEinstieg[]): string | null {
+  const erste = einstiege[0]?.gesperrt ?? null;
+  return erste != null && einstiege.every((e) => e.gesperrt === erste) ? erste : null;
 }
 
 function Kachel({

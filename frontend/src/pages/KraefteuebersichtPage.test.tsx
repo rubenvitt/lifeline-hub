@@ -56,6 +56,8 @@ import type {
   Rueckmeldungen,
 } from '../api/types';
 import { rechteFuer } from '../test/rechte';
+import { http, HttpResponse } from 'msw';
+import { server } from '../test/server';
 import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 
 dayjs.extend(utc);
@@ -505,9 +507,10 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
     } as EinsatzAnzeige);
     setup();
     await screen.findByRole('button', { name: /Drucken/i });
-    expect(screen.queryByRole('button', { name: /^Einheit/ })).toBeNull();
+    const kopf = document.querySelector<HTMLElement>('[data-lfh="seitenkopf"]')!;
+    expect(within(kopf).queryByRole('button', { name: /^Einheit/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /In Lagebericht übernehmen/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Personal disponieren/i })).toBeNull();
+    expect(within(kopf).queryByRole('button', { name: /Personal disponieren/i })).toBeNull();
   });
 });
 
@@ -1500,15 +1503,15 @@ describe('KraefteuebersichtPage — Tafel nach Abschnitten (LLH-2540)', () => {
     expect(link.getAttribute('href')).toMatch(/\/einsaetze\/1\/auftraege\?auftrag=/);
   });
 
-  it('Leerzustand mit Aktion „Einheit bilden“', async () => {
+  it('Leerzustand: Startfläche, ihr Weg über die Vorlage öffnet „Einheit bilden“', async () => {
     setup();
     // Einmal am Schirm, einmal im (am Schirm verborgenen) Meldeblatt.
     expect(await screen.findAllByText('Keine Einheiten und keine Kräfte im Einsatz')).toHaveLength(
       2,
     );
     expect(screen.queryByText('Daten nicht abrufbar')).toBeNull();
-    // Die Leeraktion öffnet denselben Dialog wie der Kopfknopf (LLH-2542).
-    const [, leeraktion] = screen.getAllByRole('button', { name: 'Einheit bilden' });
+    // Der Weg öffnet denselben Dialog wie der Kopfknopf (LLH-2542, LLH-2640).
+    const leeraktion = await screen.findByRole('button', { name: /^Einheit aus Vorlage bilden/ });
     navigiere.mockClear();
     fireEvent.click(leeraktion);
     expect(await screen.findByRole('dialog', { name: 'Einheit bilden' })).toBeInTheDocument();
@@ -1864,5 +1867,115 @@ describe('KraefteuebersichtPage — Umgliedern auf der Tafel (LLH-2541)', () => 
       'aria-disabled',
       'true',
     );
+  });
+});
+
+/**
+ * Startfläche der leeren Tafel (LLH-2640, Variante A): Einheit aus Vorlage, Personal aus dem Stamm,
+ * Fahrzeuge aus dem Bestand, je mit der Zahl dessen, was der Dialog anbietet.
+ */
+describe('KraefteuebersichtPage · Startfläche der leeren Tafel (LLH-2640)', () => {
+  const vorlage = (id: number) => ({
+    id,
+    name: `Vorlage ${id}`,
+    material: [],
+    fahrzeuge: [],
+    personal: [],
+    aktiv: true,
+    ist_demo: false,
+    sortier: id,
+    typ_id: 1,
+    typ_label: 'Gruppe',
+    soll_eigen: false,
+    quali_soll_eigen: false,
+  });
+  beforeEach(() => {
+    server.use(
+      http.get('/api/unit-templates', () => HttpResponse.json([vorlage(1), vorlage(2)])),
+      // Drei im Stamm, eine davon schon entlassen: zwei stehen zur Wahl.
+      http.get('/api/personnel', () =>
+        HttpResponse.json(
+          [1, 2, 3].map((id) => ({
+            id,
+            name: `Kraft ${id}`,
+            personalnummer: null,
+            traegerorganisation: null,
+            qualifikationen: [],
+            ist_demo: false,
+          })),
+        ),
+      ),
+      http.get('/api/vehicles', () =>
+        HttpResponse.json([
+          {
+            id: 5,
+            funkrufname: 'Florian Musterstadt 5',
+            fahrzeugtyp: null,
+            kennzeichen: null,
+            traegerorganisation: null,
+            ist_demo: false,
+          },
+        ]),
+      ),
+    );
+    vi.mocked(listEntlassenesPersonal).mockResolvedValue([
+      { ...PERSON_P1, id: 40, personal_id: 3, beendet_at: '2026-09-21 08:00:00' },
+    ] as never);
+  });
+
+  it('zeigt drei Wege mit Zahlen', async () => {
+    setup();
+    expect(
+      await screen.findByRole('button', { name: 'Einheit aus Vorlage bilden 2 Vorlagen' }),
+    ).toBeEnabled();
+    expect(
+      await screen.findByRole('button', { name: 'Personal disponieren 2 Kräfte verfügbar' }),
+    ).toBeEnabled();
+    expect(
+      await screen.findByRole('button', { name: 'Fahrzeuge disponieren 1 Fahrzeug verfügbar' }),
+    ).toBeEnabled();
+  });
+
+  it('„Personal disponieren“ öffnet den Dialog', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: /^Personal disponieren 2/ }));
+    expect(await screen.findByRole('dialog', { name: 'Personal disponieren' })).toBeInTheDocument();
+  });
+
+  it('„Fahrzeuge disponieren“ öffnet den Dialog', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: /^Fahrzeuge disponieren 1/ }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Fahrzeuge disponieren' }),
+    ).toBeInTheDocument();
+  });
+
+  it('ohne Freigabe Fahrzeuge fehlt ihr Weg', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ fahrzeuge: { zugriff: false } }),
+    );
+    setup();
+    await screen.findByRole('button', { name: /^Personal disponieren 2/ });
+    expect(screen.queryByRole('button', { name: /^Fahrzeuge disponieren/ })).toBeNull();
+  });
+
+  it('abgeschlossen: alle Wege gesperrt, der Grund einmal darunter', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, status: 'abgeschlossen' });
+    setup();
+    const vorlagenWeg = await screen.findByRole('button', { name: /^Einheit aus Vorlage bilden/ });
+    expect(vorlagenWeg).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Personal disponieren/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Fahrzeuge disponieren/ })).toBeDisabled();
+    expect(
+      document.getElementById(vorlagenWeg.getAttribute('aria-describedby')!),
+    ).toHaveTextContent('Einsatz abgeschlossen');
+    expect(screen.getAllByText('Einsatz abgeschlossen')).toHaveLength(1);
+  });
+
+  it('mit Einheiten keine Startfläche', async () => {
+    mitEinheit();
+    setup();
+    await warteAufZeile('eh-20');
+    expect(screen.queryByRole('button', { name: /^Einheit aus Vorlage bilden/ })).toBeNull();
   });
 });

@@ -465,7 +465,7 @@ describe('PersonenPage', () => {
         return HttpResponse.json(vermisst, { status: 201 });
       }),
     );
-    render(einsatzAktiv, []);
+    render(einsatzAktiv, [person]);
     // Ein Filter, der die neue Person verbirgt: er muss auf „Alle" zurückfallen, sonst stünde die
     // Hervorhebung an einer unsichtbaren Zeile.
     await userEvent.click(await screen.findByRole('tab', { name: 'Erfasst' }));
@@ -900,7 +900,7 @@ describe('PersonenPage', () => {
       value: 'hidden',
     });
 
-    render(einsatzAktiv, []);
+    render(einsatzAktiv, [person]);
     expect(await screen.findByText('Erfasst als R-051')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Alle', selected: true })).toBeInTheDocument();
     expect(quittungSchliessenButton()).not.toBeInTheDocument();
@@ -1354,15 +1354,17 @@ describe('PersonenPage', () => {
     expect(await screen.findByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
     expect(screen.getByText('Personen konnten nicht geladen werden')).toBeInTheDocument();
     expect(screen.queryByText('Keine Personen in dieser Sicht')).not.toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Person erfasst')).not.toBeInTheDocument();
     // Die Seitenleiste zählt aus derselben Menge — über dem Fehler meldete sie „0 erfasst", eine
     // nie erhobene Zahl.
     expect(screen.queryByRole('region', { name: 'Sichtungsbild' })).not.toBeInTheDocument();
   });
 
-  it('zeigt bei leerer Menge die Leertexte und KEINEN Fehler', async () => {
+  it('zeigt bei leerer Menge Startfläche und Leertext und KEINEN Fehler', async () => {
     render(einsatzAktiv, []);
 
-    expect(await screen.findByText('Keine Personen in dieser Sicht')).toBeInTheDocument();
+    // Die Zeilen zeigen die Startfläche (LLH-2640), das Sichtungsraster seinen Leertext.
+    expect(await screen.findByText('Noch keine Person erfasst')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('radio', { name: 'Sichtungsraster' }));
@@ -1437,7 +1439,7 @@ describe('PersonenPage', () => {
     const feld = () => screen.getByRole('textbox', { name: 'Kurzeingabe Person' });
 
     it('der Entwurf übersteht den Reiterwechsel (die Liste montiert neu, LLH-2420)', async () => {
-      render(einsatzAktiv, []);
+      render(einsatzAktiv, [person]);
       await userEvent.type(
         await screen.findByRole('textbox', { name: 'Kurzeingabe Person' }),
         'Kowalski sk3',
@@ -2589,5 +2591,52 @@ describe('PersonenPage — PASS-Liste (LLH-1198)', () => {
     const meldung = await screen.findByText('Nur für die Einsatzleitung');
     expect(meldung.closest('.ant-alert')).not.toBeNull();
     expect(screen.getByText('Export fehlgeschlagen')).toBeInTheDocument();
+  });
+});
+
+/**
+ * Startfläche der leeren Gesamtmenge (LLH-2640, Variante A): die zwei Wege des Kopfes, die eine
+ * Person in den Einsatz bringen; die Kurzeingabe bleibt darüber.
+ */
+describe('PersonenPage · Startfläche der leeren Liste (LLH-2640)', () => {
+  it('zeigt die Wege statt Suche, Spaltenköpfen und „0 gesamt“', async () => {
+    render(einsatzAktiv, []);
+    expect(
+      await screen.findByRole('heading', { name: 'Noch keine Person erfasst' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Betroffene Person erfassen' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Vermisste Person melden' })).toBeEnabled();
+    expect(screen.queryByRole('columnheader')).toBeNull();
+    expect(screen.queryByText('0 gesamt', { ignore: '[data-lfh="meta-platzhalter"]' })).toBeNull();
+  });
+
+  it('„Betroffene Person erfassen“ öffnet „Betroffene erfassen“', async () => {
+    render(einsatzAktiv, []);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Betroffene Person erfassen' }),
+    );
+    expect(await screen.findByRole('dialog', { name: 'Betroffene erfassen' })).toBeInTheDocument();
+  });
+
+  it('„Vermisste Person melden“ öffnet „Vermisst melden“', async () => {
+    render(einsatzAktiv, []);
+    await userEvent.click(await screen.findByRole('button', { name: 'Vermisste Person melden' }));
+    expect(await screen.findByRole('dialog', { name: 'Vermisst melden' })).toBeInTheDocument();
+  });
+
+  it('ohne Schreibrecht stehen die Wege gesperrt, der Grund einmal darunter', async () => {
+    render({ ...einsatzAktiv, status: 'abgeschlossen' }, []);
+    const erfassen = await screen.findByRole('button', { name: 'Betroffene Person erfassen' });
+    expect(erfassen).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Vermisste Person melden' })).toBeDisabled();
+    expect(document.getElementById(erfassen.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Personen keine Startfläche', async () => {
+    render(einsatzAktiv, [person]);
+    await screen.findAllByText('Mustermann, Max');
+    expect(screen.queryByRole('heading', { name: 'Noch keine Person erfasst' })).toBeNull();
   });
 });

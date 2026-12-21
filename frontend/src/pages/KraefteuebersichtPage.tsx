@@ -1,4 +1,4 @@
-import { IconPlus } from '../icons';
+import { IconAuto, IconPersonen, IconPlus } from '../icons';
 import { useModulFreigabenStand, useSprungSperre } from '../einsatz/useSprungSperre';
 import { useUhr } from '../abloesung/useUhr';
 import { freigabeVon, KEINE_BERECHTIGUNG, modulName } from '../einsatz/modulRegistry';
@@ -18,7 +18,7 @@ import { tafelZiel } from '../kraefte/tafel/tafelZiel';
 import { useAdressWert } from '../routing/useAdressWert';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import Kraefteverlauf from '../kraefte/verlauf/Kraefteverlauf';
-import { einsatzKeys } from '../api/queryKeys';
+import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { ladeEinsatz } from '../api/einsaetze';
 import {
   darfErfassungBeantragen,
@@ -78,6 +78,11 @@ import type { TafelRueckkehr } from '../kraefte/tafel/EinheitEntlassen';
 import type { MenueEintrag } from '../components/MenueAusloeser';
 import PersonalDisponierenModal from '../kraefte/PersonalDisponierenModal';
 import EinheitBildenDialog from '../kraefte/EinheitBildenDialog';
+import FahrzeugeDisponierenModal from '../kraefte/FahrzeugeDisponierenModal';
+import { SeitenAnfang, type SeitenAnfangEinstieg } from '../components/SeitenAnfang';
+import { freiImStamm, useVorlagenWeg, zahlWort } from '../kraefte/useAnfangsWege';
+import { listePersonal } from '../api/personal';
+import { listeFahrzeuge } from '../api/fahrzeuge';
 
 /**
  * Seite „Kräfte“ (LLH-2540, Entwurf LLH-2294,
@@ -180,6 +185,8 @@ export default function KraefteuebersichtPage() {
   const [aktiveFragen, setzeFrage] = useFrageAdresse();
   const [disponierenOffen, setDisponierenOffen] = useState(false);
   const [bildenOffen, setBildenOffen] = useState(false);
+  /** „Fahrzeuge disponieren“ der Startfläche (LLH-2640). */
+  const [fahrzeugeOffen, setFahrzeugeOffen] = useState(false);
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -490,6 +497,34 @@ export default function KraefteuebersichtPage() {
     ],
   );
 
+  /**
+   * Startfläche der leeren Tafel (LLH-2640): erst wenn feststeht, dass weder Einheit noch Kraft
+   * noch Erwartetes da ist, lädt sie, was ihre Wege zählen (Vorlagen, Stamm, Bestand). Erwartetes
+   * stünde auf der Tafel selbst, ein Band braucht die leere Tafel also nie.
+   */
+  const anfangAktiv =
+    einheitenQuery.isSuccess &&
+    tafel.spalten.length === 0 &&
+    !ohneBelegt(tafel.ohne, erwartetZeilen.length);
+  const vorlagenWeg = useVorlagenWeg({
+    einsatzId,
+    einsatz: einsatzQuery.data,
+    aktiv: anfangAktiv,
+    inhalt: 'alle',
+    onBilden: () => setBildenOffen(true),
+  });
+  const stammQuery = useQuery({
+    // Derselbe Schlüssel wie der Dialog „Personal disponieren“: ein Cache-Fach.
+    queryKey: globalKeys.personalListe('im-dienst'),
+    queryFn: () => listePersonal(true),
+    enabled: anfangAktiv && frei.personal === true,
+  });
+  const bestandQuery = useQuery({
+    queryKey: globalKeys.fahrzeugeListe('im-dienst'),
+    queryFn: () => listeFahrzeuge(true),
+    enabled: anfangAktiv && frei.fahrzeuge === true,
+  });
+
   // Der Druck klappt nichts auf: das Meldeblatt steht immer ganz im DOM (D9).
   const druckNebenwege = useDruckNebenwege({ vorbereiten: async () => true });
 
@@ -691,6 +726,50 @@ export default function KraefteuebersichtPage() {
 
   const buchen =
     buchenId != null ? (nachforderungenDaten?.find((n) => n.id === buchenId) ?? null) : null;
+
+  /*
+   * Die Wege, die die leere Tafel füllen (LLH-2640, Variante A): eine Einheit aus einer Vorlage,
+   * Personal aus dem Stamm, Fahrzeuge aus dem Bestand. Jeder Weg schreibt in sein Modul und nennt
+   * dessen Sperre selbst; ohne Freigabe des Moduls fehlt er. Gezählt wird, was der jeweilige Dialog
+   * anbietet; unbekannt steht „—“, nie 0.
+   */
+  const imStamm = freiImStamm(stammQuery.data, [
+    personalQuery.data?.map((ep) => ep.personal_id),
+    entlasseneQuery.data?.map((ep) => ep.personal_id),
+  ]);
+  const imBestand = freiImStamm(bestandQuery.data, [
+    fahrzeugeQuery.data?.map((ef) => ef.fahrzeug_id),
+    fahrzeugeEntlasseneQuery.data?.map((ef) => ef.fahrzeug_id),
+  ]);
+  const darfFahrzeuge = darfImEinsatzSchreiben(einsatz, 'fahrzeuge');
+  const einstiege: SeitenAnfangEinstieg[] = [
+    ...vorlagenWeg.einstiege,
+    ...(frei.personal === true
+      ? [
+          {
+            label: 'Personal disponieren',
+            icon: IconPersonen,
+            zahl: imStamm,
+            zahlWort: zahlWort(imStamm, ['Kraft verfügbar', 'Kräfte verfügbar']),
+            onClick: () => setDisponierenOffen(true),
+            gesperrt: darfPersonal ? null : einsatzRechteGrund(einsatz, 'personal'),
+          },
+        ]
+      : []),
+    ...(frei.fahrzeuge === true
+      ? [
+          {
+            label: 'Fahrzeuge disponieren',
+            icon: IconAuto,
+            zahl: imBestand,
+            zahlWort: zahlWort(imBestand, ['Fahrzeug verfügbar', 'Fahrzeuge verfügbar']),
+            onClick: () => setFahrzeugeOffen(true),
+            gesperrt: darfFahrzeuge ? null : einsatzRechteGrund(einsatz, 'fahrzeuge'),
+          },
+        ]
+      : []),
+  ];
+  const [hauptweg, ...nebenwegeAnfang] = einstiege;
   const ansichtWahl: AnsichtWahl = ansicht;
 
   return (
@@ -823,13 +902,13 @@ export default function KraefteuebersichtPage() {
               <div data-lfh="kraefte-tafel" aria-busy="true">
                 <SeitenSkeleton zeilen={6} />
               </div>
-            ) : tafelLeer ? (
-              <SeitenLeer
+            ) : tafelLeer && hauptweg ? (
+              <SeitenAnfang
                 titel="Keine Einheiten und keine Kräfte im Einsatz"
-                {...(darfEinheiten && !einheitenGesperrt
-                  ? { aktion: { label: 'Einheit bilden', onClick: () => setBildenOffen(true) } }
-                  : {})}
+                einstiege={[hauptweg, ...nebenwegeAnfang]}
               />
+            ) : tafelLeer ? (
+              <SeitenLeer titel="Keine Einheiten und keine Kräfte im Einsatz" />
             ) : (
               <KraefteTafel
                 form={tabletForm ? 'tablet' : 'voll'}
@@ -961,6 +1040,14 @@ export default function KraefteuebersichtPage() {
         onSchliessen={() => setDisponierenOffen(false)}
       />
       {umgliedern.dialoge}
+      {frei.fahrzeuge === true && darfFahrzeuge && (
+        <FahrzeugeDisponierenModal
+          offen={fahrzeugeOffen}
+          einsatzId={einsatzId}
+          einsatz={einsatz}
+          onSchliessen={() => setFahrzeugeOffen(false)}
+        />
+      )}
       {darfEinheiten && !einheitenGesperrt && (
         <EinheitBildenDialog
           einsatzId={einsatzId}

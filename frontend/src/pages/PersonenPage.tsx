@@ -1,4 +1,5 @@
-import { IconKreuz } from '../icons';
+import { IconKreuz, IconLupe, IconPersonPlus } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
 import { Alert, App, Breadcrumb, Button, Checkbox, Flex, type InputRef } from 'antd';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1160,6 +1161,30 @@ export default function PersonenPage() {
     anlegenMutation.variables?.einsatzId === einsatzId &&
     anlegenMutation.variables?.quelle === 'leicht';
 
+  /*
+   * Startfläche der leeren Gesamtmenge in der Ansicht „Zeilen“ (LLH-2640, Variante A): die zwei
+   * Wege des Kopfes, die eine Person in den Einsatz bringen. Die Kurzeingabe bleibt darüber. Eine
+   * Liste zum Einlesen gibt es nicht; die PASS-Liste geht nur hinaus.
+   */
+  const anfang = alle.length === 0 && (
+    <SeitenAnfang
+      titel="Noch keine Person erfasst"
+      gesperrt={darfErfassen ? null : einsatzRechteGrund(einsatz, 'personen')}
+      einstiege={[
+        {
+          label: 'Betroffene Person erfassen',
+          icon: IconPersonPlus,
+          onClick: () => setModusFuer(einsatzId, 'erfassen'),
+        },
+        {
+          label: 'Vermisste Person melden',
+          icon: IconLupe,
+          onClick: () => setModusFuer(einsatzId, 'vermisst'),
+        },
+      ]}
+    />
+  );
+
   const leerText = sicht.nurLuecken
     ? 'Keine Datensätze mit offenen Feldern in dieser Sicht.'
     : 'Keine Personen in dieser Sicht';
@@ -1295,7 +1320,8 @@ export default function PersonenPage() {
       dataUpdatedAt={personenQuery.dataUpdatedAt}
       titel={modulName('personen')}
       // „gesamt“, nicht „erfasst“: das ist ein Personenstatus (LFH-963, `personen/AGENTS.md`).
-      meta={personenQuery.data ? `${alle.length} gesamt` : undefined}
+      // Leer steht keine Null: die Startfläche sagt, dass niemand erfasst ist (LLH-2640).
+      meta={personenQuery.data && alle.length > 0 ? `${alle.length} gesamt` : undefined}
       // Hält die Breite der Meta vom ersten Bild an: bei 1366 px bricht die Gruppe aus Meta und
       // Datenstand unter den Titel, und kam „2 gesamt“ erst mit den Daten, rückte alles darunter.
       metaPlatzhalter="0 gesamt"
@@ -1592,6 +1618,7 @@ export default function PersonenPage() {
                 zeilenSchluessel="id"
                 ladend={personenQuery.isLoading}
                 leerText={leerText}
+                anfang={anfang}
                 suche={{ platzhalter: 'R-Nr., PAT-Nr., Name, Fundort' }}
                 mehrzahl="Personen"
                 gedaechtnis={gedaechtnisJeReiter}

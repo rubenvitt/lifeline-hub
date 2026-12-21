@@ -1249,12 +1249,12 @@ describe('PersonenAnsicht · Datenzustände', () => {
   it('gescheiterte Dispositionsliste: Fehler statt Leertext', async () => {
     zeige(http.get('/api/incidents/7/personnel', () => new HttpResponse(null, { status: 500 })));
     expect(await screen.findByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
-    expect(screen.queryByText('Noch kein Personal disponiert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Noch kein Personal im Einsatz')).not.toBeInTheDocument();
   });
 
-  it('leere Dispositionsliste: Leertext und KEIN Fehler', async () => {
+  it('leere Dispositionsliste: Startfläche und KEIN Fehler', async () => {
     zeige();
-    expect(await screen.findByText('Noch kein Personal disponiert')).toBeInTheDocument();
+    expect(await screen.findByText('Noch kein Personal im Einsatz')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
   });
 
@@ -1296,7 +1296,7 @@ describe('PersonenAnsicht · Datenzustände', () => {
 
   it('Partnerhälfte: mit Statuskatalog steht kein Banner', async () => {
     zeige();
-    await screen.findByText('Noch kein Personal disponiert');
+    await screen.findByText('Noch kein Personal im Einsatz');
     expect(
       screen.queryByText(
         'Statuskatalog konnte nicht geladen werden — Statuswechsel derzeit nicht möglich',
@@ -1306,7 +1306,7 @@ describe('PersonenAnsicht · Datenzustände', () => {
 
   it('gescheiterter Stamm-Pool: das Auswahlfeld nennt den Ausfall statt „Keine freien Personen"', async () => {
     zeige(http.get('/api/personnel', () => new HttpResponse(null, { status: 500 })));
-    await screen.findByText('Noch kein Personal disponiert');
+    await screen.findByText('Noch kein Personal im Einsatz');
     await oeffnePersonalAuswahl();
     expect(
       await screen.findByText('Personalliste konnte nicht geladen werden'),
@@ -1316,7 +1316,7 @@ describe('PersonenAnsicht · Datenzustände', () => {
 
   it('Partnerhälfte: leerer Stamm-Pool behält „Keine freien Personen"', async () => {
     zeige();
-    await screen.findByText('Noch kein Personal disponiert');
+    await screen.findByText('Noch kein Personal im Einsatz');
     await oeffnePersonalAuswahl();
     expect(await screen.findByText('Keine freien Personen')).toBeInTheDocument();
     expect(screen.queryByText('Personalliste konnte nicht geladen werden')).not.toBeInTheDocument();
@@ -1341,7 +1341,7 @@ describe('PersonenAnsicht · Datenzustände', () => {
       expect(
         await screen.findByText('Disponiertes Personal konnte nicht geladen werden'),
       ).toBeInTheDocument();
-      expect(screen.queryByText('Noch kein Personal disponiert')).toBeNull();
+      expect(screen.queryByText('Noch kein Personal im Einsatz')).toBeNull();
     });
   });
 });
@@ -1641,7 +1641,7 @@ describe('PersonenAnsicht · Demo-Marke', () => {
       }),
     );
     zeige([], [stamm(2, 'Dora Demo', 'DEMO-P-001', true), stamm(1, 'Erna Echt', 'P-1', false)]);
-    await screen.findByText('Noch kein Personal disponiert');
+    await screen.findByText('Noch kein Personal im Einsatz');
     await oeffnePersonalAuswahl();
     await screen.findByText('Erna Echt (P-1)');
     const eintraege = [
@@ -1952,5 +1952,140 @@ describe('PersonenAnsicht — Fragezeile (LLH-2547)', () => {
     await waitFor(() =>
       expect(ort.aktuell).toBe('/einsaetze/7/kraefteuebersicht?ansicht=verlauf&frage=frei'),
     );
+  });
+});
+
+/**
+ * Startfläche der leeren Liste (LLH-2640, Variante A): Personal aus dem Stamm, Einheit aus einer
+ * Vorlage mit Personal, ad hoc; darunter, was erwartet wird.
+ */
+describe('PersonenAnsicht · Startfläche der leeren Liste (LLH-2640)', () => {
+  const stammKraft = (id: number) => ({
+    id,
+    name: `Kraft ${id}`,
+    personalnummer: `P-${id}`,
+    funktion: null,
+    traegerorganisation: null,
+    qualifikationen: [],
+    dienststatus: 'in_dienst',
+    ist_demo: false,
+  });
+  const vorlage = (id: number, personal: unknown[]) => ({
+    id,
+    name: `Vorlage ${id}`,
+    material: [],
+    fahrzeuge: [],
+    personal,
+    aktiv: true,
+    ist_demo: false,
+    sortier: id,
+    typ_id: 1,
+    typ_label: 'Gruppe',
+    soll_eigen: false,
+    quali_soll_eigen: false,
+  });
+  const erwarteteNf = (id: number, status: string) => ({
+    id,
+    einsatz_id: 7,
+    art: 'Helfende',
+    anzahl: 6,
+    status,
+    einheit_ids: [],
+    material_ids: [],
+    zusage_rufnamen: [],
+    eintreffen_erwartet_at: null,
+    ziel_br_id: null,
+    ziel_abschnitt_id: null,
+    ziel_text: null,
+  });
+
+  function zeige(
+    einsatzObj = einsatz(),
+    { personal = [] as unknown[], nachforderungen = [] as unknown[] } = {},
+  ) {
+    render(einsatzObj, personal, [{ ...disponiert[0], id: 11, personal_id: 3 }]);
+    server.use(
+      // Drei im Dienst, eine davon schon entlassen: zwei stehen zur Wahl.
+      http.get('/api/personnel', () =>
+        HttpResponse.json([stammKraft(1), stammKraft(2), stammKraft(3)]),
+      ),
+      http.get('/api/unit-templates', () =>
+        HttpResponse.json([vorlage(1, [{ personal_id: 1 }]), vorlage(2, [])]),
+      ),
+      http.get('/api/incidents/7/resource-requests', () => HttpResponse.json(nachforderungen)),
+    );
+  }
+
+  it('zeigt die Wege mit Zahlen statt Suche und Spaltenköpfen', async () => {
+    zeige();
+    expect(
+      await screen.findByRole('heading', { name: 'Noch kein Personal im Einsatz' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Aus dem Stamm disponieren 2 Kräfte verfügbar' }),
+    ).toBeEnabled();
+    expect(
+      await screen.findByRole('button', {
+        name: 'Einheit aus Vorlage bilden 1 Vorlage mit Personal',
+      }),
+    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Ad-hoc erfassen' })).toBeEnabled();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('columnheader')).toBeNull();
+  });
+
+  it('„Aus dem Stamm disponieren“ öffnet „Personal disponieren“', async () => {
+    zeige();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Aus dem Stamm disponieren 2 Kräfte verfügbar' }),
+    );
+    expect(await screen.findByRole('dialog', { name: 'Personal disponieren' })).toBeInTheDocument();
+  });
+
+  it('„Ad-hoc erfassen“ öffnet „Ad-hoc-Person disponieren“', async () => {
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ad-hoc erfassen' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Ad-hoc-Person disponieren' }),
+    ).toBeInTheDocument();
+  });
+
+  it('„Einheit aus Vorlage bilden“ öffnet „Einheit bilden“', async () => {
+    zeige();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Einheit aus Vorlage bilden 1 Vorlage mit Personal',
+      }),
+    );
+    expect(await screen.findByRole('dialog', { name: 'Einheit bilden' })).toBeInTheDocument();
+  });
+
+  it('erwartete Nachforderungen stehen im Band', async () => {
+    zeige(einsatz(), {
+      nachforderungen: [erwarteteNf(4, 'zugesagt'), erwarteteNf(5, 'angefordert')],
+    });
+    const band = await waitFor(() => {
+      const b = document.querySelector<HTMLElement>('[data-lfh="seiten-anfang-unterwegs"]');
+      expect(b).not.toBeNull();
+      return b as HTMLElement;
+    });
+    expect(band).toHaveTextContent('1 Nachforderung erwartet');
+    expect(within(band).getByRole('button', { name: 'Eintreffen buchen' })).toBeEnabled();
+  });
+
+  it('ohne Schreibrecht stehen alle Kacheln gesperrt, der Grund einmal darunter', async () => {
+    zeige(einsatz({ status: 'abgeschlossen' }));
+    const stamm = await screen.findByRole('button', { name: /Aus dem Stamm disponieren/ });
+    expect(stamm).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Ad-hoc erfassen' })).toBeDisabled();
+    expect(document.getElementById(stamm.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Personal keine Startfläche', async () => {
+    zeige(einsatz(), { personal: disponiert });
+    expect(await screen.findByText('Thomas Müller')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Noch kein Personal im Einsatz' })).toBeNull();
   });
 });

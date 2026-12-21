@@ -2033,7 +2033,7 @@ describe('FahrzeugePage · Datenzustände', () => {
       const knopf = within(alarm).getByRole('button', { name: /Erneut abrufen$/ });
       expect(knopf).not.toHaveClass('ant-btn-loading');
     });
-    expect(screen.queryByText('Noch keine Fahrzeuge disponiert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Fahrzeuge im Einsatz')).not.toBeInTheDocument();
   });
 
   it('der Fehler der Dispositionsliste bleibt stehen, solange „Erneut abrufen" lädt (LLH-1581)', async () => {
@@ -2051,7 +2051,7 @@ describe('FahrzeugePage · Datenzustände', () => {
 
     await waitFor(() => expect(knopf).toHaveClass('ant-btn-loading'));
     expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.queryByText('Noch keine Fahrzeuge disponiert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Fahrzeuge im Einsatz')).not.toBeInTheDocument();
   });
 
   it('der Fehler des Statuskatalogs bleibt stehen, solange „Erneut abrufen" lädt (LLH-1581)', async () => {
@@ -2093,16 +2093,16 @@ describe('FahrzeugePage · Datenzustände', () => {
           await screen.findByText('Disponierte Fahrzeuge konnten nicht geladen werden')
         ).closest<HTMLElement>('[role="alert"]')!;
         expect(within(alarm).getByRole('button', { name: /Erneut abrufen$/ })).toBeInTheDocument();
-        expect(screen.queryByText('Noch keine Fahrzeuge disponiert')).toBeNull();
+        expect(screen.queryByText('Noch keine Fahrzeuge im Einsatz')).toBeNull();
         expect(screen.queryByRole('region', { name: 'FMS-Tableau' })).toBeNull();
         expect(document.querySelector('.ant-skeleton')).toBeNull();
       });
     }
   });
 
-  it('leere Dispositionsliste: Leertext und KEIN Fehler', async () => {
+  it('leere Dispositionsliste: Startfläche und KEIN Fehler', async () => {
     zeige();
-    expect(await screen.findByText('Noch keine Fahrzeuge disponiert')).toBeInTheDocument();
+    expect(await screen.findByText('Noch keine Fahrzeuge im Einsatz')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
   });
 
@@ -2142,7 +2142,7 @@ describe('FahrzeugePage · Datenzustände', () => {
 
   it('Partnerhälfte: mit Statuskatalog steht kein Banner', async () => {
     zeige();
-    await screen.findByText('Noch keine Fahrzeuge disponiert');
+    await screen.findByText('Noch keine Fahrzeuge im Einsatz');
     expect(
       screen.queryByText(
         'Statuskatalog konnte nicht geladen werden — Statuswechsel derzeit nicht möglich',
@@ -2152,7 +2152,7 @@ describe('FahrzeugePage · Datenzustände', () => {
 
   it('gescheiterter Stamm-Pool: das Auswahlfeld nennt den Ausfall statt „Keine freien Fahrzeuge"', async () => {
     zeige(http.get('/api/vehicles', () => new HttpResponse(null, { status: 500 })));
-    await screen.findByText('Noch keine Fahrzeuge disponiert');
+    await screen.findByText('Noch keine Fahrzeuge im Einsatz');
     await oeffneStammAuswahl();
     expect(
       await screen.findByText('Fahrzeugliste konnte nicht geladen werden'),
@@ -2162,7 +2162,7 @@ describe('FahrzeugePage · Datenzustände', () => {
 
   it('Partnerhälfte: leerer Stamm-Pool behält „Keine freien Fahrzeuge"', async () => {
     zeige();
-    await screen.findByText('Noch keine Fahrzeuge disponiert');
+    await screen.findByText('Noch keine Fahrzeuge im Einsatz');
     await oeffneStammAuswahl();
     expect(await screen.findByText('Keine freien Fahrzeuge')).toBeInTheDocument();
     expect(screen.queryByText('Fahrzeugliste konnte nicht geladen werden')).not.toBeInTheDocument();
@@ -2765,7 +2765,7 @@ describe('FahrzeugePage · Demo-Marke', () => {
       }),
     );
     zeige([], [stamm(2, 'Florian Demo', true), stamm(1, 'Florian Echt', false)]);
-    await screen.findByText('Noch keine Fahrzeuge disponiert');
+    await screen.findByText('Noch keine Fahrzeuge im Einsatz');
     await oeffneStammAuswahl();
     await screen.findByText('Florian Echt (LF 20)');
     const eintraege = [
@@ -3368,5 +3368,161 @@ describe('FahrzeugePage · Personal gesperrt (LLH-1462)', () => {
     expect(screen.queryByText(/Besatzung nicht erfasst/)).toBeNull();
     expect(screen.queryByText('Keine Besatzung zugeordnet')).toBeNull();
     expect(abrufe).toEqual([]);
+  });
+});
+
+/**
+ * Startfläche der leeren Liste (LLH-2640, Variante A): die Wege, die die Liste im Einsatz füllen,
+ * je mit der Zahl aus einer vorhandenen Quelle; in Liste und Tableau gleich.
+ */
+describe('FahrzeugePage · Startfläche der leeren Liste (LLH-2640)', () => {
+  const stamm = (id: number) => ({
+    id,
+    funkrufname: `Florian Musterstadt ${id}`,
+    fahrzeugtyp: 'LF 20',
+    traegerorganisation: null,
+    kennzeichen: null,
+    opta: null,
+    standort: null,
+    fms_issi: null,
+    sondersignal: false,
+    tragenkapazitaet: null,
+    staerke: null,
+    bemerkung: null,
+    dienststatus: 'in_dienst',
+    angelegt_at: '2026-05-26 09:00:00',
+    ist_demo: false,
+  });
+  const vorlage = (id: number, fahrzeuge: unknown[]) => ({
+    id,
+    name: `Vorlage ${id}`,
+    material: [],
+    fahrzeuge,
+    personal: [],
+    aktiv: true,
+    ist_demo: false,
+    sortier: id,
+    typ_id: 1,
+    typ_label: 'Zug',
+    soll_eigen: false,
+    quali_soll_eigen: false,
+  });
+
+  function zeige(
+    einsatzObj = einsatz(),
+    {
+      efs = [] as unknown[],
+      entlassene = [
+        { ...ef, id: 11, fahrzeug_id: 3, beendet_at: '2026-05-26 10:00:00' },
+      ] as unknown[],
+      vorlagen = [vorlage(1, [{ fahrzeug_id: 1 }]), vorlage(2, [])] as unknown[],
+      route = '/einsaetze/7/fahrzeuge',
+    } = {},
+  ) {
+    server.use(
+      meHandler(nutzer),
+      http.get('/api/incidents/7', () => HttpResponse.json(einsatzObj)),
+      http.get('/api/incidents/7/vehicles', ({ request }) =>
+        HttpResponse.json(new URL(request.url).searchParams.has('entlassene') ? entlassene : efs),
+      ),
+      http.get('/api/incidents/7/personnel', () => HttpResponse.json([])),
+      http.get('/api/incidents/7/units', () => HttpResponse.json([])),
+      http.get('/api/vehicle-statuses', () => HttpResponse.json(stati)),
+      // Drei im Dienst, eines davon schon entlassen: zwei stehen zur Wahl.
+      http.get('/api/vehicles', () => HttpResponse.json([stamm(1), stamm(2), stamm(3)])),
+      http.get('/api/unit-templates', () => HttpResponse.json(vorlagen)),
+    );
+    return renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/fahrzeuge" element={<FahrzeugePage />} />
+      </Routes>,
+      { route, datenRouter: true },
+    );
+  }
+
+  it('zeigt die Wege mit Zahlen statt Suche, Spaltenköpfen und „0 Fahrzeuge“', async () => {
+    zeige();
+    expect(
+      await screen.findByRole('heading', { name: 'Noch keine Fahrzeuge im Einsatz' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', {
+        name: 'Aus dem Bestand disponieren 2 Fahrzeuge verfügbar',
+      }),
+    ).toBeEnabled();
+    expect(
+      await screen.findByRole('button', {
+        name: 'Einheit aus Vorlage bilden 1 Vorlage mit Fahrzeugen',
+      }),
+    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Ad-hoc erfassen' })).toBeEnabled();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('columnheader')).toBeNull();
+    // Nur der unsichtbare Platzhalter, der die Breite hält, trägt die Null.
+    expect(
+      screen.queryByText('0 Fahrzeuge', { ignore: '[data-lfh="meta-platzhalter"]' }),
+    ).toBeNull();
+  });
+
+  it('das leere FMS-Tableau zeigt dieselbe Startfläche', async () => {
+    zeige(einsatz(), { route: '/einsaetze/7/fahrzeuge?ansicht=tableau' });
+    expect(
+      await screen.findByRole('heading', { name: 'Noch keine Fahrzeuge im Einsatz' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'FMS-Tableau' })).toBeNull();
+  });
+
+  it('„Aus dem Bestand disponieren“ öffnet „Fahrzeuge disponieren“', async () => {
+    zeige();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Aus dem Bestand disponieren 2 Fahrzeuge verfügbar',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('combobox', { name: 'Fahrzeuge' })).toBeInTheDocument();
+  });
+
+  it('„Ad-hoc erfassen“ öffnet „Ad-hoc-Fahrzeug disponieren“', async () => {
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ad-hoc erfassen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Ad-hoc-Fahrzeug disponieren')).toBeInTheDocument();
+  });
+
+  it('„Einheit aus Vorlage bilden“ öffnet „Einheit bilden“', async () => {
+    zeige();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Einheit aus Vorlage bilden 1 Vorlage mit Fahrzeugen',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Einheit bilden')).toBeInTheDocument();
+  });
+
+  it('ohne Vorlage mit Fahrzeugen fehlt der Weg über die Vorlage', async () => {
+    zeige(einsatz(), { vorlagen: [vorlage(2, [])] });
+    await screen.findByRole('button', { name: /Aus dem Bestand disponieren 2/ });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Einheit aus Vorlage bilden/ })).toBeNull(),
+    );
+  });
+
+  it('ohne Schreibrecht stehen alle Kacheln gesperrt, der Grund einmal darunter', async () => {
+    zeige(einsatz({ status: 'abgeschlossen' }));
+    const bestand = await screen.findByRole('button', { name: /Aus dem Bestand disponieren/ });
+    expect(bestand).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Ad-hoc erfassen' })).toBeDisabled();
+    expect(document.getElementById(bestand.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Fahrzeugen keine Startfläche', async () => {
+    zeige(einsatz(), { efs: [ef] });
+    expect(await screen.findByText('Florian 1')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Noch keine Fahrzeuge im Einsatz' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Aus dem Bestand disponieren/ })).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
-import { IconMuelleimer, IconStift } from '../icons';
+import { IconHochladen, IconMuelleimer, IconPosteingang, IconStift } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -407,11 +408,31 @@ export default function DokumentePage() {
     (dokumenteQuery.isError || angehaltenOhneStand(dokumenteQuery)) && alle.length === 0;
   const standVeraltet = dokumenteQuery.isError && alle.length > 0;
 
+  /*
+   * Startfläche der leeren Ablage (LLH-2640, Variante A): ablegen oder Externe über den QR-Eingang
+   * schicken lassen. Der QR-Weg steht nur, wenn der Server ihn trägt (HTTPS); sonst nennt der
+   * Kopfknopf den Grund. Was im Eingang liegt, zeigt die Fläche „Eingang“ darüber. Mitarbeit legt
+   * nur in den Eingang und behält den Leertext: ihr Weg füllt diese Liste nicht.
+   */
+  const anfang = !legtInDenEingang && (
+    <SeitenAnfang
+      titel="Noch keine Dokumente abgelegt"
+      gesperrt={darfSchreiben ? null : rechteText(einsatz.status)}
+      einstiege={[
+        { label: 'Datei ablegen', icon: IconHochladen, onClick: () => setAblegenOffen(true) },
+        ...(darfSchreiben && qrBereit
+          ? [{ label: 'QR-Eingang öffnen', icon: IconPosteingang, onClick: () => setQrOffen(true) }]
+          : []),
+      ]}
+    />
+  );
+
   return (
     <EinsatzSeite
       dataUpdatedAt={dokumenteQuery.dataUpdatedAt}
+      // Leer steht keine Null: die Startfläche sagt, dass nichts abgelegt ist (LLH-2640).
       meta={
-        dokumenteQuery.isSuccess
+        dokumenteQuery.isSuccess && alle.length > 0
           ? `${alle.length} ${alle.length === 1 ? 'Dokument' : 'Dokumente'}`
           : undefined
       }
@@ -485,7 +506,8 @@ export default function DokumentePage() {
             daten={alle}
             zeilenSchluessel={(d) => d.id}
             ladend={dokumenteQuery.isLoading}
-            leerText="Noch keine Dokumente abgelegt."
+            leerText="Noch keine Dokumente abgelegt"
+            anfang={anfang}
             suche={{ platzhalter: 'Titel, Dateiname, Verfasser' }}
             standardSortierung={{ spalte: 'abgelegt', richtung: 'ab' }}
             karte={karte}
