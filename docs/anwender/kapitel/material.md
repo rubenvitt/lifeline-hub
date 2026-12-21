@@ -2,7 +2,7 @@
 titel: Material
 gruppen: [fuehrung]
 reihenfolge: 240
-quellen: [frontend/src/pages/MaterialPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialOrtAngabe.tsx, frontend/src/kraefte/materialOrtWahl.ts, frontend/src/kraefte/useMaterialOrt.ts, frontend/src/kraefte/MaterialAusgabeModal.tsx, frontend/src/kraefte/MaterialMengeModal.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/MaterialVerdichtung.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, frontend/src/kraefte/MaterialAngabenModal.tsx, frontend/src/kraefte/MaterialAufteilenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ruecknahmeSatz.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/instrument/Segmentleiste.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/MaterialAdhocDialog.tsx, frontend/src/components/StatusWahl.tsx, frontend/src/theme/statusFarben.ts, frontend/src/stammdaten/demoAuswahl.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_material.rs, src/material/mod.rs, src/material/disposition_repo.rs, src/material/bewegung.rs, src/material/ort.rs, src/fahrzeug/disposition_repo.rs, frontend/src/kraefte/materialPosten.ts, frontend/src/stammdaten/MaterialFormModal.tsx, migrations/0019_einsatz_material.sql, migrations/0197_material_modell.sql, migrations/0198_material_nachforderung.sql, migrations/0446_material_bewegung.sql, frontend/src/api/nachforderungen.ts, frontend/src/components/aktionsSpalte.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/kraefte/tafel/Fragezeile.tsx, src/material/weitergabe.rs, frontend/src/geraet/material/]
+quellen: [frontend/src/pages/MaterialPage.tsx, frontend/src/components/SeitenAnfang.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialOrtAngabe.tsx, frontend/src/kraefte/materialOrtWahl.ts, frontend/src/kraefte/useMaterialOrt.ts, frontend/src/kraefte/MaterialAusgabeModal.tsx, frontend/src/kraefte/MaterialMengeModal.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/MaterialVerdichtung.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, frontend/src/kraefte/MaterialAngabenModal.tsx, frontend/src/kraefte/MaterialAufteilenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ruecknahmeSatz.ts, frontend/src/components/InlineAngabe.tsx, frontend/src/components/instrument/Segmentleiste.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/MaterialAdhocDialog.tsx, frontend/src/components/StatusWahl.tsx, frontend/src/theme/statusFarben.ts, frontend/src/stammdaten/demoAuswahl.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_material.rs, src/material/mod.rs, src/material/disposition_repo.rs, src/material/bewegung.rs, src/material/ort.rs, src/fahrzeug/disposition_repo.rs, frontend/src/kraefte/materialPosten.ts, frontend/src/stammdaten/MaterialFormModal.tsx, migrations/0019_einsatz_material.sql, migrations/0197_material_modell.sql, migrations/0198_material_nachforderung.sql, migrations/0446_material_bewegung.sql, frontend/src/api/nachforderungen.ts, frontend/src/components/aktionsSpalte.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/kraefte/tafel/Fragezeile.tsx, src/material/weitergabe.rs, frontend/src/geraet/material/]
 ---
 
 ## Überblick
@@ -20,6 +20,20 @@ Ort wählt die Auswahl an der Zelle, ohne dass die Tabelle springt. Disponieren 
 Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
+
+### Die ersten Posten in den Einsatz bringen
+
+1. Unter „Kräfte & Mittel“ „Material“ öffnen. Solange noch kein Material im Einsatz ist, steht
+   statt der Liste „Noch kein Material im Einsatz“ mit den Wegen, auf denen es hineinkommt, je mit
+   der Zahl dessen, was dafür bereitsteht.
+2. Einen Weg wählen:
+   - **„Aus dem Lager disponieren“** mit der Zahl der verfügbaren Posten im Materialstamm öffnet
+     „Material disponieren“.
+   - **„Einheit aus Vorlage bilden“** steht, wenn es Einheiten-Vorlagen mit Beladung gibt, und
+     öffnet „Einheit bilden“. Die Vorlage bringt ihr Material mit.
+   - **„Ad-hoc erfassen“** öffnet die Erfassung ohne Stammeintrag.
+3. Sind Nachforderungen zugesagt oder unterwegs, steht darunter ihre Zahl. „Eintreffen buchen“
+   führt zu den Nachforderungen. Ohne Schreibrecht stehen die Wege gesperrt, der Grund darunter.
 
 ### Die Materialliste lesen
 
