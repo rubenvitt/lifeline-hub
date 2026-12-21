@@ -2396,7 +2396,7 @@ export const PREVIEWS: readonly PreviewSpec[] = [
     name: 'SeitenAnfang',
     title: 'Startfläche einer leeren Liste (Wege mit Zahl, Erwartetes)',
     group: 'Rückmeldung',
-    height: 1226,
+    height: 1208,
     source: 'components/SeitenAnfang.tsx',
     docAnchor: 'export function SeitenAnfang',
     styles: ['components/seitenAnfang.css', 'icons/icons.css'],

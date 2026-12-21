@@ -1,4 +1,4 @@
-<!-- @dsCard group="Rückmeldung" height=1226 -->
+<!-- @dsCard group="Rückmeldung" height=1208 -->
 <!doctype html>
 <html lang="de">
 <head>
@@ -1079,7 +1079,7 @@ html[data-dichte='kompakt'] .lfh-aufforderung-einzeilig .ant-table-cell [data-lf
   flex-wrap: wrap;
   align-items: center;
   gap: var(--lfh-luft-2) var(--lfh-luft-3);
-  padding: var(--lfh-luft-3) var(--lfh-luft-5);
+  padding: var(--lfh-luft-1) var(--lfh-luft-5);
   border-top: 1px solid var(--lfh-linie);
   background: var(--lfh-bedien-flaeche);
   color: var(--lfh-text);
@@ -1097,8 +1097,9 @@ html[data-dichte='kompakt'] .lfh-aufforderung-einzeilig .ant-table-cell [data-lf
   display: inline-flex;
   align-items: center;
   gap: var(--lfh-luft-1);
+  min-height: var(--lfh-zeilenhoehe);
   margin: 0 0 0 auto;
-  padding: var(--lfh-luft-1) 0;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--lfh-bedien-text);
@@ -1125,7 +1126,7 @@ html[data-dichte='kompakt'] .lfh-aufforderung-einzeilig .ant-table-cell [data-lf
     grid-template-areas: 'bild label meta';
     grid-template-rows: auto;
     align-items: center;
-    min-height: 0;
+    min-height: var(--lfh-zeilenhoehe);
     padding: var(--lfh-luft-3) var(--lfh-luft-4);
   }
   .lfh-anfang__meta {
@@ -1142,7 +1143,7 @@ html[data-dichte='kompakt'] .lfh-aufforderung-einzeilig .ant-table-cell [data-lf
     padding-inline: var(--lfh-luft-4);
   }
   .lfh-anfang__unterwegs {
-    padding: var(--lfh-luft-3) var(--lfh-luft-4);
+    padding: var(--lfh-luft-1) var(--lfh-luft-4);
   }
 }
 @media print {
