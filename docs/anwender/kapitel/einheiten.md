@@ -36,7 +36,8 @@ zuordnen dürfen Einsatzverwaltung und Führungspersonal.
    sie hineinkommen, je mit der Zahl dessen, was dafür bereitsteht.
 2. Einen Weg wählen:
    - **„Einheit aus Vorlage bilden“** steht mit der Zahl der Einheiten-Vorlagen, wenn es welche
-     gibt, und öffnet „Einheit bilden“ (Ablauf „Eine Einheit aus einer Vorlage bilden“).
+     gibt, und öffnet „Einheit bilden“ (Ablauf „Eine Einheit aus einer Vorlage bilden“). Gibt es
+     keine, steht an seiner Stelle **„Einheit ohne Vorlage bilden“**.
    - **„Personal disponieren“** mit der Zahl der verfügbaren Kräfte im Personalstamm öffnet
      „Personal disponieren“.
    - **„Fahrzeuge disponieren“** mit der Zahl der verfügbaren Fahrzeuge im Stamm öffnet

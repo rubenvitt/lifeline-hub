@@ -1950,6 +1950,15 @@ describe('KraefteuebersichtPage · Startfläche der leeren Tafel (LLH-2640)', ()
     ).toBeInTheDocument();
   });
 
+  it('ohne Vorlage steht „Einheit ohne Vorlage bilden“ und öffnet den Dialog', async () => {
+    server.use(http.get('/api/unit-templates', () => HttpResponse.json([])));
+    setup();
+    await screen.findByRole('button', { name: /^Personal disponieren 2/ });
+    expect(screen.queryByRole('button', { name: /^Einheit aus Vorlage bilden/ })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Einheit ohne Vorlage bilden' }));
+    expect(await screen.findByRole('dialog', { name: 'Einheit bilden' })).toBeInTheDocument();
+  });
+
   it('ohne Freigabe Fahrzeuge fehlt ihr Weg', async () => {
     vi.mocked(ladeModulFreigaben).mockResolvedValue(
       freigabenFixture({ fahrzeuge: { zugriff: false } }),

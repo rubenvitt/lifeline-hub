@@ -512,6 +512,7 @@ export default function KraefteuebersichtPage() {
     aktiv: anfangAktiv,
     inhalt: 'alle',
     onBilden: () => setBildenOffen(true),
+    ohneVorlage: true,
   });
   const stammQuery = useQuery({
     // Derselbe Schlüssel wie der Dialog „Personal disponieren“: ein Cache-Fach.

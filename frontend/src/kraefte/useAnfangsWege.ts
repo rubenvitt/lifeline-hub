@@ -66,12 +66,18 @@ export function useVorlagenWeg({
   aktiv,
   inhalt,
   onBilden,
+  ohneVorlage = false,
 }: {
   einsatzId: number;
   einsatz: EinsatzAnzeige | undefined;
   aktiv: boolean;
   inhalt: VorlagenInhalt;
   onBilden: () => void;
+  /**
+   * Ohne passende Vorlage steht statt der Kachel „Einheit ohne Vorlage bilden“ (der Dialog bildet
+   * auch ohne Vorlage; „Einheit bilden“ allein hieße wie der Kopfknopf). Für die Kräfte-Tafel, deren leerer Zustand diesen Weg schon vor LLH-2640 bot.
+   */
+  ohneVorlage?: boolean;
 }): VorlagenWeg {
   const sprungGesperrt = useSprungSperre(einsatzId);
   const frei = !sprungGesperrt('einheiten');
@@ -82,21 +88,25 @@ export function useVorlagenWeg({
   });
   const darf = darfImEinsatzSchreiben(einsatz, 'einheiten');
   const zahl = vorlagenQuery.data?.filter((v) => inhalt === 'alle' || v[inhalt].length > 0).length;
-  const steht = frei && (zahl ?? 1) > 0;
+  const mitVorlage = (zahl ?? 1) > 0;
+  const steht = frei && (mitVorlage || ohneVorlage);
+  const gesperrt = darf || !einsatz ? null : einsatzRechteGrund(einsatz, 'einheiten');
   return {
     bildbar: frei && darf,
-    einstiege: steht
-      ? [
-          {
-            label: 'Einheit aus Vorlage bilden',
-            icon: IconHierarchie,
-            zahl: zahl ?? null,
-            zahlWort: zahlWort(zahl, VORLAGEN_WORT[inhalt]),
-            onClick: onBilden,
-            gesperrt: darf || !einsatz ? null : einsatzRechteGrund(einsatz, 'einheiten'),
-          },
-        ]
-      : [],
+    einstiege: !steht
+      ? []
+      : mitVorlage
+        ? [
+            {
+              label: 'Einheit aus Vorlage bilden',
+              icon: IconHierarchie,
+              zahl: zahl ?? null,
+              zahlWort: zahlWort(zahl, VORLAGEN_WORT[inhalt]),
+              onClick: onBilden,
+              gesperrt,
+            },
+          ]
+        : [{ label: 'Einheit ohne Vorlage bilden', icon: IconHierarchie, onClick: onBilden, gesperrt }],
   };
 }
 
