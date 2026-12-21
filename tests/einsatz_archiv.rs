@@ -33,7 +33,7 @@ async fn spur(pool: &SqlitePool, aktion: &str) -> Vec<(String, Option<String>)> 
 
 /// Trägt einen Schlüssel über die Routen ein und besteht die Probe.
 async fn schluessel_eintragen(app: &axum::Router, admin: &str) -> age::x25519::Identity {
-    let identitaet = age::x25519::Identity::generate();
+    let identitaet = lifeline_hub::age_schluessel::neue_identitaet();
     let (s, v) = anfrage_json(
         app,
         "POST",
@@ -82,9 +82,10 @@ async fn schluessel_mit_probe_nur_fuer_admins_und_in_der_admin_spur() {
     assert_eq!(s, StatusCode::FORBIDDEN);
 
     // Ein privater Schlüssel wird abgewiesen.
-    let privat =
-        age::secrecy::ExposeSecret::expose_secret(&age::x25519::Identity::generate().to_string())
-            .to_string();
+    let privat = age::secrecy::ExposeSecret::expose_secret(
+        &lifeline_hub::age_schluessel::neue_identitaet().to_string(),
+    )
+    .to_string();
     let (s, v) = anfrage_json(
         &app,
         "POST",

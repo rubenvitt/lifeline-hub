@@ -126,7 +126,7 @@ pub async fn archivieren(
         .collect();
     let plaene = bauen::plane_bloecke(&offene, retention_bis.as_deref(), &jetzt_s);
 
-    let schluessel: Vec<age::x25519::Recipient> =
+    let schluessel: Vec<crate::age_schluessel::Empfaenger> =
         empfaenger.iter().map(|(r, _)| r.clone()).collect();
     let fingerabdruecke = serde_json::to_string(
         &empfaenger

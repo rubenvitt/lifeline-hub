@@ -308,7 +308,7 @@ async fn backup_download_mit_empfaenger_ist_verschluesselt() {
 
     let (db_dir, pool) = lifeline_hub::db::test_pool_datei().await;
     common::start_admin(&pool).await;
-    let identitaet = age::x25519::Identity::generate();
+    let identitaet = lifeline_hub::age_schluessel::neue_identitaet();
     let state = lifeline_hub::app::AppState {
         backup_empfaenger: lifeline_hub::backup::Empfaenger::neu(vec![identitaet.to_public()]),
         ..common::test_state(&pool, &lifeline_hub::live::LiveHub::new())
@@ -393,7 +393,7 @@ async fn backup_download_mit_empfaenger_ist_verschluesselt() {
 /// LLH-2187: Router auf einer Datenbank in einem eigenen Verzeichnis, damit sich prüfen lässt, ob
 /// neben ihr eine Kopie entstanden ist. Mit `empfaenger` verschlüsselt der Download.
 async fn app_mit_datei(
-    empfaenger: Option<age::x25519::Recipient>,
+    empfaenger: Option<lifeline_hub::age_schluessel::Empfaenger>,
 ) -> (tempfile::TempDir, sqlx::SqlitePool, axum::Router) {
     let (db_dir, pool, app, _sperre) = app_mit_datei_und_sperre(empfaenger).await;
     (db_dir, pool, app)
@@ -402,7 +402,7 @@ async fn app_mit_datei(
 /// Wie `app_mit_datei`, gibt zusätzlich die Download-Sperre des Routers heraus. Wer sie hält,
 /// sieht an 403 statt 503, dass eine Ablehnung vor `belegen()` und damit vor der Kopie fällt.
 async fn app_mit_datei_und_sperre(
-    empfaenger: Option<age::x25519::Recipient>,
+    empfaenger: Option<lifeline_hub::age_schluessel::Empfaenger>,
 ) -> (
     tempfile::TempDir,
     sqlx::SqlitePool,
@@ -492,7 +492,7 @@ async fn backup_mit_zweiter_org_ohne_empfaenger_ist_403() {
 /// LLH-2187: Mit Empfänger bleibt der Download an einer Mehr-Org-Instanz möglich, verschlüsselt.
 #[tokio::test]
 async fn backup_mit_zweiter_org_und_empfaenger_ist_verschluesselt() {
-    let identitaet = age::x25519::Identity::generate();
+    let identitaet = lifeline_hub::age_schluessel::neue_identitaet();
     let (_db_dir, pool, app) = app_mit_datei(Some(identitaet.to_public())).await;
     zweite_org_anlegen(&pool).await;
     let cookie = login_cookie(&app, "admin", "startpw12").await;

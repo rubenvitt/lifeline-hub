@@ -49,20 +49,20 @@ pub struct NeuerArchivEmpfaenger {
 
 /// Liest einen öffentlichen age-Schlüssel. Ein privater Schlüssel wird abgewiesen, ohne dass er
 /// in einer Meldung erscheint.
-pub fn lies_empfaenger(text: &str) -> Result<age::x25519::Recipient, AppError> {
+pub fn lies_empfaenger(text: &str) -> Result<crate::age_schluessel::Empfaenger, AppError> {
     let text = text.trim();
     if text.to_ascii_uppercase().starts_with("AGE-SECRET-KEY-") {
         return Err(AppError::Validation(
             "Das ist ein privater Schlüssel. Eingetragen wird nur der öffentliche (age1…).".into(),
         ));
     }
-    text.parse::<age::x25519::Recipient>()
+    text.parse::<crate::age_schluessel::Empfaenger>()
         .map_err(|_| AppError::Validation("Kein öffentlicher age-Schlüssel (age1…).".into()))
 }
 
 /// Fingerabdruck eines Empfängers: die ersten 16 Hex-Zeichen von SHA-256 über den Schlüssel, in
 /// Vierergruppen.
-pub fn fingerabdruck(empfaenger: &age::x25519::Recipient) -> String {
+pub fn fingerabdruck(empfaenger: &crate::age_schluessel::Empfaenger) -> String {
     let hash = Sha256::digest(empfaenger.to_string().as_bytes());
     let hex: String = hash.iter().take(8).map(|b| format!("{b:02x}")).collect();
     hex.as_bytes()
@@ -88,7 +88,7 @@ fn neuer_code() -> String {
 
 /// Verschlüsselt `code` an `empfaenger`, als ASCII-Armor.
 fn verschluessele_probe(
-    empfaenger: &age::x25519::Recipient,
+    empfaenger: &crate::age_schluessel::Empfaenger,
     code: &str,
 ) -> Result<String, AppError> {
     let intern = |e: std::io::Error| AppError::Internal(format!("Schlüsselprobe: {e}"));
@@ -313,7 +313,7 @@ pub async fn entfernen(
 pub async fn gepruefte(
     executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     org_id: i64,
-) -> Result<Vec<(age::x25519::Recipient, String)>, AppError> {
+) -> Result<Vec<(crate::age_schluessel::Empfaenger, String)>, AppError> {
     let zeilen: Vec<(String, String)> = sqlx::query_as(
         "SELECT empfaenger, fingerabdruck FROM org_archiv_empfaenger \
          WHERE org_id = ? AND geprueft_at IS NOT NULL ORDER BY id",

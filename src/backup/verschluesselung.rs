@@ -23,10 +23,10 @@ pub const AGE_ENDUNG: &str = ".age";
 /// Öffentliche Schlüssel, an die Sicherungen verschlüsselt werden. Leer: Sicherungen bleiben
 /// Klartext wie vor LFH-1002 (ELW-Betrieb ohne Schlüssel).
 #[derive(Clone, Debug, Default)]
-pub struct Empfaenger(Arc<[age::x25519::Recipient]>);
+pub struct Empfaenger(Arc<[crate::age_schluessel::Empfaenger]>);
 
 impl Empfaenger {
-    pub fn neu(schluessel: Vec<age::x25519::Recipient>) -> Self {
+    pub fn neu(schluessel: Vec<crate::age_schluessel::Empfaenger>) -> Self {
         Self(schluessel.into())
     }
 
@@ -272,7 +272,7 @@ pub(crate) mod tests {
     /// Ein frisches Schlüsselpaar: der Empfänger für die Sicherung, die Identitätsdatei für den
     /// Restore.
     pub(crate) fn schluesselpaar() -> (Empfaenger, Vec<u8>) {
-        let identitaet = age::x25519::Identity::generate();
+        let identitaet = crate::age_schluessel::neue_identitaet();
         let empfaenger = Empfaenger::neu(vec![identitaet.to_public()]);
         let datei = format!(
             "# erzeugt im Test\n{}\n",

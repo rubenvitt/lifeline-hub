@@ -37,10 +37,10 @@ rustls = { version = "0.23", default-features = false, features = ["std", "aws_l
 rustls-pki-types = { version = "1", features = ["std"] }
 # LAN-Entdeckung der Direktkopplung (LLH-1497, `src/instanz/entdeckung.rs`): mDNS/DNS-SD in
 # reinem Rust mit eigenem Thread, ohne Avahi/Bonjour. Ohne Vorgabe-Features (kein async über
-# flume, kein `log`); fest gepinnt. 0.22.0 war bei der Hebung (21.11.2026, LLH-1617) erst vier
-# Tage alt, auf ausdrücklichen Wunsch trotz der sonst geltenden Zwei-Wochen-Frist (Ausnahme nach
-# scripts/AGENTS.md, „Karenzzeit für Crates und Actions“).
-mdns-sd = { version = "=0.22.0", default-features = false }
+# flume, kein `log`); fest gepinnt, gehoben nur von Hand im Wochenbündel (0.22.1 am 21.12.2026,
+# LLH-2637, nach der Zwei-Wochen-Frist). 0.22.0 kam am 21.11.2026 (LLH-1617) auf ausdrücklichen
+# Wunsch vor Ablauf der Frist (Ausnahme nach scripts/AGENTS.md, „Karenzzeit für Crates und Actions“).
+mdns-sd = { version = "=0.22.1", default-features = false }
 # Eigene Netze der Schnittstellen, in denen allein eine Direktkopplung ihre Gegenstelle neu sucht
 # (LLH-2181, `entdeckung::eigene_netze`); kommt ohnehin über `mdns-sd`, deshalb dieselbe Version.
 if-addrs = "=0.15.0"
@@ -79,8 +79,10 @@ tokio-stream = { version = "0.1", features = ["sync"] }
 tempfile = "3"
 # Verschlüsselte Sicherungen (LFH-1002, `src/backup/verschluesselung.rs`): an öffentliche
 # X25519-Empfänger, der private Schlüssel liegt offline. Reines Rust, ohne Vorgabe-Features
-# (kein SSH, keine Plugins).
-age = { version = "0.12", default-features = false, features = ["armor"] }
+# (kein SSH, keine Plugins). Seit age 0.13 liegt X25519 hinter `legacy` (Ver- und Entschlüsseln,
+# `Identity::generate`, `FromStr` für Empfänger); die neuen Post-Quanten-Empfänger (`age::pq`)
+# nutzen wir noch nicht.
+age = { version = "0.13", default-features = false, features = ["armor", "legacy"] }
 # Ende-zu-Ende-Verschlüsselung für das Threema Gateway (LLH-2096, `adapter::threema::krypto`):
 # NaCl `crypto_box` (X25519, XSalsa20-Poly1305) für Nachrichten, `crypto_secretbox` für Dateiblobs.
 # RustCrypto, MIT/Apache, reines Rust; dieselben Versionen wie das Paket `threema-gateway`.
@@ -97,7 +99,7 @@ mime_guess = "2"
 # Schichtplan-Datei einlesen (LLH-1556, `src/abloesung/schichtplan/uebernahme/datei.rs`): liest
 # XLSX, reines Rust (zip, quick-xml), ohne Vorgabe-Features; Datumszellen rechnet der Leser selbst
 # aus der Seriennummer, darum ohne `dates`.
-calamine = { version = "0.39", default-features = false }
+calamine = { version = "0.40", default-features = false }
 # Vor dem Lesen die entpackte Größe der XLSX-Teile prüfen (Zip-Bombe): dieselbe Version, die
 # calamine mitbringt, nur mit `deflate`.
 zip = { version = "9", default-features = false, features = ["deflate"] }

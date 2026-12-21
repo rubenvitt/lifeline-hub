@@ -169,7 +169,7 @@ pub async fn neu_bauen(
                 .into(),
         ));
     }
-    let schluessel_neu: Vec<age::x25519::Recipient> =
+    let schluessel_neu: Vec<crate::age_schluessel::Empfaenger> =
         empfaenger.iter().map(|(r, _)| r.clone()).collect();
     let fingerabdruecke = serde_json::to_string(
         &empfaenger
