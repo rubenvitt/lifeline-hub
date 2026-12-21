@@ -1,3 +1,17 @@
+## [1.0.0-alpha.249](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.248...v1.0.0-alpha.249) (2026-12-21)
+
+### Lagekarte
+
+- Der Kartendienst erkennt jetzt das Ergebnis des seit dem 10. November verwendeten Planetiler-Abbilds. Bisher galt jeder Kartenbau als gescheitert, obwohl die Karte fertig war. Kartenupload, Manifest und Adressindex blieben deshalb aus, und die fertigen Karten lagen ungenutzt im Volume. Der Kartenbau läuft nun wieder vollständig durch, und auch das Aufräumen alter Kartenstände berücksichtigt die neue Benennung.
+
+### Kommunikation
+
+- Sicherheitsupdate der Matrix-Komponenten (matrix-sdk 0.20.1). Es schließt sechs Sicherheitshinweise (RUSTSEC-2026-0699 bis -0704):
+  - Nachrichten konnten in einem neu angelegten verschlüsselten Raum unverschlüsselt bleiben.
+  - Verifikation und Cross-Signing waren über einen bösartigen Homeserver angreifbar.
+
+  Das Update wird für alle Installationen empfohlen, die Matrix-Kommunikation nutzen.
+
 ## [1.0.0-alpha.248](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.247...v1.0.0-alpha.248) (2026-12-21)
 
 ### Wichtige Änderungen
