@@ -64,7 +64,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
     "fake-indexeddb": "^6.2.9",
-    "fast-check": "^4.11.0",
+    "fast-check": "^5.0.1",
     "jsdom": "31.3.0",
     "msw": "^3.0.12",
     "oxc-parser": "0.163.0",
