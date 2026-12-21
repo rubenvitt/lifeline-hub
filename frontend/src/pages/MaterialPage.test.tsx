@@ -543,7 +543,7 @@ describe('MaterialPage', () => {
       'true',
     );
     await userEvent.click(screen.getByRole('link', { name: 'Zu Einsatz 2' }));
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     expect(screen.getByRole('radio', { name: 'Nach Ort' })).toHaveAttribute('aria-checked', 'true');
   });
 
@@ -935,12 +935,12 @@ describe('MaterialPage · Datenzustände', () => {
   it('gescheiterte Dispositionsliste: Fehler statt Leertext', async () => {
     zeige(http.get('/api/incidents/1/material', () => new HttpResponse(null, { status: 500 })));
     expect(await screen.findByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
-    expect(screen.queryByText('Noch kein Material disponiert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Noch kein Material im Einsatz')).not.toBeInTheDocument();
   });
 
   it('leere Dispositionsliste: Leertext und KEIN Fehler', async () => {
     zeige();
-    expect(await screen.findByText('Noch kein Material disponiert')).toBeInTheDocument();
+    expect(await screen.findByText('Noch kein Material im Einsatz')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
   });
 
@@ -968,7 +968,7 @@ describe('MaterialPage · Datenzustände', () => {
 
   it('gescheiterter Stamm-Pool: das Auswahlfeld nennt den Ausfall statt „Kein Material im Dienst"', async () => {
     zeige(http.get('/api/material', () => new HttpResponse(null, { status: 500 })));
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     await openMaterialAuswahl();
     expect(
       await screen.findByText('Materialliste konnte nicht geladen werden'),
@@ -978,7 +978,7 @@ describe('MaterialPage · Datenzustände', () => {
 
   it('Partnerhälfte: leerer Stamm-Pool behält „Kein Material im Dienst"', async () => {
     zeige();
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     await openMaterialAuswahl();
     expect(await screen.findByText('Kein Material im Dienst')).toBeInTheDocument();
     expect(screen.queryByText('Materialliste konnte nicht geladen werden')).not.toBeInTheDocument();
@@ -1003,7 +1003,7 @@ describe('MaterialPage · Datenzustände', () => {
       expect(
         await screen.findByText('Disponiertes Material konnte nicht geladen werden'),
       ).toBeInTheDocument();
-      expect(screen.queryByText('Noch kein Material disponiert')).toBeNull();
+      expect(screen.queryByText('Noch kein Material im Einsatz')).toBeNull();
     });
   });
 });
@@ -1301,7 +1301,7 @@ describe('MaterialPage · Demo-Marke', () => {
       }),
     );
     zeige([], [stamm(2, 'Demo-Decke', true), stamm(1, 'Echte Decke', false)]);
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     await openMaterialAuswahl();
     await screen.findByText('Echte Decke (Betreuung)');
     const eintraege = [
@@ -1402,7 +1402,7 @@ describe('MaterialPage · Disponieren im Dialog (LFH-983)', () => {
 
   it('der Kopf trägt Knöpfe, kein Auswahl- und kein Mengenfeld', async () => {
     const { container } = zeige();
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     expect(within(kopf(container)).queryByRole('combobox')).toBeNull();
     expect(within(kopf(container)).queryByRole('spinbutton')).toBeNull();
     expect(
@@ -1414,7 +1414,7 @@ describe('MaterialPage · Disponieren im Dialog (LFH-983)', () => {
 
   it('der Dialog hat Material und Menge, den Absende-Knopf im Formular', async () => {
     zeige();
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     await userEvent.click(screen.getByRole('button', { name: 'Material disponieren' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('combobox', { name: 'Material' })).toBeInTheDocument();
@@ -1427,7 +1427,7 @@ describe('MaterialPage · Disponieren im Dialog (LFH-983)', () => {
 
   it('ohne Material meldet die Prüfung den Grund und sendet nichts', async () => {
     const { gesendet } = zeige();
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     await userEvent.click(screen.getByRole('button', { name: 'Material disponieren' }));
     const dialog = await screen.findByRole('dialog');
     const knopf = within(dialog).getByRole('button', { name: 'Disponieren' });
@@ -1439,7 +1439,7 @@ describe('MaterialPage · Disponieren im Dialog (LFH-983)', () => {
 
   it('sendet Material und Menge aus dem Dialog', async () => {
     const { gesendet } = zeige();
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     await openMaterialAuswahl();
     await userEvent.click(await screen.findByText('Wolldecke (Betreuung)'));
     const dialog = screen.getByRole('dialog');
@@ -1452,7 +1452,7 @@ describe('MaterialPage · Disponieren im Dialog (LFH-983)', () => {
 
   it('ein Gerät steht je Stück im Einsatz: die Menge bleibt 1 und gesperrt (LLH-1224 D2)', async () => {
     const { gesendet } = zeige();
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     await openMaterialAuswahl();
     await userEvent.click(await screen.findByText('Wolldecke (Betreuung)'));
     const dialog = screen.getByRole('dialog');
@@ -1471,7 +1471,7 @@ describe('MaterialPage · Disponieren im Dialog (LFH-983)', () => {
 
   it('der Ort ist das dritte Feld, geht als Ort-Feld mit und bleibt im Serienlauf stehen (LLH-1225 D7)', async () => {
     const { gesendet } = zeige();
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     await openMaterialAuswahl();
     await userEvent.click(await screen.findByText('Wolldecke (Betreuung)'));
     const dialog = screen.getByRole('dialog');
@@ -2695,7 +2695,7 @@ describe('MaterialPage · Rückfrage bei geänderter Inline-Angabe (LLH-1468)', 
       }),
     );
     await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/2/material'));
-    expect(await screen.findByText('Noch kein Material disponiert')).toBeInTheDocument();
+    expect(await screen.findByText('Noch kein Material im Einsatz')).toBeInTheDocument();
   });
 
   it('ohne Änderung wechselt die Route still', async () => {
@@ -2706,7 +2706,7 @@ describe('MaterialPage · Rückfrage bei geänderter Inline-Angabe (LLH-1468)', 
 
     await userEvent.click(screen.getByRole('link', { name: 'Zu Einsatz 2' }));
     await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/2/material'));
-    expect(await screen.findByText('Noch kein Material disponiert')).toBeInTheDocument();
+    expect(await screen.findByText('Noch kein Material im Einsatz')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: RUECKFRAGE })).toBeNull();
   });
 });
@@ -2769,5 +2769,170 @@ describe('MaterialPage · Gruppierung in der Adresse (LLH-1826)', () => {
   it('?gruppierung=status gruppiert nach Status', async () => {
     render(einsatzAktiv, [em], [], {}, '/einsaetze/1/material?gruppierung=status');
     expect(await screen.findByRole('radio', { name: 'Nach Status' })).toBeChecked();
+  });
+});
+
+/**
+ * Startfläche der leeren Liste (LLH-2640, Variante A): die Wege, die die Liste im Einsatz füllen,
+ * je mit der Zahl aus einer vorhandenen Quelle; keine Suche, keine Spaltenköpfe, keine Nullen.
+ */
+describe('MaterialPage · Startfläche der leeren Liste (LLH-2640)', () => {
+  const lagerPosten = (id: number, bezeichnung: string) => ({
+    id,
+    bezeichnung,
+    kategorie: 'Betreuung',
+    bestandsnummer: null,
+    traegerorganisation: null,
+    standort: null,
+    bemerkung: null,
+    dienststatus: 'in_dienst',
+    angelegt_at: '2026-05-26 09:00:00',
+    ist_demo: false,
+    art: 'verbrauchsgut',
+  });
+  const vorlage = (id: number, name: string, material: unknown[]) => ({
+    id,
+    name,
+    material,
+    fahrzeuge: [],
+    personal: [],
+    aktiv: true,
+    ist_demo: false,
+    sortier: id,
+    typ_id: 1,
+    typ_label: 'Gruppe',
+    soll_eigen: false,
+    quali_soll_eigen: false,
+  });
+  const erwarteteNf = (id: number, status: string) => ({
+    id,
+    einsatz_id: 1,
+    art: 'Feldbetten',
+    anzahl: 20,
+    status,
+    einheit_ids: [],
+    material_ids: [],
+    zusage_rufnamen: [],
+    eintreffen_erwartet_at: null,
+    ziel_br_id: null,
+    ziel_abschnitt_id: null,
+    ziel_text: null,
+  });
+
+  function zeige(
+    einsatz = einsatzAktiv,
+    {
+      vorlagen = [
+        vorlage(1, 'Betreuungsgruppe', [{ material_id: 1, menge: 10 }]),
+        vorlage(2, 'Sanitätstrupp', []),
+      ],
+      nachforderungen = [] as unknown[],
+    } = {},
+  ) {
+    server.use(
+      meHandler(admin),
+      http.get('/api/incidents/1', () => HttpResponse.json(einsatz)),
+      http.get('/api/incidents/1/material', () => HttpResponse.json([])),
+      http.get('/api/material', () =>
+        HttpResponse.json([lagerPosten(1, 'Wolldecke'), lagerPosten(2, 'Feldbett')]),
+      ),
+      http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
+      http.get('/api/unit-templates', () => HttpResponse.json(vorlagen)),
+      http.get('/api/incidents/1/resource-requests', () => HttpResponse.json(nachforderungen)),
+    );
+    return renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/material" element={<MaterialPage />} />
+        <Route path="/einsaetze/:id/nachforderungen" element={<p>Nachforderungen-Seite</p>} />
+      </Routes>,
+      { route: '/einsaetze/1/material', datenRouter: true },
+    );
+  }
+
+  it('zeigt die Wege mit Zahlen statt Suche, Spaltenköpfen und Nullen', async () => {
+    const { container } = zeige();
+    expect(
+      await screen.findByRole('heading', { name: 'Noch kein Material im Einsatz' }),
+    ).toBeInTheDocument();
+    const lager = await screen.findByRole('button', {
+      name: 'Aus dem Lager disponieren 2 Posten verfügbar',
+    });
+    expect(lager).toBeEnabled();
+    expect(
+      await screen.findByRole('button', {
+        name: 'Einheit aus Vorlage bilden 1 Vorlage mit Beladung',
+      }),
+    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Ad-hoc erfassen' })).toBeEnabled();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('columnheader')).toBeNull();
+    expect(screen.queryByText(/einsatzbereit/)).toBeNull();
+    expect(container.querySelector('[data-lfh="material-verdichtung"]')).toBeNull();
+    // Kein Band ohne Erwartetes.
+    expect(container.querySelector('[data-lfh="seiten-anfang-unterwegs"]')).toBeNull();
+  });
+
+  it('ohne Vorlage mit Beladung fehlt der Weg über die Vorlage', async () => {
+    zeige(einsatzAktiv, { vorlagen: [vorlage(2, 'Sanitätstrupp', [])] });
+    await screen.findByRole('button', { name: 'Aus dem Lager disponieren 2 Posten verfügbar' });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Einheit aus Vorlage bilden/ })).toBeNull(),
+    );
+  });
+
+  it('„Aus dem Lager disponieren“ öffnet den Dialog „Material disponieren“', async () => {
+    zeige();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Aus dem Lager disponieren 2 Posten verfügbar' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('combobox', { name: 'Material' })).toBeInTheDocument();
+  });
+
+  it('„Ad-hoc erfassen“ öffnet die Ad-hoc-Erfassung', async () => {
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ad-hoc erfassen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Bezeichnung')).toBeInTheDocument();
+  });
+
+  it('„Einheit aus Vorlage bilden“ öffnet „Einheit bilden“', async () => {
+    zeige();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Einheit aus Vorlage bilden 1 Vorlage mit Beladung',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Einheit bilden')).toBeInTheDocument();
+  });
+
+  it('erwartete Nachforderungen stehen im Band, sein Knopf führt zu den Nachforderungen', async () => {
+    zeige(einsatzAktiv, {
+      nachforderungen: [
+        erwarteteNf(4, 'unterwegs'),
+        erwarteteNf(5, 'zugesagt'),
+        erwarteteNf(6, 'angefordert'),
+        erwarteteNf(7, 'eingetroffen'),
+      ],
+    });
+    const band = await waitFor(() => {
+      const b = document.querySelector<HTMLElement>('[data-lfh="seiten-anfang-unterwegs"]');
+      expect(b).not.toBeNull();
+      return b as HTMLElement;
+    });
+    expect(band).toHaveTextContent('2 Nachforderungen erwartet');
+    await userEvent.click(within(band).getByRole('button', { name: 'Eintreffen buchen' }));
+    expect(await screen.findByText('Nachforderungen-Seite')).toBeInTheDocument();
+  });
+
+  it('ohne Schreibrecht stehen alle Kacheln gesperrt, der Grund einmal darunter', async () => {
+    zeige({ ...einsatzAktiv, status: 'abgeschlossen' as const });
+    const lager = await screen.findByRole('button', { name: /Aus dem Lager disponieren/ });
+    expect(lager).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Ad-hoc erfassen' })).toBeDisabled();
+    const grundId = lager.getAttribute('aria-describedby');
+    expect(grundId).toBeTruthy();
+    expect(document.getElementById(grundId!)).toHaveTextContent('Einsatz abgeschlossen');
   });
 });

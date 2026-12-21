@@ -1212,6 +1212,53 @@ describe('Datensicht · Filteretikett und Leerzustand (LFH-967)', () => {
   });
 });
 
+describe('Datensicht · Startfläche der leeren Gesamtmenge (LLH-2640)', () => {
+  const anfang = <p>Startfläche</p>;
+
+  it.each([390, 1366])(
+    'leer: die Startfläche ersetzt Werkzeugzeile, Spaltenköpfe und leerText — %i px',
+    (breite) => {
+      setzeViewportBreite(breite);
+      rendere({
+        daten: [],
+        leerText: 'Noch keine Fahrzeuge disponiert',
+        suche: { platzhalter: 'Suche' },
+        anfang,
+        vorDenZeilen: <p>Kurzeingabe</p>,
+      });
+      expect(screen.getByText('Startfläche')).toBeInTheDocument();
+      expect(screen.getByText('Kurzeingabe')).toBeInTheDocument();
+      expect(screen.queryByRole('searchbox')).toBeNull();
+      expect(screen.queryByRole('columnheader')).toBeNull();
+      expect(screen.queryByText('Noch keine Fahrzeuge disponiert')).toBeNull();
+      // Die Region der Sicht bleibt, die Fläche liegt im Freiraum des Zuflusses.
+      const region = screen.getByRole('region', { name: 'Fahrzeuge im Einsatz' });
+      expect(within(region).getByText('Startfläche').closest('[data-zufluss-frei]')).not.toBeNull();
+    },
+  );
+
+  it('mit Zeilen steht die Liste, nicht die Startfläche', () => {
+    setzeViewportBreite(1366);
+    rendere({ anfang, suche: { platzhalter: 'Suche' } });
+    expect(screen.queryByText('Startfläche')).toBeNull();
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
+  });
+
+  it('beim Laden steht keine Startfläche', () => {
+    setzeViewportBreite(1366);
+    rendere({ daten: [], ladend: true, anfang });
+    expect(screen.queryByText('Startfläche')).toBeNull();
+  });
+
+  it('leert erst die Suche die Sicht, bleibt es beim Filter-Leerzustand', () => {
+    setzeViewportBreite(1366);
+    rendere({ anfang, suche: { platzhalter: 'Suche' } });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'gibt es nicht' } });
+    expect(screen.getByText('Keine Treffer für die gewählten Filter')).toBeInTheDocument();
+    expect(screen.queryByText('Startfläche')).toBeNull();
+  });
+});
+
 describe('Datensicht · Aufklappbereich (LFH-676)', () => {
   /**
    * Ein beschrifteter Auslöser mit der Zeilenkennung im Namen, in BEIDEN Zweigen gleich. Der
