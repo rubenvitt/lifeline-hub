@@ -29,11 +29,11 @@ Wikipedia-Wichtigkeit.
 | --- | --- |
 | Adresse | `https://geocoder.rubeen.dev`, Traefik mit Let's Encrypt hinter dem Cloudflare-Proxy (wie `karten.rubeen.dev`) |
 | Daten | Geofabrik-Auszüge der zehn Länder, gemeinsam importiert, je Land ein eigener Update-Stand (Nominatim „Importing multiple regions“) |
-| Updates | täglich um 02:30 (Timer `nominatim-update` des Servers) mit den Geofabrik-Diffs je Land, danach Indexierung; der Stand eines Landes rückt erst vor, wenn sein Diff eingespielt ist. Kein Neuimport, keine Ausfallzeit; die Daten sind höchstens einen Tag alt. |
+| Updates | täglich um 02:30 (Timer `nominatim-update` des Servers) mit den Geofabrik-Diffs je Land, danach Indexierung; der Stand eines Landes rückt erst vor, wenn sein Diff eingespielt ist, und der Datenstand des Dienstes ist der des Landes, das am weitesten zurückliegt. Kein Neuimport, keine Ausfallzeit; die Daten sind höchstens einen Tag alt. |
 | Überwachung | Checkmk-Dienste für den letzten Update-Lauf und das Datenalter aus `/status` (Warnung ab 3, kritisch ab 7 Tagen) |
 | Zugang | ohne Schlüssel (der Hub schickt keinen mit), Ratenbremse je Client-IP am Traefik (5 je Sekunde, Spitze 20, IPv6 je /64), darüber 429; Antworten mit `Cache-Control: no-store`, damit Cloudflare keine Suchtexte zwischenspeichert |
-| Sicherung | keine: die Datenbank lässt sich aus den Auszügen neu aufbauen (Neuimport 1–2 Tage) |
-| Platte | Datenbank mit Update-Tabellen in der Größenordnung von 300–400 GB, davon 116 GB Flatnode-Datei; ein Wächter bricht den Import ab, wenn auf dem Server weniger als 120 GB frei bleiben |
+| Sicherung | keine: die Datenbank lässt sich aus den Auszügen neu aufbauen (Neuimport rund 16 h plus Download der Auszüge, am 20.12.2026 zusammen knapp ein Tag) |
+| Platte | Datenbank mit Update-Tabellen 375 GB (Stand 21.12.2026), ohne Flatnode-Datei; ein Wächter bricht den Import ab, wenn auf dem Server weniger als 120 GB frei bleiben |
 
 Ein Lifeline-Server schickt seine Abrufe wie an jeden Geocoder mit Kennung im User-Agent
 (`LifelineHub-Geocoder/<Version> (+…; <Kontakt>)`, LLH-1547) und höchstens einem Abruf je Sekunde.
@@ -48,7 +48,7 @@ zurück: Die Organisation hat einen bestimmten Dienst gewählt, ein Rückfall sc
 Suchtexte an einen Dritten.
 
 Während eines Neuimports (nur nach Datenverlust oder einem Nominatim-Major-Update) ist der Dienst
-bis zu zwei Tage nicht erreichbar. Wer in dieser Zeit suchen muss, trägt vorübergehend
+rund einen Tag nicht erreichbar. Wer in dieser Zeit suchen muss, trägt vorübergehend
 `https://nominatim.openstreetmap.org` ein oder leert das Feld.
 
 ## Prüfen
