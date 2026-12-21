@@ -51,7 +51,8 @@
       "wetter-pegel",
       "lagemeldungen",
       "lagebild",
-      "lageberichte"
+      "lageberichte",
+      "karte-ohne-einsatz"
     ],
     "kommunikation": [
       "meldungen",
@@ -83,6 +84,7 @@
       "geraet-verpflegung",
       "lagemonitor",
       "helfer-anmelden",
+      "helfer-alarmieren",
       "sichtung-helfer-app"
     ],
     "vernetzung": [
