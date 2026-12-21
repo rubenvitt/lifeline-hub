@@ -102,11 +102,19 @@ if ! git rev-parse -q --verify "$ZIEL_REF" > /dev/null; then
   anlegen
 fi
 
-# Steht das Ziel noch genau auf dem Tag-Commit, hat es nie ein Gate gesehen (frühere Fassung
-# dieses Skripts, die den Tag-Commit selbst gepusht hat): den Anlage-Commit nachreichen. Ein
-# Fast-Forward, also ohne Force.
-if [ "$(git rev-parse "$ZIEL_REF")" = "$QUELLE" ]; then
-  melde "$ZIEL steht genau auf $TAG und hat noch kein Gate gesehen; der Anlage-Commit folgt."
+# Steht das Ziel noch auf einem Alpha-Tag-Commit (frühere Fassung dieses Skripts, die den
+# Tag-Commit selbst gepusht hat), hat es nie ein Gate und nie ein eigenes Release gesehen. Ist
+# dieser Commit in der Quelle enthalten (derselbe Tag oder ein neuerer), wird das Ziel neu
+# angelegt: Anlage-Commit über der Quelle, ein Fast-Forward, also ohne Force. So geschehen am
+# 21.12.2026: beta stand auf alpha.248, die Beta kam erst mit einem neueren Tag (LLH-1551).
+ziel_version_von() { # <ref>
+  git show "$1:Cargo.toml" | awk '
+    /^\[/ { im = ($0 == "[workspace.package]") }
+    im && /^version[[:space:]]*=/ { gsub(/^version[[:space:]]*=[[:space:]]*"|".*$/, ""); print; exit }'
+}
+if git merge-base --is-ancestor "$ZIEL_REF" "$QUELLE" \
+    && case "$(ziel_version_von "$ZIEL_REF")" in *-alpha.*) true ;; *) false ;; esac; then
+  melde "$ZIEL steht auf einem Alpha-Stand ohne eigenes Release; es entsteht neu auf $TAG."
   anlegen
 fi
 
@@ -117,9 +125,7 @@ if git merge-base --is-ancestor "$QUELLE" "$ZIEL_REF"; then
 fi
 
 # Version des Ziels aus `[workspace.package]`, der einzigen Stelle der Anwendungsversion.
-ZIEL_VERSION="$(git show "$ZIEL_REF:Cargo.toml" | awk '
-  /^\[/ { im = ($0 == "[workspace.package]") }
-  im && /^version[[:space:]]*=/ { gsub(/^version[[:space:]]*=[[:space:]]*"|".*$/, ""); print; exit }')"
+ZIEL_VERSION="$(ziel_version_von "$ZIEL_REF")"
 if [ -z "$ZIEL_VERSION" ]; then
   melde "FEHLER: keine Version in [workspace.package] von $ZIEL gefunden."
   exit 1

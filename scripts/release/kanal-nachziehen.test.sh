@@ -144,6 +144,15 @@ git -C "$KLON" fetch -q origin "+refs/heads/beta:refs/remotes/origin/beta"
 pruefe "beta auf dem Tag-Commit wird nachgereicht" "ergebnis=angelegt" "$(lauf v1.0.0-alpha.2)"
 pruefe "nachgereichter Anlage-Commit über alpha.2" "$(git -C "$KLON" rev-parse 'v1.0.0-alpha.2^{commit}')" "$(git --git-dir="$REMOTE" rev-parse beta^)"
 
+# 2b — Steht beta auf einem ÄLTEREN Tag-Commit (alpha.1, nie ein Gate, nie ein Release), entsteht
+#      beta neu auf dem neueren Tag, als Fast-Forward ohne Force (21.12.2026: beta auf alpha.248,
+#      die Beta kam mit einem neueren Tag, LLH-1551).
+git --git-dir="$REMOTE" update-ref refs/heads/beta "$(git -C "$KLON" rev-parse 'v1.0.0-alpha.1^{commit}')"
+git -C "$KLON" fetch -q origin "+refs/heads/beta:refs/remotes/origin/beta"
+pruefe "beta auf älterem Tag-Commit entsteht neu" "ergebnis=angelegt" "$(lauf v1.0.0-alpha.2)"
+pruefe "neuer Anlage-Commit über alpha.2" "$(git -C "$KLON" rev-parse 'v1.0.0-alpha.2^{commit}')" "$(git --git-dir="$REMOTE" rev-parse beta^)"
+pruefe "Version auf beta ist die von alpha.2" 1 "$(remote_datei Cargo.toml | grep -c '^version = "1.0.0-alpha.2"$')"
+
 # 3 — Derselbe Tag noch einmal: nichts zu tun.
 pruefe "derselbe Tag ist aktuell" "ergebnis=aktuell" "$(lauf v1.0.0-alpha.2)"
 
