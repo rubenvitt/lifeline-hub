@@ -415,6 +415,27 @@ describe('Loeschersuchen', () => {
     ).toBeInTheDocument();
   });
 
+  it('Archiv in der Karenz: Wege des Klartexts, der Einsatz-Weg löscht das Archiv (LLH-2635)', async () => {
+    server.use(http.get(`${BASIS}/redaction-requests`, () => HttpResponse.json([])));
+    renderMitProviders(
+      <Loeschersuchen einsatzId={7} akte={{ ...akte('vorgemerkt'), archiv: ARCHIV }} />,
+    );
+    const knopf = await screen.findByRole('button', {
+      name: 'Einsatz schwärzen und Archiv löschen',
+    });
+    expect(screen.getByRole('button', { name: 'Person suchen und schwärzen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Person per Kennung schwärzen' })).toBeNull();
+    await userEvent.setup().click(knopf);
+    const rueckfrage = await screen.findByRole('dialog', {
+      name: 'Löschersuchen: Einsatz E-2026-0007',
+    });
+    expect(
+      within(rueckfrage).getByText(
+        /Schwärzt alle personenbezogenen Angaben und löscht alle Blöcke/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('Archivierter Einsatz: ohne geladene Antragsliste kein Einsatz-Weg', async () => {
     server.use(
       http.get(`${BASIS}/redaction-requests`, () =>

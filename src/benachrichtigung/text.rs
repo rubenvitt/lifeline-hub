@@ -68,6 +68,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::AufbewahrungOhneFrist => "Einsatz ohne Aufbewahrungsfrist",
         BenachrichtigungArt::EinsatzleitungNotweg => "Weitere Einsatzverwaltung im Notweg bestimmt",
         BenachrichtigungArt::BruchstelleOffen => "Änderungen nicht übernommen",
+        BenachrichtigungArt::EinsatzArchiviert => "Einsatz archiviert",
     }
 }
 
@@ -903,6 +904,9 @@ async fn bilden_markiert(
         BenachrichtigungArt::FuehrungAngefragt | BenachrichtigungArt::FuehrungUngueltig
     ) {
         format!("/einsaetze/{einsatz_id}/einsatzdaten?paneel=fuehrung")
+    } else if art == BenachrichtigungArt::EinsatzArchiviert {
+        // Prüfen und Herunterladen gehen in der Archivakte (LLH-2635), wie `archivAktePfad`.
+        format!("/admin/aufbewahrung/{einsatz_id}")
     } else if art == BenachrichtigungArt::AufbewahrungOhneFrist {
         // Die Frist trägt der Einsatz selbst ein (LLH-2277), wie `einsatzEinstellungenPfad`.
         format!("/einsaetze/{einsatz_id}/einstellungen/aufbewahrung")

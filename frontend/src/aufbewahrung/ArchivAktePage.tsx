@@ -553,6 +553,7 @@ function AkteInhalt({
             einsatzId={einsatzId}
             kennung={kopf.einsatznummer_intern ?? `#${einsatzId}`}
             archiv={akte.archiv}
+            schwaerzungAm={kopf.geschwaerzt_at ? null : akte.karenz_ende}
           />
         )}
 
@@ -600,6 +601,7 @@ function AkteInhalt({
         <WiederherstellenDialog
           einsatzId={einsatzId}
           einsatzLabel={label}
+          archiviert={akte.archiv != null}
           onSchliessen={() => setWiederherstellenOffen(false)}
         />
       )}

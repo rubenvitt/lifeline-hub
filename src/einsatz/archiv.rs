@@ -1,7 +1,10 @@
 //! Archiv am Ende der Nachbereitung (LLH-1494, K1, K3, K6, design.md D9).
 //!
 //! Die verwahrende Instanz legt einen abgeschlossenen Einsatz am Ende seiner Nachbereitung als
-//! age-verschlüsselte Blöcke ab und schwärzt danach ihren Klartext, ohne Karenz. Verwahrend ist
+//! age-verschlüsselte Blöcke ab und merkt ihn zur Löschung vor. Den Klartext schwärzt erst Phase B
+//! nach der Karenz (LLH-2635, ADR-0189): bis dahin lässt sich das Archiv prüfen und der Einsatz
+//! wiederherstellen; Löschersuchen vollzieht in dieser Zeit [`karenz`] ohne Archiv-Schlüssel.
+//! Verwahrend ist
 //! eine Instanz, deren Org sich bei keiner anderen meldet: der Hub, oder ein ELW ohne Kopplung. Ein
 //! ELW, der sich meldet, übergibt den Einsatz stattdessen dem Hub (Teil 1, `instanz::spiegel`).
 //!
@@ -15,6 +18,7 @@
 
 pub mod bauen;
 pub mod einspielen;
+pub mod karenz;
 pub mod loeschersuchen;
 pub mod personen;
 pub use bauen::zwischendateien_aufraeumen;
@@ -78,7 +82,7 @@ async fn ist_faellig(
     .await?)
 }
 
-async fn stand(
+pub(super) async fn stand(
     conn: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     einsatz_id: i64,
 ) -> Result<Option<i64>, AppError> {
@@ -90,10 +94,10 @@ async fn stand(
     )
 }
 
-/// Archiviert einen fälligen Einsatz und schwärzt ihn (IRREVERSIBEL für den Klartext). Die Blöcke
-/// entstehen außerhalb der Schreibsperre; Ablage und Schwärzung folgen in einer Transaktion, die
-/// prüft, dass sich der Einsatz inzwischen nicht geändert hat. `false` = nichts zu tun oder
-/// inzwischen geändert (der nächste Lauf baut neu).
+/// Archiviert einen fälligen Einsatz und merkt ihn zur Löschung vor (LLH-2635); geschwärzt wird
+/// er nach der Karenz in Phase B. Die Blöcke entstehen außerhalb der Schreibsperre; Ablage und
+/// Vormerkung folgen in einer Transaktion, die prüft, dass sich der Einsatz inzwischen nicht
+/// geändert hat. `false` = nichts zu tun oder inzwischen geändert (der nächste Lauf baut neu).
 pub async fn archivieren(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -143,8 +147,17 @@ pub async fn archivieren(
     drop(voll);
 
     let etb_startwert = super::einstellungen::etb_startwert(pool, einsatz_id).await?;
-    let grund = format!(
-        "Nachbereitung abgelaufen; archiviert in {} {} an {} {}",
+    // Das Ende der Karenz in Zone und Darstellung des Einsatzes (LLH-1540), mit Zeitstellen-Beilage
+    // (LLH-2434).
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
+        .await?
+        .mit_stellen();
+    let karenz_ende = super::retention::karenz_ende(Some(&jetzt_s))
+        .ok_or_else(|| AppError::Internal(format!("Archiv: Karenzende zu {jetzt_s}")))?;
+    let text = format!(
+        "Nachbereitung abgelaufen — archiviert in {} {} an {} {}. Der Einsatz ist zur Löschung \
+         vorgemerkt; die unwiderrufliche PII-Schwärzung folgt nach der Karenz am {}. Bis dahin \
+         lässt sich das Archiv prüfen und der Einsatz wiederherstellen.",
         bloecke.len(),
         if bloecke.len() == 1 {
             "Block"
@@ -156,7 +169,8 @@ pub async fn archivieren(
             "Archiv-Schlüssel"
         } else {
             "Archiv-Schlüssel der Organisation"
-        }
+        },
+        stil.zeitpunkt_text(&karenz_ende)
     );
     let archiviert = crate::write_retry!(pool, |conn| {
         if stand(&mut *conn, einsatz_id).await? != stand_vorher
@@ -164,12 +178,12 @@ pub async fn archivieren(
         {
             return Ok(false);
         }
-        if !super::repo::schwaerze_nach_archiv_tx(
+        if !super::repo::vormerken_nach_archiv_tx(
             &mut *conn,
             einsatz_id,
             etb_startwert,
             &jetzt_s,
-            &grund,
+            &text,
         )
         .await?
         {
@@ -198,11 +212,44 @@ pub async fn archivieren(
         tracing::warn!(
             einsatz_id,
             bloecke = bloecke.len(),
-            "Purge Phase N: Einsatz archiviert und geschwärzt (Nachbereitung abgelaufen)"
+            "Purge Phase N: Einsatz archiviert und vorgemerkt (Nachbereitung abgelaufen)"
         );
-        super::schwaerzung_nachlauf::nachlaufen(pool, einsatz_id).await;
     }
     Ok(archiviert)
+}
+
+/// Meldet den System-Admins der Org „Einsatz archiviert“ (LLH-2635): Sie sollen das Archiv in der
+/// Karenz prüfen. Der Sprung öffnet die Archivakte.
+pub async fn archiviert_melden(pool: &SqlitePool, live: &crate::live::LiveHub, einsatz_id: i64) {
+    use crate::benachrichtigung::{
+        Adressat, Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, Bezug,
+    };
+    crate::benachrichtigung::melden(
+        pool,
+        live,
+        Anlass::neu(
+            einsatz_id,
+            BenachrichtigungArt::EinsatzArchiviert,
+            Bezug::neu(BenachrichtigungBezugTyp::Einsatz, einsatz_id),
+        )
+        .an(Adressat::OrgAdmins),
+    )
+    .await;
+}
+
+/// Der Hinweis „Einsatz archiviert“ ist für alle erledigt (LLH-2635): heruntergeladen,
+/// wiederhergestellt oder geschwärzt.
+pub async fn archiviert_erledigen(pool: &SqlitePool, live: &crate::live::LiveHub, einsatz_id: i64) {
+    use crate::benachrichtigung::{BenachrichtigungArt, BenachrichtigungBezugTyp};
+    crate::benachrichtigung::erledigen(
+        pool,
+        live,
+        einsatz_id,
+        BenachrichtigungArt::EinsatzArchiviert,
+        BenachrichtigungBezugTyp::Einsatz,
+        &[einsatz_id],
+    )
+    .await;
 }
 
 /// Löscht Blöcke, deren Frist zu `jetzt` abgelaufen ist, je mit einem ETB-Eintrag am Skelett,

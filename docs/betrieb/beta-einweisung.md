@@ -57,10 +57,13 @@ Als Erstes, vor dem ersten Einsatz:
 
 Danach, in beliebiger Reihenfolge:
 
-- [ ] **Keinen Archiv-Schlüssel eintragen:** Unter „Einstellungen“ „Archiv-Schlüssel“ bleibt in
-  der Beta 1 leer. Mit einem Schlüssel archiviert der Server jeden Einsatz am Ende der
-  Nachbereitung und schwärzt ihn danach sofort; ohne den privaten Schlüssel ist das Archiv
-  verloren. Archivieren erst nach der Beta oder in einer Demo-Organisation.
+- [ ] **Archiv-Schlüssel nur mit Probe, erstes Archiv prüfen:** Wer archivieren will, trägt unter
+  „Einstellungen“ „Archiv-Schlüssel“ einen Schlüssel ein und löst die Probe
+  ([Aufbewahrung](../anwender/kapitel/aufbewahrung.md), Ablauf „Archiv-Schlüssel einrichten“).
+  Der Server archiviert dann jeden Einsatz am Ende der Nachbereitung und schwärzt ihn erst nach
+  30 Tagen Karenz. Das erste Archiv in dieser Zeit herunterladen und öffnen (Ablauf „Ein Archiv
+  in der Karenz prüfen“); gelingt das nicht, den Einsatz wiederherstellen, solange die Karenz
+  läuft. Ohne Archiv-Schlüssel bleibt ein Einsatz nach der Nachbereitung, wo er ist.
 - [ ] **Eigenen Geocoder eintragen:** Unter „Einstellungen“ „Anzeige“ wählen, unter
   „Ort-Vorschau“ als „Geocoder-URL“ die Adresse des Beta-Geocoders eintragen und „Speichern“
   wählen. Ortssuche und Ort-Vorschau fragen dann diesen Dienst statt des öffentlichen Nominatim.
@@ -112,7 +115,7 @@ Je nach Gerät:
 |---|---|
 | Alarmübernahme | gibt es nicht; Alarmmeldungen über einen Einwurf liest niemand. |
 | Instanzkopplung | nicht Teil der Beta 1. |
-| Archiv | nicht Teil der Beta 1 (kein Archiv-Schlüssel). |
+| Archiv | Teil der Beta 1. Geschwärzt wird erst 30 Tage nach der Archivierung; ein Archiv, das sich nicht öffnen lässt, nur bis dahin wiederherstellen. |
 | Druck | Seitenzahlen und „ÜBUNG“ auf jeder Seite nur in Chrome und Edge. |
 | Android-App | keine Meldung bei geschlossener App; erster Test auf echten Geräten. |
 | iOS-App | Start ohne Server nur aus der Ablage, siehe oben. |
@@ -132,5 +135,5 @@ mit dem Betreff „Sicherheit: …“.
 - [ ] Der Betreiber schreibt nach dem Abarbeiten eine kurze E-Mail an
   rueckmeldung@lifeline-hub.de mit dem Betreff „Beta-Einweisung“: Name der Organisation, Version
   des Servers, und dass die Punkte aus Abschnitt 1 und 2 erledigt sind, ausdrücklich die
-  Datenträgerverschlüsselung, die Aufbewahrungs-Dauer, kein Archiv-Schlüssel und kein Einwurf für
-  Alarmmeldungen.
+  Datenträgerverschlüsselung, die Aufbewahrungs-Dauer, ob ein geprüfter Archiv-Schlüssel
+  eingetragen ist, und kein Einwurf für Alarmmeldungen.

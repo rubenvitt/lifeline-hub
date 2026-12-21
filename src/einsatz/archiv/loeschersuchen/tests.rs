@@ -22,7 +22,25 @@ pub(crate) struct Archiv {
     pub(crate) identitaet: age::x25519::Identity,
 }
 
+/// Wie [`archiv_in_karenz`], dazu die Karenz abgelaufen und der Klartext geschwärzt (LLH-2635):
+/// der Stand, an dem nur noch der Befehl mit dem Archiv-Schlüssel die Blöcke öffnet.
 pub(crate) async fn archiv(pool: &SqlitePool) -> Archiv {
+    let a = archiv_in_karenz(pool).await;
+    sqlx::query("UPDATE einsatz SET geloescht_at = datetime('now', '-31 days') WHERE id = ?")
+        .bind(a.einsatz)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert!(
+        crate::einsatz::repo::schwaerze_einsatz(pool, a.einsatz, &crate::zeit::jetzt())
+            .await
+            .unwrap()
+    );
+    a
+}
+
+/// Ein eben archivierter Einsatz, vorgemerkt, mit Klartext bis zum Ende der Karenz.
+pub(crate) async fn archiv_in_karenz(pool: &SqlitePool) -> Archiv {
     let leit = leitung(pool).await;
     let identitaet = schluessel(pool).await;
     let e = anlegen(
@@ -125,7 +143,7 @@ pub(crate) async fn archiv(pool: &SqlitePool) -> Archiv {
 }
 
 /// Ein Antrag für Erika, gestellt vor `stunden` Stunden (fällig nach 24).
-async fn antrag(pool: &SqlitePool, a: &Archiv, stunden: i64) -> i64 {
+pub(crate) async fn antrag(pool: &SqlitePool, a: &Archiv, stunden: i64) -> i64 {
     let gestellt = Utc::now() - Duration::hours(stunden);
     sqlx::query_scalar(
         "INSERT INTO schwaerzung_antrag (einsatz_id, ziel_art, ziel_id, aktenzeichen, \
@@ -151,9 +169,9 @@ pub(crate) fn schluessel_von(id: &age::x25519::Identity) -> Schluessel {
     .unwrap()
 }
 
-type Blockzeile = (i64, Option<String>, String, Vec<u8>, String);
+pub(crate) type Blockzeile = (i64, Option<String>, String, Vec<u8>, String);
 
-async fn bloecke(pool: &SqlitePool, e: i64) -> Vec<Blockzeile> {
+pub(crate) async fn bloecke(pool: &SqlitePool, e: i64) -> Vec<Blockzeile> {
     sqlx::query_as(
         "SELECT block, gueltig_bis, sha256, inhalt, empfaenger_fingerabdruecke \
          FROM einsatz_archiv WHERE einsatz_id = ? ORDER BY block",
@@ -164,7 +182,7 @@ async fn bloecke(pool: &SqlitePool, e: i64) -> Vec<Blockzeile> {
     .unwrap()
 }
 
-fn klartext(inhalt: &[u8], id: &age::x25519::Identity) -> Vec<u8> {
+pub(crate) fn klartext(inhalt: &[u8], id: &age::x25519::Identity) -> Vec<u8> {
     let d = age::Decryptor::new(inhalt).unwrap();
     let mut r = d
         .decrypt(std::iter::once(id as &dyn age::Identity))
@@ -174,11 +192,11 @@ fn klartext(inhalt: &[u8], id: &age::x25519::Identity) -> Vec<u8> {
     klar
 }
 
-fn enthaelt(heu: &[u8], nadel: &[u8]) -> bool {
+pub(crate) fn enthaelt(heu: &[u8], nadel: &[u8]) -> bool {
     heu.windows(nadel.len()).any(|w| w == nadel)
 }
 
-async fn offen(pool: &SqlitePool, antrag: i64) -> bool {
+pub(crate) async fn offen(pool: &SqlitePool, antrag: i64) -> bool {
     sqlx::query_scalar(
         "SELECT vollzogen_at IS NULL AND zurueckgenommen_at IS NULL \
          FROM schwaerzung_antrag WHERE id = ?",

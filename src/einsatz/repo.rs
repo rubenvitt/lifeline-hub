@@ -1894,7 +1894,7 @@ pub async fn wiederherstellen(
                 )
             });
         }
-        let audit = format!(
+        let mut audit = format!(
             "Löschvormerkung vom {} aufgehoben (Wiederherstellung während der Karenz). \
              Aufbewahrungsfrist neu: {}",
             geloescht_at
@@ -1902,6 +1902,21 @@ pub async fn wiederherstellen(
                 .map_or_else(|| "?".to_string(), |g| stil.zeitpunkt_text(g)),
             neue_frist.map_or_else(|| "unbegrenzt".to_string(), |f| stil.zeitpunkt_text(f)),
         );
+        // Ein archivierter Einsatz in der Karenz (LLH-2635): sein Archiv gilt nicht mehr, und
+        // ohne Nachbereitung archiviert ihn der nächste Lauf nicht gleich wieder. Ein neues Ende
+        // der Nachbereitung archiviert ihn neu, an die dann geprüften Schlüssel.
+        let bloecke = super::archiv::alle_loeschen_tx(&mut *conn, einsatz_id).await?;
+        if bloecke > 0 {
+            sqlx::query("UPDATE einsatz SET nachbereitung_bis = NULL WHERE id = ?")
+                .bind(einsatz_id)
+                .execute(&mut *conn)
+                .await?;
+            audit.push_str(&format!(
+                ". Das Archiv ({bloecke} {}) ist verworfen; die Nachbereitung entfällt, bis sie \
+                 neu gesetzt wird",
+                if bloecke == 1 { "Block" } else { "Blöcke" }
+            ));
+        }
         crate::etb::repo::anlegen_tx(
             &mut *conn,
             einsatz_id,
@@ -1941,6 +1956,7 @@ pub async fn faellige_purge(
     let rows = sqlx::query_as::<_, (i64, String)>(sqlx::AssertSqlSafe(format!(
         "SELECT id, geloescht_at FROM einsatz \
          WHERE status = ? AND geloescht_at IS NOT NULL AND geschwaerzt_at IS NULL AND {} \
+           AND NOT ({ARCHIV_WARTET_AUF_ANTRAG}) \
          ORDER BY id",
         super::spiegel_filter::nicht_gespiegelt("einsatz.id")
     )))
@@ -1949,6 +1965,14 @@ pub async fn faellige_purge(
     .await?;
     Ok(rows)
 }
+
+/// Bedingung über `einsatz`: ein archivierter Einsatz in der Karenz mit offenem Löschersuchen
+/// (LLH-2635). Phase B wartet, bis es vollzogen oder zurückgenommen ist: Die Schwärzung setzte
+/// es sonst als vollzogen, und die Blöcke behielten die Person (`archiv::karenz`) bzw. das ganze
+/// Archiv (`aufbewahrung::antrag`).
+const ARCHIV_WARTET_AUF_ANTRAG: &str = "EXISTS (SELECT 1 FROM einsatz_archiv a \
+     WHERE a.einsatz_id = einsatz.id) AND EXISTS (SELECT 1 FROM schwaerzung_antrag s \
+     WHERE s.einsatz_id = einsatz.id AND s.zurueckgenommen_at IS NULL AND s.vollzogen_at IS NULL)";
 
 /// Audit-Text einer Schwärzung des ganzen Einsatzes; `grund` steht in der Klammer
 /// (Frist und Karenz bzw. das Löschersuchen mit Aktenzeichen, LFH-751).
@@ -2120,11 +2144,11 @@ pub(crate) async fn schwaerze_einsatz_atomar(
     // Die Karenz wird im UPDATE selbst noch einmal geprüft (LFH-754, dieselbe Grenze wie
     // `retention::karenz_abgelaufen`): wurde der Einsatz zwischen Kandidatenliste und diesem
     // Schreibvorgang wiederhergestellt und neu vorgemerkt, gewinnt die frische Vormerkung.
-    let res = sqlx::query(
+    let res = sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE einsatz SET geschwaerzt_at = ? \
          WHERE id = ? AND status = ? AND geloescht_at IS NOT NULL AND geschwaerzt_at IS NULL \
-           AND geloescht_at <= ?",
-    )
+           AND geloescht_at <= ? AND NOT ({ARCHIV_WARTET_AUF_ANTRAG})"
+    )))
     .bind(jetzt)
     .bind(einsatz_id)
     .bind(STATUS_ABGESCHLOSSEN)
@@ -2143,11 +2167,21 @@ pub(crate) async fn schwaerze_einsatz_atomar(
     // zwischen Guard und tatsächlichem Scrub (siehe schwaerzung_registry).
     scrubbe_einsatz_ganz_tx(&mut tx, einsatz_id, jetzt).await?;
 
+    // Ein archivierter Einsatz (LLH-2635) kam über das Ende der Nachbereitung in die Karenz.
+    let archiviert: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM einsatz_archiv WHERE einsatz_id = ?)")
+            .bind(einsatz_id)
+            .fetch_one(&mut *tx)
+            .await?;
     system_audit_tx(
         &mut tx,
         einsatz_id,
         etb_startwert,
-        &schwaerzungs_audit("Aufbewahrungsfrist + Karenz abgelaufen"),
+        &schwaerzungs_audit(if archiviert {
+            "Karenz nach der Archivierung abgelaufen; das Archiv bleibt"
+        } else {
+            "Aufbewahrungsfrist + Karenz abgelaufen"
+        }),
     )
     .await?;
 
@@ -2159,21 +2193,20 @@ pub(crate) async fn schwaerze_einsatz_atomar(
     Ok(true)
 }
 
-/// Schwärzt einen Einsatz, dessen Archiv in derselben Transaktion entsteht (LLH-1494, D9), ohne
-/// Karenz: die Karenz dient dem Wiederherstellen, und das geht jetzt über das Archiv. Setzt
-/// Vormerkung und Tombstone zugleich, damit der Einsatz wie nach Phase B gesperrt ist und Phase A
-/// ihn nicht noch einmal vormerkt. Bewacht wie Phase B: nur abgeschlossene, nicht vorgemerkte,
-/// nicht geschwärzte Einsätze mit abgelaufener Nachbereitung; `false` = nichts zu tun. Den
-/// Nachlauf der Anhänge startet der Aufrufer nach dem Commit.
-pub(crate) async fn schwaerze_nach_archiv_tx(
+/// Merkt einen Einsatz zur Löschung vor, dessen Archiv in derselben Transaktion entsteht
+/// (LLH-1494, D9; seit LLH-2635 mit Karenz): Phase B schwärzt ihn nach der Karenz wie jeden
+/// vorgemerkten Einsatz, bis dahin lässt er sich wiederherstellen ([`wiederherstellen`] verwirft
+/// dann das Archiv). Bewacht: nur abgeschlossene, nicht vorgemerkte, nicht geschwärzte Einsätze
+/// mit abgelaufener Nachbereitung; `false` = nichts zu tun. `text` ist der ETB-Eintrag.
+pub(crate) async fn vormerken_nach_archiv_tx(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
     etb_startwert: i64,
     jetzt: &str,
-    grund: &str,
+    text: &str,
 ) -> Result<bool, AppError> {
     let res = sqlx::query(
-        "UPDATE einsatz SET geloescht_at = ?1, geschwaerzt_at = ?1 \
+        "UPDATE einsatz SET geloescht_at = ?1 \
          WHERE id = ?2 AND status = ?3 AND geloescht_at IS NULL AND geschwaerzt_at IS NULL \
            AND nachbereitung_bis IS NOT NULL AND nachbereitung_bis <= ?1",
     )
@@ -2185,14 +2218,7 @@ pub(crate) async fn schwaerze_nach_archiv_tx(
     if res.rows_affected() == 0 {
         return Ok(false);
     }
-    scrubbe_einsatz_ganz_tx(&mut *conn, einsatz_id, jetzt).await?;
-    system_audit_tx(
-        &mut *conn,
-        einsatz_id,
-        etb_startwert,
-        &schwaerzungs_audit(grund),
-    )
-    .await?;
+    system_audit_tx(&mut *conn, einsatz_id, etb_startwert, text).await?;
     Ok(true)
 }
 

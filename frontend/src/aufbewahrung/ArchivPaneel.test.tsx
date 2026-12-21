@@ -49,6 +49,24 @@ describe('ArchivPaneel (LLH-1494)', () => {
     );
   });
 
+  it('nennt in der Karenz den Tag der Schwärzung (LLH-2635)', () => {
+    renderMitProviders(
+      <ArchivPaneel
+        einsatzId={7}
+        kennung="E-2026-0007"
+        archiv={ARCHIV}
+        schwaerzungAm="2026-12-12 08:00:00"
+      />,
+    );
+    expect(screen.getByText('Schwärzung am')).toBeInTheDocument();
+    expect(document.querySelector('[data-lfh="archiv-schwaerzung-am"]')).not.toBeNull();
+  });
+
+  it('ohne Karenz kein Tag der Schwärzung', () => {
+    renderMitProviders(<ArchivPaneel einsatzId={7} kennung="E-2026-0007" archiv={ARCHIV} />);
+    expect(screen.queryByText('Schwärzung am')).toBeNull();
+  });
+
   it('nimmt ohne Namen in der Antwort den Block der Akte', async () => {
     server.use(
       http.get(

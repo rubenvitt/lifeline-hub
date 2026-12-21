@@ -176,6 +176,8 @@ pub async fn wiederherstellen(
     // ETB (LFH-858).
     crate::live::org::einsatzliste_melden(&state.pool, &state.live, einsatz_id, &[]).await;
     state.live.publiziere(einsatz_id, etb_id);
+    // Ein archivierter Einsatz hat sein Archiv verworfen (LLH-2635): nichts mehr zu prüfen.
+    crate::einsatz::archiv::archiviert_erledigen(&state.pool, &state.live, einsatz_id).await;
     let kopf = archivkopf(&state, &benutzer, einsatz_id).await?;
     Ok(Json(repo::akte(&state.pool, &kopf, Utc::now()).await?))
 }
@@ -373,6 +375,9 @@ pub async fn archiv_herunterladen(
         },
     )
     .await;
+    // Der Hinweis „Einsatz archiviert“ bittet ums Prüfen; der Download ist der erste Schritt
+    // dazu (LLH-2635).
+    crate::einsatz::archiv::archiviert_erledigen(&state.pool, &state.live, einsatz_id).await;
     let datei: String = kennung
         .chars()
         .map(|c| {

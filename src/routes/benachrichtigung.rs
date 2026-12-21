@@ -60,7 +60,7 @@ pub(crate) async fn anzeige(
     einsatz_id: i64,
     z: Zeile,
 ) -> Result<Option<BenachrichtigungAnzeige>, AppError> {
-    if !recht.darf(benutzer, z.bezug_typ.modul()) {
+    if !recht.darf_art(benutzer, z.art, z.bezug_typ.modul()) {
         return Ok(None);
     }
     let (mut t, detail_zeitstellen) = text::bilden_mit_stellen(

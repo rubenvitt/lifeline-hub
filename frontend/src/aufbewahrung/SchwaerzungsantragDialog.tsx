@@ -73,6 +73,9 @@ interface SchwaerzungsantragDialogProps {
   ziel: AntragZielWahl;
   /** Der Einsatz ist archiviert (LLH-1712): der Einsatz-Antrag löscht das Archiv. */
   archiv?: boolean;
+  /** Der Einsatz ist archiviert, aber noch in der Karenz (LLH-2635): der Einsatz-Antrag schwärzt
+   *  und löscht das Archiv. */
+  archivInKarenz?: boolean;
   onSchliessen: () => void;
 }
 
@@ -80,6 +83,7 @@ export default function SchwaerzungsantragDialog({
   einsatzId,
   ziel,
   archiv = false,
+  archivInKarenz = false,
   onSchliessen,
 }: SchwaerzungsantragDialogProps) {
   const qc = useQueryClient();
@@ -130,9 +134,11 @@ export default function SchwaerzungsantragDialog({
         description={
           istEinsatz && archiv
             ? 'Löscht alle Blöcke des Archivs unwiderruflich. Heruntergeladene Blöcke erreicht das nicht. Bis zum Vollzug zurücknehmbar.'
-            : istEinsatz
-              ? 'Schwärzt alle personenbezogenen Angaben, unabhängig von Frist und Karenz. Das Einsatztagebuch bleibt im Wortlaut. Bis zum Vollzug zurücknehmbar.'
-              : `Entfernt ${personenUmfang(ziel.art)}. Bis zum Vollzug zurücknehmbar.`
+            : istEinsatz && archivInKarenz
+              ? 'Schwärzt alle personenbezogenen Angaben und löscht alle Blöcke des Archivs unwiderruflich. Heruntergeladene Blöcke erreicht das nicht. Bis zum Vollzug zurücknehmbar.'
+              : istEinsatz
+                ? 'Schwärzt alle personenbezogenen Angaben, unabhängig von Frist und Karenz. Das Einsatztagebuch bleibt im Wortlaut. Bis zum Vollzug zurücknehmbar.'
+                : `Entfernt ${personenUmfang(ziel.art)}. Bis zum Vollzug zurücknehmbar.`
         }
       />
       {!istEinsatz && (

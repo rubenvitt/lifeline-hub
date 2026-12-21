@@ -2,7 +2,7 @@
 titel: Aufbewahrung
 gruppen: [administration]
 reihenfolge: 660
-quellen: [frontend/src/aufbewahrung/FristPaneel.tsx, frontend/src/aufbewahrung/NachbereitungPaneel.tsx, frontend/src/aufbewahrung/fristModell.ts, frontend/src/aufbewahrung/KategorieFristen.tsx, frontend/src/aufbewahrung/kategorieText.ts, frontend/src/aufbewahrung/AufbewahrungUebersicht.tsx, frontend/src/aufbewahrung/ArchivAktePage.tsx, frontend/src/aufbewahrung/ArchivPaneel.tsx, frontend/src/pages/einstellungen/ArchivSchluessel.tsx, frontend/src/aufbewahrung/Loeschersuchen.tsx, frontend/src/aufbewahrung/ArchivPersonAntragDialog.tsx, frontend/src/aufbewahrung/PersonensucheDialog.tsx, frontend/src/aufbewahrung/SchwaerzungsantragDialog.tsx, frontend/src/aufbewahrung/WiederherstellenDialog.tsx, frontend/src/pages/einstellungen/EinsatzAufbewahrung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/pages/einstellungen/KategorieVorgabenPaneel.tsx, src/routes/einsatz.rs, src/routes/aufbewahrung.rs, src/main.rs, src/config.rs, src/einsatz/retention.rs, src/einsatz/purge_scheduler.rs, src/einsatz/berechtigung.rs, src/einsatz/aufbewahrung_kategorie.rs, src/einsatz/schwaerzung_registry.rs, src/einsatz/nachbereitung.rs, src/einsatz/abraeumen.rs, src/einsatz/archiv.rs, src/einsatz/archiv/einspielen.rs, frontend/src/aufbewahrung/ArchivEinspielen.tsx, src/routes/archiv_einspielen.rs, src/instanz/repo.rs, src/einsatz/archiv/loeschersuchen.rs, src/einsatz/archiv/personen.rs, src/aufbewahrung/antrag.rs, src/org/archiv_empfaenger.rs, src/instanz/spiegel/lebensende.rs, src/instanz/fuehrung/loeschvermerk.rs]
+quellen: [frontend/src/aufbewahrung/FristPaneel.tsx, frontend/src/aufbewahrung/NachbereitungPaneel.tsx, frontend/src/aufbewahrung/fristModell.ts, frontend/src/aufbewahrung/KategorieFristen.tsx, frontend/src/aufbewahrung/kategorieText.ts, frontend/src/aufbewahrung/AufbewahrungUebersicht.tsx, frontend/src/aufbewahrung/ArchivAktePage.tsx, frontend/src/aufbewahrung/ArchivPaneel.tsx, frontend/src/pages/einstellungen/ArchivSchluessel.tsx, frontend/src/aufbewahrung/Loeschersuchen.tsx, frontend/src/aufbewahrung/ArchivPersonAntragDialog.tsx, frontend/src/aufbewahrung/PersonensucheDialog.tsx, frontend/src/aufbewahrung/SchwaerzungsantragDialog.tsx, frontend/src/aufbewahrung/WiederherstellenDialog.tsx, frontend/src/pages/einstellungen/EinsatzAufbewahrung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/pages/einstellungen/KategorieVorgabenPaneel.tsx, src/routes/einsatz.rs, src/routes/aufbewahrung.rs, src/main.rs, src/config.rs, src/einsatz/retention.rs, src/einsatz/purge_scheduler.rs, src/einsatz/berechtigung.rs, src/einsatz/aufbewahrung_kategorie.rs, src/einsatz/schwaerzung_registry.rs, src/einsatz/nachbereitung.rs, src/einsatz/abraeumen.rs, src/einsatz/archiv.rs, src/einsatz/archiv/karenz.rs, src/einsatz/archiv/einspielen.rs, frontend/src/aufbewahrung/ArchivEinspielen.tsx, src/routes/archiv_einspielen.rs, src/instanz/repo.rs, src/einsatz/archiv/loeschersuchen.rs, src/einsatz/archiv/personen.rs, src/aufbewahrung/antrag.rs, src/org/archiv_empfaenger.rs, src/instanz/spiegel/lebensende.rs, src/instanz/fuehrung/loeschvermerk.rs]
 ---
 
 ## Überblick
@@ -96,7 +96,8 @@ Menü des Schlüssels mit „Code eingeben …“ ein; die Probe selbst zeigt di
 fünf falschen Codes ist die Probe gesperrt: dann den Schlüssel entfernen und neu eintragen.
 
 Mindestens zwei geprüfte Schlüssel an getrennten Orten verwahren. Geht der private Schlüssel
-verloren, lässt sich kein Archiv mehr öffnen, das an ihn verschlüsselt ist.
+verloren, lässt sich kein Archiv mehr öffnen, das an ihn verschlüsselt ist. Ob es sich öffnen
+lässt, zeigt sich am ersten Archiv: es in der Karenz prüfen (nächster Ablauf).
 
 ### Ein Archiv herunterladen
 
@@ -110,9 +111,24 @@ Für System-Admins:
 
 Jeder Abruf steht im Zugangsprotokoll unter „Archiv heruntergeladen“.
 
-Zum Ansehen in Lifeline Hub wird der Block wieder eingespielt, in der Verwaltung (nächster
+Zum Ansehen in Lifeline Hub wird der Block wieder eingespielt, in der Verwaltung (übernächster
 Ablauf) oder durch den Betrieb per Befehl (Handbuch Betrieb, „Archiv eines Einsatzes
 einspielen“).
+
+### Ein Archiv in der Karenz prüfen
+
+Für System-Admins, sobald ein Einsatz archiviert ist. Die Benachrichtigung „Einsatz archiviert“
+im Eingang springt in seine Archivakte; das Paneel „Archiv“ nennt unter „Schwärzung am“, bis wann
+der Einsatz noch im Klartext an der Installation liegt.
+
+1. Den Block herunterladen und entschlüsseln wie im Ablauf oben. Gelingt das, ist alles in
+   Ordnung; die Benachrichtigung ist mit dem ersten Download für alle Admins erledigt.
+2. Gelingt es nicht, etwa weil der private Schlüssel fehlt: unter „Einstellungen“
+   „Archiv-Schlüssel“ einen neuen Schlüssel eintragen und prüfen, den alten entfernen.
+3. In der Archivakte „Wiederherstellen“ wählen und eine neue Frist angeben. Das verwirft das
+   Archiv und das Ende der Nachbereitung.
+4. Am Einsatz im Paneel „Nachbereitung“ ein neues Ende setzen. Endet es, archiviert der Server
+   den Einsatz neu, an die dann geprüften Schlüssel.
 
 ### Ein Archiv einspielen
 
@@ -167,8 +183,9 @@ Für System-Admins, wenn eine Person die Löschung ihrer Daten verlangt:
 2. Im Paneel „Löschersuchen (Art. 17)“ „Person suchen und schwärzen“ wählen, unter „Name oder
    Rufnummer“ den ganzen Namen oder die Rufnummer eintragen, „Suchen“ wählen und beim Treffer
    „Antrag stellen“. Soll der ganze Einsatz geschwärzt werden, stattdessen „Einsatz sofort
-   schwärzen“ wählen. Ein archivierter Einsatz hat keine Personensuche; dafür gibt es den
-   nächsten Ablauf.
+   schwärzen“ wählen; in der Karenz nach der Archivierung heißt der Knopf „Einsatz schwärzen und
+   Archiv löschen“. Ein archivierter Einsatz hat nach der Karenz keine Personensuche mehr; dafür
+   gibt es den nächsten Ablauf.
 3. Das „Aktenzeichen des Löschersuchens“ eintragen, ohne Namen.
 4. Zur Bestätigung die angezeigte Kennung eintippen.
 
@@ -181,8 +198,8 @@ Bis zum Vollzug lässt sich der Antrag in der Liste des Paneels zurücknehmen.
 
 ### Einem Löschersuchen an einem archivierten Einsatz nachkommen
 
-Für System-Admins, zusammen mit jemandem, der den Server betreibt und einen privaten
-Archiv-Schlüssel der Organisation hat:
+Für System-Admins nach der Karenz, wenn der Einsatz schon geschwärzt ist, zusammen mit jemandem,
+der den Server betreibt und einen privaten Archiv-Schlüssel der Organisation hat:
 
 1. Die Kennung der Person auf dem Server suchen lassen:
    `lifeline-hub archiv personen --einsatz <ID> --identitaet <Schlüsseldatei> --suche <Name>`.
@@ -219,7 +236,8 @@ Archiv-Schlüssel der Organisation hat:
    Minuten und merkt ihn zur Löschung vor.
 4. **Karenz:** 30 Tage lang lässt er sich noch wiederherstellen: in der Archivakte
    „Wiederherstellen“ wählen und eine neue Frist in der Zukunft oder „Unbegrenzt aufbewahren“
-   angeben.
+   angeben. Ein archivierter Einsatz ist ab der Archivierung in dieser Karenz; Wiederherstellen
+   verwirft dort sein Archiv und das Ende der Nachbereitung.
 5. **Schwärzung:** Danach entfernt der Server die Personendaten, Anhänge und Bilder der
    Lagekarte unwiderruflich. Das Skelett bleibt mit Einsatzdaten, Zählern und dem
    Einsatztagebuch im Wortlaut.
@@ -278,8 +296,12 @@ Nachbereitung endet:
 - Er legt eine Datei mit dem ganzen Einsatz an, mit Einträgen, Registern, Lagekarte und
   Anhängen, und verschlüsselt sie an alle geprüften Schlüssel der Organisation. Lesen kann das
   Archiv nur, wer einen der privaten Schlüssel hat, auch der Server selbst nicht.
-- Danach schwärzt er den Einsatz sofort, ohne Karenz. An der Installation bleiben das Skelett
-  und die Archivakte; das Einsatztagebuch nennt die Archivierung.
+- Danach merkt er den Einsatz zur Löschung vor; geschwärzt wird er erst nach der Karenz von
+  30 Tagen. In dieser Zeit lässt sich das Archiv prüfen und der Einsatz wiederherstellen, und die
+  System-Admins der Organisation bekommen einen Eingang „Einsatz archiviert“, der in die
+  Archivakte springt. Erledigt ist er mit dem ersten Download, mit dem Wiederherstellen oder mit
+  der Schwärzung. Das Einsatztagebuch nennt die Archivierung und den Tag der Schwärzung.
+- Nach der Schwärzung bleiben an der Installation das Skelett und die Archivakte.
 - **Fristen je Datenkategorie** gelten im Archiv weiter. Läuft eine Kategorie früher ab als der
   Einsatz, entstehen mehrere Blöcke: Block 1 mit allem gilt bis zur ersten Kategorie-Frist,
   Block 2 ohne diese Kategorie bis zur nächsten, und so fort; der letzte gilt bis zum Ende der
@@ -292,8 +314,10 @@ Nachbereitung endet:
 - Ein **Löschersuchen** an einem archivierten Einsatz für den ganzen Einsatz löscht alle Blöcke
   unwiderruflich. Eines für eine Person entfernt sie aus allen Blöcken; die Blöcke behalten
   Nummer und Frist und werden an die heute geprüften Schlüssel der Organisation neu
-  verschlüsselt. Den Vollzug übernimmt nicht der Server allein, sondern ein Befehl mit einem
-  privaten Archiv-Schlüssel; bis dahin bleibt der Antrag offen.
+  verschlüsselt. In der Karenz macht das der Server selbst aus dem Klartext; fehlt ihm ein
+  geprüfter Schlüssel, löscht er das Archiv. Nach der Karenz übernimmt den Vollzug ein Befehl
+  mit einem privaten Archiv-Schlüssel; bis dahin bleibt der Antrag offen, und der Einsatz wird
+  erst geschwärzt, wenn kein solcher Antrag mehr offen ist.
 - Die Skelett-Frist wartet, bis der letzte Block gelöscht ist.
 
 ### Archiv einspielen
@@ -344,7 +368,7 @@ darunter bleiben. Daher lautet der Vorschlag für die Personenauskunft 0 Tage.
 
 - Ein Löschersuchen wartet nicht auf Frist und Karenz. Es wird 24 Stunden nach dem Erfassen
   vollzogen; bis dahin lässt es sich zurücknehmen. Ausnahme ist eines für eine Person an einem
-  archivierten Einsatz: Es lässt sich ebenso nur in den ersten 24 Stunden zurücknehmen, vollzogen
+  archivierten Einsatz nach der Karenz: Es lässt sich ebenso nur in den ersten 24 Stunden zurücknehmen, vollzogen
   wird es aber erst, wenn auf dem Server der Befehl mit dem Archiv-Schlüssel läuft. Nach den
   24 Stunden steht es bis dahin offen in der Liste, mit „wartet auf Befehl mit Archiv-Schlüssel“.
 - **Person:** Entfernt werden Name, Kontakt, Adresse und Notizen der Person, bei Betroffenen
@@ -354,8 +378,10 @@ darunter bleiben. Daher lautet der Vorschlag für die Personenauskunft 0 Tage.
   Einsatztagebuch bleibt im Wortlaut.
 - Das Aktenzeichen bleibt im Einsatztagebuch stehen und darf deshalb keinen Namen enthalten.
 - Möglich ist ein Löschersuchen nur an einem abgeschlossenen, noch nicht geschwärzten Einsatz.
-  Ausnahme ist ein archivierter Einsatz: Er ist schon geschwärzt, ein Löschersuchen für den
-  ganzen Einsatz löscht sein Archiv, eines für eine Person schwärzt sie in allen Blöcken.
+  Ausnahme ist ein archivierter Einsatz nach der Karenz: Er ist schon geschwärzt, ein
+  Löschersuchen für den ganzen Einsatz löscht sein Archiv, eines für eine Person schwärzt sie in
+  allen Blöcken. In der Karenz schwärzt eines für den ganzen Einsatz ihn und löscht sein Archiv,
+  eines für eine Person schwärzt sie im Klartext und in allen Blöcken.
   Heruntergeladene Blöcke erreicht beides nicht: Sie sind mit zu löschen. An dieser Installation
   lässt sich ein vorher heruntergeladener Block danach nicht mehr einspielen, und eine schon
   eingespielte Kopie geht mit.
