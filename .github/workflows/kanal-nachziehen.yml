@@ -1,8 +1,8 @@
 # Beta nachziehen (LLH-1545) — bringt einen veröffentlichten Alpha-Stand nach `beta`.
 #
 # NUR VON HAND (workflow_dispatch): wer einen Alpha-Stand für erprobt hält, startet den Lauf mit
-# dessen Tag, z. B. `v1.0.0-alpha.180`. Gibt es `beta` noch nicht, entsteht es genau auf diesem
-# Tag; sonst mergt `scripts/release/kanal-nachziehen.sh` den Tag mit einem Angleich-Commit für
+# dessen Tag, z. B. `v1.0.0-alpha.180`. Gibt es `beta` noch nicht, entsteht es auf diesem Tag
+# (mit einem Anlage-Commit darüber, damit die CI startet); sonst mergt `scripts/release/kanal-nachziehen.sh` den Tag mit einem Angleich-Commit für
 # die Versionsdateien nach `beta` (Begründung im Kopf des Skripts). Der Push startet `ci.yml`
 # auf `beta`: Gate, dann `release.yml` mit `1.0.0-beta.N`, dann `artefakte.yml` mit dem
 # Beta-Kanal der Desktop-App (`desktop-beta`) und dem Abbild-Tag `:beta`.

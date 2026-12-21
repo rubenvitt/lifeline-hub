@@ -210,10 +210,14 @@ hkdf = "0.13"
 # Lizenzen: matrix-sdk ist Apache-2.0; der Baum bringt daneben MPL-2.0 mit (`eyeball`, `imbl`,
 # `readlock`, `as_variant` …), wie schon webauthn-rs und cssparser. Advisory: PATCH.md der Kopie.
 # `rusqlite` kommt nur transitiv über die Kopie, nie direkt (ADR-0108).
-matrix-sdk = { version = "=0.20.0", default-features = false, features = ["e2e-encryption", "sqlite", "rustls-aws-lc-rs", "markdown"] }
+# 0.20.1 am 21.12.2026 (LLH-1551), vier Tage nach Erscheinen (17.12.): Sicherheits-Update für
+# RUSTSEC-2026-0699 bis -0704 (matrix-sdk/matrix-sdk-crypto 0.20.0), Ausnahme von der
+# Zwei-Wochen-Frist nach scripts/AGENTS.md, „Karenzzeit für Crates und Actions“. Nur Patch-Stufe;
+# 0.21 bleibt dem Wochenbündel.
+matrix-sdk = { version = "=0.20.1", default-features = false, features = ["e2e-encryption", "sqlite", "rustls-aws-lc-rs", "markdown"] }
 # Nur für `CollectStrategy` (Raumschlüssel an alle Geräte, Spec Abschnitt 6), das matrix-sdk nicht
 # wieder ausführt; dieselbe Version, die matrix-sdk ohnehin zieht, ohne Features.
-matrix-sdk-crypto = { version = "=0.20.0", default-features = false }
+matrix-sdk-crypto = { version = "=0.20.1", default-features = false }
 printpdf = { version = "0.13", default-features = false, features = ["png"] }
 
 [target.'cfg(unix)'.dependencies]
@@ -243,9 +247,9 @@ proptest = { version = "1", default-features = false, features = ["std"] }
 # Nachgebauter Homeserver für den Matrix-Ausgang (LLH-2094, `tests/ausgang_matrix.rs`,
 # `tests/adapter_matrix.rs`): `testing` schaltet `matrix_sdk::test_utils::mocks::MatrixMockServer`
 # frei (wiremock), samt Schlüssel-Endpunkten, an denen ein zweites Gerät echte Olm-Schlüssel hochlädt. Nur Dev, wie oben.
-matrix-sdk = { version = "=0.20.0", default-features = false, features = ["e2e-encryption", "sqlite", "rustls-aws-lc-rs", "markdown", "testing"] }
+matrix-sdk = { version = "=0.20.1", default-features = false, features = ["e2e-encryption", "sqlite", "rustls-aws-lc-rs", "markdown", "testing"] }
 # Sync-Antworten und Raumereignisse für den Mock-Server; dieselbe Version wie matrix-sdk.
-matrix-sdk-test = "=0.20.0"
+matrix-sdk-test = "=0.20.1"
 
 # Testprogramme (LLH-2150): die Bündel aus tests/buendel_*/main.rs, danach die Dateien, die
 # einen eigenen Prozess brauchen (prozessweiter Setzer, globaler Subscriber, per --test
@@ -469,7 +473,7 @@ members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "crat
 # liefen ihre Tests, rustfmt und Lints im Workspace mit.
 exclude = ["vendor/matrix-sdk-sqlite"]
 
-# matrix-sdk-sqlite 0.20.0 verlangt rusqlite 0.41 und damit libsqlite3-sys 0.39; sqlx 0.9 nutzt
+# matrix-sdk-sqlite 0.20.1 verlangt rusqlite 0.41 und damit libsqlite3-sys 0.39; sqlx 0.9 nutzt
 # 0.40, und zwei Crates mit `links = "sqlite3"` lässt Cargo nicht zu. Die Kopie hebt nur rusqlite
 # auf 0.42 (libsqlite3-sys 0.40), sonst unverändert (LLH-2094, `vendor/matrix-sdk-sqlite/PATCH.md`).
 # Fällt, sobald upstream rusqlite hebt: Kopie und diesen Eintrag löschen, matrix-sdk heben.

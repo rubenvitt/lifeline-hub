@@ -1,7 +1,7 @@
-# Gepatchte Kopie von `matrix-sdk-sqlite` 0.20.0 (LLH-2094)
+# Gepatchte Kopie von `matrix-sdk-sqlite` 0.20.1 (LLH-2094, neu gezogen LLH-1551)
 
-Quelle: crates.io, `matrix-sdk-sqlite` 0.20.0 (Upstream-Commit
-`bc1c5da3fbd63c4e9eaa8679bb60c36a8ec58c3b`, Pfad `crates/matrix-sdk-sqlite`, siehe
+Quelle: crates.io, `matrix-sdk-sqlite` 0.20.1 (Upstream-Commit
+`055c87000efdc164df188bed3395ac65df9819f9`, Pfad `crates/matrix-sdk-sqlite`, siehe
 `.cargo_vcs_info.json`). Eingebunden über `[patch.crates-io]` im Wurzel-`Cargo.toml`; kein
 Mitglied des Workspace (`exclude`), damit Tests, rustfmt und Lints des Hubs die Fremdkopie nicht
 anfassen.
@@ -26,7 +26,7 @@ sqlx und der Matrix-Schlüsselspeicher teilen.
 - `tests/sqlite_version.rs`, `lockfile_hat_genau_ein_libsqlite3_sys`: im Lockfile steht genau
   ein `libsqlite3-sys`.
 - `cargo tree -i libsqlite3-sys` nennt nur 0.40, mit `rusqlite 0.42` und `sqlx-sqlite` darüber.
-- Die Kopie vergleichen: `diff -r ~/.cargo/registry/src/*/matrix-sdk-sqlite-0.20.0
+- Die Kopie vergleichen: `diff -r ~/.cargo/registry/src/*/matrix-sdk-sqlite-0.20.1
   vendor/matrix-sdk-sqlite` zeigt nur die `rusqlite`-Zeile, `Cargo.lock`, `.cargo-ok` und
   diese Datei.
 
@@ -41,7 +41,7 @@ wird; `.cargo/audit.toml` ignoriert sie nicht eigens. Taucht sie in einem native
 Binary); sie wird wie jede SQLite-Lücke über den Crate-Bump geschlossen (ADR-0002, ADR-0108).
 
 `cargo audit` sieht diese Kopie nicht: als Pfad-Crate ohne Registry-Quelle gleicht er sie gegen
-keine Advisory ab, auch nicht gegen die von `matrix-sdk-sqlite` 0.20.0, aus der sie stammt. Ihre
+keine Advisory ab, auch nicht gegen die von `matrix-sdk-sqlite` 0.20.1, aus der sie stammt. Ihre
 Abhängigkeiten (`rusqlite`, `libsqlite3-sys` …) kommen aus crates.io und stehen im Lockfile,
 die prüft er. Bei jedem Advisory-Lauf, der etwas meldet, und bei jedem Bump von `matrix-sdk`
 deshalb RUSTSEC und GHSA für `matrix-sdk-sqlite` von Hand nachsehen (`scripts/AGENTS.md`,
