@@ -53,7 +53,7 @@
   },
   "devDependencies": {
     "@ant-design/cssinjs": "~2.2.0",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@tanstack/react-query-devtools": "^5.108.9",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

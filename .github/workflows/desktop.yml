@@ -334,7 +334,7 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: 2026.12.4
+          version: 2026.12.7
           cache: true
 
       # Das Ablage-Skript vom Stand dieses Workflows, nicht vom Tag (LLH-2214): ein Nachbau eines
