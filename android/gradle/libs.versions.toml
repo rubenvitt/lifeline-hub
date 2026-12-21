@@ -15,7 +15,7 @@ webkit = "1.18.0"
 browser = "1.10.0"
 junit4 = "4.13.2"
 robolectric = "4.18.1"
-roborazzi = "1.81.0"
+roborazzi = "1.82.0"
 # Vertragsabruf gegen einen Testserver (nur Tests der App).
 mockwebserver = "5.5.1"
 # QR-Code im Onboarding: Kamera über CameraX, Leser von ML Kit mit eingebautem Modell (ohne Play-Dienste).
