@@ -2,7 +2,7 @@
 titel: Fahrzeuge und FMS
 gruppen: [fuehrung]
 reihenfolge: 230
-quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/pages/FahrzeugePage.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabenDialog.tsx, frontend/src/kraefte/EigeneEinheitDialog.tsx, frontend/src/kraefte/eigeneEinheit.ts, frontend/src/kraefte/BesatzungUebernehmenDialog.tsx, frontend/src/kraefte/besatzungVorschlag.ts, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/api/eingabegrenzen.ts, src/einheit/mitglied_repo.rs, src/routes/einsatz_einheit.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/FahrzeugeDisponierenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/FmsTableau.tsx, frontend/src/kraefte/fmsTableauKern.ts, frontend/src/kraefte/meldebildRaster.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/StatusKatalogTab.tsx, src/zeitachse/repo.rs, src/routes/einsatz_fahrzeug.rs, src/fahrzeug/disposition_repo.rs, src/fahrzeug/besatzung_repo.rs, src/kraefte_disposition.rs, src/entlassung.rs, src/bereitstellungsraum/belegung_repo.rs, src/katalog.rs, frontend/src/components/SpaltenSchalter.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/components/KennungMitZusatz.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/components/FilterKnopf.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/components/StatusWahl.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, frontend/src/api/ortung.ts, src/routes/ortung.rs, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/instanz/spiegel/abgleich.rs]
+quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/pages/FahrzeugePage.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabenDialog.tsx, frontend/src/kraefte/EigeneEinheitDialog.tsx, frontend/src/kraefte/eigeneEinheit.ts, frontend/src/kraefte/BesatzungUebernehmenDialog.tsx, frontend/src/kraefte/besatzungVorschlag.ts, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/api/eingabegrenzen.ts, src/einheit/mitglied_repo.rs, src/routes/einsatz_einheit.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/FahrzeugeDisponierenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/FmsTableau.tsx, frontend/src/kraefte/fmsTableauKern.ts, frontend/src/kraefte/meldebildRaster.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/StatusKatalogTab.tsx, src/zeitachse/repo.rs, src/routes/einsatz_fahrzeug.rs, src/fahrzeug/disposition_repo.rs, src/fahrzeug/besatzung_repo.rs, src/kraefte_disposition.rs, src/entlassung.rs, src/bereitstellungsraum/belegung_repo.rs, src/katalog.rs, frontend/src/components/SpaltenSchalter.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/components/KennungMitZusatz.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/components/FilterKnopf.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/components/StatusWahl.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, frontend/src/api/ortung.ts, src/routes/ortung.rs, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/instanz/spiegel/abgleich.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
 ---
 
 ## Überblick
@@ -24,6 +24,19 @@ einer Ziffer setzen lässt. Disponieren, Status setzen, die Einheit wählen, Bes
 entlassen dürfen Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
+
+### Die ersten Fahrzeuge in den Einsatz bringen
+
+1. Unter „Kräfte & Mittel“ „Fahrzeuge“ öffnen. Solange noch kein Fahrzeug im Einsatz ist, steht
+   in der Liste und im „FMS-Tableau“ „Noch keine Fahrzeuge im Einsatz“ mit den Wegen, auf denen
+   sie hineinkommen, je mit der Zahl dessen, was dafür bereitsteht.
+2. Einen Weg wählen:
+   - **„Aus dem Bestand disponieren“** mit der Zahl der verfügbaren Fahrzeuge im Stamm öffnet
+     „Fahrzeuge disponieren“ (Ablauf „Fahrzeuge aus dem Stamm disponieren“).
+   - **„Einheit aus Vorlage bilden“** steht, wenn es Einheiten-Vorlagen mit Fahrzeugen gibt, und
+     öffnet „Einheit bilden“. Die Vorlage bringt ihre Fahrzeuge mit.
+   - **„Ad-hoc erfassen“** öffnet „Ad-hoc-Fahrzeug disponieren“.
+3. Ohne Schreibrecht stehen die Wege gesperrt, der Grund darunter.
 
 ### Die Fahrzeugliste lesen
 
