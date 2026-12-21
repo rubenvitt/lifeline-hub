@@ -42,6 +42,9 @@ Nachgetragen 14.12.2026 (Wochenlauf, LLH-2597): 26 neue Alerts, keiner ein echte
 #107–#112 zu `rust/insecure-cookie` (Umbau auf `__Host-`-Namen, LLH-2397), #90–#106 zu
 `rust/hard-coded-cryptographic-value` (Threema-Callback, fast alles Tests), #89 und #113 zu
 `rust/unsafe-deserialization`.
+Nachgetragen 21.12.2026 (Wochenlauf, LLH-2639): 6 neue Alerts, keiner ein echter Fund. #114/#115
+zu `rust/uncontrolled-allocation-size`, neu die Abschnitte zu
+`js/incomplete-multi-character-sanitization` (#116/#117) und `rust/non-https-url` (#118/#119).
 
 ---
 
@@ -197,16 +200,18 @@ Body-Limit-Layer, nicht diese Zeile.
 Der Unterschied zu #11 ist genau dieser: dort war die Zahl ein `i64` aus dem Body und **nicht**
 durch bereits allokierten Speicher gedeckelt.
 
-### #85–#87 · `rust/uncontrolled-allocation-size` · Helfer-App (3 Alerts)
+### #85–#87, #114, #115 · `rust/uncontrolled-allocation-size` · Helfer-App, Fernmeldewesen (5 Alerts)
 
 Dasselbe Muster wie #10, jeweils hinter einer ausdrücklichen Obergrenze, die vorher mit 400
-abweist:
+abweist (Dismissal-Grund **„False positive"**):
 
 | Alert | Ort | Kapazität | Grenze davor |
 |---|---|---|---|
 | #85 | `src/helfer/anmeldung.rs:248` | `p.qualifications.len()` | `QUALIFIKATIONEN_MAX` = 10 |
 | #86 | `src/helfer/sichtung.rs:177` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
 | #87 | `src/helfer/sichtung.rs:229` | `p.triages.len()` | `SICHTUNGEN_MAX` = 50 |
+| #114 | `src/fernmeldewesen/fassung.rs:180` | `neu.aenderungen.len()` | `AENDERUNGEN_MAX` = 50 |
+| #115 | `src/helfer/sichtung_stand.rs:194` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
 
 Die Längen sind die bereits deserialisierter `Vec`s; die Allokation kann deren Speicher nicht
 übersteigen, und die Grenze davor deckelt sie zusätzlich.
@@ -236,6 +241,26 @@ fremden Code aus, der den Cache vergiften könnte.
 PRs von außen läuft (`pull_request_target`, `workflow_run`), oder ein Checkout, der die
 Herkunftsprüfung umgeht.
 
+### #116, #117 · `js/incomplete-multi-character-sanitization` · `scripts/rueckmeldung/mail/einwurf-mail.mjs:72`
+
+`htmlToText()` macht aus dem HTML-Teil einer Rückmeldungs-Mail lesbaren Text, wenn die Mail
+keinen Text-Teil hat. CodeQL liest die `replace`-Kette als Bereiniger, den verschachtelte Tags
+(`<scr<script>ipt>`) überlisten. **Sie ist kein Bereiniger und soll keiner sein:**
+
+- Der Text-Teil einer Mail geht ohnehin **ungefiltert** weiter; wer Markup einschleusen will,
+  schickt es dort. Die Kette entfernt Tags nur, damit die Beschreibung lesbar wird.
+- Das Ergebnis geht als Markdown-`description` an den Zunder-Eingang (`POST
+  /intake/v1/tasks`), nicht in eine HTML-Seite des Hubs. Die Grenze gegen Markup ist das
+  Rendern in Zunder, das jede Beschreibung aus dem Eingang ohnehin als fremden Text behandeln
+  muss.
+
+Eine vollständige Bereinigung hier würde nichts schützen, was der Text-Weg nicht offenlässt.
+Dismissal-Grund im Security-Tab: **„Won't fix"**.
+
+**Was diesen Eintrag ungültig machen würde:** ein Weg, auf dem `htmlToText()` oder die
+Mail-Beschreibung ohne Escaping als HTML gerendert wird (etwa eine Vorschau im Hub), oder ein
+Zunder, das rohes HTML aus Beschreibungen durchreicht.
+
 ### #3 · `rust/cleartext-logging` · `src/auth/oidc/mod.rs:423`
 
 `panic!("erwartete ServiceUnavailable (Discovery-Fehler), fand {andere:?}")` in
@@ -246,6 +271,14 @@ Herkunftsprüfung umgeht.
 Anders als bei #24/#25 wird hier **nichts geändert**: dort stand ein echtes Secret in der
 Meldung, hier steht der Fehlerwert, den der Test gerade diagnostizieren soll. Ihn zu entfernen
 nähme dem Test seine Diagnose, ohne irgendetwas zu schützen.
+
+### #118, #119 · `rust/non-https-url` · `src/ausgehend.rs:220`, `:248`
+
+`client.get("http://192.0.2.1/")` in den Tests `gesperrt_scheitert_draussen_sofort` und
+`sperre_nach_no_proxy_wieder_gesetzt` im `#[cfg(test)]`-Modul. Die Adresse liegt in TEST-NET-1
+(RFC 5737) und ist nie erreichbar; die Tests prüfen, dass die Ausgangssperre den Aufruf sofort
+mit einem Verbindungsfehler beendet. Ob `http` oder `https`, spielt dafür keine Rolle, es wird
+nie etwas übertragen. Dismissal-Grund: **„Used in tests"**.
 
 ### #54, #65, #66, #68, #69, #70, #71 · `rust/hard-coded-cryptographic-value` (7 Alerts)
 
