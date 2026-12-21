@@ -27,12 +27,13 @@ beforeEach(() => {
   );
 });
 
-function Harness() {
+function Harness({ archiviert = false }: { archiviert?: boolean }) {
   const [offen, setOffen] = useState(true);
   return offen ? (
     <WiederherstellenDialog
       einsatzId={7}
       einsatzLabel="E-2026-0007"
+      archiviert={archiviert}
       onSchliessen={() => setOffen(false)}
     />
   ) : (
@@ -40,8 +41,8 @@ function Harness() {
   );
 }
 
-async function zeige() {
-  const r = renderMitProviders(<Harness />);
+async function zeige(archiviert = false) {
+  const r = renderMitProviders(<Harness archiviert={archiviert} />);
   const dialog = await screen.findByRole('dialog', { name: 'E-2026-0007 wiederherstellen' });
   return { ...r, dialog };
 }
@@ -55,6 +56,20 @@ function toastsMit(wortlaut: string) {
 const ZUKUNFT = dayjs().add(90, 'day').format('YYYY-MM-DD') + ' 12:00';
 
 describe('WiederherstellenDialog', () => {
+  it('sagt an einem archivierten Einsatz, dass Archiv und Nachbereitung entfallen (LLH-2635)', async () => {
+    const { dialog } = await zeige(true);
+    expect(
+      within(dialog).getByText(
+        'Hebt die Löschvormerkung auf, verwirft das Archiv und die Nachbereitung.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('ohne Archiv bleibt es beim Aufheben der Vormerkung', async () => {
+    const { dialog } = await zeige();
+    expect(within(dialog).getByText('Hebt die Löschvormerkung auf.')).toBeInTheDocument();
+  });
+
   it('Erfassungs-Norm: keine Modal-Fußzeile, Absende-Knopf im <form>, Vorgabe „unbegrenzt“ aus', async () => {
     const { dialog } = await zeige();
     expect(dialog.querySelector('.ant-modal-footer')).toBeNull();

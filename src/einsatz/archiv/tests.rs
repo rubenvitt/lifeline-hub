@@ -105,7 +105,7 @@ pub(super) async fn schluessel(pool: &SqlitePool) -> age::x25519::Identity {
 
 /// Ein abgeschlossener Einsatz mit einer Person (Name, Herkunft, Zustand) und einem Anhang. Die
 /// Nachbereitung endete gestern, die Aufbewahrung ist unbegrenzt.
-async fn einsatz(pool: &SqlitePool, leit: i64) -> i64 {
+pub(super) async fn einsatz(pool: &SqlitePool, leit: i64) -> i64 {
     let e = anlegen(
         pool,
         NeuerEinsatzDaten {
@@ -158,7 +158,7 @@ async fn einsatz(pool: &SqlitePool, leit: i64) -> i64 {
     e.id
 }
 
-async fn frist(pool: &SqlitePool, id: i64, kategorie: K, tage: i64) {
+pub(super) async fn frist(pool: &SqlitePool, id: i64, kategorie: K, tage: i64) {
     sqlx::query(
         "INSERT INTO einsatz_aufbewahrung_kategorie (einsatz_id, kategorie, frist_bis, \
             rechtsgrundlage) VALUES (?, ?, datetime('now', ? || ' days'), 'Gesetz')",
@@ -172,7 +172,7 @@ async fn frist(pool: &SqlitePool, id: i64, kategorie: K, tage: i64) {
 }
 
 /// Entschlüsselt einen Block und öffnet ihn als Datenbank.
-async fn oeffne_block(
+pub(super) async fn oeffne_block(
     inhalt: &[u8],
     schluessel: &age::x25519::Identity,
 ) -> (tempfile::TempDir, SqlitePool) {
@@ -193,7 +193,10 @@ async fn oeffne_block(
     (dir, pool)
 }
 
-async fn bloecke(pool: &SqlitePool, id: i64) -> Vec<(i64, Option<String>, Vec<u8>, String)> {
+pub(super) async fn bloecke(
+    pool: &SqlitePool,
+    id: i64,
+) -> Vec<(i64, Option<String>, Vec<u8>, String)> {
     sqlx::query_as(
         "SELECT block, gueltig_bis, inhalt, sha256 FROM einsatz_archiv \
          WHERE einsatz_id = ? ORDER BY block",
@@ -204,9 +207,9 @@ async fn bloecke(pool: &SqlitePool, id: i64) -> Vec<(i64, Option<String>, Vec<u8
     .unwrap()
 }
 
-type Person = (Option<String>, Option<String>, Option<String>);
+pub(super) type Person = (Option<String>, Option<String>, Option<String>);
 
-async fn person(pool: &SqlitePool) -> Person {
+pub(super) async fn person(pool: &SqlitePool) -> Person {
     sqlx::query_as("SELECT name, herkunft_adresse, zustand FROM einsatz_person")
         .fetch_one(pool)
         .await
@@ -214,7 +217,7 @@ async fn person(pool: &SqlitePool) -> Person {
 }
 
 #[tokio::test]
-async fn archiv_mit_gestaffelten_bloecken_und_geschwaerztem_klartext() {
+async fn archiv_mit_gestaffelten_bloecken_und_klartext_bis_nach_der_karenz() {
     let pool = crate::db::test_pool().await;
     let leit = leitung(&pool).await;
     let schluessel = schluessel(&pool).await;
@@ -228,29 +231,25 @@ async fn archiv_mit_gestaffelten_bloecken_und_geschwaerztem_klartext() {
     );
     assert!(archivieren(&pool, id, Utc::now()).await.unwrap());
 
-    // Am Hub: geschwärzt, gesperrt, kein Klartext mehr.
+    // Am Hub (LLH-2635): vorgemerkt und gesperrt, der Klartext bleibt bis nach der Karenz.
     let (geloescht, geschwaerzt): (Option<String>, Option<String>) =
         sqlx::query_as("SELECT geloescht_at, geschwaerzt_at FROM einsatz WHERE id = ?")
             .bind(id)
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert!(geloescht.is_some() && geschwaerzt.is_some());
-    assert_eq!(person(&pool).await, (None, None, None));
-    let anhaenge: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM anhang WHERE einsatz_id = ?")
-        .bind(id)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(anhaenge, 0, "der Nachlauf löscht die Anhänge");
-    let etb: String = sqlx::query_scalar(
-        "SELECT inhalt FROM etb_eintrag WHERE einsatz_id = ? ORDER BY id DESC LIMIT 1",
-    )
-    .bind(id)
-    .fetch_one(&pool)
-    .await
-    .unwrap();
+    assert!(geloescht.is_some() && geschwaerzt.is_none());
+    assert_eq!(
+        person(&pool).await,
+        (
+            Some("Mustermann".into()),
+            Some("Hauptstraße 1".into()),
+            Some("stabil".into())
+        )
+    );
+    let etb = letzter_etb(&pool, id).await;
     assert!(etb.contains("archiviert in 3 Blöcken"), "{etb}");
+    assert!(etb.contains("nach der Karenz am"), "{etb}");
 
     // Drei Blöcke: alles, ohne Personenauskunft, ohne beides.
     let b = bloecke(&pool, id).await;
@@ -315,6 +314,39 @@ async fn archiv_mit_gestaffelten_bloecken_und_geschwaerztem_klartext() {
         .unwrap()
         .is_empty());
     assert!(!archivieren(&pool, id, Utc::now()).await.unwrap());
+
+    // Vor dem Ende der Karenz schwärzt Phase B nicht, danach schon; die Blöcke bleiben.
+    let tag29 = crate::zeit::formatiere_utc(Utc::now() + chrono::Duration::days(29));
+    assert!(!crate::einsatz::repo::schwaerze_einsatz(&pool, id, &tag29)
+        .await
+        .unwrap());
+    let tag31 = crate::zeit::formatiere_utc(Utc::now() + chrono::Duration::days(31));
+    assert!(crate::einsatz::repo::schwaerze_einsatz(&pool, id, &tag31)
+        .await
+        .unwrap());
+    assert_eq!(person(&pool).await, (None, None, None));
+    let anhaenge: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM anhang WHERE einsatz_id = ?")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(anhaenge, 0, "der Nachlauf löscht die Anhänge");
+    let etb = letzter_etb(&pool, id).await;
+    assert!(
+        etb.contains("Karenz nach der Archivierung abgelaufen"),
+        "{etb}"
+    );
+    assert_eq!(bloecke(&pool, id).await.len(), 3);
+}
+
+pub(super) async fn letzter_etb(pool: &SqlitePool, id: i64) -> String {
+    sqlx::query_scalar(
+        "SELECT inhalt FROM etb_eintrag WHERE einsatz_id = ? ORDER BY id DESC LIMIT 1",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .unwrap()
 }
 
 #[tokio::test]

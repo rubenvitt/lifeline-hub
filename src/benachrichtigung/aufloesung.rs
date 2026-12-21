@@ -98,6 +98,23 @@ impl Leserecht {
         self.rollen.contains_key(&benutzer_id)
     }
 
+    /// Ob `benutzer` eine Benachrichtigung der Art `art` am Bezugsmodul `modul` lesen darf: wie
+    /// [`Self::darf`], für eine Art der Archivakte (LLH-2635) stattdessen als aktiver System-Admin
+    /// der Org des Einsatzes, auch wenn der Einsatz gesperrt ist.
+    pub fn darf_art(
+        &self,
+        benutzer: &Benutzer,
+        art: BenachrichtigungArt,
+        modul: Option<&str>,
+    ) -> bool {
+        if art.liest_archivakte() {
+            return benutzer.aktiv
+                && benutzer.ist_admin()
+                && benutzer.org_id == self.einsatz.org_id;
+        }
+        self.darf(benutzer, modul)
+    }
+
     /// Ob `benutzer` den Einsatz lesen darf und, falls `modul` gesetzt ist, auch dieses Modul.
     pub fn darf(&self, benutzer: &Benutzer, modul: Option<&str>) -> bool {
         let rolle = self.rollen.get(&benutzer.id).copied();
@@ -226,10 +243,12 @@ pub async fn empfaenger(pool: &SqlitePool, anlass: &Anlass) -> Result<Aufgeloest
     let bezug_modul = anlass.bezug.typ.modul();
     let (still_ids, benutzer_ids): (Vec<i64>, Vec<i64>) = benutzer
         .iter()
-        .filter(|b| recht.darf(b, bezug_modul))
+        .filter(|b| recht.darf_art(b, anlass.art, bezug_modul))
         .filter(|b| {
-            wege.get(&b.id)
-                .is_some_and(|w| w.iter().any(|m| m.is_none_or(|m| recht.darf(b, Some(m)))))
+            wege.get(&b.id).is_some_and(|w| {
+                w.iter()
+                    .any(|m| m.is_none_or(|m| recht.darf_art(b, anlass.art, Some(m))))
+            })
         })
         .map(|b| b.id)
         .partition(|id| abgeschaltet.contains(id));

@@ -29,7 +29,7 @@ import InstanzkopplungSeite from '../instanz/InstanzkopplungSeite';
 import KartenOnlineSektion from '../karten/KartenOnlineSektion';
 import KartenOfflineSektion from '../karten/KartenOfflineSektion';
 import { SeitenSkeleton } from '../components/SeitenZustand';
-import { adminSektionPfad } from './adminPfade';
+import { adminSektionPfad, archivaktePfad } from './adminPfade';
 
 // Eigener Chunk wie `PlanungenPage` (App.tsx): nur der System-Admin kommt hierher, und der
 // Haupt-Chunk liegt an der Precache-Grenze (`maximumFileSizeToCacheInBytes` in vite.config.ts).
@@ -206,7 +206,7 @@ export function adminAufbewahrungPfad(): string {
 
 /** `/admin/aufbewahrung/<einsatzId>` — Archivakte; die stabile DB-`id`, nie die Anzeigenummer. */
 export function adminAufbewahrungAktePfad(einsatzId: number): string {
-  return `${adminAufbewahrungPfad()}/${einsatzId}`;
+  return archivaktePfad(einsatzId);
 }
 
 /** Erste Sektion einer Gruppe — Ziel des Gruppen-Redirects (`/admin/<gruppe>`). */

@@ -28,7 +28,9 @@ import { Status } from '../components/instrument/Status';
  * geschwärzten Einsatz fehlen beide (der Server lehnte mit 409 ab), bei einem offenen
  * Einsatz-Antrag fehlt der zweite. An einem archivierten Einsatz (LLH-1712) heißen sie „Person
  * per Kennung schwärzen“ und „Einsatz und Archiv löschen“; ein fälliger Personen-Antrag wartet
- * dort auf den Befehl mit dem Archiv-Schlüssel.
+ * dort auf den Befehl mit dem Archiv-Schlüssel. In der Karenz nach der Archivierung (LLH-2635)
+ * gelten die Wege des Klartexts; der Einsatz-Weg heißt dort „Einsatz schwärzen und Archiv
+ * löschen“, eine Person baut der Server ohne Befehl aus dem Klartext neu.
  *
  * Die Rücknahme hat keine Rückfrage (LFH-363): sie ist umkehrbar, ein neuer Antrag ist jederzeit
  * möglich. Der Antrag selbst fragt zurück (`SchwaerzungsantragDialog`).
@@ -84,6 +86,9 @@ export default function Loeschersuchen({
     queryFn: () => ladeSchwaerzungsantraege(einsatzId),
   });
   const wege = antragswege(akte, abfrage.data);
+  // In der Karenz nach der Archivierung (LLH-2635) gelten die Wege des Klartexts; der
+  // Einsatz-Antrag löscht dort zusätzlich das Archiv.
+  const archivInKarenz = !wege.archiv && akte.archiv != null;
   const ruecknahme = useMutation({
     mutationFn: (antragId: number) => nimmSchwaerzungsantragZurueck(einsatzId, antragId),
     // Auch nach einer Ablehnung (409, z. B. Frist inzwischen abgelaufen) neu laden, sonst
@@ -196,7 +201,11 @@ export default function Loeschersuchen({
           ))}
         {wege.einsatz && (
           <Button danger onClick={() => setZiel({ art: 'einsatz', kennung: einsatzKennung })}>
-            {wege.archiv ? 'Einsatz und Archiv löschen' : 'Einsatz sofort schwärzen'}
+            {wege.archiv
+              ? 'Einsatz und Archiv löschen'
+              : archivInKarenz
+                ? 'Einsatz schwärzen und Archiv löschen'
+                : 'Einsatz sofort schwärzen'}
           </Button>
         )}
       </Space>
@@ -260,6 +269,7 @@ export default function Loeschersuchen({
           einsatzId={einsatzId}
           ziel={ziel}
           archiv={wege.archiv}
+          archivInKarenz={archivInKarenz}
           onSchliessen={() => setZiel(null)}
         />
       )}

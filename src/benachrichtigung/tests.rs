@@ -60,6 +60,7 @@ fn org_arten_sind_aufnahme_und_neuer_einsatz_und_unwetter_nur_einstellung() {
             &BenachrichtigungArt::AdapterWiederOk,
             &BenachrichtigungArt::AufbewahrungOhneFrist,
             &BenachrichtigungArt::EinsatzleitungNotweg,
+            &BenachrichtigungArt::EinsatzArchiviert,
         ]
     );
     let nur: Vec<_> = BenachrichtigungArt::ALLE

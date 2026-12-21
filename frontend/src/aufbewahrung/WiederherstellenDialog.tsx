@@ -18,7 +18,9 @@ import { serverJetzt } from '../offline/serveruhr';
  * vor. Zwei Felder: Zeitpunkt und „unbegrenzt" (Schalter, Vorgabe AUS); ist er an, geht `null`
  * hinaus und der Zeitpunkt ist gesperrt.
  *
- * Keine `danger`-Rückfrage: Wiederherstellen ist umkehrbar und hebt eine Sperre auf.
+ * Keine `danger`-Rückfrage: Wiederherstellen ist umkehrbar und hebt eine Sperre auf. An einem
+ * archivierten Einsatz (LLH-2635) verwirft es das Archiv und die Nachbereitung; das sagt ein
+ * Satz unter der Frist (ein neues Archiv entsteht, sobald die Nachbereitung neu gesetzt ist).
  * Fehler (409, 422) stehen im Dialog mit dem Wortlaut des Servers, nicht im Toast; `mutateAsync`
  * lehnt ab, die Hülle lässt die Felder stehen. Montiert = offen, jede Öffnung hat eine frische
  * Mutation.
@@ -42,12 +44,16 @@ interface WiederherstellenDialogProps {
   einsatzId: number;
   /** Anzeigename des Einsatzes im Titel (Einsatznummer oder Bezeichnung). */
   einsatzLabel: string;
+  /** Der Einsatz ist archiviert (LLH-2635): Wiederherstellen verwirft das Archiv und die
+   *  Nachbereitung. */
+  archiviert?: boolean;
   onSchliessen: () => void;
 }
 
 export default function WiederherstellenDialog({
   einsatzId,
   einsatzLabel,
+  archiviert = false,
   onSchliessen,
 }: WiederherstellenDialogProps) {
   const qc = useQueryClient();
@@ -83,7 +89,11 @@ export default function WiederherstellenDialog({
       <Feld
         label="Neue Aufbewahrungsfrist"
         name="frist"
-        extra="Hebt die Löschvormerkung auf."
+        extra={
+          archiviert
+            ? 'Hebt die Löschvormerkung auf, verwirft das Archiv und die Nachbereitung.'
+            : 'Hebt die Löschvormerkung auf.'
+        }
         rules={[
           {
             validator: (_, wert: Dayjs | null | undefined) => {

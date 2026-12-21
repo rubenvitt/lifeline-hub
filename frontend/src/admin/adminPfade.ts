@@ -10,3 +10,8 @@ export function adminSektionPfad(gruppe: string, sektion: string): string {
 export function anbindungenPfad(): string {
   return adminSektionPfad('einstellungen', 'anbindungen');
 }
+
+/** Die Archivakte eines Einsatzes: `/admin/aufbewahrung/<einsatzId>` (LLH-2635). */
+export function archivaktePfad(einsatzId: number): string {
+  return `/admin/aufbewahrung/${einsatzId}`;
+}

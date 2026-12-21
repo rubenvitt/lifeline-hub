@@ -1946,13 +1946,18 @@ Herleitung: `openspec/changes/archive/2026-09-29-lfh-23-retention-rest/design.md
   `org_archiv_empfaenger` hat und nicht meldende Seite einer Kopplung ist: Kopie in eine eigene
   SQLite-Datei mit demselben Schema (`archiv/bauen.rs`; Tabellen aus `spiegel::art::GESPIEGELT`,
   Stammzeilen aus `STAMM` bereinigt), je Kategorie-Frist ein Block (`plane_bloecke`), jeder
-  age-verschlüsselt an alle geprüften Schlüssel; dann `schwaerze_nach_archiv_tx` ohne Karenz.
-  Eine neue Stammtabelle mit FK aus einer Einsatztabelle braucht einen Eintrag in `STAMM` (Guard
+  age-verschlüsselt an alle geprüften Schlüssel; dann `vormerken_nach_archiv_tx`: der Einsatz
+  ist vorgemerkt, Phase B schwärzt ihn erst nach `KARENZ_TAGE` (LLH-2635, ADR-0189), und die
+  Admins bekommen den Eingang `einsatz_archiviert` (erledigt mit Download, Wiederherstellen oder
+  Schwärzung). In der Karenz verwirft `wiederherstellen` das Archiv und `nachbereitung_bis`;
+  Person-Löschersuchen vollzieht `archiv/karenz.rs` im Purge-Lauf aus dem Klartext und baut die
+  Blöcke neu (ohne geprüfte Schlüssel: Archiv verwerfen); Phase B wartet, solange ein Antrag am
+  archivierten Einsatz offen ist (`ARCHIV_WARTET_AUF_ANTRAG`). Eine neue Stammtabelle mit FK aus einer Einsatztabelle braucht einen Eintrag in `STAMM` (Guard
   `stamm_deckt_alle_verweise_und_spalten`). Abgelaufene Blöcke löscht Phase N mit ETB-Eintrag,
   Phase D wartet auf den letzten. Ein Löschersuchen für den ganzen archivierten Einsatz löscht
   alle Blöcke.
 - **Löschersuchen für eine Person im Archiv** (LLH-1712, `archiv/loeschersuchen.rs`, Befehl
-  `archiv loeschersuchen`, Spec `aufbewahrung-loeschersuchen`, Herleitung
+  `archiv loeschersuchen`, nur an geschwärzten Einsätzen, also nach der Karenz, Spec `aufbewahrung-loeschersuchen`, Herleitung
   `openspec/changes/archive/2026-11-13-xlrgl4du-loeschersuchen-person-im-archiv/design.md`): Der Server hat keinen privaten Archiv-Schlüssel, deshalb nie im
   Purge-Lauf. Je Einsatz alle Blöcke entschlüsseln, migrieren, `scrubbe_person` je Antrag,
   `VACUUM`, an die **heute geprüften** Schlüssel neu verschlüsseln; abgelegt wird in einer

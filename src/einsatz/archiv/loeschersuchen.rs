@@ -30,10 +30,10 @@ const BEFEHL: &str = "Befehl archiv loeschersuchen";
 
 /// Ein fälliger Personen-Antrag.
 #[derive(Debug, Clone, Copy)]
-struct Antrag {
-    id: i64,
-    art: PersonenArt,
-    person_id: i64,
+pub(super) struct Antrag {
+    pub(super) id: i64,
+    pub(super) art: PersonenArt,
+    pub(super) person_id: i64,
 }
 
 /// Was ein Lauf an einem Einsatz vollzogen hat.
@@ -49,7 +49,8 @@ pub struct Vollzogen {
 }
 
 /// Einsätze mit fälligen Personen-Anträgen und Archiv, aufsteigend; mit `org` nur die dieser
-/// Organisation (ein Archiv-Schlüssel öffnet nur die Blöcke seiner Organisation).
+/// Organisation. Nur geschwärzte: in der Karenz davor vollzieht der Lauf selbst (`super::karenz`,
+/// LLH-2635) (ein Archiv-Schlüssel öffnet nur die Blöcke seiner Organisation).
 pub async fn faellige_einsaetze(
     pool: &SqlitePool,
     jetzt: DateTime<Utc>,
@@ -61,6 +62,7 @@ pub async fn faellige_einsaetze(
          WHERE s.ziel_art NOT IN ('einsatz', 'medienkontakt') \
            AND s.zurueckgenommen_at IS NULL AND s.vollzogen_at IS NULL AND s.faellig_at <= ?1 \
            AND EXISTS (SELECT 1 FROM einsatz_archiv a WHERE a.einsatz_id = s.einsatz_id) \
+           AND e.geschwaerzt_at IS NOT NULL \
            AND (?2 IS NULL OR e.org_id = ?2) \
          ORDER BY s.einsatz_id",
     )
@@ -70,7 +72,7 @@ pub async fn faellige_einsaetze(
     .await?)
 }
 
-async fn faellige_antraege(
+pub(super) async fn faellige_antraege(
     conn: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     einsatz_id: i64,
     jetzt_s: &str,
@@ -342,7 +344,7 @@ pub async fn ablegen(pool: &SqlitePool, bau: Bau) -> Result<Option<Vollzogen>, A
 /// Schwärzt die Personen der Anträge in einer entschlüsselten Archivdatei: migrieren, Scrub wie
 /// am Einsatz (mit Fremdschlüsseln, damit Verknüpfungen zu gelöschten Dateien mitgehen),
 /// `VACUUM`.
-async fn schwaerzen(
+pub(super) async fn schwaerzen(
     archiv: &SqlitePool,
     einsatz_id: i64,
     antraege: &[Antrag],
