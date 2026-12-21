@@ -65,7 +65,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "fake-indexeddb": "^6.2.9",
     "fast-check": "^5.0.1",
-    "jsdom": "31.3.0",
+    "jsdom": "31.2.0",
     "msw": "^3.0.12",
     "oxc-parser": "0.163.0",
     "oxlint": "1.98.0",
