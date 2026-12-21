@@ -218,7 +218,7 @@ async fn bauen_ohne_personen(
     einsatz_id: i64,
     antraege: &[loeschersuchen::Antrag],
     alte: &[AlterBlock],
-    empfaenger: &[(age::x25519::Recipient, String)],
+    empfaenger: &[(crate::age_schluessel::Empfaenger, String)],
     jetzt: DateTime<Utc>,
 ) -> Result<Vec<NeuerBlock>, AppError> {
     let jetzt_s = crate::zeit::formatiere_utc(jetzt);
@@ -228,7 +228,7 @@ async fn bauen_ohne_personen(
             .into_iter()
             .filter_map(|k| k.frist_bis.map(|f| (k.kategorie, f)))
             .collect();
-    let schluessel: Vec<age::x25519::Recipient> =
+    let schluessel: Vec<crate::age_schluessel::Empfaenger> =
         empfaenger.iter().map(|(r, _)| r.clone()).collect();
 
     let voll = bauen::vollkopie(pool, einsatz_id).await?;
