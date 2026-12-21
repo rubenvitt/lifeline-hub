@@ -32,7 +32,7 @@ Ansicht.
    „Keine laufenden Schichten“ mit den Wegen, auf denen Schichten entstehen.
 2. Einen Weg wählen:
    - **„Schicht beginnen“** mit der Zahl der Einheiten ohne Schicht öffnet „Schicht beginnen“
-     (Ablauf „Eine Schicht beginnen“).
+     (Ablauf „Eine Schicht beginnen“). Ist noch keine Einheit im Einsatz, fehlt dieser Weg.
    - **„Schichtplan einlesen“** öffnet den Dialog „Schichtplan einlesen“ (Ablauf „Einen
      Schichtplan einlesen“).
 3. Ohne Freigabe des Moduls Einheiten fehlt „Schicht beginnen“, ohne Freigabe des Moduls Personal

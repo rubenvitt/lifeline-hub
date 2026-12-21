@@ -106,7 +106,14 @@ export function useVorlagenWeg({
               gesperrt,
             },
           ]
-        : [{ label: 'Einheit ohne Vorlage bilden', icon: IconHierarchie, onClick: onBilden, gesperrt }],
+        : [
+            {
+              label: 'Einheit ohne Vorlage bilden',
+              icon: IconHierarchie,
+              onClick: onBilden,
+              gesperrt,
+            },
+          ],
   };
 }
 

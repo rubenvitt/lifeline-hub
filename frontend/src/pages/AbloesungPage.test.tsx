@@ -2775,6 +2775,16 @@ describe('AbloesungPage — Startfläche ohne laufende Schicht (LLH-2640)', () =
     expect(kachel(/^Schichtplan einlesen/)).toBeInTheDocument();
   });
 
+  it('ohne Einheit im Einsatz fehlt „Schicht beginnen“, das Einlesen bleibt', async () => {
+    listeEinheitenPerioden.mockResolvedValue([]);
+    renderPage();
+    await screen.findByText('Keine laufenden Schichten');
+    await waitFor(() =>
+      expect(within(anfang()!).queryByRole('button', { name: /^Schicht beginnen/ })).toBeNull(),
+    );
+    expect(kachel(/^Schichtplan einlesen/)).toBeEnabled();
+  });
+
   it('mit laufender Schicht keine Startfläche', async () => {
     laufendLiefert([schicht({ id: 1 })]);
     renderPage();

@@ -845,8 +845,9 @@ export default function AbloesungPage() {
   // Ohne Modul Einheiten kein „Schicht beginnen“, ohne Modul Personal kein Einlesen (der Grund
   // des fehlenden Moduls steht schon unter der Werkzeugzeile bzw. gilt für die ganze Seite).
   // „Blöcke erzeugen“ fehlt: es hängt am Editor des Schichtplans und ist nur dort erreichbar.
+  // Ohne Einheit im Einsatz fehlt „Schicht beginnen“: es gäbe keine, die eine Schicht beginnt.
   const anfangsWege: SeitenAnfangEinstieg[] = [
-    ...(einheitenFrei
+    ...(einheitenFrei && ohneZahl !== 0
       ? [
           {
             label: 'Schicht beginnen',
