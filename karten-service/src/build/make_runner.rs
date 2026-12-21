@@ -149,10 +149,27 @@ fn container_name(geofabrik_area: &str) -> String {
     format!("ks-{geofabrik_area}")
 }
 
-/// Löscht alle `osm.<area>.*` in `result_dir` (Ergebnis, `.sha256`, `.versatiles`), fremde
-/// Regionen bleiben. Ein fehlendes Verzeichnis ist kein Fehler.
+/// Namensanfänge, unter denen das Planetiler-Abbild sein Ergebnis ablegt (LLH-2628): bis Oktober
+/// 2026 `osm.<area>.<datum>.mbtiles`, das seit LLH-1546 gepinnte Abbild 2026-11-09 schreibt
+/// `osm-vector.<area>.<datum>.mbtiles`. Beide zählen, damit ein Wechsel des Abbilds den Bau nicht
+/// still wertlos macht. Der Punkt nach der Area trennt `germany` von `germany-nord`.
+fn praefixe(geofabrik_area: &str) -> [String; 2] {
+    [
+        format!("osm.{geofabrik_area}."),
+        format!("osm-vector.{geofabrik_area}."),
+    ]
+}
+
+/// Gehört der Dateiname zu genau dieser Area?
+fn gehoert_zur_area(name: &str, praefixe: &[String; 2]) -> bool {
+    praefixe.iter().any(|p| name.starts_with(p.as_str()))
+}
+
+/// Löscht alle Ergebnisse der Area in `result_dir` (`osm.<area>.*` und `osm-vector.<area>.*`:
+/// Karte, `.sha256`, `.versatiles`), fremde Regionen bleiben. Ein fehlendes Verzeichnis ist kein
+/// Fehler.
 fn raeume_ergebnisse(result_dir: &Path, geofabrik_area: &str) -> std::io::Result<()> {
-    let praefix = format!("osm.{geofabrik_area}.");
+    let praefixe = praefixe(geofabrik_area);
     let eintraege = match std::fs::read_dir(result_dir) {
         Ok(e) => e,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
@@ -162,7 +179,7 @@ fn raeume_ergebnisse(result_dir: &Path, geofabrik_area: &str) -> std::io::Result
         let e = e?;
         if e.file_name()
             .to_str()
-            .is_some_and(|n| n.starts_with(&praefix))
+            .is_some_and(|n| gehoert_zur_area(n, &praefixe))
         {
             std::fs::remove_file(e.path())?;
         }
@@ -207,17 +224,24 @@ async fn lies_sha256_beilage(datei: &Path) -> Option<String> {
 /// mehreren Datumsständen die jüngste (dieser Build). Fehlt sie, ist es ein Fehler (statt still
 /// eine fremde Region hochzuladen).
 fn waehle_artefakt(result_dir: &Path, geofabrik_area: &str) -> anyhow::Result<PathBuf> {
-    let praefix = format!("osm.{geofabrik_area}.");
+    let praefixe = praefixe(geofabrik_area);
     std::fs::read_dir(result_dir)?
         .filter_map(|e| e.ok())
         .filter(|e| {
             e.file_name()
                 .to_str()
-                .is_some_and(|n| n.starts_with(&praefix) && n.ends_with(".mbtiles"))
+                .is_some_and(|n| gehoert_zur_area(n, &praefixe) && n.ends_with(".mbtiles"))
         })
         .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())
         .map(|e| e.path())
-        .ok_or_else(|| anyhow::anyhow!("keine {praefix}*.mbtiles in {}", result_dir.display()))
+        .ok_or_else(|| {
+            anyhow::anyhow!(
+                "keine {}*.mbtiles oder {}*.mbtiles in {}",
+                praefixe[0],
+                praefixe[1],
+                result_dir.display()
+            )
+        })
 }
 
 /// sha256 GESTREAMT in festen 64-KiB-Blöcken — die Multi-GB-Datei nie ganz in den RAM.
@@ -294,6 +318,57 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         lege_an(dir.path(), "osm.germany-nord.2026-07-06.mbtiles");
         assert!(waehle_artefakt(dir.path(), "germany").is_err());
+    }
+
+    /// LLH-2628: Das Abbild 2026-11-09 schreibt `osm-vector.<area>.<datum>.mbtiles`; ohne diesen
+    /// Namen galt seit dem Pin jeder Bau als gescheitert, obwohl die Karte fertig war.
+    #[test]
+    fn findet_auch_den_namen_des_neuen_abbilds() {
+        let dir = tempfile::tempdir().unwrap();
+        for n in [
+            "osm-vector.germany.2026-12-21.mbtiles",
+            "osm-vector.germany.2026-12-21.mbtiles.sha256",
+            "osm-vector.germany-nord.2026-12-21.mbtiles",
+            "osm-vector.bremen.2026-12-21.mbtiles",
+        ] {
+            lege_an(dir.path(), n);
+        }
+        let gewaehlt = waehle_artefakt(dir.path(), "germany").unwrap();
+        assert_eq!(
+            gewaehlt.file_name().unwrap().to_str().unwrap(),
+            "osm-vector.germany.2026-12-21.mbtiles"
+        );
+        let fehler = waehle_artefakt(dir.path(), "saarland")
+            .unwrap_err()
+            .to_string();
+        assert!(fehler.contains("osm-vector.saarland."), "{fehler}");
+    }
+
+    #[test]
+    fn raeumt_auch_ergebnisse_des_neuen_abbilds() {
+        let dir = tempfile::tempdir().unwrap();
+        for n in [
+            "osm-vector.bremen.2026-11-22.mbtiles",
+            "osm-vector.bremen.2026-11-22.mbtiles.sha256",
+            "osm.bremen.2026-10-01.mbtiles",
+            "osm-vector.bremen-nord.2026-11-22.mbtiles",
+            "osm-vector.germany.2026-11-22.mbtiles",
+        ] {
+            lege_an(dir.path(), n);
+        }
+        raeume_ergebnisse(dir.path(), "bremen").unwrap();
+        let mut rest: Vec<String> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        rest.sort();
+        assert_eq!(
+            rest,
+            [
+                "osm-vector.bremen-nord.2026-11-22.mbtiles",
+                "osm-vector.germany.2026-11-22.mbtiles"
+            ]
+        );
     }
 
     #[test]

@@ -11,7 +11,9 @@ Profil) direkt — kein Custom-Dockerfile. Voraussetzung: Docker.
 
 `AREA` ist ein Geofabrik-Gebietsname (gegen den Geofabrik-Index gematcht — z. B. `germany`,
 `bremen`, `berlin`), NICHT die Pfadnotation `europe/germany/bremen`. Die fertige Datei landet in
-**`out/result/osm*.mbtiles`** (gzip, für uns) + `.sha256` (via `--checksum`); daneben `.versatiles`
+**`out/result/osm*.mbtiles`** (gzip, für uns; das Abbild 2026-11-09 nennt sie
+`osm-vector.<area>.<datum>.mbtiles`, ältere `osm.<area>.<datum>.mbtiles`, der karten-service nimmt
+beide, LLH-2628) + `.sha256` (via `--checksum`); daneben `.versatiles`
 (Brotli, ungenutzt). Der Rest von `out/` (Quelldaten wie das Wasser-Polygon-ZIP ~880 MB, `tmp/`,
 `sources/`) ist Arbeitsdaten und kann nach dem Bau gelöscht werden. Zoom = Shortbread-Default
 (z2–14, `name=Shortbread`). `out/` ist gitignored.
