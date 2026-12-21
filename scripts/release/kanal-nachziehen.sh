@@ -81,12 +81,33 @@ pushe() { # <commit>
   fi
 }
 
-# Erstes Mal: das Ziel entsteht genau auf dem Tag. Noch kein Versions-Commit, nichts anzugleichen.
-if ! git rev-parse -q --verify "$ZIEL_REF" > /dev/null; then
-  melde "$ZIEL gibt es noch nicht, es entsteht auf $TAG."
-  pushe "$QUELLE"
+# Erstes Mal: das Ziel entsteht auf dem Tag. Noch kein Versions-Commit, nichts anzugleichen.
+#
+# Nicht der Tag-Commit selbst wird gepusht, sondern ein Anlage-Commit darüber (derselbe Baum,
+# Elternteil ist der Tag): Der Tag-Commit ist der Versions-Commit von semantic-release und trägt
+# `[skip ci]`; ein Push, dessen Kopf ihn trägt, startet `ci.yml` nicht, und Gate und Release auf
+# dem Ziel blieben aus (so geschehen bei der ersten Beta am 21.12.2026, LLH-1551).
+anlegen() {
+  local anlage
+  # Die Nachricht darf die Sperrmarke der CI nicht enthalten, auch nicht im Text.
+  anlage="$(git commit-tree "$QUELLE^{tree}" -p "$QUELLE" \
+    -m "chore($ZIEL): $ZIEL auf $TAG anlegen" \
+    -m "Quelle $QUELLE. Startet Gate und Release auf $ZIEL; den Versions-Commit darunter überspringt die CI (LLH-1545, LLH-1551).")"
+  pushe "$anlage"
   ergebnis angelegt
   exit 0
+}
+if ! git rev-parse -q --verify "$ZIEL_REF" > /dev/null; then
+  melde "$ZIEL gibt es noch nicht, es entsteht auf $TAG."
+  anlegen
+fi
+
+# Steht das Ziel noch genau auf dem Tag-Commit, hat es nie ein Gate gesehen (frühere Fassung
+# dieses Skripts, die den Tag-Commit selbst gepusht hat): den Anlage-Commit nachreichen. Ein
+# Fast-Forward, also ohne Force.
+if [ "$(git rev-parse "$ZIEL_REF")" = "$QUELLE" ]; then
+  melde "$ZIEL steht genau auf $TAG und hat noch kein Gate gesehen; der Anlage-Commit folgt."
+  anlegen
 fi
 
 if git merge-base --is-ancestor "$QUELLE" "$ZIEL_REF"; then

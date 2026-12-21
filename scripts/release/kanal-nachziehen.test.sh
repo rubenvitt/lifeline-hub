@@ -130,9 +130,19 @@ git -C "$KLON" push -q origin v1.0.0-alpha.77
 lauf v1.0.0-alpha.77 > /dev/null; pruefe "Tag ohne Commit abgelehnt" 1 "$LAUF_RC"
 pruefe "nichts geschrieben" keiner "$(remote_beta)"
 
-# 2 — Erstes Mal: beta entsteht genau auf dem Tag.
+# 2 — Erstes Mal: beta entsteht auf dem Tag, mit einem Anlage-Commit darüber (der Tag-Commit
+#     trägt `[skip ci]` und würde das Gate auf beta nicht starten, LLH-1551).
 pruefe "beta angelegt" "ergebnis=angelegt" "$(lauf v1.0.0-alpha.2)"
-pruefe "beta steht auf dem Commit von alpha.2 (annotierter Tag)" "$(git -C "$KLON" rev-parse 'v1.0.0-alpha.2^{commit}')" "$(remote_beta)"
+pruefe "Anlage-Commit über alpha.2 (annotierter Tag)" "$(git -C "$KLON" rev-parse 'v1.0.0-alpha.2^{commit}')" "$(git --git-dir="$REMOTE" rev-parse beta^)"
+pruefe "Anlage-Commit ändert keine Datei" "$(git -C "$KLON" rev-parse 'v1.0.0-alpha.2^{tree}')" "$(git --git-dir="$REMOTE" rev-parse 'beta^{tree}')"
+pruefe "Kopf von beta ohne [skip ci]" 0 "$(git --git-dir="$REMOTE" log -1 --format=%B beta | grep -c 'skip ci' || true)"
+
+# 2a — Steht beta (frühere Fassung) genau auf dem Tag-Commit, reicht das Skript den
+#      Anlage-Commit nach, als Fast-Forward.
+git --git-dir="$REMOTE" update-ref refs/heads/beta "$(git -C "$KLON" rev-parse 'v1.0.0-alpha.2^{commit}')"
+git -C "$KLON" fetch -q origin "+refs/heads/beta:refs/remotes/origin/beta"
+pruefe "beta auf dem Tag-Commit wird nachgereicht" "ergebnis=angelegt" "$(lauf v1.0.0-alpha.2)"
+pruefe "nachgereichter Anlage-Commit über alpha.2" "$(git -C "$KLON" rev-parse 'v1.0.0-alpha.2^{commit}')" "$(git --git-dir="$REMOTE" rev-parse beta^)"
 
 # 3 — Derselbe Tag noch einmal: nichts zu tun.
 pruefe "derselbe Tag ist aktuell" "ergebnis=aktuell" "$(lauf v1.0.0-alpha.2)"
