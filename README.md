@@ -7,8 +7,10 @@ Kräfteübersicht, Betroffenen- und Schadenserfassung, Meldungen und Aufträge i
 Anwendung, die weiterarbeitet, wenn das Netz ausfällt, und der Führungslogik folgt, nach der
 Einsatzleitung und Stab ohnehin arbeiten.
 
-> **Stand: frühe Alpha.** Es gibt noch kein Release. Schnittstellen, Datenmodell und
-> Bedienung ändern sich laufend, Migrationspfade zwischen Ständen sind nicht zugesichert.
+> **Stand: Beta.** Seit Dezember 2026 gibt es Beta-Releases (`1.0.0-beta.N`) für bekannte,
+> eingewiesene Tester ([Beta-Einweisung](docs/betrieb/beta-einweisung.md)). Bis zum stabilen
+> Release können sich Schnittstellen, Datenmodell und Bedienung noch ändern, Migrationspfade
+> zwischen Ständen sind nicht zugesichert.
 > Wer das produktiv in einer echten Lage einsetzt, tut das auf eigenes Risiko.
 
 ## Lizenz
