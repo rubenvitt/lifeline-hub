@@ -28,7 +28,7 @@ verlinkten Dateien; hier steht nur, dass es sie gibt und was sie für die Archit
 | Randbedingung | Bedeutung | Beleg |
 | --- | --- | --- |
 | Lizenz „alle Rechte vorbehalten“, keine Open-Source-Lizenz; Beiträge von außen werden nicht angenommen | Der Quelltext ist öffentlich einsehbar, Nutzung braucht eine Anfrage | [`README.md`](../../README.md), Abschnitt „Lizenz — alle Rechte vorbehalten“ |
-| Frühe Alpha ohne Release-Zusage für Migrationspfade | Datenmodell und Schnittstellen dürfen sich ändern | [`README.md`](../../README.md) |
+| Beta ohne Zusage für Migrationspfade bis zum stabilen Release | Datenmodell und Schnittstellen dürfen sich ändern | [`README.md`](../../README.md) |
 | Branches: `alpha` ist Entwicklungs- und Vorabkanal, `beta` Vorabkanal, `main` stabil; Freigaben als Merge-Commit, nicht Squash | Releases je Kanal über semantic-release aus Conventional Commits | [`release.config.mjs`](../../release.config.mjs), `branches`; [`migrations/AGENTS.md`](../../migrations/AGENTS.md), Abschnitt „Backend — Migrationsvergabe“ |
 | Release erst nach grünem Bau aller Plattformen, Ausrollen per Pull-Agent auf dem Zielserver | Kein eingehender Weg von GitHub auf den Server | [`scripts/AGENTS.md`](../../scripts/AGENTS.md); Kopf von [`.github/workflows/deployment.yml`](../../.github/workflows/deployment.yml) |
 | Ein Gate vor jedem Merge: `scripts/check-all.sh`, die CI ruft es unverändert | Neue Prüfungen kommen ins Skript, nicht in die Workflows | Wurzel-[`AGENTS.md`](../../AGENTS.md), Abschnitt „Qualitäts-Gates“; [`scripts/AGENTS.md`](../../scripts/AGENTS.md); [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
