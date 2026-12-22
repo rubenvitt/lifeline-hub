@@ -21,7 +21,7 @@ async function sitzungEndetUeberMeldung(page: Page, baseURL: string | undefined)
   const einsatzId = String(((await angelegt.json()) as { id: number }).id);
 
   await page.goto(`/einsaetze/${einsatzId}/meldungen`);
-  await page.getByRole('button', { name: 'Meldung erfassen' }).click();
+  await page.getByRole('button', { name: 'Meldung erfassen', exact: true }).click();
   const formular = page.getByRole('region', { name: 'Neue Meldung erfassen' });
   await expect(formular).toBeVisible();
   const inhalt = `Deich Nord durchfeuchtet ${Date.now()}`;

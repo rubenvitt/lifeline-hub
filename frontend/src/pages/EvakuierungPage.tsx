@@ -17,6 +17,8 @@ import { modulName } from '../einsatz/modulRegistry';
 import { darfBeantragen, darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { evakuierungsbezirkPfad, parseRouteId } from '../routing/deeplinks';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import { IconAbmelden } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
 
 /**
  * Fachmodul Evakuierung (LLH-1034, bis dahin der obere Block der Betreuungsseite): Räumungsbezirke
@@ -79,12 +81,25 @@ export default function EvakuierungPage() {
   const gescheitert = ohneStand(evakuierungQuery);
   const veraltet = evakuierungQuery.isError && evakuierungQuery.data != null;
   const ladend = evakuierungQuery.isLoading;
+  const leer = evakuierungQuery.data != null && bezirke.length === 0;
+
+  // Startfläche des leeren Bestands (LLH-2640, Variante A): der eine Weg des Kopfes.
+  const anfang = (
+    <SeitenAnfang
+      titel="Keine Evakuierungsbezirke"
+      gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'evakuierung')}
+      einstiege={[
+        { label: 'Ersten Bezirk anlegen', icon: IconAbmelden, onClick: handlungen.oeffneAnlegen },
+      ]}
+    />
+  );
 
   return (
     <EinsatzSeite
       titel={modulName('evakuierung')}
+      // Leer steht keine Null: die Startfläche sagt, dass kein Bezirk angelegt ist (LLH-2640).
       meta={
-        evakuierungQuery.data
+        evakuierungQuery.data && !leer
           ? `${bezirke.length} ${bezirke.length === 1 ? 'Bezirk' : 'Bezirke'}`
           : undefined
       }
@@ -135,6 +150,7 @@ export default function EvakuierungPage() {
             darfMelden={darfBeantragen(einsatz, 'evakuierung')}
             onStandMelden={handlungen.oeffneStand}
             onAktion={handlungen.bezirkAktion}
+            anfang={anfang}
           />
         </>
       )}

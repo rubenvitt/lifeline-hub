@@ -817,10 +817,11 @@ describe('FunkplanPage — nichts wird als leerer Bestand behauptet', () => {
     vi.mocked(listeEinheiten).mockResolvedValue([]);
     vi.mocked(listeEinsatzSprechgruppen).mockResolvedValue([]);
     setup();
-    expect(await screen.findByText('Weder Abschnitte noch Einheiten im Einsatz')).toHaveAttribute(
-      'data-lfh',
-      'funkplan-leer',
-    );
+    // Der leere Bestand steht als Startfläche (LLH-2640), nicht als Leertext.
+    expect(
+      await screen.findByRole('heading', { name: 'Weder Abschnitte noch Einheiten im Einsatz' }),
+    ).toBeInTheDocument();
+    expect(document.querySelector('[data-lfh="funkplan-leer"]')).toBeNull();
   });
 
   it('nennt mit „Nur Lücken“ ohne jede Lücke „Keine Lücken“, keinen leeren Bestand', async () => {
@@ -2143,5 +2144,49 @@ describe('FunkplanPage — Kanalbelegung am Block der Sprechgruppe (LLH-2413, LL
     });
     expect(eintrag).toHaveTextContent(/^Entfernen/);
     expect(eintrag).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+/**
+ * Startfläche des leeren Plans (LLH-2640, Variante A): Der Funkplan füllt sich aus Abschnitten und
+ * Einheiten; beide Wege führen in ihr Modul und tragen dessen Sperre.
+ */
+describe('FunkplanPage — Startfläche des leeren Plans (LLH-2640)', () => {
+  beforeEach(() => {
+    vi.mocked(listeAbschnitte).mockResolvedValue([]);
+    vi.mocked(listeEinheiten).mockResolvedValue([]);
+    vi.mocked(listeEinsatzSprechgruppen).mockResolvedValue([]);
+    server.use(http.get('/api/unit-templates', () => HttpResponse.json([])));
+  });
+
+  it('„Ersten Abschnitt anlegen“ führt in die Abschnitte, „Einheit ohne Vorlage bilden“ öffnet den Dialog', async () => {
+    setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ersten Abschnitt anlegen' }));
+    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einsatzabschnitte?neu=1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Einheit ohne Vorlage bilden' }),
+    );
+    expect(await screen.findByRole('dialog', { name: 'Einheit bilden' })).toBeInTheDocument();
+  });
+
+  it('am abgeschlossenen Einsatz stehen die Wege gesperrt, der Grund einmal darunter', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, status: 'abgeschlossen' });
+    setup();
+    const abschnitt = await screen.findByRole('button', { name: 'Ersten Abschnitt anlegen' });
+    expect(abschnitt).toBeDisabled();
+    expect(
+      await screen.findByRole('button', { name: 'Einheit ohne Vorlage bilden' }),
+    ).toBeDisabled();
+    expect(document.getElementById(abschnitt.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Abschnitten und Einheiten keine Startfläche', async () => {
+    vi.mocked(listeAbschnitte).mockResolvedValue(ABSCHNITTE);
+    vi.mocked(listeEinheiten).mockResolvedValue(EINHEITEN);
+    setup();
+    await screen.findByRole('table', { name: 'Funkplan' });
+    expect(screen.queryByRole('button', { name: 'Ersten Abschnitt anlegen' })).toBeNull();
   });
 });

@@ -81,7 +81,7 @@ test.describe('Meldungen am Handy (LFH-974)', () => {
     const einsatzId = await einsatzMitMeldungen(page);
     await page.setViewportSize(HANDY);
     await oeffne(page, einsatzId);
-    await expect(page.getByRole('button', { name: 'Meldung erfassen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Meldung erfassen', exact: true })).toBeVisible();
     await wortlautImErstenSchirm(page);
 
     // Geklickt, nicht nur sichtbar: der Filter wirkt.
@@ -99,7 +99,9 @@ test.describe('Meldungen am Handy (LFH-974)', () => {
     await page.setViewportSize(HANDY);
     await oeffne(page, einsatzId);
     // Vorbedingung des Rollenzweigs: keine Erfassung für den Beobachter.
-    await expect(page.getByRole('button', { name: 'Meldung erfassen' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Meldung erfassen', exact: true })).toHaveCount(
+      0,
+    );
     await wortlautImErstenSchirm(page);
   });
 

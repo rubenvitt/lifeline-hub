@@ -1,5 +1,5 @@
 import { Typography, theme } from 'antd';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { Evakuierungsbezirk, Raeumungszustand } from '../api/types';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import Datensicht, {
@@ -285,6 +285,7 @@ export default function BezirkTabelle({
   darfMelden = darfSchreiben,
   onStandMelden,
   onAktion,
+  anfang,
 }: {
   einsatzId: number;
   bezirke: readonly Evakuierungsbezirk[];
@@ -294,6 +295,8 @@ export default function BezirkTabelle({
   darfMelden?: boolean;
   onStandMelden: (b: Evakuierungsbezirk) => void;
   onAktion: (aktion: BezirkAktion, b: Evakuierungsbezirk) => void;
+  /** Startfläche der leeren Gesamtmenge (`Datensicht`, Prop `anfang`, LLH-2640). */
+  anfang?: ReactNode;
 }) {
   const { token } = theme.useToken();
   const { rollen } = useRollen();
@@ -385,6 +388,7 @@ export default function BezirkTabelle({
       ladend={ladend}
       // Der Anlegen-Knopf steht im Seitenkopf (die EINE Primäraktion).
       leerText="Keine Evakuierungsbezirke"
+      anfang={anfang}
       mehrzahl="Bezirken"
       gedaechtnis={gedaechtnis}
       karte={karte}

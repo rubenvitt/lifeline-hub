@@ -77,7 +77,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/tiere`);
-    await page.getByRole('button', { name: 'Tier erfassen' }).click();
+    await page.getByRole('button', { name: 'Tier erfassen', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Tier erfassen' });
     await waehleIn(dialog.getByRole('combobox', { name: 'Spezies' }), 'Katze');
     await dialog.getByLabel('Rufname').fill('Felix');

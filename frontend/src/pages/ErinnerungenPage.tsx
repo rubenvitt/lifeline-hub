@@ -1,4 +1,6 @@
-import { IconChevronHoch, IconKreuz, IconPlus } from '../icons';
+import { IconChevronHoch, IconGlocke, IconKreuz, IconPlus } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Alert, App, Breadcrumb, Button, Spin } from 'antd';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -422,9 +424,13 @@ export default function ErinnerungenPage() {
     offenZahl == null &&
     abgeschlossenZahl == null &&
     (laedt(offeneQuery) || laedt(kennzahlenQuery));
-  const meta = metaLaedt
-    ? undefined
-    : `${offenZahl ?? '—'} offen · ${abgeschlossenZahl ?? '—'} abgeschlossen`;
+  // Leerer Bestand (LLH-2640): beide Zahlen bekannt und null. Dann keine Nullen im Kopf und in
+  // „Offen“ die Startfläche.
+  const leererBestand = offenZahl === 0 && abgeschlossenZahl === 0;
+  const meta =
+    metaLaedt || leererBestand
+      ? undefined
+      : `${offenZahl ?? '—'} offen · ${abgeschlossenZahl ?? '—'} abgeschlossen`;
   /*
    * Zustand der gezeigten Liste, Muster `ListeDetail`: die erste Lieferung läuft → Skelett; ein
    * Fehler ohne Bestand tritt an die Stelle der Liste („Erneut abrufen“); mit Bestand bleiben die
@@ -605,6 +611,19 @@ export default function ErinnerungenPage() {
         mitBezug && isBezugLoading && offeneGruppen.length === 0 ? (
           // Solange ein Bezug lädt, gilt seine Frist als getragen: „keine“ wäre voreilig.
           <SeitenSkeleton />
+        ) : offeneGruppen.length === 0 && leererBestand && !eingrenzung && !formOffen ? (
+          // Startfläche des leeren Bestands (LLH-2640, Variante A): der Weg des Kopfes.
+          <SeitenAnfang
+            titel="Keine Erinnerungen"
+            gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'erinnerungen')}
+            einstiege={[
+              {
+                label: 'Erste Erinnerung anlegen',
+                icon: IconGlocke,
+                onClick: () => setFormOffen(true),
+              },
+            ]}
+          />
         ) : offeneGruppen.length === 0 ? (
           <ErinnerungListe
             erinnerungen={[]}

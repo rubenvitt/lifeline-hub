@@ -823,8 +823,8 @@ describe('SchaedenPage', () => {
 
   it('öffnet via ?neu=1 die Erfassungsmaske NICHT für Beobachter', async () => {
     renderSchaedenPageMitEinsatz(einsatzBeobachter, '/einsaetze/1/schaeden?neu=1');
-    // Tabelle muss laden (Seite ist gerendert)
-    await screen.findByText('Keine Schäden in dieser Sicht');
+    // Tabelle muss laden (Seite ist gerendert); leer steht die Startfläche (LLH-2640).
+    await screen.findByText('Noch kein Schaden erfasst');
     expect(screen.queryByText('Schaden erfassen')).not.toBeInTheDocument();
   });
 
@@ -975,12 +975,13 @@ describe('SchaedenPage', () => {
     expect(await screen.findByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
     expect(screen.getByText('Schäden konnten nicht geladen werden')).toBeInTheDocument();
     expect(screen.queryByText('Keine Schäden in dieser Sicht')).not.toBeInTheDocument();
+    expect(screen.queryByText('Noch kein Schaden erfasst')).not.toBeInTheDocument();
   });
 
-  it('zeigt bei leerer Menge den Leertext und KEINEN Fehler', async () => {
+  it('zeigt bei leerer Menge die Startfläche und KEINEN Fehler', async () => {
     render(einsatzAktiv, []);
 
-    expect(await screen.findByText('Keine Schäden in dieser Sicht')).toBeInTheDocument();
+    expect(await screen.findByText('Noch kein Schaden erfasst')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
   });
 
@@ -1271,5 +1272,44 @@ describe('SchaedenPage — Erfassen ohne Netz (LLH-2495)', () => {
     await userEvent.click(within(dialog).getAllByRole('combobox')[GESCHAEDIGT]);
     expect(await screen.findByText(/Meier/)).toBeInTheDocument();
     expect(screen.queryByText(/Vorgemerkt/)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Startfläche der leeren Gesamtmenge (LLH-2640, Variante A): der Weg des Kopfes, nur bei leerem
+ * Bestand über alle Status.
+ */
+describe('SchaedenPage · Startfläche der leeren Liste (LLH-2640)', () => {
+  it('zeigt den Weg statt Suche, Spaltenköpfen und Nullen; er öffnet die Erfassung', async () => {
+    render(einsatzAktiv, []);
+    expect(
+      await screen.findByRole('heading', { name: 'Noch kein Schaden erfasst' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader')).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(
+      screen.queryByText('0 Schäden · 0 offen', { ignore: '[data-lfh="meta-platzhalter"]' }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Ersten Schaden erfassen' }));
+    const dialog = await modalDialog();
+    expect(within(dialog).getByText('Schaden erfassen')).toBeInTheDocument();
+  });
+
+  it('ohne Schreibrecht steht der Weg gesperrt mit Grund', async () => {
+    render({ ...einsatzAktiv, status: 'abgeschlossen' }, []);
+    const kachel = await screen.findByRole('button', { name: 'Ersten Schaden erfassen' });
+    expect(kachel).toBeDisabled();
+    expect(document.getElementById(kachel.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Schäden keine Startfläche, auch nicht im leeren Reiter', async () => {
+    render(einsatzAktiv, [basisSchaden()]);
+    await screen.findByText('S-001');
+    expect(screen.queryByRole('heading', { name: 'Noch kein Schaden erfasst' })).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: 'Abgeschlossen' }));
+    expect(await screen.findByText('Keine Schäden in dieser Sicht')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Noch kein Schaden erfasst' })).toBeNull();
   });
 });
