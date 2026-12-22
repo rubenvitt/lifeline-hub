@@ -452,7 +452,7 @@ schritt_7() {
 }
 
 schritt_8() {
-  echo "==> [8/$SCHRITTE] Release-Werkzeug: Ruhefenster, KI-Notizen, Desktop-Manifest und -Kanäle, Kanal-Nachzug, Tag-Herkunft, Abbild-Tags, PR-Kommentare, Drittanbieter-Quellen, Rückmeldung, iOS-Version, XcodeGen, nasm, TestFlight-Verteilung, Bildablage, Android-Version, -Werkzeuge, -APK, -Ablage und -Kanäle, Pull-Agent (Selbsttests)"
+  echo "==> [8/$SCHRITTE] Release-Werkzeug: Ruhefenster, KI-Notizen, Desktop-Manifest und -Kanäle, Kanal-Nachzug, Beta-Vorspann, Tag-Herkunft, Abbild-Tags, PR-Kommentare, Drittanbieter-Quellen, Rückmeldung, iOS-Version, XcodeGen, nasm, TestFlight-Verteilung, Bildablage, Android-Version, -Werkzeuge, -APK, -Ablage und -Kanäle, Pull-Agent (Selbsttests)"
   # Im `schnell`-Bündel: prüft nicht das Release, sondern die Entscheidung, ob ein Lauf
   # releasen darf — die ist in beide Richtungen still.
   "$ROOT/scripts/release-ruhefenster.test.sh"
@@ -473,6 +473,9 @@ schritt_8() {
   # Das Nachziehen eines Alpha-Tags nach `beta` (LLH-1545): ein still aufgelöster Konflikt oder
   # eine Alpha-Version auf `beta` fiele erst beim nächsten Beta-Release auf. Ohne Netz.
   "$ROOT/scripts/release/kanal-nachziehen.test.sh"
+  # Der Vorspann einer Beta im Release-Text (LLH-1551) samt Release-Vorlage: eine Vorlage, die
+  # nicht übersetzt, bräche das Release nach dem Tag ab. Ohne Netz.
+  mise exec -- node --test "$ROOT/scripts/release/beta-vorspann.test.mjs"
   # Die Tag-Herkunft vor jedem Signierschritt (LLH-2211, ADR-0132): ließe sie einen fremden oder
   # von Hand gesetzten Tag durch, käme fremder Code signiert zum Updater — still. Ohne Netz.
   "$ROOT/scripts/release/tag-herkunft.test.sh"
