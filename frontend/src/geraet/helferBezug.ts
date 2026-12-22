@@ -16,7 +16,7 @@
  */
 
 /** Öffentlicher TestFlight-Link der Gruppe „Extern“ (App „Lifeline Helfer“, LLH-2400). */
-export const HELFER_TESTFLIGHT_LINK: string | null = 'https://testflight.apple.com/join/BHQQMKzq';
+export const HELFER_TESTFLIGHT_LINK: string | null = 'https://testflight.apple.com/join/UtP9hGpJ';
 
 /** Seite „Helfer-App“ der Website mit allen Bezugswegen als QR-Code (LLH-2385). */
 export const HELFER_APP_SEITE = 'https://lifeline-hub.de/helfer-app/';
