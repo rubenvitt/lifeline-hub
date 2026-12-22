@@ -2,7 +2,7 @@
 titel: Schäden
 gruppen: [alle, fuehrung]
 reihenfolge: 350
-quellen: [frontend/src/pages/SchaedenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/SchaedenDetailPage.tsx, frontend/src/pages/schaeden/SchadenErfassenModal.tsx, frontend/src/pages/schaeden/SchadenDaten.tsx, frontend/src/pages/schaeden/GeschaedigtPicker.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/pages/schaeden/schadenHelfer.tsx, frontend/src/pages/schaeden/GefahrAuswahl.tsx, frontend/src/pages/schaeden/gefahrWorte.ts, frontend/src/pages/schaeden/SchaedenDruckTabelle.tsx, frontend/src/zeichen/fachobjektZeichen.ts, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz_schaden.rs, src/schaden/mod.rs, frontend/src/components/StornoBanner.tsx]
+quellen: [frontend/src/pages/SchaedenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/SchaedenDetailPage.tsx, frontend/src/pages/schaeden/SchadenErfassenModal.tsx, frontend/src/pages/schaeden/SchadenDaten.tsx, frontend/src/pages/schaeden/GeschaedigtPicker.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/pages/schaeden/schadenHelfer.tsx, frontend/src/pages/schaeden/GefahrAuswahl.tsx, frontend/src/pages/schaeden/gefahrWorte.ts, frontend/src/pages/schaeden/SchaedenDruckTabelle.tsx, frontend/src/zeichen/fachobjektZeichen.ts, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz_schaden.rs, src/schaden/mod.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -36,7 +36,8 @@ und einen Ort, bei Bedarf eine Gefahr und einen Schadensgrad. Er ist „offen“
 
 ### Einen Schaden erfassen
 
-1. „Schaden erfassen“ wählen. Es öffnet sich der gleichnamige Dialog.
+1. „Schaden erfassen“ wählen. Es öffnet sich der gleichnamige Dialog. Ist noch kein Schaden
+   erfasst, steht „Noch kein Schaden erfasst“ mit „Ersten Schaden erfassen“, das ihn ebenso öffnet.
 2. „Typ“, „Ausmaß“ („gering“, „mittel“, „groß“, „katastrophal“) und „Ort“ angeben; die drei
    Felder sind Pflicht. Den Ort eintippen und mit Enter oder „Ort suchen“ suchen, dann einen
    Treffer wählen: der Schaden ist damit verortet, der Kartenausschnitt unter dem Feld zeigt die

@@ -2,7 +2,7 @@
 titel: Informationstelefon
 gruppen: [fuehrung]
 reihenfolge: 540
-quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/infotelefon/, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/useModulFreigabe.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/api/queryKeys.ts, frontend/src/command-palette/, src/routes/infotelefon.rs, src/infotelefon/, src/einsatz/modul.rs, src/einsatz/schwaerzung_registry.rs, migrations/0302_infotelefon_modul.sql, migrations/0468_infotelefon_anruf_fassung.sql, frontend/src/api/client.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, src/instanz/spiegel/antrag.rs]
+quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/infotelefon/, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/useModulFreigabe.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/api/queryKeys.ts, frontend/src/command-palette/, src/routes/infotelefon.rs, src/infotelefon/, src/einsatz/modul.rs, src/einsatz/schwaerzung_registry.rs, migrations/0302_infotelefon_modul.sql, migrations/0468_infotelefon_anruf_fassung.sql, frontend/src/api/client.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, src/instanz/spiegel/antrag.rs, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -17,7 +17,8 @@ Mitglieder des Einsatzes, erfassen dürfen Einsatzverwaltung und Führungsperson
 
 1. In der Sprungpalette „Anruf erfassen“ wählen: das Informationstelefon öffnet sich, der Cursor
    steht im „Anliegen“. Ohne Palette: in der Modulliste unter „Kommunikation“ „Informationstelefon“
-   wählen.
+   wählen. Ist noch kein Anruf erfasst, steht dort „Noch keine Anrufe“; „Ersten Anruf erfassen“
+   setzt den Cursor ins „Anliegen“.
 2. In der Leiste unten das „Anliegen“ wählen und eine „Notiz zum Anruf“ eintragen.
 
    ![Informationstelefon mit Kennzahlen, Aufgliederung nach Anliegen, Anrufprotokoll und Erfassungsleiste](../bilder/infotelefon/infotelefon.png)
