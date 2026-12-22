@@ -1046,3 +1046,39 @@ describe('InfotelefonPage · Anruf bearbeiten (LLH-2311)', () => {
     expect(within(eintrag).queryByRole('button', { name: /frühere Fassungen/ })).toBeNull();
   });
 });
+
+/** Startfläche des leeren Bestands (LLH-2640, Variante A): der Weg in die Erfassungsleiste. */
+describe('InfotelefonPage · Startfläche (LLH-2640)', () => {
+  beforeEach(() => {
+    serve([]);
+    vi.mocked(loadAnrufZaehler).mockResolvedValue(zaehler({ gesamt: 0, offen: 0 }));
+  });
+
+  it('zeigt den Weg statt Leertext und Nullen; er fokussiert das Anliegen', async () => {
+    setup();
+    expect(await screen.findByRole('heading', { name: 'Noch keine Anrufe' })).toBeInTheDocument();
+    expect(document.querySelector('[data-lfh="kennzahl-wert"]')).toBeNull();
+    expect(screen.queryByText('0 Anrufe')).toBeNull();
+    const anliegen = screen.getByRole('combobox', { name: 'Anliegen' });
+    expect(anliegen).not.toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Ersten Anruf erfassen' }));
+    await waitFor(() => expect(anliegen).toHaveFocus());
+  });
+
+  it('ohne Schreibrecht steht der Weg gesperrt mit Grund', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, status: 'abgeschlossen' });
+    setup();
+    const kachel = await screen.findByRole('button', { name: 'Ersten Anruf erfassen' });
+    expect(kachel).toBeDisabled();
+    expect(document.getElementById(kachel.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Anrufen keine Startfläche', async () => {
+    serve(ANRUFE);
+    setup();
+    await screen.findByText('Sperrung B 3');
+    expect(screen.queryByRole('button', { name: 'Ersten Anruf erfassen' })).toBeNull();
+  });
+});

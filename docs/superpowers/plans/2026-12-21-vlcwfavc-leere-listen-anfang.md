@@ -23,5 +23,5 @@ Design: `docs/superpowers/specs/2026-12-21-vlcwfavc-leere-listen-anfang-design.m
 
 ## PR 3: übrige Listen
 
-- [ ] Meldungen, Nachforderungen, Tiere, Schäden, Bezirke, Erinnerungen; vorhandene
+- [x] Meldungen, Nachforderungen, Tiere, Schäden, Bezirke, Erinnerungen; vorhandene
       `SeitenLeer`-Knöpfe auf den Baustein; Doku-Bilder, Schulungsdeck prüfen.

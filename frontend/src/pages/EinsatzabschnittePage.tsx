@@ -33,6 +33,8 @@ import {
   StandVeraltetHinweis,
 } from '../components/SeitenZustand';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { IconOrganigramm } from '../icons';
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
@@ -841,6 +843,26 @@ export default function EinsatzabschnittePage() {
     // Ohne Netz angehalten sind die Abschnitte nicht geladen, nicht leer (LLH-2376).
     angehaltenOhneStand(abschnitteQuery);
   const standVeraltet = abschnitteQuery.isError && abschnitte.length > 0;
+  /**
+   * Startfläche statt leerer Liste (LLH-2640): im Organigramm nur, wenn auch keine Einheit da ist
+   * (sonst trägt es die Einheiten), in der Gliederung schon ohne Abschnitt. Solange sie steht, steht
+   * im Kopf keine Null.
+   */
+  const startflaeche =
+    abschnitteQuery.isSuccess &&
+    !listeGescheitert &&
+    abschnitte.length === 0 &&
+    (ansicht !== 'organigramm' ||
+      (einheitenQuelle.zustand === 'daten' && einheitenQuelle.daten.length === 0));
+  const anfang = (
+    <SeitenAnfang
+      titel="Noch keine Abschnitte"
+      gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'einsatzabschnitte')}
+      einstiege={[
+        { label: 'Ersten Abschnitt anlegen', icon: IconOrganigramm, onClick: openAnlegen },
+      ]}
+    />
+  );
   const wiederholeAbschnitte = () => void abschnitteQuery.refetch();
 
   // Hinzufügen, Lösen und Ziehen einer Einheit schreiben die Einheit: Freigabe Einheiten (LLH-2410)
@@ -898,7 +920,9 @@ export default function EinsatzabschnittePage() {
     <EinsatzSeite
       titel={modulName('einsatzabschnitte')}
 
-      meta={abschnitteQuery.isSuccess ? `${abschnitte.length} Abschnitte` : undefined}
+      meta={
+        abschnitteQuery.isSuccess && !startflaeche ? `${abschnitte.length} Abschnitte` : undefined
+      }
       metaPlatzhalter="0 Abschnitte"
       // Gedruckt wird nur das Organigramm; die Gliederung hat keine Druckwurzel.
       weitere={
@@ -974,12 +998,7 @@ export default function EinsatzabschnittePage() {
           einheitenQuelle.daten.length === 0 ? (
           // Leer nur, wenn BEIDE Quellen da sind: ohne Einheiten wäre „keine Abschnitte“ eine
           // Aussage über eine Lage, die niemand geprüft hat.
-          <SeitenLeer
-            titel="Noch keine Abschnitte"
-            aktion={
-              darfSchreiben ? { label: 'Abschnitt anlegen', onClick: openAnlegen } : undefined
-            }
-          />
+          anfang
         ) : (
           // Ein veralteter Stand steht in der Standzeile des Organigramms, nicht als Balken
           // darüber: sein Wechsel schöbe den Baum unter dem Zeiger (LLH-1927).
@@ -1029,7 +1048,7 @@ export default function EinsatzabschnittePage() {
                 titel="Gliederung"
                 // Die Schreibweise der Stärke steht einmal sichtbar (LLH-1750).
                 meta={
-                  abschnitteQuery.isSuccess ? (
+                  abschnitteQuery.isSuccess && !startflaeche ? (
                     <>
                       {abschnitte.length} · Stärke <StaerkeSchreibweise />
                     </>
@@ -1052,16 +1071,7 @@ export default function EinsatzabschnittePage() {
                     onWiederholen={() => void abschnitteQuery.refetch()}
                   />
                 ) : abschnitte.length === 0 ? (
-                  <SeitenLeer
-                    titel="Noch keine Abschnitte"
-                    /* Derselbe Wortlaut wie der Kopfknopf. Ohne Schreibrecht keine Aktion — ein
-                   Knopf, der nur eine Fehlermeldung auslöst, ist kein Weg aus dem Leerzustand. */
-                    aktion={
-                      darfSchreiben
-                        ? { label: 'Abschnitt anlegen', onClick: openAnlegen }
-                        : undefined
-                    }
-                  />
+                  anfang
                 ) : (
                   <>
                     {/* Der Bereich der Schleuse: Standzeile, Baum und Wurzelzone. Der Weg zum

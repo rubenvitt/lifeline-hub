@@ -89,7 +89,7 @@ test.describe('Meldungen: Abgeschlossen seitenweise', () => {
     await wechsleZuRolle(page, 'beobachter', einsatzId);
     // Vorbedingung des Rollenzweigs: keine Erfassung für den Beobachter.
     await pruefeBlaettern(page, einsatzId, aeltesteId, () =>
-      expect(page.getByRole('button', { name: 'Meldung erfassen' })).toHaveCount(0),
+      expect(page.getByRole('button', { name: 'Meldung erfassen', exact: true })).toHaveCount(0),
     );
   });
 });

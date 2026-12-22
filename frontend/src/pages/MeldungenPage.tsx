@@ -1,4 +1,6 @@
-import { IconChevronHoch, IconKreuz, IconPlus } from '../icons';
+import { IconChevronHoch, IconKreuz, IconPlus, IconPosteingang } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { Alert, App, Breadcrumb, Button, Spin } from 'antd';
 import { Select } from '../components/Select';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -1005,9 +1007,15 @@ export default function MeldungenPage() {
     offenZahl == null &&
     abgeschlossenZahl == null &&
     (laedt(offeneQuery) || laedt(kennzahlenQuery));
-  const meta = metaLaedt
-    ? undefined
-    : `${offenZahl ?? '—'} offen · ${abgeschlossenZahl ?? '—'} abgeschlossen`;
+  /*
+   * Leerer Bestand (LLH-2640): beide Zahlen bekannt und null, ohne Richtung gezählt. Dann steht
+   * statt „0 offen · 0 abgeschlossen“ keine Zahl und in „Offen“ die Startfläche.
+   */
+  const leererBestand = offenZahl === 0 && abgeschlossenZahl === 0 && richtungFilter == null;
+  const meta =
+    metaLaedt || leererBestand
+      ? undefined
+      : `${offenZahl ?? '—'} offen · ${abgeschlossenZahl ?? '—'} abgeschlossen`;
   /*
    * Zustand der gezeigten Liste, Muster `ListeDetail`: die erste Lieferung läuft → Skelett; ein
    * Fehler ohne Bestand tritt an die Stelle der Liste („Erneut abrufen“); mit Bestand bleiben die
@@ -1119,8 +1127,9 @@ export default function MeldungenPage() {
       }
     >
       {/* Kennzahlen der Triage aus EINER Zählung am Server über dieselben Prädikate wie die Liste
-          (LFH-940, D3); „Bestätigung überfällig" quer zur Phase. */}
-      {istSchmal ? (
+          (LFH-940, D3); „Bestätigung überfällig" quer zur Phase. Leerer Bestand: keine Nullen,
+          die Startfläche sagt es (LLH-2640). */}
+      {leererBestand ? null : istSchmal ? (
         <div style={{ marginBottom: token.margin }}>
           <MeldungKennzahlZeile
             kennzahlen={kennzahlen}
@@ -1345,14 +1354,28 @@ export default function MeldungenPage() {
               ))}
             {offeneGruppen.length === 0 &&
               (eingrenzung !== 'bestaetigung' ||
-                (erledigteUeberfaelligQuery.isSuccess && erledigteUeberfaellige.length === 0)) && (
+                (erledigteUeberfaelligQuery.isSuccess && erledigteUeberfaellige.length === 0)) &&
+              (leererBestand && !eingrenzung && !formOffen ? (
+                // Startfläche des leeren Bestands (LLH-2640, Variante A): der Weg des Kopfes.
+                <SeitenAnfang
+                  titel="Keine Meldungen"
+                  gesperrt={darfMelden ? null : einsatzRechteGrund(einsatz, 'meldungen', 'record')}
+                  einstiege={[
+                    {
+                      label: 'Erste Meldung erfassen',
+                      icon: IconPosteingang,
+                      onClick: () => setFormOffen(true),
+                    },
+                  ]}
+                />
+              ) : (
                 <MeldungListe
                   meldungen={[]}
                   ansicht="offen"
                   leerTitel={eingrenzung ? NUR_LEER[eingrenzung] : undefined}
                   {...listenProps}
                 />
-              )}
+              ))}
           </>
         ) : (
           <>

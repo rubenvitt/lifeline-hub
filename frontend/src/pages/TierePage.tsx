@@ -57,6 +57,8 @@ import { Marke } from '../components/instrument/Marke';
 import { useAdressWert } from '../routing/useAdressWert';
 import { pflicht } from '../components/pflichtRegel';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import { IconLupe, IconPfote } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
 
 /** Formularwerte: der Fundort ist ein Ortsfeld mit Text und Koordinate (LLH-1114). */
 type TierFormular = Omit<TierEingabe, 'antreff_ort' | 'antreff_lat' | 'antreff_lon'> & {
@@ -406,10 +408,34 @@ export default function TierePage() {
   const druckPfad = tiereDruckPfad(einsatzId, { sicht, spezies: speziesFilter });
   const standVeraltet = tiereQuery.isError && alle.length > 0;
 
+  /*
+   * Startfläche der leeren Gesamtmenge (LLH-2640, Variante A): die zwei Wege des Kopfes. Gemessen
+   * an `alle`: ein leerer Reiter neben vollen bleibt beim Leertext der Sicht.
+   */
+  const anfang = alle.length === 0 && (
+    <SeitenAnfang
+      titel="Noch kein Tier erfasst"
+      gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'tiere')}
+      einstiege={[
+        {
+          label: 'Aufgefundenes Tier erfassen',
+          icon: IconPfote,
+          onClick: () => setModus({ einsatzId, wert: 'erfassen' }),
+        },
+        {
+          label: 'Vermisstes Tier melden',
+          icon: IconLupe,
+          onClick: () => setModus({ einsatzId, wert: 'vermisst' }),
+        },
+      ]}
+    />
+  );
+
   return (
     <EinsatzSeite
       dataUpdatedAt={tiereQuery.dataUpdatedAt}
-      meta={tiereQuery.isSuccess ? `${tiereQuery.data.length} Tiere` : undefined}
+      // Leer steht keine Null: die Startfläche sagt, dass kein Tier erfasst ist (LLH-2640).
+      meta={tiereQuery.isSuccess && alle.length > 0 ? `${tiereQuery.data.length} Tiere` : undefined}
       metaPlatzhalter="0 Tiere"
       titel={modulName('tiere')}
       breadcrumb={
@@ -514,6 +540,7 @@ export default function TierePage() {
             zeilenSchluessel="id"
             ladend={tiereQuery.isLoading}
             leerText="Keine Tiere in dieser Sicht"
+            anfang={anfang}
             suche={{ platzhalter: 'T-Nr., Rufname, Rasse' }}
             // Vorgabe im Gedächtnis: `reg` absteigend spiegelt die Backend-Ordnung
             // (`ORDER BY t.registrier_nr DESC`), das jüngste Tier oben.

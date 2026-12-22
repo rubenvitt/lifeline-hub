@@ -94,7 +94,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/lageberichte`);
-    await page.getByRole('button', { name: 'Neuer Lagevortrag' }).click();
+    await page.getByRole('button', { name: 'Neuer Lagevortrag', exact: true }).click();
     // Kein Dialog: der Entwurf öffnet sich, der Titel nennt „Lageüberblick“ und die Uhrzeit.
     await expect(page.getByRole('button', { name: 'Entwurf speichern' })).toBeVisible();
     await expect(page.getByLabel('Titel')).toHaveValue(/^Lageüberblick \d{4}$/);

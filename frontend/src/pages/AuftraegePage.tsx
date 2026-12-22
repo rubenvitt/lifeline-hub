@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { einsatzKeys } from '../api/queryKeys';
 import AuftraegeListe from '../auftraege/AuftraegeListe';
 import BefehlListe from '../auftraege/BefehlListe';
@@ -82,6 +83,7 @@ export default function AuftraegePage() {
   }
   const einsatz = einsatzQuery.data;
   const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'auftraege');
+  const rechteGrund = darfSchreiben ? null : einsatzRechteGrund(einsatz, 'auftraege');
 
   return (
     // Titel und Ortspfad trägt der Seitenkopf; Mengen, Datenstand und Anlegen-Aktion
@@ -148,6 +150,7 @@ export default function AuftraegePage() {
           <AuftraegeListe
             einsatzId={einsatzId}
             darfSchreiben={darfSchreiben}
+            rechteGrund={rechteGrund}
             onSeitenFehler={setSeitenFehler}
             erteilenAngefordert={erteilenAngefordert}
             onErteilenAngenommen={() => setErteilenAngefordert(false)}
@@ -160,7 +163,13 @@ export default function AuftraegePage() {
         aria-label="Einsatzbefehle"
         hidden={reiter !== 'befehle'}
       >
-        {besucht.befehle && <BefehlListe einsatzId={einsatzId} darfSchreiben={darfSchreiben} />}
+        {besucht.befehle && (
+          <BefehlListe
+            einsatzId={einsatzId}
+            darfSchreiben={darfSchreiben}
+            rechteGrund={rechteGrund}
+          />
+        )}
       </div>
     </EinsatzSeite>
   );

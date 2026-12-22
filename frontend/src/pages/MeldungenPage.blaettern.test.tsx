@@ -271,7 +271,7 @@ describe('MeldungenPage — getrennte Abrufe und Blättern (LFH-940)', () => {
     expect(vorher).toBeGreaterThan(0);
 
     // Ein Seitenzustand ohne Bezug zum Bestand: das Erfassungsformular auf- und zuklappen.
-    await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Meldung erfassen' }));
     await userEvent.click(screen.getAllByRole('button', { name: /Formular schließen/ })[0]);
     expect(kartenRender.n).toBe(vorher);
   });

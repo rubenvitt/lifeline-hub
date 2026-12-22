@@ -2,7 +2,7 @@
 titel: Einsatzabschnitte und Führungsorganisation
 gruppen: [fuehrung]
 reihenfolge: 130
-quellen: [frontend/src/pages/EinsatzabschnittePage.tsx, frontend/src/pages/einsatzabschnitte/abschnittStaerke.ts, frontend/src/pages/einsatzabschnitte/AbschnittDetail.tsx, frontend/src/pages/einsatzabschnitte/AbschnittEinheiten.tsx, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/einsatzabschnitte/AbschnittAnlegenModal.tsx, frontend/src/pages/einsatzabschnitte/GliederungDrag.tsx, frontend/src/pages/einsatzabschnitte/VerschiebenDialog.tsx, frontend/src/pages/einsatzabschnitte/useNewGesture.ts, frontend/src/pages/einsatzabschnitte/gliederungDragKern.ts, frontend/src/pages/einsatzabschnitte/nurKritische.ts, frontend/src/components/organigramm/useGehaltenerBaum.ts, src/routes/einsatz_einheit.rs, frontend/src/pages/einsatzabschnitte/Organigramm.tsx, frontend/src/pages/einsatzabschnitte/fuehrungsorganisation.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/fuehrung/, src/routes/einsatzabschnitt.rs, src/einsatzabschnitt/mod.rs, src/fuehrung/, frontend/src/einsatz/einsatzleiter.ts, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx]
+quellen: [frontend/src/pages/EinsatzabschnittePage.tsx, frontend/src/pages/einsatzabschnitte/abschnittStaerke.ts, frontend/src/pages/einsatzabschnitte/AbschnittDetail.tsx, frontend/src/pages/einsatzabschnitte/AbschnittEinheiten.tsx, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/einsatzabschnitte/AbschnittAnlegenModal.tsx, frontend/src/pages/einsatzabschnitte/GliederungDrag.tsx, frontend/src/pages/einsatzabschnitte/VerschiebenDialog.tsx, frontend/src/pages/einsatzabschnitte/useNewGesture.ts, frontend/src/pages/einsatzabschnitte/gliederungDragKern.ts, frontend/src/pages/einsatzabschnitte/nurKritische.ts, frontend/src/components/organigramm/useGehaltenerBaum.ts, src/routes/einsatz_einheit.rs, frontend/src/pages/einsatzabschnitte/Organigramm.tsx, frontend/src/pages/einsatzabschnitte/fuehrungsorganisation.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/fuehrung/, src/routes/einsatzabschnitt.rs, src/einsatzabschnitt/mod.rs, src/fuehrung/, frontend/src/einsatz/einsatzleiter.ts, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -36,7 +36,8 @@ Führungspersonal.
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Im Seitenkopf „Abschnitt anlegen“ wählen.
+1. Im Seitenkopf „Abschnitt anlegen“ wählen. Gibt es noch keinen, steht „Noch keine
+   Abschnitte“ mit „Ersten Abschnitt anlegen“, das dasselbe öffnet.
 2. „Name“ eintragen, bei Bedarf „Kurzbezeichnung“ und den „Über-Abschnitt“ für einen
    Unterabschnitt.
 

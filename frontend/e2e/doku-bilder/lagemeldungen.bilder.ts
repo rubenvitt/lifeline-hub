@@ -134,7 +134,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/lagemeldungen`);
-    await page.getByRole('button', { name: 'Lagemeldung erfassen' }).click();
+    await page.getByRole('button', { name: 'Lagemeldung erfassen', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Lagemeldung erfassen' });
     await dialog
       .getByRole('textbox', { name: 'Inhalt / Wortlaut' })

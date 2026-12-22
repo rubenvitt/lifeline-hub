@@ -258,7 +258,7 @@ describe('NachforderungenPage', () => {
     renderPage();
     await screen.findByText('2 RTW zur Verstärkung');
     expect(listeUeblicheArten).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
     const gruppe = await screen.findByRole('group', { name: 'Schnellwahl' });
     await waitFor(() =>
       expect(
@@ -273,7 +273,7 @@ describe('NachforderungenPage', () => {
     renderPage();
     await screen.findByText('2 RTW zur Verstärkung');
     // Das Formular liegt hinter dem Kopf-Toggle → erst aufklappen.
-    await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
     await fuelleErfassung('SEG', 'Eine SEG');
     await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
     await waitFor(() =>
@@ -792,7 +792,7 @@ describe('NachforderungenPage', () => {
       renderPage(geraeumt);
       await screen.findByText('2 RTW zur Verstärkung');
       expect(screen.queryByLabelText('Was')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Nachforderung anlegen/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Nachforderung anlegen' })).toBeInTheDocument();
     });
 
     it('eine unbrauchbare Vorbelegung wird ganz verworfen, die Erfassung öffnet leer', async () => {
@@ -843,7 +843,7 @@ describe('NachforderungenPage', () => {
       expect(schliessen).toHaveLength(2);
       await userEvent.click(schliessen[0]);
       await waitFor(() => expect(screen.queryByLabelText('Was')).not.toBeInTheDocument());
-      await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
       await erwarteLeer();
     });
 
@@ -885,12 +885,12 @@ describe('NachforderungenPage', () => {
       await act(() => zuletztClient!.invalidateQueries({ queryKey: einsatzKeys.einsatz(1) }));
       await waitFor(() =>
         expect(
-          screen.queryByRole('button', { name: /Nachforderung anlegen/ }),
+          screen.queryByRole('button', { name: 'Nachforderung anlegen' }),
         ).not.toBeInTheDocument(),
       );
       await act(() => zuletztClient!.invalidateQueries({ queryKey: einsatzKeys.einsatz(1) }));
       expect(
-        await screen.findByRole('button', { name: /Nachforderung anlegen/ }),
+        await screen.findByRole('button', { name: 'Nachforderung anlegen' }),
       ).toBeInTheDocument();
       expect(screen.queryByLabelText('Was')).not.toBeInTheDocument();
     });
@@ -918,6 +918,50 @@ describe('NachforderungenPage', () => {
  * Formular, Fortschalten an der Karte, Rückgängig im Seitenhinweis, Ablehnen im Dialog. Kein
  * Fehler-Toast; Erfolgs- und Rückgängig-Toasts bleiben.
  */
+/** Startfläche des leeren Bestands (LLH-2640, Variante A): der Weg des Kopfes. */
+describe('NachforderungenPage · Startfläche (LLH-2640)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    listeNachforderungen.mockResolvedValue([]);
+    ladeModulFreigaben.mockResolvedValue(freigabenFixture());
+  });
+
+  it('zeigt den Weg statt Board und Leertext; er öffnet das Formular', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('heading', { name: 'Keine Nachforderungen' }),
+    ).toBeInTheDocument();
+    expect(document.querySelector('[data-lfh="board-spalte"]')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Erste Nachforderung anlegen' }));
+    expect(await screen.findByText('Neue Nachforderung')).toBeInTheDocument();
+    // Mit offenem Formular steht die Fläche nicht doppelt neben dem Formular.
+    expect(screen.queryByRole('button', { name: 'Erste Nachforderung anlegen' })).toBeNull();
+  });
+
+  it('ohne Schreibrecht steht der Weg gesperrt mit Grund', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'abgeschlossen',
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+    } as Awaited<ReturnType<typeof ladeEinsatz>>);
+    renderPage();
+    const kachel = await screen.findByRole('button', { name: 'Erste Nachforderung anlegen' });
+    expect(kachel).toBeDisabled();
+    expect(document.getElementById(kachel.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Nachforderungen keine Startfläche', async () => {
+    listeNachforderungen.mockResolvedValue([nf()]);
+    renderPage();
+    await screen.findByText('2 RTW zur Verstärkung');
+    expect(screen.queryByRole('button', { name: 'Erste Nachforderung anlegen' })).toBeNull();
+  });
+});
+
 describe('NachforderungenPage — Speicherfehler am Ort (LFH-1077)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -947,7 +991,7 @@ describe('NachforderungenPage — Speicherfehler am Ort (LFH-1077)', () => {
     legeNachforderungAn.mockRejectedValue(new ApiError(422, 'Art unbekannt'));
     renderPage();
     await screen.findByText('2 RTW zur Verstärkung');
-    await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
     await fuelleErfassung('SEG', 'Eine SEG');
     await setzeAb();
 
@@ -962,7 +1006,7 @@ describe('NachforderungenPage — Speicherfehler am Ort (LFH-1077)', () => {
       .mockImplementationOnce(() => new Promise(() => {}));
     renderPage();
     await screen.findByText('2 RTW zur Verstärkung');
-    await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
     await fuelleErfassung('SEG', 'Eine SEG');
     await setzeAb();
     await screen.findByText('Art unbekannt');
@@ -979,7 +1023,7 @@ describe('NachforderungenPage — Speicherfehler am Ort (LFH-1077)', () => {
       .mockResolvedValueOnce(nf());
     renderPage();
     await screen.findByText('2 RTW zur Verstärkung');
-    await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
     await fuelleErfassung('SEG', 'Eine SEG');
     await setzeAb();
     await screen.findByRole('alert');
@@ -1004,13 +1048,13 @@ describe('NachforderungenPage — Speicherfehler am Ort (LFH-1077)', () => {
     legeNachforderungAn.mockRejectedValue(new ApiError(422, 'Art unbekannt'));
     renderPage();
     await screen.findByText('2 RTW zur Verstärkung');
-    await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
     await fuelleErfassung('SEG', 'Eine SEG');
     await setzeAb();
     await screen.findByText('Art unbekannt');
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Formular schließen' })[0]);
-    await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
     await screen.findByLabelText('Was');
     expect(screen.queryByText('Art unbekannt')).not.toBeInTheDocument();
   });
@@ -1927,7 +1971,7 @@ describe('NachforderungenPage — Betreuungsstelle (LLH-1082)', () => {
     // Schließen räumt den Zielraum: die nächste Erfassung ist ohne ihn (zwei aktive Räume: leer).
     await userEvent.click(screen.getAllByRole('button', { name: 'Formular schließen' })[0]);
     await waitFor(() => expect(screen.queryByLabelText('Was')).toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
     await screen.findByLabelText('Was');
     expect(screen.getByRole('combobox', { name: 'Wohin' })).toHaveValue('');
   });
@@ -1995,7 +2039,7 @@ describe('NachforderungenPage — Betreuungsstelle (LLH-1082)', () => {
     await screen.findByLabelText('Was');
     await userEvent.click(screen.getAllByRole('button', { name: 'Formular schließen' })[0]);
     await waitFor(() => expect(screen.queryByLabelText('Was')).toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
     await screen.findByLabelText('Was');
     expect(document.querySelector('[data-lfh="nachforderung-bezug"]')).toBeNull();
     expect(screen.getByLabelText('Begründung / Lagebezug')).toHaveValue('');
@@ -2124,7 +2168,7 @@ describe('NachforderungenPage — Betreuungsstelle (LLH-1082)', () => {
       legeNachforderungAn.mockResolvedValueOnce(nf({ id: 9, bezeichnung: 'Eine SEG' }));
       renderPage('/einsaetze/1/nachforderungen?nur=ueberfaellig&stelle=8');
       expect(await screen.findByText('Überfällige Zusage')).toBeInTheDocument();
-      await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Nachforderung anlegen' }));
       await fuelleErfassung('SEG', 'Eine SEG');
       await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
       await waitFor(() => expect(ort()).toBe('/einsaetze/1/nachforderungen?stelle=8'));

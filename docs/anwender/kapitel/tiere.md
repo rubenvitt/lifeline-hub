@@ -2,7 +2,7 @@
 titel: Tiere
 gruppen: [alle, fuehrung]
 reihenfolge: 340
-quellen: [frontend/src/pages/TierePage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/TiereDetailPage.tsx, frontend/src/pages/tiere/tierHelfer.ts, frontend/src/personen/HalterPicker.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/pages/tiere/TierVerortung.tsx, frontend/src/pages/lagekarte/tierMarker.ts, src/routes/einsatz_tier.rs, src/tier/mod.rs, frontend/src/components/StornoBanner.tsx, frontend/src/api/queryKeys.ts]
+quellen: [frontend/src/pages/TierePage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/TiereDetailPage.tsx, frontend/src/pages/tiere/tierHelfer.ts, frontend/src/personen/HalterPicker.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/pages/tiere/TierVerortung.tsx, frontend/src/pages/lagekarte/tierMarker.ts, src/routes/einsatz_tier.rs, src/tier/mod.rs, frontend/src/components/StornoBanner.tsx, frontend/src/api/queryKeys.ts, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -17,6 +17,16 @@ Rettungshunde stehen nicht hier: Ein Rettungshundeteam ist eine Kraft und wird m
 Hundeführer als Trupp geführt (Kapitel [Einheiten](einheiten.md)).
 
 ## Abläufe
+
+### Das erste Tier erfassen
+
+1. Im Modulpanel „Tiere“ öffnen. Solange noch kein Tier erfasst ist, steht statt der Liste „Noch
+   kein Tier erfasst“ mit zwei Wegen.
+2. Einen Weg wählen:
+   - **„Aufgefundenes Tier erfassen“** öffnet „Tier erfassen“ (Ablauf „Ein Tier erfassen“).
+   - **„Vermisstes Tier melden“** öffnet „Vermisst melden“ (Ablauf „Ein vermisstes Tier melden
+     und als aufgefunden markieren“).
+3. Ohne Schreibrecht stehen beide Wege gesperrt, der Grund darunter.
 
 ### Die Tiere im Einsatz ablesen
 

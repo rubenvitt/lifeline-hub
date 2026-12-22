@@ -25,7 +25,7 @@ test('Schnellwahl, Anzahl, Enter: „2× RTW → BR Nord“ an Karte und ETB', a
   await senden(page, `${basis}/staging-areas/${br}/status`, { status: 'aktiv' });
 
   await page.goto(`/einsaetze/${einsatzId}/nachforderungen`);
-  await page.getByRole('button', { name: 'Nachforderung anlegen' }).click();
+  await page.getByRole('button', { name: 'Nachforderung anlegen', exact: true }).click();
   const paneel = page.getByRole('region', { name: 'Neue Nachforderung' });
   // Die Vorgabe kommt mit der Raumliste.
   await expect(paneel.getByRole('combobox', { name: 'Wohin' })).toHaveValue('BR Nord');

@@ -393,7 +393,7 @@ describe('TierePage', () => {
       );
 
       await userEvent.click(screen.getByRole('button', { name: 'Zu Einsatz B' }));
-      await screen.findByText('Keine Tiere in dieser Sicht');
+      await screen.findByText('Noch kein Tier erfasst');
       expect(screen.getByRole('button', { name: /CSV exportieren/ })).not.toHaveClass(
         'ant-btn-loading',
       );
@@ -425,7 +425,7 @@ describe('TierePage', () => {
       await screen.findByText('Export A gescheitert');
 
       await userEvent.click(screen.getByRole('button', { name: 'Zu Einsatz B' }));
-      await screen.findByText('Keine Tiere in dieser Sicht');
+      await screen.findByText('Noch kein Tier erfasst');
       expect(screen.queryByText('Export A gescheitert')).not.toBeInTheDocument();
     });
   });
@@ -1122,12 +1122,13 @@ describe('TierePage', () => {
     expect(await screen.findByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
     expect(screen.getByText('Tiere konnten nicht geladen werden')).toBeInTheDocument();
     expect(screen.queryByText('Keine Tiere in dieser Sicht')).not.toBeInTheDocument();
+    expect(screen.queryByText('Noch kein Tier erfasst')).not.toBeInTheDocument();
   });
 
-  it('zeigt bei leerer Menge den Leertext und KEINEN Fehler', async () => {
+  it('zeigt bei leerer Menge die Startfläche und KEINEN Fehler', async () => {
     render(einsatzAktiv, []);
 
-    expect(await screen.findByText('Keine Tiere in dieser Sicht')).toBeInTheDocument();
+    expect(await screen.findByText('Noch kein Tier erfasst')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
   });
 
@@ -1505,5 +1506,56 @@ describe('TierePage — Reiter in der Adresse (LLH-1826)', () => {
   it('?sicht=alle zeigt den Reiter „Alle“', async () => {
     render(einsatzAktiv, [], '/einsaetze/1/tiere?sicht=alle');
     expect(await screen.findByRole('radio', { name: 'Alle' })).toBeChecked();
+  });
+});
+
+/**
+ * Startfläche der leeren Gesamtmenge (LLH-2640, Variante A): die zwei Wege des Kopfes; ein leerer
+ * Reiter neben vollen bleibt beim Leertext der Sicht.
+ */
+describe('TierePage · Startfläche der leeren Liste (LLH-2640)', () => {
+  it('zeigt die Wege statt Suche, Spaltenköpfen und „0 Tiere“', async () => {
+    render(einsatzAktiv, []);
+    expect(
+      await screen.findByRole('heading', { name: 'Noch kein Tier erfasst' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aufgefundenes Tier erfassen' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Vermisstes Tier melden' })).toBeEnabled();
+    expect(screen.queryByRole('columnheader')).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByText('0 Tiere', { ignore: '[data-lfh="meta-platzhalter"]' })).toBeNull();
+  });
+
+  it('„Aufgefundenes Tier erfassen“ öffnet „Tier erfassen“', async () => {
+    render(einsatzAktiv, []);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Aufgefundenes Tier erfassen' }),
+    );
+    expect(await screen.findByRole('dialog', { name: 'Tier erfassen' })).toBeInTheDocument();
+  });
+
+  it('„Vermisstes Tier melden“ öffnet „Vermisst melden“', async () => {
+    render(einsatzAktiv, []);
+    await userEvent.click(await screen.findByRole('button', { name: 'Vermisstes Tier melden' }));
+    expect(await screen.findByRole('dialog', { name: 'Vermisst melden' })).toBeInTheDocument();
+  });
+
+  it('ohne Schreibrecht stehen die Wege gesperrt, der Grund einmal darunter', async () => {
+    render({ ...einsatzAktiv, status: 'abgeschlossen' }, []);
+    const erfassen = await screen.findByRole('button', { name: 'Aufgefundenes Tier erfassen' });
+    expect(erfassen).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Vermisstes Tier melden' })).toBeDisabled();
+    expect(document.getElementById(erfassen.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Tieren keine Startfläche, auch nicht im leeren Reiter', async () => {
+    render(einsatzAktiv, [tierBasis]);
+    await screen.findAllByText('Rex');
+    expect(screen.queryByRole('heading', { name: 'Noch kein Tier erfasst' })).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: 'Vermisst' }));
+    expect(await screen.findByText('Keine Tiere in dieser Sicht')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Noch kein Tier erfasst' })).toBeNull();
   });
 });

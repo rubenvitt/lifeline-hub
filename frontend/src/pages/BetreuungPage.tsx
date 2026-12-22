@@ -36,7 +36,9 @@ import UnterbringungKennzahlen from '../betreuung/UnterbringungKennzahlen';
 import { unterbringungKennzahl, unterbringungKurzform } from '../betreuung/unterbringungKennzahl';
 import { Filterhinweis, KlappBand } from '../components/instrument';
 import EinsatzSeite from '../components/EinsatzSeite';
-import { SeitenFehler, SeitenLeer, SeitenStandVeraltet } from '../components/SeitenZustand';
+import { SeitenFehler, SeitenStandVeraltet } from '../components/SeitenZustand';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { IconHausHerz } from '../icons';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { darfBeantragen, darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
@@ -72,7 +74,8 @@ type Dialog =
  * „Betreuungsstelle anlegen" und der Meta „n Stellen · n in Betrieb · n voll", darunter das Band
  * „Unterbringung in Zahlen" (`UnterbringungKennzahlen`), darunter die Tabelle — Tabelle, weil
  * verglichen wird („welche Stelle hat noch Platz?"). Ohne Stelle stehen statt Band und Tabelle
- * „Keine Betreuungsstellen" und der Knopf zum Anlegen (ohne Schreibrecht gesperrt mit Grund).
+ * „Keine Betreuungsstellen" und die Startfläche mit dem Weg zum Anlegen (ohne Schreibrecht gesperrt
+ * mit Grund, LLH-2640).
  *
  * Melden ohne Rückfrage, mit Rückweg: die Belegung hat eine serverseitige Rücknahme. Der Toast
  * nimmt die `meldung_id` der gerade angelegten Meldung.
@@ -296,7 +299,8 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
       titel={modulName('betreuung')}
       // „n voll" nur über 0 (LFH-678), „n in Betrieb" immer: auch 0 ist eine Aussage (LLH-1050).
       meta={
-        betreuungQuery.data
+        // Leer keine Nullen: die Startfläche sagt, dass es keine Stelle gibt (LLH-2640).
+        betreuungQuery.data && !leer
           ? `${stellen.length === 1 ? '1 Stelle' : `${personenZahl(stellen.length)} Stellen`} · ${personenZahl(inBetrieb)} in Betrieb${volleStellenSegment(stellen)}`
           : undefined
       }
@@ -336,13 +340,16 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
         // Ohne Stelle keine Nullen: Band und leere Tabelle entfallen, der Knopf führt heraus.
         <>
           {veraltet && <SeitenStandVeraltet onWiederholen={() => void betreuungQuery.refetch()} />}
-          <SeitenLeer
+          <SeitenAnfang
             titel="Keine Betreuungsstellen"
-            aktion={{
-              label: 'Betreuungsstelle anlegen',
-              onClick: oeffneStelleAnlegen,
-              gesperrt: darfSchreiben ? undefined : betreuungRechteText(einsatz),
-            }}
+            gesperrt={darfSchreiben ? null : betreuungRechteText(einsatz)}
+            einstiege={[
+              {
+                label: 'Erste Betreuungsstelle anlegen',
+                icon: IconHausHerz,
+                onClick: oeffneStelleAnlegen,
+              },
+            ]}
           />
         </>
       ) : (

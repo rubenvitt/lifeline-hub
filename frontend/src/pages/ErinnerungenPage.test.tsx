@@ -371,7 +371,7 @@ describe('ErinnerungenPage · Ablehnung am Ort (LFH-1077)', () => {
   const paneel = () => within(screen.getByRole('region', { name: 'Neue Erinnerung' }));
 
   async function legeAn() {
-    await userEvent.click(screen.getByRole('button', { name: /Erinnerung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Erinnerung anlegen' }));
     await userEvent.type(paneel().getByLabelText('Titel'), 'Funkcheck');
     await userEvent.click(paneel().getByRole('button', { name: 'Erfassen' }));
   }
@@ -413,7 +413,7 @@ describe('ErinnerungenPage · Ablehnung am Ort (LFH-1077)', () => {
     await paneel().findByText('Fälligkeit liegt zurück');
 
     await userEvent.click(paneel().getByRole('button', { name: 'Formular schließen' }));
-    await userEvent.click(screen.getByRole('button', { name: /Erinnerung anlegen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Erinnerung anlegen' }));
     expect(paneel().queryByRole('alert')).toBeNull();
   });
 
@@ -947,7 +947,7 @@ describe('ErinnerungenPage — ?nur=faellig zeigt, was der Zähler zählt (LLH-2
 
   describe('Anlegen unter der Eingrenzung (LLH-2476)', () => {
     const legeAn = async () => {
-      await userEvent.click(screen.getByRole('button', { name: /Erinnerung anlegen/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Erinnerung anlegen' }));
       const paneel = within(screen.getByRole('region', { name: 'Neue Erinnerung' }));
       await userEvent.type(paneel.getByLabelText('Titel'), 'Funkcheck');
       await userEvent.click(paneel.getByRole('button', { name: 'Erfassen' }));
@@ -1139,5 +1139,50 @@ describe('ErinnerungenPage — ?nur=faellig zeigt, was der Zähler zählt (LLH-2
     expect(await screen.findByRole('radio', { name: /Abgeschlossen/ })).toBeChecked();
     expect(band()).toBeNull();
     expect(listeOffeneMeldungen).not.toHaveBeenCalled();
+  });
+});
+
+/** Startfläche des leeren Bestands (LLH-2640, Variante A): der Weg des Kopfes in „Offen“. */
+describe('ErinnerungenPage · Startfläche (LLH-2640)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(listeOffeneErinnerungen).mockResolvedValueOnce([]);
+  });
+  const leer = () =>
+    vi.mocked(ladeErinnerungKennzahlen).mockResolvedValueOnce({ offen: 0, abgeschlossen: 0 });
+
+  it('zeigt den Weg statt Leertext und Nullen; er öffnet das Formular', async () => {
+    leer();
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Keine Erinnerungen' })).toBeInTheDocument();
+    expect(
+      screen.queryByText('0 offen · 0 abgeschlossen', {
+        ignore: 'script, style, [data-lfh="meta-platzhalter"]',
+      }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Erste Erinnerung anlegen' }));
+    expect(await screen.findByText('Neue Erinnerung')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Erste Erinnerung anlegen' })).toBeNull();
+  });
+
+  it('ohne Schreibrecht steht der Weg gesperrt mit Grund', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      ...(await ladeEinsatz(1)),
+      status: 'abgeschlossen',
+    });
+    leer();
+    renderPage();
+    const kachel = await screen.findByRole('button', { name: 'Erste Erinnerung anlegen' });
+    expect(kachel).toBeDisabled();
+    expect(document.getElementById(kachel.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit abgeschlossenen Erinnerungen keine Startfläche', async () => {
+    vi.mocked(ladeErinnerungKennzahlen).mockResolvedValueOnce({ offen: 0, abgeschlossen: 2 });
+    renderPage();
+    expect(await screen.findByText('Keine Erinnerungen')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Erste Erinnerung anlegen' })).toBeNull();
   });
 });

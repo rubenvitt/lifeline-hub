@@ -28,7 +28,7 @@ async function meldungenOeffnen(page: Page) {
   const demo = await demoEinsatz(page);
   await uhrAnhalten(page);
   await page.goto(`/einsaetze/${demo.id}/meldungen`);
-  await expect(page.getByRole('button', { name: 'Meldung erfassen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Meldung erfassen', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sichten' }).first()).toBeVisible();
 }
 
@@ -40,7 +40,7 @@ test.describe(KAPITEL, () => {
 
   test('Formular „Neue Meldung erfassen“ als Sofortmeldung', async ({ page }) => {
     await meldungenOeffnen(page);
-    await page.getByRole('button', { name: 'Meldung erfassen' }).click();
+    await page.getByRole('button', { name: 'Meldung erfassen', exact: true }).click();
     const paneel = page.getByRole('region', { name: 'Neue Meldung erfassen' });
     await paneel.getByRole('button', { name: 'Sofortmeldung' }).click();
     await paneel

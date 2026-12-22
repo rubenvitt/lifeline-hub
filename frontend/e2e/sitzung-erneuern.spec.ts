@@ -50,7 +50,7 @@ test('Erneuern vor der Höchstdauer behält die halb erfasste Meldung', async ({
   await zweiter.goto(`/einsaetze/${einsatzId}`);
 
   await page.goto(`/einsaetze/${einsatzId}/meldungen`);
-  await page.getByRole('button', { name: 'Meldung erfassen' }).click();
+  await page.getByRole('button', { name: 'Meldung erfassen', exact: true }).click();
   const formular = page.getByRole('region', { name: 'Neue Meldung erfassen' });
   await expect(formular).toBeVisible();
   const inhalt = `Pegel Nord steigt ${Date.now()}`;

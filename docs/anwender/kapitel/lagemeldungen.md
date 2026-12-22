@@ -2,7 +2,7 @@
 titel: Lagemeldungen
 gruppen: [fuehrung]
 reihenfolge: 450
-quellen: [frontend/src/pages/LagemeldungenPage.tsx, src/geocoding/marker.rs, frontend/src/einsatz/useModulZaehler.ts, src/einsatz/zaehler.rs, frontend/src/lagemeldungen/zeitachse.ts, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/anzeige/zeitfenster.ts, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/MeldungFormular.tsx, src/routes/meldung.rs, src/meldung/repo.rs, frontend/src/api/queryKeys.ts, frontend/src/meldungen/LageAngabenBearbeiten.tsx, frontend/src/pages/lagekarte/Inspector.tsx, src/routes/meldung_korrektur.rs, src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, src/benachrichtigung/text.rs, frontend/src/anzeige/EinsatzOrtsfeld.tsx, frontend/src/pages/lagekarte/marker.ts]
+quellen: [frontend/src/pages/LagemeldungenPage.tsx, src/geocoding/marker.rs, frontend/src/einsatz/useModulZaehler.ts, src/einsatz/zaehler.rs, frontend/src/lagemeldungen/zeitachse.ts, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/anzeige/zeitfenster.ts, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/MeldungFormular.tsx, src/routes/meldung.rs, src/meldung/repo.rs, frontend/src/api/queryKeys.ts, frontend/src/meldungen/LageAngabenBearbeiten.tsx, frontend/src/pages/lagekarte/Inspector.tsx, src/routes/meldung_korrektur.rs, src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, src/benachrichtigung/text.rs, frontend/src/anzeige/EinsatzOrtsfeld.tsx, frontend/src/pages/lagekarte/marker.ts, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -23,7 +23,7 @@ Lagekarte. Eine Lagemeldung ist kein Lagebericht (Begriffe im Kapitel
 Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Bereich „Lage“ „Lagemeldungen“ öffnen und im Seitenkopf „Lagemeldung erfassen“ wählen.
-   Steht noch keine Lagemeldung da, steht der Knopf auch in der leeren Ansicht. Der Dialog
+   Steht noch keine Lagemeldung da, öffnet ihn auch „Erste Lagemeldung erfassen“. Der Dialog
    „Lagemeldung erfassen“ öffnet sich.
 2. „Inhalt / Wortlaut“ und „Absender (Funkrufname/Stelle)“ eingeben. Die Meldungsart ist
    „Lagemeldung“. Ist im ETB ein Standard-Rufname gesetzt, steht er schon als Absender da.
@@ -170,8 +170,9 @@ Mit Koordinate steht die Lagemeldung danach auf der Lagekarte, ohne nicht mehr.
 
 ### Leere Ansicht
 
-Steht noch keine Lagemeldung da, steht „Noch keine Lagemeldungen“ mit dem Knopf „Lagemeldung
-erfassen“; wer nicht erfassen darf, sieht nur den Titel.
+Steht noch keine Lagemeldung da, steht „Noch keine Lagemeldungen“ mit dem Weg „Erste
+Lagemeldung erfassen“. Ohne Schreibrecht in den Meldungen steht er gesperrt, der Grund darunter;
+ohne Freigabe des Moduls Meldungen steht nur der Titel.
 Passt nichts zum Filter, steht „Keine Lagemeldung passt zum Filter“ mit „Filter zurücksetzen“.
 
 ### Rechte und ohne Netz

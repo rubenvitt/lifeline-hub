@@ -459,13 +459,28 @@ describe('UnfallhilfsstellenPage', () => {
     expect(await screen.findByLabelText('Bezeichnung')).toBeInTheDocument();
   });
 
-  it('bietet ohne Schreibrecht im Leerzustand keine Anlage an', async () => {
+  it('ohne Schreibrecht ist die Anlage im Leerzustand gesperrt und nennt den Grund (LLH-2640)', async () => {
     server.use(
       http.get('/api/incidents/1', () => HttpResponse.json(einsatzAntwort('beobachter'))),
       http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
     );
     renderPage();
-    expect(await screen.findByText('Noch keine Unfallhilfsstellen erfasst')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Noch keine Unfallhilfsstellen erfasst' }),
+    ).toBeInTheDocument();
+    const kachel = screen.getByRole('button', { name: 'Erste Unfallhilfsstelle anlegen' });
+    await waitFor(() => expect(kachel).toBeDisabled());
+    const grund = document.getElementById(kachel.getAttribute('aria-describedby')!);
+    expect(grund).toHaveTextContent(/Unfallhilfsstellen/);
+  });
+
+  it('mit Stellen keine Startfläche (LLH-2640)', async () => {
+    server.use(
+      http.get('/api/incidents/1', () => HttpResponse.json(einsatzAntwort())),
+      http.get('/api/incidents/1/uhs', () => HttpResponse.json([bhp50])),
+    );
+    renderPage();
+    await screen.findAllByText('BHP 50');
     expect(screen.queryByRole('button', { name: 'Erste Unfallhilfsstelle anlegen' })).toBeNull();
   });
 

@@ -198,13 +198,22 @@ describe('GefahrenPage', () => {
     // Höchstens EINE Primäraktion (AK3) — und sie führt aus dem Leerzustand heraus.
     const knoepfe = screen.getAllByRole('button');
     expect(knoepfe).toHaveLength(1);
-    expect(knoepfe[0]).toHaveTextContent('Gefahrengebiet zeichnen');
+    expect(knoepfe[0]).toHaveTextContent('Erstes Gefahrengebiet zeichnen');
+    // Startfläche ohne Nullzähler im Kopf (LLH-2640).
+    expect(screen.queryByText('0 Gefahrengebiete')).toBeNull();
     // Kein Satz, der den Weg erklärt (LFH-1078): der Knopf zeigt ihn.
     expect(screen.queryByText(/Auf der Lagekarte/)).toBeNull();
     await userEvent.click(knoepfe[0]);
     expect(await screen.findByText('Kartenfläche')).toBeInTheDocument();
     // Der Auftrag reist mit: ohne ihn öffnete die Karte nur, statt zu zeichnen.
     expect(screen.getByTestId('suche')).toHaveTextContent('?zeichnen=gefahrengebiet');
+  });
+
+  it('mit Gefahrengebieten keine Startfläche (LLH-2640)', async () => {
+    server.use(...handlers());
+    renderPage();
+    expect(await screen.findByText('1 Gefahrengebiete')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Erstes Gefahrengebiet zeichnen' })).toBeNull();
   });
 
   it('zeigt die höchste Warnstufe als Etikett, nicht als Flächenfarbe (LFH-368)', async () => {
@@ -862,26 +871,22 @@ describe('GefahrenPage · Lagekarte gesperrt (LFH-888)', () => {
     expect(screen.queryByRole('link', { name: /Auf Karte zeigen/i })).toBeNull();
   });
 
-  it('Leerzustand ohne Aktion „Gefahrengebiet zeichnen“, wenn die Lagekarte gesperrt ist', async () => {
+  it('Leerzustand ohne Weg „Erstes Gefahrengebiet zeichnen“, wenn die Lagekarte gesperrt ist', async () => {
     server.use(...handlers([]), gesperrt);
     renderPage();
     expect(await screen.findByText(/keine Gefahrengebiete/i)).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Gefahrengebiet zeichnen' })).toBeNull(),
+      expect(screen.queryByRole('button', { name: 'Erstes Gefahrengebiet zeichnen' })).toBeNull(),
     );
   });
 
-  it('Leerzustand ohne Aktion „Gefahrengebiet zeichnen“, ohne Schreibrecht', async () => {
-    server.use(
-      ...handlers(
-        [],
-        [],
-        einsatzFixture({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
-      ),
-    );
+  it('ohne Schreibrecht ist „Erstes Gefahrengebiet zeichnen“ gesperrt und nennt den Grund (LLH-2640)', async () => {
+    server.use(...handlers([], [], einsatzFixture({ status: 'abgeschlossen' })));
     renderPage();
-    expect(await screen.findByText(/keine Gefahrengebiete/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Gefahrengebiet zeichnen' })).toBeNull();
+    const kachel = await screen.findByRole('button', { name: 'Erstes Gefahrengebiet zeichnen' });
+    expect(kachel).toBeDisabled();
+    const grund = document.getElementById(kachel.getAttribute('aria-describedby')!);
+    expect(grund).toHaveTextContent('Einsatz abgeschlossen');
   });
 
   describe('LFH-966: abgelehnte Bewertung ohne Toast', () => {

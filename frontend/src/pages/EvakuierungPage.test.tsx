@@ -200,12 +200,41 @@ describe('EvakuierungPage (LLH-1034)', () => {
     freigaben.wert = freigabenFixture();
   });
 
-  it('Leerzustand: die Tabelle sagt, dass nichts da ist; kein Kennzahlenband aus Nullen', async () => {
+  it('Leerzustand: die Startfläche sagt, dass nichts da ist; keine Nullen (LLH-2640)', async () => {
     api.ladeEvakuierung.mockResolvedValue({ bezirke: [] });
     renderPage();
-    expect(await screen.findByText(/Keine Evakuierungsbezirke/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Keine Evakuierungsbezirke' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Räumung in Zahlen' })).toBeNull();
-    expect(screen.getByText('0 Bezirke')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader')).toBeNull();
+    expect(screen.queryByText('0 Bezirke')).toBeNull();
+  });
+
+  it('Startfläche: „Ersten Bezirk anlegen“ öffnet den Dialog (LLH-2640)', async () => {
+    api.ladeEvakuierung.mockResolvedValue({ bezirke: [] });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ersten Bezirk anlegen' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Evakuierungsbezirk anlegen' }),
+    ).toBeInTheDocument();
+  });
+
+  it('Startfläche ohne Schreibrecht: gesperrt mit Grund (LLH-2640)', async () => {
+    api.ladeEvakuierung.mockResolvedValue({ bezirke: [] });
+    einsatz.wert = { ...einsatz.wert, status: 'abgeschlossen' };
+    renderPage();
+    const kachel = await screen.findByRole('button', { name: 'Ersten Bezirk anlegen' });
+    expect(kachel).toBeDisabled();
+    expect(document.getElementById(kachel.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Bezirken keine Startfläche (LLH-2640)', async () => {
+    renderPage();
+    await screen.findAllByText('Uferstraße 12–40');
+    expect(screen.queryByRole('button', { name: 'Ersten Bezirk anlegen' })).toBeNull();
   });
 
   it('ein Abruffehler ist kein Leerzustand', async () => {

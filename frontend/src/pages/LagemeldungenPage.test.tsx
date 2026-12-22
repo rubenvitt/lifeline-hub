@@ -471,16 +471,40 @@ describe('LagemeldungenPage', () => {
     expect(screen.queryByText(/Meldungsliste/)).toBeNull();
     // Ohne Menge keine Filterleiste: sie filterte nichts.
     expect(screen.queryByRole('search', { name: 'Lagemeldungen filtern' })).toBeNull();
-    const leer = screen.getByText('Noch keine Lagemeldungen').parentElement!.parentElement!;
-    await userEvent.click(within(leer).getByRole('button', { name: 'Lagemeldung erfassen' }));
+    // Startfläche ohne Nullzähler im Kopf (LLH-2640).
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Noch keine Lagemeldungen' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('0 Lagemeldungen')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Erste Lagemeldung erfassen' }));
     expect(await screen.findByRole('textbox', { name: 'Inhalt / Wortlaut' })).toBeInTheDocument();
   });
 
-  it('ohne Recht ist der Leerzustand nur der Titel', async () => {
+  it('ohne Recht ist die Kachel gesperrt und nennt den Grund (LLH-2640)', async () => {
     listeLageMeldungen.mockResolvedValue([]);
     renderPage();
-    expect(await screen.findByText('Noch keine Lagemeldungen')).toBeInTheDocument();
+    const kachel = await screen.findByRole('button', { name: 'Erste Lagemeldung erfassen' });
+    expect(kachel).toBeDisabled();
+    const grund = document.getElementById(kachel.getAttribute('aria-describedby')!);
+    expect(grund).toHaveTextContent('ohne Schreibrecht in Meldungen');
     expect(screen.queryByRole('button', { name: 'Lagemeldung erfassen' })).toBeNull();
+  });
+
+  it('ohne Modul Meldungen fehlt der Weg, nur der Titel (LLH-2640)', async () => {
+    ladeEinsatz.mockResolvedValue(einsatz('fuehrungspersonal'));
+    ladeModulFreigaben.mockResolvedValue({ meldungen: { sichtbar: true, zugriff: false } });
+    listeLageMeldungen.mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText('Modul Meldungen gesperrt')).toBeInTheDocument();
+    expect(screen.getByText('Noch keine Lagemeldungen')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Erste Lagemeldung erfassen' })).toBeNull();
+  });
+
+  it('mit Lagemeldungen keine Startfläche (LLH-2640)', async () => {
+    ladeEinsatz.mockResolvedValue(einsatz('fuehrungspersonal'));
+    renderPage();
+    await screen.findByText('Brücke gesperrt');
+    expect(screen.queryByRole('button', { name: 'Erste Lagemeldung erfassen' })).toBeNull();
   });
 
   it('Fehler ist nicht leer: Fehlermeldung mit Wiederholen, kein Leerzustand', async () => {

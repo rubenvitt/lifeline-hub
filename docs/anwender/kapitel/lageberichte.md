@@ -2,7 +2,7 @@
 titel: Lageberichte
 gruppen: [fuehrung]
 reihenfolge: 420
-quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/lageberichte/lagevortragAnlegen.ts, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, src/routes/threema_callback.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, src/routes/lagemonitor.rs, frontend/src/lageberichte/VorformuliertMarke.tsx, frontend/src/lageberichte/LageberichtText.tsx, src/lagebericht/vorformulieren.rs, src/adapter/sprachmodell.rs, src/lagebericht/aussen.rs, frontend/src/lageberichte/aussenText.ts, frontend/src/entwurf/FreigabeDialog.tsx]
+quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/lageberichte/lagevortragAnlegen.ts, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, src/routes/threema_callback.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, src/routes/lagemonitor.rs, frontend/src/lageberichte/VorformuliertMarke.tsx, frontend/src/lageberichte/LageberichtText.tsx, src/lagebericht/vorformulieren.rs, src/adapter/sprachmodell.rs, src/lagebericht/aussen.rs, frontend/src/lageberichte/aussenText.ts, frontend/src/entwurf/FreigabeDialog.tsx, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -14,6 +14,19 @@ Information startet mit Zahlen und Ständen aus den Modulen; der Vortragende pr�
 sie.
 
 ## Abläufe
+
+### Den ersten Lagebericht anlegen
+
+1. Im Bereich „Lage“ „Lageberichte“ öffnen. Solange es noch keinen Lagebericht gibt, steht statt
+   der Übersicht „Noch keine Lageberichte“ mit den drei Vorlagen.
+2. Eine Vorlage wählen:
+   - **„Lagevortrag zur Information“** legt denselben Entwurf an wie „Neuer Lagevortrag“, schon
+     aus den Modulen gefüllt (Ablauf „Einen Lagevortrag anlegen“).
+   - **„Lagevortrag zur Entscheidung“** legt einen Lagevortrag zur Entscheidung an.
+   - **„Freier Bericht“** legt einen freien Bericht an.
+
+   Der Entwurf öffnet sich sofort (Ablauf „Einen Entwurf schreiben“).
+3. Ohne Schreibrecht stehen die Vorlagen gesperrt, der Grund darunter.
 
 ### Den aktuellen Stand lesen
 

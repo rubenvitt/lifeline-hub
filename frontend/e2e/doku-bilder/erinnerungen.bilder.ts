@@ -34,7 +34,7 @@ async function erinnerungenOeffnen(page: Page) {
   const demo = await demoEinsatz(page);
   await uhrAnhalten(page);
   await page.goto(`/einsaetze/${demo.id}/erinnerungen`);
-  await expect(page.getByRole('button', { name: 'Erinnerung anlegen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Erinnerung anlegen', exact: true })).toBeVisible();
   await expect(page.getByText(WIEDERKEHRENDE)).toBeVisible();
 }
 
@@ -69,7 +69,7 @@ test.describe(KAPITEL, () => {
 
   test('Formular „Neue Erinnerung“', async ({ page }) => {
     await erinnerungenOeffnen(page);
-    await page.getByRole('button', { name: 'Erinnerung anlegen' }).click();
+    await page.getByRole('button', { name: 'Erinnerung anlegen', exact: true }).click();
     const paneel = page.getByRole('region', { name: 'Neue Erinnerung' });
     await paneel.getByLabel('Titel').fill('Ablösung Rettungsstaffel vorbereiten');
     await paneel

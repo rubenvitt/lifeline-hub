@@ -1,4 +1,5 @@
-import { IconPlus } from '../icons';
+import { IconPapierflieger, IconPlus } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
 import { Alert, App, Breadcrumb, Button, Input, Spin } from 'antd';
 import { Select } from '../components/Select';
 import { useEffect, useMemo, useState } from 'react';
@@ -556,16 +557,22 @@ export default function LagemeldungenPage() {
       />
     );
   } else if (eintraege.length === 0) {
-    // Eine Lagemeldung entsteht hier: der Knopf öffnet das Erfassen, kein Satz erklärt den Weg
-    // (LFH-965, Spec `modul-benennung`). Ohne Recht nur der Titel.
-    inhalt = (
-      <SeitenLeer
+    // Eine Lagemeldung entsteht hier: die Kachel öffnet das Erfassen, kein Satz erklärt den Weg
+    // (LFH-965, Spec `modul-benennung`). Startfläche (LLH-2640): ohne Schreibrecht in den
+    // Meldungen gesperrt mit Grund; ohne deren Freigabe fehlt der Weg, dann nur der Titel.
+    inhalt = meldungenGesperrt ? (
+      <SeitenLeer titel="Noch keine Lagemeldungen" />
+    ) : (
+      <SeitenAnfang
         titel="Noch keine Lagemeldungen"
-        aktion={
-          darfErfassen
-            ? { label: 'Lagemeldung erfassen', onClick: () => setFormOffenFuer(einsatzId) }
-            : undefined
-        }
+        gesperrt={darfErfassen ? null : einsatzRechteGrund(einsatz, 'meldungen')}
+        einstiege={[
+          {
+            label: 'Erste Lagemeldung erfassen',
+            icon: IconPapierflieger,
+            onClick: () => setFormOffenFuer(einsatzId),
+          },
+        ]}
       />
     );
   } else if (gefiltert === 0) {
@@ -596,8 +603,9 @@ export default function LagemeldungenPage() {
   return (
     <EinsatzSeite
       titel={modulName('lagemeldungen')}
+      // Leer keine Null: die Startfläche sagt, dass keine erfasst ist (LLH-2640).
       meta={
-        lageQuery.isSuccess
+        lageQuery.isSuccess && eintraege.length > 0
           ? filterAktiv(filter)
             ? `${gefiltert} von ${eintraege.length} ${zahlWort(eintraege.length)}`
             : `${eintraege.length} ${zahlWort(eintraege.length)}`

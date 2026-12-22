@@ -2,7 +2,7 @@
 titel: Chat
 gruppen: [alle]
 reihenfolge: 500
-quellen: [frontend/src/pages/ChatPage.tsx, frontend/src/chat/KanalListe.tsx, frontend/src/chat/KanalAnlegenDialog.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/chat/NachrichtEingabe.tsx, frontend/src/chat/erwaehnung.ts, frontend/src/chat/HeraufstufenModal.tsx, frontend/src/chat/HeraufstufenAuftragModal.tsx, frontend/src/chat/BezugDialog.tsx, frontend/src/chat/BearbeitenModal.tsx, frontend/src/chat/bezug.ts, frontend/src/einsatz/useModulZaehler.ts, frontend/src/components/nurAnsicht.ts, src/routes/chat.rs, src/routes/anhang.rs, src/chat/, src/benachrichtigung/, frontend/src/einsatz/schreibrecht.ts]
+quellen: [frontend/src/pages/ChatPage.tsx, frontend/src/chat/KanalListe.tsx, frontend/src/chat/KanalAnlegenDialog.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/chat/NachrichtEingabe.tsx, frontend/src/chat/erwaehnung.ts, frontend/src/chat/HeraufstufenModal.tsx, frontend/src/chat/HeraufstufenAuftragModal.tsx, frontend/src/chat/BezugDialog.tsx, frontend/src/chat/BearbeitenModal.tsx, frontend/src/chat/bezug.ts, frontend/src/einsatz/useModulZaehler.ts, frontend/src/components/nurAnsicht.ts, src/routes/chat.rs, src/routes/anhang.rs, src/chat/, src/benachrichtigung/, frontend/src/einsatz/schreibrecht.ts, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -47,7 +47,8 @@ Chat schreiben darf. Welche Rolle welches Recht trägt, steht in
 Für Einsatzverwaltung und Führungspersonal:
 
 1. Über der Kanalliste „Kanal anlegen“ wählen. Auf schmalen Bildschirmen steht dafür „+ Kanal“
-   neben der Kanalleiste.
+   neben der Kanalleiste. Gibt es noch keinen Kanal, steht „Noch keine Kanäle“ mit „Ersten Kanal
+   anlegen“, das dasselbe öffnet.
 2. Im Dialog „Neuer Kanal“ den „Name“ eingeben, etwa „Abschnitt Nord“, und bei Bedarf eine
    „Beschreibung (optional)“.
 3. „Anlegen“ wählen. Der Kanal erscheint in der Liste.
