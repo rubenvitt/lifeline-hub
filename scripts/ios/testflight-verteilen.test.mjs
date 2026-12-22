@@ -102,6 +102,14 @@ test('wasTesten: volle Version oben, Notizen als Klartext, höchstens 4000 Zeich
   );
   assert.equal(wasTesten({ version: '1.0.0', notizen: '' }), 'Lifeline 1.0.0');
   assert.equal(wasTesten({ version: '1.0.0' }), 'Lifeline 1.0.0');
+  // App Store Connect lehnt Bildzeichen ab (409, LLH-2642); Marken des Beta-Vorspanns fallen weg.
+  assert.equal(
+    wasTesten({
+      version: '1.0.0-beta.2',
+      notizen: '<!-- beta-vorspann:anfang -->\n## Beta\n<!-- beta-vorspann:ende -->\n\n### ⚠ BREAKING CHANGES\n\n* Neu ⚠️ ✅ „ä“ → bleibt\n',
+    }),
+    'Lifeline 1.0.0-beta.2\n\nBeta\n\nBREAKING CHANGES\n\n* Neu „ä“ → bleibt',
+  );
   const lang = wasTesten({ version: '1.0.0', notizen: 'x'.repeat(5000) });
   assert.equal(lang.length, 4000);
   assert.ok(lang.endsWith('…'));

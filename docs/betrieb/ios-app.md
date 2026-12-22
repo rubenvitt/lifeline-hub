@@ -41,7 +41,8 @@ iOS bzw. iPadOS 17.4.
 
 TestFlight zeigt die Version ohne Vorab-Suffix und dahinter die Build-Nummer, etwa
 „1.0.0 (202611181200)“: Apple nimmt kein Suffix an. Welcher Kanal es ist, steht deshalb in der
-ersten Zeile von „Was testen“ (`Lifeline 1.0.0-alpha.196`), darunter die Release-Notizen des Tags.
+ersten Zeile von „Was testen“ (`Lifeline 1.0.0-alpha.196`), darunter die Release-Notizen des Tags
+als Klartext, ohne Emoji und Symbole wie „⚠“: die lehnt App Store Connect ab (409, LLH-2642).
 Die volle Version steht auch in der App unter Serverliste → Einstellungen → „Über“ und im
 Onboarding unten. Die Build-Nummer ist der Zeitstempel des Uploads in UTC (`JJJJMMTTHHMM`,
 `scripts/ios/version.sh`).
