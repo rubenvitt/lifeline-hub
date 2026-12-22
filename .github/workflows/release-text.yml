@@ -1,0 +1,97 @@
+# Vorspann einer Beta im Release-Text nachziehen (LLH-1551): Verweis auf die Beta-Einweisung und
+# deren Tabelle „Bekannte Grenzen“ oben über den Notizen, am Stand des Tags
+# (`scripts/release/beta-vorspann.mjs`).
+#
+# Neue Betas bekommen den Vorspann beim Release selbst (`releaseBodyTemplate` in
+# `release.config.mjs`). Dieser Handstart ist für ein schon veröffentlichtes Beta-Release: eines
+# von vor dem Vorspann (1.0.0-beta.1) oder eines, dessen Einweisung am Tag nachträglich anders
+# gelesen werden soll. Wiederholbar: ein zweiter Lauf ersetzt den Block.
+#
+# `ohne_warnzeichen` entfernt zusätzlich „⚠“ aus dem ganzen Text: App Store Connect lehnt es in
+# „Was testen“ ab (LLH-2642), und ein Tag von vor diesem Fix reicht den Release-Text ungefiltert an
+# TestFlight. Danach den roten Job „An TestFlight-Gruppen verteilen“ des Artefakte-Laufs neu
+# starten; er liest den Release-Text beim Start.
+#
+# Nur vom Branch `alpha` (Skript-Stand), nur für Beta-Tags. Schreibt nur den Text des Releases,
+# kein Tag, keine Datei.
+#
+# Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in pr.yml.
+name: Release · Text einer Beta
+run-name: "Release-Text · ${{ inputs.tag }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Veröffentlichter Beta-Tag, z. B. v1.0.0-beta.1'
+        required: true
+        type: string
+      ohne_warnzeichen:
+        description: '„⚠“ aus dem Release-Text entfernen (TestFlight-Verteilung eines Tags von vor LLH-2642)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-text-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  text:
+    name: Vorspann für ${{ inputs.tag }}
+    if: github.ref == 'refs/heads/alpha'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Tag prüfen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ROH_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$ROH_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$'; then
+            echo "::error::'$ROH_TAG' ist kein Beta-Tag (erwartet: vX.Y.Z-beta.N)."
+            exit 1
+          fi
+          if [ "$(gh release view "$ROH_TAG" --json isDraft --jq .isDraft)" != "false" ]; then
+            echo "::error::$ROH_TAG ist nicht veröffentlicht (Entwurf oder kein Release)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/release
+          persist-credentials: false
+
+      - name: Vorspann setzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          OHNE_WARNZEICHEN: ${{ inputs.ohne_warnzeichen }}
+        run: |
+          set -euo pipefail
+          # Die Einweisung am Stand des Tags, nicht am Stand von alpha.
+          gh api "repos/$GH_REPO/contents/docs/betrieb/beta-einweisung.md?ref=$TAG" \
+            -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/einweisung.md"
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/alt.md"
+          set -- --tag "$TAG" --einweisung "$RUNNER_TEMP/einweisung.md" --text "$RUNNER_TEMP/alt.md"
+          if [ "$OHNE_WARNZEICHEN" = "true" ]; then set -- "$@" --ohne-warnzeichen; fi
+          node scripts/release/beta-vorspann.mjs "$@" > "$RUNNER_TEMP/neu.md"
+          if cmp -s "$RUNNER_TEMP/alt.md" "$RUNNER_TEMP/neu.md"; then
+            echo "::notice::Der Release-Text von $TAG ist schon aktuell."
+            exit 0
+          fi
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/neu.md"
+          echo "::notice::Release-Text von $TAG gesetzt."
+          {
+            echo "Release-Text von \`$TAG\` gesetzt. Vorspann:"
+            echo
+            sed -n '/beta-vorspann:anfang/,/beta-vorspann:ende/p' "$RUNNER_TEMP/neu.md"
+          } >> "$GITHUB_STEP_SUMMARY"
