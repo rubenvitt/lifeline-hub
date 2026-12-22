@@ -2531,6 +2531,8 @@ describe('MeldungenPage · Startfläche (LLH-2640)', () => {
         ignore: 'script, style, [data-lfh="meta-platzhalter"]',
       }),
     ).toBeNull();
+    // Auch das Kennzahlenband trägt keine Nullen.
+    expect(screen.queryByText('Unbearbeitet')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Erste Meldung erfassen' }));
     expect(await screen.findByText('Neue Meldung erfassen')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erste Meldung erfassen' })).toBeNull();

@@ -1127,8 +1127,9 @@ export default function MeldungenPage() {
       }
     >
       {/* Kennzahlen der Triage aus EINER Zählung am Server über dieselben Prädikate wie die Liste
-          (LFH-940, D3); „Bestätigung überfällig" quer zur Phase. */}
-      {istSchmal ? (
+          (LFH-940, D3); „Bestätigung überfällig" quer zur Phase. Leerer Bestand: keine Nullen,
+          die Startfläche sagt es (LLH-2640). */}
+      {leererBestand ? null : istSchmal ? (
         <div style={{ marginBottom: token.margin }}>
           <MeldungKennzahlZeile
             kennzahlen={kennzahlen}
