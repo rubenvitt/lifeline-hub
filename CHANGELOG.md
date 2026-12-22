@@ -1,3 +1,31 @@
+## [1.0.0-alpha.252](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.251...v1.0.0-alpha.252) (2026-12-22)
+
+### Neu: Startfläche bei leeren Listen
+
+Wenn in einem Einsatz noch nichts erfasst ist, zeigen die Listen nicht mehr nur einen Leertext oder leere Spaltenköpfe. Stattdessen erscheint eine Startfläche mit den Wegen, auf denen sich die Liste füllen lässt. Jede Kachel nennt, wie viel dafür bereitsteht. Die erste Kachel ist der Hauptweg. Ist eine Zahl nicht bekannt, steht dort „—“. Ist ein Weg gesperrt, nennt die Kachel den Grund. Gilt dieselbe Sperre für alle Wege, steht sie nur einmal darunter. Wege in Module ohne Freigabe werden gar nicht angezeigt. Auf schmalen Bildschirmen erscheinen die Kacheln als Zeilen.
+
+### Kräfte und Mittel
+
+- **Material:** Die leere Materialliste bietet drei Einstiege: „Aus dem Lager disponieren“, „Einheit aus Vorlage bilden“ und „Ad-hoc erfassen“. Ein Band zeigt erwartete Nachforderungen an. Suche, Spaltenköpfe und Nullzähler entfallen, solange nichts erfasst ist.
+- **Fahrzeuge:** Die Startfläche erscheint in der Liste und im FMS-Tableau.
+- **Kräfte-Tafel:** Die leere Tafel bietet die Startfläche. Gibt es keine Vorlage, steht weiterhin „Einheit ohne Vorlage bilden“ zur Verfügung. Diese Möglichkeit war vorübergehend entfallen.
+- **Personal:** Die Startfläche erscheint in der leeren Personalliste.
+- **Verpflegung:** Die Startfläche erscheint in der leeren Liste. Die Kachel „Einzelnes Zeitfenster anlegen“ ist bewusst anders benannt als der Knopf in der Kopfzeile.
+- **Ablösung:** Die Startfläche erscheint in der Ansicht „Laufend“. „Schichtplan einlesen“ lässt sich nun auch außerhalb des Schichtplans öffnen. „Schicht beginnen“ wird nicht mehr angeboten, solange keine Einheit im Einsatz ist, weil dieser Weg ins Leere geführt hätte.
+
+### Betroffene
+
+- Die leere Ansicht „Zeilen“ zeigt die Startfläche mit den Wegen zur Erfassung.
+
+### Dokumente
+
+- Die leere Dokumentenliste zeigt die Startfläche mit den Wegen zum Anlegen.
+
+### Dokumentation
+
+- Die Anwenderdokumentation enthält für Material, Fahrzeuge, Einheiten, Personal, Betroffene, Dokumente, Verpflegung und Ablösung je einen nummerierten Ablauf für die ersten Schritte auf der leeren Seite.
+- Die Projektdarstellung nennt jetzt den Stand „Beta für eingewiesene Tester“ statt „Frühe Alpha“.
+
 ## [1.0.0-alpha.251](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.250...v1.0.0-alpha.251) (2026-12-22)
 
 ### Helfer-App
