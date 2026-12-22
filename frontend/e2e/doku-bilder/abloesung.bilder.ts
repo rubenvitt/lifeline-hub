@@ -306,7 +306,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/abloesung?ansicht=laufend`);
-    await page.getByRole('button', { name: 'Schicht beginnen' }).click();
+    await page.getByRole('button', { name: 'Schicht beginnen', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Schicht beginnen' });
     await waehleIn(dialog.getByRole('combobox', { name: 'Einheit' }), 'Betreuungsgruppe');
     await dialog.getByRole('textbox', { name: 'Schichtlänge' }).fill('8 h');

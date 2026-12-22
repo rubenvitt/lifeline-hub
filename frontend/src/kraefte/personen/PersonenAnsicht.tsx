@@ -45,6 +45,10 @@ import { Knopfreihe, monoStil, Segmentleiste } from '../../components/instrument
 import { Select } from '../../components/Select';
 import AdhocPersonModal from '../AdhocPersonModal';
 import PersonalDisponierenModal from '../PersonalDisponierenModal';
+import EinheitBildenDialog from '../EinheitBildenDialog';
+import { freiImStamm, useErwartetBand, useVorlagenWeg, zahlWort } from '../useAnfangsWege';
+import { SeitenAnfang } from '../../components/SeitenAnfang';
+import { IconPersonen, IconPlus } from '../../icons';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
 import type { EinsatzPersonal } from '../../api/types';
 import StatusWahl, { type StatusOption } from '../../components/StatusWahl';
@@ -82,7 +86,7 @@ import FahrzeugAngabe from '../FahrzeugAngabe';
 import PositionAngabe from '../PositionAngabe';
 import { buildEinheitGruppen } from '../einteilungKern';
 import { abschnittDerEinheit, buildEinheitOptions } from '../kraeftebaumKern';
-import { POSITION_LABELS } from '../../api/personal';
+import { listePersonal, POSITION_LABELS } from '../../api/personal';
 import type { StaerkePosition } from '../../api/types';
 import { useEinteilungSchreiben } from '../useEinteilungSchreiben';
 import { Marke } from '../../components/instrument/Marke';
@@ -176,6 +180,8 @@ export default function PersonenAnsicht() {
   const qc = useQueryClient();
   const [adhocOffen, setAdhocOffen] = useState(false);
   const [disponierenOffen, setDisponierenOffen] = useState(false);
+  /** „Einheit aus Vorlage bilden“ der Startfläche (LLH-2640): die Vorlage bringt ihr Personal mit. */
+  const [bildenOffen, setBildenOffen] = useState(false);
   const [highlightId, setHighlightId] = useState<number | null>(null);
   /**
    * Das Ziel des letzten Deeplinks für die Liste (LLH-2502, Muster der Fahrzeugliste): verbirgt der
@@ -262,6 +268,26 @@ export default function PersonenAnsicht() {
   });
   const uhr = useUhr(60_000);
   const { konventionen } = useAnzeigeKonventionen();
+
+  /**
+   * Startfläche der leeren Liste (LLH-2640): erst wenn feststeht, dass niemand disponiert ist,
+   * lädt sie, was ihre Wege zählen (Stamm im Dienst, Vorlagen mit Personal, Erwartetes).
+   */
+  const leerGeladen = personalFrei && epQuery.isSuccess && epQuery.data.length === 0;
+  const stammQuery = useQuery({
+    // Derselbe Schlüssel wie der Dialog „Personal disponieren“: ein Cache-Fach.
+    queryKey: globalKeys.personalListe('im-dienst'),
+    queryFn: () => listePersonal(true),
+    enabled: leerGeladen,
+  });
+  const vorlagenWeg = useVorlagenWeg({
+    einsatzId,
+    einsatz: einsatzQuery.data,
+    aktiv: leerGeladen,
+    inhalt: 'personal',
+    onBilden: () => setBildenOffen(true),
+  });
+  const erwartetBand = useErwartetBand(einsatzId, leerGeladen);
 
   /**
    * Die Fragezeile der Seite (LLH-2547): dieselben Fragen und Zahlen wie auf der Tafel, aus
@@ -450,7 +476,7 @@ export default function PersonenAnsicht() {
 
   /**
    * Listenzustand — der Fehler allein reicht als Bedingung nicht. Ohne Zeilen im Zwischenspeicher
-   * tritt der Fehler an die Stelle der Datensicht, sonst behauptete „Noch kein Personal disponiert"
+   * tritt der Fehler an die Stelle der Datensicht, sonst behauptete „Noch kein Personal im Einsatz"
    * eine leere Disposition. Mit Zeilen bleiben sie stehen und bekommen ein Banner: echt, nur
    * womöglich alt.
    *
@@ -845,6 +871,34 @@ export default function PersonenAnsicht() {
     .filter((k) => k != null)
     .slice(0, 3) as ['einheit' | 'fahrzeug' | 'position' | 'qualifikation'];
 
+  /*
+   * Die Wege, die die leere Liste im Einsatz füllen (LLH-2640, Variante A). Der Stamm zählt, was
+   * der Dialog „Personal disponieren“ anbietet: im Dienst und weder aktiv noch entlassen in diesem
+   * Einsatz. Unbekannt steht „—“, nie 0.
+   */
+  const imStamm = freiImStamm(stammQuery.data, [
+    epQuery.data?.map((ep) => ep.personal_id),
+    entlasseneQuery.data?.map((ep) => ep.personal_id),
+  ]);
+  const anfang = (
+    <SeitenAnfang
+      titel="Noch kein Personal im Einsatz"
+      gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'personal')}
+      einstiege={[
+        {
+          label: 'Aus dem Stamm disponieren',
+          icon: IconPersonen,
+          zahl: imStamm,
+          zahlWort: zahlWort(imStamm, ['Kraft verfügbar', 'Kräfte verfügbar']),
+          onClick: () => setDisponierenOffen(true),
+        },
+        ...vorlagenWeg.einstiege,
+        { label: 'Ad-hoc erfassen', icon: IconPlus, onClick: () => setAdhocOffen(true) },
+      ]}
+      unterwegs={erwartetBand}
+    />
+  );
+
   const titel = modulName('kraefteuebersicht');
   const datenstand = gemeinsamerDatenstand(
     epQuery.dataUpdatedAt,
@@ -871,7 +925,8 @@ export default function PersonenAnsicht() {
     // steht.
     <div className="personen-print-root" data-lfh="druckwurzel">
       <EinsatzSeite
-        meta={epQuery.isSuccess ? `${eps.length} Kräfte` : undefined}
+        // Leer steht keine Null: die Startfläche sagt, dass nichts da ist (LLH-2640).
+        meta={epQuery.isSuccess && eps.length > 0 ? `${eps.length} Kräfte` : undefined}
         metaPlatzhalter="0 Kräfte"
         // Die Stärke steht als Meta im Kopf, nicht als eigene Zeile über der Liste (LLH-1786, Change
         // `z137bgm5-seitenkopf-einzeilig` D2); sie hält ihre Breite beim Laden selbst und führt zur
@@ -992,7 +1047,7 @@ export default function PersonenAnsicht() {
 
             {/* Der Listenfehler tauscht die Datensicht aus: `Datensicht` führt den Kartenzweig an
                 `Liste`, und `ListeProps` kennt keinen Fehlerbegriff. Ohne diese Weiche behauptete
-                „Noch kein Personal disponiert" eine leere Disposition, wenn bloß die Verbindung
+                „Noch kein Personal im Einsatz" eine leere Disposition, wenn bloß die Verbindung
                 abgerissen ist. */}
             {listeGescheitert ? (
               <SeitenFehler
@@ -1020,7 +1075,8 @@ export default function PersonenAnsicht() {
                     daten={eps}
                     zeilenSchluessel="id"
                     ladend={ladend}
-                    leerText="Noch kein Personal disponiert"
+                    // Leer steht die Startfläche, nicht ein Leertext (LLH-2640).
+                    anfang={anfang}
                     suche={{ platzhalter: 'Name, Qualifikation, Einheit' }}
                     mehrzahl="Kräften"
                     vorfilter={vorfilter}
@@ -1119,6 +1175,16 @@ export default function PersonenAnsicht() {
             einsatz={einsatz}
             serie
             onSchliessen={() => setDisponierenOffen(false)}
+          />
+        )}
+
+        {/* Weg der Startfläche (LLH-2640): mit gewählter Vorlage weiter auf „Aus Vorlage“. */}
+        {vorlagenWeg.bildbar && (
+          <EinheitBildenDialog
+            einsatzId={einsatzId}
+            einsatz={einsatz}
+            offen={bildenOffen}
+            onSchliessen={() => setBildenOffen(false)}
           />
         )}
 

@@ -2,7 +2,7 @@
 titel: Verpflegung
 gruppen: [fuehrung]
 reihenfolge: 250
-quellen: [frontend/src/pages/VerpflegungPage.tsx, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/ZeitfensterBearbeiten.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/verpflegung/ausgabeSammlung.ts, frontend/src/verpflegung/useAusgabeSammlung.ts, frontend/src/verpflegung/useAusgabeNachtragen.ts, frontend/src/verpflegung/zaehltasteStil.ts, frontend/src/verpflegung/VerpflegungDialoge.tsx, frontend/src/verpflegung/deckung.ts, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/StelleDialog.tsx, frontend/src/verpflegung/stellenKern.ts, frontend/src/verpflegung/stellenGedaechtnis.ts, frontend/src/verpflegung/empfaengerKern.ts, frontend/src/verpflegung/EmpfaengerStand.tsx, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/EinsatzOrtsfeld.tsx, frontend/src/verpflegung/useBedarfsvorschlag.ts, frontend/src/verpflegung/verpflegungText.ts, frontend/src/verpflegung/TagAusVorlage.tsx, frontend/src/verpflegung/tagAusVorlageKern.ts, frontend/src/anzeige/uhrzeit.ts, frontend/src/offline/schreiben.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/modulRegistry.ts, frontend/src/fuehrung/sachgebiete.ts, src/routes/verpflegung.rs, src/verpflegung/repo.rs, src/verpflegung/deckung.rs, src/verpflegung/stelle.rs, src/verpflegung/vorlage.rs, openspec/specs/kraefte-verpflegung/spec.md, openspec/specs/stab-versorgung/spec.md]
+quellen: [frontend/src/pages/VerpflegungPage.tsx, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/ZeitfensterBearbeiten.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/verpflegung/ausgabeSammlung.ts, frontend/src/verpflegung/useAusgabeSammlung.ts, frontend/src/verpflegung/useAusgabeNachtragen.ts, frontend/src/verpflegung/zaehltasteStil.ts, frontend/src/verpflegung/VerpflegungDialoge.tsx, frontend/src/verpflegung/deckung.ts, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/StelleDialog.tsx, frontend/src/verpflegung/stellenKern.ts, frontend/src/verpflegung/stellenGedaechtnis.ts, frontend/src/verpflegung/empfaengerKern.ts, frontend/src/verpflegung/EmpfaengerStand.tsx, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/EinsatzOrtsfeld.tsx, frontend/src/verpflegung/useBedarfsvorschlag.ts, frontend/src/verpflegung/verpflegungText.ts, frontend/src/verpflegung/TagAusVorlage.tsx, frontend/src/verpflegung/tagAusVorlageKern.ts, frontend/src/anzeige/uhrzeit.ts, frontend/src/offline/schreiben.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/modulRegistry.ts, frontend/src/fuehrung/sachgebiete.ts, src/routes/verpflegung.rs, src/verpflegung/repo.rs, src/verpflegung/deckung.rs, src/verpflegung/stelle.rs, src/verpflegung/vorlage.rs, openspec/specs/kraefte-verpflegung/spec.md, openspec/specs/stab-versorgung/spec.md, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
 ---
 
 ## Überblick
@@ -23,6 +23,20 @@ Gerät einer Verpflegungsstelle beschreibt
 [Verpflegung am Gerät](geraet-verpflegung.md).
 
 ## Abläufe
+
+### Die ersten Zeitfenster anlegen
+
+1. Unter „Kräfte & Mittel“ „Verpflegung“ öffnen. Solange es noch kein Zeitfenster gibt, steht
+   statt der Karten „Noch kein Zeitfenster“ mit den Wegen, auf denen die Planung beginnt.
+2. Einen Weg wählen:
+   - **„Tag aus Vorlage anlegen“** steht mit der Zahl der Vorlagen, wenn die Organisation einen
+     Verpflegungsplan führt, und führt auf die Seite „Tag aus Vorlage anlegen“ (Ablauf „Einen Tag
+     aus der Vorlage anlegen“).
+   - **„Einzelnes Zeitfenster anlegen“** öffnet „Zeitfenster anlegen“ (Ablauf „Ein Zeitfenster
+     anlegen“).
+   - **„Stelle anlegen“** öffnet „Stelle anlegen“ (Ablauf „Verpflegungsstellen anlegen und in
+     Betrieb nehmen“).
+3. Ohne Schreibrecht stehen die Wege gesperrt, der Grund darunter.
 
 ### Die Zeitfenster im Blick behalten
 

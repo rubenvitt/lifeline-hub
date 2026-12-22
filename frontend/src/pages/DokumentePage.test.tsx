@@ -1,6 +1,6 @@
 import { theme } from 'antd';
 import { http, HttpResponse } from 'msw';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
@@ -215,7 +215,7 @@ describe('DokumentePage', () => {
 
   it('zeigt den Leerzustand bei null Dokumenten und keinen Fehler', async () => {
     rendere(einsatzAktiv, []);
-    expect(await screen.findByText('Noch keine Dokumente abgelegt.')).toBeInTheDocument();
+    expect(await screen.findByText('Noch keine Dokumente abgelegt')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
   });
 
@@ -235,7 +235,7 @@ describe('DokumentePage', () => {
 
   it('Schreibrecht: „Dokument ablegen" steht im Kopf-Slot und öffnet den Dialog', async () => {
     rendere(einsatzAktiv, []);
-    await screen.findByText('Noch keine Dokumente abgelegt.');
+    await screen.findByText('Noch keine Dokumente abgelegt');
     const knopf = within(kopfAktionen()).getByRole('button', { name: 'Dokument ablegen' });
     expect(knopf).toBeEnabled();
     await userEvent.click(knopf);
@@ -645,7 +645,7 @@ describe('DokumentePage', () => {
   it('zeigt einen Fehler an der Stelle der Liste, wenn sie ohne Daten scheitert', async () => {
     rendere(einsatzAktiv, [], { listeStatus: 500 });
     expect(await screen.findByText('Dokumente konnten nicht geladen werden')).toBeInTheDocument();
-    expect(screen.queryByText('Noch keine Dokumente abgelegt.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Dokumente abgelegt')).not.toBeInTheDocument();
     // Der Seitenrahmen steht trotzdem — der Fehler ersetzt nur die Liste.
     expect(screen.getByRole('heading', { level: 1, name: /Dokumente/ })).toBeInTheDocument();
   });
@@ -653,7 +653,7 @@ describe('DokumentePage', () => {
   describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
     afterEach(() => setzeOnline(true));
 
-    it('Kaltstart ohne Netz: Ladefehler statt „Noch keine Dokumente abgelegt.“', async () => {
+    it('Kaltstart ohne Netz: Ladefehler statt „Noch keine Dokumente abgelegt“', async () => {
       setzeOnline(false);
       // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, die Liste nicht.
       const client = neuerQueryClient();
@@ -667,7 +667,7 @@ describe('DokumentePage', () => {
       );
       expect(await screen.findByText('Dokumente konnten nicht geladen werden')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Erneut abrufen' })).toBeInTheDocument();
-      expect(screen.queryByText('Noch keine Dokumente abgelegt.')).toBeNull();
+      expect(screen.queryByText('Noch keine Dokumente abgelegt')).toBeNull();
     });
   });
 
@@ -720,5 +720,58 @@ describe('DokumentePage — Original-Verweis (LFH-747)', () => {
       'href',
       dokumentDownloadPfad(1, 6),
     );
+  });
+});
+
+/**
+ * Startfläche der leeren Ablage (LLH-2640, Variante A): ablegen, und mit HTTPS der QR-Eingang für
+ * Externe.
+ */
+describe('DokumentePage · Startfläche der leeren Ablage (LLH-2640)', () => {
+  it('zeigt „Datei ablegen“ statt Suche und Spaltenköpfen; „Datei ablegen“ öffnet den Dialog', async () => {
+    rendere(einsatzAktiv, []);
+    expect(
+      await screen.findByRole('heading', { name: 'Noch keine Dokumente abgelegt' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('columnheader')).toBeNull();
+    expect(
+      screen.queryByText('0 Dokumente', { ignore: '[data-lfh="meta-platzhalter"]' }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Datei ablegen' }));
+    expect(await dialogAblegen()).toBeInTheDocument();
+  });
+
+  it('ohne HTTPS fehlt der QR-Weg, mit HTTPS öffnet er den QR-Eingang', async () => {
+    rendere(einsatzAktiv, []);
+    await screen.findByRole('button', { name: 'Datei ablegen' });
+    expect(screen.queryByRole('button', { name: 'QR-Eingang öffnen' })).toBeNull();
+    cleanup();
+
+    server.use(
+      http.get('/api/incidents/1/document-inbox', () =>
+        HttpResponse.json({ items: [], qr_ready: true }),
+      ),
+      // Die Anzeige holt beim Öffnen ihren Code; der Test bleibt beim Öffnen.
+      http.post('/api/incidents/1/document-inbox/displays', () => new Promise<never>(() => {})),
+    );
+    rendere(einsatzAktiv, []);
+    await userEvent.click(await screen.findByRole('button', { name: 'QR-Eingang öffnen' }));
+    expect(await screen.findByText('QR-Eingang für Externe')).toBeInTheDocument();
+  });
+
+  it('ohne Schreibrecht steht der Weg gesperrt mit Grund', async () => {
+    rendere(einsatzBeobachter, []);
+    const ablegen = await screen.findByRole('button', { name: 'Datei ablegen' });
+    expect(ablegen).toBeDisabled();
+    expect(
+      document.getElementById(ablegen.getAttribute('aria-describedby')!),
+    ).not.toBeEmptyDOMElement();
+  });
+
+  it('mit Dokumenten keine Startfläche', async () => {
+    rendere(einsatzAktiv, [dokument()]);
+    await screen.findByRole('columnheader', { name: /Titel/ });
+    expect(screen.queryByRole('button', { name: 'Datei ablegen' })).toBeNull();
   });
 });

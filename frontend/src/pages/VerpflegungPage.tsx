@@ -14,7 +14,11 @@ import { useUhr } from '../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
-import { einsatzKeys } from '../api/queryKeys';
+import { einsatzKeys, globalKeys } from '../api/queryKeys';
+import { listVerpflegungVorlagen } from '../api/verpflegungVorlagen';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { IconBesteck, IconKalender, IconUhr } from '../icons';
+import { zahlWort } from '../kraefte/useAnfangsWege';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import type {
   Verpflegung,
@@ -249,6 +253,16 @@ export default function VerpflegungPage() {
 
   const alle = useMemo(() => verpflegungQuery.data?.zeitfenster ?? [], [verpflegungQuery.data]);
   const stellen = useMemo(() => verpflegungQuery.data?.stellen ?? [], [verpflegungQuery.data]);
+  /**
+   * Startfläche ohne Zeitfenster (LLH-2640): erst wenn feststeht, dass keines da ist, zählt sie die
+   * Verpflegungsvorlagen für „Tag aus Vorlage anlegen“ (derselbe Abruf wie die Seite des Tages).
+   */
+  const ohneZeitfenster = verpflegungQuery.isSuccess && alle.length === 0;
+  const vorlagenQuery = useQuery({
+    queryKey: globalKeys.verpflegungVorlagenListe('aktiv'),
+    queryFn: () => listVerpflegungVorlagen('aktiv'),
+    enabled: ohneZeitfenster && planen,
+  });
   // Gebundenes Verpflegungsgerät (LLH-1048): der Nachtrag trägt fest seine Stelle.
   const festeStelle = eigeneStelle(geraet, stellen);
   // Empfängerliste (LLH-1055): Projektion in `GET …/catering`, auch am Gerät, nie `…/einheiten`.
@@ -456,6 +470,41 @@ export default function VerpflegungPage() {
     setDialog({ art: 'stelle-anlegen' });
   };
   const oeffneAnlegen = stellenAnsicht ? oeffneStelleAnlegen : oeffneZeitfensterAnlegen;
+  /*
+   * Startfläche ohne Zeitfenster (LLH-2640, Variante A): ein ganzer Tag aus einer Vorlage, sobald es
+   * eine gibt (solange die Zahl lädt mit „—“), sonst einzeln Zeitfenster und Stelle. Am
+   * Verpflegungsgerät plant niemand, dort bleibt der Leerzustand ohne Aktion.
+   */
+  const vorlagenZahl = vorlagenQuery.data?.length;
+  // Anders benannt als der Kopfknopf „Zeitfenster anlegen“: neben „Tag aus Vorlage anlegen“ der
+  // Weg für ein einzelnes Fenster.
+  const zeitfensterWeg = {
+    label: 'Einzelnes Zeitfenster anlegen',
+    icon: IconUhr,
+    onClick: oeffneZeitfensterAnlegen,
+  };
+  const stelleWeg = { label: 'Stelle anlegen', icon: IconBesteck, onClick: oeffneStelleAnlegen };
+  const anfang = (
+    <SeitenAnfang
+      titel="Noch kein Zeitfenster"
+      gesperrt={darfSchreiben ? null : verpflegungRechteText(einsatz)}
+      einstiege={
+        (vorlagenZahl ?? 1) > 0
+          ? [
+              {
+                label: 'Tag aus Vorlage anlegen',
+                icon: IconKalender,
+                zahl: vorlagenZahl ?? null,
+                zahlWort: zahlWort(vorlagenZahl, ['Vorlage', 'Vorlagen']),
+                pfad: verpflegungAusVorlagePfad(einsatzId),
+              },
+              zeitfensterWeg,
+              stelleWeg,
+            ]
+          : [zeitfensterWeg, stelleWeg]
+      }
+    />
+  );
   const nachfordern = (zf: VerpflegungZeitfenster) => {
     if (geraet) {
       const inhalt = meldungVorbelegung(zf, konventionen);
@@ -622,15 +671,10 @@ export default function VerpflegungPage() {
             onStatus={(s, status) => stelleStatusMut.mutateAsync({ s, status })}
             onStornieren={(s) => stelleStornoMut.mutateAsync(s)}
           />
+        ) : alle.length === 0 && planen ? (
+          anfang
         ) : alle.length === 0 ? (
-          <SeitenLeer
-            titel="Noch kein Zeitfenster"
-            aktion={
-              darfSchreiben && planen
-                ? { label: 'Zeitfenster anlegen', onClick: oeffneZeitfensterAnlegen }
-                : undefined
-            }
-          />
+          <SeitenLeer titel="Noch kein Zeitfenster" />
         ) : liste.length === 0 ? (
           <SeitenLeer
             titel={

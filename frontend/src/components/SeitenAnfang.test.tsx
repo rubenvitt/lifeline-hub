@@ -119,6 +119,25 @@ describe('SeitenAnfang (LLH-2640)', () => {
     );
   });
 
+  it('tragen alle Wege dieselbe eigene Sperre, steht sie einmal darunter', () => {
+    renderMitProviders(
+      <SeitenAnfang
+        titel="Leer"
+        einstiege={[
+          lager({ gesperrt: 'Einsatz abgeschlossen' }),
+          { label: 'Ad-hoc erfassen', icon: IconPlus, gesperrt: 'Einsatz abgeschlossen' },
+        ]}
+      />,
+    );
+    for (const k of screen.getAllByRole('button')) {
+      expect(k).toBeDisabled();
+      expect(document.getElementById(k.getAttribute('aria-describedby')!)).toHaveTextContent(
+        'Einsatz abgeschlossen',
+      );
+    }
+    expect(screen.getAllByText('Einsatz abgeschlossen')).toHaveLength(1);
+  });
+
   it('das Band nennt, was unterwegs ist; ohne Zahl steht es nicht', async () => {
     const onClick = vi.fn();
     const { container, rerender } = renderMitProviders(
