@@ -1,3 +1,20 @@
+## [1.0.0-alpha.251](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.250...v1.0.0-alpha.251) (2026-12-22)
+
+### Helfer-App
+
+- Der öffentliche TestFlight-Link der Gruppe „Extern“ wurde aktualisiert. Apple hat der Gruppe beim ersten Beta-Lauf einen neuen Link zugewiesen. Er ist jetzt auf der Einladungsseite, auf der Website und in der Betriebsdokumentation hinterlegt. Damit führen Einladungen zur Helfer-App wieder zur richtigen Beta-Teilnahme.
+
+## [1.0.0-alpha.250](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.249...v1.0.0-alpha.250) (2026-12-22)
+
+### Betrieb und Installation
+
+- Die Release-Texte von Beta-Versionen beginnen jetzt mit einem Vorspann. Er verweist auf die Beta-Einweisung und auf deren Tabelle „Bekannte Grenzen“.
+- Die Testhinweise für TestFlight werden ohne Bildzeichen und Formatierungsmarken übermittelt. Zuvor lehnte App Store Connect die Hinweise „Was testen“ ab, wenn sie Warnsymbole enthielten.
+
+### Hinweis
+
+Diese Version enthält keine Änderungen an Funktionen oder Bedienung der Anwendung.
+
 ## [1.0.0-alpha.249](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.248...v1.0.0-alpha.249) (2026-12-21)
 
 ### Lagekarte

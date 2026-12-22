@@ -9,6 +9,10 @@
  * Werkzeug-`package.json` und versuchte einen npm-Publish.
  */
 
+import { readFileSync } from 'node:fs';
+
+import { TAG_PLATZHALTER, vorspann } from './scripts/release/beta-vorspann.mjs';
+
 /*
  * DER TEXT DES GITHUB-RELEASES WIRD GEKAPPT — 125 000 Zeichen sind GitHubs harte Grenze
  * (sonst 422 „body is too long"). Die Notizen umfassen alle Commits seit dem letzten Release
@@ -40,16 +44,32 @@ const RELEASE_BODY_GRENZE = 120000;
  *  - `${` ist gesperrt: bei Vorgabe-Trennzeichen interpoliert lodash auch die ES-Form.
  * Geschnitten wird an einer Zeilengrenze, sonst endet der Text mitten in einem Markdown-Link.
  */
+/*
+ * EINE BETA BEKOMMT OBEN DEN VORSPANN (LLH-1551): Verweis auf die Beta-Einweisung und deren
+ * Tabelle „Bekannte Grenzen“, gelesen am Stand dieses Releases (`scripts/release/beta-vorspann.mjs`,
+ * dort auch der Handstart für schon veröffentlichte Releases). Er geht in die Grenze ein. Als
+ * JSON-Zeichenkette in der Vorlage: `JSON.stringify` schreibt Umbrüche als Escape, wie oben
+ * verlangt; `vorspann()` weist die Trennzeichen der Vorlage ab.
+ */
+const BETA_VORSPANN = vorspann({
+  einweisung: readFileSync(new URL('./docs/betrieb/beta-einweisung.md', import.meta.url), 'utf8'),
+  tag: TAG_PLATZHALTER,
+});
+
 const RELEASE_BODY_TEMPLATE = [
   '<%',
   `  const grenze = ${RELEASE_BODY_GRENZE};`,
   '  const voll = nextRelease.notes || "";',
+  '  const kopf = /-beta\\.\\d+$/.test(nextRelease.version)',
+  `    ? ${JSON.stringify(BETA_VORSPANN)}.split(${JSON.stringify(TAG_PLATZHALTER)}).join(nextRelease.gitTag) + "\\n\\n"`,
+  '    : "";',
   '  const hinweis = "\\n\\n---\\n\\n**Gekürzt.** GitHub nimmt für einen Release-Text höchstens "',
   '    + "125 000 Zeichen; diese Liste ist länger. Vollständig steht sie in der CHANGELOG.md "',
   '    + "zum Tag " + nextRelease.gitTag + ".";',
-  '  const platz = grenze - hinweis.length;',
+  '  const rahmen = grenze - kopf.length;',
+  '  const platz = rahmen - hinweis.length;',
   '  const bruch = voll.lastIndexOf("\\n", platz);',
-  '%><%= voll.length <= grenze ? voll : voll.slice(0, bruch > 0 ? bruch : platz) + hinweis %>',
+  '%><%= kopf + (voll.length <= rahmen ? voll : voll.slice(0, bruch > 0 ? bruch : platz) + hinweis) %>',
 ].join('\n');
 
 /*
