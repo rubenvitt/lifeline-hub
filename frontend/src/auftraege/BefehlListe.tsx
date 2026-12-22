@@ -1,4 +1,5 @@
-import { IconPlus } from '../icons';
+import { IconDokument, IconPlus } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
 import { Button, Form, Input } from 'antd';
 import { Select } from '../components/Select';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -20,7 +21,6 @@ import { anzahl, segmentLabel } from '../anzeige/anzahl';
 import ListeDetail from '../components/ListeDetail';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { SeitenLeer } from '../components/SeitenZustand';
-import { FACHZEILE } from './fachzeile';
 import { FELD_KLASSE, Feld, Segmentleiste, useRollen } from '../components/instrument';
 import BefehlListenKarte from './BefehlListenKarte';
 import BefehlDetail from './BefehlDetail';
@@ -65,9 +65,12 @@ const befehlSchluessel = (b: BefehlKopf) => b.id;
 export default function BefehlListe({
   einsatzId,
   darfSchreiben,
+  rechteGrund = null,
 }: {
   einsatzId: number;
   darfSchreiben: boolean;
+  /** Warum nicht geschrieben werden darf; steht an der gesperrten Startfläche (LLH-2640). */
+  rechteGrund?: string | null;
 }) {
   const qc = useQueryClient();
   const [anlegenOffen, setAnlegenOffen] = useState(false);
@@ -196,7 +199,8 @@ export default function BefehlListe({
         titel="Befehle"
         meta={
           // Vor der ersten Lieferung keine Menge (wie bei den Aufträgen).
-          befehleQuery.isSuccess
+          // Leer keine Nullen: die Startfläche sagt, dass es keinen Befehl gibt (LLH-2640).
+          befehleQuery.isSuccess && befehle.length > 0
             ? `${anzahl(entwuerfe, 'Entwurf', 'Entwürfe')} · ${freigegebene} freigegeben`
             : undefined
         }
@@ -289,21 +293,31 @@ export default function BefehlListe({
             : null
         }
         leer={
-          <SeitenLeer
-            titel={
-              befehle.length === 0
-                ? 'Noch keine Befehle'
-                : aktivesSegment === 'entwurf'
-                  ? 'Keine Entwürfe'
-                  : 'Keine freigegebenen Befehle'
-            }
-            hinweis={befehle.length === 0 ? FACHZEILE.befehle : undefined}
-            aktion={
-              darfSchreiben
-                ? { label: 'Befehl entwerfen', onClick: () => setAnlegenOffen(true) }
-                : undefined
-            }
-          />
+          befehle.length === 0 ? (
+            // Startfläche des leeren Bestands (LLH-2640, Variante A): der Weg des Kopfes.
+            <SeitenAnfang
+              titel="Noch keine Befehle"
+              gesperrt={darfSchreiben ? null : (rechteGrund ?? null)}
+              einstiege={[
+                {
+                  label: 'Ersten Befehl entwerfen',
+                  icon: IconDokument,
+                  onClick: () => setAnlegenOffen(true),
+                },
+              ]}
+            />
+          ) : (
+            <SeitenLeer
+              titel={
+                aktivesSegment === 'entwurf' ? 'Keine Entwürfe' : 'Keine freigegebenen Befehle'
+              }
+              aktion={
+                darfSchreiben
+                  ? { label: 'Befehl entwerfen', onClick: () => setAnlegenOffen(true) }
+                  : undefined
+              }
+            />
+          )
         }
         karte={(b, z) => (
           <BefehlListenKarte

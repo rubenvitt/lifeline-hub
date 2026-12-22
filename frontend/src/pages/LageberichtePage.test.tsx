@@ -1020,17 +1020,42 @@ describe('LageberichtePage — Übersicht (LLH-1064)', () => {
     expect(within(aktuell).queryByRole('button', { name: 'Fortschreiben' })).toBeNull();
   });
 
-  it('zeigt ohne Bericht den Leerzustand mit der Aktion „Neuer Lagevortrag“', async () => {
+  it('zeigt ohne Bericht die Startfläche mit den drei Vorlagen (LLH-2640)', async () => {
     const posts = zaehlePosts();
     const { container } = setupListe([]);
-    expect(await screen.findByText('Noch keine Lageberichte')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Noch keine Lageberichte' }),
+    ).toBeInTheDocument();
     expect(container.querySelector('.ant-empty')).toBeNull();
     expect(paneel('In Arbeit')).toBeNull();
-    const knoepfe = screen.getAllByRole('button', { name: 'Neuer Lagevortrag' });
-    expect(knoepfe).toHaveLength(2);
-    await userEvent.click(knoepfe[1]);
+    expect(screen.queryByText(/0 Berichte/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Neuer Lagevortrag' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Lagevortrag zur Entscheidung' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Freier Bericht' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Lagevortrag zur Information' }));
     expect(await screen.findByText('Entwurf 41 geöffnet')).toBeInTheDocument();
     expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ vorlage: 'lagebericht' });
+  });
+
+  it('„Lagevortrag zur Entscheidung“ legt diese Vorlage an (LLH-2640)', async () => {
+    const posts = zaehlePosts();
+    setupListe([]);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Lagevortrag zur Entscheidung' }),
+    );
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ vorlage: 'lagebeurteilung' });
+  });
+
+  it('ohne Schreibrecht stehen die Vorlagen gesperrt, der Grund einmal darunter (LLH-2640)', async () => {
+    setupListe([], { einsatz: { ...einsatz, status: 'abgeschlossen' } });
+    const kachel = await screen.findByRole('button', { name: 'Lagevortrag zur Information' });
+    expect(kachel).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Freier Bericht' })).toBeDisabled();
+    expect(document.getElementById(kachel.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
   });
 
   it('nennt einen Ladefehler als „Stand unbekannt“ statt als leer', async () => {
@@ -1189,7 +1214,7 @@ describe('LageberichtePage — Anzeigezone (LFH-350, LFH-692)', () => {
     setupMitZone([]);
     // Warten, bis die Zone der Einstellungen greift: der Kopf zählt erst mit Daten.
     await screen.findByText('Noch keine Lageberichte');
-    await userEvent.click(screen.getAllByRole('button', { name: 'Neuer Lagevortrag' })[0]);
+    await userEvent.click(screen.getByRole('button', { name: 'Neuer Lagevortrag' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({
       vorlage: 'lagebericht',

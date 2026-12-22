@@ -98,7 +98,10 @@ function PfadProbe() {
   );
 }
 
-function renderListe(route = '/einsaetze/1/auftraege?reiter=befehle') {
+function renderListe(
+  route = '/einsaetze/1/auftraege?reiter=befehle',
+  rechte: { darfSchreiben: boolean; rechteGrund?: string } = { darfSchreiben: true },
+) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -107,7 +110,11 @@ function renderListe(route = '/einsaetze/1/auftraege?reiter=befehle') {
           <PfadProbe />
           {/* Die Tastatur-Registry trägt Escape in der Erfassungshülle (`keyboard={false}`). */}
           <CommandPaletteProvider>
-            <BefehlListe einsatzId={1} darfSchreiben />
+            <BefehlListe
+              einsatzId={1}
+              darfSchreiben={rechte.darfSchreiben}
+              rechteGrund={rechte.rechteGrund}
+            />
           </CommandPaletteProvider>
         </MemoryRouter>
       </AntApp>
@@ -247,16 +254,31 @@ describe('BefehlListe — Liste + Detailpaneel (Spec `auftraege-befehle`)', () =
     expect(screen.queryByRole('button', { name: /erteilen/ })).toBeNull();
   });
 
-  it('zeigt den Leerzustand mit „Befehl entwerfen“, ohne antds Leer-Knoten', async () => {
+  it('zeigt die Startfläche mit „Ersten Befehl entwerfen“, ohne antds Leer-Knoten (LLH-2640)', async () => {
     vi.mocked(befehleApi.listeBefehle).mockResolvedValue([] as never);
     const { container } = renderListe();
-    expect(await screen.findByText('Noch keine Befehle')).toBeInTheDocument();
-    // Dieselbe Fachzeile wie am Umschalter der Seite (LLH-2291).
-    expect(
-      screen.getByText('Schriftliche Anordnung an einen Verteiler · freigegeben, fortgeschrieben'),
-    ).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Befehl entwerfen' })).toHaveLength(2);
+    expect(await screen.findByRole('heading', { name: 'Noch keine Befehle' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Befehl entwerfen' })).toHaveLength(1);
+    expect(screen.queryByText(/0 freigegeben/)).toBeNull();
     expect(container.querySelector('.ant-empty')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Ersten Befehl entwerfen' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('ohne Schreibrecht steht „Ersten Befehl entwerfen“ gesperrt mit Grund (LLH-2640)', async () => {
+    vi.mocked(befehleApi.listeBefehle).mockResolvedValue([] as never);
+    renderListe(undefined, { darfSchreiben: false, rechteGrund: 'Einsatz abgeschlossen' });
+    const kachel = await screen.findByRole('button', { name: 'Ersten Befehl entwerfen' });
+    expect(kachel).toBeDisabled();
+    expect(document.getElementById(kachel.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Befehlen keine Startfläche (LLH-2640)', async () => {
+    renderListe();
+    await screen.findAllByText(/Befehl A/);
+    expect(screen.queryByRole('button', { name: 'Ersten Befehl entwerfen' })).toBeNull();
   });
 
   it('?befehl= wählt den Befehl in seinem Segment, markiert ihn und räumt den Parameter', async () => {

@@ -1084,8 +1084,8 @@ describe('EinsatzabschnittePage', () => {
   });
 
   /**
-   * Die Primäraktion des Leerzustands trägt denselben Wortlaut wie der Kopfknopf; eindeutig wird
-   * der Griff über `within(...)` auf die Gliederungs-Karte.
+   * Die Startfläche der Gliederung (LLH-2640) trägt genau einen Weg; ihr Wortlaut ist nicht der des
+   * Kopfknopfs, beide öffnen dieselbe Erfassung.
    */
   it('bietet im leeren Baum genau eine Primäraktion, und die öffnet die Erfassung', async () => {
     server.use(...handlers('einsatzleitung', 'aktiv', []));
@@ -1094,11 +1094,31 @@ describe('EinsatzabschnittePage', () => {
     expect(karte, 'der Leerzustand muss in der Gliederungs-Karte stehen').not.toBeNull();
     const knoepfe = aktionsKnoepfe(karte as HTMLElement);
     expect(knoepfe).toHaveLength(1);
+    // Solange die Startfläche steht, keine Null im Kopf.
+    expect(
+      screen.queryByText('0 Abschnitte', { ignore: '[data-lfh="meta-platzhalter"]' }),
+    ).toBeNull();
 
     await userEvent.click(
-      within(karte as HTMLElement).getByRole('button', { name: 'Abschnitt anlegen' }),
+      within(karte as HTMLElement).getByRole('button', { name: 'Ersten Abschnitt anlegen' }),
     );
     expect(await screen.findByRole('dialog', { name: 'Abschnitt anlegen' })).toBeInTheDocument();
+  });
+
+  it('ohne Schreibrecht ist der Weg der Startfläche gesperrt und nennt den Grund (LLH-2640)', async () => {
+    server.use(...handlers('einsatzleitung', 'abgeschlossen', []));
+    renderPage();
+    const kachel = await screen.findByRole('button', { name: 'Ersten Abschnitt anlegen' });
+    expect(kachel).toBeDisabled();
+    const grund = document.getElementById(kachel.getAttribute('aria-describedby')!);
+    expect(grund).toHaveTextContent('Einsatz abgeschlossen');
+  });
+
+  it('mit Abschnitten keine Startfläche (LLH-2640)', async () => {
+    server.use(...handlers());
+    renderPage();
+    expect(await screen.findByText(/\d+ Abschnitte/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ersten Abschnitt anlegen' })).toBeNull();
   });
 
   /**
@@ -1617,22 +1637,25 @@ describe('EinsatzabschnittePage — Ansicht Organigramm (LFH-626)', () => {
     expect(screen.queryByText('Noch keine Abschnitte')).not.toBeInTheDocument();
   });
 
-  it('leeres Organigramm: Leerzustand mit Knopf statt Erklärsatz (LFH-1078)', async () => {
+  it('leeres Organigramm: Startfläche statt Erklärsatz (LFH-1078, LLH-2640)', async () => {
     server.use(...handlers('einsatzleitung', 'aktiv', []), ...organigrammHandler);
     rendereMit('/einsaetze/1/einsatzabschnitte?ansicht=organigramm');
-    expect(await screen.findByText('Noch keine Abschnitte')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Noch keine Abschnitte' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Führungsorganisation entsteht/)).not.toBeInTheDocument();
-    // Kopfknopf und Leeraktion tragen denselben Wortlaut; die Leeraktion öffnet die Erfassung.
-    const knoepfe = screen.getAllByRole('button', { name: 'Abschnitt anlegen' });
-    expect(knoepfe).toHaveLength(2);
-    await userEvent.click(knoepfe[1]);
+    // Kopfknopf und Kachel öffnen dieselbe Erfassung.
+    expect(screen.getAllByRole('button', { name: 'Abschnitt anlegen' })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Ersten Abschnitt anlegen' }));
     expect(await screen.findByRole('dialog', { name: 'Abschnitt anlegen' })).toBeInTheDocument();
   });
 
-  it('leeres Organigramm ohne Schreibrecht: keine Leeraktion', async () => {
+  it('leeres Organigramm ohne Schreibrecht: Kachel gesperrt mit Grund, kein Kopfknopf', async () => {
     server.use(...handlers('beobachter', 'aktiv', []), ...organigrammHandler);
     rendereMit('/einsaetze/1/einsatzabschnitte?ansicht=organigramm');
-    expect(await screen.findByText('Noch keine Abschnitte')).toBeInTheDocument();
+    const kachel = await screen.findByRole('button', { name: 'Ersten Abschnitt anlegen' });
+    expect(kachel).toBeDisabled();
+    expect(kachel).toHaveAttribute('aria-describedby');
     expect(screen.queryByRole('button', { name: 'Abschnitt anlegen' })).not.toBeInTheDocument();
   });
 

@@ -164,23 +164,23 @@ describe('BetreuungPage (LFH-639)', () => {
     freigaben.wert = freigabenFixture();
   });
 
-  it('Leerzustand: „Keine Betreuungsstellen" mit dem Knopf „Betreuungsstelle anlegen", ohne Band und Tabelle (LLH-1050)', async () => {
+  it('Leerzustand: „Keine Betreuungsstellen" mit „Erste Betreuungsstelle anlegen", ohne Band, Tabelle und Nullen (LLH-1050, LLH-2640)', async () => {
     api.ladeBetreuung.mockResolvedValue({ stellen: [] });
     renderPage();
     expect(await screen.findByText('Keine Betreuungsstellen')).toBeInTheDocument();
     // Ohne Stelle keine Nullen: das Band entfällt, ebenso die leere Tabelle.
     expect(screen.queryByRole('group', { name: 'Unterbringung in Zahlen' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Betreuungsstellen' })).toBeNull();
-    // Kopfknopf und Knopf im Leerzustand: dieselbe Handlung, derselbe Wortlaut.
-    const knoepfe = screen.getAllByRole('button', { name: 'Betreuungsstelle anlegen' });
-    expect(knoepfe).toHaveLength(2);
-    await userEvent.click(knoepfe[1]);
+    // Kopfknopf und Kachel der Startfläche (LLH-2640): dieselbe Handlung, zwei Namen.
+    expect(screen.getAllByRole('button', { name: 'Betreuungsstelle anlegen' })).toHaveLength(1);
+    expect(screen.queryByText(/0 Stellen/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Erste Betreuungsstelle anlegen' }));
     await screen.findByRole('dialog', { name: 'Betreuungsstelle anlegen' });
     // Die Bezirke sind das Modul Evakuierung (LLH-1034).
     expect(screen.queryByText(/Evakuierungsbezirk/)).toBeNull();
   });
 
-  it('Leerzustand ohne Schreibrecht: der Knopf steht gesperrt, der Grund sichtbar daneben (LLH-1050)', async () => {
+  it('Leerzustand ohne Schreibrecht: die Kachel steht gesperrt, der Grund sichtbar darunter (LLH-1050)', async () => {
     einsatz.wert = {
       ...einsatz.wert,
       meine_rolle: 'beobachter',
@@ -189,10 +189,16 @@ describe('BetreuungPage (LFH-639)', () => {
     api.ladeBetreuung.mockResolvedValue({ stellen: [] });
     renderPage();
     await screen.findByText('Keine Betreuungsstellen');
-    const knoepfe = screen.getAllByRole('button', { name: 'Betreuungsstelle anlegen' });
-    expect(knoepfe).toHaveLength(2);
-    for (const k of knoepfe) expect(k).toBeDisabled();
-    expect(knoepfe[1]).toHaveAccessibleDescription('ohne Schreibrecht in Betreuung');
+    expect(screen.getByRole('button', { name: 'Betreuungsstelle anlegen' })).toBeDisabled();
+    const kachel = screen.getByRole('button', { name: 'Erste Betreuungsstelle anlegen' });
+    expect(kachel).toBeDisabled();
+    expect(kachel).toHaveAccessibleDescription('ohne Schreibrecht in Betreuung');
+  });
+
+  it('mit Stellen keine Startfläche (LLH-2640)', async () => {
+    renderPage();
+    await screen.findByRole('group', { name: 'Unterbringung in Zahlen' });
+    expect(screen.queryByRole('button', { name: 'Erste Betreuungsstelle anlegen' })).toBeNull();
   });
 
   it('ein Abruffehler ist kein Leerzustand', async () => {

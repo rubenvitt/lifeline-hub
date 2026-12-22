@@ -73,18 +73,24 @@ describe('KanalListe', () => {
     expect(screen.queryByRole('button', { name: 'Kanal anlegen' })).not.toBeInTheDocument();
   });
 
-  it('zeigt den Leerzustand ohne Schreibrecht ohne Anlage-Knopf (LFH-1078)', () => {
+  it('zeigt die Startfläche ohne Schreibrecht gesperrt mit Grund (LFH-1078, LLH-2640)', () => {
     renderMitProviders(
       <KanalListe
         kanaele={[]}
         aktiverKanalId={null}
         onWechsel={vi.fn()}
         darfSchreiben={false}
+        rechteGrund="Einsatz abgeschlossen"
         onKanalAnlegen={vi.fn()}
       />,
     );
-    expect(screen.getByText('Noch keine Kanäle')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Noch keine Kanäle' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kanal anlegen' })).not.toBeInTheDocument();
+    const kachel = screen.getByRole('button', { name: 'Ersten Kanal anlegen' });
+    expect(kachel).toBeDisabled();
+    expect(document.getElementById(kachel.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
   });
 
   it('ohne Netz, ohne Stand: Fehlerzustand mit „Erneut abrufen“, weder „0“ noch „Noch keine Kanäle“ (LLH-2376)', async () => {
@@ -210,8 +216,8 @@ describe('KanalListe', () => {
     // (LFH-1078).
     expect(screen.getByText('Noch keine Kanäle')).toBeInTheDocument();
     expect(screen.queryByText(/legen Sie/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Kanal anlegen' })).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Kanal anlegen' }));
+    expect(screen.getAllByRole('button', { name: 'Ersten Kanal anlegen' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Ersten Kanal anlegen' }));
     const name = await screen.findByLabelText('Name');
     await user.type(name, '  Abschnitt Nord  {Enter}');
     await waitFor(() => expect(onKanalAnlegen).toHaveBeenCalledWith('Abschnitt Nord', undefined));
@@ -228,7 +234,7 @@ describe('KanalListe', () => {
         onKanalAnlegen={onKanalAnlegen}
       />,
     );
-    await user.click(screen.getByRole('button', { name: 'Kanal anlegen' }));
+    await user.click(screen.getByRole('button', { name: 'Ersten Kanal anlegen' }));
     await user.type(await screen.findByLabelText('Name'), 'Allgemein');
     await user.type(screen.getByLabelText('Beschreibung (optional)'), 'Doppelt');
     await user.click(screen.getByRole('button', { name: 'Anlegen' }));
@@ -252,7 +258,7 @@ describe('KanalListe', () => {
         onKanalAnlegen={onKanalAnlegen}
       />,
     );
-    await user.click(screen.getByRole('button', { name: 'Kanal anlegen' }));
+    await user.click(screen.getByRole('button', { name: 'Ersten Kanal anlegen' }));
     await user.type(await screen.findByLabelText('Name'), 'Abschnitt Nord');
     await user.click(screen.getByRole('button', { name: 'Anlegen' }));
     await waitFor(() => expect(onKanalAnlegen).toHaveBeenCalledTimes(1));
@@ -262,7 +268,7 @@ describe('KanalListe', () => {
     // Zu = Ausblend-Animation läuft (jsdom beendet sie nicht).
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveClass('ant-zoom-leave'));
     // Wieder geöffnet: leer.
-    await user.click(screen.getByRole('button', { name: 'Kanal anlegen' }));
+    await user.click(screen.getByRole('button', { name: 'Ersten Kanal anlegen' }));
     expect(await screen.findByLabelText('Name')).toHaveValue('');
   });
 });

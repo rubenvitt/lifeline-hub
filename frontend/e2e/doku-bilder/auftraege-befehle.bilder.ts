@@ -57,7 +57,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/auftraege`);
-    await expect(page.getByRole('button', { name: 'Auftrag erteilen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Auftrag erteilen', exact: true })).toBeVisible();
     // Ab lg ist der oberste Auftrag gewählt; sein Detail trägt die Handlungen.
     const detail = page.locator('[data-lfh="liste-detail-detail"]');
     await expect(detail.getByRole('button', { name: 'Vollzug melden' })).toBeVisible();
@@ -70,7 +70,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/auftraege`);
-    await page.getByRole('button', { name: 'Auftrag erteilen' }).click();
+    await page.getByRole('button', { name: 'Auftrag erteilen', exact: true }).click();
     const dialog = page.getByRole('dialog');
     // Reihenfolge der FwDV 100 (LLH-1091): erst die Einheit, dann der Auftrag.
     const empfaenger = dialog.getByRole('combobox', { name: 'Empfänger' });

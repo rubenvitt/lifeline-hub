@@ -807,7 +807,7 @@ describe('EtbPage', () => {
  * die Partnerhälfte mit gleichem Literal.
  */
 describe('EtbPage – Datenzustände (LFH-331 · B3)', () => {
-  const LEER_TITEL = 'Noch keine Einträge.';
+  const LEER_TITEL = 'Noch keine Einträge';
 
   /** Wie `setup`, aber mit Handlern, die die Grundausstattung überschreiben (MSW: zuletzt gewinnt). */
   function setupMit(zusatz: RequestHandler[], route = '/einsaetze/7/etb') {
@@ -856,7 +856,7 @@ describe('EtbPage – Datenzustände (LFH-331 · B3)', () => {
   describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
     afterEach(() => setzeOnline(true));
 
-    it('Kaltstart ohne Netz: Ladefehler statt „Noch keine Einträge.“', async () => {
+    it('Kaltstart ohne Netz: Ladefehler statt „Noch keine Einträge“', async () => {
       setzeOnline(false);
       setupMSW();
       // Der Einsatz kommt beim Kaltstart aus dem vorgehaltenen Lagebild, das Tagebuch nicht.
@@ -896,14 +896,21 @@ describe('EtbPage – Datenzustände (LFH-331 · B3)', () => {
 
   it('nennt die leere Menge beim Namen und führt zur Erfassung (Schreibrecht)', async () => {
     setupMit([http.get('/api/incidents/7/etb', () => HttpResponse.json([]))]);
-    expect(await screen.findByText(LEER_TITEL)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ersten Eintrag erfassen' })).toBeInTheDocument();
-    // Der Knopf zeigt den Weg; kein Satz über die Erfassungszeile (LFH-1078).
+    // Die Startfläche (LLH-2640) trägt den Titel als Überschrift und den Weg als Kachel.
+    expect(await screen.findByRole('heading', { name: LEER_TITEL })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ersten Eintrag erfassen' })).toBeEnabled();
+    // Die Kachel zeigt den Weg; kein Satz über die Erfassungszeile (LFH-1078).
     expect(screen.queryByText(/Erfassungszeile/)).toBeNull();
     expect(document.querySelector('[data-lfh="rechte-hinweis"]')).toBeNull();
   });
 
-  it('zeigt Lesenden denselben Leertitel, aber keine Erfassungsaktion', async () => {
+  it('„Ersten Eintrag erfassen“ legt den Fokus in die Erfassung (LLH-2640)', async () => {
+    setupMit([http.get('/api/incidents/7/etb', () => HttpResponse.json([]))]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Ersten Eintrag erfassen' }));
+    await waitFor(() => expect(besuchteSuchen).toContain('?neu=1'));
+  });
+
+  it('zeigt Lesenden denselben Leertitel, die Kachel gesperrt mit Grund', async () => {
     setupMit([
       http.get('/api/auth/me', () =>
         HttpResponse.json({ ...admin, system_rolle: 'keiner', anzeigename: 'Beobachter' }),
@@ -921,9 +928,11 @@ describe('EtbPage – Datenzustände (LFH-331 · B3)', () => {
     // Die Erfassungsleiste wird für Lesende gar nicht gerendert — ein Fokussprung zeigte auf einen
     // Knoten, den es nicht gibt.
     expect(document.querySelector('.etb-erfassung-sticky')).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Ersten Eintrag erfassen' }),
-    ).not.toBeInTheDocument();
+    const kachel = screen.getByRole('button', { name: 'Ersten Eintrag erfassen' });
+    expect(kachel).toBeDisabled();
+    expect(document.getElementById(kachel.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'ohne Erfassungsrecht in ETB',
+    );
     // Statt „Sobald jemand mit Schreibrecht …“: „Nur Ansicht · Grund“ im Kopf (LFH-1078).
     expect(screen.queryByText(/Sobald jemand/)).toBeNull();
     expect(document.querySelector('[data-lfh="rechte-hinweis"]')).toHaveTextContent(

@@ -2,7 +2,9 @@ import { theme } from 'antd';
 import { Navigate, useNavigate } from 'react-router';
 import { useRef, useState, type ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { SeitenFehler, SeitenLeer, SeitenSkeleton } from './SeitenZustand';
+import { SeitenFehler, SeitenSkeleton } from './SeitenZustand';
+import { SeitenAnfang } from './SeitenAnfang';
+import type { Icon } from '../icons';
 
 /** Der Dialog liefert den angelegten Datensatz, nicht einen Listeneintrag (beim BR trägt die
  *  Liste mehr als die Anlage, LLH-1095); geführt wird nur über die Kennung. */
@@ -21,13 +23,17 @@ interface DirekteinstiegProps<T extends { id: number }> {
   fehlerText: string;
   leerTitel: string;
   leerAktionLabel: string;
+  leerIcon: Icon;
+  /** Grund, warum die Anlage gesperrt ist (ohne Schreibrecht); `null`, wenn sie offen ist. */
+  gesperrt?: string | null;
   /** Der Anlegen-Dialog des Moduls; er läuft über lokalen Zustand, nicht über eine Route. */
   anlegen: (slot: AnlegenSlot) => ReactNode;
 }
 
 /**
  * Index-Route eines Orts-Moduls: springt in den passenden Datensatz oder zeigt bei leerer
- * Menge einen Leerzustand mit Anlegen-Aktion (LFH-347 · M56, aus `UnfallhilfsstellenDefault`).
+ * Menge die Startfläche mit der Anlage (LFH-347 · M56, aus `UnfallhilfsstellenDefault`; Startfläche
+ * LLH-2640, ohne Schreibrecht gesperrt mit Grund).
  *
  * **Bewusst kein Live-Resync der Auswahl:** die Entscheidung fällt einmal aus dem ersten
  * geladenen Stand (`entscheidung`-Ref). Eine live angelegte UHS/ein BR reißt die Ansicht so
@@ -40,6 +46,8 @@ export default function Direkteinstieg<T extends { id: number }>({
   fehlerText,
   leerTitel,
   leerAktionLabel,
+  leerIcon,
+  gesperrt,
   anlegen,
 }: DirekteinstiegProps<T>) {
   const navigate = useNavigate();
@@ -65,9 +73,10 @@ export default function Direkteinstieg<T extends { id: number }>({
 
   return (
     <div style={{ padding: token.paddingLG }}>
-      <SeitenLeer
+      <SeitenAnfang
         titel={leerTitel}
-        aktion={{ label: leerAktionLabel, onClick: () => setOffen(true) }}
+        gesperrt={gesperrt}
+        einstiege={[{ label: leerAktionLabel, icon: leerIcon, onClick: () => setOffen(true) }]}
       />
       {anlegen({
         open: offen,

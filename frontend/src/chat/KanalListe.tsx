@@ -2,7 +2,8 @@ import { Button } from 'antd';
 import { useState, type CSSProperties } from 'react';
 import type { ChatKanal } from '../api/types';
 import { Liste, ListenEintrag } from '../components/Liste';
-import { SeitenLeer } from '../components/SeitenZustand';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { IconSprechblaseRund } from '../icons';
 import { Paneel, PaneelZustand, monoStil, useRollen } from '../components/instrument';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import KanalAnlegenDialog from './KanalAnlegenDialog';
@@ -13,6 +14,8 @@ interface Props {
   aktiverKanalId: number | null;
   onWechsel: (kanalId: number) => void;
   darfSchreiben: boolean;
+  /** Warum nicht geschrieben werden darf; steht an der gesperrten Startfläche (LLH-2640). */
+  rechteGrund?: string | null;
   /** Lehnt bei Ablehnung ab (`mutateAsync`); dann bleibt der Dialog mit den Eingaben offen. */
   onKanalAnlegen: (name: string, beschreibung?: string) => Promise<unknown>;
   /** Die Anlege-Mutation; ihr Grund steht im Dialog (`KanalAnlegenDialog`, LFH-1077). */
@@ -56,14 +59,15 @@ export function sortiereKanaele(kanaele: ChatKanal[]): ChatKanal[] {
  * Die aktive Zeile trägt die 2-px-Marke in `bedien` und `aria-current`; Ungelesenes steht als
  * Zahl UND Wort („2 ungelesen" für Vorleser), nicht bloß als Farbpunkt (WCAG 1.4.1).
  * Die Anlage läuft über `KanalAnlegenDialog`, denselben Dialog wie unter `md`. Ohne Kanal steht
- * sie als Knopf im Leerzustand statt im Kopf: EIN Weg, kein Satz, der auf den Kopf zeigt
- * (LFH-1078).
+ * sie als Kachel der Startfläche statt im Kopf: EIN Weg, kein Satz, der auf den Kopf zeigt
+ * (LFH-1078, LLH-2640).
  */
 export default function KanalListe({
   kanaele,
   aktiverKanalId,
   onWechsel,
   darfSchreiben,
+  rechteGrund = null,
   onKanalAnlegen,
   kanalSpeicherung,
   ladend = false,
@@ -81,7 +85,8 @@ export default function KanalListe({
   return (
     <Paneel
       titel="Kanäle"
-      meta={zustand ? undefined : kanaele.length}
+      // Leer keine Null: die Startfläche sagt, dass es keinen Kanal gibt (LLH-2640).
+      meta={zustand || leer ? undefined : kanaele.length}
       aktion={
         darfSchreiben && !leer ? (
           <Button onClick={() => setOffen(true)}>Kanal anlegen</Button>
@@ -98,11 +103,17 @@ export default function KanalListe({
           {null}
         </PaneelZustand>
       ) : leer ? (
-        <SeitenLeer
+        // Startfläche (LLH-2640, Variante A): der eine Weg, gesperrt mit Grund ohne Schreibrecht.
+        <SeitenAnfang
           titel="Noch keine Kanäle"
-          aktion={
-            darfSchreiben ? { label: 'Kanal anlegen', onClick: () => setOffen(true) } : undefined
-          }
+          gesperrt={darfSchreiben ? null : rechteGrund}
+          einstiege={[
+            {
+              label: 'Ersten Kanal anlegen',
+              icon: IconSprechblaseRund,
+              onClick: () => setOffen(true),
+            },
+          ]}
         />
       ) : (
         <Liste<ChatKanal>

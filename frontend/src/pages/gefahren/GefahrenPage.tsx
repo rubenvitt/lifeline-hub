@@ -28,6 +28,8 @@ import { beurteilungText, istBeurteilt } from './beurteilung';
 import { gebietAussage, gebietEtikett } from './gebietAussage';
 import { Liste, ListenEintrag } from '../../components/Liste';
 import { SeitenLeer } from '../../components/SeitenZustand';
+import { SeitenAnfang } from '../../components/SeitenAnfang';
+import { IconWarndreieck } from '../../icons';
 import { gemeinsamerDatenstand } from '../../components/Datenstand';
 import EinsatzSeite, { type SeitenNebenwege } from '../../components/EinsatzSeite';
 import { Paneel, Stapel } from '../../components/instrument';
@@ -218,7 +220,12 @@ export default function GefahrenPage() {
       titel={modulName('gefahrenzonen')}
       weitere={weitere}
 
-      meta={gebieteQuery.isSuccess ? `${gebiete.length} Gefahrengebiete` : undefined}
+      // Leer keine Null: die Startfläche sagt, dass keins gezeichnet ist (LLH-2640).
+      meta={
+        gebieteQuery.isSuccess && gebiete.length > 0
+          ? `${gebiete.length} Gefahrengebiete`
+          : undefined
+      }
       dataUpdatedAt={dataUpdatedAt}
       breadcrumb={
         <Breadcrumb
@@ -254,23 +261,27 @@ export default function GefahrenPage() {
     /**
      * Ein Gefahrengebiet entsteht durch Zeichnen auf der Lagekarte — deshalb trägt dieser
      * Leerzustand die Primäraktion dorthin, als Zeichen-Auftrag (LFH-825, `routing/deeplinks.ts`):
-     * die Karte beginnt sofort zu zeichnen. Der Knopf zeigt den Weg, kein Satz (LFH-1078). Ohne
-     * Schreibrecht zeichnet die Karte nicht; dann steht kein Knopf, der es verspräche.
+     * die Karte beginnt sofort zu zeichnen. Startfläche (LLH-2640): ohne Schreibrecht gesperrt mit
+     * Grund; ohne Freigabe der Lagekarte fehlt der Weg, dann steht nur der Titel.
      */
     return seite(
-      <div style={{ marginTop: flaeche.zustandOben, textAlign: 'center' }}>
-        <SeitenLeer
+      karteGesperrt ? (
+        <div style={{ marginTop: flaeche.zustandOben, textAlign: 'center' }}>
+          <SeitenLeer titel="Noch keine Gefahrengebiete" />
+        </div>
+      ) : (
+        <SeitenAnfang
           titel="Noch keine Gefahrengebiete"
-          aktion={
-            karteGesperrt || !darfSchreiben
-              ? undefined
-              : {
-                  label: 'Gefahrengebiet zeichnen',
-                  pfad: lagekartePfad(einsatzId, { zeichnen: { typ: 'gefahrengebiet' } }),
-                }
-          }
+          gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'gefahrenzonen')}
+          einstiege={[
+            {
+              label: 'Erstes Gefahrengebiet zeichnen',
+              icon: IconWarndreieck,
+              pfad: lagekartePfad(einsatzId, { zeichnen: { typ: 'gefahrengebiet' } }),
+            },
+          ]}
         />
-      </div>,
+      ),
       gebieteQuery.dataUpdatedAt,
     );
   }
