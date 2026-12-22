@@ -105,6 +105,12 @@ import { Marke } from '../components/instrument/Marke';
 import { useAdressWert } from '../routing/useAdressWert';
 import { pflicht } from '../components/pflichtRegel';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { IconHierarchie, IconLagerhalle, IconPlus } from '../icons';
+import { loadEinheitVorlagen } from '../api/einheitVorlagen';
+import EinheitBildenDialog from '../kraefte/EinheitBildenDialog';
+import { istErwartet } from '../kraefte/erwartet';
+import { useSprungSperre } from '../einsatz/useSprungSperre';
 
 /**
  * Die Farbentscheidung für den Materialstatus liegt in `theme/statusFarben.ts` (`materialStatus`).
@@ -264,6 +270,8 @@ function MaterialInhalt() {
   const { dichte } = useDichte();
   const [adhocOffen, setAdhocOffen] = useState(false);
   const [disponierenOffen, setDisponierenOffen] = useState(false);
+  /** „Einheit aus Vorlage bilden“ der Startfläche (LLH-2640): die Vorlage bringt ihre Beladung mit. */
+  const [bildenOffen, setBildenOffen] = useState(false);
   const [stammForm] = Form.useForm<StammDisposition>();
   /**
    * Ort des Stamm-Dialogs (D7) außerhalb der Formularwerte: er bleibt im Serienlauf stehen, weil
@@ -308,6 +316,18 @@ function MaterialInhalt() {
   const poolQuery = useQuery({
     queryKey: globalKeys.materialListe('im-dienst'),
     queryFn: () => listeMaterial(true),
+  });
+  /**
+   * Startfläche der leeren Liste (LLH-2640): erst wenn feststeht, dass nichts disponiert ist,
+   * lädt sie, was ihre Wege zählen (Vorlagen mit Beladung, erwartete Nachforderungen).
+   */
+  const leerGeladen = emQuery.isSuccess && emQuery.data.length === 0;
+  const sprungGesperrt = useSprungSperre(einsatzId);
+  const einheitenFrei = !sprungGesperrt('einheiten');
+  const vorlagenQuery = useQuery({
+    queryKey: globalKeys.einheitVorlagenListe('aktiv'),
+    queryFn: () => loadEinheitVorlagen('aktiv'),
+    enabled: leerGeladen && einheitenFrei,
   });
   /**
    * `?material=<id>` ist Zeilenmarke (LLH-1260, Sprung aus der Nachforderung): der Posten wird
@@ -356,7 +376,8 @@ function MaterialInhalt() {
     // Derselbe Schlüssel und Abruf wie `NachforderungenPage` — ein Cache-Fach, live.
     queryKey: einsatzKeys.nachforderungen(einsatzId),
     queryFn: () => listeNachforderungen(einsatzId, {}),
-    enabled: nachforderungenFrei && hasHerkunft,
+    // Auch für die leere Liste: die Startfläche nennt, was schon erwartet wird (LLH-2640).
+    enabled: nachforderungenFrei && (hasHerkunft || leerGeladen),
   });
   const nachforderungNamen = useMemo(
     () =>
@@ -668,6 +689,53 @@ function MaterialInhalt() {
 
   const ems = emQuery.data ?? [];
   const entlassene = entlasseneQuery.data ?? [];
+
+  /*
+   * Die Wege, die die leere Liste im Einsatz füllen (LLH-2640, Variante A), je mit dem, was dafür
+   * bereitsteht. Unbekannt (lädt, gescheitert) steht „—“, nie 0. Den Weg über eine Vorlage gibt es
+   * nur mit freiem Modul Einheiten und, sobald bekannt, mindestens einer Vorlage mit Beladung; er
+   * schreibt Einheiten und nennt deren Sperre selbst.
+   */
+  const vorlagenMitBeladung = vorlagenQuery.data?.filter((v) => v.material.length > 0).length;
+  const erwartet =
+    nachforderungenFrei && nachforderungenQuery.data
+      ? nachforderungenQuery.data.filter((n) => istErwartet(n)).length
+      : 0;
+  const darfEinheitBilden = darfImEinsatzSchreiben(einsatz, 'einheiten');
+  const anfang = (
+    <SeitenAnfang
+      titel="Noch kein Material im Einsatz"
+      gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'material')}
+      einstiege={[
+        {
+          label: 'Aus dem Lager disponieren',
+          icon: IconLagerhalle,
+          zahl: poolQuery.isSuccess ? poolQuery.data.length : null,
+          zahlWort: 'Posten verfügbar',
+          onClick: () => setDisponierenOffen(true),
+        },
+        ...(einheitenFrei && (vorlagenMitBeladung ?? 1) > 0
+          ? [
+              {
+                label: 'Einheit aus Vorlage bilden',
+                icon: IconHierarchie,
+                zahl: vorlagenMitBeladung ?? null,
+                zahlWort:
+                  vorlagenMitBeladung === 1 ? 'Vorlage mit Beladung' : 'Vorlagen mit Beladung',
+                onClick: () => setBildenOffen(true),
+                gesperrt: darfEinheitBilden ? null : einsatzRechteGrund(einsatz, 'einheiten'),
+              },
+            ]
+          : []),
+        { label: 'Ad-hoc erfassen', icon: IconPlus, onClick: () => setAdhocOffen(true) },
+      ]}
+      unterwegs={{
+        zahl: erwartet,
+        wort: erwartet === 1 ? 'Nachforderung erwartet' : 'Nachforderungen erwartet',
+        aktion: { label: 'Eintreffen buchen', pfad: nachforderungenPfad(einsatzId) },
+      }}
+    />
+  );
   /** Läuft für diese Zeile eine Handlung aus Knopf oder Menü? Dann keine zweite. */
   const isZeileBusy = (emId: number) =>
     (herausnehmenMutation.isPending && herausnehmenMutation.variables?.emId === emId) ||
@@ -833,7 +901,7 @@ function MaterialInhalt() {
 
   /**
    * Listenzustand — der Fehler allein reicht als Bedingung nicht. Ohne Zeilen im Zwischenspeicher
-   * tritt der Fehler an die Stelle der Datensicht, sonst behauptete „Noch kein Material disponiert"
+   * tritt der Fehler an die Stelle der Datensicht, sonst behauptete „Noch kein Material im Einsatz"
    * eine leere Disposition. Mit Zeilen bleiben sie stehen und bekommen ein Banner: echt, nur
    * womöglich alt.
    *
@@ -1095,7 +1163,8 @@ function MaterialInhalt() {
       }
       titel={modulName('material')}
       // Die Gesamtzahl steht einmal, hier; die Verdichtung über der Liste teilt sie auf (D10).
-      meta={emQuery.isSuccess ? `${ems.length} Posten` : undefined}
+      // Leer steht keine Null: die Startfläche sagt, dass nichts da ist (LLH-2640).
+      meta={emQuery.isSuccess && ems.length > 0 ? `${ems.length} Posten` : undefined}
       metaPlatzhalter="0 Posten"
       dataUpdatedAt={emQuery.dataUpdatedAt}
       hinweis={
@@ -1167,18 +1236,21 @@ function MaterialInhalt() {
         <>
           {standVeraltet && <SeitenStandVeraltet onWiederholen={() => void emQuery.refetch()} />}
           <DeeplinkHinweis lage={deeplinkHinweis} sache="Posten" />
-          <MaterialVerdichtung
-            einsatzId={einsatzId}
-            material={emQuery.data}
-            pfad={kraefteuebersichtPfad(einsatzId)}
-          />
+          {!leerGeladen && (
+            <MaterialVerdichtung
+              einsatzId={einsatzId}
+              material={emQuery.data}
+              pfad={kraefteuebersichtPfad(einsatzId)}
+            />
+          )}
           <Datensicht
             bezeichnung="Material im Einsatz"
             spalten={spalten}
             daten={ems}
             zeilenSchluessel="id"
             ladend={emQuery.isLoading}
-            leerText="Noch kein Material disponiert"
+            // Leer steht die Startfläche, nicht ein Leertext (LLH-2640).
+            anfang={anfang}
             suche={{ platzhalter: 'Bezeichnung, Kategorie, Ort' }}
             // Der EINE Sperrgrund, solange eine Angabe einen Entwurf hat (LLH-1480).
             werkzeuge={<OffeneBearbeitungGrundZeile />}
@@ -1397,6 +1469,15 @@ function MaterialInhalt() {
         onSchliessen={() => setAdhocOffen(false)}
         ortOptionen={buildOrtOptions(ortKontext.quellen)}
       />
+      {/* Weg der Startfläche (LLH-2640): mit gewählter Vorlage weiter auf „Aus Vorlage“. */}
+      {einheitenFrei && darfEinheitBilden && (
+        <EinheitBildenDialog
+          einsatzId={einsatzId}
+          einsatz={einsatz}
+          offen={bildenOffen}
+          onSchliessen={() => setBildenOffen(false)}
+        />
+      )}
     </EinsatzSeite>
   );
 }

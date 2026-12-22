@@ -53,6 +53,7 @@ die Karten deckungsgleich.
 | Großbild (Lagemonitor)                                                                          | `GrossKennzahl`, `GrossZeile`                                                                                                                    | `GrossKennzahl`, `GrossZeile`      |
 | **Rückmeldung**                                                                                 |                                                                                                                                                  |                                    |
 | Laden, leer oder Fehler einer Seite oder eines Paneels                                          | `SeitenSkeleton`/`SeitenLeer`/`SeitenFehler`, `PaneelZustand`                                                                                    | `Zustaende`                        |
+| Leere Liste, die sich im Einsatz füllt (Wege mit Zahl, Erwartetes)                              | `SeitenAnfang` über `Datensicht`, Prop `anfang`                                                                                                  | `SeitenAnfang`                     |
 | Hinweis zu Rechten, Warnstufe oder Lage der Fläche                                              | `RechteHinweis`, `WarnstufenHinweis`, `Alert` auf der Statusfläche                                                                               | `Hinweis`                          |
 | Mehrere gleichartige Meldungen gebündelt                                                        | `Sammelbanner`                                                                                                                                   | `Sammelbanner`                     |
 | Akuter Handlungsbedarf, unter dem Seitenkopf von Überblick und Lagebild                         | `AlarmZeile` („Dashboard-Baukasten“)                                                                                                             | `AlarmZeile`                       |
@@ -109,6 +110,7 @@ die Karten deckungsgleich.
 - **AlarmZeile „Handlungsbedarf“ (Einträge, Ruhe, unvollständig, Großbild)** (`components/AlarmZeile/`, Gruppe Rückmeldung)
 - **Sammelbanner** (`components/Sammelbanner/`, Gruppe Rückmeldung)
 - **Zustände: Seite und Paneel (laden, leer, Fehler)** (`components/Zustaende/`, Gruppe Rückmeldung)
+- **Startfläche einer leeren Liste (Wege mit Zahl, Erwartetes)** (`components/SeitenAnfang/`, Gruppe Rückmeldung)
 - **Hinweis: Rechte, Warnstufe und Alert auf der Statusfläche** (`components/Hinweis/`, Gruppe Rückmeldung)
 - **InlineAngabe (geschlossen, leer, offen)** (`components/InlineAngabe/`, Gruppe Bedienung)
 - **Verbindungen (Funk und Telefon getrennt; Liste offen)** (`components/Verbindungen/`, Gruppe Bedienung)
@@ -751,7 +753,8 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
 
 - **Text erklärt nie die Bedienung.** Was ein Knopf tut, zeigt seine Beschriftung; wie ein Feld
   gefüllt wird, zeigen Platzhalter (der wirksame Wert, etwa „jetzt“), Einheit und Prüfung; was
-  fehlt, zeigt der Leerzustand mit Knopf (`SeitenLeer` mit `aktion`); warum etwas gesperrt ist,
+  fehlt, zeigt der Leerzustand mit Knopf (`SeitenLeer` mit `aktion`, bei einer Liste mit mehreren
+  Wegen die Startfläche `SeitenAnfang`); warum etwas gesperrt ist,
   steht in wenigen Wörtern sichtbar am Element, nie nur im Tooltip (Touch).
 - Kein Satz nennt Dateiformate, Server, Phasen oder Datenflüsse. Neue Seiten tragen keinen
   Zweck-Absatz unter dem Titel; bestehende `beschreibung="…"` werden schrittweise abgebaut
