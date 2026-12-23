@@ -44,10 +44,13 @@ base64 = "0.23"
 
 # Der eine eigene Abruf der Hülle: `GET /api/shell` vor dem Laden (LLH-1982, ADR-0083), nur in
 # `src/vertrag.rs`. Dieselben Features wie beim Updater (rustls ohne eigenen Provider,
-# Plattform-Verifier = Vertrauensspeicher des Systems wie der Webview); `rustls` nur, um wie der
-# Updater `ring` zu setzen, wenn kein Provider gesetzt ist — kein zweiter Provider.
+# Plattform-Verifier = Vertrauensspeicher des Systems wie der Webview). `rustls` nur, um früh in
+# `main()` aws-lc-rs als Provider zu setzen wie am Server (hybrider Schlüsseltausch
+# X25519MLKEM768, LLH-2638, ADR-0190); der Updater nimmt dann ihn statt `ring`. Das Feature
+# zieht `aws-lc-rs/prebuilt-nasm` mit: Der Windows-Bau (MSVC, x86-64) hat kein NASM und nimmt
+# die mitgelieferten Objekte von aws-lc-sys; ist NASM da (Linux, macOS), baut es selbst.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
 
 # ASWebAuthenticationSession für „Im Browser anmelden“ (LFH-818), nur macOS.
 [target.'cfg(target_os = "macos")'.dependencies]

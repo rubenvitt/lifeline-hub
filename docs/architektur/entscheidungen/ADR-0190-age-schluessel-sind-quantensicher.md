@@ -13,6 +13,7 @@ gilt_fuer:
   - src/einsatz/archiv/umschluesseln.rs
   - src/instanz/melden.rs
   - src/instanz/stammdaten/geheimnis.rs
+  - src-tauri/src/main.rs
 herleitung:
   - Zunder LLH-2638 (Entwurf und vier Antworten Rubens 23.12.2026, Projektdatei LLH-2638/entwurf.md)
 ---
@@ -47,6 +48,7 @@ verlange 'pruefe_backup_empfaenger' 'src/main.rs'
 verlange 'fn age_ziel' 'src/instanz/melden.rs'
 verlange 'PQ_PRAEFIX' 'src/org/archiv_empfaenger.rs'
 verlange 'legacy' 'Cargo.toml'
+verlange 'aws_lc_rs::default_provider' 'src-tauri/src/main.rs'
 ```
 
 ## Kontext
@@ -62,4 +64,6 @@ darum geht der Instanzschlüssel in ein zweites Feld.
 Betreiber erzeugen neue Schlüssel mit `age-keygen -pq`; Debian 13 bringt erst age 1.2.1, die
 Doku nennt rage oder das offizielle Release. Klassische Schlüssel tragen bis 1.0.0 mit Warnung;
 danach werden sie abgewiesen und nur noch gelesen (Folgeaufgabe in Zunder). Ein pq-Empfänger
-ist rund 2000 Zeichen lang, die Eingabe in der Verwaltung ist mehrzeilig.
+ist rund 2000 Zeichen lang, die Eingabe in der Verwaltung ist mehrzeilig. TLS verhandelt am
+Server schon hybrid (rustls mit aws-lc-rs, X25519MLKEM768); die Desktop-Hülle setzt denselben
+Provider vor dem Updater, der sonst `ring` nähme (src-tauri/AGENTS.md).
