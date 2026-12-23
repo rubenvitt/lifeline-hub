@@ -21,6 +21,7 @@ Vermittlung `docs/superpowers/specs/2026-12-02-qlpxej73-helfer-app-eigenes-handy
 |---|---|---|
 | Bundle-ID / Application-ID | `dev.rubeen.lifeline.helfer` | `dev.rubeen.lifeline.helfer` |
 | Erweiterung (Live-Aktivität) | `dev.rubeen.lifeline.helfer.aktivitaet` | – |
+| Erweiterung (Mitteilungsdienst, ADR-0105) | `dev.rubeen.lifeline.helfer.dienst` | – |
 | Erweiterung (Teilen, ADR-0187) | `dev.rubeen.lifeline.helfer.teilen` | – (Intent-Filter `ACTION_SEND` der App) |
 | Team | `H95J852PKP` | – |
 | App Store Connect | „Lifeline Helfer“, App-ID 6838950939 | – |
@@ -258,8 +259,9 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
 
 - **iOS** (`ios-helfer.yml`): archiviert das Schema `LifelineHelfer` auf `macos-26` mit Xcode 26.6,
   signiert automatisch und lädt über `scripts/ios/testflight.sh --app helfer` hoch. Die
-  Build-Nummer ist die Laufnummer plus 1000; App-ID, Erweiterungen und App Group legt
-  `-allowProvisioningUpdates` an. Die Teilen-Erweiterung öffnet die App auf einem inoffiziellen
+  Build-Nummer ist die Laufnummer plus 1000; Profile holt `-allowProvisioningUpdates`, die
+  Kennungen von App und Erweiterungen aber nicht: Sie müssen vorher registriert sein
+  ([Erste Einrichtung](#erste-einrichtung-einmalig), Schritt 1). Die Teilen-Erweiterung öffnet die App auf einem inoffiziellen
   Weg ([ADR-0187](../architektur/entscheidungen/ADR-0187-ein-an-die-helfer-app-geteiltes-bild-gilt-wie-ein-geoeffneter-link-ios-uebergibt-es-ueber-den-schluesselbund.md));
   lehnt die Prüfung das ab, bleibt die Übergabe, und die Person öffnet die App selbst. Die Gruppe „Intern“ verteilt selbst. Am Beta- oder stabilen
   Tag hängt danach der Job `verteilen` (Ubuntu, Environment `signatur`) den Build an „Extern“:
@@ -442,7 +444,12 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
 ## Erste Einrichtung (einmalig)
 
 1. In App Store Connect die App „Lifeline Helfer“ mit der Bundle-ID `dev.rubeen.lifeline.helfer`
-   anlegen (ist unter der ASC-App-ID 6838950939 geschehen).
+   anlegen (ist unter der ASC-App-ID 6838950939 geschehen). Jede Kennung aus [Kennungen](#kennungen)
+   (App und Erweiterungen) vorher unter developer.apple.com → Certificates, Identifiers & Profiles
+   → Identifiers im Team `H95J852PKP` registrieren, mit der Fähigkeit App Groups
+   (`group.dev.rubeen.lifeline.helfer`). Der API-Schlüssel der CI legt keine Kennungen an; fehlt
+   eine, scheitert der Upload mit „No profiles for '…' were found“ (LLH-2643: `…helfer.teilen`,
+   registriert 22.12.2026). Das gilt auch für jede künftige Erweiterung.
 2. In TestFlight die interne Gruppe **„Intern“** anlegen, **automatische Verteilung** einschalten
    und die Tester eintragen.
 3. Für „Extern“ (legt der erste Beta-Lauf selbst an): in App Store Connect, Helfer-App →
