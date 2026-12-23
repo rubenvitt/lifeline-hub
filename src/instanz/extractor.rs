@@ -4,7 +4,7 @@
 //! steht im Log. Der Body wird erst nach der Signatur gelesen, und Fehlversuche vor einer gültigen
 //! Signatur sperren die Quelle (429, LLH-2182).
 
-use super::identitaet::{self, parse_oeffentlich, Identitaet};
+use super::identitaet::{self, Identitaet};
 use super::repo::{self, KopplungZeile};
 use super::signatur::{self, Anfrage, SignaturError, SCHEMA, TYP_ANFRAGE, UHR_TOLERANZ_S};
 use super::{protokollfenster, Protokollfenster, PROTOKOLL};
@@ -57,6 +57,8 @@ pub struct GekoppelteInstanz {
     pub body: Bytes,
     /// Die eigene Identität, mit der die Antwort signiert wird.
     pub identitaet: Identitaet,
+    /// Das geprüfte Token, für [`signatur::is_pq_beleg`].
+    pub token: String,
 }
 
 /// So viele Zeichen einer frei gewählten `kid` stehen höchstens im Log (LLH-2232).
@@ -213,7 +215,7 @@ fn is_vor_signatur(e: &SignaturError) -> bool {
 
 /// Ablehnung durch den Extractor (LLH-2182, INST-08): bis die Signatur gilt unsigniert (meist 401
 /// ohne Grund), danach signiert an den Absender, so wie jede Antwort an eine gekoppelte Instanz
-/// (ADR-0034).
+/// (ADR-0192).
 enum Ablehnung {
     Unsigniert(AppError),
     Signiert {
@@ -221,6 +223,7 @@ enum Ablehnung {
         ziel_kennung: String,
         bezug: String,
         fehler: AppError,
+        hybrid: bool,
     },
 }
 
@@ -242,7 +245,8 @@ impl FromRequest<AppState> for GekoppelteInstanz {
                 ziel_kennung,
                 bezug,
                 fehler,
-            }) => Err(signed_fehler(&identitaet, &ziel_kennung, &bezug, fehler).await),
+                hybrid,
+            }) => Err(signed_fehler(&identitaet, &ziel_kennung, &bezug, fehler, hybrid).await),
         }
     }
 }
@@ -284,7 +288,8 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
     })?;
     // Ab hier steht im Log die Kennung aus der eigenen Tabelle, nicht die aus dem Kopf.
     let kennung = kopplung.gegenueber_kennung.as_str();
-    let schluessel = parse_oeffentlich(&kopplung.gegenueber_schluessel)
+    let schluessel = kopplung
+        .pruefschluessel()
         .ok_or_else(|| reject("gespeicherter Schlüssel unlesbar", kennung))?;
     let identitaet = identitaet::load_or_create(&state.pool)
         .await
@@ -333,6 +338,7 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
         ziel_kennung: kopplung.gegenueber_kennung.clone(),
         bezug: claims.jti.clone(),
         fehler,
+        hybrid: is_hybrid_pv(claims.pv),
     };
     let body = match axum::body::to_bytes(body, body_max(parts.uri.path())).await {
         Ok(b) => b,
@@ -359,6 +365,7 @@ async fn pruefen(req: Request, state: &AppState) -> Result<GekoppelteInstanz, Ab
         claims,
         body,
         identitaet,
+        token,
     })
 }
 
@@ -373,7 +380,18 @@ pub fn check_protokoll(pfad: &str, pv: u32) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Ob die Antwort auf eine Anfrage mit Protokoll `pv` hybrid signiert wird (LLH-2653): Der
+/// Absender nennt seinen Stand signiert in der Anfrage, das ist frischer als die Kopplung.
+fn is_hybrid_pv(pv: u32) -> bool {
+    pv >= super::PROTOKOLL_HYBRID
+}
+
 impl GekoppelteInstanz {
+    /// Ob die Antwort an den Absender hybrid signiert wird ([`is_hybrid_pv`]).
+    pub fn is_hybrid(&self) -> bool {
+        is_hybrid_pv(self.claims.pv)
+    }
+
     /// Liest den Body als JSON; kaputt → 400 im `{error}`-Format.
     pub fn json<T: serde::de::DeserializeOwned>(&self) -> Result<T, AppError> {
         serde_json::from_slice(&self.body)
@@ -388,6 +406,7 @@ impl GekoppelteInstanz {
             &self.kopplung.gegenueber_kennung,
             &self.claims.jti,
             fehler,
+            self.is_hybrid(),
         )
         .await
     }
@@ -413,20 +432,23 @@ impl GekoppelteInstanz {
             &self.claims.jti,
             status,
             wert,
+            self.is_hybrid(),
         )
     }
 }
 
-/// Eine JSON-Antwort mit Signatur im Kopf [`signatur::ANTWORT_KOPF`].
+/// Eine JSON-Antwort mit Signatur im Kopf [`signatur::ANTWORT_KOPF`]; `hybrid` wie bei
+/// [`signatur::sign_antwort`].
 pub fn signed_antwort<T: serde::Serialize>(
     identitaet: &Identitaet,
     ziel_kennung: &str,
     bezug: &str,
     status: axum::http::StatusCode,
     wert: &T,
+    hybrid: bool,
 ) -> axum::response::Response {
     let body = serde_json::to_vec(wert).expect("Antwort ist serialisierbar");
-    signed_body(identitaet, ziel_kennung, bezug, status, body)
+    signed_body(identitaet, ziel_kennung, bezug, status, body, hybrid)
 }
 
 /// Ein Fehler als signierte Antwort: Status und Body wie [`AppError`] ihn nach außen gibt.
@@ -435,6 +457,7 @@ pub async fn signed_fehler(
     ziel_kennung: &str,
     bezug: &str,
     fehler: AppError,
+    hybrid: bool,
 ) -> Response {
     let unsigniert = fehler.into_response();
     let status = unsigniert.status();
@@ -442,7 +465,7 @@ pub async fn signed_fehler(
         .await
         .map(|b| b.to_vec())
         .unwrap_or_else(|_| b"{}".to_vec());
-    signed_body(identitaet, ziel_kennung, bezug, status, body)
+    signed_body(identitaet, ziel_kennung, bezug, status, body, hybrid)
 }
 
 /// Fertiger JSON-Body mit Signatur im Kopf [`signatur::ANTWORT_KOPF`].
@@ -452,6 +475,7 @@ fn signed_body(
     bezug: &str,
     status: axum::http::StatusCode,
     body: Vec<u8>,
+    hybrid: bool,
 ) -> Response {
     let token = signatur::sign_antwort(
         identitaet,
@@ -460,6 +484,7 @@ fn signed_body(
         status.as_u16(),
         &body,
         Utc::now().timestamp(),
+        hybrid,
     );
     (
         status,

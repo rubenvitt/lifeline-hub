@@ -1,16 +1,18 @@
 //! Signierte Nachrichten zwischen gekoppelten Instanzen (design.md D3): kompaktes JWS mit EdDSA,
-//! Muster DPoP/`private_key_jwt`. Vorgabe für LLH-1148 in ADR-0034 (vormals ADR-0014).
+//! Muster DPoP/`private_key_jwt`. Vorgabe für LLH-1148 in ADR-0192 (vormals ADR-0034, ADR-0014).
 //!
-//! Selbst geschrieben, weil das Format fest ist: es gibt genau einen Algorithmus (`EdDSA`), und
-//! jeder andere Kopf wird abgelehnt, bevor eine Signatur geprüft wird. Ein JWT-Crate müsste
-//! Algorithmus-Verwirrung erst wieder ausschließen.
+//! Selbst geschrieben, weil das Format fest ist: es gibt genau zwei Algorithmen, `EdDSA` und seit
+//! LLH-2653 `EdDSA+ML-DSA-65` (ADR-0191), und welcher gilt, entscheidet der Schlüssel des Prüfers
+//! ([`Pruefschluessel`]), nie der Kopf. Jeder andere Kopf wird abgelehnt, bevor eine Signatur
+//! geprüft wird. Ein JWT-Crate müsste Algorithmus-Verwirrung erst wieder ausschließen.
 
 use super::basis32::{b64, parse_b64, sha256_b64};
+use super::hybrid::{self, ALG_EDDSA, ALG_HYBRID, ED25519_SIG, MLDSA65_SIG};
 use super::identitaet::Identitaet;
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-/// Was ein Anmeldeprofil nach ADR-0034 festlegt: `typ` von Anfrage und Antwort, das Schema im
+/// Was ein Anmeldeprofil nach ADR-0192 festlegt: `typ` von Anfrage und Antwort, das Schema im
 /// Kopf `Authorization` und den Kopf der Antwortsignatur. Instanzen und Fremdsysteme
 /// (Maschinenzugang, ADR-0096) teilen Signatur und Prüfung und unterscheiden sich nur hierin; ein
 /// Token des einen Profils scheitert am anderen schon am `typ`.
@@ -178,6 +180,54 @@ impl std::fmt::Display for SignaturError {
     }
 }
 
+/// Wogegen ein Token geprüft wird (LLH-2653, ADR-0191). Der Prüfer legt fest, welcher `alg`
+/// gilt; ein Kopf kann ihn nicht herabsetzen.
+#[derive(Clone)]
+pub enum Pruefschluessel {
+    /// Nur `EdDSA` (Fremdsysteme und Webhooks bis LLH-2654).
+    NurEd25519(VerifyingKey),
+    /// Gegenüber, dessen ML-DSA-Schlüssel noch nicht bekannt ist: `EdDSA` oder hybrid, beim
+    /// hybriden Token gilt der Ed25519-Teil. Der Übergang endet mit dem ersten Abgleich über die
+    /// Meldung.
+    Uebergang(VerifyingKey),
+    /// Gegenüber mit bekanntem ML-DSA-Schlüssel: nur hybrid, beide Teile müssen gelten.
+    Hybrid(VerifyingKey, Vec<u8>),
+}
+
+impl std::fmt::Debug for Pruefschluessel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Pruefschluessel::NurEd25519(_) => "Pruefschluessel::NurEd25519",
+            Pruefschluessel::Uebergang(_) => "Pruefschluessel::Uebergang",
+            Pruefschluessel::Hybrid(..) => "Pruefschluessel::Hybrid",
+        })
+    }
+}
+
+impl Pruefschluessel {
+    /// Der Prüfschlüssel eines gekoppelten Gegenübers aus den Spalten `gegenueber_schluessel` und
+    /// `gegenueber_schluessel_pq`; `None`, wenn der Ed25519-Schlüssel unlesbar ist. Ein unlesbarer
+    /// ML-DSA-Schlüssel fällt nicht auf den Übergang zurück, sondern macht die Kopplung unprüfbar.
+    pub fn gegenueber(ed_b64: &str, pq_b64: Option<&str>) -> Option<Self> {
+        let ed = super::identitaet::parse_oeffentlich(ed_b64)?;
+        match pq_b64 {
+            None => Some(Pruefschluessel::Uebergang(ed)),
+            Some(text) => Some(Pruefschluessel::Hybrid(
+                ed,
+                hybrid::parse_oeffentlich(text)?,
+            )),
+        }
+    }
+
+    fn ed(&self) -> &VerifyingKey {
+        match self {
+            Pruefschluessel::NurEd25519(k)
+            | Pruefschluessel::Uebergang(k)
+            | Pruefschluessel::Hybrid(k, _) => k,
+        }
+    }
+}
+
 /// Neue zufällige `jti` (128 Bit).
 pub fn new_jti() -> String {
     let mut b = [0u8; 16];
@@ -186,8 +236,19 @@ pub fn new_jti() -> String {
 }
 
 pub(crate) fn sign<C: Serialize>(identitaet: &Identitaet, typ: &str, claims: &C) -> String {
+    sign_mit(identitaet, typ, claims, false)
+}
+
+/// Signiert mit `EdDSA` oder, mit `hybrid`, mit `EdDSA+ML-DSA-65` (ADR-0191): die Signatur ist
+/// dann Ed25519 ‖ ML-DSA-65 über [`hybrid::nachricht`]`(typ, kopf.claims)`.
+pub(crate) fn sign_mit<C: Serialize>(
+    identitaet: &Identitaet,
+    typ: &str,
+    claims: &C,
+    hybrid: bool,
+) -> String {
     let kopf = Kopf {
-        alg: "EdDSA".to_string(),
+        alg: if hybrid { ALG_HYBRID } else { ALG_EDDSA }.to_string(),
         typ: typ.to_string(),
         kid: identitaet.kennung.clone(),
     };
@@ -196,45 +257,98 @@ pub(crate) fn sign<C: Serialize>(identitaet: &Identitaet, typ: &str, claims: &C)
         b64(&serde_json::to_vec(&kopf).expect("Kopf ist serialisierbar")),
         b64(&serde_json::to_vec(claims).expect("Claims sind serialisierbar"))
     );
-    let sig = identitaet.sign(eingabe.as_bytes());
+    let sig = if hybrid {
+        identitaet.sign_hybrid(typ, eingabe.as_bytes())
+    } else {
+        identitaet.sign(eingabe.as_bytes()).to_vec()
+    };
     format!("{eingabe}.{}", b64(&sig))
 }
 
-/// Liest den Kopf ohne Prüfung, um den Schlüssel zu finden (`kid`). Nur `alg = EdDSA` und der
-/// erwartete `typ` kommen durch.
+/// Liest den Kopf ohne Prüfung, um den Schlüssel zu finden (`kid`). Nur `alg` `EdDSA` oder
+/// `EdDSA+ML-DSA-65` und der erwartete `typ` kommen durch; welcher `alg` gilt, entscheidet erst
+/// [`verify`] mit dem Schlüssel.
 pub fn parse_kopf(token: &str, typ: &str) -> Result<Kopf, SignaturError> {
     let teil = token.split('.').next().ok_or(SignaturError::Form)?;
     let kopf: Kopf = parse_b64(teil)
         .and_then(|b| serde_json::from_slice(&b).ok())
         .ok_or(SignaturError::Form)?;
-    if kopf.alg != "EdDSA" || kopf.typ != typ {
+    if (kopf.alg != ALG_EDDSA && kopf.alg != ALG_HYBRID) || kopf.typ != typ {
         return Err(SignaturError::Algorithmus);
     }
     Ok(kopf)
 }
 
-/// Prüft Kopf und Signatur und liefert die Claims.
+/// Prüft Kopf und Signatur und liefert die Claims. Welcher `alg` gilt, legt der
+/// [`Pruefschluessel`] fest: `NurEd25519` nur `EdDSA`, `Hybrid` nur `EdDSA+ML-DSA-65` mit beiden
+/// Teilen, `Uebergang` beide (beim hybriden der Ed25519-Teil).
 pub(crate) fn verify<C: DeserializeOwned>(
     token: &str,
     typ: &str,
-    schluessel: &VerifyingKey,
+    schluessel: &Pruefschluessel,
 ) -> Result<C, SignaturError> {
     let teile: Vec<&str> = token.split('.').collect();
     let [kopf_t, claims_t, sig_t] = teile.as_slice() else {
         return Err(SignaturError::Form);
     };
-    parse_kopf(token, typ)?;
-    let sig: [u8; 64] = parse_b64(sig_t)
-        .and_then(|b| b.try_into().ok())
-        .ok_or(SignaturError::Form)?;
+    let kopf = parse_kopf(token, typ)?;
+    let hybrid_kopf = kopf.alg == ALG_HYBRID;
+    match (schluessel, hybrid_kopf) {
+        (Pruefschluessel::NurEd25519(_), true) | (Pruefschluessel::Hybrid(..), false) => {
+            return Err(SignaturError::Algorithmus);
+        }
+        _ => {}
+    }
+    let sig = parse_b64(sig_t).ok_or(SignaturError::Form)?;
     let eingabe = format!("{kopf_t}.{claims_t}");
+    let (nachricht, ed_sig, pq_sig) = if hybrid_kopf {
+        if sig.len() != ED25519_SIG + MLDSA65_SIG {
+            return Err(SignaturError::Form);
+        }
+        let (ed, pq) = sig.split_at(ED25519_SIG);
+        (hybrid::nachricht(typ, eingabe.as_bytes()), ed, Some(pq))
+    } else {
+        if sig.len() != ED25519_SIG {
+            return Err(SignaturError::Form);
+        }
+        (eingabe.into_bytes(), sig.as_slice(), None)
+    };
+    let ed_sig: [u8; ED25519_SIG] = ed_sig.try_into().map_err(|_| SignaturError::Form)?;
     // `verify_strict` lehnt schwache Schlüssel und nicht-kanonische Signaturen ab.
     schluessel
-        .verify_strict(eingabe.as_bytes(), &Signature::from_bytes(&sig))
+        .ed()
+        .verify_strict(&nachricht, &Signature::from_bytes(&ed_sig))
         .map_err(|_| SignaturError::Signatur)?;
+    if let (Pruefschluessel::Hybrid(_, pq), Some(pq_sig)) = (schluessel, pq_sig) {
+        if !hybrid::verify(pq, &nachricht, pq_sig) {
+            return Err(SignaturError::Signatur);
+        }
+    }
     parse_b64(claims_t)
         .and_then(|b| serde_json::from_slice(&b).ok())
         .ok_or(SignaturError::Claims)
+}
+
+/// Belegt ein hybrides, schon mit dem Ed25519-Teil geprüftes Token, dass sein Absender den
+/// privaten Schlüssel zu `pq_b64` hält? Nur dann übernimmt eine Kopplung einen gemeldeten
+/// ML-DSA-Schlüssel (LLH-2653, ADR-0191). So stellt eine Seite erst auf „nur hybrid“ um, wenn das
+/// Gegenüber schon hybrid signiert, und eine verlorene Antwort sperrt keine Kopplung aus.
+pub fn is_pq_beleg(token: &str, typ: &str, pq_b64: &str) -> bool {
+    let Some(pq) = hybrid::parse_oeffentlich(pq_b64) else {
+        return false;
+    };
+    let teile: Vec<&str> = token.split('.').collect();
+    let [kopf_t, claims_t, sig_t] = teile.as_slice() else {
+        return false;
+    };
+    if !parse_kopf(token, typ).is_ok_and(|k| k.alg == ALG_HYBRID) {
+        return false;
+    }
+    let Some(sig) = parse_b64(sig_t).filter(|s| s.len() == ED25519_SIG + MLDSA65_SIG) else {
+        return false;
+    };
+    let nachricht = hybrid::nachricht(typ, format!("{kopf_t}.{claims_t}").as_bytes());
+    hybrid::verify(&pq, &nachricht, &sig[ED25519_SIG..])
 }
 
 /// Rechnet ohne Überlauf: die Zeitstempel kommen signiert, aber von der Gegenstelle.
@@ -256,11 +370,13 @@ pub struct AnfrageDraft<'a> {
     pub body: &'a [u8],
 }
 
-/// Signiert eine Anfrage; liefert Token und `jti`.
+/// Signiert eine Anfrage; liefert Token und `jti`. `hybrid`: das Gegenüber kennt die hybride
+/// Signatur ([`super::PROTOKOLL_HYBRID`]).
 pub fn sign_anfrage(
     identitaet: &Identitaet,
     entwurf: &AnfrageDraft<'_>,
     jetzt: i64,
+    hybrid: bool,
 ) -> (String, String) {
     let jti = new_jti();
     let claims = Anfrage {
@@ -274,7 +390,7 @@ pub fn sign_anfrage(
         bh: sha256_b64(entwurf.body),
         pv: super::PROTOKOLL,
     };
-    (sign(identitaet, TYP_ANFRAGE, &claims), jti)
+    (sign_mit(identitaet, TYP_ANFRAGE, &claims, hybrid), jti)
 }
 
 /// Prüft eine Anfrage gegen das, was beim Empfänger ankam. Den Wiederholschutz (`jti`) trägt der
@@ -282,7 +398,7 @@ pub fn sign_anfrage(
 #[allow(clippy::too_many_arguments)]
 pub fn verify_anfrage(
     token: &str,
-    schluessel: &VerifyingKey,
+    schluessel: &Pruefschluessel,
     absender_kennung: &str,
     eigene_kennung: &str,
     methode: &str,
@@ -310,7 +426,7 @@ pub fn verify_anfrage(
 #[allow(clippy::too_many_arguments)]
 pub fn verify_anfrage_ohne_body(
     token: &str,
-    schluessel: &VerifyingKey,
+    schluessel: &Pruefschluessel,
     absender_kennung: &str,
     eigene_kennung: &str,
     methode: &str,
@@ -414,11 +530,15 @@ pub fn verify_machine_anfrage(
     body: &[u8],
     jetzt: i64,
 ) -> Result<MachineAnfrage, MachineAblehnung> {
-    let c: MachineAnfrage =
-        verify(token, MACHINE.typ_anfrage, schluessel).map_err(|fehler| MachineAblehnung {
-            fehler,
-            abweichung_s: None,
-        })?;
+    let c: MachineAnfrage = verify(
+        token,
+        MACHINE.typ_anfrage,
+        &Pruefschluessel::NurEd25519(*schluessel),
+    )
+    .map_err(|fehler| MachineAblehnung {
+        fehler,
+        abweichung_s: None,
+    })?;
     check_bindung(
         &Bindung {
             iss: &c.iss,
@@ -498,7 +618,11 @@ pub fn verify_webhook(
     body: &[u8],
     jetzt: i64,
 ) -> Result<WebhookClaims, SignaturError> {
-    let c: WebhookClaims = verify(token, EVENT_TYP, instanz_schluessel)?;
+    let c: WebhookClaims = verify(
+        token,
+        EVENT_TYP,
+        &Pruefschluessel::NurEd25519(*instanz_schluessel),
+    )?;
     if c.aud != webhook_id {
         return Err(SignaturError::Ziel);
     }
@@ -518,7 +642,8 @@ pub fn verify_webhook(
     Ok(c)
 }
 
-/// Signiert eine Antwort auf die Anfrage mit `bezug` an `ziel_kennung`.
+/// Signiert eine Antwort auf die Anfrage mit `bezug` an `ziel_kennung`; `hybrid` wie bei
+/// [`sign_anfrage`].
 pub fn sign_antwort(
     identitaet: &Identitaet,
     ziel_kennung: &str,
@@ -526,6 +651,7 @@ pub fn sign_antwort(
     status: u16,
     body: &[u8],
     jetzt: i64,
+    hybrid: bool,
 ) -> String {
     let claims = Antwort {
         iss: identitaet.kennung.clone(),
@@ -538,7 +664,7 @@ pub fn sign_antwort(
         bh: sha256_b64(body),
         pv: super::PROTOKOLL,
     };
-    sign(identitaet, TYP_ANTWORT, &claims)
+    sign_mit(identitaet, TYP_ANTWORT, &claims, hybrid)
 }
 
 /// Prüft eine Antwort: Signatur des erwarteten Gegenübers, an uns, zur eigenen Anfrage, mit
@@ -546,7 +672,7 @@ pub fn sign_antwort(
 #[allow(clippy::too_many_arguments)]
 pub fn verify_antwort(
     token: &str,
-    schluessel: &VerifyingKey,
+    schluessel: &Pruefschluessel,
     gegenueber_kennung: &str,
     eigene_kennung: &str,
     bezug: &str,
@@ -586,8 +712,179 @@ mod tests {
     fn hub() -> Identitaet {
         Identitaet::from_parts("hub", [2u8; 32])
     }
-    fn pk(i: &Identitaet) -> VerifyingKey {
+    fn vk(i: &Identitaet) -> VerifyingKey {
         parse_oeffentlich(&i.oeffentlich_b64()).unwrap()
+    }
+    fn pk(i: &Identitaet) -> Pruefschluessel {
+        Pruefschluessel::Uebergang(parse_oeffentlich(&i.oeffentlich_b64()).unwrap())
+    }
+
+    fn pk_hybrid(i: &Identitaet) -> Pruefschluessel {
+        Pruefschluessel::gegenueber(&i.oeffentlich_b64(), Some(&i.oeffentlich_pq_b64())).unwrap()
+    }
+    fn hybrid_token(i: &Identitaet) -> String {
+        sign_mit(
+            i,
+            TYP_ANFRAGE,
+            &serde_json::json!({ "iss": i.kennung }),
+            true,
+        )
+    }
+    fn tausche_teil(token: &str, teil: usize, neu: &str) -> String {
+        let mut teile: Vec<String> = token.split('.').map(str::to_string).collect();
+        teile[teil] = neu.to_string();
+        teile.join(".")
+    }
+
+    /// LLH-2653 (ADR-0191): Ein hybrides Token gilt mit bekanntem ML-DSA-Schlüssel und im
+    /// Übergang; `EdDSA`-only-Prüfstellen nehmen es nicht.
+    #[test]
+    fn hybrides_token_gilt_mit_hybrid_und_im_uebergang() {
+        let i = elw();
+        let t = hybrid_token(&i);
+        let kopf = parse_kopf(&t, TYP_ANFRAGE).unwrap();
+        assert_eq!(kopf.alg, ALG_HYBRID);
+        let sig = parse_b64(t.rsplit('.').next().unwrap()).unwrap();
+        assert_eq!(sig.len(), ED25519_SIG + MLDSA65_SIG);
+        let c: serde_json::Value = verify(&t, TYP_ANFRAGE, &pk_hybrid(&i)).unwrap();
+        assert_eq!(c["iss"], "elw");
+        assert!(verify::<serde_json::Value>(&t, TYP_ANFRAGE, &pk(&i)).is_ok());
+        assert_eq!(
+            verify::<serde_json::Value>(&t, TYP_ANFRAGE, &Pruefschluessel::NurEd25519(vk(&i))),
+            Err(SignaturError::Algorithmus)
+        );
+    }
+
+    /// Kein Rückfall: Wer den ML-DSA-Schlüssel kennt, nimmt kein `EdDSA` mehr, auch kein
+    /// gültiges.
+    #[test]
+    fn mit_bekanntem_pq_schluessel_gilt_eddsa_nicht() {
+        let i = elw();
+        let t = sign(&i, TYP_ANFRAGE, &serde_json::json!({ "iss": "elw" }));
+        assert!(verify::<serde_json::Value>(&t, TYP_ANFRAGE, &pk(&i)).is_ok());
+        assert_eq!(
+            verify::<serde_json::Value>(&t, TYP_ANFRAGE, &pk_hybrid(&i)),
+            Err(SignaturError::Algorithmus)
+        );
+    }
+
+    /// Beide Teile zählen: ein verfälschter ML-DSA-Teil, ein fremder ML-DSA-Schlüssel oder ein
+    /// fehlender Teil scheitern. Im Übergang zählt nur der Ed25519-Teil.
+    #[test]
+    fn hybrid_verlangt_beide_teile() {
+        let i = elw();
+        let t = hybrid_token(&i);
+        let mut sig = parse_b64(t.rsplit('.').next().unwrap()).unwrap();
+        let letztes = sig.len() - 1;
+        sig[letztes] ^= 1;
+        let pq_falsch = tausche_teil(&t, 2, &b64(&sig));
+        assert_eq!(
+            verify::<serde_json::Value>(&pq_falsch, TYP_ANFRAGE, &pk_hybrid(&i)),
+            Err(SignaturError::Signatur)
+        );
+        assert!(verify::<serde_json::Value>(&pq_falsch, TYP_ANFRAGE, &pk(&i)).is_ok());
+
+        let fremd = Identitaet::from_parts("elw", [9u8; 32]);
+        let gemischt =
+            Pruefschluessel::gegenueber(&i.oeffentlich_b64(), Some(&fremd.oeffentlich_pq_b64()))
+                .unwrap();
+        assert_eq!(
+            verify::<serde_json::Value>(&t, TYP_ANFRAGE, &gemischt),
+            Err(SignaturError::Signatur)
+        );
+
+        let nur_ed = tausche_teil(&t, 2, &b64(&sig[..ED25519_SIG]));
+        assert_eq!(
+            verify::<serde_json::Value>(&nur_ed, TYP_ANFRAGE, &pk_hybrid(&i)),
+            Err(SignaturError::Form)
+        );
+    }
+
+    /// Domänentrennung: Wer den ML-DSA-Teil abschneidet und `alg` auf `EdDSA` setzt, hat eine
+    /// Ed25519-Signatur über die Hybrid-Nachricht, nicht über den Token; sie gilt nicht.
+    #[test]
+    fn abgestreifter_pq_teil_wird_kein_eddsa_token() {
+        let i = elw();
+        let t = hybrid_token(&i);
+        let kopf = b64(&serde_json::to_vec(&serde_json::json!({
+            "alg": "EdDSA", "typ": TYP_ANFRAGE, "kid": "elw"
+        }))
+        .unwrap());
+        let sig = parse_b64(t.rsplit('.').next().unwrap()).unwrap();
+        let herabgestuft = tausche_teil(&tausche_teil(&t, 0, &kopf), 2, &b64(&sig[..ED25519_SIG]));
+        assert_eq!(
+            verify::<serde_json::Value>(&herabgestuft, TYP_ANFRAGE, &pk(&i)),
+            Err(SignaturError::Signatur)
+        );
+    }
+
+    /// Ein gemeldeter ML-DSA-Schlüssel gilt nur als belegt, wenn das Token hybrid mit ihm
+    /// signiert ist.
+    #[test]
+    fn pq_beleg_nur_mit_hybridem_token_und_eigenem_schluessel() {
+        let i = elw();
+        let fremd = Identitaet::from_parts("elw", [9u8; 32]);
+        let t = hybrid_token(&i);
+        assert!(is_pq_beleg(&t, TYP_ANFRAGE, &i.oeffentlich_pq_b64()));
+        assert!(!is_pq_beleg(&t, TYP_ANFRAGE, &fremd.oeffentlich_pq_b64()));
+        assert!(!is_pq_beleg(&t, TYP_ANTWORT, &i.oeffentlich_pq_b64()));
+        let ed = sign(&i, TYP_ANFRAGE, &serde_json::json!({ "iss": "elw" }));
+        assert!(!is_pq_beleg(&ed, TYP_ANFRAGE, &i.oeffentlich_pq_b64()));
+        assert!(!is_pq_beleg(&t, TYP_ANFRAGE, "kaputt"));
+    }
+
+    /// Ein unlesbarer ML-DSA-Schlüssel macht die Kopplung unprüfbar statt zum Übergang.
+    #[test]
+    fn unlesbarer_pq_schluessel_faellt_nicht_auf_uebergang() {
+        let i = elw();
+        assert!(Pruefschluessel::gegenueber(&i.oeffentlich_b64(), Some("kaputt")).is_none());
+        assert!(matches!(
+            Pruefschluessel::gegenueber(&i.oeffentlich_b64(), None),
+            Some(Pruefschluessel::Uebergang(_))
+        ));
+    }
+
+    #[test]
+    fn hybride_anfrage_und_antwort_rund() {
+        let (t, _) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT, true);
+        verify_anfrage(
+            &t,
+            &pk_hybrid(&elw()),
+            "elw",
+            "hub",
+            "POST",
+            "/api/instance/check-in",
+            b"{}",
+            JETZT,
+        )
+        .unwrap();
+        let a = sign_antwort(&hub(), "elw", "jti-1", 200, b"{}", JETZT, true);
+        verify_antwort(
+            &a,
+            &pk_hybrid(&hub()),
+            "hub",
+            "elw",
+            "jti-1",
+            200,
+            b"{}",
+            JETZT,
+        )
+        .unwrap();
+        let a_ed = sign_antwort(&hub(), "elw", "jti-1", 200, b"{}", JETZT, false);
+        assert_eq!(
+            verify_antwort(
+                &a_ed,
+                &pk_hybrid(&hub()),
+                "hub",
+                "elw",
+                "jti-1",
+                200,
+                b"{}",
+                JETZT
+            )
+            .unwrap_err(),
+            SignaturError::Algorithmus
+        );
     }
 
     /// LLH-2182: Gilt die Signatur, passen aber die Claims nicht (etwa ein künftiger
@@ -637,39 +934,39 @@ mod tests {
     #[test]
     fn webhook_hin_und_zurueck_ist_gueltig() {
         let t = sign_webhook(&elw(), WEBHOOK, EREIGNIS, JETZT, "jti-1");
-        let c = verify_webhook(&t, &pk(&elw()), WEBHOOK, EREIGNIS, JETZT).unwrap();
+        let c = verify_webhook(&t, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT).unwrap();
         assert_eq!(c.iss, "elw");
         assert_eq!(c.aud, WEBHOOK);
         assert_eq!(c.jti, "jti-1");
         assert_eq!(c.exp - c.iat, EVENT_LEBENSDAUER_S);
         assert_eq!(parse_kopf(&t, EVENT_TYP).unwrap().kid, "elw");
         // Auch nach Ablauf der Lebensdauer gilt sie noch innerhalb der Uhrentoleranz.
-        assert!(verify_webhook(&t, &pk(&elw()), WEBHOOK, EREIGNIS, JETZT + 300 + 299).is_ok());
+        assert!(verify_webhook(&t, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT + 300 + 299).is_ok());
     }
 
     #[test]
     fn webhook_fremder_schluessel_body_aud_und_zeit_scheitern() {
         let t = sign_webhook(&elw(), WEBHOOK, EREIGNIS, JETZT, "jti-1");
         assert_eq!(
-            verify_webhook(&t, &pk(&hub()), WEBHOOK, EREIGNIS, JETZT),
+            verify_webhook(&t, &vk(&hub()), WEBHOOK, EREIGNIS, JETZT),
             Err(SignaturError::Signatur)
         );
         let mut geaendert = EREIGNIS.to_vec();
         geaendert[7] = b'3';
         assert_eq!(
-            verify_webhook(&t, &pk(&elw()), WEBHOOK, &geaendert, JETZT),
+            verify_webhook(&t, &vk(&elw()), WEBHOOK, &geaendert, JETZT),
             Err(SignaturError::Body)
         );
         assert_eq!(
-            verify_webhook(&t, &pk(&elw()), "anderer-webhook", EREIGNIS, JETZT),
+            verify_webhook(&t, &vk(&elw()), "anderer-webhook", EREIGNIS, JETZT),
             Err(SignaturError::Ziel)
         );
         assert_eq!(
-            verify_webhook(&t, &pk(&elw()), WEBHOOK, EREIGNIS, JETZT + 300 + 301),
+            verify_webhook(&t, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT + 300 + 301),
             Err(SignaturError::Zeit)
         );
         assert_eq!(
-            verify_webhook(&t, &pk(&elw()), WEBHOOK, EREIGNIS, JETZT - 301),
+            verify_webhook(&t, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT - 301),
             Err(SignaturError::Zeit)
         );
     }
@@ -686,7 +983,7 @@ mod tests {
         };
         let t = sign(&elw(), EVENT_TYP, &claims);
         assert_eq!(
-            verify_webhook(&t, &pk(&elw()), WEBHOOK, EREIGNIS, JETZT),
+            verify_webhook(&t, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT),
             Err(SignaturError::Zeit)
         );
     }
@@ -696,7 +993,7 @@ mod tests {
         // Eine Antwort an ein Fremdsystem geht nicht als Zustellung durch, und umgekehrt.
         let antwort = sign_machine_antwort(&elw(), WEBHOOK, "req", 200, EREIGNIS, JETZT);
         assert_eq!(
-            verify_webhook(&antwort, &pk(&elw()), WEBHOOK, EREIGNIS, JETZT),
+            verify_webhook(&antwort, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT),
             Err(SignaturError::Algorithmus)
         );
         let zustellung = sign_webhook(&elw(), WEBHOOK, EREIGNIS, JETZT, "j");
@@ -710,7 +1007,7 @@ mod tests {
         assert_eq!(
             verify_webhook(
                 &format!("{kopf}.{rest}"),
-                &pk(&elw()),
+                &vk(&elw()),
                 WEBHOOK,
                 EREIGNIS,
                 JETZT
@@ -721,7 +1018,7 @@ mod tests {
 
     #[test]
     fn gueltige_anfrage() {
-        let (t, jti) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT);
+        let (t, jti) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT, false);
         let c = pruefe(&t, b"{}", JETZT).unwrap();
         assert_eq!(c.jti, jti);
         assert_eq!(c.pv, crate::instanz::PROTOKOLL);
@@ -729,7 +1026,7 @@ mod tests {
 
     #[test]
     fn falsche_signatur_ziel_methode_pfad_body() {
-        let (t, _) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT);
+        let (t, _) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT, false);
         // falscher Schlüssel
         assert_eq!(
             verify_anfrage(
@@ -789,7 +1086,7 @@ mod tests {
 
     #[test]
     fn veraenderte_claims_brechen_die_signatur() {
-        let (t, _) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT);
+        let (t, _) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT, false);
         let teile: Vec<&str> = t.split('.').collect();
         let mut c: Anfrage = serde_json::from_slice(&parse_b64(teile[1]).unwrap()).unwrap();
         c.exp += 1;
@@ -804,7 +1101,7 @@ mod tests {
 
     #[test]
     fn zeitfenster() {
-        let (t, _) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT);
+        let (t, _) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT, false);
         assert!(
             pruefe(&t, b"{}", JETZT + 60 + 290).is_ok(),
             "Uhr 290 s nach"
@@ -852,7 +1149,7 @@ mod tests {
 
     #[test]
     fn fremde_algorithmen_und_typen_werden_abgelehnt() {
-        let (t, _) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT);
+        let (t, _) = sign_anfrage(&elw(), &entwurf(b"{}"), JETZT, false);
         let teile: Vec<&str> = t.split('.').collect();
         for kopf in [
             r#"{"alg":"none","typ":"lifeline-instanz+jwt","kid":"elw"}"#,
@@ -872,7 +1169,7 @@ mod tests {
 
     #[test]
     fn antwort_gehoert_zur_anfrage() {
-        let t = sign_antwort(&hub(), "elw", "jti-1", 200, b"{\"ok\":1}", JETZT);
+        let t = sign_antwort(&hub(), "elw", "jti-1", 200, b"{\"ok\":1}", JETZT, false);
         let ok = verify_antwort(
             &t,
             &pk(&hub()),
@@ -937,7 +1234,7 @@ mod tests {
             Err(SignaturError::Signatur)
         );
         // Eine Anfrage ist keine Antwort.
-        let (anfrage, _) = sign_anfrage(&hub(), &entwurf(b"{}"), JETZT);
+        let (anfrage, _) = sign_anfrage(&hub(), &entwurf(b"{}"), JETZT, false);
         assert_eq!(
             verify_antwort(
                 &anfrage,
@@ -985,7 +1282,7 @@ mod tests {
     ) -> Result<MachineAnfrage, MachineAblehnung> {
         verify_machine_anfrage(
             token,
-            &pk(&zugang()),
+            &vk(&zugang()),
             "zugang-1",
             "hub",
             "GET",
@@ -1037,6 +1334,7 @@ mod tests {
                 body: b"",
             },
             JETZT,
+            false,
         );
         assert_eq!(
             pruefe_machine(&i, b"", JETZT).unwrap_err().fehler,
@@ -1208,7 +1506,7 @@ mod tests {
             w["jws"].as_str().unwrap()
         );
         assert_eq!(w["header"].as_str().unwrap(), EVENT_KOPF);
-        let instanz_pk = pk(&instanz);
+        let instanz_pk = vk(&instanz);
         for f in w["faelle"].as_array().unwrap() {
             let ergebnis = verify_webhook(
                 f["jws"].as_str().unwrap(),

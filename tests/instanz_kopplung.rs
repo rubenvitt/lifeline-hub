@@ -915,6 +915,7 @@ async fn melden_roh(
             body,
         },
         chrono::Utc::now().timestamp(),
+        true,
     );
     hub.app
         .clone()
@@ -1014,6 +1015,7 @@ async fn melden_nur_signiert_einmalig_und_unveraendert() {
             body: &body,
         },
         chrono::Utc::now().timestamp(),
+        true,
     );
     let senden = || {
         hub.app.clone().oneshot(
@@ -1057,6 +1059,7 @@ async fn melden_von(
             body: &body,
         },
         chrono::Utc::now().timestamp(),
+        true,
     );
     let (rumpf, gelesen) = beobachteter_body(body);
     let status = hub
@@ -1142,6 +1145,7 @@ async fn falsche_uhr_der_echten_instanz_sperrt_ihre_quelle_nicht() {
                 body: &body,
             },
             chrono::Utc::now().timestamp() - 3_600,
+            true,
         );
         let status = hub
             .app
@@ -1307,7 +1311,12 @@ async fn signierter_fehler(
     let kopf = kopf.unwrap_or_else(|| panic!("{erwartet} ohne Signatur"));
     let hub_i = identitaet_von(hub).await;
     let elw_i = identitaet_von(elw).await;
-    let schluessel = identitaet::parse_oeffentlich(&hub_i.oeffentlich_b64()).unwrap();
+    // Die Antwort ist hybrid signiert (LLH-2653): die Anfrage trug `pv` 7.
+    let schluessel = signatur::Pruefschluessel::gegenueber(
+        &hub_i.oeffentlich_b64(),
+        Some(&hub_i.oeffentlich_pq_b64()),
+    )
+    .unwrap();
     signatur::verify_antwort(
         &kopf,
         &schluessel,
@@ -1333,6 +1342,7 @@ fn token_fuer(elw: &Identitaet, ziel: &str, pfad: &str, body: &[u8]) -> (String,
             body,
         },
         chrono::Utc::now().timestamp(),
+        true,
     )
 }
 
@@ -1375,14 +1385,17 @@ async fn fehlerantworten_nach_gepruefter_anfrage_sind_signiert() {
     let eingabe = format!(
         "{}.{}",
         b64(&serde_json::to_vec(&json!({
-            "alg": "EdDSA",
+            "alg": lifeline_hub::instanz::hybrid::ALG_HYBRID,
             "typ": signatur::TYP_ANFRAGE,
             "kid": elw_i.kennung
         }))
         .unwrap()),
         b64(&serde_json::to_vec(&claims).unwrap())
     );
-    let token = format!("{eingabe}.{}", b64(&elw_i.sign(eingabe.as_bytes())));
+    let token = format!(
+        "{eingabe}.{}",
+        b64(&elw_i.sign_hybrid(signatur::TYP_ANFRAGE, eingabe.as_bytes()))
+    );
     let antwort = senden_mit_token(&hub, "/api/instance/mirror", &token, body).await;
     signierter_fehler(
         &hub,
@@ -2799,5 +2812,131 @@ async fn widerruf_jenseits_der_ersten_seite_gilt_nicht_als_verloren() {
     assert_eq!(
         n, 0,
         "ein gelieferter Widerruf ist keiner wegen des Bestands"
+    );
+}
+
+async fn pq_schluessel_am(i: &Instanz) -> Option<String> {
+    sqlx::query_scalar("SELECT gegenueber_schluessel_pq FROM instanz_kopplung")
+        .fetch_one(&i.pool)
+        .await
+        .unwrap()
+}
+
+async fn melden_als(
+    hub: &Instanz,
+    elw_i: &Identitaet,
+    hub_k: &str,
+    body: &[u8],
+    hybrid: bool,
+) -> StatusCode {
+    let (token, _) = signatur::sign_anfrage(
+        elw_i,
+        &AnfrageDraft {
+            ziel_kennung: hub_k,
+            methode: "POST",
+            pfad: "/api/instance/check-in",
+            body,
+        },
+        chrono::Utc::now().timestamp(),
+        hybrid,
+    );
+    hub.app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/instance/check-in")
+                .header(header::AUTHORIZATION, format!("Instanz {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_vec()))
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+        .status()
+}
+
+/// LLH-2653 (ADR-0191): Die erste Meldung tauscht die ML-DSA-Schlüssel in beide Richtungen; ab
+/// dann nimmt der Hub vom ELW nur noch hybride Anfragen.
+#[tokio::test]
+async fn erste_meldung_tauscht_pq_schluessel_und_danach_gilt_nur_hybrid() {
+    let (hub, elw) = gekoppelt().await;
+    let elw_i = identitaet_von(&elw).await;
+    let hub_i = identitaet_von(&hub).await;
+    assert_eq!(
+        pq_schluessel_am(&hub).await,
+        Some(elw_i.oeffentlich_pq_b64())
+    );
+    assert_eq!(
+        pq_schluessel_am(&elw).await,
+        Some(hub_i.oeffentlich_pq_b64())
+    );
+
+    let body = meldung(lifeline_hub::instanz::PROTOKOLL);
+    assert_eq!(
+        melden_als(&hub, &elw_i, &hub_i.kennung, &body, false).await,
+        StatusCode::UNAUTHORIZED,
+        "kein Rückfall auf EdDSA"
+    );
+    assert_eq!(
+        melden_als(&hub, &elw_i, &hub_i.kennung, &body, true).await,
+        StatusCode::OK
+    );
+}
+
+/// Eine Kopplung von vor LLH-2653 (ML-DSA-Schlüssel unbekannt) nimmt im Übergang `EdDSA`. Einen
+/// gemeldeten Schlüssel übernimmt sie erst, wenn die Meldung selbst hybrid mit ihm signiert ist;
+/// einen fremden nie.
+#[tokio::test]
+async fn alte_kopplung_bekommt_den_pq_schluessel_ueber_die_meldung() {
+    let (hub, elw) = gekoppelt().await;
+    let elw_i = identitaet_von(&elw).await;
+    let hub_k = identitaet_von(&hub).await.kennung;
+    sqlx::query("UPDATE instanz_kopplung SET gegenueber_schluessel_pq = NULL")
+        .execute(&hub.pool)
+        .await
+        .unwrap();
+
+    let mit_pq = |pq: String| {
+        let mut v: Value =
+            serde_json::from_slice(&meldung(lifeline_hub::instanz::PROTOKOLL)).unwrap();
+        v["schluessel_pq"] = json!(pq);
+        v.to_string().into_bytes()
+    };
+    let eigene = mit_pq(elw_i.oeffentlich_pq_b64());
+    assert_eq!(
+        melden_als(&hub, &elw_i, &hub_k, &eigene, false).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        pq_schluessel_am(&hub).await,
+        None,
+        "EdDSA belegt den Schlüssel nicht"
+    );
+
+    let fremd = Identitaet::from_parts("fremd", [7u8; 32]);
+    let fremde = mit_pq(fremd.oeffentlich_pq_b64());
+    assert_eq!(
+        melden_als(&hub, &elw_i, &hub_k, &fremde, true).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        pq_schluessel_am(&hub).await,
+        None,
+        "nicht mit dem gemeldeten Schlüssel signiert"
+    );
+
+    assert_eq!(
+        melden_als(&hub, &elw_i, &hub_k, &eigene, true).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        pq_schluessel_am(&hub).await,
+        Some(elw_i.oeffentlich_pq_b64())
+    );
+    assert_eq!(
+        melden_als(&hub, &elw_i, &hub_k, &eigene, false).await,
+        StatusCode::UNAUTHORIZED,
+        "danach kein Rückfall"
     );
 }

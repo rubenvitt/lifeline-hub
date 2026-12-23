@@ -288,9 +288,10 @@ bestätigt hat (`src/auth/bestaetigung.rs`, `session.bestaetigt_at`;
 [ADR-0124](entscheidungen/ADR-0124-ein-dauerhafter-zugang-entsteht-nur-im-bestaetigungsfenster-der-sitzung.md)).
 
 Maschinen (gekoppelte Instanzen und Fremdsysteme) melden sich nicht mit einer
-Sitzung an, sondern weisen jede Anfrage mit einem eigenen Ed25519-Schlüssel aus: kompaktes JWS
+Sitzung an, sondern weisen jede Anfrage mit einem eigenen Schlüssel aus (Instanzen hybrid
+Ed25519 und ML-DSA-65 nach [ADR-0191](entscheidungen/ADR-0191-signaturen-sind-hybrid-ed25519-und-ml-dsa-65.md), Fremdsysteme Ed25519): kompaktes JWS
 mit Wiederholschutz in der DB, Antwort ebenso signiert, Einstieg per Einmal-Code eines Org-Admins
-([ADR-0034](entscheidungen/ADR-0034-maschinen-weisen-sich-mit-schluesselpaar-aus-ausser-beim-einwurf.md),
+([ADR-0192](entscheidungen/ADR-0192-maschinen-weisen-sich-mit-schluesselpaar-aus-instanzen-hybrid-ausser-beim-einwurf.md),
 `src/instanz/`, [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Instanzkopplung“). Fremdsysteme
 nutzen dasselbe Verfahren mit eigenem Profil (`lifeline-machine+jwt`, Kopf
 `Authorization: Machine`), eigenen Tabellen und festen Scopes je Zugang, nur unter `/api/v1/`
