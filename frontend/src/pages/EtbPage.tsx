@@ -1164,6 +1164,9 @@ export default function EtbPage() {
       punkt: t === 'alle' ? rollen.schwach : etbTypFarbe(t, token).kante,
       zahl,
       titel: segmentTitel(t, zahl),
+      // Die Form der Zahl, solange die Zählung aussteht: kommt sie spät, bräche die Filterleiste
+      // erst dann um und schöbe die Zeitachse (LLH-2640, `e2e/rahmen-cls-dichte.spec.ts`).
+      zahlPlatzhalter: segmentQuery.isError ? undefined : '0',
     };
   });
 
@@ -1406,6 +1409,7 @@ export default function EtbPage() {
         // „System 171“ wie im Entwurf; dass sie ausgeblendet sind, sagen Zustand und Kopf
         // (kwc2yszv D6).
         zahl={systemAnzahl == null ? undefined : String(systemAnzahl)}
+        zahlPlatzhalter={systemZaehlerQuery.isError ? undefined : '0'}
         beschreibungId={systemAnzahl != null ? systemZahlId : undefined}
         punkt={etbTypFarbe('system', token).kante}
       />

@@ -38,11 +38,20 @@ function schadenSuche(page: Page): Locator {
  * Die Schadensliste als Prüffläche: dort stehen beide Ebenen zugleich — `EinsatzSeite` meldet
  * seitenweit „Neue Zeile", die Werkzeugzeile der `Datensicht` „Spalten". Gewartet wird auf das
  * Suchfeld: die Ebenen registrieren sich erst mit der gerenderten Liste.
+ *
+ * Ein Schaden ist Pflicht: der leere Bestand zeigt statt der Datensicht ihre Startfläche
+ * (LLH-2640), ohne Werkzeugzeile. Sie löste das Suchfeld ab, sobald der Bestand geladen war, also
+ * nach dem Warten unten. Mit einem Schaden steht die Liste, und gewartet wird auf seine Zeile.
  */
 async function zurSchadensliste(page: Page, name: string): Promise<string> {
   await anmelden(page);
   const id = await einsatzAnlegen(page, name);
+  const schaden = await page.request.post(`/api/incidents/${id}/damages`, {
+    data: { typ: 'sachschaden', ausmass: 'gering', ort: 'Palettenweg 1' },
+  });
+  expect(schaden.ok(), await schaden.text()).toBeTruthy();
   await zumModul(page, id, 'schaeden');
+  await expect(page.getByText('Palettenweg 1').first()).toBeVisible();
   await expect(schadenSuche(page)).toBeVisible();
   return id;
 }

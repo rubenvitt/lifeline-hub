@@ -25,3 +25,13 @@ overrides:
   # Optimierung beim Website-Build), nichts davon in der Seite. Entfällt, sobald svgo css-what
   # >= 8.1 verlangt.
   'css-what@<8.1.0': ^8.1.0
+  # GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr (high, 23.12.2026, alpha rot nach #2324): domutils
+  # <= 4.0.2 rechnet bei tief geschachtelten oder breiten Dokumenten übermäßig lange
+  # (removeSubsets) und vervielfacht Medienobjekte in getFeed. Kette: astro 7.5.1 → svgo 4.1.0 →
+  # css-select 6.0.0 → domutils 3.2.2. Auch die neueste css-select der 6er-Reihe verlangt domutils
+  # ^3, svgo 4.1.0 bleibt bei css-select ^6; ein Heben über die Kette gibt es nicht, und für 3.x
+  # gibt es keinen Fix. BEWUSST EIN MAJOR-SPRUNG: svgo reicht css-select einen eigenen Adapter
+  # für seinen Baum, die Standardfunktionen aus domutils laufen beim SVG-Optimieren nicht. 4 ist
+  # nur noch ESM wie svgo und css-select. Reine Bauzeit (SVG-Optimierung beim Website-Build),
+  # nichts davon in der Seite. Entfällt, sobald svgo eine css-select mit domutils >= 4.1 verlangt.
+  'domutils@<4.1.0': ^4.1.2

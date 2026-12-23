@@ -83,6 +83,13 @@ export interface SegmentOption<W extends string | number> {
   zahl?: number;
   /** Titel und Beschreibung zur Zahl („Lagefeststellungen: 8“); nur mit {@link zahl}. */
   titel?: string;
+  /**
+   * Die Form der Zahl, solange die Zählung aussteht („0“), wie `metaPlatzhalter` am Seitenkopf
+   * (LLH-1463): unsichtbar und nicht angesagt, hält sie die Breite. Sonst wüchse das Segment erst
+   * mit der Zahl, und die Leiste bräche dann um und schöbe die Fläche darunter (ETB, LLH-2640).
+   * Nur ohne {@link zahl}.
+   */
+  zahlPlatzhalter?: string;
 }
 
 /**
@@ -302,6 +309,15 @@ export default function Segmentleiste<W extends string | number>({
                 {o.zahl}
               </span>
             )}
+            {!mitZahl && o.zahlPlatzhalter != null && (
+              <span
+                aria-hidden="true"
+                data-lfh="segment-zahl-platzhalter"
+                style={{ ...monoStil('monoKlein'), visibility: 'hidden' }}
+              >
+                {o.zahlPlatzhalter}
+              </span>
+            )}
             {gesperrt && (
               // Der Grund als Beschreibung — sichtbar trägt ihn der Tooltip.
               <span id={grundBeschreibung} hidden>
@@ -355,6 +371,8 @@ interface SegmentUmschalterProps {
   label: string;
   /** Sichtbare Zahl in Mono hinter dem Wort („101“ bzw. „101 ausgeblendet“), optional. */
   zahl?: string;
+  /** Unsichtbare Form der Zahl, solange sie aussteht; wie `zahlPlatzhalter` der Segmentleiste. */
+  zahlPlatzhalter?: string;
   /** Id einer Beschreibung (die Zahl) für `aria-describedby`. */
   beschreibungId?: string;
   /** Aufgelöste Farbe des 6-px-Punkts; aus gestrichen (zweites Zeichen, WCAG 1.4.1). */
@@ -439,6 +457,7 @@ export function SegmentUmschalter({
   zugaenglicherName,
   label,
   zahl,
+  zahlPlatzhalter,
   beschreibungId,
   punkt,
   style,
@@ -474,6 +493,11 @@ export function SegmentUmschalter({
           )}
           {label}
           {zahl != null && <span style={monoStil('monoFein')}>{zahl}</span>}
+          {zahl == null && zahlPlatzhalter != null && (
+            <span aria-hidden="true" style={{ ...monoStil('monoFein'), visibility: 'hidden' }}>
+              {zahlPlatzhalter}
+            </span>
+          )}
         </button>
       </span>
     </div>
