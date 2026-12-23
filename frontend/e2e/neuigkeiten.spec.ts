@@ -79,7 +79,10 @@ test('nach einem Update: Karte, Punkt und Seite führen zum Lesestand', async ({
   expect(gleicherKanal[0].version, 'die laufende Version steht oben im Archiv').toBe(
     health.version,
   );
-  const vorher = gleicherKanal[1].version;
+  // Vorgänger ist der nächste Eintrag im Archiv, gleich welcher Kanal: auf `beta` hat
+  // `1.0.0-beta.1` keinen Beta-Vorgänger, davor steht das letzte Alpha (Update von Alpha auf
+  // Beta). Die Karte zählt nur Versionen des laufenden Kanals, also wieder eine (LLH-2649).
+  const vorher = eintraege[eintraege.indexOf(gleicherKanal[0]) + 1].version;
 
   setzeLesestand(vorher);
   await anmelden(page);
