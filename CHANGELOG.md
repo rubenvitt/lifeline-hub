@@ -1,3 +1,88 @@
+## [1.0.0-beta.2](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-beta.1...v1.0.0-beta.2) (2026-12-23)
+
+### Wichtige Änderungen
+
+- **Quantensichere Verschlüsselung für Sicherungen, Archive und Geheimnisse:** Neu erzeugte age-Schlüssel sind jetzt hybrid (ML-KEM-768 + X25519). Sie sind am Präfix `age1pq1…` erkennbar.
+- **Klassische Schlüssel laufen aus:** Bisherige Schlüssel gelten noch bis zur Version 1.0.0, lösen aber eine Warnung aus. Betreiber sollten rechtzeitig auf hybride Schlüssel umstellen.
+- **Archive:** Sobald die Organisation einen geprüften quantensicheren Schlüssel besitzt, werden Archive nur noch an quantensichere Schlüssel verschlüsselt.
+- **Neuer Befehl `archiv umschluesseln`:** Er bringt ältere Archivblöcke auf die geprüften Schlüssel der Organisation.
+- **Instanzen:** Sie melden zusätzlich zu ihrem bisherigen Schlüssel einen quantensicheren Schlüssel.
+- **Datenbankmigration:** Dieses Release enthält eine Migration für die neuen Schlüsselinformationen.
+
+### Neu: Startfläche bei leeren Listen
+
+Leere Listen zeigen nicht mehr nur einen Leertext oder leere Spaltenköpfe. Stattdessen erscheint eine Startfläche mit den Wegen, über die sich die Liste füllen lässt.
+
+- Jede Kachel nennt, wie viel dafür bereitsteht. Die erste Kachel ist der Hauptweg. Ist eine Zahl nicht bekannt, steht dort „—“.
+- Fehlt das Schreibrecht, erscheint der Weg gesperrt und mit Begründung. Gilt dieselbe Sperre für alle Wege, steht sie nur einmal darunter.
+- Wege in Module ohne Freigabe werden nicht angezeigt.
+- Solange die Startfläche steht, zeigt der Seitenkopf keine Null.
+- Blendet ein Filter oder Reiter alle Einträge aus, bleibt der bisherige Leertext.
+- Auf schmalen Bildschirmen erscheinen die Kacheln als Zeilen.
+
+### Einsatztagebuch
+
+- Das leere Einsatztagebuch zeigt die Startfläche.
+- Die Filterleiste springt beim Laden nicht mehr. Die Typ-Segmente und „System“ halten ihre Breite schon, bevor die Zahlen da sind. In der kompakten Ansicht schob die Leiste zuvor die Startfläche nach unten.
+
+### Kräfte und Mittel
+
+- **Material:** Die leere Liste bietet „Aus dem Lager disponieren“, „Einheit aus Vorlage bilden“ und „Ad-hoc erfassen“. Ein Band zeigt erwartete Nachforderungen an. Suche, Spaltenköpfe und Nullzähler entfallen, solange nichts erfasst ist.
+- **Fahrzeuge:** Die Startfläche erscheint in der Liste und im FMS-Tableau.
+- **Kräfte-Tafel:** Die leere Tafel zeigt die Startfläche. Gibt es keine Vorlage, steht weiterhin „Einheit ohne Vorlage bilden“ zur Verfügung. Diese Möglichkeit war vorübergehend entfallen.
+- **Personal:** Die Startfläche erscheint in der leeren Personalliste.
+- **Verpflegung:** Die Startfläche erscheint in der leeren Liste. Die Kachel „Einzelnes Zeitfenster anlegen“ ist bewusst anders benannt als der Knopf in der Kopfzeile.
+- **Ablösung:** Die Startfläche erscheint in der Ansicht „Laufend“.
+  - „Schichtplan einlesen“ lässt sich nun auch außerhalb des Schichtplans öffnen.
+  - „Schicht beginnen“ wird nicht mehr angeboten, solange keine Einheit im Einsatz ist, weil dieser Weg ins Leere geführt hätte.
+- **Bereitstellungsräume:** Die Startfläche erscheint in der Liste und beim Direkteinstieg.
+
+### Betroffene und Schäden
+
+- **Betroffene:** Die leere Ansicht „Zeilen“ zeigt die Startfläche mit den Wegen zur Erfassung.
+- **Tiere:** Die Startfläche bietet „Aufgefundenes Tier erfassen“ und „Vermisstes Tier melden“.
+- **Schäden:** „Ersten Schaden erfassen“ erscheint nur, wenn über alle Status hinweg kein Schaden vorhanden ist.
+- **Evakuierung:** „Ersten Bezirk anlegen“ steht in der leeren Bezirkstabelle.
+- **Betreuung und Unfallhilfsstellen:** Beide zeigen leer die Startfläche.
+
+### Kommunikation
+
+- **Meldungen:** Ein leerer Bestand zeigt kein Kennzahlenband voller Nullen mehr. Stattdessen führt „Erste Meldung erfassen“ zum Formular.
+- **Nachforderungen:** „Erste Nachforderung anlegen“ öffnet das Formular unter dem Kopf. Solange es offen ist, steht die Startfläche nicht daneben.
+- **Informationstelefon:** „Ersten Anruf erfassen“ springt in die Erfassungsleiste. Bei leerem Bestand entfallen die Kennzahlen.
+- **Funkplan:** „Ersten Abschnitt anlegen“ führt in die Abschnitte. „Einheit aus Vorlage bilden“ und „Einheit ohne Vorlage bilden“ haben jeweils die Sperre ihres Moduls.
+- **Chat und Lagemeldungen:** Beide zeigen leer die Startfläche.
+
+### Führung
+
+- **Lageberichte:** Die Startfläche bietet die drei Vorlagen als eigene Wege an.
+- **Aufträge, Befehle, Einsatzabschnitte und Gefahren:** Sie zeigen leer die Startfläche.
+- **Erinnerungen:** „Erste Erinnerung anlegen“ öffnet das Formular.
+
+### Dokumente
+
+- Die leere Dokumentenliste zeigt die Startfläche mit den Wegen zum Anlegen.
+
+### Verwaltung
+
+- **Neuigkeiten:** Lange Einträge von Beta-Versionen erscheinen wie bei stabilen Versionen zunächst als Vorschau. Zuvor konnte ein sehr umfangreicher Beta-Eintrag die Seite blockieren.
+
+### Betrieb und Installation
+
+- **Quantensichere Verbindungen:** Die Desktop-Anwendung baut TLS-Verbindungen jetzt mit demselben Kryptografie-Anbieter (aws-lc-rs) auf wie der Server. Vertragsabruf und Updater verhandeln dadurch hybride, quantensichere Schlüsselvereinbarungen (X25519MLKEM768). Der abgekündigte bisherige Anbieter entfällt.
+- **Aktualisierte Bibliotheken:**
+  - Die Anwendungshülle läuft auf Tauri 2.13.
+  - Die Verschlüsselungsbibliothek (age) wurde auf Version 0.13 gehoben. Ein bekannter Sicherheitshinweis dazu trifft damit nicht mehr zu.
+  - Auch Karten- und Zeichenkomponenten, weitere Frontend-Bibliotheken und die Android-Komponenten wurden aktualisiert.
+- **Helfer-App:** Der öffentliche TestFlight-Link der Gruppe „Extern“ wurde aktualisiert. Apple hat der Gruppe beim ersten Beta-Lauf einen neuen Link zugewiesen. Er ist jetzt auf der Einladungsseite, auf der Website und in der Betriebsdokumentation hinterlegt, sodass Einladungen wieder zur richtigen Beta-Teilnahme führen.
+- **Beta-Release-Texte:** Sie beginnen jetzt mit einem Vorspann, der auf die Beta-Einweisung und deren Tabelle „Bekannte Grenzen“ verweist.
+- **TestFlight-Hinweise:** Die Hinweise „Was testen“ werden ohne Bildzeichen und Formatierungsmarken übermittelt. Zuvor lehnte App Store Connect sie ab, wenn sie Warnsymbole enthielten.
+
+### Dokumentation
+
+- Das Anwenderhandbuch beschreibt die Startfläche der oben genannten Listen. Für Material, Fahrzeuge, Einheiten, Personal, Betroffene, Dokumente, Verpflegung, Ablösung, Tiere, Lageberichte und den Funkplan gibt es je einen nummerierten Ablauf für die leere Seite.
+- Die Projektdarstellung nennt als Stand jetzt „Beta für eingewiesene Tester“ statt „Frühe Alpha“.
+
 ## 1.0.0-beta.1 (2026-12-21)
 
 ### ⚠ BREAKING CHANGES
