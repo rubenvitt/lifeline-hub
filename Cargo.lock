@@ -4533,6 +4533,7 @@ dependencies = [
  "age-core",
  "anyhow",
  "argon2",
+ "aws-lc-rs",
  "axum",
  "axum-extra",
  "axum-server",

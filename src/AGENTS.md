@@ -1006,7 +1006,7 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
 ## Backend — Instanzkopplung (LLH-1490)
 
 Zwei Instanzen (ELW und Hub) sprechen nur signiert miteinander; Regeln des Verfahrens in
-[ADR-0034](../docs/architektur/entscheidungen/ADR-0034-maschinen-weisen-sich-mit-schluesselpaar-aus-ausser-beim-einwurf.md),
+[ADR-0192](../docs/architektur/entscheidungen/ADR-0192-maschinen-weisen-sich-mit-schluesselpaar-aus-instanzen-hybrid-ausser-beim-einwurf.md),
 Herleitung in
 `openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md`.
 
@@ -1027,6 +1027,13 @@ Herleitung in
   4 → 6 mit den englischen Wegen (LLH-2053, harter Schnitt in der Alpha, ADR-0097): Zwischen 4
   und 6 geht auch Melden nicht; ein unsigniertes 404 beim Melden oder Einlösen heißt „anderer
   Softwarestand“ (`melden::deute_unsigniert`, `routes::instanz`). Ab 1.0.0 bleibt ein umbenannter Weg als Alias erreichbar.
+- **Instanzen signieren hybrid** (LLH-2653, [ADR-0191](../docs/architektur/entscheidungen/ADR-0191-signaturen-sind-hybrid-ed25519-und-ml-dsa-65.md)):
+  Ed25519 und ML-DSA-65 (`instanz::hybrid`, nur `aws_lc_rs`). Den ML-DSA-Schlüssel des Gegenübers
+  bringt die Meldung (`schluessel_pq`); gespeichert wird nur der erste und nur, wenn die Meldung
+  selbst hybrid mit ihm signiert ist (`signatur::is_pq_beleg`), sonst sperrte eine verlorene
+  Antwort die Kopplung aus. Geprüft wird immer über `KopplungZeile::pruefschluessel()`: kennt die
+  Kopplung den Schlüssel, gilt nur noch hybrid, sonst Übergang. Hybrid gesendet wird ab
+  `gegenueber_protokoll` 7 oder mit bekanntem Schlüssel (`KopplungZeile::is_hybrid`).
 - **Fähigkeit `helfer_vermittlung`** (LLH-2392, ADR-0153): `MeldenAnfrage` nennt sie, die
   erreichte Seite merkt sie in `instanz_kopplung.gegenueber_helfer_vermittlung`. Ohne sie
   antwortet `join` mit 409 `relay_unsupported`. Das `SpiegelPaket` trägt sechs Felder, alle

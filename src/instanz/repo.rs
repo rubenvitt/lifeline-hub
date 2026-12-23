@@ -59,9 +59,32 @@ pub struct KopplungZeile {
     /// Beide Seiten: `LIFELINE_FUEHRUNG` des Gegenübers aus seiner letzten Meldung bzw.
     /// Meldeantwort (LLH-2487); `None` = unbekannt (ein älterer Stand nennt ihn nicht).
     pub gegenueber_fuehrung_an: Option<bool>,
+    /// Beide Seiten: öffentlicher ML-DSA-65-Schlüssel des Gegenübers (Base64url) aus seiner
+    /// Meldung bzw. Meldeantwort (LLH-2653, ADR-0191). Ist er bekannt, gilt von ihm nur noch die
+    /// Hybrid-Signatur.
+    pub gegenueber_schluessel_pq: Option<String>,
 }
 
 impl KopplungZeile {
+    /// Wogegen Anfragen und Antworten des Gegenübers geprüft werden (ADR-0191); `None`, wenn ein
+    /// gespeicherter Schlüssel unlesbar ist.
+    pub fn pruefschluessel(&self) -> Option<super::signatur::Pruefschluessel> {
+        super::signatur::Pruefschluessel::gegenueber(
+            &self.gegenueber_schluessel,
+            self.gegenueber_schluessel_pq.as_deref(),
+        )
+    }
+
+    /// Ob an das Gegenüber hybrid signiert wird: es hat zuletzt mindestens
+    /// [`super::PROTOKOLL_HYBRID`] gemeldet, oder sein ML-DSA-Schlüssel ist schon bekannt (dann
+    /// kann es hybrid prüfen, auch wenn der gemerkte Stand älter ist; LLH-2653).
+    pub fn is_hybrid(&self) -> bool {
+        self.gegenueber_schluessel_pq.is_some()
+            || self
+                .gegenueber_protokoll
+                .is_some_and(|p| p >= i64::from(super::PROTOKOLL_HYBRID))
+    }
+
     pub fn zustand(&self) -> Option<InstanzKopplungZustand> {
         InstanzKopplungZustand::parse(&self.zustand)
     }
@@ -86,7 +109,7 @@ const KOPPLUNG_SPALTEN: &str = "id, gegenueber_kennung, gegenueber_schluessel, g
      gegenueber_datentraeger_verschluesselt, art, tls_zertifikat, tls_zertifikat_gemeldet, \
      gegenueber_hinweise, gegenueber_web_push, gegenueber_ios_push, gegenueber_ios_push_gesperrt_seit, \
      gegenueber_rolle_mitarbeit, gegenueber_helfer_vermittlung, gegenueber_helfer_sichtung, \
-     gegenueber_fuehrung_an";
+     gegenueber_fuehrung_an, gegenueber_schluessel_pq";
 
 /// Eine Org-Zuordnung einer Kopplung.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -378,13 +401,17 @@ pub async fn create_or_renew_kopplung(
         }
         let aktiv = alt.zustand() == Some(InstanzKopplungZustand::Aktiv);
         sqlx::query(
-            "UPDATE instanz_kopplung SET gegenueber_schluessel = ?, gegenueber_name = ?, \
+            "UPDATE instanz_kopplung SET \
+             gegenueber_schluessel_pq = CASE WHEN gegenueber_schluessel = ? \
+                 THEN gegenueber_schluessel_pq ELSE NULL END, \
+             gegenueber_schluessel = ?, gegenueber_name = ?, \
              gegenueber_adresse = ?, gegenueber_softwarestand = ?, gegenueber_protokoll = ?, \
              zustand = CASE WHEN ? THEN zustand ELSE ? END, \
              angebahnt_at = CASE WHEN ? THEN angebahnt_at ELSE ? END, \
              letzter_fehler = NULL, hinweis = NULL, fehlversuche = 0, naechste_meldung_at = NULL, \
              art = ? WHERE id = ?",
         )
+        .bind(g.schluessel_b64)
         .bind(g.schluessel_b64)
         .bind(g.name)
         .bind(adresse)
@@ -720,6 +747,45 @@ pub async fn mark_gesehen(
     .execute(&mut *conn)
     .await?;
     Ok(())
+}
+
+/// Beide Seiten: der ML-DSA-65-Schlüssel des Gegenübers aus seiner Meldung bzw. Meldeantwort
+/// (LLH-2653, ADR-0191). Gespeichert wird nur der erste: Ein anderer unter bestehender Kopplung
+/// gilt nicht (einen neuen Schlüssel bringt nur das Neukoppeln, das ihn mit dem Ed25519-Schlüssel
+/// zurücksetzt). Ein unlesbarer wird übergangen. Liefert, ob er neu gespeichert wurde.
+pub async fn save_schluessel_pq(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    schluessel_pq: Option<&str>,
+) -> Result<bool, AppError> {
+    let Some(text) = schluessel_pq.filter(|t| super::hybrid::parse_oeffentlich(t).is_some()) else {
+        return Ok(false);
+    };
+    let n = sqlx::query(
+        "UPDATE instanz_kopplung SET gegenueber_schluessel_pq = ? \
+         WHERE id = ? AND gegenueber_schluessel_pq IS NULL",
+    )
+    .bind(text)
+    .bind(kopplung_id)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    if n == 0 {
+        let gespeichert: Option<String> = sqlx::query_scalar(
+            "SELECT gegenueber_schluessel_pq FROM instanz_kopplung WHERE id = ?",
+        )
+        .bind(kopplung_id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .flatten();
+        if gespeichert.as_deref().is_some_and(|g| g != text) {
+            tracing::warn!(
+                kopplung = kopplung_id,
+                "Gegenüber nennt einen anderen ML-DSA-Schlüssel; der gespeicherte gilt weiter"
+            );
+        }
+    }
+    Ok(n > 0)
 }
 
 /// Meldende Seite: die Fähigkeiten des Gegenübers aus seiner Meldeantwort (LLH-1495, D4;

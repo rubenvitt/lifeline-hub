@@ -197,6 +197,10 @@ totp-rs = { version = "6", features = ["otpauth", "gen_secret"] }
 # reines Rust und schon im Lockfile (über openidconnect, age, hpke); `hmac`/`hkdf` in der Linie
 # von `sha2 0.11`.
 ed25519-dalek = "3.0"
+# LLH-2653 (ADR-0191): ML-DSA-65 neben Ed25519 für die hybride Instanzsignatur. Direkt dasselbe
+# aws-lc-rs, das rustls als Provider nimmt (kein zweites ML-DSA-Crate, kein zweiter Build von
+# aws-lc-sys); ML-DSA steht seit 1.18 ohne `unstable` in `aws_lc_rs::signature`.
+aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
 # LLH-1652: Referenz-Client des Maschinenzugangs; das Kommando `lifeline-hub zugang` nutzt ihn.
 lifeline-machine-client = { path = "crates/lifeline-machine-client", features = ["http"] }
 # Log und Traces (LLH-2522, `crates/lifeline-telemetry`): OpenTelemetry nur mit

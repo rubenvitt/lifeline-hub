@@ -5,6 +5,7 @@ status: vorgeschlagen
 datum: 2026-12-23
 gilt_fuer:
   - src/instanz/signatur.rs
+  - src/instanz/hybrid.rs
   - src/instanz/identitaet.rs
   - src/instanz/zertifikat.rs
   - src/instanz/code.rs
@@ -16,7 +17,8 @@ gilt_fuer:
   - src-tauri/tauri.conf.json
 herleitung:
   - docs/superpowers/specs/2026-12-23-xqriq2xf-hybride-signaturen-design.md
-  - Zunder LLH-2647 (Prüfung und Entscheidung Ruben 23.12.2026), LLH-2652
+  - docs/superpowers/plans/2026-12-23-adjof1uv-hybride-instanzsignatur.md
+  - Zunder LLH-2647 (Prüfung und Entscheidung Ruben 23.12.2026), LLH-2652, angenommen mit LLH-2656
 ---
 
 # ADR-0191: Signaturen sind hybrid (Ed25519 und ML-DSA-65), der Updater signiert mit SLH-DSA
@@ -27,13 +29,16 @@ herleitung:
   das Kartenmanifest signieren hybrid: Ed25519 und ML-DSA-65 über dieselbe Nachricht
   `"lifeline-hub/hybrid/v1\n" ‖ typ ‖ "\n" ‖ M`; gültig nur, wenn beide Teilsignaturen gelten.
 - MUST: JWS mit Hybrid-Signatur tragen `alg` `EdDSA+ML-DSA-65`; ab 1.0.0 wird `EdDSA` allein
-  abgewiesen. Ersetzt die `alg`-Regeln von ADR-0034 und ADR-0096 ab Annahme dieser ADR.
+  abgewiesen. Für Instanzen gilt das schon über ADR-0192, für `/api/v1/` ersetzt LLH-2654
+  ADR-0096.
 - MUST NOT: Eine Prüfstelle fällt von hybrid auf Ed25519 zurück, sobald sie den Hybridschlüssel
   des Gegenübers kennt.
 - MUST: ML-DSA nur über `aws_lc_rs::signature`; der Server nimmt kein zweites ML-DSA-Crate.
   Ausnahme ist `crates/lifeline-machine-client` als unabhängige Implementierung.
-- MUST: Öffentliche Hybridschlüssel stehen auf dem Wire und in der DB mit Präfix `h1.`; der
-  Fingerabdruck und die Prüfwerte aus dem Einmal-Code decken den ganzen Hybridschlüssel ab.
+- MUST: Den ML-DSA-Schlüssel eines gekoppelten Gegenübers bringt seine Meldung bzw.
+  Meldeantwort (`schluessel_pq`); gespeichert wird nur der erste, und nur wenn sie selbst hybrid
+  mit ihm signiert ist (`signatur::is_pq_beleg`); ein neuer nur mit einer Neukopplung.
+  Fingerabdruck und Prüfwerte des Einmal-Codes bleiben beim Ed25519-Schlüssel.
 - MUST: Der Desktop-Updater prüft Minisign 2 (SLH-DSA-SHA2-128s) gegen den `pubkey` in
   `src-tauri/tauri.conf.json`.
 - SHOULD: Die LAN-Ankündigung bleibt Ed25519 (TXT-Grenze, ADR-0138); Vertrauen entsteht dort
@@ -44,7 +49,7 @@ herleitung:
 ```sh
 verlange 'EdDSA\+ML-DSA-65' 'src/instanz/signatur.rs'
 verlange 'EdDSA\+ML-DSA-65' 'crates/lifeline-machine-client/src/lib.rs'
-verlange 'lifeline-hub/hybrid/v1' 'src/instanz/signatur.rs'
+verlange 'lifeline-hub/hybrid/v1' 'src/instanz/hybrid.rs'
 verlange 'ML_DSA_65' 'crates/karten-katalog/src/signatur.rs'
 verbiete '^ml-dsa' 'Cargo.toml'
 verlange 'minisign2|RW[Q-Z]' 'src-tauri/tauri.conf.json'
@@ -60,7 +65,7 @@ Ed25519 trägt, und umgekehrt.
 
 ## Konsequenzen
 
-Ein JWS wächst auf rund 4,6 KB, ein öffentlicher Schlüssel auf rund 2,7 KB Base64url. Bestehende
+Ein JWS wächst auf rund 4,6 KB, ein öffentlicher ML-DSA-Schlüssel auf rund 2,6 KB Base64url. Bestehende
 Kopplungen und Zugänge reichen den neuen Schlüssel über die alte Strecke nach (LLH-2653, LLH-2654);
 das Manifest bekommt Hülle `format` 2 (LLH-2655), der Updater ein Zwischen-Release (LLH-2656).
 Passkeys bleiben ES256, bis Browser ML-DSA anbieten.

@@ -325,7 +325,7 @@ sequenceDiagram
 ## 6.6a Instanzen koppeln und melden
 
 Zwei Instanzen (etwa ELW und Hub) koppeln sich per Einmal-Code (LLH-1490,
-[ADR-0034](entscheidungen/ADR-0034-maschinen-weisen-sich-mit-schluesselpaar-aus-ausser-beim-einwurf.md)).
+[ADR-0192](entscheidungen/ADR-0192-maschinen-weisen-sich-mit-schluesselpaar-aus-instanzen-hybrid-ausser-beim-einwurf.md)).
 A stellt aus und wird gemeldet, E löst ein und meldet sich; das Protokoll kennt nur diese
 Richtung, nicht Hub und ELW.
 

@@ -1,7 +1,8 @@
 ---
 id: ADR-0034
 titel: Maschinen weisen sich mit eigenem Schlüsselpaar und signierten Anfragen aus, außer beim Einwurf
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0192
 datum: 2026-11-12
 ersetzt: ADR-0014
 gilt_fuer:
