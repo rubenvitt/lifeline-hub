@@ -113,3 +113,7 @@ und `…/desktop-auslieferung/`, Betrieb `docs/betrieb/desktop-app.md`.
   `-p lifeline-desktop`): in einem Zug vereinigte Cargo die Features, der Server liefe mit zwei
   rustls-Providern (Stolperdraht `tls::tests::rcgen_pem_ist_per_rustls_ladbar`). Linux-Runner
   des Rust-Jobs brauchen die GTK-/WebKit-Pakete (`suiten.yml`); `coverage.yml` misst ohne Hülle.
+- **TLS-Provider der Hülle ist aws-lc-rs** wie am Server (LLH-2638, ADR-0190): `main()` setzt ihn
+  vor allem anderen (`tls_provider_setzen`), sonst setzt der Updater beim ersten Abruf `ring`, das
+  keinen hybriden Schlüsseltausch (X25519MLKEM768) kann. `ring` bleibt nur als Abhängigkeit des
+  Updaters im Baum. Der Windows-Bau braucht kein NASM (rustls zieht `prebuilt-nasm` mit).
