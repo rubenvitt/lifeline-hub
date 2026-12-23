@@ -1,3 +1,23 @@
+## [1.0.0-alpha.256](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.255...v1.0.0-alpha.256) (2026-12-23)
+
+### Wichtige Änderungen
+
+- **Neue Protokollversion 7 für die Kopplung von Instanzen:** Gekoppelte Instanzen signieren Anfragen und Antworten jetzt hybrid mit Ed25519 und ML-DSA-65. Instanzen mit älterem Protokollstand erhalten weiterhin die bisherige Signatur, solange kein Schlüssel von ihnen bekannt ist.
+- **Datenbankmigration:** Die Instanz-Identität wird um einen zusätzlichen ML-DSA-Schlüssel erweitert. Die Migration läuft beim Update automatisch. Bestehende Identitäten erhalten den Schlüssel beim Laden.
+- **Erweiterte Schnittstelle:** Die Meldungen beim Abgleich gekoppelter Instanzen enthalten zusätzlich den ML-DSA-Schlüssel der Instanz.
+- **Strengere Prüfung nach dem Hochziehen:** Ist der ML-DSA-Schlüssel einer Gegenstelle einmal bekannt, werden von ihr nur noch hybride Signaturen akzeptiert, und zwar mit beiden Teilen. Ein Rückfall auf die reine Ed25519-Signatur findet nicht statt.
+
+### Kommunikation zwischen Instanzen
+
+- **Hybride Signaturen:** Anfragen und Antworten zwischen gekoppelten Instanzen sind mit einem klassischen und einem Post-Quanten-Verfahren gesichert. Das gilt auch für die Beglaubigung von Zertifikaten.
+- **Kein erneutes Koppeln nötig:** Bestehende Kopplungen stellen sich beim Abgleich selbst auf das hybride Verfahren um.
+- **Übernahme des Schlüssels:** Eine Instanz übernimmt den ML-DSA-Schlüssel der Gegenstelle nur, wenn die zugehörige Meldung selbst hybrid mit diesem Schlüssel signiert ist. Geht eine Antwort verloren, wird dadurch keine Instanz ausgesperrt.
+- **Weiter mit EdDSA:** Maschinenzugang und Webhooks nutzen vorerst weiterhin die bisherige EdDSA-Signatur.
+
+### Verwaltung
+
+- **Instanz-Identität erneuern:** Beim Erneuern der Identität wird auch der neue ML-DSA-Schlüssel neu erzeugt.
+
 ## [1.0.0-alpha.255](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.254...v1.0.0-alpha.255) (2026-12-23)
 
 ### Lagekarte
