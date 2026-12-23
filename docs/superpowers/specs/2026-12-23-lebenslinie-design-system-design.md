@@ -193,6 +193,29 @@ Hier reißt der Faden heute, und hier liegt ein Teil des Gewinns:
 
 Container Queries, Subgrid, `:has()`, `dialog` und `inert` dürfen vorausgesetzt werden, Untergrenze iOS 17.4. Anchor Positioning und `light-dark()` nicht. Der heutige Aufbau bleibt: React, TanStack Query, generierte Typen, Druck über den Browser.
 
+### 5.7 Was der Prototyp gegenüber den Ansichtsdateien geändert hat
+
+Beim Bauen zeigte sich an einigen Stellen ein besserer Weg. Für diese Punkte gilt der Prototyp, nicht die Datei unter `ansichten/`:
+
+| Ansicht | Jetzt |
+| --- | --- |
+| Aufträge | am Führungsplatz vier Spalten: Erteilt, Quittiert, Vollzogen, Abgenommen. Die Taste sitzt im fehlenden Schritt. Tablet und Handy behalten die Gruppen nach fehlendem Schritt, oben „Auftrag fehlt“ |
+| Lagebesprechung | vier Schritte, Punkt für Punkt mit einem Feld für den Entschluss |
+| Übergabe | drei Schritte: Vorbereiten, Punkte übernehmen, Abschluss |
+| Fahrzeuge | Liste und Tableau umschaltbar. Im Tableau hat jedes Fahrzeug eine Zeile mit den Tasten 1 bis 8, in fester Reihenfolge |
+| Material | geordnet nach „Geht aus oder fehlt“ und „Vorrat“, nach Ort über „Mehr“ |
+| Nachforderungen | vier Schritte mit Uhrzeit in gleich breiten Spalten |
+| Bereitstellung | Spalten Kommt, Da, Abgerufen; der Raum wird oben gewählt |
+| Ablösung | geplant, angeordnet, abgelöst; Bahnen nach Fälligkeit |
+| Evakuierung | die Straße mit ihren Hausnummern statt Zeilen je Bezirk |
+| Gefahren | Wörter statt Buchstaben, dazu eine Spalte Gerät: 67 Felder. Eine Stufe gilt erst mit der Taste, weil sie in die Lage eingeht |
+| Schäden | „Noch bei niemandem“ und „Bei Dritten“ mit Rückmeldefrist |
+| Vermisste | nach dem Fund die Folgeschritte: Suche beenden, Angehörige verständigen |
+| Lagekarte | Finger und Handschuh setzen mit festem Fadenkreuz in der Mitte, die Maus mit einem Klick |
+| Fernmeldewesen | Funkplan als Tabelle mit einem Strang je Sprechgruppe, Kommunikationsplan als Tabelle |
+
+**Im Prototyp vereinfacht, im Produkt wie bisher.** Wer baut, darf aus dem Fehlen hier nichts ableiten: der Grund beim Wieder-Öffnen eines Einsatzes, die getrennten Rechte für Vorschlagen und Bestätigen bei Vermissten, Stornieren und Abschließen ohne Übergabe bei Schäden, Mengen berichtigen beim Material, einzelne Kräfte ablösen, Verteiler und Namensprüfung bei Lageberichten, mehrere Dateien auf einmal, Ziehen als zweiter Weg.
+
 ## 6. Aufgelöste Widersprüche
 
 Gilt vor `ansichten/`, `regeln/` und `bausteine.md`.
@@ -251,6 +274,9 @@ In dieser Reihenfolge, jeweils vor der Seite, die es braucht:
 4. Rückwege für Quittung, Vollzug, Abnahme und Übergabe eines Schadens.
 5. Die Übergabe einer Stelle als Datensatz.
 6. Zeitzone des Einsatzes für gekoppelte Geräte.
+7. Erinnerungen ändern statt löschen und neu anlegen.
+8. Bei Schäden Rückmeldefrist und der Stand „in Arbeit“.
+9. Gekochte und ausgegebene Mengen je Stelle, sonst kann die Verpflegung nicht sagen, was fehlt.
 
 Solange ein Rückweg fehlt, zeigt die Seite kein „Zurücknehmen“, sondern fragt vorher.
 
@@ -331,3 +357,6 @@ Nicht Teil dieser Freigabe, mit Annahme bleibt alles wie heute: PDF vom Server, 
 - Farben sind gerechnet, nicht in Sonne oder dunklem Fahrzeug angesehen; die Vorleseprobe der Kennungen am Funk steht aus.
 - Dass 35 Bausteine reichen, ist aus Texten und Prototyp geschlossen. Beleg wird Etappe 2.
 - Die Griffe sind gezählt, nicht gestoppt.
+- Welche Gefahr für Gerät zutrifft (67 Felder), ist fachlich zu prüfen.
+- Der Prototyp füllt Lücken der Übungslage mit erfundenen Angaben (Zeiten, Mengen, Orte). Sie sind keine Vorgabe.
+- Die Bildmessung lief über alle Ansichten in Chromium, nicht auf echten Tablets und Handys.

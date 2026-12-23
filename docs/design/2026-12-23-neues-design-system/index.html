@@ -1,65 +1,69 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>Lebenslinie Design System</title>
-<meta name="claude:search" content="Vorschlag für ein neues Design System der Einsatzführung Lifeline Hub. Oben ein bedienbarer Prototyp mit Überblick, Einsatztagebuch, Kräften und Betroffenen in drei Lichtstufen und auf vier Geräten, dazu der Vergleich mit heute. Darunter Befunde, sechs Regeln, Bausteine, Farben, Schrift, Umstellung und offene Entscheidungen. Nachtblau, weiße Tasten, eine Zeitlinie mit Ausschlägen.">
+<meta name="claude:search" content="Entwurf für ein neues Design System der Einsatzführung Lifeline Hub. Oben ein bedienbarer Prototyp mit allen Modulen, Verwaltung, gekoppelten Geräten und Lagemonitor in drei Lichtstufen, mit Maus, Finger und Handschuh, dazu der Vergleich mit heute. Darunter Verzeichnis aller Ansichten, Regeln, Seitenformen, Farben, Schrift, Umstellung und offene Entscheidungen. Nachtblau, weiße Tasten, eine Zeitlinie mit Ausschlägen.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="app.css"><link rel="stylesheet" href="seite.css"></head>
 <body class="sys h-maus l-tag">
 <header class="auf"><div class="band">
 <h1>Lebenslinie</h1>
-<p>Ein neues Design System für Lifeline Hub. Jede Seite steht auf derselben Zeitlinie, sagt zuerst, was zu tun ist, und zeigt Farbe nur dort, wo die Lage sie braucht. Der Prototyp lässt sich bedienen: quittieren, eintragen, Personen erfassen. „Heute zeigen“ legt die jetzige Ansicht darüber.</p>
+<p>Das neue Design System für Lifeline Hub, jetzt für alle Ansichten. Jede Seite sagt zuerst, was zu tun ist, und zeigt Farbe nur dort, wo die Lage sie braucht. Der Prototyp lässt sich bedienen: Platz geben, eintragen, ablösen, ausgeben, einlesen.</p>
 <div class="steuer" role="group" aria-label="Prototyp einstellen">
 <div class="wahl" role="group" aria-label="Gerät"><button data-steuer="geraet:wagen">Führungswagen</button><button data-steuer="geraet:tablet">Tablet, Handschuh</button><button data-steuer="geraet:handy">Handy</button><button data-steuer="geraet:wand">Lagemonitor</button></div>
 <div class="wahl" role="group" aria-label="Licht"><button data-steuer="licht:tag">Tag</button><button data-steuer="licht:daemmerung">Dämmerung</button><button data-steuer="licht:nacht">Nacht</button></div>
-<button class="taste vgl" data-steuer="vergleich:true">Heute zeigen</button></div></div></header>
+<div class="reihe rechtsb"><button class="taste" data-steuer="netz">Ohne Netz</button><button class="taste vgl" data-steuer="vergleich">Heute zeigen</button></div></div></div></header>
 <main>
-<section class="schau"><div class="halt"><div id="buehne"><div id="app"></div><img id="vorher" hidden alt=""></div></div><p class="klein">Übungsdaten „Starkregen Musterstadt“ aus der Demo der App. Lage und Kommunikation sind im Prototyp nicht gebaut, die Lagekarte ist nicht Teil dieses Entwurfs.</p></section>
+<section class="schau"><div class="halt"><div id="buehne"><div id="app"></div><img id="vorher" hidden alt=""></div></div><p class="klein" id="wo" aria-live="polite"></p></section>
 
-<section class="band" id="befund"><h2>Was heute bricht</h2>
-<p class="vor">Geprüft wurden der Code, die laufende App, die Aufgabenhistorie und die Fachpraxis. Die Schwächen sind keine Einzelfehler. Sie entstehen aus dem System, deshalb kamen sie nach jedem Umbau wieder.</p>
-<div class="befunde" id="befunde"></div></section>
+<section class="band" id="verzeichnis"><h2>Alle Ansichten</h2>
+<p class="vor">Ein Klick öffnet die Ansicht oben im Prototyp. Daneben steht ihre Seitenform.</p>
+<div class="verz" id="verz"></div></section>
 
 <section class="voll"><div class="band"><h2>Sechs Regeln</h2>
-<p class="vor">Heute gelten rund 2.000 Zeilen Gestaltungsregeln und 88 Wächtertests. Diese sechs Sätze sollen den größten Teil davon überflüssig machen, weil der Baustein die Regel trägt und nicht der Text.</p>
+<p class="vor">Heute halten rund 2.000 Zeilen Text und 88 Wächtertests die Gestaltung zusammen. Künftig trägt der Baustein die Regel. Übrig bleiben diese sechs Sätze und 33 kurze Schärfungen im Design-Dokument.</p>
 <ol class="regeln" id="regeln"></ol></div></section>
 
+<section class="band"><h2>Vierzehn Seitenformen</h2>
+<p class="vor">Zwischen einzelnem Baustein und ganzer Seite war bisher nichts vorgegeben, deshalb sah jede Seite anders aus. Jetzt entscheidet die Frage, die eine Ansicht beantwortet, über ihren Aufbau.</p>
+<div class="formen" id="formen"></div></section>
+
+<section class="voll"><div class="band" id="befund"><h2>Was heute bricht</h2>
+<p class="vor">Geprüft am Code, an der laufenden App und an der Aufgabenhistorie.</p>
+<div class="befunde" id="befunde"></div></div></section>
+
 <section class="band"><h2>Ein Ding, vier Größen</h2>
-<p class="vor">Eine Einheit ist überall dieselbe Einheit: gleiches Zeichen, gleicher Name, gleiche Stelle für Stärke und Stand. Wer sie einmal erkennt, erkennt sie im Tagebuch, auf der Tafel und am Lagemonitor. Dasselbe gilt für Fahrzeug, betroffene Person, Auftrag, Meldung, Stelle und Schaden.</p>
+<p class="vor">Eine Einheit ist überall dieselbe: gleiches Zeichen, gleicher Name, gleiche Stelle für Stärke und Stand. Dasselbe gilt für Fahrzeug, Person, Auftrag, Meldung, Stelle und Schaden.</p>
 <div class="groessen" id="groessen"></div></section>
 
 <section class="band"><h2>Drei Lichter</h2>
-<p class="vor">Nachtbetrieb bleibt die Vorgabe, wird aber geteilt. Dämmerung ist das neue Nachtblau für den beleuchteten Führungsraum. Nacht senkt alles ab, auch Weiß und Rot, für die Arbeit im Dunkeln. Tag ist für Fenster und Sonne.</p>
+<p class="vor">Dämmerung ist die Vorgabe für den beleuchteten Führungsraum. Nacht senkt alles ab, auch Weiß und Rot. Tag ist für Fenster und Sonne. Sichtungsfarben und taktische Zeichen bleiben in jedem Licht gleich.</p>
 <div class="lichter" id="lichter"></div>
 <p class="klein" id="kontrast"></p></section>
 
-<section class="band"><h2>Eine Schrift statt neun Schnitten</h2>
-<div class="schrift"><div><p class="t5 fett" style="margin:0">Musterstadt 83-1</p><p class="t5 eng" style="margin:8px 0 0">Il1 0O 1/4/14//19</p></div>
-<div><p>DINish folgt der DIN 1451, der Schrift auf Schildern und Fahrzeugen. Ihre Ziffern sind gleich breit, l und I sind unterscheidbar, und sie wird auf Wunsch schmaler. Damit entfällt die zweite Schrift für Zahlen, und mit ihr die Regeln, wann welche gilt.</p>
-<p>Eine Datei mit 36 KB ersetzt neun mit zusammen 165 KB. Zeichen für erweitertes Latein kommen noch dazu. Lizenz OFL, liegt lokal, läuft ohne Netz.</p></div></div>
+<section class="band"><h2>Eine Schrift, eine Ausnahme</h2>
+<div class="schrift"><div><p class="t5 fett" style="margin:0">Musterstadt <span class="kn">83-1</span></p><p class="t5 kn" style="margin:8px 0 0">R-010 O0 Il1</p></div>
+<div><p>DINish folgt der DIN 1451, der Schrift auf Schildern und Fahrzeugen. Eine Datei mit 36 KB ersetzt neun mit zusammen 165 KB.</p>
+<p>Nur Kennungen stehen in fester Breite, denn in DINish sehen 0 und O gleich aus. Am Funk wäre das ein Fehler. Dafür reicht ein Teilschnitt von JetBrains Mono mit 13 KB. Beide Schriften sind frei (OFL) und laufen ohne Netz.</p></div></div>
 <div class="stufen" id="stufen"></div></section>
 
-<section class="voll"><div class="band"><h2>19 Grundbausteine</h2>
-<p class="vor">Heute stehen 44 Bausteine im Instrumentenkasten und 89 weitere Komponenten daneben, allein neun Arten von Paneel. Fachwerkzeuge wie Körperschema, Wasserfall oder Geheimfeld bleiben und werden aus diesen Teilen gebaut.</p>
-<dl class="bausteine" id="bausteine"></dl></div></section>
-
-<section class="band"><h2>Was bleibt, was geht</h2><div class="bleibt">
-<div><h3>Bleibt</h3><ul><li>Sichtungsfarben nach BBK und taktische Zeichen nach DV 102, nie umgefärbt</li><li>Rot bedient nichts, Farbe steht nie ohne Wort, Zahl oder Form</li><li>Übung immer an Band und Wort erkennbar</li><li>Ziele von 72 px mit Handschuh</li><li>Gerechnete Kontraste: Text am Tag mindestens 7 : 1, sonst mindestens 5 : 1, Kanten und Flächen mindestens 3 : 1</li><li>Harte Ecken, wie am 3. Dezember entschieden</li><li>Bearbeiten in der Ansicht, Rückfrage statt Verbot, Vollbild für Karte und Tagebuch</li></ul></div>
-<div><h3>Geht</h3><ul><li>Kategorienleiste und Modulspalte, zusammen 298 px breit</li><li>Blau für Bedienung, Verweis, Auswahl und Meldung zugleich</li><li>Grün für „in Ordnung“. Ruhe braucht keine Farbe</li><li>Farbige Kanten je Eintragsart im Tagebuch</li><li>Gesperrte Versalien als Überschrift, 11 px klein und blass</li><li>Haarlinien um jedes Paneel</li><li>JetBrains Mono, Archivo und Archivo Narrow auf dem Schirm</li></ul></div></div></section>
+<section class="voll"><div class="band"><h2>Was sich an bisherigen Entscheidungen ändert</h2><div class="bleibt">
+<div><h3>Bleibt</h3><ul><li>Sichtungsfarben nach BBK, taktische Zeichen nach DV 102</li><li>Keine Personenakte ohne „Akte öffnen“, keine Namen im Tagebuch und auf der Wand</li><li>Tagebuch unveränderlich, Rücknahme durch zweiten Eintrag</li><li>72 px mit Handschuh, dazu jetzt 16 px Abstand</li><li>Vormerken ohne Netz, Übung immer erkennbar</li><li>Lesbarkeit: Text mindestens 7 : 1, nachts 5 : 1, Kanten 3 : 1</li></ul></div>
+<div><h3>Ändert sich</h3><ul><li>Harte Ecken vom 3. Dezember: Rund ist jetzt die Taste, eckig die Auskunft</li><li>Navigation oben statt links, am Handy unten</li><li>Weiße Haupttaste statt blauer, Rot nie auf Tasten, Grün für „in Ordnung“ entfällt</li><li>Kein Fenster über der Seite; von 309 Stellen bleiben sechs</li><li>Eine Taste zeigt, was sie tut, statt „Speichern“ und „OK“</li><li>„Ich übernehme das“: Alarm, Meldung und offene Sache haben jemanden, oder sie rufen</li></ul></div></div></div></section>
 
 <section class="band"><h2>Der Weg dorthin</h2>
-<p class="vor">Die Schrift darf nicht für alle Seiten auf einmal wechseln. Daran ist der Anlauf vom 17. November gescheitert: rund 30 Layouttests waren rot, weil die Seiten auf den Pixel gerechnet sind. Deshalb wandert jede Seite einzeln und ganz.</p>
-<ol class="weg-liste"><li><h3>Fundament daneben stellen</h3><p>Neue Farben, Schrift und 19 Bausteine in einem eigenen Ordner, mit eigener Kennung an der Seite. antd bleibt als Motor für Auswahl, Datum und Dialog, ist aber nur noch in den Bausteinen sichtbar.</p></li>
-<li><h3>Rahmen und Kräfte</h3><p>Kopf, Lebenslinie und Schreibzeile, dazu die Seite, die am häufigsten umgebaut wurde. Trägt das System hier auf Führungswagen, Tablet mit Handschuh und Handy, trägt es überall. Wenn nicht, ist nur eine Seite verloren.</p></li>
-<li><h3>Überblick, Tagebuch, Betroffene</h3><p>Danach arbeitet eine Führungsstelle den ganzen Tag im neuen System. Ein Schalter im Benutzermenü führt zurück, solange beide bestehen.</p></li>
-<li><h3>Übrige Module, dann löschen</h3><p>Mit jeder umgezogenen Seite fallen alte Bausteine, Regeln und Wächter weg. Fertig ist es erst, wenn der alte Ordner leer ist.</p></li></ol></section>
+<p class="vor">Das neue System entsteht neben dem alten, und jede Seite wandert einzeln und ganz. Der Wechsel für alle Seiten auf einmal ist am 17. November schon bei der Schrift gescheitert.</p>
+<ol class="weg-liste"><li><h3>Fundament</h3><p>Farben, Schrift, Maße in einer Datei, dazu die Bausteine der Kräfteseite. Niemand sieht einen Unterschied.</p></li>
+<li><h3>Rahmen und Kräfte</h3><p>Trägt es hier auf Führungswagen, Tablet mit Handschuh und Handy, trägt es überall. Wenn nicht, ist eine Seite verloren.</p></li>
+<li><h3>Überblick, Tagebuch, Betroffene</h3><p>Danach arbeitet eine Führungsstelle den ganzen Tag im Neuen. Vorher probieren es Leute aus der Bereitschaft.</p></li>
+<li><h3>Übrige Module, dann löschen</h3><p>Fertig ist es, wenn der alte Ordner leer ist.</p></li></ol></section>
 
-<section class="band"><h2>Was noch fehlt</h2><div class="bleibt">
-<div><h3>Noch nicht entworfen</h3><ul><li>Übergabe: was seit der letzten Ablösung geschah, was offen und was zurückgestellt ist</li><li>Tageswechsel im Tagebuch und auf der Linie</li><li>Meldeweg und Verfasser je Eintrag</li><li>Lagekarte, Kommunikation, Druck</li></ul></div>
-<div><h3>Noch nicht belegt</h3><ul><li>Kein Mensch hat den Entwurf im Einsatz oder in einer Übung bedient</li><li>Die Farben sind gerechnet, aber nicht im dunklen Führungswagen und nicht in der Sonne angesehen</li><li>Mit Handschuh passen am Tablet nur wenige Handlungen auf einmal ins Bild</li></ul></div></div></section>
-
-<section class="voll"><div class="band"><h2>Drei Entscheidungen</h2><div class="fragen3" id="entscheidung">
-<div><h3>Trägt die Richtung?</h3><p>Nachtblau statt Schwarz, weiße Tasten statt blauer. Das ändert das Gesicht der App am stärksten und ist der Kern des Entwurfs.</p><p><b>Empfehlung:</b> ja. Damit wird Farbe wieder zum Signal.</p></div>
-<div><h3>Navigation nach oben?</h3><p>Bereiche und Module stehen als Wörter über der Seite statt links. Das gibt 298 px Breite zurück, nimmt aber den Modulen ihre Erklärzeile und den Zählern ihren festen Platz.</p><p><b>Empfehlung:</b> ja. Am Handy liegen die Bereiche unten am Daumen.</p></div>
-<div><h3>Ecken hart oder weich?</h3><p>Hart war die Entscheidung vom 3. Dezember. Das neue System hängt nicht daran, weil Bedienbares an der Unterkante erkennbar ist.</p><div class="wahl" role="group" aria-label="Ecken im Prototyp"><button data-ecke="0" aria-pressed="true">Hart</button><button data-ecke="5px" aria-pressed="false">Weich</button></div><p><b>Empfehlung:</b> hart lassen.</p></div></div></div></section>
+<section class="voll"><div class="band"><h2>Fünf Entscheidungen</h2>
+<p class="vor">Der Prototyp zeigt jeweils die Empfehlung.</p><div class="fragen3" id="entscheidung">
+<div><h3>Module zusammenlegen?</h3><p>Einheiten und Personal werden Kräfte, das FMS-Tableau eine Sicht der Fahrzeuge, Lagemeldungen eine Frage in den Meldungen, Erinnerungen Teil der Termine.</p><p><b>Empfehlung:</b> ja. Alte Adressen führen an den neuen Ort.</p></div>
+<div><h3>Rot und Gelb neu verteilen?</h3><p>Sprechwunsch wird rot, denn dort wartet jemand. Ein ausgefallenes Fahrzeug und eine unterbesetzte Schicht werden gelb.</p><p><b>Empfehlung:</b> ja.</p></div>
+<div><h3>„Ich übernehme das“ einführen?</h3><p>Der Erste gewinnt. Tut sich 15 Minuten nichts, ruft die Sache wieder. Dafür braucht der Server einen neuen Datensatz.</p><p><b>Empfehlung:</b> ja.</p></div>
+<div><h3>Freigegebenes ablösen?</h3><p>Das Sichtungsraster vom 3. Dezember, die Wettertabelle vom 4. Dezember und der Lageplan der Hilfsstelle als erste Sicht.</p><p><b>Empfehlung:</b> ja. Der Lageplan bleibt als zweite Sicht.</p></div>
+<div><h3>Sichten mit zwei Griffen?</h3><p>Erst die Kategorie, dann „R-009 auf SK I sichten“. Ein Griff wäre schneller, aber ein Fehlgriff geht sofort an andere.</p><p><b>Empfehlung:</b> zwei.</p></div>
+<div><h3>Was noch niemand geprüft hat</h3><p>Kein Mensch hat den Entwurf im Einsatz oder in einer Übung bedient. Farben sind gerechnet, nicht in Sonne oder dunklem Fahrzeug angesehen.</p></div></div></div></section>
 </main>
-<script src="zeichen.js"></script><script src="app.js"></script><script src="seite.js"></script>
+<script src="proto/zeichen.js"></script><script src="proto/teile.js"></script><script src="proto/daten.js"></script><script src="proto/rahmen.js"></script><script src="proto/a-kern.js"></script><script src="proto/a-termine.js"></script><script src="proto/a-fuehrung.js"></script><script src="proto/a-fahrzeuge.js"></script><script src="proto/a-versorgung.js"></script><script src="proto/a-hilfe.js"></script><script src="proto/a-schaeden.js"></script><script src="proto/a-karte.js"></script><script src="proto/a-berichte.js"></script><script src="proto/a-funk.js"></script><script src="proto/a-verwaltung.js"></script><script src="seite.js"></script>
 </body></html>

@@ -1,32 +1,33 @@
 # Neues Design System „Lebenslinie“
 
-**Stand 23.12.2026: Vorschlag, nicht freigegeben.** Kein Produktcode hängt daran. `index.html` im
-Browser öffnen: oben ein bedienbarer Prototyp mit Übungsdaten, darunter Befunde, Regeln, Bausteine,
-Umstellung und die drei offenen Entscheidungen.
+**Stand 23.12.2026: Entwurf, nicht freigegeben.** Kein Produktcode hängt daran. Bis zur Freigabe
+gelten die Gestaltungsregeln in `frontend/AGENTS.md` unverändert.
 
-## Warum
+**Maßgeblich ist das Design-Dokument:**
+[`docs/superpowers/specs/2026-12-23-lebenslinie-design-system-design.md`](../../superpowers/specs/2026-12-23-lebenslinie-design-system-design.md).
+Wo eine Datei hier etwas anderes sagt, gilt das Dokument.
 
-Die Schwächen des heutigen Systems sind keine Einzelfehler. Hierarchie, Farbe und Bedienbarkeit
-stehen in Regeltexten statt in Bausteinen, deshalb kamen dieselben Klagen nach jedem Umbau wieder
-(zuletzt Kräfteseite, LLH-2241).
+## Ansehen
 
-## Geprüfte Wege
-
-| Weg | Dafür | Dagegen |
-| --- | --- | --- |
-| Heutiges System weiter feilen | kein Umzug | die Ursachen bleiben: 53 Farbbedeutungen, 9 Arten von Paneel, 240 KB Regeltext |
-| **Neu daneben, Seite für Seite (Empfehlung)** | jede Seite ist einzeln prüfbar und rücknehmbar | eine Zeit lang bestehen zwei Systeme |
-| Alles auf einmal | keine Übergangszeit | der Schriftwechsel vom 17.11. scheiterte genau so an rund 30 Layouttests |
+`index.html` im Browser öffnen: oben der bedienbare Prototyp mit Übungsdaten, darunter das
+Verzeichnis aller Ansichten, Regeln, Seitenformen, Farben, Schrift, Umstellung und die offenen
+Entscheidungen.
 
 ## Dateien
 
-- `app.css`, `app.js`: der Prototyp. Er ist Wegwerf-Code, keine Vorlage für `frontend/`.
-- `seite.css`, `seite.js`, `index.html`: die Präsentation.
-- `zeichen.js`: taktische Zeichen aus `@einsatzzeichen/core` 7.0.0 (MIT).
-- `dinish.woff2`: Teilschnitt der Schrift DINish, Lizenz OFL in `dinish-OFL.txt`.
-- `bilder/`: heutige Ansichten aus `docs/anwender/bilder/` und eigene Aufnahmen der laufenden App (Demo-Daten).
+| Pfad | Inhalt |
+| --- | --- |
+| `ansichten/01` bis `17` | je Bereich: Bestand heute, Schwächen, Entwurf, Begründung. Unabhängig voneinander entstanden, deshalb an einzelnen Stellen widersprüchlich |
+| `regeln/a` bis `g` | jede heutige Gestaltungs- und Bedienregel mit Urteil: bleibt, wandert in einen Baustein, entfällt |
+| `bausteine.md` | 14 Seitenformen, 35 Bausteine, Form und Haupttaste je Ansicht |
+| `ablaeufe.md` | sechs Einsatzabläufe über mehrere Ansichten, Griffe heute und neu |
+| `abdeckung.md` | welche Route und welches Fenster wo behandelt ist |
+| `grundlagen/` | Einsatzbedingungen mit Fundstellen, Blick auf andere Anwendungen und Browsertechnik |
+| `app.css`, `proto/` | der Prototyp, Wegwerf-Code und keine Vorlage für `frontend/`. Aufbau und Prüfstand: `proto/BAUEN.md` |
+| `index.html`, `seite.css`, `seite.js` | die Präsentation |
+| `bilder/` | heutige Ansichten aus `docs/anwender/bilder/` (`heute-*`) und eigene Aufnahmen der laufenden App mit Demo-Daten (`h-*`) |
+| `dinish.woff2`, `mono.woff2` | Teilschnitte von DINish und JetBrains Mono, beide OFL (`dinish-OFL.txt`, `mono-OFL.txt`) |
+| `proto/zeichen.js` | taktische Zeichen aus `@einsatzzeichen/core` 7.0.0 (MIT) |
 
-## Nächster Schritt
-
-Nach der Freigabe entsteht das Design-Doc unter `docs/superpowers/specs/`, danach der Plan. Bis dahin
-gelten die Gestaltungsregeln in `frontend/AGENTS.md` unverändert.
+Einige Dateien nennen als Beleg Bilder unter `shots/` oder `rundgang/`. Das sind Aufnahmen eines
+Rundgangs durch die laufende App mit Demo-Daten; sie liegen nicht im Repo.

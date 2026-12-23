@@ -30,3 +30,10 @@ main p{text-wrap:pretty}.vor{max-width:68ch;margin:0 0 36px;font-size:18px}
 @media(max-width:900px){.auf .band,.schrift,.groessen,.bleibt,.fragen3{grid-template-columns:1fr}.weg-liste{grid-template-columns:1fr 1fr}.weg-liste li:nth-child(even)::before{right:0}.vgl{margin-left:0}}
 @media(max-width:620px){.lichter,.weg-liste{grid-template-columns:1fr}.weg-liste li::before{right:0}.schau{padding-inline:0}.schau .klein{padding-inline:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.rechtsb{margin-left:auto;gap:10px}.rechtsb .taste[aria-pressed=true]{background:var(--taste);color:var(--auftaste)}.rechtsb .taste:disabled{visibility:hidden}
+.verz{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:36px 40px}.verz ul{list-style:none;margin:0;padding:0}.verz li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--fuge)}.verz li span{color:var(--neben);font-size:15px;text-align:right}
+.formen{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:30px 36px}.formen p{margin:0 0 8px}
+.platz.still{position:static;height:auto;border:0;animation:none}.platz.still .innen{overflow:visible}
+.fragen3{gap:36px 40px}
+.groessen ul{list-style:none;margin:0;padding:0}.groessen p{margin:0}.groessen .platz h3,.groessen .block h4{margin:0}.groessen .gruppe>header h3{margin:0}
