@@ -538,6 +538,7 @@ use utoipa::OpenApi;
         crate::org::modul_einstellung::OrgModulEinstellung,
         crate::org::aufbewahrung_kategorie::KategorieVorgabe,
         crate::org::archiv_empfaenger::ArchivEmpfaengerAnzeige,
+        crate::age_schluessel::Sorte,
         crate::org::archiv_empfaenger::NeuerArchivEmpfaenger,
         crate::org::einstellungen::OrgEinstellungenHinweis,
         crate::person::AbgleichStatus,

@@ -3,7 +3,7 @@ import { Alert, App, Button, Form, Input, Modal, Spin } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconHaken, IconKreuz, IconPlus } from '../../icons';
 import AdminPage from '../../components/AdminPage';
-import { Feld, monoStil, Paneel, useRollen, schriftStil } from '../../components/instrument';
+import { Feld, Marke, monoStil, Paneel, useRollen, schriftStil } from '../../components/instrument';
 import { Liste, ListenEintrag, ListenEintragMeta } from '../../components/Liste';
 import type { WeitereAktionen } from '../../components/Datensicht';
 import { ZeilenMenueAusloeser } from '../../components/ZeilenMenueAusloeser';
@@ -48,6 +48,15 @@ function probeZustand(s: ArchivEmpfaengerAnzeige, zeit: (wert: string) => string
     : s.gesperrt
       ? 'Probe gesperrt'
       : 'Probe offen';
+}
+
+/**
+ * Marke der Sorte (LLH-2638, ADR-0190): nur klassische Schlüssel tragen eine; „nicht genutzt“,
+ * wenn die Org einen geprüften pq-Schlüssel hat und neue Archive deshalb nur an pq gehen.
+ */
+export function sortenMarke(s: ArchivEmpfaengerAnzeige): string | null {
+  if (s.sorte === 'pq') return null;
+  return s.geprueft_at != null && !s.genutzt ? 'Klassisch · nicht genutzt' : 'Klassisch';
 }
 
 /** Zustandszeile eines Schlüssels, rein und exportiert für den Test. */
@@ -120,6 +129,8 @@ export default function ArchivSchluessel() {
 
   const schluessel = liste.data ?? [];
   const geprueft = schluessel.filter((s) => s.geprueft_at != null).length;
+  // An so viele Schlüssel gehen neue Archive: ohne klassische, sobald ein pq-Schlüssel geprüft ist.
+  const genutzt = schluessel.filter((s) => s.genutzt).length;
   const zeit = (wert: string) => zeitKurz(wert, konv);
 
   /** Aktionen eines Schlüssels, EINE Quelle für ⋮ und Kontextmenü (LLH-1599, design.md D3). */
@@ -169,14 +180,14 @@ export default function ArchivSchluessel() {
       }
       hinweis={<SeitenHinweise rechteFehlt={!istAdmin} rechteText={NUR_ADMIN} />}
     >
-      {istAdmin && liste.isSuccess && geprueft < 2 && (
+      {istAdmin && liste.isSuccess && genutzt < 2 && (
         <Alert
           type="warning"
           showIcon
           data-lfh="archiv-schluessel-warnung"
           style={{ marginBlockEnd: token.marginSM }}
           title={
-            geprueft === 0 ? 'Ohne geprüften Schlüssel kein Archiv' : 'Nur ein geprüfter Schlüssel'
+            genutzt === 0 ? 'Ohne geprüften Schlüssel kein Archiv' : 'Nur ein geprüfter Schlüssel'
           }
         />
       )}
@@ -205,7 +216,14 @@ export default function ArchivSchluessel() {
                   }
                 >
                   <ListenEintragMeta
-                    title={<span data-lfh="archiv-schluessel-titel">{s.bezeichnung}</span>}
+                    title={
+                      <span style={{ display: 'inline-flex', gap: token.marginXS }}>
+                        <span data-lfh="archiv-schluessel-titel">{s.bezeichnung}</span>
+                        {sortenMarke(s) && (
+                          <Marke data-lfh="archiv-schluessel-sorte">{sortenMarke(s)}</Marke>
+                        )}
+                      </span>
+                    }
                     description={
                       <span
                         style={{
@@ -263,11 +281,12 @@ export default function ArchivSchluessel() {
           name="schluessel"
           rules={[pflicht('Schlüssel', { whitespace: true })]}
         >
-          <Input
-            placeholder="age1…"
+          <Input.TextArea
+            placeholder="age1pq1…"
             spellCheck={false}
             autoComplete="off"
-            style={monoStil('monoGross')}
+            autoSize={{ minRows: 2, maxRows: 8 }}
+            style={{ ...monoStil('monoKlein'), wordBreak: 'break-all' }}
           />
         </Feld>
       </ErfassungsModal>

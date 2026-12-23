@@ -98,6 +98,9 @@ abgewiesene Aktion hinterlässt nichts.
   Löschersuchen an einem archivierten Einsatz (`lifeline-hub archiv personen` bzw. `lifeline-hub
   archiv loeschersuchen`). Unter „System-Admin“ steht der Befehl, „Ziel“ ist die Einsatznummer.
   Suchtext und Namen stehen nie in der Spur, siehe [Aufbewahrung](aufbewahrung.md).
+- **„Archiv umgeschlüsselt“**: per Befehl am Server (`lifeline-hub archiv umschluesseln`), wenn
+  die Blöcke eines Archivs an die heute geprüften Archiv-Schlüssel neu verschlüsselt wurden.
+  Unter „System-Admin“ steht der Befehl, „Ziel“ ist die Einsatznummer.
 - **„Sicherung heruntergeladen“**: ein System-Admin hat die Sicherung der ganzen Datenbank über
   die Adresse `/api/backup` im Browser abgerufen. „Ziel“ ist der Dateiname; endet er auf
   `.sqlite.age`, war die Sicherung verschlüsselt. Ohne diesen Eintrag gibt der Server die

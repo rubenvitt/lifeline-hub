@@ -88,8 +88,16 @@ pub(super) async fn leitung(pool: &SqlitePool) -> i64 {
 }
 
 /// Trägt einen geprüften Archiv-Schlüssel ein und liefert den privaten.
-pub(super) async fn schluessel(pool: &SqlitePool) -> age::x25519::Identity {
-    let id = crate::age_schluessel::neue_identitaet();
+pub(super) async fn schluessel(pool: &SqlitePool) -> crate::age_schluessel::Identitaet {
+    schluessel_eintragen(pool, crate::age_schluessel::neue_identitaet()).await
+}
+
+/// Trägt den öffentlichen Teil von `id` als geprüften Archiv-Schlüssel ein (auch klassisch,
+/// LLH-2638).
+pub(super) async fn schluessel_eintragen(
+    pool: &SqlitePool,
+    id: crate::age_schluessel::Identitaet,
+) -> crate::age_schluessel::Identitaet {
     let r = id.to_public();
     sqlx::query(
         "INSERT INTO org_archiv_empfaenger (org_id, empfaenger, bezeichnung, fingerabdruck, \
@@ -174,7 +182,7 @@ pub(super) async fn frist(pool: &SqlitePool, id: i64, kategorie: K, tage: i64) {
 /// Entschlüsselt einen Block und öffnet ihn als Datenbank.
 pub(super) async fn oeffne_block(
     inhalt: &[u8],
-    schluessel: &age::x25519::Identity,
+    schluessel: &crate::age_schluessel::Identitaet,
 ) -> (tempfile::TempDir, SqlitePool) {
     let d = age::Decryptor::new(inhalt).unwrap();
     let mut r = d

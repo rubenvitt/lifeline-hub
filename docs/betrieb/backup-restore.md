@@ -136,20 +136,30 @@ Papier.
 **1. Schlüssel erzeugen** (einmal, auf einem eigenen Rechner, nicht auf dem Server):
 
 ```bash
-age-keygen -o lifeline-sicherung.key
-# Public key: age1…   ← diesen Wert braucht der Server
+age-keygen -pq -o lifeline-sicherung.key
+# Public key: age1pq1…   ← diesen Wert braucht der Server
 ```
 
-`lifeline-sicherung.key` (Zeile `AGE-SECRET-KEY-1…`) in den Passwortmanager übernehmen und die
+Schlüssel sind **quantensicher** (LLH-2638, ADR-0190): `-pq` erzeugt einen hybriden Schlüssel
+(ML-KEM-768 und X25519), den auch ein künftiger Quantenrechner nicht bricht. Das braucht age ab
+1.3.0 oder rage ab 0.13.0; Debian 13 bringt erst age 1.2.1, dort das Release von
+[age](https://github.com/FiloSottile/age/releases) oder rage nehmen. Der öffentliche Schlüssel
+ist rund 2000 Zeichen lang. Klassische Schlüssel (`age1…` aus `age-keygen` ohne `-pq`) nimmt der
+Server bis 1.0.0 noch an und warnt beim Start; danach liest er mit ihnen nur noch alte
+Sicherungen. Beide Sorten zusammen gehen nicht: age verschlüsselt eine Datei nie an pq- und
+klassische Schlüssel zugleich, der Start bricht dann ab. Wer umstellt, erzeugt alle Schlüssel neu
+mit `-pq` und tauscht die ganze Liste; alte Sicherungen öffnet weiter der alte private Schlüssel.
+
+`lifeline-sicherung.key` (Zeile `AGE-SECRET-KEY-PQ-1…`) in den Passwortmanager übernehmen und die
 Datei danach löschen. Wer möchte, schützt sie stattdessen mit einer Passphrase:
 `age -p -o lifeline-sicherung.key.age lifeline-sicherung.key`.
 
 **2. Empfänger setzen:**
 
 ```bash
-lifeline-hub --backup-empfaenger age1…haupt…,age1…notfall… …
+lifeline-hub --backup-empfaenger age1pq1…haupt…,age1pq1…notfall… …
 # oder
-LIFELINE_BACKUP_EMPFAENGER=age1…haupt…,age1…notfall…
+LIFELINE_BACKUP_EMPFAENGER=age1pq1…haupt…,age1pq1…notfall…
 ```
 
 Mehrere Schlüssel sind erlaubt, etwa ein Haupt- und ein Notfallschlüssel an zwei Orten;
@@ -218,12 +228,12 @@ Chiffrate, **nie den Schlüssel**. Ihn deshalb getrennt aufbewahren, wie die Ide
 Sicherungen, und beim Wiederherstellen auf einem anderen Rechner wieder setzen:
 
 ```bash
-age-keygen -o lifeline-geheimnisse.key   # einmal erzeugen, sicher ablegen
+age-keygen -pq -o lifeline-geheimnisse.key   # einmal erzeugen, sicher ablegen
 LIFELINE_GEHEIMNIS_SCHLUESSEL="$(grep AGE-SECRET-KEY lifeline-geheimnisse.key)" lifeline-hub …
 ```
 
 Statt des Werts nimmt der Server auch eine Datei (`LIFELINE_GEHEIMNIS_SCHLUESSEL_DATEI`), etwa ein
-Docker-Secret oder systemd `LoadCredential=`; die Datei aus `age-keygen -o` passt unverändert. Sie
+Docker-Secret oder systemd `LoadCredential=`; die Datei aus `age-keygen -pq -o` passt unverändert. Sie
 gehört dem Dienstkonto mit `chmod 600`, sonst warnt der Start.
 
 Startet der Server nach dem Restore ohne Schlüssel oder mit einem anderen, läuft er trotzdem. Die
@@ -235,13 +245,17 @@ jeder Adapter mit Geheimnis hält mit diesem Grund an, bis ein Admin die Geheimn
 Etwa nach einem Leck oder wenn jemand den Schlüssel nicht mehr kennen soll:
 
 1. Neuen Schlüssel erzeugen und getrennt sichern:
-   `age-keygen -o lifeline-geheimnisse-neu.key`.
+   `age-keygen -pq -o lifeline-geheimnisse-neu.key`.
 2. Den Server mit dem neuen Schlüssel neu starten und den bisherigen zusätzlich mitgeben:
    `LIFELINE_GEHEIMNIS_SCHLUESSEL` (oder `…_DATEI`) = neu, `LIFELINE_GEHEIMNIS_SCHLUESSEL_ALT`
    (oder `…_ALT_DATEI`) = bisher. Der Start schlüsselt alle Geheimnisse in einer Transaktion um;
    das Log meldet „… umgeschlüsselt; LIFELINE_GEHEIMNIS_SCHLUESSEL_ALT kann entfernt werden“.
    Kein Adapter hält an, niemand setzt etwas neu.
 3. `…_ALT` entfernen und erneut starten. Die Verwaltung zeigt „bereit“.
+
+So kommt auch ein klassischer Schlüssel (`AGE-SECRET-KEY-1…`, vor LLH-2638) auf einen
+quantensicheren: neu mit `-pq` erzeugen, bisherigen als `…_ALT` mitgeben. Bis dahin warnt der
+Start; ab 1.0.0 nimmt der Server nur noch pq-Schlüssel.
 
 Ließ sich ein Geheimnis mit dem alten Schlüssel nicht öffnen, sagt das Log es mit Anzahl; es zeigt
 in der Verwaltung „unlesbar“ und wird neu gesetzt. Scheitert das Umschlüsseln an der Datenbank,
@@ -573,6 +587,34 @@ auch Rufnummern ab sechs Ziffern) und nennt je Treffer Kennung, Art, Erfassungsz
 nur im Terminal. Am Archiv ändert sie nichts. Das Zugangsprotokoll hält jede Suche unter „Archiv
 durchsucht“ fest, ohne den Suchtext. Der Suchtext steht aber in der Prozessliste und in der
 Shell-History; wer das vermeiden will, schaltet die History für den Aufruf ab.
+
+## Archive umschlüsseln (LLH-2638)
+
+Trägt eine Organisation ihren ersten quantensicheren Archiv-Schlüssel (`age1pq1…`) ein und prüft
+ihn, gehen neue Blöcke nur noch an ihre pq-Schlüssel (ADR-0190); die Verwaltung markiert die
+klassischen mit „Klassisch · nicht genutzt“. Schon archivierte Blöcke liegen weiter an den
+Schlüsseln von damals. Sie bringt ein Befehl auf den Stand, mit einem privaten Schlüssel von
+damals und mit der Version, mit der der Server läuft:
+
+```bash
+lifeline-hub --db-path /var/lib/lifeline/lifeline.db archiv umschluesseln \
+             --identitaet archiv-schluessel-alt.txt
+# nur einen Einsatz oder nur eine Organisation, wie beim Löschersuchen
+lifeline-hub --db-path … archiv umschluesseln --identitaet - --einsatz 751
+lifeline-hub --db-path … archiv umschluesseln --identitaet … --org 2
+```
+
+- Erfasst wird jeder Block, dessen Schlüssel nicht den heute geprüften der Organisation
+  entsprechen. Er wird entschlüsselt und **unverändert** an die geprüften neu verschlüsselt;
+  Nummer, Frist und Inhalt bleiben. Danach öffnet ihn der alte Schlüssel nicht mehr: erst
+  entfernen, wenn kein Block mehr an ihm liegt.
+- Abgelegt wird je Einsatz in einer Transaktion, mit einem Eintrag „Archiv umgeschlüsselt“ im
+  Zugangsprotokoll. Passt der Schlüssel nicht oder hat ein zweiter Aufruf den Einsatz inzwischen
+  umgeschlüsselt, bleibt alles, wie es war. Ein zweiter Lauf findet nichts mehr.
+- Ein vorher heruntergeladener Block lässt sich an dieser Installation danach nicht mehr
+  einspielen; ihn neu herunterladen. Eine hier eingespielte Kopie bleibt.
+- `--org`, Abbruch mit Strg+C, Zwischendateien und Platzbedarf wie beim Löschersuchen (oben),
+  ohne `VACUUM`: grob zweimal die Größe des Archivs des Einsatzes frei.
 
 ## Sicherungen und Schwärzung (LFH-725)
 

@@ -77,7 +77,7 @@ struct Umgebung {
     live: lifeline_hub::live::LiveHub,
     pool: SqlitePool,
     admin: String,
-    identitaet: age::x25519::Identity,
+    identitaet: lifeline_hub::age_schluessel::Identitaet,
     block: Vec<u8>,
 }
 

@@ -405,7 +405,7 @@ async fn apply_geheimnis(
     zuordnung: &OrgZeile,
     l: &StammdatenLieferung,
     lokal_id: i64,
-    age: Option<&age::x25519::Identity>,
+    age: Option<&(dyn age::Identity + Sync)>,
 ) -> Result<(), AppError> {
     let alt = herkunft::load_merkmal(conn, zuordnung.id, &l.schluessel).await?;
     let neu = match (&l.geheimnis, age) {
@@ -762,7 +762,7 @@ pub async fn uebernehmen(
     conn: &mut SqliteConnection,
     zuordnung: &OrgZeile,
     lieferungen: &[StammdatenLieferung],
-    age: Option<&age::x25519::Identity>,
+    age: Option<&(dyn age::Identity + Sync)>,
 ) -> Result<Ergebnis, AppError> {
     let mut ergebnis = Ergebnis::default();
     if lieferungen.is_empty() {

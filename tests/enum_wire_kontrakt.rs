@@ -716,6 +716,7 @@ fn serde_wire_gleich_as_str() {
         ArchivEingespielt,
         ArchivPersonGeschwaerzt,
         ArchivDurchsucht,
+        ArchivUmgeschluesselt,
         MaschinenzugangAngelegt,
         MaschinenzugangCodeAusgestellt,
         MaschinenzugangSchluesselGebunden,
@@ -2583,4 +2584,13 @@ fn helfer_alarm_antwort_wire() {
         ComingIn => "coming_in",
         NotComing => "not_coming",
     } in lifeline_hub::helfer::alarm::AlarmAntwort::ALLE);
+}
+
+/// LLH-2638 (ADR-0190): Sorte eines age-Schlüssels an den Archiv-Schlüsseln der Org.
+#[test]
+fn age_schluessel_sorte_wire() {
+    enum_wire!(lifeline_hub::age_schluessel::Sorte {
+        Pq => "pq",
+        Klassisch => "klassisch",
+    } in lifeline_hub::age_schluessel::Sorte::ALLE);
 }

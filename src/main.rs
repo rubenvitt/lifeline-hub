@@ -36,6 +36,10 @@ async fn main() -> anyhow::Result<()> {
     lifeline_hub::owner_only::restrict_umask();
     // Kennung ausgehender Abrufe (LLH-1547): vor dem ersten HTTP-Client setzen.
     lifeline_hub::ausgehend::set_betreiber_kontakt(config.betreiber_kontakt()?);
+    // Sicherungsschlüssel einer Sorte (LLH-2638): ein Mischfall bricht vor jedem Befehl ab.
+    for warnung in config.pruefe_backup_empfaenger()? {
+        tracing::warn!("{warnung}");
+    }
     // LLH-2616: nur die e2e-Suite sperrt das Außennetz; ein Release-Binary startet damit nicht
     // (wie `--wetter-doppel`). Vor dem ersten HTTP-Client, sonst trüge er die Sackgasse nicht.
     if config.ohne_aussennetz {
@@ -113,6 +117,14 @@ async fn main() -> anyhow::Result<()> {
                     suche,
                 },
         }) => cmd_archiv_personen(&config.db_path, einsatz, &identitaet, &suche).await,
+        Some(Command::Archiv {
+            befehl:
+                ArchivBefehl::Umschluesseln {
+                    identitaet,
+                    einsatz,
+                    org,
+                },
+        }) => cmd_archiv_umschluesseln(&config.db_path, &identitaet, einsatz, org).await,
         Some(Command::Zugang(befehl)) => {
             lifeline_hub::public_api::kommando::ausfuehren(befehl).await
         }
@@ -1363,6 +1375,140 @@ async fn cmd_archiv_loeschersuchen(
     if fehler > 0 {
         anyhow::bail!(
             "{fehler} Einsatz/Einsätze nicht vollzogen; dort ist nichts geändert.{}",
+            if mehrere_orgs {
+                " Gehören sie zu einer anderen Organisation, mit --org eingrenzen."
+            } else {
+                ""
+            }
+        );
+    }
+    Ok(())
+}
+
+/// Subkommando `archiv umschluesseln` (LLH-2638, ADR-0190): Blöcke, die noch an anderen als den
+/// geprüften Archiv-Schlüsseln liegen (vor allem klassischen nach dem ersten pq-Schlüssel), mit
+/// einem bisherigen privaten Schlüssel öffnen und an die geprüften neu verschlüsseln. Ablauf und
+/// Abbruch wie `archiv loeschersuchen`.
+async fn cmd_archiv_umschluesseln(
+    db_path: &str,
+    identitaet: &str,
+    einsatz: Option<i64>,
+    org: Option<i64>,
+) -> anyhow::Result<()> {
+    use lifeline_hub::einsatz::archiv::umschluesseln;
+    let schluessel = identitaet_laden(identitaet)?;
+    let pool = archiv_db(db_path).await?;
+    if let Some(org) = org {
+        let bekannt: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM organisation WHERE id = ?)")
+                .bind(org)
+                .fetch_one(&pool)
+                .await?;
+        if !bekannt {
+            pool.close().await;
+            anyhow::bail!("Organisation {org} gibt es hier nicht.");
+        }
+    }
+    let ids = match einsatz {
+        Some(id) => vec![id],
+        None => umschluesseln::kandidaten(&pool, org, None)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}"))?,
+    };
+    if ids.is_empty() {
+        pool.close().await;
+        match org {
+            Some(org) => println!(
+                "Alle Archive der Organisation {org} liegen an ihren geprüften Archiv-Schlüsseln."
+            ),
+            None => println!("Alle Archive liegen an den geprüften Archiv-Schlüsseln."),
+        }
+        return Ok(());
+    }
+    // Das Signal einmal abonniert, über alle Einsätze (wie `archiv loeschersuchen`).
+    let abbruch = shutdown_signal();
+    tokio::pin!(abbruch);
+    let mut abgebrochen = false;
+    let mut fehler = 0;
+    let mut erledigt = 0;
+    let anzahl = ids.len();
+    for (nr, id) in ids.into_iter().enumerate() {
+        // Abbrechbar ist nur das Bauen; die Ablage ist eine Transaktion und läuft zu Ende.
+        if abgebrochen {
+            pool.close().await;
+            anyhow::bail!(
+                "Abgebrochen nach der Ablage von {erledigt} Einsatz/Einsätzen; {} nicht \
+                 bearbeitet, ab Einsatz {id}.{}",
+                anzahl - nr,
+                if fehler > 0 {
+                    format!(" {fehler} Einsatz/Einsätze vorher nicht umgeschlüsselt.")
+                } else {
+                    String::new()
+                }
+            );
+        }
+        let gebaut = tokio::select! {
+            b = umschluesseln::neu_bauen(&pool, id, &schluessel) => Some(b),
+            () = &mut abbruch => None,
+        };
+        let ergebnis = match gebaut {
+            None => {
+                pool.close().await;
+                anyhow::bail!(
+                    "Abgebrochen. Die entschlüsselten Zwischendateien sind gelöscht; an Einsatz \
+                     {id} ist nichts geändert{}.",
+                    if erledigt > 0 {
+                        ", die zuvor gemeldeten Einsätze bleiben umgeschlüsselt"
+                    } else {
+                        ""
+                    }
+                );
+            }
+            Some(Ok(Some(bau))) => {
+                let ablage = umschluesseln::ablegen(&pool, bau);
+                tokio::pin!(ablage);
+                loop {
+                    tokio::select! {
+                        r = &mut ablage => break r,
+                        () = &mut abbruch, if !abgebrochen => abgebrochen = true,
+                    }
+                }
+            }
+            Some(Ok(None)) => Ok(None),
+            Some(Err(e)) => Err(e),
+        };
+        match ergebnis {
+            Ok(Some(u)) => {
+                erledigt += 1;
+                println!(
+                    "Einsatz {} (ID {}): {} {} an die geprüften Archiv-Schlüssel neu \
+                     verschlüsselt.",
+                    u.einsatz_kennung,
+                    u.einsatz_id,
+                    u.bloecke,
+                    if u.bloecke == 1 { "Block" } else { "Blöcke" }
+                )
+            }
+            Ok(None) => println!(
+                "Einsatz {id}: kein Block an anderen Schlüsseln, oder das Archiv hat sich während \
+                 des Laufs geändert; nichts geändert."
+            ),
+            Err(e) => {
+                eprintln!("Einsatz {id}: {e}");
+                fehler += 1;
+            }
+        }
+    }
+    let mehrere_orgs: bool = org.is_none()
+        && einsatz.is_none()
+        && sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM organisation")
+            .fetch_one(&pool)
+            .await?
+            > 1;
+    pool.close().await;
+    if fehler > 0 {
+        anyhow::bail!(
+            "{fehler} Einsatz/Einsätze nicht umgeschlüsselt; dort ist nichts geändert.{}",
             if mehrere_orgs {
                 " Gehören sie zu einer anderen Organisation, mit --org eingrenzen."
             } else {

@@ -4530,6 +4530,7 @@ name = "lifeline-hub"
 version = "1.0.0-alpha.253"
 dependencies = [
  "age",
+ "age-core",
  "anyhow",
  "argon2",
  "axum",

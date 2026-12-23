@@ -149,6 +149,9 @@ describe('Archiv am Hub (LLH-1494)', () => {
     expect(AKTION_TEXT.archiv_person_geschwaerzt).toBe('Person im Archiv geschwärzt');
     expect(AKTION_TEXT.archiv_durchsucht).toBe('Archiv durchsucht');
     expect(hasNamensziel('archiv_person_geschwaerzt')).toBe(true);
+    // LLH-2638: Archiv per Befehl an die aktuellen (quantensicheren) Schlüssel neu verschlüsselt.
+    expect(AKTION_TEXT.archiv_umgeschluesselt).toBe('Archiv umgeschlüsselt');
+    expect(hasNamensziel('archiv_umgeschluesselt')).toBe(true);
     expect(instanzText({ fingerabdruck: 'ab12:cd34', block: 2 })).toBe(
       'Fingerabdruck ab12:cd34 · Block 2',
     );
