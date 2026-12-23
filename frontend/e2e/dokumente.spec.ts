@@ -157,7 +157,7 @@ test('legt ab, zählt, lädt herunter, filtert und entfernt — der ganze Weg im
     'true',
   );
   await expect(zaehler, 'ohne Dokumente KEIN Zähler (nicht „0")').toHaveCount(0);
-  await expect(page.getByText('Noch keine Dokumente abgelegt.')).toBeVisible();
+  await expect(page.getByText('Noch keine Dokumente abgelegt')).toBeVisible();
 
   // ── 1 · Ablegen über den Dialog, samt Fokus-Nachweis ──────────────────────────────────
   await page.getByRole('button', { name: 'Dokument ablegen' }).click();
@@ -278,7 +278,7 @@ test('Formweiche und Querlauf: Tabelle bei 1280 px, Karte bei 390 px', async ({ 
   await ok.click();
   await expect(rueckfrage, 'die Rückfrage schließt mit dem OK').toBeHidden();
   await expect(page.getByRole('link', { name: 'Lageplan Nord' })).toHaveCount(0);
-  await expect(page.getByText('Noch keine Dokumente abgelegt.')).toBeVisible();
+  await expect(page.getByText('Noch keine Dokumente abgelegt')).toBeVisible();
 });
 
 /** Waagrechter Abstand zwischen zwei nebeneinanderstehenden Zielen, auf eine Nachkommastelle. */
@@ -307,7 +307,7 @@ test('Rückmeldung: Fortschritt, Prüfphase und Entfernen-Zustand (LFH-654)', as
   await anmelden(page);
   const einsatzId = await einsatzPerApi(page, `E2E Ablage Fortschritt ${Date.now()}`);
   await page.goto(`/einsaetze/${einsatzId}/dokumente`);
-  await expect(page.getByText('Noch keine Dokumente abgelegt.')).toBeVisible();
+  await expect(page.getByText('Noch keine Dokumente abgelegt')).toBeVisible();
 
   // ── 1 · Prozent aus den Bytes, unter gedrosselter Strecke ─────────────────────────────
   const cdp = await page.context().newCDPSession(page);
@@ -571,7 +571,7 @@ test('Tastaturweg: Dialog öffnen, Datei wählen, Kategorie, Enter legt ab', asy
   await anmelden(page);
   const einsatzId = await einsatzPerApi(page, `E2E Ablage Tastatur ${Date.now()}`);
   await page.goto(`/einsaetze/${einsatzId}/dokumente`);
-  await expect(page.getByText('Noch keine Dokumente abgelegt.')).toBeVisible();
+  await expect(page.getByText('Noch keine Dokumente abgelegt')).toBeVisible();
 
   /*
    * Den Dateiwähler abfangen, BEVOR der Tastaturweg beginnt (LFH-687, LFH-536). Playwrights

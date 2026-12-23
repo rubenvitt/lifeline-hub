@@ -1,4 +1,6 @@
-import { IconChevronHoch, IconKreuz, IconPlus } from '../icons';
+import { IconChevronHoch, IconKistenstapel, IconKreuz, IconPlus } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { Alert, App, Breadcrumb, Button, Input, Modal, Spin } from 'antd';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
@@ -1102,12 +1104,34 @@ export default function NachforderungenPage() {
           }
         : null;
 
+  /*
+   * Startfläche des leeren Bestands (LLH-2640, Variante A): der Weg des Kopfes an Stelle von Board
+   * und Verlauf. Nur ohne Einschränkung und solange das Formular zu ist; ein Filter, der alles
+   * ausblendet, bleibt beim Leertext des Boards.
+   */
+  const leererBestand =
+    nfQuery.isSuccess && nfQuery.data.length === 0 && nur == null && stelleFilter == null;
+  const anfang = leererBestand && !formOffen && (
+    <SeitenAnfang
+      titel="Keine Nachforderungen"
+      gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'nachforderungen')}
+      einstiege={[
+        {
+          label: 'Erste Nachforderung anlegen',
+          icon: IconKistenstapel,
+          onClick: () => setFormOffen(true),
+        },
+      ]}
+    />
+  );
+
   return (
     <EinsatzSeite
       titel={modulName('nachforderungen')}
       // Ohne Server-Zahl keine Zahl: „0 offen“ wäre falsch (Fehlt ≠ 0).
+      // Leer steht keine Null: die Startfläche sagt, dass nichts nachgefordert ist (LLH-2640).
       meta={
-        zaehlerQuery.data?.nachforderungen
+        zaehlerQuery.data?.nachforderungen && !leererBestand
           ? offenText(zaehlerQuery.data.nachforderungen)
           : undefined
       }
@@ -1236,10 +1260,11 @@ export default function NachforderungenPage() {
           />
         </div>
       )}
-      {nfQuery.isSuccess && sicht === 'verlauf' && (
+      {anfang}
+      {nfQuery.isSuccess && !anfang && sicht === 'verlauf' && (
         <NachforderungVerlauf einsatzId={einsatzId} liste={gefiltert} jetzt={jetzt} />
       )}
-      {nfQuery.isSuccess && sicht === 'board' && (
+      {nfQuery.isSuccess && !anfang && sicht === 'board' && (
         <NachforderungBoard
           stand={board}
           jetzt={jetzt}

@@ -176,6 +176,44 @@ describe('BereitstellungsraeumePage', () => {
     expect(screen.queryByText(/Lege einen Bereitstellungsraum an/)).not.toBeInTheDocument();
   });
 
+  describe('Startfläche der leeren Liste (LLH-2640)', () => {
+    it('zeigt die Startfläche ohne Nullzähler, die Kachel öffnet den Anlege-Dialog', async () => {
+      server.use(
+        http.get('/api/incidents/1', () => HttpResponse.json(einsatz())),
+        http.get('/api/incidents/1/staging-areas', () => HttpResponse.json([])),
+      );
+      renderPage();
+      expect(
+        await screen.findByRole('heading', { name: 'Noch keine Bereitstellungsräume erfasst' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('0 Räume')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Ersten BR anlegen' }));
+      expect(await screen.findByPlaceholderText('z. B. BR Ost')).toBeInTheDocument();
+    });
+
+    it('ohne Schreibrecht ist die Kachel gesperrt und nennt den Grund', async () => {
+      server.use(
+        http.get('/api/incidents/1', () => HttpResponse.json(einsatz({ status: 'abgeschlossen' }))),
+        http.get('/api/incidents/1/staging-areas', () => HttpResponse.json([])),
+      );
+      renderPage();
+      const kachel = await screen.findByRole('button', { name: 'Ersten BR anlegen' });
+      await waitFor(() => expect(kachel).toBeDisabled());
+      const grund = document.getElementById(kachel.getAttribute('aria-describedby')!);
+      expect(grund).toHaveTextContent('Einsatz abgeschlossen');
+    });
+
+    it('mit Räumen keine Startfläche', async () => {
+      server.use(
+        http.get('/api/incidents/1', () => HttpResponse.json(einsatz())),
+        http.get('/api/incidents/1/staging-areas', () => HttpResponse.json([br()])),
+      );
+      renderPage();
+      await screen.findByText('BR Ost');
+      expect(screen.queryByRole('button', { name: 'Ersten BR anlegen' })).toBeNull();
+    });
+  });
+
   /**
    * Veralteter Stand = `isError` MIT Zeilen im Zwischenspeicher. Der Ablauf ist bewusst der echte
    * (erst Erfolg, dann gescheiterte Aktualisierung); ein bloß vorbefüllter Cache belegte den

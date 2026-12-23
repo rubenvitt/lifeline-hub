@@ -47,6 +47,8 @@ import {
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { SeitenFehler, SeitenLeer } from '../components/SeitenZustand';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { IconKlemmbrett } from '../icons';
 import { RechteHinweis } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import type { Speicherung } from '../components/Erfassung';
@@ -1115,24 +1117,29 @@ export default function EtbPage() {
    * Der Zustandsraum des Tagebuchs, dritter und vierter Teil: leer mit und ohne Filter. Laden und
    * Fehler unterdrücken diesen Knoten in `EtbZeitachse`.
    *
-   * Die Rechte-Weiche ist nötig: ohne Schreibrecht wird die Erfassungsleiste nicht gerendert, ein
-   * Sprung dorthin zeigte ins Leere. Deshalb derselbe Titel, aber keine Aktion; den Grund nennt
-   * „Nur Ansicht · Grund“ im Kopf. Kein Hinweissatz (LFH-1078): den Weg zeigt der Knopf.
+   * Ohne Erfassungsrecht wird die Erfassungsleiste nicht gerendert: die Kachel der Startfläche
+   * steht dann gesperrt mit Grund (LLH-2640), ein Sprung dorthin zeigte ins Leere. Kein
+   * Hinweissatz (LFH-1078): den Weg zeigt die Kachel.
    */
   const leerInhalt = filterAktiv ? (
     <SeitenLeer
       titel="Kein Eintrag passt zum Filter"
       aktion={{ label: 'Filter zurücksetzen', onClick: filterZuruecksetzen }}
     />
-  ) : darfErfassen ? (
-    <SeitenLeer
-      titel="Noch keine Einträge."
-      // Ziel aus der Deeplink-Registry: `?neu=1` rollt die Erfassungszeile ins Bild und fokussiert
-      // sie (Effekt oben).
-      aktion={{ label: 'Ersten Eintrag erfassen', pfad: etbPfad(einsatzId, { neu: true }) }}
-    />
   ) : (
-    <SeitenLeer titel="Noch keine Einträge." />
+    <SeitenAnfang
+      titel="Noch keine Einträge"
+      gesperrt={darfErfassen ? null : einsatzRechteGrund(einsatz, 'etb', 'record')}
+      einstiege={[
+        {
+          label: 'Ersten Eintrag erfassen',
+          icon: IconKlemmbrett,
+          // Ziel aus der Deeplink-Registry: `?neu=1` rollt die Erfassungszeile ins Bild und
+          // fokussiert sie (Effekt oben).
+          pfad: etbPfad(einsatzId, { neu: true }),
+        },
+      ]}
+    />
   );
 
   /**
@@ -1157,6 +1164,9 @@ export default function EtbPage() {
       punkt: t === 'alle' ? rollen.schwach : etbTypFarbe(t, token).kante,
       zahl,
       titel: segmentTitel(t, zahl),
+      // Die Form der Zahl, solange die Zählung aussteht: kommt sie spät, bräche die Filterleiste
+      // erst dann um und schöbe die Zeitachse (LLH-2640, `e2e/rahmen-cls-dichte.spec.ts`).
+      zahlPlatzhalter: segmentQuery.isError ? undefined : '0',
     };
   });
 
@@ -1399,6 +1409,7 @@ export default function EtbPage() {
         // „System 171“ wie im Entwurf; dass sie ausgeblendet sind, sagen Zustand und Kopf
         // (kwc2yszv D6).
         zahl={systemAnzahl == null ? undefined : String(systemAnzahl)}
+        zahlPlatzhalter={systemZaehlerQuery.isError ? undefined : '0'}
         beschreibungId={systemAnzahl != null ? systemZahlId : undefined}
         punkt={etbTypFarbe('system', token).kante}
       />

@@ -446,7 +446,7 @@ pub struct Config {
         value_delimiter = ',',
         value_parser = BackupEmpfaengerParser
     )]
-    pub backup_empfaenger: Vec<age::x25519::Recipient>,
+    pub backup_empfaenger: Vec<crate::age_schluessel::Empfaenger>,
 
     /// Privater `age`-Schlüssel (`AGE-SECRET-KEY-1…`, aus `age-keygen`) des Geheimnisspeichers
     /// der Adapter (LLH-2017, ADR-0077): Accesskeys und Passwörter von Anbindungen liegen nur
@@ -1065,7 +1065,7 @@ impl Config {
 struct BackupEmpfaengerParser;
 
 impl clap::builder::TypedValueParser for BackupEmpfaengerParser {
-    type Value = age::x25519::Recipient;
+    type Value = crate::age_schluessel::Empfaenger;
 
     fn parse_ref(
         &self,
@@ -2270,8 +2270,12 @@ mod tests {
     /// LFH-1002: Empfänger als Komma-Liste über Flag oder Variable; ohne Angabe leer.
     #[test]
     fn backup_empfaenger_als_liste_setzbar() {
-        let haupt = age::x25519::Identity::generate().to_public().to_string();
-        let notfall = age::x25519::Identity::generate().to_public().to_string();
+        let haupt = crate::age_schluessel::neue_identitaet()
+            .to_public()
+            .to_string();
+        let notfall = crate::age_schluessel::neue_identitaet()
+            .to_public()
+            .to_string();
 
         assert!(parse_hermetisch(["lifeline-hub"])
             .backup_empfaenger
@@ -2297,7 +2301,9 @@ mod tests {
     /// sichern.
     #[test]
     fn ungueltiger_backup_empfaenger_bricht_den_start_ab() {
-        let oeffentlich = age::x25519::Identity::generate().to_public().to_string();
+        let oeffentlich = crate::age_schluessel::neue_identitaet()
+            .to_public()
+            .to_string();
         for (fall, wert) in [
             ("Tippfehler", "age1kaputt".to_owned()),
             ("leer", String::new()),
@@ -2316,7 +2322,7 @@ mod tests {
     fn privater_schluessel_als_empfaenger_steht_nicht_im_fehler() {
         let privat = {
             use age::secrecy::ExposeSecret;
-            age::x25519::Identity::generate()
+            crate::age_schluessel::neue_identitaet()
                 .to_string()
                 .expose_secret()
                 .to_owned()

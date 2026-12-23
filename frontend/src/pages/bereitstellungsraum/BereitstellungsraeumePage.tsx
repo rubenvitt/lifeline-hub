@@ -19,7 +19,10 @@ import { erwartetJeRaum } from '../../bereitstellungsraum/erwarteteNachforderung
 import { einsatzKeys } from '../../api/queryKeys';
 import type { BrListenEintrag, BrStatus } from '../../api/types';
 import EinsatzSeite from '../../components/EinsatzSeite';
-import { SeitenFehler, SeitenLeer, SeitenStandVeraltet } from '../../components/SeitenZustand';
+import { SeitenFehler, SeitenStandVeraltet } from '../../components/SeitenZustand';
+import { SeitenAnfang } from '../../components/SeitenAnfang';
+import { einsatzRechteGrund } from '../../components/nurAnsicht';
+import { IconLagerhalle } from '../../icons';
 import { brStatus } from '../../theme/statusFarben';
 import KatalogTabelle, { type KatalogSpalte } from '../../components/KatalogTabelle';
 import { useListenGedaechtnis, type GedaechtnisSpalte } from '../../components/listenGedaechtnis';
@@ -310,7 +313,8 @@ export default function BereitstellungsraeumePage() {
     <EinsatzSeite
       titel={modulName('bereitstellungsraeume')}
       dataUpdatedAt={brQuery.dataUpdatedAt}
-      meta={brQuery.isSuccess ? `${alle.length} Räume` : undefined}
+      // Leer keine Null: die Startfläche sagt, dass keiner erfasst ist (LLH-2640).
+      meta={brQuery.isSuccess && alle.length > 0 ? `${alle.length} Räume` : undefined}
 
       breadcrumb={
         <Breadcrumb
@@ -345,13 +349,22 @@ export default function BereitstellungsraeumePage() {
               react-query `status` auf `'error'`, die (leeren) Zeilen aus dem Cache gelten aber
               weiter. */}
           {!brQuery.isLoading && sichtbar.length === 0 && (
-            <SeitenLeer
+            // Startfläche (LLH-2640): dieselbe Anlage wie im Kopf; ohne Schreibrecht gesperrt mit
+            // Grund.
+            <SeitenAnfang
               titel="Noch keine Bereitstellungsräume erfasst"
-              aktion={
-                schreibgeschuetzt
-                  ? undefined
-                  : { label: 'Ersten BR anlegen', onClick: () => setAnlegen(true) }
+              gesperrt={
+                schreibgeschuetzt && einsatzQuery.data
+                  ? einsatzRechteGrund(einsatzQuery.data, 'bereitstellungsraeume')
+                  : null
               }
+              einstiege={[
+                {
+                  label: 'Ersten BR anlegen',
+                  icon: IconLagerhalle,
+                  onClick: () => setAnlegen(true),
+                },
+              ]}
             />
           )}
           {(sichtbar.length > 0 || brQuery.isLoading) && (

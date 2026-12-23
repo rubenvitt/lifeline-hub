@@ -577,6 +577,14 @@ interface DatensichtProps<T extends object, K extends string> {
    * demselben Weg der Filter-Leerzustand (LFH-967).
    */
   leerText?: ReactNode;
+  /**
+   * Startfläche der leeren GESAMTMENGE (LLH-2640, `components/SeitenAnfang.tsx`): statt
+   * Werkzeugzeile, Spaltenköpfen und `leerText` stehen die Wege, die die Liste füllen. Erst nach
+   * dem Laden; leert erst Suche oder Filter die Sicht, bleibt es beim Filter-Leerzustand. Eine
+   * gemerkte Suche über einer leeren Gesamtmenge schneidet nichts und hält die Fläche nicht auf.
+   * `vorDenZeilen` steht darüber (die Kurzeingabe füllt auch).
+   */
+  anfang?: ReactNode;
 
   // Zustand — Voreinstellung ODER kontrolliert, nie beides
   standardSortierung?: Sortierung<NoInfer<K>>;
@@ -1206,6 +1214,7 @@ export default function Datensicht<T extends object, const K extends string>(
     form = 'auto',
     ladend,
     leerText,
+    anfang,
     standardSortierung = null,
     sortierung,
     onSortierung,
@@ -3130,6 +3139,27 @@ export default function Datensicht<T extends object, const K extends string>(
       ))}
     </div>
   );
+
+  // Die leere Gesamtmenge zeigt ihren Anfang (LLH-2640). Im Klientmodus ist `daten` die ganze
+  // Menge: ist sie leer, schneidet auch eine gemerkte Suche nichts. Im Servermodus ist `daten` die
+  // eingeschränkte Menge, leer heißt dort nur ohne Einschränkung „nichts da“. Freiraum: ein Fokus
+  // auf einer Kachel hält den Zufluss nicht an, die erste Zeile soll sofort stehen.
+  if (
+    anfang != null &&
+    anfang !== false &&
+    !ladend &&
+    daten.length === 0 &&
+    (!imServermodus || !einschraenkungAktiv)
+  ) {
+    return (
+      <section ref={wurzel} aria-label={bezeichnung} {...zuflussBereich}>
+        <div data-zufluss-frei="">
+          {vorDenZeilen != null && vorDenZeilen !== false && vorDenZeilen}
+          {anfang}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section ref={wurzel} aria-label={bezeichnung} {...zuflussBereich}>

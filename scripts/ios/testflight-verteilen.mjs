@@ -107,9 +107,18 @@ export function gruppenFuer(k, app = 'lifeline') {
   return [...eintrag.kanalGruppen[k]];
 }
 
-/** Markdown der Release-Notizen als Klartext: TestFlight zeigt „Was testen“ ohne Formatierung. */
+/**
+ * Markdown der Release-Notizen als Klartext: TestFlight zeigt „Was testen“ ohne Formatierung.
+ *
+ * Ohne Bildzeichen (Emoji und Symbole wie „⚠“, samt Variantenwähler und Verbinder): App Store
+ * Connect lehnt sie mit 409 „whatsNew contains invalid characters“ ab, und jedes Release mit
+ * Breaking Change trägt „### ⚠ BREAKING CHANGES“ (LLH-2642). Ohne HTML-Kommentare (die Marken des
+ * Beta-Vorspanns, `scripts/release/beta-vorspann.mjs`).
+ */
 function klartext(markdown) {
   return markdown
+    .replace(/<!--[\s\S]*?-->\n?/g, '')
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}][ \t]?/gu, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\*\*|__/g, '')
     .replace(/^#+\s*/gm, '')

@@ -2,7 +2,7 @@
 titel: Erinnerungen
 gruppen: [fuehrung]
 reihenfolge: 510
-quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/ErinnerungenPage.tsx, frontend/src/erinnerung/ErinnerungFormular.tsx, frontend/src/erinnerung/ErinnerungAnlegen.tsx, frontend/src/erinnerung/ErinnerungenBlock.tsx, frontend/src/command-palette/befehle.ts, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/erinnerung/ErinnerungKarte.tsx, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, src/routes/erinnerung.rs, src/erinnerung/repo.rs, src/erinnerung/scheduler.rs, src/erinnerung/faelligkeit.rs, src/erinnerung/mod.rs, src/erinnerung/benachrichtigung.rs, frontend/src/alarm/erinnerungInhalt.ts, src/benachrichtigung/aufloesung.rs, frontend/src/fuehrung/funktionsOptionenKern.ts, frontend/src/api/queryKeys.ts, frontend/src/api/client.ts]
+quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/ErinnerungenPage.tsx, frontend/src/erinnerung/ErinnerungFormular.tsx, frontend/src/erinnerung/ErinnerungAnlegen.tsx, frontend/src/erinnerung/ErinnerungenBlock.tsx, frontend/src/command-palette/befehle.ts, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/erinnerung/ErinnerungKarte.tsx, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, src/routes/erinnerung.rs, src/erinnerung/repo.rs, src/erinnerung/scheduler.rs, src/erinnerung/faelligkeit.rs, src/erinnerung/mod.rs, src/erinnerung/benachrichtigung.rs, frontend/src/alarm/erinnerungInhalt.ts, src/benachrichtigung/aufloesung.rs, frontend/src/fuehrung/funktionsOptionenKern.ts, frontend/src/api/queryKeys.ts, frontend/src/api/client.ts, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -23,7 +23,8 @@ Führungspersonal, solange der Einsatz läuft (siehe [Rechte im Einsatz](rechte-
 
 Für Einsatzverwaltung und Führungspersonal:
 
-1. Im Einsatz „Erinnerungen“ öffnen und „Erinnerung anlegen“ wählen.
+1. Im Einsatz „Erinnerungen“ öffnen und „Erinnerung anlegen“ wählen. Gibt es noch keine, steht
+   „Keine Erinnerungen“ mit „Erste Erinnerung anlegen“, das dasselbe öffnet.
 2. Im Formular „Neue Erinnerung“ den „Titel / Anlass“ eintragen, bei Bedarf eine „Beschreibung
    (optional)“.
 

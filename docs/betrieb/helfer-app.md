@@ -224,7 +224,7 @@ Dieselbe Seite ist mit ihrem Abschnitt „Hilfe“ die Support-URL im App Store;
   - Gruppe **„Intern“** verteilt automatisch jeden Stand (nur Mitglieder des Teams, die dort
     eingetragen sind).
   - Gruppe **„Extern“** bekommt nur Beta- und stabile Stände, mit **öffentlichem Link**
-    (`https://testflight.apple.com/join/BHQQMKzq`): jede Apple-ID, bis 10.000 Personen, ohne
+    (`https://testflight.apple.com/join/UtP9hGpJ`): jede Apple-ID, bis 10.000 Personen, ohne
     Zugang zu App Store Connect. Externe sehen einen Stand erst nach Apples Beta-Prüfung; meist
     braucht nur der erste Build einer neuen `HELFER_VERSION` die volle Prüfung.
   - Auf dem Gerät „TestFlight“ aus dem App Store laden, den Link öffnen und „Lifeline Helfer“
@@ -454,7 +454,7 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
 4. Den öffentlichen Link der Gruppe „Extern“ (Zusammenfassung von `verteilen`, oder App Store
    Connect → TestFlight → „Extern“) in `HELFER_TESTFLIGHT_LINK`
    (`frontend/src/geraet/helferBezug.ts`) eintragen. Erledigt (LLH-2400):
-   `https://testflight.apple.com/join/BHQQMKzq`. Ohne Link nennt die Seite für das iPhone nur
+   `https://testflight.apple.com/join/UtP9hGpJ`. Ohne Link nennt die Seite für das iPhone nur
    „iPhone: über TestFlight“.
 5. Die Secrets `APP_STORE_CONNECT_*` und `ANDROID_KEY*` sind dieselben wie für die Hüllen und
    liegen im Environment `signatur`; die `APP_STORE_CONNECT_*` zusätzlich in `helfer-pr`. Für die

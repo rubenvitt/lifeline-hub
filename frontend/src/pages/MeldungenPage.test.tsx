@@ -247,7 +247,7 @@ describe('MeldungenPage', () => {
     renderPage();
     await screen.findByText('Florian Nord 1');
     // Inline-Formular: erst per Kopf-Knopf aufklappen (Icon → Name „plus …").
-    await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Meldung erfassen' }));
     await userEvent.type(screen.getByLabelText('Absender'), 'RTW 2');
     await userEvent.type(screen.getByLabelText('Inhalt / Wortlaut'), 'Eingetroffen');
     // Der Kopf-Knopf heißt jetzt „Formular schließen" → „Erfassen" ist der Submit.
@@ -303,7 +303,7 @@ describe('MeldungenPage', () => {
     );
     renderPage();
     await screen.findByText('Florian Nord 1');
-    await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Meldung erfassen' }));
     await userEvent.type(screen.getByLabelText('Absender'), 'RTW 2');
     await userEvent.type(screen.getByLabelText('Inhalt / Wortlaut'), 'Lage');
     await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
@@ -319,7 +319,7 @@ describe('MeldungenPage', () => {
     await screen.findByText('Florian Nord 1');
     // Online geladen, dann fällt das Netz weg: so liegt es im Einsatz.
     setzeOnline(false);
-    await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Meldung erfassen' }));
     await userEvent.type(screen.getByLabelText('Absender'), 'RTW 2');
     await userEvent.type(screen.getByLabelText('Inhalt / Wortlaut'), 'Offline-Lage');
     await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
@@ -596,7 +596,7 @@ describe('MeldungenPage', () => {
     alsMitarbeit();
     renderPage();
     await screen.findByText('Florian Nord 1');
-    await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Meldung erfassen' }));
     expect(screen.getByRole('button', { name: 'Sofortmeldung' })).toBeInTheDocument();
     await userEvent.click(screen.getByText(/Weitere Angaben/));
     expect(
@@ -1023,7 +1023,7 @@ describe('MeldungenPage', () => {
     renderPage();
     await screen.findByText('Florian Nord 1');
     // Inline-Formular: erst aufklappen (Icon → Name „plus …"), dann Fast-Path + Submit.
-    await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Meldung erfassen' }));
     await userEvent.click(screen.getByRole('button', { name: /Sofortmeldung/ }));
     await userEvent.type(screen.getByLabelText('Absender'), 'RTW 2');
     await userEvent.type(screen.getByLabelText('Inhalt / Wortlaut'), 'MANV');
@@ -1046,7 +1046,7 @@ describe('MeldungenPage', () => {
 
   /** Formular aufklappen und eine vollständige Meldung eintippen. */
   async function oeffneUndFuelle(inhalt = 'Eingetroffen') {
-    await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Meldung erfassen' }));
     await userEvent.type(screen.getByLabelText('Absender'), 'RTW 2');
     await userEvent.type(screen.getByLabelText('Inhalt / Wortlaut'), inhalt);
   }
@@ -1314,7 +1314,7 @@ describe('MeldungenPage · Ablehnung am Ort (LFH-1077)', () => {
     });
 
   async function erfasse() {
-    await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Meldung erfassen' }));
     await userEvent.type(paneel().getByLabelText('Absender'), 'RTW 2');
     await userEvent.type(paneel().getByLabelText('Inhalt / Wortlaut'), 'Eingetroffen');
     await userEvent.click(paneel().getByRole('button', { name: 'Erfassen' }));
@@ -1356,7 +1356,7 @@ describe('MeldungenPage · Ablehnung am Ort (LFH-1077)', () => {
     await paneel().findByText('Absender unbekannt');
 
     await userEvent.click(paneel().getByRole('button', { name: 'Formular schließen' }));
-    await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Meldung erfassen' }));
     expect(paneel().queryByRole('alert')).toBeNull();
   });
 
@@ -2243,7 +2243,7 @@ describe('MeldungenPage — ?nur= grenzt auf die Betroffenen eines Hinweises ein
 
   describe('Erfassen unter der Eingrenzung (LLH-2476)', () => {
     const erfasse = async () => {
-      await userEvent.click(screen.getByRole('button', { name: /Meldung erfassen/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Meldung erfassen' }));
       await userEvent.type(screen.getByLabelText('Absender'), 'RTW 2');
       await userEvent.type(screen.getByLabelText('Inhalt / Wortlaut'), 'Eingetroffen');
       await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
@@ -2511,5 +2511,53 @@ describe('MeldungenPage — Kennzahlen führen auf die gezählten Meldungen (LLH
     expect(await screen.findByText('Keine unbearbeiteten Meldungen')).toBeInTheDocument();
     expect(screen.queryByText('Schon gesichtet')).not.toBeInTheDocument();
     expect(band()).not.toBeNull();
+  });
+});
+
+/** Startfläche des leeren Bestands (LLH-2640, Variante A): der Weg des Kopfes in „Offen“. */
+describe('MeldungenPage · Startfläche (LLH-2640)', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    setzeOnline(true);
+    await queueLeerenFuerTests();
+    listeMeldungen.mockResolvedValue([]);
+  });
+
+  it('zeigt den Weg statt Leertext und Nullen; er öffnet das Formular', async () => {
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Keine Meldungen' })).toBeInTheDocument();
+    expect(
+      screen.queryByText('0 offen · 0 abgeschlossen', {
+        ignore: 'script, style, [data-lfh="meta-platzhalter"]',
+      }),
+    ).toBeNull();
+    // Auch das Kennzahlenband trägt keine Nullen.
+    expect(screen.queryByText('Unbearbeitet')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Erste Meldung erfassen' }));
+    expect(await screen.findByText('Neue Meldung erfassen')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Erste Meldung erfassen' })).toBeNull();
+  });
+
+  it('ohne Erfassungsrecht steht der Weg gesperrt mit Grund', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'abgeschlossen',
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+    } as Awaited<ReturnType<typeof ladeEinsatz>>);
+    renderPage();
+    const kachel = await screen.findByRole('button', { name: 'Erste Meldung erfassen' });
+    expect(kachel).toBeDisabled();
+    expect(document.getElementById(kachel.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Einsatz abgeschlossen',
+    );
+  });
+
+  it('mit Meldungen keine Startfläche', async () => {
+    listeMeldungen.mockResolvedValue([meldung()]);
+    renderPage();
+    await screen.findByText('Florian Nord 1');
+    expect(screen.queryByRole('button', { name: 'Erste Meldung erfassen' })).toBeNull();
   });
 });

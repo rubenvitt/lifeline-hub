@@ -12,6 +12,8 @@ import {
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
+import { IconTelefon } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
@@ -496,10 +498,17 @@ export default function InfotelefonPage() {
   const gesamt = zaehler?.gesamt ?? 0;
   const offen = zaehler?.offen ?? 0;
   const isListeLoaded = anrufeQuery.isSuccess;
+  /*
+   * Leerer Bestand (LLH-2640): in „alle“ kein Anruf, auch keiner zurückgehalten. Dann steht die
+   * Startfläche, und Kopf und Kennzahlen zeigen keine Nullen.
+   */
+  const leererBestand =
+    isListeLoaded && sicht === 'alle' && sichtbar.length === 0 && zurueckgehalten === 0;
+  const ohneNullen = leererBestand && (zustand !== 'daten' || gesamt === 0);
   // Unter `md` trägt die Meta die Kennzahlen; ab `md` stehen sie als Kacheln darunter.
   const anrufeText = gesamt === 1 ? '1 Anruf' : `${gesamt} Anrufe`;
   const meta =
-    zustand !== 'daten'
+    zustand !== 'daten' || ohneNullen
       ? undefined
       : istSchmal && offen > 0
         ? `${anrufeText} · ${offen === 1 ? '1 offener Rückruf' : `${offen} offene Rückrufe`}`
@@ -620,19 +629,22 @@ export default function InfotelefonPage() {
           anliegenOffen && aufgliederung && <div id={ANLIEGEN_ID}>{aufgliederung}</div>
         ) : (
           <>
-            {/* Kein `Kennzahlenband`: dessen sechs Plätze gehören der Lage (LFH-640). */}
-            <Stapel richtung="zeile" umbruch abstand="md">
-              <Kennzahl titel="Anrufe" wert={gesamt} zustand={zustand} groesse="klein" />
-              <Kennzahl
-                titel="offene Rückrufe"
-                wert={offen}
-                zustand={zustand}
-                ton={offen > 0 ? 'achtung' : 'neutral'}
-                groesse="klein"
-                // Die Zahl führt auf die Gezählten (LLH-2433); ohne Rückruf gäbe es nichts zu zeigen.
-                ziel={offen > 0 ? infotelefonPfad(einsatzId, { sicht: 'offen' }) : undefined}
-              />
-            </Stapel>
+            {/* Kein `Kennzahlenband`: dessen sechs Plätze gehören der Lage (LFH-640). Leer keine
+                Nullen (LLH-2640). */}
+            {!ohneNullen && (
+              <Stapel richtung="zeile" umbruch abstand="md">
+                <Kennzahl titel="Anrufe" wert={gesamt} zustand={zustand} groesse="klein" />
+                <Kennzahl
+                  titel="offene Rückrufe"
+                  wert={offen}
+                  zustand={zustand}
+                  ton={offen > 0 ? 'achtung' : 'neutral'}
+                  groesse="klein"
+                  // Die Zahl führt auf die Gezählten (LLH-2433); ohne Rückruf gäbe es nichts zu zeigen.
+                  ziel={offen > 0 ? infotelefonPfad(einsatzId, { sicht: 'offen' }) : undefined}
+                />
+              </Stapel>
+            )}
             {aufgliederung}
             {segmentleiste}
           </>
@@ -673,6 +685,19 @@ export default function InfotelefonPage() {
             text="Anrufe konnten nicht geladen werden"
             ursache={anrufeQuery.error}
             onWiederholen={() => void anrufeQuery.refetch()}
+          />
+        ) : leererBestand ? (
+          // Startfläche des leeren Bestands (LLH-2640, Variante A): der Weg in die Erfassungsleiste.
+          <SeitenAnfang
+            titel="Noch keine Anrufe"
+            gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'infotelefon')}
+            einstiege={[
+              {
+                label: 'Ersten Anruf erfassen',
+                icon: IconTelefon,
+                onClick: () => setFocusRequest((n) => n + 1),
+              },
+            ]}
           />
         ) : sichtbar.length === 0 && isListeLoaded ? (
           <Typography.Text type="secondary">

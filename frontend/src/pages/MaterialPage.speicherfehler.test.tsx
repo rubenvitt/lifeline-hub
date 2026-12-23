@@ -103,7 +103,7 @@ describe('MaterialPage · Speicherfehler am Ort (LFH-1077)', () => {
       }),
     );
     render([]);
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     await userEvent.click(screen.getByRole('button', { name: 'Material disponieren' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Material' }));
@@ -137,7 +137,7 @@ describe('MaterialPage · Speicherfehler am Ort (LFH-1077)', () => {
       ),
     );
     render([]);
-    await screen.findByText('Noch kein Material disponiert');
+    await screen.findByText('Noch kein Material im Einsatz');
     await userEvent.click(screen.getByRole('button', { name: 'Ad-hoc-Material' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Bezeichnung' }), 'Decken');

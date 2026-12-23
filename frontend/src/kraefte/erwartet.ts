@@ -63,7 +63,7 @@ export interface ErwarteteZeile<Q extends ErwartetQuelle = ErwartetQuelle> {
   ueberfaellig: boolean;
 }
 
-function istErwartet<Q extends ErwartetQuelle>(n: Q): n is Q & { status: ErwartetStufe } {
+export function istErwartet<Q extends ErwartetQuelle>(n: Q): n is Q & { status: ErwartetStufe } {
   return (n.status === 'zugesagt' || n.status === 'unterwegs') && restMenge(n) > 0;
 }
 

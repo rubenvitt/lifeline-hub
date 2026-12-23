@@ -94,7 +94,7 @@ async fn umgebung() -> Umgebung {
     let (dir, pool) = lifeline_hub::db::test_pool_datei().await;
     let (app, pool, live) = common::setup_mit_optionen_auf(pool, Default::default()).await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
-    let identitaet = age::x25519::Identity::generate();
+    let identitaet = lifeline_hub::age_schluessel::neue_identitaet();
     let (s, v) = anfrage_json(
         &app,
         "POST",
@@ -400,7 +400,7 @@ async fn fehlerhafte_uploads_spielen_nichts_ein() {
     let schluessel = u.schluessel_text();
     let fremd = {
         use age::secrecy::ExposeSecret;
-        age::x25519::Identity::generate()
+        lifeline_hub::age_schluessel::neue_identitaet()
             .to_string()
             .expose_secret()
             .to_owned()

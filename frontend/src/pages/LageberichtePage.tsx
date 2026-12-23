@@ -12,13 +12,10 @@ import type { LageberichtVorlageKey } from '../api/types';
 import { anzahl } from '../anzeige/anzahl';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
-import {
-  SeitenFehler,
-  SeitenLeer,
-  SeitenSkeleton,
-  SeitenStandVeraltet,
-} from '../components/SeitenZustand';
+import { SeitenFehler, SeitenSkeleton, SeitenStandVeraltet } from '../components/SeitenZustand';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { IconBericht, IconDokument, IconStift } from '../icons';
 import EinsatzSeite from '../components/EinsatzSeite';
 import { modulName } from '../einsatz/modulRegistry';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
@@ -26,6 +23,11 @@ import NeuerLagevortragKnopf, { VORGABE_VORLAGE } from '../lageberichte/NeuerLag
 import LageberichtUebersicht from '../lageberichte/LageberichtUebersicht';
 import { legeLagevortragAn } from '../lageberichte/lagevortragAnlegen';
 import { hatNachfolger, teileUebersicht } from '../lageberichte/uebersicht';
+import { vorlage } from '../lageberichte/vorlagen';
+
+/** Name einer Vorlage, wie ihn das Menü am Kopfknopf führt. */
+const vorlageLabel = (schluessel: LageberichtVorlageKey) =>
+  vorlage(schluessel)?.label ?? schluessel;
 
 /**
  * Lageberichte: Übersicht und Anlegen (LLH-1064).
@@ -178,14 +180,29 @@ export default function LageberichtePage() {
     }
     if (berichteQuery.isLoading) return <SeitenSkeleton />;
     if (berichte.length === 0) {
+      // Startfläche (LLH-2640, Variante A): die drei Vorlagen des geteilten Kopfknopfs, die erste
+      // ist sein Primärteil.
       return (
-        <SeitenLeer
+        <SeitenAnfang
           titel="Noch keine Lageberichte"
-          aktion={
-            darfSchreiben
-              ? { label: 'Neuer Lagevortrag', onClick: () => lege(VORGABE_VORLAGE, true) }
-              : undefined
-          }
+          gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'lageberichte')}
+          einstiege={[
+            {
+              label: vorlageLabel(VORGABE_VORLAGE),
+              icon: IconBericht,
+              onClick: () => lege(VORGABE_VORLAGE, true),
+            },
+            {
+              label: vorlageLabel('lagebeurteilung'),
+              icon: IconDokument,
+              onClick: () => lege('lagebeurteilung', true),
+            },
+            {
+              label: vorlageLabel('freitext'),
+              icon: IconStift,
+              onClick: () => lege('freitext', true),
+            },
+          ]}
         />
       );
     }
@@ -206,8 +223,9 @@ export default function LageberichtePage() {
   return (
     <EinsatzSeite
       titel={modulName('lageberichte')}
+      // Leer keine Nullen: die Startfläche sagt, dass es keinen Bericht gibt (LLH-2640).
       meta={
-        berichteQuery.data
+        berichteQuery.data && berichte.length > 0
           ? `${anzahl(berichte.length, 'Bericht', 'Berichte')} · ${uebersicht.inArbeit.length} in Arbeit`
           : undefined
       }

@@ -38,6 +38,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import { parseNachforderungVorbelegung } from '../routing/deeplinks';
 import { queueLeerenFuerTests, schreibaktionenLaden } from '../offline/queue';
 import { meHandler, server } from '../test/server';
+import { http, HttpResponse } from 'msw';
 import { benutzerFixture } from '../test/fixtures';
 import { setzeOnline } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
@@ -316,15 +317,13 @@ describe('VerpflegungPage (LFH-634)', () => {
       expect(ladeVerpflegung).toHaveBeenCalledTimes(1);
     });
 
-    it('Leerzustand mit „Zeitfenster anlegen" öffnet den Dialog', async () => {
+    it('Leerzustand mit „Einzelnes Zeitfenster anlegen“ öffnet den Dialog', async () => {
       liefert([]);
       renderPage();
       expect(await screen.findByText('Noch kein Zeitfenster')).toBeInTheDocument();
-      const knoepfe = screen.getAllByRole('button', { name: 'Zeitfenster anlegen' });
-      // Kopf und Leerzustand — der Leerzustand öffnet denselben Dialog.
-      expect(knoepfe).toHaveLength(2);
-      const leer = knoepfe.find((k) => !kopf().contains(k))!;
-      await userEvent.click(leer);
+      // Die Startfläche öffnet denselben Dialog wie der Kopf, unter eigenem Namen (LLH-2640).
+      expect(within(kopf()).getByRole('button', { name: 'Zeitfenster anlegen' })).toBeEnabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Einzelnes Zeitfenster anlegen' }));
       expect(
         await screen.findByRole('dialog', { name: 'Zeitfenster anlegen' }),
       ).toBeInTheDocument();
@@ -374,7 +373,7 @@ describe('VerpflegungPage (LFH-634)', () => {
     ).toBeDisabled();
   });
 
-  it('ohne Schreibrecht im leeren Modul: Leerzustand ohne Aktion', async () => {
+  it('ohne Schreibrecht im leeren Modul: Wege gesperrt, der Grund einmal darunter (LLH-2640)', async () => {
     einsatz.wert = {
       ...einsatz.wert,
       meine_rolle: 'beobachter',
@@ -383,7 +382,49 @@ describe('VerpflegungPage (LFH-634)', () => {
     liefert([]);
     renderPage();
     await screen.findByText('Noch kein Zeitfenster');
-    expect(screen.getAllByRole('button', { name: 'Zeitfenster anlegen' })).toHaveLength(1);
+    expect(within(kopf()).getByRole('button', { name: 'Zeitfenster anlegen' })).toBeDisabled();
+    const weg = screen.getByRole('button', { name: 'Einzelnes Zeitfenster anlegen' });
+    expect(weg).toBeDisabled();
+    expect(document.getElementById(weg.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'ohne Schreibrecht in Verpflegung',
+    );
+    expect(screen.getByRole('button', { name: 'Stelle anlegen' })).toBeDisabled();
+  });
+
+  describe('Startfläche ohne Zeitfenster (LLH-2640)', () => {
+    const vorlage = (id: number) => ({ id, name: `Tag ${id}`, aktiv: true });
+
+    it('„Tag aus Vorlage anlegen“ mit Zahl der Vorlagen führt auf die Seite des Tages', async () => {
+      server.use(
+        http.get('/api/catering-templates', () => HttpResponse.json([vorlage(1), vorlage(2)])),
+      );
+      liefert([]);
+      renderPage();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Tag aus Vorlage anlegen 2 Vorlagen' }),
+      );
+      expect(await screen.findByTestId('ort')).toHaveTextContent(
+        '/einsaetze/1/verpflegung/aus-vorlage',
+      );
+    });
+
+    it('ohne Vorlage fehlt der Weg; „Stelle anlegen“ öffnet den Dialog', async () => {
+      server.use(http.get('/api/catering-templates', () => HttpResponse.json([])));
+      liefert([]);
+      renderPage();
+      await screen.findByText('Noch kein Zeitfenster');
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: /^Tag aus Vorlage anlegen/ })).toBeNull(),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Stelle anlegen' }));
+      expect(await screen.findByRole('dialog', { name: 'Stelle anlegen' })).toBeInTheDocument();
+    });
+
+    it('mit Zeitfenstern keine Startfläche', async () => {
+      renderPage();
+      await screen.findAllByRole('article');
+      expect(screen.queryByRole('button', { name: 'Stelle anlegen' })).toBeNull();
+    });
   });
 
   describe('nicht geladen ist nicht leer (LLH-1293)', () => {

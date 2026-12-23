@@ -602,6 +602,7 @@ export default function ChatPage() {
                 })
               }
               darfSchreiben={darfSchreiben}
+              rechteGrund={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'chat')}
               onKanalAnlegen={kanalAnlegen}
               kanalSpeicherung={kanalSpeicherung}
               ladend={kanaeleQuery.isLoading}

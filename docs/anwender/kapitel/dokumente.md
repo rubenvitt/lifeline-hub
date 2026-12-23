@@ -2,7 +2,7 @@
 titel: Dokumente
 gruppen: [fuehrung]
 reihenfolge: 160
-quellen: [frontend/src/pages/DokumentePage.tsx, frontend/src/dokumente/DokumentAblegenModal.tsx, frontend/src/dokumente/eingang/, src/dokument/eingang/, src/routes/dokument_eingang.rs, frontend/src/dokumente/DokumentBearbeitenModal.tsx, frontend/src/dokumente/bezug.ts, frontend/src/dokumente/kategorien.ts, frontend/src/api/dokumente.ts, frontend/src/components/DownloadAnker.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/dokument.rs, src/dokument/, src/anhang/mod.rs]
+quellen: [frontend/src/pages/DokumentePage.tsx, frontend/src/dokumente/DokumentAblegenModal.tsx, frontend/src/dokumente/eingang/, src/dokument/eingang/, src/routes/dokument_eingang.rs, frontend/src/dokumente/DokumentBearbeitenModal.tsx, frontend/src/dokumente/bezug.ts, frontend/src/dokumente/kategorien.ts, frontend/src/api/dokumente.ts, frontend/src/components/DownloadAnker.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/dokument.rs, src/dokument/, src/anhang/mod.rs, frontend/src/components/SeitenAnfang.tsx]
 ---
 
 ## Überblick
@@ -15,6 +15,18 @@ Führungspersonal. Die Mitarbeit und Externe ohne Konto legen Dateien in den Ein
 dort übernimmt, macht daraus ein Dokument.
 
 ## Abläufe
+
+### Das erste Dokument ablegen
+
+1. „Dokumente“ öffnen. Solange noch nichts abgelegt ist, steht statt der Liste „Noch keine
+   Dokumente abgelegt“ mit den Wegen, auf denen Dokumente hineinkommen.
+2. Einen Weg wählen:
+   - **„Datei ablegen“** öffnet „Dokument ablegen“ (Ablauf „Ein Dokument ablegen“).
+   - **„QR-Eingang öffnen“** zeigt den QR-Code, über den Externe Dateien in den Eingang legen
+     (Kapitel [Dateien von Externen annehmen](dateien-von-externen.md)). Der Weg steht nur, wenn
+     der Server über HTTPS erreichbar ist.
+3. Ohne Schreibrecht steht „Datei ablegen“ gesperrt, der Grund darunter. Wer nur in den Eingang
+   legt, sieht statt der Wege „Noch keine Dokumente abgelegt“.
 
 ### Ein Dokument finden und öffnen
 

@@ -89,7 +89,7 @@ pub(super) async fn leitung(pool: &SqlitePool) -> i64 {
 
 /// Trägt einen geprüften Archiv-Schlüssel ein und liefert den privaten.
 pub(super) async fn schluessel(pool: &SqlitePool) -> age::x25519::Identity {
-    let id = age::x25519::Identity::generate();
+    let id = crate::age_schluessel::neue_identitaet();
     let r = id.to_public();
     sqlx::query(
         "INSERT INTO org_archiv_empfaenger (org_id, empfaenger, bezeichnung, fingerabdruck, \
@@ -363,7 +363,11 @@ async fn ohne_gepruefte_schluessel_oder_als_meldende_seite_kein_archiv() {
         "INSERT INTO org_archiv_empfaenger (org_id, empfaenger, bezeichnung, fingerabdruck) \
          VALUES (1, ?, 'Ungeprüft', 'x')",
     )
-    .bind(age::x25519::Identity::generate().to_public().to_string())
+    .bind(
+        crate::age_schluessel::neue_identitaet()
+            .to_public()
+            .to_string(),
+    )
     .execute(&pool)
     .await
     .unwrap();

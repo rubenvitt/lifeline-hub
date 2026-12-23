@@ -2,7 +2,7 @@
 titel: Personal
 gruppen: [fuehrung]
 reihenfolge: 220
-quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/kraefte/personen/PersonenAnsicht.tsx, frontend/src/kraefte/tafel/Fragezeile.tsx, frontend/src/kraefte/tafel/fragen.ts, frontend/src/kraefte/tafel/useFrageAdresse.ts, frontend/src/kraefte/personen/personenGruppen.ts, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/EinsatzkraftPage.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabe.tsx, frontend/src/kraefte/PositionAngabe.tsx, frontend/src/kraefte/einteilungKern.ts, frontend/src/kraefte/useEinteilungSchreiben.ts, frontend/src/kraefte/EinsatzfunktionZelle.tsx, frontend/src/kraefte/einsatzfunktionKern.ts, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/kraefte/PersonalDisponierenModal.tsx, frontend/src/kraefte/SammelGruende.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/AdhocPersonModal.tsx, frontend/src/kraefte/statusAchse.ts, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_personal.rs, src/routes/zeitachse.rs, src/routes/einsatz_einheit.rs, src/personal/repo.rs, src/personal/disposition_repo.rs, src/personal/ruecknahme.rs, frontend/src/kraefte/ruecknahmeSatz.ts, src/kraefte_disposition.rs, src/entlassung.rs, src/auth/bootstrap.rs, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/BemerkungZelle.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs]
+quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/kraefte/personen/PersonenAnsicht.tsx, frontend/src/kraefte/tafel/Fragezeile.tsx, frontend/src/kraefte/tafel/fragen.ts, frontend/src/kraefte/tafel/useFrageAdresse.ts, frontend/src/kraefte/personen/personenGruppen.ts, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/EinsatzkraftPage.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabe.tsx, frontend/src/kraefte/PositionAngabe.tsx, frontend/src/kraefte/einteilungKern.ts, frontend/src/kraefte/useEinteilungSchreiben.ts, frontend/src/kraefte/EinsatzfunktionZelle.tsx, frontend/src/kraefte/einsatzfunktionKern.ts, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/kraefte/PersonalDisponierenModal.tsx, frontend/src/kraefte/SammelGruende.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/AdhocPersonModal.tsx, frontend/src/kraefte/statusAchse.ts, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_personal.rs, src/routes/zeitachse.rs, src/routes/einsatz_einheit.rs, src/personal/repo.rs, src/personal/disposition_repo.rs, src/personal/ruecknahme.rs, frontend/src/kraefte/ruecknahmeSatz.ts, src/kraefte_disposition.rs, src/entlassung.rs, src/auth/bootstrap.rs, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/BemerkungZelle.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
 ---
 
 ## Überblick
@@ -19,6 +19,20 @@ im Einsatz steht. Disponieren, einteilen, Status setzen und entlassen dürfen Ei
 Führungspersonal.
 
 ## Abläufe
+
+### Das erste Personal in den Einsatz bringen
+
+1. Unter „Kräfte & Mittel“ „Kräfte“ öffnen und im Kopf „Personen“ wählen. Solange noch keine
+   Kraft im Einsatz ist, steht statt der Liste „Noch kein Personal im Einsatz“ mit den Wegen, auf
+   denen es hineinkommt, je mit der Zahl dessen, was dafür bereitsteht.
+2. Einen Weg wählen:
+   - **„Aus dem Stamm disponieren“** mit der Zahl der verfügbaren Kräfte im Personalstamm öffnet
+     „Personal disponieren“ (Ablauf „Personal aus dem Stamm disponieren“).
+   - **„Einheit aus Vorlage bilden“** steht, wenn es Einheiten-Vorlagen mit Personal gibt, und
+     öffnet „Einheit bilden“. Die Vorlage bringt ihr Personal mit.
+   - **„Ad-hoc erfassen“** öffnet „Ad-hoc-Person disponieren“.
+3. Sind Nachforderungen zugesagt oder unterwegs, steht darunter ihre Zahl. „Eintreffen buchen“
+   führt zu den Nachforderungen. Ohne Schreibrecht stehen die Wege gesperrt, der Grund darunter.
 
 ### Die Personalliste lesen
 

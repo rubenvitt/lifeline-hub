@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { http, HttpResponse } from 'msw';
+import { einsatzFixture } from '../test/fixtures';
 import { server } from '../test/server';
 import UnfallhilfsstellenDefault from './UnfallhilfsstellenDefault';
 import { merkeLetzteUhs } from './uhs/uhsAuswahl';
@@ -130,5 +131,18 @@ describe('UnfallhilfsstellenDefault', () => {
 
     await waitFor(() => expect(screen.queryByText('DETAIL-5')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Erste UHS anlegen' })).toBeInTheDocument();
+  });
+  it('ohne Schreibrecht ist die Anlage gesperrt und nennt den Grund (LLH-2640)', async () => {
+    server.use(
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json(einsatzFixture({ status: 'abgeschlossen' })),
+      ),
+      http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
+    );
+    renderDefault();
+    const kachel = await screen.findByRole('button', { name: 'Erste UHS anlegen' });
+    await waitFor(() => expect(kachel).toBeDisabled());
+    const grund = document.getElementById(kachel.getAttribute('aria-describedby')!);
+    expect(grund).toHaveTextContent('Einsatz abgeschlossen');
   });
 });

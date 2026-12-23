@@ -58,7 +58,7 @@ test('Personal disponieren: drei Personen in einem Absenden in Einheit und auf F
   }
 
   await page.goto(`/einsaetze/${einsatzId}/personal`);
-  await expect(page.getByText('Noch kein Personal disponiert')).toBeVisible();
+  await expect(page.getByText('Noch kein Personal im Einsatz')).toBeVisible();
   await page.getByRole('button', { name: 'Personal disponieren' }).click();
   const dialog = page.getByRole('dialog', { name: 'Personal disponieren' });
   for (const [i, name] of namen.entries()) {

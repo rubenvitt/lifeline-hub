@@ -585,8 +585,9 @@ mod tests {
     async fn verschluesselte_automatische_sicherung_ist_nur_fuer_den_besitzer_lesbar() {
         let pool = crate::db::test_pool().await;
         let dir = tempfile::tempdir().unwrap();
-        let empfaenger =
-            crate::backup::Empfaenger::neu(vec![age::x25519::Identity::generate().to_public()]);
+        let empfaenger = crate::backup::Empfaenger::neu(vec![
+            crate::age_schluessel::neue_identitaet().to_public(),
+        ]);
 
         let datei = tick_einmal_mit(&pool, dir.path(), 2, "20260101T000000Z", &empfaenger)
             .await

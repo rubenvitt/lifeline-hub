@@ -1,4 +1,5 @@
-import { IconPlus } from '../icons';
+import { IconKlemmbrettListe, IconPlus } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { segmentLabel } from '../anzeige/anzahl';
 import { App, Button, Input } from 'antd';
@@ -97,12 +98,15 @@ function vergleicheOffen(a: Auftrag, b: Auftrag): number {
 export default function AuftraegeListe({
   einsatzId,
   darfSchreiben,
+  rechteGrund = null,
   onSeitenFehler,
   erteilenAngefordert = false,
   onErteilenAngenommen,
 }: {
   einsatzId: number;
   darfSchreiben: boolean;
+  /** Warum nicht geschrieben werden darf; steht an der gesperrten Startfläche (LLH-2640). */
+  rechteGrund?: string | null;
   /**
    * Die Seite hat „Auftrag erteilen“ über die Adresse angefordert (`?neu=1`, Schnellaktion der
    * Sprungpalette). Die Liste öffnet den Dialog und quittiert mit `onErteilenAngenommen`.
@@ -577,6 +581,15 @@ export default function AuftraegeListe({
       ? abgeschlossene.length
       : null);
 
+  // Leerer Bestand ohne jede Einschränkung (LLH-2640): keine Nullen im Kopf, die Startfläche.
+  const leererBestand =
+    offenZahl === 0 &&
+    abgeschlossenZahl === 0 &&
+    richtungFilter == null &&
+    empfFilter == null &&
+    suche === '' &&
+    !kennzahlenQuery.isPlaceholderData;
+
   const abschnitte = (abschnitteQuery.data ?? []).map((a) => ({ id: a.id, name: a.name }));
   const einheiten = (einheitenQuery.data ?? []).map((e) => ({ id: e.id, name: e.name }));
 
@@ -647,7 +660,7 @@ export default function AuftraegeListe({
       <Bereichskopf
         titel="Aufträge"
         meta={
-          offenZahl == null && abgeschlossenZahl == null
+          (offenZahl == null && abgeschlossenZahl == null) || leererBestand
             ? undefined
             : [
                 offenZahl != null && `${offenZahl} offen`,
@@ -791,15 +804,30 @@ export default function AuftraegeListe({
                 : null
             }
             leer={
-              <SeitenLeer
-                titel={eingrenzung ? 'Keine überfälligen Aufträge' : 'Keine Aufträge'}
-                hinweis={eingrenzung ? undefined : FACHZEILE.auftraege}
-                aktion={
-                  darfSchreiben && !eingrenzung
-                    ? { label: 'Auftrag erteilen', onClick: openErteilen }
-                    : undefined
-                }
-              />
+              leererBestand && !eingrenzung ? (
+                // Startfläche des leeren Bestands (LLH-2640, Variante A): der Weg des Kopfes.
+                <SeitenAnfang
+                  titel="Keine Aufträge"
+                  gesperrt={darfSchreiben ? null : (rechteGrund ?? null)}
+                  einstiege={[
+                    {
+                      label: 'Ersten Auftrag erteilen',
+                      icon: IconKlemmbrettListe,
+                      onClick: openErteilen,
+                    },
+                  ]}
+                />
+              ) : (
+                <SeitenLeer
+                  titel={eingrenzung ? 'Keine überfälligen Aufträge' : 'Keine Aufträge'}
+                  hinweis={eingrenzung ? undefined : FACHZEILE.auftraege}
+                  aktion={
+                    darfSchreiben && !eingrenzung
+                      ? { label: 'Auftrag erteilen', onClick: openErteilen }
+                      : undefined
+                  }
+                />
+              )
             }
             karte={(a, z) => (
               <AuftragListenKarte

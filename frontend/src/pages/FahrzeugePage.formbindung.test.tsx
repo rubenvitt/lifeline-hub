@@ -38,6 +38,8 @@ describe('FahrzeugePage · Formularbindung (LLH-2441)', () => {
       http.get('/api/incidents/7/uhs', () => HttpResponse.json([])),
       http.get('/api/vehicle-statuses', () => HttpResponse.json([])),
       http.get('/api/vehicles', () => HttpResponse.json([])),
+      // Die Startfläche der leeren Liste zählt die Vorlagen (LLH-2640).
+      http.get('/api/unit-templates', () => HttpResponse.json([])),
     );
     const spy = vi.spyOn(console, 'error');
     renderMitProviders(
@@ -47,7 +49,7 @@ describe('FahrzeugePage · Formularbindung (LLH-2441)', () => {
       { route: '/einsaetze/7/fahrzeuge', datenRouter: true },
     );
 
-    await screen.findByRole('button', { name: /Ad-hoc/ });
+    await screen.findByRole('button', { name: 'Ad-hoc-Fahrzeug' });
     await act(naechsterMakrotask);
 
     expect(unverbundenWarnungen(spy)).toEqual([]);

@@ -2670,3 +2670,125 @@ describe('AbloesungPage — Schichtplan ohne Schreibrecht im Zielmodul (LLH-2525
     expect(within(mit).getByRole('button', { name: 'Wechsel vollziehen' })).toBeInTheDocument();
   });
 });
+
+describe('AbloesungPage — Startfläche ohne laufende Schicht (LLH-2640)', () => {
+  // Alle drei Einheiten sind im Einsatz (offene Periode), keine trägt eine Schicht.
+  const offen = (einheit_id: number) => ({
+    einheit_id,
+    perioden: [{ anker: 'alarmierung', beginn_at: inMinuten(-90), eintreffen_at: null }],
+  });
+  const anfang = () => document.querySelector<HTMLElement>('[data-lfh="seiten-anfang"]');
+  const kachel = (name: RegExp) => within(anfang()!).getByRole('button', { name });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setzeViewportBreite(1440);
+    freigaben.wert = freigabenFixture();
+    einsatz.wert = {
+      id: 1,
+      bezeichnung: 'Hochwasser',
+      status: 'aktiv',
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+    };
+    einheiten.wert = undefined;
+    laufendLiefert([]);
+    listeEinheitenPerioden.mockResolvedValue([offen(11), offen(12), offen(13)]);
+    listeEinsatzPersonal.mockResolvedValue([]);
+    fetchEinsatzSchichtmodell.mockResolvedValue({ vorwarnung_minuten: 30, laufende_schichten: 0 });
+    listeAbloesungVorgaben.mockResolvedValue([]);
+    fetchSchichtplan.mockResolvedValue({ bloecke: [], helfer: [], wechsel: [] });
+  });
+
+  it('nennt die Einheiten ohne Schicht an „Schicht beginnen“, daneben das Einlesen', async () => {
+    renderPage();
+    await screen.findByText('Keine laufenden Schichten');
+    await waitFor(() =>
+      expect(kachel(/^Schicht beginnen/)).toHaveAccessibleName(
+        'Schicht beginnen 3 Einheiten ohne Schicht',
+      ),
+    );
+    expect(kachel(/^Schichtplan einlesen/)).toBeEnabled();
+    // Der Kopfknopf bleibt und heißt anders als die Kachel.
+    expect(screen.getByRole('button', { name: 'Schicht beginnen' })).toBeEnabled();
+    // Keine Nullen im Kopf neben der Startfläche.
+    expect(screen.queryByText(/0 laufend/, { ignore: '[data-lfh="meta-platzhalter"]' })).toBeNull();
+  });
+
+  it('„Schicht beginnen“ öffnet den Dialog des Kopfknopfs', async () => {
+    renderPage();
+    await screen.findByText('Keine laufenden Schichten');
+    await userEvent.click(kachel(/^Schicht beginnen/));
+    expect(await screen.findByRole('dialog', { name: 'Schicht beginnen' })).toBeInTheDocument();
+  });
+
+  it('„Schichtplan einlesen“ öffnet den Einlese-Dialog', async () => {
+    renderPage();
+    await screen.findByText('Keine laufenden Schichten');
+    await userEvent.click(kachel(/^Schichtplan einlesen/));
+    expect(await screen.findByRole('dialog', { name: 'Schichtplan einlesen' })).toBeInTheDocument();
+  });
+
+  it('ohne Schreibrecht: alle Wege gesperrt, der Grund einmal darunter', async () => {
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
+    renderPage();
+    await screen.findByText('Keine laufenden Schichten');
+    const beginnen = kachel(/^Schicht beginnen/);
+    expect(beginnen).toBeDisabled();
+    expect(beginnen).toHaveAccessibleDescription(/ohne Schreibrecht in Ablösung/);
+    expect(kachel(/^Schichtplan einlesen/)).toBeDisabled();
+    expect(within(anfang()!).getAllByText(/ohne Schreibrecht in Ablösung/)).toHaveLength(1);
+  });
+
+  it('nur Ablösung: „Schichtplan einlesen“ nennt die Sperre des Moduls Personal', async () => {
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: null as unknown as string,
+      meine_rechte: ['module:abloesung:write'],
+    };
+    renderPage();
+    await screen.findByText('Keine laufenden Schichten');
+    expect(kachel(/^Schicht beginnen/)).toBeEnabled();
+    const einlesen = kachel(/^Schichtplan einlesen/);
+    expect(einlesen).toBeDisabled();
+    expect(einlesen).toHaveAccessibleDescription(/ohne Schreibrecht in Personal/);
+  });
+
+  it('ohne Modul Personal fehlt das Einlesen, ohne Modul Einheiten „Schicht beginnen“', async () => {
+    freigaben.wert = freigabenFixture({ personal: { zugriff: false } });
+    const { unmount } = renderPage();
+    await screen.findByText('Keine laufenden Schichten');
+    expect(kachel(/^Schicht beginnen/)).toBeInTheDocument();
+    expect(within(anfang()!).queryByRole('button', { name: /^Schichtplan einlesen/ })).toBeNull();
+    unmount();
+
+    freigaben.wert = freigabenFixture({ einheiten: { zugriff: false } });
+    renderPage();
+    await screen.findByText('Keine laufenden Schichten');
+    await waitFor(() =>
+      expect(within(anfang()!).queryByRole('button', { name: /^Schicht beginnen/ })).toBeNull(),
+    );
+    expect(kachel(/^Schichtplan einlesen/)).toBeInTheDocument();
+  });
+
+  it('ohne Einheit im Einsatz fehlt „Schicht beginnen“, das Einlesen bleibt', async () => {
+    listeEinheitenPerioden.mockResolvedValue([]);
+    renderPage();
+    await screen.findByText('Keine laufenden Schichten');
+    await waitFor(() =>
+      expect(within(anfang()!).queryByRole('button', { name: /^Schicht beginnen/ })).toBeNull(),
+    );
+    expect(kachel(/^Schichtplan einlesen/)).toBeEnabled();
+  });
+
+  it('mit laufender Schicht keine Startfläche', async () => {
+    laufendLiefert([schicht({ id: 1 })]);
+    renderPage();
+    await screen.findByRole('article', { name: /Florian 1/ });
+    expect(anfang()).toBeNull();
+  });
+});

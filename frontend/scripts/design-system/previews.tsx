@@ -118,7 +118,14 @@ import { kategorien, moduleNachKategorie, modulRegistry } from '../../src/einsat
 import { sprungmarkenNachKategorie } from '../../src/einsatz/sprungmarken';
 import type { ModulFreigaben } from '../../src/api/types';
 import { ApiError, NetzFehler } from '../../src/api/client';
-import { IconPlus, IconPunkteSenkrecht, IconStift } from '../../src/icons';
+import {
+  IconHierarchie,
+  IconLagerhalle,
+  IconPlus,
+  IconPunkteSenkrecht,
+  IconStift,
+} from '../../src/icons';
+import { SeitenAnfang, type SeitenAnfangEinstieg } from '../../src/components/SeitenAnfang';
 import type { ListenGedaechtnis } from '../../src/components/listenGedaechtnis';
 import { AnzeigeKonventionenProvider } from '../../src/anzeige/AnzeigeKonventionenContext';
 import ZeitAnzeige from '../../src/anzeige/ZeitAnzeige';
@@ -1702,6 +1709,54 @@ function ZustaendeBeispiel() {
   );
 }
 
+/** Die drei Wege der leeren Materialliste (LLH-2640), mit Zahlen wie aus Lager und Vorlagen. */
+const ANFANG_EINSTIEGE: readonly [SeitenAnfangEinstieg, ...SeitenAnfangEinstieg[]] = [
+  {
+    label: 'Aus dem Lager disponieren',
+    icon: IconLagerhalle,
+    zahl: 43,
+    zahlWort: 'Posten verfügbar',
+    onClick: nichts,
+  },
+  {
+    label: 'Einheit aus Vorlage bilden',
+    icon: IconHierarchie,
+    zahl: 3,
+    zahlWort: 'Vorlagen mit Beladung',
+    onClick: nichts,
+  },
+  { label: 'Ad-hoc erfassen', icon: IconPlus, onClick: nichts },
+];
+
+/**
+ * Startfläche einer leeren Liste: breit mit Band „erwartet“, darunter schmal (Handschirm) und ohne
+ * Schreibrecht, der Grund einmal unter den gesperrten Kacheln.
+ */
+function SeitenAnfangBeispiel() {
+  return (
+    <MemoryRouter>
+      <div className="ds-stapel">
+        <SeitenAnfang
+          titel="Noch kein Material im Einsatz"
+          einstiege={ANFANG_EINSTIEGE}
+          unterwegs={{
+            zahl: 2,
+            wort: 'Nachforderungen erwartet',
+            aktion: { label: 'Eintreffen buchen', onClick: nichts },
+          }}
+        />
+        <div style={{ maxWidth: 390 }}>
+          <SeitenAnfang
+            titel="Noch kein Material im Einsatz"
+            einstiege={ANFANG_EINSTIEGE}
+            gesperrt={EINSATZ_ABGESCHLOSSEN}
+          />
+        </div>
+      </div>
+    </MemoryRouter>
+  );
+}
+
 /**
  * Hinweise einer Fläche: fehlendes Recht als eine Zeile, die Warnstufe im Seitenkopf und `Alert`
  * auf den Statusflächen (bedien, normal, achtung, alarm). Achtung und Alarm sind die echten
@@ -2336,6 +2391,16 @@ export const PREVIEWS: readonly PreviewSpec[] = [
     source: 'components/SeitenZustand.tsx',
     moreDoc: 'components/instrument/PaneelZustand.tsx',
     content: () => <ZustaendeBeispiel />,
+  },
+  {
+    name: 'SeitenAnfang',
+    title: 'Startfläche einer leeren Liste (Wege mit Zahl, Erwartetes)',
+    group: 'Rückmeldung',
+    height: 1208,
+    source: 'components/SeitenAnfang.tsx',
+    docAnchor: 'export function SeitenAnfang',
+    styles: ['components/seitenAnfang.css', 'icons/icons.css'],
+    content: () => <SeitenAnfangBeispiel />,
   },
   {
     name: 'Hinweis',

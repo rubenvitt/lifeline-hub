@@ -27,9 +27,16 @@ import { Stapel, useRollen } from '../components/instrument';
 import { SeitenFehler, SeitenSkeleton } from '../components/SeitenZustand';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
+import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { einsatzRechteGrund } from '../components/nurAnsicht';
+import { SeitenAnfang, type SeitenAnfangEinstieg } from '../components/SeitenAnfang';
+import EinheitBildenDialog from '../kraefte/EinheitBildenDialog';
+import { useVorlagenWeg } from '../kraefte/useAnfangsWege';
+import { IconOrganigramm } from '../icons';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../offline/verbindung';
 import {
+  einsatzabschnittePfad,
   einsatzdatenPfad,
   befehlDetailPfad,
   lageberichtDetailPfad,
@@ -264,6 +271,7 @@ function FunkplanBereich({
   kanal,
   wurzel,
   wurzelZeile,
+  anfang,
 }: {
   tabelle: FunkplanTabelle;
   ladend: boolean;
@@ -275,6 +283,8 @@ function FunkplanBereich({
   wurzel: RefObject<HTMLDivElement | null>;
   /** Was an der Wurzel des Plans steht (`PlanWurzel`), vor den Blöcken. */
   wurzelZeile: ReactNode;
+  /** Startfläche des leeren Plans (LLH-2640): steht an Stelle des Leertexts. */
+  anfang?: ReactNode;
 }) {
   const { rollen } = useRollen();
   if (ladend && tabelle.bloecke.length === 0) return <SeitenSkeleton />;
@@ -282,9 +292,11 @@ function FunkplanBereich({
     return (
       <div ref={wurzel}>
         {wurzelZeile}
-        <Typography.Paragraph data-lfh="funkplan-leer" style={{ color: rollen.gedaempft }}>
-          {leerText}
-        </Typography.Paragraph>
+        {anfang ?? (
+          <Typography.Paragraph data-lfh="funkplan-leer" style={{ color: rollen.gedaempft }}>
+            {leerText}
+          </Typography.Paragraph>
+        )}
       </div>
     );
   }
@@ -685,6 +697,24 @@ export default function FunkplanPage() {
   // Drucken im Seitenkopf (LLH-1836, `druck/AGENTS.md`, „Wortlaut und Platz“).
   const druckWege = useDruckNebenwege();
 
+  /*
+   * Startfläche des leeren Plans (LLH-2640, Variante A): Der Funkplan füllt sich aus Abschnitten
+   * und Einheiten. Beide Wege führen in ihr Modul und tragen dessen Sperre; nur am lebenden Plan
+   * mit vollständiger Struktur, nie an einer angesehenen Fassung.
+   */
+  const [bildenOffen, setBildenOffen] = useState(false);
+  const planLeer =
+    tabelle.bloecke.length === 0 && strukturVollstaendig(quellen) && !ansehen && !druckt;
+  const vorlagenWeg = useVorlagenWeg({
+    einsatzId,
+    einsatz: einsatzQuery.data,
+    aktiv: planLeer,
+    inhalt: 'alle',
+    onBilden: () => setBildenOffen(true),
+    ohneVorlage: true,
+  });
+  const sprungGesperrt = useSprungSperre(einsatzId);
+
   if (einsatzQuery.isLoading) return <ModulGerippeSeite modulKey="fernmeldewesen" />;
   if (einsatzQuery.isError || !einsatzQuery.data) {
     return (
@@ -701,6 +731,28 @@ export default function FunkplanPage() {
   if (freigabe.zustand !== 'frei') {
     return modulFreigabeAnzeige(freigabe, 'fernmeldewesen', FUNKPLAN_SEITE, einsatzId);
   }
+  const anfangsWege: SeitenAnfangEinstieg[] = [
+    ...(sprungGesperrt('einsatzabschnitte')
+      ? []
+      : [
+          {
+            label: 'Ersten Abschnitt anlegen',
+            icon: IconOrganigramm,
+            pfad: einsatzabschnittePfad(einsatzId, { neu: true }),
+            gesperrt: darfImEinsatzSchreiben(einsatz, 'einsatzabschnitte')
+              ? null
+              : einsatzRechteGrund(einsatz, 'einsatzabschnitte'),
+          },
+        ]),
+    ...vorlagenWeg.einstiege,
+  ];
+  const [ersterWeg, ...weitereWege] = anfangsWege;
+  const anfang = planLeer && ersterWeg != null && (
+    <SeitenAnfang
+      titel="Weder Abschnitte noch Einheiten im Einsatz"
+      einstiege={[ersterWeg, ...weitereWege]}
+    />
+  );
   // Die Übernahme legt einen Lagebericht an: Schreibrecht im Einsatz UND das Modul Lageberichte
   // freigegeben (Freigaben vom Server, LFH-669). Solange eine Quelle lädt, stünde „lädt“ im
   // unveränderlichen Bericht.
@@ -916,6 +968,7 @@ export default function FunkplanPage() {
                 bedienung={kanalBedienung}
                 kanal={kanal}
                 wurzel={tabellenWurzel}
+                anfang={anfang || undefined}
                 wurzelZeile={
                   <PlanWurzel
                     einsatzId={einsatzId}
@@ -942,6 +995,14 @@ export default function FunkplanPage() {
             <Typography.Title level={2}>Anlage: Funkplan</Typography.Title>
             <FunkplanTabelleAnsicht tabelle={anlage} druckt bedienung={null} />
           </div>
+        )}
+        {vorlagenWeg.bildbar && (
+          <EinheitBildenDialog
+            einsatzId={einsatzId}
+            einsatz={einsatz}
+            offen={bildenOffen}
+            onSchliessen={() => setBildenOffen(false)}
+          />
         )}
         {/* „+ Leitstelle“ an der Wurzel des Funkplans (LLH-2603): dieselbe Maske wie in der Skizze. */}
         {leitstelleAnlegen && aktionen && (

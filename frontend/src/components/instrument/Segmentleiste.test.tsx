@@ -112,6 +112,30 @@ describe('Segmentleiste', () => {
     expect(anordnung).not.toHaveAttribute('title');
   });
 
+  it('der Platzhalter der Zahl hält die Breite, unsichtbar und ohne Ansage (LLH-2640)', () => {
+    renderMitProviders(
+      <Segmentleiste
+        optionen={[
+          { wert: 'alle', label: 'Alle', zahlPlatzhalter: '0' },
+          { wert: 'lage', label: 'Lage', zahl: 8, zahlPlatzhalter: '0' },
+        ]}
+        wert="alle"
+        onWechsel={() => {}}
+        beschriftung="x"
+      />,
+    );
+    const alle = screen.getByRole('radio', { name: 'Alle' });
+    const platz = alle.querySelector('[data-lfh="segment-zahl-platzhalter"]');
+    expect(platz).toHaveTextContent('0');
+    expect(platz).toHaveAttribute('aria-hidden', 'true');
+    expect(platz).toHaveStyle({ visibility: 'hidden' });
+    expect(alle).not.toHaveAccessibleDescription();
+    // Mit Zahl steht nur sie.
+    const lage = screen.getByRole('radio', { name: 'Lage' });
+    expect(lage.querySelector('[data-lfh="segment-zahl-platzhalter"]')).toBeNull();
+    expect(lage.querySelector('[data-lfh="segment-zahl"]')).toHaveTextContent('8');
+  });
+
   it('naechsterIndex läuft im Kreis und kennt Pos1/Ende', () => {
     expect(naechsterIndex('ArrowRight', 2, 3)).toBe(0);
     expect(naechsterIndex('ArrowLeft', 0, 3)).toBe(2);

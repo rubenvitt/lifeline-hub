@@ -20,7 +20,9 @@ import { einsatzKeys } from '../api/queryKeys';
 import UhsAnlegenModal from './uhs/UhsAnlegenModal';
 import type { Uhs, UhsStatus, UhsTyp } from '../api/types';
 import EinsatzSeite from '../components/EinsatzSeite';
-import { SeitenFehler, SeitenLeer, SeitenStandVeraltet } from '../components/SeitenZustand';
+import { SeitenFehler, SeitenStandVeraltet } from '../components/SeitenZustand';
+import { SeitenAnfang } from '../components/SeitenAnfang';
+import { IconArzttasche } from '../icons';
 import { uhsStatus, uhsTyp } from '../theme/statusFarben';
 import KatalogTabelle, { type KatalogSpalte } from '../components/KatalogTabelle';
 import { useListenGedaechtnis, type GedaechtnisSpalte } from '../components/listenGedaechtnis';
@@ -203,7 +205,8 @@ export default function UnfallhilfsstellenPage() {
     <EinsatzSeite
       titel={modulName('unfallhilfsstellen')}
       dataUpdatedAt={uhsQuery.dataUpdatedAt}
-      meta={uhsQuery.isSuccess ? `${alle.length} Hilfsstellen` : undefined}
+      // Leer keine Null: die Startfläche sagt, dass keine erfasst ist (LLH-2640).
+      meta={uhsQuery.isSuccess && alle.length > 0 ? `${alle.length} Hilfsstellen` : undefined}
       breadcrumb={
         <Breadcrumb
           items={[
@@ -232,15 +235,21 @@ export default function UnfallhilfsstellenPage() {
           onWiederholen={() => void uhsQuery.refetch()}
         />
       ) : uhsQuery.isSuccess && alle.length === 0 ? (
-        // Leerzustand mit Weg hinaus: dieselbe Anlage wie im Kopf, mit demselben Rechte-Riegel.
-        // Ohne Schreibrecht bleibt es bei der Aussage.
-        <SeitenLeer
+        // Startfläche (LLH-2640): dieselbe Anlage wie im Kopf; ohne Schreibrecht gesperrt mit Grund.
+        <SeitenAnfang
           titel="Noch keine Unfallhilfsstellen erfasst"
-          aktion={
-            schreibgeschuetzt
-              ? undefined
-              : { label: 'Erste Unfallhilfsstelle anlegen', onClick: () => setAnlegen(true) }
+          gesperrt={
+            schreibgeschuetzt && einsatzQuery.data
+              ? einsatzRechteGrund(einsatzQuery.data, 'unfallhilfsstellen')
+              : null
           }
+          einstiege={[
+            {
+              label: 'Erste Unfallhilfsstelle anlegen',
+              icon: IconArzttasche,
+              onClick: () => setAnlegen(true),
+            },
+          ]}
         />
       ) : (
         <>

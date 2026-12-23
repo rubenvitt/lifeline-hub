@@ -259,7 +259,9 @@ async function nachforderungenOeffnen(page: Page) {
   const demo = await demoEinsatz(page);
   await uhrAnhalten(page);
   await page.goto(`/einsaetze/${demo.id}/nachforderungen`);
-  await expect(page.getByRole('button', { name: 'Nachforderung anlegen' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Nachforderung anlegen', exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(VERPFLEGUNG).first()).toBeVisible();
   const saeckePosten = page
     .locator('[data-nachforderung-id]', { hasText: 'Sandsäcke für Deich Nord' })
@@ -362,7 +364,7 @@ test.describe(KAPITEL, () => {
 
   test('Formular „Neue Nachforderung“', async ({ page }) => {
     await nachforderungenOeffnen(page);
-    await page.getByRole('button', { name: 'Nachforderung anlegen' }).click();
+    await page.getByRole('button', { name: 'Nachforderung anlegen', exact: true }).click();
     const paneel = page.getByRole('region', { name: 'Neue Nachforderung' });
     // Schnellwahl und drei Felder (LLH-1089); „Weitere Angaben“ bleibt eingeklappt.
     await expect(paneel.getByRole('group', { name: 'Schnellwahl' })).toBeVisible();

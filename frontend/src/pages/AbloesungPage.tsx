@@ -77,6 +77,10 @@ import EinsatzSeite from '../components/EinsatzSeite';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import { SeitenLeer } from '../components/SeitenZustand';
+import { SeitenAnfang, type SeitenAnfangEinstieg } from '../components/SeitenAnfang';
+import { IconHochladen, IconPlayKreis } from '../icons';
+import { zahlWort } from '../kraefte/useAnfangsWege';
+import SchichtplanEinlesen from '../abloesung/schichtplan/SchichtplanEinlesen';
 import { angehaltenOhneStand, ohneStand as abrufOhneStand } from '../api/abrufZustand';
 import { Sammelbanner, sammelbannerKurz, Segmentleiste, useRollen } from '../components/instrument';
 import { useViewport } from '../components/useViewport';
@@ -256,6 +260,8 @@ export default function AbloesungPage() {
   // Abgelöst oder beendet ist Zustand der Adresse wie die Ansicht (LLH-1826).
   const [vergangen, setVergangen] = useAdressWert('vergangen', VERGANGEN_ERLAUBT, 'abgeloest');
   const [beginnenOffen, setBeginnenOffen] = useState(false);
+  // „Schichtplan einlesen“ von der Startfläche (LLH-2640); im Schichtplan steht es unter „Mehr“.
+  const [einlesenOffen, setEinlesenOffen] = useState(false);
   // Aus einer Zeile „Ohne Schicht“: die Einheit steht im Dialog schon gewählt.
   const [beginnenVorbelegt, setBeginnenVorbelegt] = useState<number | undefined>(undefined);
   const [vollzugSchicht, setVollzugSchicht] = useState<Abloesung | null>(null);
@@ -835,6 +841,37 @@ export default function AbloesungPage() {
     setBeginnenOffen(true);
   };
   const ohneZahl = ohneSchicht?.length;
+  // Startfläche der leeren laufenden Schichten (LLH-2640): die Wege, die eine Schicht anlegen.
+  // Ohne Modul Einheiten kein „Schicht beginnen“, ohne Modul Personal kein Einlesen (der Grund
+  // des fehlenden Moduls steht schon unter der Werkzeugzeile bzw. gilt für die ganze Seite).
+  // „Blöcke erzeugen“ fehlt: es hängt am Editor des Schichtplans und ist nur dort erreichbar.
+  // Ohne Einheit im Einsatz fehlt „Schicht beginnen“: es gäbe keine, die eine Schicht beginnt.
+  const anfangsWege: SeitenAnfangEinstieg[] = [
+    ...(einheitenFrei && ohneZahl !== 0
+      ? [
+          {
+            label: 'Schicht beginnen',
+            icon: IconPlayKreis,
+            zahl: ohneZahl ?? null,
+            zahlWort: zahlWort(ohneZahl, ['Einheit ohne Schicht', 'Einheiten ohne Schicht']),
+            onClick: () => oeffneBeginnen(),
+          },
+        ]
+      : []),
+    ...(personalFrei
+      ? [
+          {
+            label: 'Schichtplan einlesen',
+            icon: IconHochladen,
+            onClick: () => setEinlesenOffen(true),
+            gesperrt: darfSchreiben
+              ? (zielmodulGrund(einsatz, 'personal', freigabenQuery.data) ?? null)
+              : null,
+          },
+        ]
+      : []),
+  ];
+  const [anfangsHauptweg, ...anfangsNebenwege] = anfangsWege;
   // Jede Quelle kann scheitern, auch die Freigaben, an denen die Abrufe hängen (direkt über
   // `?ansicht=ohne-schicht` geöffnet); dann steht der Fehler statt eines ewigen Ladens.
   // Ohne Netz angehalten gilt wie gescheitert, sonst drehte der Spinner bis zum nächsten Netz
@@ -862,8 +899,10 @@ export default function AbloesungPage() {
       titel="Ablösung"
       // Zahlen nur mit Stand: ohne Netz angehalten hieße „0 laufend“ sonst „es gibt keine“
       // (LLH-2376); bis dahin hält der Platzhalter die Breite.
+      // Steht die Startfläche, sagt sie das Nichts; der Kopf trägt dann keine Nullen (LLH-2640).
       meta={
-        laufendQuery.data != null
+        laufendQuery.data != null &&
+        !(laufende.length === 0 && wirksam === 'laufend' && anfangsHauptweg)
           ? `${laufende.length} laufend · ${faellig} fällig${ohneZahl ? ` · ${ohneZahl} ohne Schicht` : ''}`
           : undefined
       }
@@ -1104,7 +1143,16 @@ export default function AbloesungPage() {
           )}
           {listenQuery.isLoading ? (
             <Spin />
-          ) : listeOhneStand ? null : liste.length === 0 ? (
+          ) : listeOhneStand ? null : liste.length === 0 &&
+            wirksam === 'laufend' &&
+            laufende.length === 0 &&
+            anfangsHauptweg ? (
+            <SeitenAnfang
+              titel={LEER.laufend}
+              einstiege={[anfangsHauptweg, ...anfangsNebenwege]}
+              gesperrt={darfSchreiben ? null : abloesungRechteText(einsatz)}
+            />
+          ) : liste.length === 0 ? (
             <SeitenLeer titel={LEER[listenArt]} />
           ) : (
             <section aria-label={BEREICH[listenArt]}>
@@ -1174,6 +1222,13 @@ export default function AbloesungPage() {
           fehler={beginnenMut.error}
           onErfassen={(body) => beginnenMut.mutateAsync(body)}
           onSchliessen={() => setBeginnenOffen(false)}
+        />
+      )}
+      {einlesenOffen && (
+        <SchichtplanEinlesen
+          einsatzId={einsatzId}
+          offen
+          onSchliessen={() => setEinlesenOffen(false)}
         />
       )}
       {vollzugSchicht && (

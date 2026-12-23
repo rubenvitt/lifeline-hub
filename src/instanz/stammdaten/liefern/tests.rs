@@ -355,7 +355,7 @@ async fn geheimnis_von(pool: &SqlitePool, empfaenger: &Empfaenger<'_>, id: i64) 
 async fn geheimnis_nur_verschluesselt_mit_empfaenger_und_bestaetigter_platte() {
     let pool = pool_mit_org().await;
     konto_mit_hash(&pool, 9, "keiner").await;
-    let age = age::x25519::Identity::generate();
+    let age = crate::age_schluessel::neue_identitaet();
     let empfaenger = age.to_public().to_string();
     let mit = Empfaenger {
         kopplung_org_id: 0,
@@ -381,7 +381,7 @@ async fn admin_geheimnis_nur_mit_anmelde_passkey() {
     crate::auth::provider::registry::set_webauthn_konfiguriert(true);
     let pool = pool_mit_org().await;
     konto_mit_hash(&pool, 9, "admin").await;
-    let age = age::x25519::Identity::generate();
+    let age = crate::age_schluessel::neue_identitaet();
     let empfaenger = age.to_public().to_string();
     let mit = Empfaenger {
         kopplung_org_id: 0,
@@ -409,7 +409,7 @@ async fn nur_ein_konto_in_der_antwort_gilt_als_geliefert() {
     let pool = pool_mit_org().await;
     konto_mit_hash(&pool, 9, "keiner").await;
     konto_mit_hash(&pool, 10, "keiner").await;
-    let age = age::x25519::Identity::generate();
+    let age = crate::age_schluessel::neue_identitaet();
     let empfaenger = age.to_public().to_string();
     let mit = Empfaenger {
         kopplung_org_id: 0,

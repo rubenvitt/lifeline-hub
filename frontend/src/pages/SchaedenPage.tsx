@@ -1,4 +1,5 @@
-import { IconOrtsmarke } from '../icons';
+import { IconHaus, IconOrtsmarke } from '../icons';
+import { SeitenAnfang } from '../components/SeitenAnfang';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -402,11 +403,27 @@ export default function SchaedenPage() {
 
   const orgId = einsatz.org_id ?? 0;
 
+  /*
+   * Startfläche der leeren Gesamtmenge (LLH-2640, Variante A): nur, wenn der Bestand über alle
+   * Status null zählt. Ein leerer Reiter neben vollen bleibt beim Leertext der Sicht.
+   */
+  const leererBestand = bestand != null && bestand.gesamt === 0;
+  const anfang = leererBestand && (
+    <SeitenAnfang
+      titel="Noch kein Schaden erfasst"
+      gesperrt={darfSchreiben ? null : einsatzRechteGrund(einsatz, 'schaeden')}
+      einstiege={[
+        { label: 'Ersten Schaden erfassen', icon: IconHaus, onClick: () => setErfassenOffen(true) },
+      ]}
+    />
+  );
+
   return (
     <EinsatzSeite
       dataUpdatedAt={schaedenQuery.dataUpdatedAt}
+      // Leer steht keine Null: die Startfläche sagt, dass nichts erfasst ist (LLH-2640).
       meta={
-        bestandQuery.data
+        bestandQuery.data && !leererBestand
           ? `${bestandQuery.data.gesamt} Schäden · ${bestandQuery.data.offen} offen`
           : undefined
       }
@@ -519,6 +536,7 @@ export default function SchaedenPage() {
             zeilenSchluessel="id"
             ladend={schaedenQuery.isLoading}
             leerText="Keine Schäden in dieser Sicht"
+            anfang={anfang}
             suche={{ platzhalter: 'S-Nr., Ort, Beschreibung' }}
             mehrzahl="Schäden"
             gedaechtnis={gedaechtnis}

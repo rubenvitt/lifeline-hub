@@ -526,6 +526,7 @@ die Karten deckungsgleich (Spec `design-system-artifact`, LLH-1807).
 | Großbild (Lagemonitor)                                                                          | `GrossKennzahl`, `GrossZeile`                                                                                                                    | `GrossKennzahl`, `GrossZeile`      |
 | **Rückmeldung**                                                                                 |                                                                                                                                                  |                                    |
 | Laden, leer oder Fehler einer Seite oder eines Paneels                                          | `SeitenSkeleton`/`SeitenLeer`/`SeitenFehler`, `PaneelZustand`                                                                                    | `Zustaende`                        |
+| Leere Liste, die sich im Einsatz füllt (Wege mit Zahl, Erwartetes)                              | `SeitenAnfang` über `Datensicht`, Prop `anfang`                                                                                                  | `SeitenAnfang`                     |
 | Hinweis zu Rechten, Warnstufe oder Lage der Fläche                                              | `RechteHinweis`, `WarnstufenHinweis`, `Alert` auf der Statusfläche                                                                               | `Hinweis`                          |
 | Mehrere gleichartige Meldungen gebündelt                                                        | `Sammelbanner`                                                                                                                                   | `Sammelbanner`                     |
 | Akuter Handlungsbedarf, unter dem Seitenkopf von Überblick und Lagebild                         | `AlarmZeile` („Dashboard-Baukasten“)                                                                                                             | `AlarmZeile`                       |
@@ -904,7 +905,8 @@ anwendbar), „nicht geprüft" ist keins.
 
 - **Text erklärt nie die Bedienung.** Was ein Knopf tut, zeigt seine Beschriftung; wie ein Feld
   gefüllt wird, zeigen Platzhalter (der wirksame Wert, etwa „jetzt“), Einheit und Prüfung; was
-  fehlt, zeigt der Leerzustand mit Knopf (`SeitenLeer` mit `aktion`); warum etwas gesperrt ist,
+  fehlt, zeigt der Leerzustand mit Knopf (`SeitenLeer` mit `aktion`, bei einer Liste mit mehreren
+  Wegen die Startfläche `SeitenAnfang`, LLH-2640); warum etwas gesperrt ist,
   steht in wenigen Wörtern sichtbar am Element, nie nur im Tooltip (Touch).
 - Kein Satz nennt Dateiformate, Server, Phasen oder Datenflüsse. Neue Seiten tragen keinen
   Zweck-Absatz unter dem Titel; bestehende `beschreibung="…"` werden schrittweise abgebaut

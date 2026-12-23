@@ -78,7 +78,7 @@ test('ETB-Eintrag eines vorgehenden Geräts trägt die Serverzeit und ist nicht 
 test('Meldung eines vorgehenden Geräts trägt die Serverzeit', async ({ page }) => {
   const einsatzId = await neuerEinsatz(page, 'Meldung-Uhrversatz');
   await page.goto(`/einsaetze/${einsatzId}/meldungen`);
-  await page.getByRole('button', { name: 'Meldung erfassen' }).click();
+  await page.getByRole('button', { name: 'Meldung erfassen', exact: true }).click();
   const formular = page.getByRole('region', { name: 'Neue Meldung erfassen' });
   await expect(formular).toBeVisible();
   const inhalt = `MANV ${Date.now()}`;

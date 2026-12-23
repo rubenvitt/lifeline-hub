@@ -275,7 +275,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/verpflegung`);
-    await page.getByRole('button', { name: 'Zeitfenster anlegen' }).click();
+    await page.getByRole('button', { name: 'Zeitfenster anlegen', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Zeitfenster anlegen' });
     await dialog.getByLabel('Bezeichnung').fill('Nachtverpflegung');
     await expect(
