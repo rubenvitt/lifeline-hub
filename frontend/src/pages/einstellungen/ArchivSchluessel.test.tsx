@@ -195,12 +195,12 @@ describe('ArchivSchluessel (LLH-1494)', () => {
   it('benennt die Sorte nur bei klassischen Schlüsseln', () => {
     expect(sortenMarke(schluessel(1) as never)).toBeNull();
     expect(sortenMarke(schluessel(1, { sorte: 'klassisch' }) as never)).toBe('Klassisch');
-    expect(
-      sortenMarke(schluessel(1, { sorte: 'klassisch', genutzt: false }) as never),
-    ).toBe('Klassisch · nicht genutzt');
-    expect(
-      sortenMarke(schluessel(1, { sorte: 'klassisch', geprueft_at: null }) as never),
-    ).toBe('Klassisch');
+    expect(sortenMarke(schluessel(1, { sorte: 'klassisch', genutzt: false }) as never)).toBe(
+      'Klassisch · nicht genutzt',
+    );
+    expect(sortenMarke(schluessel(1, { sorte: 'klassisch', geprueft_at: null }) as never)).toBe(
+      'Klassisch',
+    );
   });
 
   it('beschreibt geprüft, offen und gesperrt als Wort', () => {
