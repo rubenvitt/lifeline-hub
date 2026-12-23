@@ -1,3 +1,22 @@
+## [1.0.0-alpha.254](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.253...v1.0.0-alpha.254) (2026-12-23)
+
+### Wichtige Änderungen
+
+- **Quantensichere Verschlüsselung für Sicherungen, Archive und Geheimnisse:** Neu erzeugte age-Schlüssel sind jetzt hybrid (ML-KEM-768 + X25519, erkennbar am Präfix `age1pq1…`).
+- **Klassische Schlüssel laufen aus:** Bisherige Schlüssel gelten noch bis zur Version 1.0.0, lösen aber eine Warnung aus. Betreiber sollten rechtzeitig auf hybride Schlüssel umstellen.
+- **Archive werden nur noch an quantensichere Schlüssel verschlüsselt,** sobald die Organisation einen geprüften quantensicheren Schlüssel besitzt.
+- **Neuer Befehl `archiv umschluesseln`:** Er bringt ältere Archivblöcke auf die geprüften Schlüssel der Organisation.
+- **Datenbankmigration:** Dieses Release enthält eine Migration für die neuen Schlüsselinformationen.
+
+### Betrieb und Installation
+
+- Instanzen melden zusätzlich zu ihrem bisherigen Schlüssel einen quantensicheren Schlüssel.
+- Die Desktop-Anwendung baut TLS-Verbindungen jetzt mit demselben Kryptografie-Anbieter (aws-lc-rs) auf wie der Server. Vertragsabruf und Updater verhandeln dadurch hybride, quantensichere Schlüsselvereinbarungen (X25519MLKEM768). Der abgekündigte bisherige Anbieter entfällt.
+
+### Verwaltung
+
+- **Neuigkeiten:** Lange Einträge von Beta-Versionen erscheinen wie bei stabilen Versionen zunächst als Vorschau. Zuvor konnte ein sehr umfangreicher Beta-Eintrag die Seite blockieren.
+
 ## [1.0.0-alpha.253](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.252...v1.0.0-alpha.253) (2026-12-23)
 
 ### Leere Listen mit Startfläche
