@@ -35,6 +35,8 @@ pub const ABSTAND_MAX_S: u64 = 600;
 pub const ORGS_MAX: usize = 256;
 /// Höchstlänge eines age-Empfängers (`age1…`, Bech32, 62 Zeichen) mit Luft.
 pub const AGE_EMPFAENGER_MAX: usize = 128;
+/// Obergrenze für den quantensicheren age-Empfänger (`age1pq1…`, rund 2000 Zeichen; LLH-2638).
+pub const AGE_EMPFAENGER_PQ_MAX: usize = 4096;
 /// Wie lange eine angebahnte Kopplung auf ihre erste Meldung wartet (D2).
 pub const ANGEBAHNT_MINUTEN: i64 = 15;
 
@@ -111,9 +113,15 @@ pub struct MeldenAnfrage {
     /// Stammdaten (eine Instanz vor LLH-1493).
     #[serde(default)]
     pub stammdaten_arten: Vec<String>,
-    /// age-Empfänger der meldenden Seite für Kontogeheimnisse (D6).
+    /// age-Empfänger der meldenden Seite für Kontogeheimnisse (D6), klassisch (`age1…`). Bis
+    /// 1.0.0 für Gegenüber vor LLH-2638, die nur ihn kennen und längere abweisen.
     #[serde(default)]
     pub age_empfaenger: Option<String>,
+    /// Quantensicherer age-Empfänger der meldenden Seite (`age1pq1…`, LLH-2638, ADR-0190). Die
+    /// erreichte Seite verschlüsselt an ihn, sobald er kommt; ein Gegenüber vor LLH-2638 übergeht
+    /// das Feld.
+    #[serde(default)]
+    pub age_empfaenger_pq: Option<String>,
     /// Der Betreiber der meldenden Seite hat die Datenträgerverschlüsselung bestätigt (D6).
     #[serde(default)]
     pub datentraeger_verschluesselt: bool,
@@ -161,6 +169,21 @@ pub struct MeldenAnfrage {
     /// Ein älterer Stand nennt ihn nicht: dann `None`, und die erreichte Seite zeigt „unbekannt“.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fuehrung_an: Option<bool>,
+}
+
+impl MeldenAnfrage {
+    /// Der age-Empfänger, an den die erreichte Seite Kontogeheimnisse verschlüsselt: der
+    /// quantensichere, wenn er kommt und lesbar ist, sonst der klassische (LLH-2638, ADR-0190).
+    pub fn age_ziel(&self) -> Option<&str> {
+        self.age_empfaenger_pq
+            .as_deref()
+            .filter(|a| {
+                a.trim()
+                    .parse::<crate::age_schluessel::Empfaenger>()
+                    .is_ok_and(|e| e.ist_pq())
+            })
+            .or(self.age_empfaenger.as_deref())
+    }
 }
 
 /// Eine Org in der Antwort.
@@ -829,6 +852,10 @@ fn dedupe_anfrage(anfrage: &MeldenAnfrage) -> Result<(Vec<&MeldenOrg>, Vec<&str>
             .age_empfaenger
             .as_ref()
             .is_some_and(|a| a.len() > AGE_EMPFAENGER_MAX)
+        || anfrage
+            .age_empfaenger_pq
+            .as_ref()
+            .is_some_and(|a| a.len() > AGE_EMPFAENGER_PQ_MAX)
     {
         return Err(AppError::Validation(
             "Stammdatenarten oder age-Empfänger über der Grenze.".into(),
@@ -1104,7 +1131,8 @@ async fn melden_einmal_mit(
             .collect(),
         widerrufen: offen.iter().map(|o| o.fremde_org_kennung.clone()).collect(),
         stammdaten_arten: stammdaten::eigene_arten(),
-        age_empfaenger: Some(age.to_public().to_string()),
+        age_empfaenger: Some(age.klassisch.to_public().to_string()),
+        age_empfaenger_pq: Some(age.pq.to_public().to_string()),
         datentraeger_verschluesselt: datentraeger,
         fuehrung: fuehrung_ausgang.akten,
         fuehrung_bis: fuehrung_empfangen,
@@ -1538,7 +1566,7 @@ async fn apply_bestaende(
     o: &repo::OrgZeile,
     oa: &MeldenOrgAntwort,
     quelle: bool,
-    age: Option<&age::x25519::Identity>,
+    age: Option<&(dyn age::Identity + Sync)>,
     staende_vorher: (i64, i64),
     jetzt: &str,
 ) -> Result<Abgeraeumt, AppError> {
@@ -1780,7 +1808,7 @@ pub async fn handle_meldung(
         repo::save_gegenueber_empfang(
             conn,
             kopplung.id,
-            anfrage.age_empfaenger.as_deref(),
+            anfrage.age_ziel(),
             anfrage.datentraeger_verschluesselt,
         )
         .await?;
@@ -1954,7 +1982,7 @@ pub async fn handle_meldung(
                             &arten,
                             &liefern::Empfaenger {
                                 kopplung_org_id: o.id,
-                                age: anfrage.age_empfaenger.as_deref(),
+                                age: anfrage.age_ziel(),
                                 datentraeger_bestaetigt: anfrage.datentraeger_verschluesselt,
                             },
                         )
@@ -2284,6 +2312,7 @@ mod tests {
             widerrufen: widerrufen.iter().map(|w| (*w).into()).collect(),
             stammdaten_arten: Vec::new(),
             age_empfaenger: None,
+            age_empfaenger_pq: None,
             datentraeger_verschluesselt: false,
             fuehrung: Vec::new(),
             tls_zertifikat: None,
@@ -2910,6 +2939,7 @@ mod tests {
         a.softwarestand = "s".repeat(64);
         a.stammdaten_arten = stammdaten::eigene_arten();
         a.age_empfaenger = Some("a".repeat(AGE_EMPFAENGER_MAX));
+        a.age_empfaenger_pq = Some("a".repeat(AGE_EMPFAENGER_PQ_MAX));
         a.datentraeger_verschluesselt = true;
         a.tls_zertifikat = Some("f".repeat(64));
         let huelle = serde_json::to_vec(&a).expect("JSON").len();
@@ -2933,6 +2963,39 @@ mod tests {
             gebaut <= groesste,
             "{gebaut} Byte über der Rechnung {groesste}"
         );
+    }
+
+    /// LLH-2638: die erreichte Seite nimmt den pq-Empfänger, wenn er kommt und lesbar ist, sonst
+    /// den klassischen; ein pq-Empfänger über der Grenze weist die Meldung ab.
+    #[test]
+    fn age_ziel_bevorzugt_pq_und_grenze() {
+        let pq = crate::age_schluessel::neue_identitaet()
+            .to_public()
+            .to_string();
+        let klassisch = crate::age_schluessel::neue_klassische_identitaet()
+            .to_public()
+            .to_string();
+        assert!(pq.len() > AGE_EMPFAENGER_MAX && pq.len() <= AGE_EMPFAENGER_PQ_MAX);
+        let mut a = anfrage(&[], &[]);
+        assert_eq!(a.age_ziel(), None);
+        a.age_empfaenger = Some(klassisch.clone());
+        assert_eq!(a.age_ziel(), Some(klassisch.as_str()));
+        a.age_empfaenger_pq = Some(pq.clone());
+        assert_eq!(a.age_ziel(), Some(pq.as_str()));
+        // Unlesbar oder klassisch im pq-Feld: der klassische gilt.
+        a.age_empfaenger_pq = Some("age1pq1kaputt".into());
+        assert_eq!(a.age_ziel(), Some(klassisch.as_str()));
+        a.age_empfaenger_pq = Some(klassisch.clone());
+        assert_eq!(a.age_ziel(), Some(klassisch.as_str()));
+        a.age_empfaenger_pq = Some("a".repeat(AGE_EMPFAENGER_PQ_MAX));
+        assert!(dedupe_anfrage(&a).is_ok());
+        a.age_empfaenger_pq = Some("a".repeat(AGE_EMPFAENGER_PQ_MAX + 1));
+        assert!(dedupe_anfrage(&a).is_err());
+        // Eine meldende Seite vor LLH-2638 schickt das Feld nicht: der klassische gilt.
+        let mut json = serde_json::to_value(&a).unwrap();
+        json.as_object_mut().unwrap().remove("age_empfaenger_pq");
+        let alt: MeldenAnfrage = serde_json::from_value(json).unwrap();
+        assert_eq!(alt.age_ziel(), Some(klassisch.as_str()));
     }
 
     /// Die größte zulässige Antwort muss in [`ANTWORT_MAX`] passen, sonst bliebe Melden bei vielen

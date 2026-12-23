@@ -21,6 +21,7 @@ pub mod einspielen;
 pub mod karenz;
 pub mod loeschersuchen;
 pub mod personen;
+pub mod umschluesseln;
 pub use bauen::zwischendateien_aufraeumen;
 
 use crate::einsatz::aufbewahrung_kategorie as kategorie;

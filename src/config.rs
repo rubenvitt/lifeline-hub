@@ -433,10 +433,12 @@ pub struct Config {
     )]
     pub backup_behalten: usize,
 
-    /// Öffentliche `age`-Schlüssel (`age1…`, aus `age-keygen`), an die jede Sicherung
+    /// Öffentliche `age`-Schlüssel (`age1pq1…`, aus `age-keygen -pq`), an die jede Sicherung
     /// verschlüsselt wird (LFH-1002): automatische Sicherung, `backup` und der Admin-Download.
     /// Mehrere erlaubt (Komma-Liste), etwa Haupt- und Notfallschlüssel; jeder entschlüsselt für
-    /// sich. Der private Schlüssel gehört NICHT auf den Server.
+    /// sich. Der private Schlüssel gehört NICHT auf den Server. Alle von einer Sorte: klassische
+    /// (`age1…`, nicht quantensicher) nimmt der Server bis 1.0.0 noch an und warnt, gemischt mit
+    /// pq-Schlüsseln bricht der Start ab (LLH-2638).
     ///
     /// **Ohne Angabe** bleiben Sicherungen Klartext wie bisher, und der Start warnt einmal.
     /// Ein ungültiger Schlüssel bricht den Start ab.
@@ -448,9 +450,10 @@ pub struct Config {
     )]
     pub backup_empfaenger: Vec<crate::age_schluessel::Empfaenger>,
 
-    /// Privater `age`-Schlüssel (`AGE-SECRET-KEY-1…`, aus `age-keygen`) des Geheimnisspeichers
-    /// der Adapter (LLH-2017, ADR-0077): Accesskeys und Passwörter von Anbindungen liegen nur
-    /// verschlüsselt an diesen Schlüssel in der Datenbank. Getrennt von der Datenbank sichern;
+    /// Privater `age`-Schlüssel (`AGE-SECRET-KEY-PQ-1…`, aus `age-keygen -pq`; klassisch
+    /// `AGE-SECRET-KEY-1…` bis 1.0.0, LLH-2638) des Geheimnisspeichers der Adapter (LLH-2017,
+    /// ADR-0077): Accesskeys und Passwörter von Anbindungen liegen nur verschlüsselt an diesen
+    /// Schlüssel in der Datenbank. Getrennt von der Datenbank sichern;
     /// ohne ihn sind die gespeicherten Geheimnisse wertlos und müssen neu gesetzt werden.
     ///
     /// **Ohne Angabe** startet der Server; Adapter mit Geheimnissen melden „Geheimnisspeicher
@@ -1040,6 +1043,18 @@ impl Config {
             "--geheimnis-schluessel-alt-datei",
             "LIFELINE_GEHEIMNIS_SCHLUESSEL_ALT_DATEI",
         )?;
+        if neu
+            .as_ref()
+            .is_some_and(|s| s.sorte() == crate::age_schluessel::Sorte::Klassisch)
+        {
+            warnungen.push(
+                "Schlüssel des Geheimnisspeichers ist klassisch (AGE-SECRET-KEY-1…), nicht \
+                 quantensicher; ab 1.0.0 nicht mehr angenommen. Wechsel: neuen mit \
+                 age-keygen -pq erzeugen, bisherigen als LIFELINE_GEHEIMNIS_SCHLUESSEL_ALT \
+                 mitgeben (LLH-2638)"
+                    .to_string(),
+            );
+        }
         let speicher = match (neu, alt) {
             (neu, None) => Geheimnisspeicher::new(neu),
             (None, Some(_)) => {
@@ -1087,12 +1102,12 @@ impl clap::builder::TypedValueParser for BackupEmpfaengerParser {
         if eintrag.to_ascii_uppercase().starts_with("AGE-SECRET-KEY-") {
             return Err(fehler(
                 "ein PRIVATER age-Schlüssel gehört nicht auf den Server; hier steht der \
-                 öffentliche (age1…)",
+                 öffentliche (age1pq1…)",
             ));
         }
         eintrag.parse().map_err(|_| {
             fehler(&format!(
-                "'{eintrag}' ist kein öffentlicher age-Schlüssel (age1…, aus age-keygen)"
+                "'{eintrag}' ist kein öffentlicher age-Schlüssel (age1pq1…, aus age-keygen -pq)"
             ))
         })
     }
@@ -1163,6 +1178,27 @@ impl Config {
 
     /// Der Betreiberkontakt für die Kennung ausgehender Abrufe (LLH-1547); `None` ohne Angabe
     /// oder bei leerer Angabe. Ein unzulässiger Kontakt bricht den Start mit Text ab.
+    /// Prüft die Sicherungsschlüssel als Ganzes (LLH-2638, ADR-0190): eine Liste aus pq- und
+    /// klassischen Schlüsseln bricht ab, weil age eine Datei nur an eine Sorte verschlüsselt.
+    /// Liefert je klassischem Schlüssel eine Warnung (nicht quantensicher, ab 1.0.0 abgelehnt).
+    pub fn pruefe_backup_empfaenger(&self) -> anyhow::Result<Vec<String>> {
+        crate::age_schluessel::einheitlich(&self.backup_empfaenger).map_err(|grund| {
+            anyhow::anyhow!("--backup-empfaenger (LIFELINE_BACKUP_EMPFAENGER): {grund}")
+        })?;
+        Ok(self
+            .backup_empfaenger
+            .iter()
+            .filter(|e| !e.ist_pq())
+            .map(|e| {
+                format!(
+                    "Sicherungsschlüssel {} ist klassisch (age1…), nicht quantensicher; ab 1.0.0 \
+                     nicht mehr angenommen. Neuen mit age-keygen -pq erzeugen (LLH-2638)",
+                    crate::adapter::geheimnis::fingerabdruck_von(e)
+                )
+            })
+            .collect())
+    }
+
     pub fn betreiber_kontakt(&self) -> anyhow::Result<Option<String>> {
         match self.betreiber_kontakt.as_deref().map(str::trim) {
             None | Some("") => Ok(None),
@@ -1225,8 +1261,8 @@ pub enum Command {
         /// Diese Unterscheidung kann nur ein Mensch treffen (LFH-251/F31).
         #[arg(long)]
         server_gestoppt: bool,
-        /// `age`-Identitätsdatei mit dem privaten Schlüssel (`AGE-SECRET-KEY-1…`) für eine
-        /// verschlüsselte Sicherung; `-` liest sie von stdin. Ist die Datei selbst mit einer
+        /// `age`-Identitätsdatei mit dem privaten Schlüssel (`AGE-SECRET-KEY-PQ-1…`, klassisch
+        /// `AGE-SECRET-KEY-1…`) für eine verschlüsselte Sicherung; `-` liest sie von stdin. Ist die Datei selbst mit einer
         /// Passphrase geschützt (`age -p`), wird die Passphrase von stdin gelesen (LFH-1002).
         #[arg(long)]
         identitaet: Option<String>,
@@ -1305,9 +1341,9 @@ pub enum ArchivBefehl {
         /// Der Archivblock.
         #[arg(long)]
         datei: String,
-        /// `age`-Identitätsdatei mit einem privaten Archiv-Schlüssel (`AGE-SECRET-KEY-1…`); `-`
-        /// liest sie von stdin. Eine mit Passphrase geschützte Datei (`age -p`) fragt die
-        /// Passphrase auf stdin ab.
+        /// `age`-Identitätsdatei mit einem privaten Archiv-Schlüssel (`AGE-SECRET-KEY-PQ-1…`,
+        /// klassisch `AGE-SECRET-KEY-1…`); `-` liest sie von stdin. Eine mit Passphrase
+        /// geschützte Datei (`age -p`) fragt die Passphrase auf stdin ab.
         #[arg(long)]
         identitaet: String,
         /// Ziel-Organisation (ID); ohne Angabe die Organisation des Einsatzes.
@@ -1321,9 +1357,9 @@ pub enum ArchivBefehl {
     /// verschlüsselt. Ältere Downloads lassen sich danach hier nicht mehr einspielen. Geht auch bei
     /// laufendem Server, mit dessen Version.
     Loeschersuchen {
-        /// `age`-Identitätsdatei mit einem privaten Archiv-Schlüssel (`AGE-SECRET-KEY-1…`); `-`
-        /// liest sie von stdin. Eine mit Passphrase geschützte Datei (`age -p`) fragt die
-        /// Passphrase auf stdin ab.
+        /// `age`-Identitätsdatei mit einem privaten Archiv-Schlüssel (`AGE-SECRET-KEY-PQ-1…`,
+        /// klassisch `AGE-SECRET-KEY-1…`); `-` liest sie von stdin. Eine mit Passphrase
+        /// geschützte Datei (`age -p`) fragt die Passphrase auf stdin ab.
         #[arg(long)]
         identitaet: String,
         /// Nur diesen Einsatz (ID); ohne Angabe alle mit fälligen Anträgen.
@@ -1350,6 +1386,27 @@ pub enum ArchivBefehl {
         /// Name oder Kontakt, mindestens 3 Zeichen.
         #[arg(long)]
         suche: String,
+    },
+    /// Archive an die geprüften Archiv-Schlüssel der Organisation neu verschlüsseln (LLH-2638).
+    ///
+    /// Nach dem Eintragen eines quantensicheren Schlüssels (`age1pq1…`) liegen ältere Blöcke noch
+    /// an den bisherigen. Jeder solche Block wird mit einem privaten bisherigen Schlüssel
+    /// geöffnet und unverändert an die geprüften Schlüssel neu verschlüsselt. Ältere Downloads
+    /// lassen sich danach hier nicht mehr einspielen. Geht auch bei laufendem Server, mit dessen
+    /// Version.
+    Umschluesseln {
+        /// `age`-Identitätsdatei mit einem privaten bisherigen Archiv-Schlüssel
+        /// (`AGE-SECRET-KEY-1…` oder `AGE-SECRET-KEY-PQ-1…`); `-` liest sie von stdin. Eine mit
+        /// Passphrase geschützte Datei (`age -p`) fragt die Passphrase auf stdin ab.
+        #[arg(long)]
+        identitaet: String,
+        /// Nur diesen Einsatz (ID); ohne Angabe alle mit Blöcken an anderen Schlüsseln.
+        #[arg(long)]
+        einsatz: Option<i64>,
+        /// Nur Einsätze dieser Organisation (ID). Ein Archiv-Schlüssel öffnet nur die Blöcke
+        /// seiner Organisation; an einer Installation mit mehreren gehört die Angabe dazu.
+        #[arg(long, conflicts_with = "einsatz")]
+        org: Option<i64>,
     },
 }
 
@@ -2757,6 +2814,47 @@ mod tests {
             vec!["OpenFreeMap Dark".to_string()],
             "nur ein dunkler Eintrag"
         );
+    }
+
+    /// LLH-2638: `archiv umschluesseln` mit `--einsatz` oder `--org`, nicht beidem.
+    #[test]
+    fn archiv_umschluesseln() {
+        let c = parse_hermetisch([
+            "lifeline-hub",
+            "archiv",
+            "umschluesseln",
+            "--identitaet",
+            "-",
+            "--org",
+            "2",
+        ]);
+        match c.command {
+            Some(Command::Archiv {
+                befehl:
+                    ArchivBefehl::Umschluesseln {
+                        identitaet,
+                        einsatz,
+                        org,
+                    },
+            }) => assert_eq!((identitaet.as_str(), einsatz, org), ("-", None, Some(2))),
+            andere => panic!("{andere:?}"),
+        }
+        assert!(try_parse_mit_env(
+            "LIFELINE_UNBENUTZT",
+            "x",
+            &[
+                "lifeline-hub",
+                "archiv",
+                "umschluesseln",
+                "--identitaet",
+                "-",
+                "--einsatz",
+                "7",
+                "--org",
+                "2"
+            ]
+        )
+        .is_err());
     }
 
     /// LLH-1712: die Befehle für das Löschersuchen und die Suche im Archiv.

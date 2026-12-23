@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
 import { waehleMenueEintrag } from '../../test/menue';
-import ArchivSchluessel, { schluesselZustand } from './ArchivSchluessel';
+import ArchivSchluessel, { schluesselZustand, sortenMarke } from './ArchivSchluessel';
 
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: vi.fn(),
@@ -17,15 +17,20 @@ import { adminFixture, authWertFixture, benutzerFixture } from '../../test/fixtu
 
 /** Archiv-Schlüssel der Organisation (LLH-1494). */
 
-const schluessel = (id: number, extra: Record<string, unknown> = {}) => ({
-  id,
-  bezeichnung: `Tresor ${id}`,
-  fingerabdruck: `ab12:cd34:ef56:00${id}0`,
-  geprueft_at: '2026-11-12 08:00:00',
-  angelegt_at: '2026-11-12 07:55:00',
-  gesperrt: false,
-  ...extra,
-});
+const schluessel = (id: number, extra: Record<string, unknown> = {}) => {
+  const s = {
+    id,
+    bezeichnung: `Tresor ${id}`,
+    fingerabdruck: `ab12:cd34:ef56:00${id}0`,
+    geprueft_at: '2026-11-12 08:00:00' as string | null,
+    angelegt_at: '2026-11-12 07:55:00',
+    gesperrt: false,
+    sorte: 'pq',
+    ...extra,
+  };
+  // Wie der Server: genutzt heißt geprüft (und pq, sobald die Org einen pq-Schlüssel hat).
+  return { genutzt: s.geprueft_at != null, ...s };
+};
 
 const PROBE =
   '-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24\n-----END AGE ENCRYPTED FILE-----';
@@ -89,12 +94,12 @@ describe('ArchivSchluessel (LLH-1494)', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Bezeichnung' }), 'Tresor KV');
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Öffentlicher Schlüssel' }),
-      ' age1abc ',
+      ' age1pq1abc ',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Eintragen' }));
     await waitFor(() =>
       expect(aufrufe).toEqual([
-        { pfad: 'eintragen', body: { schluessel: 'age1abc', bezeichnung: 'Tresor KV' } },
+        { pfad: 'eintragen', body: { schluessel: 'age1pq1abc', bezeichnung: 'Tresor KV' } },
       ]),
     );
 
@@ -172,6 +177,30 @@ describe('ArchivSchluessel (LLH-1494)', () => {
     expect(await screen.findByRole('heading', { name: 'Archiv-Schlüssel' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Schlüssel eintragen/ })).not.toBeInTheDocument();
     expect(abrufe).not.toHaveBeenCalled();
+  });
+
+  it('markiert klassische Schlüssel und zählt nicht genutzte nicht mit (LLH-2638)', async () => {
+    stelleBereit([
+      schluessel(1),
+      schluessel(2, { sorte: 'klassisch', genutzt: false, bezeichnung: 'Alt' }),
+    ]);
+    renderMitProviders(<ArchivSchluessel />);
+    await screen.findByText('Tresor 1');
+    const marken = screen.getAllByText(/^Klassisch/);
+    expect(marken.map((m) => m.textContent)).toEqual(['Klassisch · nicht genutzt']);
+    // Zwei geprüfte, aber nur einer, an den neue Archive gehen.
+    expect(screen.getByText('Nur ein geprüfter Schlüssel')).toBeInTheDocument();
+  });
+
+  it('benennt die Sorte nur bei klassischen Schlüsseln', () => {
+    expect(sortenMarke(schluessel(1) as never)).toBeNull();
+    expect(sortenMarke(schluessel(1, { sorte: 'klassisch' }) as never)).toBe('Klassisch');
+    expect(
+      sortenMarke(schluessel(1, { sorte: 'klassisch', genutzt: false }) as never),
+    ).toBe('Klassisch · nicht genutzt');
+    expect(
+      sortenMarke(schluessel(1, { sorte: 'klassisch', geprueft_at: null }) as never),
+    ).toBe('Klassisch');
   });
 
   it('beschreibt geprüft, offen und gesperrt als Wort', () => {

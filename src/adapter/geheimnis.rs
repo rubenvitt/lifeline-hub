@@ -24,7 +24,7 @@ pub const GEHEIMNIS_MAX: usize = 4096;
 
 /// Der private Schlüssel des Speichers, wie er aus der Umgebung kommt. `Debug` zeigt ihn nie.
 #[derive(Clone)]
-pub struct GeheimnisSchluessel(age::x25519::Identity);
+pub struct GeheimnisSchluessel(crate::age_schluessel::Identitaet);
 
 impl fmt::Debug for GeheimnisSchluessel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -53,21 +53,28 @@ impl FromStr for GeheimnisSchluessel {
         if wert.to_ascii_lowercase().starts_with("age1") {
             return Err(SchluesselFehler(
                 "das ist ein öffentlicher age-Schlüssel; hier steht der private \
-                 (AGE-SECRET-KEY-1…, aus age-keygen)",
+                 (AGE-SECRET-KEY-PQ-1…, aus age-keygen -pq)",
             ));
         }
-        age::x25519::Identity::from_str(wert)
+        crate::age_schluessel::Identitaet::from_str(wert)
             .map(GeheimnisSchluessel)
             .map_err(|_| {
-                SchluesselFehler("kein privater age-Schlüssel (AGE-SECRET-KEY-1…, aus age-keygen)")
+                SchluesselFehler(
+                    "kein privater age-Schlüssel (AGE-SECRET-KEY-PQ-1…, aus age-keygen -pq)",
+                )
             })
     }
 }
 
 impl GeheimnisSchluessel {
-    /// Ein frischer Schlüssel (für Tests und Werkzeuge).
+    /// Ein frischer pq-Schlüssel (für Tests und Werkzeuge).
     pub fn generate() -> Self {
         GeheimnisSchluessel(crate::age_schluessel::neue_identitaet())
+    }
+
+    /// Ob der Schlüssel quantensicher ist (`AGE-SECRET-KEY-PQ-1…`, LLH-2638).
+    pub fn sorte(&self) -> crate::age_schluessel::Sorte {
+        self.0.sorte()
     }
 
     /// Der Schlüssel in der Form, in der er in die Umgebung gehört (für Tests und Werkzeuge).
@@ -147,7 +154,7 @@ pub struct Geheimnisspeicher {
 }
 
 struct Geladen {
-    identitaet: age::x25519::Identity,
+    identitaet: crate::age_schluessel::Identitaet,
     empfaenger: crate::age_schluessel::Empfaenger,
     fingerabdruck: String,
 }

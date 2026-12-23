@@ -78,15 +78,16 @@ Für System-Admins:
 
 Für System-Admins an der Installation, die die Einsätze nach der Nachbereitung verwahrt: am Hub,
 oder an einer Installation, die sich bei keiner anderen meldet, etwa einer Einzelinstallation.
-Nötig ist das Werkzeug [age](https://age-encryption.org) auf dem Rechner, der den privaten
-Schlüssel verwahrt.
+Nötig ist das Werkzeug [age](https://age-encryption.org) ab Version 1.3.0 (oder rage ab 0.13.0)
+auf dem Rechner, der den privaten Schlüssel verwahrt.
 
-1. Dort einen Schlüssel erzeugen: `age-keygen -o archiv-schluessel.txt`. Die Datei enthält den
-   privaten Schlüssel; die Zeile `# public key: age1…` nennt den öffentlichen.
+1. Dort einen quantensicheren Schlüssel erzeugen: `age-keygen -pq -o archiv-schluessel.txt`. Die
+   Datei enthält den privaten Schlüssel; die Zeile `# public key: age1pq1…` nennt den
+   öffentlichen.
 2. In der Verwaltung unter „Einstellungen“ „Archiv-Schlüssel“ öffnen und „Schlüssel eintragen“
    wählen.
 3. Eine „Bezeichnung“ eintragen, etwa den Ort der Verwahrung, und unter „Öffentlicher Schlüssel“
-   die Zeichenkette `age1…` einfügen. „Eintragen“ wählen.
+   die Zeichenkette `age1pq1…` einfügen. „Eintragen“ wählen.
 4. Der Dialog „Probe für …“ zeigt einen verschlüsselten Text. Ihn kopieren, in eine Datei
    `probe.age` legen und dort entschlüsseln: `age -d -i archiv-schluessel.txt probe.age`.
 5. Den achtstelligen Code unter „Code“ eintragen und „Prüfen“ wählen.
@@ -94,6 +95,12 @@ Schlüssel verwahrt.
 Erst ein geprüfter Schlüssel gilt. Wer den Dialog vorher schließt, gibt den Code später über das
 Menü des Schlüssels mit „Code eingeben …“ ein; die Probe selbst zeigt die App nur einmal. Nach
 fünf falschen Codes ist die Probe gesperrt: dann den Schlüssel entfernen und neu eintragen.
+
+Ein Schlüssel ohne `-pq` (`age1…`) heißt in der Liste „Klassisch“. Hat die Organisation einen
+geprüften quantensicheren Schlüssel, gehen neue Archive nur noch an diese; die klassischen
+heißen dann „Klassisch · nicht genutzt“ und zählen nicht mehr zu den zwei Schlüsseln unten.
+Ältere Archive bringt der Betrieb per Befehl auf die neuen Schlüssel (Handbuch Betrieb, „Archive
+umschlüsseln“); erst danach die klassischen entfernen.
 
 Mindestens zwei geprüfte Schlüssel an getrennten Orten verwahren. Geht der private Schlüssel
 verloren, lässt sich kein Archiv mehr öffnen, das an ihn verschlüsselt ist. Ob es sich öffnen
@@ -139,7 +146,8 @@ ein.
 1. In der Verwaltung „Aufbewahrung“ öffnen und „Archiv einspielen“ wählen.
 2. Unter „Archivblock“ die heruntergeladene Datei `….sqlite.age` wählen.
 3. Unter „Privater Archiv-Schlüssel“ „Datei“ wählen und die Schlüsseldatei angeben, oder
-   „Eingefügt“ wählen und den Schlüssel `AGE-SECRET-KEY-1…` einfügen. Ist die Schlüsseldatei mit
+   „Eingefügt“ wählen und den Schlüssel `AGE-SECRET-KEY-PQ-1…` (klassisch `AGE-SECRET-KEY-1…`)
+   einfügen. Ist die Schlüsseldatei mit
    einer Passphrase geschützt, diese unter „Passphrase der Schlüsseldatei“ angeben.
 
    ![Dialog „Archiv einspielen“ mit Archivblock, Art des Schlüssels und Passphrase](../bilder/aufbewahrung/archiv-einspielen.png)

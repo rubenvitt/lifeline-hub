@@ -155,7 +155,7 @@ impl Schluesseltext {
 /// Der Block als Datei und der Schlüssel, wie ihn der Befehl liest.
 fn als_datei(
     inhalt: &[u8],
-    id: &age::x25519::Identity,
+    id: &crate::age_schluessel::Identitaet,
 ) -> (tempfile::TempDir, PathBuf, Schluesseltext) {
     let dir = tempfile::tempdir().unwrap();
     let pfad = dir.path().join("block.age");
@@ -982,7 +982,11 @@ async fn die_spur_nennt_die_person_und_fehlt_bei_einer_ablehnung() {
 }
 
 /// Entschlüsselt `block`, ändert ihn mit `sql` und verschlüsselt ihn wieder an `id`.
-async fn block_umschreiben(block: &[u8], id: &age::x25519::Identity, sql: &str) -> Vec<u8> {
+async fn block_umschreiben(
+    block: &[u8],
+    id: &crate::age_schluessel::Identitaet,
+    sql: &str,
+) -> Vec<u8> {
     use std::io::{Read, Write};
     let arbeit = tempfile::tempdir().unwrap();
     let pfad = arbeit.path().join("block.sqlite");

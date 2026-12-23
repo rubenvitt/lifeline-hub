@@ -1,6 +1,9 @@
 //! Geheimnisse eines Kontos auf der Leitung (design.md D6): Passwort-Hash und TOTP gehen mit age
-//! an den X25519-Schlüssel der meldenden Instanz, auch wer TLS bricht, liest sie nicht. Der
-//! Schlüssel liegt neben der Instanzidentität in der DB und wandert mit der Sicherung.
+//! an den Schlüssel der meldenden Instanz, auch wer TLS bricht, liest sie nicht. Die meldende
+//! Instanz hat zwei Schlüssel (LLH-2638, ADR-0190): einen quantensicheren (`age_privat_pq`, an
+//! `MeldenAnfrage::age_empfaenger_pq`) und bis 1.0.0 den klassischen (`age_privat`, an
+//! `age_empfaenger`), weil Gegenüber vor LLH-2638 keinen längeren Empfänger annehmen. Die
+//! Schlüssel liegen neben der Instanzidentität in der DB und wandern mit der Sicherung.
 
 use crate::error::AppError;
 use age::secrecy::ExposeSecret;
@@ -38,20 +41,45 @@ impl Geheimnis {
     }
 }
 
-/// Liest den age-Schlüssel dieser Instanz oder erzeugt ihn beim ersten Aufruf. Die
-/// Instanzidentität muss schon bestehen (`identitaet::load_or_create`).
-pub async fn load_or_create_age(pool: &SqlitePool) -> Result<age::x25519::Identity, AppError> {
-    let neu = crate::age_schluessel::neue_identitaet();
-    sqlx::query("UPDATE instanz_identitaet SET age_privat = ? WHERE age_privat IS NULL")
-        .bind(neu.to_string().expose_secret())
-        .execute(pool)
-        .await?;
-    let text: Option<String> = sqlx::query_scalar("SELECT age_privat FROM instanz_identitaet")
-        .fetch_optional(pool)
-        .await?
-        .flatten();
-    text.and_then(|t| t.parse::<age::x25519::Identity>().ok())
-        .ok_or_else(|| AppError::Internal("age-Schlüssel der Instanz fehlt".into()))
+/// Liest die age-Schlüssel dieser Instanz oder erzeugt sie beim ersten Aufruf: den
+/// quantensicheren und den klassischen. Die Instanzidentität muss schon bestehen
+/// (`identitaet::load_or_create`).
+pub async fn load_or_create_age(
+    pool: &SqlitePool,
+) -> Result<crate::age_schluessel::Schluesselpaar, AppError> {
+    let klassisch = crate::age_schluessel::neue_klassische_identitaet();
+    let pq = crate::age_schluessel::neue_identitaet();
+    sqlx::query(
+        "UPDATE instanz_identitaet SET age_privat = coalesce(age_privat, ?), \
+            age_privat_pq = coalesce(age_privat_pq, ?) \
+         WHERE age_privat IS NULL OR age_privat_pq IS NULL",
+    )
+    .bind(klassisch.to_string().expose_secret())
+    .bind(pq.to_string().expose_secret())
+    .execute(pool)
+    .await?;
+    let texte: Option<(Option<String>, Option<String>)> =
+        sqlx::query_as("SELECT age_privat, age_privat_pq FROM instanz_identitaet")
+            .fetch_optional(pool)
+            .await?;
+    let lies = |t: Option<String>, sorte: crate::age_schluessel::Sorte| {
+        t.and_then(|t| t.parse::<crate::age_schluessel::Identitaet>().ok())
+            .filter(|i| i.sorte() == sorte)
+    };
+    match texte {
+        Some((k, p)) => match (
+            lies(k, crate::age_schluessel::Sorte::Klassisch),
+            lies(p, crate::age_schluessel::Sorte::Pq),
+        ) {
+            (Some(klassisch), Some(pq)) => {
+                Ok(crate::age_schluessel::Schluesselpaar { pq, klassisch })
+            }
+            _ => Err(AppError::Internal(
+                "age-Schlüssel der Instanz unlesbar".into(),
+            )),
+        },
+        None => Err(AppError::Internal("age-Schlüssel der Instanz fehlt".into())),
+    }
 }
 
 /// Ob der Betreiber dieser Instanz die Datenträgerverschlüsselung bestätigt hat.
@@ -142,7 +170,8 @@ pub async fn is_passkey_pflichtig(
     Ok(je_geliefert || is_org_verteilend(pool, benutzer.org_id).await?)
 }
 
-/// Verschlüsselt an einen Empfänger (`age1…`); `None`, wenn der Empfänger unlesbar ist.
+/// Verschlüsselt an einen Empfänger (`age1pq1…` oder klassisch `age1…`); `None`, wenn der
+/// Empfänger unlesbar ist.
 pub fn encrypt(empfaenger: &str, geheimnis: &Geheimnis) -> Option<String> {
     let empfaenger: crate::age_schluessel::Empfaenger = empfaenger.trim().parse().ok()?;
     let klartext = serde_json::to_vec(geheimnis).ok()?;
@@ -150,10 +179,16 @@ pub fn encrypt(empfaenger: &str, geheimnis: &Geheimnis) -> Option<String> {
     Some(crate::instanz::basis32::b64(&chiffrat))
 }
 
-/// Entschlüsselt mit dem eigenen Schlüssel; `None`, wenn es nicht für uns war oder kaputt ist.
-pub fn decrypt(identitaet: &age::x25519::Identity, text: &str) -> Option<Geheimnis> {
+/// Entschlüsselt mit dem eigenen Schlüssel (oder Schlüsselpaar); `None`, wenn es nicht für uns
+/// war oder kaputt ist.
+pub fn decrypt(identitaet: &dyn age::Identity, text: &str) -> Option<Geheimnis> {
     let chiffrat = crate::instanz::basis32::parse_b64(text)?;
-    let klartext = age::decrypt(identitaet, &chiffrat).ok()?;
+    let mut leser = age::Decryptor::new(chiffrat.as_slice())
+        .ok()?
+        .decrypt(std::iter::once(identitaet))
+        .ok()?;
+    let mut klartext = Vec::new();
+    std::io::Read::read_to_end(&mut leser, &mut klartext).ok()?;
     serde_json::from_slice(&klartext).ok()
 }
 
@@ -203,6 +238,36 @@ mod tests {
             .unwrap();
         let a = load_or_create_age(&pool).await.unwrap();
         let b = load_or_create_age(&pool).await.unwrap();
-        assert_eq!(a.to_public().to_string(), b.to_public().to_string());
+        assert_eq!(a.pq.to_public().to_string(), b.pq.to_public().to_string());
+        assert_eq!(
+            a.klassisch.to_public().to_string(),
+            b.klassisch.to_public().to_string()
+        );
+        assert!(a.pq.to_public().ist_pq() && !a.klassisch.to_public().ist_pq());
+    }
+
+    /// Eine Instanz vor LLH-2638 hat nur den klassischen Schlüssel: er bleibt, der pq-Schlüssel
+    /// kommt dazu, und das Paar öffnet, was an einen der beiden ging.
+    #[tokio::test]
+    async fn bestehender_klassischer_schluessel_bleibt_pq_kommt_dazu() {
+        let pool = crate::db::test_pool().await;
+        crate::instanz::identitaet::load_or_create(&pool)
+            .await
+            .unwrap();
+        let alt = crate::age_schluessel::neue_klassische_identitaet();
+        sqlx::query("UPDATE instanz_identitaet SET age_privat = ?")
+            .bind(alt.to_string().expose_secret())
+            .execute(&pool)
+            .await
+            .unwrap();
+        let paar = load_or_create_age(&pool).await.unwrap();
+        assert_eq!(
+            paar.klassisch.to_public().to_string(),
+            alt.to_public().to_string()
+        );
+        for an in [paar.pq.to_public(), alt.to_public()] {
+            let text = encrypt(&an.to_string(), &g()).unwrap();
+            assert_eq!(decrypt(&paar, &text), Some(g()));
+        }
     }
 }

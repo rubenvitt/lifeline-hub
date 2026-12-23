@@ -642,7 +642,7 @@ export interface components {
          *     [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "instanz_identitaet_erneuert" | "konto_verknuepft" | "konto_umbenannt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "archiv_umgeschluesselt" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "instanz_identitaet_erneuert" | "konto_verknuepft" | "konto_umbenannt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -1040,12 +1040,19 @@ export interface components {
             bezeichnung: string;
             /** @description Kurzform des Schlüssels zum Vergleichen (`ab12:cd34:…`). */
             fingerabdruck: string;
+            /**
+             * @description Neue Archive gehen an diesen Schlüssel: geprüft, und pq oder die Org hat noch keinen
+             *     geprüften pq-Schlüssel (age nimmt nie beide Sorten in einer Datei).
+             */
+            genutzt: boolean;
             /** @description Zeitpunkt der bestandenen Schlüsselprobe; ohne gilt der Empfänger noch nicht. */
             geprueft_at?: string | null;
             /** @description Die Probe ist nach zu vielen Fehlversuchen gesperrt. */
             gesperrt: boolean;
             /** Format: int64 */
             id: number;
+            /** @description `pq` (quantensicher) oder `klassisch` (LLH-2638, ADR-0190). */
+            sorte: components["schemas"]["Sorte"];
         };
         /**
          * @description Ein ETB-Eintrag der Archivakte im Wortlaut — ohne Anhänge und ohne Rückverweise auf
@@ -10236,6 +10243,11 @@ export interface components {
             vegetarisch: number;
         };
         /**
+         * @description Die Sorte eines Schlüssels. Wire == `as_str()`.
+         * @enum {string}
+         */
+        Sorte: "pq" | "klassisch";
+        /**
          * @description Spezies-Enum. String = CHECK-Constraint. `etb_label` ist die pseudonyme
          *     Anzeige in der ETB-Spur (z. B. "Hund").
          * @enum {string}
@@ -12501,7 +12513,8 @@ export interface components {
          *     - `archiv_schluessel_*`: `fingerabdruck`; `archiv_heruntergeladen`: `fingerabdruck` (Schlüssel
          *       des Blocks, durch Komma getrennt) und `block`.
          *     - `archiv_eingespielt`: keine; Ziel ist der eingespielte Einsatz.
-         *     - `archiv_person_geschwaerzt`, `archiv_durchsucht`: keine; Ziel ist der archivierte Einsatz.
+         *     - `archiv_person_geschwaerzt`, `archiv_durchsucht`, `archiv_umgeschluesselt`: keine; Ziel ist
+         *       der archivierte Einsatz.
          *     - `unterschrift_*`: `fingerabdruck`; `unterschrift_abgelehnt` zusätzlich `grund` und die
          *       Gegenstelle.
          *     - `maschinenzugang_*`: `zugang_id` und `scopes`; `_schluessel_gebunden` zusätzlich

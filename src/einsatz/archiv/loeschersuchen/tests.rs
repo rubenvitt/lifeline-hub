@@ -19,7 +19,7 @@ pub(crate) struct Archiv {
     pub(crate) einsatz: i64,
     pub(crate) leit: i64,
     pub(crate) erika: i64,
-    pub(crate) identitaet: age::x25519::Identity,
+    pub(crate) identitaet: crate::age_schluessel::Identitaet,
 }
 
 /// Wie [`archiv_in_karenz`], dazu die Karenz abgelaufen und der Klartext geschwärzt (LLH-2635):
@@ -160,7 +160,7 @@ pub(crate) async fn antrag(pool: &SqlitePool, a: &Archiv, stunden: i64) -> i64 {
     .unwrap()
 }
 
-pub(crate) fn schluessel_von(id: &age::x25519::Identity) -> Schluessel {
+pub(crate) fn schluessel_von(id: &crate::age_schluessel::Identitaet) -> Schluessel {
     Schluessel::laden(
         format!("{}\n", id.to_string().expose_secret()).into_bytes(),
         None,
@@ -182,7 +182,7 @@ pub(crate) async fn bloecke(pool: &SqlitePool, e: i64) -> Vec<Blockzeile> {
     .unwrap()
 }
 
-pub(crate) fn klartext(inhalt: &[u8], id: &age::x25519::Identity) -> Vec<u8> {
+pub(crate) fn klartext(inhalt: &[u8], id: &crate::age_schluessel::Identitaet) -> Vec<u8> {
     let d = age::Decryptor::new(inhalt).unwrap();
     let mut r = d
         .decrypt(std::iter::once(id as &dyn age::Identity))

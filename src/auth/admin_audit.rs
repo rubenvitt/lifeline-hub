@@ -117,6 +117,9 @@ wire_enum! {
         /// Im Archiv eines Einsatzes per Befehl nach einer Person gesucht (LLH-1712); ohne
         /// handelnde Person, ohne Suchtext.
         ArchivDurchsucht => "archiv_durchsucht",
+        /// Alle Blöcke eines Archivs an die aktuellen Archiv-Schlüssel der Org neu verschlüsselt,
+        /// per Befehl mit einem bisherigen Schlüssel (LLH-2638, ADR-0190); ohne handelnde Person.
+        ArchivUmgeschluesselt => "archiv_umgeschluesselt",
         /// Maschinenzugang für ein Fremdsystem angelegt (LLH-1652, Migration
         /// `*_admin_audit_maschinenzugang.sql`). Der Code steht nie in der Spur.
         MaschinenzugangAngelegt => "maschinenzugang_angelegt",
@@ -302,7 +305,8 @@ pub enum Ziel<'a> {
 /// - `archiv_schluessel_*`: `fingerabdruck`; `archiv_heruntergeladen`: `fingerabdruck` (Schlüssel
 ///   des Blocks, durch Komma getrennt) und `block`.
 /// - `archiv_eingespielt`: keine; Ziel ist der eingespielte Einsatz.
-/// - `archiv_person_geschwaerzt`, `archiv_durchsucht`: keine; Ziel ist der archivierte Einsatz.
+/// - `archiv_person_geschwaerzt`, `archiv_durchsucht`, `archiv_umgeschluesselt`: keine; Ziel ist
+///   der archivierte Einsatz.
 /// - `unterschrift_*`: `fingerabdruck`; `unterschrift_abgelehnt` zusätzlich `grund` und die
 ///   Gegenstelle.
 /// - `maschinenzugang_*`: `zugang_id` und `scopes`; `_schluessel_gebunden` zusätzlich

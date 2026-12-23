@@ -17,7 +17,7 @@ async fn org_mit_admin(pool: &SqlitePool) -> i64 {
 }
 
 /// Entschlüsselt die Probe so, wie es der Admin mit `age -d -i` täte.
-pub(crate) fn probe_lesen(probe: &str, identitaet: &age::x25519::Identity) -> String {
+pub(crate) fn probe_lesen(probe: &str, identitaet: &crate::age_schluessel::Identitaet) -> String {
     let leser = age::armor::ArmoredReader::new(probe.as_bytes());
     let d = age::Decryptor::new(leser).unwrap();
     let mut r = d

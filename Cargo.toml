@@ -77,12 +77,15 @@ time = "0.3"
 ipnet = "2"
 tokio-stream = { version = "0.1", features = ["sync"] }
 tempfile = "3"
-# Verschlüsselte Sicherungen (LFH-1002, `src/backup/verschluesselung.rs`): an öffentliche
-# X25519-Empfänger, der private Schlüssel liegt offline. Reines Rust, ohne Vorgabe-Features
-# (kein SSH, keine Plugins). Seit age 0.13 liegt X25519 hinter `legacy` (Ver- und Entschlüsseln,
-# `Identity::generate`, `FromStr` für Empfänger); die neuen Post-Quanten-Empfänger (`age::pq`)
-# nutzen wir noch nicht.
+# Verschlüsselte Sicherungen, Archive und Geheimnisse (LFH-1002, `src/age_schluessel.rs`): an
+# öffentliche Schlüssel, der private liegt offline. Reines Rust, ohne Vorgabe-Features (kein SSH,
+# keine Plugins). Neue Schlüssel sind pq (`age::pq`, ML-KEM-768 + X25519, LLH-2638, ADR-0190);
+# `legacy` hält klassische X25519-Schlüssel bis zur 1.0.0 zum Verschlüsseln offen, danach nur noch
+# `legacy-decrypt` (alte Sicherungen und Archive bleiben lesbar).
 age = { version = "0.13", default-features = false, features = ["armor", "legacy"] }
+# Typen der Schnittstellen `age::Recipient`/`age::Identity` (`FileKey`, `Stanza`), die age nicht
+# selbst ausführt; dieselbe Version, die age mitbringt (`src/age_schluessel.rs`, LLH-2638).
+age-core = "0.13"
 # Ende-zu-Ende-Verschlüsselung für das Threema Gateway (LLH-2096, `adapter::threema::krypto`):
 # NaCl `crypto_box` (X25519, XSalsa20-Poly1305) für Nachrichten, `crypto_secretbox` für Dateiblobs.
 # RustCrypto, MIT/Apache, reines Rust; dieselben Versionen wie das Paket `threema-gateway`.
