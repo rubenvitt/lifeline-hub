@@ -12,7 +12,7 @@ use tower::ServiceExt;
 use crate::common;
 use common::{anfrage, anfrage_json, benutzer_anlegen, einsatz_anlegen, login_cookie};
 
-fn probe_lesen(probe: &str, identitaet: &age::x25519::Identity) -> String {
+fn probe_lesen(probe: &str, identitaet: &lifeline_hub::age_schluessel::Identitaet) -> String {
     let leser = age::armor::ArmoredReader::new(probe.as_bytes());
     let mut r = age::Decryptor::new(leser)
         .unwrap()
@@ -32,7 +32,10 @@ async fn spur(pool: &SqlitePool, aktion: &str) -> Vec<(String, Option<String>)> 
 }
 
 /// Trägt einen Schlüssel über die Routen ein und besteht die Probe.
-async fn schluessel_eintragen(app: &axum::Router, admin: &str) -> age::x25519::Identity {
+async fn schluessel_eintragen(
+    app: &axum::Router,
+    admin: &str,
+) -> lifeline_hub::age_schluessel::Identitaet {
     let identitaet = lifeline_hub::age_schluessel::neue_identitaet();
     let (s, v) = anfrage_json(
         app,

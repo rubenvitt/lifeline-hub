@@ -7,6 +7,7 @@
 //! der Admin entschlüsselt ihn auf seinem Rechner (`age -d -i …`) und gibt ihn ein. Gespeichert
 //! wird nur der Hash des Codes.
 
+use crate::age_schluessel::Sorte;
 use crate::error::AppError;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -36,6 +37,11 @@ pub struct ArchivEmpfaengerAnzeige {
     pub angelegt_at: String,
     /// Die Probe ist nach zu vielen Fehlversuchen gesperrt.
     pub gesperrt: bool,
+    /// `pq` (quantensicher) oder `klassisch` (LLH-2638, ADR-0190).
+    pub sorte: crate::age_schluessel::Sorte,
+    /// Neue Archive gehen an diesen Schlüssel: geprüft, und pq oder die Org hat noch keinen
+    /// geprüften pq-Schlüssel (age nimmt nie beide Sorten in einer Datei).
+    pub genutzt: bool,
 }
 
 /// Ein neu eingetragener Empfänger mit seiner Probe.
@@ -53,11 +59,12 @@ pub fn lies_empfaenger(text: &str) -> Result<crate::age_schluessel::Empfaenger, 
     let text = text.trim();
     if text.to_ascii_uppercase().starts_with("AGE-SECRET-KEY-") {
         return Err(AppError::Validation(
-            "Das ist ein privater Schlüssel. Eingetragen wird nur der öffentliche (age1…).".into(),
+            "Das ist ein privater Schlüssel. Eingetragen wird nur der öffentliche (age1pq1…)."
+                .into(),
         ));
     }
     text.parse::<crate::age_schluessel::Empfaenger>()
-        .map_err(|_| AppError::Validation("Kein öffentlicher age-Schlüssel (age1…).".into()))
+        .map_err(|_| AppError::Validation("Kein öffentlicher age-Schlüssel (age1pq1…).".into()))
 }
 
 /// Fingerabdruck eines Empfängers: die ersten 16 Hex-Zeichen von SHA-256 über den Schlüssel, in
@@ -110,22 +117,52 @@ fn verschluessele_probe(
     String::from_utf8(ausgabe).map_err(|e| AppError::Internal(format!("Schlüsselprobe: {e}")))
 }
 
-type Roh = (i64, String, String, Option<String>, String, i64);
+type Roh = (i64, String, String, Option<String>, String, i64, String);
 
+/// `org_pq`: Die Org hat einen geprüften pq-Schlüssel ([`hat_geprueften_pq`]).
 fn aus_roh(
-    (id, bezeichnung, fingerabdruck, geprueft_at, angelegt_at, versuche): Roh,
+    (id, bezeichnung, fingerabdruck, geprueft_at, angelegt_at, versuche, empfaenger): Roh,
+    org_pq: bool,
 ) -> ArchivEmpfaengerAnzeige {
+    let sorte = sorte_von(&empfaenger);
     ArchivEmpfaengerAnzeige {
         id,
         bezeichnung,
         fingerabdruck,
         gesperrt: geprueft_at.is_none() && versuche >= VERSUCHE_MAX,
+        genutzt: geprueft_at.is_some() && (sorte == Sorte::Pq || !org_pq),
         geprueft_at,
         angelegt_at,
+        sorte,
     }
 }
 
-const SPALTEN: &str = "id, bezeichnung, fingerabdruck, geprueft_at, angelegt_at, probe_versuche";
+/// Die Sorte eines gespeicherten Schlüssels am Präfix; gespeichert wird nur, was sich lesen ließ.
+fn sorte_von(empfaenger: &str) -> Sorte {
+    if empfaenger.starts_with(PQ_PRAEFIX) {
+        Sorte::Pq
+    } else {
+        Sorte::Klassisch
+    }
+}
+
+/// Präfix eines pq-Empfängers, wie `Display` ihn schreibt (Kleinbuchstaben).
+const PQ_PRAEFIX: &str = "age1pq1";
+
+/// Ob die Org einen geprüften pq-Schlüssel hat; dann gehen neue Archive nur an pq-Schlüssel.
+async fn hat_geprueften_pq(pool: &SqlitePool, org_id: i64) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM org_archiv_empfaenger \
+         WHERE org_id = ? AND geprueft_at IS NOT NULL AND substr(empfaenger, 1, 7) = ?)",
+    )
+    .bind(org_id)
+    .bind(PQ_PRAEFIX)
+    .fetch_one(pool)
+    .await?)
+}
+
+const SPALTEN: &str =
+    "id, bezeichnung, fingerabdruck, geprueft_at, angelegt_at, probe_versuche, empfaenger";
 
 /// Die Empfänger der Org, nach Anlage.
 pub async fn liste(
@@ -138,7 +175,8 @@ pub async fn liste(
     .bind(org_id)
     .fetch_all(pool)
     .await?;
-    Ok(zeilen.into_iter().map(aus_roh).collect())
+    let org_pq = hat_geprueften_pq(pool, org_id).await?;
+    Ok(zeilen.into_iter().map(|z| aus_roh(z, org_pq)).collect())
 }
 
 async fn eine(
@@ -153,7 +191,8 @@ async fn eine(
     .bind(id)
     .fetch_optional(pool)
     .await?;
-    zeile.map(aus_roh).ok_or(AppError::NotFound)
+    let zeile = zeile.ok_or(AppError::NotFound)?;
+    Ok(aus_roh(zeile, hat_geprueften_pq(pool, org_id).await?))
 }
 
 /// Trägt einen Empfänger ein und liefert die Probe. Er gilt noch nicht.
@@ -308,8 +347,10 @@ pub async fn entfernen(
     Ok(vorher)
 }
 
-/// Die geprüften Empfänger der Org mit Fingerabdruck. Ein Schlüssel, der sich nicht mehr lesen
-/// lässt, fällt heraus (er kam nur geprüft hinein).
+/// Die Empfänger, an die neue Archivblöcke gehen, mit Fingerabdruck: die geprüften der Org, und
+/// hat sie einen geprüften pq-Schlüssel, nur die pq-Schlüssel (LLH-2638, ADR-0190; age nimmt nie
+/// beide Sorten in einer Datei). Ein Schlüssel, der sich nicht mehr lesen lässt, fällt heraus (er
+/// kam nur geprüft hinein).
 pub async fn gepruefte(
     executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     org_id: i64,
@@ -321,10 +362,15 @@ pub async fn gepruefte(
     .bind(org_id)
     .fetch_all(executor)
     .await?;
-    Ok(zeilen
+    let alle: Vec<(crate::age_schluessel::Empfaenger, String)> = zeilen
         .into_iter()
         .filter_map(|(e, f)| e.parse().ok().map(|r| (r, f)))
-        .collect())
+        .collect();
+    if alle.iter().any(|(e, _)| e.ist_pq()) {
+        Ok(alle.into_iter().filter(|(e, _)| e.ist_pq()).collect())
+    } else {
+        Ok(alle)
+    }
 }
 
 #[cfg(test)]

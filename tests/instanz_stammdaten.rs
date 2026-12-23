@@ -766,6 +766,13 @@ async fn anmeldung_am_elw_ohne_netz_mit_passwort_und_totp_vom_hub() {
     )
     .await;
     melden(&elw).await;
+    // LLH-2638: der Hub verschlüsselt an den quantensicheren Schlüssel des ELW.
+    assert!(eine::<String>(
+        &hub.pool,
+        "SELECT gegenueber_age_empfaenger FROM instanz_kopplung"
+    )
+    .await
+    .starts_with("age1pq1"));
     hub._server.abort();
     let (s, v) = login(&elw, "maxmuster", "maxmuster-pw-123").await;
     assert_eq!(s, StatusCode::OK, "{v}");

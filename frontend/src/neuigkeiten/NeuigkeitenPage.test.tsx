@@ -1,23 +1,47 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EINTRAEGE } from 'virtual:neuigkeiten';
 import { useLocation } from 'react-router';
+import type { ChangelogEintrag } from '../../scripts/changelog-zerlegen.mjs';
 import { Ebene1OrtProvider } from '../components/Ebene1OrtKontext';
 import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
+import { VORSCHAU_GRENZE } from './neuigkeiten';
 import NeuigkeitenPage from './NeuigkeitenPage';
 
-const LAUFEND = EINTRAEGE[0].version;
-const ZULETZT = EINTRAEGE[2].version;
+// Feste Einträge statt der CHANGELOG des Branches: auf `beta` steht oben `1.0.0-beta.1` mit der
+// ganzen Historie (1,2 MB), und der Beta-Kanal ist dort nicht leer (LLH-2649). Das Array bleibt
+// dasselbe Objekt, die Tests tauschen nur seinen Inhalt.
+const quelle = vi.hoisted(() => ({ eintraege: [] as ChangelogEintrag[] }));
+vi.mock('virtual:neuigkeiten', () => ({ EINTRAEGE: quelle.eintraege }));
+
+function eintrag(version: string, text: string): ChangelogEintrag {
+  const kanal = /-alpha\./.test(version) ? 'alpha' : /-beta\./.test(version) ? 'beta' : 'stabil';
+  return { version, link: null, datum: '2026-12-20', kanal, text };
+}
+
+const NUR_ALPHA = [
+  eintrag('1.0.0-alpha.4', '### Features\n\n* vierte Änderung'),
+  eintrag('1.0.0-alpha.3', '### Features\n\n* dritte Änderung'),
+  eintrag('1.0.0-alpha.2', '### Bug Fixes\n\n* zweite Änderung'),
+  eintrag('1.0.0-alpha.1', '### Features\n\n* erste Änderung'),
+];
+
+function setzeEintraege(liste: ChangelogEintrag[]) {
+  quelle.eintraege.splice(0, quelle.eintraege.length, ...liste);
+}
+
+const LAUFEND = NUR_ALPHA[0].version;
+const ZULETZT = NUR_ALPHA[2].version;
 
 // Der Server antwortet beim Lesen wie beim Markieren mit dem vollen Stand; die Seite ersetzt den
 // Cache damit, also muss das Markieren denselben Vorgänger tragen.
-function versionsstand(zuletzt?: string) {
+function versionsstand(zuletzt?: string, laufend = LAUFEND) {
   const stand = {
-    laufend: LAUFEND,
-    gelesen_bis: LAUFEND,
+    laufend,
+    gelesen_bis: laufend,
     ...(zuletzt ? { zuletzt_gestartet: zuletzt } : {}),
   };
   return [
@@ -27,12 +51,19 @@ function versionsstand(zuletzt?: string) {
 }
 
 describe('NeuigkeitenPage', () => {
+  // Der Standard-Handler nennt eine Version außerhalb der festen Einträge.
+  beforeEach(() => {
+    setzeEintraege(NUR_ALPHA);
+    server.use(...versionsstand());
+  });
+
   it('zeigt das Archiv mit allen Versionen, neueste zuerst', async () => {
     renderMitProviders(<NeuigkeitenPage />);
 
     expect(await screen.findByRole('heading', { name: 'Neuigkeiten' })).toBeInTheDocument();
     expect(await screen.findByText(LAUFEND)).toBeInTheDocument();
     expect(screen.getByText(EINTRAEGE[EINTRAEGE.length - 1].version)).toBeInTheDocument();
+    expect(EINTRAEGE).toBe(quelle.eintraege);
   });
 
   it('zeigt den Abschnitt „Seit der zuletzt gesehenen Version“ mit den Versionen seit der letzten', async () => {
@@ -42,7 +73,7 @@ describe('NeuigkeitenPage', () => {
     const abschnitt = (await screen.findByText('Seit der zuletzt gesehenen Version')).closest(
       'section',
     )!;
-    const neu = EINTRAEGE.slice(0, 2).map((e) => e.version);
+    const neu = NUR_ALPHA.slice(0, 2).map((e) => e.version);
     for (const version of neu) {
       expect(within(abschnitt).getByText(version)).toBeInTheDocument();
     }
@@ -100,6 +131,21 @@ describe('NeuigkeitenPage', () => {
     // Gelegenheit für einen (falschen) Aufruf geben, bevor das Ausbleiben geprüft wird.
     await new Promise((r) => setTimeout(r, 50));
     expect(aufgerufen).toBe(false);
+  });
+
+  // Der erste Beta-Eintrag sammelt die ganze Historie davor; voll gezeichnet hängt die Seite.
+  it('zeigt einen langen Beta-Eintrag zuerst als Vorschau', async () => {
+    const abschnitt = (n: number) => `### Abschnitt ${n}\n\n${'* Änderung\n'.repeat(400)}`;
+    const lang = Array.from({ length: 12 }, (_, i) => abschnitt(i + 1)).join('\n');
+    expect(lang.length).toBeGreaterThan(VORSCHAU_GRENZE);
+    setzeEintraege([eintrag('1.0.0-beta.1', lang), ...NUR_ALPHA]);
+    server.use(...versionsstand(undefined, '1.0.0-beta.1'));
+    renderMitProviders(<NeuigkeitenPage />);
+
+    const knopf = await screen.findByRole('button', { name: 'Vollständig anzeigen' });
+    expect(screen.queryByText('Abschnitt 12')).not.toBeInTheDocument();
+    await userEvent.click(knopf);
+    expect(await screen.findByText('Abschnitt 12')).toBeInTheDocument();
   });
 
   // LLH-1731: Neuigkeiten ist eine Seite der Ebene 1 wie Profil, mit Ortspfad und Rückweg.

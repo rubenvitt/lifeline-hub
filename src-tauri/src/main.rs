@@ -1401,7 +1401,17 @@ async fn wechsel_per_deeplink(app: &AppHandle, neu: Url) -> Result<(), String> {
     anwenden(app, FENSTER, neu, ergebnis)
 }
 
+/// Setzt aws-lc-rs als rustls-Provider, falls noch keiner gesetzt ist (LLH-2638, ADR-0190).
+/// Muss vor dem ersten Abruf laufen: Der Updater setzt sonst selbst `ring`, das keinen hybriden
+/// Schlüsseltausch kann.
+fn tls_provider_setzen() {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    }
+}
+
 fn main() {
+    tls_provider_setzen();
     tauri::Builder::default()
         // Zuerst: ein zweiter Start (auch per Deeplink) geht an die laufende Instanz. Den Link
         // selbst reicht das Plugin über `on_open_url` weiter (Feature `deep-link`).
@@ -1524,6 +1534,20 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tls_provider_kann_hybriden_schluesseltausch() {
+        // aws-lc-rs statt `ring`: nur er bietet X25519MLKEM768 (LLH-2638).
+        tls_provider_setzen();
+        let provider = rustls::crypto::CryptoProvider::get_default().expect("Provider gesetzt");
+        assert!(
+            provider
+                .kx_groups
+                .iter()
+                .any(|g| g.name() == rustls::NamedGroup::X25519MLKEM768),
+            "kein X25519MLKEM768 im Provider"
+        );
+    }
 
     #[test]
     fn freigabe_gilt_genau_fuer_die_origin() {

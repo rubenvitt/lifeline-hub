@@ -751,9 +751,9 @@ async fn uebernehmen_tx(
 }
 
 /// Lehnt einen Block ab, der von dieser Installation stammt und hier nicht mehr im Archiv steht
-/// (Frist abgelaufen oder Löschersuchen vollzogen), oder dessen Einsatz hier endgültig gelöscht
-/// ist. Von dieser Installation heißt: ein Einsatz mit derselben ID, Einsatznummer und
-/// Abschlusszeit.
+/// (Frist abgelaufen, Löschersuchen vollzogen oder umgeschlüsselt, LLH-2638), oder dessen Einsatz
+/// hier endgültig gelöscht ist. Von dieser Installation heißt: ein Einsatz mit derselben ID,
+/// Einsatznummer und Abschlusszeit.
 async fn hier_geloescht(
     conn: &mut SqliteConnection,
     kopf: &Kopf,
@@ -778,8 +778,8 @@ async fn hier_geloescht(
         .await?;
         if !im_archiv {
             return Err(AppError::Validation(
-                "Dieser Block ist hier nicht mehr im Archiv des Einsatzes (Frist abgelaufen oder \
-                 Löschersuchen vollzogen); er wird nicht eingespielt."
+                "Dieser Block ist hier nicht mehr im Archiv des Einsatzes (Frist abgelaufen, \
+                 Löschersuchen vollzogen oder umgeschlüsselt); er wird nicht eingespielt."
                     .into(),
             ));
         }

@@ -295,6 +295,10 @@ pub(super) const TEIL_LOESCHERSUCHEN: &str = "loeschersuchen";
 /// Teil im Namen der Zwischendatei des Befehls `archiv personen` (`personen.rs`, LLH-1712).
 pub(super) const TEIL_PERSONEN: &str = "personen";
 
+/// Teil im Namen der Zwischendateien des Befehls `archiv umschluesseln` (`umschluesseln.rs`,
+/// LLH-2638); dahinter folgt die Nummer des Blocks.
+pub(super) const TEIL_UMSCHLUESSELN: &str = "umschluesseln";
+
 /// Teile der Befehle und des Uploads: sie laufen als eigener Prozess bzw. eigener Request neben
 /// dem Purge-Lauf.
 const BEFEHL_TEILE: &[&str] = &[
@@ -302,6 +306,7 @@ const BEFEHL_TEILE: &[&str] = &[
     TEIL_HOCHGELADEN,
     TEIL_LOESCHERSUCHEN,
     TEIL_PERSONEN,
+    TEIL_UMSCHLUESSELN,
 ];
 
 /// So alt muss die Zwischendatei eines Befehls oder Uploads sein, bevor der Purge-Lauf sie

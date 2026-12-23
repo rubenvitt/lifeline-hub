@@ -112,7 +112,9 @@ function Eintragsliste({ eintraege }: { eintraege: ChangelogEintrag[] }) {
 function EintragAnzeige({ eintrag }: { eintrag: ChangelogEintrag }) {
   const { token } = theme.useToken();
   const [vollstaendig, setVollstaendig] = useState(false);
-  const lang = eintrag.kanal === 'stabil' && eintrag.text.length > VORSCHAU_GRENZE;
+  // Der erste Eintrag eines Kanals sammelt die ganze Historie davor (1.0.0-beta.1: 1,2 MB): Beta
+  // und Stabil zeigen lange Einträge deshalb erst als Vorschau, Alpha-Einträge sind nie so lang.
+  const lang = eintrag.kanal !== 'alpha' && eintrag.text.length > VORSCHAU_GRENZE;
   const { text, gekuerzt } =
     lang && !vollstaendig
       ? vorschau(eintrag.text, VORSCHAU_GRENZE)
