@@ -121,7 +121,7 @@ async fn kurzer_suchtext_ohne_spur() {
 async fn falscher_schluessel_ohne_spur() {
     let pool = crate::db::test_pool().await;
     let a = archiv(&pool).await;
-    let fremd = age::x25519::Identity::generate();
+    let fremd = crate::age_schluessel::neue_identitaet();
     let e = suchen(
         &pool,
         a.einsatz,

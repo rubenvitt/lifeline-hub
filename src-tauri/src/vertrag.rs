@@ -155,7 +155,10 @@ pub fn follows_redirect(von: &Url, nach: &Url) -> bool {
 
 fn client() -> Option<reqwest::Client> {
     // Wie der Updater: ohne gesetzten Provider `ring`, kein zweiter (src-tauri/AGENTS.md).
+    // rustls 0.23.48 kündigt `ring` ab (keine Post-Quanten-Verfahren); der Wechsel der Hülle auf
+    // aws-lc-rs gehört zu LLH-2638, bis dahin bleibt `ring` bewusst.
     if rustls::crypto::CryptoProvider::get_default().is_none() {
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
     reqwest::Client::builder()

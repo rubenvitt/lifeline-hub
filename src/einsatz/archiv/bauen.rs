@@ -825,7 +825,7 @@ pub async fn baue_block(
     voll: &Zwischendatei,
     einsatz_id: i64,
     plan: BlockPlan,
-    empfaenger: &[age::x25519::Recipient],
+    empfaenger: &[crate::age_schluessel::Empfaenger],
     jetzt: chrono::DateTime<chrono::Utc>,
 ) -> Result<Block, AppError> {
     let verzeichnis = voll
@@ -883,7 +883,7 @@ pub(super) async fn verschluesseln(
     verzeichnis: &Path,
     einsatz_id: i64,
     teil: &str,
-    empfaenger: &[age::x25519::Recipient],
+    empfaenger: &[crate::age_schluessel::Empfaenger],
 ) -> Result<(Zwischendatei, i64, String), AppError> {
     let empfaenger = crate::backup::verschluesselung::Empfaenger::neu(empfaenger.to_vec());
     let abbruch = std::sync::atomic::AtomicBool::new(false);

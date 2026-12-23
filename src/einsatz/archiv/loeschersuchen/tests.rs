@@ -327,7 +327,7 @@ async fn falscher_schluessel_aendert_nichts() {
     let a = archiv(&pool).await;
     let antrag = antrag(&pool, &a, 25).await;
     let vorher = bloecke(&pool, a.einsatz).await;
-    let fremd = age::x25519::Identity::generate();
+    let fremd = crate::age_schluessel::neue_identitaet();
     let e = vollziehen(&pool, a.einsatz, &schluessel_von(&fremd), Utc::now())
         .await
         .unwrap_err();

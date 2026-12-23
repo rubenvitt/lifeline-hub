@@ -41,7 +41,7 @@ impl Geheimnis {
 /// Liest den age-Schlüssel dieser Instanz oder erzeugt ihn beim ersten Aufruf. Die
 /// Instanzidentität muss schon bestehen (`identitaet::load_or_create`).
 pub async fn load_or_create_age(pool: &SqlitePool) -> Result<age::x25519::Identity, AppError> {
-    let neu = age::x25519::Identity::generate();
+    let neu = crate::age_schluessel::neue_identitaet();
     sqlx::query("UPDATE instanz_identitaet SET age_privat = ? WHERE age_privat IS NULL")
         .bind(neu.to_string().expose_secret())
         .execute(pool)
@@ -144,7 +144,7 @@ pub async fn is_passkey_pflichtig(
 
 /// Verschlüsselt an einen Empfänger (`age1…`); `None`, wenn der Empfänger unlesbar ist.
 pub fn encrypt(empfaenger: &str, geheimnis: &Geheimnis) -> Option<String> {
-    let empfaenger: age::x25519::Recipient = empfaenger.trim().parse().ok()?;
+    let empfaenger: crate::age_schluessel::Empfaenger = empfaenger.trim().parse().ok()?;
     let klartext = serde_json::to_vec(geheimnis).ok()?;
     let chiffrat = age::encrypt(&empfaenger, &klartext).ok()?;
     Some(crate::instanz::basis32::b64(&chiffrat))
@@ -172,8 +172,8 @@ mod tests {
 
     #[test]
     fn hin_und_zurueck_nur_mit_dem_richtigen_schluessel() {
-        let elw = age::x25519::Identity::generate();
-        let fremd = age::x25519::Identity::generate();
+        let elw = crate::age_schluessel::neue_identitaet();
+        let fremd = crate::age_schluessel::neue_identitaet();
         let text = encrypt(&elw.to_public().to_string(), &g()).unwrap();
         assert!(!text.contains("argon2") && !text.contains("JBSWY3DP"));
         assert_eq!(decrypt(&elw, &text), Some(g()));

@@ -67,7 +67,7 @@ impl FromStr for GeheimnisSchluessel {
 impl GeheimnisSchluessel {
     /// Ein frischer Schlüssel (für Tests und Werkzeuge).
     pub fn generate() -> Self {
-        GeheimnisSchluessel(age::x25519::Identity::generate())
+        GeheimnisSchluessel(crate::age_schluessel::neue_identitaet())
     }
 
     /// Der Schlüssel in der Form, in der er in die Umgebung gehört (für Tests und Werkzeuge).
@@ -121,7 +121,7 @@ pub fn offener_modus(pfad: &Path) -> Option<u32> {
 }
 
 /// Fingerabdruck eines Empfängers: die ersten 16 Hex-Zeichen von SHA-256 über `age1…`.
-pub fn fingerabdruck_von(empfaenger: &age::x25519::Recipient) -> String {
+pub fn fingerabdruck_von(empfaenger: &crate::age_schluessel::Empfaenger) -> String {
     Sha256::digest(empfaenger.to_string().as_bytes())
         .iter()
         .take(8)
@@ -148,7 +148,7 @@ pub struct Geheimnisspeicher {
 
 struct Geladen {
     identitaet: age::x25519::Identity,
-    empfaenger: age::x25519::Recipient,
+    empfaenger: crate::age_schluessel::Empfaenger,
     fingerabdruck: String,
 }
 
@@ -435,7 +435,9 @@ mod tests {
         let text = s.to_secret_string().expose_secret().to_string();
         assert!(format!("  {text}\n").parse::<GeheimnisSchluessel>().is_ok());
 
-        let oeffentlich = age::x25519::Identity::generate().to_public().to_string();
+        let oeffentlich = crate::age_schluessel::neue_identitaet()
+            .to_public()
+            .to_string();
         let f = oeffentlich.parse::<GeheimnisSchluessel>().unwrap_err();
         assert!(f.0.contains("öffentlicher"), "{f}");
         assert!(!f.to_string().contains(&oeffentlich));

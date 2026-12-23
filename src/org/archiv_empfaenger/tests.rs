@@ -32,7 +32,7 @@ pub(crate) fn probe_lesen(probe: &str, identitaet: &age::x25519::Identity) -> St
 async fn probe_bestanden_macht_den_empfaenger_gueltig() {
     let pool = crate::db::test_pool().await;
     let admin = org_mit_admin(&pool).await;
-    let schluessel = age::x25519::Identity::generate();
+    let schluessel = crate::age_schluessel::neue_identitaet();
     let neu = anlegen(
         &pool,
         1,
@@ -67,7 +67,7 @@ async fn probe_bestanden_macht_den_empfaenger_gueltig() {
 async fn falscher_code_zaehlt_und_sperrt_nach_fuenf_versuchen() {
     let pool = crate::db::test_pool().await;
     let admin = org_mit_admin(&pool).await;
-    let schluessel = age::x25519::Identity::generate();
+    let schluessel = crate::age_schluessel::neue_identitaet();
     let neu = anlegen(
         &pool,
         1,
@@ -100,7 +100,7 @@ async fn falscher_code_zaehlt_und_sperrt_nach_fuenf_versuchen() {
 async fn privater_schluessel_und_unsinn_werden_abgewiesen() {
     let pool = crate::db::test_pool().await;
     let admin = org_mit_admin(&pool).await;
-    let schluessel = age::x25519::Identity::generate();
+    let schluessel = crate::age_schluessel::neue_identitaet();
     let privat = schluessel.to_string();
     let e = anlegen(&pool, 1, admin, privat.expose_secret(), "x")
         .await
@@ -121,7 +121,9 @@ async fn privater_schluessel_und_unsinn_werden_abgewiesen() {
 async fn doppelter_schluessel_ist_ein_konflikt_und_fremde_org_sieht_nichts() {
     let pool = crate::db::test_pool().await;
     let admin = org_mit_admin(&pool).await;
-    let schluessel = age::x25519::Identity::generate().to_public().to_string();
+    let schluessel = crate::age_schluessel::neue_identitaet()
+        .to_public()
+        .to_string();
     let neu = anlegen(&pool, 1, admin, &schluessel, "A").await.unwrap();
     let e = anlegen(&pool, 1, admin, &format!("  {schluessel}\n"), "B")
         .await

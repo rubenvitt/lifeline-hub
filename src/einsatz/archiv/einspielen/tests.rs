@@ -455,7 +455,7 @@ async fn falscher_schluessel_und_fremde_org_spielen_nichts_ein() {
     let (_, block) = archivierter_einsatz(&pool, leit, fz, &[]).await;
     let vorher = eine::<i64>(&pool, "SELECT COUNT(*) FROM einsatz").await;
 
-    let fremd = age::x25519::Identity::generate();
+    let fremd = crate::age_schluessel::neue_identitaet();
     let (_d1, datei, s) = als_datei(&block, &fremd);
     let f = einspielen(
         &pool,
@@ -926,7 +926,7 @@ async fn die_spur_nennt_die_person_und_fehlt_bei_einer_ablehnung() {
         peer_ip: Some(ip),
     };
 
-    let (_d1, datei, falsch) = als_datei(&block, &age::x25519::Identity::generate());
+    let (_d1, datei, falsch) = als_datei(&block, &crate::age_schluessel::neue_identitaet());
     einspielen(
         &pool,
         &datei,
