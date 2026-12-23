@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { resetWarned } from 'antd/es/_util/warning';
 import { describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
@@ -255,5 +256,38 @@ describe('KatalogTabelle · offenes Filtermenü behält seinen Entwurf (LLH-1427
 
     rerender(kontrolliert(['nein']));
     await waitFor(() => expect(angehakteWerte(menue)).toEqual(['inaktiv']));
+  });
+});
+
+describe('KatalogTabelle · Filterspalten einheitlich kontrolliert (LLH-2645)', () => {
+  /**
+   * Eine Spalte mit `onFilter`, aber ohne `filters` (eine Werteliste, die gerade leer ist, etwa
+   * „Abschnitt“ ohne Abschnitte in der BR-Liste) zählt für antd als Filterspalte. Das Primitiv
+   * steuert nur Spalten MIT `filters`; ohne Gegenmaßnahme stünde eine ungesteuerte neben einer
+   * gesteuerten, und antd warnt „Columns should all contain `filteredValue` or not …“.
+   */
+  it('ein `onFilter` ohne Werteliste löst keine antd-Warnung aus', () => {
+    resetWarned();
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const mitLeererListe: KatalogSpalte<Quelle>[] = [
+        ...spalten(),
+        {
+          title: 'Kennung',
+          key: 'kennung',
+          dataIndex: 'name',
+          filters: undefined,
+          onFilter: (w, q) => q.name === w,
+        },
+      ];
+      renderMitProviders(
+        <KatalogTabelle<Quelle> rowKey="id" dataSource={ZEILEN} columns={mitLeererListe} />,
+      );
+      expect(namen()).toEqual(['Basemap', 'OSM', 'Topo']);
+      const meldungen = fehler.mock.calls.map((aufruf) => aufruf.map(String).join(' '));
+      expect(meldungen.filter((m) => m.includes('filteredValue'))).toEqual([]);
+    } finally {
+      fehler.mockRestore();
+    }
   });
 });
