@@ -584,11 +584,16 @@ Zeichen im dunklen Modus ebenso.
 ohne Angebot fehlt ganz. Ein Fahrzeug bekommt keine Stärke wie „Zug“, und ein Wechsel bei „Was ist
 es?“ verwirft, was das neue Zeichen nicht trägt. Die Farbe kommt aus einer festen Palette und
 steht nur bei Zeichen zur Wahl, die eine Füllung tragen, etwa bei der Gefahr; eine freie Farbe gibt
-es nicht. Die Aufgabe „Dekontaminieren“ gibt es auch „von Personal“ und „von Gerät“; das Zeichen
+es nicht. Die Aufgabe „Dekontamination“ gibt es auch „von Personal“ und „von Gerät“; das Zeichen
 trägt dann „P“ oder „G“. Führt die DV 102 für ein Symbol zwei Darstellungen, stehen bei „nur
 Symbol“ beide als eigenes Bild da: bei den Fernmeldezeichen „(Funk)“ für die drahtlose und
 „(Draht)“ für die leitergebundene Form. Sonst trägt die zweite ihren eigenen Namen, etwa
-„Gefährliche Stoffe (Chlor)“, oder, wo die DV 102 keinen führt, „(zweite Darstellung)“.
+„Gefahrstoffe (Chlor)“, oder, wo die DV 102 keinen führt, „(zweite Darstellung)“.
+
+Grundformen, Aufgaben und Symbole heißen so, wie man sie im Einsatz nennt, etwa „Drehleiter“
+oder „Verletzte Person“. Die Suche findet sie auch unter der Bezeichnung der DV 102 („Retten aus
+Höhen und Tiefen mit Drehleiter“) und unter gängigen Wörtern und Kürzeln wie „DLK“,
+„Rettungshunde“ oder „Hubschrauber“.
 
 Zeichen aus älteren Ständen der App zeigt die Karte so genau, wie es geht. Lässt sich ein
 solches Zeichen nicht mehr ganz darstellen, nennt das gewählte Zeichen „vereinfacht
