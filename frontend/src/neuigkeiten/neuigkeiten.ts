@@ -67,7 +67,7 @@ export function nachKanal(
   return liste.filter((e) => e.kanal === filter);
 }
 
-/** Ab dieser Länge zeigt ein stabiler Eintrag zuerst eine Vorschau (Spec `neuigkeiten`). */
+/** Ab dieser Länge zeigt ein Beta- oder stabiler Eintrag zuerst eine Vorschau (Spec `neuigkeiten`). */
 export const VORSCHAU_GRENZE = 20000;
 
 /**
