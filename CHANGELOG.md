@@ -1,3 +1,54 @@
+## [1.0.0-alpha.253](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.252...v1.0.0-alpha.253) (2026-12-23)
+
+### Leere Listen mit Startfläche
+
+Leere Listen zeigen jetzt eine Startfläche mit den Wegen, die sonst nur der Seitenkopf bietet. Statt eines bloßen Leertexts siehst du direkt, wie du den ersten Eintrag anlegst.
+
+- Fehlt das Schreibrecht, erscheint der Weg gesperrt und mit Begründung. Ist das Zielmodul nicht freigegeben, fehlt der Weg.
+- Solange die Startfläche steht, zeigt der Seitenkopf keine Null.
+- Blendet ein Filter oder Reiter alle Einträge aus, bleibt der bisherige Leertext.
+- Bei Nachforderungen, Meldungen und Erinnerungen öffnet der Weg das Formular unter dem Kopf. Solange es offen ist, steht die Startfläche nicht daneben.
+
+### Einsatztagebuch
+
+- Das leere Einsatztagebuch zeigt die Startfläche.
+- Die Filterleiste springt beim Laden nicht mehr. Die Typ-Segmente und „System“ halten ihre Breite schon, bevor die Zahlen da sind. In der kompakten Ansicht sprang die Leiste zuvor um und schob die Startfläche nach unten.
+
+### Kommunikation
+
+- **Meldungen:** Ein leerer Bestand zeigt kein Kennzahlenband voller Nullen mehr. Stattdessen führt „Erste Meldung erfassen“ zum Formular.
+- **Nachforderungen:** „Erste Nachforderung anlegen“ öffnet das Formular.
+- **Informationstelefon:** „Ersten Anruf erfassen“ springt in die Erfassungsleiste. Bei leerem Bestand entfallen die Kennzahlen.
+- **Funkplan:**
+  - „Ersten Abschnitt anlegen“ führt in die Abschnitte.
+  - „Einheit aus Vorlage bilden“ und „Einheit ohne Vorlage bilden“ haben jeweils die Sperre ihres Moduls.
+- **Chat und Lagemeldungen:** Beide zeigen leer die Startfläche.
+
+### Betroffene und Schäden
+
+- **Tiere:** Die Startfläche bietet „Aufgefundenes Tier erfassen“ und „Vermisstes Tier melden“.
+- **Schäden:** „Ersten Schaden erfassen“ erscheint nur, wenn über alle Status hinweg kein Schaden vorhanden ist.
+- **Evakuierung:** „Ersten Bezirk anlegen“ steht in der leeren Bezirkstabelle.
+- **Betreuung und Unfallhilfsstellen:** Beide zeigen leer die Startfläche.
+
+### Führung
+
+- **Lageberichte:** Die Startfläche bietet die drei Vorlagen als eigene Wege an.
+- **Aufträge, Befehle, Einsatzabschnitte und Gefahren:** Sie zeigen leer die Startfläche.
+- **Erinnerungen:** „Erste Erinnerung anlegen“ öffnet das Formular.
+
+### Kräfte und Mittel
+
+- **Bereitstellungsräume:** Die Startfläche erscheint in der Liste und beim Direkteinstieg.
+
+### Betrieb und Installation
+
+- **Aktualisierte Bibliotheken:**
+  - Die Anwendungshülle läuft auf Tauri 2.13.
+  - Die Verschlüsselungsbibliothek (age) wurde auf Version 0.13 gehoben. Ein bekannter Sicherheitshinweis dazu trifft damit nicht mehr zu.
+  - Auch Karten- und Zeichenkomponenten sowie weitere Frontend-Bibliotheken und die Android-Komponenten wurden aktualisiert.
+- **Handbuch:** Das Anwenderhandbuch beschreibt die Startfläche der oben genannten Listen. Für Tiere, Lageberichte und den Funkplan gibt es je einen nummerierten Ablauf für die leere Seite.
+
 ## [1.0.0-alpha.252](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.251...v1.0.0-alpha.252) (2026-12-22)
 
 ### Neu: Startfläche bei leeren Listen
