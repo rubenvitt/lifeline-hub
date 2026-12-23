@@ -1,3 +1,11 @@
+## [1.0.0-alpha.255](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.254...v1.0.0-alpha.255) (2026-12-23)
+
+### Lagekarte
+
+- **Zeichenwahl mit Alltagsnamen:** Fähigkeiten und Zustände erscheinen in der Zeichenwahl jetzt unter ihrem gebräuchlichen Alltagsnamen, auch wenn sie allein, ohne Grundzeichen, verwendet werden. Die Grundzeichen heißen unverändert.
+- **Bessere Suche nach Zeichen:** Im Symbolraster und in der Aufgabensuche des Baukastens lassen sich Zeichen auch über die Fachbezeichnung und zusätzliche Suchwörter finden.
+- **Aktualisierte Zeichenbibliothek:** Namen und Suchbegriffe stammen jetzt direkt aus der Einsatzzeichen-Bibliothek (Version 7.2.0) und werden nicht mehr in Lifeline Hub gepflegt.
+
 ## [1.0.0-alpha.254](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.253...v1.0.0-alpha.254) (2026-12-23)
 
 ### Wichtige Änderungen
