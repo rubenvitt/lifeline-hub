@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { describe, expect, test, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
 import { Feld } from './Feld';
+
+beforeAll(() => applyLebenslinieCss('Feld'));
 
 function Probe({
   mehrzeilig,
@@ -100,5 +103,35 @@ describe('Feld', () => {
       'numeric',
     );
     expect(screen.getByRole('textbox', { name: 'Text' })).not.toHaveAttribute('inputmode');
+  });
+
+  test.each([
+    [false, true],
+    [true, false],
+  ])(
+    'gehaltenes Enter in einem Formular, mehrzeilig %s: verhindert %s',
+    (mehrzeilig, verhindert) => {
+      const uebernehmen = vi.fn();
+      render(
+        <form>
+          <Probe mehrzeilig={mehrzeilig} onUebernehmen={uebernehmen} />
+        </form>,
+      );
+      // Verhindert ist das Abschicken, das der Browser sonst aus Enter macht. Mehrzeilig bricht das
+      // gehaltene Enter weiter um.
+      const e = createEvent.keyDown(feld(), { key: 'Enter', repeat: true });
+      fireEvent(feld(), e);
+      expect(e.defaultPrevented).toBe(verhindert);
+      expect(uebernehmen).not.toHaveBeenCalled();
+    },
+  );
+
+  test('ein Ziel ist so hoch, wie die Hand es braucht', () => {
+    render(
+      <LebenslinieWurzel hand="handschuh">
+        <Probe onUebernehmen={vi.fn()} />
+      </LebenslinieWurzel>,
+    );
+    expect(getComputedStyle(feld()).minHeight).toBe('72px');
   });
 });

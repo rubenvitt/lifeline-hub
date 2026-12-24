@@ -38,9 +38,11 @@ export function Feld({
     enterKeyHint: onUebernehmen ? enterKeyHintFuer(enter) : undefined,
     onChange: (e: { target: { value: string } }) => onWert(e.target.value),
     onKeyDown: (e: KeyboardEvent) => {
-      if (!onUebernehmen || !isSendeTaste(e.nativeEvent, enter)) return;
-      e.preventDefault();
-      onUebernehmen();
+      if (!onUebernehmen) return;
+      const isSenden = isSendeTaste(e.nativeEvent, enter);
+      // Auch ein gehaltenes Enter schickt kein umgebendes Formular ab.
+      if (isSenden || (!mehrzeilig && e.key === 'Enter' && e.repeat)) e.preventDefault();
+      if (isSenden) onUebernehmen();
     },
   };
 
