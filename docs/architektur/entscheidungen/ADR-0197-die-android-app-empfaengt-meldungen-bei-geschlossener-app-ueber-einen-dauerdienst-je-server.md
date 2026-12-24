@@ -11,7 +11,7 @@ gilt_fuer:
   - src/routes/android_push.rs
   - frontend/src/alarm/androidPush.ts
 herleitung:
-  - https://zunder.rubeen.dev/#/aufgabe/LLH-2633
+  - https://zunder.rubeen.dev/#/aufgabe/d12gmnt7z4m9zv491mgjjacx
   - docs/architektur/entscheidungen/ADR-0176-die-helfer-app-empfaengt-auftraege-fuer-eine-kopplung-und-alarme-fuer-ein-freigeschaltetes-geraet.md
 ---
 
