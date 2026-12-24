@@ -1092,13 +1092,13 @@ pub async fn timeline(
     qb.push_bind(from);
     qb.push(")) / ");
     qb.push_bind(step_seconds);
-    qb.push(" AS abschnitt, COUNT(*) FROM etb_eintrag e");
+    qb.push(" AS bucket, COUNT(*) FROM etb_eintrag e");
     filter_bedingung(&mut qb, einsatz_id, &EtbZaehlFilter::default());
     qb.push(" AND e.ereigniszeit >= ");
     qb.push_bind(from);
     qb.push(" AND e.ereigniszeit < ");
     qb.push_bind(to);
-    qb.push(" GROUP BY abschnitt");
+    qb.push(" GROUP BY bucket");
     qb.build_query_as::<(i64, i64)>()
         .fetch_all(pool)
         .await

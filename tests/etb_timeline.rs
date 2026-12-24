@@ -50,7 +50,7 @@ async fn timeline(
     .await
 }
 
-async fn abschnitte(app: &axum::Router, cookie: &str, einsatz: i64, von: &str, bis: &str) -> Value {
+async fn buckets(app: &axum::Router, cookie: &str, einsatz: i64, von: &str, bis: &str) -> Value {
     let (status, v) = timeline(app, cookie, einsatz, &format!("?from={von}&to={bis}")).await;
     assert_eq!(status, StatusCode::OK, "timeline {von}..{bis}: {v:?}");
     v
@@ -66,7 +66,7 @@ async fn drei_eintraege_stehen_in_zwei_abschnitten() {
     ] {
         erfassen(&app, &admin, einsatz, zeit).await;
     }
-    let v = abschnitte(&app, &admin, einsatz, VON, "2026-05-23T18:10:00Z").await;
+    let v = buckets(&app, &admin, einsatz, VON, "2026-05-23T18:10:00Z").await;
     assert_eq!(
         v,
         json!({"from": "2026-05-23 18:00:00", "step_minutes": 5, "counts": [2, 1]})
@@ -77,7 +77,7 @@ async fn drei_eintraege_stehen_in_zwei_abschnitten() {
 async fn leere_abschnitte_sind_null_und_ein_angebrochener_zaehlt_mit() {
     let (app, admin, einsatz) = aufbau().await;
     erfassen(&app, &admin, einsatz, "2026-05-23T18:16:00Z").await;
-    let v = abschnitte(&app, &admin, einsatz, VON, "2026-05-23T18:17:00Z").await;
+    let v = buckets(&app, &admin, einsatz, VON, "2026-05-23T18:17:00Z").await;
     assert_eq!(v["counts"], json!([0, 0, 0, 1]));
 }
 
@@ -104,7 +104,7 @@ async fn grenzen_sind_halboffen_auch_mit_offset_und_bruchteil() {
             "2026-05-23T20:10:00%2B02:00",
         ),
     ] {
-        let v = abschnitte(&app, &admin, einsatz, von, bis).await;
+        let v = buckets(&app, &admin, einsatz, von, bis).await;
         assert_eq!(v["from"], "2026-05-23 18:00:00", "{von}");
         assert_eq!(v["counts"], json!([2, 2]), "{von}..{bis}");
     }
@@ -118,7 +118,7 @@ async fn zaehlt_alles_was_die_liste_ohne_filter_zeigt() {
     for _ in 0..105 {
         erfassen(&app, &admin, einsatz, "2026-05-23T18:02:00Z").await;
     }
-    let v = abschnitte(&app, &admin, einsatz, VON, "2026-05-23T18:05:00Z").await;
+    let v = buckets(&app, &admin, einsatz, VON, "2026-05-23T18:05:00Z").await;
     assert_eq!(v["counts"], json!([105]));
 
     let (status, neueste) = anfrage(
@@ -142,7 +142,7 @@ async fn zaehlt_alles_was_die_liste_ohne_filter_zeigt() {
     )
     .await;
     assert_eq!(status, StatusCode::CREATED, "berichtigen: {v:?}");
-    let v = abschnitte(&app, &admin, einsatz, VON, "2026-05-23T18:05:00Z").await;
+    let v = buckets(&app, &admin, einsatz, VON, "2026-05-23T18:05:00Z").await;
     assert_eq!(
         v["counts"],
         json!([106]),
@@ -165,7 +165,7 @@ async fn zaehlt_alles_was_die_liste_ohne_filter_zeigt() {
     assert_eq!(status, StatusCode::OK, "{liste:?}");
     let erwartet = liste.as_array().unwrap().len() as i64;
     assert!(erwartet > 0, "die Einheit schreibt einen Systemeintrag");
-    let v = abschnitte(&app, &admin, einsatz, &von.to_string(), &bis.to_string()).await;
+    let v = buckets(&app, &admin, einsatz, &von.to_string(), &bis.to_string()).await;
     let summe: i64 = v["counts"]
         .as_array()
         .unwrap()
@@ -177,14 +177,14 @@ async fn zaehlt_alles_was_die_liste_ohne_filter_zeigt() {
     // Ein fremder Einsatz zählt nicht mit.
     let zweiter = einsatz_anlegen(&app, &admin).await;
     erfassen(&app, &admin, zweiter, "2026-05-23T18:01:00Z").await;
-    let v = abschnitte(&app, &admin, einsatz, VON, "2026-05-23T18:05:00Z").await;
+    let v = buckets(&app, &admin, einsatz, VON, "2026-05-23T18:05:00Z").await;
     assert_eq!(v["counts"], json!([106]));
 }
 
 #[tokio::test]
 async fn hoechstens_24_stunden() {
     let (app, admin, einsatz) = aufbau().await;
-    let v = abschnitte(&app, &admin, einsatz, VON, "2026-05-24T18:00:00Z").await;
+    let v = buckets(&app, &admin, einsatz, VON, "2026-05-24T18:00:00Z").await;
     assert_eq!(v["counts"].as_array().unwrap().len(), 288);
     for bis in ["2026-05-24T18:00:01Z", "2026-05-24T19:00:00Z"] {
         let (status, v) = timeline(&app, &admin, einsatz, &format!("?from={VON}&to={bis}")).await;

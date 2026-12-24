@@ -630,23 +630,22 @@ pub async fn timeline(
             .ok_or_else(|| AppError::Validation(format!("{name}: ungültiger Zeitpunkt")))?;
         Ok::<_, AppError>((normal, zeit))
     };
-    let (from, beginn) = zeitpunkt(params.from, "from")?;
-    let (to, ende) = zeitpunkt(params.to, "to")?;
-    let spanne = (ende - beginn).num_seconds();
-    if spanne <= 0 {
+    let (from, start) = zeitpunkt(params.from, "from")?;
+    let (to, end) = zeitpunkt(params.to, "to")?;
+    let span = (end - start).num_seconds();
+    if span <= 0 {
         return Err(AppError::Validation("to muss nach from liegen".into()));
     }
-    if spanne > TIMELINE_SPAN_MAX_SECONDS {
+    if span > TIMELINE_SPAN_MAX_SECONDS {
         return Err(AppError::Validation(
             "Die Spanne darf höchstens 24 Stunden betragen".into(),
         ));
     }
     let step = TIMELINE_STEP_MINUTES * 60;
     // Aufgerundet: ein angebrochener letzter Abschnitt ist dabei.
-    let mut counts = vec![0; ((spanne + step - 1) / step) as usize];
-    for (abschnitt, anzahl) in repo::timeline(&state.pool, ctx.einsatz.id, &from, &to, step).await?
-    {
-        counts[abschnitt as usize] = anzahl;
+    let mut counts = vec![0; ((span + step - 1) / step) as usize];
+    for (bucket, anzahl) in repo::timeline(&state.pool, ctx.einsatz.id, &from, &to, step).await? {
+        counts[bucket as usize] = anzahl;
     }
     Ok(Json(EtbTimeline {
         from,
