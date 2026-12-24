@@ -421,36 +421,36 @@ describe('Anbindungen · Rechte ohne Weg (LLH-2335)', () => {
     renderSeiten();
     await user.click(await screen.findByRole('button', { name: /Anbindung anlegen/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Anbindung anlegen' });
+    // Alarmmeldungen nimmt `POST /api/v1/alarms` an (LLH-1192).
     expect(
       within(dialog).getByRole('checkbox', { name: /Alarmmeldungen einliefern/ }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     expect(within(dialog).getByRole('checkbox', { name: /Positionen einliefern/ })).toBeDisabled();
     expect(within(dialog).getByRole('checkbox', { name: /Lage lesen/ })).toBeEnabled();
     const hinweis = dialog.querySelector('[data-lfh="anbindung-rechte-ohne-weg"]')!;
-    expect(hinweis.textContent).toContain('„Alarmmeldungen einliefern“');
+    expect(hinweis.textContent).not.toContain('„Alarmmeldungen einliefern“');
     expect(hinweis.textContent).toContain('„Positionen einliefern“');
     expect(hinweis.textContent).toContain('Einwurf-Zugang');
   });
 
   it('markiert ein vorhandenes Recht ohne Weg in der Liste', async () => {
-    stelleBereit([zugang('a', { scopes: ['alarmmeldungen:write', 'lage:read'] })]);
+    stelleBereit([zugang('a', { scopes: ['positionen:write', 'lage:read'] })]);
     renderSeiten();
     await screen.findByText('Adapter a');
     const rechte = document.querySelector('[data-lfh="anbindung-rechte"]')!;
     expect(rechte.textContent).toBe(
-      'Alarmmeldungen einliefern alarmmeldungen:write (ohne Wirkung) · Lage lesen lage:read',
+      'Positionen einliefern positionen:write (ohne Wirkung) · Lage lesen lage:read',
     );
   });
 
   it('behält ein vorhandenes Recht ohne Weg in der Ansicht und lässt es abwählen', async () => {
-    const aufrufe = stelleBereit([zugang('a', { scopes: ['alarmmeldungen:write', 'lage:read'] })]);
+    const aufrufe = stelleBereit([zugang('a', { scopes: ['positionen:write', 'lage:read'] })]);
     const user = userEvent.setup();
     renderSeiten('/admin/einstellungen/anbindungen/a');
     await user.click(await screen.findByRole('button', { name: 'Zugang bearbeiten' }));
-    const alarm = screen.getByRole('checkbox', { name: /Alarmmeldungen einliefern/ });
-    expect(alarm).toBeChecked();
-    expect(alarm).toBeEnabled();
-    expect(screen.getByRole('checkbox', { name: /Positionen einliefern/ })).toBeDisabled();
+    const positionen = screen.getByRole('checkbox', { name: /Positionen einliefern/ });
+    expect(positionen).toBeChecked();
+    expect(positionen).toBeEnabled();
     // Nur umbenennen: das Recht geht unverändert mit, nichts wird still entfernt.
     const name = screen.getByRole('textbox', { name: 'Name' });
     await user.clear(name);
@@ -466,11 +466,11 @@ describe('Anbindungen · Rechte ohne Weg (LLH-2335)', () => {
     const user = userEvent.setup();
     renderSeiten('/admin/einstellungen/anbindungen/a');
     await user.click(await screen.findByRole('button', { name: 'Zugang bearbeiten' }));
-    for (const name of [/Alarmmeldungen einliefern/, /Positionen einliefern/]) {
-      const kaestchen = screen.getByRole('checkbox', { name });
-      expect(kaestchen).toBeEnabled();
-      expect(kaestchen.closest('label')!.textContent).toContain('(ohne Wirkung)');
-    }
+    const positionen = screen.getByRole('checkbox', { name: /Positionen einliefern/ });
+    expect(positionen).toBeEnabled();
+    expect(positionen.closest('label')!.textContent).toContain('(ohne Wirkung)');
+    const alarm = screen.getByRole('checkbox', { name: /Alarmmeldungen einliefern/ });
+    expect(alarm.closest('label')!.textContent).not.toContain('(ohne Wirkung)');
     expect(document.querySelector('[data-lfh="anbindung-rechte-ohne-weg"]')).not.toBeNull();
   });
 

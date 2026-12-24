@@ -44,6 +44,7 @@ describe('Katalog der Benachrichtigungsarten', () => {
       'adapter_wieder_ok',
       'aufbewahrung_ohne_frist',
       'einsatzleitung_notweg',
+      'einsatzvorschlag',
       'einsatz_archiviert',
     ]);
   });
@@ -272,6 +273,8 @@ describe('Katalog der Benachrichtigungsarten', () => {
       chat_nachricht: `${B}/chat`,
       geraet_kopplung: `${B}/einstellungen/geraete?kopplung=9`,
       adapter: '/admin/einstellungen/anbindungen',
+      // Ein Einsatzvorschlag öffnet sich über der Einsatzliste (LLH-1192).
+      einsatzvorschlag: '/einsaetze?vorschlag=9',
     };
 
     it.each(Object.entries(ERWARTET) as [BenachrichtigungBezugTyp, string][])(

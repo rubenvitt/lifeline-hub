@@ -34,6 +34,8 @@ pub struct Zeile {
     pub einsatz_id: Option<i64>,
     /// Der Adapter einer Störungsmeldung (LLH-2026); sonst `None`.
     pub adapter_id: Option<String>,
+    /// Der Einsatzvorschlag eines Hinweises auf ihn (LLH-1192); sonst `None`.
+    pub einsatzvorschlag_id: Option<i64>,
     pub benutzer_id: i64,
     pub art: BenachrichtigungArt,
     pub stufe: BenachrichtigungStufe,
@@ -52,6 +54,7 @@ type RohZeile = (
     i64,
     Option<i64>,
     Option<String>,
+    Option<i64>,
     i64,
     String,
     String,
@@ -63,7 +66,7 @@ type RohZeile = (
     Option<i64>,
 );
 
-const SPALTEN: &str = "id, einsatz_id, adapter_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
+const SPALTEN: &str = "id, einsatz_id, adapter_id, einsatzvorschlag_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
      erstellt_at, quittiert_at, einheit_id, durch_einheit_id";
 
 /// Eine Zeile mit unbekanntem Katalogwert (Datenbank neuer als der Code) fällt weg, statt die
@@ -73,15 +76,16 @@ fn aus_roh(r: RohZeile) -> Option<Zeile> {
         id: r.0,
         einsatz_id: r.1,
         adapter_id: r.2,
-        benutzer_id: r.3,
-        art: BenachrichtigungArt::parse(&r.4)?,
-        stufe: BenachrichtigungStufe::parse(&r.5)?,
-        bezug_typ: BenachrichtigungBezugTyp::parse(&r.6)?,
-        bezug_id: r.7,
-        erstellt_at: r.8,
-        quittiert_at: r.9,
-        einheit_id: r.10,
-        durch_einheit_id: r.11,
+        einsatzvorschlag_id: r.3,
+        benutzer_id: r.4,
+        art: BenachrichtigungArt::parse(&r.5)?,
+        stufe: BenachrichtigungStufe::parse(&r.6)?,
+        bezug_typ: BenachrichtigungBezugTyp::parse(&r.7)?,
+        bezug_id: r.8,
+        erstellt_at: r.9,
+        quittiert_at: r.10,
+        einheit_id: r.11,
+        durch_einheit_id: r.12,
     })
 }
 
@@ -99,13 +103,14 @@ pub async fn anlegen(
     for &(benutzer_id, stufe) in empfaenger {
         let quittiert = (stufe == BenachrichtigungStufe::Still).then_some(&jetzt);
         let id: i64 = sqlx::query_scalar(
-            "INSERT INTO benachrichtigung (einsatz_id, adapter_id, benutzer_id, art, stufe, \
-                 bezug_typ, bezug_id, ausloeser_id, erstellt_at, quittiert_at, einheit_id, \
-                 durch_einheit_id) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            "INSERT INTO benachrichtigung (einsatz_id, adapter_id, einsatzvorschlag_id, \
+                 benutzer_id, art, stufe, bezug_typ, bezug_id, ausloeser_id, erstellt_at, \
+                 quittiert_at, einheit_id, durch_einheit_id) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         )
         .bind(anlass.einsatz_id())
         .bind(anlass.adapter_id())
+        .bind(anlass.einsatzvorschlag_id())
         .bind(benutzer_id)
         .bind(anlass.art.as_str())
         .bind(stufe.as_str())
@@ -298,6 +303,29 @@ pub async fn quittieren_fuer_adapter_in(
     let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
         .bind(crate::zeit::jetzt())
         .bind(adapter_id)
+        .fetch_all(conn)
+        .await?;
+    let mut zeilen: Vec<Zeile> = roh.into_iter().filter_map(aus_roh).collect();
+    zeilen.sort_by_key(|z| z.id);
+    Ok(zeilen)
+}
+
+/// Quittiert die offenen Hinweise auf einen Einsatzvorschlag für ALLE Empfänger (LLH-1192): ein
+/// Mensch hat entschieden, oder die Quelle hat ihn beendet. In der Transaktion des Aufrufers;
+/// die Quittier-Ereignisse stellt er nach dem Commit zu
+/// ([`super::quittiert_zustellen_adapter`] gilt für jeden Ort ohne Einsatz).
+pub async fn quittieren_fuer_einsatzvorschlag_in(
+    conn: &mut sqlx::SqliteConnection,
+    vorschlag_id: i64,
+) -> Result<Vec<Zeile>, sqlx::Error> {
+    let sql = format!(
+        "UPDATE benachrichtigung SET quittiert_at = ? \
+         WHERE einsatzvorschlag_id = ? AND quittiert_at IS NULL \
+         RETURNING {SPALTEN}"
+    );
+    let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
+        .bind(crate::zeit::jetzt())
+        .bind(vorschlag_id)
         .fetch_all(conn)
         .await?;
     let mut zeilen: Vec<Zeile> = roh.into_iter().filter_map(aus_roh).collect();

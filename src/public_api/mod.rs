@@ -28,6 +28,7 @@
 //!
 //! Regeln: `src/AGENTS.md`, „Öffentliche API v1“.
 
+pub mod alarme;
 pub mod drossel;
 pub mod einsaetze;
 pub mod einwurf;
@@ -146,6 +147,12 @@ pub fn router() -> OpenApiRouter<crate::app::AppState> {
         .routes(
             routes!(meldung_vorschlag::einreichen)
                 .layer(Extension(ScopeAnforderung::Scope(Scope::MeldungenWrite))),
+        )
+        // Alarmmeldungen (LLH-1192): werden Einsatzvorschläge, über die ein Mensch entscheidet.
+        .routes(
+            routes!(alarme::einliefern).layer(Extension(ScopeAnforderung::Scope(
+                Scope::AlarmmeldungenWrite,
+            ))),
         )
         // Rechner (LLH-1524, Spec `rechner-api-unterkunft`).
         .routes(

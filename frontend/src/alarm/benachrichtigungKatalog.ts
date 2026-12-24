@@ -246,6 +246,14 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     org: false,
     einstellbar: true,
   },
+  // Ein Einsatzvorschlag aus einer Alarmmeldung (LLH-1192): an alle, die Einsätze anlegen dürfen,
+  // ohne Einsatz. Probealarme melden sich nicht.
+  einsatzvorschlag: {
+    name: 'Neuer Einsatzvorschlag',
+    stufe: 'hinweis',
+    org: true,
+    einstellbar: true,
+  },
   // Ein Einsatz ist archiviert und zur Löschung vorgemerkt (LLH-2635): an die Admins der Org,
   // bis jemand das Archiv herunterlädt, den Einsatz wiederherstellt oder die Karenz abläuft.
   einsatz_archiviert: {
@@ -439,6 +447,7 @@ const BEZUG_ZIEL: Record<BenachrichtigungBezugTyp, AlarmZiel> = {
   // Ablauf einer Gerätekopplung (LLH-2277): die Geräteliste mit „Verlängern …“.
   geraet_kopplung: 'geraete',
   adapter: 'anbindungen',
+  einsatzvorschlag: 'einsaetze',
 };
 
 /**
@@ -456,6 +465,7 @@ export function ersatzPfad(
   e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ' | 'bezug_id' | 'einsatz_id'>,
 ): string {
   if (istAdapterArt(e.art) || e.bezug_typ === 'adapter') return anbindungenPfad();
+  if (e.bezug_typ === 'einsatzvorschlag') return einsaetzePfad({ vorschlag: e.bezug_id });
   if (e.einsatz_id == null) return einsaetzePfad();
   const einsatz = e.einsatz_id;
   const id = e.bezug_id;

@@ -120,6 +120,21 @@ wire_enum! {
         /// Alle Blöcke eines Archivs an die aktuellen Archiv-Schlüssel der Org neu verschlüsselt,
         /// per Befehl mit einem bisherigen Schlüssel (LLH-2638, ADR-0190); ohne handelnde Person.
         ArchivUmgeschluesselt => "archiv_umgeschluesselt",
+        /// Aus einem Einsatzvorschlag wurde ein Einsatz angelegt (LLH-1192, Migration
+        /// `*_einsatzvorschlag.sql`). Ziel ist der Vorschlag mit Quelle, nie der Meldungstext.
+        EinsatzvorschlagAngenommen => "einsatzvorschlag_angenommen",
+        /// Ein Einsatzvorschlag wurde mit einem laufenden Einsatz verknüpft.
+        EinsatzvorschlagVerknuepft => "einsatzvorschlag_verknuepft",
+        /// Ein Einsatzvorschlag wurde verworfen.
+        EinsatzvorschlagVerworfen => "einsatzvorschlag_verworfen",
+        /// Die Freigabe des Aufgabenträgers an einem Einwurf-Zugang vermerkt (LLH-1192, G2).
+        EinwurfZugangFreigabeVermerkt => "einwurf_zugang_freigabe_vermerkt",
+        /// Die Freigabe an einem Einwurf-Zugang entfernt: er legt nur noch ab.
+        EinwurfZugangFreigabeEntfernt => "einwurf_zugang_freigabe_entfernt",
+        /// Das Profil eines Einwurf-Zugangs geändert (Normalform, BOSWatch, Fireboard, FE2).
+        EinwurfZugangProfilGeaendert => "einwurf_zugang_profil_geaendert",
+        /// Probealarm an einem Einwurf-Zugang ausgelöst.
+        EinwurfZugangProbealarm => "einwurf_zugang_probealarm",
         /// Maschinenzugang für ein Fremdsystem angelegt (LLH-1652, Migration
         /// `*_admin_audit_maschinenzugang.sql`). Der Code steht nie in der Spur.
         MaschinenzugangAngelegt => "maschinenzugang_angelegt",
@@ -290,6 +305,8 @@ pub enum Ziel<'a> {
     Helfergeraet(&'a str),
     /// Eine eigene Einsatzrolle der Org, mit ihrem Namen (LLH-2282).
     Einsatzrolle(&'a str),
+    /// Ein Einsatzvorschlag, mit Kennung, Quelle und Einsatznummer (LLH-1192).
+    Einsatzvorschlag(&'a str),
 }
 
 /// Was eine Zugangsänderung über Aktion und Ziel hinaus festhält (LFH-1152). Liegt als JSON in
@@ -635,7 +652,8 @@ fn ziel_teile(ziel: Ziel<'_>) -> (Option<i64>, &str) {
         | Ziel::Org(t)
         | Ziel::Sicherung(t)
         | Ziel::Helfergeraet(t)
-        | Ziel::Einsatzrolle(t) => (None, t),
+        | Ziel::Einsatzrolle(t)
+        | Ziel::Einsatzvorschlag(t) => (None, t),
     }
 }
 

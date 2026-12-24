@@ -124,6 +124,51 @@ pub(crate) async fn adapter_anzeige(
     }))
 }
 
+/// Die Anzeige einer Zeile am Einsatzvorschlag (LLH-1192), wenn `benutzer` in dessen Org weiter
+/// Einsätze anlegen darf und es den Vorschlag noch gibt; sonst `None`.
+pub(crate) async fn einsatzvorschlag_anzeige(
+    pool: &SqlitePool,
+    benutzer: &Benutzer,
+    vorschlag_id: i64,
+    z: Zeile,
+) -> Result<Option<BenachrichtigungAnzeige>, AppError> {
+    if !benachrichtigung::einsatzvorschlag::darf_lesen(pool, benutzer, vorschlag_id).await? {
+        return Ok(None);
+    }
+    let Some(t) = benachrichtigung::einsatzvorschlag::text(pool, z.art, vorschlag_id).await? else {
+        return Ok(None);
+    };
+    Ok(Some(BenachrichtigungAnzeige {
+        id: z.id,
+        einsatz_id: None,
+        art: z.art,
+        stufe: z.stufe,
+        bezug_typ: z.bezug_typ,
+        bezug_id: z.bezug_id,
+        erstellt_at: z.erstellt_at,
+        quittiert_at: z.quittiert_at,
+        titel: t.titel,
+        detail: t.detail,
+        detail_zeitstellen: None,
+        pfad: t.pfad,
+    }))
+}
+
+/// Die Anzeige einer Zeile ohne Einsatz (Adapter oder Einsatzvorschlag); `None` ohne Recht.
+pub(crate) async fn anzeige_ohne_einsatz(
+    pool: &SqlitePool,
+    benutzer: &Benutzer,
+    z: Zeile,
+) -> Result<Option<BenachrichtigungAnzeige>, AppError> {
+    if let Some(adapter_id) = z.adapter_id.clone() {
+        return adapter_anzeige(pool, benutzer, &adapter_id, z).await;
+    }
+    if let Some(vorschlag_id) = z.einsatzvorschlag_id {
+        return einsatzvorschlag_anzeige(pool, benutzer, vorschlag_id, z).await;
+    }
+    Ok(None)
+}
+
 /// Die Rechte eines Einsatzes; ein verschwundener Einsatz zählt als nicht lesbar.
 async fn leserecht(pool: &SqlitePool, einsatz_id: i64) -> Result<Option<Leserecht>, AppError> {
     match Leserecht::laden(pool, einsatz_id).await {
@@ -152,10 +197,8 @@ pub async fn liste(
     let mut aus = Vec::with_capacity(zeilen.len());
     for z in zeilen {
         let Some(einsatz_id) = z.einsatz_id else {
-            if let Some(adapter_id) = z.adapter_id.clone() {
-                if let Some(a) = adapter_anzeige(&state.pool, &benutzer, &adapter_id, z).await? {
-                    aus.push(a);
-                }
+            if let Some(a) = anzeige_ohne_einsatz(&state.pool, &benutzer, z).await? {
+                aus.push(a);
             }
             continue;
         };
@@ -183,8 +226,7 @@ pub async fn lesen(
         .await?
         .ok_or(AppError::NotFound)?;
     let Some(einsatz_id) = z.einsatz_id else {
-        let adapter_id = z.adapter_id.clone().ok_or(AppError::NotFound)?;
-        return adapter_anzeige(&state.pool, &benutzer, &adapter_id, z)
+        return anzeige_ohne_einsatz(&state.pool, &benutzer, z)
             .await?
             .map(Json)
             .ok_or(AppError::NotFound);
@@ -217,17 +259,20 @@ pub async fn quittieren(
         .ok_or(AppError::NotFound)?;
     if jetzt_quittiert {
         if let Some(z) = repo::laden_eigene(&state.pool, id, benutzer.id).await? {
-            let org_id: Option<i64> = match (&z.einsatz_id, &z.adapter_id) {
-                (Some(einsatz_id), _) => {
+            let org_id: Option<i64> = match (&z.einsatz_id, &z.adapter_id, z.einsatzvorschlag_id) {
+                (Some(einsatz_id), _, _) => {
                     sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
                         .bind(einsatz_id)
                         .fetch_optional(&state.pool)
                         .await?
                 }
-                (None, Some(adapter_id)) => {
+                (None, Some(adapter_id), _) => {
                     benachrichtigung::adapter::org_von(&state.pool, adapter_id).await?
                 }
-                (None, None) => None,
+                (None, None, Some(vorschlag_id)) => {
+                    crate::alarmuebernahme::repo::org_von(&state.pool, vorschlag_id).await?
+                }
+                (None, None, None) => None,
             };
             if let Some(org_id) = org_id {
                 crate::benachrichtigung::zustellen(

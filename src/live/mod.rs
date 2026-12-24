@@ -893,6 +893,17 @@ impl LiveHub {
         });
     }
 
+    /// Die offenen Einsatzvorschläge von `org_id` haben sich geändert (LLH-1192); erreicht nur
+    /// die Anlegeberechtigten dieser Organisation ([`org::OrgEmpfaenger::Anleger`]).
+    pub fn publiziere_einsatzvorschlaege(&self, org_id: i64) {
+        self.publiziere_org(org::OrgNachricht {
+            org_id,
+            event: org::OrgLiveEvent::Einsatzvorschlaege,
+            empfaenger: org::OrgEmpfaenger::Anleger,
+            nutzlast: None,
+        });
+    }
+
     fn publiziere_org(&self, nachricht: org::OrgNachricht) {
         // Err heißt nur „kein Empfänger" — dann geht die Nachricht verloren, wie im Einsatz-Kanal.
         let _ = self.org.send(nachricht);

@@ -6,12 +6,14 @@
 //! Der Schlüssel verlässt den Server genau zweimal: in der Antwort auf das Anlegen und auf den
 //! Wechsel. Er steht in keiner Liste, keiner Logzeile und keinem Eintrag der Admin-Spur.
 
+use crate::alarmuebernahme::repo::{self, Einsatzvorschlag, Quelle, QuelleArt};
+use crate::alarmuebernahme::{Deutung, Profil};
 use crate::app::AppState;
 use crate::auth::admin_audit::{self, AdminAktion, AdminEintrag, Ziel, ZugangsAngaben};
 use crate::auth::session::{AdminUser, CurrentUser};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
-use crate::public_api::einwurf::{self, EinwurfTransport, EinwurfZugang, Transport};
+use crate::public_api::einwurf::{self, EinwurfTransport, EinwurfZugang, Freigabe, Transport};
 use crate::public_api::scope::Scope;
 use crate::routes::anbindungen::{check_gueltig_bis, check_name, gesperrt_grund};
 use axum::extract::State;
@@ -37,9 +39,24 @@ pub struct EinwurfZugangAnzeige {
     pub widerrufen_von_name: Option<String>,
     /// Letzter angenommener Einwurf, höchstens minütlich fortgeschrieben.
     pub zuletzt_genutzt_at: Option<String>,
+    /// Wie der Absender Alarmmeldungen schickt (LLH-1192); bei Positionen ohne Bedeutung.
+    pub profil: Profil,
+    /// Die vermerkte Freigabe des Aufgabenträgers. Ohne sie werden Alarmmeldungen nur abgelegt.
+    pub freigabe: Option<Freigabe>,
+    /// Was aus der letzten Alarmmeldung wurde, und wann sie kam.
+    pub letzte_deutung: Option<Deutung>,
+    pub letzte_meldung_at: Option<String>,
 }
 
 impl EinwurfZugangAnzeige {
+    fn mit_letzter(mut self, letzte: Option<&(Option<Deutung>, String)>) -> Self {
+        if let Some((deutung, at)) = letzte {
+            self.letzte_deutung = *deutung;
+            self.letzte_meldung_at = Some(at.clone());
+        }
+        self
+    }
+
     fn aus(z: &EinwurfZugang, jetzt: &str) -> Self {
         EinwurfZugangAnzeige {
             id: z.id.clone(),
@@ -52,6 +69,10 @@ impl EinwurfZugangAnzeige {
             widerrufen_at: z.widerrufen_at.clone(),
             widerrufen_von_name: z.widerrufen_von_name.clone(),
             zuletzt_genutzt_at: z.zuletzt_genutzt_at.clone(),
+            profil: z.profil,
+            freigabe: z.freigabe.clone(),
+            letzte_deutung: None,
+            letzte_meldung_at: None,
         }
     }
 }
@@ -112,10 +133,11 @@ pub async fn liste(
     }
     let jetzt = crate::zeit::jetzt();
     let mut conn = state.pool.acquire().await?;
+    let letzte = repo::letzte_deutungen(&mut conn, benutzer.org_id).await?;
     let zugaenge = einwurf::liste(&mut conn, benutzer.org_id)
         .await?
         .iter()
-        .map(|z| EinwurfZugangAnzeige::aus(z, &jetzt))
+        .map(|z| EinwurfZugangAnzeige::aus(z, &jetzt).mit_letzter(letzte.get(&z.id)))
         .collect();
     Ok(Json(EinwurfZugaengeListe {
         zugaenge,
@@ -257,4 +279,188 @@ pub async fn widerrufen(
         .await;
     }
     Ok(Json(EinwurfZugangAnzeige::aus(&z, &jetzt)))
+}
+
+/// Body der Änderung (LLH-1192). Fehlt ein Feld, bleibt es; `freigabe: null` entfernt die
+/// Freigabe.
+#[derive(Debug, Deserialize)]
+pub struct EinwurfZugangAenderung {
+    #[serde(default)]
+    pub profil: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::routes::support::deserialize_optional_field"
+    )]
+    pub freigabe: Option<Option<FreigabeEingabe>>,
+}
+
+/// Die Freigabe des Aufgabenträgers, wie der Admin sie vermerkt.
+#[derive(Debug, Deserialize)]
+pub struct FreigabeEingabe {
+    /// Wer freigegeben hat (Stelle, nicht Person), höchstens 200 Zeichen.
+    pub stelle: String,
+    /// Datum der Freigabe, `YYYY-MM-DD`, nicht in der Zukunft.
+    pub am: String,
+}
+
+/// So lang darf die freigebende Stelle sein.
+pub const FREIGABE_STELLE_MAX: usize = 200;
+
+fn check_profil(roh: &str) -> Result<Profil, AppError> {
+    Profil::parse(roh)
+        .ok_or_else(|| AppError::Validation(format!("profil: unbekannter Wert „{roh}“")))
+}
+
+fn check_freigabe(f: &FreigabeEingabe, jetzt: &str) -> Result<(String, String), AppError> {
+    let stelle =
+        crate::routes::support::pflicht_max(&f.stelle, "freigabe.stelle", FREIGABE_STELLE_MAX)?;
+    if stelle.chars().any(char::is_control) {
+        return Err(AppError::Validation(
+            "freigabe.stelle: keine Steuerzeichen".into(),
+        ));
+    }
+    let am = chrono::NaiveDate::parse_from_str(f.am.trim(), "%Y-%m-%d")
+        .ok()
+        .filter(|d| crate::zeit::JAHRE.contains(&chrono::Datelike::year(d)))
+        .ok_or_else(|| AppError::Validation("freigabe.am: Datum als JJJJ-MM-TT".into()))?;
+    if am.format("%Y-%m-%d").to_string().as_str() > &jetzt[..10] {
+        return Err(AppError::UnprocessableEntity(
+            "freigabe.am liegt in der Zukunft".into(),
+        ));
+    }
+    Ok((stelle, am.format("%Y-%m-%d").to_string()))
+}
+
+/// Ein Zugang für Alarmmeldungen der Org, der noch gilt; sonst 404 bzw. 409.
+async fn alarmzugang_tx(
+    conn: &mut sqlx::SqliteConnection,
+    org_id: i64,
+    id: &str,
+    jetzt: &str,
+) -> Result<EinwurfZugang, AppError> {
+    let z = einwurf::load_in_org(&mut *conn, org_id, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if z.scope != Scope::AlarmmeldungenWrite {
+        return Err(AppError::UnprocessableEntity(
+            "Profil, Freigabe und Probealarm gibt es nur für Zugänge für Alarmmeldungen.".into(),
+        ));
+    }
+    if z.is_widerrufen() || z.is_abgelaufen(jetzt) {
+        return Err(AppError::Conflict(
+            "Der Zugang ist widerrufen oder abgelaufen.".into(),
+        ));
+    }
+    if let Some(grund) = gesperrt_grund(&mut *conn, org_id).await? {
+        return Err(AppError::Conflict(grund));
+    }
+    Ok(z)
+}
+
+/// PATCH /api/admin/intake-credentials/{id} — Profil und Freigabe eines Zugangs für
+/// Alarmmeldungen (LLH-1192, Design-Doc D2 und D5). Nur der System-Admin. Admin-Spur
+/// `einwurf_zugang_profil_geaendert`, `einwurf_zugang_freigabe_vermerkt` bzw.
+/// `einwurf_zugang_freigabe_entfernt`, je nur mit Wirkung.
+pub async fn aendern(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(id): PfadParam<String>,
+    JsonBody(body): JsonBody<EinwurfZugangAenderung>,
+) -> Result<Json<EinwurfZugangAnzeige>, AppError> {
+    let jetzt = crate::zeit::jetzt();
+    let profil = body.profil.as_deref().map(check_profil).transpose()?;
+    let freigabe = match &body.freigabe {
+        None => None,
+        Some(None) => Some(None),
+        Some(Some(f)) => Some(Some(check_freigabe(f, &jetzt)?)),
+    };
+    let (org_id, von) = (admin.org_id, admin.id);
+    let (vorher, z) = crate::write_retry!(&state.pool, |conn| {
+        let vorher = alarmzugang_tx(&mut *conn, org_id, &id, &jetzt).await?;
+        if let Some(p) = profil {
+            einwurf::profil_setzen(&mut *conn, org_id, &id, p).await?;
+        }
+        if let Some(f) = &freigabe {
+            let paar = f.as_ref().map(|(s, a)| (s.as_str(), a.as_str()));
+            einwurf::freigabe_setzen(&mut *conn, org_id, &id, paar, von, &jetzt).await?;
+        }
+        let z = einwurf::load_in_org(&mut *conn, org_id, &id)
+            .await?
+            .ok_or(AppError::NotFound)?;
+        Ok((vorher, z))
+    })?;
+    let mut aktionen = Vec::new();
+    if vorher.profil != z.profil {
+        aktionen.push(AdminAktion::EinwurfZugangProfilGeaendert);
+    }
+    let freigabe_kern = |f: &Option<Freigabe>| f.as_ref().map(|f| (f.stelle.clone(), f.am.clone()));
+    if freigabe_kern(&vorher.freigabe) != freigabe_kern(&z.freigabe) {
+        aktionen.push(if z.freigabe.is_some() {
+            AdminAktion::EinwurfZugangFreigabeVermerkt
+        } else {
+            AdminAktion::EinwurfZugangFreigabeEntfernt
+        });
+    }
+    for aktion in aktionen {
+        admin_audit::schreibe(
+            &state.pool,
+            AdminEintrag {
+                aktion,
+                akteur: &admin,
+                ziel: Ziel::EinwurfZugang(&z.name),
+                angaben: angaben(&z),
+                peer_ip,
+            },
+        )
+        .await;
+    }
+    let letzte = {
+        let mut conn = state.pool.acquire().await?;
+        repo::letzte_deutungen(&mut conn, org_id).await?
+    };
+    Ok(Json(
+        EinwurfZugangAnzeige::aus(&z, &jetzt).mit_letzter(letzte.get(&z.id)),
+    ))
+}
+
+/// POST /api/admin/intake-credentials/{id}/test-alarm — legt einen Probealarm als
+/// Einsatzvorschlag an (LLH-1192, Design-Doc D9), auch ohne vermerkte Freigabe. Er löst keinen
+/// Hinweis aus. Admin-Spur `einwurf_zugang_probealarm`.
+pub async fn probealarm(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(id): PfadParam<String>,
+) -> Result<(StatusCode, Json<Einsatzvorschlag>), AppError> {
+    let jetzt = crate::zeit::jetzt();
+    let org_id = admin.org_id;
+    let (z, v) = crate::write_retry!(&state.pool, |conn| {
+        let z = alarmzugang_tx(&mut *conn, org_id, &id, &jetzt).await?;
+        let quelle = Quelle {
+            art: QuelleArt::Probe,
+            org_id,
+            zugang_id: &z.id,
+            name: &z.name,
+            profil: z.profil,
+        };
+        let vorschlag_id = repo::probealarm_tx(&mut *conn, &quelle, &jetzt).await?;
+        let v = repo::laden(&mut *conn, org_id, vorschlag_id, &jetzt)
+            .await?
+            .ok_or_else(|| AppError::Internal("Probealarm verschwunden".into()))?;
+        Ok((z, v))
+    })?;
+    state.live.publiziere_einsatzvorschlaege(org_id);
+    admin_audit::schreibe(
+        &state.pool,
+        AdminEintrag {
+            aktion: AdminAktion::EinwurfZugangProbealarm,
+            akteur: &admin,
+            ziel: Ziel::EinwurfZugang(&z.name),
+            angaben: angaben(&z),
+            peer_ip,
+        },
+    )
+    .await;
+    Ok((StatusCode::CREATED, Json(v)))
 }
