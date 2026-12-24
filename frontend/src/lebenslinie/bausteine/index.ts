@@ -1,5 +1,6 @@
 export { Akte } from './Akte';
 export { Angabe, AngabeKonflikt } from './Angabe';
+export { Aufklapper } from './Aufklapper';
 export { Feld } from './Feld';
 export { Fragenleiste } from './Fragenleiste';
 export { Kennung } from './Kennung';

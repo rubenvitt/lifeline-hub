@@ -1,0 +1,70 @@
+/* Blatt „Umstände“: liegt unter dem Kopf rechts über der Seite, am Handy unten beim Daumen. */
+.ll-umstaende {
+  position: absolute;
+  z-index: 100; /* wie `RAHMEN_EBENE`: über klebenden Köpfen alter Seiten, unter ihren Fenstern */
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); /* nur so rollt der Inhalt der Akte in sich */
+  width: min(26em, 100%);
+  max-height: 80dvh;
+  border: 1px solid var(--ll-rand);
+}
+
+/* Handy, auch quer. */
+@media (max-width: 700px), (max-height: 500px) {
+  .ll-umstaende {
+    position: fixed;
+    inset-block: auto 0;
+    inset-inline: 0;
+    width: auto;
+    max-height: 86dvh;
+  }
+}
+
+.ll-umstaende-hinweis {
+  margin: 0.5em 0 0;
+  color: var(--ll-neben);
+}
+
+.ll-umstaende-helligkeit {
+  display: grid;
+  gap: 0.3em;
+}
+
+.ll-umstaende-stand {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.ll-umstaende-name {
+  font-weight: 600;
+}
+
+.ll-umstaende-balken {
+  display: flex;
+  gap: 0.2em;
+}
+
+.ll-umstaende-balken > span {
+  box-sizing: border-box;
+  width: 0.6em;
+  height: 1em;
+  border: 1px solid var(--ll-rand);
+}
+
+.ll-umstaende-balken > [data-an] {
+  border-color: var(--ll-text);
+  background: var(--ll-text);
+}
+
+/* Zwei feste Spalten: Ein Sperrgrund an der einen Taste rückt die andere nicht unter dem Finger weg. */
+.ll-umstaende-tasten {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ll-a);
+  align-items: start;
+  justify-items: start;
+}

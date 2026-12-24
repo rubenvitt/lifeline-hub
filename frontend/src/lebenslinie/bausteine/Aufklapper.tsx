@@ -10,7 +10,7 @@ interface AufklapperProps {
   children: ReactNode;
 }
 
-/** Taste „2 weitere“ oder „Alle Fragen“ innerhalb eines Bausteins; ein Doppelklick schaltet einmal. */
+/** Taste, die eine Fläche zeigt: „2 weitere“, „Alle Fragen“, „Umstände“. Ein Doppelklick schaltet einmal. */
 export function Aufklapper({ offen, flaeche, onUmschalten, children }: AufklapperProps) {
   const riegel = useBestaetigungsRiegel();
   return (

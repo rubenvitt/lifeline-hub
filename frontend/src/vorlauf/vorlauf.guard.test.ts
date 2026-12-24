@@ -26,6 +26,24 @@ describe('Vorlauf-Skript statt Inline-Skript (LLH-2191)', () => {
     expect(vorlauf).toContain("localStorage.getItem('lifeline-hub.helligkeit')");
   });
 
+  /** Läuft wie im `<head>`: klassisches Skript, ohne Modul. */
+  function erstesBild(speicher: Record<string, string>): string | undefined {
+    localStorage.clear();
+    for (const [k, v] of Object.entries(speicher)) localStorage.setItem(k, v);
+    delete document.documentElement.dataset.theme;
+    new Function(vorlauf)();
+    return document.documentElement.dataset.theme;
+  }
+
+  // `lifeline-hub.nacht` liest es nicht: Nacht steht immer neben dem Theme `dark`.
+  it('Nacht beginnt dunkel, ohne hellen Zwischenschritt', () => {
+    const nacht = { 'lifeline-hub.nacht': '1' };
+    expect(erstesBild({ ...nacht, 'lifeline-hub.theme': 'dark' })).toBe('dark');
+    expect(erstesBild(nacht)).toBe('dark');
+    // Neben Hell gilt sie auch im Provider nicht, das erste Bild springt also nicht um.
+    expect(erstesBild({ ...nacht, 'lifeline-hub.theme': 'light' })).toBe('light');
+  });
+
   it('vite.config bindet das Plugin ein', () => {
     expect(viteConfig).toContain('vorlaufSkript()');
   });

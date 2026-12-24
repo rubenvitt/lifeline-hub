@@ -57,6 +57,20 @@ describe('Wahl', () => {
     expect(option('Nord')).not.toBeChecked();
   });
 
+  test('ein Druck auf das Gewählte wählt nur, wenn der Wert abgeleitet ist', async () => {
+    const wahl = vi.fn();
+    const seite = (abgeleitet: boolean) => (
+      <Wahl name="Abschnitt" wert="nord" abgeleitet={abgeleitet} optionen={RAEUME} onWahl={wahl} />
+    );
+    const { rerender } = render(seite(false));
+    await userEvent.click(option('Nord'));
+    expect(wahl).not.toHaveBeenCalled();
+    rerender(seite(true));
+    expect(option('Nord')).toBeChecked();
+    await userEvent.click(option('Nord'));
+    expect(wahl).toHaveBeenCalledExactlyOnceWith('nord');
+  });
+
   test('am Ende geht es vorn weiter, Pos1 und Ende springen', async () => {
     render(<Probe onWahl={vi.fn()} />);
     await userEvent.tab();

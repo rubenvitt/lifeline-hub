@@ -256,7 +256,7 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     grund: 'Geräte-Einstellung (Modulmenü zu oder offen gewählt), ohne Personenbezug.',
   },
   {
-    ort: 'localStorage lifeline-hub.theme, lifeline-hub.dichte, lifeline-hub.helligkeit',
+    ort: 'localStorage lifeline-hub.theme, lifeline-hub.nacht, lifeline-hub.dichte, lifeline-hub.helligkeit',
     datei: 'theme/ThemeModeProvider.tsx',
     entscheidung: 'bleibt',
     grund: 'Geräte-Einstellung der Darstellung; der Fükw-Rechner behält sie über Personen hinweg.',

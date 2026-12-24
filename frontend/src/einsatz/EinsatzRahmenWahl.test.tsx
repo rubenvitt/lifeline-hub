@@ -13,6 +13,7 @@ import { FakeEventSource } from '../test/eventSource';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
+import { ThemeModeProvider } from '../theme/ThemeModeProvider';
 import EinsatzRahmenWahl, { isNeueOberflaeche } from './EinsatzRahmenWahl';
 
 vi.mock('./useModulZaehler', async (original) => ({
@@ -77,15 +78,17 @@ function Seite() {
 
 function renderWahl(client = undefined as ReturnType<typeof erzeugeQueryClient> | undefined) {
   return renderMitProviders(
-    <CommandPaletteProvider>
-      <Routes>
-        <Route path="/einsaetze/:id" element={<EinsatzRahmenWahl />}>
-          <Route path="etb" element={<Seite />} />
-        </Route>
-        <Route path="/einsaetze" element={<div>Einsatzliste</div>} />
-        <Route path="/profil" element={<Link to="/einsaetze/7/etb">Zurück</Link>} />
-      </Routes>
-    </CommandPaletteProvider>,
+    <ThemeModeProvider>
+      <CommandPaletteProvider>
+        <Routes>
+          <Route path="/einsaetze/:id" element={<EinsatzRahmenWahl />}>
+            <Route path="etb" element={<Seite />} />
+          </Route>
+          <Route path="/einsaetze" element={<div>Einsatzliste</div>} />
+          <Route path="/profil" element={<Link to="/einsaetze/7/etb">Zurück</Link>} />
+        </Routes>
+      </CommandPaletteProvider>
+    </ThemeModeProvider>,
     { route: '/einsaetze/7/etb', client },
   );
 }
@@ -163,6 +166,39 @@ describe('Wahl des Einsatzrahmens', () => {
       'data-lfh',
       'sprungziel-inhalt',
     );
+  });
+
+  it('„Umstände“ geht im Kopf auf und bleibt beim Wählen offen; Druck daneben, Knopf und Esc schließen', async () => {
+    vorbereiten(true, 'uebung');
+    renderWahl();
+    await erwarteNeu();
+    const knopf = screen.getByRole('button', { name: 'Umstände' });
+    const blatt = () => screen.queryByRole('complementary', { name: 'Umstände' });
+    expect(blatt()).toBeNull();
+
+    await userEvent.click(knopf);
+    expect(blatt()).toHaveFocus();
+    expect(knopf).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: 'Nacht' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Handschuh' }));
+    expect(blatt()).toBeInTheDocument();
+    // Bis eine Seite sich als neu anmeldet, ist jede alt: höchstens Dämmerung.
+    expect(neu()).toHaveAttribute('data-licht', 'daemmerung');
+    expect(neu()).toHaveAttribute('data-hand', 'handschuh');
+    expect(localStorage.getItem('lifeline-hub.nacht')).toBe('1');
+
+    await userEvent.keyboard('{Escape}');
+    expect(blatt()).toBeNull();
+    expect(knopf).toHaveFocus();
+
+    await userEvent.click(knopf);
+    await userEvent.click(knopf);
+    expect(blatt()).toBeNull();
+
+    await userEvent.click(knopf);
+    await userEvent.click(screen.getByLabelText('Text'));
+    expect(blatt()).toBeNull();
+    expect(screen.getByLabelText('Text')).toHaveFocus();
   });
 
   it('ein gesperrtes Modul bleibt auch im neuen Rahmen zu', async () => {

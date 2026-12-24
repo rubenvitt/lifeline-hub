@@ -5,9 +5,21 @@
   background: var(--lfh-grund);
 }
 
+.ll-rahmen-oben {
+  position: relative;
+}
+
 .ll-rahmen-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ll-a);
   padding: var(--ll-a);
   background: var(--ll-rahmen);
+}
+
+.ll-rahmen-einsatz {
+  min-width: 0;
   font-size: var(--ll-t3);
   font-weight: 600;
   overflow-wrap: anywhere;

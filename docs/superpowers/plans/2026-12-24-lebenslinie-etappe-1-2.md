@@ -348,7 +348,7 @@ Route und lädt `lebenslinie/rahmen/Rahmen` per `lazy`.
 **Liefert:** `useUmstaende(): { licht, hand, helligkeit, setLicht, setHand, setHelligkeit }`. Nacht setzt das
 Theme auf `dark` und merkt `lifeline-hub.nacht = '1'`. `isAlteSeite` macht aus Nacht Dämmerung.
 
-- [ ] Tests: Zuordnung nach F3 in beide Richtungen; auf einer alten Seite zeigt der Rahmen Dämmerung und das
+- [x] Tests: Zuordnung nach F3 in beide Richtungen; auf einer alten Seite zeigt der Rahmen Dämmerung und das
   Blatt sagt „Nacht gilt hier noch nicht“; Tasten im Blatt sind in jeder Hand 72 px; Helligkeit in Stufen
   20 bis 100, bei offenem Alarm mindestens 80. Rot, umsetzen, grün, Commit.
 

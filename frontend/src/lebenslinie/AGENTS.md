@@ -31,6 +31,15 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   überlagerte Fläche (`::after`); sie finge den Druck auf die Nachbarn ab. Ausnahme `Verweis` (und
   `Zahl` mit Ziel) an der Maus: Er bleibt Text in der Zeile ohne 36er Ziel, weil er dort im Satz und
   in dichten Zeilen steht und der Zeiger genau trifft.
+- **„Umstände“ hat keinen eigenen Speicher:** Licht, Hand und Helligkeit kommen nur aus
+  `rahmen/useUmstaende.ts`, das Darstellung, Dichte und Helligkeit des `ThemeModeProvider` übersetzt;
+  altes und neues Menü zeigen so dasselbe. Neu ist allein `lifeline-hub.nacht`: Sie gilt nur neben
+  dem Theme `dark`, und jede Wahl im alten Menü macht sie aus.
+- **Auf einer alten Seite höchstens Dämmerung:** `data-licht` des Rahmens kommt aus `lichtImRahmen`.
+- **Ein offener Alarm hält die Helligkeit über `useWarnsperre`** (Boden in `theme/helligkeit.ts`),
+  nie über die gespeicherte Wahl.
+- **Das Blatt „Umstände“ steht immer in der Hand `handschuh`** und neben der Wurzel des Kopfs, nicht
+  darin: Unter `[data-hand='maus']` rückten seine Möglichkeiten zusammen.
 - **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie
   über `theme/schriften.ts`; Herkunft und Größe in `assets/fonts/LIESMICH.md`.
 - **Importgrenze:** `antd` nur in `bausteine/`; `components/`, `pages/` und `theme/tokens` nur, was

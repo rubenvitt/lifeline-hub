@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { sprungzielInhalt } from '../../components/SprungZumInhalt';
 import EinsatzInhalt, {
   EinsatzNichtGeladen,
@@ -6,27 +6,31 @@ import EinsatzInhalt, {
 } from '../../einsatz/EinsatzInhalt';
 import { useEinsatzRahmen } from '../../einsatz/useEinsatzRahmen';
 import { ErinnerungAnlegenProvider } from '../../erinnerung/ErinnerungAnlegen';
-import { useThemeMode } from '../../theme/ThemeModeProvider';
+import { Aufklapper } from '../bausteine';
+import { useDaneben } from '../bausteine/useDaneben';
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
+import { Umstaende } from './Umstaende';
+import { lichtImRahmen, useUmstaende } from './useUmstaende';
 import './Rahmen.css';
 
-const HAND: Record<ReturnType<typeof useThemeMode>['dichte'], 'maus' | 'hand' | 'handschuh'> = {
-  kompakt: 'maus',
-  komfortabel: 'hand',
-  handschuh: 'handschuh',
-};
+/** Solange sich keine Seite als neu anmelden kann, ist jede alt. */
+const isAlteSeite = true;
 
 /**
- * Der neue Einsatzrahmen, noch in seiner Grundform: Einsatzname und darunter die Seite. Gewählt
- * und nachgeladen wird er nur von `einsatz/EinsatzRahmenWahl`.
+ * Der neue Einsatzrahmen, noch in seiner Grundform: Einsatzname, „Umstände“ und darunter die
+ * Seite. Gewählt und nachgeladen wird er nur von `einsatz/EinsatzRahmenWahl`.
  *
  * Die Seite steht neben der Wurzel `.ll`, nicht darin: sie erbte sonst Schrift und Größe
  * (`lebenslinie/AGENTS.md`).
  */
 export default function Rahmen({ einsatzId }: { einsatzId: number }) {
   const kern = useEinsatzRahmen(einsatzId);
-  const { effektiv, dichte } = useThemeMode();
+  const { licht, hand } = useUmstaende();
+  const umstaendeId = useId();
+  const oben = useRef<HTMLDivElement>(null);
+  const [hasUmstaende, setHasUmstaende] = useState(false);
+  useDaneben(oben, hasUmstaende, () => setHasUmstaende(false));
   useEffect(() => {
     void loadLebenslinieSchrift();
   }, []);
@@ -42,14 +46,30 @@ export default function Rahmen({ einsatzId }: { einsatzId: number }) {
       freigaben={kern.freigaben}
     >
       <div className="ll-rahmen">
-        <header
-          className="ll ll-rahmen-kopf"
-          data-lfh="ll-rahmen-kopf"
-          data-licht={effektiv === 'dark' ? 'daemmerung' : 'tag'}
-          data-hand={HAND[dichte]}
-        >
-          {kern.einsatz?.bezeichnung ?? '…'}
-        </header>
+        <div ref={oben} className="ll-rahmen-oben">
+          <header
+            className="ll ll-rahmen-kopf"
+            data-lfh="ll-rahmen-kopf"
+            data-licht={lichtImRahmen(licht, isAlteSeite)}
+            data-hand={hand}
+          >
+            <span className="ll-rahmen-einsatz">{kern.einsatz?.bezeichnung ?? '…'}</span>
+            <Aufklapper
+              offen={hasUmstaende}
+              flaeche={umstaendeId}
+              onUmschalten={() => setHasUmstaende((offen) => !offen)}
+            >
+              Umstände
+            </Aufklapper>
+          </header>
+          {hasUmstaende && (
+            <Umstaende
+              id={umstaendeId}
+              isAlteSeite={isAlteSeite}
+              onSchliessen={() => setHasUmstaende(false)}
+            />
+          )}
+        </div>
         <main {...sprungzielInhalt} className="ll-rahmen-inhalt">
           <EinsatzInhalt einsatzId={einsatzId} kern={kern} />
         </main>

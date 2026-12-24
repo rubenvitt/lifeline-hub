@@ -53,6 +53,22 @@ describe('Taste', () => {
     expect(klick).toHaveBeenCalledTimes(2);
   });
 
+  test('wiederholbar zählt jeder Druck, gesperrt keiner', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    const klick = vi.fn();
+    const taste = (gesperrt?: string) => (
+      <Taste wiederholbar gesperrt={gesperrt} onClick={klick}>
+        Dunkler
+      </Taste>
+    );
+    const { rerender } = render(taste());
+    await userEvent.tripleClick(screen.getByRole('button', { name: 'Dunkler' }));
+    expect(klick).toHaveBeenCalledTimes(3);
+    rerender(taste('dunkelste Stufe'));
+    await userEvent.click(screen.getByRole('button', { name: 'Dunkler' }));
+    expect(klick).toHaveBeenCalledTimes(3);
+  });
+
   test('gehaltenes Enter löst einmal aus', async () => {
     const klick = vi.fn();
     render(<Taste onClick={klick}>Auftrag erteilen</Taste>);

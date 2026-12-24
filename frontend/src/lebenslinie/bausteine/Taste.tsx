@@ -12,6 +12,8 @@ interface TasteProps {
   laeuft?: boolean;
   /** Tastenkürzel wie „N“ oder „Strg+Enter“. Nur die Anzeige; hören muss, wer die Taste setzt. */
   kuerzel?: string;
+  /** Jeder Druck zählt, auch ein schneller zweiter. Nur für Stufen, die ein Gegendruck zurücknimmt. */
+  wiederholbar?: boolean;
   onClick: () => void;
   children: ReactNode;
 }
@@ -34,15 +36,24 @@ const ariaKuerzel = (kuerzel: string): string =>
  *
  * Gesperrt und laufend bleibt sie derselbe Knopf mit `aria-disabled` statt `disabled`: So ist sie
  * mit Tab erreichbar und verliert den Fokus nicht. Gegen Doppelklick und gehaltenes Enter steht der
- * Riegel aus `components/`: Nach jedem Druck nimmt die Taste 400 ms nichts an.
+ * Riegel aus `components/`: Nach jedem Druck nimmt die Taste 400 ms nichts an, außer sie ist
+ * `wiederholbar`.
  */
-export function Taste({ haupt, gesperrt, laeuft, kuerzel, onClick, children }: TasteProps) {
+export function Taste({
+  haupt,
+  gesperrt,
+  laeuft,
+  kuerzel,
+  wiederholbar,
+  onClick,
+  children,
+}: TasteProps) {
   const grundId = useId();
   const riegel = useBestaetigungsRiegel();
   const zustand = gesperrt ? 'gesperrt' : laeuft ? 'laeuft' : undefined;
 
   const press = () => {
-    if (zustand || riegel.gesperrt()) return;
+    if (zustand || (!wiederholbar && riegel.gesperrt())) return;
     riegel.angefragt();
     onClick();
   };

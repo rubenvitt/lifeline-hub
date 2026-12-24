@@ -10,6 +10,8 @@ interface WahlProps<T> {
   name: string;
   /** `null`: noch nichts gewählt. */
   wert: T | null;
+  /** `wert` hat noch niemand gewählt, er folgt etwa dem Gerät: Auch ein Druck auf ihn wählt. */
+  abgeleitet?: boolean;
   /** `gesperrt` nennt den Grund, sichtbar neben der Möglichkeit. Jeder `text` kommt einmal vor. */
   optionen: readonly { wert: T; text: string; gesperrt?: string }[];
   onWahl: (wert: T) => void;
@@ -21,7 +23,7 @@ interface WahlProps<T> {
  * Anders als bei einer Radiogruppe des Browsers bewegen die Pfeiltasten nur den Fokus; erst Enter,
  * Leertaste oder ein Druck wählt. Die Gruppe ist ein Halt mit Tab, und zwar am Gewählten.
  */
-export function Wahl<T>({ name, wert, optionen, onWahl }: WahlProps<T>) {
+export function Wahl<T>({ name, wert, abgeleitet, optionen, onWahl }: WahlProps<T>) {
   const id = useId();
   const riegel = useBestaetigungsRiegel();
   const zuletzt = useRef<{ wert: T } | null>(null);
@@ -32,7 +34,7 @@ export function Wahl<T>({ name, wert, optionen, onWahl }: WahlProps<T>) {
   const halt = fokus !== null && fokus < optionen.length ? fokus : Math.max(gewaehlt, 0);
 
   const choose = (option: WahlProps<T>['optionen'][number]) => {
-    if (option.gesperrt || option.wert === wert) return;
+    if (option.gesperrt || (option.wert === wert && !abgeleitet)) return;
     // Der Riegel gilt je Möglichkeit: Ein Fehlgriff lässt sich sofort berichtigen.
     if (zuletzt.current?.wert === option.wert && riegel.gesperrt()) return;
     zuletzt.current = { wert: option.wert };
