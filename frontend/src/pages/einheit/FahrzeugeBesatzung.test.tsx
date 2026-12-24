@@ -121,6 +121,14 @@ const KATALOG = [
     fms_anker: 3,
     sortier: 3,
   },
+  {
+    id: 107,
+    label: '7 – Transport',
+    kategorie: 'gebunden',
+    farbe: null,
+    fms_anker: 7,
+    sortier: 7,
+  },
 ];
 
 /** Hält die Gründe wie die Seite; ob ein Grund ohne Zeile in den Seitenhinweis geht, prüft deren Test. */
@@ -474,7 +482,7 @@ describe('FahrzeugeBesatzung · Menü je Person (D9)', () => {
 });
 
 describe('FahrzeugeBesatzung · Fahrzeugzeile (D10)', () => {
-  it('FMS-Status an der Zeile setzen schickt `status_id`', async () => {
+  it('FMS-Status an der Zeile setzen schickt `status_id` und den gesehenen Status als Altwert', async () => {
     const bodies: unknown[] = [];
     server.use(
       http.patch('/api/incidents/1/vehicles/30', async ({ request }) => {
@@ -487,7 +495,7 @@ describe('FahrzeugeBesatzung · Fahrzeugzeile (D10)', () => {
       within(fahrzeugZeile('83-1')).getByRole('button', { name: /^Status von 83-1/ }),
     );
     await userEvent.click(await screen.findByText('S3 · Einsatz übernommen'));
-    await waitFor(() => expect(bodies).toEqual([{ status_id: 103 }]));
+    await waitFor(() => expect(bodies).toEqual([{ status_id: 103, erwartet: { status_id: 102 } }]));
   });
 
   it('„Aus Einheit lösen“ steht neutral im ⋮ des Fahrzeugs, kein roter Knopf; der Grund steht an der Zeile (LLH-1722)', async () => {
@@ -513,6 +521,8 @@ describe('FahrzeugeBesatzung · Fahrzeugzeile (D10)', () => {
       http.patch('/api/incidents/1/vehicles/30', () =>
         HttpResponse.json({ error: 'Status ist gesperrt' }, { status: 409 }),
       ),
+      // Der Status steht noch wie gesehen: kein Feldkonflikt, also keine Rückfrage.
+      http.get('/api/incidents/1/vehicles', () => HttpResponse.json(FAHRZEUGE)),
     );
     zeige();
     await waehleStatus('83-1', 'S3 · Einsatz übernommen');
@@ -540,7 +550,67 @@ describe('FahrzeugeBesatzung · Fahrzeugzeile (D10)', () => {
       ).toBeDisabled(),
     );
     await waehleStatus('83-2', 'S3 · Einsatz übernommen');
-    await waitFor(() => expect(aufrufe).toEqual(['30:{"status_id":103}', '31:{"status_id":103}']));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([
+        '30:{"status_id":103,"erwartet":{"status_id":102}}',
+        '31:{"status_id":103,"erwartet":{"status_id":102}}',
+      ]),
+    );
+  });
+
+  /** Gesehen S2, inzwischen hat jemand S3 gesetzt, gewählt wird S7. */
+  async function fremderWechsel() {
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch('/api/incidents/1/vehicles/30', async ({ request }) => {
+        const body = (await request.json()) as { erwartet?: unknown };
+        bodies.push(body);
+        return body.erwartet
+          ? HttpResponse.json({ error: 'geändert', grund: 'veraltet' }, { status: 409 })
+          : HttpResponse.json(fahrzeug(30, '83-1', { status_id: 107 }));
+      }),
+      http.get('/api/incidents/1/vehicles', () =>
+        HttpResponse.json([
+          fahrzeug(31, '83-2'),
+          fahrzeug(30, '83-1', { status_id: 103, status_label: '3 – Einsatz übernommen' }),
+        ]),
+      ),
+    );
+    zeige();
+    await waehleStatus('83-1', 'S7 · Transport');
+    return bodies;
+  }
+
+  it('fremder Wechsel: fragt „Zwischenzeitlich geändert“, „Übernehmen“ setzt ohne Altwert', async () => {
+    const bodies = await fremderWechsel();
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Zwischenzeitlich geändert');
+    expect(
+      screen.getByText('Status von 83-1 inzwischen: „S3 · Einsatz übernommen“'),
+    ).toBeInTheDocument();
+    // Die Rückfrage ist kein Fehler an der Zeile.
+    expect(fahrzeugZeile('83-1').querySelector('[data-fehler]')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Meine Änderung übernehmen' }));
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        { status_id: 107, erwartet: { status_id: 102 } },
+        { status_id: 107 },
+      ]),
+    );
+  });
+
+  it('fremder Wechsel verworfen: nichts wird geschrieben, die Zeile ist wieder frei', async () => {
+    const bodies = await fremderWechsel();
+    await userEvent.click(await screen.findByRole('button', { name: 'Verwerfen und neu laden' }));
+    await waitFor(() =>
+      expect(
+        within(fahrzeugZeile('83-1')).getByRole('button', {
+          name: /^Status von 83-1 ändern/,
+          hidden: true,
+        }),
+      ).toBeEnabled(),
+    );
+    expect(bodies).toHaveLength(1);
+    expect(fahrzeugZeile('83-1').querySelector('[data-fehler]')).toBeNull();
   });
 
   it('„Aus Einheit lösen“ lädt bis zur Antwort am ⋮, nur an seiner Zeile', async () => {

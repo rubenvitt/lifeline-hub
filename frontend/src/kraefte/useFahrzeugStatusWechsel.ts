@@ -27,14 +27,15 @@ export interface FahrzeugStatusBedienung {
 }
 
 /**
- * Der eine Schreibweg für den FMS-Status eines Fahrzeugs (LLH-2245): Fahrzeugliste und FMS-Tableau
- * teilen ihn (bis LLH-2559 auch der Seitenblick der Kräfte), damit Sperre, Fehler je Zeile und Quittung nicht
- * auseinanderlaufen. Den ETB-Eintrag schreibt der Server beim PATCH.
+ * Der eine Schreibweg für den FMS-Status eines Fahrzeugs (LLH-2245): Fahrzeugliste, FMS-Tableau und
+ * die Fahrzeuge einer Einheit (`pages/einheit/FahrzeugeBesatzung.tsx`) teilen ihn, damit Rückfrage,
+ * Fehler je Zeile und Quittung nicht auseinanderlaufen. Den ETB-Eintrag schreibt der Server beim PATCH.
  *
  * - **Optimistisch** auf `einsatzKeys.fahrzeuge`: die Zeile trägt den angefragten Status sofort,
  *   eine Ablehnung nimmt ihn zurück, solange niemand ihn inzwischen überschrieben hat.
  * - **Sperre:** solange irgendein Wechsel läuft, sind alle Auslöser gesperrt; `onWaehlen` hält
- *   denselben Riegel, auch wenn ein Auslöser noch klickbar aussähe.
+ *   denselben Riegel, auch wenn ein Auslöser noch klickbar aussähe. `setzeStatus` sperrt nicht:
+ *   die Einheit sperrt nur die eigene Zeile und lässt Wechsel an zwei Fahrzeugen zugleich zu.
  * - **Fehler je Zeile** über den Speicher des Aufrufers (`components/useZeilenFehler.ts`): er
  *   teilt ihn mit seinen anderen Zeilenaktionen.
  * - **Fremder Wechsel:** der gesehene Status geht als Altwert mit (Feld-CAS). Hat ihn inzwischen
@@ -86,7 +87,10 @@ export function useFahrzeugStatusWechsel(
     [katalog],
   );
 
-  /** Setzt den Status; der Grund einer Ablehnung steht an der Zeile, ein 409 mit Rückfrage nicht. */
+  /**
+   * Setzt den Status; der Grund einer Ablehnung steht an der Zeile, ein 409 mit Rückfrage nicht.
+   * Endet erst mit der Entscheidung in der Rückfrage und lehnt nie ab.
+   */
   const setzeStatus = (ef: EinsatzFahrzeug, statusId: number, gesehen: number | null) =>
     konflikt<number | null, EinsatzFahrzeug | undefined>({
       etikett: `Status von ${ef.funkrufname}`,
@@ -145,5 +149,5 @@ export function useFahrzeugStatusWechsel(
     };
   };
 
-  return { mutation, bedienungVon, darstellungVon };
+  return { mutation, setzeStatus, bedienungVon, darstellungVon };
 }

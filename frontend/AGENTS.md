@@ -635,7 +635,7 @@ Ansicht“; schreibt LFH-19 und LFH-979 fort)
    `erwartet` und zeigen beim 409 denselben Dialog; „Übernehmen“ schreibt ohne Altwert,
    „Verwerfen“ und Escape lassen die Handlung verfallen. Ohne Altwert bleiben Knöpfe und Dialoge,
    die einen festen oder errechneten Wert setzen (Status, Lagezustand, „Kapazität übernehmen“).
-   Ausnahme ist der **Fahrzeugstatus** aus Liste und Tableau (`kraefte/useFahrzeugStatusWechsel.ts`):
+   Ausnahme ist der **Fahrzeugstatus** (`kraefte/useFahrzeugStatusWechsel.ts`: Liste, Tableau, Einheit):
    Er schickt den Status beim Öffnen des Menüs (`StatusWahl`, `onWaehlen(wert, beimOeffnen)`), bei
    einer Zifferntaste den angezeigten; hat der andere denselben Status gesetzt, fragt nichts
    (`gewuenscht` an `useFeldKonflikt`).
