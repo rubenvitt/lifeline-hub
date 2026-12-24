@@ -499,8 +499,18 @@ export interface components {
             reference_type?: string | null;
             title?: string | null;
         };
+        /** @description Mails, die ein Postfach liegen ließ (Absender nicht freigegeben, zu groß, unlesbar). */
+        AdapterAbgewiesen: {
+            /** Format: int64 */
+            count: number;
+            /** @description UTC, `zeit::FORMAT`. */
+            last_at?: string | null;
+            /** @description Absender der letzten; nur für den System-Admin (wie die Einstellungen). */
+            last_sender?: string | null;
+        };
         /** @description Ein Adapter, wie die Verwaltung ihn zeigt. */
         AdapterAnzeige: {
+            abgewiesen?: components["schemas"]["AdapterAbgewiesen"] | null;
             angehalten_at?: string | null;
             angehalten_grund?: components["schemas"]["AdapterFehler"] | null;
             angelegt_at: string;
@@ -9554,6 +9564,42 @@ export interface components {
          * @enum {string}
          */
         PostenArt: "einheit" | "uhs" | "pause";
+        /** @description Was die Anbindung aus der Mail liest. */
+        PostfachMailTest: {
+            alarm?: components["schemas"]["PostfachMailTestAlarm"] | null;
+            /** @description Name des gelesenen Anhangs (Anhangprofile). */
+            attachment?: string | null;
+            message_id?: string | null;
+            profile: components["schemas"]["PostfachProfil"];
+            sender?: string | null;
+            /** @description Der Absender steht in der Liste der Anbindung. */
+            sender_allowed: boolean;
+            subject?: string | null;
+        };
+        /** @description Die erkannten Felder in der Normalform. */
+        PostfachMailTestAlarm: {
+            /** @description UTC, `zeit::FORMAT`. */
+            alarmiert_at?: string | null;
+            einsatznummer?: string | null;
+            external_id?: string | null;
+            is_test: boolean;
+            kind: components["schemas"]["AlarmArt"];
+            /** Format: double */
+            lat?: number | null;
+            /** Format: double */
+            lon?: number | null;
+            meldebild?: string | null;
+            meldender_name?: string | null;
+            meldender_telefon?: string | null;
+            meldung?: string | null;
+            ort: components["schemas"]["AlarmOrt"];
+            stichwort?: string | null;
+        };
+        /**
+         * @description Wie eine Anbindung „Postfach“ ihre Mails liest (Einstellung `profil`).
+         * @enum {string}
+         */
+        PostfachProfil: "freitext" | "normalform" | "fireboard" | "fe2";
         /** @description Ein Fenster, das gerade Angaben eines Objekts bearbeitet. */
         PraesenzEintrag: {
             /** Format: int64 */
