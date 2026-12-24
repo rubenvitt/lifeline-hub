@@ -1,10 +1,15 @@
-/* Klappe: Der Kopf ist das Ziel, seine Bedienbarkeit zeigt der Pfeil. */
+/* Klappe: Der Kopf ist das Ziel, seine Bedienbarkeit zeigt der Pfeil. Der Abstand der Hand liegt an
+   der Klappe wie an der `Angabe`, damit auch beide untereinander ihn halten. */
+.ll-klappe {
+  padding-block: calc(var(--ll-a) / 2);
+  border-block-end: 1px solid var(--ll-fuge);
+}
+
 .ll-klappe-kopf {
   display: flex;
   align-items: center;
   gap: 0.5em;
   min-height: var(--ll-ziel);
-  border-block-end: 1px solid var(--ll-fuge);
   font-weight: 600;
   list-style: none;
   cursor: pointer;

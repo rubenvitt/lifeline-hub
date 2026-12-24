@@ -1,11 +1,26 @@
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
 import { Klappe } from './Klappe';
 
 const inhalt = () => screen.getByText('Funkgerät');
 
+beforeAll(() => applyLebenslinieCss('Klappe'));
+
 describe('Klappe', () => {
+  test('zwei Köpfe untereinander halten den Abstand der Hand', () => {
+    render(
+      <LebenslinieWurzel hand="handschuh">
+        <Klappe titel="Material">
+          <p>Funkgerät</p>
+        </Klappe>
+      </LebenslinieWurzel>,
+    );
+    const klappe = getComputedStyle(screen.getByRole('group'));
+    expect([klappe.paddingTop, klappe.paddingBottom]).toEqual(['8px', '8px']);
+  });
+
   test('ist zu, nennt ihre Zahl und klappt auf und zu; der Inhalt bleibt dabei bestehen', async () => {
     render(
       <Klappe titel="Material" zahl={1200}>
