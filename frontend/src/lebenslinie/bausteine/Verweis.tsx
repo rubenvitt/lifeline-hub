@@ -6,7 +6,8 @@ import './Verweis.css';
 export function Verweis({ ziel, children }: { ziel: string; children: ReactNode }) {
   return (
     <Link className="ll-verweis" to={ziel}>
-      {children}
+      {/* Eine Hülle, sonst verlöre Text neben Elementen im Flex seine Leerzeichen. */}
+      <span>{children}</span>
     </Link>
   );
 }

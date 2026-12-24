@@ -1,7 +1,6 @@
 /* Verweis (Regel 6): blau, ohne Rahmen. */
 .ll-verweis {
   display: inline-block;
-  position: relative;
   max-width: 100%;
   color: var(--ll-bedien);
   font-weight: 600;
@@ -21,15 +20,12 @@
   outline-offset: 2px;
 }
 
-/* Mit Finger und Handschuh reicht das Ziel über das Wort hinaus (Regel 23). An der Maus nicht: Dort
-   stehen Verweise in Zeilen übereinander, und die Ziele überdeckten sich. */
-.ll[data-hand='hand'] .ll-verweis::after,
-.ll[data-hand='handschuh'] .ll-verweis::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  right: -0.25em;
-  left: -0.25em;
-  height: max(100%, var(--ll-ziel));
-  transform: translateY(-50%);
+/* Mit Finger und Handschuh ist der Verweis selbst so hoch wie das Ziel (Regel 23). Nie als
+   überlagerte Fläche: Die finge den Druck auf die Nachbarn ab. An der Maus bleibt er Text in der
+   Zeile (`lebenslinie/AGENTS.md`). */
+.ll[data-hand='hand'] .ll-verweis,
+.ll[data-hand='handschuh'] .ll-verweis {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ll-ziel);
 }
