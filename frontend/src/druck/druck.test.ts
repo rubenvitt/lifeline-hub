@@ -175,6 +175,32 @@ describe('druck.css — Aufbau', () => {
     ]);
   });
 
+  /**
+   * Übung in Firefox und WebKit (LLH-2634): Randfelder zeichnet nur Chromium. Dort trägt die Wurzel
+   * einer Übung einen Randstreifen mit dem festen Wort als Hintergrund, der über jede Seite läuft.
+   * Er hängt nur unter den beiden Weichen (Chromium bleibt beim Randfeld), nur an der Wurzel einer
+   * Übung, nie am Lageplan (Bildmaße über die volle Seitenbreite), und druckt auch ohne
+   * „Hintergründe drucken“.
+   */
+  it('der Übungsstreifen hängt nur in Firefox und WebKit an der Wurzel einer Übung', () => {
+    const streifen = druckRegeln.filter((r) => /background-image:/.test(r.koerper));
+    expect(streifen).toHaveLength(1);
+    const [r] = streifen;
+    expect(r.kontext).toEqual([
+      '@media print',
+      '@supports (-moz-appearance: none) or (hanging-punctuation: first)',
+    ]);
+    expect(einzeln(r.selektor)).toEqual([
+      `${WURZEL}:has([data-lfh='druckkopf'][data-uebung]):not(:has(.lageplan-blatt))`,
+    ]);
+    // Festes Wort, keine Zeichenkette aus Daten (wie das Randfeld).
+    expect(decodeURIComponent(r.koerper)).toMatch(/>ÜBUNG<\/text>/);
+    expect(r.koerper).toMatch(/background-repeat:\s*repeat-y\s*!important/);
+    expect(r.koerper).toMatch(/padding-left:\s*7mm\s*!important/);
+    expect(r.koerper).toMatch(/(^|; )print-color-adjust:\s*exact/);
+    expect(r.koerper).toMatch(/(^|; )box-decoration-break:\s*clone/);
+  });
+
   it('fasst `visibility` nirgends an — unsichtbare Knoten belegen weiter Platz', () => {
     expect(css).not.toMatch(/visibility\s*:/);
   });

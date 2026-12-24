@@ -38,7 +38,7 @@
      meldet der Druckkopf eine Übung (`data-uebung`), läuft die Wurzel auf der benannten Seite
      „uebung“. Die erbt Rand und Zählung der unbenannten und trägt oben auf JEDER Seite das feste
      Wort — keine Zeichenkette aus Daten. Randfelder zeichnet nur Chromium; Firefox und WebKit
-     zeigen die Übung im Druckkopf der ersten Seite. */
+     bekommen den Streifen weiter unten (LLH-2634). */
   [data-lfh='druckwurzel']:has([data-lfh='druckkopf'][data-uebung]) {
     page: uebung;
   }
@@ -72,6 +72,31 @@
       font-size: 11pt;
       font-weight: 700;
       letter-spacing: 0.14em;
+    }
+  }
+
+  /* Übung in Firefox und WebKit (LLH-2634): Randfelder kennt nur Chromium (MDN BCD 8.1.14), und
+     `position: fixed` wiederholt WebKit nicht je Seite. Was in beiden Engines über jede Seite
+     läuft, ist der Hintergrund eines Blocks: die Wurzel bekommt links einen Streifen mit
+     Haarlinie und dem festen Wort „ÜBUNG“ (Bild, `repeat-y`), `exact` auch ohne „Hintergründe
+     drucken“. Firefox beginnt ihn über `clone` auf jeder Seite oben neu; WebKit klont Blöcke nicht,
+     dort läuft das Muster durch (alle 45 mm ein Wort, eines kann am Umbruch geteilt sein).
+     Weichen: `-moz-appearance` kennt nur Firefox, `hanging-punctuation` nur WebKit. Chromium
+     bleibt beim Randfeld oben. Der Lageplan (eigene Wurzel, Bildmaße in mm über die volle
+     Seitenbreite, ein Blatt) bleibt ohne Streifen: „ÜBUNG“ steht in seinem Druckkopf. Beleg nur
+     im echten Druck (Firefox über Puppeteer, WebKitGTK), Handprüfung wie der Umbruch. */
+  @supports (-moz-appearance: none) or (hanging-punctuation: first) {
+    [data-lfh='druckwurzel']:has([data-lfh='druckkopf'][data-uebung]):not(:has(.lageplan-blatt)) {
+      padding-left: 7mm !important;
+      border-left: 0.25mm solid black;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='5mm' height='45mm' viewBox='0 0 5 45'%3E%3Ctext transform='translate(3.7 1) rotate(-90)' text-anchor='end' font-family='Archivo, Helvetica, Arial, sans-serif' font-size='2.8' font-weight='700' letter-spacing='0.5'%3E%C3%9CBUNG%3C/text%3E%3C/svg%3E") !important;
+      background-repeat: repeat-y !important;
+      background-position: left top !important;
+      background-size: 5mm 45mm !important;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
   }
 
