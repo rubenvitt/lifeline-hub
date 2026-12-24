@@ -1,7 +1,8 @@
 ---
 id: ADR-0121
 titel: Das Manifest des Offline-Katalogs ist mit Ed25519 signiert, der Hub prüft es gegen einkompilierte Schlüssel
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0194
 datum: 2026-11-30
 gilt_fuer:
   - crates/karten-katalog/**

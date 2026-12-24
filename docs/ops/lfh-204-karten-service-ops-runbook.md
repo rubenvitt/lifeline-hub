@@ -205,7 +205,8 @@ Flag und Env-Var sind austauschbar.
 | `--karten-build-dir` | `KS_KARTEN_BUILD_DIR` | `karten-build` (relativ!) | Pfad zum `karten-build/`-Checkout |
 | `--schedule` | `KS_SCHEDULE` | `"0 0 3 1 1,4,7,10 *"` | 6-Feld-Cron (inkl. Sekunden): quartalsweise, 03:00 am 1. Jan/Apr/Jul/Okt, **in UTC** (`Job::new_async` in `scheduler.rs`, die `TZ`-Env wirkt nicht; in Deutschland also 04:00 bzw. 05:00) |
 | `--storage-bucket` | `KS_STORAGE_BUCKET` | `""` | Bucket-Name (S3/R2) |
-| `--manifest-schluessel` | `KS_MANIFEST_SCHLUESSEL` | `""` (leer) | Privater Schlüssel, mit dem der Dienst das Manifest signiert (LLH-2203, [ADR-0121](../architektur/entscheidungen/ADR-0121-das-manifest-des-offline-katalogs-ist-mit-ed25519-signiert.md), Abschnitt 3.3). Leer = nur das alte, unsignierte Manifest, mit Warnung beim Start; unlesbar = Start bricht ab |
+| `--manifest-schluessel` | `KS_MANIFEST_SCHLUESSEL` | `""` (leer) | Privater Schlüssel, mit dem der Dienst das Manifest signiert (LLH-2203, [ADR-0194](../architektur/entscheidungen/ADR-0194-das-manifest-des-offline-katalogs-ist-hybrid-signiert.md), Abschnitt 3.3). Leer = nur das alte, unsignierte Manifest, mit Warnung beim Start; unlesbar = Start bricht ab |
+| `--manifest-schluessel-pq` | `KS_MANIFEST_SCHLUESSEL_PQ` | `""` (leer) | ML-DSA-65-Seed zum Schlüssel darüber (LLH-2655, Abschnitt 3.3). Gesetzt = zusätzlich die hybride Hülle `format` 2; ohne `KS_MANIFEST_SCHLUESSEL` oder unlesbar = Start bricht ab |
 | `--otel-exporter-otlp-endpoint` | `OTEL_EXPORTER_OTLP_ENDPOINT` | — | Collector für Traces, OTLP über HTTP (LLH-2522, `docs/betrieb/observability.md`, „Traces und JSON-Log“). Fehlt er, sendet der Dienst nichts |
 | `--otel-service-name` | `OTEL_SERVICE_NAME` | `lifeline-karten-service` | Name des Dienstes im Trace |
 | `--log-format` | `KS_LOG_FORMAT` | `text` | `json`: eine JSON-Zeile je Ereignis mit `trace_id` |
@@ -282,12 +283,14 @@ WantedBy=multi-user.target
 `/etc/lifeline/karten-service.env` enthält `KS_*` + `AWS_*` (Dateirechte `600`, nur der
 Service-User lesbar).
 
-### 3.3 Manifest signieren (LLH-2203)
+### 3.3 Manifest signieren (LLH-2203, LLH-2655)
 
 Der Dienst signiert das Manifest mit Ed25519 und legt neben `offline-katalog-manifest.json`
-(nacktes Array, für Hubs vor LLH-2203) die Hülle `offline-katalog-manifest.signiert.json` ab:
-Manifest als Text, öffentlicher Schlüssel, Signatur. Sobald ein Hub einem Schlüssel vertraut,
-nimmt er nur noch eine gültige Hülle an ([ADR-0121](../architektur/entscheidungen/ADR-0121-das-manifest-des-offline-katalogs-ist-mit-ed25519-signiert.md)).
+(nacktes Array, für Hubs vor LLH-2203) die Hülle `offline-katalog-manifest.signiert.json` ab
+(`format` 1): Manifest als Text, öffentlicher Schlüssel, Signatur. Mit `KS_MANIFEST_SCHLUESSEL_PQ`
+kommt `offline-katalog-manifest.hybrid.json` dazu (`format` 2, Ed25519 und ML-DSA-65, ADR-0191).
+Sobald ein Hub einem Schlüssel vertraut, nimmt er nur noch eine gültige Hülle an; vertraut er einem
+hybriden Paar (`h1.…`), nur noch die hybride ([ADR-0194](../architektur/entscheidungen/ADR-0194-das-manifest-des-offline-katalogs-ist-hybrid-signiert.md)).
 Bis dahin gilt der Übergang: der Hub nimmt das alte Manifest ungeprüft und warnt einmal im Log.
 
 **Einrichten, in dieser Reihenfolge** (sonst weisen Hubs das Manifest ab, bis die Hülle liegt):
@@ -297,23 +300,32 @@ Bis dahin gilt der Übergang: der Hub nimmt das alte Manifest ungeprüft und war
    ```bash
    ./target/release/karten-service schluessel-erzeugen
    ```
-   Die Ausgabe nennt den privaten und den öffentlichen Schlüssel (je 43 Zeichen Base64url).
-2. **Privaten Schlüssel hinterlegen:** `KS_MANIFEST_SCHLUESSEL=<privat>` in die Umgebung des
+   Die Ausgabe nennt die privaten Werte `KS_MANIFEST_SCHLUESSEL` und `KS_MANIFEST_SCHLUESSEL_PQ`
+   (je 43 Zeichen Base64url) und den öffentlichen Schlüssel `h1.<ed25519>.<ml-dsa-65>` (eine Zeile,
+   rund 2650 Zeichen). Läuft der Dienst schon mit `KS_MANIFEST_SCHLUESSEL` (vor LLH-2655), behält
+   `schluessel-erzeugen --nur-pq` (mit dieser Variable in der Umgebung) den Ed25519-Schlüssel und
+   erzeugt nur den ML-DSA-Teil; Hubs mit der alten Zeile lesen dann weiter Hülle 1.
+2. **Private Werte hinterlegen:** `KS_MANIFEST_SCHLUESSEL=<privat>` und
+   `KS_MANIFEST_SCHLUESSEL_PQ=<privat>` in die Umgebung des
    Dienstes (systemd `EnvironmentFile=` mit Modus `0600`, Secret des Deployments), nie ins Repo,
    nicht in ein Log. Den Dienst mit dem Stand ab LLH-2203 neu starten. Beim ersten Start ohne Hülle
    liest er seinen Bestand einmalig aus dem alten Manifest und schreibt die Hülle sofort; das Log
-   zeigt `Manifest wird signiert` mit dem öffentlichen Schlüssel und `Signierte Hülle erstmals …`.
+   zeigt `Manifest wird signiert` mit dem öffentlichen Schlüssel und `hybrid=true` sowie
+   `Signierte Hülle erstmals …`. Liegt Hülle 1 schon, schreibt er nur die hybride nach
+   (`Hybride Hülle erstmals …`).
    Vor diesem Schritt einen Blick auf das alte Manifest werfen: was dann darin steht, wird signiert.
 3. **Prüfen:**
    ```bash
-   curl -fsS https://BUCKET_PUBLIC_DOMAIN/offline-katalog-manifest.signiert.json -o huelle.json
-   ./target/release/karten-service manifest-pruefen --datei huelle.json --schluessel <öffentlich>
+   curl -fsS https://BUCKET_PUBLIC_DOMAIN/offline-katalog-manifest.hybrid.json -o huelle.json
+   ./target/release/karten-service manifest-pruefen --datei huelle.json --schluessel <h1.…>
    ```
-   Erwartet: `Signatur gültig (Schlüssel …), N Einträge`.
+   Erwartet: `Signatur gültig (format 2, Schlüssel …), N Einträge`. Hülle 1 prüft dasselbe
+   Kommando mit dem Ed25519-Teil allein (das Stück zwischen `h1.` und dem zweiten Punkt).
 4. **Öffentlichen Schlüssel einchecken:** als eigene Zeile in
    `crates/karten-katalog/manifest-schluessel.pub`, PR gegen `alpha`. Ab dem Release mit dieser
    Zeile ist die Signatur für jeden Hub Pflicht. Ein Tippfehler macht den Test
-   `einkompilierte_schluessel_sind_lesbar` rot.
+   `einkompilierte_schluessel_sind_lesbar` rot. Die `h1.`-Zeile ersetzt die reine Ed25519-Zeile
+   desselben Schlüssels: ab diesem Release lehnt der Hub Hülle 1 ab.
 
 **Eigener karten-service eines Betreibers:** eigenes Schlüsselpaar wie oben, den öffentlichen
 Schlüssel am Hub über `--offline-katalog-schluessel` (`LIFELINE_OFFLINE_KATALOG_SCHLUESSEL`,
@@ -321,8 +333,8 @@ kommagetrennt) zusätzlich vertrauen. Ohne das weist ein Hub mit einkompiliertem
 fremde Manifest ab.
 
 **Schlüsselwechsel:** neuen öffentlichen Schlüssel zusätzlich in `manifest-schluessel.pub`
-eintragen und ausrollen; dann `offline-katalog-manifest.signiert.json` im Bucket löschen,
-`KS_MANIFEST_SCHLUESSEL` umstellen und den Dienst neu starten (er schreibt die Hülle aus dem alten
+eintragen und ausrollen; dann `offline-katalog-manifest.signiert.json` und
+`offline-katalog-manifest.hybrid.json` im Bucket löschen, beide `KS_MANIFEST_SCHLUESSEL*` umstellen und den Dienst neu starten (er schreibt die Hülle aus dem alten
 Manifest neu, wie in Schritt 2); den alten Schlüssel erst streichen, wenn alle Hubs den neuen
 kennen. Startet der Dienst mit einer Hülle, die nicht mit seinem Schlüssel signiert ist, bricht er
 mit einem Hinweis auf diesen Ablauf ab, statt auf das alte Manifest zurückzufallen.
@@ -539,7 +551,7 @@ Update-/Download-Flow (unverändert, LFH-181/183).
   kommt die signierte Hülle vor dem alten Manifest (Abschnitt 3.3).
 - **Manifest signiert (LLH-2203):** Hubs mit hinterlegtem Schlüssel laden nur, was der Dienst
   signiert hat; ein Schreibzugriff auf den Bucket allein reicht dann nicht mehr, um Karten oder
-  Adressindex unterzuschieben (Abschnitt 3.3, ADR-0121).
+  Adressindex unterzuschieben (Abschnitt 3.3, ADR-0194).
 - **Kein Multi-Tenant/Rollen-Auth am Service:** ein einziges Bearer-Token für alle
   Operationen (`/builds`, `/regions`) — bewusst minimal, YAGNI laut Design-Doc.
 

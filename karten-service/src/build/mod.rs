@@ -6,9 +6,12 @@ use crate::manifest::{
 };
 use crate::regions::Region;
 use crate::storage::Storage;
+use anyhow::Context as _;
 use async_trait::async_trait;
 use chrono::NaiveDate;
-use karten_katalog::signatur::{Signierer, SignierterKatalog, HUELLE_DATEI, MANIFEST_DATEI};
+use karten_katalog::signatur::{
+    Signierer, SignierterKatalog, Vertraut, HUELLE_DATEI, HUELLE_HYBRID_DATEI, MANIFEST_DATEI,
+};
 use karten_katalog::{AdressindexEintrag, OfflineKatalogEintrag};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -197,7 +200,7 @@ pub async fn fahre_build(
 /// werden, sonst würde ein transienter Lesefehler den nächsten Build dazu bringen, alle
 /// anderen Regionen aus dem publizierten Manifest zu werfen.
 ///
-/// Mit `signierer` (LLH-2203, ADR-0121) gilt die signierte Hülle: ihr Bestand, geprüft gegen den
+/// Mit `signierer` (LLH-2203, ADR-0194) gilt die signierte Hülle: ihr Bestand, geprüft gegen den
 /// eigenen Schlüssel. Sonst signierte der nächste Bau, was ein Schreiber des Buckets ins alte
 /// Manifest gelegt hat. Eine Hülle mit anderem Schlüssel oder falscher Signatur bricht den Start
 /// ab (Schlüsselwechsel: Hülle im Bucket löschen, Runbook). Fehlt die Hülle, ist das der erste
@@ -214,13 +217,32 @@ pub async fn seed_bestand(
         Ok(Some(js)) => {
             let huelle: SignierterKatalog = serde_json::from_slice(&js)
                 .map_err(|e| anyhow::anyhow!("Signierte Hülle nicht lesbar: {e}"))?;
-            let eintraege = huelle.pruefe(&[s.oeffentlich()]).map_err(|e| {
-                anyhow::anyhow!(
+            let eintraege = huelle
+                .pruefe(&[Vertraut::Ed25519(s.oeffentlich())])
+                .map_err(|e| {
+                    anyhow::anyhow!(
                     "Signierte Hülle {HUELLE_DATEI} nicht mit dem eigenen Schlüssel geprüft ({e}). \
                      Nach einem Schlüsselwechsel die Hülle im Bucket löschen."
                 )
-            })?;
-            Ok(eintraege.iter().filter_map(published_aus_eintrag).collect())
+                })?;
+            let bestand: Vec<_> = eintraege.iter().filter_map(published_aus_eintrag).collect();
+            // LLH-2655: ein neu dazugekommener ML-DSA-Schlüssel schreibt die hybride Hülle sofort,
+            // nicht erst mit dem nächsten Bau (sonst fänden Hubs mit dem Paar bis dahin nichts).
+            if s.geheim_text_pq().is_some()
+                && !bestand.is_empty()
+                && storage
+                    .get_bytes(HUELLE_HYBRID_DATEI)
+                    .await
+                    .context("Lesefehler der hybriden Hülle beim Seed des Bestands")?
+                    .is_none()
+            {
+                veroeffentliche(storage, &bestand, Some(s)).await?;
+                tracing::info!(
+                    regionen = bestand.len(),
+                    "Hybride Hülle erstmals aus der signierten Hülle geschrieben"
+                );
+            }
+            Ok(bestand)
         }
         Ok(None) => {
             let bestand = seed_aus_altem_manifest(storage).await?;
@@ -535,7 +557,7 @@ mod fahrt_tests {
         assert!(matches!(r.get(id).unwrap().status, JobStatus::Done));
         let huelle: SignierterKatalog =
             serde_json::from_slice(&s.inhalt(HUELLE_DATEI).unwrap()).unwrap();
-        let geprueft = huelle.pruefe(&[sig.oeffentlich()]).unwrap();
+        let geprueft = huelle.pruefe(&[sig.vertraut()]).unwrap();
         assert_eq!(geprueft.len(), 1);
         assert_eq!(
             huelle.manifest.as_bytes(),
@@ -567,7 +589,32 @@ mod fahrt_tests {
         assert_eq!(seed_bestand(&s, Some(&sig)).await.unwrap().len(), 1);
         let huelle: SignierterKatalog =
             serde_json::from_slice(&s.inhalt(HUELLE_DATEI).unwrap()).unwrap();
-        assert_eq!(huelle.pruefe(&[sig.oeffentlich()]).unwrap().len(), 1);
+        assert_eq!(huelle.pruefe(&[sig.vertraut()]).unwrap().len(), 1);
+    }
+
+    /// LLH-2655: mit ML-DSA schreibt ein Bau die hybride Hülle neben beide älteren Formate, und
+    /// ein Start mit neu dazugekommenem ML-DSA-Schlüssel holt sie sofort nach.
+    #[tokio::test]
+    async fn hybrider_signierer_schreibt_die_hybride_huelle() {
+        let s = FakeStorage::neu("https://cdn.example/maps");
+        veroeffentliche(&s, &[version("germany", 'd')], Some(&signierer()))
+            .await
+            .unwrap();
+        assert!(s.inhalt(HUELLE_HYBRID_DATEI).is_none());
+        let sig = Signierer::aus_bytes([9; 32]).mit_pq([7; 32]);
+        assert_eq!(seed_bestand(&s, Some(&sig)).await.unwrap().len(), 1);
+        let hybrid: SignierterKatalog =
+            serde_json::from_slice(&s.inhalt(HUELLE_HYBRID_DATEI).unwrap()).unwrap();
+        assert_eq!(hybrid.pruefe(&[sig.vertraut()]).unwrap().len(), 1);
+        let alt: SignierterKatalog =
+            serde_json::from_slice(&s.inhalt(HUELLE_DATEI).unwrap()).unwrap();
+        assert_eq!(hybrid.manifest, alt.manifest);
+        assert_eq!(
+            alt.pruefe(&[Vertraut::Ed25519(sig.oeffentlich())])
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     /// Liegt eine Hülle vor, zählt ein danach verändertes altes Manifest nicht: der Bestand kommt
