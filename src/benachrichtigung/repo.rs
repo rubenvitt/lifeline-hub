@@ -9,7 +9,8 @@
 //!
 //! `quittiert_at` heißt „gesehen“ und gilt für den Empfänger der Zeile. `erledigt_at` heißt: der
 //! Anlass ist für alle vorbei. Es entsteht nur, wo der Server ihn beendet ([`settle_for_all`],
-//! Alarme in [`super::alarm`]), nie beim eigenen Quittieren.
+//! Alarme in [`super::alarm`]), nie beim eigenen Quittieren. `gerufen_at` nennt den letzten
+//! Wiederruf eines Alarms ([`reopen_alarme_tx`]); Fristen zählen ab ihm, sonst ab `erstellt_at`.
 
 use super::{Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, BenachrichtigungStufe};
 use crate::error::AppError;
@@ -24,7 +25,8 @@ pub const NACHREICHEN_STUNDEN: i64 = 12;
 pub const QUITTIERT_AUFBEWAHRUNG_STUNDEN: i64 = 24;
 
 /// Wie lange eine unquittierte Zeile im Verlauf bleibt (LLH-1143, design.md D3): eine Schicht und
-/// mehr. Nachgereicht wird sie nur [`NACHREICHEN_STUNDEN`].
+/// mehr. Nachgereicht wird sie nur [`NACHREICHEN_STUNDEN`]. Ein nicht erledigter Alarm bleibt
+/// länger ([`aufraeumen`]).
 pub const VERLAUF_STUNDEN: i64 = 24;
 
 /// Höchstzahl der Zeilen einer Listenantwort, jüngste zuerst. Zwölf Stunden einer Großlage
@@ -51,6 +53,8 @@ pub struct Zeile {
     pub quittiert_at: Option<String>,
     /// Der Anlass ist für alle Empfänger vorbei; unabhängig von „gesehen“.
     pub erledigt_at: Option<String>,
+    /// Zuletzt wieder gerufen; `None`, solange es beim ersten Ruf (`erstellt_at`) blieb.
+    pub gerufen_at: Option<String>,
     /// Die gemeinte Einheit eines Hinweises zur ablösenden Einheit (LLH-1511); sonst und bei
     /// Zeilen von vor 0275 `None`.
     pub einheit_id: Option<i64>,
@@ -73,10 +77,11 @@ type RohZeile = (
     Option<i64>,
     Option<i64>,
     Option<String>,
+    Option<String>,
 );
 
 const SPALTEN: &str = "id, einsatz_id, adapter_id, einsatzvorschlag_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
-     erstellt_at, quittiert_at, einheit_id, durch_einheit_id, erledigt_at";
+     erstellt_at, quittiert_at, einheit_id, durch_einheit_id, erledigt_at, gerufen_at";
 
 /// Eine Zeile mit unbekanntem Katalogwert (Datenbank neuer als der Code) fällt weg, statt die
 /// ganze Antwort scheitern zu lassen.
@@ -96,12 +101,17 @@ fn aus_roh(r: RohZeile) -> Option<Zeile> {
         einheit_id: r.11,
         durch_einheit_id: r.12,
         erledigt_at: r.13,
+        gerufen_at: r.14,
     })
 }
 
 /// Schreibt je Empfänger eine Zeile mit seiner Stufe, alle in einer Transaktion. Eine stille
 /// Zeile ist schon gelesen (`quittiert_at = erstellt_at`, LLH-1143 design.md D2): sie steht im
 /// Verlauf, zählt nie und wird nie nachgereicht. Liefert `(benutzer_id, stufe, id)`.
+///
+/// Ein Alarm zu einer Sache, die sich übernehmen lässt, löst den früheren dieses Empfängers zu ihr
+/// ab, etwa die Eskalation die Sofortmeldung: je Empfänger und Sache steht höchstens eine
+/// Alarmzeile offen, und nur sie ruft wieder.
 pub async fn anlegen(
     pool: &SqlitePool,
     anlass: &Anlass,
@@ -133,6 +143,22 @@ pub async fn anlegen(
         .bind(anlass.durch_einheit_id)
         .fetch_one(&mut *tx)
         .await?;
+        if stufe == BenachrichtigungStufe::Alarm && super::alarm::is_uebernehmbar(anlass.bezug.typ)
+        {
+            sqlx::query(
+                "UPDATE benachrichtigung SET erledigt_at = ? \
+                 WHERE einsatz_id = ? AND benutzer_id = ? AND bezug_typ = ? AND bezug_id = ? \
+                   AND stufe = 'alarm' AND erledigt_at IS NULL AND id <> ?",
+            )
+            .bind(&jetzt)
+            .bind(anlass.einsatz_id())
+            .bind(benutzer_id)
+            .bind(anlass.bezug.typ.as_str())
+            .bind(anlass.bezug.id)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        }
         zeilen.push((benutzer_id, stufe, id));
     }
     tx.commit().await?;
@@ -154,8 +180,9 @@ pub async fn laden_eigene(
     Ok(roh.and_then(aus_roh))
 }
 
-/// Die Benachrichtigungen von `benutzer_id` der letzten [`NACHREICHEN_STUNDEN`], jüngste
-/// zuerst, höchstens [`LISTE_MAX`]. `offen` nur unquittierte, `einsatz_id` nur die eines Einsatzes.
+/// Die Benachrichtigungen von `benutzer_id`, die in den letzten [`NACHREICHEN_STUNDEN`] gerufen
+/// haben, zuletzt gerufene zuerst, höchstens [`LISTE_MAX`]. `offen` nur unquittierte, `einsatz_id`
+/// nur die eines Einsatzes.
 pub async fn liste(
     pool: &SqlitePool,
     benutzer_id: i64,
@@ -166,10 +193,10 @@ pub async fn liste(
     let seit = crate::zeit::formatiere_utc(jetzt - Duration::hours(NACHREICHEN_STUNDEN));
     let sql = format!(
         "SELECT {SPALTEN} FROM benachrichtigung \
-         WHERE benutzer_id = ? AND erstellt_at >= ? \
+         WHERE benutzer_id = ? AND COALESCE(gerufen_at, erstellt_at) >= ? \
            AND (? = 0 OR quittiert_at IS NULL) \
            AND (? IS NULL OR einsatz_id = ?) \
-         ORDER BY erstellt_at DESC, id DESC LIMIT ?"
+         ORDER BY COALESCE(gerufen_at, erstellt_at) DESC, id DESC LIMIT ?"
     );
     let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
         .bind(benutzer_id)
@@ -282,20 +309,23 @@ async fn settle_for_all(
 }
 
 /// Macht die nicht erledigten Alarme zum Bezug bei allen Empfängern wieder ungesehen, auch die, die
-/// es noch waren: jeder hört sie noch einmal ([`super::alarm::reopen_tx`]).
+/// es noch waren: jeder hört sie noch einmal ([`super::alarm::reopen_tx`]). `jetzt` ist der
+/// Zeitpunkt dieses Rufs.
 pub(super) async fn reopen_alarme_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     typ: BenachrichtigungBezugTyp,
     bezug_id: i64,
+    jetzt: &str,
 ) -> Result<Vec<Zeile>, AppError> {
     let sql = format!(
-        "UPDATE benachrichtigung SET quittiert_at = NULL \
+        "UPDATE benachrichtigung SET quittiert_at = NULL, gerufen_at = ? \
          WHERE einsatz_id = ? AND bezug_typ = ? AND bezug_id = ? \
            AND stufe = 'alarm' AND erledigt_at IS NULL \
          RETURNING {SPALTEN}"
     );
     let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
+        .bind(jetzt)
         .bind(einsatz_id)
         .bind(typ.as_str())
         .bind(bezug_id)
@@ -448,23 +478,34 @@ pub async fn quittieren_fuer_bezug_ausser(
 }
 
 /// Räumt ab (Scheduler, design.md D1): quittierte Zeilen, deren Quittung älter als
-/// [`QUITTIERT_AUFBEWAHRUNG_STUNDEN`] ist, und unquittierte, älter als [`VERLAUF_STUNDEN`]
-/// (LLH-1143). Liefert die Zahl der gelöschten Zeilen.
+/// [`QUITTIERT_AUFBEWAHRUNG_STUNDEN`] ist, und unquittierte, deren letzter Ruf älter als
+/// [`VERLAUF_STUNDEN`] ist (LLH-1143). Liefert die Zahl der gelöschten Zeilen.
+///
+/// Ein nicht erledigter Alarm zu einer Sache, die sich übernehmen lässt, bleibt, solange der
+/// Einsatz läuft und hier geführt wird, gleich wie alt und ob gesehen (Spec Lebenslinie, Regel 22):
+/// er kann wieder rufen ([`crate::uebernahme::ablauf`]).
 ///
 /// Spiegel gehören dazu (LLH-1495, design.md D8): am Hub entstehen Hinweise an Spiegeln, und
 /// `benachrichtigung` wird nicht gespiegelt, hat also keinen Schutz-Trigger.
 pub async fn aufraeumen(pool: &SqlitePool, jetzt: DateTime<Utc>) -> Result<u64, AppError> {
     let quittiert_vor =
         crate::zeit::formatiere_utc(jetzt - Duration::hours(QUITTIERT_AUFBEWAHRUNG_STUNDEN));
-    let erstellt_vor = crate::zeit::formatiere_utc(jetzt - Duration::hours(VERLAUF_STUNDEN));
-    Ok(sqlx::query(
+    let gerufen_vor = crate::zeit::formatiere_utc(jetzt - Duration::hours(VERLAUF_STUNDEN));
+    let uebernehmbar = super::alarm::UEBERNEHMBAR.map(|t| format!("'{}'", t.as_str()));
+    let sql = format!(
         "DELETE FROM benachrichtigung \
-         WHERE (quittiert_at IS NOT NULL AND quittiert_at < ?) \
-            OR (quittiert_at IS NULL AND erstellt_at < ?)",
-    )
-    .bind(quittiert_vor)
-    .bind(erstellt_vor)
-    .execute(pool)
-    .await?
-    .rows_affected())
+         WHERE ((quittiert_at IS NOT NULL AND quittiert_at < ?) \
+             OR (quittiert_at IS NULL AND COALESCE(gerufen_at, erstellt_at) < ?)) \
+           AND NOT (stufe = 'alarm' AND erledigt_at IS NULL AND bezug_typ IN ({}) \
+                    AND EXISTS (SELECT 1 FROM einsatz ei \
+                                WHERE ei.id = benachrichtigung.einsatz_id AND {}))",
+        uebernehmbar.join(", "),
+        crate::einsatz::spiegel_filter::laeuft_hier("ei")
+    );
+    Ok(sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(quittiert_vor)
+        .bind(gerufen_vor)
+        .execute(pool)
+        .await?
+        .rows_affected())
 }

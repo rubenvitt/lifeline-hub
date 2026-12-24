@@ -5,21 +5,23 @@
 
 use axum::http::StatusCode;
 use chrono::{DateTime, Duration, Utc};
+use lifeline_hub::benachrichtigung::alarm;
 use lifeline_hub::erinnerung::scheduler::tick_einmal;
 use lifeline_hub::live::LiveNachricht;
-use lifeline_hub::uebernahme::ablauf;
+use lifeline_hub::uebernahme::{ablauf, UebernahmeBezugTyp};
 use lifeline_hub::zeit;
 use serde_json::{json, Value};
 use tokio::sync::broadcast::Receiver;
 
 use crate::common;
 use crate::uebernahme::{id, welt, Welt};
-use common::{anfrage, einheit_bilden, person_anlegen};
+use common::{anfrage, einheit_bilden, multipart_post, person_anlegen, png_bytes};
 
 /// Alarmzeile: (Kennung, Empfänger, quittiert_at, erledigt_at).
 type Zeile = (i64, i64, Option<String>, Option<String>);
 
-/// Ein Schreibweg an einem Bezug: Name, Bezugsart, Kennung, Methode, Pfad im Einsatz, Rumpf.
+/// Ein Schreibweg an einem Bezug: Name, Bezugsart, Kennung, Methode, Pfad im Einsatz, Rumpf. Die
+/// Methode [`UPLOAD`] legt ein Bild als Datei ab.
 type Weg = (
     &'static str,
     &'static str,
@@ -29,13 +31,21 @@ type Weg = (
     Option<Value>,
 );
 
+const UPLOAD: &str = "UPLOAD";
+
 fn vor(minuten: i64) -> DateTime<Utc> {
     Utc::now() - Duration::minutes(minuten)
 }
 
 async fn senden(w: &Welt, name: &str, methode: &str, rest: &str, body: Option<&Value>) -> Value {
     let body = body.map(Value::to_string);
-    let (s, v) = anfrage(&w.app, methode, &w.pfad(rest), &w.admin, body.as_deref()).await;
+    let pfad = w.pfad(rest);
+    let (s, v) = if methode == UPLOAD {
+        let bild = png_bytes(4, 4);
+        multipart_post(&w.app, &pfad, &w.admin, Some(("bild.png", &bild)), &[]).await
+    } else {
+        anfrage(&w.app, methode, &pfad, &w.admin, body.as_deref()).await
+    };
     assert!(s.is_success(), "{name}: {s} {v}");
     v
 }
@@ -680,6 +690,19 @@ async fn ablauf_leert_den_eigenen_bearbeiter_der_offenen_meldung() {
     assert_eq!(w.bearbeiter(erledigt).await, Some(w.anna));
 }
 
+/// Macht den Einsatz zum Spiegel, wie eine Übergabe es täte.
+async fn zum_spiegel(w: &Welt, einsatz: i64) {
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO spiegel_uebernahme (id) VALUES (1); \
+         INSERT INTO einsatz_spiegel (einsatz_id, fremde_kennung) \
+         VALUES ({einsatz}, 'fremd/{einsatz}'); \
+         DELETE FROM spiegel_uebernahme"
+    )))
+    .execute(&w.pool)
+    .await
+    .unwrap();
+}
+
 /// An einem Spiegel führt eine andere Instanz, ein abgeschlossener Einsatz ruft nicht mehr. Beide
 /// halten den Ablauf eines laufenden Einsatzes nicht auf.
 #[tokio::test]
@@ -703,15 +726,7 @@ async fn spiegel_und_abgeschlossener_einsatz_rufen_nicht() {
     let [(spiegel, u_spiegel), (zu, u_zu), (_, u_laufend)] = faelle[..] else {
         unreachable!()
     };
-    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-        "INSERT INTO spiegel_uebernahme (id) VALUES (1); \
-         INSERT INTO einsatz_spiegel (einsatz_id, fremde_kennung) \
-         VALUES ({spiegel}, 'fremd/{spiegel}'); \
-         DELETE FROM spiegel_uebernahme"
-    )))
-    .execute(&w.pool)
-    .await
-    .unwrap();
+    zum_spiegel(&w, spiegel).await;
     let pfad = format!("/api/incidents/{zu}/close");
     let (s, v) = anfrage(&w.app, "POST", &pfad, &w.admin, None).await;
     assert_eq!(s, StatusCode::OK, "{v}");
@@ -720,6 +735,401 @@ async fn spiegel_und_abgeschlossener_einsatz_rufen_nicht() {
     assert!(!w.beendet(u_spiegel).await, "Spiegel");
     assert!(!w.beendet(u_zu).await, "abgeschlossen");
     assert!(w.beendet(u_laufend).await);
+}
+
+/// Eine Übernahme mit unlesbarem Bezug (Datenbank neuer als der Code) hält die übrigen nicht auf.
+#[tokio::test]
+async fn kaputte_uebernahme_haelt_die_uebrigen_nicht_auf() {
+    let w = welt().await;
+    let (a, _) = w.auftrag(w.einsatz).await;
+    let (b, _) = w.auftrag(w.einsatz).await;
+    let kaputt = id(&w.uebernommen(&w.anna_cookie, "auftrag", a).await);
+    let heil = id(&w.uebernommen(&w.anna_cookie, "auftrag", b).await);
+    let mut conn = w.pool.acquire().await.unwrap();
+    sqlx::raw_sql("PRAGMA ignore_check_constraints = ON")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE uebernahme SET bezug_typ = 'unbekannt' WHERE id = ?")
+        .bind(kaputt)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    sqlx::raw_sql("PRAGMA ignore_check_constraints = OFF")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    drop(conn);
+
+    ablauf::rufe_wieder(&w.pool, &w.live, Utc::now() + Duration::minutes(16)).await;
+    assert!(!w.beendet(kaputt).await);
+    assert!(w.beendet(heil).await);
+}
+
+/// Macht die Alarme zum Bezug `erstellt` Stunden alt und vor `gesehen` Stunden gesehen.
+async fn altern(w: &Welt, art: &str, bezug: i64, erstellt: i64, gesehen: i64) {
+    sqlx::query(
+        "UPDATE benachrichtigung SET erstellt_at = ?, quittiert_at = ? \
+         WHERE art = ? AND bezug_id = ?",
+    )
+    .bind(zeit::formatiere_utc(vor(erstellt * 60)))
+    .bind(zeit::formatiere_utc(vor(gesehen * 60)))
+    .bind(art)
+    .bind(bezug)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+}
+
+/// Die offenen Benachrichtigungen, wie Anna sie nachgereicht bekommt, ohne ihre Aufnahme in den
+/// Einsatz.
+async fn nachgereicht(w: &Welt) -> Vec<Value> {
+    let pfad = "/api/notifications?offen=true";
+    let (s, v) = anfrage(&w.app, "GET", pfad, &w.anna_cookie, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let mut liste = v.as_array().unwrap().clone();
+    liste.retain(|b| b["art"] != "einsatz_aufnahme");
+    liste
+}
+
+/// Nachgereicht wird zwölf Stunden ab dem letzten Ruf, nicht ab dem ersten: der wieder gerufene
+/// steht oben und nennt, wann er gerufen hat.
+#[tokio::test]
+async fn alter_alarm_wird_nach_dem_wiederruf_nachgereicht() {
+    let w = welt().await;
+    let m = sofortmeldung(&w).await;
+    altern(&w, "sofortmeldung", m, 13, 12).await;
+    w.meldung().await;
+    w.uebernommen(&w.anna_cookie, "meldung", m).await;
+    let vorher = nachgereicht(&w).await;
+    assert_eq!(vorher.len(), 1, "{vorher:?}");
+    assert_eq!(vorher[0]["art"], "meldung", "{vorher:?}");
+    assert!(vorher[0].get("gerufen_at").is_none(), "{vorher:?}");
+
+    let spaeter = Utc::now() + Duration::minutes(16);
+    ablauf::rufe_wieder(&w.pool, &w.live, spaeter).await;
+    let liste = nachgereicht(&w).await;
+    assert_eq!(liste.len(), 2, "{liste:?}");
+    assert_eq!(liste[0]["art"], "sofortmeldung", "{liste:?}");
+    assert_eq!(liste[0]["gerufen_at"], zeit::formatiere_utc(spaeter));
+}
+
+/// Der Takt räumt einen Alarm nicht ab, solange seine Ursache besteht: weder nach dem Wiederruf
+/// noch, wenn ihn alle vor mehr als einem Tag gesehen haben.
+#[tokio::test]
+async fn alter_alarm_uebersteht_das_aufraeumen_und_ruft() {
+    let w = welt().await;
+    for (gesehen, takt_vorher) in [(20, false), (26, true)] {
+        let p = w.person().await;
+        let zeilen = alarme(&w, "vermisstenmeldung", p).await.len();
+        altern(&w, "vermisstenmeldung", p, 27, gesehen).await;
+        if takt_vorher {
+            takt(&w, Utc::now()).await;
+        }
+        w.uebernommen(&w.anna_cookie, "person", p).await;
+        let mut rx = w.live.abonniere(w.einsatz);
+        let spaeter = Utc::now() + Duration::minutes(16);
+        takt(&w, spaeter).await;
+        assert_eq!(gerufen(&mut rx).len(), zeilen, "gesehen vor {gesehen} h");
+        takt(&w, spaeter + Duration::seconds(30)).await;
+        let danach = alarme(&w, "vermisstenmeldung", p).await;
+        assert_eq!(danach.len(), zeilen, "gesehen vor {gesehen} h");
+        assert!(nachgereicht(&w).await.iter().any(|b| b["bezug_id"] == p));
+    }
+}
+
+/// Stehen bleibt nur der nicht erledigte Alarm zu einer übernehmbaren Sache im laufenden Einsatz,
+/// der hier geführt wird. Alles andere geht nach 24 Stunden wie bisher.
+#[tokio::test]
+async fn aufraeumen_laesst_nur_offene_alarme_laufender_einsaetze_stehen() {
+    let w = welt().await;
+    let laufend = w.einsatz;
+    let zu = common::einsatz_anlegen(&w.app, &w.admin).await;
+    let spiegel = common::einsatz_anlegen(&w.app, &w.admin).await;
+    let alt = zeit::formatiere_utc(vor(25 * 60));
+    let mut bleibt = Vec::new();
+    for (einsatz, art, stufe, bezug, erledigt, steht) in [
+        (laufend, "sofortmeldung", "alarm", "meldung", false, true),
+        (
+            laufend,
+            "auftrag_ueberfaellig",
+            "alarm",
+            "auftrag",
+            false,
+            true,
+        ),
+        (
+            laufend,
+            "abloesung_faellig",
+            "alarm",
+            "abloesung",
+            false,
+            true,
+        ),
+        (
+            laufend,
+            "abloesung_faellig",
+            "alarm",
+            "schichtplan_wechsel",
+            false,
+            true,
+        ),
+        (laufend, "vermisstenmeldung", "alarm", "person", false, true),
+        (laufend, "sofortmeldung", "alarm", "meldung", true, false),
+        (laufend, "sofortmeldung", "hinweis", "meldung", false, false),
+        (laufend, "unwetter", "alarm", "einsatz", false, false),
+        (zu, "sofortmeldung", "alarm", "meldung", false, false),
+        (spiegel, "sofortmeldung", "alarm", "meldung", false, false),
+    ] {
+        for quittiert in [None, Some(&alt)] {
+            let zeile: i64 = sqlx::query_scalar(
+                "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, \
+                     bezug_id, erstellt_at, quittiert_at, erledigt_at) \
+                 VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?) RETURNING id",
+            )
+            .bind(einsatz)
+            .bind(w.anna)
+            .bind(art)
+            .bind(stufe)
+            .bind(bezug)
+            .bind(&alt)
+            .bind(quittiert)
+            .bind(erledigt.then_some(&alt))
+            .fetch_one(&w.pool)
+            .await
+            .unwrap();
+            if steht {
+                bleibt.push(zeile);
+            }
+        }
+    }
+    let pfad = format!("/api/incidents/{zu}/close");
+    let (s, v) = anfrage(&w.app, "POST", &pfad, &w.admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    zum_spiegel(&w, spiegel).await;
+
+    takt(&w, Utc::now()).await;
+    let stehen: Vec<i64> =
+        sqlx::query_scalar("SELECT id FROM benachrichtigung WHERE erstellt_at = ? ORDER BY id")
+            .bind(&alt)
+            .fetch_all(&w.pool)
+            .await
+            .unwrap();
+    assert_eq!(stehen, bleibt);
+}
+
+/// Zeilen von vor der Migration gelten als erledigt, damit keine liegen bleibt.
+#[tokio::test]
+async fn migration_erledigt_den_altbestand() {
+    let w = welt().await;
+    for spalte in ["erledigt_at", "gerufen_at"] {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "ALTER TABLE benachrichtigung DROP COLUMN {spalte}"
+        )))
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
+             erstellt_at, quittiert_at) \
+         VALUES (?1, ?2, 'sofortmeldung', 'alarm', 'meldung', 1, 'e', 'q'), \
+                (?1, ?2, 'sofortmeldung', 'alarm', 'meldung', 2, 'e', NULL)",
+    )
+    .bind(w.einsatz)
+    .bind(w.anna)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    sqlx::raw_sql(include_str!(
+        "../migrations/0484_benachrichtigung_erledigt.sql"
+    ))
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    let zeilen: Vec<(Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT erledigt_at, gerufen_at FROM benachrichtigung WHERE erstellt_at = 'e' ORDER BY id",
+    )
+    .fetch_all(&w.pool)
+    .await
+    .unwrap();
+    assert_eq!(zeilen, [(Some("q".into()), None), (Some("e".into()), None)]);
+}
+
+/// Kehrt die Ursache zurück, ist derselbe Alarm wieder offen: ohne zu rufen, ohne die Quittung
+/// anzufassen und ohne zweite Zeile. Endet danach eine Übernahme, ruft er einmal.
+#[tokio::test]
+async fn ursache_kehrt_zurueck_macht_den_alarm_wieder_offen() {
+    let w = welt().await;
+    let abloeser = einheit_bilden(&w.app, &w.admin, w.einsatz, "Florian 9").await;
+    let s = faellige_schicht(&w, "Florian 1", vor(300)).await;
+    takt(&w, Utc::now()).await;
+    let herab = sofortmeldung(&w).await;
+    let zurueck = sofortmeldung(&w).await;
+    for (name, typ, art, bezug, weg, wieder) in [
+        (
+            "Vollzug zurückgenommen",
+            "abloesung",
+            "abloesung_faellig",
+            s,
+            (
+                "POST",
+                format!("reliefs/{s}/execution"),
+                Some(json!({"abloeser_ids": [abloeser]})),
+            ),
+            ("POST", format!("reliefs/{s}/execution/undo"), None),
+        ),
+        (
+            "herab- und heraufgestuft",
+            "meldung",
+            "sofortmeldung",
+            herab,
+            (
+                "PATCH",
+                format!("reports/{herab}"),
+                Some(json!({"meldungsart": "sonstige", "prioritaet": "normal"})),
+            ),
+            (
+                "PATCH",
+                format!("reports/{herab}"),
+                Some(json!({"meldungsart": "sofortmeldung"})),
+            ),
+        ),
+        (
+            "Status zurück",
+            "meldung",
+            "sofortmeldung",
+            zurueck,
+            (
+                "POST",
+                format!("reports/{zurueck}/status"),
+                Some(json!({"status": "erledigt"})),
+            ),
+            (
+                "POST",
+                format!("reports/{zurueck}/status"),
+                Some(json!({"status": "in_bearbeitung"})),
+            ),
+        ),
+    ] {
+        let annas = alarm_von(&w, art, bezug, w.anna).await.0;
+        gesehen(&w, &w.anna_cookie, annas).await;
+        let vorher = alarme(&w, art, bezug).await;
+        senden(&w, name, weg.0, &weg.1, weg.2.as_ref()).await;
+        assert!(erledigt(&alarme(&w, art, bezug).await), "{name}");
+
+        let mut rx = w.live.abonniere(w.einsatz);
+        senden(&w, name, wieder.0, &wieder.1, wieder.2.as_ref()).await;
+        takt(&w, Utc::now()).await;
+        assert_eq!(alarme(&w, art, bezug).await, vorher, "{name}");
+        assert!(gerufen(&mut rx).is_empty(), "{name}");
+
+        w.uebernommen(&w.anna_cookie, typ, bezug).await;
+        ablauf::rufe_wieder(&w.pool, &w.live, Utc::now() + Duration::minutes(16)).await;
+        assert_eq!(gerufen(&mut rx).len(), vorher.len(), "{name}");
+    }
+}
+
+/// Der gebündelte Alarm eines Wechselzeitpunkts folgt der letzten seiner Schichten hin und zurück.
+#[tokio::test]
+async fn gebuendelter_wechsel_wird_wieder_offen() {
+    let w = welt().await;
+    let beginn = vor(300);
+    let s = faellige_schicht(&w, "Florian 1", beginn).await;
+    sqlx::query("UPDATE einsatz_abloesung SET faellig_laut_plan = 1")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    takt(&w, Utc::now()).await;
+    let minute = (beginn + Duration::minutes(240)).timestamp() / 60;
+    for (status, besteht) in [("beendet", false), ("laufend", true)] {
+        sqlx::query("UPDATE einsatz_abloesung SET status = ? WHERE id = ?")
+            .bind(status)
+            .bind(s)
+            .execute(&w.pool)
+            .await
+            .unwrap();
+        let mut conn = w.pool.acquire().await.unwrap();
+        let typ = UebernahmeBezugTyp::Abloesung;
+        alarm::reconcile_tx(&mut conn, w.einsatz, typ, s, &zeit::jetzt())
+            .await
+            .unwrap();
+        drop(conn);
+        let zeilen = alarme(&w, "abloesung_faellig", minute).await;
+        assert!(!zeilen.is_empty());
+        assert_eq!(offen(&zeilen), besteht, "{status}: {zeilen:?}");
+    }
+}
+
+/// SQLite kann die Kennung einer gelöschten Schicht neu vergeben: deren Alarm lebt nicht auf.
+#[tokio::test]
+async fn neue_schicht_belebt_keinen_alarm_der_geloeschten() {
+    let w = welt().await;
+    let s = faellige_schicht(&w, "Florian 1", vor(300)).await;
+    let gestern = zeit::formatiere_utc(vor(24 * 60));
+    sqlx::query(
+        "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
+             erstellt_at, erledigt_at) \
+         VALUES (?1, ?2, 'abloesung_faellig', 'alarm', 'abloesung', ?3, ?4, ?4)",
+    )
+    .bind(w.einsatz)
+    .bind(w.anna)
+    .bind(s)
+    .bind(gestern)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    let abloeser = einheit_bilden(&w.app, &w.admin, w.einsatz, "Florian 9").await;
+    let plan = json!({"abloeser_ids": [abloeser]});
+    let pfad = format!("reliefs/{s}");
+    senden(&w, "planen", "PATCH", &pfad, Some(&plan)).await;
+    assert!(erledigt(&alarme(&w, "abloesung_faellig", s).await));
+}
+
+/// Meldet sich dieselbe Sache neu, löst die neue Zeile die alte ab: je Empfänger ruft eine.
+#[tokio::test]
+async fn neuer_alarm_loest_den_alten_ab() {
+    let w = welt().await;
+    let p = w.person().await;
+    for status in ["betroffen", "vermisst"] {
+        let s = json!({"status": status});
+        let pfad = format!("persons/{p}/status");
+        senden(&w, status, "POST", &pfad, Some(&s)).await;
+    }
+    let m = sofortmeldung(&w).await;
+    takt(&w, Utc::now() + Duration::minutes(61)).await;
+
+    for (typ, bezug) in [("person", p), ("meldung", m)] {
+        let zeilen: Vec<Zeile> = sqlx::query_as(
+            "SELECT id, benutzer_id, quittiert_at, erledigt_at FROM benachrichtigung \
+             WHERE bezug_typ = ? AND bezug_id = ? AND stufe = 'alarm' ORDER BY id",
+        )
+        .bind(typ)
+        .bind(bezug)
+        .fetch_all(&w.pool)
+        .await
+        .unwrap();
+        // Die jüngste Zeile jedes Empfängers.
+        let mut juengste: Vec<(i64, i64)> = Vec::new();
+        for z in &zeilen {
+            juengste.retain(|(b, _)| *b != z.1);
+            juengste.push((z.1, z.0));
+        }
+        juengste.sort_unstable();
+        assert!(zeilen.len() > juengste.len(), "{typ}: {zeilen:?}");
+        let mut offene: Vec<(i64, i64)> = zeilen
+            .iter()
+            .filter(|z| z.3.is_none())
+            .map(|z| (z.1, z.0))
+            .collect();
+        offene.sort_unstable();
+        assert_eq!(offene, juengste, "{typ}: {zeilen:?}");
+
+        w.uebernommen(&w.anna_cookie, typ, bezug).await;
+        let mut rx = w.live.abonniere(w.einsatz);
+        ablauf::rufe_wieder(&w.pool, &w.live, Utc::now() + Duration::minutes(16)).await;
+        assert_eq!(gerufen(&mut rx), juengste, "{typ}");
+    }
 }
 
 /// Alle Schreibwege, die als Handlung zählen, je an einem eigenen Bezug, der so steht, dass der
@@ -747,6 +1157,12 @@ async fn wege(w: &Welt) -> Vec<Weg> {
             json!({"task_id": w.auftrag(e).await.0}),
         ),
         ("als_lagerelevant", "POST", "/situation-relevant", json!({})),
+        (
+            "korrigieren",
+            "PATCH",
+            "",
+            json!({"prioritaet": "dringend"}),
+        ),
     ] {
         let (m, _) = w.meldung().await;
         let pfad = format!("reports/{m}{rest}");
@@ -755,6 +1171,11 @@ async fn wege(w: &Welt) -> Vec<Weg> {
     let m = sofortmeldung(w).await;
     let pfad = format!("reports/{m}/confirm");
     wege.push(("bestaetige_tx", "meldung", m, "POST", pfad, None));
+    let (m, _) = w.meldung().await;
+    let pfad = format!("reports/{m}/task");
+    let auftrag = json!({"task_id": w.auftrag(e).await.0});
+    senden(w, "verknüpfen", "PUT", &pfad, Some(&auftrag)).await;
+    wege.push(("loese_auftrag_tx", "meldung", m, "DELETE", pfad, None));
 
     let in_arbeit = json!({"status": "in_arbeit"});
     let vollzogen = json!({"status": "vollzogen", "vollzugsmeldung": "Fertig"});
@@ -834,6 +1255,13 @@ async fn wege(w: &Welt) -> Vec<Weg> {
     let plan = Some(json!({"abloeser_ids": [abloeser]}));
     let pfad = format!("reliefs/{s}/execution");
     wege.push(("vollziehen_tx", "abloesung", s, "POST", pfad, plan));
+    let s = w.abloesung("Florian 4").await;
+    let abloeser = einheit_bilden(&w.app, &w.admin, e, "Florian 5").await;
+    let plan = json!({"abloeser_ids": [abloeser]});
+    let pfad = format!("reliefs/{s}/execution");
+    senden(w, "Vollzug", "POST", &pfad, Some(&plan)).await;
+    let pfad = format!("{pfad}/undo");
+    wege.push(("zuruecknehmen", "abloesung", s, "POST", pfad, None));
 
     let p = w.person().await;
     let feld = Some(json!({"vorname": "Kim"}));
@@ -843,7 +1271,112 @@ async fn wege(w: &Welt) -> Vec<Weg> {
     let gefunden = Some(json!({"status": "betroffen"}));
     let pfad = format!("persons/{p}/status");
     wege.push(("wechsle_status_tx", "person", p, "POST", pfad, gefunden));
-    assert_eq!(wege.len(), 16);
+    wege.extend(wege_im_verlauf(w).await);
+    assert_eq!(wege.len(), 38);
+    wege
+}
+
+/// Die Wege, die an einer Person anhängen statt sie selbst zu ändern.
+async fn wege_im_verlauf(w: &Welt) -> Vec<Weg> {
+    let e = w.einsatz;
+    let mut wege: Vec<Weg> = Vec::new();
+    let massnahme = json!({"art": "zugang"});
+    let verletzung = json!({"ansicht": "vorn", "region": "thorax", "art": "wunde_blutung"});
+    for (name, rest, body) in [
+        ("sichtung", "triage", json!({"kategorie": "sk2"})),
+        (
+            "verbleib",
+            "whereabouts",
+            json!({"art": "transport", "ziel": "Klinik"}),
+        ),
+        ("notiz", "notes", json!({"text": "Ansprechbar"})),
+        ("transport", "transport", json!({"prioritaet": "normal"})),
+        ("anlass", "reason", json!({"anlass": "verletzung"})),
+        ("massnahme", "interventions", massnahme.clone()),
+        ("verletzung", "injuries", verletzung.clone()),
+    ] {
+        let p = person_anlegen(&w.app, &w.admin, e, "{}").await;
+        let pfad = format!("persons/{p}/{rest}");
+        wege.push((name, "person", p, "POST", pfad, Some(body)));
+    }
+    for (name, rest, body) in [
+        ("massnahme_aufheben", "interventions", massnahme),
+        ("verletzung_aufheben", "injuries", verletzung),
+    ] {
+        let p = person_anlegen(&w.app, &w.admin, e, "{}").await;
+        let pfad = format!("persons/{p}/{rest}");
+        let i = id(&senden(w, name, "POST", &pfad, Some(&body)).await);
+        let pfad = format!("{pfad}/{i}/void");
+        wege.push((name, "person", p, "POST", pfad, None));
+    }
+
+    // Der Abgleich betrifft beide Personen.
+    let mut paare = Vec::new();
+    for _ in 0..5 {
+        let g = person_anlegen(&w.app, &w.admin, e, r#"{"status":"betroffen"}"#).await;
+        paare.push((w.person().await, g));
+    }
+    let gefunden = |g: i64| Some(json!({"gefunden_person_id": g}));
+    let (p, g) = paare[0];
+    let pfad = format!("persons/{p}/matches");
+    wege.push(("abgleich_vermisst", "person", p, "POST", pfad, gefunden(g)));
+    let (p, g) = paare[1];
+    let pfad = format!("persons/{p}/matches");
+    wege.push(("abgleich_gefunden", "person", g, "POST", pfad, gefunden(g)));
+    for (nr, name, an_gefundener, entscheidung) in [
+        (2, "verwerfen_vermisst", false, "verworfen"),
+        (3, "verwerfen_gefunden", true, "verworfen"),
+        (4, "bestaetigen_vermisst", false, "bestaetigt"),
+    ] {
+        let (p, g) = paare[nr];
+        let pfad = format!("persons/{p}/matches");
+        let a = id(&senden(w, name, "POST", &pfad, gefunden(g).as_ref()).await);
+        let body = Some(json!({"entscheidung": entscheidung}));
+        let bezug = if an_gefundener { g } else { p };
+        let pfad = format!("{pfad}/{a}/decision");
+        wege.push((name, "person", bezug, "POST", pfad, body));
+    }
+
+    let p = person_anlegen(&w.app, &w.admin, e, "{}").await;
+    let pfad = format!("persons/{p}/attachments");
+    wege.push(("anhang_ablegen", "person", p, UPLOAD, pfad, None));
+    let p = person_anlegen(&w.app, &w.admin, e, "{}").await;
+    let pfad = format!("persons/{p}/attachments");
+    let i = id(&senden(w, "Anhang", UPLOAD, &pfad, None).await);
+    let pfad = format!("{pfad}/{i}");
+    wege.push(("anhang_entfernen", "person", p, "DELETE", pfad, None));
+
+    let bhp = json!({"typ": "behandlungsplatz", "bezeichnung": "BHP 50"});
+    let uhs = id(&w.anlegen(e, "uhs", bhp).await);
+    let aktiv = json!({"status": "aktiv"});
+    let pfad = format!("uhs/{uhs}/status");
+    senden(w, "UHS", "POST", &pfad, Some(&aktiv)).await;
+    let eintritt = json!({"art": "eintritt", "uhs_id": uhs});
+    let p = person_anlegen(&w.app, &w.admin, e, "{}").await;
+    let pfad = format!("persons/{p}/uhs-occupancy");
+    let body = Some(eintritt.clone());
+    wege.push(("uhs_belegung", "person", p, "POST", pfad, body));
+    let p = person_anlegen(&w.app, &w.admin, e, "{}").await;
+    let pfad = format!("persons/{p}/uhs-occupancy");
+    senden(w, "Eintritt", "POST", &pfad, Some(&eintritt)).await;
+    let austritt = json!({"art": "austritt"});
+    let b = id(&senden(w, "Austritt", "POST", &pfad, Some(&austritt)).await);
+    let pfad = format!("{pfad}/{b}/undo");
+    wege.push(("uhs_austritt_zurueck", "person", p, "POST", pfad, None));
+
+    let halle = json!({"bezeichnung": "Turnhalle", "art": "notunterkunft",
+        "kapazitaet_personen": 50, "belegungsart": "gezaehlt"});
+    let stelle = id(&w.anlegen(e, "care/positions", halle).await);
+    let familie = json!({"personen": [
+        {"name": "Weber", "vorname": "Anna", "kostform": "normal"},
+        {"name": "Weber", "vorname": "Tom", "kostform": "normal"},
+    ]});
+    let pfad = format!("care/positions/{stelle}/registrations");
+    let v = senden(w, "Haushalt", "POST", &pfad, Some(&familie)).await;
+    let p = id(&v["personen"][1]);
+    let pfad = format!("care/positions/{stelle}/persons/{p}/household");
+    let neu = Some(json!({"neuer_haushalt": true}));
+    wege.push(("haushalt_aendern_tx", "person", p, "PUT", pfad, neu));
     wege
 }
 
@@ -860,15 +1393,15 @@ async fn frist_nach_weg(w: &Welt, weg: &Weg, minuten: i64) -> (String, String) {
 #[tokio::test]
 async fn handlung_setzt_die_frist_neu() {
     let w = welt().await;
+    let mut ohne_neue_frist = Vec::new();
     for weg in wege(&w).await {
         let (_, frist) = frist_nach_weg(&w, &weg, 2).await;
         let ab_jetzt = zeit::parse_utc(&frist).unwrap() - Utc::now();
-        assert!(
-            (ab_jetzt - Duration::minutes(15)).num_seconds().abs() <= 5,
-            "{}: {ab_jetzt}",
-            weg.0
-        );
+        if (ab_jetzt - Duration::minutes(15)).num_seconds().abs() > 5 {
+            ohne_neue_frist.push(weg.0);
+        }
     }
+    assert!(ohne_neue_frist.is_empty(), "{ohne_neue_frist:?}");
 }
 
 #[tokio::test]
@@ -895,4 +1428,41 @@ async fn handlung_belebt_keine_abgelaufene_uebernahme() {
     );
     let (vorher, frist) = frist_nach_weg(&w, &weg, -1).await;
     assert_eq!(frist, vorher);
+}
+
+/// Ein Aufruf, der nichts ändert, ist keine Handlung: derselbe Status, derselbe Lage-Text, eine
+/// noch einmal übertragene Notiz.
+#[tokio::test]
+async fn aufruf_ohne_aenderung_verlaengert_nicht() {
+    let w = welt().await;
+    let (status, _) = w.meldung().await;
+    let (lage, _) = w.meldung().await;
+    let p = w.person().await;
+    let notiz = json!({"text": "Ansprechbar", "client_id": "notiz-1"});
+    let mut verlaengert = Vec::new();
+    for (name, typ, bezug, pfad, body) in [
+        (
+            "setze_status",
+            "meldung",
+            status,
+            format!("reports/{status}/status"),
+            json!({"status": "gesichtet"}),
+        ),
+        (
+            "als_lagerelevant",
+            "meldung",
+            lage,
+            format!("reports/{lage}/situation-relevant"),
+            json!({}),
+        ),
+        ("notiz", "person", p, format!("persons/{p}/notes"), notiz),
+    ] {
+        senden(&w, name, "POST", &pfad, Some(&body)).await;
+        let weg: Weg = (name, typ, bezug, "POST", pfad, Some(body));
+        let (vorher, frist) = frist_nach_weg(&w, &weg, 2).await;
+        if frist != vorher {
+            verlaengert.push(name);
+        }
+    }
+    assert!(verlaengert.is_empty(), "{verlaengert:?}");
 }

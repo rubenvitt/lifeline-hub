@@ -4727,6 +4727,13 @@
           "erstellt_at": {
             "type": "string"
           },
+          "gerufen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zeitpunkt des letzten Wiederrufs, wie im Ereignis ([`BenachrichtigungEreignis`])."
+          },
           "id": {
             "type": "integer",
             "format": "int64"
@@ -4882,6 +4889,13 @@
             ],
             "format": "int64",
             "description": "„Alle gelesen“ (LLH-1143, design.md D4): der Empfänger hat seine Eingänge dieses Einsatzes\nbis einschließlich dieser Kennung gelesen. Steht nur am Quittier-Ereignis von\n`POST …/notifications/read`; die übrigen Felder nennen die jüngste davon, ein\nälterer Client liest es als deren Einzelquittung."
+          },
+          "gerufen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2661); fehlt beim ersten Ruf. Der Client\nerkennt daran einen neuen Ruf an einem Alarm, den er schon ausgeblendet hat."
           },
           "quittiert": {
             "type": "boolean",

@@ -1533,11 +1533,11 @@ sequenceDiagram
     FE->>BE: etwa Meldung bestätigen, Auftrag in Bearbeitung
     BE->>U: record_handlung_tx (in derselben Transaktion)
     U->>U: touch_tx: frist_at mindestens jetzt + 15 min
-    U->>N: alarm::reconcile_tx: Ursache weg, dann erledigt_at an allen Zeilen
+    U->>N: alarm::reconcile_tx: Ursache weg, dann erledigt_at an allen Zeilen, zurück, dann wieder leer
   end
   S->>U: ablauf::rufe_wieder
   U->>U: frist_at vorbei: beendet_at, Bearbeiter der offenen Meldung leeren
-  U->>N: alarm::reconcile_tx, danach reopen_tx: quittiert_at = NULL, wo nicht erledigt
+  U->>N: alarm::reconcile_tx, danach reopen_tx: quittiert_at = NULL und gerufen_at = jetzt, wo nicht erledigt
   U-->>FE: Ereignis des Bezugs, dann je Empfänger benachrichtigung (publish_wieder)
   FE->>N: GET /api/notifications/{id}
   FE->>FE: Alarm steht wieder in der Zone, mit Ton
@@ -1546,9 +1546,16 @@ sequenceDiagram
 - **Gesehen und erledigt sind zweierlei:** `quittiert_at` setzt jeder für sich, `erledigt_at` nur der
   Server, wenn der Anlass für alle vorbei ist. Ob die Ursache eines Alarms noch besteht, sagt das
   Fachmodul (`has_alarm_ursache_tx` in Meldung, Auftrag, Ablösung und Person).
+- Kehrt die Ursache zurück (Vollzug zurückgenommen, Meldung wieder „sofort“ oder nicht mehr
+  erledigt), ist derselbe Alarm wieder offen, ohne zu rufen. Meldet sich die Sache neu, löst die
+  neue Zeile die alte ab: je Empfänger und Sache ruft höchstens eine.
+- `gerufen_at` hält den letzten Wiederruf. Nachgereicht (12 h) und aufgeräumt (24 h) wird ab ihm;
+  ein nicht erledigter Alarm bleibt stehen, solange der Einsatz läuft und hier geführt wird. Am
+  neueren `gerufen_at` erkennt der Browser auch, dass ein mit ✕ ausgeblendeter Alarm wieder ruft.
 - Ist die Ursache weg, endet die Übernahme still mit ihrer Frist. Der Ablauf steht nicht im ETB:
   dort stehen nur Handlungen von Menschen.
 - „Ruft wieder“ geht nur an offene Browser, nicht als neuer Push an Browser, iOS oder Android.
-- Der Takt fasst nur laufende Einsätze an, die diese Instanz führt; am Spiegel ruft er nicht.
+- Der Takt fasst nur laufende Einsätze an, die diese Instanz führt; am Spiegel ruft er nicht. Eine
+  Übernahme, an der er scheitert, hält die übrigen nicht auf.
 - Regeln: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Benachrichtigungen“. Nachweis
   `tests/uebernahme_ablauf.rs`.

@@ -1598,8 +1598,11 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   Geheimnisse. `einsatz_id` ist auf dem Wire Pflichtfeld und darf `null` sein; jeder Leser
   beachtet den Ort.
 - Ein Fehler in `melden` lässt die committete Anfrage nicht scheitern (geloggt). Aufräumen
-  (quittiert 24 h nach der Quittung, offen 24 h nach dem Entstehen; nachgereicht wird nur 12 h)
-  läuft im Erinnerungs-Scheduler; mit dem Einsatz fallen die Zeilen per `ON DELETE CASCADE`.
+  (quittiert 24 h nach der Quittung, offen 24 h nach dem letzten Ruf; nachgereicht wird nur 12 h
+  ab ihm, `COALESCE(gerufen_at, erstellt_at)`) läuft im Erinnerungs-Scheduler; mit dem Einsatz
+  fallen die Zeilen per `ON DELETE CASCADE`. Ein nicht erledigter Alarm an Meldung, Auftrag,
+  Ablösung oder Person bleibt stehen, solange der Einsatz läuft und hier geführt wird
+  (`spiegel_filter::laeuft_hier`, wie im Takt der Übernahmen, LLH-2661): er kann wieder rufen.
   Nachweis `tests/benachrichtigung.rs`.
 - **Drei Stufen, still ist eine gelesene Zeile** (LLH-1143, Entwurf
   `/mnt/project-files/llh-1022/llh-1143/design.md`, D1–D4): `hinweis` ist die Stufe Eingang.
@@ -1623,15 +1626,23 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   nie erledigt; ihn quittiert jeder selbst.
 - **`quittiert_at` heißt gesehen, `erledigt_at` heißt für alle vorbei** (LLH-2661): eigenes
   Quittieren setzt `erledigt_at` nie. `erledigen` und `umadressieren` setzen es mit, auch an schon
-  gesehenen Zeilen (`repo::settle_for_all`). An Alarmen setzt es nur `alarm::reconcile_tx`, in der
-  Transaktion, die den Stand geändert hat, ohne Quittung und ohne Ereignis; ob die Ursache noch
-  besteht, sagt `has_alarm_ursache_tx` des Fachmoduls. Ein neuer Weg, der eine solche Ursache
-  beendet (Meldung, Auftrag, Ablösung, Person), ruft es.
+  gesehenen Zeilen (`repo::settle_for_all`). An Alarmen gleicht es nur `alarm::reconcile_tx` ab, in
+  der Transaktion, die den Stand geändert hat, ohne Quittung und ohne Ereignis: Ursache weg, dann
+  erledigt; Ursache zurück, dann ist die jüngste Alarmzeile jedes Empfängers wieder offen, ohne zu
+  rufen. Ob sie besteht, sagt `has_alarm_ursache_tx` des Fachmoduls. Ein neuer Weg, der eine solche
+  Ursache beendet oder zurückbringt (Meldung, Auftrag, Ablösung, Person), ruft es.
+- **Je Empfänger und Sache höchstens eine offene Alarmzeile** (LLH-2661): eine neue löst in
+  `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst), sonst riefen
+  nach dem Ablauf beide.
 - **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2661), am Ende ihres
   Schreibwegs in derselben Transaktion: es setzt die Frist einer Übernahme neu und schließt
-  `alarm::reconcile_tx` ein. Nicht bei einem Aufruf ohne Änderung und nicht für den Server selbst
-  (`setze_eskaliert`). Läuft die Frist ab, ruft der Takt wieder (`uebernahme::ablauf`), zugestellt
-  nur über `benachrichtigung::publish_wieder`: Live-Ereignis, kein neuer Push. Nachweis
+  `alarm::reconcile_tx` ein. Dazu zählt, was im Verlauf der Sache steht (Notiz, Anhang, Sichtung,
+  Abgleich …; an der Person über `person::repo::record_handlung_tx`). Nicht bei einem Aufruf ohne
+  Änderung, einer erneuten Übertragung (`client_id`) und nicht für den Server selbst
+  (`setze_eskaliert`). Läuft die Frist ab, ruft der Takt wieder (`uebernahme::ablauf`, je Übernahme
+  isoliert) und schreibt `gerufen_at`; zugestellt nur über `benachrichtigung::publish_wieder`:
+  Live-Ereignis, kein neuer Push. Der Browser zeigt ihn auch nach „Gelesen“ und nach ✕ wieder, wenn
+  `gerufen_at` jünger ist als der ausgeblendete Ruf und `erledigt_at` leer. Nachweis
   `tests/uebernahme_ablauf.rs`, Schreibweg-Tabelle `wege`.
 - **Neu adressiert nur über `benachrichtigung::umadressieren`** (LLH-1381): ändert sich, wer
   gemeint ist (korrigierte Empfängerfunktion), löst es den neuen Anlass über

@@ -396,6 +396,21 @@ pub(crate) async fn has_alarm_ursache_tx(
     .await?)
 }
 
+/// Ab wann ein Alarm unter der Kennung der Schicht zu ihr gehört: ab ihrer Anlage, denn SQLite kann
+/// die Kennung einer gelöschten neu vergeben. `None`, wenn sie sich gebündelt laut Plan meldet
+/// ([`load_wechselminute`]).
+pub(crate) async fn load_alarm_seit_tx(
+    conn: &mut SqliteConnection,
+    id: i64,
+) -> Result<Option<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT angelegt_at FROM einsatz_abloesung WHERE id = ? AND faellig_laut_plan = 0",
+    )
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
 /// Der Wechselzeitpunkt einer Schicht, die laut Plan fällig ist (LLH-1555 Welle 3), in Minuten
 /// seit 1970: der Bezug `schichtplan_wechsel`, unter dem sich alle Schichten dieses Zeitpunkts
 /// gebündelt melden. `None` für eine Schicht nach Rangfolge oder eine, die nicht mehr läuft.

@@ -37,6 +37,17 @@ export function vergissQuittiert(id: number): void {
   gezeigt.delete(id);
 }
 
+/**
+ * Der jüngste Ruf je Alarm (`gerufen_at`, LLH-2661), den dieser Tab kennt; ohne Eintrag blieb es
+ * beim ersten.
+ */
+const letzterRuf = new Map<number, string>();
+
+/** Merkt sich den Ruf eines Ereignisses oder einer Zeile; ein älterer ändert nichts. */
+export function merkeRuf(id: number, gerufenAt: string | null | undefined): void {
+  if (gerufenAt && gerufenAt > (letzterRuf.get(id) ?? '')) letzterRuf.set(id, gerufenAt);
+}
+
 /** Was der Verlauf „Eingänge“ zu einer Benachrichtigung zeigt (LLH-1737). */
 export type VerlaufInhalt = { titel: string; detail?: string | null };
 /**
@@ -51,17 +62,24 @@ export const verlaufInhalt = new Map<number, VerlaufInhalt | null>();
  */
 export const AUSGEBLENDET_SCHLUESSEL = 'lfh:alarm:ausgeblendet';
 
-function ausgeblendetLesen(): Set<number> {
+/** Je Kennung der Ruf, dem das Ausblenden galt; leer: der erste. */
+type Ausgeblendet = Map<number, string>;
+
+/** Im Speicher steht je Eintrag die Kennung allein oder, nach einem Wiederruf, mit ihm. */
+function eintragLesen(wert: unknown): [number, string][] {
+  const [id, ruf] = Array.isArray(wert) ? (wert as unknown[]) : [wert, ''];
+  return Number.isInteger(id) && typeof ruf === 'string' ? [[id as number, ruf]] : [];
+}
+
+function ausgeblendetLesen(): Ausgeblendet {
   try {
     const roh = globalThis.sessionStorage?.getItem(AUSGEBLENDET_SCHLUESSEL);
-    if (!roh) return new Set();
+    if (!roh) return new Map();
     const werte: unknown = JSON.parse(roh);
-    return new Set(
-      Array.isArray(werte) ? werte.filter((w): w is number => Number.isInteger(w)) : [],
-    );
+    return new Map(Array.isArray(werte) ? werte.flatMap(eintragLesen) : []);
   } catch {
     // Kein Speicher oder kaputter Wert: dann ist nichts ausgeblendet.
-    return new Set();
+    return new Map();
   }
 }
 
@@ -69,6 +87,8 @@ function ausgeblendetLesen(): Set<number> {
  * Mit ✕ weggeräumt, ohne zu quittieren (LLH-1736, Spec `benachrichtigungen`, „Ausblenden quittiert
  * nicht“, design.md D4): erscheint in diesem Tab nicht wieder, auch nicht beim Nachreichen oder
  * nach dem Neuladen. Andere Tabs und Geräte zeigen sie weiter; der Verlauf nennt sie unter „Neu“.
+ * Es gilt dem Ruf, der dastand: ruft der Alarm danach wieder, erscheint er
+ * ({@link ruftNachAusblenden}).
  */
 const ausgeblendet = ausgeblendetLesen();
 
@@ -78,7 +98,7 @@ function ausgeblendetSchreiben(): void {
     else
       globalThis.sessionStorage?.setItem(
         AUSGEBLENDET_SCHLUESSEL,
-        JSON.stringify([...ausgeblendet]),
+        JSON.stringify([...ausgeblendet].map(([id, ruf]) => (ruf ? [id, ruf] : id))),
       );
   } catch {
     /* sessionStorage nicht verfügbar — dann gilt es bis zum Neuladen */
@@ -88,7 +108,7 @@ function ausgeblendetSchreiben(): void {
 /** Blendet eine Benachrichtigung in diesem Tab aus. Erst merken, dann schreiben. */
 export function blendeAus(id: number): void {
   if (ausgeblendet.has(id)) return;
-  ausgeblendet.add(id);
+  ausgeblendet.set(id, letzterRuf.get(id) ?? '');
   ausgeblendetSchreiben();
 }
 
@@ -96,7 +116,16 @@ export function istAusgeblendet(id: number): boolean {
   return ausgeblendet.has(id);
 }
 
-/** Quittiert: das Merken ist erledigt, die Benachrichtigung kommt ohnehin nicht wieder. */
+/**
+ * Hat der ausgeblendete Alarm danach noch einmal gerufen? Ein nachgespieltes Ereignis und das
+ * Nachreichen desselben Rufs nicht.
+ */
+export function ruftNachAusblenden(id: number, gerufenAt: string | null | undefined): boolean {
+  const ruf = ausgeblendet.get(id);
+  return ruf != null && !!gerufenAt && gerufenAt > ruf;
+}
+
+/** Quittiert oder neu gerufen: das Merken ist erledigt. */
 export function vergissAusgeblendet(id: number): void {
   if (!ausgeblendet.delete(id)) return;
   ausgeblendetSchreiben();
@@ -105,6 +134,7 @@ export function vergissAusgeblendet(id: number): void {
 /** Ausgang (`offline/geraetRaeumung.ts`): der nächste Benutzer im Tab beginnt ohne. */
 export function ausgeblendetRaeumen(): void {
   ausgeblendet.clear();
+  letzterRuf.clear();
   try {
     globalThis.sessionStorage?.removeItem(AUSGEBLENDET_SCHLUESSEL);
   } catch {

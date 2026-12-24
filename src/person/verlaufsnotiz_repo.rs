@@ -75,6 +75,7 @@ pub async fn anlegen_tx(
     .bind(neu.client_id)
     .fetch_one(&mut *conn)
     .await?;
+    super::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
     sqlx::query_as::<_, NotizAnzeige>(sqlx::AssertSqlSafe(format!("{SELECT_NOTIZ} WHERE id = ?")))
         .bind(id)
         .fetch_one(&mut *conn)

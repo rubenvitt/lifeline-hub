@@ -588,6 +588,10 @@ pub struct BenachrichtigungEreignis {
     /// älterer Client liest es als deren Einzelquittung.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gelesen_bis: Option<i64>,
+    /// Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2661); fehlt beim ersten Ruf. Der Client
+    /// erkennt daran einen neuen Ruf an einem Alarm, den er schon ausgeblendet hat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gerufen_at: Option<String>,
 }
 
 /// Der Verlauf eines Einsatzes für den Knopf „Eingänge“ (LLH-1143, design.md D3): die jüngsten
@@ -622,6 +626,9 @@ pub struct BenachrichtigungAnzeige {
     /// ([`alarm`]). Fehlt, solange er besteht, auch wenn der Empfänger sie gesehen hat.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub erledigt_at: Option<String>,
+    /// Zeitpunkt des letzten Wiederrufs, wie im Ereignis ([`BenachrichtigungEreignis`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gerufen_at: Option<String>,
     /// Überschrift je Art, etwa „Neuer Auftrag“.
     pub titel: String,
     /// Kennung des Bezugs ohne Inhalte Betroffener, etwa „Auftrag #12“; fehlt, wo es keine gibt.
@@ -827,6 +834,7 @@ async fn ausliefern(
                     bezug_id: anlass.bezug.id,
                     quittiert: false,
                     gelesen_bis: None,
+                    gerufen_at: None,
                 },
             )
         })
@@ -964,6 +972,7 @@ fn ereignis_der_zeile(z: &repo::Zeile, quittiert: bool) -> BenachrichtigungEreig
         bezug_id: z.bezug_id,
         quittiert,
         gelesen_bis: None,
+        gerufen_at: z.gerufen_at.clone(),
     }
 }
 
@@ -1088,6 +1097,7 @@ pub async fn gelesen_bis(
             bezug_id: j.bezug_id,
             quittiert: true,
             gelesen_bis: Some(bis_id),
+            gerufen_at: None,
         };
         zustellen(
             live,
@@ -1120,8 +1130,8 @@ pub fn zustellen(
 }
 
 /// Ruft Alarme wieder, die nach dem Ende einer Übernahme noch bestehen
-/// ([`crate::uebernahme::ablauf`]): je Zeile dasselbe Ereignis wie beim ersten Mal, an ihren
-/// Empfänger. Nur im offenen Browser, nicht als Push an Browser, iOS oder Android: das Telefon hat
+/// ([`crate::uebernahme::ablauf`]): je Zeile dasselbe Ereignis wie beim ersten Mal, mit
+/// `gerufen_at`, an ihren Empfänger. Nur im offenen Browser, nicht als Push an Browser, iOS oder Android: das Telefon hat
 /// schon einmal gerufen (Entscheidung zum Plan Lebenslinie, F7).
 pub fn publish_wieder(live: &LiveHub, org_id: i64, einsatz_id: i64, zeilen: &[repo::Zeile]) {
     // Eine Nachricht je Art, nicht je Empfänger: ein Platz im Ring wie bei `melden`.

@@ -365,6 +365,7 @@ fn jede_tabellenspalte_der_benachrichtigung_ist_retain() {
         "erstellt_at",
         "quittiert_at",
         "erledigt_at",
+        "gerufen_at",
         "einheit_id",
     ] {
         assert!(

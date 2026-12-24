@@ -33,12 +33,15 @@ import {
   zielVon,
 } from './benachrichtigungKatalog';
 import {
+  blendeAus,
   gezeigt,
   inArbeit,
   istAusgeblendet,
   kannWiederRufen,
+  merkeRuf,
   merkeServerQuittiert,
   quittiert,
+  ruftNachAusblenden,
   vergissAusgeblendet,
   vergissQuittiert,
 } from './benachrichtigungGedaechtnis';
@@ -136,6 +139,12 @@ async function merkeVorgemerkteQuittierungen(benutzerId: number | undefined): Pr
     if (aktion.art === 'benachrichtigung_quittiert')
       quittiert.add(aktion.daten.benachrichtigung_id);
   }
+}
+
+/** Der ausgeblendete Alarm hat wieder gerufen: er zählt als neu, mit Ton. */
+function zeigeNachAusblenden(id: number): void {
+  vergissAusgeblendet(id);
+  gezeigt.delete(id);
 }
 
 type Bezug = Pick<BenachrichtigungEreignis, 'art' | 'einsatz_id'>;
@@ -255,7 +264,8 @@ function eingangVon(
  * den Eintrag in der Alarmzone (LLH-1735) und spielt den Ton der Stufe; das Quittier-Ereignis nimmt ihn
  * weg. Eine fremde oder aufgeräumte Benachrichtigung (4xx) bleibt still. Ein quittierter Alarm, den
  * der Server wieder offen meldet, ruft wieder (LLH-2661, `src/uebernahme/ablauf.rs`), live wie beim
- * Nachreichen.
+ * Nachreichen; ebenso ein mit ✕ ausgeblendeter, der danach noch einmal gerufen hat. Ist er für alle
+ * erledigt (`erledigt_at`), ruft er nicht mehr.
  *
  * Nachreichen beim Mount (Öffnen eines Einsatzes, Org-Layout) und auf Bitte des Stroms (`lagged`,
  * Neuaufbau): die offene Liste, älteste zuerst, damit die jüngste einzeln stehen bleibt; mit
@@ -290,7 +300,7 @@ export function useBenachrichtigungen(
       return zeitKurz(a.erstellt_at, konvRef.current) || null;
     };
 
-    // Ausgeblendet (LLH-1736): kommt in diesem Tab nicht wieder, bis sie quittiert ist.
+    // Ausgeblendet (LLH-1736): kommt in diesem Tab nicht wieder, bis sie quittiert ist oder ruft.
     const frei = (id: number) =>
       !istAusgeblendet(id) && !inArbeit.has(id) && !toasts.zeigt(id) && !eingang?.zeigt(id);
     const unbekannt = (id: number) => !quittiert.has(id) && frei(id);
@@ -315,6 +325,9 @@ export function useBenachrichtigungen(
       }
       // Ruft vielleicht wieder; ein nachgespieltes altes Ereignis sieht genauso aus. Der Text vom
       // Server entscheidet es, und eine Quittung bis dahin merkt sich das Gedächtnis neu.
+      const warAusgeblendet = e.stufe === 'alarm' && ruftNachAusblenden(id, e.gerufen_at);
+      merkeRuf(id, e.gerufen_at);
+      if (warAusgeblendet) zeigeNachAusblenden(id);
       const wieder = e.stufe === 'alarm' && kannWiederRufen(id) && frei(id);
       if (wieder) vergissQuittiert(id);
       if (!unbekannt(id)) return;
@@ -342,7 +355,13 @@ export function useBenachrichtigungen(
       } finally {
         inArbeit.delete(id);
       }
-      if (wieder && anzeige.quittiert_at) merkeServerQuittiert(id);
+      merkeRuf(id, anzeige.gerufen_at);
+      // Erledigt, während das Ereignis unterwegs war: es bleibt, wie es vorher war.
+      if (wieder && (anzeige.quittiert_at || anzeige.erledigt_at)) merkeServerQuittiert(id);
+      if (warAusgeblendet && anzeige.erledigt_at) {
+        blendeAus(id);
+        return;
+      }
       if (!aktiv || quittiert.has(id) || anzeige.quittiert_at) return;
       if (eingang && istEingang(anzeige)) {
         if (
@@ -385,9 +404,13 @@ export function useBenachrichtigungen(
           }
           await merkeVorgemerkteQuittierungen(benutzerIdRef.current);
           if (!aktiv) return;
-          for (const a of liste)
-            if (a.stufe === 'alarm' && !a.quittiert_at && kannWieder.has(a.id))
-              vergissQuittiert(a.id);
+          for (const a of liste) {
+            if (a.stufe === 'alarm' && !a.quittiert_at && !a.erledigt_at) {
+              if (kannWieder.has(a.id)) vergissQuittiert(a.id);
+              if (ruftNachAusblenden(a.id, a.gerufen_at)) zeigeNachAusblenden(a.id);
+            }
+            merkeRuf(a.id, a.gerufen_at);
+          }
           // Der Server liefert jüngste zuerst.
           const offen = [...liste]
             .reverse()

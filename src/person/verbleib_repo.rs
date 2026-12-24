@@ -232,6 +232,7 @@ pub async fn erfassen_tx(
     .bind(fahrzeug)
     .execute(&mut *conn)
     .await?;
+    super::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
     let mut belegung_etb_ids = Vec::new();
     if !daten.ohne_belegung_nachfuehren {
         let zeitpunkt = daten

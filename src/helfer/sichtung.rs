@@ -721,6 +721,9 @@ pub async fn uebernehmen_tx(
                 .rows_affected()
                     > 0;
             }
+            if geaendert {
+                repo::record_handlung_tx(conn, einsatz_id, person.id).await?;
+            }
         }
         // Ein PAT-Treffer ist immer anwesend; eine bekannte, nicht mehr anwesende Person ist
         // oben schon als `not_present` quittiert.

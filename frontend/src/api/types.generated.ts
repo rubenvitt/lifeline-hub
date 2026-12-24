@@ -1830,6 +1830,8 @@ export interface components {
              */
             erledigt_at?: string | null;
             erstellt_at: string;
+            /** @description Zeitpunkt des letzten Wiederrufs, wie im Ereignis ([`BenachrichtigungEreignis`]). */
+            gerufen_at?: string | null;
             /** Format: int64 */
             id: number;
             /** @description Sprungziel im Frontend (Muster aus `frontend/src/routing/deeplinks.ts`). */
@@ -1883,6 +1885,11 @@ export interface components {
              *     älterer Client liest es als deren Einzelquittung.
              */
             gelesen_bis?: number | null;
+            /**
+             * @description Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2661); fehlt beim ersten Ruf. Der Client
+             *     erkennt daran einen neuen Ruf an einem Alarm, den er schon ausgeblendet hat.
+             */
+            gerufen_at?: string | null;
             /**
              * @description `true`: der Empfänger hat sie quittiert, ihre Toasts auf seinen anderen Verbindungen
              *     verschwinden (Spec „Quittieren gilt für alle Verbindungen des Nutzers“).

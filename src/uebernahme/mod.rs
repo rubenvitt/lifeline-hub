@@ -72,8 +72,9 @@ impl UebernahmeBezugTyp {
 }
 
 /// Hält eine Handlung am Bezug fest, in der Transaktion ihres Schreibwegs: die Frist einer
-/// laufenden Übernahme beginnt neu ([`repo::touch_tx`]), und ein Alarm, dessen Ursache damit weg
-/// ist, ist für alle erledigt ([`crate::benachrichtigung::alarm`]). Gehört ans Ende des
+/// laufenden Übernahme beginnt neu ([`repo::touch_tx`]), und die Alarme der Sache folgen ihrer
+/// Ursache: weg heißt für alle erledigt, zurück heißt wieder offen
+/// ([`crate::benachrichtigung::alarm::reconcile_tx`]). Gehört ans Ende des
 /// Schreibwegs, wenn der neue Stand steht. Nur für Handlungen von Menschen; ein Schreibweg des
 /// Servers und ein Aufruf ohne Änderung zählen nicht.
 pub async fn record_handlung_tx(

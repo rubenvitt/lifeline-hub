@@ -561,7 +561,6 @@ pub async fn aktualisiere(
     // Spaltennamen nur aus der festen Liste in `altwerte`, nie aus der Anfrage (`feld_cas`).
     let altwerte = altwerte(erwartet);
     sql.push_str(&altwerte.sql_suffix(nummer));
-    let jetzt = crate::zeit::jetzt();
     crate::write_retry!(pool, |conn| {
         let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(daten.name.map(|_| 1_i64))
@@ -629,14 +628,7 @@ pub async fn aktualisiere(
             }
             return Err(AppError::NotFound);
         }
-        crate::uebernahme::record_handlung_tx(
-            &mut *conn,
-            einsatz_id,
-            crate::uebernahme::UebernahmeBezugTyp::Person,
-            person_id,
-            &jetzt,
-        )
-        .await?;
+        record_handlung_tx(conn, einsatz_id, person_id).await?;
         Ok(())
     })?;
     laden(pool, einsatz_id, person_id).await
@@ -757,16 +749,27 @@ async fn update_status(
     .await?
     .rows_affected();
     if betroffen > 0 {
-        crate::uebernahme::record_handlung_tx(
-            conn,
-            einsatz_id,
-            crate::uebernahme::UebernahmeBezugTyp::Person,
-            person_id,
-            &crate::zeit::jetzt(),
-        )
-        .await?;
+        record_handlung_tx(conn, einsatz_id, person_id).await?;
     }
     Ok(betroffen)
+}
+
+/// Hält eine Handlung an der Person fest ([`crate::uebernahme::record_handlung_tx`]). Jeder
+/// Schreibweg ruft es, der sie oder ihren Verlauf ändert (Sichtung, Verbleib, Notiz, Anhang …);
+/// eine erneute Übertragung (`client_id`) nicht.
+pub(crate) async fn record_handlung_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    person_id: i64,
+) -> Result<(), AppError> {
+    crate::uebernahme::record_handlung_tx(
+        conn,
+        einsatz_id,
+        crate::uebernahme::UebernahmeBezugTyp::Person,
+        person_id,
+        &crate::zeit::jetzt(),
+    )
+    .await
 }
 
 /// Ob die Person noch einen Alarm begründet ([`crate::benachrichtigung::alarm`]): sie ist

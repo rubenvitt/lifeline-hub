@@ -771,7 +771,8 @@ Solange im Einsatz ungelesene Eingänge offen sind, steht ihre Zahl vorn im Tite
 die Zahl, wo das Betriebssystem das zeigt. Gelesen ist ein Eingang für die Person, nicht für das
 Gerät: Was sie am Telefon liest, zählt am Laptop nicht mehr. „Eingänge“ zeigt höchstens die jüngsten
 200 Benachrichtigungen; ein ungelesener Eintrag bleibt 24 Stunden, ein gelesener 24 Stunden ab dem
-Lesen.
+Lesen. Ein Alarm zu einer Meldung, einem Auftrag, einer Ablösung oder einer vermissten Person bleibt
+länger: solange sein Grund besteht und der Einsatz läuft.
 
 Gekoppelte Geräte bekommen keine Benachrichtigungen.
 

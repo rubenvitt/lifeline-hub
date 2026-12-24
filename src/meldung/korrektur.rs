@@ -534,8 +534,8 @@ pub async fn korrigieren(
                 .await?;
         }
         super::repo::apply_lage_invariante_tx(&mut *conn, meldung_id).await?;
-        // Nicht mehr „sofort“: ihr Alarm ist für alle erledigt.
-        crate::benachrichtigung::alarm::reconcile_tx(
+        // Nicht mehr „sofort“: ihr Alarm ist für alle erledigt; wieder „sofort“: wieder offen.
+        crate::uebernahme::record_handlung_tx(
             &mut *conn,
             einsatz_id,
             crate::uebernahme::UebernahmeBezugTyp::Meldung,

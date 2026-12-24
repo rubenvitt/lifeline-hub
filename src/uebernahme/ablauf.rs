@@ -5,6 +5,7 @@
 
 use super::{repo, UebernahmeBezugTyp};
 use crate::benachrichtigung::{self, alarm};
+use crate::erinnerung::scheduler::isoliert;
 use crate::error::AppError;
 use crate::live::LiveHub;
 use chrono::{DateTime, Utc};
@@ -16,12 +17,14 @@ struct Abgelaufen {
     id: i64,
     einsatz_id: i64,
     org_id: i64,
-    bezug_typ: UebernahmeBezugTyp,
+    /// Als Text: ein unbekannter Wert (Datenbank neuer als der Code) trifft nur seine Zeile.
+    bezug_typ: String,
     bezug_id: i64,
 }
 
 /// Beendet die abgelaufenen Übernahmen und ruft ihre Alarme wieder (Takt des
-/// Erinnerungs-Schedulers). Ein Fehler an einer hält die übrigen nicht auf.
+/// Erinnerungs-Schedulers). Ein Fehler oder eine Panic an einer hält die übrigen nicht auf, wie bei
+/// den Erinnerungen (LFH-924).
 pub async fn rufe_wieder(pool: &SqlitePool, live: &LiveHub, jetzt: DateTime<Utc>) {
     let jetzt = crate::zeit::formatiere_utc(jetzt);
     let abgelaufen = match list_abgelaufene(pool, &jetzt).await {
@@ -32,7 +35,8 @@ pub async fn rufe_wieder(pool: &SqlitePool, live: &LiveHub, jetzt: DateTime<Utc>
         }
     };
     for u in abgelaufen {
-        if let Err(e) = expire(pool, live, &u, &jetzt).await {
+        let wofuer = format!("Übernahme {}", u.id);
+        if let Some(Err(e)) = isoliert(&wofuer, expire(pool, live, &u, &jetzt)).await {
             tracing::warn!(uebernahme_id = u.id, fehler = %e, "Übernahme nicht abgelaufen");
         }
     }
@@ -44,10 +48,9 @@ async fn list_abgelaufene(pool: &SqlitePool, jetzt: &str) -> Result<Vec<Abgelauf
         "SELECT u.id, u.einsatz_id, ei.org_id, u.bezug_typ, u.bezug_id \
          FROM uebernahme u JOIN einsatz ei ON ei.id = u.einsatz_id \
          WHERE u.beendet_at IS NULL AND u.frist_at <= ? \
-           AND ei.status = 'aktiv' AND ei.geloescht_at IS NULL AND ei.geschwaerzt_at IS NULL \
            AND {} \
          ORDER BY u.frist_at, u.id",
-        crate::einsatz::spiegel_filter::nicht_gespiegelt("u.einsatz_id")
+        crate::einsatz::spiegel_filter::laeuft_hier("ei")
     );
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(jetzt)
@@ -61,18 +64,21 @@ async fn expire(
     u: &Abgelaufen,
     jetzt: &str,
 ) -> Result<(), AppError> {
+    let bezug_typ = UebernahmeBezugTyp::parse(&u.bezug_typ).ok_or_else(|| {
+        AppError::Validation(format!("Ungültiger UebernahmeBezugTyp: {}", u.bezug_typ))
+    })?;
     let zeilen = crate::write_retry!(pool, |conn| {
         // Inzwischen beendet oder durch eine Handlung verlängert.
         if !repo::expire_tx(conn, u.id, jetzt).await? {
             return Ok(None);
         }
-        alarm::reconcile_tx(conn, u.einsatz_id, u.bezug_typ, u.bezug_id, jetzt).await?;
+        alarm::reconcile_tx(conn, u.einsatz_id, bezug_typ, u.bezug_id, jetzt).await?;
         Ok(Some(
-            alarm::reopen_tx(conn, u.einsatz_id, u.bezug_typ, u.bezug_id).await?,
+            alarm::reopen_tx(conn, u.einsatz_id, bezug_typ, u.bezug_id, jetzt).await?,
         ))
     })?;
     if let Some(zeilen) = zeilen {
-        u.bezug_typ.publish(live, u.einsatz_id, u.bezug_id);
+        bezug_typ.publish(live, u.einsatz_id, u.bezug_id);
         benachrichtigung::publish_wieder(live, u.org_id, u.einsatz_id, &zeilen);
     }
     Ok(())
