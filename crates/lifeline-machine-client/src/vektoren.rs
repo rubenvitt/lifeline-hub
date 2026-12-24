@@ -1,7 +1,9 @@
 //! Testvektoren (`docs/api/machine-auth-testvektoren.json`): feste Schlüssel, feste Zeit, feste
-//! `jti`. Ed25519 ist deterministisch, also ist jedes JWS bytegleich. Dieser Test rechnet alles
-//! neu und vergleicht; `LIFELINE_TESTVEKTOREN_SCHREIBEN=1` schreibt die Datei neu. Server,
-//! TypeScript-Modul und Python-Beispiel prüfen gegen dieselbe Datei.
+//! `jti`, hybrid (LLH-2654). Ed25519 ist deterministisch, ML-DSA signiert hier in der
+//! deterministischen Variante, also ist jedes JWS bytegleich. Dieser Test rechnet alles neu und
+//! vergleicht; `LIFELINE_TESTVEKTOREN_SCHREIBEN=1` schreibt die Datei neu. Server,
+//! TypeScript-Modul und Python-Beispiel prüfen gegen dieselbe Datei; wer ML-DSA randomisiert
+//! signiert, vergleicht Kopf, Claims und Ed25519-Teil bytegleich und prüft den ML-DSA-Teil.
 
 use super::*;
 use serde_json::{json, Value};
@@ -38,11 +40,21 @@ fn anfrage(cred: &Credentials, method: &str, path: &str, body: &str, iat: i64, j
     })
 }
 
+pub(crate) fn client_key() -> MachineKey {
+    MachineKey::from_seeds(seed(0x01), seed(0x41))
+}
+
+pub(crate) fn instanz_key() -> MachineKey {
+    MachineKey::from_seeds(seed(0x80), seed(0xC0))
+}
+
 fn berechne() -> Value {
-    let client = SigningKey::from_bytes(&seed(0x01));
-    let instanz = SigningKey::from_bytes(&seed(0x80));
-    let client_pub = client.verifying_key().to_bytes();
-    let instanz_pub = instanz.verifying_key().to_bytes();
+    let client = client_key();
+    let instanz = instanz_key();
+    let client_pub = client.ed25519.verifying_key().to_bytes();
+    let instanz_pub = instanz.ed25519.verifying_key().to_bytes();
+    let client_pq = b64(&client.mldsa_public());
+    let instanz_pq = b64(&instanz.mldsa_public());
 
     let (d, redeem) = prepare_redeem(CODE, &client).unwrap();
     let antwort_proof = hmac_b64(
@@ -53,12 +65,14 @@ fn berechne() -> Value {
             INSTANZ_ID,
             &b64(&instanz_pub),
             ZUGANG_ID,
+            Some((&client_pq, &instanz_pq)),
         ),
     );
     let redeem_response = RedeemResponse {
         zugang_id: ZUGANG_ID.into(),
         instanz_id: INSTANZ_ID.into(),
         instanz_public_key: Jwk::ed25519(&instanz_pub),
+        instanz_public_key_pq: Some(JwkPq::ml_dsa_65(&instanz.mldsa_public())),
         proof: antwort_proof,
     };
     let cred = finish_redeem(&d, &client, "https://hub.example", &redeem_response).unwrap();
@@ -92,7 +106,12 @@ fn berechne() -> Value {
         status: 201,
         bh: sha256_b64(antwort_body.as_bytes()),
     };
-    let antwort_jws = sign_compact(&instanz, TYP_RESPONSE, INSTANZ_ID, &antwort_claims);
+    let antwort_jws = sign_compact(
+        Signer::Hybrid(&instanz),
+        TYP_RESPONSE,
+        INSTANZ_ID,
+        &antwort_claims,
+    );
     assert!(cred
         .verify_response(
             &antwort_jws,
@@ -103,19 +122,23 @@ fn berechne() -> Value {
         )
         .is_ok());
 
-    let webhooks = webhook_vektoren(&client, &instanz, &instanz_pub);
+    let webhooks = webhook_vektoren(&client, &instanz);
 
     json!({
-        "beschreibung": "Testvektoren für den Maschinenzugang (ADR-0096, docs/api/maschinenzugang.md). Schlüssel als Base64url ohne Auffüllung; JSON von Kopf und Claims ohne Leerzeichen, Felder in genau dieser Reihenfolge. Erzeugt von crates/lifeline-machine-client (cargo test), geprüft von Server, TypeScript-Modul und Python-Beispiel.",
+        "beschreibung": "Testvektoren für den Maschinenzugang (ADR-0193, docs/api/maschinenzugang.md), hybrid Ed25519 und ML-DSA-65. Schlüssel als Base64url ohne Auffüllung, private ML-DSA-Schlüssel als 32-Byte-Seed (FIPS 204, ξ); ML-DSA-Signaturen deterministisch (FIPS 204, Algorithmus 2, leerer Kontext). Wer randomisiert signiert, vergleicht Kopf, Claims und die ersten 64 Byte der Signatur; JSON von Kopf und Claims ohne Leerzeichen, Felder in genau dieser Reihenfolge. Erzeugt von crates/lifeline-machine-client (cargo test), geprüft von Server, TypeScript-Modul und Python-Beispiel.",
         "code": CODE,
         "code_normalized": normalize_code(CODE).unwrap(),
         "salt": String::from_utf8(SALT.to_vec()).unwrap(),
-        "client_private_key": b64(&client.to_bytes()),
+        "client_private_key": b64(&client.ed25519.to_bytes()),
         "client_public_key": b64(&client_pub),
+        "client_private_key_pq": b64(&seed(0x41)),
+        "client_public_key_pq": client_pq,
         "client_fingerprint": fingerprint(&client_pub),
         "instanz_id": INSTANZ_ID,
-        "instanz_private_key": b64(&instanz.to_bytes()),
+        "instanz_private_key": b64(&instanz.ed25519.to_bytes()),
         "instanz_public_key": b64(&instanz_pub),
+        "instanz_private_key_pq": b64(&seed(0xC0)),
+        "instanz_public_key_pq": instanz_pq,
         "zugang_id": ZUGANG_ID,
         "redeem_request": serde_json::to_value(&redeem).unwrap(),
         "redeem_response": serde_json::to_value(&redeem_response).unwrap(),
@@ -135,8 +158,10 @@ fn berechne() -> Value {
 
 /// Webhook-Zustellung (LLH-1656): ein gültiger Fall und je ungültigem Fall der erwartete Fehler
 /// (`Signatur`, `Body`, `Ziel`, `Zeit`, `Typ`). Jeder Client prüft `jws` gegen `body`,
-/// `webhook_id` und `now` und muss genau diesen Fehler melden.
-fn webhook_vektoren(client: &SigningKey, instanz: &SigningKey, instanz_pub: &[u8; 32]) -> Value {
+/// `webhook_id` und `now` mit beiden Instanzschlüsseln und muss genau diesen Fehler melden.
+fn webhook_vektoren(client: &MachineKey, instanz: &MachineKey) -> Value {
+    let instanz_pub = instanz.ed25519.verifying_key().to_bytes();
+    let instanz_pq = b64(&instanz.mldsa_public());
     let body = r#"{"id":4712,"type":"einsatz.created","occurred_at":"2026-11-11 19:04:00","einsatz_id":7}"#;
     let iat = 1_794_423_800;
     let claims = WebhookClaims {
@@ -147,9 +172,25 @@ fn webhook_vektoren(client: &SigningKey, instanz: &SigningKey, instanz_pub: &[u8
         jti: "MDEyMzQ1Njc4OTo7PD0-Pw".into(),
         bh: sha256_b64(body.as_bytes()),
     };
-    let jws = sign_compact(instanz, TYP_EVENT, INSTANZ_ID, &claims);
-    let fremd = sign_compact(client, TYP_EVENT, INSTANZ_ID, &claims);
-    let falscher_typ = sign_compact(instanz, TYP_RESPONSE, INSTANZ_ID, &claims);
+    let jws = sign_compact(Signer::Hybrid(instanz), TYP_EVENT, INSTANZ_ID, &claims);
+    let fremd = sign_compact(Signer::Hybrid(client), TYP_EVENT, INSTANZ_ID, &claims);
+    let falscher_typ = sign_compact(Signer::Hybrid(instanz), TYP_RESPONSE, INSTANZ_ID, &claims);
+    // Kein Rückfall: ein gültiges EdDSA-Token gilt nicht, sobald der ML-DSA-Schlüssel bekannt ist.
+    let nur_eddsa = sign_compact(
+        Signer::Ed25519(&instanz.ed25519),
+        TYP_EVENT,
+        INSTANZ_ID,
+        &claims,
+    );
+    // Gültiger Ed25519-Teil, ML-DSA-Teil eines fremden Schlüssels.
+    let fremder_pq_teil = {
+        let teile: Vec<&str> = jws.split('.').collect();
+        let eigen = parse_b64(teile[2]).unwrap();
+        let fremd_sig = parse_b64(fremd.split('.').nth(2).unwrap()).unwrap();
+        let mut sig = eigen[..64].to_vec();
+        sig.extend_from_slice(&fremd_sig[64..]);
+        format!("{}.{}.{}", teile[0], teile[1], b64(&sig))
+    };
     let geaendert = body.replace("4712", "4713");
     let fall =
         |name: &str, jws: &str, body: &str, webhook_id: &str, now: i64, fehler: Option<&str>| {
@@ -204,12 +245,22 @@ fn webhook_vektoren(client: &SigningKey, instanz: &SigningKey, instanz_pub: &[u8
             iat,
             Some("Typ"),
         ),
+        fall("nur_eddsa", &nur_eddsa, body, WEBHOOK_ID, iat, Some("Typ")),
+        fall(
+            "fremder_pq_teil",
+            &fremder_pq_teil,
+            body,
+            WEBHOOK_ID,
+            iat,
+            Some("Signatur"),
+        ),
     ];
     // Der Client selbst muss jeden Fall so sehen.
     for f in &faelle {
         let ergebnis = verify_webhook(
             f["jws"].as_str().unwrap(),
-            &b64(instanz_pub),
+            &b64(&instanz_pub),
+            Some(&instanz_pq),
             INSTANZ_ID,
             f["webhook_id"].as_str().unwrap(),
             f["body"].as_str().unwrap().as_bytes(),
@@ -261,17 +312,81 @@ fn testvektoren_sind_aktuell() {
 
 #[test]
 fn fremder_proof_beim_einloesen_scheitert() {
-    let client = SigningKey::from_bytes(&seed(0x01));
+    let client = client_key();
     let (d, _) = prepare_redeem(CODE, &client).unwrap();
-    let falsch = RedeemResponse {
+    let mut falsch = RedeemResponse {
         zugang_id: ZUGANG_ID.into(),
         instanz_id: INSTANZ_ID.into(),
         instanz_public_key: Jwk::ed25519(&[9u8; 32]),
+        instanz_public_key_pq: Some(JwkPq::ml_dsa_65(&instanz_key().mldsa_public())),
         proof: b64(&[0u8; 32]),
     };
     assert_eq!(
         finish_redeem(&d, &client, "https://x", &falsch).unwrap_err(),
         Error::InvalidProof
+    );
+    // Eine Instanz ohne ML-DSA-Schlüssel (vor LLH-2654) kann nicht hybrid.
+    falsch.instanz_public_key_pq = None;
+    assert_eq!(
+        finish_redeem(&d, &client, "https://x", &falsch).unwrap_err(),
+        Error::NotHybrid
+    );
+}
+
+/// Der Einlöse-Prüfwert der Instanz bindet ihren ML-DSA-Schlüssel: ein ausgetauschter scheitert.
+#[test]
+fn ausgetauschter_pq_schluessel_der_instanz_scheitert() {
+    let v = berechne();
+    let client = client_key();
+    let (d, _) = prepare_redeem(CODE, &client).unwrap();
+    let mut antwort: RedeemResponse = serde_json::from_value(v["redeem_response"].clone()).unwrap();
+    assert!(finish_redeem(&d, &client, "https://x", &antwort).is_ok());
+    antwort.instanz_public_key_pq = Some(JwkPq::ml_dsa_65(&client.mldsa_public()));
+    assert_eq!(
+        finish_redeem(&d, &client, "https://x", &antwort).unwrap_err(),
+        Error::InvalidProof
+    );
+}
+
+/// Eine Schlüsseldatei von vor LLH-2654 (ohne ML-DSA) signiert weiter `EdDSA` und prüft
+/// Antworten nur als `EdDSA`.
+#[test]
+fn alte_schluesseldatei_signiert_eddsa() {
+    let cred = Credentials {
+        zugang_id: ZUGANG_ID.into(),
+        instanz_id: INSTANZ_ID.into(),
+        base_url: "https://hub.example".into(),
+        private_key: b64(&seed(0x01)),
+        public_key: String::new(),
+        instanz_public_key: b64(&instanz_key().ed25519.verifying_key().to_bytes()),
+        private_key_pq: None,
+        public_key_pq: None,
+        instanz_public_key_pq: None,
+    };
+    let auth = cred
+        .sign_request("GET", "/api/v1/me", b"", 1_794_423_731, "j")
+        .unwrap();
+    let kopf = parse_b64(
+        auth.strip_prefix("Machine ")
+            .unwrap()
+            .split('.')
+            .next()
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(String::from_utf8(kopf)
+        .unwrap()
+        .contains(r#""alg":"EdDSA""#));
+    let v = berechne();
+    assert_eq!(
+        cred.verify_response(
+            v["response"]["jws"].as_str().unwrap(),
+            "EBESExQVFhcYGRobHB0eHw",
+            201,
+            v["response"]["body"].as_str().unwrap().as_bytes(),
+            1_794_423_741
+        ),
+        Err(Error::InvalidResponse("Typ"))
     );
 }
 
@@ -295,6 +410,9 @@ fn antwort_an_einen_anderen_zugang_scheitert() {
         private_key: b64(&seed(0x01)),
         public_key: String::new(),
         instanz_public_key: v["instanz_public_key"].as_str().unwrap().into(),
+        private_key_pq: Some(b64(&seed(0x41))),
+        public_key_pq: None,
+        instanz_public_key_pq: Some(v["instanz_public_key_pq"].as_str().unwrap().into()),
     };
     let jws = v["response"]["jws"].as_str().unwrap();
     let body = v["response"]["body"].as_str().unwrap().as_bytes();

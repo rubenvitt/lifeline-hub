@@ -7,8 +7,9 @@ use super::anfrage_json;
 use axum::body::{to_bytes, Body};
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
-use ed25519_dalek::SigningKey;
-use lifeline_machine_client::{finish_redeem, prepare_redeem, Credentials, RedeemResponse};
+use lifeline_machine_client::{
+    finish_redeem, prepare_redeem, Credentials, MachineKey, RedeemResponse,
+};
 use serde_json::{json, Value};
 use std::net::SocketAddr;
 use tower::ServiceExt;
@@ -16,9 +17,9 @@ use tower::ServiceExt;
 /// Verwaltung der Anbindungen.
 pub const ANBINDUNGEN: &str = "/api/admin/integrations";
 
-/// Deterministischer Schlüssel eines Fremdsystems.
-pub fn schluessel(n: u8) -> SigningKey {
-    SigningKey::from_bytes(&[n; 32])
+/// Deterministischer Schlüssel eines Fremdsystems, hybrid (Ed25519 und ML-DSA-65, LLH-2654).
+pub fn schluessel(n: u8) -> MachineKey {
+    MachineKey::from_seeds([n; 32], [n ^ 0xA5; 32])
 }
 
 pub fn jetzt() -> i64 {
@@ -68,7 +69,7 @@ pub async fn anbindung_anlegen(
 pub async fn einloesen(
     app: &axum::Router,
     code: &str,
-    key: &SigningKey,
+    key: &MachineKey,
     ip: &str,
 ) -> (StatusCode, Option<Credentials>) {
     let (d, anfrage) = prepare_redeem(code, key).unwrap();
@@ -89,6 +90,53 @@ pub async fn einloesen(
         s,
         Some(finish_redeem(&d, key, "http://test", &antwort).unwrap()),
     )
+}
+
+/// Löst `code` wie ein Client von vor LLH-2654 ein: nur der Ed25519-Teil von `key`, ohne
+/// `public_key_pq`. Die Zugangsdaten tragen keinen ML-DSA-Schlüssel und signieren `EdDSA`.
+pub async fn einloesen_eddsa(
+    app: &axum::Router,
+    code: &str,
+    key: &MachineKey,
+    ip: &str,
+) -> (StatusCode, Value, Option<Credentials>) {
+    use lifeline_hub::instanz::code as kcode;
+    let normal = lifeline_machine_client::normalize_code(code).unwrap();
+    let d = kcode::derive_mit_salz(&normal, kcode::SALZ_MACHINE);
+    let x = lifeline_machine_client::b64(&key.ed25519.verifying_key().to_bytes());
+    let anfrage = json!({
+        "lookup": d.suche,
+        "public_key": { "kty": "OKP", "crv": "Ed25519", "x": x },
+        "proof": kcode::pruefwert(
+            &d.k_einloeser,
+            &kcode::transkript_machine_einloeser(&d.suche, &x, None),
+        ),
+    });
+    let (s, _, bytes) = senden(
+        app,
+        "POST",
+        "/api/v1/access/redeem",
+        None,
+        serde_json::to_vec(&anfrage).unwrap(),
+        ip,
+    )
+    .await;
+    let v: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if s != StatusCode::OK {
+        return (s, v, None);
+    }
+    let cred = Credentials {
+        zugang_id: v["zugang_id"].as_str().unwrap().into(),
+        instanz_id: v["instanz_id"].as_str().unwrap().into(),
+        base_url: "http://test".into(),
+        private_key: lifeline_machine_client::b64(&key.ed25519.to_bytes()),
+        public_key: x,
+        instanz_public_key: v["instanz_public_key"]["x"].as_str().unwrap().into(),
+        private_key_pq: None,
+        public_key_pq: None,
+        instanz_public_key_pq: None,
+    };
+    (s, v, Some(cred))
 }
 
 /// Signiert und sendet ohne Body; liefert Status, Köpfe und Body als JSON.
@@ -127,7 +175,7 @@ pub async fn angebunden_als(
     admin: &str,
     name: &str,
     scopes: Value,
-    key: &SigningKey,
+    key: &MachineKey,
     ip: &str,
 ) -> Credentials {
     let (s, v) = anbindung_anlegen(app, admin, json!({ "name": name, "scopes": scopes })).await;
@@ -142,7 +190,7 @@ pub async fn angebunden(
     app: &axum::Router,
     admin: &str,
     scopes: Value,
-    key: &SigningKey,
+    key: &MachineKey,
     ip: &str,
 ) -> Credentials {
     angebunden_als(app, admin, "Fremdsystem", scopes, key, ip).await

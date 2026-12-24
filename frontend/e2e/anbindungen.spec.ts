@@ -38,7 +38,7 @@ test('Anbindung anlegen, Code einlösen, signiert abrufen', async ({ page, reque
 
   // Das Fremdsystem löst ein, mit dem Referenz-Client.
   const schluessel = await generateKey();
-  const { derivation, request: einloesen } = await prepareRedeem(code, schluessel.publicKey);
+  const { derivation, request: einloesen } = await prepareRedeem(code, schluessel);
   const antwort = await request.post('/api/v1/access/redeem', { data: einloesen });
   expect(antwort.status()).toBe(200);
   const cred = await finishRedeem(derivation, schluessel, baseURL!, await antwort.json());
@@ -105,7 +105,7 @@ test('Lagemonitor anbinden, Einsatz freigeben, Lage lesen', async ({ page, reque
   );
 
   const schluessel = await generateKey();
-  const { derivation, request: einloesen } = await prepareRedeem(code, schluessel.publicKey);
+  const { derivation, request: einloesen } = await prepareRedeem(code, schluessel);
   const antwort = await request.post('/api/v1/access/redeem', { data: einloesen });
   expect(antwort.status()).toBe(200);
   const cred = await finishRedeem(derivation, schluessel, baseURL!, await antwort.json());

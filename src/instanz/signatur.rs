@@ -14,7 +14,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 /// Was ein Anmeldeprofil nach ADR-0192 festlegt: `typ` von Anfrage und Antwort, das Schema im
 /// Kopf `Authorization` und den Kopf der Antwortsignatur. Instanzen und Fremdsysteme
-/// (Maschinenzugang, ADR-0096) teilen Signatur und Prüfung und unterscheiden sich nur hierin; ein
+/// (Maschinenzugang, ADR-0193) teilen Signatur und Prüfung und unterscheiden sich nur hierin; ein
 /// Token des einen Profils scheitert am anderen schon am `typ`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Profil {
@@ -32,7 +32,7 @@ pub const INSTANZ: Profil = Profil {
     antwort_kopf: "lifeline-instanz-antwort",
 };
 
-/// Fremdsysteme an der öffentlichen API (`/api/v1/`, ADR-0096). Wire-Namen sind Technik und
+/// Fremdsysteme an der öffentlichen API (`/api/v1/`, ADR-0193). Wire-Namen sind Technik und
 /// deshalb englisch (Konzept D9).
 pub const MACHINE: Profil = Profil {
     typ_anfrage: "lifeline-machine+jwt",
@@ -184,7 +184,7 @@ impl std::fmt::Display for SignaturError {
 /// gilt; ein Kopf kann ihn nicht herabsetzen.
 #[derive(Clone)]
 pub enum Pruefschluessel {
-    /// Nur `EdDSA` (Fremdsysteme und Webhooks bis LLH-2654).
+    /// Nur `EdDSA`: ein Zugang mit reinem Ed25519-Schlüssel (bis 1.0.0, ADR-0193).
     NurEd25519(VerifyingKey),
     /// Gegenüber, dessen ML-DSA-Schlüssel noch nicht bekannt ist: `EdDSA` oder hybrid, beim
     /// hybriden Token gilt der Ed25519-Teil. Der Übergang endet mit dem ersten Abgleich über die
@@ -522,7 +522,7 @@ pub struct MachineAblehnung {
 #[allow(clippy::too_many_arguments)]
 pub fn verify_machine_anfrage(
     token: &str,
-    schluessel: &VerifyingKey,
+    schluessel: &Pruefschluessel,
     zugang_id: &str,
     eigene_kennung: &str,
     methode: &str,
@@ -530,15 +530,11 @@ pub fn verify_machine_anfrage(
     body: &[u8],
     jetzt: i64,
 ) -> Result<MachineAnfrage, MachineAblehnung> {
-    let c: MachineAnfrage = verify(
-        token,
-        MACHINE.typ_anfrage,
-        &Pruefschluessel::NurEd25519(*schluessel),
-    )
-    .map_err(|fehler| MachineAblehnung {
-        fehler,
-        abweichung_s: None,
-    })?;
+    let c: MachineAnfrage =
+        verify(token, MACHINE.typ_anfrage, schluessel).map_err(|fehler| MachineAblehnung {
+            fehler,
+            abweichung_s: None,
+        })?;
     check_bindung(
         &Bindung {
             iss: &c.iss,
@@ -566,7 +562,8 @@ pub fn verify_machine_anfrage(
 }
 
 /// Signiert die Antwort an ein Fremdsystem (Profil [`MACHINE`]); `req` ist die `jti` seiner
-/// Anfrage.
+/// Anfrage. `hybrid`, sobald der Zugang einen hybriden Schlüssel hat (LLH-2654): dann kennt er
+/// den ML-DSA-Schlüssel der Instanz aus dem Einlösen.
 pub fn sign_machine_antwort(
     identitaet: &Identitaet,
     zugang_id: &str,
@@ -574,6 +571,7 @@ pub fn sign_machine_antwort(
     status: u16,
     body: &[u8],
     jetzt: i64,
+    hybrid: bool,
 ) -> String {
     let claims = MachineAntwort {
         iss: identitaet.kennung.clone(),
@@ -585,17 +583,19 @@ pub fn sign_machine_antwort(
         status,
         bh: sha256_b64(body),
     };
-    sign(identitaet, MACHINE.typ_antwort, &claims)
+    sign_mit(identitaet, MACHINE.typ_antwort, &claims, hybrid)
 }
 
 /// Signiert die Zustellung eines Webhooks (Profil [`EVENT_TYP`], design.md D4). `jti` gibt der
-/// Aufrufer vor, je Versuch neu ([`new_jti`]); die Testvektoren setzen ihn fest.
+/// Aufrufer vor, je Versuch neu ([`new_jti`]); die Testvektoren setzen ihn fest. `hybrid` wie bei
+/// [`sign_machine_antwort`], nach dem Schlüssel des Zugangs, dem der Webhook gehört.
 pub fn sign_webhook(
     identitaet: &Identitaet,
     webhook_id: &str,
     body: &[u8],
     jetzt: i64,
     jti: &str,
+    hybrid: bool,
 ) -> String {
     let claims = WebhookClaims {
         iss: identitaet.kennung.clone(),
@@ -605,7 +605,7 @@ pub fn sign_webhook(
         jti: jti.to_string(),
         bh: sha256_b64(body),
     };
-    sign(identitaet, EVENT_TYP, &claims)
+    sign_mit(identitaet, EVENT_TYP, &claims, hybrid)
 }
 
 /// Prüft eine Webhook-Zustellung, wie ein Empfänger es tut: Signatur der Instanz, an diesen
@@ -613,16 +613,12 @@ pub fn sign_webhook(
 /// Testvektoren; die Referenz-Clients tragen dieselbe Prüfung.
 pub fn verify_webhook(
     token: &str,
-    instanz_schluessel: &VerifyingKey,
+    instanz_schluessel: &Pruefschluessel,
     webhook_id: &str,
     body: &[u8],
     jetzt: i64,
 ) -> Result<WebhookClaims, SignaturError> {
-    let c: WebhookClaims = verify(
-        token,
-        EVENT_TYP,
-        &Pruefschluessel::NurEd25519(*instanz_schluessel),
-    )?;
+    let c: WebhookClaims = verify(token, EVENT_TYP, instanz_schluessel)?;
     if c.aud != webhook_id {
         return Err(SignaturError::Ziel);
     }
@@ -933,40 +929,42 @@ mod tests {
 
     #[test]
     fn webhook_hin_und_zurueck_ist_gueltig() {
-        let t = sign_webhook(&elw(), WEBHOOK, EREIGNIS, JETZT, "jti-1");
-        let c = verify_webhook(&t, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT).unwrap();
+        let t = sign_webhook(&elw(), WEBHOOK, EREIGNIS, JETZT, "jti-1", true);
+        let c = verify_webhook(&t, &pk_hybrid(&elw()), WEBHOOK, EREIGNIS, JETZT).unwrap();
         assert_eq!(c.iss, "elw");
         assert_eq!(c.aud, WEBHOOK);
         assert_eq!(c.jti, "jti-1");
         assert_eq!(c.exp - c.iat, EVENT_LEBENSDAUER_S);
         assert_eq!(parse_kopf(&t, EVENT_TYP).unwrap().kid, "elw");
         // Auch nach Ablauf der Lebensdauer gilt sie noch innerhalb der Uhrentoleranz.
-        assert!(verify_webhook(&t, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT + 300 + 299).is_ok());
+        assert!(
+            verify_webhook(&t, &pk_hybrid(&elw()), WEBHOOK, EREIGNIS, JETZT + 300 + 299).is_ok()
+        );
     }
 
     #[test]
     fn webhook_fremder_schluessel_body_aud_und_zeit_scheitern() {
-        let t = sign_webhook(&elw(), WEBHOOK, EREIGNIS, JETZT, "jti-1");
+        let t = sign_webhook(&elw(), WEBHOOK, EREIGNIS, JETZT, "jti-1", true);
         assert_eq!(
-            verify_webhook(&t, &vk(&hub()), WEBHOOK, EREIGNIS, JETZT),
+            verify_webhook(&t, &pk_hybrid(&hub()), WEBHOOK, EREIGNIS, JETZT),
             Err(SignaturError::Signatur)
         );
         let mut geaendert = EREIGNIS.to_vec();
         geaendert[7] = b'3';
         assert_eq!(
-            verify_webhook(&t, &vk(&elw()), WEBHOOK, &geaendert, JETZT),
+            verify_webhook(&t, &pk_hybrid(&elw()), WEBHOOK, &geaendert, JETZT),
             Err(SignaturError::Body)
         );
         assert_eq!(
-            verify_webhook(&t, &vk(&elw()), "anderer-webhook", EREIGNIS, JETZT),
+            verify_webhook(&t, &pk_hybrid(&elw()), "anderer-webhook", EREIGNIS, JETZT),
             Err(SignaturError::Ziel)
         );
         assert_eq!(
-            verify_webhook(&t, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT + 300 + 301),
+            verify_webhook(&t, &pk_hybrid(&elw()), WEBHOOK, EREIGNIS, JETZT + 300 + 301),
             Err(SignaturError::Zeit)
         );
         assert_eq!(
-            verify_webhook(&t, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT - 301),
+            verify_webhook(&t, &pk_hybrid(&elw()), WEBHOOK, EREIGNIS, JETZT - 301),
             Err(SignaturError::Zeit)
         );
     }
@@ -983,7 +981,13 @@ mod tests {
         };
         let t = sign(&elw(), EVENT_TYP, &claims);
         assert_eq!(
-            verify_webhook(&t, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT),
+            verify_webhook(
+                &t,
+                &Pruefschluessel::NurEd25519(vk(&elw())),
+                WEBHOOK,
+                EREIGNIS,
+                JETZT
+            ),
             Err(SignaturError::Zeit)
         );
     }
@@ -991,12 +995,12 @@ mod tests {
     #[test]
     fn webhook_und_antwort_sind_nicht_verwechselbar() {
         // Eine Antwort an ein Fremdsystem geht nicht als Zustellung durch, und umgekehrt.
-        let antwort = sign_machine_antwort(&elw(), WEBHOOK, "req", 200, EREIGNIS, JETZT);
+        let antwort = sign_machine_antwort(&elw(), WEBHOOK, "req", 200, EREIGNIS, JETZT, true);
         assert_eq!(
-            verify_webhook(&antwort, &vk(&elw()), WEBHOOK, EREIGNIS, JETZT),
+            verify_webhook(&antwort, &pk_hybrid(&elw()), WEBHOOK, EREIGNIS, JETZT),
             Err(SignaturError::Algorithmus)
         );
-        let zustellung = sign_webhook(&elw(), WEBHOOK, EREIGNIS, JETZT, "j");
+        let zustellung = sign_webhook(&elw(), WEBHOOK, EREIGNIS, JETZT, "j", true);
         assert_eq!(
             parse_kopf(&zustellung, MACHINE.typ_antwort),
             Err(SignaturError::Algorithmus)
@@ -1007,7 +1011,7 @@ mod tests {
         assert_eq!(
             verify_webhook(
                 &format!("{kopf}.{rest}"),
-                &vk(&elw()),
+                &pk_hybrid(&elw()),
                 WEBHOOK,
                 EREIGNIS,
                 JETZT
@@ -1282,7 +1286,7 @@ mod tests {
     ) -> Result<MachineAnfrage, MachineAblehnung> {
         verify_machine_anfrage(
             token,
-            &vk(&zugang()),
+            &Pruefschluessel::NurEd25519(vk(&zugang())),
             "zugang-1",
             "hub",
             "GET",
@@ -1394,8 +1398,13 @@ mod tests {
 
     #[test]
     fn machine_antwort_ist_an_zugang_und_anfrage_gebunden() {
-        let t = sign_machine_antwort(&hub(), "zugang-1", "j-1", 200, b"{}", JETZT);
+        let t = sign_machine_antwort(&hub(), "zugang-1", "j-1", 200, b"{}", JETZT, false);
         let c: MachineAntwort = verify(&t, MACHINE.typ_antwort, &pk(&hub())).unwrap();
+        assert_eq!(parse_kopf(&t, MACHINE.typ_antwort).unwrap().alg, ALG_EDDSA);
+        // Ein hybrider Zugang bekommt hybride Antworten (LLH-2654).
+        let h = sign_machine_antwort(&hub(), "zugang-1", "j-1", 200, b"{}", JETZT, true);
+        assert_eq!(parse_kopf(&h, MACHINE.typ_antwort).unwrap().alg, ALG_HYBRID);
+        assert!(verify::<MachineAntwort>(&h, MACHINE.typ_antwort, &pk_hybrid(&hub())).is_ok());
         assert_eq!(
             (c.iss.as_str(), c.aud.as_str(), c.req.as_str(), c.status),
             ("hub", "zugang-1", "j-1", 200)
@@ -1424,13 +1433,21 @@ mod tests {
         let d = code::derive_mit_salz(&s("code_normalized"), code::SALZ_MACHINE);
         assert_eq!(d.suche, v["redeem_request"]["lookup"].as_str().unwrap());
         let client_pub = s("client_public_key");
+        let client_pq = s("client_public_key_pq");
+        let instanz_pq = s("instanz_public_key_pq");
         assert_eq!(
             v["redeem_request"]["public_key"]["x"].as_str().unwrap(),
             client_pub
         );
+        assert_eq!(
+            v["redeem_request"]["public_key_pq"]["pub"]
+                .as_str()
+                .unwrap(),
+            client_pq
+        );
         assert!(code::is_pruefwert_valid(
             &d.k_einloeser,
-            &code::transkript_machine_einloeser(&d.suche, &client_pub),
+            &code::transkript_machine_einloeser(&d.suche, &client_pub, Some(&client_pq)),
             v["redeem_request"]["proof"].as_str().unwrap(),
         ));
         let instanz_id = s("instanz_id");
@@ -1444,6 +1461,7 @@ mod tests {
                     &instanz_id,
                     &s("instanz_public_key"),
                     &zugang_id,
+                    Some((&client_pq, &instanz_pq)),
                 ),
             ),
             v["redeem_response"]["proof"].as_str().unwrap()
@@ -1453,7 +1471,7 @@ mod tests {
             s("client_fingerprint")
         );
 
-        let schluessel = crate::instanz::identitaet::parse_oeffentlich(&client_pub).unwrap();
+        let schluessel = Pruefschluessel::gegenueber(&client_pub, Some(&client_pq)).unwrap();
         for a in v["requests"].as_array().unwrap() {
             let t = |k: &str| a[k].as_str().unwrap();
             let c = verify_machine_anfrage(
@@ -1474,7 +1492,29 @@ mod tests {
             .unwrap()
             .try_into()
             .unwrap();
-        let instanz = Identitaet::from_parts(&instanz_id, geheim);
+        let seed_pq: [u8; 32] = parse_b64(&s("instanz_private_key_pq"))
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let instanz = Identitaet::from_seeds(&instanz_id, geheim, seed_pq);
+        assert_eq!(instanz.oeffentlich_pq_b64(), instanz_pq);
+        let instanz_pk =
+            Pruefschluessel::gegenueber(&instanz.oeffentlich_b64(), Some(&instanz_pq)).unwrap();
+        // ML-DSA signiert der Server randomisiert: Kopf, Claims und Ed25519-Teil sind bytegleich,
+        // der ML-DSA-Teil muss gelten.
+        let gleich_bis_auf_mldsa = |eigen: &str, vektor: &str, typ: &str| {
+            let (e, w) = (
+                eigen.rsplit_once('.').unwrap(),
+                vektor.rsplit_once('.').unwrap(),
+            );
+            assert_eq!(e.0, w.0);
+            assert_eq!(
+                parse_b64(e.1).unwrap()[..ED25519_SIG],
+                parse_b64(w.1).unwrap()[..ED25519_SIG]
+            );
+            assert!(verify::<serde_json::Value>(eigen, typ, &instanz_pk).is_ok());
+            assert!(verify::<serde_json::Value>(vektor, typ, &instanz_pk).is_ok());
+        };
         let r = &v["response"];
         let claims = MachineAntwort {
             iss: instanz_id.clone(),
@@ -1486,27 +1526,29 @@ mod tests {
             status: r["status"].as_u64().unwrap() as u16,
             bh: sha256_b64(r["body"].as_str().unwrap().as_bytes()),
         };
-        assert_eq!(
-            sign(&instanz, MACHINE.typ_antwort, &claims),
-            r["jws"].as_str().unwrap()
+        gleich_bis_auf_mldsa(
+            &sign_mit(&instanz, MACHINE.typ_antwort, &claims, true),
+            r["jws"].as_str().unwrap(),
+            MACHINE.typ_antwort,
         );
 
         // Webhook-Zustellung (LLH-1656): der Server signiert byte-gleich, und seine Prüfung sieht
         // jeden Fall wie der Client.
         let w = &v["webhooks"];
         let body = w["body"].as_str().unwrap();
-        assert_eq!(
-            sign_webhook(
+        gleich_bis_auf_mldsa(
+            &sign_webhook(
                 &instanz,
                 w["webhook_id"].as_str().unwrap(),
                 body.as_bytes(),
                 w["iat"].as_i64().unwrap(),
                 w["jti"].as_str().unwrap(),
+                true,
             ),
-            w["jws"].as_str().unwrap()
+            w["jws"].as_str().unwrap(),
+            EVENT_TYP,
         );
         assert_eq!(w["header"].as_str().unwrap(), EVENT_KOPF);
-        let instanz_pk = vk(&instanz);
         for f in w["faelle"].as_array().unwrap() {
             let ergebnis = verify_webhook(
                 f["jws"].as_str().unwrap(),

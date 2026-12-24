@@ -1,4 +1,4 @@
-//! Anmeldung eines Fremdsystems an der öffentlichen API (LLH-1652, ADR-0096, Spec
+//! Anmeldung eines Fremdsystems an der öffentlichen API (LLH-1652, ADR-0193, Spec
 //! `maschinenzugang`, design.md D3, D8): der Extractor [`MachineClient`].
 //!
 //! Jede Anfrage trägt `Authorization: Machine <jws>` (Profil `signatur::MACHINE`). Geprüft wird
@@ -13,7 +13,7 @@ use super::zugang::{self, Zugang};
 use crate::app::AppState;
 use crate::auth::rate_limit;
 use crate::extract::PeerIp;
-use crate::instanz::identitaet::{self, parse_oeffentlich, Identitaet};
+use crate::instanz::identitaet::{self, Identitaet};
 use crate::instanz::signatur::{self, MachineAblehnung, MachineAnfrage, MACHINE, UHR_TOLERANZ_S};
 use crate::log_drossel::SammelzeileJe;
 use axum::body::Bytes;
@@ -44,6 +44,9 @@ pub struct MachineClient {
     /// nachgeht.
     pub clock_offset_s: i64,
     identitaet: Identitaet,
+    /// Mit einem hybriden Zugangsschlüssel angemeldet: die Antwort geht hybrid signiert hinaus
+    /// (LLH-2654).
+    hybrid: bool,
 }
 
 impl MachineClient {
@@ -58,6 +61,7 @@ impl MachineClient {
             status.as_u16(),
             &body,
             Utc::now().timestamp(),
+            self.hybrid,
         );
         let mut resp = (
             status,
@@ -188,7 +192,9 @@ async fn ablehnen(
 }
 
 /// Prüft das Token gegen den bereitstehenden neuen Schlüssel, dann gegen den gebundenen. Liefert
-/// die Claims und, falls der neue Schlüssel gilt, ihn zum Übernehmen.
+/// die Claims, falls der neue Schlüssel gilt, ihn zum Übernehmen, und ob der geltende Schlüssel
+/// hybrid ist. Ein hybrider Schlüssel nimmt nur `EdDSA+ML-DSA-65`, ein reiner Ed25519-Schlüssel
+/// nur `EdDSA` (ADR-0193, [`zugang::pruefschluessel`]).
 fn verify_mit_schluesseln(
     zugang: &Zugang,
     token: &str,
@@ -197,7 +203,7 @@ fn verify_mit_schluesseln(
     pfad: &str,
     body: &[u8],
     jetzt: i64,
-) -> Result<(MachineAnfrage, Option<String>), MachineAblehnung> {
+) -> Result<(MachineAnfrage, Option<String>, bool), MachineAblehnung> {
     let mut letzter = MachineAblehnung {
         fehler: signatur::SignaturError::Signatur,
         abweichung_s: None,
@@ -208,13 +214,16 @@ fn verify_mit_schluesseln(
     ];
     for (schluessel, ist_neu) in kandidaten {
         let Some(text) = schluessel else { continue };
-        let Some(key) = parse_oeffentlich(text) else {
+        let Some(key) = zugang::pruefschluessel(text) else {
             continue;
         };
         match signatur::verify_machine_anfrage(
             token, &key, &zugang.id, eigene, methode, pfad, body, jetzt,
         ) {
-            Ok(c) => return Ok((c, ist_neu.then(|| text.to_string()))),
+            Ok(c) => {
+                let hybrid = zugang::is_hybrid_schluessel(text);
+                return Ok((c, ist_neu.then(|| text.to_string()), hybrid));
+            }
             // Ein Fehler hinter der Signatur ist aussagekräftiger als „Signatur“ eines anderen
             // Schlüssels: er behält Vorrang.
             Err(a) if a.fehler != signatur::SignaturError::Signatur => letzter = a,
@@ -293,7 +302,7 @@ impl FromRequest<AppState> for MachineClient {
             .unwrap_or_else(|| parts.uri.path())
             .to_string();
         let jetzt = Utc::now().timestamp();
-        let (claims, neuer_schluessel) = match verify_mit_schluesseln(
+        let (claims, neuer_schluessel, hybrid) = match verify_mit_schluesseln(
             &zugang,
             &token,
             &identitaet.kennung,
@@ -398,6 +407,7 @@ impl FromRequest<AppState> for MachineClient {
             claims,
             body,
             identitaet,
+            hybrid,
         })
     }
 }
