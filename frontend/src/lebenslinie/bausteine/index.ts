@@ -1,3 +1,4 @@
+export { Angabe, AngabeKonflikt } from './Angabe';
 export { Feld } from './Feld';
 export { Kennung } from './Kennung';
 export { Stand } from './Stand';
