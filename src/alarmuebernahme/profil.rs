@@ -442,7 +442,7 @@ fn fe2(wurzel: &Value) -> Option<Alarm> {
         // keyword_description ist dann schon die Meldung.
     } else {
         zusaetze.extend(zusatz(
-            "Stichwort",
+            "Stichwortbeschreibung",
             t(&["keyword_description"], ZUSATZ_WERT_MAX),
         ));
     }
