@@ -126,6 +126,10 @@ test('drei Hände tragen die Maße der Spec', () => {
 - [x] ADR nach `VORLAGE.md` mit F1 und F2; `## Prüfung`: `verlange 'data-licht' 'frontend/src/lebenslinie/grund.css'`.
   `scripts/check-architektur.sh` grün. Commit.
 
+**Nachtrag beim Umsetzen:** Vier Farbwerte weichen von `app.css` ab, damit jede Schrift auf jeder Fläche ihr
+Maß hält (Tag `bedien`, `rottext` in allen Lichtern); es gilt `grund.css`. Die Einträge in den Wächtern für
+Schriftgröße und Abstand entfallen, weil sie nichts träfen; nötig war dafür `gate5.guard.test.ts`.
+
 ### Aufgabe 2: DINish
 
 **Dateien:** neu `frontend/src/assets/fonts/dinish.woff2` und OFL-Text unter `assets/fonts/lizenzen/`

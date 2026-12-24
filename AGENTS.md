@@ -86,8 +86,7 @@ Frontend relativ zu `frontend/src/`, im Backend relativ zu `src/`.
   derselben Datei (`lade_a`, `lade_b`) zusammen. Die Umbenennung kommt als eigener
   `refactor`-Commit in denselben Branch.
 - Die Vorgabe „Bezeichner auf Deutsch“ in älteren Plänen unter `docs/superpowers/plans/` ist
-  überholt. Herleitung:
-  `openspec/changes/archive/2026-10-11-lfh-1312-bezeichner-sprache/design.md`.
+  überholt (`openspec/changes/archive/2026-10-11-lfh-1312-bezeichner-sprache/design.md`).
 
 ## Zunder (Aufgabenverwaltung)
 
