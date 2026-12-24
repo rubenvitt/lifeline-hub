@@ -48,6 +48,15 @@ impl Identitaet {
         }
     }
 
+    /// Für Tests und Testvektoren: eine Identität aus getrennten Seeds für Ed25519 und ML-DSA.
+    pub fn from_seeds(kennung: &str, geheim: [u8; 32], seed_pq: [u8; 32]) -> Self {
+        Identitaet {
+            kennung: kennung.to_string(),
+            schluessel: SigningKey::from_bytes(&geheim),
+            mldsa: MlDsa::from_seed(seed_pq),
+        }
+    }
+
     /// Der öffentliche Schlüssel (32 Byte).
     pub fn oeffentlich(&self) -> [u8; 32] {
         self.schluessel.verifying_key().to_bytes()

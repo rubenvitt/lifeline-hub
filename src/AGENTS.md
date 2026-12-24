@@ -243,7 +243,7 @@ Module weniger Bündel und keine eigenen Programme. Herleitung, Messwerte und Zu
 
 ## Backend — Öffentliche API v1 (LLH-1653)
 
-Vertrag für Fremdsysteme unter `/api/v1/` ([ADR-0096](../docs/architektur/entscheidungen/ADR-0096-fremdsysteme-sprechen-signiert-mit-der-oeffentlichen-api-v1-zusage-ab-1-0.md),
+Vertrag für Fremdsysteme unter `/api/v1/` ([ADR-0193](../docs/architektur/entscheidungen/ADR-0193-fremdsysteme-signieren-hybrid-mit-ed25519-und-ml-dsa-65.md),
 Spec `oeffentliche-api-vertrag`, Herleitung
 `openspec/changes/archive/2026-11-12-h5zpb97t-oeffentliche-api-vertrag/design.md`):
 - **Routen nur in `public_api::router()`** per `.routes(routes!(handler))`, jeder Handler mit
@@ -266,6 +266,12 @@ Spec `oeffentliche-api-vertrag`, Herleitung
   puffert ihn; ein Handler bekommt den Body ganz); jede Antwort `Cache-Control: no-store`
   (`public_api::contract_layer`, montiert in `app.rs`). Die innere Schicht setzt den Kopf nicht,
   sonst packte die Kompression keine v1-Antwort mehr.
+- **Maschinenzugang hybrid** (LLH-2654, ADR-0193): Ein Zugang speichert seinen Schlüssel in
+  `maschinenzugang.schluessel` als `h1.<ed>.<mldsa>` (hybrid) oder nackt (Ed25519, Altzugang bis
+  1.0.0). Lesen nur über `zugang::schluessel_teile`/`pruefschluessel`: der Schlüssel legt das
+  Verfahren fest, nie der Kopf des Tokens. Antworten und Webhooks sind hybrid, wenn der gebundene
+  Schlüssel es ist (`MachineClient`, `webhook::lauf::is_hybrid`). Der Fingerabdruck bleibt der
+  des Ed25519-Teils. Vektoren neu: `LIFELINE_TESTVEKTOREN_SCHREIBEN=1 cargo test -p lifeline-machine-client`.
 - **Einwurf** (LLH-1654, [ADR-0023](../docs/architektur/entscheidungen/ADR-0023-absender-ohne-signatur-werfen-ueber-einen-einwurf-zugang-ein.md),
   Spec `einwurf-zugang`): die einzigen v1-Routen ohne `MachineClient`. Die Prüfungen stehen in
   genau einer Funktion (`check_einwurf` in `public_api/einwurf/routen.rs`), TLS-Nachweis zuerst; wer eine

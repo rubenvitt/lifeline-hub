@@ -1,7 +1,8 @@
 ---
 id: ADR-0096
 titel: Fremdsysteme sprechen signiert mit der öffentlichen API unter /api/v1, deren Zusage ab 1.0.0 gilt
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0193
 datum: 2026-11-23
 gilt_fuer:
   - src/app.rs

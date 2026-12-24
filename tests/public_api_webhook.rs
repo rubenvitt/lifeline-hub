@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Duration, Utc};
-use lifeline_hub::instanz::identitaet::{self, parse_oeffentlich};
-use lifeline_hub::instanz::signatur::verify_webhook;
+use lifeline_hub::instanz::identitaet::{self, parse_oeffentlich, Identitaet};
+use lifeline_hub::instanz::signatur::{verify_webhook, Pruefschluessel, SignaturError};
 use lifeline_hub::public_api::events::{self, EventType, Naechstes};
 use lifeline_hub::public_api::scope::Scope;
 use lifeline_hub::public_api::webhook::lauf::{durchgang, start, testereignis};
@@ -388,13 +388,16 @@ async fn stellt_der_reihe_nach_zu_signiert_und_wie_im_abruf() {
     let gesendet = auf.gesendet.lock().unwrap().clone();
     assert_eq!(gesendet.len(), 3);
 
-    let pk = parse_oeffentlich(
-        &identitaet::load_or_create(&o.pool)
-            .await
-            .unwrap()
-            .oeffentlich_b64(),
-    )
-    .unwrap();
+    // Der Zugang hat noch keinen Schlüssel gebunden: Zustellungen sind `EdDSA` (ADR-0193).
+    let pk = Pruefschluessel::NurEd25519(
+        parse_oeffentlich(
+            &identitaet::load_or_create(&o.pool)
+                .await
+                .unwrap()
+                .oeffentlich_b64(),
+        )
+        .unwrap(),
+    );
     for ((zustellung, ok), ereignis) in gesendet.iter().zip(&erwartet) {
         assert!(ok);
         assert_eq!(zustellung.ereignis_id, Some(ereignis.id));
@@ -420,6 +423,67 @@ async fn stellt_der_reihe_nach_zu_signiert_und_wie_im_abruf() {
     assert_eq!(nachher.cursor, erwartet.last().unwrap().id);
     assert_eq!(nachher.offen_id, None);
     assert!(nachher.letzter_erfolg_at.is_some());
+}
+
+/// LLH-2654 (ADR-0193): Hat der Zugang einen hybriden Schlüssel gebunden, sind seine Zustellungen
+/// hybrid signiert; eine Prüfung nur mit Ed25519 nimmt sie nicht, und der Testaufruf ist es auch.
+#[tokio::test]
+async fn hybrider_zugang_bekommt_hybride_zustellungen() {
+    let o = org().await;
+    let (z, w) = drei_ereignisse(&o).await;
+    let client = Identitaet::from_parts("client", [7u8; 32]);
+    sqlx::query("UPDATE maschinenzugang SET schluessel = ? WHERE id = ?")
+        .bind(zugang::hybrid_schluessel(
+            &client.oeffentlich_b64(),
+            &client.oeffentlich_pq_b64(),
+        ))
+        .bind(&z)
+        .execute(&o.pool)
+        .await
+        .unwrap();
+    let auf = Aufzeichner::neu(true);
+    durchgang(&o.pool, &auf, Utc::now()).await.unwrap();
+    let i = identitaet::load_or_create(&o.pool).await.unwrap();
+    let hybrid =
+        Pruefschluessel::gegenueber(&i.oeffentlich_b64(), Some(&i.oeffentlich_pq_b64())).unwrap();
+    let nur_ed = Pruefschluessel::NurEd25519(parse_oeffentlich(&i.oeffentlich_b64()).unwrap());
+    let gesendet = auf.gesendet.lock().unwrap().clone();
+    assert_eq!(gesendet.len(), 3);
+    for (zustellung, _) in &gesendet {
+        let jetzt = Utc::now().timestamp();
+        verify_webhook(
+            &zustellung.signatur,
+            &hybrid,
+            &w.id,
+            &zustellung.body,
+            jetzt,
+        )
+        .expect("hybride Signatur gilt");
+        assert_eq!(
+            verify_webhook(
+                &zustellung.signatur,
+                &nur_ed,
+                &w.id,
+                &zustellung.body,
+                jetzt
+            ),
+            Err(SignaturError::Algorithmus)
+        );
+    }
+    let vorher = webhook(&o, &z).await;
+    auf.vorgaben.lock().unwrap().push_back(ok());
+    testereignis(&o.pool, &*auf, &vorher, Utc::now())
+        .await
+        .unwrap();
+    let (ping, _) = auf.gesendet.lock().unwrap().last().unwrap().clone();
+    verify_webhook(
+        &ping.signatur,
+        &hybrid,
+        &w.id,
+        &ping.body,
+        Utc::now().timestamp(),
+    )
+    .expect("auch der Testaufruf ist hybrid");
 }
 
 #[tokio::test]

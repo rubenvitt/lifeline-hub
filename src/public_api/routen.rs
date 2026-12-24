@@ -49,6 +49,50 @@ impl Jwk {
     }
 }
 
+/// Öffentlicher ML-DSA-65-Schlüssel als JWK (`kty` `AKP`, Muster draft-ietf-cose-dilithium;
+/// LLH-2654, ADR-0193).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct JwkPq {
+    /// Immer `AKP`.
+    pub kty: String,
+    /// Immer `ML-DSA-65`.
+    pub alg: String,
+    /// Die 1952 Bytes des Schlüssels, Base64url ohne Auffüllung.
+    #[serde(rename = "pub")]
+    pub oeffentlich: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kid: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "use")]
+    pub verwendung: Option<String>,
+}
+
+impl JwkPq {
+    fn instanz(i: &identitaet::Identitaet) -> Self {
+        JwkPq {
+            kty: "AKP".into(),
+            alg: crate::instanz::hybrid::ALG_MLDSA65.into(),
+            oeffentlich: i.oeffentlich_pq_b64(),
+            kid: Some(i.kennung.clone()),
+            verwendung: Some("sig".into()),
+        }
+    }
+
+    /// Ob der JWK ein lesbarer ML-DSA-65-Schlüssel ist.
+    fn is_valid(&self) -> bool {
+        self.kty == "AKP"
+            && self.alg == crate::instanz::hybrid::ALG_MLDSA65
+            && crate::instanz::hybrid::parse_oeffentlich(&self.oeffentlich).is_some()
+    }
+}
+
+/// Ein Schlüssel im JWKS: Ed25519 oder ML-DSA-65.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(untagged)]
+pub enum JwkEintrag {
+    Ed25519(Jwk),
+    MlDsa65(JwkPq),
+}
+
 /// Body von `POST /api/v1/access/redeem`. Der Code selbst geht nie über die Leitung.
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct RedeemRequest {
@@ -57,6 +101,11 @@ pub struct RedeemRequest {
     pub lookup: String,
     /// Öffentlicher Schlüssel des Fremdsystems.
     pub public_key: Jwk,
+    /// Öffentlicher ML-DSA-65-Schlüssel des Fremdsystems (LLH-2654). Mit ihm wird der Zugang
+    /// hybrid: Anfragen, Antworten und Webhooks tragen dann `alg` `EdDSA+ML-DSA-65`. Ab 1.0.0
+    /// Pflicht (ADR-0193).
+    #[serde(default)]
+    pub public_key_pq: Option<JwkPq>,
     /// HMAC-SHA256 über das Transkript `machine-einloeser` mit dem Schlüssel `einloeser`.
     pub proof: String,
 }
@@ -70,6 +119,9 @@ pub struct RedeemResponse {
     pub instanz_id: String,
     /// Schlüssel, mit dem die Instanz ihre Antworten signiert.
     pub instanz_public_key: Jwk,
+    /// ML-DSA-65-Schlüssel der Instanz; nur, wenn das Einlösen `public_key_pq` trug.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instanz_public_key_pq: Option<JwkPq>,
     /// HMAC-SHA256 über das Transkript `machine-aussteller` mit dem Schlüssel `aussteller`:
     /// beweist, dass diese Instanz den Code ausgestellt hat.
     pub proof: String,
@@ -101,7 +153,7 @@ pub struct MeResponse {
 /// JWKS dieser Instanz.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Jwks {
-    pub keys: Vec<Jwk>,
+    pub keys: Vec<JwkEintrag>,
 }
 
 fn unauthorized() -> ApiError {
@@ -145,6 +197,14 @@ pub async fn redeem(
             "public_key: kein Ed25519-Schlüssel (kty OKP, crv Ed25519, x mit 32 Bytes)",
         ));
     }
+    let pq = body.public_key_pq.as_ref();
+    if pq.is_some_and(|k| !k.is_valid()) {
+        return Err(ApiError::new(
+            ErrorCode::InvalidField,
+            "public_key_pq: kein ML-DSA-65-Schlüssel (kty AKP, alg ML-DSA-65, pub mit 1952 Bytes)",
+        ));
+    }
+    let pq_b64 = pq.map(|k| k.oeffentlich.as_str());
     let jetzt = crate::zeit::jetzt();
 
     let code = {
@@ -157,7 +217,7 @@ pub async fn redeem(
     };
     if !kcode::is_pruefwert_valid(
         &code.k_einloeser,
-        &kcode::transkript_machine_einloeser(&body.lookup, &pk.x),
+        &kcode::transkript_machine_einloeser(&body.lookup, &pk.x, pq_b64),
         &body.proof,
     ) {
         fehlversuch();
@@ -165,7 +225,10 @@ pub async fn redeem(
     }
 
     let lookup = body.lookup.clone();
-    let schluessel = pk.x.clone();
+    let schluessel = match pq_b64 {
+        Some(pq) => zugang::hybrid_schluessel(&pk.x, pq),
+        None => pk.x.clone(),
+    };
     let zugang_id = code.zugang_id.clone();
     /// Was das Einlösen ergab.
     enum Einloesung {
@@ -209,7 +272,11 @@ pub async fn redeem(
         }
     };
 
-    let fp = |b64: &str| parse_b64(b64).map(|b| fingerabdruck(&b));
+    let fp = |text: &str| {
+        zugang::schluessel_teile(text)
+            .and_then(|(ed, _)| parse_b64(ed))
+            .map(|b| fingerabdruck(&b))
+    };
     admin_audit::schreibe_ohne_akteur(
         &state.pool,
         AdminAktion::MaschinenzugangSchluesselGebunden,
@@ -230,20 +297,23 @@ pub async fn redeem(
     let i = identitaet::load_or_create(&state.pool)
         .await
         .map_err(|e| crate::error::AppError::Internal(e.to_string()))?;
+    let instanz_pq = i.oeffentlich_pq_b64();
     let proof = kcode::pruefwert(
         &code.k_aussteller,
         &kcode::transkript_machine_aussteller(
             &lookup,
-            &schluessel,
+            &pk.x,
             &i.kennung,
             &i.oeffentlich_b64(),
             &z.id,
+            pq_b64.map(|pq| (pq, instanz_pq.as_str())),
         ),
     );
     Ok(Json(RedeemResponse {
         zugang_id: z.id,
         instanz_id: i.kennung.clone(),
         instanz_public_key: Jwk::instanz(&i),
+        instanz_public_key_pq: pq_b64.map(|_| JwkPq::instanz(&i)),
         proof,
     }))
 }
@@ -297,7 +367,7 @@ pub async fn me(
     tag = "Anmeldung",
     operation_id = "get_instanz_jwks",
     responses(
-        (status = 200, description = "JWKS mit dem Ed25519-Schlüssel der Instanz", body = Jwks),
+        (status = 200, description = "JWKS mit dem Ed25519- und dem ML-DSA-65-Schlüssel der Instanz", body = Jwks),
         (status = "default", description = "Fehler mit stabilem `code`", body = super::ApiErrorBody),
     ),
 )]
@@ -306,6 +376,9 @@ pub async fn jwks(State(state): State<AppState>) -> Result<Json<Jwks>, ApiError>
         .await
         .map_err(|e| crate::error::AppError::Internal(e.to_string()))?;
     Ok(Json(Jwks {
-        keys: vec![Jwk::instanz(&i)],
+        keys: vec![
+            JwkEintrag::Ed25519(Jwk::instanz(&i)),
+            JwkEintrag::MlDsa65(JwkPq::instanz(&i)),
+        ],
     }))
 }

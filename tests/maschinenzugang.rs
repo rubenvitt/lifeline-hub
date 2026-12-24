@@ -357,7 +357,9 @@ async fn purge_lauf_raeumt_alte_zeilen_des_maschinenzugangs() {
 
 // ── Anmeldung unter /api/v1/ ────────────────────────────────────────────────────────────────
 
-use common::maschine::{angebunden, einloesen, jetzt, schluessel, senden, signiert};
+use common::maschine::{
+    anbindung_anlegen, angebunden, einloesen, einloesen_eddsa, jetzt, schluessel, senden, signiert,
+};
 use lifeline_machine_client::{prepare_redeem, Credentials};
 use std::net::SocketAddr;
 
@@ -458,6 +460,136 @@ async fn code_einloesen_und_signiert_me_abrufen() {
     let jwks: Value = serde_json::from_slice(&b).unwrap();
     assert_eq!(jwks["keys"][0]["x"], json!(cred.instanz_public_key));
     assert_eq!(jwks["keys"][0]["kid"], json!(cred.instanz_id));
+    // Daneben der ML-DSA-Schlüssel (LLH-2654), derselbe wie aus dem Einlösen.
+    assert_eq!(jwks["keys"][1]["kty"], "AKP");
+    assert_eq!(jwks["keys"][1]["alg"], "ML-DSA-65");
+    assert_eq!(jwks["keys"][1]["pub"], json!(cred.instanz_public_key_pq));
+    assert_eq!(jwks["keys"][1]["kid"], json!(cred.instanz_id));
+}
+
+/// Kopf (`alg`) eines kompakten JWS.
+fn alg(jws: &str) -> String {
+    let kopf = jws.split('.').next().unwrap();
+    let roh =
+        base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, kopf).unwrap();
+    serde_json::from_slice::<Value>(&roh).unwrap()["alg"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+/// LLH-2654 (ADR-0193): Ein hybrid eingelöster Zugang nimmt nur hybride Anfragen, auch kein
+/// gültiges `EdDSA` mit seinem Ed25519-Schlüssel, und bekommt hybride Antworten.
+#[tokio::test]
+async fn hybrider_zugang_nimmt_kein_eddsa() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let ip = "198.51.100.12";
+    let cred = angebunden(&app, &admin, json!(["lage:read"]), &schluessel(3), ip).await;
+    let (s, h, _) = signiert(&app, &cred, "GET", "/api/v1/me", jetzt(), "h-1", ip).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(
+        alg(h.get("lifeline-signature").unwrap().to_str().unwrap()),
+        "EdDSA+ML-DSA-65"
+    );
+    let mut nur_ed = cred.clone();
+    nur_ed.private_key_pq = None;
+    let (s, _, _) = signiert(&app, &nur_ed, "GET", "/api/v1/me", jetzt(), "h-2", ip).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}
+
+/// Ein Client von vor LLH-2654 löst ohne ML-DSA-Schlüssel ein und arbeitet bis 1.0.0 mit `EdDSA`
+/// weiter; ein hybrides Token nimmt sein Zugang nicht. Der Wechsel auf hybrid geht über einen
+/// neuen Code: der alte Schlüssel gilt, bis der neue signiert.
+#[tokio::test]
+async fn eddsa_zugang_wechselt_ueber_einen_neuen_code_auf_hybrid() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let ip = "198.51.100.13";
+    let (s, v) = anbindung_anlegen(
+        &app,
+        &admin,
+        json!({ "name": "Alt", "scopes": ["lage:read"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let key = schluessel(4);
+    let (s, antwort, alt) = einloesen_eddsa(&app, v["code"].as_str().unwrap(), &key, ip).await;
+    assert_eq!(s, StatusCode::OK, "{antwort}");
+    assert!(antwort.get("instanz_public_key_pq").is_none());
+    let alt = alt.unwrap();
+    let (s, h, _) = signiert(&app, &alt, "GET", "/api/v1/me", jetzt(), "e-1", ip).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(
+        alg(h.get("lifeline-signature").unwrap().to_str().unwrap()),
+        "EdDSA"
+    );
+    // Hybrid signiert mit demselben Ed25519-Schlüssel: der Zugang kennt keinen ML-DSA-Schlüssel.
+    let mut hybrid = alt.clone();
+    hybrid.private_key_pq = Some(lifeline_machine_client::b64(&[4 ^ 0xA5; 32]));
+    let (s, _, _) = signiert(&app, &hybrid, "GET", "/api/v1/me", jetzt(), "e-2", ip).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("{LISTE}/{}/code", alt.zugang_id),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, neu) = einloesen(&app, v["code"].as_str().unwrap(), &schluessel(5), ip).await;
+    assert_eq!(s, StatusCode::OK);
+    let neu = neu.unwrap();
+    assert!(neu.instanz_public_key_pq.is_some());
+    let (s, h, _) = signiert(&app, &alt, "GET", "/api/v1/me", jetzt(), "e-3", ip).await;
+    assert_eq!(
+        s,
+        StatusCode::OK,
+        "der alte gilt bis zur ersten Anfrage des neuen"
+    );
+    assert_eq!(
+        alg(h.get("lifeline-signature").unwrap().to_str().unwrap()),
+        "EdDSA"
+    );
+    let (s, h, _) = signiert(&app, &neu, "GET", "/api/v1/me", jetzt(), "e-4", ip).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(
+        alg(h.get("lifeline-signature").unwrap().to_str().unwrap()),
+        "EdDSA+ML-DSA-65"
+    );
+    let (s, _, _) = signiert(&app, &alt, "GET", "/api/v1/me", jetzt(), "e-5", ip).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}
+
+/// Ein unlesbarer ML-DSA-Schlüssel beim Einlösen ist 400 und verbraucht den Code nicht.
+#[tokio::test]
+async fn kaputter_pq_schluessel_beim_einloesen_ist_400() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let ip = "198.51.100.14";
+    let (_, v) = anbindung_anlegen(
+        &app,
+        &admin,
+        json!({ "name": "x", "scopes": ["lage:read"] }),
+    )
+    .await;
+    let code = v["code"].as_str().unwrap();
+    let (_, mut anfrage) = prepare_redeem(code, &schluessel(6)).unwrap();
+    anfrage.public_key_pq.as_mut().unwrap().public = "AAAA".into();
+    let (s, _, _) = senden(
+        &app,
+        "POST",
+        "/api/v1/access/redeem",
+        None,
+        serde_json::to_vec(&anfrage).unwrap(),
+        ip,
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _) = einloesen(&app, code, &schluessel(6), ip).await;
+    assert_eq!(s, StatusCode::OK);
 }
 
 #[tokio::test]
@@ -670,6 +802,9 @@ async fn unbekannte_zugaenge_sperren_nur_die_maschinenwege_der_quelle() {
         private_key: lifeline_machine_client::b64(&[9u8; 32]),
         public_key: String::new(),
         instanz_public_key: String::new(),
+        private_key_pq: None,
+        public_key_pq: None,
+        instanz_public_key_pq: None,
     };
     for i in 0..10 {
         let (s, _, _) = signiert(

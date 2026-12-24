@@ -15,8 +15,10 @@ use aws_lc_rs::signature::{
 
 /// `alg` eines JWS mit Hybrid-Signatur (eigener Name, nicht bei IANA).
 pub const ALG_HYBRID: &str = "EdDSA+ML-DSA-65";
-/// `alg` eines JWS mit Ed25519 allein (vor LLH-2653 und für Maschinen bis LLH-2654).
+/// `alg` eines JWS mit Ed25519 allein (Gegenüber vor LLH-2653, Zugänge mit Ed25519-Schlüssel bis 1.0.0).
 pub const ALG_EDDSA: &str = "EdDSA";
+/// Name des ML-DSA-Teils, als `alg` eines ML-DSA-JWK (`kty` `AKP`, LLH-2654).
+pub const ALG_MLDSA65: &str = "ML-DSA-65";
 /// Präfix der signierten Nachricht; trennt die Hybrid-Signatur von jeder anderen Verwendung der
 /// Schlüssel.
 pub const PRAEFIX: &[u8] = b"lifeline-hub/hybrid/v1\n";

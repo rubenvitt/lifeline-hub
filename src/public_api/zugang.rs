@@ -8,6 +8,47 @@ use crate::instanz::basis32::{b64, parse_b64};
 use crate::instanz::code::Ableitung;
 use sqlx::{SqliteConnection, SqlitePool};
 
+/// Präfix eines hybriden Zugangsschlüssels in `schluessel`/`schluessel_neu` (LLH-2654):
+/// `h1.<Ed25519>.<ML-DSA-65>`, beide Base64url. Ohne Präfix ist es ein reiner Ed25519-Schlüssel.
+pub const HYBRID_PRAEFIX: &str = "h1.";
+
+/// Der gespeicherte Text eines hybriden Zugangsschlüssels.
+pub fn hybrid_schluessel(ed_b64: &str, pq_b64: &str) -> String {
+    format!("{HYBRID_PRAEFIX}{ed_b64}.{pq_b64}")
+}
+
+/// Zerlegt einen gespeicherten Zugangsschlüssel in Ed25519-Teil und, falls hybrid, ML-DSA-Teil
+/// (beide noch Base64url). Ein kaputter hybrider Text ergibt `None`.
+pub fn schluessel_teile(text: &str) -> Option<(&str, Option<&str>)> {
+    match text.strip_prefix(HYBRID_PRAEFIX) {
+        Some(rest) => {
+            let (ed, pq) = rest.split_once('.')?;
+            Some((ed, Some(pq)))
+        }
+        None => Some((text, None)),
+    }
+}
+
+/// Der Prüfschlüssel zu einem gespeicherten Zugangsschlüssel: hybrid nur `EdDSA+ML-DSA-65`,
+/// sonst nur `EdDSA` (ADR-0193). `None`, wenn ein Teil unlesbar ist.
+pub fn pruefschluessel(text: &str) -> Option<crate::instanz::signatur::Pruefschluessel> {
+    use crate::instanz::signatur::Pruefschluessel;
+    let (ed, pq) = schluessel_teile(text)?;
+    let ed = crate::instanz::identitaet::parse_oeffentlich(ed)?;
+    match pq {
+        Some(pq) => Some(Pruefschluessel::Hybrid(
+            ed,
+            crate::instanz::hybrid::parse_oeffentlich(pq)?,
+        )),
+        None => Some(Pruefschluessel::NurEd25519(ed)),
+    }
+}
+
+/// Ob ein gespeicherter Zugangsschlüssel hybrid ist.
+pub fn is_hybrid_schluessel(text: &str) -> bool {
+    text.starts_with(HYBRID_PRAEFIX)
+}
+
 /// Ein Maschinenzugang, wie Extractor und Verwaltung ihn lesen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Zugang {
