@@ -3860,6 +3860,19 @@ export interface components {
             ende_art?: components["schemas"]["ZeitachseArt"] | null;
             ende_at?: string | null;
         };
+        /** @description Die Vorschläge am Hub, wie der gekoppelte ELW sie kennt: nur ihre Zahl. */
+        EinsatzvorschlaegeAmHub: {
+            /** @description Adresse des Hubs, unter der die Kopplung ihn erreicht. */
+            adresse?: string | null;
+            /** @description Name des Hubs. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Offene Vorschläge ohne Probealarme aus der letzten Meldeantwort; fehlt, solange der Hub sie
+             *     nicht nannte.
+             */
+            offen?: number | null;
+        };
         /**
          * @description Ein Einsatzvorschlag, wie die Oberfläche ihn liest. Die Felder der Meldung heißen wie in der
          *     Normalform; Rohdaten stehen nie darin.
@@ -3917,6 +3930,7 @@ export interface components {
         };
         /** @description Die offenen Einsatzvorschläge der Org, jüngste Meldung zuerst. */
         EinsatzvorschlagListe: {
+            am_hub?: components["schemas"]["EinsatzvorschlaegeAmHub"] | null;
             items: components["schemas"]["Einsatzvorschlag"][];
         };
         /** @description Woher ein Vorschlag kam. `access_id` ist bei einer Veranstaltung der Adapter. */

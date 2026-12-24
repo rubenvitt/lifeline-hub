@@ -95,6 +95,11 @@ Für System-Admins und Führungskräfte der Organisation, sobald die Leitstelle 
    Ein Stichwort mit Vorlage stellt sie ein. Oben steht „Aus Einsatzvorschlag“ mit der Quelle.
 3. Die Angaben prüfen, nach Bedarf ändern und „Anlegen“ wählen. Die App öffnet den neuen Einsatz.
 
+Sollen gleich Helfer kommen, statt „Anlegen“ „Anlegen und Helfer alarmieren“ wählen: Die App
+öffnet den neuen Einsatz und darin den Dialog „Helfer alarmieren“; ausgelöst wird dort erst mit
+„Alarm auslösen“ (Kapitel [Helfer alarmieren](helfer-alarmieren.md)). Bei einem Probealarm und
+bei einer Veranstaltung fehlt dieser Knopf.
+
 Gehört der Alarm zu einem laufenden Einsatz, statt „Einsatz anlegen“ „Verknüpfen …“ wählen, unter
 „Laufender Einsatz“ den Einsatz wählen und „Verknüpfen“ wählen. Ein Fehlalarm oder eine doppelte
 Zeile geht über „Verwerfen“ und die Rückfrage aus der Liste.
@@ -491,12 +496,17 @@ System-Admins und Führungskräfte der Organisation.
   Einsatzdaten des neuen Einsatzes. Die Felder des Dialogs kommen aus der Hand dessen, der anlegt,
   auch wenn sie vorbelegt waren. Bei einem Probealarm steht „Einsatzart“ auf „Übung“.
 - **Verknüpfen** hängt den Alarm an einen laufenden Einsatz. Eine Einsatznummer übernimmt er nur,
-  wenn der Einsatz noch keine hat.
+  wenn der Einsatz noch keine hat. Führt eine andere Installation den Einsatz, etwa ein
+  gekoppelter ELW, steht der Einsatz mit ihrem Namen zur Wahl, solange sein Abgleich läuft. Der
+  Eintrag geht dann als Antrag dorthin („Eintrag ausstehend“), und die Einsatznummer bleibt.
 - Beide schreiben ins Einsatztagebuch, woher der Alarm kam („Einsatz aus Alarmmeldung angelegt“
   bzw. „Alarmmeldung mit dem Einsatz verknüpft“, mit Quelle und Einsatznummer), nie den Text der
   Meldung.
 - **Verwerfen** lässt sich nicht zurücknehmen; der Vorschlag lässt sich danach nicht mehr
   übernehmen.
+- Ein angenommener oder verknüpfter Vorschlag, etwa über den Hinweis „Neuer Einsatzvorschlag“
+  geöffnet, nennt unter „Einsatz“ den Einsatz als Link. Darf man dort Helfer alarmieren, steht
+  oben „Helfer alarmieren“ und führt in den Einsatz mit dem Dialog.
 
 Kommen zum selben Alarm weitere Meldungen, schreiben sie den Vorschlag fort; die Zeile zählt sie
 („3 Meldungen“). Beendet der Absender den Alarm, verschwindet die Zeile. Die Marken an der Zeile:
@@ -508,6 +518,12 @@ inzwischen jemand anderes entschieden, nennt die Zeile den Grund und die Liste l
 Ohne neue Meldung gilt ein Vorschlag nach zwölf Stunden als abgelaufen und verschwindet aus der
 Liste. Wie ein Absender angebunden wird und was aus jeder Meldung wurde, steht im Kapitel
 [Anbindungen](anbindungen.md).
+
+**Am ELW im Verbund.** Ist der ELW an einen Hub gekoppelt, nimmt nur der Hub Alarme an. Das Band
+zeigt dann „2 Einsatzvorschläge am Hub ‹Name›“ und „Am Hub öffnen“, das den Hub in einem neuen
+Tab öffnet; entschieden wird dort. Die Zahl kommt etwa jede Minute mit der Meldung beim Hub.
+Wie der Einsatz danach zum ELW kommt, steht im Kapitel [Anbindungen](anbindungen.md),
+Abschnitt „Alarmübernahme im Verbund Hub und ELW“.
 
 **Veranstaltungen.** Ruft ein Adapter geplante Veranstaltungen ab, wird jede zugesagte zu einem
 Einsatzvorschlag, sobald sie zugesagt ist. Ihre Zeile zeigt Beginn und Ende statt der Alarmzeit,

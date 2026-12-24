@@ -755,6 +755,34 @@ Ein offener Vorschlag gilt zwölf Stunden nach seiner letzten Meldung als abgela
 verschwindet aus der Liste; ein Nachtrag öffnet ihn wieder. Sieben Tage nach der Entscheidung
 oder der letzten Meldung wird der Vorschlag gelöscht.
 
+### Alarmübernahme im Verbund Hub und ELW
+
+Ist ein ELW an einen Hub gekoppelt, nimmt im Verbund nur der Hub Alarme an. Am ELW kommen weder
+Einwurf noch signierte Route noch Adapter an, und „Probealarm auslösen“ gibt es dort nicht; die
+Verwaltung unter „Anbindungen“ nennt den Grund. Einsatzvorschläge, die das ELW vor der Kopplung
+bekommen hat, bleiben stehen, bis sie entschieden oder abgelaufen sind.
+
+- **Am Hub entscheiden:** Ein Mensch am Hub nimmt den Vorschlag an. Der Einsatz entsteht am Hub,
+  der Hub führt ihn, und das ELW bekommt ihn mit dem nächsten Abgleich als Spiegel. Bei Ankunft
+  übernimmt das ELW über „Führung anfragen“ (Kapitel [Instanzkopplung](instanzkopplung.md)); der
+  Eintrag zur Herkunft steht dann auch im Einsatztagebuch des ELW.
+- **Verknüpfen mit einem Einsatz, den das ELW führt:** Am Hub steht der Einsatz als Spiegel zur
+  Wahl, solange sein Abgleich läuft. Der Eintrag zur Herkunft geht als Antrag an das ELW und
+  steht nach dem nächsten Abgleich im Einsatztagebuch. Die Einsatznummer setzt das Verknüpfen
+  dort nicht. Wie jeden Antrag nimmt das ELW ihn nur von einem Konto vom Hub an, das im Einsatz
+  mitarbeitet; sonst steht er am Hub als abgelehnt (Kapitel [Instanzkopplung](instanzkopplung.md),
+  „Anträge“).
+- **Am ELW nur die Zahl:** Der Hub nennt dem ELW bei jeder Meldung, etwa jede Minute, wie viele
+  Einsatzvorschläge am Hub offen sind, ohne Probealarme. Inhalt, Ort und Quelle bleiben am Hub.
+  Auf „Einsätze“ steht dann „2 Einsatzvorschläge am Hub ‹Name›“ mit „Am Hub öffnen“. Ohne
+  Verbindung zum Hub bleibt die zuletzt genannte Zahl stehen.
+- **Hinweise:** Den Hinweis auf einen neuen Einsatzvorschlag gibt der Hub, an Konten vom Hub.
+  Wer ihn bei geschlossener App bekommen will, schaltet am Hub unter „Benachrichtigungen“ „Auch
+  bei geschlossener App“ ein (Kapitel [Einsatz auswählen und
+  Oberfläche](einsatz-oberflaeche.md)); am ELW eingeschaltet bringt er diesen Hinweis nicht.
+
+Eine Kopplung vor Ort zweier ELW trägt keine Alarme; dort nimmt jedes ELW selbst an.
+
 ### Ortung von Fahrzeugen
 
 Ein Einwurf bewegt nur dann ein Fahrzeug, wenn dessen Kennung im Einsatz gekoppelt wurde. Zur

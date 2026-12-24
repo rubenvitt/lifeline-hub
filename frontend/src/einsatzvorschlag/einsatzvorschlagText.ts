@@ -87,3 +87,28 @@ const EINSATZART_AUS_VERANSTALTUNG: Partial<Record<VeranstaltungsArt, Einsatzart
 export function einsatzartAus(v: Pick<Einsatzvorschlag, 'veranstaltung'>): Einsatzart | undefined {
   return v.veranstaltung ? EINSATZART_AUS_VERANSTALTUNG[v.veranstaltung.art] : undefined;
 }
+
+/**
+ * Führt dieser Vorschlag weiter zu „Helfer alarmieren“ (LLH-2580)? Nur eine echte Alarmmeldung:
+ * ein Probealarm ließe sonst echte Geräte für einen Test des Einwurfs klingeln, und eine
+ * Veranstaltung wird geplant, nicht alarmiert. Im Einsatz bleibt der Weg über den Kopf.
+ */
+export function bietetHelferAlarm(
+  v: Pick<Einsatzvorschlag, 'is_test' | 'source' | 'veranstaltung'>,
+): boolean {
+  return !v.is_test && v.source.kind !== 'probe' && !v.veranstaltung;
+}
+
+/** Zeile am gekoppelten ELW (LLH-1679, ADR-0202): „2 Einsatzvorschläge am Hub ‹Name›“. */
+export function amHubText(offen: number, hub: string): string {
+  return `${offen} ${offen === 1 ? 'Einsatzvorschlag' : 'Einsatzvorschläge'} am Hub ${hub}`;
+}
+
+/**
+ * Wohin „Am Hub öffnen“ führt: die Einsatzliste des Hubs. Nur eine http(s)-Adresse, sonst kein
+ * Knopf.
+ */
+export function amHubAdresse(adresse: string | null | undefined): string | null {
+  if (!adresse || !/^https?:\/\//i.test(adresse)) return null;
+  return `${adresse.replace(/\/+$/, '')}/einsaetze`;
+}

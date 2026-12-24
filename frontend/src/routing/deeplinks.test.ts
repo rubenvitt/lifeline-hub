@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  mitHelferAlarm,
   personDruckPfad,
   registrierlisteDruckPfad,
   geraetRegistrierlisteDruckPfad,
@@ -141,6 +142,21 @@ describe('deeplinks — Basis', () => {
     // Ohne Hinweis bleibt die Adresse, wie sie war.
     expect(einsatzPfad(8, {})).toBe('/einsaetze/8');
     expect(einsatzPfad(8, { modul: null })).toBe('/einsaetze/8');
+  });
+
+  it('einsatzPfad trägt den Link-Auftrag „Helfer alarmieren“ (LLH-2580)', () => {
+    expect(einsatzPfad(8, { helferAlarm: true })).toBe('/einsaetze/8?helfer-alarm=1');
+    expect(einsatzPfad(8, { modul: 'etb', helferAlarm: true })).toBe(
+      '/einsaetze/8?modul=etb&helfer-alarm=1',
+    );
+    expect(einsatzPfad(8, { helferAlarm: false })).toBe('/einsaetze/8');
+  });
+
+  it('mitHelferAlarm reicht den Auftrag an ein Ziel weiter, sonst nichts', () => {
+    const mit = new URLSearchParams('helfer-alarm=1&modul=etb');
+    expect(mitHelferAlarm('etb', mit)).toBe('etb?helfer-alarm=1');
+    expect(mitHelferAlarm('karte?x=1', mit)).toBe('karte?x=1&helfer-alarm=1');
+    expect(mitHelferAlarm('etb', new URLSearchParams('modul=etb'))).toBe('etb');
   });
 
   it('parseModulHinweis nimmt nur die Form eines Modulschlüssels', () => {

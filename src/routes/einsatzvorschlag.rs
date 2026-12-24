@@ -27,6 +27,24 @@ use crate::extract::{JsonBody, PeerIp, PfadParam};
 #[derive(Debug, Serialize, ToSchema)]
 pub struct EinsatzvorschlagListe {
     pub items: Vec<Einsatzvorschlag>,
+    /// Gesetzt, wenn diese Instanz sich für die Org bei einem Hub meldet: Dort kommen die Alarme
+    /// an (LLH-1679, ADR-0202).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub am_hub: Option<EinsatzvorschlaegeAmHub>,
+}
+
+/// Die Vorschläge am Hub, wie der gekoppelte ELW sie kennt: nur ihre Zahl.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct EinsatzvorschlaegeAmHub {
+    /// Name des Hubs.
+    pub name: String,
+    /// Adresse des Hubs, unter der die Kopplung ihn erreicht.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adresse: Option<String>,
+    /// Offene Vorschläge ohne Probealarme aus der letzten Meldeantwort; fehlt, solange der Hub sie
+    /// nicht nannte.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offen: Option<i64>,
 }
 
 /// Ein Vorschlag mit dem Verlauf seiner Meldungen (ohne deren Inhalt).
@@ -88,15 +106,26 @@ async fn nach_entscheidung(
     crate::benachrichtigung::quittiert_zustellen_adapter(&state.live, benutzer.org_id, quittiert);
 }
 
-/// GET /api/incident-suggestions — die offenen Vorschläge der eigenen Org.
+/// GET /api/incident-suggestions — die offenen Vorschläge der eigenen Org; am gekoppelten ELW
+/// dazu die Zahl am Hub (LLH-1679).
 pub async fn liste(
     State(state): State<AppState>,
     CurrentUser(benutzer): CurrentUser,
 ) -> Result<Json<EinsatzvorschlagListe>, AppError> {
     pruefe_recht(&benutzer)?;
     let jetzt = crate::zeit::jetzt();
+    let am_hub = {
+        let mut conn = state.pool.acquire().await?;
+        crate::public_api::zugang::hub_vorschlaege_fuer_org(&mut conn, benutzer.org_id).await?
+    }
+    .map(|(name, adresse, offen)| EinsatzvorschlaegeAmHub {
+        name,
+        adresse,
+        offen,
+    });
     Ok(Json(EinsatzvorschlagListe {
         items: repo::offene(&state.pool, benutzer.org_id, &jetzt).await?,
+        am_hub,
     }))
 }
 
@@ -142,7 +171,7 @@ pub async fn verknuepfen(
             .ok_or(AppError::NotFound)?;
         Ok((v, entschieden))
     })?;
-    crate::routes::etb_verteilen(&state, body.einsatz_id, [entschieden.etb_id]);
+    crate::routes::etb_verteilen(&state, body.einsatz_id, entschieden.etb_id);
     let quittiert = entschieden.quittiert;
     nach_entscheidung(
         &state,
@@ -209,7 +238,7 @@ pub(crate) async fn annehmen(
         let entschieden = repo::annehmen_tx(&mut *conn, &v, einsatz_id, von, &jetzt_text).await?;
         Ok((einsatz_id, v, entschieden))
     })?;
-    crate::routes::etb_verteilen(state, einsatz_id, [entschieden.etb_id]);
+    crate::routes::etb_verteilen(state, einsatz_id, entschieden.etb_id);
     let quittiert = entschieden.quittiert;
     nach_entscheidung(
         state,
