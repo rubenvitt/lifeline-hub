@@ -131,4 +131,13 @@ describe('Taste', () => {
     expect(flaeche('Neben')).toBe('rgb(227, 230, 233)');
     expect(flaeche('Zu')).toBe('rgba(0, 0, 0, 0)');
   });
+
+  test('ein Ziel ist so hoch, wie die Hand es braucht', () => {
+    render(
+      <LebenslinieWurzel hand="handschuh">
+        <Taste onClick={vi.fn()}>Verschieben</Taste>
+      </LebenslinieWurzel>,
+    );
+    expect(getComputedStyle(screen.getByRole('button')).minHeight).toBe('72px');
+  });
 });
