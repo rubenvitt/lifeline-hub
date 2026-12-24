@@ -53,7 +53,7 @@ test('Kaltstart ohne Netz: der neue Rahmen steht mit seiner Schrift', async ({ p
 
   // (2) Online öffnen, bis der Service Worker zuständig ist (`prompt` kontrolliert erst eine
   //     Seite, die nach der Aktivierung lädt) und der Einsatz auf der Platte liegt.
-  const kopf = page.locator('[data-lfh="ll-rahmen-kopf"]');
+  const einsatzname = page.locator('[data-lfh="ll-rahmen-kopf"] .ll-rahmen-einsatz');
   const schriftStand = () =>
     page.evaluate(() => [...document.fonts].find((f) => f.family === 'DINish')?.status ?? 'fehlt');
   await page.goto(`/einsaetze/${einsatzId}/etb`);
@@ -67,7 +67,7 @@ test('Kaltstart ohne Netz: der neue Rahmen steht mit seiner Schrift', async ({ p
       message: 'Service Worker wird nie zuständig',
     })
     .toBe('ja');
-  await expect(kopf).toHaveText('E2E neuer Rahmen');
+  await expect(einsatzname).toHaveText('E2E neuer Rahmen');
   await expect.poll(schriftStand).toBe('loaded');
   await expect
     .poll(
@@ -105,7 +105,7 @@ test('Kaltstart ohne Netz: der neue Rahmen steht mit seiner Schrift', async ({ p
   );
   expect(gegen, 'offline muss /api/health scheitern').toBe('gescheitert');
   await page.reload();
-  await expect(kopf).toHaveText('E2E neuer Rahmen');
+  await expect(einsatzname).toHaveText('E2E neuer Rahmen');
   await expect.poll(schriftStand).toBe('loaded');
   await page.context().setOffline(false);
 });
