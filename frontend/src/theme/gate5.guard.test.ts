@@ -71,7 +71,8 @@ const AUSNAHMEN: readonly { pfad: string; wert: string; grund: string }[] = [
   {
     pfad: '/src/lebenslinie/grund.css',
     wert: '154e84',
-    grund: 'eigene Farbquelle der Lebenslinie (ADR-0195), Bedienblau am Tag wie heute',
+    grund:
+      'eigene Farbquelle der Lebenslinie (ADR-0195), gefüllte Taste am Tag im heutigen Bedienblau',
   },
   {
     pfad: '/src/lebenslinie/grund.css',

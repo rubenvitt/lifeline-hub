@@ -41,7 +41,6 @@ export const AUSNAHMEN: Readonly<Record<string, string>> = {
   ...DICHTE_AUSNAHMEN,
   'theme/tokens.ts': 'Quelle der Skala und der Grundschrift je Dichte',
   'theme/rollen.css': 'CSS-Spiegel der Skala (`--lfh-typo-*`)',
-  'lebenslinie/grund.css': 'Quelle der Schriftstufen der Lebenslinie (`--ll-t1…t5`, ADR-0195)',
 };
 
 const TS_ZAHL = /\bfontSize\s*:\s*(\d+(?:\.\d+)?)(?![\w.])/g;
@@ -166,12 +165,6 @@ describe('Schriftstufen: keine neue freie Schriftgröße (Spec `schriftstufen`)'
       const css = '.lfh-zahl--mittel { font-size: 17px; }';
       expect(befunde({ 'theme/rollen.css': css, 'theme/tokens.ts': 'x' }, {})).toEqual([]);
       expect(befunde({ 'theme/sprache.css': css }, {})).toHaveLength(1);
-    });
-
-    it('nimmt in lebenslinie/ nur grund.css aus (ADR-0195)', () => {
-      const css = '.ll { font-size: 16px; }';
-      expect(befunde({ 'lebenslinie/grund.css': css }, {})).toEqual([]);
-      expect(befunde({ 'lebenslinie/bausteine/Taste.css': css }, {})).toHaveLength(1);
     });
 
     it('lässt Kommentare in Ruhe', () => {

@@ -43,14 +43,8 @@ const SRC = quellwurzel('Abstandsraster-Wächter');
 /** Die eine Quelle der Abstände in CSS. */
 const ROLLENQUELLE = 'theme/rollen.css';
 
-/**
- * Flächen, die bewusst nicht der Bediendichte folgen (Spec, „Feste Ausnahmen mit Grund“), und die
- * Quelle der Lebenslinie.
- */
-export const AUSNAHMEN: Readonly<Record<string, string>> = {
-  ...DICHTE_AUSNAHMEN,
-  'lebenslinie/grund.css': 'Quelle der Maße der Lebenslinie (`--ll-a`, `--ll-ziel`, ADR-0195)',
-};
+/** Flächen, die bewusst nicht der Bediendichte folgen (Spec, „Feste Ausnahmen mit Grund“). */
+export const AUSNAHMEN = DICHTE_AUSNAHMEN;
 
 /** Feinsatz (Haarlinie, Symbolversatz) zählt nicht. */
 const FEINSATZ = 2;
@@ -231,12 +225,6 @@ describe('Abstandsraster: kein neues Abstands-Literal (Spec `abstandsraster`)', 
       ).toEqual([]);
       expect(befunde({ 'pages/befehl.css': css })).toHaveLength(1);
       expect(befunde({ 'components/druck/DruckKnopf.tsx': '<Space size={12}>' })).toHaveLength(1);
-    });
-
-    it('nimmt in lebenslinie/ nur grund.css aus (ADR-0195)', () => {
-      const css = '.ll { gap: 8px; }';
-      expect(befunde({ 'lebenslinie/grund.css': css })).toEqual([]);
-      expect(befunde({ 'lebenslinie/bausteine/Taste.css': css })).toHaveLength(1);
     });
 
     it('nimmt Rollenquelle und Ausnahmen aus', () => {

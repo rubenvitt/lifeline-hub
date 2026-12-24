@@ -1,6 +1,7 @@
 /* Lebenslinie: die eine Quelle für Farbe, Schrift und Maß im Ordner `lebenslinie/` (ADR-0195).
    Werte aus dem Prototyp `docs/design/2026-12-23-neues-design-system/app.css`, Abschnitte 1 bis 3;
-   `kontrast.test.ts` hält Kontrast und Maße.
+   nachgezogen sind `bedien` am Tag und `rottext` in jedem Licht, damit sie auch auf `hoch` und
+   `wahl` lesbar bleiben. `kontrast.test.ts` hält Kontrast und Maße.
 
    Die Fläche trägt `class="ll"` und BEIDE Attribute `data-licht` und `data-hand` am selben
    Element. Ohne sie gibt es weder Farbe noch Maß, einen stillen Vorgabewert gibt es nicht.
@@ -24,11 +25,11 @@
   --ll-fuge: #c9cdd2;
   --ll-taste: #154e84;
   --ll-auftaste: #ffffff;
-  --ll-bedien: #154e84;
+  --ll-bedien: #124c82;
   --ll-rot: #a8160f;
   --ll-rotf: #a8160f;
   --ll-aufrot: #ffffff;
-  --ll-rottext: #97130c;
+  --ll-rottext: #96110b;
   --ll-gelb: #f2c52e;
   --ll-aufgelb: #1d1600;
   --ll-gelbtext: #5e4300;
@@ -52,7 +53,7 @@
   --ll-rot: #ef5a4d;
   --ll-rotf: #ad1a11;
   --ll-aufrot: #ffffff;
-  --ll-rottext: #ff8f85;
+  --ll-rottext: #ff9b8d;
   --ll-gelb: #dcb832;
   --ll-aufgelb: #1d1600;
   --ll-gelbtext: #e6c64a;
@@ -76,7 +77,7 @@
   --ll-rot: #b9544a;
   --ll-rotf: #6f170f;
   --ll-aufrot: #d9c6c4;
-  --ll-rottext: #cf7066;
+  --ll-rottext: #d27268;
   --ll-gelb: #98803a;
   --ll-aufgelb: #0a0700;
   --ll-gelbtext: #ab9049;

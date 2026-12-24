@@ -69,18 +69,14 @@ const FARBEN = [
   ...['gelb', 'aufgelb', 'gelbtext'],
 ];
 
-const TEXT = [
-  ['text', 'raum'],
-  ['text', 'blatt'],
-  ['text', 'hoch'],
-  ['neben', 'blatt'],
-  ['bedien', 'blatt'],
-  ['rottext', 'blatt'],
-  ['gelbtext', 'blatt'],
+/** Jede Schriftfarbe hält auf jeder Fläche, auf der sie stehen kann, dazu Schrift auf Gefülltem. */
+const TEXT: readonly (readonly [vorn: string, hinten: string])[] = [
+  ...['text', 'neben', 'bedien', 'rottext', 'gelbtext'].flatMap((schrift) =>
+    ['raum', 'blatt', 'hoch', 'wahl'].map((flaeche) => [schrift, flaeche] as const),
+  ),
   ['aufrot', 'rotf'],
   ['auftaste', 'taste'],
-  ['text', 'wahl'],
-] as const;
+];
 
 describe('Kontrasttabelle der drei Lichter', () => {
   test.each(LICHTER)('%s: trägt jede Farbe', (licht) => {
