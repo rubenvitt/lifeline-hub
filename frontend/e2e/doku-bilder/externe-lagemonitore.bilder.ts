@@ -54,7 +54,7 @@ async function monitorAnbinden(page: Page, monitor: APIRequestContext) {
     gueltig_bis: null,
   });
   const schluessel = await generateKey();
-  const { derivation, request: einloesen } = await prepareRedeem(neu.code, schluessel.publicKey);
+  const { derivation, request: einloesen } = await prepareRedeem(neu.code, schluessel);
   const antwort = await monitor.post('/api/v1/access/redeem', { data: einloesen });
   expect(antwort.status(), 'Code eingelöst').toBe(200);
   const basis = test.info().project.use.baseURL!;

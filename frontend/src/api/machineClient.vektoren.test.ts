@@ -25,8 +25,7 @@ import {
 } from '../../../docs/api/clients/typescript/machineClient';
 
 const enc = new TextEncoder();
-const schluessel = () =>
-  keyFromSeeds(vektoren.client_private_key, vektoren.client_private_key_pq);
+const schluessel = () => keyFromSeeds(vektoren.client_private_key, vektoren.client_private_key_pq);
 const cred: Credentials = {
   zugang_id: vektoren.zugang_id,
   instanz_id: vektoren.instanz_id,
@@ -47,7 +46,12 @@ async function mlDsaGilt(oeffentlich: string, sig: Uint8Array, nachricht: Uint8A
     false,
     ['verify'],
   );
-  return crypto.subtle.verify({ name: 'ML-DSA-65' }, key, sig as Uint8Array<ArrayBuffer>, nachricht);
+  return crypto.subtle.verify(
+    { name: 'ML-DSA-65' },
+    key,
+    new Uint8Array(sig),
+    new Uint8Array(nachricht),
+  );
 }
 
 describe('Maschinenzugang: TypeScript-Client gegen die Testvektoren', () => {

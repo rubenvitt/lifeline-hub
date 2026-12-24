@@ -123,7 +123,11 @@ export function transcriptRedeemer(
   publicKeyB64: string,
   publicKeyPqB64: string,
 ): Bytes {
-  return transcript("machine-einloeser", [lookup, publicKeyB64, publicKeyPqB64]);
+  return transcript("machine-einloeser", [
+    lookup,
+    publicKeyB64,
+    publicKeyPqB64,
+  ]);
 }
 
 /** Bindet in der Antwort der Instanz dahinter die ML-DSA-Schlüssel beider Seiten. */
@@ -185,7 +189,11 @@ export async function mlDsaPublicKey(seed: string): Promise<string> {
   return b64(new Uint8Array(roh));
 }
 
-async function signEd25519(seed: string, publicKey: string, data: Bytes): Promise<Bytes> {
+async function signEd25519(
+  seed: string,
+  publicKey: string,
+  data: Bytes,
+): Promise<Bytes> {
   const key = await crypto.subtle.importKey(
     "jwk",
     { kty: "OKP", crv: "Ed25519", d: seed, x: publicKey },
@@ -196,7 +204,11 @@ async function signEd25519(seed: string, publicKey: string, data: Bytes): Promis
   return new Uint8Array(await crypto.subtle.sign("Ed25519", key, data));
 }
 
-async function verifyEd25519(publicKey: string, sig: Bytes, data: Bytes): Promise<boolean> {
+async function verifyEd25519(
+  publicKey: string,
+  sig: Bytes,
+  data: Bytes,
+): Promise<boolean> {
   const key = await crypto.subtle.importKey(
     "raw",
     parseB64(publicKey),
@@ -207,7 +219,11 @@ async function verifyEd25519(publicKey: string, sig: Bytes, data: Bytes): Promis
   return crypto.subtle.verify("Ed25519", key, sig, data);
 }
 
-async function verifyMlDsa(publicKey: string, sig: Bytes, data: Bytes): Promise<boolean> {
+async function verifyMlDsa(
+  publicKey: string,
+  sig: Bytes,
+  data: Bytes,
+): Promise<boolean> {
   const roh = parseB64(publicKey);
   if (roh.length !== MLDSA65_PUBLIC) return false;
   const key = await crypto.subtle.importKey(
@@ -232,7 +248,8 @@ async function verifyCompact<C>(
   instanzPublicKeyPq: string | undefined,
 ): Promise<C> {
   const [h, c, s] = token.split(".");
-  if (!h || !c || !s || token.split(".").length !== 3) throw new Error("Signatur unlesbar");
+  if (!h || !c || !s || token.split(".").length !== 3)
+    throw new Error("Signatur unlesbar");
   const header = JSON.parse(new TextDecoder().decode(parseB64(h)));
   const alg = instanzPublicKeyPq ? ALG_HYBRID : ALG_EDDSA;
   if (header.alg !== alg || header.typ !== typ) throw new Error("Typ");
@@ -317,11 +334,17 @@ export interface MachineKey {
 }
 
 /** Schlüsselpaar aus festen Seeds (Ed25519 und ML-DSA-65, je 32 Byte, Base64url). */
-export async function keyFromSeeds(privateKey: string, privateKeyPq: string): Promise<MachineKey> {
+export async function keyFromSeeds(
+  privateKey: string,
+  privateKeyPq: string,
+): Promise<MachineKey> {
   const ed = await crypto.subtle.importKey(
     "pkcs8",
     concat(
-      Uint8Array.from([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20]),
+      Uint8Array.from([
+        0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70,
+        0x04, 0x22, 0x04, 0x20,
+      ]),
       parseB64(privateKey),
     ),
     "Ed25519",
@@ -414,7 +437,11 @@ export async function signRequest(
   jti: string,
 ): Promise<string> {
   const hybrid = cred.private_key_pq !== undefined;
-  const header = { alg: hybrid ? ALG_HYBRID : ALG_EDDSA, typ: TYP_REQUEST, kid: cred.zugang_id };
+  const header = {
+    alg: hybrid ? ALG_HYBRID : ALG_EDDSA,
+    typ: TYP_REQUEST,
+    kid: cred.zugang_id,
+  };
   const claims = {
     iss: cred.zugang_id,
     aud: cred.instanz_id,
@@ -427,13 +454,21 @@ export async function signRequest(
   };
   const eingabe = `${b64(enc.encode(JSON.stringify(header)))}.${b64(enc.encode(JSON.stringify(claims)))}`;
   if (!hybrid) {
-    const sig = await signEd25519(cred.private_key, cred.public_key, enc.encode(eingabe));
+    const sig = await signEd25519(
+      cred.private_key,
+      cred.public_key,
+      enc.encode(eingabe),
+    );
     return `Machine ${eingabe}.${b64(sig)}`;
   }
   const m = hybridMessage(TYP_REQUEST, eingabe);
   const ed = await signEd25519(cred.private_key, cred.public_key, m);
   const pq = new Uint8Array(
-    await crypto.subtle.sign({ name: ALG_MLDSA65 }, await importMlDsaSeed(cred.private_key_pq!), m),
+    await crypto.subtle.sign(
+      { name: ALG_MLDSA65 },
+      await importMlDsaSeed(cred.private_key_pq!),
+      m,
+    ),
   );
   return `Machine ${eingabe}.${b64(concat(ed, pq))}`;
 }
