@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>Lebenslinie Design System</title>
-<meta name="claude:search" content="Entwurf für ein neues Design System der Einsatzführung Lifeline Hub. Oben ein bedienbarer Prototyp mit allen Modulen, Verwaltung, gekoppelten Geräten und Lagemonitor in drei Lichtstufen, mit Maus, Finger und Handschuh, dazu der Vergleich mit heute. Darunter Verzeichnis aller Ansichten, Regeln, Seitenformen, Farben, Schrift, Umstellung und offene Entscheidungen. Nachtblau, weiße Tasten, eine Zeitlinie mit Ausschlägen.">
+<meta name="claude:search" content="Entwurf für ein neues Design System der Einsatzführung Lifeline Hub. Oben ein bedienbarer Prototyp mit allen Modulen, Verwaltung, gekoppelten Geräten und Lagemonitor in drei Lichtstufen, mit Maus, Finger und Handschuh, dazu der Vergleich mit heute. Darunter Verzeichnis aller Ansichten, Regeln, Seitenformen, Farben, Schrift, Umstellung und offene Entscheidungen. Neutrales Grau, harte Kanten, Tabellen, Blau nur für Bedienbares, ein Zeitlineal am unteren Rand.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="app.css"><link rel="stylesheet" href="seite.css"></head>
 <body class="sys h-maus l-tag">
 <header class="auf"><div class="band">
 <h1>Lebenslinie</h1>
-<p>Das neue Design System für Lifeline Hub, jetzt für alle Ansichten. Jede Seite sagt zuerst, was zu tun ist, und zeigt Farbe nur dort, wo die Lage sie braucht. Der Prototyp lässt sich bedienen: Platz geben, eintragen, ablösen, ausgeben, einlesen.</p>
+<p>Design System für Lifeline Hub, Entwurf für alle 49 Ansichten. Das Aussehen folgt der heutigen App: neutrales Grau, harte Kanten, Tabellen. Neu sind Aufbau und Bedienung. Der Prototyp lässt sich bedienen.</p>
 <div class="steuer" role="group" aria-label="Prototyp einstellen">
 <div class="wahl" role="group" aria-label="Gerät"><button data-steuer="geraet:wagen">Führungswagen</button><button data-steuer="geraet:tablet">Tablet, Handschuh</button><button data-steuer="geraet:handy">Handy</button><button data-steuer="geraet:wand">Lagemonitor</button></div>
 <div class="wahl" role="group" aria-label="Licht"><button data-steuer="licht:tag">Tag</button><button data-steuer="licht:daemmerung">Dämmerung</button><button data-steuer="licht:nacht">Nacht</button></div>
@@ -46,8 +46,8 @@
 <div class="stufen" id="stufen"></div></section>
 
 <section class="voll"><div class="band"><h2>Was sich an bisherigen Entscheidungen ändert</h2><div class="bleibt">
-<div><h3>Bleibt</h3><ul><li>Sichtungsfarben nach BBK, taktische Zeichen nach DV 102</li><li>Keine Personenakte ohne „Akte öffnen“, keine Namen im Tagebuch und auf der Wand</li><li>Tagebuch unveränderlich, Rücknahme durch zweiten Eintrag</li><li>72 px mit Handschuh, dazu jetzt 16 px Abstand</li><li>Vormerken ohne Netz, Übung immer erkennbar</li><li>Lesbarkeit: Text mindestens 7 : 1, nachts 5 : 1, Kanten 3 : 1</li></ul></div>
-<div><h3>Ändert sich</h3><ul><li>Harte Ecken vom 3. Dezember: Rund ist jetzt die Taste, eckig die Auskunft</li><li>Navigation oben statt links, am Handy unten</li><li>Weiße Haupttaste statt blauer, Rot nie auf Tasten, Grün für „in Ordnung“ entfällt</li><li>Kein Fenster über der Seite; von 309 Stellen bleiben sechs</li><li>Eine Taste zeigt, was sie tut, statt „Speichern“ und „OK“</li><li>„Ich übernehme das“: Alarm, Meldung und offene Sache haben jemanden, oder sie rufen</li></ul></div></div></div></section>
+<div><h3>Bleibt</h3><ul><li>Sichtungsfarben nach BBK, taktische Zeichen nach DV 102</li><li>Keine Personenakte ohne „Akte öffnen“, keine Namen im Tagebuch und auf der Wand</li><li>Tagebuch unveränderlich, Rücknahme durch zweiten Eintrag</li><li>Harte Ecken, neutrales Grau, Blau für Bedienung, Listen als Tabellen</li><li>72 px mit Handschuh, dazu jetzt 16 px Abstand</li><li>Vormerken ohne Netz, Übung immer erkennbar</li><li>Lesbarkeit: Text mindestens 7 : 1, nachts 5 : 1, Kanten 3 : 1</li></ul></div>
+<div><h3>Ändert sich</h3><ul><li>Navigation oben statt links, am Handy unten</li><li>Höchstens eine blaue Taste je Ansicht, Grün für „in Ordnung“ entfällt</li><li>Kein Fenster über der Seite; von 309 Stellen bleiben sechs</li><li>Eine Taste zeigt, was sie tut, statt „Speichern“ und „OK“</li><li>„Ich übernehme das“: Alarm, Meldung und offene Sache haben jemanden, oder sie rufen</li></ul></div></div></div></section>
 
 <section class="band"><h2>Der Weg dorthin</h2>
 <p class="vor">Das neue System entsteht neben dem alten, und jede Seite wandert einzeln und ganz. Der Wechsel für alle Seiten auf einmal ist am 17. November schon bei der Schrift gescheitert.</p>

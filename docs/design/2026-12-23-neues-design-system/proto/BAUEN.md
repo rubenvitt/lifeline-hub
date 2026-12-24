@@ -22,13 +22,13 @@ Wegwerf-Prototyp: er zeigt Aussehen und Bedienung, kein Produktcode. Kein Framew
 ## Regeln, die jede Ansicht hält
 
 1. **Der Inhalt entscheidet die Form** (siehe `bausteine.md`, Abschnitt 6: Form und Haupttaste je Ansicht). Erst was eine Handlung braucht, dann der Bestand. Offene Sachen stehen oben und nennen Grund und Alter.
-2. **Höchstens eine helle Taste** zu jedem Zeitpunkt. Sie nennt Verb und Ding („Stromerzeuger ausgeben“, nie „Speichern“, „OK“, „Weiter“).
+2. **Höchstens eine blau gefüllte Taste** zu jedem Zeitpunkt. Sie nennt Verb und Ding („Stromerzeuger ausgeben“, nie „Speichern“, „OK“, „Weiter“).
 3. **Rot nur**, wenn Warten schadet und niemand sich kümmert. **Gelb**: beachten, noch Zeit. In Ordnung: farblos. Kümmert sich jemand: umrandet (`stand(ton, wort, true)`). Nie rote Tasten. Farbe nie ohne Wort. Fehlendes ist `stand('fehlt', …)`, ohne Farbe.
-4. **Bedienbar hat eine Unterkante**, Auskunft hat keine. Rund ist die Taste, eckig die Auskunft. Keine Karten in Karten, keine Kartenraster, kein Schatten, kein Verlauf.
+4. **Bedienbar hat einen Rahmen oder ist blau**, Auskunft ist neutral. Ecken sind hart. Gleichartiges ist eine Tabelle mit ausgerichteten Spalten (`liste`, `zeile`, `tabelle`). Keine Karten in Karten, keine Kartenraster, kein Schatten, kein Verlauf, kein farbiger Balken am Rand, keine Riesenzahlen.
 5. **Eingeben am Ort** oder im einen Seitenplatz, kein Fenster darüber. Übernommen wird mit Taste oder Enter. Unumkehrbares: `taste(…, {frage, ja})`.
 6. **Jede Handlung quittiert** über `buche(…)` (mit Eintrag im Tagebuch, wenn ein Mensch die Lage geändert hat) oder `melde(…)`, mit Rückweg, wo es fachlich geht. Nichts Lesendes erzeugt einen Eintrag.
 7. **Namen von Betroffenen nie ins Tagebuch**, nur die Nummer. Wand ohne Personen und Adressen.
-8. **Wörter:** Deutsch, kurz, wie eine Einsatzkraft spricht. Keine Anrede (weder Du noch Sie), keine Großbuchstaben-Etiketten, keine Mittelpunkt- oder Pfeilketten, kein Gedankenstrich als Trenner. Uhrzeit vierstellig ohne Doppelpunkt (1858), Dauer „42 min“. „Hilfsstelle“, „Nachfordern“, „Auftrag erteilen“, „Quittieren“ (Auftrag), „Empfang bestätigen“ (Meldung), „Gesehen“ (nur Alarm), „Erinnerung“, „Ich übernehme das“.
+8. **Wörter:** Deutsch, kurz, sachlich. Überschriften benennen („Offen 6“), sie erzählen nicht. Keine Anrede (weder Du noch Sie), keine Großbuchstaben-Etiketten, keine Mittelpunkt- oder Pfeilketten, kein Gedankenstrich als Trenner. Uhrzeit vierstellig ohne Doppelpunkt (1858), Dauer „42 min“. „Hilfsstelle“, „Nachfordern“, „Auftrag erteilen“, „Quittieren“ (Auftrag), „Empfang bestätigen“ (Meldung), „Gesehen“ (nur Alarm), „Erinnerung“, „Ich übernehme das“.
 9. **Ziele wachsen mit der Hand.** Keine festen Pixelhöhen, Maße aus `var(--b)`, `var(--ziel)`, `var(--a)`. Nichts rollt quer außer Zeitplan, Tafel und breiter Tabelle in ihrem eigenen Kasten; am Handy wird aus einer Tabelle eine Liste.
 10. **Stimmige Zahlen.** Gleiche Tatsache, gleiche Zahl auf jeder Seite; aus `daten.js` rechnen, nicht abschreiben.
 
@@ -42,4 +42,4 @@ Mittwoch 23.12., 1858, Beginn 1530. UHS Turnhalle: 8 warten, 5 von 5 Plätzen fr
 
 ## Prüfen
 
-`node pruefe.cjs <Bilderordner> seite seite:akte …` malt jede Ansicht am Führungsplatz (Dämmerung, Maus), am Tablet (Nacht, Handschuh) und am Handy (Tag, Finger), misst Überlauf, Kontrast, Zielgröße, helle Tasten, Schriftgröße und fehlende Handlungen und legt Bilder ab. „Ziel fehlt“ für eine Seite, die ein anderer baut, ist kein Fehler.
+`node pruefe.cjs <Bilderordner> seite seite:akte …` malt jede Ansicht am Führungsplatz (Dämmerung, Maus), am Tablet (Nacht, Handschuh) und am Handy (Tag, Finger), misst Überlauf, Kontrast, Zielgröße, Haupttasten, Schriftgröße und fehlende Handlungen und legt Bilder ab. „Ziel fehlt“ für eine Seite, die ein anderer baut, ist kein Fehler.

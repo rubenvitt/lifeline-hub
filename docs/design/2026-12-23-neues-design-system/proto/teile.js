@@ -5,7 +5,8 @@ const min = (t) => Math.floor(t / 100) * 60 + (t % 100); // 1858 → 1138
 const uhr = (t) => String(t).padStart(4, '0');
 const plus = (t, m) => { const x = (min(t) + m + 1440) % 1440; return Math.floor(x / 60) * 100 + (x % 60); };
 const vor = (t) => { let d = min(S.jetzt) - min(t); if (d < 0) d += 1440; return d < 60 ? `${d} min` : `${Math.floor(d / 60)} h ${d % 60 ? `${d % 60} min` : ''}`.trim(); };
-const ZAHLWORT = ['Nichts', 'Eine', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht', 'Neun', 'Zehn'];
+/* Zahlen stehen als Ziffern, auch am Satzanfang: sie werden gesucht, nicht gelesen. */
+const ZAHLWORT = Array.from({ length: 100 }, (_, i) => String(i));
 const schmal = () => S.geraet === 'handy';
 const beruehrt = () => S.geraet !== 'wagen';
 
@@ -86,9 +87,11 @@ const angaben = (l) => `<dl class="angaben">${l.filter(Boolean).map(([et, w, id,
 /** Nächster Schritt. naechst({ton,satz,dazu,wort,q,tasten:html,gross}) */
 const naechst = (o) => `<section class="naechst ${o.ton || ''}${o.gross ? ' gross' : ''}"><div><p class="satz">${o.satz}</p>${o.dazu || o.wort ? `<p class="dazu">${o.wort ? stand(o.ton || 'ruhig', o.wort, o.q) : ''}${o.dazu ? `<span>${o.dazu}</span>` : ''}</p>` : ''}</div>${o.tasten ? `<div class="tun">${o.tasten}</div>` : ''}</section>`;
 /** Zeile einer Liste. zeile({links,titel,dazu,stand,rechts,taste,tun,ist,neu}) */
-const zeile = (o) => `<li class="zeile${o.neu ? ' neu' : ''}"${o.tun ? ` data-t="${esc(o.tun)}"` : ''}${o.ist ? ' aria-current="true"' : ''}><div>${o.links || ''}</div><div><div class="haupts">${o.tun ? verweis('', o.tun, o.titel) : `<span>${o.titel}</span>`}${o.stand || ''}</div>${o.dazu ? `<div class="dazu">${o.dazu}</div>` : ''}</div><div class="rechts">${o.rechts || ''}</div><div class="tat">${o.taste || ''}</div></li>`;
+const zeile = (o) => `<li class="zeile${o.neu ? ' neu' : ''}"${o.tun ? ` data-t="${esc(o.tun)}"` : ''}${o.ist ? ' aria-current="true"' : ''}><div class="z1">${o.links || ''}</div><div class="stell"><div class="haupts">${o.tun ? verweis('', o.tun, o.titel) : `<span>${o.titel}</span>`}</div>${o.dazu ? `<div class="dazu">${o.dazu}</div>` : ''}${o.stand ? `<div class="sta">${o.stand}</div>` : ''}</div><div class="rechts">${o.rechts || ''}</div><div class="tat">${o.taste || ''}</div></li>`;
+/** Spaltenköpfe über einer breiten Liste: spalten(['Sichtung','Person','Befund','Stand','Verbleib','']) */
+const spalten = (k) => `<li class="zeile kopfr" aria-hidden="true"><div class="z1">${esc(k[0] || '')}</div><div class="stell"><div class="haupts">${esc(k[1] || '')}</div><div class="dazu">${esc(k[2] || '')}</div><div class="sta">${esc(k[3] || '')}</div></div><div class="rechts">${esc(k[4] || '')}</div><div class="tat">${esc(k[5] || '')}</div></li>`;
 /** Liste in Gruppen: [{titel,summe,zeilen:[html]}] */
-const liste = (g) => g.filter((x) => x.zeilen.length).map((x) => `<section class="gruppe">${x.titel ? `<header><h3>${esc(x.titel)}</h3><span class="neben">${x.summe ?? x.zeilen.length}</span></header>` : ''}<ul>${x.zeilen.join('')}</ul></section>`).join('') || zustand('leer', 'Nichts gefunden. ', taste('Alle zeigen', 'alles.zeigen'));
+const liste = (g) => g.filter((x) => x.zeilen.length).map((x) => `<section class="gruppe">${x.titel ? `<header><h3>${esc(x.titel)}</h3><span class="neben">${x.summe ?? x.zeilen.length}</span></header>` : ''}<ul>${x.kopf ? spalten(x.kopf) : ''}${x.zeilen.join('')}</ul></section>`).join('') || zustand('leer', 'Nichts gefunden. ', taste('Alle zeigen', 'alles.zeigen'));
 /** Tabelle nur zum Vergleichen. kopf:[…], zeilen:[{tun,ist,z:[…]}] */
 const tabelle = (kopf, zeilen) => `<table class="tab"><thead><tr>${kopf.map((k) => `<th${k.startsWith('>') ? ' class="r"' : ''}>${esc(k.replace('>', ''))}</th>`).join('')}</tr></thead><tbody>${zeilen.map((r) => `<tr${r.tun ? ` data-t="${esc(r.tun)}"` : ''}${r.ist ? ' aria-current="true"' : ''}>${r.z.map((c, i) => `<td${kopf[i]?.startsWith('>') ? ' class="r"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 /** Tafel: [{titel,summe,inhalt}] und Block darin */

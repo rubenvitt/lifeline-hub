@@ -1,6 +1,6 @@
 # Lebenslinie: neues Design System für alle Ansichten
 
-Stand 23.12.2026. Entwurf zur Freigabe durch Ruben. Noch kein Produktcode, keine Regel und keine ADR geändert.
+Stand 24.12.2026. Entwurf zur Freigabe durch Ruben. Noch kein Produktcode, keine Regel und keine ADR geändert.
 
 Dazu gehören:
 
@@ -9,7 +9,7 @@ Dazu gehören:
 - jede heutige Regel mit Urteil: `…/regeln/a` bis `g`,
 - Bausteine und Seitenformen im Einzelnen: `…/bausteine.md`.
 
-**Dieses Dokument geht allen anderen vor.** Die Ansichtsdateien sind unabhängig voneinander entstanden und widersprechen sich an einzelnen Stellen. Abschnitt 6 löst die Widersprüche auf.
+**Dieses Dokument geht allen anderen vor.** Die Ansichtsdateien sind unabhängig voneinander entstanden und widersprechen sich an einzelnen Stellen. Abschnitt 6 löst die Widersprüche auf. Das gilt besonders für das Aussehen: Wo eine Ansichts-, Regel- oder Bausteindatei Nachtblau, weiße oder runde Tasten, Unterkanten, farbige Balken oder die Linie mit Ausschlägen nennt, gelten die Regeln 6 bis 11 und Abschnitt 5.5.
 
 ## 1. Absicht
 
@@ -76,23 +76,23 @@ Sechs Sätze tragen das System. Was darunter steht, schärft sie. Zusammen erset
 
 ### 4.1 Farbe gehört der Lage
 
-1. Rot heißt: Warten schadet, und niemand kümmert sich. Gelb heißt: beachten, noch ist Zeit. Sonst ist nichts farbig, auch nicht „in Ordnung“.
+1. Rot heißt: Warten schadet, und niemand kümmert sich. Gelb heißt: beachten, noch ist Zeit. Blau heißt bedienbar oder ausgewählt und sagt nichts über die Lage. Sonst ist nichts farbig, auch nicht „in Ordnung“.
 2. Rot bedient nie, auch nicht beim Löschen oder Abschließen.
 3. Fehlendes ist farblos, gestrichelt und trägt „fehlt“. Gestrichelt heißt überall: noch nicht so.
 4. „Nicht beurteilt“, „nicht geladen“ und „keine“ sind drei verschiedene Wörter. „Nichts offen“ steht nur, wenn die Quelle geladen ist.
 5. Sichtungsfarben und taktische Zeichen stehen außerhalb: feste Farbe an fester Form.
 
-### 4.2 Bedienbar ist, was eine Unterkante hat
+### 4.2 Bedienbar ist, was einen Rahmen hat oder blau ist
 
-6. Taste, Feld, Wahl und Verweis tragen dieselbe Kante. Auskunft hat nie eine. In Navigation und Menü steht die Bedienbarkeit durch den Ort fest, dort entfällt sie.
-7. Rund ist die Taste, eckig ist die Auskunft. Die Rundung ist 7 px, die einer Tastaturtaste, und gedrückt sinkt die Taste um die Höhe ihrer Kante.
-8. Höchstens eine Taste ist hell, also hervorgehoben (weiß in Dämmerung und Nacht, dunkelblau am Tag). Sie folgt der begonnenen Eingabe und nennt Verb, Ding und wenn nötig Ziel: „R-009 auf SK I sichten“. Nie „Speichern“, „OK“, „Ja“.
-9. Gesperrt heißt: keine Kante, Schloss, Grund daneben, mit Tab erreichbar.
-10. Kein Kasten im Kasten, kein Schatten, kein Verlauf, keine Großbuchstaben-Etiketten, keine Ketten mit Mittelpunkt.
+6. Taste, Feld und Wahl tragen einen Rahmen von 1 px, der sich 3:1 abhebt. Ein Verweis ist blau. In Navigation, Menü und Tabellenzeile steht die Bedienbarkeit durch den Ort fest, dort bleibt der Text neutral.
+7. Ecken sind hart, die Entscheidung vom 03.12. gilt weiter. Zusammengehörige Möglichkeiten stoßen mit der Maus aneinander; mit Finger und Handschuh haben sie den Abstand aus Regel 23.
+8. Höchstens eine Taste ist blau gefüllt. Sie folgt der begonnenen Eingabe und nennt Verb, Ding und wenn nötig Ziel: „R-009 auf SK I sichten“. Nie „Speichern“, „OK“, „Ja“.
+9. Gesperrt heißt: kein Rahmen, Schloss, Grund daneben, mit Tab erreichbar.
+10. Gleichartiges steht als Tabelle mit ausgerichteten Spalten, nicht als Karten. Kein Kasten im Kasten, kein Schatten, kein Verlauf, kein farbiger Balken am Rand, keine Riesenzahl mit kleinem Etikett, keine Großbuchstaben-Etiketten, keine Ketten mit Mittelpunkt.
 
 ### 4.3 Zeit läuft auf einer Linie
 
-11. Links war, rechts kommt, die Uhr steht dazwischen. Voll im Überblick und bei den Terminen, sonst flach, am Handy eine Zeile mit dem nächsten Termin. Keine Linie beim Zählen, Einrichten, Drucken, in Verwaltung und Zugang.
+11. Links war, rechts kommt, die Uhr steht dazwischen. Schlichte Balken zeigen die Einträge je fünf Minuten, Striche die Termine. Sie ist ein Lineal, kein Schmuck. Voll im Überblick und bei den Terminen, sonst flach, am Handy eine Zeile mit dem nächsten Termin. Keine Linie beim Zählen, Einrichten, Drucken, in Verwaltung und Zugang.
 12. Neues wartet mit Zahl, solange jemand in der Liste arbeitet. Nur ein Alarm darf schieben, einmal und um eine Zeile.
 
 ### 4.4 Erst die Handlung, dann die Lage
@@ -107,7 +107,7 @@ Sechs Sätze tragen das System. Was darunter steht, schärft sie. Zusammen erset
 
 ### 4.5 Gefüllt heißt: niemand kümmert sich
 
-20. Umrandet heißt: jemand hat es. Das gilt für Alarm, Meldung und Auftrag, nie für Sichtung, und das Wort steht immer dabei.
+20. Rot gefüllt ruft, rot umrandet heißt: jemand hat es. In Listen ist Gelb nur Schrift mit Zeichen, damit sie nicht aus Marken bestehen. Das gilt für Alarm, Meldung und Auftrag, nie für Sichtung, und das Wort steht immer dabei.
 21. „Ich übernehme das“ gilt für alle, nennt Stelle und Uhrzeit, und der Erste gewinnt. Tut sich 15 Minuten nichts, ruft die Sache wieder. Jede Handlung an der Sache setzt die Frist neu; wer länger braucht, verlängert mit „Noch dran“ um 15, 30 oder 60 Minuten.
 22. „Gesehen“ gilt nur für die eigene Anmeldung: Es nimmt Alarmzeile und Ton weg, sonst nichts. Der Alarm bleibt im Kopf gezählt und gefüllt, bis jemand übernimmt oder die Ursache weg ist.
 
@@ -120,7 +120,7 @@ Sechs Sätze tragen das System. Was darunter steht, schärft sie. Zusammen erset
 
 ### 4.7 Wörter
 
-27. Die Oberfläche spricht niemanden an, weder mit Du noch mit Sie. Erlaubt sind Zustand, Fehler, Sperrgrund, Folge und der Hinweis auf Protokollierung. Erklärungen stehen in der Hilfe.
+27. Die Oberfläche spricht niemanden an, weder mit Du noch mit Sie. Erlaubt sind Zustand, Fehler, Sperrgrund, Folge und der Hinweis auf Protokollierung. Erklärungen stehen in der Hilfe. Überschriften benennen, sie erzählen nicht: „Offen 6“, nicht „Sechs Sachen brauchen jemanden“. Zahlen stehen als Ziffern.
 28. Eine Sache, ein Wort, geprüft an einer Wortliste. Festgelegt: „Gesehen“ am Alarm, „Empfang bestätigen“ an der Meldung, „Quittieren“ an Auftrag und Befehl, „Ich übernehme das“ für Zuständigkeit, „Gelesen“ für den eigenen Lesestand, „Erinnerung“ statt „Wiedervorlage“, „Nachfordern“, „Eintreffen eintragen“, „Auftrag erteilen“, „Ohne Ausgabe“. Auf Seiten heißt es „Hilfsstelle“, im Namen der Stelle bleibt „UHS Turnhalle“.
 
 ### 4.8 Bauen
@@ -184,9 +184,10 @@ Hier reißt der Faden heute, und hier liegt ein Teil des Gewinns:
 ### 5.5 Licht, Farbe, Schrift
 
 - Drei Lichter: Tag, Dämmerung (Vorgabe, das heutige Dunkel), Nacht (abgesenkt, auch Weiß und Rot). Das Licht gehört dem Gerät.
-- Nachtblau statt Schwarz, weiße Taste statt blauer. Werte: `app.css` des Prototyps, Kopf der Datei.
+- Neutrales Grau und eine Bedienfarbe Blau, wie in der heutigen App. Jede Fläche unterscheidet sich von ihrer Umgebung auch nachts durch Ton oder Linie. Werte: `app.css` des Prototyps, Kopf der Datei.
 - Bei offenem Alarm bleibt der Schirm mindestens 80 % hell.
-- DINish als eine Datei; JetBrains Mono nur als kleiner Teilschnitt für Kennungen. Beide OFL, lokal, ohne Netz.
+- Fünf Schriftstufen von 14 bis 28 px am Führungsplatz; groß wird nur der Lagemonitor.
+- DINish als eine Datei, statt Archivo; JetBrains Mono nur als kleiner Teilschnitt für Kennungen. Beide OFL, lokal, ohne Netz.
 - Bewegung nur als Antwort auf eine Handlung, höchstens 150 ms, folgt „weniger Bewegung“ und wartet nie auf das Netz. Beim Zählen gar keine.
 
 ### 5.6 Technik
@@ -203,13 +204,13 @@ Beim Bauen zeigte sich an einigen Stellen ein besserer Weg. Für diese Punkte gi
 | Lagebesprechung | vier Schritte, Punkt für Punkt mit einem Feld für den Entschluss |
 | Übergabe | drei Schritte: Vorbereiten, Punkte übernehmen, Abschluss |
 | Fahrzeuge | Liste und Tableau umschaltbar. Im Tableau hat jedes Fahrzeug eine Zeile mit den Tasten 1 bis 8, in fester Reihenfolge |
-| Material | geordnet nach „Geht aus oder fehlt“ und „Vorrat“, nach Ort über „Mehr“ |
+| Material | geordnet nach „Knapp oder aufgebraucht“ und „Vorrat“, nach Ort über „Mehr“ |
 | Nachforderungen | vier Schritte mit Uhrzeit in gleich breiten Spalten |
 | Bereitstellung | Spalten Kommt, Da, Abgerufen; der Raum wird oben gewählt |
 | Ablösung | geplant, angeordnet, abgelöst; Bahnen nach Fälligkeit |
 | Evakuierung | die Straße mit ihren Hausnummern statt Zeilen je Bezirk |
 | Gefahren | Wörter statt Buchstaben, dazu eine Spalte Gerät: 67 Felder. Eine Stufe gilt erst mit der Taste, weil sie in die Lage eingeht |
-| Schäden | „Noch bei niemandem“ und „Bei Dritten“ mit Rückmeldefrist |
+| Schäden | „Offen, ohne Stelle“ und „Bei Dritten“ mit Rückmeldefrist |
 | Vermisste | nach dem Fund die Folgeschritte: Suche beenden, Angehörige verständigen |
 | Lagekarte | Finger und Handschuh setzen mit festem Fadenkreuz in der Mitte, die Maus mit einem Klick |
 | Fernmeldewesen | Funkplan als Tabelle mit einem Strang je Sprechgruppe, Kommunikationsplan als Tabelle |
@@ -224,7 +225,7 @@ Gilt vor `ansichten/`, `regeln/` und `bausteine.md`.
 | --- | --- |
 | Rote Taste bei Unumkehrbarem (01, 10) | nie rot, siehe Regel 2 und 16 |
 | „Du“ in einzelnen Texten | gestrichen, Regel 27 |
-| Harte Ecken, Entscheidung vom 03.12. | abgelöst durch Regel 7. Rundung ist kein Schmuck, sie trennt Taste von Auskunft |
+| Harte Ecken, Entscheidung vom 03.12. | gilt weiter, Regel 7. Ein Zwischenstand vom 23.12. hatte runde Tasten und ist verworfen |
 | Benutzer deaktivieren sofort (14) oder mit Rückfrage (16) | Rückfrage, weil laufende Sitzungen enden |
 | Speichern beim Verlassen (12) | nein, Regel 14 |
 | Druck lädt Personen beim Öffnen (07) | erst mit „Erst ansehen“ oder der Drucktaste, denn jeder Abruf wird protokolliert |
@@ -353,6 +354,7 @@ Nicht Teil dieser Freigabe, mit Annahme bleibt alles wie heute: PDF vom Server, 
 
 ## 13. Nicht geprüft
 
+- Das Aussehen wurde am 24.12. nach Rubens Rückmeldung umgebaut („zu viele KI-typische UI-Merkmale“). Ob es ihm so passt, ist offen.
 - Kein Mensch hat den Entwurf im Einsatz oder in einer Übung bedient.
 - Farben sind gerechnet, nicht in Sonne oder dunklem Fahrzeug angesehen; die Vorleseprobe der Kennungen am Funk steht aus.
 - Dass 35 Bausteine reichen, ist aus Texten und Prototyp geschlossen. Beleg wird Etappe 2.
