@@ -157,9 +157,37 @@ jobs:
           ist="$(cargo metadata --format-version 1 --no-deps | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).packages.find((p) => p.name === "lifeline-desktop").version')"
           [ "$ist" = "$VERSION" ] \
             || { echo "FEHLER: lifeline-desktop trägt $ist, erwartet $VERSION." >&2; exit 1; }
+          # LLH-2656 (ADR-0191): einen SLH-DSA-Schlüssel kennt tauri-cli nicht (minisign 0.9). Dann
+          # signiert tauri-cli mit einem Wegwerf-Ed25519-Schlüssel, und `updater-signatur` ersetzt
+          # dessen .sig nach dem Bau. Ein Ed25519-Secret (bis zum Tausch nach dem Zwischen-Release)
+          # signiert wie bisher tauri-cli selbst.
+          export UPDATER_SIGNATUR_SCHLUESSEL="$TAURI_SIGNING_PRIVATE_KEY"
+          export UPDATER_SIGNATUR_PASSWORT="$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+          algorithmus="$(cargo run -q --locked -p updater-signatur -- algorithmus)"
+          echo "Updater-Schlüssel: $algorithmus"
+          if [ "$algorithmus" = slh-dsa ]; then
+            wegwerf="$RUNNER_TEMP/updater-wegwerf.key"
+            # Passwort aus dem Zufall des Laufs, kein Literal im Workflow.
+            wegwerf_pw="$(node -p 'require("node:crypto").randomBytes(16).toString("hex")')"
+            cargo tauri signer generate --ci -p "$wegwerf_pw" -w "$wegwerf" -f > /dev/null
+            export TAURI_SIGNING_PRIVATE_KEY="$wegwerf" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$wegwerf_pw"
+          fi
           # Was nach `--` steht, reicht tauri-cli 2 an `cargo build` weiter: gebaut wird genau die
           # committete Cargo.lock (scripts/AGENTS.md, „Cargo.lock nachgezogen“).
           cargo tauri build --ci --target "$ZIEL" --bundles "$BUNDLES" -- --locked
+          if [ "$algorithmus" = slh-dsa ]; then
+            rm -f "$wegwerf" "$wegwerf.pub"
+            target_dir="$(cargo metadata --format-version 1 --no-deps | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).target_directory')"
+            if command -v cygpath > /dev/null; then target_dir="$(cygpath -u "$target_dir")"; fi
+            bundle="$target_dir/$ZIEL/release/bundle"
+            shopt -s nullglob
+            archive=("$bundle"/macos/*.app.tar.gz "$bundle"/nsis/*-setup.exe)
+            [ "${#archive[@]}" -eq 1 ] \
+              || { echo "FEHLER: erwartet genau ein Update-Archiv, gefunden: ${archive[*]}" >&2; exit 1; }
+            # Bricht ab, wenn der Schlüssel nicht zu updater-schluessel.pub passt.
+            cargo run -q --locked -p updater-signatur -- signiere --version "$VERSION" \
+              --oeffentlich updater-schluessel.pub "${archive[0]}"
+          fi
 
       # Tauri notarisiert nur die App, das .dmg signiert es bloß. Gatekeeper beurteilt beim ersten
       # Öffnen aber das geladene Image (LFH-722, D5 in

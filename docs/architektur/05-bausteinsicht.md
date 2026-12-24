@@ -26,6 +26,7 @@ flowchart LR
   katalog["crates/karten-katalog"]
   mclient["crates/lifeline-machine-client"]
   telemetrie["crates/lifeline-telemetry"]
+  usig["crates/updater-signatur"]
   fremd([Fremdsystem])
   ks["karten-service"]
   kb["karten-build"]
@@ -52,6 +53,7 @@ flowchart LR
   hub -.-|Kommando zugang| mclient
   hub -.-|Log und Traces| telemetrie
   ks -.-|Log und Traces| telemetrie
+  usig -.-|signiert Updates| tauri
 ```
 
 | Baustein | Verantwortung | Schnittstellen | Code |
@@ -67,13 +69,14 @@ flowchart LR
 | `crates/karten-katalog` | Geteilte Wire-Typen des Offline-Kartenkatalogs und der Bau-Jobs | Lib-Crate, Feature `schema` für den Typ-Codegen (`crates/karten-katalog/Cargo.toml`) | `crates/karten-katalog/src/lib.rs` |
 | `crates/lifeline-machine-client` | Referenz-Client des Maschinenzugangs: Code einlösen, Anfragen signieren, Antworten prüfen; absichtlich unabhängig vom Server | Lib-Crate, Feature `http` (`crates/lifeline-machine-client/Cargo.toml`); genutzt vom Kommando `lifeline-hub zugang` | `crates/lifeline-machine-client/src/lib.rs` |
 | `crates/lifeline-telemetry` | Log (Text oder JSON) und, nur mit `OTEL_EXPORTER_OTLP_ENDPOINT`, Traces per OTLP für `lifeline-hub` und `karten-service` | Lib-Crate: `init`, `set_parent_from_headers`, `propagation_headers`, `record_http_status` (`crates/lifeline-telemetry/src/lib.rs`) | `crates/lifeline-telemetry/src/lib.rs` |
+| `crates/updater-signatur` | Signaturschlüssel des Desktop-Updaters: SLH-DSA-Paar erzeugen, Update-Archive nach `cargo tauri build` signieren (LLH-2656, ADR-0191) | Bin- und Lib-Crate, nur im Release-Lauf und als Testabhängigkeit der Hülle, nicht ausgeliefert | `crates/updater-signatur/src/lib.rs` |
 | `website` | Marketing-Seite und Anwenderdoku, eigenständig, nicht im Binary | Cloudflare Pages, liest `docs/anwender/kapitel/` | `website/` ([AGENTS.md](../../website/AGENTS.md)) |
 
 Belege: Der Release-Build bettet `frontend/dist` per `rust-embed` ein, der Debug-Build liest vom
 Dateisystem (`src/static_files.rs`); unbekannte Pfade ohne Dateiendung fallen auf `index.html`
 zurück, eingehängt als Router-Fallback in `src/app.rs`. Der Workspace umfasst `.`,
 `crates/karten-katalog`, `crates/lifeline-machine-client`, `crates/lifeline-telemetry`,
-`karten-service`, `push-relais` und `src-tauri` (`Cargo.toml`). Die Kopplung an den
+`crates/updater-signatur`, `karten-service`, `push-relais` und `src-tauri` (`Cargo.toml`). Die Kopplung an den
 `karten-service` ist optional: ohne `LIFELINE_KARTEN_SERVICE_URL` und
 `LIFELINE_KARTEN_SERVICE_TOKEN` ist der Region-Bau aus (`src/config.rs`); die Proxy-Routen
 `/api/map/offline-maps/build|buildable-regions|build-status` stehen in `src/app.rs`. Der
@@ -562,6 +565,13 @@ einlösen (`prepare_redeem`, `finish_redeem`), Anfragen signieren (`Credentials:
 Antworten prüfen (`verify_response`), mit Feature `http` auch `redeem` und `me`. Es hängt nicht vom
 Server ab; die Testvektoren `docs/api/machine-auth-testvektoren.json` prüfen beide gegeneinander.
 `lifeline-hub` bindet es für das Kommando `zugang` ein (`src/public_api/kommando.rs`).
+
+### `crates/updater-signatur`
+
+Werkzeug für den Signaturschlüssel des Desktop-Updaters (`crates/updater-signatur/src/main.rs`,
+LLH-2656): `schluessel-erzeugen`, `algorithmus`, `signiere`. tauri-cli 2 kann kein SLH-DSA; der
+Release-Lauf (`.github/workflows/desktop.yml`) signiert damit nach dem Bau im Format von
+tauri-cli. Die Hülle prüft gegen `src-tauri/updater-schluessel.pub` (`src-tauri/src/update.rs`).
 
 ### `karten-build`
 

@@ -1,7 +1,7 @@
 ---
 id: ADR-0191
 titel: Signaturen sind hybrid (Ed25519 und ML-DSA-65), der Updater signiert mit SLH-DSA
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-12-23
 gilt_fuer:
   - src/instanz/signatur.rs
@@ -15,6 +15,8 @@ gilt_fuer:
   - crates/lifeline-machine-client/src/lib.rs
   - crates/karten-katalog/src/signatur.rs
   - src-tauri/tauri.conf.json
+  - src-tauri/src/update.rs
+  - crates/updater-signatur/**
 herleitung:
   - docs/superpowers/specs/2026-12-23-xqriq2xf-hybride-signaturen-design.md
   - docs/superpowers/plans/2026-12-23-adjof1uv-hybride-instanzsignatur.md
@@ -39,8 +41,11 @@ herleitung:
   Meldeantwort (`schluessel_pq`); gespeichert wird nur der erste, und nur wenn sie selbst hybrid
   mit ihm signiert ist (`signatur::is_pq_beleg`); ein neuer nur mit einer Neukopplung.
   Fingerabdruck und Prüfwerte des Einmal-Codes bleiben beim Ed25519-Schlüssel.
-- MUST: Der Desktop-Updater prüft Minisign 2 (SLH-DSA-SHA2-128s) gegen den `pubkey` in
-  `src-tauri/tauri.conf.json`.
+- MUST: Der Desktop-Updater prüft Minisign 2 (SLH-DSA-SHA2-128s) gegen den Schlüssel in
+  `src-tauri/updater-schluessel.pub`, ohne zweite Ed25519-Prüfung. Signiert wird mit
+  `crates/updater-signatur` nach `cargo tauri build`, weil tauri-cli 2 kein SLH-DSA kann.
+- MUST: Das erste Release mit diesem Schlüssel ist noch mit dem alten Ed25519-Schlüssel
+  signiert (Zwischen-Release); erst danach wechselt das Secret.
 - SHOULD: Die LAN-Ankündigung bleibt Ed25519 (TXT-Grenze, ADR-0138); Vertrauen entsteht dort
   weiter nicht (ADR-0029).
 
@@ -52,7 +57,9 @@ verlange 'EdDSA\+ML-DSA-65' 'crates/lifeline-machine-client/src/lib.rs'
 verlange 'lifeline-hub/hybrid/v1' 'src/instanz/hybrid.rs'
 verlange 'ML_DSA_65' 'crates/karten-katalog/src/signatur.rs'
 verbiete '^ml-dsa' 'Cargo.toml'
-verlange 'minisign2|RW[Q-Z]' 'src-tauri/tauri.conf.json'
+verlange 'updater-schluessel.pub' 'src-tauri/src/update.rs'
+verlange 'KeyAlgorithm::SlhDsa' 'crates/updater-signatur/src/lib.rs'
+verlange 'updater-signatur -- signiere' '.github/workflows/desktop.yml'
 ```
 
 ## Kontext
