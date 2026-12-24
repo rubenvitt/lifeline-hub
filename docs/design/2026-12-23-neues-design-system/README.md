@@ -1,6 +1,6 @@
 # Neues Design System „Lebenslinie“
 
-**Stand 24.12.2026: Entwurf, nicht freigegeben.** Kein Produktcode hängt daran. Bis zur Freigabe
+**Stand 24.12.2026: Entwurf freigegeben.** Noch hängt kein Produktcode daran. Bis eine Etappe umgesetzt ist,
 gelten die Gestaltungsregeln in `frontend/AGENTS.md` unverändert.
 
 **Maßgeblich ist das Design-Dokument:**

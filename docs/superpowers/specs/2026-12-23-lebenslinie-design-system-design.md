@@ -1,6 +1,6 @@
 # Lebenslinie: neues Design System für alle Ansichten
 
-Stand 24.12.2026. Entwurf zur Freigabe durch Ruben. Noch kein Produktcode, keine Regel und keine ADR geändert.
+Stand 24.12.2026. Freigegeben von Ruben am 24.12.2026, die Annahmen aus Abschnitt 11 gelten. Noch kein Produktcode, keine Regel und keine ADR geändert.
 
 Dazu gehören:
 
@@ -354,7 +354,7 @@ Nicht Teil dieser Freigabe, mit Annahme bleibt alles wie heute: PDF vom Server, 
 
 ## 13. Nicht geprüft
 
-- Das Aussehen wurde am 24.12. nach Rubens Rückmeldung umgebaut („zu viele KI-typische UI-Merkmale“). Ob es ihm so passt, ist offen.
+- Das Aussehen wurde am 24.12. nach Rubens Rückmeldung umgebaut („zu viele KI-typische UI-Merkmale“). Den neuen Stand hat er am selben Tag freigegeben.
 - Kein Mensch hat den Entwurf im Einsatz oder in einer Übung bedient.
 - Farben sind gerechnet, nicht in Sonne oder dunklem Fahrzeug angesehen; die Vorleseprobe der Kennungen am Funk steht aus.
 - Dass 35 Bausteine reichen, ist aus Texten und Prototyp geschlossen. Beleg wird Etappe 2.
