@@ -12,3 +12,9 @@ secret:
       match: 57cc4ac1a6fcc05829c8984268f52b765209b126c5c7cb07337559451a67fcfd
     - name: tests/ios_push.rs TOKEN_3 (Testwert)
       match: a8ae6e6ee929abea3afcfc5258c8ccd6f85273e0d4626d26c7279f3250f77c8e
+    # Öffentliche ML-DSA-Seeds der Testvektoren des Maschinenzugangs (LLH-2654): Bytefolgen
+    # 0x41… und 0xC0…, aufsteigend; jeder Client prüft gegen sie.
+    - name: docs/api/machine-auth-testvektoren.json client_private_key_pq (Testwert)
+      match: 2674b2ebdbd6c77f4d475b0096185c116bb813c0bfc56000250c0e3bb56f1954
+    - name: docs/api/machine-auth-testvektoren.json instanz_private_key_pq (Testwert)
+      match: 81171c18266142622b330b901decbf2c78270252338bc9e10634d84ea84650f5
