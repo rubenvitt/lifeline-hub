@@ -1,52 +1,17 @@
 import { IconLupe, IconMenue, IconPfeileEinwaerts } from '../icons';
 import { useCommandPalette } from '../command-palette/CommandPaletteProvider';
 import AnmeldungEndetHinweis from '../auth/AnmeldungEndetHinweis';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Alert, Button, Drawer, Layout, Spin, theme } from 'antd';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import {
-  Navigate,
-  Outlet,
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from 'react-router';
-import { useQuery } from '@tanstack/react-query';
-import {
-  ladeEinsatz,
-  ladeEinstellungen,
-  ladeMitglieder,
-  ladeModulFreigaben,
-} from '../api/einsaetze';
-import { einsatzKeys } from '../api/queryKeys';
-import { useAuth } from '../auth/AuthContext';
-import {
-  freiesRueckwegModul,
-  istModulAusblendbar,
-  istModulGesperrt,
   kategorien,
-  modulAusPfad,
   navigationsModule,
   modulZielRoute,
   type KategorieKey,
   type ModulEintrag,
 } from './modulRegistry';
-import ModulGesperrt from './ModulGesperrt';
-import {
-  darfImEinsatzSchreiben,
-  darfModuleVerwalten,
-  liestModul,
-  mitgliedVerwaltetModule,
-  mitgliedVerwaltetZugriff,
-} from './schreibrecht';
+import { darfImEinsatzSchreiben } from './schreibrecht';
 import { Status, UebungsBand, UebungsMarke } from '../components/instrument';
 import FuehrungHinweisband from '../instanz/FuehrungHinweisband';
 import IosPushHubBand from '../instanz/IosPushHubBand';
@@ -58,37 +23,12 @@ import { sprungmarkenNachKategorie, type Sprungmarke } from './sprungmarken';
 import EinsatzSwitcher from './EinsatzSwitcher';
 import IconRail from './IconRail';
 import ModulPanel from './ModulPanel';
-import ModulWechselGerippe from './ModulWechselGerippe';
 import ModulAkkordeon from './ModulAkkordeon';
 import { leseNavWahl, panelZu, schreibeNavWahl, type NavWahl } from './navPersistenz';
 import { merkeModulBesuch } from './zuletztModule';
-import {
-  merkeLetztenOrt,
-  restoreLetztenOrt,
-  snapshotLetztenOrt,
-  type LetzterOrt,
-  type LetzterOrtSnapshot,
-} from './letzterOrt';
-import { loadKategorieModul, rueckkehrModul, saveKategorieModul } from './kategorieModul';
-import {
-  ArbeitsmodusProvider,
-  EinsatzRahmenProvider,
-  ImEinsatzRahmenProvider,
-  type Arbeitsmodus,
-} from './EinsatzRahmenKontext';
-import {
-  ARBEITSMODUS_PARAMETER,
-  arbeitsmodusKennung,
-  arbeitsmodusLesen,
-  arbeitsmodusSchreiben,
-} from './arbeitsmodus';
-import { isUebung } from './einsatzart';
-import { NichtGefundenProvider, type NichtGefundenMarke } from './nichtGefundenContext';
+import { loadKategorieModul, rueckkehrModul } from './kategorieModul';
 import AlarmZentrale from './AlarmZentrale';
 import HilfeKnopf from '../hilfe/HilfeKnopf';
-import { useEinstellungMerken } from '../hilfe/useEinstellungMerken';
-import { useRundgangOrt } from '../hilfe/rundgang/RundgangProvider';
-import { sollEinsatzSelbstStarten } from '../hilfe/rundgang/rundgangSchluessel';
 import BenutzerMenu from '../components/BenutzerMenu';
 import { RAHMEN_KLEBT, RAHMEN_RANG, useRahmenObenStapel } from '../components/rahmenOben';
 import AlarmZone from '../alarm/AlarmZone';
@@ -105,13 +45,11 @@ import {
   Wortmarke,
   kopfZelleStil,
 } from '../components/Kopfleiste';
-import { SeitenSackgasse, SeitenSkeleton } from '../components/SeitenZustand';
 import { angehaltenOhneStand } from '../api/abrufZustand';
-import { NetzFehler } from '../api/client';
-import { sackgasseBeiFehler } from './sackgasse';
+import EinsatzInhalt, { EinsatzNichtGeladen, isEinsatzNichtGeladen } from './EinsatzInhalt';
+import { useEinsatzRahmen } from './useEinsatzRahmen';
 import { useViewport } from '../components/useViewport';
-import { useDokumentTitel } from '../components/useDokumentTitel';
-import type { EinsatzAnzeige, ModulFreigaben } from '../api/types';
+import type { EinsatzAnzeige } from '../api/types';
 import { einsatzStatus } from '../theme/statusFarben';
 import {
   farbenDunkel,
@@ -121,27 +59,13 @@ import {
   schrift,
   schriftskala,
 } from '../theme/tokens';
-import {
-  einsaetzePfad,
-  einsatzEinstellungenPfad,
-  einsatzModulPfad,
-  parseRouteId,
-} from '../routing/deeplinks';
-import { useEinsatzLiveStream } from '../live/useEinsatzLiveStream';
+import { einsaetzePfad, einsatzModulPfad, parseRouteId } from '../routing/deeplinks';
 import { EinsatzAnzeigeProvider } from '../anzeige/AnzeigeKonventionenContext';
-import { useModulZaehler } from './useModulZaehler';
-import { useGesperrteListenRaeumen } from './gesperrteListen';
-import { setzeAppBadge } from '../alarm/appBadge';
 import EingaengeKnopf from '../alarm/EingaengeKnopf';
 import { ErinnerungAnlegenProvider } from '../erinnerung/ErinnerungAnlegen';
-import { useUngeleseneEingaenge } from '../alarm/useBenachrichtigungVerlauf';
 import { einsatzKennung } from './einsatzKennung';
-import UnwetterHinweis from '../wetter/UnwetterHinweis';
 import SpiegelBand from './spiegel/SpiegelBand';
-import { useAktiveWarnung } from './useAktiveWarnung';
-import { useWarnsperre } from '../theme/ThemeModeProvider';
-import { SPRUNGZIEL_INHALT, sprungzielInhalt } from '../components/SprungZumInhalt';
-import { useAdressAenderung } from '../routing/useLinkAuftrag';
+import { sprungzielInhalt } from '../components/SprungZumInhalt';
 
 const { Header, Content } = Layout;
 
@@ -312,18 +236,21 @@ export default function EinsatzLayout() {
 }
 
 function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
-  const { benutzer } = useAuth();
+  const kern = useEinsatzRahmen(einsatzId);
+  const {
+    einsatz,
+    einsatzQuery,
+    freigaben: modulFreigaben,
+    freigabenQuery: modulFreigabenQuery,
+    modul: aktuellesModul,
+    bereich: aktiveKategorie,
+    modulZaehler,
+    benutzer,
+    ungelesen,
+    arbeitsmodus,
+  } = kern;
+  const benutzerId = benutzer?.id;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-
-  // EINE SSE-Verbindung für den ganzen Einsatz-Workspace (hier gehoistet, NICHT pro Seite),
-  // damit die Alarm-Zentrale seitenunabhängig auflöst und das HTTP/1.1-Verbindungslimit hält.
-  useEinsatzLiveStream(einsatzId);
-
-  // Modul-Segment ist der Pfad-Teil direkt nach der Einsatz-ID, nicht das letzte Segment — sonst
-  // verlöre das Menü auf Sub-Routen die Hervorhebung.
-  const aktuellesModul = modulAusPfad(pathname);
-  const aktiveKategorie: KategorieKey | null = aktuellesModul?.kategorie ?? null;
 
   const { abBreite } = useViewport();
   const palette = useCommandPalette();
@@ -339,7 +266,6 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
   // Rahmen); seine gemessene Höhe zählt zu `--lfh-rahmen-oben`, unter der alles hängt, was selbst
   // oben klebt. Unter `md` hängt er sich unter die gestörte Betriebszeile (Rang, design.md D2).
   const { ref: kopfRef, oben: kopfOben } = useRahmenObenStapel<HTMLElement>(true, RAHMEN_RANG.kopf);
-  const arbeitsmodus = useArbeitsmodusZustand(einsatzId, aktuellesModul);
   const ohneRahmen = arbeitsmodus.aktiv;
 
   const [offeneKategorie, setOffeneKategorie] = useState<KategorieKey | null>(aktiveKategorie);
@@ -373,134 +299,13 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
     if (breit) setNavOffen(false);
   }, [breit]);
 
-  const einsatzQuery = useQuery({
-    queryKey: einsatzKeys.einsatz(einsatzId),
-    queryFn: () => ladeEinsatz(einsatzId),
-  });
-  const einsatz = einsatzQuery.data;
-  // Rundgang für Erstnutzer, Teil „Einsatz“ (LLH-1990): von selbst nur in einer Übung. Am Rahmen,
-  // nicht an einer Modulseite: auch ein Deeplink in ein Modul zählt als erstes Öffnen.
-  const { stand: einstellungen } = useEinstellungMerken();
-  useRundgangOrt(
-    'einsatz',
-    einsatz != null && sollEinsatzSelbstStarten(einstellungen, isUebung(einsatz)),
-  );
   // Die Suche wartet auf den Namen, höchstens eine Sekunde (LLH-1726, Suchzelle unten): lädt der
   // Einsatz länger (Wiederholungen), steht sie trotzdem, denn unter `xxl` führt sonst nichts im Kopf
   // aus dem Einsatz.
   const sucheWartet = useSucheWartet(einsatzQuery.isLoading);
 
-  // Modulfreigaben des Servers für die Navigation (LFH-669); derselbe Key wie in jeder Seite,
-  // die Daten eines fremden Moduls lädt.
-  const modulFreigabenQuery = useQuery({
-    queryKey: einsatzKeys.modulFreigaben(einsatzId),
-    queryFn: () => ladeModulFreigaben(einsatzId),
-  });
-  const modulFreigaben = modulFreigabenQuery.data;
-  useGesperrteListenRaeumen(einsatzId, modulFreigaben);
-  // Tab-Titel aus dem Menünamen (LFH-954, Entscheidung 3: „Seite · Einsatz · lifeline-hub“). Hier
-  // im Rahmen, nicht je Seite: so tragen auch Unterrouten und die Lagekarte ohne `EinsatzSeite`
-  // einen Titel, und der Name kommt aus derselben Quelle wie das Menü. Davor die Zahl der
-  // ungelesenen Eingänge, auch am App-Badge (LLH-1062, LLH-1143 D8): dieselbe Zahl wie am Knopf
-  // „Eingänge“, so steht ein stiller Eingang im Hintergrund-Tab und an der installierten App.
-  const ungelesen = useUngeleseneEingaenge(einsatzId);
-  useDokumentTitel([aktuellesModul?.label, einsatz?.bezeichnung], ungelesen, {
-    uebung: isUebung(einsatz),
-  });
-  useEffect(() => setzeAppBadge(ungelesen), [ungelesen]);
-  useEffect(() => () => setzeAppBadge(0), []);
-  // Der letzte Ort für den Rückweg von Profil und Verwaltung (LFH-954, `letzterOrt.ts`): jede
-  // Ankunft zählt, auch ein Deep-Link. Nur der Pfad, keine Suche: dort stehen Freitextfilter, und
-  // die gehören nicht für eine Schicht in den Browserspeicher. Nicht gemerkt wird ohne Benutzer
-  // (Sitzung lädt), bei gescheitertem Einsatz und in einem gesperrten Modul — der Rückweg führte
-  // sonst in die Sperre.
-  const benutzerId = benutzer?.id;
-  const gesperrt = aktuellesModul != null && istModulGesperrt(aktuellesModul, modulFreigaben);
-  // Solange die Freigaben laden, ist die Sperre unbekannt (wie beim Modulwächter unten).
-  const merkbar =
-    benutzerId != null && !einsatzQuery.isError && !modulFreigabenQuery.isLoading && !gesperrt;
-  // Eine unbekannte Adresse (LLH-1729) und ein Objekt, das es nicht (mehr) gibt (LLH-1827), werden
-  // ebenso wenig gemerkt: die Seite meldet sich über diese Marke, sonst führte der Rückweg auf
-  // „gibt es nicht“. Meldet sie sich erst nach dem Laden, stellt `revoke` den Ort davor wieder
-  // her (`nichtGefundenContext.ts`); dafür hält `gemerkt` fest, was vor der Adresse gemerkt war.
-  const nichtGefunden = useRef(false);
-  const gemerkt = useRef<{
-    benutzerId: number;
-    ort: LetzterOrt;
-    vorher: LetzterOrtSnapshot;
-  } | null>(null);
-  useEffect(() => {
-    if (merkbar && benutzerId != null && !nichtGefunden.current) {
-      // Merkt der Rahmen dieselbe Adresse noch einmal, bleibt der Stand davor der von vorher. Roh
-      // festgehalten, samt Zeitpunkt: das Zurücknehmen verlängert die Frist nicht.
-      const ort = { einsatzId, pfad: pathname };
-      const vorher =
-        gemerkt.current?.ort.pfad === pathname && gemerkt.current.benutzerId === benutzerId
-          ? gemerkt.current.vorher
-          : snapshotLetztenOrt(benutzerId);
-      merkeLetztenOrt(benutzerId, ort);
-      gemerkt.current = { benutzerId, ort, vorher };
-    }
-  }, [merkbar, benutzerId, einsatzId, pathname]);
-  const nichtGefundenMarke = useMemo<NichtGefundenMarke>(
-    () => ({
-      marke: nichtGefunden,
-      revoke: (pfad) => {
-        const zuletzt = gemerkt.current;
-        if (zuletzt == null || zuletzt.ort.pfad !== pfad) return;
-        gemerkt.current = null;
-        restoreLetztenOrt(zuletzt.benutzerId, zuletzt.ort, zuletzt.vorher);
-      },
-    }),
-    [],
-  );
-  // Das zuletzt besuchte Modul je Kategorie für den Rail-Sprung (LLH-1734, `kategorieModul.ts`):
-  // jede Ankunft zählt, unter derselben Bedingung wie der letzte Ort.
-  useEffect(() => {
-    if (merkbar && benutzerId != null && aktuellesModul) {
-      saveKategorieModul(benutzerId, einsatzId, aktuellesModul);
-    }
-  }, [merkbar, benutzerId, einsatzId, aktuellesModul]);
-  const modulZaehler = useModulZaehler({ einsatzId, freigaben: modulFreigaben });
-  // Warnsperre des Helligkeitsreglers (LFH-397): nur dieser Rahmen steht für den ganzen
-  // Einsatz, deshalb meldet er die Warnung. Verlässt man den Einsatz, baut er ab und nimmt
-  // die Sperre mit — in der Einsatzauswahl gibt es keine Einsatzwarnung.
-  useWarnsperre(
-    useAktiveWarnung({
-      einsatzId,
-      freigaben: modulFreigaben,
-      freigabenGescheitert: modulFreigabenQuery.isError,
-    }),
-  );
-
-  /**
-   * FRÜHER AUSSTIEG vor dem Haupt-JSX: die Kindseite liest denselben Einsatz aus demselben Cache
-   * und stellte sonst eine zweite Fehlermeldung daneben. Hinter einem kaputten Einsatz führt die
-   * ganze Navigation ins Leere, deshalb die Großform statt eines Banners.
-   * Nur an `isError`, NICHT an „keine Daten": während des Abrufs ist `einsatz` regulär leer.
-   * Ohne Netz und ohne vorgehaltenen Einsatz hält TanStack den Abruf an, statt ihn scheitern zu
-   * lassen (LLH-2376): auch das ist „nicht geladen", sonst meldete jede Kindseite „Einsatz nicht
-   * gefunden oder kein Zugriff". Grund ist dann der Netzfehler; mit dem Netz lädt der Einsatz
-   * von selbst.
-   * Auch die Sackgasse ist das Ziel des Sprunglinks (`SprungZumInhalt.tsx`): ohne Rahmen gäbe es
-   * sonst keins, und „Zum Inhalt springen“ täte nichts. Ein schlichtes `main` ohne Polsterung: die
-   * Sackgasse steht wie vorher.
-   */
-  if (einsatzQuery.isError || angehaltenOhneStand(einsatzQuery)) {
-    // Fehlendes Recht und „gibt es nicht“ bieten keinen Neuversuch; der 403 nennt, wer den
-    // Zugriff vergibt (LLH-1819, `sackgasse.ts`).
-    const lage = sackgasseBeiFehler(einsatzQuery.error ?? new NetzFehler());
-    return (
-      <main {...sprungzielInhalt}>
-        <SeitenSackgasse
-          titel={lage.titel}
-          hinweis={lage.hinweis}
-          neutral={lage.gesperrt}
-          onWiederholen={lage.wiederholbar ? () => void einsatzQuery.refetch() : undefined}
-          rueckweg={{ pfad: einsaetzePfad(), label: 'Zur Einsatzliste' }}
-        />
-      </main>
-    );
+  if (isEinsatzNichtGeladen(einsatzQuery)) {
+    return <EinsatzNichtGeladen einsatzQuery={einsatzQuery} />;
   }
 
   /**
@@ -893,54 +698,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
           )}
           {/* Ziel des Sprunglinks zum Inhalt (nufmon70 D2): Kopf, Rail und Modulpanel liegen davor. */}
           <Content {...sprungzielInhalt} style={{ padding: 'var(--lfh-seiten-polsterung)' }}>
-            <EinsatzAnzeigeProvider einsatzId={einsatzId}>
-              <EinsatzRahmenProvider value={einsatz}>
-                {/* Auch während des Ladens: die Seite zeigt unter `md` nur den Rückweg (LLH-1728, D6). */}
-                <ImEinsatzRahmenProvider value>
-                  <ArbeitsmodusProvider value={arbeitsmodus}>
-                    <NichtGefundenProvider value={nichtGefundenMarke}>
-                      {/* Neue Unwetterwarnung am Einsatzort → ein Hinweis in der AlarmZentrale (LFH-663).
-               Im Rahmen, weil nur er für den ganzen Einsatz steht; im Provider, weil der Text
-               Zeitzone und Zeitformat des Einsatzes trägt. */}
-                      <UnwetterHinweis
-                        einsatzId={einsatzId}
-                        benutzer={benutzer}
-                        freigaben={modulFreigaben}
-                      />
-                      {/* Modulwächter (LFH-888, Spec `modul-freigabe`, D1 in
-               `openspec/changes/archive/2026-10-04-lfh-888-modulwaechter-gesperrte-sprungziele/design.md`):
-               meldet der Server für das Modul der Route `zugriff: false`, steht der Hinweis an der
-               Stelle der Seite — auch für Unterrouten (`modulAusPfad`). Solange die Freigaben laden, wartet der
-               Rahmen (sonst ginge beim Kaltstart die Anfrage der Seite an ein gesperrtes Modul
-               raus); Einsatzdaten und Einstellungen sind nie gesperrt und warten nicht. Ein
-               gescheiterter oder pausierter Abruf (offline) sperrt nicht, dann bleibt der
-               403-Zustand der Seite das Netz. */}
-                      {aktuellesModul &&
-                      istModulAusblendbar(aktuellesModul.key) &&
-                      modulFreigabenQuery.isLoading ? (
-                        <div data-testid="modulwaechter-laedt">
-                          <SeitenSkeleton />
-                        </div>
-                      ) : aktuellesModul && istModulGesperrt(aktuellesModul, modulFreigaben) ? (
-                        <GesperrtesModul
-                          einsatzId={einsatzId}
-                          modul={aktuellesModul}
-                          freigaben={modulFreigaben!}
-                          darfFreigabenVerwalten={darfModuleVerwalten(einsatz, benutzer)}
-                          liestNicht={!liestModul(einsatz, benutzer, aktuellesModul.key)}
-                        />
-                      ) : (
-                        // Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec
-                        // `seiten-zustaende`): nach Wächter und Sperre, damit beide Vorrang behalten.
-                        <ModulWechselGerippe modul={aktuellesModul}>
-                          <Outlet />
-                        </ModulWechselGerippe>
-                      )}
-                    </NichtGefundenProvider>
-                  </ArbeitsmodusProvider>
-                </ImEinsatzRahmenProvider>
-              </EinsatzRahmenProvider>
-            </EinsatzAnzeigeProvider>
+            <EinsatzInhalt einsatzId={einsatzId} kern={kern} />
           </Content>
         </Layout>
         {/* Link-Auftrag „Helfer alarmieren“ (LLH-2580) auf jeder Breite; der Kopf-Knopf steht erst ab `lg`. */}
@@ -1003,131 +761,5 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
         )}
       </Layout>
     </ErinnerungAnlegenProvider>
-  );
-}
-
-/**
- * Zustand des Arbeitsmodus (LLH-2305, `einsatz/arbeitsmodus.ts`): `?arbeitsmodus=1` schaltet auf
- * einem Modul mit Registry-Merkmal ein, der Tab merkt Einsatz und Modul, der Parameter wird
- * geräumt (apply-then-clean). Ein Wechsel in ein anderes Modul oder einen anderen Einsatz beendet
- * den Modus. Den Fokus holt beim Ein- und Ausschalten der jeweils neue Knopf, wenn er sonst im
- * entfernten Teil verloren wäre.
- */
-function useArbeitsmodusZustand(
-  einsatzId: number,
-  modul: ModulEintrag | null | undefined,
-): Arbeitsmodus {
-  const [searchParams] = useSearchParams();
-  // Nicht `setSearchParams` vom Stand des Renders: ein Link-Auftrag der Seite im selben Zug
-  // käme sonst zurück (`frontend/AGENTS.md`, Deeplinks, LLH-1530).
-  const aendereAdresse = useAdressAenderung();
-  const [kennung, setKennung] = useState<string | null>(arbeitsmodusLesen);
-  const modulKennung = modul?.arbeitsmodus ? arbeitsmodusKennung(einsatzId, modul.key) : null;
-  const einstieg = searchParams.has(ARBEITSMODUS_PARAMETER);
-
-  const merke = useCallback((wert: string | null) => {
-    setKennung(wert);
-    arbeitsmodusSchreiben(wert);
-  }, []);
-
-  useEffect(() => {
-    if (!einstieg) return;
-    if (modulKennung) merke(modulKennung);
-    aendereAdresse((naechste) => naechste.delete(ARBEITSMODUS_PARAMETER));
-  }, [einstieg, modulKennung, merke, aendereAdresse]);
-
-  useEffect(() => {
-    if (!einstieg && kennung !== null && kennung !== modulKennung) merke(null);
-  }, [einstieg, kennung, modulKennung, merke]);
-
-  // Im ersten Bild mit Einstieg schon aktiv: sonst blitzte der volle Rahmen auf.
-  const aktiv = modulKennung !== null && (kennung === modulKennung || einstieg);
-
-  const warAktiv = useRef(aktiv);
-  useEffect(() => {
-    if (warAktiv.current === aktiv) return;
-    warAktiv.current = aktiv;
-    const fokus = document.activeElement;
-    if (fokus && fokus !== document.body && fokus.isConnected) return;
-    const ziel = aktiv ? 'arbeitsmodus-verlassen' : 'arbeitsmodus-einstieg';
-    // Ohne Gegenknopf (unter `lg`) das Inhaltsziel, sonst stünde der Fokus auf `body`.
-    (
-      document.querySelector<HTMLElement>(`[data-lfh="${ziel}"]`) ??
-      document.querySelector<HTMLElement>(`[data-lfh="${SPRUNGZIEL_INHALT}"]`)
-    )?.focus();
-  }, [aktiv]);
-
-  return useMemo(
-    () => ({
-      aktiv,
-      verfuegbar: modulKennung !== null,
-      einschalten: () => {
-        if (modulKennung) merke(modulKennung);
-      },
-      verlassen: () => merke(null),
-    }),
-    [aktiv, modulKennung, merke],
-  );
-}
-
-/**
- * Der Wächter-Hinweis mit Rückweg (LFH-888, design.md D3): das freie Standardmodul, sonst der
- * Überblick, sonst das erste freie Modul. Der Knopf erscheint erst nach dem Laden der
- * Einstellungen — sonst zeigte er kurz auf den Überblick und wechselte unter dem Zeigefinger
- * (wie `ModulStub`).
- */
-function GesperrtesModul({
-  einsatzId,
-  modul,
-  freigaben,
-  darfFreigabenVerwalten,
-  liestNicht,
-}: {
-  einsatzId: number;
-  modul: ModulEintrag;
-  freigaben: ModulFreigaben;
-  /** `darfModuleVerwalten`: dann führt ein zweiter Knopf zu Einstellungen › Module (LFH-1078). */
-  darfFreigabenVerwalten: boolean;
-  /** Die eigene Rolle liest das Modul nicht (LLH-2526, `liestModul`). */
-  liestNicht: boolean;
-}) {
-  const { data, isLoading } = useQuery({
-    queryKey: einsatzKeys.einstellungen(einsatzId),
-    queryFn: () => ladeEinstellungen(einsatzId),
-  });
-  // Wen man fragt (LLH-1819): die Mitglieder, die Module freigeben (`incident:modules`, LLH-2282).
-  // Nur wer nicht selbst
-  // freigibt, braucht sie. Lädt die Liste noch oder scheitert sie (etwa ohne Netz), steht der Satz
-  // ohne Namen.
-  const mitgliederQuery = useQuery({
-    queryKey: einsatzKeys.mitglieder(einsatzId),
-    queryFn: () => ladeMitglieder(einsatzId),
-    enabled: !darfFreigabenVerwalten || liestNicht,
-  });
-  const einsatzleitung = mitgliederQuery.data
-    ?.filter(mitgliedVerwaltetModule)
-    .map((m) => m.anzeigename);
-  const ziel = freiesRueckwegModul(freigaben, data?.standard_modul);
-  return (
-    <ModulGesperrt
-      modul={modul}
-      ausgeblendet={freigaben[modul.key]?.sichtbar === false}
-      liestNicht={liestNicht}
-      zugriffVerwalter={mitgliederQuery.data
-        ?.filter(mitgliedVerwaltetZugriff)
-        .map((m) => m.anzeigename)}
-      rueckweg={
-        isLoading
-          ? undefined
-          : {
-              pfad: einsatzModulPfad(einsatzId, modulZielRoute(ziel)),
-              label: `${ziel.label} öffnen`,
-            }
-      }
-      freigabenPfad={
-        darfFreigabenVerwalten ? einsatzEinstellungenPfad(einsatzId, 'module') : undefined
-      }
-      einsatzleitung={einsatzleitung}
-    />
   );
 }
