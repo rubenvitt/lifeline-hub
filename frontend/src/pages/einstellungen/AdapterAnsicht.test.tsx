@@ -597,7 +597,7 @@ describe('AdapterAnsicht', () => {
     ).toBeInTheDocument();
   });
 
-  it('zeigt „Erneut vorlegen“ nur beim Stammdaten-Abruf', async () => {
+  it('zeigt „Erneut vorlegen“ nicht bei Arten ohne Schnappschuss', async () => {
     stelleBereit(adapterFixture('a1'));
     rendere();
     await screen.findByRole('button', { name: 'Verbindung prüfen' });
@@ -799,6 +799,16 @@ describe('AdapterAnsicht · abgerufene Veranstaltungen (LLH-2335)', () => {
     expect(zeile.querySelector('[data-lfh="veranstaltung-bemerkung"]')).toBeNull();
     expect(zeile.querySelector('[data-lfh="veranstaltung-ort"]')).toBeNull();
     expect(zeile.textContent).not.toMatch(/·\s*$/);
+  });
+
+  /** LLH-1634: der HiOrg-Server legt Veranstaltungen und Personal-Schnappschüsse an. */
+  it('zeigt beim HiOrg-Server die Veranstaltungen und „Erneut vorlegen“', async () => {
+    stelleBereit(adapterFixture('a1', { art: 'hiorg_efs', art_bezeichnung: 'HiOrg-Server (EFS)' }));
+    liefere([veranstaltung({ kind: 'sonstiges', organizer: '' })]);
+    rendere();
+    const [zeile] = await zeilenDerListe();
+    expect(zeile.querySelector('[data-lfh="veranstaltung-name"]')!.textContent).toBe('Stadtfest');
+    expect(screen.getByRole('button', { name: 'Erneut vorlegen' })).toBeInTheDocument();
   });
 
   it('nennt eine leere Liste', async () => {
