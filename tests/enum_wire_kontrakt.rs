@@ -1956,6 +1956,17 @@ fn live_event_wire() {
     } in lifeline_hub::live::LiveEvent::ALLE);
 }
 
+/// Gerätestrom der Android-App (LLH-2633, ADR-0197): eigene Familie neben `LiveEvent`; der Leser
+/// der App (`Meldungsleser` in `android/kern`) kennt dieselben Namen.
+#[test]
+fn android_push_ereignis_wire() {
+    enum_wire!(lifeline_hub::android_push::AndroidPushEreignis {
+        Benachrichtigung => "benachrichtigung",
+        Quittiert => "quittiert",
+        Stand => "stand",
+    } in lifeline_hub::android_push::AndroidPushEreignis::ALLE);
+}
+
 /// Org-Ereignisse (LFH-734): eigene Familie neben `LiveEvent`, auf derselben Verbindung. Das
 /// Frontend pinnt dieselbe Menge gegen `ORG_STREAM_EVENTS` (`orgLiveEvent.contract.test.ts`);
 /// die Disjunktheit zu `LiveEvent` prüft `src/live/org.rs`.

@@ -16,7 +16,8 @@ import {
 } from '../alarm/desktopAlarm';
 import { useBenachrichtigungsEinstellungen } from '../alarm/useBenachrichtigungsEinstellungen';
 import { pushKanal } from '../alarm/pushKanal';
-import { huellePush } from '../huelle/faehigkeiten';
+import { huelleHintergrund, huellePush } from '../huelle/faehigkeiten';
+import { androidAkkuEinstellungen } from '../alarm/androidPush';
 import type { PushHub, PushZustand } from '../alarm/webPush';
 import { useAuthOptional } from '../auth/AuthContext';
 
@@ -36,6 +37,10 @@ export const PUSH_SCHALTER = 'Auch bei geschlossener App';
  * Meldung nur auf Wunsch“). Nur bei eingeschaltetem Push, Vorgabe aus.
  */
 export const PUSH_INHALT_SCHALTER = 'Mit Absender und Wortlaut';
+
+/** Android (LLH-2633): die Akku-Optimierung darf die App beenden; der Knopf führt in die Liste. */
+export const AKKU_HINWEIS = 'Akku-Optimierung kann Meldungen verzögern';
+export const AKKU_KNOPF = 'Akku-Einstellungen';
 
 /**
  * Am gekoppelten ELW statt des Push-Schalters (LLH-1495, Spec `web-push`, „Push-Einstellung am
@@ -110,8 +115,8 @@ function SchalterZeile({
 }
 
 /**
- * Push für dieses Gerät (LLH-1223, design.md D8): Web Push im Browser, APNs in der iOS-App
- * (`pushKanal`). Fehlt, wo es kein Push gibt (Browser, Desktop-Hülle, Server ohne Schalter). Erlaubnis, iOS und was der Schalter bewirkt, erklärt die
+ * Push für dieses Gerät (LLH-1223, design.md D8): Web Push im Browser, APNs in der iOS-App, der
+ * Dauerdienst der Android-App (LLH-2633; `pushKanal`). Fehlt, wo es kein Push gibt (Browser, Desktop-Hülle, Server ohne Schalter). Erlaubnis, iOS und was der Schalter bewirkt, erklärt die
  * Anwenderdoku.
  */
 function PushSchalter({ zeile }: { zeile: CSSProperties }) {
@@ -120,8 +125,10 @@ function PushSchalter({ zeile }: { zeile: CSSProperties }) {
   const [hub, setHub] = useState<PushHub | null>(null);
   const [hinweis, setHinweis] = useState<string | null>(null);
   const [inhalt, setInhalt] = useState(false);
+  const [akkuOptimiert, setAkkuOptimiert] = useState(false);
   const [laeuft, setLaeuft] = useState<'push' | 'inhalt' | null>(null);
   const [fehler, setFehler] = useState<'push' | 'inhalt' | null>(null);
+  const [stand, setStand] = useState(0);
 
   useEffect(() => {
     let aktiv = true;
@@ -134,13 +141,24 @@ function PushSchalter({ zeile }: { zeile: CSSProperties }) {
           setHub(s.hub ?? null);
           setHinweis(s.hinweis ?? null);
           setInhalt(s.inhalt);
+          setAkkuOptimiert(s.akkuOptimiert === true);
         },
         () => aktiv && setZustand('fehlt'),
       );
     return () => {
       aktiv = false;
     };
-  }, []);
+  }, [stand]);
+
+  // Zurück aus der Akku-Einstellung des Systems: den Hinweis neu prüfen.
+  useEffect(() => {
+    if (!akkuOptimiert) return;
+    const sichtbar = () => {
+      if (document.visibilityState === 'visible') setStand((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', sichtbar);
+    return () => document.removeEventListener('visibilitychange', sichtbar);
+  }, [akkuOptimiert]);
 
   if (zustand === 'fehlt' && hinweis != null) {
     return (
@@ -185,6 +203,7 @@ function PushSchalter({ zeile }: { zeile: CSSProperties }) {
           setZustand(z);
           // Neu eingeschaltet oder aus: die Vorgabe gilt, ohne Inhalt.
           setInhalt(false);
+          if (z === 'an' && huelleHintergrund() != null) setStand((n) => n + 1);
         },
         () => setFehler('push'),
       )
@@ -209,7 +228,9 @@ function PushSchalter({ zeile }: { zeile: CSSProperties }) {
           blockiert
             ? huellePush() != null
               ? 'In den iOS-Einstellungen verweigert'
-              : 'Vom Browser blockiert'
+              : huelleHintergrund() != null
+                ? 'In den Android-Einstellungen verweigert'
+                : 'Vom Browser blockiert'
             : undefined
         }
         an={zustand === 'an'}
@@ -228,6 +249,14 @@ function PushSchalter({ zeile }: { zeile: CSSProperties }) {
           gesperrt={laeuft != null}
           setze={setzeInhalt}
         />
+      )}
+      {zustand === 'an' && akkuOptimiert && (
+        <PaneelZeile style={zeile}>
+          <Typography.Text type="warning">{AKKU_HINWEIS}</Typography.Text>
+          <Button onClick={androidAkkuEinstellungen}>
+            {AKKU_KNOPF}
+          </Button>
+        </PaneelZeile>
       )}
     </Paneel>
   );

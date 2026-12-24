@@ -167,7 +167,8 @@ pub(crate) async fn vacuum_into(pool: &SqlitePool, ziel: &Path) -> Result<u64, A
 
 /// Leert die Tabellen mit Bearer-Geheimnissen in einer geschriebenen Sicherungsdatei: `session`
 /// und die von iOS-Push (`ios_push_anmeldung` mit Geräte-Token und -Schlüsseln,
-/// `ios_push_relais` mit dem Geheimnis am Relais; Review B-I3). Nach dem Einspielen meldet sich
+/// `ios_push_relais` mit dem Geheimnis am Relais; Review B-I3) und `android_push_anmeldung`
+/// (Hashes der Gerätegeheimnisse, LLH-2633). Nach dem Einspielen meldet sich
 /// der Server beim nächsten Versand neu am Relais an und die App nach dem Login neu am Server.
 ///
 /// Bewusst im `Delete`-Journal-Modus statt WAL: ein `DELETE` im WAL-Modus landete in
@@ -184,6 +185,7 @@ async fn scrub_sessions(ziel: &Path) -> Result<(), AppError> {
         "session",
         "ios_push_anmeldung",
         "ios_push_relais",
+        "android_push_anmeldung",
         "helfer_push_anmeldung",
         "helfer_geraet_push",
     ] {
@@ -547,6 +549,7 @@ mod tests {
         for tabelle in [
             "ios_push_anmeldung",
             "ios_push_relais",
+            "android_push_anmeldung",
             "helfer_push_anmeldung",
             "helfer_geraet_push",
         ] {

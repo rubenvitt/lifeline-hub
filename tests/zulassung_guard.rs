@@ -45,6 +45,11 @@ const OHNE_EIGENE_GRENZE: &[(&str, &str, &str)] = &[
     ),
     (
         "GET",
+        "/api/android-push/live",
+        "SSE-Dauerverbindung des Dauerdiensts der Android-App, Grenze je Gerät und insgesamt mit Lebensdauer in `live::strom` (LLH-2633)",
+    ),
+    (
+        "GET",
         "/api/backup",
         "eigene Sperre für einen Lauf und Leerlauf-Frist (LFH-926)",
     ),

@@ -314,6 +314,13 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
       'Nur „diese Person hat hier iOS-Push gewählt“ und ob mit Absender und Wortlaut, damit ihre nächste Sitzung das Gerät samt Wahl wieder anmeldet; kein Inhalt, kein Token. Die Anmeldung liegt am Server.',
   },
   {
+    ort: 'localStorage lfh:android-push:<benutzer>',
+    datei: 'alarm/androidPush.ts',
+    entscheidung: 'bleibt',
+    grund:
+      'Nur „diese Person hat in der Android-App Meldungen bei geschlossener App gewählt“ und ob mit Absender und Wortlaut, damit ihre nächste Sitzung das Gerät samt Wahl wieder anmeldet; kein Inhalt, kein Geheimnis. Kennung und Geheimnis hält die App im Keystore, die Anmeldung liegt am Server.',
+  },
+  {
     ort: 'localStorage lfh:ios-push-token',
     datei: 'alarm/iosPush.ts',
     entscheidung: 'bleibt',

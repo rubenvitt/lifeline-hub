@@ -14,6 +14,7 @@ import dev.rubeen.lifeline.aktualisierung.Installation
 import dev.rubeen.lifeline.aktualisierung.Updater
 import dev.rubeen.lifeline.android.dienste.Anmelder
 import dev.rubeen.lifeline.android.dienste.Downloads
+import dev.rubeen.lifeline.android.meldungen.Hintergrundempfang
 import dev.rubeen.lifeline.android.web.Brueckenempfang
 import dev.rubeen.lifeline.android.web.HuellenChromeClient
 import dev.rubeen.lifeline.android.web.HuellenClient
@@ -33,6 +34,7 @@ import dev.rubeen.lifeline.kern.Huellendienste
 import dev.rubeen.lifeline.kern.Initskript
 import dev.rubeen.lifeline.kern.Installzeitpunkt
 import dev.rubeen.lifeline.kern.Kanal
+import dev.rubeen.lifeline.kern.Meldungsanzeige
 import dev.rubeen.lifeline.kern.ListException
 import dev.rubeen.lifeline.kern.Onboarding
 import dev.rubeen.lifeline.kern.Rueckkehr
@@ -77,6 +79,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @param anmelder „Im Browser anmelden“; nimmt den Rücksprung `lifeline://anmeldung` an
  * @param updater prüft, lädt und installiert Updates (Entwurf D9); im Testzustand `null`
  * @param zugriffe Dateiwahl, Kamera, Standort und Rückfrage je Server (`HuellenChromeClient`)
+ * @param hintergrund Meldungen bei geschlossener App (LLH-2633); beim Entfernen eines Servers
+ *   meldet es ihn dort ab. Im Testzustand `null`.
  */
 class AppModell(
     val testzustand: Testzustand?,
@@ -94,6 +98,7 @@ class AppModell(
     private val anmelder: Anmelder? = null,
     private val updater: Updater? = null,
     zugriffe: Webzugriffe? = null,
+    private val hintergrund: Hintergrundempfang? = null,
 ) : Entfernungsdienste {
     val appVersion: String = if (testzustand != null) BEISPIEL_VERSION else version
     val build: String = (if (testzustand != null) BEISPIEL_BUILD else build).toString()
@@ -415,10 +420,38 @@ class AppModell(
         }
     }
 
+    /**
+     * Ziel eines Tipps auf eine Meldung (LLH-2633): Server und Adresse, die das nächste Laden
+     * dieses Servers statt der Startadresse öffnet.
+     */
+    private var meldungsziel: Pair<String, String>? = null
+
     /** Neuer WebView im Profil des Eintrags (Entwurf D3), dann seine Startadresse. */
     private fun load(eintrag: ServerEintrag) {
         closeWebView()
-        build(eintrag).loadUrl(eintrag.adresse.text)
+        val ziel = meldungsziel?.takeIf { it.first == eintrag.id }?.second
+        meldungsziel = null
+        build(eintrag).loadUrl(ziel ?: eintrag.adresse.text)
+    }
+
+    /**
+     * Tipp auf eine Meldung des Dauerdiensts (LLH-2633): öffnet die Seite der Benachrichtigung am
+     * Server. Ist er aktiv und geladen, lädt der WebView sie gleich; sonst wechselt die App und lädt
+     * sie statt der Startadresse. Ein unbekannter Server (inzwischen entfernt) ändert nichts.
+     */
+    fun oeffneMeldung(serverId: String, pfad: String?) {
+        val eintrag = liste.eintraege.firstOrNull { it.id == serverId } ?: return
+        if (eintrag.id == inEntfernung) return
+        val ziel = Meldungsanzeige.ziel(eintrag.adresse.text, pfad)
+        zeigtServerliste = false
+        zeigtEinstellungen = false
+        val view = webView
+        if (liste.aktiv?.id == serverId && view != null && webViewProfil == serverId && !webViewBeendet) {
+            view.loadUrl(ziel)
+            return
+        }
+        meldungsziel = serverId to ziel
+        if (liste.aktiv?.id != serverId) wechseln(eintrag)
     }
 
     private fun reload() {
@@ -662,6 +695,8 @@ class AppModell(
     override fun removeEintrag(id: String) {
         liste = liste.remove(id)
         ablage?.save(liste)
+        // Meldungen bei geschlossener App: beim Server abmelden und vergessen (LLH-2633).
+        hintergrund?.let { h -> scope.launch { h.entfernen(id) } }
     }
 
     // Deeplink
