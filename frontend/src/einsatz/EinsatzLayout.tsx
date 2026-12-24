@@ -52,6 +52,7 @@ import FuehrungHinweisband from '../instanz/FuehrungHinweisband';
 import IosPushHubBand from '../instanz/IosPushHubBand';
 import HelferWartenBand from './HelferWartenBand';
 import HelferAlarmKopfKnopf from './HelferAlarmKopfKnopf';
+import HelferAlarmLinkAuftrag from './HelferAlarmLinkAuftrag';
 import { fuehrungBeiKurz } from '../instanz/fuehrungText';
 import { sprungmarkenNachKategorie, type Sprungmarke } from './sprungmarken';
 import EinsatzSwitcher from './EinsatzSwitcher';
@@ -942,6 +943,8 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
             </EinsatzAnzeigeProvider>
           </Content>
         </Layout>
+        {/* Link-Auftrag „Helfer alarmieren“ (LLH-2580) auf jeder Breite; der Kopf-Knopf steht erst ab `lg`. */}
+        {einsatz && <HelferAlarmLinkAuftrag einsatz={einsatz} />}
         {/* Nur im Schmal-Zweig vorhanden und OHNE Vorab-Rendern, sonst stünde die Navigation doppelt im
          Baum. `destroyOnHidden`, damit ein „ist zu"-Assert etwas belegt. */}
         {!breit && (
