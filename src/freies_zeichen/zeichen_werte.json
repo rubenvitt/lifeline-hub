@@ -1,6 +1,6 @@
 {
   "_erzeugt": "frontend/scripts/zeichen-werte.mjs aus @einsatzzeichen (LFH-836) — nicht von Hand ändern, neu erzeugen mit: mise exec -- pnpm -C frontend zeichen-werte",
-  "bibliothek": "7.2.0",
+  "bibliothek": "7.3.0",
   "formatVersion": 1,
   "freestanding": {
     "animal-state": {
@@ -907,6 +907,384 @@
       "labels": {
         "form": "zusatz",
         "grund": "Die Bezeichnung steht im Feld „label“ des freien Zeichens, nicht in der Zeichenbeschreibung.",
+        "katalog": [
+          { "aboveLeft": "BHP" },
+          { "aboveLeft": "Bootsführer" },
+          { "aboveLeft": "ELRD" },
+          { "aboveLeft": "HvO" },
+          { "aboveLeft": "ITH" },
+          { "aboveLeft": "LRD" },
+          { "aboveLeft": "Ma" },
+          { "aboveLeft": "NFS" },
+          { "aboveLeft": "PA" },
+          { "aboveLeft": "RA" },
+          { "aboveLeft": "REG" },
+          { "aboveLeft": "RH" },
+          { "aboveLeft": "RS" },
+          { "aboveLeft": "RTH" },
+          { "aboveLeft": "RettD" },
+          { "aboveLeft": "SOZ" },
+          { "aboveLeft": "San" },
+          { "aboveLeft": "SanH" },
+          { "aboveLeft": "Sicht" },
+          {
+            "aboveLeft": "Strömungsretter",
+            "aboveLeftMetrics": {
+              "anchorFromBodyLeftMm": -2,
+              "baselineFromBodyTopMm": -1.5,
+              "capHeightMm": 2.432746
+            }
+          },
+          { "aboveLeft": "TNA" },
+          { "aboveLeft": "TO" },
+          {
+            "aboveLeft": "Taucher",
+            "aboveLeftMetrics": {
+              "anchorFromBodyLeftMm": -2,
+              "baselineFromBodyTopMm": -1,
+              "capHeightMm": 2.919225
+            }
+          },
+          { "aboveLeft": "Wachgänger" },
+          { "aboveLeft": "ÄLRD" },
+          {
+            "accessibilityMode": "neutral-zones",
+            "center": "BuPol",
+            "centerBaselineFromBodyBottomMm": 6.5,
+            "inBodyInk": "schwarz"
+          },
+          {
+            "accessibilityMode": "neutral-zones",
+            "inBodyInk": "schwarz",
+            "topLeftLines": ["Kipper,", "26 t"]
+          },
+          { "belowRight": "Bw", "bottomCenter": "Diesel" },
+          { "belowRight": "Melder" },
+          { "belowRight": "THW", "center": "MzAB" },
+          { "belowRight": "THW", "center": "MzB" },
+          { "belowRight": "THW", "center": "MzPt" },
+          { "belowRight": "THW", "center": "kl Boot" },
+          { "bottomCenter": "KAB" },
+          { "bottomCenter": "REG" },
+          { "bottomCenter": "SEG", "topLeft": "100" },
+          { "bottomCenter": "SEG" },
+          { "bottomCenter": "SOZ", "topLeft": "100" },
+          { "bottomCenter": "SOZ" },
+          { "bottomCenter": "TuS" },
+          { "bottomLeft": "A", "bottomRight": "THW", "center": "K" },
+          { "bottomLeft": "A", "bottomRight": "THW", "center": "O" },
+          { "bottomLeft": "A", "bottomRight": "THW", "center": "R" },
+          { "bottomLeft": "A", "bottomRight": "THW", "center": "SB" },
+          { "bottomLeft": "A", "bottomRight": "THW", "center": "W" },
+          { "bottomLeft": "A", "bottomRight": "THW", "center": "WP" },
+          { "bottomLeft": "A", "bottomRight": "THW", "center": "Öl" },
+          { "bottomLeft": "ASH", "bottomRight": "THW", "center": "B" },
+          { "bottomLeft": "B", "bottomRight": "THW", "center": "K" },
+          { "bottomLeft": "B", "bottomRight": "THW", "center": "O" },
+          { "bottomLeft": "B", "bottomRight": "THW", "center": "R" },
+          { "bottomLeft": "B", "bottomRight": "THW", "center": "SB" },
+          { "bottomLeft": "B", "bottomRight": "THW", "center": "W" },
+          { "bottomLeft": "B", "bottomRight": "THW", "center": "WP" },
+          { "bottomLeft": "B", "bottomRight": "THW", "center": "Öl" },
+          { "bottomLeft": "C", "bottomRight": "THW", "center": "O" },
+          { "bottomLeft": "C", "bottomRight": "THW", "center": "R" },
+          { "bottomLeft": "C", "bottomRight": "THW", "center": "WP" },
+          { "bottomLeft": "C", "bottomRight": "THW", "center": "Öl" },
+          { "bottomLeft": "LKW" },
+          { "bottomLeft": "Licht", "bottomRight": "THW", "center": "NEA" },
+          { "bottomRight": "GW-A", "inBodyInk": "koerperlauf-kontrast" },
+          { "bottomRight": "GW-H", "inBodyInk": "koerperlauf-kontrast" },
+          { "bottomRight": "THW", "center": "0,6 t" },
+          { "bottomRight": "THW", "center": "ATV" },
+          { "bottomRight": "THW", "center": "B" },
+          { "bottomRight": "THW", "center": "BT" },
+          { "bottomRight": "THW", "center": "Bagger" },
+          { "bottomRight": "THW", "center": "BrB" },
+          { "bottomRight": "THW", "center": "DLE" },
+          { "bottomRight": "THW", "center": "E" },
+          { "bottomRight": "THW", "center": "EGS" },
+          { "bottomRight": "THW", "center": "ENT" },
+          { "bottomRight": "THW", "center": "ERS" },
+          { "bottomRight": "THW", "center": "ESS" },
+          { "bottomRight": "THW", "center": "F" },
+          { "bottomRight": "THW", "center": "FZ-FK" },
+          { "bottomRight": "THW", "center": "FZ-Log" },
+          { "bottomRight": "THW", "center": "FmKW" },
+          { "bottomRight": "THW", "center": "FüKW", "centerCapHeightMm": 4.3829 },
+          { "bottomRight": "THW", "center": "FüKomKW", "centerCapHeightMm": 3.65125 },
+          { "bottomRight": "THW", "center": "FüLa" },
+          { "bottomRight": "THW", "center": "GKW" },
+          { "bottomRight": "THW", "center": "I" },
+          { "bottomRight": "THW", "center": "LKW Lbw", "centerCapHeightMm": 4.38273 },
+          { "bottomRight": "THW", "center": "LKW Lkr", "centerCapHeightMm": 4.38273 },
+          { "bottomRight": "THW", "center": "LKW" },
+          { "bottomRight": "THW", "center": "LKW-K" },
+          { "bottomRight": "THW", "center": "Log-M" },
+          { "bottomRight": "THW", "center": "Log-MW" },
+          { "bottomRight": "THW", "center": "Log-V" },
+          { "bottomRight": "THW", "center": "Log-VG" },
+          { "bottomRight": "THW", "center": "MHP" },
+          { "bottomRight": "THW", "center": "MLW IV Lbw", "centerCapHeightMm": 3.40995 },
+          { "bottomRight": "THW", "center": "MLW V" },
+          { "bottomRight": "THW", "center": "MT" },
+          { "bottomRight": "THW", "center": "MTW OV" },
+          { "bottomRight": "THW", "center": "MTW" },
+          { "bottomRight": "THW", "center": "MastKW", "centerCapHeightMm": 4.3826 },
+          { "bottomRight": "THW", "center": "MzGW Lbw", "centerCapHeightMm": 3.40995 },
+          { "bottomRight": "THW", "center": "MzKW" },
+          { "bottomRight": "THW", "center": "N" },
+          { "bottomRight": "THW", "center": "NEA" },
+          { "bottomRight": "THW", "center": "OV" },
+          { "bottomRight": "THW", "center": "PKW" },
+          { "bottomRight": "THW", "center": "Pl 12 t" },
+          { "bottomRight": "THW", "center": "Pumpe" },
+          { "bottomRight": "THW", "center": "Radlader", "centerCapHeightMm": 4.3826 },
+          { "bottomRight": "THW", "center": "SZM" },
+          { "bottomRight": "THW", "center": "Sp" },
+          { "bottomRight": "THW", "center": "Stab" },
+          { "bottomRight": "THW", "center": "Stapler" },
+          { "bottomRight": "THW", "center": "SysBR" },
+          { "bottomRight": "THW", "center": "TS" },
+          { "bottomRight": "THW", "center": "TW AA" },
+          { "bottomRight": "THW", "center": "TW" },
+          { "bottomRight": "THW", "center": "TZ" },
+          { "bottomRight": "THW", "center": "Telelader", "centerCapHeightMm": 4.3829 },
+          { "bottomRight": "THW", "center": "Tiefl" },
+          { "bottomRight": "THW", "center": "UL" },
+          { "bottomRight": "THW", "center": "VOST" },
+          { "center": "ELW 1" },
+          { "center": "ELW 2" },
+          { "center": "ENT" },
+          { "center": "FmKW" },
+          { "center": "Fü" },
+          { "center": "FüKW" },
+          { "center": "G", "inBodyInk": "koerperlauf-kontrast" },
+          { "center": "GW-IuK" },
+          { "center": "HW" },
+          { "center": "KdoW" },
+          { "center": "LdS" },
+          { "center": "MzAB" },
+          { "center": "MzB" },
+          { "center": "MzPt" },
+          {
+            "center": "P",
+            "centerAnchorFromBodyLeftMm": 21.3,
+            "centerBaselineFromBodyBottomMm": 3,
+            "centerCapHeightMm": 2.919225,
+            "inBodyInk": "koerperlauf-kontrast",
+            "topLeftLines": ["GW", "Dekon"]
+          },
+          {
+            "center": "P",
+            "centerBaselineFromBodyBottomMm": 3,
+            "inBodyInk": "koerperlauf-kontrast"
+          },
+          { "center": "RIB" },
+          { "center": "RTB 1" },
+          { "center": "RTB 2" },
+          { "center": "Raft" },
+          { "center": "S1" },
+          { "center": "S2" },
+          { "center": "S3" },
+          { "center": "S4" },
+          { "center": "S5" },
+          { "center": "S6" },
+          { "center": "Schlauch", "centerCapHeightMm": 4.1395 },
+          { "center": "Stab" },
+          { "center": "Stapler" },
+          {
+            "center": "Strömungsrettung",
+            "centerAnchorFromBodyLeftMm": 12.74,
+            "centerBaselineFromBodyBottomMm": 14.327,
+            "centerCapHeightMm": 2.191447
+          },
+          {
+            "center": "Strömungsrettung",
+            "centerBaselineFromBodyBottomMm": 16,
+            "centerBoxMarginMm": 0.5,
+            "centerCapHeightMm": 2.45
+          },
+          {
+            "center": "Tauchen",
+            "centerAnchorFromBodyLeftMm": 8.24,
+            "centerBaselineFromBodyBottomMm": 14.5,
+            "centerCapHeightMm": 2.919
+          },
+          { "center": "Öl", "centerBaselineFromBodyBottomMm": 15.45, "centerCapHeightMm": 3 },
+          { "center": "Öl" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "(H)LF 10" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "(H)LF 20" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "12/9" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "120" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "18/12" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "23/12" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "FwK 30" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "GW-G" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "HAB" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "KLAF" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "KLF" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "LF 16-TS" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "LF 16/12" },
+          {
+            "inBodyInk": "koerperlauf-kontrast",
+            "topLeft": "LF 20 KatS",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 1.529336,
+              "baselineFromBodyTopMm": 6.25,
+              "capHeightMm": 2.919225
+            }
+          },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "LF 8/6" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "LF-KatS" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "MLF" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "MTF" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "SW 2000" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "SW KatS" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "TLF 16/25" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "TLF 2.000" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "TLF 3.000" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "TLF 4.000" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "TSF" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "TSF-W" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "Telelader" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeft": "VRW" },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeftLines": ["CBRN", "ErkW"] },
+          { "inBodyInk": "koerperlauf-kontrast", "topLeftLines": ["GW", "Mess"] },
+          { "topLeft": "10" },
+          { "topLeft": "120" },
+          { "topLeft": "25" },
+          { "topLeft": "250" },
+          { "topLeft": "4" },
+          {
+            "topLeft": "40",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 1.462956,
+              "baselineFromBodyTopMm": 6.749576,
+              "capHeightMm": 2.749893
+            }
+          },
+          { "topLeft": "5.000" },
+          {
+            "topLeft": "50",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": -2.974002,
+              "baselineFromBodyTopMm": -0.999746,
+              "capHeightMm": 2.749893
+            }
+          },
+          { "topLeft": "50" },
+          {
+            "topLeft": "500",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": -2.974002,
+              "baselineFromBodyTopMm": -0.999746,
+              "capHeightMm": 2.749893
+            }
+          },
+          { "topLeft": "500" },
+          { "topLeft": "ATKW" },
+          {
+            "topLeft": "BTKombi",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 0.521216,
+              "baselineFromBodyTopMm": 5.249923,
+              "capHeightMm": 2.191447
+            }
+          },
+          { "topLeft": "Boot" },
+          {
+            "topLeft": "BtlLKW",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 0.774024,
+              "baselineFromBodyTopMm": 5.749807,
+              "capHeightMm": 2.432746
+            }
+          },
+          { "topLeft": "ELW" },
+          { "topLeft": "EVT" },
+          { "topLeft": "GRTW" },
+          {
+            "topLeft": "GW SR",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 1.51,
+              "baselineFromBodyTopMm": 6.25,
+              "capHeightMm": 2.919
+            }
+          },
+          {
+            "topLeft": "GW Tauchen",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 1.51,
+              "baselineFromBodyTopMm": 6.25,
+              "capHeightMm": 2.919
+            }
+          },
+          {
+            "topLeft": "GW",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 1.51,
+              "baselineFromBodyTopMm": 6.25,
+              "capHeightMm": 2.919
+            }
+          },
+          { "topLeft": "GW" },
+          {
+            "topLeft": "GwBT",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 1.010607,
+              "baselineFromBodyTopMm": 6.249691,
+              "capHeightMm": 2.919225
+            }
+          },
+          {
+            "topLeft": "GwLog",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": 1.00911,
+              "baselineFromBodyTopMm": 5.249923,
+              "capHeightMm": 2.432746
+            }
+          },
+          { "topLeft": "HvO" },
+          { "topLeft": "I-RTW" },
+          { "topLeft": "ITW" },
+          { "topLeft": "KIT" },
+          { "topLeft": "KOM" },
+          { "topLeft": "KTW" },
+          { "topLeft": "KTW-B" },
+          { "topLeft": "KdoW" },
+          { "topLeft": "LKW" },
+          { "topLeft": "LNA" },
+          { "topLeft": "MTF" },
+          { "topLeft": "MTW" },
+          { "topLeft": "MZF" },
+          { "topLeft": "N-KTW_B" },
+          { "topLeft": "NAW" },
+          { "topLeft": "NEF" },
+          { "topLeft": "OrgL" },
+          { "topLeft": "PA" },
+          { "topLeft": "RTW" },
+          { "topLeft": "RettD" },
+          { "topLeft": "S-RTW" },
+          { "topLeft": "SEG" },
+          { "topLeft": "SanEL" },
+          { "topLeft": "Tauchen" },
+          { "topLeft": "UG-SanEL" },
+          {
+            "topLeft": "UHS",
+            "topLeftMetrics": {
+              "anchorFromBodyLeftMm": -2.984684,
+              "baselineFromBodyTopMm": 1.000254,
+              "capHeightMm": 2.919225
+            }
+          },
+          { "topLeft": "VEF" },
+          { "topLeft": "ÜMANV-S" },
+          { "topLeftLines": ["Baby", "NAW"] },
+          { "topLeftLines": ["GW", "BHP"] },
+          { "topLeftLines": ["GW-San", "25"] },
+          { "topLeftLines": ["GW-San", "50"] },
+          { "topLeftLines": ["MTW", "Bt"] }
+        ],
         "marke": "decontamination",
         "werte": ["G", "P"]
       },

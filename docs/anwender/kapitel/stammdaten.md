@@ -224,7 +224,8 @@ Begriffen und markiert sie mit „ORG“.
 
 1. Unter „Stammdaten“ „Zeichenbegriffe“ öffnen und „Begriff anlegen“ wählen.
 2. Unter „Kürzel“ das Kürzel eintragen, unter „Name“ den ausgeschriebenen Namen.
-3. Unter „Zeichen“ eine „Vorlage aus dem Katalog“ wählen, etwa „RTW · Rettungswagen“, oder über
+3. Unter „Zeichen“ eine „Vorlage aus dem Katalog“ wählen, etwa „RTW · Rettungswagen“; ein
+   getipptes Wort sucht wie die Schnellwahl im ganzen Katalog. Oder über
    „Zeichen wählen …“ im Dialog „Eigenes Zeichen“ zusammensetzen und „Übernehmen“ wählen (wie
    auf der [Lagekarte](lagekarte.md)). Links steht das Zeichen,
    wie die Karte es zeigt.
@@ -513,9 +514,9 @@ nicht öffentlich ist.
   Organisation hat höchstens 200 Begriffe, ein Begriff höchstens zehn Suchwörter.
 - Die Schnellwahl sucht im Kürzel, im Namen, in den Suchwörtern und in der Beschreibung. Ein
   eigener Begriff steht vor einem festen, der gleich gut passt; ein festes Kürzel verdrängt er
-  nicht.
+  nicht. Die übrigen Zeichen des Katalogs stehen hinter beiden.
 - Ein gesetztes Zeichen ohne Bezeichnung beschriftet die Karte mit dem Kürzel. Tragen mehrere
-  Begriffe dasselbe Zeichen, nennt sie alle, die festen zuerst, etwa „RTW/KTW/GW-San“. Das
+  Begriffe dasselbe Zeichen, nennt sie alle, die festen zuerst, etwa „RTW/GW-San“. Das
   [Lagebild für Externe](lagebild-extern.md) kennt nur die festen Begriffe.
 - Gesetzte Zeichen behalten ihr Zeichen, wenn der Begriff sich ändert oder gelöscht wird; nur die
   Beschriftung ohne Bezeichnung folgt dem Begriff.
