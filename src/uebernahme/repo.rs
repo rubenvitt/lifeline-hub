@@ -267,8 +267,8 @@ async fn end_tx(conn: &mut SqliteConnection, id: i64, jetzt: &str) -> Result<(),
 }
 
 /// Beendet eine offene Übernahme des Bezugs, ohne ETB-Eintrag und ohne den Bearbeiter
-/// anzufassen: wenn jemand die Meldung auf anderem Weg zuweist (Plan F6) oder der Bezug als Zeile
-/// verschwindet. Die Kennung eines Bezugs gilt über alle Einsätze.
+/// anzufassen: wenn jemand die Meldung auf anderem Weg zuweist (Plan F6). Die Kennung eines Bezugs
+/// gilt über alle Einsätze.
 pub async fn end_for_bezug_tx(
     conn: &mut SqliteConnection,
     typ: UebernahmeBezugTyp,
@@ -284,6 +284,23 @@ pub async fn end_for_bezug_tx(
     .bind(bezug_id)
     .execute(&mut *conn)
     .await?;
+    Ok(())
+}
+
+/// Löscht **alle** Übernahmen eines Bezugs, auch beendete, bevor seine Zeile gelöscht wird
+/// (Muster `erinnerung::repo::loesche_auto_tx`). Eine stehen gebliebene zeigte auf nichts oder auf
+/// die nächste Zeile mit derselben Kennung, und am Spiegel hielte „Bezug fehlt“ den Stand fest. Wer
+/// übernommen hatte, steht im ETB.
+pub async fn delete_for_bezug_tx(
+    conn: &mut SqliteConnection,
+    typ: UebernahmeBezugTyp,
+    bezug_id: i64,
+) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM uebernahme WHERE bezug_typ = ? AND bezug_id = ?")
+        .bind(typ.as_str())
+        .bind(bezug_id)
+        .execute(&mut *conn)
+        .await?;
     Ok(())
 }
 

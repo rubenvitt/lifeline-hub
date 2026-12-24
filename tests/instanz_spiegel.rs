@@ -1578,6 +1578,86 @@ async fn ein_aufgeloester_abschnitt_haelt_den_abgleich_nicht_an() {
     assert!(etb_inhalte(&hub, s).await.contains(&"Danach".to_string()));
 }
 
+/// LLH-2661: Die Rücknahme eines Vollzugs löscht die Folgeschicht. Ihre Übernahmen gehen mit, auch
+/// wenn der Spiegel sie noch nicht kennt; eine stehen gebliebene Zeile wartete dort auf einen Bezug,
+/// den es nicht mehr gibt, und hielte den Stand für immer fest.
+#[tokio::test]
+async fn uebernahme_einer_gestrichenen_schicht_haelt_den_abgleich_nicht_an() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let mut spiegel = None;
+    for (nr, vorher_abgleichen) in [(1, true), (2, false)] {
+        let alt = common::einheit_bilden(&elw.app, &elw.admin, e, &format!("Alt {nr}")).await;
+        let neu = common::einheit_bilden(&elw.app, &elw.admin, e, &format!("Neu {nr}")).await;
+        let post = |pfad: String, body: Option<serde_json::Value>| {
+            let elw = &elw;
+            async move {
+                let (s, v) = common::anfrage_json(
+                    &elw.app,
+                    "POST",
+                    &format!("/api/incidents/{e}/{pfad}"),
+                    &elw.admin,
+                    body.as_ref(),
+                )
+                .await;
+                assert!(s.is_success(), "{pfad}: {s} {v}");
+                v
+            }
+        };
+        let beginn = (chrono::Utc::now() - chrono::Duration::hours(1)).format("%Y-%m-%dT%H:%M:%SZ");
+        let schicht = post(
+            "reliefs".into(),
+            Some(json!({ "einheit_id": alt, "beginn_at": beginn.to_string(),
+                         "rhythmus_minuten": 240 })),
+        )
+        .await["id"]
+            .as_i64()
+            .unwrap();
+        post(
+            format!("reliefs/{schicht}/execution"),
+            Some(json!({ "abloeser_ids": [neu] })),
+        )
+        .await;
+        let folge: i64 = eine(
+            &elw.pool,
+            &format!("SELECT id FROM einsatz_abloesung WHERE einheit_id = {neu}"),
+        )
+        .await;
+        let bezug = json!({ "reference_type": "abloesung", "reference_id": folge });
+        let u = post("takeovers".into(), Some(bezug.clone())).await["id"]
+            .as_i64()
+            .unwrap();
+        post(format!("takeovers/{u}/return"), None).await;
+        post("takeovers".into(), Some(bezug)).await;
+        if vorher_abgleichen {
+            abgleichen(&elw).await;
+            let s = spiegel_von(&hub).await;
+            ohne_hinweis(&hub, s).await;
+            let am_hub: i64 = eine(&hub.pool, "SELECT COUNT(*) FROM uebernahme").await;
+            assert_eq!(am_hub, 2);
+            spiegel = Some(s);
+        }
+
+        post(format!("reliefs/{schicht}/execution/undo"), None).await;
+        abgleichen(&elw).await;
+        let s = spiegel.unwrap();
+        ohne_hinweis(&hub, s).await;
+        let bis: i64 = eine(
+            &elw.pool,
+            &format!("SELECT MAX(stand) FROM einsatz_aenderung WHERE einsatz_id = {e}"),
+        )
+        .await;
+        let stand: i64 = eine(
+            &hub.pool,
+            &format!("SELECT stand FROM einsatz_spiegel WHERE einsatz_id = {s}"),
+        )
+        .await;
+        assert_eq!(stand, bis, "Runde {nr}: Stand ganz vorgerückt");
+        let am_hub: i64 = eine(&hub.pool, "SELECT COUNT(*) FROM uebernahme").await;
+        assert_eq!(am_hub, 0, "Runde {nr}");
+    }
+}
+
 // ── Sprechgruppen aus dem Katalog der Org (LLH-1629) ─────────────────────────────────────────
 
 /// Legt eine Katalog-Sprechgruppe an und liefert ihre ID.

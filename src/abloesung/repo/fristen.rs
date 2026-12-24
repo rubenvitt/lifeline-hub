@@ -353,16 +353,15 @@ pub(super) async fn close_fristen_tx(
 }
 
 /// Räumt weg, was ohne Fremdschlüssel auf eine Schicht zeigt, bevor ihre Zeile gelöscht wird: die
-/// Fristen und eine laufende Übernahme. SQLite kann die Kennung neu vergeben.
+/// Fristen und ihre Übernahmen. SQLite kann die Kennung neu vergeben.
 pub(super) async fn delete_fristen_tx(
     conn: &mut SqliteConnection,
     id: i64,
 ) -> Result<(), AppError> {
-    crate::uebernahme::repo::end_for_bezug_tx(
+    crate::uebernahme::repo::delete_for_bezug_tx(
         conn,
         crate::uebernahme::UebernahmeBezugTyp::Abloesung,
         id,
-        &crate::zeit::jetzt(),
     )
     .await?;
     erinnerung_repo::loesche_auto_tx(conn, OBJEKT_ABLOESUNG, id).await?;

@@ -14,8 +14,8 @@ use tower::ServiceExt;
 use crate::common;
 use common::{
     anfrage, benutzer_anlegen, einheit_bilden, einsatz_anlegen, funktion_setzen, login_cookie,
-    mitglied_mit_funktion, person_anlegen, recv_until_tag, rolle_setzen, setup_mit_pool_und_live,
-    system_etb_inhalte,
+    mitglied_mit_funktion, person_anlegen, recv_until_tag, rolle_setzen, setup_mit_optionen_auf,
+    setup_mit_pool_und_live, system_etb_inhalte,
 };
 
 struct Welt {
@@ -35,6 +35,20 @@ struct Welt {
 
 async fn welt() -> Welt {
     let (app, pool, live) = setup_mit_pool_und_live().await;
+    welt_from(app, pool, live).await
+}
+
+/// Wie [`welt`], auf dem Datei-Pool (WAL, mehrere Verbindungen, wie
+/// `tests/benachrichtigung_auftrag.rs`): erst dort laufen zwei Anfragen wirklich gleichzeitig und
+/// warten an der Schreibsperre.
+async fn welt_concurrent() -> (tempfile::TempDir, Welt) {
+    let (dir, pool) = lifeline_hub::db::test_pool_datei().await;
+    let (app, pool, live) =
+        setup_mit_optionen_auf(pool, lifeline_hub::app::RouterOptionen::default()).await;
+    (dir, welt_from(app, pool, live).await)
+}
+
+async fn welt_from(app: axum::Router, pool: sqlx::SqlitePool, live: LiveHub) -> Welt {
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let einsatz = einsatz_anlegen(&app, &admin).await;
     let anna = mitglied_mit_funktion(&app, &admin, einsatz, "Annika A.", "annika", "s3").await;
@@ -256,9 +270,11 @@ fn in_minuten(t: DateTime<Utc>, minuten: i64) -> bool {
         <= 5
 }
 
+/// Beide Anfragen laufen, bevor eine schreibt: eine fremde Verbindung hält die Schreibsperre, bis
+/// beide an ihr warten.
 #[tokio::test]
 async fn der_erste_gewinnt() {
-    let w = welt().await;
+    let (_dir, w) = welt_concurrent().await;
     funktion_setzen(
         &w.app,
         &w.admin,
@@ -270,10 +286,22 @@ async fn der_erste_gewinnt() {
     .await;
     let (auftrag, nr) = w.auftrag(w.einsatz).await;
 
-    let (a, b) = tokio::join!(
-        w.uebernehmen(&w.anna_cookie, "auftrag", auftrag),
-        w.uebernehmen(&w.bert_cookie, "auftrag", auftrag),
+    let sperre = w.pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let beide = async {
+        tokio::join!(
+            w.uebernehmen(&w.anna_cookie, "auftrag", auftrag),
+            w.uebernehmen(&w.bert_cookie, "auftrag", auftrag),
+        )
+    };
+    tokio::pin!(beide);
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(500), &mut beide)
+            .await
+            .is_err(),
+        "beide Anfragen warten an der Schreibsperre"
     );
+    sperre.rollback().await.unwrap();
+    let (a, b) = beide.await;
     let (gewonnen, verloren) = if a.0 == StatusCode::CREATED {
         (a, b)
     } else {
@@ -413,6 +441,12 @@ async fn ohne_funktion_steht_ohne_stelle() {
     let (s, f) = w.uebernehmen(&w.anna_cookie, "auftrag", auftrag).await;
     assert_eq!(s, StatusCode::CONFLICT);
     assert!(f["error"].as_str().unwrap().contains("ohne Stelle"), "{f}");
+
+    // Die Dauer zählt ab jetzt, nicht zusätzlich zur laufenden Frist.
+    let (s, f) = w.verlaengern(&cookie, id(&v), 30).await;
+    assert_eq!(s, StatusCode::OK, "{f}");
+    let text = format!("Auftrag {nr} für 30 Minuten ab jetzt übernommen (ohne Stelle)");
+    assert_eq!(w.etb_mit(&text).await, 1, "{:?}", w.etb().await);
 }
 
 #[tokio::test]
@@ -520,19 +554,46 @@ async fn abgelaufene_uebernahme_gilt_nicht_mehr() {
     assert_eq!(w.etb_mit(&format!("S2 übernimmt Auftrag {nr}")).await, 1);
 }
 
+/// Je Bezugsart: wer nur ihr Modul liest, sieht genau sie; wer es als einziges nicht liest, sieht
+/// die drei anderen.
 #[tokio::test]
 async fn ohne_leserecht_fehlt_der_eintrag() {
     let w = welt().await;
     let (auftrag, _) = w.auftrag(w.einsatz).await;
     let (meldung, _) = w.meldung().await;
-    w.uebernommen(&w.anna_cookie, "auftrag", auftrag).await;
-    w.uebernommen(&w.anna_cookie, "meldung", meldung).await;
-    assert_eq!(w.liste(&w.bert_cookie).await.len(), 2);
+    let bezuege = [
+        ("meldung", "module:meldungen:read", meldung),
+        ("auftrag", "module:auftraege:read", auftrag),
+        (
+            "abloesung",
+            "module:abloesung:read",
+            w.abloesung("Florian 1").await,
+        ),
+        ("person", "module:personen:read", w.person().await),
+    ];
+    for (typ, _, bezug) in bezuege {
+        w.uebernommen(&w.anna_cookie, typ, bezug).await;
+    }
+    let sichtbar = || async {
+        w.liste(&w.bert_cookie)
+            .await
+            .iter()
+            .map(|u| u["reference_type"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    let alle = bezuege.map(|(typ, _, _)| typ);
+    assert_eq!(sichtbar().await, alle);
 
-    w.eigene_rolle(w.bert, &["module:meldungen:read"]).await;
-    let liste = w.liste(&w.bert_cookie).await;
-    assert_eq!(liste.len(), 1, "{liste:?}");
-    assert_eq!(liste[0]["reference_type"], "meldung");
+    for (typ, recht, _) in bezuege {
+        w.eigene_rolle(w.bert, &[recht]).await;
+        assert_eq!(sichtbar().await, [typ], "nur {recht}");
+
+        let uebrige: Vec<_> = bezuege.iter().filter(|b| b.0 != typ).collect();
+        let rechte: Vec<&str> = uebrige.iter().map(|b| b.1).collect();
+        w.eigene_rolle(w.bert, &rechte).await;
+        let erwartet: Vec<&str> = uebrige.iter().map(|b| b.0).collect();
+        assert_eq!(sichtbar().await, erwartet, "ohne {recht}");
+    }
 }
 
 #[tokio::test]
@@ -838,7 +899,8 @@ async fn schwaerzung_behaelt_nummern_und_zeiten() {
 }
 
 /// Die Rücknahme eines Vollzugs löscht die Folgeschicht; SQLite kann ihre Kennung neu vergeben.
-/// Die Übernahme endet mit ihr, sonst gälte die nächste Schicht als schon übernommen.
+/// Ihre Übernahmen, auch schon beendete, gehen mit ihr: sonst gälte die nächste Schicht als schon
+/// übernommen, und am Spiegel fehlte der Bezug. Den Nachweis trägt das ETB.
 #[tokio::test]
 async fn gestrichene_abloesung_beendet_die_uebernahme() {
     let w = welt().await;
@@ -860,12 +922,28 @@ async fn gestrichene_abloesung_beendet_die_uebernahme() {
         .fetch_one(&w.pool)
         .await
         .unwrap();
-    let u = id(&w.uebernommen(&w.anna_cookie, "abloesung", folge).await);
+    // Ein Auftrag mit derselben Kennung wie die Folgeschicht ist ein anderer Bezug.
+    let mut auftrag = 0;
+    while auftrag < folge {
+        auftrag = w.auftrag(w.einsatz).await.0;
+    }
+    assert_eq!(auftrag, folge);
+    let auftrag_u = id(&w.uebernommen(&w.anna_cookie, "auftrag", auftrag).await);
+    let zurueck = id(&w.uebernommen(&w.anna_cookie, "abloesung", folge).await);
+    let (s, v) = w.zurueckgeben(&w.anna_cookie, zurueck).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    w.uebernommen(&w.anna_cookie, "abloesung", folge).await;
 
     let (s, v) = anfrage(&w.app, "POST", &format!("{vollzug}/undo"), &w.admin, None).await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    assert!(w.beendet(u).await);
+    let uebrig: Vec<i64> = sqlx::query_scalar("SELECT id FROM uebernahme ORDER BY id")
+        .fetch_all(&w.pool)
+        .await
+        .unwrap();
+    assert_eq!(uebrig, [bleibt, auftrag_u]);
     assert!(!w.beendet(bleibt).await);
+    let text = "S3 übernimmt Ablösung von «Florian 2»";
+    assert_eq!(w.etb_mit(text).await, 2, "{:?}", w.etb().await);
 }
 
 /// `touch_tx`: jede Handlung am Bezug hebt die Frist auf mindestens 15 Minuten, verkürzt nie und

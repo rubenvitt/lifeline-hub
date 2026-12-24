@@ -93,7 +93,7 @@ pub fn etb_text_uebernommen(stelle: &str, bezug: &str) -> String {
 /// ETB-Text von „Noch dran“.
 pub fn etb_text_verlaengert(stelle: &str, bezug: &str, minuten: i64) -> String {
     if stelle == OHNE_STELLE {
-        format!("{bezug} für {minuten} weitere Minuten übernommen ({OHNE_STELLE})")
+        format!("{bezug} für {minuten} Minuten ab jetzt übernommen ({OHNE_STELLE})")
     } else {
         format!("{stelle} bleibt {minuten} Minuten an {bezug}")
     }
