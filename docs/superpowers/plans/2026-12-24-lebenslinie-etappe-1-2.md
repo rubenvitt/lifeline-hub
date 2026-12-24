@@ -168,7 +168,7 @@ Zahl({ wert: number | null, einheit, ziel?: string, von?: number })
 Verweis({ ziel: string, children })
 ```
 
-- [ ] Tests, je Baustein die Regel, die er trägt:
+- [x] Tests, je Baustein die Regel, die er trägt:
 
 ```tsx
 test('gesperrte Taste nennt den Grund und bleibt mit Tab erreichbar', async () => {
@@ -185,7 +185,7 @@ test('gesperrte Taste nennt den Grund und bleibt mit Tab erreichbar', async () =
   Dazu: `Pfeiltasten bewegen nur den Fokus, Enter wählt` (Wahl); `Enter übernimmt, Tab und Klick daneben
   nicht` (Feld); `unbekannt ist „—“, nie 0` (Zahl); `handeln mit inArbeit ist umrandet, das Wort bleibt`
   (Stand); `Doppelklick löst einmal aus` (Taste, vorhandenen Riegel aus `components/` als Kern benutzen).
-- [ ] Rot, umsetzen nach `app.css` Abschnitt 4, grün. Commit je Baustein.
+- [x] Rot, umsetzen nach `app.css` Abschnitt 4, grün. Commit je Baustein.
 
 ### Aufgabe 5: Bausteine der Kräfteseite
 

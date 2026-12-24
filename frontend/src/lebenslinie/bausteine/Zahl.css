@@ -1,0 +1,10 @@
+/* Zahl: Wert und Einheit in einer Zeile. */
+.ll-zahl {
+  font-weight: 600;
+}
+
+.ll-zahl-wert {
+  font-size: var(--ll-t4);
+  font-weight: 700;
+  line-height: 1.12;
+}
