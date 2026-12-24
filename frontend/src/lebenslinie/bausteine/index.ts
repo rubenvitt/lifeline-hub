@@ -1,3 +1,4 @@
+export { Akte } from './Akte';
 export { Angabe, AngabeKonflikt } from './Angabe';
 export { Feld } from './Feld';
 export { Fragenleiste } from './Fragenleiste';
