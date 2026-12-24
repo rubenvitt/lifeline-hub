@@ -26,11 +26,11 @@ Design-Doc: `docs/superpowers/specs/2026-12-24-sbpvrbkj-alarmuebernahme-design.m
 
 ## PR 2 Oberfläche + Doku
 
-- [ ] Band über den Kacheln auf „Einsätze“, Leseansicht im Drawer, vorbelegter Anlegedialog,
+- [x] Band über den Kacheln auf „Einsätze“, Leseansicht im Drawer, vorbelegter Anlegedialog,
       Verknüpfen, Verwerfen
-- [ ] „Anbindungen“: Profil, Freigabe vermerken, Probealarm, Deutung der letzten Meldung
-- [ ] Anwenderkapitel mit Beispielen für BOSWatch, FE2, Fireboard; `docs/api/`
-- [ ] Bilder hell/dunkel
+- [x] „Anbindungen“: Profil, Freigabe vermerken, Probealarm, Deutung der letzten Meldung
+- [x] Anwenderkapitel mit Beispielen für BOSWatch, FE2, Fireboard; `docs/api/`
+- [x] Bilder hell/dunkel
 
 ## PR 3 Veranstaltungen
 

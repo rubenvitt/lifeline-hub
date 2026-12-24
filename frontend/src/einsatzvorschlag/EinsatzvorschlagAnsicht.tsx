@@ -1,0 +1,166 @@
+import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { formatiere } from '../anzeige/koordinaten';
+import { Button, Drawer, Spin } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import { globalKeys } from '../api/queryKeys';
+import { ladeEinsatzvorschlag } from '../api/einsatzvorschlaege';
+import { ApiError } from '../api/client';
+import type { Einsatzvorschlag } from '../api/types';
+import { Datenfeld, Datenraster, MetaZeile, Stapel, Textstufe } from '../components/instrument';
+import ZeitAnzeige from '../anzeige/ZeitAnzeige';
+import { SeitenFehler } from '../components/SeitenZustand';
+import SektionHeader from '../components/SektionHeader';
+import { DEUTUNG_TEXT, quelleText, vorschlagTitel } from './einsatzvorschlagText';
+
+/** Ein Einsatzmittel als eine Zeile: Funkrufname, dann die Kennungen, die der Absender nennt. */
+function einsatzmittelZeile(m: Einsatzvorschlag['einsatzmittel'][number]): string {
+  const kennungen = [
+    m.issi && `ISSI ${m.issi}`,
+    m.opta && `OPTA ${m.opta}`,
+    m.fms && `FMS ${m.fms}`,
+    m.ric && `RIC ${m.ric}`,
+  ].filter(Boolean);
+  return [m.funkrufname, ...kennungen].filter(Boolean).join(' · ');
+}
+
+/**
+ * Leseansicht eines Einsatzvorschlags (LLH-1192): alle gedeuteten Felder und der Verlauf seiner
+ * Meldungen, ohne deren Inhalt. Die Adresse trägt `?vorschlag=<id>` (Deeplink des Hinweises
+ * „Neuer Einsatzvorschlag“). Ein entschiedener oder gelöschter Vorschlag liest sich weiter, solange
+ * der Server ihn hält; „Einsatz anlegen“ steht nur am offenen.
+ */
+export default function EinsatzvorschlagAnsicht({
+  id,
+  onClose,
+  onAnnehmen,
+}: {
+  id: number | null;
+  onClose: () => void;
+  onAnnehmen: (v: Einsatzvorschlag) => void;
+}) {
+  const { konventionen: konv } = useAnzeigeKonventionen();
+  const query = useQuery({
+    queryKey: globalKeys.einsatzvorschlag(id ?? 0),
+    queryFn: () => ladeEinsatzvorschlag(id ?? 0),
+    enabled: id != null,
+  });
+  const v = query.data?.vorschlag;
+  const verlauf = query.data?.verlauf ?? [];
+  const nichtDa = query.error instanceof ApiError && query.error.status === 404;
+
+  return (
+    <Drawer
+      open={id != null}
+      size={520}
+      title={v ? vorschlagTitel(v) : 'Einsatzvorschlag'}
+      onClose={onClose}
+      extra={
+        v?.state === 'offen' && (
+          <Button type="primary" onClick={() => onAnnehmen(v)}>
+            Einsatz anlegen
+          </Button>
+        )
+      }
+    >
+      {query.isPending && id != null ? (
+        <Spin />
+      ) : nichtDa ? (
+        <Textstufe ton="gedaempft">Einsatzvorschlag nicht mehr vorhanden</Textstufe>
+      ) : query.isError ? (
+        <SeitenFehler
+          text="Einsatzvorschlag nicht ladbar"
+          ursache={query.error}
+          onWiederholen={() => void query.refetch()}
+          laedt={query.isFetching}
+        />
+      ) : v ? (
+        <Stapel abstand="md">
+          <MetaZeile>
+            <MetaZeile.Teil>{quelleText(v)}</MetaZeile.Teil>
+            <MetaZeile.Teil>{ZUSTAND_TEXT[v.state]}</MetaZeile.Teil>
+          </MetaZeile>
+          <Datenraster spalten={2} beschriftung="Alarm">
+            <Datenfeld label="Stichwort">{v.stichwort ?? '–'}</Datenfeld>
+            <Datenfeld label="Einsatznummer" mono>
+              {v.einsatznummer ?? '–'}
+            </Datenfeld>
+            <Datenfeld label="Alarmzeit" mono>
+              {v.alarmiert_at ? <ZeitAnzeige wert={v.alarmiert_at} rolle="kurz" /> : '–'}
+            </Datenfeld>
+            <Datenfeld label="Eingang" mono>
+              <ZeitAnzeige wert={v.created_at} rolle="kurz" />
+            </Datenfeld>
+            <Datenfeld label="Einsatzort" breit>
+              {v.ort_zeile ?? '–'}
+              {v.lat != null && v.lon != null && (
+                <Textstufe als="div" ton="gedaempft">
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {formatiere(v.lat, v.lon, konv.koordinatenformat ?? 'wgs84')}
+                  </span>
+                </Textstufe>
+              )}
+            </Datenfeld>
+            {v.meldung && (
+              <Datenfeld label="Meldung" breit>
+                <span style={{ whiteSpace: 'pre-wrap' }}>{v.meldung}</span>
+              </Datenfeld>
+            )}
+            {v.meldebild && (
+              <Datenfeld label="Meldebild" breit>
+                {v.meldebild}
+              </Datenfeld>
+            )}
+            {(v.meldender_name || v.meldender_telefon) && (
+              <Datenfeld label="Meldender" breit>
+                {[v.meldender_name, v.meldender_telefon].filter(Boolean).join(' · ')}
+              </Datenfeld>
+            )}
+            {v.einsatzmittel.length > 0 && (
+              <Datenfeld label="Einsatzmittel" breit>
+                <Stapel abstand="xxs">
+                  {v.einsatzmittel.map((m, i) => (
+                    <span key={i}>{einsatzmittelZeile(m)}</span>
+                  ))}
+                </Stapel>
+              </Datenfeld>
+            )}
+            {v.zusatz.map((z, i) => (
+              <Datenfeld key={`zusatz-${i}`} label={z.bezeichnung} breit>
+                {z.wert}
+              </Datenfeld>
+            ))}
+          </Datenraster>
+          {verlauf.length > 0 && (
+            <div>
+              <SektionHeader titel="Verlauf" />
+              <Stapel abstand="xxs">
+                {verlauf.map((m, i) => (
+                  <MetaZeile key={i}>
+                    <MetaZeile.Teil mono>
+                      <ZeitAnzeige wert={m.received_at} rolle="kurz" />
+                    </MetaZeile.Teil>
+                    <MetaZeile.Teil ton="text">
+                      {m.deutung ? DEUTUNG_TEXT[m.deutung] : 'abgelegt'}
+                    </MetaZeile.Teil>
+                    {m.repeated > 0 && (
+                      <MetaZeile.Teil mono>{`+${m.repeated} gleich`}</MetaZeile.Teil>
+                    )}
+                  </MetaZeile>
+                ))}
+              </Stapel>
+            </div>
+          )}
+        </Stapel>
+      ) : null}
+    </Drawer>
+  );
+}
+
+const ZUSTAND_TEXT: Record<Einsatzvorschlag['state'], string> = {
+  offen: 'offen',
+  abgelaufen: 'abgelaufen',
+  angenommen: 'Einsatz angelegt',
+  verknuepft: 'mit Einsatz verknüpft',
+  verworfen: 'verworfen',
+  beendet: 'von der Quelle beendet',
+};

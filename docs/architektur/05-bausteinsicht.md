@@ -452,6 +452,7 @@ flowchart TB
 | `frontend/src/instanz` | Verwaltungsseite „Instanzkopplung“: Identität, Kopplungen, Unterschriftsschlüssel (WebAuthn), Stammdaten-Stand, „ELW verloren“; Herkunfts-Abzeichen und Sperre „Wird am Hub gepflegt“ für die Stammdaten-Seiten (`herkunft.tsx`); Führung je Einsatz: Paneel, Hinweisband, „Einsätze beim Gegenüber“ (LLH-1491); Direktkopplung vor Ort: „Code vor Ort“, „Im Netz suchen“, Chip und Zertifikat an der Kopplung (LLH-1497) | `src/instanz`, `src/auth/unterschrift` |
 | `frontend/src/zugangsprotokoll` | Anmelde- und Admin-Spur | `src/auth` (`/api/access-log`) |
 | `frontend/src/aufbewahrung` | Aufbewahrungsübersicht, Archivakte, Fristen, Schwärzungsantrag, Archiv-Download | `src/aufbewahrung`, `src/org` |
+| `frontend/src/einsatzvorschlag` | Einsatzvorschläge aus Alarmmeldungen (LLH-1192): Band über den Kacheln der Einsatzliste, Leseansicht im Drawer (`?vorschlag=<id>`), Wörter der Alarmübernahme für Band und „Anbindungen“ (`einsatzvorschlagText.ts`); der vorbelegte Anlegedialog bleibt in `pages/EinsaetzePage.tsx` | `src/alarmuebernahme`, `src/routes/einsatzvorschlag.rs` |
 
 ## 5.4 Ebene 2: weitere Teilprojekte
 

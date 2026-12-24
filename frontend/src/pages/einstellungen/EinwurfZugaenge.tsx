@@ -11,20 +11,25 @@ import { useZeilenMenueKontext } from '../../components/useDatensatzKontextMenue
 import { ErfassungsModal } from '../../components/Erfassung';
 import KopierbarerText from '../../components/KopierbarerText';
 import { SeitenFehler } from '../../components/SeitenZustand';
-import { RechteHinweis, SpeicherFehler } from '../../components/SpeicherHinweis';
+import { RechteHinweis, SpeicherFehler, ZeilenFehler } from '../../components/SpeicherHinweis';
+import { useZeilenFehler } from '../../components/useZeilenFehler';
 import { useAuth } from '../../auth/AuthContext';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz, zeitpunkt } from '../../anzeige/zeitDarstellung';
 import { ZeitpunktEingabe } from '../../anzeige/ZeitpunktEingabe';
-import { alsBackendZeit } from '../../anzeige/zeitEingabe';
+import { alsBackendZeit, heuteInZone } from '../../anzeige/zeitEingabe';
+import { formatKalenderdatum } from '../../anzeige/kalenderdatum';
 import { SCOPE_TEXT } from '../../api/anbindungen';
 import {
   EINWURF_ZWECKE,
+  aendereEinwurfZugang,
   createEinwurfZugang,
+  loeseProbealarmAus,
   einwurfAdresse,
   loadEinwurfZugaenge,
   widerrufeEinwurfZugang,
   wechsleEinwurfSchluessel,
+  type EinwurfZugangPatch,
   type EinwurfZugangEingabe,
   type EinwurfZweck,
 } from '../../api/einwurfZugaenge';
@@ -40,6 +45,12 @@ import type {
 import { RechteText } from './AnbindungDialoge';
 import { ANBINDUNGEN_ABRUF_MS } from './anbindungAnzeige';
 import { pflicht } from '../../components/pflichtRegel';
+import {
+  DEUTUNG_TEXT,
+  PROFIL_TEXT,
+  deutungAuffaellig,
+} from '../../einsatzvorschlag/einsatzvorschlagText';
+import { FreigabeDialog, ProfilDialog } from './EinwurfAlarmDialoge';
 
 interface FormWerte {
   name?: string;
@@ -96,6 +107,13 @@ export function transportHinweis(
  */
 export function adresseBrauchtHttps(transport: EinwurfTransport, protokoll: string): boolean {
   return protokoll === 'http:' && transport !== 'http';
+}
+
+/** Profil, Freigabe und Probealarm gibt es nur am lebenden Zugang für Alarmmeldungen. */
+export function istAlarmzugang(
+  z: Pick<EinwurfZugangAnzeige, 'scope' | 'widerrufen_at' | 'is_abgelaufen'>,
+): boolean {
+  return z.scope === 'alarmmeldungen:write' && !z.widerrufen_at && !z.is_abgelaufen;
 }
 
 /**
@@ -238,6 +256,53 @@ function Rueckfrage({
 }
 
 /**
+ * Profil, Freigabe und Deutung der letzten Meldung eines Zugangs für Alarmmeldungen (LLH-1192).
+ * Ohne Freigabe wird jede Meldung nur abgelegt; das steht als Status an der Zeile.
+ */
+function AlarmAngaben({ z, zeit }: { z: EinwurfZugangAnzeige; zeit: (wert: string) => string }) {
+  const { token } = useRollen();
+  const deutung = z.letzte_deutung ?? null;
+  return (
+    <span
+      data-lfh="einwurf-alarm"
+      style={{
+        display: 'inline-flex',
+        gap: token.marginXS,
+        alignItems: 'center',
+        flexWrap: 'wrap',
+      }}
+    >
+      <span data-lfh="einwurf-profil">{PROFIL_TEXT[z.profil]}</span>
+      <span aria-hidden>·</span>
+      {z.freigabe ? (
+        <span data-lfh="einwurf-freigabe">
+          Freigabe {z.freigabe.stelle} · {formatKalenderdatum(z.freigabe.am)}
+        </span>
+      ) : (
+        <span data-lfh="einwurf-freigabe">
+          <Status groesse="klein" ton="achtung" wort="ohne Freigabe" />
+        </span>
+      )}
+      {deutung && (
+        <>
+          <span aria-hidden>·</span>
+          <span data-lfh="einwurf-deutung">
+            {z.letzte_meldung_at
+              ? `letzte Meldung ${zeit(z.letzte_meldung_at)}: `
+              : 'letzte Meldung: '}
+            {deutungAuffaellig(deutung) ? (
+              <Status groesse="klein" ton="achtung" wort={DEUTUNG_TEXT[deutung]} />
+            ) : (
+              DEUTUNG_TEXT[deutung]
+            )}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
  * Paneel „Einwurf-Zugänge“ der Seite „Anbindungen“ (LLH-1654, Spec `einwurf-zugang`, ADR-0023):
  * Zugänge für Absender, die nur eine URL aufrufen können. Anlegen, Schlüssel wechseln und
  * widerrufen nur der System-Admin; lesen, wer in die Verwaltung darf. Die Adresse mit Schlüssel
@@ -255,6 +320,9 @@ export default function EinwurfZugaenge() {
   const [neu, setNeu] = useState<EinwurfZugangSchluessel | null>(null);
   const [wechselFuer, setWechselFuer] = useState<EinwurfZugangAnzeige | null>(null);
   const [widerrufFuer, setWiderrufFuer] = useState<EinwurfZugangAnzeige | null>(null);
+  const [profilFuer, setProfilFuer] = useState<EinwurfZugangAnzeige | null>(null);
+  const [freigabeFuer, setFreigabeFuer] = useState<EinwurfZugangAnzeige | null>(null);
+  const [freigabeWegFuer, setFreigabeWegFuer] = useState<EinwurfZugangAnzeige | null>(null);
   const [form] = Form.useForm<FormWerte>();
   const ohneNetz = useOhneVerbindung();
 
@@ -291,6 +359,32 @@ export default function EinwurfZugaenge() {
     },
   });
 
+  // Ein gescheiterter Probealarm steht an seiner Zeile, nicht als Meldung (LFH-1077).
+  const zeilenFehler = useZeilenFehler<string>();
+  const aendern = useMutation({
+    ...SOFORT_ODER_NIE,
+    mutationFn: ({ z, aenderung }: { z: EinwurfZugangAnzeige; aenderung: EinwurfZugangPatch }) =>
+      aendereEinwurfZugang(z.id, aenderung),
+    onSuccess: (z) => {
+      uebernimmZugang(qc, z);
+      setProfilFuer(null);
+      setFreigabeFuer(null);
+      setFreigabeWegFuer(null);
+    },
+  });
+  // Der Probealarm erscheint als Einsatzvorschlag auf „Einsätze“ (Marke „Probe“).
+  const probealarm = useMutation({
+    ...SOFORT_ODER_NIE,
+    mutationFn: (z: EinwurfZugangAnzeige) => loeseProbealarmAus(z.id),
+    onSuccess: (_v, z) => {
+      void qc.invalidateQueries({ queryKey: globalKeys.einsatzvorschlaege() });
+      void qc.invalidateQueries({ queryKey: globalKeys.einwurfZugaenge() });
+      message.success(`Probealarm von ${z.name} auf „Einsätze“`);
+    },
+    onMutate: (z) => zeilenFehler.beginne(z.id),
+    onError: (e, z) => zeilenFehler.melde(z.id, e, 'Probealarm nicht ausgelöst'),
+  });
+
   const liste = listeQ.data;
   const zugaenge = liste?.zugaenge ?? [];
   const gesperrt = liste?.gesperrt_grund ?? null;
@@ -315,6 +409,27 @@ export default function EinwurfZugaenge() {
           z.widerrufen_at
             ? []
             : [
+                ...(istAlarmzugang(z) && !gesperrt
+                  ? [
+                      { key: 'probealarm', label: 'Probealarm auslösen', ...ohneNetzGesperrt },
+                      { key: 'profil', label: 'Profil ändern …', ...ohneNetzGesperrt },
+                      {
+                        key: 'freigabe',
+                        label: z.freigabe ? 'Freigabe ändern …' : 'Freigabe vermerken …',
+                        ...ohneNetzGesperrt,
+                      },
+                      ...(z.freigabe
+                        ? [
+                            {
+                              key: 'freigabe-weg',
+                              label: 'Freigabe entfernen …',
+                              gefahr: true as const,
+                              ...ohneNetzGesperrt,
+                            },
+                          ]
+                        : []),
+                    ]
+                  : []),
                 ...(gesperrt || z.is_abgelaufen
                   ? []
                   : [{ key: 'wechseln', label: 'Schlüssel wechseln …', ...ohneNetzGesperrt }]),
@@ -327,9 +442,17 @@ export default function EinwurfZugaenge() {
                 },
               ],
         zugaenglicherName: (z) => `Aktionen zu Einwurf-Zugang ${z.name}`,
-        laeuft: () => wechseln.isPending || widerrufen.isPending,
+        laeuft: () =>
+          wechseln.isPending || widerrufen.isPending || aendern.isPending || probealarm.isPending,
         onWahl: (key, z) => {
-          if (key === 'wechseln') {
+          if (key === 'probealarm') {
+            probealarm.mutate(z);
+          } else if (key === 'profil' || key === 'freigabe' || key === 'freigabe-weg') {
+            aendern.reset();
+            if (key === 'profil') setProfilFuer(z);
+            else if (key === 'freigabe') setFreigabeFuer(z);
+            else setFreigabeWegFuer(z);
+          } else if (key === 'wechseln') {
             wechseln.reset();
             setWechselFuer(z);
           } else {
@@ -464,6 +587,15 @@ export default function EinwurfZugaenge() {
                                 {z.widerrufen_at &&
                                   ` · widerrufen ${zeitVoll(z.widerrufen_at)}${z.widerrufen_von_name ? ` von ${z.widerrufen_von_name}` : ''}`}
                               </span>
+                              {z.scope === 'alarmmeldungen:write' && (
+                                <AlarmAngaben z={z} zeit={zeit} />
+                              )}
+                              {zeilenFehler.grund(z.id) && (
+                                <ZeilenFehler
+                                  fehler={zeilenFehler.grund(z.id)!.fehler}
+                                  fallback={zeilenFehler.grund(z.id)!.fallback}
+                                />
+                              )}
                             </Stapel>
                           </span>
                         }
@@ -539,6 +671,32 @@ export default function EinwurfZugaenge() {
         fehler={widerrufen.error}
         onOk={(z) => widerrufen.mutate(z)}
         onAbbrechen={() => setWiderrufFuer(null)}
+      />
+      <ProfilDialog
+        zugang={profilFuer}
+        laeuft={aendern.isPending}
+        fehler={aendern.error}
+        onOk={(z, profil) => aendern.mutate({ z, aenderung: { profil } })}
+        onAbbrechen={() => setProfilFuer(null)}
+      />
+      <FreigabeDialog
+        zugang={freigabeFuer}
+        heute={heuteInZone(konv.zeitzone)}
+        laeuft={aendern.isPending}
+        fehler={aendern.error}
+        onOk={(z, freigabe) => aendern.mutate({ z, aenderung: { freigabe } })}
+        onAbbrechen={() => setFreigabeFuer(null)}
+      />
+      <Rueckfrage
+        zugang={freigabeWegFuer}
+        titel={(name) => `Freigabe von ${name} entfernen?`}
+        okText="Freigabe entfernen"
+        folge="Neue Alarmmeldungen werden nur noch abgelegt, ohne Einsatzvorschlag."
+        fehlerTitel="Freigabe nicht entfernt"
+        laeuft={aendern.isPending}
+        fehler={aendern.error}
+        onOk={(z) => aendern.mutate({ z, aenderung: { freigabe: null } })}
+        onAbbrechen={() => setFreigabeWegFuer(null)}
       />
       <AdresseDialog neu={neu} transport={liste?.transport} onFertig={() => setNeu(null)} />
     </div>

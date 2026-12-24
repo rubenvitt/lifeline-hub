@@ -47,6 +47,8 @@ interface NeuerEinsatz {
    * immer Einsatzleitung und steht nicht in der Liste.
    */
   mitglieder?: { benutzer_id: number; rolle: EinsatzRolle }[];
+  /** Nimmt diesen Einsatzvorschlag mit an (LLH-1192): Anlegen und Annahme in einem Schritt. */
+  einsatzvorschlag_id?: number;
 }
 
 export function legeEinsatzAn(daten: NeuerEinsatz): Promise<EinsatzAnzeige> {
