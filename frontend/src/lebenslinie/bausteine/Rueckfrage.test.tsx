@@ -8,9 +8,13 @@ import {
 import { Rueckfrage } from './Rueckfrage';
 
 const FOLGE = '2 Einheiten kommen auf „ohne Abschnitt“.';
-const probe = (onJa: () => void | Promise<void>, frage = 'Abschnitt Nord auflösen?') => (
+const probe = (
+  onJa: () => void | Promise<void>,
+  frage = 'Abschnitt Nord auflösen?',
+  gesperrt?: string,
+) => (
   <>
-    <Rueckfrage taste="Nord auflösen" frage={frage} folge={FOLGE} onJa={onJa} />
+    <Rueckfrage taste="Nord auflösen" frage={frage} folge={FOLGE} gesperrt={gesperrt} onJa={onJa} />
     <button type="button">daneben</button>
   </>
 );
@@ -111,6 +115,42 @@ describe('Rueckfrage', () => {
     const { rerender } = render(probe(vi.fn()));
     await userEvent.click(taste('Nord auflösen'));
     rerender(probe(vi.fn(), 'Abschnitt Süd auflösen?'));
+    expect(isZu()).toBe(true);
+  });
+
+  test('rückt eine andere Sache nach, während es läuft, steht eine Ablehnung trotzdem da', async () => {
+    let scheitern: (grund: Error) => void = () => {};
+    const ja = () => new Promise<void>((_, nein) => (scheitern = nein));
+    const { rerender } = render(probe(ja));
+    await userEvent.click(taste('Nord auflösen'));
+    await userEvent.click(taste('Nord auflösen'));
+    rerender(probe(ja, 'Abschnitt Süd auflösen?'));
+    scheitern(new Error('intern'));
+    // Mit der Sache, die sie betrifft; sonst läse sie sich wie eine zur neuen.
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Abschnitt Nord auflösen? Aktion fehlgeschlagen',
+    );
+    expect(isZu()).toBe(true);
+    await userEvent.click(taste('Nord auflösen'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Abschnitt Süd auflösen?');
+  });
+
+  test('gesperrt nennt den Grund und fragt nicht', async () => {
+    render(probe(vi.fn(), undefined, 'Kein Schreibrecht'));
+    expect(taste('Nord auflösen')).toHaveAccessibleDescription('Kein Schreibrecht');
+    await userEvent.click(taste('Nord auflösen'));
+    expect(isZu()).toBe(true);
+  });
+
+  test('kommt die Sperre bei offener Frage, bleibt nur „Behalten“', async () => {
+    const ja = vi.fn();
+    const { rerender } = render(probe(ja));
+    await userEvent.click(taste('Nord auflösen'));
+    rerender(probe(ja, undefined, 'Ohne Verbindung'));
+    expect(taste('Nord auflösen')).toHaveAccessibleDescription('Ohne Verbindung');
+    await userEvent.click(taste('Nord auflösen'));
+    expect(ja).not.toHaveBeenCalled();
+    await userEvent.click(taste('Behalten'));
     expect(isZu()).toBe(true);
   });
 });
