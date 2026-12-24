@@ -27,7 +27,7 @@ vi.mock('../lebenslinie/schrift', () => ({ loadLebenslinieSchrift: schrift.load 
  * Die Wahl gilt bis zum nächsten Laden der Seite und liegt deshalb im Modul, je Benutzer und
  * Einsatz. Jeder Test ist ein eigener Benutzer und beginnt damit ohne Wahl.
  */
-let naechsteId = 100;
+let nextId = 100;
 let ich: SitzungsBenutzer;
 /** Die Einsätze am Server; ein Test ändert sie im Betrieb. */
 let einsaetze: Record<number, EinsatzAnzeige>;
@@ -36,8 +36,8 @@ let abrufe: string[];
 const einsatz = (id: number, einsatzart: Einsatzart): EinsatzAnzeige =>
   einsatzFixture({ id, bezeichnung: `Einsatz ${id}`, einsatzart });
 
-function vorbereiten(neueOberflaeche: boolean, einsatzart: Einsatzart) {
-  ich = benutzerFixture({ id: naechsteId++, neue_oberflaeche: neueOberflaeche });
+function prepare(neueOberflaeche: boolean, einsatzart: Einsatzart) {
+  ich = benutzerFixture({ id: nextId++, neue_oberflaeche: neueOberflaeche });
   einsaetze = { 7: einsatz(7, einsatzart), 8: einsatz(8, 'realeinsatz'), 9: einsatz(9, 'uebung') };
 }
 
@@ -97,7 +97,7 @@ const alt = () => document.querySelector('[data-lfh="rahmen-kopf"]');
 const neu = () => document.querySelector<HTMLElement>('[data-lfh="ll-rahmen-kopf"]');
 /** Live-Ströme des Einsatzes 7, ohne den der Organisation. */
 const stroeme = () => FakeEventSource.instanzen.filter((q) => q.url.includes('/incidents/7/live'));
-const klick = (name: string, rolle: 'link' | 'button' = 'link') =>
+const click = (name: string, rolle: 'link' | 'button' = 'link') =>
   userEvent.click(screen.getByRole(rolle, { name }));
 
 async function erwarteAlt() {
@@ -138,7 +138,7 @@ describe('isNeueOberflaeche', () => {
 
 describe('Wahl des Einsatzrahmens', () => {
   it('Schalter aus: der alte Rahmen steht, ohne auf den Einsatz zu warten', async () => {
-    vorbereiten(false, 'uebung');
+    prepare(false, 'uebung');
     server.use(http.get('/api/incidents/7', () => new Promise<never>(() => {})));
     renderWahl();
     await waitFor(() => expect(alt()).not.toBeNull());
@@ -147,14 +147,14 @@ describe('Wahl des Einsatzrahmens', () => {
   });
 
   it('Schalter an im echten Einsatz: der alte Rahmen, ohne die neue Schrift', async () => {
-    vorbereiten(true, 'realeinsatz');
+    prepare(true, 'realeinsatz');
     renderWahl();
     await erwarteAlt();
     expect(schrift.load).not.toHaveBeenCalled();
   });
 
   it('Schalter an in einer Übung: der neue Rahmen, die alte Seite außerhalb der Wurzel `ll`', async () => {
-    vorbereiten(true, 'uebung');
+    prepare(true, 'uebung');
     renderWahl();
     await erwarteNeu();
     expect(schrift.load).toHaveBeenCalled();
@@ -169,7 +169,7 @@ describe('Wahl des Einsatzrahmens', () => {
   });
 
   it('„Umstände“ geht im Kopf auf und bleibt beim Wählen offen; Druck daneben, Knopf und Esc schließen', async () => {
-    vorbereiten(true, 'uebung');
+    prepare(true, 'uebung');
     renderWahl();
     await erwarteNeu();
     const knopf = screen.getByRole('button', { name: 'Umstände' });
@@ -202,7 +202,7 @@ describe('Wahl des Einsatzrahmens', () => {
   });
 
   it('ein gesperrtes Modul bleibt auch im neuen Rahmen zu', async () => {
-    vorbereiten(true, 'uebung');
+    prepare(true, 'uebung');
     server.use(
       http.get('/api/incidents/7/module-access', () =>
         HttpResponse.json(freigabenFixture({ etb: { zugriff: false } })),
@@ -215,7 +215,7 @@ describe('Wahl des Einsatzrahmens', () => {
   });
 
   it('solange der Einsatz lädt, steht das Gerippe, weder alt noch neu und ohne Live-Strom', async () => {
-    vorbereiten(true, 'uebung');
+    prepare(true, 'uebung');
     let antworten!: () => void;
     const bereit = new Promise<void>((r) => (antworten = r));
     server.use(
@@ -235,7 +235,7 @@ describe('Wahl des Einsatzrahmens', () => {
   });
 
   it('lädt der Einsatz nicht, steht die Sackgasse; „Erneut“ führt in den neuen Rahmen', async () => {
-    vorbereiten(true, 'uebung');
+    prepare(true, 'uebung');
     server.use(
       http.get('/api/incidents/7', () => new HttpResponse(null, { status: 500 }), { once: true }),
     );
@@ -245,7 +245,7 @@ describe('Wahl des Einsatzrahmens', () => {
   });
 
   it('eine verbogene Kennung führt auf die Einsatzliste', async () => {
-    vorbereiten(true, 'uebung');
+    prepare(true, 'uebung');
     renderMitProviders(
       <Routes>
         <Route path="/einsaetze/:id" element={<EinsatzRahmenWahl />} />
@@ -264,13 +264,13 @@ describe('Die Wahl bleibt bis zum nächsten Laden der Seite', () => {
   ])(
     '$name: der Schalter wechselt im Betrieb, der Text bleibt stehen',
     async ({ von, erwarte }) => {
-      vorbereiten(von, 'uebung');
+      prepare(von, 'uebung');
       renderWahl();
       await erwarte();
       await userEvent.type(screen.getByLabelText('Text'), 'angefangen');
 
       ich = { ...ich, neue_oberflaeche: !von };
-      await klick('Benutzer neu laden', 'button');
+      await click('Benutzer neu laden', 'button');
       await waitFor(() =>
         expect(screen.getByTestId('seite')).toHaveAttribute('data-schalter', String(!von)),
       );
@@ -280,7 +280,7 @@ describe('Die Wahl bleibt bis zum nächsten Laden der Seite', () => {
   );
 
   it('das Übungskennzeichen wechselt im Betrieb: der Rahmen und der Text bleiben', async () => {
-    vorbereiten(true, 'uebung');
+    prepare(true, 'uebung');
     const { client } = renderWahl();
     await erwarteNeu();
     await userEvent.type(screen.getByLabelText('Text'), 'angefangen');
@@ -292,34 +292,34 @@ describe('Die Wahl bleibt bis zum nächsten Laden der Seite', () => {
   });
 
   it('auch nach einem Weg aus dem Einsatz und zurück', async () => {
-    vorbereiten(true, 'uebung');
+    prepare(true, 'uebung');
     renderWahl();
     await erwarteNeu();
     ich = { ...ich, neue_oberflaeche: false };
-    await klick('Benutzer neu laden', 'button');
+    await click('Benutzer neu laden', 'button');
     await waitFor(() =>
       expect(screen.getByTestId('seite')).toHaveAttribute('data-schalter', 'false'),
     );
-    await klick('Profil');
-    await klick('Zurück');
+    await click('Profil');
+    await click('Zurück');
     await erwarteNeu();
   });
 
   it('ein anderer Einsatz entscheidet neu, mit dem Wert von jetzt', async () => {
-    vorbereiten(true, 'uebung');
+    prepare(true, 'uebung');
     renderWahl();
     await erwarteNeu();
-    await klick('Zu 8');
+    await click('Zu 8');
     await waitFor(() => expect(alt()).not.toBeNull());
     await erwarteAlt();
 
     ich = { ...ich, neue_oberflaeche: false };
-    await klick('Benutzer neu laden', 'button');
+    await click('Benutzer neu laden', 'button');
     await waitFor(() =>
       expect(screen.getByTestId('seite')).toHaveAttribute('data-schalter', 'false'),
     );
     // Einsatz 9 ist eine Übung, der Schalter jetzt aus.
-    await klick('Zu 9');
+    await click('Zu 9');
     await waitFor(() => expect(document.title).toContain('Einsatz 9'));
     await erwarteAlt();
   });
@@ -330,7 +330,7 @@ describe('Der Kern läuft genau einmal', () => {
     ['neu', 'uebung'],
     ['alt', 'realeinsatz'],
   ])('%s: ein Live-Strom, ein Titel, jeder Abruf einmal', async (_name, art) => {
-    vorbereiten(true, art);
+    prepare(true, art);
     // Die Vorgaben der App, nicht die des Testclients: dessen `staleTime` 0 lüde bei jedem
     // Einhängen neu, was die App in den ersten zehn Sekunden nicht tut.
     const setzer = vi.spyOn(document, 'title', 'set');

@@ -47,7 +47,7 @@ export function isNeueOberflaeche(
  * Laden der Seite gilt: Wechselte der Rahmen im Betrieb, baute React die Seite neu auf, und ein
  * angefangener Text wäre fort.
  */
-const getroffen = new Map<string, boolean>();
+const choices = new Map<string, boolean>();
 
 /** `true` neu, `false` alt, `undefined` solange Benutzer oder Einsatz für die Entscheidung fehlt. */
 function chooseNeu(
@@ -56,11 +56,11 @@ function chooseNeu(
   einsatz: EinsatzAnzeige | undefined,
 ): boolean | undefined {
   if (!benutzer) return undefined;
-  const schluessel = `${benutzer.id}:${einsatzId}`;
-  if (!getroffen.has(schluessel) && (einsatz || !hasSchalter(benutzer))) {
-    getroffen.set(schluessel, isNeueOberflaeche(benutzer, einsatz));
+  const key = `${benutzer.id}:${einsatzId}`;
+  if (!choices.has(key) && (einsatz || !hasSchalter(benutzer))) {
+    choices.set(key, isNeueOberflaeche(benutzer, einsatz));
   }
-  return getroffen.get(schluessel);
+  return choices.get(key);
 }
 
 /**
