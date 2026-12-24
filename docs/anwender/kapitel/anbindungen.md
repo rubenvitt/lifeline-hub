@@ -2,7 +2,7 @@
 titel: Anbindungen
 gruppen: [administration]
 reihenfolge: 795
-quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, frontend/src/pages/einstellungen/EinwurfAlarmDialoge.tsx, src/alarmuebernahme/mod.rs, src/alarmuebernahme/profil.rs, src/alarmuebernahme/normalform.rs, src/alarmuebernahme/repo.rs, src/alarmuebernahme/veranstaltung.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/adapter/arten/hiorg_efs.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/routes/threema_callback.rs, src/adapter/threema/callback.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs, src/adapter/sprachmodell_art.rs]
+quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, frontend/src/pages/einstellungen/EinwurfAlarmDialoge.tsx, src/alarmuebernahme/mod.rs, src/alarmuebernahme/profil.rs, src/alarmuebernahme/normalform.rs, src/alarmuebernahme/repo.rs, src/alarmuebernahme/veranstaltung.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/adapter/arten/hiorg_efs.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/routes/threema_callback.rs, src/adapter/threema/callback.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs, src/adapter/sprachmodell_art.rs, src/adapter/arten/divera.rs, src/alarmuebernahme/divera.rs, src/alarmuebernahme/adapter.rs]
 ---
 
 ## Überblick
@@ -423,6 +423,34 @@ Für den System-Admin:
    und „Speichern“ wählen.
 5. „Verbindung prüfen“ wählen. Das Ergebnis nennt die Zahl der Veranstaltungen als Einträge.
 
+### Alarme aus Divera 24/7 abrufen
+
+Lifeline Hub kann die Alarme einer Einheit bei Divera 24/7 abrufen und daraus Einsatzvorschläge
+machen, wie aus einer Alarmmeldung über einen Einwurf-Zugang (Hintergrund: „Vom Alarm zum
+Einsatzvorschlag“). Für den System-Admin:
+
+1. Bei Divera 24/7 ein eigenes Benutzerkonto nur für Lifeline Hub anlegen, das alle Alarme der
+   Einheit empfängt. Der Abruf sieht genau die Alarme, die dieses Konto sieht.
+2. In den Einstellungen dieses Kontos bei Divera den persönlichen API-Accesskey kopieren.
+3. Hier „Adapter anlegen“ wählen, unter „Art“ „Divera 24/7“ wählen, einen „Name“ eintragen, etwa
+   „Divera Wache 1“, und „Anlegen“ wählen. Das „Intervall“ schlägt 60 Sekunden vor, kürzer als 30
+   geht nicht.
+4. Im Paneel „Geheimnisse“ an der Zeile „Accesskey“ „Setzen“ wählen, den Accesskey einfügen und
+   „Speichern“ wählen.
+5. „Verbindung prüfen“ wählen. Das Ergebnis nennt die Zahl der Alarme, die Divera gerade
+   führt, als Einträge; ein Vorschlag entsteht dabei nicht.
+6. Im Paneel „Freigabe“ „Freigabe vermerken …“ wählen, unter „Stelle“ eintragen, wer die
+   Übernahme freigegeben hat, etwa „Leitstelle Musterkreis“, unter „Freigegeben am“ das Datum,
+   und „Freigabe vermerken“ wählen. Das Paneel zeigt danach Stelle, Datum und wer sie vermerkt
+   hat statt „ohne Freigabe“.
+
+Ohne Freigabe legt der Adapter jeden neuen oder geänderten Alarm nur ab. „Freigabe ändern …“
+berichtigt sie, „Freigabe entfernen …“ nimmt sie mit Rückfrage zurück.
+
+Ist der Accesskey ungültig, zeigt der Adapter „Zugang abgelehnt“ und hält nach mehreren
+Versuchen mit „braucht Eingriff“ an (Abschnitt „Zustand eines Adapters“). Mit der kostenlosen Fassung von
+Divera 24/7 speichert Divera nur das Stichwort; dann kommt auch hier nur das Stichwort an.
+
 ### Stammdaten abrufen
 
 Der Adapter der Art „Stammdaten-Abruf“ holt Personal mit Qualifikationen aus einer
@@ -739,8 +767,15 @@ Das **Profil** sagt, in welcher Form der Absender schickt:
 - **FE2**: die externe Schnittstelle von FE2 in Version 2, etwa über „URL öffnen“. „ALARM“ legt
   einen Vorschlag an oder schreibt ihn fort, „CLOSE“ beendet ihn.
 
-Namen Betroffener (bei Fireboard der Name am Einsatzort, bei FE2 der Patient) übernimmt Lifeline
-Hub nicht; das Kennwort, das FE2 mitschickt, wird vor dem Ablegen unkenntlich gemacht. Welche
+Ein **Adapter der Art „Divera 24/7“** braucht kein Profil: Er ruft die Alarme im eingestellten
+Intervall selbst ab. Divera-Einsatznummer, Stichwort, Meldung, Ort samt Koordinate, Meldender,
+Einheiten sowie Objekt, Bemerkung und Zusatzfelder übernimmt er. Ein neuer Alarm wird ein
+Vorschlag, eine geänderte Fassung ein Nachtrag, ein geschlossener Alarm beendet den offenen
+Vorschlag. Alarme, die beim ersten Abruf schon älter als zwölf Stunden oder geschlossen sind,
+werden nur abgelegt. Rückmeldungen, Empfänger und den Patienten übernimmt er nicht.
+
+Namen Betroffener (bei Fireboard der Name am Einsatzort, bei FE2 und Divera der Patient) übernimmt
+Lifeline Hub nicht; das Kennwort, das FE2 mitschickt, wird vor dem Ablegen unkenntlich gemacht. Welche
 Felder ein Absender genau schicken kann, steht in der Anleitung für Entwickler
 (`docs/api/einwurf.md`).
 
@@ -1104,6 +1139,6 @@ dem Zweck und nie mit dem Schlüssel. „Zuletzt genutzt“ nennt den letzten an
 Der Server schreibt den Schlüssel in kein Protokoll.
 
 Bei einem Adapter stehen Anlegen, Ändern, Löschen, Setzen und Entfernen eines Geheimnisses,
-Anhalten, Fortsetzen und das Erlauben und Zurücknehmen eines Ziels im lokalen Netz im
-Zugangsprotokoll, mit Art, Platz und Server des Ziels, nie mit einem Wert. „Verbindung prüfen“
+Anhalten, Fortsetzen, das Erlauben und Zurücknehmen eines Ziels im lokalen Netz sowie das
+Vermerken und Entfernen der Freigabe des Aufgabenträgers im Zugangsprotokoll, mit Art, Platz und Server des Ziels, nie mit einem Wert. „Verbindung prüfen“
 steht nicht darin.

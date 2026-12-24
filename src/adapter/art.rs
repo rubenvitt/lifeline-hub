@@ -126,9 +126,17 @@ pub trait Uebernahme: Send + Sync {
         adapter: &'a Adapter,
     ) -> BoxFuture<'a, Result<i64, AppError>>;
 
-    /// Nach dem Commit des Laufs, in dem [`Self::uebernehmen`] lief (Live-Ereignisse aus dem, was
-    /// die Übernahme geschrieben hat). Kein Netz, keine Datenbank.
-    fn nach_commit(&self, _live: &crate::live::LiveHub, _adapter: &Adapter) {}
+    /// Nach dem Commit des Laufs, in dem [`Self::uebernehmen`] lief: Live-Ereignisse und Hinweise
+    /// aus dem, was die Übernahme geschrieben hat (LLH-1193, etwa
+    /// `alarmuebernahme::nach_commit`). Kein Netz; die Datenbank nur für Hinweise.
+    fn nach_commit<'a>(
+        &'a self,
+        _pool: &'a sqlx::SqlitePool,
+        _live: &'a crate::live::LiveHub,
+        _adapter: &'a Adapter,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async {})
+    }
 }
 
 /// Eine Übernahme, die nichts schreibt (Arten ohne Vertrag, Tests).
@@ -170,6 +178,12 @@ pub trait AdapterArt: Send + Sync + 'static {
     /// zählt ab Laufbeginn, und eine Versuchszeile steht nur bei Zustandswechsel
     /// (`adapter::lauf::run_one`).
     fn fluechtig(&self) -> bool {
+        false
+    }
+
+    /// Ob die Art Alarme abruft (Divera, Postfach; LLH-1193): Dann trägt der Adapter die Freigabe
+    /// des Aufgabenträgers (G2), und ohne sie werden Alarme nur abgelegt.
+    fn is_alarm(&self) -> bool {
         false
     }
 
@@ -345,6 +359,7 @@ impl Verzeichnis {
             Arc::new(super::sipgate_fax_art::SipgateFaxArt::produktiv()),
             Arc::new(super::threema_art::ThreemaArt::produktiv()),
             Arc::new(super::arten::stammdaten_abruf::StammdatenAbruf),
+            Arc::new(super::arten::divera::DiveraArt::produktiv()),
             Arc::new(super::arten::hiorg_efs::HiorgEfsArt),
             Arc::new(super::sprachmodell_art::SprachmodellArt),
         ])
@@ -393,6 +408,8 @@ pub struct AdapterArtAnzeige {
     pub http_im_lan: bool,
     /// Abruf oder Versand; eine Versand-Art hat kein bearbeitbares Intervall (LLH-2126).
     pub zweck: AdapterZweck,
+    /// Die Art ruft Alarme ab und trägt die Freigabe des Aufgabenträgers (LLH-1193).
+    pub is_alarm: bool,
 }
 
 impl AdapterArtAnzeige {
@@ -411,6 +428,7 @@ impl AdapterArtAnzeige {
             intervall_vorschlag_s: art.intervall_vorschlag_s(),
             http_im_lan: art.http_im_lan(),
             zweck: art.zweck(),
+            is_alarm: art.is_alarm(),
         }
     }
 }

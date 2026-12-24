@@ -194,6 +194,11 @@ wire_enum! {
         AdapterAngehalten => "adapter_angehalten",
         /// Angehaltener Adapter fortgesetzt.
         AdapterFortgesetzt => "adapter_fortgesetzt",
+        /// Die Freigabe des Aufgabenträgers an einem Adapter vermerkt, der Alarme abruft
+        /// (LLH-1193, G2; Migration `*_alarm_adapter.sql`).
+        AdapterFreigabeVermerkt => "adapter_freigabe_vermerkt",
+        /// Die Freigabe an einem Adapter entfernt: er legt Alarme nur noch ab.
+        AdapterFreigabeEntfernt => "adapter_freigabe_entfernt",
         /// Fremdebenen der Lagekarte dürfen Ziele im eigenen Netz abrufen (LLH-2099, Migration
         /// 0374); org-weiter Schalter, Ziel `fremdebenen_lan`.
         FremdebenenLanErlaubt => "fremdebenen_lan_erlaubt",

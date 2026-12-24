@@ -91,6 +91,8 @@ pub fn deuten(profil: Profil, eingang: &Eingang<'_>, stichworte: &[String]) -> O
             fireboard(&wurzel)
         }
         Profil::Fe2 => fe2(&eingang.json()?)?,
+        // Kein Einwurf-Profil: Diese Absender deutet ihr Adapter selbst.
+        Profil::Divera | Profil::Postfach => return None,
     };
     alarm.is_deutbar().then_some(alarm)
 }

@@ -539,7 +539,7 @@ async fn run_one(
             match uebernommen {
                 Ok((gilt, war_gemeldet, versuch_id)) => {
                     if gilt {
-                        uebernahme.nach_commit(live, &a);
+                        uebernahme.nach_commit(pool, live, &a).await;
                     }
                     if war_gemeldet {
                         melden_stoerung(

@@ -226,7 +226,7 @@ async fn ablegen(
         }
         Ok((abgelegt.ergebnis, folge))
     })?;
-    crate::alarmuebernahme::nach_commit(&state, zugang.org_id, &folge).await;
+    crate::alarmuebernahme::nach_commit(&state.pool, &state.live, zugang.org_id, &folge).await;
     match ergebnis {
         AlarmErgebnis::Neu | AlarmErgebnis::Wiederholung => Ok(StatusCode::NO_CONTENT),
         AlarmErgebnis::Tagesgrenze => {

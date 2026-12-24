@@ -100,6 +100,8 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   adapter_lan_entzogen: 'Adapter: Ziel im lokalen Netz nicht mehr erlaubt',
   adapter_angehalten: 'Adapter angehalten',
   adapter_fortgesetzt: 'Adapter fortgesetzt',
+  adapter_freigabe_vermerkt: 'Freigabe des Aufgabenträgers an einer Anbindung vermerkt',
+  adapter_freigabe_entfernt: 'Freigabe des Aufgabenträgers an einer Anbindung entfernt',
   fremdebenen_lan_erlaubt: 'Fremdebenen: Ziele im lokalen Netz erlaubt',
   fremdebenen_lan_entzogen: 'Fremdebenen: Ziele im lokalen Netz nicht mehr erlaubt',
   ortung_eingeschaltet: 'Ortung im Einsatz eingeschaltet',

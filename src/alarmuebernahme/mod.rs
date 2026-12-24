@@ -7,6 +7,8 @@
 //! fort. Ein Mensch, der Einsätze anlegen darf, nimmt ihn an, verknüpft ihn mit einem laufenden
 //! Einsatz oder verwirft ihn.
 
+pub mod adapter;
+pub mod divera;
 pub mod koordinate;
 pub mod normalform;
 pub mod profil;
@@ -22,7 +24,8 @@ pub const ABLAUF_STUNDEN: i64 = 12;
 pub const AUFBEWAHRUNG_TAGE: i64 = 7;
 
 crate::wire_enum::wire_enum! {
-    /// Wie ein Absender seine Meldung schickt; je Einwurf-Zugang eingestellt.
+    /// Wie ein Absender seine Meldung schickt: je Einwurf-Zugang eingestellt, bei einem Adapter,
+    /// der Alarme abruft, der Code seiner Art (LLH-1193, LLH-1195).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
     #[schema(as = AlarmProfil)]
     pub enum Profil {
@@ -30,8 +33,22 @@ crate::wire_enum::wire_enum! {
         Boswatch => "boswatch",
         Fireboard => "fireboard",
         Fe2 => "fe2",
+        /// Adapterart `divera` (Divera 24/7, Abruf `GET /api/v2/alarms`).
+        Divera => "divera",
+        /// Adapterart `postfach` (Alarm-E-Mails).
+        Postfach => "postfach",
     }
     try_from = |s| format!("Unbekanntes Profil: {s}");
+}
+
+impl Profil {
+    /// Kann ein Einwurf-Zugang dieses Profil haben? Die übrigen liefert nur ihr Adapter.
+    pub fn is_einwurf(self) -> bool {
+        matches!(
+            self,
+            Profil::Normalform | Profil::Boswatch | Profil::Fireboard | Profil::Fe2
+        )
+    }
 }
 
 crate::wire_enum::wire_enum! {
@@ -241,25 +258,30 @@ pub async fn einwurf_deuten_tx(
 
 /// Nach dem Commit: Live-Ereignis an die Anlegeberechtigten, Hinweis für einen neuen Vorschlag
 /// (Probealarme melden sich nicht), Quittungen der Hinweise eines beendeten.
-pub async fn nach_commit(state: &crate::app::AppState, org_id: i64, folge: &Folge) {
+pub async fn nach_commit(
+    pool: &sqlx::SqlitePool,
+    live: &crate::live::LiveHub,
+    org_id: i64,
+    folge: &Folge,
+) {
     let aendert = folge.hinweis_frueher.is_some()
         || folge
             .uebernahme
             .as_ref()
             .is_some_and(repo::Uebernahme::aendert_liste);
     if aendert {
-        state.live.publiziere_einsatzvorschlaege(org_id);
+        live.publiziere_einsatzvorschlaege(org_id);
     }
     let Some(u) = &folge.uebernahme else {
         return;
     };
     if !u.quittiert.is_empty() {
-        crate::benachrichtigung::quittiert_zustellen_adapter(&state.live, org_id, &u.quittiert);
+        crate::benachrichtigung::quittiert_zustellen_adapter(live, org_id, &u.quittiert);
     }
     if let (true, false, Some(id)) = (u.neu, u.is_test, u.vorschlag_id) {
         crate::benachrichtigung::melden(
-            &state.pool,
-            &state.live,
+            pool,
+            live,
             crate::benachrichtigung::Anlass::einsatzvorschlag(org_id, id),
         )
         .await;

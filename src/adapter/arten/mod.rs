@@ -1,5 +1,6 @@
 //! Die Adapterarten dieses Builds (`art::Verzeichnis::produktiv`).
 
+pub mod divera;
 pub mod hiorg_efs;
 pub mod stammdaten_abruf;
 

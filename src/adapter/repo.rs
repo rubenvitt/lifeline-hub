@@ -15,7 +15,10 @@ pub const VERSUCHE_MAX: i64 = 50;
 const SPALTEN: &str = "id, org_id, art, name, einstellungen, intervall_s, lan_erlaubt, zustand, \
      angehalten_grund, angehalten_at, fehler_seit, fehlversuche, naechster_abruf_at, \
      letzter_fehler_at, letzter_fehler_status, letzter_fehler_art, letzter_erfolg_at, \
-     letzte_anzahl, stand, angelegt_at, geaendert_at, gemeldet";
+     letzte_anzahl, stand, angelegt_at, geaendert_at, gemeldet, freigabe_stelle, freigabe_am, \
+     (SELECT anzeigename FROM benutzer WHERE id = freigabe_vermerkt_von) \
+         AS freigabe_vermerkt_von_name, \
+     freigabe_vermerkt_at";
 
 /// Eine Zeile von `adapter`.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -45,9 +48,35 @@ pub struct Adapter {
     pub geaendert_at: String,
     /// Was zur laufenden Störung den Admins schon gemeldet ist (LLH-2026, `AdapterGemeldet`).
     pub gemeldet: Option<String>,
+    /// Freigabe des Aufgabenträgers (LLH-1193, G2), nur bei Arten, die Alarme abrufen
+    /// ([`super::art::AdapterArt::is_alarm`]). Lies sie über [`Adapter::freigabe`].
+    pub freigabe_stelle: Option<String>,
+    pub freigabe_am: Option<String>,
+    pub freigabe_vermerkt_von_name: Option<String>,
+    pub freigabe_vermerkt_at: Option<String>,
 }
 
 impl Adapter {
+    /// Die vermerkte Freigabe des Aufgabenträgers. Ohne sie legt eine Alarm-Art Meldungen nur ab
+    /// und macht keine Einsatzvorschläge daraus (wie ein Einwurf-Zugang, LLH-1192).
+    pub fn freigabe(&self) -> Option<crate::public_api::einwurf::Freigabe> {
+        match (
+            &self.freigabe_stelle,
+            &self.freigabe_am,
+            &self.freigabe_vermerkt_at,
+        ) {
+            (Some(stelle), Some(am), Some(vermerkt_at)) => {
+                Some(crate::public_api::einwurf::Freigabe {
+                    stelle: stelle.clone(),
+                    am: am.clone(),
+                    vermerkt_von_name: self.freigabe_vermerkt_von_name.clone(),
+                    vermerkt_at: vermerkt_at.clone(),
+                })
+            }
+            _ => None,
+        }
+    }
+
     pub fn gemeldet(&self) -> Option<AdapterGemeldet> {
         self.gemeldet.as_deref().and_then(AdapterGemeldet::parse)
     }
@@ -129,6 +158,51 @@ pub async fn create(
     load_in_org(conn, org_id, &id)
         .await?
         .ok_or_else(|| AppError::Internal("Adapter nach dem Anlegen nicht lesbar".into()))
+}
+
+/// Vermerkt die Freigabe des Aufgabenträgers (`Some((stelle, am))`) oder entfernt sie (`None`).
+/// `false`, wenn es den Adapter in der Org nicht gibt. Ändert `stand` nicht: Ein laufender Abruf
+/// bleibt gültig und liest die Freigabe beim Übernehmen neu.
+pub async fn freigabe_setzen(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: &str,
+    freigabe: Option<(&str, &str)>,
+    von: i64,
+    jetzt: &str,
+) -> Result<bool, AppError> {
+    let (stelle, am) = freigabe.unzip();
+    Ok(sqlx::query(
+        "UPDATE adapter SET freigabe_stelle = ?, freigabe_am = ?, \
+         freigabe_vermerkt_von = CASE WHEN ? IS NULL THEN NULL ELSE ? END, \
+         freigabe_vermerkt_at = CASE WHEN ? IS NULL THEN NULL ELSE ? END \
+         WHERE id = ? AND org_id = ?",
+    )
+    .bind(stelle)
+    .bind(am)
+    .bind(stelle)
+    .bind(von)
+    .bind(stelle)
+    .bind(jetzt)
+    .bind(id)
+    .bind(org_id)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+/// Ist die Freigabe des Aufgabenträgers am Adapter vermerkt? Gelesen in der Transaktion der
+/// Übernahme, damit ein gerade entfernter Vermerk sofort gilt.
+pub async fn is_freigegeben(conn: &mut SqliteConnection, id: &str) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM adapter WHERE id = ? AND freigabe_stelle IS NOT NULL \
+         AND freigabe_vermerkt_at IS NOT NULL",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?
+        == 1)
 }
 
 pub async fn load_in_org(

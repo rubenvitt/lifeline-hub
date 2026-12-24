@@ -1156,6 +1156,17 @@
             "type": "integer",
             "format": "int64"
           },
+          "freigabe": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EinwurfFreigabe",
+                "description": "Nur bei einer Art, die Alarme abruft: die vermerkte Freigabe des Aufgabenträgers\n(LLH-1193, G2). Fehlt sie, werden Alarme nur abgelegt."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "geaendert_at": {
             "type": "string",
             "description": "Optimistisches Lock für Änderungen (`basis_geaendert_at`)."
@@ -1236,7 +1247,8 @@
           "intervall_min_s",
           "intervall_vorschlag_s",
           "http_im_lan",
-          "zweck"
+          "zweck",
+          "is_alarm"
         ],
         "properties": {
           "bezeichnung": {
@@ -1262,6 +1274,10 @@
           "intervall_vorschlag_s": {
             "type": "integer",
             "format": "int64"
+          },
+          "is_alarm": {
+            "type": "boolean",
+            "description": "Die Art ruft Alarme ab und trägt die Freigabe des Aufgabenträgers (LLH-1193)."
           },
           "plaetze": {
             "type": "array",
@@ -1620,6 +1636,8 @@
           "adapter_lan_entzogen",
           "adapter_angehalten",
           "adapter_fortgesetzt",
+          "adapter_freigabe_vermerkt",
+          "adapter_freigabe_entfernt",
           "fremdebenen_lan_erlaubt",
           "fremdebenen_lan_entzogen",
           "ortung_eingeschaltet",
@@ -1982,12 +2000,14 @@
       },
       "AlarmProfil": {
         "type": "string",
-        "description": "Wie ein Absender seine Meldung schickt; je Einwurf-Zugang eingestellt.",
+        "description": "Wie ein Absender seine Meldung schickt: je Einwurf-Zugang eingestellt, bei einem Adapter,\nder Alarme abruft, der Code seiner Art (LLH-1193, LLH-1195).",
         "enum": [
           "normalform",
           "boswatch",
           "fireboard",
-          "fe2"
+          "fe2",
+          "divera",
+          "postfach"
         ]
       },
       "AlarmQuelle": {
@@ -9900,7 +9920,8 @@
           "einwurf",
           "maschine",
           "probe",
-          "veranstaltung"
+          "veranstaltung",
+          "adapter"
         ]
       },
       "EinsatzvorschlagVeranstaltung": {

@@ -108,10 +108,17 @@ impl Uebernahme for VeranstaltungenUebernahme {
         })
     }
 
-    fn nach_commit(&self, live: &crate::live::LiveHub, adapter: &Adapter) {
-        if self.vorschlaege_geaendert.load(Ordering::Relaxed) {
-            live.publiziere_einsatzvorschlaege(adapter.org_id);
-        }
+    fn nach_commit<'a>(
+        &'a self,
+        _pool: &'a sqlx::SqlitePool,
+        live: &'a crate::live::LiveHub,
+        adapter: &'a Adapter,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            if self.vorschlaege_geaendert.load(Ordering::Relaxed) {
+                live.publiziere_einsatzvorschlaege(adapter.org_id);
+            }
+        })
     }
 }
 

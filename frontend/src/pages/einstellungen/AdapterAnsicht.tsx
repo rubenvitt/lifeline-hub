@@ -30,6 +30,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { zahlText } from '../../anzeige/zahl';
+import { formatKalenderdatum } from '../../anzeige/kalenderdatum';
+import { heuteInZone } from '../../anzeige/zeitEingabe';
 import { ApiError, isVeraltet } from '../../api/client';
 import {
   SOFORT_ODER_NIE,
@@ -68,6 +70,7 @@ import {
 import { ADAPTER_LAN_WARNUNG, INTERVALL_MAX_S } from './AdapterPaneel';
 import SchnappschussHinweis from '../../stammdaten/SchnappschussHinweis';
 import AdapterVeranstaltungen from './AdapterVeranstaltungen';
+import { FreigabeDialog } from './EinwurfAlarmDialoge';
 
 /** Art „Stammdaten-Abruf“ (LLH-1194): legt Schnappschüsse zum Prüfen an. */
 const STAMMDATEN_ABRUF = 'stammdaten_abruf';
@@ -154,6 +157,8 @@ export default function AdapterAnsicht() {
   } | null>(null);
   const [lanFrage, setLanFrage] = useState(false);
   const [loeschFrage, setLoeschFrage] = useState(false);
+  const [freigabeOffen, setFreigabeOffen] = useState(false);
+  const [freigabeWegFrage, setFreigabeWegFrage] = useState(false);
   const [zielFrage, setZielFrage] = useState<HostWechsel[] | null>(null);
   const zielAntwort = useRef<((ja: boolean) => void) | null>(null);
 
@@ -192,6 +197,17 @@ export default function AdapterAnsicht() {
     onSuccess: (a) => {
       uebernimmAdapter(qc, a);
       setLanFrage(false);
+    },
+  });
+  // Freigabe des Aufgabenträgers an einem Adapter, der Alarme abruft (LLH-1193, G2).
+  const freigabe = useMutation({
+    ...SOFORT_ODER_NIE,
+    mutationFn: ({ id, wert }: { id: string; wert: { stelle: string; am: string } | null }) =>
+      updateAdapter(id, { freigabe: wert }),
+    onSuccess: (a) => {
+      uebernimmAdapter(qc, a);
+      setFreigabeOffen(false);
+      setFreigabeWegFrage(false);
     },
   });
   const { message } = App.useApp();
@@ -528,6 +544,61 @@ export default function AdapterAnsicht() {
           </Datenraster>
         </Paneel>
 
+        {art?.is_alarm && (
+          <Paneel
+            titel="Freigabe"
+            koerperPolster
+            aktion={
+              darfSchreiben && (
+                <Knopfreihe>
+                  <Button
+                    onClick={() => {
+                      freigabe.reset();
+                      setFreigabeOffen(true);
+                    }}
+                  >
+                    {adapter.freigabe ? 'Freigabe ändern …' : 'Freigabe vermerken …'}
+                  </Button>
+                  {adapter.freigabe && (
+                    <Button
+                      danger
+                      onClick={() => {
+                        freigabe.reset();
+                        setFreigabeWegFrage(true);
+                      }}
+                    >
+                      Freigabe entfernen …
+                    </Button>
+                  )}
+                </Knopfreihe>
+              )
+            }
+          >
+            <div data-lfh="adapter-freigabe">
+              {adapter.freigabe ? (
+                <Datenraster spalten={3} beschriftung="Freigabe">
+                  <Datenfeld label="Stelle">{adapter.freigabe.stelle}</Datenfeld>
+                  <Datenfeld label="Freigegeben am" mono>
+                    {formatKalenderdatum(adapter.freigabe.am)}
+                  </Datenfeld>
+                  <Datenfeld label="Vermerkt">
+                    <Stapel abstand="xxs">
+                      <span style={monoStil('mono')}>{zeit(adapter.freigabe.vermerkt_at)}</span>
+                      {adapter.freigabe.vermerkt_von_name && (
+                        <span style={{ color: rollen.gedaempft }}>
+                          {adapter.freigabe.vermerkt_von_name}
+                        </span>
+                      )}
+                    </Stapel>
+                  </Datenfeld>
+                </Datenraster>
+              ) : (
+                <Status groesse="klein" ton="achtung" wort="ohne Freigabe" />
+              )}
+            </div>
+          </Paneel>
+        )}
+
         <BearbeitbaresPaneel<Werte, AdapterPatch>
           key={adapter.id}
           titel="Einstellungen"
@@ -643,6 +714,31 @@ export default function AdapterAnsicht() {
             </span>
           </Stapel>
         )}
+      </Modal>
+
+      <FreigabeDialog
+        zugang={freigabeOffen ? adapter : null}
+        heute={heuteInZone(konv.zeitzone)}
+        laeuft={freigabe.isPending}
+        fehler={freigabe.error}
+        onOk={(a, wert) => freigabe.mutate({ id: a.id, wert })}
+        onAbbrechen={() => setFreigabeOffen(false)}
+      />
+      <Modal
+        open={freigabeWegFrage}
+        title={`Freigabe von ${adapter.name} entfernen?`}
+        okText="Freigabe entfernen"
+        cancelText="Abbrechen"
+        okButtonProps={{ danger: true, loading: freigabe.isPending }}
+        cancelButtonProps={{ disabled: freigabe.isPending }}
+        onOk={() => freigabe.mutate({ id: adapter.id, wert: null })}
+        onCancel={() => {
+          if (!freigabe.isPending) setFreigabeWegFrage(false);
+        }}
+        destroyOnHidden
+      >
+        <p>Neue Alarme werden nur noch abgelegt, ohne Einsatzvorschlag.</p>
+        <SpeicherFehler fehler={freigabe.error} titel="Freigabe nicht entfernt" />
       </Modal>
 
       <Modal
