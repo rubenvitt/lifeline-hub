@@ -2,7 +2,7 @@
 titel: Einsatz auswählen und Oberfläche
 gruppen: [alle]
 reihenfolge: 50
-quellen: [frontend/src/huelle/faehigkeiten.ts, frontend/src/components/Erfassung.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/routing/useAdressWert.ts, frontend/src/components/RollWiederherstellung.tsx, frontend/src/components/useKontextMenue.ts, frontend/src/components/KontextMenue.tsx, frontend/src/components/datensichtKontext.ts, frontend/src/components/useDatensatzKontextMenue.tsx, frontend/src/components/ZeilenMenueAusloeser.tsx, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/kartenKontext.ts, frontend/src/components/useKartenKontext.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/betreuung/StellenBlock.tsx, frontend/src/betreuung/BezirkTabelle.tsx, frontend/src/pages/EinsaetzePage.tsx, frontend/src/pages/einsatzVorlageWahlKern.ts, frontend/src/pages/MitgliederKlappteil.tsx, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/einsatz/EinsatzSwitcher.tsx, frontend/src/einsatz/einsatzNebenzeile.ts, frontend/src/einsatz/DefaultModulRedirect.tsx, frontend/src/einsatz/IconRail.tsx, frontend/src/einsatz/ModulPanel.tsx, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/AppLayout.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/CommandPaletteTrigger.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/einsatz/einsatzRueckweg.ts, frontend/src/components/ebene1Seite.ts, frontend/src/hilfe/HilfePage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/pages/einstellungen/EinsatzAnzeige.tsx, frontend/src/pages/ProfilPage.tsx, frontend/src/command-palette/, frontend/src/theme/darstellungOptionen.ts, frontend/src/theme/dichte.ts, frontend/src/theme/helligkeit.ts, frontend/src/einsatz/aktiveWarnung.ts, frontend/src/anzeige/koordinatenSystemStore.ts, frontend/src/anzeige/zeitDarstellungStore.ts, frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/anzeige/zeitParser.ts, frontend/src/anzeige/zeitSchnellwahl.ts, frontend/src/live/LiveStatusBanner.tsx, frontend/src/live/liveVerbindung.ts, src/routes/einsatz.rs, src/benachrichtigung/text.rs, frontend/src/alarm/, frontend/src/components/untereLeiste.ts, frontend/src/pages/BenachrichtigungenPage.tsx, src/benachrichtigung/, src/routes/web_push.rs, src/routes/ios_push.rs, src/ios_push/, ios/App/AppModell.swift, ios/Benachrichtigungsdienst/Dienst.swift, ios/LifelineKern/Sources/LifelineKern/PushAnmeldungen.swift, src/auth/session.rs, frontend/src/instanz/InstanzkopplungSeite.tsx, src/instanz/spiegel/hinweis.rs, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/EtbZeitachse.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/components/instrument/Uebung.tsx, frontend/src/components/useDokumentTitel.ts, frontend/src/components/AdminPage.tsx, frontend/src/einsatz/kategorieModul.ts, frontend/src/components/EinsatzSeite.tsx, frontend/src/components/EinsatzSeite.css, frontend/src/einsatz/EinsatzRahmenKontext.tsx, frontend/src/components/SprungZumInhalt.tsx, frontend/src/components/Fehlergrenze.tsx, frontend/src/components/KachelGrenze.tsx, frontend/src/components/SeitenZustand.tsx, frontend/src/components/DeeplinkHinweis.tsx, frontend/src/api/clientFehler.ts, frontend/src/hilfe/HilfeSeitenleisteProvider.tsx, frontend/src/hilfe/HilfeSeitenleiste.tsx, frontend/src/hilfe/HilfeKnopf.tsx, frontend/src/hilfe/kontextKapitel.ts, frontend/src/hilfe/tastenkuerzel.ts, frontend/src/hilfe/WillkommenKarte.tsx, frontend/src/hilfe/rundgang/]
+quellen: [frontend/src/huelle/faehigkeiten.ts, frontend/src/einsatzvorschlag/EinsatzvorschlagBand.tsx, frontend/src/einsatzvorschlag/EinsatzvorschlagAnsicht.tsx, frontend/src/einsatzvorschlag/einsatzvorschlagText.ts, src/routes/einsatzvorschlag.rs, src/benachrichtigung/einsatzvorschlag.rs, frontend/src/components/Erfassung.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/routing/useAdressWert.ts, frontend/src/components/RollWiederherstellung.tsx, frontend/src/components/useKontextMenue.ts, frontend/src/components/KontextMenue.tsx, frontend/src/components/datensichtKontext.ts, frontend/src/components/useDatensatzKontextMenue.tsx, frontend/src/components/ZeilenMenueAusloeser.tsx, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/kartenKontext.ts, frontend/src/components/useKartenKontext.tsx, frontend/src/chat/NachrichtenStrom.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/betreuung/StellenBlock.tsx, frontend/src/betreuung/BezirkTabelle.tsx, frontend/src/pages/EinsaetzePage.tsx, frontend/src/pages/einsatzVorlageWahlKern.ts, frontend/src/pages/MitgliederKlappteil.tsx, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/einsatz/EinsatzSwitcher.tsx, frontend/src/einsatz/einsatzNebenzeile.ts, frontend/src/einsatz/DefaultModulRedirect.tsx, frontend/src/einsatz/IconRail.tsx, frontend/src/einsatz/ModulPanel.tsx, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/AppLayout.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/CommandPaletteTrigger.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/einsatz/einsatzRueckweg.ts, frontend/src/components/ebene1Seite.ts, frontend/src/hilfe/HilfePage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/pages/einstellungen/EinsatzAnzeige.tsx, frontend/src/pages/ProfilPage.tsx, frontend/src/command-palette/, frontend/src/theme/darstellungOptionen.ts, frontend/src/theme/dichte.ts, frontend/src/theme/helligkeit.ts, frontend/src/einsatz/aktiveWarnung.ts, frontend/src/anzeige/koordinatenSystemStore.ts, frontend/src/anzeige/zeitDarstellungStore.ts, frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/anzeige/zeitParser.ts, frontend/src/anzeige/zeitSchnellwahl.ts, frontend/src/live/LiveStatusBanner.tsx, frontend/src/live/liveVerbindung.ts, src/routes/einsatz.rs, src/benachrichtigung/text.rs, frontend/src/alarm/, frontend/src/components/untereLeiste.ts, frontend/src/pages/BenachrichtigungenPage.tsx, src/benachrichtigung/, src/routes/web_push.rs, src/routes/ios_push.rs, src/ios_push/, ios/App/AppModell.swift, ios/Benachrichtigungsdienst/Dienst.swift, ios/LifelineKern/Sources/LifelineKern/PushAnmeldungen.swift, src/auth/session.rs, frontend/src/instanz/InstanzkopplungSeite.tsx, src/instanz/spiegel/hinweis.rs, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/EtbZeitachse.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/components/instrument/Uebung.tsx, frontend/src/components/useDokumentTitel.ts, frontend/src/components/AdminPage.tsx, frontend/src/einsatz/kategorieModul.ts, frontend/src/components/EinsatzSeite.tsx, frontend/src/components/EinsatzSeite.css, frontend/src/einsatz/EinsatzRahmenKontext.tsx, frontend/src/components/SprungZumInhalt.tsx, frontend/src/components/Fehlergrenze.tsx, frontend/src/components/KachelGrenze.tsx, frontend/src/components/SeitenZustand.tsx, frontend/src/components/DeeplinkHinweis.tsx, frontend/src/api/clientFehler.ts, frontend/src/hilfe/HilfeSeitenleisteProvider.tsx, frontend/src/hilfe/HilfeSeitenleiste.tsx, frontend/src/hilfe/HilfeKnopf.tsx, frontend/src/hilfe/kontextKapitel.ts, frontend/src/hilfe/tastenkuerzel.ts, frontend/src/hilfe/WillkommenKarte.tsx, frontend/src/hilfe/rundgang/]
 ---
 
 ## Überblick
@@ -81,6 +81,23 @@ Stichwort gewählt wird. Ohne Vorlage der Organisation fehlt das Feld „Vorlage
 die Verwaltung (Kapitel [Stammdaten](stammdaten.md)); im Einsatz lassen sich die Module unter
 „Einstellungen“ wieder einschalten (Kapitel
 [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)).
+
+### Einen Einsatzvorschlag übernehmen
+
+Für System-Admins und Führungskräfte der Organisation, sobald die Leitstelle Alarme schickt
+(Kapitel [Anbindungen](anbindungen.md)):
+
+1. Über den Kacheln der Einsatzliste steht „Einsatzvorschläge“, je Alarm eine Zeile mit
+   Alarmzeit, Quelle, Einsatznummer, Stichwort und Einsatzort. „Ansehen“ zeigt die ganze Meldung
+   mit Meldebild, Meldendem, Einsatzmitteln und Verlauf.
+2. „Einsatz anlegen“ wählen. Der Dialog „Neuen Einsatz anlegen“ öffnet vorbelegt: „Bezeichnung“
+   aus Stichwort und Ort, „Stichwort“, „Alarmzeit“ des Absenders und „Einsatzort“ samt Punkt.
+   Ein Stichwort mit Vorlage stellt sie ein. Oben steht „Aus Einsatzvorschlag“ mit der Quelle.
+3. Die Angaben prüfen, nach Bedarf ändern und „Anlegen“ wählen. Die App öffnet den neuen Einsatz.
+
+Gehört der Alarm zu einem laufenden Einsatz, statt „Einsatz anlegen“ „Verknüpfen …“ wählen, unter
+„Laufender Einsatz“ den Einsatz wählen und „Verknüpfen“ wählen. Ein Fehlalarm oder eine doppelte
+Zeile geht über „Verwerfen“ und die Rückfrage aus der Liste.
 
 ### Zwischen Einsätzen wechseln
 
@@ -292,8 +309,9 @@ der Tasche:
 
 1. Oben rechts das „Benutzermenü“ öffnen und „Benachrichtigungen“ wählen.
 2. Unter „Dieses Gerät“ den Schalter „Auch bei geschlossener App“ einschalten.
-3. Fragt der Browser, ob die Seite Benachrichtigungen zeigen darf, oder in der iOS-App das
-   iPhone, ob „Lifeline“ Mitteilungen senden darf, „Erlauben“ wählen.
+3. Fragt der Browser, ob die Seite Benachrichtigungen zeigen darf, in der iOS-App das iPhone, ob
+   „Lifeline“ Mitteilungen senden darf, oder in der Android-App Android, ob Lifeline
+   Benachrichtigungen senden darf, „Erlauben“ wählen.
 
 Der Schalter gilt für diesen Browser auf diesem Gerät, nicht für die Person; auf jedem Gerät, das
 melden soll, einmal einschalten. Nach dem Abmelden kommen keine Meldungen mehr; meldet sich
@@ -323,6 +341,19 @@ ohne Netz holt die App die Abmeldung beim nächsten Start nach. Alarme kommen
 auch durch einen Fokus, sofern das in den iOS-Einstellungen für „Lifeline“ nicht abgeschaltet ist;
 bei stummgeschaltetem iPhone bleiben sie leise.
 
+In der Android-App gilt der Schalter wie in der iOS-App für den Server, der gerade offen ist, und
+wirkt nach dem Ablauf der Anmeldung weiter; er endet in denselben Fällen. Solange er auf einem
+Server an ist, steht in der Leiste von Android die ruhige Mitteilung „Lifeline empfängt
+Meldungen“: Die App hält dafür im Hintergrund eine Verbindung zu jedem dieser Server, auch nach
+einem Neustart des Geräts. Alarme erscheinen unter „Lifeline Alarme“, alles andere unter
+„Lifeline Meldungen“; beides lässt sich unter Einstellungen → Apps → Lifeline →
+Benachrichtigungen einzeln anpassen. Steht unter dem Schalter „Akku-Optimierung kann Meldungen
+verzögern“, darf Android die App zum Stromsparen beenden; dann kommt bis zum nächsten Öffnen
+nichts an. „Akku-Einstellungen“ führt in die Liste, dort „Lifeline“ auf „Nicht optimiert“ (Samsung:
+„Nicht eingeschränkt“) stellen. Einen Hub-Weg gibt es in der Android-App nicht: Jeder Server mit
+eingeschaltetem Schalter meldet selbst. Wer am Hub und am ELW eingeschaltet hat, sieht eine
+Meldung zu einem Einsatz des ELW deshalb unter Umständen zweimal.
+
 Arbeitet die Instanz im Fahrzeug (ELW) mit einem Hub zusammen und stammt das eigene Konto vom
 Hub, kommen die Meldungen bei geschlossener App vom Hub. Statt des Schalters steht dann „Push
 läuft über ‹Name des Hubs›“ mit dem Link „Am Hub einschalten“: dort, an der Seite
@@ -339,7 +370,9 @@ meldet. Auf dem iPhone und iPad erscheint er in der iOS-App und in der installie
 Home-Bildschirm“ in Safari), nicht im Browser-Tab. Steht „Vom Browser blockiert“ daneben, hat der
 Browser die Erlaubnis verweigert; sie lässt sich nur in den Einstellungen des Browsers für diese
 Seite wieder geben. In der iOS-App steht dann „In den iOS-Einstellungen verweigert“; erlauben lässt
-es sich wieder unter Einstellungen → Mitteilungen → „Lifeline“. Steht statt des Schalters „Der
+es sich wieder unter Einstellungen → Mitteilungen → „Lifeline“. In der Android-App steht „In den
+Android-Einstellungen verweigert“; erlauben unter Einstellungen → Apps → Lifeline →
+Benachrichtigungen. Steht statt des Schalters „Der
 Push-Dienst nimmt diesen Server nicht an. Bitte den Betreiber informieren.“, stellt der Dienst für
 die iOS-App von diesem Server nichts zu; die Verwaltung zeigt das auf der Seite „Instanzkopplung“.
 Gibt der Betreiber des Dienstes den Server wieder frei, kommen die Meldungen spätestens nach einem
@@ -426,7 +459,7 @@ Einsatztagebuch und Abschnitte auf der Lagekarte sind violett.
 
 ### Hinweise auf der Einsatzliste
 
-Drei Hinweise erreichen eine Person auch dann, wenn sie keinen Einsatz geöffnet hat:
+Vier Hinweise erreichen eine Person auch dann, wenn sie keinen Einsatz geöffnet hat:
 
 - **„Aufgenommen in …“** mit dem Namen des Einsatzes (unter „Benachrichtigungen“ die Art
   „Aufnahme in einen Einsatz“) geht an die Person, die die
@@ -440,9 +473,41 @@ Drei Hinweise erreichen eine Person auch dann, wenn sie keinen Einsatz geöffnet
   Einsatzverwaltung, wenn ein System-Admin oder eine Führungskraft im Notweg eine weitere bestimmt
   (siehe [Rechte im Einsatz](rechte-im-einsatz.md)). Der Hinweis nennt, wer sie bestimmt hat; wen
   und warum, steht im Einsatztagebuch.
+- **„Neuer Einsatzvorschlag“** mit Stichwort und Quelle geht an die Führungskräfte und
+  System-Admins der Organisation, sobald ein Alarm einen Einsatzvorschlag anlegt. Ein Probealarm
+  meldet sich nicht. Entscheidet jemand über den Vorschlag, gilt der Hinweis für alle als erledigt.
 
-Alle drei Hinweise führen in den Einsatz. Eigene Aktionen bleiben still: Wer den Einsatz anlegt,
+Die ersten drei Hinweise führen in den Einsatz, der vierte auf die Einsatzliste in die
+Leseansicht des Vorschlags. Eigene Aktionen bleiben still: Wer den Einsatz anlegt,
 bekommt keinen Hinweis dazu. Auch das Einspielen der Demo-Daten meldet nichts.
+
+### Einsatzvorschläge
+
+Ein Einsatzvorschlag entsteht aus einer Alarmmeldung der Leitstelle oder eines Alarmsystems; ein
+Einsatz entsteht daraus nur durch einen Menschen. Das Band sieht nur, wer Einsätze anlegen darf:
+System-Admins und Führungskräfte der Organisation.
+
+- **Einsatz anlegen** übernimmt Einsatznummer der Leitstelle, Meldenden und Meldung in die
+  Einsatzdaten des neuen Einsatzes. Die Felder des Dialogs kommen aus der Hand dessen, der anlegt,
+  auch wenn sie vorbelegt waren. Bei einem Probealarm steht „Einsatzart“ auf „Übung“.
+- **Verknüpfen** hängt den Alarm an einen laufenden Einsatz. Eine Einsatznummer übernimmt er nur,
+  wenn der Einsatz noch keine hat.
+- Beide schreiben ins Einsatztagebuch, woher der Alarm kam („Einsatz aus Alarmmeldung angelegt“
+  bzw. „Alarmmeldung mit dem Einsatz verknüpft“, mit Quelle und Einsatznummer), nie den Text der
+  Meldung.
+- **Verwerfen** lässt sich nicht zurücknehmen; der Vorschlag lässt sich danach nicht mehr
+  übernehmen.
+
+Kommen zum selben Alarm weitere Meldungen, schreiben sie den Vorschlag fort; die Zeile zählt sie
+(„3 Meldungen“). Beendet der Absender den Alarm, verschwindet die Zeile. Die Marken an der Zeile:
+„Probe“ für einen Probealarm, „wie eine frühere Meldung“, wenn derselbe Inhalt schon einmal kam,
+und „möglicherweise derselbe Alarm“, wenn ein anderer offener Vorschlag dieselbe Einsatznummer
+oder denselben Inhalt trägt; zusammengeführt wird durch Verwerfen der doppelten Zeile. Hat
+inzwischen jemand anderes entschieden, nennt die Zeile den Grund und die Liste lädt neu.
+
+Ohne neue Meldung gilt ein Vorschlag nach zwölf Stunden als abgelaufen und verschwindet aus der
+Liste. Wie ein Absender angebunden wird und was aus jeder Meldung wurde, steht im Kapitel
+[Anbindungen](anbindungen.md).
 
 ### Was ein Einsatz zeigt
 

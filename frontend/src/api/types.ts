@@ -63,6 +63,14 @@ export type Scope = S['Scope'];
 export type EinwurfZugaengeListe = S['EinwurfZugaengeListe'];
 export type EinwurfZugangAnzeige = S['EinwurfZugangAnzeige'];
 export type EinwurfZugangSchluessel = S['EinwurfZugangSchluessel'];
+export type EinwurfFreigabe = S['EinwurfFreigabe'];
+// Alarmübernahme (LLH-1192, ADR-0198): Profil und Deutung am Einwurf-Zugang, Einsatzvorschläge.
+export type AlarmProfil = S['AlarmProfil'];
+export type AlarmDeutung = S['AlarmDeutung'];
+export type Einsatzvorschlag = S['Einsatzvorschlag'];
+export type EinsatzvorschlagDetail = S['EinsatzvorschlagDetail'];
+export type EinsatzvorschlagListe = S['EinsatzvorschlagListe'];
+export type EinsatzvorschlagVerlaufEintrag = S['EinsatzvorschlagVerlaufEintrag'];
 export type EinwurfTransport = S['EinwurfTransport'];
 export type ZugangZustand = S['ZugangZustand'];
 // Webhook einer Anbindung (LLH-1656).
@@ -208,6 +216,7 @@ export type VorgabeFunktion = S['VorgabeFunktion'];
 /** Antwort von `GET /api/web-push` (LLH-1223): Schlüssel der Instanz, Abo dieser Sitzung. */
 export type WebPushStand = S['WebPushStand'];
 export type IosPushStand = S['IosPushStand'];
+export type AndroidPushStand = S['AndroidPushStand'];
 
 // ============================== Karten-/Anzeige-Defaults ==============================
 export type BasemapModus = S['BasemapModus'];

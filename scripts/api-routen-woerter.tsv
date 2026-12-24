@@ -17,6 +17,7 @@ agenda-items	Programmpunkte
 alarm	Alarmmeldung
 alarms	-
 also-local	auch lokal
+android-push	-
 animals	Tiere
 annul	stornieren
 annul-takeover	Übernahme stornieren
@@ -169,6 +170,7 @@ images	Bilder
 import	-
 in-service	in Dienst
 incident-roles	Einsatzrollen
+incident-suggestions	Einsatzvorschläge
 incident-templates	Einsatzvorlagen
 incidents	Einsätze
 info-line	Infotelefon

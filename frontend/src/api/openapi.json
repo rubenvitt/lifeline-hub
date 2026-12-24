@@ -1587,6 +1587,13 @@
           "archiv_person_geschwaerzt",
           "archiv_durchsucht",
           "archiv_umgeschluesselt",
+          "einsatzvorschlag_angenommen",
+          "einsatzvorschlag_verknuepft",
+          "einsatzvorschlag_verworfen",
+          "einwurf_zugang_freigabe_vermerkt",
+          "einwurf_zugang_freigabe_entfernt",
+          "einwurf_zugang_profil_geaendert",
+          "einwurf_zugang_probealarm",
           "maschinenzugang_angelegt",
           "maschinenzugang_code_ausgestellt",
           "maschinenzugang_schluessel_gebunden",
@@ -1763,6 +1770,16 @@
           "not_coming"
         ]
       },
+      "AlarmArt": {
+        "type": "string",
+        "description": "Art einer Meldung (`kind` der Normalform).",
+        "enum": [
+          "neu",
+          "nachtrag",
+          "abbruch",
+          "abschluss"
+        ]
+      },
       "AlarmAusgeloest": {
         "type": "object",
         "description": "Antwort auf das Auslösen.",
@@ -1785,6 +1802,56 @@
             "type": "integer",
             "description": "Davon erreichbar.",
             "minimum": 0
+          }
+        }
+      },
+      "AlarmDeutung": {
+        "type": "string",
+        "description": "Was aus einer Meldung wurde (`alarmmeldung.deutung`, Design-Doc D3). Die Antwort des\nEinwurfs verrät es nicht; „Anbindungen“ zeigt es je Zugang.",
+        "enum": [
+          "vorschlag",
+          "beendet",
+          "ohne_freigabe",
+          "ungedeutet",
+          "ohne_vorschlag",
+          "veraltet",
+          "frueher",
+          "nach_entscheidung"
+        ]
+      },
+      "AlarmEinsatzmittel": {
+        "type": "object",
+        "description": "Ein alarmiertes Einsatzmittel. Ein Abgleich mit den Fahrzeugen der Org folgt später.",
+        "properties": {
+          "fms": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "funkrufname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issi": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opta": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ric": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -1877,6 +1944,52 @@
           }
         }
       },
+      "AlarmOrt": {
+        "type": "object",
+        "description": "Der Einsatzort, wie der Absender ihn nennt.",
+        "properties": {
+          "gemeinde": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hausnummer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plz": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "strasse": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AlarmProfil": {
+        "type": "string",
+        "description": "Wie ein Absender seine Meldung schickt; je Einwurf-Zugang eingestellt.",
+        "enum": [
+          "normalform",
+          "boswatch",
+          "fireboard",
+          "fe2"
+        ]
+      },
       "AlarmQuelle": {
         "type": "string",
         "description": "Eine Quelle der Alarmzeile, benannt wie in `AlarmQuellen` (`lage/alarmZeile.ts`). Für\n[`LagemonitorAlarm::ausgeblendet`] (LLH-1964).",
@@ -1891,6 +2004,22 @@
           "ausfall",
           "dienst"
         ]
+      },
+      "AlarmZusatz": {
+        "type": "object",
+        "description": "Ein freies Feld des Absenders (Fireboard `customData`, FE2 `custom`).",
+        "required": [
+          "bezeichnung",
+          "wert"
+        ],
+        "properties": {
+          "bezeichnung": {
+            "type": "string"
+          },
+          "wert": {
+            "type": "string"
+          }
+        }
       },
       "AnbindungAblehnung": {
         "type": "object",
@@ -2148,6 +2277,37 @@
             "items": {
               "$ref": "#/components/schemas/AnbindungAnzeige"
             }
+          }
+        }
+      },
+      "AndroidPushStand": {
+        "type": "object",
+        "description": "Stand der Android-Meldungen für dieses Gerät.",
+        "required": [
+          "angemeldet",
+          "an_dieser_sitzung",
+          "inhalt",
+          "stumm"
+        ],
+        "properties": {
+          "an_dieser_sitzung": {
+            "type": "boolean",
+            "description": "Die Anmeldung hängt an der Sitzung dieser Anfrage; nur dann nimmt ein Logout sie mit."
+          },
+          "angemeldet": {
+            "type": "boolean",
+            "description": "Dieses Gerät ist für den angemeldeten Nutzer angemeldet."
+          },
+          "inhalt": {
+            "type": "boolean",
+            "description": "Die Anmeldung zeigt Absender und Wortlaut; ohne Anmeldung `false`."
+          },
+          "stumm": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenachrichtigungArt"
+            },
+            "description": "Die stummen Eingangsarten dieses Geräts, in Katalogreihenfolge; ohne Anmeldung leer."
           }
         }
       },
@@ -4585,7 +4745,7 @@
       },
       "BenachrichtigungArt": {
         "type": "string",
-        "description": "Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art\nfest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die\nCHECK-Liste der jüngsten Migration der Tabelle (`migrations/0477_einsatz_archiviert.sql`)\nspiegelt `ALLE`.",
+        "description": "Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art\nfest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die\nCHECK-Liste der jüngsten Migration der Tabelle (`migrations/0481_einsatzvorschlag.sql`)\nspiegelt `ALLE`.",
         "enum": [
           "sofortmeldung",
           "sofortmeldung_eskaliert",
@@ -4629,7 +4789,8 @@
           "aufbewahrung_ohne_frist",
           "einsatzleitung_notweg",
           "bruchstelle_offen",
-          "einsatz_archiviert"
+          "einsatz_archiviert",
+          "einsatzvorschlag"
         ]
       },
       "BenachrichtigungBezugTyp": {
@@ -4667,7 +4828,8 @@
           "fahrzeug",
           "chat_nachricht",
           "geraet_kopplung",
-          "adapter"
+          "adapter",
+          "einsatzvorschlag"
         ]
       },
       "BenachrichtigungEreignis": {
@@ -9445,6 +9607,289 @@
           }
         }
       },
+      "Einsatzvorschlag": {
+        "type": "object",
+        "description": "Ein Einsatzvorschlag, wie die Oberfläche ihn liest. Die Felder der Meldung heißen wie in der\nNormalform; Rohdaten stehen nie darin.",
+        "required": [
+          "id",
+          "state",
+          "is_test",
+          "source",
+          "ort",
+          "einsatzmittel",
+          "zusatz",
+          "hint_earlier",
+          "message_count",
+          "last_message_at",
+          "created_at"
+        ],
+        "properties": {
+          "alarmiert_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Alarmzeit laut Absender (UTC)."
+          },
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "einsatzmittel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlarmEinsatzmittel"
+            }
+          },
+          "einsatznummer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AlarmArt",
+                "description": "`abbruch` oder `abschluss`, wenn die Quelle ihn beendet hat."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hint_earlier": {
+            "type": "boolean",
+            "description": "Eine Meldung entsprach einer früheren und wurde nicht übernommen."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incident_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Der angelegte oder verknüpfte Einsatz."
+          },
+          "is_test": {
+            "type": "boolean"
+          },
+          "last_message_at": {
+            "type": "string"
+          },
+          "lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "lon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "meldebild": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meldender_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meldender_telefon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meldung": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ort": {
+            "$ref": "#/components/schemas/AlarmOrt"
+          },
+          "ort_zeile": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Der Ort als eine Zeile für das Feld „Einsatzort“."
+          },
+          "similar_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "„Möglicherweise derselbe Alarm“: ein anderer offener Vorschlag."
+          },
+          "source": {
+            "$ref": "#/components/schemas/EinsatzvorschlagQuelle"
+          },
+          "state": {
+            "$ref": "#/components/schemas/EinsatzvorschlagZustand"
+          },
+          "stichwort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zusatz": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlarmZusatz"
+            }
+          }
+        }
+      },
+      "EinsatzvorschlagDetail": {
+        "type": "object",
+        "description": "Ein Vorschlag mit dem Verlauf seiner Meldungen (ohne deren Inhalt).",
+        "required": [
+          "vorschlag",
+          "verlauf"
+        ],
+        "properties": {
+          "verlauf": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EinsatzvorschlagVerlaufEintrag"
+            }
+          },
+          "vorschlag": {
+            "$ref": "#/components/schemas/Einsatzvorschlag"
+          }
+        }
+      },
+      "EinsatzvorschlagListe": {
+        "type": "object",
+        "description": "Die offenen Einsatzvorschläge der Org, jüngste Meldung zuerst.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Einsatzvorschlag"
+            }
+          }
+        }
+      },
+      "EinsatzvorschlagQuelle": {
+        "type": "object",
+        "description": "Woher ein Vorschlag kam.",
+        "required": [
+          "kind",
+          "access_id",
+          "name",
+          "profile"
+        ],
+        "properties": {
+          "access_id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EinsatzvorschlagQuelleArt"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/AlarmProfil"
+          }
+        }
+      },
+      "EinsatzvorschlagQuelleArt": {
+        "type": "string",
+        "description": "Woher ein Vorschlag stammt.",
+        "enum": [
+          "einwurf",
+          "maschine",
+          "probe"
+        ]
+      },
+      "EinsatzvorschlagVerlaufEintrag": {
+        "type": "object",
+        "description": "Eine Meldung im Verlauf eines Vorschlags, ohne Inhalt.",
+        "required": [
+          "received_at",
+          "repeated"
+        ],
+        "properties": {
+          "deutung": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AlarmDeutung"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "received_at": {
+            "type": "string"
+          },
+          "repeated": {
+            "type": "integer",
+            "format": "int64",
+            "description": "So oft kam dieselbe Meldung erneut."
+          }
+        }
+      },
+      "EinsatzvorschlagZustand": {
+        "type": "string",
+        "description": "Zustand eines Vorschlags, wie die Lesewege ihn melden (`abgelaufen` abgeleitet).",
+        "enum": [
+          "offen",
+          "abgelaufen",
+          "angenommen",
+          "verknuepft",
+          "verworfen",
+          "beendet"
+        ]
+      },
       "EinstellungenAnzeige": {
         "type": "object",
         "description": "API-Darstellung der Einstellungen (`fachebenen_sichtbar` als Objekt).",
@@ -9780,6 +10225,35 @@
           "keine"
         ]
       },
+      "EinwurfFreigabe": {
+        "type": "object",
+        "description": "Freigabe des Aufgabenträgers für die Übernahme von Alarmen (G2 des Schnittstellen-Ausbaus).",
+        "required": [
+          "stelle",
+          "am",
+          "vermerkt_at"
+        ],
+        "properties": {
+          "am": {
+            "type": "string",
+            "description": "Datum der Freigabe (`YYYY-MM-DD`)."
+          },
+          "stelle": {
+            "type": "string",
+            "description": "Wer freigegeben hat (Stelle, nicht Person), etwa „Leitstelle Musterkreis“."
+          },
+          "vermerkt_at": {
+            "type": "string"
+          },
+          "vermerkt_von_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Anzeigename des Admins, der sie vermerkt hat."
+          }
+        }
+      },
       "EinwurfTransport": {
         "type": "string",
         "description": "Über welchen Weg Einwürfe diese Instanz erreichen; die Seite „Anbindungen“ warnt bei\n`http` und `keiner`.",
@@ -9825,11 +10299,23 @@
           "name",
           "scope",
           "is_abgelaufen",
-          "angelegt_at"
+          "angelegt_at",
+          "profil"
         ],
         "properties": {
           "angelegt_at": {
             "type": "string"
+          },
+          "freigabe": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EinwurfFreigabe",
+                "description": "Die vermerkte Freigabe des Aufgabenträgers. Ohne sie werden Alarmmeldungen nur abgelegt."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "gueltig_bis": {
             "type": [
@@ -9844,8 +10330,29 @@
             "type": "boolean",
             "description": "„gültig bis“ ist verstrichen; der Zugang verhält sich wie widerrufen."
           },
+          "letzte_deutung": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AlarmDeutung",
+                "description": "Was aus der letzten Alarmmeldung wurde, und wann sie kam."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "letzte_meldung_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
+          },
+          "profil": {
+            "$ref": "#/components/schemas/AlarmProfil",
+            "description": "Wie der Absender Alarmmeldungen schickt (LLH-1192); bei Positionen ohne Bedeutung."
           },
           "schluessel_gewechselt_at": {
             "type": [
@@ -20078,7 +20585,8 @@
           "einsatzliste",
           "stammdaten",
           "org_benachrichtigung",
-          "planung"
+          "planung",
+          "einsatzvorschlaege"
         ]
       },
       "OrgLogoAnzeige": {

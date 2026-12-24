@@ -177,6 +177,10 @@ pub async fn empfaenger(pool: &SqlitePool, anlass: &Anlass) -> Result<Aufgeloest
         Ort::Adapter { org_id, .. } => {
             return super::adapter::empfaenger(pool, *org_id, anlass).await
         }
+        // Ohne Einsatz (LLH-1192): die Anlegeberechtigten der Org, `super::einsatzvorschlag`.
+        Ort::Einsatzvorschlag { org_id, .. } => {
+            return super::einsatzvorschlag::empfaenger(pool, *org_id, anlass).await
+        }
     };
     let recht = Leserecht::laden(pool, einsatz_id).await?;
     let einsatz_id = recht.einsatz.id;

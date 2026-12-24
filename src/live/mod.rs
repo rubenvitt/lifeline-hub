@@ -576,6 +576,9 @@ pub struct LiveHub {
     /// iOS-Push über das Relais, nur mit `--ios-push` beim Start eingerichtet
     /// ([`Self::ios_push_einrichten`]); aus demselben Grund hier wie `web_push`.
     ios_push: Arc<std::sync::OnceLock<crate::ios_push::IosPush>>,
+    /// Verteiler an die Dauerdienste der Android-App (LLH-2633), immer da: er braucht keinen
+    /// Dienst außerhalb.
+    android_push: crate::android_push::AndroidPush,
     /// Wer gerade welche Angabe bearbeitet (LLH-1946, Entwurf D3): nur im Speicher.
     praesenz: Arc<praesenz::PraesenzSpeicher>,
     /// Geänderte Präsenzstände, am Replay-Ring vorbei (Entwurf D2): ohne Id, ohne Nachlieferung.
@@ -670,6 +673,7 @@ impl LiveHub {
             stroeme: strom::StromZulassung::neu(grenzen),
             web_push: Arc::default(),
             ios_push: Arc::default(),
+            android_push: crate::android_push::AndroidPush::default(),
             praesenz: Arc::new(praesenz::PraesenzSpeicher::mit_melden(praesenz_tx.clone())),
             praesenz_tx,
             helfer_drossel: Arc::default(),
@@ -737,6 +741,11 @@ impl LiveHub {
     /// iOS-Push, falls eingerichtet.
     pub fn ios_push(&self) -> Option<&crate::ios_push::IosPush> {
         self.ios_push.get()
+    }
+
+    /// Verteiler an die Android-Geräte (LLH-2633).
+    pub fn android_push(&self) -> &crate::android_push::AndroidPush {
+        &self.android_push
     }
 
     /// Web Push, falls eingerichtet.
@@ -881,6 +890,17 @@ impl LiveHub {
             event: org::OrgLiveEvent::Planung,
             empfaenger: org::OrgEmpfaenger::Planer,
             nutzlast: Some(format!(r#"{{"id":{planung_id}}}"#).into()),
+        });
+    }
+
+    /// Die offenen Einsatzvorschläge von `org_id` haben sich geändert (LLH-1192); erreicht nur
+    /// die Anlegeberechtigten dieser Organisation ([`org::OrgEmpfaenger::Anleger`]).
+    pub fn publiziere_einsatzvorschlaege(&self, org_id: i64) {
+        self.publiziere_org(org::OrgNachricht {
+            org_id,
+            event: org::OrgLiveEvent::Einsatzvorschlaege,
+            empfaenger: org::OrgEmpfaenger::Anleger,
+            nutzlast: None,
         });
     }
 

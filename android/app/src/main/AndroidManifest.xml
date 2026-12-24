@@ -15,6 +15,13 @@
     <!-- Benachrichtigungen der Oberfläche und Hinweis auf ein bereites Update. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!--
+      Meldungen bei geschlossener App (LLH-2633, ADR-0197): ein Vordergrund-Dienst `remoteMessaging`
+      hält die Verbindungen zu den Servern mit Schalter an, auch nach einem Neustart des Geräts.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!--
       Updater (Entwurf D9): die Rechte zum Installieren und der Empfänger `Installationsstatus` kommen
       aus dem gemeinsamen Modul `android/aktualisierung` (LLH-2373).
     -->
@@ -86,6 +93,22 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/dateien" />
         </provider>
+
+        <!-- Meldungen bei geschlossener App (LLH-2633). -->
+        <service
+            android:name=".meldungen.Meldungsdienst"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging" />
+
+        <!-- Selbststart des Dauerdiensts nach Neustart und Update, nur mit Schalter an (LLH-2633). -->
+        <receiver
+            android:name=".meldungen.Selbststart"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Nach einem Update der App (Entwurf D9). -->
         <receiver

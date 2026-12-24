@@ -773,6 +773,13 @@ fn serde_wire_gleich_as_str() {
         EinsatzrolleGeaendert,
         EinsatzrolleGeloescht,
         EinsatzrolleBestaetigt,
+        EinsatzvorschlagAngenommen,
+        EinsatzvorschlagVerknuepft,
+        EinsatzvorschlagVerworfen,
+        EinwurfZugangFreigabeVermerkt,
+        EinwurfZugangFreigabeEntfernt,
+        EinwurfZugangProfilGeaendert,
+        EinwurfZugangProbealarm,
     });
     // Einwurf (LLH-1654): Transportlage der Verwaltung.
     enum_wire!(lifeline_hub::public_api::einwurf::EinwurfTransport {
@@ -1956,6 +1963,17 @@ fn live_event_wire() {
     } in lifeline_hub::live::LiveEvent::ALLE);
 }
 
+/// Gerätestrom der Android-App (LLH-2633, ADR-0197): eigene Familie neben `LiveEvent`; der Leser
+/// der App (`Meldungsleser` in `android/kern`) kennt dieselben Namen.
+#[test]
+fn android_push_ereignis_wire() {
+    enum_wire!(lifeline_hub::android_push::AndroidPushEreignis {
+        Benachrichtigung => "benachrichtigung",
+        Quittiert => "quittiert",
+        Stand => "stand",
+    } in lifeline_hub::android_push::AndroidPushEreignis::ALLE);
+}
+
 /// Org-Ereignisse (LFH-734): eigene Familie neben `LiveEvent`, auf derselben Verbindung. Das
 /// Frontend pinnt dieselbe Menge gegen `ORG_STREAM_EVENTS` (`orgLiveEvent.contract.test.ts`);
 /// die Disjunktheit zu `LiveEvent` prüft `src/live/org.rs`.
@@ -1966,7 +1984,49 @@ fn org_live_event_wire() {
         Stammdaten => "stammdaten",
         OrgBenachrichtigung => "org_benachrichtigung",
         Planung => "planung",
+        Einsatzvorschlaege => "einsatzvorschlaege",
     } in lifeline_hub::live::org::OrgLiveEvent::ALLE);
+}
+
+/// Alarmübernahme (LLH-1192): Profil des Einwurf-Zugangs und Deutung je Meldung (CHECK in 0481),
+/// Art der Normalform (`kind`), Herkunft und Zustand eines Einsatzvorschlags.
+#[test]
+fn alarmuebernahme_wire() {
+    enum_wire!(lifeline_hub::alarmuebernahme::Profil {
+        Normalform => "normalform",
+        Boswatch => "boswatch",
+        Fireboard => "fireboard",
+        Fe2 => "fe2",
+    });
+    enum_wire!(lifeline_hub::alarmuebernahme::AlarmArt {
+        Neu => "neu",
+        Nachtrag => "nachtrag",
+        Abbruch => "abbruch",
+        Abschluss => "abschluss",
+    });
+    enum_wire!(lifeline_hub::alarmuebernahme::Deutung {
+        Vorschlag => "vorschlag",
+        Beendet => "beendet",
+        OhneFreigabe => "ohne_freigabe",
+        Ungedeutet => "ungedeutet",
+        OhneVorschlag => "ohne_vorschlag",
+        Veraltet => "veraltet",
+        Frueher => "frueher",
+        NachEntscheidung => "nach_entscheidung",
+    });
+    enum_wire!(lifeline_hub::alarmuebernahme::repo::QuelleArt {
+        Einwurf => "einwurf",
+        Maschine => "maschine",
+        Probe => "probe",
+    });
+    enum_wire!(lifeline_hub::alarmuebernahme::repo::VorschlagZustand {
+        Offen => "offen",
+        Abgelaufen => "abgelaufen",
+        Angenommen => "angenommen",
+        Verknuepft => "verknuepft",
+        Verworfen => "verworfen",
+        Beendet => "beendet",
+    });
 }
 
 /// Spalten der Vorgabe je Funktion (LLH-1421): die Führungsfunktionen mit ihren Wire-Werten und
@@ -2042,6 +2102,7 @@ fn benachrichtigung_wire() {
         EinsatzleitungNotweg => "einsatzleitung_notweg",
         BruchstelleOffen => "bruchstelle_offen",
         EinsatzArchiviert => "einsatz_archiviert",
+        Einsatzvorschlag => "einsatzvorschlag",
     } in lifeline_hub::benachrichtigung::BenachrichtigungArt::ALLE);
     enum_wire!(lifeline_hub::benachrichtigung::BenachrichtigungBezugTyp {
         Einsatz => "einsatz",
@@ -2076,6 +2137,7 @@ fn benachrichtigung_wire() {
         GeraetKopplung => "geraet_kopplung",
         ChatNachricht => "chat_nachricht",
         Adapter => "adapter",
+        Einsatzvorschlag => "einsatzvorschlag",
     } in lifeline_hub::benachrichtigung::BenachrichtigungBezugTyp::ALLE);
 }
 

@@ -1,0 +1,320 @@
+import { http, HttpResponse } from 'msw';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ConfigProvider } from 'antd';
+import { describe, expect, it, vi } from 'vitest';
+import { Route, Routes } from 'react-router';
+import { meHandler, server } from '../test/server';
+import { renderMitProviders } from '../test/utils';
+import { waehle } from '../test/auswahlListe';
+import type { Einsatzvorschlag, EinsatzVorlage, StichwortVorschlag } from '../api/types';
+import EinsaetzePage from './EinsaetzePage';
+import { adminFixture, benutzerFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
+
+/**
+ * Einsatzvorschläge aus Alarmmeldungen auf „Einsätze“ (LLH-1192, ADR-0198): Band über den
+ * Kacheln, „Einsatz anlegen“ öffnet den Anlegedialog vorbelegt und nimmt den Vorschlag mit dem
+ * Anlegen an, „Verknüpfen …“ hängt ihn an einen laufenden Einsatz, „Verwerfen“ fragt nach.
+ */
+
+vi.mock('../anzeige/Kartenausschnitt', () => ({
+  Kartenausschnitt: () => <div data-testid="kartenausschnitt" />,
+}));
+
+const VORLAGEN: EinsatzVorlage[] = [
+  { id: 3, bezeichnung: 'MANV', einsatzart: 'realeinsatz', ausgeblendet: [], sortier: 30 },
+  {
+    id: 2,
+    bezeichnung: 'Sanitätsdienst',
+    einsatzart: 'sanitaetsdienst',
+    ausgeblendet: [],
+    sortier: 20,
+  },
+];
+const STICHWOERTER: StichwortVorschlag[] = [
+  { id: 11, text: 'MANV15', vorlage_id: 3 },
+  { id: 12, text: 'SAN', vorlage_id: 2 },
+];
+
+function vorschlag(over: Partial<Einsatzvorschlag> = {}): Einsatzvorschlag {
+  return {
+    id: 41,
+    state: 'offen',
+    created_at: '2026-12-24 08:00:05',
+    last_message_at: '2026-12-24 08:00:05',
+    alarmiert_at: '2026-12-24 08:00:00',
+    einsatznummer: '2612240001',
+    stichwort: 'MANV15',
+    meldung: 'Verkehrsunfall mehrere Verletzte',
+    ort: { strasse: 'Hauptstraße', hausnummer: '1', plz: '12345', gemeinde: 'Musterstadt' },
+    ort_zeile: 'Hauptstraße 1, 12345 Musterstadt',
+    lat: 52.1,
+    lon: 9.9,
+    einsatzmittel: [],
+    zusatz: [],
+    is_test: false,
+    hint_earlier: false,
+    message_count: 1,
+    source: { kind: 'einwurf', access_id: 'z1', name: 'Leitstelle', profile: 'boswatch' },
+    ...over,
+  } as Einsatzvorschlag;
+}
+
+const laufend = {
+  id: 9,
+  bezeichnung: 'Stadtfest',
+  stichwort: 'SAN',
+  status: 'aktiv',
+  begonnen_at: '2026-12-24 06:00:00',
+  meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
+};
+
+interface Lage {
+  vorschlaege?: Einsatzvorschlag[];
+  einsaetze?: unknown[];
+  benutzer?: ReturnType<typeof adminFixture>;
+}
+
+function setup({
+  vorschlaege = [vorschlag()],
+  einsaetze = [],
+  benutzer = adminFixture(),
+}: Lage = {}) {
+  const aufrufe: { pfad: string; body: unknown }[] = [];
+  let stand = [...vorschlaege];
+  server.use(
+    meHandler(benutzer),
+    http.get('/api/incidents', () => HttpResponse.json(einsaetze)),
+    http.get('/api/incident-templates', () => HttpResponse.json(VORLAGEN)),
+    http.get('/api/keyword-suggestions', () => HttpResponse.json(STICHWOERTER)),
+    http.get('/api/incident-suggestions', () => HttpResponse.json({ items: stand })),
+    http.get('/api/place-preview', () => new HttpResponse(null, { status: 404 })),
+    http.get('/api/incident-suggestions/:id', ({ params }) => {
+      const v = stand.find((x) => x.id === Number(params.id));
+      return v
+        ? HttpResponse.json({
+            vorschlag: v,
+            verlauf: [{ received_at: v.created_at, deutung: 'vorschlag', repeated: 0 }],
+          })
+        : new HttpResponse(null, { status: 404 });
+    }),
+    http.post('/api/incident-suggestions/:id/discard', ({ params }) => {
+      aufrufe.push({ pfad: `verwerfen ${params.id}`, body: null });
+      stand = stand.filter((x) => x.id !== Number(params.id));
+      return HttpResponse.json({ ...vorschlag(), state: 'verworfen' });
+    }),
+    http.post('/api/incident-suggestions/:id/link', async ({ params, request }) => {
+      aufrufe.push({ pfad: `verknuepfen ${params.id}`, body: await request.json() });
+      stand = stand.filter((x) => x.id !== Number(params.id));
+      return HttpResponse.json({ ...vorschlag(), state: 'verknuepft', incident_id: 9 });
+    }),
+    http.post('/api/incidents', async ({ request }) => {
+      const body = await request.json();
+      aufrufe.push({ pfad: 'anlegen', body });
+      stand = [];
+      return HttpResponse.json(
+        {
+          id: 77,
+          bezeichnung: 'MANV15 Musterstadt',
+          status: 'aktiv',
+          begonnen_at: '2026-12-24 08:00:00',
+          meine_rolle: 'einsatzleitung',
+          meine_rechte: rechteFuer('einsatzleitung'),
+        },
+        { status: 201 },
+      );
+    }),
+  );
+  // Ohne Bewegung: jsdom meldet kein Ende einer Ausblendung, ein geschlossener Dialog bliebe sonst
+  // sichtbar stehen.
+  renderMitProviders(
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <Routes>
+        <Route path="/" element={<EinsaetzePage />} />
+        <Route path="/einsaetze/:id" element={<div>Workspace-77</div>} />
+      </Routes>
+    </ConfigProvider>,
+  );
+  return aufrufe;
+}
+
+const band = async (titel = 'MANV15') =>
+  (
+    await screen.findByText(titel, { selector: '[data-lfh="einsatzvorschlag-zeile"] *' })
+  ).closest<HTMLElement>('[data-lfh="einsatzvorschlag-zeile"]')!;
+
+describe('Einsätze · Einsatzvorschläge (LLH-1192)', () => {
+  it('steht über den Kacheln mit Zeit, Quelle, Nummer, Stichwort und Ort', async () => {
+    setup({ einsaetze: [laufend] });
+    const zeile = (await screen.findByText('MANV15')).closest<HTMLElement>(
+      '[data-lfh="einsatzvorschlag-zeile"]',
+    )!;
+    expect(zeile.textContent).toMatch(/Leitstelle · BOSWatch/);
+    expect(zeile.textContent).toMatch(/Nr\. 2612240001/);
+    expect(zeile.textContent).toMatch(/Hauptstraße 1, 12345 Musterstadt/);
+    // Das Band steht vor dem Raster der Einsätze.
+    const bandEl = document.querySelector('[data-lfh="einsatzvorschlag-band"]')!;
+    const bereich = document.querySelector('[data-lfh="einsaetze-bereich"]')!;
+    expect(bandEl.compareDocumentPosition(bereich) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('ohne Vorschläge kein Band', async () => {
+    setup({ vorschlaege: [], einsaetze: [laufend] });
+    await screen.findByText('Stadtfest');
+    expect(document.querySelector('[data-lfh="einsatzvorschlag-band"]')).toBeNull();
+  });
+
+  it('ohne Anlegerecht kein Band und keine Abfrage', async () => {
+    let abgefragt = false;
+    setup({ benutzer: benutzerFixture(), einsaetze: [laufend] });
+    server.use(
+      http.get('/api/incident-suggestions', () => {
+        abgefragt = true;
+        return HttpResponse.json({ items: [vorschlag()] });
+      }),
+    );
+    await screen.findByText('Stadtfest');
+    expect(screen.queryByText('MANV15')).toBeNull();
+    expect(abgefragt).toBe(false);
+  });
+
+  it('zeigt Probe und „wie eine frühere Meldung“ als Marken', async () => {
+    setup({ vorschlaege: [vorschlag({ is_test: true, hint_earlier: true, message_count: 3 })] });
+    const zeile = (await screen.findByText('MANV15')).closest<HTMLElement>(
+      '[data-lfh="einsatzvorschlag-zeile"]',
+    )!;
+    expect(within(zeile).getByText('Probe')).toBeInTheDocument();
+    expect(within(zeile).getByText('wie eine frühere Meldung')).toBeInTheDocument();
+    expect(zeile.textContent).toMatch(/3 Meldungen/);
+  });
+
+  it('„Einsatz anlegen“ belegt den Dialog vor und nimmt den Vorschlag mit dem Anlegen an', async () => {
+    const aufrufe = setup();
+    const user = userEvent.setup();
+    await user.click(within(await band()).getByRole('button', { name: 'Einsatz anlegen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Neuen Einsatz anlegen' });
+    expect(
+      within(dialog).getByText(/Aus Einsatzvorschlag · Leitstelle · BOSWatch/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Bezeichnung')).toHaveValue('MANV15 Musterstadt');
+    // Das Stichwort wählt seine Vorlage wie getippt.
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Vorlage' }).closest('.ant-select')
+          ?.textContent,
+      ).toBe('MANV'),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(aufrufe.map((a) => a.pfad)).toEqual(['anlegen']));
+    const body = aufrufe[0].body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      bezeichnung: 'MANV15 Musterstadt',
+      stichwort: 'MANV15',
+      einsatzart: 'realeinsatz',
+      einsatzvorschlag_id: 41,
+      vorlage_id: 3,
+    });
+    expect(body).toMatchObject({
+      einsatzort: 'Hauptstraße 1, 12345 Musterstadt',
+      einsatzort_lat: 52.1,
+      einsatzort_lon: 9.9,
+    });
+    expect(await screen.findByText('Workspace-77')).toBeInTheDocument();
+  });
+
+  it('ein Probealarm wird eine Übung, auch wenn das Stichwort eine Vorlage wählt', async () => {
+    const aufrufe = setup({ vorschlaege: [vorschlag({ is_test: true, stichwort: 'SAN' })] });
+    const user = userEvent.setup();
+    await user.click(within(await band('SAN')).getByRole('button', { name: 'Einsatz anlegen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Neuen Einsatz anlegen' });
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Vorlage' }).closest('.ant-select')
+          ?.textContent,
+      ).toBe('Sanitätsdienst'),
+    );
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Einsatzart' }).closest('.ant-select')
+        ?.textContent,
+    ).toBe('Übung');
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0].body).toMatchObject({ einsatzart: 'uebung', einsatzvorschlag_id: 41 });
+  });
+
+  it('„Neuer Einsatz“ danach ist wieder frei, ohne Vorschlag', async () => {
+    const aufrufe = setup({ einsaetze: [laufend] });
+    const user = userEvent.setup();
+    await user.click(within(await band()).getByRole('button', { name: 'Einsatz anlegen' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Neuen Einsatz anlegen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Neuen Einsatz anlegen' })).toBeNull(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Neuer Einsatz' }));
+    dialog = await screen.findByRole('dialog', { name: 'Neuen Einsatz anlegen' });
+    expect(within(dialog).queryByText(/Aus Einsatzvorschlag/)).toBeNull();
+    expect(within(dialog).getByLabelText('Bezeichnung')).toHaveValue('');
+    await user.type(within(dialog).getByLabelText('Bezeichnung'), 'Frei');
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0].body).not.toHaveProperty('einsatzvorschlag_id');
+  });
+
+  it('verknüpft mit dem einzigen laufenden Einsatz', async () => {
+    const aufrufe = setup({ einsaetze: [laufend] });
+    const user = userEvent.setup();
+    await user.click(within(await band()).getByRole('button', { name: 'Verknüpfen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'MANV15 verknüpfen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Verknüpfen' }));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([{ pfad: 'verknuepfen 41', body: { einsatz_id: 9 } }]),
+    );
+    await waitFor(() => expect(screen.queryByText('MANV15')).toBeNull());
+  });
+
+  it('wählt das Ziel bei mehreren laufenden Einsätzen erst aus', async () => {
+    const aufrufe = setup({
+      einsaetze: [laufend, { ...laufend, id: 10, bezeichnung: 'Hochwasser' }],
+    });
+    const user = userEvent.setup();
+    await user.click(within(await band()).getByRole('button', { name: 'Verknüpfen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'MANV15 verknüpfen' });
+    expect(within(dialog).getByRole('button', { name: 'Verknüpfen' })).toBeDisabled();
+    await waehle('Laufender Einsatz', 'Hochwasser · SAN');
+    await user.click(within(dialog).getByRole('button', { name: 'Verknüpfen' }));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([{ pfad: 'verknuepfen 41', body: { einsatz_id: 10 } }]),
+    );
+  });
+
+  it('ohne laufenden Einsatz kein Verknüpfen', async () => {
+    setup();
+    expect(within(await band()).getByRole('button', { name: 'Verknüpfen …' })).toBeDisabled();
+  });
+
+  it('verwirft erst nach Rückfrage', async () => {
+    const aufrufe = setup();
+    const user = userEvent.setup();
+    await user.click(within(await band()).getByRole('button', { name: 'Verwerfen' }));
+    expect(aufrufe).toEqual([]);
+    const pop = await screen.findByRole('tooltip');
+    await user.click(within(pop).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(aufrufe).toEqual([{ pfad: 'verwerfen 41', body: null }]));
+    await waitFor(() => expect(screen.queryByText('MANV15')).toBeNull());
+  });
+
+  it('„Ansehen“ öffnet die Leseansicht mit Meldung und Verlauf', async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.click(within(await band()).getByRole('button', { name: 'Ansehen' }));
+    const ansicht = await screen.findByRole('dialog', { name: /MANV15/ });
+    expect(
+      await within(ansicht).findByText('Verkehrsunfall mehrere Verletzte'),
+    ).toBeInTheDocument();
+    expect(within(ansicht).getByText('Verlauf')).toBeInTheDocument();
+    expect(within(ansicht).getByText('Vorschlag')).toBeInTheDocument();
+  });
+});

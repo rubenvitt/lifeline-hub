@@ -23,6 +23,7 @@
 
 pub mod adapter;
 pub mod aufloesung;
+pub mod einsatzvorschlag;
 pub mod repo;
 pub mod text;
 pub mod vorgabe;
@@ -60,7 +61,7 @@ wire_enum! {
 wire_enum! {
     /// Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
     /// fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0477_einsatz_archiviert.sql`)
+    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0481_einsatzvorschlag.sql`)
     /// spiegelt `ALLE`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, ToSchema)]
     pub enum BenachrichtigungArt {
@@ -154,6 +155,10 @@ wire_enum! {
         /// die Archivakte; lesen dürfen ihn die Admins, auch wenn der Einsatz gesperrt ist
         /// ([`BenachrichtigungArt::liest_archivakte`]).
         EinsatzArchiviert => "einsatz_archiviert",
+        /// Org-Art (LLH-1192): eine Alarmmeldung ist ein neuer Einsatzvorschlag; an alle, die in
+        /// seiner Org Einsätze anlegen dürfen. Probealarme melden sich nicht. Entscheidet jemand
+        /// oder beendet die Quelle ihn, ist der Hinweis für alle erledigt.
+        Einsatzvorschlag => "einsatzvorschlag",
     }
     try_from = |s| format!("Ungültige Benachrichtigungsart: {s}");
 }
@@ -207,7 +212,8 @@ impl BenachrichtigungArt {
             | BenachrichtigungArt::AufbewahrungOhneFrist
             | BenachrichtigungArt::EinsatzleitungNotweg
             | BenachrichtigungArt::BruchstelleOffen
-            | BenachrichtigungArt::EinsatzArchiviert => BenachrichtigungStufe::Hinweis,
+            | BenachrichtigungArt::EinsatzArchiviert
+            | BenachrichtigungArt::Einsatzvorschlag => BenachrichtigungStufe::Hinweis,
         }
     }
 
@@ -225,6 +231,7 @@ impl BenachrichtigungArt {
                 | BenachrichtigungArt::AufbewahrungOhneFrist
                 | BenachrichtigungArt::EinsatzleitungNotweg
                 | BenachrichtigungArt::EinsatzArchiviert
+                | BenachrichtigungArt::Einsatzvorschlag
         )
     }
 
@@ -329,6 +336,9 @@ wire_enum! {
         /// hat (LLH-2026). Den Adapter selbst trägt `benachrichtigung.adapter_id`; die Kennung
         /// des Versuchs bleibt ohne FK, weil der Verlauf gekappt wird.
         Adapter => "adapter",
+        /// Ein Einsatzvorschlag (`einsatzvorschlag.id`, LLH-1192); den Ort trägt
+        /// `benachrichtigung.einsatzvorschlag_id`.
+        Einsatzvorschlag => "einsatzvorschlag",
     }
     try_from = |s| format!("Ungültiger Bezug: {s}");
 }
@@ -380,6 +390,8 @@ impl BenachrichtigungBezugTyp {
             BenachrichtigungBezugTyp::GeraetKopplung => None,
             // Kein Einsatz, kein Modul: lesen darf, wer Admin der Org des Adapters ist.
             BenachrichtigungBezugTyp::Adapter => None,
+            // Kein Einsatz: lesen darf, wer in der Org des Vorschlags Einsätze anlegen darf.
+            BenachrichtigungBezugTyp::Einsatzvorschlag => None,
         }
     }
 }
@@ -426,11 +438,13 @@ pub enum Adressat {
 }
 
 /// Woran eine Benachrichtigung hängt (LLH-2026): an einem Einsatz oder, für die Störung einer
-/// Anbindung, an einem Adapter der Org. Ein Adapter-Ort reist nie zum Hub.
+/// Anbindung, an einem Adapter der Org, oder an einem Einsatzvorschlag (LLH-1192). Nur der
+/// Einsatz-Ort reist zum Hub.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ort {
     Einsatz(i64),
     Adapter { org_id: i64, adapter_id: String },
+    Einsatzvorschlag { org_id: i64, vorschlag_id: i64 },
 }
 
 /// Was geschah: die eine Eingabe von [`melden`].
@@ -484,19 +498,44 @@ impl Anlass {
         }
     }
 
-    /// Der Einsatz des Anlasses; `None` am Adapter.
-    pub fn einsatz_id(&self) -> Option<i64> {
-        match self.ort {
-            Ort::Einsatz(id) => Some(id),
-            Ort::Adapter { .. } => None,
+    /// Ein neuer Einsatzvorschlag (LLH-1192): an die Anlegeberechtigten seiner Org, ohne
+    /// Auslöser.
+    pub fn einsatzvorschlag(org_id: i64, vorschlag_id: i64) -> Self {
+        Self {
+            ort: Ort::Einsatzvorschlag {
+                org_id,
+                vorschlag_id,
+            },
+            art: BenachrichtigungArt::Einsatzvorschlag,
+            bezug: Bezug::neu(BenachrichtigungBezugTyp::Einsatzvorschlag, vorschlag_id),
+            ausloeser: None,
+            adressaten: Vec::new(),
+            einheit_id: None,
+            durch_einheit_id: None,
         }
     }
 
-    /// Der Adapter des Anlasses; `None` am Einsatz.
+    /// Der Einsatz des Anlasses; `None` an Adapter und Einsatzvorschlag.
+    pub fn einsatz_id(&self) -> Option<i64> {
+        match self.ort {
+            Ort::Einsatz(id) => Some(id),
+            Ort::Adapter { .. } | Ort::Einsatzvorschlag { .. } => None,
+        }
+    }
+
+    /// Der Adapter des Anlasses; sonst `None`.
     pub fn adapter_id(&self) -> Option<&str> {
         match &self.ort {
-            Ort::Einsatz(_) => None,
             Ort::Adapter { adapter_id, .. } => Some(adapter_id),
+            Ort::Einsatz(_) | Ort::Einsatzvorschlag { .. } => None,
+        }
+    }
+
+    /// Der Einsatzvorschlag des Anlasses (LLH-1192); sonst `None`.
+    pub fn einsatzvorschlag_id(&self) -> Option<i64> {
+        match self.ort {
+            Ort::Einsatzvorschlag { vorschlag_id, .. } => Some(vorschlag_id),
+            Ort::Einsatz(_) | Ort::Adapter { .. } => None,
         }
     }
 
@@ -1068,6 +1107,9 @@ pub fn zustellen(
     art: BenachrichtigungArt,
     ereignisse: &[(i64, BenachrichtigungEreignis)],
 ) {
+    // Dieselben Ereignisse an die Dauerdienste der Android-App (LLH-2633): neue und quittierte;
+    // Filter und Text bildet der Strom je Gerät.
+    live.android_push().verteilen(ereignisse);
     let nutzlast = |e: &BenachrichtigungEreignis| {
         debug_assert!(e.einsatz_id == einsatz_id && e.art == art);
         serde_json::to_string(e).expect("Nutzlast serialisierbar")

@@ -127,17 +127,9 @@ async fn anzeige(
         return Ok(None);
     };
     let Some(einsatz_id) = zeile.einsatz_id else {
-        // Am Adapter (LLH-2026): dieselbe Anzeige wie die Route, sonst 404.
-        let Some(adapter_id) = zeile.adapter_id.clone() else {
-            return Ok(None);
-        };
-        return crate::routes::benachrichtigung::adapter_anzeige(
-            pool,
-            benutzer,
-            &adapter_id,
-            zeile,
-        )
-        .await;
+        // Am Adapter (LLH-2026) oder Einsatzvorschlag (LLH-1192): dieselbe Anzeige wie die
+        // Route, sonst 404.
+        return crate::routes::benachrichtigung::anzeige_ohne_einsatz(pool, benutzer, zeile).await;
     };
     let recht = match Leserecht::laden(pool, einsatz_id).await {
         Ok(r) => r,

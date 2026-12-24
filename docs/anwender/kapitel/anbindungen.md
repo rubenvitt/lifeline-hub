@@ -2,7 +2,7 @@
 titel: Anbindungen
 gruppen: [administration]
 reihenfolge: 795
-quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/routes/threema_callback.rs, src/adapter/threema/callback.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs, src/adapter/sprachmodell_art.rs]
+quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, frontend/src/pages/einstellungen/EinwurfAlarmDialoge.tsx, src/alarmuebernahme/mod.rs, src/alarmuebernahme/profil.rs, src/alarmuebernahme/normalform.rs, src/alarmuebernahme/repo.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/routes/threema_callback.rs, src/adapter/threema/callback.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs, src/adapter/sprachmodell_art.rs]
 ---
 
 ## Überblick
@@ -161,6 +161,27 @@ Der bisherige Schlüssel gilt ab der Bestätigung nicht mehr. Bis die neue Adres
 eingetragen ist, werden seine Einwürfe abgelehnt; gesperrt wird dadurch niemand. Ein abgelaufener
 Zugang bekommt keinen neuen Schlüssel: Sein Menü bietet nur „Widerrufen …“, danach wird er neu
 angelegt.
+
+### Alarmübernahme einrichten
+
+Für den System-Admin, an einem Einwurf-Zugang mit dem Zweck „Alarmmeldungen einliefern“. Erst
+mit der vermerkten Freigabe wird aus einer Alarmmeldung ein Einsatzvorschlag auf der
+Einsatzliste (Hintergrund: „Vom Alarm zum Einsatzvorschlag“).
+
+1. Im Menü der Zeile „Profil ändern …“ wählen, das Profil des Absenders wählen („Normalform“,
+   „BOSWatch“, „Fireboard“ oder „FE2“) und „Profil übernehmen“ wählen. Ein neuer Zugang steht auf
+   „Normalform“.
+2. Im Menü der Zeile „Freigabe vermerken …“ wählen. Unter „Stelle“ eintragen, wer die Übernahme
+   freigegeben hat, etwa „Leitstelle Musterkreis“, unter „Freigegeben am“ das Datum, und
+   „Freigabe vermerken“ wählen. Die Zeile zeigt danach „Freigabe“ mit Stelle und Datum statt
+   „ohne Freigabe“.
+3. „Probealarm auslösen“ wählen. Auf der Einsatzliste erscheint ein Einsatzvorschlag mit der Marke
+   „Probe“ (Kapitel [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)).
+4. Einen echten Alarm des Absenders abwarten oder dort einen Testalarm auslösen. Die Zeile zeigt
+   „letzte Meldung“ mit der Uhrzeit und was aus ihr wurde, etwa „Vorschlag“.
+
+Eine vermerkte Freigabe lässt sich über „Freigabe ändern …“ berichtigen und über „Freigabe
+entfernen …“ mit Rückfrage zurücknehmen. Danach werden neue Alarmmeldungen nur noch abgelegt.
 
 ### Ortung für ein Fahrzeug einrichten
 
@@ -635,9 +656,9 @@ Fremdsystem selbst erfährt nur „Anmeldung fehlgeschlagen“. Die häufigsten 
 Ein Einwurf-Zugang hat genau einen Zweck. Wer seine Adresse kennt, kann einliefern, aber nichts
 lesen, keinen Einsatz anlegen und keinen ändern. Die Antwort an den Absender ist leer.
 
-- **Alarmmeldungen** legt der Server so ab, wie sie ankommen, ohne sie zu deuten. Die Oberfläche
-  zeigt sie noch nicht; sichtbar ist nur „zuletzt genutzt“ am Zugang. Sie werden sieben Tage nach
-  dem Empfang gelöscht.
+- **Alarmmeldungen** legt der Server so ab, wie sie ankommen, und deutet sie nach dem Profil des
+  Zugangs. Mit vermerkter Freigabe wird daraus ein Einsatzvorschlag (Abschnitt „Vom Alarm zum
+  Einsatzvorschlag“). Die abgelegte Meldung selbst wird sieben Tage nach dem Empfang gelöscht.
 - **Positionen** hängen an der Kennung, die der Absender mitschickt (bei OsmAnd die „Device ID“).
   Je Zugang und Kennung hält der Server genau eine Position, ohne Verlauf. Eine Position mit
   älterer Uhrzeit als die gespeicherte wird nicht übernommen. Kommt 24 Stunden lang keine neue,
@@ -652,6 +673,52 @@ Absenders gilt das zwei Minuten lang nach dem letzten Empfang; danach entsteht e
 Je Zugang nimmt der Server höchstens 30 Einwürfe am Stück an, danach einen alle zwei Sekunden,
 dazu höchstens 5 000 neue Alarmmeldungen am Tag und Positionen für 200 Kennungen. Ist die
 Tagesgrenze erreicht, lehnt er jeden weiteren Einwurf des Zugangs ab, bis wieder Platz ist.
+
+### Vom Alarm zum Einsatzvorschlag
+
+Lifeline Hub legt nie selbst einen Einsatz an. Aus einer Alarmmeldung wird ein
+**Einsatzvorschlag**, und ein Mensch, der Einsätze anlegen darf, legt daraus einen Einsatz an,
+verknüpft ihn mit einem laufenden oder verwirft ihn. Das geschieht auf der Einsatzliste (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)).
+
+Das **Profil** sagt, in welcher Form der Absender schickt:
+
+- **Normalform**: die eigene Form von Lifeline Hub (Stichwort, Meldung, Einsatznummer, Ort,
+  Koordinate, Meldender, Einsatzmittel). Sie gilt auch für den signierten Maschinenzugang.
+- **BOSWatch**: Aufruf mit RIC, Subric und Text in der Adresse, etwa
+  `…?ric={RIC}&subric={SRIC}&text={MSG}` als URL-Vorlage im Http-Plugin. Der Text wird die
+  Meldung; ein Stichwort aus dem Katalog der Organisation am Anfang des Textes wird das Stichwort.
+- **Fireboard**: die Alarmdatenübernahme von Fireboard als XML oder JSON, mit Einsatznummer,
+  Stichwort, Ort samt Koordinate, Meldendem und Einsatzmitteln. Eine Testmeldung von Fireboard
+  wird ein Probealarm.
+- **FE2**: die externe Schnittstelle von FE2 in Version 2, etwa über „URL öffnen“. „ALARM“ legt
+  einen Vorschlag an oder schreibt ihn fort, „CLOSE“ beendet ihn.
+
+Namen Betroffener (bei Fireboard der Name am Einsatzort, bei FE2 der Patient) übernimmt Lifeline
+Hub nicht; das Kennwort, das FE2 mitschickt, wird vor dem Ablegen unkenntlich gemacht. Welche
+Felder ein Absender genau schicken kann, steht in der Anleitung für Entwickler
+(`docs/api/einwurf.md`).
+
+Ohne vermerkte **Freigabe** des Aufgabenträgers wird eine Meldung nur abgelegt; die Zeile zeigt
+dann „letzte Meldung …: nur abgelegt, ohne Freigabe“. Ein Probealarm geht immer. Vermerken,
+berichtigen und entfernen darf nur der System-Admin; der Server hält fest, wer es wann getan hat.
+
+Was aus der letzten Meldung wurde, steht an der Zeile:
+
+- **Vorschlag**: ein neuer Einsatzvorschlag oder ein Nachtrag zu einem offenen.
+- **Vorschlag beendet**: der Absender hat den Alarm beendet, der offene Vorschlag ist zu.
+- **nur abgelegt, ohne Freigabe**: am Zugang ist keine Freigabe vermerkt.
+- **nicht gedeutet**: das Profil fand weder Stichwort noch Meldung, meist ein falsch gewähltes
+  Profil.
+- **Ende ohne Vorschlag**: ein Ende zu einem Alarm, zu dem es keinen Vorschlag gibt.
+- **veraltet**: eine ältere Fassung als die schon übernommene.
+- **wie eine frühere Meldung**: derselbe Inhalt kam schon einmal.
+- **nach der Entscheidung**: der Vorschlag ist schon angenommen, verknüpft, verworfen oder
+  beendet; die Meldung steht nur in seinem Verlauf.
+
+Ein offener Vorschlag gilt zwölf Stunden nach seiner letzten Meldung als abgelaufen und
+verschwindet aus der Liste; ein Nachtrag öffnet ihn wieder. Sieben Tage nach der Entscheidung
+oder der letzten Meldung wird der Vorschlag gelöscht.
 
 ### Ortung von Fahrzeugen
 

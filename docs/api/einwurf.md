@@ -44,9 +44,22 @@ unter `/api/v1/intake/` weder Pfad noch Abfrage protokollieren.
 
 ## Alarmmeldung
 
-Der Server legt ab, was ankommt, und deutet es nicht: Abfrage und Body unverändert. Er verlangt
-nur, dass eines von beiden Inhalt trägt (`?&` allein ist leer). Die Deutung (Stichwort, Ort,
-Einsatzmittel) macht später ein Adapter.
+Der Server legt ab, was ankommt: Abfrage und Body unverändert. Er verlangt nur, dass eines von
+beiden Inhalt trägt (`?&` allein ist leer). Danach deutet er die Meldung nach dem **Profil** des
+Zugangs und macht daraus einen Einsatzvorschlag, über den ein Mensch entscheidet (LLH-1192).
+
+| Profil | Absender |
+| --- | --- |
+| `normalform` (Vorgabe) | die Normalform wie bei `POST /api/v1/alarms` (siehe `maschinenzugang.md`, „Alarme einliefern“), als JSON, Formular oder Abfrage |
+| `boswatch` | `ric`, `subric`, `text` (auch `msg`, `message`) aus der URL-Vorlage des Http-Plugins; ein Stichwort am Textanfang aus dem Stichwortkatalog der Organisation wird erkannt |
+| `fireboard` | `fireboardOperation` 1.0.3 als XML oder JSON |
+| `fe2` | FE2 „Datenformat Externe Schnittstelle“ v2 (`type` `ALARM` oder `CLOSE`); das Feld `authorization` wird vor dem Ablegen durch `***` ersetzt |
+
+Einen Vorschlag gibt es nur, wenn am Zugang die **Freigabe des Aufgabenträgers** vermerkt ist
+(Verwaltung „Anbindungen“), oder bei einem Probealarm (`is_test`). Ohne Freigabe wird nur
+abgelegt. Die Antwort bleibt in jedem Fall `204`; was aus der letzten Meldung wurde, zeigt die
+Verwaltung am Zugang. Namen Betroffener (Fireboard `location_name`, FE2 `patient`) übernimmt der
+Server nicht in den Vorschlag.
 
 Die Abfrage liegt als dekodierte Paare in der Ablage. Kam sie nicht in UTF-8 an (etwa `%F6` für
 „ö“ aus einem Latin-1-Absender), liegt sie zusätzlich so dabei, wie sie ankam, damit nichts
@@ -88,7 +101,8 @@ eines JSON-Objekts. Der Body geht der Abfrage vor.
   Wiederholung der alten: Sie wird gezählt, ihr Inhalt aber nicht abgelegt. Eine `external_id` je
   Alarm verhindert das.
 
-Abgelegte Alarmmeldungen werden sieben Tage nach dem ersten Empfang gelöscht.
+Abgelegte Alarmmeldungen werden sieben Tage nach dem ersten Empfang gelöscht, ihre Rohdaten
+schon, sobald ein Mensch den Vorschlag annimmt oder mit einem Einsatz verknüpft.
 
 ## Position
 

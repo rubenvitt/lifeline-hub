@@ -38,6 +38,9 @@ wire_enum! {
         /// Eine Planung der Organisation hat sich geändert (LLH-1585, Spec `vorplanung`); nur an
         /// ihre Planer ([`OrgEmpfaenger::Planer`]). Nutzlast `{"id":…}`.
         Planung => "planung",
+        /// Die offenen Einsatzvorschläge der Organisation haben sich geändert (LLH-1192); nur an
+        /// die Anlegeberechtigten ([`OrgEmpfaenger::Anleger`]). Leere Nutzlast.
+        Einsatzvorschlaege => "einsatzvorschlaege",
     }
 }
 
@@ -65,6 +68,9 @@ pub enum OrgEmpfaenger {
     /// Wer in der Organisation planen darf (`planung::zugriff::darf_planen`): Planungen sind
     /// kein Katalog, `stammdaten` erreichte jeden der Organisation.
     Planer,
+    /// Wer in der Organisation Einsätze anlegen darf (`Benutzer::darf_einsatz_anlegen`):
+    /// Einsatzvorschläge (LLH-1192).
+    Anleger,
 }
 
 /// Eine Nachricht im Org-Kanal. `org_id` ist die Organisation des Katalogs bzw. des Einsatzes.
@@ -97,6 +103,8 @@ pub struct OrgAbonnent {
     pub org_weiter_leser: bool,
     /// Darf in der eigenen Organisation planen (`planung::zugriff::darf_planen`).
     pub planer: bool,
+    /// Darf in der eigenen Organisation Einsätze anlegen (LLH-1192).
+    pub anleger: bool,
 }
 
 impl OrgAbonnent {
@@ -106,6 +114,7 @@ impl OrgAbonnent {
             org_id: benutzer.org_id,
             org_weiter_leser: benutzer.darf_fremdeinsatz_lesen(benutzer.org_id),
             planer: crate::planung::zugriff::darf_planen(benutzer),
+            anleger: benutzer.darf_einsatz_anlegen(),
         }
     }
 
@@ -119,6 +128,7 @@ impl OrgAbonnent {
             }
             OrgEmpfaenger::Benutzer { benutzer_ids } => benutzer_ids.contains(&self.benutzer_id),
             OrgEmpfaenger::Planer => self.planer && self.org_id == n.org_id,
+            OrgEmpfaenger::Anleger => self.anleger && self.org_id == n.org_id,
         }
     }
 }
@@ -214,6 +224,7 @@ mod tests {
             org_id,
             org_weiter_leser: org_weit || ist_admin,
             planer: org_weit || ist_admin,
+            anleger: org_weit || ist_admin,
         }
     }
 
@@ -238,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    fn vier_ereignisse_mit_festen_wire_namen() {
+    fn fuenf_ereignisse_mit_festen_wire_namen() {
         let wire: Vec<&str> = OrgLiveEvent::ALLE.iter().map(|e| e.as_str()).collect();
         assert_eq!(
             wire,
@@ -246,7 +257,8 @@ mod tests {
                 "einsatzliste",
                 "stammdaten",
                 "org_benachrichtigung",
-                "planung"
+                "planung",
+                "einsatzvorschlaege"
             ]
         );
     }

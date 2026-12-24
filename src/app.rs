@@ -651,6 +651,19 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::ios_push::abmelden_mit_nachweis)
                 .layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
         )
+        // Android-Meldungen bei geschlossener App (LLH-2633): `unregister` und `live` sind
+        // öffentlich (kein `CurrentUser`); das Gerät weist sich mit seinem Geheimnis aus.
+        .route("/api/android-push", get(routes::android_push::stand))
+        .route(
+            "/api/android-push/registration",
+            put(routes::android_push::anmelden).delete(routes::android_push::abmelden),
+        )
+        .route(
+            "/api/android-push/unregister",
+            post(routes::android_push::abmelden_mit_geheimnis)
+                .layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
+        )
+        .route("/api/android-push/live", get(routes::android_push::live))
         .route("/api/incidents", get(routes::einsatz::liste))
         .route("/api/incidents", post(routes::einsatz::anlegen))
         .route(
@@ -1408,6 +1421,24 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::meldung::auftrag_erteilen)
                 .put(routes::meldung::auftrag_verknuepfen)
                 .delete(routes::meldung::auftrag_loesen),
+        )
+        // Einsatzvorschläge aus Alarmmeldungen (LLH-1192): Liste, Einzelansicht, Verknüpfen,
+        // Verwerfen; angenommen wird über `POST /api/incidents` mit `einsatzvorschlag_id`.
+        .route(
+            "/api/incident-suggestions",
+            get(routes::einsatzvorschlag::liste),
+        )
+        .route(
+            "/api/incident-suggestions/{id}",
+            get(routes::einsatzvorschlag::einzeln),
+        )
+        .route(
+            "/api/incident-suggestions/{id}/link",
+            post(routes::einsatzvorschlag::verknuepfen),
+        )
+        .route(
+            "/api/incident-suggestions/{id}/discard",
+            post(routes::einsatzvorschlag::verwerfen),
         )
         // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen;
         // Sammelverwerfen je Zugang (LLH-2180).
@@ -2677,6 +2708,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/admin/intake-credentials/{id}/revoke",
             post(routes::einwurf_zugaenge::widerrufen),
+        )
+        .route(
+            "/api/admin/intake-credentials/{id}",
+            patch(routes::einwurf_zugaenge::aendern),
+        )
+        .route(
+            "/api/admin/intake-credentials/{id}/test-alarm",
+            post(routes::einwurf_zugaenge::probealarm),
         )
         // LLH-1496: Abruf des Lagebilds für Externe. Kein `CurrentUser`, nur der Schlüssel aus
         // dem Link (`lagebild_extern::LagebildZugriff`), IP-Sperre wie die Gerätekopplung.

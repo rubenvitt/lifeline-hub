@@ -642,7 +642,7 @@ export interface components {
          *     [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "archiv_umgeschluesselt" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "instanz_identitaet_erneuert" | "konto_verknuepft" | "konto_umbenannt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "archiv_umgeschluesselt" | "einsatzvorschlag_angenommen" | "einsatzvorschlag_verknuepft" | "einsatzvorschlag_verworfen" | "einwurf_zugang_freigabe_vermerkt" | "einwurf_zugang_freigabe_entfernt" | "einwurf_zugang_profil_geaendert" | "einwurf_zugang_probealarm" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "instanz_identitaet_erneuert" | "konto_verknuepft" | "konto_umbenannt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -690,6 +690,11 @@ export interface components {
          * @enum {string}
          */
         AlarmAntwort: "coming" | "coming_in" | "not_coming";
+        /**
+         * @description Art einer Meldung (`kind` der Normalform).
+         * @enum {string}
+         */
+        AlarmArt: "neu" | "nachtrag" | "abbruch" | "abschluss";
         /** @description Antwort auf das Auslösen. */
         AlarmAusgeloest: {
             /** @description Geräte, an die der Alarm ging. */
@@ -698,6 +703,20 @@ export interface components {
             id: number;
             /** @description Davon erreichbar. */
             reachable: number;
+        };
+        /**
+         * @description Was aus einer Meldung wurde (`alarmmeldung.deutung`, Design-Doc D3). Die Antwort des
+         *     Einwurfs verrät es nicht; „Anbindungen“ zeigt es je Zugang.
+         * @enum {string}
+         */
+        AlarmDeutung: "vorschlag" | "beendet" | "ohne_freigabe" | "ungedeutet" | "ohne_vorschlag" | "veraltet" | "frueher" | "nach_entscheidung";
+        /** @description Ein alarmiertes Einsatzmittel. Ein Abgleich mit den Fahrzeugen der Org folgt später. */
+        AlarmEinsatzmittel: {
+            fms?: string | null;
+            funkrufname?: string | null;
+            issi?: string | null;
+            opta?: string | null;
+            ric?: string | null;
         };
         /** @description Ein Empfänger in der Übersicht der Leitung. */
         AlarmEmpfaengerAnzeige: {
@@ -729,12 +748,30 @@ export interface components {
             response: components["schemas"]["AlarmAntwort"] | null;
             seen_at: string | null;
         };
+        /** @description Der Einsatzort, wie der Absender ihn nennt. */
+        AlarmOrt: {
+            gemeinde?: string | null;
+            hausnummer?: string | null;
+            plz?: string | null;
+            strasse?: string | null;
+            text?: string | null;
+        };
+        /**
+         * @description Wie ein Absender seine Meldung schickt; je Einwurf-Zugang eingestellt.
+         * @enum {string}
+         */
+        AlarmProfil: "normalform" | "boswatch" | "fireboard" | "fe2";
         /**
          * @description Eine Quelle der Alarmzeile, benannt wie in `AlarmQuellen` (`lage/alarmZeile.ts`). Für
          *     [`LagemonitorAlarm::ausgeblendet`] (LLH-1964).
          * @enum {string}
          */
         AlarmQuelle: "meldungen" | "auftraege" | "erinnerungen" | "nachforderungen" | "vermisst" | "kritisch" | "rueckmeldung" | "ausfall" | "dienst";
+        /** @description Ein freies Feld des Absenders (Fireboard `customData`, FE2 `custom`). */
+        AlarmZusatz: {
+            bezeichnung: string;
+            wert: string;
+        };
         /** @description Letzte Ablehnung einer Anfrage eines Zugangs (design.md D6). */
         AnbindungAblehnung: {
             /**
@@ -832,6 +869,17 @@ export interface components {
              */
             nur_meldungen_hinweis?: string | null;
             zugaenge: components["schemas"]["AnbindungAnzeige"][];
+        };
+        /** @description Stand der Android-Meldungen für dieses Gerät. */
+        AndroidPushStand: {
+            /** @description Die Anmeldung hängt an der Sitzung dieser Anfrage; nur dann nimmt ein Logout sie mit. */
+            an_dieser_sitzung: boolean;
+            /** @description Dieses Gerät ist für den angemeldeten Nutzer angemeldet. */
+            angemeldet: boolean;
+            /** @description Die Anmeldung zeigt Absender und Wortlaut; ohne Anmeldung `false`. */
+            inhalt: boolean;
+            /** @description Die stummen Eingangsarten dieses Geräts, in Katalogreihenfolge; ohne Anmeldung leer. */
+            stumm: components["schemas"]["BenachrichtigungArt"][];
         };
         /**
          * @description Öffentliche Darstellung eines Anhangs — ohne die Bytes (`daten`), die nur
@@ -1789,17 +1837,17 @@ export interface components {
         /**
          * @description Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
          *     fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0477_einsatz_archiviert.sql`)
+         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0481_einsatzvorschlag.sql`)
          *     spiegelt `ALLE`.
          * @enum {string}
          */
-        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "plan_wechsel_faellig" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "dienst_zu_lang" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "nachforderung_ueberfaellig" | "gefahr" | "gefahr_verschaerft" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "kopplung_laeuft_ab" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok" | "aufbewahrung_ohne_frist" | "einsatzleitung_notweg" | "bruchstelle_offen" | "einsatz_archiviert";
+        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "plan_wechsel_faellig" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "dienst_zu_lang" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "nachforderung_ueberfaellig" | "gefahr" | "gefahr_verschaerft" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "kopplung_laeuft_ab" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok" | "aufbewahrung_ohne_frist" | "einsatzleitung_notweg" | "bruchstelle_offen" | "einsatz_archiviert" | "einsatzvorschlag";
         /**
          * @description Wozu eine Benachrichtigung gehört. Der Bezug bestimmt das Modul, das ein Empfänger sehen
          *     muss ([`BenachrichtigungBezugTyp::modul`]), den Sprungpfad und die Detailzeile ([`text`]).
          * @enum {string}
          */
-        BenachrichtigungBezugTyp: "einsatz" | "meldung" | "lage_uebernahme" | "auftrag" | "auftrag_empfaenger" | "befehl" | "lagebericht" | "erinnerung" | "abloesung" | "abloeser_alarmiert" | "abloeser_eingetroffen" | "abloeser_br_eingetroffen" | "abloeser_abgerufen" | "abloeser_entfallen" | "abloeser_alarmierung_gestrichen" | "abloeser_eintreffen_gestrichen" | "abloeser_wiederhergestellt" | "schichtplan_wechsel" | "lagebesprechung" | "nachforderung" | "nachforderung_angefordert" | "nachforderung_zugesagt" | "nachforderung_unterwegs" | "nachforderung_eingetroffen" | "nachforderung_abgelehnt" | "gefahrengebiet" | "person" | "einheit" | "fahrzeug" | "chat_nachricht" | "geraet_kopplung" | "adapter";
+        BenachrichtigungBezugTyp: "einsatz" | "meldung" | "lage_uebernahme" | "auftrag" | "auftrag_empfaenger" | "befehl" | "lagebericht" | "erinnerung" | "abloesung" | "abloeser_alarmiert" | "abloeser_eingetroffen" | "abloeser_br_eingetroffen" | "abloeser_abgerufen" | "abloeser_entfallen" | "abloeser_alarmierung_gestrichen" | "abloeser_eintreffen_gestrichen" | "abloeser_wiederhergestellt" | "schichtplan_wechsel" | "lagebesprechung" | "nachforderung" | "nachforderung_angefordert" | "nachforderung_zugesagt" | "nachforderung_unterwegs" | "nachforderung_eingetroffen" | "nachforderung_abgelehnt" | "gefahrengebiet" | "person" | "einheit" | "fahrzeug" | "chat_nachricht" | "geraet_kopplung" | "adapter" | "einsatzvorschlag";
         /**
          * @description Nutzlast des Live-Ereignisses `benachrichtigung` (Einsatz-Strom) und
          *     `org_benachrichtigung` (Org-Kanal). Nur Kennungen und Kataloge (F01): den Text holt der
@@ -3813,6 +3861,91 @@ export interface components {
             ende_art?: components["schemas"]["ZeitachseArt"] | null;
             ende_at?: string | null;
         };
+        /**
+         * @description Ein Einsatzvorschlag, wie die Oberfläche ihn liest. Die Felder der Meldung heißen wie in der
+         *     Normalform; Rohdaten stehen nie darin.
+         */
+        Einsatzvorschlag: {
+            /** @description Alarmzeit laut Absender (UTC). */
+            alarmiert_at?: string | null;
+            closed_at?: string | null;
+            created_at: string;
+            decided_at?: string | null;
+            decided_by?: string | null;
+            einsatzmittel: components["schemas"]["AlarmEinsatzmittel"][];
+            einsatznummer?: string | null;
+            ended_by?: components["schemas"]["AlarmArt"] | null;
+            external_id?: string | null;
+            /** @description Eine Meldung entsprach einer früheren und wurde nicht übernommen. */
+            hint_earlier: boolean;
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description Der angelegte oder verknüpfte Einsatz.
+             */
+            incident_id?: number | null;
+            is_test: boolean;
+            last_message_at: string;
+            /** Format: double */
+            lat?: number | null;
+            /** Format: double */
+            lon?: number | null;
+            meldebild?: string | null;
+            meldender_name?: string | null;
+            meldender_telefon?: string | null;
+            meldung?: string | null;
+            /** Format: int64 */
+            message_count: number;
+            ort: components["schemas"]["AlarmOrt"];
+            /** @description Der Ort als eine Zeile für das Feld „Einsatzort“. */
+            ort_zeile?: string | null;
+            /**
+             * Format: int64
+             * @description „Möglicherweise derselbe Alarm“: ein anderer offener Vorschlag.
+             */
+            similar_id?: number | null;
+            source: components["schemas"]["EinsatzvorschlagQuelle"];
+            state: components["schemas"]["EinsatzvorschlagZustand"];
+            stichwort?: string | null;
+            zusatz: components["schemas"]["AlarmZusatz"][];
+        };
+        /** @description Ein Vorschlag mit dem Verlauf seiner Meldungen (ohne deren Inhalt). */
+        EinsatzvorschlagDetail: {
+            verlauf: components["schemas"]["EinsatzvorschlagVerlaufEintrag"][];
+            vorschlag: components["schemas"]["Einsatzvorschlag"];
+        };
+        /** @description Die offenen Einsatzvorschläge der Org, jüngste Meldung zuerst. */
+        EinsatzvorschlagListe: {
+            items: components["schemas"]["Einsatzvorschlag"][];
+        };
+        /** @description Woher ein Vorschlag kam. */
+        EinsatzvorschlagQuelle: {
+            access_id: string;
+            kind: components["schemas"]["EinsatzvorschlagQuelleArt"];
+            name: string;
+            profile: components["schemas"]["AlarmProfil"];
+        };
+        /**
+         * @description Woher ein Vorschlag stammt.
+         * @enum {string}
+         */
+        EinsatzvorschlagQuelleArt: "einwurf" | "maschine" | "probe";
+        /** @description Eine Meldung im Verlauf eines Vorschlags, ohne Inhalt. */
+        EinsatzvorschlagVerlaufEintrag: {
+            deutung?: components["schemas"]["AlarmDeutung"] | null;
+            received_at: string;
+            /**
+             * Format: int64
+             * @description So oft kam dieselbe Meldung erneut.
+             */
+            repeated: number;
+        };
+        /**
+         * @description Zustand eines Vorschlags, wie die Lesewege ihn melden (`abgelaufen` abgeleitet).
+         * @enum {string}
+         */
+        EinsatzvorschlagZustand: "offen" | "abgelaufen" | "angenommen" | "verknuepft" | "verworfen" | "beendet";
         /** @description API-Darstellung der Einstellungen (`fachebenen_sichtbar` als Objekt). */
         EinstellungenAnzeige: {
             auftrag_nummer_eingefroren: boolean;
@@ -3933,6 +4066,16 @@ export interface components {
          * @enum {string}
          */
         EintreffenZeitachse: "geschrieben" | "ausgelassen" | "keine";
+        /** @description Freigabe des Aufgabenträgers für die Übernahme von Alarmen (G2 des Schnittstellen-Ausbaus). */
+        EinwurfFreigabe: {
+            /** @description Datum der Freigabe (`YYYY-MM-DD`). */
+            am: string;
+            /** @description Wer freigegeben hat (Stelle, nicht Person), etwa „Leitstelle Musterkreis“. */
+            stelle: string;
+            vermerkt_at: string;
+            /** @description Anzeigename des Admins, der sie vermerkt hat. */
+            vermerkt_von_name?: string | null;
+        };
         /**
          * @description Über welchen Weg Einwürfe diese Instanz erreichen; die Seite „Anbindungen“ warnt bei
          *     `http` und `keiner`.
@@ -3956,11 +4099,16 @@ export interface components {
         /** @description Ein Einwurf-Zugang, wie die Seite „Anbindungen“ ihn zeigt. Ohne Schlüssel. */
         EinwurfZugangAnzeige: {
             angelegt_at: string;
+            freigabe?: components["schemas"]["EinwurfFreigabe"] | null;
             gueltig_bis?: string | null;
             id: string;
             /** @description „gültig bis“ ist verstrichen; der Zugang verhält sich wie widerrufen. */
             is_abgelaufen: boolean;
+            letzte_deutung?: components["schemas"]["AlarmDeutung"] | null;
+            letzte_meldung_at?: string | null;
             name: string;
+            /** @description Wie der Absender Alarmmeldungen schickt (LLH-1192); bei Positionen ohne Bedeutung. */
+            profil: components["schemas"]["AlarmProfil"];
             schluessel_gewechselt_at?: string | null;
             /** @description Der Zweck: `alarmmeldungen:write` oder `positionen:write`. */
             scope: components["schemas"]["Scope"];
@@ -8258,7 +8406,7 @@ export interface components {
          *     `ORG_STREAM_EVENTS` (`api/queryKeys.ts`) auf die globalen Query-Keys ab.
          * @enum {string}
          */
-        OrgLiveEvent: "einsatzliste" | "stammdaten" | "org_benachrichtigung" | "planung";
+        OrgLiveEvent: "einsatzliste" | "stammdaten" | "org_benachrichtigung" | "planung" | "einsatzvorschlaege";
         /** @description Metadaten des Logos ohne Bytes — hängen als `logo` an der `OrganisationAnzeige`. */
         OrgLogoAnzeige: {
             geaendert_at: string;

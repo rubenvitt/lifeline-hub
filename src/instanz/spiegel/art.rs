@@ -184,6 +184,10 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
         "Vorschläge von Fremdsystemen hängen an der Instanz des Zugangs (LLH-2112)",
     ),
     (
+        "einsatzvorschlag",
+        "Einsatzvorschläge aus Alarmmeldungen hängen an der Instanz des Zugangs; Annahme und Verknüpfung stehen über das ETB im Spiegel (LLH-1192)",
+    ),
+    (
         "ausgang_teil",
         "Gesendete Teile eines Versands gehören zur Zustellung der Instanz mit Anbindung, wie `ausgang`",
     ),

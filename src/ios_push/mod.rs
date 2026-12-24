@@ -527,7 +527,10 @@ fn umgebung(wert: &str) -> Option<Umgebung> {
 
 /// Die aktiven Personenkonten unter `ids` (ohne Gerätekonten), wie die Empfängerauflösung sie
 /// liest.
-async fn personen(pool: &SqlitePool, ids: &[i64]) -> Result<HashMap<i64, Benutzer>, sqlx::Error> {
+pub(crate) async fn personen(
+    pool: &SqlitePool,
+    ids: &[i64],
+) -> Result<HashMap<i64, Benutzer>, sqlx::Error> {
     let liste = serde_json::to_string(ids).expect("ID-Liste serialisierbar");
     let konten = sqlx::query_as::<_, Benutzer>(
         "SELECT b.id, b.org_id, b.anzeigename, b.benutzername, b.passwort_hash, \

@@ -69,6 +69,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::EinsatzleitungNotweg => "Weitere Einsatzverwaltung im Notweg bestimmt",
         BenachrichtigungArt::BruchstelleOffen => "Änderungen nicht übernommen",
         BenachrichtigungArt::EinsatzArchiviert => "Einsatz archiviert",
+        BenachrichtigungArt::Einsatzvorschlag => "Neuer Einsatzvorschlag",
     }
 }
 
@@ -122,6 +123,8 @@ pub const fn detail_quelle(typ: BenachrichtigungBezugTyp) -> Option<(&'static st
         // Kein Einsatzobjekt: die Detailzeile bildet `benachrichtigung::adapter` aus der
         // Adapterzeile (LLH-2026).
         BenachrichtigungBezugTyp::Adapter => None,
+        // Kein Einsatzobjekt: Detailzeile und Pfad bildet `benachrichtigung::einsatzvorschlag`.
+        BenachrichtigungBezugTyp::Einsatzvorschlag => None,
     }
 }
 
@@ -443,6 +446,8 @@ pub fn pfad(einsatz_id: i64, bezug: Bezug) -> String {
         BenachrichtigungBezugTyp::ChatNachricht => format!("{basis}/chat"),
         // Eine Adapterzeile hat keinen Einsatz; ihren Pfad bildet `benachrichtigung::adapter`.
         BenachrichtigungBezugTyp::Adapter => basis,
+        // Kein Einsatz; den Pfad bildet `benachrichtigung::einsatzvorschlag`.
+        BenachrichtigungBezugTyp::Einsatzvorschlag => basis,
     }
 }
 

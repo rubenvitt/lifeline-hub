@@ -1280,6 +1280,8 @@ export const GLOBAL_KEYS = {
   anbindungWebhookVersuche: 'anbindung-webhook-versuche',
   // Einwurf-Zugänge für Absender ohne Signatur (LLH-1654), Verwaltung auf derselben Seite.
   einwurfZugaenge: 'einwurf-zugaenge',
+  // Einsatzvorschläge aus Alarmmeldungen (LLH-1192): Band über den Kacheln auf „Einsätze“.
+  einsatzvorschlaege: 'einsatzvorschlaege',
   // Helfergeräte der Org (Helfer-App): Liste samt Menüzahl und Stand des Org-QR, Verwaltung.
   helferGeraete: 'helfer-geraete',
   helferGeraeteOrgQr: 'helfer-geraete-org-qr',
@@ -1448,6 +1450,8 @@ export const globalKeys = {
   anbindungWebhookVersuche: (zugangId: string) =>
     [GLOBAL_KEYS.anbindungWebhookVersuche, zugangId] as const,
   einwurfZugaenge: () => [GLOBAL_KEYS.einwurfZugaenge] as const,
+  einsatzvorschlaege: () => [GLOBAL_KEYS.einsatzvorschlaege] as const,
+  einsatzvorschlag: (id: number) => [GLOBAL_KEYS.einsatzvorschlaege, id] as const,
   helferGeraete: () => [GLOBAL_KEYS.helferGeraete] as const,
   helferGeraeteOrgQr: () => [GLOBAL_KEYS.helferGeraeteOrgQr] as const,
   helferGruppen: () => [GLOBAL_KEYS.helferGruppen] as const,
@@ -1658,6 +1662,8 @@ export const ORG_STREAM_EVENTS = {
   // Vorplanung (LLH-1585): Liste und jede Planung, nur an die Planer der Organisation. Die
   // Demo-Übersicht zählt Planungen mit.
   planung: [GLOBAL_KEYS.planungen, GLOBAL_KEYS.demoDaten],
+  // Einsatzvorschläge (LLH-1192): Liste und jeder Vorschlag, nur an die Anlegeberechtigten.
+  einsatzvorschlaege: [GLOBAL_KEYS.einsatzvorschlaege],
   stammdaten: [
     GLOBAL_KEYS.personal,
     GLOBAL_KEYS.personalStatus,

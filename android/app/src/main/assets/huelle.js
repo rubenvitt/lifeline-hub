@@ -15,6 +15,11 @@
 // Befehle (Wire-Namen englisch, danach fest): `sign_in_with_browser`, `show_notification`
 // `{ title, body }`, `print`, `download_blob` `{ name, data }` (`data` ist Base64), `haptics`
 // `{ kind }` (ohne Antwort). Es gibt kein `set_app_badge`: Android kennt kein Badge-Zahlenfeld.
+// Meldungen bei geschlossener App (LLH-2633) für den aktiven Server: `background_register` (Antwort
+// `{ registration_id, secret }`, Fehler `denied` oder `unavailable`; fragt nach der Freigabe),
+// `background_start` (nach der Anmeldung am Server), `background_unregister`, `background_state`
+// (Antwort `{ permission: granted|denied|undetermined, registration_id?, active,
+// battery_optimized }`) und `background_battery_settings`.
 //
 // Ohne `window.lifeline` (Browser, andere Hüllen) tut das Skript nichts.
 (() => {
@@ -83,6 +88,13 @@
     benachrichtigungZeigen: (titel, text) =>
       frage('show_notification', { title: titel, body: text ?? null }),
     haptics,
+    // Meldungen bei geschlossener App über den Dauerdienst der App (LLH-2633).
+    hintergrund: true,
+    hintergrundAnmelden: () => frage('background_register', {}),
+    hintergrundStarten: () => frage('background_start', {}),
+    hintergrundAbmelden: () => frage('background_unregister', {}),
+    hintergrundStand: () => frage('background_state', {}),
+    hintergrundAkku: () => frage('background_battery_settings', {}),
   });
 
   // `window.print()` tut im WebView einer App nichts; die Hülle druckt über den Druckdienst des
