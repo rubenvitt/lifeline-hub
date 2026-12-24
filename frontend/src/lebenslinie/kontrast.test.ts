@@ -8,7 +8,7 @@ import { quellwurzel } from '../test/ratsche';
 /**
  * Kontrasttabelle und Maße der Lebenslinie (Spec
  * `docs/superpowers/specs/2026-12-23-lebenslinie-design-system-design.md`, Regeln 6, 23 und 24;
- * ADR-0195), gerechnet aus `grund.css`: Text ≥ 7:1, nachts ≥ 5:1, der Rahmen von Taste, Feld und
+ * ADR-0196), gerechnet aus `grund.css`: Text ≥ 7:1, nachts ≥ 5:1, der Rahmen von Taste, Feld und
  * Wahl ≥ 3:1. Gelesen wird über `node:fs`, Vitest liefert CSS sonst leer (`css: false`).
  */
 

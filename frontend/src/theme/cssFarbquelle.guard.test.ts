@@ -6,7 +6,7 @@ import { ohneKommentare } from '../test/ohneKommentare';
 /**
  * CSS-Farbquelle (LFH-698, Spec `css-farbquelle`): **kein Farbliteral in handgeschriebenem CSS
  * außer in den Farbquellen.** Das ist `theme/rollen.css` (`var(--lfh-*)`) und im Ordner
- * `lebenslinie/` dessen `grund.css` (`var(--ll-*)`, ADR-0195). Gate 5 sucht nur nach
+ * `lebenslinie/` dessen `grund.css` (`var(--ll-*)`, ADR-0196). Gate 5 sucht nur nach
  * kopierten A0-Rollenwerten; ein frei erfundener Wert wie das alte Deeplink-Gelb (`#fffbe6`)
  * rutschte an ihm vorbei. Dieser Guard schließt die Lücke für CSS, TSX bleibt bei Gate 5.
  *
@@ -33,7 +33,7 @@ const SRC = (() => {
 /** Die eine Rollenquelle für handgeschriebenes CSS. */
 const ROLLENQUELLE = 'theme/rollen.css';
 
-/** Die eine Quelle der Lebenslinie, gehalten von `lebenslinie/kontrast.test.ts` (ADR-0195). */
+/** Die eine Quelle der Lebenslinie, gehalten von `lebenslinie/kontrast.test.ts` (ADR-0196). */
 const LEBENSLINIE_QUELLE = 'lebenslinie/grund.css';
 
 /**

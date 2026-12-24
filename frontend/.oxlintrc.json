@@ -131,7 +131,7 @@
       }
     },
     {
-      // Lebenslinie: antd nur in `bausteine/` (ADR-0195, `src/lebenslinie/AGENTS.md`; alles
+      // Lebenslinie: antd nur in `bausteine/` (ADR-0196, `src/lebenslinie/AGENTS.md`; alles
       // Weitere hält `src/lebenslinie/grenze.guard.test.ts`). Ein Override ersetzt die Regel oben
       // ganz, das Verbot schließt `Select` und `Tag` ein.
       "files": ["src/lebenslinie/**/*.{ts,tsx}"],

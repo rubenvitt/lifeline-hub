@@ -91,7 +91,7 @@ Einzeltests: Frontend in `frontend/` mit `mise exec -- pnpm exec vitest run <dat
 
 ### Aufgabe 1: Eine Quelle für Farbe, Schrift und Maß
 
-**Dateien:** neu `docs/architektur/entscheidungen/ADR-0195-lebenslinie-gilt-im-eigenen-ordner.md`
+**Dateien:** neu `docs/architektur/entscheidungen/ADR-0196-lebenslinie-gilt-im-eigenen-ordner.md`
 (Nummer vorher prüfen), `frontend/src/lebenslinie/grund.css`, `frontend/src/lebenslinie/AGENTS.md`,
 `frontend/src/lebenslinie/kontrast.test.ts`; ändern: `theme/cssFarbquelle.guard.test.ts`,
 `theme/schriftgroesse.guard.test.ts`, `theme/abstandsraster.guard.test.ts` (je ein begründeter Eintrag nur

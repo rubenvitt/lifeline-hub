@@ -1,4 +1,4 @@
-/* Lebenslinie: die eine Quelle für Farbe, Schrift und Maß im Ordner `lebenslinie/` (ADR-0195).
+/* Lebenslinie: die eine Quelle für Farbe, Schrift und Maß im Ordner `lebenslinie/` (ADR-0196).
    Werte aus dem Prototyp `docs/design/2026-12-23-neues-design-system/app.css`, Abschnitte 1 bis 3;
    nachgezogen sind `bedien` am Tag und `rottext` in jedem Licht, damit sie auch auf `hoch` und
    `wahl` lesbar bleiben. `kontrast.test.ts` hält Kontrast und Maße.

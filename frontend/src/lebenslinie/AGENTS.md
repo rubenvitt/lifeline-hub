@@ -3,14 +3,14 @@
 Gilt für `frontend/src/lebenslinie/`, das neue Design System neben dem alten. Maßgeblich ist die
 Spec `docs/superpowers/specs/2026-12-23-lebenslinie-design-system-design.md` (Regeln in Abschnitt 4,
 aufgelöste Widersprüche in Abschnitt 6). Wo sie der Gestaltungssprache, der UI-Form oder der
-Bedien-Leitlinie in `frontend/AGENTS.md` oder einer der in ADR-0195 genannten ADRs widerspricht,
+Bedien-Leitlinie in `frontend/AGENTS.md` oder einer der in ADR-0196 genannten ADRs widerspricht,
 geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 
 - **Wurzel `ll`:** Eine Fläche trägt `class="ll"`, `data-licht="tag|daemmerung|nacht"` und
   `data-hand="maus|hand|handschuh"` am selben Element. Einen Vorgabewert gibt es nicht. Was außerhalb
   der Wurzel in den Baum kommt (Portal), braucht alle drei selbst.
 - **Der Outlet alter Seiten liegt nicht innerhalb von `.ll`:** `.ll` vererbt Farbe und Schrift, und
-  eine alte Seite darin sähe anders aus als heute (ADR-0195). Der Rahmen setzt die Wurzel an seine
+  eine alte Seite darin sähe anders aus als heute (ADR-0196). Der Rahmen setzt die Wurzel an seine
   eigenen Teile und an neue Seiten.
 - **Eine Quelle:** Farben, Schriftstufen und Maße stehen nur in `grund.css`. Ein neuer Farbwert
   gehört in alle drei Lichter, und seine Paarung aus Schrift und Grund in die Tabelle von

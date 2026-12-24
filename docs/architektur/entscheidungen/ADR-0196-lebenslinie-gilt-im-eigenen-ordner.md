@@ -1,5 +1,5 @@
 ---
-id: ADR-0195
+id: ADR-0196
 titel: Das Design System Lebenslinie gilt im eigenen Ordner und geht dort den alten Gestaltungs-ADRs vor
 status: akzeptiert
 datum: 2026-12-24
@@ -11,7 +11,7 @@ herleitung:
   - Zunder LLH-2661 (Entwurf und Plan freigegeben von Ruben am 24.12.2026)
 ---
 
-# ADR-0195: Das Design System Lebenslinie gilt im eigenen Ordner und geht dort den alten Gestaltungs-ADRs vor
+# ADR-0196: Das Design System Lebenslinie gilt im eigenen Ordner und geht dort den alten Gestaltungs-ADRs vor
 
 ## Regeln
 
