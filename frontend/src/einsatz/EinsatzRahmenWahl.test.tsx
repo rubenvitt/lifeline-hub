@@ -206,6 +206,26 @@ describe('Wahl des Einsatzrahmens', () => {
     expect(screen.getByLabelText('Text')).toHaveFocus();
   });
 
+  it('„Umstände“ schließt auch mit Esc am Knopf und mit Tab auf die Seite', async () => {
+    prepare(true, 'uebung');
+    renderWahl();
+    await erwarteNeu();
+    const knopf = screen.getByRole('button', { name: 'Umstände' });
+    const blatt = () => screen.queryByRole('complementary', { name: 'Umstände' });
+    await userEvent.click(knopf);
+    await userEvent.tab({ shift: true });
+    expect(knopf).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(blatt()).toBeNull();
+    expect(knopf).toHaveFocus();
+
+    await userEvent.click(knopf);
+    screen.getByRole('button', { name: 'Heller' }).focus();
+    await userEvent.tab();
+    expect(blatt()).toBeNull();
+    expect(screen.getByLabelText('Text')).toHaveFocus();
+  });
+
   it('ein gesperrtes Modul bleibt auch im neuen Rahmen zu', async () => {
     prepare(true, 'uebung');
     server.use(

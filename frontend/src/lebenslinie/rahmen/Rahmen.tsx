@@ -29,6 +29,7 @@ export default function Rahmen({ einsatzId }: { einsatzId: number }) {
   const { licht, hand } = useUmstaende();
   const umstaendeId = useId();
   const oben = useRef<HTMLDivElement>(null);
+  const umstaendeKnopf = useRef<HTMLButtonElement>(null);
   const [hasUmstaende, setHasUmstaende] = useState(false);
   useDaneben(oben, hasUmstaende, () => setHasUmstaende(false));
   useEffect(() => {
@@ -55,6 +56,7 @@ export default function Rahmen({ einsatzId }: { einsatzId: number }) {
           >
             <span className="ll-rahmen-einsatz">{kern.einsatz?.bezeichnung ?? '…'}</span>
             <Aufklapper
+              ref={umstaendeKnopf}
               offen={hasUmstaende}
               flaeche={umstaendeId}
               onUmschalten={() => setHasUmstaende((offen) => !offen)}
@@ -65,6 +67,7 @@ export default function Rahmen({ einsatzId }: { einsatzId: number }) {
           {hasUmstaende && (
             <Umstaende
               id={umstaendeId}
+              knopf={umstaendeKnopf}
               isAlteSeite={isAlteSeite}
               onSchliessen={() => setHasUmstaende(false)}
             />

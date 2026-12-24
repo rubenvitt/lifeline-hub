@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
@@ -20,7 +21,14 @@ beforeAll(() => applyLebenslinieCss('Taste', 'Wahl', 'Waehlbar', 'Akte'));
 /** Der offene Alarm kommt von außen über `useWarnsperre`, wie im Einsatzrahmen. */
 function Probe({ alarm, isAlteSeite }: { alarm: boolean; isAlteSeite: boolean }) {
   useWarnsperre(alarm);
-  return <Umstaende id="blatt" isAlteSeite={isAlteSeite} onSchliessen={vi.fn()} />;
+  return (
+    <Umstaende
+      id="blatt"
+      knopf={{ current: null }}
+      isAlteSeite={isAlteSeite}
+      onSchliessen={vi.fn()}
+    />
+  );
 }
 
 function renderBlatt({ alarm = false, isAlteSeite = false } = {}) {
@@ -213,5 +221,80 @@ describe('Helligkeit', () => {
     const gruppe = screen.getByRole('group', { name: 'Helligkeit' });
     expect(within(gruppe).getByRole('status')).toHaveTextContent('100 %');
     expect(within(gruppe).getAllByRole('button')).toHaveLength(2);
+  });
+});
+
+describe('Esc und Tab', () => {
+  function MitKnopf() {
+    const knopf = useRef<HTMLButtonElement>(null);
+    const [offen, setOffen] = useState(false);
+    return (
+      <>
+        <button type="button">davor</button>
+        <button ref={knopf} type="button" onClick={() => setOffen(true)}>
+          Öffnen
+        </button>
+        {offen && (
+          <Umstaende
+            id="blatt"
+            knopf={knopf}
+            isAlteSeite={false}
+            onSchliessen={() => setOffen(false)}
+          />
+        )}
+        <button type="button">danach</button>
+      </>
+    );
+  }
+
+  /** Offen, der Fokus steht wieder am Knopf. */
+  async function renderAmKnopf() {
+    render(<MitKnopf />, { wrapper: ThemeModeProvider });
+    await userEvent.click(taste('Öffnen'));
+    await userEvent.tab({ shift: true });
+    expect(taste('Öffnen')).toHaveFocus();
+    expect(wurzel()).toBeInTheDocument();
+  }
+
+  test('Esc am Knopf schließt, der Fokus bleibt dort', async () => {
+    await renderAmKnopf();
+    await userEvent.keyboard('{Escape}');
+    expect(wurzel()).toBeNull();
+    expect(taste('Öffnen')).toHaveFocus();
+  });
+
+  test('Tab durch das Blatt lässt es offen, Tab hinaus schließt es ohne den Fokus zu holen', async () => {
+    await renderAmKnopf();
+    for (const halt of ['Schließen', 'Dunkler', 'Heller']) {
+      while (document.activeElement !== taste(halt)) {
+        await userEvent.tab();
+        expect(wurzel()).toContainElement(document.activeElement as HTMLElement);
+      }
+    }
+    await userEvent.tab();
+    expect(wurzel()).toBeNull();
+    expect(taste('danach')).toHaveFocus();
+  });
+
+  test('Umschalt+Tab vom Knopf weg schließt', async () => {
+    await renderAmKnopf();
+    await userEvent.tab({ shift: true });
+    expect(wurzel()).toBeNull();
+    expect(taste('davor')).toHaveFocus();
+  });
+
+  test('geht der Fokus ohne Tab weg, bleibt es offen', async () => {
+    await renderAmKnopf();
+    // Nach einem Tab im Blatt nimmt ihn etwas anderes, etwa ein Fenster.
+    act(() => taste('danach').focus());
+    expect(wurzel()).toBeInTheDocument();
+    // Esc gehört dort dem, was den Fokus hat.
+    await userEvent.keyboard('{Escape}');
+    expect(wurzel()).toBeInTheDocument();
+    // Und ein Druck des Zeigers schließt erst mit dem Klick (`useDaneben`).
+    await userEvent.tab({ shift: true });
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: taste('danach') });
+    expect(taste('danach')).toHaveFocus();
+    expect(wurzel()).toBeInTheDocument();
   });
 });

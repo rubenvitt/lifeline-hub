@@ -1,6 +1,7 @@
-import { useId } from 'react';
+import { useId, useRef, type RefObject } from 'react';
 import { HELLIGKEIT_BODEN_WARNUNG, HELLIGKEIT_STUFEN } from '../../theme/helligkeit';
 import { Akte, Taste, Wahl } from '../bausteine';
+import { useBlattTasten } from './useBlattTasten';
 import { lichtImRahmen, useUmstaende, type Hand, type Licht } from './useUmstaende';
 import './Umstaende.css';
 
@@ -19,6 +20,8 @@ const HAENDE: readonly { wert: Hand; text: string }[] = [
 interface UmstaendeProps {
   /** Für `aria-controls` am Knopf, der das Blatt öffnet. */
   id: string;
+  /** Dieser Knopf: Esc an ihm schließt das Blatt, und Tab zwischen beiden lässt es offen. */
+  knopf: RefObject<HTMLElement | null>;
   isAlteSeite: boolean;
   onSchliessen: () => void;
 }
@@ -34,12 +37,15 @@ interface UmstaendeProps {
  * „Handschuh“. Es steht deshalb neben der Wurzel des Kopfs, nicht darin: Bausteine rücken unter
  * `[data-hand='maus']` ihre Möglichkeiten zusammen.
  */
-export function Umstaende({ id, isAlteSeite, onSchliessen }: UmstaendeProps) {
+export function Umstaende({ id, knopf, isAlteSeite, onSchliessen }: UmstaendeProps) {
   const lichtHinweisId = useId();
+  const blatt = useRef<HTMLDivElement>(null);
+  useBlattTasten(blatt, knopf, onSchliessen);
   const { licht, isLichtVomGeraet, hand, setLicht, setHand } = useUmstaende();
   const hasLichtHinweis = isLichtVomGeraet || isAlteSeite;
   return (
     <div
+      ref={blatt}
       id={id}
       className="ll ll-umstaende"
       data-licht={lichtImRahmen(licht, isAlteSeite)}
