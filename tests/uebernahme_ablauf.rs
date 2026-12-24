@@ -957,7 +957,7 @@ async fn migration_erledigt_den_altbestand() {
     .await
     .unwrap();
     sqlx::raw_sql(include_str!(
-        "../migrations/0488_benachrichtigung_erledigt.sql"
+        "../migrations/0489_benachrichtigung_erledigt.sql"
     ))
     .execute(&w.pool)
     .await
