@@ -1132,8 +1132,8 @@ pub fn zustellen(
 
 /// Ruft Alarme wieder, die nach dem Ende einer Übernahme noch bestehen
 /// ([`crate::uebernahme::ablauf`]): je Zeile dasselbe Ereignis wie beim ersten Mal, mit
-/// `gerufen_at`, an ihren Empfänger. Nur im offenen Browser, nicht als Push an Browser, iOS oder Android: das Telefon hat
-/// schon einmal gerufen (Entscheidung zum Plan Lebenslinie, F7).
+/// `gerufen_at`, an ihren Empfänger. Nur im offenen Browser, nicht als Push an Browser, iOS oder
+/// Android: das Telefon hat schon einmal gerufen (Entscheidung zum Plan Lebenslinie, F7).
 pub fn publish_wieder(live: &LiveHub, org_id: i64, einsatz_id: i64, zeilen: &[repo::Zeile]) {
     // Eine Nachricht je Art, nicht je Empfänger: ein Platz im Ring wie bei `melden`.
     for gleiche in zeilen.chunk_by(|a, b| a.art == b.art) {

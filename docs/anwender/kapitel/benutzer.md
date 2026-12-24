@@ -241,9 +241,9 @@ Bezieht die Organisation ihre Stammdaten aus einer Kopplung (siehe
 [Instanzkopplung](instanzkopplung.md)), trägt jedes Konto „vom Hub“ oder „nur hier“. Bei einem
 Konto vom Hub sind Name, Rollen, Deaktivieren und Reaktivieren gesperrt („Wird am Hub
 gepflegt“); ein Einmalpasswort für die Anmeldung vor Ort, das Zurücksetzen des zweiten Faktors,
-das Beenden von Anmeldungen und der Schalter „Neue Oberfläche in Übungen“ gehen weiter. Am Hub zeigt die Liste bei einem System-Admin ohne
-Passkey „Für die Anmeldung am ELW zuerst einen Passkey einrichten“: ohne Passkey kommt sein
-Passwort nicht am ELW an.
+das Beenden von Anmeldungen und der Schalter „Neue Oberfläche in Übungen“ gehen weiter. Am Hub
+zeigt die Liste bei einem System-Admin ohne Passkey „Für die Anmeldung am ELW zuerst einen Passkey
+einrichten“: ohne Passkey kommt sein Passwort nicht am ELW an.
 
 ### Neue Oberfläche in Übungen
 
