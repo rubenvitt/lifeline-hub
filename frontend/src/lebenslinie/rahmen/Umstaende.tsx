@@ -50,7 +50,7 @@ export function Umstaende({ id, isAlteSeite, onSchliessen }: UmstaendeProps) {
           <Wahl
             name="Licht"
             wert={licht}
-            abgeleitet={isLichtVomGeraet}
+            erneutWaehlbar={isLichtVomGeraet}
             optionen={LICHTER}
             onWahl={setLicht}
           />

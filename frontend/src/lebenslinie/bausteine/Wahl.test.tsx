@@ -57,10 +57,16 @@ describe('Wahl', () => {
     expect(option('Nord')).not.toBeChecked();
   });
 
-  test('ein Druck auf das Gewählte wählt nur, wenn der Wert abgeleitet ist', async () => {
+  test('ein Druck auf das Gewählte wählt nur mit `erneutWaehlbar`', async () => {
     const wahl = vi.fn();
-    const seite = (abgeleitet: boolean) => (
-      <Wahl name="Abschnitt" wert="nord" abgeleitet={abgeleitet} optionen={RAEUME} onWahl={wahl} />
+    const seite = (erneutWaehlbar: boolean) => (
+      <Wahl
+        name="Abschnitt"
+        wert="nord"
+        erneutWaehlbar={erneutWaehlbar}
+        optionen={RAEUME}
+        onWahl={wahl}
+      />
     );
     const { rerender } = render(seite(false));
     await userEvent.click(option('Nord'));
