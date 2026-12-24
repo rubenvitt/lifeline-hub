@@ -158,11 +158,14 @@ Name und Logo stehen ab dem nächsten Druck im Druckkopf ([Stammdaten](stammdate
 Der Druckkopf trägt Name und Logo der Organisation, die Dokumentart (etwa „Einsatztagebuch“,
 „Betroffenenliste“ oder „Auftrag“ mit der Kennung), den Einsatz mit Nummer und je nach Druckstück Auswahl, Umfang und Stand,
 dazu „Gedruckt von“ und „Gedruckt am“. Die Fußzeile „Seite … von …“ druckt nur ein
-Chromium-Browser (Chrome, Edge).
+Chromium-Browser (Chrome, Edge). In Firefox und Safari steht die Seitenzahl in der eigenen
+Fußzeile des Browsers: im Druckdialog „Kopf- und Fußzeilen drucken“ einschalten. Der Browser
+setzt dann auch Titel, Adresse und Datum mit auf das Blatt.
 
 Gehört das Druckstück zu einer Übung, steht neben dem Einsatz ein umrandetes „ÜBUNG“, auch
 schwarz-weiß lesbar. Chrome und Edge drucken „ÜBUNG“ zusätzlich oben auf jede Seite, auch auf
-Blätter im Querformat. Firefox und Safari zeigen es im Druckkopf der ersten Seite. Ein Anlageblatt
+Blätter im Querformat. Firefox und Safari drucken dafür am linken Rand jeder Seite einen schmalen
+Streifen mit „ÜBUNG“; der Lageplan trägt es dort nur im Druckkopf. Ein Anlageblatt
 (Bild an Lagebericht oder Befehl) trägt „ÜBUNG“ in seinem Titel, in jedem Browser. Schichtplan,
 Lageplan und eine geplante Übung tragen die Marke ebenso.
 

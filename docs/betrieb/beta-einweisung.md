@@ -88,8 +88,10 @@ Danach, in beliebiger Reihenfolge:
   [endgeraete.md](endgeraete.md) und hält sie ein: Geräteverschlüsselung, automatische
   Bildschirmsperre, Abmelden an Gemeinschaftsgeräten und den Ablauf bei Verlust. Das ist
   Voraussetzung für die Teilnahme.
-- [ ] **Belege mit Chrome oder Edge drucken:** Nur dort trägt jede Seite „Seite … von …“ und, bei
-  Übungen, „ÜBUNG“ ([Drucken und Export](../anwender/kapitel/drucken-export.md)).
+- [ ] **Seitenzahlen auf Belegen:** Chrome und Edge drucken „Seite … von …“ selbst. In Firefox und
+  Safari im Druckdialog „Kopf- und Fußzeilen drucken“ einschalten, dann setzt der Browser die
+  Seitenzahl. „ÜBUNG“ steht in jedem Browser auf jeder Seite
+  ([Drucken und Export](../anwender/kapitel/drucken-export.md)).
 
 Je nach Gerät:
 
@@ -116,7 +118,7 @@ Je nach Gerät:
 | Alarmübernahme | gibt es nicht; Alarmmeldungen über einen Einwurf liest niemand. |
 | Instanzkopplung | nicht Teil der Beta 1. |
 | Archiv | Teil der Beta 1. Geschwärzt wird erst 30 Tage nach der Archivierung; ein Archiv, das sich nicht öffnen lässt, nur bis dahin wiederherstellen. |
-| Druck | Seitenzahlen und „ÜBUNG“ auf jeder Seite nur in Chrome und Edge. |
+| Druck | Seitenzahlen druckt die App nur in Chrome und Edge; in Firefox und Safari über „Kopf- und Fußzeilen drucken“ des Browsers. |
 | Android-App | keine Meldung bei geschlossener App; erster Test auf echten Geräten. |
 | iOS-App | Start ohne Server nur aus der Ablage, siehe oben. |
 | Desktop-App Windows | Installer nicht signiert (SmartScreen). |

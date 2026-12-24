@@ -56,7 +56,12 @@ Ausgangs (Fax und Mail-Anhang) baut der Server, ADR-0110; es ersetzt keine Druck
   `uebung` mit Randfeld je Blatt (Chromium). Ein Blatt mit eigener benannter Seite `X` braucht eine
   Variante `X-uebung` mit demselben Format und Randfeld bei seinem Blatt; die Wahl steht in
   `druck.css` (Wächter `druck/uebungSeiten.guard.test.ts`). Ein Blatt ohne Druckkopf trägt
-  `DruckUebung` im Titel (Bild-Anlage).
+  `DruckUebung` im Titel (Bild-Anlage). Firefox und WebKit kennen keine Randfelder (LLH-2634):
+  dort trägt die Wurzel einer Übung links einen Streifen mit „ÜBUNG“ als Hintergrund (`repeat-y`,
+  `print-color-adjust: exact`), der über jede Seite läuft; `position: fixed` wiederholt WebKit
+  nicht. Er hängt nur unter den Weichen `-moz-appearance` / `hanging-punctuation`, nie am Lageplan
+  (Wächter in `druck/druck.test.ts`). Seitenzahlen gibt es dort nur über die Fußzeile des
+  Browsers. Belegt nur der echte Druck (Firefox über Puppeteer, WebKitGTK), wie der Umbruch.
 - **Ohne Organisation druckt nur die Hilfe** (LFH-1096): `DruckKnopf ohneOrganisation` wartet
   nicht auf Kopf und Logo und fragt `/api/organization` gar nicht (die Hilfe ist ohne Anmeldung
   offen). Jedes Druckstück einer Organisation oder eines Einsatzes bleibt beim Druckkopf. Die
