@@ -17,3 +17,5 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **CSS eines Bausteins** liegt neben ihm, Klassen mit dem Präfix `ll-`, ohne eigene Farbe und ohne
   Schriftgröße in px: Farbe über `var(--ll-*)`, Schrift über `var(--ll-t1)` bis `var(--ll-t5)`,
   Kennungen in `var(--ll-schrift-kennung)`.
+- **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie
+  über `theme/schriften.ts`; Herkunft und Größe in `assets/fonts/LIESMICH.md`.

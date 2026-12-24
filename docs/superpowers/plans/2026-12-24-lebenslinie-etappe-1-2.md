@@ -135,7 +135,7 @@ test('drei Hände tragen die Maße der Spec', () => {
 **Liefert:** `loadLebenslinieSchrift(): Promise<void>`, meldet `DINish` per FontFace-API an
 (`weight: '400 700'`, `stretch: '75% 100%'`), genau einmal je Dokument, wirft nie.
 
-- [ ] Tests: `lädt nur einmal` (zwei Aufrufe, ein `FontFace`), `scheitert still` (FontFace lehnt ab, Promise
+- [x] Tests: `lädt nur einmal` (zwei Aufrufe, ein `FontFace`), `scheitert still` (FontFace lehnt ab, Promise
   löst auf, Ersatzschrift aus `grund.css` gilt), `Startbündel meldet DINish nicht an` (`SCHRIFTSCHNITTE`
   enthält sie nicht). Rot, umsetzen, grün, Commit.
 
