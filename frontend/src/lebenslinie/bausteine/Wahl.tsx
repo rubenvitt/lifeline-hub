@@ -56,7 +56,9 @@ export function Wahl<T>({ name, wert, optionen, onWahl }: WahlProps<T>) {
     onWahl(option.wert);
   };
 
-  const moveFocus = (e: KeyboardEvent, von: number) => {
+  const handleKeyDown = (e: KeyboardEvent, von: number) => {
+    // Ein gehaltenes Enter, das den Fokus erst hierher gebracht hat, ist keine Wahl.
+    if (e.key === 'Enter' && e.repeat) e.preventDefault();
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const ziel = focusTarget(e.key, von, optionen.length);
     if (ziel === undefined) return;
@@ -95,7 +97,7 @@ export function Wahl<T>({ name, wert, optionen, onWahl }: WahlProps<T>) {
               aria-describedby={option.gesperrt ? `${id}-grund-${i}` : undefined}
               tabIndex={i === halt ? 0 : -1}
               onFocus={() => setFokus(i)}
-              onKeyDown={(e) => moveFocus(e, i)}
+              onKeyDown={(e) => handleKeyDown(e, i)}
               onClick={() => choose(option)}
             >
               {option.gesperrt && <IconSchloss />}

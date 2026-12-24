@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   setzeUngewoehnlichSperre,
   UNGEWOEHNLICH_SPERRE_MS,
 } from '../../components/ungewoehnlichRiegel';
+import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
 import { Wahl } from './Wahl';
 
 type Raum = 'nord' | 'mitte' | 'sued';
@@ -35,6 +36,7 @@ function Probe({ start = null, onWahl }: { start?: Raum | null; onWahl: (r: Raum
 
 const option = (name: string) => screen.getByRole('radio', { name });
 
+beforeAll(() => applyLebenslinieCss('Wahl'));
 afterEach(() => vi.restoreAllMocks());
 
 describe('Wahl', () => {
@@ -127,5 +129,26 @@ describe('Wahl', () => {
     await userEvent.click(option('Süd'));
     await userEvent.click(option('Nord'));
     expect(wahl.mock.calls).toEqual([['sued'], ['nord']]);
+  });
+
+  test('gehaltenes Enter, das den Fokus erst hierher bringt, wählt nicht', () => {
+    render(<Probe start="nord" onWahl={vi.fn()} />);
+    // Verhindert ist der Druck, den der Browser sonst aus der Taste macht.
+    const enter = (repeat: boolean) => {
+      const e = createEvent.keyDown(option('Süd'), { key: 'Enter', repeat });
+      fireEvent(option('Süd'), e);
+      return e.defaultPrevented;
+    };
+    expect(enter(true)).toBe(true);
+    expect(enter(false)).toBe(false);
+  });
+
+  test('ein Ziel ist so hoch, wie die Hand es braucht', () => {
+    render(
+      <LebenslinieWurzel hand="handschuh">
+        <Probe onWahl={vi.fn()} />
+      </LebenslinieWurzel>,
+    );
+    expect(getComputedStyle(option('Nord')).minHeight).toBe('72px');
   });
 });
