@@ -344,7 +344,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
     den Fokusabständen in `index.css` ausgenommen). Die Gerätehülle hat keinen. Nachweis
     `e2e/sprung-zum-inhalt.spec.ts`.
   - **Jede Rahmenebene hat eine Fehlergrenze** („Fehlergrenze je Rahmen“ und „Letztes Netz an der Wurzel“, Change `a12ms7g9-seitenzustaende`
-    D1/D2): unter `EinsatzLayout`, `AppLayout`, `AdminLayout`, `GeraeteLayout` und
+    D1/D2): unter `EinsatzRahmenWahl`, `AppLayout`, `AdminLayout`, `GeraeteLayout` und
     `GeraetEinsatzRahmen` genau eine pfadlose Kindroute mit
     `errorElement={<Fehlergrenze rahmen="…" />}` (`components/Fehlergrenze.tsx`), die alle Seiten
     des Rahmens umschließt; nie ein `errorElement` am Layout selbst, es ersetzte den Rahmen. Die

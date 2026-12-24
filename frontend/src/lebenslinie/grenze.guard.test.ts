@@ -24,6 +24,11 @@ import { lineOf, parseSource, staticText, walk, type AstNode } from '../lib/sour
  */
 const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: string }[] = [
   {
+    pfad: 'components/SprungZumInhalt',
+    namen: ['sprungzielInhalt'],
+    grund: 'Ein Sprunglink für alle Rahmen; jeder markiert sein Ziel mit derselben Marke.',
+  },
+  {
     pfad: 'components/CommandPaletteTrigger',
     namen: ['default'],
     grund: 'Die Suche bleibt, bis die Sprungpalette neu gebaut ist.',

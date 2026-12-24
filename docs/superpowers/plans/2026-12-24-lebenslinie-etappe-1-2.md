@@ -334,9 +334,9 @@ Kategorie-Gedächtnis, Rundgang und Warnsperre, unverändert. `EinsatzRahmenWahl
 Route und lädt `lebenslinie/rahmen/Rahmen` per `lazy`.
 `isNeueOberflaeche(benutzer, einsatz): boolean` = Schalter an **und** `isUebung(einsatz)`.
 
-- [ ] Zuerst nur verschieben, eigener `refactor`-Commit; `EinsatzLayout`-Tests und e2e `kopfzeile-schmal`,
+- [x] Zuerst nur verschieben, eigener `refactor`-Commit; `EinsatzLayout`-Tests und e2e `kopfzeile-schmal`,
   `rahmen-stehen-bleiben`, `rahmen-cls-dichte` ohne Änderung grün.
-- [ ] Tests der Wahl: Schalter aus → alt; an im echten Einsatz → alt; an in Übung → neu; Einsatz lädt noch →
+- [x] Tests der Wahl: Schalter aus → alt; an im echten Einsatz → alt; an in Übung → neu; Einsatz lädt noch →
   weder alt noch neu, sondern das Gerippe; Wert wechselt im Betrieb → bleibt bis zum nächsten Seitenaufruf.
   Bündelprüfung: der Startchunk enthält kein `lebenslinie/rahmen`. Rot, umsetzen, grün, Commit.
 

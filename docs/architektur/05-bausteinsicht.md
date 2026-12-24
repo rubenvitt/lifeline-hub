@@ -367,7 +367,7 @@ flowchart TB
 | `frontend/src/lib` | `sichererSpeicher`: einziger Zugang zu `localStorage` | — |
 | `frontend/src/components` | Geteilte Komponenten, Layout, Bausteine `instrument/`, Organigramm, Druckteile | — |
 | `frontend/src/theme` | Farb- und Formrollen, Hell/Dunkel, Dichte, Schriften, Statusfarben | — |
-| `frontend/src/lebenslinie` | Neues Design System „Lebenslinie“, Seite für Seite neben dem alten (ADR-0196): `grund.css` als eine Quelle für Farbe, Schrift und Maß, in der App noch nicht eingebunden ([AGENTS.md](../../frontend/src/lebenslinie/AGENTS.md)) | — |
+| `frontend/src/lebenslinie` | Neues Design System „Lebenslinie“, Seite für Seite neben dem alten (ADR-0196): `grund.css` als eine Quelle für Farbe, Schrift und Maß; der neue Einsatzrahmen in `rahmen/` kommt nur nachgeladen, gewählt von `frontend/src/einsatz/EinsatzRahmenWahl.tsx` ([AGENTS.md](../../frontend/src/lebenslinie/AGENTS.md)) | — |
 | `frontend/src/vorlauf` | Vorlauf-Skript: setzt Farbschema und Helligkeit vor dem React-Mount, statt Inline-Skript in `index.html` (LLH-2191, ADR-0127); das Vite-Plugin `vorlaufSkript()` gibt es gehasht unter `assets/` aus | `frontend/src/theme` |
 | `frontend/src/icons` | Einziger Importort für Icons (generiert aus `scripts/icons/`) | — |
 | `frontend/src/anzeige` | Anzeige-Konventionen: Zeit, Koordinaten, Stärke, Ortsfelder, Zeitpunkteingabe | `src/zeit.rs`, `src/staerke.rs` |
@@ -389,7 +389,7 @@ flowchart TB
 
 | Pfad | Zweck | Gegenstück im Backend |
 | --- | --- | --- |
-| `frontend/src/einsatz` | Einsatz-Layout, Modulregistry, Navigation, Schreibrecht, Modulsperre | `src/einsatz` |
+| `frontend/src/einsatz` | Einsatz-Layout, Wahl zwischen altem und neuem Rahmen und ihr gemeinsamer Kern (`useEinsatzRahmen.ts`), Modulregistry, Navigation, Schreibrecht, Modulsperre | `src/einsatz` |
 | `frontend/src/etb` | Zeitachse, Erfassung, Bausteine, Druck, Entwürfe ([AGENTS.md](../../frontend/src/etb/AGENTS.md)) | `src/etb`, `src/etb_baustein` |
 | `frontend/src/lage` | Nur der Fixture-Test der Zählregeln (`tests/fixtures/verdichtung/regeln.json`) | `src/einsatz/zaehler.rs` (Gegenprobe `tests/verdichtung_fixture.rs`) |
 | `frontend/src/lagemeldungen` | Zeitachse der Lagemeldungen | `src/meldung` |

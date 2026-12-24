@@ -12,6 +12,13 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Der Outlet alter Seiten liegt nicht innerhalb von `.ll`:** `.ll` vererbt Farbe und Schrift, und
   eine alte Seite darin sähe anders aus als heute (ADR-0196). Der Rahmen setzt die Wurzel an seine
   eigenen Teile und an neue Seiten.
+- **Gewählt wird außerhalb:** `einsatz/EinsatzRahmenWahl.tsx` nimmt den neuen Rahmen, wenn der
+  Schalter am Konto an ist und der Einsatz eine Übung; Geräte bleiben beim alten. Die Wahl gilt je
+  Benutzer und Einsatz bis zum nächsten Laden der Seite, sonst ginge beim Umschalten ein angefangener
+  Text verloren. Der Ordner kommt nur per `import()` herein, nie ins Startbündel (Wächter
+  `startbuendel.guard.test.ts`); lädt er nicht, übernimmt der alte Rahmen.
+- **Ein Kern für beide Rahmen:** Live-Strom, Titel, Zähler und Wächter kommen aus
+  `einsatz/useEinsatzRahmen.ts` und `einsatz/EinsatzInhalt.tsx`, je Rahmen genau einmal gerufen.
 - **Eine Quelle:** Farben, Schriftstufen und Maße stehen nur in `grund.css`. Ein neuer Farbwert
   gehört in alle drei Lichter, und seine Paarung aus Schrift und Grund in die Tabelle von
   `kontrast.test.ts`.

@@ -1,0 +1,18 @@
+/* Der Rahmen um neue und alte Seiten. `.ll-rahmen` und der Inhalt tragen die Wurzel `ll` nicht:
+   Dort steht die alte Seite auf ihrem alten Grund, deshalb die Rollen aus `theme/rollen.css`. */
+.ll-rahmen {
+  min-height: 100dvh;
+  background: var(--lfh-grund);
+}
+
+.ll-rahmen-kopf {
+  padding: var(--ll-a);
+  background: var(--ll-rahmen);
+  font-size: var(--ll-t3);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ll-rahmen-inhalt {
+  padding: var(--lfh-seiten-polsterung);
+}

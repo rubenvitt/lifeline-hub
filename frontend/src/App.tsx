@@ -153,7 +153,7 @@ import {
   defaultAdminPfad,
   ersteSektionPfad,
 } from './admin/adminNav';
-import EinsatzLayout from './einsatz/EinsatzLayout';
+import EinsatzRahmenWahl from './einsatz/EinsatzRahmenWahl';
 import DefaultModulRedirect from './einsatz/DefaultModulRedirect';
 import SeiteNichtGefunden from './einsatz/SeiteNichtGefunden';
 import ModulRedirect from './einsatz/ModulRedirect';
@@ -569,7 +569,7 @@ export const appRouten = createRoutesFromElements(
           </Route>
         </Route>
         {/* Ebene 2 — Einsatz-Workspace */}
-        <Route path="/einsaetze/:id" element={<EinsatzLayout />}>
+        <Route path="/einsaetze/:id" element={<EinsatzRahmenWahl />}>
           {/* Fehlergrenze je Rahmen (LLH-1822, D1): pfadlos, damit Kopf, Rail und Modulleiste
               stehen bleiben; ein `errorElement` am Layout selbst ersetzte den Rahmen. */}
           <Route errorElement={<Fehlergrenze rahmen="einsatz" />}>

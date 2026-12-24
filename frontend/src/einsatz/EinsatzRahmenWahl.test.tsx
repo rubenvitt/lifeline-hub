@@ -1,0 +1,312 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { Link, Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { einsatzKeys } from '../api/queryKeys';
+import { erzeugeQueryClient } from '../api/queryClient';
+import type { EinsatzAnzeige, Einsatzart } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
+import type { SitzungsBenutzer } from '../auth/identitaet';
+import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
+import { FakeEventSource } from '../test/eventSource';
+import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
+import { server } from '../test/server';
+import { renderMitProviders } from '../test/utils';
+import EinsatzRahmenWahl, { isNeueOberflaeche } from './EinsatzRahmenWahl';
+
+vi.mock('./useModulZaehler', async (original) => ({
+  ...(await original<typeof import('./useModulZaehler')>()),
+  useModulZaehler: () => ({}),
+}));
+const schrift = vi.hoisted(() => ({ load: vi.fn(() => Promise.resolve()) }));
+vi.mock('../lebenslinie/schrift', () => ({ loadLebenslinieSchrift: schrift.load }));
+
+/**
+ * Die Wahl gilt bis zum nächsten Laden der Seite und liegt deshalb im Modul, je Benutzer und
+ * Einsatz. Jeder Test ist ein eigener Benutzer und beginnt damit ohne Wahl.
+ */
+let naechsteId = 100;
+let ich: SitzungsBenutzer;
+/** Die Einsätze am Server; ein Test ändert sie im Betrieb. */
+let einsaetze: Record<number, EinsatzAnzeige>;
+let abrufe: string[];
+
+const einsatz = (id: number, einsatzart: Einsatzart): EinsatzAnzeige =>
+  einsatzFixture({ id, bezeichnung: `Einsatz ${id}`, einsatzart });
+
+function vorbereiten(neueOberflaeche: boolean, einsatzart: Einsatzart) {
+  ich = benutzerFixture({ id: naechsteId++, neue_oberflaeche: neueOberflaeche });
+  einsaetze = { 7: einsatz(7, einsatzart), 8: einsatz(8, 'realeinsatz'), 9: einsatz(9, 'uebung') };
+}
+
+beforeEach(() => {
+  schrift.load.mockClear();
+  FakeEventSource.zuruecksetzen();
+  vi.stubGlobal('EventSource', FakeEventSource);
+  abrufe = [];
+  server.use(
+    http.get('/api/auth/me', () => HttpResponse.json(ich)),
+    http.get('/api/incidents', () => HttpResponse.json(Object.values(einsaetze))),
+    http.get('/api/incidents/:id', ({ request, params }) => {
+      abrufe.push(new URL(request.url).pathname);
+      return HttpResponse.json(einsaetze[Number(params.id)]);
+    }),
+    http.get('/api/incidents/:id/module-access', ({ request }) => {
+      abrufe.push(new URL(request.url).pathname);
+      return HttpResponse.json(freigabenFixture());
+    }),
+    http.get('/api/incidents/:id/settings', () => HttpResponse.json({})),
+  );
+});
+
+/** Eine Seite mit angefangenem Text; „Benutzer neu laden“ holt `me` wie nach einer Änderung. */
+function Seite() {
+  const { aktualisiere, benutzer } = useAuth();
+  return (
+    <div data-testid="seite" data-schalter={String(benutzer?.neue_oberflaeche)}>
+      <input aria-label="Text" />
+      <button onClick={() => void aktualisiere()}>Benutzer neu laden</button>
+      {[7, 8, 9].map((id) => (
+        <Link key={id} to={`/einsaetze/${id}/etb`}>{`Zu ${id}`}</Link>
+      ))}
+      <Link to="/profil">Profil</Link>
+    </div>
+  );
+}
+
+function renderWahl(client = undefined as ReturnType<typeof erzeugeQueryClient> | undefined) {
+  return renderMitProviders(
+    <CommandPaletteProvider>
+      <Routes>
+        <Route path="/einsaetze/:id" element={<EinsatzRahmenWahl />}>
+          <Route path="etb" element={<Seite />} />
+        </Route>
+        <Route path="/einsaetze" element={<div>Einsatzliste</div>} />
+        <Route path="/profil" element={<Link to="/einsaetze/7/etb">Zurück</Link>} />
+      </Routes>
+    </CommandPaletteProvider>,
+    { route: '/einsaetze/7/etb', client },
+  );
+}
+
+const alt = () => document.querySelector('[data-lfh="rahmen-kopf"]');
+const neu = () => document.querySelector<HTMLElement>('[data-lfh="ll-rahmen-kopf"]');
+/** Live-Ströme des Einsatzes 7, ohne den der Organisation. */
+const stroeme = () => FakeEventSource.instanzen.filter((q) => q.url.includes('/incidents/7/live'));
+const klick = (name: string, rolle: 'link' | 'button' = 'link') =>
+  userEvent.click(screen.getByRole(rolle, { name }));
+
+async function erwarteAlt() {
+  expect(await screen.findByTestId('seite')).toBeInTheDocument();
+  expect(alt()).not.toBeNull();
+  expect(neu()).toBeNull();
+}
+
+async function erwarteNeu(name = 'Einsatz 7') {
+  await waitFor(() => expect(neu()).toHaveTextContent(name));
+  expect(await screen.findByTestId('seite')).toBeInTheDocument();
+  expect(alt()).toBeNull();
+}
+
+describe('isNeueOberflaeche', () => {
+  const an = benutzerFixture({ neue_oberflaeche: true });
+  const geraet = {
+    id: 1,
+    bezeichnung: 'Tablet',
+    ansicht: 'uhs-tablet',
+    einsatz_id: 7,
+    kopplung_id: 1,
+    laeuft_ab_at: '2026-12-31 00:00:00',
+  } as SitzungsBenutzer['geraet'];
+
+  it.each<[string, SitzungsBenutzer | null, Einsatzart | null, boolean]>([
+    ['Schalter an, Übung', an, 'uebung', true],
+    ['Schalter an, echter Einsatz', an, 'realeinsatz', false],
+    ['Schalter an, Sanitätsdienst', an, 'sanitaetsdienst', false],
+    ['Schalter an, Einsatz lädt', an, null, false],
+    ['Schalter aus, Übung', benutzerFixture(), 'uebung', false],
+    ['gekoppeltes Gerät, Übung', { ...an, geraet }, 'uebung', false],
+    ['nicht angemeldet', null, 'uebung', false],
+  ])('%s', (_fall, benutzer, art, erwartet) => {
+    expect(isNeueOberflaeche(benutzer, art ? einsatz(7, art) : undefined)).toBe(erwartet);
+  });
+});
+
+describe('Wahl des Einsatzrahmens', () => {
+  it('Schalter aus: der alte Rahmen steht, ohne auf den Einsatz zu warten', async () => {
+    vorbereiten(false, 'uebung');
+    server.use(http.get('/api/incidents/7', () => new Promise<never>(() => {})));
+    renderWahl();
+    await waitFor(() => expect(alt()).not.toBeNull());
+    expect(neu()).toBeNull();
+    expect(schrift.load).not.toHaveBeenCalled();
+  });
+
+  it('Schalter an im echten Einsatz: der alte Rahmen, ohne die neue Schrift', async () => {
+    vorbereiten(true, 'realeinsatz');
+    renderWahl();
+    await erwarteAlt();
+    expect(schrift.load).not.toHaveBeenCalled();
+  });
+
+  it('Schalter an in einer Übung: der neue Rahmen, die alte Seite außerhalb der Wurzel `ll`', async () => {
+    vorbereiten(true, 'uebung');
+    renderWahl();
+    await erwarteNeu();
+    expect(schrift.load).toHaveBeenCalled();
+    expect(neu()).toHaveClass('ll');
+    expect(neu()).toHaveAttribute('data-licht', 'daemmerung');
+    expect(neu()).toHaveAttribute('data-hand', 'maus');
+    expect(screen.getByTestId('seite').closest('.ll')).toBeNull();
+    expect(screen.getByTestId('seite').closest('main')).toHaveAttribute(
+      'data-lfh',
+      'sprungziel-inhalt',
+    );
+  });
+
+  it('ein gesperrtes Modul bleibt auch im neuen Rahmen zu', async () => {
+    vorbereiten(true, 'uebung');
+    server.use(
+      http.get('/api/incidents/7/module-access', () =>
+        HttpResponse.json(freigabenFixture({ etb: { zugriff: false } })),
+      ),
+    );
+    renderWahl();
+    await waitFor(() => expect(neu()).not.toBeNull());
+    expect(await screen.findByText(/nicht freigegeben|gesperrt/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('seite')).toBeNull();
+  });
+
+  it('solange der Einsatz lädt, steht das Gerippe, weder alt noch neu und ohne Live-Strom', async () => {
+    vorbereiten(true, 'uebung');
+    let antworten!: () => void;
+    const bereit = new Promise<void>((r) => (antworten = r));
+    server.use(
+      http.get('/api/incidents/7', async () => {
+        await bereit;
+        return HttpResponse.json(einsaetze[7]);
+      }),
+    );
+    renderWahl();
+    expect(await screen.findByTestId('rahmen-gerippe')).toBeInTheDocument();
+    expect(alt()).toBeNull();
+    expect(neu()).toBeNull();
+    expect(stroeme()).toHaveLength(0);
+    antworten();
+    await erwarteNeu();
+    expect(screen.queryByTestId('rahmen-gerippe')).toBeNull();
+  });
+
+  it('lädt der Einsatz nicht, steht die Sackgasse; „Erneut“ führt in den neuen Rahmen', async () => {
+    vorbereiten(true, 'uebung');
+    server.use(
+      http.get('/api/incidents/7', () => new HttpResponse(null, { status: 500 }), { once: true }),
+    );
+    renderWahl();
+    await userEvent.click(await screen.findByRole('button', { name: /erneut|wiederholen/i }));
+    await erwarteNeu();
+  });
+
+  it('eine verbogene Kennung führt auf die Einsatzliste', async () => {
+    vorbereiten(true, 'uebung');
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id" element={<EinsatzRahmenWahl />} />
+        <Route path="/einsaetze" element={<div>Einsatzliste</div>} />
+      </Routes>,
+      { route: '/einsaetze/abc' },
+    );
+    expect(await screen.findByText('Einsatzliste')).toBeInTheDocument();
+  });
+});
+
+describe('Die Wahl bleibt bis zum nächsten Laden der Seite', () => {
+  it.each([
+    { von: true, name: 'neu', erwarte: () => erwarteNeu() },
+    { von: false, name: 'alt', erwarte: () => erwarteAlt() },
+  ])(
+    '$name: der Schalter wechselt im Betrieb, der Text bleibt stehen',
+    async ({ von, erwarte }) => {
+      vorbereiten(von, 'uebung');
+      renderWahl();
+      await erwarte();
+      await userEvent.type(screen.getByLabelText('Text'), 'angefangen');
+
+      ich = { ...ich, neue_oberflaeche: !von };
+      await klick('Benutzer neu laden', 'button');
+      await waitFor(() =>
+        expect(screen.getByTestId('seite')).toHaveAttribute('data-schalter', String(!von)),
+      );
+      await erwarte();
+      expect(screen.getByLabelText('Text')).toHaveValue('angefangen');
+    },
+  );
+
+  it('das Übungskennzeichen wechselt im Betrieb: der Rahmen und der Text bleiben', async () => {
+    vorbereiten(true, 'uebung');
+    const { client } = renderWahl();
+    await erwarteNeu();
+    await userEvent.type(screen.getByLabelText('Text'), 'angefangen');
+
+    einsaetze[7] = { ...einsaetze[7], einsatzart: 'realeinsatz', bezeichnung: 'Jetzt echt' };
+    await client.invalidateQueries({ queryKey: einsatzKeys.einsatz(7) });
+    await erwarteNeu('Jetzt echt');
+    expect(screen.getByLabelText('Text')).toHaveValue('angefangen');
+  });
+
+  it('auch nach einem Weg aus dem Einsatz und zurück', async () => {
+    vorbereiten(true, 'uebung');
+    renderWahl();
+    await erwarteNeu();
+    ich = { ...ich, neue_oberflaeche: false };
+    await klick('Benutzer neu laden', 'button');
+    await waitFor(() =>
+      expect(screen.getByTestId('seite')).toHaveAttribute('data-schalter', 'false'),
+    );
+    await klick('Profil');
+    await klick('Zurück');
+    await erwarteNeu();
+  });
+
+  it('ein anderer Einsatz entscheidet neu, mit dem Wert von jetzt', async () => {
+    vorbereiten(true, 'uebung');
+    renderWahl();
+    await erwarteNeu();
+    await klick('Zu 8');
+    await waitFor(() => expect(alt()).not.toBeNull());
+    await erwarteAlt();
+
+    ich = { ...ich, neue_oberflaeche: false };
+    await klick('Benutzer neu laden', 'button');
+    await waitFor(() =>
+      expect(screen.getByTestId('seite')).toHaveAttribute('data-schalter', 'false'),
+    );
+    // Einsatz 9 ist eine Übung, der Schalter jetzt aus.
+    await klick('Zu 9');
+    await waitFor(() => expect(document.title).toContain('Einsatz 9'));
+    await erwarteAlt();
+  });
+});
+
+describe('Der Kern läuft genau einmal', () => {
+  it.each<[string, Einsatzart]>([
+    ['neu', 'uebung'],
+    ['alt', 'realeinsatz'],
+  ])('%s: ein Live-Strom, ein Titel, jeder Abruf einmal', async (_name, art) => {
+    vorbereiten(true, art);
+    // Die Vorgaben der App, nicht die des Testclients: dessen `staleTime` 0 lüde bei jedem
+    // Einhängen neu, was die App in den ersten zehn Sekunden nicht tut.
+    const setzer = vi.spyOn(document, 'title', 'set');
+    renderWahl(erzeugeQueryClient());
+    await (art === 'uebung' ? erwarteNeu() : erwarteAlt());
+    await waitFor(() => expect(document.title).toContain('Einsatz 7'));
+    const titel = setzer.mock.calls.map(([wert]) => wert);
+    setzer.mockRestore();
+
+    expect(stroeme()).toHaveLength(1);
+    expect(stroeme()[0].closed).toBe(false);
+    expect([...abrufe].sort()).toEqual(['/api/incidents/7', '/api/incidents/7/module-access']);
+    expect(titel).toEqual([`${art === 'uebung' ? 'ÜBUNG · ' : ''}ETB · Einsatz 7 · lifeline-hub`]);
+  });
+});
