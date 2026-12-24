@@ -1,3 +1,16 @@
+## [1.0.0-alpha.257](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.256...v1.0.0-alpha.257) (2026-12-24)
+
+### Wichtige Änderungen
+
+- **Maschinenzugang der Public API signiert jetzt hybrid:** Neue Zugänge verwenden Ed25519 und ML-DSA-65 gemeinsam. Beim Einlösen eines Zugangs wird zusätzlich zum Ed25519-Schlüssel ein ML-DSA-65-Schlüssel beider Seiten gebunden. Ein hybrid gebundener Zugang akzeptiert nur noch Signaturen aus beiden Verfahren. Antworten und Webhooks werden ebenfalls hybrid signiert. Anbindungen müssen daher beide Signaturen erzeugen und prüfen können.
+- **Bestehende Zugänge mit reinem Ed25519** funktionieren bis Version 1.0.0 weiter. Für den Umstieg auf den hybriden Zugang ist ein neuer Code erforderlich.
+
+### Schnittstellen und Anbindung
+
+- Der JWKS-Endpunkt nennt jetzt beide öffentlichen Schlüssel der Instanz (Ed25519 und ML-DSA-65).
+- Referenz-Clients in Rust, TypeScript und Python signieren hybrid und dienen als Vorlage für eigene Anbindungen.
+- Die Testvektoren für die Schnittstelle sind auf das hybride Verfahren umgestellt. Sie decken auch den Rückfall auf Ed25519 bei Altzugängen und den Fall eines fremden ML-DSA-Schlüssels ab.
+
 ## [1.0.0-alpha.256](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.255...v1.0.0-alpha.256) (2026-12-23)
 
 ### Wichtige Änderungen
