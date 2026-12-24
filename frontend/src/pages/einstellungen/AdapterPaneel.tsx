@@ -35,6 +35,7 @@ import {
   speicherHinweisText,
   uebernimmAdapter,
 } from './adapterAnzeige';
+import { POSTFACH, auswahlVon, isFreitextFeld } from './postfachAnzeige';
 
 /** Längstes Intervall, wie `routes::adapter::INTERVALL_MAX_S`: ein Tag. */
 export const INTERVALL_MAX_S = 24 * 60 * 60;
@@ -56,15 +57,20 @@ export function EinstellungsFeld({
   feld,
   pfad,
   httpImLan = false,
+  auswahl,
 }: {
   feld: AdapterFeld;
   pfad: (string | number)[];
   httpImLan?: boolean;
+  /** Feste Werte (`postfachAnzeige.auswahlVon`); dann eine Auswahl statt eines Textfelds. */
+  auswahl?: { value: string; label: string }[];
 }) {
   const max = feld.max > 0 ? feld.max : undefined;
   return (
     <Feld label={feld.bezeichnung} name={pfad} rules={einstellungsRegeln(feld, httpImLan)}>
-      {feld.typ === 'zahl' ? (
+      {auswahl ? (
+        <Select options={auswahl} />
+      ) : feld.typ === 'zahl' ? (
         <ZahlFeld />
       ) : (
         <Input
@@ -119,6 +125,7 @@ export default function AdapterPaneel() {
   const [offen, setOffen] = useState(false);
   const [form] = Form.useForm<AnlegenWerte>();
   const gewaehlt = Form.useWatch('art', form);
+  const profil = Form.useWatch(['einstellungen', 'profil'], form) as string | undefined;
 
   const listeQ = useQuery({
     queryKey: globalKeys.adapter(),
@@ -293,14 +300,20 @@ export default function AdapterPaneel() {
             autoComplete="off"
           />
         </Feld>
-        {art?.felder.map((f) => (
-          <EinstellungsFeld
-            key={`${art.code}-${f.name}`}
-            feld={f}
-            pfad={['einstellungen', f.name]}
-            httpImLan={art.http_im_lan}
-          />
-        ))}
+        {art?.felder
+          // Die Bezeichnungen des Freitexts nur beim Profil Freitext (LLH-1195).
+          .filter(
+            (f) => !(art.code === POSTFACH && isFreitextFeld(f.name)) || profil === 'freitext',
+          )
+          .map((f) => (
+            <EinstellungsFeld
+              key={`${art.code}-${f.name}`}
+              feld={f}
+              pfad={['einstellungen', f.name]}
+              httpImLan={art.http_im_lan}
+              auswahl={auswahlVon(art.code, f.name)}
+            />
+          ))}
         {art && !isVersandArt(art) && (
           <Feld label="Intervall" name="intervall_s" rules={[pflicht('Intervall')]}>
             <ZahlFeld

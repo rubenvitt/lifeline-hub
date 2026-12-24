@@ -1,3 +1,52 @@
+## [1.0.0-alpha.262](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.261...v1.0.0-alpha.262) (2026-12-24)
+
+### Wichtige Änderungen
+
+- **Datenbank:** Dieses Release bringt mehrere neue Datenbankmigrationen mit. Sie betreffen Einsatzvorschläge, Alarm-Anbindungen, den Stand der Postfach-Anbindung und die Kopplung zwischen ELW und Hub.
+- **Alarme im Verbund:** Ist ein ELW an einen Hub gekoppelt, nimmt nur noch der Hub Alarme an. Ein Probealarm am gekoppelten ELW wird abgewiesen (Fehler 409).
+- **Neue Schnittstellen:**
+  - Alarmmeldungen können über die neue signierte Route `POST /api/v1/alarms` eingehen.
+  - Für Postfach-Anbindungen gibt es `POST /api/admin/adapter/{id}/mail-test`.
+  - Die Antwort des Hubs auf die Meldung eines ELW enthält zusätzlich die Zahl offener Einsatzvorschläge je Organisation.
+- **Alarme ohne Freigabe:** Solange der Aufgabenträger keine Freigabe vermerkt hat, legt ein Einwurf-Zugang eingehende Alarme nur ab. Einsatzvorschläge entstehen daraus nicht.
+
+### Einsatzvorschläge und Alarmübernahme
+
+- Alarmmeldungen werden zu Einsatzvorschlägen. Sie werden je nach Profil des Zugangs gedeutet (Normalform, BOSWatch, Fireboard, FE2 v2). Ein Mensch nimmt einen Vorschlag an, verknüpft ihn oder verwirft ihn, einen Einsatz legt der Alarmweg nie von selbst an.
+- Auf „Einsätze“ zeigt ein neues Band „Einsatzvorschläge“ über den Einsatzkacheln die offenen Vorschläge. Es erscheint für alle, die Einsätze anlegen dürfen.
+  - „Einsatz anlegen“ öffnet den Anlegedialog vorbelegt mit Bezeichnung, Stichwort samt Vorlage, Alarmzeit und Einsatzort samt Kartenpunkt. Ein Probealarm wird als Übung angelegt.
+  - „Verknüpfen …“ ordnet den Vorschlag einem bestehenden Einsatz zu.
+  - „Ansehen“ öffnet eine Leseansicht mit Verlauf.
+  - „Verwerfen“ fragt vorher zurück.
+- Der Anlegedialog bietet zusätzlich „Anlegen und Helfer alarmieren“. Der neue Einsatz öffnet dann direkt den Dialog „Helfer alarmieren“, ausgelöst wird weiterhin per Klick. Dafür ist das Recht zum Alarmieren von Helfern nötig. Bei angenommenen oder verknüpften Vorschlägen führt die Leseansicht über „Helfer alarmieren“ zum Einsatz. Probealarme und Veranstaltungen bieten diesen Weg nicht.
+- Zugesagte Veranstaltungen einer Veranstaltungs-Anbindung erscheinen ebenfalls als Einsatzvorschläge, nach den Alarmen und nach Beginn sortiert.
+  - Neue Zusagen legen einen Vorschlag an, Änderungen schreiben ihn fort. Eine Absage oder das Entfernen beendet ihn, eine erneute Zusage öffnet ihn wieder.
+  - Nach dem geplanten Ende gilt ein Vorschlag als vorbei, sieben Tage später wird er gelöscht. Wird die Anbindung gelöscht, werden ihre offenen Vorschläge beendet.
+  - Der Anlegedialog übernimmt Name, Ort und Beginn als Alarmzeit. Bei Sanitätsdienst und Übung wird auch die Einsatzart übernommen, meldende Stelle ist der Veranstalter. Veranstaltungen lösen keinen Hinweis aus.
+- In den Benachrichtigungseinstellungen gibt es einen neuen Schalter „Neuer Einsatzvorschlag“.
+
+### Anbindungen
+
+- Zugänge für Alarmmeldungen zeigen ihr Profil, ihre Freigabe (oder „ohne Freigabe“) und die Deutung der letzten Meldung. Im Menü stehen „Probealarm auslösen“, „Profil ändern …“, „Freigabe vermerken …“ und „Freigabe entfernen …“.
+- **Divera 24/7:** Die neue Anbindung ruft Alarme mit dem persönlichen Accesskey ab und macht daraus mit Freigabe Einsatzvorschläge. Patientendaten und Rückmeldungen werden dabei nie abgelegt. Das Paneel „Freigabe“ gibt es bei allen Anbindungen, die Alarme abrufen.
+- **HiOrg-Server (EFS):** Die neue Anbindung nutzt die EFS-API 2.0. Der API-Key liegt im Geheimnisspeicher.
+  - Zum Abruf freigegebene Veranstaltungen werden zusammengefasst und als Einsatzvorschläge angeboten. Eingeteilte Kräfte gehen zur Prüfung in den Stammdaten-Eingang.
+  - „Verbindung prüfen“ testet nur den API-Key.
+  - Bei mehr als 100 Schichten erscheint „Antwort zu groß“.
+  - Die Anbindungsseite zeigt die Veranstaltungen und bietet „Erneut vorlegen“.
+- **Postfach (IMAP):** Die neue Anbindung holt Alarm-Mails verschlüsselt (TLS) ab und legt sie als Meldung ab.
+  - Das Profil wird aus einer Liste gewählt: Freitext mit einstellbaren Bezeichnungen oder XML/JSON-Anhang für Normalform, Fireboard und FE2.
+  - Nur freigegebene Absender werden gelesen, andere Mails werden lediglich gezählt. Der Zustand zeigt die Zahl abgewiesener Mails.
+  - Im Paneel „Beispielmail“ lässt sich ein eingefügter Quelltext oder eine .eml-Datei gegen die Einstellungen prüfen, ohne dass etwas gespeichert wird.
+  - Mails werden erst nach dem sicheren Ablegen markiert und verschoben.
+- Die Anwenderdokumentation (Kapitel „Anbindungen“ und „Einsatz auswählen und Oberfläche“) beschreibt Ablauf, Profile, Deutungen und Fristen.
+
+### Führung und Verbund
+
+- Ist ein ELW an einen Hub gekoppelt, nimmt nur der Hub Alarme an. Der ELW erfährt vom Hub die Zahl offener Einsatzvorschläge ohne Probealarme. Das Band auf „Einsätze“ zeigt „n Einsatzvorschläge am Hub ‹Name›“ mit „Am Hub öffnen“.
+- Am Hub lässt sich ein Vorschlag mit einem Einsatz verknüpfen, den der ELW führt. Der Einsatztagebuch-Eintrag zur Herkunft geht dann als Antrag an den Führer, die Einsatznummer bleibt erhalten. Bei beendetem Abgleich wird die Verknüpfung abgewiesen (409).
+- Die Dokumentation zu Anbindungen, Einsatz-Oberfläche und Instanzkopplung ist entsprechend ergänzt.
+
 ## [1.0.0-alpha.261](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.260...v1.0.0-alpha.261) (2026-12-24)
 
 ### Wichtige Änderungen

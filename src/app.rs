@@ -156,6 +156,12 @@ pub const PUBLIC_API_BODY_MAX: usize = 64 * 1024;
 /// bleibt die Prüfung der Datei (400 mit Meldung) die wirksame Grenze.
 const SCHICHTPLAN_IMPORT_BODY_MAX: usize = 2 * 1024 * 1024 + 512 * 1024;
 
+/// Body-Grenze von „Beispielmail prüfen“ (LLH-1195): eine Mail bis 2 MiB als Base64 mit Rahmen
+/// (`routes::adapter_postfach::MAIL_TEST_BODY_MAX`, hier als Zahl für den Wächter
+/// `zulassung_guard`). Unter der Upload-Schwelle, also ohne Upload-Behandlung.
+const POSTFACH_MAIL_TEST_BODY_MAX: usize = 3 * 1024 * 1024;
+const _: () = assert!(POSTFACH_MAIL_TEST_BODY_MAX >= routes::adapter_postfach::MAIL_TEST_BODY_MAX);
+
 /// Body-Grenze der Stammdaten-Routen (LLH-1633): die Datei (höchstens 2 MiB,
 /// `stammdaten_eingang::datei`) plus Entscheidungen und Multipart-Rahmen.
 const STAMMDATEN_IMPORT_BODY_MAX: usize = 2 * 1024 * 1024 + 512 * 1024;
@@ -2683,6 +2689,12 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::adapter::check),
         )
         .route("/api/admin/adapter/{id}/pause", post(routes::adapter::halt))
+        // LLH-1195: „Beispielmail prüfen“ an einer Anbindung „Postfach“; speichert nichts.
+        .route(
+            "/api/admin/adapter/{id}/mail-test",
+            post(routes::adapter_postfach::mail_test)
+                .layer(DefaultBodyLimit::max(POSTFACH_MAIL_TEST_BODY_MAX)),
+        )
         // LLH-1194: Schnappschüsse des Stammdaten-Abrufs prüfen und übernehmen.
         .route(
             "/api/admin/adapter/{id}/resubmit",

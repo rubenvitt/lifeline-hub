@@ -1091,6 +1091,33 @@
           }
         }
       },
+      "AdapterAbgewiesen": {
+        "type": "object",
+        "description": "Mails, die ein Postfach liegen ließ (Absender nicht freigegeben, zu groß, unlesbar).",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC, `zeit::FORMAT`."
+          },
+          "last_sender": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Absender der letzten; nur für den System-Admin (wie die Einstellungen)."
+          }
+        }
+      },
       "AdapterAnzeige": {
         "type": "object",
         "description": "Ein Adapter, wie die Verwaltung ihn zeigt.",
@@ -1107,6 +1134,17 @@
           "geaendert_at"
         ],
         "properties": {
+          "abgewiesen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdapterAbgewiesen",
+                "description": "Nur bei einem Postfach mit liegengebliebenen Mails (LLH-1195)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "angehalten_at": {
             "type": [
               "string",
@@ -23665,6 +23703,152 @@
           "einheit",
           "uhs",
           "pause"
+        ]
+      },
+      "PostfachMailTest": {
+        "type": "object",
+        "description": "Was die Anbindung aus der Mail liest.",
+        "required": [
+          "sender_allowed",
+          "profile"
+        ],
+        "properties": {
+          "alarm": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PostfachMailTestAlarm",
+                "description": "Was erkannt wurde; fehlt, wenn die Mail nichts Brauchbares trägt."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attachment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name des gelesenen Anhangs (Anhangprofile)."
+          },
+          "message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "$ref": "#/components/schemas/PostfachProfil"
+          },
+          "sender": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sender_allowed": {
+            "type": "boolean",
+            "description": "Der Absender steht in der Liste der Anbindung."
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PostfachMailTestAlarm": {
+        "type": "object",
+        "description": "Die erkannten Felder in der Normalform.",
+        "required": [
+          "kind",
+          "is_test",
+          "ort"
+        ],
+        "properties": {
+          "alarmiert_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UTC, `zeit::FORMAT`."
+          },
+          "einsatznummer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_test": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AlarmArt"
+          },
+          "lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "lon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "meldebild": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meldender_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meldender_telefon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meldung": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ort": {
+            "$ref": "#/components/schemas/AlarmOrt"
+          },
+          "stichwort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PostfachProfil": {
+        "type": "string",
+        "description": "Wie eine Anbindung „Postfach“ ihre Mails liest (Einstellung `profil`).",
+        "enum": [
+          "freitext",
+          "normalform",
+          "fireboard",
+          "fe2"
         ]
       },
       "PraesenzEintrag": {

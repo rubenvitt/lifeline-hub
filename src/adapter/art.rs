@@ -360,6 +360,7 @@ impl Verzeichnis {
             Arc::new(super::threema_art::ThreemaArt::produktiv()),
             Arc::new(super::arten::stammdaten_abruf::StammdatenAbruf),
             Arc::new(super::arten::divera::DiveraArt::produktiv()),
+            Arc::new(super::postfach::art::PostfachArt::produktiv()),
             Arc::new(super::arten::hiorg_efs::HiorgEfsArt),
             Arc::new(super::sprachmodell_art::SprachmodellArt),
         ])
