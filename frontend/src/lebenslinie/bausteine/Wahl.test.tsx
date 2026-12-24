@@ -7,6 +7,7 @@ import {
   UNGEWOEHNLICH_SPERRE_MS,
 } from '../../components/ungewoehnlichRiegel';
 import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
+import { Fragenleiste } from './Fragenleiste';
 import { Wahl } from './Wahl';
 
 type Raum = 'nord' | 'mitte' | 'sued';
@@ -36,7 +37,7 @@ function Probe({ start = null, onWahl }: { start?: Raum | null; onWahl: (r: Raum
 
 const option = (name: string) => screen.getByRole('radio', { name });
 
-beforeAll(() => applyLebenslinieCss('Wahl'));
+beforeAll(() => applyLebenslinieCss('Wahl', 'Waehlbar', 'Fragenleiste'));
 afterEach(() => vi.restoreAllMocks());
 
 describe('Wahl', () => {
@@ -141,6 +142,28 @@ describe('Wahl', () => {
     };
     expect(enter(true)).toBe(true);
     expect(enter(false)).toBe(false);
+  });
+
+  test('das Gewählte sieht aus wie eine gestellte Frage', () => {
+    render(
+      <LebenslinieWurzel>
+        <Wahl name="Abschnitt" wert="nord" optionen={RAEUME} onWahl={vi.fn()} />
+        <Fragenleiste
+          fragen={[{ key: 'frei', text: 'frei', zahl: 3 }]}
+          aktiv="frei"
+          onFrage={vi.fn()}
+          suche={{ name: 'Suche', wert: '', onWert: vi.fn() }}
+        />
+      </LebenslinieWurzel>,
+    );
+    const aussehen = (element: Element) => {
+      const s = getComputedStyle(element);
+      return [s.backgroundColor, s.borderTopColor, s.boxShadow];
+    };
+    expect(aussehen(option('Nord'))).toEqual(
+      aussehen(screen.getByRole('button', { name: 'frei 3' })),
+    );
+    expect(aussehen(option('Nord'))).not.toEqual(aussehen(option('Süd')));
   });
 
   test('ein Ziel ist so hoch, wie die Hand es braucht', () => {

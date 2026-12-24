@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
+import { focusTarget } from './focusTarget';
 import { useDaneben } from './useDaneben';
 import './Taste.css';
 import './Menue.css';
@@ -10,23 +11,11 @@ interface MenueProps {
   punkte: readonly { text: string; onWahl: () => void; gesperrt?: string }[];
 }
 
-/** Wohin eine Taste im offenen Menü führt; `undefined` für jede andere Taste. */
-function focusTarget(taste: string, von: number, texte: readonly string[]): number | undefined {
-  const anzahl = texte.length;
-  switch (taste) {
-    case 'ArrowDown':
-      return (von + 1) % anzahl;
-    case 'ArrowUp':
-      return (von - 1 + anzahl) % anzahl;
-    case 'Home':
-      return 0;
-    case 'End':
-      return anzahl - 1;
-  }
+/** Ein Buchstabe springt zum nächsten Punkt, der damit beginnt. */
+function focusLetter(taste: string, von: number, texte: readonly string[]): number | undefined {
   if (taste.length !== 1 || taste === ' ') return undefined;
-  // Ein Buchstabe springt zum nächsten Punkt, der damit beginnt.
   return texte
-    .map((_, i) => (von + 1 + i) % anzahl)
+    .map((_, i) => (von + 1 + i) % texte.length)
     .find((i) => texte[i].toLowerCase().startsWith(taste.toLowerCase()));
 }
 
@@ -90,11 +79,13 @@ export function Menue({ punkte }: MenueProps) {
     }
     // Ohne `preventDefault`: Der Browser geht von „Mehr“ aus weiter.
     if (e.key === 'Tab') close();
-    const ziel = focusTarget(
-      e.key,
-      fokus,
-      punkte.map((p) => p.text),
-    );
+    const ziel =
+      focusTarget(e.key, fokus, punkte.length) ??
+      focusLetter(
+        e.key,
+        fokus,
+        punkte.map((p) => p.text),
+      );
     if (ziel === undefined) return;
     e.preventDefault();
     setFokus(ziel);

@@ -4,6 +4,7 @@ import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
 import { Aufklapper } from './Aufklapper';
 import { Feld } from './Feld';
+import './Waehlbar.css';
 import './Fragenleiste.css';
 
 interface FragenleisteProps {
@@ -59,7 +60,7 @@ export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProp
               >
                 <button
                   type="button"
-                  className="ll-fragen-frage"
+                  className="ll-fragen-frage ll-waehlbar"
                   aria-pressed={isAktiv}
                   aria-disabled={isGesperrt ? true : undefined}
                   aria-describedby={grund ? `${id}-${i}` : undefined}

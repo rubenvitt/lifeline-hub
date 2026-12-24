@@ -56,28 +56,6 @@
   cursor: pointer;
 }
 
-@media (hover: hover) {
-  .ll-fragen-frage:hover {
-    background: var(--ll-hoch);
-  }
-}
-
-/* Wie an der Wahl: 1 px Rahmen und 1 px innen, damit nichts springt. */
-.ll-fragen-frage[aria-pressed='true'] {
-  position: relative;
-  z-index: 1;
-  border-color: var(--ll-bedien);
-  background: var(--ll-wahl);
-  box-shadow: inset 0 0 0 1px var(--ll-bedien);
-}
-
-.ll-fragen-frage:focus-visible {
-  position: relative;
-  z-index: 2;
-  outline: 2px solid var(--ll-bedien);
-  outline-offset: 2px;
-}
-
 .ll-fragen-platz[data-gesperrt] {
   margin-inline: 0.6em;
   color: var(--ll-neben);

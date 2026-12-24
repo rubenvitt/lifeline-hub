@@ -1,6 +1,8 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
+import { focusTarget } from './focusTarget';
+import './Waehlbar.css';
 import './Wahl.css';
 
 interface WahlProps<T> {
@@ -11,24 +13,6 @@ interface WahlProps<T> {
   /** `gesperrt` nennt den Grund, sichtbar neben der Möglichkeit. Jeder `text` kommt einmal vor. */
   optionen: readonly { wert: T; text: string; gesperrt?: string }[];
   onWahl: (wert: T) => void;
-}
-
-/** Wohin eine Taste den Fokus trägt; `undefined` für jede andere Taste. */
-function focusTarget(taste: string, von: number, anzahl: number): number | undefined {
-  switch (taste) {
-    case 'ArrowRight':
-    case 'ArrowDown':
-      return (von + 1) % anzahl;
-    case 'ArrowLeft':
-    case 'ArrowUp':
-      return (von - 1 + anzahl) % anzahl;
-    case 'Home':
-      return 0;
-    case 'End':
-      return anzahl - 1;
-    default:
-      return undefined;
-  }
 }
 
 /**
@@ -60,7 +44,7 @@ export function Wahl<T>({ name, wert, optionen, onWahl }: WahlProps<T>) {
     // Ein gehaltenes Enter, das den Fokus erst hierher gebracht hat, ist keine Wahl.
     if (e.key === 'Enter' && e.repeat) e.preventDefault();
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    const ziel = focusTarget(e.key, von, optionen.length);
+    const ziel = focusTarget(e.key, von, optionen.length, { quer: true });
     if (ziel === undefined) return;
     e.preventDefault();
     tasten.current[ziel]?.focus();
@@ -91,7 +75,7 @@ export function Wahl<T>({ name, wert, optionen, onWahl }: WahlProps<T>) {
               }}
               type="button"
               role="radio"
-              className="ll-wahl-taste"
+              className="ll-wahl-taste ll-waehlbar"
               aria-checked={i === gewaehlt}
               aria-disabled={option.gesperrt ? true : undefined}
               aria-describedby={option.gesperrt ? `${id}-grund-${i}` : undefined}
