@@ -2,7 +2,7 @@ use crate::regions;
 use crate::storage::Storage;
 use anyhow::Context as _;
 use chrono::NaiveDate;
-use karten_katalog::signatur::{Signierer, HUELLE_DATEI, MANIFEST_DATEI};
+use karten_katalog::signatur::{Signierer, HUELLE_DATEI, HUELLE_HYBRID_DATEI, MANIFEST_DATEI};
 use karten_katalog::{AdressindexEintrag, OfflineKatalogEintrag};
 
 #[derive(Clone)]
@@ -50,16 +50,23 @@ pub fn baue_manifest(versionen: &[PublishedVersion]) -> Vec<OfflineKatalogEintra
         .collect()
 }
 
-/// Veröffentlicht das Manifest der `versionen` (LLH-2203, ADR-0121). Mit Schlüssel zuerst die
-/// signierte Hülle, dann das alte Manifest für Hubs vor LLH-2203; ohne Schlüssel nur das alte. So
-/// liegt nie ein neueres altes Manifest neben einer älteren Hülle, ohne dass der Upload gescheitert
-/// ist.
+/// Veröffentlicht das Manifest der `versionen` (LLH-2203, LLH-2655, ADR-0194). Mit Schlüssel zuerst
+/// die hybride Hülle (wenn der Signierer ML-DSA hat), dann die Hülle `format` 1 für Hubs vor
+/// LLH-2655, dann das alte Manifest für Hubs vor LLH-2203; ohne Schlüssel nur das alte. So liegt
+/// nie ein neueres älteres Format neben einem älteren neueren, ohne dass ein Upload gescheitert ist.
 pub async fn veroeffentliche(
     storage: &dyn Storage,
     versionen: &[PublishedVersion],
     signierer: Option<&Signierer>,
 ) -> anyhow::Result<()> {
     let js = serde_json::to_string(&baue_manifest(versionen)).context("Manifest-Serialisierung")?;
+    if let Some(hybrid) = signierer.and_then(|s| s.signiere_hybrid(js.clone())) {
+        let huelle = serde_json::to_vec(&hybrid).context("Serialisierung der hybriden Hülle")?;
+        storage
+            .put_bytes(HUELLE_HYBRID_DATEI, huelle)
+            .await
+            .context("Upload der hybriden Hülle")?;
+    }
     if let Some(s) = signierer {
         let huelle = serde_json::to_vec(&s.signiere(js.clone()))
             .context("Serialisierung der signierten Hülle")?;

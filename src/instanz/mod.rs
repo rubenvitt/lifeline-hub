@@ -13,6 +13,7 @@ pub mod code;
 pub mod entdeckung;
 pub mod extractor;
 pub mod fuehrung;
+pub mod hybrid;
 pub mod identitaet;
 pub mod melden;
 pub mod repo;
@@ -32,7 +33,14 @@ use utoipa::ToSchema;
 /// 6 seit LLH-2053: Die Wege heißen englisch (`/api/instance/…`, harter Schnitt in der Alpha), ein
 /// Stand mit 4 erreicht keinen mehr. Der Sprung über 5 hinweg legt jedes Gegenüber, das zuletzt 4
 /// meldete, außerhalb des Fensters, und die Übersicht zeigt „Update nötig“ statt „passt“.
-pub const PROTOKOLL: u32 = 6;
+///
+/// 7 seit LLH-2653 ([`PROTOKOLL_HYBRID`]): hybride Instanzsignatur (ADR-0191).
+pub const PROTOKOLL: u32 = 7;
+
+/// Ab dieser Protokollversion signiert und prüft eine Instanz hybrid (Ed25519 und ML-DSA-65,
+/// LLH-2653, ADR-0191) und nennt ihren ML-DSA-Schlüssel in Meldung und Meldeantwort. An ein
+/// älteres Gegenüber geht weiter EdDSA allein.
+pub const PROTOKOLL_HYBRID: u32 = 7;
 
 /// Ab dieser Protokollversion kennt eine Instanz den Abgleich der Einsätze (LLH-1492, design.md
 /// D6); mit einem älteren Gegenüber wird nicht gespiegelt.

@@ -14,7 +14,7 @@ pub const LAENGE: usize = 16;
 pub const GUELTIG_MINUTEN: i64 = 15;
 /// Salz der Ableitung; trägt die Fassung des Verfahrens.
 const SALZ: &[u8] = b"lifeline-instanzkopplung/1";
-/// Salz der Ableitung für den Code eines Maschinenzugangs (Fremdsystem, ADR-0096). Ein eigenes
+/// Salz der Ableitung für den Code eines Maschinenzugangs (Fremdsystem, ADR-0193). Ein eigenes
 /// Salz trennt beide Verfahren: Derselbe Code ergibt eine andere `suche` und andere Schlüssel.
 pub const SALZ_MACHINE: &[u8] = b"lifeline-machine-client/1";
 
@@ -151,31 +151,42 @@ fn transkript(kennung: &[u8], teile: &[&str]) -> Vec<u8> {
 }
 
 /// Was ein Fremdsystem beim Einlösen bindet: `suche` und seinen öffentlichen Schlüssel (Base64url
-/// der 32 Rohbytes). Die Kennung `machine-einloeser` trennt es vom Transkript der Instanz.
-/// Clients bauen es nach `docs/api/maschinenzugang.md` nach.
-pub fn transkript_machine_einloeser(suche: &str, schluessel_b64: &str) -> Vec<u8> {
-    transkript(b"machine-einloeser", &[suche, schluessel_b64])
+/// der 32 Rohbytes) und, hybrid (LLH-2654), seinen ML-DSA-65-Schlüssel als dritten Teil. Die
+/// Kennung `machine-einloeser` trennt es vom Transkript der Instanz. Clients bauen es nach
+/// `docs/api/maschinenzugang.md` nach.
+pub fn transkript_machine_einloeser(
+    suche: &str,
+    schluessel_b64: &str,
+    schluessel_pq_b64: Option<&str>,
+) -> Vec<u8> {
+    match schluessel_pq_b64 {
+        Some(pq) => transkript(b"machine-einloeser", &[suche, schluessel_b64, pq]),
+        None => transkript(b"machine-einloeser", &[suche, schluessel_b64]),
+    }
 }
 
 /// Was die Instanz in der Antwort aufs Einlösen bindet: `suche`, den Schlüssel des Fremdsystems,
-/// Instanz-UUID, Instanzschlüssel und Zugangs-ID.
+/// Instanz-UUID, Instanzschlüssel und Zugangs-ID; hybrid (LLH-2654) dahinter die beiden
+/// ML-DSA-65-Schlüssel, erst den des Fremdsystems, dann den der Instanz.
 pub fn transkript_machine_aussteller(
     suche: &str,
     schluessel_b64: &str,
     instanz_id: &str,
     instanz_schluessel_b64: &str,
     zugang_id: &str,
+    pq: Option<(&str, &str)>,
 ) -> Vec<u8> {
-    transkript(
-        b"machine-aussteller",
-        &[
-            suche,
-            schluessel_b64,
-            instanz_id,
-            instanz_schluessel_b64,
-            zugang_id,
-        ],
-    )
+    let mut teile = vec![
+        suche,
+        schluessel_b64,
+        instanz_id,
+        instanz_schluessel_b64,
+        zugang_id,
+    ];
+    if let Some((client, instanz)) = pq {
+        teile.extend([client, instanz]);
+    }
+    transkript(b"machine-aussteller", &teile)
 }
 
 /// HMAC-SHA256 über `transkript` als Base64url.
@@ -307,24 +318,37 @@ mod tests {
     #[test]
     fn pruefwert_der_maschine_gilt_nur_fuer_ihren_schluessel() {
         let m = derive_mit_salz("ABCDEFGHJKMNPQRS", SALZ_MACHINE);
-        let t = transkript_machine_einloeser(&m.suche, "SCHLUESSEL_A");
+        let t = transkript_machine_einloeser(&m.suche, "SCHLUESSEL_A", None);
         let p = pruefwert(&m.k_einloeser, &t);
         assert!(is_pruefwert_valid(&m.k_einloeser, &t, &p));
         assert!(!is_pruefwert_valid(
             &m.k_einloeser,
-            &transkript_machine_einloeser(&m.suche, "SCHLUESSEL_B"),
+            &transkript_machine_einloeser(&m.suche, "SCHLUESSEL_B", None),
             &p
+        ));
+        // Hybrid bindet den ML-DSA-Schlüssel mit: ohne ihn oder mit einem anderen gilt er nicht.
+        let h = transkript_machine_einloeser(&m.suche, "SCHLUESSEL_A", Some("PQ_A"));
+        let ph = pruefwert(&m.k_einloeser, &h);
+        assert!(!is_pruefwert_valid(&m.k_einloeser, &t, &ph));
+        assert!(!is_pruefwert_valid(
+            &m.k_einloeser,
+            &transkript_machine_einloeser(&m.suche, "SCHLUESSEL_A", Some("PQ_B")),
+            &ph
         ));
         // Ein Prüfwert des Instanzverfahrens über dieselben Werte gilt nicht.
         let i = derive("ABCDEFGHJKMNPQRS");
         assert!(!is_pruefwert_valid(&i.k_einloeser, &t, &p));
         assert_ne!(
-            transkript_machine_einloeser("a", "b"),
+            transkript_machine_einloeser("a", "b", None),
             transkript_einloeser("a", "b", "", "", "", "", "")
         );
         assert_ne!(
-            transkript_machine_aussteller("ab", "c", "d", "e", "f"),
-            transkript_machine_aussteller("a", "bc", "d", "e", "f")
+            transkript_machine_aussteller("ab", "c", "d", "e", "f", None),
+            transkript_machine_aussteller("a", "bc", "d", "e", "f", None)
+        );
+        assert_ne!(
+            transkript_machine_aussteller("a", "b", "c", "d", "e", None),
+            transkript_machine_aussteller("a", "b", "c", "d", "e", Some(("f", "g")))
         );
     }
 }

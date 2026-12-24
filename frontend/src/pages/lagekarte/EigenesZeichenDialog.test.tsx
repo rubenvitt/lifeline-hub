@@ -120,7 +120,7 @@ describe('EigenesZeichenDialog (LLH-2578): Baukasten in Wörtern', () => {
     expect(gewaehlt('Was ist es?', 'nur Symbol')).toBe(true);
     expect(screen.getByRole('button', { name: 'Stempeln' })).toBeDisabled();
     expect(screen.queryByRole('radiogroup', { name: 'Organisation' })).toBeNull();
-    fireEvent.click(within(gruppe('Symbol')).getByRole('radio', { name: 'Angeschlagen' }));
+    fireEvent.click(within(gruppe('Symbol')).getByRole('radio', { name: 'Beschädigt' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stempeln' }));
     expect(onFertig).toHaveBeenCalledWith(
       '{"v":1,"freestanding":{"kind":"state","state":"damaged"}}',

@@ -59,7 +59,7 @@ für Extractor-Ablehnungen. Welcher Fall 400, 409, 413 oder 422 ist, steht verbi
 [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Statuscode-Konvention“. Nachweis des
 Vertrags: `tests/fehler_vertrag.rs`.
 
-Unter `/api/v1/` (öffentliche API, [ADR-0096](entscheidungen/ADR-0096-fremdsysteme-sprechen-signiert-mit-der-oeffentlichen-api-v1-zusage-ab-1-0.md))
+Unter `/api/v1/` (öffentliche API, [ADR-0193](entscheidungen/ADR-0193-fremdsysteme-signieren-hybrid-mit-ed25519-und-ml-dsa-65.md))
 trägt jeder Fehler zusätzlich einen stabilen englischen `code`. Vertrag ist dort der Code, nicht
 der Text. v1-Handler setzen ihn über `ApiError`; alles andere unter `/api/v1/` bekommt ihn von
 den Schichten `public_api::error_code_layer` (an den Routen, innerhalb der Kompression) und
@@ -288,13 +288,14 @@ bestätigt hat (`src/auth/bestaetigung.rs`, `session.bestaetigt_at`;
 [ADR-0124](entscheidungen/ADR-0124-ein-dauerhafter-zugang-entsteht-nur-im-bestaetigungsfenster-der-sitzung.md)).
 
 Maschinen (gekoppelte Instanzen und Fremdsysteme) melden sich nicht mit einer
-Sitzung an, sondern weisen jede Anfrage mit einem eigenen Ed25519-Schlüssel aus: kompaktes JWS
+Sitzung an, sondern weisen jede Anfrage mit einem eigenen Schlüssel aus (Instanzen hybrid
+Ed25519 und ML-DSA-65 nach [ADR-0191](entscheidungen/ADR-0191-signaturen-sind-hybrid-ed25519-und-ml-dsa-65.md), Fremdsysteme ebenso, Altzugänge bis 1.0.0 Ed25519): kompaktes JWS
 mit Wiederholschutz in der DB, Antwort ebenso signiert, Einstieg per Einmal-Code eines Org-Admins
-([ADR-0034](entscheidungen/ADR-0034-maschinen-weisen-sich-mit-schluesselpaar-aus-ausser-beim-einwurf.md),
+([ADR-0192](entscheidungen/ADR-0192-maschinen-weisen-sich-mit-schluesselpaar-aus-instanzen-hybrid-ausser-beim-einwurf.md),
 `src/instanz/`, [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Instanzkopplung“). Fremdsysteme
 nutzen dasselbe Verfahren mit eigenem Profil (`lifeline-machine+jwt`, Kopf
 `Authorization: Machine`), eigenen Tabellen und festen Scopes je Zugang, nur unter `/api/v1/`
-([ADR-0096](entscheidungen/ADR-0096-fremdsysteme-sprechen-signiert-mit-der-oeffentlichen-api-v1-zusage-ab-1-0.md),
+([ADR-0193](entscheidungen/ADR-0193-fremdsysteme-signieren-hybrid-mit-ed25519-und-ml-dsa-65.md),
 `src/public_api/machine.rs`, Spec [`maschinenzugang`](../../openspec/specs/maschinenzugang/spec.md)).
 Ihre Fehlversuche zählt ein eigener Zähler je Quelle, nie die Anmeldesperre.
 Einzige Ausnahme vom Schlüsselpaar ist der Einwurf für Absender, die nicht signieren können: ein

@@ -1,0 +1,6 @@
+# Öffentlicher SLH-DSA-Schlüssel des Updaters (LLH-2656, ADR-0191), Base64 der minisign-Box, wie
+# ihn `cargo run -p updater-signatur -- schluessel-erzeugen` ausgibt. Zeilen mit `#` sind
+# Kommentare. Steht hier ein Schlüssel, prüft die Hülle Updates nur noch gegen ihn und nicht mehr
+# gegen `plugins.updater.pubkey` aus tauri.conf.json (Ed25519). Das Release, das ihn zuerst trägt,
+# ist das Zwischen-Release: noch mit dem alten Schlüssel signiert (docs/betrieb/desktop-app.md,
+# „Wechsel auf SLH-DSA“).

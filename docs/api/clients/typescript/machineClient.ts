@@ -1,7 +1,8 @@
 /**
- * Referenz-Client für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0096,
- * Doku `docs/api/maschinenzugang.md`). Nur WebCrypto, keine Abhängigkeit, für Node ab 22. Die API
- * erlaubt kein CORS; Browser-Clients fremder Seiten gibt es nicht.
+ * Referenz-Client für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0193,
+ * Doku `docs/api/maschinenzugang.md`). Signiert hybrid: Ed25519 und ML-DSA-65 (FIPS 204). Nur
+ * WebCrypto, keine Abhängigkeit, für Node ab 24.7 (ML-DSA in WebCrypto). Die API erlaubt kein
+ * CORS; Browser-Clients fremder Seiten gibt es nicht.
  *
  * Geprüft gegen `docs/api/machine-auth-testvektoren.json` (Vitest im Frontend,
  * `frontend/src/api/machineClient.vektoren.test.ts`).
@@ -17,6 +18,16 @@ export const EVENT_LIFETIME_S = 300;
 export const LIFETIME_S = 60;
 export const CLOCK_TOLERANCE_S = 300;
 export const SALT = "lifeline-machine-client/1";
+/** `alg` einer hybriden Signatur: Ed25519 (64 Byte) ‖ ML-DSA-65 (3309 Byte). */
+export const ALG_HYBRID = "EdDSA+ML-DSA-65";
+/** `alg` einer reinen Ed25519-Signatur (Zugänge von vor ADR-0193, bis 1.0.0). */
+export const ALG_EDDSA = "EdDSA";
+export const ALG_MLDSA65 = "ML-DSA-65";
+/** Domänentrennung der hybriden Signatur; dahinter `typ`, `\n` und die Eingabe. */
+export const HYBRID_PREFIX = "lifeline-hub/hybrid/v1\n";
+const ED25519_SIG = 64;
+const MLDSA65_SIG = 3309;
+const MLDSA65_PUBLIC = 1952;
 
 /** Bytes auf einem gewöhnlichen `ArrayBuffer`, wie WebCrypto sie nimmt. */
 export type Bytes = Uint8Array<ArrayBuffer>;
@@ -106,19 +117,28 @@ function transcript(label: string, parts: string[]): Bytes {
   return out;
 }
 
+/** Bindet beim Einlösen beide öffentlichen Schlüssel des Fremdsystems. */
 export function transcriptRedeemer(
   lookup: string,
   publicKeyB64: string,
+  publicKeyPqB64: string,
 ): Bytes {
-  return transcript("machine-einloeser", [lookup, publicKeyB64]);
+  return transcript("machine-einloeser", [
+    lookup,
+    publicKeyB64,
+    publicKeyPqB64,
+  ]);
 }
 
+/** Bindet in der Antwort der Instanz dahinter die ML-DSA-Schlüssel beider Seiten. */
 export function transcriptIssuer(
   lookup: string,
   publicKeyB64: string,
   instanzId: string,
   instanzPublicKeyB64: string,
   zugangId: string,
+  publicKeyPqB64: string,
+  instanzPublicKeyPqB64: string,
 ): Bytes {
   return transcript("machine-aussteller", [
     lookup,
@@ -126,7 +146,127 @@ export function transcriptIssuer(
     instanzId,
     instanzPublicKeyB64,
     zugangId,
+    publicKeyPqB64,
+    instanzPublicKeyPqB64,
   ]);
+}
+
+function concat(...teile: Uint8Array[]): Bytes {
+  const out = new Uint8Array(teile.reduce((n, t) => n + t.length, 0));
+  let i = 0;
+  for (const t of teile) {
+    out.set(t, i);
+    i += t.length;
+  }
+  return out;
+}
+
+/** Was beide Teile einer hybriden Signatur unterschreiben. */
+export function hybridMessage(typ: string, input: string): Bytes {
+  return enc.encode(`${HYBRID_PREFIX}${typ}\n${input}`);
+}
+
+/** Privater ML-DSA-65-Schlüssel aus seinem 32-Byte-Seed (FIPS 204, ξ). */
+function importMlDsaSeed(seed: string): Promise<CryptoKey> {
+  return crypto.subtle.importKey(
+    "raw-seed" as "raw",
+    parseB64(seed),
+    { name: ALG_MLDSA65 },
+    true,
+    ["sign"],
+  );
+}
+
+/** Öffentlicher ML-DSA-65-Schlüssel (1952 Byte) zum Seed, als Base64url. */
+export async function mlDsaPublicKey(seed: string): Promise<string> {
+  const privat = await importMlDsaSeed(seed);
+  const oeffentlich = await (
+    crypto.subtle as SubtleCrypto & {
+      getPublicKey(k: CryptoKey, usages: KeyUsage[]): Promise<CryptoKey>;
+    }
+  ).getPublicKey(privat, ["verify"]);
+  const roh = await crypto.subtle.exportKey("raw-public" as "raw", oeffentlich);
+  return b64(new Uint8Array(roh));
+}
+
+async function signEd25519(
+  seed: string,
+  publicKey: string,
+  data: Bytes,
+): Promise<Bytes> {
+  const key = await crypto.subtle.importKey(
+    "jwk",
+    { kty: "OKP", crv: "Ed25519", d: seed, x: publicKey },
+    "Ed25519",
+    false,
+    ["sign"],
+  );
+  return new Uint8Array(await crypto.subtle.sign("Ed25519", key, data));
+}
+
+async function verifyEd25519(
+  publicKey: string,
+  sig: Bytes,
+  data: Bytes,
+): Promise<boolean> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    parseB64(publicKey),
+    "Ed25519",
+    false,
+    ["verify"],
+  );
+  return crypto.subtle.verify("Ed25519", key, sig, data);
+}
+
+async function verifyMlDsa(
+  publicKey: string,
+  sig: Bytes,
+  data: Bytes,
+): Promise<boolean> {
+  const roh = parseB64(publicKey);
+  if (roh.length !== MLDSA65_PUBLIC) return false;
+  const key = await crypto.subtle.importKey(
+    "raw-public" as "raw",
+    roh,
+    { name: ALG_MLDSA65 },
+    false,
+    ["verify"],
+  );
+  return crypto.subtle.verify({ name: ALG_MLDSA65 }, key, sig, data);
+}
+
+/**
+ * Prüft ein kompaktes JWS der Instanz und liefert die Claims. Kennt der Client den ML-DSA-Schlüssel
+ * der Instanz, gilt nur hybrid und beide Teile müssen gelten; ohne ihn (Zugang von vor ADR-0193)
+ * nur `EdDSA`. Wirft `Typ` oder `Signatur`.
+ */
+async function verifyCompact<C>(
+  token: string,
+  typ: string,
+  instanzPublicKey: string,
+  instanzPublicKeyPq: string | undefined,
+): Promise<C> {
+  const [h, c, s] = token.split(".");
+  if (!h || !c || !s || token.split(".").length !== 3)
+    throw new Error("Signatur unlesbar");
+  const header = JSON.parse(new TextDecoder().decode(parseB64(h)));
+  const alg = instanzPublicKeyPq ? ALG_HYBRID : ALG_EDDSA;
+  if (header.alg !== alg || header.typ !== typ) throw new Error("Typ");
+  const sig = parseB64(s);
+  const eingabe = `${h}.${c}`;
+  let ok: boolean;
+  if (instanzPublicKeyPq) {
+    const m = hybridMessage(typ, eingabe);
+    ok =
+      sig.length === ED25519_SIG + MLDSA65_SIG &&
+      (await verifyEd25519(instanzPublicKey, sig.slice(0, ED25519_SIG), m)) &&
+      (await verifyMlDsa(instanzPublicKeyPq, sig.slice(ED25519_SIG), m));
+  } else {
+    ok = await verifyEd25519(instanzPublicKey, sig, enc.encode(eingabe));
+  }
+  if (!ok) throw new Error("Signatur");
+  return JSON.parse(new TextDecoder().decode(parseB64(c))) as C;
 }
 
 async function hmacB64(key: Bytes, data: Bytes): Promise<string> {
@@ -146,9 +286,17 @@ export interface Jwk {
   x: string;
 }
 
+/** Öffentlicher ML-DSA-65-Schlüssel (JWK nach draft-ietf-cose-dilithium). */
+export interface JwkPq {
+  kty: "AKP";
+  alg: "ML-DSA-65";
+  pub: string;
+}
+
 export interface RedeemRequest {
   lookup: string;
   public_key: Jwk;
+  public_key_pq: JwkPq;
   proof: string;
 }
 
@@ -156,10 +304,15 @@ export interface RedeemResponse {
   zugang_id: string;
   instanz_id: string;
   instanz_public_key: Jwk;
+  /** Fehlt bei einer Instanz von vor ADR-0193; dann scheitert das Einlösen. */
+  instanz_public_key_pq?: JwkPq;
   proof: string;
 }
 
-/** Schlüsseldatei; der private Schlüssel gehört nur dem Besitzer lesbar abgelegt. */
+/**
+ * Schlüsseldatei; die privaten Schlüssel gehören nur dem Besitzer lesbar abgelegt. Eine Datei
+ * von vor ADR-0193 hat keine `*_pq`-Felder und signiert bis 1.0.0 weiter `EdDSA`.
+ */
 export interface Credentials {
   zugang_id: string;
   instanz_id: string;
@@ -167,35 +320,67 @@ export interface Credentials {
   private_key: string;
   public_key: string;
   instanz_public_key: string;
+  private_key_pq?: string;
+  public_key_pq?: string;
+  instanz_public_key_pq?: string;
 }
 
-/** Neues Schlüsselpaar als Base64url (privat: 32 Bytes Seed, öffentlich: 32 Bytes). */
-export async function generateKey(): Promise<{
+/** Schlüsselpaar als Base64url: je ein 32-Byte-Seed und die öffentlichen Schlüssel. */
+export interface MachineKey {
   privateKey: string;
   publicKey: string;
-}> {
-  const paar = (await crypto.subtle.generateKey("Ed25519", true, [
-    "sign",
-    "verify",
-  ])) as CryptoKeyPair;
-  const jwk = await crypto.subtle.exportKey("jwk", paar.privateKey);
-  return { privateKey: jwk.d!, publicKey: jwk.x! };
+  privateKeyPq: string;
+  publicKeyPq: string;
+}
+
+/** Schlüsselpaar aus festen Seeds (Ed25519 und ML-DSA-65, je 32 Byte, Base64url). */
+export async function keyFromSeeds(
+  privateKey: string,
+  privateKeyPq: string,
+): Promise<MachineKey> {
+  const ed = await crypto.subtle.importKey(
+    "pkcs8",
+    concat(
+      Uint8Array.from([
+        0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70,
+        0x04, 0x22, 0x04, 0x20,
+      ]),
+      parseB64(privateKey),
+    ),
+    "Ed25519",
+    true,
+    ["sign"],
+  );
+  const jwk = await crypto.subtle.exportKey("jwk", ed);
+  return {
+    privateKey,
+    publicKey: jwk.x!,
+    privateKeyPq,
+    publicKeyPq: await mlDsaPublicKey(privateKeyPq),
+  };
+}
+
+/** Neues Schlüsselpaar aus dem Zufall des Systems. */
+export async function generateKey(): Promise<MachineKey> {
+  const seed = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+  return keyFromSeeds(seed(), seed());
 }
 
 export async function prepareRedeem(
   code: string,
-  publicKeyB64: string,
+  key: MachineKey,
 ): Promise<{ derivation: CodeDerivation; request: RedeemRequest }> {
   const derivation = await deriveCode(code);
   const proof = await hmacB64(
     derivation.kRedeemer,
-    transcriptRedeemer(derivation.lookup, publicKeyB64),
+    transcriptRedeemer(derivation.lookup, key.publicKey, key.publicKeyPq),
   );
   return {
     derivation,
     request: {
       lookup: derivation.lookup,
-      public_key: { kty: "OKP", crv: "Ed25519", x: publicKeyB64 },
+      public_key: { kty: "OKP", crv: "Ed25519", x: key.publicKey },
+      public_key_pq: { kty: "AKP", alg: ALG_MLDSA65, pub: key.publicKeyPq },
       proof,
     },
   };
@@ -204,10 +389,13 @@ export async function prepareRedeem(
 /** Prüft die Antwort aufs Einlösen; wirft, wenn die Instanz den Code nicht kennt. */
 export async function finishRedeem(
   derivation: CodeDerivation,
-  key: { privateKey: string; publicKey: string },
+  key: MachineKey,
   baseUrl: string,
   response: RedeemResponse,
 ): Promise<Credentials> {
+  const pq = response.instanz_public_key_pq;
+  if (!pq || pq.kty !== "AKP" || pq.alg !== ALG_MLDSA65)
+    throw new Error("Instanz signiert nicht hybrid");
   const erwartet = await hmacB64(
     derivation.kIssuer,
     transcriptIssuer(
@@ -216,6 +404,8 @@ export async function finishRedeem(
       response.instanz_id,
       response.instanz_public_key.x,
       response.zugang_id,
+      key.publicKeyPq,
+      pq.pub,
     ),
   );
   if (erwartet !== response.proof)
@@ -227,12 +417,16 @@ export async function finishRedeem(
     private_key: key.privateKey,
     public_key: key.publicKey,
     instanz_public_key: response.instanz_public_key.x,
+    private_key_pq: key.privateKeyPq,
+    public_key_pq: key.publicKeyPq,
+    instanz_public_key_pq: pq.pub,
   };
 }
 
 /**
  * Signiert eine Anfrage; liefert den Wert für `Authorization`. `pathAndQuery` genau so, wie er
- * gesendet wird (`/api/v1/me`).
+ * gesendet wird (`/api/v1/me`). Hybrid, sobald die Schlüsseldatei einen ML-DSA-Schlüssel hat.
+ * WebCrypto signiert ML-DSA randomisiert: der ML-DSA-Teil ist bei jedem Aufruf ein anderer.
  */
 export async function signRequest(
   cred: Credentials,
@@ -242,7 +436,12 @@ export async function signRequest(
   now: number,
   jti: string,
 ): Promise<string> {
-  const header = { alg: "EdDSA", typ: TYP_REQUEST, kid: cred.zugang_id };
+  const hybrid = cred.private_key_pq !== undefined;
+  const header = {
+    alg: hybrid ? ALG_HYBRID : ALG_EDDSA,
+    typ: TYP_REQUEST,
+    kid: cred.zugang_id,
+  };
   const claims = {
     iss: cred.zugang_id,
     aud: cred.instanz_id,
@@ -254,17 +453,44 @@ export async function signRequest(
     bh: await sha256B64(body),
   };
   const eingabe = `${b64(enc.encode(JSON.stringify(header)))}.${b64(enc.encode(JSON.stringify(claims)))}`;
-  const key = await crypto.subtle.importKey(
-    "jwk",
-    { kty: "OKP", crv: "Ed25519", d: cred.private_key, x: cred.public_key },
-    "Ed25519",
-    false,
-    ["sign"],
+  if (!hybrid) {
+    const sig = await signEd25519(
+      cred.private_key,
+      cred.public_key,
+      enc.encode(eingabe),
+    );
+    return `Machine ${eingabe}.${b64(sig)}`;
+  }
+  const m = hybridMessage(TYP_REQUEST, eingabe);
+  const ed = await signEd25519(cred.private_key, cred.public_key, m);
+  const pq = new Uint8Array(
+    await crypto.subtle.sign(
+      { name: ALG_MLDSA65 },
+      await importMlDsaSeed(cred.private_key_pq!),
+      m,
+    ),
   );
-  const sig = new Uint8Array(
-    await crypto.subtle.sign("Ed25519", key, enc.encode(eingabe)),
-  );
-  return `Machine ${eingabe}.${b64(sig)}`;
+  return `Machine ${eingabe}.${b64(concat(ed, pq))}`;
+}
+
+interface ResponseClaims {
+  iss: string;
+  aud: string;
+  iat: number;
+  exp: number;
+  jti: string;
+  req: string;
+  status: number;
+  bh: string;
+}
+
+export interface WebhookClaims {
+  iss: string;
+  aud: string;
+  iat: number;
+  exp: number;
+  jti: string;
+  bh: string;
 }
 
 /** Prüft die Antwortsignatur (Kopf `Lifeline-Signature`); wirft mit dem Grund. */
@@ -276,26 +502,12 @@ export async function verifyResponse(
   body: Bytes,
   now: number,
 ): Promise<void> {
-  const [h, c, s] = token.split(".");
-  if (!h || !c || !s) throw new Error("Antwortsignatur unlesbar");
-  const header = JSON.parse(new TextDecoder().decode(parseB64(h)));
-  if (header.alg !== "EdDSA" || header.typ !== TYP_RESPONSE)
-    throw new Error("Typ");
-  const key = await crypto.subtle.importKey(
-    "raw",
-    parseB64(cred.instanz_public_key),
-    "Ed25519",
-    false,
-    ["verify"],
+  const claims = await verifyCompact<ResponseClaims>(
+    token,
+    TYP_RESPONSE,
+    cred.instanz_public_key,
+    cred.instanz_public_key_pq,
   );
-  const ok = await crypto.subtle.verify(
-    "Ed25519",
-    key,
-    parseB64(s),
-    enc.encode(`${h}.${c}`),
-  );
-  if (!ok) throw new Error("Signatur");
-  const claims = JSON.parse(new TextDecoder().decode(parseB64(c)));
   if (claims.iss !== cred.instanz_id || claims.aud !== cred.zugang_id)
     throw new Error("Ziel");
   if (claims.req !== requestJti) throw new Error("Bezug");
@@ -314,42 +526,23 @@ export async function verifyResponse(
  * `body` die empfangenen Bytes, `webhookId` die Kennung des Webhooks von der Seite
  * „Anbindungen“. Wirft mit dem Grund (`Typ`, `Signatur`, `Absender`, `Ziel`, `Body`, `Zeit`).
  * Erst danach den Body parsen; doppelt zugestellte Ereignisse über `id` im Body erkennen.
+ * `instanzPublicKeyPq` aus der Schlüsseldatei: mit ihm gilt nur hybrid, ohne ihn nur `EdDSA`.
  */
 export async function verifyWebhook(
   instanzPublicKey: string,
+  instanzPublicKeyPq: string | undefined,
   instanzId: string,
   webhookId: string,
   token: string,
   body: Bytes,
   now: number,
-): Promise<{
-  iss: string;
-  aud: string;
-  iat: number;
-  exp: number;
-  jti: string;
-  bh: string;
-}> {
-  const [h, c, s] = token.split(".");
-  if (!h || !c || !s) throw new Error("Webhook-Signatur unlesbar");
-  const header = JSON.parse(new TextDecoder().decode(parseB64(h)));
-  if (header.alg !== "EdDSA" || header.typ !== TYP_EVENT)
-    throw new Error("Typ");
-  const key = await crypto.subtle.importKey(
-    "raw",
-    parseB64(instanzPublicKey),
-    "Ed25519",
-    false,
-    ["verify"],
+): Promise<WebhookClaims> {
+  const claims = await verifyCompact<WebhookClaims>(
+    token,
+    TYP_EVENT,
+    instanzPublicKey,
+    instanzPublicKeyPq,
   );
-  const ok = await crypto.subtle.verify(
-    "Ed25519",
-    key,
-    parseB64(s),
-    enc.encode(`${h}.${c}`),
-  );
-  if (!ok) throw new Error("Signatur");
-  const claims = JSON.parse(new TextDecoder().decode(parseB64(c)));
   if (claims.iss !== instanzId) throw new Error("Absender");
   if (claims.aud !== webhookId) throw new Error("Ziel");
   if (claims.bh !== (await sha256B64(body))) throw new Error("Body");

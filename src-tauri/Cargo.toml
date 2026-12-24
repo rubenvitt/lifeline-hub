@@ -61,3 +61,5 @@ block2 = "0.6"
 
 [dev-dependencies]
 tempfile = "3"
+# Prüft den Schlüssel in updater-schluessel.pub (LLH-2656); nicht in der ausgelieferten Hülle.
+updater-signatur = { path = "../crates/updater-signatur" }

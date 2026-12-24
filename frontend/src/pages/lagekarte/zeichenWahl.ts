@@ -8,11 +8,14 @@
  *   `freestandingVocabulary()`; die Bibliothek zeichnet jeden Kandidaten probeweise. Deshalb sind
  *   die Ergebnisse je Entwurfsstand gemerkt (hier je Serialisierung, im Picker per `useMemo`).
  *   Gemessen in `messung.md` (Aufgabe 5.2).
- * - **Grundzeichen:** die Arten aus `vocabulary({}, 'kind')`; die Namen stehen in
- *   {@link GRUNDZEICHEN_NAMEN} (Alltagsbegriffe; die Bezeichnung der Bibliothek ist Suchbegriff).
+ * - **Namen und Suche** der Grundzeichen, Fähigkeiten und Zustände kommen aus `commonName` der
+ *   Bibliothek (ESZ-156, LLH-2651): der Alltagsname ist der Name, die Fachbezeichnung (geometrische
+ *   Bezeichnung bzw. Piktogrammtitel) und die Suchwörter sind Suchbegriffe ({@link suchwoerter}).
+ * - **Grundzeichen:** die Arten aus `vocabulary({}, 'kind')`.
  * - **Symbol mit Grundzeichen:** Fähigkeit in der Boxfassung (`capabilities`) oder Zustand
  *   (`states`), eins zur Zeit. **Ohne Grundzeichen:** freistehender Zustand, Piktogramm oder
- *   Tierzustand. Namen aus den Piktogrammtiteln. Führt das Register eine zweite Darstellung
+ *   Tierzustand; Fähigkeiten und Zustände auch freistehend mit Alltagsnamen, die übrigen
+ *   Piktogramme mit ihrem Titel. Führt das Register eine zweite Darstellung
  *   (`variant: 'alternative'`) und zeichnet die Bibliothek sie freistehend, steht sie als eigene
  *   Kachel direkt hinter der ersten — mit unterscheidendem Namen ({@link darstellungsName}).
  * - **Details:** Organisation, Fachaufgabe als randbündige Körpermarke (`bodyMarks`, wie die
@@ -20,6 +23,12 @@
  *   Einheit (`strength`/`unitGrouping`), Farbe nur aus der Palette und nur, wo das
  *   Zeichen eine technische Füllung trägt (D6). Die Achse „Funktion“ des Altpakets gibt es nicht.
  */
+import {
+  commonName,
+  KIND_COMMON_NAMES,
+  type CommonNameField,
+  type Naming,
+} from '@einsatzzeichen/core';
 import {
   ALL_PICTOGRAMS,
   LEGACY_PICTOGRAMS,
@@ -62,53 +71,34 @@ import { ZUSATZ } from '../../zeichen/fachobjektZeichen';
 import { freiesZeichen } from '../../zeichen/freiesZeichen';
 
 /**
- * Deutsche Namen der 29 Grundzeichenarten, wie die Lagekarte sie nennt. Eine Hub-Tabelle (D7):
- * die Bezeichnungen der Bibliothek (`symbolKindChoiceLabel`) sind geometrisch („12-mm-Kreis“,
- * „Konkreter Punkt“) und bleiben Suchbegriff neben dem Namen.
+ * Alltagsname, Suchwörter und Fachbezeichnung aus der Bibliothek (`commonName`, ESZ-156), oder
+ * `null` für einen Wert, den sie nicht kennt (`commonName` wirft dann).
  */
-export const GRUNDZEICHEN_NAMEN: Record<SymbolKind, string> = {
-  formation: 'Taktische Formation',
-  person: 'Person',
-  'vehicle-land': 'Landfahrzeug',
-  'vehicle-air': 'Luftfahrzeug',
-  'vehicle-water': 'Wasserfahrzeug',
-  post: 'Funktionsstelle',
-  building: 'Gebäude',
-  container: 'Behälter',
-  area: 'Fläche',
-  measure: 'Maßnahme',
-  hazard: 'Gefahr',
-  point: 'Punkt',
-  event: 'Ereignis',
-  'spontaneous-helper': 'Spontanhelfende',
-  trailer: 'Anhänger',
-  'swap-loader-vehicle': 'Wechsellader',
-  'upright-rectangle': 'Hochkantrechteck',
-  'circle-12': 'Stelle',
-  'reduced-house': 'Haus, reduziert',
-  'roll-off-loader': 'Wechsellader mit Abrollbehälter',
-  'swap-container-carrier': 'Kfz mit Wechselbehälter',
-  'roll-off-trailer': 'Anhänger mit Abrollbehälter',
-  'swap-container-trailer': 'Anhänger mit Wechselbehälter',
-  'roll-off-container': 'Abrollbehälter',
-  'swap-container': 'Wechselbehälter',
-  'swap-body': 'Wechselbrücke',
-  'wheeled-container': 'Rollcontainer',
-  'two-wheeler': 'Zweirad',
-  'motorized-two-wheeler': 'Kraftrad',
-};
+function benennung(feld: CommonNameField, wert: string): Naming | null {
+  try {
+    return commonName(feld, wert);
+  } catch {
+    return null;
+  }
+}
 
-/** Weitere Alltagsbegriffe für die Suche, wo Name und Bibliothek sie nicht tragen. */
-const GRUNDZEICHEN_SUCHE: Partial<Record<SymbolKind, string>> = {
-  'vehicle-land': 'Fahrzeug Kraftfahrzeug Kfz',
-  'vehicle-air': 'Hubschrauber Flugzeug',
-  'vehicle-water': 'Boot',
-  event: 'Anlass Schadensereignis',
-  'circle-12': 'Einrichtung',
-  formation: 'Einheit',
-  'two-wheeler': 'Fahrrad',
-  'motorized-two-wheeler': 'Motorrad Krad',
-};
+/**
+ * Die Suchbegriffe neben dem Namen: Fachbezeichnung der Bibliothek („12-mm-Kreis“,
+ * „Rettungswesen / Intensivmedizin“) und Suchwörter („Rettungshunde“, „DLK“). Leer, wo die
+ * Bibliothek den Wert nicht benennt.
+ */
+export function suchwoerter(feld: CommonNameField, wert: string): string {
+  const b = benennung(feld, wert);
+  return b ? [b.official, ...b.terms].join(' ') : '';
+}
+
+/** Die 29 Grundzeichenarten der Bibliothek. */
+export const GRUNDZEICHEN_ARTEN = Object.keys(KIND_COMMON_NAMES) as SymbolKind[];
+
+/** Der Name einer Grundzeichenart, wie die Lagekarte sie nennt („Landfahrzeug“, „Stelle“). */
+export function grundzeichenName(kind: string): string {
+  return benennung('kind', kind)?.name ?? kind;
+}
 
 /** Deutsche Namen der Palettenfarben (`TECHNICAL_FILL_TOKENS`). */
 export const FARB_NAMEN: Record<TechnicalFillToken, string> = {
@@ -184,15 +174,46 @@ export function darstellungsName(p: Darstellungen, zweite: boolean): string {
   return `${p.titel} (zweite Darstellung)`;
 }
 
-const titel = (pictogram: string): string => TITEL.get(pictogram) ?? pictogram;
+/**
+ * Die Benennung der Bibliothek zu einem Piktogramm einer Fähigkeit (`capability.*`) oder eines
+ * Zustands (`state.*`), auch freistehend; die übrigen Piktogramme haben keinen Alltagsnamen.
+ */
+function alltagsBenennung(pictogram: string): Naming | null {
+  const punkt = pictogram.indexOf('.');
+  const art = pictogram.slice(0, punkt);
+  const feld: CommonNameField | null =
+    art === 'capability' ? 'tasks' : art === 'state' ? 'states' : null;
+  return feld ? benennung(feld, pictogram.slice(punkt + 1)) : null;
+}
+
+/** Piktogrammtitel des Registers. */
+const registerTitel = (pictogram: string): string => TITEL.get(pictogram) ?? pictogram;
+/** Alltagsname, wo die Bibliothek einen führt, sonst der Piktogrammtitel. */
+const titel = (pictogram: string): string =>
+  alltagsBenennung(pictogram)?.name ?? registerTitel(pictogram);
+/** Suchbegriffe eines Piktogramms: Fachbezeichnung und Suchwörter, leer ohne Alltagsnamen. */
+const piktogrammSuche = (pictogram: string): string => {
+  const b = alltagsBenennung(pictogram);
+  return b ? [b.official, ...b.terms].join(' ') : '';
+};
+/** Alltagsname einer Fähigkeit („Drehleiter“), sonst ihr Piktogrammtitel. */
 export const faehigkeitName = (id: string) => titel(`capability.${id}`);
+/** Alltagsname eines Zustands („Verletzte Person“), sonst sein Piktogrammtitel. */
 export const zustandName = (id: string) => titel(`state.${id}`);
-/** Name eines Piktogramms in der ersten oder zweiten Darstellung ({@link darstellungsName}). */
-const nameDerDarstellung = (pictogram: string, zweite: boolean) =>
-  darstellungsName(
-    { id: pictogram, titel: titel(pictogram), zweite: ZWEITE_DARSTELLUNG.get(pictogram) },
+/**
+ * Name eines Piktogramms in der ersten oder zweiten Darstellung ({@link darstellungsName}). Die
+ * Unterscheidung rechnet mit den Registertiteln; vorn steht dann der Alltagsname
+ * („Gefahrstoffe (Chlor)“).
+ */
+function nameDerDarstellung(pictogram: string, zweite: boolean): string {
+  const roh = registerTitel(pictogram);
+  const name = darstellungsName(
+    { id: pictogram, titel: roh, zweite: ZWEITE_DARSTELLUNG.get(pictogram) },
     zweite,
   );
+  const alltag = alltagsBenennung(pictogram)?.name;
+  return alltag && name.startsWith(roh) ? alltag + name.slice(roh.length) : name;
+}
 
 /** Die Fähigkeiten, die es auch als randbündige Körpermarke gibt: der Vorrat der Fachaufgabe. */
 const FACHAUFGABEN: readonly CapabilityId[] = SPEC_FIELD_VALUES.capabilities.values.filter((c) =>
@@ -219,7 +240,7 @@ function zusatzVon(spec: SymbolSpec, faehigkeit: CapabilityId): string | undefin
   return zusatz && ZUSAETZE[faehigkeit]?.some((z) => z.zusatz === zusatz) ? zusatz : undefined;
 }
 
-/** Der Name einer Fachaufgabe, mit Zusatz („Dekontaminieren von Personal“). */
+/** Der Name einer Fachaufgabe, mit Zusatz („Dekontamination von Personal“). */
 function fachaufgabeName(faehigkeit: CapabilityId, zusatz: string | undefined): string {
   const z = zusatz ? ZUSAETZE[faehigkeit]?.find((e) => e.zusatz === zusatz) : undefined;
   return z ? `${faehigkeitName(faehigkeit)} ${z.name}` : faehigkeitName(faehigkeit);
@@ -471,8 +492,8 @@ export function grundzeichenOptionen(): GrundzeichenOption[] {
       const spec: SymbolSpec = { kind };
       return {
         id: kind,
-        label: GRUNDZEICHEN_NAMEN[kind] ?? symbolKindChoiceLabel(kind),
-        suche: [symbolKindChoiceLabel(kind), GRUNDZEICHEN_SUCHE[kind] ?? ''].join(' '),
+        label: benennung('kind', kind)?.name ?? symbolKindChoiceLabel(kind),
+        suche: suchwoerter('kind', kind) || symbolKindChoiceLabel(kind),
         drawing: kachelBild(spec),
         spec,
       };
@@ -515,7 +536,7 @@ function freistehendeKacheln<V extends string>(
     return {
       id: symbolVon(spec)!,
       label: nameDerDarstellung(pictogram, zweite),
-      suche: '',
+      suche: piktogrammSuche(pictogram),
       drawing: kachelBild(spec),
     };
   };
@@ -572,13 +593,13 @@ export function symbolOptionen(entwurf: SymbolSpec | null): KachelOption[] {
     ...erlaubt(vocabulary(basis, 'capabilities')).map((c) => ({
       id: `cap:${c}`,
       label: faehigkeitName(c),
-      suche: '',
+      suche: suchwoerter('tasks', c),
       drawing: kachelBild({ kind: 'pictogram', pictogram: `capability.${c}` as PictogramId }),
     })),
     ...erlaubt(vocabulary(basis, 'states')).map((s) => ({
       id: `st:${s}`,
       label: zustandName(s),
-      suche: '',
+      suche: suchwoerter('states', s),
       drawing: zustandBild(s),
     })),
   ]);
@@ -704,8 +725,8 @@ function aufwaermSchritte(): (() => void)[] {
     () => void grundzeichenOptionen(),
     ...bildScheiben,
     () => void symbolOptionen(null),
-    ...Object.keys(GRUNDZEICHEN_NAMEN).flatMap((kind) => {
-      const spec: SymbolSpec = { kind: kind as SymbolKind };
+    ...GRUNDZEICHEN_ARTEN.flatMap((kind) => {
+      const spec: SymbolSpec = { kind };
       // Die Fähigkeiten sind der teure Teil (je Kandidat eine Fassung, im Browser bis 0,6 s je
       // Art): in Scheiben vorweg gefragt, das Ergebnis merkt sich die Bibliothek je Art und
       // Fähigkeit. Danach rechnet das Symbolraster aus ihrem Merker.
@@ -779,7 +800,7 @@ export function zeichenTeile(spec: AnySpec): { achse: string; name: string }[] {
     const name = symbolName(spec);
     return name ? [{ achse: 'Symbol', name }] : [];
   }
-  const teile = [{ achse: 'Grundzeichen', name: GRUNDZEICHEN_NAMEN[spec.kind] ?? spec.kind }];
+  const teile = [{ achse: 'Grundzeichen', name: grundzeichenName(spec.kind) }];
   if (spec.organization) {
     teile.push({ achse: 'Organisation', name: ORGANIZATION_LABELS[spec.organization] });
   }

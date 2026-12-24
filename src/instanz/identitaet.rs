@@ -1,8 +1,11 @@
 //! Identität der Instanz (design.md D1): Kennung und Ed25519-Schlüsselpaar, erzeugt beim ersten
 //! Start, in der DB (`instanz_identitaet`), damit die Sicherung sie mitnimmt. Muster
-//! `web_push::repo::schluessel_laden_oder_erzeugen`.
+//! `web_push::repo::schluessel_laden_oder_erzeugen`. Seit LLH-2653 dazu ein ML-DSA-65-Paar
+//! (Spalte `mldsa_seed`) für die hybride Signatur (ADR-0191); einer Identität von davor wird es
+//! beim Laden nachgetragen.
 
 use super::basis32::{b64, fingerabdruck, parse_b64};
+use super::hybrid::{self, MlDsa};
 use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
 use sqlx::SqlitePool;
 
@@ -12,6 +15,7 @@ use sqlx::SqlitePool;
 pub struct Identitaet {
     pub kennung: String,
     schluessel: SigningKey,
+    mldsa: MlDsa,
 }
 
 impl std::fmt::Debug for Identitaet {
@@ -31,14 +35,25 @@ impl Identitaet {
         Identitaet {
             kennung: uuid::Uuid::new_v4().to_string(),
             schluessel: SigningKey::from_bytes(&geheim),
+            mldsa: MlDsa::create(),
         }
     }
 
-    /// Für Tests: eine Identität aus festen Bytes.
+    /// Für Tests: eine Identität aus festen Bytes; der ML-DSA-Seed entsteht aus denselben Bytes.
     pub fn from_parts(kennung: &str, geheim: [u8; 32]) -> Self {
         Identitaet {
             kennung: kennung.to_string(),
             schluessel: SigningKey::from_bytes(&geheim),
+            mldsa: MlDsa::from_seed(geheim),
+        }
+    }
+
+    /// Für Tests und Testvektoren: eine Identität aus getrennten Seeds für Ed25519 und ML-DSA.
+    pub fn from_seeds(kennung: &str, geheim: [u8; 32], seed_pq: [u8; 32]) -> Self {
+        Identitaet {
+            kennung: kennung.to_string(),
+            schluessel: SigningKey::from_bytes(&geheim),
+            mldsa: MlDsa::from_seed(seed_pq),
         }
     }
 
@@ -60,6 +75,21 @@ impl Identitaet {
     pub fn sign(&self, nachricht: &[u8]) -> [u8; 64] {
         self.schluessel.sign(nachricht).to_bytes()
     }
+
+    /// Der öffentliche ML-DSA-65-Schlüssel als Base64url, so steht er in Meldung und Meldeantwort
+    /// (LLH-2653).
+    pub fn oeffentlich_pq_b64(&self) -> String {
+        b64(&self.mldsa.oeffentlich())
+    }
+
+    /// Hybrid-Signatur (ADR-0191): Ed25519 ‖ ML-DSA-65, beide über
+    /// [`hybrid::nachricht`]`(typ, eingabe)`.
+    pub fn sign_hybrid(&self, typ: &str, eingabe: &[u8]) -> Vec<u8> {
+        let m = hybrid::nachricht(typ, eingabe);
+        let mut sig = self.sign(&m).to_vec();
+        sig.extend_from_slice(&self.mldsa.sign(&m));
+        sig
+    }
 }
 
 /// Liest einen öffentlichen Ed25519-Schlüssel aus Base64url; `None`, wenn er kein gültiger Punkt
@@ -78,11 +108,13 @@ pub async fn load_or_create(pool: &SqlitePool) -> anyhow::Result<Identitaet> {
     }
     let neu = Identitaet::create();
     sqlx::query(
-        "INSERT OR IGNORE INTO instanz_identitaet (id, kennung, privat, oeffentlich) VALUES (1, ?, ?, ?)",
+        "INSERT OR IGNORE INTO instanz_identitaet (id, kennung, privat, oeffentlich, mldsa_seed) \
+         VALUES (1, ?, ?, ?, ?)",
     )
     .bind(&neu.kennung)
     .bind(b64(&neu.schluessel.to_bytes()))
     .bind(neu.oeffentlich_b64())
+    .bind(b64(neu.mldsa.seed()))
     .execute(pool)
     .await?;
     load(pool)
@@ -91,12 +123,21 @@ pub async fn load_or_create(pool: &SqlitePool) -> anyhow::Result<Identitaet> {
 }
 
 async fn load(pool: &SqlitePool) -> anyhow::Result<Option<Identitaet>> {
-    let zeile: Option<(String, String)> =
-        sqlx::query_as("SELECT kennung, privat FROM instanz_identitaet WHERE id = 1")
+    let zeile: Option<(String, String, Option<String>)> =
+        sqlx::query_as("SELECT kennung, privat, mldsa_seed FROM instanz_identitaet WHERE id = 1")
             .fetch_optional(pool)
             .await?;
-    let Some((kennung, privat)) = zeile else {
+    let Some((kennung, privat, mldsa_seed)) = zeile else {
         return Ok(None);
+    };
+    let mldsa = match mldsa_seed {
+        Some(text) => {
+            let seed: [u8; hybrid::SEED] = parse_b64(&text)
+                .and_then(|b| b.try_into().ok())
+                .ok_or_else(|| anyhow::anyhow!("gespeicherter ML-DSA-Seed ist unlesbar"))?;
+            MlDsa::from_seed(seed)
+        }
+        None => nachtragen_mldsa(pool).await?,
     };
     let geheim: [u8; 32] = parse_b64(&privat)
         .and_then(|b| b.try_into().ok())
@@ -106,7 +147,25 @@ async fn load(pool: &SqlitePool) -> anyhow::Result<Option<Identitaet>> {
     Ok(Some(Identitaet {
         kennung,
         schluessel: SigningKey::from_bytes(&geheim),
+        mldsa,
     }))
+}
+
+/// Trägt einer Identität vor LLH-2653 das ML-DSA-Paar nach. Zwei gleichzeitige Aufrufe schreiben
+/// nicht zwei: `UPDATE … WHERE mldsa_seed IS NULL`, danach gilt, was in der DB steht.
+async fn nachtragen_mldsa(pool: &SqlitePool) -> anyhow::Result<MlDsa> {
+    let neu = MlDsa::create();
+    sqlx::query("UPDATE instanz_identitaet SET mldsa_seed = ? WHERE id = 1 AND mldsa_seed IS NULL")
+        .bind(b64(neu.seed()))
+        .execute(pool)
+        .await?;
+    let text: String = sqlx::query_scalar("SELECT mldsa_seed FROM instanz_identitaet WHERE id = 1")
+        .fetch_one(pool)
+        .await?;
+    let seed: [u8; hybrid::SEED] = parse_b64(&text)
+        .and_then(|b| b.try_into().ok())
+        .ok_or_else(|| anyhow::anyhow!("gespeicherter ML-DSA-Seed ist unlesbar"))?;
+    Ok(MlDsa::from_seed(seed))
 }
 
 /// Speicherkennung der Instanz (LLH-2205, ADR-0128): bindet jeden Satz im Browserspeicher an die
@@ -153,11 +212,13 @@ pub fn speicher_kennung_konto(instanz: &str, konto: &str) -> String {
 pub async fn erneuern(conn: &mut sqlx::SqliteConnection) -> anyhow::Result<Identitaet> {
     let neu = Identitaet::create();
     let n = sqlx::query(
-        "UPDATE instanz_identitaet SET kennung = ?, privat = ?, oeffentlich = ? WHERE id = 1",
+        "UPDATE instanz_identitaet SET kennung = ?, privat = ?, oeffentlich = ?, mldsa_seed = ? \
+         WHERE id = 1",
     )
     .bind(&neu.kennung)
     .bind(b64(&neu.schluessel.to_bytes()))
     .bind(neu.oeffentlich_b64())
+    .bind(b64(neu.mldsa.seed()))
     .execute(&mut *conn)
     .await?
     .rows_affected();

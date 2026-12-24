@@ -237,6 +237,7 @@ async fn beliefern<Z: Zusteller>(
                     &body,
                     jetzt().timestamp(),
                     &new_jti(),
+                    is_hybrid(&zugang),
                 );
                 let ergebnis = zusteller
                     .senden(Zustellung {
@@ -294,6 +295,15 @@ async fn beliefern<Z: Zusteller>(
     Ok(())
 }
 
+/// Hybrid signiert wird an einen Zugang, dessen gebundener Schlüssel hybrid ist (LLH-2654): nur
+/// dann kennt sein Empfänger den ML-DSA-Schlüssel der Instanz aus dem Einlösen.
+fn is_hybrid(zugang: &zugang::Zugang) -> bool {
+    zugang
+        .schluessel
+        .as_deref()
+        .is_some_and(zugang::is_hybrid_schluessel)
+}
+
 async fn instanz_identitaet(pool: &SqlitePool) -> Result<Identitaet, AppError> {
     identitaet::load_or_create(pool)
         .await
@@ -315,6 +325,12 @@ pub async fn testereignis<Z: Zusteller>(
     jetzt: DateTime<Utc>,
 ) -> Result<Ergebnis, AppError> {
     let identitaet = instanz_identitaet(pool).await?;
+    let hybrid = {
+        let mut conn = pool.acquire().await?;
+        zugang::laden(&mut conn, &webhook.zugang_id)
+            .await?
+            .is_some_and(|z| is_hybrid(&z))
+    };
     let jetzt_s = zeit::formatiere_utc(jetzt);
     let body = ping_body(&jetzt_s);
     let signatur = sign_webhook(
@@ -323,6 +339,7 @@ pub async fn testereignis<Z: Zusteller>(
         &body,
         jetzt.timestamp(),
         &new_jti(),
+        hybrid,
     );
     let ergebnis = zusteller
         .senden(Zustellung {

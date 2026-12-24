@@ -1737,6 +1737,9 @@ und `pages/personen/`.
     `variables` mitführen und am Ort mit dem aktuellen vergleichen).
   - Kein `onError`-Toast: ein Fehler-Toast bleibt nur ohne Ort (Zwischenablage, Hintergrund) und
     steht mit Grund in `components/speicherfehler.guard.test.ts`.
+  - Im Vitest einen Toast über `findeToast` (`test/toast.ts`) erwarten, nie
+    `expect(await findByText(…)).toBeVisible()`: antd hängt ihn schon beim Einblenden mit
+    Deckkraft 0 ein, unter Last trifft die einmalige Prüfung genau das (LLH-2641).
 - **Gescheiterter Zustandsübergang meldet sich im Dialog** (LFH-535):
   `entwurf/FreigabeDialog.tsx`, kein `modal.confirm`; `freigabeGrund`, Vorrang Speicherfehler;
   Öffnen ruft `freigebenMutation.reset()`. Test zählt `.ant-message`, offen/zu über `ant-zoom-leave`.

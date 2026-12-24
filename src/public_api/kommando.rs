@@ -126,6 +126,9 @@ mod tests {
             private_key: "AAAA".into(),
             public_key: "BBBB".into(),
             instanz_public_key: "CCCC".into(),
+            private_key_pq: Some("DDDD".into()),
+            public_key_pq: Some("EEEE".into()),
+            instanz_public_key_pq: Some("FFFF".into()),
         }
     }
 

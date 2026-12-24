@@ -1,3 +1,69 @@
+## [1.0.0-alpha.259](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.258...v1.0.0-alpha.259) (2026-12-24)
+
+### Betrieb und Installation
+
+- **Neues Signaturverfahren für Updates:** Die Update-Prüfung der Anwendung unterstützt jetzt SLH-DSA (Minisign 2), ein Signaturverfahren für die Zeit nach heutigen Verfahren. Sobald im Programm ein SLH-DSA-Schlüssel hinterlegt ist, werden Updates dagegen geprüft.
+- **Zwischen-Release:** Solange kein SLH-DSA-Schlüssel hinterlegt ist, prüft die Anwendung Updates wie bisher mit dem Ed25519-Schlüssel. Dieses Release dient als Zwischenschritt für die Umstellung.
+- **Signierung der Release-Dateien:** Die Update-Pakete können nun mit SLH-DSA signiert werden. Ein vorhandener Ed25519-Schlüssel signiert weiterhin wie bisher.
+
+## [1.0.0-alpha.258](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.257...v1.0.0-alpha.258) (2026-12-24)
+
+### Wichtige Änderungen
+
+- **Hybride Signatur für den Offline-Karten-Katalog:** Der Kartendienst kann das Kartenmanifest jetzt zusätzlich hybrid signieren (Ed25519 und ML-DSA-65). Dafür muss beim Kartendienst der Schlüssel `KS_MANIFEST_SCHLUESSEL_PQ` konfiguriert sein.
+- **Neues Vertrauensformat im Hub:** Ein hybrides Schlüsselpaar hat das Format `h1.<ed25519>.<ml-dsa-65>`. Vertraut ein Hub einem solchen Paar, lädt er nur noch die hybrid signierte Hülle (Format 2) und lehnt Format 1 ab. Betreiber sollten das beim Umstellen des Vertrauensankers beachten.
+- **Ältere Hubs bleiben kompatibel:** Der Kartendienst liefert weiterhin die bisherige Hülle (Format 1) und das unsignierte Manifest aus.
+
+### Lagekarte
+
+- Das Kartenmanifest für den Offline-Katalog ist nun zusätzlich gegen künftige Angriffe durch Quantencomputer abgesichert. Hubs, die einem hybriden Paar vertrauen, prüfen beide Signaturen, bevor sie Kartenmaterial übernehmen.
+
+### Betrieb und Installation
+
+- Die Schlüsselerzeugung für den Kartendienst gibt jetzt das hybride Schlüsselpaar aus.
+- Mit der Option `--nur-pq` lässt sich der laufende Ed25519-Schlüssel beibehalten und nur der Post-Quanten-Teil neu erzeugen. So können Betreiber schrittweise umstellen.
+
+## [1.0.0-alpha.257](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.256...v1.0.0-alpha.257) (2026-12-24)
+
+### Wichtige Änderungen
+
+- **Maschinenzugang der Public API signiert jetzt hybrid:** Neue Zugänge verwenden Ed25519 und ML-DSA-65 gemeinsam. Beim Einlösen eines Zugangs wird zusätzlich zum Ed25519-Schlüssel ein ML-DSA-65-Schlüssel beider Seiten gebunden. Ein hybrid gebundener Zugang akzeptiert nur noch Signaturen aus beiden Verfahren. Antworten und Webhooks werden ebenfalls hybrid signiert. Anbindungen müssen daher beide Signaturen erzeugen und prüfen können.
+- **Bestehende Zugänge mit reinem Ed25519** funktionieren bis Version 1.0.0 weiter. Für den Umstieg auf den hybriden Zugang ist ein neuer Code erforderlich.
+
+### Schnittstellen und Anbindung
+
+- Der JWKS-Endpunkt nennt jetzt beide öffentlichen Schlüssel der Instanz (Ed25519 und ML-DSA-65).
+- Referenz-Clients in Rust, TypeScript und Python signieren hybrid und dienen als Vorlage für eigene Anbindungen.
+- Die Testvektoren für die Schnittstelle sind auf das hybride Verfahren umgestellt. Sie decken auch den Rückfall auf Ed25519 bei Altzugängen und den Fall eines fremden ML-DSA-Schlüssels ab.
+
+## [1.0.0-alpha.256](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.255...v1.0.0-alpha.256) (2026-12-23)
+
+### Wichtige Änderungen
+
+- **Neue Protokollversion 7 für die Kopplung von Instanzen:** Gekoppelte Instanzen signieren Anfragen und Antworten jetzt hybrid mit Ed25519 und ML-DSA-65. Instanzen mit älterem Protokollstand erhalten weiterhin die bisherige Signatur, solange kein Schlüssel von ihnen bekannt ist.
+- **Datenbankmigration:** Die Instanz-Identität wird um einen zusätzlichen ML-DSA-Schlüssel erweitert. Die Migration läuft beim Update automatisch. Bestehende Identitäten erhalten den Schlüssel beim Laden.
+- **Erweiterte Schnittstelle:** Die Meldungen beim Abgleich gekoppelter Instanzen enthalten zusätzlich den ML-DSA-Schlüssel der Instanz.
+- **Strengere Prüfung nach dem Hochziehen:** Ist der ML-DSA-Schlüssel einer Gegenstelle einmal bekannt, werden von ihr nur noch hybride Signaturen akzeptiert, und zwar mit beiden Teilen. Ein Rückfall auf die reine Ed25519-Signatur findet nicht statt.
+
+### Kommunikation zwischen Instanzen
+
+- **Hybride Signaturen:** Anfragen und Antworten zwischen gekoppelten Instanzen sind mit einem klassischen und einem Post-Quanten-Verfahren gesichert. Das gilt auch für die Beglaubigung von Zertifikaten.
+- **Kein erneutes Koppeln nötig:** Bestehende Kopplungen stellen sich beim Abgleich selbst auf das hybride Verfahren um.
+- **Übernahme des Schlüssels:** Eine Instanz übernimmt den ML-DSA-Schlüssel der Gegenstelle nur, wenn die zugehörige Meldung selbst hybrid mit diesem Schlüssel signiert ist. Geht eine Antwort verloren, wird dadurch keine Instanz ausgesperrt.
+- **Weiter mit EdDSA:** Maschinenzugang und Webhooks nutzen vorerst weiterhin die bisherige EdDSA-Signatur.
+
+### Verwaltung
+
+- **Instanz-Identität erneuern:** Beim Erneuern der Identität wird auch der neue ML-DSA-Schlüssel neu erzeugt.
+
+## [1.0.0-alpha.255](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.254...v1.0.0-alpha.255) (2026-12-23)
+
+### Lagekarte
+
+- **Zeichenwahl mit Alltagsnamen:** Fähigkeiten und Zustände erscheinen in der Zeichenwahl jetzt unter ihrem gebräuchlichen Alltagsnamen, auch wenn sie allein, ohne Grundzeichen, verwendet werden. Die Grundzeichen heißen unverändert.
+- **Bessere Suche nach Zeichen:** Im Symbolraster und in der Aufgabensuche des Baukastens lassen sich Zeichen auch über die Fachbezeichnung und zusätzliche Suchwörter finden.
+- **Aktualisierte Zeichenbibliothek:** Namen und Suchbegriffe stammen jetzt direkt aus der Einsatzzeichen-Bibliothek (Version 7.2.0) und werden nicht mehr in Lifeline Hub gepflegt.
+
 ## [1.0.0-alpha.254](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.253...v1.0.0-alpha.254) (2026-12-23)
 
 ### Wichtige Änderungen

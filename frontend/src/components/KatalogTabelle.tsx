@@ -995,6 +995,19 @@ export default function KatalogTabelle<T extends object>({
         defaultSortOrder?: unknown;
       };
       const k = zustandsSchluessel(spalte);
+      // Ein `onFilter` ohne Werteliste und ohne eigenes Menü (eine Liste, die gerade leer ist,
+      // etwa „Abschnitt“ ohne Abschnitte) filtert nie, zählt für antd aber als Filterspalte. Sie
+      // stünde ungesteuert neben den gesteuerten, und antd warnt „Columns should all contain
+      // `filteredValue` or not …“ (LLH-2645). Gezählt wird weiter über `columns`.
+      if (
+        !('children' in spalte) &&
+        spalte.filters == null &&
+        spalte.filterDropdown === undefined &&
+        !('filteredValue' in spalte) &&
+        'onFilter' in gebaut
+      ) {
+        delete gebaut.onFilter;
+      }
       // Kontrolliert (LLH-1086): die Vorbelegung ist schon im Zustand, antd bekommt den Stand.
       if (k != null && filterIntern(spalte)) {
         delete gebaut.defaultFilteredValue;

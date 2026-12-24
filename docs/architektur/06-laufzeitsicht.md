@@ -325,7 +325,7 @@ sequenceDiagram
 ## 6.6a Instanzen koppeln und melden
 
 Zwei Instanzen (etwa ELW und Hub) koppeln sich per Einmal-Code (LLH-1490,
-[ADR-0034](entscheidungen/ADR-0034-maschinen-weisen-sich-mit-schluesselpaar-aus-ausser-beim-einwurf.md)).
+[ADR-0192](entscheidungen/ADR-0192-maschinen-weisen-sich-mit-schluesselpaar-aus-instanzen-hybrid-ausser-beim-einwurf.md)).
 A stellt aus und wird gemeldet, E löst ein und meldet sich; das Protokoll kennt nur diese
 Richtung, nicht Hub und ELW.
 
@@ -578,7 +578,7 @@ sequenceDiagram
 
 Ein Fremdsystem meldet sich nach demselben Verfahren wie eine Instanz an, mit eigenem Profil und
 eigenen Tabellen (LLH-1652,
-[ADR-0096](entscheidungen/ADR-0096-fremdsysteme-sprechen-signiert-mit-der-oeffentlichen-api-v1-zusage-ab-1-0.md),
+[ADR-0193](entscheidungen/ADR-0193-fremdsysteme-signieren-hybrid-mit-ed25519-und-ml-dsa-65.md),
 Spec [`maschinenzugang`](../../openspec/specs/maschinenzugang/spec.md)).
 
 ```mermaid

@@ -9,7 +9,7 @@
 use super::extractor::MELDEN_PFAD;
 use super::fuehrung::austausch::{self as fuehrung_austausch, AkteMeldung};
 use super::fuehrung::repo as fuehrung_repo;
-use super::identitaet::{self, parse_oeffentlich, Identitaet};
+use super::identitaet::{self, Identitaet};
 use super::repo::{self, KopplungZeile};
 use super::signatur::{self, AnfrageDraft, ANTWORT_KOPF, SCHEMA};
 use super::stammdaten::bestand::{self as stammdaten_bestand, StammdatenBestand};
@@ -169,6 +169,11 @@ pub struct MeldenAnfrage {
     /// Ein älterer Stand nennt ihn nicht: dann `None`, und die erreichte Seite zeigt „unbekannt“.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fuehrung_an: Option<bool>,
+    /// Öffentlicher ML-DSA-65-Schlüssel der meldenden Seite (Base64url, LLH-2653, ADR-0191). Die
+    /// erreichte Seite speichert den ersten und prüft danach nur noch hybrid; ein Gegenüber vor
+    /// LLH-2653 übergeht das Feld.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schluessel_pq: Option<String>,
 }
 
 impl MeldenAnfrage {
@@ -265,6 +270,10 @@ pub struct MeldenAntwort {
     /// [`MeldenAnfrage::fuehrung_an`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fuehrung_an: Option<bool>,
+    /// Öffentlicher ML-DSA-65-Schlüssel der erreichten Seite (LLH-2653); wie
+    /// [`MeldenAnfrage::schluessel_pq`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schluessel_pq: Option<String>,
 }
 
 /// Bytes eines Feldes der Antwort samt Namen und Trennzeichen (LLH-1871): was es vom Budget der
@@ -399,6 +408,8 @@ pub struct VerifiedAntwort<T> {
     pub wert: T,
     /// Uhr des Gegenübers minus unsere, in Sekunden.
     pub uhr_abweichung_s: i64,
+    /// Das geprüfte Antworttoken, für [`signatur::is_pq_beleg`].
+    pub token: String,
 }
 
 /// Schickt eine signierte Anfrage an das Gegenüber und prüft dessen signierte Antwort.
@@ -773,7 +784,8 @@ async fn send_signed_mit<A: Serialize, T: DeserializeOwned>(
         .gegenueber_adresse
         .as_deref()
         .ok_or_else(|| SendError::Netz("keine Adresse".into()))?;
-    let schluessel = parse_oeffentlich(&kopplung.gegenueber_schluessel)
+    let schluessel = kopplung
+        .pruefschluessel()
         .ok_or_else(|| SendError::AntwortUngueltig("Schlüssel des Gegenübers unlesbar".into()))?;
     let body = serde_json::to_vec(anfrage).expect("Anfrage ist serialisierbar");
     let (token, jti) = signatur::sign_anfrage(
@@ -785,6 +797,7 @@ async fn send_signed_mit<A: Serialize, T: DeserializeOwned>(
             body: &body,
         },
         Utc::now().timestamp(),
+        kopplung.is_hybrid(),
     );
     let resp = client
         .post(format!("{basis}{pfad}"))
@@ -834,6 +847,7 @@ async fn send_signed_mit<A: Serialize, T: DeserializeOwned>(
         VerifiedAntwort {
             wert,
             uhr_abweichung_s: claims.iat.saturating_sub(jetzt),
+            token: antwort_token,
         },
         gesehen,
     ))
@@ -856,6 +870,10 @@ fn dedupe_anfrage(anfrage: &MeldenAnfrage) -> Result<(Vec<&MeldenOrg>, Vec<&str>
             .age_empfaenger_pq
             .as_ref()
             .is_some_and(|a| a.len() > AGE_EMPFAENGER_PQ_MAX)
+        || anfrage
+            .schluessel_pq
+            .as_ref()
+            .is_some_and(|a| a.len() > super::hybrid::MLDSA65_OEFFENTLICH_B64)
     {
         return Err(AppError::Validation(
             "Stammdatenarten oder age-Empfänger über der Grenze.".into(),
@@ -1144,6 +1162,7 @@ async fn melden_einmal_mit(
         helfer_vermittlung: crate::helfer::vermittlung::is_aktiv(),
         helfer_sichtung: crate::helfer::vermittlung::sichtung::is_aktiv(),
         fuehrung_an: Some(fuehrung_an),
+        schluessel_pq: Some(identitaet.oeffentlich_pq_b64()),
     };
     let jetzt = crate::zeit::jetzt();
     let ergebnis =
@@ -1170,6 +1189,7 @@ async fn melden_einmal_mit(
             return Ok(());
         }
     };
+    let antwort_token = antwort.token;
     let a = antwort.wert;
     // Bleibt mehr Führung, als in diese Meldung passte, meldet sie sich gleich wieder (D3).
     // Eigener Rest nur, wenn das Gegenüber quittiert hat (sonst hörte ein Gegenüber ohne Schalter
@@ -1219,6 +1239,11 @@ async fn melden_einmal_mit(
             &jetzt,
         )
         .await?;
+        let pq = a
+            .schluessel_pq
+            .as_deref()
+            .filter(|k| signatur::is_pq_beleg(&antwort_token, signatur::TYP_ANTWORT, k));
+        repo::save_schluessel_pq(conn, kopplung.id, pq).await?;
         repo::save_faehigkeiten(
             conn,
             kopplung.id,
@@ -1740,6 +1765,7 @@ pub async fn handle_meldung(
     web_push: bool,
     ios_push: bool,
     ios_push_gesperrt_seit: Option<String>,
+    pq_belegt: bool,
 ) -> Result<MeldenAntwort, AppError> {
     if kopplung.richtung() != Some(super::InstanzKopplungRichtung::WirdGemeldet) {
         return Err(AppError::Forbidden);
@@ -1772,6 +1798,9 @@ pub async fn handle_meldung(
             &jetzt,
         )
         .await?;
+        // Nur ein Schlüssel, mit dem die Meldung selbst signiert ist (`pq_belegt`).
+        let pq = anfrage.schluessel_pq.as_deref().filter(|_| pq_belegt);
+        repo::save_schluessel_pq(conn, kopplung.id, pq).await?;
         repo::save_rolle_mitarbeit(conn, kopplung.id, anfrage.rolle_mitarbeit).await?;
         repo::save_rollen_rechte(conn, kopplung.id, anfrage.rollen_rechte).await?;
         repo::save_rollen_lesen(conn, kopplung.id, anfrage.rollen_lesen).await?;
@@ -2184,6 +2213,7 @@ pub async fn handle_meldung(
         rollen_rechte: rollen_rechte_melden(),
         rollen_lesen: rollen_lesen_melden(),
         fuehrung_an: Some(fuehrung_an),
+        schluessel_pq: Some(identitaet.oeffentlich_pq_b64()),
     })
 }
 
@@ -2324,6 +2354,7 @@ mod tests {
             helfer_vermittlung: true,
             helfer_sichtung: true,
             fuehrung_an: Some(true),
+            schluessel_pq: None,
         }
     }
 
@@ -2360,7 +2391,7 @@ mod tests {
                 let k = repo::load_kopplung(&pool, 1).await.unwrap();
                 let mut a = anfrage(&[], &[]);
                 a.fuehrung_bis = quittung;
-                handle_meldung(&pool, &ich, &k, &a, false, false, None)
+                handle_meldung(&pool, &ich, &k, &a, false, false, None, false)
                     .await
                     .unwrap();
             }
@@ -2465,6 +2496,7 @@ mod tests {
             rollen_rechte: true,
             rollen_lesen: true,
             fuehrung_an: Some(true),
+            schluessel_pq: None,
         }
     }
 
@@ -2940,6 +2972,7 @@ mod tests {
         a.stammdaten_arten = stammdaten::eigene_arten();
         a.age_empfaenger = Some("a".repeat(AGE_EMPFAENGER_MAX));
         a.age_empfaenger_pq = Some("a".repeat(AGE_EMPFAENGER_PQ_MAX));
+        a.schluessel_pq = Some("a".repeat(super::super::hybrid::MLDSA65_OEFFENTLICH_B64));
         a.datentraeger_verschluesselt = true;
         a.tls_zertifikat = Some("f".repeat(64));
         let huelle = serde_json::to_vec(&a).expect("JSON").len();

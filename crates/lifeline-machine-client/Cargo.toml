@@ -2,7 +2,7 @@
 name = "lifeline-machine-client"
 version = "0.1.0"
 edition = "2021"
-description = "Referenz-Client für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0096)"
+description = "Referenz-Client für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0193)"
 publish = false
 
 # Absichtlich unabhängig vom Server (design.md D9): Die Testvektoren beweisen so, dass eine zweite
@@ -10,6 +10,10 @@ publish = false
 [dependencies]
 base64 = "0.23"
 ed25519-dalek = "3.0"
+# ML-DSA-65 für den hybriden Zugang (LLH-2654, ADR-0193): bewusst RustCrypto statt aws-lc-rs wie
+# im Server, damit die Testvektoren zwei unabhängige Implementierungen gegeneinander prüfen.
+# 0.1.3 ist die erste ohne CVE-2026-24850 in der Linie, die in Frage kam.
+ml-dsa = "0.1.3"
 getrandom = "0.4"
 hkdf = "0.13"
 hmac = "0.13"

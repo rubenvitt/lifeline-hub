@@ -20,7 +20,8 @@
 # (`cargo run -p karten-service -- schluessel-erzeugen`) und dazu:
 #
 #   KS_MANIFEST_SCHLUESSEL=<privat>
-#   LIFELINE_OFFLINE_KATALOG_SCHLUESSEL=<öffentlich>
+#   KS_MANIFEST_SCHLUESSEL_PQ=<privat>
+#   LIFELINE_OFFLINE_KATALOG_SCHLUESSEL=<öffentlich, h1.…>
 #
 # http://localhost als Kartenquelle gilt nur im Entwicklungsbau (debug), nie im Release.
 #

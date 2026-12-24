@@ -243,7 +243,7 @@ Module weniger Bündel und keine eigenen Programme. Herleitung, Messwerte und Zu
 
 ## Backend — Öffentliche API v1 (LLH-1653)
 
-Vertrag für Fremdsysteme unter `/api/v1/` ([ADR-0096](../docs/architektur/entscheidungen/ADR-0096-fremdsysteme-sprechen-signiert-mit-der-oeffentlichen-api-v1-zusage-ab-1-0.md),
+Vertrag für Fremdsysteme unter `/api/v1/` ([ADR-0193](../docs/architektur/entscheidungen/ADR-0193-fremdsysteme-signieren-hybrid-mit-ed25519-und-ml-dsa-65.md),
 Spec `oeffentliche-api-vertrag`, Herleitung
 `openspec/changes/archive/2026-11-12-h5zpb97t-oeffentliche-api-vertrag/design.md`):
 - **Routen nur in `public_api::router()`** per `.routes(routes!(handler))`, jeder Handler mit
@@ -266,6 +266,12 @@ Spec `oeffentliche-api-vertrag`, Herleitung
   puffert ihn; ein Handler bekommt den Body ganz); jede Antwort `Cache-Control: no-store`
   (`public_api::contract_layer`, montiert in `app.rs`). Die innere Schicht setzt den Kopf nicht,
   sonst packte die Kompression keine v1-Antwort mehr.
+- **Maschinenzugang hybrid** (LLH-2654, ADR-0193): Ein Zugang speichert seinen Schlüssel in
+  `maschinenzugang.schluessel` als `h1.<ed>.<mldsa>` (hybrid) oder nackt (Ed25519, Altzugang bis
+  1.0.0). Lesen nur über `zugang::schluessel_teile`/`pruefschluessel`: der Schlüssel legt das
+  Verfahren fest, nie der Kopf des Tokens. Antworten und Webhooks sind hybrid, wenn der gebundene
+  Schlüssel es ist (`MachineClient`, `webhook::lauf::is_hybrid`). Der Fingerabdruck bleibt der
+  des Ed25519-Teils. Vektoren neu: `LIFELINE_TESTVEKTOREN_SCHREIBEN=1 cargo test -p lifeline-machine-client`.
 - **Einwurf** (LLH-1654, [ADR-0023](../docs/architektur/entscheidungen/ADR-0023-absender-ohne-signatur-werfen-ueber-einen-einwurf-zugang-ein.md),
   Spec `einwurf-zugang`): die einzigen v1-Routen ohne `MachineClient`. Die Prüfungen stehen in
   genau einer Funktion (`check_einwurf` in `public_api/einwurf/routen.rs`), TLS-Nachweis zuerst; wer eine
@@ -1006,7 +1012,7 @@ Ablauf: `docs/architektur/06-laufzeitsicht.md`, 6.8d.
 ## Backend — Instanzkopplung (LLH-1490)
 
 Zwei Instanzen (ELW und Hub) sprechen nur signiert miteinander; Regeln des Verfahrens in
-[ADR-0034](../docs/architektur/entscheidungen/ADR-0034-maschinen-weisen-sich-mit-schluesselpaar-aus-ausser-beim-einwurf.md),
+[ADR-0192](../docs/architektur/entscheidungen/ADR-0192-maschinen-weisen-sich-mit-schluesselpaar-aus-instanzen-hybrid-ausser-beim-einwurf.md),
 Herleitung in
 `openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md`.
 
@@ -1027,6 +1033,13 @@ Herleitung in
   4 → 6 mit den englischen Wegen (LLH-2053, harter Schnitt in der Alpha, ADR-0097): Zwischen 4
   und 6 geht auch Melden nicht; ein unsigniertes 404 beim Melden oder Einlösen heißt „anderer
   Softwarestand“ (`melden::deute_unsigniert`, `routes::instanz`). Ab 1.0.0 bleibt ein umbenannter Weg als Alias erreichbar.
+- **Instanzen signieren hybrid** (LLH-2653, [ADR-0191](../docs/architektur/entscheidungen/ADR-0191-signaturen-sind-hybrid-ed25519-und-ml-dsa-65.md)):
+  Ed25519 und ML-DSA-65 (`instanz::hybrid`, nur `aws_lc_rs`). Den ML-DSA-Schlüssel des Gegenübers
+  bringt die Meldung (`schluessel_pq`); gespeichert wird nur der erste und nur, wenn die Meldung
+  selbst hybrid mit ihm signiert ist (`signatur::is_pq_beleg`), sonst sperrte eine verlorene
+  Antwort die Kopplung aus. Geprüft wird immer über `KopplungZeile::pruefschluessel()`: kennt die
+  Kopplung den Schlüssel, gilt nur noch hybrid, sonst Übergang. Hybrid gesendet wird ab
+  `gegenueber_protokoll` 7 oder mit bekanntem Schlüssel (`KopplungZeile::is_hybrid`).
 - **Fähigkeit `helfer_vermittlung`** (LLH-2392, ADR-0153): `MeldenAnfrage` nennt sie, die
   erreichte Seite merkt sie in `instanz_kopplung.gegenueber_helfer_vermittlung`. Ohne sie
   antwortet `join` mit 409 `relay_unsupported`. Das `SpiegelPaket` trägt sechs Felder, alle
