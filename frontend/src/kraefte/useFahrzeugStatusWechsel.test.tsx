@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { App } from 'antd';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { App, ConfigProvider } from 'antd';
+import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../api/client';
-import { updateDisposition } from '../api/einsatzFahrzeuge';
+import { ApiError, GRUND_VERALTET } from '../api/client';
+import { listeEinsatzFahrzeuge, updateDisposition } from '../api/einsatzFahrzeuge';
 import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzFahrzeug, FahrzeugStatus } from '../api/types';
 import { useFahrzeugStatusWechsel } from './useFahrzeugStatusWechsel';
@@ -17,12 +18,14 @@ import { useFahrzeugStatusWechsel } from './useFahrzeugStatusWechsel';
 
 vi.mock('../api/einsatzFahrzeuge', () => ({
   updateDisposition: vi.fn(),
+  listeEinsatzFahrzeuge: vi.fn(),
   nimmStatuswechselZurueck: vi.fn(),
 }));
 
 const KATALOG = [
   { id: 102, label: '2 – Frei auf Wache', kategorie: 'verfuegbar', fms_anker: 2, sortier: 20 },
   { id: 104, label: '4 – Am Einsatzort', kategorie: 'gebunden', fms_anker: 4, sortier: 40 },
+  { id: 107, label: '7 – Transport', kategorie: 'gebunden', fms_anker: 7, sortier: 70 },
 ] as FahrzeugStatus[];
 
 const fahrzeug = (id: number, statusId: number | null) =>
@@ -43,7 +46,10 @@ function aufbau() {
   const zeilen = { beginne: vi.fn(), melde: vi.fn() };
   const huelle = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <App>{children}</App>
+      {/* Ohne Bewegung: jsdom beendet die Ausblendung der Rückfrage nie. */}
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>{children}</App>
+      </ConfigProvider>
     </QueryClientProvider>
   );
   const { result } = renderHook(() => useFahrzeugStatusWechsel(1, KATALOG, zeilen), {
@@ -56,13 +62,18 @@ function aufbau() {
 
 beforeEach(() => {
   vi.mocked(updateDisposition).mockReset();
+  vi.mocked(listeEinsatzFahrzeuge).mockReset();
 });
 
 describe('useFahrzeugStatusWechsel (LLH-2245)', () => {
   it('Optionen aus dem Katalog im FMS-Format', () => {
     const { result } = aufbau();
     const b = result.current.bedienungVon(fahrzeug(30, 104));
-    expect(b.optionen.map((o) => o.label)).toEqual(['S2 · Frei auf Wache', 'S4 · Am Einsatzort']);
+    expect(b.optionen.map((o) => o.label)).toEqual([
+      'S2 · Frei auf Wache',
+      'S4 · Am Einsatzort',
+      'S7 · Transport',
+    ]);
     expect(b.aktuell).toBe(104);
     expect(b.titel).toBe('FW 1/44-30');
     expect(b.gesperrt).toBe(false);
@@ -83,7 +94,8 @@ describe('useFahrzeugStatusWechsel (LLH-2245)', () => {
 
     act(() => result.current.bedienungVon(zeile(31)).onWaehlen(102));
     expect(updateDisposition).toHaveBeenCalledTimes(1);
-    expect(updateDisposition).toHaveBeenCalledWith(1, 30, { status_id: 102 });
+    // Der gesehene Status geht als Altwert mit.
+    expect(updateDisposition).toHaveBeenCalledWith(1, 30, { status_id: 102 }, { status_id: 104 });
 
     await act(async () => antworte(fahrzeug(30, 102)));
     await waitFor(() => expect(result.current.bedienungVon(zeile(31)).gesperrt).toBe(false));
@@ -92,12 +104,15 @@ describe('useFahrzeugStatusWechsel (LLH-2245)', () => {
   it('Ablehnung: Status zurück, Grund an genau dieser Zeile', async () => {
     const abgelehnt = new ApiError(409, 'Fahrzeug wurde inzwischen entlassen');
     vi.mocked(updateDisposition).mockRejectedValue(abgelehnt);
+    // Der Status steht noch wie gesehen: kein Feldkonflikt, also keine Rückfrage.
+    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([fahrzeug(30, 104), fahrzeug(31, 104)]);
     const { result, zeilen, zeile } = aufbau();
     act(() => result.current.bedienungVon(zeile(30)).onWaehlen(102));
     await waitFor(() =>
       expect(zeilen.melde).toHaveBeenCalledWith(30, abgelehnt, 'Status nicht geändert'),
     );
     expect(zeilen.beginne).toHaveBeenCalledWith(30);
+    expect(screen.queryByText('Zwischenzeitlich geändert')).not.toBeInTheDocument();
     expect(zeile(30).status_id).toBe(104);
   });
 
@@ -114,5 +129,85 @@ describe('useFahrzeugStatusWechsel (LLH-2245)', () => {
     );
     expect(zeile(30)).not.toHaveProperty('status_ruecknahme');
     expect(zeile(30).status_id).toBe(102);
+  });
+});
+
+describe('useFahrzeugStatusWechsel bei fremdem Statuswechsel', () => {
+  const veraltet = () => new ApiError(409, 'Zwischenzeitlich geändert', { grund: GRUND_VERALTET });
+
+  /** Gesehen S2, inzwischen hat jemand S4 gesetzt, gewählt wird S7. */
+  async function fremderWechsel(inzwischen = 104, gewaehlt = 107) {
+    vi.mocked(updateDisposition).mockRejectedValueOnce(veraltet());
+    vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([
+      fahrzeug(30, inzwischen),
+      fahrzeug(31, 104),
+    ]);
+    const a = aufbau();
+    act(() => a.result.current.bedienungVon(fahrzeug(30, 102)).onWaehlen(gewaehlt));
+    await waitFor(() => expect(listeEinsatzFahrzeuge).toHaveBeenCalled());
+    return a;
+  }
+
+  it('fragt „Zwischenzeitlich geändert“ und nennt Fahrzeug und neuen Status', async () => {
+    const { zeilen, zeile } = await fremderWechsel();
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Zwischenzeitlich geändert');
+    expect(
+      screen.getByText('Status von FW 1/44-30 inzwischen: „S4 · Am Einsatzort“'),
+    ).toBeInTheDocument();
+    expect(updateDisposition).toHaveBeenCalledWith(1, 30, { status_id: 107 }, { status_id: 102 });
+    // Die Zeile zeigt den fremden Status, und die Rückfrage ist kein Fehler an der Zeile.
+    expect(zeile(30).status_id).toBe(104);
+    expect(zeilen.melde).not.toHaveBeenCalled();
+  });
+
+  it('„Meine Änderung übernehmen“ setzt ohne Altwert', async () => {
+    const { zeilen, zeile } = await fremderWechsel();
+    vi.mocked(updateDisposition).mockResolvedValueOnce(fahrzeug(30, 107) as never);
+    await userEvent.click(await screen.findByRole('button', { name: 'Meine Änderung übernehmen' }));
+    await waitFor(() => expect(zeile(30).status_id).toBe(107));
+    expect(updateDisposition).toHaveBeenLastCalledWith(1, 30, { status_id: 107 }, undefined);
+    expect(zeilen.melde).not.toHaveBeenCalled();
+  });
+
+  it('„Verwerfen und neu laden“ lässt den fremden Status stehen', async () => {
+    const { result, zeilen, zeile } = await fremderWechsel();
+    await userEvent.click(await screen.findByRole('button', { name: 'Verwerfen und neu laden' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(updateDisposition).toHaveBeenCalledTimes(1);
+    expect(zeile(30).status_id).toBe(104);
+    expect(zeilen.melde).not.toHaveBeenCalled();
+    expect(result.current.bedienungVon(zeile(30)).gesperrt).toBe(false);
+  });
+
+  it('hat der andere denselben Status gesetzt, gibt es nichts zu fragen', async () => {
+    const { result, zeilen, zeile } = await fremderWechsel(107, 107);
+    await waitFor(() => expect(zeile(30).status_id).toBe(107));
+    await waitFor(() => expect(result.current.mutation.isPending).toBe(false));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(updateDisposition).toHaveBeenCalledTimes(1);
+    expect(zeilen.melde).not.toHaveBeenCalled();
+  });
+
+  it('der Status beim Öffnen des Menüs zählt, nicht der inzwischen angekommene', async () => {
+    vi.mocked(updateDisposition).mockResolvedValue(fahrzeug(30, 107) as never);
+    const { result } = aufbau();
+    act(() => result.current.bedienungVon(fahrzeug(30, 104)).onWaehlen(107, 102));
+    await waitFor(() =>
+      expect(updateDisposition).toHaveBeenCalledWith(1, 30, { status_id: 107 }, { status_id: 102 }),
+    );
+  });
+
+  it('ohne gesetzten Status geht `null` als Altwert mit', async () => {
+    vi.mocked(updateDisposition).mockResolvedValue(fahrzeug(30, 104) as never);
+    const { result } = aufbau();
+    act(() => result.current.bedienungVon(fahrzeug(30, null)).onWaehlen(104));
+    await waitFor(() =>
+      expect(updateDisposition).toHaveBeenCalledWith(
+        1,
+        30,
+        { status_id: 104 },
+        { status_id: null },
+      ),
+    );
   });
 });

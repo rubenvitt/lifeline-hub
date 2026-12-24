@@ -230,10 +230,10 @@ Klappe({ titel, zahl?, offen?, children })
 **Liefert:** `DispoErwartet.status_id`, dreiwertig (fehlt, `null`, Zahl). Abweichung = 409 `veraltet` über das
 vorhandene `feld_cas`. Ohne Angabe kein Vergleich (ältere Clients). `status_setzen_intern` bleibt ohne Vergleich.
 
-- [ ] Tests nach dem Muster ab `tests/einsatz_fahrzeug.rs:2588`: gesehen 3, inzwischen 4, gesetzt 7 → 409,
+- [x] Tests nach dem Muster ab `tests/einsatz_fahrzeug.rs:2588`: gesehen 3, inzwischen 4, gesetzt 7 → 409,
   Status bleibt 4, kein ETB-Eintrag; passender Wert → 200; ohne `erwartet` → 200; `null` gesehen und `null`
   vorhanden → 200. Client: der Wechsel schickt den gesehenen Status, 409 zeigt „Zwischenzeitlich geändert“.
-- [ ] Rot, umsetzen, grün (`buendel_einsatz einsatz_fahrzeug::`), `scripts/check-typ-codegen.sh`, Commit.
+- [x] Rot, umsetzen, grün (`buendel_einsatz einsatz_fahrzeug::`), `scripts/check-typ-codegen.sh`, Commit.
 
 ### Aufgabe 7: Schalter je Benutzer
 

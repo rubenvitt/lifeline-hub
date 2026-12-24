@@ -159,7 +159,7 @@ describe('FmsTableau (LFH-642)', () => {
     it('eine eindeutig belegte Ziffer setzt den Status der fokussierten Kachel', () => {
       const { onWaehlen } = zeige();
       tippe(ausloeser('Florian 1'), '4');
-      expect(onWaehlen).toHaveBeenCalledExactlyOnceWith(3);
+      expect(onWaehlen).toHaveBeenCalledExactlyOnceWith(3, 2);
     });
 
     it('trifft die Kachel, in der der Fokus steht — nicht die erste', () => {
@@ -169,7 +169,7 @@ describe('FmsTableau (LFH-642)', () => {
         bedienungVon: b.von,
       });
       tippe(ausloeser('Florian 2'), '2');
-      expect(b.onWaehlen).toHaveBeenCalledExactlyOnceWith(1);
+      expect(b.onWaehlen).toHaveBeenCalledExactlyOnceWith(1, 2);
       expect(b.von.mock.calls[b.von.mock.calls.length - 1]?.[0].id).toBe(11);
     });
 
@@ -340,7 +340,7 @@ describe('FmsTableau (LFH-642)', () => {
       const { rerender, props, offen, gesperrt, onWaehlen } = zeigeMitSperre();
       const neu = [...props.fahrzeuge, fzg(11, 'Florian 0')];
       tippe(ausloeser('Florian 1'), '4');
-      expect(onWaehlen).toHaveBeenCalledExactlyOnceWith(3);
+      expect(onWaehlen).toHaveBeenCalledExactlyOnceWith(3, 2);
 
       // Mutation läuft: Fokus fällt auf <body>, Knopf gesperrt, ein neues Fahrzeug kommt an. Der
       // Fokusverlust steht VOR der Sperre, weil jsdom `blur()` an einem gesperrten Knopf ignoriert.
@@ -354,7 +354,7 @@ describe('FmsTableau (LFH-642)', () => {
       expect(ausloeser('Florian 1')).toHaveFocus();
       expect(screen.queryByText('Florian 0')).toBeNull();
       fireEvent.keyDown(ausloeser('Florian 1'), { key: '2' });
-      expect(onWaehlen).toHaveBeenLastCalledWith(1);
+      expect(onWaehlen).toHaveBeenLastCalledWith(1, 2);
     });
 
     it('auch über das Menü', async () => {
@@ -364,7 +364,7 @@ describe('FmsTableau (LFH-642)', () => {
         '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
       )!;
       await userEvent.click(within(menue).getByRole('menuitem', { name: /S4 · Am Einsatzort/ }));
-      expect(onWaehlen).toHaveBeenCalledWith(3);
+      expect(onWaehlen).toHaveBeenCalledWith(3, 2);
 
       // Das Menü gibt den Fokus nur bei Escape zurück; in jsdom bleibt er stehen, deshalb von Hand.
       act(() => (document.activeElement as HTMLElement | null)?.blur());

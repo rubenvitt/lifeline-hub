@@ -2554,7 +2554,8 @@ describe('FahrzeugePage — FMS-Tableau', () => {
     });
     act(() => knopf.focus());
     fireEvent.keyDown(knopf, { key: '4' });
-    await waitFor(() => expect(patches).toEqual([{ status_id: 3 }]));
+    // Mit dem gesehenen Status als Altwert: ein fremder Wechsel dazwischen fragt nach.
+    await waitFor(() => expect(patches).toEqual([{ status_id: 3, erwartet: { status_id: 2 } }]));
     // Serverstand übernommen: der Statusblock zeigt die Ziffer 4.
     await waitFor(() => expect(within(knopf).getByText('4')).toBeInTheDocument());
   });

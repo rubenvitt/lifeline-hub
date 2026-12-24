@@ -37,6 +37,11 @@ export interface FeldKonfliktAuftrag<W, D> {
   aktuell: (frisch: D) => { wert: W; vermerk?: FeldVermerk; anzeige?: string } | undefined;
   /** Lesbarer Text eines nicht leeren Werts für die Rückfrage, wenn `aktuell` keine `anzeige` gibt. */
   text: (wert: W) => string;
+  /**
+   * Der neue Wert, wo zwei leicht dasselbe setzen (Fahrzeugstatus nach einem Funkspruch): trägt
+   * ihn der frische Datensatz schon, gibt es nichts zu entscheiden und nichts zu schreiben.
+   */
+  gewuenscht?: W;
   /** Leer heißt „ohne Angabe“. Vorgabe: `null`, `undefined`, `''` oder leere Liste. */
   leer?: (wert: W) => boolean;
   /** Wertgleichheit in Wire-Form. Vorgabe: Vergleich der JSON-Form (auch für Listen). */
@@ -79,6 +84,7 @@ export function useFeldKonflikt() {
       }
       if (!stand || gleich(stand.wert, a.erwartet)) throw e;
       const { wert, vermerk, anzeige } = stand;
+      if (a.gewuenscht !== undefined && gleich(wert, a.gewuenscht)) return;
       const wer = vermerk ? ` (${vermerkKurz(vermerk, zeitKurz)})` : '';
       const entscheidung = await new Promise<'uebernehmen' | 'verwerfen' | 'offen'>((fertig) => {
         const rueckfrage = modal.confirm({

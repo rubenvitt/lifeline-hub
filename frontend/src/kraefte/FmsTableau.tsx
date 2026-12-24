@@ -164,9 +164,14 @@ export default function FmsTableau({
 
   const gruppen = baueFmsTableau(gezeigt, einheiten);
 
-  const waehle = (ef: EinsatzFahrzeug, bedienung: StatusBedienung, statusId: number) => {
+  const waehle = (
+    ef: EinsatzFahrzeug,
+    bedienung: StatusBedienung,
+    statusId: number,
+    gesehen: string | number | null,
+  ) => {
     fokusZiel.current = ef.id;
-    bedienung.onWaehlen(statusId);
+    bedienung.onWaehlen(statusId, gesehen);
   };
 
   // Der Abschluss der Mutation kommt als neuer `bedienungVon`-Stand, das Verschwinden einer
@@ -232,7 +237,7 @@ export default function FmsTableau({
       return;
     }
     if (zielStatus.status.id === ef.status_id) return;
-    waehle(ef, bedienung, zielStatus.status.id);
+    waehle(ef, bedienung, zielStatus.status.id, ef.status_id ?? null);
   };
 
   const gedaempft: CSSProperties = { color: rollen.gedaempft, minWidth: 0 };
@@ -362,7 +367,7 @@ export default function FmsTableau({
                     <StatusWahl
                       {...bedienung}
                       optionen={optionen}
-                      onWaehlen={(w) => waehle(ef, bedienung, Number(w))}
+                      onWaehlen={(w, gesehen) => waehle(ef, bedienung, Number(w), gesehen)}
                       darstellung={darstellung}
                       code={grosseZiffer(status.code)}
                       variante="gross"

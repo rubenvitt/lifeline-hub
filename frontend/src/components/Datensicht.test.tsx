@@ -1071,7 +1071,7 @@ describe('Datensicht · Kartenzweig', () => {
     expect(offen).toHaveLength(1);
     const menue = offen[0].querySelector<HTMLElement>('[role="menu"]')!;
     await userEvent.click(within(menue).getByRole('menuitem', { name: /gebunden/ }));
-    expect(onWaehlen).toHaveBeenCalledWith('gebunden');
+    expect(onWaehlen).toHaveBeenCalledWith('gebunden', 'frei');
   });
 
   it('der Zählerstreifen der Tabelle schreibt Zahl vor Wort, mit sichtbarem Trenner (LFH-973)', () => {

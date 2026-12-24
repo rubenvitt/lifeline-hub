@@ -66,6 +66,9 @@ Handler (`JsonBody`, LFH-1074).
   der Schreibtransaktion über `check_zeile_tx` oder als Suffix des einen UPDATE, 0 Zeilen über
   `ohne_treffer` zu 409 `Veraltet` oder 404). Die Stärke-Position vergleicht den wirksamen Wert,
   der Material-Ort ist eine Gruppe aller vier Spalten. Kein Eintrag in `einsatz_feld_vermerk`.
+  Am Fahrzeug gilt das auch für den **Status** (`erwartet.status_id`, `null` = kein Status
+  gesehen); Personal und Material vergleichen ihn nicht. Wege ohne gesehenen Status
+  (`einsatz_fahrzeug::status_setzen_intern`, Helfer-App) schreiben ohne Vergleich.
 - **Personendaten nutzen Feld-CAS** (LLH-1103, design.md D1 der Change
   `f8218h1i-personendaten-feldweise`): der PATCH `…/persons/{pid}` trägt in `erwartet` je
   geändertem Feld den Wert beim Öffnen (`null` = leer, Koordinate nur als Paar), und

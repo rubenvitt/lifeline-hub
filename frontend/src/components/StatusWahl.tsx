@@ -109,7 +109,8 @@ export interface StatusBedienung {
   aktuell?: string | number | null;
   /** Mandantenfarbe des aktuellen Status — siehe {@link StatusWahlProps.farbe}. */
   farbe?: string | null;
-  onWaehlen: (wert: string | number) => void;
+  /** Siehe {@link StatusWahlProps.onWaehlen}; ohne `beimOeffnen` gilt der angezeigte Wert. */
+  onWaehlen: (wert: string | number, beimOeffnen?: string | number | null) => void;
   laeuft?: boolean;
   gesperrt?: boolean;
   kennung: string;
@@ -137,7 +138,11 @@ interface StatusWahlProps<W> {
    * sonst liefern n Zeilen n gleichnamige Knöpfe.
    */
   kennung: string;
-  onWaehlen: (wert: W) => void;
+  /**
+   * Die Wahl, dazu der Wert ({@link StatusWahlProps.aktuell}) beim Öffnen des Menüs: kommt bei
+   * offenem Menü ein fremder Wechsel an, hat ihn der Wählende nicht gesehen (Altwert des Feld-CAS).
+   */
+  onWaehlen: (wert: W, beimOeffnen: W | null) => void;
   /**
    * DIESE Zeile schreibt gerade — Ladeanzeige am Auslöser. Getrennt von
    * {@link StatusWahlProps.gesperrt}: „hier passiert gerade etwas" gegen „hier ist gerade nichts
@@ -258,8 +263,11 @@ export default function StatusWahl<W extends string | number>({
    * seinen Fokus.
    */
   const warOffen = useRef(false);
+  const beimOeffnen = useRef<W | null>(null);
   useEffect(() => {
     if (offen) {
+      // Nur beim Übergang: ein Wechsel bei offenem Menü ändert den gesehenen Wert nicht.
+      if (!warOffen.current) beimOeffnen.current = aktuell;
       warOffen.current = true;
       return;
     }
@@ -268,7 +276,7 @@ export default function StatusWahl<W extends string | number>({
     const aktiv = document.activeElement;
     const imMenue = aktiv instanceof HTMLElement && aktiv.closest('.ant-dropdown') != null;
     if (aktiv == null || aktiv === document.body || imMenue) knopf.current?.focus();
-  }, [offen]);
+  }, [offen, aktuell]);
 
   // Öffnet die Palette das Menü, misst es dieselbe Lage.
   useEffect(() => {
@@ -391,7 +399,7 @@ export default function StatusWahl<W extends string | number>({
           // Aufsteigen im Komponentenbaum — ein klickbarer Container braucht zusätzlich seinen Riegel.
           domEvent.stopPropagation();
           const treffer = optionen.find((o) => String(o.wert) === key);
-          if (treffer) onWaehlen(treffer.wert);
+          if (treffer) onWaehlen(treffer.wert, beimOeffnen.current);
         },
       }}
       autoFocus
