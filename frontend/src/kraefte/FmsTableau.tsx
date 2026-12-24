@@ -54,10 +54,11 @@ import { zeitKurz } from '../anzeige/zeitDarstellung';
  * hinter dem Sammelbanner (WCAG 3.2.5). Ein Wechsel ins Statusmenü ist KEIN Verlassen (wie
  * `pruefeVerlassen` in `Datensicht`). Entfernte Fahrzeuge fallen sofort weg.
  *
- * FOKUS NACH DEM WECHSEL: während der Mutation sind ALLE Auslöser `disabled`, und ein
- * fokussierter Knopf verliert den Fokus dabei an `<body>`. Das Tableau merkt sich deshalb das
- * Fahrzeug ({@link fokusZiel}): solange der Wechsel läuft, gilt das nicht als Verlassen, danach
- * geht der Fokus an den Auslöser zurück — aber nur, wenn er noch auf `<body>` liegt.
+ * FOKUS NACH DEM WECHSEL: während des Wechsels (samt Rückfrage bei fremdem Wechsel) sind ALLE
+ * Auslöser `disabled`, und ein fokussierter Knopf verliert den Fokus dabei an `<body>`. Das Tableau
+ * merkt sich deshalb das Fahrzeug ({@link fokusZiel}): solange der Wechsel läuft, gilt das nicht als
+ * Verlassen, danach geht der Fokus an den Auslöser zurück — aber nur, wenn er noch auf `<body>` liegt
+ * oder in der schon entschiedenen Rückfrage, die gerade ausblendet.
  */
 
 export interface FmsTableauProps {
@@ -81,6 +82,7 @@ export interface FmsTableauProps {
 
 const KACHEL = 'fms-kachel';
 const OVERLAY = '.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown';
+const RUECKFRAGE = '.ant-modal-confirm';
 const ZIFFER_HINWEIS = 'fms-tableau-ziffer';
 
 function darstellungVon(
@@ -187,7 +189,9 @@ export default function FmsTableau({
         if (b.laeuft || b.gesperrt) return;
       }
       fokusZiel.current = null;
-      if (ef && aufBody) {
+      // Die Rückfrage ist hier entschieden: liegt der Fokus noch in ihr, fällt er beim
+      // Ausblenden auf `<body>`.
+      if (ef && (aufBody || aktiv.closest(RUECKFRAGE))) {
         wurzel.current
           ?.querySelector<HTMLElement>(`[data-lfh="${KACHEL}"][data-ef-id="${id}"] button`)
           ?.focus();

@@ -69,9 +69,8 @@ export type DispositionErwartet = AngabenPatch & {
 /**
  * Ändert eine Disposition. `erwartet` trägt die Werte beim Öffnen (Feld-CAS, LLH-1945), auch den
  * gesehenen Status: hat ein anderer eine dieser Angaben inzwischen geändert, antwortet der Server
- * 409 `veraltet`. Die Antwort
- * ist das Fahrzeug; bei einem echten Statuswechsel trägt sie zusätzlich den Beleg
- * `status_ruecknahme` für „Rückgängig“ (LLH-1781, {@link nimmStatuswechselZurueck}).
+ * 409 `veraltet`. Die Antwort ist das Fahrzeug; bei einem echten Statuswechsel trägt sie zusätzlich
+ * den Beleg `status_ruecknahme` für „Rückgängig“ (LLH-1781, {@link nimmStatuswechselZurueck}).
  */
 export function updateDisposition(
   einsatzId: number,

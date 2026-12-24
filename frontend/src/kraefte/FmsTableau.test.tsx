@@ -1,10 +1,21 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useQuery } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, GRUND_VERALTET } from '../api/client';
+import { listeEinsatzFahrzeuge, updateDisposition } from '../api/einsatzFahrzeuge';
+import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzFahrzeug, Einheit, FahrzeugStatus } from '../api/types';
 import type { StatusBedienung } from '../components/StatusWahl';
 import { renderMitProviders } from '../test/utils';
 import FmsTableau, { grosseZiffer, kachelRasterStil, type FmsTableauProps } from './FmsTableau';
+import { useFahrzeugStatusWechsel } from './useFahrzeugStatusWechsel';
+
+vi.mock('../api/einsatzFahrzeuge', () => ({
+  updateDisposition: vi.fn(),
+  listeEinsatzFahrzeuge: vi.fn(),
+  nimmStatuswechselZurueck: vi.fn(),
+}));
 
 const KATALOG: FahrzeugStatus[] = [
   {
@@ -387,6 +398,72 @@ describe('FmsTableau (LFH-642)', () => {
       } finally {
         woanders.remove();
       }
+    });
+
+    /** Das Tableau am echten Schreibweg: die Rückfrage liegt zwischen den zwei Mutationen. */
+    function AmSchreibweg() {
+      const { data = [] } = useQuery({
+        queryKey: einsatzKeys.fahrzeuge(7),
+        queryFn: () => listeEinsatzFahrzeuge(7),
+      });
+      const { bedienungVon } = useFahrzeugStatusWechsel(7, KATALOG, {
+        beginne: () => undefined,
+        melde: () => undefined,
+      });
+      return (
+        <FmsTableau
+          fahrzeuge={data}
+          katalog={KATALOG}
+          einheiten={EINHEITEN}
+          darfSchreiben
+          bedienungVon={bedienungVon}
+        />
+      );
+    }
+
+    /** Gesehen S3, inzwischen S4, getippt 2: bis die Rückfrage offen ist. */
+    async function bisZurRueckfrage() {
+      vi.mocked(updateDisposition)
+        .mockReset()
+        .mockRejectedValueOnce(
+          new ApiError(409, 'Zwischenzeitlich geändert', { grund: GRUND_VERALTET }),
+        );
+      vi.mocked(listeEinsatzFahrzeuge)
+        .mockReset()
+        .mockResolvedValueOnce([fzg(10, 'Florian 1')])
+        .mockResolvedValue([fzg(10, 'Florian 1', { status_id: 3 })]);
+      renderMitProviders(<AmSchreibweg />);
+      await screen.findByRole('button', { name: 'Status von Florian 1 ändern' });
+      tippe(ausloeser('Florian 1'), '2');
+      // jsdom behält den Fokus an einem gesperrten Knopf, der Browser nicht.
+      act(() => ausloeser('Florian 1').blur());
+      return screen.findByRole('dialog');
+    }
+
+    it('nach „Meine Änderung übernehmen“ wirkt die nächste Ziffer', async () => {
+      await bisZurRueckfrage();
+      let antworte: () => void = () => undefined;
+      vi.mocked(updateDisposition).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            antworte = () => r(fzg(10, 'Florian 1', { status_id: 1 }) as never);
+          }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Meine Änderung übernehmen' }));
+      await waitFor(() => expect(updateDisposition).toHaveBeenCalledTimes(2));
+      vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([fzg(10, 'Florian 1', { status_id: 1 })]);
+      await act(async () => antworte());
+      await waitFor(() => expect(ausloeser('Florian 1')).toHaveFocus());
+
+      vi.mocked(updateDisposition).mockResolvedValueOnce(fzg(10, 'Florian 1') as never);
+      fireEvent.keyDown(ausloeser('Florian 1'), { key: '4' });
+      await waitFor(() => expect(updateDisposition).toHaveBeenCalledTimes(3));
+    });
+
+    it('nach „Verwerfen und neu laden“ steht der Fokus wieder am Auslöser', async () => {
+      await bisZurRueckfrage();
+      await userEvent.click(screen.getByRole('button', { name: 'Verwerfen und neu laden' }));
+      await waitFor(() => expect(ausloeser('Florian 1')).toHaveFocus());
     });
   });
 

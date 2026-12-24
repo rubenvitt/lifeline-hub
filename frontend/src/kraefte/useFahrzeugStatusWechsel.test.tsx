@@ -11,9 +11,9 @@ import type { EinsatzFahrzeug, FahrzeugStatus } from '../api/types';
 import { useFahrzeugStatusWechsel } from './useFahrzeugStatusWechsel';
 
 /**
- * Der eine Schreibweg für den FMS-Status eines Fahrzeugs (LLH-2245): Fahrzeugliste, FMS-Tableau
- * teilen Sperre, optimistische Anzeige, Rücknahme bei
- * Ablehnung und den Grund an der Zeile.
+ * Der eine Schreibweg für den FMS-Status eines Fahrzeugs (LLH-2245): Fahrzeugliste, FMS-Tableau und
+ * die Fahrzeuge einer Einheit teilen Sperre, optimistische Anzeige, Rücknahme bei Ablehnung,
+ * Rückfrage bei fremdem Wechsel und den Grund an der Zeile.
  */
 
 vi.mock('../api/einsatzFahrzeuge', () => ({
@@ -186,6 +186,55 @@ describe('useFahrzeugStatusWechsel bei fremdem Statuswechsel', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(updateDisposition).toHaveBeenCalledTimes(1);
     expect(zeilen.melde).not.toHaveBeenCalled();
+  });
+
+  it('gesperrt vom 409 bis zur Entscheidung, auch beim Nachladen; ein zweiter Klick verpufft', async () => {
+    let liefere: (l: EinsatzFahrzeug[]) => void = () => undefined;
+    vi.mocked(updateDisposition).mockRejectedValueOnce(veraltet());
+    vi.mocked(listeEinsatzFahrzeuge).mockImplementation(() => new Promise((r) => (liefere = r)));
+    const { result, zeile } = aufbau();
+    act(() => result.current.bedienungVon(fahrzeug(30, 102)).onWaehlen(107));
+    await waitFor(() => expect(listeEinsatzFahrzeuge).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.mutation.isPending).toBe(false));
+
+    expect(result.current.bedienungVon(zeile(31)).gesperrt).toBe(true);
+    expect(result.current.bedienungVon(zeile(30)).laeuft).toBe(true);
+    act(() => result.current.bedienungVon(zeile(31)).onWaehlen(102));
+    expect(updateDisposition).toHaveBeenCalledTimes(1);
+
+    await act(async () => liefere([fahrzeug(30, 104), fahrzeug(31, 104)]));
+    await screen.findByRole('dialog');
+    // Unter der Rückfrage zeigt die Zeile den fremden Status und bleibt gesperrt.
+    expect(result.current.bedienungVon(zeile(30)).aktuell).toBe(104);
+    expect(result.current.bedienungVon(zeile(31)).gesperrt).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Verwerfen und neu laden' }));
+    await waitFor(() => expect(result.current.bedienungVon(zeile(31)).gesperrt).toBe(false));
+    expect(result.current.bedienungVon(zeile(30)).laeuft).toBe(false);
+  });
+
+  it('ein Wechsel am zweiten Fahrzeug bricht das Nachladen des ersten nicht ab', async () => {
+    let liefere: (l: EinsatzFahrzeug[]) => void = () => undefined;
+    vi.mocked(updateDisposition)
+      .mockRejectedValueOnce(veraltet())
+      .mockImplementationOnce(() => new Promise(() => undefined));
+    vi.mocked(listeEinsatzFahrzeuge).mockImplementation(() => new Promise((r) => (liefere = r)));
+    const { client, result, zeilen, zeile } = aufbau();
+    // Der Cache trägt, was gesehen wurde: ein abgebrochenes Nachladen lieferte genau diesen Stand.
+    client.setQueryData<EinsatzFahrzeug[]>(KEY, [fahrzeug(30, 102), fahrzeug(31, 104)]);
+    act(() => void result.current.setzeStatus(fahrzeug(30, 102), 107, 102));
+    await waitFor(() => expect(listeEinsatzFahrzeuge).toHaveBeenCalled());
+
+    // Die Einheit lässt das zu: ein Wechsel an einem anderen Fahrzeug, während das erste lädt.
+    act(() => void result.current.setzeStatus(fahrzeug(31, 104), 102, 104));
+    await waitFor(() => expect(zeile(31).status_id).toBe(102));
+    await act(async () => liefere([fahrzeug(30, 104), fahrzeug(31, 104)]));
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Zwischenzeitlich geändert');
+    expect(zeilen.melde).not.toHaveBeenCalled();
+    expect(zeile(30).status_id).toBe(104);
+    // Nur die eigene Zeile wird übernommen: die optimistische Anzeige des zweiten bleibt stehen.
+    expect(zeile(31).status_id).toBe(102);
   });
 
   it('der Status beim Öffnen des Menüs zählt, nicht der inzwischen angekommene', async () => {

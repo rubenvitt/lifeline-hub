@@ -446,8 +446,8 @@ pub(crate) async fn status_setzen_intern(
 /// PATCH /api/incidents/{id}/vehicles/{ef_id} — Status, Bemerkung und bei Ad-hoc-Fahrzeugen
 /// Funkrufname, Typ, Kennzeichen, Träger und OPTA (LLH-1073). Ein Statuswechsel schreibt einen
 /// ETB-Eintrag, geänderte Angaben zusammen einen weiteren; die Bemerkung keinen. Reihenfolge:
-/// 400 (Feld) → 404 (Zeile) → 409 (beendet) → 422 (Angaben an einem Stamm-Fahrzeug) → 409
-/// `veraltet` (ein Altwert aus `erwartet` ist überholt).
+/// 400 (Feld) → 422 (Altwert ohne Änderung desselben Felds) → 404 (Zeile) → 409 (beendet) → 422
+/// (Angaben an einem Stamm-Fahrzeug) → 409 `veraltet` (ein Altwert aus `erwartet` ist überholt).
 pub async fn update(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Fahrzeuge>,
