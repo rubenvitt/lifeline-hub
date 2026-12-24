@@ -73,6 +73,12 @@ import AdapterVeranstaltungen from './AdapterVeranstaltungen';
 const STAMMDATEN_ABRUF = 'stammdaten_abruf';
 /** Art „Veranstaltungen (Schnittstelle v1)“ (LLH-2097): zeigt ihre Ablage (LLH-2335). */
 const VERANSTALTUNGEN_ABRUF = 'veranstaltungen_abruf';
+/** Art „HiOrg-Server (EFS)“ (LLH-1634): Veranstaltungen und Schnappschüsse des Personals. */
+const HIORG_EFS = 'hiorg_efs';
+/** Arten, die Veranstaltungen ablegen. */
+const VERANSTALTUNGS_ARTEN = new Set([VERANSTALTUNGEN_ABRUF, HIORG_EFS]);
+/** Arten, die Stammdaten-Schnappschüsse zum Prüfen anlegen. */
+const SCHNAPPSCHUSS_ARTEN = new Set([STAMMDATEN_ABRUF, HIORG_EFS]);
 
 /** Art „Matrix“ (LLH-2094): Konto des Ausgangs; trägt den Hinweis zur Verifizierung. */
 const MATRIX = 'matrix';
@@ -340,7 +346,7 @@ export default function AdapterAnsicht() {
   ];
 
   const nebenFehler = pruefen.error ?? zustandWechsel.error ?? lan.error ?? erneutVorlegen.error;
-  const istAbruf = adapter.art === STAMMDATEN_ABRUF;
+  const istAbruf = SCHNAPPSCHUSS_ARTEN.has(adapter.art);
 
   return (
     <AdminPage
@@ -604,7 +610,7 @@ export default function AdapterAnsicht() {
           </Stapel>
         </Paneel>
 
-        {adapter.art === VERANSTALTUNGEN_ABRUF && <AdapterVeranstaltungen adapterId={adapter.id} />}
+        {VERANSTALTUNGS_ARTEN.has(adapter.art) && <AdapterVeranstaltungen adapterId={adapter.id} />}
         <Verlauf versuche={versucheQ} zeit={zeit} versand={versand} />
       </Stapel>
 
