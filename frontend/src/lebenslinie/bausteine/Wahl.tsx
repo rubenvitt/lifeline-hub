@@ -12,6 +12,8 @@ interface WahlProps<T> {
   wert: T | null;
   /** Auch ein Druck auf das Gewählte meldet `onWahl`, etwa weil der Speicher anders stehen kann. */
   erneutWaehlbar?: boolean;
+  /** `id` eines Satzes neben der Wahl, der zu ihr gehört. */
+  hinweis?: string;
   /** `gesperrt` nennt den Grund, sichtbar neben der Möglichkeit. Jeder `text` kommt einmal vor. */
   optionen: readonly { wert: T; text: string; gesperrt?: string }[];
   onWahl: (wert: T) => void;
@@ -23,7 +25,7 @@ interface WahlProps<T> {
  * Anders als bei einer Radiogruppe des Browsers bewegen die Pfeiltasten nur den Fokus; erst Enter,
  * Leertaste oder ein Druck wählt. Die Gruppe ist ein Halt mit Tab, und zwar am Gewählten.
  */
-export function Wahl<T>({ name, wert, erneutWaehlbar, optionen, onWahl }: WahlProps<T>) {
+export function Wahl<T>({ name, wert, erneutWaehlbar, hinweis, optionen, onWahl }: WahlProps<T>) {
   const id = useId();
   const riegel = useBestaetigungsRiegel();
   const zuletzt = useRef<{ wert: T } | null>(null);
@@ -61,6 +63,7 @@ export function Wahl<T>({ name, wert, erneutWaehlbar, optionen, onWahl }: WahlPr
         className="ll-wahl-reihe"
         role="radiogroup"
         aria-labelledby={`${id}-name`}
+        aria-describedby={hinweis}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) setFokus(null);
         }}

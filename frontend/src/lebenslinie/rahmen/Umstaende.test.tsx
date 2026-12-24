@@ -6,6 +6,7 @@ import {
   UNGEWOEHNLICH_SPERRE_MS,
 } from '../../components/ungewoehnlichRiegel';
 import { applyLebenslinieCss } from '../../test/lebenslinieCss';
+import { setzeZeigerGrob } from '../../test/viewport';
 import { ThemeModeProvider, useWarnsperre } from '../../theme/ThemeModeProvider';
 import { Umstaende } from './Umstaende';
 
@@ -69,6 +70,34 @@ describe('Licht und Hand', () => {
     expect(screen.queryByText(/Folgt dem Gerät/)).toBeNull();
   });
 
+  test.each([
+    ['grober Zeiger', true, 'Finger', 'komfortabel'],
+    ['feiner Zeiger', false, 'Maus', 'kompakt'],
+  ])('%s, nichts gewählt: Ein Druck auf die gezeigte Hand hält sie fest', async (...fall) => {
+    const [, grob, hand, dichte] = fall;
+    setzeZeigerGrob(grob);
+    renderBlatt();
+    expect(wahl(hand)).toBeChecked();
+    expect(localStorage.getItem(DICHTE)).toBeNull();
+    await userEvent.click(wahl(hand));
+    expect(localStorage.getItem(DICHTE)).toBe(dichte);
+    expect(wahl(hand)).toBeChecked();
+  });
+
+  test('hat ein anderer Tab umgestellt, schreibt ein Druck auf das hier Gezeigte', async () => {
+    localStorage.setItem(THEME, 'dark');
+    localStorage.setItem(DICHTE, 'kompakt');
+    renderBlatt();
+    localStorage.setItem(NACHT, '1');
+    localStorage.setItem(DICHTE, 'handschuh');
+    expect(wahl('Dämmerung')).toBeChecked();
+    await userEvent.click(wahl('Dämmerung'));
+    expect(localStorage.getItem(THEME)).toBe('dark');
+    expect(localStorage.getItem(NACHT)).toBeNull();
+    await userEvent.click(wahl('Maus'));
+    expect(localStorage.getItem(DICHTE)).toBe('kompakt');
+  });
+
   test('auf einer alten Seite: Nacht ist gewählt, das Blatt zeigt Dämmerung und sagt es', async () => {
     renderBlatt({ isAlteSeite: true });
     expect(screen.getByText(/Nacht gilt hier noch nicht/)).toBeInTheDocument();
@@ -95,6 +124,31 @@ describe('Licht und Hand', () => {
   );
 });
 
+describe('Die Sätze beschreiben ihre Gruppe', () => {
+  const licht = () => screen.getByRole('radiogroup', { name: 'Licht' });
+  const helligkeit = () => screen.getByRole('group', { name: 'Helligkeit' });
+
+  test('Licht: folgt dem Gerät, und Nacht gilt hier noch nicht', async () => {
+    localStorage.setItem(THEME, 'system');
+    renderBlatt({ isAlteSeite: true });
+    expect(licht()).toHaveAccessibleDescription(/^Folgt dem Gerät.* Nacht gilt hier noch nicht/);
+    await userEvent.click(wahl('Tag'));
+    expect(licht()).toHaveAccessibleDescription(/^Nacht gilt hier noch nicht/);
+  });
+
+  test('Helligkeit: welche Stufe danach gilt', () => {
+    localStorage.setItem(HELLIGKEIT, '40');
+    renderBlatt({ alarm: true });
+    expect(helligkeit()).toHaveAccessibleDescription(/gilt wieder die gewählte Stufe 40 %/);
+  });
+
+  test('ohne Satz keine Beschreibung', () => {
+    renderBlatt();
+    expect(licht()).not.toHaveAttribute('aria-describedby');
+    expect(helligkeit()).not.toHaveAttribute('aria-describedby');
+  });
+});
+
 describe('Helligkeit', () => {
   test('geht in Stufen von 100 bis 20 und zurück, an den Enden mit Grund', async () => {
     renderBlatt();
@@ -117,6 +171,16 @@ describe('Helligkeit', () => {
     renderBlatt();
     await userEvent.tripleClick(taste('Dunkler'));
     expect(stufe()).toBe('40 %');
+  });
+
+  test('gehaltenes Enter geht eine Stufe', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    renderBlatt();
+    taste('Dunkler').focus();
+    await userEvent.keyboard('{Enter>5/}');
+    expect(stufe()).toBe('80 %');
+    await userEvent.keyboard('{Enter}');
+    expect(stufe()).toBe('60 %');
   });
 
   test('bei offenem Alarm mindestens 80, danach gilt wieder die Wahl', async () => {

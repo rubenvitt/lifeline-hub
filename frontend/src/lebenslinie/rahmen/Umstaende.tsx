@@ -26,13 +26,18 @@ interface UmstaendeProps {
 /**
  * Das Blatt „Umstände“: Licht, Hand und Helligkeit dieses Geräts, jede Wahl wirkt sofort.
  *
+ * Auch ein Druck auf das Gewählte schreibt: Die gezeigte Hand kann vom Zeiger kommen, das Licht vom
+ * Gerät, und ein anderer Tab kann inzwischen etwas anderes gespeichert haben.
+ *
  * Es trägt eine eigene Wurzel, immer in der Hand `handschuh`: Seine Tasten sind dadurch auch an der
  * Maus 72 px hoch und 16 px auseinander, sonst käme niemand mit Handschuhen in die Hand
  * „Handschuh“. Es steht deshalb neben der Wurzel des Kopfs, nicht darin: Bausteine rücken unter
  * `[data-hand='maus']` ihre Möglichkeiten zusammen.
  */
 export function Umstaende({ id, isAlteSeite, onSchliessen }: UmstaendeProps) {
+  const lichtHinweisId = useId();
   const { licht, isLichtVomGeraet, hand, setLicht, setHand } = useUmstaende();
+  const hasLichtHinweis = isLichtVomGeraet || isAlteSeite;
   return (
     <div
       id={id}
@@ -50,20 +55,25 @@ export function Umstaende({ id, isAlteSeite, onSchliessen }: UmstaendeProps) {
           <Wahl
             name="Licht"
             wert={licht}
-            erneutWaehlbar={isLichtVomGeraet}
+            erneutWaehlbar
+            hinweis={hasLichtHinweis ? lichtHinweisId : undefined}
             optionen={LICHTER}
             onWahl={setLicht}
           />
-          {isLichtVomGeraet && (
-            <p className="ll-umstaende-hinweis">Folgt dem Gerät, bis hier jemand wählt.</p>
-          )}
-          {isAlteSeite && (
-            <p className="ll-umstaende-hinweis">
-              Nacht gilt hier noch nicht. Auf dieser Seite wird daraus Dämmerung.
-            </p>
+          {hasLichtHinweis && (
+            <div id={lichtHinweisId}>
+              {isLichtVomGeraet && (
+                <p className="ll-umstaende-hinweis">Folgt dem Gerät, bis hier jemand wählt.</p>
+              )}
+              {isAlteSeite && (
+                <p className="ll-umstaende-hinweis">
+                  Nacht gilt hier noch nicht. Auf dieser Seite wird daraus Dämmerung.
+                </p>
+              )}
+            </div>
           )}
         </div>
-        <Wahl name="Hand" wert={hand} optionen={HAENDE} onWahl={setHand} />
+        <Wahl name="Hand" wert={hand} erneutWaehlbar optionen={HAENDE} onWahl={setHand} />
         <HelligkeitStufen />
       </Akte>
     </div>
@@ -71,18 +81,24 @@ export function Umstaende({ id, isAlteSeite, onSchliessen }: UmstaendeProps) {
 }
 
 function HelligkeitStufen() {
-  const nameId = useId();
+  const id = useId();
   const { helligkeit, helligkeitWirksam, hasBoden, setHelligkeit } = useUmstaende();
   // Gestuft wird ab dem, was am Schirm wirkt. Die Liste fällt: davor steht die hellere Stufe.
   const stelle = HELLIGKEIT_STUFEN.indexOf(helligkeitWirksam);
   const heller = HELLIGKEIT_STUFEN[stelle - 1];
   const dunkler = HELLIGKEIT_STUFEN[stelle + 1];
+  const isAngehoben = helligkeitWirksam !== helligkeit;
   const isAmBoden = hasBoden && helligkeitWirksam === HELLIGKEIT_BODEN_WARNUNG;
 
   return (
-    <div className="ll-umstaende-helligkeit" role="group" aria-labelledby={nameId}>
+    <div
+      className="ll-umstaende-helligkeit"
+      role="group"
+      aria-labelledby={`${id}-name`}
+      aria-describedby={isAngehoben ? `${id}-hinweis` : undefined}
+    >
       <div className="ll-umstaende-stand">
-        <span id={nameId} className="ll-umstaende-name">
+        <span id={`${id}-name`} className="ll-umstaende-name">
           Helligkeit
         </span>
         <span className="ll-umstaende-balken" aria-hidden="true">
@@ -114,8 +130,8 @@ function HelligkeitStufen() {
           Heller
         </Taste>
       </div>
-      {helligkeitWirksam !== helligkeit && (
-        <p className="ll-umstaende-hinweis">
+      {isAngehoben && (
+        <p id={`${id}-hinweis`} className="ll-umstaende-hinweis">
           Ist nichts mehr offen, gilt wieder die gewählte Stufe {helligkeit} %.
         </p>
       )}
