@@ -1,0 +1,5 @@
+# Probebetrieb Matrix (compose.yml daneben): Client-API über https mit Zertifikat von
+# Let's Encrypt. Lifeline Hub nimmt nur ein Zertifikat an, dem das System vertraut.
+{$MATRIX_DOMAIN} {
+	reverse_proxy tuwunel:8008
+}
