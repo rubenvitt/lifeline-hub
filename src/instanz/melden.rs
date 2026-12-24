@@ -217,6 +217,11 @@ pub struct MeldenOrgAntwort {
     /// Seite alle Änderungen hat. Was dort aus dieser Zuordnung stammt und hier fehlt, räumt sie ab.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stammdaten_bestand: Option<Vec<StammdatenBestand>>,
+    /// Zahl offener Einsatzvorschläge der Org hier, ohne Probealarme (LLH-1679, ADR-0202): nur
+    /// über eine Kopplung, die Alarme trägt ([`super::Fluss::Alarme`]), nie die Vorschläge selbst.
+    /// Ein älterer Stand nennt sie nicht: dann unbekannt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub einsatzvorschlaege_offen: Option<i64>,
 }
 
 /// Antwort auf eine Meldung.
@@ -1213,6 +1218,8 @@ async fn melden_einmal_mit(
     let mut abgelehnt_alle = Vec::new();
     let mut vom_gegenueber_widerrufen = Vec::new();
     let mut stammdaten_geaendert: Vec<i64> = Vec::new();
+    // Orgs, deren Zahl offener Einsatzvorschläge am Hub sich geändert hat (LLH-1679).
+    let mut vorschlaege_geaendert: Vec<i64> = Vec::new();
     let mut sitzungen_beendet: Vec<String> = Vec::new();
     let mut fuehrung_folgen = Vec::new();
     let mut nicht_gefuehrt_alle: Vec<(repo::OrgZeile, unterschrift::NichtGefuehrt)> = Vec::new();
@@ -1228,6 +1235,7 @@ async fn melden_einmal_mit(
         personen_geloescht.clear();
         vom_gegenueber_widerrufen.clear();
         stammdaten_geaendert.clear();
+        vorschlaege_geaendert.clear();
         sitzungen_beendet.clear();
         fuehrung_folgen.clear();
         repo::mark_gesehen(
@@ -1275,6 +1283,12 @@ async fn melden_einmal_mit(
                     );
                 }
                 continue;
+            }
+            // Zahl offener Einsatzvorschläge am Hub (LLH-1679, ADR-0202).
+            if kopplung.art().traegt(super::Fluss::Alarme)
+                && repo::save_hub_vorschlaege(conn, o.id, oa.einsatzvorschlaege_offen).await?
+            {
+                vorschlaege_geaendert.push(o.org_id);
             }
             let ziel = unterschrift::Ziel {
                 kopplung_org_id: o.id,
@@ -1459,6 +1473,9 @@ async fn melden_einmal_mit(
         }
         for org_id in &stammdaten_geaendert {
             live.publiziere_stammdaten(*org_id);
+        }
+        for org_id in &vorschlaege_geaendert {
+            live.publiziere_einsatzvorschlaege(*org_id);
         }
         for (einsatz_id, person_id) in &personen_geloescht {
             crate::ortung::publiziere_live(
@@ -2057,6 +2074,15 @@ pub async fn handle_meldung(
                             }
                         }
                     }
+                    // Alarme kommen am Hub an; der meldende ELW erfährt nur die Zahl (LLH-1679).
+                    let einsatzvorschlaege_offen = if kopplung.art().traegt(super::Fluss::Alarme) {
+                        Some(
+                            crate::alarmuebernahme::repo::zahl_offen(conn, o.org_id, &jetzt)
+                                .await?,
+                        )
+                    } else {
+                        None
+                    };
                     orgs.push(MeldenOrgAntwort {
                         org: mo.org.clone(),
                         widerrufen: false,
@@ -2066,6 +2092,7 @@ pub async fn handle_meldung(
                         unterschrift_quittung: quittung,
                         unterschrift_bestand,
                         stammdaten_bestand: liste,
+                        einsatzvorschlaege_offen,
                     });
                 }
                 None => {
@@ -2081,6 +2108,7 @@ pub async fn handle_meldung(
                         unterschrift_quittung: None,
                         unterschrift_bestand: None,
                         stammdaten_bestand: None,
+                        einsatzvorschlaege_offen: None,
                     });
                 }
             }
@@ -2483,6 +2511,7 @@ mod tests {
                     unterschrift_quittung: None,
                     unterschrift_bestand: None,
                     stammdaten_bestand: None,
+                    einsatzvorschlaege_offen: None,
                 })
                 .collect(),
             fuehrung: Vec::new(),

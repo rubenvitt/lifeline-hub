@@ -622,6 +622,13 @@ informieren: Die Sperre hebt der Betreiber des Relais auf. Der Hub fragt alle
 auch ohne dass etwas zu senden ist. Danach verschwinden Band und Hinweis mit der nächsten Meldung
 des Einsatzleitwagens, auch in schon offenen Seiten.
 
+### Alarme im Verbund
+
+Ist ein ELW an den Hub gekoppelt, nimmt nur der Hub Alarme an; der ELW erfährt mit jeder Meldung
+nur, wie viele Einsatzvorschläge am Hub offen sind. Einen Einsatz aus einem Vorschlag führt
+zunächst der Hub, der ELW übernimmt ihn bei Ankunft über „Führung anfragen“. Einzelheiten im
+Kapitel [Anbindungen](anbindungen.md), Abschnitt „Alarmübernahme im Verbund Hub und ELW“.
+
 ### Helfer-App über den Hub
 
 Ist der Hub die Heimat eines Handys der Helfer-App, führt aber ein Einsatzleitwagen den Einsatz,

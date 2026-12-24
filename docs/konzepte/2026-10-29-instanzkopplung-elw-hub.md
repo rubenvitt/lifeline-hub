@@ -59,7 +59,9 @@ sie für spätere Entwürfe tragen.
     Ungekoppelte Instanzen bleiben, wie sie heute sind. Der Push-Teil ist am 12.11.2026 umgesetzt
     (LLH-1495,
     [ADR-0027](../architektur/entscheidungen/ADR-0027-hinweise-eines-gefuehrten-einsatzes-reisen-als-anlass-zum-hub.md));
-    der Alarm-Teil folgt mit der Alarmübernahme (LLH-1679 nach LLH-1192).
+    der Alarm-Teil am 24.12.2026 (LLH-1679,
+    [ADR-0202](../architektur/entscheidungen/ADR-0202-im-verbund-nimmt-nur-der-hub-alarme-an-der-elw-erfaehrt-nur-die-zahl.md)):
+    Der ELW erfährt nur die Zahl offener Vorschläge am Hub.
 
 ### Führung
 
