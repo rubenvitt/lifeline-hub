@@ -313,8 +313,8 @@ pub fn has_neues_ziel(
 }
 
 /// Die Arten, die dieser Server kennt. In Produktion `suchlage` (LLH-2105),
-/// `veranstaltungen_abruf` (LLH-2097), `smtp` (LLH-2093), `matrix` (LLH-2094) und
-/// `stammdaten_abruf`; Tests bringen ihre eigene mit.
+/// `veranstaltungen_abruf` (LLH-2097), `smtp` (LLH-2093), `matrix` (LLH-2094),
+/// `stammdaten_abruf` und `hiorg_efs` (LLH-1634); Tests bringen ihre eigene mit.
 #[derive(Clone, Default)]
 pub struct Verzeichnis(Arc<[Arc<dyn AdapterArt>]>);
 
@@ -345,6 +345,7 @@ impl Verzeichnis {
             Arc::new(super::sipgate_fax_art::SipgateFaxArt::produktiv()),
             Arc::new(super::threema_art::ThreemaArt::produktiv()),
             Arc::new(super::arten::stammdaten_abruf::StammdatenAbruf),
+            Arc::new(super::arten::hiorg_efs::HiorgEfsArt),
             Arc::new(super::sprachmodell_art::SprachmodellArt),
         ])
     }
@@ -681,6 +682,7 @@ mod tests {
         assert!(produktiv.find("smtp").is_some());
         assert!(produktiv.find("matrix").is_some());
         assert!(produktiv.find("sipgate_fax").is_some());
+        assert!(produktiv.find("hiorg_efs").is_some());
     }
 
     #[test]
@@ -694,7 +696,7 @@ mod tests {
                 "{code}"
             );
         }
-        for code in ["stammdaten_abruf", "suchlage"] {
+        for code in ["stammdaten_abruf", "suchlage", "hiorg_efs"] {
             assert_eq!(
                 produktiv.find(code).unwrap().zweck(),
                 AdapterZweck::Abruf,
