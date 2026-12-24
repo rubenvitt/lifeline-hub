@@ -3,6 +3,7 @@ export { Angabe, AngabeKonflikt } from './Angabe';
 export { Feld } from './Feld';
 export { Fragenleiste } from './Fragenleiste';
 export { Kennung } from './Kennung';
+export { Menue } from './Menue';
 export { QuittungPlatz, QuittungProvider, useQuittung } from './Quittung';
 export { Rueckfrage } from './Rueckfrage';
 export { Stand } from './Stand';
