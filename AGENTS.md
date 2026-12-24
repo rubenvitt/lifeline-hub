@@ -29,6 +29,7 @@ Frontend relativ zu `frontend/src/`, im Backend relativ zu `src/`.
 | `frontend/src/lagebesprechung/AGENTS.md` | Lagebesprechung: eigenes Modul, ein Termin mit einem Schreibweg, Vorbereitung, überfälliger Termin, Client und Server |
 | `frontend/src/fuehrung/AGENTS.md` | Führungsfunktionen (Katalog, Codespalte, Besetzung), Client und Server |
 | `frontend/src/kraefte/AGENTS.md` | Kräfte-Zeitachse (Ereignisse, Perioden, Einsatzdauer), Quittung und Rücknahme eines Statuswechsels, Ablösung (Rangfolge, Vorwarnung, Schichtmodelle), Client und Server |
+| `frontend/src/lebenslinie/AGENTS.md` | Neues Design System „Lebenslinie“ (ADR-0195): Wurzel `ll`, eine Quelle `grund.css`, Verhältnis zu den alten Regeln |
 | `frontend/src/geraet/AGENTS.md` | Gekoppelte Geräte: Hülle, Funktionsansichten, Stellenbindung, Lagemonitor, Client und Server |
 | `frontend/e2e/AGENTS.md` | e2e-Suite |
 | `docs/architektur/AGENTS.md` | Architekturdokumentation (arc42): Kapitel, Mitänderungsregel, Entscheidungen (ADRs), ihre Nummern und Prüfungen |
@@ -101,19 +102,18 @@ ClickUp. Dieser Abschnitt ist die **eine** Stelle für IDs, Status und Kennungen
 - **Werkzeuge:** Zunder-Connector des claude.ai-Kontos, kein `.mcp.json` im Repo. Skills nennen
   die Werkzeuge ohne Präfix (`update_task`); im lokalen CLI heißen sie
   `mcp__claude_ai_Zunder__…`.
-- **Status** (Werkzeuge erwarten und liefern den Code): `open` (Offen) · `in_progress` (In
-  Arbeit) · `feedback` (Rückfrage: wartet auf eine Antwort, Entscheidung oder Freigabe des
-  Menschen; strukturiert mit `questions` bzw. `approval`, Ablauf in `dev-zunder-ausfuehren`) ·
-  `review` (PR offen) · `blocked` (wartet auf einen
-  anderen Task, einen Dienst oder Dritte) · `done` (Erledigt) · `dropped` (Verworfen). Spur:
-  `open → in_progress → review → done`, nur vorwärts; `feedback`, `blocked` und `dropped` sind
-  Seitenzustände. Elternaufgaben führt Zunder selbst nach (erster Subtask in Arbeit → Parent
-  `in_progress`, letzter geschlossen → Parent `done`), aber nicht auf `review`. Ein gemergter PR
-  lässt keinen Task auf `review`: Folgen kommen als Geschwister, der Task geht auf `done`; nur ein
-  echtes Epic mit offenen Subtasks geht zurück auf `in_progress` (einzige Ausnahme von „nur
-  vorwärts“, LLH-2458). Wann welcher Status gilt, steht in
-  `dev-zunder-ausfuehren`, Abschnitt „Board-Status mitführen“. Erledigte und verworfene
-  Aufgaben fehlen nach 3 Tagen in `filter_tasks` (`include_closed: true`).
+- **Status** (Werkzeuge erwarten und liefern den Code): `open` (Offen) · `in_progress` (In Arbeit) ·
+  `feedback` (Rückfrage: wartet auf eine Antwort, Entscheidung oder Freigabe des Menschen;
+  strukturiert mit `questions` bzw. `approval`, Ablauf in `dev-zunder-ausfuehren`) · `review` (PR
+  offen) · `blocked` (wartet auf einen anderen Task, einen Dienst oder Dritte) · `done` (Erledigt) ·
+  `dropped` (Verworfen). Spur: `open → in_progress → review → done`, nur vorwärts; `feedback`,
+  `blocked` und `dropped` sind Seitenzustände. Elternaufgaben führt Zunder selbst nach (erster
+  Subtask in Arbeit → Parent `in_progress`, letzter geschlossen → Parent `done`), aber nicht auf
+  `review`. Ein gemergter PR lässt keinen Task auf `review`: Folgen kommen als Geschwister, der Task
+  geht auf `done`; nur ein echtes Epic mit offenen Subtasks geht zurück auf `in_progress` (einzige
+  Ausnahme von „nur vorwärts“, LLH-2458). Wann welcher Status gilt, steht in
+  `dev-zunder-ausfuehren`, Abschnitt „Board-Status mitführen“. Erledigte und verworfene Aufgaben
+  fehlen nach 3 Tagen in `filter_tasks` (`include_closed: true`).
 - **Typen:** `aufgabe`, `bug`, `feature`. Keine Tags, Prioritäten, Zuständigen.
 - **Kennung einer Aufgabe:** die ID; `get_task` nimmt auch die Kennung `LLH-<n>`. Branch
   `<typ>/<kurz>-<slug>` und Change-Name `<kurz>-<slug>`, `<kurz>` = erste 8 Zeichen der ID

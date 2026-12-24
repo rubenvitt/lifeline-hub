@@ -1,6 +1,6 @@
 # 8. Querschnittliche Konzepte
 
-Stand: 20.12.2026 (Zugangsspur-Einträge werden nachgeholt, LLH-2629; Sitzungs-Cookie unter TLS mit `__Host-`, LLH-2397; Threema-Bestätigungen über den Callback, LLH-2159; Einsatz-Gates prüfen Einzelrechte, eigene Einsatzrollen, LLH-2282; Traces per OpenTelemetry und JSON-Log, LLH-2522; Rechtestufe „Einsatzverwaltung“, LLH-2281; Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
+Stand: 24.12.2026 (Design System Lebenslinie, LLH-2661, ADR-0195; Zugangsspur-Einträge werden nachgeholt, LLH-2629; Sitzungs-Cookie unter TLS mit `__Host-`, LLH-2397; Threema-Bestätigungen über den Callback, LLH-2159; Einsatz-Gates prüfen Einzelrechte, eigene Einsatzrollen, LLH-2282; Traces per OpenTelemetry und JSON-Log, LLH-2522; Rechtestufe „Einsatzverwaltung“, LLH-2281; Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
 
 Dieses Kapitel nennt jedes Konzept, das mehrere Bausteine trägt, sagt, wo es im Code sitzt, und
 zeigt auf die Stelle, an der seine Regeln stehen. Es wiederholt diese Regeln nicht: maßgeblich
@@ -389,6 +389,11 @@ Die Werte stehen in `frontend/src/theme/` (`tokens.ts`, `statusFarben.ts`, `roll
 Design System unter [`docs/design/design-system/`](../design/design-system/) ist aus dem Code
 erzeugt (Generator `frontend/scripts/design-system/`); `frontend/src/designSystem.guard.test.ts`
 macht Drift rot.
+
+Daneben entsteht in `frontend/src/lebenslinie/` das neue Design System „Lebenslinie“ (ADR-0195):
+Farbe, Schrift und Maß stehen dort in `grund.css`, geordnet nach drei Lichtern und drei Händen.
+Regeln: [`frontend/src/lebenslinie/AGENTS.md`](../../frontend/src/lebenslinie/AGENTS.md) und die
+[Spec](../superpowers/specs/2026-12-23-lebenslinie-design-system-design.md).
 
 ## 8.22 Bedien-Leitlinie und Einsatztauglichkeit
 

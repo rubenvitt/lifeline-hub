@@ -64,10 +64,21 @@ const ROLLENWERT =
 
 /**
  * Benannte Ausnahmen: Datei + Wert, jeweils mit Grund, ohne Zeilennummer. Ein Eintrag, der
- * nichts mehr trifft, färbt den Guard rot (unten geprüft). Leer seit LLH-1141: die Schadenfarben
- * stehen als `schadenAusmassFarben` in `theme/tokens.ts`.
+ * nichts mehr trifft, färbt den Guard rot (unten geprüft). Die Schadenfarben stehen seit LLH-1141
+ * als `schadenAusmassFarben` in `theme/tokens.ts`.
  */
-const AUSNAHMEN: readonly { pfad: string; wert: string; grund: string }[] = [];
+const AUSNAHMEN: readonly { pfad: string; wert: string; grund: string }[] = [
+  {
+    pfad: '/src/lebenslinie/grund.css',
+    wert: '154e84',
+    grund: 'eigene Farbquelle der Lebenslinie (ADR-0195), Bedienblau am Tag wie heute',
+  },
+  {
+    pfad: '/src/lebenslinie/grund.css',
+    wert: '8ec2f0',
+    grund: 'eigene Farbquelle der Lebenslinie (ADR-0195), blaue Schrift im Dunkeln wie heute',
+  },
+];
 
 function istAusnahme(pfad: string, zeile: string): boolean {
   const treffer = [...zeile.matchAll(new RegExp(ROLLENWERT.source, 'gi'))].map((m) =>

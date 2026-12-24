@@ -103,7 +103,7 @@ Variablen `--ll-raum, -blatt, -hoch, -tief, -rahmen, -wahl, -text, -neben, -rand
 `--ll-ziel`, `--ll-a`, `--ll-t1` bis `--ll-t5`. Werte wörtlich aus `app.css` des Prototyps, Abschnitte 1
 bis 3. Komponenten-CSS liegt neben der Komponente, Präfix `ll-`, ohne eigene Farbe und px-Schrift.
 
-- [ ] Test schreiben, er liest `grund.css` mit `node:fs` und rechnet mit `test/farbmass.ts`:
+- [x] Test schreiben, er liest `grund.css` mit `node:fs` und rechnet mit `test/farbmass.ts`:
 
 ```ts
 const TEXT = [['text','raum'],['text','blatt'],['text','hoch'],['neben','blatt'],['bedien','blatt'],
@@ -122,8 +122,8 @@ test('drei Hände tragen die Maße der Spec', () => {
 });
 ```
 
-- [ ] Rot. Dann `grund.css` anlegen, Wächter-Einträge ergänzen, ganze Vitest-Suite grün.
-- [ ] ADR nach `VORLAGE.md` mit F1 und F2; `## Prüfung`: `verlange 'data-licht' 'frontend/src/lebenslinie/grund.css'`.
+- [x] Rot. Dann `grund.css` anlegen, Wächter-Einträge ergänzen, ganze Vitest-Suite grün.
+- [x] ADR nach `VORLAGE.md` mit F1 und F2; `## Prüfung`: `verlange 'data-licht' 'frontend/src/lebenslinie/grund.css'`.
   `scripts/check-architektur.sh` grün. Commit.
 
 ### Aufgabe 2: DINish

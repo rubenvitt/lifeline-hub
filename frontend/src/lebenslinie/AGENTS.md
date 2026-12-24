@@ -1,0 +1,19 @@
+# Lebenslinie — Regeln
+
+Gilt für `frontend/src/lebenslinie/`, das neue Design System neben dem alten. Maßgeblich ist die
+Spec `docs/superpowers/specs/2026-12-23-lebenslinie-design-system-design.md` (Regeln in Abschnitt 4,
+aufgelöste Widersprüche in Abschnitt 6). Wo sie der Gestaltungssprache, der UI-Form oder der
+Bedien-Leitlinie in `frontend/AGENTS.md` oder einer der in ADR-0195 genannten ADRs widerspricht,
+geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
+
+- **Wurzel `ll`:** Eine Fläche trägt `class="ll"`, `data-licht="tag|daemmerung|nacht"` und
+  `data-hand="maus|hand|handschuh"` am selben Element. Einen Vorgabewert gibt es nicht. Was außerhalb
+  der Wurzel in den Baum kommt (Portal), braucht alle drei selbst.
+- **Eine Quelle:** Farben, Schriftstufen und Maße stehen nur in `grund.css`. Ein neuer Farbwert
+  gehört in alle drei Lichter, und seine Paarung aus Schrift und Grund in die Tabelle von
+  `kontrast.test.ts`.
+- **Keine Regel für Kindelemente in `grund.css`:** Alte Seiten liegen im neuen Rahmen und behalten
+  ihre Größen. Ein Zurücksetzen (`box-sizing`, Schrift in Tasten) steht im CSS des Bausteins.
+- **CSS eines Bausteins** liegt neben ihm, Klassen mit dem Präfix `ll-`, ohne eigene Farbe und ohne
+  Schriftgröße in px: Farbe über `var(--ll-*)`, Schrift über `var(--ll-t1)` bis `var(--ll-t5)`,
+  Kennungen in `var(--ll-schrift-kennung)`.
