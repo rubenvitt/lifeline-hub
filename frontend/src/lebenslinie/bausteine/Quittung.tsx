@@ -90,7 +90,9 @@ export function QuittungPlatz() {
   const herkunft = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
-    if (document.activeElement === document.body) herkunft.current?.focus({ preventScroll: true });
+    if (document.activeElement !== document.body) return;
+    herkunft.current?.focus({ preventScroll: true });
+    herkunft.current = null;
   }, [stand]);
 
   return (
@@ -98,11 +100,17 @@ export function QuittungPlatz() {
       className="ll-quittung"
       data-leer={stand ? undefined : ''}
       onFocus={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget))
-          herkunft.current = e.relatedTarget as HTMLElement | null;
+        // Ohne `relatedTarget` kommt er aus einem anderen Fenster zurück oder aus dem Leeren.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+          herkunft.current = e.relatedTarget as HTMLElement;
       }}
       onBlur={(e) => {
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) herkunft.current = null;
+        // Geht er in ein anderes Fenster, bleibt das Ziel `activeElement`. Verschwindet die Taste
+        // unter ihm, meldet React kein `blur`.
+        const isVerlassen = e.relatedTarget
+          ? !e.currentTarget.contains(e.relatedTarget)
+          : document.activeElement !== e.target;
+        if (isVerlassen) herkunft.current = null;
       }}
     >
       <span role="status" className="ll-quittung-text">

@@ -124,4 +124,40 @@ describe('Quittung', () => {
     expect(status()).toHaveTextContent('erste');
     expect(screen.getByRole('alert')).toHaveTextContent('Nicht zurückgenommen');
   });
+
+  describe('gibt den Fokus nur zurück, wenn er mit ihr verschwindet', () => {
+    const knopf = (name: string) => screen.getByRole('button', { name });
+    const focusZuruecknehmen = async () => {
+      zeige({ text: 'Status 4 gesetzt', zuruecknehmen: () => Promise.resolve() });
+      act(() => knopf('eins').focus());
+      await druecke('eins');
+      act(() => knopf('Zurücknehmen').focus());
+    };
+
+    test('nicht nach einem Klick ins Leere', async () => {
+      await focusZuruecknehmen();
+      act(() => knopf('Zurücknehmen').blur());
+      await warte(10_000);
+      expect(status()).toBeEmptyDOMElement();
+      expect(document.body).toHaveFocus();
+    });
+
+    test('nicht ein zweites Mal', async () => {
+      await focusZuruecknehmen();
+      await warte(10_000);
+      expect(knopf('eins')).toHaveFocus();
+      act(() => knopf('eins').blur());
+      await druecke('zwei');
+      expect(document.body).toHaveFocus();
+    });
+
+    test('auch nach einem Wechsel in ein anderes Fenster', async () => {
+      await focusZuruecknehmen();
+      // Der Browser meldet Gehen und Kommen, das Ziel bleibt `document.activeElement`.
+      fireEvent.blur(knopf('Zurücknehmen'));
+      fireEvent.focus(knopf('Zurücknehmen'));
+      await warte(10_000);
+      expect(knopf('eins')).toHaveFocus();
+    });
+  });
 });
