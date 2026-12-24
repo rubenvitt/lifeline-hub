@@ -179,7 +179,7 @@ fn aufnehmbar_in(b: &str) -> String {
 /// anlegende Person hat der Aufrufer schon abgewiesen. Lässt sich eine Person nicht aufnehmen,
 /// ist das 400; eine Person der eigenen Org nennt die Meldung beim Namen, eine fremde oder
 /// unbekannte nur mit ihrer Kennung, damit sich fremde Konten nicht ertasten lassen.
-async fn mitglieder_aufnehmen_tx(
+pub(crate) async fn mitglieder_aufnehmen_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     mitglieder: &[(i64, RollenZuweisung)],

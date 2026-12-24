@@ -893,6 +893,10 @@ describe('ORG_STREAM_EVENTS (LFH-734)', () => {
     expect(ORG_STREAM_EVENTS.planung).toEqual(['planungen', 'demo-daten']);
   });
 
+  it('einsatzvorschlaege frischt die Vorschläge auf (LLH-1192)', () => {
+    expect(ORG_STREAM_EVENTS.einsatzvorschlaege).toEqual(['einsatzvorschlaege']);
+  });
+
   it('stammdaten frischt jeden Katalog, die Organisation und die Einsatzliste auf', () => {
     expect([...ORG_STREAM_EVENTS.stammdaten].sort()).toEqual(
       [

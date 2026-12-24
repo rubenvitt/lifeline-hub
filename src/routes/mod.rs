@@ -47,6 +47,7 @@ pub mod einsatz_vorlage;
 pub mod einsatzabschnitt;
 pub mod einsatzakte;
 pub mod einsatzrolle;
+pub mod einsatzvorschlag;
 pub mod einwurf_zugaenge;
 pub mod erinnerung;
 pub mod etb;

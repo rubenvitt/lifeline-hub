@@ -118,15 +118,16 @@ export function ordneRechte(scopes: readonly string[]): Scope[] {
 
 /**
  * Ob ein Recht an einer Anbindung heute einen Weg öffnet (LLH-2335). Exhaustiv: ein neuer Scope
- * bricht den Typecheck, bis hier steht, ob er wirkt. Alarme und Positionen kommen bisher nur über
- * einen Einwurf-Zugang herein; an einer Anbindung prüfen diese Rechte nur die Anmeldung. Die
- * Auswahl sperrt sie deshalb, ein Zugang, der sie schon trägt, behält sie.
+ * bricht den Typecheck, bis hier steht, ob er wirkt. Alarmmeldungen nimmt `POST /api/v1/alarms`
+ * an (LLH-1192); Positionen kommen bisher nur über einen Einwurf-Zugang herein, an einer Anbindung
+ * prüft dieses Recht nur die Anmeldung. Die Auswahl sperrt es deshalb, ein Zugang, der es schon
+ * trägt, behält es.
  */
 export const SCOPE_WIRKT: Record<Scope, boolean> = {
   'lage:read': true,
   'einsaetze:read': true,
   'events:read': true,
-  'alarmmeldungen:write': false,
+  'alarmmeldungen:write': true,
   'positionen:write': false,
   'rechner:use': true,
   'meldungen:write': true,

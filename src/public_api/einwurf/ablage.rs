@@ -274,18 +274,47 @@ pub async fn alarmmeldung_ablegen(
     inhalt: &AlarmInhalt,
     jetzt: &str,
 ) -> Result<AlarmErgebnis, AppError> {
+    Ok(ablegen(conn, zugang.org_id, &zugang.id, inhalt, jetzt)
+        .await?
+        .ergebnis)
+}
+
+/// Was [`ablegen`] getan hat, mit der Zeile (LLH-1192: die Deutung hängt an ihr).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Abgelegt {
+    pub ergebnis: AlarmErgebnis,
+    /// Die neue Zeile bzw. die, an der die Wiederholung gezählt wurde; `None` an der
+    /// Tagesgrenze.
+    pub id: Option<i64>,
+    /// Gleicher Inhalt ohne Kennung kam früher schon (nur bei `Neu`).
+    pub frueher_id: Option<i64>,
+}
+
+/// [`alarmmeldung_ablegen`] für jeden Zugang mit Ablage, auch den signierten Maschinenzugang
+/// (`POST /api/v1/alarms`, LLH-1192): Org und Zugang statt des Einwurf-Zugangs.
+pub async fn ablegen(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    zugang_id: &str,
+    inhalt: &AlarmInhalt,
+    jetzt: &str,
+) -> Result<Abgelegt, AppError> {
     // Die Tagesgrenze zuerst: Ist sie erreicht, bekommt jeder Einwurf dieselbe Antwort (429),
     // auch eine Wiederholung. Sonst verriete die Antwort, ob eine Kennung oder ein Inhalt schon
     // in der Ablage liegt (Spec: neu und wiederholt sind nicht zu unterscheiden).
     let heute: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM alarmmeldung WHERE zugang_id = ? AND empfangen_at > ?",
     )
-    .bind(&zugang.id)
+    .bind(zugang_id)
     .bind(vor(jetzt, 24 * 3600)?)
     .fetch_one(&mut *conn)
     .await?;
     if heute >= ALARMMELDUNGEN_JE_TAG {
-        return Ok(AlarmErgebnis::Tagesgrenze);
+        return Ok(Abgelegt {
+            ergebnis: AlarmErgebnis::Tagesgrenze,
+            id: None,
+            frueher_id: None,
+        });
     }
 
     let mut frueher_id: Option<i64> = None;
@@ -294,7 +323,7 @@ pub async fn alarmmeldung_ablegen(
             "SELECT id FROM alarmmeldung WHERE zugang_id = ? AND message_id = ? \
              AND external_id IS ? ORDER BY id LIMIT 1",
         )
-        .bind(&zugang.id)
+        .bind(zugang_id)
         .bind(message_id)
         .bind(&inhalt.external_id)
         .fetch_optional(&mut *conn)
@@ -304,7 +333,7 @@ pub async fn alarmmeldung_ablegen(
             "SELECT id FROM alarmmeldung WHERE zugang_id = ? AND external_id = ? \
              AND message_id IS NULL AND inhalt_hash = ? ORDER BY id LIMIT 1",
         )
-        .bind(&zugang.id)
+        .bind(zugang_id)
         .bind(external_id)
         .bind(&inhalt.inhalt_hash)
         .fetch_optional(&mut *conn)
@@ -317,7 +346,7 @@ pub async fn alarmmeldung_ablegen(
              WHERE zugang_id = ? AND external_id IS NULL AND message_id IS NULL \
              AND inhalt_hash = ? ORDER BY id DESC LIMIT 1",
         )
-        .bind(&zugang.id)
+        .bind(zugang_id)
         .bind(&inhalt.inhalt_hash)
         .fetch_optional(&mut *conn)
         .await?;
@@ -341,24 +370,32 @@ pub async fn alarmmeldung_ablegen(
         .bind(id)
         .execute(&mut *conn)
         .await?;
-        return Ok(AlarmErgebnis::Wiederholung);
+        return Ok(Abgelegt {
+            ergebnis: AlarmErgebnis::Wiederholung,
+            id: Some(id),
+            frueher_id: None,
+        });
     }
 
-    sqlx::query(
+    let id: i64 = sqlx::query_scalar(
         "INSERT INTO alarmmeldung (org_id, zugang_id, external_id, message_id, inhalt_hash, \
-         rohdaten, empfangen_at, frueher_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         rohdaten, empfangen_at, frueher_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
-    .bind(zugang.org_id)
-    .bind(&zugang.id)
+    .bind(org_id)
+    .bind(zugang_id)
     .bind(&inhalt.external_id)
     .bind(&inhalt.message_id)
     .bind(&inhalt.inhalt_hash)
     .bind(&inhalt.rohdaten)
     .bind(jetzt)
     .bind(frueher_id)
-    .execute(&mut *conn)
+    .fetch_one(&mut *conn)
     .await?;
-    Ok(AlarmErgebnis::Neu)
+    Ok(Abgelegt {
+        ergebnis: AlarmErgebnis::Neu,
+        id: Some(id),
+        frueher_id,
+    })
 }
 
 // ── Position ────────────────────────────────────────────────────────────────────────────────

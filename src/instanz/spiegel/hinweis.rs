@@ -574,7 +574,7 @@ pub const fn bezug_tabelle(typ: BenachrichtigungBezugTyp) -> Option<&'static str
         T::ChatNachricht => Some("chat_nachricht"),
         // Gerätekopplungen reisen nicht mit (Geräte hängen an einer Instanz, LLH-2277), Adapter
         // haben keinen Einsatz (LLH-2026): beide verwirft die erreichte Seite.
-        T::GeraetKopplung | T::Adapter => None,
+        T::GeraetKopplung | T::Adapter | T::Einsatzvorschlag => None,
     }
 }
 
@@ -749,7 +749,9 @@ async fn abbilden(
         // Keine Zeile dieser Seite: verwerfen statt auf den Einsatz abbilden.
         None if matches!(
             typ,
-            BenachrichtigungBezugTyp::GeraetKopplung | BenachrichtigungBezugTyp::Adapter
+            BenachrichtigungBezugTyp::GeraetKopplung
+                | BenachrichtigungBezugTyp::Adapter
+                | BenachrichtigungBezugTyp::Einsatzvorschlag
         ) =>
         {
             return Ok(Abgebildet::Unbrauchbar);

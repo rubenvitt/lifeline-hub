@@ -1409,6 +1409,24 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 .put(routes::meldung::auftrag_verknuepfen)
                 .delete(routes::meldung::auftrag_loesen),
         )
+        // Einsatzvorschläge aus Alarmmeldungen (LLH-1192): Liste, Einzelansicht, Verknüpfen,
+        // Verwerfen; angenommen wird über `POST /api/incidents` mit `einsatzvorschlag_id`.
+        .route(
+            "/api/incident-suggestions",
+            get(routes::einsatzvorschlag::liste),
+        )
+        .route(
+            "/api/incident-suggestions/{id}",
+            get(routes::einsatzvorschlag::einzeln),
+        )
+        .route(
+            "/api/incident-suggestions/{id}/link",
+            post(routes::einsatzvorschlag::verknuepfen),
+        )
+        .route(
+            "/api/incident-suggestions/{id}/discard",
+            post(routes::einsatzvorschlag::verwerfen),
+        )
         // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen;
         // Sammelverwerfen je Zugang (LLH-2180).
         .route(
@@ -2677,6 +2695,14 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/admin/intake-credentials/{id}/revoke",
             post(routes::einwurf_zugaenge::widerrufen),
+        )
+        .route(
+            "/api/admin/intake-credentials/{id}",
+            patch(routes::einwurf_zugaenge::aendern),
+        )
+        .route(
+            "/api/admin/intake-credentials/{id}/test-alarm",
+            post(routes::einwurf_zugaenge::probealarm),
         )
         // LLH-1496: Abruf des Lagebilds für Externe. Kein `CurrentUser`, nur der Schlüssel aus
         // dem Link (`lagebild_extern::LagebildZugriff`), IP-Sperre wie die Gerätekopplung.

@@ -47,6 +47,9 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.anbindungWebhookVersuche('z1')).toEqual(['anbindung-webhook-versuche', 'z1']);
     // Einwurf-Zugänge für Absender ohne Signatur (LLH-1654), auf derselben Seite.
     expect(globalKeys.einwurfZugaenge()).toEqual(['einwurf-zugaenge']);
+    // Einsatzvorschläge aus Alarmmeldungen (LLH-1192): Liste und ein Vorschlag.
+    expect(globalKeys.einsatzvorschlaege()).toEqual(['einsatzvorschlaege']);
+    expect(globalKeys.einsatzvorschlag(7)).toEqual(['einsatzvorschlaege', 7]);
     // Code der Seite `/eingang` für Externe (LLH-2292), ohne Sitzung.
     expect(globalKeys.dokumentEingangCode()).toEqual(['dokument-eingang-code']);
     // Helfergeräte der Org und Stand des Org-QR (LLH-2393).
@@ -210,10 +213,10 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.fachebene('copernicus_bilder')).toEqual(['fachebene', 'copernicus_bilder']);
   });
 
-  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 66 Prefixe und keine Dubletten', () => {
+  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 67 Prefixe und keine Dubletten', () => {
     const werte = Object.values(GLOBAL_KEYS);
-    expect(werte).toHaveLength(66);
-    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(66);
+    expect(werte).toHaveLength(67);
+    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(67);
   });
 
   it('kollidiert nicht mit den einsatz-scoped Prefixen', async () => {

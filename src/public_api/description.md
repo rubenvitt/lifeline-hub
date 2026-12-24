@@ -112,6 +112,19 @@ und `einsatz_id`; den Inhalt liest der Client über die Leserouten nach.
   `einsaetze:read` über `GET /api/v1/incidents`, sonst über `GET /api/v1/events` ohne `after` und
   danach `GET /api/v1/situation`.
 
+## Alarme
+
+`POST /api/v1/alarms` (`alarmmeldungen:write`) nimmt eine Alarmmeldung in der Normalform an. Aus
+ihr wird ein Einsatzvorschlag; einen Einsatz legt erst ein Mensch an, der den Vorschlag annimmt.
+
+- Alle Meldungen mit derselben `external_id` am selben Zugang gehören zu einem Vorschlag:
+  `kind` `neu` oder `nachtrag` schreiben ihn fort, `abbruch` und `abschluss` beenden ihn. Eine
+  Meldung mit kleinerer `sequence` als die zuletzt übernommene wird nicht übernommen.
+- Die Antwort nennt den Vorschlag (`id`, `state`) und was aus der Meldung wurde
+  (`interpretation`). `201` heißt: neuer Vorschlag.
+- Offene Vorschläge laufen zwölf Stunden nach ihrer letzten Meldung ab; die abgelegten
+  Meldungen leben sieben Tage.
+
 ## Einwurf
 
 Absender, die nur eine URL aufrufen und nicht signieren können (BOSWatch, FE2 mit „URL öffnen“,
@@ -125,10 +138,12 @@ nimmt den Maschinenzugang.
   Eine neue Meldung und eine Wiederholung bekommen dieselbe Antwort.
 - Nur über TLS, sonst `403 tls_required`. Wer POST kann, nimmt POST: Bei GET stehen Schlüssel und
   Inhalt in der URL.
-- **Alarmmeldung:** Abfrage und Body werden unverändert abgelegt und nicht gedeutet. Der Server
-  erkennt nur `external_id` und `message_id`. Mit ihnen ist eine Wiederholung dauerhaft
-  idempotent; ohne sie gilt gleicher Inhalt desselben Zugangs zwei Minuten lang als
-  Wiederholung, danach entsteht ein neuer Eintrag.
+- **Alarmmeldung:** Abfrage und Body werden unverändert abgelegt und nach dem Profil des
+  Zugangs gedeutet (Normalform, BOSWatch, Fireboard, FE2). Mit `external_id` oder `message_id`
+  ist eine Wiederholung dauerhaft idempotent; ohne sie gilt gleicher Inhalt desselben Zugangs
+  zwei Minuten lang als Wiederholung, danach entsteht ein neuer Eintrag. Einen Einsatzvorschlag
+  ergibt die Meldung nur, wenn am Zugang die Freigabe des Aufgabenträgers vermerkt ist, oder
+  bei einem Probealarm (`is_test`). Die Antwort verrät das nicht.
 - **Position:** `id`, `lat`, `lon` und optional `timestamp` (OsmAnd-Protokoll). Je Zugang und
   `id` hält der Server genau eine Position, ohne Verlauf; eine mit älterem Zeitstempel wird
   nicht übernommen.

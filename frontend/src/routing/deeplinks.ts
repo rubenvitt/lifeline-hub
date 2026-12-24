@@ -31,8 +31,10 @@ import type { SchaedenSicht } from '../pages/schaeden/schadenHelfer';
 import { istGruppe, type Gruppe } from '../hilfe/gruppen';
 
 /** Zentrale Route zur Einsatzliste. */
-export function einsaetzePfad(): string {
-  return '/einsaetze';
+export function einsaetzePfad(opts: { vorschlag?: number } = {}): string {
+  // Ein Einsatzvorschlag aus einer Alarmmeldung (LLH-1192) öffnet über der Liste, wie der
+  // Server-Pfad `benachrichtigung::einsatzvorschlag::pfad`.
+  return opts.vorschlag != null ? `/einsaetze?vorschlag=${opts.vorschlag}` : '/einsaetze';
 }
 
 /** Reiter einer Planung (LLH-1586): Raster, Posten, Helfer. */

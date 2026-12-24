@@ -3849,6 +3849,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Der Adapter einer Störungsmeldung (LLH-2026, 0363): Org-Stammdatum statt Einsatz;
             // solche Zeilen haben keine `einsatz_id` und fallen mit dem Adapter.
             retain("adapter_id", G_FK),
+            // Der Einsatzvorschlag eines Hinweises „Neuer Einsatzvorschlag“ (LLH-1192, 0481):
+            // solche Zeilen haben keine `einsatz_id` und fallen mit dem Vorschlag.
+            retain("einsatzvorschlag_id", G_FK),
         ],
     },
     // Vorgabe je Funktion (LLH-1421, design.md D2): Einsatz-Konfiguration, keine Person; fällt mit
@@ -4273,6 +4276,56 @@ pub const TABELLEN: &[TabellenRegel] = &[
             scrub("einsatz_id", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("schluessel", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("angelegt_at", Strategie::ZeileLoeschen, Z_EINSATZ),
+        ],
+    },
+    // ---------- Einsatzvorschläge aus Alarmmeldungen (LLH-1192, ADR-0198, `einsatzvorschlag`) ----------
+    // Ein angenommener oder verknüpfter Vorschlag trägt die gedeuteten Felder der Leitstelle
+    // (Meldender, Telefon, Ort, Meldungstext), die der Einsatz längst übernommen hat. Ganze
+    // Zeile löschen, kein Skelett: die Entscheidung steht in der Admin-Spur und im ETB. Meist ist
+    // der Vorschlag ohnehin schon nach `alarmuebernahme::AUFBEWAHRUNG_TAGE` gelöscht. Seine
+    // Hinweise fallen per CASCADE, Meldungen und ähnliche Vorschläge verlieren nur den Bezug.
+    TabellenRegel {
+        tabelle: "einsatzvorschlag",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            scrub("id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("org_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("quelle_art", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("zugang_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("quelle_name", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("profil", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("external_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("zustand", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("beendet_durch", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("is_test", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("einsatznummer", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("stichwort", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("meldung", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("meldebild", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("ort_text", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("ort_strasse", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("ort_hausnummer", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("ort_plz", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("ort_gemeinde", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("lat", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("lon", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("alarmiert_at", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("meldender_name", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("meldender_telefon", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("einsatzmittel", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("zusatz", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("hinweis_frueher", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("aehnlich_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("letzte_sequence", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("meldungen_anzahl", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("einsatz_id", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("entschieden_von", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("entschieden_at", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("letzte_meldung_at", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("angelegt_at", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("geschlossen_at", Strategie::ZeileLoeschen, Z_EINSATZ),
         ],
     },
     // ---------- Ausgangskorb für E-Mail und Fax (LLH-2093, LLH-2095, `ausgang`) ----------
@@ -4907,13 +4960,23 @@ mod tests {
     /// GUARD 5 sieht keine Verweise ohne deklarierten FK (polymorphe `objekt_typ`/`objekt_id`) und
     /// keine `_fts`-Tabellen. Ein Eintrag ohne Querkante gilt selbst als Verstoß
     /// (`guard5_allowlist_hat_keine_toten_eintraege`).
-    const FREMDKANTEN_ALLOWLIST: &[(&str, &str, &str)] = &[(
-        "ios_push_anmeldung",
-        "session_token_hash",
-        "Die Anmeldung hängt an Konto und Gerät, nicht am Einsatz; der Sitzungsbezug ist nur \
-         der Weg zum Abmelden und fällt mit der Sitzung auf NULL (ON DELETE SET NULL). Ein \
-         Gerätekonto bekommt nie eine Anmeldung, im Einsatz-Scope liegt keine Zeile.",
-    )];
+    const FREMDKANTEN_ALLOWLIST: &[(&str, &str, &str)] = &[
+        (
+            "ios_push_anmeldung",
+            "session_token_hash",
+            "Die Anmeldung hängt an Konto und Gerät, nicht am Einsatz; der Sitzungsbezug ist nur \
+             der Weg zum Abmelden und fällt mit der Sitzung auf NULL (ON DELETE SET NULL). Ein \
+             Gerätekonto bekommt nie eine Anmeldung, im Einsatz-Scope liegt keine Zeile.",
+        ),
+        (
+            "alarmmeldung",
+            "vorschlag_id",
+            "Die rohe Meldung gehört zur Einwurf-Ablage der Org mit eigener Frist, nicht zum \
+             Einsatz; der Vorschlagsbezug ist nur ihr Verlauf und fällt mit dem Vorschlag auf \
+             NULL (ON DELETE SET NULL). Annahme und Verknüpfung leeren ihre Rohdaten sofort \
+             (`alarmuebernahme::repo::schliessen_tx`, LLH-1192).",
+        ),
+    ];
 
     /// Eine FK-Kante aus einer Tabelle außerhalb von S auf eine Tabelle in S.
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

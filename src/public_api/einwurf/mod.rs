@@ -207,6 +207,24 @@ pub struct EinwurfZugang {
     /// Anzeigename des Admins, der widerrufen hat.
     pub widerrufen_von_name: Option<String>,
     pub zuletzt_genutzt_at: Option<String>,
+    /// Wie der Absender seine Alarmmeldungen schickt (LLH-1192); nur für `alarmmeldungen:write`.
+    pub profil: crate::alarmuebernahme::Profil,
+    /// Die vermerkte Freigabe des Aufgabenträgers (LLH-1192, G2). Ohne sie legt der Zugang
+    /// Alarmmeldungen nur ab und macht keine Einsatzvorschläge daraus; Probealarme gehen immer.
+    pub freigabe: Option<Freigabe>,
+}
+
+/// Freigabe des Aufgabenträgers für die Übernahme von Alarmen (G2 des Schnittstellen-Ausbaus).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[schema(as = EinwurfFreigabe)]
+pub struct Freigabe {
+    /// Wer freigegeben hat (Stelle, nicht Person), etwa „Leitstelle Musterkreis“.
+    pub stelle: String,
+    /// Datum der Freigabe (`YYYY-MM-DD`).
+    pub am: String,
+    /// Anzeigename des Admins, der sie vermerkt hat.
+    pub vermerkt_von_name: Option<String>,
+    pub vermerkt_at: String,
 }
 
 impl EinwurfZugang {
@@ -231,6 +249,11 @@ type Zeile = (
     Option<String>,
     Option<String>,
     Option<String>,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
 );
 
 /// Spalten in der Reihenfolge von [`Zeile`]; ein Makro, weil sqlx nur statische Texte nimmt.
@@ -238,7 +261,9 @@ macro_rules! spalten {
     () => {
         "id, org_id, name, scope, gueltig_bis, angelegt_at, schluessel_gewechselt_at, \
          widerrufen_at, (SELECT anzeigename FROM benutzer WHERE id = widerrufen_von), \
-         zuletzt_genutzt_at"
+         zuletzt_genutzt_at, profil, freigabe_stelle, freigabe_am, \
+         (SELECT anzeigename FROM benutzer WHERE id = freigabe_vermerkt_von), \
+         freigabe_vermerkt_at"
     };
 }
 
@@ -246,7 +271,10 @@ fn aus_zeile(z: Zeile) -> Result<EinwurfZugang, AppError> {
     let scope = Scope::parse(&z.3)
         .filter(|s| ZWECKE.contains(s))
         .ok_or_else(|| AppError::Internal(format!("Einwurf-Zugang {}: Zweck unbekannt", z.0)))?;
+    let profil = crate::alarmuebernahme::Profil::parse(&z.10)
+        .ok_or_else(|| AppError::Internal(format!("Einwurf-Zugang {}: Profil unbekannt", z.0)))?;
     Ok(EinwurfZugang {
+        profil,
         scope,
         id: z.0,
         org_id: z.1,
@@ -257,6 +285,15 @@ fn aus_zeile(z: Zeile) -> Result<EinwurfZugang, AppError> {
         widerrufen_at: z.7,
         widerrufen_von_name: z.8,
         zuletzt_genutzt_at: z.9,
+        freigabe: match (z.11, z.12, z.14) {
+            (Some(stelle), Some(am), Some(vermerkt_at)) => Some(Freigabe {
+                stelle,
+                am,
+                vermerkt_von_name: z.13,
+                vermerkt_at,
+            }),
+            _ => None,
+        },
     })
 }
 
@@ -452,6 +489,57 @@ pub async fn nutzung_vermerken(
     .execute(&mut *conn)
     .await?;
     Ok(())
+}
+
+/// Stellt das Profil eines Alarm-Zugangs um (LLH-1192). `false`, wenn es den Zugang in der Org
+/// nicht gibt.
+pub async fn profil_setzen(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: &str,
+    profil: crate::alarmuebernahme::Profil,
+) -> Result<bool, AppError> {
+    Ok(
+        sqlx::query("UPDATE einwurf_zugang SET profil = ? WHERE id = ? AND org_id = ?")
+            .bind(profil.as_str())
+            .bind(id)
+            .bind(org_id)
+            .execute(&mut *conn)
+            .await?
+            .rows_affected()
+            == 1,
+    )
+}
+
+/// Vermerkt die Freigabe des Aufgabenträgers (`Some`) oder entfernt sie (`None`). `false`, wenn
+/// es den Zugang in der Org nicht gibt.
+pub async fn freigabe_setzen(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: &str,
+    freigabe: Option<(&str, &str)>,
+    von: i64,
+    jetzt: &str,
+) -> Result<bool, AppError> {
+    let (stelle, am) = freigabe.unzip();
+    Ok(sqlx::query(
+        "UPDATE einwurf_zugang SET freigabe_stelle = ?, freigabe_am = ?, \
+         freigabe_vermerkt_von = CASE WHEN ? IS NULL THEN NULL ELSE ? END, \
+         freigabe_vermerkt_at = CASE WHEN ? IS NULL THEN NULL ELSE ? END \
+         WHERE id = ? AND org_id = ?",
+    )
+    .bind(stelle)
+    .bind(am)
+    .bind(stelle)
+    .bind(von)
+    .bind(stelle)
+    .bind(jetzt)
+    .bind(id)
+    .bind(org_id)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected()
+        == 1)
 }
 
 /// Löschlauf (Purge, Phase C): Alarmmeldungen [`ALARMMELDUNG_TAGE`] Tage nach dem ersten

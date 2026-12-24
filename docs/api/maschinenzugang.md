@@ -40,7 +40,7 @@ Ohne das Binary: die Referenz-Clients unten tun dasselbe.
 | `lage:read`            | Lage lesen (`GET /api/v1/situation`)               |
 | `einsaetze:read`       | Einsätze lesen (`GET /api/v1/incidents`)      |
 | `events:read`          | Ereignisse abrufen (`GET /api/v1/events`)     |
-| `alarmmeldungen:write` | Alarmmeldungen als Vorschlag einliefern       |
+| `alarmmeldungen:write` | Alarmmeldungen als Einsatzvorschlag einliefern (`POST /api/v1/alarms`) |
 | `positionen:write`     | Positionen einliefern                         |
 | `rechner:use`          | Rechner nutzen (`/api/v1/calculators/accommodation`) |
 | `meldungen:write`      | Meldungen einreichen (`POST /api/v1/report-suggestions`) |
@@ -400,6 +400,55 @@ Offen bleibt ein Vorschlag höchstens 12 Stunden.
 
 **Freigabe** wie bei „Lage lesen“. Ein Zugang, der genau `meldungen:write` trägt und keinen
 weiteren Scope, gilt auch an einem ELW, der sich bei einem Hub meldet (siehe „Betrieb“).
+
+## Alarme einliefern
+
+Mit dem Scope `alarmmeldungen:write` liefert eine Leitstelle oder ein Alarmierungssystem
+Alarmmeldungen in der **Normalform**. Daraus wird ein Einsatzvorschlag; einen Einsatz legt erst ein
+Mensch an, der den Vorschlag annimmt, mit einem laufenden Einsatz verknüpft oder verwirft.
+Gesehen und entschieden werden Vorschläge von System-Admins und Führungskräften der Organisation.
+Kein Einsatz muss freigegeben sein.
+
+`POST /api/v1/alarms`:
+
+```json
+{
+  "external_id": "LS-2026-118833",
+  "message_id": "1",
+  "sequence": 1,
+  "kind": "neu",
+  "einsatznummer": "4711",
+  "stichwort": "TH 1",
+  "meldung": "ÜBUNG – Baum auf Straße",
+  "ort": { "strasse": "Hauptstraße", "hausnummer": "1", "plz": "12345", "gemeinde": "Musterstadt" },
+  "koordinate": { "system": "wgs84", "lat": 51.1657, "lon": 10.4515 },
+  "alarmiert_at": "2026-12-24T09:41:12Z",
+  "einsatzmittel": [{ "funkrufname": "Rotkreuz Musterstadt 83-1" }],
+  "zusatz": [{ "bezeichnung": "Objekt", "wert": "Schule" }]
+}
+```
+
+- Pflicht ist `stichwort` oder `meldung`; `kind` `abbruch` oder `abschluss` braucht nur
+  `external_id`. Ein ungültiges oder zu langes Feld ergibt `422 unprocessable` mit dem Feld im
+  Text.
+- Alle Meldungen mit derselben `external_id` am selben Zugang gehören zu einem Vorschlag. `neu`
+  und `nachtrag` schreiben ihn fort: Ein Nachtrag überschreibt nur die Felder, die er mitbringt,
+  den Ort als Ganzes und Listen ganz. `abbruch` und `abschluss` beenden ihn. Eine Meldung mit
+  kleinerer `sequence` als die zuletzt übernommene wird nicht übernommen.
+- `koordinate` als WGS 84 (`lat`, `lon`), UTM (`system: "utm"`, `zone` wie `32U`, `easting`,
+  `northing`) oder Gauß-Krüger (`system: "gk"`, Rechts- und Hochwert). Der Server rechnet nach
+  WGS 84 um; eine unbrauchbare Koordinate fällt weg, der Ort als Text bleibt.
+- `is_test: true` kennzeichnet einen Probealarm: Der Vorschlag trägt das Zeichen und löst keinen
+  Hinweis aus.
+- `201` heißt: neuer Vorschlag. `200` für alles andere: Nachtrag, Ende, Wiederholung oder eine
+  Meldung zu einem Vorschlag, über den schon entschieden ist. Die Antwort nennt `id` und `state`
+  des Vorschlags und `interpretation` (`vorschlag`, `beendet`, `ohne_vorschlag`, `veraltet`,
+  `frueher`, `nach_entscheidung`).
+- Wiederholungen erkennt der Server wie beim Einwurf (`message_id`, sonst `external_id` mit
+  gleichem Inhalt). `429 rate_limited` mit `Retry-After`: gedrosselt oder 5 000 neue Meldungen in
+  24 Stunden.
+- Offene Vorschläge laufen zwölf Stunden nach ihrer letzten Meldung ab; ein Nachtrag macht sie
+  wieder frisch.
 
 ## Ereignisse abrufen
 

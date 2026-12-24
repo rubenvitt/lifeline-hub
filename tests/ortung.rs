@@ -1642,6 +1642,8 @@ async fn keine_tabelle_haelt_einen_positionsverlauf() {
         "einsatz_einheit",
         "einsatz_personal",
         "einsatz_schaden",
+        // Der Einsatzort, den die Leitstelle mit der Alarmmeldung nennt (LLH-1192).
+        "einsatzvorschlag",
         "freies_zeichen",
         "meldung",
         "planung_zeichen",

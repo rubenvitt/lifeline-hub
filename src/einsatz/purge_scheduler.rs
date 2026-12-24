@@ -398,6 +398,12 @@ async fn tick_rumpf(
         tracing::error!("Purge Einwurf-Ablage fehlgeschlagen: {e}");
     }
 
+    // Einsatzvorschläge aus Alarmmeldungen (LLH-1192): sieben Tage nach dem Schließen, offene
+    // sieben Tage nach ihrer letzten Meldung.
+    if let Err(e) = crate::alarmuebernahme::repo::purge(pool, &crate::zeit::jetzt()).await {
+        tracing::error!("Purge Einsatzvorschläge fehlgeschlagen: {e}");
+    }
+
     // Vorschläge von Fremdsystemen (LLH-2112): sieben Tage nach Erledigung, offene sieben Tage
     // nach Empfang.
     if let Err(e) = crate::meldung::vorschlag::purge(pool, &crate::zeit::jetzt()).await {

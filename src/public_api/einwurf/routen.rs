@@ -182,14 +182,51 @@ async fn ablegen(
         };
     }
 
-    let inhalt = ablage::alarm_inhalt(&einwurf)?;
-    let ergebnis = crate::write_retry!(&state.pool, |conn| {
-        let ergebnis = ablage::alarmmeldung_ablegen(&mut *conn, &zugang, &inhalt, &jetzt).await?;
-        if ergebnis != AlarmErgebnis::Tagesgrenze {
+    // FE2 schickt sein Zugangsgeheimnis im Body mit; es gelangt nicht in die Rohdaten (LLH-1192).
+    let ohne_geheimnis = std::str::from_utf8(&body)
+        .ok()
+        .and_then(|text| crate::alarmuebernahme::profil::ohne_geheimnis(zugang.profil, text));
+    let einwurf = Einwurf {
+        body: ohne_geheimnis.as_deref().map_or(&body[..], str::as_bytes),
+        ..einwurf
+    };
+    let mut inhalt = ablage::alarm_inhalt(&einwurf)?;
+    let alarm = alarm_deuten(&state, &zugang, &einwurf).await?;
+    // Die Kennungen der Ablage kommen sonst nur aus flachen Feldern; Fireboard (`uniqueId`) und
+    // FE2 (`data.externalId`) tragen sie im Inhalt.
+    if let Some(a) = &alarm {
+        if inhalt.external_id.is_none() {
+            inhalt.external_id = a.external_id.clone();
+        }
+        if inhalt.message_id.is_none() {
+            inhalt.message_id = a.message_id.clone();
+        }
+    }
+    let quelle = crate::alarmuebernahme::repo::Quelle {
+        art: crate::alarmuebernahme::repo::QuelleArt::Einwurf,
+        org_id: zugang.org_id,
+        zugang_id: &zugang.id,
+        name: &zugang.name,
+        profil: zugang.profil,
+    };
+    let (ergebnis, folge) = crate::write_retry!(&state.pool, |conn| {
+        let abgelegt =
+            ablage::ablegen(&mut *conn, zugang.org_id, &zugang.id, &inhalt, &jetzt).await?;
+        let folge = crate::alarmuebernahme::einwurf_deuten_tx(
+            &mut *conn,
+            &quelle,
+            zugang.freigabe.is_some(),
+            alarm.as_ref(),
+            abgelegt,
+            &jetzt,
+        )
+        .await?;
+        if abgelegt.ergebnis != AlarmErgebnis::Tagesgrenze {
             super::nutzung_vermerken(&mut *conn, &zugang.id, &jetzt).await?;
         }
-        Ok(ergebnis)
+        Ok((abgelegt.ergebnis, folge))
     })?;
+    crate::alarmuebernahme::nach_commit(&state, zugang.org_id, &folge).await;
     match ergebnis {
         AlarmErgebnis::Neu | AlarmErgebnis::Wiederholung => Ok(StatusCode::NO_CONTENT),
         AlarmErgebnis::Tagesgrenze => {
@@ -207,6 +244,37 @@ async fn ablegen(
             Err(ApiError::rate_limited(3600))
         }
     }
+}
+
+/// Deutet einen Einwurf nach dem Profil des Zugangs (LLH-1192). Für BOSWatch liest es den
+/// Stichwortkatalog der Org.
+async fn alarm_deuten(
+    state: &AppState,
+    zugang: &EinwurfZugang,
+    einwurf: &Einwurf<'_>,
+) -> Result<Option<crate::alarmuebernahme::Alarm>, ApiError> {
+    use crate::alarmuebernahme::{profil, Profil};
+    let Ok(text) = std::str::from_utf8(einwurf.body) else {
+        return Ok(None);
+    };
+    let stichworte: Vec<String> = if zugang.profil == Profil::Boswatch {
+        crate::stichwort::liste(&state.pool, zugang.org_id)
+            .await?
+            .into_iter()
+            .map(|s| s.text)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Ok(profil::deuten(
+        zugang.profil,
+        &profil::Eingang {
+            abfrage: einwurf.abfrage,
+            inhaltstyp: einwurf.inhaltstyp,
+            body: text,
+        },
+        &stichworte,
+    ))
 }
 
 /// Eine Alarmmeldung per URL einwerfen (Absender, die nur GET können, etwa BOSWatch).
