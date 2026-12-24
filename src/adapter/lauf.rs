@@ -506,7 +506,8 @@ async fn run_one(
             let uebernommen = crate::write_retry!(pool, |conn| {
                 // Hat ein Admin inzwischen angehalten oder etwas geändert, gilt das Ergebnis nicht:
                 // nur der Versuch bleibt stehen.
-                let war_gemeldet = if repo::is_unveraendert(&mut *conn, &a.id, a.stand).await? {
+                let gilt = repo::is_unveraendert(&mut *conn, &a.id, a.stand).await?;
+                let war_gemeldet = if gilt {
                     uebernahme.uebernehmen(&mut *conn, &a).await?;
                     repo::save_erfolg(&mut *conn, &a, geliefert, &jetzt, &ab).await?;
                     // Die Störung ist vorbei (LLH-2026): nach dem Commit entwarnen.
@@ -533,10 +534,13 @@ async fn run_one(
                     )
                     .await?
                 };
-                Ok((war_gemeldet, versuch_id))
+                Ok((gilt, war_gemeldet, versuch_id))
             });
             match uebernommen {
-                Ok((war_gemeldet, versuch_id)) => {
+                Ok((gilt, war_gemeldet, versuch_id)) => {
+                    if gilt {
+                        uebernahme.nach_commit(live, &a);
+                    }
                     if war_gemeldet {
                         melden_stoerung(
                             pool,

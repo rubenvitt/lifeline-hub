@@ -3,8 +3,9 @@
 //! der Meldung, Vorschlag und Einsatz zusammen gelingen oder zusammen scheitern.
 //!
 //! **Abgelaufen** ist kein gespeicherter Zustand: ein offener Vorschlag, dessen letzte Meldung
-//! älter als [`ABLAUF_STUNDEN`] Stunden ist. Alle Lesewege teilen [`abgelaufen_sql`]; `?1` ist
-//! dort immer `jetzt`. Ein Nachtrag macht ihn wieder frisch.
+//! älter als [`ABLAUF_STUNDEN`] Stunden ist, bei einer Veranstaltung (Design-Doc D15) einer, deren
+//! Ende vorbei ist. Alle Lesewege teilen [`abgelaufen_sql`]; `?1` ist dort immer `jetzt`. Ein
+//! Nachtrag macht ihn wieder frisch.
 
 use serde::Serialize;
 use sqlx::{Row, SqliteConnection, SqlitePool};
@@ -16,15 +17,19 @@ use super::{
 };
 use crate::benachrichtigung::repo::Zeile as BenachrichtigungZeile;
 use crate::error::AppError;
+use crate::veranstaltung_extern::vertrag::VeranstaltungsArt;
 
 /// So viele offene Vorschläge liefert die Liste einer Org höchstens.
 pub const LISTE_MAX: i64 = 200;
 
-/// Prädikat „Vorschlag `v` ist abgelaufen“. Die Stunden stehen als Literal und müssen
+/// Prädikat „Vorschlag `v` ist abgelaufen“: eine Alarmmeldung 12 Stunden nach der letzten
+/// Meldung, eine Veranstaltung mit ihrem Ende. Die Stunden stehen als Literal und müssen
 /// [`ABLAUF_STUNDEN`] gleichen (Test `ablaufpraedikat_nutzt_ablauf_stunden`).
 macro_rules! abgelaufen_sql {
     () => {
-        "(v.zustand = 'offen' AND v.letzte_meldung_at < datetime(?1, '-12 hours'))"
+        "(v.zustand = 'offen' AND CASE WHEN v.ende_geplant_at IS NULL \
+         THEN v.letzte_meldung_at < datetime(?1, '-12 hours') \
+         ELSE v.ende_geplant_at < datetime(?1) END)"
     };
 }
 
@@ -39,6 +44,8 @@ crate::wire_enum::wire_enum! {
         Maschine => "maschine",
         /// Probealarm aus „Anbindungen“.
         Probe => "probe",
+        /// Zugesagte Veranstaltung eines Adapters `veranstaltungen_abruf` (Design-Doc D15).
+        Veranstaltung => "veranstaltung",
     }
 }
 
@@ -164,15 +171,35 @@ pub struct Einsatzvorschlag {
     pub created_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub closed_at: Option<String>,
+    /// Nur bei `source.kind` `veranstaltung`: die Veranstaltung, aus der er stammt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub veranstaltung: Option<VorschlagVeranstaltung>,
 }
 
-/// Woher ein Vorschlag kam.
+/// Woher ein Vorschlag kam. `access_id` ist bei einer Veranstaltung der Adapter.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct EinsatzvorschlagQuelle {
     pub kind: QuelleArt,
     pub access_id: String,
     pub name: String,
-    pub profile: Profil,
+    /// Profil des Absenders; eine Veranstaltung hat keins.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<Profil>,
+}
+
+/// Die Veranstaltung hinter einem Vorschlag (Design-Doc D15). Ort und Bemerkung stehen in `ort`
+/// und `meldung`.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+#[schema(as = EinsatzvorschlagVeranstaltung)]
+pub struct VorschlagVeranstaltung {
+    pub name: String,
+    pub art: VeranstaltungsArt,
+    /// Eine Stelle, kein Mensch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub veranstalter: Option<String>,
+    /// UTC, `zeit::FORMAT`.
+    pub beginn_at: String,
+    pub ende_at: String,
 }
 
 /// Eine Meldung im Verlauf eines Vorschlags, ohne Inhalt.
@@ -193,7 +220,8 @@ const SPALTEN: &str = "v.id, v.org_id, v.quelle_art, v.zugang_id, v.quelle_name,
     v.einsatzmittel, v.zusatz, v.hinweis_frueher, v.aehnlich_id, v.meldungen_anzahl, \
     v.einsatz_id, (SELECT b.anzeigename FROM benutzer b WHERE b.id = v.entschieden_von) \
     AS entschieden_von_name, v.entschieden_at, v.letzte_meldung_at, v.angelegt_at, \
-    v.geschlossen_at";
+    v.geschlossen_at, v.bezeichnung, v.veranstaltung_art, v.veranstalter, v.beginn_geplant_at, \
+    v.ende_geplant_at";
 
 /// Der gemeldete Zustand: `abgelaufen` aus dem Prädikat.
 macro_rules! zustand_sql {
@@ -213,7 +241,27 @@ fn intern(text: impl Into<String>) -> AppError {
 fn aus_zeile(r: &sqlx::sqlite::SqliteRow) -> Result<Einsatzvorschlag, AppError> {
     let zustand: String = r.try_get("zustand_anzeige")?;
     let quelle_art: String = r.try_get("quelle_art")?;
-    let profil: String = r.try_get("profil")?;
+    let profil: Option<String> = r.try_get("profil")?;
+    let profile = profil
+        .map(|p| Profil::parse(&p).ok_or_else(|| intern(format!("Einsatzvorschlag: Profil {p}"))))
+        .transpose()?;
+    let veranstaltung = match r.try_get::<Option<String>, _>("veranstaltung_art")? {
+        Some(art) => Some(VorschlagVeranstaltung {
+            name: r
+                .try_get::<Option<String>, _>("bezeichnung")?
+                .unwrap_or_default(),
+            art: VeranstaltungsArt::parse(&art)
+                .ok_or_else(|| intern(format!("Einsatzvorschlag: Art {art}")))?,
+            veranstalter: r.try_get("veranstalter")?,
+            beginn_at: r
+                .try_get::<Option<String>, _>("beginn_geplant_at")?
+                .unwrap_or_default(),
+            ende_at: r
+                .try_get::<Option<String>, _>("ende_geplant_at")?
+                .unwrap_or_default(),
+        }),
+        None => None,
+    };
     let ort = Einsatzort {
         text: r.try_get("ort_text")?,
         strasse: r.try_get("ort_strasse")?,
@@ -235,8 +283,7 @@ fn aus_zeile(r: &sqlx::sqlite::SqliteRow) -> Result<Einsatzvorschlag, AppError> 
                 .ok_or_else(|| intern(format!("Einsatzvorschlag: Quelle {quelle_art}")))?,
             access_id: r.try_get("zugang_id")?,
             name: r.try_get("quelle_name")?,
-            profile: Profil::parse(&profil)
-                .ok_or_else(|| intern(format!("Einsatzvorschlag: Profil {profil}")))?,
+            profile,
         },
         external_id: r.try_get("external_id")?,
         einsatznummer: r.try_get("einsatznummer")?,
@@ -261,6 +308,7 @@ fn aus_zeile(r: &sqlx::sqlite::SqliteRow) -> Result<Einsatzvorschlag, AppError> 
         last_message_at: r.try_get("letzte_meldung_at")?,
         created_at: r.try_get("angelegt_at")?,
         closed_at: r.try_get("geschlossen_at")?,
+        veranstaltung,
     })
 }
 
@@ -567,7 +615,8 @@ pub async fn wiederholung_tx(
     Ok(vorschlag)
 }
 
-/// Die offenen, nicht abgelaufenen Vorschläge einer Org, jüngste Meldung zuerst.
+/// Die offenen, nicht abgelaufenen Vorschläge einer Org: Alarme mit der jüngsten Meldung zuerst,
+/// danach Veranstaltungen nach ihrem Beginn.
 pub async fn offene(
     pool: &SqlitePool,
     org_id: i64,
@@ -576,7 +625,8 @@ pub async fn offene(
     let sql = format!(
         "SELECT {SPALTEN}, {zustand} FROM einsatzvorschlag v \
          WHERE v.org_id = ?2 AND v.zustand = 'offen' AND NOT {abgelaufen} \
-         ORDER BY v.letzte_meldung_at DESC, v.id DESC LIMIT ?3",
+         ORDER BY v.quelle_art = 'veranstaltung', v.beginn_geplant_at, \
+                  v.letzte_meldung_at DESC, v.id DESC LIMIT ?3",
         zustand = zustand_sql!(),
         abgelaufen = abgelaufen_sql!(),
     );
@@ -701,10 +751,12 @@ async fn etb_herkunft_tx(
     angelegt: bool,
     von: i64,
 ) -> Result<i64, AppError> {
-    let was = if angelegt {
-        "Einsatz aus Alarmmeldung angelegt"
-    } else {
-        "Alarmmeldung mit dem Einsatz verknüpft"
+    let aus_veranstaltung = v.veranstaltung.is_some();
+    let was = match (angelegt, aus_veranstaltung) {
+        (true, false) => "Einsatz aus Alarmmeldung angelegt",
+        (false, false) => "Alarmmeldung mit dem Einsatz verknüpft",
+        (true, true) => "Einsatz aus Veranstaltung angelegt",
+        (false, true) => "Veranstaltung mit dem Einsatz verknüpft",
     };
     let mut angaben = vec![format!("Quelle: {}", v.source.name)];
     if let Some(nr) = &v.einsatznummer {
@@ -736,8 +788,9 @@ async fn etb_herkunft_tx(
 }
 
 /// Nimmt einen Vorschlag mit dem gerade angelegten Einsatz an (Design-Doc D7): Leitstellennummer,
-/// meldende Stelle und Sachverhalt aus dem Vorschlag, ETB-Eintrag zur Herkunft, Vorschlag
-/// geschlossen. Der Aufrufer hat `v` mit [`offen_laden_tx`] in derselben Transaktion geladen.
+/// meldende Stelle (bei einer Veranstaltung ihr Veranstalter, sonst die Quelle) und Sachverhalt
+/// aus dem Vorschlag, ETB-Eintrag zur Herkunft, Vorschlag geschlossen. Der Aufrufer hat `v` mit
+/// [`offen_laden_tx`] in derselben Transaktion geladen.
 pub async fn annehmen_tx(
     conn: &mut SqliteConnection,
     v: &Einsatzvorschlag,
@@ -746,7 +799,12 @@ pub async fn annehmen_tx(
     jetzt: &str,
 ) -> Result<Entschieden, AppError> {
     let kuerze = |t: &str, max: usize| t.chars().take(max).collect::<String>();
-    let meldende_stelle = kuerze(&v.source.name, crate::einsatz::MELDENDE_STELLE_MAX);
+    let stelle = v
+        .veranstaltung
+        .as_ref()
+        .and_then(|e| e.veranstalter.as_deref())
+        .unwrap_or(&v.source.name);
+    let meldende_stelle = kuerze(stelle, crate::einsatz::MELDENDE_STELLE_MAX);
     let sachverhalt = [v.meldung.as_deref(), v.meldebild.as_deref()]
         .into_iter()
         .flatten()
@@ -889,14 +947,18 @@ pub async fn org_von(pool: &SqlitePool, id: i64) -> Result<Option<i64>, AppError
     )
 }
 
-/// Löschlauf (Design-Doc D13): geschlossene Vorschläge [`AUFBEWAHRUNG_TAGE`] Tage nach dem
-/// Schließen, offene ebenso lange nach der letzten Meldung. Ihre Hinweise fallen mit (CASCADE),
-/// ihre Meldungen verlieren nur den Bezug (die haben ihre eigene Frist).
+/// Löschlauf (Design-Doc D13, D15): geschlossene Vorschläge [`AUFBEWAHRUNG_TAGE`] Tage nach dem
+/// Schließen, offene ebenso lange nach der letzten Meldung. Einer aus einer Veranstaltung bleibt
+/// mindestens bis so lange nach ihrem Ende, solange die Quelle sie noch liefert: sonst legte der
+/// nächste Abgleich einen verworfenen neu an. Ihre Hinweise fallen mit (CASCADE), ihre Meldungen
+/// verlieren nur den Bezug (die haben ihre eigene Frist).
 pub async fn purge(pool: &SqlitePool, jetzt: &str) -> Result<u64, sqlx::Error> {
     let frist = format!("-{AUFBEWAHRUNG_TAGE} days");
     Ok(sqlx::query(
-        "DELETE FROM einsatzvorschlag \
-         WHERE COALESCE(geschlossen_at, letzte_meldung_at) < datetime(?, ?)",
+        "DELETE FROM einsatzvorschlag WHERE CASE WHEN ende_geplant_at IS NULL \
+           THEN COALESCE(geschlossen_at, letzte_meldung_at) \
+           ELSE MAX(COALESCE(geschlossen_at, ende_geplant_at), ende_geplant_at) END \
+         < datetime(?, ?)",
     )
     .bind(jetzt)
     .bind(frist)

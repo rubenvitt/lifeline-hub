@@ -1,4 +1,11 @@
-import type { AlarmDeutung, AlarmProfil, Einsatzvorschlag } from '../api/types';
+import { VERANSTALTUNG_ART_TEXT } from '../api/adapter';
+import type {
+  AlarmDeutung,
+  AlarmProfil,
+  Einsatzart,
+  Einsatzvorschlag,
+  VeranstaltungsArt,
+} from '../api/types';
 
 // Wörter der Alarmübernahme (LLH-1192, ADR-0198). Eine Quelle für Band, Leseansicht und
 // „Anbindungen“; die Anwenderdoku nennt dieselben Begriffe.
@@ -27,14 +34,25 @@ export function deutungAuffaellig(d: AlarmDeutung): boolean {
   return d === 'ohne_freigabe' || d === 'ungedeutet';
 }
 
-/** Herkunft eines Vorschlags: Zugang und Profil, beim Probealarm nur „Probealarm“. */
-export function quelleText(v: Pick<Einsatzvorschlag, 'source'>): string {
+/**
+ * Herkunft eines Vorschlags: Zugang und Profil, beim Probealarm „Probealarm“, bei einer
+ * Veranstaltung ihre Art und der Adapter.
+ */
+export function quelleText(v: Pick<Einsatzvorschlag, 'source' | 'veranstaltung'>): string {
   if (v.source.kind === 'probe') return `Probealarm · ${v.source.name}`;
-  return `${v.source.name} · ${PROFIL_TEXT[v.source.profile]}`;
+  if (v.veranstaltung) return `${VERANSTALTUNG_ART_TEXT[v.veranstaltung.art]} · ${v.source.name}`;
+  return v.source.profile ? `${v.source.name} · ${PROFIL_TEXT[v.source.profile]}` : v.source.name;
 }
 
-/** Überschrift einer Zeile: Stichwort, sonst der Anfang der Meldung, sonst „Alarm“. */
-export function vorschlagTitel(v: Pick<Einsatzvorschlag, 'stichwort' | 'meldung'>): string {
+/**
+ * Überschrift einer Zeile: der Name einer Veranstaltung, sonst das Stichwort, sonst der Anfang
+ * der Meldung, sonst „Alarm“.
+ */
+export function vorschlagTitel(
+  v: Pick<Einsatzvorschlag, 'stichwort' | 'meldung' | 'veranstaltung'>,
+): string {
+  const name = v.veranstaltung?.name.trim();
+  if (name) return name;
   const stichwort = v.stichwort?.trim();
   if (stichwort) return stichwort;
   const meldung = v.meldung?.trim();
@@ -42,11 +60,28 @@ export function vorschlagTitel(v: Pick<Einsatzvorschlag, 'stichwort' | 'meldung'
   return 'Alarm';
 }
 
-/** Bezeichnung des neuen Einsatzes im vorbelegten Anlegedialog: Stichwort und Ort. */
+/**
+ * Bezeichnung des neuen Einsatzes im vorbelegten Anlegedialog: Stichwort und Ort, bei einer
+ * Veranstaltung ihr Name.
+ */
 export function bezeichnungAus(
-  v: Pick<Einsatzvorschlag, 'stichwort' | 'meldung' | 'ort_zeile' | 'ort'>,
+  v: Pick<Einsatzvorschlag, 'stichwort' | 'meldung' | 'ort_zeile' | 'ort' | 'veranstaltung'>,
 ): string {
   const titel = vorschlagTitel(v);
+  if (v.veranstaltung) return titel;
   const ort = v.ort.gemeinde?.trim() || v.ort_zeile?.trim();
   return ort ? `${titel} ${ort}` : titel;
+}
+
+/**
+ * Einsatzart, mit der eine Veranstaltung den Anlegedialog vorbelegt; `undefined` bei einer Art
+ * ohne Gegenstück (Betreuung, Sonstiges), dann bleibt die Vorgabe des Dialogs.
+ */
+const EINSATZART_AUS_VERANSTALTUNG: Partial<Record<VeranstaltungsArt, Einsatzart>> = {
+  sanitaetsdienst: 'sanitaetsdienst',
+  uebung: 'uebung',
+};
+
+export function einsatzartAus(v: Pick<Einsatzvorschlag, 'veranstaltung'>): Einsatzart | undefined {
+  return v.veranstaltung ? EINSATZART_AUS_VERANSTALTUNG[v.veranstaltung.art] : undefined;
 }

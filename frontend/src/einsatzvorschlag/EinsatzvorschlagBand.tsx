@@ -29,8 +29,8 @@ import { quelleText, vorschlagTitel } from './einsatzvorschlagText';
 const TITEL = 'Einsatzvorschläge';
 
 /**
- * Offene Einsatzvorschläge aus Alarmmeldungen über den Kacheln auf „Einsätze“ (LLH-1192,
- * ADR-0198). Das Band steht nur, solange es offene gibt, und nur für Anlegeberechtigte (der
+ * Offene Einsatzvorschläge aus Alarmmeldungen und zugesagten Veranstaltungen über den Kacheln auf
+ * „Einsätze“ (LLH-1192, ADR-0198); eine Veranstaltung zeigt ihren Zeitraum statt der Alarmzeit. Das Band steht nur, solange es offene gibt, und nur für Anlegeberechtigte (der
  * Server antwortet allen anderen mit 404). „Einsatz anlegen“ öffnet den Anlegedialog der Seite
  * vorbelegt (`onAnnehmen`), „Verknüpfen …“ hängt den Alarm an einen laufenden Einsatz,
  * „Verwerfen“ fragt nach, denn der Server kennt keinen Rückweg. Ein 409 (inzwischen entschieden,
@@ -122,13 +122,21 @@ export default function EinsatzvorschlagBand({
                 <Stapel abstand="xs">
                   <MetaZeile>
                     <MetaZeile.Teil mono>
-                      <ZeitAnzeige wert={v.alarmiert_at ?? v.created_at} rolle="kurz" />
+                      {v.veranstaltung ? (
+                        <>
+                          <ZeitAnzeige wert={v.veranstaltung.beginn_at} rolle="kurz" />
+                          {' – '}
+                          <ZeitAnzeige wert={v.veranstaltung.ende_at} rolle="kurz" />
+                        </>
+                      ) : (
+                        <ZeitAnzeige wert={v.alarmiert_at ?? v.created_at} rolle="kurz" />
+                      )}
                     </MetaZeile.Teil>
                     <MetaZeile.Teil>{quelleText(v)}</MetaZeile.Teil>
                     {v.einsatznummer && (
                       <MetaZeile.Teil mono>{`Nr. ${v.einsatznummer}`}</MetaZeile.Teil>
                     )}
-                    {v.message_count > 1 && (
+                    {!v.veranstaltung && v.message_count > 1 && (
                       <MetaZeile.Teil mono>{`${v.message_count} Meldungen`}</MetaZeile.Teil>
                     )}
                   </MetaZeile>

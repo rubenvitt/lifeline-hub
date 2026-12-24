@@ -11,6 +11,7 @@ pub mod koordinate;
 pub mod normalform;
 pub mod profil;
 pub mod repo;
+pub mod veranstaltung;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

@@ -34,5 +34,7 @@ Design-Doc: `docs/superpowers/specs/2026-12-24-sbpvrbkj-alarmuebernahme-design.m
 
 ## PR 3 Veranstaltungen
 
-- [ ] `veranstaltung_extern` `zugesagt` → Vorschlag (`quelle_art` `veranstaltung`),
-      `abgesagt`/`entfernt` → von der Quelle beendet
+- [x] `veranstaltung_extern` `zugesagt` → Vorschlag (`quelle_art` `veranstaltung`),
+      `abgesagt`/`entfernt` → von der Quelle beendet (D15, Migration 0482)
+- [x] Band, Leseansicht und vorbelegter Dialog zeigen Name, Zeitraum, Art, Veranstalter
+- [x] Anwenderdoku, Bausteinsicht, Bilder hell und dunkel

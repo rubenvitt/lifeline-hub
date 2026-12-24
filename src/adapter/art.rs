@@ -125,6 +125,10 @@ pub trait Uebernahme: Send + Sync {
         conn: &'a mut SqliteConnection,
         adapter: &'a Adapter,
     ) -> BoxFuture<'a, Result<i64, AppError>>;
+
+    /// Nach dem Commit des Laufs, in dem [`Self::uebernehmen`] lief (Live-Ereignisse aus dem, was
+    /// die Übernahme geschrieben hat). Kein Netz, keine Datenbank.
+    fn nach_commit(&self, _live: &crate::live::LiveHub, _adapter: &Adapter) {}
 }
 
 /// Eine Übernahme, die nichts schreibt (Arten ohne Vertrag, Tests).

@@ -883,18 +883,28 @@ pub async fn delete(
     // Offene Störungsmeldungen in derselben Transaktion quittieren (LLH-2026): mit dem Adapter
     // fallen ihre Zeilen; scheitert das Löschen, bleiben sie offen. Das Quittier-Ereignis geht
     // nach dem Commit aus den gelesenen Zeilen.
-    let (a, erledigt) = crate::write_retry!(&state.pool, |conn| {
+    let (a, erledigt, vorschlaege) = crate::write_retry!(&state.pool, |conn| {
         check_nicht_gesperrt(&mut *conn, org_id).await?;
         if repo::load_in_org(&mut *conn, org_id, &id).await?.is_none() {
             return Err(AppError::NotFound);
         }
         let erledigt =
             crate::benachrichtigung::repo::quittieren_fuer_adapter_in(&mut *conn, &id).await?;
+        // Mit dem Adapter endet die Quelle seiner offenen Einsatzvorschläge (LLH-1192).
+        let vorschlaege = crate::alarmuebernahme::veranstaltung::quelle_geloescht_tx(
+            &mut *conn,
+            &id,
+            &crate::zeit::jetzt(),
+        )
+        .await?;
         let a = repo::delete(&mut *conn, org_id, &id)
             .await?
             .ok_or(AppError::NotFound)?;
-        Ok((a, erledigt))
+        Ok((a, erledigt, vorschlaege))
     })?;
+    if vorschlaege > 0 {
+        state.live.publiziere_einsatzvorschlaege(org_id);
+    }
     // Mit dem Adapter fallen seine Zuschaltungen (`ON DELETE CASCADE`); erst nach dem Commit
     // vergisst der Store Merker und Stand (LLH-2105), über den geordneten Abgleich (LLH-2123).
     // Der Adapter ist schon weg; ein Lesefehler lässt höchstens einen Merker ohne Abruf stehen.
