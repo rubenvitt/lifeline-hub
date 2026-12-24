@@ -116,7 +116,7 @@ export function postfachAdapterFixture(
     einstellungen: {
       host: 'imap.example.org',
       benutzer: 'alarm@example.org',
-      absender: 'leitstelle.example',
+      absender: '@leitstelle.example',
       profil: 'freitext',
     } as never,
     intervall_s: 30,

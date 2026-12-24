@@ -464,8 +464,8 @@ System-Admin:
    eintragen, etwa „Depesche Leitstelle“.
 3. Unter „Server“ den IMAP-Server eintragen, unter „Benutzer“ die Anmeldung des Postfachs und
    unter „Erlaubte Absender“ die Absender der Leitstelle, mehrere durch Komma getrennt: eine
-   ganze Adresse oder eine Domain wie `leitstelle.example`. „Port“ und „Ordner“ bleiben leer,
-   dann gelten 993 und `INBOX`.
+   ganze Adresse oder eine Domain mit `@` davor wie `@leitstelle.example`. „Port“ und „Ordner“
+   bleiben leer, dann gelten 993 und `INBOX`.
 4. Unter „Profil“ wählen, wie die Depesche aufgebaut ist: „Freitext“ für Zeilen wie
    `Stichwort: TH Wasser`, sonst das Profil des Anhangs („Anhang Normalform (JSON)“, „Anhang
    Fireboard (XML/JSON)“ oder „Anhang FE2 (JSON)“). „Anlegen“ wählen. Das „Intervall“ schlägt 30
