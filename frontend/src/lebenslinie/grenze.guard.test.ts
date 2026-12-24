@@ -43,6 +43,11 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     namen: ['useBestaetigungsRiegel'],
     grund: 'Riegel gegen Doppelklick und gehaltenes Enter, Kern der `Taste`; ohne Oberfläche.',
   },
+  {
+    pfad: 'components/enterVertrag',
+    namen: ['enterKeyHintFuer', 'isSendeTaste'],
+    grund: 'Ein Enter-Vertrag für alle Erfassungen, Kern des `Feld`; ohne Oberfläche.',
+  },
 ];
 
 const VERBOTENE_PROPS = new Set(['style', 'className', 'color', 'size']);

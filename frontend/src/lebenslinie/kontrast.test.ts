@@ -76,6 +76,7 @@ const TEXT: readonly (readonly [vorn: string, hinten: string])[] = [
   ),
   ['aufrot', 'rotf'],
   ['auftaste', 'taste'],
+  ['text', 'tief'],
 ];
 
 describe('Kontrasttabelle der drei Lichter', () => {
