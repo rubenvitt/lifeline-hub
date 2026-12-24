@@ -2,7 +2,7 @@
 titel: Anbindungen
 gruppen: [administration]
 reihenfolge: 795
-quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, frontend/src/pages/einstellungen/EinwurfAlarmDialoge.tsx, src/alarmuebernahme/mod.rs, src/alarmuebernahme/profil.rs, src/alarmuebernahme/normalform.rs, src/alarmuebernahme/repo.rs, src/alarmuebernahme/veranstaltung.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/routes/threema_callback.rs, src/adapter/threema/callback.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs, src/adapter/sprachmodell_art.rs, src/adapter/arten/divera.rs, src/alarmuebernahme/divera.rs, src/alarmuebernahme/adapter.rs]
+quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, frontend/src/pages/einstellungen/EinwurfAlarmDialoge.tsx, src/alarmuebernahme/mod.rs, src/alarmuebernahme/profil.rs, src/alarmuebernahme/normalform.rs, src/alarmuebernahme/repo.rs, src/alarmuebernahme/veranstaltung.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/adapter/arten/hiorg_efs.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/routes/threema_callback.rs, src/adapter/threema/callback.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs, src/routes/einsatz_anbindungen.rs, src/erinnerung/scheduler.rs, src/adapter/sprachmodell_art.rs, src/adapter/arten/divera.rs, src/alarmuebernahme/divera.rs, src/alarmuebernahme/adapter.rs]
 ---
 
 ## Überblick
@@ -515,6 +515,29 @@ Steht nach „Übernehmen“ „Inzwischen gibt es einen neueren Stand“, hat e
 Stand ersetzt, und übernommen ist nichts. Nach „Schließen“ steht der Hinweis auf den neueren Stand
 da.
 
+### HiOrg-Server anbinden
+
+Der Adapter der Art „HiOrg-Server (EFS)“ holt aus dem HiOrg-Server der Organisation die Einsätze,
+die dort zum Abruf freigegeben sind. Jeder wird ein Einsatzvorschlag auf der Einsatzliste, die dort
+eingeteilten Helfer kommen als Personaldaten zum Prüfen. Für den System-Admin, zusammen mit einer
+Person, die den HiOrg-Server verwaltet:
+
+1. Im HiOrg-Server unter „System – Einstellungen – API-Keys verwalten“ einen neuen API-Key
+   erstellen, etwa mit der Bemerkung „Lifeline Hub“, und ihn kopieren.
+2. Hier „Adapter anlegen“ wählen, unter „Art“ „HiOrg-Server (EFS)“ wählen und einen „Name“
+   eintragen, etwa „HiOrg-Server“. Das „Intervall“ schlägt 30 Minuten vor, kürzer als 10 geht
+   nicht. „Anlegen“ wählen.
+3. In der Ansicht des Adapters im Paneel „Geheimnisse“ an „API-Key“ „Setzen“ wählen, den Key
+   einfügen und „Speichern“ wählen.
+4. „Verbindung prüfen“ wählen. Ein falscher Key zeigt „Zugang abgelehnt“.
+5. Im HiOrg-Server am jeweiligen Einsatz den Haken „zum Abruf durch verbundene EFS freigeben“
+   setzen. Ohne diesen Haken liefert der HiOrg-Server den Einsatz nicht.
+
+Mit dem nächsten Abruf steht der Einsatz unter „Abgerufene Veranstaltungen“ in der Ansicht des
+Adapters und als Vorschlag auf der Einsatzliste. Die eingeteilten Helfer prüft der System-Admin wie
+beim Stammdaten-Abruf über den Hinweis „Neue Personaldaten aus HiOrg-Server vom ‹Zeit› zum
+Prüfen“.
+
 ### Suchlage anbinden
 
 Suchlage führt die Drohnengruppe; angebunden zeigt Lifeline Hub deren Lage, Livebild und Fotos auf
@@ -537,7 +560,8 @@ zuschaltet. Ohne „Fotos für Lifeline Hub“ kommen Lage und Livebild, aber ke
 
 ### Erneut vorlegen
 
-1. In der Ansicht eines Adapters der Art „Stammdaten-Abruf“ „Erneut vorlegen“ wählen.
+1. In der Ansicht eines Adapters der Art „Stammdaten-Abruf“ oder „HiOrg-Server (EFS)“ „Erneut
+   vorlegen“ wählen.
 2. Beim nächsten Abruf steht der Hinweis „zum Prüfen“ wieder da, auch wenn sich an der Quelle
    nichts geändert hat.
 
@@ -557,6 +581,27 @@ Den Hinweis sieht und bedient nur der System-Admin. Eine Person, die Lifeline Hu
 Herkunft und Kennung schon kennt, wird ergänzt oder geändert, nicht doppelt angelegt. Vergibt die
 Helferverwaltung einer Person eine neue Kennung, etwa nach einem Wechsel ihrer eigenen Quelle,
 fragt die Vorschau einmal nach, zu wem sie gehört.
+
+### Einsätze aus dem HiOrg-Server
+
+Der HiOrg-Server liefert nur Einsätze, die dort zum Abruf freigegeben sind, und plant sie in
+Schichten oder Abschnitten. Lifeline Hub fasst die Schichten eines Einsatzes zu einem Vorschlag
+zusammen: Beginn ist der der ersten Schicht, Ende das der letzten. Die Bemerkung nennt die
+Dienstnummer, jede Schicht mit ihren Zeiten und die Bemerkung aus dem HiOrg-Server. Den
+Ansprechpartner vor Ort übernimmt Lifeline Hub nicht.
+
+Nimmt jemand im HiOrg-Server die Freigabe zurück, steht der Einsatz unter „Abgerufene
+Veranstaltungen“ als „entfernt“, und ein offener Vorschlag ist von der Quelle beendet. Ein schon
+angelegter, verknüpfter oder verworfener Vorschlag bleibt, wie er entschieden wurde.
+
+Von den eingeteilten Helfern liest Lifeline Hub Name, Mobilnummer und die Ausbildungen
+(feuerwehrtechnisch, sanitätsdienstlich, Führung, besondere) als Qualifikationen; die Kennung gilt
+für die Herkunft „HiOrg-Server“. Übernommen wird erst nach dem Prüfen, wie unter „Abgerufene
+Stammdaten“ beschrieben. Wer nicht mehr eingeteilt ist, bleibt in den Stammdaten.
+
+Sind mehr als 100 Schichten freigegeben, ruft der Adapter nichts ab und zeigt „Antwort zu groß“:
+ein Teil der Einsätze würde sonst als entfernt gelten. Abhilfe ist, ältere Freigaben im
+HiOrg-Server zurückzunehmen.
 
 ### Wer was darf
 
@@ -802,6 +847,34 @@ Was aus der letzten Meldung wurde, steht an der Zeile:
 Ein offener Vorschlag gilt zwölf Stunden nach seiner letzten Meldung als abgelaufen und
 verschwindet aus der Liste; ein Nachtrag öffnet ihn wieder. Sieben Tage nach der Entscheidung
 oder der letzten Meldung wird der Vorschlag gelöscht.
+
+### Alarmübernahme im Verbund Hub und ELW
+
+Ist ein ELW an einen Hub gekoppelt, nimmt im Verbund nur der Hub Alarme an. Am ELW kommen weder
+Einwurf noch signierte Route noch Adapter an, und „Probealarm auslösen“ gibt es dort nicht; die
+Verwaltung unter „Anbindungen“ nennt den Grund. Einsatzvorschläge, die das ELW vor der Kopplung
+bekommen hat, bleiben stehen, bis sie entschieden oder abgelaufen sind.
+
+- **Am Hub entscheiden:** Ein Mensch am Hub nimmt den Vorschlag an. Der Einsatz entsteht am Hub,
+  der Hub führt ihn, und das ELW bekommt ihn mit dem nächsten Abgleich als Spiegel. Bei Ankunft
+  übernimmt das ELW über „Führung anfragen“ (Kapitel [Instanzkopplung](instanzkopplung.md)); der
+  Eintrag zur Herkunft steht dann auch im Einsatztagebuch des ELW.
+- **Verknüpfen mit einem Einsatz, den das ELW führt:** Am Hub steht der Einsatz als Spiegel zur
+  Wahl, solange sein Abgleich läuft. Der Eintrag zur Herkunft geht als Antrag an das ELW und
+  steht nach dem nächsten Abgleich im Einsatztagebuch. Die Einsatznummer setzt das Verknüpfen
+  dort nicht. Wie jeden Antrag nimmt das ELW ihn nur von einem Konto vom Hub an, das im Einsatz
+  mitarbeitet; sonst steht er am Hub als abgelehnt (Kapitel [Instanzkopplung](instanzkopplung.md),
+  „Anträge“).
+- **Am ELW nur die Zahl:** Der Hub nennt dem ELW bei jeder Meldung, etwa jede Minute, wie viele
+  Einsatzvorschläge am Hub offen sind, ohne Probealarme. Inhalt, Ort und Quelle bleiben am Hub.
+  Auf „Einsätze“ steht dann „2 Einsatzvorschläge am Hub ‹Name›“ mit „Am Hub öffnen“. Ohne
+  Verbindung zum Hub bleibt die zuletzt genannte Zahl stehen.
+- **Hinweise:** Den Hinweis auf einen neuen Einsatzvorschlag gibt der Hub, an Konten vom Hub.
+  Wer ihn bei geschlossener App bekommen will, schaltet am Hub unter „Benachrichtigungen“ „Auch
+  bei geschlossener App“ ein (Kapitel [Einsatz auswählen und
+  Oberfläche](einsatz-oberflaeche.md)); am ELW eingeschaltet bringt er diesen Hinweis nicht.
+
+Eine Kopplung vor Ort zweier ELW trägt keine Alarme; dort nimmt jedes ELW selbst an.
 
 ### Ortung von Fahrzeugen
 

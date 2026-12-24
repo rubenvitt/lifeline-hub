@@ -17604,13 +17604,13 @@ async fn migration_0482_baut_einsatzvorschlag_fuer_veranstaltungen_neu() {
     assert_eq!(aehnlich, None);
 }
 
-/// LLH-1193: 0483 öffnet `einsatzvorschlag` für Adapter, die Alarme abrufen (Quelle `adapter`,
+/// LLH-1193: 0485 öffnet `einsatzvorschlag` für Adapter, die Alarme abrufen (Quelle `adapter`,
 /// Profile `divera` und `postfach`), gibt `adapter` die Freigabe des Aufgabenträgers und
 /// `admin_audit` die zwei Aktionen dazu. Jeder Vorschlag und jede Audit-Zeile übersteht den
 /// Neubau.
 #[tokio::test]
-async fn migration_0483_oeffnet_einsatzvorschlag_fuer_adapter() {
-    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 482).await;
+async fn migration_0485_oeffnet_einsatzvorschlag_fuer_adapter() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 484).await;
     let (einsatz, benutzer) = bild_grundlage(&pool).await;
     sqlx::query(
         "INSERT INTO einsatzvorschlag (id, org_id, quelle_art, zugang_id, quelle_name, profil, \
@@ -17654,7 +17654,7 @@ async fn migration_0483_oeffnet_einsatzvorschlag_fuer_adapter() {
     let audit_vorher: Vec<(i64, String, String)> =
         sqlx::query_as(audit).fetch_all(&pool).await.unwrap();
 
-    migriere_bis(&pool, 483).await;
+    migriere_bis(&pool, 485).await;
 
     let nachher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
     assert_eq!(nachher, vorher, "jeder Vorschlag übersteht den Neubau");

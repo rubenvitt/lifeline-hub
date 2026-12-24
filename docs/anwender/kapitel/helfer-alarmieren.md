@@ -2,7 +2,7 @@
 titel: Helfer alarmieren
 gruppen: [fuehrung, administration, geraete]
 reihenfolge: 766
-quellen: [frontend/src/stammdaten/HelferGruppenPaneel.tsx, frontend/src/stammdaten/HelferGeraeteTab.tsx, frontend/src/einsatz/HelferAlarmKopfKnopf.tsx, frontend/src/pages/einstellungen/HelferAlarmDialog.tsx, frontend/src/pages/einstellungen/HelferAlarmPaneel.tsx, frontend/src/pages/einstellungen/helferAlarmKern.ts, src/helfer/alarm.rs, src/helfer/gruppe.rs, src/routes/helfer_alarm.rs, src/routes/helfer_geraet.rs, src/helfer/pager.rs, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Alarme.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/AlarmSeite.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Alarmmitteilungen.kt, ios/HelferKern/Sources/HelferKern/Alarme.swift, ios/Helfer/App/Seiten/AlarmSeite.swift, ios/Helfer/Dienst/Dienst.swift, ios/Helfer/Dienst/Zustellmeldung.swift, src-tauri/faelle/helfer-alarm.json]
+quellen: [frontend/src/stammdaten/HelferGruppenPaneel.tsx, frontend/src/stammdaten/HelferGeraeteTab.tsx, frontend/src/einsatz/HelferAlarmKopfKnopf.tsx, frontend/src/einsatz/HelferAlarmLinkAuftrag.tsx, frontend/src/pages/einstellungen/HelferAlarmDialog.tsx, frontend/src/pages/einstellungen/HelferAlarmPaneel.tsx, frontend/src/pages/einstellungen/helferAlarmKern.ts, src/helfer/alarm.rs, src/helfer/gruppe.rs, src/routes/helfer_alarm.rs, src/routes/helfer_geraet.rs, src/helfer/pager.rs, android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Alarme.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/seiten/AlarmSeite.kt, android/helfer/src/main/kotlin/dev/rubeen/lifeline/helfer/dienste/Alarmmitteilungen.kt, ios/HelferKern/Sources/HelferKern/Alarme.swift, ios/Helfer/App/Seiten/AlarmSeite.swift, ios/Helfer/Dienst/Dienst.swift, ios/Helfer/Dienst/Zustellmeldung.swift, src-tauri/faelle/helfer-alarm.json]
 ---
 
 ## Überblick
@@ -81,6 +81,9 @@ Für die Einsatzverwaltung, an einem laufenden Einsatz, den die eigene Instanz f
 1. Im Einsatzkopf das Zeichen „Helfer alarmieren“ wählen (auf schmalen Bildschirmen fehlt es).
    Gleichwertig: in den Einstellungen des Einsatzes „Geräte“ öffnen und im Paneel „Helfer-Alarm“
    „Helfer alarmieren …“ wählen.
+   Aus einer Alarmmeldung: am Einsatzvorschlag „Einsatz anlegen“ und im Dialog „Anlegen und
+   Helfer alarmieren“ wählen (Kapitel [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)).
+   Der neue Einsatz öffnet mit diesem Dialog.
 2. Im Dialog „Helfer alarmieren“ die Gruppen ankreuzen. Jede Gruppe nennt „n von m erreichbar“:
    m Geräte träfe der Alarm, n davon erreichen ihn gerade.
 
@@ -154,6 +157,8 @@ Alarmiert wird nur aus einem laufenden Einsatz, den die eigene Instanz führt. I
 Spiegel oder führt ihn eine andere Instanz, steht im Paneel „alarmiert die führende Instanz“; dort
 wird ausgelöst. Einen Alarm löst immer ein Mensch aus. Eine Alarmmeldung von Divera, BOSWatch oder
 FE2 löst keinen Helfer-Alarm aus; der Weg geht über den Einsatz und dort über „Helfer alarmieren“.
+„Anlegen und Helfer alarmieren“ am Einsatzvorschlag öffnet nur den Dialog, nichts ist darin
+angekreuzt.
 
 ### Wer den Alarm bekommt
 

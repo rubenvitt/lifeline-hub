@@ -607,6 +607,25 @@ pub async fn hub_kopplung_fuer_org(
     .await?)
 }
 
+/// Wie [`hub_fuer_org`], dazu die Zahl offener Einsatzvorschläge, die der Hub zuletzt nannte
+/// (LLH-1679, ADR-0202; `None` = unbekannt).
+pub async fn hub_vorschlaege_fuer_org(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+) -> Result<Option<(String, Option<String>, Option<i64>)>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT k.gegenueber_name, k.gegenueber_adresse, o.hub_vorschlaege_offen \
+         FROM instanz_kopplung k \
+         JOIN instanz_kopplung_org o ON o.kopplung_id = k.id \
+         WHERE k.richtung = 'meldet_sich' AND k.zustand = 'aktiv' AND k.art = 'standard' \
+           AND o.org_id = ? AND o.widerrufen_at IS NULL \
+         ORDER BY k.id LIMIT 1",
+    )
+    .bind(org_id)
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
 /// Räumt abgelaufene `jti`, Codes einen Tag nach Ablauf und Abrufe nach 365 Tagen (Purge-Lauf,
 /// Phase C). Zugänge bleiben, auch widerrufene.
 pub async fn purge(pool: &SqlitePool, jetzt: &str) -> Result<(), sqlx::Error> {

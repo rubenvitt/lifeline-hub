@@ -9660,6 +9660,34 @@
           }
         }
       },
+      "EinsatzvorschlaegeAmHub": {
+        "type": "object",
+        "description": "Die Vorschläge am Hub, wie der gekoppelte ELW sie kennt: nur ihre Zahl.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "adresse": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Adresse des Hubs, unter der die Kopplung ihn erreicht."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name des Hubs."
+          },
+          "offen": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Offene Vorschläge ohne Probealarme aus der letzten Meldeantwort; fehlt, solange der Hub sie\nnicht nannte."
+          }
+        }
+      },
       "Einsatzvorschlag": {
         "type": "object",
         "description": "Ein Einsatzvorschlag, wie die Oberfläche ihn liest. Die Felder der Meldung heißen wie in der\nNormalform; Rohdaten stehen nie darin.",
@@ -9873,6 +9901,17 @@
           "items"
         ],
         "properties": {
+          "am_hub": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EinsatzvorschlaegeAmHub",
+                "description": "Gesetzt, wenn diese Instanz sich für die Org bei einem Hub meldet: Dort kommen die Alarme\nan (LLH-1679, ADR-0202)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "items": {
             "type": "array",
             "items": {

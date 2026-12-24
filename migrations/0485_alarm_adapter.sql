@@ -12,7 +12,7 @@
 -- SQLite ändert einen Tabellen-CHECK nur per Neubau, und `einsatzvorschlag` ist kein Blatt
 -- (Kopf von 0482). Deshalb `-- no-transaction` und PRAGMA foreign_keys = OFF; `db::migrate`
 -- rahmt den Umbau in eine Transaktion. Die ids bleiben. Keine Trigger an beiden Tabellen.
--- Abgesichert von db::tests::migration_0483_*.
+-- Abgesichert von db::tests::migration_0485_*.
 
 PRAGMA foreign_keys = OFF;
 
