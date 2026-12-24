@@ -46,7 +46,7 @@ Für System-Admins:
 
 1. Unter „Benutzer“ im Aktionsmenü der Zeile der Person „Bearbeiten“ wählen.
 2. Im Dialog „Benutzer bearbeiten“ den Schalter „Neue Oberfläche in Übungen“ ein- oder
-   ausschalten. Er wirkt sofort, ohne „Speichern“.
+   ausschalten. Er wird sofort gespeichert, ohne „Speichern“, wirkt aber noch nicht.
 3. Den Dialog schließen.
 
 ### Ein Einmalpasswort vergeben

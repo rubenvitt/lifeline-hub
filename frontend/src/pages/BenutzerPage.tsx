@@ -223,8 +223,8 @@ export default function BenutzerPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: globalKeys.benutzer() }),
   });
 
-  // Der Schalter für die neue Oberfläche wirkt sofort und steht neben dem Formular: er schreibt nur
-  // dieses Feld und bleibt deshalb auch beim Konto vom Hub bedienbar.
+  // Der Schalter für die neue Oberfläche speichert sofort und steht neben dem Formular: er schreibt
+  // nur dieses Feld und bleibt deshalb auch beim Konto vom Hub bedienbar.
   const neueOberflaeche = useMutation({
     mutationFn: ({ id, an }: { id: number; an: boolean }) =>
       bearbeiteBenutzer(id, { neue_oberflaeche: an }),
@@ -641,8 +641,11 @@ export default function BenutzerPage() {
         erfassenText="Speichern"
         // Konto vom Hub (LLH-1493): Name und Rollen sind hier nicht änderbar, ein „Speichern“
         // bekäme nur 409. Einmalpasswort und Schalter sind eigene Aktionen und bleiben.
-        // Solange der Schalter schreibt, auch: „Speichern“ schlösse den Dialog über seine Ablehnung.
-        gesperrt={kontoVomHub(zuBearbeiten) || neueOberflaeche.isPending}
+        // Solange eine der beiden läuft, auch: „Speichern“ schlösse den Dialog über die Ablehnung
+        // des Schalters oder das eben vergebene Passwort.
+        gesperrt={
+          kontoVomHub(zuBearbeiten) || neueOberflaeche.isPending || einmalpasswort.isPending
+        }
         laeuft={bearbeiten.isPending}
         // Sperrt jeden Ausweg, solange gespeichert oder ein Einmalpasswort vergeben wird (LFH-1121):
         // schlösse der Dialog vorher, ginge das schon gesetzte Passwort verloren. Die Fehler
@@ -713,7 +716,7 @@ export default function BenutzerPage() {
         {zuBearbeiten && (
           <Feld
             label={NEUE_OBERFLAECHE_FELD}
-            extra="Gilt sofort. Echte Einsätze bleiben unverändert."
+            extra="Wird sofort gespeichert, wirkt aber noch nicht."
           >
             <Switch
               aria-label={NEUE_OBERFLAECHE_FELD}

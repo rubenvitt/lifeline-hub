@@ -1984,7 +1984,7 @@ describe('Schalter „Neue Oberfläche in Übungen“', () => {
     const schalter = within(dialog).getByRole('switch', { name: NAME });
     expect(schalter).not.toBeChecked();
     expect(
-      within(dialog).getByText('Gilt sofort. Echte Einsätze bleiben unverändert.'),
+      within(dialog).getByText('Wird sofort gespeichert, wirkt aber noch nicht.'),
     ).toBeInTheDocument();
 
     await userEvent.click(schalter);
@@ -2053,6 +2053,38 @@ describe('Schalter „Neue Oberfläche in Übungen“', () => {
     expect(await within(dialog).findByText('Gerade nicht möglich')).toBeInTheDocument();
     expect(speichern).toBeEnabled();
     expect(gesendet).toEqual([{ neue_oberflaeche: true }]);
+  });
+
+  it('„Speichern“ ist auch gesperrt, solange ein Einmalpasswort vergeben wird', async () => {
+    const gesendet: unknown[] = [];
+    let vergabeAntwortet!: () => void;
+    const offen = new Promise<void>((resolve) => (vergabeAntwortet = resolve));
+    evaServer(gesendet);
+    server.use(
+      http.post('/api/users/2/one-time-password', async () => {
+        await offen;
+        return HttpResponse.json({ einmalpasswort: 'kx7m-p4qr-9tzw' });
+      }),
+    );
+    seite();
+    const dialog = await oeffneDialog();
+    const speichern = within(dialog).getByRole('button', { name: 'Speichern' });
+    expect(speichern).toBeEnabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Einmalpasswort vergeben' }));
+    await screen.findByText(
+      'Das bisherige Passwort gilt nicht mehr, und alle Anmeldungen von Eva enden.',
+    );
+    await userEvent.click(
+      document.querySelector('.ant-popconfirm .ant-btn-dangerous') as HTMLElement,
+    );
+    await waitFor(() => expect(speichern).toBeDisabled());
+    // Die Eingabetaste im Feld ist derselbe Weg.
+    await userEvent.type(within(dialog).getByLabelText('Anzeigename'), '{Enter}');
+    vergabeAntwortet();
+    // Schlösse der Dialog vorher, ginge das schon gesetzte Passwort verloren.
+    expect(await within(dialog).findByText('kx7m-p4qr-9tzw')).toBeInTheDocument();
+    expect(speichern).toBeEnabled();
+    expect(gesendet).toEqual([]);
   });
 
   it('bleibt beim Konto vom Hub bedienbar: der Wert gehört dieser Instanz', async () => {
