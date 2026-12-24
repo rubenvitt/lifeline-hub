@@ -2,8 +2,8 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Link, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { einsatzKeys } from '../api/queryKeys';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { erzeugeQueryClient } from '../api/queryClient';
 import type { EinsatzAnzeige, Einsatzart } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -12,7 +12,7 @@ import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvide
 import { FakeEventSource } from '../test/eventSource';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { server } from '../test/server';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { ThemeModeProvider } from '../theme/ThemeModeProvider';
 import EinsatzRahmenWahl, { isNeueOberflaeche } from './EinsatzRahmenWahl';
 
@@ -32,6 +32,7 @@ let ich: SitzungsBenutzer;
 /** Die Einsätze am Server; ein Test ändert sie im Betrieb. */
 let einsaetze: Record<number, EinsatzAnzeige>;
 let abrufe: string[];
+let listenabrufe: number;
 
 const einsatz = (id: number, einsatzart: Einsatzart): EinsatzAnzeige =>
   einsatzFixture({ id, bezeichnung: `Einsatz ${id}`, einsatzart });
@@ -46,9 +47,13 @@ beforeEach(() => {
   FakeEventSource.zuruecksetzen();
   vi.stubGlobal('EventSource', FakeEventSource);
   abrufe = [];
+  listenabrufe = 0;
   server.use(
     http.get('/api/auth/me', () => HttpResponse.json(ich)),
-    http.get('/api/incidents', () => HttpResponse.json(Object.values(einsaetze))),
+    http.get('/api/incidents', () => {
+      listenabrufe += 1;
+      return HttpResponse.json(Object.values(einsaetze));
+    }),
     http.get('/api/incidents/:id', ({ request, params }) => {
       abrufe.push(new URL(request.url).pathname);
       return HttpResponse.json(einsaetze[Number(params.id)]);
@@ -257,6 +262,106 @@ describe('Wahl des Einsatzrahmens', () => {
   });
 });
 
+/**
+ * Die Einsatzart lässt sich ändern (`PATCH /api/incidents/{id}`), und Liste wie Einsatz können von
+ * der Platte kommen (Lagebild ohne Netz). Ein vorgehaltener Stand darf deshalb nur zum alten Rahmen
+ * führen; der neue braucht die Antwort des Servers, solange einer antworten kann.
+ */
+describe('Vorgehaltener Stand', () => {
+  const VOR_EINER_STUNDE = () => ({ updatedAt: Date.now() - 3_600_000 });
+  let client: ReturnType<typeof erzeugeQueryClient>;
+  /** Hält die Antwort auf den Einsatz an, bis der Test sie freigibt. */
+  let release: () => void;
+
+  beforeEach(() => {
+    client = erzeugeQueryClient();
+    const gate = new Promise<void>((r) => (release = r));
+    server.use(
+      http.get('/api/incidents/7', async () => {
+        await gate;
+        return HttpResponse.json(einsaetze[7]);
+      }),
+    );
+  });
+  afterEach(() => setzeOnline(true));
+
+  const seedListe = (art: Einsatzart) =>
+    client.setQueryData(globalKeys.einsaetze(), [einsatz(8, 'uebung'), einsatz(7, art)]);
+  const seedEinsatz = (art: Einsatzart) =>
+    client.setQueryData(einsatzKeys.einsatz(7), einsatz(7, art), VOR_EINER_STUNDE());
+
+  it('steht der Einsatz als echt in der geladenen Liste, steht der alte Rahmen sofort', async () => {
+    prepare(true, 'realeinsatz');
+    seedListe('realeinsatz');
+    renderWahl(client);
+    await waitFor(() => expect(alt()).not.toBeNull());
+    expect(screen.queryByTestId('rahmen-gerippe')).toBeNull();
+    expect(neu()).toBeNull();
+  });
+
+  it('die Liste sagt noch Übung, der Einsatz ist inzwischen echt: der alte Rahmen', async () => {
+    prepare(true, 'realeinsatz');
+    seedListe('uebung');
+    renderWahl(client);
+    expect(await screen.findByTestId('rahmen-gerippe')).toBeInTheDocument();
+    release();
+    await erwarteAlt();
+    expect(schrift.load).not.toHaveBeenCalled();
+  });
+
+  it('auch der vorgehaltene Einsatz sagt noch Übung: der alte Rahmen', async () => {
+    prepare(true, 'realeinsatz');
+    seedEinsatz('uebung');
+    renderWahl(client);
+    expect(await screen.findByTestId('rahmen-gerippe')).toBeInTheDocument();
+    release();
+    await erwarteAlt();
+    expect(schrift.load).not.toHaveBeenCalled();
+  });
+
+  it('scheitert der Abruf, entscheidet die vorgehaltene Übung nichts: erst „Erneut“, dann der alte Rahmen', async () => {
+    prepare(true, 'realeinsatz');
+    seedEinsatz('uebung');
+    server.use(
+      http.get('/api/incidents/7', () => new HttpResponse(null, { status: 500 }), { once: true }),
+    );
+    renderWahl(client);
+    const erneut = await screen.findByRole('button', { name: /erneut|wiederholen/i });
+    expect(neu()).toBeNull();
+    release();
+    await userEvent.click(erneut);
+    await erwarteAlt();
+    expect(schrift.load).not.toHaveBeenCalled();
+  });
+
+  it('die Liste sagt noch echt, der Einsatz ist inzwischen eine Übung: der alte Rahmen bleibt', async () => {
+    prepare(true, 'uebung');
+    seedListe('realeinsatz');
+    renderWahl(client);
+    release();
+    await erwarteAlt();
+    await waitFor(() => expect(document.title).toContain('ÜBUNG'));
+    await erwarteAlt();
+  });
+
+  it('ohne Netz gilt die vorgehaltene Übung: der neue Rahmen', async () => {
+    prepare(true, 'uebung');
+    seedEinsatz('uebung');
+    setzeOnline(false);
+    renderWahl(client);
+    await waitFor(() => expect(neu()).toHaveTextContent('Einsatz 7'));
+  });
+
+  it('ohne vorgehaltenen Stand ruft die Wahl die Liste nicht ab, und das Gerippe führt zur Einsatzliste', async () => {
+    prepare(true, 'uebung');
+    renderWahl(client);
+    expect(await screen.findByTestId('rahmen-gerippe')).toBeInTheDocument();
+    expect(listenabrufe).toBe(0);
+    await click('Zur Einsatzliste', 'button');
+    expect(await screen.findByText('Einsatzliste')).toBeInTheDocument();
+  });
+});
+
 describe('Die Wahl bleibt bis zum nächsten Laden der Seite', () => {
   it.each([
     { von: true, name: 'neu', erwarte: () => erwarteNeu() },
@@ -289,6 +394,16 @@ describe('Die Wahl bleibt bis zum nächsten Laden der Seite', () => {
     await client.invalidateQueries({ queryKey: einsatzKeys.einsatz(7) });
     await erwarteNeu('Jetzt echt');
     expect(screen.getByLabelText('Text')).toHaveValue('angefangen');
+  });
+
+  it('eine andere Person im selben Tab entscheidet neu', async () => {
+    prepare(true, 'uebung');
+    renderWahl();
+    await erwarteNeu();
+    ich = benutzerFixture({ id: nextId++, neue_oberflaeche: false });
+    await click('Benutzer neu laden', 'button');
+    await waitFor(() => expect(alt()).not.toBeNull());
+    await erwarteAlt();
   });
 
   it('auch nach einem Weg aus dem Einsatz und zurück', async () => {

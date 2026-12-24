@@ -15,8 +15,12 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Gewählt wird außerhalb:** `einsatz/EinsatzRahmenWahl.tsx` nimmt den neuen Rahmen, wenn der
   Schalter am Konto an ist und der Einsatz eine Übung; Geräte bleiben beim alten. Die Wahl gilt je
   Benutzer und Einsatz bis zum nächsten Laden der Seite, sonst ginge beim Umschalten ein angefangener
-  Text verloren. Der Ordner kommt nur per `import()` herein, nie ins Startbündel (Wächter
-  `startbuendel.guard.test.ts`); lädt er nicht, übernimmt der alte Rahmen.
+  Text verloren. „Echt“ gilt sofort aus jedem vorgehaltenen Stand (Einsatzliste, Lagebild), „Übung“
+  erst aus der Antwort des Servers, ohne Netz aus dem vorgehaltenen Einsatz: Die Art lässt sich
+  ändern, und ein echter Einsatz soll aus einem alten Stand nicht in den neuen Rahmen geraten. Der
+  Ordner kommt nur per `import()` herein, nie ins Startbündel, auch nicht über CSS oder die Schrift
+  (Wächter `startbuendel.guard.test.ts`); lädt er nicht oder länger als 10 s, übernimmt für diesen
+  Seitenaufruf der alte Rahmen.
 - **Ein Kern für beide Rahmen:** Live-Strom, Titel, Zähler und Wächter kommen aus
   `einsatz/useEinsatzRahmen.ts` und `einsatz/EinsatzInhalt.tsx`, je Rahmen genau einmal gerufen.
 - **Eine Quelle:** Farben, Schriftstufen und Maße stehen nur in `grund.css`. Ein neuer Farbwert

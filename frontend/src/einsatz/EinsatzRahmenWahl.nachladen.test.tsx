@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import { CLIENT_FEHLER_PFAD } from '../api/clientFehler';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
+import { FakeEventSource } from '../test/eventSource';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { meHandler, server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
@@ -22,6 +23,8 @@ vi.mock('../lebenslinie/rahmen/Rahmen', () => {
 
 it('lädt der neue Rahmen nicht, geht die Arbeit im alten weiter, und der Server erfährt es', async () => {
   setzeViewportBreite(1440);
+  FakeEventSource.zuruecksetzen();
+  vi.stubGlobal('EventSource', FakeEventSource);
   const berichte: unknown[] = [];
   server.use(
     meHandler(benutzerFixture({ neue_oberflaeche: true })),
@@ -51,6 +54,9 @@ it('lädt der neue Rahmen nicht, geht die Arbeit im alten weiter, und der Server
   expect(await screen.findByText('ETB-Inhalt')).toBeInTheDocument();
   expect(document.querySelector('[data-lfh="rahmen-kopf"]')).toHaveTextContent('Übung Nord');
   await waitFor(() => expect(berichte).toHaveLength(1));
+  // Der Kern läuft auch im Rückfall genau einmal.
+  const stroeme = FakeEventSource.instanzen.filter((q) => q.url.includes('/incidents/7/live'));
+  expect(stroeme.map((q) => q.closed)).toEqual([false]);
 
   await userEvent.click(await screen.findByRole('link', { name: 'Betroffene & Schäden' }));
   expect(await screen.findByText('Personen-Inhalt')).toBeInTheDocument();

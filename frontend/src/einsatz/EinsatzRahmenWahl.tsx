@@ -1,27 +1,50 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router';
+import { Button } from 'antd';
+import { useNavigate, useParams } from 'react-router';
 import { meldeClientFehler } from '../api/clientFehler';
-import { ladeEinsatz } from '../api/einsaetze';
-import { einsatzKeys } from '../api/queryKeys';
+import { ladeEinsatz, listeEinsaetze } from '../api/einsaetze';
+import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import type { EinsatzAnzeige } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import type { SitzungsBenutzer } from '../auth/identitaet';
+import Stapel from '../components/instrument/Stapel';
 import { SeitenSkeleton } from '../components/SeitenZustand';
 import { sprungzielInhalt } from '../components/SprungZumInhalt';
-import { parseRouteId } from '../routing/deeplinks';
+import { einsaetzePfad, parseRouteId } from '../routing/deeplinks';
 import { isUebung } from './einsatzart';
 import { EinsatzNichtGeladen, isEinsatzNichtGeladen } from './EinsatzInhalt';
 import EinsatzLayout from './EinsatzLayout';
 
+/** So lange darf der neue Rahmen laden, danach steht der alte. */
+const RAHMEN_FRIST_MS = 10_000;
+
 /**
- * Lädt der neue Rahmen nicht (Netz weg, neue Version ausgerollt), steht für dieses Laden der Seite
- * der alte: er liegt im Startbündel, und im Einsatz geht die Arbeit weiter. Muster wie im
- * `SpiegelBand`; geworfen ersetzte die Fehlergrenze der Wurzel die ganze App, und „Neu laden“
- * führte ohne Netz wieder dorthin. Der Server erfährt es wie von der Fehlergrenze.
+ * Der Import des neuen Rahmens mit Frist: Bei totem Netz hängt er, statt zu scheitern. Wer zuerst
+ * da ist, gilt; ein später eintreffender Chunk ändert nichts mehr.
+ */
+function importRahmen() {
+  let uhr: ReturnType<typeof setTimeout> | undefined;
+  const frist = new Promise<never>((_, reject) => {
+    uhr = setTimeout(() => {
+      const fehler = new Error('Der neue Rahmen lädt zu lange');
+      fehler.name = 'TimeoutError';
+      reject(fehler);
+    }, RAHMEN_FRIST_MS);
+  });
+  return Promise.race([import('../lebenslinie/rahmen/Rahmen'), frist]).finally(() =>
+    clearTimeout(uhr),
+  );
+}
+
+/**
+ * Lädt der neue Rahmen nicht (Netz weg oder zu langsam, neue Version ausgerollt), steht für dieses
+ * Laden der Seite der alte: er liegt im Startbündel, und im Einsatz geht die Arbeit weiter. Muster
+ * wie im `SpiegelBand`; geworfen ersetzte die Fehlergrenze der Wurzel die ganze App, und „Neu
+ * laden“ führte ohne Netz wieder dorthin. Der Server erfährt es wie von der Fehlergrenze.
  */
 const NeuerRahmen = lazy<ComponentType<{ einsatzId: number }>>(() =>
-  import('../lebenslinie/rahmen/Rahmen').catch((fehler: unknown) => {
+  importRahmen().catch((fehler: unknown) => {
     void meldeClientFehler(fehler, window.location.pathname);
     return { default: EinsatzLayout };
   }),
@@ -63,11 +86,22 @@ function chooseNeu(
   return choices.get(key);
 }
 
+/** Ein vorgehaltener Stand, soweit er entscheiden darf: Er belegt nie, dass es eine Übung ist. */
+const onlyEcht = (einsatz: EinsatzAnzeige | undefined): EinsatzAnzeige | undefined =>
+  isUebung(einsatz) ? undefined : einsatz;
+
 /**
  * Wählt den Rahmen des Einsatzes: `EinsatzLayout` oder den neuen aus `lebenslinie/` (ADR-0196).
  * Ohne Schalter steht der alte sofort da, wie bisher; mit Schalter wartet ein Gerippe auf den
- * Einsatz, denn erst er sagt, ob es eine Übung ist. Der Kern (`useEinsatzRahmen`) läuft nur im
- * gewählten Rahmen, nie schon hier.
+ * Einsatz, denn erst er sagt, ob es eine Übung ist.
+ *
+ * Die Einsatzart lässt sich ändern (Einsatzdaten), und Liste wie Einsatz können Stunden alt von der
+ * Platte kommen. „Echt“ gilt deshalb sofort aus jedem vorgehaltenen Stand, „Übung“ erst aus der
+ * Antwort des Servers. So führt ein veralteter Stand einen echten Einsatz nicht in den neuen
+ * Rahmen, solange der Server erreichbar ist; umgekehrt steht eine Übung schlimmstenfalls bis zum
+ * nächsten Laden im alten. Nur ohne Netz (Abruf angehalten) zählt der vorgehaltene Einsatz.
+ *
+ * Der Kern (`useEinsatzRahmen`) läuft nur im gewählten Rahmen, nie schon hier.
  */
 export default function EinsatzRahmenWahl() {
   const einsatzId = parseRouteId(useParams().id);
@@ -81,12 +115,25 @@ function Wahl({ einsatzId }: { einsatzId: number }) {
   // Derselbe Schlüssel wie im Kern: der gewählte Rahmen findet den Einsatz im Cache. Nach der Wahl
   // fragt nur noch er.
   const schalter = benutzer != null && hasSchalter(benutzer);
+  // Nur mitlesen, nie abrufen: Wer von der Einsatzliste kommt, hat sie schon.
+  const { data: liste } = useQuery({
+    queryKey: globalKeys.einsaetze(),
+    queryFn: listeEinsaetze,
+    enabled: false,
+  });
+  const vorgehalten = onlyEcht(liste?.find((e) => e.id === einsatzId));
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
     queryFn: () => ladeEinsatz(einsatzId),
-    enabled: schalter && chooseNeu(benutzer, einsatzId, undefined) === undefined,
+    enabled: schalter && chooseNeu(benutzer, einsatzId, vorgehalten) === undefined,
   });
-  const neu = chooseNeu(benutzer, einsatzId, einsatzQuery.data);
+  const neu = chooseNeu(
+    benutzer,
+    einsatzId,
+    einsatzQuery.isFetching || einsatzQuery.isError
+      ? onlyEcht(einsatzQuery.data)
+      : einsatzQuery.data,
+  );
 
   if (neu === false) return <EinsatzLayout />;
   if (neu === undefined) {
@@ -103,14 +150,29 @@ function Wahl({ einsatzId }: { einsatzId: number }) {
   );
 }
 
+/**
+ * Das Gerippe kann bei totem Netz lange stehen, und Kopf und Navigation fehlen noch: Der Rückweg
+ * geht auch dann, denn die Einsatzliste liegt im Startbündel und zeigt ohne Netz ihren
+ * vorgehaltenen Stand. Den Grund setzt es selbst, sonst wäre der Schirm nachts so lange weiß.
+ */
 function RahmenGerippe() {
+  const navigate = useNavigate();
   return (
     <main
       {...sprungzielInhalt}
       data-testid="rahmen-gerippe"
-      style={{ padding: 'var(--lfh-seiten-polsterung)' }}
+      style={{
+        minHeight: '100dvh',
+        padding: 'var(--lfh-seiten-polsterung)',
+        background: 'var(--lfh-grund)',
+      }}
     >
-      <SeitenSkeleton />
+      <Stapel abstand="md">
+        <SeitenSkeleton />
+        <div>
+          <Button onClick={() => void navigate(einsaetzePfad())}>Zur Einsatzliste</Button>
+        </div>
+      </Stapel>
     </main>
   );
 }
