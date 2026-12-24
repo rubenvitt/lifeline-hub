@@ -13,7 +13,7 @@ import {
   seitenMetaStil,
   seitentitelStil,
 } from '../components/EinsatzSeite';
-import { useArbeitsmodus, useEinsatzRahmen } from '../einsatz/EinsatzRahmenKontext';
+import { useArbeitsmodus, useRahmenEinsatz } from '../einsatz/EinsatzRahmenKontext';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { useModulFreigabe, type ModulFreigabe } from '../einsatz/useModulFreigabe';
 import { useDruckNebenwege } from '../components/druck/useDruckNebenwege';
@@ -214,7 +214,7 @@ export default function LagekartePage() {
   const farben = useModusFarben();
   // Der Einsatz des Rahmens für Ortspfad und Einsatzstatus (LFH-954): die Karte baut ihren Kopf
   // selbst, ohne `EinsatzSeite`.
-  const rahmenEinsatz = useEinsatzRahmen();
+  const rahmenEinsatz = useRahmenEinsatz();
   // Arbeitsmodus (LLH-2305): im Modus ohne Ortspfad, wie in `EinsatzSeite`.
   const arbeitsmodus = useArbeitsmodus();
   const { abBreite, istSchmal, istBeruehrung } = useViewport();

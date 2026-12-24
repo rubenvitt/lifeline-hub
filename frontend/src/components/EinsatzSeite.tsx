@@ -22,7 +22,7 @@ import { SEITENKOPF_KLEBT, useSeitenkopfKleben } from './seitenkopfKleben';
 import { useRollen } from './instrument/rollenwerte';
 import {
   useArbeitsmodus,
-  useEinsatzRahmen,
+  useRahmenEinsatz,
   useImEinsatzRahmen,
 } from '../einsatz/EinsatzRahmenKontext';
 import { einsatzStatus } from '../theme/statusFarben';
@@ -623,7 +623,7 @@ export default function EinsatzSeite({
   // Rail und Panel ohnehin im Drawer.
   const arbeitsmodus = useArbeitsmodus();
   const einstieg = arbeitsmodus.verfuegbar && !arbeitsmodus.aktiv && abBreite('lg');
-  const rahmenEinsatz = useEinsatzRahmen();
+  const rahmenEinsatz = useRahmenEinsatz();
   // Im Einsatzrahmen unter `md` nur der Rückweg (LLH-1728, D6); `ortspfadAbMd` geht vor.
   const imEinsatzRahmen = useImEinsatzRahmen();
   const ortspfadKlasse = ortspfadAbMd

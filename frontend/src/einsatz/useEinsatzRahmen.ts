@@ -65,8 +65,8 @@ export interface EinsatzRahmenKern {
 /**
  * Der gemeinsame Kern beider Einsatzrahmen (`EinsatzLayout` und `lebenslinie/rahmen/Rahmen`):
  * Live-Strom, Tab-Titel, App-Badge, letzter Ort, Kategorie-Gedächtnis, Rundgang und Warnsperre.
- * Jeder Rahmen ruft ihn genau einmal; welcher Rahmen steht, wählt `EinsatzRahmenWahl`. Nicht zu
- * verwechseln mit dem Kontext-Hook in `EinsatzRahmenKontext`, der einer Seite nur den Einsatz gibt.
+ * Jeder Rahmen ruft ihn genau einmal; welcher Rahmen steht, wählt `EinsatzRahmenWahl`. Eine Seite
+ * im Rahmen liest den Einsatz mit `useRahmenEinsatz` (`EinsatzRahmenKontext`).
  */
 export function useEinsatzRahmen(einsatzId: number): EinsatzRahmenKern {
   const { benutzer } = useAuth();

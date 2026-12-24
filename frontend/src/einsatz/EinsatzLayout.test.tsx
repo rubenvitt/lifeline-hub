@@ -16,7 +16,7 @@ import AltpfadWeiterleitung from './AltpfadWeiterleitung';
 import { einsatzKennung } from './einsatzKennung';
 import { leseZuletztModule, merkeModulBesuch } from './zuletztModule';
 import { leseLetztenOrt } from './letzterOrt';
-import { useEinsatzRahmen } from './EinsatzRahmenKontext';
+import { useRahmenEinsatz } from './EinsatzRahmenKontext';
 import { dichten, farbenDunkel, rahmenFarben } from '../theme/tokens';
 import { ThemeModeProvider } from '../theme/ThemeModeProvider';
 import { adminFixture, benutzerFixture, freigabenFixture } from '../test/fixtures';
@@ -1621,7 +1621,7 @@ describe('EinsatzLayout · Orientierung (LFH-954)', () => {
 
   it('reicht den geladenen Einsatz an die Seiten weiter', async () => {
     function Sonde() {
-      return <span data-testid="rahmen-einsatz">{useEinsatzRahmen()?.bezeichnung ?? '—'}</span>;
+      return <span data-testid="rahmen-einsatz">{useRahmenEinsatz()?.bezeichnung ?? '—'}</span>;
     }
     server.use(
       meHandler(admin),

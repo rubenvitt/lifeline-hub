@@ -3,7 +3,7 @@ import { startTransition, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import EinsatzSeite from '../components/EinsatzSeite';
 import { SeitenSkeleton } from '../components/SeitenZustand';
-import { useEinsatzRahmen, useImEinsatzRahmen } from './EinsatzRahmenKontext';
+import { useRahmenEinsatz, useImEinsatzRahmen } from './EinsatzRahmenKontext';
 import { modulName, type ModulEintrag } from './modulRegistry';
 
 /**
@@ -50,7 +50,7 @@ export default function ModulWechselGerippe({
  * seiner Stelle, damit die Zeile schon steht und beim Eintreffen nicht nachrutscht.
  */
 export function ModulGerippeSeite({ modulKey }: { modulKey: string }) {
-  const einsatz = useEinsatzRahmen();
+  const einsatz = useRahmenEinsatz();
   const imRahmen = useImEinsatzRahmen();
   const name = modulName(modulKey);
   return (
