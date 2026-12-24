@@ -13,7 +13,9 @@
 
 .ll-zuerst-liste {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Die Taste nimmt höchstens die Hälfte: Ein langer Grund der Sperre bricht unter ihr um, statt
+     den Satz zu verdrängen. */
+  grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
   margin: 0;
   padding: 0;
   list-style: none;

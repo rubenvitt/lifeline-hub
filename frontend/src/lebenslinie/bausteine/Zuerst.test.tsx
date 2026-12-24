@@ -49,6 +49,17 @@ describe('Zuerst', () => {
     expect(sichtbar()).toBe('Gruppe 1, Gruppe 2, Gruppe 3');
   });
 
+  test('die Taste nimmt höchstens die halbe Breite, damit der Satz lesbar bleibt', () => {
+    render(
+      <LebenslinieWurzel>
+        <Zuerst zeilen={zeilen(1)} />
+      </LebenslinieWurzel>,
+    );
+    expect(getComputedStyle(screen.getByRole('list')).gridTemplateColumns).toBe(
+      'auto minmax(0px, 1fr) fit-content(50%)',
+    );
+  });
+
   test('bis drei Zeilen steht kein Rest', () => {
     render(
       <LebenslinieWurzel>
