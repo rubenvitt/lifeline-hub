@@ -106,15 +106,19 @@ frühere Stände wieder. Ohne Einsatz gibt es eine reine Ansichtskarte, die
    (Ziffern 5 bis 8); ein Tipp darauf oder ihre Ziffer wählt eines.
 2. Sonst ins Suchfeld ein Wort tippen, etwa „rtw“, „Rettungswagen“ oder „Brand“. Die Treffer
    zeigen das Kürzel und den Namen. Eigene Begriffe der Organisation, etwa „GW-San“, tragen die
-   Marke „ORG“; wie man sie pflegt, steht im Kapitel [Stammdaten](stammdaten.md). Mit den
-   Pfeiltasten einen Treffer wählen und Enter drücken, oder auf den Treffer tippen.
+   Marke „ORG“; wie man sie pflegt, steht im Kapitel [Stammdaten](stammdaten.md). Hinter den
+   gängigen Zeichen findet die Suche weitere benannte Zeichen der DV 102 und typische
+   Einsatzmittel, etwa „LNA“ oder „Löschgruppe“; ein Teil eines Wortes zählt dort erst ab drei
+   Buchstaben. Mit den Pfeiltasten einen Treffer wählen und Enter drücken, oder auf den Treffer
+   tippen.
 
    ![Schnellwahl mit dem Suchbegriff „rtw“, darunter der Treffer „RTW Rettungswagen“](../bilder/lagekarte/taktisches-zeichen.png)
 
 3. Auf die Stelle der Karte tippen. Das Zeichen hängt dabei halbdurchsichtig am Zeiger. Die App
    meldet etwa „Rettungswagen (RTW) gesetzt“; „Rückgängig“ daneben nimmt genau dieses Zeichen
    wieder weg. Die Karte beschriftet das Zeichen mit seinem Kürzel; die Kürzel stehen im Kapitel
-   [Zeiten und Kürzel](zeiten-und-kuerzel.md).
+   [Zeiten und Kürzel](zeiten-und-kuerzel.md). Fahrzeuge wie RTW und KTW tragen ihr Kürzel wie
+   in der DV 102 auch im Zeichen oben links.
 4. Jeder weitere Tipp setzt dasselbe Zeichen noch einmal. Oben in der Leiste, am Handy im Band
    unten auf der Karte, steht „Stempel“ mit dem Namen des Zeichens und der Zahl der gesetzten.
    „Fertig“ oder Esc beendet das Setzen.

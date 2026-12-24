@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { serializeAnySpec } from '@einsatzzeichen/core/exact';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
-import { wortkatalog } from '../../zeichen/wortkatalog';
+import { eintragZuId, wortkatalog } from '../../zeichen/wortkatalog';
 import Schnellwahl, { type SchnellwahlProps } from './Schnellwahl';
 import { stempelName, stempelQuittung } from './stempelName';
 import { merkeZuletztVerwendet } from './zuletztVerwendet';
@@ -102,9 +102,10 @@ describe('Schnellwahl (LLH-2575)', () => {
     const user = userEvent.setup();
     const { props } = renderWahl();
     await user.keyboard('gw');
-    const treffer = await screen.findByRole('option', { name: /GW-San/ });
+    // Die Bibliothek führt auch GW-San (übriger Katalog); der eigene Begriff steht vorn.
+    await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveAccessibleName(/GW-San/));
+    const treffer = screen.getAllByRole('option')[0];
     expect(within(treffer).getByText('ORG')).toBeInTheDocument();
-    expect(screen.getAllByRole('option')[0]).toBe(treffer);
     await user.keyboard('{Enter}');
     expect(props.onWahl).toHaveBeenCalledWith(
       { zeichen_spec: spec('rtw') },
@@ -140,7 +141,7 @@ describe('Schnellwahl (LLH-2575)', () => {
     await user.keyboard('{ArrowDown}{Enter}');
     expect(props.onWahl).toHaveBeenCalledWith(
       { zeichen_spec: spec('elw') },
-      expect.objectContaining({ kuerzel: 'ELW' }),
+      expect.objectContaining({ kuerzel: 'ELW 1' }),
     );
   });
 
@@ -148,7 +149,7 @@ describe('Schnellwahl (LLH-2575)', () => {
     const user = userEvent.setup();
     const { props } = renderWahl({ quelle: 'touch' });
     await user.type(screen.getByRole('combobox', { name: 'Zeichen suchen' }), 'lösch');
-    await user.click(screen.getByRole('option', { name: /Löschzug/ }));
+    await user.click(screen.getByRole('option', { name: /Löschzug einer Feuerwehr/ }));
     expect(props.onWahl).toHaveBeenCalledWith(
       { zeichen_spec: spec('lz') },
       expect.objectContaining({ kuerzel: 'LZ' }),
@@ -163,7 +164,7 @@ describe('Schnellwahl (LLH-2575)', () => {
     await user.keyboard('2');
     expect(props.onWahl).toHaveBeenCalledWith(
       { zeichen_spec: spec('lf') },
-      expect.objectContaining({ kuerzel: 'LF' }),
+      expect.objectContaining({ kuerzel: 'LF 20' }),
     );
   });
 
@@ -360,10 +361,7 @@ describe('Schnellwahl am Punkt (LLH-2576)', () => {
     await user.keyboard('1');
     await user.type(screen.getByRole('combobox', { name: 'Zeichen suchen' }), 'rtw{Enter}');
     expect(props.onWahl).not.toHaveBeenCalled();
-    expect(screen.getByRole('option', { name: /Rettungswagen/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('eine Ablehnung steht in der Fläche', () => {
@@ -404,14 +402,21 @@ describe('Schnellwahl am Punkt (LLH-2576)', () => {
 
 describe('stempelName', () => {
   it('Katalogzeichen: Kürzel und Name aus dem Katalog', () => {
-    expect(stempelName(spec('lf'))).toEqual({ kuerzel: 'LF', name: 'Löschfahrzeug' });
+    expect(stempelName(spec('lf'))).toEqual({ kuerzel: 'LF 20', name: 'Löschfahrzeug 20' });
+    expect(stempelName(spec('ktw'))).toEqual({ kuerzel: 'KTW', name: 'Krankentransportwagen' });
   });
 
-  it('ein Zeichen mehrerer Einträge nennt alle, statt einen zu raten', () => {
-    expect(stempelName(spec('ktw'))).toEqual({
+  it('ein früher gesetztes Zeichen mehrerer Einträge nennt alle, statt einen zu raten', () => {
+    const frueher = wortkatalog().find((e) => e.id === 'ktw')!.fruehereSpec!;
+    expect(stempelName(frueher)).toEqual({
       kuerzel: 'RTW/KTW',
       name: 'Rettungswagen / Krankentransportwagen',
     });
+  });
+
+  it('ein Zeichen aus dem übrigen Katalog heißt wie dort', () => {
+    const lna = eintragZuId('rettungsdienst.leitender-notarzt')!;
+    expect(stempelName(lna.zeichenSpec)).toEqual({ kuerzel: 'LNA', name: 'Leitender Notarzt' });
   });
 
   it('die Quittung erklärt das Kürzel daneben', () => {
