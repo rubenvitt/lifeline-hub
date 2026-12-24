@@ -1639,6 +1639,8 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst; auch das setzt
   `erledigt_at`), sonst riefen nach dem Ablauf beide. Hat die Ursache geendet, bevor der Alarm
   geschrieben ist, entsteht er dort schon erledigt; am Spiegel nicht, sein Stand kann nachhinken.
+  Das holt `alarm::reconcile_einsatz_tx` nach, sobald diese Instanz die Führung übernimmt
+  (`spiegel::fuehrung::werde_fuehrer`), ohne zu rufen.
 - **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2662), am Ende ihres
   Schreibwegs in derselben Transaktion: es setzt die Frist einer Übernahme neu und schließt
   `alarm::reconcile_tx` ein. Dazu zählt, was im Verlauf der Sache steht (Notiz, Anhang, Sichtung,

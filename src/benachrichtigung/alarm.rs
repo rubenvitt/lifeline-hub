@@ -86,7 +86,7 @@ pub async fn reconcile_tx(
 /// Gleicht eben geschriebene Alarme ab, in derselben Transaktion: zwischen dem Commit der Sache und
 /// dem Melden kann ihre Ursache geendet haben, und danach käme kein Schreibweg mehr, der sie
 /// erledigt. Nur im laufenden Einsatz, der hier geführt wird: am Spiegel kann der Stand der Sache
-/// hinter dem Alarm her sein.
+/// hinter dem Alarm her sein; das holt [`reconcile_einsatz_tx`] mit der Führung nach.
 pub(super) async fn reconcile_neue_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -116,6 +116,30 @@ pub(super) async fn reconcile_neue_tx(
         _ => return Ok(()),
     };
     reconcile_tx(conn, einsatz_id, typ, bezug_id, jetzt).await
+}
+
+/// Gleicht die nicht erledigten Alarme eines Einsatzes ab, den diese Instanz ab jetzt führt: Am
+/// Spiegel kennt sie das Ende einer Ursache nur aus dem gelieferten Stand, kein Schreibweg hat dort
+/// ihre Alarme erledigt. Wie [`reconcile_neue_tx`] nur im laufenden Einsatz, der hier geführt wird.
+pub async fn reconcile_einsatz_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    jetzt: &str,
+) -> Result<(), AppError> {
+    let bezuege: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT DISTINCT bezug_typ, bezug_id FROM benachrichtigung \
+         WHERE einsatz_id = ? AND stufe = 'alarm' AND erledigt_at IS NULL \
+         ORDER BY bezug_typ, bezug_id",
+    )
+    .bind(einsatz_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    for (typ, bezug_id) in bezuege {
+        if let Some(typ) = BenachrichtigungBezugTyp::parse(&typ) {
+            reconcile_neue_tx(conn, einsatz_id, typ, bezug_id, jetzt).await?;
+        }
+    }
+    Ok(())
 }
 
 /// Erledigt die Alarme einer Schicht, deren Zeile gleich gelöscht wird: SQLite kann ihre Kennung

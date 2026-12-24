@@ -1658,6 +1658,133 @@ async fn uebernahme_einer_gestrichenen_schicht_haelt_den_abgleich_nicht_an() {
     }
 }
 
+/// LLH-2662: Eine Übernahme, die der neue Führer nicht kennt, ist kein Verlust, den jemand
+/// nachreichen könnte. Der Spiegel fragt nach ihr und entfernt sie, zeigt und zählt sie aber nicht,
+/// und sie hält sein Abräumen nicht auf.
+#[tokio::test]
+async fn verlorene_uebernahme_steht_nicht_unter_nicht_uebernommen() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    for i in [&hub, &elw] {
+        lifeline_hub::instanz::fuehrung::save_schalter(&i.pool, true)
+            .await
+            .unwrap();
+    }
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let senden = |i: &Instanz, pfad: String, body: serde_json::Value| {
+        let (app, cookie) = (i.app.clone(), i.admin.clone());
+        async move {
+            let (s, v) = common::anfrage_json(&app, "POST", &pfad, &cookie, Some(&body)).await;
+            assert!(s.is_success(), "{pfad}: {s} {v}");
+            v
+        }
+    };
+    let person = senden(
+        &elw,
+        format!("/api/incidents/{e}/persons"),
+        json!({ "status": "vermisst", "name": "Muster" }),
+    )
+    .await["id"]
+        .as_i64()
+        .unwrap();
+    melden(&elw).await;
+    abgleichen(&elw).await;
+    abgleichen(&elw).await;
+
+    // Danach übernimmt am ELW jemand die Person, und ohne weiteren Abgleich geht die Führung per
+    // Code an den Hub.
+    senden(
+        &elw,
+        format!("/api/incidents/{e}/takeovers"),
+        json!({ "reference_type": "person", "reference_id": person }),
+    )
+    .await;
+    let kennung: String = eine(&hub.pool, "SELECT kennung FROM instanz_identitaet").await;
+    let code = senden(
+        &elw,
+        format!("/api/incidents/{e}/command/code"),
+        json!({ "an": kennung }),
+    )
+    .await["code"]
+        .clone();
+    let akte: i64 = eine(&hub.pool, "SELECT id FROM einsatz_fuehrung").await;
+    senden(
+        &hub,
+        format!("/api/admin/instance/command/{akte}/emergency-takeover/code"),
+        json!({ "grund": "per Funk", "code": code }),
+    )
+    .await;
+    let h: i64 = eine(&hub.pool, "SELECT einsatz_id FROM einsatz_fuehrung").await;
+    exec(
+        &hub.pool,
+        &format!(
+            "UPDATE einsatz SET status = 'abgeschlossen', \
+             nachbereitung_bis = '2000-01-01 00:00:00' WHERE id = {h}"
+        ),
+    )
+    .await;
+    let gesichert: i64 = eine(
+        &elw.pool,
+        "SELECT COUNT(*) FROM einsatz_bruchstelle WHERE art = 'uebernahme' AND entfernt = 0",
+    )
+    .await;
+    assert_eq!(gesichert, 1, "gesichert und noch nicht geklärt");
+    melden(&elw).await;
+    for _ in 0..3 {
+        abgleichen(&elw).await;
+    }
+
+    let offen: i64 = eine(&elw.pool, "SELECT bruch_offen FROM einsatz_spiegel").await;
+    assert_eq!(offen, 0, "die Bruchstelle ist geklärt");
+    let am_elw: i64 = eine(&elw.pool, "SELECT COUNT(*) FROM uebernahme").await;
+    assert_eq!(am_elw, 0, "gefragt und lokal entfernt");
+    let (s, liste) = common::anfrage(
+        &elw.app,
+        "GET",
+        &format!("/api/incidents/{e}/breaks"),
+        &elw.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{liste}");
+    let zeilen: Vec<(&str, i64)> = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|z| (z["tabelle"].as_str().unwrap(), z["id"].as_i64().unwrap()))
+        .collect();
+    let [("etb_eintrag", eintrag)] = zeilen[..] else {
+        panic!("unter „Nicht übernommen“ steht nur der ETB-Eintrag: {liste}");
+    };
+    let (_, kopf) = common::anfrage(
+        &elw.app,
+        "GET",
+        &format!("/api/incidents/{e}"),
+        &elw.admin,
+        None,
+    )
+    .await;
+    assert_eq!(
+        kopf["spiegel"]["bruchstelle"], 1,
+        "auch das Band zählt nur ihn"
+    );
+    // Ist er verworfen, hält nichts mehr den Spiegel fest.
+    senden(
+        &elw,
+        format!("/api/incidents/{e}/breaks/{eintrag}/discard"),
+        json!({}),
+    )
+    .await;
+    let faellig =
+        lifeline_hub::einsatz::abraeumen::faellige_spiegel(&elw.pool, &lifeline_hub::zeit::jetzt())
+            .await
+            .unwrap();
+    assert_eq!(
+        faellig.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+        [e],
+        "der Spiegel lässt sich abräumen"
+    );
+}
+
 // ── Sprechgruppen aus dem Katalog der Org (LLH-1629) ─────────────────────────────────────────
 
 /// Legt eine Katalog-Sprechgruppe an und liefert ihre ID.

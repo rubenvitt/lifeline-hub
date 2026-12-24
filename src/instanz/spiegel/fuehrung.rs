@@ -213,6 +213,11 @@ async fn werde_fuehrer(
             .await?;
         add_nummer_eintrag(conn, einsatz_id, &alt, &neu).await?;
     }
+    // Am Spiegel führt niemand `erledigt_at` nach (`src/AGENTS.md`, „`quittiert_at` heißt gesehen“):
+    // Hat der alte Führer eine Ursache beendet, bliebe ihr Alarm hier sonst bis zum Einsatzende
+    // offen. Erst nach dem Entfernen des Spiegels, denn abgeglichen wird nur, was hier geführt wird.
+    crate::benachrichtigung::alarm::reconcile_einsatz_tx(conn, einsatz_id, &crate::zeit::jetzt())
+        .await?;
     super::takt::wecken();
     Ok(())
 }
@@ -357,9 +362,16 @@ async fn werde_spiegel(conn: &mut SqliteConnection, akte: &AkteZeile) -> Result<
     Ok(())
 }
 
+/// Tabellen, deren Zeilen die Bruchstelle ohne Inhalt sichert, wie eine gelöschte Zeile: Der
+/// Spiegel fragt nach ihnen und entfernt sie, zeigt und zählt sie aber nicht als „nicht
+/// übernommen“, und sie halten sein Abräumen nicht auf (`einsatz::bruchstelle_offen!`). Eine
+/// Übernahme sagt nur, wer sich gerade kümmert, und läuft nach Minuten ab; nachzureichen gibt es
+/// daran nichts (LLH-2662).
+const OHNE_INHALT: &[&str] = &["uebernahme"];
+
 /// Sichert die Zeilen, die sich nach `bekannt_bis` geändert haben (E6): Inhalt als JSON, eine
-/// gelöschte Zeile ohne Inhalt. Der Kopf des Einsatzes kommt ohnehin vom neuen Führer. Liefert
-/// die Zahl der gesicherten Zeilen.
+/// gelöschte Zeile und eine aus [`OHNE_INHALT`] ohne ihn. Der Kopf des Einsatzes kommt ohnehin vom
+/// neuen Führer. Liefert die Zahl der gesicherten Zeilen.
 async fn sichere_bruchstelle(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -380,10 +392,12 @@ async fn sichere_bruchstelle(
     let jetzt = crate::zeit::jetzt();
     for (art, schluessel, stand) in &zeilen {
         let daten = match schema.tabelle(art) {
-            Some(t) => super::liefern::load_zeile(conn, t, einsatz_id, schluessel)
-                .await?
-                .map(|(d, _)| serde_json::Value::Object(d).to_string()),
-            None => None,
+            Some(t) if !OHNE_INHALT.contains(&t.name) => {
+                super::liefern::load_zeile(conn, t, einsatz_id, schluessel)
+                    .await?
+                    .map(|(d, _)| serde_json::Value::Object(d).to_string())
+            }
+            _ => None,
         };
         sqlx::query(
             "INSERT INTO einsatz_bruchstelle (einsatz_id, art, schluessel, stand, daten, \
