@@ -80,7 +80,12 @@ import { ereignisZukunft } from '../components/ungewoehnlich';
 import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
 import EinsatzvorschlagBand from '../einsatzvorschlag/EinsatzvorschlagBand';
 import EinsatzvorschlagAnsicht from '../einsatzvorschlag/EinsatzvorschlagAnsicht';
-import { bezeichnungAus, quelleText } from '../einsatzvorschlag/einsatzvorschlagText';
+import {
+  bezeichnungAus,
+  bietetHelferAlarm,
+  einsatzartAus,
+  quelleText,
+} from '../einsatzvorschlag/einsatzvorschlagText';
 import { ApiError } from '../api/client';
 
 /** Werte des Anlegedialogs (`begonnen_at` als Zeitpunkt aus der `ZeitpunktEingabe`). */
@@ -95,6 +100,11 @@ interface AnlegeWerte {
   mitglieder?: AnlageMitglied[];
 }
 
+const NEBENAKTION_HELFER_ALARM = 'helfer-alarm';
+const HELFER_ALARM_NEBENAKTION = [
+  { schluessel: NEBENAKTION_HELFER_ALARM, text: 'Anlegen und Helfer alarmieren' },
+] as const;
+
 /**
  * Vorbelegung des Anlegedialogs aus einem Einsatzvorschlag (LLH-1192, Design-Doc D7): Bezeichnung
  * aus Stichwort und Ort, Alarmzeit des Absenders, Einsatzort samt Koordinate. Ein Probealarm wird
@@ -105,8 +115,8 @@ function vorbelegungAus(v: Einsatzvorschlag): Partial<AnlegeWerte> {
   return {
     bezeichnung: bezeichnungAus(v),
     stichwort: v.stichwort ?? undefined,
-    einsatzart: v.is_test ? 'uebung' : START_EINSATZART,
-    begonnen_at: alsZeitpunkt(v.alarmiert_at) ?? serverJetzt(),
+    einsatzart: v.is_test ? 'uebung' : (einsatzartAus(v) ?? START_EINSATZART),
+    begonnen_at: alsZeitpunkt(v.veranstaltung?.beginn_at ?? v.alarmiert_at) ?? serverJetzt(),
     einsatzort: ort
       ? {
           text: ort,
@@ -397,8 +407,9 @@ function EinsaetzeInhalt() {
   function annehmen(v: Einsatzvorschlag) {
     anlegen.reset();
     setAnnahme(v);
-    // Ein Probealarm bleibt eine Übung, auch wenn das Stichwort eine Vorlage wählt.
-    einsatzartVonHand.current = v.is_test;
+    // Ein Probealarm bleibt eine Übung, ein Sanitätsdienst ein Sanitätsdienst, auch wenn eine
+    // Vorlage gewählt wird.
+    einsatzartVonHand.current = v.is_test || einsatzartAus(v) != null;
     setzeAnsicht(null);
     setDialogOffen(true);
   }
@@ -439,6 +450,8 @@ function EinsaetzeInhalt() {
       werte: AnlegeWerte;
       vorlageId: number | null;
       vorschlagId: number | null;
+      /** „Anlegen und Helfer alarmieren“ (LLH-2580): im Einsatz den Dialog öffnen. */
+      helferAlarm?: boolean;
     }) =>
       legeEinsatzAn({
         bezeichnung: werte.bezeichnung,
@@ -462,11 +475,11 @@ function EinsaetzeInhalt() {
         // Nimmt den Vorschlag in derselben Transaktion an (LLH-1192).
         ...(vorschlagId != null ? { einsatzvorschlag_id: vorschlagId } : {}),
       }),
-    onSuccess: (neuerEinsatz, { vorschlagId }) => {
+    onSuccess: (neuerEinsatz, { vorschlagId, helferAlarm }) => {
       qc.invalidateQueries({ queryKey: globalKeys.einsaetze() });
       if (vorschlagId != null)
         void qc.invalidateQueries({ queryKey: globalKeys.einsatzvorschlaege() });
-      navigate(einsatzPfad(neuerEinsatz.id));
+      navigate(einsatzPfad(neuerEinsatz.id, { helferAlarm }));
     },
     // Der Vorschlag ist inzwischen entschieden oder abgelaufen: das Band holt den Stand.
     onError: (e, { vorschlagId }) => {
@@ -833,13 +846,17 @@ function EinsaetzeInhalt() {
         erfassenText="Anlegen"
         laeuft={anlegen.isPending}
         initialValues={{ einsatzart: START_EINSATZART, begonnen_at: serverJetzt() }}
-        onErfassen={async (w) => {
+        onErfassen={async (w, aktion) => {
           await anlegen.mutateAsync({
             werte: w,
             vorlageId: vorlageWahl.vorlageId,
             vorschlagId: annahme?.id ?? null,
+            helferAlarm: aktion === NEBENAKTION_HELFER_ALARM,
           });
         }}
+        // Aus einer Alarmmeldung gleich weiter zu „Helfer alarmieren“ (LLH-2580): der Einsatz
+        // öffnet den Dialog, alarmiert wird dort per Klick (ADR-0176).
+        nebenaktionen={annahme && bietetHelferAlarm(annahme) ? HELFER_ALARM_NEBENAKTION : undefined}
         onPruefungGescheitert={(felder) => {
           // Ein Fehler im eingeklappten Teil bliebe sonst unsichtbar (LFH-974).
           if (felder.some((f) => f.startsWith('mitglieder'))) setMitgliederOffen(true);
@@ -949,6 +966,7 @@ function EinsaetzeInhalt() {
       {darfAnlegen && (
         <EinsatzvorschlagAnsicht
           id={ansichtId}
+          einsaetze={einsaetze}
           onClose={() => setzeAnsicht(null)}
           onAnnehmen={annehmen}
         />

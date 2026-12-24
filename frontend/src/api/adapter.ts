@@ -42,6 +42,8 @@ export interface AdapterPatch {
   einstellungen?: AdapterEinstellungen;
   intervall_s?: number;
   lan_erlaubt?: boolean;
+  /** Freigabe des Aufgabenträgers, nur bei einer Art, die Alarme abruft (LLH-1193); `null` entfernt sie. */
+  freigabe?: { stelle: string; am: string } | null;
   basis_geaendert_at?: string;
 }
 

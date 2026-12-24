@@ -70,6 +70,12 @@ export function ProfilDialog({
   );
 }
 
+/** Was der Freigabe-Dialog von seinem Gegenstand braucht. */
+export interface MitFreigabe {
+  name: string;
+  freigabe?: { stelle: string; am: string } | null;
+}
+
 interface FreigabeWerte {
   stelle?: string;
   am?: string;
@@ -79,7 +85,7 @@ interface FreigabeWerte {
  * „Freigabe vermerken …“: Stelle und Datum der Freigabe des Aufgabenträgers (G2). Das Datum als
  * Kalendertag, nie in der Zukunft; dieselbe Prüfung macht der Server.
  */
-export function FreigabeDialog({
+export function FreigabeDialog<Z extends MitFreigabe>({
   zugang,
   heute,
   laeuft,
@@ -87,10 +93,11 @@ export function FreigabeDialog({
   onOk,
   onAbbrechen,
 }: DialogGrund & {
-  zugang: EinwurfZugangAnzeige | null;
+  /** Ein Einwurf-Zugang oder ein Adapter, der Alarme abruft (LLH-1193). */
+  zugang: Z | null;
   /** Heutiger Kalendertag `YYYY-MM-DD` in der Anzeigezone. */
   heute: string;
-  onOk: (z: EinwurfZugangAnzeige, freigabe: { stelle: string; am: string }) => void;
+  onOk: (z: Z, freigabe: { stelle: string; am: string }) => void;
 }) {
   const [form] = Form.useForm<FreigabeWerte>();
   return (

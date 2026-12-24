@@ -59,6 +59,12 @@ fn passkey() -> SoftwarePasskey {
 async fn gekoppelt_mit(hub_an: bool, elw_an: bool) -> (Instanz, Instanz) {
     let hub = instanz(hub_an).await;
     let elw = instanz(elw_an).await;
+    koppeln(&hub, &elw).await;
+    (hub, elw)
+}
+
+/// Koppelt zwei schon laufende Instanzen (siehe [`gekoppelt_mit`]).
+async fn koppeln(hub: &Instanz, elw: &Instanz) {
     let p = passkey();
     let oeff = p.oeffentlich();
     {
@@ -97,7 +103,6 @@ async fn gekoppelt_mit(hub_an: bool, elw_an: bool) -> (Instanz, Instanz) {
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
-    (hub, elw)
 }
 
 async fn gekoppelt() -> (Instanz, Instanz) {
@@ -7786,4 +7791,179 @@ async fn unbekannter_schalter_sperrt_nichts() {
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+// ── Alarme im Verbund (LLH-1679, ADR-0202) ───────────────────────────────────────────────────
+
+/// Eine Alarmmeldung über die signierte Route am Hub; liefert die ID des Vorschlags.
+async fn alarm_am_hub(hub: &Instanz, cred: &lifeline_machine_client::Credentials, nr: &str) -> i64 {
+    let body = serde_json::to_vec(&json!({
+        "external_id": nr,
+        "kind": "neu",
+        "stichwort": "TH 1",
+        "meldung": "ÜBUNG – Starkregen Musterstadt",
+        "ort": { "strasse": "Hauptstraße", "hausnummer": "1", "gemeinde": "Musterstadt" }
+    }))
+    .unwrap();
+    let jti = uuid::Uuid::new_v4().simple().to_string();
+    let (s, _, v) = common::maschine::signiert_mit_body(
+        &hub.app,
+        cred,
+        "POST",
+        "/api/v1/alarms",
+        body,
+        common::maschine::jetzt(),
+        &jti,
+        "198.51.100.41",
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    v["id"].as_i64().unwrap()
+}
+
+async fn vorschlaege(i: &Instanz) -> Value {
+    let (s, v) = common::anfrage(&i.app, "GET", "/api/incident-suggestions", &i.admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v
+}
+
+/// Durchstich: Der Hub nimmt den Alarm an und führt, der ELW erfährt nur die Zahl, übernimmt bei
+/// Ankunft und bekommt den Eintrag zur Herkunft. Ein zweiter Alarm wird am Hub mit dem
+/// ELW-geführten Einsatz verknüpft und kommt als Antrag an. Am ELW gibt es keinen Probealarm.
+#[tokio::test]
+async fn hub_nimmt_alarme_an_und_der_elw_uebernimmt_bei_ankunft() {
+    let hub = instanz(true).await;
+    let elw = instanz(true).await;
+    // Ein Einwurf-Zugang des ELW von vor der Kopplung.
+    let (s, z) = post(
+        &elw,
+        "/api/admin/intake-credentials",
+        json!({ "name": "Leitstelle", "scope": "alarmmeldungen:write" }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{z}");
+    let zugang = z["zugang"]["id"].as_str().unwrap().to_string();
+    koppeln(&hub, &elw).await;
+    let cred = common::maschine::angebunden(
+        &hub.app,
+        &hub.admin,
+        json!(["alarmmeldungen:write"]),
+        &common::maschine::schluessel(41),
+        "198.51.100.41",
+    )
+    .await;
+
+    // Der ELW erfährt mit der Meldung nur die Zahl offener Vorschläge am Hub.
+    let erster = alarm_am_hub(&hub, &cred, "V-1").await;
+    elw_meldet(&elw).await;
+    let liste = vorschlaege(&elw).await;
+    assert!(liste["items"].as_array().unwrap().is_empty(), "{liste}");
+    assert_eq!(liste["am_hub"]["offen"], 1, "{liste}");
+    assert_eq!(liste["am_hub"]["adresse"], hub.adresse.as_str(), "{liste}");
+    assert!(!liste["am_hub"]["name"].as_str().unwrap().is_empty());
+    assert!(vorschlaege(&hub).await.get("am_hub").is_none());
+
+    // Annehmen am Hub: Der Hub führt, der Vorschlag zählt nicht mehr.
+    let (s, einsatz) = post(
+        &hub,
+        "/api/incidents",
+        json!({ "bezeichnung": "Starkregen", "stichwort": "TH 1", "einsatzvorschlag_id": erster }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{einsatz}");
+    let h = einsatz["id"].as_i64().unwrap();
+    assert_eq!(fuehrung(&hub, h).await["fuehrend"], true);
+    elw_meldet(&elw).await;
+    assert_eq!(vorschlaege(&elw).await["am_hub"]["offen"], 0);
+
+    // Bei Ankunft fragt der ELW die Führung an und übernimmt; die Herkunft steht im ETB.
+    let akte = fremde(&elw).await[0]["id"].as_i64().unwrap();
+    let (s, v) = post(
+        &elw,
+        &format!("/api/admin/instance/command/{akte}/request"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    let e = einsatz_der_akte(&elw, akte).await;
+    let a = fuehrung(&elw, e).await;
+    assert_eq!(a["fuehrend"], true, "{a}");
+    assert_eq!(a["epoche"], 2);
+    assert!(
+        etb_inhalte(&elw, e)
+            .await
+            .iter()
+            .any(|t| t.starts_with("Einsatz aus Alarmmeldung angelegt")),
+        "{:?}",
+        etb_inhalte(&elw, e).await
+    );
+
+    // Ein zweiter Alarm, am Hub mit dem nun ELW-geführten Einsatz verknüpft: Antrag an den ELW,
+    // gestellt von einer Führungskraft, deren Konto der ELW mit den Stammdaten kennt.
+    let (s, v) = post(
+        &hub,
+        "/api/users",
+        json!({"anzeigename": "fkraft", "benutzername": "fkraft", "passwort": "fkraftpw12345",
+               "org_rolle": "fuehrungskraft"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    sqlx::query("UPDATE benutzer SET passwort_wechsel_pflicht = 0 WHERE benutzername = 'fkraft'")
+        .execute(&hub.pool)
+        .await
+        .unwrap();
+    elw_meldet(&elw).await;
+    sqlx::query(
+        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
+         SELECT ?, id, 'fuehrungspersonal' FROM benutzer WHERE benutzername = 'fkraft'",
+    )
+    .bind(e)
+    .execute(&elw.pool)
+    .await
+    .unwrap();
+    let fkraft = common::login_cookie(&hub.app, "fkraft", "fkraftpw12345").await;
+    let zweiter = alarm_am_hub(&hub, &cred, "V-2").await;
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incident-suggestions/{zweiter}/link"),
+        &fkraft,
+        Some(&json!({ "einsatz_id": h })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["state"], "verknuepft");
+    let antraege: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM spiegel_antrag")
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+    assert_eq!(antraege, 1, "der Eintrag geht als Antrag an den ELW");
+    for _ in 0..2 {
+        lifeline_hub::instanz::spiegel::takt::durchlauf(&hub.pool, Some(&hub.app), true)
+            .await
+            .unwrap();
+        abgleichen(&elw).await;
+    }
+    let am_elw = etb_inhalte(&elw, e).await;
+    assert!(
+        am_elw
+            .iter()
+            .any(|t| t.starts_with("Alarmmeldung mit dem Einsatz verknüpft")),
+        "{am_elw:?}"
+    );
+    assert_eq!(
+        etb_inhalte(&hub, h).await,
+        am_elw,
+        "der Hub spiegelt den Eintrag"
+    );
+
+    // Am gekoppelten ELW kein Probealarm.
+    let (s, v) = post(
+        &elw,
+        &format!("/api/admin/intake-credentials/{zugang}/test-alarm"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
 }

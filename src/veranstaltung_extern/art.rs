@@ -2,6 +2,8 @@
 //! „Veranstaltungen-Abruf v1“ ab (`docs/schnittstellen/veranstaltungen-abruf.md`) und legt sie in
 //! `veranstaltung_extern` ab. Die Art kennt nur den Vertrag, keine liefernde Anwendung beim Namen.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use age::secrecy::ExposeSecret;
 use futures::future::BoxFuture;
 use sqlx::SqliteConnection;
@@ -69,9 +71,12 @@ async fn auswerten(
     vertrag::parse(&rumpf).map_err(Fehlschlag::new)
 }
 
-/// Was ein Abruf in `veranstaltung_extern` schreibt.
+/// Was ein Abruf in `veranstaltung_extern` schreibt. Danach gleicht die Alarmübernahme die
+/// Einsatzvorschläge an (LLH-1192, `alarmuebernahme::veranstaltung`); ob das etwas änderte, merkt
+/// sich `vorschlaege_geaendert` für das Live-Ereignis nach dem Commit.
 struct VeranstaltungenUebernahme {
     liste: Vec<Veranstaltung>,
+    vorschlaege_geaendert: AtomicBool,
 }
 
 impl Uebernahme for VeranstaltungenUebernahme {
@@ -85,14 +90,34 @@ impl Uebernahme for VeranstaltungenUebernahme {
         adapter: &'a Adapter,
     ) -> BoxFuture<'a, Result<i64, AppError>> {
         Box::pin(async move {
-            repo::uebernehmen(
+            let jetzt = crate::zeit::jetzt();
+            let n =
+                repo::uebernehmen(conn, adapter.org_id, &adapter.id, &self.liste, &jetzt).await?;
+            let vorschlaege = crate::alarmuebernahme::veranstaltung::abgleichen_tx(
                 conn,
                 adapter.org_id,
                 &adapter.id,
-                &self.liste,
-                &crate::zeit::jetzt(),
+                &adapter.name,
+                &jetzt,
             )
-            .await
+            .await?;
+            // Läuft bei belegter Datenbank womöglich mehrmals; es zählt der letzte Versuch.
+            self.vorschlaege_geaendert
+                .store(vorschlaege > 0, Ordering::Relaxed);
+            Ok(n + vorschlaege)
+        })
+    }
+
+    fn nach_commit<'a>(
+        &'a self,
+        _pool: &'a sqlx::SqlitePool,
+        live: &'a crate::live::LiveHub,
+        adapter: &'a Adapter,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            if self.vorschlaege_geaendert.load(Ordering::Relaxed) {
+                live.publiziere_einsatzvorschlaege(adapter.org_id);
+            }
         })
     }
 }
@@ -139,7 +164,10 @@ impl AdapterArt for VeranstaltungenAbrufArt {
             if kontext.is_probe {
                 return Ok(Box::new(OhneUebernahme(liste.len() as i64)) as Box<dyn Uebernahme>);
             }
-            Ok(Box::new(VeranstaltungenUebernahme { liste }) as Box<dyn Uebernahme>)
+            Ok(Box::new(VeranstaltungenUebernahme {
+                liste,
+                vorschlaege_geaendert: AtomicBool::new(false),
+            }) as Box<dyn Uebernahme>)
         })
     }
 }

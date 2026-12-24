@@ -19,6 +19,7 @@ export const BEISPIEL_ART: AdapterArtAnzeige = {
   intervall_vorschlag_s: 60,
   http_im_lan: false,
   zweck: 'abruf',
+  is_alarm: false,
 };
 
 /** Eine Versand-Art (LLH-2126): prüft im festen Takt nur die Verbindung. */
@@ -34,7 +35,43 @@ export const SMTP_ART: AdapterArtAnzeige = {
   intervall_vorschlag_s: 3600,
   http_im_lan: false,
   zweck: 'versand',
+  is_alarm: false,
 };
+
+/** Divera 24/7 (LLH-1193): ruft Alarme ab und trägt die Freigabe des Aufgabenträgers. */
+export const DIVERA_ART: AdapterArtAnzeige = {
+  code: 'divera',
+  bezeichnung: 'Divera 24/7',
+  felder: [],
+  plaetze: [{ name: 'accesskey', bezeichnung: 'Accesskey', pflicht: true }],
+  intervall_min_s: 30,
+  intervall_vorschlag_s: 60,
+  http_im_lan: false,
+  zweck: 'abruf',
+  is_alarm: true,
+};
+
+/** Eine Divera-Anbindung zu {@link DIVERA_ART}, ohne Freigabe. */
+export function diveraAdapterFixture(
+  id: string,
+  extra: Partial<AdapterAnzeige> = {},
+): AdapterAnzeige {
+  return adapterFixture(id, {
+    art: 'divera',
+    art_bezeichnung: 'Divera 24/7',
+    einstellungen: {} as never,
+    geheimnisse: [
+      {
+        name: 'accesskey',
+        bezeichnung: 'Accesskey',
+        pflicht: true,
+        is_gesetzt: true,
+        is_unlesbar: false,
+      },
+    ],
+    ...extra,
+  });
+}
 
 /** Eine SMTP-Anbindung zu {@link SMTP_ART}. */
 export function smtpAdapterFixture(

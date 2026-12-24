@@ -24,17 +24,19 @@ import { Select } from '../components/Select';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { ZeilenFehler, SpeicherFehler } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
-import { quelleText, vorschlagTitel } from './einsatzvorschlagText';
+import { amHubAdresse, amHubText, quelleText, vorschlagTitel } from './einsatzvorschlagText';
 
 const TITEL = 'Einsatzvorschläge';
 
 /**
- * Offene Einsatzvorschläge aus Alarmmeldungen über den Kacheln auf „Einsätze“ (LLH-1192,
- * ADR-0198). Das Band steht nur, solange es offene gibt, und nur für Anlegeberechtigte (der
+ * Offene Einsatzvorschläge aus Alarmmeldungen und zugesagten Veranstaltungen über den Kacheln auf
+ * „Einsätze“ (LLH-1192, ADR-0198); eine Veranstaltung zeigt ihren Zeitraum statt der Alarmzeit. Das Band steht nur, solange es offene gibt, und nur für Anlegeberechtigte (der
  * Server antwortet allen anderen mit 404). „Einsatz anlegen“ öffnet den Anlegedialog der Seite
  * vorbelegt (`onAnnehmen`), „Verknüpfen …“ hängt den Alarm an einen laufenden Einsatz,
  * „Verwerfen“ fragt nach, denn der Server kennt keinen Rückweg. Ein 409 (inzwischen entschieden,
- * beendet oder abgelaufen) holt den Stand; die Zeile fällt dann weg.
+ * beendet oder abgelaufen) holt den Stand; die Zeile fällt dann weg. Am gekoppelten ELW kommen
+ * die Alarme am Hub an (LLH-1679, ADR-0202): Die erste Zeile nennt dann die Zahl dort, mit
+ * „Am Hub öffnen“.
  */
 export default function EinsatzvorschlagBand({
   aktive,
@@ -54,6 +56,9 @@ export default function EinsatzvorschlagBand({
     queryFn: listeEinsatzvorschlaege,
   });
   const vorschlaege = query.data?.items;
+  // Ein Spiegel nimmt die Verknüpfung als Antrag an den Führer, solange sein Abgleich läuft
+  // (LLH-1679, ADR-0202).
+  const verknuepfbar = aktive.filter((e) => !e.spiegel?.beendet && !e.spiegel?.archiv_bis);
   const neuAbfragen = () => qc.invalidateQueries({ queryKey: globalKeys.einsatzvorschlaege() });
 
   const zeilenFehler = useZeilenFehler<number>();
@@ -78,8 +83,9 @@ export default function EinsatzvorschlagBand({
     onSuccess: (_d, v) => {
       void neuAbfragen();
       setVerknuepfenFuer(null);
-      const einsatz = aktive.find((e) => e.id === v.einsatzId);
-      message.success(einsatz ? `Mit „${einsatz.bezeichnung}“ verknüpft` : 'Verknüpft');
+      const einsatz = verknuepfbar.find((e) => e.id === v.einsatzId);
+      const text = einsatz ? `Mit „${einsatz.bezeichnung}“ verknüpft` : 'Verknüpft';
+      message.success(einsatz?.spiegel ? `${text} · Eintrag ausstehend` : text);
     },
     onError: (e) => {
       if (e instanceof ApiError && e.status === 409) void neuAbfragen();
@@ -87,7 +93,7 @@ export default function EinsatzvorschlagBand({
   });
   const oeffneVerknuepfen = (v: Einsatzvorschlag) => {
     verknuepfen.reset();
-    setZiel(aktive.length === 1 ? aktive[0].id : null);
+    setZiel(verknuepfbar.length === 1 ? verknuepfbar[0].id : null);
     setVerknuepfenFuer(v);
   };
 
@@ -108,11 +114,36 @@ export default function EinsatzvorschlagBand({
       </Paneel>
     );
   }
-  if (vorschlaege.length === 0) return null;
+  const amHub = query.data?.am_hub;
+  const hubOffen = amHub?.offen ?? 0;
+  if (vorschlaege.length === 0 && hubOffen === 0) return null;
+  const hubAdresse = amHubAdresse(amHub?.adresse);
 
   return (
     <div data-lfh="einsatzvorschlag-band">
-      <Paneel titel={TITEL} meta={vorschlaege.length} style={{ marginBottom: token.margin }}>
+      <Paneel
+        titel={TITEL}
+        meta={vorschlaege.length + hubOffen}
+        style={{ marginBottom: token.margin }}
+      >
+        {amHub && hubOffen > 0 && (
+          <PaneelZeile>
+            <div data-lfh="einsatzvorschlag-am-hub">
+              <Stapel abstand="xs">
+                <Textstufe als="span" stufe="kartentitel">
+                  {amHubText(hubOffen, amHub.name)}
+                </Textstufe>
+                {hubAdresse && (
+                  <Knopfreihe aria-label={`Einsatzvorschläge am Hub ${amHub.name}`}>
+                    <Button href={hubAdresse} target="_blank" rel="noopener noreferrer">
+                      Am Hub öffnen
+                    </Button>
+                  </Knopfreihe>
+                )}
+              </Stapel>
+            </div>
+          </PaneelZeile>
+        )}
         {vorschlaege.map((v) => {
           const grund = zeilenFehler.grund(v.id);
           const titel = vorschlagTitel(v);
@@ -122,13 +153,21 @@ export default function EinsatzvorschlagBand({
                 <Stapel abstand="xs">
                   <MetaZeile>
                     <MetaZeile.Teil mono>
-                      <ZeitAnzeige wert={v.alarmiert_at ?? v.created_at} rolle="kurz" />
+                      {v.veranstaltung ? (
+                        <>
+                          <ZeitAnzeige wert={v.veranstaltung.beginn_at} rolle="kurz" />
+                          {' – '}
+                          <ZeitAnzeige wert={v.veranstaltung.ende_at} rolle="kurz" />
+                        </>
+                      ) : (
+                        <ZeitAnzeige wert={v.alarmiert_at ?? v.created_at} rolle="kurz" />
+                      )}
                     </MetaZeile.Teil>
                     <MetaZeile.Teil>{quelleText(v)}</MetaZeile.Teil>
                     {v.einsatznummer && (
                       <MetaZeile.Teil mono>{`Nr. ${v.einsatznummer}`}</MetaZeile.Teil>
                     )}
-                    {v.message_count > 1 && (
+                    {!v.veranstaltung && v.message_count > 1 && (
                       <MetaZeile.Teil mono>{`${v.message_count} Meldungen`}</MetaZeile.Teil>
                     )}
                   </MetaZeile>
@@ -153,7 +192,10 @@ export default function EinsatzvorschlagBand({
                     <Button type="primary" onClick={() => onAnnehmen(v)}>
                       Einsatz anlegen
                     </Button>
-                    <Button disabled={aktive.length === 0} onClick={() => oeffneVerknuepfen(v)}>
+                    <Button
+                      disabled={verknuepfbar.length === 0}
+                      onClick={() => oeffneVerknuepfen(v)}
+                    >
                       Verknüpfen …
                     </Button>
                     <Button onClick={() => onAnsehen(v.id)}>Ansehen</Button>
@@ -199,9 +241,11 @@ export default function EinsatzvorschlagBand({
             style={{ width: '100%' }}
             value={ziel ?? undefined}
             onChange={(id) => setZiel(id)}
-            options={aktive.map((e) => ({
+            options={verknuepfbar.map((e) => ({
               value: e.id,
-              label: e.stichwort ? `${e.bezeichnung} · ${e.stichwort}` : e.bezeichnung,
+              label: [e.bezeichnung, e.stichwort, e.spiegel?.gegenstelle]
+                .filter(Boolean)
+                .join(' · '),
             }))}
           />
           <SpeicherFehler

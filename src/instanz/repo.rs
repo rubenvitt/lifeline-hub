@@ -1001,6 +1001,28 @@ pub async fn save_gegenueber_fuehrung(
     Ok(())
 }
 
+/// Meldende Seite: Zahl offener Einsatzvorschläge, die der Hub für diese Zuordnung nannte
+/// (LLH-1679, ADR-0202). `None` (ein älterer Hub) schreibt „unbekannt“. Ob sich die Zahl
+/// geändert hat (dann meldet der Aufrufer sie live).
+pub async fn save_hub_vorschlaege(
+    conn: &mut SqliteConnection,
+    kopplung_org_id: i64,
+    offen: Option<i64>,
+) -> Result<bool, AppError> {
+    let offen = offen.map(|n| n.max(0));
+    Ok(sqlx::query(
+        "UPDATE instanz_kopplung_org SET hub_vorschlaege_offen = ? \
+         WHERE id = ? AND hub_vorschlaege_offen IS NOT ?",
+    )
+    .bind(offen)
+    .bind(kopplung_org_id)
+    .bind(offen)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected()
+        > 0)
+}
+
 /// Meldende Seite: Ergebnis eines Meldeversuchs. Bei Erfolg (`fehler = None`) beginnt der Abstand
 /// wieder von vorn, sonst verdoppelt er sich bis zur Obergrenze (design.md D4).
 pub async fn save_meldeversuch(

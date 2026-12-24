@@ -142,10 +142,12 @@ async fn raeume_auf(
     Ok(())
 }
 
-fn herkunft_aus(einstellungen: &str) -> String {
+/// Herkunft aus der Einstellung des Adapters, sonst die Vorgabe seiner Art (`hiorg_efs`).
+fn herkunft_aus(einstellungen: &str, art: &str) -> String {
     serde_json::from_str::<Value>(einstellungen)
         .ok()
         .and_then(|v| v.get(FELD_HERKUNFT)?.as_str().map(str::to_string))
+        .or_else(|| crate::adapter::arten::herkunft_vorgabe(art).map(str::to_string))
         .unwrap_or_default()
 }
 
@@ -154,8 +156,8 @@ pub async fn liste_offen(
     pool: &SqlitePool,
     org_id: i64,
 ) -> Result<Vec<SchnappschussInfo>, AppError> {
-    let zeilen: Vec<(String, String, String, String, String, String)> = sqlx::query_as(
-        "SELECT s.id, s.adapter_id, a.name, a.einstellungen, s.anzahl, s.abgerufen_at \
+    let zeilen: Vec<(String, String, String, String, String, String, String)> = sqlx::query_as(
+        "SELECT s.id, s.adapter_id, a.name, a.einstellungen, a.art, s.anzahl, s.abgerufen_at \
          FROM stammdaten_schnappschuss s JOIN adapter a ON a.id = s.adapter_id AND a.org_id = s.org_id \
          WHERE s.org_id = ? AND s.status = 'offen' ORDER BY s.abgerufen_at DESC",
     )
@@ -165,11 +167,11 @@ pub async fn liste_offen(
     Ok(zeilen
         .into_iter()
         .map(
-            |(id, adapter_id, adapter_name, einst, anzahl, abgerufen_at)| SchnappschussInfo {
+            |(id, adapter_id, adapter_name, einst, art, anzahl, abgerufen_at)| SchnappschussInfo {
                 id,
                 adapter_id,
                 adapter_name,
-                herkunft: herkunft_aus(&einst),
+                herkunft: herkunft_aus(&einst, &art),
                 anzahl: serde_json::from_str(&anzahl).unwrap_or_default(),
                 abgerufen_at,
             },
@@ -187,15 +189,15 @@ struct Offen {
 }
 
 async fn lade(conn: &mut SqliteConnection, org_id: i64, id: &str) -> Result<Offen, AppError> {
-    let zeile: Option<(String, Option<String>, String)> = sqlx::query_as(
-        "SELECT s.status, s.inhalt, a.einstellungen FROM stammdaten_schnappschuss s \
+    let zeile: Option<(String, Option<String>, String, String)> = sqlx::query_as(
+        "SELECT s.status, s.inhalt, a.einstellungen, a.art FROM stammdaten_schnappschuss s \
          JOIN adapter a ON a.id = s.adapter_id WHERE s.id = ? AND s.org_id = ?",
     )
     .bind(id)
     .bind(org_id)
     .fetch_optional(&mut *conn)
     .await?;
-    let Some((status, inhalt, einst)) = zeile else {
+    let Some((status, inhalt, einst, art)) = zeile else {
         return Err(AppError::NotFound);
     };
     let (Some(inhalt), "offen") = (inhalt, status.as_str()) else {
@@ -209,7 +211,7 @@ async fn lade(conn: &mut SqliteConnection, org_id: i64, id: &str) -> Result<Offe
         paket,
         meldungen,
         nicht,
-        herkunft: herkunft_aus(&einst),
+        herkunft: herkunft_aus(&einst, &art),
     })
 }
 

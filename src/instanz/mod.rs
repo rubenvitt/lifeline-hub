@@ -129,6 +129,9 @@ pub enum Fluss {
     /// erfüllt Anfragen selbst, der Widerruf holt die Führung zurück. Über eine Direktkopplung
     /// wechselt die Führung stattdessen gleichrangig ([`Wechselregel`], LLH-1678).
     Fuehrungswechsel,
+    /// Alarme nimmt die erreichte Seite an; sie nennt der meldenden die Zahl offener
+    /// Einsatzvorschläge (LLH-1679, ADR-0202). Über eine Direktkopplung nimmt jede Seite selbst an.
+    Alarme,
 }
 
 impl InstanzKopplungArt {
@@ -141,7 +144,8 @@ impl InstanzKopplungArt {
                 Fluss::Stammdaten
                 | Fluss::Geheimnisse
                 | Fluss::Verwahrung
-                | Fluss::Fuehrungswechsel => false,
+                | Fluss::Fuehrungswechsel
+                | Fluss::Alarme => false,
             },
         }
     }
@@ -298,6 +302,7 @@ mod art_tests {
             Fluss::Geheimnisse,
             Fluss::Verwahrung,
             Fluss::Fuehrungswechsel,
+            Fluss::Alarme,
         ] {
             assert!(InstanzKopplungArt::Standard.traegt(f), "{f:?}");
             assert!(!InstanzKopplungArt::VorOrt.traegt(f), "{f:?}");

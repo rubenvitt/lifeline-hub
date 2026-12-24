@@ -1,16 +1,25 @@
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { formatiere } from '../anzeige/koordinaten';
 import { Button, Drawer, Spin } from 'antd';
+import { Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { globalKeys } from '../api/queryKeys';
 import { ladeEinsatzvorschlag } from '../api/einsatzvorschlaege';
 import { ApiError } from '../api/client';
-import type { Einsatzvorschlag } from '../api/types';
+import type { EinsatzAnzeige, Einsatzvorschlag } from '../api/types';
 import { Datenfeld, Datenraster, MetaZeile, Stapel, Textstufe } from '../components/instrument';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { SeitenFehler } from '../components/SeitenZustand';
 import SektionHeader from '../components/SektionHeader';
-import { DEUTUNG_TEXT, quelleText, vorschlagTitel } from './einsatzvorschlagText';
+import { VERANSTALTUNG_ART_TEXT } from '../api/adapter';
+import { darfLeitungsaktion } from '../einsatz/schreibrecht';
+import { einsatzPfad } from '../routing/deeplinks';
+import {
+  bietetHelferAlarm,
+  DEUTUNG_TEXT,
+  quelleText,
+  vorschlagTitel,
+} from './einsatzvorschlagText';
 
 /** Ein Einsatzmittel als eine Zeile: Funkrufname, dann die Kennungen, die der Absender nennt. */
 function einsatzmittelZeile(m: Einsatzvorschlag['einsatzmittel'][number]): string {
@@ -27,17 +36,22 @@ function einsatzmittelZeile(m: Einsatzvorschlag['einsatzmittel'][number]): strin
  * Leseansicht eines Einsatzvorschlags (LLH-1192): alle gedeuteten Felder und der Verlauf seiner
  * Meldungen, ohne deren Inhalt. Die Adresse trägt `?vorschlag=<id>` (Deeplink des Hinweises
  * „Neuer Einsatzvorschlag“). Ein entschiedener oder gelöschter Vorschlag liest sich weiter, solange
- * der Server ihn hält; „Einsatz anlegen“ steht nur am offenen.
+ * der Server ihn hält; „Einsatz anlegen“ steht nur am offenen. Am angenommenen oder verknüpften
+ * führt der Name in den Einsatz und „Helfer alarmieren“ dort in den Dialog (LLH-2580).
  */
 export default function EinsatzvorschlagAnsicht({
   id,
+  einsaetze,
   onClose,
   onAnnehmen,
 }: {
   id: number | null;
+  /** Einsätze der Liste: Name und Rechte des Einsatzes, den der Vorschlag ergab. */
+  einsaetze: readonly EinsatzAnzeige[];
   onClose: () => void;
   onAnnehmen: (v: Einsatzvorschlag) => void;
 }) {
+  const navigate = useNavigate();
   const { konventionen: konv } = useAnzeigeKonventionen();
   const query = useQuery({
     queryKey: globalKeys.einsatzvorschlag(id ?? 0),
@@ -47,6 +61,14 @@ export default function EinsatzvorschlagAnsicht({
   const v = query.data?.vorschlag;
   const verlauf = query.data?.verlauf ?? [];
   const nichtDa = query.error instanceof ApiError && query.error.status === 404;
+  // Der Einsatz, den er ergab; ohne Eintrag in der Liste (nicht sichtbar) bleibt das Feld weg.
+  const einsatz =
+    v?.incident_id != null ? einsaetze.find((e) => e.id === v.incident_id) : undefined;
+  const helferAlarm =
+    einsatz != null &&
+    (v?.state === 'angenommen' || v?.state === 'verknuepft') &&
+    bietetHelferAlarm(v) &&
+    darfLeitungsaktion(einsatz, 'incident:helpers');
 
   return (
     <Drawer
@@ -55,10 +77,19 @@ export default function EinsatzvorschlagAnsicht({
       title={v ? vorschlagTitel(v) : 'Einsatzvorschlag'}
       onClose={onClose}
       extra={
-        v?.state === 'offen' && (
+        v?.state === 'offen' ? (
           <Button type="primary" onClick={() => onAnnehmen(v)}>
             Einsatz anlegen
           </Button>
+        ) : (
+          helferAlarm && (
+            <Button
+              type="primary"
+              onClick={() => navigate(einsatzPfad(einsatz.id, { helferAlarm: true }))}
+            >
+              Helfer alarmieren
+            </Button>
+          )
         )
       }
     >
@@ -77,19 +108,42 @@ export default function EinsatzvorschlagAnsicht({
         <Stapel abstand="md">
           <MetaZeile>
             <MetaZeile.Teil>{quelleText(v)}</MetaZeile.Teil>
-            <MetaZeile.Teil>{ZUSTAND_TEXT[v.state]}</MetaZeile.Teil>
+            <MetaZeile.Teil>
+              {(v.veranstaltung ? ZUSTAND_VERANSTALTUNG_TEXT : ZUSTAND_TEXT)[v.state]}
+            </MetaZeile.Teil>
           </MetaZeile>
-          <Datenraster spalten={2} beschriftung="Alarm">
-            <Datenfeld label="Stichwort">{v.stichwort ?? '–'}</Datenfeld>
-            <Datenfeld label="Einsatznummer" mono>
-              {v.einsatznummer ?? '–'}
-            </Datenfeld>
-            <Datenfeld label="Alarmzeit" mono>
-              {v.alarmiert_at ? <ZeitAnzeige wert={v.alarmiert_at} rolle="kurz" /> : '–'}
-            </Datenfeld>
-            <Datenfeld label="Eingang" mono>
-              <ZeitAnzeige wert={v.created_at} rolle="kurz" />
-            </Datenfeld>
+
+          <Datenraster spalten={2} beschriftung={v.veranstaltung ? 'Veranstaltung' : 'Alarm'}>
+            {einsatz && (
+              <Datenfeld label="Einsatz" breit>
+                <Link to={einsatzPfad(einsatz.id)}>{einsatz.bezeichnung}</Link>
+              </Datenfeld>
+            )}
+            {v.veranstaltung ? (
+              <>
+                <Datenfeld label="Art">{VERANSTALTUNG_ART_TEXT[v.veranstaltung.art]}</Datenfeld>
+                <Datenfeld label="Veranstalter">{v.veranstaltung.veranstalter ?? '–'}</Datenfeld>
+                <Datenfeld label="Beginn" mono>
+                  <ZeitAnzeige wert={v.veranstaltung.beginn_at} rolle="kurz" />
+                </Datenfeld>
+                <Datenfeld label="Ende" mono>
+                  <ZeitAnzeige wert={v.veranstaltung.ende_at} rolle="kurz" />
+                </Datenfeld>
+              </>
+            ) : (
+              <>
+                <Datenfeld label="Stichwort">{v.stichwort ?? '–'}</Datenfeld>
+                <Datenfeld label="Einsatznummer" mono>
+                  {v.einsatznummer ?? '–'}
+                </Datenfeld>
+                <Datenfeld label="Alarmzeit" mono>
+                  {v.alarmiert_at ? <ZeitAnzeige wert={v.alarmiert_at} rolle="kurz" /> : '–'}
+                </Datenfeld>
+                <Datenfeld label="Eingang" mono>
+                  <ZeitAnzeige wert={v.created_at} rolle="kurz" />
+                </Datenfeld>
+              </>
+            )}
             <Datenfeld label="Einsatzort" breit>
               {v.ort_zeile ?? '–'}
               {v.lat != null && v.lon != null && (
@@ -101,7 +155,7 @@ export default function EinsatzvorschlagAnsicht({
               )}
             </Datenfeld>
             {v.meldung && (
-              <Datenfeld label="Meldung" breit>
+              <Datenfeld label={v.veranstaltung ? 'Bemerkung' : 'Meldung'} breit>
                 <span style={{ whiteSpace: 'pre-wrap' }}>{v.meldung}</span>
               </Datenfeld>
             )}
@@ -130,7 +184,7 @@ export default function EinsatzvorschlagAnsicht({
               </Datenfeld>
             ))}
           </Datenraster>
-          {verlauf.length > 0 && (
+          {!v.veranstaltung && verlauf.length > 0 && (
             <div>
               <SektionHeader titel="Verlauf" />
               <Stapel abstand="xxs">
@@ -163,4 +217,11 @@ const ZUSTAND_TEXT: Record<Einsatzvorschlag['state'], string> = {
   verknuepft: 'mit Einsatz verknüpft',
   verworfen: 'verworfen',
   beendet: 'von der Quelle beendet',
+};
+
+/** Zustand einer Veranstaltung: „beendet“ heißt hier abgesagt oder in der Quelle entfernt. */
+const ZUSTAND_VERANSTALTUNG_TEXT: Record<Einsatzvorschlag['state'], string> = {
+  ...ZUSTAND_TEXT,
+  abgelaufen: 'vorbei',
+  beendet: 'abgesagt oder entfernt',
 };

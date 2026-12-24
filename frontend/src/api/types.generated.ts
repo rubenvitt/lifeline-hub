@@ -514,6 +514,7 @@ export interface components {
             fehler_seit?: string | null;
             /** Format: int64 */
             fehlversuche: number;
+            freigabe?: components["schemas"]["EinwurfFreigabe"] | null;
             /** @description Optimistisches Lock für Änderungen (`basis_geaendert_at`). */
             geaendert_at: string;
             geheimnisse: components["schemas"]["AdapterGeheimnisAnzeige"][];
@@ -544,6 +545,8 @@ export interface components {
             intervall_min_s: number;
             /** Format: int64 */
             intervall_vorschlag_s: number;
+            /** @description Die Art ruft Alarme ab und trägt die Freigabe des Aufgabenträgers (LLH-1193). */
+            is_alarm: boolean;
             plaetze: components["schemas"]["Platz"][];
             /** @description Abruf oder Versand; eine Versand-Art hat kein bearbeitbares Intervall (LLH-2126). */
             zweck: components["schemas"]["AdapterZweck"];
@@ -642,7 +645,7 @@ export interface components {
          *     [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "archiv_umgeschluesselt" | "einsatzvorschlag_angenommen" | "einsatzvorschlag_verknuepft" | "einsatzvorschlag_verworfen" | "einwurf_zugang_freigabe_vermerkt" | "einwurf_zugang_freigabe_entfernt" | "einwurf_zugang_profil_geaendert" | "einwurf_zugang_probealarm" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "instanz_identitaet_erneuert" | "konto_verknuepft" | "konto_umbenannt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "archiv_umgeschluesselt" | "einsatzvorschlag_angenommen" | "einsatzvorschlag_verknuepft" | "einsatzvorschlag_verworfen" | "einwurf_zugang_freigabe_vermerkt" | "einwurf_zugang_freigabe_entfernt" | "einwurf_zugang_profil_geaendert" | "einwurf_zugang_probealarm" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "adapter_freigabe_vermerkt" | "adapter_freigabe_entfernt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "helfergruppe_angelegt" | "helfergruppe_umbenannt" | "helfergruppe_geloescht" | "helfergeraet_gruppen_gesetzt" | "instanz_identitaet_erneuert" | "konto_verknuepft" | "konto_umbenannt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht" | "einsatzrolle_bestaetigt";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -757,10 +760,11 @@ export interface components {
             text?: string | null;
         };
         /**
-         * @description Wie ein Absender seine Meldung schickt; je Einwurf-Zugang eingestellt.
+         * @description Wie ein Absender seine Meldung schickt: je Einwurf-Zugang eingestellt, bei einem Adapter,
+         *     der Alarme abruft, der Code seiner Art (LLH-1193, LLH-1195).
          * @enum {string}
          */
-        AlarmProfil: "normalform" | "boswatch" | "fireboard" | "fe2";
+        AlarmProfil: "normalform" | "boswatch" | "fireboard" | "fe2" | "divera" | "postfach";
         /**
          * @description Eine Quelle der Alarmzeile, benannt wie in `AlarmQuellen` (`lage/alarmZeile.ts`). Für
          *     [`LagemonitorAlarm::ausgeblendet`] (LLH-1964).
@@ -3878,6 +3882,19 @@ export interface components {
             ende_art?: components["schemas"]["ZeitachseArt"] | null;
             ende_at?: string | null;
         };
+        /** @description Die Vorschläge am Hub, wie der gekoppelte ELW sie kennt: nur ihre Zahl. */
+        EinsatzvorschlaegeAmHub: {
+            /** @description Adresse des Hubs, unter der die Kopplung ihn erreicht. */
+            adresse?: string | null;
+            /** @description Name des Hubs. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Offene Vorschläge ohne Probealarme aus der letzten Meldeantwort; fehlt, solange der Hub sie
+             *     nicht nannte.
+             */
+            offen?: number | null;
+        };
         /**
          * @description Ein Einsatzvorschlag, wie die Oberfläche ihn liest. Die Felder der Meldung heißen wie in der
          *     Normalform; Rohdaten stehen nie darin.
@@ -3925,6 +3942,7 @@ export interface components {
             source: components["schemas"]["EinsatzvorschlagQuelle"];
             state: components["schemas"]["EinsatzvorschlagZustand"];
             stichwort?: string | null;
+            veranstaltung?: components["schemas"]["EinsatzvorschlagVeranstaltung"] | null;
             zusatz: components["schemas"]["AlarmZusatz"][];
         };
         /** @description Ein Vorschlag mit dem Verlauf seiner Meldungen (ohne deren Inhalt). */
@@ -3934,20 +3952,34 @@ export interface components {
         };
         /** @description Die offenen Einsatzvorschläge der Org, jüngste Meldung zuerst. */
         EinsatzvorschlagListe: {
+            am_hub?: components["schemas"]["EinsatzvorschlaegeAmHub"] | null;
             items: components["schemas"]["Einsatzvorschlag"][];
         };
-        /** @description Woher ein Vorschlag kam. */
+        /** @description Woher ein Vorschlag kam. `access_id` ist bei einer Veranstaltung der Adapter. */
         EinsatzvorschlagQuelle: {
             access_id: string;
             kind: components["schemas"]["EinsatzvorschlagQuelleArt"];
             name: string;
-            profile: components["schemas"]["AlarmProfil"];
+            profile?: components["schemas"]["AlarmProfil"] | null;
         };
         /**
          * @description Woher ein Vorschlag stammt.
          * @enum {string}
          */
-        EinsatzvorschlagQuelleArt: "einwurf" | "maschine" | "probe";
+        EinsatzvorschlagQuelleArt: "einwurf" | "maschine" | "probe" | "veranstaltung" | "adapter";
+        /**
+         * @description Die Veranstaltung hinter einem Vorschlag (Design-Doc D15). Ort und Bemerkung stehen in `ort`
+         *     und `meldung`.
+         */
+        EinsatzvorschlagVeranstaltung: {
+            art: components["schemas"]["VeranstaltungsArt"];
+            /** @description UTC, `zeit::FORMAT`. */
+            beginn_at: string;
+            ende_at: string;
+            name: string;
+            /** @description Eine Stelle, kein Mensch. */
+            veranstalter?: string | null;
+        };
         /** @description Eine Meldung im Verlauf eines Vorschlags, ohne Inhalt. */
         EinsatzvorschlagVerlaufEintrag: {
             deutung?: components["schemas"]["AlarmDeutung"] | null;
