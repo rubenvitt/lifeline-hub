@@ -308,10 +308,11 @@ pub const FREIGABE_STELLE_MAX: usize = 200;
 
 fn check_profil(roh: &str) -> Result<Profil, AppError> {
     Profil::parse(roh)
+        .filter(|p| p.is_einwurf())
         .ok_or_else(|| AppError::Validation(format!("profil: unbekannter Wert „{roh}“")))
 }
 
-fn check_freigabe(f: &FreigabeEingabe, jetzt: &str) -> Result<(String, String), AppError> {
+pub fn check_freigabe(f: &FreigabeEingabe, jetzt: &str) -> Result<(String, String), AppError> {
     let stelle =
         crate::routes::support::pflicht_max(&f.stelle, "freigabe.stelle", FREIGABE_STELLE_MAX)?;
     if stelle.chars().any(char::is_control) {

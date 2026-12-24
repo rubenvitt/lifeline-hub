@@ -46,6 +46,9 @@ crate::wire_enum::wire_enum! {
         Probe => "probe",
         /// Zugesagte Veranstaltung eines Adapters `veranstaltungen_abruf` (Design-Doc D15).
         Veranstaltung => "veranstaltung",
+        /// Alarm, den ein Adapter abgerufen hat (Divera, Postfach); `access_id` ist der Adapter,
+        /// `profile` der Code seiner Art.
+        Adapter => "adapter",
     }
 }
 

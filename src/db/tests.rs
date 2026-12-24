@@ -17603,3 +17603,159 @@ async fn migration_0482_baut_einsatzvorschlag_fuer_veranstaltungen_neu() {
             .unwrap();
     assert_eq!(aehnlich, None);
 }
+
+/// LLH-1193: 0483 öffnet `einsatzvorschlag` für Adapter, die Alarme abrufen (Quelle `adapter`,
+/// Profile `divera` und `postfach`), gibt `adapter` die Freigabe des Aufgabenträgers und
+/// `admin_audit` die zwei Aktionen dazu. Jeder Vorschlag und jede Audit-Zeile übersteht den
+/// Neubau.
+#[tokio::test]
+async fn migration_0483_oeffnet_einsatzvorschlag_fuer_adapter() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 482).await;
+    let (einsatz, benutzer) = bild_grundlage(&pool).await;
+    sqlx::query(
+        "INSERT INTO einsatzvorschlag (id, org_id, quelle_art, zugang_id, quelle_name, profil, \
+         external_id, stichwort, einsatz_id, letzte_meldung_at, angelegt_at) VALUES \
+         (1, 1, 'einwurf', 'z1', 'Leitstelle', 'boswatch', 'E1', 'TH 1', NULL, \
+          '2026-12-24 10:00:00', '2026-12-24 10:00:00'), \
+         (2, 1, 'maschine', 'm1', 'ELS', 'normalform', NULL, 'B 2', ?, \
+          '2026-12-24 10:00:00', '2026-12-24 10:00:00')",
+    )
+    .bind(einsatz)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::raw_sql(
+        "UPDATE einsatzvorschlag SET aehnlich_id = 1 WHERE id = 2; \
+         INSERT INTO alarmmeldung (id, org_id, zugang_id, inhalt_hash, rohdaten, empfangen_at, \
+             vorschlag_id, deutung) \
+             VALUES (5, 1, 'z1', 'h', '{}', '2026-12-24 10:00:00', 1, 'vorschlag'); \
+         INSERT INTO adapter (id, org_id, art, name, intervall_s) \
+             VALUES ('d1', 1, 'divera', 'Divera', 60); \
+         INSERT INTO admin_audit (zeitpunkt, aktion, akteur_id, ziel, org_id) \
+             VALUES ('2026-12-24 10:00:00', 'adapter_angelegt', NULL, 'Divera', 1);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let alle = "SELECT id, quelle_art, zugang_id, profil, external_id, stichwort, einsatz_id, \
+                aehnlich_id FROM einsatzvorschlag ORDER BY id";
+    type Zeile = (
+        i64,
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<i64>,
+        Option<i64>,
+    );
+    let vorher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+    let audit = "SELECT id, aktion, ziel FROM admin_audit ORDER BY id";
+    let audit_vorher: Vec<(i64, String, String)> =
+        sqlx::query_as(audit).fetch_all(&pool).await.unwrap();
+
+    migriere_bis(&pool, 483).await;
+
+    let nachher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+    assert_eq!(nachher, vorher, "jeder Vorschlag übersteht den Neubau");
+    let audit_nachher: Vec<(i64, String, String)> =
+        sqlx::query_as(audit).fetch_all(&pool).await.unwrap();
+    assert_eq!(
+        audit_nachher, audit_vorher,
+        "jede Audit-Zeile übersteht den Neubau"
+    );
+    let reste: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master \
+         WHERE name IN ('einsatzvorschlag_neu', 'admin_audit_neu')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(reste, 0, "keine Reste der Zwischentabellen");
+    let verstoesse: Vec<(String,)> =
+        sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert!(verstoesse.is_empty(), "{verstoesse:?}");
+    for name in [
+        "idx_einsatzvorschlag_kennung",
+        "idx_einsatzvorschlag_offen",
+        "idx_einsatzvorschlag_geschlossen",
+        "idx_einsatzvorschlag_einsatz",
+        "idx_einsatzvorschlag_aehnlich",
+        "idx_einsatzvorschlag_ende",
+    ] {
+        let da: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name = ? AND tbl_name = 'einsatzvorschlag'",
+        )
+        .bind(name)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(da, 1, "{name} fehlt nach dem Neubau");
+    }
+
+    // Ein Alarm eines Adapters: Quelle `adapter`, Profil = Code der Art.
+    let alarm = "INSERT INTO einsatzvorschlag (org_id, quelle_art, zugang_id, quelle_name, \
+        profil, external_id, stichwort, letzte_meldung_at, angelegt_at) VALUES \
+        (1, 'adapter', 'd1', 'Divera', ?, ?, 'B 3', '2026-12-24 10:00:00', \
+         '2026-12-24 10:00:00')";
+    for (profil, kennung) in [("divera", "A1"), ("postfach", "A2")] {
+        sqlx::query(alarm)
+            .bind(profil)
+            .bind(kennung)
+            .execute(&pool)
+            .await
+            .unwrap_or_else(|e| panic!("der neue CHECK nimmt {profil}: {e}"));
+    }
+    assert!(
+        sqlx::query(alarm)
+            .bind("pager")
+            .bind("A3")
+            .execute(&pool)
+            .await
+            .is_err(),
+        "unbekanntes Profil"
+    );
+
+    // Die Freigabe am Adapter; wer sie vermerkt hat, darf gehen.
+    sqlx::query(
+        "UPDATE adapter SET freigabe_stelle = 'Leitstelle Musterkreis', \
+         freigabe_am = '2026-12-20', freigabe_vermerkt_von = ?, \
+         freigabe_vermerkt_at = '2026-12-24 10:00:00' WHERE id = 'd1'",
+    )
+    .bind(benutzer)
+    .execute(&pool)
+    .await
+    .unwrap();
+    for aktion in ["adapter_freigabe_vermerkt", "adapter_freigabe_entfernt"] {
+        sqlx::query("INSERT INTO admin_audit (aktion, ziel) VALUES (?, 'Divera')")
+            .bind(aktion)
+            .execute(&pool)
+            .await
+            .unwrap_or_else(|e| panic!("der neue CHECK nimmt {aktion}: {e}"));
+    }
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM einsatzvorschlag WHERE id = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let meldung: Option<i64> =
+        sqlx::query_scalar("SELECT vorschlag_id FROM alarmmeldung WHERE id = 5")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(meldung, None, "die Meldung verliert nur den Bezug");
+    let fk: Vec<(String, String)> = sqlx::query_as(
+        "SELECT \"table\", on_delete FROM pragma_foreign_key_list('adapter') \
+         WHERE \"from\" = 'freigabe_vermerkt_von'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(fk, vec![("benutzer".to_string(), "SET NULL".to_string())]);
+}

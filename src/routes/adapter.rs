@@ -135,6 +135,10 @@ pub struct AdapterAnzeige {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub letzte_uebergabe: Option<AdapterUebergabe>,
     pub geheimnisse: Vec<AdapterGeheimnisAnzeige>,
+    /// Nur bei einer Art, die Alarme abruft: die vermerkte Freigabe des Aufgabenträgers
+    /// (LLH-1193, G2). Fehlt sie, werden Alarme nur abgelegt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub freigabe: Option<crate::public_api::einwurf::Freigabe>,
     pub angelegt_at: String,
     /// Optimistisches Lock für Änderungen (`basis_geaendert_at`).
     pub geaendert_at: String,
@@ -248,10 +252,27 @@ pub struct AdapterAenderung {
     pub intervall_s: Option<i64>,
     #[serde(default)]
     pub lan_erlaubt: Option<bool>,
+    /// Freigabe des Aufgabenträgers vermerken (`{stelle, am}`) oder mit `null` entfernen; nur bei
+    /// einer Art, die Alarme abruft (LLH-1193). Fehlt das Feld, bleibt sie.
+    #[serde(
+        default,
+        deserialize_with = "crate::routes::support::deserialize_optional_field"
+    )]
+    #[schema(value_type = Option<AdapterFreigabeEingabe>)]
+    pub freigabe: Option<Option<AdapterFreigabeEingabe>>,
     /// Optimistisches Lock: `geaendert_at` beim Öffnen. Weicht er ab → 409 `veraltet`; fehlt er,
     /// wird ohne Vergleich geschrieben.
     #[serde(default)]
     pub basis_geaendert_at: Option<String>,
+}
+
+/// Die Freigabe des Aufgabenträgers, wie der Admin sie an einem Adapter vermerkt (LLH-1193).
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct AdapterFreigabeEingabe {
+    /// Wer freigegeben hat (Stelle, nicht Person), höchstens 200 Zeichen.
+    pub stelle: String,
+    /// Datum der Freigabe, `YYYY-MM-DD`, nicht in der Zukunft.
+    pub am: String,
 }
 
 /// Ein Geheimnis setzen. Der Wert wird verschlüsselt gespeichert und nie wieder gezeigt.
@@ -355,6 +376,7 @@ async fn anzeige(
         letzte_anzahl: a.letzte_anzahl,
         letzte_uebergabe,
         geheimnisse,
+        freigabe: a.freigabe(),
         angelegt_at: a.angelegt_at.clone(),
         geaendert_at: a.geaendert_at.clone(),
     })
@@ -757,11 +779,29 @@ pub async fn update(
         .map(|n| crate::routes::support::pflicht_max(n, "name", NAME_MAX))
         .transpose()?;
     let jetzt = crate::zeit::jetzt();
+    let freigabe = match &body.freigabe {
+        None => None,
+        Some(None) => Some(None),
+        Some(Some(f)) => {
+            let eingabe = crate::routes::einwurf_zugaenge::FreigabeEingabe {
+                stelle: f.stelle.clone(),
+                am: f.am.clone(),
+            };
+            Some(Some(crate::routes::einwurf_zugaenge::check_freigabe(
+                &eingabe, &jetzt,
+            )?))
+        }
+    };
     let org_id = admin.org_id;
     let (vorher, nachher, entfernt, erledigt, neues_ziel) =
         crate::write_retry!(&state.pool, |conn| {
             let vorher = load_fuer_schreiben(&mut *conn, org_id, &id).await?;
             let art = art_von(rahmen, &vorher)?;
+            if freigabe.is_some() && !art.is_alarm() {
+                return Err(AppError::UnprocessableEntity(
+                    "Eine Freigabe gibt es nur bei Anbindungen, die Alarme abrufen.".into(),
+                ));
+            }
             let lan_erlaubt = body.lan_erlaubt.unwrap_or(vorher.lan_erlaubt);
             // Auch unveränderte Einstellungen werden mit der neuen Ausnahme geprüft: ohne sie darf
             // ein LAN-Ziel nicht stehen bleiben.
@@ -805,6 +845,10 @@ pub async fn update(
             } else {
                 Vec::new()
             };
+            if let Some(f) = &freigabe {
+                let paar = f.as_ref().map(|(s, a)| (s.as_str(), a.as_str()));
+                repo::freigabe_setzen(&mut *conn, org_id, &id, paar, admin.id, &jetzt).await?;
+            }
             // Fehlt danach ein Pflicht-Geheimnis (neues Ziel, nie gesetzt), wartet er still
             // (LLH-2520).
             let nachher = if repo::halt_ohne_pflicht_geheimnis(
@@ -815,6 +859,10 @@ pub async fn update(
             )
             .await?
             {
+                repo::load_in_org(&mut *conn, org_id, &id)
+                    .await?
+                    .ok_or(AppError::NotFound)?
+            } else if freigabe.is_some() {
                 repo::load_in_org(&mut *conn, org_id, &id)
                     .await?
                     .ok_or(AppError::NotFound)?
@@ -858,6 +906,15 @@ pub async fn update(
             peer_ip,
         )
         .await;
+    }
+    let freigabe_kern = |a: &Adapter| (a.freigabe_stelle.clone(), a.freigabe_am.clone());
+    if freigabe_kern(&vorher) != freigabe_kern(&nachher) {
+        let aktion = if nachher.freigabe().is_some() {
+            AdminAktion::AdapterFreigabeVermerkt
+        } else {
+            AdminAktion::AdapterFreigabeEntfernt
+        };
+        spur(&state, &admin, aktion, &nachher, None, peer_ip).await;
     }
     if vorher.lan_erlaubt != nachher.lan_erlaubt {
         let aktion = if nachher.lan_erlaubt {

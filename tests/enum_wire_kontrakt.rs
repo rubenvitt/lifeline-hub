@@ -743,6 +743,8 @@ fn serde_wire_gleich_as_str() {
         AdapterLanEntzogen,
         AdapterAngehalten,
         AdapterFortgesetzt,
+        AdapterFreigabeVermerkt,
+        AdapterFreigabeEntfernt,
         FremdebenenLanErlaubt,
         FremdebenenLanEntzogen,
         OrtungEingeschaltet,
@@ -1997,6 +1999,8 @@ fn alarmuebernahme_wire() {
         Boswatch => "boswatch",
         Fireboard => "fireboard",
         Fe2 => "fe2",
+        Divera => "divera",
+        Postfach => "postfach",
     });
     enum_wire!(lifeline_hub::alarmuebernahme::AlarmArt {
         Neu => "neu",
@@ -2019,6 +2023,7 @@ fn alarmuebernahme_wire() {
         Maschine => "maschine",
         Probe => "probe",
         Veranstaltung => "veranstaltung",
+        Adapter => "adapter",
     });
     enum_wire!(lifeline_hub::alarmuebernahme::repo::VorschlagZustand {
         Offen => "offen",

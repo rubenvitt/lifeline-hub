@@ -225,7 +225,7 @@ pub async fn einliefern(
         };
         Ok((abgelegt.ergebnis, folge, antwort))
     })?;
-    crate::alarmuebernahme::nach_commit(&state, org_id, &folge).await;
+    crate::alarmuebernahme::nach_commit(&state.pool, &state.live, org_id, &folge).await;
     match ergebnis {
         AlarmErgebnis::Tagesgrenze => {
             static VOLL: SammelzeileJe = SammelzeileJe::neu();
