@@ -2018,6 +2018,7 @@ fn alarmuebernahme_wire() {
         Einwurf => "einwurf",
         Maschine => "maschine",
         Probe => "probe",
+        Veranstaltung => "veranstaltung",
     });
     enum_wire!(lifeline_hub::alarmuebernahme::repo::VorschlagZustand {
         Offen => "offen",

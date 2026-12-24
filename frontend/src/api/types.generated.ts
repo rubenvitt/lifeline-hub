@@ -3903,6 +3903,7 @@ export interface components {
             source: components["schemas"]["EinsatzvorschlagQuelle"];
             state: components["schemas"]["EinsatzvorschlagZustand"];
             stichwort?: string | null;
+            veranstaltung?: components["schemas"]["EinsatzvorschlagVeranstaltung"] | null;
             zusatz: components["schemas"]["AlarmZusatz"][];
         };
         /** @description Ein Vorschlag mit dem Verlauf seiner Meldungen (ohne deren Inhalt). */
@@ -3914,18 +3915,31 @@ export interface components {
         EinsatzvorschlagListe: {
             items: components["schemas"]["Einsatzvorschlag"][];
         };
-        /** @description Woher ein Vorschlag kam. */
+        /** @description Woher ein Vorschlag kam. `access_id` ist bei einer Veranstaltung der Adapter. */
         EinsatzvorschlagQuelle: {
             access_id: string;
             kind: components["schemas"]["EinsatzvorschlagQuelleArt"];
             name: string;
-            profile: components["schemas"]["AlarmProfil"];
+            profile?: components["schemas"]["AlarmProfil"] | null;
         };
         /**
          * @description Woher ein Vorschlag stammt.
          * @enum {string}
          */
-        EinsatzvorschlagQuelleArt: "einwurf" | "maschine" | "probe";
+        EinsatzvorschlagQuelleArt: "einwurf" | "maschine" | "probe" | "veranstaltung";
+        /**
+         * @description Die Veranstaltung hinter einem Vorschlag (Design-Doc D15). Ort und Bemerkung stehen in `ort`
+         *     und `meldung`.
+         */
+        EinsatzvorschlagVeranstaltung: {
+            art: components["schemas"]["VeranstaltungsArt"];
+            /** @description UTC, `zeit::FORMAT`. */
+            beginn_at: string;
+            ende_at: string;
+            name: string;
+            /** @description Eine Stelle, kein Mensch. */
+            veranstalter?: string | null;
+        };
         /** @description Eine Meldung im Verlauf eines Vorschlags, ohne Inhalt. */
         EinsatzvorschlagVerlaufEintrag: {
             deutung?: components["schemas"]["AlarmDeutung"] | null;

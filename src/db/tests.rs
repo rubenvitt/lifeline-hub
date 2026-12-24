@@ -17461,3 +17461,145 @@ async fn migration_0476_einsatz_wetterwarnung() {
         .unwrap();
     assert_eq!(rest, 0, "geht mit dem Einsatz");
 }
+
+/// LLH-1192 Teil 3: Der Neubau von `einsatzvorschlag` für Veranstaltungen behält jeden Vorschlag
+/// und hängt Meldungen, Hinweise und ähnliche Vorschläge wieder an dieselbe Tabelle.
+#[tokio::test]
+async fn migration_0482_baut_einsatzvorschlag_fuer_veranstaltungen_neu() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 481).await;
+    let (einsatz, benutzer) = bild_grundlage(&pool).await;
+    sqlx::query(
+        "INSERT INTO einsatzvorschlag (id, org_id, quelle_art, zugang_id, quelle_name, profil, \
+         external_id, stichwort, einsatz_id, letzte_meldung_at, angelegt_at) VALUES \
+         (1, 1, 'einwurf', 'z1', 'Leitstelle', 'boswatch', 'E1', 'TH 1', NULL, \
+          '2026-12-24 10:00:00', '2026-12-24 10:00:00'), \
+         (2, 1, 'maschine', 'm1', 'ELS', 'normalform', NULL, 'B 2', ?, \
+          '2026-12-24 10:00:00', '2026-12-24 10:00:00')",
+    )
+    .bind(einsatz)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::raw_sql(
+        "UPDATE einsatzvorschlag SET aehnlich_id = 1 WHERE id = 2; \
+         INSERT INTO alarmmeldung (id, org_id, zugang_id, inhalt_hash, rohdaten, empfangen_at, \
+             vorschlag_id, deutung) \
+             VALUES (5, 1, 'z1', 'h', '{}', '2026-12-24 10:00:00', 1, 'vorschlag');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO benachrichtigung (einsatzvorschlag_id, benutzer_id, art, stufe, bezug_typ, \
+         bezug_id, erstellt_at) VALUES (1, ?, 'einsatzvorschlag', 'hinweis', \
+         'einsatzvorschlag', 1, '2026-12-24 10:00:00')",
+    )
+    .bind(benutzer)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let alle = "SELECT id, quelle_art, zugang_id, profil, external_id, stichwort, einsatz_id, \
+                aehnlich_id FROM einsatzvorschlag ORDER BY id";
+    type Zeile = (
+        i64,
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<i64>,
+        Option<i64>,
+    );
+    let vorher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+
+    migriere_bis(&pool, 482).await;
+
+    let nachher: Vec<Zeile> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
+    assert_eq!(nachher, vorher, "jeder Vorschlag übersteht den Neubau");
+    let reste: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE name = 'einsatzvorschlag_neu'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(reste, 0, "keine Reste der Zwischentabelle");
+    let verstoesse: Vec<(String,)> =
+        sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert!(verstoesse.is_empty(), "{verstoesse:?}");
+    for name in [
+        "idx_einsatzvorschlag_kennung",
+        "idx_einsatzvorschlag_offen",
+        "idx_einsatzvorschlag_geschlossen",
+        "idx_einsatzvorschlag_einsatz",
+        "idx_einsatzvorschlag_aehnlich",
+        "idx_einsatzvorschlag_ende",
+    ] {
+        let da: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name = ? AND tbl_name = 'einsatzvorschlag'",
+        )
+        .bind(name)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(da, 1, "{name} fehlt nach dem Neubau");
+    }
+
+    // Eine Veranstaltung: ohne Profil, mit Name, Art, Zeitraum, Kennung und Fingerabdruck.
+    let veranstaltung = "INSERT INTO einsatzvorschlag (org_id, quelle_art, zugang_id, \
+        quelle_name, profil, external_id, bezeichnung, veranstaltung_art, beginn_geplant_at, \
+        ende_geplant_at, quelle_fingerabdruck, letzte_meldung_at, angelegt_at) VALUES \
+        (1, 'veranstaltung', 'a1', 'Veranstaltungen', ?, 'v1', 'Stadtfest', 'sanitaetsdienst', \
+         '2026-12-28 09:00:00', '2026-12-28 18:00:00', 'fp', '2026-12-24 10:00:00', \
+         '2026-12-24 10:00:00')";
+    assert!(sqlx::query(veranstaltung)
+        .bind(None::<String>)
+        .execute(&pool)
+        .await
+        .is_ok());
+    assert!(
+        sqlx::query(veranstaltung)
+            .bind("normalform")
+            .execute(&pool)
+            .await
+            .is_err(),
+        "eine Veranstaltung hat kein Profil"
+    );
+    assert!(
+        sqlx::query("UPDATE einsatzvorschlag SET bezeichnung = 'Stadtfest' WHERE id = 1")
+            .execute(&pool)
+            .await
+            .is_err(),
+        "ein Alarm hat keine Felder einer Veranstaltung"
+    );
+
+    // Die Verweise greifen wieder: Hinweis fällt mit, Meldung und ähnlicher Vorschlag verlieren
+    // nur den Bezug.
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM einsatzvorschlag WHERE id = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let hinweise: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM benachrichtigung")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(hinweise, 0);
+    let meldung: Option<i64> =
+        sqlx::query_scalar("SELECT vorschlag_id FROM alarmmeldung WHERE id = 5")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(meldung, None);
+    let aehnlich: Option<i64> =
+        sqlx::query_scalar("SELECT aehnlich_id FROM einsatzvorschlag WHERE id = 2")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(aehnlich, None);
+}

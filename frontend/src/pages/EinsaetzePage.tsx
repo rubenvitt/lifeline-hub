@@ -80,7 +80,11 @@ import { ereignisZukunft } from '../components/ungewoehnlich';
 import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
 import EinsatzvorschlagBand from '../einsatzvorschlag/EinsatzvorschlagBand';
 import EinsatzvorschlagAnsicht from '../einsatzvorschlag/EinsatzvorschlagAnsicht';
-import { bezeichnungAus, quelleText } from '../einsatzvorschlag/einsatzvorschlagText';
+import {
+  bezeichnungAus,
+  einsatzartAus,
+  quelleText,
+} from '../einsatzvorschlag/einsatzvorschlagText';
 import { ApiError } from '../api/client';
 
 /** Werte des Anlegedialogs (`begonnen_at` als Zeitpunkt aus der `ZeitpunktEingabe`). */
@@ -105,8 +109,8 @@ function vorbelegungAus(v: Einsatzvorschlag): Partial<AnlegeWerte> {
   return {
     bezeichnung: bezeichnungAus(v),
     stichwort: v.stichwort ?? undefined,
-    einsatzart: v.is_test ? 'uebung' : START_EINSATZART,
-    begonnen_at: alsZeitpunkt(v.alarmiert_at) ?? serverJetzt(),
+    einsatzart: v.is_test ? 'uebung' : (einsatzartAus(v) ?? START_EINSATZART),
+    begonnen_at: alsZeitpunkt(v.veranstaltung?.beginn_at ?? v.alarmiert_at) ?? serverJetzt(),
     einsatzort: ort
       ? {
           text: ort,
@@ -397,8 +401,9 @@ function EinsaetzeInhalt() {
   function annehmen(v: Einsatzvorschlag) {
     anlegen.reset();
     setAnnahme(v);
-    // Ein Probealarm bleibt eine Übung, auch wenn das Stichwort eine Vorlage wählt.
-    einsatzartVonHand.current = v.is_test;
+    // Ein Probealarm bleibt eine Übung, ein Sanitätsdienst ein Sanitätsdienst, auch wenn eine
+    // Vorlage gewählt wird.
+    einsatzartVonHand.current = v.is_test || einsatzartAus(v) != null;
     setzeAnsicht(null);
     setDialogOffen(true);
   }

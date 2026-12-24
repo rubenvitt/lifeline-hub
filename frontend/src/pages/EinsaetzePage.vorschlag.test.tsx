@@ -318,3 +318,84 @@ describe('Einsätze · Einsatzvorschläge (LLH-1192)', () => {
     expect(within(ansicht).getByText('Vorschlag')).toBeInTheDocument();
   });
 });
+
+/** Ein Vorschlag aus einer zugesagten Veranstaltung (LLH-1192 Teil 3). */
+function veranstaltung(over: Partial<Einsatzvorschlag> = {}): Einsatzvorschlag {
+  return vorschlag({
+    id: 42,
+    alarmiert_at: undefined,
+    einsatznummer: undefined,
+    stichwort: undefined,
+    meldung: 'ÜBUNG – zwei Trupps',
+    ort: { text: 'Marktplatz Musterstadt' },
+    ort_zeile: 'Marktplatz Musterstadt',
+    lat: undefined,
+    lon: undefined,
+    external_id: 'v1',
+    source: { kind: 'veranstaltung', access_id: 'a1', name: 'Veranstaltungen' },
+    veranstaltung: {
+      name: 'Sanitätsdienst Stadtfest',
+      art: 'sanitaetsdienst',
+      veranstalter: 'Stadtmarketing Musterstadt',
+      beginn_at: '2026-01-10 08:00:00',
+      ende_at: '2026-01-10 17:00:00',
+    },
+    ...over,
+  });
+}
+
+describe('Einsätze · Einsatzvorschläge aus Veranstaltungen (LLH-1192)', () => {
+  it('zeigt Name, Zeitraum, Art und Quelle', async () => {
+    setup({ vorschlaege: [veranstaltung()] });
+    const zeile = await band('Sanitätsdienst Stadtfest');
+    expect(zeile.textContent).toMatch(/Sanitätsdienst · Veranstaltungen/);
+    expect(zeile.textContent).toMatch(/Marktplatz Musterstadt/);
+    expect(zeile.textContent).toMatch(/ – /);
+    expect(zeile.textContent).not.toMatch(/Meldungen/);
+  });
+
+  it('„Einsatz anlegen“ übernimmt Name, Art, Beginn und Ort', async () => {
+    const aufrufe = setup({ vorschlaege: [veranstaltung({ message_count: 3 })] });
+    const user = userEvent.setup();
+    await user.click(
+      within(await band('Sanitätsdienst Stadtfest')).getByRole('button', {
+        name: 'Einsatz anlegen',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Neuen Einsatz anlegen' });
+    expect(
+      within(dialog).getByText(/Aus Einsatzvorschlag · Sanitätsdienst · Veranstaltungen/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Bezeichnung')).toHaveValue('Sanitätsdienst Stadtfest');
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Einsatzart' }).closest('.ant-select')
+        ?.textContent,
+    ).toBe('Sanitätsdienst');
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(aufrufe.map((a) => a.pfad)).toEqual(['anlegen']));
+    expect(aufrufe[0].body).toMatchObject({
+      bezeichnung: 'Sanitätsdienst Stadtfest',
+      einsatzart: 'sanitaetsdienst',
+      begonnen_at: '2026-01-10 08:00:00',
+      einsatzort: 'Marktplatz Musterstadt',
+      einsatzvorschlag_id: 42,
+    });
+    expect(aufrufe[0].body).not.toHaveProperty('stichwort');
+  });
+
+  it('„Ansehen“ zeigt Veranstalter, Beginn, Ende und Bemerkung, ohne Verlauf', async () => {
+    setup({ vorschlaege: [veranstaltung()] });
+    const user = userEvent.setup();
+    await user.click(
+      within(await band('Sanitätsdienst Stadtfest')).getByRole('button', { name: 'Ansehen' }),
+    );
+    const ansicht = await screen.findByRole('dialog', { name: /Sanitätsdienst Stadtfest/ });
+    expect(await within(ansicht).findByText('Stadtmarketing Musterstadt')).toBeInTheDocument();
+    expect(within(ansicht).getByText('Beginn')).toBeInTheDocument();
+    expect(within(ansicht).getByText('Ende')).toBeInTheDocument();
+    expect(within(ansicht).getByText('Bemerkung')).toBeInTheDocument();
+    expect(within(ansicht).getByText('ÜBUNG – zwei Trupps')).toBeInTheDocument();
+    expect(within(ansicht).queryByText('Verlauf')).toBeNull();
+    expect(within(ansicht).queryByText('Stichwort')).toBeNull();
+  });
+});

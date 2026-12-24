@@ -10,6 +10,7 @@ import { Datenfeld, Datenraster, MetaZeile, Stapel, Textstufe } from '../compone
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { SeitenFehler } from '../components/SeitenZustand';
 import SektionHeader from '../components/SektionHeader';
+import { VERANSTALTUNG_ART_TEXT } from '../api/adapter';
 import { DEUTUNG_TEXT, quelleText, vorschlagTitel } from './einsatzvorschlagText';
 
 /** Ein Einsatzmittel als eine Zeile: Funkrufname, dann die Kennungen, die der Absender nennt. */
@@ -77,19 +78,36 @@ export default function EinsatzvorschlagAnsicht({
         <Stapel abstand="md">
           <MetaZeile>
             <MetaZeile.Teil>{quelleText(v)}</MetaZeile.Teil>
-            <MetaZeile.Teil>{ZUSTAND_TEXT[v.state]}</MetaZeile.Teil>
+            <MetaZeile.Teil>
+              {(v.veranstaltung ? ZUSTAND_VERANSTALTUNG_TEXT : ZUSTAND_TEXT)[v.state]}
+            </MetaZeile.Teil>
           </MetaZeile>
-          <Datenraster spalten={2} beschriftung="Alarm">
-            <Datenfeld label="Stichwort">{v.stichwort ?? '–'}</Datenfeld>
-            <Datenfeld label="Einsatznummer" mono>
-              {v.einsatznummer ?? '–'}
-            </Datenfeld>
-            <Datenfeld label="Alarmzeit" mono>
-              {v.alarmiert_at ? <ZeitAnzeige wert={v.alarmiert_at} rolle="kurz" /> : '–'}
-            </Datenfeld>
-            <Datenfeld label="Eingang" mono>
-              <ZeitAnzeige wert={v.created_at} rolle="kurz" />
-            </Datenfeld>
+          <Datenraster spalten={2} beschriftung={v.veranstaltung ? 'Veranstaltung' : 'Alarm'}>
+            {v.veranstaltung ? (
+              <>
+                <Datenfeld label="Art">{VERANSTALTUNG_ART_TEXT[v.veranstaltung.art]}</Datenfeld>
+                <Datenfeld label="Veranstalter">{v.veranstaltung.veranstalter ?? '–'}</Datenfeld>
+                <Datenfeld label="Beginn" mono>
+                  <ZeitAnzeige wert={v.veranstaltung.beginn_at} rolle="kurz" />
+                </Datenfeld>
+                <Datenfeld label="Ende" mono>
+                  <ZeitAnzeige wert={v.veranstaltung.ende_at} rolle="kurz" />
+                </Datenfeld>
+              </>
+            ) : (
+              <>
+                <Datenfeld label="Stichwort">{v.stichwort ?? '–'}</Datenfeld>
+                <Datenfeld label="Einsatznummer" mono>
+                  {v.einsatznummer ?? '–'}
+                </Datenfeld>
+                <Datenfeld label="Alarmzeit" mono>
+                  {v.alarmiert_at ? <ZeitAnzeige wert={v.alarmiert_at} rolle="kurz" /> : '–'}
+                </Datenfeld>
+                <Datenfeld label="Eingang" mono>
+                  <ZeitAnzeige wert={v.created_at} rolle="kurz" />
+                </Datenfeld>
+              </>
+            )}
             <Datenfeld label="Einsatzort" breit>
               {v.ort_zeile ?? '–'}
               {v.lat != null && v.lon != null && (
@@ -101,7 +119,7 @@ export default function EinsatzvorschlagAnsicht({
               )}
             </Datenfeld>
             {v.meldung && (
-              <Datenfeld label="Meldung" breit>
+              <Datenfeld label={v.veranstaltung ? 'Bemerkung' : 'Meldung'} breit>
                 <span style={{ whiteSpace: 'pre-wrap' }}>{v.meldung}</span>
               </Datenfeld>
             )}
@@ -130,7 +148,7 @@ export default function EinsatzvorschlagAnsicht({
               </Datenfeld>
             ))}
           </Datenraster>
-          {verlauf.length > 0 && (
+          {!v.veranstaltung && verlauf.length > 0 && (
             <div>
               <SektionHeader titel="Verlauf" />
               <Stapel abstand="xxs">
@@ -163,4 +181,11 @@ const ZUSTAND_TEXT: Record<Einsatzvorschlag['state'], string> = {
   verknuepft: 'mit Einsatz verknüpft',
   verworfen: 'verworfen',
   beendet: 'von der Quelle beendet',
+};
+
+/** Zustand einer Veranstaltung: „beendet“ heißt hier abgesagt oder in der Quelle entfernt. */
+const ZUSTAND_VERANSTALTUNG_TEXT: Record<Einsatzvorschlag['state'], string> = {
+  ...ZUSTAND_TEXT,
+  abgelaufen: 'vorbei',
+  beendet: 'abgesagt oder entfernt',
 };

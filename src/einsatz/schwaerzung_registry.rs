@@ -4316,6 +4316,13 @@ pub const TABELLEN: &[TabellenRegel] = &[
             scrub("meldender_telefon", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("einsatzmittel", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("zusatz", Strategie::ZeileLoeschen, Z_EINSATZ),
+            // Aus einer Veranstaltung (0482): Name, Art, Veranstalter (eine Stelle), Zeitraum.
+            scrub("bezeichnung", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("veranstaltung_art", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("veranstalter", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("beginn_geplant_at", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("ende_geplant_at", Strategie::ZeileLoeschen, Z_EINSATZ),
+            scrub("quelle_fingerabdruck", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("hinweis_frueher", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("aehnlich_id", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("letzte_sequence", Strategie::ZeileLoeschen, Z_EINSATZ),

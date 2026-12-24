@@ -143,6 +143,24 @@ rohe Meldung verweist nur per `SET NULL` auf ihn und steht auf der Fremdkanten-L
 proj4 `EPSG:3146x`) rechnet der Server nach WGS 84 um (`alarmuebernahme::koordinate`), auf
 wenige Meter genau. Ungültige Koordinaten fallen weg, der Ort als Text bleibt.
 
+**D15 Veranstaltungen (PR 3).** Nach jeder Übernahme eines Adapters `veranstaltungen_abruf`
+gleicht `alarmuebernahme::veranstaltung::abgleichen_tx` in derselben Transaktion seine Vorschläge
+an `veranstaltung_extern` an (`quelle_art` `veranstaltung`, `zugang_id` = Adapter, `external_id`
+= Kennung der Veranstaltung, kein Profil). Zugesagt und Ende nicht vorbei → neuer Vorschlag; eine
+Änderung (anderer Fingerabdruck) schreibt ihn fort; angefragt, abgesagt oder entfernt beendet
+ihn (`abbruch`), eine neue Zusage öffnet einen von der Quelle beendeten wieder. Eine Entscheidung
+eines Menschen bleibt. Ein unveränderter Lauf schreibt nichts; weil der Abgleich jeden Lauf über
+alle Veranstaltungen geht, holt er die schon zugesagten nach. Felder: Name → `bezeichnung`, Ort →
+`ort_text`, Bemerkung → `meldung`, dazu `veranstaltung_art`, `veranstalter`, Beginn und Ende
+(Migration 0482, Neubau der Tabelle). Abgelaufen ist ein solcher Vorschlag mit dem Ende der
+Veranstaltung statt 12 h nach der letzten Meldung; gelöscht 7 Tage nach dem Schließen,
+frühestens 7 Tage nach dem Ende (sonst legte der nächste Abgleich einen verworfenen neu an). Die
+Liste stellt Veranstaltungen hinter die Alarme, nach Beginn. Kein Hinweis: Veranstaltungen sind
+geplant, das Band zeigt sie live. Annehmen belegt Name, Beginn als Alarmzeit, Ort und bei
+Sanitätsdienst oder Übung die Einsatzart vor; meldende Stelle wird der Veranstalter, Sachverhalt
+die Bemerkung; der ETB-Eintrag heißt „Einsatz aus Veranstaltung angelegt“. Ein gelöschter Adapter
+beendet seine offenen Vorschläge.
+
 ## Abweichung vom Akzeptanzkriterium
 
 „Mit einem Klick als Einsatz anlegen“: Der erste Klick öffnet den vorbelegten Dialog, der zweite

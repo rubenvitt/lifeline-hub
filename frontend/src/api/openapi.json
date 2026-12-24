@@ -9770,6 +9770,17 @@
               "null"
             ]
           },
+          "veranstaltung": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EinsatzvorschlagVeranstaltung",
+                "description": "Nur bei `source.kind` `veranstaltung`: die Veranstaltung, aus der er stammt."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "zusatz": {
             "type": "array",
             "items": {
@@ -9814,12 +9825,11 @@
       },
       "EinsatzvorschlagQuelle": {
         "type": "object",
-        "description": "Woher ein Vorschlag kam.",
+        "description": "Woher ein Vorschlag kam. `access_id` ist bei einer Veranstaltung der Adapter.",
         "required": [
           "kind",
           "access_id",
-          "name",
-          "profile"
+          "name"
         ],
         "properties": {
           "access_id": {
@@ -9832,7 +9842,15 @@
             "type": "string"
           },
           "profile": {
-            "$ref": "#/components/schemas/AlarmProfil"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AlarmProfil",
+                "description": "Profil des Absenders; eine Veranstaltung hat keins."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -9842,8 +9860,41 @@
         "enum": [
           "einwurf",
           "maschine",
-          "probe"
+          "probe",
+          "veranstaltung"
         ]
+      },
+      "EinsatzvorschlagVeranstaltung": {
+        "type": "object",
+        "description": "Die Veranstaltung hinter einem Vorschlag (Design-Doc D15). Ort und Bemerkung stehen in `ort`\nund `meldung`.",
+        "required": [
+          "name",
+          "art",
+          "beginn_at",
+          "ende_at"
+        ],
+        "properties": {
+          "art": {
+            "$ref": "#/components/schemas/VeranstaltungsArt"
+          },
+          "beginn_at": {
+            "type": "string",
+            "description": "UTC, `zeit::FORMAT`."
+          },
+          "ende_at": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "veranstalter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Eine Stelle, kein Mensch."
+          }
+        }
       },
       "EinsatzvorschlagVerlaufEintrag": {
         "type": "object",
