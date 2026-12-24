@@ -11,6 +11,23 @@ interface MenueProps {
   punkte: readonly { text: string; onWahl: () => void; gesperrt?: string }[];
 }
 
+/** Was vom Fenster übrig bleibt, wenn jede Fläche ringsum abschneidet, die rollt (Tafel, Akte). */
+function visibleArea(element: HTMLElement) {
+  let left = 0;
+  let top = 0;
+  let right = document.documentElement.clientWidth;
+  let bottom = document.documentElement.clientHeight;
+  for (let e = element.parentElement; e && e !== document.body; e = e.parentElement) {
+    if (getComputedStyle(e).overflowX === 'visible') continue;
+    const kasten = e.getBoundingClientRect();
+    left = Math.max(left, kasten.left + e.clientLeft);
+    top = Math.max(top, kasten.top + e.clientTop);
+    right = Math.min(right, kasten.left + e.clientLeft + e.clientWidth);
+    bottom = Math.min(bottom, kasten.top + e.clientTop + e.clientHeight);
+  }
+  return { left, top, right, bottom };
+}
+
 /** Ein Buchstabe springt zum nächsten Punkt, der damit beginnt. */
 function focusLetter(taste: string, von: number, texte: readonly string[]): number | undefined {
   if (taste.length !== 1 || taste === ' ') return undefined;
@@ -37,13 +54,22 @@ export function Menue({ punkte }: MenueProps) {
     if (fokus !== null) focusPunkt(fokus);
   }, [fokus]);
 
-  // Zur Seite mit Platz: Das Menü soll weder rechts noch unten aus dem Bild ragen.
+  // Zur Seite mit Platz. Fehlt er auf beiden, bleibt das Menü rechts und unten: Nur dorthin lässt
+  // sich eine Fläche rollen.
   useLayoutEffect(() => {
     const flaeche = liste.current;
-    if (!offen || !flaeche) return;
-    const { right, bottom } = flaeche.getBoundingClientRect();
-    flaeche.toggleAttribute('data-rechts', right > document.documentElement.clientWidth);
-    flaeche.toggleAttribute('data-oben', bottom > document.documentElement.clientHeight);
+    if (!offen || !flaeche || !huelle.current) return;
+    const menue = flaeche.getBoundingClientRect();
+    const taste = huelle.current.getBoundingClientRect();
+    const platz = visibleArea(huelle.current);
+    flaeche.toggleAttribute(
+      'data-rechts',
+      menue.right > platz.right && taste.right - menue.width >= platz.left,
+    );
+    flaeche.toggleAttribute(
+      'data-oben',
+      menue.bottom > platz.bottom && taste.top - (menue.bottom - taste.bottom) >= platz.top,
+    );
   }, [offen]);
 
   const open = (punkt: number) => {

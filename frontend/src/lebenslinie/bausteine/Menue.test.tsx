@@ -107,4 +107,51 @@ describe('Menue', () => {
     expect(drucken).not.toHaveBeenCalled();
     expect(screen.getByRole('menu')).toBeVisible();
   });
+
+  describe('klappt zur Seite mit Platz', () => {
+    /** Die Tafel ist 300 × 200 groß, das Menü 150 × 100. `x`, `y`: Lage der Taste (40 × 40) darin. */
+    async function openAt(x: number, y: number, fenster = 1000) {
+      const kasten = (links: number, oben: number, breite: number, hoehe: number) =>
+        new DOMRect(links, oben, breite, hoehe);
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(fenster);
+      vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(fenster);
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        if (this.getAttribute('data-testid') === 'tafel') return kasten(100, 100, 300, 200);
+        if (this.getAttribute('role') === 'menu') return kasten(100 + x, 144 + y, 150, 100);
+        return kasten(100 + x, 100 + y, 40, 40);
+      });
+      const { unmount } = render(
+        <div data-testid="tafel" style={{ overflowX: 'auto', overflowY: 'auto' }}>
+          <div>{probe}</div>
+        </div>,
+      );
+      const tafel = screen.getByTestId('tafel');
+      vi.spyOn(tafel, 'clientWidth', 'get').mockReturnValue(300);
+      vi.spyOn(tafel, 'clientHeight', 'get').mockReturnValue(200);
+      await userEvent.click(mehr());
+      const menue = screen.getByRole('menu');
+      const seiten = ['data-rechts', 'data-oben'].filter((s) => menue.hasAttribute(s));
+      unmount();
+      vi.restoreAllMocks();
+      return seiten;
+    }
+
+    test('in der Fläche, die rollt, nicht im Fenster', async () => {
+      expect(await openAt(0, 0)).toEqual([]);
+      expect(await openAt(200, 0)).toEqual(['data-rechts']);
+      expect(await openAt(0, 150)).toEqual(['data-oben']);
+    });
+
+    test('das Fenster gilt weiter, wenn es enger ist', async () => {
+      expect(await openAt(130, 0, 350)).toEqual(['data-rechts']);
+    });
+
+    test('ohne Platz auf der anderen Seite bleibt es, dort lässt sich hinrollen', async () => {
+      expect(await openAt(200, 0, 340)).toEqual(['data-rechts']);
+      expect(await openAt(0, 60)).toEqual([]);
+      expect(await openAt(60, 0, 240)).toEqual([]);
+    });
+  });
 });
