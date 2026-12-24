@@ -1,3 +1,20 @@
+## [1.0.0-alpha.258](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.257...v1.0.0-alpha.258) (2026-12-24)
+
+### Wichtige Änderungen
+
+- **Hybride Signatur für den Offline-Karten-Katalog:** Der Kartendienst kann das Kartenmanifest jetzt zusätzlich hybrid signieren (Ed25519 und ML-DSA-65). Dafür muss beim Kartendienst der Schlüssel `KS_MANIFEST_SCHLUESSEL_PQ` konfiguriert sein.
+- **Neues Vertrauensformat im Hub:** Ein hybrides Schlüsselpaar hat das Format `h1.<ed25519>.<ml-dsa-65>`. Vertraut ein Hub einem solchen Paar, lädt er nur noch die hybrid signierte Hülle (Format 2) und lehnt Format 1 ab. Betreiber sollten das beim Umstellen des Vertrauensankers beachten.
+- **Ältere Hubs bleiben kompatibel:** Der Kartendienst liefert weiterhin die bisherige Hülle (Format 1) und das unsignierte Manifest aus.
+
+### Lagekarte
+
+- Das Kartenmanifest für den Offline-Katalog ist nun zusätzlich gegen künftige Angriffe durch Quantencomputer abgesichert. Hubs, die einem hybriden Paar vertrauen, prüfen beide Signaturen, bevor sie Kartenmaterial übernehmen.
+
+### Betrieb und Installation
+
+- Die Schlüsselerzeugung für den Kartendienst gibt jetzt das hybride Schlüsselpaar aus.
+- Mit der Option `--nur-pq` lässt sich der laufende Ed25519-Schlüssel beibehalten und nur der Post-Quanten-Teil neu erzeugen. So können Betreiber schrittweise umstellen.
+
 ## [1.0.0-alpha.257](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.256...v1.0.0-alpha.257) (2026-12-24)
 
 ### Wichtige Änderungen
