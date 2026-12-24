@@ -917,17 +917,28 @@ pub async fn setze_status(
 /// Setzt/entfernt die Bearbeiter-Zuweisung (LFH-94), unabhängig vom Status.
 /// `Some(id)` weist zu, `None` gibt frei. Der Aufrufer hat die Mitgliedschaft
 /// des Bearbeiters geprüft (Cross-Einsatz-Schutz).
+///
+/// Jede Zuweisung und Freigabe beendet eine laufende Übernahme der Meldung („Ich übernehme das“,
+/// [`crate::uebernahme`]): der Bearbeiter kommt danach von hier, nicht mehr von ihr.
 pub async fn weise_bearbeiter(
     pool: &SqlitePool,
     id: i64,
     bearbeiter_id: Option<i64>,
 ) -> Result<(), AppError> {
-    sqlx::query("UPDATE meldung SET bearbeiter_id = ? WHERE id = ?")
-        .bind(bearbeiter_id)
-        .bind(id)
-        .execute(pool)
-        .await?;
-    Ok(())
+    crate::write_retry!(pool, |conn| {
+        sqlx::query("UPDATE meldung SET bearbeiter_id = ? WHERE id = ?")
+            .bind(bearbeiter_id)
+            .bind(id)
+            .execute(&mut *conn)
+            .await?;
+        crate::uebernahme::repo::end_for_bezug_tx(
+            conn,
+            crate::uebernahme::UebernahmeBezugTyp::Meldung,
+            id,
+            &crate::zeit::jetzt(),
+        )
+        .await
+    })
 }
 
 /// Bestätigt eine Sofortmeldung (LFH-97): setzt die Quittungs-Achse (kommunikation_status,

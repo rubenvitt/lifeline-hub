@@ -11027,6 +11027,27 @@ export interface components {
          * @enum {string}
          */
         TrefferGrund: "kennung" | "kennung_name" | "kennung_ohne_name" | "name_telefon" | "name" | "bezug" | "wahl";
+        /** @description Eine laufende Übernahme. Zeiten im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC). */
+        UebernahmeAnzeige: {
+            /** Format: int64 */
+            id: number;
+            /** @description Ob das anfragende Konto selbst übernommen hat. */
+            mine: boolean;
+            /** Format: int64 */
+            reference_id: number;
+            reference_type: components["schemas"]["UebernahmeBezugTyp"];
+            /** @description Kurzform der Stelle beim Übernehmen („S3“), sonst „ohne Stelle“. */
+            role: string;
+            since: string;
+            until: string;
+            user_name: string;
+        };
+        /**
+         * @description Was sich übernehmen lässt. Der Verweis ist polymorph (`uebernahme.bezug_id` ohne
+         *     Fremdschlüssel), das Ziel steht in `spiegel::schema::VERWEISE_OHNE_FK`.
+         * @enum {string}
+         */
+        UebernahmeBezugTyp: "meldung" | "auftrag" | "abloesung" | "person";
         /** @description Körper von `POST …/units/{eid}/take-over` (LLH-1075, design.md D10): beide optional. */
         UebernahmeBody: {
             /** Format: int64 */

@@ -46,5 +46,7 @@ mod benachrichtigung_vorgabe;
 mod ios_push;
 #[path = "../praesenz_live.rs"]
 mod praesenz_live;
+#[path = "../uebernahme.rs"]
+mod uebernahme;
 #[path = "../web_push.rs"]
 mod web_push;

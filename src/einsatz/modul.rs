@@ -285,6 +285,9 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
     // Berechtigung ist die eigene Empfängerzeile; das Modulrecht am Bezug prüft der Handler je
     // Eintrag (`benachrichtigung::aufloesung::Leserecht`).
     ("/api/incidents/{id}/notifications", None),
+    // „Ich übernehme das“ (Spec Lebenslinie): modul-los, denn der Bezug bestimmt das Modul. Der
+    // Handler filtert die Liste je Bezug und verlangt beim Schreiben das Recht an dessen Modul.
+    ("/api/incidents/{id}/takeovers", None),
     // Vorgabe je Funktion (LLH-1421): Einstellung des Einsatzes, modul-los wie die übrigen
     // Einstellungen.
     ("/api/incidents/{id}/notification-defaults", None),

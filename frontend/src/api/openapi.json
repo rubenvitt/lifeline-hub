@@ -27355,6 +27355,60 @@
           "wahl"
         ]
       },
+      "UebernahmeAnzeige": {
+        "type": "object",
+        "description": "Eine laufende Übernahme. Zeiten im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC).",
+        "required": [
+          "id",
+          "reference_type",
+          "reference_id",
+          "role",
+          "user_name",
+          "since",
+          "until",
+          "mine"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "Ob das anfragende Konto selbst übernommen hat."
+          },
+          "reference_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reference_type": {
+            "$ref": "#/components/schemas/UebernahmeBezugTyp"
+          },
+          "role": {
+            "type": "string",
+            "description": "Kurzform der Stelle beim Übernehmen („S3“), sonst „ohne Stelle“."
+          },
+          "since": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "user_name": {
+            "type": "string"
+          }
+        }
+      },
+      "UebernahmeBezugTyp": {
+        "type": "string",
+        "description": "Was sich übernehmen lässt. Der Verweis ist polymorph (`uebernahme.bezug_id` ohne\nFremdschlüssel), das Ziel steht in `spiegel::schema::VERWEISE_OHNE_FK`.",
+        "enum": [
+          "meldung",
+          "auftrag",
+          "abloesung",
+          "person"
+        ]
+      },
       "UebernahmeBody": {
         "type": "object",
         "description": "Körper von `POST …/units/{eid}/take-over` (LLH-1075, design.md D10): beide optional.",

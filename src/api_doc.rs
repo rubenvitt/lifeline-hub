@@ -81,6 +81,8 @@ use utoipa::OpenApi;
         crate::benachrichtigung::BenachrichtigungStufe,
         crate::benachrichtigung::BenachrichtigungVerlauf,
         crate::routes::benachrichtigung::GelesenEingabe,
+        crate::uebernahme::UebernahmeAnzeige,
+        crate::uebernahme::UebernahmeBezugTyp,
         crate::benachrichtigung::vorgabe::BenachrichtigungVorgaben,
         crate::benachrichtigung::vorgabe::BenachrichtigungVorgabeArt,
         crate::benachrichtigung::vorgabe::VorgabeFunktion,

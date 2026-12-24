@@ -278,11 +278,11 @@ ohne Funktion „ohne Stelle“. Recht: Schreibrecht am Modul des Bezugs, sonst 
 Jeder Schritt schreibt einen ETB-Eintrag in derselben Transaktion („S3 übernimmt Auftrag 6“, nur Nummern) und
 sendet das vorhandene Live-Ereignis des Bezugs, kein neues.
 
-- [ ] Tests: `der_erste_gewinnt` (zwei parallele POST: einmal 201, einmal 409 mit „S3“ und Uhrzeit, ein
+- [x] Tests: `der_erste_gewinnt` (zwei parallele POST: einmal 201, einmal 409 mit „S3“ und Uhrzeit, ein
   ETB-Eintrag); `verlaengern_nur_15_30_60`; `ohne_leserecht_fehlt_der_eintrag`; `ohne_schreibrecht_403`;
   `meldung_traegt_den_bearbeiter_mit` (F6, auch beim Zurückgeben); `alte_zuweisung_beendet_die_uebernahme`;
   `spiegel_lehnt_ab`; `schwaerzung_behaelt_nummern_und_zeiten`.
-- [ ] Rot, umsetzen nach dem Vorbild `src/material/bewegung.rs`, grün, `scripts/check-api-routen.sh`,
+- [x] Rot, umsetzen nach dem Vorbild `src/material/bewegung.rs`, grün, `scripts/check-api-routen.sh`,
   Codegen, Commit.
 
 ### Aufgabe 9: Gesehen, erledigt, ruft wieder

@@ -44,6 +44,7 @@ pub const GESPIEGELT: &[Gespiegelt] = &[
     g("erinnerung", K::Fuehrung),
     g("programmpunkt", K::Fuehrung),
     g("benachrichtigung_vorgabe", K::Fuehrung),
+    g("uebernahme", K::Fuehrung),
     // ETB
     g("etb_eintrag", K::Etb),
     g("etb_eintrag_einheit", K::Etb),
