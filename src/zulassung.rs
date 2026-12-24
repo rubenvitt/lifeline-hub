@@ -92,6 +92,9 @@ pub const OHNE_ZULASSUNGSGRENZE: &[(&str, &str)] = &[
     ("GET", "/api/live"),
     // Live-Strom eines Helfergeräts (ADR-0176), dieselbe SSE-Dauerverbindung mit derselben Grenze.
     ("GET", "/api/helper-devices/me/live"),
+    // Strom des Dauerdiensts der Android-App (LLH-2633), dieselbe SSE-Dauerverbindung mit
+    // derselben Grenze.
+    ("GET", "/api/android-push/live"),
     // Admin-Download der gesamten DB: VACUUM INTO + 64-KiB-Chunk-Stream. Dauer skaliert mit
     // DB-Größe und Leitung des Clients. Eigene Sperre für einen Lauf und Leerlauf-Frist je Chunk
     // in `routes::backup` (LFH-926).

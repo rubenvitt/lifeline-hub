@@ -833,6 +833,17 @@ export interface components {
             nur_meldungen_hinweis?: string | null;
             zugaenge: components["schemas"]["AnbindungAnzeige"][];
         };
+        /** @description Stand der Android-Meldungen für dieses Gerät. */
+        AndroidPushStand: {
+            /** @description Die Anmeldung hängt an der Sitzung dieser Anfrage; nur dann nimmt ein Logout sie mit. */
+            an_dieser_sitzung: boolean;
+            /** @description Dieses Gerät ist für den angemeldeten Nutzer angemeldet. */
+            angemeldet: boolean;
+            /** @description Die Anmeldung zeigt Absender und Wortlaut; ohne Anmeldung `false`. */
+            inhalt: boolean;
+            /** @description Die stummen Eingangsarten dieses Geräts, in Katalogreihenfolge; ohne Anmeldung leer. */
+            stumm: components["schemas"]["BenachrichtigungArt"][];
+        };
         /**
          * @description Öffentliche Darstellung eines Anhangs — ohne die Bytes (`daten`), die nur
          *     über den Download-Endpoint ausgeliefert werden.

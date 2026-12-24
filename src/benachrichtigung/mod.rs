@@ -1068,6 +1068,9 @@ pub fn zustellen(
     art: BenachrichtigungArt,
     ereignisse: &[(i64, BenachrichtigungEreignis)],
 ) {
+    // Dieselben Ereignisse an die Dauerdienste der Android-App (LLH-2633): neue und quittierte;
+    // Filter und Text bildet der Strom je Gerät.
+    live.android_push().verteilen(ereignisse);
     let nutzlast = |e: &BenachrichtigungEreignis| {
         debug_assert!(e.einsatz_id == einsatz_id && e.art == art);
         serde_json::to_string(e).expect("Nutzlast serialisierbar")

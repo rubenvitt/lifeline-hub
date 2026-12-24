@@ -4907,13 +4907,21 @@ mod tests {
     /// GUARD 5 sieht keine Verweise ohne deklarierten FK (polymorphe `objekt_typ`/`objekt_id`) und
     /// keine `_fts`-Tabellen. Ein Eintrag ohne Querkante gilt selbst als Verstoß
     /// (`guard5_allowlist_hat_keine_toten_eintraege`).
-    const FREMDKANTEN_ALLOWLIST: &[(&str, &str, &str)] = &[(
-        "ios_push_anmeldung",
-        "session_token_hash",
-        "Die Anmeldung hängt an Konto und Gerät, nicht am Einsatz; der Sitzungsbezug ist nur \
+    const FREMDKANTEN_ALLOWLIST: &[(&str, &str, &str)] = &[
+        (
+            "ios_push_anmeldung",
+            "session_token_hash",
+            "Die Anmeldung hängt an Konto und Gerät, nicht am Einsatz; der Sitzungsbezug ist nur \
          der Weg zum Abmelden und fällt mit der Sitzung auf NULL (ON DELETE SET NULL). Ein \
          Gerätekonto bekommt nie eine Anmeldung, im Einsatz-Scope liegt keine Zeile.",
-    )];
+        ),
+        (
+            "android_push_anmeldung",
+            "session_token_hash",
+            "Wie ios_push_anmeldung (LLH-2633): Anmeldung je Konto und Gerät, nicht am Einsatz; \
+         der Sitzungsbezug ist nur der Weg zum Abmelden und fällt mit der Sitzung auf NULL.",
+        ),
+    ];
 
     /// Eine FK-Kante aus einer Tabelle außerhalb von S auf eine Tabelle in S.
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

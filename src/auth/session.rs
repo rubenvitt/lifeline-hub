@@ -344,13 +344,14 @@ pub async fn loeschen(pool: &SqlitePool, token: &str) -> Result<Option<String>, 
     Ok(kennung.flatten())
 }
 
-/// Logout: die iOS-Anmeldungen dieser Sitzung (LLH-2040) und die Sitzung selbst, in einer
+/// Logout: die iOS- und Android-Anmeldungen dieser Sitzung (LLH-2040, LLH-2633) und die Sitzung selbst, in einer
 /// Transaktion. Getrennt könnte ein `PUT /api/ios-push/registration` derselben Sitzung dazwischen
 /// das Gerät neu anmelden, und die Sitzung zu löschen setzte dann nur `session_token_hash` auf
 /// NULL (Review M6). Liefert die Kennung der Sitzung wie [`loeschen`].
 pub async fn abmelden(pool: &SqlitePool, token: &str) -> Result<Option<String>, AppError> {
     let mut tx = pool.begin().await?;
     crate::ios_push::repo::loeschen_fuer_sitzungen(&mut tx, &[hash_token(token)]).await?;
+    crate::android_push::repo::loeschen_fuer_sitzungen(&mut tx, &[hash_token(token)]).await?;
     let kennung: Option<Option<String>> =
         sqlx::query_scalar("DELETE FROM session WHERE token_hash = ? RETURNING kennung")
             .bind(hash_token(token))
@@ -362,7 +363,7 @@ pub async fn abmelden(pool: &SqlitePool, token: &str) -> Result<Option<String>, 
 
 /// Löscht alle Sessions eines Benutzers AUSSER der zum übergebenen Token (Passwortwechsel,
 /// LFH-471) und liefert ihre Kennungen. Läuft auf dem Executor des Aufrufers, damit der Wechsel
-/// mit dem neuen Hash in einer Transaktion steht. Die iOS-Anmeldungen gehen mit, außer denen der
+/// mit dem neuen Hash in einer Transaktion steht. Die iOS- und Android-Anmeldungen gehen mit, außer denen der
 /// eigenen Sitzung, auch die ohne Sitzung (LLH-2321, wie „Alle anderen beenden“): sonst pushte
 /// ein verlorenes Gerät weiter.
 pub async fn andere_loeschen(
@@ -372,6 +373,12 @@ pub async fn andere_loeschen(
 ) -> Result<Vec<String>, AppError> {
     let eigener_hash = hash_token(eigener_token);
     crate::ios_push::repo::loeschen_fuer_benutzer_ausser(
+        &mut *conn,
+        benutzer_id,
+        Some(eigener_hash.as_str()),
+    )
+    .await?;
+    crate::android_push::repo::loeschen_fuer_benutzer_ausser(
         &mut *conn,
         benutzer_id,
         Some(eigener_hash.as_str()),
@@ -387,7 +394,7 @@ pub async fn andere_loeschen(
     Ok(kennungen.into_iter().flatten().collect())
 }
 
-/// Löscht ALLE Sessions eines Benutzers und alle seine iOS-Anmeldungen, auch die ohne Sitzung
+/// Löscht ALLE Sessions eines Benutzers und alle seine iOS- und Android-Anmeldungen, auch die ohne Sitzung
 /// (LLH-2321: sonst pushte ein verlorenes iPhone nach Einmalpasswort oder Zweitfaktor-Reset
 /// weiter). Die eine Stelle für jeden Weg, der alle Sitzungen einer Person beendet; läuft auf dem
 /// Executor des Aufrufers, also in dessen Transaktion. Liefert die Kennungen der Sitzungen für
@@ -397,6 +404,7 @@ pub async fn alle_loeschen(
     benutzer_id: i64,
 ) -> Result<Vec<String>, AppError> {
     crate::ios_push::repo::loeschen_fuer_benutzer(&mut *conn, benutzer_id).await?;
+    crate::android_push::repo::loeschen_fuer_benutzer(&mut *conn, benutzer_id).await?;
     let kennungen: Vec<Option<String>> =
         sqlx::query_scalar("DELETE FROM session WHERE benutzer_id = ? RETURNING kennung")
             .bind(benutzer_id)
@@ -508,6 +516,7 @@ pub async fn beenden_tx(
             .fetch_all(&mut *conn)
             .await?;
             crate::ios_push::repo::loeschen_fuer_sitzungen(&mut *conn, &hashes).await?;
+            crate::android_push::repo::loeschen_fuer_sitzungen(&mut *conn, &hashes).await?;
             let sql = format!("DELETE FROM session WHERE {bedingung} AND kennung = ? {rueckgabe}");
             sqlx::query_as::<_, BeendeteSitzung>(sqlx::AssertSqlSafe(sql))
                 .bind(benutzer_id)
@@ -530,6 +539,12 @@ pub async fn beenden_tx(
                 None => None,
             };
             crate::ios_push::repo::loeschen_fuer_benutzer_ausser(
+                &mut *conn,
+                benutzer_id,
+                behalten.as_deref(),
+            )
+            .await?;
+            crate::android_push::repo::loeschen_fuer_benutzer_ausser(
                 &mut *conn,
                 benutzer_id,
                 behalten.as_deref(),

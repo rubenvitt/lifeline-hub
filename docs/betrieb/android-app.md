@@ -184,6 +184,35 @@ Link von außen bewirkt nichts. Wer den Tab schließt, landet wieder auf der Anm
 - **Haptik:** beim Speichern einer Erfassung, bei einem eingehenden Alarm und beim Wechsel eines
   Segments, nur mit eingeschaltetem Schalter und Vibrationsmotor.
 
+## Meldungen bei geschlossener App
+
+Seit LLH-2633 ([ADR-0197](../architektur/entscheidungen/ADR-0197-die-android-app-empfaengt-meldungen-bei-geschlossener-app-ueber-einen-dauerdienst-je-server.md))
+meldet die App auch, wenn sie geschlossen ist, ohne Google-Dienste und ohne Relais: wie die
+Helfer-App hält ein **Dauerdienst** je Server eine Verbindung zum Server.
+
+- **Einschalten:** in der Oberfläche unter Benachrichtigungen der Schalter „Auch bei geschlossener
+  App“, je Server und je Person. Android fragt dabei nach der Erlaubnis für Mitteilungen.
+  „Mit Absender und Wortlaut“ gilt wie bei iOS; ohne zeigt die Mitteilung nur Art und Titel.
+- **Was kommt:** dasselbe wie in der offenen App: Stilles nie, eine unter „Stumm auf diesem
+  Gerät“ gewählte Art nie, ein Alarm immer (Kanal „Lifeline Alarme“, sonst „Lifeline Meldungen“).
+  Quittiert jemand, verschwindet die Mitteilung. Ein Tipp öffnet den Server an der Meldung. Ist
+  die App mit diesem Server im Vordergrund, meldet nur die Oberfläche.
+- **Daueranzeige:** Solange der Dienst läuft, steht eine ruhige Mitteilung „Lifeline empfängt
+  Meldungen“ (Kanal „Lifeline Dienst“, ohne Ton). Android verlangt sie für den Dienst.
+- **Nach Neustart oder Update** startet der Dienst von selbst, wenn der Schalter an ist.
+- **Akku-Optimierung:** Manche Hersteller beenden Apps trotzdem. Ist die App optimiert, zeigt der
+  Schalter „Akku-Optimierung kann Meldungen verzögern“ mit dem Knopf „Akku-Einstellungen“; dort
+  Lifeline auf „Nicht optimiert“ (Samsung: „Nicht eingeschränkt“) stellen.
+- **Ausschalten** mit dem Schalter; Logout, Abmelden aller Sitzungen, Deaktivieren des Kontos und
+  Entfernen des Servers aus der App beenden die Anmeldung ebenso.
+- **Ohne Netz** verbindet der Dienst neu (nach 1, 3, 10, 30, 60, dann alle 120 Sekunden, sofort
+  bei neuem Netz) und holt die offenen Meldungen seit der letzten nach.
+- **Mehrere Server:** jeder Server mit Schalter an meldet selbst. Wer am Hub und am ELW dasselbe
+  Konto hat und an beiden einschaltet, kann eine Meldung doppelt sehen.
+
+Gerät und Server tauschen dafür eine Kennung und ein Geheimnis je Server aus. Das Geheimnis liegt
+verschlüsselt im Android Keystore, am Server nur als Hash und nicht im Backup.
+
 ## Daten auf dem Gerät
 
 Die App hat keine eigene Datenbank. Was sie offline vorhält, liegt im WebView-Profil des
@@ -309,9 +338,9 @@ vergleichen. Danach den Handstart mit dem letzten Alpha-Tag auslösen.
 
 ## Grenzen
 
-- **Kein Alarm bei geschlossener App:** Web Push gibt es im Android-WebView nicht, FCM ist nicht
-  gebaut. Meldungen kommen nur, solange die App läuft; wer auf Alarme angewiesen ist, lässt sie
-  offen oder nutzt zusätzlich Browser bzw. Desktop-App mit Web Push.
+- **Meldungen bei geschlossener App nur mit Dauerdienst** (siehe oben): kein FCM, kein Web Push im
+  WebView. Beendet der Hersteller die App trotz Dienst, kommt bis zum nächsten Start nichts an;
+  dagegen hilft nur, die Akku-Optimierung auszuschalten. Auf echten Geräten noch nicht belegt.
 - **Kein Passkey im WebView:** Anmeldung über „Im Browser anmelden“.
 - **System-WebView muss aktuell sein** (siehe „Erste Installation“); ohne Profile lädt die App
   keine Oberfläche, statt die Daten zweier Server zu mischen.
@@ -375,6 +404,23 @@ Jeder Punkt mit Ergebnis an die Aufgabe LLH-1989.
   nicht „Server nicht erreichbar“.
 - [ ] Service Worker je Profil: nach einem Server-Update löst der neue Service Worker den alten
   ab (neue Version in „Über“ der Oberfläche), ohne dass die App neu installiert wird.
+
+**Meldungen bei geschlossener App (LLH-2633)**
+
+- [ ] Schalter „Auch bei geschlossener App“ an: Android fragt nach Mitteilungen; abgelehnt zeigt
+  der Schalter „In den Android-Einstellungen verweigert“, erlaubt steht die Daueranzeige
+  „Lifeline empfängt Meldungen“.
+- [ ] App wegwischen, zehn Minuten warten, von einem anderen Gerät eine Meldung und eine
+  Sofortmeldung an diese Person: beide kommen, die Sofortmeldung im Kanal „Lifeline Alarme“.
+- [ ] Bildschirm aus, Gerät eine Stunde liegen lassen (Doze): kommt die Meldung, wie spät?
+- [ ] Quittieren an einem anderen Gerät: die Mitteilung verschwindet.
+- [ ] Tipp auf die Mitteilung öffnet den richtigen Server an der Meldung, auch bei zwei Servern.
+- [ ] Neustart des Geräts und App-Update: Daueranzeige ist ohne Öffnen der App wieder da.
+- [ ] Flugmodus fünf Minuten, Meldung in der Zeit, Flugmodus aus: die Meldung kommt nach.
+- [ ] Akku-Optimierung an (Vorgabe): Hinweis am Schalter, Knopf führt in die Liste; Samsung
+  „Nicht verwendete Apps in den Standby-Modus versetzen“ beobachten.
+- [ ] Logout in der App: keine Mitteilungen mehr; erneut anmelden schaltet still wieder ein.
+- [ ] Akkuverbrauch über einen Dienst-Tag (Einstellungen → Akku) notieren.
 
 **Anmeldung, Druck, Meldung, Dateien**
 

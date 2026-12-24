@@ -256,6 +256,72 @@ class BrueckenbefehlTest {
         assertEquals(Brueckenantwort(2, "kaputt", Antwortwert.Null), b)
     }
 
+    @Test
+    fun `die Befehle des Dauerdiensts werden erkannt`() {
+        assertEquals(
+            Brueckenbefehl.Hintergrund(3, Hintergrundbefehl.ANMELDEN),
+            Bruecke.parse("""{"cmd":"background_register","id":3}"""),
+        )
+        for (b in Hintergrundbefehl.entries) {
+            assertEquals(Brueckenbefehl.Hintergrund(1, b), Bruecke.parse("""{"cmd":"${b.cmd}","id":1}"""))
+        }
+    }
+
+    @Test
+    fun `ein Objekt geht unverändert als wert an die Seite`() {
+        val json = Bruecke.replyJson(Brueckenantwort(4, null, Antwortwert.Objekt("""{"a":1}""")))
+        assertEquals("""{"id":4,"fehler":null,"wert":{"a":1}}""", json)
+    }
+
+    @Test
+    fun `die Anmeldung des Dauerdiensts verlangt die Freigabe`() = runBlocking {
+        val dienste = Dienste().apply {
+            freigabe = Meldungsfreigabe.VERWEIGERT
+            erteilt = false
+        }
+        val a = Brueckenausfuehrung.run(Brueckenbefehl.Hintergrund(1, Hintergrundbefehl.ANMELDEN), dienste)
+        assertEquals(Brueckenantwort(1, Brueckenausfuehrung.VERWEIGERT, Antwortwert.Null), a)
+        assertEquals(0, dienste.zugaenge)
+
+        dienste.freigabe = Meldungsfreigabe.ERLAUBT
+        val b = Brueckenausfuehrung.run(Brueckenbefehl.Hintergrund(2, Hintergrundbefehl.ANMELDEN), dienste)
+        assertEquals(
+            Brueckenantwort(2, null, Antwortwert.Objekt("""{"registration_id":"k","secret":"g"}""")),
+            b,
+        )
+    }
+
+    @Test
+    fun `Stand fragt nie nach der Freigabe, Start und Abmelden laufen durch`() = runBlocking {
+        val dienste = Dienste().apply { freigabe = Meldungsfreigabe.OFFEN }
+        val stand = Brueckenausfuehrung.run(Brueckenbefehl.Hintergrund(1, Hintergrundbefehl.STAND), dienste)
+        assertEquals(
+            Antwortwert.Objekt("""{"permission":"undetermined","active":false,"battery_optimized":false}"""),
+            stand!!.wert,
+        )
+        assertEquals(0, dienste.anfragen)
+        Brueckenausfuehrung.run(Brueckenbefehl.Hintergrund(2, Hintergrundbefehl.STARTEN), dienste)
+        Brueckenausfuehrung.run(Brueckenbefehl.Hintergrund(3, Hintergrundbefehl.ABMELDEN), dienste)
+        Brueckenausfuehrung.run(Brueckenbefehl.Hintergrund(4, Hintergrundbefehl.AKKU), dienste)
+        assertEquals(listOf("starten", "abmelden", "akku"), dienste.hintergrund)
+    }
+
+    @Test
+    fun `eine Hülle ohne Dauerdienst lehnt mit unavailable ab`() = runBlocking {
+        val ohne = object : Huellendienste {
+            override val isHaptikEnabled = false
+            override fun play(feedback: Haptik.Feedback) = Unit
+            override suspend fun loadMeldungsfreigabe() = Meldungsfreigabe.ERLAUBT
+            override suspend fun requestMeldungsfreigabe() = true
+            override suspend fun showNotification(title: String, body: String?) = Unit
+            override suspend fun print() = false
+            override fun startAnmeldung() = Unit
+            override suspend fun saveDownload(name: String, bytes: ByteArray) = Unit
+        }
+        val a = Brueckenausfuehrung.run(Brueckenbefehl.Hintergrund(5, Hintergrundbefehl.STARTEN), ohne)
+        assertEquals(Brueckenantwort(5, HINTERGRUND_FEHLT, Antwortwert.Null), a)
+    }
+
     private class Dienste : Huellendienste {
         override var isHaptikEnabled = true
         var freigabe = Meldungsfreigabe.ERLAUBT
@@ -268,6 +334,25 @@ class BrueckenbefehlTest {
         var drucke = 0
         var anmeldungen = 0
         val downloads = mutableListOf<Pair<String, ByteArray>>()
+        var zugaenge = 0
+        val hintergrund = mutableListOf<String>()
+
+        override suspend fun hintergrundZugang(): Hintergrundzugang {
+            zugaenge += 1
+            return Hintergrundzugang("k", "g")
+        }
+
+        override suspend fun hintergrundStarten() {
+            hintergrund += "starten"
+        }
+
+        override suspend fun hintergrundAbmelden() {
+            hintergrund += "abmelden"
+        }
+
+        override fun oeffneAkkuEinstellungen() {
+            hintergrund += "akku"
+        }
 
         override fun play(feedback: Haptik.Feedback) {
             gespielt += feedback

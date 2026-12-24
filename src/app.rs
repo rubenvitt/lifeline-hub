@@ -651,6 +651,19 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::ios_push::abmelden_mit_nachweis)
                 .layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
         )
+        // Android-Meldungen bei geschlossener App (LLH-2633): `unregister` und `live` sind
+        // öffentlich (kein `CurrentUser`); das Gerät weist sich mit seinem Geheimnis aus.
+        .route("/api/android-push", get(routes::android_push::stand))
+        .route(
+            "/api/android-push/registration",
+            put(routes::android_push::anmelden).delete(routes::android_push::abmelden),
+        )
+        .route(
+            "/api/android-push/unregister",
+            post(routes::android_push::abmelden_mit_geheimnis)
+                .layer(DefaultBodyLimit::max(AUTH_CODE_BODY_MAX)),
+        )
+        .route("/api/android-push/live", get(routes::android_push::live))
         .route("/api/incidents", get(routes::einsatz::liste))
         .route("/api/incidents", post(routes::einsatz::anlegen))
         .route(

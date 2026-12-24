@@ -6,6 +6,8 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+#[path = "../android_push.rs"]
+mod android_push;
 #[path = "../benachrichtigung.rs"]
 mod benachrichtigung;
 #[path = "../benachrichtigung_alarme.rs"]
