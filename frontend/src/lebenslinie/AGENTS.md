@@ -9,11 +9,14 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Wurzel `ll`:** Eine Fläche trägt `class="ll"`, `data-licht="tag|daemmerung|nacht"` und
   `data-hand="maus|hand|handschuh"` am selben Element. Einen Vorgabewert gibt es nicht. Was außerhalb
   der Wurzel in den Baum kommt (Portal), braucht alle drei selbst.
+- **Der Outlet alter Seiten liegt nicht innerhalb von `.ll`:** `.ll` vererbt Farbe und Schrift, und
+  eine alte Seite darin sähe anders aus als heute (ADR-0195). Der Rahmen setzt die Wurzel an seine
+  eigenen Teile und an neue Seiten.
 - **Eine Quelle:** Farben, Schriftstufen und Maße stehen nur in `grund.css`. Ein neuer Farbwert
   gehört in alle drei Lichter, und seine Paarung aus Schrift und Grund in die Tabelle von
   `kontrast.test.ts`.
-- **Keine Regel für Kindelemente in `grund.css`:** Alte Seiten liegen im neuen Rahmen und behalten
-  ihre Größen. Ein Zurücksetzen (`box-sizing`, Schrift in Tasten) steht im CSS des Bausteins.
+- **Keine Regel für Kindelemente in `grund.css`:** Alte Teile im neuen Rahmen (Suche, Benutzermenü)
+  behalten ihre Größen. Ein Zurücksetzen (`box-sizing`, Schrift in Tasten) steht im CSS des Bausteins.
 - **CSS eines Bausteins** liegt neben ihm, Klassen mit dem Präfix `ll-`, ohne eigene Farbe und ohne
   Schriftgröße in px: Farbe über `var(--ll-*)`, Schrift über `var(--ll-t1)` bis `var(--ll-t5)`,
   Kennungen in `var(--ll-schrift-kennung)`.
@@ -29,6 +32,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Fremde Änderung an einer `Angabe`:** `onUebernehmen` schickt den gesehenen Wert mit. Bei 409
   `veraltet` liest der Aufrufer den Stand frisch und lehnt mit `AngabeKonflikt` ab; ein anderer
   Fehler geht unverändert weiter.
+- **Höchstens eine gefüllte Taste:** Unter mehreren begonnenen `Angabe`n ist nur die zuletzt getippte
+  gefüllt (`letzteEingabe.ts`), und im Fuß der `Akte` tritt die Haupttaste dann zurück. Ein neuer
+  Baustein mit eigener Eingabe meldet sich dort an.
 - **Esc gehört der innersten Fläche:** `Angabe`, `Rueckfrage` und `Menue` halten es mit
   `stopPropagation` an, sonst schlösse es auch die `Akte`. Eine `Akte` bekommt je Ding einen eigenen
   `key`, damit der Fokus zum richtigen Auslöser zurückkehrt.

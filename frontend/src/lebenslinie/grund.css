@@ -6,8 +6,8 @@
    Die Fläche trägt `class="ll"` und BEIDE Attribute `data-licht` und `data-hand` am selben
    Element. Ohne sie gibt es weder Farbe noch Maß, einen stillen Vorgabewert gibt es nicht.
 
-   Hier steht keine Regel für Kindelemente: Alte Seiten liegen im neuen Rahmen und behalten ihre
-   Größen. Was ein Baustein braucht, steht in seinem CSS. */
+   Hier steht keine Regel für Kindelemente: Alte Teile im neuen Rahmen (Suche, Benutzermenü)
+   behalten ihre Größen. Was ein Baustein braucht, steht in seinem CSS. */
 
 /* 1 Drei Lichter. Neutrales Grau. Blau heißt bedienbar oder gewählt, Rot und Gelb gehören der
    Lage. `rotf` ist die rote Fläche, `auf…` die Schrift auf einer Fläche, `…text` die Schrift auf
