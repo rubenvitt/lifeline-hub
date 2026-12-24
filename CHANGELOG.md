@@ -1,3 +1,11 @@
+## [1.0.0-alpha.259](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.258...v1.0.0-alpha.259) (2026-12-24)
+
+### Betrieb und Installation
+
+- **Neues Signaturverfahren für Updates:** Die Update-Prüfung der Anwendung unterstützt jetzt SLH-DSA (Minisign 2), ein Signaturverfahren für die Zeit nach heutigen Verfahren. Sobald im Programm ein SLH-DSA-Schlüssel hinterlegt ist, werden Updates dagegen geprüft.
+- **Zwischen-Release:** Solange kein SLH-DSA-Schlüssel hinterlegt ist, prüft die Anwendung Updates wie bisher mit dem Ed25519-Schlüssel. Dieses Release dient als Zwischenschritt für die Umstellung.
+- **Signierung der Release-Dateien:** Die Update-Pakete können nun mit SLH-DSA signiert werden. Ein vorhandener Ed25519-Schlüssel signiert weiterhin wie bisher.
+
 ## [1.0.0-alpha.258](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.257...v1.0.0-alpha.258) (2026-12-24)
 
 ### Wichtige Änderungen
