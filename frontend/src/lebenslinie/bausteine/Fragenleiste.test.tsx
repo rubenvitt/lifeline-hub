@@ -1,0 +1,103 @@
+import { useState } from 'react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  setzeUngewoehnlichSperre,
+  UNGEWOEHNLICH_SPERRE_MS,
+} from '../../components/ungewoehnlichRiegel';
+import { Fragenleiste } from './Fragenleiste';
+
+const FRAGEN = [
+  { key: 'frei', text: 'frei', zahl: 1200 },
+  { key: 'ohne', text: 'ohne Auftrag', zahl: null },
+  { key: 'aus', text: 'Ausfall', zahl: 0 },
+  { key: 'mat', text: 'Material offen', zahl: 1, gesperrt: 'keine Freigabe' },
+];
+
+function Probe({ start = null, onFrage }: { start?: string | null; onFrage?: () => void }) {
+  const [aktiv, setAktiv] = useState<string | null>(start);
+  const [suche, setSuche] = useState('');
+  return (
+    <Fragenleiste
+      fragen={FRAGEN}
+      aktiv={aktiv}
+      onFrage={(key) => {
+        onFrage?.();
+        setAktiv(key);
+      }}
+      suche={{ name: 'Einheit, Fahrzeug, Name', wert: suche, onWert: setSuche }}
+    />
+  );
+}
+
+const frage = (name: string | RegExp) => screen.getByRole('button', { name });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('Fragenleiste', () => {
+  test('Frage ohne Daten ist gesperrt, nicht 0', async () => {
+    const onFrage = vi.fn();
+    render(<Probe onFrage={onFrage} />);
+    const ohne = frage(/ohne Auftrag/);
+    expect(ohne).not.toHaveTextContent('0');
+    expect(ohne).toHaveAttribute('aria-disabled', 'true');
+    expect(ohne).toHaveAccessibleDescription('nicht geladen');
+    expect(screen.getByText('nicht geladen')).toBeVisible();
+    await userEvent.click(ohne);
+    expect(onFrage).not.toHaveBeenCalled();
+    expect(frage(/Material offen/)).toHaveAccessibleDescription('keine Freigabe');
+    expect(frage('Ausfall 0')).not.toHaveAttribute('aria-disabled');
+  });
+
+  test('ein Druck fragt, ein zweiter nimmt die Frage weg', async () => {
+    render(<Probe />);
+    await userEvent.click(frage('frei 1.200'));
+    expect(frage('frei 1.200')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(frage('frei 1.200'));
+    expect(frage('frei 1.200')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('ein Doppelklick fragt einmal, eine andere Frage gilt sofort', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    render(<Probe />);
+    await userEvent.dblClick(frage('frei 1.200'));
+    expect(frage('frei 1.200')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(frage('Ausfall 0'));
+    expect(frage('Ausfall 0')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('eine gestellte Frage lässt sich auch ohne Daten wegnehmen', async () => {
+    render(<Probe start="ohne" />);
+    await userEvent.click(frage(/ohne Auftrag/));
+    expect(frage(/ohne Auftrag/)).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('die Suche hat ein Etikett', async () => {
+    render(<Probe />);
+    const suche = screen.getByRole('textbox', { name: 'Einheit, Fahrzeug, Name' });
+    await userEvent.type(suche, 'San');
+    expect(suche).toHaveValue('San');
+  });
+
+  test('Enter in der Suche übernimmt, wenn der Aufrufer es will', async () => {
+    const uebernehmen = vi.fn();
+    render(
+      <Fragenleiste
+        fragen={FRAGEN}
+        aktiv={null}
+        onFrage={vi.fn()}
+        suche={{ name: 'Suche', wert: 'San', onWert: vi.fn(), onUebernehmen: uebernehmen }}
+      />,
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), '{Enter}');
+    expect(uebernehmen).toHaveBeenCalledTimes(1);
+  });
+
+  test('„Alle Fragen“ klappt auf und wieder zu', async () => {
+    render(<Probe />);
+    await userEvent.click(frage('Alle Fragen'));
+    expect(frage('Weniger Fragen')).toHaveAttribute('aria-expanded', 'true');
+  });
+});

@@ -1,0 +1,23 @@
+/* Quittung (Regel 17): eine Zeile an einer Stelle unten, nie über der Seite. */
+.ll-quittung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+  min-width: 0;
+  min-height: var(--ll-ziel);
+}
+
+.ll-quittung[data-leer] {
+  display: contents;
+}
+
+.ll-quittung-text {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ll-quittung-text:first-child {
+  flex: 1 1 auto;
+}

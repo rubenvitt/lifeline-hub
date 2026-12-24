@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Lebenslinie Design System</title>
+<meta name="claude:search" content="Entwurf für ein neues Design System der Einsatzführung Lifeline Hub. Oben ein bedienbarer Prototyp mit allen Modulen, Verwaltung, gekoppelten Geräten und Lagemonitor in drei Lichtstufen, mit Maus, Finger und Handschuh, dazu der Vergleich mit heute. Darunter Verzeichnis aller Ansichten, Regeln, Seitenformen, Farben, Schrift, Umstellung und offene Entscheidungen. Neutrales Grau, harte Kanten, Tabellen, Blau nur für Bedienbares, ein Zeitlineal am unteren Rand.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="app.css"><link rel="stylesheet" href="seite.css"></head>
+<body class="sys h-maus l-tag">
+<header class="auf"><div class="band">
+<h1>Lebenslinie</h1>
+<p>Design System für Lifeline Hub, Entwurf für alle 49 Ansichten. Das Aussehen folgt der heutigen App: neutrales Grau, harte Kanten, Tabellen. Neu sind Aufbau und Bedienung. Der Prototyp lässt sich bedienen.</p>
+<div class="steuer" role="group" aria-label="Prototyp einstellen">
+<div class="wahl" role="group" aria-label="Gerät"><button data-steuer="geraet:wagen">Führungswagen</button><button data-steuer="geraet:tablet">Tablet, Handschuh</button><button data-steuer="geraet:handy">Handy</button><button data-steuer="geraet:wand">Lagemonitor</button></div>
+<div class="wahl" role="group" aria-label="Licht"><button data-steuer="licht:tag">Tag</button><button data-steuer="licht:daemmerung">Dämmerung</button><button data-steuer="licht:nacht">Nacht</button></div>
+<div class="reihe rechtsb"><button class="taste" data-steuer="netz">Ohne Netz</button><button class="taste vgl" data-steuer="vergleich">Heute zeigen</button></div></div></div></header>
+<main>
+<section class="schau"><div class="halt"><div id="buehne"><div id="app"></div><img id="vorher" hidden alt=""></div></div><p class="klein" id="wo" aria-live="polite"></p></section>
+
+<section class="band" id="verzeichnis"><h2>Alle Ansichten</h2>
+<p class="vor">Ein Klick öffnet die Ansicht oben im Prototyp. Daneben steht ihre Seitenform.</p>
+<div class="verz" id="verz"></div></section>
+
+<section class="voll"><div class="band"><h2>Sechs Regeln</h2>
+<p class="vor">Heute halten rund 2.000 Zeilen Text und 88 Wächtertests die Gestaltung zusammen. Künftig trägt der Baustein die Regel. Übrig bleiben diese sechs Sätze und 33 kurze Schärfungen im Design-Dokument.</p>
+<ol class="regeln" id="regeln"></ol></div></section>
+
+<section class="band"><h2>Vierzehn Seitenformen</h2>
+<p class="vor">Zwischen einzelnem Baustein und ganzer Seite war bisher nichts vorgegeben, deshalb sah jede Seite anders aus. Jetzt entscheidet die Frage, die eine Ansicht beantwortet, über ihren Aufbau.</p>
+<div class="formen" id="formen"></div></section>
+
+<section class="voll"><div class="band" id="befund"><h2>Was heute bricht</h2>
+<p class="vor">Geprüft am Code, an der laufenden App und an der Aufgabenhistorie.</p>
+<div class="befunde" id="befunde"></div></div></section>
+
+<section class="band"><h2>Ein Ding, vier Größen</h2>
+<p class="vor">Eine Einheit ist überall dieselbe: gleiches Zeichen, gleicher Name, gleiche Stelle für Stärke und Stand. Dasselbe gilt für Fahrzeug, Person, Auftrag, Meldung, Stelle und Schaden.</p>
+<div class="groessen" id="groessen"></div></section>
+
+<section class="band"><h2>Drei Lichter</h2>
+<p class="vor">Dämmerung ist die Vorgabe für den beleuchteten Führungsraum. Nacht senkt alles ab, auch Weiß und Rot. Tag ist für Fenster und Sonne. Sichtungsfarben und taktische Zeichen bleiben in jedem Licht gleich.</p>
+<div class="lichter" id="lichter"></div>
+<p class="klein" id="kontrast"></p></section>
+
+<section class="band"><h2>Eine Schrift, eine Ausnahme</h2>
+<div class="schrift"><div><p class="t5 fett" style="margin:0">Musterstadt <span class="kn">83-1</span></p><p class="t5 kn" style="margin:8px 0 0">R-010 O0 Il1</p></div>
+<div><p>DINish folgt der DIN 1451, der Schrift auf Schildern und Fahrzeugen. Eine Datei mit 36 KB ersetzt neun mit zusammen 165 KB.</p>
+<p>Nur Kennungen stehen in fester Breite, denn in DINish sehen 0 und O gleich aus. Am Funk wäre das ein Fehler. Dafür reicht ein Teilschnitt von JetBrains Mono mit 13 KB. Beide Schriften sind frei (OFL) und laufen ohne Netz.</p></div></div>
+<div class="stufen" id="stufen"></div></section>
+
+<section class="voll"><div class="band"><h2>Was sich an bisherigen Entscheidungen ändert</h2><div class="bleibt">
+<div><h3>Bleibt</h3><ul><li>Sichtungsfarben nach BBK, taktische Zeichen nach DV 102</li><li>Keine Personenakte ohne „Akte öffnen“, keine Namen im Tagebuch und auf der Wand</li><li>Tagebuch unveränderlich, Rücknahme durch zweiten Eintrag</li><li>Harte Ecken, neutrales Grau, Blau für Bedienung, Listen als Tabellen</li><li>72 px mit Handschuh, dazu jetzt 16 px Abstand</li><li>Vormerken ohne Netz, Übung immer erkennbar</li><li>Lesbarkeit: Text mindestens 7 : 1, nachts 5 : 1, Kanten 3 : 1</li></ul></div>
+<div><h3>Ändert sich</h3><ul><li>Navigation oben statt links, am Handy unten</li><li>Höchstens eine blaue Taste je Ansicht, Grün für „in Ordnung“ entfällt</li><li>Kein Fenster über der Seite; von 309 Stellen bleiben sechs</li><li>Eine Taste zeigt, was sie tut, statt „Speichern“ und „OK“</li><li>„Ich übernehme das“: Alarm, Meldung und offene Sache haben jemanden, oder sie rufen</li></ul></div></div></div></section>
+
+<section class="band"><h2>Der Weg dorthin</h2>
+<p class="vor">Das neue System entsteht neben dem alten, und jede Seite wandert einzeln und ganz. Der Wechsel für alle Seiten auf einmal ist am 17. November schon bei der Schrift gescheitert.</p>
+<ol class="weg-liste"><li><h3>Fundament</h3><p>Farben, Schrift, Maße in einer Datei, dazu die Bausteine der Kräfteseite. Niemand sieht einen Unterschied.</p></li>
+<li><h3>Rahmen und Kräfte</h3><p>Trägt es hier auf Führungswagen, Tablet mit Handschuh und Handy, trägt es überall. Wenn nicht, ist eine Seite verloren.</p></li>
+<li><h3>Überblick, Tagebuch, Betroffene</h3><p>Danach arbeitet eine Führungsstelle den ganzen Tag im Neuen. Vorher probieren es Leute aus der Bereitschaft.</p></li>
+<li><h3>Übrige Module, dann löschen</h3><p>Fertig ist es, wenn der alte Ordner leer ist.</p></li></ol></section>
+
+<section class="voll"><div class="band"><h2>Fünf Entscheidungen</h2>
+<p class="vor">Der Prototyp zeigt jeweils die Empfehlung.</p><div class="fragen3" id="entscheidung">
+<div><h3>Module zusammenlegen?</h3><p>Einheiten und Personal werden Kräfte, das FMS-Tableau eine Sicht der Fahrzeuge, Lagemeldungen eine Frage in den Meldungen, Erinnerungen Teil der Termine.</p><p><b>Empfehlung:</b> ja. Alte Adressen führen an den neuen Ort.</p></div>
+<div><h3>Rot und Gelb neu verteilen?</h3><p>Sprechwunsch wird rot, denn dort wartet jemand. Ein ausgefallenes Fahrzeug und eine unterbesetzte Schicht werden gelb.</p><p><b>Empfehlung:</b> ja.</p></div>
+<div><h3>„Ich übernehme das“ einführen?</h3><p>Der Erste gewinnt. Tut sich 15 Minuten nichts, ruft die Sache wieder. Dafür braucht der Server einen neuen Datensatz.</p><p><b>Empfehlung:</b> ja.</p></div>
+<div><h3>Freigegebenes ablösen?</h3><p>Das Sichtungsraster vom 3. Dezember, die Wettertabelle vom 4. Dezember und der Lageplan der Hilfsstelle als erste Sicht.</p><p><b>Empfehlung:</b> ja. Der Lageplan bleibt als zweite Sicht.</p></div>
+<div><h3>Sichten mit zwei Griffen?</h3><p>Erst die Kategorie, dann „R-009 auf SK I sichten“. Ein Griff wäre schneller, aber ein Fehlgriff geht sofort an andere.</p><p><b>Empfehlung:</b> zwei.</p></div>
+<div><h3>Was noch niemand geprüft hat</h3><p>Kein Mensch hat den Entwurf im Einsatz oder in einer Übung bedient. Farben sind gerechnet, nicht in Sonne oder dunklem Fahrzeug angesehen.</p></div></div></div></section>
+</main>
+<script src="proto/zeichen.js"></script><script src="proto/teile.js"></script><script src="proto/daten.js"></script><script src="proto/rahmen.js"></script><script src="proto/a-kern.js"></script><script src="proto/a-termine.js"></script><script src="proto/a-fuehrung.js"></script><script src="proto/a-fahrzeuge.js"></script><script src="proto/a-versorgung.js"></script><script src="proto/a-hilfe.js"></script><script src="proto/a-schaeden.js"></script><script src="proto/a-karte.js"></script><script src="proto/a-berichte.js"></script><script src="proto/a-funk.js"></script><script src="proto/a-verwaltung.js"></script><script src="seite.js"></script>
+</body></html>

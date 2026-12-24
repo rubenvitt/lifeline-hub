@@ -1,0 +1,77 @@
+/* Wahl (Regeln 6, 7 und 9): Mit der Maus stoßen die Möglichkeiten aneinander, mit Finger und
+   Handschuh halten sie den Abstand der Hand. */
+.ll-wahl {
+  display: grid;
+  gap: 0.3em;
+  align-content: start;
+  min-width: 0;
+}
+
+.ll-wahl-name {
+  font-weight: 600;
+}
+
+.ll-wahl-reihe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+}
+
+.ll[data-hand='maus'] .ll-wahl-reihe {
+  gap: calc(var(--ll-b) * 0.25) 0;
+}
+
+.ll-wahl-platz {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.6em;
+  max-width: 100%;
+}
+
+.ll[data-hand='maus'] .ll-wahl-platz + .ll-wahl-platz {
+  margin-inline-start: -1px;
+}
+
+.ll-wahl-taste {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-width: var(--ll-ziel);
+  max-width: 100%;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0.2em calc(var(--ll-b) * 0.8);
+  border: 1px solid var(--ll-rand);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ll-text);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ll-wahl-taste:active {
+  filter: brightness(1.25);
+}
+
+.ll-wahl-platz[data-gesperrt] {
+  margin-inline-end: 0.6em;
+  color: var(--ll-neben);
+}
+
+.ll-wahl-taste[aria-disabled='true'] {
+  color: inherit;
+  filter: none;
+  cursor: not-allowed;
+}
+
+.ll-wahl-taste[aria-disabled='true']:not([aria-checked='true']) {
+  padding-inline-end: 0;
+  border-color: transparent;
+  background: transparent;
+}

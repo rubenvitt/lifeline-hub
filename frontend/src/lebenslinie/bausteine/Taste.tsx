@@ -1,0 +1,77 @@
+import { useId, type ReactNode } from 'react';
+import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
+import { IconSchloss } from '../../icons';
+import './Taste.css';
+
+interface TasteProps {
+  /** Blau gefüllt. Höchstens eine zur Zeit (Regel 8). */
+  haupt?: boolean;
+  /** Der Grund der Sperre, sichtbar neben der Taste. */
+  gesperrt?: string;
+  /** Der Druck ist unterwegs: Breite und Beschriftung bleiben, weitere Drücke zählen nicht. */
+  laeuft?: boolean;
+  /** Tastenkürzel wie „N“ oder „Strg+Enter“. Nur die Anzeige; hören muss, wer die Taste setzt. */
+  kuerzel?: string;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+/** Schreibweise der Oberfläche → `aria-keyshortcuts`. */
+const ARIA_TASTEN: Readonly<Record<string, string>> = {
+  Strg: 'Control',
+  Umschalt: 'Shift',
+  Esc: 'Escape',
+};
+
+const ariaKuerzel = (kuerzel: string): string =>
+  kuerzel
+    .split('+')
+    .map((taste) => ARIA_TASTEN[taste] ?? taste)
+    .join('+');
+
+/**
+ * Taste: Verb, Ding, wenn nötig Ziel („R-009 auf SK I sichten“).
+ *
+ * Gesperrt und laufend bleibt sie derselbe Knopf mit `aria-disabled` statt `disabled`: So ist sie
+ * mit Tab erreichbar und verliert den Fokus nicht. Gegen Doppelklick und gehaltenes Enter steht der
+ * Riegel aus `components/`: Nach jedem Druck nimmt die Taste 400 ms nichts an.
+ */
+export function Taste({ haupt, gesperrt, laeuft, kuerzel, onClick, children }: TasteProps) {
+  const grundId = useId();
+  const riegel = useBestaetigungsRiegel();
+  const zustand = gesperrt ? 'gesperrt' : laeuft ? 'laeuft' : undefined;
+
+  const press = () => {
+    if (zustand || riegel.gesperrt()) return;
+    riegel.angefragt();
+    onClick();
+  };
+
+  return (
+    <span className="ll-taste-platz" data-zustand={zustand}>
+      <button
+        type="button"
+        className={haupt ? 'll-taste ll-taste-haupt' : 'll-taste'}
+        aria-disabled={zustand ? true : undefined}
+        aria-busy={zustand === 'laeuft' ? true : undefined}
+        aria-describedby={gesperrt ? grundId : undefined}
+        aria-description={zustand === 'laeuft' ? 'läuft' : undefined}
+        aria-keyshortcuts={kuerzel && !gesperrt ? ariaKuerzel(kuerzel) : undefined}
+        onClick={press}
+      >
+        {gesperrt && <IconSchloss />}
+        {children}
+        {kuerzel && !gesperrt && (
+          <kbd className="ll-taste-kuerzel" aria-hidden="true">
+            {kuerzel}
+          </kbd>
+        )}
+      </button>
+      {gesperrt && (
+        <span id={grundId} className="ll-taste-grund">
+          {gesperrt}
+        </span>
+      )}
+    </span>
+  );
+}

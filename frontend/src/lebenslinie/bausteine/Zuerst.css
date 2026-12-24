@@ -1,0 +1,101 @@
+/* Zuerst: höchstens drei Zeilen, in einer schmalen Fläche und mit Handschuh eine. Die Breite ist
+   die der Fläche, nicht des Bildschirms: Neben einer Akte ist auch am Rechner wenig Platz. */
+.ll-zuerst {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.ll-zuerst-titel {
+  margin: 0;
+  font-size: var(--ll-t2);
+  font-weight: 600;
+}
+
+.ll-zuerst-liste {
+  display: grid;
+  /* Die Taste nimmt höchstens die Hälfte: Ein langer Grund der Sperre bricht unter ihr um, statt
+     den Satz zu verdrängen. */
+  grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-zuerst-zeile {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: calc(var(--ll-b) * 0.8);
+  padding-block: calc(var(--ll-a) / 2);
+  border-block-end: 1px solid var(--ll-fuge);
+}
+
+.ll-zuerst-text {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ll-zuerst-seit {
+  color: var(--ll-neben);
+  font-weight: 400;
+}
+
+.ll-zuerst-taste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+}
+
+.ll-zuerst-rest {
+  margin-block-start: var(--ll-a);
+}
+
+.ll-zuerst-rest[data-nur-eng],
+.ll-zuerst-eng {
+  display: none;
+}
+
+/* Aufgeklappt braucht es den Weg zurück in jeder Breite. */
+.ll-zuerst[data-alle] .ll-zuerst-rest {
+  display: block;
+}
+
+.ll[data-hand='handschuh'] .ll-zuerst:not([data-alle]) .ll-zuerst-zeile:not(:first-child),
+.ll[data-hand='handschuh'] .ll-zuerst-weit {
+  display: none;
+}
+
+.ll[data-hand='handschuh'] .ll-zuerst-rest {
+  display: block;
+}
+
+.ll[data-hand='handschuh'] .ll-zuerst-eng {
+  display: inline;
+}
+
+@container (max-width: 559.98px) {
+  .ll-zuerst:not([data-alle]) .ll-zuerst-zeile:not(:first-child),
+  .ll-zuerst-weit {
+    display: none;
+  }
+
+  .ll-zuerst-rest[data-nur-eng] {
+    display: block;
+  }
+
+  .ll-zuerst-eng {
+    display: inline;
+  }
+
+  /* Stand und Satz oben, die Taste darunter. */
+  .ll-zuerst-liste {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .ll-zuerst-taste {
+    grid-column: 1 / -1;
+    margin-block-start: calc(var(--ll-a) / 2);
+  }
+}
