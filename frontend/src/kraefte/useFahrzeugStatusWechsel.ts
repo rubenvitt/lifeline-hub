@@ -138,7 +138,14 @@ export function useFahrzeugStatusWechsel(
       text: String,
     })
       .catch((e: unknown) => zeilen.melde(ef.id, e, 'Status nicht geändert'))
-      .finally(() => zaehle(ef.id, false));
+      .finally(() => {
+        zaehle(ef.id, false);
+        // `ladeFrisch` trägt nur die eigene Zeile ein und hebt damit das Veralten der Liste auf.
+        // Erst nach dem letzten Wechsel: ein Abruf davor löschte dessen optimistische Anzeige.
+        if (offen.current.length === 0) {
+          void qc.invalidateQueries({ queryKey: einsatzKeys.fahrzeuge(einsatzId) });
+        }
+      });
   };
 
   /** Anzeige am Auslöser: Wort und FMS-Anker wie in Liste und Tableau. */

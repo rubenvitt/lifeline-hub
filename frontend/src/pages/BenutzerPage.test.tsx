@@ -2029,6 +2029,32 @@ describe('Schalter „Neue Oberfläche in Übungen“', () => {
     await waitFor(() => expect(dialog).toHaveClass('ant-zoom-leave'));
   });
 
+  it('sperrt „Speichern“, solange er selbst schreibt: der Dialog schlösse sonst über seine Ablehnung', async () => {
+    const gesendet: unknown[] = [];
+    let schalterAntwortet!: () => void;
+    const offen = new Promise<void>((resolve) => (schalterAntwortet = resolve));
+    evaServer(gesendet);
+    server.use(
+      http.patch('/api/users/2', async ({ request }) => {
+        gesendet.push(await request.json());
+        await offen;
+        return HttpResponse.json({ error: 'Gerade nicht möglich' }, { status: 409 });
+      }),
+    );
+    seite();
+    const dialog = await oeffneDialog();
+    const speichern = within(dialog).getByRole('button', { name: 'Speichern' });
+    expect(speichern).toBeEnabled();
+    await userEvent.click(within(dialog).getByRole('switch', { name: NAME }));
+    await waitFor(() => expect(speichern).toBeDisabled());
+    // Die Eingabetaste im Feld ist derselbe Weg.
+    await userEvent.type(within(dialog).getByLabelText('Anzeigename'), '{Enter}');
+    schalterAntwortet();
+    expect(await within(dialog).findByText('Gerade nicht möglich')).toBeInTheDocument();
+    expect(speichern).toBeEnabled();
+    expect(gesendet).toEqual([{ neue_oberflaeche: true }]);
+  });
+
   it('bleibt beim Konto vom Hub bedienbar: der Wert gehört dieser Instanz', async () => {
     const gesendet: unknown[] = [];
     evaServer(gesendet);

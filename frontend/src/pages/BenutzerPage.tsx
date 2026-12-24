@@ -641,7 +641,8 @@ export default function BenutzerPage() {
         erfassenText="Speichern"
         // Konto vom Hub (LLH-1493): Name und Rollen sind hier nicht änderbar, ein „Speichern“
         // bekäme nur 409. Einmalpasswort und Schalter sind eigene Aktionen und bleiben.
-        gesperrt={kontoVomHub(zuBearbeiten)}
+        // Solange der Schalter schreibt, auch: „Speichern“ schlösse den Dialog über seine Ablehnung.
+        gesperrt={kontoVomHub(zuBearbeiten) || neueOberflaeche.isPending}
         laeuft={bearbeiten.isPending}
         // Sperrt jeden Ausweg, solange gespeichert oder ein Einmalpasswort vergeben wird (LFH-1121):
         // schlösse der Dialog vorher, ginge das schon gesetzte Passwort verloren. Die Fehler

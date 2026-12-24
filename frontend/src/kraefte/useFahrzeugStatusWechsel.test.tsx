@@ -237,6 +237,53 @@ describe('useFahrzeugStatusWechsel bei fremdem Statuswechsel', () => {
     expect(zeile(31).status_id).toBe(102);
   });
 
+  it('scheitert das Nachladen, steht der 409 an der Zeile und die Sperre ist frei', async () => {
+    const abgelehnt = veraltet();
+    vi.mocked(updateDisposition).mockRejectedValueOnce(abgelehnt);
+    vi.mocked(listeEinsatzFahrzeuge).mockRejectedValue(new TypeError('Failed to fetch'));
+    const { result, zeilen, zeile } = aufbau();
+    act(() => result.current.bedienungVon(zeile(30)).onWaehlen(107));
+    await waitFor(() =>
+      expect(zeilen.melde).toHaveBeenCalledWith(30, abgelehnt, 'Status nicht geändert'),
+    );
+    await waitFor(() => expect(result.current.bedienungVon(zeile(31)).gesperrt).toBe(false));
+    expect(result.current.bedienungVon(zeile(30)).laeuft).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    vi.mocked(updateDisposition).mockResolvedValueOnce(fahrzeug(31, 102) as never);
+    act(() => result.current.bedienungVon(zeile(31)).onWaehlen(102));
+    await waitFor(() => expect(updateDisposition).toHaveBeenCalledTimes(2));
+  });
+
+  it('nach der Entscheidung gilt die Liste als veraltet: das Nachladen übernahm nur die eigene Zeile', async () => {
+    const { client, result, zeile } = await fremderWechsel();
+    await screen.findByRole('dialog');
+    // Das Eintragen der frischen Zeile hebt das Veralten aus dem 409 auf.
+    expect(client.getQueryState(KEY)?.isInvalidated).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Verwerfen und neu laden' }));
+    await waitFor(() => expect(result.current.bedienungVon(zeile(30)).laeuft).toBe(false));
+    expect(client.getQueryState(KEY)?.isInvalidated).toBe(true);
+  });
+
+  it('solange ein zweites Fahrzeug wechselt, lädt das Ende des ersten die Liste nicht neu', async () => {
+    const { client, result, zeile } = await fremderWechsel();
+    await screen.findByRole('dialog');
+    let antworte: (f: EinsatzFahrzeug) => void = () => undefined;
+    vi.mocked(updateDisposition).mockImplementationOnce(
+      () => new Promise((r) => (antworte = r as (f: EinsatzFahrzeug) => void)),
+    );
+    act(() => void result.current.setzeStatus(fahrzeug(31, 104), 102, 104));
+    await waitFor(() => expect(zeile(31).status_id).toBe(102));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Verwerfen und neu laden' }));
+    await waitFor(() => expect(result.current.bedienungVon(zeile(30)).laeuft).toBe(false));
+    // Der Server antwortete sonst mit dem alten Status und löschte die optimistische Anzeige.
+    expect(client.getQueryState(KEY)?.isInvalidated).toBe(false);
+
+    await act(async () => antworte(fahrzeug(31, 102)));
+    await waitFor(() => expect(client.getQueryState(KEY)?.isInvalidated).toBe(true));
+  });
+
   it('der Status beim Öffnen des Menüs zählt, nicht der inzwischen angekommene', async () => {
     vi.mocked(updateDisposition).mockResolvedValue(fahrzeug(30, 107) as never);
     const { result } = aufbau();

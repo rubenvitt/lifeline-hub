@@ -460,6 +460,20 @@ describe('FmsTableau (LFH-642)', () => {
       await waitFor(() => expect(updateDisposition).toHaveBeenCalledTimes(3));
     });
 
+    it('solange die Rückfrage offen ist, bleibt der Fokus in ihr; Escape bringt ihn an den Auslöser', async () => {
+      const dialog = await bisZurRueckfrage();
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+      // Die Liste lädt nach dem 409 neu und zeichnet das Tableau neu: kein Griff nach dem Fokus.
+      await waitFor(() =>
+        expect(within(ausloeser('Florian 1')).getByText('4')).toBeInTheDocument(),
+      );
+      expect(dialog.contains(document.activeElement)).toBe(true);
+
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(ausloeser('Florian 1')).toHaveFocus());
+      expect(updateDisposition).toHaveBeenCalledTimes(1);
+    });
+
     it('nach „Verwerfen und neu laden“ steht der Fokus wieder am Auslöser', async () => {
       await bisZurRueckfrage();
       await userEvent.click(screen.getByRole('button', { name: 'Verwerfen und neu laden' }));

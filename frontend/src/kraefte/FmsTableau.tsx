@@ -82,6 +82,11 @@ export interface FmsTableauProps {
 
 const KACHEL = 'fms-kachel';
 const OVERLAY = '.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown';
+/**
+ * Die Rückfrage aus `components/useFeldKonflikt` ist ein `modal.confirm` von antd; an ihr selbst
+ * hängt keine eigene Kennung. Annahme: antd behält diese Klasse (Präfix `ant`), und am Ende eines
+ * Wechsels ist keine andere Bestätigung offen, sonst verlöre sie hier den Fokus.
+ */
 const RUECKFRAGE = '.ant-modal-confirm';
 const ZIFFER_HINWEIS = 'fms-tableau-ziffer';
 
