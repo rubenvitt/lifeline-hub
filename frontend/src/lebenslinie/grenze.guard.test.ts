@@ -18,22 +18,29 @@ import { lineOf, parseSource, staticText, walk, type AstNode } from '../lib/sour
  * Grenze zu `antd` hält zusätzlich oxlint (`.oxlintrc.json`).
  */
 
-/** Alte Teile, die der neue Ordner vorerst mitbenutzt. Die Liste wird nur begründet länger. */
-const UEBERGANG: readonly { pfad: string; grund: string }[] = [
+/**
+ * Alte Teile, die der neue Ordner vorerst mitbenutzt, je Modul nur mit den genannten Namen
+ * (`default` = Vorgabe-Export). Die Liste wird nur begründet länger.
+ */
+const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: string }[] = [
   {
     pfad: 'components/CommandPaletteTrigger',
+    namen: ['default'],
     grund: 'Die Suche bleibt, bis die Sprungpalette neu gebaut ist.',
   },
   {
     pfad: 'components/BenutzerMenu',
+    namen: ['default'],
     grund: 'Das Benutzermenü trägt Konto, Darstellung und Abmelden für beide Rahmen.',
   },
   {
     pfad: 'components/Kopfleiste',
-    grund: 'Nur für `SyncAnzeige`: ein Verbindungsstand, in beiden Rahmen derselbe.',
+    namen: ['SyncAnzeige'],
+    grund: 'Ein Verbindungsstand, in beiden Rahmen derselbe; die Kopfleiste selbst bleibt alt.',
   },
   {
     pfad: 'components/ungewoehnlichRiegel',
+    namen: ['useBestaetigungsRiegel'],
     grund: 'Riegel gegen Doppelklick und gehaltenes Enter, Kern der `Taste`; ohne Oberfläche.',
   },
 ];
@@ -41,7 +48,8 @@ const UEBERGANG: readonly { pfad: string; grund: string }[] = [
 const VERBOTENE_PROPS = new Set(['style', 'className', 'color', 'size']);
 
 /** Typen, die die verbotenen Props ungenannt mitbringen. */
-const BREITE_PROPS_TYPEN = /(HTMLAttributes|HTMLProps|SVGProps|ComponentProps(With(out)?Ref)?)$/;
+const BREITE_PROPS_TYPEN =
+  /(HTMLAttributes|HTMLProps|SVGProps|IntrinsicElements|ComponentProps(With(out)?Ref)?)$/;
 
 /** Ziel eines Imports relativ zu `src/`, ohne Endung; Pakete bleiben, wie sie dastehen. */
 function resolveImport(pfad: string, quelle: string): string {
@@ -69,6 +77,22 @@ function importSource(knoten: AstNode): string | undefined {
     default:
       return undefined;
   }
+}
+
+/**
+ * Welche Namen ein Import aus einem Modul zieht. `*` steht für alles: Namensraum, `export *`,
+ * `import()`, `require()` und `import('…').Typ`.
+ */
+function importedNames(knoten: AstNode): string[] {
+  const exportedName = (s: AstNode): string => {
+    if (s.type === 'ImportDefaultSpecifier') return 'default';
+    if (s.type === 'ImportSpecifier') return keyName(s.imported as AstNode);
+    if (s.type === 'ExportSpecifier') return keyName(s.local as AstNode);
+    return '*';
+  };
+  if (knoten.type === 'ImportDeclaration' || knoten.type === 'ExportNamedDeclaration')
+    return (knoten.specifiers as AstNode[]).map(exportedName);
+  return ['*'];
 }
 
 /** Letzter Teil eines Typnamens: `React.ComponentProps` → `ComponentProps`. */
@@ -108,11 +132,11 @@ function pruefe(pfad: string, text: string): string[] {
       const ziel = resolveImport(pfad, quelle);
       const isAntd = ziel === 'antd' || ziel.startsWith('antd/');
       if (isAntd && !isBaustein) report(knoten, `${quelle}: antd nur in bausteine/`);
-      if (
-        /^(components|pages)(\/|$)|^theme\/tokens$/.test(ziel) &&
-        !UEBERGANG.some((u) => u.pfad === ziel)
-      )
-        report(knoten, `${quelle}: alte Teile nur nach UEBERGANG`);
+      if (/^(components|pages)(\/|$)|^theme\/tokens$/.test(ziel)) {
+        const erlaubt = UEBERGANG.find((u) => u.pfad === ziel)?.namen;
+        if (!erlaubt || importedNames(knoten).some((n) => !erlaubt.includes(n)))
+          report(knoten, `${quelle}: alte Teile nur nach UEBERGANG`);
+      }
       if (isAntd && knoten.type === 'ImportDeclaration') {
         for (const s of knoten.specifiers as AstNode[]) {
           const name = keyName(s.local as AstNode);
@@ -215,12 +239,28 @@ describe('Importgrenze der Lebenslinie', () => {
     ];
     const text = [
       ...ordner.map((o) => `import '../../${o}/irgendwas';`),
-      ...UEBERGANG.map((u) => `import '../../${u.pfad}';`),
+      "import Suche from '../../components/CommandPaletteTrigger';",
+      "import BenutzerMenu from '../../components/BenutzerMenu';",
+      "import { SyncAnzeige } from '../../components/Kopfleiste';",
+      "import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';",
       "import '../bausteine/Taste';",
       "import { useState } from 'react';",
       'const farben = liste.map(({ color }) => color);',
     ].join('\n');
     expect(pruefe(SEITE, text)).toEqual([]);
+  });
+
+  it.each([
+    "import { Kopfleiste } from '../../components/Kopfleiste';",
+    "import { SyncAnzeige, Kopfleiste } from '../../components/Kopfleiste';",
+    "import Kopfleiste from '../../components/Kopfleiste';",
+    "import * as kopf from '../../components/Kopfleiste';",
+    "export * from '../../components/Kopfleiste';",
+    "export { NavSchalter } from '../../components/Kopfleiste';",
+    "const K = () => import('../../components/Kopfleiste');",
+    "import { suchTrefflaeche } from '../../components/CommandPaletteTrigger';",
+  ])('meldet aus UEBERGANG nicht genannte Namen: %s', (text) => {
+    expect(pruefe(SEITE, text)).toEqual([expect.stringContaining('UEBERGANG')]);
   });
 
   it('meldet style= außerhalb der Bausteine', () => {
@@ -239,6 +279,9 @@ describe('Importgrenze der Lebenslinie', () => {
     'function Taste(props: ComponentPropsWithoutRef<"button">) { return null; }',
     "import type { ButtonProps } from 'antd';\ninterface Props extends ButtonProps {}",
     'const Taste = memo(({ style }: Props) => null);',
+    "type Props = JSX.IntrinsicElements['button'] & { haupt?: boolean };",
+    // Ein `interface` kann den indizierten Typ nur über einen Alias erweitern.
+    "type Knopf = JSX.IntrinsicElements['button'];\ninterface Props extends Knopf { haupt?: boolean }",
   ])('meldet einen Baustein mit freiem Aussehen als Prop: %s', (text) => {
     expect(pruefe(BAUSTEIN, text)).toHaveLength(1);
   });
