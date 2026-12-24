@@ -1,3 +1,45 @@
+## [1.0.0-alpha.261](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.260...v1.0.0-alpha.261) (2026-12-24)
+
+### Wichtige Änderungen
+
+- **Neue Datenbankmigration:** Dieses Release bringt eine Migration für die Geräteanmeldung der Android-App mit. Sie wird beim Update eingespielt.
+- **Neue Server-Schnittstelle für Android-Geräte:** Jedes Gerät meldet sich je Konto mit einem eigenen Geheimnis an und erhält darüber einen Gerätestrom für Meldungen. Die Geräteanmeldungen sind bewusst nicht Teil des Backups. Nach einer Wiederherstellung müssen sich Android-Geräte neu anmelden.
+
+### Kommunikation
+
+- **Android: Meldungen auch bei geschlossener App.** Die Android-App meldet jetzt auch dann, wenn sie geschlossen ist. Dafür braucht sie weder FCM noch ein Relais. Ein dauerhaft laufender Vordergrunddienst hält, wie in der Helfer-App, eine Verbindung zu jedem Server, bei dem der Schalter „Auch bei geschlossener App“ eingeschaltet ist.
+- **Schalter in der App.** Den Schalter gibt es jetzt auch in der Android-App. Ein Hinweis auf die Akku-Optimierung führt mit einem Knopf direkt in die passende Geräteeinstellung.
+- **Zuverlässiger Betrieb.** Der Dienst startet nach einem Neustart des Geräts und nach einem App-Update von selbst.
+- **Meldungstext und Quittung.** Der Text entspricht dem der iOS-Push-Mitteilungen. Eine Quittung räumt die Mitteilung auf.
+- **Aufräumen.** Beim Abmelden, bei Sitzungsende und beim Deaktivieren wird die Geräteanmeldung wie bei iOS-Push entfernt.
+- Betriebs- und Anwenderdokumentation sowie eine Prüfliste für den Gerätetest sind ergänzt.
+
+### Lagekarte
+
+- **Normtreue Zeichen in der Schnellwahl.** Die Schnellwahl zeichnet RTW, KTW, NEF, RTH, SEG, UHS, LF 20, LZ, ELW 1, EL, BtS, B-Gr und Boot jetzt aus dem Zeichenkatalog der Einsatzzeichen-Bibliothek. Bisher waren es eigene Nachbauten.
+- **RTW und KTW unterscheidbar.** Beide tragen ihr Kürzel oben links (nach DV 102) und lassen sich auf der Karte klar auseinanderhalten.
+- **Bessere Suche.** Name, Kürzel und Suchwörter kommen aus dem Katalog. Die bisherigen Hub-Kürzel und -Namen bleiben als Suchwörter erhalten.
+- **Suche im gesamten Katalog.** Hinter der Kurzliste durchsucht die Schnellwahl den übrigen Katalog (Teilwörter ab drei Zeichen). Das gilt auch für die Vorlage der Zeichenbegriffe.
+- **Bestehende Zeichen bleiben erhalten.** Bereits gesetzte Zeichen bleiben unverändert, ihre frühere Form erkennt der Wortkatalog weiterhin.
+- **Beschriftungen auf dem Server.** Der Server akzeptiert jetzt auch Beschriftungen, die genau denen eines Katalogzeichens entsprechen. Jede andere Beschriftung wird weiterhin abgelehnt.
+
+### Oberfläche
+
+- **Vorbereitung für die neue Oberfläche „Lebenslinie“.** Das Fundament ist angelegt: einheitliche Farben, Schriften und Maße für Tag-, Nacht- und Handschuhbedienung, außerdem grundlegende Bedienbausteine. Sie sind noch nirgends eingebunden, in der App ändert sich dadurch noch nichts.
+
+## [1.0.0-alpha.260](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.259...v1.0.0-alpha.260) (2026-12-24)
+
+### Druck und Export
+
+- Bei Übungen erscheint „ÜBUNG“ jetzt auf jeder gedruckten Seite auch in Firefox und Safari. Bisher zeigte nur Chromium diesen Hinweis. In Firefox und Safari steht er als Streifen am linken Seitenrand. Chromium bleibt unverändert, und der Lageplan wird weiterhin ohne Streifen gedruckt.
+- Seitenzahlen kommen in Firefox und Safari aus der Fußzeile des Browsers. Das Kapitel zu Druck und Export und die Einweisung für die Beta sind entsprechend angepasst.
+
+### Betrieb und Installation
+
+- Die Dokumentation stellt klar, dass Lifeline Hub keinen Matrix-Homeserver mitliefert und auch keinen für Organisationen betreibt.
+- Das Betriebskapitel beschreibt jetzt, was der Hub von einem Homeserver benötigt und welche Wege es ohne eigenen Server gibt.
+- Für einen Probebetrieb neben dem Hub gibt es eine Vorlage mit Tuwunel hinter Caddy, ohne Föderation.
+
 ## [1.0.0-alpha.259](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.258...v1.0.0-alpha.259) (2026-12-24)
 
 ### Betrieb und Installation

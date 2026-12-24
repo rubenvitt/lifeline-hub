@@ -16,7 +16,9 @@
 //   flaeche   nur der Form nach: `width` und `height` größer als null (`canvasMm`)
 //   verboten  vom Hub gesperrt, mit `grund` — Bezeichnung und Beschriftung stehen in `label`
 //   zusatz    Objekt nur mit `center` aus `werte`, und nur, wenn `bodyMarks` die `marke` trägt
-//             („P“/„G“ der Dekontamination, ESZ-132, LLH-1522); sonst wie verboten mit `grund`
+//             („P“/„G“ der Dekontamination, ESZ-132, LLH-1522), oder genau gleich einem Eintrag
+//             aus `katalog` (die Beschriftungen der benannten Zeichen der Bibliothek, LLH-2650);
+//             sonst wie verboten mit `grund`
 //
 // Neu erzeugen: `mise exec -- pnpm -C frontend zeichen-werte`. Der Wächter
 // `src/zeichen/zeichenWerte.guard.test.ts` vergleicht die eingecheckte Datei mit dieser Ausgabe;
@@ -31,7 +33,9 @@ import {
   SPEC_FIELD_VALUES,
   SPEC_FORMAT_VERSION,
   parseAnySpec,
+  serializeAnySpec,
 } from '@einsatzzeichen/core/exact';
+import { SIGN_CATALOG } from '@einsatzzeichen/core/catalog';
 import { BODY_MARK_RENDITION_IDS, FREESTANDING_KINDS } from '@einsatzzeichen/schema';
 import { format, resolveConfig } from 'prettier';
 
@@ -56,6 +60,21 @@ const BEZEICHNUNG_GESPERRT = {
 const DEKONTAMINATION_ZUSATZ = { marke: 'decontamination', werte: ['G', 'P'] };
 
 /**
+ * Die Beschriftungen (`labels`) der benannten Zeichen der Bibliothek (`SIGN_CATALOG`, ESZ-163),
+ * so wie `serializeAnySpec` sie schreibt: „RTW“ oben links an F.2.3, „UHS“ mit seinen Maßen an
+ * F.3.3 … Der Server nimmt eine Beschriftung nur an, wenn sie genau einer davon gleicht (LLH-2650);
+ * freier Text bleibt im Feld `label`. Sortiert nach ihrer Serialisierung, ohne Dubletten.
+ */
+function katalogBeschriftungen() {
+  const gesehen = new Map();
+  for (const eintrag of Object.values(SIGN_CATALOG)) {
+    const labels = JSON.parse(serializeAnySpec(eintrag.spec)).spec?.labels;
+    if (labels) gesehen.set(JSON.stringify(labels), labels);
+  }
+  return [...gesehen.keys()].sort().map((schluessel) => gesehen.get(schluessel));
+}
+
+/**
  * Felder ohne aufzählbaren Vorrat (`structured`, `text`): wie der Server sie prüft, und ein
  * gültiger Probewert für die Abfrage der Pflichtfelder.
  */
@@ -78,6 +97,7 @@ const STRUKTURIERT = {
         return {
           form: 'zusatz',
           grund: BEZEICHNUNG_GESPERRT.grund,
+          katalog: katalogBeschriftungen(),
           marke: DEKONTAMINATION_ZUSATZ.marke,
           werte: sortiert(DEKONTAMINATION_ZUSATZ.werte),
         };

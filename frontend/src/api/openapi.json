@@ -2280,6 +2280,37 @@
           }
         }
       },
+      "AndroidPushStand": {
+        "type": "object",
+        "description": "Stand der Android-Meldungen für dieses Gerät.",
+        "required": [
+          "angemeldet",
+          "an_dieser_sitzung",
+          "inhalt",
+          "stumm"
+        ],
+        "properties": {
+          "an_dieser_sitzung": {
+            "type": "boolean",
+            "description": "Die Anmeldung hängt an der Sitzung dieser Anfrage; nur dann nimmt ein Logout sie mit."
+          },
+          "angemeldet": {
+            "type": "boolean",
+            "description": "Dieses Gerät ist für den angemeldeten Nutzer angemeldet."
+          },
+          "inhalt": {
+            "type": "boolean",
+            "description": "Die Anmeldung zeigt Absender und Wortlaut; ohne Anmeldung `false`."
+          },
+          "stumm": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenachrichtigungArt"
+            },
+            "description": "Die stummen Eingangsarten dieses Geräts, in Katalogreihenfolge; ohne Anmeldung leer."
+          }
+        }
+      },
       "AnhangAnzeige": {
         "type": "object",
         "description": "Öffentliche Darstellung eines Anhangs — ohne die Bytes (`daten`), die nur\nüber den Download-Endpoint ausgeliefert werden.",

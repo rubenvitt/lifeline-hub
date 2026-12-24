@@ -92,12 +92,13 @@ object Bruecke {
                 Brueckenbefehl.DownloadBlob(id, name, daten)
             }
             // `set_app_badge` kennt Android nicht (Entwurf D4: kein `setAppBadge`).
-            else -> Brueckenbefehl.Ungueltig(id, "Unbekannter Befehl der Hülle: $cmd")
+            else -> Hintergrundbefehl.von(cmd)?.let { Brueckenbefehl.Hintergrund(id, it) }
+                ?: Brueckenbefehl.Ungueltig(id, "Unbekannter Befehl der Hülle: $cmd")
         }
     }
 
     /**
-     * Die Antwort als JSON-Text `{"id":…,"fehler":…|null,"wert":null|true|false}`; die App
+     * Die Antwort als JSON-Text `{"id":…,"fehler":…|null,"wert":null|true|false|{…}}`; die App
      * reicht sie an die Seite (`WebMessagePort`/`JavaScriptReplyProxy.postMessage`).
      */
     fun replyJson(antwort: Brueckenantwort): String {
@@ -105,6 +106,7 @@ object Bruecke {
         val wert = when (val w = antwort.wert) {
             Antwortwert.Null -> "null"
             is Antwortwert.Bool -> if (w.wert) "true" else "false"
+            is Antwortwert.Objekt -> w.json
         }
         return "{\"id\":${antwort.id},\"fehler\":$fehler,\"wert\":$wert}"
     }

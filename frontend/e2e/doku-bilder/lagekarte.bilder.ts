@@ -148,7 +148,7 @@ test.describe(KAPITEL, () => {
     // Der Knopf „Zeichen“ öffnet die Schnellwahl (LLH-2575); „rtw“ findet den Rettungswagen.
     const wahl = await oeffneSchnellwahl(page);
     await page.keyboard.type('rtw');
-    await expect(wahl.getByRole('option', { name: /Rettungswagen/ })).toHaveAttribute(
+    await expect(wahl.getByRole('option', { name: /^RettungswagenRTW/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );

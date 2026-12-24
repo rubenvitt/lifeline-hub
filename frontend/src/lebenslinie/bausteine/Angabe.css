@@ -1,0 +1,87 @@
+/* Angabe (Regeln 6, 9 und 14): Name und Wert in einer Zeile, der änderbare Wert blau. Offen stehen
+   Feld oder Wahl und die Tasten auf eigener Fläche. Die Namensspalte ist überall gleich breit,
+   damit die Werte einer Akte untereinander stehen. */
+.ll-angabe {
+  display: grid;
+  grid-template-columns: 35% minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--ll-a);
+  padding-block: calc(var(--ll-a) / 2);
+  border-block-end: 1px solid var(--ll-fuge);
+}
+
+.ll-angabe-name {
+  color: var(--ll-neben);
+  overflow-wrap: anywhere;
+}
+
+.ll-angabe-platz {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.6em;
+  min-width: 0;
+}
+
+.ll-angabe-wert {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: var(--ll-ziel);
+  max-width: 100%;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0.15em 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ll-bedien);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ll-angabe-wert > :last-child {
+  min-width: 0;
+}
+
+@media (hover: hover) {
+  .ll-angabe-wert:not([aria-disabled='true']):hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.ll-angabe-wert:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 2px;
+}
+
+.ll-angabe-wert[aria-disabled='true'] {
+  color: var(--ll-text);
+  cursor: not-allowed;
+}
+
+.ll-angabe-grund {
+  color: var(--ll-neben);
+}
+
+.ll-angabe-offen {
+  display: grid;
+  gap: var(--ll-a);
+  padding: calc(var(--ll-b) * 0.7);
+  background: var(--ll-hoch);
+}
+
+.ll-angabe-tasten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+}
+
+.ll-angabe-fehler {
+  font-weight: 600;
+}

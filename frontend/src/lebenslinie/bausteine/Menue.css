@@ -1,0 +1,75 @@
+/* Menü „Mehr“: Fläche mit Rand statt Schatten. Die Punkte stehen ohne Rahmen, der Ort sagt, dass
+   sie bedienbar sind (Regel 6). `data-rechts` und `data-oben` setzt der Baustein nach dem Platz. */
+.ll-menue {
+  display: inline-flex;
+  position: relative;
+}
+
+.ll-menue-liste {
+  display: grid;
+  gap: var(--ll-a);
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(24em, 90vw);
+  border: 1px solid var(--ll-rand);
+  background: var(--ll-blatt);
+}
+
+.ll[data-hand='maus'] .ll-menue-liste {
+  gap: 0;
+}
+
+.ll-menue-liste[data-rechts] {
+  right: 0;
+  left: auto;
+}
+
+.ll-menue-liste[data-oben] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.ll-menue-punkt {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5em;
+  width: 100%;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0.2em calc(var(--ll-b) * 0.8);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ll-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .ll-menue-punkt:hover {
+    background: var(--ll-hoch);
+  }
+}
+
+.ll-menue-punkt:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-menue-punkt[aria-disabled='true'] {
+  color: var(--ll-neben);
+  cursor: not-allowed;
+}
+
+.ll-menue-grund {
+  font-weight: 400;
+}

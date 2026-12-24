@@ -1,0 +1,42 @@
+# Lebenslinie — Regeln
+
+Gilt für `frontend/src/lebenslinie/`, das neue Design System neben dem alten. Maßgeblich ist die
+Spec `docs/superpowers/specs/2026-12-23-lebenslinie-design-system-design.md` (Regeln in Abschnitt 4,
+aufgelöste Widersprüche in Abschnitt 6). Wo sie der Gestaltungssprache, der UI-Form oder der
+Bedien-Leitlinie in `frontend/AGENTS.md` oder einer der in ADR-0196 genannten ADRs widerspricht,
+geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
+
+- **Wurzel `ll`:** Eine Fläche trägt `class="ll"`, `data-licht="tag|daemmerung|nacht"` und
+  `data-hand="maus|hand|handschuh"` am selben Element. Einen Vorgabewert gibt es nicht. Was außerhalb
+  der Wurzel in den Baum kommt (Portal), braucht alle drei selbst.
+- **Der Outlet alter Seiten liegt nicht innerhalb von `.ll`:** `.ll` vererbt Farbe und Schrift, und
+  eine alte Seite darin sähe anders aus als heute (ADR-0196). Der Rahmen setzt die Wurzel an seine
+  eigenen Teile und an neue Seiten.
+- **Eine Quelle:** Farben, Schriftstufen und Maße stehen nur in `grund.css`. Ein neuer Farbwert
+  gehört in alle drei Lichter, und seine Paarung aus Schrift und Grund in die Tabelle von
+  `kontrast.test.ts`.
+- **Keine Regel für Kindelemente in `grund.css`:** Alte Teile im neuen Rahmen (Suche, Benutzermenü)
+  behalten ihre Größen. Ein Zurücksetzen (`box-sizing`, Schrift in Tasten) steht im CSS des Bausteins.
+- **CSS eines Bausteins** liegt neben ihm, Klassen mit dem Präfix `ll-`, ohne eigene Farbe und ohne
+  Schriftgröße in px: Farbe über `var(--ll-*)`, Schrift über `var(--ll-t1)` bis `var(--ll-t5)`,
+  Kennungen in `var(--ll-schrift-kennung)`.
+- **Ziele haben echte Höhe:** `min-height: var(--ll-ziel)` am bedienbaren Element selbst, nie eine
+  überlagerte Fläche (`::after`); sie finge den Druck auf die Nachbarn ab. Ausnahme `Verweis` (und
+  `Zahl` mit Ziel) an der Maus: Er bleibt Text in der Zeile ohne 36er Ziel, weil er dort im Satz und
+  in dichten Zeilen steht und der Zeiger genau trifft.
+- **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie
+  über `theme/schriften.ts`; Herkunft und Größe in `assets/fonts/LIESMICH.md`.
+- **Importgrenze:** `antd` nur in `bausteine/`; `components/`, `pages/` und `theme/tokens` nur, was
+  `UEBERGANG` in `grenze.guard.test.ts` mit Begründung nennt; `style=` nur in `bausteine/`; kein
+  Baustein nimmt `style`, `className`, `color` oder `size` als Prop.
+- **Fremde Änderung an einer `Angabe`:** `onUebernehmen` schickt den gesehenen Wert mit. Bei 409
+  `veraltet` liest der Aufrufer den Stand frisch und lehnt mit `AngabeKonflikt` ab; ein anderer
+  Fehler geht unverändert weiter.
+- **Höchstens eine gefüllte Taste:** Unter mehreren begonnenen `Angabe`n ist nur die zuletzt getippte
+  gefüllt (`letzteEingabe.ts`), und im Fuß der `Akte` tritt die Haupttaste dann zurück. Ein neuer
+  Baustein mit eigener Eingabe meldet sich dort an.
+- **Esc gehört der innersten Fläche:** `Angabe`, `Rueckfrage` und `Menue` halten es mit
+  `stopPropagation` an, sonst schlösse es auch die `Akte`. Eine `Akte` bekommt je Ding einen eigenen
+  `key`, damit der Fokus zum richtigen Auslöser zurückkehrt.
+- **Eine `Rueckfrage`** steht in einer umbrechenden Reihe oder einem Block, sonst rückt „Behalten“
+  vom alten Platz.

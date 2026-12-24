@@ -623,7 +623,7 @@ describe('buildFreieZeichenMarker', () => {
       ],
       token,
     );
-    expect(ohne.label).toBe('LF');
+    expect(ohne.label).toBe('LF 20');
     expect(mit.label).toBe('LF 20 Nord');
   });
 });

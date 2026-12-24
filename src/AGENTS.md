@@ -1725,6 +1725,28 @@ Entscheidung [ADR-0090](../docs/architektur/entscheidungen/ADR-0090-ios-push-lae
   iOS-Push anbietet (`hinweis::Kanal`), sonst pusht er selbst. Nur dann antwortet `PUT` am ELW mit
   422 und `GET` nennt `ueber_hub`. Nachweis `tests/ios_push.rs`, `tests/instanz_hinweise.rs`.
 
+## Backend — Meldungen der Android-App (LLH-2633)
+
+Entscheidung [ADR-0197](../docs/architektur/entscheidungen/ADR-0197-die-android-app-empfaengt-meldungen-bei-geschlossener-app-ueber-einen-dauerdienst-je-server.md);
+Betrieb: `docs/betrieb/android-app.md` („Meldungen bei geschlossener App“).
+
+- **Ein Haken:** `benachrichtigung::zustellen` reicht jede Zustellung an
+  `live.android_push().verteilen` weiter, neue wie quittierte. Wer dort einen zweiten Weg baut,
+  nimmt die Android-Geräte mit.
+- **Strom je Gerät:** `GET /api/android-push/live?kennung&seit` mit `Authorization: Bearer
+  <geheimnis>`, ohne Sitzung (die App ist geschlossen) und ohne Zulassungsgrenze
+  (`OHNE_ZULASSUNGSGRENZE`, eigene Grenze `STROEME_JE_GERAET`). Ereignisse nur aus
+  `AndroidPushEreignis`; Text wie iOS-Push (`ios_push::inhalt::klartext`), Wahl
+  (`inhalt`, `stumm`) je Ereignis frisch gelesen. Mit `seit` reicht er die offenen
+  Benachrichtigungen danach nach, dann `stand`. Alle 60 s prüft er die Anmeldung; weg = Ende,
+  das Gerät bekommt dann 401.
+- **Lebensdauer der Anmeldung** wie iOS-Push (Abschnitt oben): jede Stelle in `auth/session.rs`,
+  die `ios_push::repo` aufräumt, räumt `android_push::repo` mit; das Konto per FK `CASCADE`.
+  `POST /api/android-push/unregister` mit Kennung und Geheimnis, immer 204.
+- **Kein Geheimnis im Backup:** `android_push_anmeldung` steht in `backup::scrub_sessions`.
+- **Kein Hub-Weg:** jeder Server meldet selbst (Rubens Wahl 24.12.2026); `ueber_hub` gibt es hier
+  nicht. Nachweis `tests/android_push.rs`.
+
 ## Backend — Meldungsmodell (LLH-1027)
 
 Begriffe, Datenfluss, Migrations-SQL und Folgestellen:

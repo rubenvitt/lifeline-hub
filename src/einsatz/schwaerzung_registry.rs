@@ -4969,6 +4969,12 @@ mod tests {
              Gerätekonto bekommt nie eine Anmeldung, im Einsatz-Scope liegt keine Zeile.",
         ),
         (
+            "android_push_anmeldung",
+            "session_token_hash",
+            "Wie ios_push_anmeldung (LLH-2633): Anmeldung je Konto und Gerät, nicht am Einsatz; \
+             der Sitzungsbezug ist nur der Weg zum Abmelden und fällt mit der Sitzung auf NULL.",
+        ),
+        (
             "alarmmeldung",
             "vorschlag_id",
             "Die rohe Meldung gehört zur Einwurf-Ablage der Org mit eigener Frist, nicht zum \

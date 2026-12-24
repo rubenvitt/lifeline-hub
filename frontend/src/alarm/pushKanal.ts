@@ -1,4 +1,5 @@
-import { huellePush } from '../huelle/faehigkeiten';
+import { huelleHintergrund, huellePush } from '../huelle/faehigkeiten';
+import { androidPushKanal } from './androidPush';
 import { iosPushKanal } from './iosPush';
 import {
   ladePushStand,
@@ -11,8 +12,9 @@ import {
 } from './webPush';
 
 /**
- * Der Weg, auf dem diese Seite Push bekommt: APNs in der iOS-Hülle (`iosPush.ts`), sonst Web Push
- * (`webPush.ts`). Schalter und Aufrufer kennen nur diese Form.
+ * Der Weg, auf dem diese Seite Push bekommt: APNs in der iOS-Hülle (`iosPush.ts`), der Dauerdienst
+ * der Android-Hülle (`androidPush.ts`, LLH-2633), sonst Web Push (`webPush.ts`). Schalter und
+ * Aufrufer kennen nur diese Form.
  */
 export type PushKanal = {
   ladeStand(): Promise<PushStand>;
@@ -30,7 +32,12 @@ const webPushKanal: PushKanal = {
   abgleichen: (id, o) => pushAbgleichen(id, o),
 };
 
-/** iOS-Push, wo die Hülle ihn kann (`huellePush()`), sonst Web Push. Beim Aufruf gewählt. */
+/**
+ * iOS-Push, wo die Hülle ihn kann (`huellePush()`), der Dauerdienst der Android-Hülle
+ * (`huelleHintergrund()`), sonst Web Push. Beim Aufruf gewählt.
+ */
 export function pushKanal(): PushKanal {
-  return huellePush() != null ? iosPushKanal : webPushKanal;
+  if (huellePush() != null) return iosPushKanal;
+  if (huelleHintergrund() != null) return androidPushKanal;
+  return webPushKanal;
 }
