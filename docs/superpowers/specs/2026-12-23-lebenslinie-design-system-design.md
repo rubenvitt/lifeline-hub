@@ -328,7 +328,7 @@ Jede Etappe bekommt einen eigenen Plan. Der erste Plan umfasst nur die Etappen 1
 
 **Licht in der Übergangszeit:** Alte Seiten kennen nur Hell und Dunkel. Dort zeigt auch der Rahmen höchstens Dämmerung, damit beim Seitenwechsel nichts blendet, und „Umstände“ sagt, dass Nacht hier noch nicht gilt.
 
-Mit der Freigabe ändern sich ADR-0054, 0056, 0057, 0067, 0070, und ADR-0094 wird abgelöst. ADR-0053, 0139 und 0161 bleiben im Kern. Die Änderungen gehören in die Etappe, die sie braucht, nicht vorab.
+Angenommene ADRs sind unveränderlich. Darum regelt eine neue ADR, dass im neuen Ordner diese Spec den ADR-0054, 0056, 0057, 0061, 0067, 0070 und 0094 vorgeht; abgelöst werden sie, wenn die letzte alte Seite weg ist. ADR-0053, 0139 und 0161 bleiben im Kern. Die Änderungen gehören in die Etappe, die sie braucht, nicht vorab.
 
 **Fünf Prüfungen statt vieler Wächter:** eine Quelle, Kontrasttabelle, Importgrenze, Bildmessung je Form, Wortliste. Die Verhaltenstests der alten Bausteine ziehen mit um.
 
