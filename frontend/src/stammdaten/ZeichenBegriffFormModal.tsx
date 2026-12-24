@@ -15,7 +15,7 @@ import type { ZeichenBegriff } from '../api/types';
 import EigenesZeichenDialog from '../pages/lagekarte/EigenesZeichenDialog';
 import { ZeichenAufPlatte } from '../pages/lagekarte/zeichenKachel';
 import { freiesZeichen } from '../zeichen/freiesZeichen';
-import { orgSpec, wortkatalog } from '../zeichen/wortkatalog';
+import { eintragZuId, orgSpec, searchZeichen, wortkatalog } from '../zeichen/wortkatalog';
 
 /** Grenzen wie am Server (`src/zeichen_begriff/mod.rs`). */
 export const KUERZEL_MAX = 20;
@@ -47,13 +47,16 @@ function ZeichenWahl({
 }) {
   const [baukastenOffen, setBaukastenOffen] = useState(false);
   const quelle = useRef<'maus' | 'touch'>('maus');
+  // Ohne Begriff die Kurzliste der Schnellwahl, mit Begriff dieselbe Suche über den ganzen Katalog
+  // der Bibliothek (LLH-2650), ohne die eigenen Begriffe, um die es hier geht.
+  const [suche, setSuche] = useState('');
   const vorlagen = useMemo(
     () =>
-      wortkatalog().map((e) => ({
+      (suche.trim() ? searchZeichen(suche) : wortkatalog()).map((e) => ({
         value: e.id,
-        label: `${e.kuerzel} · ${e.name}`,
+        label: e.kuerzel === e.name ? e.name : `${e.kuerzel} · ${e.name}`,
       })),
-    [],
+    [suche],
   );
   const zeichnet = value ? orgSpec(value) != null : false;
   return (
@@ -86,9 +89,11 @@ function ZeichenWahl({
           placeholder="Vorlage: RTW, LF, BtS …"
           value={null}
           options={vorlagen}
+          showSearch={{ filterOption: false, onSearch: setSuche }}
           onChange={(id: string) => {
-            const e = wortkatalog().find((k) => k.id === id);
+            const e = eintragZuId(id);
             if (e) onChange?.(e.zeichenSpec);
+            setSuche('');
           }}
         />
         <Button

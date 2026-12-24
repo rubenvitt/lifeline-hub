@@ -223,6 +223,20 @@ async fn dekontamination_mit_zusatz_anlegen_und_lesen() {
     assert_eq!(liste(&app, &admin, einsatz).await[0]["zeichen_spec"], spec);
 }
 
+/// LLH-2650: Ein benanntes Zeichen der Bibliothek trägt sein Kürzel in `labels` (RTW oben links,
+/// DV 102 F.2.3); die Schnellwahl setzt es so, und es kommt beim Lesen unverändert zurück.
+#[tokio::test]
+async fn katalogzeichen_mit_kuerzel_anlegen_und_lesen() {
+    let (app, _live) = setup_mit_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+
+    let spec = r#"{"v":1,"spec":{"bodyMarks":["medical-service"],"bodyVariant":"plain-wheel-pair","kind":"vehicle-land","labels":{"topLeft":"RTW"},"organization":"hilfsorganisation"}}"#;
+    let z = spec_zeichen_anlegen(&app, &admin, einsatz, spec).await;
+    assert_eq!(z["zeichen_spec"], spec, "{z:?}");
+    assert_eq!(liste(&app, &admin, einsatz).await[0]["zeichen_spec"], spec);
+}
+
 /// Spec „Veralteter Client sendet das alte Format“ (LLH-1160): Grundzeichen oder ein Overlay-Wert
 /// der Altform → 400 mit Hinweis, allein oder neben einer Zeichenbeschreibung, beim Anlegen wie
 /// beim Ändern. Es entsteht nichts und es ändert sich nichts; nichts wird still verworfen.

@@ -1,0 +1,55 @@
+# Probebetrieb: ein Matrix-Homeserver (Tuwunel) neben Lifeline Hub, um den Versand in
+# Matrix-Räume auszuprobieren. Anleitung: docs/betrieb/matrix-homeserver.md, Abschnitt
+# „Probebetrieb neben dem Hub“.
+#
+# Nicht Teil der Lieferung (ADR-0195): kein Abbild und kein Release enthält diesen Dienst.
+# Updates, Sicherung und Löschen liegen bei euch. Ohne Föderation: Räume und Konten gibt es nur
+# auf diesem Server. Für den Einsatz gilt der Abschnitt „Einen eigenen Homeserver betreiben“.
+#
+# In die .env neben dieser Datei:
+#
+#   MATRIX_DOMAIN=matrix.beispiel.de
+#   MATRIX_REGISTRIERUNGS_TOKEN=<openssl rand -hex 24>
+#
+# Start: docker compose up -d
+# Läuft auf dem Rechner schon ein Reverse-Proxy auf 80/443: nur `docker compose up -d tuwunel`
+# und https://$MATRIX_DOMAIN dort auf 127.0.0.1:8008 leiten.
+# Abbau samt aller Konten und Räume: docker compose down -v
+
+name: matrix-probe
+
+services:
+  tuwunel:
+    # Stand der Probe 24.12.2026; neuere Versionen: https://github.com/matrix-construct/tuwunel/releases
+    image: ghcr.io/matrix-construct/tuwunel:v2.1.1
+    restart: unless-stopped
+    environment:
+      TUWUNEL_SERVER_NAME: ${MATRIX_DOMAIN:?MATRIX_DOMAIN in .env setzen}
+      TUWUNEL_ADDRESS: '["0.0.0.0"]'
+      TUWUNEL_DATABASE_PATH: /var/lib/tuwunel
+      TUWUNEL_ALLOW_REGISTRATION: 'true'
+      TUWUNEL_REGISTRATION_TOKEN: ${MATRIX_REGISTRIERUNGS_TOKEN:?MATRIX_REGISTRIERUNGS_TOKEN in .env setzen}
+      TUWUNEL_ALLOW_FEDERATION: 'false'
+    ports:
+      - '127.0.0.1:8008:8008'
+    volumes:
+      - tuwunel-daten:/var/lib/tuwunel
+
+  caddy:
+    # Holt das Zertifikat für MATRIX_DOMAIN bei Let's Encrypt; braucht dafür Port 80 und 443.
+    image: caddy:2.11
+    restart: unless-stopped
+    environment:
+      MATRIX_DOMAIN: ${MATRIX_DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-daten:/data
+    depends_on:
+      - tuwunel
+
+volumes:
+  tuwunel-daten:
+  caddy-daten:

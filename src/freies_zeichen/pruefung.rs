@@ -68,9 +68,13 @@ enum Feld {
     Verboten {
         grund: String,
     },
-    /// Ein Lauf, der nur als `{"center": <wert>}` an einer bestimmten Körpermarke steht (LLH-1522).
+    /// Ein Lauf, der nur als `{"center": <wert>}` an einer bestimmten Körpermarke steht (LLH-1522),
+    /// oder eine Beschriftung, die genau einem benannten Zeichen der Bibliothek gleicht (`katalog`,
+    /// LLH-2650: „RTW“ oben links an DV 102 F.2.3).
     Zusatz {
         grund: String,
+        #[serde(default)]
+        katalog: Vec<Value>,
         marke: String,
         werte: BTreeSet<String>,
     },
@@ -266,10 +270,14 @@ fn pruefe_art(objekt: &Map<String, Value>, art: &Art, pfad: &str) -> Ergebnis {
         }
         if let Feld::Zusatz {
             grund,
+            katalog,
             marke,
             werte,
         } = feld
         {
+            if katalog.contains(wert) {
+                continue;
+            }
             pruefe_zusatz(objekt, wert, grund, marke, werte, &feldpfad)?;
             continue;
         }
@@ -674,6 +682,43 @@ mod tests {
             r#"{"v":1,"spec":{"bodyMarks":["fire-fighting","decontamination"],"kind":"vehicle-land","labels":{"center":"G"}}}"#,
         ] {
             assert_eq!(pruefe_zeichen_spec(spec).unwrap(), spec);
+        }
+    }
+
+    /// Beschriftungen benannter Zeichen der Bibliothek (LLH-2650); Ausgaben von `serializeAnySpec`
+    /// aus `@einsatzzeichen/core` 7.3.0 für `catalogEntry(id).spec`.
+    #[test]
+    fn beschriftung_eines_katalogzeichens_wird_angenommen() {
+        for spec in [
+            // rettungsdienst.rettungswagen (DV 102 F.2.3)
+            r#"{"v":1,"spec":{"bodyMarks":["medical-service"],"bodyVariant":"plain-wheel-pair","kind":"vehicle-land","labels":{"topLeft":"RTW"},"organization":"hilfsorganisation"}}"#,
+            // sanitaet.unfallhilfsstelle-sanitaetsstation (F.3.3), mit Maßen der Beschriftung
+            r#"{"v":1,"spec":{"bodyMarks":["medical-service"],"kind":"circle-12","labels":{"topLeft":"UHS","topLeftMetrics":{"anchorFromBodyLeftMm":-2.984684,"baselineFromBodyTopMm":1.000254,"capHeightMm":2.919225}},"organization":"hilfsorganisation"}}"#,
+            // thw.bergungsgruppe (E.1.1), zwei Läufe
+            r#"{"v":1,"spec":{"kind":"formation","labels":{"bottomRight":"THW","center":"B"},"organization":"thw","strength":"gruppe","whiteInnerContour":true}}"#,
+        ] {
+            assert_eq!(pruefe_zeichen_spec(spec).unwrap(), spec);
+        }
+        // Die Reihenfolge der Schlüssel zählt nicht, nur der Inhalt.
+        let umgestellt = r#"{"v":1,"spec":{"kind":"formation","labels":{"center":"B","bottomRight":"THW"},"organization":"thw","strength":"gruppe"}}"#;
+        assert_eq!(pruefe_zeichen_spec(umgestellt).unwrap(), umgestellt);
+    }
+
+    /// Nur die genaue Beschriftung eines Katalogzeichens; abgewandelt ist sie freier Text.
+    #[test]
+    fn abgewandelte_katalogbeschriftung_ist_400() {
+        for labels in [
+            r#"{"topLeft":"RTW 2"}"#,
+            r#"{"topLeft":"rtw"}"#,
+            r#"{"topLeft":"RTW","center":"X"}"#,
+            r#"{"topLeft":"UHS","topLeftMetrics":{"anchorFromBodyLeftMm":0,"baselineFromBodyTopMm":1.000254,"capHeightMm":2.919225}}"#,
+            r#"{"bottomRight":"THW","center":"Fam. Müller"}"#,
+        ] {
+            let m = meldung(&format!(
+                r#"{{"v":1,"spec":{{"kind":"vehicle-land","labels":{labels}}}}}"#
+            ));
+            assert!(m.contains("$.spec.labels"), "{labels}: {m}");
+            assert!(m.contains("„label“"), "{labels}: {m}");
         }
     }
 

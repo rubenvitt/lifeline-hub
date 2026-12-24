@@ -1,3 +1,16 @@
+## [1.0.0-alpha.260](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.259...v1.0.0-alpha.260) (2026-12-24)
+
+### Druck und Export
+
+- Bei Übungen erscheint „ÜBUNG“ jetzt auf jeder gedruckten Seite auch in Firefox und Safari. Bisher zeigte nur Chromium diesen Hinweis. In Firefox und Safari steht er als Streifen am linken Seitenrand. Chromium bleibt unverändert, und der Lageplan wird weiterhin ohne Streifen gedruckt.
+- Seitenzahlen kommen in Firefox und Safari aus der Fußzeile des Browsers. Das Kapitel zu Druck und Export und die Einweisung für die Beta sind entsprechend angepasst.
+
+### Betrieb und Installation
+
+- Die Dokumentation stellt klar, dass Lifeline Hub keinen Matrix-Homeserver mitliefert und auch keinen für Organisationen betreibt.
+- Das Betriebskapitel beschreibt jetzt, was der Hub von einem Homeserver benötigt und welche Wege es ohne eigenen Server gibt.
+- Für einen Probebetrieb neben dem Hub gibt es eine Vorlage mit Tuwunel hinter Caddy, ohne Föderation.
+
 ## [1.0.0-alpha.259](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.258...v1.0.0-alpha.259) (2026-12-24)
 
 ### Betrieb und Installation
