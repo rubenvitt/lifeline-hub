@@ -15,6 +15,8 @@ export const PROFIL_TEXT: Record<AlarmProfil, string> = {
   boswatch: 'BOSWatch',
   fireboard: 'Fireboard',
   fe2: 'FE2',
+  divera: 'Divera 24/7',
+  postfach: 'Postfach',
 };
 
 /** Was aus einer Meldung wurde (`alarmmeldung.deutung`), kurz für Verlauf und „Anbindungen“. */

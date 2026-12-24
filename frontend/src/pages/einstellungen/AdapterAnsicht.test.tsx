@@ -8,6 +8,8 @@ import { renderMitProviders } from '../../test/utils';
 import {
   adapterFixture,
   adapterListeFixture,
+  DIVERA_ART,
+  diveraAdapterFixture,
   SMTP_ART,
   smtpAdapterFixture,
 } from '../../test/adapterDaten';
@@ -69,6 +71,17 @@ function stelleBereit(start: AdapterAnzeige, extra: Partial<AdapterListe> = {}) 
         ...(body.name ? { name: String(body.name) } : {}),
         ...(body.einstellungen ? { einstellungen: body.einstellungen as never } : {}),
         ...(body.lan_erlaubt !== undefined ? { lan_erlaubt: Boolean(body.lan_erlaubt) } : {}),
+        ...('freigabe' in body
+          ? {
+              freigabe: body.freigabe
+                ? {
+                    ...(body.freigabe as { stelle: string; am: string }),
+                    vermerkt_at: '2026-11-22 09:00:00',
+                    vermerkt_von_name: 'Admin',
+                  }
+                : undefined,
+            }
+          : {}),
         geaendert_at: '2026-11-22 09:00:00',
       };
       return HttpResponse.json(stand);
@@ -452,6 +465,81 @@ describe('AdapterAnsicht', () => {
     expect(screen.getByRole('button', { name: 'Verbindung prüfen' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Anhalten' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Ersetzen' })).not.toBeInTheDocument();
+  });
+
+  /** LLH-1193: eine Art, die Alarme abruft, trägt die Freigabe des Aufgabenträgers. */
+  it('vermerkt die Freigabe an einem Divera-Adapter', async () => {
+    const aufrufe = stelleBereit(diveraAdapterFixture('a1'), { arten: [DIVERA_ART] });
+    const user = userEvent.setup();
+    rendere();
+    const freigabe = await screen.findByRole('heading', { name: 'Freigabe' });
+    const bereich = freigabe.closest<HTMLElement>('section')!;
+    expect(within(bereich).getByText('ohne Freigabe')).toBeInTheDocument();
+    await user.click(within(bereich).getByRole('button', { name: 'Freigabe vermerken …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Freigabe für Adapter a1' });
+    await user.type(within(dialog).getByLabelText('Stelle'), 'Leitstelle Musterkreis');
+    await user.click(within(dialog).getByRole('button', { name: 'Freigabe vermerken' }));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([
+        {
+          methode: 'PATCH',
+          pfad: 'a1',
+          body: {
+            freigabe: {
+              stelle: 'Leitstelle Musterkreis',
+              am: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+            },
+          },
+        },
+      ]),
+    );
+    expect(
+      await within(paneel('Freigabe')).findByText('Leitstelle Musterkreis'),
+    ).toBeInTheDocument();
+    expect(within(paneel('Freigabe')).getByText('Admin')).toBeInTheDocument();
+    expect(
+      within(paneel('Freigabe')).getByRole('button', { name: 'Freigabe ändern …' }),
+    ).toBeInTheDocument();
+  });
+
+  it('entfernt die Freigabe erst nach der Rückfrage', async () => {
+    const aufrufe = stelleBereit(
+      diveraAdapterFixture('a1', {
+        freigabe: {
+          stelle: 'Leitstelle Musterkreis',
+          am: '2026-11-20',
+          vermerkt_at: '2026-11-21 08:00:00',
+          vermerkt_von_name: 'Admin',
+        },
+      }),
+      { arten: [DIVERA_ART] },
+    );
+    const user = userEvent.setup();
+    rendere();
+    expect(await screen.findByText('20.11.2026')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Freigabe entfernen …' }));
+    const frage = await screen.findByRole('dialog', { name: 'Freigabe von Adapter a1 entfernen?' });
+    expect(aufrufe).toEqual([]);
+    await user.click(within(frage).getByRole('button', { name: 'Freigabe entfernen' }));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([{ methode: 'PATCH', pfad: 'a1', body: { freigabe: null } }]),
+    );
+    expect(await within(paneel('Freigabe')).findByText('ohne Freigabe')).toBeInTheDocument();
+  });
+
+  it('zeigt die Freigabe nur bei einer Art, die Alarme abruft', async () => {
+    stelleBereit(adapterFixture('a1'));
+    rendere();
+    expect(await screen.findByRole('heading', { name: 'Zustand' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Freigabe' })).not.toBeInTheDocument();
+  });
+
+  it('lässt die Führungskraft die Freigabe nur lesen', async () => {
+    vi.mocked(useAuth).mockReturnValue(authWertFixture(benutzerFixture()));
+    stelleBereit(diveraAdapterFixture('a1'), { arten: [DIVERA_ART] });
+    rendere();
+    expect(await screen.findByText('ohne Freigabe')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Freigabe vermerken …' })).not.toBeInTheDocument();
   });
 
   /** LLH-2094: das Matrix-Konto trägt den Hinweis zur Verifizierung, andere Arten nicht. */
