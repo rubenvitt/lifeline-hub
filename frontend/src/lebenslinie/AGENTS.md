@@ -26,3 +26,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Importgrenze:** `antd` nur in `bausteine/`; `components/`, `pages/` und `theme/tokens` nur, was
   `UEBERGANG` in `grenze.guard.test.ts` mit Begründung nennt; `style=` nur in `bausteine/`; kein
   Baustein nimmt `style`, `className`, `color` oder `size` als Prop.
+- **Fremde Änderung an einer `Angabe`:** `onUebernehmen` schickt den gesehenen Wert mit. Bei 409
+  `veraltet` liest der Aufrufer den Stand frisch und lehnt mit `AngabeKonflikt` ab; ein anderer
+  Fehler geht unverändert weiter.
+- **Esc gehört der innersten Fläche:** `Angabe`, `Rueckfrage` und `Menue` halten es mit
+  `stopPropagation` an, sonst schlösse es auch die `Akte`. Eine `Akte` bekommt je Ding einen eigenen
+  `key`, damit der Fokus zum richtigen Auslöser zurückkehrt.
+- **Eine `Rueckfrage`** steht in einer umbrechenden Reihe oder einem Block, sonst rückt „Behalten“
+  vom alten Platz.

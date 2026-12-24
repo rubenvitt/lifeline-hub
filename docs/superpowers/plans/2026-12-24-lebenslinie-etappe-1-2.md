@@ -204,13 +204,13 @@ Menue({ punkte: { text, onWahl, gesperrt? }[] })
 Klappe({ titel, zahl?, offen?, children })
 ```
 
-- [ ] Tests: `Angabe schickt neuen und gesehenen Wert`; `Angabe: bei 409 steht „Von Meyer um 1412 geändert:
+- [x] Tests: `Angabe schickt neuen und gesehenen Wert`; `Angabe: bei 409 steht „Von Meyer um 1412 geändert:
   Logistik“ am Feld und das Getippte bleibt`; `Rueckfrage nimmt 400 ms nichts an` (falsche Uhr);
   `Quittung verschwindet nach 10 s, eine zweite ersetzt die erste`; `Zurücknehmen scheitert: Grund steht am
   Platz der Quittung`; `Zuerst zeigt höchstens drei und nennt den Rest`; `Frage ohne Daten ist gesperrt, nicht
   0`; `Akte: Esc schließt, der Fokus kehrt zum Auslöser zurück`; `leer, nicht geladen und keine Freigabe sind
   drei verschiedene Texte`.
-- [ ] Rot, umsetzen, grün, Commit je Baustein. `git grep -n "lebenslinie" frontend/src/App.tsx` ist leer:
+- [x] Rot, umsetzen, grün, Commit je Baustein. `git grep -n "lebenslinie" frontend/src/App.tsx` ist leer:
   kein sichtbarer Unterschied. PR 1.
 
 ---
