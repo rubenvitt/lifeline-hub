@@ -11267,6 +11267,34 @@
           }
         }
       },
+      "EtbTimeline": {
+        "type": "object",
+        "description": "Antwort von `GET /api/incidents/{id}/etb/timeline`: Einträge je Abschnitt nach `ereigniszeit`.",
+        "required": [
+          "from",
+          "step_minutes",
+          "counts"
+        ],
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Ein Wert je Abschnitt ab `from`, auch 0. Der letzte endet vor `to` und kann\nkürzer als `step_minutes` sein."
+          },
+          "from": {
+            "type": "string",
+            "description": "Beginn des ersten Abschnitts (UTC, `YYYY-MM-DD HH:MM:SS`)."
+          },
+          "step_minutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Breite eines Abschnitts in Minuten."
+          }
+        }
+      },
       "EtbTyp": {
         "type": "string",
         "description": "Eintragstyp eines ETB-Eintrags. Wird als TEXT in der DB gespeichert.",

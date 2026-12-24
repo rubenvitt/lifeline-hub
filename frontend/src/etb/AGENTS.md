@@ -143,6 +143,9 @@ Ableitungen in `etb/zeitachseModell.ts`)
     sichtbar ins Feld (D2a der Change `yxunr5lj`). Andere Formulare senden nach Spec `zeiteingabe`
     den alten Wert. Ein Nachtrag über
     Mitternacht nennt die Erfassung mit Tag (`nachtragText`).
+- **Einträge je fünf Minuten** (`GET …/etb/timeline?from&to`, `etb/repo.rs:timeline`): nach
+  `ereigniszeit`, `from <= t < to`, höchstens 24 h; zählt, was die Liste ohne Filter zeigt (auch
+  System und Berichtigungen). Key `etbTimeline` unter dem Prefix `etb`, nicht im Lagebild offline.
 - **Kopfzahl und Typ-Segmente zählt der Server über DENSELBEN Filter** (LFH-612,
   `GET …/etb/counts`, `etb/repo.rs:filter_bedingung`, Parameter nur über
   `routes/etb.rs:filter_merkmale`; Parität `tests/etb_zaehler.rs`). Ein Bilanz-Paneel gibt es

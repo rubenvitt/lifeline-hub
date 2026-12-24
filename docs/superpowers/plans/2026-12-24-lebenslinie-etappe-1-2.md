@@ -316,7 +316,7 @@ Live-Ereignis ihn mit entwertet).
 **Liefert:** `GET /api/incidents/{id}/etb/timeline?from&to` → `{ from, step_minutes: 5, counts: number[] }`
 nach `ereigniszeit`; Spanne höchstens 24 h, sonst 400. Gleiches Leserecht wie die ETB-Liste.
 
-- [ ] Tests: drei Einträge 1801, 1804, 1805 ab 1800 → `[2, 1]`; leere Abschnitte sind 0; mehr als 100 Einträge
+- [x] Tests: drei Einträge 1801, 1804, 1805 ab 1800 → `[2, 1]`; leere Abschnitte sind 0; mehr als 100 Einträge
   zählen alle; ohne Leserecht 403; 25 h → 400. Rot, umsetzen, grün, Codegen, Commit. PR 2.
 
 ---

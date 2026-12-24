@@ -826,6 +826,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route("/api/incidents/{id}/etb/counts", get(routes::etb::zaehler))
         .route("/api/incidents/{id}/etb/count", get(routes::etb::anzahl))
         .route(
+            "/api/incidents/{id}/etb/timeline",
+            get(routes::etb::timeline),
+        )
+        .route(
             "/api/incidents/{id}/etb/read-marker",
             get(routes::etb::lesemarke).post(routes::etb::lesemarke_setzen),
         )

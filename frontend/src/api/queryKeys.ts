@@ -1222,6 +1222,9 @@ export const einsatzKeys = {
   // genau, was die Liste zeigt.
   etbZaehler: <F>(einsatzId: number, filter: F) =>
     [EINSATZ_KEYS.etb, einsatzId, 'zaehler', filter] as const,
+  // Einträge je fünf Minuten, unter demselben Prefix: jedes `etb`-Ereignis zählt neu.
+  etbTimeline: (einsatzId: number, from: string, to: string) =>
+    [EINSATZ_KEYS.etb, einsatzId, 'timeline', from, to] as const,
 
   // Modulzähler des Navigationsrahmens
   modulZaehler: (einsatzId: number) => [EINSATZ_KEYS.modulZaehler, einsatzId] as const,

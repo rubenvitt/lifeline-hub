@@ -834,6 +834,24 @@ describe('einsatzKeys.schadenAnhaenge (LFH-21)', () => {
   });
 });
 
+describe('einsatzKeys.etbTimeline', () => {
+  // `new QueryClient()`: siehe `einsatzKeys.schadenAnhaenge`.
+  it('das etb-Ereignis invalidiert den Zeitverlauf per Prefix der Liste', async () => {
+    const qc = new QueryClient();
+    const key = einsatzKeys.etbTimeline(1, '2026-05-23T18:00:00Z', '2026-05-23T19:00:00Z');
+    expect(key.slice(0, 2)).toEqual(einsatzKeys.etb(1));
+    qc.setQueryData(key, {});
+    for (const prefix of EINSATZ_STREAM_EVENTS.etb) {
+      await qc.invalidateQueries({ queryKey: [prefix, 1] });
+    }
+    expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
+  it('steht nicht im Lagebild offline: die Spanne wandert', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.etbTimeline(1, 'a', 'b'))).toBe(false);
+  });
+});
+
 describe('einsatzKeys.speicherBelegung (LLH-2459)', () => {
   it('liegt nicht im Lagebild offline: die Liste trägt Dateinamen', () => {
     expect(einsatzKeys.speicherBelegung(1)).toEqual(['einsatz-speicher-belegung', 1]);

@@ -258,6 +258,7 @@ use utoipa::OpenApi;
         crate::etb::lesemarke::EtbLesemarkeAnzeige,
         crate::etb::zaehler::EtbZaehlerAnzeige,
         crate::etb::zaehler::EtbTypZaehler,
+        crate::etb::zaehler::EtbTimeline,
         crate::einsatz::zaehler::ModulZaehlerAnzeige,
         crate::routes::drohne::DroneSourceView,
         crate::routes::drohne::DroneSourceUpdate,

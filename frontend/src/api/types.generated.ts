@@ -4527,6 +4527,21 @@ export interface components {
              */
             neue_anzahl: number;
         };
+        /** @description Antwort von `GET /api/incidents/{id}/etb/timeline`: Einträge je Abschnitt nach `ereigniszeit`. */
+        EtbTimeline: {
+            /**
+             * @description Ein Wert je Abschnitt ab `from`, auch 0. Der letzte endet vor `to` und kann
+             *     kürzer als `step_minutes` sein.
+             */
+            counts: number[];
+            /** @description Beginn des ersten Abschnitts (UTC, `YYYY-MM-DD HH:MM:SS`). */
+            from: string;
+            /**
+             * Format: int64
+             * @description Breite eines Abschnitts in Minuten.
+             */
+            step_minutes: number;
+        };
         /**
          * @description Eintragstyp eines ETB-Eintrags. Wird als TEXT in der DB gespeichert.
          * @enum {string}
