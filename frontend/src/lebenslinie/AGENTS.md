@@ -19,3 +19,6 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Kennungen in `var(--ll-schrift-kennung)`.
 - **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie
   über `theme/schriften.ts`; Herkunft und Größe in `assets/fonts/LIESMICH.md`.
+- **Importgrenze:** `antd` nur in `bausteine/`; `components/`, `pages/` und `theme/tokens` nur, was
+  `UEBERGANG` in `grenze.guard.test.ts` mit Begründung nennt; `style=` nur in `bausteine/`; kein
+  Baustein nimmt `style`, `className`, `color` oder `size` als Prop.

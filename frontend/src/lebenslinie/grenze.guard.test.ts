@@ -1,0 +1,254 @@
+import { posix } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { lineOf, parseSource, staticText, walk, type AstNode } from '../lib/sourceAst';
+
+/**
+ * Wächter „Importgrenze der Lebenslinie“ (`lebenslinie/AGENTS.md`).
+ *
+ * Geprüft wird jede `.ts` und `.tsx` unter `lebenslinie/` ohne Tests (`.ts` mit, weil sie sonst
+ * alte Teile nur weiterreichen müsste):
+ *
+ * - `antd` importiert nur `bausteine/`.
+ * - Nichts aus `components/`, `pages/` und `theme/tokens`, außer was `UEBERGANG` nennt.
+ * - `style=` steht nur in `bausteine/`.
+ * - Kein Baustein nimmt `style`, `className`, `color` oder `size` als Prop.
+ *
+ * Grenze: Die Prüfung liest je Datei den Syntaxbaum, keine Typen. Ein `style`, das per Spread
+ * ankommt, und ein Prop-Typ, der aus einem anderen Ordner geliehen ist, fallen nicht auf. Die
+ * Grenze zu `antd` hält zusätzlich oxlint (`.oxlintrc.json`).
+ */
+
+/** Alte Teile, die der neue Ordner vorerst mitbenutzt. Die Liste wird nur begründet länger. */
+const UEBERGANG: readonly { pfad: string; grund: string }[] = [
+  {
+    pfad: 'components/CommandPaletteTrigger',
+    grund: 'Die Suche bleibt, bis die Sprungpalette neu gebaut ist.',
+  },
+  {
+    pfad: 'components/BenutzerMenu',
+    grund: 'Das Benutzermenü trägt Konto, Darstellung und Abmelden für beide Rahmen.',
+  },
+  {
+    pfad: 'components/Kopfleiste',
+    grund: 'Nur für `SyncAnzeige`: ein Verbindungsstand, in beiden Rahmen derselbe.',
+  },
+  {
+    pfad: 'components/ungewoehnlichRiegel',
+    grund: 'Riegel gegen Doppelklick und gehaltenes Enter, Kern der `Taste`; ohne Oberfläche.',
+  },
+];
+
+const VERBOTENE_PROPS = new Set(['style', 'className', 'color', 'size']);
+
+/** Typen, die die verbotenen Props ungenannt mitbringen. */
+const BREITE_PROPS_TYPEN = /(HTMLAttributes|HTMLProps|SVGProps|ComponentProps(With(out)?Ref)?)$/;
+
+/** Ziel eines Imports relativ zu `src/`, ohne Endung; Pakete bleiben, wie sie dastehen. */
+function resolveImport(pfad: string, quelle: string): string {
+  const ziel = quelle.startsWith('.')
+    ? posix.join(posix.dirname(pfad), quelle)
+    : quelle.replace(/^\/src\//, '');
+  return ziel.replace(/\.(tsx?|jsx?)$/, '');
+}
+
+/** Modul eines `import`, `export … from`, `import()`, `require()` oder `import('…').Typ`. */
+function importSource(knoten: AstNode): string | undefined {
+  switch (knoten.type) {
+    case 'ImportDeclaration':
+    case 'ExportNamedDeclaration':
+    case 'ExportAllDeclaration':
+    case 'ImportExpression':
+    case 'TSImportType':
+      return staticText(knoten.source as AstNode | null);
+    case 'CallExpression': {
+      const callee = knoten.callee as AstNode;
+      return callee.type === 'Identifier' && callee.name === 'require'
+        ? staticText((knoten.arguments as AstNode[])[0])
+        : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** Letzter Teil eines Typnamens: `React.ComponentProps` → `ComponentProps`. */
+function typeName(knoten: AstNode | undefined): string {
+  if (!knoten) return '';
+  if (knoten.type === 'Identifier') return knoten.name as string;
+  return typeName((knoten.right ?? knoten.property) as AstNode | undefined);
+}
+
+const keyName = (knoten: AstNode): string =>
+  knoten.type === 'Identifier' ? (knoten.name as string) : (staticText(knoten) ?? '');
+
+const isFunction = (knoten: AstNode | null | undefined): knoten is AstNode =>
+  /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(knoten?.type ?? '');
+
+/** Die Funktion hinter einer Komponente (großer Name), auch in `memo()` oder `forwardRef()`. */
+function componentFunction(knoten: AstNode): AstNode | undefined {
+  if (knoten.type !== 'FunctionDeclaration' && knoten.type !== 'VariableDeclarator') return;
+  const id = knoten.id as AstNode | null;
+  if (!id || !/^[A-Z]/.test(keyName(id))) return;
+  let wert = (knoten.type === 'VariableDeclarator' ? knoten.init : knoten) as AstNode | null;
+  while (wert?.type === 'CallExpression') wert = (wert.arguments as AstNode[])[0];
+  return isFunction(wert) ? wert : undefined;
+}
+
+/** Verstöße einer Datei, `pfad` relativ zu `src/`, als `pfad:zeile Meldung`. */
+function pruefe(pfad: string, text: string): string[] {
+  const isBaustein = pfad.startsWith('lebenslinie/bausteine/');
+  const funde: string[] = [];
+  const report = (knoten: AstNode, meldung: string) =>
+    funde.push(`${pfad}:${lineOf(text, knoten.start)} ${meldung}`);
+  const antdProps = new Set<string>();
+
+  walk(parseSource(pfad, text), (knoten) => {
+    const quelle = importSource(knoten);
+    if (quelle !== undefined) {
+      const ziel = resolveImport(pfad, quelle);
+      const isAntd = ziel === 'antd' || ziel.startsWith('antd/');
+      if (isAntd && !isBaustein) report(knoten, `${quelle}: antd nur in bausteine/`);
+      if (
+        /^(components|pages)(\/|$)|^theme\/tokens$/.test(ziel) &&
+        !UEBERGANG.some((u) => u.pfad === ziel)
+      )
+        report(knoten, `${quelle}: alte Teile nur nach UEBERGANG`);
+      if (isAntd && knoten.type === 'ImportDeclaration') {
+        for (const s of knoten.specifiers as AstNode[]) {
+          const name = keyName(s.local as AstNode);
+          if (name.endsWith('Props')) antdProps.add(name);
+        }
+      }
+    }
+
+    if (!isBaustein && knoten.type === 'JSXAttribute' && (knoten.name as AstNode).name === 'style')
+      report(knoten, 'style= nur in bausteine/');
+
+    if (!isBaustein) return;
+    if (knoten.type === 'TSPropertySignature') {
+      const name = keyName(knoten.key as AstNode);
+      if (VERBOTENE_PROPS.has(name)) report(knoten, `Prop ${name} in einem Baustein`);
+    }
+    if (knoten.type === 'TSTypeReference' || knoten.type === 'TSInterfaceHeritage') {
+      const name = typeName((knoten.typeName ?? knoten.expression) as AstNode | undefined);
+      if (BREITE_PROPS_TYPEN.test(name) || antdProps.has(name))
+        report(knoten, `${name} bringt freies Aussehen als Prop mit`);
+    }
+    const [props] = (componentFunction(knoten)?.params ?? []) as AstNode[];
+    if (props?.type === 'ObjectPattern') {
+      for (const p of props.properties as AstNode[]) {
+        const name = p.type === 'Property' ? keyName(p.key as AstNode) : '';
+        if (VERBOTENE_PROPS.has(name)) report(p, `Prop ${name} in einem Baustein`);
+      }
+    }
+  });
+  return funde;
+}
+
+// Das Glob bleibt HIER, sonst landete bei einem versehentlichen Produktiv-Import der Quelltext im
+// App-Bundle.
+const dateien = import.meta.glob('/src/lebenslinie/**/*.{ts,tsx}', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+const quellen = Object.entries(dateien)
+  .filter(([pfad]) => !/\.test\.tsx?$/.test(pfad))
+  .map(([pfad, text]) => [pfad.replace(/^\/src\//, ''), text] as const);
+
+/** Alle Module des Frontends, nur die Namen. */
+const module = Object.keys(import.meta.glob('/src/**/*.{ts,tsx}')).map((pfad) =>
+  pfad.replace(/^\/src\//, '').replace(/\.tsx?$/, ''),
+);
+
+const SEITE = 'lebenslinie/kraefte/Probe.tsx';
+const BAUSTEIN = 'lebenslinie/bausteine/Probe.tsx';
+
+describe('Importgrenze der Lebenslinie', () => {
+  it('findet die Dateien des Ordners überhaupt', () => {
+    expect(quellen.map(([pfad]) => pfad)).toContain('lebenslinie/schrift.ts');
+  });
+
+  it('hält den Ordner ein', () => {
+    expect(quellen.flatMap(([pfad, text]) => pruefe(pfad, text))).toEqual([]);
+  });
+
+  it('führt in UEBERGANG nur vorhandene Module, jedes mit Begründung', () => {
+    expect(UEBERGANG.filter((u) => !module.includes(u.pfad) || u.grund.trim() === '')).toEqual([]);
+  });
+
+  it.each([
+    ["import { Button } from 'antd';", 'antd'],
+    ["import type { ButtonProps } from 'antd/es/button';", 'antd'],
+    ["export { Button } from 'antd';", 'antd'],
+    ["const A = () => import('antd');", 'antd'],
+  ])('meldet antd außerhalb der Bausteine: %s', (text, was) => {
+    expect(pruefe(SEITE, text)).toEqual([expect.stringContaining(was)]);
+    expect(pruefe(BAUSTEIN, text)).toEqual([]);
+  });
+
+  it.each([
+    "import Liste from '../../components/Liste';",
+    "import { Status } from '../../components/instrument';",
+    "export * from '../../components/Liste';",
+    "const S = () => import('../../pages/KraeftePage');",
+    "type P = import('../../components/Liste').Props;",
+    "import { farben } from '../../theme/tokens';",
+    "import { farben } from '/src/theme/tokens.ts';",
+  ])('meldet alte Teile, auch im Baustein: %s', (text) => {
+    for (const pfad of [SEITE, BAUSTEIN]) expect(pruefe(pfad, text)).toHaveLength(1);
+  });
+
+  it('lässt die gemeinsamen Ordner, UEBERGANG und eigene Teile zu', () => {
+    const ordner = [
+      'api',
+      'einsatz',
+      'offline',
+      'etb',
+      'kraefte',
+      'fuehrung',
+      'alarm',
+      'routing',
+      'auth',
+      'theme',
+    ];
+    const text = [
+      ...ordner.map((o) => `import '../../${o}/irgendwas';`),
+      ...UEBERGANG.map((u) => `import '../../${u.pfad}';`),
+      "import '../bausteine/Taste';",
+      "import { useState } from 'react';",
+      'const farben = liste.map(({ color }) => color);',
+    ].join('\n');
+    expect(pruefe(SEITE, text)).toEqual([]);
+  });
+
+  it('meldet style= außerhalb der Bausteine', () => {
+    const text = 'const A = () => (\n  <div style={{ color: "red" }} />\n);';
+    expect(pruefe(SEITE, text)).toEqual([`${SEITE}:2 style= nur in bausteine/`]);
+    expect(pruefe(BAUSTEIN, text)).toEqual([]);
+  });
+
+  it.each([
+    'interface Props { style?: CSSProperties }',
+    'type Props = { className: string };',
+    'function Taste({ color }: Props) { return null; }',
+    'const Taste = ({ size: groesse }: Props) => null;',
+    'interface Props extends ButtonHTMLAttributes<HTMLButtonElement> { haupt?: boolean }',
+    'type Props = React.ComponentProps<"button"> & { haupt?: boolean };',
+    'function Taste(props: ComponentPropsWithoutRef<"button">) { return null; }',
+    "import type { ButtonProps } from 'antd';\ninterface Props extends ButtonProps {}",
+    'const Taste = memo(({ style }: Props) => null);',
+  ])('meldet einen Baustein mit freiem Aussehen als Prop: %s', (text) => {
+    expect(pruefe(BAUSTEIN, text)).toHaveLength(1);
+  });
+
+  it('lässt Bausteine mit benannten Props zu', () => {
+    const text =
+      'interface Props { haupt?: boolean; onClick: () => void }\n' +
+      'export function Taste({ haupt, onClick }: Props) {\n' +
+      '  return <button className="ll-taste" style={{ order: 1 }} onClick={onClick} />;\n' +
+      '}';
+    expect(pruefe(BAUSTEIN, text)).toEqual([]);
+  });
+});

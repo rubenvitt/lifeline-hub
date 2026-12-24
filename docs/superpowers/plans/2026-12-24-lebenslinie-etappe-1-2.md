@@ -143,12 +143,12 @@ test('drei Hände tragen die Maße der Spec', () => {
 
 **Dateien:** ändern `frontend/.oxlintrc.json`; neu `frontend/src/lebenslinie/grenze.guard.test.ts`.
 
-- [ ] Wächter schreiben. Er prüft jede `.tsx` unter `lebenslinie/`:
+- [x] Wächter schreiben. Er prüft jede `.tsx` unter `lebenslinie/`:
   Import aus `antd` nur in `lebenslinie/bausteine/**`; kein Import aus `components/**`, `pages/**` und
   `theme/tokens`, außer der namentlichen Liste `UEBERGANG` (Aufgabe 13: Suche, Benutzermenü, SyncAnzeige);
   kein `style=` außerhalb von `bausteine/`; kein Baustein nimmt `style`, `className`, `color` oder `size`
   als Prop. Je Verbot ein Gegenbeispiel als Text, das der Prüfer melden muss.
-- [ ] Dieselbe antd-Grenze als `overrides` in oxlint; die Sperren für `Select` und `Tag` dort wiederholen.
+- [x] Dieselbe antd-Grenze als `overrides` in oxlint; die Sperren für `Select` und `Tag` dort wiederholen.
   Mutationsprobe: ein `import { Button } from 'antd'` in `lebenslinie/probe.tsx` macht Lint und Wächter rot,
   danach löschen. Grün, Commit.
 

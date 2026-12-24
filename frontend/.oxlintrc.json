@@ -131,6 +131,50 @@
       }
     },
     {
+      // Lebenslinie: antd nur in `bausteine/` (ADR-0195, `src/lebenslinie/AGENTS.md`; alles
+      // Weitere hält `src/lebenslinie/grenze.guard.test.ts`). Ein Override ersetzt die Regel oben
+      // ganz, das Verbot schließt `Select` und `Tag` ein.
+      "files": ["src/lebenslinie/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "antd",
+                "message": "antd nur in lebenslinie/bausteine/; Select und Tag auch dort nicht roh."
+              }
+            ],
+            "patterns": [{ "group": ["antd/**"], "message": "antd nur in lebenslinie/bausteine/." }]
+          }
+        ]
+      }
+    },
+    {
+      // Bausteine und Tests der Lebenslinie dürfen antd; `Select` und `Tag` bleiben gesperrt wie
+      // überall.
+      "files": ["src/lebenslinie/bausteine/**/*.{ts,tsx}", "src/lebenslinie/**/*.test.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "antd",
+                "importNames": ["Select"],
+                "message": "Select über den Wrapper importieren: import { Select } from '…/components/Select' — er schaltet die Combobox-Suche standardmäßig an (LFH-288)."
+              },
+              {
+                "name": "antd",
+                "importNames": ["Tag"],
+                "message": "Kein rohes antd-Tag: ein Zustand → Status, eine Kennzeichnung → Marke (components/instrument; frontend/AGENTS.md, Bausteinwahl)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // LFH-385: Einsatzrouten halten einen SSE-Strom offen, `networkidle` tritt dort nur unter
       // Glück ein. Gewartet wird auf das Element, das der Test danach misst.
       "files": ["e2e/**/*.ts"],
