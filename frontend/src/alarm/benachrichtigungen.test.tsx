@@ -80,6 +80,7 @@ function ereignisVon(b: BenachrichtigungAnzeige, quittiert = false): Benachricht
     bezug_typ: b.bezug_typ,
     bezug_id: b.bezug_id,
     quittiert,
+    gerufen_at: b.gerufen_at,
   };
 }
 
@@ -567,6 +568,173 @@ describe('Quittieren über alle Verbindungen (tasks.md 2.2)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Einsatz wechseln' }));
     await warteBisNotificationWeg('Neuer Auftrag');
     expect(s.quittiert).toEqual([]);
+  });
+});
+
+describe('Ein quittierter Alarm ruft wieder (LLH-2662)', () => {
+  const alarm = benachrichtigung(80, 'auftrag_ueberfaellig', 'auftrag', 9);
+  const gelesen = { ...alarm, quittiert_at: '2026-10-14 12:06:00' };
+
+  /** Zeigt den Alarm und quittiert ihn; der Server meldet die Quittung zurück. */
+  async function quittiereAlarm() {
+    live(alarm);
+    await waitFor(() => expect(toastZahl()).toBe(1));
+    await userEvent.click(
+      within(notice('Auftrag überfällig')).getByRole('button', { name: 'Gelesen' }),
+    );
+    live(alarm, true);
+    await waitFor(() => expect(toastZahl()).toBe(0));
+    ton.mockClear();
+  }
+
+  it('live: er steht wieder in der Zone, mit Alarmton', async () => {
+    serverMit([alarm]);
+    renderZentrale();
+    await quittiereAlarm();
+    live(alarm);
+    await waitFor(() => expect(toastZahl()).toBe(1));
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+  });
+
+  it('nachgereicht: er steht wieder in der Zone, einmal der dezente Ton', async () => {
+    const offen: BenachrichtigungAnzeige[] = [];
+    serverMit([alarm], offen);
+    renderZentrale();
+    await quittiereAlarm();
+    offen.push(alarm);
+    act(() => meldeNachreichen());
+    await waitFor(() => expect(toastZahl()).toBe(1));
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+  });
+
+  it('ein nachgespieltes altes Ereignis bringt ihn nicht zurück, auch kein zweites', async () => {
+    const liste = [alarm];
+    const { abgerufen } = serverMit(liste);
+    renderZentrale();
+    await quittiereAlarm();
+    liste[0] = gelesen;
+    for (const abrufe of [2, 3]) {
+      live(alarm);
+      await waitFor(() => expect(abgerufen).toHaveLength(abrufe));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+    }
+    expect(ton).not.toHaveBeenCalled();
+  });
+
+  it('live: ist er inzwischen erledigt, bleibt er weg', async () => {
+    const liste = [alarm];
+    const { abgerufen } = serverMit(liste);
+    renderZentrale();
+    await quittiereAlarm();
+    liste[0] = { ...alarm, erledigt_at: '2026-10-14 12:30:00' };
+    for (const abrufe of [2, 3]) {
+      live(alarm);
+      await waitFor(() => expect(abgerufen).toHaveLength(abrufe));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+    }
+    expect(ton).not.toHaveBeenCalled();
+  });
+
+  it('nachgereicht: ist er erledigt, bleibt er weg', async () => {
+    const offen: BenachrichtigungAnzeige[] = [];
+    const s = serverMit([alarm], offen);
+    renderZentrale();
+    await quittiereAlarm();
+    offen.push({ ...alarm, erledigt_at: '2026-10-14 12:30:00' });
+    act(() => meldeNachreichen());
+    await waitFor(() => expect(s.offeneAbrufe.anzahl).toBe(2));
+    await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+    expect(toastZahl()).toBe(0);
+    expect(ton).not.toHaveBeenCalled();
+  });
+
+  it('der erste Ruf eines schon erledigten Alarms steht wie bisher', async () => {
+    serverMit([], [{ ...alarm, erledigt_at: '2026-10-14 12:30:00' }]);
+    renderZentrale();
+    await waitFor(() => expect(toastZahl()).toBe(1));
+  });
+
+  describe('mit ✕ ausgeblendet: das galt nur dem früheren Ruf', () => {
+    const zweiter = { ...alarm, gerufen_at: '2026-10-14 12:20:00' };
+    const dritter = { ...alarm, gerufen_at: '2026-10-14 12:40:00' };
+
+    async function blendeAlarmAus() {
+      await waitFor(() => expect(toastZahl()).toBe(1));
+      await userEvent.click(
+        within(notice('Auftrag überfällig')).getByRole('button', {
+          name: 'Ausblenden, ohne zu quittieren',
+        }),
+      );
+      await waitFor(() => expect(toastZahl()).toBe(0));
+      ton.mockClear();
+    }
+
+    it('live: er steht wieder in der Zone, mit Alarmton; dasselbe Ereignis noch einmal nicht', async () => {
+      const liste: BenachrichtigungAnzeige[] = [alarm];
+      serverMit(liste);
+      renderZentrale();
+      live(alarm);
+      await blendeAlarmAus();
+      liste[0] = zweiter;
+      live(zweiter);
+      await waitFor(() => expect(toastZahl()).toBe(1));
+      expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+
+      await blendeAlarmAus();
+      for (const altes of [alarm, zweiter]) {
+        live(altes);
+        await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+        expect(toastZahl()).toBe(0);
+      }
+      expect(ton).not.toHaveBeenCalled();
+    });
+
+    it('nachgereicht: er steht wieder in der Zone; ohne neuen Ruf nicht', async () => {
+      const offen: BenachrichtigungAnzeige[] = [zweiter];
+      const s = serverMit([], offen);
+      renderZentrale();
+      await blendeAlarmAus();
+      act(() => meldeNachreichen());
+      await waitFor(() => expect(s.offeneAbrufe.anzahl).toBe(2));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+
+      offen[0] = dritter;
+      act(() => meldeNachreichen());
+      await waitFor(() => expect(toastZahl()).toBe(1));
+      expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+    });
+
+    it('steht er beim Wiederruf noch da, gilt das Ausblenden beiden Rufen', async () => {
+      const offen: BenachrichtigungAnzeige[] = [];
+      const s = serverMit([alarm], offen);
+      renderZentrale();
+      live(alarm);
+      await waitFor(() => expect(toastZahl()).toBe(1));
+      live(zweiter);
+      await blendeAlarmAus();
+      offen.push(zweiter);
+      act(() => meldeNachreichen());
+      await waitFor(() => expect(s.offeneAbrufe.anzahl).toBe(2));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+    });
+
+    it('ist er inzwischen erledigt, bleibt er weg', async () => {
+      const liste: BenachrichtigungAnzeige[] = [alarm];
+      const { abgerufen } = serverMit(liste);
+      renderZentrale();
+      live(alarm);
+      await blendeAlarmAus();
+      liste[0] = { ...zweiter, erledigt_at: '2026-10-14 12:30:00' };
+      live(zweiter);
+      await waitFor(() => expect(abgerufen).toHaveLength(2));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+      expect(istAusgeblendet(80)).toBe(true);
+    });
   });
 });
 

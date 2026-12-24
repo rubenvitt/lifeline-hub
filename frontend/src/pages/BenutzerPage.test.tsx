@@ -1935,3 +1935,181 @@ describe('BenutzerPage und Stammdaten-Verteilung (LLH-1493)', () => {
     });
   });
 });
+
+describe('Schalter „Neue Oberfläche in Übungen“', () => {
+  const NAME = 'Neue Oberfläche in Übungen';
+
+  /** Server mit „Eva“ (Id 2); hält jeden PATCH-Rumpf fest und führt den Schalter nach. */
+  function evaServer(gesendet: unknown[], antwort?: () => HttpResponse<Record<string, unknown>>) {
+    let an = false;
+    const eva = () =>
+      benutzer({
+        id: 2,
+        anzeigename: 'Eva',
+        benutzername: 'eva',
+        system_rolle: 'keiner',
+        neue_oberflaeche: an,
+      });
+    server.use(
+      meHandler(benutzer()),
+      http.get('/api/users', () => HttpResponse.json([benutzer(), eva()])),
+      http.patch('/api/users/2', async ({ request }) => {
+        const rumpf = (await request.json()) as { neue_oberflaeche?: boolean };
+        gesendet.push(rumpf);
+        if (antwort) return antwort();
+        an = rumpf.neue_oberflaeche ?? an;
+        return HttpResponse.json(eva());
+      }),
+    );
+  }
+
+  const seite = () =>
+    renderMitProviders(
+      <Routes>
+        <Route path="/admin/benutzer" element={<BenutzerPage />} />
+      </Routes>,
+      { route: '/admin/benutzer' },
+    );
+
+  async function oeffneDialog(anzeigename = 'Eva') {
+    await waehle(anzeigename, 'Bearbeiten');
+    return screen.findByRole('dialog', { name: 'Benutzer bearbeiten' });
+  }
+
+  it('schreibt genau dieses Feld, sofort und ohne „Speichern“', async () => {
+    const gesendet: unknown[] = [];
+    evaServer(gesendet);
+    seite();
+    const dialog = await oeffneDialog();
+    const schalter = within(dialog).getByRole('switch', { name: NAME });
+    expect(schalter).not.toBeChecked();
+    expect(
+      within(dialog).getByText('Wird sofort gespeichert, wirkt aber noch nicht.'),
+    ).toBeInTheDocument();
+
+    await userEvent.click(schalter);
+    await waitFor(() => expect(schalter).toBeChecked());
+    await userEvent.click(schalter);
+    await waitFor(() => expect(schalter).not.toBeChecked());
+
+    expect(gesendet).toEqual([{ neue_oberflaeche: true }, { neue_oberflaeche: false }]);
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it('eine Ablehnung steht im Dialog, der Schalter bleibt aus', async () => {
+    evaServer([], () => HttpResponse.json({ error: 'Gerade nicht möglich' }, { status: 409 }));
+    seite();
+    const dialog = await oeffneDialog();
+    const schalter = within(dialog).getByRole('switch', { name: NAME });
+    await userEvent.click(schalter);
+    expect(await within(dialog).findByText('Gerade nicht möglich')).toBeInTheDocument();
+    expect(schalter).not.toBeChecked();
+  });
+
+  it('ist gesperrt, solange „Speichern“ läuft: der Dialog schlösse sonst über eine Ablehnung', async () => {
+    let speichernAntwortet!: () => void;
+    const offen = new Promise<void>((resolve) => (speichernAntwortet = resolve));
+    evaServer([]);
+    server.use(
+      http.patch('/api/users/2', async () => {
+        await offen;
+        return HttpResponse.json(
+          benutzer({ id: 2, anzeigename: 'Eva', benutzername: 'eva', system_rolle: 'keiner' }),
+        );
+      }),
+    );
+    seite();
+    const dialog = await oeffneDialog();
+    const schalter = within(dialog).getByRole('switch', { name: NAME });
+    expect(schalter).toBeEnabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(schalter).toBeDisabled());
+    speichernAntwortet();
+    // Den Test nicht mit offenem PATCH verlassen; jsdom beendet die Schließanimation nie.
+    await waitFor(() => expect(dialog).toHaveClass('ant-zoom-leave'));
+  });
+
+  it('sperrt „Speichern“, solange er selbst schreibt: der Dialog schlösse sonst über seine Ablehnung', async () => {
+    const gesendet: unknown[] = [];
+    let schalterAntwortet!: () => void;
+    const offen = new Promise<void>((resolve) => (schalterAntwortet = resolve));
+    evaServer(gesendet);
+    server.use(
+      http.patch('/api/users/2', async ({ request }) => {
+        gesendet.push(await request.json());
+        await offen;
+        return HttpResponse.json({ error: 'Gerade nicht möglich' }, { status: 409 });
+      }),
+    );
+    seite();
+    const dialog = await oeffneDialog();
+    const speichern = within(dialog).getByRole('button', { name: 'Speichern' });
+    expect(speichern).toBeEnabled();
+    await userEvent.click(within(dialog).getByRole('switch', { name: NAME }));
+    await waitFor(() => expect(speichern).toBeDisabled());
+    // Die Eingabetaste im Feld ist derselbe Weg.
+    await userEvent.type(within(dialog).getByLabelText('Anzeigename'), '{Enter}');
+    schalterAntwortet();
+    expect(await within(dialog).findByText('Gerade nicht möglich')).toBeInTheDocument();
+    expect(speichern).toBeEnabled();
+    expect(gesendet).toEqual([{ neue_oberflaeche: true }]);
+  });
+
+  it('„Speichern“ ist auch gesperrt, solange ein Einmalpasswort vergeben wird', async () => {
+    const gesendet: unknown[] = [];
+    let vergabeAntwortet!: () => void;
+    const offen = new Promise<void>((resolve) => (vergabeAntwortet = resolve));
+    evaServer(gesendet);
+    server.use(
+      http.post('/api/users/2/one-time-password', async () => {
+        await offen;
+        return HttpResponse.json({ einmalpasswort: 'kx7m-p4qr-9tzw' });
+      }),
+    );
+    seite();
+    const dialog = await oeffneDialog();
+    const speichern = within(dialog).getByRole('button', { name: 'Speichern' });
+    expect(speichern).toBeEnabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Einmalpasswort vergeben' }));
+    await screen.findByText(
+      'Das bisherige Passwort gilt nicht mehr, und alle Anmeldungen von Eva enden.',
+    );
+    await userEvent.click(
+      document.querySelector('.ant-popconfirm .ant-btn-dangerous') as HTMLElement,
+    );
+    await waitFor(() => expect(speichern).toBeDisabled());
+    // Die Eingabetaste im Feld ist derselbe Weg.
+    await userEvent.type(within(dialog).getByLabelText('Anzeigename'), '{Enter}');
+    vergabeAntwortet();
+    // Schlösse der Dialog vorher, ginge das schon gesetzte Passwort verloren.
+    expect(await within(dialog).findByText('kx7m-p4qr-9tzw')).toBeInTheDocument();
+    expect(speichern).toBeEnabled();
+    expect(gesendet).toEqual([]);
+  });
+
+  it('bleibt beim Konto vom Hub bedienbar: der Wert gehört dieser Instanz', async () => {
+    const gesendet: unknown[] = [];
+    evaServer(gesendet);
+    server.use(
+      http.get('/api/instance/master-data/origin', () =>
+        HttpResponse.json({
+          quelle: 'Hub DRK Landesverband',
+          vom_hub: { konto: ['2'] },
+          admins_ohne_passkey: [],
+        }),
+      ),
+    );
+    seite();
+    const dialog = await oeffneDialog();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeDisabled(),
+    );
+    expect(
+      within(dialog).getByText(
+        'Name und Rollen: Wird am Hub gepflegt. Hier gehen ein Einmalpasswort für die Anmeldung und die neue Oberfläche in Übungen.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('switch', { name: NAME }));
+    await waitFor(() => expect(gesendet).toEqual([{ neue_oberflaeche: true }]));
+  });
+});

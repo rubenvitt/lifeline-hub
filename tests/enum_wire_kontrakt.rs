@@ -2151,6 +2151,12 @@ fn benachrichtigung_wire() {
         Adapter => "adapter",
         Einsatzvorschlag => "einsatzvorschlag",
     } in lifeline_hub::benachrichtigung::BenachrichtigungBezugTyp::ALLE);
+    enum_wire!(lifeline_hub::uebernahme::UebernahmeBezugTyp {
+        Meldung => "meldung",
+        Auftrag => "auftrag",
+        Abloesung => "abloesung",
+        Person => "person",
+    } in lifeline_hub::uebernahme::UebernahmeBezugTyp::ALLE);
 }
 
 // ───────────────────────── Inventar-Guard (LFH-312) ─────────────────────────

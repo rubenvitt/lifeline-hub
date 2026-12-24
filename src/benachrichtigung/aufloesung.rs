@@ -394,7 +394,7 @@ async fn person_nutzer(
 }
 
 const BENUTZER_SPALTEN: &str = "b.id, b.org_id, b.anzeigename, b.benutzername, b.passwort_hash, \
-     b.system_rolle, b.org_rolle, b.aktiv, b.erstellt_at";
+     b.system_rolle, b.org_rolle, b.aktiv, b.erstellt_at, b.neue_oberflaeche";
 
 /// Aktive Konten einer Organisation ohne Gerätekonten.
 pub(super) async fn org_nutzer(pool: &SqlitePool, org_id: i64) -> Result<Vec<Benutzer>, AppError> {

@@ -44,18 +44,34 @@ pub async fn anlegen_verdacht(
     gefunden_person_id: i64,
     erstellt_von: i64,
 ) -> Result<AbgleichAnzeige, AppError> {
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO person_abgleich \
-            (einsatz_id, vermisst_person_id, gefunden_person_id, erstellt_von) \
-         VALUES (?, ?, ?, ?) RETURNING id",
-    )
-    .bind(einsatz_id)
-    .bind(vermisst_person_id)
-    .bind(gefunden_person_id)
-    .bind(erstellt_von)
-    .fetch_one(pool)
-    .await?;
+    let id: i64 = crate::write_retry!(pool, |conn| {
+        let id = sqlx::query_scalar(
+            "INSERT INTO person_abgleich \
+                (einsatz_id, vermisst_person_id, gefunden_person_id, erstellt_von) \
+             VALUES (?, ?, ?, ?) RETURNING id",
+        )
+        .bind(einsatz_id)
+        .bind(vermisst_person_id)
+        .bind(gefunden_person_id)
+        .bind(erstellt_von)
+        .fetch_one(&mut *conn)
+        .await?;
+        record_handlung_tx(conn, einsatz_id, [vermisst_person_id, gefunden_person_id]).await?;
+        Ok(id)
+    })?;
     laden(pool, einsatz_id, id).await
+}
+
+/// Ein Abgleich ist eine Handlung an beiden Personen ([`super::repo::record_handlung_tx`]).
+async fn record_handlung_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    personen: [i64; 2],
+) -> Result<(), AppError> {
+    for person_id in personen {
+        super::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
+    }
+    Ok(())
 }
 
 /// Lädt einen Abgleich; `NotFound`, falls nicht zum Einsatz.
@@ -89,6 +105,7 @@ pub async fn entscheide(
     startwert: i64,
 ) -> Result<(AbgleichAnzeige, Option<DurchStatusBeendet>), AppError> {
     let abgleich = laden(pool, einsatz_id, id).await?;
+    let personen = [abgleich.vermisst_person_id, abgleich.gefunden_person_id];
     // Die Bedingung `status = 'verdacht'` steht im UPDATE selbst (LLH-1686): Die Vorprüfung der
     // Route sieht im Wettlauf noch den alten Stand, und zwei gleichzeitige Entscheidungen
     // überschrieben einander sonst (bestätigt und abgemeldet, aber Abgleich `verworfen`). Die
@@ -163,6 +180,7 @@ pub async fn entscheide(
                     "Vermisstmeldung wurde zwischenzeitlich geändert".into(),
                 ));
             }
+            record_handlung_tx(conn, einsatz_id, personen).await?;
             // LLH-2386: wie der Statuswechsel beendet „abgemeldet“ die Registrierung.
             return crate::betreuung::registrierung::nach_status_beenden_tx(
                 conn,
@@ -174,6 +192,7 @@ pub async fn entscheide(
             )
             .await;
         }
+        record_handlung_tx(conn, einsatz_id, personen).await?;
         Ok(None)
     })?;
     Ok((laden(pool, einsatz_id, id).await?, beendet))

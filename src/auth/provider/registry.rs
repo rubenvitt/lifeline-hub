@@ -159,7 +159,7 @@ pub const PASSKEY_PFLICHT_HAELT_WEBAUTHN: &str =
 async fn has_passkey_pflichtigen_admin(pool: &SqlitePool) -> Result<bool, AppError> {
     let admins: Vec<crate::auth::Benutzer> = sqlx::query_as(
         "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-         aktiv, erstellt_at FROM benutzer b WHERE system_rolle = ? AND aktiv = 1 \
+         aktiv, erstellt_at, neue_oberflaeche FROM benutzer b WHERE system_rolle = ? AND aktiv = 1 \
          AND EXISTS (SELECT 1 FROM webauthn_credential w WHERE w.benutzer_id = b.id)",
     )
     .bind(crate::auth::ROLLE_ADMIN)

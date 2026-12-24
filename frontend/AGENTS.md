@@ -635,6 +635,10 @@ Ansicht“; schreibt LFH-19 und LFH-979 fort)
    `erwartet` und zeigen beim 409 denselben Dialog; „Übernehmen“ schreibt ohne Altwert,
    „Verwerfen“ und Escape lassen die Handlung verfallen. Ohne Altwert bleiben Knöpfe und Dialoge,
    die einen festen oder errechneten Wert setzen (Status, Lagezustand, „Kapazität übernehmen“).
+   Ausnahme ist der **Fahrzeugstatus** (`kraefte/useFahrzeugStatusWechsel.ts`: Liste, Tableau, Einheit):
+   Er schickt den Status beim Öffnen des Menüs (`StatusWahl`, `onWaehlen(wert, beimOeffnen)`), bei
+   einer Zifferntaste den angezeigten; hat der andere denselben Status gesetzt, fragt nichts
+   (`gewuenscht` an `useFeldKonflikt`).
 5. **Prüffehler sichtbar** unter der Zelle (`DatenfeldEingabe`), eine Ablehnung als
    `SpeicherFehler` am Paneel. Enter speichert (ohne Änderung schließt es, LLH-1829), Escape
    bricht ab; Fokus beim Öffnen ins erste Feld,

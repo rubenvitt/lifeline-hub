@@ -141,7 +141,7 @@ pub async fn ablegen(
 ) -> Result<(i64, i64), AppError> {
     crate::write_retry!(pool, |conn| {
         let kopf = kopf(conn, einsatz_id, person_id).await?;
-        kern::ablegen_tx(
+        let ergebnis = kern::ablegen_tx(
             conn,
             &PERSON_ABLAGE,
             einsatz_id,
@@ -151,7 +151,9 @@ pub async fn ablegen(
             &kopf,
             ablage,
         )
-        .await
+        .await?;
+        person_repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
+        Ok(ergebnis)
     })
 }
 
@@ -169,7 +171,7 @@ pub async fn entfernen(
     crate::write_retry!(pool, |conn| {
         let mime = kern::lebender_mime_tx(conn, &PERSON_ABLAGE, einsatz_id, person_id, id).await?;
         let kopf = kopf(conn, einsatz_id, person_id).await?;
-        kern::entfernen_tx(
+        let etb_id = kern::entfernen_tx(
             conn,
             &PERSON_ABLAGE,
             id,
@@ -179,7 +181,9 @@ pub async fn entfernen(
             &kopf,
             einsatz_id,
         )
-        .await
+        .await?;
+        person_repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
+        Ok(etb_id)
     })
 }
 

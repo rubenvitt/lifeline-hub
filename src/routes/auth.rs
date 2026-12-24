@@ -864,7 +864,7 @@ async fn festlegen_pruefen(
 ) -> Result<(Benutzer, String), AppError> {
     let benutzer = sqlx::query_as::<_, Benutzer>(
         "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-         aktiv, erstellt_at FROM benutzer WHERE id = ? AND passwort_wechsel_pflicht = 1",
+         aktiv, erstellt_at, neue_oberflaeche FROM benutzer WHERE id = ? AND passwort_wechsel_pflicht = 1",
     )
     .bind(offen.benutzer_id)
     .fetch_optional(pool)
@@ -1881,7 +1881,7 @@ pub async fn webauthn_auth_start(
 
     let benutzer = sqlx::query_as::<_, Benutzer>(
         "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-         aktiv, erstellt_at FROM benutzer WHERE benutzername = ? COLLATE NOCASE AND aktiv = 1",
+         aktiv, erstellt_at, neue_oberflaeche FROM benutzer WHERE benutzername = ? COLLATE NOCASE AND aktiv = 1",
     )
     .bind(benutzername)
     .fetch_optional(&state.pool)
@@ -2027,7 +2027,7 @@ async fn webauthn_auth_pruefen(
 
     let benutzer = sqlx::query_as::<_, Benutzer>(
         "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-         aktiv, erstellt_at FROM benutzer WHERE id = ?",
+         aktiv, erstellt_at, neue_oberflaeche FROM benutzer WHERE id = ?",
     )
     .bind(benutzer_id)
     .fetch_optional(pool)
@@ -2226,7 +2226,7 @@ async fn webauthn_discoverable_pruefen(
 
     let benutzer = sqlx::query_as::<_, Benutzer>(
         "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-         aktiv, erstellt_at FROM benutzer WHERE id = ?",
+         aktiv, erstellt_at, neue_oberflaeche FROM benutzer WHERE id = ?",
     )
     .bind(benutzer_id)
     .fetch_optional(pool)
@@ -2613,7 +2613,7 @@ async fn totp_pruefen(
 
     let benutzer = sqlx::query_as::<_, Benutzer>(
         "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-         aktiv, erstellt_at FROM benutzer WHERE id = ?",
+         aktiv, erstellt_at, neue_oberflaeche FROM benutzer WHERE id = ?",
     )
     .bind(benutzer_id)
     .fetch_optional(pool)
@@ -2806,7 +2806,7 @@ pub async fn app_code_einloesen(
         Some(e) => {
             let benutzer = sqlx::query_as::<_, Benutzer>(
                 "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, \
-             org_rolle, aktiv, erstellt_at FROM benutzer WHERE id = ? AND aktiv = 1",
+             org_rolle, aktiv, erstellt_at, neue_oberflaeche FROM benutzer WHERE id = ? AND aktiv = 1",
             )
             .bind(e.benutzer_id)
             .fetch_optional(&state.pool)

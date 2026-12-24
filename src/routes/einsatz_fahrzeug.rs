@@ -300,10 +300,14 @@ pub struct DispoPatchBody {
     pub erwartet: Option<DispoErwartet>,
 }
 
-/// Altwerte der Disposition, dreiwertig wie [`DispoPatchBody`]. Der Status trägt keinen: ein
-/// Wechsel ist eine Handlung mit eigenem ETB-Eintrag.
+/// Altwerte der Disposition, dreiwertig wie [`DispoPatchBody`]. `status_id` ist der gesehene
+/// Status (`null` = kein Status): hat ihn inzwischen jemand gewechselt, 409 `veraltet` statt eines
+/// stillen Überschreibens. [`status_setzen_intern`] vergleicht nicht: dort hat niemand einen
+/// Status gesehen.
 #[derive(Debug, Default, Deserialize)]
 pub struct DispoErwartet {
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub status_id: Option<Option<i64>>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub bemerkung: Option<Option<String>>,
     pub funkrufname: Option<String>,
@@ -442,7 +446,8 @@ pub(crate) async fn status_setzen_intern(
 /// PATCH /api/incidents/{id}/vehicles/{ef_id} — Status, Bemerkung und bei Ad-hoc-Fahrzeugen
 /// Funkrufname, Typ, Kennzeichen, Träger und OPTA (LLH-1073). Ein Statuswechsel schreibt einen
 /// ETB-Eintrag, geänderte Angaben zusammen einen weiteren; die Bemerkung keinen. Reihenfolge:
-/// 400 (Feld) → 404 (Zeile) → 409 (beendet) → 422 (Angaben an einem Stamm-Fahrzeug).
+/// 400 (Feld) → 422 (Altwert ohne Änderung desselben Felds) → 404 (Zeile) → 409 (beendet) → 422
+/// (Angaben an einem Stamm-Fahrzeug) → 409 `veraltet` (ein Altwert aus `erwartet` ist überholt).
 pub async fn update(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Fahrzeuge>,
@@ -483,6 +488,11 @@ pub async fn update(
     crate::feld_cas::pruefe_felder(
         &[
             (
+                "status_id",
+                erwartet.status_id.is_some(),
+                body.status_id.is_some(),
+            ),
+            (
                 "bemerkung",
                 erwartet.bemerkung.is_some(),
                 bemerkung.is_some(),
@@ -518,11 +528,12 @@ pub async fn update(
     let erwartet_traeger = trimme_tri(erwartet.traegerorganisation);
     let erwartet_opta = trimme_tri(erwartet.opta);
     let altwerte = {
-        use crate::feld_cas::ExpectedValue::Text;
+        use crate::feld_cas::ExpectedValue::{Integer, Text};
         fn text(v: &Option<Option<String>>) -> Option<crate::feld_cas::ExpectedValue<'_>> {
             v.as_ref().map(|v| Text(v.as_deref()))
         }
         let mut w = crate::feld_cas::ExpectedValues::new();
+        w.push("status_id", erwartet.status_id.map(Integer));
         w.push("bemerkung", text(&erwartet_bemerkung));
         w.push(
             "snap_funkrufname",

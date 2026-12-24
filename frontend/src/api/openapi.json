@@ -4775,8 +4775,22 @@
             "format": "int64",
             "description": "Der Einsatz; `null` bei der Störung einer Anbindung (LLH-2026)."
           },
+          "erledigt_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Der Anlass ist für alle Empfänger vorbei, etwa der Auftrag von allen quittiert\n([`alarm`]), oder die Zeile ist von einem neueren Alarm derselben Sache abgelöst. Fehlt\nsonst, auch wenn der Empfänger sie gesehen hat."
+          },
           "erstellt_at": {
             "type": "string"
+          },
+          "gerufen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zeitpunkt des letzten Wiederrufs, wie im Ereignis ([`BenachrichtigungEreignis`])."
           },
           "id": {
             "type": "integer",
@@ -4790,7 +4804,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "„Gesehen“: der Empfänger selbst hat sie quittiert. Läuft die Übernahme eines Alarms ohne\nHandlung ab, ist das Feld wieder leer ([`crate::uebernahme::ablauf`])."
           },
           "stufe": {
             "$ref": "#/components/schemas/BenachrichtigungStufe"
@@ -4933,6 +4948,13 @@
             "format": "int64",
             "description": "„Alle gelesen“ (LLH-1143, design.md D4): der Empfänger hat seine Eingänge dieses Einsatzes\nbis einschließlich dieser Kennung gelesen. Steht nur am Quittier-Ereignis von\n`POST …/notifications/read`; die übrigen Felder nennen die jüngste davon, ein\nälterer Client liest es als deren Einzelquittung."
           },
+          "gerufen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2662); fehlt beim ersten Ruf. Der Client\nerkennt daran einen neuen Ruf an einem Alarm, den er schon ausgeblendet hat."
+          },
           "quittiert": {
             "type": "boolean",
             "description": "`true`: der Empfänger hat sie quittiert, ihre Toasts auf seinen anderen Verbindungen\nverschwinden (Spec „Quittieren gilt für alle Verbindungen des Nutzers“)."
@@ -5032,7 +5054,8 @@
           "totp_aktiviert",
           "passwort_gesetzt",
           "passkey_anzahl",
-          "ist_demo"
+          "ist_demo",
+          "neue_oberflaeche"
         ],
         "properties": {
           "aktiv": {
@@ -5054,6 +5077,10 @@
           "ist_demo": {
             "type": "boolean",
             "description": "`true` für ein Übungskonto aus dem Demo-Import (LLH-2316); die Verwaltung zeigt die\nDemo-Marke. Gefüllt nur aus der Benutzerliste der Verwaltung, sonst `false`."
+          },
+          "neue_oberflaeche": {
+            "type": "boolean",
+            "description": "`true`, wenn die Verwaltung das Konto für die neue Oberfläche in Übungen vorgemerkt hat.\nGilt nur auf dieser Instanz."
           },
           "org_id": {
             "type": "integer",
@@ -11400,6 +11427,34 @@
             "type": "integer",
             "format": "int64",
             "description": "Einträge ANDERER Erfasser über der Marke (ohne Marke: alle fremden Einträge). Die\neigenen zählen nie — wer sie geschrieben hat, hat sie gesehen."
+          }
+        }
+      },
+      "EtbTimeline": {
+        "type": "object",
+        "description": "Antwort von `GET /api/incidents/{id}/etb/timeline`: Einträge je Abschnitt nach `ereigniszeit`.",
+        "required": [
+          "from",
+          "step_minutes",
+          "counts"
+        ],
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Ein Wert je Abschnitt ab `from`, auch 0. Der letzte endet vor `to` und kann\nkürzer als `step_minutes` sein."
+          },
+          "from": {
+            "type": "string",
+            "description": "Beginn des ersten Abschnitts (UTC, `YYYY-MM-DD HH:MM:SS`)."
+          },
+          "step_minutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Breite eines Abschnitts in Minuten."
           }
         }
       },
@@ -27643,6 +27698,60 @@
           "name",
           "bezug",
           "wahl"
+        ]
+      },
+      "UebernahmeAnzeige": {
+        "type": "object",
+        "description": "Eine laufende Übernahme. Zeiten im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC).",
+        "required": [
+          "id",
+          "reference_type",
+          "reference_id",
+          "role",
+          "user_name",
+          "since",
+          "until",
+          "mine"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "Ob das anfragende Konto selbst übernommen hat."
+          },
+          "reference_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reference_type": {
+            "$ref": "#/components/schemas/UebernahmeBezugTyp"
+          },
+          "role": {
+            "type": "string",
+            "description": "Kurzform der Stelle beim Übernehmen („S3“), sonst „ohne Stelle“."
+          },
+          "since": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "user_name": {
+            "type": "string"
+          }
+        }
+      },
+      "UebernahmeBezugTyp": {
+        "type": "string",
+        "description": "Was sich übernehmen lässt. Der Verweis ist polymorph (`uebernahme.bezug_id` ohne\nFremdschlüssel), das Ziel steht in `spiegel::schema::VERWEISE_OHNE_FK`.",
+        "enum": [
+          "meldung",
+          "auftrag",
+          "abloesung",
+          "person"
         ]
       },
       "UebernahmeBody": {

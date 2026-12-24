@@ -60,17 +60,23 @@ export interface AngabenPatch {
 /** Der Zeilen-PATCH einer Disposition: Status, Bemerkung und die Ad-hoc-Angaben. */
 export type DispositionPatch = AngabenPatch & { status_id?: number; bemerkung?: string | null };
 
+/** Altwerte zum {@link DispositionPatch}; `status_id: null` heißt „kein Status gesehen“. */
+export type DispositionErwartet = AngabenPatch & {
+  status_id?: number | null;
+  bemerkung?: string | null;
+};
+
 /**
- * Ändert eine Disposition. `erwartet` trägt die Werte beim Öffnen (Feld-CAS, LLH-1945): hat ein
- * anderer eine dieser Angaben inzwischen geändert, antwortet der Server 409 `veraltet`. Die Antwort
- * ist das Fahrzeug; bei einem echten Statuswechsel trägt sie zusätzlich den Beleg
- * `status_ruecknahme` für „Rückgängig“ (LLH-1781, {@link nimmStatuswechselZurueck}).
+ * Ändert eine Disposition. `erwartet` trägt die Werte beim Öffnen (Feld-CAS, LLH-1945), auch den
+ * gesehenen Status: hat ein anderer eine dieser Angaben inzwischen geändert, antwortet der Server
+ * 409 `veraltet`. Die Antwort ist das Fahrzeug; bei einem echten Statuswechsel trägt sie zusätzlich
+ * den Beleg `status_ruecknahme` für „Rückgängig“ (LLH-1781, {@link nimmStatuswechselZurueck}).
  */
 export function updateDisposition(
   einsatzId: number,
   efId: number,
   felder: DispositionPatch,
-  erwartet?: Partial<Omit<DispositionPatch, 'status_id'>>,
+  erwartet?: DispositionErwartet,
 ): Promise<FahrzeugPatchAntwort> {
   return apiSend<FahrzeugPatchAntwort>(
     `/api/incidents/${einsatzId}/vehicles/${efId}`,

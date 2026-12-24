@@ -29,6 +29,23 @@ pub struct EtbZaehlerAnzeige {
     pub je_typ: EtbTypZaehler,
 }
 
+/// Breite eines Abschnitts von `GET …/etb/timeline`.
+pub const TIMELINE_STEP_MINUTES: i64 = 5;
+/// Längste Spanne, die `GET …/etb/timeline` in einem Abruf zählt.
+pub const TIMELINE_SPAN_MAX_SECONDS: i64 = 24 * 60 * 60;
+
+/// Antwort von `GET /api/incidents/{id}/etb/timeline`: Einträge je Abschnitt nach `ereigniszeit`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct EtbTimeline {
+    /// Beginn des ersten Abschnitts (UTC, `YYYY-MM-DD HH:MM:SS`).
+    pub from: String,
+    /// Breite eines Abschnitts in Minuten.
+    pub step_minutes: i64,
+    /// Ein Wert je Abschnitt ab `from`, auch 0. Der letzte endet vor `to` und kann
+    /// kürzer als `step_minutes` sein.
+    pub counts: Vec<i64>,
+}
+
 impl EtbZaehlerAnzeige {
     /// Baut die Antwort aus den Rohzeilen `(typ, anzahl)`.
     ///

@@ -1,4 +1,4 @@
-import { Alert, App, Button, Collapse, Form, Input, Modal, Typography } from 'antd';
+import { Alert, App, Button, Collapse, Form, Input, Modal, Switch, Typography } from 'antd';
 import KatalogTabelle, {
   KENNUNG_SCHMAL_BREITE,
   type KatalogSpalte,
@@ -79,6 +79,8 @@ type ZeilenAktion = 'bearbeiten' | 'anmeldungen' | 'passkeys' | 'zweitfaktor' | 
 const AKTIONEN_BREITE = 80;
 
 const ORG_ROLLEN = rollenOptionen(ORG_ROLLE);
+
+const NEUE_OBERFLAECHE_FELD = 'Neue Oberfläche in Übungen';
 
 /**
  * Warnung vor dem Deaktivieren oder Herabstufen des letzten Schlüsselhalters (LLH-1605): die
@@ -218,6 +220,14 @@ export default function BenutzerPage() {
   // angezeigte Passwort. Nur die Liste neu laden: die Antwort gehört in keinen Cache.
   const einmalpasswort = useMutation({
     mutationFn: (id: number) => vergibEinmalpasswort(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: globalKeys.benutzer() }),
+  });
+
+  // Der Schalter für die neue Oberfläche speichert sofort und steht neben dem Formular: er schreibt
+  // nur dieses Feld und bleibt deshalb auch beim Konto vom Hub bedienbar.
+  const neueOberflaeche = useMutation({
+    mutationFn: ({ id, an }: { id: number; an: boolean }) =>
+      bearbeiteBenutzer(id, { neue_oberflaeche: an }),
     onSuccess: () => qc.invalidateQueries({ queryKey: globalKeys.benutzer() }),
   });
 
@@ -367,6 +377,7 @@ export default function BenutzerPage() {
       if (aktion === 'bearbeiten') {
         bearbeiten.reset();
         einmalpasswort.reset();
+        neueOberflaeche.reset();
         setZuBearbeiten(b);
       } else if (aktion === 'anmeldungen') setAnmeldungenVon(b);
       else if (aktion === 'passkeys') setPasskeysVon(b);
@@ -628,15 +639,19 @@ export default function BenutzerPage() {
         titel="Benutzer bearbeiten"
         form={editForm}
         erfassenText="Speichern"
-        // Konto vom Hub (LLH-1493): nichts im Formular ist hier änderbar, ein PATCH bekäme nur
-        // 409. Das Einmalpasswort ist eine eigene Aktion und bleibt.
-        gesperrt={kontoVomHub(zuBearbeiten)}
+        // Konto vom Hub (LLH-1493): Name und Rollen sind hier nicht änderbar, ein „Speichern“
+        // bekäme nur 409. Einmalpasswort und Schalter sind eigene Aktionen und bleiben.
+        // Solange eine der beiden läuft, auch: „Speichern“ schlösse den Dialog über die Ablehnung
+        // des Schalters oder das eben vergebene Passwort.
+        gesperrt={
+          kontoVomHub(zuBearbeiten) || neueOberflaeche.isPending || einmalpasswort.isPending
+        }
         laeuft={bearbeiten.isPending}
         // Sperrt jeden Ausweg, solange gespeichert oder ein Einmalpasswort vergeben wird (LFH-1121):
         // schlösse der Dialog vorher, ginge das schon gesetzte Passwort verloren. Die Fehler
         // stehen an ihren eigenen Stellen, deshalb hier keiner.
         speicherung={{
-          isPending: bearbeiten.isPending || einmalpasswort.isPending,
+          isPending: bearbeiten.isPending || einmalpasswort.isPending || neueOberflaeche.isPending,
           error: null,
           reset: () => {},
         }}
@@ -660,7 +675,7 @@ export default function BenutzerPage() {
           <Alert
             type="info"
             showIcon
-            title={`Name und Rollen: ${VOM_HUB_TEXT}. Ein Einmalpasswort für die Anmeldung hier geht.`}
+            title={`Name und Rollen: ${VOM_HUB_TEXT}. Hier gehen ein Einmalpasswort für die Anmeldung und die neue Oberfläche in Übungen.`}
             style={{ marginBlockEnd: 'var(--lfh-luft-4)' }}
           />
         )}
@@ -698,6 +713,25 @@ export default function BenutzerPage() {
           )}
         {/* Auch eine abgelehnte Herabstufung des letzten Admins steht hier (LFH-966). */}
         <SpeicherFehler fehler={bearbeiten.error} />
+        {zuBearbeiten && (
+          <Feld
+            label={NEUE_OBERFLAECHE_FELD}
+            extra="Wird sofort gespeichert, wirkt aber noch nicht."
+          >
+            <Switch
+              aria-label={NEUE_OBERFLAECHE_FELD}
+              // Aus der Liste, nicht aus `zuBearbeiten`: das ist der Stand beim Öffnen.
+              checked={
+                benutzerListe.find((b) => b.id === zuBearbeiten.id)?.neue_oberflaeche ?? false
+              }
+              loading={neueOberflaeche.isPending}
+              // „Speichern“ schließt den Dialog; eine späte Ablehnung stünde dann nirgends.
+              disabled={bearbeiten.isPending}
+              onChange={(an) => neueOberflaeche.mutate({ id: zuBearbeiten.id, an })}
+            />
+          </Feld>
+        )}
+        <SpeicherFehler fehler={neueOberflaeche.error} />
         {/* Passwort vergessen (LFH-1121): eine eigene Aktion neben dem Formular, kein Feld. */}
         {zuBearbeiten && (
           <Feld label="Passwort">

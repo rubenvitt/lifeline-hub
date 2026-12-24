@@ -1838,11 +1838,23 @@ export interface components {
              * @description Der Einsatz; `null` bei der Störung einer Anbindung (LLH-2026).
              */
             einsatz_id: number | null;
+            /**
+             * @description Der Anlass ist für alle Empfänger vorbei, etwa der Auftrag von allen quittiert
+             *     ([`alarm`]), oder die Zeile ist von einem neueren Alarm derselben Sache abgelöst. Fehlt
+             *     sonst, auch wenn der Empfänger sie gesehen hat.
+             */
+            erledigt_at?: string | null;
             erstellt_at: string;
+            /** @description Zeitpunkt des letzten Wiederrufs, wie im Ereignis ([`BenachrichtigungEreignis`]). */
+            gerufen_at?: string | null;
             /** Format: int64 */
             id: number;
             /** @description Sprungziel im Frontend (Muster aus `frontend/src/routing/deeplinks.ts`). */
             pfad: string;
+            /**
+             * @description „Gesehen“: der Empfänger selbst hat sie quittiert. Läuft die Übernahme eines Alarms ohne
+             *     Handlung ab, ist das Feld wieder leer ([`crate::uebernahme::ablauf`]).
+             */
             quittiert_at?: string | null;
             stufe: components["schemas"]["BenachrichtigungStufe"];
             /** @description Überschrift je Art, etwa „Neuer Auftrag“. */
@@ -1888,6 +1900,11 @@ export interface components {
              *     älterer Client liest es als deren Einzelquittung.
              */
             gelesen_bis?: number | null;
+            /**
+             * @description Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2662); fehlt beim ersten Ruf. Der Client
+             *     erkennt daran einen neuen Ruf an einem Alarm, den er schon ausgeblendet hat.
+             */
+            gerufen_at?: string | null;
             /**
              * @description `true`: der Empfänger hat sie quittiert, ihre Toasts auf seinen anderen Verbindungen
              *     verschwinden (Spec „Quittieren gilt für alle Verbindungen des Nutzers“).
@@ -1949,6 +1966,11 @@ export interface components {
              *     Demo-Marke. Gefüllt nur aus der Benutzerliste der Verwaltung, sonst `false`.
              */
             ist_demo: boolean;
+            /**
+             * @description `true`, wenn die Verwaltung das Konto für die neue Oberfläche in Übungen vorgemerkt hat.
+             *     Gilt nur auf dieser Instanz.
+             */
+            neue_oberflaeche: boolean;
             /**
              * Format: int64
              * @description Organisation des Benutzers (LFH-753): der Client spiegelt damit Rechte, die an der
@@ -4554,6 +4576,21 @@ export interface components {
              *     eigenen zählen nie — wer sie geschrieben hat, hat sie gesehen.
              */
             neue_anzahl: number;
+        };
+        /** @description Antwort von `GET /api/incidents/{id}/etb/timeline`: Einträge je Abschnitt nach `ereigniszeit`. */
+        EtbTimeline: {
+            /**
+             * @description Ein Wert je Abschnitt ab `from`, auch 0. Der letzte endet vor `to` und kann
+             *     kürzer als `step_minutes` sein.
+             */
+            counts: number[];
+            /** @description Beginn des ersten Abschnitts (UTC, `YYYY-MM-DD HH:MM:SS`). */
+            from: string;
+            /**
+             * Format: int64
+             * @description Breite eines Abschnitts in Minuten.
+             */
+            step_minutes: number;
         };
         /**
          * @description Eintragstyp eines ETB-Eintrags. Wird als TEXT in der DB gespeichert.
@@ -11100,6 +11137,27 @@ export interface components {
          * @enum {string}
          */
         TrefferGrund: "kennung" | "kennung_name" | "kennung_ohne_name" | "name_telefon" | "name" | "bezug" | "wahl";
+        /** @description Eine laufende Übernahme. Zeiten im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC). */
+        UebernahmeAnzeige: {
+            /** Format: int64 */
+            id: number;
+            /** @description Ob das anfragende Konto selbst übernommen hat. */
+            mine: boolean;
+            /** Format: int64 */
+            reference_id: number;
+            reference_type: components["schemas"]["UebernahmeBezugTyp"];
+            /** @description Kurzform der Stelle beim Übernehmen („S3“), sonst „ohne Stelle“. */
+            role: string;
+            since: string;
+            until: string;
+            user_name: string;
+        };
+        /**
+         * @description Was sich übernehmen lässt. Der Verweis ist polymorph (`uebernahme.bezug_id` ohne
+         *     Fremdschlüssel), das Ziel steht in `spiegel::schema::VERWEISE_OHNE_FK`.
+         * @enum {string}
+         */
+        UebernahmeBezugTyp: "meldung" | "auftrag" | "abloesung" | "person";
         /** @description Körper von `POST …/units/{eid}/take-over` (LLH-1075, design.md D10): beide optional. */
         UebernahmeBody: {
             /** Format: int64 */

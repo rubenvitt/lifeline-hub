@@ -363,7 +363,7 @@ mod tests {
     ];
 
     /// Zeiten, die bewusst ohne Beilage bleiben, mit Grund.
-    const OHNE_BEILAGE: [(&str, &str); 11] = [
+    const OHNE_BEILAGE: [(&str, &str); 12] = [
         ("zeitdarstellung.rs", "der Kern selbst"),
         (
             "zeitstellen.rs",
@@ -396,6 +396,10 @@ mod tests {
         (
             "zeitachse/perioden.rs",
             "nur Fehlermeldung (422), nie gespeichert",
+        ),
+        (
+            "uebernahme/repo.rs",
+            "nur Fehlermeldung (409), nie gespeichert",
         ),
         (
             "instanz/spiegel/bruchstelle.rs",

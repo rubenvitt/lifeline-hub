@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
-import { updateDisposition } from '../api/einsatzFahrzeuge';
+import { useMemo, useRef, useState } from 'react';
+import { listeEinsatzFahrzeuge, updateDisposition } from '../api/einsatzFahrzeuge';
 import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzFahrzeug, FahrzeugStatus } from '../api/types';
 import type { StatusOption } from '../components/StatusWahl';
+import { useFeldKonflikt } from '../components/useFeldKonflikt';
 import type { ZeilenFehlerSpeicher } from '../components/useZeilenFehler';
 import { fmsStatusOptionen } from './fmsTableauKern';
 import { fahrzeugStatusDarstellung } from './mittelStatus';
@@ -22,20 +23,25 @@ export interface FahrzeugStatusBedienung {
   titel: string;
   laeuft: boolean;
   gesperrt: boolean;
-  onWaehlen: (wert: string | number) => void;
+  onWaehlen: (wert: string | number, beimOeffnen?: string | number | null) => void;
 }
 
 /**
- * Der eine Schreibweg für den FMS-Status eines Fahrzeugs (LLH-2245): Fahrzeugliste und FMS-Tableau
- * teilen ihn (bis LLH-2559 auch der Seitenblick der Kräfte), damit Sperre, Fehler je Zeile und Quittung nicht
- * auseinanderlaufen. Den ETB-Eintrag schreibt der Server beim PATCH.
+ * Der eine Schreibweg für den FMS-Status eines Fahrzeugs (LLH-2245): Fahrzeugliste, FMS-Tableau und
+ * die Fahrzeuge einer Einheit (`pages/einheit/FahrzeugeBesatzung.tsx`) teilen ihn, damit Rückfrage,
+ * Fehler je Zeile und Quittung nicht auseinanderlaufen. Den ETB-Eintrag schreibt der Server beim PATCH.
  *
  * - **Optimistisch** auf `einsatzKeys.fahrzeuge`: die Zeile trägt den angefragten Status sofort,
  *   eine Ablehnung nimmt ihn zurück, solange niemand ihn inzwischen überschrieben hat.
- * - **Sperre:** solange irgendein Wechsel läuft, sind alle Auslöser gesperrt; `onWaehlen` hält
- *   denselben Riegel, auch wenn ein Auslöser noch klickbar aussähe.
+ * - **Sperre:** solange irgendein `setzeStatus` läuft (samt Nachladen und Rückfrage nach einem
+ *   409), sind alle Auslöser gesperrt; `onWaehlen` hält denselben Riegel, auch wenn ein Auslöser
+ *   noch klickbar aussähe. `setzeStatus` selbst sperrt nicht: die Einheit sperrt nur die eigene
+ *   Zeile und lässt Wechsel an zwei Fahrzeugen zugleich zu.
  * - **Fehler je Zeile** über den Speicher des Aufrufers (`components/useZeilenFehler.ts`): er
  *   teilt ihn mit seinen anderen Zeilenaktionen.
+ * - **Fremder Wechsel:** der gesehene Status geht als Altwert mit (Feld-CAS). Hat ihn inzwischen
+ *   jemand geändert, fragt `components/useFeldKonflikt` „Zwischenzeitlich geändert“; die Zeile
+ *   zeigt dann schon den fremden Status. Hat der andere denselben Status gesetzt, ist nichts offen.
  * - **Quittung** mit Rückweg (LLH-1781, `kraefte/AGENTS.md`); der Beleg geht nie in den Cache.
  */
 export function useFahrzeugStatusWechsel(
@@ -45,17 +51,21 @@ export function useFahrzeugStatusWechsel(
 ) {
   const qc = useQueryClient();
   const quittiereStatus = useFahrzeugStatusQuittung(einsatzId, katalog);
+  const konflikt = useFeldKonflikt();
   const mutation = useOptimistischesZeilenUpdate<
     EinsatzFahrzeug,
-    { efId: number; statusId: number }
+    { efId: number; statusId: number; erwartet: number | null | undefined }
   >({
     queryKey: einsatzKeys.fahrzeuge(einsatzId),
     // Den Beleg merken, die Zeile ohne ihn in den Cache: kein späterer Leser findet einen
     // veralteten Beleg an der Zeile.
     mutationFn: async (v) => {
-      const { status_ruecknahme, ...fahrzeug } = await updateDisposition(einsatzId, v.efId, {
-        status_id: v.statusId,
-      });
+      const { status_ruecknahme, ...fahrzeug } = await updateDisposition(
+        einsatzId,
+        v.efId,
+        { status_id: v.statusId },
+        v.erwartet === undefined ? undefined : { status_id: v.erwartet },
+      );
       if (status_ruecknahme) quittiereStatus({ ...fahrzeug, status_ruecknahme });
       return fahrzeug;
     },
@@ -65,9 +75,8 @@ export function useFahrzeugStatusWechsel(
     // warten, das ohne Stream (offline, Proxy) nie käme.
     onErfolg: () => void qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) }),
     onBeginn: (v) => zeilen.beginne(v.efId),
-    onFehler: (e, v) => zeilen.melde(v.efId, e, 'Status nicht geändert'),
+    // Die Fahrzeugliste selbst lädt erst das Ende von `setzeStatus` neu.
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: einsatzKeys.fahrzeuge(einsatzId) });
       void qc.invalidateQueries({ queryKey: einsatzKeys.personal(einsatzId) });
       void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
     },
@@ -79,6 +88,67 @@ export function useFahrzeugStatusWechsel(
     [katalog],
   );
 
+  // Laufende `setzeStatus`-Aufrufe je Fahrzeug: `mutation.isPending` endet schon beim 409, die
+  // Rückfrage kommt aber erst nach dem Nachladen. Der Ref riegelt vor dem nächsten Rendern.
+  const offen = useRef<number[]>([]);
+  const [laufend, setLaufend] = useState<readonly number[]>([]);
+  const zaehle = (efId: number, beginnt: boolean) => {
+    if (beginnt) offen.current = [...offen.current, efId];
+    else {
+      const stelle = offen.current.indexOf(efId);
+      offen.current = offen.current.filter((_, i) => i !== stelle);
+    }
+    setLaufend(offen.current);
+  };
+
+  /**
+   * Setzt den Status; der Grund einer Ablehnung steht an der Zeile, ein 409 mit Rückfrage nicht.
+   * Endet erst mit der Entscheidung in der Rückfrage und lehnt nie ab.
+   */
+  const setzeStatus = (ef: EinsatzFahrzeug, statusId: number, gesehen: number | null) => {
+    zaehle(ef.id, true);
+    return konflikt<number | null, EinsatzFahrzeug | undefined>({
+      etikett: `Status von ${ef.funkrufname}`,
+      erwartet: gesehen,
+      gewuenscht: statusId,
+      speichern: async (erwartet) => {
+        await mutation.mutateAsync({ efId: ef.id, statusId, erwartet });
+      },
+      // Am Query-Cache vorbei: ein Wechsel an einem zweiten Fahrzeug bricht in `onMutate` jeden
+      // laufenden Abruf der Liste ab, der dann den alten Stand lieferte. Übernommen wird nur die
+      // eigene Zeile, damit dessen optimistische Anzeige stehen bleibt.
+      ladeFrisch: async () => {
+        const frisch = (await listeEinsatzFahrzeuge(einsatzId)).find((f) => f.id === ef.id);
+        if (frisch) {
+          qc.setQueryData<EinsatzFahrzeug[]>(einsatzKeys.fahrzeuge(einsatzId), (alt) =>
+            alt?.map((f) => (f.id === ef.id ? frisch : f)),
+          );
+        }
+        return frisch;
+      },
+      // Ein inzwischen entlassenes Fahrzeug fehlt in der Liste: dann kein Feldkonflikt.
+      aktuell: (frisch) =>
+        frisch && {
+          wert: frisch.status_id ?? null,
+          anzeige:
+            optionen.find((o) => o.wert === frisch.status_id)?.label ??
+            frisch.status_label ??
+            undefined,
+        },
+      text: String,
+    })
+      .catch((e: unknown) => zeilen.melde(ef.id, e, 'Status nicht geändert'))
+      .finally(() => {
+        zaehle(ef.id, false);
+        // Hier, nicht in `onSettled`: `ladeFrisch` trägt nur die eigene Zeile ein und höbe ein
+        // früheres Veralten der Liste auf. Erst nach dem letzten Wechsel: ein Abruf davor löschte
+        // dessen optimistische Anzeige.
+        if (offen.current.length === 0) {
+          void qc.invalidateQueries({ queryKey: einsatzKeys.fahrzeuge(einsatzId) });
+        }
+      });
+  };
+
   /** Anzeige am Auslöser: Wort und FMS-Anker wie in Liste und Tableau. */
   const darstellungVon = (ef: EinsatzFahrzeug) =>
     fahrzeugStatusDarstellung(ef, ef.status_id != null ? ankerJeStatus.get(ef.status_id) : null);
@@ -89,10 +159,12 @@ export function useFahrzeugStatusWechsel(
    * Refetch dazwischenfunkt.
    */
   const bedienungVon = (ef: EinsatzFahrzeug): FahrzeugStatusBedienung => {
-    const laeuft = mutation.isPending && mutation.variables?.efId === ef.id;
+    const laeuft = laufend.includes(ef.id);
+    // Unter der Rückfrage läuft keine Mutation: dann zeigt die Zeile den fremden Status.
+    const unterwegs = mutation.isPending && mutation.variables?.efId === ef.id;
     return {
       optionen,
-      aktuell: laeuft ? mutation.variables?.statusId : ef.status_id,
+      aktuell: unterwegs ? mutation.variables?.statusId : ef.status_id,
       farbe: ef.status_farbe,
       kennung: ef.funkrufname,
       // Der Rufname als Kopf des Menüs (LLH-1781).
@@ -100,12 +172,14 @@ export function useFahrzeugStatusWechsel(
       laeuft,
       // Sichtbar gesperrt, solange irgendwo ein Wechsel läuft: ein Auslöser, der klickbar aussieht
       // und nichts tut, ist schlechter als ein gesperrter.
-      gesperrt: mutation.isPending,
-      onWaehlen: (wert) => {
-        if (!mutation.isPending) mutation.mutate({ efId: ef.id, statusId: Number(wert) });
+      gesperrt: laufend.length > 0,
+      onWaehlen: (wert, beimOeffnen = ef.status_id ?? null) => {
+        if (offen.current.length > 0) return;
+        const gesehen = beimOeffnen == null ? null : Number(beimOeffnen);
+        void setzeStatus(ef, Number(wert), gesehen);
       },
     };
   };
 
-  return { mutation, bedienungVon, darstellungVon };
+  return { mutation, setzeStatus, bedienungVon, darstellungVon };
 }

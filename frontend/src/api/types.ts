@@ -411,6 +411,7 @@ export type SendenAnfrage = S['CreateDeliveriesBody'];
 export type EtbLesemarke = S['EtbLesemarkeAnzeige'];
 /** Exakte Zahl der ETB-Einträge gesamt und je Typ, filtertreu zur Liste (LFH-612). */
 export type EtbZaehler = S['EtbZaehlerAnzeige'];
+export type EtbTimeline = S['EtbTimeline'];
 /** Zähler je erlaubtem Modul für den Navigationsrahmen (LFH-612); ein fehlendes Feld heißt
  *  „Modul nicht erlaubt", nicht 0. */
 export type ModulZaehler = S['ModulZaehlerAnzeige'];

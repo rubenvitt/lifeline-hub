@@ -5,7 +5,9 @@ use crate::einsatz::kontext::{
 use crate::einsatz::modul::{Auftraege, Etb, Meldungen, ModulMarker};
 use crate::error::AppError;
 use crate::etb::lesemarke::{self, EtbLesemarkeAnzeige};
-use crate::etb::zaehler::EtbZaehlerAnzeige;
+use crate::etb::zaehler::{
+    EtbTimeline, EtbZaehlerAnzeige, TIMELINE_SPAN_MAX_SECONDS, TIMELINE_STEP_MINUTES,
+};
 use crate::etb::{
     fordere_etb_typ_beim_erfassen, normalisiere_zeit, repo, EtbEintragAnzeige, EtbTyp, MeldeWeg,
     SUCHE_MAX,
@@ -604,6 +606,58 @@ pub async fn zaehler(
     let merkmale = filter_merkmale(&params)?;
     let zeilen = repo::zaehle(&state.pool, einsatz_id, &merkmale).await?;
     Ok(Json(EtbZaehlerAnzeige::aus_zeilen(&zeilen)?))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EtbTimelineParams {
+    pub from: Option<String>,
+    pub to: Option<String>,
+}
+
+/// GET /api/incidents/{id}/etb/timeline?from&to — Einträge je fünf Minuten nach
+/// `ereigniszeit`, `from <= ereigniszeit < to`, höchstens 24 Stunden. Zählt, was die Liste
+/// ohne Filter zeigt; Gates wie die Liste. Fehlende oder unlesbare Zeit ist 400, `to` nicht nach
+/// `from` und eine längere Spanne (Sicherheitsgrenze der Antwortgröße) sind 422.
+pub async fn timeline(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Etb>,
+    Query(params): Query<EtbTimelineParams>,
+) -> Result<Json<EtbTimeline>, AppError> {
+    let zeitpunkt = |wert: Option<String>, name: &str| {
+        let wert = wert.ok_or_else(|| AppError::Validation(format!("{name} fehlt")))?;
+        let normal = normalisiere_zeit(&wert)?;
+        let zeit = crate::zeit::parse(&normal)
+            .ok_or_else(|| AppError::Validation(format!("{name}: ungültiger Zeitpunkt")))?;
+        Ok::<_, AppError>((normal, zeit))
+    };
+    let (from, start) = zeitpunkt(params.from, "from")?;
+    let (to, end) = zeitpunkt(params.to, "to")?;
+    let span = (end - start).num_seconds();
+    if span <= 0 {
+        return Err(AppError::UnprocessableEntity(
+            "to muss nach from liegen".into(),
+        ));
+    }
+    if span > TIMELINE_SPAN_MAX_SECONDS {
+        return Err(AppError::UnprocessableEntity(
+            "Die Spanne darf höchstens 24 Stunden betragen".into(),
+        ));
+    }
+    let step = TIMELINE_STEP_MINUTES * 60;
+    // Aufgerundet: ein angebrochener letzter Abschnitt ist dabei.
+    let mut counts = vec![0; ((span + step - 1) / step) as usize];
+    for (bucket, anzahl) in repo::timeline(&state.pool, ctx.einsatz.id, &from, &to, step).await? {
+        // Steht eine Zeit nicht als `zeit::FORMAT` in der Spalte, kann ihr Fach außerhalb liegen:
+        // dann zählt sie nicht mit.
+        if let Some(count) = usize::try_from(bucket).ok().and_then(|i| counts.get_mut(i)) {
+            *count = anzahl;
+        }
+    }
+    Ok(Json(EtbTimeline {
+        from,
+        step_minutes: TIMELINE_STEP_MINUTES,
+        counts,
+    }))
 }
 
 /// Prüft und normalisiert die Filtermerkmale einer ETB-Abfrage (unbekannter Typ und

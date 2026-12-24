@@ -132,6 +132,7 @@ mod tests {
             org_rolle: OrgRolle::Keine,
             aktiv,
             erstellt_at: String::new(),
+            neue_oberflaeche: false,
             konto_kennung: None,
         }
     }

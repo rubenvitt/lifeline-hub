@@ -230,10 +230,10 @@ Klappe({ titel, zahl?, offen?, children })
 **Liefert:** `DispoErwartet.status_id`, dreiwertig (fehlt, `null`, Zahl). Abweichung = 409 `veraltet` über das
 vorhandene `feld_cas`. Ohne Angabe kein Vergleich (ältere Clients). `status_setzen_intern` bleibt ohne Vergleich.
 
-- [ ] Tests nach dem Muster ab `tests/einsatz_fahrzeug.rs:2588`: gesehen 3, inzwischen 4, gesetzt 7 → 409,
+- [x] Tests nach dem Muster ab `tests/einsatz_fahrzeug.rs:2588`: gesehen 3, inzwischen 4, gesetzt 7 → 409,
   Status bleibt 4, kein ETB-Eintrag; passender Wert → 200; ohne `erwartet` → 200; `null` gesehen und `null`
   vorhanden → 200. Client: der Wechsel schickt den gesehenen Status, 409 zeigt „Zwischenzeitlich geändert“.
-- [ ] Rot, umsetzen, grün (`buendel_einsatz einsatz_fahrzeug::`), `scripts/check-typ-codegen.sh`, Commit.
+- [x] Rot, umsetzen, grün (`buendel_einsatz einsatz_fahrzeug::`), `scripts/check-typ-codegen.sh`, Commit.
 
 ### Aufgabe 7: Schalter je Benutzer
 
@@ -245,10 +245,10 @@ vorhandene `feld_cas`. Ohne Angabe kein Vergleich (ältere Clients). `status_set
 Wire-Feld `neue_oberflaeche: bool` in Anzeige und Patch, dadurch auch in `GET /api/auth/me`.
 Der Wert bleibt auf dieser Instanz und reist nicht in den Stammdaten mit.
 
-- [ ] Tests in `buendel_zugang`: Vorgabe `false`; Admin setzt `true`, `/me` der Person zeigt es; ohne
+- [x] Tests in `buendel_zugang`: Vorgabe `false`; Admin setzt `true`, `/me` der Person zeigt es; ohne
   Adminrecht 403; Stammdaten-Export enthält das Feld nicht. `BenutzerPage`: Schalter „Neue Oberfläche in
   Übungen“ schreibt genau dieses Feld.
-- [ ] Rot, umsetzen, grün, `scripts/check-migrationen.sh`, Typ-Codegen, Kapitel und Bild, Commit.
+- [x] Rot, umsetzen, grün, `scripts/check-migrationen.sh`, Typ-Codegen, Kapitel und Bild, Commit.
 
 ### Aufgabe 8: „Ich übernehme das“
 
@@ -278,11 +278,11 @@ ohne Funktion „ohne Stelle“. Recht: Schreibrecht am Modul des Bezugs, sonst 
 Jeder Schritt schreibt einen ETB-Eintrag in derselben Transaktion („S3 übernimmt Auftrag 6“, nur Nummern) und
 sendet das vorhandene Live-Ereignis des Bezugs, kein neues.
 
-- [ ] Tests: `der_erste_gewinnt` (zwei parallele POST: einmal 201, einmal 409 mit „S3“ und Uhrzeit, ein
+- [x] Tests: `der_erste_gewinnt` (zwei parallele POST: einmal 201, einmal 409 mit „S3“ und Uhrzeit, ein
   ETB-Eintrag); `verlaengern_nur_15_30_60`; `ohne_leserecht_fehlt_der_eintrag`; `ohne_schreibrecht_403`;
   `meldung_traegt_den_bearbeiter_mit` (F6, auch beim Zurückgeben); `alte_zuweisung_beendet_die_uebernahme`;
   `spiegel_lehnt_ab`; `schwaerzung_behaelt_nummern_und_zeiten`.
-- [ ] Rot, umsetzen nach dem Vorbild `src/material/bewegung.rs`, grün, `scripts/check-api-routen.sh`,
+- [x] Rot, umsetzen nach dem Vorbild `src/material/bewegung.rs`, grün, `scripts/check-api-routen.sh`,
   Codegen, Commit.
 
 ### Aufgabe 9: Gesehen, erledigt, ruft wieder
@@ -301,11 +301,11 @@ Kein ETB-Eintrag (Regel 18).
 `melde_vollzug_tx`, `nimm_ab`, `berichtigen_tx`, `aufheben_tx`; Ablösung `aendern_tx`, `vollziehen_tx`; Person
 `aktualisiere`, `wechsle_status_tx`. Nicht `setze_eskaliert`, das ist der Server selbst.
 
-- [ ] Tests: `gesehen_ist_nicht_erledigt`; je Alarmart (Sofortmeldung, Auftrag überfällig, Ablösung fällig,
+- [x] Tests: `gesehen_ist_nicht_erledigt`; je Alarmart (Sofortmeldung, Auftrag überfällig, Ablösung fällig,
   Vermisstenmeldung) `ursache_weg_setzt_erledigt_at` und, wo `erledigen` heute fehlt, den Aufruf ergänzen;
   `nach_15_minuten_ruft_es_wieder` und `nach_14_nicht`; `erledigtes_ruft_nie`; `zweiter_takt_ruft_nicht_noch_einmal`;
   tabellengetrieben über alle Schreibwege oben: `handlung_setzt_die_frist_neu`; `touch_verkuerzt_60_minuten_nicht`.
-- [ ] Rot, umsetzen, grün (`buendel_benachrichtigung`, `buendel_kommunikation`), Kapitel 6 (Ablauf), Commit.
+- [x] Rot, umsetzen, grün (`buendel_benachrichtigung`, `buendel_kommunikation`), Kapitel 6 (Ablauf), Commit.
 
 ### Aufgabe 10: Einträge je fünf Minuten
 
@@ -316,7 +316,7 @@ Live-Ereignis ihn mit entwertet).
 **Liefert:** `GET /api/incidents/{id}/etb/timeline?from&to` → `{ from, step_minutes: 5, counts: number[] }`
 nach `ereigniszeit`; Spanne höchstens 24 h, sonst 400. Gleiches Leserecht wie die ETB-Liste.
 
-- [ ] Tests: drei Einträge 1801, 1804, 1805 ab 1800 → `[2, 1]`; leere Abschnitte sind 0; mehr als 100 Einträge
+- [x] Tests: drei Einträge 1801, 1804, 1805 ab 1800 → `[2, 1]`; leere Abschnitte sind 0; mehr als 100 Einträge
   zählen alle; ohne Leserecht 403; 25 h → 400. Rot, umsetzen, grün, Codegen, Commit. PR 2.
 
 ---

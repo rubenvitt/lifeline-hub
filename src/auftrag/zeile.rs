@@ -390,6 +390,7 @@ async fn schreiben_tx(
             }
         }
     }
+    super::repo::record_handlung_tx(conn, auftrag_id, jetzt).await?;
     w.geaendert = true;
     w.erste_quittung = !s.quittiert && !matches!(schritt, Schritt::Erledigen { .. });
     Ok(w)

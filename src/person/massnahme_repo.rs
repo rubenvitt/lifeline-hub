@@ -119,6 +119,7 @@ pub async fn anlegen_tx(
     .bind(neu.client_id)
     .fetch_one(&mut *conn)
     .await?;
+    super::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
     laden_tx(conn, einsatz_id, person_id, id).await
 }
 
@@ -162,6 +163,7 @@ pub async fn aufheben_tx(
             "Die Maßnahme ist schon aufgehoben".into(),
         ));
     }
+    super::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
     Ok(massnahme)
 }
 

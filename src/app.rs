@@ -630,6 +630,19 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/notifications/read",
             post(routes::benachrichtigung::gelesen),
         )
+        // „Ich übernehme das“ (Spec Lebenslinie, Regel 21).
+        .route(
+            "/api/incidents/{id}/takeovers",
+            get(routes::uebernahme::liste).post(routes::uebernahme::uebernehmen),
+        )
+        .route(
+            "/api/incidents/{id}/takeovers/{uid}/extend",
+            post(routes::uebernahme::verlaengern),
+        )
+        .route(
+            "/api/incidents/{id}/takeovers/{uid}/return",
+            post(routes::uebernahme::zurueckgeben),
+        )
         // Vorgabe je Funktion am Einsatz (LLH-1421, design.md D4).
         .route(
             "/api/incidents/{id}/notification-defaults",
@@ -818,6 +831,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route("/api/incidents/{id}/etb", get(routes::etb::liste))
         .route("/api/incidents/{id}/etb/counts", get(routes::etb::zaehler))
         .route("/api/incidents/{id}/etb/count", get(routes::etb::anzahl))
+        .route(
+            "/api/incidents/{id}/etb/timeline",
+            get(routes::etb::timeline),
+        )
         .route(
             "/api/incidents/{id}/etb/read-marker",
             get(routes::etb::lesemarke).post(routes::etb::lesemarke_setzen),

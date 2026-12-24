@@ -114,6 +114,14 @@ pub(crate) async fn vollziehen_tx(
         .bind(id)
         .execute(&mut *conn)
         .await?;
+    crate::uebernahme::record_handlung_tx(
+        conn,
+        einsatz_id,
+        crate::uebernahme::UebernahmeBezugTyp::Abloesung,
+        id,
+        jetzt,
+    )
+    .await?;
     Ok((folge_ids, etb_id, wirkung))
 }
 

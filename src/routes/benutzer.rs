@@ -69,6 +69,19 @@ pub struct PatchBenutzer {
     pub org_rolle: Option<String>,
     /// false = deaktivieren (Sessions werden gelöscht), true = reaktivieren.
     pub aktiv: Option<bool>,
+    /// Vormerkung für die neue Oberfläche in Übungen; gilt nur auf dieser Instanz.
+    pub neue_oberflaeche: Option<bool>,
+}
+
+impl PatchBenutzer {
+    /// Ob der PATCH etwas ändert, das zum Konto selbst gehört (Name, Rollen, Aktivität) und damit
+    /// bei einem Konto vom Hub gesperrt ist. Der Schalter für die neue Oberfläche gehört nicht dazu.
+    fn changes_account(&self) -> bool {
+        self.anzeigename.is_some()
+            || self.system_rolle.is_some()
+            || self.org_rolle.is_some()
+            || self.aktiv.is_some()
+    }
 }
 
 /// Validiert einen System-Rollen-Wert (400 bei ungültig). Geteilt von `anlegen`/`bearbeiten`,
@@ -117,11 +130,26 @@ fn pruefe_org_rolle(wert: &str) -> Result<(), AppError> {
 /// Literal neben der Konstante steht. Es steht vor jedem `?` der `WHERE`-Klausel, also wird der
 /// Sentinel zuerst gebunden.
 const ANZEIGE_SPALTEN: &str = "SELECT id, org_id, anzeigename, benutzername, system_rolle, \
-     org_rolle, aktiv, erstellt_at, totp_aktiviert, passwort_hash <> ? AS passwort_gesetzt, \
+     org_rolle, aktiv, erstellt_at, neue_oberflaeche, totp_aktiviert, passwort_hash <> ? AS passwort_gesetzt, \
      (SELECT COUNT(*) FROM webauthn_credential w WHERE w.benutzer_id = b.id) AS passkey_anzahl, \
      EXISTS (SELECT 1 FROM demo_herkunft dh \
              WHERE dh.tabelle = 'konto' AND dh.datensatz_id = b.id) AS ist_demo \
      FROM benutzer b";
+
+/// Schreibt den Schalter „Neue Oberfläche in Übungen“. Ohne Eintrag in der Admin-Spur: er ändert
+/// weder Zugang noch Rechte.
+async fn update_neue_oberflaeche(
+    executor: impl sqlx::SqliteExecutor<'_>,
+    id: i64,
+    neue_oberflaeche: bool,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE benutzer SET neue_oberflaeche = ? WHERE id = ?")
+        .bind(neue_oberflaeche)
+        .bind(id)
+        .execute(executor)
+        .await?;
+    Ok(())
+}
 
 /// Lädt die öffentliche Darstellung eines Benutzers nach einer Änderung durch den Admin.
 async fn anzeige_laden(pool: &sqlx::SqlitePool, id: i64) -> Result<BenutzerAnzeige, AppError> {
@@ -245,7 +273,7 @@ pub(crate) async fn ziel_laden(
 ) -> Result<crate::auth::Benutzer, AppError> {
     let ziel = sqlx::query_as::<_, crate::auth::Benutzer>(
         sqlx::AssertSqlSafe(format!(
-            "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at \
+            "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at, neue_oberflaeche \
              FROM benutzer b WHERE id = ? AND org_id = ? AND {}",
             crate::instanz::spiegel::OHNE_STELLVERTRETER
         )),
@@ -443,6 +471,13 @@ pub async fn bearbeiten(
 ) -> Result<Json<BenutzerAnzeige>, AppError> {
     let ziel = ziel_laden(&state.pool, &admin, id).await?;
 
+    // Nur der Schalter: eigener Weg, denn das UPDATE unten nennt Name und Rollen und läuft bei
+    // einem Konto vom Hub in den Schreibschutz (Trigger `benutzer_schutz_u`), auch ohne Änderung.
+    if let (false, Some(neue_oberflaeche)) = (req.changes_account(), req.neue_oberflaeche) {
+        update_neue_oberflaeche(&state.pool, id, neue_oberflaeche).await?;
+        return Ok(Json(anzeige_laden(&state.pool, id).await?));
+    }
+
     // Zielwerte auflösen: mitgeschickt → validieren; sonst Bestandswert (partielle PATCH-Semantik).
     let anzeigename = match &req.anzeigename {
         // Auch unverändert mitgeschickt geprüft (LLH-1702, design.md D2 der Change
@@ -500,6 +535,9 @@ pub async fn bearbeiten(
     .bind(id)
     .execute(&mut *tx)
     .await?;
+    if let Some(neue_oberflaeche) = req.neue_oberflaeche {
+        update_neue_oberflaeche(&mut *tx, id, neue_oberflaeche).await?;
+    }
     // Beim Deaktivieren Sitzungen und iOS-Anmeldungen des Nutzers beenden (wie `deaktivieren`).
     let beendet = if aktiv {
         Vec::new()

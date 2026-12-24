@@ -70,6 +70,8 @@ mod etb_meldungseingang;
 mod etb_nachlauf;
 #[path = "../etb_ordnung.rs"]
 mod etb_ordnung;
+#[path = "../etb_timeline.rs"]
+mod etb_timeline;
 #[path = "../etb_zaehler.rs"]
 mod etb_zaehler;
 #[path = "../lagebericht.rs"]

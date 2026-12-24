@@ -1106,6 +1106,7 @@ mod tests {
             org_rolle: crate::auth::OrgRolle::Keine,
             aktiv: true,
             erstellt_at: String::new(),
+            neue_oberflaeche: false,
             konto_kennung: None,
         };
         let mut headers = HeaderMap::new();

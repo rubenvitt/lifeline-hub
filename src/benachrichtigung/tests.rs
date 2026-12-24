@@ -364,6 +364,8 @@ fn jede_tabellenspalte_der_benachrichtigung_ist_retain() {
         "ausloeser_id",
         "erstellt_at",
         "quittiert_at",
+        "erledigt_at",
+        "gerufen_at",
         "einheit_id",
     ] {
         assert!(
@@ -1240,7 +1242,7 @@ async fn adapter_umgebung() -> (SqlitePool, i64, [i64; 5]) {
 async fn konto_laden(pool: &SqlitePool, id: i64) -> crate::auth::Benutzer {
     sqlx::query_as(
         "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-             aktiv, erstellt_at FROM benutzer WHERE id = ?",
+             aktiv, erstellt_at, neue_oberflaeche FROM benutzer WHERE id = ?",
     )
     .bind(id)
     .fetch_one(pool)

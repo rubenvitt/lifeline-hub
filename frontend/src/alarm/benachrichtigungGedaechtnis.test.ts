@@ -4,6 +4,8 @@ import {
   ausgeblendetRaeumen,
   blendeAus,
   istAusgeblendet,
+  merkeRuf,
+  ruftNachAusblenden,
   vergissAusgeblendet,
 } from './benachrichtigungGedaechtnis';
 
@@ -25,6 +27,29 @@ describe('Gedächtnis „ausgeblendet“', () => {
     vi.resetModules();
     const frisch = await import('./benachrichtigungGedaechtnis');
     expect(frisch.istAusgeblendet(40)).toBe(true);
+  });
+
+  it('kennt den Ruf, dem das Ausblenden galt, auch nach dem Neuladen', async () => {
+    merkeRuf(40, '2026-10-14 12:20:00');
+    merkeRuf(40, undefined); // ein nachgespieltes altes Ereignis
+    blendeAus(40);
+    vi.resetModules();
+    const frisch = await import('./benachrichtigungGedaechtnis');
+    for (const g of [{ ruftNachAusblenden }, frisch]) {
+      expect(g.ruftNachAusblenden(40, undefined)).toBe(false);
+      expect(g.ruftNachAusblenden(40, '2026-10-14 12:20:00')).toBe(false);
+      expect(g.ruftNachAusblenden(40, '2026-10-14 12:40:00')).toBe(true);
+      expect(g.ruftNachAusblenden(41, '2026-10-14 12:40:00')).toBe(false);
+    }
+  });
+
+  it('liest den Speicher eines älteren Stands: nur Kennungen', async () => {
+    sessionStorage.setItem(AUSGEBLENDET_SCHLUESSEL, '[40]');
+    vi.resetModules();
+    const frisch = await import('./benachrichtigungGedaechtnis');
+    expect(frisch.istAusgeblendet(40)).toBe(true);
+    expect(frisch.ruftNachAusblenden(40, undefined)).toBe(false);
+    expect(frisch.ruftNachAusblenden(40, '2026-10-14 12:40:00')).toBe(true);
   });
 
   it('vergisst sie, sobald sie quittiert ist', async () => {

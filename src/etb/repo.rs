@@ -1075,6 +1075,36 @@ pub async fn zaehle(
         .map_err(Into::into)
 }
 
+/// Zählt die Einträge mit `from <= ereigniszeit < to` je Abschnitt von `step_seconds` Sekunden
+/// ab `from`, über dieselbe Bedingung wie [`abfrage`] ohne Filter. Liefert nur die belegten
+/// Abschnitte als `(Nummer ab 0, Zahl)`. `from` und `to` stehen im Format der Spalte
+/// (`crate::zeit::FORMAT`), der Bereich läuft als Textvergleich über den Index
+/// `(einsatz_id, ereigniszeit, lfd_nr)`.
+pub async fn timeline(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    from: &str,
+    to: &str,
+    step_seconds: i64,
+) -> Result<Vec<(i64, i64)>, AppError> {
+    let mut qb: QueryBuilder<Sqlite> =
+        QueryBuilder::new("SELECT (unixepoch(e.ereigniszeit) - unixepoch(");
+    qb.push_bind(from);
+    qb.push(")) / ");
+    qb.push_bind(step_seconds);
+    qb.push(" AS bucket, COUNT(*) FROM etb_eintrag e");
+    filter_bedingung(&mut qb, einsatz_id, &EtbZaehlFilter::default());
+    qb.push(" AND e.ereigniszeit >= ");
+    qb.push_bind(from);
+    qb.push(" AND e.ereigniszeit < ");
+    qb.push_bind(to);
+    qb.push(" GROUP BY bucket");
+    qb.build_query_as::<(i64, i64)>()
+        .fetch_all(pool)
+        .await
+        .map_err(Into::into)
+}
+
 /// Höchstens so viele Suchwörter gehen in die FTS-Abfrage des ETB (s. [`fts_query`]).
 const SUCHE_WOERTER_MAX: usize = 10;
 

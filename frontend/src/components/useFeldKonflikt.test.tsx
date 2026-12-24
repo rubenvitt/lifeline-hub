@@ -24,6 +24,7 @@ function Probe(p: {
   frisch: Stand | undefined;
   onErgebnis: (e: unknown) => void;
   ladeFehler?: Error;
+  gewuenscht?: string | null;
 }) {
   const konflikt = useFeldKonflikt();
   const [lauf, setLauf] = useState(0);
@@ -40,6 +41,7 @@ function Probe(p: {
           aktuell: (s: Stand | undefined) =>
             s && { wert: s.bemerkung, vermerk: s.vermerke?.bemerkung },
           text: (w) => w ?? '',
+          gewuenscht: p.gewuenscht,
         }).then(p.onErgebnis, p.onErgebnis);
       }}
     >
@@ -119,6 +121,23 @@ describe('useFeldKonflikt', () => {
       await userEvent.keyboard('{Escape}');
     });
     await waitFor(() => expect(onErgebnis).toHaveBeenCalledWith(OFFEN_LASSEN));
+    expect(speichern).toHaveBeenCalledTimes(1);
+  });
+
+  it('trägt der frische Datensatz schon den gewünschten Wert, fragt nichts', async () => {
+    const speichern = vi.fn().mockRejectedValueOnce(konflikt409());
+    const onErgebnis = vi.fn();
+    renderMitProviders(
+      <Probe
+        speichern={speichern}
+        frisch={{ bemerkung: 'Tor 3' }}
+        gewuenscht="Tor 3"
+        onErgebnis={onErgebnis}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onErgebnis).toHaveBeenCalledWith(undefined));
+    expect(screen.queryByText('Zwischenzeitlich geändert')).not.toBeInTheDocument();
     expect(speichern).toHaveBeenCalledTimes(1);
   });
 

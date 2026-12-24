@@ -187,6 +187,7 @@ pub async fn anlegen(
         .bind(neu.client_id)
         .fetch_one(&mut *conn)
         .await?;
+        super::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
         laden_tx(conn, einsatz_id, person_id, id).await
     })
 }
@@ -232,6 +233,7 @@ pub async fn aufheben_tx(
             "Die Verletzung ist schon aufgehoben".into(),
         ));
     }
+    super::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
     Ok(verletzung)
 }
 

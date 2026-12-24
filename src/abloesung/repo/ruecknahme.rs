@@ -216,6 +216,14 @@ pub async fn zuruecknehmen(
             },
         )
         .await?;
+        crate::uebernahme::record_handlung_tx(
+            conn,
+            einsatz_id,
+            crate::uebernahme::UebernahmeBezugTyp::Abloesung,
+            id,
+            jetzt,
+        )
+        .await?;
         Ok((etb_id, wirkung))
     })?;
     Ok((laden(pool, einsatz_id, id, jetzt).await?, etb_id, wirkung))
@@ -492,7 +500,8 @@ async fn zuruecknehmen_besatzung_tx(
 /// der aktuellen Vorgabe (Review PR #833). Folgt die Schicht der Vorgabe des Einsatzes und
 /// rechnet deren Regel inzwischen anders, gilt die neue Fälligkeit samt neuer Fristen. Sonst
 /// öffnet das die alte Fälligkeitsfrist, ohne eine schon erfolgte Auslösung zu wiederholen, und
-/// legt die Vorwarnung auf die aktuelle Vorwarnzeit — nur, solange sie noch vor uns liegt.
+/// legt die Vorwarnung auf die aktuelle Vorwarnzeit — nur, solange sie noch vor uns liegt. Der
+/// Alarm der alten Fälligkeit ist dann wieder offen ([`crate::benachrichtigung::alarm`]).
 async fn restore_fristen_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -583,6 +592,14 @@ async fn restore_fristen_tx(
                 }
             }
         }
+        crate::benachrichtigung::alarm::reconcile_tx(
+            conn,
+            einsatz_id,
+            crate::uebernahme::UebernahmeBezugTyp::Abloesung,
+            id,
+            jetzt,
+        )
+        .await?;
     }
     Ok(())
 }

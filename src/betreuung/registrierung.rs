@@ -883,6 +883,7 @@ pub async fn haushalt_aendern_tx(
         .bind(einsatz_id)
         .execute(&mut *conn)
         .await?;
+    crate::person::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
 
     let mut person_ids = vec![person_id];
     let mut von_nummer = None;

@@ -887,7 +887,8 @@ pub async fn gehoert_zu_einsatz(
 
 /// Setzt NUR den Triage-Status (LFH-94). Die Bearbeiter-Zuweisung ist eine
 /// getrennte Achse (`weise_bearbeiter`) — ein Statuswechsel darf eine bestehende
-/// Zuweisung nicht stillschweigend überschreiben (vgl. patch-xor-effektivzustand).
+/// Zuweisung nicht stillschweigend überschreiben (vgl. patch-xor-effektivzustand). Derselbe Status
+/// noch einmal ist keine Handlung an der Meldung.
 pub async fn setze_status(
     pool: &SqlitePool,
     id: i64,
@@ -900,34 +901,66 @@ pub async fn setze_status(
     // Erledigt-Stempel (LFH-113): first-write-wins — nur beim Übergang nach 'erledigt'
     // und nur solange noch NULL (COALESCE). Wird der Status später zurückgesetzt, bleibt
     // erledigt_at erhalten; ein erneutes Erledigen überschreibt den ersten Stempel nicht.
-    sqlx::query(
-        "UPDATE meldung SET status = ?, \
-         erledigt_at = CASE WHEN ? = 'erledigt' THEN COALESCE(erledigt_at, ?) ELSE erledigt_at END \
-         WHERE id = ?",
-    )
-    .bind(status)
-    .bind(status)
-    .bind(jetzt)
-    .bind(id)
-    .execute(pool)
-    .await?;
-    Ok(())
+    crate::write_retry!(pool, |conn| {
+        let stand: Option<(i64, String)> =
+            sqlx::query_as("SELECT einsatz_id, status FROM meldung WHERE id = ?")
+                .bind(id)
+                .fetch_optional(&mut *conn)
+                .await?;
+        let Some((einsatz_id, vorher)) = stand else {
+            return Ok(());
+        };
+        sqlx::query(
+            "UPDATE meldung SET status = ?, \
+             erledigt_at = CASE WHEN ? = 'erledigt' THEN COALESCE(erledigt_at, ?) \
+                                ELSE erledigt_at END \
+             WHERE id = ?",
+        )
+        .bind(status)
+        .bind(status)
+        .bind(jetzt)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+        if vorher != status {
+            crate::uebernahme::record_handlung_tx(
+                &mut *conn,
+                einsatz_id,
+                crate::uebernahme::UebernahmeBezugTyp::Meldung,
+                id,
+                jetzt,
+            )
+            .await?;
+        }
+        Ok(())
+    })
 }
 
 /// Setzt/entfernt die Bearbeiter-Zuweisung (LFH-94), unabhängig vom Status.
 /// `Some(id)` weist zu, `None` gibt frei. Der Aufrufer hat die Mitgliedschaft
 /// des Bearbeiters geprüft (Cross-Einsatz-Schutz).
+///
+/// Jede Zuweisung und Freigabe beendet eine laufende Übernahme der Meldung („Ich übernehme das“,
+/// [`crate::uebernahme`]): der Bearbeiter kommt danach von hier, nicht mehr von ihr.
 pub async fn weise_bearbeiter(
     pool: &SqlitePool,
     id: i64,
     bearbeiter_id: Option<i64>,
 ) -> Result<(), AppError> {
-    sqlx::query("UPDATE meldung SET bearbeiter_id = ? WHERE id = ?")
-        .bind(bearbeiter_id)
-        .bind(id)
-        .execute(pool)
-        .await?;
-    Ok(())
+    crate::write_retry!(pool, |conn| {
+        sqlx::query("UPDATE meldung SET bearbeiter_id = ? WHERE id = ?")
+            .bind(bearbeiter_id)
+            .bind(id)
+            .execute(&mut *conn)
+            .await?;
+        crate::uebernahme::repo::end_for_bezug_tx(
+            conn,
+            crate::uebernahme::UebernahmeBezugTyp::Meldung,
+            id,
+            &crate::zeit::jetzt(),
+        )
+        .await
+    })
 }
 
 /// Bestätigt eine Sofortmeldung (LFH-97): setzt die Quittungs-Achse (kommunikation_status,
@@ -997,7 +1030,37 @@ pub async fn bestaetige_tx(
     .bind(meldung_id)
     .execute(&mut *conn)
     .await?;
+    crate::uebernahme::record_handlung_tx(
+        &mut *conn,
+        einsatz_id,
+        crate::uebernahme::UebernahmeBezugTyp::Meldung,
+        meldung_id,
+        jetzt,
+    )
+    .await?;
     Ok(true)
+}
+
+/// Ob die Meldung noch einen Alarm begründet ([`crate::benachrichtigung::alarm`]): sie ist sofort
+/// oder eskaliert, unbestätigt und nicht erledigt.
+pub(crate) async fn has_alarm_ursache_tx(
+    conn: &mut SqliteConnection,
+    meldung_id: i64,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(concat!(
+        "SELECT EXISTS (SELECT 1 FROM meldung m",
+        quittung_join_sql!(),
+        " WHERE m.id = ? AND ",
+        ist_offen_sql!(),
+        " AND NOT ",
+        ist_bestaetigt_sql!(),
+        " AND (",
+        ist_sofort_sql!(),
+        " OR m.eskaliert = 1))"
+    ))
+    .bind(meldung_id)
+    .fetch_one(&mut *conn)
+    .await?)
 }
 
 /// Setzt das Eskalations-Flag — aber NUR wenn die Meldung bestätigungspflichtig, ihre Frist
@@ -1034,6 +1097,19 @@ pub struct LageUebergabe {
     pub etb_id: Option<i64>,
 }
 
+/// Was eine erneute Übernahme in die Lage ändern kann: Lage-Text, Koordinate und Ortstext.
+async fn load_lagetext_und_ort_tx(
+    conn: &mut SqliteConnection,
+    meldung_id: i64,
+) -> Result<(Option<String>, Option<f64>, Option<f64>, Option<String>), AppError> {
+    Ok(
+        sqlx::query_as("SELECT lage_text, lat, lon, lage_ort FROM meldung WHERE id = ?")
+            .bind(meldung_id)
+            .fetch_one(&mut *conn)
+            .await?,
+    )
+}
+
 /// Übernimmt eine Meldung in die Lage (LFH-95; seit LLH-1031 Spalten der Meldung, LLH-1027 D5):
 /// setzt `lagerelevant = 1`, beim ersten Mal Zeitpunkt und Person der Übernahme. `text` ist der
 /// Lage-Text (Vorgabe des Handlers: der Wortlaut); gleich dem Wortlaut wird er als NULL
@@ -1055,6 +1131,7 @@ pub async fn als_lagerelevant(
     geo: Option<(f64, f64)>,
     ort: Option<&str>,
 ) -> Result<LageUebergabe, AppError> {
+    let jetzt = crate::zeit::jetzt();
     crate::write_retry!(pool, |conn| {
         let (lfd_nr, meldungsart, schon_in_der_lage): (i64, String, bool) = sqlx::query_as(
             "SELECT lfd_nr, meldungsart, lagerelevant = 1 FROM meldung \
@@ -1065,6 +1142,7 @@ pub async fn als_lagerelevant(
         .fetch_optional(&mut *conn)
         .await?
         .ok_or(AppError::NotFound)?;
+        let vorher = load_lagetext_und_ort_tx(&mut *conn, meldung_id).await?;
         sqlx::query(
             "UPDATE meldung SET \
                lage_gesehen_at = CASE WHEN lagerelevant = 1 AND COALESCE(lage_text, inhalt) = ?1 \
@@ -1092,6 +1170,17 @@ pub async fn als_lagerelevant(
         .bind(ort)
         .execute(&mut *conn)
         .await?;
+        // Dieselbe Übernahme noch einmal ändert nichts und ist keine Handlung.
+        if !schon_in_der_lage || load_lagetext_und_ort_tx(&mut *conn, meldung_id).await? != vorher {
+            crate::uebernahme::record_handlung_tx(
+                &mut *conn,
+                einsatz_id,
+                crate::uebernahme::UebernahmeBezugTyp::Meldung,
+                meldung_id,
+                &jetzt,
+            )
+            .await?;
+        }
         if schon_in_der_lage || meldungsart == super::ART_LAGEMELDUNG {
             return Ok(LageUebergabe {
                 lage_id: meldung_id,
@@ -1173,6 +1262,14 @@ pub async fn erteile_auftrag_tx(
             .bind(meldung_id)
             .execute(&mut *conn)
             .await?;
+        crate::uebernahme::record_handlung_tx(
+            &mut *conn,
+            einsatz_id,
+            crate::uebernahme::UebernahmeBezugTyp::Meldung,
+            meldung_id,
+            daten.erteilt_at,
+        )
+        .await?;
 
         Ok(auftrag_id)
     })?;
@@ -1247,6 +1344,14 @@ pub async fn verknuepfe_auftrag_tx(
             .bind(meldung_id)
             .execute(&mut *conn)
             .await?;
+        crate::uebernahme::record_handlung_tx(
+            &mut *conn,
+            einsatz_id,
+            crate::uebernahme::UebernahmeBezugTyp::Meldung,
+            meldung_id,
+            &jetzt,
+        )
+        .await?;
         Ok(())
     })
 }
@@ -1256,12 +1361,14 @@ pub async fn verknuepfe_auftrag_tx(
 /// `UnprocessableEntity`, denn den erteilten schreibt der Fachvorgang fest.
 pub async fn loese_auftrag_tx(pool: &SqlitePool, meldung_id: i64) -> Result<(), AppError> {
     crate::write_retry!(pool, |conn| {
-        let zeile: Option<(Option<i64>, Option<String>)> =
-            sqlx::query_as("SELECT auftrag_id, auftrag_verknuepft_at FROM meldung WHERE id = ?")
-                .bind(meldung_id)
-                .fetch_optional(&mut *conn)
-                .await?;
-        match zeile.ok_or(AppError::NotFound)? {
+        let zeile: Option<(i64, Option<i64>, Option<String>)> = sqlx::query_as(
+            "SELECT einsatz_id, auftrag_id, auftrag_verknuepft_at FROM meldung WHERE id = ?",
+        )
+        .bind(meldung_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        let (einsatz_id, auftrag_id, verknuepft_at) = zeile.ok_or(AppError::NotFound)?;
+        match (auftrag_id, verknuepft_at) {
             (None, _) => {
                 return Err(AppError::UnprocessableEntity(
                     "Die Meldung ist mit keinem Auftrag verknüpft".into(),
@@ -1280,7 +1387,14 @@ pub async fn loese_auftrag_tx(pool: &SqlitePool, meldung_id: i64) -> Result<(), 
         .bind(meldung_id)
         .execute(&mut *conn)
         .await?;
-        Ok(())
+        crate::uebernahme::record_handlung_tx(
+            &mut *conn,
+            einsatz_id,
+            crate::uebernahme::UebernahmeBezugTyp::Meldung,
+            meldung_id,
+            &crate::zeit::jetzt(),
+        )
+        .await
     })
 }
 

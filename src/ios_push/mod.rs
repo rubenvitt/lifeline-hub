@@ -534,7 +534,7 @@ pub(crate) async fn personen(
     let liste = serde_json::to_string(ids).expect("ID-Liste serialisierbar");
     let konten = sqlx::query_as::<_, Benutzer>(
         "SELECT b.id, b.org_id, b.anzeigename, b.benutzername, b.passwort_hash, \
-                b.system_rolle, b.org_rolle, b.aktiv, b.erstellt_at \
+                b.system_rolle, b.org_rolle, b.aktiv, b.erstellt_at, b.neue_oberflaeche \
          FROM benutzer b WHERE b.id IN (SELECT value FROM json_each(?)) AND b.aktiv = 1 \
            AND NOT EXISTS (SELECT 1 FROM geraet_kopplung g WHERE g.benutzer_id = b.id)",
     )

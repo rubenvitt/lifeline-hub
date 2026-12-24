@@ -561,71 +561,76 @@ pub async fn aktualisiere(
     // Spaltennamen nur aus der festen Liste in `altwerte`, nie aus der Anfrage (`feld_cas`).
     let altwerte = altwerte(erwartet);
     sql.push_str(&altwerte.sql_suffix(nummer));
-    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(daten.name.map(|_| 1_i64))
-        .bind(daten.name.and_then(|v| v))
-        .bind(daten.vorname.map(|_| 1_i64))
-        .bind(daten.vorname.and_then(|v| v))
-        .bind(daten.geschlecht.map(|_| 1_i64))
-        .bind(daten.geschlecht.and_then(|v| v))
-        .bind(daten.geburtsdatum.map(|_| 1_i64))
-        .bind(daten.geburtsdatum.and_then(|v| v))
-        .bind(daten.alter_geschaetzt.map(|_| 1_i64))
-        .bind(daten.alter_geschaetzt.and_then(|v| v))
-        .bind(daten.herkunft_adresse.map(|_| 1_i64))
-        .bind(daten.herkunft_adresse.and_then(|v| v))
-        .bind(daten.antreff_ort.map(|_| 1_i64))
-        .bind(daten.antreff_ort.and_then(|v| v))
-        .bind(daten.melder_kontakt.map(|_| 1_i64))
-        .bind(daten.melder_kontakt.and_then(|v| v))
-        .bind(daten.notiz.map(|_| 1_i64))
-        .bind(daten.notiz.and_then(|v| v))
-        .bind(daten.zustand.map(|_| 1_i64))
-        .bind(daten.zustand.and_then(|v| v))
-        .bind(daten.antreff_lat.map(|_| 1_i64))
-        .bind(daten.antreff_lat.and_then(|v| v))
-        .bind(daten.antreff_lon.map(|_| 1_i64))
-        .bind(daten.antreff_lon.and_then(|v| v))
-        .bind(daten.vermisst_seit.map(|_| 1_i64))
-        .bind(daten.vermisst_seit.and_then(|v| v))
-        .bind(daten.pat_nummer.map(|_| 1_i64))
-        .bind(daten.pat_nummer.and_then(|v| v))
-        .bind(daten.kontamination.map(|_| 1_i64))
-        .bind(daten.kontamination.and_then(|v| v))
-        .bind(daten.versorgende_einheit_id.map(|_| 1_i64))
-        .bind(daten.versorgende_einheit_id.and_then(|v| v))
-        .bind(daten.kostform.map(|_| 1_i64))
-        .bind(daten.kostform.and_then(|v| v))
-        .bind(daten.unvertraeglichkeiten.map(|_| 1_i64))
-        .bind(daten.unvertraeglichkeiten.and_then(|v| v))
-        .bind(geaendert_von)
-        .bind(person_id)
-        .bind(einsatz_id);
-    if let Some(stand) = erwartet_geaendert_at {
-        q = q.bind(stand);
-    }
-    q = altwerte.bind_all(q);
-    let betroffen = q.execute(pool).await?.rows_affected();
-    if betroffen == 0 {
-        // Mit Guard: existiert die Zeile → veralteter Stand (409), sonst fehlt sie (404).
-        if erwartet_geaendert_at.is_some() || !altwerte.is_empty() {
-            let existiert: Option<i64> =
-                sqlx::query_scalar("SELECT 1 FROM einsatz_person WHERE id = ? AND einsatz_id = ?")
-                    .bind(person_id)
-                    .bind(einsatz_id)
-                    .fetch_optional(pool)
-                    .await?;
-            if existiert.is_some() {
-                let meldung = if erwartet_geaendert_at.is_some() {
-                    "Der Datensatz wurde zwischenzeitlich geändert. Bitte neu laden."
-                } else {
-                    crate::feld_cas::KONFLIKT_MELDUNG
-                };
-                return Err(AppError::Conflict(meldung.into()));
-            }
+    crate::write_retry!(pool, |conn| {
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+            .bind(daten.name.map(|_| 1_i64))
+            .bind(daten.name.and_then(|v| v))
+            .bind(daten.vorname.map(|_| 1_i64))
+            .bind(daten.vorname.and_then(|v| v))
+            .bind(daten.geschlecht.map(|_| 1_i64))
+            .bind(daten.geschlecht.and_then(|v| v))
+            .bind(daten.geburtsdatum.map(|_| 1_i64))
+            .bind(daten.geburtsdatum.and_then(|v| v))
+            .bind(daten.alter_geschaetzt.map(|_| 1_i64))
+            .bind(daten.alter_geschaetzt.and_then(|v| v))
+            .bind(daten.herkunft_adresse.map(|_| 1_i64))
+            .bind(daten.herkunft_adresse.and_then(|v| v))
+            .bind(daten.antreff_ort.map(|_| 1_i64))
+            .bind(daten.antreff_ort.and_then(|v| v))
+            .bind(daten.melder_kontakt.map(|_| 1_i64))
+            .bind(daten.melder_kontakt.and_then(|v| v))
+            .bind(daten.notiz.map(|_| 1_i64))
+            .bind(daten.notiz.and_then(|v| v))
+            .bind(daten.zustand.map(|_| 1_i64))
+            .bind(daten.zustand.and_then(|v| v))
+            .bind(daten.antreff_lat.map(|_| 1_i64))
+            .bind(daten.antreff_lat.and_then(|v| v))
+            .bind(daten.antreff_lon.map(|_| 1_i64))
+            .bind(daten.antreff_lon.and_then(|v| v))
+            .bind(daten.vermisst_seit.map(|_| 1_i64))
+            .bind(daten.vermisst_seit.and_then(|v| v))
+            .bind(daten.pat_nummer.map(|_| 1_i64))
+            .bind(daten.pat_nummer.and_then(|v| v))
+            .bind(daten.kontamination.map(|_| 1_i64))
+            .bind(daten.kontamination.and_then(|v| v))
+            .bind(daten.versorgende_einheit_id.map(|_| 1_i64))
+            .bind(daten.versorgende_einheit_id.and_then(|v| v))
+            .bind(daten.kostform.map(|_| 1_i64))
+            .bind(daten.kostform.and_then(|v| v))
+            .bind(daten.unvertraeglichkeiten.map(|_| 1_i64))
+            .bind(daten.unvertraeglichkeiten.and_then(|v| v))
+            .bind(geaendert_von)
+            .bind(person_id)
+            .bind(einsatz_id);
+        if let Some(stand) = erwartet_geaendert_at {
+            q = q.bind(stand);
         }
-        return Err(AppError::NotFound);
-    }
+        q = altwerte.bind_all(q);
+        let betroffen = q.execute(&mut *conn).await?.rows_affected();
+        if betroffen == 0 {
+            // Mit Guard: existiert die Zeile → veralteter Stand (409), sonst fehlt sie (404).
+            if erwartet_geaendert_at.is_some() || !altwerte.is_empty() {
+                let existiert: Option<i64> = sqlx::query_scalar(
+                    "SELECT 1 FROM einsatz_person WHERE id = ? AND einsatz_id = ?",
+                )
+                .bind(person_id)
+                .bind(einsatz_id)
+                .fetch_optional(&mut *conn)
+                .await?;
+                if existiert.is_some() {
+                    let meldung = if erwartet_geaendert_at.is_some() {
+                        "Der Datensatz wurde zwischenzeitlich geändert. Bitte neu laden."
+                    } else {
+                        crate::feld_cas::KONFLIKT_MELDUNG
+                    };
+                    return Err(AppError::Conflict(meldung.into()));
+                }
+            }
+            return Err(AppError::NotFound);
+        }
+        record_handlung_tx(conn, einsatz_id, person_id).await?;
+        Ok(())
+    })?;
     laden(pool, einsatz_id, person_id).await
 }
 
@@ -643,17 +648,18 @@ pub async fn setze_status(
     neuer_status: &str,
     geaendert_von: i64,
 ) -> Result<(), AppError> {
-    if update_status(
-        pool,
-        einsatz_id,
-        person_id,
-        None,
-        neuer_status,
-        geaendert_von,
-    )
-    .await?
-        == 0
-    {
+    let betroffen = crate::write_retry!(pool, |conn| {
+        update_status(
+            conn,
+            einsatz_id,
+            person_id,
+            None,
+            neuer_status,
+            geaendert_von,
+        )
+        .await
+    })?;
+    if betroffen == 0 {
         return Err(AppError::NotFound);
     }
     Ok(())
@@ -670,15 +676,17 @@ pub async fn wechsle_status(
     neuer_status: &str,
     geaendert_von: i64,
 ) -> Result<(), AppError> {
-    let betroffen = update_status(
-        pool,
-        einsatz_id,
-        person_id,
-        Some(vorher),
-        neuer_status,
-        geaendert_von,
-    )
-    .await?;
+    let betroffen = crate::write_retry!(pool, |conn| {
+        update_status(
+            conn,
+            einsatz_id,
+            person_id,
+            Some(vorher),
+            neuer_status,
+            geaendert_von,
+        )
+        .await
+    })?;
     if betroffen == 0 {
         // Gibt es die Person, hat sich nur ihr Status inzwischen geändert.
         laden(pool, einsatz_id, person_id).await?;
@@ -718,14 +726,14 @@ pub async fn wechsle_status_tx(
 }
 
 async fn update_status(
-    executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
+    conn: &mut SqliteConnection,
     einsatz_id: i64,
     person_id: i64,
     vorher: Option<&str>,
     neuer_status: &str,
     geaendert_von: i64,
 ) -> Result<u64, AppError> {
-    Ok(sqlx::query(
+    let betroffen = sqlx::query(
         "UPDATE einsatz_person SET status = ?1, \
             vermisst_seit = CASE WHEN ?1 = 'vermisst' \
                 THEN strftime('%Y-%m-%d %H:%M:%S','now') ELSE vermisst_seit END, \
@@ -737,9 +745,58 @@ async fn update_status(
     .bind(person_id)
     .bind(einsatz_id)
     .bind(vorher)
-    .execute(executor)
+    .execute(&mut *conn)
     .await?
-    .rows_affected())
+    .rows_affected();
+    if betroffen > 0 {
+        record_handlung_tx(conn, einsatz_id, person_id).await?;
+    }
+    Ok(betroffen)
+}
+
+/// Hält eine Handlung an der Person fest ([`crate::uebernahme::record_handlung_tx`]). Jeder
+/// Schreibweg ruft es, der sie oder ihren Verlauf ändert (Sichtung, Verbleib, Notiz, Anhang …);
+/// eine erneute Übertragung (`client_id`) nicht. An einer stornierten Person verlängert nichts mehr:
+/// ihr Austritt aus der UHS folgt dem Storno ([`crate::uhs::auto_austritt`]), und der beendet die
+/// Sache.
+pub(crate) async fn record_handlung_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    person_id: i64,
+) -> Result<(), AppError> {
+    let storniert: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM einsatz_person WHERE id = ? AND storniert_at IS NOT NULL)",
+    )
+    .bind(person_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if storniert {
+        // Den Alarm hat schon der Storno erledigt ([`storniere_tx`]).
+        return Ok(());
+    }
+    crate::uebernahme::record_handlung_tx(
+        conn,
+        einsatz_id,
+        crate::uebernahme::UebernahmeBezugTyp::Person,
+        person_id,
+        &crate::zeit::jetzt(),
+    )
+    .await
+}
+
+/// Ob die Person noch einen Alarm begründet ([`crate::benachrichtigung::alarm`]): sie ist
+/// vermisst und nicht storniert.
+pub(crate) async fn has_alarm_ursache_tx(
+    conn: &mut SqliteConnection,
+    person_id: i64,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM einsatz_person \
+                        WHERE id = ? AND status = 'vermisst' AND storniert_at IS NULL)",
+    )
+    .bind(person_id)
+    .fetch_one(&mut *conn)
+    .await?)
 }
 
 /// Soft-Delete (Fehleingabe): setzt `storniert_at`. Bleibt referenzierbar (Audit).
@@ -785,13 +842,21 @@ pub async fn storniere_tx(
     geaendert_von: i64,
 ) -> Result<(), AppError> {
     crate::storno::storniere(
-        conn,
+        &mut *conn,
         "einsatz_person",
         "einsatz_id",
         einsatz_id,
         person_id,
         crate::storno::Vermerk::GeaendertUndStorniert(geaendert_von),
         Some("Person ist bereits storniert"),
+    )
+    .await?;
+    crate::benachrichtigung::alarm::reconcile_tx(
+        conn,
+        einsatz_id,
+        crate::uebernahme::UebernahmeBezugTyp::Person,
+        person_id,
+        &crate::zeit::jetzt(),
     )
     .await
 }

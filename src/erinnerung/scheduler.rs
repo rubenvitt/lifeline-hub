@@ -24,7 +24,8 @@ const TICK_SEKUNDEN: u64 = 30;
 /// Async + injiziertes `jetzt` = deterministisch testbar.
 pub async fn tick_einmal(pool: &SqlitePool, live: &LiveHub, jetzt: DateTime<Utc>) -> usize {
     // Benachrichtigungen abräumen (LLH-1207, design.md D1): quittierte nach 24 h, unquittierte
-    // nach 12 h. Ein Fehler hier hält die Erinnerungen nicht auf.
+    // 24 h nach dem letzten Ruf, ein nicht erledigter Alarm eines laufenden Einsatzes nicht
+    // (LLH-2662). Ein Fehler hier hält die Erinnerungen nicht auf.
     if let Err(e) = crate::benachrichtigung::repo::aufraeumen(pool, jetzt).await {
         tracing::warn!("Benachrichtigungen nicht abgeräumt: {e}");
     }
@@ -68,6 +69,12 @@ pub async fn tick_einmal(pool: &SqlitePool, live: &LiveHub, jetzt: DateTime<Utc>
     isoliert(
         "Kopplungsablauf",
         crate::geraet::ablauf::vorwarnen(pool, live, jetzt),
+    )
+    .await;
+    // Übernahme ohne Handlung abgelaufen (LLH-2662): sie endet, ihr offener Alarm ruft wieder.
+    isoliert(
+        "Übernahme",
+        crate::uebernahme::ablauf::rufe_wieder(pool, live, jetzt),
     )
     .await;
     let jetzt_s = crate::zeit::formatiere_utc(jetzt);
@@ -221,7 +228,7 @@ async fn schicht_faellig_at(pool: &SqlitePool, abloesung_id: i64) -> Option<Stri
 
 /// Führt `fut` aus und fängt eine Panic darin ab (LFH-924): sie erscheint als
 /// `tracing::error!`, und der Aufrufer bekommt `None`, statt mit dem Planer-Task zu sterben.
-async fn isoliert<F: Future>(wofuer: &str, fut: F) -> Option<F::Output> {
+pub(crate) async fn isoliert<F: Future>(wofuer: &str, fut: F) -> Option<F::Output> {
     match AssertUnwindSafe(fut).catch_unwind().await {
         Ok(v) => Some(v),
         Err(panik) => {

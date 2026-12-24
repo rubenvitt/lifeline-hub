@@ -1,10 +1,21 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useQuery } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, GRUND_VERALTET } from '../api/client';
+import { listeEinsatzFahrzeuge, updateDisposition } from '../api/einsatzFahrzeuge';
+import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzFahrzeug, Einheit, FahrzeugStatus } from '../api/types';
 import type { StatusBedienung } from '../components/StatusWahl';
 import { renderMitProviders } from '../test/utils';
 import FmsTableau, { grosseZiffer, kachelRasterStil, type FmsTableauProps } from './FmsTableau';
+import { useFahrzeugStatusWechsel } from './useFahrzeugStatusWechsel';
+
+vi.mock('../api/einsatzFahrzeuge', () => ({
+  updateDisposition: vi.fn(),
+  listeEinsatzFahrzeuge: vi.fn(),
+  nimmStatuswechselZurueck: vi.fn(),
+}));
 
 const KATALOG: FahrzeugStatus[] = [
   {
@@ -159,7 +170,7 @@ describe('FmsTableau (LFH-642)', () => {
     it('eine eindeutig belegte Ziffer setzt den Status der fokussierten Kachel', () => {
       const { onWaehlen } = zeige();
       tippe(ausloeser('Florian 1'), '4');
-      expect(onWaehlen).toHaveBeenCalledExactlyOnceWith(3);
+      expect(onWaehlen).toHaveBeenCalledExactlyOnceWith(3, 2);
     });
 
     it('trifft die Kachel, in der der Fokus steht — nicht die erste', () => {
@@ -169,7 +180,7 @@ describe('FmsTableau (LFH-642)', () => {
         bedienungVon: b.von,
       });
       tippe(ausloeser('Florian 2'), '2');
-      expect(b.onWaehlen).toHaveBeenCalledExactlyOnceWith(1);
+      expect(b.onWaehlen).toHaveBeenCalledExactlyOnceWith(1, 2);
       expect(b.von.mock.calls[b.von.mock.calls.length - 1]?.[0].id).toBe(11);
     });
 
@@ -340,7 +351,7 @@ describe('FmsTableau (LFH-642)', () => {
       const { rerender, props, offen, gesperrt, onWaehlen } = zeigeMitSperre();
       const neu = [...props.fahrzeuge, fzg(11, 'Florian 0')];
       tippe(ausloeser('Florian 1'), '4');
-      expect(onWaehlen).toHaveBeenCalledExactlyOnceWith(3);
+      expect(onWaehlen).toHaveBeenCalledExactlyOnceWith(3, 2);
 
       // Mutation läuft: Fokus fällt auf <body>, Knopf gesperrt, ein neues Fahrzeug kommt an. Der
       // Fokusverlust steht VOR der Sperre, weil jsdom `blur()` an einem gesperrten Knopf ignoriert.
@@ -354,7 +365,7 @@ describe('FmsTableau (LFH-642)', () => {
       expect(ausloeser('Florian 1')).toHaveFocus();
       expect(screen.queryByText('Florian 0')).toBeNull();
       fireEvent.keyDown(ausloeser('Florian 1'), { key: '2' });
-      expect(onWaehlen).toHaveBeenLastCalledWith(1);
+      expect(onWaehlen).toHaveBeenLastCalledWith(1, 2);
     });
 
     it('auch über das Menü', async () => {
@@ -364,7 +375,7 @@ describe('FmsTableau (LFH-642)', () => {
         '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
       )!;
       await userEvent.click(within(menue).getByRole('menuitem', { name: /S4 · Am Einsatzort/ }));
-      expect(onWaehlen).toHaveBeenCalledWith(3);
+      expect(onWaehlen).toHaveBeenCalledWith(3, 2);
 
       // Das Menü gibt den Fokus nur bei Escape zurück; in jsdom bleibt er stehen, deshalb von Hand.
       act(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -387,6 +398,86 @@ describe('FmsTableau (LFH-642)', () => {
       } finally {
         woanders.remove();
       }
+    });
+
+    /** Das Tableau am echten Schreibweg: die Rückfrage liegt zwischen den zwei Mutationen. */
+    function AmSchreibweg() {
+      const { data = [] } = useQuery({
+        queryKey: einsatzKeys.fahrzeuge(7),
+        queryFn: () => listeEinsatzFahrzeuge(7),
+      });
+      const { bedienungVon } = useFahrzeugStatusWechsel(7, KATALOG, {
+        beginne: () => undefined,
+        melde: () => undefined,
+      });
+      return (
+        <FmsTableau
+          fahrzeuge={data}
+          katalog={KATALOG}
+          einheiten={EINHEITEN}
+          darfSchreiben
+          bedienungVon={bedienungVon}
+        />
+      );
+    }
+
+    /** Gesehen S3, inzwischen S4, getippt 2: bis die Rückfrage offen ist. */
+    async function bisZurRueckfrage() {
+      vi.mocked(updateDisposition)
+        .mockReset()
+        .mockRejectedValueOnce(
+          new ApiError(409, 'Zwischenzeitlich geändert', { grund: GRUND_VERALTET }),
+        );
+      vi.mocked(listeEinsatzFahrzeuge)
+        .mockReset()
+        .mockResolvedValueOnce([fzg(10, 'Florian 1')])
+        .mockResolvedValue([fzg(10, 'Florian 1', { status_id: 3 })]);
+      renderMitProviders(<AmSchreibweg />);
+      await screen.findByRole('button', { name: 'Status von Florian 1 ändern' });
+      tippe(ausloeser('Florian 1'), '2');
+      // jsdom behält den Fokus an einem gesperrten Knopf, der Browser nicht.
+      act(() => ausloeser('Florian 1').blur());
+      return screen.findByRole('dialog');
+    }
+
+    it('nach „Meine Änderung übernehmen“ wirkt die nächste Ziffer', async () => {
+      await bisZurRueckfrage();
+      let antworte: () => void = () => undefined;
+      vi.mocked(updateDisposition).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            antworte = () => r(fzg(10, 'Florian 1', { status_id: 1 }) as never);
+          }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Meine Änderung übernehmen' }));
+      await waitFor(() => expect(updateDisposition).toHaveBeenCalledTimes(2));
+      vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([fzg(10, 'Florian 1', { status_id: 1 })]);
+      await act(async () => antworte());
+      await waitFor(() => expect(ausloeser('Florian 1')).toHaveFocus());
+
+      vi.mocked(updateDisposition).mockResolvedValueOnce(fzg(10, 'Florian 1') as never);
+      fireEvent.keyDown(ausloeser('Florian 1'), { key: '4' });
+      await waitFor(() => expect(updateDisposition).toHaveBeenCalledTimes(3));
+    });
+
+    it('solange die Rückfrage offen ist, bleibt der Fokus in ihr; Escape bringt ihn an den Auslöser', async () => {
+      const dialog = await bisZurRueckfrage();
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+      // Die Liste lädt nach dem 409 neu und zeichnet das Tableau neu: kein Griff nach dem Fokus.
+      await waitFor(() =>
+        expect(within(ausloeser('Florian 1')).getByText('4')).toBeInTheDocument(),
+      );
+      expect(dialog.contains(document.activeElement)).toBe(true);
+
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(ausloeser('Florian 1')).toHaveFocus());
+      expect(updateDisposition).toHaveBeenCalledTimes(1);
+    });
+
+    it('nach „Verwerfen und neu laden“ steht der Fokus wieder am Auslöser', async () => {
+      await bisZurRueckfrage();
+      await userEvent.click(screen.getByRole('button', { name: 'Verwerfen und neu laden' }));
+      await waitFor(() => expect(ausloeser('Florian 1')).toHaveFocus());
     });
   });
 

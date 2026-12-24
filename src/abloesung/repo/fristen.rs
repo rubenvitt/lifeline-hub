@@ -220,6 +220,15 @@ pub(super) async fn set_fristen_tx(
         vorgabe.planungsvorlauf(),
         jetzt,
     )
+    .await?;
+    // Eine spätere Fälligkeit erledigt den Alarm der bisherigen.
+    crate::benachrichtigung::alarm::reconcile_tx(
+        conn,
+        einsatz_id,
+        crate::uebernahme::UebernahmeBezugTyp::Abloesung,
+        id,
+        jetzt,
+    )
     .await
 }
 
@@ -349,13 +358,98 @@ pub(super) async fn close_fristen_tx(
 ) -> Result<(), AppError> {
     erinnerung_repo::schliesse_offene_auto_tx(conn, OBJEKT_ABLOESUNG, id, jetzt).await?;
     erinnerung_repo::schliesse_offene_auto_tx(conn, OBJEKT_ABLOESUNG_VORWARNUNG, id, jetzt).await?;
-    erinnerung_repo::schliesse_offene_auto_tx(conn, OBJEKT_ABLOESUNG_PLANUNG, id, jetzt).await
+    erinnerung_repo::schliesse_offene_auto_tx(conn, OBJEKT_ABLOESUNG_PLANUNG, id, jetzt).await?;
+    let einsatz_id = load_einsatz_id_tx(conn, id).await?;
+    crate::benachrichtigung::alarm::reconcile_tx(
+        conn,
+        einsatz_id,
+        crate::uebernahme::UebernahmeBezugTyp::Abloesung,
+        id,
+        jetzt,
+    )
+    .await
 }
 
+async fn load_einsatz_id_tx(conn: &mut SqliteConnection, id: i64) -> Result<i64, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT einsatz_id FROM einsatz_abloesung WHERE id = ?")
+            .bind(id)
+            .fetch_one(&mut *conn)
+            .await?,
+    )
+}
+
+/// Ob die Schicht noch einen Alarm begründet ([`crate::benachrichtigung::alarm`]): sie läuft und
+/// ist fällig.
+pub(crate) async fn has_alarm_ursache_tx(
+    conn: &mut SqliteConnection,
+    id: i64,
+    jetzt: &str,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM einsatz_abloesung \
+                        WHERE id = ? AND status = 'laufend' AND faellig_at <= ?)",
+    )
+    .bind(id)
+    .bind(jetzt)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
+/// Ab wann ein Alarm unter der Kennung der Schicht zu ihr gehört: ab ihrer Anlage, denn SQLite kann
+/// die Kennung einer gelöschten neu vergeben. `None`, wenn sie sich gebündelt laut Plan meldet
+/// ([`load_wechselminute`]).
+pub(crate) async fn load_alarm_seit_tx(
+    conn: &mut SqliteConnection,
+    id: i64,
+) -> Result<Option<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT angelegt_at FROM einsatz_abloesung WHERE id = ? AND faellig_laut_plan = 0",
+    )
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
+/// Der Wechselzeitpunkt einer Schicht, die laut Plan fällig ist (LLH-1555 Welle 3), in Minuten
+/// seit 1970: der Bezug `schichtplan_wechsel`, unter dem sich alle Schichten dieses Zeitpunkts
+/// gebündelt melden. `None` für eine Schicht nach Rangfolge oder eine, die nicht mehr läuft.
+pub(crate) async fn load_wechselminute<'c, E>(exec: E, id: i64) -> Result<Option<i64>, AppError>
+where
+    E: sqlx::Executor<'c, Database = sqlx::Sqlite>,
+{
+    Ok(sqlx::query_scalar(concat!(
+        "SELECT ",
+        kopplung::wechselminute_sql!(),
+        " FROM einsatz_abloesung a \
+         WHERE a.id = ? AND a.status = 'laufend' AND a.faellig_laut_plan = 1"
+    ))
+    .bind(id)
+    .fetch_optional(exec)
+    .await?)
+}
+
+/// Räumt weg, was ohne Fremdschlüssel auf eine Schicht zeigt, bevor ihre Zeile gelöscht wird: die
+/// Fristen und ihre Übernahmen; ihre Alarme sind damit erledigt. SQLite kann die Kennung neu
+/// vergeben.
 pub(super) async fn delete_fristen_tx(
     conn: &mut SqliteConnection,
     id: i64,
 ) -> Result<(), AppError> {
+    crate::uebernahme::repo::delete_for_bezug_tx(
+        conn,
+        crate::uebernahme::UebernahmeBezugTyp::Abloesung,
+        id,
+    )
+    .await?;
+    let einsatz_id = load_einsatz_id_tx(conn, id).await?;
+    crate::benachrichtigung::alarm::settle_geloeschte_abloesung_tx(
+        conn,
+        einsatz_id,
+        id,
+        &crate::zeit::jetzt(),
+    )
+    .await?;
     erinnerung_repo::loesche_auto_tx(conn, OBJEKT_ABLOESUNG, id).await?;
     erinnerung_repo::loesche_auto_tx(conn, OBJEKT_ABLOESUNG_VORWARNUNG, id).await?;
     erinnerung_repo::loesche_auto_tx(conn, OBJEKT_ABLOESUNG_PLANUNG, id).await

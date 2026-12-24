@@ -3150,6 +3150,25 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("erstellt_at", G_ZEIT),
         ],
     },
+    // „Ich übernehme das“ (Spec Lebenslinie, Regel 21): Bezug, Konto und Zeiten. `stelle` ist die
+    // Kurzform aus dem Funktionskatalog („S3“) oder „ohne Stelle“, kein Freitext.
+    TabellenRegel {
+        tabelle: "uebernahme",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("einsatz_id", G_SCOPE),
+            retain("bezug_typ", G_POLY),
+            retain("bezug_id", G_POLY),
+            retain("benutzer_id", G_FK),
+            retain("stelle", G_ENUM),
+            retain("uebernommen_at", G_ZEIT),
+            retain("frist_at", G_ZEIT),
+            retain("beendet_at", G_ZEIT),
+        ],
+    },
     TabellenRegel {
         // Programmpunkte der Veranstaltung (LLH-1570): die Bezeichnung ist Freitext und kann
         // einen Namen tragen („Auftritt …“), darum wie der Titel der Erinnerung geschwärzt.
@@ -3841,6 +3860,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("ausloeser_id", G_FK),
             retain("erstellt_at", G_ZEIT),
             retain("quittiert_at", G_ZEIT),
+            retain("erledigt_at", G_ZEIT),
+            retain("gerufen_at", G_ZEIT),
             // Die gemeinte Einheit eines Hinweises zur ablösenden Einheit (LLH-1511, 0275): nur
             // die ID, ohne FK; der Name kommt beim Lesen aus `einsatz_einheit.name`.
             retain("einheit_id", G_FK),

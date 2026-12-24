@@ -54,10 +54,11 @@ import { zeitKurz } from '../anzeige/zeitDarstellung';
  * hinter dem Sammelbanner (WCAG 3.2.5). Ein Wechsel ins Statusmenü ist KEIN Verlassen (wie
  * `pruefeVerlassen` in `Datensicht`). Entfernte Fahrzeuge fallen sofort weg.
  *
- * FOKUS NACH DEM WECHSEL: während der Mutation sind ALLE Auslöser `disabled`, und ein
- * fokussierter Knopf verliert den Fokus dabei an `<body>`. Das Tableau merkt sich deshalb das
- * Fahrzeug ({@link fokusZiel}): solange der Wechsel läuft, gilt das nicht als Verlassen, danach
- * geht der Fokus an den Auslöser zurück — aber nur, wenn er noch auf `<body>` liegt.
+ * FOKUS NACH DEM WECHSEL: während des Wechsels (samt Rückfrage bei fremdem Wechsel) sind ALLE
+ * Auslöser `disabled`, und ein fokussierter Knopf verliert den Fokus dabei an `<body>`. Das Tableau
+ * merkt sich deshalb das Fahrzeug ({@link fokusZiel}): solange der Wechsel läuft, gilt das nicht als
+ * Verlassen, danach geht der Fokus an den Auslöser zurück — aber nur, wenn er noch auf `<body>` liegt
+ * oder in der schon entschiedenen Rückfrage, die gerade ausblendet.
  */
 
 export interface FmsTableauProps {
@@ -81,6 +82,12 @@ export interface FmsTableauProps {
 
 const KACHEL = 'fms-kachel';
 const OVERLAY = '.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown';
+/**
+ * Die Rückfrage aus `components/useFeldKonflikt` ist ein `modal.confirm` von antd; an ihr selbst
+ * hängt keine eigene Kennung. Annahme: antd behält diese Klasse (Präfix `ant`), und am Ende eines
+ * Wechsels ist keine andere Bestätigung offen, sonst verlöre sie hier den Fokus.
+ */
+const RUECKFRAGE = '.ant-modal-confirm';
 const ZIFFER_HINWEIS = 'fms-tableau-ziffer';
 
 function darstellungVon(
@@ -164,9 +171,14 @@ export default function FmsTableau({
 
   const gruppen = baueFmsTableau(gezeigt, einheiten);
 
-  const waehle = (ef: EinsatzFahrzeug, bedienung: StatusBedienung, statusId: number) => {
+  const waehle = (
+    ef: EinsatzFahrzeug,
+    bedienung: StatusBedienung,
+    statusId: number,
+    gesehen: string | number | null,
+  ) => {
     fokusZiel.current = ef.id;
-    bedienung.onWaehlen(statusId);
+    bedienung.onWaehlen(statusId, gesehen);
   };
 
   // Der Abschluss der Mutation kommt als neuer `bedienungVon`-Stand, das Verschwinden einer
@@ -182,7 +194,9 @@ export default function FmsTableau({
         if (b.laeuft || b.gesperrt) return;
       }
       fokusZiel.current = null;
-      if (ef && aufBody) {
+      // Die Rückfrage ist hier entschieden: liegt der Fokus noch in ihr, fällt er beim
+      // Ausblenden auf `<body>`.
+      if (ef && (aufBody || aktiv.closest(RUECKFRAGE))) {
         wurzel.current
           ?.querySelector<HTMLElement>(`[data-lfh="${KACHEL}"][data-ef-id="${id}"] button`)
           ?.focus();
@@ -232,7 +246,7 @@ export default function FmsTableau({
       return;
     }
     if (zielStatus.status.id === ef.status_id) return;
-    waehle(ef, bedienung, zielStatus.status.id);
+    waehle(ef, bedienung, zielStatus.status.id, ef.status_id ?? null);
   };
 
   const gedaempft: CSSProperties = { color: rollen.gedaempft, minWidth: 0 };
@@ -362,7 +376,7 @@ export default function FmsTableau({
                     <StatusWahl
                       {...bedienung}
                       optionen={optionen}
-                      onWaehlen={(w) => waehle(ef, bedienung, Number(w))}
+                      onWaehlen={(w, gesehen) => waehle(ef, bedienung, Number(w), gesehen)}
                       darstellung={darstellung}
                       code={grosseZiffer(status.code)}
                       variante="gross"

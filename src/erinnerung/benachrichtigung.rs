@@ -92,7 +92,7 @@ async fn anlass(pool: &SqlitePool, f: &FaelligeErinnerung) -> Result<Option<Anla
             } else {
                 BenachrichtigungArt::AbloesungVorwarnung
             };
-            match wechsel_laut_plan(pool, f.einsatz_id, id).await? {
+            match crate::abloesung::repo::load_wechselminute(pool, id).await? {
                 // Laut Plan kein zweiter Hinweis zum Zeitpunkt selbst (LLH-1555, Ruben 12.11.):
                 // Wer die Vorwarnung bekam, sieht die Fälligkeit in der Leiste. Nur eine Schicht,
                 // deren Vorwarnung nie ausgelöst hat (zu spät hinzugekommen), meldet ihn.
@@ -165,43 +165,6 @@ async fn funktion_oder_ersatz(
         (false, true) => Adressat::Nutzer(f.erstellt_von_id),
         (false, false) => Adressat::Funktion(Fuehrungsfunktion::El),
     })
-}
-
-/// Der Wechselzeitpunkt einer Schicht, die laut Plan fällig ist (LLH-1555 Welle 3), in Minuten
-/// seit 1970: der Bezug `schichtplan_wechsel`, unter dem sich alle Schichten dieses Zeitpunkts
-/// gebündelt melden. `None` für eine Schicht nach Rangfolge oder eine, die nicht mehr läuft.
-///
-/// Wie in der Wechsel-Leiste (`wechselpunkte`) ist das das Ende des Blocks: Ist die Schicht zum
-/// Beginn eines Folgeblocks fällig, der binnen der Toleranz nach dem Ende eines Blocks ihrer
-/// Einheit beginnt (sie begann außerhalb des Plans in der Lücke), zählt dieses Ende.
-async fn wechsel_laut_plan(
-    pool: &SqlitePool,
-    einsatz_id: i64,
-    id: i64,
-) -> Result<Option<i64>, AppError> {
-    let faellig: Option<String> = sqlx::query_scalar(concat!(
-        "SELECT COALESCE( \
-           (SELECT MAX(p.bis) FROM einsatz_planschicht p \
-            WHERE p.einsatz_id = a.einsatz_id AND p.posten_art = 'einheit' \
-              AND p.einheit_id = a.einheit_id AND p.bis <= a.faellig_at \
-              AND datetime(p.bis, ",
-        crate::abloesung::schichtplan::kopplung::toleranz_sql!(),
-        ") >= a.faellig_at \
-              AND EXISTS (SELECT 1 FROM einsatz_planschicht f \
-                          WHERE f.einsatz_id = a.einsatz_id AND f.posten_art = 'einheit' \
-                            AND f.einheit_id = a.einheit_id AND f.von = a.faellig_at)), \
-           a.faellig_at) \
-         FROM einsatz_abloesung a \
-         WHERE a.id = ? AND a.einsatz_id = ? AND a.status = 'laufend' AND a.faellig_laut_plan = 1"
-    ))
-    .bind(id)
-    .bind(einsatz_id)
-    .fetch_optional(pool)
-    .await?;
-    Ok(faellig
-        .as_deref()
-        .and_then(crate::zeit::parse_utc)
-        .map(|t| t.timestamp().div_euclid(60)))
 }
 
 /// Ob die offene Vorwarn-Frist einer Schicht schon ausgelöst hat. Eine verschobene Schicht stellt

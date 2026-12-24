@@ -86,6 +86,8 @@ pub const STAMM: &[(&str, &[(&str, Stammspalte)])] = &[
             ("system_rolle_am_server", Stammspalte::Zahl(0)),
             // LLH-2378: beim Einspielen setzt der Trigger eine neue (Migration 0458).
             ("konto_kennung", L),
+            // Schalter dieser Instanz, reist nicht mit.
+            ("neue_oberflaeche", Stammspalte::Zahl(0)),
         ],
     ),
     (

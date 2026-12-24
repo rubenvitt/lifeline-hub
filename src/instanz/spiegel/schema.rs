@@ -98,6 +98,19 @@ pub const VERWEISE_OHNE_FK: &[VerweisOhneFk] = &[
         },
     ),
     v(
+        "uebernahme",
+        "bezug_id",
+        ZielOhneFk::Polymorph {
+            typ_spalte: "bezug_typ",
+            ziele: &[
+                ("meldung", "meldung"),
+                ("auftrag", "auftrag"),
+                ("abloesung", "einsatz_abloesung"),
+                ("person", "einsatz_person"),
+            ],
+        },
+    ),
+    v(
         "chat_nachricht",
         "bezug_id",
         ZielOhneFk::Polymorph {

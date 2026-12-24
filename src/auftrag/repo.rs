@@ -121,6 +121,42 @@ pub(crate) const BEZUG_OFFEN_SQL: &str = concat!(
     " IN ('offen', 'in_arbeit'))"
 );
 
+/// Ob der Auftrag noch einen Alarm begründet ([`crate::benachrichtigung::alarm`]): er ist
+/// überfällig und weder vollzogen noch abgenommen.
+pub(crate) async fn has_alarm_ursache_tx(
+    conn: &mut sqlx::SqliteConnection,
+    auftrag_id: i64,
+    jetzt: &str,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(concat!(
+        "SELECT EXISTS (SELECT 1 FROM auftrag a",
+        vollzug_join_sql!(),
+        " WHERE a.id = ? AND ",
+        ist_ueberfaellig_sql!(),
+        " AND ",
+        bearbeitungsstatus_sql!(),
+        " IN ('offen', 'in_arbeit'))"
+    ))
+    .bind(auftrag_id)
+    .bind(jetzt)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
+/// Hält eine Handlung am Auftrag fest ([`crate::uebernahme::record_handlung_tx`]).
+pub(super) async fn record_handlung_tx(
+    conn: &mut sqlx::SqliteConnection,
+    auftrag_id: i64,
+    jetzt: &str,
+) -> Result<(), AppError> {
+    let einsatz_id: i64 = sqlx::query_scalar("SELECT einsatz_id FROM auftrag WHERE id = ?")
+        .bind(auftrag_id)
+        .fetch_one(&mut *conn)
+        .await?;
+    let typ = crate::uebernahme::UebernahmeBezugTyp::Auftrag;
+    crate::uebernahme::record_handlung_tx(conn, einsatz_id, typ, auftrag_id, jetzt).await
+}
+
 /// SELECT-Projektion inkl. Vollzugs-Achse (LEFT JOIN kommunikation_status),
 /// Quittungs-Aggregat (Subquery auf auftrag_empfaenger) und abgeleiteten Feldern.
 /// `jetzt` wird als ERSTER `?` gebunden (computed columns vor WHERE), dann WHERE.
@@ -581,18 +617,24 @@ pub async fn quittiere_empfaenger(
     von_id: i64,
     jetzt: &str,
 ) -> Result<bool, AppError> {
-    let getroffen = sqlx::query(
-        "UPDATE auftrag_empfaenger SET quittiert_at = ?, quittiert_von_id = ? \
-         WHERE id = ? AND quittiert_at IS NULL AND NOT EXISTS (SELECT 1 FROM auftrag a \
-           WHERE a.id = auftrag_empfaenger.auftrag_id AND a.aufgehoben_at IS NOT NULL)",
-    )
-    .bind(jetzt)
-    .bind(von_id)
-    .bind(empfaenger_id)
-    .execute(pool)
-    .await?
-    .rows_affected();
-    if getroffen == 1 {
+    let quittiert: bool = crate::write_retry!(pool, |conn| {
+        let auftrag_id: Option<i64> = sqlx::query_scalar(
+            "UPDATE auftrag_empfaenger SET quittiert_at = ?, quittiert_von_id = ? \
+             WHERE id = ? AND quittiert_at IS NULL AND NOT EXISTS (SELECT 1 FROM auftrag a \
+               WHERE a.id = auftrag_empfaenger.auftrag_id AND a.aufgehoben_at IS NOT NULL) \
+             RETURNING auftrag_id",
+        )
+        .bind(jetzt)
+        .bind(von_id)
+        .bind(empfaenger_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(id) = auftrag_id {
+            record_handlung_tx(&mut *conn, id, jetzt).await?;
+        }
+        Ok(auftrag_id.is_some())
+    })?;
+    if quittiert {
         return Ok(true);
     }
     // Schon quittiert (idempotent), aufgehoben (422) oder die Zeile ist weg, etwa durch eine
@@ -942,6 +984,7 @@ pub async fn set_in_arbeit(
             "Der Auftrag ist bereits vollzogen".into(),
         ));
     }
+    record_handlung_tx(&mut tx, auftrag_id, jetzt).await?;
     tx.commit().await?;
     Ok(())
 }
@@ -964,6 +1007,7 @@ pub async fn set_in_arbeit(
 /// „In Bearbeitung" erzeugt selbst keinen, ein Eintrag nur für dessen Rücknahme
 /// hinterließe im Tagebuch eine Zeile ohne Gegenstück.
 pub async fn set_offen(pool: &SqlitePool, auftrag_id: i64) -> Result<(), AppError> {
+    let jetzt = crate::zeit::jetzt();
     crate::write_retry!(pool, |conn| {
         let offen = sqlx::query(
             "UPDATE auftrag SET in_arbeit_at = NULL WHERE id = ? AND aufgehoben_at IS NULL",
@@ -994,6 +1038,7 @@ pub async fn set_offen(pool: &SqlitePool, auftrag_id: i64) -> Result<(), AppErro
                 "Zurücknehmen ist nur aus „In Bearbeitung“ möglich".into(),
             ));
         }
+        record_handlung_tx(&mut *conn, auftrag_id, &jetzt).await?;
         Ok(())
     })
 }
@@ -1109,6 +1154,7 @@ pub async fn melde_vollzug_tx(
     )
     .await?;
     link_etb_tx(&mut *conn, etb_id, auftrag_id).await?;
+    record_handlung_tx(&mut *conn, auftrag_id, jetzt).await?;
     Ok(etb_id)
 }
 
@@ -1121,15 +1167,22 @@ pub async fn nimm_ab(
     von_id: i64,
     jetzt: &str,
 ) -> Result<(), AppError> {
-    sqlx::query(
-        "UPDATE auftrag SET abgenommen_at = ?, abgenommen_von_id = ? \
-         WHERE id = ? AND abgenommen_at IS NULL AND aufgehoben_at IS NULL",
-    )
-    .bind(jetzt)
-    .bind(von_id)
-    .bind(auftrag_id)
-    .execute(pool)
-    .await?;
+    crate::write_retry!(pool, |conn| {
+        let abgenommen = sqlx::query(
+            "UPDATE auftrag SET abgenommen_at = ?, abgenommen_von_id = ? \
+             WHERE id = ? AND abgenommen_at IS NULL AND aufgehoben_at IS NULL",
+        )
+        .bind(jetzt)
+        .bind(von_id)
+        .bind(auftrag_id)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected();
+        if abgenommen > 0 {
+            record_handlung_tx(&mut *conn, auftrag_id, jetzt).await?;
+        }
+        Ok(())
+    })?;
     // Ein gleichzeitig aufgehobener Auftrag wird nicht abgenommen (LLH-1098); eine schon erfolgte
     // Abnahme bleibt idempotent.
     let aufgehoben: Option<bool> =
@@ -1305,6 +1358,7 @@ pub async fn aufheben_tx(
         jetzt,
     )
     .await?;
+    record_handlung_tx(&mut *conn, auftrag_id, jetzt).await?;
     Ok(etb_id)
 }
 
@@ -1688,6 +1742,7 @@ pub async fn berichtigen_tx(
             }
         }
     }
+    record_handlung_tx(&mut *conn, auftrag_id, jetzt).await?;
     Ok(Berichtigt {
         etb_id: Some(etb_id),
         hinzu: hinzugekommen,

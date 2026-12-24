@@ -2667,6 +2667,152 @@ async fn altwert_ohne_aenderung_der_angabe_ist_422() {
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{j:?}");
 }
 
+/// Setzt den Status ohne Altwert und verlangt 200, als Ausgangslage der Feld-CAS-Tests.
+async fn status_setzen_ok(
+    app: &axum::Router,
+    cookie: &str,
+    einsatz: i64,
+    ef: i64,
+    status_id: i64,
+) -> serde_json::Value {
+    let (s, j) = fahrzeug_patch_json(
+        app,
+        cookie,
+        einsatz,
+        ef,
+        serde_json::json!({ "status_id": status_id }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j:?}");
+    j
+}
+
+/// Gesehen 3, inzwischen 4, gesetzt 7: der fremde Wechsel bleibt stehen, die Oberfläche fragt.
+#[tokio::test]
+async fn status_mit_ueberholtem_altwert_ist_409_und_schreibt_nichts() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let ef = fahrzeug_disponieren(&app, &admin, einsatz, "Florian 1").await;
+    let s3 = status_nach_label(&app, &admin, "3 – Auf Anfahrt").await;
+    let s4 = status_nach_label(&app, &admin, "4 – Am Einsatzort").await;
+    let s7 = status_nach_label(&app, &admin, "7 – Gebunden (Transport)").await;
+    status_setzen_ok(&app, &admin, einsatz, ef, s3).await;
+    status_setzen_ok(&app, &admin, einsatz, ef, s4).await;
+    let etb_vorher = system_etb_anzahl(&app, &admin, einsatz).await;
+
+    let (s, j) = fahrzeug_patch_json(
+        &app,
+        &admin,
+        einsatz,
+        ef,
+        serde_json::json!({"status_id": s7, "erwartet": {"status_id": s3}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{j:?}");
+    assert_eq!(j["grund"], "veraltet", "{j:?}");
+    let zeile = fahrzeug_zeile(&app, &admin, einsatz, ef).await;
+    assert_eq!(zeile["status_id"], s4);
+    assert_eq!(
+        system_etb_anzahl(&app, &admin, einsatz).await,
+        etb_vorher,
+        "ein abgelehnter Wechsel schreibt keinen ETB-Eintrag"
+    );
+}
+
+#[tokio::test]
+async fn status_mit_passendem_oder_ohne_altwert_wird_gesetzt() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let ef = fahrzeug_disponieren(&app, &admin, einsatz, "Florian 1").await;
+    let s3 = status_nach_label(&app, &admin, "3 – Auf Anfahrt").await;
+    let s4 = status_nach_label(&app, &admin, "4 – Am Einsatzort").await;
+    let s7 = status_nach_label(&app, &admin, "7 – Gebunden (Transport)").await;
+    status_setzen_ok(&app, &admin, einsatz, ef, s4).await;
+
+    let (s, j) = fahrzeug_patch_json(
+        &app,
+        &admin,
+        einsatz,
+        ef,
+        serde_json::json!({"status_id": s7, "erwartet": {"status_id": s4}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j:?}");
+    assert_eq!(j["status_id"], s7);
+
+    // Ohne `erwartet` und mit `erwartet` ohne Status (ältere Clients) kein Vergleich.
+    let j = status_setzen_ok(&app, &admin, einsatz, ef, s3).await;
+    assert_eq!(j["status_id"], s3);
+    let (s, j) = fahrzeug_patch_json(
+        &app,
+        &admin,
+        einsatz,
+        ef,
+        serde_json::json!({"status_id": s4, "erwartet": {}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j:?}");
+    assert_eq!(j["status_id"], s4);
+}
+
+/// `null` heißt „kein Status gesehen“ und ist etwas anderes als ein fehlender Altwert.
+#[tokio::test]
+async fn status_altwert_null_vergleicht_mit_kein_status() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let ef = fahrzeug_disponieren(&app, &admin, einsatz, "Florian 1").await;
+    let s4 = status_nach_label(&app, &admin, "4 – Am Einsatzort").await;
+    let s7 = status_nach_label(&app, &admin, "7 – Gebunden (Transport)").await;
+    sqlx::query("UPDATE einsatz_fahrzeug SET status_id = NULL WHERE id = ?")
+        .bind(ef)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (s, j) = fahrzeug_patch_json(
+        &app,
+        &admin,
+        einsatz,
+        ef,
+        serde_json::json!({"status_id": s4, "erwartet": {"status_id": null}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j:?}");
+    assert_eq!(j["status_id"], s4);
+
+    // Jetzt steht ein Status: „kein Status“ ist überholt.
+    let (s, j) = fahrzeug_patch_json(
+        &app,
+        &admin,
+        einsatz,
+        ef,
+        serde_json::json!({"status_id": s7, "erwartet": {"status_id": null}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{j:?}");
+    assert_eq!(j["grund"], "veraltet", "{j:?}");
+}
+
+#[tokio::test]
+async fn status_altwert_ohne_statuswechsel_ist_422() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let ef = fahrzeug_disponieren(&app, &admin, einsatz, "Florian 1").await;
+    let (s, j) = fahrzeug_patch_json(
+        &app,
+        &admin,
+        einsatz,
+        ef,
+        serde_json::json!({"bemerkung": "Tor 3", "erwartet": {"status_id": null}}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{j:?}");
+}
+
 /// LLH-1976: Die Rücknahme eines Statuswechsels geht als Ereignis `etb` hinaus.
 #[tokio::test]
 async fn status_ruecknahme_etb_geht_live_hinaus() {

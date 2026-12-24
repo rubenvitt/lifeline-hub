@@ -319,6 +319,7 @@ pub async fn live(
                 bezug_id: z.bezug_id,
                 quittiert: false,
                 gelesen_bis: None,
+                gerufen_at: z.gerufen_at,
             };
             if let Some(ev) = ereignis(&pool, anmeldung.id, &benutzer, &e).await {
                 vorab.push(Ok::<_, Infallible>(ev));

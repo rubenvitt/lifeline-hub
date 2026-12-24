@@ -372,6 +372,43 @@ async fn quittung_aus_der_app_schreibt_die_empfaengerzeile() {
     assert_eq!(quittiert, 1, "der Ersteller erfährt die Quittung");
 }
 
+/// Auch ein Schritt aus der App ist eine Handlung am Auftrag: wer ihn übernommen hat, behält ihn
+/// weitere 15 Minuten (LLH-2662, die übrigen Schreibwege in `tests/uebernahme_ablauf.rs`).
+#[tokio::test]
+async fn schritte_aus_der_app_setzen_die_frist_der_uebernahme_neu() {
+    let l = lage().await;
+    let (_, cookie) = helfer(&l, "unit", l.einheit, "Max M.").await;
+    let (auftrag, _) = erteilen(&l, "Zelt 3", json!([an_einheit(l.einheit)])).await;
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        &format!("/api/incidents/{}/takeovers", l.einsatz),
+        &l.admin,
+        Some(&json!({"reference_type": "auftrag", "reference_id": auftrag})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let empf = zeile(&l.pool, auftrag).await;
+    for schritt in ["acknowledge", "accept", "complete"] {
+        let knapp = (chrono::Utc::now() + chrono::Duration::minutes(2))
+            .format("%Y-%m-%d %H:%M:%S")
+            .to_string();
+        sqlx::query("UPDATE uebernahme SET frist_at = ?")
+            .bind(&knapp)
+            .execute(&l.pool)
+            .await
+            .unwrap();
+        let pfad = format!("/api/devices/me/tasks/{auftrag}/recipients/{empf}/{schritt}");
+        let (a, _) = geraet(&l.app, "POST", &pfad, Some(&cookie), Some(json!({}))).await;
+        assert_eq!(a.status, StatusCode::OK, "{schritt}: {}", a.body);
+        let frist: String = sqlx::query_scalar("SELECT frist_at FROM uebernahme")
+            .fetch_one(&l.pool)
+            .await
+            .unwrap();
+        assert!(frist > knapp, "{schritt}: {frist} statt später als {knapp}");
+    }
+}
+
 #[tokio::test]
 async fn fremde_zeile_ist_404() {
     let l = lage().await;

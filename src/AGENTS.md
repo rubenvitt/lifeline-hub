@@ -66,6 +66,9 @@ Handler (`JsonBody`, LFH-1074).
   der Schreibtransaktion über `check_zeile_tx` oder als Suffix des einen UPDATE, 0 Zeilen über
   `ohne_treffer` zu 409 `Veraltet` oder 404). Die Stärke-Position vergleicht den wirksamen Wert,
   der Material-Ort ist eine Gruppe aller vier Spalten. Kein Eintrag in `einsatz_feld_vermerk`.
+  Am Fahrzeug gilt das auch für den **Status** (`erwartet.status_id`, `null` = kein Status
+  gesehen); Personal und Material vergleichen ihn nicht. Wege ohne gesehenen Status
+  (`einsatz_fahrzeug::status_setzen_intern`, Helfer-App) schreiben ohne Vergleich.
 - **Personendaten nutzen Feld-CAS** (LLH-1103, design.md D1 der Change
   `f8218h1i-personendaten-feldweise`): der PATCH `…/persons/{pid}` trägt in `erwartet` je
   geändertem Feld den Wert beim Öffnen (`null` = leer, Koordinate nur als Paar), und
@@ -1576,7 +1579,7 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   Bezug sein Modul (`BenachrichtigungBezugTyp::modul`) und seinen Pfad (`text::pfad`; Regeln zum
   Sprungziel in ADR-0175, Tabelle Art → Ziel in
   `docs/superpowers/specs/2026-12-04-xjpeoeza-alarmzone-sprungziele-design.md`).
-- **Zustellung nur über `benachrichtigung::zustellen`:** Einsatz-Arten als `benachrichtigung`,
+- **Zustellung nur über `benachrichtigung::zustellen`** (Ausnahme „ruft wieder“, unten): Einsatz-Arten als `benachrichtigung`,
   EINE Nachricht je `melden` mit der Nutzlast je Empfänger (`LiveHub::publiziere_an`): ein Platz
   im Ring, gleich wie viele Empfänger. Der Strom gibt live und im Replay jeder Verbindung nur die
   Nutzlast ihres Nutzers, Fremden nichts (`LiveNachricht::fuer`, fail-closed ohne Liste); nie je
@@ -1595,8 +1598,11 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   Geheimnisse. `einsatz_id` ist auf dem Wire Pflichtfeld und darf `null` sein; jeder Leser
   beachtet den Ort.
 - Ein Fehler in `melden` lässt die committete Anfrage nicht scheitern (geloggt). Aufräumen
-  (quittiert 24 h nach der Quittung, offen 24 h nach dem Entstehen; nachgereicht wird nur 12 h)
-  läuft im Erinnerungs-Scheduler; mit dem Einsatz fallen die Zeilen per `ON DELETE CASCADE`.
+  (quittiert 24 h nach der Quittung, offen 24 h nach dem letzten Ruf; nachgereicht wird nur 12 h
+  ab ihm, `COALESCE(gerufen_at, erstellt_at)`) läuft im Erinnerungs-Scheduler; mit dem Einsatz
+  fallen die Zeilen per `ON DELETE CASCADE`. Ein nicht erledigter Alarm an Meldung, Auftrag,
+  Ablösung oder Person bleibt stehen, solange der Einsatz läuft und hier geführt wird
+  (`spiegel_filter::laeuft_hier`, wie im Takt der Übernahmen, LLH-2662): er kann wieder rufen.
   Nachweis `tests/benachrichtigung.rs`.
 - **Drei Stufen, still ist eine gelesene Zeile** (LLH-1143, Entwurf
   `/mnt/project-files/llh-1022/llh-1143/design.md`, D1–D4): `hinweis` ist die Stufe Eingang.
@@ -1618,6 +1624,33 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   vorbei (eine gesichtete Meldung, eine gesehene Lagemeldung), quittiert es die offenen Zeilen
   ALLER Empfänger zu diesem Bezug und stellt jedem sein Quittier-Ereignis zu. Ein Alarm wird so
   nie erledigt; ihn quittiert jeder selbst.
+- **`quittiert_at` heißt gesehen, `erledigt_at` heißt für alle vorbei** (LLH-2662): eigenes
+  Quittieren setzt `erledigt_at` nie. `erledigen` und `umadressieren` setzen es mit, auch an schon
+  gesehenen Zeilen (`repo::settle_for_all`). An Alarmen gleicht es nur `alarm::reconcile_tx` ab, in
+  der Transaktion, die den Stand geändert hat, ohne Quittung und ohne Ereignis: Ursache weg, dann
+  erledigt; Ursache zurück, dann ist die jüngste Alarmzeile jedes Empfängers wieder offen, ohne zu
+  rufen. Ob sie besteht, sagt `has_alarm_ursache_tx` des Fachmoduls. Ein neuer Weg, der eine solche
+  Ursache beendet oder zurückbringt (Meldung, Auftrag, Ablösung, Person), ruft es. Den gebündelten
+  Alarm eines Wechselzeitpunkts öffnet nur eine Schicht, deren Fälligkeit schon ausgelöst hat; eine
+  später dazugekommene meldet sich selbst. Grenze: kehrt eine Ursache nach mehr als 24 h zurück, hat
+  `repo::aufraeumen` die erledigte Zeile schon abgeräumt; dann ruft erst wieder, was sich neu
+  meldet.
+- **Je Empfänger und Sache höchstens eine offene Alarmzeile** (LLH-2662): eine neue löst in
+  `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst; auch das setzt
+  `erledigt_at`), sonst riefen nach dem Ablauf beide. Hat die Ursache geendet, bevor der Alarm
+  geschrieben ist, entsteht er dort schon erledigt; am Spiegel nicht, sein Stand kann nachhinken.
+  Das holt `alarm::reconcile_einsatz_tx` nach, sobald diese Instanz die Führung übernimmt
+  (`spiegel::fuehrung::werde_fuehrer`), ohne zu rufen.
+- **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2662), am Ende ihres
+  Schreibwegs in derselben Transaktion: es setzt die Frist einer Übernahme neu und schließt
+  `alarm::reconcile_tx` ein. Dazu zählt, was im Verlauf der Sache steht (Notiz, Anhang, Sichtung,
+  Abgleich …; an der Person über `person::repo::record_handlung_tx`). Nicht bei einem Aufruf ohne
+  Änderung, einer erneuten Übertragung (`client_id`) und nicht für den Server selbst
+  (`setze_eskaliert`). Läuft die Frist ab, ruft der Takt wieder (`uebernahme::ablauf`, je Übernahme
+  isoliert) und schreibt `gerufen_at`; zugestellt nur über `benachrichtigung::publish_wieder`:
+  Live-Ereignis, kein neuer Push. Der Browser zeigt ihn auch nach „Gelesen“ und nach ✕ wieder, wenn
+  `gerufen_at` jünger ist als der ausgeblendete Ruf und `erledigt_at` leer. Nachweis
+  `tests/uebernahme_ablauf.rs`, Schreibweg-Tabelle `wege`.
 - **Neu adressiert nur über `benachrichtigung::umadressieren`** (LLH-1381): ändert sich, wer
   gemeint ist (korrigierte Empfängerfunktion), löst es den neuen Anlass über
   `aufloesung::empfaenger` auf, erledigt die offenen Zeilen der nicht mehr Gemeinten und legt nur
@@ -1732,7 +1765,8 @@ Betrieb: `docs/betrieb/android-app.md` („Meldungen bei geschlossener App“).
 
 - **Ein Haken:** `benachrichtigung::zustellen` reicht jede Zustellung an
   `live.android_push().verteilen` weiter, neue wie quittierte. Wer dort einen zweiten Weg baut,
-  nimmt die Android-Geräte mit.
+  nimmt die Android-Geräte mit. Ein Alarm, der wieder ruft (`publish_wieder`), geht absichtlich
+  nicht hierher.
 - **Strom je Gerät:** `GET /api/android-push/live?kennung&seit` mit `Authorization: Bearer
   <geheimnis>`, ohne Sitzung (die App ist geschlossen) und ohne Zulassungsgrenze
   (`OHNE_ZULASSUNGSGRENZE`, eigene Grenze `STROEME_JE_GERAET`). Ereignisse nur aus

@@ -22,6 +22,7 @@
 //! ```
 
 pub mod adapter;
+pub mod alarm;
 pub mod aufloesung;
 pub mod einsatzvorschlag;
 pub mod repo;
@@ -587,6 +588,10 @@ pub struct BenachrichtigungEreignis {
     /// älterer Client liest es als deren Einzelquittung.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gelesen_bis: Option<i64>,
+    /// Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2662); fehlt beim ersten Ruf. Der Client
+    /// erkennt daran einen neuen Ruf an einem Alarm, den er schon ausgeblendet hat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gerufen_at: Option<String>,
 }
 
 /// Der Verlauf eines Einsatzes für den Knopf „Eingänge“ (LLH-1143, design.md D3): die jüngsten
@@ -613,8 +618,18 @@ pub struct BenachrichtigungAnzeige {
     pub bezug_typ: BenachrichtigungBezugTyp,
     pub bezug_id: i64,
     pub erstellt_at: String,
+    /// „Gesehen“: der Empfänger selbst hat sie quittiert. Läuft die Übernahme eines Alarms ohne
+    /// Handlung ab, ist das Feld wieder leer ([`crate::uebernahme::ablauf`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quittiert_at: Option<String>,
+    /// Der Anlass ist für alle Empfänger vorbei, etwa der Auftrag von allen quittiert
+    /// ([`alarm`]), oder die Zeile ist von einem neueren Alarm derselben Sache abgelöst. Fehlt
+    /// sonst, auch wenn der Empfänger sie gesehen hat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub erledigt_at: Option<String>,
+    /// Zeitpunkt des letzten Wiederrufs, wie im Ereignis ([`BenachrichtigungEreignis`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gerufen_at: Option<String>,
     /// Überschrift je Art, etwa „Neuer Auftrag“.
     pub titel: String,
     /// Kennung des Bezugs ohne Inhalte Betroffener, etwa „Auftrag #12“; fehlt, wo es keine gibt.
@@ -820,6 +835,7 @@ async fn ausliefern(
                     bezug_id: anlass.bezug.id,
                     quittiert: false,
                     gelesen_bis: None,
+                    gerufen_at: None,
                 },
             )
         })
@@ -943,22 +959,22 @@ async fn quittiert_zustellen(
 fn quittier_ereignisse(zeilen: &[repo::Zeile]) -> Vec<(i64, BenachrichtigungEreignis)> {
     zeilen
         .iter()
-        .map(|z| {
-            (
-                z.benutzer_id,
-                BenachrichtigungEreignis {
-                    einsatz_id: z.einsatz_id,
-                    benachrichtigung_id: z.id,
-                    art: z.art,
-                    stufe: z.stufe,
-                    bezug_typ: z.bezug_typ,
-                    bezug_id: z.bezug_id,
-                    quittiert: true,
-                    gelesen_bis: None,
-                },
-            )
-        })
+        .map(|z| (z.benutzer_id, ereignis_der_zeile(z, true)))
         .collect()
+}
+
+fn ereignis_der_zeile(z: &repo::Zeile, quittiert: bool) -> BenachrichtigungEreignis {
+    BenachrichtigungEreignis {
+        einsatz_id: z.einsatz_id,
+        benachrichtigung_id: z.id,
+        art: z.art,
+        stufe: z.stufe,
+        bezug_typ: z.bezug_typ,
+        bezug_id: z.bezug_id,
+        quittiert,
+        gelesen_bis: None,
+        gerufen_at: z.gerufen_at.clone(),
+    }
 }
 
 /// Erledigt die offenen Störungsmeldungen eines Adapters für ALLE Empfänger (LLH-2026): er läuft
@@ -1082,6 +1098,7 @@ pub async fn gelesen_bis(
             bezug_id: j.bezug_id,
             quittiert: true,
             gelesen_bis: Some(bis_id),
+            gerufen_at: None,
         };
         zustellen(
             live,
@@ -1110,6 +1127,32 @@ pub fn zustellen(
     // Dieselben Ereignisse an die Dauerdienste der Android-App (LLH-2633): neue und quittierte;
     // Filter und Text bildet der Strom je Gerät.
     live.android_push().verteilen(ereignisse);
+    publish_ereignisse(live, org_id, einsatz_id, art, ereignisse);
+}
+
+/// Ruft Alarme wieder, die nach dem Ende einer Übernahme noch bestehen
+/// ([`crate::uebernahme::ablauf`]): je Zeile dasselbe Ereignis wie beim ersten Mal, mit
+/// `gerufen_at`, an ihren Empfänger. Nur im offenen Browser, nicht als Push an Browser, iOS oder
+/// Android: das Telefon hat schon einmal gerufen (Entscheidung zum Plan Lebenslinie, F7).
+pub fn publish_wieder(live: &LiveHub, org_id: i64, einsatz_id: i64, zeilen: &[repo::Zeile]) {
+    // Eine Nachricht je Art, nicht je Empfänger: ein Platz im Ring wie bei `melden`.
+    for gleiche in zeilen.chunk_by(|a, b| a.art == b.art) {
+        let ereignisse: Vec<_> = gleiche
+            .iter()
+            .map(|z| (z.benutzer_id, ereignis_der_zeile(z, false)))
+            .collect();
+        publish_ereignisse(live, org_id, Some(einsatz_id), gleiche[0].art, &ereignisse);
+    }
+}
+
+/// Der Live-Teil von [`zustellen`].
+fn publish_ereignisse(
+    live: &LiveHub,
+    org_id: i64,
+    einsatz_id: Option<i64>,
+    art: BenachrichtigungArt,
+    ereignisse: &[(i64, BenachrichtigungEreignis)],
+) {
     let nutzlast = |e: &BenachrichtigungEreignis| {
         debug_assert!(e.einsatz_id == einsatz_id && e.art == art);
         serde_json::to_string(e).expect("Nutzlast serialisierbar")

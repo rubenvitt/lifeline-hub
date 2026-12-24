@@ -15,6 +15,17 @@ pub fn nicht_gespiegelt(spalte: &str) -> String {
     format!("NOT EXISTS (SELECT 1 FROM einsatz_spiegel sp WHERE sp.einsatz_id = {spalte})")
 }
 
+/// SQL-Bedingung „der Einsatz `alias` läuft und wird hier geführt“: aktiv, nicht gelöscht, nicht
+/// geschwärzt und kein Spiegel. `alias` ist der Name der Tabelle `einsatz` im Aufrufer, aus einem
+/// Literal.
+pub fn laeuft_hier(alias: &str) -> String {
+    format!(
+        "{alias}.status = 'aktiv' AND {alias}.geloescht_at IS NULL \
+         AND {alias}.geschwaerzt_at IS NULL AND {}",
+        nicht_gespiegelt(&format!("{alias}.id"))
+    )
+}
+
 /// Markiert einen Einsatz in Tests als Spiegel, wie eine Übergabe es täte: unter dem Merker
 /// `spiegel_uebernahme`, denn der Eintrag in `einsatz_spiegel` setzt die Spalte `einsatz.spiegel`
 /// durch den Schutz-Trigger des Einsatzes hindurch. Die Daten des Einsatzes legt der Test vorher

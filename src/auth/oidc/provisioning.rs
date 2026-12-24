@@ -106,7 +106,7 @@ pub async fn finde_oder_provisioniere(
     claims: &OidcClaims,
 ) -> Result<Benutzer, AppError> {
     if let Some(vorhanden) = sqlx::query_as::<_, Benutzer>(
-        "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at \
+        "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at, neue_oberflaeche \
          FROM benutzer WHERE oidc_issuer = ? AND oidc_subject = ?",
     )
     .bind(&claims.issuer)
@@ -213,7 +213,7 @@ async fn select_by_oidc(
     subject: &str,
 ) -> Result<Option<Benutzer>, sqlx::Error> {
     sqlx::query_as::<_, Benutzer>(
-        "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at \
+        "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at, neue_oberflaeche \
          FROM benutzer WHERE oidc_issuer = ? AND oidc_subject = ?",
     )
     .bind(issuer)
@@ -449,7 +449,7 @@ mod tests {
         assert_eq!(sso_benutzer.passwort_hash, PASSWORT_HASH_SSO_ONLY);
 
         let lokaler_max = sqlx::query_as::<_, Benutzer>(
-            "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at \
+            "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at, neue_oberflaeche \
              FROM benutzer WHERE benutzername = 'max'",
         )
         .fetch_one(&pool)

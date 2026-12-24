@@ -110,6 +110,7 @@ pub async fn erfassen_tx(
     .bind(einsatz_id)
     .execute(&mut *conn)
     .await?;
+    super::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
     laden_tx(conn, einsatz_id, id).await
 }
 

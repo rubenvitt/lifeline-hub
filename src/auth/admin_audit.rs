@@ -772,7 +772,7 @@ mod tests {
         .await
         .unwrap();
         sqlx::query_as(
-            "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at \
+            "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at, neue_oberflaeche \
              FROM benutzer WHERE benutzername = 'admin'",
         )
         .fetch_one(pool)

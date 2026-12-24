@@ -293,6 +293,7 @@ async fn nimm_austritt_zurueck_tx(
     .fetch_one(&mut *conn)
     .await?;
     update_cache(&mut *conn, einsatz_id, person_id, Some(uhs_id), platz).await?;
+    crate::person::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
     Ok((id, platz_davor.is_some() && platz.is_none()))
 }
 
@@ -619,7 +620,10 @@ async fn insert_event(
     .fetch_one(&mut *conn)
     .await;
     match ergebnis {
-        Ok(id) => Ok(id),
+        Ok(id) => {
+            crate::person::repo::record_handlung_tx(conn, einsatz_id, person_id).await?;
+            Ok(id)
+        }
         Err(sqlx::Error::Database(db)) if db.is_unique_violation() => {
             Err(AppError::Conflict("Platz ist bereits belegt".into()))
         }

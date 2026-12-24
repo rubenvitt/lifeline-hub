@@ -3806,6 +3806,152 @@ async fn rueckuebergabe_bringt_keine_doppelten() {
     assert_eq!(etb_nummern(&hub, h).await, am_elw);
 }
 
+/// Alarmzeile einer Meldung: (quittiert_at, erledigt_at, gerufen_at).
+type AlarmZeile = (Option<String>, Option<String>, Option<String>);
+
+/// Als Einsatzleitung am ELW erfasste Sofortmeldung, noch in ihrer Bestätigungsfrist.
+async fn sofortmeldung(elw: &Instanz, einsatz: i64) -> i64 {
+    let (s, v) = post(
+        elw,
+        &format!("/api/incidents/{einsatz}/reports"),
+        json!({"absender": "Florian Nord 1", "meldeweg": "funk", "inhalt": "MANV am Deich",
+               "meldungsart": "sofortmeldung", "ereigniszeit": "2026-06-12 09:00:00",
+               "bestaetigung_frist_min": 60}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    v["id"].as_i64().unwrap()
+}
+
+async fn meldung_bestaetigen(i: &Instanz, einsatz: i64, meldung: i64) {
+    let (s, v) = post(
+        i,
+        &format!("/api/incidents/{einsatz}/reports/{meldung}/confirm"),
+        json!({}),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+}
+
+/// Die eine Alarmzeile zum Bezug an dieser Instanz.
+async fn alarmzeile(i: &Instanz, bezug_typ: &str, bezug: i64) -> AlarmZeile {
+    let zeilen: Vec<AlarmZeile> = sqlx::query_as(
+        "SELECT quittiert_at, erledigt_at, gerufen_at FROM benachrichtigung \
+         WHERE stufe = 'alarm' AND bezug_typ = ? AND bezug_id = ?",
+    )
+    .bind(bezug_typ)
+    .bind(bezug)
+    .fetch_all(&i.pool)
+    .await
+    .unwrap();
+    assert_eq!(zeilen.len(), 1, "{bezug_typ} {bezug}: {zeilen:?}");
+    zeilen[0].clone()
+}
+
+/// Am Spiegel führt kein Weg `erledigt_at` nach. Wer die Führung übernimmt, gleicht seine
+/// Alarmzeilen deshalb mit dem Stand der Sache ab, in beide Richtungen: Bestätigtes ist erledigt,
+/// Offenes bleibt offen; dabei ruft nichts, und „gesehen“ bleibt Sache jedes Empfängers.
+#[tokio::test]
+async fn mit_der_fuehrung_sind_alarme_ohne_ursache_erledigt() {
+    let (hub, elw) = gekoppelt().await;
+    let (erika_elw, _) = gemeinsames_konto(&hub, &elw, "erika").await;
+    let (e, akte) = elw_einsatz(&hub, &elw).await;
+    common::rolle_setzen(&elw.app, &elw.admin, e, erika_elw, "fuehrungspersonal").await;
+    elw_meldet(&elw).await;
+    let h = einsatz_der_akte(&hub, akte).await;
+    let am_elw = [
+        sofortmeldung(&elw, e).await,
+        sofortmeldung(&elw, e).await,
+        sofortmeldung(&elw, e).await,
+    ];
+    abgleichen(&elw).await;
+    let mut am_hub = Vec::new();
+    for m in am_elw {
+        let lokal: String = sqlx::query_scalar(
+            "SELECT lokaler_schluessel FROM spiegel_herkunft \
+             WHERE einsatz_id = ? AND art = 'meldung' AND fremder_schluessel = ?",
+        )
+        .bind(h)
+        .bind(m.to_string())
+        .fetch_one(&hub.pool)
+        .await
+        .unwrap();
+        am_hub.push(lokal.parse::<i64>().unwrap());
+    }
+    // Der gebündelte Alarm eines Wechsels, zu dem keine Schicht mehr läuft.
+    let wechsel = 29_000_000;
+    sqlx::query(
+        "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
+         erstellt_at) SELECT ?, id, 'abloesung_faellig', 'alarm', 'schichtplan_wechsel', ?, ? \
+         FROM benutzer WHERE benutzername = 'erika'",
+    )
+    .bind(h)
+    .bind(wechsel)
+    .bind(lifeline_hub::zeit::jetzt())
+    .execute(&hub.pool)
+    .await
+    .unwrap();
+
+    meldung_bestaetigen(&elw, e, am_elw[0]).await;
+    abgleichen(&elw).await;
+    let offen: AlarmZeile = (None, None, None);
+    assert!(alarmzeile(&elw, "meldung", am_elw[0]).await.1.is_some());
+    assert_eq!(
+        alarmzeile(&hub, "meldung", am_hub[0]).await,
+        offen,
+        "Vorbedingung: der Spiegel führt nichts nach"
+    );
+
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/hand-over"),
+        json!({"an": hub.kennung}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    assert!(!ist_spiegel(&hub, h).await, "der Hub führt");
+    for (typ, bezug) in [("meldung", am_hub[0]), ("schichtplan_wechsel", wechsel)] {
+        let (quittiert, erledigt, gerufen) = alarmzeile(&hub, typ, bezug).await;
+        assert!(erledigt.is_some(), "{typ}: am Hub erledigt");
+        assert_eq!(
+            (quittiert, gerufen),
+            (None, None),
+            "{typ}: nicht gesehen, kein Ruf"
+        );
+    }
+    for m in [am_hub[1], am_hub[2]] {
+        assert_eq!(
+            alarmzeile(&hub, "meldung", m).await,
+            offen,
+            "Ursache besteht"
+        );
+    }
+
+    // Rückweg: der Hub bestätigt die zweite, dann führt wieder der ELW.
+    mitglied_werden(&hub, h).await;
+    meldung_bestaetigen(&hub, h, am_hub[1]).await;
+    abgleichen(&elw).await;
+    assert_eq!(alarmzeile(&elw, "meldung", am_elw[1]).await, offen);
+    let (s, v) = post(
+        &hub,
+        &format!("/api/incidents/{h}/command/hand-over"),
+        json!({"an": elw.kennung}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    assert!(!ist_spiegel(&elw, e).await, "der ELW führt wieder");
+    let (quittiert, erledigt, gerufen) = alarmzeile(&elw, "meldung", am_elw[1]).await;
+    assert!(erledigt.is_some(), "am ELW erledigt");
+    assert_eq!((quittiert, gerufen), (None, None));
+    assert_eq!(
+        alarmzeile(&elw, "meldung", am_elw[2]).await,
+        offen,
+        "Ursache besteht"
+    );
+}
+
 #[tokio::test]
 async fn ein_offener_antrag_am_spiegel_wird_beim_wechsel_genau_einmal_ausgefuehrt() {
     let (hub, elw) = gekoppelt().await;
