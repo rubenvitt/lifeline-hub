@@ -1579,7 +1579,7 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   Bezug sein Modul (`BenachrichtigungBezugTyp::modul`) und seinen Pfad (`text::pfad`; Regeln zum
   Sprungziel in ADR-0175, Tabelle Art → Ziel in
   `docs/superpowers/specs/2026-12-04-xjpeoeza-alarmzone-sprungziele-design.md`).
-- **Zustellung nur über `benachrichtigung::zustellen`:** Einsatz-Arten als `benachrichtigung`,
+- **Zustellung nur über `benachrichtigung::zustellen`** (Ausnahme „ruft wieder“, unten): Einsatz-Arten als `benachrichtigung`,
   EINE Nachricht je `melden` mit der Nutzlast je Empfänger (`LiveHub::publiziere_an`): ein Platz
   im Ring, gleich wie viele Empfänger. Der Strom gibt live und im Replay jeder Verbindung nur die
   Nutzlast ihres Nutzers, Fremden nichts (`LiveNachricht::fuer`, fail-closed ohne Liste); nie je
@@ -1621,6 +1621,18 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   vorbei (eine gesichtete Meldung, eine gesehene Lagemeldung), quittiert es die offenen Zeilen
   ALLER Empfänger zu diesem Bezug und stellt jedem sein Quittier-Ereignis zu. Ein Alarm wird so
   nie erledigt; ihn quittiert jeder selbst.
+- **`quittiert_at` heißt gesehen, `erledigt_at` heißt für alle vorbei** (LLH-2661): eigenes
+  Quittieren setzt `erledigt_at` nie. `erledigen` und `umadressieren` setzen es mit, auch an schon
+  gesehenen Zeilen (`repo::settle_for_all`). An Alarmen setzt es nur `alarm::settle_tx`, in der
+  Transaktion, die den Stand geändert hat, ohne Quittung und ohne Ereignis; ob die Ursache noch
+  besteht, sagt `has_alarm_ursache_tx` des Fachmoduls. Ein neuer Weg, der eine solche Ursache
+  beendet (Meldung, Auftrag, Ablösung, Person), ruft es.
+- **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2661), am Ende ihres
+  Schreibwegs in derselben Transaktion: es setzt die Frist einer Übernahme neu und schließt
+  `alarm::settle_tx` ein. Nicht bei einem Aufruf ohne Änderung und nicht für den Server selbst
+  (`setze_eskaliert`). Läuft die Frist ab, ruft der Takt wieder (`uebernahme::ablauf`), zugestellt
+  nur über `benachrichtigung::publish_wieder`: Live-Ereignis, kein neuer Push. Nachweis
+  `tests/uebernahme_ablauf.rs`, Schreibweg-Tabelle `wege`.
 - **Neu adressiert nur über `benachrichtigung::umadressieren`** (LLH-1381): ändert sich, wer
   gemeint ist (korrigierte Empfängerfunktion), löst es den neuen Anlass über
   `aufloesung::empfaenger` auf, erledigt die offenen Zeilen der nicht mehr Gemeinten und legt nur
@@ -1735,7 +1747,8 @@ Betrieb: `docs/betrieb/android-app.md` („Meldungen bei geschlossener App“).
 
 - **Ein Haken:** `benachrichtigung::zustellen` reicht jede Zustellung an
   `live.android_push().verteilen` weiter, neue wie quittierte. Wer dort einen zweiten Weg baut,
-  nimmt die Android-Geräte mit.
+  nimmt die Android-Geräte mit. Ein Alarm, der wieder ruft (`publish_wieder`), geht absichtlich
+  nicht hierher.
 - **Strom je Gerät:** `GET /api/android-push/live?kennung&seit` mit `Authorization: Bearer
   <geheimnis>`, ohne Sitzung (die App ist geschlossen) und ohne Zulassungsgrenze
   (`OHNE_ZULASSUNGSGRENZE`, eigene Grenze `STROEME_JE_GERAET`). Ereignisse nur aus

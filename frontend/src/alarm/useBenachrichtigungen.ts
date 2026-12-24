@@ -36,8 +36,11 @@ import {
   gezeigt,
   inArbeit,
   istAusgeblendet,
+  kannWiederRufen,
+  merkeServerQuittiert,
   quittiert,
   vergissAusgeblendet,
+  vergissQuittiert,
 } from './benachrichtigungGedaechtnis';
 import { ladeHinweisInhalt, titelMit, type HinweisInhalt } from './hinweisInhalt';
 import type { AlarmToastEintrag, AlarmToasts } from './useAlarmToasts';
@@ -74,13 +77,19 @@ export function quittiereNachNutzer(id: number, ort?: QuittierOrt): void {
   vergissAusgeblendet(id);
   void schliessePushMeldungen(id);
   if (!ort) {
-    quittiereBenachrichtigung(id).catch(() => quittiert.delete(id));
+    quittiereBenachrichtigung(id).then(
+      () => bestaetigeQuittung(id),
+      () => quittiert.delete(id),
+    );
     return;
   }
   saveBenachrichtigungQuittiertOfflineCapable(ort.benutzerId, ort.einsatzId, id).then(
     (zustand) => {
       // Gesendet: das Quittier-Ereignis des Servers gleicht den Verlauf ab (useVerlaufAbgleich).
-      if (zustand !== 'vorgemerkt') return;
+      if (zustand !== 'vorgemerkt') {
+        bestaetigeQuittung(id);
+        return;
+      }
       ort.qc?.setQueryData<BenachrichtigungVerlauf>(
         einsatzKeys.benachrichtigungVerlauf(ort.einsatzId),
         (alt) => (alt ? markVerlaufQuittiert(alt, new Set([id])) : alt),
@@ -88,6 +97,11 @@ export function quittiereNachNutzer(id: number, ort?: QuittierOrt): void {
     },
     () => quittiert.delete(id),
   );
+}
+
+/** Kommt die Antwort erst, nachdem der Alarm wieder gerufen hat, gilt sie der alten Quittung. */
+function bestaetigeQuittung(id: number): void {
+  if (quittiert.has(id)) merkeServerQuittiert(id);
 }
 
 /**
@@ -239,7 +253,9 @@ function eingangVon(
  * Benachrichtigungen in einer Zentrale (design.md D5). Hört auf das Live-Ereignis (über
  * `live/benachrichtigungListener.ts`), holt den Text (`GET /api/notifications/{id}`), zeigt
  * den Eintrag in der Alarmzone (LLH-1735) und spielt den Ton der Stufe; das Quittier-Ereignis nimmt ihn
- * weg. Eine fremde oder aufgeräumte Benachrichtigung (4xx) bleibt still.
+ * weg. Eine fremde oder aufgeräumte Benachrichtigung (4xx) bleibt still. Ein quittierter Alarm, den
+ * der Server wieder offen meldet, ruft wieder (LLH-2661, `src/uebernahme/ablauf.rs`), live wie beim
+ * Nachreichen.
  *
  * Nachreichen beim Mount (Öffnen eines Einsatzes, Org-Layout) und auf Bitte des Stroms (`lagged`,
  * Neuaufbau): die offene Liste, älteste zuerst, damit die jüngste einzeln stehen bleibt; mit
@@ -275,12 +291,9 @@ export function useBenachrichtigungen(
     };
 
     // Ausgeblendet (LLH-1736): kommt in diesem Tab nicht wieder, bis sie quittiert ist.
-    const unbekannt = (id: number) =>
-      !quittiert.has(id) &&
-      !istAusgeblendet(id) &&
-      !inArbeit.has(id) &&
-      !toasts.zeigt(id) &&
-      !eingang?.zeigt(id);
+    const frei = (id: number) =>
+      !istAusgeblendet(id) && !inArbeit.has(id) && !toasts.zeigt(id) && !eingang?.zeigt(id);
+    const unbekannt = (id: number) => !quittiert.has(id) && frei(id);
 
     const beiEreignis = async (ev: Event) => {
       const e = (ev as CustomEvent<BenachrichtigungEreignis>).detail;
@@ -292,7 +305,7 @@ export function useBenachrichtigungen(
       if (e.stufe === 'still') return;
       const id = e.benachrichtigung_id;
       if (e.quittiert) {
-        quittiert.add(id);
+        merkeServerQuittiert(id);
         vergissAusgeblendet(id);
         toasts.entferneBenachrichtigung(id);
         eingang?.entferneBenachrichtigung(id);
@@ -300,6 +313,10 @@ export function useBenachrichtigungen(
         if (e.gelesen_bis != null) eingang?.entferneBis(e.gelesen_bis);
         return;
       }
+      // Ruft vielleicht wieder; ein nachgespieltes altes Ereignis sieht genauso aus. Der Text vom
+      // Server entscheidet es, und eine Quittung bis dahin merkt sich das Gedächtnis neu.
+      const wieder = e.stufe === 'alarm' && kannWiederRufen(id) && frei(id);
+      if (wieder) vergissQuittiert(id);
       if (!unbekannt(id)) return;
       inArbeit.add(id);
       // Text und Inhalt (`hinweisInhalt.ts`) kommen parallel, der Inhalt mit eigener Frist; er
@@ -325,6 +342,7 @@ export function useBenachrichtigungen(
       } finally {
         inArbeit.delete(id);
       }
+      if (wieder && anzeige.quittiert_at) merkeServerQuittiert(id);
       if (!aktiv || quittiert.has(id) || anzeige.quittiert_at) return;
       if (eingang && istEingang(anzeige)) {
         if (
@@ -358,6 +376,8 @@ export function useBenachrichtigungen(
         do {
           nochmal = false;
           let liste: BenachrichtigungAnzeige[];
+          // Nur was schon vor dem Abruf quittiert war und trotzdem offen kommt, ruft wieder.
+          const kannWieder = new Set([...quittiert].filter(kannWiederRufen));
           try {
             liste = await ladeOffeneBenachrichtigungen();
           } catch {
@@ -365,6 +385,9 @@ export function useBenachrichtigungen(
           }
           await merkeVorgemerkteQuittierungen(benutzerIdRef.current);
           if (!aktiv) return;
+          for (const a of liste)
+            if (a.stufe === 'alarm' && !a.quittiert_at && kannWieder.has(a.id))
+              vergissQuittiert(a.id);
           // Der Server liefert jüngste zuerst.
           const offen = [...liste]
             .reverse()

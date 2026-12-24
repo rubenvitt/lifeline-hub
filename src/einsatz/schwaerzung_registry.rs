@@ -3860,6 +3860,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("ausloeser_id", G_FK),
             retain("erstellt_at", G_ZEIT),
             retain("quittiert_at", G_ZEIT),
+            retain("erledigt_at", G_ZEIT),
             // Die gemeinte Einheit eines Hinweises zur ablösenden Einheit (LLH-1511, 0275): nur
             // die ID, ohne FK; der Name kommt beim Lesen aus `einsatz_einheit.name`.
             retain("einheit_id", G_FK),

@@ -18,22 +18,22 @@ use common::{
     setup_mit_pool_und_live, system_etb_inhalte,
 };
 
-struct Welt {
-    app: axum::Router,
-    pool: sqlx::SqlitePool,
-    live: LiveHub,
+pub(crate) struct Welt {
+    pub(crate) app: axum::Router,
+    pub(crate) pool: sqlx::SqlitePool,
+    pub(crate) live: LiveHub,
     /// Einsatzverwaltung ohne Führungsfunktion: gilt als „EL“.
-    admin: String,
-    einsatz: i64,
+    pub(crate) admin: String,
+    pub(crate) einsatz: i64,
     /// S3 des Einsatzes, Führungspersonal.
-    anna: i64,
-    anna_cookie: String,
+    pub(crate) anna: i64,
+    pub(crate) anna_cookie: String,
     /// S2 des Einsatzes, Führungspersonal.
-    bert: i64,
-    bert_cookie: String,
+    pub(crate) bert: i64,
+    pub(crate) bert_cookie: String,
 }
 
-async fn welt() -> Welt {
+pub(crate) async fn welt() -> Welt {
     let (app, pool, live) = setup_mit_pool_und_live().await;
     welt_from(app, pool, live).await
 }
@@ -69,11 +69,11 @@ async fn welt_from(app: axum::Router, pool: sqlx::SqlitePool, live: LiveHub) -> 
 }
 
 impl Welt {
-    fn pfad(&self, rest: &str) -> String {
+    pub(crate) fn pfad(&self, rest: &str) -> String {
         format!("/api/incidents/{}/{rest}", self.einsatz)
     }
 
-    async fn anlegen(&self, einsatz: i64, rest: &str, body: Value) -> Value {
+    pub(crate) async fn anlegen(&self, einsatz: i64, rest: &str, body: Value) -> Value {
         let (s, v) = anfrage(
             &self.app,
             "POST",
@@ -87,7 +87,7 @@ impl Welt {
     }
 
     /// Auftrag im Einsatz als `(id, lfd_nr)`.
-    async fn auftrag(&self, einsatz: i64) -> (i64, i64) {
+    pub(crate) async fn auftrag(&self, einsatz: i64) -> (i64, i64) {
         let v = self
             .anlegen(
                 einsatz,
@@ -102,7 +102,7 @@ impl Welt {
     }
 
     /// Meldung im Einsatz als `(id, lfd_nr)`.
-    async fn meldung(&self) -> (i64, i64) {
+    pub(crate) async fn meldung(&self) -> (i64, i64) {
         let v = self
             .anlegen(
                 self.einsatz,
@@ -118,17 +118,17 @@ impl Welt {
         (v["id"].as_i64().unwrap(), v["lfd_nr"].as_i64().unwrap())
     }
 
-    async fn person(&self) -> i64 {
+    pub(crate) async fn person(&self) -> i64 {
         person_anlegen(
             &self.app,
             &self.admin,
             self.einsatz,
-            r#"{"ist_vermisst":true,"name":"Mustermann"}"#,
+            r#"{"status":"vermisst","name":"Mustermann"}"#,
         )
         .await
     }
 
-    async fn abloesung(&self, einheit: &str) -> i64 {
+    pub(crate) async fn abloesung(&self, einheit: &str) -> i64 {
         let e = einheit_bilden(&self.app, &self.admin, self.einsatz, einheit).await;
         let beginn = (Utc::now() - Duration::hours(1)).format("%Y-%m-%dT%H:%M:%SZ");
         self.anlegen(
@@ -153,7 +153,7 @@ impl Welt {
     }
 
     /// Übernimmt und liefert die Antwort.
-    async fn uebernommen(&self, cookie: &str, typ: &str, id: i64) -> Value {
+    pub(crate) async fn uebernommen(&self, cookie: &str, typ: &str, id: i64) -> Value {
         let (s, v) = self.uebernehmen(cookie, typ, id).await;
         assert_eq!(s, StatusCode::CREATED, "{v}");
         v
@@ -170,7 +170,7 @@ impl Welt {
         .await
     }
 
-    async fn zurueckgeben(&self, cookie: &str, id: i64) -> (StatusCode, Value) {
+    pub(crate) async fn zurueckgeben(&self, cookie: &str, id: i64) -> (StatusCode, Value) {
         anfrage(
             &self.app,
             "POST",
@@ -187,7 +187,7 @@ impl Welt {
         v.as_array().unwrap().clone()
     }
 
-    async fn etb(&self) -> Vec<String> {
+    pub(crate) async fn etb(&self) -> Vec<String> {
         system_etb_inhalte(&self.app, &self.admin, self.einsatz).await
     }
 
@@ -195,7 +195,7 @@ impl Welt {
         self.etb().await.iter().filter(|t| t.contains(teil)).count()
     }
 
-    async fn frist_setzen(&self, id: i64, frist: &str) {
+    pub(crate) async fn frist_setzen(&self, id: i64, frist: &str) {
         sqlx::query("UPDATE uebernahme SET frist_at = ? WHERE id = ?")
             .bind(frist)
             .bind(id)
@@ -209,7 +209,7 @@ impl Welt {
         self.frist_setzen(id, &frist).await;
     }
 
-    async fn beendet(&self, id: i64) -> bool {
+    pub(crate) async fn beendet(&self, id: i64) -> bool {
         sqlx::query_scalar::<_, Option<String>>("SELECT beendet_at FROM uebernahme WHERE id = ?")
             .bind(id)
             .fetch_one(&self.pool)
@@ -218,7 +218,7 @@ impl Welt {
             .is_some()
     }
 
-    async fn bearbeiter(&self, meldung: i64) -> Option<i64> {
+    pub(crate) async fn bearbeiter(&self, meldung: i64) -> Option<i64> {
         sqlx::query_scalar("SELECT bearbeiter_id FROM meldung WHERE id = ?")
             .bind(meldung)
             .fetch_one(&self.pool)
@@ -226,7 +226,7 @@ impl Welt {
             .unwrap()
     }
 
-    async fn zuweisen(&self, meldung: i64, bearbeiter: Option<i64>) {
+    pub(crate) async fn zuweisen(&self, meldung: i64, bearbeiter: Option<i64>) {
         let (s, v) = anfrage(
             &self.app,
             "POST",
@@ -254,7 +254,7 @@ impl Welt {
     }
 }
 
-fn id(v: &Value) -> i64 {
+pub(crate) fn id(v: &Value) -> i64 {
     v["id"].as_i64().unwrap()
 }
 
@@ -947,7 +947,7 @@ async fn gestrichene_abloesung_beendet_die_uebernahme() {
 }
 
 /// `touch_tx`: jede Handlung am Bezug hebt die Frist auf mindestens 15 Minuten, verkürzt nie und
-/// belebt nichts wieder. Verdrahtet wird es an den Schreibwegen erst mit dem Takt.
+/// belebt nichts wieder. Welche Schreibwege es rufen, prüft `tests/uebernahme_ablauf.rs`.
 #[tokio::test]
 async fn handlung_setzt_die_frist_auf_mindestens_15_minuten() {
     let w = welt().await;

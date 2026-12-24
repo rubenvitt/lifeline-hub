@@ -70,6 +70,12 @@ pub async fn tick_einmal(pool: &SqlitePool, live: &LiveHub, jetzt: DateTime<Utc>
         crate::geraet::ablauf::vorwarnen(pool, live, jetzt),
     )
     .await;
+    // Übernahme ohne Handlung abgelaufen (LLH-2661): sie endet, ihr offener Alarm ruft wieder.
+    isoliert(
+        "Übernahme",
+        crate::uebernahme::ablauf::rufe_wieder(pool, live, jetzt),
+    )
+    .await;
     let jetzt_s = crate::zeit::formatiere_utc(jetzt);
     // Freigabe einer Anbindung abgelaufen (LLH-2337): Ende ins ETB, mit dem Zeitpunkt des Ablaufs.
     isoliert(

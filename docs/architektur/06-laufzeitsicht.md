@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 10.12.2026 (Threema-Bestätigungen über den Callback, LLH-2159; Helfer-Alarm an Gruppen freigeschalteter Geräte, LLH-2566, ADR-0176; Dokumenten-Eingang in `src/dokument/eingang`, LLH-2292; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 24.12.2026 („Ich übernehme das“ läuft ab und ruft wieder, LLH-2661; Threema-Bestätigungen über den Callback, LLH-2159; Helfer-Alarm an Gruppen freigeschalteter Geräte, LLH-2566, ADR-0176; Dokumenten-Eingang in `src/dokument/eingang`, LLH-2292; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt Abläufe über mehrere Bausteine; die Übersicht nennt jeden Abschnitt. Die
 Bausteine heißen wie in der [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den
@@ -37,6 +37,7 @@ werden hier nicht wiederholt.
 | 6.8b | iOS-Push: anmelden, senden, tippen | `src/ios_push`, `push-relais`, `ios` |
 | 6.8c | Auftrag an die Helfer-App: zustellen und übernehmen | `src/auftrag`, `src/helfer`, `src/ios_push` (`helfer.rs`), `push-relais` |
 | 6.8d | Alarm an Helfergeräte: auslösen, zustellen, antworten | `src/helfer` (`alarm.rs`, `gruppe.rs`), `src/routes/helfer_alarm.rs`, `src/ios_push` (`helfer.rs`), `push-relais` |
+| 6.8e | Übernahme läuft ab, der Alarm ruft wieder | `src/uebernahme` (`ablauf.rs`), `src/benachrichtigung` (`alarm.rs`), `src/erinnerung` (`scheduler.rs`), `frontend/src/alarm` |
 
 „Ohne Netz“ hat zwei Bedeutungen: In 6.4 und 6.5 erreicht das Endgerät den Server nicht. In 6.7
 erreicht der Server das Internet nicht, die Endgeräte erreichen ihn aber.
@@ -1513,3 +1514,41 @@ sequenceDiagram
 - Probealarm: `POST /api/helper-devices/me/test-alarm` sendet SSE `helfer_alarm` mit `alarm_id` 0
   und Push `art` `"probe"`; nichts wird gespeichert, höchstens einer je Minute und Gerät.
 - Regeln: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Helfer-Alarm“.
+
+### 6.8e Übernahme läuft ab, der Alarm ruft wieder
+
+„Ich übernehme das“ gilt 15 Minuten. Tut sich so lange nichts, endet die Übernahme, und der Alarm
+erscheint bei allen Empfängern wieder (LLH-2661, Spec Lebenslinie, Regeln 21 und 22).
+
+```mermaid
+sequenceDiagram
+  participant FE as frontend (Tab offen)
+  participant BE as Schreibweg am Bezug
+  participant U as src/uebernahme
+  participant N as src/benachrichtigung
+  participant S as src/erinnerung (Takt, 30 s)
+  FE->>N: „Gelesen“: quittiert_at nur an der eigenen Zeile
+  FE->>U: „Ich übernehme das“: frist_at = jetzt + 15 min
+  opt Handlung an der Sache
+    FE->>BE: etwa Meldung bestätigen, Auftrag in Bearbeitung
+    BE->>U: record_handlung_tx (in derselben Transaktion)
+    U->>U: touch_tx: frist_at mindestens jetzt + 15 min
+    U->>N: alarm::settle_tx: Ursache weg, dann erledigt_at an allen Zeilen
+  end
+  S->>U: ablauf::rufe_wieder
+  U->>U: frist_at vorbei: beendet_at, Bearbeiter der offenen Meldung leeren
+  U->>N: alarm::settle_tx, danach reopen_tx: quittiert_at = NULL, wo nicht erledigt
+  U-->>FE: Ereignis des Bezugs, dann je Empfänger benachrichtigung (publish_wieder)
+  FE->>N: GET /api/notifications/{id}
+  FE->>FE: Alarm steht wieder in der Zone, mit Ton
+```
+
+- **Gesehen und erledigt sind zweierlei:** `quittiert_at` setzt jeder für sich, `erledigt_at` nur der
+  Server, wenn der Anlass für alle vorbei ist. Ob die Ursache eines Alarms noch besteht, sagt das
+  Fachmodul (`has_alarm_ursache_tx` in Meldung, Auftrag, Ablösung und Person).
+- Ist die Ursache weg, endet die Übernahme still mit ihrer Frist. Der Ablauf steht nicht im ETB:
+  dort stehen nur Handlungen von Menschen.
+- „Ruft wieder“ geht nur an offene Browser, nicht als neuer Push an Browser, iOS oder Android.
+- Der Takt fasst nur laufende Einsätze an, die diese Instanz führt; am Spiegel ruft er nicht.
+- Regeln: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Benachrichtigungen“. Nachweis
+  `tests/uebernahme_ablauf.rs`.

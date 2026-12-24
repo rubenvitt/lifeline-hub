@@ -1824,11 +1824,20 @@ export interface components {
              * @description Der Einsatz; `null` bei der Störung einer Anbindung (LLH-2026).
              */
             einsatz_id: number | null;
+            /**
+             * @description Der Anlass ist für alle Empfänger vorbei, etwa der Auftrag von allen quittiert
+             *     ([`alarm`]). Fehlt, solange er besteht, auch wenn der Empfänger sie gesehen hat.
+             */
+            erledigt_at?: string | null;
             erstellt_at: string;
             /** Format: int64 */
             id: number;
             /** @description Sprungziel im Frontend (Muster aus `frontend/src/routing/deeplinks.ts`). */
             pfad: string;
+            /**
+             * @description „Gesehen“: der Empfänger selbst hat sie quittiert. Läuft die Übernahme eines Alarms ohne
+             *     Handlung ab, ist das Feld wieder leer ([`crate::uebernahme::ablauf`]).
+             */
             quittiert_at?: string | null;
             stufe: components["schemas"]["BenachrichtigungStufe"];
             /** @description Überschrift je Art, etwa „Neuer Auftrag“. */

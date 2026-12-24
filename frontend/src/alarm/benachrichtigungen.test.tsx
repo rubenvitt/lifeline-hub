@@ -570,6 +570,58 @@ describe('Quittieren über alle Verbindungen (tasks.md 2.2)', () => {
   });
 });
 
+describe('Ein quittierter Alarm ruft wieder (LLH-2661)', () => {
+  const alarm = benachrichtigung(80, 'auftrag_ueberfaellig', 'auftrag', 9);
+  const gelesen = { ...alarm, quittiert_at: '2026-10-14 12:06:00' };
+
+  /** Zeigt den Alarm und quittiert ihn; der Server meldet die Quittung zurück. */
+  async function quittiereAlarm() {
+    live(alarm);
+    await waitFor(() => expect(toastZahl()).toBe(1));
+    await userEvent.click(
+      within(notice('Auftrag überfällig')).getByRole('button', { name: 'Gelesen' }),
+    );
+    live(alarm, true);
+    await waitFor(() => expect(toastZahl()).toBe(0));
+    ton.mockClear();
+  }
+
+  it('live: er steht wieder in der Zone, mit Alarmton', async () => {
+    serverMit([alarm]);
+    renderZentrale();
+    await quittiereAlarm();
+    live(alarm);
+    await waitFor(() => expect(toastZahl()).toBe(1));
+    expect(ton).toHaveBeenCalledExactlyOnceWith('alarm');
+  });
+
+  it('nachgereicht: er steht wieder in der Zone, einmal der dezente Ton', async () => {
+    const offen: BenachrichtigungAnzeige[] = [];
+    serverMit([alarm], offen);
+    renderZentrale();
+    await quittiereAlarm();
+    offen.push(alarm);
+    act(() => meldeNachreichen());
+    await waitFor(() => expect(toastZahl()).toBe(1));
+    expect(ton).toHaveBeenCalledExactlyOnceWith('dezent');
+  });
+
+  it('ein nachgespieltes altes Ereignis bringt ihn nicht zurück, auch kein zweites', async () => {
+    const liste = [alarm];
+    const { abgerufen } = serverMit(liste);
+    renderZentrale();
+    await quittiereAlarm();
+    liste[0] = gelesen;
+    for (const abrufe of [2, 3]) {
+      live(alarm);
+      await waitFor(() => expect(abgerufen).toHaveLength(abrufe));
+      await act(async () => await new Promise((fertig) => setTimeout(fertig, 20)));
+      expect(toastZahl()).toBe(0);
+    }
+    expect(ton).not.toHaveBeenCalled();
+  });
+});
+
 describe('Nachreichen (tasks.md 2.3)', () => {
   it('Server-Neustart: nach `lagged` erscheint „Auftrag überfällig“ mit Uhrzeit und einmal dem dezenten Ton', async () => {
     const ueberfaellig = benachrichtigung(41, 'auftrag_ueberfaellig', 'auftrag', 7);

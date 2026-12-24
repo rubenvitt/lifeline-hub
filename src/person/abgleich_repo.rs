@@ -163,6 +163,14 @@ pub async fn entscheide(
                     "Vermisstmeldung wurde zwischenzeitlich geändert".into(),
                 ));
             }
+            crate::benachrichtigung::alarm::settle_tx(
+                conn,
+                einsatz_id,
+                crate::uebernahme::UebernahmeBezugTyp::Person,
+                abgleich.vermisst_person_id,
+                &crate::zeit::jetzt(),
+            )
+            .await?;
             // LLH-2386: wie der Statuswechsel beendet „abgemeldet“ die Registrierung.
             return crate::betreuung::registrierung::nach_status_beenden_tx(
                 conn,

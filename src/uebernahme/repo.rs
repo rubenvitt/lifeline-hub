@@ -257,6 +257,39 @@ pub async fn return_tx(
     Ok(u)
 }
 
+/// Beendet die Übernahme, wenn ihre Frist zu `jetzt` vorbei ist, und liefert, ob sie es war. An
+/// einer Meldung fällt der Bearbeiter weg wie beim Zurückgeben; an einer erledigten bleibt er
+/// stehen, er hat sie bearbeitet.
+pub(super) async fn expire_tx(
+    conn: &mut SqliteConnection,
+    id: i64,
+    jetzt: &str,
+) -> Result<bool, AppError> {
+    let beendet: Option<(UebernahmeBezugTyp, i64, i64)> = sqlx::query_as(
+        "UPDATE uebernahme SET beendet_at = ?1 \
+         WHERE id = ?2 AND beendet_at IS NULL AND frist_at <= ?1 \
+         RETURNING bezug_typ, bezug_id, benutzer_id",
+    )
+    .bind(jetzt)
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some((typ, bezug_id, benutzer_id)) = beendet else {
+        return Ok(false);
+    };
+    if typ == UebernahmeBezugTyp::Meldung {
+        sqlx::query(
+            "UPDATE meldung SET bearbeiter_id = NULL \
+             WHERE id = ? AND bearbeiter_id = ? AND status <> 'erledigt'",
+        )
+        .bind(bezug_id)
+        .bind(benutzer_id)
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(true)
+}
+
 async fn end_tx(conn: &mut SqliteConnection, id: i64, jetzt: &str) -> Result<(), AppError> {
     sqlx::query("UPDATE uebernahme SET beendet_at = ? WHERE id = ?")
         .bind(jetzt)

@@ -900,18 +900,31 @@ pub async fn setze_status(
     // Erledigt-Stempel (LFH-113): first-write-wins — nur beim Übergang nach 'erledigt'
     // und nur solange noch NULL (COALESCE). Wird der Status später zurückgesetzt, bleibt
     // erledigt_at erhalten; ein erneutes Erledigen überschreibt den ersten Stempel nicht.
-    sqlx::query(
-        "UPDATE meldung SET status = ?, \
-         erledigt_at = CASE WHEN ? = 'erledigt' THEN COALESCE(erledigt_at, ?) ELSE erledigt_at END \
-         WHERE id = ?",
-    )
-    .bind(status)
-    .bind(status)
-    .bind(jetzt)
-    .bind(id)
-    .execute(pool)
-    .await?;
-    Ok(())
+    crate::write_retry!(pool, |conn| {
+        let einsatz_id: Option<i64> = sqlx::query_scalar(
+            "UPDATE meldung SET status = ?, \
+             erledigt_at = CASE WHEN ? = 'erledigt' THEN COALESCE(erledigt_at, ?) \
+                                ELSE erledigt_at END \
+             WHERE id = ? RETURNING einsatz_id",
+        )
+        .bind(status)
+        .bind(status)
+        .bind(jetzt)
+        .bind(id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(einsatz_id) = einsatz_id {
+            crate::uebernahme::record_handlung_tx(
+                &mut *conn,
+                einsatz_id,
+                crate::uebernahme::UebernahmeBezugTyp::Meldung,
+                id,
+                jetzt,
+            )
+            .await?;
+        }
+        Ok(())
+    })
 }
 
 /// Setzt/entfernt die Bearbeiter-Zuweisung (LFH-94), unabhängig vom Status.
@@ -1008,7 +1021,37 @@ pub async fn bestaetige_tx(
     .bind(meldung_id)
     .execute(&mut *conn)
     .await?;
+    crate::uebernahme::record_handlung_tx(
+        &mut *conn,
+        einsatz_id,
+        crate::uebernahme::UebernahmeBezugTyp::Meldung,
+        meldung_id,
+        jetzt,
+    )
+    .await?;
     Ok(true)
+}
+
+/// Ob die Meldung noch einen Alarm begründet ([`crate::benachrichtigung::alarm`]): sie ist sofort
+/// oder eskaliert, unbestätigt und nicht erledigt.
+pub(crate) async fn has_alarm_ursache_tx(
+    conn: &mut SqliteConnection,
+    meldung_id: i64,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(concat!(
+        "SELECT EXISTS (SELECT 1 FROM meldung m",
+        quittung_join_sql!(),
+        " WHERE m.id = ? AND ",
+        ist_offen_sql!(),
+        " AND NOT ",
+        ist_bestaetigt_sql!(),
+        " AND (",
+        ist_sofort_sql!(),
+        " OR m.eskaliert = 1))"
+    ))
+    .bind(meldung_id)
+    .fetch_one(&mut *conn)
+    .await?)
 }
 
 /// Setzt das Eskalations-Flag — aber NUR wenn die Meldung bestätigungspflichtig, ihre Frist
@@ -1066,6 +1109,7 @@ pub async fn als_lagerelevant(
     geo: Option<(f64, f64)>,
     ort: Option<&str>,
 ) -> Result<LageUebergabe, AppError> {
+    let jetzt = crate::zeit::jetzt();
     crate::write_retry!(pool, |conn| {
         let (lfd_nr, meldungsart, schon_in_der_lage): (i64, String, bool) = sqlx::query_as(
             "SELECT lfd_nr, meldungsart, lagerelevant = 1 FROM meldung \
@@ -1102,6 +1146,14 @@ pub async fn als_lagerelevant(
         .bind(meldung_id)
         .bind(ort)
         .execute(&mut *conn)
+        .await?;
+        crate::uebernahme::record_handlung_tx(
+            &mut *conn,
+            einsatz_id,
+            crate::uebernahme::UebernahmeBezugTyp::Meldung,
+            meldung_id,
+            &jetzt,
+        )
         .await?;
         if schon_in_der_lage || meldungsart == super::ART_LAGEMELDUNG {
             return Ok(LageUebergabe {
@@ -1184,6 +1236,14 @@ pub async fn erteile_auftrag_tx(
             .bind(meldung_id)
             .execute(&mut *conn)
             .await?;
+        crate::uebernahme::record_handlung_tx(
+            &mut *conn,
+            einsatz_id,
+            crate::uebernahme::UebernahmeBezugTyp::Meldung,
+            meldung_id,
+            daten.erteilt_at,
+        )
+        .await?;
 
         Ok(auftrag_id)
     })?;
@@ -1258,6 +1318,14 @@ pub async fn verknuepfe_auftrag_tx(
             .bind(meldung_id)
             .execute(&mut *conn)
             .await?;
+        crate::uebernahme::record_handlung_tx(
+            &mut *conn,
+            einsatz_id,
+            crate::uebernahme::UebernahmeBezugTyp::Meldung,
+            meldung_id,
+            &jetzt,
+        )
+        .await?;
         Ok(())
     })
 }

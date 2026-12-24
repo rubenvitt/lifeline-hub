@@ -4717,6 +4717,13 @@
             "format": "int64",
             "description": "Der Einsatz; `null` bei der Störung einer Anbindung (LLH-2026)."
           },
+          "erledigt_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Der Anlass ist für alle Empfänger vorbei, etwa der Auftrag von allen quittiert\n([`alarm`]). Fehlt, solange er besteht, auch wenn der Empfänger sie gesehen hat."
+          },
           "erstellt_at": {
             "type": "string"
           },
@@ -4732,7 +4739,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "„Gesehen“: der Empfänger selbst hat sie quittiert. Läuft die Übernahme eines Alarms ohne\nHandlung ab, ist das Feld wieder leer ([`crate::uebernahme::ablauf`])."
           },
           "stufe": {
             "$ref": "#/components/schemas/BenachrichtigungStufe"

@@ -534,6 +534,15 @@ pub async fn korrigieren(
                 .await?;
         }
         super::repo::apply_lage_invariante_tx(&mut *conn, meldung_id).await?;
+        // Nicht mehr „sofort“: ihr Alarm ist für alle erledigt.
+        crate::benachrichtigung::alarm::settle_tx(
+            &mut *conn,
+            einsatz_id,
+            crate::uebernahme::UebernahmeBezugTyp::Meldung,
+            meldung_id,
+            jetzt,
+        )
+        .await?;
 
         let startwert = crate::einsatz::einstellungen::laden_oder_default(&mut *conn, einsatz_id)
             .await?

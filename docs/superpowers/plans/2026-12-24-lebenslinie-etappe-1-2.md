@@ -301,11 +301,11 @@ Kein ETB-Eintrag (Regel 18).
 `melde_vollzug_tx`, `nimm_ab`, `berichtigen_tx`, `aufheben_tx`; Ablösung `aendern_tx`, `vollziehen_tx`; Person
 `aktualisiere`, `wechsle_status_tx`. Nicht `setze_eskaliert`, das ist der Server selbst.
 
-- [ ] Tests: `gesehen_ist_nicht_erledigt`; je Alarmart (Sofortmeldung, Auftrag überfällig, Ablösung fällig,
+- [x] Tests: `gesehen_ist_nicht_erledigt`; je Alarmart (Sofortmeldung, Auftrag überfällig, Ablösung fällig,
   Vermisstenmeldung) `ursache_weg_setzt_erledigt_at` und, wo `erledigen` heute fehlt, den Aufruf ergänzen;
   `nach_15_minuten_ruft_es_wieder` und `nach_14_nicht`; `erledigtes_ruft_nie`; `zweiter_takt_ruft_nicht_noch_einmal`;
   tabellengetrieben über alle Schreibwege oben: `handlung_setzt_die_frist_neu`; `touch_verkuerzt_60_minuten_nicht`.
-- [ ] Rot, umsetzen, grün (`buendel_benachrichtigung`, `buendel_kommunikation`), Kapitel 6 (Ablauf), Commit.
+- [x] Rot, umsetzen, grün (`buendel_benachrichtigung`, `buendel_kommunikation`), Kapitel 6 (Ablauf), Commit.
 
 ### Aufgabe 10: Einträge je fünf Minuten
 

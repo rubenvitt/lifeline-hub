@@ -453,5 +453,13 @@ pub(crate) async fn aendern_tx(
         &format!("Ablösung «{name}»: {}", teile.join(", ")),
     )
     .await?;
+    crate::uebernahme::record_handlung_tx(
+        conn,
+        einsatz_id,
+        crate::uebernahme::UebernahmeBezugTyp::Abloesung,
+        id,
+        jetzt,
+    )
+    .await?;
     Ok(Some(etb_id))
 }

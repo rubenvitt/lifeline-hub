@@ -34,6 +34,33 @@ macro_rules! toleranz_sql {
 }
 pub(crate) use toleranz_sql;
 
+/// SQL-Ausdruck: der Wechselzeitpunkt der Schicht mit dem Alias `a` in Minuten seit 1970, die
+/// Kennung des Bezugs `schichtplan_wechsel`, unter dem sich alle Schichten dieses Zeitpunkts
+/// gebündelt melden (LLH-1555 Welle 3).
+///
+/// Wie in der Wechsel-Leiste (`wechselpunkte`) ist das das Ende des Blocks: Ist die Schicht zum
+/// Beginn eines Folgeblocks fällig, der binnen der Toleranz nach dem Ende eines Blocks ihrer
+/// Einheit beginnt (sie begann außerhalb des Plans in der Lücke), zählt dieses Ende. Sonst die
+/// Fälligkeit.
+macro_rules! wechselminute_sql {
+    () => {
+        concat!(
+            "(CAST(strftime('%s', COALESCE( \
+               (SELECT MAX(p.bis) FROM einsatz_planschicht p \
+                WHERE p.einsatz_id = a.einsatz_id AND p.posten_art = 'einheit' \
+                  AND p.einheit_id = a.einheit_id AND p.bis <= a.faellig_at \
+                  AND datetime(p.bis, ",
+            $crate::abloesung::schichtplan::kopplung::toleranz_sql!(),
+            ") >= a.faellig_at \
+                  AND EXISTS (SELECT 1 FROM einsatz_planschicht f \
+                              WHERE f.einsatz_id = a.einsatz_id AND f.posten_art = 'einheit' \
+                                AND f.einheit_id = a.einheit_id AND f.von = a.faellig_at)), \
+               a.faellig_at)) AS INTEGER) / 60)"
+        )
+    };
+}
+pub(crate) use wechselminute_sql;
+
 /// SQL-Fragment: der Folgeblock einer Schicht mit dem Alias `a`, wie [`plan_faelligkeit`] ihn
 /// wählt (Beginn binnen der Toleranz ab der Fälligkeit, der früheste). `uhs_id IS NULL` lässt
 /// `idx_planschicht_posten` bis `von` greifen.

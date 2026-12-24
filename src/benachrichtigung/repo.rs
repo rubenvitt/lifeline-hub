@@ -1,15 +1,20 @@
 //! Speicher der Benachrichtigungen (design.md D1): eine Zeile je Empfänger, ohne Text.
 //!
 //! Jede Lese- und Schreibfunktion außer [`anlegen`], [`quittieren_fuer_bezug`],
-//! [`quittieren_fuer_adapter`], [`empfaenger_des_bezugs`], [`quittieren_fuer_bezug_ausser`] und
-//! [`aufraeumen`] ist an EINEN
+//! [`quittieren_fuer_adapter`], [`quittieren_fuer_einsatzvorschlag_in`],
+//! [`empfaenger_des_bezugs`], [`offen_zum_bezug`], [`quittieren_fuer_bezug_ausser`],
+//! [`reopen_alarme_tx`] und [`aufraeumen`] ist an EINEN
 //! Empfänger gebunden, dessen Kennung die Route aus der Sitzung nimmt: eine fremde Zeile ist so
 //! unerreichbar (404), nicht nur verboten.
+//!
+//! `quittiert_at` heißt „gesehen“ und gilt für den Empfänger der Zeile. `erledigt_at` heißt: der
+//! Anlass ist für alle vorbei. Es entsteht nur, wo der Server ihn beendet ([`settle_for_all`],
+//! Alarme in [`super::alarm`]), nie beim eigenen Quittieren.
 
 use super::{Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, BenachrichtigungStufe};
 use crate::error::AppError;
 use chrono::{DateTime, Duration, Utc};
-use sqlx::SqlitePool;
+use sqlx::{QueryBuilder, Sqlite, SqliteConnection, SqlitePool};
 
 /// Wie lange eine unquittierte Benachrichtigung nachgereicht wird und lebt (Spec „Verpasste
 /// Benachrichtigungen werden nachgereicht“).
@@ -42,7 +47,10 @@ pub struct Zeile {
     pub bezug_typ: BenachrichtigungBezugTyp,
     pub bezug_id: i64,
     pub erstellt_at: String,
+    /// „Gesehen“: gilt nur für `benutzer_id`.
     pub quittiert_at: Option<String>,
+    /// Der Anlass ist für alle Empfänger vorbei; unabhängig von „gesehen“.
+    pub erledigt_at: Option<String>,
     /// Die gemeinte Einheit eines Hinweises zur ablösenden Einheit (LLH-1511); sonst und bei
     /// Zeilen von vor 0275 `None`.
     pub einheit_id: Option<i64>,
@@ -64,10 +72,11 @@ type RohZeile = (
     Option<String>,
     Option<i64>,
     Option<i64>,
+    Option<String>,
 );
 
 const SPALTEN: &str = "id, einsatz_id, adapter_id, einsatzvorschlag_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
-     erstellt_at, quittiert_at, einheit_id, durch_einheit_id";
+     erstellt_at, quittiert_at, einheit_id, durch_einheit_id, erledigt_at";
 
 /// Eine Zeile mit unbekanntem Katalogwert (Datenbank neuer als der Code) fällt weg, statt die
 /// ganze Antwort scheitern zu lassen.
@@ -86,6 +95,7 @@ fn aus_roh(r: RohZeile) -> Option<Zeile> {
         quittiert_at: r.10,
         einheit_id: r.11,
         durch_einheit_id: r.12,
+        erledigt_at: r.13,
     })
 }
 
@@ -246,11 +256,65 @@ pub async fn quittieren(
     Ok(vorhanden.map(|_| false))
 }
 
+/// Der Anlass der Zeilen in `scope` (Bedingung nach `WHERE`) ist für alle Empfänger vorbei:
+/// `erledigt_at` an jeder, auch an der schon gesehenen, und die ungesehenen quittiert. Liefert die
+/// jetzt quittierten Zeilen nach Kennung; nur sie brauchen ein Quittier-Ereignis.
+async fn settle_for_all(
+    conn: &mut SqliteConnection,
+    scope: impl Fn(&mut QueryBuilder<Sqlite>),
+) -> Result<Vec<Zeile>, sqlx::Error> {
+    let jetzt = crate::zeit::jetzt();
+    let mut ungesehen = QueryBuilder::<Sqlite>::new("UPDATE benachrichtigung SET quittiert_at = ");
+    ungesehen.push_bind(&jetzt);
+    ungesehen.push(", erledigt_at = COALESCE(erledigt_at, ");
+    ungesehen.push_bind(&jetzt);
+    ungesehen.push(") WHERE quittiert_at IS NULL AND ");
+    scope(&mut ungesehen);
+    ungesehen.push(" RETURNING ").push(SPALTEN);
+    let roh: Vec<RohZeile> = ungesehen.build_query_as().fetch_all(&mut *conn).await?;
+
+    let mut gesehen = QueryBuilder::<Sqlite>::new("UPDATE benachrichtigung SET erledigt_at = ");
+    gesehen.push_bind(&jetzt);
+    gesehen.push(" WHERE erledigt_at IS NULL AND ");
+    scope(&mut gesehen);
+    gesehen.build().execute(&mut *conn).await?;
+    Ok(sortiert(roh))
+}
+
+/// Macht die nicht erledigten Alarme zum Bezug bei allen Empfängern wieder ungesehen, auch die, die
+/// es noch waren: jeder hört sie noch einmal ([`super::alarm::reopen_tx`]).
+pub(super) async fn reopen_alarme_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    typ: BenachrichtigungBezugTyp,
+    bezug_id: i64,
+) -> Result<Vec<Zeile>, AppError> {
+    let sql = format!(
+        "UPDATE benachrichtigung SET quittiert_at = NULL \
+         WHERE einsatz_id = ? AND bezug_typ = ? AND bezug_id = ? \
+           AND stufe = 'alarm' AND erledigt_at IS NULL \
+         RETURNING {SPALTEN}"
+    );
+    let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
+        .bind(einsatz_id)
+        .bind(typ.as_str())
+        .bind(bezug_id)
+        .fetch_all(&mut *conn)
+        .await?;
+    Ok(sortiert(roh))
+}
+
+/// `RETURNING` ordnet nicht.
+fn sortiert(roh: Vec<RohZeile>) -> Vec<Zeile> {
+    let mut zeilen: Vec<Zeile> = roh.into_iter().filter_map(aus_roh).collect();
+    zeilen.sort_by_key(|z| z.id);
+    zeilen
+}
+
 /// Quittiert die offenen Zeilen der Art `art` zu den Bezügen `typ`/`ids` im Einsatz, für ALLE
-/// Empfänger (LLH-1062: eine gesichtete Meldung ist für jeden erledigt). Die einzige
-/// Schreibfunktion außer [`anlegen`] und [`aufraeumen`], die nicht an einen Empfänger gebunden
-/// ist: sie nimmt nur, was der Server selbst gemeldet hat, und gibt nichts heraus als das
-/// Quittier-Ereignis an den jeweiligen Empfänger. Liefert die jetzt quittierten Zeilen.
+/// Empfänger (LLH-1062: eine gesichtete Meldung ist für jeden erledigt). Sie nimmt nur, was der
+/// Server selbst gemeldet hat, und gibt nichts heraus als das Quittier-Ereignis an den jeweiligen
+/// Empfänger. Liefert die jetzt quittierten Zeilen.
 pub async fn quittieren_fuer_bezug(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -258,23 +322,18 @@ pub async fn quittieren_fuer_bezug(
     typ: BenachrichtigungBezugTyp,
     ids: &[i64],
 ) -> Result<Vec<Zeile>, AppError> {
-    let sql = format!(
-        "UPDATE benachrichtigung SET quittiert_at = ? \
-         WHERE einsatz_id = ? AND art = ? AND bezug_typ = ? AND quittiert_at IS NULL \
-           AND bezug_id IN (SELECT value FROM json_each(?)) \
-         RETURNING {SPALTEN}"
-    );
-    let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
-        .bind(crate::zeit::jetzt())
-        .bind(einsatz_id)
-        .bind(art.as_str())
-        .bind(typ.as_str())
-        .bind(serde_json::to_string(ids).expect("ID-Liste serialisierbar"))
-        .fetch_all(pool)
-        .await?;
-    let mut zeilen: Vec<Zeile> = roh.into_iter().filter_map(aus_roh).collect();
-    zeilen.sort_by_key(|z| z.id);
-    Ok(zeilen)
+    let ids = serde_json::to_string(ids).expect("ID-Liste serialisierbar");
+    crate::write_retry!(pool, |conn| {
+        let zeilen = settle_for_all(conn, |q| {
+            q.push("einsatz_id = ").push_bind(einsatz_id);
+            q.push(" AND art = ").push_bind(art.as_str());
+            q.push(" AND bezug_typ = ").push_bind(typ.as_str());
+            q.push(" AND bezug_id IN (SELECT value FROM json_each(")
+                .push_bind(&ids)
+                .push("))");
+        });
+        Ok(zeilen.await?)
+    })
 }
 
 /// Quittiert die offenen Störungsmeldungen eines Adapters für ALLE Empfänger (LLH-2026): der
@@ -284,30 +343,22 @@ pub async fn quittieren_fuer_adapter(
     pool: &SqlitePool,
     adapter_id: &str,
 ) -> Result<Vec<Zeile>, AppError> {
-    let mut conn = pool.acquire().await?;
-    Ok(quittieren_fuer_adapter_in(&mut conn, adapter_id).await?)
+    crate::write_retry!(pool, |conn| {
+        Ok(quittieren_fuer_adapter_in(conn, adapter_id).await?)
+    })
 }
 
 /// Wie [`quittieren_fuer_adapter`] in der Transaktion des Aufrufers: beim Löschen des Adapters,
 /// damit ein gescheitertes Löschen auch nichts quittiert.
 pub async fn quittieren_fuer_adapter_in(
-    conn: &mut sqlx::SqliteConnection,
+    conn: &mut SqliteConnection,
     adapter_id: &str,
 ) -> Result<Vec<Zeile>, sqlx::Error> {
-    let sql = format!(
-        "UPDATE benachrichtigung SET quittiert_at = ? \
-         WHERE adapter_id = ? AND quittiert_at IS NULL \
-           AND art IN ('adapter_eingriff', 'adapter_gestoert') \
-         RETURNING {SPALTEN}"
-    );
-    let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
-        .bind(crate::zeit::jetzt())
-        .bind(adapter_id)
-        .fetch_all(conn)
-        .await?;
-    let mut zeilen: Vec<Zeile> = roh.into_iter().filter_map(aus_roh).collect();
-    zeilen.sort_by_key(|z| z.id);
-    Ok(zeilen)
+    settle_for_all(conn, |q| {
+        q.push("adapter_id = ").push_bind(adapter_id);
+        q.push(" AND art IN ('adapter_eingriff', 'adapter_gestoert')");
+    })
+    .await
 }
 
 /// Quittiert die offenen Hinweise auf einen Einsatzvorschlag für ALLE Empfänger (LLH-1192): ein
@@ -315,22 +366,13 @@ pub async fn quittieren_fuer_adapter_in(
 /// die Quittier-Ereignisse stellt er nach dem Commit zu
 /// ([`super::quittiert_zustellen_adapter`] gilt für jeden Ort ohne Einsatz).
 pub async fn quittieren_fuer_einsatzvorschlag_in(
-    conn: &mut sqlx::SqliteConnection,
+    conn: &mut SqliteConnection,
     vorschlag_id: i64,
 ) -> Result<Vec<Zeile>, sqlx::Error> {
-    let sql = format!(
-        "UPDATE benachrichtigung SET quittiert_at = ? \
-         WHERE einsatzvorschlag_id = ? AND quittiert_at IS NULL \
-         RETURNING {SPALTEN}"
-    );
-    let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
-        .bind(crate::zeit::jetzt())
-        .bind(vorschlag_id)
-        .fetch_all(conn)
-        .await?;
-    let mut zeilen: Vec<Zeile> = roh.into_iter().filter_map(aus_roh).collect();
-    zeilen.sort_by_key(|z| z.id);
-    Ok(zeilen)
+    settle_for_all(conn, |q| {
+        q.push("einsatzvorschlag_id = ").push_bind(vorschlag_id);
+    })
+    .await
 }
 
 /// Alle, die zum Bezug `typ`/`id` der Art `art` im Einsatz eine Zeile haben, offen oder
@@ -355,8 +397,8 @@ pub async fn empfaenger_des_bezugs(
     .await?)
 }
 
-/// Ob zum Bezug `typ`/`id` der Art `art` im Einsatz noch eine unquittierte Zeile steht
-/// (LLH-1555: der gebündelte Hinweis eines Wechselzeitpunkts meldet sich nur, solange keiner
+/// Ob zum Bezug `typ`/`id` der Art `art` im Einsatz noch eine unquittierte, nicht erledigte Zeile
+/// steht (LLH-1555: der gebündelte Hinweis eines Wechselzeitpunkts meldet sich nur, solange keiner
 /// offen ist).
 pub async fn offen_zum_bezug(
     pool: &SqlitePool,
@@ -368,7 +410,7 @@ pub async fn offen_zum_bezug(
     let offen: Option<i64> = sqlx::query_scalar(
         "SELECT 1 FROM benachrichtigung \
          WHERE einsatz_id = ? AND art = ? AND bezug_typ = ? AND bezug_id = ? \
-           AND quittiert_at IS NULL LIMIT 1",
+           AND quittiert_at IS NULL AND erledigt_at IS NULL LIMIT 1",
     )
     .bind(einsatz_id)
     .bind(art.as_str())
@@ -390,25 +432,19 @@ pub async fn quittieren_fuer_bezug_ausser(
     id: i64,
     behalten: &[i64],
 ) -> Result<Vec<Zeile>, AppError> {
-    let sql = format!(
-        "UPDATE benachrichtigung SET quittiert_at = ? \
-         WHERE einsatz_id = ? AND art = ? AND bezug_typ = ? AND bezug_id = ? \
-           AND quittiert_at IS NULL \
-           AND benutzer_id NOT IN (SELECT value FROM json_each(?)) \
-         RETURNING {SPALTEN}"
-    );
-    let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
-        .bind(crate::zeit::jetzt())
-        .bind(einsatz_id)
-        .bind(art.as_str())
-        .bind(typ.as_str())
-        .bind(id)
-        .bind(serde_json::to_string(behalten).expect("ID-Liste serialisierbar"))
-        .fetch_all(pool)
-        .await?;
-    let mut zeilen: Vec<Zeile> = roh.into_iter().filter_map(aus_roh).collect();
-    zeilen.sort_by_key(|z| z.id);
-    Ok(zeilen)
+    let behalten = serde_json::to_string(behalten).expect("ID-Liste serialisierbar");
+    crate::write_retry!(pool, |conn| {
+        let zeilen = settle_for_all(conn, |q| {
+            q.push("einsatz_id = ").push_bind(einsatz_id);
+            q.push(" AND art = ").push_bind(art.as_str());
+            q.push(" AND bezug_typ = ").push_bind(typ.as_str());
+            q.push(" AND bezug_id = ").push_bind(id);
+            q.push(" AND benutzer_id NOT IN (SELECT value FROM json_each(")
+                .push_bind(&behalten)
+                .push("))");
+        });
+        Ok(zeilen.await?)
+    })
 }
 
 /// Räumt ab (Scheduler, design.md D1): quittierte Zeilen, deren Quittung älter als

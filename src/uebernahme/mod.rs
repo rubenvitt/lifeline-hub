@@ -3,17 +3,22 @@
 //!
 //! Eine Übernahme sagt allen, wer sich um eine Sache kümmert: Stelle und Uhrzeit. Je Bezug
 //! (Meldung, Auftrag, Ablösung, betroffene Person) läuft höchstens eine; der Erste gewinnt. Sie
-//! gilt [`FRIST_MINUTEN`], bis jemand sie verlängert oder zurückgibt. Nach Ablauf der Frist gilt
-//! sie nicht mehr, auch wenn `beendet_at` noch leer ist: jeder Leseweg prüft `frist_at` mit.
+//! gilt [`FRIST_MINUTEN`], bis jemand sie verlängert oder zurückgibt; jede Handlung an der Sache
+//! setzt die Frist neu ([`record_handlung_tx`]). Nach Ablauf der Frist gilt sie nicht mehr, auch
+//! wenn `beendet_at` noch leer ist: jeder Leseweg prüft `frist_at` mit. Der nächste Takt beendet
+//! sie und ruft den Alarm wieder ([`ablauf`]).
 //!
 //! Ins Tagebuch kommen nur die drei Handlungen eines Menschen, nie der Ablauf (Regel 18).
 
+pub mod ablauf;
 pub mod repo;
 
 use crate::einsatz::modul::{self, ModulMarker};
-use crate::live::LiveEvent;
+use crate::error::AppError;
+use crate::live::{LiveEvent, LiveHub};
 use crate::wire_enum::wire_enum;
 use serde::Serialize;
+use sqlx::SqliteConnection;
 use utoipa::ToSchema;
 
 /// So lange gilt eine Übernahme ohne weitere Handlung.
@@ -53,17 +58,33 @@ impl UebernahmeBezugTyp {
 
     /// Meldet den Bezug als geändert, mit seinem vorhandenen Ereignis: ein eigenes für die
     /// Übernahme gibt es nicht. Nach dem Commit.
-    pub fn publish(self, state: &crate::app::AppState, einsatz_id: i64, bezug_id: i64) {
+    pub fn publish(self, live: &LiveHub, einsatz_id: i64, bezug_id: i64) {
         let event = match self {
             Self::Meldung => LiveEvent::Meldung,
             Self::Auftrag => LiveEvent::Auftrag,
             Self::Abloesung => LiveEvent::Abloesung,
             Self::Person => {
-                return crate::routes::einsatz_person::sse_person(state, einsatz_id, bezug_id)
+                return live.publiziere_objekt(einsatz_id, LiveEvent::Person, "person_id", bezug_id)
             }
         };
-        state.live.publiziere_einsatz(einsatz_id, event);
+        live.publiziere_einsatz(einsatz_id, event);
     }
+}
+
+/// Hält eine Handlung am Bezug fest, in der Transaktion ihres Schreibwegs: die Frist einer
+/// laufenden Übernahme beginnt neu ([`repo::touch_tx`]), und ein Alarm, dessen Ursache damit weg
+/// ist, ist für alle erledigt ([`crate::benachrichtigung::alarm`]). Gehört ans Ende des
+/// Schreibwegs, wenn der neue Stand steht. Nur für Handlungen von Menschen; ein Schreibweg des
+/// Servers und ein Aufruf ohne Änderung zählen nicht.
+pub async fn record_handlung_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    typ: UebernahmeBezugTyp,
+    bezug_id: i64,
+    jetzt: &str,
+) -> Result<(), AppError> {
+    repo::touch_tx(conn, einsatz_id, typ, bezug_id, jetzt).await?;
+    crate::benachrichtigung::alarm::settle_tx(conn, einsatz_id, typ, bezug_id, jetzt).await
 }
 
 /// Eine laufende Übernahme. Zeiten im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC).

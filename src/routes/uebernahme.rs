@@ -88,7 +88,7 @@ pub async fn uebernehmen(
         Ok((u, etb_id))
     })?;
     super::etb_verteilen(&state, einsatz_id, [etb_id]);
-    typ.publish(&state, einsatz_id, u.bezug_id);
+    typ.publish(&state.live, einsatz_id, u.bezug_id);
     Ok((StatusCode::CREATED, Json(u.into_anzeige(benutzer_id))))
 }
 
@@ -128,7 +128,7 @@ pub async fn verlaengern(
         Ok((u, etb_id))
     })?;
     super::etb_verteilen(&state, einsatz_id, [etb_id]);
-    u.bezug_typ.publish(&state, einsatz_id, u.bezug_id);
+    u.bezug_typ.publish(&state.live, einsatz_id, u.bezug_id);
     Ok(Json(u.into_anzeige(benutzer_id)))
 }
 
@@ -169,7 +169,7 @@ pub async fn zurueckgeben(
         Ok((u, etb_id))
     })?;
     super::etb_verteilen(&state, einsatz_id, [etb_id]);
-    u.bezug_typ.publish(&state, einsatz_id, u.bezug_id);
+    u.bezug_typ.publish(&state.live, einsatz_id, u.bezug_id);
     Ok(StatusCode::NO_CONTENT)
 }
 
