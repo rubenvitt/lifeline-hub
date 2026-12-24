@@ -81,6 +81,20 @@ describe('Fragenleiste', () => {
     expect(suche).toHaveValue('San');
   });
 
+  test('Enter in der Suche übernimmt, wenn der Aufrufer es will', async () => {
+    const uebernehmen = vi.fn();
+    render(
+      <Fragenleiste
+        fragen={FRAGEN}
+        aktiv={null}
+        onFrage={vi.fn()}
+        suche={{ name: 'Suche', wert: 'San', onWert: vi.fn(), onUebernehmen: uebernehmen }}
+      />,
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), '{Enter}');
+    expect(uebernehmen).toHaveBeenCalledTimes(1);
+  });
+
   test('„Alle Fragen“ klappt auf und wieder zu', async () => {
     render(<Probe />);
     await userEvent.click(frage('Alle Fragen'));

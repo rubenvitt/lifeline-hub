@@ -20,7 +20,13 @@ interface FragenleisteProps {
   aktiv: string | null;
   /** `null`: Die gestellte Frage wurde erneut gedrückt und gilt nicht mehr. */
   onFrage: (key: string | null) => void;
-  suche: { name: string; wert: string; onWert: (wert: string) => void };
+  suche: {
+    name: string;
+    wert: string;
+    onWert: (wert: string) => void;
+    /** Enter in der Suche, etwa um den ersten Treffer zu öffnen. */
+    onUebernehmen?: () => void;
+  };
 }
 
 /**
@@ -92,7 +98,7 @@ export function Fragenleiste({ fragen, aktiv, onFrage, suche }: FragenleisteProp
           </span>
         )}
         <div className="ll-fragen-suche">
-          <Feld name={suche.name} wert={suche.wert} onWert={suche.onWert} />
+          <Feld {...suche} />
         </div>
       </div>
     </div>
