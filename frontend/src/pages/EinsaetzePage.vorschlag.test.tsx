@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfigProvider } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
 import { waehle } from '../test/auswahlListe';
@@ -75,12 +75,25 @@ interface Lage {
   vorschlaege?: Einsatzvorschlag[];
   einsaetze?: unknown[];
   benutzer?: ReturnType<typeof adminFixture>;
+  route?: string;
+}
+
+/** Ziel des Sprungs in einen Einsatz; zeigt die Adresse, damit ein Link-Auftrag prüfbar ist. */
+function Workspace() {
+  const { pathname, search } = useLocation();
+  return (
+    <>
+      <div>{`Workspace-${pathname.split('/').pop()}`}</div>
+      <div data-testid="adresse">{`${pathname}${search}`}</div>
+    </>
+  );
 }
 
 function setup({
   vorschlaege = [vorschlag()],
   einsaetze = [],
   benutzer = adminFixture(),
+  route,
 }: Lage = {}) {
   const aufrufe: { pfad: string; body: unknown }[] = [];
   let stand = [...vorschlaege];
@@ -133,9 +146,10 @@ function setup({
     <ConfigProvider theme={{ token: { motion: false } }}>
       <Routes>
         <Route path="/" element={<EinsaetzePage />} />
-        <Route path="/einsaetze/:id" element={<div>Workspace-77</div>} />
+        <Route path="/einsaetze/:id" element={<Workspace />} />
       </Routes>
     </ConfigProvider>,
+    { route },
   );
   return aufrufe;
 }
@@ -397,5 +411,94 @@ describe('Einsätze · Einsatzvorschläge aus Veranstaltungen (LLH-1192)', () =>
     expect(within(ansicht).getByText('ÜBUNG – zwei Trupps')).toBeInTheDocument();
     expect(within(ansicht).queryByText('Verlauf')).toBeNull();
     expect(within(ansicht).queryByText('Stichwort')).toBeNull();
+  });
+});
+
+/**
+ * Weiter zu „Helfer alarmieren“ (LLH-2580): aus dem Anlegedialog eines Vorschlags und aus der
+ * Leseansicht eines angenommenen. Beide springen nur in den Einsatz mit dem Link-Auftrag
+ * `?helfer-alarm`; alarmiert wird dort per Klick (ADR-0176).
+ */
+describe('Einsätze · Einsatzvorschlag → Helfer alarmieren (LLH-2580)', () => {
+  it('„Anlegen und Helfer alarmieren“ legt an und springt mit dem Auftrag in den Einsatz', async () => {
+    const aufrufe = setup();
+    const user = userEvent.setup();
+    await user.click(within(await band()).getByRole('button', { name: 'Einsatz anlegen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Neuen Einsatz anlegen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen und Helfer alarmieren' }));
+    await waitFor(() => expect(aufrufe.map((a) => a.pfad)).toEqual(['anlegen']));
+    expect(aufrufe[0].body).toMatchObject({ einsatzvorschlag_id: 41 });
+    expect(await screen.findByTestId('adresse')).toHaveTextContent('/einsaetze/77?helfer-alarm=1');
+  });
+
+  it('„Anlegen“ springt ohne den Auftrag', async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.click(within(await band()).getByRole('button', { name: 'Einsatz anlegen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Neuen Einsatz anlegen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    expect(await screen.findByTestId('adresse')).toHaveTextContent(/^\/einsaetze\/77$/);
+  });
+
+  it('ein Probealarm, eine Veranstaltung und ein freier Einsatz bieten es nicht an', async () => {
+    setup({
+      vorschlaege: [vorschlag({ is_test: true, stichwort: 'SAN' }), veranstaltung()],
+      einsaetze: [laufend],
+    });
+    const user = userEvent.setup();
+    for (const titel of ['SAN', 'Sanitätsdienst Stadtfest']) {
+      await user.click(within(await band(titel)).getByRole('button', { name: 'Einsatz anlegen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Neuen Einsatz anlegen' });
+      expect(within(dialog).getByRole('button', { name: 'Anlegen' })).toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole('button', { name: 'Anlegen und Helfer alarmieren' }),
+      ).toBeNull();
+      await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Neuen Einsatz anlegen' })).toBeNull(),
+      );
+    }
+    await user.click(screen.getByRole('button', { name: 'Neuer Einsatz' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Neuen Einsatz anlegen' });
+    expect(
+      within(dialog).queryByRole('button', { name: 'Anlegen und Helfer alarmieren' }),
+    ).toBeNull();
+  });
+
+  it('die Leseansicht eines angenommenen Vorschlags führt in den Einsatz und zum Helfer-Alarm', async () => {
+    setup({
+      vorschlaege: [vorschlag({ state: 'angenommen', incident_id: 9 })],
+      einsaetze: [laufend],
+      route: '/?vorschlag=41',
+    });
+    const user = userEvent.setup();
+    const ansicht = await screen.findByRole('dialog', { name: /MANV15/ });
+    const link = await within(ansicht).findByRole('link', { name: 'Stadtfest' });
+    expect(link).toHaveAttribute('href', '/einsaetze/9');
+    expect(within(ansicht).queryByRole('button', { name: 'Einsatz anlegen' })).toBeNull();
+    await user.click(within(ansicht).getByRole('button', { name: 'Helfer alarmieren' }));
+    expect(await screen.findByTestId('adresse')).toHaveTextContent('/einsaetze/9?helfer-alarm=1');
+  });
+
+  it('ohne Recht „Helfer“ im Einsatz nur der Link, kein Knopf', async () => {
+    setup({
+      vorschlaege: [vorschlag({ state: 'verknuepft', incident_id: 9 })],
+      einsaetze: [{ ...laufend, meine_rolle: 'mitarbeit', meine_rechte: [] }],
+      route: '/?vorschlag=41',
+    });
+    const ansicht = await screen.findByRole('dialog', { name: /MANV15/ });
+    expect(await within(ansicht).findByRole('link', { name: 'Stadtfest' })).toBeInTheDocument();
+    expect(within(ansicht).queryByRole('button', { name: 'Helfer alarmieren' })).toBeNull();
+  });
+
+  it('ein angenommener Probealarm führt in den Einsatz, aber nicht zum Helfer-Alarm', async () => {
+    setup({
+      vorschlaege: [vorschlag({ state: 'angenommen', incident_id: 9, is_test: true })],
+      einsaetze: [laufend],
+      route: '/?vorschlag=41',
+    });
+    const ansicht = await screen.findByRole('dialog', { name: /MANV15/ });
+    expect(await within(ansicht).findByRole('link', { name: 'Stadtfest' })).toBeInTheDocument();
+    expect(within(ansicht).queryByRole('button', { name: 'Helfer alarmieren' })).toBeNull();
   });
 });

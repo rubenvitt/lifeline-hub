@@ -85,3 +85,14 @@ const EINSATZART_AUS_VERANSTALTUNG: Partial<Record<VeranstaltungsArt, Einsatzart
 export function einsatzartAus(v: Pick<Einsatzvorschlag, 'veranstaltung'>): Einsatzart | undefined {
   return v.veranstaltung ? EINSATZART_AUS_VERANSTALTUNG[v.veranstaltung.art] : undefined;
 }
+
+/**
+ * Führt dieser Vorschlag weiter zu „Helfer alarmieren“ (LLH-2580)? Nur eine echte Alarmmeldung:
+ * ein Probealarm ließe sonst echte Geräte für einen Test des Einwurfs klingeln, und eine
+ * Veranstaltung wird geplant, nicht alarmiert. Im Einsatz bleibt der Weg über den Kopf.
+ */
+export function bietetHelferAlarm(
+  v: Pick<Einsatzvorschlag, 'is_test' | 'source' | 'veranstaltung'>,
+): boolean {
+  return !v.is_test && v.source.kind !== 'probe' && !v.veranstaltung;
+}

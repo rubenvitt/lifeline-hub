@@ -3,7 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Spin } from 'antd';
 import { ladeEinstellungen, ladeModulFreigaben } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
-import { einsaetzePfad, parseModulHinweis, parseRouteId } from '../routing/deeplinks';
+import {
+  einsaetzePfad,
+  mitHelferAlarm,
+  parseModulHinweis,
+  parseRouteId,
+} from '../routing/deeplinks';
 import {
   aufloeseStandardModul,
   istModulFreigegeben,
@@ -32,15 +37,18 @@ export default function DefaultModulRedirect() {
   // Nur ein Schlüssel der Registry zählt; ein unbekannter fragt keine Freigaben ab.
   const hinweis = parseModulHinweis(params);
   const bekannt = hinweis && modulRegistry.some((m) => m.key === hinweis) ? hinweis : undefined;
-  return <StandardModulWeiche einsatzId={einsatzId} modulHinweis={bekannt} />;
+  return <StandardModulWeiche einsatzId={einsatzId} modulHinweis={bekannt} params={params} />;
 }
 
 function StandardModulWeiche({
   einsatzId,
   modulHinweis,
+  params,
 }: {
   einsatzId: number;
   modulHinweis: string | undefined;
+  /** Die Adresse der Index-Route: der Link-Auftrag „Helfer alarmieren“ reist mit (LLH-2580). */
+  params: URLSearchParams;
 }) {
   const einstellungen = useQuery({
     queryKey: einsatzKeys.einstellungen(einsatzId),
@@ -60,10 +68,10 @@ function StandardModulWeiche({
   const modul = modulRegistry.find((m) => m.key === modulHinweis);
   // Gesperrt, ausgeblendet, nicht fertig oder Freigaben unbekannt: still das bisherige Ziel.
   if (modul && istModulFreigegeben(modul, freigaben.data)) {
-    return <Navigate to={modulZielRoute(modul)} replace />;
+    return <Navigate to={mitHelferAlarm(modulZielRoute(modul), params)} replace />;
   }
   const ziel = einstellungen.data
     ? aufloeseStandardModul(einstellungen.data.standard_modul)
     : redirectZiel();
-  return <Navigate to={ziel} replace />;
+  return <Navigate to={mitHelferAlarm(ziel, params)} replace />;
 }

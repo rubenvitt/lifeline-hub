@@ -95,6 +95,11 @@ Für System-Admins und Führungskräfte der Organisation, sobald die Leitstelle 
    Ein Stichwort mit Vorlage stellt sie ein. Oben steht „Aus Einsatzvorschlag“ mit der Quelle.
 3. Die Angaben prüfen, nach Bedarf ändern und „Anlegen“ wählen. Die App öffnet den neuen Einsatz.
 
+Sollen gleich Helfer kommen, statt „Anlegen“ „Anlegen und Helfer alarmieren“ wählen: Die App
+öffnet den neuen Einsatz und darin den Dialog „Helfer alarmieren“; ausgelöst wird dort erst mit
+„Alarm auslösen“ (Kapitel [Helfer alarmieren](helfer-alarmieren.md)). Bei einem Probealarm und
+bei einer Veranstaltung fehlt dieser Knopf.
+
 Gehört der Alarm zu einem laufenden Einsatz, statt „Einsatz anlegen“ „Verknüpfen …“ wählen, unter
 „Laufender Einsatz“ den Einsatz wählen und „Verknüpfen“ wählen. Ein Fehlalarm oder eine doppelte
 Zeile geht über „Verwerfen“ und die Rückfrage aus der Liste.
@@ -497,6 +502,9 @@ System-Admins und Führungskräfte der Organisation.
   Meldung.
 - **Verwerfen** lässt sich nicht zurücknehmen; der Vorschlag lässt sich danach nicht mehr
   übernehmen.
+- Ein angenommener oder verknüpfter Vorschlag, etwa über den Hinweis „Neuer Einsatzvorschlag“
+  geöffnet, nennt unter „Einsatz“ den Einsatz als Link. Darf man dort Helfer alarmieren, steht
+  oben „Helfer alarmieren“ und führt in den Einsatz mit dem Dialog.
 
 Kommen zum selben Alarm weitere Meldungen, schreiben sie den Vorschlag fort; die Zeile zählt sie
 („3 Meldungen“). Beendet der Absender den Alarm, verschwindet die Zeile. Die Marken an der Zeile:

@@ -92,8 +92,28 @@ export function parsePlanungReiter(params: URLSearchParams): PlanungReiter {
  * `modul` ist ein Hinweis an diese Weiche (LLH-1821, Change `frgky8qr-einsatzwechsel-modul`, D1):
  * der Einsatzwechsel bleibt im Modul, wenn es im Ziel frei ist, sonst gilt das Standardmodul.
  */
-export function einsatzPfad(einsatzId: number, opts: { modul?: string | null } = {}): string {
-  return mitQuery(`/einsaetze/${einsatzId}`, { modul: opts.modul ?? undefined });
+export function einsatzPfad(
+  einsatzId: number,
+  opts: { modul?: string | null; helferAlarm?: boolean } = {},
+): string {
+  return mitQuery(`/einsaetze/${einsatzId}`, {
+    modul: opts.modul ?? undefined,
+    [HELFER_ALARM_PARAM]: opts.helferAlarm ? '1' : undefined,
+  });
+}
+
+/**
+ * Link-Auftrag „Helfer alarmieren“ (LLH-2580): Der Rahmen des Einsatzes öffnet damit den Dialog
+ * „Helfer alarmieren“, wenn man dort Helfer alarmieren darf, und räumt den Parameter weg
+ * (`einsatz/HelferAlarmLinkAuftrag.tsx`). Er öffnet nur den Dialog; ausgelöst wird per Klick
+ * (ADR-0176). Die Weiche der Index-Route reicht ihn an das Modul weiter ({@link mitHelferAlarm}).
+ */
+export const HELFER_ALARM_PARAM = 'helfer-alarm';
+
+/** Trägt den Link-Auftrag „Helfer alarmieren“ aus `params` an `pfad`, sonst `pfad` unverändert. */
+export function mitHelferAlarm(pfad: string, params: URLSearchParams): string {
+  if (!params.has(HELFER_ALARM_PARAM)) return pfad;
+  return `${pfad}${pfad.includes('?') ? '&' : '?'}${HELFER_ALARM_PARAM}=1`;
 }
 
 /** Form eines Modulschlüssels der Registry (`fahrzeuge`, `einsatz-einstellungen`). */
