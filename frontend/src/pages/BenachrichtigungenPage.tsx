@@ -253,9 +253,7 @@ function PushSchalter({ zeile }: { zeile: CSSProperties }) {
       {zustand === 'an' && akkuOptimiert && (
         <PaneelZeile style={zeile}>
           <Typography.Text type="warning">{AKKU_HINWEIS}</Typography.Text>
-          <Button onClick={androidAkkuEinstellungen}>
-            {AKKU_KNOPF}
-          </Button>
+          <Button onClick={androidAkkuEinstellungen}>{AKKU_KNOPF}</Button>
         </PaneelZeile>
       )}
     </Paneel>
