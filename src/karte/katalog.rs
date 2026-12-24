@@ -6,8 +6,10 @@
 use crate::config::{
     default_offline_katalog, eintrag_ist_lieferbar, merge_offline_katalog, OfflineKatalogEintrag,
 };
-use ed25519_dalek::VerifyingKey;
-use karten_katalog::signatur::{einkompilierte_schluessel, huellen_url, SignierterKatalog};
+use karten_katalog::signatur::{
+    einkompilierte_schluessel, huellen_url, hybrid_huellen_url, verlangt_hybrid, SignierterKatalog,
+    Vertraut,
+};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, RwLock};
 use std::time::{Duration, Instant};
@@ -116,13 +118,13 @@ fn resolve_manifest_url(override_env: Option<String>) -> String {
 }
 
 /// Schlüssel, denen der Katalog vertraut: einkompiliert plus `--offline-katalog-schluessel`.
-fn vertraute_schluessel() -> Vec<VerifyingKey> {
+fn vertraute_schluessel() -> Vec<Vertraut> {
     let mut v = einkompilierte_schluessel();
     v.extend(
         crate::karte::karte_config()
             .offline_katalog_schluessel
             .iter()
-            .copied(),
+            .cloned(),
     );
     v
 }
@@ -134,10 +136,11 @@ async fn hole_manifest(client: &reqwest::Client) -> Option<Vec<OfflineKatalogEin
 /// Übergang ohne Schlüssel nur einmal je Prozess melden, nicht bei jedem Abruf.
 static UEBERGANG_GEMELDET: AtomicBool = AtomicBool::new(false);
 
-/// Holt das Manifest (LLH-2203, ADR-0121).
+/// Holt das Manifest (LLH-2203, LLH-2655, ADR-0194).
 ///
 /// - Vertraut der Hub mindestens einem Schlüssel, zählt nur die signierte Hülle neben `url`
-///   ([`huellen_url`]); fehlt sie oder ist die Signatur nicht von einem vertrauten Schlüssel, gibt
+///   ([`huellen_url`]), und sobald er einem hybriden Paar vertraut, nur die hybride
+///   ([`hybrid_huellen_url`], `format` 2); fehlt sie oder ist die Signatur nicht von einem vertrauten Schlüssel, gibt
 ///   es kein Manifest, und es bleibt beim letzten geprüften Stand. Auf das alte Manifest fällt der
 ///   Hub dann nicht zurück, das kann jeder schreiben, der in den Bucket schreibt.
 /// - Ohne Schlüssel (Übergang, bis einer hinterlegt ist) gilt wie vor LLH-2203 das alte Manifest
@@ -145,18 +148,22 @@ static UEBERGANG_GEMELDET: AtomicBool = AtomicBool::new(false);
 async fn hole_manifest_von(
     client: &reqwest::Client,
     url: &str,
-    vertraut: &[VerifyingKey],
+    vertraut: &[Vertraut],
 ) -> Option<Vec<OfflineKatalogEintrag>> {
     if vertraut.is_empty() {
         if !UEBERGANG_GEMELDET.swap(true, Ordering::Relaxed) {
             tracing::warn!(
                 "Offline-Katalog: kein Schlüssel für das signierte Manifest hinterlegt, das \
-                 Manifest wird ungeprüft angenommen (Übergang, ADR-0121)"
+                 Manifest wird ungeprüft angenommen (Übergang, ADR-0194)"
             );
         }
         return serde_json::from_slice(&lade_begrenzt(client, url).await?).ok();
     }
-    let huelle_url = huellen_url(url)?;
+    let huelle_url = if verlangt_hybrid(vertraut) {
+        hybrid_huellen_url(url)?
+    } else {
+        huellen_url(url)?
+    };
     let Some(body) = lade_begrenzt(client, &huelle_url).await else {
         tracing::warn!(url = %huelle_url, "Offline-Katalog: signiertes Manifest nicht abrufbar");
         return None;
@@ -382,7 +389,7 @@ mod tests {
         let huelle = serde_json::to_vec(&s.signiere(manifest_text())).unwrap();
         let basis = server_mit(vec![("/m.signiert.json", huelle)]).await;
         let client = reqwest::Client::new();
-        let e = hole_manifest_von(&client, &format!("{basis}/m.json"), &[s.oeffentlich()])
+        let e = hole_manifest_von(&client, &format!("{basis}/m.json"), &[s.vertraut()])
             .await
             .expect("geprüftes Manifest");
         assert_eq!(e[0].name, "Bremen");
@@ -394,11 +401,9 @@ mod tests {
         let basis = server_mit(vec![("/m.json", manifest_text().into_bytes())]).await;
         let client = reqwest::Client::new();
         let url = format!("{basis}/m.json");
-        assert!(
-            hole_manifest_von(&client, &url, &[signierer().oeffentlich()])
-                .await
-                .is_none()
-        );
+        assert!(hole_manifest_von(&client, &url, &[signierer().vertraut()])
+            .await
+            .is_none());
         // Ohne Schlüssel (Übergang) wird dasselbe Manifest angenommen.
         assert_eq!(
             hole_manifest_von(&client, &url, &[]).await.map(|v| v.len()),
@@ -423,11 +428,65 @@ mod tests {
             ])
             .await;
             assert!(
-                hole_manifest_von(&client, &format!("{basis}/m.json"), &[s.oeffentlich()])
+                hole_manifest_von(&client, &format!("{basis}/m.json"), &[s.vertraut()])
                     .await
                     .is_none()
             );
         }
+    }
+
+    fn hybrid() -> karten_katalog::signatur::Signierer {
+        signierer().mit_pq([0x33; 32])
+    }
+
+    /// LLH-2655: vertraut der Hub einem Paar, holt er die hybride Hülle und nimmt sie an.
+    #[tokio::test]
+    async fn hybride_huelle_wird_mit_paar_angenommen() {
+        let s = hybrid();
+        let basis = server_mit(vec![
+            (
+                "/m.hybrid.json",
+                serde_json::to_vec(&s.signiere_hybrid(manifest_text()).unwrap()).unwrap(),
+            ),
+            (
+                "/m.signiert.json",
+                serde_json::to_vec(&s.signiere(manifest_text())).unwrap(),
+            ),
+        ])
+        .await;
+        let client = reqwest::Client::new();
+        let url = format!("{basis}/m.json");
+        let e = hole_manifest_von(&client, &url, &[s.vertraut()])
+            .await
+            .expect("geprüftes hybrides Manifest");
+        assert_eq!(e[0].name, "Bremen");
+        // Ein Hub, der nur dem Ed25519-Teil vertraut, liest weiter die Hülle format 1.
+        assert!(hole_manifest_von(&client, &url, &[signierer().vertraut()])
+            .await
+            .is_some());
+    }
+
+    /// Akzeptanzkriterium LLH-2655: mit vertrautem Paar gilt keine Hülle format 1, auch wenn sie
+    /// gültig ist, im Pfad der hybriden liegt oder die hybride fehlt.
+    #[tokio::test]
+    async fn mit_paar_wird_format_1_abgelehnt() {
+        let s = hybrid();
+        let alt = serde_json::to_vec(&s.signiere(manifest_text())).unwrap();
+        let client = reqwest::Client::new();
+        let nur_alt = server_mit(vec![("/m.signiert.json", alt.clone())]).await;
+        assert!(
+            hole_manifest_von(&client, &format!("{nur_alt}/m.json"), &[s.vertraut()])
+                .await
+                .is_none()
+        );
+        let untergeschoben = server_mit(vec![("/m.hybrid.json", alt)]).await;
+        assert!(hole_manifest_von(
+            &client,
+            &format!("{untergeschoben}/m.json"),
+            &[s.vertraut()]
+        )
+        .await
+        .is_none());
     }
 
     #[test]

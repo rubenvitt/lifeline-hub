@@ -589,9 +589,11 @@ pub struct Config {
     pub offline_katalog_manifest_url: Option<String>,
 
     /// Zusätzliche öffentliche Schlüssel (Base64url, kommagetrennt), denen der Hub beim signierten
-    /// Manifest des Offline-Katalogs vertraut (LLH-2203, ADR-0121), etwa für einen eigenen
-    /// karten-service. Die Schlüssel des Projekts sind einkompiliert. Vertraut der Hub einem
-    /// Schlüssel, gilt nur noch ein signiertes Manifest.
+    /// Manifest des Offline-Katalogs vertraut (LLH-2203, LLH-2655, ADR-0194), etwa für einen
+    /// eigenen karten-service. Die Schlüssel des Projekts sind einkompiliert. Vertraut der Hub
+    /// einem Schlüssel, gilt nur noch ein signiertes Manifest, und einem hybriden Paar
+    /// (`h1.<ed25519>.<ml-dsa-65>`, wie `karten-service schluessel-erzeugen` es ausgibt), nur
+    /// noch die hybride Hülle.
     #[arg(
         long,
         env = "LIFELINE_OFFLINE_KATALOG_SCHLUESSEL",
