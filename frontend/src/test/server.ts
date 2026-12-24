@@ -182,6 +182,11 @@ export const server = setupServer(
    */
   http.get('/api/incident-templates', () => HttpResponse.json([])),
   /**
+   * Einsatzvorschläge aus Alarmmeldungen (LLH-1192) — keiner als Default. „Einsätze“ fragt sie für
+   * Anlegeberechtigte ab; Tests mit Vorschlägen überschreiben per `server.use()`.
+   */
+  http.get('/api/incident-suggestions', () => HttpResponse.json({ items: [] })),
+  /**
    * Stand der Lagebesprechung (LLH-1111) — noch keine abgehalten als Default, der echte Zustand
    * eines neuen Einsatzes. ETB und Lagemeldungen fragen ihn für „Seit letzter Lagebesprechung“
    * beim Mount ab; ohne Handler scheiterte der Abruf an der Leitung und die Seite stünde kurz auf

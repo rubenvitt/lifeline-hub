@@ -2,10 +2,10 @@ import { IconOrtsmarke, IconPlus } from '../icons';
 import { Alert, AutoComplete, Button, Form, Input, theme } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { Link, useLinkClickHandler, useNavigate } from 'react-router';
+import { Link, useLinkClickHandler, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { angehaltenOhneStand } from '../api/abrufZustand';
-import type { Einsatzart, EinsatzAnzeige } from '../api/types';
+import type { Einsatzart, EinsatzAnzeige, Einsatzvorschlag } from '../api/types';
 import { legeEinsatzAn, listeEinsaetze } from '../api/einsaetze';
 import { sucheOrtInOrg } from '../api/ortSuche';
 import { Ortsfeld, type OrtsfeldWert } from '../anzeige/Ortsfeld';
@@ -27,7 +27,7 @@ import {
 import { mitVorgabe, vorlageVorgabe } from '../components/vorgabeText';
 import { OrgAnzeigeProvider, useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { ZeitpunktEingabe } from '../anzeige/ZeitpunktEingabe';
-import { alsBackendZeit } from '../anzeige/zeitEingabe';
+import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
 import { serverJetzt } from '../offline/serveruhr';
 import { EINSATZ_ROLLE_LABELS } from '../einsatz/einsatzRolle';
 import { EINSATZART_LABELS, EINSATZART_OPTIONEN, isUebung } from '../einsatz/einsatzart';
@@ -78,6 +78,10 @@ import { useAdressSuche } from '../routing/useAdressWert';
 import { pflicht } from '../components/pflichtRegel';
 import { ereignisZukunft } from '../components/ungewoehnlich';
 import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
+import EinsatzvorschlagBand from '../einsatzvorschlag/EinsatzvorschlagBand';
+import EinsatzvorschlagAnsicht from '../einsatzvorschlag/EinsatzvorschlagAnsicht';
+import { bezeichnungAus, quelleText } from '../einsatzvorschlag/einsatzvorschlagText';
+import { ApiError } from '../api/client';
 
 /** Werte des Anlegedialogs (`begonnen_at` als Zeitpunkt aus der `ZeitpunktEingabe`). */
 interface AnlegeWerte {
@@ -89,6 +93,37 @@ interface AnlegeWerte {
   einsatzort?: OrtsfeldWert;
   /** Personen, die gleich mit aufgenommen werden (LLH-1820); fehlt, solange niemand gewählt ist. */
   mitglieder?: AnlageMitglied[];
+}
+
+/**
+ * Vorbelegung des Anlegedialogs aus einem Einsatzvorschlag (LLH-1192, Design-Doc D7): Bezeichnung
+ * aus Stichwort und Ort, Alarmzeit des Absenders, Einsatzort samt Koordinate. Ein Probealarm wird
+ * eine Übung. Alles bleibt änderbar; Leitstellennummer und Meldung trägt der Server beim Annehmen.
+ */
+function vorbelegungAus(v: Einsatzvorschlag): Partial<AnlegeWerte> {
+  const ort = v.ort_zeile?.trim();
+  return {
+    bezeichnung: bezeichnungAus(v),
+    stichwort: v.stichwort ?? undefined,
+    einsatzart: v.is_test ? 'uebung' : START_EINSATZART,
+    begonnen_at: alsZeitpunkt(v.alarmiert_at) ?? serverJetzt(),
+    einsatzort: ort
+      ? {
+          text: ort,
+          koordinate: v.lat != null && v.lon != null ? { lat: v.lat, lon: v.lon } : null,
+        }
+      : undefined,
+  };
+}
+
+/** Ruft `beim` einmal, sobald der Dialoginhalt (und damit das Formular) eingehängt ist. */
+function BeimEinhaengen({ beim }: { beim: () => void }) {
+  const ref = useRef(beim);
+  ref.current = beim;
+  useEffect(() => {
+    ref.current();
+  }, []);
+  return null;
 }
 
 /** Einsatzart, mit der der Anlegedialog öffnet; auch die Vorbelegung ohne Vorlage. */
@@ -223,6 +258,21 @@ function EinsaetzeInhalt() {
   const [stichwortText, setStichwortText] = useState('');
   const einsatzartVonHand = useRef(false);
   const vorlageFeldId = useId();
+  // Der Einsatzvorschlag, den der offene Anlegedialog annimmt (LLH-1192); ohne: ein freier Einsatz.
+  const [annahme, setAnnahme] = useState<Einsatzvorschlag | null>(null);
+  // Leseansicht eines Vorschlags in der Adresse (`?vorschlag=<id>`, Deeplink des Hinweises).
+  const [adresse, setAdresse] = useSearchParams();
+  const ansichtId = Number(adresse.get('vorschlag')) || null;
+  const setzeAnsicht = (id: number | null) =>
+    setAdresse(
+      (alt) => {
+        const neu = new URLSearchParams(alt);
+        if (id == null) neu.delete('vorschlag');
+        else neu.set('vorschlag', String(id));
+        return neu;
+      },
+      { replace: id == null },
+    );
 
   const darfAnlegen = darfVerwaltung(benutzer);
 
@@ -343,8 +393,37 @@ function EinsaetzeInhalt() {
     }
   }
 
+  /** „Einsatz anlegen“ am Einsatzvorschlag: derselbe Dialog, vorbelegt. */
+  function annehmen(v: Einsatzvorschlag) {
+    anlegen.reset();
+    setAnnahme(v);
+    // Ein Probealarm bleibt eine Übung, auch wenn das Stichwort eine Vorlage wählt.
+    einsatzartVonHand.current = v.is_test;
+    setzeAnsicht(null);
+    setDialogOffen(true);
+  }
+
+  // Das Stichwort des Vorschlags wählt seine Vorlage wie getippt (LLH-1816), sobald die Vorlagen
+  // da sind; einmal je Vorschlag, danach gilt die Hand.
+  const vorlageFuerAnnahme = useRef<number | null>(null);
+  useEffect(() => {
+    if (!dialogOffen || annahme == null || vorlagen.length === 0) return;
+    if (vorlageFuerAnnahme.current === annahme.id) return;
+    vorlageFuerAnnahme.current = annahme.id;
+    setzeVorlage(
+      wahlNachStichwort(
+        vorlageWahl,
+        annahme.stichwort ?? undefined,
+        stichwortVorschlaege,
+        vorlagen,
+      ),
+    );
+  });
+
   function dialogSchliessen() {
     setDialogOffen(false);
+    setAnnahme(null);
+    vorlageFuerAnnahme.current = null;
     setMitgliederOffen(false);
     setVorlageWahl(OHNE_VORLAGE);
     setStichwortText('');
@@ -352,7 +431,15 @@ function EinsaetzeInhalt() {
   }
 
   const anlegen = useMutation({
-    mutationFn: ({ werte, vorlageId }: { werte: AnlegeWerte; vorlageId: number | null }) =>
+    mutationFn: ({
+      werte,
+      vorlageId,
+      vorschlagId,
+    }: {
+      werte: AnlegeWerte;
+      vorlageId: number | null;
+      vorschlagId: number | null;
+    }) =>
       legeEinsatzAn({
         bezeichnung: werte.bezeichnung,
         stichwort: werte.stichwort,
@@ -372,10 +459,19 @@ function EinsaetzeInhalt() {
               })),
             }
           : {}),
+        // Nimmt den Vorschlag in derselben Transaktion an (LLH-1192).
+        ...(vorschlagId != null ? { einsatzvorschlag_id: vorschlagId } : {}),
       }),
-    onSuccess: (neuerEinsatz) => {
+    onSuccess: (neuerEinsatz, { vorschlagId }) => {
       qc.invalidateQueries({ queryKey: globalKeys.einsaetze() });
+      if (vorschlagId != null)
+        void qc.invalidateQueries({ queryKey: globalKeys.einsatzvorschlaege() });
       navigate(einsatzPfad(neuerEinsatz.id));
+    },
+    // Der Vorschlag ist inzwischen entschieden oder abgelaufen: das Band holt den Stand.
+    onError: (e, { vorschlagId }) => {
+      if (vorschlagId != null && e instanceof ApiError && e.status === 409)
+        void qc.invalidateQueries({ queryKey: globalKeys.einsatzvorschlaege() });
     },
     // Kein `onError`-Toast (LFH-966): der Grund steht im Dialog, bis zum nächsten Absenden.
   });
@@ -624,6 +720,12 @@ function EinsaetzeInhalt() {
             </div>
           )}
 
+          {/* Über den Kacheln, außerhalb der Zuflussschleuse: ein neuer Alarm soll sofort stehen
+              (LLH-1192, Ruben 24.12.2026). Ohne Anlegerecht gibt es keine Vorschläge. */}
+          {!isPending && darfAnlegen && (
+            <EinsatzvorschlagBand aktive={aktive} onAnnehmen={annehmen} onAnsehen={setzeAnsicht} />
+          )}
+
           <div ref={bereichRef} data-lfh="einsaetze-bereich" {...zuflussBereich}>
             {!isPending && sucheZeigen && (
               <div style={{ marginBottom: token.margin, maxWidth: flaeche.kachelMin * 2 }}>
@@ -732,7 +834,11 @@ function EinsaetzeInhalt() {
         laeuft={anlegen.isPending}
         initialValues={{ einsatzart: START_EINSATZART, begonnen_at: serverJetzt() }}
         onErfassen={async (w) => {
-          await anlegen.mutateAsync({ werte: w, vorlageId: vorlageWahl.vorlageId });
+          await anlegen.mutateAsync({
+            werte: w,
+            vorlageId: vorlageWahl.vorlageId,
+            vorschlagId: annahme?.id ?? null,
+          });
         }}
         onPruefungGescheitert={(felder) => {
           // Ein Fehler im eingeklappten Teil bliebe sonst unsichtbar (LFH-974).
@@ -748,6 +854,28 @@ function EinsaetzeInhalt() {
           dialogSchliessen();
         }}
       >
+        {annahme && (
+          // Die Vorbelegung kommt nach dem Einhängen, nicht über `initialValues`: Die Hülle setzt
+          // beim Schließen auf die Startwerte zurück, und der Speicher von rc-field-form gewönne
+          // beim nächsten Öffnen gegen neue (vgl. `ErfassungsModal`). Mit festen Startwerten
+          // trägt „Neuer Einsatz“ nach einem Vorschlag nichts von ihm.
+          <BeimEinhaengen
+            key={annahme.id}
+            beim={() => form.setFieldsValue(vorbelegungAus(annahme))}
+          />
+        )}
+        {annahme && (
+          <div data-lfh="anlage-aus-vorschlag" style={{ marginBlockEnd: token.margin }}>
+            <Alert
+              type="info"
+              showIcon
+              title={`Aus Einsatzvorschlag · ${quelleText(annahme)}`}
+              description={
+                annahme.einsatznummer ? `Einsatznummer ${annahme.einsatznummer}` : undefined
+              }
+            />
+          </div>
+        )}
         {vorlagen.length > 0 && (
           <Feld
             label="Vorlage"
@@ -817,6 +945,14 @@ function EinsaetzeInhalt() {
           fallback="Einsatz konnte nicht angelegt werden"
         />
       </ErfassungsModal>
+
+      {darfAnlegen && (
+        <EinsatzvorschlagAnsicht
+          id={ansichtId}
+          onClose={() => setzeAnsicht(null)}
+          onAnnehmen={annehmen}
+        />
+      )}
     </EinsatzSeite>
   );
 }
