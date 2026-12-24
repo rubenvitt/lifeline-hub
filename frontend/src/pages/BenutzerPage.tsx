@@ -1,4 +1,4 @@
-import { Alert, App, Button, Collapse, Form, Input, Modal, Typography } from 'antd';
+import { Alert, App, Button, Collapse, Form, Input, Modal, Switch, Typography } from 'antd';
 import KatalogTabelle, {
   KENNUNG_SCHMAL_BREITE,
   type KatalogSpalte,
@@ -79,6 +79,8 @@ type ZeilenAktion = 'bearbeiten' | 'anmeldungen' | 'passkeys' | 'zweitfaktor' | 
 const AKTIONEN_BREITE = 80;
 
 const ORG_ROLLEN = rollenOptionen(ORG_ROLLE);
+
+const NEUE_OBERFLAECHE_FELD = 'Neue Oberfläche in Übungen';
 
 /**
  * Warnung vor dem Deaktivieren oder Herabstufen des letzten Schlüsselhalters (LLH-1605): die
@@ -218,6 +220,14 @@ export default function BenutzerPage() {
   // angezeigte Passwort. Nur die Liste neu laden: die Antwort gehört in keinen Cache.
   const einmalpasswort = useMutation({
     mutationFn: (id: number) => vergibEinmalpasswort(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: globalKeys.benutzer() }),
+  });
+
+  // Der Schalter für die neue Oberfläche wirkt sofort und steht neben dem Formular: er schreibt nur
+  // dieses Feld und bleibt deshalb auch beim Konto vom Hub bedienbar.
+  const neueOberflaeche = useMutation({
+    mutationFn: ({ id, an }: { id: number; an: boolean }) =>
+      bearbeiteBenutzer(id, { neue_oberflaeche: an }),
     onSuccess: () => qc.invalidateQueries({ queryKey: globalKeys.benutzer() }),
   });
 
@@ -367,6 +377,7 @@ export default function BenutzerPage() {
       if (aktion === 'bearbeiten') {
         bearbeiten.reset();
         einmalpasswort.reset();
+        neueOberflaeche.reset();
         setZuBearbeiten(b);
       } else if (aktion === 'anmeldungen') setAnmeldungenVon(b);
       else if (aktion === 'passkeys') setPasskeysVon(b);
@@ -636,7 +647,7 @@ export default function BenutzerPage() {
         // schlösse der Dialog vorher, ginge das schon gesetzte Passwort verloren. Die Fehler
         // stehen an ihren eigenen Stellen, deshalb hier keiner.
         speicherung={{
-          isPending: bearbeiten.isPending || einmalpasswort.isPending,
+          isPending: bearbeiten.isPending || einmalpasswort.isPending || neueOberflaeche.isPending,
           error: null,
           reset: () => {},
         }}
@@ -698,6 +709,20 @@ export default function BenutzerPage() {
           )}
         {/* Auch eine abgelehnte Herabstufung des letzten Admins steht hier (LFH-966). */}
         <SpeicherFehler fehler={bearbeiten.error} />
+        {zuBearbeiten && (
+          <Feld label={NEUE_OBERFLAECHE_FELD} extra="Echte Einsätze bleiben unverändert.">
+            <Switch
+              aria-label={NEUE_OBERFLAECHE_FELD}
+              // Aus der Liste, nicht aus `zuBearbeiten`: das ist der Stand beim Öffnen.
+              checked={
+                benutzerListe.find((b) => b.id === zuBearbeiten.id)?.neue_oberflaeche ?? false
+              }
+              loading={neueOberflaeche.isPending}
+              onChange={(an) => neueOberflaeche.mutate({ id: zuBearbeiten.id, an })}
+            />
+          </Feld>
+        )}
+        <SpeicherFehler fehler={neueOberflaeche.error} />
         {/* Passwort vergessen (LFH-1121): eine eigene Aktion neben dem Formular, kein Feld. */}
         {zuBearbeiten && (
           <Feld label="Passwort">

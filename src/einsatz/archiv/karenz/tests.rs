@@ -257,7 +257,7 @@ async fn hinweis_einsatz_archiviert_an_die_admins_bis_zum_download() {
         .unwrap();
     let benutzer: crate::auth::Benutzer = sqlx::query_as(
         "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-            aktiv, erstellt_at FROM benutzer WHERE id = ?",
+            aktiv, erstellt_at, neue_oberflaeche FROM benutzer WHERE id = ?",
     )
     .bind(admin)
     .fetch_one(&pool)

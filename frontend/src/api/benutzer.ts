@@ -42,6 +42,8 @@ export interface PatchBenutzer {
   system_rolle?: SystemRolle;
   org_rolle?: OrgRolle;
   aktiv?: boolean;
+  /** Vormerkung für die neue Oberfläche in Übungen; gilt nur auf dieser Instanz. */
+  neue_oberflaeche?: boolean;
 }
 
 export function bearbeiteBenutzer(id: number, patch: PatchBenutzer): Promise<BenutzerAnzeige> {

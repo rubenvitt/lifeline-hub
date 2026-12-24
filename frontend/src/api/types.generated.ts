@@ -1888,6 +1888,11 @@ export interface components {
              */
             ist_demo: boolean;
             /**
+             * @description `true`, wenn die Verwaltung das Konto für die neue Oberfläche in Übungen vorgemerkt hat.
+             *     Gilt nur auf dieser Instanz.
+             */
+            neue_oberflaeche: boolean;
+            /**
              * Format: int64
              * @description Organisation des Benutzers (LFH-753): der Client spiegelt damit Rechte, die an der
              *     Einsatz-Org hängen (Frist nur für den Admin der Einsatz-Org).

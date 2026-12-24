@@ -1935,3 +1935,92 @@ describe('BenutzerPage und Stammdaten-Verteilung (LLH-1493)', () => {
     });
   });
 });
+
+describe('Schalter „Neue Oberfläche in Übungen“', () => {
+  const NAME = 'Neue Oberfläche in Übungen';
+
+  /** Server mit „Eva“ (Id 2); hält jeden PATCH-Rumpf fest und führt den Schalter nach. */
+  function evaServer(gesendet: unknown[], antwort?: () => HttpResponse<Record<string, unknown>>) {
+    let an = false;
+    const eva = () =>
+      benutzer({
+        id: 2,
+        anzeigename: 'Eva',
+        benutzername: 'eva',
+        system_rolle: 'keiner',
+        neue_oberflaeche: an,
+      });
+    server.use(
+      meHandler(benutzer()),
+      http.get('/api/users', () => HttpResponse.json([benutzer(), eva()])),
+      http.patch('/api/users/2', async ({ request }) => {
+        const rumpf = (await request.json()) as { neue_oberflaeche?: boolean };
+        gesendet.push(rumpf);
+        if (antwort) return antwort();
+        an = rumpf.neue_oberflaeche ?? an;
+        return HttpResponse.json(eva());
+      }),
+    );
+  }
+
+  const seite = () =>
+    renderMitProviders(
+      <Routes>
+        <Route path="/admin/benutzer" element={<BenutzerPage />} />
+      </Routes>,
+      { route: '/admin/benutzer' },
+    );
+
+  async function oeffneDialog(anzeigename = 'Eva') {
+    await waehle(anzeigename, 'Bearbeiten');
+    return screen.findByRole('dialog', { name: 'Benutzer bearbeiten' });
+  }
+
+  it('schreibt genau dieses Feld, sofort und ohne „Speichern“', async () => {
+    const gesendet: unknown[] = [];
+    evaServer(gesendet);
+    seite();
+    const dialog = await oeffneDialog();
+    const schalter = within(dialog).getByRole('switch', { name: NAME });
+    expect(schalter).not.toBeChecked();
+
+    await userEvent.click(schalter);
+    await waitFor(() => expect(schalter).toBeChecked());
+    await userEvent.click(schalter);
+    await waitFor(() => expect(schalter).not.toBeChecked());
+
+    expect(gesendet).toEqual([{ neue_oberflaeche: true }, { neue_oberflaeche: false }]);
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it('eine Ablehnung steht im Dialog, der Schalter bleibt aus', async () => {
+    evaServer([], () => HttpResponse.json({ error: 'Gerade nicht möglich' }, { status: 409 }));
+    seite();
+    const dialog = await oeffneDialog();
+    const schalter = within(dialog).getByRole('switch', { name: NAME });
+    await userEvent.click(schalter);
+    expect(await within(dialog).findByText('Gerade nicht möglich')).toBeInTheDocument();
+    expect(schalter).not.toBeChecked();
+  });
+
+  it('bleibt beim Konto vom Hub bedienbar: der Wert gehört dieser Instanz', async () => {
+    const gesendet: unknown[] = [];
+    evaServer(gesendet);
+    server.use(
+      http.get('/api/instance/master-data/origin', () =>
+        HttpResponse.json({
+          quelle: 'Hub DRK Landesverband',
+          vom_hub: { konto: ['2'] },
+          admins_ohne_passkey: [],
+        }),
+      ),
+    );
+    seite();
+    const dialog = await oeffneDialog();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeDisabled(),
+    );
+    await userEvent.click(within(dialog).getByRole('switch', { name: NAME }));
+    await waitFor(() => expect(gesendet).toEqual([{ neue_oberflaeche: true }]));
+  });
+});

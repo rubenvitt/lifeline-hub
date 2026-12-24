@@ -98,7 +98,7 @@ pub(crate) async fn anmelden_mit_schranken(
     schranken: &Schranken,
 ) -> Result<Benutzer, AppError> {
     let benutzer = sqlx::query_as::<_, Benutzer>(
-        "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at \
+        "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, aktiv, erstellt_at, neue_oberflaeche \
          FROM benutzer WHERE benutzername = ? COLLATE NOCASE AND aktiv = 1",
     )
     .bind(benutzername)

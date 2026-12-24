@@ -107,6 +107,9 @@ pub struct Benutzer {
     pub org_rolle: OrgRolle,
     pub aktiv: bool,
     pub erstellt_at: String,
+    /// Schalter „Neue Oberfläche in Übungen“. Ohne Vorgabe beim Lesen: jede Abfrage für
+    /// [`Benutzer`] liest die Spalte mit, sonst meldete eine Anmeldung still `false`.
+    pub neue_oberflaeche: bool,
     /// Feste Kennung des Kontos (LLH-2378, ADR-0179), aus ihr und der Instanzkennung entsteht die
     /// Speicherkennung je Konto. Nur die Anmeldung (`session::sitzung_aus_token`) liest sie mit;
     /// andere Abfragen lassen die Spalte weg und bekommen `None`.
@@ -222,6 +225,7 @@ impl Benutzer {
             passwort_gesetzt: self.passwort_hash != PASSWORT_HASH_SSO_ONLY,
             passkey_anzahl,
             ist_demo: false,
+            neue_oberflaeche: self.neue_oberflaeche,
         }
     }
 }
@@ -258,6 +262,9 @@ pub struct BenutzerAnzeige {
     /// `true` für ein Übungskonto aus dem Demo-Import (LLH-2316); die Verwaltung zeigt die
     /// Demo-Marke. Gefüllt nur aus der Benutzerliste der Verwaltung, sonst `false`.
     pub ist_demo: bool,
+    /// `true`, wenn die Verwaltung das Konto für die neue Oberfläche in Übungen vorgemerkt hat.
+    /// Gilt nur auf dieser Instanz.
+    pub neue_oberflaeche: bool,
 }
 
 #[cfg(test)]
@@ -284,6 +291,7 @@ mod tests {
             org_rolle: OrgRolle::parse(org_rolle).unwrap(),
             aktiv: true,
             erstellt_at: "2026-05-23".into(),
+            neue_oberflaeche: false,
             konto_kennung: None,
         }
     }

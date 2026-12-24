@@ -301,7 +301,7 @@ async fn eingespielt_schreibgeschuetzt_mit_platzhaltern_und_nach_7_tagen_weg() {
     );
     let admin: crate::auth::Benutzer = sqlx::query_as(
         "SELECT id, org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-         aktiv, erstellt_at FROM benutzer WHERE id = ?",
+         aktiv, erstellt_at, neue_oberflaeche FROM benutzer WHERE id = ?",
     )
     .bind(leit)
     .fetch_one(&pool)

@@ -4812,7 +4812,8 @@
           "totp_aktiviert",
           "passwort_gesetzt",
           "passkey_anzahl",
-          "ist_demo"
+          "ist_demo",
+          "neue_oberflaeche"
         ],
         "properties": {
           "aktiv": {
@@ -4834,6 +4835,10 @@
           "ist_demo": {
             "type": "boolean",
             "description": "`true` für ein Übungskonto aus dem Demo-Import (LLH-2316); die Verwaltung zeigt die\nDemo-Marke. Gefüllt nur aus der Benutzerliste der Verwaltung, sonst `false`."
+          },
+          "neue_oberflaeche": {
+            "type": "boolean",
+            "description": "`true`, wenn die Verwaltung das Konto für die neue Oberfläche in Übungen vorgemerkt hat.\nGilt nur auf dieser Instanz."
           },
           "org_id": {
             "type": "integer",

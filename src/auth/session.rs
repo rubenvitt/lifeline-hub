@@ -663,7 +663,7 @@ pub(crate) async fn sitzung_aus_token(
     let token_hash = hash_token(token);
     let zeile = sqlx::query_as::<_, Zeile>(
         "SELECT b.id, b.org_id, b.anzeigename, b.benutzername, b.passwort_hash, \
-                b.system_rolle, b.org_rolle, b.aktiv, b.erstellt_at, b.konto_kennung, \
+                b.system_rolle, b.org_rolle, b.aktiv, b.erstellt_at, b.neue_oberflaeche, b.konto_kennung, \
                 s.kopplung_id, s.kennung, \
                 COALESCE(s.zuletzt_gesehen_at < datetime('now', ?), 1) AS gesehen_veraltet \
          FROM session s \
@@ -796,7 +796,7 @@ impl FromRequestParts<AppState> for CurrentUser {
         {
             let benutzer = sqlx::query_as::<_, Benutzer>(
                 "SELECT b.id, b.org_id, b.anzeigename, b.benutzername, b.passwort_hash, \
-                        b.system_rolle, b.org_rolle, b.aktiv, b.erstellt_at, b.konto_kennung \
+                        b.system_rolle, b.org_rolle, b.aktiv, b.erstellt_at, b.neue_oberflaeche, b.konto_kennung \
                  FROM benutzer b WHERE b.id = ? AND b.aktiv = 1",
             )
             .bind(akteur.benutzer_id())

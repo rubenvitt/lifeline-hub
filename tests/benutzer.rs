@@ -1473,3 +1473,199 @@ async fn rollenaenderung_in_der_verwaltung_hebt_die_vergabe_am_server_auf() {
     assert_eq!(v["system_rolle"], "keiner", "{v}");
     assert_eq!(markiert().await, 0);
 }
+
+// --- Schalter „Neue Oberfläche“ je Benutzer (Lebenslinie, Etappen 1 und 2) ---
+
+/// Legt „erika“ an und hebt den Änderungszwang auf; liefert ihre Id.
+async fn erika_anlegen(app: &axum::Router, admin: &str) -> i64 {
+    let (status, angelegt) = anfrage(
+        app,
+        "POST",
+        "/api/users",
+        admin,
+        Some(r#"{"benutzername":"erika","anzeigename":"Erika","passwort":"erikapw123"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{angelegt}");
+    assert_eq!(angelegt["neue_oberflaeche"], false, "anlegen: {angelegt}");
+    common::zwang_aufheben("erika").await;
+    angelegt["id"].as_i64().unwrap()
+}
+
+#[tokio::test]
+async fn neue_oberflaeche_ist_ohne_zutun_aus() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    erika_anlegen(&app, &admin).await;
+
+    let (_, me) = anfrage(&app, "GET", "/api/auth/me", &admin, None).await;
+    assert_eq!(me["neue_oberflaeche"], false, "me: {me}");
+    let (_, liste) = anfrage(&app, "GET", "/api/users", &admin, None).await;
+    for b in liste.as_array().unwrap() {
+        assert_eq!(b["neue_oberflaeche"], false, "liste: {b}");
+    }
+}
+
+#[tokio::test]
+async fn admin_setzt_neue_oberflaeche_und_die_person_sieht_sie() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let id = erika_anlegen(&app, &admin).await;
+    let pfad = format!("/api/users/{id}");
+
+    let (status, geaendert) = anfrage(
+        &app,
+        "PATCH",
+        &pfad,
+        &admin,
+        Some(r#"{"neue_oberflaeche":true}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{geaendert}");
+    assert_eq!(geaendert["neue_oberflaeche"], true);
+    assert_eq!(geaendert["anzeigename"], "Erika");
+
+    let erika = login_cookie(&app, "erika", "erikapw123").await;
+    let (_, me) = anfrage(&app, "GET", "/api/auth/me", &erika, None).await;
+    assert_eq!(me["neue_oberflaeche"], true, "me: {me}");
+
+    // Eine Änderung ohne das Feld lässt den Schalter stehen.
+    let (_, umbenannt) = anfrage(
+        &app,
+        "PATCH",
+        &pfad,
+        &admin,
+        Some(r#"{"anzeigename":"Erika E."}"#),
+    )
+    .await;
+    assert_eq!(umbenannt["neue_oberflaeche"], true, "{umbenannt}");
+
+    let (_, aus) = anfrage(
+        &app,
+        "PATCH",
+        &pfad,
+        &admin,
+        Some(r#"{"neue_oberflaeche":false}"#),
+    )
+    .await;
+    assert_eq!(aus["neue_oberflaeche"], false, "{aus}");
+}
+
+#[tokio::test]
+async fn neue_oberflaeche_setzt_nur_ein_admin() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let id = erika_anlegen(&app, &admin).await;
+    let erika = login_cookie(&app, "erika", "erikapw123").await;
+
+    let (status, antwort) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/users/{id}"),
+        &erika,
+        Some(r#"{"neue_oberflaeche":true}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{antwort}");
+}
+
+/// Der Wert bleibt auf dieser Instanz: die Stammdaten-Lieferung führt das Feld nicht, und das
+/// Umschalten erzeugt keine neue Änderung im Log.
+#[tokio::test]
+async fn neue_oberflaeche_reist_nicht_in_den_stammdaten_mit() {
+    use lifeline_hub::instanz::stammdaten::liefern::{nachlieferung, Budget, Empfaenger};
+    use lifeline_hub::instanz::stammdaten::StammdatenArt;
+
+    let (app, pool) = setup_mit_pool().await;
+    lifeline_hub::instanz::identitaet::load_or_create(&pool)
+        .await
+        .unwrap();
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let id = erika_anlegen(&app, &admin).await;
+    let org: i64 = sqlx::query_scalar("SELECT org_id FROM benutzer WHERE id = ?")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let stand = || async {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COALESCE(MAX(stand), 0) FROM stammdaten_aenderung WHERE art = 'konto'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    };
+    let vorher = stand().await;
+
+    let (status, _) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/users/{id}"),
+        &admin,
+        Some(r#"{"neue_oberflaeche":true}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(stand().await, vorher, "keine Änderung an die Gegenseite");
+
+    let mut conn = pool.acquire().await.unwrap();
+    let lieferung = nachlieferung(
+        &mut conn,
+        org,
+        0,
+        &mut Budget::neu(1 << 20),
+        &StammdatenArt::ALLE.into_iter().collect(),
+        &Empfaenger {
+            kopplung_org_id: 0,
+            age: None,
+            datentraeger_bestaetigt: false,
+        },
+    )
+    .await
+    .unwrap();
+    let json = serde_json::to_string(&lieferung.zeilen).unwrap();
+    assert!(json.contains("erika"), "das Konto selbst reist mit: {json}");
+    assert!(!json.contains("neue_oberflaeche"), "{json}");
+}
+
+/// Name und Rollen eines Kontos vom Hub führt der Hub; der Schalter gehört dieser Instanz.
+#[tokio::test]
+async fn neue_oberflaeche_geht_auch_beim_konto_vom_hub() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let id = erika_anlegen(&app, &admin).await;
+    konto_vom_hub(&pool, id).await;
+
+    let (status, geaendert) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/users/{id}"),
+        &admin,
+        Some(r#"{"neue_oberflaeche":true}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{geaendert}");
+    assert_eq!(geaendert["neue_oberflaeche"], true);
+}
+
+/// Markiert ein Konto wie nach einer Übernahme vom Hub; die Kopplung selbst braucht der Test nicht.
+async fn konto_vom_hub(pool: &sqlx::SqlitePool, id: i64) {
+    let mut conn = pool.acquire().await.unwrap();
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO stammdaten_herkunft \
+         (kopplung_org_id, org_id, art, fremder_schluessel, lokaler_schluessel) \
+         SELECT 7, org_id, 'konto', '4', CAST(id AS TEXT) FROM benutzer WHERE id = ?",
+    )
+    .bind(id)
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+}

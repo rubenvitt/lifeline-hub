@@ -245,10 +245,10 @@ vorhandene `feld_cas`. Ohne Angabe kein Vergleich (ältere Clients). `status_set
 Wire-Feld `neue_oberflaeche: bool` in Anzeige und Patch, dadurch auch in `GET /api/auth/me`.
 Der Wert bleibt auf dieser Instanz und reist nicht in den Stammdaten mit.
 
-- [ ] Tests in `buendel_zugang`: Vorgabe `false`; Admin setzt `true`, `/me` der Person zeigt es; ohne
+- [x] Tests in `buendel_zugang`: Vorgabe `false`; Admin setzt `true`, `/me` der Person zeigt es; ohne
   Adminrecht 403; Stammdaten-Export enthält das Feld nicht. `BenutzerPage`: Schalter „Neue Oberfläche in
   Übungen“ schreibt genau dieses Feld.
-- [ ] Rot, umsetzen, grün, `scripts/check-migrationen.sh`, Typ-Codegen, Kapitel und Bild, Commit.
+- [x] Rot, umsetzen, grün, `scripts/check-migrationen.sh`, Typ-Codegen, Kapitel und Bild, Commit.
 
 ### Aufgabe 8: „Ich übernehme das“
 

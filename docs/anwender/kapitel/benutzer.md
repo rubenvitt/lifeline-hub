@@ -40,6 +40,15 @@ Für System-Admins:
 
 Der Benutzername lässt sich nicht ändern.
 
+### Die neue Oberfläche in Übungen vormerken
+
+Für System-Admins:
+
+1. Unter „Benutzer“ im Aktionsmenü der Zeile der Person „Bearbeiten“ wählen.
+2. Im Dialog „Benutzer bearbeiten“ den Schalter „Neue Oberfläche in Übungen“ ein- oder
+   ausschalten. Er wirkt sofort, ohne „Speichern“.
+3. Den Dialog schließen.
+
 ### Ein Einmalpasswort vergeben
 
 Hat eine Person ihr Passwort vergessen:
@@ -231,10 +240,16 @@ wird. Ein Name, den niemand hier eintippt, wird dagegen auf seine ersten 200 Zei
 Bezieht die Organisation ihre Stammdaten aus einer Kopplung (siehe
 [Instanzkopplung](instanzkopplung.md)), trägt jedes Konto „vom Hub“ oder „nur hier“. Bei einem
 Konto vom Hub sind Name, Rollen, Deaktivieren und Reaktivieren gesperrt („Wird am Hub
-gepflegt“); ein Einmalpasswort für die Anmeldung vor Ort, das Zurücksetzen des zweiten Faktors
-und das Beenden von Anmeldungen gehen weiter. Am Hub zeigt die Liste bei einem System-Admin ohne
+gepflegt“); ein Einmalpasswort für die Anmeldung vor Ort, das Zurücksetzen des zweiten Faktors,
+das Beenden von Anmeldungen und der Schalter „Neue Oberfläche in Übungen“ gehen weiter. Am Hub zeigt die Liste bei einem System-Admin ohne
 Passkey „Für die Anmeldung am ELW zuerst einen Passkey einrichten“: ohne Passkey kommt sein
 Passwort nicht am ELW an.
+
+### Neue Oberfläche in Übungen
+
+Der Schalter merkt ein Konto für die neue Oberfläche vor; an der Oberfläche ändert er zurzeit
+nichts. Vorgabe ist „aus“. Der Wert gehört dieser Instanz: An gekoppelte Instanzen wird er nicht
+verteilt, und das Zugangsprotokoll führt ihn nicht.
 
 ### Nachvollziehbarkeit
 
