@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { describe, expect, test, vi } from 'vitest';
+import { StrictMode, useState } from 'react';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
 import { Akte } from './Akte';
 import { Angabe } from './Angabe';
 import { Taste } from './Taste';
@@ -30,6 +31,8 @@ function Probe() {
   );
 }
 
+beforeAll(() => applyLebenslinieCss('Taste', 'Akte'));
+
 const taste = (name: string) => screen.getByRole('button', { name });
 const akte = (name: string) => screen.queryByRole('complementary', { name });
 
@@ -43,6 +46,50 @@ describe('Akte', () => {
     await userEvent.keyboard('{Escape}');
     expect(akte('San-Zug')).toBeNull();
     expect(taste('San-Zug')).toHaveFocus();
+  });
+
+  test('auch im StrictMode, der den Effekt beim Öffnen zweimal laufen lässt', async () => {
+    render(
+      <StrictMode>
+        <Probe />
+      </StrictMode>,
+    );
+    await userEvent.click(taste('San-Zug'));
+    expect(akte('San-Zug')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(taste('San-Zug')).toHaveFocus();
+  });
+
+  test('gefüllt ist nur die begonnene Eingabe, Gesperrtes bekommt nie eine Fläche', () => {
+    const seite = (inhalt: string | undefined, fuss: string | undefined) => (
+      <LebenslinieWurzel>
+        <Akte
+          titel="San-Zug"
+          kopf={null}
+          onSchliessen={vi.fn()}
+          fuss={
+            <Taste haupt gesperrt={fuss} onClick={vi.fn()}>
+              Rückmeldung eintragen
+            </Taste>
+          }
+        >
+          <Taste haupt gesperrt={inhalt} onClick={vi.fn()}>
+            Übernehmen
+          </Taste>
+        </Akte>
+      </LebenslinieWurzel>
+    );
+    const flaechen = () =>
+      ['Übernehmen', 'Rückmeldung eintragen'].map(
+        (name) => getComputedStyle(taste(name)).backgroundColor,
+      );
+    const { rerender } = render(seite(undefined, undefined));
+    const [gefuellt, zurueckgetreten] = flaechen();
+    expect(zurueckgetreten).not.toBe(gefuellt);
+    rerender(seite(undefined, 'Kein Schreibrecht'));
+    expect(flaechen()).toEqual([gefuellt, 'rgba(0, 0, 0, 0)']);
+    rerender(seite('Ohne Verbindung', undefined));
+    expect(flaechen()).toEqual(['rgba(0, 0, 0, 0)', gefuellt]);
   });
 
   test('„Schließen“ tut dasselbe', async () => {

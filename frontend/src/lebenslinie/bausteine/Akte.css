@@ -56,8 +56,12 @@
   border-block-start: 1px solid var(--ll-fuge);
 }
 
-/* Höchstens eine Taste ist gefüllt, und sie folgt der begonnenen Eingabe (Regel 8). */
-.ll-akte:has(> .ll-akte-inhalt .ll-taste-haupt) > .ll-akte-fuss .ll-taste-haupt {
+/* Höchstens eine Taste ist gefüllt, und sie folgt der begonnenen Eingabe (Regel 8). Eine gesperrte
+   zählt auf keiner Seite: Sie hat weder Rahmen noch Fläche (Regel 9). */
+.ll-akte:has(> .ll-akte-inhalt .ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste-haupt)
+  > .ll-akte-fuss
+  .ll-taste-platz:not([data-zustand='gesperrt'])
+  > .ll-taste-haupt {
   border-color: var(--ll-rand);
   background: var(--ll-hoch);
   color: var(--ll-text);

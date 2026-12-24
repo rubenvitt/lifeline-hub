@@ -22,14 +22,17 @@ interface AkteProps {
 export function Akte({ titel, kopf, onSchliessen, children, fuss }: AkteProps) {
   const id = useId();
   const flaeche = useRef<HTMLElement>(null);
+  const ausloeser = useRef<Element | null>(null);
 
   useEffect(() => {
-    const ausloeser = document.activeElement;
+    // Läuft der Effekt ein zweites Mal (StrictMode), steht der Fokus schon in der Akte.
+    if (!flaeche.current?.contains(document.activeElement))
+      ausloeser.current = document.activeElement;
     flaeche.current?.focus();
     return () => {
       // Der Fokus ging mit der Akte verloren. Steht er woanders, arbeitet dort jemand.
-      if (document.activeElement === document.body && ausloeser instanceof HTMLElement)
-        ausloeser.focus();
+      if (document.activeElement === document.body && ausloeser.current instanceof HTMLElement)
+        ausloeser.current.focus();
     };
   }, []);
 
