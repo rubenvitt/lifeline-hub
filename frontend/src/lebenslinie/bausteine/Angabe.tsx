@@ -3,6 +3,7 @@ import { fehlerText } from '../../api/client';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
 import { Feld } from './Feld';
+import { useIsLetzteEingabe } from './letzteEingabe';
 import { Taste } from './Taste';
 import { Wahl } from './Wahl';
 import './Angabe.css';
@@ -75,6 +76,9 @@ export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: Angabe
   // Ein gesperrtes Feld bleibt offen, damit das Getippte bleibt; an einer Wahl ist nichts getippt.
   const offen = eingabe !== null && !(gesperrt && optionen);
   const warOffen = useRef(offen);
+  // Gesperrt lässt sie sich nicht übernehmen; dann gehört die gefüllte Taste einer anderen.
+  const isBegonnen = offen && !optionen && !gesperrt && eingabe.entwurf !== (eingabe.gesehen ?? '');
+  const isLetzte = useIsLetzteEingabe(isBegonnen ? eingabe.entwurf : null);
 
   useLayoutEffect(() => {
     if (offen === warOffen.current) return;
@@ -135,7 +139,6 @@ export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: Angabe
   };
 
   if (offen) {
-    const isChanged = eingabe.entwurf !== (eingabe.gesehen ?? '');
     return (
       <div ref={huelle} className="ll-angabe-offen" onKeyDown={handleEscape}>
         {optionen ? (
@@ -164,7 +167,7 @@ export function Angabe({ name, wert, gesperrt, onUebernehmen, optionen }: Angabe
         <div className="ll-angabe-tasten">
           {!optionen && (
             <Taste
-              haupt={isChanged}
+              haupt={isLetzte}
               gesperrt={gesperrt}
               laeuft={eingabe.laeuft}
               onClick={() => void send(eingabe.entwurf)}

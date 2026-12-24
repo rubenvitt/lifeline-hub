@@ -6,7 +6,8 @@
   grid-template-columns: 35% minmax(0, 1fr);
   align-items: center;
   column-gap: var(--ll-a);
-  border-bottom: 1px solid var(--ll-fuge);
+  padding-block: calc(var(--ll-a) / 2);
+  border-block-end: 1px solid var(--ll-fuge);
 }
 
 .ll-angabe-name {

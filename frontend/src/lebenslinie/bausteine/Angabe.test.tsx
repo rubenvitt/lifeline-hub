@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   setzeUngewoehnlichSperre,
   UNGEWOEHNLICH_SPERRE_MS,
 } from '../../components/ungewoehnlichRiegel';
+import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
 import { Angabe, AngabeKonflikt } from './Angabe';
 
 const ABSCHNITTE = [
@@ -20,6 +21,7 @@ const wert = (name: string | RegExp) => screen.getByRole('button', { name });
 const feld = () => screen.getByRole('textbox', { name: 'Aufgabe' });
 const taste = (name: string) => screen.getByRole('button', { name });
 
+beforeAll(() => applyLebenslinieCss('Angabe', 'Taste'));
 afterEach(() => vi.restoreAllMocks());
 
 describe('Angabe', () => {
@@ -211,5 +213,50 @@ describe('Angabe', () => {
     expect(feld()).toHaveValue('Betreuung Nord');
     expect(taste('Übernehmen')).toHaveAccessibleDescription('Ohne Verbindung');
     expect(uebernehmen).not.toHaveBeenCalled();
+  });
+
+  test('von zwei begonnenen Angaben ist nur die mit der letzten Eingabe gefüllt', async () => {
+    const angaben = (gesperrt?: string) => (
+      <>
+        <Angabe name="Aufgabe" wert="Betreuung" onUebernehmen={speichern()} />
+        <Angabe name="Ort" wert="Halle" gesperrt={gesperrt} onUebernehmen={speichern()} />
+      </>
+    );
+    const { rerender } = render(angaben());
+    const gefuellt = () =>
+      screen
+        .getAllByRole('button', { name: 'Übernehmen' })
+        .map((t) => t.classList.contains('ll-taste-haupt'));
+    await userEvent.click(wert('Aufgabe Betreuung'));
+    await userEvent.type(feld(), ' Nord');
+    await userEvent.click(wert('Ort Halle'));
+    expect(gefuellt()).toEqual([true, false]);
+    const ort = screen.getByRole('textbox', { name: 'Ort' });
+    await userEvent.type(ort, ' 2');
+    expect(gefuellt()).toEqual([false, true]);
+    await userEvent.type(feld(), ' West');
+    expect(gefuellt()).toEqual([true, false]);
+    await userEvent.type(ort, '3');
+    // Gesperrt lässt sie sich nicht übernehmen, die andere schon.
+    rerender(angaben('Ohne Verbindung'));
+    expect(gefuellt()).toEqual([true, false]);
+    rerender(angaben());
+    await userEvent.type(ort, '4');
+    // Wieder wie vorher heißt nicht begonnen; dann zählt die andere.
+    await userEvent.clear(ort);
+    await userEvent.type(ort, 'Halle');
+    expect(gefuellt()).toEqual([true, false]);
+    await userEvent.type(ort, ' 2{Escape}');
+    expect(gefuellt()).toEqual([true]);
+  });
+
+  test('zwei Angaben untereinander halten den Abstand der Hand', () => {
+    render(
+      <LebenslinieWurzel hand="handschuh">
+        <Angabe name="Aufgabe" wert="Betreuung" onUebernehmen={speichern()} />
+      </LebenslinieWurzel>,
+    );
+    const zeile = getComputedStyle(wert('Aufgabe Betreuung').closest('.ll-angabe')!);
+    expect([zeile.paddingTop, zeile.paddingBottom]).toEqual(['8px', '8px']);
   });
 });
