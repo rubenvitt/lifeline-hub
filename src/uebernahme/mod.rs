@@ -84,7 +84,7 @@ pub async fn record_handlung_tx(
     jetzt: &str,
 ) -> Result<(), AppError> {
     repo::touch_tx(conn, einsatz_id, typ, bezug_id, jetzt).await?;
-    crate::benachrichtigung::alarm::settle_tx(conn, einsatz_id, typ, bezug_id, jetzt).await
+    crate::benachrichtigung::alarm::reconcile_tx(conn, einsatz_id, typ, bezug_id, jetzt).await
 }
 
 /// Eine laufende Übernahme. Zeiten im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC).

@@ -5,7 +5,7 @@
 //! quittiert weiter jeder selbst (ADR-0027); hier entsteht also weder eine Quittung noch ein
 //! Ereignis.
 //!
-//! [`settle_tx`] prüft den Stand in der Transaktion des Schreibwegs, der ihn geändert hat. Ob die
+//! [`reconcile_tx`] prüft den Stand in der Transaktion des Schreibwegs, der ihn geändert hat. Ob die
 //! Ursache noch besteht, weiß das Fachmodul. Kommt sie zurück, meldet sie sich mit neuen Zeilen;
 //! eine erledigte Zeile wird nicht wieder offen.
 
@@ -17,7 +17,7 @@ use sqlx::SqliteConnection;
 
 /// Erledigt die Alarme zum Bezug, deren Ursache nach dem Stand der Transaktion weg ist, auch die
 /// schon gesehenen. Besteht sie noch, ändert sich nichts.
-pub async fn settle_tx(
+pub async fn reconcile_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     typ: UebernahmeBezugTyp,
@@ -33,7 +33,7 @@ pub async fn settle_tx(
         }
         UebernahmeBezugTyp::Abloesung => {
             // Laut Schichtplan trägt eine Zeile alle Schichten eines Zeitpunkts.
-            settle_wechsel_tx(conn, einsatz_id, None, jetzt).await?;
+            reconcile_wechsel_tx(conn, einsatz_id, None, jetzt).await?;
             crate::abloesung::repo::has_alarm_ursache_tx(conn, bezug_id, jetzt).await?
         }
         UebernahmeBezugTyp::Person => {
@@ -43,7 +43,7 @@ pub async fn settle_tx(
     if besteht {
         return Ok(());
     }
-    settle_bezug_tx(conn, einsatz_id, bezug_typ(typ), bezug_id, jetzt).await
+    reconcile_bezug_tx(conn, einsatz_id, bezug_typ(typ), bezug_id, jetzt).await
 }
 
 /// Erledigt die Alarme einer Schicht, deren Zeile gleich gelöscht wird: SQLite kann ihre Kennung
@@ -54,12 +54,12 @@ pub async fn settle_geloeschte_abloesung_tx(
     abloesung_id: i64,
     jetzt: &str,
 ) -> Result<(), AppError> {
-    settle_wechsel_tx(conn, einsatz_id, Some(abloesung_id), jetzt).await?;
+    reconcile_wechsel_tx(conn, einsatz_id, Some(abloesung_id), jetzt).await?;
     let typ = BenachrichtigungBezugTyp::Abloesung;
-    settle_bezug_tx(conn, einsatz_id, typ, abloesung_id, jetzt).await
+    reconcile_bezug_tx(conn, einsatz_id, typ, abloesung_id, jetzt).await
 }
 
-async fn settle_bezug_tx(
+async fn reconcile_bezug_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     typ: BenachrichtigungBezugTyp,
@@ -83,7 +83,7 @@ async fn settle_bezug_tx(
 /// Erledigt die gebündelten Alarme des Einsatzes, zu deren Zeitpunkt keine Schicht mehr laut Plan
 /// läuft. Der Zeitpunkt steht im Bezug: eine verschobene Schicht gehört zu einem anderen. Die
 /// Schicht `ohne` zählt nicht mehr.
-async fn settle_wechsel_tx(
+async fn reconcile_wechsel_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     ohne: Option<i64>,

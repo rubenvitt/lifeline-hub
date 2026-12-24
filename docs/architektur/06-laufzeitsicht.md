@@ -1533,11 +1533,11 @@ sequenceDiagram
     FE->>BE: etwa Meldung bestätigen, Auftrag in Bearbeitung
     BE->>U: record_handlung_tx (in derselben Transaktion)
     U->>U: touch_tx: frist_at mindestens jetzt + 15 min
-    U->>N: alarm::settle_tx: Ursache weg, dann erledigt_at an allen Zeilen
+    U->>N: alarm::reconcile_tx: Ursache weg, dann erledigt_at an allen Zeilen
   end
   S->>U: ablauf::rufe_wieder
   U->>U: frist_at vorbei: beendet_at, Bearbeiter der offenen Meldung leeren
-  U->>N: alarm::settle_tx, danach reopen_tx: quittiert_at = NULL, wo nicht erledigt
+  U->>N: alarm::reconcile_tx, danach reopen_tx: quittiert_at = NULL, wo nicht erledigt
   U-->>FE: Ereignis des Bezugs, dann je Empfänger benachrichtigung (publish_wieder)
   FE->>N: GET /api/notifications/{id}
   FE->>FE: Alarm steht wieder in der Zone, mit Ton

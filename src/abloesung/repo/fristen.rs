@@ -222,7 +222,7 @@ pub(super) async fn set_fristen_tx(
     )
     .await?;
     // Eine spätere Fälligkeit erledigt den Alarm der bisherigen.
-    crate::benachrichtigung::alarm::settle_tx(
+    crate::benachrichtigung::alarm::reconcile_tx(
         conn,
         einsatz_id,
         crate::uebernahme::UebernahmeBezugTyp::Abloesung,
@@ -360,7 +360,7 @@ pub(super) async fn close_fristen_tx(
     erinnerung_repo::schliesse_offene_auto_tx(conn, OBJEKT_ABLOESUNG_VORWARNUNG, id, jetzt).await?;
     erinnerung_repo::schliesse_offene_auto_tx(conn, OBJEKT_ABLOESUNG_PLANUNG, id, jetzt).await?;
     let einsatz_id = load_einsatz_id_tx(conn, id).await?;
-    crate::benachrichtigung::alarm::settle_tx(
+    crate::benachrichtigung::alarm::reconcile_tx(
         conn,
         einsatz_id,
         crate::uebernahme::UebernahmeBezugTyp::Abloesung,

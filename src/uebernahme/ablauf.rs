@@ -66,7 +66,7 @@ async fn expire(
         if !repo::expire_tx(conn, u.id, jetzt).await? {
             return Ok(None);
         }
-        alarm::settle_tx(conn, u.einsatz_id, u.bezug_typ, u.bezug_id, jetzt).await?;
+        alarm::reconcile_tx(conn, u.einsatz_id, u.bezug_typ, u.bezug_id, jetzt).await?;
         Ok(Some(
             alarm::reopen_tx(conn, u.einsatz_id, u.bezug_typ, u.bezug_id).await?,
         ))

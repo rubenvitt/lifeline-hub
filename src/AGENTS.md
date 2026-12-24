@@ -1623,13 +1623,13 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   nie erledigt; ihn quittiert jeder selbst.
 - **`quittiert_at` heißt gesehen, `erledigt_at` heißt für alle vorbei** (LLH-2661): eigenes
   Quittieren setzt `erledigt_at` nie. `erledigen` und `umadressieren` setzen es mit, auch an schon
-  gesehenen Zeilen (`repo::settle_for_all`). An Alarmen setzt es nur `alarm::settle_tx`, in der
+  gesehenen Zeilen (`repo::settle_for_all`). An Alarmen setzt es nur `alarm::reconcile_tx`, in der
   Transaktion, die den Stand geändert hat, ohne Quittung und ohne Ereignis; ob die Ursache noch
   besteht, sagt `has_alarm_ursache_tx` des Fachmoduls. Ein neuer Weg, der eine solche Ursache
   beendet (Meldung, Auftrag, Ablösung, Person), ruft es.
 - **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2661), am Ende ihres
   Schreibwegs in derselben Transaktion: es setzt die Frist einer Übernahme neu und schließt
-  `alarm::settle_tx` ein. Nicht bei einem Aufruf ohne Änderung und nicht für den Server selbst
+  `alarm::reconcile_tx` ein. Nicht bei einem Aufruf ohne Änderung und nicht für den Server selbst
   (`setze_eskaliert`). Läuft die Frist ab, ruft der Takt wieder (`uebernahme::ablauf`), zugestellt
   nur über `benachrichtigung::publish_wieder`: Live-Ereignis, kein neuer Push. Nachweis
   `tests/uebernahme_ablauf.rs`, Schreibweg-Tabelle `wege`.

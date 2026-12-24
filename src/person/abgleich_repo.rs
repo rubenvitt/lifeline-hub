@@ -163,7 +163,7 @@ pub async fn entscheide(
                     "Vermisstmeldung wurde zwischenzeitlich geändert".into(),
                 ));
             }
-            crate::benachrichtigung::alarm::settle_tx(
+            crate::benachrichtigung::alarm::reconcile_tx(
                 conn,
                 einsatz_id,
                 crate::uebernahme::UebernahmeBezugTyp::Person,

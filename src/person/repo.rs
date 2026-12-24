@@ -836,7 +836,7 @@ pub async fn storniere_tx(
         Some("Person ist bereits storniert"),
     )
     .await?;
-    crate::benachrichtigung::alarm::settle_tx(
+    crate::benachrichtigung::alarm::reconcile_tx(
         conn,
         einsatz_id,
         crate::uebernahme::UebernahmeBezugTyp::Person,
