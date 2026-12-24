@@ -1,6 +1,7 @@
 export { Angabe, AngabeKonflikt } from './Angabe';
 export { Feld } from './Feld';
 export { Kennung } from './Kennung';
+export { QuittungPlatz, QuittungProvider, useQuittung } from './Quittung';
 export { Rueckfrage } from './Rueckfrage';
 export { Stand } from './Stand';
 export { Taste } from './Taste';

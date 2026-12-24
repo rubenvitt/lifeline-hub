@@ -1,0 +1,127 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { QuittungPlatz, QuittungProvider, useQuittung } from './Quittung';
+
+type Angaben = Parameters<ReturnType<typeof useQuittung>>[0];
+
+function Ausloeser({ name, quittung }: { name: string; quittung: Angaben }) {
+  const melde = useQuittung();
+  return (
+    <button type="button" onClick={() => melde(quittung)}>
+      {name}
+    </button>
+  );
+}
+
+function zeige(erste: Angaben, zweite: Angaben = { text: 'zweite' }) {
+  render(
+    <QuittungProvider>
+      <Ausloeser name="eins" quittung={erste} />
+      <Ausloeser name="zwei" quittung={zweite} />
+      <QuittungPlatz />
+    </QuittungProvider>,
+  );
+}
+
+const druecke = async (name: string) => {
+  await act(async () => fireEvent.click(screen.getByRole('button', { name })));
+};
+const warte = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const status = () => screen.getByRole('status');
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Quittung', () => {
+  test('verschwindet nach 10 s, eine zweite ersetzt die erste', async () => {
+    zeige({ text: 'Status 4 gesetzt' });
+    expect(status()).toBeEmptyDOMElement();
+    await druecke('eins');
+    expect(status()).toHaveTextContent('Status 4 gesetzt');
+    await warte(9_000);
+    await druecke('zwei');
+    expect(status()).toHaveTextContent(/^zweite$/);
+    await warte(9_999);
+    expect(status()).toHaveTextContent('zweite');
+    await warte(1);
+    expect(status()).toBeEmptyDOMElement();
+  });
+
+  test('ohne Rückweg gibt es kein Zurücknehmen', async () => {
+    zeige({ text: 'Einheit gebildet' });
+    await druecke('eins');
+    expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+  });
+
+  test('Zurücknehmen sagt, dass es gelungen ist, und gibt den Fokus zurück', async () => {
+    const zuruecknehmen = vi.fn(() => Promise.resolve());
+    zeige({ text: 'Status 4 gesetzt', zuruecknehmen });
+    act(() => screen.getByRole('button', { name: 'eins' }).focus());
+    await druecke('eins');
+    act(() => screen.getByRole('button', { name: 'Zurücknehmen' }).focus());
+    await druecke('Zurücknehmen');
+    expect(zuruecknehmen).toHaveBeenCalledTimes(1);
+    expect(status()).toHaveTextContent('Zurückgenommen: Status 4 gesetzt');
+    expect(screen.queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'eins' })).toHaveFocus();
+    await warte(10_000);
+    expect(status()).toBeEmptyDOMElement();
+  });
+
+  test('Zurücknehmen scheitert: Grund steht am Platz der Quittung', async () => {
+    zeige({
+      text: 'Status 4 gesetzt',
+      zuruecknehmen: () => Promise.reject(new Error('intern')),
+    });
+    await druecke('eins');
+    await druecke('Zurücknehmen');
+    expect(status()).toHaveTextContent('Status 4 gesetzt');
+    const grund = screen.getByRole('alert');
+    expect(grund).toHaveTextContent('Nicht zurückgenommen: Aktion fehlgeschlagen');
+    // Er bleibt bis zum nächsten Versuch oder bis jemand schließt.
+    await warte(60_000);
+    expect(grund).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zurücknehmen' })).toBeInTheDocument();
+    await druecke('Schließen');
+    expect(status()).toBeEmptyDOMElement();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  test('solange das Zurücknehmen läuft, bleibt die Quittung stehen', async () => {
+    let fertig = () => {};
+    zeige({ text: 'Status 4 gesetzt', zuruecknehmen: () => new Promise((ok) => (fertig = ok)) });
+    await druecke('eins');
+    await druecke('Zurücknehmen');
+    await warte(30_000);
+    expect(status()).toHaveTextContent('Status 4 gesetzt');
+    await act(async () => fertig());
+    expect(status()).toHaveTextContent('Zurückgenommen');
+  });
+
+  test('ein spätes Gelingen überschreibt keine neuere Quittung, ein Scheitern schon', async () => {
+    let fertig = () => {};
+    let scheitern = () => {};
+    const zuruecknehmen = () =>
+      new Promise<void>((ok, nein) => {
+        fertig = ok;
+        scheitern = () => nein(new Error('intern'));
+      });
+    zeige({ text: 'erste', zuruecknehmen });
+    await druecke('eins');
+    await druecke('Zurücknehmen');
+    await druecke('zwei');
+    await act(async () => fertig());
+    expect(status()).toHaveTextContent(/^zweite$/);
+
+    await druecke('eins');
+    await druecke('Zurücknehmen');
+    await druecke('zwei');
+    await act(async () => scheitern());
+    expect(status()).toHaveTextContent('erste');
+    expect(screen.getByRole('alert')).toHaveTextContent('Nicht zurückgenommen');
+  });
+});
