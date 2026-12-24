@@ -130,6 +130,18 @@ describe('useFahrzeugStatusWechsel (LLH-2245)', () => {
     expect(zeile(30)).not.toHaveProperty('status_ruecknahme');
     expect(zeile(30).status_id).toBe(102);
   });
+
+  it('lädt die Fahrzeugliste je Wechsel genau einmal neu', async () => {
+    vi.mocked(updateDisposition).mockResolvedValue(fahrzeug(30, 102) as never);
+    const { client, result, zeile } = aufbau();
+    const neuLaden = vi.spyOn(client, 'invalidateQueries');
+    act(() => result.current.bedienungVon(zeile(30)).onWaehlen(102));
+    await waitFor(() => expect(result.current.bedienungVon(zeile(30)).laeuft).toBe(true));
+    await waitFor(() => expect(result.current.bedienungVon(zeile(30)).laeuft).toBe(false));
+    expect(
+      neuLaden.mock.calls.filter(([f]) => JSON.stringify(f?.queryKey) === JSON.stringify(KEY)),
+    ).toHaveLength(1);
+  });
 });
 
 describe('useFahrzeugStatusWechsel bei fremdem Statuswechsel', () => {

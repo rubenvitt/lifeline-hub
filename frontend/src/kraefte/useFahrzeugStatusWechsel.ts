@@ -75,8 +75,8 @@ export function useFahrzeugStatusWechsel(
     // warten, das ohne Stream (offline, Proxy) nie käme.
     onErfolg: () => void qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) }),
     onBeginn: (v) => zeilen.beginne(v.efId),
+    // Die Fahrzeugliste selbst lädt erst das Ende von `setzeStatus` neu.
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: einsatzKeys.fahrzeuge(einsatzId) });
       void qc.invalidateQueries({ queryKey: einsatzKeys.personal(einsatzId) });
       void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
     },
@@ -140,8 +140,9 @@ export function useFahrzeugStatusWechsel(
       .catch((e: unknown) => zeilen.melde(ef.id, e, 'Status nicht geändert'))
       .finally(() => {
         zaehle(ef.id, false);
-        // `ladeFrisch` trägt nur die eigene Zeile ein und hebt damit das Veralten der Liste auf.
-        // Erst nach dem letzten Wechsel: ein Abruf davor löschte dessen optimistische Anzeige.
+        // Hier, nicht in `onSettled`: `ladeFrisch` trägt nur die eigene Zeile ein und höbe ein
+        // früheres Veralten der Liste auf. Erst nach dem letzten Wechsel: ein Abruf davor löschte
+        // dessen optimistische Anzeige.
         if (offen.current.length === 0) {
           void qc.invalidateQueries({ queryKey: einsatzKeys.fahrzeuge(einsatzId) });
         }
