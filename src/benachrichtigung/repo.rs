@@ -8,9 +8,11 @@
 //! unerreichbar (404), nicht nur verboten.
 //!
 //! `quittiert_at` heißt „gesehen“ und gilt für den Empfänger der Zeile. `erledigt_at` heißt: der
-//! Anlass ist für alle vorbei. Es entsteht nur, wo der Server ihn beendet ([`settle_for_all`],
-//! Alarme in [`super::alarm`]), nie beim eigenen Quittieren. `gerufen_at` nennt den letzten
-//! Wiederruf eines Alarms ([`reopen_alarme_tx`]); Fristen zählen ab ihm, sonst ab `erstellt_at`.
+//! Anlass ist für alle vorbei, oder ein neuerer Alarm derselben Sache hat die Zeile abgelöst
+//! ([`anlegen`]). Es entsteht nur, wo der Server den Anlass beendet ([`settle_for_all`], Alarme in
+//! [`super::alarm`]) oder die Zeile ablöst, nie beim eigenen Quittieren. `gerufen_at` nennt den
+//! letzten Wiederruf eines Alarms ([`reopen_alarme_tx`]); Fristen zählen ab ihm, sonst ab
+//! `erstellt_at`.
 
 use super::{Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, BenachrichtigungStufe};
 use crate::error::AppError;
@@ -51,7 +53,8 @@ pub struct Zeile {
     pub erstellt_at: String,
     /// „Gesehen“: gilt nur für `benutzer_id`.
     pub quittiert_at: Option<String>,
-    /// Der Anlass ist für alle Empfänger vorbei; unabhängig von „gesehen“.
+    /// Der Anlass ist für alle Empfänger vorbei, oder die Zeile ist von einem neueren Alarm
+    /// derselben Sache abgelöst; unabhängig von „gesehen“.
     pub erledigt_at: Option<String>,
     /// Zuletzt wieder gerufen; `None`, solange es beim ersten Ruf (`erstellt_at`) blieb.
     pub gerufen_at: Option<String>,
@@ -111,7 +114,8 @@ fn aus_roh(r: RohZeile) -> Option<Zeile> {
 ///
 /// Ein Alarm zu einer Sache, die sich übernehmen lässt, löst den früheren dieses Empfängers zu ihr
 /// ab, etwa die Eskalation die Sofortmeldung: je Empfänger und Sache steht höchstens eine
-/// Alarmzeile offen, und nur sie ruft wieder.
+/// Alarmzeile offen, und nur sie ruft wieder. Hat die Ursache inzwischen geendet, ist auch sie
+/// schon erledigt ([`super::alarm::reconcile_neue_tx`]).
 pub async fn anlegen(
     pool: &SqlitePool,
     anlass: &Anlass,
@@ -160,6 +164,13 @@ pub async fn anlegen(
             .await?;
         }
         zeilen.push((benutzer_id, stufe, id));
+    }
+    let hat_alarm = zeilen.iter().any(|z| {
+        z.1 == BenachrichtigungStufe::Alarm && super::alarm::is_uebernehmbar(anlass.bezug.typ)
+    });
+    if let (true, Some(einsatz_id)) = (hat_alarm, anlass.einsatz_id()) {
+        let bezug = &anlass.bezug;
+        super::alarm::reconcile_neue_tx(&mut tx, einsatz_id, bezug.typ, bezug.id, &jetzt).await?;
     }
     tx.commit().await?;
     Ok(zeilen)

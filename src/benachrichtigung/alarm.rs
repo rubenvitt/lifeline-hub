@@ -9,7 +9,8 @@
 //! ihn geändert hat. Ob die Ursache noch besteht, weiß das Fachmodul. Kehrt sie zurück, etwa mit
 //! einem zurückgenommenen Vollzug, ist die jüngste Alarmzeile jedes Empfängers wieder offen, ohne
 //! zu rufen: das tut erst der Ablauf der nächsten Übernahme. Meldet sich die Sache stattdessen neu,
-//! löst die neue Zeile die alte ab ([`repo::anlegen`]).
+//! löst die neue Zeile die alte ab ([`repo::anlegen`]). Endet die Ursache, bevor der Alarm
+//! geschrieben ist, entsteht er schon erledigt ([`reconcile_neue_tx`]).
 
 use super::repo::{self, Zeile};
 use super::BenachrichtigungBezugTyp;
@@ -82,6 +83,41 @@ pub async fn reconcile_tx(
     Ok(())
 }
 
+/// Gleicht eben geschriebene Alarme ab, in derselben Transaktion: zwischen dem Commit der Sache und
+/// dem Melden kann ihre Ursache geendet haben, und danach käme kein Schreibweg mehr, der sie
+/// erledigt. Nur im laufenden Einsatz, der hier geführt wird: am Spiegel kann der Stand der Sache
+/// hinter dem Alarm her sein.
+pub(super) async fn reconcile_neue_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    typ: BenachrichtigungBezugTyp,
+    bezug_id: i64,
+    jetzt: &str,
+) -> Result<(), AppError> {
+    let sql = format!(
+        "SELECT EXISTS (SELECT 1 FROM einsatz ei WHERE ei.id = ? AND {})",
+        crate::einsatz::spiegel_filter::laeuft_hier("ei")
+    );
+    let laeuft_hier: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(einsatz_id)
+        .fetch_one(&mut *conn)
+        .await?;
+    if !laeuft_hier {
+        return Ok(());
+    }
+    let typ = match typ {
+        BenachrichtigungBezugTyp::Meldung => UebernahmeBezugTyp::Meldung,
+        BenachrichtigungBezugTyp::Auftrag => UebernahmeBezugTyp::Auftrag,
+        BenachrichtigungBezugTyp::Abloesung => UebernahmeBezugTyp::Abloesung,
+        BenachrichtigungBezugTyp::Person => UebernahmeBezugTyp::Person,
+        BenachrichtigungBezugTyp::SchichtplanWechsel => {
+            return reconcile_wechsel_tx(conn, einsatz_id, None, jetzt).await;
+        }
+        _ => return Ok(()),
+    };
+    reconcile_tx(conn, einsatz_id, typ, bezug_id, jetzt).await
+}
+
 /// Erledigt die Alarme einer Schicht, deren Zeile gleich gelöscht wird: SQLite kann ihre Kennung
 /// neu vergeben.
 pub async fn settle_geloeschte_abloesung_tx(
@@ -118,21 +154,38 @@ async fn settle_bezug_tx(
 
 /// SQL-Bedingung „zum Zeitpunkt des gebündelten Alarms läuft noch eine Schicht laut Plan“, ohne die
 /// Schicht `?3`, im Einsatz `?2`. Der Zeitpunkt steht im Bezug: eine verschobene Schicht gehört zu
-/// einem anderen.
+/// einem anderen. `$zusatz` schränkt die Schicht `a` weiter ein.
 macro_rules! wechsel_besteht_sql {
-    () => {
+    ($zusatz:expr) => {
         concat!(
             "EXISTS (SELECT 1 FROM einsatz_abloesung a \
                      WHERE a.einsatz_id = ?2 AND a.status = 'laufend' \
                        AND a.faellig_laut_plan = 1 AND a.id IS NOT ?3 AND ",
             crate::abloesung::schichtplan::kopplung::wechselminute_sql!(),
-            " = benachrichtigung.bezug_id)"
+            " = benachrichtigung.bezug_id",
+            $zusatz,
+            ")"
         )
+    };
+}
+
+/// SQL-Bedingung „die Fälligkeit der Schicht `a` hat schon ausgelöst“. Eine Rücknahme öffnet die
+/// alte Frist samt Auslösung wieder; eine neue oder verschobene Schicht hat noch keine.
+macro_rules! faelligkeit_ausgeloest_sql {
+    () => {
+        " AND (SELECT f.zuletzt_ausgeloest_at FROM erinnerung f \
+               WHERE f.einsatz_id = a.einsatz_id AND f.quelle = 'auto_frist' \
+                 AND f.bezug_typ = 'abloesung' AND f.bezug_id = a.id \
+               ORDER BY f.status = 'offen' DESC, f.id DESC LIMIT 1) IS NOT NULL"
     };
 }
 
 /// Wie [`reconcile_tx`] für alle gebündelten Alarme des Einsatzes. Die Schicht `ohne` zählt nicht
 /// mehr.
+///
+/// Wieder offen ist ein Alarm nur für eine Schicht, die ihre Fälligkeit schon gemeldet hat. Eine
+/// erst danach zum selben Zeitpunkt dazugekommene meldet sich selbst: fände sie den alten Alarm
+/// offen, schwiege sie (`offen_zum_bezug`), auch bei dem, der den alten schon gesehen hat.
 async fn reconcile_wechsel_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
@@ -144,7 +197,7 @@ async fn reconcile_wechsel_tx(
             "UPDATE benachrichtigung SET erledigt_at = ?1 \
              WHERE einsatz_id = ?2 AND bezug_typ = 'schichtplan_wechsel' \
                AND stufe = 'alarm' AND erledigt_at IS NULL AND NOT ",
-            wechsel_besteht_sql!()
+            wechsel_besteht_sql!("")
         ),
         concat!(
             "UPDATE benachrichtigung SET erledigt_at = NULL \
@@ -152,7 +205,7 @@ async fn reconcile_wechsel_tx(
                AND id IN (SELECT MAX(id) FROM benachrichtigung \
                           WHERE einsatz_id = ?2 AND bezug_typ = 'schichtplan_wechsel' \
                             AND stufe = 'alarm' GROUP BY benutzer_id, bezug_id) AND ",
-            wechsel_besteht_sql!()
+            wechsel_besteht_sql!(faelligkeit_ausgeloest_sql!())
         ),
     ] {
         sqlx::query(sql)

@@ -623,7 +623,8 @@ pub struct BenachrichtigungAnzeige {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quittiert_at: Option<String>,
     /// Der Anlass ist für alle Empfänger vorbei, etwa der Auftrag von allen quittiert
-    /// ([`alarm`]). Fehlt, solange er besteht, auch wenn der Empfänger sie gesehen hat.
+    /// ([`alarm`]), oder die Zeile ist von einem neueren Alarm derselben Sache abgelöst. Fehlt
+    /// sonst, auch wenn der Empfänger sie gesehen hat.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub erledigt_at: Option<String>,
     /// Zeitpunkt des letzten Wiederrufs, wie im Ereignis ([`BenachrichtigungEreignis`]).

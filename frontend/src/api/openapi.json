@@ -4722,7 +4722,7 @@
               "string",
               "null"
             ],
-            "description": "Der Anlass ist für alle Empfänger vorbei, etwa der Auftrag von allen quittiert\n([`alarm`]). Fehlt, solange er besteht, auch wenn der Empfänger sie gesehen hat."
+            "description": "Der Anlass ist für alle Empfänger vorbei, etwa der Auftrag von allen quittiert\n([`alarm`]), oder die Zeile ist von einem neueren Alarm derselben Sache abgelöst. Fehlt\nsonst, auch wenn der Empfänger sie gesehen hat."
           },
           "erstellt_at": {
             "type": "string"

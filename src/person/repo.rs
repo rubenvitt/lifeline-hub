@@ -756,12 +756,24 @@ async fn update_status(
 
 /// Hält eine Handlung an der Person fest ([`crate::uebernahme::record_handlung_tx`]). Jeder
 /// Schreibweg ruft es, der sie oder ihren Verlauf ändert (Sichtung, Verbleib, Notiz, Anhang …);
-/// eine erneute Übertragung (`client_id`) nicht.
+/// eine erneute Übertragung (`client_id`) nicht. An einer stornierten Person verlängert nichts mehr:
+/// ihr Austritt aus der UHS folgt dem Storno ([`crate::uhs::auto_austritt`]), und der beendet die
+/// Sache.
 pub(crate) async fn record_handlung_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     person_id: i64,
 ) -> Result<(), AppError> {
+    let storniert: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM einsatz_person WHERE id = ? AND storniert_at IS NOT NULL)",
+    )
+    .bind(person_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if storniert {
+        // Den Alarm hat schon der Storno erledigt ([`storniere_tx`]).
+        return Ok(());
+    }
     crate::uebernahme::record_handlung_tx(
         conn,
         einsatz_id,

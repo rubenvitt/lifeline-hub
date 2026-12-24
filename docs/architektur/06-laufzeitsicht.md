@@ -1549,6 +1549,8 @@ sequenceDiagram
 - Kehrt die Ursache zurück (Vollzug zurückgenommen, Meldung wieder „sofort“ oder nicht mehr
   erledigt), ist derselbe Alarm wieder offen, ohne zu rufen. Meldet sich die Sache neu, löst die
   neue Zeile die alte ab: je Empfänger und Sache ruft höchstens eine.
+- Endet die Ursache zwischen dem Commit der Sache und dem Schreiben des Alarms, entsteht er schon
+  erledigt (`repo::anlegen`, in derselben Transaktion); so bleibt keine offene Zeile liegen.
 - `gerufen_at` hält den letzten Wiederruf. Nachgereicht (12 h) und aufgeräumt (24 h) wird ab ihm;
   ein nicht erledigter Alarm bleibt stehen, solange der Einsatz läuft und hier geführt wird. Am
   neueren `gerufen_at` erkennt der Browser auch, dass ein mit ✕ ausgeblendeter Alarm wieder ruft.

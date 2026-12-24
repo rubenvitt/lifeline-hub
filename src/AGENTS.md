@@ -1630,10 +1630,15 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   der Transaktion, die den Stand geändert hat, ohne Quittung und ohne Ereignis: Ursache weg, dann
   erledigt; Ursache zurück, dann ist die jüngste Alarmzeile jedes Empfängers wieder offen, ohne zu
   rufen. Ob sie besteht, sagt `has_alarm_ursache_tx` des Fachmoduls. Ein neuer Weg, der eine solche
-  Ursache beendet oder zurückbringt (Meldung, Auftrag, Ablösung, Person), ruft es.
+  Ursache beendet oder zurückbringt (Meldung, Auftrag, Ablösung, Person), ruft es. Den gebündelten
+  Alarm eines Wechselzeitpunkts öffnet nur eine Schicht, deren Fälligkeit schon ausgelöst hat; eine
+  später dazugekommene meldet sich selbst. Grenze: kehrt eine Ursache nach mehr als 24 h zurück, hat
+  `repo::aufraeumen` die erledigte Zeile schon abgeräumt; dann ruft erst wieder, was sich neu
+  meldet.
 - **Je Empfänger und Sache höchstens eine offene Alarmzeile** (LLH-2661): eine neue löst in
-  `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst), sonst riefen
-  nach dem Ablauf beide.
+  `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst; auch das setzt
+  `erledigt_at`), sonst riefen nach dem Ablauf beide. Hat die Ursache geendet, bevor der Alarm
+  geschrieben ist, entsteht er dort schon erledigt; am Spiegel nicht, sein Stand kann nachhinken.
 - **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2661), am Ende ihres
   Schreibwegs in derselben Transaktion: es setzt die Frist einer Übernahme neu und schließt
   `alarm::reconcile_tx` ein. Dazu zählt, was im Verlauf der Sache steht (Notiz, Anhang, Sichtung,

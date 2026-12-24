@@ -1826,7 +1826,8 @@ export interface components {
             einsatz_id: number | null;
             /**
              * @description Der Anlass ist für alle Empfänger vorbei, etwa der Auftrag von allen quittiert
-             *     ([`alarm`]). Fehlt, solange er besteht, auch wenn der Empfänger sie gesehen hat.
+             *     ([`alarm`]), oder die Zeile ist von einem neueren Alarm derselben Sache abgelöst. Fehlt
+             *     sonst, auch wenn der Empfänger sie gesehen hat.
              */
             erledigt_at?: string | null;
             erstellt_at: string;

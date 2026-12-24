@@ -4,8 +4,10 @@
 //! Übernahme neu setzen.
 
 use axum::http::StatusCode;
-use chrono::{DateTime, Duration, Utc};
-use lifeline_hub::benachrichtigung::alarm;
+use chrono::{DateTime, Duration, DurationRound, Utc};
+use lifeline_hub::benachrichtigung::{
+    alarm, melden, Adressat, Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, Bezug,
+};
 use lifeline_hub::erinnerung::scheduler::tick_einmal;
 use lifeline_hub::live::LiveNachricht;
 use lifeline_hub::uebernahme::{ablauf, UebernahmeBezugTyp};
@@ -500,13 +502,23 @@ async fn geloeschte_schicht_erledigt_ihren_alarm() {
         let plan = json!({"abloeser_ids": [abloeser]});
         let pfad = format!("reliefs/{s}/execution");
         senden(&w, "Vollzug", "POST", &pfad, Some(&plan)).await;
+        // Die Folgeschicht ist in vier Stunden fällig; hier seit einer.
         let (folge, faellig): (i64, String) = sqlx::query_as(
-            "UPDATE einsatz_abloesung SET faellig_laut_plan = ? WHERE einheit_id = ? \
+            "UPDATE einsatz_abloesung SET faellig_laut_plan = ?, \
+                 faellig_at = datetime(faellig_at, '-5 hours') WHERE einheit_id = ? \
              RETURNING id, faellig_at",
         )
         .bind(laut_plan)
         .bind(abloeser)
         .fetch_one(&w.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE erinnerung SET faellig_at = ? WHERE bezug_typ = 'abloesung' AND bezug_id = ?",
+        )
+        .bind(&faellig)
+        .bind(folge)
+        .execute(&w.pool)
         .await
         .unwrap();
         // Laut Plan meldet die Fälligkeit nur, wer keine Vorwarnung hatte.
@@ -518,7 +530,7 @@ async fn geloeschte_schicht_erledigt_ihren_alarm() {
         .execute(&w.pool)
         .await
         .unwrap();
-        takt(&w, Utc::now() + Duration::hours(5)).await;
+        takt(&w, Utc::now()).await;
         let bezug = if laut_plan {
             let faellig = chrono::NaiveDateTime::parse_from_str(&faellig, "%Y-%m-%d %H:%M:%S");
             faellig.unwrap().and_utc().timestamp() / 60
@@ -918,7 +930,8 @@ async fn aufraeumen_laesst_nur_offene_alarme_laufender_einsaetze_stehen() {
     assert_eq!(stehen, bleibt);
 }
 
-/// Zeilen von vor der Migration gelten als erledigt, damit keine liegen bleibt.
+/// Alarme von vor der Migration gelten als erledigt, damit keiner liegen bleibt; an Hinweisen
+/// ändert sie nichts.
 #[tokio::test]
 async fn migration_erledigt_den_altbestand() {
     let w = welt().await;
@@ -934,7 +947,9 @@ async fn migration_erledigt_den_altbestand() {
         "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
              erstellt_at, quittiert_at) \
          VALUES (?1, ?2, 'sofortmeldung', 'alarm', 'meldung', 1, 'e', 'q'), \
-                (?1, ?2, 'sofortmeldung', 'alarm', 'meldung', 2, 'e', NULL)",
+                (?1, ?2, 'sofortmeldung', 'alarm', 'meldung', 2, 'e', NULL), \
+                (?1, ?2, 'meldung', 'hinweis', 'meldung', 3, 'e', 'q'), \
+                (?1, ?2, 'meldung', 'hinweis', 'meldung', 4, 'e', NULL)",
     )
     .bind(w.einsatz)
     .bind(w.anna)
@@ -953,7 +968,15 @@ async fn migration_erledigt_den_altbestand() {
     .fetch_all(&w.pool)
     .await
     .unwrap();
-    assert_eq!(zeilen, [(Some("q".into()), None), (Some("e".into()), None)]);
+    assert_eq!(
+        zeilen,
+        [
+            (Some("q".into()), None),
+            (Some("e".into()), None),
+            (None, None),
+            (None, None),
+        ]
+    );
 }
 
 /// Kehrt die Ursache zurück, ist derselbe Alarm wieder offen: ohne zu rufen, ohne die Quittung
@@ -1058,6 +1081,108 @@ async fn gebuendelter_wechsel_wird_wieder_offen() {
         let zeilen = alarme(&w, "abloesung_faellig", minute).await;
         assert!(!zeilen.is_empty());
         assert_eq!(offen(&zeilen), besteht, "{status}: {zeilen:?}");
+    }
+}
+
+/// Laufende Schicht an einer Einheit, deren Block im Schichtplan zu `faellig` endet.
+async fn schicht_laut_plan(w: &Welt, einheit: &str, faellig: DateTime<Utc>) -> i64 {
+    let e = einheit_bilden(&w.app, &w.admin, w.einsatz, einheit).await;
+    let von = zeit::formatiere_utc(faellig - Duration::hours(4));
+    let block = json!({
+        "posten": {"art": "einheit", "einheit_id": e},
+        "von": von,
+        "bis": zeit::formatiere_utc(faellig),
+        "personen": [],
+    });
+    w.anlegen(w.einsatz, "reliefs/shift-plan/blocks", block)
+        .await;
+    let schicht = json!({"einheit_id": e, "beginn_at": von, "rhythmus_minuten": 480});
+    id(&w.anlegen(w.einsatz, "reliefs", schicht).await)
+}
+
+/// Die Rücknahme eines Vollzugs öffnet den gebündelten Alarm wieder. Eine andere Schicht, die erst
+/// nach dem Vollzug zum selben, schon vergangenen Zeitpunkt dazukommt, tut es nicht: sonst gälte
+/// ihr Alarm wegen Berts ungesehener Zeile als gemeldet, und Anna erführe nie von ihr.
+#[tokio::test]
+async fn nachgetragene_schicht_zum_alten_wechsel_ruft_alle() {
+    let w = welt().await;
+    let faellig = vor(60).duration_trunc(Duration::minutes(5)).unwrap();
+    let minute = faellig.timestamp() / 60;
+    let a = schicht_laut_plan(&w, "Florian 1", faellig).await;
+    takt(&w, Utc::now()).await;
+    let annas = alarm_von(&w, "abloesung_faellig", minute, w.anna).await.0;
+    gesehen(&w, &w.anna_cookie, annas).await;
+    let alte = alarme(&w, "abloesung_faellig", minute).await;
+    assert!(alarm_von(&w, "abloesung_faellig", minute, w.bert)
+        .await
+        .2
+        .is_none());
+
+    let abloeser = einheit_bilden(&w.app, &w.admin, w.einsatz, "Florian 9").await;
+    let plan = json!({"abloeser_ids": [abloeser]});
+    let vollzug = format!("reliefs/{a}/execution");
+    senden(&w, "Vollzug", "POST", &vollzug, Some(&plan)).await;
+    assert!(erledigt(&alarme(&w, "abloesung_faellig", minute).await));
+    let ruecknahme = format!("{vollzug}/undo");
+    senden(&w, "Rücknahme", "POST", &ruecknahme, None).await;
+    assert_eq!(alarme(&w, "abloesung_faellig", minute).await, alte);
+    senden(&w, "Vollzug", "POST", &vollzug, Some(&plan)).await;
+
+    schicht_laut_plan(&w, "Florian 2", faellig).await;
+    assert!(erledigt(&alarme(&w, "abloesung_faellig", minute).await));
+    let mut rx = w.live.abonniere(w.einsatz);
+    takt(&w, Utc::now()).await;
+    let gerufene: Vec<i64> = gerufen(&mut rx).into_iter().map(|(b, _)| b).collect();
+    let mut empfaenger: Vec<i64> = alte.iter().map(|z| z.1).collect();
+    empfaenger.sort_unstable();
+    assert_eq!(gerufene, empfaenger);
+    let zeilen = alarme(&w, "abloesung_faellig", minute).await;
+    assert!(offen(&zeilen[alte.len()..]), "{zeilen:?}");
+}
+
+/// Endet die Ursache, bevor ihr Alarm geschrieben ist, entsteht er schon erledigt. Am Spiegel
+/// bleibt er offen: dort kann der Stand der Sache hinter dem Alarm her sein.
+#[tokio::test]
+async fn alarm_ohne_ursache_entsteht_erledigt() {
+    use BenachrichtigungArt as Art;
+    use BenachrichtigungBezugTyp as Typ;
+    let w = welt().await;
+    let m = sofortmeldung(&w).await;
+    let pfad = format!("reports/{m}/confirm");
+    senden(&w, "bestätigen", "POST", &pfad, None).await;
+    let (a, _) = w.auftrag(w.einsatz).await;
+    let s = faellige_schicht(&w, "Florian 1", vor(300)).await;
+    let abloeser = einheit_bilden(&w.app, &w.admin, w.einsatz, "Florian 9").await;
+    let plan = json!({"abloeser_ids": [abloeser]});
+    let pfad = format!("reliefs/{s}/execution");
+    senden(&w, "Vollzug", "POST", &pfad, Some(&plan)).await;
+    let p = person_anlegen(&w.app, &w.admin, w.einsatz, r#"{"status":"betroffen"}"#).await;
+    let faelle = [
+        (Art::Sofortmeldung, Typ::Meldung, m),
+        (Art::AuftragUeberfaellig, Typ::Auftrag, a),
+        (Art::AbloesungFaellig, Typ::Abloesung, s),
+        (Art::AbloesungFaellig, Typ::SchichtplanWechsel, 1),
+        (Art::Vermisstenmeldung, Typ::Person, p),
+    ];
+    for am_spiegel in [false, true] {
+        if am_spiegel {
+            zum_spiegel(&w, w.einsatz).await;
+        }
+        for (art, typ, bezug) in faelle {
+            let anlass = Anlass::neu(w.einsatz, art, Bezug::neu(typ, bezug));
+            let an = melden(&w.pool, &w.live, anlass.an(Adressat::Nutzer(w.anna))).await;
+            assert_eq!(an, [w.anna], "{typ:?}");
+            let erledigt_at: Option<String> = sqlx::query_scalar(
+                "SELECT erledigt_at FROM benachrichtigung WHERE bezug_typ = ? AND bezug_id = ? \
+                 ORDER BY id DESC LIMIT 1",
+            )
+            .bind(typ.as_str())
+            .bind(bezug)
+            .fetch_one(&w.pool)
+            .await
+            .unwrap();
+            assert_eq!(erledigt_at.is_none(), am_spiegel, "{typ:?}");
+        }
     }
 }
 
@@ -1465,4 +1590,38 @@ async fn aufruf_ohne_aenderung_verlaengert_nicht() {
         }
     }
     assert!(verlaengert.is_empty(), "{verlaengert:?}");
+}
+
+/// Der Storno einer Person beendet die Sache, auch wenn er sie aus einer Unfallhilfsstelle
+/// austrägt: der Austritt danach ist keine neue Handlung.
+#[tokio::test]
+async fn storno_einer_belegten_person_verlaengert_nicht() {
+    let w = welt().await;
+    let bhp = json!({"typ": "behandlungsplatz", "bezeichnung": "BHP Nord"});
+    let uhs = id(&w.anlegen(w.einsatz, "uhs", bhp).await);
+    let aktiv = json!({"status": "aktiv"});
+    let pfad = format!("uhs/{uhs}/status");
+    senden(&w, "UHS", "POST", &pfad, Some(&aktiv)).await;
+    let p = w.person().await;
+    let eintritt = json!({"art": "eintritt", "uhs_id": uhs});
+    let pfad = format!("persons/{p}/uhs-occupancy");
+    senden(&w, "Eintritt", "POST", &pfad, Some(&eintritt)).await;
+    let weg: Weg = (
+        "storno",
+        "person",
+        p,
+        "DELETE",
+        format!("persons/{p}"),
+        None,
+    );
+    let (vorher, frist) = frist_nach_weg(&w, &weg, 2).await;
+    assert_eq!(frist, vorher);
+    let austritte: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM person_uhs_belegung WHERE person_id = ? AND art = 'austritt'",
+    )
+    .bind(p)
+    .fetch_one(&w.pool)
+    .await
+    .unwrap();
+    assert_eq!(austritte, 1);
 }
