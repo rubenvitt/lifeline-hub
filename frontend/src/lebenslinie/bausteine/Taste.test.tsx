@@ -69,9 +69,13 @@ describe('Taste', () => {
     expect(klick).toHaveBeenCalledTimes(3);
   });
 
-  test('gehaltenes Enter löst einmal aus', async () => {
+  test.each([false, true])('gehaltenes Enter löst einmal aus, wiederholbar: %s', async (w) => {
     const klick = vi.fn();
-    render(<Taste onClick={klick}>Auftrag erteilen</Taste>);
+    render(
+      <Taste wiederholbar={w} onClick={klick}>
+        Auftrag erteilen
+      </Taste>,
+    );
     await userEvent.tab();
     await userEvent.keyboard('{Enter>5/}');
     expect(klick).toHaveBeenCalledTimes(1);
