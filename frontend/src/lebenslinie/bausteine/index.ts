@@ -8,4 +8,5 @@ export { Taste } from './Taste';
 export { Verweis } from './Verweis';
 export { Wahl } from './Wahl';
 export { Zahl } from './Zahl';
+export { Zuerst } from './Zuerst';
 export { Zustandszeile } from './Zustandszeile';
