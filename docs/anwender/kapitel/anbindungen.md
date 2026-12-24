@@ -451,6 +451,44 @@ Ist der Accesskey ungültig, zeigt der Adapter „Zugang abgelehnt“ und hält 
 Versuchen mit „braucht Eingriff“ an (Abschnitt „Zustand eines Adapters“). Mit der kostenlosen Fassung von
 Divera 24/7 speichert Divera nur das Stichwort; dann kommt auch hier nur das Stichwort an.
 
+### Alarmdepeschen aus einem Postfach abholen
+
+Viele Leitstellen schicken die Einsatzdepesche zusätzlich per E-Mail. Lifeline Hub kann solche
+Mails aus einem eigenen Postfach abholen und daraus Einsatzvorschläge machen, wie aus einer
+Alarmmeldung über einen Einwurf-Zugang (Hintergrund: „Vom Alarm zum Einsatzvorschlag“). Für den
+System-Admin:
+
+1. Ein eigenes Postfach nur für die Depeschen einrichten, das über IMAP mit TLS erreichbar ist
+   (Port 993), und die Leitstelle die Depesche dorthin schicken lassen.
+2. Hier „Adapter anlegen“ wählen, unter „Art“ „Postfach (IMAP)“ wählen und einen „Name“
+   eintragen, etwa „Depesche Leitstelle“.
+3. Unter „Server“ den IMAP-Server eintragen, unter „Benutzer“ die Anmeldung des Postfachs und
+   unter „Erlaubte Absender“ die Absender der Leitstelle, mehrere durch Komma getrennt: eine
+   ganze Adresse oder eine Domain mit `@` davor wie `@leitstelle.example`. „Port“ und „Ordner“
+   bleiben leer, dann gelten 993 und `INBOX`.
+4. Unter „Profil“ wählen, wie die Depesche aufgebaut ist: „Freitext“ für Zeilen wie
+   `Stichwort: TH Wasser`, sonst das Profil des Anhangs („Anhang Normalform (JSON)“, „Anhang
+   Fireboard (XML/JSON)“ oder „Anhang FE2 (JSON)“). „Anlegen“ wählen. Das „Intervall“ schlägt 30
+   Sekunden vor, kürzer als 15 geht nicht.
+5. Im Paneel „Geheimnisse“ an der Zeile „Passwort“ „Setzen“ wählen, das Passwort des Postfachs
+   einfügen und „Speichern“ wählen.
+6. „Verbindung prüfen“ wählen. Das Ergebnis nennt die Zahl der Mails im Ordner als Einträge;
+   gelesen oder verschoben wird dabei nichts.
+7. Im Paneel „Beispielmail“ eine echte Depesche prüfen: den Quelltext der Mail einfügen und
+   „Prüfen“ wählen, oder mit „Datei prüfen …“ eine gespeicherte Mail (`.eml`) wählen. Das Ergebnis
+   zeigt Absender mit „freigegeben“ oder „nicht freigegeben“, Betreff, Profil und die erkannten
+   Felder; ein Vorschlag entsteht dabei nicht.
+8. Im Paneel „Freigabe“ die Freigabe des Aufgabenträgers vermerken, wie bei Divera 24/7.
+
+Nennt die Leitstelle ein Feld im Freitext anders, steht die Bezeichnung unter „Einstellungen
+bearbeiten“ bei „Bezeichnung …“ des Felds, mehrere durch Semikolon getrennt, etwa
+`Stichwort;Alarmstichwort`. Leer gelten die üblichen Bezeichnungen. Die Felder erscheinen nur beim
+Profil „Freitext“.
+
+Mit einem „Ablageordner“ verschiebt der Adapter verarbeitete Mails dorthin; ohne ihn markiert er
+sie nur als gelesen. Mails von anderen Absendern und zu große Mails bleiben ungelesen liegen; das
+Paneel „Zustand“ zählt sie unter „Abgewiesen“ und nennt den letzten Absender.
+
 ### Stammdaten abrufen
 
 Der Adapter der Art „Stammdaten-Abruf“ holt Personal mit Qualifikationen aus einer
@@ -773,6 +811,16 @@ Einheiten sowie Objekt, Bemerkung und Zusatzfelder übernimmt er. Ein neuer Alar
 Vorschlag, eine geänderte Fassung ein Nachtrag, ein geschlossener Alarm beendet den offenen
 Vorschlag. Alarme, die beim ersten Abruf schon älter als zwölf Stunden oder geschlossen sind,
 werden nur abgelegt. Rückmeldungen, Empfänger und den Patienten übernimmt er nicht.
+
+Ein **Adapter der Art „Postfach (IMAP)“** holt neue Mails im eingestellten Intervall ab, höchstens
+20 je Abruf. Beim ersten Abruf merkt er sich nur, welche Mails schon da sind; erst danach
+eintreffende werden Meldungen. Das Profil „Freitext“ liest Zeilen der Form „Bezeichnung: Wert“;
+nur Meldung und Meldebild dürfen über mehrere Zeilen gehen. Die Anhangprofile lesen den ersten
+XML- oder JSON-Anhang wie die gleichnamigen Profile des Einwurf-Zugangs. Steht „Einsatzende“,
+„Einsatzabschluss“ oder „Abschlussmeldung“ im Betreff, beendet die Mail den Vorschlag mit derselben Einsatznummer. Ohne
+Einsatznummer gilt die Kennung der Mail; eine zweimal abgeholte Mail wird nicht zweimal ein
+Vorschlag. Die Mail selbst speichert Lifeline Hub nicht, nur die Meldung wie bei jedem anderen
+Absender; Mails größer als 2 MiB bleiben liegen.
 
 Namen Betroffener (bei Fireboard der Name am Einsatzort, bei FE2 und Divera der Patient) übernimmt
 Lifeline Hub nicht; das Kennwort, das FE2 mitschickt, wird vor dem Ablegen unkenntlich gemacht. Welche

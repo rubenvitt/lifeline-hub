@@ -4,6 +4,7 @@ import type {
   AdapterListe,
   AdapterPruefErgebnis,
   AdapterVersuchAnzeige,
+  PostfachMailTest,
   VeranstaltungAnzeige,
   VeranstaltungsArt,
   VeranstaltungsStatus,
@@ -96,6 +97,20 @@ export function resumeAdapter(id: string): Promise<AdapterAnzeige> {
  */
 export function resubmitAdapter(id: string): Promise<void> {
   return apiSend<void>(`${pfad(id)}/resubmit`, 'POST');
+}
+
+/** Die Mail für „Beispielmail prüfen“: eingefügter Quelltext oder eine Datei als Base64. */
+export type PostfachMailEingabe = { text: string } | { base64: string };
+
+/**
+ * „Beispielmail prüfen“ (LLH-1195, nur Art `postfach`): liest die Mail nach den Einstellungen der
+ * Anbindung. Speichert nichts und legt keinen Vorschlag an.
+ */
+export function checkPostfachMail(
+  id: string,
+  mail: PostfachMailEingabe,
+): Promise<PostfachMailTest> {
+  return apiSend<PostfachMailTest>(`${pfad(id)}/mail-test`, 'POST', mail);
 }
 
 export function loadAdapterVersuche(id: string): Promise<AdapterVersuchAnzeige[]> {

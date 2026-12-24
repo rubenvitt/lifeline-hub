@@ -71,6 +71,9 @@ import { ADAPTER_LAN_WARNUNG, INTERVALL_MAX_S } from './AdapterPaneel';
 import SchnappschussHinweis from '../../stammdaten/SchnappschussHinweis';
 import AdapterVeranstaltungen from './AdapterVeranstaltungen';
 import { FreigabeDialog } from './EinwurfAlarmDialoge';
+import { Select } from '../../components/Select';
+import PostfachBeispielmail, { PostfachAbgewiesen } from './PostfachBeispielmail';
+import { POSTFACH, auswahlText, auswahlVon, isFreitextFeld } from './postfachAnzeige';
 
 /** Art „Stammdaten-Abruf“ (LLH-1194): legt Schnappschüsse zum Prüfen an. */
 const STAMMDATEN_ABRUF = 'stammdaten_abruf';
@@ -344,20 +347,37 @@ export default function AdapterAnsicht() {
           },
         ]),
     ...(zeigtEinstellungen && art
-      ? art.felder.map((f): BearbeitbaresFeld<Werte> => ({
-          name: feldName(f.name),
-          label: f.bezeichnung,
-          breit: f.typ === 'url' || f.typ === 'host',
-          mono: f.typ !== 'text',
-          anzeige: einstellungen[f.name] != null ? String(einstellungen[f.name]) : '—',
-          eingabe:
-            f.typ === 'zahl' ? (
-              <ZahlFeld />
-            ) : (
-              <Input maxLength={f.max > 0 ? f.max : undefined} autoComplete="off" />
-            ),
-          regeln: einstellungsRegeln(f, art.http_im_lan),
-        }))
+      ? art.felder
+          // Die Bezeichnungen des Freitexts nur beim Profil Freitext (LLH-1195).
+          .filter(
+            (f) =>
+              !(adapter.art === POSTFACH && isFreitextFeld(f.name)) ||
+              (einstellungen.profil ?? 'freitext') === 'freitext',
+          )
+          .map((f): BearbeitbaresFeld<Werte> => {
+            const auswahl = auswahlVon(adapter.art, f.name);
+            const wert = einstellungen[f.name];
+            return {
+              name: feldName(f.name),
+              label: f.bezeichnung,
+              breit: f.typ === 'url' || f.typ === 'host',
+              mono: f.typ !== 'text' && auswahl == null,
+              anzeige:
+                wert == null
+                  ? '—'
+                  : auswahl
+                    ? auswahlText(adapter.art, f.name, String(wert))
+                    : String(wert),
+              eingabe: auswahl ? (
+                <Select options={auswahl} />
+              ) : f.typ === 'zahl' ? (
+                <ZahlFeld />
+              ) : (
+                <Input maxLength={f.max > 0 ? f.max : undefined} autoComplete="off" />
+              ),
+              regeln: einstellungsRegeln(f, art.http_im_lan),
+            };
+          })
       : []),
   ];
 
@@ -523,6 +543,9 @@ export default function AdapterAnsicht() {
                 'keiner'
               )}
             </Datenfeld>
+            {adapter.art === POSTFACH && (
+              <PostfachAbgewiesen abgewiesen={adapter.abgewiesen} zeit={zeit} />
+            )}
             <Datenfeld label={versand ? 'Nächste Prüfung' : 'Nächster Versuch'}>
               {art == null ? (
                 'ruft nicht ab'
@@ -614,6 +637,10 @@ export default function AdapterAnsicht() {
           modus="paneel"
           spalten={2}
         />
+
+        {adapter.art === POSTFACH && (
+          <PostfachBeispielmail adapterId={adapter.id} darfPruefen={isAdmin && art != null} />
+        )}
 
         <Paneel
           titel="Geheimnisse"

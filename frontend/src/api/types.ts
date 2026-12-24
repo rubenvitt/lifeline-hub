@@ -100,6 +100,14 @@ export type VeranstaltungAnzeige = S['VeranstaltungAnzeige'];
 export type VeranstaltungsArt = S['VeranstaltungsArt'];
 export type VeranstaltungsStatus = S['VeranstaltungsStatus'];
 export type AdapterPruefErgebnis = S['AdapterPruefErgebnis'];
+// Anbindung „Postfach (IMAP)“ (LLH-1195)
+export type AdapterAbgewiesen = S['AdapterAbgewiesen'];
+export type PostfachProfil = S['PostfachProfil'];
+export type PostfachMailTest = S['PostfachMailTest'];
+export type PostfachMailTestAlarm = S['PostfachMailTestAlarm'];
+/** Art einer Meldung der Alarmübernahme (nicht `lage/alarmZeile` AlarmArt). */
+export type AlarmMeldungArt = S['AlarmArt'];
+export type AlarmOrt = S['AlarmOrt'];
 export type AdapterZustand = S['AdapterZustand'];
 export type AdapterFehler = S['AdapterFehler'];
 export type GeheimnisspeicherZustand = S['GeheimnisspeicherZustand'];

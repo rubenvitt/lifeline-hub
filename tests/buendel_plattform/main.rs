@@ -18,6 +18,8 @@ mod adapter_lauf;
 mod adapter_live;
 #[path = "../adapter_matrix.rs"]
 mod adapter_matrix;
+#[path = "../adapter_postfach.rs"]
+mod adapter_postfach;
 #[path = "../adapter_schluesselwechsel.rs"]
 mod adapter_schluesselwechsel;
 #[path = "../adapter_sipgate.rs"]

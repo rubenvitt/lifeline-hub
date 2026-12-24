@@ -2002,6 +2002,12 @@ fn alarmuebernahme_wire() {
         Divera => "divera",
         Postfach => "postfach",
     });
+    enum_wire!(lifeline_hub::adapter::postfach::mail::MailProfil {
+        Freitext => "freitext",
+        Normalform => "normalform",
+        Fireboard => "fireboard",
+        Fe2 => "fe2",
+    });
     enum_wire!(lifeline_hub::alarmuebernahme::AlarmArt {
         Neu => "neu",
         Nachtrag => "nachtrag",

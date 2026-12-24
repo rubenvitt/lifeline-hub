@@ -18,7 +18,7 @@ const SPALTEN: &str = "id, org_id, art, name, einstellungen, intervall_s, lan_er
      letzte_anzahl, stand, angelegt_at, geaendert_at, gemeldet, freigabe_stelle, freigabe_am, \
      (SELECT anzeigename FROM benutzer WHERE id = freigabe_vermerkt_von) \
          AS freigabe_vermerkt_von_name, \
-     freigabe_vermerkt_at";
+     freigabe_vermerkt_at, art_stand";
 
 /// Eine Zeile von `adapter`.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -54,6 +54,9 @@ pub struct Adapter {
     pub freigabe_am: Option<String>,
     pub freigabe_vermerkt_von_name: Option<String>,
     pub freigabe_vermerkt_at: Option<String>,
+    /// Was die Art zwischen ihren Läufen behält (LLH-1195, JSON in der Form der Art, etwa der
+    /// Cursor des Postfachs). Gelesen vor dem Abruf, geschrieben nur von der Übernahme.
+    pub art_stand: Option<String>,
 }
 
 impl Adapter {

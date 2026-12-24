@@ -73,6 +73,66 @@ export function diveraAdapterFixture(
   });
 }
 
+/** Postfach (IMAP, LLH-1195): holt Alarmdepeschen per Mail ab; hier mit zwei Freitext-Feldern. */
+export const POSTFACH_ART: AdapterArtAnzeige = {
+  code: 'postfach',
+  bezeichnung: 'Postfach (IMAP)',
+  felder: [
+    { name: 'host', bezeichnung: 'Server', typ: 'host', pflicht: true, max: 253 },
+    { name: 'benutzer', bezeichnung: 'Benutzer', typ: 'text', pflicht: true, max: 256 },
+    { name: 'absender', bezeichnung: 'Erlaubte Absender', typ: 'text', pflicht: true, max: 2048 },
+    { name: 'profil', bezeichnung: 'Profil', typ: 'text', pflicht: true, max: 20 },
+    {
+      name: 'freitext_stichwort',
+      bezeichnung: 'Bezeichnung Stichwort',
+      typ: 'text',
+      pflicht: false,
+      max: 500,
+    },
+    {
+      name: 'freitext_meldung',
+      bezeichnung: 'Bezeichnung Meldung',
+      typ: 'text',
+      pflicht: false,
+      max: 500,
+    },
+  ],
+  plaetze: [{ name: 'passwort', bezeichnung: 'Passwort', pflicht: true }],
+  intervall_min_s: 15,
+  intervall_vorschlag_s: 30,
+  http_im_lan: false,
+  zweck: 'abruf',
+  is_alarm: true,
+};
+
+/** Eine Postfach-Anbindung zu {@link POSTFACH_ART}. */
+export function postfachAdapterFixture(
+  id: string,
+  extra: Partial<AdapterAnzeige> = {},
+): AdapterAnzeige {
+  return adapterFixture(id, {
+    art: 'postfach',
+    art_bezeichnung: 'Postfach (IMAP)',
+    einstellungen: {
+      host: 'imap.example.org',
+      benutzer: 'alarm@example.org',
+      absender: '@leitstelle.example',
+      profil: 'freitext',
+    } as never,
+    intervall_s: 30,
+    geheimnisse: [
+      {
+        name: 'passwort',
+        bezeichnung: 'Passwort',
+        pflicht: true,
+        is_gesetzt: true,
+        is_unlesbar: false,
+      },
+    ],
+    ...extra,
+  });
+}
+
 /** Eine SMTP-Anbindung zu {@link SMTP_ART}. */
 export function smtpAdapterFixture(
   id: string,

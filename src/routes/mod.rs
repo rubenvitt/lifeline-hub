@@ -1,6 +1,7 @@
 pub mod abloesung;
 pub mod abloesung_schichtplan;
 pub mod adapter;
+pub mod adapter_postfach;
 pub mod anbindungen;
 pub mod anbindungen_webhook;
 pub mod android_push;

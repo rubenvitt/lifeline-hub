@@ -139,6 +139,9 @@ pub struct AdapterAnzeige {
     /// (LLH-1193, G2). Fehlt sie, werden Alarme nur abgelegt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub freigabe: Option<crate::public_api::einwurf::Freigabe>,
+    /// Nur bei einem Postfach mit liegengebliebenen Mails (LLH-1195).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub abgewiesen: Option<crate::routes::adapter_postfach::AdapterAbgewiesen>,
     pub angelegt_at: String,
     /// Optimistisches Lock für Änderungen (`basis_geaendert_at`).
     pub geaendert_at: String,
@@ -377,6 +380,7 @@ async fn anzeige(
         letzte_uebergabe,
         geheimnisse,
         freigabe: a.freigabe(),
+        abgewiesen: crate::routes::adapter_postfach::abgewiesen(a, mit_einstellungen),
         angelegt_at: a.angelegt_at.clone(),
         geaendert_at: a.geaendert_at.clone(),
     })

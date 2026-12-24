@@ -168,6 +168,7 @@ pub struct AbrufKontext<'a> {
     lan_erlaubt: bool,
     http_im_lan: bool,
     geheimnisse: &'a HashMap<String, SecretString>,
+    art_stand: Option<&'a str>,
 }
 
 impl<'a> AbrufKontext<'a> {
@@ -187,7 +188,19 @@ impl<'a> AbrufKontext<'a> {
             lan_erlaubt,
             http_im_lan: false,
             geheimnisse,
+            art_stand: None,
         }
+    }
+
+    /// Der Stand der Art aus `adapter.art_stand` (LLH-1195); setzt der Rahmen vor dem Abruf.
+    pub fn with_art_stand(mut self, art_stand: Option<&'a str>) -> Self {
+        self.art_stand = art_stand;
+        self
+    }
+
+    /// Was die Art zwischen ihren Läufen behält (JSON in ihrer Form), `None` vor dem ersten Lauf.
+    pub fn art_stand(&self) -> Option<&str> {
+        self.art_stand
     }
 
     /// `http` zu privaten IP-Literalen erlauben ([`check_adapter_url`]); setzt der Rahmen aus

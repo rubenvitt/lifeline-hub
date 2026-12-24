@@ -2666,6 +2666,13 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::adapter::check),
         )
         .route("/api/admin/adapter/{id}/pause", post(routes::adapter::halt))
+        // LLH-1195: „Beispielmail prüfen“ an einer Anbindung „Postfach“; speichert nichts.
+        .route(
+            "/api/admin/adapter/{id}/mail-test",
+            post(routes::adapter_postfach::mail_test).layer(DefaultBodyLimit::max(
+                routes::adapter_postfach::MAIL_TEST_BODY_MAX,
+            )),
+        )
         // LLH-1194: Schnappschüsse des Stammdaten-Abrufs prüfen und übernehmen.
         .route(
             "/api/admin/adapter/{id}/resubmit",
