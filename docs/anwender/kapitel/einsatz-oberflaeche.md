@@ -496,7 +496,9 @@ System-Admins und Führungskräfte der Organisation.
   Einsatzdaten des neuen Einsatzes. Die Felder des Dialogs kommen aus der Hand dessen, der anlegt,
   auch wenn sie vorbelegt waren. Bei einem Probealarm steht „Einsatzart“ auf „Übung“.
 - **Verknüpfen** hängt den Alarm an einen laufenden Einsatz. Eine Einsatznummer übernimmt er nur,
-  wenn der Einsatz noch keine hat.
+  wenn der Einsatz noch keine hat. Führt eine andere Installation den Einsatz, etwa ein
+  gekoppelter ELW, steht der Einsatz mit ihrem Namen zur Wahl, solange sein Abgleich läuft. Der
+  Eintrag geht dann als Antrag dorthin („Eintrag ausstehend“), und die Einsatznummer bleibt.
 - Beide schreiben ins Einsatztagebuch, woher der Alarm kam („Einsatz aus Alarmmeldung angelegt“
   bzw. „Alarmmeldung mit dem Einsatz verknüpft“, mit Quelle und Einsatznummer), nie den Text der
   Meldung.
@@ -516,6 +518,12 @@ inzwischen jemand anderes entschieden, nennt die Zeile den Grund und die Liste l
 Ohne neue Meldung gilt ein Vorschlag nach zwölf Stunden als abgelaufen und verschwindet aus der
 Liste. Wie ein Absender angebunden wird und was aus jeder Meldung wurde, steht im Kapitel
 [Anbindungen](anbindungen.md).
+
+**Am ELW im Verbund.** Ist der ELW an einen Hub gekoppelt, nimmt nur der Hub Alarme an. Das Band
+zeigt dann „2 Einsatzvorschläge am Hub ‹Name›“ und „Am Hub öffnen“, das den Hub in einem neuen
+Tab öffnet; entschieden wird dort. Die Zahl kommt etwa jede Minute mit der Meldung beim Hub.
+Wie der Einsatz danach zum ELW kommt, steht im Kapitel [Anbindungen](anbindungen.md),
+Abschnitt „Alarmübernahme im Verbund Hub und ELW“.
 
 **Veranstaltungen.** Ruft ein Adapter geplante Veranstaltungen ab, wird jede zugesagte zu einem
 Einsatzvorschlag, sobald sie zugesagt ist. Ihre Zeile zeigt Beginn und Ende statt der Alarmzeit,

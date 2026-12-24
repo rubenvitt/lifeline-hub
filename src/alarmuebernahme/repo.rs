@@ -639,6 +639,25 @@ pub async fn offene(
     zeilen.iter().map(aus_zeile).collect()
 }
 
+/// Wie viele Vorschläge einer Org offen und nicht abgelaufen sind, ohne Probealarme. Der Hub
+/// nennt die Zahl gekoppelten ELW (LLH-1679, ADR-0202), nie die Vorschläge selbst.
+pub async fn zahl_offen(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    jetzt: &str,
+) -> Result<i64, AppError> {
+    let sql = format!(
+        "SELECT COUNT(*) FROM einsatzvorschlag v \
+         WHERE v.org_id = ?2 AND v.zustand = 'offen' AND v.is_test = 0 AND NOT {abgelaufen}",
+        abgelaufen = abgelaufen_sql!(),
+    );
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(jetzt)
+        .bind(org_id)
+        .fetch_one(&mut *conn)
+        .await?)
+}
+
 /// Ein Vorschlag der Org, gleich in welchem Zustand; fremd oder unbekannt: `None`.
 pub async fn laden(
     conn: &mut SqliteConnection,
@@ -735,22 +754,16 @@ async fn schliessen_tx(
     Ok(crate::benachrichtigung::repo::quittieren_fuer_einsatzvorschlag_in(&mut *conn, id).await?)
 }
 
-/// Ergebnis von Annahme und Verknüpfung: die quittierten Hinweise und der ETB-Eintrag am Einsatz.
+/// Ergebnis von Annahme und Verknüpfung: die quittierten Hinweise und der ETB-Eintrag am Einsatz
+/// (`None` am Spiegel: dort ging er als Antrag an den Führer, LLH-1679).
 #[derive(Debug)]
 pub struct Entschieden {
     pub quittiert: Vec<BenachrichtigungZeile>,
-    pub etb_id: i64,
+    pub etb_id: Option<i64>,
 }
 
-/// Ein ETB-Eintrag am Einsatz, der die Herkunft nennt, nie den Text der Meldung; gibt seine ID
-/// zurück, die der Aufrufer nach dem Commit verteilt (`routes::etb_verteilen`).
-async fn etb_herkunft_tx(
-    conn: &mut SqliteConnection,
-    einsatz_id: i64,
-    v: &Einsatzvorschlag,
-    angelegt: bool,
-    von: i64,
-) -> Result<i64, AppError> {
+/// Der Text des ETB-Eintrags zur Herkunft: Quelle und Einsatznummer, nie der Text der Meldung.
+fn herkunft_text(v: &Einsatzvorschlag, angelegt: bool) -> String {
     let aus_veranstaltung = v.veranstaltung.is_some();
     let was = match (angelegt, aus_veranstaltung) {
         (true, false) => "Einsatz aus Alarmmeldung angelegt",
@@ -765,7 +778,19 @@ async fn etb_herkunft_tx(
     if v.is_test {
         angaben.push("Probe".into());
     }
-    let inhalt = format!("{was} ({}).", angaben.join(", "));
+    format!("{was} ({}).", angaben.join(", "))
+}
+
+/// Ein ETB-Eintrag am Einsatz, der die Herkunft nennt ([`herkunft_text`]); gibt seine ID zurück,
+/// die der Aufrufer nach dem Commit verteilt (`routes::etb_verteilen`).
+async fn etb_herkunft_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    v: &Einsatzvorschlag,
+    angelegt: bool,
+    von: i64,
+) -> Result<i64, AppError> {
+    let inhalt = herkunft_text(v, angelegt);
     let startwert = crate::einsatz::einstellungen::etb_startwert(&mut *conn, einsatz_id).await?;
     crate::etb::repo::anlegen_tx(
         conn,
@@ -820,7 +845,7 @@ pub async fn annehmen_tx(
     .bind(einsatz_id)
     .execute(&mut *conn)
     .await?;
-    let etb_id = etb_herkunft_tx(conn, einsatz_id, v, true, von).await?;
+    let etb_id = Some(etb_herkunft_tx(conn, einsatz_id, v, true, von).await?);
     let quittiert = schliessen_tx(
         conn,
         v.id,
@@ -834,8 +859,13 @@ pub async fn annehmen_tx(
 }
 
 /// Verknüpft einen offenen Vorschlag mit einem laufenden Einsatz derselben Org (Design-Doc D8):
-/// ETB-Eintrag dort, Leitstellennummer nur, wenn sie leer ist. Ein fremder, unbekannter oder
-/// gespiegelter Einsatz: 404 bzw. 409.
+/// ETB-Eintrag dort, Leitstellennummer nur, wenn sie leer ist. Ein fremder oder unbekannter
+/// Einsatz: 404.
+///
+/// Führt eine gekoppelte Instanz den Einsatz (hier ein Spiegel, LLH-1679, ADR-0202), geht der
+/// ETB-Eintrag als Antrag an den Führer: beim Führer ein Eintrag des Kontos, „von“ wer verknüpft,
+/// „an“ die Quelle. Die Einsatzdaten bleiben beim Führer, die Einsatznummer steht im Eintrag.
+/// Ein Spiegel ohne laufenden Abgleich: 409.
 pub async fn verknuepfen_tx(
     conn: &mut SqliteConnection,
     v: &Einsatzvorschlag,
@@ -855,21 +885,50 @@ pub async fn verknuepfen_tx(
     let Some((status, spiegel)) = einsatz else {
         return Err(AppError::NotFound);
     };
-    if status != "aktiv" || spiegel != 0 {
+    if status != "aktiv" {
         return Err(AppError::Conflict(
-            "Verknüpfen geht nur mit einem laufenden Einsatz dieser Instanz.".into(),
+            "Verknüpfen geht nur mit einem laufenden Einsatz.".into(),
         ));
     }
-    sqlx::query(
-        "UPDATE einsatz SET leitstellen_nr = ? WHERE id = ? AND leitstellen_nr IS NULL \
-         AND ? IS NOT NULL",
-    )
-    .bind(&v.einsatznummer)
-    .bind(einsatz_id)
-    .bind(&v.einsatznummer)
-    .execute(&mut *conn)
-    .await?;
-    let etb_id = etb_herkunft_tx(conn, einsatz_id, v, false, von).await?;
+    let etb_id = if spiegel != 0 {
+        if !crate::instanz::spiegel::antrag::abgleich_laeuft_tx(&mut *conn, einsatz_id).await? {
+            return Err(AppError::Conflict(
+                "Der Abgleich dieses Spiegels ist beendet; Verknüpfen geht nicht mehr.".into(),
+            ));
+        }
+        let name: String = sqlx::query_scalar("SELECT anzeigename FROM benutzer WHERE id = ?")
+            .bind(von)
+            .fetch_one(&mut *conn)
+            .await?;
+        let an = v
+            .source
+            .name
+            .chars()
+            .take(crate::etb::PARTEI_MAX)
+            .collect::<String>();
+        crate::instanz::spiegel::antrag::etb_beantragen_tx(
+            conn,
+            einsatz_id,
+            von,
+            crate::etb::EtbTyp::Meldung,
+            &herkunft_text(v, false),
+            &name,
+            &an,
+        )
+        .await?;
+        None
+    } else {
+        sqlx::query(
+            "UPDATE einsatz SET leitstellen_nr = ? WHERE id = ? AND leitstellen_nr IS NULL \
+             AND ? IS NOT NULL",
+        )
+        .bind(&v.einsatznummer)
+        .bind(einsatz_id)
+        .bind(&v.einsatznummer)
+        .execute(&mut *conn)
+        .await?;
+        Some(etb_herkunft_tx(conn, einsatz_id, v, false, von).await?)
+    };
     let quittiert = schliessen_tx(
         conn,
         v.id,

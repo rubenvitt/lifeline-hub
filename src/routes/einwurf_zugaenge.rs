@@ -426,7 +426,7 @@ pub async fn aendern(
 
 /// POST /api/admin/intake-credentials/{id}/test-alarm — legt einen Probealarm als
 /// Einsatzvorschlag an (LLH-1192, Design-Doc D9), auch ohne vermerkte Freigabe. Er löst keinen
-/// Hinweis aus. Admin-Spur `einwurf_zugang_probealarm`.
+/// Hinweis aus. Am gekoppelten ELW 409 (LLH-1679). Admin-Spur `einwurf_zugang_probealarm`.
 pub async fn probealarm(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,
@@ -437,6 +437,10 @@ pub async fn probealarm(
     let org_id = admin.org_id;
     let (z, v) = crate::write_retry!(&state.pool, |conn| {
         let z = alarmzugang_tx(&mut *conn, org_id, &id, &jetzt).await?;
+        // Am gekoppelten ELW nimmt der Hub die Alarme an (LLH-1679, ADR-0202): kein Vorschlag hier.
+        if let Some(grund) = gesperrt_grund(&mut *conn, org_id).await? {
+            return Err(AppError::Conflict(grund));
+        }
         let quelle = Quelle {
             art: QuelleArt::Probe,
             org_id,

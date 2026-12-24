@@ -76,6 +76,7 @@ interface Lage {
   einsaetze?: unknown[];
   benutzer?: ReturnType<typeof adminFixture>;
   route?: string;
+  amHub?: { name: string; adresse?: string; offen?: number };
 }
 
 /** Ziel des Sprungs in einen Einsatz; zeigt die Adresse, damit ein Link-Auftrag prüfbar ist. */
@@ -94,6 +95,7 @@ function setup({
   einsaetze = [],
   benutzer = adminFixture(),
   route,
+  amHub,
 }: Lage = {}) {
   const aufrufe: { pfad: string; body: unknown }[] = [];
   let stand = [...vorschlaege];
@@ -102,7 +104,9 @@ function setup({
     http.get('/api/incidents', () => HttpResponse.json(einsaetze)),
     http.get('/api/incident-templates', () => HttpResponse.json(VORLAGEN)),
     http.get('/api/keyword-suggestions', () => HttpResponse.json(STICHWOERTER)),
-    http.get('/api/incident-suggestions', () => HttpResponse.json({ items: stand })),
+    http.get('/api/incident-suggestions', () =>
+      HttpResponse.json({ items: stand, ...(amHub ? { am_hub: amHub } : {}) }),
+    ),
     http.get('/api/place-preview', () => new HttpResponse(null, { status: 404 })),
     http.get('/api/incident-suggestions/:id', ({ params }) => {
       const v = stand.find((x) => x.id === Number(params.id));
@@ -304,6 +308,34 @@ describe('Einsätze · Einsatzvorschläge (LLH-1192)', () => {
     );
   });
 
+  it('verknüpft mit einem Einsatz, den ein ELW führt, solange sein Abgleich läuft (LLH-1679)', async () => {
+    const spiegel = (beendet: boolean) => ({
+      gegenstelle: 'ELW 1',
+      beendet,
+      antraege_ausstehend: 0,
+      antraege_abgelehnt: 0,
+      bruchstelle: 0,
+    });
+    const aufrufe = setup({
+      einsaetze: [
+        { ...laufend, spiegel: spiegel(false) },
+        { ...laufend, id: 10, bezeichnung: 'Widerrufen', spiegel: spiegel(true) },
+      ],
+    });
+    const user = userEvent.setup();
+    await user.click(within(await band()).getByRole('button', { name: 'Verknüpfen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'MANV15 verknüpfen' });
+    // Nur der Spiegel mit laufendem Abgleich steht zur Wahl, mit der führenden Instanz.
+    expect(within(dialog).getByText('Stadtfest · SAN · ELW 1')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Verknüpfen' }));
+    await waitFor(() =>
+      expect(aufrufe).toEqual([{ pfad: 'verknuepfen 41', body: { einsatz_id: 9 } }]),
+    );
+    expect(
+      await screen.findByText('Mit „Stadtfest“ verknüpft · Eintrag ausstehend'),
+    ).toBeInTheDocument();
+  });
+
   it('ohne laufenden Einsatz kein Verknüpfen', async () => {
     setup();
     expect(within(await band()).getByRole('button', { name: 'Verknüpfen …' })).toBeDisabled();
@@ -500,5 +532,39 @@ describe('Einsätze · Einsatzvorschlag → Helfer alarmieren (LLH-2580)', () =>
     const ansicht = await screen.findByRole('dialog', { name: /MANV15/ });
     expect(await within(ansicht).findByRole('link', { name: 'Stadtfest' })).toBeInTheDocument();
     expect(within(ansicht).queryByRole('button', { name: 'Helfer alarmieren' })).toBeNull();
+  });
+});
+
+describe('Einsätze · Einsatzvorschläge am Hub (LLH-1679)', () => {
+  it('nennt am gekoppelten ELW die Zahl am Hub und öffnet dessen Einsatzliste', async () => {
+    setup({
+      vorschlaege: [],
+      amHub: { name: 'Hub Kreis', adresse: 'https://hub.example/', offen: 2 },
+    });
+    const zeile = await screen.findByText('2 Einsatzvorschläge am Hub Hub Kreis');
+    const knopf = within(
+      zeile.closest<HTMLElement>('[data-lfh="einsatzvorschlag-am-hub"]')!,
+    ).getByRole('link', { name: 'Am Hub öffnen' });
+    expect(knopf).toHaveAttribute('href', 'https://hub.example/einsaetze');
+    expect(knopf).toHaveAttribute('target', '_blank');
+  });
+
+  it('ohne offene am Hub und ohne eigene kein Band', async () => {
+    setup({
+      vorschlaege: [],
+      einsaetze: [laufend],
+      amHub: { name: 'Hub Kreis', adresse: 'https://hub.example', offen: 0 },
+    });
+    await screen.findByText('Stadtfest');
+    expect(document.querySelector('[data-lfh="einsatzvorschlag-band"]')).toBeNull();
+  });
+
+  it('ohne http(s)-Adresse nur die Zahl, kein Knopf', async () => {
+    setup({
+      vorschlaege: [],
+      amHub: { name: 'Hub Kreis', adresse: 'javascript:alert(1)', offen: 1 },
+    });
+    await screen.findByText('1 Einsatzvorschlag am Hub Hub Kreis');
+    expect(screen.queryByRole('link', { name: 'Am Hub öffnen' })).toBeNull();
   });
 });

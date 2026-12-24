@@ -321,6 +321,7 @@ use utoipa::OpenApi;
         crate::alarmuebernahme::repo::VorschlagZustand,
         crate::alarmuebernahme::repo::QuelleArt,
         crate::routes::einsatzvorschlag::EinsatzvorschlagListe,
+        crate::routes::einsatzvorschlag::EinsatzvorschlaegeAmHub,
         crate::routes::einsatzvorschlag::EinsatzvorschlagDetail,
         crate::public_api::einwurf::EinwurfTransport,
         crate::public_api::scope::Scope,
