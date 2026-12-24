@@ -2738,6 +2738,7 @@ mod tests {
                 art: "fahrzeug".into(),
                 schluessel: Vec::new(),
             }]),
+            einsatzvorschlaege_offen: None,
         }
     }
 
