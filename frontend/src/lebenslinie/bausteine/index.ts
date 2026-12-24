@@ -5,6 +5,7 @@ export { Kennung } from './Kennung';
 export { QuittungPlatz, QuittungProvider, useQuittung } from './Quittung';
 export { Rueckfrage } from './Rueckfrage';
 export { Stand } from './Stand';
+export { Tafel } from './Tafel';
 export { Taste } from './Taste';
 export { Verweis } from './Verweis';
 export { Wahl } from './Wahl';

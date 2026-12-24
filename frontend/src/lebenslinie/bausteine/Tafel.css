@@ -1,0 +1,67 @@
+/* Tafel (Regel 26): Nur die Fläche rollt quer. In einer schmalen Fläche stehen die Spalten
+   untereinander. Der Innenabstand lässt dem Fokusrahmen am Rand Platz. */
+.ll-tafel {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.ll-tafel-flaeche {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--ll-b) * 0.75);
+  padding: calc(var(--ll-b) * 0.25);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: calc(var(--ll-b) * 0.25);
+}
+
+.ll-tafel-spalte {
+  display: grid;
+  flex: 1 0 calc(var(--ll-b) * 15.5);
+  gap: calc(var(--ll-b) * 0.4);
+  align-content: start;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.ll-tafel-spalte[data-leer] {
+  flex: 0 0 auto;
+}
+
+.ll-tafel-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 calc(var(--ll-b) * 0.6);
+  padding: calc(var(--ll-b) * 0.3) calc(var(--ll-b) * 0.6);
+  background: var(--ll-hoch);
+}
+
+.ll-tafel-titel {
+  margin: 0;
+  margin-inline-end: auto;
+  font-size: var(--ll-t2);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ll-tafel-summe {
+  font-weight: 600;
+}
+
+.ll-tafel-lage {
+  flex-basis: 100%;
+  color: var(--ll-neben);
+}
+
+@container (max-width: 559.98px) {
+  .ll-tafel-flaeche {
+    flex-direction: column;
+    align-items: stretch;
+    overflow-x: visible;
+  }
+
+  .ll-tafel-spalte {
+    flex: none;
+  }
+}
