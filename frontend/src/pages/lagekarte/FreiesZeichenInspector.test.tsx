@@ -404,7 +404,7 @@ describe('FreiesZeichenInspector — Anheften', () => {
     renderInspector({ zeichen: specZeile(katalog('rtw')) });
     fireEvent.click(screen.getByRole('button', { name: 'Anheften' }));
     expect(loadAngeheftet()).not.toContain(katalogSpec('lf'));
-    expect(await screen.findByText(/angeheftet · LF gelöst/)).toBeInTheDocument();
+    expect(await screen.findByText(/angeheftet · LF 20 gelöst/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
     expect(loadAngeheftet()).toEqual(vorher);
     expect(screen.getByRole('button', { name: 'Anheften' })).toBeInTheDocument();
@@ -577,7 +577,7 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
 
 describe('FreiesZeichenInspector — Als Begriff speichern (LLH-2593)', () => {
   /** Ein Zeichen aus dem Baukasten, das kein Eintrag des festen Katalogs trägt. */
-  const eigenesZeichen = specZeile(mitDetail(katalog('rtw'), 'organisation', 'feuerwehr'), {
+  const eigenesZeichen = specZeile(mitDetail(katalog('rtw'), 'organisation', 'polizei'), {
     label: 'GW-San',
   });
   let begriffe: ZeichenBegriff[] = [];

@@ -2,13 +2,21 @@
  * Wortkatalog der taktischen Zeichen (LLH-2575, Entwurf
  * `docs/superpowers/specs/2026-12-10-o7ixajm2-zeichen-setzen-design.md`, „Wortkatalog“): wer an der
  * Lagekarte steht, denkt in Dingen („ein RTW dorthin“), nicht in DV-102-Geometrie. Jeder Eintrag
- * bildet Kürzel, Name und Suchwörter auf eine Zeichenbeschreibung ab; gebaut wird sie über dieselben
- * Bausteine wie die Fachobjekte (`fachobjektZeichen`, `funktionsZeichen`), freistehend als Spec.
+ * bildet Kürzel, Name und Suchwörter auf eine Zeichenbeschreibung ab.
  *
- * Fest im Hub, je Organisation ergänzt um eigene Begriffe aus den Stammdaten (LLH-2579,
- * `orgKatalog`). Ein Eintrag, der nicht zeichnet, fällt aus der Liste (Wächter
- * `wortkatalog.test.ts`), damit die Schnellwahl nie einen Punkt anbietet.
+ * Woher das Zeichen kommt (LLH-2650, Entscheidung ESZ-158): Was die Bibliothek als benanntes Zeichen
+ * führt (RTW, KTW, LF 20 …), zeichnet sie über die Katalog-ID (`@einsatzzeichen/core/catalog`), mit
+ * Name, Kürzel und Suchwörtern von dort; RTW und KTW tragen so ihr Kürzel oben links wie DV 102
+ * F.2.3/F.2.1. Im Hub bleiben die Auswahl und Reihenfolge der Kurzliste, das Ranking der Suche,
+ * die Beschreibung in der Trefferliste und die Hub-eigenen Einträge (BR, Brand, Gefahr, Person, EA),
+ * gebaut über dieselben Bausteine wie die Fachobjekte (`fachobjektZeichen`).
+ *
+ * Hinter der Kurzliste sucht die Schnellwahl den übrigen Katalog der Bibliothek (`weitereEintraege`),
+ * je Organisation ergänzt um eigene Begriffe aus den Stammdaten (LLH-2579, `orgKatalog`). Ein
+ * Eintrag, der nicht zeichnet, fällt aus der Liste (Wächter `wortkatalog.test.ts`), damit die
+ * Schnellwahl nie einen Punkt anbietet.
  */
+import { CATALOG_GROUP_TITLES, SIGN_CATALOG, catalogEntry } from '@einsatzzeichen/core/catalog';
 import { parseAnySpec, serializeAnySpec } from '@einsatzzeichen/core/exact';
 import type { AnySpec } from '@einsatzzeichen/schema';
 import type { TzProps } from '../pages/lagekarte/taktischesZeichen';
@@ -31,6 +39,15 @@ export interface KatalogEintrag {
   zeichenSpec: string;
   /** Ein eigener Begriff der Organisation (LLH-2579); fehlt beim festen Katalog. */
   org?: true;
+  /** ID im Katalog der Bibliothek (`rettungsdienst.rettungswagen`), wenn sie das Zeichen führt. */
+  katalogId?: string;
+  /**
+   * Die Form, die der Hub vor LLH-2650 für diesen Eintrag gesetzt hat. Schon gesetzte Zeichen
+   * bleiben so gespeichert; `katalogEintraegeZu` erkennt sie weiter (Kürzel auf der Karte).
+   */
+  fruehereSpec?: string;
+  /** Aus dem übrigen Katalog der Bibliothek, nicht aus der Kurzliste (`weitereEintraege`). */
+  weitere?: true;
 }
 
 /** Ein eigener Begriff der Organisation, wie `GET /api/symbol-terms` ihn liefert. */
@@ -47,13 +64,22 @@ export interface OrgBegriff {
 export const ORG_BESCHREIBUNG_ERSATZ = 'Eigener Begriff';
 
 type Quelle =
+  /** Ein benanntes Zeichen der Bibliothek; `frueher` ist die bis LLH-2650 gesetzte Form. */
+  | { katalog: string; frueher: Quelle }
   | { tz: TzProps }
   | { funktion: FunktionsZeichenEingabe }
   | { bereitstellungsraum: true }
   | { spec: AnySpec }
   | { alt: FreiesZeichenEingabe };
 
-interface RohEintrag extends Omit<KatalogEintrag, 'zeichenSpec'> {
+/**
+ * Ein Eintrag der Kurzliste. Bei `katalog` sind `kuerzel` und `name` die bisherigen des Hubs: Die
+ * Bibliothek ersetzt sie, wo sie eigene führt, und sie bleiben als Suchwörter erhalten.
+ */
+interface RohEintrag extends Omit<
+  KatalogEintrag,
+  'zeichenSpec' | 'katalogId' | 'fruehereSpec' | 'weitere' | 'org'
+> {
   zeichen: Quelle;
 }
 
@@ -68,10 +94,13 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     suchwoerter: ['Rettungsdienst', 'Sanka'],
     beschreibung: 'Fahrzeug · Sanität · HiOrg',
     zeichen: {
-      tz: {
-        grundzeichen: 'kraftfahrzeug-landgebunden',
-        organisation: HIORG,
-        fachaufgabe: 'rettungswesen',
+      katalog: 'rettungsdienst.rettungswagen',
+      frueher: {
+        tz: {
+          grundzeichen: 'kraftfahrzeug-landgebunden',
+          organisation: HIORG,
+          fachaufgabe: 'rettungswesen',
+        },
       },
     },
   },
@@ -82,10 +111,13 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     suchwoerter: ['Krankentransport'],
     beschreibung: 'Fahrzeug · Sanität · HiOrg',
     zeichen: {
-      tz: {
-        grundzeichen: 'kraftfahrzeug-landgebunden',
-        organisation: HIORG,
-        fachaufgabe: 'rettungswesen',
+      katalog: 'rettungsdienst.krankentransportwagen',
+      frueher: {
+        tz: {
+          grundzeichen: 'kraftfahrzeug-landgebunden',
+          organisation: HIORG,
+          fachaufgabe: 'rettungswesen',
+        },
       },
     },
   },
@@ -96,10 +128,13 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     suchwoerter: ['Notarzt', 'NA'],
     beschreibung: 'Fahrzeug · Arzt · HiOrg',
     zeichen: {
-      tz: {
-        grundzeichen: 'kraftfahrzeug-landgebunden',
-        organisation: HIORG,
-        fachaufgabe: 'aerztliche-versorgung',
+      katalog: 'rettungsdienst.notarzteinsatzfahrzeug',
+      frueher: {
+        tz: {
+          grundzeichen: 'kraftfahrzeug-landgebunden',
+          organisation: HIORG,
+          fachaufgabe: 'aerztliche-versorgung',
+        },
       },
     },
   },
@@ -109,7 +144,10 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     name: 'Rettungshubschrauber',
     suchwoerter: ['Hubschrauber', 'Christoph'],
     beschreibung: 'Luftfahrzeug · Sanität',
-    zeichen: { tz: { grundzeichen: 'hubschrauber', fachaufgabe: 'rettungswesen' } },
+    zeichen: {
+      katalog: 'rettungsdienst.rettungstransporthubschrauber',
+      frueher: { tz: { grundzeichen: 'hubschrauber', fachaufgabe: 'rettungswesen' } },
+    },
   },
   {
     id: 'seg',
@@ -118,11 +156,14 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     suchwoerter: ['Sanitätsgruppe'],
     beschreibung: 'Gruppe · Sanität · HiOrg',
     zeichen: {
-      tz: {
-        grundzeichen: 'taktische-formation',
-        organisation: HIORG,
-        fachaufgabe: 'rettungswesen',
-        einheit: 'gruppe',
+      katalog: 'sanitaet.schnelleinsatzgruppe-sanitaet',
+      frueher: {
+        tz: {
+          grundzeichen: 'taktische-formation',
+          organisation: HIORG,
+          fachaufgabe: 'rettungswesen',
+          einheit: 'gruppe',
+        },
       },
     },
   },
@@ -132,7 +173,13 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     name: 'Unfallhilfsstelle',
     suchwoerter: ['Behandlungsplatz', 'Verbandplatz'],
     beschreibung: 'Stelle · Sanität',
-    zeichen: { tz: { grundzeichen: 'stelle', organisation: HIORG, fachaufgabe: 'rettungswesen' } },
+    zeichen: {
+      // DV 102 F.3.3; die „Unfallhilfsstelle“ der Bibliothek ist der Anhänger (F.2.9).
+      katalog: 'sanitaet.unfallhilfsstelle-sanitaetsstation',
+      frueher: {
+        tz: { grundzeichen: 'stelle', organisation: HIORG, fachaufgabe: 'rettungswesen' },
+      },
+    },
   },
   {
     id: 'lf',
@@ -141,10 +188,13 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     suchwoerter: ['HLF', 'TLF', 'Feuerwehr'],
     beschreibung: 'Fahrzeug · Brandbekämpfung · FW',
     zeichen: {
-      tz: {
-        grundzeichen: 'kraftfahrzeug-landgebunden',
-        organisation: 'feuerwehr',
-        fachaufgabe: 'brandbekaempfung',
+      katalog: 'feuerwehr.loeschfahrzeug-20',
+      frueher: {
+        tz: {
+          grundzeichen: 'kraftfahrzeug-landgebunden',
+          organisation: 'feuerwehr',
+          fachaufgabe: 'brandbekaempfung',
+        },
       },
     },
   },
@@ -155,11 +205,14 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     suchwoerter: ['Feuerwehr'],
     beschreibung: 'Zug · Brandbekämpfung · FW',
     zeichen: {
-      tz: {
-        grundzeichen: 'taktische-formation',
-        organisation: 'feuerwehr',
-        fachaufgabe: 'brandbekaempfung',
-        einheit: 'zug',
+      katalog: 'feuerwehr.loeschzug-einer-feuerwehr',
+      frueher: {
+        tz: {
+          grundzeichen: 'taktische-formation',
+          organisation: 'feuerwehr',
+          fachaufgabe: 'brandbekaempfung',
+          einheit: 'zug',
+        },
       },
     },
   },
@@ -170,10 +223,14 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     suchwoerter: ['Führungsfahrzeug', 'KdoW'],
     beschreibung: 'Fahrzeug · Führung',
     zeichen: {
-      spec: {
-        kind: 'vehicle-land',
-        vehicleCategory: 'kfz-kategorie-1',
-        organization: 'fuehrung-leitung',
+      // ELW der Feuerwehr (C.2.2) führt die Bibliothek noch nicht (ESZ-18).
+      katalog: 'fuehrung.elw-1',
+      frueher: {
+        spec: {
+          kind: 'vehicle-land',
+          vehicleCategory: 'kfz-kategorie-1',
+          organization: 'fuehrung-leitung',
+        },
       },
     },
   },
@@ -183,7 +240,9 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     name: 'Einsatzleiter',
     suchwoerter: ['Einsatzleitung', 'Leitung'],
     beschreibung: 'Person · Führung',
-    zeichen: { funktion: { kuerzel: 'EL' } },
+    // Funktionszeichen nach DV 102 D.3.2. Die frühere Form trug „EL“ als Beschriftung; die nimmt
+    // der Server nicht an, gesetzt werden konnte sie nie. Erkannt wird sie trotzdem.
+    zeichen: { katalog: 'fuehrung.einsatzleiter', frueher: { funktion: { kuerzel: 'EL' } } },
   },
   {
     id: 'br',
@@ -216,7 +275,12 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     name: 'Betreuungsstelle',
     suchwoerter: ['Betreuung', 'Notunterkunft'],
     beschreibung: 'Stelle · Betreuung',
-    zeichen: { tz: { grundzeichen: 'stelle', organisation: HIORG, fachaufgabe: 'betreuung' } },
+    zeichen: {
+      katalog: 'betreuung.betreuungsstelle',
+      frueher: {
+        tz: { grundzeichen: 'stelle', organisation: HIORG, fachaufgabe: 'betreuung' },
+      },
+    },
   },
   {
     id: 'thw-bergung',
@@ -225,11 +289,14 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     suchwoerter: ['THW', 'Bergung'],
     beschreibung: 'Gruppe · Bergung · THW',
     zeichen: {
-      tz: {
-        grundzeichen: 'taktische-formation',
-        organisation: 'thw',
-        fachaufgabe: 'bergung',
-        einheit: 'gruppe',
+      katalog: 'thw.bergungsgruppe',
+      frueher: {
+        tz: {
+          grundzeichen: 'taktische-formation',
+          organisation: 'thw',
+          fachaufgabe: 'bergung',
+          einheit: 'gruppe',
+        },
       },
     },
   },
@@ -240,7 +307,11 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
     suchwoerter: ['Wasserrettung', 'MZB'],
     beschreibung: 'Wasserfahrzeug · Wasserrettung',
     zeichen: {
-      tz: { grundzeichen: 'wasserfahrzeug', organisation: HIORG, fachaufgabe: 'wasserrettung' },
+      // DV 102 I.3.1; Rettungsboot und Mehrzweckboot findet die Suche im übrigen Katalog.
+      katalog: 'fachdienste.boot-allgemein',
+      frueher: {
+        tz: { grundzeichen: 'wasserfahrzeug', organisation: HIORG, fachaufgabe: 'wasserrettung' },
+      },
     },
   },
   {
@@ -262,6 +333,7 @@ export const KATALOG_ROH: readonly RohEintrag[] = [
 ];
 
 function specVon(q: Quelle): AnySpec | null {
+  if ('katalog' in q) return catalogEntry(q.katalog)?.spec ?? null;
   if ('tz' in q) return fachobjektZeichen(q.tz)?.spec ?? null;
   if ('funktion' in q) return funktionsZeichen(q.funktion)?.spec ?? null;
   if ('bereitstellungsraum' in q) return bereitstellungsraumZeichen()?.spec ?? null;
@@ -272,10 +344,9 @@ function specVon(q: Quelle): AnySpec | null {
   return q.spec;
 }
 
-/** Die kanonische Form, wenn das Zeichen wirklich zeichnet; sonst `null`. Wirft nie. */
-function zeichnendeSpec(q: Quelle): string | null {
+/** Die kanonische Form, wenn die Spec wirklich zeichnet; sonst `null`. Wirft nie. */
+function zeichnend(spec: AnySpec | null): string | null {
   try {
-    const spec = specVon(q);
     if (!spec) return null;
     const zeichenSpec = serializeAnySpec(spec);
     return freiesZeichen({ zeichen_spec: zeichenSpec }).vereinfacht ? null : zeichenSpec;
@@ -284,15 +355,109 @@ function zeichnendeSpec(q: Quelle): string | null {
   }
 }
 
+/** Die kanonische Form, wenn das Zeichen wirklich zeichnet; sonst `null`. Wirft nie. */
+function zeichnendeSpec(q: Quelle): string | null {
+  try {
+    return zeichnend(specVon(q));
+  } catch {
+    return null;
+  }
+}
+
+/** Ohne Dubletten (nach `normalize`), in erster Fundfolge; leere fallen weg. */
+function eindeutig(woerter: readonly string[]): string[] {
+  const gesehen = new Set<string>();
+  return woerter.filter((w) => {
+    const n = normalize(w);
+    if (!n || gesehen.has(n)) return false;
+    gesehen.add(n);
+    return true;
+  });
+}
+
+function ausRoh({ zeichen, ...rest }: RohEintrag): KatalogEintrag | null {
+  if (!('katalog' in zeichen)) {
+    const zeichenSpec = zeichnendeSpec(zeichen);
+    return zeichenSpec ? { ...rest, zeichenSpec } : null;
+  }
+  const k = catalogEntry(zeichen.katalog);
+  const zeichenSpec = zeichnend(k?.spec ?? null);
+  if (!k || !zeichenSpec) return null;
+  const kuerzel = k.abbreviation ?? rest.kuerzel;
+  const fruehereSpec = zeichnendeSpec(zeichen.frueher);
+  return {
+    ...rest,
+    kuerzel,
+    name: k.name,
+    // Hub-Suchwörter zuerst, dann die bisherigen Kürzel und Namen, dann die der Bibliothek.
+    suchwoerter: eindeutig([...rest.suchwoerter, rest.kuerzel, rest.name, ...k.terms]).filter(
+      (w) => normalize(w) !== normalize(kuerzel) && normalize(w) !== normalize(k.name),
+    ),
+    zeichenSpec,
+    katalogId: k.id,
+    ...(fruehereSpec && fruehereSpec !== zeichenSpec ? { fruehereSpec } : {}),
+  };
+}
+
 let katalog: readonly KatalogEintrag[] | null = null;
 
-/** Die zeichnenden Einträge, in Katalogfolge. Gebaut beim ersten Aufruf. */
+/** Die zeichnenden Einträge der Kurzliste, in Katalogfolge. Gebaut beim ersten Aufruf. */
 export function wortkatalog(): readonly KatalogEintrag[] {
-  katalog ??= KATALOG_ROH.flatMap(({ zeichen, ...rest }) => {
-    const zeichenSpec = zeichnendeSpec(zeichen);
-    return zeichenSpec ? [{ ...rest, zeichenSpec }] : [];
+  katalog ??= KATALOG_ROH.flatMap((roh) => {
+    const e = ausRoh(roh);
+    return e ? [e] : [];
   });
   return katalog;
+}
+
+/**
+ * Felder, die der Server in einer Zeichenbeschreibung sperrt (`zeichen_werte.json`, Form
+ * `verboten`): Ein Katalogzeichen damit ließe sich nicht speichern und fehlt in der Suche
+ * (Rettungshundetrupps mit `designation`, Nachzug LLH-2666).
+ */
+const VOM_SERVER_GESPERRT = ['designation'] as const;
+
+let weitere: readonly KatalogEintrag[] | null = null;
+
+/**
+ * Der übrige Katalog der Bibliothek hinter der Kurzliste (LLH-2650, Entscheidung „B“), in der
+ * Folge der Bibliothek: Name, Kürzel (sonst der Name) und Suchwörter von dort, als Beschreibung
+ * das Sachgebiet. Ohne die Einträge der Kurzliste und ohne die, die der Server nicht annähme.
+ */
+export function weitereEintraege(): readonly KatalogEintrag[] {
+  weitere ??= (() => {
+    const inKurzliste = new Set(wortkatalog().flatMap((e) => (e.katalogId ? [e.katalogId] : [])));
+    return Object.values(SIGN_CATALOG).flatMap((k): KatalogEintrag[] => {
+      if (inKurzliste.has(k.id)) return [];
+      if (VOM_SERVER_GESPERRT.some((feld) => feld in k.spec)) return [];
+      // Ohne Zeichenprobe: knapp 500 Zeichen zu zeichnen kostete die erste Suche eine spürbare
+      // Pause. Dass jedes zeichnet, hält der Wächter `wortkatalog.test.ts` je Bibliotheksstand fest.
+      let zeichenSpec: string;
+      try {
+        zeichenSpec = serializeAnySpec(k.spec);
+      } catch {
+        return [];
+      }
+      return [
+        {
+          id: k.id,
+          kuerzel: k.abbreviation ?? k.name,
+          name: k.name,
+          suchwoerter: k.terms,
+          beschreibung: CATALOG_GROUP_TITLES[k.group],
+          zeichenSpec,
+          katalogId: k.id,
+          weitere: true as const,
+        },
+      ];
+    });
+  })();
+  return weitere;
+}
+
+/** Ein Eintrag der Kurzliste oder des übrigen Katalogs nach seiner `id`. */
+export function eintragZuId(id: string): KatalogEintrag | undefined {
+  return wortkatalog().find((e) => e.id === id) ?? weitereEintraege().find((e) => e.id === id);
 }
 
 /**
@@ -340,20 +505,29 @@ export function normalize(text: string): string {
     .trim();
 }
 
+/**
+ * Teilwort-Treffer im übrigen Katalog erst ab so vielen Zeichen: sonst überschwemmen „a“ oder „rt“
+ * die Liste mit Hunderten Zeichen.
+ */
+export const TEILWORT_AB = 3;
+
 /** Rang eines Eintrags zum Begriff; kleiner ist besser, `null` = kein Treffer. */
 function rang(e: KatalogEintrag, begriff: string): number | null {
   const kuerzel = normalize(e.kuerzel);
   if (kuerzel === begriff) return 0;
   if (kuerzel.startsWith(begriff)) return 1;
   if (normalize(e.name).startsWith(begriff)) return 2;
+  if (e.weitere && begriff.length < TEILWORT_AB) return null;
   const texte = [e.name, ...e.suchwoerter, e.beschreibung].map(normalize);
   return texte.some((t) => t.includes(begriff)) ? 3 : null;
 }
 
 /**
- * Treffer zum Begriff, Kürzel vor Name vor Teilwort; leerer Begriff → keine Treffer. Eigene
- * Begriffe der Organisation (`org`, aus `orgKatalog`) stehen bei gleichem Rang vor den festen; ein
- * gleiches Kürzel verdrängt den festen Eintrag nicht.
+ * Treffer zum Begriff, Kürzel vor Name vor Teilwort; leerer Begriff → keine Treffer. Erst die
+ * Kurzliste mit den eigenen Begriffen der Organisation (`org`, aus `orgKatalog`; bei gleichem Rang
+ * die eigenen vorn), dahinter der übrige Katalog (`weitereEintraege`, Entscheidung „B“, LLH-2650):
+ * Wer „ELW“ tippt, bekommt den ELW 1 der Kurzliste vor einem gleichnamigen der Bibliothek. Ein
+ * gleiches Kürzel verdrängt keinen Eintrag.
  */
 export function searchZeichen(
   begriff: string,
@@ -361,10 +535,10 @@ export function searchZeichen(
 ): KatalogEintrag[] {
   const b = normalize(begriff);
   if (!b) return [];
-  return [...org, ...wortkatalog()]
+  return [...org, ...wortkatalog(), ...weitereEintraege()]
     .map((e, i) => ({ e, i, r: rang(e, b) }))
     .filter((t): t is { e: KatalogEintrag; i: number; r: number } => t.r !== null)
-    .sort((a, b2) => a.r - b2.r || a.i - b2.i)
+    .sort((a, b2) => Number(!!a.e.weitere) - Number(!!b2.e.weitere) || a.r - b2.r || a.i - b2.i)
     .map((t) => t.e);
 }
 
@@ -378,8 +552,8 @@ function kanonisch(zeichenSpec: string): string | null {
 
 /**
  * Die Kürzel eines gespeicherten Zeichens aus dem Katalog, mit „/“ verbunden, wenn mehrere Einträge
- * dasselbe Zeichen tragen (RTW und KTW zeichnen gleich: „RTW/KTW“ statt eines geratenen). Die Karte
- * beschriftet damit ein Zeichen ohne Bezeichnung; `null` ohne Treffer.
+ * dasselbe Zeichen tragen (vor LLH-2650 gesetzte RTW und KTW zeichnen gleich: „RTW/KTW“ statt eines
+ * geratenen). Die Karte beschriftet damit ein Zeichen ohne Bezeichnung; `null` ohne Treffer.
  */
 export function kuerzelZu(
   zeichenSpec: string | null | undefined,
@@ -390,9 +564,10 @@ export function kuerzelZu(
 }
 
 /**
- * Alle Katalogeinträge mit diesem Zeichen, in Katalogfolge (RTW und KTW teilen eines); leer ohne
- * Treffer. Wer nur das Zeichen kennt, darf daraus keinen einzelnen Namen raten (`stempelName`).
- * Die festen Einträge zuerst, dann die eigenen der Organisation (`orgKatalog`).
+ * Alle Katalogeinträge mit diesem Zeichen, in Katalogfolge (früher gesetzte RTW und KTW teilen
+ * eines); leer ohne Treffer. Wer nur das Zeichen kennt, darf daraus keinen einzelnen Namen raten
+ * (`stempelName`). Die Kurzliste zuerst, auch in ihrer früheren Form (`fruehereSpec`), dann die
+ * eigenen Begriffe der Organisation (`orgKatalog`); erst ohne Treffer dort der übrige Katalog.
  */
 export function katalogEintraegeZu(
   zeichenSpec: string | null | undefined,
@@ -400,5 +575,9 @@ export function katalogEintraegeZu(
 ): KatalogEintrag[] {
   if (!zeichenSpec) return [];
   const k = kanonisch(zeichenSpec);
-  return k ? [...wortkatalog(), ...org].filter((e) => e.zeichenSpec === k) : [];
+  if (!k) return [];
+  const treffer = [...wortkatalog(), ...org].filter(
+    (e) => e.zeichenSpec === k || e.fruehereSpec === k,
+  );
+  return treffer.length > 0 ? treffer : weitereEintraege().filter((e) => e.zeichenSpec === k);
 }
