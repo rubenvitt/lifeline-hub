@@ -3,7 +3,7 @@ import { Verweis } from './Verweis';
 import './Zahl.css';
 
 interface ZahlProps {
-  /** Eine Anzahl; `null`, wenn sie nicht bekannt ist. */
+  /** Eine ganze Anzahl, Maße gehören nicht hierher; `null`, wenn sie nicht bekannt ist. */
   wert: number | null;
   /** Was gezählt ist: „Einheiten“. */
   einheit: string;
