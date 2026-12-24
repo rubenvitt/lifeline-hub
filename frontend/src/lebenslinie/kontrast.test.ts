@@ -76,6 +76,7 @@ const TEXT: readonly (readonly [vorn: string, hinten: string])[] = [
   ),
   ['aufrot', 'rotf'],
   ['auftaste', 'taste'],
+  ['aufgelb', 'gelb'],
   ['text', 'tief'],
 ];
 
@@ -92,7 +93,7 @@ describe('Kontrasttabelle der drei Lichter', () => {
   });
 
   test.each(LICHTER)('%s: Rahmen hebt sich ab', (licht) => {
-    for (const h of ['raum', 'blatt', 'tief']) {
+    for (const h of ['raum', 'blatt', 'hoch', 'tief', 'wahl', 'rahmen']) {
       expect(kontrast(licht, 'rand', h), `rand auf ${h}`).toBeGreaterThanOrEqual(3);
     }
   });
