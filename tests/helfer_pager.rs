@@ -373,7 +373,7 @@ async fn quittung_aus_der_app_schreibt_die_empfaengerzeile() {
 }
 
 /// Auch ein Schritt aus der App ist eine Handlung am Auftrag: wer ihn übernommen hat, behält ihn
-/// weitere 15 Minuten (LLH-2661, die übrigen Schreibwege in `tests/uebernahme_ablauf.rs`).
+/// weitere 15 Minuten (LLH-2662, die übrigen Schreibwege in `tests/uebernahme_ablauf.rs`).
 #[tokio::test]
 async fn schritte_aus_der_app_setzen_die_frist_der_uebernahme_neu() {
     let l = lage().await;

@@ -1578,7 +1578,7 @@ async fn ein_aufgeloester_abschnitt_haelt_den_abgleich_nicht_an() {
     assert!(etb_inhalte(&hub, s).await.contains(&"Danach".to_string()));
 }
 
-/// LLH-2661: Die Rücknahme eines Vollzugs löscht die Folgeschicht. Ihre Übernahmen gehen mit, auch
+/// LLH-2662: Die Rücknahme eines Vollzugs löscht die Folgeschicht. Ihre Übernahmen gehen mit, auch
 /// wenn der Spiegel sie noch nicht kennt; eine stehen gebliebene Zeile wartete dort auf einen Bezug,
 /// den es nicht mehr gibt, und hielte den Stand für immer fest.
 #[tokio::test]

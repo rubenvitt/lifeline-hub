@@ -1,4 +1,4 @@
--- LLH-2661: „Ich übernehme das“ (Spec Lebenslinie, Regel 21; Entwurf
+-- LLH-2662: „Ich übernehme das“ (Spec Lebenslinie, Regel 21; Entwurf
 -- docs/superpowers/specs/2026-12-23-lebenslinie-design-system-design.md).
 --
 -- Eine Zeile je Übernahme einer Meldung, eines Auftrags, einer Ablösung oder einer betroffenen

@@ -9,7 +9,7 @@
 export const quittiert = new Set<number>();
 /**
  * Quittungen, die der Server kennt (Quittier-Ereignis oder beantworteter Aufruf). Nur eine solche
- * Benachrichtigung kann wieder rufen (LLH-2661): meldet der Server sie danach offen, ist die
+ * Benachrichtigung kann wieder rufen (LLH-2662): meldet der Server sie danach offen, ist die
  * Übernahme ihres Alarms ohne Handlung abgelaufen. Eine nur hier gemerkte oder ohne Netz
  * vorgemerkte Quittung ist dort noch offen und bleibt quittiert.
  */
@@ -38,7 +38,7 @@ export function vergissQuittiert(id: number): void {
 }
 
 /**
- * Der jüngste Ruf je Alarm (`gerufen_at`, LLH-2661), den dieser Tab kennt; ohne Eintrag blieb es
+ * Der jüngste Ruf je Alarm (`gerufen_at`, LLH-2662), den dieser Tab kennt; ohne Eintrag blieb es
  * beim ersten.
  */
 const letzterRuf = new Map<number, string>();

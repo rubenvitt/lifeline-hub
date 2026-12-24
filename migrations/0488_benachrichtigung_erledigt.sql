@@ -1,4 +1,4 @@
--- LLH-2661: „Gesehen“, „erledigt“ und „ruft wieder“ sind dreierlei (Spec Lebenslinie, Regeln 21 und
+-- LLH-2662: „Gesehen“, „erledigt“ und „ruft wieder“ sind dreierlei (Spec Lebenslinie, Regeln 21 und
 -- 22; Entwurf docs/superpowers/specs/2026-12-23-lebenslinie-design-system-design.md).
 --
 -- `quittiert_at` heißt weiter: dieser Empfänger hat die Zeile gesehen. `erledigt_at` setzt der

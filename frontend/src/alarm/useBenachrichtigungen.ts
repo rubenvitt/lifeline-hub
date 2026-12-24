@@ -263,7 +263,7 @@ function eingangVon(
  * `live/benachrichtigungListener.ts`), holt den Text (`GET /api/notifications/{id}`), zeigt
  * den Eintrag in der Alarmzone (LLH-1735) und spielt den Ton der Stufe; das Quittier-Ereignis nimmt ihn
  * weg. Eine fremde oder aufgeräumte Benachrichtigung (4xx) bleibt still. Ein quittierter Alarm, den
- * der Server wieder offen meldet, ruft wieder (LLH-2661, `src/uebernahme/ablauf.rs`), live wie beim
+ * der Server wieder offen meldet, ruft wieder (LLH-2662, `src/uebernahme/ablauf.rs`), live wie beim
  * Nachreichen; ebenso ein mit ✕ ausgeblendeter, der danach noch einmal gerufen hat. Ist er für alle
  * erledigt (`erledigt_at`), ruft er nicht mehr.
  *

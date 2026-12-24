@@ -588,7 +588,7 @@ pub struct BenachrichtigungEreignis {
     /// älterer Client liest es als deren Einzelquittung.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gelesen_bis: Option<i64>,
-    /// Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2661); fehlt beim ersten Ruf. Der Client
+    /// Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2662); fehlt beim ersten Ruf. Der Client
     /// erkennt daran einen neuen Ruf an einem Alarm, den er schon ausgeblendet hat.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gerufen_at: Option<String>,

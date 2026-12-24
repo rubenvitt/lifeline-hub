@@ -571,7 +571,7 @@ describe('Quittieren über alle Verbindungen (tasks.md 2.2)', () => {
   });
 });
 
-describe('Ein quittierter Alarm ruft wieder (LLH-2661)', () => {
+describe('Ein quittierter Alarm ruft wieder (LLH-2662)', () => {
   const alarm = benachrichtigung(80, 'auftrag_ueberfaellig', 'auftrag', 9);
   const gelesen = { ...alarm, quittiert_at: '2026-10-14 12:06:00' };
 

@@ -4915,7 +4915,7 @@
               "string",
               "null"
             ],
-            "description": "Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2661); fehlt beim ersten Ruf. Der Client\nerkennt daran einen neuen Ruf an einem Alarm, den er schon ausgeblendet hat."
+            "description": "Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2662); fehlt beim ersten Ruf. Der Client\nerkennt daran einen neuen Ruf an einem Alarm, den er schon ausgeblendet hat."
           },
           "quittiert": {
             "type": "boolean",

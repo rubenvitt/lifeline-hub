@@ -1602,7 +1602,7 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   ab ihm, `COALESCE(gerufen_at, erstellt_at)`) läuft im Erinnerungs-Scheduler; mit dem Einsatz
   fallen die Zeilen per `ON DELETE CASCADE`. Ein nicht erledigter Alarm an Meldung, Auftrag,
   Ablösung oder Person bleibt stehen, solange der Einsatz läuft und hier geführt wird
-  (`spiegel_filter::laeuft_hier`, wie im Takt der Übernahmen, LLH-2661): er kann wieder rufen.
+  (`spiegel_filter::laeuft_hier`, wie im Takt der Übernahmen, LLH-2662): er kann wieder rufen.
   Nachweis `tests/benachrichtigung.rs`.
 - **Drei Stufen, still ist eine gelesene Zeile** (LLH-1143, Entwurf
   `/mnt/project-files/llh-1022/llh-1143/design.md`, D1–D4): `hinweis` ist die Stufe Eingang.
@@ -1624,7 +1624,7 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   vorbei (eine gesichtete Meldung, eine gesehene Lagemeldung), quittiert es die offenen Zeilen
   ALLER Empfänger zu diesem Bezug und stellt jedem sein Quittier-Ereignis zu. Ein Alarm wird so
   nie erledigt; ihn quittiert jeder selbst.
-- **`quittiert_at` heißt gesehen, `erledigt_at` heißt für alle vorbei** (LLH-2661): eigenes
+- **`quittiert_at` heißt gesehen, `erledigt_at` heißt für alle vorbei** (LLH-2662): eigenes
   Quittieren setzt `erledigt_at` nie. `erledigen` und `umadressieren` setzen es mit, auch an schon
   gesehenen Zeilen (`repo::settle_for_all`). An Alarmen gleicht es nur `alarm::reconcile_tx` ab, in
   der Transaktion, die den Stand geändert hat, ohne Quittung und ohne Ereignis: Ursache weg, dann
@@ -1635,11 +1635,11 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   später dazugekommene meldet sich selbst. Grenze: kehrt eine Ursache nach mehr als 24 h zurück, hat
   `repo::aufraeumen` die erledigte Zeile schon abgeräumt; dann ruft erst wieder, was sich neu
   meldet.
-- **Je Empfänger und Sache höchstens eine offene Alarmzeile** (LLH-2661): eine neue löst in
+- **Je Empfänger und Sache höchstens eine offene Alarmzeile** (LLH-2662): eine neue löst in
   `repo::anlegen` die frühere ab (Eskalation nach Sofortmeldung, zweimal vermisst; auch das setzt
   `erledigt_at`), sonst riefen nach dem Ablauf beide. Hat die Ursache geendet, bevor der Alarm
   geschrieben ist, entsteht er dort schon erledigt; am Spiegel nicht, sein Stand kann nachhinken.
-- **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2661), am Ende ihres
+- **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2662), am Ende ihres
   Schreibwegs in derselben Transaktion: es setzt die Frist einer Übernahme neu und schließt
   `alarm::reconcile_tx` ein. Dazu zählt, was im Verlauf der Sache steht (Notiz, Anhang, Sichtung,
   Abgleich …; an der Person über `person::repo::record_handlung_tx`). Nicht bei einem Aufruf ohne

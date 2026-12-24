@@ -1891,7 +1891,7 @@ export interface components {
              */
             gelesen_bis?: number | null;
             /**
-             * @description Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2661); fehlt beim ersten Ruf. Der Client
+             * @description Zeitpunkt des letzten Wiederrufs eines Alarms (LLH-2662); fehlt beim ersten Ruf. Der Client
              *     erkennt daran einen neuen Ruf an einem Alarm, den er schon ausgeblendet hat.
              */
             gerufen_at?: string | null;
