@@ -167,8 +167,10 @@ jobs:
           echo "Updater-Schlüssel: $algorithmus"
           if [ "$algorithmus" = slh-dsa ]; then
             wegwerf="$RUNNER_TEMP/updater-wegwerf.key"
-            cargo tauri signer generate --ci -p wegwerf -w "$wegwerf" -f > /dev/null
-            export TAURI_SIGNING_PRIVATE_KEY="$wegwerf" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=wegwerf
+            # Passwort aus dem Zufall des Laufs, kein Literal im Workflow.
+            wegwerf_pw="$(node -p 'require("node:crypto").randomBytes(16).toString("hex")')"
+            cargo tauri signer generate --ci -p "$wegwerf_pw" -w "$wegwerf" -f > /dev/null
+            export TAURI_SIGNING_PRIVATE_KEY="$wegwerf" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$wegwerf_pw"
           fi
           # Was nach `--` steht, reicht tauri-cli 2 an `cargo build` weiter: gebaut wird genau die
           # committete Cargo.lock (scripts/AGENTS.md, „Cargo.lock nachgezogen“).
