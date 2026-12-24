@@ -142,7 +142,8 @@ async fn raeume_auf(
     Ok(())
 }
 
-/// Herkunft aus der Einstellung des Adapters, sonst die Vorgabe seiner Art (`hiorg_efs`).
+/// Herkunft aus der Einstellung des Adapters, sonst die Vorgabe seiner Art
+/// (`adapter::arten::herkunft_vorgabe`).
 fn herkunft_aus(einstellungen: &str, art: &str) -> String {
     serde_json::from_str::<Value>(einstellungen)
         .ok()
