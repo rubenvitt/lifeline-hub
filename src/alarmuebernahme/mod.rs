@@ -9,6 +9,7 @@
 
 pub mod adapter;
 pub mod divera;
+pub mod freitext;
 pub mod koordinate;
 pub mod normalform;
 pub mod profil;

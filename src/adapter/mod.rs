@@ -14,6 +14,7 @@ pub mod lauf;
 pub mod live;
 pub mod matrix;
 pub mod matrix_art;
+pub mod postfach;
 pub mod repo;
 pub mod sipgate;
 pub mod sipgate_fax_art;

@@ -449,7 +449,8 @@ async fn fetch(
         a.lan_erlaubt,
         is_probe,
     )
-    .with_http_im_lan(art.http_im_lan());
+    .with_http_im_lan(art.http_im_lan())
+    .with_art_stand(a.art_stand.as_deref());
     Ok(art.abrufen(&kontext).await)
 }
 

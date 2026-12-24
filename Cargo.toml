@@ -53,6 +53,12 @@ tokio-rustls = { version = "0.26", default-features = false }
 # Zertifikatsprüfung gegen die Vertrauensanker des Systems mit unserem Provider
 # (`instanz::zertifikat::webpki_config`); dieselbe Version, die reqwest mitbringt.
 rustls-platform-verifier = "0.7"
+# Postfach-Eingang für Alarmdepeschen (LLH-1195, `src/adapter/postfach/`): IMAP-Client über den
+# TLS-Strom zur geprüften IP (wie `adapter::smtp`), nur mit Tokio, ohne async-std.
+async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
+# MIME, Zeichensätze und Anhänge der Depeschen (LLH-1195). Fest gepinnt auf die jüngste Version,
+# die am 24.12.2026 die 14 Tage Karenzzeit hinter sich hat (1.0.4 vom 03.12.2026).
+mail-parser = { version = "=1.0.4", default-features = false }
 futures = "0.3"
 tracing = "0.1"
 # Nicht blockierendes Log auf stdout (LFH-925, `src/main.rs`).
