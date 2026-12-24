@@ -22,7 +22,7 @@ Design-Doc: `docs/superpowers/specs/2026-12-24-sbpvrbkj-alarmuebernahme-design.m
       `POST …/{id}/test-alarm`
 - [x] Hinweis (Art `einsatzvorschlag`), Org-Live `einsatzvorschlaege`, Admin-Spur, Löschlauf
 - [x] ADR-0198, Glossar `incident-suggestions`, OpenAPI
-- [ ] Gates, PR, Auto-Merge
+- [x] Gates, PR, Auto-Merge
 
 ## PR 2 Oberfläche + Doku
 
