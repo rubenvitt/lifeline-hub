@@ -616,8 +616,8 @@ pub struct EtbTimelineParams {
 
 /// GET /api/incidents/{id}/etb/timeline?from&to — Einträge je fünf Minuten nach
 /// `ereigniszeit`, `from <= ereigniszeit < to`, höchstens 24 Stunden. Zählt, was die Liste
-/// ohne Filter zeigt; Gates wie die Liste. Fehlende oder unlesbare Zeit, `to` nicht nach
-/// `from` und eine längere Spanne sind 400 (Sicherheitsgrenze der Antwortgröße).
+/// ohne Filter zeigt; Gates wie die Liste. Fehlende oder unlesbare Zeit ist 400, `to` nicht nach
+/// `from` und eine längere Spanne (Sicherheitsgrenze der Antwortgröße) sind 422.
 pub async fn timeline(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<Etb>,
@@ -634,10 +634,12 @@ pub async fn timeline(
     let (to, end) = zeitpunkt(params.to, "to")?;
     let span = (end - start).num_seconds();
     if span <= 0 {
-        return Err(AppError::Validation("to muss nach from liegen".into()));
+        return Err(AppError::UnprocessableEntity(
+            "to muss nach from liegen".into(),
+        ));
     }
     if span > TIMELINE_SPAN_MAX_SECONDS {
-        return Err(AppError::Validation(
+        return Err(AppError::UnprocessableEntity(
             "Die Spanne darf höchstens 24 Stunden betragen".into(),
         ));
     }
@@ -645,7 +647,11 @@ pub async fn timeline(
     // Aufgerundet: ein angebrochener letzter Abschnitt ist dabei.
     let mut counts = vec![0; ((span + step - 1) / step) as usize];
     for (bucket, anzahl) in repo::timeline(&state.pool, ctx.einsatz.id, &from, &to, step).await? {
-        counts[bucket as usize] = anzahl;
+        // Steht eine Zeit nicht als `zeit::FORMAT` in der Spalte, kann ihr Fach außerhalb liegen:
+        // dann zählt sie nicht mit.
+        if let Some(count) = usize::try_from(bucket).ok().and_then(|i| counts.get_mut(i)) {
+            *count = anzahl;
+        }
     }
     Ok(Json(EtbTimeline {
         from,

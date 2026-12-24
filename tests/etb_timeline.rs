@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use crate::common;
 use common::{
     anfrage, benutzer_anlegen, einheit_bilden, einsatz_anlegen, login_cookie, rolle_setzen, setup,
+    setup_mit_pool,
 };
 
 /// Ein Tag in der Vergangenheit: Systemeinträge stehen bei „jetzt" und fallen nicht hinein.
@@ -79,6 +80,52 @@ async fn leere_abschnitte_sind_null_und_ein_angebrochener_zaehlt_mit() {
     erfassen(&app, &admin, einsatz, "2026-05-23T18:16:00Z").await;
     let v = buckets(&app, &admin, einsatz, VON, "2026-05-23T18:17:00Z").await;
     assert_eq!(v["counts"], json!([0, 0, 0, 1]));
+}
+
+/// Die Fächer beginnen bei `from`, nicht auf vollen fünf Minuten der Uhr.
+#[tokio::test]
+async fn faecher_zaehlen_ab_from_auch_mit_sekunden() {
+    let (app, admin, einsatz) = aufbau().await;
+    for zeit in ["2026-05-23T18:07:29Z", "2026-05-23T18:07:30Z"] {
+        erfassen(&app, &admin, einsatz, zeit).await;
+    }
+    let v = buckets(
+        &app,
+        &admin,
+        einsatz,
+        "2026-05-23T18:02:30Z",
+        "2026-05-23T18:12:30Z",
+    )
+    .await;
+    assert_eq!(v["from"], "2026-05-23 18:02:30");
+    assert_eq!(v["counts"], json!([1, 1]));
+}
+
+/// Steht eine Zeit anders als `zeit::FORMAT` in der Spalte, passt der Textvergleich, das
+/// gerechnete Fach liegt aber vor dem ersten oder hinter dem letzten. Die Antwort bleibt 200.
+#[tokio::test]
+async fn ein_fach_ausserhalb_der_spanne_bricht_die_antwort_nicht() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    for (zeit, gespeichert) in [
+        ("2026-05-23T18:01:00Z", "2026-05-23 18:01:00"),
+        ("2026-05-23T18:02:00Z", "2026-05-23 18:02:00+05:00"),
+        ("2026-05-23T18:03:00Z", "2026-05-23 18:03:00-05:00"),
+    ] {
+        erfassen(&app, &admin, einsatz, zeit).await;
+        let geaendert =
+            sqlx::query("UPDATE etb_eintrag SET ereigniszeit = ? WHERE ereigniszeit = ?")
+                .bind(gespeichert)
+                .bind(&gespeichert[..19])
+                .execute(&pool)
+                .await
+                .unwrap()
+                .rows_affected();
+        assert_eq!(geaendert, 1, "{zeit}");
+    }
+    let v = buckets(&app, &admin, einsatz, VON, "2026-05-23T18:10:00Z").await;
+    assert_eq!(v["counts"], json!([1, 0]));
 }
 
 /// Halboffen: `from` zählt mit, `to` nicht. Angaben mit Zonen-Offset und Sekundenbruchteil
@@ -188,13 +235,13 @@ async fn hoechstens_24_stunden() {
     assert_eq!(v["counts"].as_array().unwrap().len(), 288);
     for bis in ["2026-05-24T18:00:01Z", "2026-05-24T19:00:00Z"] {
         let (status, v) = timeline(&app, &admin, einsatz, &format!("?from={VON}&to={bis}")).await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{bis}: {v:?}");
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{bis}: {v:?}");
         assert_eq!(v["error"], "Die Spanne darf höchstens 24 Stunden betragen");
     }
 }
 
 #[tokio::test]
-async fn fehlende_unlesbare_und_verdrehte_zeiten_sind_400() {
+async fn fehlende_und_unlesbare_zeiten_sind_400() {
     let (app, admin, einsatz) = aufbau().await;
     for query in [
         String::new(),
@@ -202,11 +249,20 @@ async fn fehlende_unlesbare_und_verdrehte_zeiten_sind_400() {
         format!("?to={VON}"),
         format!("?from=gestern&to={VON}"),
         format!("?from={VON}&to=morgen"),
-        format!("?from={VON}&to={VON}"),
-        format!("?from={VON}&to=2026-05-23T17:00:00Z"),
     ] {
         let (status, v) = timeline(&app, &admin, einsatz, &query).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{query}: {v:?}");
+    }
+}
+
+/// Jede Zeit ist für sich gültig, erst die Kombination nicht.
+#[tokio::test]
+async fn to_nicht_nach_from_ist_422() {
+    let (app, admin, einsatz) = aufbau().await;
+    for bis in [VON, "2026-05-23T17:00:00Z"] {
+        let (status, v) = timeline(&app, &admin, einsatz, &format!("?from={VON}&to={bis}")).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{bis}: {v:?}");
+        assert_eq!(v["error"], "to muss nach from liegen");
     }
 }
 
