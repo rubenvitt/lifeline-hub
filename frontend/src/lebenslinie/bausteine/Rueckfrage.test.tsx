@@ -1,0 +1,156 @@
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  setzeUngewoehnlichSperre,
+  UNGEWOEHNLICH_SPERRE_MS,
+} from '../../components/ungewoehnlichRiegel';
+import { Rueckfrage } from './Rueckfrage';
+
+const FOLGE = '2 Einheiten kommen auf „ohne Abschnitt“.';
+const probe = (
+  onJa: () => void | Promise<void>,
+  frage = 'Abschnitt Nord auflösen?',
+  gesperrt?: string,
+) => (
+  <>
+    <Rueckfrage taste="Nord auflösen" frage={frage} folge={FOLGE} gesperrt={gesperrt} onJa={onJa} />
+    <button type="button">daneben</button>
+  </>
+);
+const taste = (name: string) => screen.getByRole('button', { name });
+const isZu = () => screen.queryByRole('button', { name: 'Behalten' }) === null;
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('Rueckfrage', () => {
+  test('nimmt 400 ms nichts an', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    const uhr = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const ja = vi.fn();
+    render(probe(ja));
+    await userEvent.click(taste('Nord auflösen'));
+    uhr.mockReturnValue(1000 + UNGEWOEHNLICH_SPERRE_MS - 1);
+    await userEvent.click(taste('Nord auflösen'));
+    await userEvent.click(taste('Behalten'));
+    expect(ja).not.toHaveBeenCalled();
+    expect(isZu()).toBe(false);
+
+    uhr.mockReturnValue(1000 + 2 * UNGEWOEHNLICH_SPERRE_MS);
+    await userEvent.click(taste('Nord auflösen'));
+    expect(ja).toHaveBeenCalledTimes(1);
+  });
+
+  test('die Taste wird zu „Behalten“, daneben stehen Frage und Folge', async () => {
+    const ja = vi.fn();
+    render(probe(ja));
+    const ausloeser = taste('Nord auflösen');
+    await userEvent.click(ausloeser);
+    expect(taste('Behalten')).toBe(ausloeser);
+    expect(ausloeser).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveTextContent(`Abschnitt Nord auflösen? ${FOLGE}`);
+    await userEvent.click(taste('Behalten'));
+    expect(isZu()).toBe(true);
+    expect(ja).not.toHaveBeenCalled();
+  });
+
+  test('gehaltenes Enter fragt nur', async () => {
+    const ja = vi.fn();
+    render(probe(ja));
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter>5/}');
+    expect(isZu()).toBe(false);
+    expect(ja).not.toHaveBeenCalled();
+  });
+
+  test('Esc schließt nur die Frage, der Fokus steht wieder auf der Taste', async () => {
+    const aussen = vi.fn();
+    const ja = vi.fn();
+    render(<div onKeyDown={(e) => e.key === 'Escape' && aussen()}>{probe(ja)}</div>);
+    await userEvent.click(taste('Nord auflösen'));
+    await userEvent.tab();
+    expect(taste('Nord auflösen')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(isZu()).toBe(true);
+    expect(taste('Nord auflösen')).toHaveFocus();
+    expect(aussen).not.toHaveBeenCalled();
+    expect(ja).not.toHaveBeenCalled();
+  });
+
+  test('ein Klick daneben schließt die Frage', async () => {
+    render(probe(vi.fn()));
+    await userEvent.click(taste('Nord auflösen'));
+    await userEvent.click(taste('daneben'));
+    expect(isZu()).toBe(true);
+    expect(taste('daneben')).toHaveFocus();
+  });
+
+  test('läuft: kein zweiter Druck, kein Schließen; abgelehnt steht der Grund dort', async () => {
+    let scheitern: (grund: Error) => void = () => {};
+    const ja = vi.fn(() => new Promise<void>((_, nein) => (scheitern = nein)));
+    render(probe(ja));
+    await userEvent.click(taste('Nord auflösen'));
+    await userEvent.click(taste('Nord auflösen'));
+    await userEvent.click(taste('Nord auflösen'));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(taste('daneben'));
+    expect(ja).toHaveBeenCalledTimes(1);
+    expect(isZu()).toBe(false);
+    scheitern(new Error('intern'));
+    await waitFor(() =>
+      expect(screen.getAllByRole('alert')[1]).toHaveTextContent('Aktion fehlgeschlagen'),
+    );
+    expect(taste('Nord auflösen')).not.toHaveAttribute('aria-busy');
+  });
+
+  test('gelungen schließt die Frage, der Fokus bleibt an der Taste', async () => {
+    render(probe(() => Promise.resolve()));
+    await userEvent.click(taste('Nord auflösen'));
+    await userEvent.click(taste('Nord auflösen'));
+    await waitFor(() => expect(isZu()).toBe(true));
+    expect(taste('Nord auflösen')).toHaveFocus();
+  });
+
+  test('gilt nicht für eine andere Frage, die an ihre Stelle rückt', async () => {
+    const { rerender } = render(probe(vi.fn()));
+    await userEvent.click(taste('Nord auflösen'));
+    rerender(probe(vi.fn(), 'Abschnitt Süd auflösen?'));
+    expect(isZu()).toBe(true);
+  });
+
+  test('rückt eine andere Sache nach, während es läuft, steht eine Ablehnung trotzdem da', async () => {
+    let scheitern: (grund: Error) => void = () => {};
+    const ja = () => new Promise<void>((_, nein) => (scheitern = nein));
+    const { rerender } = render(probe(ja));
+    await userEvent.click(taste('Nord auflösen'));
+    await userEvent.click(taste('Nord auflösen'));
+    rerender(probe(ja, 'Abschnitt Süd auflösen?'));
+    scheitern(new Error('intern'));
+    // Mit der Sache, die sie betrifft; sonst läse sie sich wie eine zur neuen.
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Abschnitt Nord auflösen? Aktion fehlgeschlagen',
+    );
+    expect(isZu()).toBe(true);
+    await userEvent.click(taste('Nord auflösen'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Abschnitt Süd auflösen?');
+  });
+
+  test('gesperrt nennt den Grund und fragt nicht', async () => {
+    render(probe(vi.fn(), undefined, 'Kein Schreibrecht'));
+    expect(taste('Nord auflösen')).toHaveAccessibleDescription('Kein Schreibrecht');
+    await userEvent.click(taste('Nord auflösen'));
+    expect(isZu()).toBe(true);
+  });
+
+  test('kommt die Sperre bei offener Frage, bleibt nur „Behalten“', async () => {
+    const ja = vi.fn();
+    const { rerender } = render(probe(ja));
+    await userEvent.click(taste('Nord auflösen'));
+    rerender(probe(ja, undefined, 'Ohne Verbindung'));
+    expect(taste('Nord auflösen')).toHaveAccessibleDescription('Ohne Verbindung');
+    await userEvent.click(taste('Nord auflösen'));
+    expect(ja).not.toHaveBeenCalled();
+    await userEvent.click(taste('Behalten'));
+    expect(isZu()).toBe(true);
+  });
+});

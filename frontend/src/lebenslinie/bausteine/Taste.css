@@ -1,0 +1,91 @@
+/* Taste (Regeln 6 bis 9): Rahmen, harte Ecken, kein Schatten. Nichts bewegt sich, auch nicht beim
+   Laufen: Gestrichelt heißt „noch nicht so“ (Regel 3). */
+.ll-taste-platz {
+  display: contents;
+}
+
+.ll-taste-platz[data-zustand='gesperrt'] {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.6em;
+  max-width: 100%;
+  color: var(--ll-neben);
+}
+
+.ll-taste {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-width: var(--ll-ziel);
+  max-width: 100%;
+  min-height: var(--ll-ziel);
+  margin: 0;
+  padding: 0.15em calc(var(--ll-b) * 0.8);
+  border: 1px solid var(--ll-rand);
+  border-radius: 0;
+  background: var(--ll-hoch);
+  color: var(--ll-text);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ll-taste:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 2px;
+}
+
+.ll-taste-haupt {
+  border-color: var(--ll-taste);
+  background: var(--ll-taste);
+  color: var(--ll-auftaste);
+}
+
+@media (hover: hover) {
+  .ll-taste:hover {
+    border-color: var(--ll-text);
+  }
+}
+
+.ll-taste:active {
+  filter: brightness(1.25);
+}
+
+.ll-taste-platz[data-zustand='laeuft'] > .ll-taste {
+  border-style: dashed;
+  border-color: currentcolor;
+  filter: none;
+  cursor: progress;
+}
+
+.ll-taste-platz[data-zustand='gesperrt'] > .ll-taste {
+  padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  filter: none;
+  cursor: not-allowed;
+}
+
+/* Kürzel nur an der Maus: Am Tablet und im Handschuh gibt es keine Tastatur. */
+.ll-taste-kuerzel {
+  color: var(--ll-neben);
+  font: inherit;
+  font-size: var(--ll-t1);
+}
+
+.ll-taste-haupt > .ll-taste-kuerzel {
+  color: inherit;
+}
+
+.ll[data-hand='hand'] .ll-taste-kuerzel,
+.ll[data-hand='handschuh'] .ll-taste-kuerzel {
+  display: none;
+}

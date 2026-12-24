@@ -1,0 +1,66 @@
+import { useId, type KeyboardEvent } from 'react';
+import { enterKeyHintFuer, isSendeTaste } from '../../components/enterVertrag';
+import './Feld.css';
+
+interface FeldProps {
+  /** Etikett, immer sichtbar. */
+  name: string;
+  /** Das Getippte, wie es dasteht; Prüfen und Lesen ist Sache des Aufrufers. */
+  wert: string;
+  onWert: (wert: string) => void;
+  /** Enter, mehrzeilig Strg+Enter. Verlassen, Tab und Klick daneben übernehmen nie (Regel 14). */
+  onUebernehmen?: () => void;
+  /** Warum das Getippte nicht gilt und was hilft. */
+  fehler?: string;
+  mehrzeilig?: boolean;
+  art?: 'text' | 'zahl' | 'zeit';
+}
+
+/** Ein Eingabefeld für Text, ganze Zahl oder Uhrzeit. */
+export function Feld({
+  name,
+  wert,
+  onWert,
+  onUebernehmen,
+  fehler,
+  mehrzeilig = false,
+  art = 'text',
+}: FeldProps) {
+  const id = useId();
+  const enter = { mehrzeilig, inZeile: false, istBeruehrung: false };
+  const gemeinsam = {
+    id,
+    className: 'll-feld-eingabe',
+    value: wert,
+    autoComplete: 'off',
+    'aria-invalid': fehler ? true : undefined,
+    'aria-describedby': fehler ? `${id}-fehler` : undefined,
+    enterKeyHint: onUebernehmen ? enterKeyHintFuer(enter) : undefined,
+    onChange: (e: { target: { value: string } }) => onWert(e.target.value),
+    onKeyDown: (e: KeyboardEvent) => {
+      if (!onUebernehmen) return;
+      const isSenden = isSendeTaste(e.nativeEvent, enter);
+      // Auch ein gehaltenes Enter schickt kein umgebendes Formular ab.
+      if (isSenden || (!mehrzeilig && e.key === 'Enter' && e.repeat)) e.preventDefault();
+      if (isSenden) onUebernehmen();
+    },
+  };
+
+  return (
+    <div className="ll-feld">
+      <label htmlFor={id} className="ll-feld-name">
+        {name}
+      </label>
+      {mehrzeilig ? (
+        <textarea {...gemeinsam} rows={3} />
+      ) : (
+        <input {...gemeinsam} type="text" inputMode={art === 'text' ? undefined : 'numeric'} />
+      )}
+      {fehler && (
+        <span id={`${id}-fehler`} className="ll-feld-fehler" role="alert">
+          {fehler}
+        </span>
+      )}
+    </div>
+  );
+}

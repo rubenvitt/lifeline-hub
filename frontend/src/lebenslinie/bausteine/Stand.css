@@ -1,0 +1,45 @@
+/* Stand (Regeln 1, 3 und 20). Rot gefüllt: niemand kümmert sich. Rot umrandet: jemand hat es.
+   Gelb ist nur Schrift mit Zeichen. Fehlendes ist farblos und gestrichelt. */
+.ll-stand {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4em;
+  max-width: 100%;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.ll-stand > svg {
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+}
+
+.ll-stand[data-art='handeln'],
+.ll-stand[data-art='fehlt'] {
+  padding: 0.2em 0.5em;
+}
+
+.ll-stand[data-art='handeln'] {
+  border: 1px solid var(--ll-rot);
+  background: var(--ll-rotf);
+  color: var(--ll-aufrot);
+  font-weight: 700;
+}
+
+.ll-stand[data-art='handeln'][data-in-arbeit] {
+  background: transparent;
+  color: var(--ll-rottext);
+}
+
+.ll-stand[data-art='beachten']:not([data-in-arbeit]) {
+  color: var(--ll-gelbtext);
+}
+
+.ll-stand[data-art='fehlt'] {
+  border: 1px dashed var(--ll-rand);
+}

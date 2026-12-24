@@ -1,0 +1,68 @@
+/* Akte im Seitenplatz: Kopf und Fuß stehen, der Inhalt rollt in sich. Die Breite gibt der Platz. */
+.ll-akte {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  background: var(--ll-blatt);
+}
+
+.ll-akte:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-akte-kopf {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ll-a);
+  padding: calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.9);
+  border-block-end: 1px solid var(--ll-fuge);
+}
+
+.ll-akte-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-akte-titel {
+  margin: 0;
+  font-size: var(--ll-t3);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ll-akte-inhalt {
+  display: grid;
+  gap: calc(var(--ll-b) * 1.1);
+  align-content: start;
+  min-width: 0;
+  padding: calc(var(--ll-b) * 0.75) calc(var(--ll-b) * 0.9);
+  overflow-y: auto;
+}
+
+.ll-akte-inhalt > * {
+  min-width: 0;
+}
+
+.ll-akte-fuss {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+  padding: calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.9);
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+/* Höchstens eine Taste ist gefüllt, und sie folgt der begonnenen Eingabe (Regel 8). Eine gesperrte
+   zählt auf keiner Seite: Sie hat weder Rahmen noch Fläche (Regel 9). */
+.ll-akte:has(> .ll-akte-inhalt .ll-taste-platz:not([data-zustand='gesperrt']) > .ll-taste-haupt)
+  > .ll-akte-fuss
+  .ll-taste-platz:not([data-zustand='gesperrt'])
+  > .ll-taste-haupt {
+  border-color: var(--ll-rand);
+  background: var(--ll-hoch);
+  color: var(--ll-text);
+}

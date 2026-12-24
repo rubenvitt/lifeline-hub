@@ -1,0 +1,43 @@
+/* Klappe: Der Kopf ist das Ziel, seine Bedienbarkeit zeigt der Pfeil. Der Abstand der Hand liegt an
+   der Klappe wie an der `Angabe`, damit auch beide untereinander ihn halten. */
+.ll-klappe {
+  padding-block: calc(var(--ll-a) / 2);
+  border-block-end: 1px solid var(--ll-fuge);
+}
+
+.ll-klappe-kopf {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: var(--ll-ziel);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ll-klappe-kopf::-webkit-details-marker {
+  display: none;
+}
+
+@media (hover: hover) {
+  .ll-klappe-kopf:hover {
+    background: var(--ll-hoch);
+  }
+}
+
+.ll-klappe-kopf:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-klappe[open] > .ll-klappe-kopf > :first-child {
+  transform: rotate(90deg);
+}
+
+.ll-klappe-zahl {
+  color: var(--ll-neben);
+}
+
+.ll-klappe-inhalt {
+  padding-block: calc(var(--ll-b) * 0.6);
+}
