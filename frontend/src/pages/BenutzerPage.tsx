@@ -639,8 +639,8 @@ export default function BenutzerPage() {
         titel="Benutzer bearbeiten"
         form={editForm}
         erfassenText="Speichern"
-        // Konto vom Hub (LLH-1493): nichts im Formular ist hier änderbar, ein PATCH bekäme nur
-        // 409. Das Einmalpasswort ist eine eigene Aktion und bleibt.
+        // Konto vom Hub (LLH-1493): Name und Rollen sind hier nicht änderbar, ein „Speichern“
+        // bekäme nur 409. Einmalpasswort und Schalter sind eigene Aktionen und bleiben.
         gesperrt={kontoVomHub(zuBearbeiten)}
         laeuft={bearbeiten.isPending}
         // Sperrt jeden Ausweg, solange gespeichert oder ein Einmalpasswort vergeben wird (LFH-1121):
@@ -671,7 +671,7 @@ export default function BenutzerPage() {
           <Alert
             type="info"
             showIcon
-            title={`Name und Rollen: ${VOM_HUB_TEXT}. Ein Einmalpasswort für die Anmeldung hier geht.`}
+            title={`Name und Rollen: ${VOM_HUB_TEXT}. Hier gehen ein Einmalpasswort für die Anmeldung und die neue Oberfläche in Übungen.`}
             style={{ marginBlockEnd: 'var(--lfh-luft-4)' }}
           />
         )}
@@ -710,7 +710,10 @@ export default function BenutzerPage() {
         {/* Auch eine abgelehnte Herabstufung des letzten Admins steht hier (LFH-966). */}
         <SpeicherFehler fehler={bearbeiten.error} />
         {zuBearbeiten && (
-          <Feld label={NEUE_OBERFLAECHE_FELD} extra="Echte Einsätze bleiben unverändert.">
+          <Feld
+            label={NEUE_OBERFLAECHE_FELD}
+            extra="Gilt sofort. Echte Einsätze bleiben unverändert."
+          >
             <Switch
               aria-label={NEUE_OBERFLAECHE_FELD}
               // Aus der Liste, nicht aus `zuBearbeiten`: das ist der Stand beim Öffnen.
@@ -718,6 +721,8 @@ export default function BenutzerPage() {
                 benutzerListe.find((b) => b.id === zuBearbeiten.id)?.neue_oberflaeche ?? false
               }
               loading={neueOberflaeche.isPending}
+              // „Speichern“ schließt den Dialog; eine späte Ablehnung stünde dann nirgends.
+              disabled={bearbeiten.isPending}
               onChange={(an) => neueOberflaeche.mutate({ id: zuBearbeiten.id, an })}
             />
           </Feld>

@@ -1648,6 +1648,51 @@ async fn neue_oberflaeche_geht_auch_beim_konto_vom_hub() {
     assert_eq!(geaendert["neue_oberflaeche"], true);
 }
 
+/// Name und Schalter in einem PATCH: beide gehen über den gemeinsamen Schreibweg.
+#[tokio::test]
+async fn name_und_neue_oberflaeche_in_einem_patch_setzen_beides() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let id = erika_anlegen(&app, &admin).await;
+
+    let (status, geaendert) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/users/{id}"),
+        &admin,
+        Some(r#"{"anzeigename":"Erika E.","neue_oberflaeche":true}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{geaendert}");
+    assert_eq!(geaendert["anzeigename"], "Erika E.", "{geaendert}");
+    assert_eq!(geaendert["neue_oberflaeche"], true, "{geaendert}");
+}
+
+/// Beim Konto vom Hub lehnt der Schreibschutz den ganzen PATCH ab, auch den Schalter darin.
+#[tokio::test]
+async fn name_und_neue_oberflaeche_am_konto_vom_hub_sind_409() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let id = erika_anlegen(&app, &admin).await;
+    konto_vom_hub(&pool, id).await;
+
+    let (status, antwort) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/users/{id}"),
+        &admin,
+        Some(r#"{"anzeigename":"Erika E.","neue_oberflaeche":true}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{antwort}");
+    let an: bool = sqlx::query_scalar("SELECT neue_oberflaeche FROM benutzer WHERE id = ?")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(!an, "der Schalter bleibt aus");
+}
+
 /// Markiert ein Konto wie nach einer Übernahme vom Hub; die Kopplung selbst braucht der Test nicht.
 async fn konto_vom_hub(pool: &sqlx::SqlitePool, id: i64) {
     let mut conn = pool.acquire().await.unwrap();

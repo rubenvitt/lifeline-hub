@@ -70,8 +70,9 @@ pub fn anzeigename(rolle: UebungskontoRolle, lage: DemoLage) -> String {
 }
 
 /// Setzt ein wieder genommenes Übungskonto auf Anfang: Rollen und Anzeigename wie neu, TOTP aus
-/// samt Sperrzählern und Recovery-Codes, Passkeys weg. Sonst käme der vorige Übende per Passkey
-/// ohne das neue Einmalpasswort hinein, oder der nächste scheiterte an fremdem Zweitfaktor.
+/// samt Sperrzählern und Recovery-Codes, Passkeys weg, neue Oberfläche aus. Sonst käme der vorige
+/// Übende per Passkey ohne das neue Einmalpasswort hinein, der nächste scheiterte an fremdem
+/// Zweitfaktor oder sähe unerwartet die andere Oberfläche.
 /// Liefert die Zahl der entfernten Passkeys.
 async fn auf_anfang_tx(
     conn: &mut SqliteConnection,
@@ -81,7 +82,7 @@ async fn auf_anfang_tx(
     sqlx::query(
         "UPDATE benutzer SET system_rolle = ?, org_rolle = ?, anzeigename = ?, \
          totp_secret = NULL, totp_aktiviert = 0, totp_letzter_schritt = NULL, \
-         totp_fehlversuche = 0, totp_gesperrt_bis = NULL WHERE id = ?",
+         totp_fehlversuche = 0, totp_gesperrt_bis = NULL, neue_oberflaeche = 0 WHERE id = ?",
     )
     .bind(SystemRolle::Keiner.as_str())
     .bind(OrgRolle::Keine.as_str())

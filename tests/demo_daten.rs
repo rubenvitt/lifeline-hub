@@ -1923,7 +1923,7 @@ async fn liste_zeigt_uebungskonten_als_demo() {
 
 /// Neu importieren mit Häkchen über HTTP (Final-Review LLH-2497, Review Focus 1): no-store,
 /// neue Passwörter, die Sitzung des vorigen Übenden endet, sein Passwort und sein Passkey taugen
-/// nicht mehr, das neue Passwort verlangt den Wechsel.
+/// nicht mehr, das neue Passwort verlangt den Wechsel, der Schalter für die neue Oberfläche ist aus.
 #[tokio::test]
 async fn neu_import_mit_uebungskonten_gibt_die_konten_frisch_heraus() {
     let (app, pool) = common::setup_mit_optionen(AN).await;
@@ -1960,6 +1960,12 @@ async fn neu_import_mit_uebungskonten_gibt_die_konten_frisch_heraus() {
     .execute(&pool)
     .await
     .unwrap();
+    // Für den vorigen Übenden war die neue Oberfläche vorgemerkt.
+    sqlx::query("UPDATE benutzer SET neue_oberflaeche = 1 WHERE benutzername = ?")
+        .bind(&name)
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let (status, cache, neu) = mit_body(
         &app,
@@ -2014,6 +2020,16 @@ async fn neu_import_mit_uebungskonten_gibt_die_konten_frisch_heraus() {
         .unwrap(),
         0,
         "der Passkey des vorigen Übenden ist weg"
+    );
+    assert!(
+        !sqlx::query_scalar::<_, bool>(
+            "SELECT neue_oberflaeche FROM benutzer WHERE benutzername = ?"
+        )
+        .bind(&name)
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        "die nächste Person beginnt mit der gewohnten Oberfläche"
     );
     for aktion in ["benutzer_deaktiviert", "benutzer_reaktiviert"] {
         assert_eq!(

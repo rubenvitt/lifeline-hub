@@ -1983,6 +1983,9 @@ describe('Schalter „Neue Oberfläche in Übungen“', () => {
     const dialog = await oeffneDialog();
     const schalter = within(dialog).getByRole('switch', { name: NAME });
     expect(schalter).not.toBeChecked();
+    expect(
+      within(dialog).getByText('Gilt sofort. Echte Einsätze bleiben unverändert.'),
+    ).toBeInTheDocument();
 
     await userEvent.click(schalter);
     await waitFor(() => expect(schalter).toBeChecked());
@@ -2003,6 +2006,29 @@ describe('Schalter „Neue Oberfläche in Übungen“', () => {
     expect(schalter).not.toBeChecked();
   });
 
+  it('ist gesperrt, solange „Speichern“ läuft: der Dialog schlösse sonst über eine Ablehnung', async () => {
+    let speichernAntwortet!: () => void;
+    const offen = new Promise<void>((resolve) => (speichernAntwortet = resolve));
+    evaServer([]);
+    server.use(
+      http.patch('/api/users/2', async () => {
+        await offen;
+        return HttpResponse.json(
+          benutzer({ id: 2, anzeigename: 'Eva', benutzername: 'eva', system_rolle: 'keiner' }),
+        );
+      }),
+    );
+    seite();
+    const dialog = await oeffneDialog();
+    const schalter = within(dialog).getByRole('switch', { name: NAME });
+    expect(schalter).toBeEnabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(schalter).toBeDisabled());
+    speichernAntwortet();
+    // Den Test nicht mit offenem PATCH verlassen; jsdom beendet die Schließanimation nie.
+    await waitFor(() => expect(dialog).toHaveClass('ant-zoom-leave'));
+  });
+
   it('bleibt beim Konto vom Hub bedienbar: der Wert gehört dieser Instanz', async () => {
     const gesendet: unknown[] = [];
     evaServer(gesendet);
@@ -2020,6 +2046,11 @@ describe('Schalter „Neue Oberfläche in Übungen“', () => {
     await waitFor(() =>
       expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeDisabled(),
     );
+    expect(
+      within(dialog).getByText(
+        'Name und Rollen: Wird am Hub gepflegt. Hier gehen ein Einmalpasswort für die Anmeldung und die neue Oberfläche in Übungen.',
+      ),
+    ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('switch', { name: NAME }));
     await waitFor(() => expect(gesendet).toEqual([{ neue_oberflaeche: true }]));
   });
