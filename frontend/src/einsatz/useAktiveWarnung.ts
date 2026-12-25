@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { geladeneDaten } from '../api/abrufZustand';
 import { ladeGefahrengebiete } from '../api/gefahren';
 import { ladeModulZaehler } from '../api/modulZaehler';
 import { einsatzKeys } from '../api/queryKeys';
@@ -63,10 +64,11 @@ export function useAktiveWarnung({ einsatzId, freigaben, freigabenGescheitert }:
     enabled: wetterFrei,
     select: (w) => w.warnungen,
   });
-  // Nur ein gelungener Abruf trägt: scheitert ein Folgeabruf, behält Query die alten Daten
-  // neben dem Fehler. Der Modulzähler zeigt dann nichts mehr (`isSuccess`), und eine Sperre
-  // ohne sichtbaren Beleg soll es nicht geben (Spec `bedien-helligkeit`, „Aktive Warnung“).
-  const dwdWarnungen = wetter.isSuccess ? wetter.data : undefined;
+  // Dieselbe Regel wie im Modulzähler (`geladeneDaten`): Nach einem Verbindungsfehler trägt die
+  // vorgehaltene Warnung weiter, bis sie abläuft (`useUnwetterUhr`); lehnt der Server ab, enden
+  // Sperre und Zähler zusammen. Eine Sperre ohne sichtbaren Beleg soll es nicht geben (Spec
+  // `bedien-helligkeit`, „Aktive Warnung“).
+  const dwdWarnungen = geladeneDaten(wetter);
   // Ohne Freigabe auch keine Uhr: sie weckte sonst an Wechseln eines Caches, der nicht zählt.
   const jetzt = useUnwetterUhr(wetterFrei ? dwdWarnungen : undefined);
 

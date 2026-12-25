@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Dayjs } from 'dayjs';
 import { listeAbloesungen } from '../api/abloesungen';
+import { geladeneDaten } from '../api/abrufZustand';
 import { ladeBetreuung } from '../api/betreuung';
 import { ladeEvakuierung } from '../api/evakuierung';
 import { ladeModulZaehler } from '../api/modulZaehler';
@@ -250,21 +251,29 @@ export function useModulZaehler({ einsatzId, freigaben }: Args): ModulZaehlerMap
   // Vorwarnzeit läuft, auf dem alten Stand.
   const jetzt = useEinstufungsUhr(abloesungAktiv ? abloesungen.data : undefined);
 
-  const karte: ModulZaehlerMap = zaehler.isSuccess ? bildeZaehler(zaehler.data) : {};
+  // Nach einem Verbindungsfehler tragen die vorgehaltenen Zahlen weiter (`geladeneDaten`,
+  // `offline/AGENTS.md`); lehnt der Server ab, fehlt der Zähler.
+  const zaehlerDaten = geladeneDaten(zaehler);
+  const abloesungDaten = abloesungAktiv ? geladeneDaten(abloesungen) : undefined;
+  const betreuungDaten = betreuungAktiv ? geladeneDaten(betreuung) : undefined;
+  const evakuierungDaten = evakuierungAktiv ? geladeneDaten(evakuierung) : undefined;
+  const wetterDaten = wetterAktiv ? geladeneDaten(wetter) : undefined;
+
+  const karte: ModulZaehlerMap = zaehlerDaten ? bildeZaehler(zaehlerDaten) : {};
   for (const quelle of ZAEHLER_QUELLEN) {
     if (!darfZaehlerZeigen(quelle, freigaben)) delete karte[quelle];
   }
-  if (abloesungAktiv && abloesungen.isSuccess) {
-    karte.abloesung = berechneAbloesungZaehler(abloesungen.data, jetzt);
+  if (abloesungDaten) {
+    karte.abloesung = berechneAbloesungZaehler(abloesungDaten, jetzt);
   }
-  if (betreuungAktiv && betreuung.isSuccess) {
-    karte.betreuung = berechneBetreuungZaehler(betreuung.data.stellen);
+  if (betreuungDaten) {
+    karte.betreuung = berechneBetreuungZaehler(betreuungDaten.stellen);
   }
-  if (evakuierungAktiv && evakuierung.isSuccess) {
-    karte.evakuierung = berechneEvakuierungZaehler(evakuierung.data.bezirke);
+  if (evakuierungDaten) {
+    karte.evakuierung = berechneEvakuierungZaehler(evakuierungDaten.bezirke);
   }
-  if (wetterAktiv && wetter.isSuccess) {
-    const unwetter = berechneUnwetterZaehler(wetter.data.warnungen, wetterJetzt);
+  if (wetterDaten) {
+    const unwetter = berechneUnwetterZaehler(wetterDaten.warnungen, wetterJetzt);
     if (unwetter) karte['wetter-pegel'] = unwetter;
   }
   return karte;

@@ -52,7 +52,12 @@ import KachelGrenze from '../../components/KachelGrenze';
 import { KennungsLink } from '../../components/kennungsLink';
 import { anteil } from '../../components/instrument/Aufgliederung';
 import { einsatzKeys } from '../../api/queryKeys';
-import { isNichtGeladen, schlechtesterZustand, type AbrufZustand } from '../../api/abrufZustand';
+import {
+  geladeneDaten,
+  isNichtGeladen,
+  schlechtesterZustand,
+  type AbrufZustand,
+} from '../../api/abrufZustand';
 import { verfasserText } from '../../etb/verfasser';
 import BerichtigtMarke from '../../etb/BerichtigtMarke';
 import { ladeEinsatz, ladeModulFreigaben } from '../../api/einsaetze';
@@ -487,9 +492,9 @@ export default function UeberblickPage() {
     [abschnitte, einheiten, personal, fahrzeuge, material, auftraege, rueckmeldungen],
   );
   const entscheidungen = useMemo(() => entscheidungenAuswahl(etb ?? [], jetzt), [etb, jetzt]);
-  // Ein Wetterfehler macht die Marken NICHT zum Fehlerzustand: dann fehlen nur die Unwettermarken,
-  // wie Zähler und Hinweis auch (design.md D8).
-  const wetterWarnungen = wetterPegelFrei && wetterQ.isSuccess ? wetterQ.data.warnungen : undefined;
+  // Ein Wetterfehler macht die Marken NICHT zum Fehlerzustand: Ohne verwertbaren Stand fehlen nur
+  // die Unwettermarken, wie Zähler und Hinweis auch (design.md D8).
+  const wetterWarnungen = wetterPegelFrei ? geladeneDaten(wetterQ)?.warnungen : undefined;
   const angekuendigtesUnwetter = useMemo(
     () => unwetterLage(wetterWarnungen, jetzt.valueOf())?.angekuendigt ?? [],
     [wetterWarnungen, jetzt],

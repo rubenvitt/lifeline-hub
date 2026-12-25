@@ -1,8 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { einsatzKeys } from '../api/queryKeys';
 import { server } from '../test/server';
 import { neuerQueryClient } from '../test/utils';
 import { useModulZaehler } from './useModulZaehler';
@@ -71,6 +72,35 @@ describe('useModulZaehler (LFH-612)', () => {
     );
     await waitFor(() => expect(result.current.personen?.wert).toBe(248));
     expect(result.current.meldungen).toBeUndefined();
+  });
+
+  it('behält die Zahlen des vorgehaltenen Stands nach einem Verbindungsfehler, nicht nach einem 500', async () => {
+    server.use(
+      http.get('/api/incidents/7/module-counts', () =>
+        HttpResponse.json({ personen: { gesamt: 248 } }),
+      ),
+      http.get('/api/incidents/7/care', () => HttpResponse.json({ stellen: [] })),
+      http.get('/api/incidents/7/evacuation', () => HttpResponse.json({ bezirke: [] })),
+      http.get('/api/incidents/7/reliefs', () => HttpResponse.json([])),
+    );
+    const client = neuerQueryClient();
+    const { result } = renderHook(() => useModulZaehler({ einsatzId: 7, freigaben }), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    const QUELLEN = ['abloesung', 'betreuung', 'evakuierung', 'personen'];
+    await waitFor(() => expect(Object.keys(result.current).sort()).toEqual(QUELLEN));
+
+    server.use(http.get('/api/incidents/7/*', () => HttpResponse.error()));
+    await act(() => client.refetchQueries());
+    expect(client.getQueryState(einsatzKeys.modulZaehler(7))?.status).toBe('error');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(Object.keys(result.current).sort()).toEqual(QUELLEN);
+
+    server.use(http.get('/api/incidents/7/*', () => HttpResponse.json({}, { status: 500 })));
+    await act(() => client.refetchQueries());
+    await waitFor(() => expect(result.current).toEqual({}));
   });
 
   it('zeigt ohne Antwort keine Zahl', async () => {

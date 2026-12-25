@@ -48,7 +48,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Alert, Breadcrumb, Button } from 'antd';
-import { isNichtGeladen } from '../../api/abrufZustand';
+import { geladeneDaten, isNichtGeladen } from '../../api/abrufZustand';
 import { einsatzKeys } from '../../api/queryKeys';
 import {
   evakuierungPfad,
@@ -255,11 +255,10 @@ export default function LageDashboardPage() {
       : undefined;
   // DWD-Warnung im Kopf (LLH-1117): dieselbe Abfrage und dieselbe Bedingung wie Modulzähler,
   // Unwetterhinweis und Warnsperre im Rahmen — der Cache ist geteilt, kein eigener Abruf. Ohne
-  // Freigabe auch kein Altstand aus dem Cache; nach einem gescheiterten Folgeabruf keine Marke.
+  // Freigabe auch kein Altstand aus dem Cache; ein Verbindungsfehler nimmt die Marke nicht weg.
   const wetterFrei = darfZaehlerZeigen('wetter-pegel', freigabenQuery.data);
   const wetterQuery = useQuery({ ...wetterAbfrage(einsatzId), enabled: wetterFrei });
-  const wetterWarnungen =
-    wetterFrei && wetterQuery.isSuccess ? wetterQuery.data.warnungen : undefined;
+  const wetterWarnungen = wetterFrei ? geladeneDaten(wetterQuery)?.warnungen : undefined;
 
   const einsatz = einsatzQuery.data;
   // „Nachforderungen offen" (LLH-1371) aus dem Modulzähler — dieselbe Zahl wie Modulmenü und Board

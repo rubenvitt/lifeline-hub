@@ -61,6 +61,15 @@ export function isNichtGeladen(q: AbrufFelder): boolean {
 }
 
 /**
+ * Die Daten einer Abfrage, solange sie tragen: auch der vorgehaltene Stand nach einem
+ * Verbindungsfehler, aber keine Daten, die der Server abgelehnt hat (`isNichtGeladen`). Für Zähler,
+ * Marken und Sperren, die bei `undefined` schweigen.
+ */
+export function geladeneDaten<T>(q: AbrufFelder & { data: T | undefined }): T | undefined {
+  return isNichtGeladen(q) ? undefined : q.data;
+}
+
+/**
  * Steht ein vorgehaltener Stand da, dessen letzter Abruf nicht durchkam: am Verbindungsfehler
  * gescheitert oder ohne Netz angehalten? Er bleibt lesbar, darf aber weder Ruhe noch Aktualität
  * behaupten (`offline/AGENTS.md`, „Ein Fehler mit Daten ist ein Stand“). Während eines neuen
