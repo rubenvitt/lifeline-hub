@@ -3,6 +3,7 @@ import {
   abrufZustand,
   angehaltenOhneStand,
   isNichtGeladen,
+  isStandVeraltet,
   ohneStand,
   schlechtesterZustand,
   zustandNachFreigabe,
@@ -86,6 +87,26 @@ describe('isNichtGeladen', () => {
     expect(isNichtGeladen({ ...leer, fetchStatus: 'fetching' })).toBe(false);
     expect(isNichtGeladen({ ...leer, fetchStatus: 'paused' })).toBe(true);
   });
+});
+
+describe('isStandVeraltet', () => {
+  const alt = { ...ruhig, data: [1] };
+  it.each<[string, Parameters<typeof isStandVeraltet>[0], boolean]>([
+    ['am Netz gescheitert', { ...alt, isError: true, error: new NetzFehler() }, true],
+    ['Gateway ohne Server', { ...alt, isError: true, error: new ApiError(504, 'x') }, true],
+    ['ohne Netz angehalten', { ...alt, fetchStatus: 'paused' }, true],
+    [
+      'neuer Versuch nach dem Scheitern',
+      { ...alt, isError: true, error: new NetzFehler(), fetchStatus: 'fetching' },
+      true,
+    ],
+    ['geladen', alt, false],
+    ['lädt still nach', { ...alt, fetchStatus: 'fetching' }, false],
+    // Ohne Daten oder nach einer Ablehnung ist der Stand nicht veraltet, sondern nicht geladen.
+    ['ohne Daten', { ...alt, data: undefined, isError: true, error: new NetzFehler() }, false],
+    ['500', { ...alt, isError: true, error: new ApiError(500, 'x') }, false],
+    ['403', { ...alt, isError: true, error: new ApiError(403, 'x') }, false],
+  ])('%s', (_fall, q, erwartet) => expect(isStandVeraltet(q)).toBe(erwartet));
 });
 
 describe('schlechtesterZustand', () => {

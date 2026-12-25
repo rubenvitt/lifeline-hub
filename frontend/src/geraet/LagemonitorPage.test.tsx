@@ -651,6 +651,39 @@ describe('Lagemonitor — offene Sofortmeldungen und neue Dringlichkeit', () => 
     expect(zeile).toHaveTextContent('Stand unvollständig');
   });
 
+  it.each([
+    ['an der Leitung', () => HttpResponse.error()],
+    ['am Server', () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })],
+  ])(
+    'Alarmzeile: scheitert ein späterer Abruf %s, meldet sie keine Ruhe aus dem alten Stand',
+    async (_fall, antwort) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, now: JETZT });
+      bereit();
+      lagebildAntwort = () =>
+        HttpResponse.json({
+          ...lage,
+          betroffene: { ...lage.betroffene, vermisst: 0 },
+          alarm: {
+            sofort_offen: 0,
+            dringend_offen: 0,
+            bestaetigung_ueberfaellig: 0,
+            auftraege_ueberfaellig: 0,
+            erinnerungen_faellig: 0,
+            nachforderungen_ueberfaellig: 0,
+            rueckmeldung_ueberfaellig: [],
+            abschnitte_kritisch: [],
+          },
+        });
+      renderApp('/geraet/7/monitor');
+      const zeile = await screen.findByRole('status', { name: 'Handlungsbedarf' });
+      await waitFor(() => expect(zeile).toHaveTextContent('Kein akuter Handlungsbedarf'));
+      lagebildAntwort = antwort;
+      await vi.advanceTimersByTimeAsync(ABRUF_TAKT_MS);
+      await waitFor(() => expect(zeile).toHaveTextContent('Stand unvollständig'));
+      expect(zeile).not.toHaveTextContent('Kein akuter Handlungsbedarf');
+    },
+  );
+
   it('Zwei offene Sofortmeldungen: „Sofortmeldungen offen 2“', async () => {
     bereit();
     lagebildAntwort = () => HttpResponse.json({ ...lage, sofortmeldungen_offen: 2 });

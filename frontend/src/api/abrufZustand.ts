@@ -60,6 +60,16 @@ export function isNichtGeladen(q: AbrufFelder): boolean {
   return q.isError && (q.data === undefined || !istVerbindungsfehler(q.error));
 }
 
+/**
+ * Steht ein vorgehaltener Stand da, dessen letzter Abruf nicht durchkam: am Verbindungsfehler
+ * gescheitert oder ohne Netz angehalten? Er bleibt lesbar, darf aber weder Ruhe noch Aktualität
+ * behaupten (`offline/AGENTS.md`, „Ein Fehler mit Daten ist ein Stand“). Während eines neuen
+ * Versuchs bleibt die Antwort stehen, bis er gelingt.
+ */
+export function isStandVeraltet(q: AbrufFelder): boolean {
+  return q.data !== undefined && !isNichtGeladen(q) && (q.isError || q.fetchStatus === 'paused');
+}
+
 export function abrufZustand(q: AbrufFelder): AbrufZustand {
   if (q.error instanceof ApiError && q.error.status === 403) return 'gesperrt';
   // Ohne Netz angehalten lädt nichts (LLH-2376): „lädt" stünde dort bis zum nächsten Netz.

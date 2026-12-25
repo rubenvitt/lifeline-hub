@@ -1,5 +1,5 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { http, HttpResponse } from 'msw';
@@ -218,5 +218,81 @@ describe('useAlarmZeile (LLH-1743)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('vorgehaltener Stand, dessen Abruf nicht durchkommt', () => {
+    /** Eigener Client, damit der Test die Abrufe selbst anstößt; geladen, ohne Handlungsbedarf. */
+    async function ruhigGeladen(personen: unknown[] = []) {
+      handler({ personen, rueckmeldungen: () => HttpResponse.json(rueckmeldung(SPAETER)) });
+      server.use(http.get(`${BASIS}/sectors`, () => HttpResponse.json([])));
+      const client = neuerQueryClient();
+      const { result } = renderHook(() => useAlarmZeile(1, JETZT), {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      });
+      await waitFor(() => expect(result.current.stand).toBe('vollstaendig'));
+      return { client, result };
+    }
+    const SPAETER = '2026-11-16 18:00:00';
+    const ALLE = [
+      'Meldungen',
+      'Aufträge',
+      'Erinnerungen',
+      'Nachforderungen',
+      'Betroffene',
+      'Einsatzabschnitte',
+      'Rückmeldungen',
+      'Ausfall',
+      'Dienstzeiten',
+    ];
+
+    it('scheitern alle Abrufe an der Leitung, meldet die Zeile keine Ruhe und nennt jede Quelle', async () => {
+      const { client, result } = await ruhigGeladen();
+      expect(result.current.eintraege).toEqual([]);
+      server.use(http.get(`${BASIS}/*`, () => HttpResponse.error()));
+      await act(() => client.refetchQueries());
+      await waitFor(() => expect(result.current.fehlend).toEqual(ALLE));
+      expect(result.current.stand).toBe('unvollstaendig');
+    });
+
+    it('die Einträge des alten Stands bleiben stehen, nur die gescheiterte Quelle fehlt', async () => {
+      const { client, result } = await ruhigGeladen([
+        { id: 1, status: 'vermisst', aktuelle_sichtung: null },
+      ]);
+      server.use(http.get(`${BASIS}/persons`, () => new HttpResponse('<html>', { status: 502 })));
+      await act(() => client.refetchQueries());
+      await waitFor(() => expect(result.current.fehlend).toEqual(['Betroffene']));
+      expect(result.current.eintraege.map((e) => e.text)).toEqual(['1 vermisst']);
+      expect(result.current.stand).toBe('unvollstaendig');
+    });
+
+    it('eine gescheiterte Mittelliste trifft den Ausfall, eine gescheiterte Einheitenliste auch Rückmeldung und Dienst', async () => {
+      const { client, result } = await ruhigGeladen();
+      server.use(http.get(`${BASIS}/material`, () => HttpResponse.error()));
+      await act(() => client.refetchQueries());
+      await waitFor(() => expect(result.current.fehlend).toEqual(['Ausfall']));
+      server.use(
+        http.get(`${BASIS}/material`, () => HttpResponse.json([])),
+        http.get(`${BASIS}/units`, () => HttpResponse.error()),
+      );
+      await act(() => client.refetchQueries());
+      await waitFor(() =>
+        expect(result.current.fehlend).toEqual(['Rückmeldungen', 'Ausfall', 'Dienstzeiten']),
+      );
+    });
+
+    it('ohne Netz angehalten zählt wie gescheitert; mit dem Netz ist der Stand wieder vollständig', async () => {
+      const { client, result } = await ruhigGeladen();
+      try {
+        act(() => onlineManager.setOnline(false));
+        act(() => void client.refetchQueries());
+        await waitFor(() => expect(result.current.fehlend).toEqual(ALLE));
+        expect(result.current.stand).toBe('unvollstaendig');
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+      await waitFor(() => expect(result.current.stand).toBe('vollstaendig'));
+    });
   });
 });
