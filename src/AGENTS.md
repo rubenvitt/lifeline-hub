@@ -1641,6 +1641,12 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   geschrieben ist, entsteht er dort schon erledigt; am Spiegel nicht, sein Stand kann nachhinken.
   Das holt `alarm::reconcile_einsatz_tx` nach, sobald diese Instanz die Führung übernimmt
   (`spiegel::fuehrung::werde_fuehrer`), ohne zu rufen.
+- **Offene Alarme liest `GET …/incidents/{id}/alarms`** (`repo::offene_alarme`), nie der Verlauf:
+  der endet bei 200 Einträgen, die Abfrage hat kein Zeitfenster. Je Sache ein Eintrag (`Bezug` als
+  Schlüssel, frühere ungesehene Zeilen als `older_unseen_ids`), Ungesehenes zuerst, höchstens 100
+  mit der ganzen Zahl in `total` und `unseen`. Ein gesehener Alarm bleibt offen, solange ihn jemand
+  übernehmen kann (`alarm::load_uebernehmbar`); was niemand übernehmen kann, endet mit „Gesehen“,
+  weil der Server sein Ende nicht erfährt. Ein neuer übernehmbarer Bezug trägt sich dort ein.
 - **Jede Handlung am Bezug ruft `uebernahme::record_handlung_tx`** (LLH-2662), am Ende ihres
   Schreibwegs in derselben Transaktion: es setzt die Frist einer Übernahme neu und schließt
   `alarm::reconcile_tx` ein. Dazu zählt, was im Verlauf der Sache steht (Notiz, Anhang, Sichtung,

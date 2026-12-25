@@ -35,6 +35,10 @@ pub const VERLAUF_STUNDEN: i64 = 24;
 /// bleiben weit darunter; die Grenze schützt den Server, nicht die Fachlichkeit.
 pub const LISTE_MAX: i64 = 200;
 
+/// Höchstzahl der offenen Alarme (je Sache einer) einer Antwort; die Antwort nennt daneben die
+/// ganze Zahl.
+pub const OFFENE_ALARME_MAX: usize = 100;
+
 /// Eine gespeicherte Benachrichtigung.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Zeile {
@@ -236,6 +240,37 @@ pub async fn verlauf(
         .bind(benutzer_id)
         .bind(einsatz_id)
         .bind(LISTE_MAX)
+        .fetch_all(pool)
+        .await?;
+    Ok(roh.into_iter().filter_map(aus_roh).collect())
+}
+
+/// Die offenen Alarmzeilen des Nutzers im Einsatz, jüngste zuerst, ohne Zeitfenster und Obergrenze:
+/// [`anlegen`] hält je Sache höchstens eine offen.
+///
+/// Offen ist ein Alarm bis `erledigt_at`, auch gesehen, solange ihn jemand übernehmen kann (Spec
+/// Lebenslinie, Regel 22). Kann das niemand, weil es die Sache nicht hergibt oder der Einsatz
+/// abgeschlossen ist, stellt auch niemand mehr fest, dass er erledigt ist: dann endet er mit
+/// „Gesehen“.
+pub async fn offene_alarme(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    einsatz_id: i64,
+) -> Result<Vec<Zeile>, AppError> {
+    let uebernehmbar = super::alarm::UEBERNEHMBAR.map(|t| format!("'{}'", t.as_str()));
+    let sql = format!(
+        "SELECT {SPALTEN} FROM benachrichtigung \
+         WHERE benutzer_id = ? AND einsatz_id = ? AND stufe = 'alarm' AND erledigt_at IS NULL \
+           AND (quittiert_at IS NULL \
+                OR (bezug_typ IN ({}) \
+                    AND EXISTS (SELECT 1 FROM einsatz ei \
+                                WHERE ei.id = benachrichtigung.einsatz_id AND ei.status = 'aktiv'))) \
+         ORDER BY erstellt_at DESC, id DESC",
+        uebernehmbar.join(", ")
+    );
+    let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
+        .bind(benutzer_id)
+        .bind(einsatz_id)
         .fetch_all(pool)
         .await?;
     Ok(roh.into_iter().filter_map(aus_roh).collect())

@@ -13,10 +13,10 @@
 //! geschrieben ist, entsteht er schon erledigt ([`reconcile_neue_tx`]).
 
 use super::repo::{self, Zeile};
-use super::BenachrichtigungBezugTyp;
+use super::{BenachrichtigungBezugTyp, TakeoverReference};
 use crate::error::AppError;
 use crate::uebernahme::UebernahmeBezugTyp;
-use sqlx::SqliteConnection;
+use sqlx::{SqliteConnection, SqlitePool};
 
 /// Die Bezüge, unter denen sich der Alarm einer Sache meldet, die sich übernehmen lässt.
 pub(super) const UEBERNEHMBAR: [BenachrichtigungBezugTyp; 5] = [
@@ -240,6 +240,46 @@ async fn reconcile_wechsel_tx(
             .await?;
     }
     Ok(())
+}
+
+/// Was sich zu einem Alarm übernehmen lässt: die Sache selbst, bei einem gebündelten Wechsel jede
+/// laufende Schicht seines Zeitpunkts.
+pub(crate) async fn load_uebernehmbar(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    typ: BenachrichtigungBezugTyp,
+    bezug_id: i64,
+) -> Result<Vec<TakeoverReference>, AppError> {
+    let reference_type = match typ {
+        BenachrichtigungBezugTyp::Meldung => UebernahmeBezugTyp::Meldung,
+        BenachrichtigungBezugTyp::Auftrag => UebernahmeBezugTyp::Auftrag,
+        BenachrichtigungBezugTyp::Abloesung | BenachrichtigungBezugTyp::SchichtplanWechsel => {
+            UebernahmeBezugTyp::Abloesung
+        }
+        BenachrichtigungBezugTyp::Person => UebernahmeBezugTyp::Person,
+        _ => return Ok(Vec::new()),
+    };
+    let ids = if typ == BenachrichtigungBezugTyp::SchichtplanWechsel {
+        sqlx::query_scalar(concat!(
+            "SELECT a.id FROM einsatz_abloesung a \
+             WHERE a.einsatz_id = ? AND a.status = 'laufend' AND a.faellig_laut_plan = 1 AND ",
+            crate::abloesung::schichtplan::kopplung::wechselminute_sql!(),
+            " = ? ORDER BY a.id",
+        ))
+        .bind(einsatz_id)
+        .bind(bezug_id)
+        .fetch_all(pool)
+        .await?
+    } else {
+        vec![bezug_id]
+    };
+    Ok(ids
+        .into_iter()
+        .map(|reference_id| TakeoverReference {
+            reference_type,
+            reference_id,
+        })
+        .collect())
 }
 
 /// Macht die nicht erledigten Alarme zum Bezug bei allen Empfängern wieder ungesehen und liefert

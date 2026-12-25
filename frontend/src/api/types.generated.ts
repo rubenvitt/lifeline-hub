@@ -8375,6 +8375,36 @@ export interface components {
          * @enum {string}
          */
         OnlineStyleTyp: "vektor" | "raster";
+        /** @description Ein offener Alarm zu einer Sache. */
+        OpenAlarm: {
+            /** @description Die jüngste Zeile der Sache. */
+            notification: components["schemas"]["BenachrichtigungAnzeige"];
+            /** @description Ungesehene frühere Zeilen derselben Sache: „Gesehen“ quittiert sie mit. */
+            older_unseen_ids: number[];
+            /**
+             * @description Was sich dazu übernehmen lässt (`POST …/takeovers`); leer, wenn niemand übernehmen kann.
+             *     Ein gebündelter Alarm „Ablösung fällig“ nennt jede laufende Schicht seines Zeitpunkts.
+             */
+            takeover_references: components["schemas"]["TakeoverReference"][];
+        };
+        /**
+         * @description Die offenen Alarme einer Person in einem Einsatz (Spec Lebenslinie, Regel 22), auch die schon
+         *     gesehenen, ohne Zeitfenster; je Sache einer.
+         */
+        OpenAlarms: {
+            /** @description Ungesehene zuerst, darin jüngste zuerst; höchstens [`repo::OFFENE_ALARME_MAX`]. */
+            entries: components["schemas"]["OpenAlarm"][];
+            /**
+             * Format: int64
+             * @description Alle offenen Alarme, auch die über der Obergrenze.
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Die ungesehenen darunter.
+             */
+            unseen: number;
+        };
         /** @description API-Darstellung der Org-Einstellungen (flach, alle Felder serialisiert). */
         OrgEinstellungenAnzeige: {
             /**
@@ -10861,6 +10891,12 @@ export interface components {
          * @enum {string}
          */
         SystemRolle: "admin" | "keiner";
+        /** @description Verweis auf eine Sache, die sich übernehmen lässt. */
+        TakeoverReference: {
+            /** Format: int64 */
+            reference_id: number;
+            reference_type: components["schemas"]["UebernahmeBezugTyp"];
+        };
         /**
          * @description Ein Anhang eines Tieres. `id` ist die **Linker-id** (`einsatz_tier_anhang.id`), nicht
          *     `anhang.id`: die Datei ist nur über die Tier-Route ladbar.

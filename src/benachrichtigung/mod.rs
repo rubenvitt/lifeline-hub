@@ -606,6 +606,37 @@ pub struct BenachrichtigungVerlauf {
     pub ungelesen: i64,
 }
 
+/// Die offenen Alarme einer Person in einem Einsatz (Spec Lebenslinie, Regel 22), auch die schon
+/// gesehenen, ohne Zeitfenster; je Sache einer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct OpenAlarms {
+    /// Ungesehene zuerst, darin jüngste zuerst; höchstens [`repo::OFFENE_ALARME_MAX`].
+    pub entries: Vec<OpenAlarm>,
+    /// Alle offenen Alarme, auch die über der Obergrenze.
+    pub total: i64,
+    /// Die ungesehenen darunter.
+    pub unseen: i64,
+}
+
+/// Ein offener Alarm zu einer Sache.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct OpenAlarm {
+    /// Die jüngste Zeile der Sache.
+    pub notification: BenachrichtigungAnzeige,
+    /// Ungesehene frühere Zeilen derselben Sache: „Gesehen“ quittiert sie mit.
+    pub older_unseen_ids: Vec<i64>,
+    /// Was sich dazu übernehmen lässt (`POST …/takeovers`); leer, wenn niemand übernehmen kann.
+    /// Ein gebündelter Alarm „Ablösung fällig“ nennt jede laufende Schicht seines Zeitpunkts.
+    pub takeover_references: Vec<TakeoverReference>,
+}
+
+/// Verweis auf eine Sache, die sich übernehmen lässt.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct TakeoverReference {
+    pub reference_type: crate::uebernahme::UebernahmeBezugTyp,
+    pub reference_id: i64,
+}
+
 /// Eine Benachrichtigung mit ihrem Text, wie der Empfänger sie liest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct BenachrichtigungAnzeige {
