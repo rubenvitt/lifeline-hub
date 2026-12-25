@@ -141,7 +141,7 @@
   /* Der Text beginnt unter der Linie, die Tasten enden mit ihr. */
   .ll-alarmzeile[data-hand='handschuh'] {
     row-gap: 2px;
-    padding-block-start: 4px;
+    padding-block-start: calc(var(--ll-b) * 0.2);
   }
 
   .ll-alarmzeile[data-hand='handschuh'] .ll-alarmzeile-text {
