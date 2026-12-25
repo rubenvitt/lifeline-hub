@@ -558,3 +558,118 @@ test.describe('Kaltstart ohne Server (LFH-780)', () => {
     await app.context().setOffline(false);
   });
 });
+
+// Ein Abruf scheitert, während die Seite offen bleibt: Der alte Stand steht weiter da, meldet aber
+// keine Ruhe, und mit dem Server lädt er von selbst nach (`offline/AGENTS.md`, „Erholung nach einem
+// Verbindungsfehler“). Ohne Service Worker in Kontrolle (keine zweite Ladung), damit `page.route`
+// jede Anfrage der Seite sieht.
+test.describe('Alter Stand bei offener Seite', () => {
+  test.skip(bundleFehlt, 'Prod-Bundle fehlt (frontend/dist/sw.js) — vorher `pnpm build`');
+  test.skip(!lauf, 'LIFELINE_E2E_LAUF fehlt — Backend-Port unbekannt');
+
+  const alarmzeile = (page: Page) => page.locator('[data-lfh="alarm-zeile"]');
+  const VERALTET = /Stand womöglich veraltet/;
+  const RUHE = 'Kein akuter Handlungsbedarf';
+
+  test('ein 502 des Gateways: keine Ruhe aus altem Stand, und das nächste Lebenszeichen heilt ihn', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await anmelden(page);
+    const einsatzId = await post(page, '/api/incidents', { bezeichnung: `E2E 502 ${Date.now()}` });
+    await page.goto(`/einsaetze/${einsatzId}/ueberblick`);
+    await expect(alarmzeile(page)).toContainText(RUHE);
+
+    const abschnitte = `**/api/incidents/${einsatzId}/sectors`;
+    await page.route(abschnitte, (route) =>
+      route.fulfill({ status: 502, contentType: 'text/html', body: '<html>Bad Gateway</html>' }),
+    );
+    // Das Live-Ereignis des neuen Abschnitts stößt den Abruf an, der am Gateway scheitert.
+    await post(page, `/api/incidents/${einsatzId}/sectors`, {
+      name: 'Deich Süd',
+      lagezustand: 'kritisch',
+    });
+    await expect(alarmzeile(page)).toHaveAttribute('data-stand', 'unvollstaendig');
+    await expect(alarmzeile(page)).toContainText('Einsatzabschnitte');
+    await expect(alarmzeile(page)).not.toContainText(RUHE);
+    await expect(page.getByText(VERALTET)).toBeVisible();
+
+    // Kein weiteres Ereignis: Nur die Erholung lädt den Abschnitt nach.
+    await page.unroute(abschnitte);
+    await expect(alarmzeile(page)).toContainText('kritisch: Deich Süd', { timeout: 60_000 });
+    await expect(alarmzeile(page)).toHaveAttribute('data-stand', 'vollstaendig');
+    await expect(page.getByText(VERALTET)).toHaveCount(0);
+  });
+
+  test('verbindet der Browser denselben Strom neu, lädt nach, was im Ausfall scheiterte', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await anmelden(page);
+    const einsatzId = await post(page, '/api/incidents', {
+      bezeichnung: `E2E Rückkehr ${Date.now()}`,
+    });
+    // Zählt die gebauten Quellen: Ein Neuaufbau durch die App gliche voll ab und bewiese nichts.
+    await page.addInitScript(() => {
+      const w = window as unknown as { quellen: number };
+      w.quellen = 0;
+      window.EventSource = class extends EventSource {
+        constructor(url: string | URL, init?: EventSourceInit) {
+          super(url, init);
+          w.quellen += 1;
+        }
+      };
+    });
+    const gebauteQuellen = () =>
+      page.evaluate(() => (window as unknown as { quellen: number }).quellen);
+    // Ein kurzer Strom statt des echten: Er endet nach seinem Inhalt, und der Browser verbindet
+    // dieselbe Quelle neu. So fehlt der Herzschlag. Im Ausfall bleibt die neue Verbindung ohne
+    // Antwort: Ein Abbruch schlösse die Quelle, und die App baute eine neue mit Vollabgleich auf;
+    // der heilte auch ohne die Erholung.
+    let ausfall = false;
+    let rueckkehr = () => {};
+    const zurueck = new Promise<void>((fertig) => (rueckkehr = fertig));
+    let ereignis = '';
+    let verbindungen = 0;
+    await page.route(`**/api/incidents/${einsatzId}/live`, async (route) => {
+      if (ausfall) await zurueck;
+      verbindungen += 1;
+      const inhalt = ereignis;
+      if (inhalt) ausfall = true;
+      await route.fulfill({
+        contentType: 'text/event-stream',
+        body: `retry: 1000\nid: 7\nevent: position\ndata: {}\n\n${inhalt}`,
+      });
+    });
+    let gescheitert = 0;
+    await page.route(`**/api/incidents/${einsatzId}/sectors`, (route) => {
+      if (!ausfall) return route.fallback();
+      gescheitert += 1;
+      return route.abort('connectionrefused');
+    });
+    await page.goto(`/einsaetze/${einsatzId}/ueberblick`);
+    await expect(alarmzeile(page)).toContainText(RUHE);
+
+    ereignis = `event: abschnitt\ndata: {"einsatz_id":${einsatzId}}\n\n`;
+    await expect(alarmzeile(page)).toHaveAttribute('data-stand', 'unvollstaendig', {
+      timeout: 30_000,
+    });
+    await expect(alarmzeile(page)).not.toContainText(RUHE);
+    // Ein Versuch und zwei Wiederholungen: Ohne Beleg der Rückkehr kommt kein weiterer dazu.
+    expect(gescheitert).toBe(3);
+    await post(page, `/api/incidents/${einsatzId}/sectors`, {
+      name: 'Deich Süd',
+      lagezustand: 'kritisch',
+    });
+
+    ereignis = '';
+    const vorher = verbindungen;
+    const quellen = await gebauteQuellen();
+    ausfall = false;
+    rueckkehr();
+    await expect(alarmzeile(page)).toContainText('kritisch: Deich Süd', { timeout: 60_000 });
+    expect(verbindungen, 'der Strom hat neu verbunden').toBeGreaterThan(vorher);
+    expect(await gebauteQuellen(), 'dieselbe Quelle, keine neue').toBe(quellen);
+    await expect(page.getByText(VERALTET)).toHaveCount(0);
+  });
+});
