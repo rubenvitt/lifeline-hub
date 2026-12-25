@@ -1,5 +1,5 @@
 import { SITZUNG_WIEDERHERGESTELLT, meldeSitzungAbgelaufen } from '../auth/sitzungsEvent';
-import { beiServerBeleg } from '../offline/verbindung';
+import { GATEWAY_NICHT_ERREICHBAR, beiServerBeleg } from '../offline/verbindung';
 
 /**
  * Verbindungsstatus des Live-Feeds, gemeldet per window-CustomEvent `lfh:live-status`, damit
@@ -16,9 +16,12 @@ const RECONNECT_STREUUNG = 0.5;
 
 /**
  * Mindestabstand zum letzten Verbindungsversuch, wenn ein Beleg des Servers den Rückzug abkürzt:
- * Ein Server, der beim Neustart schwankt, bekommt keine Versuche im Takt der Abrufe.
+ * Ein Server, der beim Neustart schwankt, bekommt keine Versuche im Takt der Abrufe. Jeder
+ * vorgezogene Versuch verdoppelt ihn, bis der gewöhnliche Rückzug früher dran ist.
  */
 export const SOFORT_MINDESTABSTAND_MS = 5000;
+/** Kam so lange kein Beleg, war der Server weg und schwankte nicht: Der Abstand beginnt von vorn. */
+const STILLE_MS = 30_000;
 
 /**
  * Schonfrist, bevor ein Neuverbinden des Browsers als „wird wiederhergestellt“ sichtbar wird
@@ -114,9 +117,12 @@ export interface LiveVerbindungOptionen {
  *   {@link WIEDERAUFBAU_SCHONFRIST_MS}; bei CLOSED hat er aufgegeben (typisch 401) → sofort
  *   `lost`, Auth proben, dann Login-Flow (401) oder manueller Reconnect per Backoff.
  * - Wartet sie nach CLOSED im Backoff und belegt ein gelungener Abruf den Server
- *   (`offline/verbindung.ts`), verbindet sie sofort statt nach bis zu 45 s, frühestens
- *   {@link SOFORT_MINDESTABSTAND_MS} nach dem letzten Versuch und einmal je Ausfall: Scheitert nur
- *   der Strom, gilt danach wieder der Backoff; sonst triebe jeder Abruf einen Versuch.
+ *   (`offline/verbindung.ts`), verbindet sie sofort statt nach bis zu 45 s, einmal je Ausfall:
+ *   Scheitert nur der Strom, gilt danach wieder der Backoff; sonst triebe jeder Abruf einen
+ *   Versuch. Den Ausfall meldet ein gescheiterter Abruf oder die eigene Probe, denn auf einer
+ *   ruhigen Seite fragt sonst niemand. Der Abstand zum letzten Versuch beginnt bei
+ *   {@link SOFORT_MINDESTABSTAND_MS} und wächst mit jedem Vorzug, bis ein Strom seinen ersten
+ *   Herzschlag brachte oder der Server lange schwieg.
  * - Beim Aufräumen meldet sie `idle`: die Betriebszeile bleibt global gemountet, und ohne `idle`
  *   stünde ein früheres `lost` nach dem Verlassen des Stroms weiter da.
  * - Ab dem `open` wacht {@link HEARTBEAT_TIMEOUT_MS} über die Leitung (LLH-1935): jedes Ereignis
@@ -143,8 +149,14 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
   let letzterVersuch = -Infinity;
   /** Ende des laufenden Backoffs nach CLOSED. Die Staffel der Wache zählt nicht: ihr Weg öffnet. */
   let backoffEnde: number | null = null;
-  /** Beleg des Servers seit dem Abriss: einer zählt je Ausfall, der nächste nach einem `open`. */
+  /**
+   * Beleg des Servers seit dem Abriss: einer zählt je Ausfall, der nächste nach einem `open` oder
+   * einem gemeldeten Verbindungsfehler.
+   */
   let beleg: 'offen' | 'gemeldet' | 'verbraucht' = 'offen';
+  let letzterBeleg = -Infinity;
+  /** Vorgezogene Versuche seit dem letzten stabilen Strom; jeder verdoppelt den Mindestabstand. */
+  let vorzuege = 0;
   /** Hört nach einer 401 auf die Wiederherstellung der Sitzung (LLH-1770); `null` sonst. */
   let wiederherstellungAbmelden: (() => void) | null = null;
 
@@ -161,16 +173,22 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
   const probeUndReconnect = async (tote: EventSource) => {
     if (abgebrochen) return;
     let sessionGueltig = true;
+    let isServerWeg: boolean;
     try {
       const res = await fetch('/api/auth/me', {
         credentials: 'same-origin',
         signal: AbortSignal.timeout(15_000),
       });
       if (res.status === 401) sessionGueltig = false;
+      isServerWeg = GATEWAY_NICHT_ERREICHBAR.has(res.status);
     } catch {
       // Netzfehler bei der Probe → wie gültige Session behandeln und per Backoff weiter versuchen.
+      isServerWeg = true;
     }
     if (abgebrochen) return;
+    // Der verbrauchte Beleg stammte von vor dem Ausfall; der erste danach zählt wieder. Ein Beleg,
+    // der während der Probe kam, bleibt gemeldet.
+    if (isServerWeg && beleg === 'verbraucht') beleg = 'offen';
     if (!sessionGueltig) {
       // Session abgelaufen → die Sitzungswache übernimmt (ein 401-Pfad für SSE und HTTP).
       meldeSitzungAbgelaufen();
@@ -214,7 +232,8 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
   /** Zieht den nächsten Versuch vor, wenn ein Beleg vorliegt und der Backoff läuft. */
   const belegEinloesen = () => {
     if (beleg !== 'gemeldet' || backoffEnde === null) return;
-    const frueh = Math.max(performance.now(), letzterVersuch + SOFORT_MINDESTABSTAND_MS);
+    const abstand = SOFORT_MINDESTABSTAND_MS * 2 ** vorzuege;
+    const frueh = Math.max(performance.now(), letzterVersuch + abstand);
     if (frueh >= backoffEnde) {
       // Der Backoff ist ohnehin kürzer: Der Beleg bleibt für einen späteren, längeren.
       beleg = 'offen';
@@ -222,9 +241,17 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
     }
     beleg = 'verbraucht';
     if (backoffTimer) clearTimeout(backoffTimer);
-    backoffTimer = setTimeout(verbinde, frueh - performance.now());
+    backoffTimer = setTimeout(() => {
+      // Erst hier gezählt: Weitere Belege bis dahin planen denselben Zeitpunkt noch einmal.
+      vorzuege += 1;
+      verbinde();
+    }, frueh - performance.now());
   };
   const belegAbmelden = beiServerBeleg((erreichbar) => {
+    if (erreichbar) {
+      if (performance.now() - letzterBeleg >= STILLE_MS) vorzuege = 0;
+      letzterBeleg = performance.now();
+    }
     if (!erreichbar) beleg = 'offen';
     else if (beleg === 'offen' && aktuelle?.readyState === EventSource.CLOSED) {
       beleg = 'gemeldet';
@@ -287,6 +314,10 @@ export function oeffneLiveVerbindung(opt: LiveVerbindungOptionen): () => void {
       ...(opt.positionsEreignis ? [opt.positionsEreignis] : []),
       ...opt.listeners.map(([event]) => event),
     ]).forEach((event) => quelle.addEventListener(event, resetWatchdog));
+    // Der erste Schlag kommt 15 s nach dem `open`: Der Strom ist stabil.
+    quelle.addEventListener(HEARTBEAT_EVENT, () => {
+      vorzuege = 0;
+    });
     if (opt.positionsEreignis) quelle.addEventListener(opt.positionsEreignis, positionErhalten);
     opt.listeners.forEach(([event, handler]) => quelle.addEventListener(event, handler));
     quelle.onopen = () => {

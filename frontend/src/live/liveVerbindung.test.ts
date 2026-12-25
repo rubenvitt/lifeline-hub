@@ -61,7 +61,12 @@ window.addEventListener('lfh:live-status', statusMerken);
 /** Der zuletzt gemeldete Zustand. */
 const zuletzt = () => gemeldet[gemeldet.length - 1];
 
+/** Räumt auch die Leitung eines roten Falls ab; sonst hörte sie in den nächsten weiter mit. */
+let raeumeAuf: (() => void) | null = null;
+
 afterEach(() => {
+  raeumeAuf?.();
+  raeumeAuf = null;
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -80,6 +85,7 @@ function verbinde(listeners: readonly (readonly [string, EventListener])[] = [])
     beimErstenOpen,
     positionsEreignis: 'position',
   });
+  raeumeAuf = schliessen;
   return { schliessen, beiWiederaufbau, beimErstenOpen };
 }
 
@@ -344,14 +350,17 @@ describe('Sofort neu verbinden beim ersten Beleg des Servers', () => {
     await vi.advanceTimersByTimeAsync(0);
   }
 
+  const probeAntwortet = (status: number) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status }))),
+    );
+
   /** Lange Störung: eben scheiterte der dritte Versuch, der nächste käme erst in 30 s. */
   async function lange() {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve(new Response(null, { status: 502 }))),
-    );
+    probeAntwortet(502);
     const v = verbinde();
     FakeEventSource.instanzen[0].oeffne();
     await gibAuf();
@@ -410,6 +419,7 @@ describe('Sofort neu verbinden beim ersten Beleg des Servers', () => {
 
   it('scheitert nur der Strom, treiben die Belege ihn nicht: ein Vorzug je Ausfall', async () => {
     const { schliessen } = await lange();
+    probeAntwortet(200);
     const beginn = FakeEventSource.instanzen.length;
     // Fünf Minuten Betrieb: jede Sekunde ein gelungener Abruf, der Strom scheitert jedes Mal.
     for (let s = 0; s < 300; s += 1) {
@@ -419,12 +429,103 @@ describe('Sofort neu verbinden beim ersten Beleg des Servers', () => {
     }
     // Ohne Belege wären es höchstens zehn (Rückzug mindestens 30 s), dazu der eine Vorzug.
     expect(FakeEventSource.instanzen.length - beginn).toBeLessThanOrEqual(11);
-    // Ein neuer Ausfall und seine Rückkehr geben wieder einen Vorzug.
+    // Ein neuer Ausfall und seine Rückkehr geben wieder einen Vorzug, mit doppeltem Abstand: der
+    // erste war vergeblich.
     const vorher = FakeEventSource.instanzen.length;
     meldeServerErreichbar(false);
     meldeServerErreichbar(true);
-    await vi.advanceTimersByTimeAsync(SOFORT_MINDESTABSTAND_MS);
+    await vi.advanceTimersByTimeAsync(SOFORT_MINDESTABSTAND_MS * 2);
     expect(FakeEventSource.instanzen.length).toBe(vorher + 1);
+    schliessen();
+  });
+
+  // Der Server startet neu: Ein Abruf, der noch lief, endet kurz nach dem Abriss mit Erfolg. Auf
+  // einer ruhigen Seite meldet danach nichts den Ausfall, nur die Probe der Leitung selbst.
+  it.each([
+    ['am Gateway', () => Promise.resolve(new Response(null, { status: 502 }))],
+    ['ohne Netz', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('ein Beleg von kurz vor dem Ausfall verbraucht den Vorzug nicht (%s)', async (_f, probe) => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    vi.stubGlobal('fetch', vi.fn(probe));
+    const { schliessen } = verbinde();
+    FakeEventSource.instanzen[0].oeffne();
+    await vi.advanceTimersByTimeAsync(SOFORT_MINDESTABSTAND_MS);
+
+    juengste().fehler(FakeEventSource.CLOSED);
+    meldeServerErreichbar(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeEventSource.instanzen).toHaveLength(2);
+    // Der sofortige Versuch scheitert, dann bleibt der Server lange weg.
+    await gibAuf();
+    for (const ms of [3000, 10_000, 30_000]) {
+      await vi.advanceTimersByTimeAsync(ms);
+      await gibAuf();
+    }
+    expect(FakeEventSource.instanzen).toHaveLength(5);
+
+    await vi.advanceTimersByTimeAsync(SOFORT_MINDESTABSTAND_MS);
+    meldeServerErreichbar(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeEventSource.instanzen).toHaveLength(6);
+    schliessen();
+  });
+
+  /** Der Server schwankt: je Sekunde ein gelungener und ein gescheiterter Abruf, nie ein Strom. */
+  async function schwanke(sekunden: number) {
+    for (let s = 0; s < sekunden; s += 1) {
+      meldeServerErreichbar(s % 2 === 0);
+      await vi.advanceTimersByTimeAsync(1000);
+      if (FakeEventSource.offene().length > 0) await gibAuf();
+    }
+  }
+
+  it('schwankt der Server, wächst der Abstand bis zum gewöhnlichen Rückzug', async () => {
+    const { schliessen } = await lange();
+    const beginn = FakeEventSource.instanzen.length;
+    await schwanke(300);
+    // Vorzüge nach 5, 10 und 20 s, danach gilt der Rückzug von mindestens 30 s.
+    expect(FakeEventSource.instanzen.length - beginn).toBeLessThanOrEqual(12);
+    schliessen();
+  });
+
+  it('nach Schwanken und langer Stille wirkt der erste Beleg wieder früh', async () => {
+    const { schliessen } = await lange();
+    await schwanke(120);
+    // Zwei Minuten antwortet niemand.
+    for (let s = 0; s < 120; s += 1) {
+      await vi.advanceTimersByTimeAsync(1000);
+      if (FakeEventSource.offene().length > 0) await gibAuf();
+    }
+    await vi.advanceTimersToNextTimerAsync();
+    await gibAuf();
+    const vorher = FakeEventSource.instanzen.length;
+    meldeServerErreichbar(true);
+    await vi.advanceTimersByTimeAsync(SOFORT_MINDESTABSTAND_MS);
+    expect(FakeEventSource.instanzen).toHaveLength(vorher + 1);
+    schliessen();
+  });
+
+  it('erst ein stabiler Strom setzt den Abstand zurück, nicht jedes „open“', async () => {
+    const { schliessen } = await lange();
+    await schwanke(120);
+    /** Der Strom öffnet, reißt ab, und der Server schwankt weiter: Versuche der nächsten 40 s. */
+    const versucheNachOpen = async (isStabil: boolean) => {
+      while (FakeEventSource.offene().length === 0) {
+        meldeServerErreichbar(true);
+        await vi.advanceTimersByTimeAsync(1000);
+      }
+      juengste().oeffne();
+      if (isStabil) juengste().sende('heartbeat');
+      await gibAuf();
+      const vorher = FakeEventSource.instanzen.length;
+      await schwanke(40);
+      return FakeEventSource.instanzen.length - vorher;
+    };
+    // Der gewöhnliche Rückzug: nach 1, 3, 10 und 30 s.
+    expect(await versucheNachOpen(false)).toBe(3);
+    // Mit Vorzügen: nach 1, 3, 5, 10 und 20 s.
+    expect(await versucheNachOpen(true)).toBe(5);
     schliessen();
   });
 

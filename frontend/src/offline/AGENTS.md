@@ -195,9 +195,13 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   auf 60 s Abstand, 403, 404, 500 und die eigene 503 sind nie dabei.
 - **Ohne Live-Strom keine Ruhe:** Ist er unterbrochen (`useLiveUnterbrochen`, dieselbe Schwelle wie
   OFFLINE, GETRENNT und VERBINDE im Kopf), führt die Alarmzeile „Live-Verbindung“ als fehlend, auch
-  wenn jeder Abruf glückte; der Lagemonitor nicht, er lädt im eigenen Takt. Nach einem
-  geschlossenen Strom verbindet der erste gelungene Abruf ihn sofort neu statt nach bis zu 45 s
-  (`live/liveVerbindung.ts`): mit Mindestabstand und einmal je Ausfall.
+  wenn jeder Abruf glückte; der Lagemonitor nicht, er lädt im eigenen Takt.
+- **Neu verbinden nach einem geschlossenen Strom** (`live/liveVerbindung.ts`): Der erste gelungene
+  Abruf nach dem Ausfall zieht den Versuch vor, statt bis zu 45 s zu warten, einmal je Ausfall. Den
+  Ausfall meldet ein gescheiterter Abruf oder die Sitzungsprobe der Leitung (Netzfehler, 502, 503,
+  504). Der Mindestabstand zum letzten Versuch (5 s) verdoppelt sich mit jedem Vorzug, bis der
+  gewöhnliche Rückzug gilt: Ein schwankender Server wird nicht überrannt. Von vorn beginnt er nach
+  dem ersten Herzschlag eines Stroms oder wenn der Server 30 s lang nicht antwortete.
 - **Was nur die Person auslöst, lädt nie von selbst:** Schreibt der Server einen Abruf ins
   Zugriffsprotokoll oder ist die Antwort ein Druckbeleg, steht der Key in `MANUAL_ONLY_KEYS`
   (`api/queryKeys.ts`). Der Client setzt ihm `meta.manualOnly`, ohne Retry, Fokus- und
