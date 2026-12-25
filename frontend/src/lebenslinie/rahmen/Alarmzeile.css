@@ -5,7 +5,7 @@
   align-items: center;
   gap: calc(var(--ll-b) * 0.4) calc(var(--ll-b) * 0.6);
   min-height: calc(var(--ll-ziel) + 10px);
-  padding: 3px calc(var(--ll-b) * 1.05);
+  padding: calc(var(--ll-b) * 0.15) calc(var(--ll-b) * 1.05);
   border-block: 2px solid var(--ll-gelbtext);
   background: var(--ll-raum);
   color: var(--ll-text);
@@ -82,7 +82,7 @@
 @media (max-width: 767.98px) {
   .ll-alarmzeile {
     flex-wrap: wrap;
-    padding-block: 6px;
+    padding-block: calc(var(--ll-b) * 0.35);
   }
 
   .ll-alarmzeile-satz {

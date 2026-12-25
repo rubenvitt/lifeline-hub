@@ -381,6 +381,30 @@ describe('Blatt „Alarme und Eingänge“', () => {
     expect(blatt()).toHaveFocus();
   });
 
+  it('rückt etwas nach, nimmt das Blatt 400 ms nichts an', async () => {
+    alarme = [alarm(1), alarm(2)];
+    await renderRahmen();
+    await openBlatt();
+    const erster = await eintrag(/#10/);
+    const zweiter = await eintrag(/#20/);
+    const uhr = vi.spyOn(performance, 'now');
+    const start = performance.now() + 10_000;
+    uhr.mockReturnValue(start);
+    setzeUngewoehnlichSperre(400);
+    try {
+      await userEvent.click(erster.getByRole('button', { name: 'Gesehen' }));
+      await waitFor(() => expect(erster.queryByRole('button', { name: 'Gesehen' })).toBeNull());
+      uhr.mockReturnValue(start + 399);
+      await userEvent.click(zweiter.getByRole('button', { name: 'Gesehen' }));
+      expect(zweiter.getByRole('button', { name: 'Gesehen' })).toBeInTheDocument();
+      uhr.mockReturnValue(start + 401);
+      await userEvent.click(zweiter.getByRole('button', { name: 'Gesehen' }));
+      await waitFor(() => expect(quittiert).toEqual([1, 2]));
+    } finally {
+      uhr.mockRestore();
+    }
+  });
+
   it('sechs gleiche Alarme stehen in einer Zeile mit Zahl, gesehen wird einzeln', async () => {
     alarme = [
       ...[1, 2, 3, 4, 5, 6].map((id) => alarm(id)),

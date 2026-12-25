@@ -25,7 +25,7 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • `flex-wrap: nowrap` an `.ll-rahmen-einsatz` → „eine Kopie in einer Übung“ (nur das Ende bleibt)
 //  • `<Alarmzeile>` außerhalb von `.ll-rahmen-oben` → „die Alarmzeile schiebt“
 //  • ohne `useGezeigter` (immer der erste) → „kommt ein zweiter Alarm“
-//  • `max-height: 86dvh` an `.ll-blatt` am Handy → „ein Blatt lässt die Alarmzeile frei“
+//  • `max-height: 86dvh` an `.ll-blatt` am Handy → „am Handy lässt ein Blatt“
 
 interface Fall {
   name: string;
