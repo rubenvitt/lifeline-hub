@@ -2,7 +2,7 @@
 titel: Arbeiten ohne Netz
 gruppen: [alle, fuehrung]
 reihenfolge: 20
-quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/routes/RequireAuth.tsx, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/kraefte/meldebild/RueckmeldungDialog.tsx, ios/HelferKern/Sources/HelferKern/Auftraege.swift]
+quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/live/erholung.ts, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmZeile.ts, frontend/src/lage/useAlarmZeile.ts, frontend/src/components/standHinweis.ts, frontend/src/components/EinsatzSeite.tsx, frontend/src/einsatz/useModulZaehler.ts, frontend/src/wetter/useUnwetterUhr.ts, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/routes/RequireAuth.tsx, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/kraefte/meldebild/RueckmeldungDialog.tsx, ios/HelferKern/Sources/HelferKern/Auftraege.swift]
 ---
 
 ## Überblick
@@ -91,11 +91,19 @@ So hält es jede Seite: Was ohne Netz nie geladen wurde, steht als „… konnte
 mit Netz geöffnet, heißt es schon für den ganzen Einsatz „Einsatz konnte nicht geladen werden“.
 Kommt das Netz zurück, lädt die Seite von selbst nach.
 
-Ist Netz da, aber der Server antwortet nicht, bleibt der letzte Stand ebenfalls stehen. Über dem
-Inhalt steht dann „Aktualisierung fehlgeschlagen · Stand womöglich veraltet“ mit „Erneut abrufen“.
+Ist Netz da, aber der Server antwortet nicht, bleibt der letzte Stand ebenfalls stehen. Auf den
+Seiten eines Einsatzes steht dann über dem Inhalt oder über der betroffenen Liste „Aktualisierung
+fehlgeschlagen · Stand womöglich veraltet“ mit „Erneut abrufen“. Lagekarte, Planungen und
+Lagemonitor zeigen diesen Hinweis nicht. Die Zahlen am Modulmenü bleiben ebenso stehen, eine
+Unwetterwarnung, bis sie abläuft.
+
 Die Zeile „Handlungsbedarf“ zeigt ihre Einträge weiter, nennt aber „Stand unvollständig“ mit den
-betroffenen Quellen, nie „Kein akuter Handlungsbedarf“. Unwetterwarnung und Zahlen am Modulmenü
-bleiben ebenso stehen. Sobald der Server wieder antwortet, lädt die App von selbst nach.
+betroffenen Quellen, nie „Kein akuter Handlungsbedarf“. Ist die laufende Verbindung zum Server
+unterbrochen, mit oder ohne Netz, steht dort „Live-Verbindung“: Neues käme gerade nicht an.
+
+Sobald der Server wieder antwortet, lädt die App von selbst nach. Ausgenommen sind die Seite einer
+einzelnen Person und die Druckansichten, denn ein solcher Abruf kann im Zugriffsprotokoll stehen:
+Ist einer gescheitert, dort „Erneut abrufen“ oder „Erneut laden“ wählen.
 
 **Grenze: 24 Stunden.** Ein vorgehaltener Stand gilt höchstens 24 Stunden nach der letzten
 Verbindung zum Server. Startet die App ohne Netz mit einem älteren Stand, verwirft sie ihn. Nach
