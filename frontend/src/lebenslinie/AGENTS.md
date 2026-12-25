@@ -103,8 +103,12 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf mit Alarmzeile, alte Bänder,
   Ortszeile, Seite, unter 1366 px die Bereiche. Nur Kopf, Alarmzeile und Bereiche kleben, die ersten
   beiden im Rahmenstapel (`RAHMEN_RANG.kopfUnterBand`); in der letzten Viertelstunde klebt dort auch
-  „Anmeldung endet“. Festes nimmt mit Handschuh ohne Alarm höchstens ein Viertel der Höhe, deshalb
-  ist der Kopf bis 760 px Höhe flacher; seine Höhe steht in `Kopf.css` und `Blatt.css`. Fokus in
+  „Anmeldung endet“. Festes nimmt mit Handschuh ohne Alarm höchstens ein Viertel der Höhe, mit Alarm am Tablet
+  höchstens ein Drittel (Regel 25, am Handy unter der Hälfte). Deshalb ist das Übungsband hier
+  `flach` (24 px), Alarmzeile, Bereiche und bis 760 px Höhe auch der Kopf sind mit Handschuh genau
+  72 px hoch, und ihre Linien liegen als `::after` über den Tasten, die so die ganze Höhe treffen. Die
+  Kopfhöhe steht in `Kopf.css` und `Blatt.css`. Im Blatt der Alarme steht der erste samt Tasten bei
+  1280×720 ungerollt im Bild: Es hat keinen Fuß. Fokus in
   Kopf oder Bereichen rollt die Seite nicht (`scroll-padding` in `index.css`).
 - **Was unten klebt, steht über der Leiste der Bereiche:** `bottom` ist `RAHMEN_UNTEN`
   (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.

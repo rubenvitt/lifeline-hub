@@ -81,20 +81,15 @@ export function AlarmPlatz({
       art="alarme"
       knopf={knopf}
       titel="Alarme und Eingänge"
-      kopf={<TonGestoert />}
+      kopf={
+        <>
+          <Zahl />
+          <TonGestoert />
+        </>
+      }
       licht={licht}
       hand={hand}
       onSchliessen={onSchliessen}
-      fuss={
-        eingaenge.neu.length + eingaenge.hinweise.length > 0 && (
-          <>
-            <Taste laeuft={eingaenge.laeuft} onClick={eingaenge.readAll}>
-              Eingänge gelesen
-            </Taste>
-            <span className="ll-alarme-neben">Alarme bleiben</span>
-          </>
-        )
-      }
     >
       <AlarmListe einsatz={einsatz} />
       <Ton />
@@ -115,6 +110,17 @@ const BROWSERHINWEISE: Record<DesktopZustand, string> = {
 };
 
 const TON = { bereit: 'an', blockiert: 'gesperrt', prueft: 'wird geprüft' };
+
+/** Neben „Schließen“, damit am niedrigen Tablet der erste Alarm samt Tasten ins Bild passt. */
+function Zahl() {
+  const { zahl } = useAlarmeImRahmen();
+  if (zahl === 0) return null;
+  return (
+    <p className="ll-alarme-titel">
+      {zahl} {zahl === 1 ? 'Alarm' : 'Alarme'} offen
+    </p>
+  );
+}
 
 /** Ohne Ton ruft kein Alarm: Das steht oben, auch wenn die Tasten unter den Alarmen liegen. */
 function TonGestoert() {
@@ -231,11 +237,6 @@ function AlarmListe({ einsatz }: { einsatz: EinsatzAnzeige | undefined }) {
         } else gedrueckt.current = (e.target as Element).closest('button');
       }}
     >
-      {zahl > 0 && (
-        <h4 className="ll-alarme-titel">
-          {zahl} {zahl === 1 ? 'Alarm' : 'Alarme'} offen
-        </h4>
-      )}
       {zustand === 'laedt' && <Zustandszeile zustand="laedt" text="Alarme" />}
       {zustand === 'nichtGeladen' && (
         <Stoerung text="Alarme nicht abrufbar" isOhneNetz={isOhneNetz} onReload={reload} />
@@ -502,8 +503,10 @@ function Eingaenge({
   neu,
   frueher,
   hinweise,
+  laeuft,
   hasFehler,
   vorgemerkt,
+  readAll,
 }: ReturnType<typeof useEingaenge> & Pick<AlarmPlatzProps, 'einsatzId' | 'onNavigate'>) {
   const isOhneNetz = useOhneVerbindung();
   const quittiere = useQuittiereNachNutzer(einsatzId);
@@ -522,6 +525,15 @@ function Eingaenge({
   return (
     <section className="ll-alarme-teil" aria-label="Eingänge">
       <h4 className="ll-alarme-titel">Neu</h4>
+      {/* Hier und nicht im Fuß des Blatts: Der nähme dem ersten Alarm am niedrigen Tablet den Platz. */}
+      {neu.length + hinweise.length > 0 && (
+        <div className="ll-alarme-tasten">
+          <Taste laeuft={laeuft} onClick={readAll}>
+            Eingänge gelesen
+          </Taste>
+          <span className="ll-alarme-neben">Alarme bleiben</span>
+        </div>
+      )}
       {vorgemerkt && <p className="ll-alarme-neben">Offline vorgemerkt</p>}
       {hasFehler && (
         <p className="ll-alarm-fehler" role="alert">

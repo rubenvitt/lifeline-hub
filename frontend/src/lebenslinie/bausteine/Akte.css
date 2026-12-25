@@ -73,3 +73,14 @@
   background: var(--ll-hoch);
   color: var(--ll-text);
 }
+
+/* Niedriger Schirm mit Handschuh: Die Taste füllt den Kopf, der Platz gehört dem Inhalt. */
+@media (max-height: 760px) {
+  .ll[data-hand='handschuh'] .ll-akte-kopf {
+    padding-block: calc(var(--ll-b) * 0.2);
+  }
+
+  .ll[data-hand='handschuh'] .ll-akte-inhalt {
+    padding-block-start: calc(var(--ll-b) * 0.2);
+  }
+}

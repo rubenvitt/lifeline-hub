@@ -56,11 +56,20 @@
 /* Die Leiste am unteren Rand. */
 .ll-bereiche-unten {
   /* Bis DINish geladen ist, läuft „Kommunik.“ über seine Taste; die Seite rollte dann quer. */
+  position: relative;
   overflow-x: clip;
   gap: calc(var(--ll-b) * 0.45);
   padding-inline: calc(var(--ll-b) * 0.4);
-  border-block-start: 1px solid var(--ll-fuge);
   background: var(--ll-rahmen);
+}
+
+/* Die Linie liegt über den Tasten statt neben ihnen: Sie füllen die ganze Höhe. */
+.ll-bereiche-unten::after {
+  position: absolute;
+  inset: 0 0 auto;
+  border-block-start: 1px solid var(--ll-fuge);
+  content: '';
+  pointer-events: none;
 }
 
 [data-hand='handschuh'] > .ll-bereiche-unten {

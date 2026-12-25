@@ -57,8 +57,3 @@
   color: var(--ll-gelbtext);
   font-weight: 600;
 }
-
-/* Die Taste im Fuß und ihr Wort stehen auf einer Höhe. */
-.ll-akte-fuss > .ll-alarme-neben {
-  align-self: center;
-}

@@ -1,15 +1,26 @@
 /* Die Alarmzeile. Getönter Grund und rote Linie statt voller Fläche: Rot gefüllt ist nur das Wort. */
 .ll-alarmzeile {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: calc(var(--ll-b) * 0.4) calc(var(--ll-b) * 0.6);
   min-height: calc(var(--ll-ziel) + 10px);
   padding: calc(var(--ll-b) * 0.15) calc(var(--ll-b) * 1.05);
-  border-block: 2px solid var(--ll-gelbtext);
+  border-color: var(--ll-gelbtext);
   background: var(--ll-raum);
   color: var(--ll-text);
   font-weight: 600;
+}
+
+/* Die Linien liegen über den Tasten statt neben ihnen: Mit Handschuh füllen sie die ganze Höhe. */
+.ll-alarmzeile::after {
+  position: absolute;
+  inset: 0;
+  border-block: 2px solid;
+  border-color: inherit;
+  content: '';
+  pointer-events: none;
 }
 
 .ll-alarmzeile[data-stand] {
@@ -77,6 +88,20 @@
   outline-offset: 2px;
 }
 
+/* Mit Handschuh so hoch wie ihre Tasten; mehr nähme der Seite am niedrigen Tablet ihr Zweidrittel. */
+.ll-alarmzeile[data-hand='handschuh'] {
+  min-height: var(--ll-ziel);
+  padding-block: 0;
+}
+
+.ll-alarmzeile[data-hand='handschuh'] .ll-taste {
+  border-block-width: 0;
+}
+
+.ll-alarmzeile[data-hand='handschuh'] .ll-taste:focus-visible {
+  outline-offset: -4px;
+}
+
 /* Handy: erst was es ist, seit wann und wie viele noch, darunter der Text in höchstens zwei Zeilen.
    Mit Handschuh stehen die Tasten unter ihm, je halb. */
 @media (max-width: 767.98px) {
@@ -111,6 +136,20 @@
 
   .ll-alarmzeile-tasten .ll-taste {
     flex: 1 1 0;
+  }
+
+  /* Der Text beginnt unter der Linie, die Tasten enden mit ihr. */
+  .ll-alarmzeile[data-hand='handschuh'] {
+    row-gap: 2px;
+    padding-block-start: 4px;
+  }
+
+  .ll-alarmzeile[data-hand='handschuh'] .ll-alarmzeile-text {
+    line-height: 1.15;
+  }
+
+  .ll-alarmzeile[data-hand='handschuh'] .ll-taste {
+    border-block-start-width: 1px;
   }
 }
 

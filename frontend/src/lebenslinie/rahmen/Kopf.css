@@ -1,12 +1,21 @@
 /* Die Höhe steht noch einmal in `Blatt.css`: Dort beginnt ein Blatt. */
 .ll-kopf {
+  position: relative;
   display: flex;
   align-items: stretch;
   box-sizing: border-box;
   min-height: calc(var(--ll-ziel) + 10px);
   padding-inline: calc(var(--ll-b) * 0.6);
-  border-block-end: 1px solid var(--ll-fuge);
   background: var(--ll-rahmen);
+}
+
+/* Die Linie liegt über den Tasten statt neben ihnen: Sie füllen die ganze Höhe. */
+.ll-kopf::after {
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 1px solid var(--ll-fuge);
+  content: '';
+  pointer-events: none;
 }
 
 .ll-kopf-taste {
@@ -144,10 +153,10 @@
   }
 }
 
-/* Niedriger Schirm: Band, Kopf und Leiste bleiben auch mit Handschuh unter einem Viertel. */
+/* Niedriger Schirm: Band, Kopf und Leiste bleiben auch mit Handschuh unter einem Viertel, mit der Alarmzeile bei einem Drittel. */
 @media (max-height: 760px) {
   .ll-kopf {
-    min-height: calc(var(--ll-ziel) + 1px);
+    min-height: var(--ll-ziel);
   }
 }
 

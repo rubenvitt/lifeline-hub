@@ -41,6 +41,12 @@ const FAELLE: Fall[] = [
   { name: 'Handy, Handschuh', width: 390, height: 844, dichte: 'handschuh' },
 ];
 
+/** Niedrige Tablets mit Handschuh: Dort ist das Drittel am knappsten. */
+const TABLETS_NIEDRIG: Fall[] = [
+  { ...FAELLE[1], height: 720 },
+  { ...FAELLE[1], width: 1024, height: 768 },
+];
+
 /** Unter 1366 px stehen die Bereiche unten, unter 760 px ist der Kopf flacher. */
 const NIEDRIG_MIT_MAUS: Fall = { name: 'Klein, Maus', width: 1280, height: 720, dichte: 'kompakt' };
 
@@ -103,6 +109,14 @@ const isFrei = (ziel: Locator) =>
     return oben !== null && (e.contains(oben) || oben.contains(e));
   });
 
+/** Was am Rand steht und nie rollt: Übungsband, Kopf mit Alarmzeile, Bereiche. */
+const measureFestes = (page: Page) =>
+  page.evaluate(() =>
+    ['[data-lfh="uebung-band"]', '.ll-rahmen-oben', '.ll-rahmen-unten']
+      .map((s) => document.querySelector(s)?.getBoundingClientRect().height ?? 0)
+      .reduce((a, b) => a + b),
+  );
+
 const zeichen = (page: Page) => kopf(page).getByRole('button', { name: /^Alarme/ });
 const zeile = (page: Page) => page.locator('.ll-alarmzeile');
 
@@ -136,19 +150,13 @@ for (const fall of FAELLE) {
     }) => {
       for (const modul of ['etb', 'auftraege', 'einsatzdaten']) {
         await open(page, modul, fall);
-        const mass = await page.evaluate(() => {
-          const hoehe = (s: string) =>
-            document.querySelector(s)?.getBoundingClientRect().height ?? 0;
-          return {
-            quer: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-            fest:
-              hoehe('[data-lfh="uebung-band"]') +
-              hoehe('.ll-rahmen-oben') +
-              hoehe('.ll-rahmen-unten'),
-          };
-        });
-        expect.soft(mass.quer, `${modul}: rollt quer`).toBeLessThanOrEqual(0);
-        expect.soft(mass.fest, `${modul}: Festes`).toBeLessThanOrEqual(fall.height / 4);
+        const quer = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect.soft(quer, `${modul}: rollt quer`).toBeLessThanOrEqual(0);
+        expect
+          .soft(await measureFestes(page), `${modul}: Festes`)
+          .toBeLessThanOrEqual(fall.height / 4);
       }
       // Jedes Teil des Kopfs liegt ganz im Fenster, keines auf einem anderen.
       const kinder = await kopf(page).evaluate((e) =>
@@ -235,19 +243,19 @@ for (const fall of FAELLE) {
   });
 }
 
-test('niedriges Tablet mit Handschuh: Festes bleibt ein Viertel, das Modulblatt steht zwischen Kopf und Bereichen', async ({
-  page,
-}) => {
-  await open(page, 'etb', { ...FAELLE[1], height: 720 });
-  const leiste = page.locator('.ll-rahmen-unten');
-  const oben = await box(kopf(page));
-  const unten = await box(leiste);
-  expect(oben.unten + unten.height).toBeLessThanOrEqual(720 / 4);
-  await bereiche(page).getByRole('link', { name: 'Führung' }).click();
-  const blatt = await box(page.locator('[data-ll-blatt="module"]'));
-  expect(blatt.y).toBeGreaterThanOrEqual(oben.unten - 0.5);
-  expect(blatt.unten).toBeLessThanOrEqual(unten.y + 0.5);
-});
+for (const fall of TABLETS_NIEDRIG)
+  test(`niedriges Tablet mit Handschuh: Festes bleibt ein Viertel, das Modulblatt steht zwischen Kopf und Bereichen: ${fall.width}x${fall.height}`, async ({
+    page,
+  }) => {
+    await open(page, 'etb', fall);
+    const oben = await box(kopf(page));
+    const unten = await box(page.locator('.ll-rahmen-unten'));
+    expect(await measureFestes(page)).toBeLessThanOrEqual(fall.height / 4);
+    await bereiche(page).getByRole('link', { name: 'Führung' }).click();
+    const blatt = await box(page.locator('[data-ll-blatt="module"]'));
+    expect(blatt.y).toBeGreaterThanOrEqual(oben.unten - 0.5);
+    expect(blatt.unten).toBeLessThanOrEqual(unten.y + 0.5);
+  });
 
 test('Tastatur: Tab, Umschalt+Tab und Esc am Blatt; die Seite bleibt, wo sie ist', async ({
   page,
@@ -475,7 +483,7 @@ for (const fall of [...FAELLE, NIEDRIG_MIT_MAUS, ...HANDY_360])
     await checkName(page, `${fall.name} ${fall.width}`);
   });
 
-for (const fall of [...FAELLE, { ...FAELLE[1], height: 720 }, HANDY_360[1]])
+for (const fall of [...FAELLE, ...TABLETS_NIEDRIG, HANDY_360[1]])
   test(`die Alarmzeile schiebt die Seite und klebt mit dem Kopf: ${fall.name} ${fall.width}x${fall.height}`, async ({
     page,
   }) => {
@@ -499,10 +507,10 @@ for (const fall of [...FAELLE, { ...FAELLE[1], height: 720 }, HANDY_360[1]])
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect.soft(quer, `${name}: rollt quer`).toBeLessThanOrEqual(0);
-    // Mehr als die Hälfte bleibt der Seite, auch mit Handschuh.
-    const leiste = page.locator('.ll-rahmen-unten');
-    const fest = z.unten + ((await leiste.count()) ? (await box(leiste)).height : 0);
-    expect.soft(fest, `${name}: Festes`).toBeLessThan(fall.height / 2);
+    // Regel 25: mit Alarm höchstens ein Drittel, am Handy weniger als die Hälfte.
+    const fest = await measureFestes(page);
+    if (fall.width < 768) expect.soft(fest, `${name}: Festes`).toBeLessThan(fall.height / 2);
+    else expect.soft(fest, `${name}: Festes`).toBeLessThanOrEqual(fall.height / 3);
     await page.evaluate(() => window.scrollTo(0, 300));
     await expect(zeile(page)).toBeInViewport({ ratio: 1 });
     await checkName(page, name);
@@ -548,6 +556,23 @@ test('Alarme und Eingänge stehen neben der Seite und rollen in sich', async ({ 
     expect.soft(await isFrei(letzte), `${fall.name}: das Ende ist erreichbar`).toBe(true);
     await expect(zeile(page)).toBeInViewport({ ratio: 1 });
   }
+});
+
+test('niedriges Tablet mit Handschuh: Der erste Alarm im Blatt steht samt Tasten ganz im Bild', async ({
+  page,
+}) => {
+  await stelleAlarme(page, () => [1, 2]);
+  await open(page, 'auftraege', TABLETS_NIEDRIG[0]);
+  await zeichen(page).click();
+  const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
+  const erster = platz.getByRole('listitem').first();
+  for (const name of ['Öffnen', 'Ich übernehme das', 'Gesehen'])
+    await expect(erster.getByRole('button', { name })).toBeVisible();
+  // Ungerollt, zwischen Kopf und Fuß der Akte.
+  const inhalt = await box(platz.locator('.ll-akte-inhalt'));
+  const alarm = await box(erster);
+  expect(alarm.y).toBeGreaterThanOrEqual(inhalt.y);
+  expect(alarm.unten).toBeLessThanOrEqual(inhalt.unten);
 });
 
 test('im Druck fehlen Kopf, Ortszeile und Bereiche', async ({ page }) => {

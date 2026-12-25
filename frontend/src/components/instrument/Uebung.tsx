@@ -87,6 +87,9 @@ export const UNBEKANNT = 'Einsatzart nicht geladen';
 /** Takt, in dem eine Hülle ohne Einsatzkopf ihn erneut lädt (Gerät, Lagemonitor). */
 export const EINSATZKOPF_REFETCH_MS = 30_000;
 
+/** Höhe des flachen Bands in jeder Dichte: Wort und beide Kanten, sonst nichts. */
+const BAND_FLACH = 24;
+
 /** Schriftgröße des Worts im Band: eine Stufe über dem Lauftext, damit es aus dem Augenwinkel trägt. */
 const BAND_SCHRIFT = 13;
 
@@ -96,6 +99,9 @@ const BAND_SCHRIFT = 13;
  * (Gerätehülle, D7): dort steht es im Fluss, und eine gemeldete Höhe versetzte stehende
  * Tabellenköpfe im inneren Scrollbereich.
  *
+ * `flach`: in jeder Dichte gleich niedrig. Der neue Einsatzrahmen lässt der Seite auch mit Handschuh
+ * drei Viertel der Höhe, mit Alarm zwei Drittel (`lebenslinie/AGENTS.md`).
+ *
  * `unbekannt`: der Einsatzkopf ließ sich nicht laden (Gerätehülle, Server startet neu). Dann steht
  * statt nichts ein neutraler Hinweis „Einsatzart nicht geladen“, denn ohne ihn sähe eine Übung
  * still aus wie ein Realeinsatz (Review vor dem PR, LLH-1725). Liegt die Art vor, zählt nur sie.
@@ -103,10 +109,12 @@ const BAND_SCHRIFT = 13;
 export function UebungsBand({
   einsatz,
   klebend = true,
+  flach = false,
   unbekannt = false,
 }: {
   einsatz: MitArt;
   klebend?: boolean;
+  flach?: boolean;
   unbekannt?: boolean;
 }) {
   const aktiv = isUebung(einsatz);
@@ -148,7 +156,9 @@ export function UebungsBand({
         alignItems: 'center',
         justifyContent: 'center',
         gap: '0.75em',
-        paddingBlock: token.paddingXS,
+        ...(flach
+          ? { boxSizing: 'border-box' as const, height: BAND_FLACH }
+          : { paddingBlock: token.paddingXS }),
         paddingInline: 'var(--lfh-seiten-polsterung)',
         background: `repeating-linear-gradient(135deg, ${rollen.uebungFuellung} 0 12px, ${rollen.uebungSchraffur} 12px 24px)`,
         borderBlock: `1px solid ${rollen.uebungKante}`,

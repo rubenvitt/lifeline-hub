@@ -140,7 +140,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
       >
         <ErinnerungAnlegenProvider einsatzId={einsatzId} einsatz={einsatz} freigaben={freigaben}>
           <div ref={rahmen} className="ll-rahmen">
-            <UebungsBand einsatz={einsatz} />
+            <UebungsBand einsatz={einsatz} flach />
             <div ref={kopf} className="ll-rahmen-oben">
               <Kopf
                 einsatzId={einsatzId}

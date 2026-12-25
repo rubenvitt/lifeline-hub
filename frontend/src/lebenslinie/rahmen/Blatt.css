@@ -32,7 +32,7 @@
 /* Niedriger Schirm: Der Kopf ist dort flacher (`Kopf.css`). */
 @media (max-height: 760px) {
   .ll-blatt {
-    inset-block-start: calc(max(100%, var(--ll-ziel) + 1px) + var(--ll-blatt-tiefer, 0px));
+    inset-block-start: calc(max(100%, var(--ll-ziel)) + var(--ll-blatt-tiefer, 0px));
   }
 }
 
