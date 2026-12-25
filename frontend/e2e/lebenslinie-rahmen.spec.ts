@@ -1,0 +1,251 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { dialogSteht } from './dialog-kern';
+import { E2E_STANDARD_RUFNAME } from './globale-vorbereitung';
+import {
+  anmeldenAls,
+  anmeldenAlsAdmin,
+  benachrichtigungenQuittieren,
+  benutzerAnlegen,
+  mitgliedEintragen,
+} from './rollen-kern';
+import { ladeInDichte } from './trefflaeche-kern';
+
+// Der neue Einsatzrahmen (Lebenslinie, ADR-0196) am Schirm: was klebt, was es verdeckt, was die
+// Tastatur erreicht. Die Logik seiner Teile prüft Vitest (`src/lebenslinie/rahmen/`).
+//
+// Mutationsproben, je einmal rot gesehen:
+//  • `bottom: 0` an `.etb-erfassung-sticky` (`index.css`) → „eine alte Seite“
+//  • `z-index: 2000` an `.ll-rahmen-oben` → „ein altes Fenster“
+//  • `.ll-rahmen-oben :focus` aus der Ausnahme in `index.css` → „Tastatur“ (die Seite rollt)
+
+const FAELLE = [
+  { name: 'Rechner, Maus', width: 1440, height: 900, dichte: 'kompakt' },
+  { name: 'Tablet, Handschuh', width: 1280, height: 800, dichte: 'handschuh' },
+  { name: 'Handy, Hand', width: 390, height: 844, dichte: 'komfortabel' },
+  { name: 'Handy, Handschuh', width: 390, height: 844, dichte: 'handschuh' },
+] as const;
+
+let einsatzId: string;
+let konto: { benutzername: string; passwort: string };
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await anmeldenAlsAdmin(page, { startseite: false });
+  const angelegt = await page.request.post('/api/incidents', {
+    data: { bezeichnung: 'Übung Starkregen Landkreis Musterstadt Nord 12', einsatzart: 'uebung' },
+  });
+  expect(angelegt.ok(), await angelegt.text()).toBe(true);
+  einsatzId = String(((await angelegt.json()) as { id: number }).id);
+  const neu = await benutzerAnlegen(page, 'fuehrungspersonal');
+  await mitgliedEintragen(page, einsatzId, neu.id, 'fuehrungspersonal');
+  const schalter = await page.request.patch(`/api/users/${neu.id}`, {
+    data: { neue_oberflaeche: true },
+  });
+  expect(schalter.ok(), await schalter.text()).toBe(true);
+  konto = neu;
+  // Gemessen wird der Alltag: ohne den Hinweis „Aufgenommen in …“ und ohne die Frage nach dem
+  // Rufnamen. Mit beiden füllen Hinweis und Erfassung den Schirm mit Handschuh allein, im alten
+  // Rahmen noch mehr.
+  await benachrichtigungenQuittieren(konto);
+  await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
+  const rufname = await page.request.put('/api/user-settings/etb_standard_rufname', {
+    data: { wert: JSON.stringify(E2E_STANDARD_RUFNAME) },
+  });
+  expect(rufname.ok(), await rufname.text()).toBe(true);
+  await page.close();
+});
+
+test.beforeEach(({ page }) =>
+  anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false }),
+);
+
+const kopf = (page: Page) => page.locator('[data-lfh="ll-rahmen-kopf"]');
+const bereiche = (page: Page) => page.getByRole('navigation', { name: 'Bereiche' });
+
+async function open(page: Page, modul: string, fall: (typeof FAELLE)[number]) {
+  await page.setViewportSize({ width: fall.width, height: fall.height });
+  await ladeInDichte(page, `/einsaetze/${einsatzId}/${modul}`, fall.dichte);
+  await expect(kopf(page).locator('.ll-rahmen-einsatz')).toContainText('Starkregen');
+}
+
+const box = async (ziel: Locator) => {
+  const b = await ziel.boundingBox();
+  if (!b) throw new Error('ohne Kasten');
+  return { ...b, unten: b.y + b.height, rechts: b.x + b.width };
+};
+
+/** Trifft ein Finger in der Mitte wirklich dieses Element, oder liegt etwas darüber? */
+const isFrei = (ziel: Locator) =>
+  ziel.evaluate((e) => {
+    const { left, top, width, height } = e.getBoundingClientRect();
+    const oben = document.elementFromPoint(left + width / 2, top + height / 2);
+    return oben !== null && (e.contains(oben) || oben.contains(e));
+  });
+
+for (const fall of FAELLE) {
+  test.describe(fall.name, () => {
+    test('nichts rollt quer, Festes nimmt höchstens ein Viertel, der Kopf bleibt eine Zeile', async ({
+      page,
+    }) => {
+      for (const modul of ['etb', 'auftraege', 'einsatzdaten']) {
+        await open(page, modul, fall);
+        const mass = await page.evaluate(() => {
+          const hoehe = (s: string) =>
+            document.querySelector(s)?.getBoundingClientRect().height ?? 0;
+          return {
+            quer: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            fest:
+              hoehe('[data-lfh="uebung-band"]') +
+              hoehe('.ll-rahmen-oben') +
+              hoehe('.ll-rahmen-unten'),
+          };
+        });
+        expect.soft(mass.quer, `${modul}: rollt quer`).toBeLessThanOrEqual(0);
+        expect.soft(mass.fest, `${modul}: Festes`).toBeLessThanOrEqual(fall.height / 4);
+      }
+      // Jedes Teil des Kopfs liegt ganz im Fenster, keines auf einem anderen.
+      const kinder = await kopf(page).evaluate((e) =>
+        [...e.children].map((k) => k.getBoundingClientRect()).map((r) => [r.left, r.right, r.top]),
+      );
+      const k = await box(kopf(page));
+      kinder.forEach(([links, rechts, oben], i) => {
+        expect.soft(rechts, `Teil ${i} ragt hinaus`).toBeLessThanOrEqual(k.rechts + 0.5);
+        expect.soft(oben, `Teil ${i} bricht um`).toBeLessThan(k.y + k.height / 2);
+        if (i > 0)
+          expect.soft(links, `Teil ${i} überlappt`).toBeGreaterThanOrEqual(kinder[i - 1][1] - 0.5);
+      });
+      await expect(kopf(page).getByText('ÜBUNG', { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(kopf(page).getByLabel(/^Uhrzeit/)).toBeInViewport({ ratio: 1 });
+    });
+
+    test('eine alte Seite steht zwischen Kopf und Bereichen, nichts liegt darunter', async ({
+      page,
+    }) => {
+      await open(page, 'etb', fall);
+      const feld = page.getByPlaceholder('Inhalt …').first();
+      await expect(feld).toBeVisible();
+      const fuss = await box(page.locator('.etb-erfassung-sticky'));
+      const leiste = page.locator('.ll-rahmen-unten');
+      const grenze = (await leiste.count()) ? (await box(leiste)).y : fall.height;
+      expect(fuss.unten).toBeLessThanOrEqual(grenze + 0.5);
+      expect(await isFrei(feld)).toBe(true);
+
+      // Ganz nach oben gerollt steht der Seitenkopf frei unter dem Kopf.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const titel = page.getByRole('heading', { name: 'ETB' }).first();
+      expect((await box(titel)).y).toBeGreaterThan((await box(kopf(page))).unten);
+      expect(await isFrei(titel)).toBe(true);
+    });
+
+    test('ein altes Fenster liegt ganz über Kopf und Bereichen', async ({ page }) => {
+      await open(page, 'auftraege', fall);
+      await page.getByRole('button', { name: 'Auftrag erteilen' }).first().click();
+      const fenster = await dialogSteht(page, 'Auftrag erteilen');
+      const kasten = await box(fenster);
+      expect(kasten.x).toBeGreaterThanOrEqual(0);
+      expect(kasten.rechts).toBeLessThanOrEqual(fall.width + 0.5);
+      // An den Rändern, wo Kopf und Bereiche liegen, trifft der Finger das Fenster oder seinen Grund.
+      for (const teil of [kopf(page), page.locator('.ll-rahmen-unten')])
+        if (await teil.count()) expect(await isFrei(teil)).toBe(false);
+      await page.keyboard.press('Escape');
+    });
+
+    test('Bereich, Modulblatt und der Rückweg des Browsers', async ({ page }) => {
+      await open(page, 'etb', fall);
+      const istHandschuhAmHandy = fall.width < 768 && fall.dichte === 'handschuh';
+      if (istHandschuhAmHandy) {
+        await bereiche(page)
+          .getByRole('button', { name: /^Bereiche/ })
+          .click();
+        await page
+          .getByRole('group', { name: 'Bereich wählen' })
+          .getByRole('button', { name: 'Kräfte' })
+          .click();
+        await page.getByRole('link', { name: 'Material', exact: true }).click();
+      } else {
+        await bereiche(page).getByRole('link', { name: 'Kräfte' }).click();
+        await expect(page).toHaveURL(/\/kraefteuebersicht/);
+        await expect(page.locator('[data-ll-blatt]')).toHaveCount(0);
+        await expect(async () => {
+          await bereiche(page).getByRole('link', { name: 'Kräfte' }).click();
+          await expect(page.locator('[data-ll-blatt="module"]')).toBeVisible({ timeout: 500 });
+        }).toPass();
+        await page
+          .locator('[data-ll-blatt="module"]')
+          .getByRole('link', { name: 'Material', exact: true })
+          .click();
+      }
+      await expect(page).toHaveURL(/\/material/);
+      await expect(page.locator('[data-ll-blatt]')).toHaveCount(0);
+      await page.goBack();
+      if (!istHandschuhAmHandy) {
+        await expect(page).toHaveURL(/\/kraefteuebersicht/);
+        await page.goBack();
+      }
+      await expect(page).toHaveURL(/\/etb/);
+      await expect(page.getByRole('heading', { name: 'ETB' }).first()).toBeVisible();
+    });
+  });
+}
+
+test('Tastatur: Tab, Umschalt+Tab und Esc am Blatt; die Seite bleibt, wo sie ist', async ({
+  page,
+}) => {
+  await open(page, 'einsatzdaten', FAELLE[0]);
+  await page.evaluate(() => window.scrollTo(0, 300));
+  const rollstand = () => page.evaluate(() => Math.round(window.scrollY));
+  const vorher = await rollstand();
+  expect(vorher, 'die Seite rollt nicht, der Fall prüft nichts').toBeGreaterThan(0);
+
+  const knopf = page.getByRole('button', { name: 'Umstände' });
+  const blatt = page.locator('[data-ll-blatt="umstaende"]');
+  await knopf.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('complementary', { name: 'Umstände' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(knopf).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(blatt.getByRole('button', { name: 'Schließen' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(blatt).toHaveCount(0);
+  await expect(knopf).toBeFocused();
+  expect(await rollstand()).toBe(vorher);
+
+  // Hinaus aus dem Blatt: Es schließt und nimmt den Fokus nicht zurück.
+  await page.keyboard.press('ArrowDown');
+  await blatt.getByRole('button', { name: 'Dunkler' }).focus();
+  await expect(async () => {
+    await page.keyboard.press('Tab');
+    await expect(blatt).toHaveCount(0, { timeout: 200 });
+  }).toPass();
+  await expect(knopf).not.toBeFocused();
+});
+
+test('„Umstände“ ist an der Maus groß genug für Handschuhe und steht beim Wechsel der Hand still', async ({
+  page,
+}) => {
+  await open(page, 'etb', FAELLE[0]);
+  const knopf = page.getByRole('button', { name: 'Umstände' });
+  const griff = await box(knopf);
+  expect(griff.width).toBeGreaterThanOrEqual(72);
+  // Volle Höhe bis auf die Haarlinie des Kopfs.
+  expect(griff.height).toBeGreaterThanOrEqual((await box(kopf(page))).height - 1);
+  await knopf.click();
+  const handschuh = page.getByRole('radio', { name: 'Handschuh' });
+  const vorher = await box(page.locator('[data-ll-blatt="umstaende"]'));
+  await page.getByText('Handschuh', { exact: true }).click();
+  await expect(handschuh).toBeChecked();
+  await expect(kopf(page)).toHaveAttribute('data-hand', 'handschuh');
+  const band = 10; // Das Übungsband darüber wächst mit der alten Dichte um wenige Pixel.
+  const nachher = await box(page.locator('[data-ll-blatt="umstaende"]'));
+  expect(Math.abs(nachher.y - vorher.y)).toBeLessThanOrEqual(band);
+  expect(nachher.x).toBeCloseTo(vorher.x, 0);
+});
+
+test('im Druck fehlen Kopf, Ortszeile und Bereiche', async ({ page }) => {
+  await open(page, 'einsatzdaten', FAELLE[1]);
+  const teile = ['.ll-rahmen-oben', '.ll-ort', '.ll-rahmen-unten'];
+  for (const teil of teile) await expect(page.locator(teil)).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  for (const teil of teile) await expect(page.locator(teil)).toBeHidden();
+});

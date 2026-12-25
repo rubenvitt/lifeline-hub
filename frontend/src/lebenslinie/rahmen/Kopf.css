@@ -108,6 +108,7 @@
 
 /* Volle Höhe und breit genug für Handschuhe, auch an der Maus: Hier kommt man in die Hand „Handschuh“. */
 .ll-kopf-umstaende {
+  flex: none;
   min-width: max(72px, var(--ll-ziel));
 }
 

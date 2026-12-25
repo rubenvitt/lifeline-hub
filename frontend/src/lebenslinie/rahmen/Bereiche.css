@@ -55,6 +55,8 @@
 
 /* Die Leiste am unteren Rand. */
 .ll-bereiche-unten {
+  /* Bis DINish geladen ist, läuft „Kommunik.“ über seine Taste; die Seite rollte dann quer. */
+  overflow-x: clip;
   gap: 8px;
   padding-inline: calc(var(--ll-b) * 0.4);
   border-block-start: 1px solid var(--ll-fuge);
