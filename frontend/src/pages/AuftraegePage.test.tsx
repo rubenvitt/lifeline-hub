@@ -17,7 +17,7 @@ import AuftraegePage from './AuftraegePage';
 import type { Auftrag } from '../api/types';
 import { ladeEinsatz } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
-import { ApiError } from '../api/client';
+import { ApiError, NetzFehler } from '../api/client';
 import { auftraegePfad } from '../routing/deeplinks';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
 import { SERVER_SUCHE_ENTPRELLUNG_MS } from '../components/Datensicht';
@@ -1924,5 +1924,34 @@ describe('Ansicht „Verlauf“ der Einzelaufträge (LLH-2360)', () => {
     await userEvent.click(screen.getByRole('radio', { name: /^Offen/ }));
     expect(await geladen()).toBeInTheDocument();
     expect(screen.getByTestId('loc-search')).toHaveTextContent(/^$/);
+  });
+});
+
+// Ein besuchter Reiter bleibt montiert: Sein Hinweis steht dann in der verborgenen Fläche.
+describe('AuftraegePage — alter Stand im verborgenen Reiter', () => {
+  it('ist der eigene Hinweis nicht zu sehen, spricht der Kopf', async () => {
+    listeAuftraege.mockResolvedValue([auftrag()]);
+    const { client } = renderPage();
+    await geladen();
+    // Nur die Liste scheitert, die Kennzahlen daneben nicht.
+    listeAuftraege.mockRejectedValue(new NetzFehler());
+    await act(() =>
+      client.refetchQueries({ predicate: (q) => q.queryKey.includes('offen'), type: 'active' }),
+    );
+    const sichtbare = () =>
+      screen
+        .queryAllByText(/Stand womöglich veraltet/)
+        .filter((el) => el.closest('[hidden]') === null);
+    const flaeche = screen.getByRole('tabpanel', { name: 'Einzelaufträge' });
+    await waitFor(() => expect(sichtbare()).toHaveLength(1));
+    expect(flaeche).toContainElement(sichtbare()[0]);
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Einsatzbefehle' }));
+    expect(flaeche).not.toBeVisible();
+    expect(sichtbare()).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Einzelaufträge' }));
+    expect(sichtbare()).toHaveLength(1);
+    expect(flaeche).toContainElement(sichtbare()[0]);
   });
 });
