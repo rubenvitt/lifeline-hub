@@ -97,6 +97,16 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Riegel gegen Doppelklick und gehaltenes Enter, Kern der `Taste`; ohne Oberfläche.',
   },
   {
+    pfad: 'components/ungewoehnlich',
+    namen: ['useUngewoehnlich'],
+    grund: 'Eine Zeit in der Zukunft fragt einmal nach, wie im Tagebuch; nur die Regel. Bleibt.',
+  },
+  {
+    pfad: 'components/tastaturVersatz',
+    namen: ['useTastaturVersatz'],
+    grund: 'Was die Bildschirmtastatur verdeckt, ohne Oberfläche. Bleibt.',
+  },
+  {
     pfad: 'components/enterVertrag',
     namen: ['enterKeyHintFuer', 'isSendeTaste'],
     grund: 'Ein Enter-Vertrag für alle Erfassungen, Kern des `Feld`; ohne Oberfläche.',

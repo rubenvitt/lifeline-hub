@@ -406,7 +406,7 @@ Rechts die vorhandenen `naechsteMarken` aus `pages/fuehrung/ueberblickDaten.ts` 
 **Liefert:** Zeit, Art, Von oder An, Text; schreibt mit `useEtbErfassung` und `baueEintrag`, Entwurf mit
 `useEtbEntwuerfe`. Sie ist der Ort von `QuittungProvider`.
 
-- [ ] Tests: Enter trägt nur mit Fokus in der Zeile ein; mit Text wird „Eintragen“ blau und die Taste der Seite
+- [x] Tests: Enter trägt nur mit Fokus in der Zeile ein; mit Text wird „Eintragen“ blau und die Taste der Seite
   ruhig, es ist nie mehr als eine blau; ohne Netz „vorgemerkt“; abgelehnt: der Text bleibt, der Grund steht dort;
   der Entwurf übersteht Seitenwechsel und Neuladen; zu auf `personen`, `chat`, `infotelefon`, fehlt ohne
   Schreibrecht; auf der alten ETB-Seite fehlt sie, dort steht die alte. Rot, umsetzen, grün, Commit.

@@ -152,12 +152,16 @@ describe('Kopf', () => {
     expect(document.documentElement.style.getPropertyValue(RAHMEN_UNTEN_VAR)).not.toBe('');
   });
 
-  it('am Rechner ohne Zeitlinie klebt unten nichts', async () => {
+  it('am Rechner klebt ohne Platz unten nur der Ort der Quittung', async () => {
     setzeViewportBreite(1366);
     setzeViewportHoehe(499);
     await renderRahmen();
-    expect(document.querySelector('.ll-rahmen-unten')).toBeNull();
-    expect(document.documentElement.style.getPropertyValue(RAHMEN_UNTEN_VAR)).toBe('');
+    const unten = document.querySelector('.ll-rahmen-unten')!;
+    expect(unten.children).toHaveLength(1);
+    expect(unten.firstElementChild).toContainElement(
+      screen.getByRole('status', { name: 'Quittung' }),
+    );
+    expect(document.documentElement.style.getPropertyValue(RAHMEN_UNTEN_VAR)).toBe('0px');
   });
 });
 

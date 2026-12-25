@@ -1,0 +1,329 @@
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import type { EinsatzAnzeige } from '../../api/types';
+import { enterKeyHintFuer, isSendeTaste } from '../../components/enterVertrag';
+import { useViewport } from '../../components/useViewport';
+import { useFunkrufnamen } from '../../etb/funkrufnamen';
+import { IconStift } from '../../icons';
+import { etbTyp } from '../../theme/statusFarben';
+import { Taste, TastenRuheContext, useDismissQuittung } from '../bausteine';
+import { Blatt, blattId } from './Blatt';
+import { BlattKnopf } from './BlattKnopf';
+import type { Seite } from './schreibzeileKern';
+import { useBlattTasten } from './useBlattTasten';
+import { useSchreibzeile, type SchreibFeld, type SchreibStand } from './useSchreibzeile';
+import type { Hand, Licht } from './useUmstaende';
+import './Schreibzeile.css';
+
+interface EintragenProps {
+  ort: 'kopf' | 'leiste' | 'linie' | 'reihe';
+  stand: SchreibStand;
+  isOffen: boolean;
+  /** Die Zeile darüber hat kein eigenes „Schließen“; ein Blatt hat eines. */
+  isSchliessen?: boolean;
+  onBlatt: (art: 'eintragen', knopf: HTMLElement) => void;
+}
+
+/** „Eintragen“, wo die Zeile nicht ständig steht. Ein begonnener Entwurf ist an der Taste zu sehen. */
+export function Eintragen({ ort, stand, isOffen, isSchliessen = false, onBlatt }: EintragenProps) {
+  const dismissQuittung = useDismissQuittung();
+  const text = isOffen && isSchliessen ? 'Schließen' : 'Eintragen';
+  const isBegonnen = stand !== 'leer';
+  return (
+    <>
+      {/* Füllt die Reihe bis zur Taste. Dort ist Platz, es zu sagen; der Text selbst bleibt zu. */}
+      {ort === 'reihe' && !isOffen && (
+        <span className="ll-eintragen-entwurf">{isBegonnen && 'Entwurf begonnen'}</span>
+      )}
+      <BlattKnopf
+        art="eintragen"
+        klasse={`ll-eintragen ll-eintragen-${ort}`}
+        stand={isBegonnen ? 'begonnen' : undefined}
+        name={isBegonnen ? `${text}, Entwurf begonnen` : text}
+        isOffen={isOffen}
+        onUmschalten={(knopf) => {
+          // Sie läge sonst über den Feldern.
+          dismissQuittung?.();
+          onBlatt('eintragen', knopf);
+        }}
+      >
+        <IconStift />
+        <span>{text}</span>
+      </BlattKnopf>
+    </>
+  );
+}
+
+interface SchreibzeileProps {
+  einsatz: EinsatzAnzeige;
+  /** `reihe` steht am unteren Rand im Fluss, `blatt` geht darüber auf. */
+  form: 'reihe' | 'blatt';
+  /** Sie steht hier ständig. Sonst sind die Felder erst auf Druck da. */
+  isStaendig: boolean;
+  /** Der Knopf, der sie geöffnet hat, solange sie offen ist. */
+  knopf: RefObject<HTMLElement | null> | null;
+  licht: Licht;
+  hand: Hand;
+  onStand: (stand: SchreibStand) => void;
+  onSchliessen: () => void;
+}
+
+/**
+ * Die eine Stelle, an der man ins Tagebuch schreibt, auf jeder Seite außer dem Tagebuch selbst. Sie
+ * hält den Entwurf auch zugeklappt; der Rahmen setzt sie aus, wo niemand eintragen darf.
+ */
+export function Schreibzeile({
+  einsatz,
+  form,
+  isStaendig,
+  knopf,
+  licht,
+  hand,
+  onStand,
+  onSchliessen,
+}: SchreibzeileProps) {
+  const id = useId();
+  const felder = useRef<Felder>({});
+  const reihe = useRef<HTMLDivElement>(null);
+  const isOffen = isStaendig || knopf !== null;
+  const { istBeruehrung } = useViewport();
+  const funkrufnamen = useFunkrufnamen(einsatz.id);
+
+  /** Wohin der Fokus geht, sobald die Felder weg sind. */
+  const rueckweg = useRef<HTMLElement | null>(null);
+  const closeMitFokus = () => {
+    rueckweg.current = knopf?.current ?? null;
+    onSchliessen();
+  };
+  useLayoutEffect(() => {
+    if (knopf) return;
+    // Steht er woanders, arbeitet dort jemand.
+    if (document.activeElement === document.body) rueckweg.current?.focus({ preventScroll: true });
+    rueckweg.current = null;
+  }, [knopf]);
+
+  const zeile = useSchreibzeile({
+    einsatz,
+    felder,
+    onEingetragen: () => {
+      if (!isStaendig) closeMitFokus();
+      else if (reihe.current?.contains(document.activeElement)) zeile.focus('text');
+    },
+  });
+  const { stand, isGeladen, isUnterwegs, fehler, hinweise } = zeile;
+
+  useLayoutEffect(() => {
+    onStand(stand);
+  }, [stand, onStand]);
+  useLayoutEffect(() => () => onStand('leer'), [onStand]);
+
+  if (!isOffen || !isGeladen) return null;
+
+  const hasMeldung = fehler !== null || hinweise.length > 0;
+  const enter = { mehrzeilig: true, inZeile: true, istBeruehrung };
+  const feld = (name: SchreibFeld) => ({
+    ref: (el: HTMLInputElement | HTMLTextAreaElement | null) => {
+      felder.current[name] = el;
+    },
+    className: 'll-feld-eingabe',
+    autoComplete: 'off',
+    readOnly: isUnterwegs,
+    'aria-invalid': fehler?.feld === name ? true : undefined,
+    'aria-describedby': hasMeldung ? `${id}-hinweis` : undefined,
+    onFocus: () => zeile.enter(name),
+    onBlur: () => zeile.leave(),
+  });
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && form === 'reihe' && !isStaendig && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      closeMitFokus();
+      return;
+    }
+    if (e.key !== 'Enter') return;
+    const ziel = e.target as HTMLElement;
+    const isMitStrg = e.ctrlKey || e.metaKey;
+    if (ziel === felder.current.von || ziel === felder.current.an) {
+      e.preventDefault();
+      // Enter übernimmt dort einen Vorschlag; es führt weiter, statt schon zu senden.
+      if (!isMitStrg) return zeile.focus('text');
+    } else if (ziel.tagName === 'BUTTON' || (ziel.tagName === 'SELECT' && !isMitStrg)) return;
+    const isText = ziel === felder.current.text;
+    if (!isSendeTaste(e.nativeEvent, isText ? enter : { ...enter, mehrzeilig: false })) return;
+    e.preventDefault();
+    void zeile.submit();
+  };
+
+  const meldungen = hasMeldung && (
+    <div id={`${id}-hinweis`} className="ll-schreibzeile-hinweise">
+      {fehler && (
+        <span role="alert" className="ll-schreibzeile-fehler">
+          {fehler.text}
+        </span>
+      )}
+      {hinweise.map((h) => (
+        <span key={h}>{h}</span>
+      ))}
+    </div>
+  );
+  const partei = (seite: Seite, name: string) => (
+    <label key={seite} className="ll-schreibfeld ll-schreibfeld-partei">
+      <span>{name}</span>
+      <input
+        {...feld(seite)}
+        type="text"
+        list={`${id}-namen`}
+        enterKeyHint="next"
+        value={zeile.metadaten[seite] ?? ''}
+        onChange={(e) => zeile.changeSeite(seite, e.target.value)}
+      />
+    </label>
+  );
+  const eingaben = (
+    <>
+      <label className="ll-schreibfeld ll-schreibfeld-zeit">
+        <span>Zeit</span>
+        <input
+          {...feld('zeit')}
+          type="text"
+          enterKeyHint="send"
+          value={zeile.zeitText}
+          onFocus={(e) => {
+            zeile.enter('zeit');
+            e.target.select();
+          }}
+          onBlur={zeile.leaveZeit}
+          onChange={(e) => zeile.changeZeit(e.target.value)}
+        />
+      </label>
+      <label className="ll-schreibfeld ll-schreibfeld-art">
+        <span>Art</span>
+        <select
+          className="ll-feld-eingabe"
+          aria-disabled={isUnterwegs || undefined}
+          value={zeile.typ}
+          onFocus={() => zeile.enter('art')}
+          onChange={(e) => {
+            const typ = zeile.typen.find((t) => t === e.target.value);
+            if (typ) zeile.changeTyp(typ);
+          }}
+        >
+          {/* Ein Entwurf kann eine Art tragen, die hier nicht mehr zur Wahl steht. */}
+          {[...new Set([...zeile.typen, zeile.typ])].map((t) => (
+            <option key={t} value={t}>
+              {etbTyp[t].label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {zeile.seiten.map((seite) => partei(seite, seite === 'von' ? 'Von' : 'An'))}
+      <div className="ll-schreibfeld ll-schreibfeld-text">
+        <label htmlFor={`${id}-text`}>Text</label>
+        <div className="ll-schreibfeld-platz">
+          <div className="ll-schreibfeld-stapel">
+            {meldungen}
+            <textarea
+              {...feld('text')}
+              id={`${id}-text`}
+              rows={form === 'reihe' ? 1 : 3}
+              enterKeyHint={enterKeyHintFuer(enter)}
+              value={zeile.inhalt}
+              onChange={(e) => zeile.changeText(e.target.value)}
+            />
+          </div>
+        </div>
+      </div>
+      <datalist id={`${id}-namen`}>
+        {funkrufnamen.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+    </>
+  );
+  const taste = (
+    <TastenRuheContext value={false}>
+      <Taste
+        haupt={stand === 'text'}
+        laeuft={isUnterwegs}
+        laeuftText="Wird gespeichert"
+        onClick={() => void zeile.submit()}
+      >
+        {zeile.tastenText}
+      </Taste>
+    </TastenRuheContext>
+  );
+
+  if (form === 'blatt')
+    return (
+      <>
+        <Blatt
+          art="eintragen"
+          knopf={knopf!}
+          lage="fuss"
+          titel="Eintragen"
+          licht={licht}
+          hand={hand}
+          fuss={taste}
+          onSchliessen={onSchliessen}
+        >
+          <div className="ll-schreibblatt" onKeyDown={handleKeyDown}>
+            {eingaben}
+          </div>
+        </Blatt>
+        <FocusText felder={felder} />
+      </>
+    );
+  return (
+    <div
+      ref={reihe}
+      id={isStaendig ? undefined : blattId('eintragen')}
+      className="ll-schreibzeile"
+      role="group"
+      aria-label="Eintragen"
+      data-ll-blatt={isStaendig ? undefined : 'eintragen'}
+      onKeyDown={handleKeyDown}
+    >
+      {!isStaendig && <ReihenTasten reihe={reihe} knopf={knopf!} onSchliessen={closeMitFokus} />}
+      <div className="ll-schreibzeile-felder">{eingaben}</div>
+      <div className="ll-schreibzeile-tasten">{taste}</div>
+      {!isStaendig && <FocusText felder={felder} />}
+    </div>
+  );
+}
+
+type Felder = Partial<Record<SchreibFeld, HTMLInputElement | HTMLTextAreaElement | null>>;
+
+/**
+ * Auf Druck geöffnet, beginnt man im Text; von selbst nimmt die Zeile den Fokus nie. Es steht hinter
+ * dem Blatt, dessen Akte den Fokus sonst zuletzt holte.
+ */
+function FocusText({ felder }: { felder: RefObject<Felder> }): ReactNode {
+  useEffect(() => {
+    const text = felder.current.text;
+    text?.focus({ preventScroll: true });
+    // Die Seite bleibt stehen. Ist das Blatt niedrig, rollt es selbst bis zum Text.
+    const inhalt = text?.closest('.ll-akte-inhalt');
+    if (inhalt) inhalt.scrollTop = inhalt.scrollHeight;
+  }, [felder]);
+  return null;
+}
+
+/** Esc am Knopf und Tab zwischen ihm und der aufgeklappten Zeile, wie bei jedem Blatt. */
+function ReihenTasten({
+  reihe,
+  knopf,
+  onSchliessen,
+}: {
+  reihe: RefObject<HTMLElement | null>;
+  knopf: RefObject<HTMLElement | null>;
+  onSchliessen: () => void;
+}): ReactNode {
+  useBlattTasten(reihe, knopf, onSchliessen, false);
+  return null;
+}

@@ -57,12 +57,95 @@
   background: var(--ll-raum);
 }
 
-/* Der Platz am unteren Rand: Zeitlinie und Bereiche. Seine Höhe steht in `--lfh-rahmen-unten`
+/* Der Platz am unteren Rand, untereinander: Quittung ohne anderen Ort, Zeitlinie, Schreibzeile,
+   Bereiche. Rechts stehen die Tasten. Seine Höhe steht in `--lfh-rahmen-unten`
    (`components/rahmenUnten.ts`). */
 .ll-rahmen-unten {
   position: sticky;
   z-index: 100;
-  inset-block-end: 0;
+  inset-block-end: var(--ll-tastatur, 0px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+
+  /* So hoch ist die Schreibzeile; die Schwellen in `schreibzeileKern.ts` rechnen damit. */
+  --ll-reihe: calc(var(--ll-ziel) + 12px);
+}
+
+.ll-rahmen-unten[data-hand='handschuh'] {
+  --ll-reihe: 72px;
+}
+
+/* Am Tablet tauscht sie mit der Zeitlinie den Platz und ist so hoch wie sie. */
+@media (max-width: 1365.98px) {
+  .ll-rahmen-unten {
+    --ll-reihe: 48px;
+  }
+}
+
+.ll-rahmen-unten > .ll-zeitlinie {
+  grid-area: 2 / 1 / auto / -1;
+}
+
+.ll-rahmen-unten > .ll-bereiche-unten {
+  grid-area: 4 / 1 / auto / -1;
+}
+
+.ll-rahmen-unten:has(> .ll-eintragen-linie) > :is(.ll-zeitlinie, .ll-rahmen-quittung),
+.ll-rahmen-unten:has(> .ll-eintragen-leiste) > .ll-bereiche-unten {
+  grid-column-end: 3;
+}
+
+/* Über der Bildschirmtastatur bleiben nur die Felder. */
+.ll-rahmen-unten[data-tastatur] {
+  z-index: 102; /* Ist es eng, geht das Blatt auch über den Kopf (101). */
+}
+
+.ll-rahmen-unten[data-tastatur] > :is(.ll-zeitlinie, .ll-bereiche-unten, .ll-eintragen) {
+  display: none;
+}
+
+/* Die Quittung liegt über den Feldern oder der Linie, so bewegt sich nichts. Rechts von ihr bleibt
+   „Eintragen“ frei. Nur wo beides fehlt, nimmt sie eine eigene Zeile, ebenso ein gescheitertes
+   Zurücknehmen: Es bleibt stehen und deckte sonst die Felder zu. */
+.ll-rahmen-quittung {
+  position: relative;
+  z-index: 6; /* auch über dem Text, der aus der Schreibzeile wächst */
+  display: grid;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  padding-inline: calc(var(--ll-b) * 0.6);
+  background: var(--ll-rahmen);
+}
+
+/* Die Linie nimmt keine Höhe: Sonst wüchse die Zeile darunter um 1 px. */
+.ll-rahmen-quittung::before {
+  position: absolute;
+  inset: 0 0 auto;
+  border-block-start: 1px solid var(--ll-fuge);
+  content: '';
+}
+
+.ll-rahmen-quittung,
+.ll-rahmen-quittung[data-platz]:has([role='alert']) {
+  grid-area: 1 / 1 / auto / -1;
+}
+
+.ll-rahmen-quittung[data-platz='linie'] {
+  grid-row: 2;
+}
+
+.ll-rahmen-quittung[data-platz='reihe'] {
+  grid-area: 3 / 1;
+}
+
+.ll-rahmen-quittung:has(> [data-leer]) {
+  background: none;
+  pointer-events: none;
+}
+
+.ll-rahmen-quittung:has(> [data-leer])::before {
+  content: none;
 }
 
 @media print {

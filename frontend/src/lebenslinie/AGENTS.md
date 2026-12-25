@@ -132,8 +132,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Adresse mit einer Angabe oder einer Nummer dahinter), damit Filter und Rollstand bleiben. Es ist kein
   Schritt im Verlauf und steht nicht in der Adresse: Zurück führte sonst in ein Blatt, das längst zu ist.
 - **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf mit Alarmzeile, alte Bänder,
-  Ortszeile, Seite, Zeitlinie, unter 1366 px die Bereiche. Nur Kopf, Alarmzeile, Zeitlinie
-  und Bereiche kleben, die ersten beiden im Rahmenstapel (`RAHMEN_RANG.kopfUnterBand`); in der letzten
+  Ortszeile, Seite, Zeitlinie, Schreibzeile, unter 1366 px die Bereiche. Nur Kopf, Alarmzeile und
+  alles ab der Zeitlinie kleben, die ersten beiden im Rahmenstapel (`RAHMEN_RANG.kopfUnterBand`); in der letzten
   Viertelstunde klebt dort auch „Anmeldung endet“. Festes nimmt mit Handschuh ohne Alarm höchstens ein
   Viertel der Höhe, mit Alarm am Tablet
   höchstens ein Drittel (Regel 25, am Handy unter der Hälfte). Deshalb ist das Übungsband hier
@@ -146,7 +146,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
 - **Die Zeitlinie** (`rahmen/Zeitlinie.tsx`, gerechnet in `zeitlinieKern.ts`) steht auf jeder Seite des
   Einsatzes, außer auf Druckansichten, Einstellungen und Zählflächen (`hasZeitlinie`), und nur, wo Festes
-  mit ihr höchstens ein Viertel der Höhe nimmt (`minHoehe`; mit Handschuh nur am Rechner). Eine neue
+  mit ihr höchstens ein Viertel der Höhe nimmt (`minHoehe`; mit Handschuh nur am Rechner, und dort
+  mit der Schreibzeile darunter erst ab `RECHNER_AB`). Eine neue
   Druckroute oder Zählfläche gehört in `OHNE_ZEITLINIE`. Steht sie nicht da, fragt sie nichts ab.
   - **Nie ein freier Text:** Texte von Aufträgen, Erinnerungen und Meldungen können einen
     Personennamen tragen. Eine neue Art von Marke bekommt ein Wort in `WORT`.
@@ -156,6 +157,23 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Ihr Ausschnitt wechselt nur zur vollen Stunde**, die Zählung fragt immer dieselben 24 h. Hinge
     ihr Schlüssel an „jetzt“ oder an der nächsten Marke, fragte jeder offene Einsatz jede Minute neu.
   - Was sie zeichnet, liest niemand vor: Jede neue Angabe steht auch in `describeZeitlinie`.
+- **Die Schreibzeile** (`rahmen/Schreibzeile.tsx`) ist der eine Ort, an dem man außerhalb des ETB
+  einträgt. Sie benutzt Entwurf, Prüfung und Sendeweg des ETB (`useSchreibzeile.ts`) und hat nichts
+  davon selbst: eine neue Regel für Einträge gehört nach `etb/`.
+  - **„Eintragen“ hängt nicht an der Höhe.** Es fehlt nur ohne Schreibrecht, im abgeschlossenen
+    Einsatz, am Gerät, auf der Seite des ETB und wo `hasZeitlinie` nein sagt. Wo es steht, rechnet
+    `planeUnten` (`schreibzeileKern.ts`): am Rechner die Zeile; wird der Schirm niedriger, weicht erst die Zeitlinie,
+    dann wird aus der Zeile eine Taste im Kopf; sonst neben „Als Nächstes“ oder bei den Bereichen, wo
+    es Festes nicht höher macht. Wer an Kopf, Zeitlinie oder Zeile die Höhe ändert, misst die
+    Schwellen neu (`e2e/lebenslinie-schreibzeile.spec.ts`).
+  - **Zu auf Seiten mit Angaben zu Personen** (`isZu`: Personen, Chat, Infotelefon): Die Felder gehen
+    erst auf Druck auf. Eine neue solche Seite gehört in `ZU`.
+  - **Sie nimmt den Fokus nie von selbst**, und Enter trägt nur ein, wenn er in ihr steht.
+  - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
+    (`Unten.tsx`, `--ll-tastatur`).
+- **Der Platz der Quittung steht auf jeder Seite des Rahmens** (`Unten.tsx`), über den Feldern oder der
+  Zeitlinie, so rückt nichts. Nur wo beides fehlt, nimmt sie zehn Sekunden eine eigene Zeile. Wer
+  weiterschreibt, schiebt sie weg. Am Tagebuch gibt es kein „Zurücknehmen“, nur „Berichtigen“.
 - **Der Betrieb der Alarme läuft einmal je Rahmen**, im `AlarmeProvider` (`rahmen/AlarmeContext.tsx`):
   Ton, Meldungen des Betriebssystems, Abgleich, Boden der Helligkeit. Kopf, Zeile und Blatt lesen
   `useAlarmeImRahmen`. Gemeinsam ist der Betrieb (`alarm/useAlarmBetrieb.ts`): Alter und neuer
@@ -222,7 +240,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   `veraltet` liest der Aufrufer den Stand frisch und lehnt mit `AngabeKonflikt` ab; ein anderer
   Fehler geht unverändert weiter.
 - **Höchstens eine gefüllte Taste:** Steht eine im Platz, treten die der Ortszeile und des Inhalts zurück
-  (`Seite.css`). Unter mehreren begonnenen `Angabe`n ist nur die zuletzt getippte
+  (`Seite.css`). Steht Text in der offenen Schreibzeile, ist nur ihr „Eintragen“ gefüllt: Der Rahmen
+  sagt es allen über `TastenRuheContext` (`bausteine/tastenRuhe.ts`), keine Taste fragt im DOM nach.
+  Unter mehreren begonnenen `Angabe`n ist nur die zuletzt getippte
   gefüllt (`letzteEingabe.ts`), und im Fuß der `Akte` tritt die Haupttaste dann zurück. Ein neuer
   Baustein mit eigener Eingabe meldet sich dort an.
 - **Esc gehört der innersten Fläche:** `Angabe`, `Rueckfrage` und `Menue` halten es mit

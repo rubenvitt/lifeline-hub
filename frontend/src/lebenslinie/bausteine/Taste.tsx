@@ -1,10 +1,11 @@
-import { useId, type ReactNode } from 'react';
+import { use, useId, type ReactNode } from 'react';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
+import { TastenRuheContext } from './tastenRuhe';
 import './Taste.css';
 
 interface TasteProps {
-  /** Blau gefüllt. Höchstens eine zur Zeit (Regel 8). */
+  /** Blau gefüllt. Höchstens eine zur Zeit (Regel 8), dafür sorgt auch {@link TastenRuheContext}. */
   haupt?: boolean;
   /** Der Grund der Sperre, sichtbar neben der Taste. */
   gesperrt?: string;
@@ -59,6 +60,7 @@ export function Taste({
 }: TasteProps) {
   const grundId = useId();
   const riegel = useBestaetigungsRiegel();
+  const isBlau = haupt && !use(TastenRuheContext);
   const zustand = gesperrt ? 'gesperrt' : laeuft ? 'laeuft' : undefined;
 
   const press = () => {
@@ -71,7 +73,7 @@ export function Taste({
     <span className="ll-taste-platz" data-zustand={zustand}>
       <button
         type="button"
-        className={haupt ? 'll-taste ll-taste-haupt' : 'll-taste'}
+        className={isBlau ? 'll-taste ll-taste-haupt' : 'll-taste'}
         aria-disabled={zustand ? true : undefined}
         aria-busy={zustand === 'laeuft' ? true : undefined}
         aria-describedby={gesperrt ? grundId : undefined}

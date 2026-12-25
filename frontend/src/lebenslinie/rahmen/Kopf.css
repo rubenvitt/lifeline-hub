@@ -141,6 +141,22 @@
   min-width: max(72px, var(--ll-ziel));
 }
 
+/* „Eintragen“ steht nur im Kopf, wenn der Schirm für die Zeile zu niedrig ist. Mit Handschuh weicht
+   ihm der Name am Benutzermenü, sonst schöbe er die Bereiche über die Übungsmarke. */
+.ll-kopf[data-hand='handschuh']:has(> .ll-eintragen-kopf)
+  [data-lfh='benutzermenue']
+  :is([title], [title] + svg) {
+  display: none !important;
+}
+
+.ll-kopf[data-hand='handschuh']:has(> .ll-eintragen-kopf) > .ll-kopf-suche {
+  margin-inline-end: 0;
+}
+
+.ll-kopf[data-hand='handschuh'] > .ll-eintragen-kopf {
+  padding-inline: calc(var(--ll-b) * 0.2);
+}
+
 /* Rechner: die Bereiche stehen im Kopf. */
 @media (min-width: 1366px) {
   .ll-kopf-kennung {

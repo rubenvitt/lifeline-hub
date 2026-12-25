@@ -263,10 +263,13 @@ test('am Handy steht eine Zeile, ganz und als Ziel', async ({ page }) => {
   await expect(zeile).toContainText(/^Als Nächstes \d{4,6} Lagebesprechung/);
   const [z, l] = [await box(zeile), await box(linie(page))];
   expect(z.height).toBe(l.height);
-  expect(z.width).toBeCloseTo(390, 0);
+  // Daneben steht „Eintragen“; zusammen füllen sie die Zeile.
+  const eintragen = await box(page.getByRole('button', { name: 'Eintragen', exact: true }));
+  expect(z.width).toBe(l.width);
+  expect(z.width + eintragen.width).toBeCloseTo(390, 0);
   const isGanz = await zeile
     .locator('.ll-zeitlinie-naechste')
-    .evaluate((e) => e.scrollWidth <= e.clientWidth);
+    .evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight);
   expect(isGanz).toBe(true);
   await zeile.click();
   await expect(page).toHaveURL(/\/lagebesprechung$/);

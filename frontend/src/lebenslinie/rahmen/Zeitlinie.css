@@ -235,8 +235,12 @@
   outline-offset: -2px;
 }
 
+/* Neben „Eintragen“ bricht es um, statt zu kürzen: Zwei Zeilen passen in die Höhe. */
 .ll-zeitlinie-naechste {
   min-width: 0;
+  max-height: 2.4em;
+  line-height: 1.2;
+  white-space: normal;
   overflow: clip;
   font-weight: 600;
   text-overflow: ellipsis;

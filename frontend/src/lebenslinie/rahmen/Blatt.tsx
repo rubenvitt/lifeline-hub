@@ -6,7 +6,7 @@ import type { Hand, Licht } from './useUmstaende';
 import './Blatt.css';
 
 /** `alarme` steht als einziges im Seitenplatz (`RahmenPlatz.tsx`), die übrigen über der Seite. */
-export type BlattArt = 'alarme' | 'einsatz' | 'marken' | 'module' | 'umstaende';
+export type BlattArt = 'alarme' | 'eintragen' | 'einsatz' | 'marken' | 'module' | 'umstaende';
 
 /** `id` eines Blatts, für `aria-controls` an seinen Knöpfen; der Rahmen zeigt höchstens eines. */
 export const blattId = (art: BlattArt): string => `ll-blatt-${art}`;
@@ -40,11 +40,13 @@ interface BlattProps {
   knopf: RefObject<HTMLElement | null>;
   /**
    * Am Rechner unter dem Kopf links, rechts oder über die Breite, `unten` über der Zeitlinie; `ganz`
-   * füllt den Platz der Seite.
+   * füllt den Platz der Seite, `fuss` geht bei jeder Größe vom unteren Rand auf.
    */
-  lage: 'links' | 'rechts' | 'breit' | 'unten' | 'ganz';
+  lage: 'links' | 'rechts' | 'breit' | 'unten' | 'ganz' | 'fuss';
   titel: string;
   kopf?: ReactNode;
+  /** Die Tasten unten, die Haupttaste zuerst. */
+  fuss?: ReactNode;
   licht: Licht;
   hand: Hand;
   onSchliessen: () => void;
@@ -62,6 +64,7 @@ export function Blatt({
   lage,
   titel,
   kopf,
+  fuss = null,
   licht,
   hand,
   onSchliessen,
@@ -79,7 +82,7 @@ export function Blatt({
       data-licht={licht}
       data-hand={hand}
     >
-      <Akte titel={titel} kopf={kopf} onSchliessen={onSchliessen} fuss={null} ausloeser={knopf}>
+      <Akte titel={titel} kopf={kopf} onSchliessen={onSchliessen} fuss={fuss} ausloeser={knopf}>
         {children}
       </Akte>
     </div>

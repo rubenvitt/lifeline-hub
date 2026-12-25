@@ -7,6 +7,7 @@ import {
 } from '../../components/ungewoehnlichRiegel';
 import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
 import { Taste } from './Taste';
+import { TastenRuheContext } from './tastenRuhe';
 
 beforeAll(() => applyLebenslinieCss('Taste'));
 afterEach(() => vi.restoreAllMocks());
@@ -175,6 +176,17 @@ describe('Taste', () => {
     expect(flaeche('Haupt')).toBe('rgb(21, 78, 132)');
     expect(flaeche('Neben')).toBe('rgb(227, 230, 233)');
     expect(flaeche('Zu')).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  test('steht woanders Text zum Senden, ist auch die Haupttaste ruhig', () => {
+    render(
+      <TastenRuheContext value>
+        <Taste haupt onClick={() => undefined}>
+          Auftrag anlegen
+        </Taste>
+      </TastenRuheContext>,
+    );
+    expect(screen.getByRole('button')).not.toHaveClass('ll-taste-haupt');
   });
 
   test('ein Ziel ist so hoch, wie die Hand es braucht', () => {

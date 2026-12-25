@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { IconMenue, IconSchloss } from '../../icons';
@@ -107,6 +107,8 @@ interface BereicheAmHandschuhProps {
   isOffen: boolean;
   onNavigate: (pfad: string) => void;
   onBlatt: (knopf: HTMLElement) => void;
+  /** „Eintragen“ steht zwischen beiden. */
+  children?: ReactNode;
 }
 
 /** Handy mit Handschuh: Fünf Ziele zu 72 px passen nicht nebeneinander, es bleiben zwei. */
@@ -117,6 +119,7 @@ export function BereicheAmHandschuh({
   isOffen,
   onNavigate,
   onBlatt,
+  children,
 }: BereicheAmHandschuhProps) {
   const fuehrung = bereiche.find((b) => b.key === 'fuehrung')!.icon;
   const Icon = ueberblick?.isAktuell ? fuehrung.gefuellt : fuehrung.umriss;
@@ -133,6 +136,7 @@ export function BereicheAmHandschuh({
           <span className="ll-bereich-text">Überblick</span>
         </a>
       )}
+      {children}
       <BlattKnopf
         art="module"
         klasse="ll-bereich"

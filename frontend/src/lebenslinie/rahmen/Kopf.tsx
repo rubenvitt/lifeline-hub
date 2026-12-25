@@ -25,6 +25,8 @@ interface KopfProps {
   onBlatt: (art: BlattArt, knopf: HTMLElement) => void;
   /** Die Bereiche, wo sie im Kopf Platz haben. */
   children?: ReactNode;
+  /** „Eintragen“, wo unten kein Platz dafür ist. */
+  eintragen?: ReactNode;
 }
 
 /**
@@ -48,6 +50,7 @@ export function Kopf({
   offen,
   onBlatt,
   children,
+  eintragen,
 }: KopfProps) {
   const { einsatz } = kern;
   const name = einsatz ? nameNebenMarke(einsatz) : '…';
@@ -81,6 +84,7 @@ export function Kopf({
             <CommandPaletteTrigger />
           </div>
         )}
+        {eintragen}
         <AlarmZeichen einsatzId={einsatzId} isOffen={offen === 'alarme'} onBlatt={onBlatt} />
         <div className="ll-kopf-alt">
           <SyncAnzeige liveErwartet kompakt={isHandy} />
