@@ -7,9 +7,19 @@
   min-width: 0;
 }
 
+.ll-feld-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.6em;
+}
+
 .ll-feld-name,
 .ll-feld-fehler {
   font-weight: 600;
+}
+
+.ll-feld-grund {
+  color: var(--ll-neben);
 }
 
 .ll-feld-eingabe {
@@ -31,6 +41,13 @@ textarea.ll-feld-eingabe {
   min-height: calc(var(--ll-ziel) * 2.2);
   padding-block: calc(var(--ll-b) * 0.55);
   resize: vertical;
+}
+
+/* Der Rahmen bleibt als Platz: Während eines Speicherns rückt nichts. */
+.ll-feld-eingabe:read-only {
+  border-color: transparent;
+  background: transparent;
+  cursor: not-allowed;
 }
 
 .ll-feld-eingabe[aria-invalid='true'] {

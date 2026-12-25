@@ -197,10 +197,13 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
   /**
    * Der Router zeichnet einen Wechsel als Übergang: Bis die nächste Seite steht, bleibt diese im Bild,
    * und eine Antwort holte die Person von dort zurück. Die öffentlichen Haken nennen nur den
-   * gezeichneten Ort.
+   * gezeichneten Ort. Fragt eine Verlassen-Rückfrage gerade nach, gilt das gewählte Ziel ebenso; ein
+   * Schritt der Antwort ersetzte es.
    */
   const isUnterwegs = () =>
-    router !== undefined && router.state.location.key !== aktuell.current.location.key;
+    router !== undefined &&
+    (router.state.location.key !== aktuell.current.location.key ||
+      [...router.state.blockers.values()].some(({ state }) => state !== 'unblocked'));
 
   const zielVon = (pfad: string): Path => {
     const { location: hier, seite } = aktuell.current;

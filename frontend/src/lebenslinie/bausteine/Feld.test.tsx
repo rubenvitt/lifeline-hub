@@ -91,6 +91,43 @@ describe('Feld', () => {
     expect(zeit).toHaveValue('2561');
   });
 
+  test.each([false, true])(
+    'gesperrt steht der Grund am Feld, es bleibt mit Tab erreichbar und nimmt nichts an (mehrzeilig %s)',
+    async (mehrzeilig) => {
+      const [onWert, uebernehmen] = [vi.fn(), vi.fn()];
+      const probe = (gesperrt?: string, fehler?: string) => (
+        <LebenslinieWurzel>
+          <Feld
+            name="Auftrag"
+            wert="Absperren"
+            onWert={onWert}
+            onUebernehmen={uebernehmen}
+            mehrzeilig={mehrzeilig}
+            gesperrt={gesperrt}
+            fehler={fehler}
+          />
+        </LebenslinieWurzel>
+      );
+      const { rerender } = render(probe('Wird gespeichert'));
+      expect(screen.getByText('Wird gespeichert')).toBeVisible();
+      expect(feld()).toHaveAccessibleDescription('Wird gespeichert');
+      expect(getComputedStyle(feld()).borderColor).toBe('rgba(0, 0, 0, 0)');
+      await userEvent.tab();
+      expect(feld()).toHaveFocus();
+      await userEvent.keyboard('x{Enter}{Control>}{Enter}{/Control}');
+      expect(onWert).not.toHaveBeenCalled();
+      expect(uebernehmen).not.toHaveBeenCalled();
+
+      rerender(probe('Ohne Verbindung', 'Zu lang'));
+      expect(feld()).toHaveAccessibleDescription('Ohne Verbindung Zu lang');
+      rerender(probe());
+      expect(feld()).toHaveFocus();
+      expect(feld()).not.toHaveAccessibleDescription();
+      await userEvent.keyboard('x');
+      expect(onWert).toHaveBeenCalledOnce();
+    },
+  );
+
   test.each(['zahl', 'zeit'] as const)('%s ruft die Zifferntastatur, Text nicht', (art) => {
     render(
       <>

@@ -50,7 +50,8 @@ interface Teil {
   begonnen: readonly string[];
   /**
    * Erledigt, und ein Schritt ist unterwegs: der Eintrag (`location.key`), an dem sie noch steht. Bis
-   * dahin bleibt sie im Bild, danach beginnt auch derselbe `key` leer.
+   * dahin bleibt sie im Bild, danach beginnt auch derselbe `key` leer. Eine neue Eingabe hebt es auf:
+   * Dann kam der Schritt nicht zustande (Verlassen-Rückfrage, „Bleiben“).
    */
   erledigtBei?: string;
 }
@@ -191,7 +192,7 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
       const begonnen = isBegonnen
         ? [...alt.begonnen, quelle]
         : alt.begonnen.filter((q) => q !== quelle);
-      const update = (t: Teil) => (t === alt ? { ...t, begonnen } : t);
+      const update = (t: Teil) => (t === alt ? { ...t, begonnen, erledigtBei: undefined } : t);
       return { ...s, offen: s.offen && update(s.offen), behalten: s.behalten.map(update) };
     });
   }, []);

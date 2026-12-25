@@ -29,6 +29,7 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • `goOhneDruck` in `Seite.tsx` nur ruft → „Antwort hinter den Alarmen“ (beide)
 //  • ohne `isUnterwegs` in `platzAdresse.ts` → „Seite verlassen“ (noch nicht gezeichnet), dazu ohne
 //    das Aufräumen von `imBild` in `Seite.tsx` → auch gezeichnet
+//  • `gesperrt` am Feld oder an den Tasten der Probe-Seite weg → „Solange gespeichert wird“
 //  • ohne `key` am neuen Rahmen in `EinsatzRahmenWahl.tsx` → „in eine andere Übung“
 //  • ohne `keepPlatzStand` in `useLinkAuftrag.ts` → „nach einem Filter neben der Akte“
 
@@ -379,6 +380,64 @@ for (const [breite, dichte] of [
       await expect(page.getByRole('textbox', { name: 'Bemerkung' })).toHaveValue('');
     });
   }
+}
+
+for (const [breite, dichte] of [
+  [1440, 'kompakt'],
+  [390, 'handschuh'],
+] as const) {
+  test(`${breite} px, ${dichte}: Solange gespeichert wird, sind Feld und Tasten gesperrt und sagen es`, async ({
+    page,
+  }) => {
+    await open(page, breite, 844, dichte);
+    await einheit(page, 15).click();
+    const feld = page.getByRole('textbox', { name: 'Bemerkung' });
+    const tasten = ['Rückmeldung eintragen', 'Eintragen und nächste'].map((name) =>
+      page.getByRole('button', { name }),
+    );
+    const checkGesperrt = async (isGesperrt: boolean) => {
+      await expect(feld).toBeEditable({ editable: !isGesperrt });
+      await expect(platz(page).getByText('Wird gespeichert', { exact: true })).toHaveCount(
+        isGesperrt ? 3 : 0,
+      );
+      for (const ziel of [feld, ...tasten])
+        await expect(ziel).toHaveAccessibleDescription(
+          isGesperrt ? 'Wird gespeichert' : /^(?!Wird)/,
+        );
+    };
+    await feld.fill('Funk gestört');
+    const vorher = await box(feld);
+    await checkGesperrt(false);
+    await tasten[0].click();
+    await checkGesperrt(true);
+    // Unter dem Finger rückt das Feld nicht, und der Fokus bleibt an der Taste.
+    expect(await box(feld)).toEqual(vorher);
+    await expect(tasten[0]).toBeFocused();
+    expect(await quer(page)).toBe(0);
+
+    // Geschlossen und wieder geöffnet ist es dasselbe Speichern.
+    await page.keyboard.press('Escape');
+    await expect(platz(page)).toBeHidden();
+    await einheit(page, 15).click();
+    await checkGesperrt(true);
+    await expect(feld).toHaveValue('Funk gestört');
+
+    await page.evaluate(() => void window.dispatchEvent(new Event('probe-abgelehnt')));
+    await expect(page.getByRole('alert')).toHaveText('Nicht gespeichert');
+    await checkGesperrt(false);
+    await feld.fill('Funk wieder da');
+    // Die andere Taste: Dieselbe nimmt 400 ms nach ihrem letzten Druck nichts an.
+    await tasten[1].click();
+    await checkGesperrt(true);
+    await page.evaluate(() => void window.dispatchEvent(new Event('probe-gespeichert')));
+    await expect(page.getByRole('complementary', { name: 'Einheit 16' })).toBeFocused();
+    await checkGesperrt(false);
+    await page.keyboard.press('Escape');
+    await expect(platz(page)).toBeHidden();
+    await einheit(page, 15).click();
+    await expect(feld).toHaveValue('');
+    await checkGesperrt(false);
+  });
 }
 
 for (const taste of ['Rückmeldung eintragen', 'Eintragen und nächste']) {

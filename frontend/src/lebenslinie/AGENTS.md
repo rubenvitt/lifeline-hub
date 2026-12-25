@@ -73,14 +73,20 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - `verwerfen(() => open(pfad))` öffnet eine andere Akte; steht danach dasselbe Ding im Platz,
     beginnt es leer („Speichern und noch eine“).
   - `verwerfen(() => undefined)` lässt die Akte mit ihrem Inhalt offen („Speichern und bleiben“).
+- **Solange gespeichert wird, sind Felder und Speichertasten gesperrt** (`isPending` der `useMutation`):
+  `gesperrt="Wird gespeichert"` an `Feld`, `Angabe`, jeder Möglichkeit einer `Wahl` und jeder `Taste`,
+  die speichert. Der Baustein kennt das Gesendete nicht: Was bis zur Antwort dazukommt, nähme
+  `verwerfen()` mit, und ein zweiter Druck sendete noch einmal. Schließen bleibt frei; wieder geöffnet
+  gilt die Sperre weiter, nach einem Fehler ist sie weg. Vorbild: `Einheit` in
+  `e2e/lebenslinie-seite-probe.tsx`.
 - **`verwerfen` nie in den Optionen von `mutate` oder `mutateAsync`:** Schließt jemand vor der Antwort,
   ruft TanStack die Rückrufe des einzelnen Aufrufs nicht, das Gespeicherte steht beim nächsten „Neu“
   wieder da und geht ein zweites Mal hinaus. Es geht `useMutation({ onSuccess: () => verwerfen() })`
   oder `await mutateAsync(…)` und danach `verwerfen()` (Wächter `verwerfen.guard.test.ts`).
 - **Eine Antwort gilt der Akte, aus der sie kommt**, vom Öffnen bis zum `verwerfen`, nicht ihrem
   `key`: Steht dort inzwischen eine andere Akte oder schon die nächste Erfassung, oder ist die Seite
-  verlassen (auch wenn die nächste noch nicht gezeichnet ist), bewegt sie nichts und räumt nur den
-  Entwurf auf. Das entscheidet `Seite.tsx`; die Seite fragt nicht selbst, was offen ist.
+  verlassen (auch wenn die nächste noch nicht gezeichnet ist oder eine Verlassen-Rückfrage offen steht),
+  bewegt sie nichts und räumt nur den Entwurf auf. Das entscheidet `Seite.tsx`; die Seite fragt nicht selbst, was offen ist.
 - **Eine Antwort schließt nichts, was davor steht:** Schritte aus `verwerfen` hat niemand gedrückt
   (`goOhneDruck` in `routing/platzAdresse.ts`). Die Alarme bleiben samt Fokus stehen, bis jemand
   drückt. Wer nach einer Antwort öffnet oder schließt, tut das deshalb in `verwerfen`, sofort und

@@ -2,7 +2,7 @@ import { Activity, StrictMode, Suspense, use, useLayoutEffect, useRef, useState 
 import { useMutation } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { usePlatzAdresse } from '../../routing/platzAdresse';
 import { useAdressText } from '../../routing/useAdressWert';
@@ -844,6 +844,114 @@ describe.each([
     await antwort(2);
     if (isNochEine) expect(name()).toHaveValue('');
     else expect(isImBaum()).toBe(false);
+  });
+});
+
+/** Wie `VerlassenRueckfrage`: Hält jeden Wechsel an, der „Neu“ schlösse. */
+function Rueckfrage() {
+  const isNeu = (suche: string) => new URLSearchParams(suche).has('neu');
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isNeu(currentLocation.search) && !isNeu(nextLocation.search),
+  );
+  if (blocker.state !== 'blocked') return null;
+  return (
+    <>
+      <button type="button" onClick={() => blocker.reset()}>
+        Bleiben
+      </button>
+      <button type="button" onClick={() => blocker.proceed()}>
+        Doch gehen
+      </button>
+    </>
+  );
+}
+
+describe.each(['Speichern', 'Sichern'])('Rückfrage beim Verlassen, Antwort auf „%s“', (wie) => {
+  const name = () => screen.getByRole('textbox', { name: 'Name' });
+  const antworten: { ja: () => void; nein: (e: Error) => void }[] = [];
+  const antwort = (i = 0) => act(async () => antworten[i].ja());
+
+  beforeEach(async () => {
+    antworten.length = 0;
+    const save = () => new Promise<void>((ja, nein) => antworten.push({ ja, nein }));
+    renderMitProviders(
+      <ThemeModeProvider>
+        <Rahmen>
+          <Module save={save} />
+          <Rueckfrage />
+        </Rahmen>
+      </ThemeModeProvider>,
+      { route: '/kraefte', datenRouter: true },
+    );
+    await userEvent.click(taste('Neu'));
+    await userEvent.type(name(), 'San-Zug 2');
+    await userEvent.click(taste(wie));
+    await waitFor(() => expect(antworten).toHaveLength(1));
+  });
+
+  /** Die Antwort will schließen, jemand bleibt. */
+  async function stay() {
+    await antwort();
+    await userEvent.click(taste('Bleiben'));
+    expect(adresse()).toBe('/kraefte?neu');
+    expect(name()).toHaveValue('San-Zug 2');
+  }
+  async function typeNaechste() {
+    await userEvent.clear(name());
+    await userEvent.type(name(), 'San-Zug 3');
+  }
+
+  test('„Bleiben“, weitergetippt: Ein Filter nimmt es nicht weg', async () => {
+    await stay();
+    await typeNaechste();
+    await userEvent.click(taste('Filter offen'));
+    expect(adresse()).toContain('frage=offen');
+    expect(name()).toHaveValue('San-Zug 3');
+  });
+
+  test('… auch nicht, wenn das nächste Speichern scheitert', async () => {
+    await stay();
+    await typeNaechste();
+    await userEvent.click(taste(wie));
+    await waitFor(() => expect(antworten).toHaveLength(2));
+    await act(async () => antworten[1].nein(new Error('Server nicht erreichbar')));
+    await userEvent.click(taste('Filter offen'));
+    expect(name()).toHaveValue('San-Zug 3');
+  });
+
+  test('… und eine andere Zeile lässt es als Entwurf', async () => {
+    await stay();
+    await typeNaechste();
+    await userEvent.click(taste('Logistiktrupp'));
+    await userEvent.click(taste('Doch gehen'));
+    expect(adresse()).toBe('/kraefte?einheit=1');
+    await userEvent.click(taste('Neu'));
+    expect(name()).toHaveValue('San-Zug 3');
+  });
+
+  test('„Bleiben“ ohne neue Eingabe: Das Gespeicherte kommt nicht wieder', async () => {
+    await stay();
+    await userEvent.click(taste('Logistiktrupp'));
+    await userEvent.click(taste('Doch gehen'));
+    await userEvent.click(taste('Neu'));
+    expect(name()).toHaveValue('');
+  });
+
+  test('„Doch gehen“ schließt, „Neu“ ist leer', async () => {
+    await antwort();
+    await userEvent.click(taste('Doch gehen'));
+    expect(akte('Einheit bilden')).toBeNull();
+    await userEvent.click(taste('Neu'));
+    expect(name()).toHaveValue('');
+  });
+
+  test('kommt die Antwort in die offene Rückfrage, führt „Doch gehen“ zum gewählten Ziel', async () => {
+    await userEvent.click(taste('Zum ETB'));
+    await antwort();
+    expect(adresse()).toBe('/kraefte?neu');
+    await userEvent.click(taste('Doch gehen'));
+    expect(adresse()).toBe('/etb');
   });
 });
 

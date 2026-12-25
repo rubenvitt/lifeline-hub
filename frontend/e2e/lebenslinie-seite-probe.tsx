@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import VerlassenRueckfrage from '../src/components/VerlassenRueckfrage';
@@ -13,7 +14,8 @@ import { useAdressSchalter } from '../src/routing/useAdressWert';
  * „Material“ aus; Rahmen, Router und CSS sind die der App. Mit `?alt` steht dort Inhalt ohne
  * `Seite`, wie auf jeder alten Seite. Steht `probe-warten` im `sessionStorage`, kommen die Einheiten
  * erst mit dem Ereignis `probe-daten`, wie nach einem langsamen Abruf. Ein Speichern in der Akte ist
- * mit `probe-gespeichert` beantwortet. Mit `probe-frage` fragt die Akte vor dem Verlassen nach.
+ * mit `probe-gespeichert` beantwortet, mit `probe-abgelehnt` gescheitert. Mit `probe-frage` fragt
+ * die Akte vor dem Verlassen nach.
  */
 const EINHEITEN = Array.from({ length: 40 }, (_, i) => `Einheit ${i + 1}`);
 
@@ -125,14 +127,21 @@ function Einheit({ nummer, onNaechste }: { nummer: number; onNaechste: () => voi
   const navigate = useNavigate();
   const [bemerkung, setBemerkung] = useState('');
   const { verwerfen } = useAkteEntwurf();
-  const save = (weiter?: () => void) =>
-    window.addEventListener('probe-gespeichert', () => verwerfen(weiter), { once: true });
+  const speichern = useMutation({
+    mutationFn: () =>
+      new Promise((ja, nein) => {
+        window.addEventListener('probe-gespeichert', ja, { once: true });
+        window.addEventListener('probe-abgelehnt', nein, { once: true });
+      }),
+    onSuccess: (_antwort, isNaechste: boolean) => verwerfen(isNaechste ? onNaechste : undefined),
+  });
+  const gesperrt = speichern.isPending ? 'Wird gespeichert' : undefined;
   return (
     <Akte
       titel={EINHEITEN[nummer]}
       kopf="Sanitätsdienst, 0/1/5//6"
       fuss={
-        <Taste haupt onClick={() => save()}>
+        <Taste haupt gesperrt={gesperrt} onClick={() => speichern.mutate(false)}>
           Rückmeldung eintragen
         </Taste>
       }
@@ -140,8 +149,16 @@ function Einheit({ nummer, onNaechste }: { nummer: number; onNaechste: () => voi
       <VerlassenRueckfrage
         ungespeichert={sessionStorage.getItem('probe-frage') !== null && bemerkung !== ''}
       />
-      <Feld name="Bemerkung" wert={bemerkung} onWert={setBemerkung} />
-      <Taste onClick={() => save(onNaechste)}>Eintragen und nächste</Taste>
+      <Feld
+        name="Bemerkung"
+        wert={bemerkung}
+        onWert={setBemerkung}
+        gesperrt={gesperrt}
+        fehler={speichern.isError ? 'Nicht gespeichert' : undefined}
+      />
+      <Taste gesperrt={gesperrt} onClick={() => speichern.mutate(true)}>
+        Eintragen und nächste
+      </Taste>
       <Taste onClick={() => void navigate('?alt')}>Zur anderen Seite</Taste>
       <Tafel
         spalten={['11-1', '11-2'].map((titel) => ({ key: titel, titel, summe: '2', leer: false }))}

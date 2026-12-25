@@ -37,6 +37,9 @@ export function useBegin(): () => void {
  *   ruft TanStack die Rückrufe des einzelnen Aufrufs nicht mehr, und das Gespeicherte kommt als
  *   Entwurf wieder. Es geht `useMutation({ onSuccess: () => verwerfen() })` oder
  *   `await mutateAsync(…); verwerfen();` (Wächter `verwerfen.guard.test.ts`).
+ * - **Solange `isPending` gilt, sind Felder und Speichertasten gesperrt**, mit
+ *   `gesperrt="Wird gespeichert"`. Was gesendet wurde, weiß nur die Seite: `verwerfen` nähme auch mit,
+ *   was bis zur Antwort dazukam, und ein zweiter Druck sendete noch einmal.
  * - `begin()` meldet eine Eingabe, die nicht aus `Feld`, `Wahl` oder `Angabe` kommt.
  */
 export function useAkteEntwurf() {

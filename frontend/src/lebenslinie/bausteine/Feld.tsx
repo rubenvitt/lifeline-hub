@@ -1,5 +1,6 @@
 import { useId, type KeyboardEvent } from 'react';
 import { enterKeyHintFuer, isSendeTaste } from '../../components/enterVertrag';
+import { IconSchloss } from '../../icons';
 import { useBegin } from './akteEntwurf';
 import './Feld.css';
 
@@ -11,6 +12,8 @@ interface FeldProps {
   onWert: (wert: string) => void;
   /** Enter, mehrzeilig Strg+Enter. Verlassen, Tab und Klick daneben übernehmen nie (Regel 14). */
   onUebernehmen?: () => void;
+  /** Der Grund der Sperre, sichtbar neben dem Etikett. Lesbar und mit Tab erreichbar bleibt es. */
+  gesperrt?: string;
   /** Warum das Getippte nicht gilt und was hilft. */
   fehler?: string;
   mehrzeilig?: boolean;
@@ -23,6 +26,7 @@ export function Feld({
   wert,
   onWert,
   onUebernehmen,
+  gesperrt,
   fehler,
   mehrzeilig = false,
   art = 'text',
@@ -36,7 +40,9 @@ export function Feld({
     value: wert,
     autoComplete: 'off',
     'aria-invalid': fehler ? true : undefined,
-    'aria-describedby': fehler ? `${id}-fehler` : undefined,
+    'aria-describedby':
+      [gesperrt && `${id}-grund`, fehler && `${id}-fehler`].filter(Boolean).join(' ') || undefined,
+    readOnly: Boolean(gesperrt),
     enterKeyHint: onUebernehmen ? enterKeyHintFuer(enter) : undefined,
     onChange: (e: { target: { value: string } }) => {
       begin();
@@ -47,15 +53,22 @@ export function Feld({
       const isSenden = isSendeTaste(e.nativeEvent, enter);
       // Auch ein gehaltenes Enter schickt kein umgebendes Formular ab.
       if (isSenden || (!mehrzeilig && e.key === 'Enter' && e.repeat)) e.preventDefault();
-      if (isSenden) onUebernehmen();
+      if (isSenden && !gesperrt) onUebernehmen();
     },
   };
 
   return (
     <div className="ll-feld">
-      <label htmlFor={id} className="ll-feld-name">
-        {name}
-      </label>
+      <span className="ll-feld-kopf">
+        <label htmlFor={id} className="ll-feld-name">
+          {name}
+        </label>
+        {gesperrt && (
+          <span id={`${id}-grund`} className="ll-feld-grund">
+            <IconSchloss /> {gesperrt}
+          </span>
+        )}
+      </span>
       {mehrzeilig ? (
         <textarea {...gemeinsam} rows={3} />
       ) : (
