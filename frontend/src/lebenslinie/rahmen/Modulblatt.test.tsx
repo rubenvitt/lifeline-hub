@@ -24,7 +24,7 @@ function renderBlatt(mehr: Partial<Parameters<typeof Modulblatt>[0]> = {}) {
     zaehler: { auftraege: { wert: 120, beschreibung: '120 offen' } },
     vorrat: null,
   });
-  render(
+  return render(
     <Modulblatt
       knopf={{ current: null }}
       licht="tag"
@@ -54,6 +54,16 @@ describe('Modulblatt', () => {
     expect(document.querySelectorAll('.ll-punkt-neben')).toHaveLength(2);
     await userEvent.click(within(bereich('Kräfte')).getByRole('link', { name: 'Material' }));
     expect(onNavigate).toHaveBeenCalledWith('/einsaetze/7/material', 'material');
+  });
+
+  it('bricht die Reihe der Bereiche um, steht der eigene trotzdem im Blick', () => {
+    // Chromium gibt ein Promise zurück; als Rückgabe des Effekts risse es die Seite ab.
+    const scroll = vi.fn(() => Promise.resolve());
+    Element.prototype.scrollIntoView = scroll as unknown as Element['scrollIntoView'];
+    const { unmount } = renderBlatt({ start: 'kommunikation' });
+    expect(scroll.mock.contexts).toEqual([bereich('Kommunikation')]);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(unmount).not.toThrow();
   });
 
   it('gesperrte Module nennen den Grund, ausgeblendete fehlen, die Zahl steht ganz da', () => {

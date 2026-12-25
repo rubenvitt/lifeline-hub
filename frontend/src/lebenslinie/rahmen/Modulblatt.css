@@ -5,6 +5,11 @@
   align-items: start;
 }
 
+/* Im Blick heißt mit seinem Rand: Das Blatt rollt beim Öffnen sonst um den Innenabstand. */
+.ll-modulblatt-spalten > section {
+  scroll-margin-block: 2em;
+}
+
 .ll-modulblatt-bereich {
   margin: 0;
   padding: 0 0.6em 0.3em;

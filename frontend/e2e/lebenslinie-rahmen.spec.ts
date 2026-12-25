@@ -18,12 +18,19 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • `z-index: 2000` an `.ll-rahmen-oben` → „ein altes Fenster“
 //  • `.ll-rahmen-oben :focus` aus der Ausnahme in `index.css` → „Tastatur“ (die Seite rollt)
 
-const FAELLE = [
+interface Fall {
+  name: string;
+  width: number;
+  height: number;
+  dichte: string;
+}
+
+const FAELLE: Fall[] = [
   { name: 'Rechner, Maus', width: 1440, height: 900, dichte: 'kompakt' },
   { name: 'Tablet, Handschuh', width: 1280, height: 800, dichte: 'handschuh' },
   { name: 'Handy, Hand', width: 390, height: 844, dichte: 'komfortabel' },
   { name: 'Handy, Handschuh', width: 390, height: 844, dichte: 'handschuh' },
-] as const;
+];
 
 let einsatzId: string;
 let konto: { benutzername: string; passwort: string };
@@ -62,7 +69,7 @@ test.beforeEach(({ page }) =>
 const kopf = (page: Page) => page.locator('[data-lfh="ll-rahmen-kopf"]');
 const bereiche = (page: Page) => page.getByRole('navigation', { name: 'Bereiche' });
 
-async function open(page: Page, modul: string, fall: (typeof FAELLE)[number]) {
+async function open(page: Page, modul: string, fall: Fall) {
   await page.setViewportSize({ width: fall.width, height: fall.height });
   await ladeInDichte(page, `/einsaetze/${einsatzId}/${modul}`, fall.dichte);
   await expect(kopf(page).locator('.ll-rahmen-einsatz')).toContainText('Starkregen');
@@ -187,6 +194,20 @@ for (const fall of FAELLE) {
     });
   });
 }
+
+test('niedriges Tablet mit Handschuh: Festes bleibt ein Viertel, das Modulblatt steht zwischen Kopf und Bereichen', async ({
+  page,
+}) => {
+  await open(page, 'etb', { ...FAELLE[1], height: 720 });
+  const leiste = page.locator('.ll-rahmen-unten');
+  const oben = await box(kopf(page));
+  const unten = await box(leiste);
+  expect(oben.unten + unten.height).toBeLessThanOrEqual(720 / 4);
+  await bereiche(page).getByRole('link', { name: 'Führung' }).click();
+  const blatt = await box(page.locator('[data-ll-blatt="module"]'));
+  expect(blatt.y).toBeGreaterThanOrEqual(oben.unten - 0.5);
+  expect(blatt.unten).toBeLessThanOrEqual(unten.y + 0.5);
+});
 
 test('Tastatur: Tab, Umschalt+Tab und Esc am Blatt; die Seite bleibt, wo sie ist', async ({
   page,

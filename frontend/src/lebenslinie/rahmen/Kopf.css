@@ -100,6 +100,17 @@
   align-items: center;
 }
 
+/* Mit Handschuh nehmen Rand und Kürzel mehr Platz, vom Text bliebe sonst „M…“. */
+@container kopfsuche (max-width: 200px) {
+  .ll-kopf[data-hand='handschuh'] .kopf-suchfeld {
+    justify-content: center !important;
+  }
+
+  .ll-kopf[data-hand='handschuh'] .kopf-suchfeld-text {
+    display: none !important;
+  }
+}
+
 /* Die alten Zellen bringen Höhe und Haarlinie der alten Kopfleiste mit. */
 .ll-kopf-alt > * {
   min-height: 0 !important;

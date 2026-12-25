@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { IconChevronRunter, IconSchloss } from '../../icons';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { Menue, Taste } from '../bausteine';
@@ -86,7 +86,19 @@ export function Ortszeile({
             isOffen={isBlattOffen}
             onUmschalten={onBlatt}
           >
-            <span className="ll-ort-name">{titel ?? 'Module'}</span>
+            <span className="ll-ort-name">
+              {/* Zu lang für die Zeile, bricht „Aufträge/Befehle“ am Schrägstrich. */}
+              {(titel ?? 'Module').split('/').map((teil, i) => (
+                <Fragment key={i}>
+                  {i > 0 && (
+                    <>
+                      /<wbr />
+                    </>
+                  )}
+                  {teil}
+                </Fragment>
+              ))}
+            </span>
             <IconChevronRunter />
           </BlattKnopf>
         </Titel>

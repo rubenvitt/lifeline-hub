@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { IconPersonengruppe, IconSchloss, IconZahnrad } from '../../icons';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { Taste } from '../bausteine';
@@ -48,8 +48,19 @@ export function Modulblatt({
   const bereich = bereiche.find((b) => b.key === gewaehlt) ?? bereiche[0];
   const gezeigt = hasAlle ? bereiche : [bereich];
 
+  // Am Tablet hochkant stehen die Bereiche in zwei Reihen, das Blatt rollt.
+  const startRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Der Aufruf gibt in Chromium ein Promise zurück, kein Aufräumen.
+    void startRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
+
   const spalte = (b: Bereich) => (
-    <section key={b.key} aria-label={b.text}>
+    <section
+      key={b.key}
+      ref={form === 'alle' && b.key === start ? startRef : undefined}
+      aria-label={b.text}
+    >
       {hasAlle && <h4 className="ll-modulblatt-bereich">{b.text}</h4>}
       {b.punkte.map((p) => (
         <Punkt
