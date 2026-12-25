@@ -48,6 +48,7 @@ import {
   type Gliederungszeile,
   type Verteilungszeile,
 } from '../../components/instrument';
+import { gemeinsamerDatenstand } from '../../components/Datenstand';
 import KachelGrenze from '../../components/KachelGrenze';
 import { KennungsLink } from '../../components/kennungsLink';
 import { anteil } from '../../components/instrument/Aufgliederung';
@@ -394,19 +395,17 @@ export default function UeberblickPage() {
     queryFn: () => listeEinheitenPerioden(einsatzId),
     enabled: ohneSchichtFrei,
   });
-  // Nur ein erfolgreicher Abruf zählt (wie bei den Rückmeldungen): react-query behält `data` nach
-  // einem gescheiterten Neuabruf, der Sprung nennte sonst eine veraltete Zahl.
-  const ohneSchichtQuellenFehler = einheitenQ.isError || periodenQ.isError || abloesungenQ.isError;
+  // Wie bei den Rückmeldungen: Lehnt der Server ab, nennt der Sprung keine Zahl aus alten Daten;
+  // nach einem Verbindungsfehler trägt der vorgehaltene Stand weiter (`geladeneDaten`).
+  const einheitenOhneSchicht = geladeneDaten(einheitenQ);
+  const perioden = geladeneDaten(periodenQ);
+  const abloesungen = geladeneDaten(abloesungenQ);
   const ohneSchichtZahl = useMemo(
     () =>
-      ohneSchichtFrei &&
-      !ohneSchichtQuellenFehler &&
-      einheitenQ.data &&
-      periodenQ.data &&
-      abloesungenQ.data
-        ? findOhneSchicht(einheitenQ.data, periodenQ.data, abloesungenQ.data).length
+      ohneSchichtFrei && einheitenOhneSchicht && perioden && abloesungen
+        ? findOhneSchicht(einheitenOhneSchicht, perioden, abloesungen).length
         : null,
-    [ohneSchichtFrei, ohneSchichtQuellenFehler, einheitenQ.data, periodenQ.data, abloesungenQ.data],
+    [ohneSchichtFrei, einheitenOhneSchicht, perioden, abloesungen],
   );
   const etbQ = useQuery({
     queryKey: einsatzKeys.etbListe(einsatzId, ETB_ENTSCHEIDUNGEN),
@@ -458,10 +457,9 @@ export default function UeberblickPage() {
   const auftraege = auftraegeFrei ? auftraegeQ.data : undefined;
   const erinnerungen = erinnerungenFrei ? erinnerungenQ.data : undefined;
   const etb = etbFrei ? etbQ.data : undefined;
-  // Nur ein erfolgreicher Abruf zählt: react-query behält `data` nach einem Fehler, das wäre eine
-  // stille Aussage über veraltete Daten.
-  const rueckmeldungen =
-    !rueckmeldungenFrei || isNichtGeladen(rueckmeldungenQ) ? undefined : rueckmeldungenQ.data;
+  // Nach einer Ablehnung des Servers wäre `data` eine stille Aussage über veraltete Daten; nach
+  // einem Verbindungsfehler trägt der vorgehaltene Stand weiter, der Kopf sagt es.
+  const rueckmeldungen = rueckmeldungenFrei ? geladeneDaten(rueckmeldungenQ) : undefined;
 
   const warnstufe = useMemo(() => warnstufeKennzahlVon(gefahren ?? []), [gefahren]);
   const pegel = pegelQ.data;
@@ -537,6 +535,29 @@ export default function UeberblickPage() {
   const qAuftraege: Quelle = { q: auftraegeQ, frei: auftraegeFrei };
   const qErinnerungen: Quelle = { q: erinnerungenQ, frei: erinnerungenFrei };
   const qEtb: Quelle = { q: etbQ, frei: etbFrei };
+  // Der Stand der Seite ist der älteste ihrer Quellen, nicht der des Einsatzkopfs. Eine gesperrte
+  // zählt nicht (ihr Cache kann einen Altstand tragen); Pegel und Wetter führen ihre eigene Uhrzeit.
+  const datenstand = gemeinsamerDatenstand(
+    zaehlerQ.dataUpdatedAt,
+    ...[
+      qEinsatz,
+      qProgramm,
+      qPersonal,
+      qFahrzeuge,
+      qMaterial,
+      qEinheiten,
+      qAbschnitte,
+      qGefahren,
+      qAuftraege,
+      qErinnerungen,
+      qEtb,
+      { q: nachforderungenQ, frei: nachforderungenFrei },
+      { q: meldungenOffenQ, frei: rueckmeldungenFrei },
+      { q: rueckmeldungenQ, frei: rueckmeldungenFrei },
+      { q: abloesungenQ, frei: abloesungSichtbar },
+      { q: periodenQ, frei: ohneSchichtFrei },
+    ].map(({ q, frei }) => (frei ? q.dataUpdatedAt : 0)),
+  );
   /** Beiwerk entfällt still, wenn sein Modul gesperrt ist; unbekannt bleibt es unbestimmt. */
   const ohneGesperrte = (...quellen: Quelle[]) =>
     quellen.filter((x) => x.frei || freigabenStand !== 'da');
@@ -813,7 +834,7 @@ export default function UeberblickPage() {
           />
         }
         meta={kopfLage}
-        dataUpdatedAt={einsatzQ.dataUpdatedAt}
+        dataUpdatedAt={datenstand}
         // Bedingt übergeben: ein JSX-Element ist immer truthy und hinterließe ein leeres `div` mit
         // Außenabstand.
         hinweis={
