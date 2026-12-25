@@ -245,28 +245,18 @@ pub async fn verlauf(
     Ok(roh.into_iter().filter_map(aus_roh).collect())
 }
 
-/// Die offenen Alarmzeilen des Nutzers im Einsatz, jüngste zuerst, ohne Zeitfenster und Obergrenze:
-/// [`anlegen`] hält je Sache höchstens eine offen.
-///
-/// Offen ist ein Alarm bis `erledigt_at`, auch gesehen, solange ihn jemand übernehmen kann (Spec
-/// Lebenslinie, Regel 22). Kann das niemand, weil es die Sache nicht hergibt oder der Einsatz
-/// abgeschlossen ist, stellt auch niemand mehr fest, dass er erledigt ist: dann endet er mit
-/// „Gesehen“.
-pub async fn offene_alarme(
+/// Die nicht erledigten Alarmzeilen des Nutzers im Einsatz, jüngste zuerst, gesehen oder nicht, ohne
+/// Zeitfenster und Obergrenze: [`anlegen`] hält je Sache höchstens eine offen. Welche davon schon mit
+/// „Gesehen“ enden, sagt [`super::alarm::ends_when_seen`].
+pub async fn nicht_erledigte_alarme(
     pool: &SqlitePool,
     benutzer_id: i64,
     einsatz_id: i64,
 ) -> Result<Vec<Zeile>, AppError> {
-    let uebernehmbar = super::alarm::UEBERNEHMBAR.map(|t| format!("'{}'", t.as_str()));
     let sql = format!(
         "SELECT {SPALTEN} FROM benachrichtigung \
          WHERE benutzer_id = ? AND einsatz_id = ? AND stufe = 'alarm' AND erledigt_at IS NULL \
-           AND (quittiert_at IS NULL \
-                OR (bezug_typ IN ({}) \
-                    AND EXISTS (SELECT 1 FROM einsatz ei \
-                                WHERE ei.id = benachrichtigung.einsatz_id AND ei.status = 'aktiv'))) \
-         ORDER BY erstellt_at DESC, id DESC",
-        uebernehmbar.join(", ")
+         ORDER BY erstellt_at DESC, id DESC"
     );
     let roh = sqlx::query_as::<_, RohZeile>(sqlx::AssertSqlSafe(sql))
         .bind(benutzer_id)

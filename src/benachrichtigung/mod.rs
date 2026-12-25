@@ -628,6 +628,9 @@ pub struct OpenAlarm {
     /// Was sich dazu übernehmen lässt (`POST …/takeovers`); leer, wenn niemand übernehmen kann.
     /// Ein gebündelter Alarm „Ablösung fällig“ nennt jede laufende Schicht seines Zeitpunkts.
     pub takeover_references: Vec<TakeoverReference>,
+    /// Ob er mit „Gesehen“ endet ([`alarm::ends_when_seen`]). Sonst bleibt er offen, bis seine Ursache
+    /// weg ist, auch wenn ihn niemand übernehmen kann.
+    pub ends_when_seen: bool,
 }
 
 /// Verweis auf eine Sache, die sich übernehmen lässt.

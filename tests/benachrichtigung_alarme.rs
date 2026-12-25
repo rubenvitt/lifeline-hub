@@ -776,37 +776,85 @@ async fn offene_alarme_nennen_ueber_der_obergrenze_die_ganze_zahl() {
     );
 }
 
-/// Eine Schicht laut Plan meldet sich gebündelt je Zeitpunkt; übernehmen lässt sich jede ihrer
-/// Schichten. Was niemand übernehmen kann, endet mit „Gesehen“, und im abgeschlossenen Einsatz
-/// übernimmt niemand mehr.
+/// „Gesehen“ beendet nur, wessen Ende der Server nicht einträgt: Alles andere bleibt offen, bis die
+/// Ursache weg ist, auch wenn es gerade niemand übernehmen kann (hier gibt es die Sache nicht).
 #[tokio::test]
-async fn ein_gesehener_alarm_bleibt_nur_offen_solange_ihn_jemand_uebernehmen_kann() {
+async fn gesehen_beendet_nur_arten_ohne_eingetragenes_ende() {
     let w = welt().await;
-    w.alarmzeilen(w.bert, 1000, 1, true).await;
-    sqlx::query(
-        "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, bezug_id, \
-             erstellt_at) VALUES (?, ?, 'fuehrung_ungueltig', 'alarm', 'einsatz', ?, ?)",
-    )
-    .bind(w.einsatz)
-    .bind(w.bert)
-    .bind(w.einsatz)
-    .bind(db(Utc::now()))
-    .execute(&w.pool)
-    .await
-    .unwrap();
-    let v = w.offene_alarme("bertram").await;
-    assert_eq!(v["total"], 2, "{v}");
-    assert_eq!(v["entries"][0]["notification"]["art"], "fuehrung_ungueltig");
-    assert_eq!(v["entries"][0]["takeover_references"], json!([]));
-
-    sqlx::query("UPDATE benachrichtigung SET quittiert_at = erstellt_at")
+    for (art, bezug) in [
+        ("sofortmeldung", "meldung"),
+        ("sofortmeldung_eskaliert", "meldung"),
+        ("auftrag_ueberfaellig", "auftrag"),
+        ("abloesung_faellig", "abloesung"),
+        ("abloesung_faellig", "schichtplan_wechsel"),
+        ("vermisstenmeldung", "person"),
+        ("fuehrung_ungueltig", "einsatz"),
+    ] {
+        sqlx::query(
+            "INSERT INTO benachrichtigung (einsatz_id, benutzer_id, art, stufe, bezug_typ, \
+                 bezug_id, erstellt_at) VALUES (?, ?, ?, 'alarm', ?, length(?) + 5000, ?)",
+        )
+        .bind(w.einsatz)
+        .bind(w.bert)
+        .bind(art)
+        .bind(bezug)
+        .bind(art)
+        .bind(db(Utc::now()))
         .execute(&w.pool)
         .await
         .unwrap();
+    }
     let v = w.offene_alarme("bertram").await;
-    assert_eq!(v["total"], 1, "{v}");
-    assert_eq!(v["entries"][0]["notification"]["bezug_typ"], "auftrag");
+    assert_eq!(v["total"], 7, "{v}");
+    for alarm in v["entries"].as_array().unwrap() {
+        assert_eq!(
+            alarm["ends_when_seen"],
+            alarm["notification"]["art"] == "fuehrung_ungueltig",
+            "{alarm}"
+        );
+    }
 
+    let cookie = w.cookie("bertram").await;
+    for alarm in v["entries"].as_array().unwrap() {
+        let pfad = format!(
+            "/api/notifications/{}/acknowledge",
+            alarm["notification"]["id"]
+        );
+        let (s, v) = anfrage(&w.app, "POST", &pfad, &cookie, None).await;
+        assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    }
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!((&v["total"], &v["unseen"]), (&json!(6), &json!(0)), "{v}");
+    assert!(!v.to_string().contains("fuehrung_ungueltig"), "{v}");
+}
+
+/// Ein gesehener Alarm geht mit seiner Ursache, bei allen Empfängern.
+#[tokio::test]
+async fn gesehener_alarm_endet_mit_der_ursache() {
+    let w = welt().await;
+    let m = w.sofortmeldung("annika", w.anna, "c-ende").await;
+    sqlx::query("UPDATE benachrichtigung SET quittiert_at = erstellt_at WHERE benutzer_id = ?")
+        .bind(w.bert)
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    assert_eq!(w.offene_alarme("bertram").await["total"], 1);
+    let pfad = w.pfad(&format!("reports/{}/confirm", m["id"]));
+    let (s, v) = anfrage(&w.app, "POST", &pfad, &w.cookie("carlotta").await, None).await;
+    assert!(s.is_success(), "{s} {v}");
+    for name in ["bertram", "carlotta"] {
+        assert_eq!(w.offene_alarme(name).await["total"], 0, "{name}");
+    }
+}
+
+/// Im abgeschlossenen Einsatz ändert kein Schreibweg mehr die Ursache: Dort endet jeder Alarm mit
+/// „Gesehen“, der ungesehene steht noch da und sagt es.
+#[tokio::test]
+async fn im_abgeschlossenen_einsatz_endet_jeder_alarm_mit_gesehen() {
+    let w = welt().await;
+    w.alarmzeilen(w.bert, 1000, 1, true).await;
+    w.alarmzeilen(w.bert, 2000, 1, false).await;
+    assert_eq!(w.offene_alarme("bertram").await["total"], 2);
     // Im Nachlauf ist der Einsatz noch lesbar.
     sqlx::query(
         "UPDATE einsatz SET status = 'abgeschlossen', abgeschlossen_at = datetime('now') \
@@ -816,7 +864,33 @@ async fn ein_gesehener_alarm_bleibt_nur_offen_solange_ihn_jemand_uebernehmen_kan
     .execute(&w.pool)
     .await
     .unwrap();
-    assert_eq!(w.offene_alarme("bertram").await["total"], 0);
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!(v["total"], 1, "{v}");
+    assert_eq!(v["entries"][0]["notification"]["bezug_id"], 2000, "{v}");
+    assert_eq!(v["entries"][0]["ends_when_seen"], true, "{v}");
+}
+
+/// Eine fremde Organisation bekommt keinen Alarm zu sehen, auch nicht mit einer eigenen Zeile.
+#[tokio::test]
+async fn fremde_organisation_bekommt_keine_alarme() {
+    let w = welt().await;
+    w.sofortmeldung("annika", w.anna, "c-fremd").await;
+    let (_, fremd) = common::fremde_org_anlegen(
+        &w.pool,
+        "Zweite Orga",
+        "fremdling",
+        "fremdpw12",
+        "fuehrungskraft",
+    )
+    .await;
+    w.alarmzeilen(fremd, 1000, 1, false).await;
+    let cookie = login_cookie(&w.app, "fremdling", "fremdpw12").await;
+    let (s, v) = anfrage(&w.app, "GET", &w.pfad("alarms"), &cookie, None).await;
+    assert!(
+        s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND,
+        "{s} {v}"
+    );
+    assert!(v.get("entries").is_none(), "{v}");
 }
 
 /// Der gebündelte Alarm eines Wechselzeitpunkts nennt die laufenden Schichten dieses Zeitpunkts.

@@ -21,7 +21,7 @@ use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::benachrichtigung;
-use crate::benachrichtigung::alarm::load_uebernehmbar;
+use crate::benachrichtigung::alarm::{ends_when_seen, load_uebernehmbar};
 use crate::benachrichtigung::aufloesung::Leserecht;
 use crate::benachrichtigung::repo::{self, Zeile};
 use crate::benachrichtigung::vorgabe::{
@@ -340,15 +340,20 @@ pub async fn verlauf(
 }
 
 /// GET /api/incidents/{id}/alarms — die offenen Alarme des Nutzers in diesem Einsatz (Spec
-/// Lebenslinie, Regel 22), je Sache einer, auch die schon gesehenen und ohne Zeitfenster: Verlauf
-/// und Nachreichen enden nach 200 Zeilen bzw. 12 h, ein Alarm dahinter verschwände still. Was der
-/// Nutzer nicht (mehr) lesen darf, fehlt und zählt nicht.
+/// Lebenslinie, Regel 22), je Sache einer, auch die schon gesehenen: Verlauf und Nachreichen enden
+/// nach 200 Zeilen bzw. 12 h, ein Alarm dahinter verschwände still. Ein eigenes Zeitfenster hat die
+/// Abfrage nicht; es begrenzt sie nur [`repo::aufraeumen`], das den nicht erledigten Alarm einer
+/// übernehmbaren Sache im laufenden, hier geführten Einsatz stehen lässt und alles andere nach 24 h
+/// abräumt, also auch am Spiegel. Was der Nutzer nicht (mehr) lesen darf, fehlt und zählt nicht.
 pub async fn offene_alarme(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff,
 ) -> Result<Json<OpenAlarms>, AppError> {
     let ctx = ctx.0;
-    let zeilen = repo::offene_alarme(&state.pool, ctx.benutzer.id, ctx.einsatz.id).await?;
+    let is_abgeschlossen = !ctx.einsatz.ist_aktiv();
+    let mut zeilen =
+        repo::nicht_erledigte_alarme(&state.pool, ctx.benutzer.id, ctx.einsatz.id).await?;
+    zeilen.retain(|z| z.quittiert_at.is_none() || !ends_when_seen(z.art, is_abgeschlossen));
     if zeilen.is_empty() {
         return Ok(Json(OpenAlarms {
             entries: Vec::new(),
@@ -381,7 +386,7 @@ pub async fn offene_alarme(
     sachen.truncate(repo::OFFENE_ALARME_MAX);
     let mut entries = Vec::with_capacity(sachen.len());
     for (z, older_unseen_ids) in sachen {
-        let (typ, bezug_id) = (z.bezug_typ, z.bezug_id);
+        let (art, typ, bezug_id) = (z.art, z.bezug_typ, z.bezug_id);
         let Some(notification) =
             anzeige(&state.pool, &recht, &ctx.benutzer, ctx.einsatz.id, z).await?
         else {
@@ -392,6 +397,7 @@ pub async fn offene_alarme(
             older_unseen_ids,
             takeover_references: load_uebernehmbar(&state.pool, ctx.einsatz.id, typ, bezug_id)
                 .await?,
+            ends_when_seen: ends_when_seen(art, is_abgeschlossen),
         });
     }
     Ok(Json(OpenAlarms {

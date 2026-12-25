@@ -8377,6 +8377,11 @@ export interface components {
         OnlineStyleTyp: "vektor" | "raster";
         /** @description Ein offener Alarm zu einer Sache. */
         OpenAlarm: {
+            /**
+             * @description Ob er mit „Gesehen“ endet ([`alarm::ends_when_seen`]). Sonst bleibt er offen, bis seine Ursache
+             *     weg ist, auch wenn ihn niemand übernehmen kann.
+             */
+            ends_when_seen: boolean;
             /** @description Die jüngste Zeile der Sache. */
             notification: components["schemas"]["BenachrichtigungAnzeige"];
             /** @description Ungesehene frühere Zeilen derselben Sache: „Gesehen“ quittiert sie mit. */

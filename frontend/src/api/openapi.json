@@ -20469,9 +20469,14 @@
         "required": [
           "notification",
           "older_unseen_ids",
-          "takeover_references"
+          "takeover_references",
+          "ends_when_seen"
         ],
         "properties": {
+          "ends_when_seen": {
+            "type": "boolean",
+            "description": "Ob er mit „Gesehen“ endet ([`alarm::ends_when_seen`]). Sonst bleibt er offen, bis seine Ursache\nweg ist, auch wenn ihn niemand übernehmen kann."
+          },
           "notification": {
             "$ref": "#/components/schemas/BenachrichtigungAnzeige",
             "description": "Die jüngste Zeile der Sache."

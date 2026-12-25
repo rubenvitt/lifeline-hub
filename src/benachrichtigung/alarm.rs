@@ -13,7 +13,7 @@
 //! geschrieben ist, entsteht er schon erledigt ([`reconcile_neue_tx`]).
 
 use super::repo::{self, Zeile};
-use super::{BenachrichtigungBezugTyp, TakeoverReference};
+use super::{BenachrichtigungArt, BenachrichtigungBezugTyp, TakeoverReference};
 use crate::error::AppError;
 use crate::uebernahme::UebernahmeBezugTyp;
 use sqlx::{SqliteConnection, SqlitePool};
@@ -29,6 +29,23 @@ pub(super) const UEBERNEHMBAR: [BenachrichtigungBezugTyp; 5] = [
 
 pub(super) fn is_uebernehmbar(typ: BenachrichtigungBezugTyp) -> bool {
     UEBERNEHMBAR.contains(&typ)
+}
+
+/// Alarmarten, deren Ende der Server nicht einträgt. Nur sie enden mit „Gesehen“ (Spec Lebenslinie,
+/// Regel 22), sonst stünden sie ewig offen; jede andere bleibt bis `erledigt_at`:
+/// - `FuehrungUngueltig` meldet etwas Abgeschlossenes: Die Übernahme ist schon verworfen oder
+///   aufgehoben, und es führt, wer vorher geführt hat. Danach endet nichts mehr.
+/// - `Unwetter` erkennt der Browser und meldet es nie hierher. Dort bleibt es offen, bis die
+///   Warnung endet (`frontend/src/wetter/offeneUnwetter.ts`).
+const ENDET_MIT_GESEHEN: [BenachrichtigungArt; 2] = [
+    BenachrichtigungArt::FuehrungUngueltig,
+    BenachrichtigungArt::Unwetter,
+];
+
+/// Ob ein Alarm der Art mit „Gesehen“ endet. Im abgeschlossenen Einsatz tut das jeder: Dort ändert
+/// kein Schreibweg mehr seine Ursache, und niemand kann ihn übernehmen.
+pub fn ends_when_seen(art: BenachrichtigungArt, is_abgeschlossen: bool) -> bool {
+    is_abgeschlossen || ENDET_MIT_GESEHEN.contains(&art)
 }
 
 /// Gleicht die Alarme zum Bezug mit dem Stand der Transaktion ab: ist ihre Ursache weg, sind sie
