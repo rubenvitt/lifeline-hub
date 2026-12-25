@@ -1,10 +1,10 @@
 import { http, HttpResponse } from 'msw';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { spieleAlarmTon } from '../alarm/alarmTon';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { apiGet } from '../api/client';
-import { einsatzKeys } from '../api/queryKeys';
+import { QueryClient, QueryClientProvider, QueryObserver, useQuery } from '@tanstack/react-query';
+import { apiGet, NetzFehler } from '../api/client';
+import { EINSATZ_KEYS, einsatzKeys, MANUAL_ONLY_KEYS } from '../api/queryKeys';
 import { server } from '../test/server';
 import { neuerQueryClient } from '../test/utils';
 import { useEinsatzLiveStream } from './useEinsatzLiveStream';
@@ -534,6 +534,42 @@ describe('useEinsatzLiveStream', () => {
       expect(calls).toContainEqual(['einsatz-meldungen', 5]);
     });
     expect(ton).not.toHaveBeenCalled();
+  });
+
+  it('weder der Vollabgleich noch die Erholung rufen ab, was nur die Person auslöst', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('EventSource', FakeEventSource);
+    const client = neuerQueryClient();
+    const abrufe = new Map<string, number>();
+    const abmelden = [...MANUAL_ONLY_KEYS, EINSATZ_KEYS.tiere].flatMap((prefix) =>
+      // Einmal geladen, einmal am Verbindungsfehler gescheitert.
+      [7, 8].map((objekt) =>
+        new QueryObserver(client, {
+          queryKey: [prefix, 1, objekt],
+          queryFn: () => {
+            abrufe.set(prefix, (abrufe.get(prefix) ?? 0) + 1);
+            return objekt === 7 ? Promise.resolve([]) : Promise.reject(new NetzFehler());
+          },
+        }).subscribe(() => {}),
+      ),
+    );
+    const { unmount } = render(
+      <QueryClientProvider client={client}>
+        <Probe id={1} />
+      </QueryClientProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const quelle = FakeEventSource.letzte!;
+    for (let i = 0; i < 3; i += 1) {
+      quelle.emit('open');
+      quelle.emit('lagged');
+      quelle.emit('person', JSON.stringify({ einsatz_id: 1, person_id: 7 }));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+    }
+    expect(abrufe.get(EINSATZ_KEYS.tiere)).toBeGreaterThan(2);
+    for (const prefix of MANUAL_ONLY_KEYS) expect(abrufe.get(prefix), prefix).toBe(2);
+    unmount();
+    abmelden.forEach((ab) => ab());
   });
 
   it('invalidiert einsatz-uhs bei uhs-Event (LFH-207: ersetzt useUhsStream)', async () => {

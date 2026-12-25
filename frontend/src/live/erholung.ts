@@ -35,6 +35,8 @@ export interface Erholung {
  * - Jeder vergebliche Versuch, auch einer von anderer Seite (Abruftakt, Vollabgleich), schiebt den
  *   nächsten hinaus.
  * - 403, 404, 500 und die eigene 503 sind Antworten: nie dabei (`istVerbindungsfehler`).
+ * - Was nur die Person auslöst (`meta.manualOnly`), nie: Der Abruf schriebe einen Eintrag ins
+ *   Zugriffsprotokoll, den niemand veranlasst hat, oder tauschte einen Druckbeleg aus.
  * - Ein verdeckter Tab lädt nicht; beim Zurückwechseln holt der `focusManager` die Abfragen nach.
  */
 export function starteErholung(qc: QueryClient, einsatzId: number): Erholung {
@@ -45,6 +47,7 @@ export function starteErholung(qc: QueryClient, einsatzId: number): Erholung {
   const isGescheitert = (q: Query) =>
     istKeyDesEinsatzes(q.queryKey, einsatzId) &&
     q.state.status === 'error' &&
+    !q.meta?.manualOnly &&
     istVerbindungsfehler(q.state.error);
   const merken = (hash: string) => {
     if (!gescheitert.has(hash)) gescheitert.set(hash, { versuche: 0, letzter: -Infinity, ab: 0 });

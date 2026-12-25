@@ -10,6 +10,7 @@ import { meldeSitzungAbgelaufen } from '../auth/sitzungsEvent';
 import {
   EINSATZ_KEYS,
   LAGEBILD_OFFLINE,
+  MANUAL_ONLY_KEYS,
   istLagebildOfflineKey,
   istKeyDesEinsatzes,
 } from './queryKeys';
@@ -51,6 +52,18 @@ function behandleFehler(fehler: unknown): void {
   }
   if (fehler instanceof NetzFehler) return;
   console.error('Unerwarteter Fehler in einer Query/Mutation', fehler);
+}
+
+/** Merkmale, die eine Abfrage in `meta` tragen darf. */
+type AppQueryMeta = {
+  /** Nur die Person löst den Abruf aus: gesetzt je Key aus `MANUAL_ONLY_KEYS`, nie am Aufruf. */
+  manualOnly?: boolean;
+};
+
+declare module '@tanstack/react-query' {
+  interface Register {
+    queryMeta: AppQueryMeta;
+  }
 }
 
 const EINSATZ_PREFIXE: ReadonlySet<unknown> = new Set<unknown>(Object.values(EINSATZ_KEYS));
@@ -180,6 +193,16 @@ export function erzeugeQueryClient(
     }
   });
   objectUrlsFreigeben(client);
+  // Als Vorgabe am Key, nicht am Aufruf: Ein `fetchQuery` ohne `meta` ersetzt sonst die Optionen
+  // der Abfrage und nähme das Merkmal weg.
+  for (const prefix of MANUAL_ONLY_KEYS) {
+    client.setQueryDefaults([prefix], {
+      meta: { manualOnly: true },
+      retry: false,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+    });
+  }
   // Ein höherer Schwärzungsstand in Kopf oder Liste räumt den Einsatz, ein aus der Liste
   // verschwundener Einsatz wird geräumt wie beim 404 (LFH-996, `offline/schwaerzungsWaechter.ts`).
   schwaerzungsWaechterStarten(client);

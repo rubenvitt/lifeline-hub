@@ -1,7 +1,7 @@
 import { onlineManager, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NetzFehler } from '../api/client';
-import { einsatzKeys } from '../api/queryKeys';
+import { einsatzKeys, MANUAL_ONLY_KEYS } from '../api/queryKeys';
 import { neuerQueryClient } from '../test/utils';
 import {
   ERHOLUNG_ABSTAND_MS,
@@ -185,6 +185,22 @@ describe('starteErholung', () => {
     void qc.refetchQueries({ queryKey: PERSONEN });
     await vi.advanceTimersByTimeAsync(ERHOLUNG_FENSTER_MS);
     expect(personen.abrufe).toBe(2);
+  });
+
+  // Jeder Abruf dieser Keys steht im Zugriffsprotokoll oder ersetzt einen Schnappschuss.
+  it.each(MANUAL_ONLY_KEYS)('`%s` lädt nur die Person neu, nie die Erholung', async (prefix) => {
+    const { abfrage, starte } = aufbau();
+    const vorher = await abfrage([prefix, 1, 7], new ApiError(502, 'x'));
+    const e = starte();
+    const danach = await abfrage([prefix, 1, 8], new NetzFehler());
+    const liste = await abfrage(PERSONEN, new NetzFehler());
+    for (let i = 0; i < 10; i += 1) {
+      e.geoeffnet();
+      e.belegt();
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    expect(liste.abrufe).toBeGreaterThan(1);
+    expect([vorher.abrufe, danach.abrufe]).toEqual([1, 1]);
   });
 
   it('ein verdeckter Tab, ein fremder Einsatz und eine abgeschaltete Abfrage laden nicht', async () => {

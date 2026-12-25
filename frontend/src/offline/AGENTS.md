@@ -188,6 +188,12 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   des Einsatzes nach, die an einem `istVerbindungsfehler` stehen, samt Freigaben und Einstellungen,
   gebündelt in einem Fenster. Ein Scheitern löst nie einen Abruf aus, vergebliche Versuche wachsen
   auf 60 s Abstand, 403, 404, 500 und die eigene 503 sind nie dabei.
+- **Was nur die Person auslöst, lädt nie von selbst:** Schreibt der Server einen Abruf ins
+  Zugriffsprotokoll oder ist die Antwort ein Druckbeleg, steht der Key in `MANUAL_ONLY_KEYS`
+  (`api/queryKeys.ts`). Der Client setzt ihm `meta.manualOnly`, ohne Retry, Fokus- und
+  Netzwechsel-Neuladen; Erholung und Vollabgleich lassen ihn aus. Den alten Stand kennzeichnet der
+  Hinweis, neu lädt nur „Erneut abrufen“. Eine neue protokollierte GET-Route kommt in denselben
+  Zug in `tests/zugriffsprotokoll_guard.rs` und `api/manualOnly.guard.test.ts`.
 - **Gelöscht wird Speicher und Platte** bei Abmelden, 401 (über `logout()`) und
   Benutzerwechsel (`offline/lagebildSitzung.ts`). Eine **401 im Betrieb** (LLH-1770,
   `auth/AGENTS.md`, „Sitzung beendet im Betrieb“) löscht sofort nur die Platte

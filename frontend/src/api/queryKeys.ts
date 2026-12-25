@@ -744,6 +744,30 @@ export const NICHT_LIVE_KEYS = [
 ] as const satisfies readonly EinsatzKey[];
 
 /**
+ * Abfragen, die nur die Person neu auslöst, Teil von {@link NICHT_LIVE_KEYS}: Der Server schreibt
+ * jeden Abruf ins Zugriffsprotokoll, oder die Antwort ist ein Schnappschuss zum Drucken. Der
+ * QueryClient setzt ihnen `meta.manualOnly` und schaltet das selbsttätige Neuladen ab
+ * (`api/queryClient.ts`); die Erholung lässt sie aus (`offline/AGENTS.md`, „Erholung nach einem
+ * Verbindungsfehler“). Wächter: `api/manualOnly.guard.test.ts` und
+ * `tests/zugriffsprotokoll_guard.rs`.
+ */
+export const MANUAL_ONLY_KEYS = [
+  EINSATZ_KEYS.person,
+  EINSATZ_KEYS.etbDruck,
+  EINSATZ_KEYS.personenDruck,
+  EINSATZ_KEYS.passListeDruck,
+  EINSATZ_KEYS.anmeldelisteDruck,
+  EINSATZ_KEYS.tiereDruck,
+  EINSATZ_KEYS.schaedenDruck,
+  EINSATZ_KEYS.einsatzberichtDruck,
+  EINSATZ_KEYS.einsatzakteDruck,
+  EINSATZ_KEYS.auftragDruck,
+  EINSATZ_KEYS.personDruck,
+  EINSATZ_KEYS.registrierlisteDruck,
+  EINSATZ_KEYS.schichtplanDruck,
+] as const satisfies readonly (typeof NICHT_LIVE_KEYS)[number][];
+
+/**
  * Typisierte Key-Factory für alle einsatz-scoped Queries. Konvention: 2-elementige Funktionen
  * `[prefix, einsatzId]` sind zugleich der Invalidierungs-Prefix (TanStack matcht per Prefix);
  * Detail-/Filter-Varianten hängen weitere Elemente an.

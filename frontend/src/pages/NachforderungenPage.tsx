@@ -345,10 +345,9 @@ export default function NachforderungenPage() {
     // Jeder Abruf des Details schreibt „Detail geöffnet“ ins Zugriffsprotokoll, und das Detail ist
     // nicht live (`queryKeys`, Ereignis `person`): genau ein Abruf beim Öffnen der Erfassung, auch
     // wenn die Personenseite einen (womöglich älteren) Stand hält, damit UHS und Priorität stimmen.
-    // Kein Nachladen bei Fokus und kein Retry (`personDetailQueryOptions`); eine neue Verbindung
-    // holt nur einen gescheiterten Abruf nach.
+    // Kein Nachladen bei Fokus oder neuer Verbindung und kein Retry (`personDetailQueryOptions`);
+    // einen gescheiterten Abruf holt „Erneut laden“ nach.
     staleTime: 0,
-    refetchOnReconnect: (q) => q.state.status === 'error',
   });
   const personNeuLaden = personQuery.refetch;
   // Gemerkt (die Karten sind `memo`): ohne Freigabe Personen keine Verweise, nur die Nummer.
