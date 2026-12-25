@@ -1,7 +1,7 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { createBrowserRouter, createMemoryRouter, RouterProvider, useBlocker } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { usePlatzAdresse } from './platzAdresse';
+import { akteAuf, usePlatzAdresse } from './platzAdresse';
 
 /** Eine Liste mit Filter in der Adresse; die Akte steht an einer eigenen Adresse. */
 function start(eintraege: string[] = ['/vorher', '/kraefte?frage=offen']) {
@@ -163,4 +163,22 @@ describe('Der offene Platz in der Adresse', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/kraefte'));
     router.dispose();
   });
+});
+
+describe('Akte derselben Seite', () => {
+  it.each([
+    ['/kraefte', '/kraefte/5', '/kraefte/5'],
+    ['/kraefte?frage=offen', '/kraefte/5', '/kraefte/5?frage=offen'],
+    ['/kraefte?frage=offen', '/kraefte?einheit=5', '/kraefte?frage=offen&einheit=5'],
+    ['/kraefte?einheit=4', '/kraefte?einheit=5', '/kraefte?einheit=5'],
+  ])('auf %s führt %s zu %s, die Filter bleiben', (grund, pfad, ziel) => {
+    expect(akteAuf(grund, pfad)).toBe(ziel);
+  });
+
+  it.each(['/kraefte', '/kraefte/aufnahme', '/kraefteuebersicht/5', '/material/5', '/kraefte/5/x'])(
+    '%s ist auf /kraefte keine Akte',
+    (pfad) => {
+      expect(akteAuf('/kraefte?frage=offen', pfad)).toBeNull();
+    },
+  );
 });

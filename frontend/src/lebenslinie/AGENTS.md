@@ -81,7 +81,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Der Rahmen belegt denselben Platz mit `RahmenPlatz`** (Alarme und Eingänge). Es gehört ins `main`
   des Rahmens: Auf einer neuen Seite geht es in deren Platz, die Akte bleibt dahinter; auf einer alten
   liegt es an derselben Stelle über dem Inhalt. Öffnet jemand daneben eine Akte (`open`), weicht es;
-  kommt eine mit den Daten von selbst, bleibt es samt Fokus. Es ist kein
+  kommt eine mit den Daten von selbst, bleibt es samt Fokus. Führt ein Alarm zu einer Akte der
+  offenen Seite, öffnet er sie über `useOpenAkte` (`akteAuf` in `routing/platzAdresse.ts`: dieselbe
+  Adresse mit einer Angabe oder einer Nummer dahinter), damit Filter und Rollstand bleiben. Es ist kein
   Schritt im Verlauf und steht nicht in der Adresse: Zurück führte sonst in ein Blatt, das längst zu ist.
 - **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf, alte Bänder, Ortszeile,
   Seite, unter 1366 px die Bereiche. Nur Kopf und Bereiche kleben, der Kopf im Rahmenstapel

@@ -39,8 +39,31 @@ export function isGleicheSeite(a: Location, b: Location): boolean {
   );
 }
 
+/**
+ * Wo die Akte `pfad` auf der Seite `grund` steht, mit deren Filtern; `null`, wenn `pfad` woanders
+ * hinführt. Eine Akte steht an der Adresse der Seite mit einer Angabe (`?einheit=5`) oder einer
+ * Nummer dahinter (`/5`).
+ */
+export function akteAuf(grund: string, pfad: string): string | null {
+  const [seite, filter = ''] = grund.split('?');
+  const [ziel, angabe = ''] = pfad.split('?');
+  const isAkte =
+    ziel === seite
+      ? angabe !== ''
+      : ziel.startsWith(seite) && /^\/\d+$/.test(ziel.slice(seite.length));
+  if (!isAkte) return null;
+  const suche = new URLSearchParams(filter);
+  new URLSearchParams(angabe).forEach((wert, name) => suche.set(name, wert));
+  return suche.size > 0 ? `${ziel}?${suche}` : ziel;
+}
+
 export interface PlatzAdresse {
   open: (pfad: string) => void;
+  /**
+   * Öffnet, was der Rahmen kennt (ein Alarm), wenn es eine Akte dieser Seite ist; sonst `false`,
+   * und der Rahmen geht den gewöhnlichen Weg.
+   */
+  openAkte: (pfad: string) => boolean;
   close: () => void;
   /**
    * Der Druck, der die Akte dieser Adresse geöffnet hat, bei jedem ein neues Objekt; `null`, wenn
@@ -77,16 +100,23 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
     return () => window.removeEventListener('popstate', listener);
   }, [location.key]);
 
+  const open = (pfad: string) => {
+    const { location: hier, grund: seite } = aktuell.current;
+    const herkunft = adresse(hier);
+    setDruck({ pfad });
+    if (pfad === herkunft) return;
+    const stand = standVon(hier);
+    const vorige = stand?.platzVon === seite ? stand.platzTiefe : undefined;
+    const tiefe = herkunft === seite ? 1 : vorige && vorige + 1;
+    navigate(pfad, { state: platzStand(seite, { herkunft, tiefe }) });
+  };
+
   return {
-    open: (pfad: string) => {
-      const { location: hier, grund: seite } = aktuell.current;
-      const herkunft = adresse(hier);
-      setDruck({ pfad });
-      if (pfad === herkunft) return;
-      const stand = standVon(hier);
-      const vorige = stand?.platzVon === seite ? stand.platzTiefe : undefined;
-      const tiefe = herkunft === seite ? 1 : vorige && vorige + 1;
-      navigate(pfad, { state: platzStand(seite, { herkunft, tiefe }) });
+    open,
+    openAkte: (pfad: string) => {
+      const akte = akteAuf(aktuell.current.grund, pfad);
+      if (akte !== null) open(akte);
+      return akte !== null;
     },
     close: () => {
       const { location: hier, grund: seite } = aktuell.current;

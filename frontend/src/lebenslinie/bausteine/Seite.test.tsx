@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { usePlatzAdresse } from '../../routing/platzAdresse';
 import { renderMitProviders } from '../../test/utils';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
+import { useOpenAkte } from '../rahmen/PlatzContext';
 import { RahmenPlatz } from '../rahmen/RahmenPlatz';
 import { SeiteProvider, useAngemeldeteSeite, useIsAlteSeite } from '../rahmen/SeiteContext';
 import { Akte } from './Akte';
@@ -62,15 +63,17 @@ interface KraefteProps {
   setStatus?: () => Promise<void>;
   /** Solange die Einheiten laden, gibt es noch keine Akte. */
   daten?: Promise<void>;
+  grund?: string;
 }
 
 function Kraefte({
   save = () => Promise.resolve(),
   setStatus = () => Promise.resolve(),
   daten,
+  grund = '/kraefte',
 }: KraefteProps) {
   const { search } = useLocation();
-  const platz = usePlatzAdresse('/kraefte');
+  const platz = usePlatzAdresse(grund);
   const { open } = platz;
   const [isGeladen, setIsGeladen] = useState(!daten);
   void daten?.then(() => setIsGeladen(true));
@@ -124,8 +127,19 @@ function Kraefte({
   );
 }
 
+/** Was ein Alarm tut: Die Akte derselben Seite öffnet deren Platz, alles andere ist ein Weg. */
+function AlarmOeffnen({ pfad }: { pfad: string }) {
+  const openAkte = useOpenAkte();
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void (openAkte(pfad) || navigate(pfad))}>
+      Öffnen {pfad}
+    </button>
+  );
+}
+
 /** Der Rahmen mit einem Knopf, der die Alarme in den Platz stellt. */
-function Rahmen({ children }: { children: React.ReactNode }) {
+function Rahmen({ ziel, children }: { ziel?: string; children: React.ReactNode }) {
   const knopf = useRef<HTMLButtonElement>(null);
   const [hasAlarme, setHasAlarme] = useState(false);
   const navigate = useNavigate();
@@ -154,6 +168,7 @@ function Rahmen({ children }: { children: React.ReactNode }) {
             onSchliessen={() => setHasAlarme(false)}
           >
             <button type="button">Gesehen</button>
+            {ziel && <AlarmOeffnen pfad={ziel} />}
           </RahmenPlatz>
         )}
       </main>
@@ -162,10 +177,10 @@ function Rahmen({ children }: { children: React.ReactNode }) {
   );
 }
 
-const renderSeite = (route = '/kraefte', seite = <Kraefte />) =>
+const renderSeite = (route = '/kraefte', seite = <Kraefte />, ziel?: string) =>
   renderMitProviders(
     <ThemeModeProvider>
-      <Rahmen>{seite}</Rahmen>
+      <Rahmen ziel={ziel}>{seite}</Rahmen>
     </ThemeModeProvider>,
     { route },
   );
@@ -551,6 +566,26 @@ describe('Alarme vor der Akte', () => {
     expect(alarme()).toBeNull();
     expect(akte('Logistiktrupp')).toHaveFocus();
     expect(adresse()).toBe('/kraefte?einheit=1');
+  });
+
+  test('ein Alarm öffnet die Akte derselben Seite: Die Alarme gehen, die Filter bleiben', async () => {
+    const grund = '/kraefte?frage=offen';
+    renderSeite(grund, <Kraefte grund={grund} />, '/kraefte?einheit=1');
+    await userEvent.click(taste('Alarme 2'));
+    await userEvent.click(taste('Öffnen /kraefte?einheit=1'));
+    expect(alarme()).toBeNull();
+    expect(akte('Logistiktrupp')).toHaveFocus();
+    expect(adresse()).toBe('/kraefte?frage=offen&einheit=1');
+    await userEvent.keyboard('{Escape}');
+    expect(adresse()).toBe('/kraefte?frage=offen');
+    expect(taste('Logistiktrupp')).toHaveFocus();
+  });
+
+  test('ein Alarm einer anderen Seite geht deren gewöhnlichen Weg', async () => {
+    renderSeite('/kraefte', <Kraefte />, '/material');
+    await userEvent.click(taste('Alarme 2'));
+    await userEvent.click(taste('Öffnen /material'));
+    expect(adresse()).toBe('/material');
   });
 
   test('zusammen: Eingabe, Alarme davor, andere Akte, Schließen, Speichern', async () => {

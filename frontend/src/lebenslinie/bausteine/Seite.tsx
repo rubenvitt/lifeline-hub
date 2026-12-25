@@ -94,9 +94,13 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
   const inhaltRef = useRef<HTMLDivElement>(null);
   const bahn = useRef<HTMLDivElement>(null);
   const isStatt = useIsStatt(inhaltRef, wurzel, isOffen);
-  const { setStatt, raeume } = rahmen;
+  const { setStatt, setOpener, raeume } = rahmen;
   usePlatzHoehe(bahn, isOffen);
   useLayoutEffect(() => setStatt(isStatt), [setStatt, isStatt]);
+  useLayoutEffect(() => {
+    setOpener(adresse?.openAkte ?? null);
+    return () => setOpener(null);
+  });
 
   // Unter dem ersetzten Inhalt rollt das Fenster weiter, ohne dass es jemand sieht. Nach Zurück oder
   // Neuladen rollt `RollWiederherstellung` erst, wenn die Daten da sind; bis dahin gilt ihr Ziel.

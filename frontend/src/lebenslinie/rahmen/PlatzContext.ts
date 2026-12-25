@@ -51,6 +51,13 @@ class PlatzSpeicher {
   }
   /** Bittet den Rahmen, den Platz freizugeben. */
   readonly raeume = () => this.raeumer?.();
+
+  /** Die neue Seite, die Akten öffnen kann; ohne sie geht der Rahmen den gewöhnlichen Weg. */
+  private opener: ((pfad: string) => boolean) | null = null;
+  readonly setOpener = (opener: ((pfad: string) => boolean) | null) => {
+    this.opener = opener;
+  };
+  readonly openAkte = (pfad: string): boolean => this.opener?.(pfad) ?? false;
 }
 
 const PlatzContext = createContext<PlatzSpeicher | null>(null);
@@ -74,9 +81,16 @@ export function useSeitenPlatz() {
     isBelegt,
     ort: speicher.setOrt,
     setStatt: speicher.setStatt,
+    setOpener: speicher.setOpener,
     raeume: speicher.raeume,
   };
 }
+
+/**
+ * Für den Rahmen: öffnet `pfad` im Platz der Seite und meldet `true`, wenn es eine ihrer Akten ist.
+ * Nur so weicht der Rahmen, und die Liste daneben behält Filter und Rollstand.
+ */
+export const useOpenAkte = (): ((pfad: string) => boolean) => useSpeicher().openAkte;
 
 /**
  * Für den Rahmen: belegt den Platz, solange die Komponente steht. `isBelegt` ist erst nach dem
