@@ -364,10 +364,10 @@ heute; „Zugang und Einrichtung“ liegt unter „Mehr“ des Bereichs Führung
 `useRahmenObenStapel`, damit alte klebende Köpfe darunter stehen. Suche, Benutzermenü und Verbindung sind die
 alten Teile (Liste `UEBERGANG`).
 
-- [ ] Tests: Kopf zeigt in jeder Breite Einsatz, ÜBUNG, Verbindung, Alarme, Uhr, gekürzt wird nur der Name;
+- [x] Tests: Kopf zeigt in jeder Breite Einsatz, ÜBUNG, Verbindung, Alarme, Uhr, gekürzt wird nur der Name;
   Module alle oder keins (Container zu schmal → Titel mit ▾); gesperrtes Modul mit Grund; zweiter Klick auf den
   Bereich öffnet das Blatt; unter 1366 px Bereiche unten; Handy mit Handschuh: „Überblick“ und „Bereiche“.
-- [ ] e2e bei 1440×900 Maus, 1280×800 Handschuh, 390×844 Hand und Handschuh: kein Querrollen, Festes ≤ 25 % der
+- [x] e2e bei 1440×900 Maus, 1280×800 Handschuh, 390×844 Hand und Handschuh: kein Querrollen, Festes ≤ 25 % der
   Höhe; eine alte Seite mit klebendem Kopf (`etb`) und ein altes Fenster (`auftraege`, anlegen) sind ganz sichtbar;
   der Rückweg des Browsers stimmt. Rot, umsetzen, grün, Commit je Teil.
 

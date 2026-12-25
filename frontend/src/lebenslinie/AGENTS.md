@@ -49,6 +49,22 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Das Blatt „Umstände“ steht immer in der Hand `handschuh`** und neben der Wurzel des Kopfs, nicht
   darin: Unter `[data-hand='maus']` rückten seine Möglichkeiten zusammen. Seinen Knopf bekommt es als
   `knopf`: Esc daran schließt es, und Tab aus beiden hinaus auch (`rahmen/useBlattTasten.ts`).
+- **Eine neue Seite meldet sich mit `useSeite` an** (`rahmen/SeiteContext.ts`): Titel, Haupttaste,
+  eigene Punkte unter „Mehr“ und ihre Form aus der Spec. Ohne Anmeldung gilt eine Seite als alt: Sie
+  bringt Titel und Tasten selbst mit, die Ortszeile zeigt nur die Module. Auch das Gerippe einer
+  neuen Seite meldet sich an, sonst fiele das Licht beim Laden von Nacht auf Dämmerung.
+- **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf, alte Bänder, Ortszeile,
+  Seite, unter 1366 px die Bereiche. Nur Kopf und Bereiche kleben, der Kopf im Rahmenstapel
+  (`RAHMEN_RANG.kopfUnterBand`). Festes nimmt mit Handschuh höchstens ein Viertel der Höhe, deshalb
+  ist der Kopf bis 760 px Höhe flacher; seine Höhe steht in `Kopf.css` und `Blatt.css`.
+- **Was unten klebt, steht über der Leiste der Bereiche:** `bottom` ist `RAHMEN_UNTEN`
+  (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
+- **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
+  nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
+  Die Module der Ortszeile stehen alle da oder keins, gemessen am breitesten Bereich, damit sie
+  beim Wechsel des Bereichs nicht kippt.
+- **Blätter des Rahmens** (Module, Einsatzmenü, Umstände) nehmen `Blatt` und `BlattKnopf`: höchstens
+  eines offen (`useBlaetter`), Tab und Esc aus `useBlattTasten`, der Fokus kehrt ohne Bildlauf zurück.
 - **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie
   über `theme/schriften.ts`; Herkunft und Größe in `assets/fonts/LIESMICH.md`.
 - **Importgrenze:** `antd` nur in `bausteine/`; `components/`, `pages/` und `theme/tokens` nur, was

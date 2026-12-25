@@ -194,6 +194,13 @@ describe('Blätter', () => {
 });
 
 describe('Alte und neue Seite', () => {
+  it('der Sprunglink findet den Inhalt, und dieser liegt nicht in der Wurzel „ll“', async () => {
+    await renderRahmen();
+    const ziel = document.querySelector('[data-lfh="sprungziel-inhalt"]')!;
+    expect(ziel).toContainElement(screen.getByTestId('seite'));
+    expect(screen.getByTestId('seite').closest('.ll')).toBeNull();
+  });
+
   it('eine neue Seite bekommt die Nacht und ihren Grund, eine alte nur Dämmerung', async () => {
     localStorage.setItem('lifeline-hub.theme', 'dark');
     localStorage.setItem('lifeline-hub.nacht', '1');

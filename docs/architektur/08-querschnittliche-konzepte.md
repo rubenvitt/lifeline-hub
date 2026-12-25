@@ -393,7 +393,8 @@ macht Drift rot.
 Daneben entsteht in `frontend/src/lebenslinie/` das neue Design System „Lebenslinie“ (ADR-0196):
 Farbe, Schrift und Maß stehen dort in `grund.css`, geordnet nach drei Lichtern und drei Händen.
 Den neuen Einsatzrahmen bekommt nur, wer den Schalter am Konto hat, und nur in Übungen
-(`frontend/src/einsatz/EinsatzRahmenWahl.tsx`).
+(`frontend/src/einsatz/EinsatzRahmenWahl.tsx`). Alte Seiten laufen darin unverändert; was bei ihnen
+unten klebt, weicht der Leiste der Bereiche über `--lfh-rahmen-unten` aus.
 Regeln: [`frontend/src/lebenslinie/AGENTS.md`](../../frontend/src/lebenslinie/AGENTS.md) und die
 [Spec](../superpowers/specs/2026-12-23-lebenslinie-design-system-design.md).
 
