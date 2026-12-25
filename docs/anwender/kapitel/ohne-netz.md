@@ -91,6 +91,12 @@ So hält es jede Seite: Was ohne Netz nie geladen wurde, steht als „… konnte
 mit Netz geöffnet, heißt es schon für den ganzen Einsatz „Einsatz konnte nicht geladen werden“.
 Kommt das Netz zurück, lädt die Seite von selbst nach.
 
+Ist Netz da, aber der Server antwortet nicht, bleibt der letzte Stand ebenfalls stehen. Über dem
+Inhalt steht dann „Aktualisierung fehlgeschlagen · Stand womöglich veraltet“ mit „Erneut abrufen“.
+Die Zeile „Handlungsbedarf“ zeigt ihre Einträge weiter, nennt aber „Stand unvollständig“ mit den
+betroffenen Quellen, nie „Kein akuter Handlungsbedarf“. Unwetterwarnung und Zahlen am Modulmenü
+bleiben ebenso stehen. Sobald der Server wieder antwortet, lädt die App von selbst nach.
+
 **Grenze: 24 Stunden.** Ein vorgehaltener Stand gilt höchstens 24 Stunden nach der letzten
 Verbindung zum Server. Startet die App ohne Netz mit einem älteren Stand, verwirft sie ihn. Nach
 einem Update der App gilt der alte Stand ebenfalls nicht mehr; die App lädt ihn neu, sobald Netz da
