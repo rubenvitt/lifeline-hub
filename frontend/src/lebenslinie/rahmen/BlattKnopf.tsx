@@ -9,6 +9,8 @@ interface BlattKnopfProps {
   /** Der volle Name, wo der sichtbare Text gekürzt oder nur ein Zeichen ist. */
   name?: string;
   klasse: string;
+  /** Was der Knopf meldet, für seine Farbe (`data-stand`). */
+  stand?: string;
   children: ReactNode;
 }
 
@@ -19,6 +21,7 @@ export function BlattKnopf({
   onUmschalten,
   name,
   klasse,
+  stand,
   children,
 }: BlattKnopfProps) {
   const riegel = useBestaetigungsRiegel();
@@ -27,6 +30,7 @@ export function BlattKnopf({
       type="button"
       className={klasse}
       data-ll-oeffnet={art}
+      data-stand={stand}
       aria-label={name}
       aria-expanded={isOffen}
       aria-controls={blattId(art)}

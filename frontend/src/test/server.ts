@@ -67,6 +67,14 @@ export const server = setupServer(
   ),
   http.post('/api/incidents/:id/notifications/read', () => new HttpResponse(null, { status: 204 })),
   /**
+   * Offene Alarme und laufende Übernahmen (Lebenslinie) — keine als Default. Der neue Rahmen fragt
+   * sie beim Mount ab; Tests mit Alarmen überschreiben per `server.use()`.
+   */
+  http.get('/api/incidents/:id/alarms', () =>
+    HttpResponse.json({ entries: [], total: 0, unseen: 0 }),
+  ),
+  http.get('/api/incidents/:id/takeovers', () => HttpResponse.json([])),
+  /**
    * Eigene Führungsstelle (LFH-849/LFH-1181) — nicht erfasst als Default, der echte Zustand eines
    * neuen Einsatzes. Checkliste, Organigramm und Lagekarte lesen sie mit; Tests mit Angaben
    * überschreiben per `server.use()`.

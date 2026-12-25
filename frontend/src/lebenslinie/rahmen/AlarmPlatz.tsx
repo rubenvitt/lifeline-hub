@@ -1,0 +1,583 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { entsperreAlarmTon, spieleAlarmTon } from '../../alarm/alarmTon';
+import { BENACHRICHTIGUNG_ARTEN } from '../../alarm/benachrichtigungKatalog';
+import { EINGANG_ARTEN, setzeStumm, useStummeArten } from '../../alarm/eingaengeStumm';
+import { pushKanal } from '../../alarm/pushKanal';
+import type { DesktopZustand } from '../../alarm/useAlarmBetrieb';
+import {
+  markVerlaufGelesen,
+  useBenachrichtigungVerlauf,
+} from '../../alarm/useBenachrichtigungVerlauf';
+import { useQuittiereNachNutzer } from '../../alarm/useBenachrichtigungen';
+import { useHinweisText } from '../../alarm/useHinweisText';
+import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
+import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
+import { alsBackendZeit } from '../../anzeige/zeitEingabe';
+import { isNichtGeladen, isStandVeraltet } from '../../api/abrufZustand';
+import { fehlerText } from '../../api/client';
+import { einsatzKeys } from '../../api/queryKeys';
+import type {
+  BenachrichtigungAnzeige,
+  BenachrichtigungVerlauf,
+  EinsatzAnzeige,
+  TakeoverReference,
+} from '../../api/types';
+import { NOCH_DRAN_MINUTEN } from '../../api/uebernahmen';
+import { useAuth } from '../../auth/AuthContext';
+import { spiegelGrund } from '../../components/nurAnsicht';
+import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
+import type { ModulKey } from '../../einsatz/modulRegistry';
+import { darfImEinsatzSchreiben, hatModulrecht } from '../../einsatz/schreibrecht';
+import { saveEingaengeGelesenOfflineCapable } from '../../offline/schreiben';
+import { datenstandAufServeruhr } from '../../offline/serveruhr';
+import { useVorgemerkteSchreibaktionen } from '../../offline/useVorgemerkteSchreibaktionen';
+import { useOhneVerbindung } from '../../offline/verbindung';
+import { BENACHRICHTIGUNGEN_PFAD } from '../../routing/deeplinks';
+import { handleLinkKlick } from '../../routing/linkModifier';
+import { Klappe, Stand, Taste, Verweis, Zustandszeile } from '../bausteine';
+import { useAlarmeImRahmen } from './AlarmeContext';
+import { AlarmSatz } from './AlarmSatz';
+import { RahmenPlatz } from './RahmenPlatz';
+import type { Alarm } from './useAlarme';
+import type { Hand, Licht } from './useUmstaende';
+import './AlarmPlatz.css';
+
+/** Mehr gleiche Alarme als so viele stehen in einer Zeile mit Zahl. */
+const GLEICHE_EINZELN = 5;
+
+/** Das Modul, dessen Schreibrecht der Server für eine Übernahme verlangt (`src/uebernahme`). */
+const MODUL: Record<TakeoverReference['reference_type'], ModulKey> = {
+  meldung: 'meldungen',
+  auftrag: 'auftraege',
+  abloesung: 'abloesung',
+  person: 'personen',
+};
+
+interface AlarmPlatzProps {
+  einsatzId: number;
+  einsatz: EinsatzAnzeige | undefined;
+  knopf: RefObject<HTMLElement | null>;
+  licht: Licht;
+  hand: Hand;
+  onNavigate: (pfad: string) => void;
+  onSchliessen: () => void;
+}
+
+/** Das Blatt „Alarme und Eingänge“ im Seitenplatz: Neben ihm wird weiter gearbeitet. */
+export function AlarmPlatz({
+  einsatzId,
+  einsatz,
+  knopf,
+  licht,
+  hand,
+  onNavigate,
+  onSchliessen,
+}: AlarmPlatzProps) {
+  const eingaenge = useEingaenge(einsatzId);
+  return (
+    <RahmenPlatz
+      art="alarme"
+      knopf={knopf}
+      titel="Alarme und Eingänge"
+      licht={licht}
+      hand={hand}
+      onSchliessen={onSchliessen}
+      fuss={
+        eingaenge.neu.length + eingaenge.hinweise.length > 0 && (
+          <>
+            <Taste laeuft={eingaenge.laeuft} onClick={eingaenge.readAll}>
+              Eingänge gelesen
+            </Taste>
+            <span className="ll-alarme-neben">Alarme bleiben</span>
+          </>
+        )
+      }
+    >
+      <Ton />
+      <AlarmListe einsatz={einsatz} />
+      <Eingaenge einsatzId={einsatzId} onNavigate={onNavigate} {...eingaenge} />
+      <StummJeArt />
+      <div>
+        <Verweis ziel={BENACHRICHTIGUNGEN_PFAD}>Einstellen, was sich meldet</Verweis>
+      </div>
+    </RahmenPlatz>
+  );
+}
+
+const BROWSERHINWEISE: Record<DesktopZustand, string> = {
+  erlaubt: 'an',
+  aus: 'aus',
+  blockiert: 'im Browser blockiert',
+  'nicht-verfuegbar': 'nicht verfügbar',
+};
+
+function Ton() {
+  const { ton, desktop } = useAlarmeImRahmen();
+  const { isStumm, status } = ton;
+  const isBereit = !isStumm && status === 'bereit';
+  const isGestoert = isStumm || status === 'blockiert';
+  const wort = isStumm
+    ? 'stumm'
+    : { bereit: 'an', blockiert: 'gesperrt', prueft: 'wird geprüft' }[status];
+  const isBlockiert = desktop.zustand === 'blockiert';
+  return (
+    <div className="ll-alarme-ton">
+      <Stand art={isGestoert ? 'beachten' : 'ruhig'}>Ton {wort}</Stand>
+      <div className="ll-alarme-tasten">
+        {isBereit && (
+          <Taste
+            onClick={() =>
+              void entsperreAlarmTon().then((s) => s === 'bereit' && spieleAlarmTon('alarm'))
+            }
+          >
+            Ton prüfen
+          </Taste>
+        )}
+        <Taste onClick={() => void ton.umschalten()}>
+          {isBereit ? 'Stumm schalten' : 'Ton einschalten'}
+        </Taste>
+      </div>
+      <Stand art={isBlockiert ? 'beachten' : 'ruhig'}>
+        Browserhinweise {BROWSERHINWEISE[desktop.zustand]}
+      </Stand>
+      {desktop.zustand === 'aus' && (
+        <div className="ll-alarme-tasten">
+          <Taste onClick={desktop.aktivieren}>Browserhinweise einschalten</Taste>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Die Reihenfolge steht, solange das Blatt offen ist: Übernimmt jemand oder kommt ein Alarm dazu,
+ * rückt keine Taste weg. Neues kommt unten an.
+ */
+function useFesteReihe(offen: readonly Alarm[]): readonly Alarm[] {
+  const [reihe, setReihe] = useState<readonly string[]>([]);
+  const neue = offen.filter((a) => !reihe.includes(a.id));
+  if (neue.length > 0) setReihe([...reihe, ...neue.map((a) => a.id)]);
+  return reihe.flatMap((id) => offen.find((a) => a.id === id) ?? []);
+}
+
+/** Gleiche Alarme als Gruppe, wenn es mehr als {@link GLEICHE_EINZELN} sind, sonst jeder für sich. */
+function groupAlarme(alarme: readonly Alarm[]): readonly (readonly Alarm[])[] {
+  const jeArt = new Map<string, Alarm[]>();
+  for (const a of alarme) jeArt.set(a.art, [...(jeArt.get(a.art) ?? []), a]);
+  const isViele = (a: Alarm) => jeArt.get(a.art)!.length > GLEICHE_EINZELN;
+  return alarme.flatMap((a) => {
+    if (!isViele(a)) return [[a]];
+    const gruppe = jeArt.get(a.art)!;
+    return gruppe[0] === a ? [gruppe] : [];
+  });
+}
+
+function AlarmListe({ einsatz }: { einsatz: EinsatzAnzeige | undefined }) {
+  const { offen, zahl, zustand, standUm, reload } = useAlarmeImRahmen();
+  const isOhneNetz = useOhneVerbindung();
+  const { zeitKurz } = useAnzeigeKonventionen();
+  const alarme = useFesteReihe(offen);
+  const gruppen = groupAlarme(alarme);
+  const haupt = gruppen.find((g) => g.length === 1 && !g[0].uebernahme)?.[0];
+  const liste = useRef<HTMLElement>(null);
+  const riegel = useBestaetigungsRiegel();
+
+  // Geht ein Eintrag oder eine Taste, rückt die nächste unter den Finger: 400 ms nimmt nichts an.
+  const reihe = alarme.map((a) => [a.id, !!a.uebernahme, !!a.gesehenAt]).join();
+  const gezeigt = useRef(reihe);
+  const gedrueckt = useRef<Element | null>(null);
+  useEffect(() => {
+    if (gezeigt.current !== reihe) riegel.angefragt();
+    gezeigt.current = reihe;
+    // Ging die gedrückte Taste mit, stünde der Fokus sonst auf der Seite.
+    if (!gedrueckt.current || gedrueckt.current.isConnected) return;
+    gedrueckt.current = null;
+    if (document.activeElement === document.body)
+      liste.current?.closest<HTMLElement>('.ll-akte')?.focus({ preventScroll: true });
+  });
+
+  return (
+    <section
+      ref={liste}
+      className="ll-alarme-teil"
+      aria-label="Alarme"
+      onClickCapture={(e) => {
+        if (riegel.gesperrt()) {
+          e.preventDefault();
+          e.stopPropagation();
+        } else gedrueckt.current = (e.target as Element).closest('button');
+      }}
+    >
+      {zahl > 0 && (
+        <h4 className="ll-alarme-titel">
+          {zahl} {zahl === 1 ? 'Alarm' : 'Alarme'} offen
+        </h4>
+      )}
+      {zustand === 'laedt' && <Zustandszeile zustand="laedt" text="Alarme" />}
+      {zustand === 'nichtGeladen' && (
+        <Stoerung text="Alarme nicht abrufbar" isOhneNetz={isOhneNetz} onReload={reload} />
+      )}
+      {zustand === 'alt' && (
+        <Stoerung
+          text={`Stand ${zeitKurz(alsBackendZeit(datenstandAufServeruhr(standUm)))}, nicht aktuell`}
+          isOhneNetz={isOhneNetz}
+          onReload={reload}
+        />
+      )}
+      {zustand === 'aktuell' && zahl === 0 && <p className="ll-alarme-neben">Kein Alarm.</p>}
+      {gruppen.length > 0 && (
+        <ul className="ll-alarme-liste">
+          {gruppen.map((g) =>
+            g.length === 1 ? (
+              <Eintrag key={g[0].id} alarm={g[0]} einsatz={einsatz} isHaupt={g[0] === haupt} />
+            ) : (
+              <li key={g[0].art}>
+                <Klappe titel={g[0].art} zahl={g.length}>
+                  <ul className="ll-alarme-liste">
+                    {g.map((a) => (
+                      <Eintrag key={a.id} alarm={a} einsatz={einsatz} isHaupt={false} />
+                    ))}
+                  </ul>
+                </Klappe>
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+      {zahl > alarme.length && zustand !== 'laedt' && (
+        <p className="ll-alarme-neben">{zahl - alarme.length} weitere stehen hier nicht.</p>
+      )}
+    </section>
+  );
+}
+
+/** Ein unbekannter Stand: gelb, mit dem Weg zum nächsten Versuch, nie als Ruhe. */
+function Stoerung({
+  text,
+  isOhneNetz,
+  onReload,
+}: {
+  text: string;
+  isOhneNetz: boolean;
+  onReload: () => void;
+}) {
+  return (
+    <div className="ll-alarme-stoerung" role="status">
+      <Stand art="beachten">{text}</Stand>
+      {isOhneNetz ? (
+        <span>Neue Alarme kommen erst mit Netz.</span>
+      ) : (
+        <Taste onClick={onReload}>Erneut abrufen</Taste>
+      )}
+    </div>
+  );
+}
+
+/** Warum „Ich übernehme das“ gesperrt ist; `null`, wenn es die Taste hier nicht gibt. */
+function takeSperre(
+  { frei }: Alarm,
+  einsatz: EinsatzAnzeige | undefined,
+  isOhneNetz: boolean,
+): { grund?: string } | null {
+  if (frei.length === 0 || !einsatz) return null;
+  const modul = MODUL[frei[0].reference_type];
+  if (!hatModulrecht(einsatz, modul)) return null;
+  if (einsatz.spiegel) return { grund: spiegelGrund(einsatz.spiegel) };
+  if (!darfImEinsatzSchreiben(einsatz, modul)) return null;
+  return isOhneNetz ? { grund: 'geht nur mit Netz' } : {};
+}
+
+function Eintrag({
+  alarm,
+  einsatz,
+  isHaupt,
+}: {
+  alarm: Alarm;
+  einsatz: EinsatzAnzeige | undefined;
+  isHaupt: boolean;
+}) {
+  const { open, see, take, extend, giveBack } = useAlarmeImRahmen();
+  const isOhneNetz = useOhneVerbindung();
+  const [laeuft, setLaeuft] = useState<string | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const sperre = takeSperre(alarm, einsatz, isOhneNetz);
+  const { uebernahme, gesehenAt } = alarm;
+
+  const run = async (was: string, handlung: () => Promise<void>) => {
+    if (laeuft) return;
+    setLaeuft(was);
+    setFehler(null);
+    await handlung().catch((e: unknown) =>
+      setFehler(fehlerText(e, 'Nicht gespeichert, bitte noch einmal.')),
+    );
+    setLaeuft(null);
+  };
+
+  return (
+    <li className="ll-alarm">
+      <Stand art="handeln" inArbeit={!!uebernahme}>
+        {uebernahme ? (
+          <>
+            {uebernahme.stelle} seit <ZeitAnzeige wert={uebernahme.seit} rolle="kurz" />
+          </>
+        ) : (
+          'Alarm'
+        )}
+      </Stand>
+      <p className="ll-alarm-satz">
+        <AlarmSatz alarm={alarm} />
+      </p>
+      {(gesehenAt || uebernahme) && (
+        <p className="ll-alarme-neben">
+          {gesehenAt && (
+            <>
+              von mir gesehen <ZeitAnzeige wert={gesehenAt} rolle="kurz" />
+            </>
+          )}
+          {gesehenAt && uebernahme && ', '}
+          {uebernahme && (
+            <>
+              übernommen bis <ZeitAnzeige wert={uebernahme.bis} rolle="kurz" />
+            </>
+          )}
+        </p>
+      )}
+      <div className="ll-alarme-tasten">
+        <Taste haupt={isHaupt} onClick={() => open(alarm)}>
+          Öffnen
+        </Taste>
+        {sperre && (
+          <Taste
+            gesperrt={sperre.grund}
+            laeuft={laeuft === 'take'}
+            onClick={() => void run('take', () => take(alarm))}
+          >
+            Ich übernehme das
+          </Taste>
+        )}
+        {!gesehenAt && <Taste onClick={() => see(alarm)}>Gesehen</Taste>}
+      </div>
+      {uebernahme?.meine && (
+        <NochDran
+          laeuft={laeuft}
+          gesperrt={isOhneNetz ? 'geht nur mit Netz' : undefined}
+          onExtend={(minuten) => run(`${minuten}`, () => extend(uebernahme, minuten))}
+          onGiveBack={() => run('back', () => giveBack(uebernahme))}
+        />
+      )}
+      {fehler && (
+        <p className="ll-alarm-fehler" role="alert">
+          {fehler}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function NochDran({
+  laeuft,
+  gesperrt,
+  onExtend,
+  onGiveBack,
+}: {
+  laeuft: string | null;
+  gesperrt: string | undefined;
+  onExtend: (minuten: (typeof NOCH_DRAN_MINUTEN)[number]) => void;
+  onGiveBack: () => void;
+}) {
+  if (gesperrt) return <p className="ll-alarme-neben">Noch dran, Abgeben: {gesperrt}</p>;
+  return (
+    <div className="ll-alarme-tasten">
+      <div className="ll-alarme-tasten" role="group" aria-label="Noch dran">
+        <span aria-hidden="true">Noch dran</span>
+        {NOCH_DRAN_MINUTEN.map((m) => (
+          <Taste key={m} laeuft={laeuft === `${m}`} onClick={() => onExtend(m)}>
+            {m} min
+          </Taste>
+        ))}
+      </div>
+      <Taste laeuft={laeuft === 'back'} onClick={onGiveBack}>
+        Abgeben
+      </Taste>
+    </div>
+  );
+}
+
+/** Der Verlauf ohne das, was oben schon als offener Alarm steht. */
+function useEingaenge(einsatzId: number) {
+  const { offen, hinweise } = useAlarmeImRahmen();
+  const qc = useQueryClient();
+  const { benutzer } = useAuth();
+  const verlauf = useBenachrichtigungVerlauf(einsatzId);
+  const [laeuft, setLaeuft] = useState(false);
+  const [hasFehler, setHasFehler] = useState(false);
+  const vorgemerkt =
+    useVorgemerkteSchreibaktionen(benutzer?.id, einsatzId, 'eingaenge_gelesen').length > 0;
+
+  const alarme = new Set(offen.map((a) => a.id));
+  const alle = verlauf.data?.eintraege ?? [];
+  const eintraege = alle.filter((n) => !alarme.has(`${n.bezug_typ}-${n.bezug_id}`));
+  const isNeu = (n: BenachrichtigungAnzeige) => !n.quittiert_at && n.stufe !== 'still';
+
+  const readAll = () => {
+    hinweise.forEach((h) => (h.gelesen ?? h.ausblenden)());
+    if (!benutzer || alle.length === 0) return;
+    const bis = Math.max(...alle.map((n) => n.id));
+    const queryKey = einsatzKeys.benachrichtigungVerlauf(einsatzId);
+    setLaeuft(true);
+    setHasFehler(false);
+    saveEingaengeGelesenOfflineCapable(benutzer.id, einsatzId, bis)
+      .then(
+        (zustand) => {
+          if (zustand === 'gesendet') return qc.invalidateQueries({ queryKey });
+          qc.setQueryData<BenachrichtigungVerlauf>(queryKey, (alt) =>
+            alt ? markVerlaufGelesen(alt, bis) : alt,
+          );
+        },
+        () => setHasFehler(true),
+      )
+      .finally(() => setLaeuft(false));
+  };
+  return {
+    verlauf,
+    neu: eintraege.filter(isNeu),
+    frueher: eintraege.filter((n) => !isNeu(n)),
+    hinweise,
+    laeuft,
+    hasFehler,
+    vorgemerkt,
+    readAll,
+  };
+}
+
+function Eingaenge({
+  einsatzId,
+  onNavigate,
+  verlauf,
+  neu,
+  frueher,
+  hinweise,
+  hasFehler,
+  vorgemerkt,
+}: ReturnType<typeof useEingaenge> & Pick<AlarmPlatzProps, 'einsatzId' | 'onNavigate'>) {
+  const isOhneNetz = useOhneVerbindung();
+  const quittiere = useQuittiereNachNutzer(einsatzId);
+  const isUnbekannt = isNichtGeladen(verlauf);
+  const isAlt = isOhneNetz || isStandVeraltet(verlauf);
+  const zeile = (n: BenachrichtigungAnzeige) => (
+    <Eingang
+      key={n.id}
+      eingang={n}
+      onOpen={() => {
+        if (!n.quittiert_at) quittiere(n.id);
+        onNavigate(n.pfad);
+      }}
+    />
+  );
+  return (
+    <section className="ll-alarme-teil" aria-label="Eingänge">
+      <h4 className="ll-alarme-titel">Neu</h4>
+      {vorgemerkt && <p className="ll-alarme-neben">Offline vorgemerkt</p>}
+      {hasFehler && (
+        <p className="ll-alarm-fehler" role="alert">
+          Nicht gespeichert, bitte noch einmal.
+        </p>
+      )}
+      {neu.length + hinweise.length > 0 ? (
+        <ul className="ll-alarme-liste" aria-label="Neu">
+          {hinweise.map((h) => (
+            <li key={h.schluessel}>
+              <EingangLink pfad={h.pfad} zeit={h.seit} titel={h.titel} onOpen={h.oeffnen}>
+                {h.beschreibung}
+              </EingangLink>
+            </li>
+          ))}
+          {neu.map(zeile)}
+        </ul>
+      ) : isUnbekannt ? (
+        <div className="ll-alarme-stoerung" role="status">
+          <Stand art="beachten">Eingänge nicht abrufbar</Stand>
+          {!isOhneNetz && <Taste onClick={() => void verlauf.refetch()}>Erneut abrufen</Taste>}
+        </div>
+      ) : !verlauf.data ? (
+        <Zustandszeile zustand="laedt" text="Eingänge" />
+      ) : isAlt ? (
+        <Zustandszeile zustand="alt" text="Eingänge" />
+      ) : (
+        <p className="ll-alarme-neben">Keine neuen Eingänge.</p>
+      )}
+      {frueher.length > 0 && (
+        <Klappe titel="Früher">
+          <ul className="ll-alarme-liste">{frueher.map(zeile)}</ul>
+        </Klappe>
+      )}
+    </section>
+  );
+}
+
+function Eingang({ eingang, onOpen }: { eingang: BenachrichtigungAnzeige; onOpen: () => void }) {
+  const { titel, detail } = useHinweisText(eingang, !eingang.quittiert_at);
+  return (
+    <li>
+      <EingangLink pfad={eingang.pfad} zeit={eingang.erstellt_at} titel={titel} onOpen={onOpen}>
+        {detail}
+      </EingangLink>
+    </li>
+  );
+}
+
+function EingangLink({
+  pfad,
+  zeit,
+  titel,
+  onOpen,
+  children,
+}: {
+  pfad: string;
+  zeit: string;
+  titel: string;
+  onOpen: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <a className="ll-punkt" href={pfad} onClick={(e) => handleLinkKlick(e, onOpen)}>
+      <span className="ll-punkt-text">
+        {titel}
+        {children && <span className="ll-punkt-neben">{children}</span>}
+      </span>
+      <span className="ll-punkt-zahl">
+        <ZeitAnzeige wert={zeit} rolle="kurz" />
+      </span>
+    </a>
+  );
+}
+
+/** Je Art ein Schalter. Er macht nur dieses Gerät leise: Gezählt und gezeigt wird weiter. */
+function StummJeArt() {
+  const stumm = useStummeArten();
+  const { benutzer } = useAuth();
+  return (
+    <Klappe titel="Stumm auf diesem Gerät" zahl={stumm.length}>
+      {EINGANG_ARTEN.map((art) => {
+        const isStumm = stumm.includes(art);
+        return (
+          <button
+            key={art}
+            type="button"
+            role="switch"
+            aria-checked={isStumm}
+            className="ll-punkt"
+            onClick={() => {
+              setzeStumm(art, !isStumm);
+              if (benutzer) void pushKanal().abgleichen(benutzer.id);
+            }}
+          >
+            <span className="ll-punkt-text">{BENACHRICHTIGUNG_ARTEN[art].name}</span>
+            <span className="ll-punkt-zahl">{isStumm ? 'stumm' : 'meldet sich'}</span>
+          </button>
+        );
+      })}
+    </Klappe>
+  );
+}

@@ -82,6 +82,11 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Ein Takt nach der Uhr des Servers, ohne Oberfläche. Bleibt.',
   },
   {
+    pfad: 'components/nurAnsicht',
+    namen: ['spiegelGrund'],
+    grund: 'Ein Wortlaut für „hier gesperrt, dort wird geführt“, ohne Oberfläche. Bleibt.',
+  },
+  {
     pfad: 'pages/einstellungen/HelferAlarmDialog',
     namen: ['default'],
     grund: 'Der Dialog „Helfer alarmieren“, bis die Seite der Helfer neu gebaut ist.',
@@ -100,16 +105,6 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     pfad: 'alarm/AlarmZone',
     namen: ['default'],
     grund: 'Alarmzeile samt Ton und Blinken. Aufgabe 14 ersetzt sie.',
-  },
-  {
-    pfad: 'alarm/EingaengeKnopf',
-    namen: ['default'],
-    grund: 'Die Eingänge im Kopf. Aufgabe 14 ersetzt sie.',
-  },
-  {
-    pfad: 'einsatz/AlarmZentrale',
-    namen: ['default'],
-    grund: 'Die Alarme im Kopf. Aufgabe 14 ersetzt sie.',
   },
   {
     pfad: 'einsatz/EinsatzInhalt',
@@ -141,6 +136,11 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     pfad: 'instanz/IosPushHubBand',
     namen: ['default'],
     grund: 'Band über der Seite. Entfällt mit dem alten Einsatzrahmen, der es auch zeigt.',
+  },
+  {
+    pfad: 'auth/AuthContext',
+    namen: ['useAuth'],
+    grund: 'Wer angemeldet ist, ohne Oberfläche. Bleibt.',
   },
   {
     pfad: 'auth/AnmeldungEndetHinweis',

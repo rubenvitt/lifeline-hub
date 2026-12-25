@@ -1,15 +1,12 @@
 import type { ReactNode } from 'react';
 import type { EinsatzRahmenKern } from '../../einsatz/useEinsatzRahmen';
-import { EinsatzAnzeigeProvider } from '../../anzeige/AnzeigeKonventionenContext';
-import EingaengeKnopf from '../../alarm/EingaengeKnopf';
 import BenutzerMenu from '../../components/BenutzerMenu';
 import CommandPaletteTrigger from '../../components/CommandPaletteTrigger';
 import { KopfGrundProvider } from '../../components/kopfGrund';
 import { SyncAnzeige, Uhr } from '../../components/Kopfleiste';
-import AlarmZentrale from '../../einsatz/AlarmZentrale';
 import { isUebung } from '../../einsatz/einsatzart';
-import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { IconChevronRunter, IconMond, IconSonne } from '../../icons';
+import { AlarmZeichen } from './AlarmZeichen';
 import type { BlattArt } from './Blatt';
 import { BlattKnopf } from './BlattKnopf';
 import { EinsatzMarke } from './EinsatzMarke';
@@ -49,7 +46,7 @@ export function Kopf({
   onBlatt,
   children,
 }: KopfProps) {
-  const { einsatz, freigaben, ungelesen } = kern;
+  const { einsatz } = kern;
   const name = einsatz ? nameNebenMarke(einsatz) : '…';
   const schnitt = name.length > LANGER_NAME ? name.length - NAME_ENDE : name.length;
 
@@ -81,22 +78,12 @@ export function Kopf({
             <CommandPaletteTrigger />
           </div>
         )}
+        <AlarmZeichen einsatzId={einsatzId} isOffen={offen === 'alarme'} onBlatt={onBlatt} />
         <div className="ll-kopf-alt">
-          <EingaengeKnopf einsatzId={einsatzId} />
-          <EinsatzAnzeigeProvider einsatzId={einsatzId}>
-            <AlarmZentrale
-              einsatzId={einsatzId}
-              darfSichten={darfImEinsatzSchreiben(einsatz, 'meldungen')}
-              eingaengeUngelesen={ungelesen}
-              modulFreigaben={freigaben}
-            />
-          </EinsatzAnzeigeProvider>
           <SyncAnzeige liveErwartet kompakt={isHandy} />
-          <EinsatzAnzeigeProvider einsatzId={einsatzId}>
-            <div className="ll-kopf-uhr">
-              <Uhr zelle={{ padding: 0 }} trenner="keiner" />
-            </div>
-          </EinsatzAnzeigeProvider>
+          <div className="ll-kopf-uhr">
+            <Uhr zelle={{ padding: 0 }} trenner="keiner" />
+          </div>
         </div>
         {!isHandy && (
           <>

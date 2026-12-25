@@ -1,0 +1,31 @@
+/* Alarme und Eingänge im Kopf. Rot gefüllt: Mindestens einen Alarm hat niemand. Rot umrandet: Jeden
+   hat jemand (Regel 20). Die Breite trägt schon zwei Ziffern, damit eine Zahl nichts verrückt. */
+.ll-alarmzeichen {
+  flex: none;
+  min-width: max(var(--ll-ziel), 3.4em);
+}
+
+.ll-kopf-taste.ll-alarmzeichen[data-stand='offen'] {
+  background: var(--ll-rotf);
+  color: var(--ll-aufrot);
+}
+
+.ll-kopf-taste.ll-alarmzeichen[data-stand='uebernommen'] {
+  box-shadow: inset 0 0 0 2px var(--ll-rot);
+  color: var(--ll-rottext);
+}
+
+.ll-kopf-taste.ll-alarmzeichen[data-stand='unbekannt'] {
+  color: var(--ll-gelbtext);
+}
+
+.ll-alarmzeichen-wort {
+  display: none;
+}
+
+/* Erst wo neben den Bereichen genug Platz ist, steht das Wort. */
+@media (min-width: 1800px) {
+  .ll-alarmzeichen-wort {
+    display: inline;
+  }
+}

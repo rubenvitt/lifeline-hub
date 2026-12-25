@@ -49,6 +49,9 @@ async function abfragenDesRahmens(rahmen: 'alt' | 'neu', over: Partial<EinsatzAn
     http.get('/api/incidents/7/module-counts', () => HttpResponse.json({})),
     http.get('/api/incidents/7/settings', () => HttpResponse.json({})),
     http.get('/api/incidents/7/weather', () => new HttpResponse(null, { status: 500 })),
+    http.get('/api/incidents/7/alarms', () =>
+      HttpResponse.json({ entries: [], total: 0, unseen: 0 }),
+    ),
     http.get('/api/incidents/7/*', () => HttpResponse.json([])),
   );
   const { client } = renderMitProviders(

@@ -1,0 +1,504 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  BenachrichtigungAnzeige,
+  EinsatzAnzeige,
+  OpenAlarm,
+  UebernahmeAnzeige,
+} from '../../api/types';
+import { istStumm, setzeStumm } from '../../alarm/eingaengeStumm';
+import { oeffneEingaenge } from '../../alarm/eingaenge';
+import { alsBackendZeit } from '../../anzeige/zeitEingabe';
+import { queueLeerenFuerTests } from '../../offline/queue';
+import { serverJetzt } from '../../offline/serveruhr';
+import { CommandPaletteProvider } from '../../command-palette/CommandPaletteProvider';
+import { FakeEventSource } from '../../test/eventSource';
+import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fixtures';
+import { rechteFuer } from '../../test/rechte';
+import { meHandler, server } from '../../test/server';
+import { renderMitProviders, setzeOnline } from '../../test/utils';
+import { setzeViewportBreite } from '../../test/viewport';
+import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
+import Rahmen from './Rahmen';
+
+vi.mock('../../einsatz/useModulZaehler', async (original) => ({
+  ...(await original<typeof import('../../einsatz/useModulZaehler')>()),
+  useModulZaehler: () => ({}),
+}));
+vi.mock('../../hilfe/HilfeSeitenleisteProvider', () => ({
+  useHilfeSeitenleiste: () => ({ oeffneHilfe: vi.fn(), offen: false }),
+}));
+vi.mock('../schrift', () => ({ loadLebenslinieSchrift: () => Promise.resolve() }));
+const spieleAlarmTon = vi.hoisted(() => vi.fn());
+vi.mock('../../alarm/alarmTon', async (original) => ({
+  ...(await original<typeof import('../../alarm/alarmTon')>()),
+  alarmTonStatus: () => 'bereit',
+  pruefeAlarmTonBereitschaft: async () => 'bereit',
+  entsperreAlarmTon: async () => 'bereit',
+  spieleAlarmTon,
+}));
+
+const zeit = (minuten: number) => alsBackendZeit(serverJetzt().add(minuten, 'minute'));
+/** Wie die Oberfläche es zeigt: `1902`. */
+const gezeigt = (minuten: number) => serverJetzt().add(minuten, 'minute').local().format('HHmm');
+
+function benachrichtigung(rest: Partial<BenachrichtigungAnzeige>): BenachrichtigungAnzeige {
+  return {
+    id: 1,
+    einsatz_id: 7,
+    art: 'auftrag_ueberfaellig',
+    stufe: 'alarm',
+    bezug_typ: 'auftrag',
+    bezug_id: 10,
+    erstellt_at: zeit(-5),
+    titel: 'Auftrag überfällig',
+    detail: 'Auftrag #10',
+    pfad: '/einsaetze/7/auftraege/10',
+    ...rest,
+  };
+}
+const alarm = (id: number, rest: Partial<BenachrichtigungAnzeige> = {}): OpenAlarm => ({
+  notification: benachrichtigung({
+    id,
+    bezug_id: id * 10,
+    detail: `Auftrag #${id * 10}`,
+    pfad: `/einsaetze/7/auftraege/${id * 10}`,
+    erstellt_at: zeit(-10 + id),
+    ...rest,
+  }),
+  older_unseen_ids: [],
+  takeover_references: [{ reference_type: 'auftrag', reference_id: id * 10 }],
+});
+const uebernahme = (rest: Partial<UebernahmeAnzeige> = {}): UebernahmeAnzeige => ({
+  id: 5,
+  reference_type: 'auftrag',
+  reference_id: 10,
+  role: 'S3',
+  user_name: 'Kim',
+  since: zeit(-2),
+  until: zeit(13),
+  mine: false,
+  ...rest,
+});
+
+let einsatz: EinsatzAnzeige;
+let alarme: OpenAlarm[];
+let uebernahmen: UebernahmeAnzeige[];
+let verlauf: BenachrichtigungAnzeige[];
+let quittiert: number[];
+
+beforeEach(async () => {
+  await queueLeerenFuerTests();
+  localStorage.clear();
+  sessionStorage.clear();
+  spieleAlarmTon.mockClear();
+  FakeEventSource.zuruecksetzen();
+  vi.stubGlobal('EventSource', FakeEventSource);
+  einsatz = einsatzFixture({ id: 7, bezeichnung: 'Starkregen Nord 12', einsatzart: 'uebung' });
+  alarme = [];
+  uebernahmen = [];
+  verlauf = [];
+  quittiert = [];
+  const quittiere = (ids: number[]) => {
+    quittiert.push(...ids);
+    alarme = alarme.map((a) =>
+      ids.includes(a.notification.id)
+        ? { ...a, notification: { ...a.notification, quittiert_at: zeit(0) } }
+        : a,
+    );
+    verlauf = verlauf.map((n) => (ids.includes(n.id) ? { ...n, quittiert_at: zeit(0) } : n));
+  };
+  server.use(
+    meHandler(benutzerFixture({ id: 31 })),
+    http.get('/api/incidents', () => HttpResponse.json([einsatz])),
+    http.get('/api/incidents/7', () => HttpResponse.json(einsatz)),
+    http.get('/api/incidents/7/module-access', () => HttpResponse.json(freigabenFixture())),
+    http.get('/api/incidents/7/settings', () => HttpResponse.json({})),
+    http.get('/api/incidents/7/orders/:id', () => new HttpResponse(null, { status: 404 })),
+    http.get('/api/incidents/7/alarms', () =>
+      HttpResponse.json({
+        entries: alarme,
+        total: alarme.length,
+        unseen: alarme.filter((a) => !a.notification.quittiert_at).length,
+      }),
+    ),
+    http.get('/api/incidents/7/takeovers', () => HttpResponse.json(uebernahmen)),
+    http.get('/api/incidents/7/notifications', () =>
+      HttpResponse.json({
+        eintraege: verlauf,
+        ungelesen: verlauf.filter((n) => n.stufe === 'hinweis' && !n.quittiert_at).length,
+      }),
+    ),
+    http.post('/api/incidents/7/notifications/read', () => {
+      quittiere(verlauf.filter((n) => n.stufe === 'hinweis').map((n) => n.id));
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post('/api/notifications/:id/acknowledge', ({ params }) => {
+      quittiere([Number(params.id)]);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+});
+afterEach(() => setzeOnline(true));
+
+function Ort() {
+  const { pathname } = useLocation();
+  return <div data-testid="ort">{pathname}</div>;
+}
+async function renderRahmen(breite = 1440) {
+  setzeViewportBreite(breite);
+  const ergebnis = renderMitProviders(
+    <ThemeModeProvider>
+      <CommandPaletteProvider>
+        <Routes>
+          <Route path="/einsaetze/:id" element={<Rahmen einsatzId={7} />}>
+            <Route path="*" element={<Ort />} />
+          </Route>
+        </Routes>
+      </CommandPaletteProvider>
+    </ThemeModeProvider>,
+    { route: '/einsaetze/7/etb' },
+  );
+  await screen.findByTestId('ort');
+  return ergebnis;
+}
+
+const zeichen = () => screen.getByRole('button', { name: /^Alarme/ });
+const blatt = () => screen.queryByRole('complementary', { name: 'Alarme und Eingänge' });
+async function openBlatt() {
+  await userEvent.click(zeichen());
+  return within(blatt()!);
+}
+/** Der Eintrag eines Alarms im Blatt. */
+const eintrag = async (text: string | RegExp) =>
+  within((await within(blatt()!).findByText(text)).closest('li')!);
+
+describe('Zeichen im Kopf', () => {
+  it('zählt alle offenen und bleibt gefüllt, auch wenn alle gesehen sind', async () => {
+    alarme = [alarm(1), alarm(2, { quittiert_at: zeit(-1) })];
+    await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, 2 offen'));
+    expect(zeichen()).toHaveTextContent('2');
+    expect(zeichen()).toHaveAttribute('data-stand', 'offen');
+  });
+
+  it('ist umrandet, wenn jeder Alarm jemanden hat', async () => {
+    alarme = [alarm(1)];
+    uebernahmen = [uebernahme()];
+    await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAttribute('data-stand', 'uebernommen'));
+    expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen, übernommen');
+  });
+
+  it('ohne Alarm steht nur das Zeichen', async () => {
+    await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen'));
+    expect(zeichen().textContent).not.toMatch(/\d|—|\?/);
+  });
+
+  it('nicht abrufbar und ohne Netz sagt es nie „keiner“', async () => {
+    server.use(
+      http.get('/api/incidents/7/alarms', () => HttpResponse.json({ error: 'x' }, { status: 500 })),
+    );
+    await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, nicht abrufbar'));
+    expect(zeichen()).toHaveTextContent('?');
+  });
+
+  it('ohne Netz ist auch ein leerer Stand keine Ruhe', async () => {
+    await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen'));
+    act(() => setzeOnline(false));
+    expect(zeichen()).toHaveAccessibleName('Alarme, Stand nicht aktuell');
+    expect(zeichen()).toHaveTextContent('?');
+  });
+
+  it('nennt einen stummen Ton und die Eingänge mit ihrer Zahl', async () => {
+    localStorage.setItem('lfh:alarm:mute', '1');
+    verlauf = [
+      benachrichtigung({ id: 3, stufe: 'hinweis', art: 'meldung', titel: 'Neue Meldung' }),
+    ];
+    await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen, Ton stumm'));
+    const eingaenge = await screen.findByRole('button', { name: 'Eingänge, 1 ungelesen' });
+    await userEvent.click(eingaenge);
+    expect(blatt()).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(eingaenge).toHaveFocus();
+  });
+});
+
+describe('Blatt „Alarme und Eingänge“', () => {
+  it('stellt voran, was niemand hat, mit der einen gefüllten Taste', async () => {
+    alarme = [alarm(1), alarm(2)];
+    uebernahmen = [uebernahme()];
+    await renderRahmen();
+    const b = await openBlatt();
+    const [erster, zweiter] = await b.findAllByRole('listitem');
+    await waitFor(() => expect(erster).toHaveTextContent('#20'));
+    expect(within(erster).getByRole('button', { name: 'Öffnen' })).toHaveClass('ll-taste-haupt');
+    expect(zweiter).toHaveTextContent(`S3 seit ${gezeigt(-2)}`);
+    expect(within(zweiter).queryByRole('button', { name: 'Ich übernehme das' })).toBeNull();
+    expect(blatt()!.querySelectorAll('.ll-taste-haupt')).toHaveLength(1);
+  });
+
+  it('„Öffnen“ gilt als gesehen, führt zur Sache und schließt das Blatt', async () => {
+    alarme = [alarm(1)];
+    await renderRahmen();
+    await openBlatt();
+    await userEvent.click((await eintrag(/#10/)).getByRole('button', { name: 'Öffnen' }));
+    expect(screen.getByTestId('ort')).toHaveTextContent('/einsaetze/7/auftraege/10');
+    expect(blatt()).toBeNull();
+    await waitFor(() => expect(quittiert).toEqual([1]));
+  });
+
+  it('„Gesehen“ lässt den Alarm stehen und sagt, wann es war', async () => {
+    alarme = [alarm(1)];
+    await renderRahmen();
+    await openBlatt();
+    await userEvent.click((await eintrag(/#10/)).getByRole('button', { name: 'Gesehen' }));
+    const e = await eintrag(/#10/);
+    await waitFor(() => expect(e.getByText(/von mir gesehen \d{4}/)).toBeInTheDocument());
+    expect(zeichen()).toHaveAttribute('data-stand', 'offen');
+  });
+
+  it('verliert „Übernehmen“ gegen einen anderen, stehen dessen Stelle und Zeit da', async () => {
+    alarme = [alarm(1)];
+    server.use(
+      http.post('/api/incidents/7/takeovers', () => {
+        uebernahmen = [uebernahme()];
+        return HttpResponse.json(
+          { error: `S3 hat das schon übernommen, seit ${gezeigt(-2)}` },
+          { status: 409 },
+        );
+      }),
+    );
+    await renderRahmen();
+    await openBlatt();
+    const e = await eintrag(/#10/);
+    await userEvent.click(e.getByRole('button', { name: 'Ich übernehme das' }));
+    expect(await e.findByRole('alert')).toHaveTextContent('S3 hat das schon übernommen, seit');
+    expect(await e.findByText(`S3 seit ${gezeigt(-2)}`)).toBeInTheDocument();
+    expect(e.queryByRole('button', { name: 'Ich übernehme das' })).toBeNull();
+  });
+
+  it('eine eigene Übernahme bietet „Noch dran“ 15, 30, 60 und „Abgeben“', async () => {
+    const verlaengert: number[] = [];
+    alarme = [alarm(1)];
+    uebernahmen = [uebernahme({ mine: true, role: 'S1' })];
+    server.use(
+      http.post('/api/incidents/7/takeovers/5/extend', async ({ request }) => {
+        verlaengert.push(((await request.json()) as { minutes: number }).minutes);
+        uebernahmen = [uebernahme({ mine: true, role: 'S1', until: zeit(30) })];
+        return HttpResponse.json(uebernahmen[0]);
+      }),
+      http.post('/api/incidents/7/takeovers/5/return', () => {
+        uebernahmen = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderRahmen();
+    await openBlatt();
+    const e = await eintrag(/#10/);
+    const dran = await e.findByRole('group', { name: 'Noch dran' });
+    expect(
+      within(dran)
+        .getAllByRole('button')
+        .map((k) => k.textContent),
+    ).toEqual(['15 min', '30 min', '60 min']);
+    await userEvent.click(within(dran).getByRole('button', { name: '30 min' }));
+    await waitFor(() => expect(verlaengert).toEqual([30]));
+    expect(await e.findByText(new RegExp(`bis ${gezeigt(30)}`))).toBeInTheDocument();
+    await userEvent.click(e.getByRole('button', { name: 'Abgeben' }));
+    expect(await e.findByRole('button', { name: 'Ich übernehme das' })).toBeInTheDocument();
+    expect(zeichen()).toHaveAttribute('data-stand', 'offen');
+  });
+
+  it('ohne Netz ist „Übernehmen“ gesperrt und nennt den Grund, „Gesehen“ geht', async () => {
+    alarme = [alarm(1)];
+    await renderRahmen();
+    await openBlatt();
+    const e = await eintrag(/#10/);
+    act(() => setzeOnline(false));
+    expect(e.getByRole('button', { name: 'Ich übernehme das' })).toHaveAccessibleDescription(
+      'geht nur mit Netz',
+    );
+    expect(within(blatt()!).getByText('Neue Alarme kommen erst mit Netz.')).toBeInTheDocument();
+    await userEvent.click(e.getByRole('button', { name: 'Gesehen' }));
+    expect(await e.findByText(/von mir gesehen/)).toBeInTheDocument();
+    expect(quittiert).toEqual([]);
+  });
+
+  it('am Spiegel nennt „Übernehmen“ die führende Stelle, ohne Schreibrecht fehlt es', async () => {
+    alarme = [alarm(1)];
+    einsatz = {
+      ...einsatz,
+      spiegel: {
+        gegenstelle: 'ELW 1 Musterstadt',
+        letzter_abgleich_at: zeit(0),
+        beendet: false,
+        antraege_ausstehend: 0,
+        antraege_abgelehnt: 0,
+        bruchstelle: 0,
+      },
+    };
+    server.use(http.get('/api/incidents/7/requests', () => HttpResponse.json([])));
+    const { unmount } = await renderRahmen();
+    await openBlatt();
+    expect(
+      (await eintrag(/#10/)).getByRole('button', { name: 'Ich übernehme das' }),
+    ).toHaveAccessibleDescription('Spiegel von ELW 1 Musterstadt');
+    unmount();
+    einsatz = { ...einsatz, spiegel: null, meine_rechte: rechteFuer('beobachter') };
+    await renderRahmen();
+    await openBlatt();
+    const e = await eintrag(/#10/);
+    expect(e.queryByRole('button', { name: 'Ich übernehme das' })).toBeNull();
+    expect(e.getByRole('button', { name: 'Gesehen' })).toBeInTheDocument();
+  });
+
+  it('ein Unwetter lässt sich nicht übernehmen, mit „Gesehen“ ist es weg', async () => {
+    await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, keiner offen'));
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('lfh:unwetter-alarm', { detail: { titel: 'Unwetterwarnung: Orkan' } }),
+      );
+    });
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen'));
+    await openBlatt();
+    const e = await eintrag(/Unwetterwarnung: Orkan/);
+    expect(e.queryByRole('button', { name: 'Ich übernehme das' })).toBeNull();
+    await userEvent.click(e.getByRole('button', { name: 'Gesehen' }));
+    await waitFor(() => expect(within(blatt()!).getByText('Kein Alarm.')).toBeInTheDocument());
+    // Der Fokus geht nicht mit dem Eintrag verloren.
+    expect(blatt()).toHaveFocus();
+  });
+
+  it('sechs gleiche Alarme stehen in einer Zeile mit Zahl, gesehen wird einzeln', async () => {
+    alarme = [
+      ...[1, 2, 3, 4, 5, 6].map((id) => alarm(id)),
+      alarm(9, { titel: 'Sofortmeldung', bezug_typ: 'meldung', detail: 'Meldung #90' }),
+    ];
+    await renderRahmen();
+    const b = await openBlatt();
+    const klappe = (await b.findByText('Auftrag überfällig')).closest('details')!;
+    expect(klappe.querySelector('summary')).toHaveTextContent('Auftrag überfällig 6');
+    expect(klappe).not.toHaveAttribute('open');
+    expect(within(klappe).getAllByRole('button', { name: 'Gesehen', hidden: true })).toHaveLength(
+      6,
+    );
+    // Die gefüllte Taste ist sichtbar, nicht zugeklappt.
+    expect(blatt()!.querySelector('.ll-taste-haupt')!.closest('details')).toBeNull();
+  });
+
+  it('kommt ein Alarm dazu, bleiben die Tasten am Ort', async () => {
+    alarme = [alarm(2)];
+    await renderRahmen();
+    const b = await openBlatt();
+    await eintrag(/#20/);
+    alarme = [alarm(1), alarm(2)];
+    act(() => void window.dispatchEvent(new Event('lfh:benachrichtigungen-nachreichen')));
+    await waitFor(() => expect(b.getAllByRole('listitem')).toHaveLength(2));
+    expect(b.getAllByRole('listitem')[0]).toHaveTextContent('#20');
+  });
+
+  it('nicht abrufbar heißt es so, mit „Erneut abrufen“, nie „Kein Alarm“', async () => {
+    let status = 500;
+    server.use(
+      http.get('/api/incidents/7/alarms', () =>
+        status === 500
+          ? HttpResponse.json({ error: 'x' }, { status })
+          : HttpResponse.json({ entries: [], total: 0, unseen: 0 }),
+      ),
+    );
+    await renderRahmen();
+    const b = await openBlatt();
+    expect(await b.findByText('Alarme nicht abrufbar')).toBeInTheDocument();
+    expect(b.queryByText(/Kein Alarm/)).toBeNull();
+    status = 200;
+    await userEvent.click(b.getByRole('button', { name: 'Erneut abrufen' }));
+    expect(await b.findByText('Kein Alarm.')).toBeInTheDocument();
+    expect(b.getByText('Keine neuen Eingänge.')).toBeInTheDocument();
+  });
+
+  it('Neu und Früher: ein offener Alarm steht nicht doppelt, „Eingänge gelesen“ lässt ihn stehen', async () => {
+    alarme = [alarm(1)];
+    verlauf = [
+      alarme[0].notification,
+      benachrichtigung({ id: 3, stufe: 'hinweis', bezug_id: 30, titel: 'Neuer Auftrag' }),
+      benachrichtigung({
+        id: 2,
+        stufe: 'hinweis',
+        bezug_id: 40,
+        titel: 'Neuer Befehl',
+        quittiert_at: zeit(-3),
+      }),
+    ];
+    await renderRahmen();
+    const b = await openBlatt();
+    const neu = await b.findByRole('list', { name: 'Neu' });
+    expect(within(neu).getAllByRole('listitem')).toHaveLength(1);
+    expect(b.getByText('Früher').closest('details')).toHaveTextContent('Neuer Befehl');
+    expect(b.getByText('Alarme bleiben')).toBeInTheDocument();
+    await userEvent.click(b.getByRole('button', { name: 'Eingänge gelesen' }));
+    expect(await b.findByText('Keine neuen Eingänge.')).toBeInTheDocument();
+    expect(b.queryByRole('button', { name: 'Eingänge gelesen' })).toBeNull();
+    expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen');
+  });
+
+  it('ein Eingang führt zu seiner Sache und ist gelesen', async () => {
+    verlauf = [
+      benachrichtigung({
+        id: 3,
+        stufe: 'hinweis',
+        art: 'lagebericht',
+        titel: 'Neuer Lagebericht',
+        pfad: '/einsaetze/7/lageberichte/4',
+      }),
+    ];
+    await renderRahmen();
+    const b = await openBlatt();
+    await userEvent.click(await b.findByRole('link', { name: /Neuer Lagebericht/ }));
+    expect(screen.getByTestId('ort')).toHaveTextContent('/einsaetze/7/lageberichte/4');
+    expect(blatt()).toBeNull();
+    await waitFor(() => expect(quittiert).toEqual([3]));
+  });
+
+  it('Ton: prüfen, stumm, wieder an; Browserhinweise, Stumm je Art und Einstellungen', async () => {
+    await renderRahmen();
+    const b = await openBlatt();
+    expect(await b.findByText('Ton an')).toBeInTheDocument();
+    await userEvent.click(b.getByRole('button', { name: 'Ton prüfen' }));
+    await waitFor(() => expect(spieleAlarmTon).toHaveBeenCalledWith('alarm'));
+    await userEvent.click(b.getByRole('button', { name: 'Stumm schalten' }));
+    expect(await b.findByText('Ton stumm')).toBeInTheDocument();
+    expect(b.queryByRole('button', { name: 'Ton prüfen' })).toBeNull();
+    await userEvent.click(b.getByRole('button', { name: 'Ton einschalten' }));
+    expect(await b.findByText('Ton an')).toBeInTheDocument();
+    expect(b.getByText('Browserhinweise nicht verfügbar')).toBeInTheDocument();
+    expect(b.getByRole('link', { name: 'Einstellen, was sich meldet' })).toHaveAttribute(
+      'href',
+      '/benachrichtigungen',
+    );
+    setzeStumm('meldung', false);
+    fireEvent.click(b.getByText('Stumm auf diesem Gerät'));
+    const schalter = b.getByRole('switch', { name: /^Neue Meldung/ });
+    expect(schalter).not.toBeChecked();
+    await userEvent.click(schalter);
+    expect(schalter).toBeChecked();
+    expect(istStumm('meldung')).toBe(true);
+  });
+
+  it('die Meldung des Betriebssystems für mehrere Eingänge öffnet das Blatt', async () => {
+    await renderRahmen();
+    act(() => oeffneEingaenge(7));
+    expect(blatt()).toBeInTheDocument();
+    // Ein zweites Mal klappt es nicht zu.
+    act(() => oeffneEingaenge(7));
+    expect(blatt()).toBeInTheDocument();
+  });
+});
