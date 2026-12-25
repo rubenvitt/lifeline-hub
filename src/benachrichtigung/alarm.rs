@@ -16,7 +16,9 @@ use super::repo::{self, Zeile};
 use super::{BenachrichtigungArt, BenachrichtigungBezugTyp, TakeoverReference};
 use crate::einsatz::Einsatz;
 use crate::error::AppError;
+use crate::instanz::signatur::UHR_TOLERANZ_S;
 use crate::uebernahme::UebernahmeBezugTyp;
+use chrono::{Duration, Utc};
 use sqlx::{SqliteConnection, SqlitePool};
 
 /// Die Bezüge, unter denen sich der Alarm einer Sache meldet, die sich übernehmen lässt.
@@ -56,6 +58,10 @@ pub fn ends_when_seen(art: BenachrichtigungArt, einsatz: &Einsatz) -> bool {
 /// Schreibweg ein, und den gibt es dort nicht. Die Sache selbst kommt aber mit dem Abgleich, auch
 /// ihre Bestätigung. Geschrieben wird nichts: Hinkt der Stand hinter dem Alarm her, steht dieser mit
 /// der nächsten Lieferung wieder da. Ein Einsatz, der hier geführt wird, ist nie „vorbei“.
+///
+/// Gerufen hat die Uhr des Führers. Geht die eigene nach, liegt die Frist hier noch vorn, obwohl er
+/// zu Recht ruft: Als fällig gilt deshalb auch, was es binnen [`UHR_TOLERANZ_S`] wird, der größten
+/// Abweichung, mit der die Kopplung noch arbeitet. Erst eine weiter verschobene Frist beendet ihn.
 pub(crate) async fn is_vorbei_am_spiegel(
     pool: &SqlitePool,
     einsatz: &Einsatz,
@@ -73,9 +79,9 @@ pub(crate) async fn is_vorbei_am_spiegel(
     let Some(bezug) = bezuege.first() else {
         return Ok(false);
     };
-    let jetzt = crate::zeit::jetzt();
+    let bis = crate::zeit::formatiere_utc(Utc::now() + Duration::seconds(UHR_TOLERANZ_S));
     let mut conn = pool.acquire().await?;
-    Ok(!has_ursache_tx(&mut conn, bezug.reference_type, bezug_id, &jetzt).await?)
+    Ok(!has_ursache_tx(&mut conn, bezug.reference_type, bezug_id, &bis).await?)
 }
 
 /// Ob die Sache noch einen Alarm begründet; das weiß ihr Fachmodul.

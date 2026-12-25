@@ -986,8 +986,34 @@ async fn am_spiegel_endet_ein_alarm_mit_der_gelieferten_ursache() {
     }
 }
 
+/// Die Uhr des Spiegels darf nachgehen (`UHR_TOLERANZ_S`): Der Führer hat bei Fälligkeit gerufen,
+/// hier liegt sie noch 2 min vorn, und der Alarm steht trotzdem da. Eine verschobene Frist beendet
+/// ihn.
+#[tokio::test]
+async fn am_spiegel_mit_nachgehender_uhr_bleibt_ein_eben_gerufener_alarm() {
+    let w = welt().await;
+    let a = w.auftrag_mit_frist("annika", &["s2"]).await["id"]
+        .as_i64()
+        .unwrap();
+    let s = schicht(&w).await;
+    w.gesehener_alarm("auftrag_ueberfaellig", "auftrag", a)
+        .await;
+    w.gesehener_alarm("abloesung_faellig", "abloesung", s).await;
+    w.zum_spiegel().await;
+    for (minuten, offen) in [(2, 2), (30, 0)] {
+        let frist = db(Utc::now() + Duration::minutes(minuten));
+        w.am_spiegel(&format!(
+            "UPDATE auftrag SET frist_at = '{frist}' WHERE id = {a}; \
+             UPDATE einsatz_abloesung SET faellig_at = '{frist}' WHERE id = {s}"
+        ))
+        .await;
+        let v = w.offene_alarme("bertram").await;
+        assert_eq!(v["total"], offen, "in {minuten} min fällig: {v}");
+    }
+}
+
 /// Ist der Abgleich beendet, kommt kein Stand mehr und mit ihm kein Ende: Dort endet jeder Alarm
-/// mit „Gesehen“.
+/// mit „Gesehen“, bis er wieder angehängt ist.
 #[tokio::test]
 async fn am_spiegel_ohne_abgleich_endet_jeder_alarm_mit_gesehen() {
     let w = welt().await;
@@ -1006,6 +1032,13 @@ async fn am_spiegel_ohne_abgleich_endet_jeder_alarm_mit_gesehen() {
         .await
         .unwrap();
     assert_eq!(w.offene_alarme("bertram").await["total"], 0);
+
+    // Wieder angehängt zählt wieder der gelieferte Stand: Die Meldung ist noch unbestätigt.
+    w.am_spiegel("UPDATE einsatz_spiegel SET beendet_at = NULL")
+        .await;
+    let v = w.offene_alarme("bertram").await;
+    assert_eq!((&v["total"], &v["unseen"]), (&json!(1), &json!(0)), "{v}");
+    assert_eq!(v["entries"][0]["ends_when_seen"], false, "{v}");
 }
 
 /// Eine fremde Organisation bekommt keinen Alarm zu sehen, auch nicht mit einer eigenen Zeile.
