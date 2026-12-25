@@ -13,7 +13,7 @@ import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fi
 import { server } from '../../test/server';
 import { rechteFuer } from '../../test/rechte';
 import { renderMitProviders } from '../../test/utils';
-import { setzeViewportBreite } from '../../test/viewport';
+import { setzeViewportBreite, setzeViewportHoehe } from '../../test/viewport';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import Rahmen from './Rahmen';
 import { useSeite } from './SeiteContext';
@@ -147,9 +147,17 @@ describe('Kopf', () => {
     setzeViewportBreite(breite);
     await renderRahmen();
     expect(kopf().contains(bereiche())).toBe(imKopf);
-    expect(document.querySelector('.ll-rahmen-unten') === null).toBe(imKopf);
-    // Klebende Füße alter Seiten stehen auf der Leiste.
-    expect(document.documentElement.style.getPropertyValue(RAHMEN_UNTEN_VAR) !== '').toBe(!imKopf);
+    expect(document.querySelector('.ll-rahmen-unten')!.contains(bereiche())).toBe(!imKopf);
+    // Klebende Füße alter Seiten stehen auf der Leiste, auch auf der Zeitlinie allein.
+    expect(document.documentElement.style.getPropertyValue(RAHMEN_UNTEN_VAR)).not.toBe('');
+  });
+
+  it('am Rechner ohne Zeitlinie klebt unten nichts', async () => {
+    setzeViewportBreite(1366);
+    setzeViewportHoehe(499);
+    await renderRahmen();
+    expect(document.querySelector('.ll-rahmen-unten')).toBeNull();
+    expect(document.documentElement.style.getPropertyValue(RAHMEN_UNTEN_VAR)).toBe('');
   });
 });
 

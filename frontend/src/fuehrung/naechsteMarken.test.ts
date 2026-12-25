@@ -303,6 +303,9 @@ describe('Nächste Marken', () => {
     const r = naechsteMarken(viele, [], null, JETZT);
     expect(r.marken).toHaveLength(6);
     expect(r.weitere).toBe(2);
+    const alle = naechsteMarken(viele, [], null, JETZT, [], [], [], [], { max: Infinity });
+    expect(alle.marken).toHaveLength(8);
+    expect(alle.weitere).toBe(0);
   });
 });
 

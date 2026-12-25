@@ -236,7 +236,10 @@ describe('Wahl des Einsatzrahmens', () => {
     );
     renderWahl();
     await waitFor(() => expect(neu()).not.toBeNull());
-    expect(await screen.findByText(/nicht freigegeben|gesperrt/i)).toBeInTheDocument();
+    // Im Inhalt: Auch die Zeitlinie sagt, dass sie die Einträge nicht zeigen darf.
+    expect(
+      await within(screen.getByRole('main')).findByText(/nicht freigegeben|gesperrt/i),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('seite')).toBeNull();
   });
 

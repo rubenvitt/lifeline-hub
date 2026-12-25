@@ -25,6 +25,8 @@ interface NaechsteMarkenOptions {
   jetzt: number;
   /** `FRAME_QUERY`, wenn der Rahmen fragt und nicht eine Seite. */
   extra?: typeof FRAME_QUERY;
+  /** Wie viele Marken höchstens; ohne Angabe so viele, wie das Seitenfeld trägt. */
+  max?: number;
 }
 
 /**
@@ -38,6 +40,7 @@ export function useNaechsteMarken({
   naechsteLagebesprechung,
   jetzt,
   extra,
+  max,
 }: NaechsteMarkenOptions) {
   const isAuftraegeFrei = istKeyFreigegeben('auftraege', freigaben);
   const isErinnerungenFrei = istKeyFreigegeben('erinnerungen', freigaben);
@@ -95,7 +98,7 @@ export function useNaechsteMarken({
         abloesungsListe ?? [],
         unwetterLage(warnungen, jetzt)?.angekuendigt ?? [],
         programm.data ?? [],
-        { meldungenFrei: isMeldungenFrei },
+        { meldungenFrei: isMeldungenFrei, max },
       ),
     [
       auftragsListe,
@@ -107,6 +110,7 @@ export function useNaechsteMarken({
       warnungen,
       programm.data,
       isMeldungenFrei,
+      max,
     ],
   );
 

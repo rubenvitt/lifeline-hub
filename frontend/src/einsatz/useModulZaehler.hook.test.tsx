@@ -110,6 +110,7 @@ describe('useModulZaehler (LFH-612)', () => {
         beantwortet = true;
         return HttpResponse.json({ error: 'kaputt' }, { status: 500 });
       }),
+      http.get('/api/incidents/7/reliefs', () => new HttpResponse(null, { status: 500 })),
     );
     const { result } = renderHook(() => useModulZaehler({ einsatzId: 7, freigaben }), { wrapper });
     // Erst NACH der Antwort prüfen — vorher wäre `{}` auch ohne Fehlerpfad das Ergebnis.

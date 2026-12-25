@@ -6,27 +6,31 @@ import type { Hand, Licht } from './useUmstaende';
 import './Blatt.css';
 
 /** `alarme` steht als einziges im Seitenplatz (`RahmenPlatz.tsx`), die übrigen über der Seite. */
-export type BlattArt = 'alarme' | 'einsatz' | 'module' | 'umstaende';
+export type BlattArt = 'alarme' | 'einsatz' | 'marken' | 'module' | 'umstaende';
 
 /** `id` eines Blatts, für `aria-controls` an seinen Knöpfen; der Rahmen zeigt höchstens eines. */
 export const blattId = (art: BlattArt): string => `ll-blatt-${art}`;
 
 /**
  * Finge das Blatt mitten in der Ortszeile an, schnitte es deren Tasten durch: Dann beginnt es unter
- * ihr und geht mit, wenn sie rollt, wächst oder ein Band sie schiebt.
+ * ihr und geht mit, wenn sie rollt, wächst oder ein Band sie schiebt. Eines, das von unten aufgeht,
+ * wird dafür niedriger (`--ll-blatt-tiefer` in seiner `max-height`).
  */
-function useUnterOrtszeile(flaeche: RefObject<HTMLElement | null>) {
+function useUnterOrtszeile(flaeche: RefObject<HTMLElement | null>, lage: BlattProps['lage']) {
   useLage(() => {
     const blatt = flaeche.current!;
     const zeile = document.querySelector('[data-lfh="ll-ortszeile"]');
     if (!zeile) return;
     blatt.style.removeProperty('--ll-blatt-tiefer');
-    if (getComputedStyle(blatt).position !== 'absolute') return;
+    const isVonUnten = lage === 'unten' || getComputedStyle(blatt).position === 'fixed';
     const ort = zeile.getBoundingClientRect();
     const { top } = blatt.getBoundingClientRect();
-    const sichtbarAb = Math.max(ort.top, blatt.offsetParent?.getBoundingClientRect().bottom ?? 0);
-    if (top > sichtbarAb + 1 && top < ort.bottom)
-      blatt.style.setProperty('--ll-blatt-tiefer', `${ort.bottom - top}px`);
+    const kopf = document.querySelector('.ll-rahmen-oben')!.getBoundingClientRect();
+    if (top > Math.max(ort.top, kopf.bottom) + 1 && top < ort.bottom)
+      blatt.style.setProperty(
+        '--ll-blatt-tiefer',
+        `${ort.bottom - (isVonUnten ? kopf.bottom : top)}px`,
+      );
   });
 }
 
@@ -34,8 +38,11 @@ interface BlattProps {
   art: BlattArt;
   /** Der Knopf, der es geöffnet hat: Esc an ihm schließt, und Tab zwischen beiden lässt es offen. */
   knopf: RefObject<HTMLElement | null>;
-  /** Am Rechner unter dem Kopf links, rechts oder über die Breite; `ganz` füllt den Platz der Seite. */
-  lage: 'links' | 'rechts' | 'breit' | 'ganz';
+  /**
+   * Am Rechner unter dem Kopf links, rechts oder über die Breite, `unten` über der Zeitlinie; `ganz`
+   * füllt den Platz der Seite.
+   */
+  lage: 'links' | 'rechts' | 'breit' | 'unten' | 'ganz';
   titel: string;
   kopf?: ReactNode;
   licht: Licht;
@@ -45,8 +52,9 @@ interface BlattProps {
 }
 
 /**
- * Ein Blatt des Rahmens: klappt unter dem Kopf auf, am Handy von unten über den Bereichen. Es trägt
- * eine eigene Wurzel und liegt über der Seite, ohne sie zu sperren.
+ * Ein Blatt des Rahmens: klappt unter dem Kopf auf, das der Zeitlinie über ihr, am Handy jedes von
+ * unten über den Bereichen. Es trägt eine eigene Wurzel und liegt über der Seite, ohne sie zu
+ * sperren.
  */
 export function Blatt({
   art,
@@ -61,7 +69,7 @@ export function Blatt({
 }: BlattProps) {
   const flaeche = useRef<HTMLDivElement>(null);
   useBlattTasten(flaeche, knopf, onSchliessen);
-  useUnterOrtszeile(flaeche);
+  useUnterOrtszeile(flaeche, lage);
   return (
     <div
       ref={flaeche}

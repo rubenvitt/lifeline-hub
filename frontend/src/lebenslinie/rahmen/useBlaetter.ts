@@ -8,6 +8,8 @@ export interface OffenesBlatt {
   art: BlattArt;
   /** Bei „Module“: der Bereich, mit dem es aufging. */
   bereich?: BereichKey;
+  /** Bei „Marken“: welche Marke der Zeitlinie, denn jede öffnet ihr eigenes. */
+  gruppe?: string;
   knopf: RefObject<HTMLElement | null>;
 }
 
@@ -49,11 +51,11 @@ export function useBlaetter(rahmen: RefObject<HTMLElement | null>) {
     blatt,
     close: () => setBlatt(null),
     /** Derselbe Knopf schließt, ein anderer wechselt das Blatt. */
-    toggle: (art: BlattArt, knopf: HTMLElement, bereich?: BereichKey) =>
+    toggle: (art: BlattArt, knopf: HTMLElement, bereich?: BereichKey, gruppe?: string) =>
       setBlatt((offen) =>
-        offen?.art === art && offen.bereich === bereich
+        offen?.art === art && offen.bereich === bereich && offen.gruppe === gruppe
           ? null
-          : { art, bereich, knopf: { current: knopf } },
+          : { art, bereich, gruppe, knopf: { current: knopf } },
       ),
   };
 }

@@ -132,17 +132,30 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Adresse mit einer Angabe oder einer Nummer dahinter), damit Filter und Rollstand bleiben. Es ist kein
   Schritt im Verlauf und steht nicht in der Adresse: Zurück führte sonst in ein Blatt, das längst zu ist.
 - **Aufbau des Rahmens** (`rahmen/Rahmen.tsx`), von oben: Übungsband, Kopf mit Alarmzeile, alte Bänder,
-  Ortszeile, Seite, unter 1366 px die Bereiche. Nur Kopf, Alarmzeile und Bereiche kleben, die ersten
-  beiden im Rahmenstapel (`RAHMEN_RANG.kopfUnterBand`); in der letzten Viertelstunde klebt dort auch
-  „Anmeldung endet“. Festes nimmt mit Handschuh ohne Alarm höchstens ein Viertel der Höhe, mit Alarm am Tablet
+  Ortszeile, Seite, Zeitlinie, unter 1366 px die Bereiche. Nur Kopf, Alarmzeile, Zeitlinie
+  und Bereiche kleben, die ersten beiden im Rahmenstapel (`RAHMEN_RANG.kopfUnterBand`); in der letzten
+  Viertelstunde klebt dort auch „Anmeldung endet“. Festes nimmt mit Handschuh ohne Alarm höchstens ein
+  Viertel der Höhe, mit Alarm am Tablet
   höchstens ein Drittel (Regel 25, am Handy unter der Hälfte). Deshalb ist das Übungsband hier
   `flach` (24 px), Alarmzeile, Bereiche und bis 760 px Höhe auch der Kopf sind mit Handschuh genau
   72 px hoch, und ihre Linien liegen als `::after` über den Tasten, die so die ganze Höhe treffen. Die
   Kopfhöhe steht in `Kopf.css` und `Blatt.css`. Im Blatt der Alarme steht der erste samt Tasten bei
   1280×720 ungerollt im Bild: Es hat keinen Fuß. Fokus in
   Kopf oder Bereichen rollt die Seite nicht (`scroll-padding` in `index.css`).
-- **Was unten klebt, steht über der Leiste der Bereiche:** `bottom` ist `RAHMEN_UNTEN`
+- **Was unten klebt, steht über Zeitlinie und Bereichen:** `bottom` ist `RAHMEN_UNTEN`
   (`components/rahmenUnten.ts`), auch auf alten Seiten; im alten Rahmen ist der Wert 0.
+- **Die Zeitlinie** (`rahmen/Zeitlinie.tsx`, gerechnet in `zeitlinieKern.ts`) steht auf jeder Seite des
+  Einsatzes, außer auf Druckansichten, Einstellungen und Zählflächen (`hasZeitlinie`), und nur, wo Festes
+  mit ihr höchstens ein Viertel der Höhe nimmt (`minHoehe`; mit Handschuh nur am Rechner). Eine neue
+  Druckroute oder Zählfläche gehört in `OHNE_ZEITLINIE`. Steht sie nicht da, fragt sie nichts ab.
+  - **Nie ein freier Text:** Texte von Aufträgen, Erinnerungen und Meldungen können einen
+    Personennamen tragen. Eine neue Art von Marke bekommt ein Wort in `WORT`.
+  - **Unbekannt ist nicht leer:** „Noch nichts eingetragen“ und „Nichts Weiteres vorgemerkt“ stehen
+    nur, wenn jede Quelle geantwortet hat; sonst nennt der Satz, was fehlt. Ohne Netz oder Live-Strom
+    endet, was war, bei „Stand 1432“.
+  - **Ihr Ausschnitt wechselt nur zur vollen Stunde**, die Zählung fragt immer dieselben 24 h. Hinge
+    ihr Schlüssel an „jetzt“ oder an der nächsten Marke, fragte jeder offene Einsatz jede Minute neu.
+  - Was sie zeichnet, liest niemand vor: Jede neue Angabe steht auch in `describeZeitlinie`.
 - **Der Betrieb der Alarme läuft einmal je Rahmen**, im `AlarmeProvider` (`rahmen/AlarmeContext.tsx`):
   Ton, Meldungen des Betriebssystems, Abgleich, Boden der Helligkeit. Kopf, Zeile und Blatt lesen
   `useAlarmeImRahmen`. Gemeinsam ist der Betrieb (`alarm/useAlarmBetrieb.ts`): Alter und neuer
@@ -197,7 +210,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Blätter des Rahmens** (Module, Einsatzmenü, Umstände) nehmen `Blatt` und `BlattKnopf`: höchstens
   eines offen (`useBlaetter`), Tab und Esc aus `useBlattTasten`, der Fokus kehrt ohne Bildlauf
   zurück. Ein Blatt beginnt bündig unter dem Kopf oder ganz unter der Ortszeile, nie mitten in ihr.
-  Was seine Lage misst, nimmt `useLage`: Es misst auch beim Rollen und unter einem neuen Band.
+  Eines, das von unten aufgeht, wird dafür niedriger. Was seine Lage misst, nimmt `useLage`: Es misst
+  auch beim Rollen und unter einem neuen Band.
 - **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie
   über `theme/schriften.ts`; Herkunft und Größe in `assets/fonts/LIESMICH.md`.
 - **Importgrenze:** `antd` nur in `bausteine/`; `components/`, `pages/` und `theme/tokens` nur, was

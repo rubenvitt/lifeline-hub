@@ -42,10 +42,13 @@ import { SeitenAnkunft, SeiteProvider, useIsAlteSeite } from './SeiteContext';
 import { Umstaende } from './Umstaende';
 import { useBlaetter } from './useBlaetter';
 import { lichtImRahmen, useUmstaende } from './useUmstaende';
+import { Zeitlinie } from './Zeitlinie';
+import { hasZeitlinie, minHoehe } from './zeitlinieKern';
 import './Rahmen.css';
 
 /**
- * Der neue Einsatzrahmen: Übungsband, Kopf, Bänder, Ortszeile, Seite, am unteren Rand die Bereiche.
+ * Der neue Einsatzrahmen: Übungsband, Kopf, Bänder, Ortszeile, Seite, am unteren Rand die Zeitlinie
+ * und die Bereiche.
  * Gewählt und nachgeladen wird er nur von `einsatz/EinsatzRahmenWahl`.
  *
  * Die Seite steht neben jeder Wurzel `.ll`, nicht darin: sie erbte sonst Schrift und Größe
@@ -77,7 +80,9 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const isAlteSeite = useIsAlteSeite();
   const { licht: gewaehlt, hand } = useUmstaende();
   const licht = lichtImRahmen(gewaehlt, isAlteSeite);
-  const { istSchmal, istRechner } = useViewport();
+  const { pathname } = useLocation();
+  const viewport = useViewport();
+  const { istSchmal, istRechner } = viewport;
   const isOhneVerbindung = useOhneVerbindung();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -105,6 +110,13 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   });
   const aktuell = bereichVon(kern.bereich);
   const offen = blatt?.art === 'module' ? (blatt.bereich ?? aktuell) : null;
+  const ab = minHoehe({ hand, istSchmal, istRechner });
+  const isMitLinie =
+    ab !== null &&
+    !viewport.istNiedrigerAls(ab) &&
+    hasZeitlinie(pathname) &&
+    // Am Handy steht nur, was kommt.
+    !(istSchmal && einsatz?.abgeschlossen_at);
   const isHandschuhAmHandy = istSchmal && hand === 'handschuh';
 
   const toggleModule = (knopf: HTMLElement, bereich: BereichKey = aktuell) =>
@@ -239,9 +251,23 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                 />
               )}
             </main>
-            {!istRechner && (
+            {(isMitLinie || !istRechner) && (
               <div ref={unten} className="ll ll-rahmen-unten" data-licht={licht} data-hand={hand}>
-                {isHandschuhAmHandy ? (
+                {isMitLinie && (
+                  <Zeitlinie
+                    einsatz={einsatz}
+                    freigaben={freigaben}
+                    isGescheitert={ohneStand(freigabenQuery)}
+                    isHandy={istSchmal}
+                    licht={licht}
+                    hand={hand}
+                    blatt={blatt}
+                    onBlatt={toggle}
+                    onNavigate={openSache}
+                    onSchliessen={close}
+                  />
+                )}
+                {istRechner ? null : isHandschuhAmHandy ? (
                   <BereicheAmHandschuh
                     ueberblick={
                       ueberblick && !ueberblick.gesperrt

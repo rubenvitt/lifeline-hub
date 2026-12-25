@@ -11,6 +11,8 @@ interface BlattKnopfProps {
   klasse: string;
   /** Was der Knopf meldet, für seine Farbe (`data-stand`). */
   stand?: string;
+  /** Der Platz in einer Reihe (`useReihe`). */
+  zusatz?: { tabIndex: number; onFocus: () => void };
   children: ReactNode;
 }
 
@@ -22,11 +24,13 @@ export function BlattKnopf({
   name,
   klasse,
   stand,
+  zusatz,
   children,
 }: BlattKnopfProps) {
   const riegel = useBestaetigungsRiegel();
   return (
     <button
+      {...zusatz}
       type="button"
       className={klasse}
       data-ll-oeffnet={art}

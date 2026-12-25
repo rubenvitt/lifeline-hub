@@ -9,6 +9,7 @@ import {
   sendeBreitenAenderung,
   sendeZeigerAenderung,
   setzeViewportBreite,
+  setzeViewportHoehe,
   setzeZeigerGrob,
 } from '../test/viewport';
 
@@ -120,13 +121,20 @@ describe('useViewport — ein Satz Hörer je Seite (LFH-947)', () => {
     );
   }
 
-  it('100 Zeitachseneinträge hängen höchstens 12 Hörer an (Breiten, Rechner, Zeiger, drei Höhen), nach dem Aushängen keinen', () => {
+  it('100 Zeitachseneinträge hängen höchstens 14 Hörer an (Breiten, Rechner, Zeiger, fünf Höhen), nach dem Aushängen keinen', () => {
     const { unmount } = render(<Liste anzahl={100} />);
     expect(screen.getAllByTestId('zeile')).toHaveLength(100);
     expect(hoererAnzahl()).toBeGreaterThan(0);
-    expect(hoererAnzahl()).toBeLessThanOrEqual(12);
+    expect(hoererAnzahl()).toBeLessThanOrEqual(14);
     unmount();
     expect(hoererAnzahl()).toBe(0);
+  });
+
+  it('fragt nach einer Fensterhöhe', () => {
+    setzeViewportHoehe(719);
+    const { result } = renderHook(() => useViewport());
+    expect(result.current.istNiedrigerAls(720)).toBe(true);
+    expect(result.current.istNiedrigerAls(500)).toBe(false);
   });
 
   it('ein Breiten- und ein Zeigerwechsel erreichen jeden Fragenden', () => {

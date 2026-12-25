@@ -79,6 +79,8 @@ async function abfragenDesRahmens(rahmen: 'alt' | 'neu', over: Partial<EinsatzAn
         EINSATZ_KEYS.modulZaehler,
         EINSATZ_KEYS.wetter,
         EINSATZ_KEYS.einstellungen,
+        // Die Zeitlinie des neuen Rahmens.
+        ...(rahmen === 'neu' ? [EINSATZ_KEYS.etb, EINSATZ_KEYS.auftraege] : []),
         ...(over.spiegel ? [EINSATZ_KEYS.antraege] : [EINSATZ_KEYS.helfer]),
       ]),
     ),

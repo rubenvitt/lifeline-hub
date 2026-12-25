@@ -87,7 +87,7 @@ export interface Marke {
 
 interface MarkenAuswahl {
   marken: Marke[];
-  /** Wie viele Marken hinter {@link MARKEN_MAX} nicht gezeigt werden. */
+  /** Wie viele Marken hinter der Obergrenze (Vorgabe {@link MARKEN_MAX}) nicht gezeigt werden. */
   weitere: number;
 }
 
@@ -164,7 +164,7 @@ export function naechsteMarken(
     beginn?: string | null;
   }[] = [],
   programm: readonly Programmpunkt[] = [],
-  options: { meldungenFrei?: boolean } = {},
+  options: { meldungenFrei?: boolean; max?: number } = {},
 ): MarkenAuswahl {
   const roh: {
     key: string;
@@ -271,11 +271,12 @@ export function naechsteMarken(
   const sortiert = roh.sort(
     (a, b) => (ms(a.zeit) ?? 0) - (ms(b.zeit) ?? 0) || a.key.localeCompare(b.key),
   );
-  const marken = sortiert.slice(0, MARKEN_MAX).map(({ faellig, ...m }) => ({
+  const max = options.max ?? MARKEN_MAX;
+  const marken = sortiert.slice(0, max).map(({ faellig, ...m }) => ({
     ...m,
     ...markenBewertung(zeitpunkt(m.zeit)!, jetzt, m.art, faellig),
   }));
-  return { marken, weitere: Math.max(0, sortiert.length - MARKEN_MAX) };
+  return { marken, weitere: Math.max(0, sortiert.length - max) };
 }
 
 /**

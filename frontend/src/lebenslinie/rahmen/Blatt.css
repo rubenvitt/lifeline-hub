@@ -41,7 +41,10 @@
   .ll-blatt-breit {
     position: fixed;
     inset-block: auto var(--lfh-rahmen-unten, 0px);
-    max-height: calc(100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px));
+    max-height: calc(
+      100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px) -
+        var(--ll-blatt-tiefer, 0px)
+    );
   }
 }
 
@@ -66,6 +69,16 @@
   inset-block: var(--lfh-kopf-oben, 0px) var(--lfh-rahmen-unten, 0px);
   inset-inline: 0;
   max-height: none;
+}
+
+/* Hinter einer Sammelmarke der Zeitlinie, über ihr. Wo deren Taste beginnt, setzt `Zeitlinie.tsx`. */
+.ll-blatt-unten {
+  inset-block: auto 100%;
+  inset-inline: min(var(--ll-knopf, 0px), 100% - min(28em, 100%)) auto;
+  width: min(28em, 100%);
+  max-height: calc(
+    100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px) - var(--ll-blatt-tiefer, 0px)
+  );
 }
 
 /* Eine Zeile, die irgendwohin führt oder etwas öffnet. */

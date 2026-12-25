@@ -57,7 +57,8 @@
   background: var(--ll-raum);
 }
 
-/* Der Platz am unteren Rand. Seine Höhe steht in `--lfh-rahmen-unten` (`components/rahmenUnten.ts`). */
+/* Der Platz am unteren Rand: Zeitlinie und Bereiche. Seine Höhe steht in `--lfh-rahmen-unten`
+   (`components/rahmenUnten.ts`). */
 .ll-rahmen-unten {
   position: sticky;
   z-index: 100;

@@ -75,6 +75,21 @@ export const server = setupServer(
   ),
   http.get('/api/incidents/:id/takeovers', () => HttpResponse.json([])),
   /**
+   * Zeitlinie des neuen Rahmens: keine Einträge, keine Termine als Default. Sie fragt auf jeder Seite
+   * des Einsatzes; Tests mit Marken überschreiben per `server.use()`.
+   */
+  http.get('/api/incidents/:id/tasks', () => HttpResponse.json([])),
+  http.get('/api/incidents/:id/reminders', () => HttpResponse.json([])),
+  http.get('/api/incidents/:id/reliefs', () => HttpResponse.json([])),
+  http.get('/api/incidents/:id/gauges', () => HttpResponse.json([])),
+  http.get('/api/incidents/:id/etb/timeline', ({ request }) =>
+    HttpResponse.json({
+      from: new URL(request.url).searchParams.get('from')!.slice(0, 19).replace('T', ' '),
+      step_minutes: 5,
+      counts: [],
+    }),
+  ),
+  /**
    * Eigene Führungsstelle (LFH-849/LFH-1181) — nicht erfasst als Default, der echte Zustand eines
    * neuen Einsatzes. Checkliste, Organigramm und Lagekarte lesen sie mit; Tests mit Angaben
    * überschreiben per `server.use()`.

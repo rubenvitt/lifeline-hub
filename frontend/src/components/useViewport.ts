@@ -19,8 +19,8 @@ import type { Breakpoint } from 'antd';
  ── Ein Satz Hörer für die ganze Seite (LFH-947) ───────────────────────────────────────
  * Die Abfragen leben in EINEM modulweiten Store (`useSyncExternalStore`): sieben Breiten aus
  * antds Schwellen (`theme.getDesignToken()`, dieselbe Karte wie `Grid.useBreakpoint`) und die
- * Zeigerfrage, `istRechner`, dazu drei Höhenfragen für `istNiedrigBei` (kwc2yszv), also höchstens 12 Hörer, egal wie
- * viele Zeilen fragen. Vorher hing jede
+ * Zeigerfrage, `istRechner`, dazu fünf Höhenfragen ({@link HOEHEN}), also höchstens 14 Hörer, egal
+ * wie viele Zeilen fragen. Vorher hing jede
  * Zeitachsenzeile 8 eigene an (`Grid.useBreakpoint` baut seinen Beobachter je Instanz). Der
  * Store hängt sich beim ersten Abonnenten an und beim letzten ab; der Snapshot ist ein
  * stabiles Objekt, das nur bei einer geänderten Antwort neu entsteht.
@@ -72,6 +72,8 @@ interface ViewportZustand {
    * hoch. Die Dichte kommt als `controlHeight` (30/48/72).
    */
   istNiedrigBei: (controlHeight: number) => boolean;
+  /** Ist das Fenster niedriger als diese Höhe? */
+  istNiedrigerAls: (hoehe: (typeof HOEHEN)[number]) => boolean;
 }
 
 /** Ab hier passen die fünf Bereiche in den Kopf (`docs/design/…/ansichten/15-rahmen.md`, 1). */
@@ -79,10 +81,14 @@ export const RECHNER_AB = 1366;
 
 /** Fensterhöhen, unter denen die volle ETB-Erfassung je Dichte über die halbe Höhe ragte. */
 export const NIEDRIG_UNTER = { kompakt: 320, komfortabel: 500, handschuh: 740 } as const;
-const NIEDRIG_ABFRAGEN = Object.values(NIEDRIG_UNTER).map((h) => `(max-height: ${h - 1}px)`);
+/** Alle Höhen, nach denen jemand fragt: die der ETB-Erfassung und die der Zeitlinie (`minHoehe`). */
+const HOEHEN = [320, 500, 720, 740, 760] as const;
+const NIEDRIG_ABFRAGEN = HOEHEN.map((h) => `(max-height: ${h - 1}px)`);
 
 /** Die Schwelle zur Steuerhöhe einer Dichte. */
-export function niedrigSchwelle(controlHeight: number): number {
+export function niedrigSchwelle(
+  controlHeight: number,
+): (typeof NIEDRIG_UNTER)[keyof typeof NIEDRIG_UNTER] {
   if (controlHeight >= 72) return NIEDRIG_UNTER.handschuh;
   if (controlHeight >= 48) return NIEDRIG_UNTER.komfortabel;
   return NIEDRIG_UNTER.kompakt;
@@ -128,7 +134,7 @@ interface Momentaufnahme {
   screens: ScreensKarte;
   istRechner: boolean;
   istBeruehrung: boolean;
-  /** Je Schwelle aus {@link NIEDRIG_UNTER}: liegt das Fenster darunter? */
+  /** Je Schwelle aus {@link HOEHEN}: liegt das Fenster darunter? */
   niedrig: boolean[];
 }
 
@@ -229,9 +235,10 @@ export function useViewport(): ViewportZustand {
   if (!zustand) {
     const { screens, istRechner, istBeruehrung, niedrig } = aufnahme;
     const abBreite = (punkt: AbBreitePunkt) => abBreiteAus(screens, punkt);
-    const schwellen = Object.values(NIEDRIG_UNTER) as number[];
+    const istNiedrigerAls = (hoehe: (typeof HOEHEN)[number]) =>
+      niedrig[HOEHEN.indexOf(hoehe)] === true;
     const istNiedrigBei = (controlHeight: number) =>
-      niedrig[schwellen.indexOf(niedrigSchwelle(controlHeight))] === true;
+      istNiedrigerAls(niedrigSchwelle(controlHeight));
     zustand = {
       screens,
       abBreite,
@@ -239,6 +246,7 @@ export function useViewport(): ViewportZustand {
       istRechner,
       istBeruehrung,
       istNiedrigBei,
+      istNiedrigerAls,
     };
     zustaende.set(aufnahme, zustand);
   }

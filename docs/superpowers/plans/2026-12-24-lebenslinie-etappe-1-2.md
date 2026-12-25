@@ -394,7 +394,7 @@ uebernahme?: { stelle, seit, bis, meine } }`. Offen heißt `erledigt_at` leer. G
 Rechts die vorhandenen `naechsteMarken` aus `pages/fuehrung/ueberblickDaten.ts` (Kern vorher nach
 `frontend/src/fuehrung/` verschieben, eigener Commit). Flach 48 px, Handy eine Zeile, Tablet mit Handschuh keine.
 
-- [ ] Tests: Einträge werden Balken, keine Kurve; Marken unter 8 px Abstand werden eine mit Zahl; Überfälliges
+- [x] Tests: Einträge werden Balken, keine Kurve; Marken unter 8 px Abstand werden eine mit Zahl; Überfälliges
   rot, Zukunft gestrichelt; der Vorlesetext lautet „Zuletzt 1855. Jetzt 1858. Als Nächstes 1918 Lagebesprechung.“;
   ein Halt mit Tab, Pfeile von Marke zu Marke; ohne Netz endet sie bei „Stand 1432“; kein Personenname, auch nicht
   bei einer Erinnerung mit Namen im Text (dann „Erinnerung“). Rot, umsetzen, grün, Commit.
