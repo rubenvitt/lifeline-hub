@@ -542,6 +542,22 @@ describe('Blatt „Alarme und Eingänge“', () => {
     }
   });
 
+  it('ein eben geöffnetes Blatt nimmt den ersten Druck an', async () => {
+    alarme = [alarm(1)];
+    await renderRahmen();
+    await waitFor(() => expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen'));
+    const uhr = vi.spyOn(performance, 'now');
+    uhr.mockReturnValue(performance.now() + 10_000);
+    setzeUngewoehnlichSperre(400);
+    try {
+      await openBlatt();
+      await userEvent.click((await eintrag(/#10/)).getByRole('button', { name: 'Gesehen' }));
+      await waitFor(() => expect(quittiert).toEqual([1]));
+    } finally {
+      uhr.mockRestore();
+    }
+  });
+
   it('sechs gleiche Alarme stehen in einer Zeile mit Zahl, gesehen wird einzeln', async () => {
     alarme = [
       ...[1, 2, 3, 4, 5, 6].map((id) => alarm(id)),

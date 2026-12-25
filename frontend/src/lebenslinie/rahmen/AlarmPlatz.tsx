@@ -170,8 +170,10 @@ function Ton() {
 function useFesteReihe(offen: readonly Alarm[]): readonly Alarm[] {
   const [reihe, setReihe] = useState<readonly string[]>([]);
   const neue = offen.filter((a) => !reihe.includes(a.id));
-  if (neue.length > 0) setReihe([...reihe, ...neue.map((a) => a.id)]);
-  return reihe.flatMap((id) => offen.find((a) => a.id === id) ?? []);
+  // Schon im ersten Durchlauf ganz, sonst hielte der Riegel das Öffnen für einen Wechsel.
+  const alle = neue.length > 0 ? [...reihe, ...neue.map((a) => a.id)] : reihe;
+  if (alle !== reihe) setReihe(alle);
+  return alle.flatMap((id) => offen.find((a) => a.id === id) ?? []);
 }
 
 /**
