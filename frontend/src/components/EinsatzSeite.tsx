@@ -5,6 +5,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -16,6 +17,8 @@ import '../theme/sprache.css';
 import './EinsatzSeite.css';
 import Datenstand from './Datenstand';
 import FensterRahmen from './FensterRahmen';
+import { StandVeraltetBalken } from './SeitenZustand';
+import { EigenerHinweisProvider, useVeralteterStand } from './standHinweis';
 import { MenueAusloeser } from './MenueAusloeser';
 import { useViewport } from './useViewport';
 import { SEITENKOPF_KLEBT, useSeitenkopfKleben } from './seitenkopfKleben';
@@ -604,6 +607,14 @@ export default function EinsatzSeite({
 }: EinsatzSeiteProps) {
   const { token, rollen: farben } = useRollen();
   const aktionenRef = useRef<HTMLDivElement>(null);
+  // „Stand womöglich veraltet“ für alle Seiten hier, statt in jeder einzeln (`standHinweis.ts`).
+  const { veraltet, nachladen } = useVeralteterStand();
+  const [eigeneHinweise, setEigeneHinweise] = useState(0);
+  const eigenerHinweis = useCallback(() => {
+    setEigeneHinweise((n) => n + 1);
+    return () => setEigeneHinweise((n) => n - 1);
+  }, []);
+  const standHinweis = veraltet && eigeneHinweise === 0;
   // Klebt der Seitenkopf, zählt er zum Rahmen über dem Inhalt (zjt7c073 D2/D3). Mit
   // `fensterInhalt` steckt er in `FensterRahmen` in einem eigenen Wrapper, der sein Containing
   // Block ist: kleben kann er dort nicht, also meldet er sich auch nicht als Rahmenquelle.
@@ -778,7 +789,7 @@ export default function EinsatzSeite({
           </Knopfreihe>
         )}
       </div>
-      {(beschreibung || hinweis) && (
+      {(beschreibung || hinweis || standHinweis) && (
         // Haken für den Druck (LFH-893): eine Druckwurzel kann Beschreibung und Hinweis samt Hülle
         // ausblenden — schon eine leere Hülle vor einem benannten Blatt erzwingt eine eigene Seite.
         <div data-lfh="seiten-beschreibung" style={koerperStil}>
@@ -788,6 +799,11 @@ export default function EinsatzSeite({
             </div>
           )}
           {hinweis && <div style={{ marginBottom: token.marginLG }}>{hinweis}</div>}
+          {standHinweis && (
+            <div style={{ marginBottom: token.marginLG }}>
+              <StandVeraltetBalken onWiederholen={nachladen} />
+            </div>
+          )}
         </div>
       )}
       {bereiche && (
@@ -801,23 +817,25 @@ export default function EinsatzSeite({
   // Die WURZEL ist vollbreit (sonst reichte die Kopfleiste nur so weit wie die Lesebreite);
   // `breite` gilt nur dem Inhalt darunter. Linksbündig: Seiten sind an der Navigation verankert.
   return (
-    <div ref={seitenWurzel}>
-      {fensterInhalt != null ? (
-        <FensterRahmen kopf={kopf} mindestHoehe={fensterInhalt.mindestHoehe}>
-          <div style={{ ...koerperStil, height: '100%' }}>{fensterInhalt.inhalt}</div>
-        </FensterRahmen>
-      ) : (
-        kopf
-      )}
-      {/* Unter einer Arbeitsfläche ohne Inhalt keine leere Hülle: endet die Seite mit ihr
+    <EigenerHinweisProvider value={eigenerHinweis}>
+      <div ref={seitenWurzel}>
+        {fensterInhalt != null ? (
+          <FensterRahmen kopf={kopf} mindestHoehe={fensterInhalt.mindestHoehe}>
+            <div style={{ ...koerperStil, height: '100%' }}>{fensterInhalt.inhalt}</div>
+          </FensterRahmen>
+        ) : (
+          kopf
+        )}
+        {/* Unter einer Arbeitsfläche ohne Inhalt keine leere Hülle: endet die Seite mit ihr
           (UHS-Bereiche, LLH-1133), fielen Ränder durch den leeren Block, und ein Dichtewechsel
           lief in die ResizeObserver-Schleife des Fensterrahmens (`e2e/uhs-hoehe.spec.ts`). */}
-      {(fensterInhalt == null || (children != null && children !== false)) && (
-        <div data-lfh="seiten-inhalt" style={koerperStil}>
-          {children}
-        </div>
-      )}
-      {fuss}
-    </div>
+        {(fensterInhalt == null || (children != null && children !== false)) && (
+          <div data-lfh="seiten-inhalt" style={koerperStil}>
+            {children}
+          </div>
+        )}
+        {fuss}
+      </div>
+    </EigenerHinweisProvider>
   );
 }

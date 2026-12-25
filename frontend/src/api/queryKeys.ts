@@ -778,7 +778,12 @@ const EINSATZ_PREFIXE: ReadonlySet<unknown> = new Set<unknown>(Object.values(EIN
  * nicht.
  */
 export function istKeyDesEinsatzes(key: readonly unknown[], einsatzId: number): boolean {
-  return EINSATZ_PREFIXE.has(key[0]) && key[1] === einsatzId;
+  return isEinsatzKey(key) && key[1] === einsatzId;
+}
+
+/** Trägt der Key Daten irgendeines Einsatzes (nicht der Organisation)? */
+export function isEinsatzKey(key: readonly unknown[]): boolean {
+  return EINSATZ_PREFIXE.has(key[0]);
 }
 
 export const einsatzKeys = {

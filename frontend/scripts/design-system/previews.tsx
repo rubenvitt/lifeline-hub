@@ -1791,34 +1791,38 @@ function HinweisBeispiel() {
  * und ist ausgeblendet. Ohne Kleben: die Karte hat keinen Rahmen, unter dem er stehen könnte.
  */
 function SeitenkopfBeispiel() {
+  // Der Seitenkopf liest den Abfragestand für „Stand womöglich veraltet“.
+  const [client] = useState(() => stillerQueryClient());
   return (
-    <MemoryRouter>
-      <EinsatzSeite
-        breadcrumb={
-          <Breadcrumb
-            items={[
-              { title: <Link to="/einsaetze">Einsätze</Link> },
-              { title: <Link to="/einsaetze/7">Hochwasser Aller</Link> },
-              { title: 'Schäden' },
-            ]}
-          />
-        }
-        titel="Schäden"
-        meta="12 Schäden · 3 offen"
-        aktionen={<Button type="primary">Schaden erfassen</Button>}
-        weitere={{
-          name: 'Weitere Aktionen zu den Schäden',
-          eintraege: [{ key: 'drucken', label: 'Drucken', onWahl: nichts }],
-        }}
-        kopfKlebt={false}
-      >
-        <Paneel titel="Offene Schäden" ueberschrift="h2" meta="3 Schäden">
-          <PaneelZeile>S-01 Scheune Hof Meyer · EA 1</PaneelZeile>
-          <PaneelZeile>S-04 Lagerhalle · EA 2</PaneelZeile>
-          <PaneelZeile>S-07 Brücke Allerweg · EA 3</PaneelZeile>
-        </Paneel>
-      </EinsatzSeite>
-    </MemoryRouter>
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <EinsatzSeite
+          breadcrumb={
+            <Breadcrumb
+              items={[
+                { title: <Link to="/einsaetze">Einsätze</Link> },
+                { title: <Link to="/einsaetze/7">Hochwasser Aller</Link> },
+                { title: 'Schäden' },
+              ]}
+            />
+          }
+          titel="Schäden"
+          meta="12 Schäden · 3 offen"
+          aktionen={<Button type="primary">Schaden erfassen</Button>}
+          weitere={{
+            name: 'Weitere Aktionen zu den Schäden',
+            eintraege: [{ key: 'drucken', label: 'Drucken', onWahl: nichts }],
+          }}
+          kopfKlebt={false}
+        >
+          <Paneel titel="Offene Schäden" ueberschrift="h2" meta="3 Schäden">
+            <PaneelZeile>S-01 Scheune Hof Meyer · EA 1</PaneelZeile>
+            <PaneelZeile>S-04 Lagerhalle · EA 2</PaneelZeile>
+            <PaneelZeile>S-07 Brücke Allerweg · EA 3</PaneelZeile>
+          </Paneel>
+        </EinsatzSeite>
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 }
 

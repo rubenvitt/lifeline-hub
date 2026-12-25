@@ -10,6 +10,7 @@ import { useRollen } from './instrument/rollenwerte';
 import Stapel from './instrument/Stapel';
 import { Status } from './instrument/Status';
 import Textstufe from './instrument/Textstufe';
+import { useEigenerHinweis } from './standHinweis';
 // Die Skelettform lebt als Klasse in der Gestaltungssprache (`.lfh-skelett`). Der Import gehört
 // HIERHER: Konsumenten in `AdminPage` montieren kein `EinsatzSeite`, ihre Balken wären sonst
 // 0 px hoch — und jsdom könnte das nicht zeigen.
@@ -329,8 +330,17 @@ interface SeitenStandVeraltetProps {
  * SSE-Invalidierung ein und aus — der Sprung, gegen den Kriterium 12 existiert.
  *
  * `warning`, nicht `error`: die Zeilen darunter sind echt, nur alt. Rot ist Gefahr.
+ *
+ * Eine Seite in `EinsatzSeite` braucht ihn nicht selbst: Fehlt er, steht er dort im Kopf
+ * (`standHinweis.ts`). Selbst zeigt ihn, wer ihn näher an der Liste haben will.
  */
 export function SeitenStandVeraltet({ onWiederholen }: SeitenStandVeraltetProps) {
+  useEigenerHinweis();
+  return <StandVeraltetBalken onWiederholen={onWiederholen} />;
+}
+
+/** Der Balken ohne Anmeldung, für den gemeinsamen Hinweis in `EinsatzSeite`. */
+export function StandVeraltetBalken({ onWiederholen }: SeitenStandVeraltetProps) {
   return (
     <Alert
       type="warning"
@@ -351,6 +361,7 @@ export function SeitenStandVeraltet({ onWiederholen }: SeitenStandVeraltetProps)
  * Aufrufer setzt ihn in `onWiederholen` vorher auf seine Standzeile (WCAG 2.4.3).
  */
 export function StandVeraltetHinweis({ onWiederholen }: SeitenStandVeraltetProps) {
+  useEigenerHinweis();
   const { token } = useRollen();
   return (
     <span
