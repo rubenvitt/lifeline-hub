@@ -1,5 +1,11 @@
 import { act, render, waitFor } from '@testing-library/react';
-import { createBrowserRouter, createMemoryRouter, RouterProvider, useBlocker } from 'react-router';
+import {
+  createBrowserRouter,
+  createMemoryRouter,
+  RouterProvider,
+  useBlocker,
+  useLocation,
+} from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { akteAuf, goOhneDruck, isOhneDruck, usePlatzAdresse } from './platzAdresse';
 
@@ -232,11 +238,59 @@ describe('Eine Adresse, verschieden geschrieben', () => {
     expect(s.hier()).toBe('/kraefte?frage=offen');
   });
 
-  it('nur die Angabe gehört zur Seite, auch wenn eine Akte an eigener Adresse offen ist', async () => {
+  it('nur die Angabe gehört zur Seite samt Filtern, auch neben einer Akte an eigener Adresse', async () => {
     const s = start(['/kraefte?frage=offen']);
     await s.open('/kraefte/5');
     await s.open('?einheit=6');
+    expect(s.hier()).toBe('/kraefte?frage=offen&einheit=6');
+    await s.close();
+    expect(s.hier()).toBe('/kraefte?frage=offen');
+  });
+
+  it('eine volle Adresse gilt wörtlich, auch ohne die Filter der Seite', async () => {
+    const s = start();
+    await s.open('/kraefte?einheit=6');
     expect(s.hier()).toBe('/kraefte?einheit=6');
+  });
+});
+
+describe('Ein `open` von vor einem Filterwechsel', () => {
+  /** Merkt sich `open` und wechselt dann den Filter der Seite. */
+  async function start(vorher: string, danach: string) {
+    let platz!: ReturnType<typeof usePlatzAdresse>;
+    function Seite() {
+      const { search } = useLocation();
+      platz = usePlatzAdresse(`/kraefte${search}`);
+      return null;
+    }
+    const router = createMemoryRouter([{ path: '*', element: <Seite /> }], {
+      initialEntries: [`/kraefte${vorher}`],
+    });
+    render(<RouterProvider router={router} />);
+    const { open } = platz;
+    await act(() => router.navigate(`/kraefte${danach}`, { replace: true }));
+    return async (pfad: string) => {
+      await act(async () => open(pfad));
+      return router.state.location.pathname + router.state.location.search;
+    };
+  }
+
+  it.each([
+    ['', '?frage=offen', '/kraefte?einheit=6', '/kraefte?frage=offen&einheit=6'],
+    ['?frage=offen', '', '/kraefte?frage=offen&einheit=6', '/kraefte?einheit=6'],
+    [
+      '?frage=offen',
+      '?frage=neu&q=x',
+      '/kraefte?frage=offen&einheit=6',
+      '/kraefte?frage=neu&q=x&einheit=6',
+    ],
+    ['?frage=offen', '?frage=neu', '?frage=offen&einheit=6', '/kraefte?frage=neu&einheit=6'],
+    // Ohne die Filter von damals war das Absicht, und woanders gelten sie nicht.
+    ['?frage=offen', '?frage=neu', '/kraefte?einheit=6', '/kraefte?einheit=6'],
+    ['', '?frage=offen', '/material/6', '/material/6'],
+  ])('Filter „%s“ → „%s“: %s öffnet %s', async (vorher, danach, pfad, ziel) => {
+    const open = await start(vorher, danach);
+    expect(await open(pfad)).toBe(ziel);
   });
 });
 
@@ -264,23 +318,62 @@ describe('Ein Schritt, den niemand gedrückt hat', () => {
     expect(beimWechsel[0]).toBe(false);
   });
 
+  const go = async (schritt: () => void) => {
+    let folge: ReturnType<typeof goOhneDruck> | undefined;
+    await act(async () => {
+      folge = goOhneDruck(schritt);
+    });
+    return folge;
+  };
+
   it('öffnet, ohne als Druck zu gelten, und nennt es, wenn die Adresse schon gilt', async () => {
     const s = start();
     await s.open('/einheiten/5');
-    let bleibt: boolean | undefined;
-    await act(async () => {
-      bleibt = goOhneDruck(() => s.openRoh('/einheiten/6'));
-    });
-    expect(bleibt).toBe(false);
+    expect(await go(() => undefined)).toBeNull();
+    expect(await go(() => s.openRoh('/einheiten/6'))).toBe('weiter');
     expect(s.hier()).toBe('/einheiten/6');
     expect(s.geoeffnet()).toBeNull();
     await s.open('/einheiten/6');
-    const druck = s.geoeffnet();
+    expect(await go(() => s.openRoh('/einheiten/6'))).toBe('gleich');
+    // Was jetzt dort steht, hat niemand aufgedrückt.
+    expect(s.geoeffnet()).toBeNull();
+  });
+
+  it.each([
+    ['/kraefte?einheit=6', 'ohne die Filter'],
+    ['/kraefte?frage=neu&einheit=6', 'mit anderen Filtern'],
+  ])('%s (%s) ist die Akte, die schon offen ist: Ihre Adresse bleibt', async (pfad) => {
+    const s = start();
+    await s.open('?einheit=6');
+    expect(await go(() => s.openRoh(pfad))).toBe('gleich');
+    expect(s.hier()).toBe('/kraefte?frage=offen&einheit=6');
+  });
+
+  it('wer schon weitergegangen ist, bleibt dort, auch bevor es gezeichnet ist', async () => {
+    const s = start();
+    await s.open('/einheiten/5');
+    for (const schritt of [s.closeRoh, () => s.openRoh('/einheiten/6')]) {
+      let folge: ReturnType<typeof goOhneDruck> | undefined;
+      await act(async () => {
+        void s.router.navigate('/etb');
+        await Promise.resolve();
+        expect(s.hier()).toBe('/etb');
+        folge = goOhneDruck(schritt);
+      });
+      expect(folge).toBe('weiter');
+      expect(s.hier()).toBe('/etb');
+      await s.zurueck();
+      expect(s.hier()).toBe('/einheiten/5');
+    }
+    // Ein Druck auf eine andere Akte gilt weiter als Druck.
     await act(async () => {
-      bleibt = goOhneDruck(() => s.openRoh('/einheiten/6'));
+      s.openRoh('/einheiten/6');
+      await Promise.resolve();
+      expect(s.hier()).toBe('/einheiten/6');
+      goOhneDruck(() => s.openRoh('/einheiten/7'));
     });
-    expect(bleibt).toBe(true);
-    expect(s.geoeffnet()).toBe(druck);
+    expect(s.hier()).toBe('/einheiten/6');
+    expect(s.geoeffnet()).not.toBeNull();
   });
 });
 
@@ -290,6 +383,7 @@ describe('Akte derselben Seite', () => {
     ['/kraefte?frage=offen', '/kraefte/5', '/kraefte/5?frage=offen'],
     ['/kraefte?frage=offen', '/kraefte?einheit=5', '/kraefte?frage=offen&einheit=5'],
     ['/kraefte?einheit=4', '/kraefte?einheit=5', '/kraefte?einheit=5'],
+    ['/kraefte?frage=x', '/kraefte?nr=1&nr=2', '/kraefte?frage=x&nr=1&nr=2'],
   ])('auf %s führt %s zu %s, die Filter bleiben', (grund, pfad, ziel) => {
     expect(akteAuf(grund, pfad)).toBe(ziel);
   });

@@ -1,10 +1,11 @@
-import { Suspense, use, useRef, useState } from 'react';
+import { Activity, StrictMode, Suspense, use, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { usePlatzAdresse } from '../../routing/platzAdresse';
+import { useAdressText } from '../../routing/useAdressWert';
 import { renderMitProviders } from '../../test/utils';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { useOpenAkte } from '../rahmen/PlatzContext';
@@ -32,16 +33,38 @@ afterEach(() => schmal.remove());
 
 const EINHEITEN = ['San-Zug', 'Logistiktrupp'];
 
-/** Eine Erfassung im Platz: Was sie schickt, erledigt `save`. */
-function EinheitBilden({ save, open }: { save: () => Promise<void>; open: (p: string) => void }) {
+interface EinheitBildenProps {
+  save: () => Promise<void>;
+  open: (pfad: string) => void;
+  /** Die Adresse der leeren Erfassung, wie die Seite sie schreibt. */
+  neu: string;
+}
+
+/** Was im Feld „Name“ stand, je Bild. */
+const bilder: string[] = [];
+
+/**
+ * Eine Erfassung im Platz: Was sie schickt, erledigt `save`. „Speichern“ und „Eintragen …“ hängen am
+ * Haken (`onSuccess`), „Sichern“ und „Speichern und …“ warten mit `await`.
+ */
+function EinheitBilden({ save, open, neu }: EinheitBildenProps) {
   const [name, setName] = useState('');
   const [abschnitt, setAbschnitt] = useState<string | null>(null);
   const [zeichnung, setZeichnung] = useState('klein');
+  useLayoutEffect(() => void bilder.push(name));
   const { verwerfen } = useAkteEntwurf();
   const speichern = useMutation({ mutationFn: save, onSuccess: () => verwerfen() });
+  const eintragen = useMutation({
+    mutationFn: save,
+    onSuccess: () => verwerfen(() => open(neu)),
+  });
   const ohneHaken = useMutation({ mutationFn: save });
-  const saveUnd = (weiter: () => void) => async () => {
-    await ohneHaken.mutateAsync();
+  const saveUnd = (weiter?: () => void) => async () => {
+    try {
+      await ohneHaken.mutateAsync();
+    } catch {
+      return;
+    }
     verwerfen(weiter);
   };
   return (
@@ -51,12 +74,9 @@ function EinheitBilden({ save, open }: { save: () => Promise<void>; open: (p: st
       fuss={
         <>
           <Taste onClick={() => speichern.mutate()}>Speichern</Taste>
-          <Taste onClick={() => void ohneHaken.mutateAsync().then(() => verwerfen())}>
-            Sichern
-          </Taste>
-          <Taste onClick={() => void saveUnd(() => open('/kraefte?neu'))()}>
-            Speichern und noch eine
-          </Taste>
+          <Taste onClick={() => void saveUnd()()}>Sichern</Taste>
+          <Taste onClick={() => eintragen.mutate()}>Eintragen und noch eine</Taste>
+          <Taste onClick={() => void saveUnd(() => open(neu))()}>Speichern und noch eine</Taste>
           <Taste onClick={() => void saveUnd(() => open('/kraefte?einheit=1'))()}>
             Speichern und öffnen
           </Taste>
@@ -88,21 +108,28 @@ interface KraefteProps {
   setStatus?: () => Promise<void>;
   /** Solange die Einheiten laden, gibt es noch keine Akte. */
   daten?: Promise<void>;
-  grund?: string;
+  /** Wie die Seite „Neu“ öffnet: ihre volle Adresse mit Filtern, ohne sie, oder nur die Angabe. */
+  neu?: 'voll' | 'ohne Filter' | 'Angabe';
 }
 
 function Kraefte({
   save = () => Promise.resolve(),
   setStatus = () => Promise.resolve(),
   daten,
-  grund = '/kraefte',
+  neu: art = 'voll',
 }: KraefteProps) {
-  const { search } = useLocation();
-  const platz = usePlatzAdresse(grund);
+  const [suche] = useSearchParams();
+  const [frage, setFrage] = useAdressText('frage');
+  const platz = usePlatzAdresse(frage ? `/kraefte?frage=${frage}` : '/kraefte');
   const { open } = platz;
+  const neu = {
+    voll: frage ? `/kraefte?frage=${frage}&neu` : '/kraefte?neu',
+    'ohne Filter': '/kraefte?neu',
+    Angabe: '?neu',
+  }[art];
   const [isGeladen, setIsGeladen] = useState(!daten);
   void daten?.then(() => setIsGeladen(true));
-  const nummer = isGeladen ? new URLSearchParams(search).get('einheit') : null;
+  const nummer = isGeladen ? suche.get('einheit') : null;
   const name = nummer === null ? undefined : EINHEITEN[Number(nummer)];
   return (
     <Seite
@@ -112,7 +139,15 @@ function Kraefte({
       inhalt={
         <>
           <input aria-label="Suche" />
-          <button type="button" onClick={() => open('/kraefte?neu')}>
+          {['offen', 'faellig'].map((f) => (
+            <button key={f} type="button" onClick={() => setFrage(f)}>
+              Filter {f}
+            </button>
+          ))}
+          <button type="button" onClick={() => setFrage(undefined)}>
+            Ohne Filter
+          </button>
+          <button type="button" onClick={() => open(neu)}>
             Neu
           </button>
           <button type="button" onClick={() => open('/kraefte?einheit=0')}>
@@ -131,8 +166,8 @@ function Kraefte({
         </>
       }
       platz={
-        search === '?neu' ? (
-          <EinheitBilden key="neu" save={save} open={open} />
+        suche.has('neu') ? (
+          <EinheitBilden key="neu" save={save} open={open} neu={neu} />
         ) : (
           name !== undefined && (
             <Akte key={nummer} titel={name} kopf={null} fuss={null}>
@@ -179,6 +214,12 @@ function Rahmen({ ziel, children }: { ziel?: string; children: React.ReactNode }
       </button>
       <button type="button" onClick={() => navigate('/kraefte?einheit=1')}>
         Suche: Logistiktrupp
+      </button>
+      <button type="button" onClick={() => navigate('/etb')}>
+        Zum ETB
+      </button>
+      <button type="button" onClick={() => navigate('/kraefte')}>
+        Zu den Kräften
       </button>
       <output>{pathname + search}</output>
       <main>
@@ -421,7 +462,8 @@ describe('Eingaben einer geschlossenen Akte', () => {
     await userEvent.click(taste('Neu'));
     await userEvent.type(name(), 'San-Zug 2');
     await userEvent.click(taste(wie));
-    expect(akte('Einheit bilden')).toBeNull();
+    // Gespeichert ist erst mit der Antwort; der Klick wartet nicht auf sie.
+    await waitFor(() => expect(akte('Einheit bilden')).toBeNull());
     expect(adresse()).toBe('/kraefte');
     await waitFor(() => expect(taste('Neu')).toHaveFocus());
     expect(isImBaum()).toBe(false);
@@ -467,8 +509,8 @@ describe('Eingaben einer geschlossenen Akte', () => {
       await userEvent.type(name(), einheit);
       await userEvent.click(screen.getByRole('radio', { name: 'Nord' }));
       await userEvent.click(taste('Speichern und noch eine'));
+      await waitFor(() => expect(name()).toHaveValue(''));
       expect(akte('Einheit bilden')).toHaveFocus();
-      expect(name()).toHaveValue('');
       expect(screen.getByRole('radio', { name: 'Nord' })).not.toBeChecked();
       expect(adresse()).toBe('/kraefte?neu');
     }
@@ -476,6 +518,52 @@ describe('Eingaben einer geschlossenen Akte', () => {
     expect(adresse()).toBe('/kraefte');
     expect(isImBaum()).toBe(false);
     expect(taste('Neu')).toHaveFocus();
+  });
+
+  test('„noch eine“ an einer anderen Adresse leert auch, sobald sie gilt', async () => {
+    function Probe() {
+      const [suche] = useSearchParams();
+      const platz = usePlatzAdresse('/kraefte');
+      const { open } = platz;
+      const nr = suche.get('neu');
+      return (
+        <Seite
+          titel="Kräfte"
+          form="tafel"
+          inhalt={null}
+          platz={
+            nr !== null && (
+              <EinheitBilden
+                key="neu"
+                save={() => Promise.resolve()}
+                open={open}
+                neu={`/kraefte?neu=${Number(nr) + 1}`}
+              />
+            )
+          }
+          adresse={platz}
+        />
+      );
+    }
+    renderSeite('/kraefte?neu=1', <Probe />);
+    await userEvent.type(name(), 'San-Zug 2');
+    await userEvent.click(taste('Speichern und noch eine'));
+    await waitFor(() => expect(adresse()).toBe('/kraefte?neu=2'));
+    expect(name()).toHaveValue('');
+    expect(akte('Einheit bilden')).toHaveFocus();
+    await userEvent.type(name(), 'San-Zug 3');
+    await userEvent.click(taste('Browser zurück'));
+    expect(name()).toHaveValue('San-Zug 3');
+  });
+
+  test('„Speichern und öffnen“: Wer die Seite verlassen hat, bleibt, wo er ist', async () => {
+    let fertig!: () => void;
+    renderSeite('/kraefte', <Module save={() => new Promise((ja) => (fertig = ja))} />);
+    await userEvent.click(taste('Neu'));
+    await userEvent.click(taste('Speichern und öffnen'));
+    await userEvent.click(taste('Zum ETB'));
+    await act(async () => fertig());
+    expect(adresse()).toBe('/etb');
   });
 
   test('„Speichern und bleiben“ lässt alles stehen, hält die Akte aber nicht mehr', async () => {
@@ -500,6 +588,265 @@ describe('Eingaben einer geschlossenen Akte', () => {
   });
 });
 
+interface ModuleProps extends KraefteProps {
+  /** Das ETB zeichnet erst, wenn das da ist. */
+  etb?: Promise<void>;
+  /** Kräfte bleiben beim Verlassen verborgen im Baum. */
+  isVerborgen?: boolean;
+}
+
+/** Zwei Seiten im Rahmen. */
+function Module({ etb, isVerborgen, ...props }: ModuleProps) {
+  const isEtb = useLocation().pathname === '/etb';
+  const [isZu, setIsZu] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsZu(!isZu)}>
+        Kräfte verbergen
+      </button>
+      {isEtb && <Etb daten={etb} />}
+      {(!isEtb || isVerborgen) && (
+        <Activity mode={isEtb || isZu ? 'hidden' : 'visible'}>
+          <Kraefte {...props} />
+        </Activity>
+      )}
+    </>
+  );
+}
+function Etb({ daten }: { daten?: Promise<void> }) {
+  if (daten) use(daten);
+  return <h2>Einsatztagebuch</h2>;
+}
+
+describe.each([
+  ['Speichern', 'schließt'],
+  ['Sichern', 'schließt'],
+  ['Eintragen und noch eine', 'noch eine'],
+  ['Speichern und noch eine', 'noch eine'],
+] as const)('Die späte Antwort auf „%s“ (%s)', (wie, danach) => {
+  const name = () => screen.getByRole('textbox', { name: 'Name' });
+  const isImBaum = () => document.querySelector('.ll-seite .ll-akte') !== null;
+  const isNochEine = danach === 'noch eine';
+
+  /** „Neu“ ausgefüllt und gespeichert; `antworten` hält je Speichern die Antwort. */
+  async function start(props: ModuleProps = {}, { datenRouter = false, isStreng = false } = {}) {
+    const antworten: { ja: () => void; nein: (e: Error) => void }[] = [];
+    const save = () => new Promise<void>((ja, nein) => antworten.push({ ja, nein }));
+    const seite = (
+      <ThemeModeProvider>
+        <Rahmen>
+          <Module save={save} {...props} />
+        </Rahmen>
+      </ThemeModeProvider>
+    );
+    renderMitProviders(isStreng ? <StrictMode>{seite}</StrictMode> : seite, {
+      route: '/kraefte',
+      datenRouter,
+    });
+    await userEvent.click(taste('Neu'));
+    await userEvent.type(name(), 'San-Zug 2');
+    await userEvent.click(taste(wie));
+    await waitFor(() => expect(antworten).toHaveLength(1));
+    return {
+      antworten,
+      antwort: (i = 0) => act(async () => antworten[i].ja()),
+      fehler: (i = 0) => act(async () => antworten[i].nein(new Error('Server nicht erreichbar'))),
+    };
+  }
+  async function checkNeuLeer() {
+    await userEvent.click(taste('Neu'));
+    expect(name()).toHaveValue('');
+  }
+
+  test.each(['gewöhnlich', 'StrictMode'])('nichts zwischendurch (%s)', async (modus) => {
+    const { antwort } = await start({}, { isStreng: modus === 'StrictMode' });
+    bilder.length = 0;
+    await antwort();
+    // Bis sie schließt, steht sie da, wie sie war: Leer blitzte sie auf und nähme den Fokus.
+    if (!isNochEine) expect(bilder).not.toContain('');
+    if (isNochEine) {
+      expect(akte('Einheit bilden')).toHaveFocus();
+      expect(name()).toHaveValue('');
+      expect(adresse()).toBe('/kraefte?neu');
+      await userEvent.click(taste('Schließen'));
+    }
+    expect(isImBaum()).toBe(false);
+    expect(adresse()).toBe('/kraefte');
+    expect(taste('Neu')).toHaveFocus();
+    await checkNeuLeer();
+  });
+
+  test('Akte geschlossen', async () => {
+    const { antwort } = await start();
+    await userEvent.click(taste('Schließen'));
+    expect(isImBaum()).toBe(true);
+    await antwort();
+    expect(isImBaum()).toBe(false);
+    expect(adresse()).toBe('/kraefte');
+    await checkNeuLeer();
+  });
+
+  test('Akte geschlossen und wieder geöffnet: Es ist noch dieselbe', async () => {
+    const { antwort } = await start();
+    await userEvent.click(taste('Schließen'));
+    await userEvent.click(taste('Neu'));
+    expect(name()).toHaveValue('San-Zug 2');
+    await antwort();
+    if (isNochEine) expect(name()).toHaveValue('');
+    else expect(isImBaum()).toBe(false);
+  });
+
+  test('andere Akte geöffnet', async () => {
+    const { antwort } = await start();
+    await userEvent.click(taste('Logistiktrupp'));
+    await antwort();
+    expect(akte('Logistiktrupp')).toHaveFocus();
+    expect(adresse()).toBe('/kraefte?einheit=1');
+    await checkNeuLeer();
+  });
+
+  test.each([
+    ['voll', 'offen', 'faellig'],
+    ['voll', undefined, 'offen'],
+    ['voll', 'offen', undefined],
+    ['ohne Filter', undefined, 'offen'],
+    ['Angabe', undefined, 'offen'],
+    ['Angabe', 'offen', 'faellig'],
+  ] as const)('Filter gewechselt („Neu“ öffnet %s, %s → %s)', async (art, vorher, jetzt) => {
+    const { antworten, antwort } = await start({ neu: art });
+    // Der Filter beim Speichern gilt, nicht der beim Öffnen: noch einmal mit ihm.
+    if (vorher) {
+      await antwort();
+      await userEvent.click(taste(`Filter ${vorher}`));
+      if (!isNochEine) await userEvent.click(taste('Neu'));
+      await userEvent.type(name(), 'San-Zug 3');
+      await userEvent.click(taste(wie));
+      await waitFor(() => expect(antworten).toHaveLength(2));
+    }
+    await userEvent.click(taste(jetzt ? `Filter ${jetzt}` : 'Ohne Filter'));
+    await antwort(antworten.length - 1);
+    const suche = () => new URLSearchParams(adresse()!.split('?')[1]);
+    expect(suche().get('frage')).toBe(jetzt ?? null);
+    expect(suche().has('neu')).toBe(isNochEine);
+    if (!isNochEine) return expect(isImBaum()).toBe(false);
+    expect(name()).toHaveValue('');
+    expect(akte('Einheit bilden')).toHaveFocus();
+    // Und noch eine, mit dem Filter neben der offenen Akte.
+    await userEvent.type(name(), 'San-Zug 4');
+    await userEvent.click(taste(wie));
+    await waitFor(() => expect(antworten).toHaveLength(vorher ? 3 : 2));
+    await antwort(antworten.length - 1);
+    expect(name()).toHaveValue('');
+    expect(suche().get('frage')).toBe(jetzt ?? null);
+  });
+
+  test('Seite verlassen: Die Adresse bleibt', async () => {
+    const { antwort } = await start();
+    await userEvent.click(taste('Zum ETB'));
+    await antwort();
+    expect(adresse()).toBe('/etb');
+    expect(screen.getByRole('heading', { name: 'Einsatztagebuch' })).toBeInTheDocument();
+  });
+
+  test('Seite verlassen, die nächste ist noch nicht gezeichnet', async () => {
+    let geladen!: () => void;
+    const etb = new Promise<void>((r) => (geladen = r));
+    const { antwort } = await start({ etb }, { datenRouter: true });
+    await userEvent.click(taste('Zum ETB'));
+    // Das alte Bild steht noch, der Router ist schon weiter.
+    expect(adresse()).toBe('/kraefte?neu');
+    await antwort();
+    await act(async () => geladen());
+    expect(await screen.findByRole('heading', { name: 'Einsatztagebuch' })).toBeInTheDocument();
+    expect(adresse()).toBe('/etb');
+  });
+
+  test('Seite verborgen, ohne dass die Adresse wechselt', async () => {
+    const { antwort } = await start();
+    await userEvent.click(taste('Kräfte verbergen'));
+    await antwort();
+    expect(adresse()).toBe('/kraefte?neu');
+    await userEvent.click(taste('Kräfte verbergen'));
+    expect(name()).toHaveValue('');
+  });
+
+  test('Seite verlassen und in einer `Activity` verborgen', async () => {
+    const { antwort } = await start({ isVerborgen: true });
+    await userEvent.click(taste('Zum ETB'));
+    expect(isImBaum()).toBe(true);
+    await antwort();
+    expect(adresse()).toBe('/etb');
+    await userEvent.click(taste('Browser zurück'));
+    expect(name()).toHaveValue('');
+  });
+
+  test('Seite verlassen und wieder geöffnet: Nichts springt auf, „Neu“ ist leer', async () => {
+    const { antwort } = await start();
+    await userEvent.click(taste('Zum ETB'));
+    await userEvent.click(taste('Zu den Kräften'));
+    await antwort();
+    expect(adresse()).toBe('/kraefte');
+    expect(isImBaum()).toBe(false);
+    await checkNeuLeer();
+  });
+
+  test('… und dort schon am Nächsten: Es bleibt stehen', async () => {
+    const { antwort } = await start();
+    await userEvent.click(taste('Zum ETB'));
+    await userEvent.click(taste('Browser zurück'));
+    expect(name()).toHaveValue('');
+    await userEvent.type(name(), 'San-Zug 3');
+    await antwort();
+    expect(name()).toHaveValue('San-Zug 3');
+    expect(adresse()).toBe('/kraefte?neu');
+  });
+
+  test('zweimal schnell gespeichert: Die zweite Antwort lässt das Nächste stehen', async () => {
+    const { antworten, antwort } = await start();
+    await userEvent.click(taste(wie));
+    await waitFor(() => expect(antworten).toHaveLength(2));
+    await antwort(0);
+    if (!isNochEine) await userEvent.click(taste('Neu'));
+    await userEvent.type(name(), 'San-Zug 3');
+    await antwort(1);
+    expect(name()).toHaveValue('San-Zug 3');
+    expect(adresse()).toBe('/kraefte?neu');
+    // Auch als Entwurf.
+    await userEvent.click(taste('Schließen'));
+    await userEvent.click(taste('Neu'));
+    expect(name()).toHaveValue('San-Zug 3');
+  });
+
+  test('beide Antworten auf einmal sind ein Schritt', async () => {
+    const { antworten } = await start({}, { datenRouter: true });
+    await userEvent.click(taste(wie));
+    await waitFor(() => expect(antworten).toHaveLength(2));
+    await act(async () => antworten.forEach(({ ja }) => ja()));
+    expect(isImBaum()).toBe(isNochEine);
+    expect(adresse()).toBe(isNochEine ? '/kraefte?neu' : '/kraefte');
+    if (isNochEine) expect(name()).toHaveValue('');
+  });
+
+  test('Speichern schlägt fehl: Der Text bleibt, auch wenn die Akte schon zu ist', async () => {
+    const { antworten, fehler, antwort } = await start();
+    await fehler(0);
+    expect(name()).toHaveValue('San-Zug 2');
+    expect(adresse()).toBe('/kraefte?neu');
+    await userEvent.click(taste(wie));
+    await waitFor(() => expect(antworten).toHaveLength(2));
+    await userEvent.click(taste('Schließen'));
+    await fehler(1);
+    expect(adresse()).toBe('/kraefte');
+    await userEvent.click(taste('Neu'));
+    expect(name()).toHaveValue('San-Zug 2');
+    await userEvent.click(taste(wie));
+    await waitFor(() => expect(antworten).toHaveLength(3));
+    await antwort(2);
+    if (isNochEine) expect(name()).toHaveValue('');
+    else expect(isImBaum()).toBe(false);
+  });
+});
+
 describe('Platz an Stelle des Inhalts', () => {
   beforeEach(() => document.head.append(schmal));
 
@@ -507,7 +854,7 @@ describe('Platz an Stelle des Inhalts', () => {
     renderSeite();
     await userEvent.click(taste('Neu'));
     await userEvent.click(taste('Speichern und noch eine'));
-    expect(akte('Einheit bilden')).toHaveFocus();
+    await waitFor(() => expect(akte('Einheit bilden')).toHaveFocus());
     await userEvent.click(taste('zurück'));
     expect(taste('Neu')).toHaveFocus();
   });
@@ -658,8 +1005,7 @@ describe('Alarme vor der Akte', () => {
   });
 
   test('ein Alarm öffnet die Akte derselben Seite: Die Alarme gehen, die Filter bleiben', async () => {
-    const grund = '/kraefte?frage=offen';
-    renderSeite(grund, <Kraefte grund={grund} />, '/kraefte?einheit=1');
+    renderSeite('/kraefte?frage=offen', <Kraefte />, '/kraefte?einheit=1');
     await userEvent.click(taste('Alarme 2'));
     await userEvent.click(taste('Öffnen /kraefte?einheit=1'));
     expect(alarme()).toBeNull();
@@ -726,7 +1072,7 @@ describe('Alarme vor der Akte', () => {
     expect(akte('Einheit bilden')).toHaveFocus();
     expect(name()).toHaveValue('San-Zug 2');
     await userEvent.click(taste('Speichern'));
-    expect(adresse()).toBe('/kraefte');
+    await waitFor(() => expect(adresse()).toBe('/kraefte'));
     await waitFor(() => expect(taste('Neu')).toHaveFocus());
     await userEvent.click(taste('Neu'));
     expect(name()).toHaveValue('');

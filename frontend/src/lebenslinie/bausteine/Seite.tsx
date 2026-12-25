@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { useLocation } from 'react-router';
 import { goOhneDruck, type PlatzAdresse } from '../../routing/platzAdresse';
 import { getRollZiel } from '../../routing/rollGedaechtnis';
 import { useSeitenPlatz } from '../rahmen/PlatzContext';
@@ -37,9 +38,21 @@ interface SeiteProps extends SeitenAngaben {
   zeile?: string;
 }
 
+/**
+ * Eine Akte vom Öffnen, bis sie den Baum verlässt; ein Entwurf behält sie über das Schließen hinaus.
+ * Was in ihr gerufen wird, meint sie und keine spätere mit demselben `key`.
+ */
 interface Teil {
+  nr: number;
   key: string;
   teil: ReactElement;
+  /** `quelle` jeder Eingabe, die noch etwas enthält. */
+  begonnen: readonly string[];
+  /**
+   * Erledigt, und ein Schritt ist unterwegs: der Eintrag (`location.key`), an dem sie noch steht. Bis
+   * dahin bleibt sie im Bild, danach beginnt auch derselbe `key` leer.
+   */
+  erledigtBei?: string;
 }
 
 interface Stand {
@@ -47,22 +60,29 @@ interface Stand {
   platz: Platz;
   /** Geschlossen, aber hier wurde etwas eingegeben: Es bleibt für das nächste Öffnen. */
   behalten: readonly Teil[];
-  /** Welche Eingabe (`quelle`) welcher Akte noch etwas enthält. */
-  begonnen: readonly { akte: string; quelle: string }[];
-  /** Wie oft eine Akte an ihrer Adresse leer neu begann („Speichern und noch eine“), je `key`. */
-  runden: Readonly<Record<string, number>>;
+  naechsteNr: number;
 }
 
 function nextStand(alt: Stand, platz: Platz): Stand {
-  const offen = platz ? { key: platz.key ?? 'akte', teil: platz } : null;
-  const isWechsel = offen?.key !== alt.offen?.key;
-  const behalten = alt.behalten.filter((t) => t.key !== offen?.key);
-  if (isWechsel && alt.offen && alt.begonnen.some((b) => b.akte === alt.offen!.key))
-    behalten.push(alt.offen);
-  return { ...alt, offen, platz, behalten };
+  const key = platz ? (platz.key ?? 'akte') : null;
+  if (platz && alt.offen?.key === key)
+    return { ...alt, platz, offen: { ...alt.offen, teil: platz } };
+  const behalten = alt.behalten.filter((t) => t.key !== key);
+  if (alt.offen && alt.offen.begonnen.length > 0) behalten.push(alt.offen);
+  if (!platz || key === null) return { ...alt, platz, offen: null, behalten };
+  const entwurf = alt.behalten.find((t) => t.key === key);
+  return {
+    platz,
+    offen: { nr: alt.naechsteNr, begonnen: [], ...entwurf, key, teil: platz },
+    behalten,
+    naechsteNr: alt.naechsteNr + 1,
+  };
 }
 
-const LEER: Stand = { offen: null, platz: null, behalten: [], begonnen: [], runden: {} };
+/** Die offene Akte ist erledigt: Steht dasselbe Ding weiter im Platz, beginnt es leer. */
+const renew = (alt: Stand, platz: Platz): Stand => nextStand({ ...alt, offen: null }, platz);
+
+const LEER: Stand = { offen: null, platz: null, behalten: [], naechsteNr: 0 };
 
 /**
  * Eine neue Seite: Sie meldet sich am Rahmen an, trägt die Wurzel `ll` und hat neben dem Inhalt
@@ -87,10 +107,13 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
   const { licht, hand } = useUmstaende();
   const rahmen = useSeitenPlatz();
   const geoeffnet = adresse?.geoeffnet ?? null;
+  const { key: eintrag } = useLocation();
   const [stand, setStand] = useState<Stand>(() => nextStand(LEER, platz));
-  if (stand.platz !== platz) setStand(nextStand(stand, platz));
+  const erledigtBei = stand.offen?.erledigtBei;
+  if (erledigtBei !== undefined && erledigtBei !== eintrag) setStand(renew(stand, platz));
+  else if (stand.platz !== platz) setStand(nextStand(stand, platz));
 
-  const { offen, behalten, runden } = stand;
+  const { offen, behalten } = stand;
   const isRahmenVorn = rahmen.isBelegt;
   const isOffen = offen !== null || isRahmenVorn;
 
@@ -161,30 +184,36 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
     warOffen.current = isOffen;
   }, [isOffen]);
 
-  const melde = useCallback((akte: string, quelle: string, isBegonnen: boolean) => {
+  const melde = useCallback((nr: number, quelle: string, isBegonnen: boolean) => {
     setStand((s) => {
-      const isDiese = (b: Stand['begonnen'][number]) => b.akte === akte && b.quelle === quelle;
-      if (s.begonnen.some(isDiese) === isBegonnen) return s;
+      const alt = [s.offen, ...s.behalten].find((t) => t?.nr === nr);
+      if (!alt || alt.begonnen.includes(quelle) === isBegonnen) return s;
       const begonnen = isBegonnen
-        ? [...s.begonnen, { akte, quelle }]
-        : s.begonnen.filter((b) => !isDiese(b));
-      return { ...s, begonnen };
+        ? [...alt.begonnen, quelle]
+        : alt.begonnen.filter((q) => q !== quelle);
+      const update = (t: Teil) => (t === alt ? { ...t, begonnen } : t);
+      return { ...s, offen: s.offen && update(s.offen), behalten: s.behalten.map(update) };
     });
   }, []);
-  // Gerufen wird es oft erst nach dem Speichern: Es zählt, was dann offen ist.
-  const aktuell = useRef({ offen, close: adresse?.close });
+  // Gerufen wird es oft erst nach dem Speichern: Es zählt, was dann im Bild steht. Wer die Seite
+  // verlassen hat, hat hier nichts mehr im Bild (auch nicht hinter einer verborgenen `Activity`).
+  const imBild = useRef<{ nr?: number; eintrag: string; close?: () => void } | null>(null);
   useLayoutEffect(() => {
-    aktuell.current = { offen, close: adresse?.close };
+    imBild.current = { nr: offen?.nr, eintrag, close: adresse?.close };
+    return () => {
+      imBild.current = null;
+    };
   });
-  const verwerfen = useCallback((akte: string, weiter?: () => void) => {
-    const { offen: vorn, close } = aktuell.current;
-    const isNochEine = vorn?.key === akte && goOhneDruck(weiter ?? close ?? (() => undefined));
-    setStand((s) => ({
-      ...s,
-      begonnen: s.begonnen.filter((b) => b.akte !== akte),
-      behalten: s.behalten.filter((t) => t.key !== akte),
-      runden: isNochEine ? { ...s.runden, [akte]: (s.runden[akte] ?? 0) + 1 } : s.runden,
-    }));
+  const verwerfen = useCallback((nr: number, weiter?: () => void) => {
+    const bild = imBild.current;
+    const folge = bild?.nr === nr ? goOhneDruck(weiter ?? bild.close ?? (() => undefined)) : null;
+    setStand((s) => {
+      const ohne = { ...s, behalten: s.behalten.filter((t) => t.nr !== nr) };
+      if (s.offen?.nr !== nr) return ohne;
+      if (!bild || folge === 'gleich') return renew(ohne, s.platz);
+      const erledigt = folge === 'weiter' ? bild.eintrag : undefined;
+      return { ...ohne, offen: { ...s.offen, begonnen: [], erledigtBei: erledigt } };
+    });
   }, []);
 
   return (
@@ -206,24 +235,20 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
                 isStatt,
                 onSchliessen: adresse?.close,
                 isHinten: isRahmenVorn,
-                // „Speichern und noch eine“ lag in der alten Akte und ist kein Auslöser.
-                isOhneAusloeser:
-                  geoeffnet === null
-                    ? (zeile ?? adresse) !== undefined
-                    : offen !== null && (runden[offen.key] ?? 0) > 0,
+                isOhneAusloeser: geoeffnet === null && (zeile ?? adresse) !== undefined,
               }}
             >
-              {[...behalten, ...(offen ? [offen] : [])].map(({ key, teil }) => {
-                const isDiese = key === offen?.key;
+              {[...behalten, ...(offen ? [offen] : [])].map(({ nr, teil }) => {
+                const isDiese = nr === offen?.nr;
                 return (
                   <div
-                    key={`${key}:${runden[key] ?? 0}`}
+                    key={nr}
                     className="ll-platz-teil"
                     hidden={!isDiese}
                     data-vorn={isDiese && !isRahmenVorn ? '' : undefined}
                     inert={isRahmenVorn}
                   >
-                    <Entwurf akte={key} melde={melde} verwerfen={verwerfen}>
+                    <Entwurf nr={nr} melde={melde} verwerfen={verwerfen}>
                       <Activity mode={isDiese ? 'visible' : 'hidden'}>{teil}</Activity>
                     </Entwurf>
                   </div>
@@ -242,24 +267,24 @@ export function Seite({ inhalt, platz = null, adresse, zeile, ...angaben }: Seit
   );
 }
 
-/** Bindet, was in der Akte gemeldet wird, an ihren `key`. */
+/** Bindet, was in der Akte gerufen wird, an sie. */
 function Entwurf({
-  akte,
+  nr,
   melde,
   verwerfen,
   children,
 }: {
-  akte: string;
-  melde: (akte: string, quelle: string, isBegonnen: boolean) => void;
-  verwerfen: (akte: string, weiter?: () => void) => void;
+  nr: number;
+  melde: (nr: number, quelle: string, isBegonnen: boolean) => void;
+  verwerfen: (nr: number, weiter?: () => void) => void;
   children: ReactNode;
 }) {
   const entwurf = useMemo(
     () => ({
-      melde: (quelle: string, isBegonnen: boolean) => melde(akte, quelle, isBegonnen),
-      verwerfen: (weiter?: () => void) => verwerfen(akte, weiter),
+      melde: (quelle: string, isBegonnen: boolean) => melde(nr, quelle, isBegonnen),
+      verwerfen: (weiter?: () => void) => verwerfen(nr, weiter),
     }),
-    [akte, melde, verwerfen],
+    [nr, melde, verwerfen],
   );
   return <AkteEntwurfContext value={entwurf}>{children}</AkteEntwurfContext>;
 }

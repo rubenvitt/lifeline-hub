@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   createPath,
   resolvePath,
+  UNSAFE_DataRouterContext,
   useLocation,
   useNavigate,
   type Location,
@@ -51,25 +52,32 @@ const standVon = (location: Location): PlatzStand | null =>
 export const keepPlatzStand = (location: Location): PlatzStand | undefined =>
   standVon(location) ?? undefined;
 
-/** Läuft gerade {@link goOhneDruck}? Dann, ob `open` schon an seiner Adresse stand. */
-let lauf: { isGleich: boolean } | null = null;
+/**
+ * Wohin ein Schritt ohne Druck führte: `null` nirgends, `gleich` an die Adresse, die schon gilt,
+ * `weiter` an eine andere. `weiter` heißt es auch, wenn die Person selbst schon unterwegs ist und der
+ * Schritt deshalb unterblieb.
+ */
+type Folge = 'gleich' | 'weiter' | null;
+
+/** Läuft gerade {@link goOhneDruck}? */
+let lauf: { folge: Folge } | null = null;
 /** Der letzte Schritt ohne Druck: der Eintrag (`location.key`), von dem er ausgeht, und sein Ziel. */
 let ohneDruck: { von: string; nach: string } | null = null;
 
 /**
  * Geht einen Schritt, den niemand gedrückt hat, etwa mit der Antwort auf ein Speichern: Was der
  * Rahmen davor gestellt hat, bleibt stehen, und `geoeffnet` meldet ihn nicht. Gilt für jedes `open`
- * und `close`, das `schritt` sofort ruft. Liefert, ob `open` die Adresse nannte, die schon gilt.
+ * und `close`, das `schritt` sofort ruft.
  */
-export function goOhneDruck(schritt: () => void): boolean {
-  const dieser = { isGleich: false };
+export function goOhneDruck(schritt: () => void): Folge {
+  const dieser: { folge: Folge } = { folge: null };
   lauf = dieser;
   try {
     schritt();
   } finally {
     lauf = null;
   }
-  return dieser.isGleich;
+  return dieser.folge;
 }
 
 /** Kam der Wechsel vom Eintrag `von` (`location.key`) zu `nach` ohne einen Druck zustande? */
@@ -103,13 +111,39 @@ export function akteAuf(grund: string, pfad: string): string | null {
       ? angabe !== ''
       : ziel.startsWith(seite) && /^\/\d+$/.test(ziel.slice(seite.length));
   if (!isAkte) return null;
+  if (filter === '') return pfad;
+  const angaben = [...new URLSearchParams(angabe)];
   const suche = new URLSearchParams(filter);
-  new URLSearchParams(angabe).forEach((wert, name) => suche.set(name, wert));
-  return suche.size > 0 ? `${ziel}?${suche}` : ziel;
+  for (const [name] of angaben) suche.delete(name);
+  for (const [name, wert] of angaben) suche.append(name, wert);
+  return `${ziel}?${suche}`;
+}
+
+/** Die Akte `ziel` auf der Seite `seite` mit deren Filtern statt mit denen aus `damals`. */
+function mitFilternVon(seite: Path, ziel: Path, damals: string): Path | null {
+  const alt = new URLSearchParams(damals);
+  const angaben = [...new URLSearchParams(ziel.search)].filter(([name]) => !alt.has(name));
+  const akte = akteAuf(
+    createPath(seite),
+    createPath({ pathname: ziel.pathname, search: `${new URLSearchParams(angaben)}` }),
+  );
+  return akte === null ? null : resolvePath(akte);
+}
+
+/** Nennt `ziel` jeden Filter aus `filter` mit demselben Wert? */
+function hasFilter(ziel: Path, filter: string): boolean {
+  const suche = new URLSearchParams(ziel.search);
+  return [...new URLSearchParams(filter)].every(([name, wert]) =>
+    suche.getAll(name).includes(wert),
+  );
 }
 
 export interface PlatzAdresse {
-  /** Nennt `pfad` nur eine Angabe (`?einheit=6`), gilt sie an der Adresse der Seite. */
+  /**
+   * Nennt `pfad` nur eine Angabe (`?einheit=6`), gilt sie an der Adresse der Seite, mit deren
+   * Filtern. Eine volle Adresse gilt wörtlich. Wechselt der Filter, bevor `open` läuft (nach einem
+   * Speichern), gilt der neue statt des genannten.
+   */
   open: (pfad: string) => void;
   /**
    * Öffnet, was der Rahmen kennt (ein Alarm), wenn es eine Akte dieser Seite ist; sonst `false`,
@@ -135,6 +169,7 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
   const location = useLocation();
   const navigate = useNavigate();
   const [druck, setDruck] = useState<{ nach: string } | null>(null);
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
   // `open` und `close` laufen auch nach einem Speichern, das länger dauert als dieser Render.
   const jetzt = { location, seite: resolvePath(grund, location.pathname) };
   const aktuell = useRef(jetzt);
@@ -159,17 +194,39 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
     };
   }, [location.key]);
 
-  const open = (pfad: string) => {
+  /**
+   * Der Router zeichnet einen Wechsel als Übergang: Bis die nächste Seite steht, bleibt diese im Bild,
+   * und eine Antwort holte die Person von dort zurück. Die öffentlichen Haken nennen nur den
+   * gezeichneten Ort.
+   */
+  const isUnterwegs = () =>
+    router !== undefined && router.state.location.key !== aktuell.current.location.key;
+
+  const zielVon = (pfad: string): Path => {
     const { location: hier, seite } = aktuell.current;
     const ziel = resolvePath(pfad, seite.pathname);
+    if (lauf) {
+      // Dieselbe Akte noch einmal („Speichern und noch eine“), nur die Filter sind andere.
+      const gleiche = mitFilternVon(seite, ziel, seite.search);
+      if (gleiche && adresse(gleiche) === adresse(hier)) return hier;
+    }
+    // `pfad` stammt aus dem Render dieses `open`, `seite` ist die Seite von heute.
+    const damals = jetzt.seite.search;
+    const isMitFiltern = hasFilter(ziel, damals);
+    if (pfad.startsWith('?') || (isMitFiltern && damals !== seite.search))
+      return mitFilternVon(seite, ziel, isMitFiltern ? damals : '') ?? ziel;
+    return ziel;
+  };
+
+  const open = (pfad: string) => {
+    const { location: hier, seite } = aktuell.current;
+    const ziel = zielVon(pfad);
     const nach = adresse(ziel);
     const herkunft = adresse(hier);
-    if (!lauf) setDruck({ nach });
-    if (nach === herkunft) {
-      if (lauf) lauf.isGleich = true;
-      return;
-    }
-    if (lauf) setDruck(null);
+    if (lauf) lauf.folge = nach === herkunft ? 'gleich' : 'weiter';
+    if (lauf && isUnterwegs()) return;
+    setDruck(lauf ? null : { nach });
+    if (nach === herkunft) return;
     ohneDruck = lauf && { von: hier.key, nach };
     const grundadresse = adresse(seite);
     const stand = standVon(hier);
@@ -187,7 +244,8 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
     },
     close: () => {
       const { location: hier, seite } = aktuell.current;
-      if (geht.current) return;
+      if (lauf) lauf.folge = 'weiter';
+      if (geht.current || (lauf && isUnterwegs())) return;
       const stand = standVon(hier);
       ohneDruck = lauf && { von: hier.key, nach: adresse(seite) };
       // Zurück statt weiter: Sonst öffnete der Rückweg, was eben geschlossen wurde.

@@ -70,13 +70,17 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   `Angabe` räumt sich selbst auf. Der Haken braucht ein eigenes Bauteil als `platz`, das die `Akte`
   zeichnet. Wie es danach weitergeht:
   - `verwerfen()` schließt.
-  - `verwerfen(() => open(pfad))` öffnet eine andere Akte; mit der Adresse der offenen beginnt diese
-    leer („Speichern und noch eine“).
+  - `verwerfen(() => open(pfad))` öffnet eine andere Akte; steht danach dasselbe Ding im Platz,
+    beginnt es leer („Speichern und noch eine“).
   - `verwerfen(() => undefined)` lässt die Akte mit ihrem Inhalt offen („Speichern und bleiben“).
 - **`verwerfen` nie in den Optionen von `mutate` oder `mutateAsync`:** Schließt jemand vor der Antwort,
   ruft TanStack die Rückrufe des einzelnen Aufrufs nicht, das Gespeicherte steht beim nächsten „Neu“
   wieder da und geht ein zweites Mal hinaus. Es geht `useMutation({ onSuccess: () => verwerfen() })`
   oder `await mutateAsync(…)` und danach `verwerfen()` (Wächter `verwerfen.guard.test.ts`).
+- **Eine Antwort gilt der Akte, aus der sie kommt**, vom Öffnen bis zum `verwerfen`, nicht ihrem
+  `key`: Steht dort inzwischen eine andere Akte oder schon die nächste Erfassung, oder ist die Seite
+  verlassen (auch wenn die nächste noch nicht gezeichnet ist), bewegt sie nichts und räumt nur den
+  Entwurf auf. Das entscheidet `Seite.tsx`; die Seite fragt nicht selbst, was offen ist.
 - **Eine Antwort schließt nichts, was davor steht:** Schritte aus `verwerfen` hat niemand gedrückt
   (`goOhneDruck` in `routing/platzAdresse.ts`). Die Alarme bleiben samt Fokus stehen, bis jemand
   drückt. Wer nach einer Antwort öffnet oder schließt, tut das deshalb in `verwerfen`, sofort und
@@ -86,7 +90,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Akte `begin()` aus `useAkteEntwurf`; ohne das geht seine Eingabe beim Schließen still verloren.
   Eine `Wahl`, die nur die Ansicht umschaltet oder sofort speichert, trägt `ohneEntwurf`.
 - **Offen und zu steht in der Adresse**, über `usePlatzAdresse` (`routing/platzAdresse.ts`) mit einer
-  Kennung, nie einem Namen; die `Seite` bekommt es als `adresse`. Auf der Seite öffnet nur `open`: Ein
+  Kennung, nie einem Namen; die `Seite` bekommt es als `adresse`. `open('?einheit=6')` behält die
+  Filter der Seite; eine volle Adresse gilt wörtlich, nur die Filter ersetzt `open` durch die neuen,
+  wenn sie während des Speicherns gewechselt haben. Auf der Seite öffnet nur `open`: Ein
   Link daneben rollt sie nach oben und lässt Alarme davor stehen. Neu geladen kommt der Rollstand der
   Liste trotz `?einheit=` wieder, auch nach einem Filter neben der offenen Akte; dafür schreibt ihn
   die Seite über `routing/useAdressWert.ts` (oder `useAdressAenderung`), nie mit eigenem

@@ -26,6 +26,8 @@ import { ladeInDichte } from './trefflaeche-kern';
 //  • ohne die letzte Regel in `Seite.css` → „eine gefüllte Taste“
 //  • ohne `isOhneDruck` in `useBlaetter.ts` → „Antwort hinter den Alarmen“ (schließt)
 //  • `goOhneDruck` in `Seite.tsx` nur ruft → „Antwort hinter den Alarmen“ (beide)
+//  • ohne `isUnterwegs` in `platzAdresse.ts` → „Seite verlassen“ (noch nicht gezeichnet), dazu ohne
+//    das Aufräumen von `imBild` in `Seite.tsx` → auch gezeichnet
 //  • ohne `keepPlatzStand` in `useLinkAuftrag.ts` → „nach einem Filter neben der Akte“
 
 let einsatzId: string;
@@ -365,6 +367,38 @@ for (const [breite, dichte] of [
       // Das Eingetragene ist gespeichert, nicht mehr Entwurf.
       await einheit(page, 15).click();
       await expect(page.getByRole('textbox', { name: 'Bemerkung' })).toHaveValue('');
+    });
+  }
+}
+
+for (const taste of ['Rückmeldung eintragen', 'Eintragen und nächste']) {
+  for (const isGezeichnet of [true, false]) {
+    test(`Seite verlassen, dann erst die Antwort auf „${taste}“: Niemand wird zurückgeholt (${isGezeichnet ? 'gezeichnet' : 'noch nicht gezeichnet'})`, async ({
+      page,
+    }) => {
+      await open(page, 1440, 844, 'kompakt');
+      await einheit(page, 15).click();
+      const bemerkung = page.getByRole('textbox', { name: 'Bemerkung' });
+      await bemerkung.fill('Funk gestört');
+      await page.getByRole('button', { name: taste }).click();
+      await page.evaluate(async (isWarten) => {
+        const gespeichert = () => void window.dispatchEvent(new Event('probe-gespeichert'));
+        const weg = [...document.querySelectorAll('button')].find(
+          (b) => b.textContent === 'Zur anderen Seite',
+        )!;
+        weg.click();
+        // Die Adresse gilt vor dem Bild.
+        while (!window.location.search.includes('alt')) await Promise.resolve();
+        if (!weg.isConnected) throw new Error('schon gezeichnet');
+        while (isWarten && weg.isConnected) await new Promise(requestAnimationFrame);
+        gespeichert();
+      }, isGezeichnet);
+      await expect(inhalt(page)).toHaveCount(0);
+      await expect(page).toHaveURL(/\?alt$/);
+      // Zurück steht die Akte wieder offen, leer.
+      await page.goBack();
+      await expect(page).toHaveURL(/\?einheit=14$/);
+      await expect(bemerkung).toHaveValue('');
     });
   }
 }

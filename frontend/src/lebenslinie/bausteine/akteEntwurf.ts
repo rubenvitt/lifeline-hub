@@ -25,11 +25,14 @@ export function useBegin(): () => void {
  *
  * - `verwerfen()` ist Pflicht, sobald die Eingaben erledigt sind: nach dem Speichern und bei
  *   „Verwerfen“. Es schließt die Akte, und sie verlässt den Baum; sonst stünde das Gespeicherte beim
- *   nächsten Öffnen wieder da. Ist inzwischen eine andere Akte offen, bleibt diese stehen, ebenso
- *   die Alarme davor.
- * - `verwerfen(weiter)` ruft statt zu schließen `weiter`: `() => open(pfad)` öffnet eine andere Akte,
- *   mit der Adresse der offenen beginnt diese leer („Speichern und noch eine“). `() => undefined`
- *   lässt sie mit ihrem Inhalt offen. `open` muss darin sofort laufen, nicht nach einem `await`.
+ *   nächsten Öffnen wieder da. Es meint die Akte, in der es gerufen wird, vom Öffnen bis zum
+ *   Verwerfen: Steht inzwischen eine andere da, auch eine neue mit demselben `key`, oder ist die Seite
+ *   verlassen, schließt es nichts, ruft `weiter` nicht und räumt nur den Entwurf auf. Alarme davor
+ *   bleiben.
+ * - `verwerfen(weiter)` ruft statt zu schließen `weiter`: `() => open(pfad)` öffnet eine andere Akte;
+ *   steht danach dasselbe Ding im Platz, beginnt es leer („Speichern und noch eine“), gleich mit
+ *   welchen Filtern. `() => undefined` lässt sie mit ihrem Inhalt offen. `open` muss darin sofort
+ *   laufen, nicht nach einem `await`.
  * - **Nie in den Optionen von `mutate` oder `mutateAsync`**: Schließt jemand die Akte vor der Antwort,
  *   ruft TanStack die Rückrufe des einzelnen Aufrufs nicht mehr, und das Gespeicherte kommt als
  *   Entwurf wieder. Es geht `useMutation({ onSuccess: () => verwerfen() })` oder
