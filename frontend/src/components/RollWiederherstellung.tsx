@@ -8,6 +8,7 @@ import {
   ROLL_FRIST_MS,
   traegtZiel,
 } from '../routing/rollGedaechtnis';
+import { isGleicheSeite } from '../routing/platzAdresse';
 
 /**
  * Schlüssel eines Verlaufseintrags im Gedächtnis. Ein frisch geladener Eintrag ohne eigenen
@@ -30,6 +31,8 @@ function schluesselVon(location: Location): string {
  *   höchstens {@link ROLL_FRIST_MS}. Eigene Eingabe bricht ab, ein Deeplink-Ziel hat Vorrang.
  * - PUSH: oben beginnen. REPLACE (Filterwechsel, Reiter) ist derselbe Platz im Verlauf: die
  *   Position und eine laufende Wiederherstellung gehen mit, der alte Schlüssel fällt weg.
+ * - Geht nur ein Seitenplatz auf oder zu (`routing/platzAdresse.ts`), bleibt die Seite stehen: Die
+ *   Liste steht noch daneben oder darunter.
  */
 export default function RollWiederherstellung(): null {
   const location = useLocation();
@@ -40,6 +43,7 @@ export default function RollWiederherstellung(): null {
   /** Bricht eine laufende Wiederherstellung ab; REPLACE lässt sie weiterlaufen. */
   const abbrechen = useRef<(() => void) | null>(null);
   const vorigerSchluessel = useRef<string | null>(null);
+  const vorigerOrt = useRef<Location | null>(null);
   const schluessel = schluesselVon(location);
   // Während die nächste Seite lädt, steht noch die alte Adresse, aber oft schon ein kürzeres
   // Gerippe: der Browser klemmt die Position, und das Ereignis gehörte nicht zur alten Seite.
@@ -76,6 +80,8 @@ export default function RollWiederherstellung(): null {
       merkeRolle(schluessel, zuletzt.current ?? window.scrollY);
     };
 
+    const vorher = vorigerOrt.current;
+    vorigerOrt.current = location;
     if (navigationType === 'REPLACE') {
       // Derselbe Platz im Verlauf: der vorige Schlüssel ist tot, die Position geht mit.
       if (vorigerSchluessel.current != null && vorigerSchluessel.current !== schluessel) {
@@ -85,6 +91,9 @@ export default function RollWiederherstellung(): null {
       return merkeBeimVerlassen;
     }
     vorigerSchluessel.current = schluessel;
+    if (vorher && vorher.key !== location.key && isGleicheSeite(vorher, location)) {
+      return merkeBeimVerlassen;
+    }
     abbrechen.current?.();
     abbrechen.current = null;
 

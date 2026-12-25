@@ -3,6 +3,7 @@ import { act, render } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import RollWiederherstellung from './RollWiederherstellung';
+import { platzStand } from '../routing/platzAdresse';
 import { merkeRolle, ROLL_FRIST_MS, rollGedaechtnisRaeumen } from '../routing/rollGedaechtnis';
 
 /** Ein `ResizeObserver`, dessen Rückrufe der Test selbst auslöst. */
@@ -254,5 +255,35 @@ describe('RollWiederherstellung (LLH-1826)', () => {
     );
     wachse(3000);
     expect(scrollTo).toHaveBeenCalledWith(0, 1400);
+  });
+
+  describe('Seitenplatz: Liste und offene Akte sind eine Seite', () => {
+    const akte = { state: platzStand('/liste') };
+
+    it('Öffnen, Wechsel und Schließen rollen nicht', async () => {
+      hoehe_ = 3000;
+      const router = starte(['/liste']);
+      rolle(1400);
+      scrollTo.mockClear();
+      await act(() => router.navigate('/einheit/5', akte));
+      rolle(1600);
+      await act(() => router.navigate('/einheit/6', akte));
+      rolle(1700);
+      await act(() => router.navigate(-1));
+      await act(() => router.navigate(-1));
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('von einer anderen Seite zurück steht die Liste mit Akte, wo sie stand', async () => {
+      hoehe_ = 3000;
+      const router = starte(['/liste']);
+      await act(() => router.navigate('/einheit/5', akte));
+      rolle(1600);
+      await act(() => router.navigate('/anders'));
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+      rolle(0);
+      await act(() => router.navigate(-1));
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 1600);
+    });
   });
 });
