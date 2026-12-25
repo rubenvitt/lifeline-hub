@@ -1,0 +1,126 @@
+import {
+  createContext,
+  createElement,
+  useContext,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+
+/** Die Seitenformen der Spec, Abschnitt 5.2. */
+export type Seitenform =
+  | 'handlung'
+  | 'bestand'
+  | 'akte'
+  | 'tafel'
+  | 'strom'
+  | 'plan'
+  | 'karte'
+  | 'dokument'
+  | 'erfassung'
+  | 'schritte'
+  | 'zaehlflaeche'
+  | 'anzeige'
+  | 'einrichtung'
+  | 'zugang';
+
+/** Eine Taste, die die Seite in die Ortszeile gibt. */
+export interface SeitenTaste {
+  text: string;
+  onClick: () => void;
+  gesperrt?: string;
+  laeuft?: boolean;
+}
+
+export interface Seite {
+  titel: string;
+  /** Die eine Haupttaste der Seite. */
+  haupt?: SeitenTaste;
+  /** Seltenes unter „Mehr“. */
+  mehr?: readonly { text: string; onWahl: () => void; gesperrt?: string }[];
+  form: Seitenform;
+}
+
+interface Stand {
+  seite: Seite | null;
+  /** Ohne Anmeldung alt. Beim Wechsel gilt der letzte Stand, bis die nächste Seite dasteht. */
+  isAlt: boolean;
+}
+
+/**
+ * Hält die angemeldete Seite neben React: Meldet eine Seite bei jedem Rendern ihre Tasten neu, so
+ * zeichnen sich nur Ortszeile und Kopf neu, nicht der Rahmen samt der Seite selbst.
+ */
+class SeitenSpeicher {
+  private stand: Stand = { seite: null, isAlt: true };
+  private anmelder: symbol | null = null;
+  private readonly hoerer = new Set<() => void>();
+
+  readonly subscribe = (h: () => void) => {
+    this.hoerer.add(h);
+    return () => void this.hoerer.delete(h);
+  };
+  readonly getStand = () => this.stand;
+
+  private set(stand: Stand) {
+    this.stand = stand;
+    for (const h of this.hoerer) h();
+  }
+  announce(wer: symbol, seite: Seite) {
+    this.anmelder = wer;
+    this.set({ seite, isAlt: false });
+  }
+  leave(wer: symbol) {
+    if (this.anmelder !== wer) return;
+    this.anmelder = null;
+    this.set({ ...this.stand, seite: null });
+  }
+  /** Die Seite steht. Hat sich keine angemeldet, ist es eine alte. */
+  arrive() {
+    if (!this.stand.seite && !this.stand.isAlt) this.set({ seite: null, isAlt: true });
+  }
+}
+
+const SeiteContext = createContext<SeitenSpeicher | null>(null);
+
+export function SeiteProvider({ children }: { children: ReactNode }) {
+  const [speicher] = useState(() => new SeitenSpeicher());
+  return createElement(SeiteContext.Provider, { value: speicher }, children);
+}
+
+function useSpeicher(): SeitenSpeicher {
+  const speicher = useContext(SeiteContext);
+  if (!speicher) throw new Error('useSeite braucht den neuen Einsatzrahmen (SeiteProvider)');
+  return speicher;
+}
+
+/**
+ * Meldet eine neue Seite am Rahmen an. Ohne diesen Ruf gilt sie als alt: Der Rahmen zeigt dann
+ * weder Titel noch Tasten, und das Licht bleibt höchstens Dämmerung. Auch der Ladezustand einer
+ * neuen Seite meldet sich an (Rückfall eines `Suspense`), sonst wechselte das Licht beim Laden.
+ */
+export function useSeite(seite: Seite): void {
+  const speicher = useSpeicher();
+  const [wer] = useState(() => Symbol('seite'));
+  // Im Layout-Effekt, damit Titel und Licht mit dem ersten Bild der Seite stehen.
+  useLayoutEffect(() => speicher.announce(wer, seite));
+  useLayoutEffect(() => () => speicher.leave(wer), [speicher, wer]);
+}
+
+export function useAngemeldeteSeite(): Seite | null {
+  const speicher = useSpeicher();
+  return useSyncExternalStore(speicher.subscribe, () => speicher.getStand().seite);
+}
+
+export function useIsAlteSeite(): boolean {
+  const speicher = useSpeicher();
+  return useSyncExternalStore(speicher.subscribe, () => speicher.getStand().isAlt);
+}
+
+/** Steht im Baum direkt nach der Seite: Seine Effekte laufen nach ihren. */
+export function SeitenAnkunft(): null {
+  const speicher = useSpeicher();
+  useLayoutEffect(() => speicher.arrive());
+  return null;
+}

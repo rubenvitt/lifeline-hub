@@ -32,12 +32,15 @@ export function Akte({ titel, kopf, onSchliessen, children, fuss }: AkteProps) {
     return () => {
       // Der Fokus ging mit der Akte verloren. Steht er woanders, arbeitet dort jemand.
       if (document.activeElement === document.body && ausloeser.current instanceof HTMLElement)
-        ausloeser.current.focus();
+        // Ohne zu rollen: Der Auslöser klebt oder steht, wo ihn der Finger verlassen hat.
+        ausloeser.current.focus({ preventScroll: true });
     };
   }, []);
 
   const handleEscape = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing) return;
+    // React reicht auch Tasten aus Fenstern herauf, die in der Akte aufgingen. Die gehören ihnen.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     e.preventDefault();
     onSchliessen();
   };

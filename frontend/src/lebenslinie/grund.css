@@ -11,7 +11,7 @@
 
 /* 1 Drei Lichter. Neutrales Grau. Blau heißt bedienbar oder gewählt, Rot und Gelb gehören der
    Lage. `rotf` ist die rote Fläche, `auf…` die Schrift auf einer Fläche, `…text` die Schrift auf
-   neutralem Grund. */
+   neutralem Grund. Violett (`uebung`) gehört allein der Marke „ÜBUNG“. */
 .ll[data-licht='tag'] {
   --ll-raum: #ffffff;
   --ll-blatt: #f3f4f5;
@@ -33,6 +33,8 @@
   --ll-gelb: #f2c52e;
   --ll-aufgelb: #1d1600;
   --ll-gelbtext: #5e4300;
+  --ll-uebung: #5b21b6;
+  --ll-aufuebung: #ffffff;
   color-scheme: light;
 }
 
@@ -57,6 +59,8 @@
   --ll-gelb: #dcb832;
   --ll-aufgelb: #1d1600;
   --ll-gelbtext: #e6c64a;
+  --ll-uebung: #5b21b6;
+  --ll-aufuebung: #ffffff;
   color-scheme: dark;
 }
 
@@ -81,6 +85,8 @@
   --ll-gelb: #98803a;
   --ll-aufgelb: #0a0700;
   --ll-gelbtext: #ab9049;
+  --ll-uebung: #3b1a70;
+  --ll-aufuebung: #c3b4de;
   color-scheme: dark;
 }
 

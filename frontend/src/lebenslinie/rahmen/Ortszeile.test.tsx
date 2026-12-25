@@ -1,0 +1,144 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { freigabenFixture } from '../../test/fixtures';
+import { buildBereiche } from './navigation';
+import { Ortszeile } from './Ortszeile';
+import { SeiteProvider, useSeite, type Seite } from './SeiteContext';
+
+const onNavigate = vi.fn();
+const onBlatt = vi.fn();
+beforeEach(() => {
+  localStorage.clear();
+  onNavigate.mockClear();
+  onBlatt.mockClear();
+});
+afterEach(() => vi.restoreAllMocks());
+
+/** Die Messreihe ist 900 px breit, die Tasten 100, die Zeile so breit wie angegeben. */
+function mockBreite(zeile: number) {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.matches('.ll-ort')) return zeile;
+    if (this.matches('.ll-ort-messung > div')) return 900;
+    return this.matches('.ll-ort-tasten') ? 100 : 0;
+  });
+}
+
+function NeueSeite(seite: Seite) {
+  useSeite(seite);
+  return null;
+}
+
+function renderOrtszeile({
+  seite,
+  ...mehr
+}: Partial<Parameters<typeof Ortszeile>[0]> & { seite?: Seite } = {}) {
+  render(
+    <SeiteProvider>
+      <Ortszeile
+        licht="tag"
+        hand="maus"
+        bereiche={buildBereiche({
+          einsatzId: 7,
+          benutzerId: 1,
+          freigaben: freigabenFixture({ dokumente: { zugriff: false } }),
+          zaehler: { auftraege: { wert: 120, beschreibung: '120 offen' } },
+          vorrat: null,
+        })}
+        aktuell="fuehrung"
+        modul={{ key: 'etb', text: 'ETB' }}
+        isBlattOffen={false}
+        onBlatt={onBlatt}
+        onNavigate={onNavigate}
+        einrichtung="/einsaetze/7/einstellungen/allgemein"
+        {...mehr}
+      />
+      {seite && <NeueSeite {...seite} />}
+    </SeiteProvider>,
+  );
+}
+const module = () => screen.queryByRole('navigation', { name: 'Module' });
+
+describe('Ortszeile', () => {
+  it('passt der breiteste Bereich, stehen alle Module da, das eigene ist markiert', async () => {
+    mockBreite(1000);
+    renderOrtszeile();
+    const links = within(module()!).getAllByRole('link');
+    expect(links.length).toBeGreaterThan(5);
+    expect(within(module()!).getByRole('link', { name: /ETB/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    // Eine alte Seite trägt ihren Titel selbst.
+    expect(screen.queryByRole('heading')).toBeNull();
+    await userEvent.click(within(module()!).getByRole('link', { name: /Einsatzdaten/ }));
+    expect(onNavigate).toHaveBeenCalledWith('/einsaetze/7/einsatzdaten', 'einsatzdaten');
+  });
+
+  it('einen Punkt zu schmal: kein Modul, der Titel öffnet das Blatt', async () => {
+    mockBreite(999);
+    renderOrtszeile();
+    expect(module()).toBeNull();
+    const titel = screen.getByRole('button', { name: 'ETB' });
+    await userEvent.click(titel);
+    expect(onBlatt).toHaveBeenCalledWith(titel);
+  });
+
+  it('ab 100 steht „99+“, die volle Zahl trägt die Beschreibung', () => {
+    renderOrtszeile();
+    const auftraege = within(module()!).getByRole('link', { name: /Aufträge/ });
+    expect(auftraege).toHaveTextContent('99+');
+    expect(auftraege).toHaveAccessibleDescription('120 offen');
+  });
+
+  it('ein gesperrtes Modul nennt den Grund und öffnet das Blatt', async () => {
+    renderOrtszeile();
+    const dokumente = within(module()!).getByRole('button', { name: 'Dokumente' });
+    expect(dokumente).toHaveAccessibleDescription('Keine Berechtigung');
+    await userEvent.click(dokumente);
+    expect(onBlatt).toHaveBeenCalledWith(dokumente);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('die Module sind ein Halt für Tab', async () => {
+    renderOrtszeile();
+    await userEvent.tab();
+    expect(within(module()!).getByRole('link', { name: 'ETB' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(within(module()!).getByRole('link', { name: 'Überblick' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Mehr' })).toHaveFocus();
+  });
+
+  it('„Zugang und Einrichtung“ liegt unter „Mehr“, nur im Bereich Führung', async () => {
+    renderOrtszeile();
+    await userEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Zugang und Einrichtung' }));
+    expect(onNavigate).toHaveBeenCalledWith('/einsaetze/7/einstellungen/allgemein');
+  });
+
+  it('in anderen Bereichen fehlt „Mehr“, solange die Seite nichts meldet', () => {
+    renderOrtszeile({ aktuell: 'lage' });
+    expect(screen.queryByRole('button', { name: 'Mehr' })).toBeNull();
+  });
+
+  it('eine neue Seite bringt Titel, Haupttaste und eigene Punkte unter „Mehr“', async () => {
+    const onClick = vi.fn();
+    renderOrtszeile({
+      aktuell: 'lage',
+      seite: {
+        titel: 'Gefahren',
+        form: 'bestand',
+        haupt: { text: 'Gefahr eintragen', onClick },
+        mehr: [{ text: 'Drucken', onWahl: vi.fn() }],
+      },
+    });
+    expect(screen.getByRole('heading', { name: 'Gefahren', level: 2 })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Gefahr eintragen' }));
+    expect(onClick).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+    expect(screen.getByRole('menuitem', { name: 'Drucken' })).toBeInTheDocument();
+  });
+});

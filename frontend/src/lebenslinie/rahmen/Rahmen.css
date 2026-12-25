@@ -1,30 +1,69 @@
 /* Der Rahmen um neue und alte Seiten. `.ll-rahmen` und der Inhalt tragen die Wurzel `ll` nicht:
    Dort steht die alte Seite auf ihrem alten Grund, deshalb die Rollen aus `theme/rollen.css`. */
 .ll-rahmen {
+  display: flex;
+  flex-direction: column;
   min-height: 100dvh;
   background: var(--lfh-grund);
 }
 
+.ll-rahmen > * {
+  flex: none;
+}
+
+/* Kopf und Blätter liegen über den klebenden Bändern alter Seiten und unter deren Fenstern
+   (`RAHMEN_EBENE` ist 100). `top` setzt der Rahmen: Darüber stehen Betriebszeile und Übungsband. */
 .ll-rahmen-oben {
-  position: relative;
+  position: sticky; /* rahmen-oben: frei */
+  z-index: 101;
 }
 
-.ll-rahmen-kopf {
+.ll-rahmen-anmeldung {
   display: flex;
+  justify-content: flex-end;
+}
+
+.ll-rahmen-freigaben {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--ll-a);
-  padding: var(--ll-a);
-  background: var(--ll-rahmen);
+  padding: 6px calc(var(--ll-b) * 1.05);
+  border-block-end: 1px solid var(--ll-fuge);
+  background: var(--ll-blatt);
 }
 
-.ll-rahmen-einsatz {
+.ll-rahmen > .ll-rahmen-inhalt {
+  position: relative;
+  flex: 1 0 auto;
   min-width: 0;
-  font-size: var(--ll-t3);
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  padding: var(--lfh-seiten-polsterung);
 }
 
-.ll-rahmen-inhalt {
-  padding: var(--lfh-seiten-polsterung);
+/* Unter einer neuen Seite liegt der Grund ihres Lichts, sonst bliebe nachts der hellere alte. */
+.ll-rahmen-inhalt:has(> .ll-rahmen-grund) {
+  isolation: isolate;
+}
+
+.ll-rahmen-grund {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--ll-raum);
+}
+
+/* Der Platz am unteren Rand. Seine Höhe steht in `--lfh-rahmen-unten` (`components/rahmenUnten.ts`). */
+.ll-rahmen-unten {
+  position: sticky;
+  z-index: 100;
+  inset-block-end: 0;
+}
+
+@media print {
+  .ll-rahmen-oben,
+  .ll-ort,
+  .ll-rahmen-unten,
+  .ll-rahmen-freigaben {
+    display: none;
+  }
 }

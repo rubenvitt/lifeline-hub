@@ -66,7 +66,7 @@ function schriftstufen(name: Hand): number[] {
 const FARBEN = [
   ...['raum', 'blatt', 'hoch', 'tief', 'rahmen', 'wahl', 'text', 'neben', 'rand', 'fuge'],
   ...['taste', 'auftaste', 'bedien', 'rot', 'rotf', 'aufrot', 'rottext'],
-  ...['gelb', 'aufgelb', 'gelbtext'],
+  ...['gelb', 'aufgelb', 'gelbtext', 'uebung', 'aufuebung'],
 ];
 
 /** Jede Schriftfarbe hält auf jeder Fläche, auf der sie stehen kann, dazu Schrift auf Gefülltem. */
@@ -78,6 +78,9 @@ const TEXT: readonly (readonly [vorn: string, hinten: string])[] = [
   ['auftaste', 'taste'],
   ['aufgelb', 'gelb'],
   ['text', 'tief'],
+  ['aufuebung', 'uebung'],
+  ['text', 'rahmen'],
+  ['neben', 'rahmen'],
 ];
 
 describe('Kontrasttabelle der drei Lichter', () => {

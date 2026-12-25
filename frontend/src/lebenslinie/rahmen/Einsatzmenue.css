@@ -1,0 +1,28 @@
+.ll-einsatzmenue-daten {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.2em 1em;
+  margin: 0;
+  padding-inline: 0.6em;
+}
+
+.ll-einsatzmenue-daten > dt {
+  color: var(--ll-neben);
+}
+
+.ll-einsatzmenue-daten > dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ll-einsatzmenue-nummer {
+  font-family: var(--ll-schrift-kennung);
+}
+
+.ll-einsatzmenue-titel {
+  margin: 0;
+  padding: 0 0.6em 0.3em;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+  font-weight: 600;
+}

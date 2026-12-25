@@ -36,12 +36,54 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   {
     pfad: 'components/BenutzerMenu',
     namen: ['default'],
-    grund: 'Das Benutzermenü trägt Konto, Darstellung und Abmelden für beide Rahmen.',
+    grund:
+      'Das Benutzermenü trägt Konto, Hilfe und Abmelden für beide Rahmen. Entfällt mit dem Menü der eigenen Stelle.',
   },
   {
     pfad: 'components/Kopfleiste',
-    namen: ['SyncAnzeige'],
-    grund: 'Ein Verbindungsstand, in beiden Rahmen derselbe; die Kopfleiste selbst bleibt alt.',
+    namen: ['SyncAnzeige', 'Uhr'],
+    grund:
+      'Verbindungsstand und Uhr, in beiden Rahmen dieselben; die Kopfleiste selbst bleibt alt. ' +
+      'Entfallen mit der Zeile „Ohne Netz“ des neuen Kopfs.',
+  },
+  {
+    pfad: 'components/kopfGrund',
+    namen: ['KopfGrundProvider'],
+    grund:
+      'Sagt den alten Teilen im Kopf, dass er am Tag hell ist. Entfällt mit dem letzten von ihnen.',
+  },
+  {
+    pfad: 'components/instrument/Uebung',
+    namen: ['UebungsBand'],
+    grund: 'Ein Übungsband für alle Rahmen. Entfällt, wenn der alte Einsatzrahmen entfällt.',
+  },
+  {
+    pfad: 'components/rahmenOben',
+    namen: ['RAHMEN_RANG', 'useRahmenObenStapel'],
+    grund:
+      'Der Kopf meldet seine Höhe, damit klebende Köpfe alter Seiten unter ihm stehen. ' +
+      'Entfällt mit der letzten alten Seite.',
+  },
+  {
+    pfad: 'components/rahmenUnten',
+    namen: ['useRahmenUntenQuelle'],
+    grund:
+      'Dasselbe für die Leiste der Bereiche am unteren Rand. Entfällt mit der letzten alten Seite.',
+  },
+  {
+    pfad: 'components/useViewport',
+    namen: ['useViewport'],
+    grund: 'Eine Quelle für Fensterbreite und Zeiger, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/useMinutenTakt',
+    namen: ['useMinutenTakt'],
+    grund: 'Ein Takt nach der Uhr des Servers, ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'pages/einstellungen/HelferAlarmDialog',
+    namen: ['default'],
+    grund: 'Der Dialog „Helfer alarmieren“, bis die Seite der Helfer neu gebaut ist.',
   },
   {
     pfad: 'components/ungewoehnlichRiegel',

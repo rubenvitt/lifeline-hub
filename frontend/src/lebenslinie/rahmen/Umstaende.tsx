@@ -1,7 +1,7 @@
-import { useId, useRef, type RefObject } from 'react';
+import { useId, type RefObject } from 'react';
 import { HELLIGKEIT_BODEN_WARNUNG, HELLIGKEIT_STUFEN } from '../../theme/helligkeit';
-import { Akte, Taste, Wahl } from '../bausteine';
-import { useBlattTasten } from './useBlattTasten';
+import { Taste, Wahl } from '../bausteine';
+import { Blatt } from './Blatt';
 import { lichtImRahmen, useUmstaende, type Hand, type Licht } from './useUmstaende';
 import './Umstaende.css';
 
@@ -18,9 +18,6 @@ const HAENDE: readonly { wert: Hand; text: string }[] = [
 ];
 
 interface UmstaendeProps {
-  /** Für `aria-controls` am Knopf, der das Blatt öffnet. */
-  id: string;
-  /** Dieser Knopf: Esc an ihm schließt das Blatt, und Tab zwischen beiden lässt es offen. */
   knopf: RefObject<HTMLElement | null>;
   isAlteSeite: boolean;
   onSchliessen: () => void;
@@ -35,54 +32,49 @@ interface UmstaendeProps {
  * Es trägt eine eigene Wurzel, immer in der Hand `handschuh`: Seine Tasten sind dadurch auch an der
  * Maus 72 px hoch und 16 px auseinander, sonst käme niemand mit Handschuhen in die Hand
  * „Handschuh“. Es steht deshalb neben der Wurzel des Kopfs, nicht darin: Bausteine rücken unter
- * `[data-hand='maus']` ihre Möglichkeiten zusammen.
+ * `[data-hand='maus']` ihre Möglichkeiten zusammen. Es beginnt auch dort, wo ein Kopf für Handschuhe
+ * endet, und steht darum still, wenn jemand die Hand wechselt.
  */
-export function Umstaende({ id, knopf, isAlteSeite, onSchliessen }: UmstaendeProps) {
+export function Umstaende({ knopf, isAlteSeite, onSchliessen }: UmstaendeProps) {
   const lichtHinweisId = useId();
-  const blatt = useRef<HTMLDivElement>(null);
-  useBlattTasten(blatt, knopf, onSchliessen);
   const { licht, isLichtVomGeraet, hand, setLicht, setHand } = useUmstaende();
   const hasLichtHinweis = isLichtVomGeraet || isAlteSeite;
   return (
-    <div
-      ref={blatt}
-      id={id}
-      className="ll ll-umstaende"
-      data-licht={lichtImRahmen(licht, isAlteSeite)}
-      data-hand="handschuh"
+    <Blatt
+      art="umstaende"
+      knopf={knopf}
+      lage="rechts"
+      titel="Umstände"
+      kopf={<span>Gilt für dieses Gerät, auch wenn sich jemand anderes anmeldet.</span>}
+      licht={lichtImRahmen(licht, isAlteSeite)}
+      hand="handschuh"
+      onSchliessen={onSchliessen}
     >
-      <Akte
-        titel="Umstände"
-        kopf={<span>Gilt für dieses Gerät, auch wenn sich jemand anderes anmeldet.</span>}
-        onSchliessen={onSchliessen}
-        fuss={null}
-      >
-        <div>
-          <Wahl
-            name="Licht"
-            wert={licht}
-            erneutWaehlbar
-            hinweis={hasLichtHinweis ? lichtHinweisId : undefined}
-            optionen={LICHTER}
-            onWahl={setLicht}
-          />
-          {hasLichtHinweis && (
-            <div id={lichtHinweisId}>
-              {isLichtVomGeraet && (
-                <p className="ll-umstaende-hinweis">Folgt dem Gerät, bis hier jemand wählt.</p>
-              )}
-              {isAlteSeite && (
-                <p className="ll-umstaende-hinweis">
-                  Nacht gilt hier noch nicht. Auf dieser Seite wird daraus Dämmerung.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-        <Wahl name="Hand" wert={hand} erneutWaehlbar optionen={HAENDE} onWahl={setHand} />
-        <HelligkeitStufen />
-      </Akte>
-    </div>
+      <div>
+        <Wahl
+          name="Licht"
+          wert={licht}
+          erneutWaehlbar
+          hinweis={hasLichtHinweis ? lichtHinweisId : undefined}
+          optionen={LICHTER}
+          onWahl={setLicht}
+        />
+        {hasLichtHinweis && (
+          <div id={lichtHinweisId}>
+            {isLichtVomGeraet && (
+              <p className="ll-umstaende-hinweis">Folgt dem Gerät, bis hier jemand wählt.</p>
+            )}
+            {isAlteSeite && (
+              <p className="ll-umstaende-hinweis">
+                Nacht gilt hier noch nicht. Auf dieser Seite wird daraus Dämmerung.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      <Wahl name="Hand" wert={hand} erneutWaehlbar optionen={HAENDE} onWahl={setHand} />
+      <HelligkeitStufen />
+    </Blatt>
   );
 }
 

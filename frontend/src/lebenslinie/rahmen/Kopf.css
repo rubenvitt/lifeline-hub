@@ -1,0 +1,147 @@
+/* Die Höhe steht noch einmal in `Blatt.css`: Dort beginnt ein Blatt. */
+.ll-kopf {
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  min-height: calc(var(--ll-ziel) + 10px);
+  padding-inline: calc(var(--ll-b) * 0.6);
+  border-block-end: 1px solid var(--ll-fuge);
+  background: var(--ll-rahmen);
+}
+
+.ll-kopf-taste {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  box-sizing: border-box;
+  min-width: var(--ll-ziel);
+  margin: 0;
+  padding: 0 calc(var(--ll-b) * 0.55);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ll-text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ll-kopf-taste:hover,
+.ll-kopf-taste[aria-expanded='true'] {
+  background: var(--ll-hoch);
+}
+
+.ll-kopf-taste:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: -2px;
+}
+
+.ll-kopf-taste > svg {
+  flex: none;
+}
+
+/* Name und Marke stehen in einem Feld fester Breite: Lädt der Name, rückt kein Bereich. */
+.ll-kopf-kennung {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: calc(var(--ll-b) * 0.4);
+  min-width: 0;
+}
+
+.ll-kopf-name {
+  align-self: stretch;
+  min-width: calc(var(--ll-ziel) + 2em);
+  font-weight: 700;
+}
+
+.ll-kopf-name > svg {
+  width: 0.8em;
+  height: 0.8em;
+}
+
+.ll-rahmen-einsatz {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+.ll-kopf-name-anfang {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ll-kopf-uebung {
+  flex: none;
+  padding: 4px 8px;
+  background: var(--ll-uebung);
+  color: var(--ll-aufuebung);
+  font-size: var(--ll-t1);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* Container für das Suchfeld: Wird es schmal, bleibt sein Zeichen (`CommandPaletteTrigger.css`). */
+.ll-kopf-suche {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: max(48px, var(--ll-ziel));
+  max-width: 15em;
+  margin-inline: calc(var(--ll-b) * 0.5);
+  container: kopfsuche / inline-size;
+}
+
+.ll-kopf-alt {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+/* Die alten Zellen bringen Höhe und Haarlinie der alten Kopfleiste mit. */
+.ll-kopf-alt > * {
+  min-height: 0 !important;
+  border-inline: 0 !important;
+}
+
+/* Volle Höhe und breit genug für Handschuhe, auch an der Maus: Hier kommt man in die Hand „Handschuh“. */
+.ll-kopf-umstaende {
+  min-width: max(72px, var(--ll-ziel));
+}
+
+/* Rechner: die Bereiche stehen im Kopf. */
+@media (min-width: 1366px) {
+  .ll-kopf-kennung {
+    flex: 0 1 23em;
+  }
+
+  .ll-kopf-suche {
+    margin-inline-start: auto;
+  }
+}
+
+/* Niedriger Schirm: Band, Kopf und Leiste bleiben auch mit Handschuh unter einem Viertel. */
+@media (max-height: 760px) {
+  .ll-kopf {
+    min-height: calc(var(--ll-ziel) + 1px);
+  }
+}
+
+/* Handy. */
+@media (max-width: 767.98px) {
+  .ll-kopf {
+    min-height: max(54px, var(--ll-ziel) + 6px);
+    padding-inline: 2px 6px;
+  }
+
+  .ll-kopf-kennung {
+    gap: 2px;
+    font-size: max(15px, var(--ll-t1));
+  }
+
+  .ll-kopf-name {
+    padding-inline: 8px 4px;
+  }
+}

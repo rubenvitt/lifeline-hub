@@ -21,14 +21,7 @@ beforeAll(() => applyLebenslinieCss('Taste', 'Wahl', 'Waehlbar', 'Akte'));
 /** Der offene Alarm kommt von außen über `useWarnsperre`, wie im Einsatzrahmen. */
 function Probe({ alarm, isAlteSeite }: { alarm: boolean; isAlteSeite: boolean }) {
   useWarnsperre(alarm);
-  return (
-    <Umstaende
-      id="blatt"
-      knopf={{ current: null }}
-      isAlteSeite={isAlteSeite}
-      onSchliessen={vi.fn()}
-    />
-  );
+  return <Umstaende knopf={{ current: null }} isAlteSeite={isAlteSeite} onSchliessen={vi.fn()} />;
 }
 
 function renderBlatt({ alarm = false, isAlteSeite = false } = {}) {
@@ -44,7 +37,7 @@ function renderBlatt({ alarm = false, isAlteSeite = false } = {}) {
 const wahl = (name: string) => screen.getByRole('radio', { name });
 const taste = (name: string) => screen.getByRole('button', { name });
 const stufe = () => screen.getByRole('status').textContent;
-const wurzel = () => document.getElementById('blatt');
+const wurzel = () => document.getElementById('ll-blatt-umstaende');
 
 describe('Licht und Hand', () => {
   test('eine Wahl wirkt sofort, sagt ihren Zustand an und lässt das Blatt offen', async () => {
@@ -235,12 +228,7 @@ describe('Esc und Tab', () => {
           Öffnen
         </button>
         {offen && (
-          <Umstaende
-            id="blatt"
-            knopf={knopf}
-            isAlteSeite={false}
-            onSchliessen={() => setOffen(false)}
-          />
+          <Umstaende knopf={knopf} isAlteSeite={false} onSchliessen={() => setOffen(false)} />
         )}
         <button type="button">danach</button>
       </>

@@ -1,0 +1,214 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { IconChevronRunter, IconSchloss } from '../../icons';
+import { handleLinkKlick } from '../../routing/linkModifier';
+import { Menue, Taste } from '../bausteine';
+import { blattId } from './Blatt';
+import { BlattKnopf } from './BlattKnopf';
+import { kurzeZahl, type Bereich, type BereichKey, type ModulPunkt } from './navigation';
+import { useAngemeldeteSeite } from './SeiteContext';
+import { useReihe } from './useReihe';
+import type { Hand, Licht } from './useUmstaende';
+import './Ortszeile.css';
+
+interface OrtszeileProps {
+  licht: Licht;
+  hand: Hand;
+  bereiche: readonly Bereich[];
+  aktuell: BereichKey;
+  /** Das Modul, auf dem man steht, mit seinem Namen für den Titel. */
+  modul: { key: string; text: string } | null;
+  isBlattOffen: boolean;
+  onBlatt: (knopf: HTMLElement) => void;
+  onNavigate: (pfad: string, modul?: string) => void;
+  /** „Zugang und Einrichtung“, unter „Mehr“ des Bereichs Führung. */
+  einrichtung: string;
+}
+
+/**
+ * Titel der Seite, Module des Bereichs, Tasten der Seite; rollt mit dem Inhalt. Für die Module gilt
+ * „alle oder keins“: Passt der breiteste Bereich nicht, steht in keinem Bereich eines da, und der
+ * Titel öffnet das Modulblatt. Eine alte Seite hat ihren Titel selbst, dort stehen nur die Module.
+ */
+export function Ortszeile({
+  licht,
+  hand,
+  bereiche,
+  aktuell,
+  modul,
+  isBlattOffen,
+  onBlatt,
+  onNavigate,
+  einrichtung,
+}: OrtszeileProps) {
+  const seite = useAngemeldeteSeite();
+  const zeile = useRef<HTMLDivElement>(null);
+  const messung = useRef<HTMLDivElement>(null);
+  const tasten = useRef<HTMLDivElement>(null);
+  const [hasModule, setHasModule] = useState(true);
+
+  useLayoutEffect(() => {
+    const measure = () =>
+      setHasModule(
+        messung.current!.offsetWidth + (tasten.current?.offsetWidth ?? 0) <=
+          zeile.current!.offsetWidth,
+      );
+    measure();
+    // Schrift und Hand ändern die Messreihe, das Fenster die Zeile, die Seite ihre Tasten.
+    const beobachter = new ResizeObserver(measure);
+    for (const e of [zeile, messung, tasten]) if (e.current) beobachter.observe(e.current);
+    return () => beobachter.disconnect();
+  });
+
+  const punkte = bereiche.find((b) => b.key === aktuell)!.punkte;
+  const mehr = [
+    ...(seite?.mehr ?? []),
+    ...(aktuell === 'fuehrung'
+      ? [{ text: 'Zugang und Einrichtung', onWahl: () => onNavigate(einrichtung) }]
+      : []),
+  ];
+  const titel = seite?.titel ?? modul?.text;
+
+  return (
+    <div
+      ref={zeile}
+      className="ll ll-ort"
+      data-lfh="ll-ortszeile"
+      data-licht={licht}
+      data-hand={hand}
+    >
+      {hasModule ? (
+        seite && <h2 className="ll-ort-titel">{seite.titel}</h2>
+      ) : (
+        <Titel isUeberschrift={seite !== null}>
+          <BlattKnopf
+            art="module"
+            klasse="ll-ort-knopf"
+            isOffen={isBlattOffen}
+            onUmschalten={onBlatt}
+          >
+            <span className="ll-ort-name">{titel ?? 'Module'}</span>
+            <IconChevronRunter />
+          </BlattKnopf>
+        </Titel>
+      )}
+      {hasModule && (
+        <Module
+          punkte={punkte}
+          modul={modul?.key ?? null}
+          isBlattOffen={isBlattOffen}
+          onBlatt={onBlatt}
+          onNavigate={onNavigate}
+        />
+      )}
+      {(mehr.length > 0 || seite?.haupt) && (
+        <div ref={tasten} className="ll-ort-tasten">
+          {mehr.length > 0 && <Menue punkte={mehr} />}
+          {seite?.haupt && (
+            <Taste
+              haupt
+              gesperrt={seite.haupt.gesperrt}
+              laeuft={seite.haupt.laeuft}
+              onClick={seite.haupt.onClick}
+            >
+              {seite.haupt.text}
+            </Taste>
+          )}
+        </div>
+      )}
+      {/* Misst den breitesten Bereich, unsichtbar und ohne Platz. */}
+      <div className="ll-ort-messung" aria-hidden="true">
+        <div ref={messung}>
+          {bereiche.map((b) => (
+            <div key={b.key} className="ll-ort-module">
+              {seite && <span className="ll-ort-titel" />}
+              {b.punkte.map((p) => (
+                <span key={p.key} className="ll-ort-modul">
+                  {p.gesperrt && <IconSchloss />}
+                  {p.text}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Titel({
+  isUeberschrift,
+  children,
+}: {
+  isUeberschrift: boolean;
+  children: React.ReactNode;
+}) {
+  return isUeberschrift ? (
+    <h2 className="ll-ort-titel ll-ort-titel-allein">{children}</h2>
+  ) : (
+    <div className="ll-ort-titel ll-ort-titel-allein">{children}</div>
+  );
+}
+
+function Module({
+  punkte,
+  modul,
+  isBlattOffen,
+  onBlatt,
+  onNavigate,
+}: Pick<OrtszeileProps, 'isBlattOffen' | 'onBlatt' | 'onNavigate'> & {
+  punkte: readonly ModulPunkt[];
+  modul: string | null;
+}) {
+  const { reihe, glied } = useReihe(punkte.findIndex((p) => p.key === modul));
+  return (
+    <nav className="ll-ort-module" aria-label="Module" {...reihe}>
+      {punkte.map((p, i) => {
+        const isAktuell = p.key === modul;
+        if (p.gesperrt)
+          return (
+            <button
+              key={p.key}
+              type="button"
+              className="ll-ort-modul"
+              aria-description={p.gesperrt}
+              aria-current={isAktuell ? 'page' : undefined}
+              aria-expanded={isBlattOffen}
+              aria-controls={blattId('module')}
+              data-ll-oeffnet="module"
+              {...glied(i)}
+              onClick={(e) => onBlatt(e.currentTarget)}
+            >
+              <IconSchloss />
+              {p.text}
+            </button>
+          );
+        return (
+          <a
+            key={p.key}
+            className="ll-ort-modul"
+            href={p.pfad}
+            aria-current={isAktuell ? 'page' : undefined}
+            aria-description={
+              p.zahl?.beschreibung ?? (p.isNichtGeladen ? 'nicht geladen' : undefined)
+            }
+            data-nicht-geladen={p.isNichtGeladen ? '' : undefined}
+            {...glied(i)}
+            onClick={(e) => handleLinkKlick(e, () => onNavigate(p.pfad, p.key))}
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowDown' || isBlattOffen) return;
+              e.preventDefault();
+              onBlatt(e.currentTarget);
+            }}
+          >
+            {p.text}
+            {p.zahl !== undefined && (
+              <sup className="ll-ort-zahl" aria-hidden="true">
+                {p.zahl ? kurzeZahl(p.zahl.wert) : '—'}
+              </sup>
+            )}
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
