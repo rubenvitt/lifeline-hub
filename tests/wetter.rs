@@ -187,6 +187,28 @@ async fn ort_setzen(app: &axum::Router, cookie: &str, einsatz: i64) {
     assert_eq!(status, StatusCode::OK, "{json:?}");
 }
 
+/// Die Marke steht auch bei Ausfall: Nur an ihr sieht das Gerät dann, dass seine gemerkten
+/// Warnungen für einen anderen Ort galten.
+#[tokio::test]
+async fn ort_marke_wechselt_mit_dem_einsatzort_auch_bei_ausfall() {
+    let u = setup_mit_basis("http://127.0.0.1:1").await;
+    let admin = login_cookie(&u.app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&u.app, &admin).await;
+    let mut marken = Vec::new();
+    // Bremen, wenige Meter daneben, Hannover.
+    for (lat, lon) in [(53.0793, 8.8017), (53.0794, 8.8018), (52.3759, 9.732)] {
+        let ort = json!({ "einsatzort_lat": lat, "einsatzort_lon": lon }).to_string();
+        let ziel = format!("/api/incidents/{einsatz}");
+        let (status, v) = anfrage(&u.app, "PATCH", &ziel, &admin, Some(&ort)).await;
+        assert_eq!(status, StatusCode::OK, "{v}");
+        let (_, v) = anfrage(&u.app, "GET", &pfad(einsatz), &admin, None).await;
+        assert_eq!(v["warnungen"]["zustand"], "ausfall", "{v}");
+        marken.push(v["ort_marke"].as_str().expect("Marke").to_owned());
+    }
+    assert_eq!(marken[0], marken[1]);
+    assert_ne!(marken[1], marken[2]);
+}
+
 #[tokio::test]
 async fn ohne_ort_kein_ort_und_keine_anfrage() {
     let a = attrappe(alerts(), weather()).await;
@@ -313,6 +335,7 @@ async fn tote_quelle_ist_ausfall_fuer_alle_teile_und_trotzdem_200() {
     assert_eq!(
         json,
         json!({
+            "ort_marke": json["ort_marke"],
             "warnungen": { "zustand": "ausfall" },
             "vorhersage": { "zustand": "ausfall" },
             "aktuell": { "zustand": "ausfall" }

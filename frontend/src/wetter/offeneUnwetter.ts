@@ -1,10 +1,9 @@
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AnzeigeKonventionen } from '../anzeige/format';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
-import { isNichtGeladen } from '../api/abrufZustand';
-import { FRAME_QUERY, isSingleFrameFailure } from '../api/frameQuery';
+import { FRAME_FAILURES, FRAME_QUERY, useFailures } from '../api/frameQuery';
 import { einsatzKeys } from '../api/queryKeys';
-import type { ModulFreigaben, WetterAnzeige, WetterWarnstufe } from '../api/types';
+import type { ModulFreigaben, WetterWarnstufe } from '../api/types';
 import { wetterAbfrage } from '../api/wetter';
 import { useAuthOptional } from '../auth/AuthContext';
 import { darfZaehlerZeigen } from '../einsatz/useModulZaehler';
@@ -18,6 +17,7 @@ import {
   type UnwetterGedaechtnis,
 } from './unwetter';
 import { markUnwetterGesehen, useUnwetterGedaechtnis } from './unwetterGedaechtnis';
+import { readWarnstand, type Warnstand } from './warnstand';
 import { teileWarnungen } from './wetterStand';
 
 /** „Gesehen“ am Unwetter dieses Einsatzes, für das angemeldete Konto. */
@@ -41,7 +41,7 @@ export interface Unwetterstand {
   /** `null`: keine Warnung bekannt. Ruhe heißt das nur bei `bekannt`. */
   unwetter: OffenesUnwetter | null;
   /** `bekannt` ist auch, wo es keine Warnungen gibt: ohne Einsatzort und ohne das Modul. */
-  warnstand: 'laedt' | 'unbekannt' | 'bekannt';
+  warnstand: Warnstand;
   reload: () => void;
 }
 
@@ -63,19 +63,31 @@ export function useOffenesUnwetter(
   const { konventionen } = useAnzeigeKonventionen();
   const isFrei = darfZaehlerZeigen('wetter-pegel', freigaben);
   const wetter = useQuery({ ...FRAME_QUERY, ...wetterAbfrage(einsatzId), enabled: isFrei });
-  const isGescheitert = useIsGescheitert(einsatzId, wetter);
+  const isGescheitert = useFailures(einsatzKeys.wetter(einsatzId)) >= FRAME_FAILURES;
+  // Nach den Freigaben fragt niemand im Takt: Schon der erste Fehlschlag bleibt stehen.
+  const isModulGescheitert = useFailures(einsatzKeys.modulFreigaben(einsatzId)) > 0;
   const gedaechtnis = useUnwetterGedaechtnis(useAuthOptional()?.benutzer?.id, einsatzId);
+  const qc = useQueryClient();
   const reload = () => {
     if (isFrei) void wetter.refetch();
+    // Ohne sie fragt niemand nach dem Wetter.
+    if (!freigaben)
+      void qc.refetchQueries({ queryKey: einsatzKeys.modulFreigaben(einsatzId), exact: true });
   };
-  if (freigaben && !isFrei) return { unwetter: null, warnstand: 'bekannt', reload };
+  const teil = wetter.data?.warnungen;
+  const modul = freigaben
+    ? isFrei
+      ? 'frei'
+      : 'gesperrt'
+    : isModulGescheitert
+      ? 'gescheitert'
+      : 'laedt';
+  const warnstand = readWarnstand({ modul, teil, isGescheitert }, jetzt);
+  if (modul === 'gesperrt' || teil?.zustand === 'kein_ort')
+    return { unwetter: null, warnstand, reload };
 
   // Auch nach einem Fehlversuch: Der Stand trägt seine eigene Zeit und gilt höchstens sechs Stunden.
-  const teil = wetter.data?.warnungen;
-  if (teil?.zustand === 'kein_ort') return { unwetter: null, warnstand: 'bekannt', reload };
   const lage = unwetterLage(teil, jetzt) ?? teileWarnungen(gemerkteWarnungen(gedaechtnis), jetzt);
-  const isLaedt = !teil && !isNichtGeladen(wetter);
-  const isUnbekannt = isGescheitert || unwetterLage(teil, jetzt) === null;
   return {
     unwetter: buildUnwetter(
       [...lage.giltJetzt, ...lage.angekuendigt],
@@ -83,7 +95,7 @@ export function useOffenesUnwetter(
       jetzt,
       konventionen,
     ),
-    warnstand: isLaedt ? 'laedt' : isUnbekannt ? 'unbekannt' : 'bekannt',
+    warnstand,
     reload,
   };
 }
@@ -121,12 +133,3 @@ const gemerkteWarnungen = (gedaechtnis: UnwetterGedaechtnis): Warnung[] =>
   Object.values(gedaechtnis).flatMap(({ stufe, warnungen = [] }) =>
     warnungen.map((w) => ({ ...w, stufe })),
   );
-
-/** Der Abruf kam wiederholt nicht durch; ein einzelner Fehlversuch zählt nicht (`FRAME_QUERY`). */
-function useIsGescheitert(einsatzId: number, wetter: UseQueryResult<WetterAnzeige>): boolean {
-  const cache = useQueryClient().getQueryCache();
-  // `errorUpdateCount` zeichnet auch beim zweiten Fehlversuch neu, wenn `isError` schon gilt.
-  if (!wetter.isError || wetter.errorUpdateCount === 0) return false;
-  const query = cache.find({ queryKey: einsatzKeys.wetter(einsatzId), exact: true });
-  return !query || !isSingleFrameFailure(query);
-}

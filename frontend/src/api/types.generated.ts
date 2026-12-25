@@ -12436,6 +12436,12 @@ export interface components {
         WetterAnzeige: {
             aktuell: components["schemas"]["WetterAktuellTeil"];
             ort?: components["schemas"]["WetterOrt"] | null;
+            /**
+             * @description Marke des (gerundeten) Einsatzorts, für den die Antwort gilt, auch bei Ausfall; fehlt ohne
+             *     Einsatzort. Nur zum Vergleichen: Wechselt sie, ist der Einsatzort verlegt, und Warnungen, die
+             *     sich ein Gerät gemerkt hat, gelten nicht mehr. Der Ort lässt sich daraus nicht ablesen.
+             */
+            ort_marke?: string | null;
             vorhersage: components["schemas"]["WetterVorhersageTeil"];
             warnungen: components["schemas"]["WetterWarnungen"];
         };

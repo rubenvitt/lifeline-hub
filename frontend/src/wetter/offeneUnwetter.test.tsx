@@ -27,11 +27,13 @@ const PAAR = 'schwer|SCHWERES GEWITTER';
 
 let warnungen: object;
 let status: number;
+let ortMarke: string;
 const lage = (...daten: object[]) => ({ zustand: 'ok', abgerufen_at: um(-60_000), daten });
 
 beforeEach(() => {
   localStorage.clear();
   status = 200;
+  ortMarke = 'a1b2';
   server.use(
     meHandler(benutzerFixture({ id: 31 })),
     http.get('/api/incidents/7/settings', () => HttpResponse.json({})),
@@ -39,6 +41,7 @@ beforeEach(() => {
       status === 200
         ? HttpResponse.json({
             ort: { name: 'Hann. Münden' },
+            ort_marke: ortMarke,
             warnungen,
             vorhersage: { zustand: 'ausfall' },
           })
@@ -131,6 +134,49 @@ describe('Das offene Unwetter', () => {
     rerender({ jetzt: Date.now() + 3 * STUNDE });
     expect(result.current.unwetter).toBeNull();
     expect(result.current.warnstand).toBe('unbekannt');
+  });
+
+  it('Einsatzort verlegt und Quelle fällt aus: Die Warnungen des alten Orts zählen nicht mehr', async () => {
+    warnungen = lage(gewitter());
+    const vorher = await render();
+    await waitFor(() => expect(vorher.result.current.unwetter).not.toBeNull());
+    warnungen = { zustand: 'ausfall' };
+    await vorher.laden();
+    await waitFor(() => expect(vorher.result.current.warnstand).toBe('unbekannt'));
+    // Am selben Ort gilt das Gemerkte weiter.
+    expect(vorher.result.current.unwetter).not.toBeNull();
+    ortMarke = 'c3d4';
+    await vorher.laden();
+    await waitFor(() => expect(vorher.result.current.unwetter).toBeNull());
+    expect(vorher.result.current.warnstand).toBe('unbekannt');
+    vorher.unmount();
+    // Auch nach einem Neuladen, bei dem gar nichts mehr antwortet.
+    status = 502;
+    const { result, laden } = await render();
+    await laden();
+    await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
+    expect(result.current.unwetter).toBeNull();
+  });
+
+  it('nie geladen: Der erste Fehlversuch heißt „lädt“, erst der zweite „unbekannt“', async () => {
+    let scheitere = () => {};
+    const isAngemeldet = new Promise<void>((ja) => (scheitere = ja));
+    let abrufe = 0;
+    server.use(
+      http.get('/api/incidents/7/weather', async () => {
+        abrufe += 1;
+        // Erst mit der Anmeldung: Sie fragt sonst nach dem Fehlschlag gleich noch einmal.
+        await isAngemeldet;
+        return HttpResponse.json({ error: 'x' }, { status: 502 });
+      }),
+    );
+    const { result, laden } = await render();
+    scheitere();
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(abrufe).toBe(1);
+    expect(result.current.warnstand).toBe('laedt');
+    await laden();
+    await waitFor(() => expect(result.current.warnstand).toBe('unbekannt'));
   });
 
   it('vorzeitig aufgehoben kommt sie auch bei einem späteren Ausfall nicht wieder', async () => {

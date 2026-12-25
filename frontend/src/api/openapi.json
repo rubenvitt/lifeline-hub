@@ -31171,6 +31171,13 @@
               }
             ]
           },
+          "ort_marke": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Marke des (gerundeten) Einsatzorts, für den die Antwort gilt, auch bei Ausfall; fehlt ohne\nEinsatzort. Nur zum Vergleichen: Wechselt sie, ist der Einsatzort verlegt, und Warnungen, die\nsich ein Gerät gemerkt hat, gelten nicht mehr. Der Ort lässt sich daraus nicht ablesen."
+          },
           "vorhersage": {
             "$ref": "#/components/schemas/WetterVorhersageTeil"
           },

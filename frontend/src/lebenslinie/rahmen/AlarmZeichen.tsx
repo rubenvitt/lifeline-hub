@@ -14,7 +14,8 @@ type Stand = 'ruhe' | 'offen' | 'uebernommen' | 'unbekannt';
 const NICHT_AKTUELL = 'Stand nicht aktuell';
 
 /** Was am Stand fehlt. */
-const FEHLT: Record<Exclude<AlarmZustand, 'laedt' | 'aktuell'>, string> = {
+const FEHLT: Record<Exclude<AlarmZustand, 'aktuell'>, string> = {
+  laedt: 'lädt noch',
   nichtGeladen: 'nicht abrufbar',
   alt: NICHT_AKTUELL,
   warnstandUnbekannt: WARNSTAND_UNBEKANNT,
@@ -32,7 +33,10 @@ function readStand({ offen, zahl, zustand }: Alarme): [stand: Stand, zahl: strin
     const isUnbekannt = offen.some((a) => a.isBearbeiterUnbekannt);
     const wer = hatJeder ? ', übernommen' : isUnbekannt ? `, ${BEARBEITER_UNBEKANNT}` : '';
     if (zustand === 'aktuell') return [stand, eingaengeZahlText(zahl), `${zahl} offen${wer}`];
-    // Fehlt nur der Warnstand, gilt die Liste selbst, auch wer die Alarme hat.
+    // Fehlt nur der Warnstand, gilt die Liste selbst, auch wer die Alarme hat. Solange er lädt, sagt es
+    // der Name; „?“ heißt gestört, nicht unterwegs.
+    if (zustand === 'laedt')
+      return [stand, eingaengeZahlText(zahl), `${zahl} offen${wer}, ${FEHLT.laedt}`];
     const rest =
       zustand === 'warnstandUnbekannt' ? `${wer}, ${WARNSTAND_UNBEKANNT}` : `, ${NICHT_AKTUELL}`;
     return [stand, zahlOhneGewaehr(zahl), `${zahl} offen${rest}`];

@@ -222,7 +222,8 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     ort: 'localStorage lifeline-unwetter-gemeldet*',
     datei: 'wetter/unwetterGedaechtnis.ts',
     entscheidung: 'bleibt',
-    grund: 'Kennungen öffentlicher DWD-Warnungen, damit ein Neuladen nicht erneut alarmiert.',
+    grund:
+      'Öffentliche DWD-Warnungen, damit ein Neuladen nicht erneut alarmiert und ein Ausfall keine Ruhe vortäuscht. Vom Einsatzort steht dort nur eine Marke zum Vergleichen, kein Ort.',
   },
   {
     ort: 'localStorage <praefix>:letzteAuswahl:<einsatz>',

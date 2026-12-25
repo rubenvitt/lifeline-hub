@@ -357,6 +357,11 @@ pub struct WetterAnzeige {
     /// Warnzelle des Einsatzorts. Fehlt ohne Einsatzort und solange kein Warnstand vorliegt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ort: Option<WetterOrt>,
+    /// Marke des (gerundeten) Einsatzorts, für den die Antwort gilt, auch bei Ausfall; fehlt ohne
+    /// Einsatzort. Nur zum Vergleichen: Wechselt sie, ist der Einsatzort verlegt, und Warnungen, die
+    /// sich ein Gerät gemerkt hat, gelten nicht mehr. Der Ort lässt sich daraus nicht ablesen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ort_marke: Option<String>,
     pub warnungen: WetterWarnungen,
     pub vorhersage: WetterVorhersageTeil,
     pub aktuell: WetterAktuellTeil,

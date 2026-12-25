@@ -26,7 +26,7 @@ const schluessel = (benutzerId: number, einsatzId: number) =>
 
 const isWarnung = (w: { [K in keyof GemerkteWarnung]?: unknown } | null): w is GemerkteWarnung =>
   typeof w?.ereignis === 'string' &&
-  [w.beginn, w.ende].every((z) => z === undefined || typeof z === 'string');
+  [w.beginn, w.ende, w.ort].every((z) => z === undefined || typeof z === 'string');
 
 /** Nur gültige Einträge; alles andere gilt als nie gemeldet. */
 function bereinige(roh: unknown): UnwetterGedaechtnis {

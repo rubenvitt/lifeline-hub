@@ -96,12 +96,22 @@ export interface GemerktesUnwetter {
    */
   warnungen?: readonly GemerkteWarnung[];
 }
-export type GemerkteWarnung = Omit<Warnung, 'stufe'>;
+export type GemerkteWarnung = Omit<Warnung, 'stufe'> & {
+  /** Der Einsatzort, für den sie galt (`WetterAnzeige.ort_marke`). */
+  ort?: string;
+};
 export type UnwetterGedaechtnis = Record<string, GemerktesUnwetter>;
 
 /** Ob die Warnung gerufen hat und noch niemand „Gesehen“ gedrückt hat. */
 export function isUngesehen(e: GemerktesUnwetter | undefined): boolean {
   return e?.gerufenUm !== undefined && e.quittiertUm === undefined;
+}
+
+/** Ob eine der gemerkten Warnungen für einen anderen Einsatzort galt: Er ist seither verlegt. */
+export function hasWarnungenAndererOrt(gedaechtnis: UnwetterGedaechtnis, ort: string): boolean {
+  return Object.values(gedaechtnis).some((e) =>
+    e.warnungen?.some((w) => w.ort !== undefined && w.ort !== ort),
+  );
 }
 
 /** Am Einsatzort gilt keine der gemerkten Warnungen mehr; gemeldet bleiben sie. */
@@ -122,13 +132,14 @@ const beginnMs = (w: Warnung) => {
  * sonst ist es eine Herabstufung. Höchstens EIN Hinweis je Auswertung: die höchste neue Stufe,
  * dann der früheste Beginn; die übrigen neuen Paare zählen als `weitere`.
  *
- * Das zurückgegebene Gedächtnis trägt jedes aktuelle Paar mit `jetzt` und seinen Warnungen und
- * verliert alles, was älter als das Fenster ist.
+ * Das zurückgegebene Gedächtnis trägt jedes aktuelle Paar mit `jetzt` und seinen Warnungen samt
+ * ihrem `ort` und verliert alles, was älter als das Fenster ist.
  */
 export function erkenneNeue<W extends Warnung>(
   gedaechtnis: UnwetterGedaechtnis,
   warnungen: readonly W[],
   jetzt: number,
+  ort?: string | null,
 ): { neu: W | null; weitere: number; gedaechtnis: UnwetterGedaechtnis } {
   const frisch: UnwetterGedaechtnis = {};
   let hoechsterRang = -1;
@@ -164,7 +175,7 @@ export function erkenneNeue<W extends Warnung>(
       gesehenAt: jetzt,
       warnungen: [
         ...(neuesGedaechtnis[schluessel]?.warnungen ?? []),
-        { ereignis, ...(beginn && { beginn }), ...(ende && { ende }) },
+        { ereignis, ...(beginn && { beginn }), ...(ende && { ende }), ...(ort && { ort }) },
       ],
     };
   }

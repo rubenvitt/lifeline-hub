@@ -30,6 +30,7 @@ import { serverJetzt, serverJetztMs } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { wetterPegelPfad } from '../../routing/deeplinks';
 import { useOffenesUnwetter, useUnwetterGesehen } from '../../wetter/offeneUnwetter';
+import type { Warnstand } from '../../wetter/warnstand';
 
 export interface Uebernahme {
   /** Je Sache eine; ein gebündelter Wechsel hat mehrere. */
@@ -92,6 +93,13 @@ const ENDET_MIT_GESEHEN = 'endet mit „Gesehen“';
 
 export type AlarmZustand = 'laedt' | 'nichtGeladen' | 'alt' | 'warnstandUnbekannt' | 'aktuell';
 
+/** Der Zustand einer aktuellen Liste nach dem Warnstand, ob ein Alarm offen ist oder nicht. */
+const WARNSTAND_ZUSTAND = {
+  laedt: 'laedt',
+  unbekannt: 'warnstandUnbekannt',
+  bekannt: 'aktuell',
+} as const satisfies Record<Warnstand, AlarmZustand>;
+
 export interface Alarme {
   /** Alle offenen, zuerst die ohne Bearbeiter, darin der älteste. */
   offen: readonly Alarm[];
@@ -101,7 +109,7 @@ export interface Alarme {
   /**
    * Nur bei `aktuell` heißt eine leere Liste „kein Alarm“. Ohne Verbindung oder Live-Strom kommt kein
    * neuer an, dann ist jeder Stand `alt`, und nach der Rückkehr, bis die Antwort da ist. Ist die Liste
-   * aktuell, aber nicht, ob ein Unwetter gilt, heißt er `warnstandUnbekannt`.
+   * aktuell, aber nicht bekannt, ob ein Unwetter gilt, heißt er `laedt` oder `warnstandUnbekannt`.
    */
   zustand: AlarmZustand;
   /** Wann die Liste zuletzt kam (Geräteuhr), 0 ohne Stand. */
@@ -244,9 +252,7 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
       ? 'laedt'
       : isAlt(liste)
         ? 'alt'
-        : warnstand === 'unbekannt'
-          ? 'warnstandUnbekannt'
-          : 'aktuell';
+        : WARNSTAND_ZUSTAND[warnstand];
   const laufend = (uebernahmen.data ?? []).filter(
     (u) => (alsZeitpunkt(u.until)?.valueOf() ?? 0) > jetzt,
   );
@@ -304,7 +310,7 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
     nurHier.push({
       ...unwetter,
       id: UNWETTER,
-      isWarnstandAlt: zustand === 'warnstandUnbekannt',
+      isWarnstandAlt: warnstand !== 'bekannt',
       ende: wetter ? 'endet mit der Warnung' : ENDET_MIT_GESEHEN,
     });
 
@@ -326,8 +332,7 @@ export function useAlarme(einsatzId: number, freigaben?: ModulFreigaben): Alarme
     offen,
     ungesehen: offen.filter((a) => !a.isGesehen),
     zahl,
-    // Solange der Warnstand lädt, ist eine leere Liste noch keine Ruhe.
-    zustand: zustand === 'aktuell' && zahl === 0 && warnstand === 'laedt' ? 'laedt' : zustand,
+    zustand,
     standUm: daten ? liste.dataUpdatedAt : 0,
     isAlt,
     reload: () => {

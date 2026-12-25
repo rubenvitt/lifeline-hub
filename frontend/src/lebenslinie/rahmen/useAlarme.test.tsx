@@ -1,9 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FRAME_QUERY } from '../../api/frameQuery';
+import { ladeModulFreigaben } from '../../api/einsaetze';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { ModulFreigaben, OpenAlarm, OpenAlarms, UebernahmeAnzeige } from '../../api/types';
 import { drawNummer } from '../../alarm/reihenfolge';
@@ -20,6 +22,7 @@ import { serverJetzt } from '../../offline/serveruhr';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { meHandler, server } from '../../test/server';
 import { neuerQueryClient, setzeOnline } from '../../test/utils';
+import { speichereGedaechtnis } from '../../wetter/unwetterGedaechtnis';
 import { useUnwetterHinweis } from '../../wetter/useUnwetterHinweis';
 import { useAlarme, useAlarmHandlungen } from './useAlarme';
 
@@ -117,7 +120,10 @@ afterEach(() => setzeOnline(true));
 
 const ohneWetter = freigabenFixture({ 'wetter-pegel': { sichtbar: false, zugriff: false } });
 
-async function render(freigaben: ModulFreigaben = ohneWetter) {
+/** `abruf` lädt die Freigaben wie der Rahmen, statt sie vorzugeben. */
+async function render(vorgabe: ModulFreigaben | 'abruf' = ohneWetter) {
+  const isAbruf = vorgabe === 'abruf';
+  const verlauf: string[] = [];
   const client = neuerQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -127,16 +133,27 @@ async function render(freigaben: ModulFreigaben = ohneWetter) {
     </QueryClientProvider>
   );
   const { result, rerender, unmount } = renderHook(
-    ({ id }) => ({
-      ...useAlarme(id, freigaben),
-      hinweis: useUnwetterHinweis({ einsatzId: id, benutzer: useAuth().benutzer, freigaben }),
-      ...useAlarmHandlungen(id),
-      benutzer: useAuth().benutzer,
-    }),
+    ({ id }) => {
+      const abruf = useQuery({
+        ...FRAME_QUERY,
+        queryKey: einsatzKeys.modulFreigaben(id),
+        queryFn: () => ladeModulFreigaben(id),
+        enabled: isAbruf,
+      });
+      const freigaben = isAbruf ? abruf.data : vorgabe;
+      const alarme = useAlarme(id, freigaben);
+      verlauf.push(alarme.zustand);
+      return {
+        ...alarme,
+        hinweis: useUnwetterHinweis({ einsatzId: id, benutzer: useAuth().benutzer, freigaben }),
+        ...useAlarmHandlungen(id),
+        benutzer: useAuth().benutzer,
+      };
+    },
     { wrapper, initialProps: { id: 7 } },
   );
   await waitFor(() => expect(result.current.benutzer).not.toBeNull());
-  return { result, client, unmount, wechsle: (id: number) => rerender({ id }) };
+  return { result, client, unmount, verlauf, wechsle: (id: number) => rerender({ id }) };
 }
 
 describe('useAlarme', () => {
@@ -608,6 +625,136 @@ describe('Der Warnstand', () => {
     act(() => result.current.see(result.current.offen[0]));
     expect(result.current.ungesehen).toEqual([]);
     expect(result.current.zahl).toBe(1);
+  });
+});
+
+/**
+ * Jede Lage des Warnstands mal jede Lage der Alarme. Was offen ist, ändert am Zustand nichts: Ein
+ * offener Alarm macht einen unbekannten Warnstand nicht aktuell.
+ */
+describe('Warnstand mal Alarme', () => {
+  type Antwort = object | number | 'haengt';
+  let wetter: Antwort;
+  let module: Antwort;
+  const antworte = (a: Antwort, body = a) =>
+    a === 'haengt'
+      ? new Promise<never>(() => {})
+      : typeof a === 'number'
+        ? HttpResponse.json({ error: 'x' }, { status: a })
+        : HttpResponse.json(body as object);
+  beforeEach(() => {
+    module = freigabenFixture();
+    server.use(
+      http.get('/api/incidents/7/settings', () => HttpResponse.json({})),
+      http.get('/api/incidents/7/module-access', () => antworte(module)),
+      http.get('/api/incidents/7/weather', () =>
+        antworte(wetter, { ort: { name: 'Ort' }, warnungen: wetter, vorhersage: AUSFALL }),
+      ),
+    );
+  });
+
+  type Schritt = { wetter?: Antwort; module?: Antwort };
+  const FRISCH = bekannt();
+  const LAGEN: [lage: string, zustand: string, schritte: Schritt[]][] = [
+    ['nie geladen, lädt', 'laedt', [{ wetter: 'haengt' }]],
+    ['nie geladen, einmal gescheitert', 'laedt', [{ wetter: 502 }]],
+    ['nie geladen, zweimal gescheitert', 'warnstandUnbekannt', [{ wetter: 502 }, {}]],
+    [
+      'nie geladen, erneute Nachfrage',
+      'warnstandUnbekannt',
+      [{ wetter: 502 }, {}, { wetter: 'haengt' }],
+    ],
+    ['geladen, frisch', 'aktuell', [{ wetter: FRISCH }]],
+    ['geladen, dann ein Fehlversuch', 'aktuell', [{ wetter: FRISCH }, { wetter: 502 }]],
+    [
+      'geladen, dann zwei Fehlversuche und erneute Nachfrage',
+      'warnstandUnbekannt',
+      [{ wetter: FRISCH }, { wetter: 502 }, {}, { wetter: 'haengt' }],
+    ],
+    [
+      'geladen, alt',
+      'warnstandUnbekannt',
+      [{ wetter: { ...bekannt(), abgerufen_at: um(-7 * STUNDE) } }],
+    ],
+    ['Quelle ausgefallen', 'warnstandUnbekannt', [{ wetter: AUSFALL }]],
+    ['Freigaben laden', 'laedt', [{ module: 'haengt' }]],
+    ['Freigaben gescheitert', 'warnstandUnbekannt', [{ module: 500 }]],
+    [
+      'Freigaben gescheitert, erneute Nachfrage',
+      'warnstandUnbekannt',
+      [{ module: 500 }, { module: 'haengt' }],
+    ],
+    ['kein Einsatzort', 'aktuell', [{ wetter: { zustand: 'kein_ort' } }]],
+    ['Modul gesperrt', 'aktuell', [{ module: ohneWetter }]],
+  ];
+  const ALARME = ['kein Alarm', 'Alarm offen', 'gemerktes Unwetter'];
+
+  it.each(LAGEN.flatMap((l) => ALARME.map((alarmlage) => [l[0], alarmlage, l[1], l[2]] as const)))(
+    '%s, %s: %s',
+    async (_, alarmlage, zustand, [erster, ...weitere]) => {
+      wetter = bekannt();
+      const setze = (s: Schritt) => {
+        wetter = s.wetter ?? wetter;
+        module = s.module ?? module;
+      };
+      if (alarmlage === 'Alarm offen') alarme = [alarm(1)];
+      if (alarmlage === 'gemerktes Unwetter')
+        speichereGedaechtnis(31, 7, {
+          'extrem|ORKANBÖEN': {
+            stufe: 'extrem',
+            gesehenAt: Date.now(),
+            gerufenUm: Date.now(),
+            warnungen: [{ ereignis: 'ORKANBÖEN', ende: um(STUNDE) }],
+          },
+        });
+      setze(erster);
+      const { result, client } = await render('abruf');
+      const ruhe = () => act(() => new Promise((r) => setTimeout(r, 30)));
+      await waitFor(() => expect(client.getQueryData(einsatzKeys.alarme(7))).toBeDefined());
+      await ruhe();
+      for (const s of weitere) {
+        setze(s);
+        const queryKey = s.module ? einsatzKeys.modulFreigaben(7) : einsatzKeys.wetter(7);
+        act(() => void client.refetchQueries({ queryKey }));
+        await ruhe();
+      }
+      expect(result.current.zustand).toBe(zustand);
+      // Eine Antwort ohne Warnung beendet das Gemerkte, ein unbekannter Stand nicht.
+      const isBeendet = zustand === 'aktuell' || erster.wetter === FRISCH;
+      const isOffen =
+        alarmlage === 'Alarm offen' || (alarmlage === 'gemerktes Unwetter' && !isBeendet);
+      expect(result.current.zahl).toBe(isOffen ? 1 : 0);
+      if (alarmlage === 'gemerktes Unwetter' && isOffen)
+        expect(result.current.offen[0].isWarnstandAlt).toBe(true);
+    },
+  );
+
+  it('„Erneut abrufen“ lädt auch gescheiterte Freigaben, sonst käme das Wetter nie', async () => {
+    wetter = FRISCH;
+    module = 500;
+    const { result } = await render('abruf');
+    await waitFor(() => expect(result.current.zustand).toBe('warnstandUnbekannt'));
+    module = freigabenFixture();
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
+  });
+
+  it('einmal unbekannt, bleibt er es über jede weitere Nachfrage, bis eine Antwort kommt', async () => {
+    alarme = [alarm(1)];
+    wetter = 502;
+    const { result, client, verlauf } = await render('abruf');
+    const laden = () => act(() => client.refetchQueries({ queryKey: einsatzKeys.wetter(7) }));
+    await waitFor(() => expect(result.current.zahl).toBe(1));
+    for (let i = 0; i < 4; i++) await laden();
+    await waitFor(() => expect(result.current.zustand).toBe('warnstandUnbekannt'));
+    // Nie „1“ ohne Fragezeichen, solange keine Antwort da ist.
+    expect(verlauf).not.toContain('aktuell');
+    expect(new Set(verlauf.slice(verlauf.indexOf('warnstandUnbekannt')))).toEqual(
+      new Set(['warnstandUnbekannt']),
+    );
+    wetter = bekannt();
+    await laden();
+    await waitFor(() => expect(result.current.zustand).toBe('aktuell'));
   });
 });
 

@@ -244,7 +244,9 @@ function AlarmListe({ einsatz }: { einsatz: EinsatzAnzeige | undefined }) {
         } else gedrueckt.current = (e.target as Element).closest('button');
       }}
     >
-      {zustand === 'laedt' && <Zustandszeile zustand="laedt" text="Alarme" />}
+      {zustand === 'laedt' && (
+        <Zustandszeile zustand="laedt" text={zahl > 0 ? 'Weitere Alarme' : 'Alarme'} />
+      )}
       {zustand === 'nichtGeladen' && (
         <Stoerung text="Alarme nicht abrufbar" isOhneNetz={isOhneNetz} onReload={reload} />
       )}
@@ -283,7 +285,7 @@ function AlarmListe({ einsatz }: { einsatz: EinsatzAnzeige | undefined }) {
           )}
         </ul>
       )}
-      {zahl > alarme.length && zustand !== 'laedt' && (
+      {zahl > alarme.length && (
         <p className="ll-alarme-neben">{zahl - alarme.length} weitere stehen hier nicht.</p>
       )}
     </section>

@@ -11,6 +11,7 @@ import { darfZaehlerZeigen } from '../einsatz/useModulZaehler';
 import {
   erkenneNeue,
   forgetWarnungen,
+  hasWarnungenAndererOrt,
   paarSchluessel,
   unwetterHinweisText,
   unwetterLage,
@@ -64,19 +65,23 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
     if (!aktiv || benutzerId == null || !data || !konventionenBereit) return;
     // Serveruhr (LLH-2417): Beginn und Ende der Warnungen kommen von der Quelle.
     const jetzt = serverJetztMs();
-    if (data.warnungen.zustand === 'kein_ort') {
-      const alt = ladeGedaechtnis(benutzerId, einsatzId);
-      if (Object.values(alt).some((e) => e.warnungen))
-        speichereGedaechtnis(benutzerId, einsatzId, forgetWarnungen(alt));
+    const gemerkt = ladeGedaechtnis(benutzerId, einsatzId);
+    const lage = unwetterLage(data.warnungen, jetzt);
+    if (!lage) {
+      // Ohne verwertbaren Stand bleibt auch das Gedächtnis unberührt: eine Lücke ist kein „weg". Nur
+      // wo der Einsatzort fehlt oder verlegt ist, gelten die Warnungen des alten nicht mehr.
+      const isOrtWeg =
+        data.warnungen.zustand === 'kein_ort'
+          ? Object.values(gemerkt).some((e) => e.warnungen)
+          : !!data.ort_marke && hasWarnungenAndererOrt(gemerkt, data.ort_marke);
+      if (isOrtWeg) speichereGedaechtnis(benutzerId, einsatzId, forgetWarnungen(gemerkt));
       return;
     }
-    const lage = unwetterLage(data.warnungen, jetzt);
-    // Ohne verwertbaren Stand bleibt auch das Gedächtnis unberührt: eine Lücke ist kein „weg".
-    if (!lage) return;
     const ergebnis = erkenneNeue(
-      ladeGedaechtnis(benutzerId, einsatzId),
+      gemerkt,
       [...lage.giltJetzt, ...lage.angekuendigt],
       jetzt,
+      data.ort_marke,
     );
     speichereGedaechtnis(benutzerId, einsatzId, ergebnis.gedaechtnis);
     if (!ergebnis.neu) return;

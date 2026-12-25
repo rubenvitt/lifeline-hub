@@ -146,11 +146,18 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Antwort, ohne Netz und ohne Live-Strom steht „?“ im Kopf, auch hinter einer Zahl, und der Grund im
   Blatt; nach der Rückkehr gilt der Stand erst mit der Antwort. Für die Eingänge gilt dieselbe Weiche
   (`isAlt` aus `useAlarmeImRahmen`). Sind die Übernahmen nicht aktuell, gilt jeder Alarm als einer
-  ohne Bearbeiter: gefüllt, „nicht abrufbar, wer es hat“. Weiß niemand, ob ein Unwetter gilt (Quelle
-  ausgefallen, Stand zu alt, Abruf zum zweiten Mal gescheitert), heißt es „Unwetterwarnungen nicht
-  abrufbar“ (`warnstandUnbekannt`); was der Browser sich gemerkt hat, gilt dann bis zu seinem Ende.
-  Ohne Einsatzort oder ohne das Modul gibt es keine Warnungen, das ist kein Ausfall. Übernehmen, Verlängern und Abgeben gehen nur
-  mit Netz und sagen das; „Gesehen“ wird vorgemerkt.
+  ohne Bearbeiter: gefüllt, „nicht abrufbar, wer es hat“. Übernehmen, Verlängern und Abgeben gehen
+  nur mit Netz und sagen das; „Gesehen“ wird vorgemerkt.
+- **Der Warnstand entsteht an einer Stelle**, `readWarnstand` (`wetter/warnstand.ts`, Tabellen in
+  `warnstand.test.ts` und `useAlarme.test.tsx`): `laedt`, `unbekannt` oder `bekannt`. Ob ein Alarm
+  offen ist oder gerade wieder gefragt wird, ändert ihn nicht. Unbekannt ist er, wenn die Quelle
+  ausgefallen, der Stand zu alt, der Abruf zum zweiten Mal oder die Modulfreigaben gescheitert sind
+  (`useFailures`, nie `isError`: Das setzt TanStack ohne Stand bei jeder Nachfrage zurück); bis zum
+  zweiten Mal lädt er. Lädt er, sagen es Name und Blatt; „?“ steht erst bei `unbekannt`, mit
+  „Unwetterwarnungen nicht abrufbar“ (`warnstandUnbekannt`). Was der Browser sich gemerkt hat, gilt in
+  beiden Fällen als „nicht aktuell“ weiter, bis zu seinem Ende. Ohne Einsatzort oder ohne das Modul
+  gibt es keine Warnungen, das ist kein Ausfall. Ist der Einsatzort verlegt (`ort_marke` der Antwort),
+  vergisst der Browser die des alten, auch wenn die Quelle für den neuen ausfällt.
 - **Unter dem Finger wechselt kein Alarm:** Die Zeile hält den gezeigten, das Blatt seine Reihenfolge,
   solange es offen ist, und klappt keine Gruppe auf oder zu. Rückt trotzdem etwas, auch nur eine Zeile
   wie „nicht aktuell“, nehmen die Tasten 400 ms nichts an

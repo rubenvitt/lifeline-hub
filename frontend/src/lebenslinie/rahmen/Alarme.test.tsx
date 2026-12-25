@@ -525,6 +525,19 @@ describe('Blatt „Alarme und Eingänge“', () => {
     expect(await eintrag(/Orkanböen.*nicht aktuell/)).toBeTruthy();
   });
 
+  it('solange der Warnstand lädt, sagen es Name und Blatt, ein „?“ steht noch nicht da', async () => {
+    alarme = [alarm(1)];
+    uebernahmen = [uebernahme()];
+    server.use(http.get('/api/incidents/7/weather', () => new Promise<never>(() => {})));
+    await renderRahmen();
+    await waitFor(() =>
+      expect(zeichen()).toHaveAccessibleName('Alarme, 1 offen, übernommen, lädt noch'),
+    );
+    expect(zeichen()).toHaveTextContent(/1$/);
+    const b = await openBlatt();
+    expect(b.getByText(/^Weitere Alarme:/)).toHaveTextContent('Weitere Alarme: lädt');
+  });
+
   it('eine alte Liste mit Alarmen sagt auch sichtbar „nicht aktuell“, im Kopf und in der Zeile', async () => {
     alarme = [alarm(1)];
     verlauf = [benachrichtigung({ id: 3, stufe: 'hinweis', bezug_id: 30, titel: 'Neuer Auftrag' })];
