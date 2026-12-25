@@ -312,6 +312,12 @@ main:has([data-lfh='zaehltasten']) {
   );
 }
 
+/* Der Rahmen der Lebenslinie selbst klebt: Fokus in ihm rollt nichts (`scroll-padding-block-start`
+   dazu steht unten). Zwei Klassen im `:has`, damit es vor den Regeln der klebenden Füße gilt. */
+:root:has(.ll-rahmen-oben :focus, .ll-rahmen-unten :focus) {
+  scroll-padding-block-end: 0px;
+}
+
 /* Fokusabstand zum klebenden Rahmen oben (LFH-952, WCAG 2.4.11, `frontend/AGENTS.md`, Rahmen).
    `scroll-padding-block-start` am SCROLLPORT, nicht `scroll-margin` an den Zielen: rückwärts
    getabbt bleibt ein Ziel, das schon im Fenster liegt, sonst ganz hinter dem Kopf (gemessen in

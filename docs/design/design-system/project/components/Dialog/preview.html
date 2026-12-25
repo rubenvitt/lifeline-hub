@@ -962,6 +962,9 @@ main:has([data-lfh='zaehltasten']) {
     var(--lfh-handy-leiste-fokusabstand, 0px)
   );
 }
+:root:has(.ll-rahmen-oben :focus, .ll-rahmen-unten :focus) {
+  scroll-padding-block-end: 0px;
+}
 :root {
   scroll-padding-block-start: var(--lfh-rahmen-oben, 0px);
 }
