@@ -5,7 +5,7 @@
   align-items: center;
   gap: calc(var(--ll-b) * 0.3) 0;
   box-sizing: border-box;
-  padding: calc(var(--ll-b) * 0.35) calc(var(--ll-b) * 1.05);
+  padding: calc(var(--ll-b) * 0.25) calc(var(--ll-b) * 1.05);
   border-block-end: 1px solid var(--ll-fuge);
   background: var(--ll-raum);
 }

@@ -305,7 +305,7 @@ test('„Umstände“ ist an der Maus groß genug für Handschuhe und rückt bei
   await page.getByText('Handschuh', { exact: true }).click();
   await expect(handschuh).toBeChecked();
   await expect(kopf(page)).toHaveAttribute('data-hand', 'handschuh');
-  // Das Blatt rückt von Maus auf Handschuh um 4 bis 8 px: Es weicht der gewachsenen Ortszeile aus.
+  // An der Maus steht das Blatt unter der Ortszeile, mit Handschuh bündig unter dem höheren Kopf.
   const kaum = 10;
   const nachher = await box(page.locator('[data-ll-blatt="umstaende"]'));
   expect(Math.abs(nachher.y - vorher.y)).toBeLessThanOrEqual(kaum);
