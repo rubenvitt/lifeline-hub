@@ -94,18 +94,21 @@
 .ll[data-hand='maus'] {
   --ll-b: 16px;
   --ll-ziel: 36px;
+  --ll-leiste: 14px;
   --ll-a: 8px;
 }
 
 .ll[data-hand='hand'] {
   --ll-b: 18px;
   --ll-ziel: 48px;
+  --ll-leiste: 14px;
   --ll-a: 10px;
 }
 
 .ll[data-hand='handschuh'] {
   --ll-b: 20px;
   --ll-ziel: 72px;
+  --ll-leiste: 18px;
   --ll-a: 16px;
 }
 

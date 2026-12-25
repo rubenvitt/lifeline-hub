@@ -1,5 +1,6 @@
 import { StrictMode, useState } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { createPortal } from 'react-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
@@ -140,5 +141,24 @@ describe('Akte', () => {
     expect(akte('San-Zug')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     expect(akte('San-Zug')).toBeNull();
+  });
+
+  test('beim Schließen rollt die Seite nicht zum Auslöser', async () => {
+    render(<Probe />);
+    await userEvent.click(taste('San-Zug'));
+    const focus = vi.spyOn(taste('San-Zug'), 'focus');
+    await userEvent.keyboard('{Escape}');
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  test('Esc in einem Fenster, das aus der Akte aufging, gehört dem Fenster', async () => {
+    const onSchliessen = vi.fn();
+    render(
+      <Akte titel="San-Zug" kopf={null} fuss={null} onSchliessen={onSchliessen}>
+        {createPortal(<input aria-label="Suche" />, document.body)}
+      </Akte>,
+    );
+    await userEvent.type(screen.getByLabelText('Suche'), '{Escape}');
+    expect(onSchliessen).not.toHaveBeenCalled();
   });
 });

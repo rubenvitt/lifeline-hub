@@ -28,7 +28,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ll-a);
-  padding: 6px calc(var(--ll-b) * 1.05);
+  padding: calc(var(--ll-b) * 0.35) calc(var(--ll-b) * 1.05);
   border-block-end: 1px solid var(--ll-fuge);
   background: var(--ll-blatt);
 }

@@ -75,7 +75,7 @@
 
 .ll-kopf-uebung {
   flex: none;
-  padding: 4px 8px;
+  padding: 0.25em 0.5em;
   background: var(--ll-uebung);
   color: var(--ll-aufuebung);
   font-size: var(--ll-t1);
@@ -112,9 +112,14 @@
 }
 
 /* Die alten Zellen bringen Höhe und Haarlinie der alten Kopfleiste mit. */
-.ll-kopf-alt > * {
+.ll-kopf-alt > *,
+.ll-kopf-uhr > * {
   min-height: 0 !important;
   border-inline: 0 !important;
+}
+
+.ll-kopf-uhr {
+  padding-inline: calc(var(--ll-b) * 0.35);
 }
 
 /* Volle Höhe und breit genug für Handschuhe, auch an der Maus: Hier kommt man in die Hand „Handschuh“. */
@@ -145,7 +150,7 @@
 @media (max-width: 767.98px) {
   .ll-kopf {
     min-height: max(54px, var(--ll-ziel) + 6px);
-    padding-inline: 2px 6px;
+    padding-inline: 0 calc(var(--ll-b) * 0.35);
   }
 
   .ll-kopf-kennung {
@@ -154,6 +159,6 @@
   }
 
   .ll-kopf-name {
-    padding-inline: 8px 4px;
+    padding-inline: calc(var(--ll-b) * 0.55) calc(var(--ll-b) * 0.25);
   }
 }

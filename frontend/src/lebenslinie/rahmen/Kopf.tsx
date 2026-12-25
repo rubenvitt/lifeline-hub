@@ -93,7 +93,9 @@ export function Kopf({
           </EinsatzAnzeigeProvider>
           <SyncAnzeige liveErwartet kompakt={isHandy} />
           <EinsatzAnzeigeProvider einsatzId={einsatzId}>
-            <Uhr zelle={{ padding: 6 }} trenner="keiner" />
+            <div className="ll-kopf-uhr">
+              <Uhr zelle={{ padding: 0 }} trenner="keiner" />
+            </div>
           </EinsatzAnzeigeProvider>
         </div>
         {!isHandy && (
